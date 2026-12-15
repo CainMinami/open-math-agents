@@ -1,6 +1,5 @@
 import OMAStatements.S_oeis_a023408
 
-namespace OMA.ComplementaryDigits
 
 open OMA.S_oeis_a023408
 
@@ -44,8 +43,8 @@ private lemma g (k : ℕ) : x56 k < 10^k ∧ x34 k < 10^k := by
     split_ifs <;> omega
 
 /-- The two new leading digits sum to nine because the shorter suffixes sum to a power of ten. -/
-theorem solution (n : ℕ) (h : 1 < n) : a n + b n = 9 := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n-2, by omega⟩
+theorem OMA.solution : type_of% @OMA.S_oeis_a023408.main := by
+  intro n h; obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n-2, by omega⟩
   let t := k + 1
   have h := (c t).2
   have p : x56 t + x34 t = 10^t := (c k).2
@@ -58,7 +57,5 @@ theorem solution (n : ℕ) (h : 1 < n) : a n + b n = 9 := by
   simp only [x56, x34, pow_succ 10 t] at h ⊢
   split_ifs at h ⊢ <;> simp [l, (g t).1, (g t).2] <;> omega
 
-end OMA.ComplementaryDigits
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a023408.main := OMA.ComplementaryDigits.solution
 

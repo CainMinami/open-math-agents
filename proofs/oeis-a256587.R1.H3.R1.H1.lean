@@ -1,7 +1,6 @@
 import OMAReductions.R_oeis_a256587_R1_H3_R1
 
 -- Credit: @kumagi
-namespace A256587ScreenFinite
 def tri (a : ℕ) := a*(a+1)/2
 def A (a b c : ℕ) := tri a+6*tri b+8*tri c
 
@@ -39,14 +38,12 @@ set_option maxHeartbeats 800000 in
 theorem full_mask : ((coverage >>> 107) &&& (2^65430-1)) = 2^65430-1 := by
   decide +kernel
 
-theorem finite_coverage (n : ℕ) (hl : 107≤n) (hu : n≤65536) : ∃ a b c, n=A a b c := by
-  apply represented_of_bit
+theorem OMA.solution : OMA.R_oeis_a256587_R1_H3_R1.H1 := by
+  intro n hl hu; apply represented_of_bit
   have h := congrArg (fun t : ℕ => t.testBit (n-107)) full_mask
   have hr : n-107<65430 := by omega
   simp only [Nat.testBit_and, Nat.testBit_shiftRight, Nat.testBit_two_pow_sub_one,
     hr, decide_true, Bool.and_true, show 107+(n-107)=n by omega] at h
   exact h
 
-end A256587ScreenFinite
 
-theorem OMA.solution : OMA.R_oeis_a256587_R1_H3_R1.H1 := A256587ScreenFinite.finite_coverage

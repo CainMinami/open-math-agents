@@ -18,7 +18,7 @@ a scalar multiple of the Hankel matrix of the tail. Applying this step
 at offsets 0, m, and 0 yields the claimed formula.
 -/
 
-namespace OMA.S_mo_120323
+open OMA.S_mo_120323
 open Finset
 variable {R : Type*} [CommRing R]
 
@@ -68,9 +68,7 @@ theorem displacement (a f : ℕ → R) (i j : ℕ) :
   ring
 
 
-end OMA.S_mo_120323
 
-namespace OMA.S_mo_120323
 open Finset
 variable {R : Type*} [CommRing R]
 def blockEntry (c : R) (g : ℕ → R) (m i j : ℕ) : R :=
@@ -100,9 +98,7 @@ theorem transformed_eq_blocks (c : R) (g a f : ℕ → R) (m : ℕ)
     rw [haf,haf,ih] at H
     have D := block_displacement c g a m i j ha
     linear_combination H-D
-end OMA.S_mo_120323
 
-namespace OMA.S_mo_120323
 open Matrix Finset
 variable {R : Type*} [CommRing R]
 
@@ -126,10 +122,8 @@ theorem det_anti (d : ℕ) : (anti R d).det = (-1:R)^(d.choose 2) := by
       have hj' : j.val ≠ d := fun he => hj (Fin.ext he)
       simp [anti,hj']
     · simp
-end OMA.S_mo_120323
 
 open Finset Matrix
-namespace OMA.S_mo_120323
 variable {R : Type*} [CommRing R]
 
 def triangle (a : ℕ → R) (N : ℕ) : Matrix (Fin N) (Fin N) R :=
@@ -184,9 +178,7 @@ theorem determinant_transformed (a f : ℕ → R) (N : ℕ) (h : a 0=1) :
       _ = ∑ k, T j k * cut a f i.val k.val := (triangle_row a (cut a f i.val) j).symm
       _ = _ := by apply sum_congr rfl;intro k _;rw [mul_comm];rfl
   rw [he,det_mul,det_mul,det_transpose,show T.det=1 from det_triangle a N h,one_mul,mul_one]
-end OMA.S_mo_120323
 
-namespace OMA.S_mo_120323
 open Matrix Finset
 variable {R : Type*} [CommRing R]
 
@@ -213,9 +205,7 @@ theorem det_blocks (c : R) (g : ℕ → R) (m n : ℕ) :
   rw [← det_submatrix_equiv_self e B,he,det_fromBlocks_zero₂₁,det_anti,Matrix.det_smul]
   simp [mul_assoc]
 
-end OMA.S_mo_120323
 
-namespace OMA.S_mo_120323
 open PowerSeries Matrix Finset
 noncomputable section
 variable {R : Type*} [CommRing R]
@@ -233,9 +223,7 @@ theorem denom_coeff_succ (c : R) (g : PowerSeries R) (m k : ℕ) :
       if m+2 ≤ k+1 then -(c*coeff ((k+1)-(m+2)) g) else 0 := by
   by_cases hh : m < k <;> simp [mul_assoc,PowerSeries.coeff_one,PowerSeries.coeff_X_pow_mul',hh]
 end
-end OMA.S_mo_120323
 
-namespace OMA.S_mo_120323
 open PowerSeries Matrix Finset
 noncomputable section
 variable {R : Type*} [CommRing R]
@@ -262,17 +250,12 @@ theorem reduce (c : R) (g f : PowerSeries R) (m n : ℕ)
       exact transformed_eq_blocks c G a F m ha₀ haq haf _ _
     _ = _ := det_blocks c G m n
 end
-end OMA.S_mo_120323
 
-namespace OMA.S_mo_120323
 open PowerSeries Matrix
 noncomputable section
 
-theorem cigler (R : Type*) [CommRing R] (m n : ℕ) (a b : R) (g w v f : PowerSeries R)
-    (hw : (1-X^2*g)*w=1) (hv : (1-C b*X^(m+2)*w)*v=1)
-    (hf : (1-C a*X^(m+2)*v)*f=1) :
-    hankel f (m+n+2) = (-1:R)^((m+1).choose 2)*a^(m+n+1)*b^n*hankel g (n-1) := by
-  have hout : (1-C a*X^(0+2)*(X^m*v))*f = X^0 := by
+theorem OMA.solution : type_of% @OMA.S_mo_120323.main := by
+  intro R _ m n a b g w v f hw hv hf; have hout : (1-C a*X^(0+2)*(X^m*v))*f = X^0 := by
     calc
       _ = (1-C a*X^(m+2)*v)*f := by rw [show m+2=2+m by omega,pow_add];ring
       _ = _ := hf.trans (pow_zero _).symm
@@ -293,6 +276,4 @@ theorem cigler (R : Type*) [CommRing R] (m n : ℕ) (a b : R) (g w v f : PowerSe
   rw [show 0+1+(m+n+1)=m+n+2 by omega,h₁] at h₀
   simpa [hchoose,mul_assoc,mul_comm,mul_left_comm] using h₀
 end
-end OMA.S_mo_120323
 
-theorem OMA.solution : type_of% @OMA.S_mo_120323.main := OMA.S_mo_120323.cigler

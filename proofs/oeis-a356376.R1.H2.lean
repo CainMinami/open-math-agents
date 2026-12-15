@@ -6,7 +6,6 @@ with row one, the value two stays at position zero, outside the diagonal.
 The reduction is by @Ciphore.
 -/
 
-namespace LoroMissingTwo
 
 open OMA.S_oeis_a356376
 
@@ -43,8 +42,8 @@ private theorem two_at_zero (n : ℕ) : row (n + 1) 0 = 2 := by
     rw [row_next]
     simpa [previousPosition, show 0 < 2 * (n + 1) by omega] using ih
 
-theorem missing_two (n : ℕ) : d n ≠ 2 := by
-  cases n with
+theorem OMA.solution : OMA.R_oeis_a356376_R1.H2 := by
+  intro n; cases n with
   | zero => decide +kernel
   | succ n =>
     intro hit
@@ -52,6 +51,4 @@ theorem missing_two (n : ℕ) : d n ≠ 2 := by
     have indexEqual := row_injective (n + 1) same
     omega
 
-end LoroMissingTwo
 
-theorem OMA.solution : OMA.R_oeis_a356376_R1.H2 := LoroMissingTwo.missing_two

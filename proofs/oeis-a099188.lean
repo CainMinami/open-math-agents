@@ -12,11 +12,10 @@ range the inverse transformation takes (n,m) to (3n-4m,3m-2n),
 preserving the quadratic inequality and strictly decreasing m.
 -/
 
-namespace OMA.P_oeis_a099188
 
 open OMA.S_oeis_a099188
 
-private lemma lower_data {x y t : ℤ} (p : Path x y t) :
+lemma lower_data {x y t : ℤ} (p : Path x y t) :
     (x : ℝ) + y ≤ Real.sqrt 2 * t ∧ (t - x - y) % 2 = 0 := by
   induction p with
   | zero => simp
@@ -37,7 +36,7 @@ private lemma lower_data {x y t : ℤ} (p : Path x y t) :
       rw [Int.add_emod, hsq, hsq, hsq] at h; omega
   | join _ _ hp hq => exact ⟨by push_cast; linarith [hp.1, hq.1], by omega⟩
 
-private lemma step {x y t : ℤ} (p : Path x y t) :
+lemma step {x y t : ℤ} (p : Path x y t) :
     Path (2 * x + y + 2 * t) (x + 2 * y + 2 * t) (2 * x + 2 * y + 3 * t) := by
   induction p with
   | zero => simpa using Path.zero
@@ -51,13 +50,13 @@ private lemma step {x y t : ℤ} (p : Path x y t) :
       linarith)
   | join _ _ p q => convert Path.join p q using 1 <;> ring
 
-private lemma reverseCoords {x y t : ℤ} (h : Path x y t) : Path (-x) (-y) t := by
+lemma reverseCoords {x y t : ℤ} (h : Path x y t) : Path (-x) (-y) t := by
   induction h with
   | zero => simpa using Path.zero
   | edge x y l hl he => exact Path.edge _ _ _ hl (by simpa using he)
   | join _ _ hp hq => simpa only [neg_add] using Path.join hp hq
 
-private lemma diagonal (m : ℕ) :
+lemma diagonal (m : ℕ) :
     ∀ n : ℤ, n ^ 2 ≤ 2 * (m : ℤ) ^ 2 → Path n n (2 * m) := by
   induction m using Nat.strong_induction_on with
   | h m ih =>
@@ -82,9 +81,8 @@ private lemma diagonal (m : ℕ) :
       dsimp [u, v] at hp
       convert hp using 1 <;> ring
 
-theorem exact_diagonal (n : ℕ) :
-    IsLeast {t : ℤ | Path (n : ℤ) n t} (2 * ⌈(n : ℝ) / Real.sqrt 2⌉) := by
-  have hroot : 0 < Real.sqrt 2 := Real.sqrt_pos.2 (by norm_num)
+theorem OMA.solution : type_of% @OMA.S_oeis_a099188.main := by
+  intro n; have hroot : 0 < Real.sqrt 2 := Real.sqrt_pos.2 (by norm_num)
   have hsq2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
   let m : ℤ := ⌈(n : ℝ) / Real.sqrt 2⌉
   have hm : 0 ≤ m := Int.ceil_nonneg (div_nonneg (Nat.cast_nonneg n) hroot.le)
@@ -105,6 +103,4 @@ theorem exact_diagonal (n : ℕ) :
       push_cast at hbound; nlinarith))
     omega
 
-end OMA.P_oeis_a099188
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a099188.main := OMA.P_oeis_a099188.exact_diagonal

@@ -14,7 +14,6 @@ Taking lengths, `|word (n + 3)| = 2 |word n| + |word (n + 1)|`, which is the rec
 `reference`, and the initial values `2, 4, 5` agree.
 -/
 
-namespace OMA.Helpers
 
 open OMA.S_oeis_a288673
 
@@ -60,8 +59,8 @@ theorem key (n : ℕ) : Spl (word n) ∧ word (n + 3) = word n ++ word n ++ word
         rw [word_succ (m + 1 + 2), show m + 1 + 2 = m + 3 by omega, h, List.append_assoc, hs,
           hs, ← word_succ, ← word_succ, List.append_assoc]
 
-theorem len (n : ℕ) : (word n).length = reference n := by
-  induction n using Nat.strong_induction_on with
+theorem OMA.solution : type_of% @OMA.S_oeis_a288673.main := by
+  intro n; induction n using Nat.strong_induction_on with
   | _ n ih =>
     match n, ih with
     | 0, _ => rw [word0]; rfl
@@ -72,6 +71,4 @@ theorem len (n : ℕ) : (word n).length = reference n := by
         ih (m + 1) (by omega), reference]
       ring
 
-end OMA.Helpers
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a288673.main := OMA.Helpers.len

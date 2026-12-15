@@ -1,7 +1,6 @@
 import OMAReductions.R_oeis_a303393_R1_H2_R1
 import Mathlib
 
-namespace Tri303
 
 theorem ordered {m u v : ℕ} (he : 4*m+1 = u^2+v^2) (hle : v ≤ u) :
     ∃ x y : ℕ, m = x*(x+1)/2 + y*(y+1)/2 := by
@@ -23,13 +22,10 @@ theorem ordered {m u v : ℕ} (he : 4*m+1 = u^2+v^2) (hle : v ≤ u) :
   rw [he₂] at hxd ⊢
   nlinarith
 
-theorem fromNorm (m : ℕ) (huv : ∃ u v : ℕ, 4*m+1 = u^2+v^2) :
-    ∃ x y : ℕ, m = x*(x+1)/2 + y*(y+1)/2 := by
-  obtain ⟨u,v,h⟩ := huv
+theorem OMA.solution : OMA.R_oeis_a303393_R1_H2_R1.H1 := by
+  intro m huv; obtain ⟨u,v,h⟩ := huv
   rcases le_total v u with hv | hu
   · exact ordered h hv
   · exact ordered (h.trans (Nat.add_comm _ _)) hu
 
-end Tri303
 
-theorem OMA.solution : OMA.R_oeis_a303393_R1_H2_R1.H1 := Tri303.fromNorm

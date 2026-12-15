@@ -2,7 +2,7 @@ import OMAStatements.S_oeis_a005333
 import Mathlib
 
 
-namespace OMA.S_oeis_a005333
+open OMA.S_oeis_a005333
 
 open Relation
 
@@ -117,11 +117,7 @@ theorem equivalent {n : ℕ} (hn : 1 < n) (D : Matrix n) :
         | inr y => exact lift_in D (hi x y)
     · exact ⟨Sum.inl ⟨0, by omega⟩⟩
 
-theorem main_aux (n : ℕ) (hn : 1 < n) :
-    Nat.card {D : Matrix n // (incidence D).Connected} =
-      Nat.card {D : Matrix n // stronglyConnected (commonOut D) ∧ stronglyConnected (commonIn D)} := by
-  apply Nat.card_congr
+theorem OMA.solution : type_of% @OMA.S_oeis_a005333.main := by
+  intro n hn; apply Nat.card_congr
   exact Equiv.subtypeEquivRight (equivalent hn)
-end OMA.S_oeis_a005333
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a005333.main := OMA.S_oeis_a005333.main_aux

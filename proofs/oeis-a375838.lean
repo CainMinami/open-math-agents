@@ -7,13 +7,12 @@ transform of a row prefix. Taking the row totals themselves as the input to
 that transform gives their recurrence directly by cancellation at the diagonal.
 -/
 
-namespace Kurkov
 open Finset OMA.S_oeis_a375838
 
-private def rowPart (n k : ℕ) := ∑ i ∈ range k, R n i
-private def total (n : ℕ) := rowPart n (n+1)
+def rowPart (n k : ℕ) := ∑ i ∈ range k, R n i
+def total (n : ℕ) := rowPart n (n+1)
 
-private lemma moment (k t : ℕ) :
+lemma moment (k t : ℕ) :
     total (t+k) + rowPart (t+k) k =
       ∑ i ∈ range (k+1), (k+1).stirlingFirst (i+1) * total (t+i) := by
   induction k generalizing t with
@@ -34,7 +33,7 @@ private lemma moment (k t : ℕ) :
     rw [← Nat.add_assoc t k 1, step, ← add_assoc, shifted, ih t, add_comm]
     simp only [Nat.add_succ, Nat.succ_add]
 
-private lemma total_eq (n : ℕ) : total n = a (n+1) := by
+lemma total_eq (n : ℕ) : total n = a (n+1) := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
     have h := moment n 0
@@ -49,11 +48,9 @@ private lemma total_eq (n : ℕ) : total n = a (n+1) := by
     change rowPart n n + 1 = _
     omega
 
-theorem result (n : ℕ) : R n 0 = a n := by
-  cases n with
+theorem OMA.solution : type_of% @OMA.S_oeis_a375838.main := by
+  intro n; cases n with
   | zero => simp [R, a]
   | succ n => simpa [R, total, rowPart] using total_eq n
 
-end Kurkov
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a375838.main := Kurkov.result

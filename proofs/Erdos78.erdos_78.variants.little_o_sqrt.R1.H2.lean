@@ -2,28 +2,27 @@ import OMAReductions.R_Erdos78_erdos_78_variants_little_o_sqrt_R1
 
 /-! # Homogeneous sets in hexadecimal graph powers -/
 -- Credit: @steveDOTdigital
-namespace OMA.HexPowers
 open Finset Erdos78
 
-private def digit (a b : ℕ) : Bool :=
+def digit (a b : ℕ) : Bool :=
   decide (((a+17-b)%17) ∈ ([1,2,4,8,9,13,15,16] : List ℕ))
 
-private lemma symmetric_digit : ∀ a b : Fin 16, digit a b = digit b a := by decide
+lemma symmetric_digit : ∀ a b : Fin 16, digit a b = digit b a := by decide
 
 -- The first three vertices of a monochromatic four-set all have the same
 -- color to the fourth, and the other three edges share that color too.
-private def fourOK (a b c d : Fin 16) : Prop :=
+def fourOK (a b c d : Fin 16) : Prop :=
   a < b → b < c → c < d → ∀ k : Bool,
     digit a b = k → digit a c = k → digit a d = k →
     digit b c = k → digit b d = k → digit c d ≠ k
 
 set_option maxRecDepth 4000 in
 set_option maxHeartbeats 1400000 in
-private lemma four : ∀ a b c d, fourOK a b c d := by
+lemma four : ∀ a b c d, fourOK a b c d := by
   intro a
   fin_cases a <;> unfold fourOK <;> decide
 
-private lemma digit_bound (s : Finset ℕ) (small : ∀ x ∈ s, x < 16) (b : Bool)
+lemma digit_bound (s : Finset ℕ) (small : ∀ x ∈ s, x < 16) (b : Bool)
     (h : ∀ u ∈ s, ∀ v ∈ s, u ≠ v → digit u v = b) : s.card ≤ 3 := by
   by_contra! big
   obtain ⟨T,sub,size⟩ := exists_subset_card_eq (show 4 ≤ s.card by omega)
@@ -38,10 +37,10 @@ private lemma digit_bound (s : Finset ℕ) (small : ∀ x ∈ s, x < 16) (b : Bo
     (col (by decide)) (col (by decide)) (col (by decide))
     (col (by decide)) (col (by decide)) (col (by decide))
 
-private def Rule (color : ℕ → ℕ → Bool) : Prop := ∀ u v : ℕ, color u v =
+def Rule (color : ℕ → ℕ → Bool) : Prop := ∀ u v : ℕ, color u v =
   (if u = v then false else if u%16 = v%16 then color (u/16) (v/16) else digit (u%16) (v%16))
 
-private lemma symmetric {color : ℕ → ℕ → Bool} (rule : Rule color) (u v : ℕ) :
+lemma symmetric {color : ℕ → ℕ → Bool} (rule : Rule color) (u v : ℕ) :
     color u v = color v u := by
   by_cases eq : u = v
   · subst v; rfl
@@ -53,7 +52,7 @@ private lemma symmetric {color : ℕ → ℕ → Bool} (rule : Rule color) (u v 
 termination_by u+v
 decreasing_by omega
 
-private lemma power_bound {color : ℕ → ℕ → Bool} (rule : Rule color) (d : ℕ) (s : Finset ℕ)
+lemma power_bound {color : ℕ → ℕ → Bool} (rule : Rule color) (d : ℕ) (s : Finset ℕ)
     (small : ∀ x ∈ s, x < 16^d) (b : Bool) (mono : ∀ x ∈ s, ∀ y ∈ s, x ≠ y → color x y = b) :
     s.card ≤ 3^d := by
   classical
@@ -108,9 +107,8 @@ private lemma power_bound {color : ℕ → ℕ → Bool} (rule : Rule color) (d 
       _ ≤ ∑ _r ∈ R, 3^d := sum_le_sum each
       _ ≤ 3^(d+1) := by simpa [pow_succ,mul_comm] using Nat.mul_le_mul_right (3^d) digits
 
-theorem powers (color : ℕ → ℕ → Bool) (rule : Rule color) (d n : ℕ) (hn : n ≤ 16^d) :
-    NoHomogeneousSet (explicitGraph (fun p => color p.2.1 p.2.2) n) (3^d+1) := by
-  let G := explicitGraph (fun p => color p.2.1 p.2.2) n
+theorem OMA.solution : OMA.R_Erdos78_erdos_78_variants_little_o_sqrt_R1.H2 := by
+  intro color rule d n hn; let G := explicitGraph (fun p => color p.2.1 p.2.2) n
   have adj {x y : Fin n} (ne : x ≠ y) : G.Adj x y ↔ color x.val y.val = true := by
     change (x ≠ y ∧ (color x.val y.val = true ∨ color y.val x.val = true)) ↔ _
     rw [symmetric rule y.val x.val]
@@ -138,6 +136,4 @@ theorem powers (color : ℕ → ℕ → Bool) (rule : Rule color) (d n : ℕ) (h
     have card := cl.card_eq
     omega
 
-end OMA.HexPowers
 
-theorem OMA.solution : OMA.R_Erdos78_erdos_78_variants_little_o_sqrt_R1.H2 := OMA.HexPowers.powers

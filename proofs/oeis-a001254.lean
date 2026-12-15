@@ -11,15 +11,14 @@ uses an analogous telescoping identity. Here the Lucas numbers have
 no zero term, and reflection leaves a different boundary contribution.
 -/
 
-namespace LucasReciprocal
 
 open OMA.S_oeis_a001254 Finset
 open scoped goldenRatio
 noncomputable section
 
-private def L (z : ℤ) : ℝ := φ^z + ψ^z
+def L (z : ℤ) : ℝ := φ^z + ψ^z
 
-private theorem binet : ∀ n : ℕ, φ^n + ψ^n = (lucas n : ℝ)
+theorem binet : ∀ n : ℕ, φ^n + ψ^n = (lucas n : ℝ)
   | 0 => by norm_num [lucas]
   | 1 => by simp [lucas, Real.goldenRatio_add_goldenConj]
   | n+2 => by
@@ -29,32 +28,32 @@ private theorem binet : ∀ n : ℕ, φ^n + ψ^n = (lucas n : ℝ)
         ring
       _ = _ := by rw [binet (n+1), binet n]; simp [lucas]
 
-private theorem L_nat (n : ℕ) : L (n : ℤ) = (lucas n : ℝ) := by
+theorem L_nat (n : ℕ) : L (n : ℤ) = (lucas n : ℝ) := by
   simpa only [L, zpow_natCast] using binet n
 
-private theorem lucas_pos : ∀ n : ℕ, 0 < lucas n
+theorem lucas_pos : ∀ n : ℕ, 0 < lucas n
   | 0 => by decide
   | 1 => by decide
   | n+2 => by rw [lucas]; exact Nat.add_pos_left (lucas_pos (n+1)) _
 
-private theorem le_lucas : ∀ n : ℕ, n ≤ lucas n
+theorem le_lucas : ∀ n : ℕ, n ≤ lucas n
   | 0 => by decide
   | 1 => by decide
   | n+2 => by rw [lucas]; have := le_lucas (n+1); have := lucas_pos n; omega
 
-private theorem reflect_L (n : ℕ) : L (-(n : ℤ)) = (-1 : ℝ)^n * L (n : ℤ) := by
+theorem reflect_L (n : ℕ) : L (-(n : ℤ)) = (-1 : ℝ)^n * L (n : ℤ) := by
   simp only [L, zpow_neg, zpow_natCast, ← inv_pow, Real.inv_goldenRatio, Real.inv_goldenConj]
   simp only [neg_eq_neg_one_mul ψ, neg_eq_neg_one_mul φ, mul_pow]
   ring
 
-private theorem L_ne (z : ℤ) : L z ≠ 0 := by
+theorem L_ne (z : ℤ) : L z ≠ 0 := by
   obtain ⟨n, rfl | rfl⟩ := z.eq_nat_or_neg
   · rw [L_nat]
     exact_mod_cast (lucas_pos n).ne'
   · rw [reflect_L, L_nat]
     exact mul_ne_zero (by norm_num) (by exact_mod_cast (lucas_pos n).ne')
 
-private theorem shifted (n m : ℕ) (hm : Odd m) :
+theorem shifted (n m : ℕ) (hm : Odd m) :
     L ((n : ℤ) + m) - L ((n : ℤ) - m) = L (m : ℤ) * L (n : ℤ) ∧
     L ((n : ℤ) - m) * L ((n : ℤ) + m) =
       (a n : ℝ) - 5 * (-1 : ℝ)^n * (Nat.fib m : ℝ)^2 := by
@@ -80,9 +79,9 @@ private theorem shifted (n m : ℕ) (hm : Odd m) :
         show 5 * (φ^n * ψ^n) * (Nat.fib m : ℝ)^2 = (φ^n * ψ^n) * (5 * (Nat.fib m : ℝ)^2) by ring, fib]
     linear_combination -(φ^n + ψ^n)^2 * uv
 
-private def h (m j : ℕ) : ℝ := 1 / (L (((j+1 : ℕ) : ℤ) - m) * L ((j+1 : ℕ) : ℤ))
+def h (m j : ℕ) : ℝ := 1 / (L (((j+1 : ℕ) : ℤ) - m) * L ((j+1 : ℕ) : ℤ))
 
-private theorem h_summable (m : ℕ) : Summable (h m) := by
+theorem h_summable (m : ℕ) : Summable (h m) := by
   apply (summable_nat_add_iff m).mp
   have cmp : Summable (fun n : ℕ => 1 / (((n+1 : ℕ) : ℝ)^2)) :=
     (summable_nat_add_iff 1).mpr (Real.summable_one_div_nat_pow.mpr (by decide : 1 < 2))
@@ -97,7 +96,7 @@ private theorem h_summable (m : ℕ) : Summable (h m) := by
     (by exact_mod_cast (show n+1 ≤ lucas (n+m+1) from (by omega : n+1 ≤ n+m+1).trans (le_lucas _)))
     (by positivity) (by positivity)
 
-private theorem boundary (k : ℕ) :
+theorem boundary (k : ℕ) :
     ∑ j ∈ range (2*k+1), h (2*k+1) j = 1 / (2 * L ((2*k+1 : ℕ) : ℤ)) := by
   let m := 2*k+1
   have hm : Odd m := ⟨k, rfl⟩
@@ -120,7 +119,7 @@ private theorem boundary (k : ℕ) :
   rw [sum_range_succ, cancelled, zero_add]
   norm_num [h, L]
 
-private theorem term (m n : ℕ) (hm : Odd m) :
+theorem term (m n : ℕ) (hm : Odd m) :
     1 / ((a (n+1) : ℝ) - 5 * (-1 : ℝ)^(n+1) * (Nat.fib m : ℝ)^2) =
       (L (m : ℤ))⁻¹ * (h m n - h m (n+m)) := by
   obtain ⟨addL, prodL⟩ := shifted (n+1) m hm
@@ -131,10 +130,8 @@ private theorem term (m n : ℕ) (hm : Odd m) :
   field_simp [L_ne]
   linarith
 
-theorem series (k : ℕ) : HasSum
-    (fun n : ℕ => 1 / ((a (n+1) : ℝ) - 5 * (-1 : ℝ)^(n+1) * (Nat.fib (2*k+1) : ℝ)^2))
-    (1 / (2 * (a (2*k+1) : ℝ))) := by
-  let m := 2*k+1
+theorem OMA.solution : type_of% @OMA.S_oeis_a001254.main := by
+  intro k; let m := 2*k+1
   have hm : Odd m := ⟨k, rfl⟩
   have hs := h_summable m
   have tail := (summable_nat_add_iff m).mpr hs
@@ -151,6 +148,4 @@ theorem series (k : ℕ) : HasSum
   exact tot.congr_fun (fun n => term m n hm)
 
 end
-end LucasReciprocal
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a001254.main := LucasReciprocal.series
