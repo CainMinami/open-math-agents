@@ -33,14 +33,15 @@ private lemma col_diff {p u v : ℕ} [NeZero p] (hp : 0 < p) (hu : u < (8 * p) ^
     have hb' : dig p u k / p = dig p v k / p := congrArg Fin.val hb
     have ha := Nat.mod_add_div (dig p u k) p; have hc := Nat.mod_add_div (dig p v k) p
     rw [hb'] at ha; simp [crd, ZMod.val_natCast]; omega
-  obtain ⟨h0, h1, h2, _, _⟩ := (show _ ∧ _ ∧ _ ∧ _ ∧ _ from by simpa [col, Prod.mk.injEq] using h)
+  simp only [col, Prod.mk.injEq] at h
+  obtain ⟨h0, h1, h2, _, _⟩ := h
   rw [← dd 0 h0, ← dd 1 h1, ← dd 2 h2, dig_pk p u hp hu, dig_pk p v hp hv]; ring
 
 private lemma col_crds {p u v : ℕ} (hp : 0 < p) (h : col p hp u = col p hp v) :
     crd p v 1 - crd p u 1 = crd p v 0 ^ 2 - crd p u 0 ^ 2 ∧
     crd p v 2 - crd p u 2 = crd p v 0 ^ 3 - crd p u 0 ^ 3 := by
-  have h1 : crd p u 1 - crd p u 0 ^ 2 = crd p v 1 - crd p v 0 ^ 2 := congrArg (fun a : Pal p => a.2.2.2.1) h
-  have h2 : crd p u 2 - crd p u 0 ^ 3 = crd p v 2 - crd p v 0 ^ 3 := congrArg (fun a : Pal p => a.2.2.2.2) h
+  simp only [col, Prod.mk.injEq] at h
+  obtain ⟨_, _, _, h1, h2⟩ := h
   exact ⟨by linear_combination -h1, by linear_combination -h2⟩
 
 private lemma secants {p : ℕ} [NeZero p] (hp : 0 < p) {u v w x s t : ℕ}
@@ -60,9 +61,10 @@ private lemma secants {p : ℕ} [NeZero p] (hp : 0 < p) {u v w x s t : ℕ}
   have lz {a b : ℤ} (ha : -(8 * (p : ℤ)) < a ∧ a < 8 * p) (h : a + (8 * p : ℤ) * b = 0) : a = 0 :=
     Int.eq_zero_of_abs_lt_dvd ⟨-b, by linarith⟩ (abs_lt.mpr ha)
   have e0 : D 0 = 0 := lz (bnd 0) eqn
-  have h' : D 1 + (8 * p : ℤ) * D 2 = 0 := by simpa [e0, (show (0 : ℤ) < 8 * p by positivity).ne', mul_eq_zero] using eqn
+  have hb : (8 * p : ℤ) ≠ 0 := by positivity
+  have h' : D 1 + (8 * p : ℤ) * D 2 = 0 := by simpa [e0, hb, mul_eq_zero] using eqn
   have e1' : D 1 = 0 := lz (bnd 1) h'
-  have e2' : D 2 = 0 := by simpa [e1', (show (0 : ℤ) < 8 * p by positivity).ne', mul_eq_zero] using h'
+  have e2' : D 2 = 0 := by simpa [e1', hb, mul_eq_zero] using h'
   exact ⟨by simpa [D, V, sub_eq_zero] using congrArg (fun z : ℤ => (z : ZMod p)) e1',
          by simpa [D, V, sub_eq_zero] using congrArg (fun z : ℤ => (z : ZMod p)) e2'⟩
 
@@ -72,14 +74,15 @@ private lemma uniq_pair {p a d : ℕ} [Fact p.Prime] (hp : 3 < p) (hd : 0 < d) (
     (e2 : col p (by omega) (a + l * d) = col p (by omega) (a + k * d)) : i = k ∧ j = l := by
   let f (m : ℕ) : ZMod p := a + (m : ZMod p) * d
   have b (m : ℕ) (hm' : m ≤ 3) : a + m * d < (8 * p) ^ 3 :=
-    lt_of_le_of_lt (Nat.add_le_add_left (Nat.mul_le_mul_right d hm') _) hm
+    by nlinarith
   have hD : (d : ZMod p) ≠ 0 := fun h => by
     have h0 : crd p (a + j * d) 0 = crd p (a + i * d) 0 := by
       rw [crd0 (by omega) (b j hjl), crd0 (by omega) (b i (by omega))]; push_cast; simp [h]
     obtain ⟨h1, h2⟩ := col_crds (by omega) e1; rw [h0, sub_self, sub_eq_zero] at h1 h2
     have hh := col_diff (by omega) (b j hjl) (b i (by omega)) e1
     rw [h0, h1, h2] at hh; simp at hh
-    exact (Nat.add_lt_add_left (Nat.mul_lt_mul_of_pos_right hij hd) a).ne' (by omega)
+    have := Nat.mul_lt_mul_of_pos_right hij hd
+    omega
   have inj {v w : ℕ} (hv : v ≤ 3) (hw : w ≤ 3) (e : f v = f w) : v = w :=
     ((ZMod.natCast_eq_natCast_iff ..).mp (mul_right_cancel₀ hD (add_left_cancel e : (v : ZMod p) * d = w * d))).eq_of_lt_of_lt
       (by omega) (by omega)
@@ -89,8 +92,9 @@ private lemma uniq_pair {p a d : ℕ} [Fact p.Prime] (hp : 3 < p) (hd : 0 < d) (
   rw [h1.1, h2.1, h1.2, h2.2] at hsec
   simp only [crd0 (by omega) (b i (by omega)), crd0 (by omega) (b j hjl),
     crd0 (by omega) (b k (by omega)), crd0 (by omega) (b l hl), Nat.cast_add, Nat.cast_mul] at hsec
-  have hne : ((l - k : ℕ) : ZMod p) ≠ 0 := fun he =>
-    Nat.not_dvd_of_pos_of_lt (by omega : 0 < l - k) (by omega : l - k < p) ((ZMod.natCast_eq_zero_iff (l - k) p).mp he)
+  have hne : ((l - k : ℕ) : ZMod p) ≠ 0 := by
+    rw [Ne, ZMod.natCast_eq_zero_iff]
+    exact Nat.not_dvd_of_pos_of_lt (by omega) (by omega)
   have hji : f j ≠ f i := fun h => hij.ne' (inj hjl (by omega) h)
   have one : ((l - k : ℕ) : ZMod p) * (f j - f i) = ((j - i : ℕ) : ZMod p) * (f l - f k) := by
     simp only [f, Nat.cast_sub hkl.le, Nat.cast_sub hij.le]; ring
@@ -140,28 +144,23 @@ end OMA.E160
 
 open Filter OMA.E160 in
 theorem OMA.solution : type_of% @Erdos160.erdos_160.known_upper := by
-  refine Asymptotics.IsBigO.of_bound 8192 ?_
-  filter_upwards [eventually_ge_atTop 64] with n hn
+  refine Asymptotics.IsBigO.of_bound 51200 ?_
+  filter_upwards [eventually_ge_atTop 1] with n hn
   let x := (n : ℝ) ^ ((1 : ℝ) / 3)
-  have hx : 1 ≤ x := Real.one_le_rpow (by exact_mod_cast (show 1 ≤ n by omega)) (by norm_num)
+  have hx : 1 ≤ x := Real.one_le_rpow (by exact_mod_cast hn) (by norm_num)
   have hx3 : x ^ 3 = n := by rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity)]; norm_num
   have hx2 : x ^ 2 = (n : ℝ) ^ ((2 : ℝ) / 3) := by rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity)]; norm_num
-  have h4 : 3 < ⌈x⌉₊ := by
-    by_contra! bad
-    have := pow_le_pow_left₀ (by linarith) (Nat.le_ceil x |>.trans (by exact_mod_cast bad : (⌈x⌉₊ : ℝ) ≤ 3)) 3
-    rw [hx3] at this
-    have : (64 : ℝ) ≤ n := by exact_mod_cast hn
-    linarith
-  obtain ⟨p, hp, hl, hu⟩ := Nat.exists_prime_lt_and_le_two_mul ⌈x⌉₊ (by omega)
+  -- Shifting the Bertrand interval keeps the prime above every progression index.
+  obtain ⟨p, hp, hl, hu⟩ := Nat.exists_prime_lt_and_le_two_mul (⌈x⌉₊ + 3) (by omega)
   let : Fact p.Prime := ⟨hp⟩
-  have hxp : x < p := (Nat.le_ceil x).trans_lt (by exact_mod_cast hl)
+  have hxp : x < p := (Nat.le_ceil x).trans_lt (by exact_mod_cast (show ⌈x⌉₊ < p by omega))
   have hnp : n < (8 * p) ^ 3 := by
     have H := pow_lt_pow_left₀ (show x < 8 * (p : ℝ) by linarith) (by linarith) (by decide : 3 ≠ 0)
     rw [hx3] at H; exact_mod_cast H
-  have hpb : (p : ℝ) ≤ 4 * x := by
+  have hpb : (p : ℝ) ≤ 10 * x := by
     have := Nat.ceil_lt_add_one (by linarith : 0 ≤ x)
-    have : (p : ℝ) ≤ 2 * ⌈x⌉₊ := by exact_mod_cast hu
+    have : (p : ℝ) ≤ 2 * (⌈x⌉₊ + 3) := by exact_mod_cast hu
     linarith
   have hr : (Erdos160.erdos_160.h n : ℝ) ≤ 512 * (p : ℝ) ^ 2 := by exact_mod_cast fin_bnd (p := p) (n := n) (by omega) hnp
   rw [Real.norm_of_nonneg (by positivity), Real.norm_of_nonneg (by positivity), ← hx2]
-  nlinarith [mul_nonneg (by linarith : 0 ≤ 4 * x - p) (by positivity : (0 : ℝ) ≤ 4 * x + p)]
+  nlinarith [pow_le_pow_left₀ (by positivity) hpb 2]

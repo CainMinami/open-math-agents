@@ -41,22 +41,11 @@ private theorem weight_mono {s t : Finset ℕ} (h : s ⊆ t) : weight s ≤ weig
   unfold weight
   exact Finset.sum_le_sum_of_subset_of_nonneg h fun n _ _ => unit_nonneg n
 
-theorem mem_allowed_of_ge (s : Finset ℕ) {m : ℕ} (h : ∀ n ∈ s, n ≤ m) : m ∈ allowed s := by
-  by_cases hm : m = 0
-  · exact Or.inr (Or.inl hm)
-  · refine Or.inr (Or.inr ?_)
-    have hfilter : s.filter (fun n => m < n) = ∅ :=
-      Finset.filter_false_of_mem (fun _ hn => not_lt_of_ge (h _ hn))
-    rw [tailWeight, hfilter, weight_empty]
-    exact unit_pos (Nat.pos_of_ne_zero hm)
-
 private theorem fits_empty (A : Set ℕ) : Fits ∅ A := by
-  refine ⟨by simp, ?_, ?_⟩
-  · intro m hm
-    change m ∈ (∅ : Finset ℕ) at hm
-    simp at hm
-  · intro m _
-    exact mem_allowed_of_ge ∅ (by simp)
+  refine ⟨by simp, by simp, fun m _ => Or.inr ?_⟩
+  rcases Nat.eq_zero_or_pos m with h | h
+  · exact Or.inl h
+  · exact Or.inr (by simpa [tailWeight, weight_empty] using unit_pos h)
 
 private noncomputable abbrev remainder := Erdos282.greedyUnitFractionRem
 
@@ -108,17 +97,9 @@ private theorem prepend_footprint {A : Set ℕ} {x : ℚ} {n : ℕ} {s : Finset 
     (hs : x - unit n = weight s) (hfit : Fits s (A \ {n})) :
     x = weight (insert n s) ∧ Fits (insert n s) A := by
   obtain ⟨hs0, hsA, hsAllowed⟩ := hfit
-  have hn : n ∉ s := by
-    intro hns
-    exact (hsA hns).2 (by simp)
-  have hsum : x = weight (insert n s) := by
-    rw [weight_insert hn]
-    linarith only [hs]
-  refine ⟨hsum, ?_, ?_, ?_⟩
-  · rw [Finset.mem_insert]
-    rintro (hzero | hmem)
-    · exact (candidate_pos hx hmin.1).ne' hzero.symm
-    · exact hs0 hmem
+  have hn : n ∉ s := fun h => (hsA h).2 rfl
+  have hsum : x = weight (insert n s) := by rw [weight_insert hn]; linarith only [hs]
+  refine ⟨hsum, by simp [(candidate_pos hx hmin.1).ne, hs0], ?_, ?_⟩
   · intro m hm
     change m ∈ insert n s at hm
     rcases Finset.mem_insert.mp hm with rfl | hmem
@@ -141,12 +122,11 @@ private theorem prepend_footprint {A : Set ℕ} {x : ℚ} {n : ℕ} {s : Finset 
         rw [hsum]
         exact weight_mono (Finset.filter_subset _ _)
       exact htail.trans_lt hlt
-    · have hm' : m ∈ A \ {n} :=
-        ⟨hm, fun heq => hmem (Finset.mem_insert.mpr (Or.inl (Set.mem_singleton_iff.mp heq)))⟩
-      have hmAllowed : m ∈ s ∨ m = 0 ∨ tailWeight s m < unit m := hsAllowed hm'
-      have hbound : tailWeight s m < unit m :=
-        (hmAllowed.resolve_left (fun hs' => hmem (Finset.mem_insert_of_mem hs'))).resolve_left hm0
-      simpa only [tailWeight, Finset.filter_insert, if_neg hmn] using hbound
+    · rcases hsAllowed (show m ∈ A \ {n} from
+        ⟨hm, fun e => hmem (Finset.mem_insert.2 (Or.inl e))⟩) with hs' | h0 | h
+      · exact (hmem (Finset.mem_insert_of_mem hs')).elim
+      · exact (hm0 h0).elim
+      · simpa only [tailWeight, Finset.filter_insert, if_neg hmn] using h
 
 private theorem footprint_of_zero (t : ℕ) :
     ∀ {A : Set ℕ} {x : ℚ}, 0 ≤ x → remainder A x t = 0 →
@@ -204,9 +184,7 @@ private theorem zero_of_footprint (s : Finset ℕ) :
       have htail : tailWeight (insert n s) m = weight (insert n s) := by
         rw [tailWeight, Finset.filter_true_of_mem hlt]
       have hmpos := candidate_pos hx hm
-      have hallow : m ∈ insert n s ∨ m = 0 ∨ tailWeight (insert n s) m < unit m :=
-        hallowed hm.1
-      rcases hallow with hmem | hzero | hbound
+      rcases hallowed hm.1 with hmem | hzero | hbound
       · exact (lt_irrefl m) (hlt m hmem)
       · exact hmpos.ne' hzero
       · rw [htail] at hbound
@@ -219,9 +197,7 @@ private theorem zero_of_footprint (s : Finset ℕ) :
           fun heq => (hmin m hm).ne' (Set.mem_singleton_iff.mp heq)⟩
       · intro m hm
         change m ∈ s ∨ m = 0 ∨ tailWeight s m < unit m
-        have hallow : m ∈ insert n s ∨ m = 0 ∨ tailWeight (insert n s) m < unit m :=
-          hallowed hm.1
-        rcases hallow with hmem | hzero | hbound
+        rcases hallowed hm.1 with hmem | hzero | hbound
         · refine Or.inl ((Finset.mem_insert.mp hmem).resolve_left ?_)
           exact fun heq => hm.2 (Set.mem_singleton_iff.mpr heq)
         · exact Or.inr (Or.inl hzero)

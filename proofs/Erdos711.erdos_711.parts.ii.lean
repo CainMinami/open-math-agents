@@ -40,25 +40,24 @@ private lemma scale {n₀ n B : ℕ} (hn₀ : 0 < n₀) (hn : n₀ * (3 * n₀ +
   have hdpos : 0 < d := by omega
   have hidx (j : Fin n₀) : d * (j.1 + 1) - 1 < n := by
     have h1 : d * (j.1 + 1) ≤ d * n₀ := Nat.mul_le_mul_left d j.2
-    have h2 : 0 < d * (j.1 + 1) := Nat.mul_pos hdpos (Nat.succ_pos _)
+    have h2 : 0 < d * (j.1 + 1) := by positivity
     omega
   have key (j : Fin n₀) : ∃ u, a ⟨d * (j.1 + 1) - 1, hidx j⟩ = d * u ∧ (j.1 + 1) ∣ u ∧ n₀ < u ∧ u < n₀ + (2 * n₀ + 1) := by
     obtain ⟨hlo, hhi, hdvd⟩ := hb ⟨d * (j.1 + 1) - 1, hidx j⟩
-    have h2 : 0 < d * (j.1 + 1) := Nat.mul_pos hdpos (Nat.succ_pos _)
+    have h2 : 0 < d * (j.1 + 1) := by positivity
     rw [show d * (j.1 + 1) - 1 + 1 = d * (j.1 + 1) by omega] at hdvd
     obtain ⟨t, ht⟩ := hdvd
     refine ⟨(j.1 + 1) * t, by rw [ht]; ring, Dvd.intro _ rfl,
       Nat.lt_of_mul_lt_mul_left (a := d) (by rw [← mul_assoc]; omega),
       Nat.lt_of_mul_lt_mul_left (a := d) (by rw [← mul_assoc, show d * (n₀ + (2 * n₀ + 1)) = 3 * (d * n₀) + d by ring]; omega)⟩
-  refine ⟨fun j => a ⟨d * (j.1 + 1) - 1, hidx j⟩ / d, fun j j' hjj => ?_, fun j => ?_⟩
-  · simp only at hjj
-    obtain ⟨u, hu, -, -, -⟩ := key j; obtain ⟨u', hu', -, -, -⟩ := key j'
-    rw [hu, hu', Nat.mul_div_cancel_left _ hdpos, Nat.mul_div_cancel_left _ hdpos] at hjj
-    have h3 := Fin.mk.inj (ha (show a ⟨d * (j.1 + 1) - 1, hidx j⟩ = a ⟨d * (j'.1 + 1) - 1, hidx j'⟩ by rw [hu, hu', hjj]))
-    have h4 : 0 < d * (j.1 + 1) := Nat.mul_pos hdpos (Nat.succ_pos j.1)
-    have h5 : 0 < d * (j'.1 + 1) := Nat.mul_pos hdpos (Nat.succ_pos j'.1)
-    exact Fin.ext (by have := Nat.eq_of_mul_eq_mul_left hdpos (by omega : d * (j.1 + 1) = d * (j'.1 + 1)); omega)
-  · obtain ⟨u, hu, hdv, hlo, hhi⟩ := key j; simp only [hu, Nat.mul_div_cancel_left _ hdpos]; exact ⟨hlo, hhi, hdv⟩
+  -- Keep the quotients supplied by divisibility and cancel the common scale directly.
+  choose g hg hd hl hu using key
+  refine ⟨g, fun i j e => ?_, fun i => ⟨hl i, hu i, hd i⟩⟩
+  have he := Fin.mk.inj (ha ((hg i).trans ((congrArg (d * ·) e).trans (hg j).symm)))
+  have hi : 0 < d * (i.1 + 1) := by positivity
+  have hj : 0 < d * (j.1 + 1) := by positivity
+  have := Nat.eq_of_mul_eq_mul_left hdpos (by omega : d * (i.1 + 1) = d * (j.1 + 1))
+  exact Fin.ext (by omega)
 
 private def certK : List ℕ := [
   2268, 2304, 2352, 2430, 2520, 2560, 2592, 2640, 2646, 2673, 2688, 2700, 2744, 2772, 2800, 2835,

@@ -19,29 +19,31 @@ namespace OMA.E1213
 
 open Finset
 
+lemma growth {w : ℕ → ℕ} {m D : ℕ} (h : ∀ j < m, w (j + 1) ≤ w j + D) :
+    ∀ t i, i + t ≤ m → w (i + t) ≤ w i + D * t := by
+  intro t
+  induction t with
+  | zero => simp
+  | succ t ih =>
+    intro i hi
+    have := ih i (by omega)
+    have := h (i + t) (by omega)
+    rw [← add_assoc, Nat.mul_succ]
+    omega
+
 /-- A sequence with steps at most `D` that starts at most `Y` and ends above `2Y`
 spends at least `Y / D - 1` steps in `(Y, 2Y]`. -/
 lemma cross (w : ℕ → ℕ) (m D Y : ℕ) (hstep : ∀ j < m, w (j + 1) ≤ w j + D) (h0 : w 0 ≤ Y)
     (hm : 2 * Y < w m) :
     ∃ k n, n ≤ m ∧ Y < D * (n - k) ∧ ∀ j ∈ Ioo k n, Y < w j ∧ w j ≤ 2 * Y := by
   classical
-  have hgrow : ∀ t i, i + t ≤ m → w (i + t) ≤ w i + D * t := by
-    intro t
-    induction t with
-    | zero => simp
-    | succ t ih =>
-      intro i hi
-      have := ih i (by omega)
-      have := hstep (i + t) (by omega)
-      rw [← add_assoc, Nat.mul_succ]
-      omega
   have h2 : ∃ j, 2 * Y < w j ∧ j ≤ m := ⟨m, hm, le_rfl⟩
   obtain ⟨n, hn, hmin⟩ : ∃ n, (2 * Y < w n ∧ n ≤ m) ∧ ∀ j < n, ¬(2 * Y < w j ∧ j ≤ m) :=
     ⟨_, Nat.find_spec h2, fun _ => Nat.find_min h2⟩
   obtain ⟨k, hk, hkn, hgt⟩ : ∃ k, w k ≤ Y ∧ k ≤ n ∧ ∀ j, k < j → j ≤ n → ¬w j ≤ Y :=
     ⟨_, Nat.findGreatest_spec (P := (w · ≤ Y)) (Nat.zero_le n) h0, Nat.findGreatest_le n,
       fun _ => Nat.findGreatest_is_greatest⟩
-  have := hgrow (n - k) k (by omega)
+  have := growth hstep (n - k) k (by omega)
   rw [Nat.add_sub_of_le hkn] at this
   refine ⟨k, n, hn.2, by omega, fun j hj => ?_⟩
   rw [mem_Ioo] at hj
@@ -65,47 +67,39 @@ lemma sum_Ico_eq (A : ℕ → ℕ) {u v : ℕ} (h : u ≤ v) : ∑ i ∈ Ico u v
 
 end OMA.E1213
 
-open Finset OMA.E1213 in
+open Finset OMA.E1213 Real in
 theorem OMA.solution : type_of% @Erdos1213.erdos_1213.variants.hegyvari := by
   refine ⟨1000, by norm_num, ?_⟩
   intro a K ha hK s A hs hA0 _ hgap hbig
   by_contra hno
-  have hstepA : ∀ t i, i + t < s → A (i + t) ≤ A i + K * t := by
-    intro t
-    induction t with
-    | zero => simp
-    | succ t ih =>
-      intro i hi
-      have := ih i (by omega)
-      have := hgap (i + t) (by omega)
-      rw [← add_assoc, Nat.mul_succ]
-      omega
+  have hstepA := growth (w := A) (m := s - 1) (D := K)
+    (fun j hj => by have := hgap j (by omega); omega)
   have hAle : ∀ i < s, A i ≤ a + K * i := fun i hi => by
     simpa [hA0] using hstepA i 0 (by omega)
   -- the parameters
-  set M : ℕ := ⌈Real.exp ((K : ℝ) + 2)⌉₊
+  set M : ℕ := ⌈exp ((K : ℝ) + 2)⌉₊
   set Y : ℕ := M * (a + K * M) with hYdef
-  have hM1 : 1 ≤ M := Nat.ceil_pos.2 (Real.exp_pos _)
+  have hM1 : 1 ≤ M := Nat.ceil_pos.2 (exp_pos _)
   have hKM : a + K * M ≤ Y := Nat.le_mul_of_pos_left _ hM1
   -- the size condition: 2Y < A (s - 1)
   have hYbig : 2 * Y < A (s - 1) := by
-    have h1 : (M : ℝ) < Real.exp (K + 2) + 1 := Nat.ceil_lt_add_one (Real.exp_pos _).le
-    have h2 := Real.add_one_le_exp ((K : ℝ) + 2)
+    have h1 : (M : ℝ) < exp (K + 2) + 1 := Nat.ceil_lt_add_one (exp_pos _).le
+    have h2 := add_one_le_exp ((K : ℝ) + 2)
     have hK1 : (1 : ℝ) ≤ K := by exact_mod_cast hK
     have ha1 : (1 : ℝ) ≤ a := by exact_mod_cast ha
-    have h3 : Real.exp (K + 2) ^ 3 ≤ Real.exp (1000 * K) := by
-      rw [← Real.exp_nat_mul]
-      exact Real.exp_le_exp.2 (by push_cast; linarith)
-    have h4 : (M : ℝ) * (a + K * M) ≤ 2 * Real.exp (K + 2) * (a + Real.exp (K + 2) * (2 * Real.exp (K + 2))) := by
+    have h3 : exp (K + 2) ^ 3 ≤ exp (1000 * K) := by
+      rw [← exp_nat_mul]
+      exact exp_le_exp.2 (by push_cast; linarith)
+    have h4 : (M : ℝ) * (a + K * M) ≤ 2 * exp (K + 2) * (a + exp (K + 2) * (2 * exp (K + 2))) := by
       gcongr <;> linarith
     have : ((2 * Y : ℕ) : ℝ) < A (s - 1) := by
       rw [hYdef]
       push_cast
       linarith [mul_le_mul_of_nonneg_left h3 (by positivity : (0 : ℝ) ≤ a),
         mul_le_mul_of_nonneg_left (le_self_pow₀ (by linarith) (by norm_num) :
-          Real.exp (K + 2) ≤ Real.exp (K + 2) ^ 3) (by positivity : (0 : ℝ) ≤ a),
-        mul_nonneg (by linarith : (0 : ℝ) ≤ a - 1) (by positivity : (0 : ℝ) ≤ Real.exp (K + 2) ^ 3),
-        mul_pos (by positivity : (0 : ℝ) < a) (Real.exp_pos (1000 * (K : ℝ)))]
+          exp (K + 2) ≤ exp (K + 2) ^ 3) (by positivity : (0 : ℝ) ≤ a),
+        mul_nonneg (by linarith : (0 : ℝ) ≤ a - 1) (by positivity : (0 : ℝ) ≤ exp (K + 2) ^ 3),
+        mul_pos (by positivity : (0 : ℝ) < a) (exp_pos (1000 * (K : ℝ)))]
     exact_mod_cast this
   -- s is large
   have hsM : M + 1 < s := by
@@ -128,23 +122,21 @@ theorem OMA.solution : type_of% @Erdos1213.erdos_1213.variants.hegyvari := by
     (fun q => q.2 + q.1 ≤ s ∧ Y < F q ∧ F q ≤ 2 * Y)
   let TL : ℕ → Finset ℕ := fun L => (range s).filter
     (fun u => u + L ≤ s ∧ Y < F (L, u) ∧ F (L, u) ≤ 2 * Y)
-  have hcardT : T.card ≤ Y := by
-    have hmaps : Set.MapsTo F T (Ioc Y (2 * Y)) := by
-      intro q hq
-      simp only [T, coe_filter, Set.mem_setOf_eq] at hq
-      rw [coe_Ioc, Set.mem_Ioc]
-      exact ⟨hq.2.2.1, hq.2.2.2⟩
+  have hcardT : #T ≤ Y := by
+    have hmaps : Set.MapsTo F T (Ioc Y (2 * Y)) := fun _ hq =>
+      mem_Ioc.2 (mem_filter.1 hq).2.2
     have hinjF : Set.InjOn F T := by
       intro q hq q' hq' h
       simp only [T, coe_filter, Set.mem_setOf_eq, mem_product, mem_Icc] at hq hq'
       have := hinj q.2 q.1 q'.2 q'.1 hq.1.1.1 hq.2.1 hq'.1.1.1 hq'.2.1 h
       exact Prod.ext this.2 this.1
     have := card_le_card_of_injOn F hmaps hinjF
-    rwa [Nat.card_Ioc, show 2 * Y - Y = Y by omega] at this
-  have hsumT : T.card = ∑ L ∈ Icc 1 M, (TL L).card := by
+    rw [Nat.card_Ioc] at this
+    omega
+  have hsumT : #T = ∑ L ∈ Icc 1 M, #(TL L) := by
     simp only [T, TL, card_filter, sum_product]
   -- each length contributes
-  have hper : ∀ L ∈ Icc 1 M, Y < K * L * ((TL L).card + 1) := by
+  have hper : ∀ L ∈ Icc 1 M, Y < K * L * (#(TL L) + 1) := by
     intro L hL
     rw [mem_Icc] at hL
     let w : ℕ → ℕ := fun j => P A (j + L) - P A j
@@ -178,11 +170,10 @@ theorem OMA.solution : type_of% @Erdos1213.erdos_1213.variants.hegyvari := by
     rw [Nat.card_Ioo] at hc
     exact hY.trans_le (Nat.mul_le_mul_left _ (by omega))
   -- sum over lengths in the reals
-  have hK0 : (0 : ℝ) < K := by exact_mod_cast hK
-  have hreal : ∀ L ∈ Icc 1 M, (Y : ℝ) * (L : ℝ)⁻¹ < K * (((TL L).card : ℝ) + 1) := by
+  have hreal : ∀ L ∈ Icc 1 M, (Y : ℝ) * (L : ℝ)⁻¹ < K * ((#(TL L) : ℝ) + 1) := by
     intro L hL
     rw [mul_inv_lt_iff₀ (Nat.cast_pos.2 (mem_Icc.1 hL).1)]
-    have h : (Y : ℝ) < K * L * (((TL L).card : ℝ) + 1) := by exact_mod_cast hper L hL
+    have h : (Y : ℝ) < K * L * ((#(TL L) : ℝ) + 1) := by exact_mod_cast hper L hL
     nlinarith
   have hsum := sum_lt_sum_of_nonempty ⟨1, by simp [hM1]⟩ hreal
   rw [← mul_sum, ← mul_sum, sum_add_distrib] at hsum
@@ -192,20 +183,20 @@ theorem OMA.solution : type_of% @Erdos1213.erdos_1213.variants.hegyvari := by
     rfl
   have hlog : (K : ℝ) + 2 ≤ harmonic M := by
     have h1 := log_add_one_le_harmonic M
-    have h2 : Real.exp ((K : ℝ) + 2) ≤ M := Nat.le_ceil _
-    have h3 : (K : ℝ) + 2 ≤ Real.log ((M + 1 : ℕ) : ℝ) := by
-      rw [← Real.log_exp ((K : ℝ) + 2)]
-      apply Real.log_le_log (Real.exp_pos _)
+    have h2 : exp ((K : ℝ) + 2) ≤ M := Nat.le_ceil _
+    have h3 : (K : ℝ) + 2 ≤ log ((M + 1 : ℕ) : ℝ) := by
+      rw [← log_exp ((K : ℝ) + 2)]
+      apply log_le_log (exp_pos _)
       push_cast
       linarith
     linarith
-  have hcount : (∑ L ∈ Icc 1 M, ((TL L).card : ℝ)) ≤ Y := by
+  have hcount : (∑ L ∈ Icc 1 M, (#(TL L) : ℝ)) ≤ Y := by
     rw [hsumT] at hcardT
     exact_mod_cast hcardT
   rw [hH] at hsum
   simp only [sum_const, Nat.card_Icc, Nat.add_sub_cancel] at hsum
   have hYge : (K : ℝ) * M ≤ Y := by exact_mod_cast (show K * M ≤ Y by omega)
   have e1 := mul_le_mul_of_nonneg_left hlog (Nat.cast_nonneg Y)
-  have e2 := mul_le_mul_of_nonneg_left hcount hK0.le
+  have e2 := mul_le_mul_of_nonneg_left hcount K.cast_nonneg
   rw [nsmul_eq_mul, mul_one] at hsum
   nlinarith [e1, e2, hsum, hYge]

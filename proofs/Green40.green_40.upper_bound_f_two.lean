@@ -83,14 +83,9 @@ private lemma code_of_columns {n : ℕ} {S : Type*} [AddCommGroup S] [Module (ZM
     ∃ V : Submodule (ZMod 2) (𝔽₂ n), IsCoveringSubspace n 2 V ∧
       Nat.card V = 2 ^ (n - Module.finrank (ZMod 2) S) := by
   classical
-  let L : 𝔽₂ n →ₗ[ZMod 2] S :=
-    { toFun := fun x => ∑ i, x i • col i
-      map_add' := fun _ _ => by simp [add_smul, sum_add_distrib]
-      map_smul' := fun _ _ => by simp [smul_sum, mul_smul] }
-  let e (i : Fin n) : 𝔽₂ n := Pi.single i 1
-  have hL (i : Fin n) : L (e i) = col i := by
-    change ∑ j, (Pi.single i 1 : 𝔽₂ n) j • col j = col i
-    rw [sum_eq_single i] <;> simp_all [Pi.single_eq_of_ne]
+  let e := Pi.basisFun (ZMod 2) (Fin n)
+  let L : 𝔽₂ n →ₗ[ZMod 2] S := e.constr (ZMod 2) col
+  have hL (i : Fin n) : L (e i) = col i := e.constr_basis _ _ _
   have rep (s : S) : ∃ z ∈ hammingBall n 2, L z = s := by
     obtain ⟨i, j, hij⟩ := hcol s
     refine ⟨e i + e j, ?_, by rw [map_add, hL, hL, hij]⟩
@@ -98,7 +93,7 @@ private lemma code_of_columns {n : ℕ} {S : Type*} [AddCommGroup S] [Module (ZM
     calc _ ≤ ({i, j} : Finset _).card := card_le_card fun k hk => by
           by_contra h
           simp only [mem_insert, mem_singleton, not_or] at h
-          exact (mem_filter.1 hk).2 (by simp [e, Pi.single_eq_of_ne, h.1, h.2])
+          exact (mem_filter.1 hk).2 (by simp [e, Pi.basisFun_apply, Pi.single_eq_of_ne, h.1, h.2])
       _ ≤ 2 := by simpa using card_insert_le i {j}
   refine ⟨L.ker, Set.eq_univ_of_forall fun x => ?_, ?_⟩
   · obtain ⟨z, hz, h⟩ := rep (L x)
@@ -113,21 +108,18 @@ private lemma code_of_columns {n : ℕ} {S : Type*} [AddCommGroup S] [Module (ZM
 private lemma ball_bound (n : ℕ) : Nat.card (hammingBall n 2) ≤ 1 + n + n.choose 2 := by
   classical
   let U := (univ : Finset (Fin n))
-  let S := (U.powersetCard 0 ∪ U.powersetCard 1) ∪ U.powersetCard 2
+  let S := (range 3).biUnion fun k => U.powersetCard k
   let F (x : hammingBall n 2) : ↥S := ⟨U.filter fun i => x.1 i ≠ 0, by
-    have h : (U.filter fun i => x.1 i ≠ 0).card ≤ 2 := x.2
-    have hc : (U.filter fun i => x.1 i ≠ 0).card = 0 ∨
-      (U.filter fun i => x.1 i ≠ 0).card = 1 ∨ (U.filter fun i => x.1 i ≠ 0).card = 2 := by omega
-    simpa [S, U, mem_powersetCard, or_assoc] using hc⟩
+    exact mem_biUnion.2 ⟨_, mem_range.2 (Nat.lt_succ_of_le x.2),
+      mem_powersetCard.2 ⟨filter_subset _ _, rfl⟩⟩⟩
   have hinj : Function.Injective F := fun x y h => Subtype.ext <| funext fun i => by
     have hm : x.1 i ≠ 0 ↔ y.1 i ≠ 0 := by
       simpa [F, U] using congrArg (i ∈ ·.1) h
     exact (by decide : ∀ a b : ZMod 2, (a ≠ 0 ↔ b ≠ 0) → a = b) _ _ hm
   calc Nat.card (hammingBall n 2) ≤ S.card := by
         simpa only [Nat.card_eq_fintype_card, Fintype.card_coe] using Nat.card_le_card_of_injective F hinj
-    _ ≤ ((U.powersetCard 0).card + (U.powersetCard 1).card) + (U.powersetCard 2).card :=
-        (card_union_le _ _).trans (Nat.add_le_add_right (card_union_le _ _) _)
-    _ = _ := by simp [U, card_powersetCard]
+    _ ≤ ∑ k ∈ range 3, (U.powersetCard k).card := card_biUnion_le
+    _ = _ := by simp [U, card_powersetCard, sum_range_succ]
 
 end OMA.G40
 
@@ -177,11 +169,10 @@ theorem OMA.solution : type_of% @Green40.green_40.upper_bound_f_two := by
     rw [h2r]; have : 0 < t := by dsimp [t]; positivity
     nlinarith [show 0 < t ^ 2 by positivity]
   have hnat : 5 * (2 ^ (n - r) * Nat.card (hammingBall n 2)) ≤ 7 * 2 ^ n := by
-    have hsp : (2 : ℕ) ^ n = 2 ^ (n - r) * 2 ^ r := by
-      rw [← pow_add, Nat.sub_add_cancel (by dsimp [n, r]; omega)]
-    calc _ = 2 ^ (n - r) * (5 * Nat.card (hammingBall n 2)) := by ring
-      _ ≤ 2 ^ (n - r) * (7 * 2 ^ r) := Nat.mul_le_mul_left _ hb
-      _ = _ := by rw [hsp]; ring
+    rw [show (2 : ℕ) ^ n = 2 ^ (n - r) * 2 ^ r by
+      rw [← pow_add, Nat.sub_add_cancel (by dsimp [n, r]; omega)]]
+    rw [mul_left_comm 5, mul_left_comm 7]
+    exact Nat.mul_le_mul_left _ hb
   have hr : (5 : ℝ) * ((2 ^ (n - r) * Nat.card (hammingBall n 2) : ℕ) : ℝ) ≤ 7 * ((2 ^ n : ℕ) : ℝ) := by
     exact_mod_cast hnat
   have hd : (0 : ℝ) < ((2 ^ n : ℕ) : ℝ) := by positivity

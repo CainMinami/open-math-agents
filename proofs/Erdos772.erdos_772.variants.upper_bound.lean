@@ -33,18 +33,16 @@ theorem OMA.solution : type_of% @Erdos772.erdos_772.variants.upper_bound := by
         congrArg (· % B) he
     exact ⟨hlr, Nat.mul_left_cancel (by omega) (Nat.add_left_cancel (hlr ▸ he))⟩
   have hpair {i j k l : ℕ} (hs : i + j = k + l) (hq : i ^ 2 + j ^ 2 = k ^ 2 + l ^ 2) :
-      (i = k ∧ j = l) ∨ (i = l ∧ j = k) := by
+      i = k ∨ i = l := by
     have hp : i * j = k * l := by nlinarith [congrArg (· ^ 2) hs]
     have h0 : ((i : ℤ) - k) * ((i : ℤ) - l) = 0 := by
       have hsz : (i : ℤ) + j = k + l := by exact_mod_cast hs
       have hpz : (i : ℤ) * j = k * l := by exact_mod_cast hp
       nlinarith
-    rcases mul_eq_zero.mp h0 with h | h
-    · exact .inl ⟨by exact_mod_cast sub_eq_zero.mp h, by omega⟩
-    · exact .inr ⟨by exact_mod_cast sub_eq_zero.mp h, by omega⟩
+    simpa [sub_eq_zero] using mul_eq_zero.mp h0
   have hrec {p q u v : Fin a × Fin (a ^ 2)} (he : enc p + enc q = enc u + enc v) :
-      ((p.1 = u.1 ∧ q.1 = v.1) ∨ (p.1 = v.1 ∧ q.1 = u.1)) ∧
-      ((p.2 = u.2 ∧ q.2 = v.2) ∨ (p.2 = v.2 ∧ q.2 = u.2)) := by
+      (p.1 = u.1 ∨ p.1 = v.1) ∧
+      (p.2 = u.2 ∨ p.2 = v.2) := by
     have hlt {c d : ℕ} (hc : c ≤ a ^ 2) (hd : d ≤ a ^ 2) : c ^ 2 + d ^ 2 < B ∧ c + d < B := by
       have : c ^ 2 ≤ a ^ 4 := by nlinarith
       have : d ^ 2 ≤ a ^ 4 := by nlinarith
@@ -53,20 +51,21 @@ theorem OMA.solution : type_of% @Erdos772.erdos_772.variants.upper_bound := by
       exact ⟨by omega, by omega⟩
     have h1 (f : Fin a) : f.1 ≤ a ^ 2 := f.2.le.trans (by nlinarith)
     have h2 (f : Fin (a ^ 2)) : f.1 ≤ a ^ 2 := f.2.le
-    have h' : p.1.1 ^ 2 + q.1.1 ^ 2 + B * (p.1.1 + q.1.1 + B * (p.2.1 ^ 2 + q.2.1 ^ 2 + B * (p.2.1 + q.2.1))) =
-        u.1.1 ^ 2 + v.1.1 ^ 2 + B * (u.1.1 + v.1.1 + B * (u.2.1 ^ 2 + v.2.1 ^ 2 + B * (u.2.1 + v.2.1))) := by
-      convert he using 1 <;> dsimp [enc] <;> ring
-    obtain ⟨hrq, h'⟩ := hsplit (hlt (h1 p.1) (h1 q.1)).1 (hlt (h1 u.1) (h1 v.1)).1 h'
+    have add (p q : Fin a × Fin (a ^ 2)) : enc p + enc q =
+        p.1.1 ^ 2 + q.1.1 ^ 2 + B * (p.1.1 + q.1.1 + B * (p.2.1 ^ 2 + q.2.1 ^ 2 + B * (p.2.1 + q.2.1))) := by
+      dsimp [enc]; ring
+    rw [add, add] at he
+    obtain ⟨hrq, h'⟩ := hsplit (hlt (h1 p.1) (h1 q.1)).1 (hlt (h1 u.1) (h1 v.1)).1 he
     obtain ⟨hrs, h'⟩ := hsplit (hlt (h1 p.1) (h1 q.1)).2 (hlt (h1 u.1) (h1 v.1)).2 h'
     obtain ⟨hcq, hcs⟩ := hsplit (hlt (h2 p.2) (h2 q.2)).1 (hlt (h2 u.2) (h2 v.2)).1 h'
     simp only [Fin.ext_iff]
     exact ⟨hpair hrs hrq, hpair hcs hcq⟩
   have hinj : Function.Injective enc := fun p q h => by
     obtain ⟨h1, h2⟩ := hrec (p := p) (q := p) (u := q) (v := q) (by rw [h])
-    exact Prod.ext (h1.elim And.left And.left) (h2.elim And.left And.left)
+    exact Prod.ext (by simpa using h1) (by simpa using h2)
   let A : Finset ℕ := univ.image enc
   have hAcard : A.card = a ^ 3 := by
-    rw [card_image_of_injective _ hinj, card_univ, Fintype.card_prod, Fintype.card_fin, Fintype.card_fin]
+    simp [A, card_image_of_injective _ hinj]
     ring
   obtain ⟨A', hA', hA'card⟩ := exists_subset_card_eq (hsize.trans_eq hAcard.symm)
   have hRep (m : ℕ) : sumRep (A' : Set ℕ) m ≤ k := by
@@ -88,8 +87,8 @@ theorem OMA.solution : type_of% @Erdos772.erdos_772.variants.upper_bound := by
         simp only [R, mem_filter, HasAntidiagonal.mem_antidiagonal] at hz
         obtain ⟨p, _, hp⟩ := mem_image.mp hz.2.1; obtain ⟨q, _, hq⟩ := mem_image.mp hz.2.2
         obtain ⟨hr, hc⟩ := hrec (p := p) (q := q) (u := u) (v := v) (by rw [hp, hq, hu, hv, hwm, hz.1])
-        exact mem_image.mpr ⟨p, mem_product.mpr ⟨by simpa [rows] using hr.imp And.left And.left,
-          by simpa [cols] using hc.imp And.left And.left⟩, hp⟩) (fun x hx y hy hxy => by
+        exact mem_image.mpr ⟨p, mem_product.mpr ⟨by simpa [rows] using hr,
+          by simpa [cols] using hc⟩, hp⟩) (fun x hx y hy hxy => by
         simp only [R, mem_coe, mem_filter, HasAntidiagonal.mem_antidiagonal] at hx hy
         exact Prod.ext hxy (by omega))).trans (card_image_le.trans ?_)
       rw [card_product]

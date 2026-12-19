@@ -45,10 +45,6 @@ def decode (n : ℕ) (i : Fin 5) : ZMod 7 := ((n / 10^i.val) % 10 : ℕ)
 def separated (x y : Fin 5 → ZMod 7) : Prop :=
   ∃ i : Fin 5, x i - y i ∉ ({-1,0,1} : Finset (ZMod 7))
 
-instance (x y : Fin 5 → ZMod 7) : Decidable (separated x y) := by
-  unfold separated
-  infer_instance
-
 lemma symm7 : ∀ a b : ZMod 7, a - b ∉ ({-1,0,1} : Finset (ZMod 7)) →
     b - a ∉ ({-1,0,1} : Finset (ZMod 7)) := by decide
 
@@ -130,14 +126,7 @@ lemma valid_product {a b m n : ℕ} (ha : a ∈ ValidCardinalities m)
   classical
   obtain ⟨A, hA, rfl⟩ := ha
   obtain ⟨B, hB, rfl⟩ := hb
-  let pair : ((Fin m → ZMod 7) × (Fin n → ZMod 7)) ↪ (Fin (m+n) → ZMod 7) :=
-    ⟨fun p => Fin.append p.1 p.2, by
-      rintro ⟨x,y⟩ ⟨x',y'⟩ eq
-      apply Prod.ext
-      · funext i
-        simpa using congrFun eq (Fin.castAdd n i)
-      · funext i
-        simpa using congrFun eq (Fin.natAdd m i)⟩
+  let pair := (Fin.appendEquiv (α := ZMod 7) m n).toEmbedding
   refine ⟨(A ×ˢ B).map pair, ?_, by simp⟩
   rintro z hz close
   obtain ⟨v, hv, w, hw, rfl⟩ := Finset.mem_sub.mp hz
@@ -179,21 +168,11 @@ lemma capacity_growth {a d : ℕ} (ha : a ∈ ValidCardinalities d) (hd : 0 < d)
   have hr : (C-ε)/C < 1 := (div_lt_one hCp).mpr (sub_lt_self _ he.1)
   have lim := tendsto_pow_atTop_nhds_zero_of_lt_one (div_nonneg (sub_nonneg.mpr he.2.le) hCp.le) hr
   filter_upwards [lim.eventually_lt_const (inv_pos.mpr hapos)] with n hn
-  have hdim : n ≤ d * (n / d) + d := by
-    have := Nat.mod_lt n hd
-    have := Nat.div_add_mod n d
-    omega
-  have hp : C^n ≤ (a : ℝ)^(n/d) * a := by
-    calc
-      C^n ≤ C^(d*(n/d)+d) := pow_le_pow_right₀ hC hdim
-      _ = _ := by rw [pow_add, pow_mul, hCa]
-  have small := mul_le_mul_of_nonneg_right hn.le (pow_pos hCp n).le
-  rw [div_pow, div_mul_cancel₀ _ (pow_ne_zero _ hCp.ne')] at small
-  apply (small.trans ?_).trans (padded_cardinality ha n)
-  calc
-    (a : ℝ)⁻¹ * C^n ≤ (a : ℝ)⁻¹ * ((a : ℝ)^(n/d) * a) :=
-      mul_le_mul_of_nonneg_left hp (inv_nonneg.mpr hapos.le)
-    _ = _ := by field_simp
+  rw [div_pow, ← one_div, div_lt_div_iff₀ (pow_pos hCp n) hapos, one_mul] at hn
+  refine le_trans ?_ (padded_cardinality ha n)
+  apply le_of_mul_le_mul_right _ hapos
+  refine hn.le.trans ((pow_le_pow_right₀ hC (Nat.lt_mul_div_succ n hd).le).trans_eq ?_)
+  rw [pow_mul, hCa, pow_succ]
 
 end C7Amplify
 

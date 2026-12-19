@@ -56,6 +56,17 @@ lemma repr (n : ℕ) : ∀ x ≤ (n + 1).factorial, ∃ S : Finset ℕ, S.card �
         · exact ⟨(hTmem e he).1, (hTmem e he).2.1⟩
       · rw [sum_insert hnot, hTsum]; linarith
 
+private lemma reciprocal_sum {S : Finset ℕ} {M : ℕ} (hM : M ≠ 0)
+    (hS : ∀ d ∈ S, 0 < d ∧ d ∣ M) :
+    ∑ y ∈ S.image (fun d => M / d), (y : ℚ)⁻¹ = (∑ d ∈ S, (d : ℚ)) / M := by
+  have inj : Set.InjOn (fun d => M / d) S := by
+    intro u hu v hv h
+    simp only at h
+    rw [← Nat.div_div_self (hS u hu).2 hM, h, Nat.div_div_self (hS v hv).2 hM]
+  rw [sum_image inj, sum_div]
+  refine sum_congr rfl fun d hd => ?_
+  rw [Nat.cast_div (hS d hd).2 (by exact_mod_cast (hS d hd).1.ne'), inv_div]
+
 lemma key (a b m : ℕ) (ha : 1 ≤ a) (hab : a < b) (hb : b ≤ (m + 1).factorial) :
     smallestCollection a b ≤ 2 * (m + 1) := by
   set M := (m + 1).factorial with hM
@@ -76,17 +87,6 @@ lemma key (a b m : ℕ) (ha : 1 ≤ a) (hab : a < b) (hb : b ≤ (m + 1).factori
   have hle2 : ∀ e ∈ S2, e ≤ r := fun e he => by rw [← hs2]; exact single_le_sum (f := fun x => x) (fun _ _ => Nat.zero_le _) he
   set T1 := S1.image (fun d => M / d) with hT1
   set T2 := S2.image (fun e => b * M / e) with hT2
-  have hinj1 : Set.InjOn (fun d => M / d) S1 := by
-    intro u hu v hv h
-    simp only at h
-    rw [← Nat.div_div_self (hS1 u hu).2 hMpos.ne', h, Nat.div_div_self (hS1 v hv).2 hMpos.ne']
-  have hinj2 : Set.InjOn (fun e => b * M / e) S2 := by
-    intro u hu v hv h
-    simp only at h
-    have hu' : u ∣ b * M := Dvd.dvd.mul_left (hS2 u hu).2 b
-    have hv' : v ∣ b * M := Dvd.dvd.mul_left (hS2 v hv).2 b
-    have hbM : b * M ≠ 0 := by positivity
-    rw [← Nat.div_div_self hu' hbM, h, Nat.div_div_self hv' hbM]
   have hT1mem : ∀ y ∈ T1, 1 < y ∧ y ≤ M := by
     intro y hy
     obtain ⟨d, hd, rfl⟩ := mem_image.mp hy
@@ -94,12 +94,7 @@ lemma key (a b m : ℕ) (ha : 1 ≤ a) (hab : a < b) (hb : b ≤ (m + 1).factori
     have hdq := hle1 d hd
     refine ⟨?_, Nat.div_le_self _ _⟩
     rw [hk, Nat.mul_div_cancel_left _ hd0]
-    rcases Nat.lt_or_ge 1 k with h | h
-    · exact h
-    · exfalso
-      interval_cases k
-      · simp at hk; omega
-      · simp at hk; omega
+    nlinarith
   have hT2mem : ∀ y ∈ T2, M < y := by
     intro y hy
     obtain ⟨e, he, rfl⟩ := mem_image.mp hy
@@ -108,33 +103,18 @@ lemma key (a b m : ℕ) (ha : 1 ≤ a) (hab : a < b) (hb : b ≤ (m + 1).factori
     have hk0 : 0 < k := Nat.pos_of_ne_zero fun h => by simp [h] at hk; omega
     rw [hk, show b * (e * k) = e * (b * k) by ring, Nat.mul_div_cancel_left _ he0]
     nlinarith
-  have hdisj : Disjoint T1 T2 := disjoint_left.2 fun y h1 h2 => by
-    have := (hT1mem y h1).2
-    have := hT2mem y h2
-    omega
+  have hdisj : Disjoint T1 T2 := disjoint_left.2 fun y h1 h2 =>
+    (hT2mem y h2).not_ge (hT1mem y h1).2
   have hmem : (T1 ∪ T2).card ∈ unitFractionExpressible a b := by
     refine ⟨T1 ∪ T2, rfl, ?_, ?_⟩
     · intro y hy
       rcases mem_union.mp hy with h | h
       · exact (hT1mem y h).1
       · have := hT2mem y h; omega
-    · rw [sum_union hdisj, hT1, hT2, sum_image hinj1, sum_image hinj2]
-      have e1 : ∑ d ∈ S1, (((M / d : ℕ) : ℚ))⁻¹ = (q : ℚ) / M := by
-        rw [← hs1]
-        push_cast
-        rw [sum_div]
-        refine sum_congr rfl fun d hd => ?_
-        rw [Nat.cast_div (hS1 d hd).2 (by exact_mod_cast (hS1 d hd).1.ne'), inv_div]
-      have e2 : ∑ e ∈ S2, (((b * M / e : ℕ) : ℚ))⁻¹ = (r : ℚ) / (b * M) := by
-        rw [← hs2]
-        push_cast
-        rw [sum_div]
-        refine sum_congr rfl fun e he => ?_
-        rw [Nat.cast_div (Dvd.dvd.mul_left (hS2 e he).2 b)
-          (by exact_mod_cast (hS2 e he).1.ne'), inv_div]
-        push_cast
-        rfl
-      rw [e1, e2]
+    · have hS2' : ∀ d ∈ S2, 0 < d ∧ d ∣ b * M :=
+        fun d hd => ⟨(hS2 d hd).1, (hS2 d hd).2.mul_left b⟩
+      rw [sum_union hdisj, hT1, hT2, reciprocal_sum hMpos.ne' hS1,
+        reciprocal_sum (by positivity) hS2', ← Nat.cast_sum, ← Nat.cast_sum, hs1, hs2, Nat.cast_mul]
       have hdmQ : (b : ℚ) * q + r = a * M := by exact_mod_cast hdm
       have hbQ : (b : ℚ) ≠ 0 := by exact_mod_cast hbpos.ne'
       have hMQ : (M : ℚ) ≠ 0 := by exact_mod_cast hMpos.ne'

@@ -13,15 +13,12 @@ private def smooth (H : ℕ) : ℕ → (ℤ → ℝ) → ℤ → ℝ
   | 0, f => f
   | k + 1, f => smooth H k (avg H f)
 
-private lemma avg_le {H : ℕ} (hH : 0 < H) {f : ℤ → ℝ} {B : ℝ} (hf : ∀ x, f x ≤ B) (x : ℤ) :
-    avg H f x ≤ B :=
-  (div_le_iff₀ (by exact_mod_cast hH : (0 : ℝ) < H)).mpr
-    (by simpa [mul_comm] using sum_le_sum (s := range H) fun t _ => hf (x - t))
-
 private lemma smooth_le {H : ℕ} (hH : 0 < H) :
     ∀ k (f : ℤ → ℝ) {B : ℝ}, (∀ x, f x ≤ B) → ∀ x, smooth H k f x ≤ B
   | 0, _, _, hf, x => hf x
-  | k + 1, _, _, hf, x => smooth_le hH k _ (avg_le hH hf) x
+  | k + 1, f, B, hf, x => smooth_le hH k (avg H f) (fun y =>
+      (div_le_iff₀ (by exact_mod_cast hH : (0 : ℝ) < H)).mpr
+        (by simpa [mul_comm] using sum_le_sum (s := range H) fun t _ => hf (y - t))) x
 
 private lemma smooth_sum {ι : Type*} (s : Finset ι) (H : ℕ) :
     ∀ k (g : ι → ℤ → ℝ) (x : ℤ),
@@ -55,11 +52,9 @@ private lemma smooth_small {q H : ℕ} (hq : 0 < q) (hH : 3 * q ≤ H) :
       rw [avg, abs_div, abs_of_pos hHp, div_le_iff₀ hHp, he]
       have hq' : (3 : ℝ) * (H % q : ℕ) ≤ H := by
         exact_mod_cast (show 3 * (H % q) ≤ H by have := Nat.mod_lt H hq; omega)
-      calc |∑ t ∈ range (H % q), f (y - ↑(H / q * q + t))|
-          ≤ ∑ t ∈ range (H % q), |f (y - ↑(H / q * q + t))| := abs_sum_le_sum_abs _ _
-        _ ≤ ∑ _ ∈ range (H % q), B := sum_le_sum fun _ _ => hf _
-        _ = (H % q : ℕ) * B := by simp
-        _ ≤ B / 3 * H := by nlinarith
+      refine (abs_sum_le_sum_abs _ _).trans ((sum_le_card_nsmul _ _ B fun _ _ => hf _).trans ?_)
+      rw [card_range, nsmul_eq_mul]
+      nlinarith
     simpa [smooth, pow_succ', ← div_mul_eq_div_div] using
       smooth_small hq hH k (avg H f) (B / 3) hzb' havg x
 
@@ -76,9 +71,8 @@ private lemma mass_le {H : ℕ} (hH : 0 < H) :
             have hsub : (Icc 1 N).image (· + t) ⊆ Icc 1 (N + H) := fun y hy => by
               obtain ⟨z, hz, rfl⟩ := mem_image.mp hy
               rw [mem_Icc] at hz ⊢; have := mem_range.mp ht; omega
-            have hinj : ∀ a ∈ Icc 1 N, ∀ b ∈ Icc 1 N, a + t = b + t → a = b := fun _ _ _ _ h => by omega
             calc ∑ x ∈ Icc 1 N, f x = ∑ y ∈ (Icc 1 N).image (· + t), f ((y : ℤ) - t) := by
-                  rw [sum_image hinj]; refine sum_congr rfl fun z _ => by push_cast; ring_nf
+                  rw [sum_image (fun _ _ _ _ h => Nat.add_right_cancel h)]; simp
               _ ≤ _ := sum_le_sum_of_subset_of_nonneg hsub fun _ _ _ => hf _
     have hnn (y : ℤ) : 0 ≤ avg H f y := div_nonneg (sum_nonneg fun _ _ => hf _) (Nat.cast_nonneg _)
     simpa [smooth, Nat.succ_mul, Nat.add_assoc, Nat.add_comm H] using
@@ -106,8 +100,7 @@ theorem OMA.solution : type_of% @Green44.green_44.variants.less_than_sqrt := by
       have hu : (2 : ℝ) * p (pick i) ≤ 5 * (A (pick i)).card := by
         exact_mod_cast (by omega : 2 * p (pick i) ≤ 5 * (A (pick i)).card)
       rw [abs_le]
-      exact ⟨by linarith [(div_le_iff₀ hc).mpr (by linarith : (p (pick i) : ℝ) ≤ 5 / 2 * (A (pick i)).card)],
-        by linarith [div_nonneg (Nat.cast_nonneg (p (pick i)) : (0 : ℝ) ≤ p (pick i)) hc.le]⟩
+      constructor <;> field_simp <;> linarith [Nat.cast_nonneg (α := ℝ) (p (pick i))]
     · norm_num
   have hprod (i j : Fin 900) (y : ℤ) : |g i y * g j y| ≤ 9 / 4 := by
     rw [abs_mul]; nlinarith [hg i y, hg j y, abs_nonneg (g i y), abs_nonneg (g j y)]
@@ -124,12 +117,10 @@ theorem OMA.solution : type_of% @Green44.green_44.variants.less_than_sqrt := by
     refine ⟨a * b, Nat.mul_pos ha.pos hb.pos, (Nat.mul_le_mul (hle i) (hle j)).trans (by simpa [sq] using hN.le), fun x => ?_⟩
     let e := (ZMod.finEquiv (a * b)).toEquiv.trans ((Equiv.subLeft (x : ZMod (a * b))).trans (ZMod.chineseRemainder hcop).toEquiv)
     let F (z : ZMod a × ZMod b) : ℝ := score (A (pick i)) z.1 * score (A (pick j)) z.2
-    have hfin (m : Fin (a * b)) : ZMod.finEquiv (a * b) m = (m.val : ZMod (a * b)) := by
-      have aux : ∀ (n : ℕ) [NeZero n] (k : Fin n), ZMod.finEquiv n k = (k.val : ZMod n) := by
-        rintro (_ | n) hn k
-        · exact absurd rfl hn.out
-        · exact (ZMod.natCast_zmod_val (n := n + 1) k).symm
-      exact aux (a * b) m
+    have hfin : ∀ (n : ℕ) [NeZero n] (k : Fin n), ZMod.finEquiv n k = (k.val : ZMod n) := by
+      rintro (_ | n) hn k
+      · exact absurd rfl hn.out
+      · exact (ZMod.natCast_zmod_val (n := n + 1) k).symm
     have hBne : ((A (pick j)).card : ℝ) ≠ 0 := by
       have := hA (pick j); have := hlarge j; exact_mod_cast (show (A (pick j)).card ≠ 0 by omega)
     rw [← Fin.sum_univ_eq_sum_range]

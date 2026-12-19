@@ -66,26 +66,19 @@ theorem R (a b : ℕ → ℝ) (N : ℝ) (h1 : ∀ x, a x ≤ a (x + 1) ∧ a (x 
         have : (x : ℝ) ≠ 0 := by positivity
         simp
         field_simp)
-  rw [sub_zero, div_one] at hg
   have hq := hp.sub hg
-  rw [sub_self] at hq
+  simp only [sub_zero, div_one, sub_self] at hq
   replace hq : Tendsto (fun x => (a (2 * x) / a x - 1) * (b (2 * x) / b x - 1)) atTop (𝓝 0) :=
     squeeze_zero' (U.mono fun x h => mul_nonneg (sub_nonneg.2 h.1) (sub_nonneg.2 h.2)) (P.mono fun x ⟨h, k, l⟩ => by
-      rw [← sub_nonneg]
-      have e : a (2 * x) / a x * (b (2 * x) / b x) - (2 * x - N) / (a x * b x) -
-          (a (2 * x) / a x - 1) * (b (2 * x) / b x - 1) =
-          (N + a x * b (2 * x) + (a (2 * x) - a x) * b x - 2 * x) / (a x * b x) := by
-        field_simp
-        ring
-      rw [e]
-      exact div_nonneg (by linarith [hS x]) (mul_pos h k).le) hq
+      field_simp
+      linarith [hS x]) hq
   obtain ⟨X, hX⟩ := eventually_atTop.1 ((U.and (ha.eventually_gt_atTop 12)).and ((hp.eventually
     (Ioo_mem_nhds (by norm_num : (19 / 10 : ℝ) < 2) (by norm_num : (2 : ℝ) < 3))).and
     (hq.eventually (Iio_mem_nhds (by norm_num : (0 : ℝ) < 1 / 30)))))
   have G : ∀ x ≥ X, a (2 * x) / a x < 4 / 3 ∨ 5 / 3 < a (2 * x) / a x := fun x hx => by
     obtain ⟨⟨⟨-, k⟩, -⟩, ⟨l, -⟩, m⟩ := hX x hx
-    refine or_iff_not_imp_left.2 fun h => ?_
-    nlinarith
+    by_contra! h
+    nlinarith [h.1, h.2]
   have S : ∀ x ≥ X, |a (2 * (x + 1)) / a (x + 1) - a (2 * x) / a x| < 1 / 4 := fun x hx => by
     obtain ⟨⟨⟨j, k⟩, h⟩, ⟨-, l⟩, -⟩ := hX x hx
     have := Ma (by omega : x ≤ 2 * x)
@@ -94,10 +87,10 @@ theorem R (a b : ℕ → ℝ) (N : ℝ) (h1 : ∀ x, a x ≤ a (x + 1) ∧ a (x 
     obtain ⟨h7, h8⟩ := h1 (2 * x + 1)
     have : a (2 * x) / a x ≤ 3 := by nlinarith
     rw [div_le_iff₀ (by linarith)] at this
-    have h0 : 0 < a (x + 1) := by linarith
-    rw [show 2 * (x + 1) = 2 * x + 1 + 1 by ring, abs_lt, div_sub_div _ _ h0.ne' (by linarith : 0 < a x).ne',
-      lt_div_iff₀ (mul_pos h0 (by linarith)), div_lt_iff₀ (mul_pos h0 (by linarith))]
-    constructor <;> nlinarith
+    have hx0 : 0 < a x := by linarith
+    have h0 := hx0.trans_le h3
+    rw [show 2 * (x + 1) = 2 * x + 1 + 1 by ring, abs_lt]
+    constructor <;> field_simp <;> nlinarith
   have I : ∀ x ≥ X, (a (2 * x) / a x < 4 / 3 ↔ a (2 * X) / a X < 4 / 3) := fun x hx => by
     induction x, hx using Nat.le_induction with
     | base => rfl

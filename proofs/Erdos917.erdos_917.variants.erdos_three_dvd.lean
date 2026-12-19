@@ -34,22 +34,15 @@ def g (m t bu pu bv pv b p : ℕ) : ℕ :=
 lemma glt {m t} {u v x : Fin m × Fin t} : g m t u.2 u.1 v.2 v.1 x.2 x.1 < 3*t-1 := by
   unfold g; split_ifs <;> omega
 
-set_option maxHeartbeats 2000000 in
-lemma gp' {m t} (hm : 3 ≤ m) (ho : m%2 = 1) {u v a b : Fin m × Fin t}
-    (huv : u.2.1 ≠ v.2.1 ∨ u.1.1+1 = v.1.1 ∨ u.1.1+1 = v.1.1+m)
-    (h : a.2.1 ≠ b.2.1 ∨ a.1.1+1 = b.1.1 ∨ a.1.1+1 = b.1.1+m) (e : ¬(a = u ∧ b = v ∨ a = v ∧ b = u)) :
-    g m t u.2 u.1 v.2 v.1 a.2 a.1 ≠ g m t u.2 u.1 v.2 v.1 b.2 b.1 := by
-  simp [Prod.ext_iff, Fin.ext_iff] at e
-  by_cases hs : (u.2:ℕ) = v.2 <;> simp only [g, hs, ↓reduceIte] <;> split_ifs <;> first | (clear e; omega) | omega
-
+set_option maxHeartbeats 4000000 in
 lemma gp {m t} (hm : 3 ≤ m) (ho : m%2 = 1) {u v a b : Fin m × Fin t}
     (huv : u.2.1 ≠ v.2.1 ∨ u.1.1+1 = v.1.1 ∨ u.1.1+1 = v.1.1+m)
     (h : (H m t).Adj a b) (e : ¬(a = u ∧ b = v ∨ a = v ∧ b = u)) :
     g m t u.2 u.1 v.2 v.1 a.2 a.1 ≠ g m t u.2 u.1 v.2 v.1 b.2 b.1 := by
   simp only [H, fromRel_adj] at h
-  rcases h with ⟨-, h | h⟩
-  · exact gp' hm ho huv h e
-  · exact (gp' hm ho huv h (by tauto)).symm
+  simp [Prod.ext_iff, Fin.ext_iff] at e
+  rcases h with ⟨-, h | h⟩ <;> by_cases hs : (u.2:ℕ) = v.2 <;>
+    simp only [g, hs, ↓reduceIte] <;> split_ifs <;> first | (clear e; omega) | omega
 
 lemma col {V : Type*} {H : SimpleGraph V} {k : ℕ} (f : V → ℕ) (hlt : ∀ v, f v < k)
     (hne : ∀ {a b}, H.Adj a b → f a ≠ f b) : H.Colorable k :=

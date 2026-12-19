@@ -5,7 +5,7 @@ open scoped Pointwise
 
 set_option maxHeartbeats 4000000 in
 theorem OMA.solution : type_of% @Erdos1109.erdos_1109.variants.erdos_sarkozy_lower := by
-  have cnt (T q D c : ℕ) (hq : 0 < q) (hD : Nat.Coprime q D) :
+  have cnt (T q D c : ℕ) (hD : Nat.Coprime q D) :
       ((range T).filter fun t => q ∣ c + D * t).card ≤ T / q + 1 := by
     simpa using card_le_card_of_injOn (fun t => t / q)
       (fun t ht => mem_range.mpr (Nat.lt_succ_of_le (Nat.div_le_div_right (mem_range.mp (mem_filter.mp ht).1).le)))
@@ -33,7 +33,7 @@ theorem OMA.solution : type_of% @Erdos1109.erdos_1109.variants.erdos_sarkozy_low
     have hR : 0 < R := primorial_pos P
     have hQ : 0 < Q := by positivity
     have small (p : ℕ) (hp : p.Prime) (hpP : p ≤ P) (m : ℕ) (h : p * p ∣ 2 + Q * m) : False := by
-      have hpR : p ∣ R := dvd_prod_of_mem _ (mem_filter.2 ⟨mem_range.2 (by omega), hp⟩)
+      have hpR : p ∣ R := hp.dvd_primorial_iff.2 hpP
       have hQd : p * p ∣ Q := (by rw [sq]; exact Nat.mul_dvd_mul hpR hpR : p * p ∣ R ^ 2).trans (Dvd.intro_left 4 rfl)
       have h2 := (Nat.dvd_add_right (hQd.mul_right m)).1 (by rwa [add_comm] at h)
       have := Nat.le_of_dvd (by decide) h2; have := hp.two_le; nlinarith
@@ -42,9 +42,7 @@ theorem OMA.solution : type_of% @Erdos1109.erdos_1109.variants.erdos_sarkozy_low
         rw [show 2 * Q = 2 ^ 3 * R ^ 2 by dsimp [Q]; ring] at hd
         rcases hp.dvd_mul.1 hd with h | h
         · have := (Nat.prime_dvd_prime_iff_eq hp Nat.prime_two).1 (hp.dvd_of_dvd_pow h); omega
-        · obtain ⟨q, hq, hpq⟩ := (Prime.dvd_finset_prod_iff hp.prime _).1 (hp.dvd_of_dvd_pow h)
-          obtain ⟨hq1, hq2⟩ := mem_filter.1 hq
-          have := (Nat.prime_dvd_prime_iff_eq hp hq2).1 hpq; have := mem_range.1 hq1; omega
+        · exact hPp.not_ge (hp.dvd_primorial_iff.1 (hp.dvd_of_dvd_pow h))
       exact hc.mul hc
     let x (t : ℕ) := 1 + Q * t
     have hxx (t s : ℕ) : x t + x s = 2 + Q * (t + s) := by dsimp [x]; ring
@@ -67,19 +65,15 @@ theorem OMA.solution : type_of% @Erdos1109.erdos_1109.variants.erdos_sarkozy_low
       let B := S ∪ Pr.biUnion fun p =>
         (S.biUnion fun s => (range T).filter fun t => p * p ∣ (2 + Q * s) + Q * t) ∪
         (range T).filter fun t => p * p ∣ 2 + (2 * Q) * t
-      have hcp (p : ℕ) (hp : p ∈ Pr) (c D : ℕ) (hD : Nat.Coprime (p * p) D) :
-          ((range T).filter fun t => p * p ∣ c + D * t).card ≤ T / (p * p) + 1 :=
-        cnt T (p * p) D c (by have := (mem_filter.1 hp).2.pos; positivity) hD
       have hcardB : B.card ≤ S.card + (S.card + 1) * ∑ p ∈ Pr, (T / (p * p) + 1) := by
         rw [mul_sum]
         refine (card_union_le _ _).trans (Nat.add_le_add_left (card_biUnion_le.trans (sum_le_sum fun p hp => ?_)) _)
         have hcop := big p (mem_filter.1 hp).2 (mem_Ioc.1 (mem_filter.1 hp).1).1
         refine (card_union_le _ _).trans ?_
-        have h1 : (S.biUnion fun s => (range T).filter fun t => p * p ∣ (2 + Q * s) + Q * t).card ≤
-            S.card * (T / (p * p) + 1) := card_biUnion_le.trans <| by
-          simpa only [nsmul_eq_mul, Nat.cast_id] using S.sum_le_card_nsmul _ _ fun s _ =>
-            hcp p hp (2 + Q * s) Q hcop.coprime_mul_left_right
-        have h2 := hcp p hp 2 (2 * Q) hcop; nlinarith
+        rw [add_mul, one_mul]
+        refine Nat.add_le_add (card_biUnion_le.trans ?_) (cnt T (p * p) (2 * Q) 2 hcop)
+        simpa only [nsmul_eq_mul, Nat.cast_id] using S.sum_le_card_nsmul _ _ fun s _ =>
+          cnt T (p * p) Q (2 + Q * s) hcop.coprime_mul_left_right
       have hsumQ : ((∑ p ∈ Pr, (T / (p * p) + 1) : ℕ) : ℚ) ≤ (T : ℚ) / P + L := by
         refine (Nat.cast_le.2 (sum_le_sum_of_subset (filter_subset _ _))).trans ?_
         push_cast; rw [sum_add_distrib]
@@ -139,16 +133,16 @@ theorem OMA.solution : type_of% @Erdos1109.erdos_1109.variants.erdos_sarkozy_low
       rw [card_image_of_injective _ fun a b h => Nat.eq_of_mul_eq_mul_left hQ (by dsimp [x] at h; omega), hSc]⟩
     · obtain ⟨t, ht, rfl⟩ := mem_image.1 hy
       have htT := mem_range.1 (hST ht)
-      have h1 : x t ≤ 1 + Q * T := by dsimp [x]; nlinarith
+      have h1 : x t ≤ Q * T := by
+        rw [show x t = Q * t + 1 from add_comm 1 _]
+        exact Nat.mul_lt_mul_of_pos_left htT hQ
       have h2 : Q * T ≤ 2 ^ (18 * k + 10) := calc
         Q * T = 64 * k ^ 2 * Q * Q := by dsimp [T]; ring
         _ ≤ 64 * 2 ^ (2 * k) * 2 ^ (8 * k + 2) * 2 ^ (8 * k + 2) := by gcongr
         _ = 2 ^ (18 * k + 10) := by
           rw [show (64 : ℕ) = 2 ^ 6 by decide, ← pow_add, ← pow_add, ← pow_add]; ring_nf
-      have : 2 ^ (18 * k + 11) ≤ 2 ^ (32 * k) := Nat.pow_le_pow_right (by decide) (by omega)
-      have : 2 ^ (18 * k + 11) = 2 * 2 ^ (18 * k + 10) := by ring
-      have : 1 ≤ 2 ^ (18 * k + 10) := Nat.one_le_two_pow
-      exact mem_Icc.2 ⟨by dsimp [x]; omega, by omega⟩
+      exact mem_Icc.2 ⟨by dsimp [x]; omega,
+        h1.trans (h2.trans (Nat.pow_le_pow_right (by decide) (by omega)))⟩
     · obtain ⟨a, ha, b, hb, rfl⟩ := mem_add.1 hn
       obtain ⟨t, ht, rfl⟩ := mem_image.1 ha; obtain ⟨s, hs, rfl⟩ := mem_image.1 hb
       exact hGS t ht s hs

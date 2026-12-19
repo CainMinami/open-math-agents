@@ -41,8 +41,7 @@ lemma ec (N B : ℕ) : open scoped Classical in
     ((range N).filter exc).card ≤ ((range N).filter (B ≤ g ·)).card + (Nat.smoothNumbersUpTo (p N) B).card := by
   classical
   let E := (range N).filter exc; let S := E.filter (¬ B ≤ g ·)
-  have hL : (E.filter (B ≤ g ·)).card ≤ ((range N).filter (B ≤ g ·)).card :=
-    card_le_card fun r hr => by simp_all [E]
+  have hL := card_le_card (filter_subset_filter (B ≤ g ·) (filter_subset exc (range N)))
   let m r := if h : exc r then h.choose else 0
   have hd {r} (hr : r ∈ S) : r < N ∧ g r < B ∧ p r < m r ∧ m r < p (r + 1) ∧ (m r).maxPrimeFac < g r := by
     simp only [S, E, mem_filter, mem_range, not_le] at hr
@@ -53,11 +52,11 @@ lemma ec (N B : ℕ) : open scoped Classical in
       exact Nat.mem_smoothNumbersUpTo.2 ⟨hu.le.trans (pm.monotone (by omega)),
         Nat.mem_smoothNumbers'.2 fun q hq hdvd => lt_of_le_of_lt (Nat.le_maxPrimeFac (by omega) hq hdvd) (by omega)⟩)
     (fun r hr s hs heq => by
-      obtain ⟨_, _, _, _, _⟩ := hd hr; obtain ⟨_, _, _, _, _⟩ := hd hs
+      have := hd hr; have := hd hs
       rcases lt_trichotomy r s with h | h | h
-      · have := pm.monotone (show r + 1 ≤ s by omega); omega
+      · have := pm.monotone (show r + 1 ≤ s from h); omega
       · exact h
-      · have := pm.monotone (show s + 1 ≤ r by omega); omega)
+      · have := pm.monotone (show s + 1 ≤ r from h); omega)
   exact (card_filter_add_card_filter_not (s := E) (B ≤ g ·)).symm.le.trans (add_le_add hL hS)
 
 lemma sp (e : ℝ) (he : 0 < e) : ∀ᶠ n : ℕ in atTop, (Nat.primeCounting n : ℝ) ≤ e * n := by
@@ -77,12 +76,10 @@ end
 open Filter Finset Real OMA.S in
 theorem OMA.solution : type_of% @Erdos932.erdos_932.variants.one_le := by
   classical
-  have heq : { r : ℕ | 1 ≤ (Finset.Ioo (r.nth Nat.Prime) (r.succ.nth Nat.Prime) |>.filter
-      (fun m => m.maxPrimeFac < r.succ.nth Nat.Prime - r.nth Nat.Prime)).card } = {r | exc r} := by
-    ext r
-    change 0 < ((Finset.Ioo (p r) (p (r + 1))).filter (fun m => m.maxPrimeFac < g r)).card ↔ exc r
-    rw [Finset.card_pos]; simp [Finset.Nonempty, exc, and_assoc]
-  rw [heq, Set.HasDensity, Metric.tendsto_nhds]
+  change {r | 0 < ((Ioo (p r) (p (r + 1))).filter fun m => m.maxPrimeFac < g r).card}.HasDensity 0
+  simp only [card_pos, Finset.Nonempty, mem_filter, mem_Ioo, and_assoc]
+  change {r | exc r}.HasDensity 0
+  rw [Set.HasDensity, Metric.tendsto_nhds]
   intro e he
   have Tl := tendsto_log_atTop.comp (tendsto_natCast_atTop_atTop.comp pm.tendsto_atTop)
   filter_upwards [(tendsto_nat_ceil_atTop.comp ((tendsto_const_mul_atTop_of_pos (by positivity : 0 < 16 / e)).2 Tl)).eventually (sp (e / (8 * (16 + e))) (by positivity)),
@@ -90,13 +87,13 @@ theorem OMA.solution : type_of% @Erdos932.erdos_932.variants.one_le := by
   dsimp at hs hl
   have hπ := Chebyshev.pi_ge (p N)
   rw [show Nat.primeCounting (p N) = N + 1 from Nat.count_nth_succ_of_infinite Nat.infinite_setOfPred_prime N] at hπ
-  have hS0 := Nat.smoothNumbersUpTo_card_le (p N) ⌈16 / e * log (p N : ℝ)⌉₊
-  have hL := lg N ⌈16 / e * log (p N : ℝ)⌉₊
-  have hE := ec N ⌈16 / e * log (p N : ℝ)⌉₊
   have hx : (0 : ℝ) < p N := Nat.cast_pos.2 (Nat.prime_nth_prime N).pos
   set x := (p N : ℝ)
   set ℓ := log x
   set B := ⌈16 / e * ℓ⌉₊
+  have hS0 := Nat.smoothNumbersUpTo_card_le (p N) B
+  have hL := lg N B
+  have hE := ec N B
   have hℓ : 8 ≤ ℓ := by linarith [show 0 < 8192 / e by positivity]
   have hxe : exp ℓ = x := exp_log hx
   have hel : 8192 ≤ e * ℓ := (div_le_iff₀' he).1 (by linarith)
@@ -130,8 +127,7 @@ theorem OMA.solution : type_of% @Erdos932.erdos_932.variants.one_le := by
     nlinarith [mul_le_mul_of_nonneg_left this (by linarith : (0:ℝ) ≤ 16 * ℓ), mul_le_mul_of_nonneg_left hxN he.le, mul_le_mul_of_nonneg_right hB (Nat.cast_nonneg ((range N).filter (B ≤ g ·)).card), mul_le_mul_of_nonneg_left hL he.le]
   have hnum : (({r | exc r} ∩ Set.univ) ∩ Set.Iio N).ncard = ((range N).filter exc).card := by
     rw [← Set.ncard_coe_finset]; congr 1; ext r; simp [and_comm]
-  have hden : (Set.univ ∩ Set.Iio N).ncard = N := by
-    rw [Set.univ_inter, show Set.Iio N = ((range N : Finset ℕ) : Set ℕ) by ext; simp]; simp
+  have hden : (Set.univ ∩ Set.Iio N).ncard = N := by simp
   rw [Real.dist_eq, sub_zero, Set.partialDensity, hnum, hden, abs_of_nonneg (by positivity)]
   have hNZ : (2 : ℝ) ≤ N := by exact_mod_cast hN
   exact (div_lt_iff₀ (by linarith)).2 (by nlinarith)

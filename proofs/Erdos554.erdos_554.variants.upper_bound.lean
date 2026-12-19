@@ -52,13 +52,11 @@ private lemma sparse_of_low (P : W → W → Prop) [DecidableRel P] (hsymm : ∀
     have her : oc P X ≤ oc P (X.erase x) + 2 * dg P X x := by
       unfold oc; rw [← add_sum_erase X _ hx]
       have h1 : ∀ y ∈ X.erase x, dg P X y ≤ dg P (X.erase x) y + (if P y x then 1 else 0) := fun y _ => by
-        calc dg P X y ≤ ((X.erase x).filter (P y) ∪ ({x} : Finset W).filter (P y)).card := card_le_card fun z hz => by
-              obtain ⟨hzX, hP⟩ := mem_filter.1 hz
-              by_cases hzx : z = x
-              · exact mem_union_right _ (mem_filter.2 ⟨mem_singleton.2 hzx, hP⟩)
-              · exact mem_union_left _ (mem_filter.2 ⟨mem_erase.2 ⟨hzx, hzX⟩, hP⟩)
-          _ ≤ _ := card_union_le _ _
-          _ = _ := by rw [filter_singleton]; split_ifs <;> simp [dg]
+        unfold dg
+        conv_lhs => rw [← insert_erase hx, filter_insert]
+        split_ifs
+        · exact card_insert_le _ _
+        · simp
       have h2 : ∑ y ∈ X.erase x, (if P y x then 1 else 0) ≤ dg P X x := by
         rw [← card_filter]
         exact card_le_card fun y hy => mem_filter.2 ⟨(mem_erase.1 (mem_filter.1 hy).1).2, hsymm _ _ (mem_filter.1 hy).2⟩
@@ -132,14 +130,10 @@ private lemma main_count (n : ℕ) (hn : 1 ≤ n) {K : ℕ} (C : TopEdgeLabeling
         · exact mem_union_left _ (mem_filter.2 ⟨hu, Ne.symm huv, hall⟩)
         · push Not at hall; obtain ⟨c, hcA, hadj⟩ := hall
           exact mem_union_right _ (mem_biUnion.2 ⟨c, hcA, mem_filter.2 ⟨hu, hadj⟩⟩)
-    have hc1 := card_le_card hcov
-    have hc2 := card_insert_le v (U.filter (fun u => v ≠ u ∧ ∀ c ∈ A, ¬ (C.labelGraph c).Adj v u) ∪
-        A.biUnion fun c => U.filter ((C.labelGraph c).Adj v))
-    have hc3 := card_union_le (U.filter (fun u => v ≠ u ∧ ∀ c ∈ A, ¬ (C.labelGraph c).Adj v u))
-        (A.biUnion fun c => U.filter ((C.labelGraph c).Adj v))
-    have hc4 := card_biUnion_le (s := A) (t := fun c => U.filter ((C.labelGraph c).Adj v))
-    have hc5 : ∑ c ∈ A, (U.filter ((C.labelGraph c).Adj v)).card ≤ (k + 1) * bnd (2 * n - 2) (s + (2 * n - 2)) k := by
-      simpa [hA] using sum_le_sum hS
+    have hcount := ((card_le_card hcov).trans (card_insert_le ..)).trans
+      (Nat.succ_le_succ (card_union_le ..))
+    have hcolors := card_biUnion_le_card_mul A (fun c => U.filter ((C.labelGraph c).Adj v)) _ hS
+    rw [hA] at hcolors
     unfold dg at hv; dsimp only at hv; simp only [bnd]; omega
 
 end OMA.E554

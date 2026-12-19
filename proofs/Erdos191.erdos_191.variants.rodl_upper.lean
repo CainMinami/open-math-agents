@@ -14,53 +14,49 @@ private lemma ramsey_coloring (V : Type*) [Fintype V] [DecidableEq V] (L : ℕ)
     ∃ c : Finset V → Bool, ∀ S b, Mono c S b → S.card < 2 * L + 3 := by
   classical
   let k := 2 * L + 3
-  let config := (univ : Finset V).powersetCard k
+  by_cases hk : k ≤ Fintype.card V
+  swap
+  · exact ⟨fun _ => false, fun X _ _ => (card_le_univ X).trans_lt (lt_of_not_ge hk)⟩
+  -- Count free Boolean coordinates as in the sibling three_colours proof.
+  let bad (b : Bool) (X : Finset V) := Fintype.piFinset fun e : Finset V =>
+    if e ∈ X.powersetCard 2 then {b} else univ
   let N := Fintype.card (Finset V)
-  by_contra! h
-  have hex (c : Finset V → Bool) : ∃ (Y : config) (b : Bool), Mono c Y.1 b := by
-    obtain ⟨X, b, hm, hX⟩ := h c
-    obtain ⟨Y, hYX, hY⟩ := exists_subset_card_eq hX
-    exact ⟨⟨Y, mem_powersetCard.2 ⟨subset_univ _, hY⟩⟩, b, fun x hx y hy hxy => hm x (hYX hx) y (hYX hy) hxy⟩
-  let sel (c : Finset V → Bool) : config := (hex c).choose
-  let bit (c : Finset V → Bool) : Bool := (hex c).choose_spec.choose
-  let Free (Y : config) := ↥((Y.1.powersetCard 2)ᶜ : Finset (Finset V))
-  let code (c : Finset V → Bool) : (Σ Y : config, Bool × (Free Y → Bool)) := ⟨sel c, bit c, fun e => c e.1⟩
-  have hcode : Function.Injective code := fun c d hcd => by
-    have hY : sel c = sel d := congrArg Sigma.fst hcd
-    have hb : bit c = bit d := congrArg (fun s => s.2.1) hcd
-    funext e
-    by_cases he : e ∈ (sel c).1.powersetCard 2
-    · obtain ⟨hsub, hcard⟩ := mem_powersetCard.1 he
-      obtain ⟨x, y, hxy, rfl⟩ := card_eq_two.1 hcard
-      have hf : ({x, y} : Finset V) ∈ (sel d).1.powersetCard 2 := by rwa [← hY]
-      obtain ⟨hsub', _⟩ := mem_powersetCard.1 hf
-      exact ((hex c).choose_spec.choose_spec x (hsub (by simp)) y (hsub (by simp)) hxy).trans
-        (hb.trans ((hex d).choose_spec.choose_spec x (hsub' (by simp)) y (hsub' (by simp)) hxy).symm)
-    · have he' : e ∈ ((sel c).1.powersetCard 2)ᶜ := mem_compl.2 he
-      have hf' : e ∈ ((sel d).1.powersetCard 2)ᶜ := by rwa [← hY]
-      simpa [code, he', hf'] using congrArg (fun s : (Σ Y : config, Bool × (Free Y → Bool)) =>
-        if h : e ∈ (s.1.1.powersetCard 2)ᶜ then s.2.2 ⟨e, h⟩ else false) hcd
-  have hCF (Y : config) : Fintype.card (Free Y) = N - k.choose 2 := by
-    simp only [Free, Fintype.card_coe, card_compl, card_powersetCard, (mem_powersetCard.1 Y.2).2, N]
-  have hSize := Fintype.card_le_of_injective code hcode
-  simp only [Fintype.card_fun, Fintype.card_bool, Fintype.card_sigma, Fintype.card_prod,
-    hCF, sum_const, card_univ, nsmul_eq_mul] at hSize
-  have hConfig : Fintype.card config ≤ 2 ^ (L * k) :=
-    (by simp [config] : Fintype.card config = (Fintype.card V).choose k).trans_le <|
-      (Nat.choose_le_pow _ _).trans ((Nat.pow_le_pow_left hV _).trans (pow_mul _ _ _).symm.le)
-  have hkN : k.choose 2 ≤ N := by
-    let Y := sel fun _ => false
-    simpa [card_powersetCard, (mem_powersetCard.1 Y.2).2, N] using card_le_univ (Y.1.powersetCard 2)
-  have hPairs : k.choose 2 = k * (L + 1) := by
+  let cfg := (univ : Finset Bool) ×ˢ (univ : Finset V).powersetCard k
+  let badAll := cfg.biUnion fun i => bad i.1 i.2
+  have hbad (b : Bool) (X : Finset V) (hX : X.card = k) : (bad b X).card ≤ 2 ^ (N - k.choose 2) := by
+    -- As in the Erdős 78 union bound, only coordinates outside the pairs of X are free.
+    simp only [bad, Fintype.card_piFinset, apply_ite card, card_singleton, card_univ,
+      Fintype.card_bool, prod_ite, prod_const_one, one_mul, prod_const, filter_notMem_eq_sdiff,
+      card_univ_sdiff, card_powersetCard, hX, N, le_refl]
+  have hchoose : k.choose 2 = k * (L + 1) := by
     rw [Nat.choose_two_right, show k - 1 = (L + 1) * 2 by dsimp [k]; omega, ← Nat.mul_assoc]; simp
-  have hExp : L * k + 1 + (N - k.choose 2) < N := by
-    have : k * (L + 1) = L * k + k := by ring
-    dsimp [k] at *; omega
-  have hlt : Fintype.card config * (2 * 2 ^ (N - k.choose 2)) < 2 ^ N := calc
-    _ ≤ 2 ^ (L * k) * (2 * 2 ^ (N - k.choose 2)) := Nat.mul_le_mul_right _ hConfig
-    _ = 2 ^ (L * k + 1 + (N - k.choose 2)) := by rw [pow_add, pow_succ]; ring
-    _ < _ := Nat.pow_lt_pow_right (by norm_num) hExp
-  exact hlt.not_ge hSize
+  have hn : k.choose 2 ≤ N := by
+    exact (Nat.choose_le_choose 2 hk).trans (by
+      simpa [N] using card_le_univ ((univ : Finset V).powersetCard 2))
+  have hix : cfg.card ≤ 2 ^ (L * k + 1) := by
+    rw [pow_succ', pow_mul]
+    simp only [cfg, card_product, card_univ, Fintype.card_bool, card_powersetCard]
+    exact Nat.mul_le_mul_left _ ((Nat.choose_le_pow _ _).trans (Nat.pow_le_pow_left hV _))
+  have hsmall : badAll.card < (univ : Finset (Finset V → Bool)).card := by
+    refine (card_biUnion_le_card_mul cfg (fun i => bad i.1 i.2) _ fun i hi =>
+      hbad _ _ (mem_powersetCard.1 (mem_product.1 hi).2).2).trans_lt
+      ((Nat.mul_le_mul_right _ hix).trans_lt ?_)
+    rw [← pow_add, card_univ, Fintype.card_fun, Fintype.card_bool]
+    change _ < 2 ^ N
+    apply Nat.pow_lt_pow_right (by decide)
+    have : L * k + 1 < k.choose 2 := by rw [hchoose]; dsimp [k]; nlinarith
+    omega
+  obtain ⟨c, _, hc⟩ := exists_mem_notMem_of_card_lt_card hsmall
+  refine ⟨c, fun X b hmono => ?_⟩
+  by_contra! hX
+  obtain ⟨Y, hYX, hY⟩ := exists_subset_card_eq hX
+  refine hc (mem_biUnion.2 ⟨(b, Y), mem_product.2 ⟨mem_univ _,
+    mem_powersetCard.2 ⟨subset_univ _, hY⟩⟩, Fintype.mem_piFinset.2 fun e => ?_⟩)
+  split_ifs with he
+  · obtain ⟨hsub, hcard⟩ := mem_powersetCard.1 he
+    obtain ⟨x, y, hxy, rfl⟩ := card_eq_two.1 hcard
+    exact mem_singleton.2 (hmono x (hYX (hsub (by simp))) y (hYX (hsub (by simp))) hxy)
+  · exact mem_univ _
 
 private def cutoff (j : ℕ) : ℕ := 2 ^ (2 ^ j)
 private def block (x : ℕ) : ℕ := Nat.log 2 (Nat.log 2 x)

@@ -12,46 +12,44 @@ private lemma small_mono (A : Type*) [Fintype A] (L : ℕ) (hA : Fintype.card A 
   by_cases hk : k ≤ Fintype.card A
   swap
   · exact ⟨fun _ => false, fun X _ => (card_le_univ X).trans_lt (lt_of_not_ge hk)⟩
-  let bad (b : Bool) (X : Finset A) := (univ : Finset (Finset A → Bool)).filter
-    fun c => ∀ e ∈ X.powersetCard 2, c e = b
+  let bad (b : Bool) (X : Finset A) := Fintype.piFinset fun e : Finset A =>
+    if e ∈ X.powersetCard 2 then {b} else univ
   let N := Fintype.card (Finset A)
   let cfg := (univ : Finset Bool) ×ˢ (univ : Finset A).powersetCard k
   let badAll := cfg.biUnion fun i => bad i.1 i.2
   have hbad (b : Bool) (X : Finset A) (hX : X.card = k) : (bad b X).card ≤ 2 ^ (N - k.choose 2) := by
-    let W := (X.powersetCard 2)ᶜ
-    let f : bad b X ↪ (W → Bool) := ⟨fun c e => c.1 e.1, fun c d h =>
-      Subtype.ext <| funext fun e => if he : e ∈ X.powersetCard 2 then
-        ((mem_filter.1 c.2).2 e he).trans ((mem_filter.1 d.2).2 e he).symm
-      else congrFun h ⟨e, mem_compl.2 he⟩⟩
-    simpa only [Fintype.card_coe, Fintype.card_fun, Fintype.card_bool, W, card_compl,
-      card_powersetCard, hX, N] using Fintype.card_le_of_embedding f
+    -- As in the Erdős 78 union bound, only coordinates outside the pairs of X are free.
+    simp only [bad, Fintype.card_piFinset, apply_ite card, card_singleton, card_univ,
+      Fintype.card_bool, prod_ite, prod_const_one, one_mul, prod_const, filter_notMem_eq_sdiff,
+      card_univ_sdiff, card_powersetCard, hX, N, le_refl]
   have hchoose : k.choose 2 = k * (L + 1) := by
     rw [Nat.choose_two_right, show k - 1 = (L + 1) * 2 by dsimp [k]; omega, ← Nat.mul_assoc]; simp
   have hn : k.choose 2 ≤ N := by
-    obtain ⟨X, _, hX⟩ := exists_subset_card_eq (show k ≤ (univ : Finset A).card by simpa using hk)
-    rw [← hX, ← card_powersetCard]; exact card_le_univ _
+    exact (Nat.choose_le_choose 2 hk).trans (by
+      simpa [N] using card_le_univ ((univ : Finset A).powersetCard 2))
   have hix : cfg.card ≤ 2 ^ (L * k + 1) := by
+    rw [pow_succ', pow_mul]
     simp only [cfg, card_product, card_univ, Fintype.card_bool, card_powersetCard]
-    calc _ ≤ 2 * (Fintype.card A) ^ k := Nat.mul_le_mul_left 2 (Nat.choose_le_pow _ _)
-      _ ≤ 2 * (2 ^ L) ^ k := Nat.mul_le_mul_left 2 (Nat.pow_le_pow_left hA _)
-      _ = _ := by rw [← pow_mul, pow_succ, mul_comm]
+    exact Nat.mul_le_mul_left _ ((Nat.choose_le_pow _ _).trans (Nat.pow_le_pow_left hA _))
   have hsmall : badAll.card < (univ : Finset (Finset A → Bool)).card := by
-    calc badAll.card ≤ cfg.card * 2 ^ (N - k.choose 2) :=
-          card_biUnion_le_card_mul _ _ _ fun i hi => hbad _ _ (mem_powersetCard.1 (mem_product.1 hi).2).2
-      _ ≤ 2 ^ (L * k + 1) * 2 ^ (N - k.choose 2) := Nat.mul_le_mul_right _ hix
-      _ = 2 ^ (L * k + 1 + (N - k.choose 2)) := (pow_add _ _ _).symm
-      _ < 2 ^ N := Nat.pow_lt_pow_right (by decide) (by
-          have : L * k + 1 < k.choose 2 := by rw [hchoose]; dsimp [k]; nlinarith
-          omega)
-      _ = _ := by simp [N]
-  have ⟨c, hc⟩ : ∃ c : Finset A → Bool, c ∉ badAll := by
-    by_contra! h; exact hsmall.not_ge (card_le_card fun x _ => h x)
+    refine (card_biUnion_le_card_mul cfg (fun i => bad i.1 i.2) _ fun i hi =>
+      hbad _ _ (mem_powersetCard.1 (mem_product.1 hi).2).2).trans_lt
+      ((Nat.mul_le_mul_right _ hix).trans_lt ?_)
+    rw [← pow_add, card_univ, Fintype.card_fun, Fintype.card_bool]
+    apply Nat.pow_lt_pow_right (by decide)
+    have : L * k + 1 < k.choose 2 := by rw [hchoose]; dsimp [k]; nlinarith
+    omega
+  obtain ⟨c, _, hc⟩ := exists_mem_notMem_of_card_lt_card hsmall
   refine ⟨c, fun X ⟨b, hb⟩ => ?_⟩
   by_contra! hXl
   obtain ⟨Y, hYX, hY⟩ := exists_subset_card_eq hXl
   exact hc (mem_biUnion.2 ⟨(b, Y), mem_product.2 ⟨mem_univ _, mem_powersetCard.2 ⟨subset_univ _, hY⟩⟩,
-    mem_filter.2 ⟨mem_univ _, fun e he => hb e (mem_powersetCard.2
-      ⟨(mem_powersetCard.1 he).1.trans hYX, (mem_powersetCard.1 he).2⟩)⟩⟩)
+    Fintype.mem_piFinset.2 fun e => by
+      split_ifs with he
+      · exact mem_singleton.2 (hb e (mem_powersetCard.2
+          ⟨(mem_powersetCard.1 he).1.trans hYX, (mem_powersetCard.1 he).2⟩))
+      · exact mem_univ _⟩)
+
 
 theorem OMA.solution : type_of% @Erdos191.erdos_191.variants.three_colours := by
   classical
@@ -67,7 +65,7 @@ theorem OMA.solution : type_of% @Erdos191.erdos_191.variants.three_colours := by
       (Nat.lt_pow_succ_log_self (by decide) _).trans_le
         (Nat.pow_le_pow_right (by decide) (Nat.succ_le_of_lt (Nat.lt_pow_succ_log_self (by decide) _)))⟩
   have hwt {b x : ℕ} (hx : 2 ^ 2 ^ b ≤ x) : 1 / Real.log (x : ℝ) ≤ 1 / ((2 : ℝ) ^ b * Real.log 2) := by
-    have h1 := Real.log_le_log (by positivity : (0 : ℝ) < (2 ^ 2 ^ b : ℕ)) (by exact_mod_cast hx : ((2 ^ 2 ^ b : ℕ) : ℝ) ≤ (x : ℝ))
+    have h1 := Real.log_le_log (by positivity : 0 < (2 : ℝ) ^ (2 ^ b : ℕ)) (by exact_mod_cast hx : (2 : ℝ) ^ (2 ^ b : ℕ) ≤ x)
     simp only [Nat.cast_pow, Nat.cast_ofNat, Real.log_pow] at h1
     exact one_div_le_one_div_of_le (by positivity) h1
   have loc (b : ℕ) := small_mono (Fin (2 ^ 2 ^ (b + 1))) (2 ^ (b + 1)) (by simp)
@@ -121,9 +119,10 @@ theorem OMA.solution : type_of% @Erdos191.erdos_191.variants.three_colours := by
     have hcard : X.card < 2 * 2 ^ (b + 1) + 3 :=
       (card_image_of_injOn inj).symm ▸ (loc b).choose_spec (X.image (idx b)) hMonoY
     have hsize : (X.card : ℝ) ≤ 7 * (2 : ℝ) ^ b := by
-      have : 1 ≤ 2 ^ b := Nat.one_le_pow _ _ (by decide)
+      have := b.two_pow_pos
       rw [pow_succ] at hcard
-      exact_mod_cast (show X.card ≤ 7 * 2 ^ b by omega)
+      norm_cast
+      omega
     have hle : (∑ x ∈ X, 1 / Real.log ((x : ℕ) : ℝ)) ≤ 7 / Real.log 2 := by
       calc _ ≤ ∑ _ ∈ X, 1 / ((2 : ℝ) ^ b * Real.log 2) :=
             sum_le_sum fun x hx => hwt (same x hx ▸ (hbounds x).1)

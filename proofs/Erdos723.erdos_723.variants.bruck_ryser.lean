@@ -9,7 +9,7 @@ Cancelling one square for each line leaves `1 + s² = n t²` over the
 rationals. After clearing denominators, the two-square criterion applies.
 -/
 
-open Configuration
+open Configuration Finset Quaternion
 open scoped Classical
 
 /-- Count the common lines of each ordered pair of points in the expanded square. -/
@@ -22,7 +22,7 @@ private theorem incidence {P L : Type} [Membership P L] [Fintype P] [Fintype L]
         if p = q then (pp.order : ℚ) + 1 else 1 := by
     by_cases hpq : p = q
     · subst q
-      simp only [and_self, ↓reduceIte, Finset.sum_boole]
+      simp only [and_self, ↓reduceIte, sum_boole]
       rw [← Fintype.card_subtype, ← Nat.card_eq_fintype_card]
       change (lineCount L p : ℚ) = _
       rw [ProjectivePlane.lineCount_eq L p, Nat.cast_add, Nat.cast_one]
@@ -37,17 +37,16 @@ private theorem incidence {P L : Type} [Membership P L] [Fintype P] [Fintype L]
   calc
     _ = ∑ p : P, ∑ q : P,
         (∑ l : L, if p ∈ l ∧ q ∈ l then (1 : ℚ) else 0) * (x p * x q) := by
-      simp_rw [pow_two, Finset.sum_mul_sum]
-      rw [Finset.sum_comm]
-      apply Finset.sum_congr rfl
-      intro p _
-      rw [Finset.sum_comm]
-      simp_rw [Finset.sum_mul]
+      simp_rw [pow_two, sum_mul_sum]
+      rw [sum_comm]
+      refine sum_congr rfl fun p _ ↦ ?_
+      rw [sum_comm]
+      simp_rw [sum_mul]
       simp [ite_mul, mul_ite, ← ite_and, and_comm]
     _ = _ := by
-      rw [pow_two (∑ p, x p), Finset.sum_mul_sum]
+      rw [pow_two (∑ p, x p), sum_mul_sum]
       simp_rw [hcount, splitWeight]
-      simp [Finset.sum_add_distrib, Finset.mul_sum, pow_two, mul_assoc]
+      simp [sum_add_distrib, mul_sum, pow_two, mul_assoc]
 
 open scoped Quaternion
 
@@ -58,26 +57,26 @@ private theorem fourBlocks {ι : Type} [Fintype ι] (n : ℕ) (hn : 0 < n)
       (∑ i, (B x i) ^ 2) = (n : ℚ) * ∑ i, (x i) ^ 2 := by
   obtain ⟨a, b, c, d, habcd⟩ := Nat.sum_four_squares n
   let q : ℍ[ℚ] := ⟨a, b, c, d⟩
-  have hq : Quaternion.normSq q = n := by
-    rw [Quaternion.normSq_def']
+  have hq : normSq q = n := by
+    rw [normSq_def']
     dsimp [q]
     exact_mod_cast habcd
-  let u := Units.mk0 q (Quaternion.normSq_ne_zero.mp (hq ▸ by positivity))
+  let u := Units.mk0 q (normSq_ne_zero.1 (hq ▸ by positivity))
   let T : ℍ[ℚ] ≃ₗ[ℚ] (Fin 4 → ℚ) := QuaternionAlgebra.linearEquivTuple (-1) 0 (-1)
-  have norm (z : ℍ[ℚ]) : (∑ j, (T z j) ^ 2) = Quaternion.normSq z := by
-    rw [Fin.sum_univ_four, Quaternion.normSq_def']
+  have norm (z : ℍ[ℚ]) : (∑ j, (T z j) ^ 2) = normSq z := by
+    rw [Fin.sum_univ_four, normSq_def']
     rfl
   obtain ⟨k, hk⟩ := h
   let e : (Fin k × Fin 4) ≃ ι := Fintype.equivOfCardEq (by simpa [mul_comm] using hk.symm)
   let B := (LinearEquiv.funCongrLeft ℚ ℚ e).trans (LinearEquiv.curry ℚ ℚ (Fin k) (Fin 4))
   let P := LinearEquiv.piCongrRight (fun _ : Fin k =>
     T.symm.trans ((u.mulLeftLinearEquiv ℚ ℍ[ℚ]).trans T))
-  have blocks (x : ι → ℚ) : (∑ i, ∑ j, (B x i j) ^ 2) = ∑ i, (x i) ^ 2 := by
-    exact (Fintype.sum_prod_type' (fun i j => (B x i j) ^ 2)).symm.trans (e.sum_comp fun i => (x i) ^ 2)
+  have blocks (x : ι → ℚ) : (∑ i, ∑ j, (B x i j) ^ 2) = ∑ i, (x i) ^ 2 :=
+    (Fintype.sum_prod_type' (fun i j => (B x i j) ^ 2)).symm.trans (e.sum_comp fun i => (x i) ^ 2)
   refine ⟨B.trans (P.trans B.symm), fun x => ?_⟩
-  rw [← blocks, ← blocks x, Finset.mul_sum]
+  rw [← blocks, ← blocks x, mul_sum]
   simp only [LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply]
-  refine Finset.sum_congr rfl fun i _ => ?_
+  refine sum_congr rfl fun i _ => ?_
   change (∑ j, (T (q * T.symm (B x i)) j) ^ 2) = _
   rw [norm, map_mul, hq, ← norm, T.apply_symm_apply]
 
@@ -87,7 +86,7 @@ private theorem eliminate {ι : Type} [Fintype ι]
     ∃ z : Option ι → ℚ, z none = 1 ∧ ∀ i, (f z i) ^ 2 = (z (some i)) ^ 2 := by
   suffices h : ∀ s : Finset ι, ∀ g : (Option ι → ℚ) →ₗ[ℚ] (ι → ℚ),
       ∃ z, z none = 1 ∧ ∀ i ∈ s, (g z i) ^ 2 = (z (some i)) ^ 2 by
-    simpa using h Finset.univ f
+    simpa using h univ f
   intro s
   induction s using Finset.induction_on with
   | empty => exact fun _ ↦ ⟨fun _ ↦ 1, rfl, by simp⟩
@@ -97,8 +96,8 @@ private theorem eliminate {ι : Type} [Fintype ι]
     let l : (Option ι → ℚ) →ₗ[ℚ] ℚ := (LinearMap.proj i).comp g
     obtain ⟨e, he, hd⟩ : ∃ e : ℚ, e ^ 2 = 1 ∧ e - l u ≠ 0 := by
       by_cases h : l u = 1
-      · exact ⟨-1, by norm_num, by rw [h]; norm_num⟩
-      · exact ⟨1, by norm_num, sub_ne_zero.mpr (Ne.symm h)⟩
+      · exact ⟨-1, by norm_num [h]⟩
+      · exact ⟨1, by norm_num, sub_ne_zero.2 (Ne.symm h)⟩
     -- Correct only coordinate i so that the two linear forms agree up to sign.
     let k := (e - l u)⁻¹ • (l - e • LinearMap.proj (some i))
     let C := LinearMap.id (R := ℚ) (M := Option ι → ℚ) + k.smulRight u
@@ -106,15 +105,13 @@ private theorem eliminate {ι : Type} [Fintype ι]
       simp [C, u, Pi.single_eq_of_ne hj]
     have hpivot (x) : l (C x) = e * C x (some i) := by
       change l (x + k x • u) = e * (x (some i) + k x * u (some i))
-      rw [map_add, map_smul, show u (some i) = 1 from Pi.single_eq_same ..]
-      simp only [smul_eq_mul, mul_one, k, LinearMap.smul_apply, LinearMap.sub_apply,
-        LinearMap.proj_apply]
+      simp [k, show u (some i) = 1 from Pi.single_eq_same ..]
       field_simp
       ring
     obtain ⟨x, hx, hs⟩ := ih (g.comp C)
     refine ⟨C x, (hfix x none (by simp)).trans hx, ?_⟩
     intro j hj
-    rcases Finset.mem_insert.mp hj with rfl | hj
+    rcases mem_insert.1 hj with rfl | hj
     · change (l (C x)) ^ 2 = _
       rw [hpivot, mul_pow, he, one_mul]
     · rw [hfix x _ (by simpa using ne_of_mem_of_not_mem hj hi)]
@@ -127,16 +124,16 @@ private theorem cancelSquare {n w d u : ℕ} (hn : n ≠ 0) (hw : w ≠ 0)
   intro p hp h₄
   have : Fact p.Prime := ⟨Nat.prime_of_mem_primeFactors hp⟩
   have hm := Nat.primeFactors_mono (dvd_mul_right n (w ^ 2)) (mul_ne_zero hn (pow_ne_zero 2 hw)) hp
-  have hv := Nat.eq_sq_add_sq_iff.mp ⟨d, u, h⟩ p hm h₄
+  have hv := Nat.eq_sq_add_sq_iff.1 ⟨d, u, h⟩ p hm h₄
   rw [padicValNat.mul hn (pow_ne_zero 2 hw), padicValNat.pow] at hv
-  exact (Nat.even_add.mp hv).mpr (even_two_mul _)
+  exact (Nat.even_add.1 hv).2 (even_two_mul _)
 
 private theorem descend {n : ℕ} (hn : 0 < n) (s t : ℚ) (h : 1 + s ^ 2 = n * t ^ 2) :
     ∃ a b, n = a ^ 2 + b ^ 2 := by
   have ht : t ≠ 0 := by rintro rfl; nlinarith [sq_nonneg s]
   apply cancelSquare hn.ne' (w := t.num.natAbs * s.den) (d := s.den * t.den)
     (u := s.num.natAbs * t.den)
-  · exact mul_ne_zero (Int.natAbs_ne_zero.mpr (Rat.num_ne_zero.mpr ht)) s.den_ne_zero
+  · exact mul_ne_zero (Int.natAbs_ne_zero.2 (Rat.num_ne_zero.2 ht)) s.den_ne_zero
   · rw [← s.num_div_den, ← t.num_div_den] at h
     field_simp at h
     zify
@@ -158,12 +155,12 @@ theorem OMA.solution :
   let e : P ≃ L := Fintype.equivOfCardEq (ProjectivePlane.card_points_eq_card_lines P L)
   let Y : (Option P → ℚ) →ₗ[ℚ] (P → ℚ) :=
     { toFun x p := ∑ q : P, if q ∈ e p then x (some q) else 0
-      map_add' x y := by ext p; simp [ite_add_zero, Finset.sum_add_distrib]
-      map_smul' c x := by ext p; simp [Finset.mul_sum, mul_ite] }
+      map_add' x y := by ext p; simp [ite_add_zero, sum_add_distrib]
+      map_smul' c x := by ext p; simp [mul_sum, mul_ite] }
   obtain ⟨z, hz, he⟩ := eliminate (Y.comp B.symm.toLinearMap)
   let x := B.symm z
-  have hnorm := hB x
-  rw [show B x = z from B.apply_symm_apply z, Fintype.sum_option, Fintype.sum_option, hz] at hnorm
+  have hnorm := hB (B.symm z)
+  rw [B.apply_symm_apply, Fintype.sum_option, Fintype.sum_option, hz] at hnorm
   have hinc := incidence pp (fun p ↦ x (some p))
   rw [hpp, ← e.sum_comp] at hinc
   change (∑ p, (Y x p) ^ 2) = _ at hinc

@@ -10,10 +10,9 @@ theorem OMA.solution : type_of% @Erdos668.erdos_668.parts.ii := by
   have mk1 (x y : ℝ) : mk x y 1 = y := rfl
   have dsq (a b : ℝ²) : dist a b ^ 2 = (a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2 := by
     rw [EuclideanSpace.dist_eq, Real.sq_sqrt (by positivity), Fin.sum_univ_two]; simp [Real.dist_eq]
-  have d1 (a b : ℝ²) : dist a b = 1 ↔ (a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2 = 1 :=
-    ⟨fun h => by rw [← dsq, h, one_pow], fun h => by
-      have : dist a b ^ 2 = 1 ^ 2 := by rw [dsq, h, one_pow]
-      nlinarith [dist_nonneg (x := a) (y := b)]⟩
+  have d1 (a b : ℝ²) : dist a b = 1 ↔ (a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2 = 1 := by
+    rw [EuclideanSpace.dist_eq, Real.sqrt_eq_one]
+    simp [Fin.sum_univ_two, Real.dist_eq]
   have dout (a b : ℝ²) : dist (s(a, b)).out.1 (s(a, b)).out.2 = dist a b := by
     have h : s((s(a, b)).out.1, (s(a, b)).out.2) = s(a, b) := Quot.out_eq s(a, b)
     rw [Sym2.eq_iff] at h
@@ -95,15 +94,9 @@ theorem OMA.solution : type_of% @Erdos668.erdos_668.parts.ii := by
       have : u ∈ S \ {s, t} := hST ▸ mem_insert_self _ _; simpa [mem_sdiff] using this
     have hvS : v ∈ S ∧ v ≠ s ∧ v ≠ t := by
       have : v ∈ S \ {s, t} := hST ▸ mem_insert_of_mem (mem_singleton_self _); simpa [mem_sdiff] using this
-    have hSne : ∀ a b, (a ≠ s ∨ b ≠ t) → (a ≠ t ∨ b ≠ s) → s(a, b) ≠ s(s, t) := fun a b h1 h2 h => by
-      rcases Sym2.eq_iff.mp h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact h1.elim (· rfl) (· rfl)
-      · exact h2.elim (· rfl) (· rfl)
-    have h_uv : dist u v = 1 := hother u huS.1 v hvS.1 huv (hSne _ _ (Or.inl huS.2.1) (Or.inl huS.2.2))
-    have h_us : dist u s = 1 := hother u huS.1 s hsS huS.2.1 (hSne _ _ (Or.inl huS.2.1) (Or.inl huS.2.2))
-    have h_ut : dist u t = 1 := hother u huS.1 t htS huS.2.2 (hSne _ _ (Or.inl huS.2.1) (Or.inl huS.2.2))
-    have h_vs : dist v s = 1 := hother v hvS.1 s hsS hvS.2.1 (hSne _ _ (Or.inl hvS.2.1) (Or.inl hvS.2.2))
-    have h_vt : dist v t = 1 := hother v hvS.1 t htS hvS.2.2 (hSne _ _ (Or.inl hvS.2.1) (Or.inl hvS.2.2))
+    have H {x : ℝ²} (hx : x ∈ S ∧ x ≠ s ∧ x ≠ t) (y : ℝ²) (hy : y ∈ S) (h : x ≠ y) :
+        dist x y = 1 := hother x hx.1 y hy h (by simp [Sym2.eq_iff, hx.2.1, hx.2.2])
+    have h_uv := H huS v hvS.1 huv
     obtain ⟨f, hf0, hf1⟩ : ∃ f : ℝ² ≃ᵢ ℝ², f p0 = u ∧ f p1 = v := by
       let c := v 0 - u 0; let d := v 1 - u 1
       have hcd : c ^ 2 + d ^ 2 = 1 := by have := (d1 u v).mp h_uv; dsimp only [c, d]; linarith
@@ -143,7 +136,8 @@ theorem OMA.solution : type_of% @Erdos668.erdos_668.parts.ii := by
         · exact htS
     refine ⟨f, ?_⟩
     rw [hSeq, show (R0 : Set ℝ²) = {p0, p1, p2, p3} by simp [R0]]
-    rcases hpre s h_us h_vs with hs2 | hs3 <;> rcases hpre t h_ut h_vt with ht2 | ht3
+    rcases hpre s (H huS s hsS huS.2.1) (H hvS s hsS hvS.2.1) with hs2 | hs3 <;>
+      rcases hpre t (H huS t htS huS.2.2) (H hvS t htS hvS.2.2) with ht2 | ht3
     · exact absurd (f.symm.injective (hs2.trans ht2.symm)) hst
     · have h2 : f p2 = s := hs2 ▸ f.apply_symm_apply s
       have h3 : f p3 = t := ht3 ▸ f.apply_symm_apply t

@@ -35,16 +35,7 @@ instance (r : ℕ) : DecidableRel (G r).Adj := fun u v =>
 
 lemma cardF (m : ℕ) (P : ℕ → Prop) [DecidablePred P] :
     (univ.filter (fun v : Fin m => P v.val)).card = ((range m).filter P).card := by
-  apply Finset.card_bij (fun v _ => v.val)
-  · intro v hv
-    simp only [mem_filter, mem_univ, true_and] at hv
-    simp only [mem_filter, mem_range]
-    exact ⟨v.isLt, hv⟩
-  · intro a _ b _ h
-    exact Fin.ext h
-  · intro b hb
-    simp only [mem_filter, mem_range] at hb
-    exact ⟨⟨b, hb.1⟩, by simp [hb.2], rfl⟩
+  rw [card_filter, card_filter, ← Fin.sum_univ_eq_sum_range]
 
 lemma card0 (r : ℕ) :
     (univ.filter (fun v : Fin (2 * r + 4) => cls r v.val = 0)).card = r := by
@@ -66,12 +57,10 @@ lemma card2 (r : ℕ) :
 
 lemma cardN2 (r : ℕ) :
     (univ.filter (fun v : Fin (2 * r + 4) => ¬ cls r v.val = 2)).card = 2 * r := by
-  refine (cardF (2 * r + 4) (fun n => ¬ cls r n = 2)).trans ?_
-  rw [show (range (2 * r + 4)).filter (fun n => ¬ cls r n = 2) = range (2 * r) from ?_]
-  · simp
-  · ext v
-    rw [mem_filter]; simp only [mem_range, mem_Ico, cls]
-    split_ifs <;> simp <;> omega
+  have split := card_filter_add_card_filter_not (s := univ)
+    (fun v : Fin (2 * r + 4) => cls r v.val = 2)
+  rw [card2, card_univ, Fintype.card_fin] at split
+  omega
 
 lemma card1 (r : ℕ) :
     (univ.filter (fun v : Fin (2 * r + 4) => cls r v.val = 1)).card = r := by
@@ -90,10 +79,7 @@ lemma deg (r : ℕ) (v : Fin (2 * r + 4)) :
     · rw [card_erase_of_mem (mem_univ v), card_univ, Fintype.card_fin]
       omega
     · ext w
-      simp only [mem_filter, mem_univ, true_and, mem_erase, and_true, adj_iff]
-      constructor
-      · rintro ⟨h1, _⟩; exact Ne.symm h1
-      · intro h1; exact ⟨Ne.symm h1, Or.inr h⟩
+      simp [adj_iff, h, ne_comm]
   · rw [show univ.filter (fun w => (G r).Adj v w) =
         univ.filter (fun w : Fin (2 * r + 4) => ¬ cls r w.val = cls r v.val) from ?_]
     · have hs := Finset.card_filter_add_card_filter_not (s := univ)
@@ -102,13 +88,7 @@ lemma deg (r : ℕ) (v : Fin (2 * r + 4)) :
       rcases (by omega : cls r v.val = 0 ∨ cls r v.val = 1) with hc | hc <;> rw [hc] at hs ⊢ <;>
         simp only [card0, card1, card_univ, Fintype.card_fin] at hs <;> omega
     · ext w
-      simp only [mem_filter, mem_univ, true_and, adj_iff]
-      constructor
-      · rintro ⟨_, h2 | h2⟩
-        · exact Ne.symm h2
-        · omega
-      · intro h2
-        exact ⟨fun e => h2 (by rw [e]), Or.inl (Ne.symm h2)⟩
+      simp [adj_iff, h] <;> grind
 
 lemma edges (r : ℕ) : 2 * (G r).edgeFinset.card = 2 * (r * r + 8 * r + 6) := by
   rw [← SimpleGraph.sum_degrees_eq_twice_card_edges]

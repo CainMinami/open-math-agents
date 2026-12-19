@@ -11,16 +11,12 @@ open Finset
 
 /-- Fibers of the totient function over a positive value are finite. -/
 lemma fiber_finite (n : ℕ) (hn : 0 < n) : {m : ℕ | Nat.totient m = n}.Finite := by
-  apply Set.Finite.subset (Set.finite_Iic (n * ∏ i ∈ Finset.Icc 1 (n + 1), i))
+  apply Set.Finite.subset (Set.finite_Iic (n * ∏ i ∈ Icc 1 (n + 1), i))
   intro m hm
   simp only [Set.mem_ofPred_eq] at hm
   simp only [Set.mem_Iic]
-  have hm0 : m ≠ 0 := by
-    rintro rfl
-    simp at hm
-    omega
   have key := Nat.totient_mul_prod_primeFactors m
-  have hsub : m.primeFactors ⊆ Finset.Icc 1 (n + 1) := by
+  have hsub : m.primeFactors ⊆ Icc 1 (n + 1) := by
     intro p hp
     have hpp := Nat.prime_of_mem_primeFactors hp
     have hpd := Nat.dvd_of_mem_primeFactors hp
@@ -28,20 +24,20 @@ lemma fiber_finite (n : ℕ) (hn : 0 < n) : {m : ℕ | Nat.totient m = n}.Finite
     rw [Nat.totient_prime hpp, hm] at h1
     have h2 := Nat.le_of_dvd hn h1
     have := hpp.two_le
-    simp only [Finset.mem_Icc]
+    simp only [mem_Icc]
     omega
-  have h1 : ∏ p ∈ m.primeFactors, p ≤ ∏ i ∈ Finset.Icc 1 (n + 1), i :=
-    Finset.prod_le_prod_of_subset_of_one_le' hsub (fun i hi _ => by
-      simp only [Finset.mem_Icc] at hi; omega)
+  have h1 : ∏ p ∈ m.primeFactors, p ≤ ∏ i ∈ Icc 1 (n + 1), i :=
+    prod_le_prod_of_subset_of_one_le' hsub (fun i hi _ => by
+      simp only [mem_Icc] at hi; omega)
   have h2 : 1 ≤ ∏ p ∈ m.primeFactors, (p - 1) := by
-    apply Finset.one_le_prod'
+    apply one_le_prod'
     intro p hp
     have := (Nat.prime_of_mem_primeFactors hp).two_le
     omega
   rw [hm] at key
   calc m ≤ m * ∏ p ∈ m.primeFactors, (p - 1) := Nat.le_mul_of_pos_right m h2
     _ = n * ∏ p ∈ m.primeFactors, p := key.symm
-    _ ≤ n * ∏ i ∈ Finset.Icc 1 (n + 1), i := Nat.mul_le_mul_left n h1
+    _ ≤ n * ∏ i ∈ Icc 1 (n + 1), i := Nat.mul_le_mul_left n h1
 
 /-- Totient of a product of distinct primes. -/
 lemma totient_prod_primes (S : Finset ℕ) (hS : ∀ p ∈ S, p.Prime) :
@@ -49,9 +45,9 @@ lemma totient_prod_primes (S : Finset ℕ) (hS : ∀ p ∈ S, p.Prime) :
   induction S using Finset.induction_on with
   | empty => simp
   | insert a S ha ih =>
-    have hS' : ∀ p ∈ S, p.Prime := fun p hp => hS p (Finset.mem_insert_of_mem hp)
-    have hap : a.Prime := hS a (Finset.mem_insert_self a S)
-    rw [Finset.prod_insert ha, Finset.prod_insert ha]
+    have hS' : ∀ p ∈ S, p.Prime := fun p hp => hS p (mem_insert_of_mem hp)
+    have hap : a.Prime := hS a (mem_insert_self a S)
+    rw [prod_insert ha, prod_insert ha]
     have hcop : Nat.Coprime a (∏ p ∈ S, p) := by
       apply Nat.Coprime.prod_right
       intro q hq
@@ -84,7 +80,7 @@ lemma exists_primes (B : ℕ) : ∀ k : ℕ, ∃ P : Finset ℕ, P.card = k ∧
       have := (hP p hp).2.2
       omega
     have : NeZero M := ⟨by
-      rw [hM]; exact Finset.prod_ne_zero_iff.mpr (fun p hp => (hP p hp).1.ne_zero)⟩
+      rw [hM]; exact prod_ne_zero_iff.mpr (fun p hp => (hP p hp).1.ne_zero)⟩
     have hunit : IsUnit ((2 : ℕ) : ZMod M) := (ZMod.isUnit_iff_coprime 2 M).mpr hcop
     obtain ⟨r, hr, hrp, hreq⟩ :=
       Nat.forall_exists_prime_gt_and_eq_mod hunit (B + P.sup id + 2)
@@ -95,31 +91,27 @@ lemma exists_primes (B : ℕ) : ∀ k : ℕ, ∃ P : Finset ℕ, P.card = k ∧
       have : q ≤ P.sup id := Finset.le_sup (f := id) hq
       omega
     have hrP : r ∉ P := fun h => lt_irrefl r (hle r h)
-    refine ⟨insert r P, by rw [Finset.card_insert_of_notMem hrP, hcard], ?_, ?_⟩
+    refine ⟨insert r P, by rw [card_insert_of_notMem hrP, hcard], ?_, ?_⟩
     · intro p hp
-      rcases Finset.mem_insert.mp hp with rfl | hp
+      rcases mem_insert.mp hp with rfl | hp
       · exact ⟨hrp, by omega, by omega⟩
       · exact hP p hp
     · -- key divisibility facts
       have hr_not : ∀ q ∈ insert r P, ¬ r ∣ q - 1 := by
         intro q hq hd
-        have hq3 : 2 < q := by
-          rcases Finset.mem_insert.mp hq with rfl | hq
+        have hbounds : 2 < q ∧ q ≤ r := by
+          rcases mem_insert.mp hq with rfl | hq
           · omega
-          · exact (hP q hq).2.2
-        have hqr : q ≤ r := by
-          rcases Finset.mem_insert.mp hq with rfl | hq
-          · exact le_refl _
-          · exact (hle q hq).le
+          · exact ⟨(hP q hq).2.2, (hle q hq).le⟩
         have := Nat.le_of_dvd (by omega) hd
         omega
       intro p hp q hq
-      rcases Finset.mem_insert.mp hp with rfl | hp
+      rcases mem_insert.mp hp with rfl | hp
       · exact hr_not q hq
-      · rcases Finset.mem_insert.mp hq with hqr | hq'
+      · rcases mem_insert.mp hq with hqr | hq'
         · intro hd
           rw [hqr] at hd
-          have hpM : p ∣ M := Finset.dvd_prod_of_mem _ hp
+          have hpM : p ∣ M := dvd_prod_of_mem _ hp
           have h2 : p ∣ r - 2 := dvd_trans hpM hMdvd
           have h3 : p ∣ (r - 1) - (r - 2) := Nat.dvd_sub hd h2
           have : (r - 1) - (r - 2) = 1 := by omega
@@ -132,7 +124,7 @@ lemma exists_large (k B : ℕ) (hk : 1 ≤ k) : ∃ n, B < n ∧ 2 ^ k ≤ Erdos
   obtain ⟨P, hcard, hP, hdiv⟩ := exists_primes (B + 1) k
   set D := ∏ p ∈ P, (p - 1) with hD
   have hD0 : D ≠ 0 := by
-    rw [hD, Finset.prod_ne_zero_iff]
+    rw [hD, prod_ne_zero_iff]
     intro p hp
     have := (hP p hp).2.2
     omega
@@ -140,50 +132,46 @@ lemma exists_large (k B : ℕ) (hk : 1 ≤ k) : ∃ n, B < n ∧ 2 ^ k ≤ Erdos
   set n := D * Nat.totient D with hn
   let f : Finset ℕ → ℕ := fun S => D * (∏ p ∈ P \ S, (p - 1)) * ∏ p ∈ S, p
   -- a prime of `P` never divides `D * E` for `E` dividing `D`
-  have hnotdvd : ∀ S ⊆ P, ∀ p ∈ P, ¬ p ∣ D * ∏ q ∈ P \ S, (q - 1) := by
-    intro S hS p hp hd
+  have hnotdvd : ∀ S : Finset ℕ, ∀ p ∈ P, ¬ p ∣ D * ∏ q ∈ P \ S, (q - 1) := by
+    intro S p hp hd
     have hpp := (hP p hp).1
-    rcases (Nat.Prime.dvd_mul hpp).mp hd with h | h
-    · obtain ⟨q, hq, hpq⟩ := (Prime.dvd_finsetProd_iff hpp.prime _).mp h
-      exact hdiv p hp q hq hpq
-    · obtain ⟨q, hq, hpq⟩ := (Prime.dvd_finsetProd_iff hpp.prime _).mp h
-      exact hdiv p hp q (Finset.mem_sdiff.mp hq).1 hpq
+    have hsub : (∏ q ∈ P \ S, (q - 1)) ∣ D :=
+      prod_dvd_prod_of_subset _ _ _ sdiff_subset
+    have hpD : p ∣ D := ((Nat.Prime.dvd_mul hpp).mp hd).elim id (fun h => dvd_trans h hsub)
+    obtain ⟨q, hq, hpq⟩ := (Prime.dvd_finsetProd_iff hpp.prime _).mp hpD
+    exact hdiv p hp q hq hpq
   have hφf : ∀ S ⊆ P, Nat.totient (f S) = n := by
     intro S hS
     have hSprime : ∀ p ∈ S, p.Prime := fun p hp => (hP p (hS hp)).1
     set E := ∏ p ∈ P \ S, (p - 1) with hE
-    have hE0 : E ≠ 0 := by
-      rw [hE, Finset.prod_ne_zero_iff]
-      intro p hp
-      have := (hP p (Finset.mem_sdiff.mp hp).1).2.2
-      omega
-    have hED : E ∣ D := Finset.prod_dvd_prod_of_subset _ _ _ Finset.sdiff_subset
+    have hED : E ∣ D := prod_dvd_prod_of_subset _ _ _ sdiff_subset
+    have hE0 : E ≠ 0 := ne_zero_of_dvd_ne_zero hD0 hED
     have hcop : Nat.Coprime (D * E) (∏ p ∈ S, p) := by
       apply Nat.Coprime.symm
       apply Nat.Coprime.prod_left
       intro p hp
-      exact (Nat.Prime.coprime_iff_not_dvd (hSprime p hp)).mpr (hnotdvd S hS p (hS hp))
+      exact (Nat.Prime.coprime_iff_not_dvd (hSprime p hp)).mpr (hnotdvd S p (hS hp))
     show Nat.totient (D * E * ∏ p ∈ S, p) = n
     rw [Nat.totient_mul hcop, totient_prod_primes S hSprime,
       totient_mul_of_dvd hE0 hED]
     have hsplit : E * ∏ p ∈ S, (p - 1) = D := by
       rw [hE, hD]
-      exact Finset.prod_sdiff hS
+      exact prod_sdiff hS
     rw [hn, ← hsplit]
     ring
   have hinj : Set.InjOn f (P.powerset : Set (Finset ℕ)) := by
     intro S hS T hT hST
-    simp only [Finset.coe_powerset, Set.mem_preimage, Set.mem_powerset_iff,
-      Finset.coe_subset] at hS hT
+    simp only [coe_powerset, Set.mem_preimage, Set.mem_powerset_iff,
+      coe_subset] at hS hT
     have hmem : ∀ U ⊆ P, ∀ p ∈ P, (p ∈ U ↔ p ∣ f U) := by
       intro U hU p hp
       have hpp := (hP p hp).1
       constructor
       · intro hpU
-        exact Dvd.dvd.mul_left (Finset.dvd_prod_of_mem _ hpU) _
+        exact Dvd.dvd.mul_left (dvd_prod_of_mem _ hpU) _
       · intro hd
         rcases (Nat.Prime.dvd_mul hpp).mp hd with h | h
-        · exact absurd h (hnotdvd U hU p hp)
+        · exact absurd h (hnotdvd U p hp)
         · obtain ⟨q, hq, hpq⟩ := (Prime.dvd_finsetProd_iff hpp.prime _).mp h
           have hqp := (hP q (hU hq)).1
           rw [(Nat.prime_dvd_prime_iff_eq hpp hqp).mp hpq]
@@ -194,11 +182,11 @@ lemma exists_large (k B : ℕ) (hk : 1 ≤ k) : ∃ n, B < n ∧ 2 ^ k ≤ Erdos
     · exact ⟨fun h => absurd (hS h) hp, fun h => absurd (hT h) hp⟩
   refine ⟨n, ?_, ?_⟩
   · have hne : P.Nonempty := by
-      rw [← Finset.card_pos, hcard]; omega
+      rw [← card_pos, hcard]; omega
     obtain ⟨p, hp⟩ := hne
     have h1 : p - 1 ≤ D := by
       rw [hD]
-      apply Finset.single_le_prod' (fun q hq => ?_) hp
+      apply single_le_prod' (fun q hq => ?_) hp
       have := (hP q hq).2.2
       omega
     have h2 := (hP p hp).2.1
@@ -206,12 +194,12 @@ lemma exists_large (k B : ℕ) (hk : 1 ≤ k) : ∃ n, B < n ∧ 2 ^ k ≤ Erdos
     omega
   · have hsub : ((P.powerset.image f : Finset ℕ) : Set ℕ) ⊆ {m : ℕ | Nat.totient m = n} := by
       intro m hm
-      simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe, Finset.mem_powerset] at hm
+      simp only [coe_image, Set.mem_image, mem_coe, mem_powerset] at hm
       obtain ⟨S, hS, rfl⟩ := hm
       exact hφf S hS
     have hfin := fiber_finite n (Nat.mul_pos (Nat.pos_of_ne_zero hD0) hφD)
     have := Set.ncard_le_ncard hsub hfin
-    rw [Set.ncard_coe_finset, Finset.card_image_of_injOn hinj, Finset.card_powerset,
+    rw [Set.ncard_coe_finset, card_image_of_injOn hinj, card_powerset,
       hcard] at this
     exact this
 

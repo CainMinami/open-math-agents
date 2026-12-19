@@ -17,11 +17,8 @@ theorem OMA.solution : type_of% @Green85.green_85_loose := by
   have hα1 : α < 1 := hα.2.trans (Real.exp_lt_one_iff.mpr (by norm_num))
   set L : ℝ := Real.log (1 / α)
   have hL : 10 < L := by
-    have hinv : Real.exp 10 < 1 / α := (lt_div_iff₀ hα0).mpr (by
-      have := mul_lt_mul_of_pos_left hα.2 (Real.exp_pos 10)
-      have he : Real.exp 10 * Real.exp (-10) = 1 := by rw [← Real.exp_add]; norm_num
-      linarith)
-    simpa [L, Real.log_exp] using Real.log_lt_log (Real.exp_pos 10) hinv
+    rw [show L = -Real.log α by simp [L]]
+    linarith [(Real.log_lt_iff_lt_exp hα0).2 hα.2]
   have hL0 : 0 < L := by linarith
   set M : ℝ := (1 / 20) * α ^ 2 * L⁻¹
   set δ : ℝ := 2 * M
@@ -63,8 +60,7 @@ theorem OMA.solution : type_of% @Green85.green_85_loose := by
       (int_unit (hfm.pow_const 2) (fun x => sq_nonneg _) fun x => pow_le_one₀ (hf0 x) (hf1 x))
   let Φ (x : ℝ) (p : ℝ × ℝ) : ℝ := χ (x, p.1) * χ (x, p.2)
   have hΦi : Integrable (Function.uncurry Φ) (μ.prod (μ.prod μ)) := int_unit
-    ((hχm.comp (measurable_fst.prodMk (measurable_fst.comp measurable_snd))).mul
-      (hχm.comp (measurable_fst.prodMk (measurable_snd.comp measurable_snd))))
+    (by unfold Function.uncurry Φ; fun_prop)
     (fun _ => mul_nonneg (hχ0 _) (hχ0 _)) (fun _ => mul_le_one₀ (hχ1 _) (hχ0 _) (hχ1 _))
   let g (p : ℝ × ℝ) : ℝ := ∫ x : ℝ, Φ x p ∂μ
   have hsq : ∫ x : ℝ, (f x) ^ 2 ∂μ = ∫ p : ℝ × ℝ, g p ∂(μ.prod μ) :=
@@ -74,10 +70,11 @@ theorem OMA.solution : type_of% @Green85.green_85_loose := by
   have hψc : Continuous ψ := by
     have : ∀ t : ℝ, max δ |t| ≠ 0 := fun _ => (hδ0.trans_le (le_max_left _ _)).ne'
     fun_prop (disch := assumption)
-  have hψ2i : Integrable (fun p : ℝ × ℝ => ψ (p.1 - p.2)) (μ.prod μ) := int_unit
-    (hψc.comp (continuous_fst.sub continuous_snd)).measurable
-    (fun _ => div_nonneg hδ0.le (hδ0.le.trans (le_max_left _ _)))
-    (fun _ => (div_le_one (hδ0.trans_le (le_max_left _ _))).mpr (le_max_left _ _))
+  have hψ2i : Integrable (fun p : ℝ × ℝ => ψ (p.1 - p.2)) (μ.prod μ) := by
+    dsimp only [μ]
+    rw [Measure.prod_restrict]
+    exact (hψc.comp (continuous_fst.sub continuous_snd)).continuousOn.integrableOn_compact
+      (isCompact_Icc.prod isCompact_Icc)
   have hgle (p : ℝ × ℝ) : g p ≤ ψ (p.1 - p.2) := by
     let S : Set ℝ := {x : ℝ | (x, p.1) ∈ A ∧ (x, p.2) ∈ A}
     have hSo : IsOpen S := (hAopen.preimage (continuous_id.prodMk continuous_const)).inter
@@ -133,21 +130,19 @@ theorem OMA.solution : type_of% @Green85.green_85_loose := by
           intervalIntegral.integral_const_mul, integral_inv_of_pos hδ0 zero_lt_one]
       rw [hl, hr]; ring
     linarith [h1, h2, h3, h4]
-  have hupper : ∫ p : ℝ × ℝ, g p ∂(μ.prod μ) ≤ 2 * δ * (1 + Real.log (1 / δ)) := calc
-    _ ≤ ∫ p : ℝ × ℝ, ψ (p.1 - p.2) ∂(μ.prod μ) := integral_mono hΦi.integral_prod_right hψ2i hgle
-    _ = ∫ y₁ : ℝ, (∫ y₂ : ℝ, ψ (y₁ - y₂) ∂μ) ∂μ := MeasureTheory.integral_prod _ hψ2i
-    _ ≤ ∫ _ : ℝ, 2 * δ * (1 + Real.log (1 / δ)) ∂μ :=
-        integral_mono_ae hψ2i.integral_prod_left (integrable_const _)
-          (by filter_upwards [ae_restrict_mem measurableSet_Icc] with y₁ hy₁; exact hpsi_int y₁ hy₁)
-    _ = 2 * δ * (1 + Real.log (1 / δ)) := by simp
+  have hupper := integral_mono hΦi.integral_prod_right hψ2i hgle
+  rw [MeasureTheory.integral_prod _ hψ2i] at hupper
+  have havg : α ^ 2 ≤ 2 * δ * (1 + Real.log (1 / δ)) := by
+    rw [hsq] at hjensen
+    refine hjensen.trans (hupper.trans ?_)
+    simpa using integral_mono_ae hψ2i.integral_prod_left
+      (integrable_const (2 * δ * (1 + Real.log (1 / δ))) (μ := μ))
+      (by filter_upwards [ae_restrict_mem measurableSet_Icc] with y hy; exact hpsi_int y hy)
   have hlog : 1 + Real.log (1 / δ) < 5 * L := by
     have h1δ : 1 / δ = 10 * L * (1 / α) ^ 2 := by rw [hδeq]; field_simp
     have hlg : Real.log (1 / δ) = Real.log 10 + Real.log L + 2 * L := by
       rw [h1δ, Real.log_mul (by positivity) (by positivity), Real.log_mul (by norm_num) hL0.ne', Real.log_pow]
       push_cast; ring
     linarith [Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 10), Real.log_le_sub_one_of_pos hL0]
-  have hstrict : 2 * δ * (1 + Real.log (1 / δ)) < α ^ 2 := by
-    have h1 := mul_lt_mul_of_pos_left hlog (by positivity : (0 : ℝ) < 2 * δ)
-    have h2 : 2 * δ * (5 * L) = α ^ 2 := by rw [hδeq]; field_simp; ring
-    linarith
-  linarith
+  apply havg.not_gt
+  exact (mul_lt_mul_of_pos_left hlog (by positivity : 0 < 2 * δ)).trans_eq (by rw [hδeq]; field_simp; ring)

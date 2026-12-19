@@ -60,7 +60,7 @@ lemma coeff_sq_basis {n : ℕ} (x : Fin n → ℝ) (hx : Function.Injective x) (
   have hd : ((Lagrange.basis univ x k) ^ 2).natDegree = 2 * n - 2 := by
     rw [natDegree_pow, natDegree_basis' x hx]; omega
   rw [← hd, coeff_natDegree, leadingCoeff_pow]
-  exact lt_of_le_of_ne (sq_nonneg _) (Ne.symm (pow_ne_zero 2 (leadingCoeff_ne_zero.mpr hne)))
+  exact sq_pos_of_ne_zero (leadingCoeff_ne_zero.mpr hne)
 
 lemma natDegree_P {n : ℕ} (x : Fin n → ℝ) (hx : Function.Injective x) :
     (Spoly x - 1).natDegree ≤ 2 * n - 2 := by
@@ -72,8 +72,7 @@ lemma natDegree_P {n : ℕ} (x : Fin n → ℝ) (hx : Function.Injective x) :
 lemma coeff_P_pos {n : ℕ} (hn : 2 ≤ n) (x : Fin n → ℝ) (hx : Function.Injective x) :
     0 < (Spoly x - 1).coeff (2 * n - 2) := by
   rw [coeff_sub, coeff_one, if_neg (by omega), sub_zero, Spoly, finsetSum_coeff]
-  have : (univ : Finset (Fin n)).Nonempty := ⟨⟨0, by omega⟩, mem_univ _⟩
-  exact sum_pos (fun k _ => coeff_sq_basis x hx k) this
+  exact sum_pos (fun k _ => coeff_sq_basis x hx k) ⟨⟨0, by omega⟩, mem_univ _⟩
 
 /-- Erdős: some interior gap has `S < 1` on its interior. -/
 lemma good_gap (n : ℕ) (hn : 2 ≤ n) (x : Fin n → ℝ) (hx : StrictMono x) :
@@ -130,9 +129,7 @@ lemma good_gap (n : ℕ) (hn : 2 ≤ n) (x : Fin n → ℝ) (hx : StrictMono x) 
       rw [this, eval_sub, eval_Spoly_node x hx.injective, eval_one, sub_self, zero_div]
     · have hk : k + 1 < n := by omega
       have hval : 0 ≤ (Spoly x - 1).eval (v (2 * k + 1)) := by
-        simp only [hv, show (2 * k + 1) % 2 = 1 by omega, show (2 * k + 1) / 2 = k by omega]
-        simp only [eval_sub, eval_one, one_ne_zero, if_false]
-        linarith [hY3 k hk]
+        simpa [hv, Nat.mul_add_div] using sub_nonneg.2 (hY3 k hk)
       have hs := sign_prod v hvmono (2 * k + 1) (2 * n - 1) (by omega)
       rw [show 2 * n - 1 - 1 - (2 * k + 1) = 2 * (n - k - 2) + 1 by omega, pow_succ,
         pow_mul] at hs
@@ -156,7 +153,7 @@ theorem main (n : ℕ) (hn : 2 ≤ n) (x : Fin n → ℝ) (hx : IsNodeSet x) :
   have hab : x ⟨i, by omega⟩ < x ⟨i + 1, hi⟩ := hx.1 (Fin.mk_lt_mk.mpr (by omega))
   have hcont : Continuous (lebesgueFunction x) := by
     unfold lebesgueFunction
-    exact continuous_finsetSum _ fun k _ => (Polynomial.continuous _).abs
+    fun_prop
   have h1n : (1 : ℝ) < Real.sqrt n := by
     rw [Real.lt_sqrt zero_le_one]
     have : (2 : ℝ) ≤ n := by exact_mod_cast hn
@@ -172,16 +169,10 @@ theorem main (n : ℕ) (hn : 2 ≤ n) (x : Fin n → ℝ) (hx : IsNodeSet x) :
   have hL0 : 0 ≤ lebesgueFunction x t :=
     sum_nonneg fun k _ => abs_nonneg _
   rw [Real.lt_sqrt hL0]
-  have hcs := sq_sum_le_card_mul_sum_sq (s := (univ : Finset (Fin n)))
-    (f := fun k => |(Lagrange.basis univ x k).eval t|)
-  simp only [sq_abs, card_univ, Fintype.card_fin] at hcs
-  have hSe : (Spoly x).eval t = ∑ k, ((Lagrange.basis univ x k).eval t) ^ 2 := by
-    simp [Spoly, eval_finsetSum]
-  have hnpos : (0 : ℝ) < n := by positivity
-  calc lebesgueFunction x t ^ 2 ≤ n * (Spoly x).eval t := by
-        rw [hSe]; exact hcs
-    _ < n * 1 := mul_lt_mul_of_pos_left hSt hnpos
-    _ = n := mul_one _
+  refine lt_of_le_of_lt ?_ (mul_lt_of_lt_one_right (by positivity : 0 < (n : ℝ)) hSt)
+  simpa [lebesgueFunction, Spoly, eval_finsetSum] using
+    sq_sum_le_card_mul_sum_sq (s := (univ : Finset (Fin n)))
+      (f := fun k => |(Lagrange.basis univ x k).eval t|)
 
 end OMA.E1130
 

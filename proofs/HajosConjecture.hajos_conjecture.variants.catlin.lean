@@ -6,7 +6,7 @@ Catlin's construction (1979), https://doi.org/10.1016/0095-8956(79)90062-5.
 The 13-vertex graph and the universal-vertex argument follow the incumbent
 Left to Solve proof (PRs #800 and #66759). The cut argument injects pairs of
 branch indices directly into the unused vertices of the separator. To bound the
-chromatic number, the finite check runs over triples of bags.
+chromatic number, the finite check runs directly over vertex triples.
 -/
 
 open SimpleGraph HajosConjecture
@@ -82,11 +82,7 @@ theorem uc {n : ℕ} {G : SimpleGraph V} :
   let j := d.succAbove
   have hj : Function.Injective j := Fin.succAbove_right_injective
   have hn (a) : j a ≠ d := Fin.succAbove_ne _ _
-  have hs (a) : ∃ v, some v = f (j a) := by
-    cases e : f (j a) with
-    | none => exact (hf _ (hn a) e).elim
-    | some v => exact ⟨v, rfl⟩
-  choose g hg using hs
+  choose g hg using fun a => Option.ne_none_iff_exists.1 (hf _ (hn a))
   let ed {a b : Fin n} (h : (completeGraph _).Adj a b) :
       (completeGraph _).Adj (j a) (j b) := fun he => h (hj he)
   have hq (a b) (h : (completeGraph _).Adj a b) :
@@ -120,10 +116,7 @@ theorem bc (G : SimpleGraph (Fin 13))
   apply le_chromaticNumber_iff_coloring.mpr
   intro m C
   by_contra! hm
-  have hsize : Fintype.card (Fin m) * 2 < Fintype.card (Fin 13) := by
-    simp only [Fintype.card_fin]
-    omega
-  obtain ⟨i, hi⟩ := Fintype.exists_lt_card_fiber_of_mul_lt_card (fun v => C v) hsize
+  obtain ⟨i, hi⟩ := Fintype.exists_lt_card_fiber_of_mul_lt_card C (n := 2) (by simp; omega)
   obtain ⟨a, b, c, ha, hb, hc, hab, hac, hbc⟩ := Finset.two_lt_card_iff.mp hi
   simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ha hb hc
   rcases ht a b c hab hac hbc with h | h | h
@@ -131,11 +124,9 @@ theorem bc (G : SimpleGraph (Fin 13))
   · exact C.valid h (ha.trans hc.symm)
   · exact C.valid h (hb.trans hc.symm)
 
-theorem cc {V : Type*} {G : SimpleGraph V} (H : SimpleGraph (Option V))
-    (ha : ∀ x : V, H.Adj (some x) none)
-    (he : ∀ {x y}, G.Adj x y → H.Adj (some x) (some y))
+theorem cc {G : SimpleGraph V}
     {n : ℕ} (hn : (n : ℕ∞) ≤ G.chromaticNumber) :
-    ((n + 1 : ℕ) : ℕ∞) ≤ H.chromaticNumber := by
+    ((n + 1 : ℕ) : ℕ∞) ≤ (cn G).chromaticNumber := by
   apply le_chromaticNumber_iff_coloring.mpr
   intro m C
   cases m with
@@ -143,8 +134,8 @@ theorem cc {V : Type*} {G : SimpleGraph V} (H : SimpleGraph (Option V))
   | succ m =>
     let e := (finSuccAboveEquiv (C none)).symm
     have hcolor := Coloring.mk (G := G)
-      (fun x => e ⟨C (some x), C.valid (ha x)⟩)
-      (fun {x y} h heq => C.valid (he h) (congrArg Subtype.val (e.injective heq)))
+      (fun x => e ⟨C (some x), C.valid (show (cn G).Adj (some x) none from trivial)⟩)
+      (fun {x y} h heq => C.valid (show (cn G).Adj (some x) (some y) from h) (congrArg Subtype.val (e.injective heq)))
     exact Nat.succ_le_succ (le_chromaticNumber_iff_coloring.mp hn m hcolor)
 
 private def bag (v : Fin 13) : Fin 5 :=
@@ -162,14 +153,8 @@ def bg : SimpleGraph (Fin 13) where
 
 theorem bt : ∀ a b c : Fin 13, a ≠ b → a ≠ c → b ≠ c →
     bg.Adj a b ∨ bg.Adj a c ∨ bg.Adj b c := by
-  have labels : ∀ i j k : Fin 5,
-      (i = j ∨ n i j = true) ∨ (i = k ∨ n i k = true) ∨ (j = k ∨ n j k = true) := by
-    decide +kernel
-  intro a b c hab hac hbc
-  rcases labels (bag a) (bag b) (bag c) with h | (h | h)
-  · exact Or.inl ⟨hab, h⟩
-  · exact Or.inr (Or.inl ⟨hac, h⟩)
-  · exact Or.inr (Or.inr ⟨hbc, h⟩)
+  simp only [bg]
+  decide +kernel
 
 private def ls (B : Finset (Fin 13)) (i : Fin 5) := B.filter (fun v => bag v = i)
 
@@ -253,5 +238,5 @@ theorem OMA.solution : type_of% @HajosConjecture.hajos_conjecture.variants.catli
     exact ⟨Fin 13, inferInstance, bg, bc _ bt, base_no_subdivision⟩
   | succ n hn ih =>
     obtain ⟨V, _, G, hc, hs⟩ := ih
-    exact ⟨Option V, inferInstance, cn G, cc _ (fun _ => trivial) (fun h => h) hc,
+    exact ⟨Option V, inferInstance, cn G, cc hc,
       fun h => hs (uc h)⟩

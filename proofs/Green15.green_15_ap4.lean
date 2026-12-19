@@ -53,11 +53,10 @@ private lemma qq_ww_range : ∀ a < 6, 0 ≤ qq a ∧ qq a ≤ 10 ∧ 0 ≤ ww a
 private lemma letter_lt (n : ℕ) : letter n < 6 := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
-    obtain ⟨m, j, hj, rfl⟩ : ∃ m j, j < 4 ∧ n = 4 * m + j := ⟨n / 4, n % 4, by omega, by omega⟩
-    rw [letter_four m j hj]
-    rcases Nat.eq_zero_or_pos m with rfl | h
-    · rw [letter_zero]; exact hh_lt 5 (by decide) j hj
-    · exact hh_lt _ (ih m (by omega)) j hj
+    rw [letter]
+    split
+    · decide
+    · exact hh_lt _ (ih _ (by omega)) _ (by omega)
 
 private lemma gg_succ (n : ℕ) : gg (n + 1) - gg n = ww (letter n) - 3 := by
   induction n using Nat.strong_induction_on with
@@ -70,11 +69,7 @@ private lemma gg_succ (n : ℕ) : gg (n + 1) - gg n = ww (letter n) - 3 := by
       linarith [bb_step (letter m) hl j h3]
     · rw [show 4 * m + 3 + 1 = 4 * (m + 1) + 0 by omega, gg_four (m + 1) 0 (by decide),
         gg_four m 3 (by decide), letter_four m 3 (by decide)]
-      have hm : gg (m + 1) - gg m = ww (letter m) - 3 := by
-        rcases Nat.eq_zero_or_pos m with rfl | h
-        · have h1 := gg_four 0 1 (by decide)
-          simp [gg_zero, letter_zero, bb, BL, ww, WL] at h1 ⊢; linarith
-        · exact ih m (by omega)
+      have hm := ih m (by omega)
       have h1 := (bb_last (letter m) hl).1
       have h0' := (bb_last (letter (m + 1)) (letter_lt _)).2
       linarith
@@ -82,28 +77,18 @@ private lemma gg_succ (n : ℕ) : gg (n + 1) - gg n = ww (letter n) - 3 := by
 private def ff (n : ℕ) : ℤ := 21 * (gg n + 3 * n) + qq (letter n) - 10
 
 private lemma ff_lipschitz : LipschitzWith 136 ff := by
-  have hlip (m d : ℕ) : |ff (m + d) - ff m| ≤ 136 * d := by
-    induction d with
-    | zero => simp
-    | succ d ih =>
-      have hs : |ff (m + d + 1) - ff (m + d)| ≤ 136 := by
-        have := gg_succ (m + d)
-        have := qq_ww_range _ (letter_lt (m + d + 1)); have := qq_ww_range _ (letter_lt (m + d))
-        unfold ff; rw [abs_le]; push_cast; constructor <;> linarith
-      rw [show m + (d + 1) = m + d + 1 by omega]; push_cast
-      calc |ff (m + d + 1) - ff m|
-        _ = |(ff (m + d + 1) - ff (m + d)) + (ff (m + d) - ff m)| := by ring_nf
-        _ ≤ |ff (m + d + 1) - ff (m + d)| + |ff (m + d) - ff m| := abs_add_le _ _
-        _ ≤ 136 * (d + 1) := by linarith
+  have step (m : ℕ) : dist (ff m) (ff (m + 1)) ≤ 136 := by
+    rw [dist_comm, Int.dist_eq]
+    suffices |ff (m + 1) - ff m| ≤ 136 by exact_mod_cast this
+    have := gg_succ m
+    have := qq_ww_range _ (letter_lt (m + 1)); have := qq_ww_range _ (letter_lt m)
+    unfold ff; rw [abs_le]; push_cast; constructor <;> linarith
   refine LipschitzWith.of_dist_le_mul fun x y => ?_
   wlog hxy : x ≤ y generalizing x y
   · rw [dist_comm, dist_comm x y]; exact this y x (le_of_not_ge hxy)
-  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hxy
-  rw [Int.dist_eq, Nat.dist_eq, abs_sub_comm (ff x : ℝ), abs_sub_comm (x : ℝ)]
-  have h1 : (|ff (x + d) - ff x| : ℝ) ≤ (136 * (d : ℤ) : ℤ) := by exact_mod_cast hlip x d
-  have h2 : |((x + d : ℕ) : ℝ) - (x : ℝ)| = (d : ℝ) := by
-    push_cast; rw [add_sub_cancel_left, abs_of_nonneg (Nat.cast_nonneg d)]
-  simpa [h2] using h1
+  have h := dist_le_Ico_sum_of_dist_le (f := ff) (d := fun _ => 136) hxy (fun _ _ => step _)
+  simpa [Nat.dist_eq, abs_sub_comm (x : ℝ), abs_of_nonneg (sub_nonneg.mpr
+    (Nat.cast_le.mpr hxy : (x : ℝ) ≤ y)), Nat.cast_sub hxy, mul_comm] using h
 
 private def ok4 (a x : ℕ) : Bool :=
   match a with | 0 | 5 => x == 0 || x == 2 | 2 | 4 => x == 1 | _ => x == 3
