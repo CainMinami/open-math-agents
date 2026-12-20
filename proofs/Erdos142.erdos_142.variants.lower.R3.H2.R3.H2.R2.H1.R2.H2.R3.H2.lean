@@ -20,51 +20,30 @@ namespace OMABase12
 /-- A colouring of the residues mod 12 with three colours in which a + c = 2 b forces b = a. -/
 def gl (n : ℕ) : ℕ := [0, 0, 1, 0, 0, 1, 1, 2, 2, 1, 2, 2].getD n 0
 
-theorem gl_lt : ∀ r < 12, gl r < 3 := by decide
-
-theorem gl_spec : ∀ r < 12, ∀ s < 12, gl r = gl ((r + s) % 12) →
-    gl ((r + s) % 12) = gl ((r + 2 * s) % 12) → s = 0 := by decide
-
-/-- Colour a by the colours of its first k digits in base 12. -/
-theorem col : ∀ k : ℕ, ∃ c : ℕ → Fin (3 ^ k), ∀ a t : ℕ,
-    c a = c (a + t) → c (a + t) = c (a + 2 * t) → 12 ^ k ∣ t := by
-  intro k
-  induction k with
-  | zero => exact ⟨fun _ => ⟨0, by norm_num⟩, fun a t _ _ => by simp⟩
-  | succ k ih =>
-    obtain ⟨c, hc⟩ := ih
-    have hg : ∀ a : ℕ, gl (a % 12) < 3 := fun a => gl_lt _ (Nat.mod_lt _ (by norm_num))
-    have hlt : ∀ a : ℕ, gl (a % 12) + 3 * (c (a / 12)).val < 3 ^ (k + 1) := by
-      intro a
-      have h1 := hg a
-      have h2 := (c (a / 12)).isLt
-      rw [pow_succ]
-      omega
-    refine ⟨fun a => ⟨gl (a % 12) + 3 * (c (a / 12)).val, hlt a⟩, ?_⟩
-    intro a t h1 h2
-    simp only [Fin.ext_iff] at h1 h2
-    have g0 := hg a
-    have g1 := hg (a + t)
-    have g2 := hg (a + 2 * t)
-    have d1 : gl (a % 12) = gl ((a + t) % 12) := by omega
-    have d2 : gl ((a + t) % 12) = gl ((a + 2 * t) % 12) := by omega
-    have v1 : (c (a / 12)).val = (c ((a + t) / 12)).val := by omega
-    have v2 : (c ((a + t) / 12)).val = (c ((a + 2 * t) / 12)).val := by omega
-    have m2 : (a + 2 * t) % 12 = (a % 12 + 2 * (t % 12)) % 12 := by omega
-    rw [Nat.add_mod] at d1 d2
-    rw [m2] at d2
-    have hs := gl_spec (a % 12) (Nat.mod_lt _ (by norm_num)) (t % 12)
-      (Nat.mod_lt _ (by norm_num)) d1 d2
-    obtain ⟨t', rfl⟩ := Nat.dvd_of_mod_eq_zero hs
-    have q1 : (a + 12 * t') / 12 = a / 12 + t' := by omega
-    have q2 : (a + 2 * (12 * t')) / 12 = a / 12 + 2 * t' := by omega
-    rw [q1] at v1 v2
-    rw [q2] at v2
-    have hk := hc (a / 12) t' (Fin.ext v1) (Fin.ext v2)
-    rw [pow_succ']
-    exact Nat.mul_dvd_mul_left 12 hk
-
 end OMABase12
 
-theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H1_R2_H2_R3.H2 :=
-  OMABase12.col
+open OMABase12 in
+theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H1_R2_H2_R3.H2 := by
+  intro k
+  induction k with
+  | zero => exact ⟨fun _ => ⟨0, by norm_num⟩, by simp⟩
+  | succ k ih =>
+    obtain ⟨c, hc⟩ := ih
+    have hg : ∀ r < 12, gl r < 3 ∧ ∀ s < 12, gl r = gl ((r + s) % 12) →
+      gl ((r + s) % 12) = gl ((r + 2 * s) % 12) → s = 0 := by decide
+    have m (a : ℕ) := Nat.mod_lt a (by norm_num : 0 < 12)
+    refine ⟨fun a => ⟨gl (a % 12) + 3 * c (a / 12), by
+      have := (hg _ (m a)).1
+      have := (c (a / 12)).isLt
+      rw [pow_succ]
+      omega⟩, fun a t h1 h2 => ?_⟩
+    simp only [Fin.ext_iff] at h1 h2
+    have g0 := (hg _ (m a)).1
+    have g1 := (hg _ (m (a + t))).1
+    have g2 := (hg _ (m (a + 2 * t))).1
+    obtain ⟨t', rfl⟩ := Nat.dvd_of_mod_eq_zero ((hg _ (m a)).2 _ (m t) (by rw [← Nat.add_mod]; omega)
+      (by rw [← Nat.add_mod, show (a % 12 + 2 * (t % 12)) % 12 = (a + 2 * t) % 12 by omega]; omega))
+    rw [show (a + 12 * t') / 12 = a / 12 + t' by omega] at h1 h2
+    rw [show (a + 2 * (12 * t')) / 12 = a / 12 + 2 * t' by omega] at h2
+    rw [pow_succ']
+    exact Nat.mul_dvd_mul_left 12 (hc (a / 12) t' (Fin.ext (by omega)) (Fin.ext (by omega)))
