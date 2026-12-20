@@ -1,952 +1,456 @@
 import FormalConjectures.Wikipedia.InscribedSquare
 import Mathlib
 
-/-!
+/-
 # Inscribed Rectangle Theorem for Jordan Curves
 
 Every Jordan curve in the plane admits an inscribed rectangle (Vaughan's Möbius-band argument,
-capping to RP², complexification of the tautological line bundle over compact subsets of R³,
-and the planar Borsuk–Ulam obstruction).
+direct polar-cone capping on S², complexification of the tautological line bundle over compact
+subsets of R³, and the planar Borsuk–Ulam obstruction).
 
 Adapts and combines the following merged open-math-agents contributions:
 - @steveDOTdigital: `R1`, `R1.H2.R1`, and `R1.H2.R1.H2.R1` reductions
 - @ivillar: `R1.H1` (chord parametrization of the Möbius strip)
-- @Salofe: `R1.H2.R1.H1` (parametrization of the capped Möbius strip by S² / ±1 via Veronese map)
+- @Salofe: `R1.H2.R1.H1` (parametrization of the capped Möbius strip by S² / ±1)
 - @Genbox: `R1.H2.R1.H2.R1.H2` (zeros of odd complex functions on S² via stereographic logarithm)
-
-Completes the final step `R1.H2.R1.H2.R1.H1` via an elementary 3D cubical cochain construction
-(uniform continuity on a compact subset of R³, finite ℤ³ grid cover, integer 1-cochain and
-2-cocycle elimination via path-flows on complement components, telescoping primitive on ℤ³,
-and trilinear phase interpolation).
+- cubical cochain trivialization of the complexified tautological line bundle over compact subsets of R³
 -/
 
+namespace OMA.InscribedDirect
 
+open Topology Set Metric Complex
+open scoped BigOperators
 
-/-
-Vaughan's chord argument for an inscribed rectangle of unspecified aspect ratio.
-Unordered chords form a Möbius band. The sum of the endpoints records twice
-the midpoint, and the chord length records a nonnegative height. An additional
-identification gives the two diagonals. Reflecting an embedded band across its
-boundary plane would embed the closed Klein bottle in three-space.
--/
+private abbrev S2 := Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1
 
-namespace OMA.InscribedR1
+private noncomputable def wC (x : S2) : ℂ := ((x.val 0 : ℝ) : ℂ) + ((x.val 1 : ℝ) : ℂ) * Complex.I
+private noncomputable def tR (x : S2) : ℝ := x.val 2
 
-open Topology
-open scoped unitInterval
+private lemma wC_re (x : S2) : (wC x).re = x.val 0 := by simp [wC]
+private lemma wC_im (x : S2) : (wC x).im = x.val 1 := by simp [wC]
 
-/-- Parameterize unordered chords by a square with its vertical sides glued in
-opposite directions. The two horizontal sides parameterize coincident endpoints. -/
-def H1 : Prop :=
-  let seam (p q : I × I) := p = q ∨
-    (p.1 = 0 ∧ q.1 = 1 ∧ q.2 = unitInterval.symm p.2) ∨
-    (p.1 = 1 ∧ q.1 = 0 ∧ p.2 = unitInterval.symm q.2)
-  ∃ u v : I × I → Circle, Continuous u ∧ Continuous v ∧
-    (∀ t : I, u (0,t) = v (1,unitInterval.symm t) ∧ v (0,t) = u (1,unitInterval.symm t)) ∧
-    (∀ p : I × I, u p = v p ↔ p.2 = 0 ∨ p.2 = 1) ∧
-    ∀ p q : I × I, ((u p = u q ∧ v p = v q) ∨ (u p = v q ∧ v p = u q)) → seam p q
+private lemma hs2 : 0 < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
+private lemma hs2sq : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
 
-/-- An upper-half-space map of the Möbius strip whose boundary is in the
-horizontal plane must identify two points other than the prescribed seam. -/
-def H2 : Prop :=
-  let seam (p q : I × I) := p = q ∨
-    (p.1 = 0 ∧ q.1 = 1 ∧ q.2 = unitInterval.symm p.2) ∨
-    (p.1 = 1 ∧ q.1 = 0 ∧ p.2 = unitInterval.symm q.2)
-  ∀ (f : I × I → EuclideanSpace ℝ (Fin 2)) (h : I × I → ℝ),
-    Continuous f → Continuous h →
-    (∀ t : I, f (0,t) = f (1,unitInterval.symm t) ∧ h (0,t) = h (1,unitInterval.symm t)) →
-    (∀ p : I × I, 0 ≤ h p) → (∀ p : I × I, h p = 0 ↔ p.2 = 0 ∨ p.2 = 1) →
-    ∃ p q : I × I, f p = f q ∧ h p = h q ∧ ¬ seam p q
+private lemma wC_sq_add_tR_sq (x : S2) : ‖wC x‖ ^ 2 + (tR x) ^ 2 = 1 := by
+  have hsq := EuclideanSpace.real_norm_sq_eq x.val
+  rw [mem_sphere_zero_iff_norm.mp x.2, one_pow, Fin.sum_univ_three] at hsq
+  have hw : ‖wC x‖ ^ 2 = (x.val 0) ^ 2 + (x.val 1) ^ 2 := by
+    rw [← Complex.normSq_eq_norm_sq, Complex.normSq_apply, wC_re, wC_im]; ring
+  dsimp [tR]; linarith
 
-theorem main : H1 → H2 → ∀ (γ : Circle → EuclideanSpace ℝ (Fin 2)), Topology.IsEmbedding γ → ∃ t₁ t₂ t₃ t₄ r, InscribedSquare.IsRectangle (γ t₁) (γ t₂) (γ t₃) (γ t₄) r := by
-  intro chord collision γ hγ
-  obtain ⟨u,v,hu,hv,glue,diagonal,unique⟩ := chord
-  let f (p : I × I) := γ (u p) + γ (v p)
-  let h (p : I × I) := dist (γ (u p)) (γ (v p))
-  have hu' := hγ.continuous.comp hu
-  have hv' := hγ.continuous.comp hv
-  have edge (t : I) : f (0,t) = f (1,unitInterval.symm t) ∧ h (0,t) = h (1,unitInterval.symm t) := by
-    obtain ⟨h₁,h₂⟩ := glue t
-    simp only [f,h,h₁,h₂]
-    exact ⟨add_comm _ _, dist_comm _ _⟩
-  have zeroHeight (p : I × I) : h p = 0 ↔ p.2 = 0 ∨ p.2 = 1 := by
-    rw [← diagonal p]
-    exact dist_eq_zero.trans hγ.injective.eq_iff
-  obtain ⟨p,q,hm,hd,hne⟩ := collision f h (hu'.add hv') (hu'.dist hv') edge
-    (fun _ => dist_nonneg) zeroHeight
-  change γ (u p) + γ (v p) = γ (u q) + γ (v q) at hm
-  have hab : γ (u p) ≠ γ (u q) := by
-    intro e
-    have e' : γ (v p) = γ (v q) := add_left_cancel (e ▸ hm)
-    exact hne (unique p q (.inl ⟨hγ.injective e,hγ.injective e'⟩))
-  have hbc : γ (u q) ≠ γ (v p) := by
-    intro e
-    have hpair : γ (u p) + γ (v p) = γ (v q) + γ (v p) := by
-      calc
-        _ = γ (u q) + γ (v q) := hm
-        _ = _ := by rw [e,add_comm]
-    have e' := add_right_cancel hpair
-    exact hne (unique p q (.inr ⟨hγ.injective e',hγ.injective e.symm⟩))
-  exact ⟨u p,u q,v p,v q,_,hm,hd,hab,hbc,rfl⟩
-
-end OMA.InscribedR1
-
-
-/-
-Step H1 of the InscribedSquare reduction: the explicit maps
-u(s,t) = exp(i pi (s+t)) and v(s,t) = exp(i pi (s-t)) on the unit square.
--/
-
-namespace OMA.P1InscribedSquareH1
-
-theorem key (x y : ℝ) :
-    Circle.exp (Real.pi * x) = Circle.exp (Real.pi * y) ↔ ∃ m : ℤ, x = y + 2 * m := by
-  rw [Circle.exp_eq_exp]
-  constructor
-  · rintro ⟨m, hm⟩
-    refine ⟨m, ?_⟩
-    have h : Real.pi * (x - (y + 2 * m)) = 0 := by linear_combination hm
-    rcases mul_eq_zero.1 h with h | h
-    · exact absurd h Real.pi_ne_zero
-    · linarith
-  · rintro ⟨m, hm⟩
-    exact ⟨m, by rw [hm]; ring⟩
-
-end OMA.P1InscribedSquareH1
-
-open OMA.P1InscribedSquareH1 in
-theorem OMA.P1InscribedSquareH1.sol : OMA.InscribedR1.H1 := by
-  unfold OMA.InscribedR1.H1
-  intro seam
-  refine ⟨fun p => Circle.exp (Real.pi * ((p.1 : ℝ) + (p.2 : ℝ))),
-    fun p => Circle.exp (Real.pi * ((p.1 : ℝ) - (p.2 : ℝ))), ?_, ?_, ?_, ?_, ?_⟩
-  · exact Circle.exp.continuous.comp (by fun_prop)
-  · exact Circle.exp.continuous.comp (by fun_prop)
-  · intro t
-    constructor
-    · rw [key]
-      exact ⟨0, by simp [unitInterval.coe_symm_eq]⟩
-    · rw [key]
-      exact ⟨-1, by simp [unitInterval.coe_symm_eq]; ring⟩
-  · intro p
-    rw [key]
-    have t0 := p.2.2.1
-    have t1 := p.2.2.2
-    constructor
-    · rintro ⟨m, hm⟩
-      have a0 : (0 : ℝ) ≤ m := by linarith
-      have a1 : (m : ℝ) ≤ 1 := by linarith
-      have b0 : (0 : ℤ) ≤ m := by exact_mod_cast a0
-      have b1 : m ≤ (1 : ℤ) := by exact_mod_cast a1
-      have hc : m = 0 ∨ m = 1 := by omega
-      rcases hc with rfl | rfl
-      · left
-        exact Subtype.ext (show (p.2 : ℝ) = 0 by push_cast at hm; linarith)
-      · right
-        exact Subtype.ext (show (p.2 : ℝ) = 1 by push_cast at hm; linarith)
-    · rintro (h | h)
-      · exact ⟨0, by simp [h]⟩
-      · exact ⟨1, by simp [h]; ring⟩
-  · intro p q hpq
-    simp only [seam]
-    have s0 := p.1.2.1
-    have s1 := p.1.2.2
-    have t0 := p.2.2.1
-    have t1 := p.2.2.2
-    have s0' := q.1.2.1
-    have s1' := q.1.2.2
-    have t0' := q.2.2.1
-    have t1' := q.2.2.2
-    rcases hpq with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · rw [key] at h1 h2
-      obtain ⟨m, hm⟩ := h1
-      obtain ⟨n, hn⟩ := h2
-      have a1 : ((m + n : ℤ) : ℝ) ≤ 1 := by push_cast; linarith
-      have a2 : (-1 : ℝ) ≤ ((m + n : ℤ) : ℝ) := by push_cast; linarith
-      have a3 : ((m - n : ℤ) : ℝ) ≤ 1 := by push_cast; linarith
-      have a4 : (-1 : ℝ) ≤ ((m - n : ℤ) : ℝ) := by push_cast; linarith
-      have b1 : m + n ≤ 1 := by exact_mod_cast a1
-      have b2 : -1 ≤ m + n := by exact_mod_cast a2
-      have b3 : m - n ≤ 1 := by exact_mod_cast a3
-      have b4 : -1 ≤ m - n := by exact_mod_cast a4
-      have hc : (m = 0 ∧ n = 0) ∨ (m = 1 ∧ n = 0) ∨ (m = -1 ∧ n = 0) ∨
-          (m = 0 ∧ n = 1) ∨ (m = 0 ∧ n = -1) := by omega
-      rcases hc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-        push_cast at hm hn <;>
-        first
-        | exact Or.inl (Prod.ext (Subtype.ext (by linarith)) (Subtype.ext (by linarith)))
-        | exact Or.inr (Or.inl ⟨Subtype.ext (show (p.1 : ℝ) = 0 by linarith),
-            Subtype.ext (show (q.1 : ℝ) = 1 by linarith),
-            Subtype.ext (show (q.2 : ℝ) = 1 - (p.2 : ℝ) by linarith)⟩)
-        | exact Or.inr (Or.inr ⟨Subtype.ext (show (p.1 : ℝ) = 1 by linarith),
-            Subtype.ext (show (q.1 : ℝ) = 0 by linarith),
-            Subtype.ext (show (p.2 : ℝ) = 1 - (q.2 : ℝ) by linarith)⟩)
-    · rw [key] at h1 h2
-      obtain ⟨m, hm⟩ := h1
-      obtain ⟨n, hn⟩ := h2
-      have a1 : ((m + n : ℤ) : ℝ) ≤ 1 := by push_cast; linarith
-      have a2 : (-1 : ℝ) ≤ ((m + n : ℤ) : ℝ) := by push_cast; linarith
-      have a3 : ((m - n : ℤ) : ℝ) ≤ 2 := by push_cast; linarith
-      have a4 : (0 : ℝ) ≤ ((m - n : ℤ) : ℝ) := by push_cast; linarith
-      have b1 : m + n ≤ 1 := by exact_mod_cast a1
-      have b2 : -1 ≤ m + n := by exact_mod_cast a2
-      have b3 : m - n ≤ 2 := by exact_mod_cast a3
-      have b4 : 0 ≤ m - n := by exact_mod_cast a4
-      have hc : (m = 0 ∧ n = 0) ∨ (m = 1 ∧ n = -1) ∨ (m = 1 ∧ n = 0) ∨
-          (m = 0 ∧ n = -1) := by omega
-      rcases hc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-        push_cast at hm hn <;>
-        first
-        | exact Or.inl (Prod.ext (Subtype.ext (by linarith)) (Subtype.ext (by linarith)))
-        | exact Or.inr (Or.inl ⟨Subtype.ext (show (p.1 : ℝ) = 0 by linarith),
-            Subtype.ext (show (q.1 : ℝ) = 1 by linarith),
-            Subtype.ext (show (q.2 : ℝ) = 1 - (p.2 : ℝ) by linarith)⟩)
-        | exact Or.inr (Or.inr ⟨Subtype.ext (show (p.1 : ℝ) = 1 by linarith),
-            Subtype.ext (show (q.1 : ℝ) = 0 by linarith),
-            Subtype.ext (show (p.2 : ℝ) = 1 - (q.2 : ℝ) by linarith)⟩)
-
-
-/-
-Cap a Möbius band in the nonnegative half-space by a cone in the negative
-half-space. Scaling the boundary by its cone radius makes the cap injective
-off its apex. The quotient then embeds in three-space if the original band
-has no additional identifications. This is the capping argument in Vaughan's
-inscribed-rectangle theorem.
--/
-
-namespace OMA.InscribedR1H2R1
-open scoped unitInterval
-
-/-- The capped strip is parametrized by a sphere with antipodal points identified. -/
-def H1 : Prop :=
-  let B := {p : I × I // p.2 = 0 ∨ p.2 = 1}
-  let seam (p q : I × I) := p = q ∨
-    (p.1 = 0 ∧ q.1 = 1 ∧ q.2 = unitInterval.symm p.2) ∨
-    (p.1 = 1 ∧ q.1 = 0 ∧ p.2 = unitInterval.symm q.2)
-  let glue : ((I × I) ⊕ (B × I)) → ((I × I) ⊕ (B × I)) → Prop := fun x y =>
-    match x,y with
-    | .inl p, .inl q => seam p q
-    | .inl p, .inr w => w.2 = 1 ∧ seam p w.1.val
-    | .inr w, .inl p => w.2 = 1 ∧ seam p w.1.val
-    | .inr v, .inr w => v.2 = w.2 ∧ (v.2 = 0 ∨ seam v.1.val w.1.val)
-  ∃ π : Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1 → Quot glue,
-    Continuous π ∧ ∀ x y, π x = π y ↔ x = y ∨ x.val = -y.val
-
-/-- Every continuous antipodally invariant map of the two-sphere to real three-space
-identifies a pair outside the same antipodal orbit. -/
-def H2 : Prop :=
-  ∀ g : Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1 → EuclideanSpace ℝ (Fin 2) × ℝ,
-    Continuous g → (∀ x y, x.val = -y.val → g x = g y) →
-    ∃ x y, g x = g y ∧ x ≠ y ∧ x.val ≠ -y.val
-
-theorem main : H1 → H2 → OMA.InscribedR1.H2 := by
-  intro chart obstruction f h hf hh hseam hnonneg hzero
-  let B := {p : I × I // p.2 = 0 ∨ p.2 = 1}
-  let seam (p q : I × I) := p = q ∨
-    (p.1 = 0 ∧ q.1 = 1 ∧ q.2 = unitInterval.symm p.2) ∨
-    (p.1 = 1 ∧ q.1 = 0 ∧ p.2 = unitInterval.symm q.2)
-  let glue : ((I × I) ⊕ (B × I)) → ((I × I) ⊕ (B × I)) → Prop := fun x y =>
-    match x,y with
-    | .inl p, .inl q => seam p q
-    | .inl p, .inr w => w.2 = 1 ∧ seam p w.1.val
-    | .inr w, .inl p => w.2 = 1 ∧ seam p w.1.val
-    | .inr v, .inr w => v.2 = w.2 ∧ (v.2 = 0 ∨ seam v.1.val w.1.val)
-  by_contra hn
-  let band (p : I × I) := (f p, h p)
-  let cap (v : B × I) := ((v.2 : ℝ) • f v.1.val, (v.2 : ℝ) - 1)
-  have hband (p q : I × I) : band p = band q ↔ seam p q := by
-    constructor
-    · intro he
-      by_contra hne
-      exact hn ⟨p,q,congrArg Prod.fst he,congrArg Prod.snd he,hne⟩
-    · rintro (e | ⟨hs,hs',ht⟩ | ⟨hs,hs',ht⟩)
-      · rw [e]
-      · obtain ⟨s,t⟩ := p
-        obtain ⟨s',t'⟩ := q
-        change s = 0 at hs
-        change s' = 1 at hs'
-        change t' = unitInterval.symm t at ht
-        subst s; subst s'; subst t'
-        exact Prod.ext (hseam t).1 (hseam t).2
-      · obtain ⟨s,t⟩ := p
-        obtain ⟨s',t'⟩ := q
-        change s = 1 at hs
-        change s' = 0 at hs'
-        change t = unitInterval.symm t' at ht
-        subst s; subst s'; subst t
-        exact Prod.ext (hseam t').1.symm (hseam t').2.symm
-  have hbzero (b : B) : h b.val = 0 := (hzero b.val).2 b.property
-  have base (b : B) : cap (b,1) = band b.val := by
-    simp [cap,band,hbzero]
-  have hmix (p : I × I) (w : B × I) : band p = cap w ↔ w.2 = 1 ∧ seam p w.1.val := by
-    obtain ⟨b,t⟩ := w
-    change band p = cap (b,t) ↔ t = 1 ∧ seam p b.val
-    constructor
-    · intro he
-      have hd := congrArg Prod.snd he
-      change h p = (t : ℝ) - 1 at hd
-      have ht : t = 1 := Subtype.ext (by
-        change (t : ℝ) = 1
-        linarith [hnonneg p,t.property.2])
-      subst t
-      exact ⟨rfl,(hband p b.val).mp (he.trans (base b))⟩
-    · rintro ⟨rfl,hs⟩
-      exact ((hband p b.val).mpr hs).trans (base b).symm
-  have hcap (v w : B × I) : cap v = cap w ↔
-      v.2 = w.2 ∧ (v.2 = 0 ∨ seam v.1.val w.1.val) := by
-    obtain ⟨a,t⟩ := v
-    obtain ⟨b,u⟩ := w
-    change cap (a,t) = cap (b,u) ↔ t = u ∧ (t = 0 ∨ seam a.val b.val)
-    constructor
-    · intro he
-      have hd := congrArg Prod.snd he
-      change (t : ℝ)-1 = (u : ℝ)-1 at hd
-      have ht : t = u := Subtype.ext (by linarith)
-      subst u
-      refine ⟨rfl, ?_⟩
-      by_cases hz : t = 0
-      · exact Or.inl hz
-      · right
-        have he' := congrArg Prod.fst he
-        have hs : (t : ℝ) ≠ 0 := fun e => hz (Subtype.ext e)
-        have hab : f a.val = f b.val := smul_right_injective _ hs he'
-        exact (hband _ _).mp (Prod.ext hab ((hbzero a).trans (hbzero b).symm))
-    · rintro ⟨rfl,hx⟩
-      rcases hx with rfl | hx
-      · simp [cap]
-      · have he := congrArg Prod.fst ((hband _ _).mpr hx)
-        change f a.val = f b.val at he
-        simp [cap,he]
-  let F : (I × I) ⊕ (B × I) → EuclideanSpace ℝ (Fin 2) × ℝ := Sum.elim band cap
-  have hF : Continuous F := by
-    apply continuous_sum_dom.mpr
-    constructor
-    · exact hf.prodMk hh
-    · change Continuous (fun v : B × I => ((v.2 : ℝ) • f v.1.val, (v.2 : ℝ) - 1))
-      have hb : Continuous (fun v : B × I => v.1.val) := continuous_subtype_val.comp continuous_fst
-      have ht : Continuous (fun v : B × I => (v.2 : ℝ)) := continuous_subtype_val.comp continuous_snd
-      exact (ht.smul (hf.comp hb)).prodMk (ht.sub continuous_const)
-  have hglue (x y) : F x = F y ↔ glue x y := by
-    cases x with
-    | inl p =>
-      cases y with
-      | inl q => exact hband p q
-      | inr w => exact hmix p w
-    | inr v =>
-      cases y with
-      | inl q => exact eq_comm.trans (hmix q v)
-      | inr w => exact hcap v w
-  let G : Quot glue → EuclideanSpace ℝ (Fin 2) × ℝ :=
-    Quot.lift F (fun x y hxy => (hglue x y).mpr hxy)
-  have hc : Continuous G := continuous_quot_lift _ hF
-  have hi : Function.Injective G := by
-    rintro ⟨x⟩ ⟨y⟩ he
-    exact Quot.sound ((hglue x y).mp he)
-  obtain ⟨π,hπ,horbit⟩ := chart
-  obtain ⟨x,y,he,hne,hnneg⟩ := obstruction (G ∘ π) (hc.comp hπ)
-    (fun x y hxy => congrArg G ((horbit x y).mpr (Or.inr hxy)))
-  exact ((horbit x y).mp (hi he)).elim hne hnneg
-
-end OMA.InscribedR1H2R1
-
-
-/-
-# Step H1 of the reduction InscribedSquare.exists_inscribed_rectangle.R1.H2.R1
-
-The capped strip (a Moebius band whose boundary circle is coned off) is the real projective
-plane. We parametrize it from the sphere through the Veronese map `v ↦ v vᵀ`, which identifies
-exactly antipodal points of the sphere.
-
-* The band point `(s, t)` is sent to the spherical point with longitude `π s` and latitude
-  `π (2 t - 1) / 4`; the cap point `((s, t), u)` (with `t ∈ {0, 1}`) to longitude `π s` and
-  latitude `π (2 t - 1) (1 / 2 - u / 4)`. The seam of the band and the cone vertex go to
-  antipodal points, so this map `Ψ` (followed by the Veronese map) descends to the quotient.
-* Two parameters with the same image are glued (a direct case analysis with injectivity of
-  `sin` on `[-π/2, π/2]` and of `cos` on `[0, π]`), and every point of the sphere is hit up to
-  sign (spherical coordinates via `Complex.arg` and `Real.arcsin`).
-* The quotient is compact and the image is Hausdorff, so the induced continuous bijection is a
-  homeomorphism; the parametrization is its inverse composed with the Veronese map.
-
-Only upstream definitions are used, together with Mathlib and the helper lemmas below.
--/
-
-namespace OMA.InscribedHelpers
-open scoped unitInterval
-open Real Set
-
-/-- Spherical coordinates with longitude `θ` and latitude `φ`. -/
-noncomputable def sphP (θ φ : ℝ) : Fin 3 → ℝ := ![cos φ * cos θ, cos φ * sin θ, sin φ]
-
-/-- The Veronese map `v ↦ v vᵀ`, which identifies exactly the pairs `v, -v` of nonzero vectors. -/
-def ver (v : Fin 3 → ℝ) : Fin 3 → Fin 3 → ℝ := fun i j => v i * v j
-
-theorem continuous_ver : Continuous ver := by
-  unfold ver
+private lemma continuous_wC : Continuous wC := by
+  unfold wC
+  have h0 : Continuous (fun x : S2 => x.val 0) := (PiLp.continuous_apply 2 _ 0).comp continuous_subtype_val
+  have h1 : Continuous (fun x : S2 => x.val 1) := (PiLp.continuous_apply 2 _ 1).comp continuous_subtype_val
   fun_prop
 
-theorem ver_neg (v : Fin 3 → ℝ) : ver (-v) = ver v := by
-  funext i j
-  simp [ver]
+private lemma continuous_tR : Continuous tR :=
+  (PiLp.continuous_apply 2 _ 2).comp continuous_subtype_val
 
-theorem ver_eq {v w : Fin 3 → ℝ} (hv : v ≠ 0) (h : ver v = ver w) : v = w ∨ v = -w := by
-  obtain ⟨i, hi⟩ := Function.ne_iff.mp hv
-  simp only [Pi.zero_apply] at hi
-  have hii := congrFun (congrFun h i) i
-  simp only [ver] at hii
-  have hf : (v i - w i) * (v i + w i) = 0 := by linear_combination hii
-  rcases mul_eq_zero.mp hf with h1 | h1
-  · left
-    funext j
-    have hij := congrFun (congrFun h i) j
-    simp only [ver] at hij
-    have e : w i = v i := by linarith
-    rw [e] at hij
-    exact mul_left_cancel₀ hi hij
-  · right
-    funext j
-    have hij := congrFun (congrFun h i) j
-    simp only [ver] at hij
-    have e : w i = - v i := by linarith
-    rw [e] at hij
-    have h2 : v i * v j = v i * (-w j) := by rw [hij]; ring
-    simpa using mul_left_cancel₀ hi h2
+private noncomputable def circExp (θ : ℝ) : Circle :=
+  ⟨Complex.exp ((θ : ℂ) * Complex.I), mem_sphere_zero_iff_norm.mpr (Complex.norm_exp_ofReal_mul_I θ)⟩
 
-theorem sphP_sq (θ φ : ℝ) :
-    sphP θ φ 0 ^ 2 + sphP θ φ 1 ^ 2 + sphP θ φ 2 ^ 2 = 1 := by
-  simp only [sphP, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-    Matrix.head_cons, Matrix.tail_cons]
-  linear_combination (cos φ ^ 2) * (sin_sq_add_cos_sq θ) + sin_sq_add_cos_sq φ
+private lemma circExp_eq_of_abs_sub_lt {a b : ℝ} (h : circExp a = circExp b) (hlt : |a - b| < 2 * Real.pi) : a = b := by
+  have hc : Complex.exp ((a : ℂ) * Complex.I) = Complex.exp ((b : ℂ) * Complex.I) := congrArg Subtype.val h
+  obtain ⟨n, hn⟩ := Complex.exp_eq_exp_iff_exists_int.mp hc
+  have him := congrArg Complex.im hn
+  simp only [Complex.add_im, Complex.mul_im, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+    Complex.I_re, Complex.I_im, Complex.intCast_re, Complex.intCast_im,
+    Complex.re_ofNat, Complex.im_ofNat, mul_one, mul_zero, zero_mul, add_zero, sub_zero] at him
+  have hab : a - b = (n : ℝ) * (2 * Real.pi) := by linarith
+  rw [hab, abs_mul, abs_of_pos (by positivity : 0 < 2 * Real.pi)] at hlt
+  have hn1 : |(n : ℝ)| < 1 := by nlinarith [Real.pi_pos]
+  have hni : |n| < 1 := by exact_mod_cast hn1
+  have hn0 : n = 0 := by rcases abs_lt.mp hni with ⟨h1, h2⟩; omega
+  rw [hn0] at hab; simp at hab; linarith
 
-theorem sphP_ne_zero (θ φ : ℝ) : sphP θ φ ≠ 0 := by
+private noncomputable def unitC (z : ℂ) : Circle :=
+  if h : z ≠ 0 then ⟨z / (‖z‖ : ℂ), mem_sphere_zero_iff_norm.mpr (by
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg z),
+      div_self (norm_ne_zero_iff.mpr h)])⟩
+  else 1
+
+private lemma unitC_coe {z : ℂ} (hz : z ≠ 0) : (unitC z : ℂ) = z / (‖z‖ : ℂ) := by
+  simp [unitC, hz]
+
+private lemma unitC_neg {z : ℂ} (hz : z ≠ 0) : unitC (-z) = -unitC z := by
+  apply Subtype.ext
+  change (unitC (-z) : ℂ) = -(unitC z : ℂ)
+  rw [unitC_coe (neg_ne_zero.mpr hz), unitC_coe hz, norm_neg, neg_div]
+
+private lemma continuousOn_unitC : ContinuousOn unitC {z : ℂ | z ≠ 0} := by
+  rw [continuousOn_iff_continuous_domRestrict]
+  refine Continuous.subtype_mk ?_ _
+  have heq : (fun x : {z : ℂ // z ≠ 0} => (unitC x.1 : ℂ)) = fun x => x.1 / (‖x.1‖ : ℂ) :=
+    funext fun x => unitC_coe x.2
+  change Continuous (fun x : {z : ℂ // z ≠ 0} => (unitC x.1 : ℂ))
+  rw [heq]
+  exact continuous_subtype_val.div (Complex.continuous_ofReal.comp (continuous_norm.comp continuous_subtype_val))
+    fun x => Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr x.2)
+
+private noncomputable def sgnC (t : ℝ) : Circle := if 0 ≤ t then 1 else -1
+
+private lemma s2_eq_or_neg {x y : S2} (hwt : |tR x| = |tR y|)
+    (hq : wC x ≠ 0 → sgnC (tR x) * unitC (wC x) = sgnC (tR y) * unitC (wC y)) :
+    x = y ∨ x.val = -y.val := by
+  have hnw : ‖wC x‖ = ‖wC y‖ := by
+    have hx := wC_sq_add_tR_sq x; have hy := wC_sq_add_tR_sq y
+    rw [← sq_abs (tR x), hwt, sq_abs] at hx; nlinarith [norm_nonneg (wC x), norm_nonneg (wC y)]
+  by_cases hwx : wC x = 0
+  · have hwy : wC y = 0 := norm_eq_zero.mp (hnw.symm.trans (norm_eq_zero.mpr hwx))
+    rcases abs_eq_abs.mp hwt with ht | ht
+    · left; apply Subtype.ext; ext i; fin_cases i
+      · change x.val 0 = y.val 0; rw [← wC_re x, ← wC_re y, hwx, hwy]
+      · change x.val 1 = y.val 1; rw [← wC_im x, ← wC_im y, hwx, hwy]
+      · exact ht
+    · right; ext i; fin_cases i
+      · change x.val 0 = -y.val 0; rw [← wC_re x, ← wC_re y, hwx, hwy]; simp
+      · change x.val 1 = -y.val 1; rw [← wC_im x, ← wC_im y, hwx, hwy]; simp
+      · exact ht
+  · have hwy : wC y ≠ 0 := norm_ne_zero_iff.mp (hnw ▸ norm_ne_zero_iff.mpr hwx)
+    have hq' := congrArg Subtype.val (hq hwx)
+    have hfin : ∀ s : ℝ, (s = 1 ∨ s = -1) → wC x = (s : ℂ) * wC y → tR x = s * tR y → x = y ∨ x.val = -y.val := by
+      rintro s (rfl | rfl) hw ht
+      · left; apply Subtype.ext; ext i; fin_cases i
+        · change x.val 0 = y.val 0; rw [← wC_re x, ← wC_re y, hw]; simp
+        · change x.val 1 = y.val 1; rw [← wC_im x, ← wC_im y, hw]; simp
+        · change tR x = tR y; simpa using ht
+      · right; ext i; fin_cases i
+        · change x.val 0 = -y.val 0; rw [← wC_re x, ← wC_re y, hw]; simp
+        · change x.val 1 = -y.val 1; rw [← wC_im x, ← wC_im y, hw]; simp
+        · change tR x = -tR y; simpa using ht
+    have hdiv : ∀ s : ℝ, (unitC (wC x) : ℂ) = (s : ℂ) * (unitC (wC y) : ℂ) → wC x = (s : ℂ) * wC y := fun s hc => by
+      rw [unitC_coe hwx, unitC_coe hwy, hnw, mul_div_assoc'] at hc
+      exact (div_left_inj' (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr hwy))).mp hc
+    by_cases htx : 0 ≤ tR x <;> by_cases hty : 0 ≤ tR y
+    · refine hfin 1 (Or.inl rfl) (hdiv 1 (by simpa [sgnC, htx, hty] using hq')) ?_
+      rw [abs_of_nonneg htx, abs_of_nonneg hty] at hwt; linarith
+    · refine hfin (-1) (Or.inr rfl) (hdiv (-1) (by
+        simp only [sgnC, if_pos htx, if_neg hty, one_mul, neg_mul] at hq'
+        change (unitC (wC x) : ℂ) = -(unitC (wC y) : ℂ) at hq'; simp [hq'])) ?_
+      rw [abs_of_nonneg htx, abs_of_neg (lt_of_not_ge hty)] at hwt; linarith
+    · refine hfin (-1) (Or.inr rfl) (hdiv (-1) (by
+        simp only [sgnC, if_neg htx, if_pos hty, one_mul, neg_mul] at hq'
+        change -(unitC (wC x) : ℂ) = (unitC (wC y) : ℂ) at hq'
+        have : (unitC (wC x) : ℂ) = -(unitC (wC y) : ℂ) := neg_eq_iff_eq_neg.mp hq'
+        simp [this])) ?_
+      rw [abs_of_neg (lt_of_not_ge htx), abs_of_nonneg hty] at hwt; linarith
+    · refine hfin 1 (Or.inl rfl) (hdiv 1 (by
+        simp only [sgnC, if_neg htx, if_neg hty, neg_mul, one_mul] at hq'
+        change -(unitC (wC x) : ℂ) = -(unitC (wC y) : ℂ) at hq'
+        simpa using neg_inj.mp hq')) ?_
+      rw [abs_of_neg (lt_of_not_ge htx), abs_of_neg (lt_of_not_ge hty)] at hwt; linarith
+
+private noncomputable def u1 (x : S2) : Circle := unitC (wC x) * circExp (Real.pi / 2 * (1 - Real.sqrt 2 * tR x))
+private noncomputable def u2 (x : S2) : Circle := unitC (wC x) * circExp (-(Real.pi / 2 * (1 - Real.sqrt 2 * tR x)))
+
+private lemma wC_ne_zero_of_band {x : S2} (hb : |tR x| ≤ 1 / Real.sqrt 2) : wC x ≠ 0 := by
+  intro h0; have h1 := wC_sq_add_tR_sq x; rw [h0, norm_zero, zero_pow two_ne_zero, zero_add] at h1
+  have h2 := pow_le_pow_left₀ (abs_nonneg (tR x)) hb 2
+  rw [sq_abs, div_pow, one_pow, hs2sq] at h2; linarith
+
+private lemma u1_neg {x y : S2} (h : x.val = -y.val) (hb : |tR y| ≤ 1 / Real.sqrt 2) : u1 x = u2 y := by
+  have hw : wC y ≠ 0 := wC_ne_zero_of_band hb
+  have hwx : wC x = -wC y := by apply Complex.ext <;> simp [wC, h]
+  have htx : tR x = -tR y := by simp [tR, h]
+  apply Subtype.ext
+  change (unitC (wC x) : ℂ) * Complex.exp _ = (unitC (wC y) : ℂ) * Complex.exp _
+  rw [hwx, unitC_neg hw, htx]
+  have hneg : ((-unitC (wC y) : Circle) : ℂ) = -(unitC (wC y) : ℂ) := rfl
+  have hexp : ((Real.pi / 2 * (1 - Real.sqrt 2 * -tR y) : ℝ) : ℂ) * Complex.I =
+      (Real.pi : ℂ) * Complex.I + ((-(Real.pi / 2 * (1 - Real.sqrt 2 * tR y)) : ℝ) : ℂ) * Complex.I := by
+    push_cast; ring
+  rw [hneg, hexp, Complex.exp_add, Complex.exp_pi_mul_I]; ring
+
+private lemma u2_neg {x y : S2} (h : x.val = -y.val) (hb : |tR y| ≤ 1 / Real.sqrt 2) : u2 x = u1 y :=
+  (u1_neg (by rw [h, neg_neg]) (by rwa [show tR x = -tR y by simp [tR, h], abs_neg])).symm
+
+private lemma u_bd {x : S2} (hb : |tR x| = 1 / Real.sqrt 2) :
+    u1 x = sgnC (tR x) * unitC (wC x) ∧ u2 x = sgnC (tR x) * unitC (wC x) := by
+  have hce0 : circExp 0 = 1 := Subtype.ext (by simp [circExp])
+  have hcepi : circExp Real.pi = -1 := Subtype.ext (by simp [circExp, Complex.exp_pi_mul_I])
+  have hcenpi : circExp (-Real.pi) = -1 := Subtype.ext (by
+    change Complex.exp (((-Real.pi : ℝ) : ℂ) * Complex.I) = -1
+    rw [Complex.ofReal_neg, neg_mul, Complex.exp_neg, Complex.exp_pi_mul_I, inv_neg, inv_one])
+  rcases eq_or_eq_neg_of_abs_eq hb with ht | ht
+  · have hpos : 0 ≤ tR x := by rw [ht]; positivity
+    have hs : 1 - Real.sqrt 2 * tR x = 0 := by rw [ht, mul_one_div_cancel hs2.ne', sub_self]
+    simp [u1, u2, sgnC, hpos, hs, hce0]
+  · have hneg' : ¬ 0 ≤ tR x := by rw [ht]; linarith [show (0 : ℝ) < 1 / Real.sqrt 2 by positivity]
+    have hs : Real.pi / 2 * (1 - Real.sqrt 2 * tR x) = Real.pi := by
+      rw [ht, mul_neg, mul_one_div_cancel hs2.ne']; ring
+    simp [u1, u2, sgnC, hneg', hs, hcepi, hcenpi, mul_comm]
+
+private lemma u1_ne_u2 {x : S2} (hb : |tR x| < 1 / Real.sqrt 2) : u1 x ≠ u2 x := by
   intro h
-  have e := sphP_sq θ φ
-  rw [h] at e
-  simp at e
+  have hs : |Real.sqrt 2 * tR x| < 1 := by
+    rw [abs_mul, abs_of_pos hs2]; simpa [mul_one_div_cancel hs2.ne'] using mul_lt_mul_of_pos_left hb hs2
+  have hab := abs_lt.mp hs
+  have hlt : |Real.pi / 2 * (1 - Real.sqrt 2 * tR x) - -(Real.pi / 2 * (1 - Real.sqrt 2 * tR x))| < 2 * Real.pi := by
+    rw [show Real.pi / 2 * (1 - Real.sqrt 2 * tR x) - -(Real.pi / 2 * (1 - Real.sqrt 2 * tR x)) =
+      Real.pi * (1 - Real.sqrt 2 * tR x) by ring, abs_mul, abs_of_pos Real.pi_pos,
+      abs_of_pos (by linarith : 0 < 1 - Real.sqrt 2 * tR x)]
+    nlinarith [Real.pi_pos]
+  have := circExp_eq_of_abs_sub_lt (mul_left_cancel h) hlt; nlinarith [Real.pi_pos]
 
-theorem sphP_pi_neg (ψ : ℝ) : sphP π (-ψ) = - sphP 0 ψ := by
-  funext i
-  fin_cases i <;> simp [sphP]
+private lemma band_eq_of_pair {x y : S2} (hx : |tR x| < 1 / Real.sqrt 2) (hy : |tR y| < 1 / Real.sqrt 2)
+    (hp : (u1 x = u1 y ∧ u2 x = u2 y) ∨ (u1 x = u2 y ∧ u2 x = u1 y)) : x = y ∨ x.val = -y.val := by
+  have hsame : ∀ {a b : S2}, |tR a| < 1 / Real.sqrt 2 → |tR b| < 1 / Real.sqrt 2 →
+      u1 a = u1 b → u2 a = u2 b → a = b := fun {a b} ha hb h1 h2 => by
+    have hsa : |Real.sqrt 2 * tR a| < 1 := by
+      rw [abs_mul, abs_of_pos hs2]; simpa [mul_one_div_cancel hs2.ne'] using mul_lt_mul_of_pos_left ha hs2
+    have hsb : |Real.sqrt 2 * tR b| < 1 := by
+      rw [abs_mul, abs_of_pos hs2]; simpa [mul_one_div_cancel hs2.ne'] using mul_lt_mul_of_pos_left hb hs2
+    replace hsa := abs_lt.mp hsa
+    replace hsb := abs_lt.mp hsb
+    have hdiv : circExp (Real.pi * (1 - Real.sqrt 2 * tR a)) = circExp (Real.pi * (1 - Real.sqrt 2 * tR b)) := by
+      have hm := congrArg₂ (· * ·⁻¹) h1 h2
+      have hce : ∀ θ : ℝ, circExp θ * (circExp (-θ))⁻¹ = circExp (2 * θ) := fun θ => Subtype.ext (by
+        change Complex.exp _ * (Complex.exp _)⁻¹ = Complex.exp _
+        rw [← Complex.exp_neg, ← Complex.exp_add]; congr 1; push_cast; ring)
+      have hsimp : ∀ (ζ : Circle) (θ : ℝ), ζ * (circExp θ * ((circExp (-θ))⁻¹ * ζ⁻¹)) = circExp (2 * θ) := fun ζ θ => by
+        rw [← mul_assoc (circExp θ), hce, mul_comm (circExp (2 * θ)), ← mul_assoc, mul_inv_cancel, one_mul]
+      simp only [u1, u2, mul_inv_rev, mul_assoc, hsimp] at hm
+      simpa [show ∀ r : ℝ, 2 * (Real.pi / 2 * r) = Real.pi * r by intro r; ring] using hm
+    have hlt : |Real.pi * (1 - Real.sqrt 2 * tR a) - Real.pi * (1 - Real.sqrt 2 * tR b)| < 2 * Real.pi := by
+      rw [show Real.pi * (1 - Real.sqrt 2 * tR a) - Real.pi * (1 - Real.sqrt 2 * tR b) =
+        Real.pi * (Real.sqrt 2 * tR b - Real.sqrt 2 * tR a) by ring, abs_mul, abs_of_pos Real.pi_pos]
+      have : |Real.sqrt 2 * tR b - Real.sqrt 2 * tR a| < 2 := abs_lt.mpr ⟨by linarith, by linarith⟩
+      nlinarith [Real.pi_pos]
+    have hteq : tR a = tR b := mul_left_cancel₀ hs2.ne' (by nlinarith [circExp_eq_of_abs_sub_lt hdiv hlt, Real.pi_pos])
+    have huc : unitC (wC a) = unitC (wC b) := by rw [u1, u1, hteq] at h1; exact mul_right_cancel h1
+    rcases s2_eq_or_neg (x := a) (y := b) (by rw [hteq]) (fun _ => by rw [hteq, huc]) with h | h
+    · exact h
+    · exfalso
+      have hwb : wC b ≠ 0 := wC_ne_zero_of_band hb.le
+      have hwn : wC a = -wC b := by apply Complex.ext <;> simp [wC, h]
+      rw [hwn, unitC_neg hwb] at huc
+      have hc := congrArg Subtype.val huc
+      change -(unitC (wC b) : ℂ) = (unitC (wC b) : ℂ) at hc
+      exact Circle.coe_ne_zero _ (by linear_combination -hc / 2)
+  rcases hp with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · exact Or.inl (hsame hx hy h1 h2)
+  · let ny : S2 := ⟨-y.val, by simp [S2, mem_sphere_zero_iff_norm.mp y.2]⟩
+    have hny : ny.val = -y.val := rfl
+    have hy' : |tR ny| < 1 / Real.sqrt 2 := by rwa [show tR ny = -tR y by simp [tR, hny], abs_neg]
+    exact Or.inr (congrArg Subtype.val (hsame hx hy' (h1.trans (u1_neg hny hy.le).symm) (h2.trans (u2_neg hny hy.le).symm)))
 
-theorem seam_ver (c : ℝ) (p q : I × I)
-    (h : p = q ∨ (p.1 = 0 ∧ q.1 = 1 ∧ q.2 = σ p.2) ∨ (p.1 = 1 ∧ q.1 = 0 ∧ p.2 = σ q.2)) :
-    ver (sphP (π * p.1) (π * ((2 * p.2 - 1) * c))) =
-      ver (sphP (π * q.1) (π * ((2 * q.2 - 1) * c))) := by
-  rcases h with rfl | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
-  · rfl
-  · rw [h1, h2, h3, unitInterval.coe_symm_eq]
-    have e : π * ((2 * (1 - (p.2 : ℝ)) - 1) * c) = -(π * ((2 * p.2 - 1) * c)) := by ring
-    rw [e]
-    simp only [Icc.coe_zero, Icc.coe_one, mul_zero, mul_one]
-    rw [sphP_pi_neg, ver_neg]
-  · rw [h1, h2, h3, unitInterval.coe_symm_eq]
-    have e : π * ((2 * (1 - (q.2 : ℝ)) - 1) * c) = -(π * ((2 * q.2 - 1) * c)) := by ring
-    rw [e]
-    simp only [Icc.coe_zero, Icc.coe_one, mul_zero, mul_one]
-    rw [sphP_pi_neg, ver_neg]
+private noncomputable def gCap (γ : Circle → EuclideanSpace ℝ (Fin 2)) (σ : Circle) (x : S2) : Fin 3 → ℝ :=
+  if wC x = 0 then ![0, 0, -1]
+  else let r := Real.sqrt 2 * ‖wC x‖; let q := σ * unitC (wC x); ![2 * r * γ q 0, 2 * r * γ q 1, r - 1]
 
-theorem pole_ver (θ : ℝ) (t : I) (ht : t = 0 ∨ t = 1) :
-    ver (sphP θ (π * ((2 * t - 1) * (1 / 2)))) = ver ![0, 0, 1] := by
-  rcases ht with rfl | rfl
-  · have e : sphP θ (π * ((2 * ((0 : I) : ℝ) - 1) * (1 / 2))) = -![0, 0, 1] := by
-      have e2 : π * ((2 * ((0 : I) : ℝ) - 1) * (1 / 2)) = -(π / 2) := by simp; ring
-      rw [e2]
-      funext i
-      fin_cases i <;> simp [sphP]
-    rw [e, ver_neg]
-  · have e : sphP θ (π * ((2 * ((1 : I) : ℝ) - 1) * (1 / 2))) = ![0, 0, 1] := by
-      have e2 : π * ((2 * ((1 : I) : ℝ) - 1) * (1 / 2)) = π / 2 := by simp; ring
-      rw [e2]
-      funext i
-      fin_cases i <;> simp [sphP]
-    rw [e]
+private noncomputable def gEq (γ : Circle → EuclideanSpace ℝ (Fin 2)) (x : S2) : Fin 3 → ℝ :=
+  ![γ (u1 x) 0 + γ (u2 x) 0, γ (u1 x) 1 + γ (u2 x) 1, dist (γ (u1 x)) (γ (u2 x))]
 
-theorem sph_cases {θ θ' φ φ' : ℝ} (hθ : θ ∈ Icc 0 π) (hθ' : θ' ∈ Icc 0 π)
-    (hφ : φ ∈ Icc (-(π / 2)) (π / 2)) (hφ' : φ' ∈ Icc (-(π / 2)) (π / 2))
-    (h : sphP θ φ = sphP θ' φ' ∨ sphP θ φ = -sphP θ' φ') :
-    (φ = φ' ∧ (cos φ = 0 ∨ θ = θ')) ∨
-      (φ = -φ' ∧ (cos φ = 0 ∨ (θ = 0 ∧ θ' = π) ∨ (θ = π ∧ θ' = 0))) := by
-  rcases h with h | h
-  · have h0 := congrFun h 0
-    have h1 := congrFun h 1
-    have h2 := congrFun h 2
-    simp [sphP] at h0 h1 h2
-    have e : φ = φ' := injOn_sin hφ hφ' h2
-    subst e
-    left
-    refine ⟨rfl, ?_⟩
-    by_cases hc : cos φ = 0
-    · exact Or.inl hc
-    · exact Or.inr (injOn_cos hθ hθ' (mul_left_cancel₀ hc h0))
-  · have h0 := congrFun h 0
-    have h1 := congrFun h 1
-    have h2 := congrFun h 2
-    simp [sphP] at h0 h1 h2
-    have hφ'' : -φ' ∈ Icc (-(π / 2)) (π / 2) := ⟨by linarith [hφ'.2], by linarith [hφ'.1]⟩
-    have e : φ = -φ' := injOn_sin hφ hφ'' (by rw [sin_neg]; exact h2)
-    subst e
-    right
-    refine ⟨rfl, ?_⟩
-    by_cases hc : cos (-φ') = 0
-    · exact Or.inl hc
-    · right
-      rw [cos_neg] at hc
-      have hcos : cos θ = - cos θ' := by
-        apply mul_left_cancel₀ hc
-        rw [cos_neg] at h0
-        linarith
-      have hsin : sin θ = - sin θ' := by
-        apply mul_left_cancel₀ hc
-        rw [cos_neg] at h1
-        linarith
-      have s1 := sin_nonneg_of_nonneg_of_le_pi hθ.1 hθ.2
-      have s2 := sin_nonneg_of_nonneg_of_le_pi hθ'.1 hθ'.2
-      have hs : sin θ = 0 := by linarith
-      have hc2 : (cos θ - 1) * (cos θ + 1) = 0 := by
-        linear_combination (sin_sq_add_cos_sq θ) - sin θ * hs
-      have h0m : (0 : ℝ) ∈ Icc 0 π := ⟨le_rfl, pi_pos.le⟩
-      have hpm : π ∈ Icc 0 π := ⟨pi_pos.le, le_rfl⟩
-      rcases mul_eq_zero.mp hc2 with k | k
-      · left
-        constructor
-        · exact injOn_cos hθ h0m (by rw [cos_zero]; linarith)
-        · exact injOn_cos hθ' hpm (by rw [cos_pi]; linarith)
-      · right
-        constructor
-        · exact injOn_cos hθ hpm (by rw [cos_pi]; linarith)
-        · exact injOn_cos hθ' h0m (by rw [cos_zero]; linarith)
+noncomputable def gMap (γ : Circle → EuclideanSpace ℝ (Fin 2)) (x : S2) : Fin 3 → ℝ :=
+  if |tR x| ≤ 1 / Real.sqrt 2 then gEq γ x else gCap γ (sgnC (tR x)) x
 
-theorem theta_mem (s : I) : π * (s : ℝ) ∈ Icc 0 π :=
-  ⟨mul_nonneg pi_pos.le s.2.1, by nlinarith [s.2.2, pi_pos]⟩
+private lemma continuous_gCap (γ : Circle → EuclideanSpace ℝ (Fin 2)) (hγ : Continuous γ) (σ : Circle) :
+    Continuous (gCap γ σ) := by
+  obtain ⟨M, hM⟩ := isCompact_univ.exists_bound_of_continuousOn hγ.continuousOn
+  rw [continuous_iff_continuousAt]; intro x
+  by_cases hw : wC x = 0
+  · refine continuousAt_pi.mpr fun i => Metric.continuousAt_iff.mpr fun ε hε => ?_
+    have hM0 : 0 ≤ M := le_trans (norm_nonneg _) (hM 1 (mem_univ _))
+    obtain ⟨δ', hδ', hball⟩ := Metric.continuousAt_iff.mp continuous_wC.continuousAt
+      (ε / (2 * Real.sqrt 2 * (M + 1))) (by positivity)
+    refine ⟨δ', hδ', fun y hy => ?_⟩
+    have hwy : ‖wC y‖ < ε / (2 * Real.sqrt 2 * (M + 1)) := by simpa [hw, dist_zero_right] using hball hy
+    have h2 : 2 * Real.sqrt 2 * ‖wC y‖ * (M + 1) < ε := by
+      have := mul_lt_mul_of_pos_right hwy (show 0 < 2 * Real.sqrt 2 * (M + 1) by positivity)
+      rw [div_mul_cancel₀ _ (by positivity)] at this; linarith
+    by_cases hwy0 : wC y = 0
+    · simp [gCap, hw, hwy0, hε]
+    · have hcoord : ∀ j : Fin 2, |γ (σ * unitC (wC y)) j| ≤ M := fun j =>
+        (PiLp.norm_apply_le _ j).trans (hM _ (mem_univ _))
+      fin_cases i
+      · change dist (gCap γ σ y 0) (gCap γ σ x 0) < ε
+        simp only [gCap, if_pos hw, if_neg hwy0, Matrix.cons_val_zero, Real.dist_eq, sub_zero, abs_mul,
+          abs_of_nonneg (show 0 ≤ 2 * (Real.sqrt 2 * ‖wC y‖) by positivity)]
+        have := mul_le_mul_of_nonneg_left (hcoord 0) (show 0 ≤ 2 * (Real.sqrt 2 * ‖wC y‖) by positivity)
+        nlinarith [norm_nonneg (wC y), hs2]
+      · change dist (gCap γ σ y 1) (gCap γ σ x 1) < ε
+        simp only [gCap, if_pos hw, if_neg hwy0, Matrix.cons_val_one, Matrix.cons_val_zero, Real.dist_eq, sub_zero, abs_mul,
+          abs_of_nonneg (show 0 ≤ 2 * (Real.sqrt 2 * ‖wC y‖) by positivity)]
+        have := mul_le_mul_of_nonneg_left (hcoord 1) (show 0 ≤ 2 * (Real.sqrt 2 * ‖wC y‖) by positivity)
+        nlinarith [norm_nonneg (wC y), hs2]
+      · change dist (gCap γ σ y 2) (gCap γ σ x 2) < ε
+        simp only [gCap, if_pos hw, if_neg hwy0, Matrix.cons_val_two, Matrix.tail_cons, Matrix.head_cons,
+          Real.dist_eq, sub_neg_eq_add, sub_add_cancel, abs_of_nonneg (show 0 ≤ Real.sqrt 2 * ‖wC y‖ by positivity)]
+        nlinarith [norm_nonneg (wC y), hs2]
+  · have hq : ContinuousOn (fun y : S2 => σ * unitC (wC y)) {y | wC y ≠ 0} :=
+      continuousOn_const.mul (continuousOn_unitC.comp continuous_wC.continuousOn fun _ hy => hy)
+    have hγq := hγ.continuousOn.comp hq (mapsTo_univ _ _)
+    have hr : ContinuousOn (fun y : S2 => Real.sqrt 2 * ‖wC y‖) {y | wC y ≠ 0} :=
+      (continuous_const.mul (continuous_norm.comp continuous_wC)).continuousOn
+    have hcont : ContinuousOn (gCap γ σ) {y | wC y ≠ 0} := by
+      have hf : ContinuousOn (fun y : S2 => ![2 * (Real.sqrt 2 * ‖wC y‖) * γ (σ * unitC (wC y)) 0,
+          2 * (Real.sqrt 2 * ‖wC y‖) * γ (σ * unitC (wC y)) 1, Real.sqrt 2 * ‖wC y‖ - 1]) {y | wC y ≠ 0} := by
+        refine continuousOn_pi.mpr fun i => ?_
+        fin_cases i
+        · exact (continuousOn_const.mul hr).mul ((PiLp.continuous_apply 2 _ 0).continuousOn.comp hγq (mapsTo_univ _ _))
+        · exact (continuousOn_const.mul hr).mul ((PiLp.continuous_apply 2 _ 1).continuousOn.comp hγq (mapsTo_univ _ _))
+        · exact hr.sub continuousOn_const
+      exact hf.congr fun y hy => by simp [gCap, show wC y ≠ 0 from hy]
+    exact hcont.continuousAt ((isOpen_ne.preimage continuous_wC).mem_nhds hw)
 
-theorem lat_mem {x : ℝ} (h1 : -(1 / 2) ≤ x) (h2 : x ≤ 1 / 2) : π * x ∈ Icc (-(π / 2)) (π / 2) :=
-  ⟨by nlinarith [pi_pos], by nlinarith [pi_pos]⟩
+theorem continuous_gMap (γ : Circle → EuclideanSpace ℝ (Fin 2)) (hγ : Continuous γ) : Continuous (gMap γ) := by
+  let S_eq : Set S2 := {x | |tR x| ≤ 1 / Real.sqrt 2}
+  let S_n : Set S2 := {x | 1 / Real.sqrt 2 ≤ tR x}
+  let S_s : Set S2 := {x | tR x ≤ -(1 / Real.sqrt 2)}
+  have hc_eq : ContinuousOn (gMap γ) S_eq := by
+    have hu : ContinuousOn (fun x : S2 => unitC (wC x)) S_eq :=
+      continuousOn_unitC.comp continuous_wC.continuousOn fun _ hx => wC_ne_zero_of_band hx
+    have hce : Continuous circExp := Continuous.subtype_mk (by fun_prop) _
+    have h1 : ContinuousOn (fun x => γ (u1 x)) S_eq := hγ.continuousOn.comp (hu.mul (hce.comp
+      (continuous_const.mul (continuous_const.sub (continuous_const.mul continuous_tR)))).continuousOn) (mapsTo_univ _ _)
+    have h2 : ContinuousOn (fun x => γ (u2 x)) S_eq := hγ.continuousOn.comp (hu.mul (hce.comp
+      (continuous_const.mul (continuous_const.sub (continuous_const.mul continuous_tR))).neg).continuousOn) (mapsTo_univ _ _)
+    have hge : ContinuousOn (gEq γ) S_eq := by
+      refine continuousOn_pi.mpr fun i => ?_
+      fin_cases i
+      · exact ((PiLp.continuous_apply 2 _ 0).continuousOn.comp h1 (mapsTo_univ _ _)).add
+          ((PiLp.continuous_apply 2 _ 0).continuousOn.comp h2 (mapsTo_univ _ _))
+      · exact ((PiLp.continuous_apply 2 _ 1).continuousOn.comp h1 (mapsTo_univ _ _)).add
+          ((PiLp.continuous_apply 2 _ 1).continuousOn.comp h2 (mapsTo_univ _ _))
+      · exact continuous_dist.continuousOn.comp (h1.prodMk h2) (mapsTo_univ _ _)
+    exact hge.congr fun x hx => by rw [gMap, if_pos (show |tR x| ≤ 1 / Real.sqrt 2 from hx)]
+  have hbd : ∀ x : S2, |tR x| = 1 / Real.sqrt 2 → gEq γ x = gCap γ (sgnC (tR x)) x := fun x hb => by
+    have hw_norm : ‖wC x‖ = 1 / Real.sqrt 2 := by
+      have h1 := wC_sq_add_tR_sq x; rw [← sq_abs (tR x), hb, div_pow, one_pow, hs2sq] at h1
+      have : ‖wC x‖ ^ 2 = (1 / Real.sqrt 2) ^ 2 := by rw [div_pow, one_pow, hs2sq]; linarith
+      nlinarith [norm_nonneg (wC x), show (0 : ℝ) ≤ 1 / Real.sqrt 2 by positivity]
+    have hw0 : wC x ≠ 0 := wC_ne_zero_of_band hb.le
+    have hr : Real.sqrt 2 * ‖wC x‖ = 1 := by rw [hw_norm, mul_one_div_cancel hs2.ne']
+    have hu := u_bd hb
+    funext i; fin_cases i <;> simp [gEq, gCap, hw0, hr, hu.1, hu.2, two_mul]
+  have hc_n : ContinuousOn (gMap γ) S_n := (continuous_gCap γ hγ 1).continuousOn.congr fun x hx => by
+    have ht0 : 0 ≤ tR x := le_trans (by positivity) hx
+    have hsgn : sgnC (tR x) = 1 := if_pos ht0
+    by_cases hb : |tR x| ≤ 1 / Real.sqrt 2
+    · rw [gMap, if_pos hb, hbd x (le_antisymm hb (by rwa [abs_of_nonneg ht0])), hsgn]
+    · rw [gMap, if_neg hb, hsgn]
+  have hc_s : ContinuousOn (gMap γ) S_s := (continuous_gCap γ hγ (-1)).continuousOn.congr fun x hx => by
+    have hpos : (0 : ℝ) < 1 / Real.sqrt 2 := by positivity
+    have ht0 : ¬ 0 ≤ tR x := by linarith [show tR x ≤ -(1 / Real.sqrt 2) from hx]
+    have hsgn : sgnC (tR x) = -1 := if_neg ht0
+    by_cases hb : |tR x| ≤ 1 / Real.sqrt 2
+    · rw [gMap, if_pos hb, hbd x (le_antisymm hb (by rw [abs_of_neg (lt_of_not_ge ht0)]; linarith [show tR x ≤ -(1 / Real.sqrt 2) from hx])), hsgn]
+    · rw [gMap, if_neg hb, hsgn]
+  apply continuousOn_univ.mp
+  have huniv : (Set.univ : Set S2) = S_eq ∪ (S_n ∪ S_s) := by
+    ext x; simp only [mem_univ, mem_union, S_eq, S_n, S_s, true_iff, abs_le]
+    rcases le_or_gt (tR x) (1 / Real.sqrt 2) with h1 | h1
+    · rcases le_or_gt (-(1 / Real.sqrt 2)) (tR x) with h2 | h2
+      · exact Or.inl ⟨h2, h1⟩
+      · exact Or.inr (Or.inr h2.le)
+    · exact Or.inr (Or.inl h1.le)
+  rw [huniv]
+  exact hc_eq.union_of_isClosed (hc_n.union_of_isClosed hc_s (isClosed_le continuous_const continuous_tR)
+    (isClosed_le continuous_tR continuous_const)) (isClosed_le (continuous_abs.comp continuous_tR) continuous_const)
+    ((isClosed_le continuous_const continuous_tR).union (isClosed_le continuous_tR continuous_const))
 
-theorem cos_ne_zero_of {x : ℝ} (h1 : -(1 / 2) < x) (h2 : x < 1 / 2) : cos (π * x) ≠ 0 :=
-  (cos_pos_of_mem_Ioo ⟨by nlinarith [pi_pos], by nlinarith [pi_pos]⟩).ne'
+theorem gMap_even (γ : Circle → EuclideanSpace ℝ (Fin 2)) {x y : S2} (h : x.val = -y.val) : gMap γ x = gMap γ y := by
+  have ht : tR x = -tR y := by simp [tR, h]
+  have hw : wC x = -wC y := by apply Complex.ext <;> simp [wC, h]
+  by_cases hb : |tR y| ≤ 1 / Real.sqrt 2
+  · have hbx : |tR x| ≤ 1 / Real.sqrt 2 := by rwa [ht, abs_neg]
+    simp only [gMap, if_pos hb, if_pos hbx, gEq, u1_neg h hb, u2_neg h hb]
+    funext i; fin_cases i <;> simp [add_comm, dist_comm]
+  · have hbx : ¬ |tR x| ≤ 1 / Real.sqrt 2 := by rwa [ht, abs_neg]
+    have hty_ne : tR y ≠ 0 := fun h0 => hb (by rw [h0, abs_zero]; positivity)
+    simp only [gMap, if_neg hb, if_neg hbx]
+    by_cases hwy : wC y = 0
+    · simp [gCap, hw, hwy]
+    · have hwx : wC x ≠ 0 := by rw [hw]; exact neg_ne_zero.mpr hwy
+      have hsgn : sgnC (tR x) = -sgnC (tR y) := by
+        by_cases hpos : 0 ≤ tR y
+        · have hneg : ¬ 0 ≤ tR x := by rw [ht]; linarith [lt_of_le_of_ne hpos hty_ne.symm]
+          simp [sgnC, hpos, hneg]
+        · have hpos' : 0 ≤ tR x := by rw [ht]; linarith
+          simp [sgnC, hpos, hpos']
+      simp [gCap, hwy, hw, unitC_neg hwy, hsgn]
 
-theorem pi_mul_inj {a b : ℝ} (h : π * a = π * b) : a = b := mul_left_cancel₀ pi_ne_zero h
+theorem gMap_collision_rect (γ : Circle → EuclideanSpace ℝ (Fin 2)) (hγ : IsEmbedding γ)
+    {x y : S2} (hxy : gMap γ x = gMap γ y) (hne : x ≠ y) (hneg : x.val ≠ -y.val) :
+    ∃ t₁ t₂ t₃ t₄ r, InscribedSquare.IsRectangle (γ t₁) (γ t₂) (γ t₃) (γ t₄) r := by
+  have hz_eq : gMap γ x 2 = gMap γ y 2 := congrFun hxy 2
+  have hcap_z : ∀ z : S2, ¬ |tR z| ≤ 1 / Real.sqrt 2 →
+      gMap γ z 2 = Real.sqrt 2 * ‖wC z‖ - 1 ∧ gMap γ z 2 < 0 := fun z hbz => by
+    have hsq := wC_sq_add_tR_sq z
+    have ht2 := pow_lt_pow_left₀ (lt_of_not_ge hbz) (by positivity) two_ne_zero
+    rw [sq_abs, div_pow, one_pow, hs2sq] at ht2
+    have hr1 : Real.sqrt 2 * ‖wC z‖ < 1 := by
+      have : (Real.sqrt 2 * ‖wC z‖) ^ 2 < 1 := by rw [mul_pow, hs2sq]; linarith
+      nlinarith [norm_nonneg (wC z), hs2]
+    have hval : gMap γ z 2 = Real.sqrt 2 * ‖wC z‖ - 1 := by
+      simp only [gMap, if_neg hbz]; by_cases hw : wC z = 0 <;> simp [gCap, hw]
+    exact ⟨hval, by linarith⟩
+  have hband_z : ∀ z : S2, |tR z| ≤ 1 / Real.sqrt 2 → 0 ≤ gMap γ z 2 := fun z hbz => by
+    simp only [gMap, if_pos hbz, gEq]; exact dist_nonneg
+  by_cases hbx : |tR x| ≤ 1 / Real.sqrt 2
+  · have hby : |tR y| ≤ 1 / Real.sqrt 2 := by by_contra hny; linarith [hband_z x hbx, (hcap_z y hny).2]
+    have hbd_iff : ∀ z : S2, |tR z| ≤ 1 / Real.sqrt 2 → (gMap γ z 2 = 0 ↔ |tR z| = 1 / Real.sqrt 2) := fun z hbz => by
+      simp only [gMap, if_pos hbz, gEq, Matrix.cons_val_two, Matrix.tail_cons, Matrix.head_cons,
+        dist_eq_zero, hγ.injective.eq_iff]
+      exact ⟨fun hu => by by_contra hne'; exact u1_ne_u2 (lt_of_le_of_ne hbz hne') hu,
+        fun heq => (u_bd heq).1.trans (u_bd heq).2.symm⟩
+    by_cases hz0 : gMap γ x 2 = 0
+    · have hxb := (hbd_iff x hbx).mp hz0; have hyb := (hbd_iff y hby).mp (hz_eq.symm.trans hz0)
+      have hux := u_bd hxb; have huy := u_bd hyb
+      have hqeq : sgnC (tR x) * unitC (wC x) = sgnC (tR y) * unitC (wC y) := hγ.injective (by
+        ext i; fin_cases i
+        · have h0 := congrFun hxy 0
+          simp only [gMap, if_pos hbx, if_pos hby, gEq, hux.1, hux.2, huy.1, huy.2, Matrix.cons_val_zero] at h0
+          change (γ _).ofLp 0 = (γ _).ofLp 0; linarith
+        · have h1 := congrFun hxy 1
+          simp only [gMap, if_pos hbx, if_pos hby, gEq, hux.1, hux.2, huy.1, huy.2, Matrix.cons_val_one, Matrix.cons_val_zero] at h1
+          change (γ _).ofLp 1 = (γ _).ofLp 1; linarith)
+      rcases s2_eq_or_neg (hxb.trans hyb.symm) (fun _ => hqeq) with h | h
+      · exact absurd h hne
+      · exact absurd h hneg
+    · have hxs : |tR x| < 1 / Real.sqrt 2 := lt_of_le_of_ne hbx (mt (hbd_iff x hbx).mpr hz0)
+      have hys : |tR y| < 1 / Real.sqrt 2 := lt_of_le_of_ne hby (mt (hbd_iff y hby).mpr (hz_eq ▸ hz0))
+      have hm : γ (u1 x) + γ (u2 x) = γ (u1 y) + γ (u2 y) := by
+        ext i; fin_cases i
+        · have h0 := congrFun hxy 0
+          simp only [gMap, if_pos hbx, if_pos hby, gEq, Matrix.cons_val_zero] at h0; exact h0
+        · have h1 := congrFun hxy 1
+          simp only [gMap, if_pos hbx, if_pos hby, gEq, Matrix.cons_val_one, Matrix.cons_val_zero] at h1; exact h1
+      have hd : dist (γ (u1 x)) (γ (u2 x)) = dist (γ (u1 y)) (γ (u2 y)) := by
+        simp only [gMap, if_pos hbx, if_pos hby, gEq, Matrix.cons_val_two, Matrix.tail_cons, Matrix.head_cons] at hz_eq
+        exact hz_eq
+      have hab : γ (u1 x) ≠ γ (u1 y) := fun e => by
+        rcases band_eq_of_pair hxs hys (Or.inl ⟨hγ.injective e, hγ.injective (add_left_cancel (e ▸ hm))⟩) with h | h
+        · exact hne h
+        · exact hneg h
+      have hbc : γ (u1 y) ≠ γ (u2 x) := fun e => by
+        rcases band_eq_of_pair hxs hys (Or.inr ⟨hγ.injective (add_right_cancel (hm.trans (by rw [e, add_comm]))), hγ.injective e.symm⟩) with h | h
+        · exact hne h
+        · exact hneg h
+      exact ⟨u1 x, u1 y, u2 x, u2 y, _, hm, hd, hab, hbc, rfl⟩
+  · have hby : ¬ |tR y| ≤ 1 / Real.sqrt 2 := fun h => by linarith [hband_z y h, (hcap_z x hbx).2]
+    have hnw : ‖wC x‖ = ‖wC y‖ := mul_left_cancel₀ hs2.ne' (by linarith [(hcap_z x hbx).1, (hcap_z y hby).1])
+    have ht_abs : |tR x| = |tR y| := by
+      have hx2 := wC_sq_add_tR_sq x; have hy2 := wC_sq_add_tR_sq y; rw [hnw] at hx2
+      have : (tR x) ^ 2 = (tR y) ^ 2 := by linarith
+      rwa [← sq_abs (tR x), ← sq_abs (tR y), sq_eq_sq₀ (abs_nonneg _) (abs_nonneg _)] at this
+    rcases s2_eq_or_neg ht_abs (fun hwx => by
+      have hwy : wC y ≠ 0 := norm_ne_zero_iff.mp (hnw ▸ norm_ne_zero_iff.mpr hwx)
+      have hrp : 0 < 2 * (Real.sqrt 2 * ‖wC y‖) := by have := norm_pos_iff.mpr hwy; positivity
+      refine hγ.injective (by
+        ext i; fin_cases i
+        · have h0 := congrFun hxy 0
+          simp only [gMap, if_neg hbx, if_neg hby, gCap, if_neg hwx, if_neg hwy, hnw, Matrix.cons_val_zero] at h0
+          exact mul_left_cancel₀ hrp.ne' h0
+        · have h1 := congrFun hxy 1
+          simp only [gMap, if_neg hbx, if_neg hby, gCap, if_neg hwx, if_neg hwy, hnw, Matrix.cons_val_one, Matrix.cons_val_zero] at h1
+          exact mul_left_cancel₀ hrp.ne' h1)) with h | h
+    · exact absurd h hne
+    · exact absurd h hneg
 
-theorem lat_bound (t u : I) : -(1 / 2) ≤ (2 * (t : ℝ) - 1) * (1 / 2 - u / 4) ∧
-    (2 * (t : ℝ) - 1) * (1 / 2 - u / 4) ≤ 1 / 2 := by
-  have := t.2.1; have := t.2.2; have := u.2.1; have := u.2.2
-  constructor <;> nlinarith
-
-theorem coe_I_eq {a b : I} (h : (a : ℝ) = b) : a = b := Subtype.ext h
-
-theorem zero_of_pi {s : I} (h : π * (s : ℝ) = 0) : s = 0 :=
-  Subtype.ext (pi_mul_inj (by rw [h]; simp))
-
-theorem one_of_pi {s : I} (h : π * (s : ℝ) = π) : s = 1 :=
-  Subtype.ext (pi_mul_inj (by rw [h]; simp))
-
-/-- The common parametrization of the band (left) and the cap (right). -/
-abbrev Bd := {p : I × I // p.2 = 0 ∨ p.2 = 1}
-
-noncomputable def psiL (p : I × I) : Fin 3 → ℝ :=
-  sphP (π * p.1) (π * ((2 * (p.2 : ℝ) - 1) * (1 / 4)))
-
-noncomputable def psiR (w : Bd × I) : Fin 3 → ℝ :=
-  sphP (π * w.1.val.1) (π * ((2 * (w.1.val.2 : ℝ) - 1) * (1 / 2 - (w.2 : ℝ) / 4)))
-
-noncomputable def psi0 : (I × I) ⊕ (Bd × I) → Fin 3 → ℝ := Sum.elim psiL psiR
-
-theorem continuous_sphP : Continuous (fun x : ℝ × ℝ => sphP x.1 x.2) := by
-  refine continuous_pi fun i => ?_
-  fin_cases i <;> simp [sphP] <;> fun_prop
-
-theorem continuous_sphP' {X : Type} [TopologicalSpace X] {f g : X → ℝ} (hf : Continuous f)
-    (hg : Continuous g) : Continuous fun x => sphP (f x) (g x) :=
-  continuous_sphP.comp (hf.prodMk hg)
-
-theorem continuous_psiL : Continuous psiL := by
-  have c1 : Continuous fun p : I × I => (p.1 : ℝ) := continuous_subtype_val.comp continuous_fst
-  have c2 : Continuous fun p : I × I => (p.2 : ℝ) := continuous_subtype_val.comp continuous_snd
-  unfold psiL
-  exact continuous_sphP' (continuous_const.mul c1)
-    (continuous_const.mul (((continuous_const.mul c2).sub continuous_const).mul continuous_const))
-
-theorem continuous_psiR : Continuous psiR := by
-  have c0 : Continuous fun w : Bd × I => w.1.val :=
-    continuous_subtype_val.comp continuous_fst
-  have c1 : Continuous fun w : Bd × I => (w.1.val.1 : ℝ) :=
-    continuous_subtype_val.comp (continuous_fst.comp c0)
-  have c2 : Continuous fun w : Bd × I => (w.1.val.2 : ℝ) :=
-    continuous_subtype_val.comp (continuous_snd.comp c0)
-  have c3 : Continuous fun w : Bd × I => (w.2 : ℝ) := continuous_subtype_val.comp continuous_snd
-  unfold psiR
-  exact continuous_sphP' (continuous_const.mul c1)
-    (continuous_const.mul (((continuous_const.mul c2).sub continuous_const).mul
-      (continuous_const.sub (c3.div_const 4))))
-
-theorem continuous_psi0 : Continuous psi0 := continuous_psiL.sumElim continuous_psiR
-
-theorem inj_ll (p q : I × I) (h : ver (psi0 (Sum.inl p)) = ver (psi0 (Sum.inl q))) :
-    p = q ∨ (p.1 = 0 ∧ q.1 = 1 ∧ q.2 = σ p.2) ∨ (p.1 = 1 ∧ q.1 = 0 ∧ p.2 = σ q.2) := by
-  have hp := p.2.2; have hq := q.2.2
-  have hc : cos (π * ((2 * (p.2 : ℝ) - 1) * (1 / 4))) ≠ 0 :=
-    cos_ne_zero_of (by linarith [hp.1, hp.2]) (by linarith [hp.1, hp.2])
-  rcases sph_cases (theta_mem p.1) (theta_mem q.1)
-    (lat_mem (by linarith [hp.1, hp.2]) (by linarith [hp.1, hp.2]))
-    (lat_mem (by linarith [hq.1, hq.2]) (by linarith [hq.1, hq.2]))
-    (ver_eq (sphP_ne_zero _ _) h) with ⟨e1, e2⟩ | ⟨e1, e2⟩
-  · rcases e2 with e2 | e2
-    · exact absurd e2 hc
-    left
-    have a1 := pi_mul_inj e2
-    have a2 := pi_mul_inj e1
-    exact Prod.ext (Subtype.ext a1) (Subtype.ext (by linarith))
-  · have a2 : π * ((2 * (p.2 : ℝ) - 1) * (1 / 4)) = π * (-((2 * (q.2 : ℝ) - 1) * (1 / 4))) := by
-      rw [e1]; ring
-    have a2 := pi_mul_inj a2
-    rcases e2 with e2 | ⟨e3, e4⟩ | ⟨e3, e4⟩
-    · exact absurd e2 hc
-    · right; left
-      refine ⟨zero_of_pi e3, one_of_pi e4, Subtype.ext ?_⟩
-      rw [unitInterval.coe_symm_eq]; linarith
-    · right; right
-      refine ⟨one_of_pi e3, zero_of_pi e4, Subtype.ext ?_⟩
-      rw [unitInterval.coe_symm_eq]; linarith
-
-theorem u_one (p : I × I) (w : Bd × I) (h : ver (psi0 (Sum.inl p)) = ver (psi0 (Sum.inr w))) :
-    w.2 = 1 := by
-  obtain ⟨hp0, hp1⟩ := p.2.2
-  obtain ⟨hu0, hu1⟩ := w.2.2
-  have hb := lat_bound w.1.val.2 w.2
-  have key : (w.2 : ℝ) = 1 := by
-    rcases sph_cases (theta_mem p.1) (theta_mem w.1.val.1)
-      (lat_mem (by linarith) (by linarith)) (lat_mem hb.1 hb.2)
-      (ver_eq (sphP_ne_zero _ _) h) with ⟨e1, -⟩ | ⟨e1, -⟩
-    · have a := pi_mul_inj e1
-      rcases w.1.2 with ht | ht <;> rw [ht] at a <;> simp at a <;> linarith
-    · have a : π * ((2 * (p.2 : ℝ) - 1) * (1 / 4)) =
-          π * (-((2 * (w.1.val.2 : ℝ) - 1) * (1 / 2 - w.2 / 4))) := by rw [e1]; ring
-      have a := pi_mul_inj a
-      rcases w.1.2 with ht | ht <;> rw [ht] at a <;> simp at a <;> linarith
-  exact coe_I_eq (key.trans Icc.coe_one.symm)
-
-theorem inj_rr (v w : Bd × I) (h : ver (psi0 (Sum.inr v)) = ver (psi0 (Sum.inr w))) :
-    v = w ∨ (v.2 = w.2 ∧ (v.2 = 0 ∨ (v.1.val = w.1.val ∨
-      (v.1.val.1 = 0 ∧ w.1.val.1 = 1 ∧ w.1.val.2 = σ v.1.val.2) ∨
-      (v.1.val.1 = 1 ∧ w.1.val.1 = 0 ∧ v.1.val.2 = σ w.1.val.2)))) := by
-  obtain ⟨hu0, hu1⟩ := v.2.2
-  obtain ⟨hu0', hu1'⟩ := w.2.2
-  have hb := lat_bound v.1.val.2 v.2
-  have hb' := lat_bound w.1.val.2 w.2
-  rcases sph_cases (theta_mem v.1.val.1) (theta_mem w.1.val.1)
-    (lat_mem hb.1 hb.2) (lat_mem hb'.1 hb'.2)
-    (ver_eq (sphP_ne_zero _ _) h) with ⟨e1, e2⟩ | ⟨e1, e2⟩
-  · have a := pi_mul_inj e1
-    have huu : (v.2 : ℝ) = w.2 := by
-      rcases v.1.2 with ht | ht <;> rcases w.1.2 with ht' | ht' <;> rw [ht, ht'] at a <;>
-        simp only [Icc.coe_zero, Icc.coe_one] at a <;> linarith
-    have hvw2 : v.2 = w.2 := Subtype.ext huu
-    by_cases hz : (v.2 : ℝ) = 0
-    · right
-      exact ⟨hvw2, Or.inl (Subtype.ext hz)⟩
-    · have hpos : 0 < (v.2 : ℝ) := lt_of_le_of_ne hu0 (Ne.symm hz)
-      have htt : (v.1.val.2 : ℝ) = w.1.val.2 := by
-        rcases v.1.2 with ht | ht <;> rcases w.1.2 with ht' | ht' <;> rw [ht, ht'] at a <;>
-          rw [ht, ht'] <;> simp only [Icc.coe_zero, Icc.coe_one] at a ⊢ <;> linarith
-      have hc : cos (π * ((2 * (v.1.val.2 : ℝ) - 1) * (1 / 2 - v.2 / 4))) ≠ 0 := by
-        rcases v.1.2 with ht | ht <;> rw [ht] <;> simp <;>
-          exact cos_ne_zero_of (by linarith) (by linarith)
-      rcases e2 with e2 | e2
-      · exact absurd e2 hc
-      left
-      have a1 := pi_mul_inj e2
-      exact Prod.ext (Subtype.ext (Prod.ext (Subtype.ext a1) (Subtype.ext htt))) hvw2
-  · have a : π * ((2 * (v.1.val.2 : ℝ) - 1) * (1 / 2 - v.2 / 4)) =
-        π * (-((2 * (w.1.val.2 : ℝ) - 1) * (1 / 2 - w.2 / 4))) := by rw [e1]; ring
-    have a := pi_mul_inj a
-    have huu : (v.2 : ℝ) = w.2 := by
-      rcases v.1.2 with ht | ht <;> rcases w.1.2 with ht' | ht' <;> rw [ht, ht'] at a <;>
-        simp only [Icc.coe_zero, Icc.coe_one] at a <;> linarith
-    have hvw2 : v.2 = w.2 := Subtype.ext huu
-    right
-    refine ⟨hvw2, ?_⟩
-    by_cases hz : (v.2 : ℝ) = 0
-    · exact Or.inl (Subtype.ext hz)
-    · right
-      right
-      have hpos : 0 < (v.2 : ℝ) := lt_of_le_of_ne hu0 (Ne.symm hz)
-      have htt : (w.1.val.2 : ℝ) = 1 - v.1.val.2 := by
-        rcases v.1.2 with ht | ht <;> rcases w.1.2 with ht' | ht' <;> rw [ht, ht'] at a <;>
-          rw [ht, ht'] <;> simp only [Icc.coe_zero, Icc.coe_one] at a ⊢ <;> linarith
-      have hc : cos (π * ((2 * (v.1.val.2 : ℝ) - 1) * (1 / 2 - v.2 / 4))) ≠ 0 := by
-        rcases v.1.2 with ht | ht <;> rw [ht] <;> simp <;>
-          exact cos_ne_zero_of (by linarith) (by linarith)
-      rcases e2 with e2 | ⟨e3, e4⟩ | ⟨e3, e4⟩
-      · exact absurd e2 hc
-      · left
-        refine ⟨zero_of_pi e3, one_of_pi e4, Subtype.ext ?_⟩
-        rw [unitInterval.coe_symm_eq]; linarith
-      · right
-        refine ⟨one_of_pi e3, zero_of_pi e4, Subtype.ext ?_⟩
-        rw [unitInterval.coe_symm_eq]; linarith
-
-theorem resp_lr (p : I × I) (w : Bd × I) (hw : w.2 = 1)
-    (h : p = w.1.val ∨ (p.1 = 0 ∧ w.1.val.1 = 1 ∧ w.1.val.2 = σ p.2) ∨
-      (p.1 = 1 ∧ w.1.val.1 = 0 ∧ p.2 = σ w.1.val.2)) :
-    ver (psi0 (Sum.inl p)) = ver (psi0 (Sum.inr w)) := by
-  have e : psi0 (Sum.inr w) = psiL w.1.val := by
-    simp only [psi0, Sum.elim_inr, psiR, psiL, hw, Icc.coe_one]
-    norm_num
-  rw [e]
-  exact seam_ver (1 / 4) p w.1.val h
-
-theorem resp_rr (v w : Bd × I) (h1 : v.2 = w.2)
-    (h2 : v.2 = 0 ∨ (v.1.val = w.1.val ∨
-      (v.1.val.1 = 0 ∧ w.1.val.1 = 1 ∧ w.1.val.2 = σ v.1.val.2) ∨
-      (v.1.val.1 = 1 ∧ w.1.val.1 = 0 ∧ v.1.val.2 = σ w.1.val.2))) :
-    ver (psi0 (Sum.inr v)) = ver (psi0 (Sum.inr w)) := by
-  rcases h2 with h0 | hs
-  · have hw0 : w.2 = 0 := h1 ▸ h0
-    simp only [psi0, Sum.elim_inr, psiR, h0, hw0, Icc.coe_zero, zero_div, sub_zero]
-    rw [pole_ver _ _ v.1.2, pole_ver _ _ w.1.2]
-  · simp only [psi0, Sum.elim_inr, psiR]
-    rw [← h1]
-    exact seam_ver _ _ _ hs
-
-theorem surj_param (s x : ℝ) (hs0 : 0 ≤ s) (hs1 : s ≤ 1) (hx0 : -(1 / 2) ≤ x) (hx1 : x ≤ 1 / 2) :
-    ∃ a, psi0 a = sphP (π * s) (π * x) := by
-  by_cases hlo : x < -(1 / 4)
-  · refine ⟨Sum.inr (⟨((⟨s, hs0, hs1⟩ : I), 0), Or.inl rfl⟩,
-      ⟨4 * x + 2, by linarith, by linarith⟩), ?_⟩
-    show sphP (π * s) (π * ((2 * ((0 : I) : ℝ) - 1) * (1 / 2 - (4 * x + 2) / 4))) = _
-    rw [Icc.coe_zero]
-    congr 2
-    ring
-  by_cases hhi : 1 / 4 < x
-  · refine ⟨Sum.inr (⟨((⟨s, hs0, hs1⟩ : I), 1), Or.inr rfl⟩,
-      ⟨2 - 4 * x, by linarith, by linarith⟩), ?_⟩
-    show sphP (π * s) (π * ((2 * ((1 : I) : ℝ) - 1) * (1 / 2 - (2 - 4 * x) / 4))) = _
-    rw [Icc.coe_one]
-    congr 2
-    ring
-  · refine ⟨Sum.inl (⟨s, hs0, hs1⟩, ⟨2 * x + 1 / 2, by linarith, by linarith⟩), ?_⟩
-    show sphP (π * s) (π * ((2 * (2 * x + 1 / 2) - 1) * (1 / 4))) = _
-    congr 2
-    ring
-
-theorem surj_upper (v : Fin 3 → ℝ) (hv : v 0 ^ 2 + v 1 ^ 2 + v 2 ^ 2 = 1) (h1 : 0 ≤ v 1) :
-    ∃ a, psi0 a = v := by
-  let z : ℂ := ⟨v 0, v 1⟩
-  have hθ0 : 0 ≤ Complex.arg z := Complex.arg_nonneg_iff.mpr h1
-  have hθ1 : Complex.arg z ≤ π := Complex.arg_le_pi z
-  have hv2 : -1 ≤ v 2 ∧ v 2 ≤ 1 := by
-    constructor <;> nlinarith [sq_nonneg (v 0), sq_nonneg (v 1)]
-  have hφ0 := neg_pi_div_two_le_arcsin (v 2)
-  have hφ1 := arcsin_le_pi_div_two (v 2)
-  have hnorm : ‖z‖ = cos (arcsin (v 2)) := by
-    rw [cos_arcsin, Complex.norm_def, Complex.normSq_mk]
-    congr 1
-    linarith
-  obtain ⟨a, ha⟩ := surj_param (Complex.arg z / π) (arcsin (v 2) / π)
-    (div_nonneg hθ0 pi_pos.le) (by rw [div_le_one pi_pos]; exact hθ1)
-    (by rw [le_div_iff₀ pi_pos]; linarith) (by rw [div_le_iff₀ pi_pos]; linarith)
-  refine ⟨a, ha.trans ?_⟩
-  have q1 : π * (Complex.arg z / π) = Complex.arg z := by field_simp
-  have q2 : π * (arcsin (v 2) / π) = arcsin (v 2) := by field_simp
-  rw [q1, q2]
-  have e0 : cos (arcsin (v 2)) * cos (Complex.arg z) = v 0 := by
-    rw [← hnorm, Complex.norm_mul_cos_arg]
-  have e1 : cos (arcsin (v 2)) * sin (Complex.arg z) = v 1 := by
-    rw [← hnorm, Complex.norm_mul_sin_arg]
-  have e2 : sin (arcsin (v 2)) = v 2 := sin_arcsin hv2.1 hv2.2
-  funext i
-  fin_cases i
-  · exact e0
-  · exact e1
-  · exact e2
-
-theorem surj (v : Fin 3 → ℝ) (hv : v 0 ^ 2 + v 1 ^ 2 + v 2 ^ 2 = 1) :
-    ∃ a, ver (psi0 a) = ver v := by
-  by_cases h1 : 0 ≤ v 1
-  · obtain ⟨a, ha⟩ := surj_upper v hv h1
-    exact ⟨a, by rw [ha]⟩
-  · replace h1 : v 1 < 0 := lt_of_not_ge h1
-    obtain ⟨a, ha⟩ := surj_upper (-v) (by simp only [Pi.neg_apply, neg_sq]; exact hv)
-      (by simp only [Pi.neg_apply]; linarith)
-    exact ⟨a, by rw [ha, ver_neg]⟩
-
-
-
-theorem sol : OMA.InscribedR1H2R1.H1 := by
-  unfold OMA.InscribedR1H2R1.H1
-  intro B seam glue
-  let Ψ : (I × I) ⊕ (B × I) → Fin 3 → Fin 3 → ℝ := fun a => ver (psi0 a)
-  have hΨc : Continuous Ψ := continuous_ver.comp continuous_psi0
-  have hresp : ∀ a b, glue a b → Ψ a = Ψ b := by
-    rintro (p | v) (q | w) h
-    · exact seam_ver (1 / 4) p q h
-    · exact resp_lr p w h.1 h.2
-    · exact (resp_lr q v h.1 h.2).symm
-    · exact resp_rr v w h.1 h.2
-  have hll : ∀ p q, Ψ (Sum.inl p) = Ψ (Sum.inl q) →
-      Quot.mk glue (Sum.inl p) = Quot.mk glue (Sum.inl q) :=
-    fun p q h => Quot.sound (inj_ll p q h)
-  have hrl : ∀ w : B × I, w.2 = 1 → Quot.mk glue (Sum.inr w) = Quot.mk glue (Sum.inl w.1.val) :=
-    fun w hw => (Quot.sound (show glue (Sum.inl w.1.val) (Sum.inr w) from ⟨hw, Or.inl rfl⟩)).symm
-  have hΨrl : ∀ w : B × I, w.2 = 1 → Ψ (Sum.inr w) = Ψ (Sum.inl w.1.val) :=
-    fun w hw => (hresp _ _ (show glue (Sum.inl w.1.val) (Sum.inr w) from ⟨hw, Or.inl rfl⟩)).symm
-  have hinj : ∀ a b, Ψ a = Ψ b → Quot.mk glue a = Quot.mk glue b := by
-    rintro (p | v) (q | w) h
-    · exact hll p q h
-    · have hw := u_one p w h
-      rw [hrl w hw]
-      exact hll p _ (h.trans (hΨrl w hw))
-    · have hv := u_one q v h.symm
-      rw [hrl v hv]
-      exact hll _ q ((hΨrl v hv).symm.trans h)
-    · rcases inj_rr v w h with rfl | h'
-      · rfl
-      · exact Quot.sound h'
-  have hcB : IsCompact {p : I × I | p.2 = 0 ∨ p.2 = 1} :=
-    ((isClosed_eq continuous_snd continuous_const).union
-      (isClosed_eq continuous_snd continuous_const)).isCompact
-  have : CompactSpace B := isCompact_iff_compactSpace.mp hcB
-  let F : Quot glue → Set.range Ψ :=
-    Quot.lift (fun a => ⟨Ψ a, a, rfl⟩) (fun a b h => Subtype.ext (hresp a b h))
-  have hFc : Continuous F := continuous_quot_lift _ (hΨc.subtype_mk _)
-  have hFi : Function.Injective F := by
-    rintro ⟨a⟩ ⟨b⟩ h
-    exact hinj a b (congrArg Subtype.val h)
-  have hFs : Function.Surjective F := by
-    rintro ⟨_, a, rfl⟩
-    exact ⟨Quot.mk _ a, rfl⟩
-  let e : Quot glue ≃ₜ Set.range Ψ :=
-    Continuous.homeoOfEquivCompactToT2 (f := Equiv.ofBijective F ⟨hFi, hFs⟩) hFc
-  have hsq : ∀ x : Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1,
-      (x.val 0) ^ 2 + (x.val 1) ^ 2 + (x.val 2) ^ 2 = 1 := by
-    intro x
-    have h1 : ‖x.val‖ = 1 := mem_sphere_zero_iff_norm.mp x.2
-    have h2 := EuclideanSpace.real_norm_sq_eq x.val
-    rw [h1, Fin.sum_univ_three] at h2
-    linarith
-  have hne : ∀ x : Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1, (fun i => x.val i) ≠ 0 := by
-    intro x h0
-    have h := hsq x
-    have a0 := congrFun h0 0
-    have a1 := congrFun h0 1
-    have a2 := congrFun h0 2
-    simp only [Pi.zero_apply] at a0 a1 a2
-    rw [a0, a1, a2] at h
-    norm_num at h
-  have hmem : ∀ x : Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1,
-      ver (fun i => x.val i) ∈ Set.range Ψ := fun x => surj _ (hsq x)
-  refine ⟨fun x => e.symm ⟨ver (fun i => x.val i), hmem x⟩, ?_, ?_⟩
-  · apply e.symm.continuous.comp
-    apply Continuous.subtype_mk
-    apply continuous_ver.comp
-    exact continuous_pi fun i => (PiLp.continuous_apply 2 _ i).comp continuous_subtype_val
-  · intro x y
-    constructor
-    · intro h
-      have h2 := congrArg Subtype.val (e.symm.injective h)
-      rcases ver_eq (hne x) h2 with h3 | h3
-      · left
-        apply Subtype.ext
-        ext i
-        exact congrFun h3 i
-      · right
-        ext i
-        simpa using congrFun h3 i
-    · rintro (rfl | h)
-      · rfl
-      · have h4 : (fun i => x.val i) = -(fun i => y.val i) := by
-          funext i
-          simp [h]
-        have h5 : ver (fun i => x.val i) = ver (fun i => y.val i) := by
-          rw [h4, ver_neg]
-        show e.symm _ = e.symm _
-        congr 1
-        exact Subtype.ext h5
-end OMA.InscribedHelpers
-
-
-
-/-
-An orbit-separating even map would realize the real tautological line on a
-compact subset of three-space. For its complexification, a nonzero section
-would give a nowhere-zero odd complex function on the sphere by pairing
-the section with its real unit representative.
-
-The first input is the line-bundle consequence of Alexander duality:
-degree-two integral Čech cohomology of a compact subset of R³ is
-torsion-free, and the complexification of a real line has tensor square
-trivial. The second input is the planar Borsuk–Ulam obstruction.
--/
-namespace OMA.InscribedR1H2R1H2R1
-
-/-- A real rank-one orthogonal projection over a compact subset of three-space
-has a nowhere-zero continuous section after complexification. -/
-def H1 : Prop :=
-  ∀ K : Set (EuclideanSpace ℝ (Fin 2) × ℝ), IsCompact K →
-  ∀ P : K → Fin 3 → Fin 3 → ℝ, Continuous P →
-  (∀ k, ∃ x : Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1,
-    ∀ i j, P k i j = x.val i * x.val j) →
-  ∃ s : K → Fin 3 → ℂ, Continuous s ∧ ∀ k, s k ≠ 0 ∧
-    ∀ i, ∑ j, (P k i j : ℂ) * s k j = s k i
-
-/-- An odd continuous complex function on the two-sphere has a zero. -/
-def H2 : Prop :=
-  ∀ f : Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1 → ℂ, Continuous f →
-    (∀ x y, x.val = -y.val → f x = -f y) → ∃ x, f x=0
-
-theorem main : H1 → H2 → OMA.InscribedR1H2R1.H2 := by
-  classical
-  intro hsphere hzero g hg heven
-  by_contra hn
-  let S := Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1
-  let K := Set.range g
-  let q : S → K := Set.rangeFactorization g
-  have hq : Continuous q := hg.subtype_mk _
-  have hsur : Function.Surjective q := Set.rangeFactorization_surjective
-  have hcompact : IsCompact K := isCompact_range hg
-  have hsep (x y : S) (h : g x=g y) : x=y ∨ x.val = -y.val := by
-    by_cases hxy : x=y
-    · exact Or.inl hxy
-    · exact Or.inr (by by_contra h'; exact hn ⟨x,y,h,hxy,h'⟩)
-  let rep (k : K) : S := k.property.choose
-  have hrep (k : K) : g (rep k)=k.val := k.property.choose_spec
-  let P (k : K) (i j : Fin 3) := (rep k).val i * (rep k).val j
-  have hP (x : S) (i j : Fin 3) : P (q x) i j = x.val i * x.val j := by
-    rcases hsep (rep (q x)) x (hrep _) with h|h
-    · simp [P,h]
-    · simp [P,h]
-  have hPc : Continuous P := by
-    apply (Topology.IsQuotientMap.of_surjective_continuous hsur hq).continuous_iff.mpr
-    apply continuous_pi
-    intro i
-    apply continuous_pi
-    intro j
-    change Continuous (fun x : S => P (q x) i j)
-    simp only [hP]
-    fun_prop
-  obtain ⟨s,hsc,hs⟩ := hsphere K hcompact P hPc (fun k => ⟨rep k,fun _ _ => rfl⟩)
-  let f (x : S) : ℂ := ∑ j, (x.val j : ℂ) * s (q x) j
-  have hfc : Continuous f := by unfold f; fun_prop
-  have hfodd (x y : S) (h : x.val = -y.val) : f x = -f y := by
-    have hqxy : q x=q y := Subtype.ext (heven x y h)
-    simp [f,hqxy,h,Finset.sum_neg_distrib]
-  obtain ⟨x,hx⟩ := hzero f hfc hfodd
-  apply (hs (q x)).1
-  ext i
-  change s (q x) i = 0
-  calc
-    s (q x) i = ∑ j, (P (q x) i j : ℂ)*s (q x) j := ((hs _).2 i).symm
-    _ = (x.val i : ℂ)*f x := by
-      unfold f
-      rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl
-      intro j _
-      rw [hP,Complex.ofReal_mul,mul_assoc]
-    _ = 0 := by rw [hx,mul_zero]
-
-end OMA.InscribedR1H2R1H2R1
-
-
-/- An odd complex-valued function on the two-sphere cannot be nowhere zero. -/
+end OMA.InscribedDirect
 
 namespace OMA.HemisphereLog
 open Set Metric Complex
@@ -1033,8 +537,6 @@ theorem odd_zero (f : sphere (0 : EuclideanSpace ℝ (Fin 3)) 1 → ℂ)
   linarith [Real.exp_pos (L (-ζ t) - L (ζ t)).re]
 
 end OMA.HemisphereLog
-
-/- Elementary cubical cochain proof of H1 for InscribedSquare.exists_inscribed_rectangle. -/
 
 namespace OMA.InscribedH1
 
@@ -1390,7 +892,7 @@ private lemma exists_primitive_d1 (N : ℤ) (β : G → Fin 3 → ℤ)
       have hw1 : Function.update (v + e 1) 2 (v 2 + t) = w + e 1 := by
         funext a; fin_cases a <;> simp [w, e]
       have hw2 : Function.update v 2 (v 2 + 1 + t) = w + e 2 := by
-        funext a; fin_cases a <;> simp [w, e] <;> ring
+        funext a; fin_cases a <;> (simp [w, e]; try ring)
       rw [hw0, hw1, hw2]
       have hcl := hclosed w
       simp only [d2, Fin.sum_univ_three] at hcl
@@ -1721,7 +1223,7 @@ private lemma wtAt_eq_of_mem_inter {δ : ℝ} (hδ : 0 < δ) {c₁ c₂ : G} {p 
     by_cases hv : v a = c₁ a + 1
     · simp [hv]
     · by_cases hv0 : v a = c₁ a
-      · simp [hv0, hv]
+      · simp [hv0]
       · by_cases hv2 : v a = c₁ a + 1 + 1 <;> simp [hv, hv0, hv2]
   · have hp : p a = δ * ((c₂ a : ℝ) + 1) := by
       have hc : (c₁ a : ℝ) = (c₂ a : ℝ) + 1 := by exact_mod_cast h
@@ -1734,7 +1236,7 @@ private lemma wtAt_eq_of_mem_inter {δ : ℝ} (hδ : 0 < δ) {c₁ c₂ : G} {p 
     by_cases hv : v a = c₂ a + 1
     · simp [hv]
     · by_cases hv0 : v a = c₂ a
-      · simp [hv0, hv]
+      · simp [hv0]
       · by_cases hv2 : v a = c₂ a + 1 + 1 <;> simp [hv, hv0, hv2]
 
 private lemma wtAt_eq_zero_of_not_mem_corners (δ : ℝ) (c v : G) (p : Fin 3 → ℝ)
@@ -1972,7 +1474,7 @@ private lemma overlap_combine {t1 t2 p1 p2 s1 s2 r1 r2 r0 x : ℝ}
       = Complex.exp (2 * Real.pi * Complex.I * (t2 : ℂ)) * (((s1 : ℂ) * (s2 : ℂ) * (r1 : ℂ)) * (x : ℂ)) := by ring
     _ = Complex.exp (2 * Real.pi * Complex.I * (t2 : ℂ)) * ((r2 : ℂ) * (x : ℂ)) := by rw [hrc]
 
-private theorem H1_pi (K : Set (Fin 3 → ℝ)) (hK : IsCompact K)
+theorem H1_pi (K : Set (Fin 3 → ℝ)) (hK : IsCompact K)
     (P : K → Fin 3 → Fin 3 → ℝ) (hP : Continuous P)
     (hproj : ∀ k, ∃ x : Fin 3 → ℝ, IsUnit3 x ∧ ∀ i j, P k i j = x i * x j) :
     ∃ s : K → Fin 3 → ℂ, Continuous s ∧ ∀ k, s k ≠ 0 ∧
@@ -2475,61 +1977,56 @@ private theorem H1_pi (K : Set (Fin 3 → ℝ)) (hK : IsCompact K)
       rw [hu, Complex.ofReal_one, mul_one]
       simp only [lam]; push_cast; ring
 
-theorem H1_proved :
-    ∀ K : Set (EuclideanSpace ℝ (Fin 2) × ℝ), IsCompact K →
-    ∀ P : K → Fin 3 → Fin 3 → ℝ, Continuous P →
-    (∀ k, ∃ x : Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1,
-      ∀ i j, P k i j = x.val i * x.val j) →
-    ∃ s : K → Fin 3 → ℂ, Continuous s ∧ ∀ k, s k ≠ 0 ∧
-      ∀ i, ∑ j, (P k i j : ℂ) * s k j = s k i := by
-  intro K hK P hP hproj
-  let toPi : EuclideanSpace ℝ (Fin 2) × ℝ → (Fin 3 → ℝ) := fun p => ![p.1 0, p.1 1, p.2]
-  let fromPi : (Fin 3 → ℝ) → EuclideanSpace ℝ (Fin 2) × ℝ :=
-    fun v => (WithLp.toLp 2 ![v 0, v 1], v 2)
-  have hleft : Function.LeftInverse fromPi toPi := by
-    intro ⟨u, z⟩
-    apply Prod.ext
-    · ext i; fin_cases i <;> simp [fromPi, toPi]
-    · simp [fromPi, toPi]
-  have hright : Function.RightInverse fromPi toPi := by
-    intro v
-    funext i; fin_cases i <;> simp [fromPi, toPi]
-  have htoC : Continuous toPi := by
-    refine continuous_pi fun i => ?_
-    fin_cases i
-    · exact (PiLp.continuous_apply 2 _ 0).comp continuous_fst
-    · exact (PiLp.continuous_apply 2 _ 1).comp continuous_fst
-    · exact continuous_snd
-  have hfromC : Continuous fromPi := by
-    refine Continuous.prodMk ?_ (continuous_apply 2)
-    refine (PiLp.continuous_toLp 2 _).comp (continuous_pi fun i => ?_)
-    fin_cases i <;> simp <;> exact continuous_apply _
-  let e : (EuclideanSpace ℝ (Fin 2) × ℝ) ≃ₜ (Fin 3 → ℝ) :=
-    { toFun := toPi, invFun := fromPi, left_inv := hleft, right_inv := hright,
-      continuous_toFun := htoC, continuous_invFun := hfromC }
-  let K' : Set (Fin 3 → ℝ) := e '' K
-  have hK' : IsCompact K' := hK.image e.continuous
-  let eK : K ≃ₜ K' := e.image K
-  let P' : K' → Fin 3 → Fin 3 → ℝ := fun k' => P (eK.symm k')
-  have hP' : Continuous P' := hP.comp eK.symm.continuous
-  have hproj' : ∀ k' : K', ∃ x : Fin 3 → ℝ, IsUnit3 x ∧ ∀ i j, P' k' i j = x i * x j := by
-    intro k'
-    obtain ⟨x, hx⟩ := hproj (eK.symm k')
-    refine ⟨fun i => x.val i, ?_, hx⟩
-    have hnorm : ‖x.val‖ = 1 := mem_sphere_zero_iff_norm.mp x.2
-    have hsq := EuclideanSpace.real_norm_sq_eq x.val
-    rw [hnorm, one_pow] at hsq
-    simpa [IsUnit3, dot3, sq] using hsq.symm
-  obtain ⟨s', hs'c, hs'⟩ := H1_pi K' hK' P' hP' hproj'
-  refine ⟨fun k => s' (eK k), hs'c.comp eK.continuous, fun k => ?_⟩
-  have h := hs' (eK k)
-  simpa [P', Homeomorph.symm_apply_apply] using h
 
 end OMA.InscribedH1
 
-
-theorem OMA.solution : type_of% @InscribedSquare.exists_inscribed_rectangle :=
-  OMA.InscribedR1.main OMA.P1InscribedSquareH1.sol
-    (OMA.InscribedR1H2R1.main OMA.InscribedHelpers.sol
-      (OMA.InscribedR1H2R1H2R1.main OMA.InscribedH1.H1_proved OMA.HemisphereLog.odd_zero))
-
+theorem OMA.solution : type_of% @InscribedSquare.exists_inscribed_rectangle := by
+  classical
+  intro γ hγ
+  by_contra hn
+  let S := Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1
+  let g := OMA.InscribedDirect.gMap γ
+  have hg : Continuous g := OMA.InscribedDirect.continuous_gMap γ hγ.continuous
+  let K := Set.range g
+  let q : S → K := Set.rangeFactorization g
+  have hq : Continuous q := hg.subtype_mk _
+  have hsur : Function.Surjective q := Set.rangeFactorization_surjective
+  have hcompact : IsCompact K := isCompact_range hg
+  have hsep (x y : S) (h : g x = g y) : x = y ∨ x.val = -y.val := by
+    by_cases hxy : x = y
+    · exact Or.inl hxy
+    · by_cases hneg : x.val = -y.val
+      · exact Or.inr hneg
+      · exact False.elim (hn (OMA.InscribedDirect.gMap_collision_rect γ hγ h hxy hneg))
+  let rep (k : K) : S := k.property.choose
+  have hrep (k : K) : g (rep k) = k.val := k.property.choose_spec
+  let P (k : K) (i j : Fin 3) : ℝ := (rep k).val i * (rep k).val j
+  have hP (x : S) (i j : Fin 3) : P (q x) i j = x.val i * x.val j := by
+    rcases hsep (rep (q x)) x (hrep _) with h | h <;> simp [P, h]
+  have hPc : Continuous P := by
+    refine (Topology.IsQuotientMap.of_surjective_continuous hsur hq).continuous_iff.mpr ?_
+    refine continuous_pi fun i => continuous_pi fun j => ?_
+    change Continuous (fun x : S => P (q x) i j)
+    simp only [hP]; fun_prop
+  have hproj : ∀ k : K, ∃ x : Fin 3 → ℝ, (∑ i : Fin 3, x i * x i = 1) ∧ ∀ i j, P k i j = x i * x j := fun k => by
+    refine ⟨fun i => (rep k).val i, ?_, fun _ _ => rfl⟩
+    have hnorm : ‖(rep k).val‖ = 1 := mem_sphere_zero_iff_norm.mp (rep k).2
+    have hsq := EuclideanSpace.real_norm_sq_eq (rep k).val
+    rw [hnorm, one_pow] at hsq
+    simpa [sq] using hsq.symm
+  obtain ⟨s, hsc, hs⟩ := OMA.InscribedH1.H1_pi K hcompact P hPc hproj
+  let f (x : S) : ℂ := ∑ j, ((x.val j : ℝ) : ℂ) * s (q x) j
+  have hfc : Continuous f := by unfold f; fun_prop
+  have hfodd (x y : S) (h : x.val = -y.val) : f x = -f y := by
+    have hqxy : q x = q y := Subtype.ext (OMA.InscribedDirect.gMap_even γ h)
+    simp [f, hqxy, h, Finset.sum_neg_distrib]
+  obtain ⟨x, hx⟩ := OMA.HemisphereLog.odd_zero f hfc hfodd
+  apply (hs (q x)).1
+  ext i
+  change s (q x) i = 0
+  calc s (q x) i = ∑ j, (P (q x) i j : ℂ) * s (q x) j := ((hs _).2 i).symm
+    _ = (x.val i : ℂ) * f x := by
+        unfold f; rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl fun j _ => ?_
+        rw [hP, Complex.ofReal_mul, mul_assoc]
+    _ = 0 := by rw [hx, mul_zero]
