@@ -39,20 +39,12 @@ end OMA.Helpers
 theorem OMA.solution :
     OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R1_H3_R1_H1_R1_H2_R1_H2_R2_H4_R1_H4_R3_H2_R1.H1 := by
   refine ⟨0, fun n h hiff hcls => ?_⟩
-  exfalso
-  have hn0 : n ≠ 0 := h.2.ne'
-  have hsimple : ∀ r ∈ n.primeFactors, r ≠ 2 → r ≠ 3 → n.factorization r = 1 := by
-    intro r hr hr2 hr3
+  have hn0 := h.2.ne'
+  obtain ⟨hP, E⟩ := kernel_balance_one h (Nat.mem_primeFactors.2 ⟨Nat.prime_three,
+    (dvd_pow_self 3 two_ne_zero).trans ((hiff 3).2 rfl).2.2, hn0⟩) (by norm_num) fun r hr hr2 hr3 => by
     have hrp := Nat.prime_of_mem_primeFactors hr
-    have hpos := hrp.factorization_pos_of_dvd hn0 (Nat.dvd_of_mem_primeFactors hr)
-    have : ¬ 2 ≤ n.factorization r := fun he' =>
-      hr3 ((hiff r).mp ⟨hrp, hr2, (hrp.pow_dvd_iff_le_factorization hn0).mpr he'⟩)
-    omega
-  have h3n : 3 ∣ n := (dvd_pow_self 3 (by norm_num : 2 ≠ 0)).trans ((hiff 3).mpr rfl).2.2
-  have h3pf : 3 ∈ n.primeFactors := Nat.mem_primeFactors.mpr ⟨Nat.prime_three, h3n, hn0⟩
-  have ha : n.factorization 2 = padicValNat 2 n := Nat.factorization_def n Nat.prime_two
-  obtain ⟨hP, E⟩ := kernel_balance_one h h3pf (by norm_num) hsimple
-  have hD : n.factorization 2 % (2 * 3896) = 3896 := by
-    rw [ha]
-    exact hcls
-  exact OMA.Helpers.k_d3896 hP E (two_pow_add_one_dvd_of_odd_mul (d := 3896) hD)
+    have := hrp.factorization_pos_of_dvd hn0 (Nat.dvd_of_mem_primeFactors hr)
+    by_contra
+    exact hr3 ((hiff r).1 ⟨hrp, hr2, (hrp.pow_dvd_iff_le_factorization hn0).2 (by omega)⟩)
+  exact (OMA.Helpers.k_d3896 hP E (two_pow_add_one_dvd_of_odd_mul (d := 3896)
+    (by rwa [Nat.factorization_def n Nat.prime_two]))).elim

@@ -5,18 +5,15 @@ import OMAReductions.R_Erdos1052_erdos_1052_R3_H2_R2_H2_R3_H3_R1_H2_R2
 
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R3_H2_R2_H2_R3_H3_R1_H2_R2.H1 := by
   intro n hn
-  have hf := OMA.R_Erdos1052_erdos_1052_R3_H2_R2.ucnt1052_formula n hn
-  have hn0 : n ≠ 0 := hn.2.ne'
-  have key : (∏ p ∈ n.primeFactors, (1 + p ^ n.factorization p)).factorization 2 =
-      n.factorization 2 + 1 := by
-    rw [hf, Nat.factorization_mul (by norm_num) hn0, Finsupp.add_apply,
-      Nat.prime_two.factorization_self]
-    ring
-  rw [Nat.factorization_prod (fun _ _ => by positivity), Finsupp.finsetSum_apply] at key
+  have key := DFunLike.congr_fun (congrArg Nat.factorization
+    (OMA.R_Erdos1052_erdos_1052_R3_H2_R2.ucnt1052_formula n hn)) 2
+  rw [Nat.factorization_prod fun _ _ => by positivity, Finsupp.finsetSum_apply,
+    Nat.factorization_mul two_ne_zero hn.2.ne', Finsupp.add_apply,
+    Nat.prime_two.factorization_self] at key
   by_cases h2 : 2 ∈ n.primeFactors
-  · rw [← Finset.add_sum_erase _ _ h2] at key
-    have hpos : 0 < n.factorization 2 :=
-      Nat.prime_two.factorization_pos_of_dvd hn0 (Nat.dvd_of_mem_primeFactors h2)
-    have h0 : (1 + 2 ^ n.factorization 2).factorization 2 = 0 := by grind [Nat.factorization_eq_zero_of_not_dvd]
+  · rw [← Finset.add_sum_erase _ _ h2, Nat.factorization_eq_zero_of_not_dvd
+      (Nat.even_pow.2 ⟨even_two, (Nat.prime_two.factorization_pos_of_dvd hn.2.ne'
+        (Nat.dvd_of_mem_primeFactors h2)).ne'⟩).one_add.not_two_dvd_nat] at key
     omega
-  · aesop
+  · rw [Finset.erase_eq_self.2 h2]
+    omega
