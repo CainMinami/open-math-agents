@@ -1,210 +1,25 @@
 import OMAReductions.R_oeis_a290342_R1
 import Mathlib
 
-/-!
-The registered finite range of A290342 extends from 3 through 200.
-Supply the three witnesses from the w01 finite-range calculation in each
-case. The kernel checks both positivity conditions and the original identity.
--/
+def fo (f : ℕ → Bool) : ℕ → Bool
+  | 0 => f 0
+  | k + 1 => f k.succ
 
-theorem OMA.solution : OMA.R_oeis_a290342_R1.H1 := by
-  intro n hn hpos
-  interval_cases n
-  · exact ⟨0, 1, 1, by decide +kernel⟩
-  · exact ⟨1, 1, 1, by decide +kernel⟩
-  · exact ⟨0, 1, 2, by decide +kernel⟩
-  · exact ⟨1, 1, 2, by decide +kernel⟩
-  · exact ⟨2, 1, 1, by decide +kernel⟩
-  · exact ⟨0, 1, 3, by decide +kernel⟩
-  · exact ⟨0, 2, 1, by decide +kernel⟩
-  · exact ⟨1, 2, 1, by decide +kernel⟩
-  · exact ⟨0, 2, 2, by decide +kernel⟩
-  · exact ⟨0, 1, 4, by decide +kernel⟩
-  · exact ⟨1, 1, 4, by decide +kernel⟩
-  · exact ⟨0, 2, 3, by decide +kernel⟩
-  · exact ⟨1, 2, 3, by decide +kernel⟩
-  · exact ⟨2, 1, 4, by decide +kernel⟩
-  · exact ⟨0, 1, 5, by decide +kernel⟩
-  · exact ⟨0, 2, 4, by decide +kernel⟩
-  · exact ⟨0, 3, 1, by decide +kernel⟩
-  · exact ⟨1, 3, 1, by decide +kernel⟩
-  · exact ⟨0, 3, 2, by decide +kernel⟩
-  · exact ⟨1, 3, 2, by decide +kernel⟩
-  · exact ⟨0, 1, 6, by decide +kernel⟩
-  · exact ⟨0, 3, 3, by decide +kernel⟩
-  · exact ⟨1, 3, 3, by decide +kernel⟩
-  · exact ⟨3, 1, 5, by decide +kernel⟩
-  · exact ⟨2, 1, 6, by decide +kernel⟩
-  · exact ⟨0, 3, 4, by decide +kernel⟩
-  · exact ⟨0, 2, 6, by decide +kernel⟩
-  · exact ⟨0, 1, 7, by decide +kernel⟩
-  · exact ⟨1, 1, 7, by decide +kernel⟩
-  · exact ⟨2, 3, 4, by decide +kernel⟩
-  · exact ⟨0, 3, 5, by decide +kernel⟩
-  · exact ⟨1, 3, 5, by decide +kernel⟩
-  · exact ⟨0, 4, 2, by decide +kernel⟩
-  · exact ⟨0, 2, 7, by decide +kernel⟩
-  · exact ⟨1, 2, 7, by decide +kernel⟩
-  · exact ⟨0, 1, 8, by decide +kernel⟩
-  · exact ⟨0, 3, 6, by decide +kernel⟩
-  · exact ⟨1, 3, 6, by decide +kernel⟩
-  · exact ⟨6, 1, 2, by decide +kernel⟩
-  · exact ⟨0, 4, 4, by decide +kernel⟩
-  · exact ⟨1, 4, 4, by decide +kernel⟩
-  · exact ⟨0, 2, 8, by decide +kernel⟩
-  · exact ⟨1, 2, 8, by decide +kernel⟩
-  · exact ⟨0, 3, 7, by decide +kernel⟩
-  · exact ⟨0, 1, 9, by decide +kernel⟩
-  · exact ⟨1, 1, 9, by decide +kernel⟩
-  · exact ⟨4, 3, 5, by decide +kernel⟩
-  · exact ⟨2, 3, 7, by decide +kernel⟩
-  · exact ⟨0, 5, 1, by decide +kernel⟩
-  · exact ⟨1, 5, 1, by decide +kernel⟩
-  · exact ⟨0, 2, 9, by decide +kernel⟩
-  · exact ⟨0, 3, 8, by decide +kernel⟩
-  · exact ⟨1, 3, 8, by decide +kernel⟩
-  · exact ⟨0, 5, 3, by decide +kernel⟩
-  · exact ⟨0, 1, 10, by decide +kernel⟩
-  · exact ⟨1, 1, 10, by decide +kernel⟩
-  · exact ⟨6, 1, 6, by decide +kernel⟩
-  · exact ⟨0, 4, 7, by decide +kernel⟩
-  · exact ⟨1, 4, 7, by decide +kernel⟩
-  · exact ⟨3, 2, 9, by decide +kernel⟩
-  · exact ⟨0, 2, 10, by decide +kernel⟩
-  · exact ⟨1, 2, 10, by decide +kernel⟩
-  · exact ⟨0, 5, 5, by decide +kernel⟩
-  · exact ⟨1, 5, 5, by decide +kernel⟩
-  · exact ⟨2, 2, 10, by decide +kernel⟩
-  · exact ⟨0, 1, 11, by decide +kernel⟩
-  · exact ⟨1, 1, 11, by decide +kernel⟩
-  · exact ⟨4, 3, 8, by decide +kernel⟩
-  · exact ⟨0, 5, 6, by decide +kernel⟩
-  · exact ⟨1, 5, 6, by decide +kernel⟩
-  · exact ⟨0, 3, 10, by decide +kernel⟩
-  · exact ⟨0, 2, 11, by decide +kernel⟩
-  · exact ⟨0, 6, 2, by decide +kernel⟩
-  · exact ⟨1, 6, 2, by decide +kernel⟩
-  · exact ⟨0, 4, 9, by decide +kernel⟩
-  · exact ⟨0, 5, 7, by decide +kernel⟩
-  · exact ⟨1, 5, 7, by decide +kernel⟩
-  · exact ⟨0, 1, 12, by decide +kernel⟩
-  · exact ⟨1, 1, 12, by decide +kernel⟩
-  · exact ⟨0, 6, 4, by decide +kernel⟩
-  · exact ⟨1, 6, 4, by decide +kernel⟩
-  · exact ⟨0, 3, 11, by decide +kernel⟩
-  · exact ⟨1, 3, 11, by decide +kernel⟩
-  · exact ⟨0, 2, 12, by decide +kernel⟩
-  · exact ⟨0, 4, 10, by decide +kernel⟩
-  · exact ⟨1, 4, 10, by decide +kernel⟩
-  · exact ⟨3, 1, 12, by decide +kernel⟩
-  · exact ⟨2, 2, 12, by decide +kernel⟩
-  · exact ⟨2, 4, 10, by decide +kernel⟩
-  · exact ⟨6, 5, 3, by decide +kernel⟩
-  · exact ⟨0, 1, 13, by decide +kernel⟩
-  · exact ⟨1, 1, 13, by decide +kernel⟩
-  · exact ⟨0, 5, 9, by decide +kernel⟩
-  · exact ⟨0, 3, 12, by decide +kernel⟩
-  · exact ⟨1, 3, 12, by decide +kernel⟩
-  · exact ⟨0, 4, 11, by decide +kernel⟩
-  · exact ⟨0, 2, 13, by decide +kernel⟩
-  · exact ⟨0, 6, 7, by decide +kernel⟩
-  · exact ⟨0, 7, 2, by decide +kernel⟩
-  · exact ⟨1, 7, 2, by decide +kernel⟩
-  · exact ⟨2, 2, 13, by decide +kernel⟩
-  · exact ⟨0, 7, 3, by decide +kernel⟩
-  · exact ⟨0, 5, 10, by decide +kernel⟩
-  · exact ⟨1, 5, 10, by decide +kernel⟩
-  · exact ⟨0, 1, 14, by decide +kernel⟩
-  · exact ⟨0, 6, 8, by decide +kernel⟩
-  · exact ⟨0, 3, 13, by decide +kernel⟩
-  · exact ⟨0, 4, 12, by decide +kernel⟩
-  · exact ⟨1, 4, 12, by decide +kernel⟩
-  · exact ⟨2, 6, 8, by decide +kernel⟩
-  · exact ⟨0, 2, 14, by decide +kernel⟩
-  · exact ⟨1, 2, 14, by decide +kernel⟩
-  · exact ⟨4, 2, 13, by decide +kernel⟩
-  · exact ⟨0, 5, 11, by decide +kernel⟩
-  · exact ⟨0, 6, 9, by decide +kernel⟩
-  · exact ⟨1, 6, 9, by decide +kernel⟩
-  · exact ⟨0, 7, 6, by decide +kernel⟩
-  · exact ⟨1, 7, 6, by decide +kernel⟩
-  · exact ⟨2, 6, 9, by decide +kernel⟩
-  · exact ⟨0, 1, 15, by decide +kernel⟩
-  · exact ⟨0, 3, 14, by decide +kernel⟩
-  · exact ⟨1, 3, 14, by decide +kernel⟩
-  · exact ⟨3, 5, 11, by decide +kernel⟩
-  · exact ⟨0, 7, 7, by decide +kernel⟩
-  · exact ⟨0, 6, 10, by decide +kernel⟩
-  · exact ⟨0, 2, 15, by decide +kernel⟩
-  · exact ⟨0, 8, 1, by decide +kernel⟩
-  · exact ⟨1, 8, 1, by decide +kernel⟩
-  · exact ⟨0, 8, 2, by decide +kernel⟩
-  · exact ⟨1, 8, 2, by decide +kernel⟩
-  · exact ⟨2, 8, 1, by decide +kernel⟩
-  · exact ⟨0, 7, 8, by decide +kernel⟩
-  · exact ⟨1, 7, 8, by decide +kernel⟩
-  · exact ⟨3, 6, 10, by decide +kernel⟩
-  · exact ⟨0, 4, 14, by decide +kernel⟩
-  · exact ⟨0, 1, 16, by decide +kernel⟩
-  · exact ⟨1, 1, 16, by decide +kernel⟩
-  · exact ⟨3, 8, 2, by decide +kernel⟩
-  · exact ⟨0, 5, 13, by decide +kernel⟩
-  · exact ⟨1, 5, 13, by decide +kernel⟩
-  · exact ⟨0, 7, 9, by decide +kernel⟩
-  · exact ⟨0, 2, 16, by decide +kernel⟩
-  · exact ⟨1, 2, 16, by decide +kernel⟩
-  · exact ⟨3, 4, 14, by decide +kernel⟩
-  · exact ⟨2, 7, 9, by decide +kernel⟩
-  · exact ⟨2, 2, 16, by decide +kernel⟩
-  · exact ⟨0, 8, 6, by decide +kernel⟩
-  · exact ⟨0, 6, 12, by decide +kernel⟩
-  · exact ⟨1, 6, 12, by decide +kernel⟩
-  · exact ⟨0, 4, 15, by decide +kernel⟩
-  · exact ⟨0, 7, 10, by decide +kernel⟩
-  · exact ⟨0, 3, 16, by decide +kernel⟩
-  · exact ⟨0, 1, 17, by decide +kernel⟩
-  · exact ⟨0, 8, 7, by decide +kernel⟩
-  · exact ⟨1, 8, 7, by decide +kernel⟩
-  · exact ⟨2, 3, 16, by decide +kernel⟩
-  · exact ⟨2, 1, 17, by decide +kernel⟩
-  · exact ⟨2, 8, 7, by decide +kernel⟩
-  · exact ⟨0, 2, 17, by decide +kernel⟩
-  · exact ⟨1, 2, 17, by decide +kernel⟩
-  · exact ⟨0, 6, 13, by decide +kernel⟩
-  · exact ⟨0, 7, 11, by decide +kernel⟩
-  · exact ⟨0, 9, 2, by decide +kernel⟩
-  · exact ⟨1, 9, 2, by decide +kernel⟩
-  · exact ⟨2, 6, 13, by decide +kernel⟩
-  · exact ⟨0, 4, 16, by decide +kernel⟩
-  · exact ⟨1, 4, 16, by decide +kernel⟩
-  · exact ⟨0, 5, 15, by decide +kernel⟩
-  · exact ⟨0, 3, 17, by decide +kernel⟩
-  · exact ⟨0, 9, 4, by decide +kernel⟩
-  · exact ⟨0, 1, 18, by decide +kernel⟩
-  · exact ⟨1, 1, 18, by decide +kernel⟩
-  · exact ⟨2, 3, 17, by decide +kernel⟩
-  · exact ⟨0, 7, 12, by decide +kernel⟩
-  · exact ⟨0, 6, 14, by decide +kernel⟩
-  · exact ⟨1, 6, 14, by decide +kernel⟩
-  · exact ⟨0, 2, 18, by decide +kernel⟩
-  · exact ⟨1, 2, 18, by decide +kernel⟩
-  · exact ⟨2, 6, 14, by decide +kernel⟩
-  · exact ⟨3, 1, 18, by decide +kernel⟩
-  · exact ⟨0, 8, 10, by decide +kernel⟩
-  · exact ⟨1, 8, 10, by decide +kernel⟩
-  · exact ⟨0, 4, 17, by decide +kernel⟩
-  · exact ⟨0, 5, 16, by decide +kernel⟩
-  · exact ⟨1, 5, 16, by decide +kernel⟩
-  · exact ⟨3, 2, 18, by decide +kernel⟩
-  · exact ⟨0, 3, 18, by decide +kernel⟩
-  · exact ⟨0, 9, 7, by decide +kernel⟩
-  · exact ⟨1, 9, 7, by decide +kernel⟩
-  · exact ⟨0, 1, 19, by decide +kernel⟩
-  · exact ⟨1, 1, 19, by decide +kernel⟩
-  · exact ⟨0, 8, 11, by decide +kernel⟩
-  · exact ⟨1, 8, 11, by decide +kernel⟩
-  · exact ⟨2, 1, 19, by decide +kernel⟩
-  · exact ⟨5, 9, 4, by decide +kernel⟩
-  · exact ⟨0, 2, 19, by decide +kernel⟩
-  · exact ⟨1, 2, 19, by decide +kernel⟩
-  · exact ⟨6, 7, 11, by decide +kernel⟩
+theorem fo_t (f : ℕ → Bool) (x : ℕ) : fo f x = f x := by cases x <;> rfl
+
+def s1 (n r : ℕ) : ℕ := (r + n / r) / 2
+
+def sr (n : ℕ) : ℕ := s1 n (s1 n (s1 n (s1 n (s1 n (s1 n (s1 n 15))))))
+
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : OMA.R_oeis_a290342_R1.H1 := fun n g1 g2 => by
+  have T : ∀ b < 1, (List.range' (3 + 198 * b) 198).all (fo fun n =>
+      (List.range 19).any fun i => Nat.ble (2 * (1 + i) ^ 2) n && (List.range 19).any fun j => Nat.ble (2 * (1 + i) ^ 2 + (1 + j) * (1 + j + 1) / 2) n && Nat.beq ((sr (n - (2 * (1 + i) ^ 2 + (1 + j) * (1 + j + 1) / 2))) ^ 2 + 2 * (1 + i) ^ 2 + (1 + j) * (1 + j + 1) / 2) n) = true := by
+    intro b hb
+    interval_cases b
+    decide +kernel
+  have T := List.all_eq_true.1 (T ((n - 3) / 198) (by omega)) n
+    (List.mem_range'_1.2 ⟨by omega, by omega⟩)
+  simp only [fo_t, List.any_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.beq_eq, List.mem_range] at T
+  obtain ⟨i, -, ⟨-, ⟨j, -, ⟨-, c3⟩⟩⟩⟩ := T
+  exact ⟨sr (n - (2 * (1 + i) ^ 2 + (1 + j) * (1 + j + 1) / 2)), 1 + i, 1 + j, by omega, by omega, c3⟩

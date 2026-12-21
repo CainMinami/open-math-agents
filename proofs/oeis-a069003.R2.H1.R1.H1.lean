@@ -1,316 +1,43 @@
 import OMAReductions.R_oeis_a069003_R2_H1_R1
 
-namespace OMA.Sol_oeis_a069003_R2_H1_R1_H1
+def t (F B : ℕ) : ℕ → Bool
+  | 0 => false
+  | k + 1 => Nat.blt 0 k && Nat.blt k.succ ((B + 1) ^ 2) &&
+    Nat.beq (Nat.gcd k.succ (bif Nat.blt k B then k.factorial else F)) 1
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C701 : ∀ n : ℕ, 701 ≤ n → n ≤ 1000 → ∃ d : ℕ, Nat.Prime (n ^ 2 + d ^ 2) := by
-  intro n h1 h2
-  interval_cases n
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨25, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨20, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨25, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨15, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨16, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨22, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨26, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨15, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨38, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨26, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨20, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨9, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨19, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨25, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨19, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨25, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨20, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨26, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨44, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨19, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨17, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨21, by norm_num⟩
-  · exact ⟨16, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨9, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨24, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨9, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨41, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨20, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨25, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨37, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨16, by norm_num⟩
-  · exact ⟨9, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨27, by norm_num⟩
-  · exact ⟨14, by norm_num⟩
-  · exact ⟨23, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨20, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨16, by norm_num⟩
-  · exact ⟨41, by norm_num⟩
-  · exact ⟨12, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨23, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨17, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨14, by norm_num⟩
-  · exact ⟨15, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨29, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨15, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨14, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨14, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨32, by norm_num⟩
-  · exact ⟨21, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨23, by norm_num⟩
-  · exact ⟨14, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨44, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨18, by norm_num⟩
-  · exact ⟨29, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨25, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨40, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨12, by norm_num⟩
-  · exact ⟨15, by norm_num⟩
-  · exact ⟨14, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨12, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨20, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨15, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨24, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨8, by norm_num⟩
-  · exact ⟨9, by norm_num⟩
-  · exact ⟨18, by norm_num⟩
-  · exact ⟨25, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨3, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨11, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨1, by norm_num⟩
-  · exact ⟨10, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨6, by norm_num⟩
-  · exact ⟨7, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨17, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨5, by norm_num⟩
-  · exact ⟨12, by norm_num⟩
-  · exact ⟨29, by norm_num⟩
-  · exact ⟨2, by norm_num⟩
-  · exact ⟨13, by norm_num⟩
-  · exact ⟨4, by norm_num⟩
-  · exact ⟨9, by norm_num⟩
+theorem tp (B m : ℕ) (h : t B.factorial B m = true) : m.Prime := by
+  cases m with
+  | zero => exact absurd h (by simp [t])
+  | succ k =>
+    simp only [t, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.succ_eq_add_one] at h
+    obtain ⟨⟨h1, h2⟩, g⟩ := h
+    have := Nat.sqrt_lt'.2 h2
+    have := Nat.sqrt_lt_self (show 1 < k + 1 by omega)
+    refine Nat.prime_def_le_sqrt.2 ⟨by omega, fun d d2 hd hdv => ?_⟩
+    have e : ∃ j, d ≤ j ∧ Nat.gcd (k + 1) j.factorial = 1 := by
+      cases q : Nat.blt k B <;> rw [q] at g
+      · exact ⟨B, by omega, g⟩
+      · exact ⟨k, by omega, g⟩
+    obtain ⟨j, hj, g⟩ := e
+    have := Nat.dvd_gcd hdv (Nat.dvd_factorial (by omega) hj)
+    rw [g, Nat.dvd_one] at this
+    omega
 
-end OMA.Sol_oeis_a069003_R2_H1_R1_H1
+def fo (f : ℕ → Bool) : ℕ → Bool
+  | 0 => f 0
+  | k + 1 => f k.succ
 
-open OMA.Sol_oeis_a069003_R2_H1_R1_H1 in
-theorem OMA.solution : OMA.R_oeis_a069003_R2_H1_R1.H1 := by
-  intro n h1 h2
-  exact C701 n (by omega) h2
+theorem fo_t (f : ℕ → Bool) (x : ℕ) : fo f x = f x := by cases x <;> rfl
+
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : OMA.R_oeis_a069003_R2_H1_R1.H1 := fun n g1 g2 => by
+  have T : ∀ b < 1, fo (fun F => (List.range' (701 + 300 * b) 300).all (fo fun n =>
+      (List.range 45).any fun d => t F 1001 (n ^ 2 + d ^ 2))) (Nat.factorial 1001) = true := by
+    intro b hb
+    interval_cases b
+    decide +kernel
+  have T := List.all_eq_true.1 ((fo_t _ _).symm.trans (T ((n - 701) / 300) (by omega))) n
+    (List.mem_range'_1.2 ⟨by omega, by omega⟩)
+  simp only [fo_t, List.any_eq_true, List.mem_range] at T
+  obtain ⟨d, -, c1⟩ := T
+  exact ⟨d, tp _ _ c1⟩

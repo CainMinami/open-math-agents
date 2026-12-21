@@ -2,406 +2,49 @@ import OMAReductions.R_oeis_a242425_R1
 -- Step oeis-a242425.R1.H1: hypothesis H1 of reduction oeis-a242425.R1
 -- Credit: @muhuuh
 
-/-!
-A finite check: for each prime `5 < p ≤ 400` explicit `0 < k` with `k ^ 2 < p` and prime
-`q < p` with `k ^ 2 * q ≡ 1 [MOD p]`; the other values are not prime.
--/
+def t (F B : ℕ) : ℕ → Bool
+  | 0 => false
+  | k + 1 => Nat.blt 0 k && Nat.blt k.succ ((B + 1) ^ 2) &&
+    Nat.beq (Nat.gcd k.succ (bif Nat.blt k B then k.factorial else F)) 1
 
-theorem OMA.solution : OMA.R_oeis_a242425_R1.H1 := by
-  intro p hp hprime h5
-  interval_cases p
-  · norm_num at hprime
-  · exact ⟨2, 2, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 3, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨3, 3, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 13, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨2, 5, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨4, 13, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 13, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨3, 7, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨4, 7, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 31, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨2, 11, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨4, 3, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨5, 17, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨6, 41, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨7, 5, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 17, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨6, 2, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨6, 71, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨4, 5, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 37, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 67, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 73, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨4, 19, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨3, 23, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨6, 3, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨3, 97, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨8, 83, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 113, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨4, 41, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 103, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨3, 31, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨6, 29, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨7, 37, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨10, 11, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 41, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨8, 107, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨6, 149, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨5, 43, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨5, 29, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨5, 107, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨3, 43, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨4, 37, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨10, 2, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 53, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨6, 31, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 101, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨4, 43, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨10, 7, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨15, 17, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨2, 181, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨5, 241, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 193, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨8, 37, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨7, 11, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨3, 241, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨8, 13, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 211, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨2, 71, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨5, 211, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨12, 113, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨8, 277, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨4, 137, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨9, 227, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨2, 83, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨6, 103, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨6, 241, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · exact ⟨6, 223, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 157, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨13, 17, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨4, 23, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 83, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 337, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨9, 331, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 173, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
-  · exact ⟨3, 353, by norm_num, by norm_num, by norm_num, by norm_num, by decide⟩
-  · norm_num at hprime
-  · norm_num at hprime
-  · norm_num at hprime
+theorem tp (B m : ℕ) (h : t B.factorial B m = true) : m.Prime := by
+  cases m with
+  | zero => exact absurd h (by simp [t])
+  | succ k =>
+    simp only [t, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.succ_eq_add_one] at h
+    obtain ⟨⟨h1, h2⟩, g⟩ := h
+    have := Nat.sqrt_lt'.2 h2
+    have := Nat.sqrt_lt_self (show 1 < k + 1 by omega)
+    refine Nat.prime_def_le_sqrt.2 ⟨by omega, fun d d2 hd hdv => ?_⟩
+    have e : ∃ j, d ≤ j ∧ Nat.gcd (k + 1) j.factorial = 1 := by
+      cases q : Nat.blt k B <;> rw [q] at g
+      · exact ⟨B, by omega, g⟩
+      · exact ⟨k, by omega, g⟩
+    obtain ⟨j, hj, g⟩ := e
+    have := Nat.dvd_gcd hdv (Nat.dvd_factorial (by omega) hj)
+    rw [g, Nat.dvd_one] at this
+    omega
+
+def fo (f : ℕ → Bool) : ℕ → Bool
+  | 0 => f 0
+  | k + 1 => f k.succ
+
+theorem fo_t (f : ℕ → Bool) (x : ℕ) : fo f x = f x := by cases x <;> rfl
+
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : OMA.R_oeis_a242425_R1.H1 := fun p g1 g2 g3 => by
+  have := g2.two_le
+  have T : ∀ b < 1, fo (fun F => (List.range' (6 + 395 * b) 395).all (fo fun p =>
+      Nat.blt 1 (Nat.gcd p (min (p - 1) 23).factorial) ||
+        (List.range 354).any fun i => Nat.blt ((0 + 1 + i) ^ 2) p && (List.range 354).any fun q => Nat.blt q p && Nat.beq (((0 + 1 + i) ^ 2 * q) % p) (1 % p) && t F 23 q)) (Nat.factorial 23) = true := by
+    intro b hb
+    interval_cases b
+    decide +kernel
+  have T := List.all_eq_true.1 ((fo_t _ _).symm.trans (T ((p - 6) / 395) (by omega))) p
+    (List.mem_range'_1.2 ⟨by omega, by omega⟩)
+  simp only [fo_t, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, List.mem_range] at T
+  rcases T with T | ⟨i, -, c2, q, -, ⟨⟨c4, c5⟩, c3⟩⟩
+  · exact (lt_irrefl _ (T.trans_eq (g2.coprime_iff_not_dvd.2 fun h => by
+      have := g2.dvd_factorial.1 h
+      omega))).elim
+  · exact ⟨0 + 1 + i, q, by omega, c2, tp _ _ c3, c4, c5⟩
