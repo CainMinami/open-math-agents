@@ -2375,28 +2375,49 @@ theorem witness :
   · intro a d hd ha h
     exact h15 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
 
+def Fixed (f : ℕ → Bool) : Prop :=
+  f 104 = true ∧ f 113 = true ∧ f 100 = false ∧ f 106 = false ∧
+  f 108 = false ∧ f 109 = false ∧ f 110 = false ∧ f 111 = false ∧
+  f 112 = false ∧ f 118 = false ∧ f 124 = false ∧ f 130 = false
+
+def Avoids (n : ℕ) (f : ℕ → Bool) : Prop :=
+  (∀ a d : ℕ, 0 < d → a + 2*d < n → ¬ ∀ t ≤ 2, f (a+t*d) = true) ∧
+  (∀ a d : ℕ, 0 < d → a + 14*d < n → ¬ ∀ t ≤ 14, f (a+t*d) = false)
+
+/-- The fixed colors apply to the whole coloring. Avoidance is required
+only on the first n positions, so the same witness works for every n ≤ 215. -/
+theorem exists_iff (n : ℕ) : (∃ f, Fixed f ∧ Avoids n f) ↔ n ≤ 215 := by
+  constructor
+  · rintro ⟨f, ⟨h104,h113,h100,h106,h108,h109,h110,h111,h112,h118,h124,h130⟩, hr,hb⟩
+    by_contra hn
+    obtain ⟨b,a,d,hd,hlt,hall⟩ :=
+      OMA.APr19d.forced f h108 h113 h100 h106 h104 h130 h118 h124 h109 h110 h111 h112
+    cases b with
+    | true =>
+      simp only [↓reduceIte] at hlt hall
+      exact hr a d hd (by omega) (fun t ht => hall ⟨t, by omega⟩ (by dsimp; omega))
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte] at hlt hall
+      exact hb a d hd (by omega) (fun t ht => hall ⟨t, by omega⟩ (by dsimp; omega))
+  · intro hn
+    obtain ⟨h108,h113,h100,h106,h104,h130,h118,h124,h109,h110,h111,h112,hr,hb⟩ := witness
+    exact ⟨c, ⟨h104,h113,h100,h106,h108,h109,h110,h111,h112,h118,h124,h130⟩,
+      fun a d hd ha => hr a d hd (lt_of_lt_of_le ha hn),
+      fun a d hd ha => hb a d hd (lt_of_lt_of_le ha hn)⟩
+
 end Tightr19d
 
 theorem OMA.solution : OMA.R_Green14_W_3_15_R1_H2_R1_H4_R1_H2_R1_H1_R1_H3_R1.H4 := by
   intro r h108 h113 gap h100 h106 h104 h130 h118 h124 noRed noBlue
-  -- These colors already force a forbidden progression before the endpoint.
-  -- Restrict the result to the finite indexing used by this reduction.
-  let c := fun i : ℕ => r (Fin.ofNat 217 i)
-  have h109 : c 109 = false := gap 109 (by decide) (by decide)
-  have h110 : c 110 = false := gap 110 (by decide) (by decide)
-  have h111 : c 111 = false := gap 111 (by decide) (by decide)
-  have h112 : c 112 = false := gap 112 (by decide) (by decide)
-  obtain ⟨b,a,d,hd,hlt,hall⟩ :=
-    OMA.APr19d.forced c h108 h113 h100 h106 h104 h130 h118 h124 h109 h110 h111 h112
   exfalso
-  cases b with
-  | true =>
-    simp only [↓reduceIte] at hlt hall
-    apply noRed ⟨a, by omega⟩ ⟨d, by omega⟩ hd (by dsimp; omega)
-    intro t
-    exact hall ⟨t.val, by omega⟩ (by dsimp; omega)
-  | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte] at hlt hall
-    apply noBlue ⟨a, by omega⟩ ⟨d, by omega⟩ hd (by dsimp; omega)
-    intro t
-    exact hall t (by omega)
+  apply (by decide : ¬ 217 ≤ 215)
+  apply (Tightr19d.exists_iff 217).mp
+  refine ⟨fun i => r (Fin.ofNat 217 i), ?_, ?_, ?_⟩
+  · exact ⟨h104,h113,h100,h106,h108,
+      gap 109 (by decide) (by decide), gap 110 (by decide) (by decide),
+      gap 111 (by decide) (by decide), gap 112 (by decide) (by decide),
+      h118,h124,h130⟩
+  · intro a d hd ha h
+    exact noRed ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+  · intro a d hd ha h
+    exact noBlue ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
