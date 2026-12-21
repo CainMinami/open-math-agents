@@ -1,81 +1,54 @@
 import OMAReductions.R_oeis_a079629_R1
 import Mathlib
 
-/-! Finite half: for each twin prime pair `(p, p + 2)` with `p ≤ 300` a twin pair `(r, r + 2)` with
-`p^2 < r` and `r + 2 < (p+2)^2` is listed; the table is checked by `decide +kernel` with a
-trial-division test proved equal to `Nat.Prime`. -/
+def t (F B : ℕ) : ℕ → Bool
+  | 0 => false
+  | k + 1 => Nat.blt 0 k && Nat.blt k.succ ((B + 1) ^ 2) &&
+    Nat.beq (Nat.gcd k.succ (bif Nat.blt k B then k.factorial else F)) 1
 
-namespace A079629R1H1
-
-def go (n : ℕ) : ℕ → ℕ → Bool
-  | _, 0 => true
-  | d, f+1 => if n < d*d then true else if n % d = 0 then false else go n (d+1) f
-
-lemma go_spec (n : ℕ) : ∀ f d, 1 ≤ d → n < (d+f)*(d+f) →
-    (go n d f = true ↔ ∀ m, d ≤ m → m*m ≤ n → ¬ m ∣ n) := by
-  intro f
-  induction f with
-  | zero =>
-    intro d hd h
-    simp only [Nat.add_zero] at h
-    simp only [go, true_iff]
-    intro m hm hmm
-    have : d*d ≤ m*m := Nat.mul_le_mul hm hm
+theorem tp (B m : ℕ) (h : t B.factorial B m = true) : m.Prime := by
+  cases m with
+  | zero => exact absurd h (by simp [t])
+  | succ k =>
+    simp only [t, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.succ_eq_add_one] at h
+    obtain ⟨⟨h1, h2⟩, g⟩ := h
+    have := Nat.sqrt_lt'.2 h2
+    have := Nat.sqrt_lt_self (show 1 < k + 1 by omega)
+    refine Nat.prime_def_le_sqrt.2 ⟨by omega, fun d d2 hd hdv => ?_⟩
+    have e : ∃ j, d ≤ j ∧ Nat.gcd (k + 1) j.factorial = 1 := by
+      cases q : Nat.blt k B <;> rw [q] at g
+      · exact ⟨B, by omega, g⟩
+      · exact ⟨k, by omega, g⟩
+    obtain ⟨j, hj, g⟩ := e
+    have := Nat.dvd_gcd hdv (Nat.dvd_factorial (by omega) hj)
+    rw [g, Nat.dvd_one] at this
     omega
-  | succ f ih =>
-    intro d hd h
-    simp only [go]
-    by_cases h1 : n < d*d
-    · simp only [h1, if_true, true_iff]
-      intro m hm hmm
-      have : d*d ≤ m*m := Nat.mul_le_mul hm hm
-      omega
-    · simp only [h1, if_false]
-      by_cases h2 : n % d = 0
-      · simp only [h2, if_true]
-        simp only [Bool.false_eq_true, false_iff, not_forall, not_not]
-        exact ⟨d, le_rfl, by omega, Nat.dvd_of_mod_eq_zero h2⟩
-      · simp only [h2, if_false]
-        rw [ih (d+1) (by omega) (by rw [show d+1+f = d+(f+1) by omega]; exact h)]
-        constructor
-        · intro H m hm hmm
-          rcases Nat.eq_or_lt_of_le hm with e | e
-          · subst e; intro hd'; exact h2 (Nat.mod_eq_zero_of_dvd hd')
-          · exact H m e hmm
-        · intro H m hm hmm
-          exact H m (by omega) hmm
 
-def ptest (n : ℕ) : Bool := 2 ≤ n && go n 2 n
+def fo (f : ℕ → Bool) : ℕ → Bool
+  | 0 => f 0
+  | k + 1 => f k.succ
 
-lemma ptest_iff (n : ℕ) : ptest n = true ↔ n.Prime := by
-  rw [Nat.prime_def_le_sqrt, ptest, Bool.and_eq_true, decide_eq_true_iff,
-    go_spec n n 2 (by norm_num) (by nlinarith)]
-  constructor
-  · rintro ⟨h1, h2⟩
-    exact ⟨h1, fun m hm hs => h2 m hm (Nat.le_sqrt.mp hs)⟩
-  · rintro ⟨h1, h2⟩
-    exact ⟨h1, fun m hm hs => h2 m hm (Nat.le_sqrt.mpr hs)⟩
+theorem fo_t (f : ℕ → Bool) (x : ℕ) : fo f x = f x := by cases x <;> rfl
 
-
-def T : List ℕ := [0, 0, 0, 11, 0, 29, 0, 0, 0, 0, 0, 137, 0, 0, 0, 0, 0, 311, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 857, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1697, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3527, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5099, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10271, 0, 0, 0, 0, 0, 11489, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18911, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22271, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32057, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 36527, 0, 0, 0, 0, 0, 38921, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 51719, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 57191, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 72467, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 78977, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-
-def ok (p : ℕ) : Bool :=
-  !(ptest p && ptest (p + 2)) ||
-    (ptest (T.getD p 0) && ptest (T.getD p 0 + 2) && decide (p ^ 2 < T.getD p 0) &&
-      decide (T.getD p 0 + 2 < (p + 2) ^ 2))
-
-set_option maxHeartbeats 0 in
-theorem hall : (List.range 301).all ok = true := by decide +kernel
-
-end A079629R1H1
-
-open A079629R1H1 in
-theorem OMA.solution : OMA.R_oeis_a079629_R1.H1 := by
-  intro p hp h1 h2
-  have h := List.all_eq_true.mp hall p (List.mem_range.mpr (by omega))
-  simp only [ok, Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff, Bool.and_eq_true,
-    decide_eq_true_eq] at h
-  rcases h with (h | h) | ⟨⟨⟨h3, h4⟩, h5⟩, h6⟩
-  · exact absurd ((ptest_iff p).mpr h1) (by simp [h])
-  · exact absurd ((ptest_iff (p + 2)).mpr h2) (by simp [h])
-  · exact ⟨_, (ptest_iff _).mp h3, (ptest_iff _).mp h4, h5, h6⟩
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : OMA.R_oeis_a079629_R1.H1 := fun p g1 g2 g3 => by
+  have := g2.two_le
+  have := g3.two_le
+  have T : ∀ b < 1, fo (fun F => (List.range' (2 + 299 * b) 299).all (fo fun p =>
+      Nat.blt 1 (Nat.gcd p (min (p - 1) 282).factorial) ||
+        Nat.blt 1 (Nat.gcd (p + 2) (min ((p + 2) - 1) 282).factorial) ||
+        (List.range 190).any fun i => Nat.blt (p ^ 2 + 1 + i + 2) ((p + 2) ^ 2) && t F 282 (p ^ 2 + 1 + i) && t F 282 (p ^ 2 + 1 + i + 2))) (Nat.factorial 282) = true := by
+    intro b hb
+    interval_cases b
+    decide +kernel
+  have T := List.all_eq_true.1 ((fo_t _ _).symm.trans (T ((p - 2) / 299) (by omega))) p
+    (List.mem_range'_1.2 ⟨by omega, by omega⟩)
+  simp only [fo_t, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, Nat.blt_eq, List.mem_range] at T
+  rcases T with (T | T) | ⟨i, -, ⟨⟨c4, c1⟩, c2⟩⟩
+  · exact (lt_irrefl _ (T.trans_eq (g2.coprime_iff_not_dvd.2 fun h => by
+      have := g2.dvd_factorial.1 h
+      omega))).elim
+  · exact (lt_irrefl _ (T.trans_eq (g3.coprime_iff_not_dvd.2 fun h => by
+      have := g3.dvd_factorial.1 h
+      omega))).elim
+  · exact ⟨p ^ 2 + 1 + i, tp _ _ c1, tp _ _ c2, by omega, c4⟩
