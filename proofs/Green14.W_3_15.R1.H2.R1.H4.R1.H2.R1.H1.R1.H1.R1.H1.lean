@@ -2566,6 +2566,86 @@ theorem witness :
   · intro a d hd ha h
     exact h15 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
 
+
+/- At length 200, each of these five prescriptions is necessary.
+Changing the specified color at x and retaining all seven others
+admits a coloring with neither forbidden progression. -/
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 16000 in
+theorem single_change (x : ℕ) (hx : x = 100 ∨ x = 102 ∨ x = 113 ∨ x = 108 ∨ x = 109) :
+    ∃ f : ℕ → Bool,
+    f 100 = decide (x ≠ 100) ∧
+    f 102 = decide (x ≠ 102) ∧
+    f 113 = decide (x ≠ 113) ∧
+    f 108 = decide (x = 108) ∧
+    f 109 = decide (x = 109) ∧
+    f 110 = decide (x = 110) ∧
+    f 111 = decide (x = 111) ∧
+    f 112 = decide (x = 112) ∧
+    (∀ a d : ℕ, 0 < d → a + 2*d < 200 → ¬ ∀ t ≤ 2, f (a+t*d) = true) ∧
+    (∀ a d : ℕ, 0 < d → a + 14*d < 200 → ¬ ∀ t ≤ 14, f (a+t*d) = false) := by
+  rcases hx with rfl | rfl | rfl | rfl | rfl
+  · let f := fun j : ℕ => (0xc00201006200114800200c4001008002d02400868400080 : ℕ).testBit j
+    have h3 : ∀ (a : Fin 200) (d : Fin 100),
+        0 < d.val → a.val + 2*d.val < 200 →
+        ¬ ∀ t : Fin 3, f (a.val + t.val*d.val) = true := by decide +kernel
+    have h15 : ∀ (a : Fin 200) (d : Fin 15),
+        0 < d.val → a.val + 14*d.val < 200 →
+        ¬ ∀ t : Fin 15, f (a.val + t.val*d.val) = false := by decide +kernel
+    refine ⟨f,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_,?_⟩
+    · intro a d hd ha h
+      exact h3 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+    · intro a d hd ha h
+      exact h15 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+  · let f := fun j : ℕ => (0x90040200c001014801200200184800608c0014808003140100 : ℕ).testBit j
+    have h3 : ∀ (a : Fin 200) (d : Fin 100),
+        0 < d.val → a.val + 2*d.val < 200 →
+        ¬ ∀ t : Fin 3, f (a.val + t.val*d.val) = true := by decide +kernel
+    have h15 : ∀ (a : Fin 200) (d : Fin 15),
+        0 < d.val → a.val + 14*d.val < 200 →
+        ¬ ∀ t : Fin 15, f (a.val + t.val*d.val) = false := by decide +kernel
+    refine ⟨f,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_,?_⟩
+    · intro a d hd ha h
+      exact h3 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+    · intro a d hd ha h
+      exact h15 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+  · let f := fun j : ℕ => (0x200085001046000882440058220008400100680089004000 : ℕ).testBit j
+    have h3 : ∀ (a : Fin 200) (d : Fin 100),
+        0 < d.val → a.val + 2*d.val < 200 →
+        ¬ ∀ t : Fin 3, f (a.val + t.val*d.val) = true := by decide +kernel
+    have h15 : ∀ (a : Fin 200) (d : Fin 15),
+        0 < d.val → a.val + 14*d.val < 200 →
+        ¬ ∀ t : Fin 15, f (a.val + t.val*d.val) = false := by decide +kernel
+    refine ⟨f,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_,?_⟩
+    · intro a d hd ha h
+      exact h3 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+    · intro a d hd ha h
+      exact h15 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+  · let f := fun j : ℕ => (0x1042002005080190008221050002004840184082200420020 : ℕ).testBit j
+    have h3 : ∀ (a : Fin 200) (d : Fin 100),
+        0 < d.val → a.val + 2*d.val < 200 →
+        ¬ ∀ t : Fin 3, f (a.val + t.val*d.val) = true := by decide +kernel
+    have h15 : ∀ (a : Fin 200) (d : Fin 15),
+        0 < d.val → a.val + 14*d.val < 200 →
+        ¬ ∀ t : Fin 15, f (a.val + t.val*d.val) = false := by decide +kernel
+    refine ⟨f,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_,?_⟩
+    · intro a d hd ha h
+      exact h3 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+    · intro a d hd ha h
+      exact h15 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+  · let f := fun j : ℕ => (0x2058008a0040010800220d1001608800310004408002041 : ℕ).testBit j
+    have h3 : ∀ (a : Fin 200) (d : Fin 100),
+        0 < d.val → a.val + 2*d.val < 200 →
+        ¬ ∀ t : Fin 3, f (a.val + t.val*d.val) = true := by decide +kernel
+    have h15 : ∀ (a : Fin 200) (d : Fin 15),
+        0 < d.val → a.val + 14*d.val < 200 →
+        ¬ ∀ t : Fin 15, f (a.val + t.val*d.val) = false := by decide +kernel
+    refine ⟨f,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_,?_⟩
+    · intro a d hd ha h
+      exact h3 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+    · intro a d hd ha h
+      exact h15 ⟨a, by omega⟩ ⟨d, by omega⟩ hd ha (fun t => h t.val (by omega))
+
 end Tightr20b
 
 theorem OMA.solution : OMA.R_Green14_W_3_15_R1_H2_R1_H4_R1_H2_R1_H1_R1_H1_R1.H1 := by
