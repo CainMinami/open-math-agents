@@ -1,4 +1,5 @@
 import OMAStatements.S_mo_79879
+-- Credit: @dynamicwebpaige
 import Mathlib.Algebra.Order.Chebyshev
 import Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension
 import Mathlib.Analysis.Calculus.ContDiff.Bounds
