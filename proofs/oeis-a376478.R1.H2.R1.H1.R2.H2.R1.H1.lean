@@ -1,4 +1,4 @@
-import OMAReductions.R_oeis_a376478_R1_H2_R1_H1_R1_H2_R1
+import OMAReductions.R_oeis_a376478_R1_H2_R1_H1_R2_H2_R1
 
 /-! Write n = p^a q^b r^c s^d with p < q < r < s. A solution needs
 2 * sigma(n) / n + 1 / n = 3. Upper bounds for prime-power divisor sums
@@ -549,6 +549,6 @@ theorem no_four {p q r s a b c d : ℕ} (pp : p.Prime) (qp : q.Prime) (rp : r.Pr
 
 end GrahamFour
 
-theorem OMA.solution : OMA.R_oeis_a376478_R1_H2_R1_H1_R1_H2_R1.H1 := by
+theorem OMA.solution : OMA.R_oeis_a376478_R1_H2_R1_H1_R2_H2_R1.H1 := by
   intro p q r s a b c d pp qp rp sp lo pq qr rs ha hb hc hd
   exact GrahamFour.no_four pp qp rp sp lo pq qr rs ha hb hc hd

@@ -6,7 +6,7 @@ force the two least prime factors to be 5 and 7, and the third to be at most 31.
 Credit: @Tina-Sprant
 -/
 
-namespace OMA.R_oeis_a376478_R1_H2_R1_H1_R1
+namespace OMA.R_oeis_a376478_R1_H2_R1_H1_R2
 open Finset ArithmeticFunction
 open scoped ArithmeticFunction.sigma
 
@@ -138,4 +138,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a376478_R1_H2_R1.H1 := by
   obtain ⟨rfl,rfl,mem⟩ := classification pp qp rp lo hpq hqr hA hB hC eqn'
   exact small r mem _ _ _ hA hB hC eqn'
 
-end OMA.R_oeis_a376478_R1_H2_R1_H1_R1
+end OMA.R_oeis_a376478_R1_H2_R1_H1_R2

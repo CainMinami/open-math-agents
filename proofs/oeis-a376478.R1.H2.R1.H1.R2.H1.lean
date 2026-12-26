@@ -1,4 +1,4 @@
-import OMAReductions.R_oeis_a376478_R1_H2_R1_H1_R1
+import OMAReductions.R_oeis_a376478_R1_H2_R1_H1_R2
 
 /-!
 For each remaining prime r, reduce the equation modulo an explicit integer.
@@ -9,7 +9,7 @@ no solution to the equation.
 Credit: @Tina-Sprant
 -/
 
-open ArithmeticFunction OMA.R_oeis_a376478_R1_H2_R1_H1_R1
+open ArithmeticFunction OMA.R_oeis_a376478_R1_H2_R1_H1_R2
 open scoped ArithmeticFunction.sigma
 
 namespace GrahamTriple
@@ -99,5 +99,5 @@ theorem verified : H1 := by
 
 end GrahamTriple
 
-theorem OMA.solution : OMA.R_oeis_a376478_R1_H2_R1_H1_R1.H1 := GrahamTriple.verified
+theorem OMA.solution : OMA.R_oeis_a376478_R1_H2_R1_H1_R2.H1 := GrahamTriple.verified
 

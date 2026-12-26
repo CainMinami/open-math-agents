@@ -1,4 +1,4 @@
-import OMAReductions.R_oeis_a376478_R1_H2_R1_H1_R1
+import OMAReductions.R_oeis_a376478_R1_H2_R1_H1_R2
 
 /-!
 For exactly four prime divisors, put the support in increasing order and
@@ -142,7 +142,7 @@ theorem twelve_prime_factors {m : ℕ} (hm : 1 < m) (hf : Squarefree m) (h3 : ¬
 
 end GrahamSquarefree
 
-namespace OMA.R_oeis_a376478_R1_H2_R1_H1_R1_H2_R1
+namespace OMA.R_oeis_a376478_R1_H2_R1_H1_R2_H2_R1
 open Finset ArithmeticFunction
 open scoped ArithmeticFunction.sigma
 
@@ -163,7 +163,7 @@ private theorem ordered_four {t : Finset ℕ} (size : t.card=4) :
          rw [show (Finset.univ : Finset (Fin 4)) = {0,1,2,3} by decide]
          simp
 
-theorem main : H1 → H2 → OMA.R_oeis_a376478_R1_H2_R1_H1_R1.H2 := by
+theorem main : H1 → H2 → OMA.R_oeis_a376478_R1_H2_R1_H1_R2.H2 := by
   intro four rest m hm odd h3 hc eqn
   by_cases many : 5 ≤ m.primeFactors.card
   · exact rest m hm odd h3 many (fun hs => GrahamSquarefree.twelve_prime_factors hm hs h3 eqn) eqn
@@ -198,4 +198,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a376478_R1_H2_R1_H1_R1.H2 := by
   rw [exactProduct] at excluded
   exact excluded eqn
 
-end OMA.R_oeis_a376478_R1_H2_R1_H1_R1_H2_R1
+end OMA.R_oeis_a376478_R1_H2_R1_H1_R2_H2_R1
