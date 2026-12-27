@@ -96,6 +96,12 @@ theorem max_ex {v : V} {a b : ℤ} (ha : ∃ i, a = pot v i) (hb : ∃ i, b = po
 theorem exists_F (v : V) : ∃ i, F v = pot v i :=
   max_ex (max_ex (max_ex (max_ex (max_ex (max_ex (max_ex (max_ex (max_ex (max_ex (max_ex (⟨0, rfl⟩) ⟨1, rfl⟩) ⟨2, rfl⟩) ⟨3, rfl⟩) ⟨4, rfl⟩) ⟨5, rfl⟩) ⟨6, rfl⟩) ⟨7, rfl⟩) ⟨8, rfl⟩) ⟨9, rfl⟩) ⟨10, rfl⟩) ⟨11, rfl⟩
 
+/-- A statement about every vertex class follows from the statements about each class. -/
+theorem cls (P : Fin 18 → Prop) (h0 : P 0) (h1 : P 1) (h2 : P 2) (h3 : P 3) (h4 : P 4) (h5 : P 5) (h6 : P 6) (h7 : P 7) (h8 : P 8) (h9 : P 9) (h10 : P 10) (h11 : P 11) (h12 : P 12) (h13 : P 13) (h14 : P 14) (h15 : P 15) (h16 : P 16) (h17 : P 17) : ∀ s, P s := by
+  intro s
+  fin_cases s
+  exacts [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17]
+
 /-- The change of the potential of facet j along the edge e. -/
 def dl (e : Fin 18 × Fin 18 × ℤ × ℤ) (j : Fin 12) : ℤ := Ac j * e.2.2.1 + Bc j * e.2.2.2 + Cc e.2.1 j - Cc e.1 j
 
@@ -1556,6 +1562,13 @@ theorem b_shift (n : ℕ) (hn : 1 ≤ n) : b (n + 234) = b n + 3 * dv (n - 1) :=
     Nat.add_mul_div_left _ _ (by norm_num : 0 < 78)]
   ring
 
+/-- b on the residue class of 1 + j mod 78. -/
+theorem b_res (k j : ℕ) (hj : j < 78) : b (78 * k + (1 + j)) = dv j * k + tblV j := by
+  rw [b, if_neg (show ¬ (78 * k + (1 + j) < 1) by omega),
+    show 78 * k + (1 + j) - 1 = j + 78 * k by omega, dv, dv, Nat.add_mul_mod_self_left,
+    Nat.add_mul_div_left _ _ (by norm_num : 0 < 78), Nat.mod_eq_of_lt hj, Nat.div_eq_of_lt hj]
+  ring
+
 /-- The window at n = 14 + r: every piece length is nonnegative, the closed form agrees with b, and
 the growth over 234 terms agrees with the steps. -/
 noncomputable def periodR (r : ℕ) : Bool :=
@@ -1955,8 +1968,359 @@ theorem a_eq_b (n : ℕ) : a n = b n := by
     rw [S_eq_b n h] at h1
     exact_mod_cast h1
 
+def dconst_baseK : PLift (∀ r : ℕ, r < 78 → dtabV r = 224) :=
+  ⟨by decide +kernel⟩
+
+theorem dconst_base : ∀ r : ℕ, r < 78 → dtabV r = 224 := dconst_baseK.down
+
+theorem dv_const : ∀ t : ℕ, dv t = 224 := by
+  intro t
+  rw [dv]
+  exact dconst_base _ (Nat.mod_lt _ (by norm_num))
+
+/-- The step a(n + 78) = a(n) + 224 for n ≥ 1. -/
+theorem a_step (n : ℕ) (hn : 1 ≤ n) : a (n + 78) = a n + 224 := by
+  rw [a_eq_b, a_eq_b, b_step n hn, dv_const]
+
 /-! The steps and the values on one period, by the kernel in pieces of 8 residues, and the closed form
 per residue on each piece. -/
+
+def closedK0 : PLift (dv 0 = 224 ∧ tblV 0 = 3 ∧ dv 1 = 224 ∧ tblV 1 = 5 ∧ dv 2 = 224 ∧ tblV 2 = 8 ∧ dv 3 = 224 ∧ tblV 3 = 12 ∧ dv 4 = 224 ∧ tblV 4 = 16 ∧ dv 5 = 224 ∧ tblV 5 = 19 ∧ dv 6 = 224 ∧ tblV 6 = 20 ∧ dv 7 = 224 ∧ tblV 7 = 21) :=
+  ⟨by decide +kernel⟩
+
+def closedK1 : PLift (dv 8 = 224 ∧ tblV 8 = 24 ∧ dv 9 = 224 ∧ tblV 9 = 28 ∧ dv 10 = 224 ∧ tblV 10 = 32 ∧ dv 11 = 224 ∧ tblV 11 = 36 ∧ dv 12 = 224 ∧ tblV 12 = 39 ∧ dv 13 = 224 ∧ tblV 13 = 40 ∧ dv 14 = 224 ∧ tblV 14 = 41 ∧ dv 15 = 224 ∧ tblV 15 = 44) :=
+  ⟨by decide +kernel⟩
+
+def closedK2 : PLift (dv 16 = 224 ∧ tblV 16 = 49 ∧ dv 17 = 224 ∧ tblV 17 = 55 ∧ dv 18 = 224 ∧ tblV 18 = 58 ∧ dv 19 = 224 ∧ tblV 19 = 57 ∧ dv 20 = 224 ∧ tblV 20 = 57 ∧ dv 21 = 224 ∧ tblV 21 = 60 ∧ dv 22 = 224 ∧ tblV 22 = 65 ∧ dv 23 = 224 ∧ tblV 23 = 71) :=
+  ⟨by decide +kernel⟩
+
+def closedK3 : PLift (dv 24 = 224 ∧ tblV 24 = 75 ∧ dv 25 = 224 ∧ tblV 25 = 76 ∧ dv 26 = 224 ∧ tblV 26 = 76 ∧ dv 27 = 224 ∧ tblV 27 = 77 ∧ dv 28 = 224 ∧ tblV 28 = 81 ∧ dv 29 = 224 ∧ tblV 29 = 88 ∧ dv 30 = 224 ∧ tblV 30 = 94 ∧ dv 31 = 224 ∧ tblV 31 = 95) :=
+  ⟨by decide +kernel⟩
+
+def closedK4 : PLift (dv 32 = 224 ∧ tblV 32 = 93 ∧ dv 33 = 224 ∧ tblV 33 = 93 ∧ dv 34 = 224 ∧ tblV 34 = 97 ∧ dv 35 = 224 ∧ tblV 35 = 104 ∧ dv 36 = 224 ∧ tblV 36 = 110 ∧ dv 37 = 224 ∧ tblV 37 = 112 ∧ dv 38 = 224 ∧ tblV 38 = 112 ∧ dv 39 = 224 ∧ tblV 39 = 112) :=
+  ⟨by decide +kernel⟩
+
+def closedK5 : PLift (dv 40 = 224 ∧ tblV 40 = 114 ∧ dv 41 = 224 ∧ tblV 41 = 120 ∧ dv 42 = 224 ∧ tblV 42 = 127 ∧ dv 43 = 224 ∧ tblV 43 = 131 ∧ dv 44 = 224 ∧ tblV 44 = 131 ∧ dv 45 = 224 ∧ tblV 45 = 129 ∧ dv 46 = 224 ∧ tblV 46 = 130 ∧ dv 47 = 224 ∧ tblV 47 = 136) :=
+  ⟨by decide +kernel⟩
+
+def closedK6 : PLift (dv 48 = 224 ∧ tblV 48 = 143 ∧ dv 49 = 224 ∧ tblV 49 = 147 ∧ dv 50 = 224 ∧ tblV 50 = 148 ∧ dv 51 = 224 ∧ tblV 51 = 148 ∧ dv 52 = 224 ∧ tblV 52 = 149 ∧ dv 53 = 224 ∧ tblV 53 = 153 ∧ dv 54 = 224 ∧ tblV 54 = 159 ∧ dv 55 = 224 ∧ tblV 55 = 164) :=
+  ⟨by decide +kernel⟩
+
+def closedK7 : PLift (dv 56 = 224 ∧ tblV 56 = 167 ∧ dv 57 = 224 ∧ tblV 57 = 167 ∧ dv 58 = 224 ∧ tblV 58 = 166 ∧ dv 59 = 224 ∧ tblV 59 = 169 ∧ dv 60 = 224 ∧ tblV 60 = 175 ∧ dv 61 = 224 ∧ tblV 61 = 180 ∧ dv 62 = 224 ∧ tblV 62 = 183 ∧ dv 63 = 224 ∧ tblV 63 = 184) :=
+  ⟨by decide +kernel⟩
+
+def closedK8 : PLift (dv 64 = 224 ∧ tblV 64 = 185 ∧ dv 65 = 224 ∧ tblV 65 = 188 ∧ dv 66 = 224 ∧ tblV 66 = 192 ∧ dv 67 = 224 ∧ tblV 67 = 196 ∧ dv 68 = 224 ∧ tblV 68 = 200 ∧ dv 69 = 224 ∧ tblV 69 = 203 ∧ dv 70 = 224 ∧ tblV 70 = 204 ∧ dv 71 = 224 ∧ tblV 71 = 205) :=
+  ⟨by decide +kernel⟩
+
+def closedK9 : PLift (dv 72 = 224 ∧ tblV 72 = 208 ∧ dv 73 = 224 ∧ tblV 73 = 212 ∧ dv 74 = 224 ∧ tblV 74 = 216 ∧ dv 75 = 224 ∧ tblV 75 = 219 ∧ dv 76 = 224 ∧ tblV 76 = 221 ∧ dv 77 = 224 ∧ tblV 77 = 224) :=
+  ⟨by decide +kernel⟩
+
+theorem a_closed0 (k : ℕ) :
+    a (78 * k + 1) = 224 * k + 3 ∧
+    a (78 * k + 2) = 224 * k + 5 ∧
+    a (78 * k + 3) = 224 * k + 8 ∧
+    a (78 * k + 4) = 224 * k + 12 ∧
+    a (78 * k + 5) = 224 * k + 16 ∧
+    a (78 * k + 6) = 224 * k + 19 ∧
+    a (78 * k + 7) = 224 * k + 20 ∧
+    a (78 * k + 8) = 224 * k + 21 := by
+  obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15⟩ := closedK0.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 1 = 78 * k + (1 + 0) from rfl, b_res k 0 (by decide), c0, c1]
+  · rw [show 78 * k + 2 = 78 * k + (1 + 1) from rfl, b_res k 1 (by decide), c2, c3]
+  · rw [show 78 * k + 3 = 78 * k + (1 + 2) from rfl, b_res k 2 (by decide), c4, c5]
+  · rw [show 78 * k + 4 = 78 * k + (1 + 3) from rfl, b_res k 3 (by decide), c6, c7]
+  · rw [show 78 * k + 5 = 78 * k + (1 + 4) from rfl, b_res k 4 (by decide), c8, c9]
+  · rw [show 78 * k + 6 = 78 * k + (1 + 5) from rfl, b_res k 5 (by decide), c10, c11]
+  · rw [show 78 * k + 7 = 78 * k + (1 + 6) from rfl, b_res k 6 (by decide), c12, c13]
+  · rw [show 78 * k + 8 = 78 * k + (1 + 7) from rfl, b_res k 7 (by decide), c14, c15]
+
+theorem a_closed1 (k : ℕ) :
+    a (78 * k + 9) = 224 * k + 24 ∧
+    a (78 * k + 10) = 224 * k + 28 ∧
+    a (78 * k + 11) = 224 * k + 32 ∧
+    a (78 * k + 12) = 224 * k + 36 ∧
+    a (78 * k + 13) = 224 * k + 39 ∧
+    a (78 * k + 14) = 224 * k + 40 ∧
+    a (78 * k + 15) = 224 * k + 41 ∧
+    a (78 * k + 16) = 224 * k + 44 := by
+  obtain ⟨c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, c29, c30, c31⟩ := closedK1.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 9 = 78 * k + (1 + 8) from rfl, b_res k 8 (by decide), c16, c17]
+  · rw [show 78 * k + 10 = 78 * k + (1 + 9) from rfl, b_res k 9 (by decide), c18, c19]
+  · rw [show 78 * k + 11 = 78 * k + (1 + 10) from rfl, b_res k 10 (by decide), c20, c21]
+  · rw [show 78 * k + 12 = 78 * k + (1 + 11) from rfl, b_res k 11 (by decide), c22, c23]
+  · rw [show 78 * k + 13 = 78 * k + (1 + 12) from rfl, b_res k 12 (by decide), c24, c25]
+  · rw [show 78 * k + 14 = 78 * k + (1 + 13) from rfl, b_res k 13 (by decide), c26, c27]
+  · rw [show 78 * k + 15 = 78 * k + (1 + 14) from rfl, b_res k 14 (by decide), c28, c29]
+  · rw [show 78 * k + 16 = 78 * k + (1 + 15) from rfl, b_res k 15 (by decide), c30, c31]
+
+theorem a_closed2 (k : ℕ) :
+    a (78 * k + 17) = 224 * k + 49 ∧
+    a (78 * k + 18) = 224 * k + 55 ∧
+    a (78 * k + 19) = 224 * k + 58 ∧
+    a (78 * k + 20) = 224 * k + 57 ∧
+    a (78 * k + 21) = 224 * k + 57 ∧
+    a (78 * k + 22) = 224 * k + 60 ∧
+    a (78 * k + 23) = 224 * k + 65 ∧
+    a (78 * k + 24) = 224 * k + 71 := by
+  obtain ⟨c32, c33, c34, c35, c36, c37, c38, c39, c40, c41, c42, c43, c44, c45, c46, c47⟩ := closedK2.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 17 = 78 * k + (1 + 16) from rfl, b_res k 16 (by decide), c32, c33]
+  · rw [show 78 * k + 18 = 78 * k + (1 + 17) from rfl, b_res k 17 (by decide), c34, c35]
+  · rw [show 78 * k + 19 = 78 * k + (1 + 18) from rfl, b_res k 18 (by decide), c36, c37]
+  · rw [show 78 * k + 20 = 78 * k + (1 + 19) from rfl, b_res k 19 (by decide), c38, c39]
+  · rw [show 78 * k + 21 = 78 * k + (1 + 20) from rfl, b_res k 20 (by decide), c40, c41]
+  · rw [show 78 * k + 22 = 78 * k + (1 + 21) from rfl, b_res k 21 (by decide), c42, c43]
+  · rw [show 78 * k + 23 = 78 * k + (1 + 22) from rfl, b_res k 22 (by decide), c44, c45]
+  · rw [show 78 * k + 24 = 78 * k + (1 + 23) from rfl, b_res k 23 (by decide), c46, c47]
+
+theorem a_closed3 (k : ℕ) :
+    a (78 * k + 25) = 224 * k + 75 ∧
+    a (78 * k + 26) = 224 * k + 76 ∧
+    a (78 * k + 27) = 224 * k + 76 ∧
+    a (78 * k + 28) = 224 * k + 77 ∧
+    a (78 * k + 29) = 224 * k + 81 ∧
+    a (78 * k + 30) = 224 * k + 88 ∧
+    a (78 * k + 31) = 224 * k + 94 ∧
+    a (78 * k + 32) = 224 * k + 95 := by
+  obtain ⟨c48, c49, c50, c51, c52, c53, c54, c55, c56, c57, c58, c59, c60, c61, c62, c63⟩ := closedK3.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 25 = 78 * k + (1 + 24) from rfl, b_res k 24 (by decide), c48, c49]
+  · rw [show 78 * k + 26 = 78 * k + (1 + 25) from rfl, b_res k 25 (by decide), c50, c51]
+  · rw [show 78 * k + 27 = 78 * k + (1 + 26) from rfl, b_res k 26 (by decide), c52, c53]
+  · rw [show 78 * k + 28 = 78 * k + (1 + 27) from rfl, b_res k 27 (by decide), c54, c55]
+  · rw [show 78 * k + 29 = 78 * k + (1 + 28) from rfl, b_res k 28 (by decide), c56, c57]
+  · rw [show 78 * k + 30 = 78 * k + (1 + 29) from rfl, b_res k 29 (by decide), c58, c59]
+  · rw [show 78 * k + 31 = 78 * k + (1 + 30) from rfl, b_res k 30 (by decide), c60, c61]
+  · rw [show 78 * k + 32 = 78 * k + (1 + 31) from rfl, b_res k 31 (by decide), c62, c63]
+
+theorem a_closed4 (k : ℕ) :
+    a (78 * k + 33) = 224 * k + 93 ∧
+    a (78 * k + 34) = 224 * k + 93 ∧
+    a (78 * k + 35) = 224 * k + 97 ∧
+    a (78 * k + 36) = 224 * k + 104 ∧
+    a (78 * k + 37) = 224 * k + 110 ∧
+    a (78 * k + 38) = 224 * k + 112 ∧
+    a (78 * k + 39) = 224 * k + 112 ∧
+    a (78 * k + 40) = 224 * k + 112 := by
+  obtain ⟨c64, c65, c66, c67, c68, c69, c70, c71, c72, c73, c74, c75, c76, c77, c78, c79⟩ := closedK4.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 33 = 78 * k + (1 + 32) from rfl, b_res k 32 (by decide), c64, c65]
+  · rw [show 78 * k + 34 = 78 * k + (1 + 33) from rfl, b_res k 33 (by decide), c66, c67]
+  · rw [show 78 * k + 35 = 78 * k + (1 + 34) from rfl, b_res k 34 (by decide), c68, c69]
+  · rw [show 78 * k + 36 = 78 * k + (1 + 35) from rfl, b_res k 35 (by decide), c70, c71]
+  · rw [show 78 * k + 37 = 78 * k + (1 + 36) from rfl, b_res k 36 (by decide), c72, c73]
+  · rw [show 78 * k + 38 = 78 * k + (1 + 37) from rfl, b_res k 37 (by decide), c74, c75]
+  · rw [show 78 * k + 39 = 78 * k + (1 + 38) from rfl, b_res k 38 (by decide), c76, c77]
+  · rw [show 78 * k + 40 = 78 * k + (1 + 39) from rfl, b_res k 39 (by decide), c78, c79]
+
+theorem a_closed5 (k : ℕ) :
+    a (78 * k + 41) = 224 * k + 114 ∧
+    a (78 * k + 42) = 224 * k + 120 ∧
+    a (78 * k + 43) = 224 * k + 127 ∧
+    a (78 * k + 44) = 224 * k + 131 ∧
+    a (78 * k + 45) = 224 * k + 131 ∧
+    a (78 * k + 46) = 224 * k + 129 ∧
+    a (78 * k + 47) = 224 * k + 130 ∧
+    a (78 * k + 48) = 224 * k + 136 := by
+  obtain ⟨c80, c81, c82, c83, c84, c85, c86, c87, c88, c89, c90, c91, c92, c93, c94, c95⟩ := closedK5.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 41 = 78 * k + (1 + 40) from rfl, b_res k 40 (by decide), c80, c81]
+  · rw [show 78 * k + 42 = 78 * k + (1 + 41) from rfl, b_res k 41 (by decide), c82, c83]
+  · rw [show 78 * k + 43 = 78 * k + (1 + 42) from rfl, b_res k 42 (by decide), c84, c85]
+  · rw [show 78 * k + 44 = 78 * k + (1 + 43) from rfl, b_res k 43 (by decide), c86, c87]
+  · rw [show 78 * k + 45 = 78 * k + (1 + 44) from rfl, b_res k 44 (by decide), c88, c89]
+  · rw [show 78 * k + 46 = 78 * k + (1 + 45) from rfl, b_res k 45 (by decide), c90, c91]
+  · rw [show 78 * k + 47 = 78 * k + (1 + 46) from rfl, b_res k 46 (by decide), c92, c93]
+  · rw [show 78 * k + 48 = 78 * k + (1 + 47) from rfl, b_res k 47 (by decide), c94, c95]
+
+theorem a_closed6 (k : ℕ) :
+    a (78 * k + 49) = 224 * k + 143 ∧
+    a (78 * k + 50) = 224 * k + 147 ∧
+    a (78 * k + 51) = 224 * k + 148 ∧
+    a (78 * k + 52) = 224 * k + 148 ∧
+    a (78 * k + 53) = 224 * k + 149 ∧
+    a (78 * k + 54) = 224 * k + 153 ∧
+    a (78 * k + 55) = 224 * k + 159 ∧
+    a (78 * k + 56) = 224 * k + 164 := by
+  obtain ⟨c96, c97, c98, c99, c100, c101, c102, c103, c104, c105, c106, c107, c108, c109, c110, c111⟩ := closedK6.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 49 = 78 * k + (1 + 48) from rfl, b_res k 48 (by decide), c96, c97]
+  · rw [show 78 * k + 50 = 78 * k + (1 + 49) from rfl, b_res k 49 (by decide), c98, c99]
+  · rw [show 78 * k + 51 = 78 * k + (1 + 50) from rfl, b_res k 50 (by decide), c100, c101]
+  · rw [show 78 * k + 52 = 78 * k + (1 + 51) from rfl, b_res k 51 (by decide), c102, c103]
+  · rw [show 78 * k + 53 = 78 * k + (1 + 52) from rfl, b_res k 52 (by decide), c104, c105]
+  · rw [show 78 * k + 54 = 78 * k + (1 + 53) from rfl, b_res k 53 (by decide), c106, c107]
+  · rw [show 78 * k + 55 = 78 * k + (1 + 54) from rfl, b_res k 54 (by decide), c108, c109]
+  · rw [show 78 * k + 56 = 78 * k + (1 + 55) from rfl, b_res k 55 (by decide), c110, c111]
+
+theorem a_closed7 (k : ℕ) :
+    a (78 * k + 57) = 224 * k + 167 ∧
+    a (78 * k + 58) = 224 * k + 167 ∧
+    a (78 * k + 59) = 224 * k + 166 ∧
+    a (78 * k + 60) = 224 * k + 169 ∧
+    a (78 * k + 61) = 224 * k + 175 ∧
+    a (78 * k + 62) = 224 * k + 180 ∧
+    a (78 * k + 63) = 224 * k + 183 ∧
+    a (78 * k + 64) = 224 * k + 184 := by
+  obtain ⟨c112, c113, c114, c115, c116, c117, c118, c119, c120, c121, c122, c123, c124, c125, c126, c127⟩ := closedK7.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 57 = 78 * k + (1 + 56) from rfl, b_res k 56 (by decide), c112, c113]
+  · rw [show 78 * k + 58 = 78 * k + (1 + 57) from rfl, b_res k 57 (by decide), c114, c115]
+  · rw [show 78 * k + 59 = 78 * k + (1 + 58) from rfl, b_res k 58 (by decide), c116, c117]
+  · rw [show 78 * k + 60 = 78 * k + (1 + 59) from rfl, b_res k 59 (by decide), c118, c119]
+  · rw [show 78 * k + 61 = 78 * k + (1 + 60) from rfl, b_res k 60 (by decide), c120, c121]
+  · rw [show 78 * k + 62 = 78 * k + (1 + 61) from rfl, b_res k 61 (by decide), c122, c123]
+  · rw [show 78 * k + 63 = 78 * k + (1 + 62) from rfl, b_res k 62 (by decide), c124, c125]
+  · rw [show 78 * k + 64 = 78 * k + (1 + 63) from rfl, b_res k 63 (by decide), c126, c127]
+
+theorem a_closed8 (k : ℕ) :
+    a (78 * k + 65) = 224 * k + 185 ∧
+    a (78 * k + 66) = 224 * k + 188 ∧
+    a (78 * k + 67) = 224 * k + 192 ∧
+    a (78 * k + 68) = 224 * k + 196 ∧
+    a (78 * k + 69) = 224 * k + 200 ∧
+    a (78 * k + 70) = 224 * k + 203 ∧
+    a (78 * k + 71) = 224 * k + 204 ∧
+    a (78 * k + 72) = 224 * k + 205 := by
+  obtain ⟨c128, c129, c130, c131, c132, c133, c134, c135, c136, c137, c138, c139, c140, c141, c142, c143⟩ := closedK8.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 65 = 78 * k + (1 + 64) from rfl, b_res k 64 (by decide), c128, c129]
+  · rw [show 78 * k + 66 = 78 * k + (1 + 65) from rfl, b_res k 65 (by decide), c130, c131]
+  · rw [show 78 * k + 67 = 78 * k + (1 + 66) from rfl, b_res k 66 (by decide), c132, c133]
+  · rw [show 78 * k + 68 = 78 * k + (1 + 67) from rfl, b_res k 67 (by decide), c134, c135]
+  · rw [show 78 * k + 69 = 78 * k + (1 + 68) from rfl, b_res k 68 (by decide), c136, c137]
+  · rw [show 78 * k + 70 = 78 * k + (1 + 69) from rfl, b_res k 69 (by decide), c138, c139]
+  · rw [show 78 * k + 71 = 78 * k + (1 + 70) from rfl, b_res k 70 (by decide), c140, c141]
+  · rw [show 78 * k + 72 = 78 * k + (1 + 71) from rfl, b_res k 71 (by decide), c142, c143]
+
+theorem a_closed9 (k : ℕ) :
+    a (78 * k + 73) = 224 * k + 208 ∧
+    a (78 * k + 74) = 224 * k + 212 ∧
+    a (78 * k + 75) = 224 * k + 216 ∧
+    a (78 * k + 76) = 224 * k + 219 ∧
+    a (78 * k + 77) = 224 * k + 221 ∧
+    a (78 * k + 78) = 224 * k + 224 := by
+  obtain ⟨c144, c145, c146, c147, c148, c149, c150, c151, c152, c153, c154, c155⟩ := closedK9.down
+  simp only [a_eq_b]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [show 78 * k + 73 = 78 * k + (1 + 72) from rfl, b_res k 72 (by decide), c144, c145]
+  · rw [show 78 * k + 74 = 78 * k + (1 + 73) from rfl, b_res k 73 (by decide), c146, c147]
+  · rw [show 78 * k + 75 = 78 * k + (1 + 74) from rfl, b_res k 74 (by decide), c148, c149]
+  · rw [show 78 * k + 76 = 78 * k + (1 + 75) from rfl, b_res k 75 (by decide), c150, c151]
+  · rw [show 78 * k + 77 = 78 * k + (1 + 76) from rfl, b_res k 76 (by decide), c152, c153]
+  · rw [show 78 * k + 78 = 78 * k + (1 + 77) from rfl, b_res k 77 (by decide), c154, c155]
+
+/-- The closed form per residue of n mod 78, for n ≥ 1. -/
+theorem a_closed (k : ℕ) :
+    a (78 * k + 1) = 224 * k + 3 ∧
+    a (78 * k + 2) = 224 * k + 5 ∧
+    a (78 * k + 3) = 224 * k + 8 ∧
+    a (78 * k + 4) = 224 * k + 12 ∧
+    a (78 * k + 5) = 224 * k + 16 ∧
+    a (78 * k + 6) = 224 * k + 19 ∧
+    a (78 * k + 7) = 224 * k + 20 ∧
+    a (78 * k + 8) = 224 * k + 21 ∧
+    a (78 * k + 9) = 224 * k + 24 ∧
+    a (78 * k + 10) = 224 * k + 28 ∧
+    a (78 * k + 11) = 224 * k + 32 ∧
+    a (78 * k + 12) = 224 * k + 36 ∧
+    a (78 * k + 13) = 224 * k + 39 ∧
+    a (78 * k + 14) = 224 * k + 40 ∧
+    a (78 * k + 15) = 224 * k + 41 ∧
+    a (78 * k + 16) = 224 * k + 44 ∧
+    a (78 * k + 17) = 224 * k + 49 ∧
+    a (78 * k + 18) = 224 * k + 55 ∧
+    a (78 * k + 19) = 224 * k + 58 ∧
+    a (78 * k + 20) = 224 * k + 57 ∧
+    a (78 * k + 21) = 224 * k + 57 ∧
+    a (78 * k + 22) = 224 * k + 60 ∧
+    a (78 * k + 23) = 224 * k + 65 ∧
+    a (78 * k + 24) = 224 * k + 71 ∧
+    a (78 * k + 25) = 224 * k + 75 ∧
+    a (78 * k + 26) = 224 * k + 76 ∧
+    a (78 * k + 27) = 224 * k + 76 ∧
+    a (78 * k + 28) = 224 * k + 77 ∧
+    a (78 * k + 29) = 224 * k + 81 ∧
+    a (78 * k + 30) = 224 * k + 88 ∧
+    a (78 * k + 31) = 224 * k + 94 ∧
+    a (78 * k + 32) = 224 * k + 95 ∧
+    a (78 * k + 33) = 224 * k + 93 ∧
+    a (78 * k + 34) = 224 * k + 93 ∧
+    a (78 * k + 35) = 224 * k + 97 ∧
+    a (78 * k + 36) = 224 * k + 104 ∧
+    a (78 * k + 37) = 224 * k + 110 ∧
+    a (78 * k + 38) = 224 * k + 112 ∧
+    a (78 * k + 39) = 224 * k + 112 ∧
+    a (78 * k + 40) = 224 * k + 112 ∧
+    a (78 * k + 41) = 224 * k + 114 ∧
+    a (78 * k + 42) = 224 * k + 120 ∧
+    a (78 * k + 43) = 224 * k + 127 ∧
+    a (78 * k + 44) = 224 * k + 131 ∧
+    a (78 * k + 45) = 224 * k + 131 ∧
+    a (78 * k + 46) = 224 * k + 129 ∧
+    a (78 * k + 47) = 224 * k + 130 ∧
+    a (78 * k + 48) = 224 * k + 136 ∧
+    a (78 * k + 49) = 224 * k + 143 ∧
+    a (78 * k + 50) = 224 * k + 147 ∧
+    a (78 * k + 51) = 224 * k + 148 ∧
+    a (78 * k + 52) = 224 * k + 148 ∧
+    a (78 * k + 53) = 224 * k + 149 ∧
+    a (78 * k + 54) = 224 * k + 153 ∧
+    a (78 * k + 55) = 224 * k + 159 ∧
+    a (78 * k + 56) = 224 * k + 164 ∧
+    a (78 * k + 57) = 224 * k + 167 ∧
+    a (78 * k + 58) = 224 * k + 167 ∧
+    a (78 * k + 59) = 224 * k + 166 ∧
+    a (78 * k + 60) = 224 * k + 169 ∧
+    a (78 * k + 61) = 224 * k + 175 ∧
+    a (78 * k + 62) = 224 * k + 180 ∧
+    a (78 * k + 63) = 224 * k + 183 ∧
+    a (78 * k + 64) = 224 * k + 184 ∧
+    a (78 * k + 65) = 224 * k + 185 ∧
+    a (78 * k + 66) = 224 * k + 188 ∧
+    a (78 * k + 67) = 224 * k + 192 ∧
+    a (78 * k + 68) = 224 * k + 196 ∧
+    a (78 * k + 69) = 224 * k + 200 ∧
+    a (78 * k + 70) = 224 * k + 203 ∧
+    a (78 * k + 71) = 224 * k + 204 ∧
+    a (78 * k + 72) = 224 * k + 205 ∧
+    a (78 * k + 73) = 224 * k + 208 ∧
+    a (78 * k + 74) = 224 * k + 212 ∧
+    a (78 * k + 75) = 224 * k + 216 ∧
+    a (78 * k + 76) = 224 * k + 219 ∧
+    a (78 * k + 77) = 224 * k + 221 ∧
+    a (78 * k + 78) = 224 * k + 224 := by
+  obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7⟩ := a_closed0 k
+  obtain ⟨x8, x9, x10, x11, x12, x13, x14, x15⟩ := a_closed1 k
+  obtain ⟨x16, x17, x18, x19, x20, x21, x22, x23⟩ := a_closed2 k
+  obtain ⟨x24, x25, x26, x27, x28, x29, x30, x31⟩ := a_closed3 k
+  obtain ⟨x32, x33, x34, x35, x36, x37, x38, x39⟩ := a_closed4 k
+  obtain ⟨x40, x41, x42, x43, x44, x45, x46, x47⟩ := a_closed5 k
+  obtain ⟨x48, x49, x50, x51, x52, x53, x54, x55⟩ := a_closed6 k
+  obtain ⟨x56, x57, x58, x59, x60, x61, x62, x63⟩ := a_closed7 k
+  obtain ⟨x64, x65, x66, x67, x68, x69, x70, x71⟩ := a_closed8 k
+  obtain ⟨x72, x73, x74, x75, x76, x77⟩ := a_closed9 k
+  exact ⟨x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x29, x30, x31, x32, x33, x34, x35, x36, x37, x38, x39, x40, x41, x42, x43, x44, x45, x46, x47, x48, x49, x50, x51, x52, x53, x54, x55, x56, x57, x58, x59, x60, x61, x62, x63, x64, x65, x66, x67, x68, x69, x70, x71, x72, x73, x74, x75, x76, x77⟩
+
+def controlsK : PLift ((List.range 50).map b = [1, 3, 5, 8, 12, 16, 19, 20, 21, 24, 28, 32, 36, 39, 40, 41, 44, 49, 55, 58, 57, 57, 60, 65, 71, 75, 76, 76, 77, 81, 88, 94, 95, 93, 93, 97, 104, 110, 112, 112, 112, 114, 120, 127, 131, 131, 129, 130, 136, 143]) :=
+  ⟨by decide +kernel⟩
+
+/-- Controls: the entry's data a(0..49). -/
+theorem controls : (List.range 50).map a =
+    [1, 3, 5, 8, 12, 16, 19, 20, 21, 24, 28, 32, 36, 39, 40, 41, 44, 49, 55, 58, 57, 57, 60, 65, 71, 75, 76, 76, 77, 81, 88, 94, 95, 93, 93, 97, 104, 110, 112, 112, 112, 114, 120, 127, 131, 131, 129, 130, 136, 143] := by
+  rw [show a = b from funext a_eq_b]
+  exact controlsK.down
 
 /-! The steps satisfy the recurrence, on one period of the residues (negative terms moved across). -/
 
@@ -1990,68 +2354,9 @@ theorem b_recur (q : ℕ) : (b (q + 19) : ℤ) = b (q + 18) - b (q + 17) + b (q 
     · obtain ⟨v, rfl⟩ : ∃ v, q = v + 78 := ⟨q - 78, by omega⟩
       have h0 : (b (v + 19) : ℤ) = b (v + 18) - b (v + 17) + b (v + 16) - b (v + 15) + b (v + 14) + b (v + 6) - b (v + 5) + b (v + 4) - b (v + 3) + b (v + 2) - b (v + 1) := ih (v + 0) (by omega)
       have hd := drec v
-      have s1 : (b (v + 79) : ℤ) = b (v + 1) + dv (v + 0) := by
-        have h := b_step (v + 1) (le_trans (by decide : 1 ≤ 1) (Nat.le_add_left _ v))
-        rw [show v + 1 + 78 = v + 79 from Nat.add_assoc _ _ _,
-          show v + 1 - 1 = v + 0 from Nat.add_sub_assoc (by decide : 1 ≤ 1) v] at h
-        exact_mod_cast h
-      have s2 : (b (v + 80) : ℤ) = b (v + 2) + dv (v + 1) := by
-        have h := b_step (v + 2) (le_trans (by decide : 1 ≤ 2) (Nat.le_add_left _ v))
-        rw [show v + 2 + 78 = v + 80 from Nat.add_assoc _ _ _,
-          show v + 2 - 1 = v + 1 from Nat.add_sub_assoc (by decide : 1 ≤ 2) v] at h
-        exact_mod_cast h
-      have s3 : (b (v + 81) : ℤ) = b (v + 3) + dv (v + 2) := by
-        have h := b_step (v + 3) (le_trans (by decide : 1 ≤ 3) (Nat.le_add_left _ v))
-        rw [show v + 3 + 78 = v + 81 from Nat.add_assoc _ _ _,
-          show v + 3 - 1 = v + 2 from Nat.add_sub_assoc (by decide : 1 ≤ 3) v] at h
-        exact_mod_cast h
-      have s4 : (b (v + 82) : ℤ) = b (v + 4) + dv (v + 3) := by
-        have h := b_step (v + 4) (le_trans (by decide : 1 ≤ 4) (Nat.le_add_left _ v))
-        rw [show v + 4 + 78 = v + 82 from Nat.add_assoc _ _ _,
-          show v + 4 - 1 = v + 3 from Nat.add_sub_assoc (by decide : 1 ≤ 4) v] at h
-        exact_mod_cast h
-      have s5 : (b (v + 83) : ℤ) = b (v + 5) + dv (v + 4) := by
-        have h := b_step (v + 5) (le_trans (by decide : 1 ≤ 5) (Nat.le_add_left _ v))
-        rw [show v + 5 + 78 = v + 83 from Nat.add_assoc _ _ _,
-          show v + 5 - 1 = v + 4 from Nat.add_sub_assoc (by decide : 1 ≤ 5) v] at h
-        exact_mod_cast h
-      have s6 : (b (v + 84) : ℤ) = b (v + 6) + dv (v + 5) := by
-        have h := b_step (v + 6) (le_trans (by decide : 1 ≤ 6) (Nat.le_add_left _ v))
-        rw [show v + 6 + 78 = v + 84 from Nat.add_assoc _ _ _,
-          show v + 6 - 1 = v + 5 from Nat.add_sub_assoc (by decide : 1 ≤ 6) v] at h
-        exact_mod_cast h
-      have s14 : (b (v + 92) : ℤ) = b (v + 14) + dv (v + 13) := by
-        have h := b_step (v + 14) (le_trans (by decide : 1 ≤ 14) (Nat.le_add_left _ v))
-        rw [show v + 14 + 78 = v + 92 from Nat.add_assoc _ _ _,
-          show v + 14 - 1 = v + 13 from Nat.add_sub_assoc (by decide : 1 ≤ 14) v] at h
-        exact_mod_cast h
-      have s15 : (b (v + 93) : ℤ) = b (v + 15) + dv (v + 14) := by
-        have h := b_step (v + 15) (le_trans (by decide : 1 ≤ 15) (Nat.le_add_left _ v))
-        rw [show v + 15 + 78 = v + 93 from Nat.add_assoc _ _ _,
-          show v + 15 - 1 = v + 14 from Nat.add_sub_assoc (by decide : 1 ≤ 15) v] at h
-        exact_mod_cast h
-      have s16 : (b (v + 94) : ℤ) = b (v + 16) + dv (v + 15) := by
-        have h := b_step (v + 16) (le_trans (by decide : 1 ≤ 16) (Nat.le_add_left _ v))
-        rw [show v + 16 + 78 = v + 94 from Nat.add_assoc _ _ _,
-          show v + 16 - 1 = v + 15 from Nat.add_sub_assoc (by decide : 1 ≤ 16) v] at h
-        exact_mod_cast h
-      have s17 : (b (v + 95) : ℤ) = b (v + 17) + dv (v + 16) := by
-        have h := b_step (v + 17) (le_trans (by decide : 1 ≤ 17) (Nat.le_add_left _ v))
-        rw [show v + 17 + 78 = v + 95 from Nat.add_assoc _ _ _,
-          show v + 17 - 1 = v + 16 from Nat.add_sub_assoc (by decide : 1 ≤ 17) v] at h
-        exact_mod_cast h
-      have s18 : (b (v + 96) : ℤ) = b (v + 18) + dv (v + 17) := by
-        have h := b_step (v + 18) (le_trans (by decide : 1 ≤ 18) (Nat.le_add_left _ v))
-        rw [show v + 18 + 78 = v + 96 from Nat.add_assoc _ _ _,
-          show v + 18 - 1 = v + 17 from Nat.add_sub_assoc (by decide : 1 ≤ 18) v] at h
-        exact_mod_cast h
-      have s19 : (b (v + 97) : ℤ) = b (v + 19) + dv (v + 18) := by
-        have h := b_step (v + 19) (le_trans (by decide : 1 ≤ 19) (Nat.le_add_left _ v))
-        rw [show v + 19 + 78 = v + 97 from Nat.add_assoc _ _ _,
-          show v + 19 - 1 = v + 18 from Nat.add_sub_assoc (by decide : 1 ≤ 19) v] at h
-        exact_mod_cast h
-      show (b (v + 97) : ℤ) = b (v + 96) - b (v + 95) + b (v + 94) - b (v + 93) + b (v + 92) + b (v + 84) - b (v + 83) + b (v + 82) - b (v + 81) + b (v + 80) - b (v + 79)
-      linear_combination s19 - (1) * s18 - (-1) * s17 - (1) * s16 - (-1) * s15 - (1) * s14 - (1) * s6 - (-1) * s5 - (1) * s4 - (-1) * s3 - (1) * s2 - (-1) * s1 + h0 + hd
+      have s : ∀ k, (b (v + k + 1 + 78) : ℤ) = b (v + k + 1) + dv (v + k) := fun k => by
+        rw [b_step (v + k + 1) (by omega)]; simp
+      linear_combination (norm := ring_nf) s 18 - s 17 + s 16 - s 15 + s 14 - s 13 - s 5 + s 4 - s 3 + s 2 - s 1 + s 0 + h0 + hd
 
 /-- The recurrence. -/
 theorem recur : ∀ n : ℕ, 18 < n → (a n : ℤ) = a (n - 1) - a (n - 2) + a (n - 3) - a (n - 4) + a (n - 5) + a (n - 13) - a (n - 14) + a (n - 15) - a (n - 16) + a (n - 17) - a (n - 18) := by
@@ -2061,105 +2366,22 @@ theorem recur : ∀ n : ℕ, 18 < n → (a n : ℤ) = a (n - 1) - a (n - 2) + a 
   simp only [a_eq_b]
   exact b_recur q
 
-/-- b (n - k) for k ≤ n, and [n = j]: the shapes of the coefficients of the g.f. -/
-def bk (n k : ℕ) : ℕ := cond (Nat.ble k n) (b (Nat.sub n k)) 0
-
-def ind (n j : ℕ) : ℕ := cond (Nat.beq n j) 1 0
-
-theorem cast_bk (n k : ℕ) : ((bk n k : ℕ) : ℚ) = if k ≤ n then ((b (n - k) : ℕ) : ℚ) else 0 := by
-  rw [bk]
-  by_cases h : k ≤ n
-  · rw [if_pos h, Nat.ble_eq_true_of_le h]
-    rfl
-  · rw [if_neg h]
-    cases hb : Nat.ble k n
-    · simp
-    · exact absurd (Nat.le_of_ble_eq_true hb) h
-
-theorem cast_ind (n j : ℕ) : ((ind n j : ℕ) : ℚ) = if n = j then 1 else 0 := by
-  rw [ind]
-  by_cases h : n = j
-  · subst h
-    rw [Nat.beq_refl, if_pos rfl]
-    simp
-  · rw [if_neg h, beq_ff _ _ h]
-    simp
-
-/-- The coefficients of A * DEN and NUM agree below 19, in natural numbers (negative terms moved
-across). -/
-def gfL (n : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (b n) (bk n 2)) (bk n 4)) (bk n 14)) (bk n 16)) (bk n 18)
-
-def gfR (n : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (bk n 1) (bk n 3)) (bk n 5)) (bk n 13)) (bk n 15)) (bk n 17)) (ind n 0)) (Nat.mul 2 (ind n 1))) (Nat.mul 3 (ind n 2))) (Nat.mul 5 (ind n 3))) (Nat.mul 7 (ind n 4))) (Nat.mul 9 (ind n 5))) (Nat.mul 9 (ind n 6))) (Nat.mul 8 (ind n 7))) (Nat.mul 8 (ind n 8))) (Nat.mul 8 (ind n 9))) (Nat.mul 8 (ind n 10))) (Nat.mul 8 (ind n 11))) (Nat.mul 9 (ind n 12))) (Nat.mul 9 (ind n 13))) (Nat.mul 7 (ind n 14))) (Nat.mul 5 (ind n 15))) (Nat.mul 3 (ind n 16))) (Nat.mul 2 (ind n 17))) (ind n 18)
-
-def gfK : PLift ((allR 19 fun n => Nat.beq (gfL n) (gfR n)) = true) :=
-  ⟨by decide +kernel⟩
-
-/-- The coefficient identity of the g.f. below 19, from the kernel check. -/
-theorem gf_low (n : ℕ) (hn : n < 19) :
-    1 * (b (n) : ℚ) - 1 * (if 1 ≤ n then (b (n - 1) : ℚ) else 0) + 1 * (if 2 ≤ n then (b (n - 2) : ℚ) else 0) - 1 * (if 3 ≤ n then (b (n - 3) : ℚ) else 0) + 1 * (if 4 ≤ n then (b (n - 4) : ℚ) else 0) - 1 * (if 5 ≤ n then (b (n - 5) : ℚ) else 0) - 1 * (if 13 ≤ n then (b (n - 13) : ℚ) else 0) + 1 * (if 14 ≤ n then (b (n - 14) : ℚ) else 0) - 1 * (if 15 ≤ n then (b (n - 15) : ℚ) else 0) + 1 * (if 16 ≤ n then (b (n - 16) : ℚ) else 0) - 1 * (if 17 ≤ n then (b (n - 17) : ℚ) else 0) + 1 * (if 18 ≤ n then (b (n - 18) : ℚ) else 0) =
-      (if n = 0 then (1 : ℚ) else 0) * 1 + (if n = 1 then (1 : ℚ) else 0) * 2 + (if n = 2 then (1 : ℚ) else 0) * 3 + (if n = 3 then (1 : ℚ) else 0) * 5 + (if n = 4 then (1 : ℚ) else 0) * 7 + (if n = 5 then (1 : ℚ) else 0) * 9 + (if n = 6 then (1 : ℚ) else 0) * 9 + (if n = 7 then (1 : ℚ) else 0) * 8 + (if n = 8 then (1 : ℚ) else 0) * 8 + (if n = 9 then (1 : ℚ) else 0) * 8 + (if n = 10 then (1 : ℚ) else 0) * 8 + (if n = 11 then (1 : ℚ) else 0) * 8 + (if n = 12 then (1 : ℚ) else 0) * 9 + (if n = 13 then (1 : ℚ) else 0) * 9 + (if n = 14 then (1 : ℚ) else 0) * 7 + (if n = 15 then (1 : ℚ) else 0) * 5 + (if n = 16 then (1 : ℚ) else 0) * 3 + (if n = 17 then (1 : ℚ) else 0) * 2 + (if n = 18 then (1 : ℚ) else 0) * 1 := by
-  have h := (allR_iff _ _).1 gfK.down n hn
-  rw [Nat.beq_eq] at h
-  have hq := congrArg (Nat.cast : ℕ → ℚ) h
-  simp only [gfL, gfR, Nat.add_eq, Nat.mul_eq, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one,
-    Nat.cast_zero, cast_bk, cast_ind] at hq
-  linarith
-
-/-- The coefficient identity of the g.f. from 19 on, from the recurrence. -/
-theorem gf_high (q : ℕ) :
-    1 * (b (q + 19) : ℚ) - 1 * (if 1 ≤ q + 19 then (b (q + 19 - 1) : ℚ) else 0) + 1 * (if 2 ≤ q + 19 then (b (q + 19 - 2) : ℚ) else 0) - 1 * (if 3 ≤ q + 19 then (b (q + 19 - 3) : ℚ) else 0) + 1 * (if 4 ≤ q + 19 then (b (q + 19 - 4) : ℚ) else 0) - 1 * (if 5 ≤ q + 19 then (b (q + 19 - 5) : ℚ) else 0) - 1 * (if 13 ≤ q + 19 then (b (q + 19 - 13) : ℚ) else 0) + 1 * (if 14 ≤ q + 19 then (b (q + 19 - 14) : ℚ) else 0) - 1 * (if 15 ≤ q + 19 then (b (q + 19 - 15) : ℚ) else 0) + 1 * (if 16 ≤ q + 19 then (b (q + 19 - 16) : ℚ) else 0) - 1 * (if 17 ≤ q + 19 then (b (q + 19 - 17) : ℚ) else 0) + 1 * (if 18 ≤ q + 19 then (b (q + 19 - 18) : ℚ) else 0) =
-      (if q + 19 = 0 then (1 : ℚ) else 0) * 1 + (if q + 19 = 1 then (1 : ℚ) else 0) * 2 + (if q + 19 = 2 then (1 : ℚ) else 0) * 3 + (if q + 19 = 3 then (1 : ℚ) else 0) * 5 + (if q + 19 = 4 then (1 : ℚ) else 0) * 7 + (if q + 19 = 5 then (1 : ℚ) else 0) * 9 + (if q + 19 = 6 then (1 : ℚ) else 0) * 9 + (if q + 19 = 7 then (1 : ℚ) else 0) * 8 + (if q + 19 = 8 then (1 : ℚ) else 0) * 8 + (if q + 19 = 9 then (1 : ℚ) else 0) * 8 + (if q + 19 = 10 then (1 : ℚ) else 0) * 8 + (if q + 19 = 11 then (1 : ℚ) else 0) * 8 + (if q + 19 = 12 then (1 : ℚ) else 0) * 9 + (if q + 19 = 13 then (1 : ℚ) else 0) * 9 + (if q + 19 = 14 then (1 : ℚ) else 0) * 7 + (if q + 19 = 15 then (1 : ℚ) else 0) * 5 + (if q + 19 = 16 then (1 : ℚ) else 0) * 3 + (if q + 19 = 17 then (1 : ℚ) else 0) * 2 + (if q + 19 = 18 then (1 : ℚ) else 0) * 1 := by
-  have h : (b (q + 19) : ℤ) = b (q + 18) - b (q + 17) + b (q + 16) - b (q + 15) + b (q + 14) + b (q + 6) - b (q + 5) + b (q + 4) - b (q + 3) + b (q + 2) - b (q + 1) := b_recur (q + 0)
-  have hq := congrArg (fun z : ℤ => (z : ℚ)) h
-  push_cast at hq
-  simp only [show q + 19 - 1 = q + 18 from Nat.add_sub_assoc (by decide : 1 ≤ 19) q, show q + 19 - 2 = q + 17 from Nat.add_sub_assoc (by decide : 2 ≤ 19) q, show q + 19 - 3 = q + 16 from Nat.add_sub_assoc (by decide : 3 ≤ 19) q, show q + 19 - 4 = q + 15 from Nat.add_sub_assoc (by decide : 4 ≤ 19) q, show q + 19 - 5 = q + 14 from Nat.add_sub_assoc (by decide : 5 ≤ 19) q, show q + 19 - 13 = q + 6 from Nat.add_sub_assoc (by decide : 13 ≤ 19) q, show q + 19 - 14 = q + 5 from Nat.add_sub_assoc (by decide : 14 ≤ 19) q, show q + 19 - 15 = q + 4 from Nat.add_sub_assoc (by decide : 15 ≤ 19) q, show q + 19 - 16 = q + 3 from Nat.add_sub_assoc (by decide : 16 ≤ 19) q, show q + 19 - 17 = q + 2 from Nat.add_sub_assoc (by decide : 17 ≤ 19) q, show q + 19 - 18 = q + 1 from Nat.add_sub_assoc (by decide : 18 ≤ 19) q, show 1 ≤ q + 19 from le_trans (by decide : 1 ≤ 19) (Nat.le_add_left 19 q), show 2 ≤ q + 19 from le_trans (by decide : 2 ≤ 19) (Nat.le_add_left 19 q), show 3 ≤ q + 19 from le_trans (by decide : 3 ≤ 19) (Nat.le_add_left 19 q), show 4 ≤ q + 19 from le_trans (by decide : 4 ≤ 19) (Nat.le_add_left 19 q), show 5 ≤ q + 19 from le_trans (by decide : 5 ≤ 19) (Nat.le_add_left 19 q), show 13 ≤ q + 19 from le_trans (by decide : 13 ≤ 19) (Nat.le_add_left 19 q), show 14 ≤ q + 19 from le_trans (by decide : 14 ≤ 19) (Nat.le_add_left 19 q), show 15 ≤ q + 19 from le_trans (by decide : 15 ≤ 19) (Nat.le_add_left 19 q), show 16 ≤ q + 19 from le_trans (by decide : 16 ≤ 19) (Nat.le_add_left 19 q), show 17 ≤ q + 19 from le_trans (by decide : 17 ≤ 19) (Nat.le_add_left 19 q), show 18 ≤ q + 19 from le_trans (by decide : 18 ≤ 19) (Nat.le_add_left 19 q), show ¬ q + 19 = 0 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 0 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 1 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 1 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 2 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 2 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 3 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 3 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 4 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 4 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 5 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 5 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 6 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 6 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 7 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 7 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 8 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 8 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 9 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 9 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 10 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 10 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 11 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 11 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 12 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 12 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 13 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 13 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 14 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 14 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 15 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 15 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 16 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 16 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 17 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 17 < 19) (Nat.le_add_left 19 q)), show ¬ q + 19 = 18 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 18 < 19) (Nat.le_add_left 19 q)), if_true, if_false]
-  linear_combination (1) * hq
-
-open PowerSeries in
-/-- The denominator times A, as a sum of monomials. -/
-theorem gf_den (A : ℚ⟦X⟧) : A * (X ^ 18 - X ^ 17 + X ^ 16 - X ^ 15 + X ^ 14 - X ^ 13 - X ^ 5 + X ^ 4 - X ^ 3 + X ^ 2 - X + 1) = C 1 * A - C 1 * (A * X ^ 1) + C 1 * (A * X ^ 2) - C 1 * (A * X ^ 3) + C 1 * (A * X ^ 4) - C 1 * (A * X ^ 5) - C 1 * (A * X ^ 13) + C 1 * (A * X ^ 14) - C 1 * (A * X ^ 15) + C 1 * (A * X ^ 16) - C 1 * (A * X ^ 17) + C 1 * (A * X ^ 18) := by
-  simp only [map_one]
-  ring
-
-open PowerSeries in
-/-- The numerator as a sum of monomials. -/
-theorem gf_num : (X ^ 18 + 2 * X ^ 17 + 3 * X ^ 16 + 5 * X ^ 15 + 7 * X ^ 14 + 9 * X ^ 13 + 9 * X ^ 12 + 8 * X ^ 11 + 8 * X ^ 10 + 8 * X ^ 9 + 8 * X ^ 8 + 8 * X ^ 7 + 9 * X ^ 6 + 9 * X ^ 5 + 7 * X ^ 4 + 5 * X ^ 3 + 3 * X ^ 2 + 2 * X + 1 : ℚ⟦X⟧) = X ^ 0 * C 1 + X ^ 1 * C 2 + X ^ 2 * C 3 + X ^ 3 * C 5 + X ^ 4 * C 7 + X ^ 5 * C 9 + X ^ 6 * C 9 + X ^ 7 * C 8 + X ^ 8 * C 8 + X ^ 9 * C 8 + X ^ 10 * C 8 + X ^ 11 * C 8 + X ^ 12 * C 9 + X ^ 13 * C 9 + X ^ 14 * C 7 + X ^ 15 * C 5 + X ^ 16 * C 3 + X ^ 17 * C 2 + X ^ 18 * C 1 := by
-  simp only [map_ofNat, map_one]
-  ring
-
-open PowerSeries in
-/-- The generating function. -/
-theorem gf : PowerSeries.mk (fun n => (a n : ℚ)) * (X ^ 18 - X ^ 17 + X ^ 16 - X ^ 15 + X ^ 14 - X ^ 13 - X ^ 5 + X ^ 4 - X ^ 3 + X ^ 2 - X + 1) =
-      X ^ 18 + 2 * X ^ 17 + 3 * X ^ 16 + 5 * X ^ 15 + 7 * X ^ 14 + 9 * X ^ 13 + 9 * X ^ 12 + 8 * X ^ 11 + 8 * X ^ 10 + 8 * X ^ 9 + 8 * X ^ 8 + 8 * X ^ 7 + 9 * X ^ 6 + 9 * X ^ 5 + 7 * X ^ 4 + 5 * X ^ 3 + 3 * X ^ 2 + 2 * X + 1 := by
-  set A : ℚ⟦X⟧ := PowerSeries.mk (fun n => (a n : ℚ)) with hA
-  rw [gf_den A, gf_num]
-  ext n
-  have hc : ∀ k, coeff k A = (b k : ℚ) := fun k => by rw [hA, coeff_mk, a_eq_b]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
-  rcases Nat.lt_or_ge n 19 with hn | hn
-  · linarith [gf_low n hn]
-  · obtain ⟨q, rfl⟩ : ∃ q, n = q + 19 := ⟨n - 19, by omega⟩
-    linarith [gf_high q]
-
 end Count
-
-open PowerSeries in
-/-- The generating function. -/
-theorem gf : PowerSeries.mk (fun n => (a n : ℚ)) * (X ^ 18 - X ^ 17 + X ^ 16 - X ^ 15 + X ^ 14 - X ^ 13 - X ^ 5 + X ^ 4 - X ^ 3 + X ^ 2 - X + 1) =
-      X ^ 18 + 2 * X ^ 17 + 3 * X ^ 16 + 5 * X ^ 15 + 7 * X ^ 14 + 9 * X ^ 13 + 9 * X ^ 12 + 8 * X ^ 11 + 8 * X ^ 10 + 8 * X ^ 9 + 8 * X ^ 8 + 8 * X ^ 7 + 9 * X ^ 6 + 9 * X ^ 5 + 7 * X ^ 4 + 5 * X ^ 3 + 3 * X ^ 2 + 2 * X + 1 := Count.gf
-
-/-- The recurrence. -/
-theorem recur : ∀ n : ℕ, 18 < n → (a n : ℤ) = a (n - 1) - a (n - 2) + a (n - 3) - a (n - 4) + a (n - 5) + a (n - 13) - a (n - 14) + a (n - 15) - a (n - 16) + a (n - 17) - a (n - 18) := Count.recur
-
-open PowerSeries in
-/-- main of the statement, word for word. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => (a n : ℚ)) * (X ^ 18 - X ^ 17 + X ^ 16 - X ^ 15 + X ^ 14 - X ^ 13 - X ^ 5 + X ^ 4 - X ^ 3 + X ^ 2 - X + 1) =
-      X ^ 18 + 2 * X ^ 17 + 3 * X ^ 16 + 5 * X ^ 15 + 7 * X ^ 14 + 9 * X ^ 13 + 9 * X ^ 12 + 8 * X ^ 11 + 8 * X ^ 10 + 8 * X ^ 9 + 8 * X ^ 8 + 8 * X ^ 7 + 9 * X ^ 6 + 9 * X ^ 5 + 7 * X ^ 4 + 5 * X ^ 3 + 3 * X ^ 2 + 2 * X + 1 ∧
-    ∀ n : ℕ, 18 < n → (a n : ℤ) = a (n - 1) - a (n - 2) + a (n - 3) - a (n - 4) + a (n - 5) + a (n - 13) - a (n - 14) + a (n - 15) - a (n - 16) + a (n - 17) - a (n - 18) :=
-  ⟨gf, recur⟩
 
 end OMA.S_oeis_a310031
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a310031.main :=
-  OMA.S_oeis_a310031.conjecture
+open PowerSeries OMA.S_oeis_a310031 Count in
+theorem OMA.solution : type_of% @OMA.S_oeis_a310031.main := by
+  refine ⟨?_, recur⟩
+  rw [show ((X ^ 18 - X ^ 17 + X ^ 16 - X ^ 15 + X ^ 14 - X ^ 13 - X ^ 5 + X ^ 4 - X ^ 3 + X ^ 2 - X + 1) : ℚ⟦X⟧) = 1 - X ^ 1 + X ^ 2 - X ^ 3 + X ^ 4 - X ^ 5 - X ^ 13 + X ^ 14 - X ^ 15 + X ^ 16 - X ^ 17 + X ^ 18 by ring,
+    show (X ^ 18 + 2 * X ^ 17 + 3 * X ^ 16 + 5 * X ^ 15 + 7 * X ^ 14 + 9 * X ^ 13 + 9 * X ^ 12 + 8 * X ^ 11 + 8 * X ^ 10 + 8 * X ^ 9 + 8 * X ^ 8 + 8 * X ^ 7 + 9 * X ^ 6 + 9 * X ^ 5 + 7 * X ^ 4 + 5 * X ^ 3 + 3 * X ^ 2 + 2 * X + 1 : ℚ⟦X⟧) = 1 + 2 * X ^ 1 + 3 * X ^ 2 + 5 * X ^ 3 + 7 * X ^ 4 + 9 * X ^ 5 + 9 * X ^ 6 + 8 * X ^ 7 + 8 * X ^ 8 + 8 * X ^ 9 + 8 * X ^ 10 + 8 * X ^ 11 + 9 * X ^ 12 + 9 * X ^ 13 + 7 * X ^ 14 + 5 * X ^ 15 + 3 * X ^ 16 + 2 * X ^ 17 + X ^ 18 by ring]
+  ext n
+  simp only [mul_sub, mul_add, mul_one, ← map_ofNat (C (R := ℚ)), map_add, map_sub, coeff_C_mul,
+    mul_left_comm _ (C _), coeff_mul_X_pow', coeff_X_pow, coeff_C, coeff_one, coeff_mk]
+  rcases Nat.lt_or_ge n 19 with hn | hn
+  · interval_cases n <;> norm_num [a_eq_b, b, initV, dv, dtabV, tblV, ctabN, nmod, Nat.shiftRight_eq_div_pow]
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 19 := ⟨n - 19, by omega⟩
+    have h := recur (m + 19) (by omega)
+    simp (disch := omega) only [Nat.reduceSubDiff, if_pos, if_neg] at h ⊢
+    qify at h
+    linear_combination h
