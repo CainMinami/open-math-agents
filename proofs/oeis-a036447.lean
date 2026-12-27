@@ -43,60 +43,54 @@ lemma E (x k) (a : 10 ≤ x / 10^k) (b : x / 10^k < 100) :
   have s : 0 < 10^k := by positivity
   have := (le_div_iff_mul_le s).1 a
   have := (div_lt_iff_lt_mul s).1 b
-  have : (digits 10 x).length = k+2 := by
-    have := (lt_digits_length_iff (b := 10) (k := k+1) (by decide) x).2 (by rw [pow_succ]; omega)
-    have := (digits_length_le_iff (b := 10) (k := k+2) (by decide) x).2 (by rw [pow_add]; omega)
-    omega
+  have : (digits 10 x).length = k+2 :=
+    le_antisymm ((digits_length_le_iff (by decide : 1 < 10) x).2 (by rw [pow_add]; omega))
+      ((lt_digits_length_iff (b := 10) (k := k+1) (by decide) x).2 (by rw [pow_succ]; omega))
   rw [← rd _ fun _ => digits_lt_base (by decide), ofDigits_digits, this]
   exact ⟨by rw [rs, add_mul_div_left _ _ s, div_eq_of_lt (rl _ _), zero_add],
     by rw [add_comm, rs]; exact (add_mul_mod_self_left _ 100 _).trans (mod_eq_of_lt (rl 2 _))⟩
-lemma P (x s) (hs : 0 < s) : 2*(x/s) ≤ 2*x/s ∧ 2*x/s < 2*(x/s)+2 :=
-  ⟨(le_div_iff_mul_le hs).2 (by linarith [div_mul_le_self x s]), (div_lt_iff_lt_mul hs).2 (by linarith [lt_mul_div_succ x hs])⟩
 def S (x k : ℕ) (h l : Bool) : Prop :=
   (if h then 80 ≤ x/10^k ∧ x/10^k < 90 else 20 ≤ x/10^k ∧ x/10^k < 25) ∧
   (if l then x%10 = 4 else x%100 = 61 ∨ x%100 = 71)
 lemma A (n k h l) (H : S (a n) k h l) : S (a (n+1)) (k + if h then 1 else 0) l (!h) := by
-  obtain ⟨p, p'⟩ := P (a n) (10^k) (by positivity)
+  have p := mul_div_le_mul_div_assoc 2 (a n) (10^k)
+  have q : 2*a n/10^k < 2*(a n/10^k)+2 :=
+    (div_lt_iff_lt_mul (by positivity)).2 (by linarith [lt_mul_div_succ (a n) (by positivity : 0 < 10^k)])
   have hE := E (2*a n) (k + if h then 1 else 0)
   rw [a]
   cases h <;> cases l <;> simp [S, R, pow_succ, ← Nat.div_div_eq_div_mul] at * <;>
-  obtain ⟨⟨u, v⟩, w⟩ := H <;> obtain ⟨t, b⟩ := hE (by omega) (by omega) <;>
-  generalize 2 * a n / 10 ^ k = q, a n / 10 ^ k = c at * <;>
-  interval_cases c <;> interval_cases q <;> omega
+  obtain ⟨⟨u,v⟩,w⟩ := H <;> specialize hE (by omega) (by omega) <;>
+  generalize 2*a n/10^k = r, a n/10^k = z at * <;>
+  interval_cases z <;> interval_cases r <;> omega
 
-lemma B (n) (hn : 6 ≤ n) : ∃ k, (10^(k+1) ≤ a n ∧ a n < 10^(k+2)) ∧ n ≤ 2*k+5 ∧ 2*k ≤ n := by
-  have inv : ∃ k h l, S (a n) k h l ∧ n = 2*k + 3 + h.toNat + l.toNat := by
-    induction n, hn using Nat.le_induction with
-    | base => exact ⟨1, false, true, by unfold S; decide⟩
-    | succ n _ ih =>
-      obtain ⟨k,h,l,H,e⟩ := ih
-      exact ⟨_,_,_, A _ _ _ _ H, by cases h <;> simp_all; omega⟩
-  obtain ⟨k,h,l,⟨H,_⟩,e⟩ := inv
-  refine ⟨k, ?_⟩
-  have s : 0 < 10^k := by positivity
-  rw [_root_.pow_succ', show 10^(k+2) = 100*10^k by ring, ← le_div_iff_mul_le s, ← div_lt_iff_lt_mul s]
-  cases h <;> cases l <;> simp_all <;> omega
 end
 open Real in
 theorem OMA.solution : type_of% @OMA.S_oeis_a036447.main := by
   let c := log 10 * (1/2)
   rw [sqrt_eq_rpow, rpow_def_of_pos (by norm_num)]
-  have l : Tendsto (fun n : ℕ => log (a n) * (1/n)) atTop (nhds c) := by
-    rw [tendsto_iff_norm_sub_tendsto_zero]
-    refine squeeze_zero' (Eventually.of_forall fun n => norm_nonneg _)
-      ?_ (tendsto_const_div_atTop_nhds_zero_nat (3 * log 10))
+  have bound : ∀ᶠ n : ℕ in atTop, 0 < (a n : ℝ) ∧
+      dist (log (a n) * (1/n)) c ≤ 3 * log 10 / n := by
     filter_upwards [eventually_ge_atTop 6] with n hn
-    obtain ⟨k, ⟨h1,h2⟩,h3,h4⟩ := B n hn
+    obtain ⟨k,h,l,⟨H,_⟩,e⟩ : ∃ k h l, S (a n) k h l ∧ n = 2*k + 3 + h.toNat + l.toNat := by
+      induction n, hn using Nat.le_induction with
+      | base => exact ⟨1, false, true, by unfold S; decide⟩
+      | succ n _ ih =>
+        obtain ⟨k,h,l,H,e⟩ := ih
+        exact ⟨_,_,_, A _ _ _ _ H, by cases h <;> simp_all; omega⟩
+    obtain ⟨h1,h2,h3,h4⟩ : 10^(k+1) ≤ a n ∧ a n < 10^(k+2) ∧ n ≤ 2*k+5 ∧ 2*k ≤ n := by
+      have s : 0 < 10^k := by positivity
+      rw [pow_succ', show 10^(k+2) = 100*10^k by ring, ← Nat.le_div_iff_mul_le s, ← Nat.div_lt_iff_lt_mul s]
+      cases h <;> cases l <;> simp_all <;> omega
     rify at h1 h2 h3 h4
+    have ha := lt_of_lt_of_le (by positivity) h1
+    refine ⟨ha, ?_⟩
     have p := log_le_log (by positivity) h1
-    have q := log_le_log (lt_of_lt_of_le (by positivity) h1) h2.le
+    have q := log_le_log ha h2.le
     rw [log_pow] at p q
     have := log_pos (by norm_num : (1:ℝ) < 10)
-    rw [Real.norm_eq_abs, abs_le]
+    rw [Real.dist_eq, abs_le]
     dsimp [c]
     constructor <;> field_simp <;> push_cast at * <;> nlinarith
-  refine ((continuous_exp.tendsto c).comp l).congr' ?_
-  filter_upwards [eventually_ge_atTop 6] with n hn
-  obtain ⟨k, ⟨h,_⟩,_⟩ := B n hn
-  rify at h
-  simp [rpow_def_of_pos (lt_of_lt_of_le (by positivity) h)]
+  have l := tendsto_iff_dist_tendsto_zero.mpr (squeeze_zero' (Eventually.of_forall fun _ => dist_nonneg) (bound.mono fun _ h => h.2)
+      (tendsto_const_div_atTop_nhds_zero_nat _))
+  exact l.rexp.congr' (bound.mono fun _ h => (rpow_def_of_pos h.1 _).symm)

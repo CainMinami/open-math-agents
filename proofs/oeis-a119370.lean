@@ -18,7 +18,7 @@ gives E = 1 + alpha t E + u t^2 E^2. (4) At u = 1+x, t = x and B = 1 + xE this b
 
 open OMA.S_oeis_a119370
 
-namespace OMA.A119370Proof
+namespace DiagonalEquation
 
 open PowerSeries
 
@@ -42,34 +42,10 @@ lemma exp_derivative {R : Type*} [CommRing R] [Algebra ℚ R]
 lemma equation_unique {A B : PowerSeries ℚ}
     (hA : A = 1 + X * A ^ 2 + X ^ 2 * (A ^ 2 - A))
     (hB : B = 1 + X * B ^ 2 + X ^ 2 * (B ^ 2 - B)) : A = B := by
-  have ha : A = 1 + X * (A ^ 2 + X * (A ^ 2 - A)) := hA.trans (by ring)
-  have hb : B = 1 + X * (B ^ 2 + X * (B ^ 2 - B)) := hB.trans (by ring)
-  ext n
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    cases n with
-    | zero =>
-      have hca := congrArg constantCoeff hA
-      have hcb := congrArg constantCoeff hB
-      simp only [map_add, map_mul, map_pow, map_sub, constantCoeff_one,
-        constantCoeff_X, zero_mul, zero_pow (by omega : 2 ≠ 0), add_zero] at hca hcb
-      simpa only [coeff_zero_eq_constantCoeff] using hca.trans hcb.symm
-    | succ n =>
-      have hs (m : ℕ) (hm : m ≤ n) : coeff m (A ^ 2) = coeff m (B ^ 2) := by
-        simp only [pow_two, coeff_mul]
-        apply Finset.sum_congr rfl
-        intro p hp
-        have hp' : p.1 + p.2 = m := by simpa using hp
-        rw [ih p.1 (by omega), ih p.2 (by omega)]
-      have hca := congrArg (coeff (n + 1)) ha
-      have hcb := congrArg (coeff (n + 1)) hb
-      simp only [map_add, coeff_one, Nat.add_eq_zero_iff, Nat.one_ne_zero,
-        and_false, ite_false, zero_add, coeff_succ_X_mul] at hca hcb
-      rw [hca, hcb, hs n le_rfl]
-      congr 1
-      cases n with
-      | zero => simp
-      | succ n => simp only [coeff_succ_X_mul, map_sub, hs n (by omega), ih n (by omega)]
+  -- Subtracting the equations leaves a factor with constant term one.
+  apply mul_left_cancel₀ (a := 1-X*(A+B)-X^2*(A+B-1))
+  · exact fun hz => by simpa using congrArg constantCoeff hz
+  · linear_combination hA - hB
 
 section Parameter
 
@@ -137,25 +113,12 @@ lemma exponential_quadratic (u : R) (G f : PowerSeries R)
       ring
     · dsimp [E, S]
       simp [disc, exp_constant hcf, hcG, ← one_add_one_eq_two]
-  have hsqr : (E * (1 - C (1 + u) * X + S)) ^ 2 = 4 := by rw [hprod]; ring
-  have hh : (4 : PowerSeries R) *
-      (E - 1 - C (1 + u) * X * E - C u * X ^ 2 * E ^ 2) = 0 := by
-    have hC : C ((1 - u) ^ 2) = (1 - C u) ^ 2 := by simp
-    have hC' : C (1 + u) = 1 + C u := by simp
-    have hC'' : C (2 * (1 + u)) = 2 * (1 + C u) := by simp [map_ofNat]
-    dsimp [disc] at hS
-    rw [hC, hC''] at hS
-    rw [hC'] at hprod hsqr ⊢
-    linear_combination hsqr - E ^ 2 * hS -
-      2 * (E - (1 + C u) * X * E) * hprod
-  have hfour : (4 : PowerSeries R) ≠ 0 := by
-    intro h
-    have h' := congrArg constantCoeff h
-    simp only [map_ofNat, map_zero] at h'
-    exact (Nat.cast_ne_zero.mpr (by decide : (4 : ℕ) ≠ 0)) h'
-  have hh' := (mul_eq_zero.mp hh).resolve_left hfour
-  dsimp [E] at hh'
-  linear_combination hh'
+  -- Eliminate S by multiplying E*S = 2 - E*(1-αX) by the conjugate.
+  change E = 1 + C (1+u)*X*E + C u*X^2*E^2
+  apply mul_left_cancel₀ (a := (4 : PowerSeries R))
+  · exact fun hz => by simpa [map_ofNat] using congrArg constantCoeff hz
+  · simp only [disc, map_add, map_sub, map_pow, map_mul, map_one, map_ofNat] at hS hprod ⊢
+    linear_combination (2+E*S-E*(1-(1+C u)*X))*hprod - E^2*hS
 
 end Parameter
 
@@ -374,8 +337,8 @@ lemma expression_equation :
         X ^ 2 * ((1 + X * subst L (exp ℚ)) ^ 2 - (1 + X * subst L (exp ℚ))) := by
   linear_combination X * specialized_quadratic
 
-end OMA.A119370Proof
+end DiagonalEquation
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a119370.main := by
   intro A hA
-  exact OMA.A119370Proof.equation_unique hA OMA.A119370Proof.expression_equation
+  exact DiagonalEquation.equation_unique hA DiagonalEquation.expression_equation

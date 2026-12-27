@@ -30,26 +30,32 @@ lemma b_ge {b : ℕ → ℕ} (hb : StrictMono b) (h0 : b 0 = 3) (n : ℕ) : n + 
   | zero => omega
   | succ k ih => have h : b k < b (k + 1) := hb (by omega); omega
 
-theorem structure_b {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
+section
+
+variable {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
     (hc : ∀ m : ℕ, 0 < m → (m ∈ Set.range a ↔ m ∉ Set.range b))
     (a1 : a 1 = 2) (b0 : b 0 = 3) (t : ℕ) (c d : ℤ) (hc2 : 2 ≤ c) (hd : -4 ≤ d)
     (hr : ∀ m : ℕ, m ≠ 1 → (a (m + 2) : ℤ) = 2 * b (m + t + 1) - b (m + t) + c * (m + 2) + d)
-    (hl1 : (6 : ℤ) + t + 3 * c + d ≤ a 3) (hg0 : a 2 + 2 ≤ a 3) (hg1 : a 3 + 2 ≤ a 4) :
+    (hl1 : (6 : ℤ) + t + 3 * c + d ≤ a 3) (hg0 : a 2 + 2 ≤ a 3) (hg1 : a 3 + 2 ≤ a 4)
+include hb b0 hr hl1 in
+private lemma lower_bound : ∀ m : ℕ, (m : ℤ) + t + 5 + c * (m + 2) + d ≤ a (m + 2) := by
+  intro m
+  rcases eq_or_ne m 1 with rfl | hm
+  · have e : (1 : ℕ) + 2 = 3 := rfl
+    rw [e]
+    push_cast
+    linarith
+  have h1 := hr m hm
+  have h2 := b_ge hb b0 (m + t + 1)
+  have h4 : b (m + t) < b (m + t + 1) := hb (by omega)
+  omega
+
+include ha hb hc a1 b0 hc2 hd hr hl1 hg0 hg1
+
+theorem structure_b :
     ∀ n, ∃ J, 1 ≤ J ∧ b n = n + J + 2 ∧ a J < b n ∧ b n < a (J + 1) ∧
       (∀ k, n = k + 1 → (b n = b k + 1 ∨ (b n = b k + 2 ∧ b n = a J + 1 ∧ 2 ≤ J))) := by
-  have hbg := b_ge hb b0
-  have hlow : ∀ m : ℕ, (m : ℤ) + t + 5 + c * (m + 2) + d ≤ a (m + 2) := by
-    intro m
-    rcases eq_or_ne m 1 with rfl | hm
-    · have e : (1 : ℕ) + 2 = 3 := rfl
-      rw [e]
-      push_cast
-      linarith
-    have h1 := hr m hm
-    have h2 := hbg (m + t + 1)
-    have h3 := hb (Nat.lt_succ_self (m + t))
-    have h4 : b (m + t) < b (m + t + 1) := h3
-    omega
+  have hlow := lower_bound hb b0 t c d hr hl1
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -134,11 +140,7 @@ theorem structure_b {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
         subst this
         exact Or.inl hnext
 
-theorem bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
-    (hc : ∀ m : ℕ, 0 < m → (m ∈ Set.range a ↔ m ∉ Set.range b))
-    (a1 : a 1 = 2) (b0 : b 0 = 3) (t : ℕ) (c d : ℤ) (hc2 : 2 ≤ c) (hd : -4 ≤ d)
-    (hr : ∀ m : ℕ, m ≠ 1 → (a (m + 2) : ℤ) = 2 * b (m + t + 1) - b (m + t) + c * (m + 2) + d)
-    (hl1 : (6 : ℤ) + t + 3 * c + d ≤ a 3) (hg0 : a 2 + 2 ≤ a 3) (hg1 : a 3 + 2 ≤ a 4)
+theorem bounds
     (θ L U : ℝ) (hθ0 : 0 < θ) (hθ : θ * (c + θ) = 1)
     (hA : t + 3 + d + θ * (t - L) ≤ U)
     (hB : L ≤ t + 2 + d + θ * (t + 1 - c - θ - U))
@@ -146,17 +148,7 @@ theorem bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
     (h3L : L ≤ (a 3 : ℝ) - (c + 1 + θ) * 3) (h3U : (a 3 : ℝ) - (c + 1 + θ) * 3 ≤ U) :
     ∀ n : ℕ, 2 ≤ n → L ≤ (a n : ℝ) - (c + 1 + θ) * n ∧ (a n : ℝ) - (c + 1 + θ) * n ≤ U := by
   have hS := structure_b ha hb hc a1 b0 t c d hc2 hd hr hl1 hg0 hg1
-  have hlow : ∀ m : ℕ, (m : ℤ) + t + 5 + c * (m + 2) + d ≤ a (m + 2) := by
-    intro m
-    rcases eq_or_ne m 1 with rfl | hm
-    · have e : (1 : ℕ) + 2 = 3 := rfl
-      rw [e]
-      push_cast
-      linarith
-    have h1 := hr m hm
-    have h2 := b_ge hb b0 (m + t + 1)
-    have h4 : b (m + t) < b (m + t + 1) := hb (by omega)
-    omega
+  have hlow := lower_bound hb b0 t c d hr hl1
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -170,16 +162,14 @@ theorem bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
     obtain ⟨J, hJ1, hbn, hJa, hJb, hgap⟩ := hS (m + t + 1)
     have hrec := hr m hm1
     have hg := hgap (m + t) rfl
-    have hval : ∃ e : ℤ, 0 ≤ e ∧ e ≤ 1 ∧ (J = 1 → e = 0) ∧
-        (a (m + 2) : ℤ) = (c + 1) * (m + 2) + t + 2 + d + J + e := by
-      rcases hg with h | ⟨h, -, hJ2⟩
-      · refine ⟨0, le_rfl, by norm_num, fun _ => rfl, ?_⟩
-        have e3 : (c + 1) * ((m : ℤ) + 2) = c * (m + 2) + m + 2 := by ring
-        rw [e3]; omega
-      · refine ⟨1, by norm_num, le_rfl, fun h => by omega, ?_⟩
-        have e3 : (c + 1) * ((m : ℤ) + 2) = c * (m + 2) + m + 2 := by ring
-        rw [e3]; omega
-    obtain ⟨e, he0, he1, heJ, hval⟩ := hval
+    let e : ℤ := (b (m + t + 1) : ℤ) - b (m + t) - 1
+    have he0 : 0 ≤ e := by dsimp [e]; omega
+    have he1 : e ≤ 1 := by dsimp [e]; omega
+    have heJ : J = 1 → e = 0 := by dsimp [e]; omega
+    have hval : (a (m + 2) : ℤ) = (c + 1) * (m + 2) + t + 2 + d + J + e := by
+      rw [add_mul, one_mul]
+      dsimp [e]
+      omega
     have hvalR : (a (m + 2) : ℝ) = (c + 1) * (m + 2) + t + 2 + d + J + e := by exact_mod_cast hval
     have he0R : (0 : ℝ) ≤ e := by exact_mod_cast he0
     have he1R : (e : ℝ) ≤ 1 := by exact_mod_cast he1
@@ -225,8 +215,7 @@ theorem bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
         nlinarith
       · have hJe : J = 1 := by omega
         have he : e = 0 := heJ hJe
-        subst hJe he
-        rw [hvalR]
+        rw [hvalR, hJe, he]
         push_cast
         nlinarith
 
@@ -234,11 +223,7 @@ theorem bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
 -- Conversion to b. With b n = n + J + 2 and a J < b n < a (J + 1), the upper bound on a (J + 1)
 -- and b n + 1 <= a (J + 1) give 1 - θ (U - 2) <= b n - (1 + θ) n; the lower bound on a J (J >= 2)
 -- and a J + 1 <= b n give b n - (1 + θ) n <= 2 + θ (1 - L), and J = 1 gives b n = n + 3.
-theorem b_bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
-    (hc : ∀ m : ℕ, 0 < m → (m ∈ Set.range a ↔ m ∉ Set.range b))
-    (a1 : a 1 = 2) (b0 : b 0 = 3) (t : ℕ) (c d : ℤ) (hc2 : 2 ≤ c) (hd : -4 ≤ d)
-    (hr : ∀ m : ℕ, m ≠ 1 → (a (m + 2) : ℤ) = 2 * b (m + t + 1) - b (m + t) + c * (m + 2) + d)
-    (hl1 : (6 : ℤ) + t + 3 * c + d ≤ a 3) (hg0 : a 2 + 2 ≤ a 3) (hg1 : a 3 + 2 ≤ a 4)
+theorem b_bounds
     (θ L U : ℝ) (hθ0 : 0 < θ) (hθ : θ * (c + θ) = 1)
     (hA : t + 3 + d + θ * (t - L) ≤ U)
     (hB : L ≤ t + 2 + d + θ * (t + 1 - c - θ - U))
@@ -279,6 +264,8 @@ theorem b_bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
       rw [hbnR]
       push_cast
       nlinarith
+
+end
 
 end OMA.Compl
 

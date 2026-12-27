@@ -2,60 +2,9 @@ import OMAStatements.S_oeis_a107363
 
 -- Creighton Dement conjectured the Fibonacci and Pellian descriptions in OEIS A107363. The six residue classes satisfy the same second-order recurrence.
 
-namespace OMA.A107363
+namespace FibColumns
 
-open PowerSeries S_oeis_a107363
-
-lemma num_expanded : num =
-    (1 + X - X^2 + X^3 + X^4 + X^4 + X^6 - X^7 - X^8 - X^8 - X^8 - X^9 : ℤ⟦X⟧) := by
-  unfold num
-  ring
-
-lemma a_coeff_equation (n : ℕ) : a n = coeff n num
-    + 4 * (if 6 ≤ n then a (n - 6) else 0)
-    + (if 12 ≤ n then a (n - 12) else 0) := by
-  let f := num * invOfUnit den 1
-  have hd : den = (1 - 4 * X^6 - X^12 : ℤ⟦X⟧) := by unfold den; ring
-  have hc : constantCoeff den = (1 : ℤˣ) := by simp [den]
-  have he : f - (f*X^6 + f*X^6 + f*X^6 + f*X^6) - f*X^12 = num := by
-    calc
-      _ = f * den := by rw [hd]; ring
-      _ = num := by dsimp [f]; rw [mul_assoc, invOfUnit_mul den 1 hc, mul_one]
-  have hh := congrArg (coeff n) he
-  simp only [map_sub, map_add, coeff_mul_X_pow'] at hh
-  change coeff n f = coeff n num
-    + 4 * (if 6 ≤ n then coeff (n - 6) f else 0)
-    + (if 12 ≤ n then coeff (n - 12) f else 0)
-  linarith only [hh]
-
-lemma a_recurrence (n : ℕ) : a (n + 12) = 4 * a (n + 6) + a n := by
-  have h := a_coeff_equation (n + 12)
-  simpa [num_expanded, map_add, map_sub, coeff_one, coeff_X, coeff_X_pow,
-    show 6 ≤ n + 12 by omega, show n + 12 - 6 = n + 6 by omega] using h
-
-@[simp] lemma a_init : a 0 = 1 ∧ a 1 = 1 ∧ a 2 = -1 ∧ a 3 = 1 ∧ a 4 = 2 ∧ a 5 = 0 ∧ a 6 = 5 ∧
-    a 7 = 3 ∧ a 8 = -7 ∧ a 9 = 3 ∧ a 10 = 8 ∧ a 11 = 0 := by
-  have h := a_coeff_equation
-  have h0 := h 0
-  have h1 := h 1
-  have h2 := h 2
-  have h3 := h 3
-  have h4 := h 4
-  have h5 := h 5
-  have h6 := h 6
-  have h7 := h 7
-  have h8 := h 8
-  have h9 := h 9
-  have h10 := h 10
-  have h11 := h 11
-  norm_num [num_expanded, coeff_X] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
-  omega
-
-end OMA.A107363
-
-namespace OMA.A107363
-
-open S_oeis_a107363
+open PowerSeries OMA.S_oeis_a107363
 
 def expected (k : ℕ) : ℕ → ℤ
   | 0 => Nat.fib (3 * k + 2)
@@ -66,13 +15,8 @@ def expected (k : ℕ) : ℕ → ℤ
   | _ => 0
 
 lemma fib_six (n : ℕ) : Nat.fib (n + 6) = 4 * Nat.fib (n + 3) + Nat.fib n := by
-  have h₀ := @Nat.fib_add_two n
-  have h₁ := @Nat.fib_add_two (n + 1)
-  have h₂ := @Nat.fib_add_two (n + 2)
-  have h₃ := @Nat.fib_add_two (n + 3)
-  have h₄ := @Nat.fib_add_two (n + 4)
-  norm_num [Nat.add_assoc] at h₀ h₁ h₂ h₃ h₄
-  omega
+  simp [Nat.fib_add_two]
+  ring
 
 lemma expected_step (k r : ℕ) (hr : r < 6) :
     expected (k + 2) r = 4 * expected (k + 1) r + expected k r := by
@@ -84,46 +28,40 @@ lemma expected_step (k r : ℕ) (hr : r < 6) :
   interval_cases r <;> simp [expected, hf, b]
   ring
 
-theorem columns (k r : ℕ) (hr : r < 6) : a (6 * k + r) = expected k r := by
-  induction k using Nat.twoStepInduction with
-  | zero => interval_cases r <;> norm_num [expected, Nat.fib, b]
-  | one => interval_cases r <;> norm_num [expected, Nat.fib, b]
-  | more k ih₀ ih₁ =>
-    rw [show 6 * (k + 2) + r = (6 * k + r) + 12 by omega, a_recurrence,
-      show 6 * k + r + 6 = 6 * (k + 1) + r by omega, ih₀, ih₁, expected_step k r hr]
 
-end OMA.A107363
+-- Assemble the six columns into a single series, then check its numerator.
+lemma value (i : ℕ) : a i = expected (i / 6) (i % 6) := by
+  let F : ℤ⟦X⟧ := mk fun n => expected (n / 6) (n % 6)
+  have he : F * den = num := by
+    rw [show den = 1-X^6*4-X^12 by unfold den; ring,
+        show num = 1+X-X^2+X^3+X^4*2+X^6-X^7-X^8*3-X^9 by unfold num; ring]
+    ext n
+    simp [F,← map_ofNat C,-eq_intCast,mul_sub,← mul_assoc,coeff_mul_X_pow',coeff_X]
+    by_cases h : n < 12
+    · interval_cases n <;> norm_num [expected,Nat.fib,b]
+    rw [if_pos (show 6 ≤ n by omega), if_pos (show 12 ≤ n by omega)]
+    have r := expected_step ((n-12)/6) (n%6) (by omega)
+    rw [show (n-12)/6 + 2 = n/6 by omega, show (n-12)/6 + 1 = (n-6)/6 by omega] at r
+    rw [show (n-6)%6 = n%6 by omega, show (n-12)%6 = n%6 by omega]
+    split_ifs <;> omega
+  rw [a, ← he, mul_assoc, mul_invOfUnit den 1 (by simp [den]), mul_one, coeff_mk]
 
-namespace OMA.A107363
+lemma pell_positive (k : ℕ) : 0 < b k := by
+  induction k using Nat.twoStepInduction <;> rw [b] <;> omega
 
-open OMA.S_oeis_a107363
+end FibColumns
 
-lemma pell_positive : ∀ k : ℕ, 0 < b k
-  | 0 => by decide
-  | 1 => by decide
-  | k + 2 => by
-    have h₀ := pell_positive k
-    have h₁ := pell_positive (k + 1)
-    rw [b]
-    omega
+open FibColumns OMA.S_oeis_a107363
 
-theorem finish (h : ∀ k r : ℕ, r < 6 → a (6 * k + r) = expected k r) :
-    Set.range (fun n : ℕ => (Nat.fib n : ℤ)) = {x : ℤ | ∃ n : ℕ, a n = x ∧ 0 ≤ x} ∧
-    Set.range (fun n : ℕ => (Nat.fib n : ℤ)) = {x : ℤ | ∃ n : ℕ, n % 6 ≠ 2 ∧ a n = x} ∧
-    ∀ n : ℕ, a (6 * n + 2) = - b n := by
-  have value (i : ℕ) : a i = expected (i / 6) (i % 6) := by
-    simpa only [Nat.div_add_mod] using h (i / 6) (i % 6) (by omega)
+theorem OMA.solution : type_of% @OMA.S_oeis_a107363.main := by
+  have h (k r : ℕ) (hr : r < 6) : a (6*k+r) = expected k r := by
+    rw [value, show (6*k+r)/6 = k by omega, show (6*k+r)%6 = r by omega]
   have member (i : ℕ) (hi : i % 6 ≠ 2) : a i ∈ Set.range (fun n : ℕ => (Nat.fib n : ℤ)) := by
     rw [value]
     have hr : i % 6 < 6 := by omega
     generalize i % 6 = r at hi hr ⊢
-    interval_cases r
-    · exact ⟨_, rfl⟩
-    · exact ⟨_, rfl⟩
-    · contradiction
-    · exact ⟨_, rfl⟩
-    · exact ⟨_, rfl⟩
-    · exact ⟨0, rfl⟩
+
+    interval_cases r <;> first | contradiction | exact ⟨_,rfl⟩ | exact ⟨0,rfl⟩
   have regular (i : ℕ) : i % 6 ≠ 2 ↔ 0 ≤ a i := by
     constructor
     · intro hi
@@ -136,38 +74,24 @@ theorem finish (h : ∀ k r : ℕ, r < 6 → a (6 * k + r) = expected k r) :
       change a i = -b (i / 6) at hv
       have hp := pell_positive (i / 6)
       omega
-  have realizes (j : ℕ) : ∃ i : ℕ, i % 6 ≠ 2 ∧ a i = (Nat.fib j : ℤ) := by
-    cases j with
-    | zero => exact ⟨5, by decide, h 0 5 (by decide)⟩
-    | succ j =>
-      have witness (r : ℕ) (hr : r < 6) (hnot : r ≠ 2)
-          (hv : expected (j / 3) r = (Nat.fib (j + 1) : ℤ)) :
-          ∃ i : ℕ, i % 6 ≠ 2 ∧ a i = (Nat.fib (j + 1) : ℤ) :=
-        ⟨6 * (j / 3) + r, by omega, (h _ _ hr).trans hv⟩
-      rcases (show j % 3 = 0 ∨ j % 3 = 1 ∨ j % 3 = 2 by omega) with ht | ht | ht
-      · apply witness 1 (by decide) (by decide)
-        exact congrArg (fun t : ℕ => (Nat.fib t : ℤ)) (by omega : 3 * (j / 3) + 1 = j + 1)
-      · apply witness 0 (by decide) (by decide)
-        exact congrArg (fun t : ℕ => (Nat.fib t : ℤ)) (by omega : 3 * (j / 3) + 2 = j + 1)
-      · apply witness 4 (by decide) (by decide)
-        exact congrArg (fun t : ℕ => (Nat.fib t : ℤ)) (by omega : 3 * (j / 3) + 3 = j + 1)
-  have hrange : Set.range (fun n : ℕ => (Nat.fib n : ℤ)) =
+
+  have range_eq : Set.range (fun n : ℕ => (Nat.fib n : ℤ)) =
       {x : ℤ | ∃ n : ℕ, n % 6 ≠ 2 ∧ a n = x} := by
     ext x
     constructor
-    · rintro ⟨j, rfl⟩
-      exact realizes j
+    · rintro ⟨_ | j, rfl⟩
+      · exact ⟨5, by omega, h 0 5 (by omega)⟩
+      rcases (show j % 3 = 0 ∨ j % 3 = 1 ∨ j % 3 = 2 by omega) with ht | ht | ht
+      · refine ⟨6*(j/3)+1, by omega, h _ 1 (by omega) |>.trans ?_⟩
+        simp [expected, show 3*(j/3)+1 = j+1 by omega]
+      · refine ⟨6*(j/3)+0, by omega, h _ 0 (by omega) |>.trans ?_⟩
+        simp [expected, show 3*(j/3)+2 = j+1 by omega]
+      · refine ⟨6*(j/3)+4, by omega, h _ 4 (by omega) |>.trans ?_⟩
+        simp [expected, show 3*(j/3)+3 = j+1 by omega]
     · rintro ⟨i, hi, rfl⟩
       exact member i hi
-  refine ⟨?_, hrange, fun n => h n 2 (by decide)⟩
-  rw [hrange]
+  refine ⟨?_, range_eq, fun n => h n 2 (by omega)⟩
+  rw [range_eq]
   ext x
-  constructor
-  · rintro ⟨i, hi, rfl⟩
-    exact ⟨i, rfl, (regular i).mp hi⟩
-  · rintro ⟨i, rfl, hi⟩
-    exact ⟨i, (regular i).mpr hi, rfl⟩
-
-end OMA.A107363
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a107363.main := OMA.A107363.finish OMA.A107363.columns
+  simp only [Set.mem_setOf_eq, regular]
+  grind

@@ -3,12 +3,11 @@ import OMAStatements.S_oeis_a064796
 open OMA.S_oeis_a064796 (f)
 
 theorem C (n : ℕ) : f n = ((n + 1) / 2) * (n + 2 - (n + 1) / 2) := by
-  let k := n / 2
-  by_cases hp : n % 2 = 1
-  · have h : (n + 1) * (n + 3) = (k + 1) * (k + 2) * 4 := by rw [show n = 2 * k + 1 by omega]; ring
-    rw [f, if_pos hp, h, show (n + 1) / 2 = k + 1 by omega, show n + 2 - (k + 1) = k + 2 by omega]; omega
-  · have h : n * (n + 4) = k * (k + 2) * 4 := by rw [show n = 2 * k by omega]; ring
-    rw [f, if_neg hp, h, show (n + 1) / 2 = k by omega, show n + 2 - k = k + 2 by omega]; omega
+  obtain ⟨k, rfl|rfl⟩ : ∃ k, n=2*k ∨ n=2*k+1 := ⟨n/2, by omega⟩
+  · rw [f, if_neg (by omega), show (2*k+1)/2=k by omega, show 2*k+2-k=k+2 by omega]
+    apply Nat.div_eq_of_lt_le <;> nlinarith
+  · rw [f, if_pos (by omega), show (2*k+1+1)/2=k+1 by omega, show 2*k+1+2-(k+1)=k+2 by omega]
+    apply Nat.div_eq_of_lt_le <;> nlinarith
 
 theorem R {n : ℕ} (i : Fin n) : (finRotate n i).1 = if i.1 + 1 < n then i.1 + 1 else 0 := by
   have := i.neZero
@@ -25,18 +24,15 @@ theorem ZI (n : ℕ) : Function.Injective (@Z n) := by
   simp only [Z] at this
   ext; split at this <;> split at this <;> omega
 
-theorem ZV {n : ℕ} (i : Fin n) : (Z i).1 + 1 = if i.1 % 2 = 0 then i.1 / 2 + 1 else n - i.1 / 2 := by
-  simp only [Z]; split <;> omega
-
 theorem P (n u v : ℕ) (hu : u ≤ (n + 1) / 2) (hv : u + v ≤ n + 2) : u * v ≤ f n := by
   rw [C]
-  have : (n + 1) / 2 * 2 ≤ n + 1 := by omega
-  generalize (n + 1) / 2 = m at *
-  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hu
-  calc u * v ≤ u * (n + 2 - (u + d) + d) := Nat.mul_le_mul_left _ (by omega)
-    _ ≤ _ := by
-      have : u ≤ n + 2 - (u + d) := by omega
-      generalize n + 2 - (u + d) = w at *; nlinarith
+  set m := (n+1)/2
+  set w := n+2-m
+  obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le hu
+  have h : u ≤ w := by omega
+  have h' : v ≤ w+d := by omega
+  rw [hd]
+  nlinarith
 
 theorem L (n : ℕ) (hn : 3 ≤ n) (σ : Equiv.Perm (Fin n)) :
     ∃ i : Fin n, f n ≤ ((σ i : ℕ) + 1) * ((σ (finRotate n i) : ℕ) + 1) := by
@@ -63,9 +59,8 @@ theorem L (n : ℕ) (hn : 3 ≤ n) (σ : Equiv.Perm (Fin n)) :
   · push Not at hh
     let H (j : Fin (n - m)) : Fin n := ⟨m + j.1, by omega⟩
     let D (j : Fin (n - m)) : Fin m := ⟨(t (H j)).1, hh _ (Nat.le_add_right _ _)⟩
-    have hD : Function.Injective D := fun i j h => by
-      have := congrArg Fin.val (ti (Fin.ext (congrArg (fun z : Fin m => z.1) h) : t (H i) = t (H j)))
-      ext; simp only [H] at this; omega
+    have hD : Function.Injective D := fun i j h =>
+      Fin.ext (Nat.add_left_cancel (congrArg Fin.val (ti (Fin.ext (congrArg (fun z : Fin m => z.1) h) : t (H i) = t (H j)))))
     have hc : n - m ≤ m := by simpa using Fintype.card_le_of_injective D hD
     have hs := ((Fintype.bijective_iff_injective_and_card D).2 ⟨hD, by simp; omega⟩).2
     have hp (y : Fin n) (hy : y.1 < m) : ∃ j, t (H j) = y := by
@@ -93,7 +88,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a064796.main := fun n hn => ⟨L n h
   refine hi.trans ?_
   show ((Z i).1 + 1) * ((Z (finRotate n i)).1 + 1) ≤ f n
   have := R i
-  rw [ZV, ZV]
+  simp only [Z]
   split at this <;> split <;> split <;> first
     | exact P n _ _ (by omega) (by omega)
     | (rw [Nat.mul_comm]; exact P n _ _ (by omega) (by omega))⟩
