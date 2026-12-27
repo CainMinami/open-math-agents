@@ -805,25 +805,7 @@ private lemma spiral_side_j (kZ jt : ℤ) (hkZ : 1 ≤ kZ) (hjt0 : 0 ≤ jt) (hj
     (pt.1 + pt.2 = kZ → jt = kZ - 1 + pt.2) ∧
     (pt.1 + pt.2 = -kZ → jt = 4 * kZ - 1 - pt.2) := by
   rw [hpt]
-  split_ifs
-  · exact ⟨fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega,
-      fun _ => Or.inr ⟨by simp; first | done | omega, by simp; first | done | omega⟩, fun h => by simp at h; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega⟩
-  · exact ⟨fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega,
-      fun _ => by simp; first | done | omega, fun h => by simp at h; first | done | omega⟩
-  · exact ⟨fun _ => by simp; first | done | omega, fun h => by simp at h; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega⟩
-  · exact ⟨fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun _ => by simp; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega⟩
-  · exact ⟨fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun _ => by simp; first | done | omega⟩
-  · exact ⟨fun h => by simp at h; first | done | omega, fun _ => by simp; first | done | omega,
-      fun h => Or.inl ⟨by simp, by simp at h; first | done | omega⟩, fun h => by simp at h; first | done | omega,
-      fun h => by simp at h; first | done | omega, fun h => by simp at h; first | done | omega⟩
+  split_ifs <;> simp <;> omega
 
 private lemma spiral_line_convex (n : ℕ) :
     (∀ p ∈ S n, ∀ q ∈ S n, p.2 = q.2 → p.1 < q.1 → (p.1 + 1, p.2) ∈ S n) ∧
@@ -909,62 +891,32 @@ private lemma spiral_line_convex (n : ℕ) :
         · exact hexNorm_ge_of_coord (by omega) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h)))))
         · exact hexNorm_ge_of_coord (by omega) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h)))))
       have := spiral_hexNorm iq; rw [hsq] at this; omega
-    have hir_pos : ir ≠ 0 := by intro h; subst h; rw [ring_zero] at hir_ring; omega
-    have hip_pos : ip ≠ 0 := by intro h; subst h; rw [ring_zero] at hip_ring; omega
-    have hiq_pos : iq ≠ 0 := by intro h; subst h; rw [ring_zero] at hiq_ring; omega
-    have ⟨_, h_ir1, h_ir2⟩ := ring_spec ir (by omega)
-    have ⟨_, h_ip1, h_ip2⟩ := ring_spec ip (by omega)
-    have ⟨_, h_iq1, h_iq2⟩ := ring_spec iq (by omega)
-    rw [hir_ring] at h_ir1 h_ir2
-    rw [hip_ring] at h_ip1 h_ip2
-    rw [hiq_ring] at h_iq1 h_iq2
-    have hsub : ((k - 1 : ℕ) : ℤ) = (k : ℤ) - 1 := Nat.cast_sub hk1
-    set jr : ℤ := (ir : ℤ) - 3 * (k : ℤ) * ((k : ℤ) - 1) - 1
-    set jp : ℤ := (ip : ℤ) - 3 * (k : ℤ) * ((k : ℤ) - 1) - 1
-    set jq : ℤ := (iq : ℤ) - 3 * (k : ℤ) * ((k : ℤ) - 1) - 1
-    have hjr_lo : 0 ≤ jr := by have : ((3*k*(k-1):ℕ):ℤ) < ir := by exact_mod_cast h_ir1
-                               push_cast [hsub] at this; linarith
-    have hjr_hi : jr ≤ 6 * (k : ℤ) - 1 := by
-      have : (ir:ℤ) ≤ ((3*k*(k+1):ℕ):ℤ) := by exact_mod_cast h_ir2
-      push_cast at this; nlinarith
-    have hjp_lo : 0 ≤ jp := by have : ((3*k*(k-1):ℕ):ℤ) < ip := by exact_mod_cast h_ip1
-                               push_cast [hsub] at this; linarith
-    have hjp_hi : jp ≤ 6 * (k : ℤ) - 1 := by
-      have : (ip:ℤ) ≤ ((3*k*(k+1):ℕ):ℤ) := by exact_mod_cast h_ip2
-      push_cast at this; nlinarith
-    have hjq_lo : 0 ≤ jq := by have : ((3*k*(k-1):ℕ):ℤ) < iq := by exact_mod_cast h_iq1
-                               push_cast [hsub] at this; linarith
-    have hjq_hi : jq ≤ 6 * (k : ℤ) - 1 := by
-      have : (iq:ℤ) ≤ ((3*k*(k+1):ℕ):ℤ) := by exact_mod_cast h_iq2
-      push_cast at this; nlinarith
+    let J (i : ℕ) := (i : ℤ) - 3 * (k : ℤ) * ((k : ℤ) - 1) - 1
+    -- Every point of this ring has the same six side descriptions.
+    have side (i : ℕ) (u : ℤ × ℤ) (hs : spiral i = u) (hr : ring i = k) :
+        (u.2 = (k : ℤ) → J i = 2 * (k : ℤ) - 1 - u.1) ∧
+        (u.2 = -(k : ℤ) → J i = 5 * (k : ℤ) - 1 + u.1) ∧
+        (u.1 = (k : ℤ) → (u.2 = -(k : ℤ) ∧ J i = 6 * (k : ℤ) - 1) ∨
+          (1 - (k : ℤ) ≤ u.2 ∧ J i = (k : ℤ) - 1 + u.2)) ∧
+        (u.1 = -(k : ℤ) → J i = 4 * (k : ℤ) - 1 - u.2) ∧
+        (u.1 + u.2 = (k : ℤ) → J i = (k : ℤ) - 1 + u.2) ∧
+        (u.1 + u.2 = -(k : ℤ) → J i = 4 * (k : ℤ) - 1 - u.2) := by
+      have hi : i ≠ 0 := by intro h; subst i; rw [ring_zero] at hr; omega
+      obtain ⟨_, lo, up⟩ := ring_spec i (by omega)
+      rw [hr] at lo up
+      have hsub : ((k-1 : ℕ) : ℤ) = (k : ℤ) - 1 := Nat.cast_sub hk1
+      zify [hk1] at lo up
+      refine spiral_side_j _ _ hkZ ?_ ?_ u ?_
+      · unfold J; linarith
+      · unfold J; nlinarith
+      · rw [← hs]; unfold spiral; simp only [hi, ↓reduceIte, hr, J]
     have h_ir_lt : ir < n := by
-      have hsp_r : r =
-          if jr ≤ (k : ℤ) - 1 then ((k : ℤ), 1 - (k : ℤ) + jr)
-          else if jr - ((k : ℤ) - 1) ≤ (k : ℤ) then ((k : ℤ) - (jr - ((k : ℤ) - 1)), jr - ((k : ℤ) - 1))
-          else if jr - ((k : ℤ) - 1) ≤ 2 * (k : ℤ) then ((k : ℤ) - (jr - ((k : ℤ) - 1)), (k : ℤ))
-          else if jr - ((k : ℤ) - 1) ≤ 3 * (k : ℤ) then (-(k : ℤ), 3 * (k : ℤ) - (jr - ((k : ℤ) - 1)))
-          else if jr - ((k : ℤ) - 1) ≤ 4 * (k : ℤ) then ((jr - ((k : ℤ) - 1)) - 4 * (k : ℤ), 3 * (k : ℤ) - (jr - ((k : ℤ) - 1)))
-          else ((jr - ((k : ℤ) - 1)) - 4 * (k : ℤ), -(k : ℤ)) := by
-        rw [← hsr]; unfold spiral; simp only [hir_pos, ↓reduceIte, hir_ring, jr]
-      have hsp_p : p =
-          if jp ≤ (k : ℤ) - 1 then ((k : ℤ), 1 - (k : ℤ) + jp)
-          else if jp - ((k : ℤ) - 1) ≤ (k : ℤ) then ((k : ℤ) - (jp - ((k : ℤ) - 1)), jp - ((k : ℤ) - 1))
-          else if jp - ((k : ℤ) - 1) ≤ 2 * (k : ℤ) then ((k : ℤ) - (jp - ((k : ℤ) - 1)), (k : ℤ))
-          else if jp - ((k : ℤ) - 1) ≤ 3 * (k : ℤ) then (-(k : ℤ), 3 * (k : ℤ) - (jp - ((k : ℤ) - 1)))
-          else if jp - ((k : ℤ) - 1) ≤ 4 * (k : ℤ) then ((jp - ((k : ℤ) - 1)) - 4 * (k : ℤ), 3 * (k : ℤ) - (jp - ((k : ℤ) - 1)))
-          else ((jp - ((k : ℤ) - 1)) - 4 * (k : ℤ), -(k : ℤ)) := by
-        rw [← hsp]; unfold spiral; simp only [hip_pos, ↓reduceIte, hip_ring, jp]
-      have hsp_q : q =
-          if jq ≤ (k : ℤ) - 1 then ((k : ℤ), 1 - (k : ℤ) + jq)
-          else if jq - ((k : ℤ) - 1) ≤ (k : ℤ) then ((k : ℤ) - (jq - ((k : ℤ) - 1)), jq - ((k : ℤ) - 1))
-          else if jq - ((k : ℤ) - 1) ≤ 2 * (k : ℤ) then ((k : ℤ) - (jq - ((k : ℤ) - 1)), (k : ℤ))
-          else if jq - ((k : ℤ) - 1) ≤ 3 * (k : ℤ) then (-(k : ℤ), 3 * (k : ℤ) - (jq - ((k : ℤ) - 1)))
-          else if jq - ((k : ℤ) - 1) ≤ 4 * (k : ℤ) then ((jq - ((k : ℤ) - 1)) - 4 * (k : ℤ), 3 * (k : ℤ) - (jq - ((k : ℤ) - 1)))
-          else ((jq - ((k : ℤ) - 1)) - 4 * (k : ℤ), -(k : ℤ)) := by
-        rw [← hsq]; unfold spiral; simp only [hiq_pos, ↓reduceIte, hiq_ring, jq]
-      have hcr := spiral_side_j (k : ℤ) jr hkZ hjr_lo hjr_hi r hsp_r
-      have hcp := spiral_side_j (k : ℤ) jp hkZ hjp_lo hjp_hi p hsp_p
-      have hcq := spiral_side_j (k : ℤ) jq hkZ hjq_lo hjq_hi q hsp_q
+      let jr := J ir
+      let jp := J ip
+      let jq := J iq
+      have hcr := side ir r hsr hir_ring
+      have hcp := side ip p hsp hip_ring
+      have hcq := side iq q hsq hiq_ring
       have hj_le : jr ≤ max jp jq := by
         rcases hcases with ⟨hr2, hp2, hq2, hlt1, hle1⟩ |
           ⟨hr2, hp2, hq2, hlt1, hle1⟩ |
@@ -976,23 +928,17 @@ private lemma spiral_line_convex (n : ℕ) :
           exact le_trans (by omega) (le_max_left jp jq)
         · have e1 := hcr.2.1 hr2; have e3 := hcq.2.1 hq2
           exact le_trans (by omega) (le_max_right jp jq)
-        · rcases hcr.2.2.1 hr1 with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;>
-          rcases hcp.2.2.1 hp1 with ⟨h3, h4⟩ | ⟨h3, h4⟩ <;>
-          rcases hcq.2.2.1 hq1 with ⟨h5, h6⟩ | ⟨h5, h6⟩
-          · omega
-          · exact le_trans (by omega) (le_max_left jp jq)
-          · omega
-          · exact le_trans (by omega) (le_max_right jp jq)
-          · omega
-          · exact le_trans (by omega) (le_max_left jp jq)
-          · omega
-          · exact le_trans (by omega) (le_max_right jp jq)
+        · have e1 := hcr.2.2.1 hr1
+          have e2 := hcp.2.2.1 hp1
+          have e3 := hcq.2.2.1 hq1
+          omega
         · have e1 := hcr.2.2.2.1 hr1; have e2 := hcp.2.2.2.1 hp1
           exact le_trans (by omega) (le_max_left jp jq)
         · have e1 := hcr.2.2.2.2.1 hrz; have e3 := hcq.2.2.2.2.1 hqz
           exact le_trans (by omega) (le_max_right jp jq)
         · have e1 := hcr.2.2.2.2.2 hrz; have e2 := hcp.2.2.2.2.2 hpz
           exact le_trans (by omega) (le_max_left jp jq)
+      dsimp [jr, jp, jq, J] at hj_le
       have : (ir : ℤ) ≤ max (ip : ℤ) (iq : ℤ) := by omega
       omega
     exact Finset.mem_image.mpr ⟨ir, Finset.mem_range.mpr h_ir_lt, hsr⟩
@@ -1245,54 +1191,15 @@ private lemma a_sq_lt (n : ℕ) (hn : 1 ≤ n) : (a n - 1) ^ 2 + 3 < 12 * n := b
         push_cast [hsub] at hZ; linarith
       · omega
       · unfold spiral; simp only [hi0, ↓reduceIte, hri_eq]
-  have ha_ub :
-      (j < (k : ℤ) - 1 ∧ (a n : ℤ) ≤ 6 * (k : ℤ) - 2) ∨
-      ((k : ℤ) - 1 ≤ j ∧ j < 2 * (k : ℤ) - 1 ∧ (a n : ℤ) ≤ 6 * (k : ℤ) - 1) ∨
-      (2 * (k : ℤ) - 1 ≤ j ∧ j < 3 * (k : ℤ) - 1 ∧ (a n : ℤ) ≤ 6 * (k : ℤ)) ∨
-      (3 * (k : ℤ) - 1 ≤ j ∧ j < 4 * (k : ℤ) - 1 ∧ (a n : ℤ) ≤ 6 * (k : ℤ) + 1) ∨
-      (4 * (k : ℤ) - 1 ≤ j ∧ j < 5 * (k : ℤ) - 1 ∧ (a n : ℤ) ≤ 6 * (k : ℤ) + 2) ∨
-      (5 * (k : ℤ) - 1 ≤ j ∧ (a n : ℤ) ≤ 6 * (k : ℤ) + 3) := by
-    by_cases c0 : j < (k : ℤ) - 1
-    · left; refine ⟨c0, ?_⟩
-      have := hbound (-((k : ℤ) - 1)) (k : ℤ) (-((k : ℤ) - 1)) ((k : ℤ) - 1) (-((k : ℤ) - 1)) ((k : ℤ) - 1) fun i hi => by
-        rcases hpoint i hi with h | ⟨ji, hji0, hji_le, hsp⟩
-        · omega
-        · rw [hsp]; split_ifs <;> simp <;> omega
-      linarith
-    by_cases c1 : j < 2 * (k : ℤ) - 1
-    · right; left; refine ⟨by omega, c1, ?_⟩
-      have := hbound (-((k : ℤ) - 1)) (k : ℤ) (-((k : ℤ) - 1)) ((k : ℤ) - 1) (-((k : ℤ) - 1)) (k : ℤ) fun i hi => by
-        rcases hpoint i hi with h | ⟨ji, hji0, hji_le, hsp⟩
-        · omega
-        · rw [hsp]; split_ifs <;> simp <;> omega
-      linarith
-    by_cases c2 : j < 3 * (k : ℤ) - 1
-    · right; right; left; refine ⟨by omega, c2, ?_⟩
-      have := hbound (-((k : ℤ) - 1)) (k : ℤ) (-((k : ℤ) - 1)) (k : ℤ) (-((k : ℤ) - 1)) (k : ℤ) fun i hi => by
-        rcases hpoint i hi with h | ⟨ji, hji0, hji_le, hsp⟩
-        · omega
-        · rw [hsp]; split_ifs <;> simp <;> omega
-      linarith
-    by_cases c3 : j < 4 * (k : ℤ) - 1
-    · right; right; right; left; refine ⟨by omega, c3, ?_⟩
-      have := hbound (-(k : ℤ)) (k : ℤ) (-((k : ℤ) - 1)) (k : ℤ) (-((k : ℤ) - 1)) (k : ℤ) fun i hi => by
-        rcases hpoint i hi with h | ⟨ji, hji0, hji_le, hsp⟩
-        · omega
-        · rw [hsp]; split_ifs <;> simp <;> omega
-      linarith
-    by_cases c4 : j < 5 * (k : ℤ) - 1
-    · right; right; right; right; left; refine ⟨by omega, c4, ?_⟩
-      have := hbound (-(k : ℤ)) (k : ℤ) (-((k : ℤ) - 1)) (k : ℤ) (-(k : ℤ)) (k : ℤ) fun i hi => by
-        rcases hpoint i hi with h | ⟨ji, hji0, hji_le, hsp⟩
-        · omega
-        · rw [hsp]; split_ifs <;> simp <;> omega
-      linarith
-    · right; right; right; right; right; refine ⟨by omega, ?_⟩
-      have := hbound (-(k : ℤ)) (k : ℤ) (-(k : ℤ)) (k : ℤ) (-(k : ℤ)) (k : ℤ) fun i hi => by
-        rcases hpoint i hi with h | ⟨ji, hji0, hji_le, hsp⟩
-        · omega
-        · rw [hsp]; split_ifs <;> simp <;> omega
-      linarith
+  -- The six sides expand successively as the spiral reaches the next corner.
+  let w (t : ℤ) := if j + 1 < t * (k : ℤ) then (k : ℤ) - 1 else (k : ℤ)
+  have ha_ub := hbound (-(w 3)) k (-(w 5)) (w 2) (-(w 4)) (w 1) (by
+    intro i hi
+    rcases hpoint i hi with h | ⟨ji, hji0, hji_le, hsp⟩
+    · refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (try dsimp [w]) <;> (try split) <;> omega
+    · rw [hsp]
+      split_ifs <;> simp only <;> refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+        (try dsimp [w]) <;> (try split) <;> omega)
   have ha_pos : 1 ≤ a n := by
     have h0 : (0 : ℤ) ∈ (Finset.range n).image (fun i => (spiral i).2) :=
       Finset.mem_image.mpr ⟨0, Finset.mem_range.mpr (by omega), rfl⟩
@@ -1301,8 +1208,8 @@ private lemma a_sq_lt (n : ℕ) (hn : 1 ≤ n) : (a n - 1) ^ 2 + 3 < 12 * n := b
     omega
   have hZ : (((a n - 1 : ℕ) : ℤ)) ^ 2 + 3 < 12 * (n : ℤ) := by
     rw [Nat.cast_sub ha_pos, Nat.cast_one]
-    rcases ha_ub with ⟨hj, ha⟩ | ⟨hj, _, ha⟩ | ⟨hj, _, ha⟩ | ⟨hj, _, ha⟩ | ⟨hj, _, ha⟩ | ⟨hj, ha⟩ <;>
-      nlinarith
+    dsimp [w] at ha_ub
+    split_ifs at ha_ub <;> first | omega | nlinarith
   exact_mod_cast hZ
 
 private lemma main_proof :

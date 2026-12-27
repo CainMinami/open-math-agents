@@ -40,24 +40,14 @@ theorem good2_iff (n : ℕ) (x : Fin (n + 2) → R) : Good x ↔ Walk2 x ∧ ini
     exact ⟨⟨h1, fun i => h2 i.castSucc i.succ (by simp),
       fun i => h3 i.castSucc.castSucc i.succ.castSucc i.succ.succ (by simp) (by simp)⟩, trivial⟩
   · rintro ⟨⟨h1, h2, h3⟩, -⟩
-    refine ⟨?_, ?_, ?_⟩
-    · exact h1
-    · intro i j hij
-      have hi : (i : ℕ) < n + 1 := by have := j.isLt; omega
-      have e1 : (⟨i, hi⟩ : Fin (n + 1)).castSucc = i := Fin.ext rfl
-      have e2 : (⟨i, hi⟩ : Fin (n + 1)).succ = j := Fin.ext (by simp [hij])
-      have := h2 ⟨i, hi⟩
-      rw [e1, e2] at this
-      exact this
-    · intro i j l hij hjl
-      have hi : (i : ℕ) < n := by have := l.isLt; omega
-      have e1 : (⟨i, hi⟩ : Fin n).castSucc.castSucc = i := Fin.ext rfl
-      have e2 : (⟨i, hi⟩ : Fin n).succ.castSucc = j := Fin.ext (by simp [hij])
-      have e3 : (⟨i, hi⟩ : Fin n).succ.succ = l := Fin.ext (by simp [hjl, hij])
-      have := h3 ⟨i, hi⟩
-      rw [e1, e2, e3] at this
-      exact this
-
+    refine ⟨h1, fun i j hij => ?_, fun i j l hij hjl => ?_⟩
+    · let k : Fin (n + 1) := ⟨i, by omega⟩
+      rw [show j = k.succ from Fin.ext (by simp [k, hij])]
+      exact h2 k
+    · let k : Fin n := ⟨i, by omega⟩
+      rw [show j = k.succ.castSucc from Fin.ext (by simp [k, hij]),
+        show l = k.succ.succ from Fin.ext (by simp [k, hij, hjl])]
+      exact h3 k
 
 def count (n : ℕ) (f : R → R → ℕ) :=
   ∑ x : Fin (n+2) → R, if Walk2 x then f (x 0) (x 1) else 0
@@ -201,11 +191,11 @@ theorem closed0 : ∀ n : ℕ, 1 ≤ n →
 set_option maxHeartbeats 3200000 in
 open PowerSeries in
 theorem gf_eq : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) = G := by
-  have den : (1-X : PowerSeries ℚ) ^ 4 = 1 - 4 * X + 6 * X ^ 2 - 4 * X ^ 3 + X ^ 4 := by ring
-  rw [G, eq_mul_inv_iff_mul_eq (by simp), den]
-  ext (_|_|_|_|_|n) <;>
-    simp [v1, v2, v3, v4, pow_succ,mul_add,mul_sub,
-        ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> try norm_num
+  rw [G, eq_mul_inv_iff_mul_eq (by simp)]
+  ring_nf
+  ext (_ | _ | _ | _ | _ | n) <;>
+    simp [v1, v2, v3, v4, coeff_succ_mul_X, coeff_mul_X_pow', coeff_X_pow,
+      coeff_X, ← map_ofNat C] <;> norm_num
   have h := a_rec (n+5) (by omega)
   simp at h
   qify at h

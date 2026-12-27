@@ -1171,108 +1171,34 @@ lemma a_four : a 4 = 600 := by
 /-- Barker's g.f.: Sum_{n >= 1} a(n) x^n = x(7 + 82x + 10x^2 - 17x^3) / ((1 + x)(1 - 3x + x^2)). -/
 theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
     ((1 + X) * (1 - 3 * X + X ^ 2)) = X * (7 + 82 * X + 10 * X ^ 2 - 17 * X ^ 3) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * ((1 + X) * (1 - 3 * X + X ^ 2)) = A - A * X ^ 1 * C 2 - A * X ^ 2 * C 2 + A * X ^ 3 * C 1 := by
-    simp only [map_one, map_ofNat]
-    ring
-  have e2 : (X * (7 + 82 * X + 10 * X ^ 2 - 17 * X ^ 3) : ℚ⟦X⟧) = X ^ 1 * C 7 + X ^ 2 * C 82 + X ^ 3 * C 10 - X ^ 4 * C 17 := by
-    simp only [map_ofNat]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_mul_C, coeff_mul_X_pow', coeff_X_pow, hA, coeff_mk]
-  rcases n with _ | _ | _ | _ | _ | n
-  · simp
-  · simp [a_one] <;> norm_num
-  · simp [a_one, a_two] <;> norm_num
-  · simp [a_one, a_two, a_three] <;> norm_num
-  · simp [a_one, a_two, a_three, a_four] <;> norm_num
-  · have h := a_rec n
-    
-    have hq : (a (n + 5) : ℚ) + (a (n + 2) : ℚ) = 2 * (a (n + 4) : ℚ) + 2 * (a (n + 3) : ℚ) := by exact_mod_cast h
-    simp only [show ¬ (n + 5 = 0) by omega,
-      if_false,
-      if_true,
-      show 1 ≤ n + 5 by omega,
-      show n + 5 - 1 = n + 4 by omega,
-      show ¬ (n + 4 = 0) by omega,
-      show 2 ≤ n + 5 by omega,
-      show n + 5 - 2 = n + 3 by omega,
-      show ¬ (n + 3 = 0) by omega,
-      show 3 ≤ n + 5 by omega,
-      show n + 5 - 3 = n + 2 by omega,
-      show ¬ (n + 2 = 0) by omega,
-      show ¬ (n + 5 = 1) by omega,
-      show ¬ (n + 5 = 2) by omega,
-      show ¬ (n + 5 = 3) by omega,
-      show ¬ (n + 5 = 4) by omega]
-    linear_combination hq
+  ring_nf
+  ext (_ | _ | _ | _ | _ | n) <;>
+    simp only [← map_ofNat C, map_add, map_sub, map_neg, coeff_mul_C, coeff_C_mul, coeff_X_pow, coeff_mul_X_pow'] <;>
+    simp [coeff_X, coeff_succ_mul_X, a_one, a_two, a_three, a_four] <;> norm_num
+  have h := a_rec n
+  qify at h
+  linear_combination h
 
 theorem cf (b : ℕ → ℕ) (h2 : b 2 = 96) (h3 : b 3 = 216) (h4 : b 4 = 600)
     (hr : ∀ n, b (n + 5) + b (n + 2) = 2 * b (n + 4) + 2 * b (n + 3)) :
     ∀ n : ℕ, 1 < n → (b n : ℝ) =
       3 / 5 * 2 ^ (2 - (n : ℤ)) * ((-1) ^ n * 2 ^ (2 + n) + (3 - Real.sqrt 5) ^ (1 + n) +
         (3 + Real.sqrt 5) ^ (1 + n)) := by
-  have s2 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-  set s := Real.sqrt 5 with hsdef
-  set U : ℕ → ℝ := fun n => (3 - s) ^ (1 + n) + (3 + s) ^ (1 + n) with hU
-  have Urec : ∀ n, U (n + 2) = 6 * U (n + 1) - 4 * U n := by
-    intro n
-    simp only [hU]
-    have e1 : (3 - s) ^ 2 = 6 * (3 - s) - 4 := by linear_combination s2
-    have e2 : (3 + s) ^ 2 = 6 * (3 + s) - 4 := by linear_combination s2
-    rw [show (3 - s) ^ (1 + (n + 2)) = (3 - s) ^ (1 + n) * (3 - s) ^ 2 by ring,
-      show (3 + s) ^ (1 + (n + 2)) = (3 + s) ^ (1 + n) * (3 + s) ^ 2 by ring, e1, e2]
-    ring
-  have U0 : U 0 = 6 := by simp only [hU]; ring
-  have U1 : U 1 = 28 := by simp only [hU]; linear_combination 2 * s2
-  have U2 : U 2 = 144 := by
-    rw [show U 2 = U (0 + 2) from rfl, Urec, show U (0 + 1) = U 1 from rfl, U1, U0]; norm_num
-  have U3 : U 3 = 752 := by
-    rw [show U 3 = U (1 + 2) from rfl, Urec, show U (1 + 1) = U 2 from rfl, U2, U1]; norm_num
-  have U4 : U 4 = 3936 := by
-    rw [show U 4 = U (2 + 2) from rfl, Urec, show U (2 + 1) = U 3 from rfl, U3, U2]; norm_num
-  set G : ℕ → ℝ := fun n => (-1) ^ n * 2 ^ (2 + n) + U n with hG
-  have Grec : ∀ n, G (n + 3) = 4 * G (n + 2) + 8 * G (n + 1) - 8 * G n := by
-    intro n
-    simp only [hG]
-    have r0 := Urec n
-    have r1 := Urec (n + 1)
-    rw [show n + 1 + 2 = n + 3 from rfl, show n + 1 + 1 = n + 2 from rfl] at r1
-    linear_combination r1 + 2 * r0
-  have key : ∀ k, 5 * (b (k + 2) : ℝ) * 2 ^ (k + 2) = 12 * G (k + 2) ∧
-      5 * (b (k + 3) : ℝ) * 2 ^ (k + 3) = 12 * G (k + 3) ∧
-      5 * (b (k + 4) : ℝ) * 2 ^ (k + 4) = 12 * G (k + 4) := by
-    intro k
-    induction k with
-    | zero =>
-      simp only [hG, Nat.zero_add]
-      rw [h2, h3, h4, U2, U3, U4]
-      norm_num
-    | succ k ih =>
-      obtain ⟨i2, i3, i4⟩ := ih
-      refine ⟨i3, i4, ?_⟩
-      have hq : ((b (k + 5) : ℕ) : ℝ) + b (k + 2) = 2 * b (k + 4) + 2 * b (k + 3) := by
-        exact_mod_cast hr k
-      have hg := Grec (k + 2)
-      rw [show k + 2 + 3 = k + 5 from rfl, show k + 2 + 2 = k + 4 from rfl,
-        show k + 2 + 1 = k + 3 from rfl] at hg
-      rw [show k + 1 + 4 = k + 5 from rfl]
-      linear_combination (5 * 2 ^ (k + 5)) * hq - 12 * hg + 4 * i4 + 8 * i3 - 8 * i2
+  have hs : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
   intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
-  have hk := (key k).1
-  have hz : (2 : ℝ) ^ (2 - ((k + 2 : ℕ) : ℤ)) = 4 / 2 ^ (k + 2) := by
-    rw [zpow_sub₀ two_ne_zero, zpow_natCast]
-    norm_num
-  have e : (-1 : ℝ) ^ (k + 2) * 2 ^ (2 + (k + 2)) + (3 - s) ^ (1 + (k + 2)) +
-      (3 + s) ^ (1 + (k + 2)) = G (k + 2) := by simp only [hG, hU]; ring
-  rw [hz, e]
-  have hG' : G (k + 2) = 5 * (b (k + 2) : ℝ) * 2 ^ (k + 2) / 12 := by
-    linear_combination (-1 / 12 : ℝ) * hk
-  rw [hG']
-  field_simp
-  ring
+  rw [zpow_sub₀ (by norm_num), zpow_natCast]
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    rcases Nat.lt_or_ge n 5 with h | h
+    · interval_cases n <;> norm_num [h2, h3, h4] <;> grind
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
+    have e := hr m
+    rify at e
+    rw [ih (m + 2) (by omega) (by omega), ih (m + 3) (by omega) (by omega),
+      ih (m + 4) (by omega) (by omega)] at e
+    simp only [pow_add] at e ⊢
+    field_simp at e ⊢
+    grind
 
 /-- Barker's closed form. -/
 theorem closed_form : ∀ n : ℕ, 1 < n → (a n : ℝ) =

@@ -22,8 +22,7 @@ private lemma T_rec (n m : ℕ) : T (n + 2) (m + 1) = (n + 2) * T (n + 1) (m + 1
       have : n = 2 * m := by omega
       subst this
       have hc (k : ℕ) : T (2 * k) k = 1 := by
-        have := T_cast k 0; simp only [add_zero, Nat.factorial_zero, Nat.cast_one, mul_one] at this
-        rw [div_self (by positivity)] at this; exact_mod_cast this
+        simp [T, two_mul, Nat.div_self (Nat.factorial_pos k)]
       rw [show 2 * m + 2 = 2 * (m + 1) by ring, hc (m + 1), hc m,
         show T (2 * m + 1) (m + 1) = 0 by unfold T; rw [if_neg (by omega)]]; simp
     | succ r =>
@@ -151,26 +150,18 @@ private lemma diff_eq (n : ℕ) :
 private lemma tendsto_conv :
     Tendsto (fun n : ℕ => (((P n).eval 1 : ℤ) : ℝ) / (((Q n).eval 1 : ℤ) : ℝ)) atTop
       (𝓝 (besselI2 1 / besselI2 0)) := by
-  have hd (n : ℕ) (hn : 1 ≤ n) :
-      |besselI2 1 / besselI2 0 - (av (n + 1) : ℝ) / bv (n + 1)| ≤ 1 / (n : ℝ) := by
-    have h0 := f_pos 0
-    have hb1 : (1 : ℝ) ≤ bv (n + 1) := by exact_mod_cast (bv_bounds n).2.2
-    have hbn : (n : ℝ) ≤ bv (n + 1) := by exact_mod_cast (bv_bounds n).2.1
-    rw [diff_eq, abs_mul, abs_pow, abs_neg, abs_one, one_pow, one_mul,
-      abs_of_pos (div_pos (f_pos _) (by positivity)), div_le_div_iff₀ (by positivity) (by positivity)]
-    nlinarith [f_le (n + 1), f_pos (n + 1)]
-  have hlim : Tendsto (fun n : ℕ => 1 / (n : ℝ)) atTop (𝓝 0) := tendsto_one_div_atTop_nhds_zero_nat
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
-    (by simpa using (tendsto_const_nhds (x := besselI2 1 / besselI2 0)).sub hlim)
-    (by simpa using (tendsto_const_nhds (x := besselI2 1 / besselI2 0)).add hlim) ?_ ?_
-  · filter_upwards [eventually_ge_atTop 1] with n hn
-    rw [← one_div]
-    show besselI2 1 / besselI2 0 - 1 / (n : ℝ) ≤ (av (n + 1) : ℝ) / bv (n + 1)
-    linarith [(abs_le.1 (hd n hn)).2]
-  · filter_upwards [eventually_ge_atTop 1] with n hn
-    rw [← one_div]
-    show (av (n + 1) : ℝ) / bv (n + 1) ≤ besselI2 1 / besselI2 0 + 1 / (n : ℝ)
-    linarith [(abs_le.1 (hd n hn)).1]
+  apply tendsto_iff_dist_tendsto_zero.mpr
+  refine squeeze_zero' (Eventually.of_forall (fun n => dist_nonneg)) ?_
+    tendsto_one_div_atTop_nhds_zero_nat
+  filter_upwards [eventually_ge_atTop 1] with n hn
+  rw [dist_comm, Real.dist_eq]
+  change |besselI2 1 / besselI2 0 - (av (n+1) : ℝ) / bv (n+1)| ≤ 1 / (n:ℝ)
+  have h0 := f_pos 0
+  have hb1 : (1 : ℝ) ≤ bv (n + 1) := by exact_mod_cast (bv_bounds n).2.2
+  have hbn : (n : ℝ) ≤ bv (n + 1) := by exact_mod_cast (bv_bounds n).2.1
+  rw [diff_eq, abs_mul, abs_pow, abs_neg, abs_one, one_pow, one_mul,
+    abs_of_pos (div_pos (f_pos _) (by positivity)), div_le_div_iff₀ (by positivity) (by positivity)]
+  nlinarith [f_le (n + 1), f_pos (n + 1)]
 
 private def pr : ℕ → (ℤ × ℤ) × (ℤ × ℤ)
   | 0 => ((1, 0), (0, 1))

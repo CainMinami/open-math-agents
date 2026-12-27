@@ -123,33 +123,16 @@ theorem lrun1 (l : List (Fin Q)) :
   | nil => simp [lrun, Unimodal]
   | append_singleton l b ih =>
     rw [lrun_append, ih]
-    by_cases hu : Unimodal l
-    · rw [if_pos hu]
-      simp only [Option.bind_some]
-      rcases List.eq_nil_or_concat' l with hl | ⟨l', h, rfl⟩
-      · subst hl
-        simp [δ, Unimodal]
-      · simp only [gl, Option.map_some]
-        by_cases hnd : (l' ++ [h]).IsChain (· ≤ ·)
-        · have hu2 : Unimodal (l' ++ [h] ++ [b]) := (unimodal_append _ b).2 ⟨hu, Or.inl hnd⟩
-          rw [if_pos hu2]
-          simp only [decide_eq_true hnd, Bool.not_true, δ]
-          congr 3
-          have e : (l' ++ [h] ++ [b]).IsChain (· ≤ ·) ↔ h ≤ b := by rw [nd_append]; simp [hnd]
-          by_cases hhb : h ≤ b
-          · simp [not_lt.2 hhb, hnd, hhb]
-          · simp [lt_of_not_ge hhb]
-        · have hnd2 : ¬ (l' ++ [h] ++ [b]).IsChain (· ≤ ·) := fun h2 => hnd ((nd_append _ b).1 h2).1
-          simp only [decide_eq_false hnd, Bool.not_false, δ, decide_eq_false hnd2, Bool.not_false]
-          by_cases hb : b ≤ h
-          · rw [if_pos hb, if_pos ((unimodal_append _ b).2 ⟨hu, Or.inr (by simpa using hb)⟩)]
-          · rw [if_neg hb, if_neg]
-            intro h2
-            rcases ((unimodal_append _ b).1 h2).2 with h3 | h3
-            · exact hnd h3
-            · exact hb (by simpa using h3)
-    · rw [if_neg hu, if_neg (fun h2 => hu ((unimodal_append l b).1 h2).1)]
-      rfl
+    simp only [unimodal_append l b, nd_append l b, gl]
+    rcases List.eq_nil_or_concat' l with rfl | ⟨t, h, rfl⟩
+    · simp [δ, Unimodal]
+    by_cases hu : Unimodal (t ++ [h])
+    · by_cases hc : (t ++ [h]).IsChain (· ≤ ·)
+      · by_cases hb : h ≤ b
+        · simp [hu, hc, δ, hb, not_lt.2 hb]
+        · simp [hu, hc, δ, hb, lt_of_not_ge hb]
+      · simp [hu, hc, δ]
+    · simp [hu]
 
 theorem lrun2 (l : List (Fin Q)) :
     lrun 2 l = if l.IsChain (· ≤ ·) then some (l.getLast?.map fun h => (h, false)) else none := by
@@ -157,20 +140,10 @@ theorem lrun2 (l : List (Fin Q)) :
   | nil => simp [lrun]
   | append_singleton l b ih =>
     rw [lrun_append, ih]
-    by_cases hu : l.IsChain (· ≤ ·)
-    · rw [if_pos hu]
-      simp only [Option.bind_some]
-      rcases List.eq_nil_or_concat' l with hl | ⟨l', h, rfl⟩
-      · subst hl
-        simp [δ]
-      · simp only [gl, Option.map_some, δ]
-        by_cases hb : h ≤ b
-        · rw [if_pos hb, if_pos ((nd_append _ b).2 ⟨hu, by simpa using hb⟩)]
-        · rw [if_neg hb, if_neg]
-          intro h2
-          exact hb (by simpa using ((nd_append _ b).1 h2).2)
-    · rw [if_neg hu, if_neg (fun h2 => hu ((nd_append l b).1 h2).1)]
-      rfl
+    simp only [nd_append l b, gl]
+    by_cases hc : l.IsChain (· ≤ ·)
+    · cases l.getLast? <;> simp [hc, δ]
+    · simp [hc]
 
 theorem lrun0 (κ : ℕ) (hκ : κ ≠ 1 ∧ κ ≠ 2) (l : List (Fin Q)) : lrun κ l = some none := by
   induction l using List.reverseRecOn with
@@ -719,19 +692,12 @@ theorem a_tb (n : ℕ) (hn : n ≤ 8) : a n = tb n 0 := by
   rw [a_E', E'_tb n hn 0 (by decide)]
 
 
-theorem rec_small : ∀ n < 8, 7 < n → (tb n 0 : ℤ) = 7 * (tb (n - 1) 0 : ℤ) - 21 * (tb (n - 2) 0 : ℤ) + 35 * (tb (n - 3) 0 : ℤ) - 35 * (tb (n - 4) 0 : ℤ) + 21 * (tb (n - 5) 0 : ℤ) - 7 * (tb (n - 6) 0 : ℤ) + (tb (n - 7) 0 : ℤ) := by
-  decide +kernel
-
 theorem recurrence (n : ℕ) (hn : 7 < n) : (a n : ℤ) = 7 * a (n - 1) - 21 * a (n - 2) + 35 * a (n - 3) - 35 * a (n - 4) + 21 * a (n - 5) - 7 * a (n - 6) + a (n - 7) := by
-  rcases Nat.lt_or_ge n 8 with h | h
-  · have := rec_small n (by omega) hn
-    rw [a_tb n (by omega), a_tb (n - 1) (by omega), a_tb (n - 2) (by omega), a_tb (n - 3) (by omega), a_tb (n - 4) (by omega), a_tb (n - 5) (by omega), a_tb (n - 6) (by omega), a_tb (n - 7) (by omega)]
-    exact this
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-    have hr := a_rec (m + 7) (by omega)
-    simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, cf, Nat.add_sub_cancel, add_zero] at hr
-    simp only [show m + 7 - 1 = m + 6 by omega, show m + 7 - 2 = m + 5 by omega, show m + 7 - 3 = m + 4 by omega, show m + 7 - 4 = m + 3 by omega, show m + 7 - 5 = m + 2 by omega, show m + 7 - 6 = m + 1 by omega, show m + 7 - 7 = m by omega]
-    linarith
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
+  have hr := a_rec (m + 7) (by omega)
+  norm_num [Finset.sum_range_succ, cf] at hr ⊢
+  simp only [Nat.reduceSubDiff]
+  linarith
 
 end OMA.S_oeis_a223681
 

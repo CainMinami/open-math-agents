@@ -4,12 +4,9 @@ open PowerSeries OMA.S_oeis_a073155
 
 noncomputable abbrev D := d⁄dX ℚ
 
-lemma d (n : ℕ) [n.AtLeastTwo] : D (no_index (OfNat.ofNat n) : ℚ⟦X⟧) = 0 := by
-  rw [← map_ofNat C n, derivative_C]
-
 lemma o (S V T : ℚ⟦X⟧) (q : T = V * S) :
     2 * S ^ 2 * V * D T = (2 * S ^ 2 * D V + V * D (S ^ 2)) * T := by
-  rw [q]; simp; ring
+  simp [q]; ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a073155.main := by
   have u : HasSubst (R - 1) := .of_constantCoeff_zero' (by simp [R])
@@ -21,12 +18,12 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a073155.main := by
   obtain ⟨k, rfl⟩ := le_iff_exists_add'.1 hn
   unfold a
   set A := (X + 2 * X ^ 2 + X ^ 3 + (-X - 2 * X ^ 2 - X ^ 3) * S) * (2 + 8 * X + 12 * X ^ 2 + 8 * X ^ 3 + 2 * X ^ 4)⁻¹ with e
-  have q : C 4 * D A * X - C 12 * D A * X ^ 2 - C 48 * D A * X ^ 3 - C 48 * D A * X ^ 4 - C 16 * D A * X ^ 5 - C 4 * A + C 28 * A * X + C 56 * A * X ^ 2 + C 40 * A * X ^ 3 + C 8 * A * X ^ 4 =
-      C 4 * X ^ 2 + C 12 * X ^ 3 := mul_left_cancel₀ (a := (1 + 5 * X + 10 * X ^ 2 + 10 * X ^ 3 + 5 * X ^ 4 + X ^ 5 : ℚ⟦X⟧)) (fun z => by have := congrArg constantCoeff z; simp [map_ofNat] at this) (by
+  have q : 4 * D A * X - 12 * D A * X ^ 2 - 48 * D A * X ^ 3 - 48 * D A * X ^ 4 - 16 * D A * X ^ 5 - 4 * A + 28 * A * X + 56 * A * X ^ 2 + 40 * A * X ^ 3 + 8 * A * X ^ 4 =
+      4 * X ^ 2 + 12 * X ^ 3 := mul_left_cancel₀ (a := ((1 + X) ^ 5 : ℚ⟦X⟧)) (fun z => by simpa using congrArg constantCoeff z) (by
     have h := o S (-X - 2 * X ^ 2 - X ^ 3) (A * (2 + 8 * X + 12 * X ^ 2 + 8 * X ^ 3 + 2 * X ^ 4) - (X + 2 * X ^ 2 + X ^ 3)) (by rw [e, mul_assoc, PowerSeries.inv_mul_cancel]; ring; simp [map_ofNat])
-    simp [s, R, d] at h
-    simp only [map_ofNat, map_one]
+    simp [s, R, ← map_ofNat C] at h
+    simp only [map_ofNat] at h
     linear_combination (-1) * h)
   have c := congrArg (coeff (k + 6)) q
-  simp [coeff_mul_X_pow', coeff_derivative] at c ⊢
+  simp [coeff_mul_X_pow', coeff_derivative, ← map_ofNat C] at c ⊢
   linear_combination 1 / 4 * c

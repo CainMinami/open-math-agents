@@ -33,14 +33,11 @@ theorem key (n) : (a n : ℤ) = c n - 1 := by
   | zero => rfl
   | one => rfl
   | more k h1 h2 =>
-  have : 1 < c k ∧ 1 < c (k + 1) ∧ (c (k + 2) - 1) * (c k - 1) < (c (k + 1) - 1) ^ 2 ∧
-      (c (k + 1) - 1) ^ 2 ≤ (c (k + 2) - 1) * (c k - 1) + (c k - 1) := by
-    by_cases k < 4
-    · interval_cases k <;> decide
-    have := P k (by omega)
-    have := P (k + 1) (by omega)
-    unfold D at *
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> linarith
+  by_cases k < 4
+  · interval_cases k <;> decide
+  have H := P k (by omega)
+  have K := P (k + 1) (by omega)
+  unfold D at H K
   rw [a, Int.natCast_ediv, Nat.cast_pred (pow_pos (by omega) 2), Nat.cast_pow, h1, h2,
     Int.ediv_eq_iff_of_pos (by omega)]
   constructor <;> linarith
@@ -52,9 +49,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a018918.main := by
     ring
   ext n
   rw [show ((1 - X) * (1 - 2 * X + X ^ 2 - X ^ 3) : ℤ⟦X⟧) =
-      1 - C 3 * X ^ 1 + C 3 * X ^ 2 - C 2 * X ^ 3 + X ^ 4 by simp; ring,
-    show (3 - 3 * X + 2 * X ^ 2 - X ^ 3 : ℤ⟦X⟧) = C 3 - C 3 * X ^ 1 + C 2 * X ^ 2 - X ^ 3 by simp]
-  simp only [sub_mul, add_mul, mul_assoc, map_add, map_sub,
+      1 - 3 * X ^ 1 + 3 * X ^ 2 - 2 * X ^ 3 + X ^ 4 by ring]
+  simp only [← map_ofNat C, sub_mul, add_mul, mul_assoc, map_add, map_sub, coeff_X,
     coeff_C_mul, coeff_X_pow_mul', coeff_C, coeff_X_pow]
   rcases n with _ | _ | _ | _ | k <;> simp [key, c]
   ring

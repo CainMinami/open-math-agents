@@ -32,31 +32,20 @@ private theorem falling_sum (n k : ℕ) :
     rw [sum_range_succ']
     simp [stirling2]
   | succ n ih =>
-    let f (j : ℕ) := k.descFactorial j * stirling2 n j
-    let a (j : ℕ) := j * f j
-    let b (j : ℕ) := (k-j) * f j
-    have hs (j : ℕ) : k.descFactorial (j+1) * stirling2 (n+1) (j+1) =
-        a (j+1) + b j := by
-      simp only [a, b, f, stirling2, Nat.descFactorial_succ]
-      ring
-    have ha : (∑ j ∈ range k, a (j+1)) = ∑ j ∈ range (k+1), a j := by
-      rw [sum_range_succ']
-      simp [a]
-    have hb : (∑ j ∈ range k, b j) = ∑ j ∈ range (k+1), b j := by
-      rw [sum_range_succ]
-      simp [b]
-    calc
-      _ = ∑ j ∈ range k, (a (j+1) + b j) := by
-        rw [sum_range_succ']
-        simp only [hs, show stirling2 (n+1) 0 = 0 from rfl, mul_zero, add_zero]
-      _ = ∑ j ∈ range (k+1), (a j + b j) := by rw [sum_add_distrib, ha, hb, sum_add_distrib]
-      _ = ∑ j ∈ range (k+1), k * f j := by
-        apply sum_congr rfl
-        intro j hj
-        have hjk : j ≤ k := by simpa only [mem_range, Nat.lt_succ_iff] using hj
-        change j * f j + (k-j) * f j = k * f j
-        rw [← Nat.add_mul, Nat.add_sub_of_le hjk]
-      _ = k ^ (n+1) := by rw [← mul_sum, pow_succ', ← ih]
+    -- A partial sum leaves just the last term of the shifted recurrence.
+    have part (m : ℕ) (hm : m ≤ k) :
+        (∑ j ∈ range (m+1), k.descFactorial j * stirling2 (n+1) j) +
+          k.descFactorial (m+1) * stirling2 n m =
+          k * ∑ j ∈ range (m+1), k.descFactorial j * stirling2 n j := by
+      induction m with
+      | zero => simp [stirling2]
+      | succ m ih =>
+        rw [sum_range_succ, sum_range_succ (fun j => k.descFactorial j * stirling2 n j),
+          stirling2, Nat.descFactorial_succ k (m+1)]
+        have shift := congrArg (fun r => r * k.descFactorial (m+1) * stirling2 n (m+1))
+          (Nat.add_sub_of_le hm)
+        nlinarith only [ih (by omega), shift]
+    simpa [Nat.descFactorial_of_lt k.lt_succ_self, ih, pow_succ'] using part k le_rfl
 
 theorem upper (n k : ℕ) : k.factorial * stirling2 n k ≤ k ^ n := by
   rw [← falling_sum, ← Nat.descFactorial_self k]
@@ -179,10 +168,11 @@ open OMA.S_oeis_a024417
 theorem mode_spec {n : ℕ} (hn : 1 ≤ n) :
     1 ≤ a n ∧ a n ≤ n ∧
     ∀ j ∈ Finset.Icc 1 n, stirling2 n j ≤ stirling2 n (a n) := by
-  apply Nat.sInf_mem (s := {k : ℕ | 1 ≤ k ∧ k ≤ n ∧ ∀ j ∈ Finset.Icc 1 n, stirling2 n j ≤ stirling2 n k})
+
   have hne : (Finset.Icc 1 n).Nonempty := ⟨1, Finset.mem_Icc.mpr ⟨le_rfl, hn⟩⟩
   obtain ⟨k, hk, hm⟩ := Finset.exists_max_image _ (stirling2 n) hne
-  exact ⟨k, (Finset.mem_Icc.mp hk).1, (Finset.mem_Icc.mp hk).2, hm⟩
+  exact Nat.sInf_mem (s := {k : ℕ | 1 ≤ k ∧ k ≤ n ∧ ∀ j ∈ Finset.Icc 1 n, stirling2 n j ≤ stirling2 n k})
+    ⟨k, (Finset.mem_Icc.mp hk).1, (Finset.mem_Icc.mp hk).2, hm⟩
 
 /-- Taking logs of the combinatorial upper and lower bounds on the mode. -/
 theorem log_comparison {n k m : ℕ} (hm : 0 < m) (hmn : m ≤ n)
@@ -190,10 +180,8 @@ theorem log_comparison {n k m : ℕ} (hm : 0 < m) (hmn : m ≤ n)
     (hfac : (k : ℝ) * Real.log k - k ≤ Real.log (k.factorial : ℝ)) :
     ((n : ℝ) - m) * Real.log m ≤ n * Real.log k - k * Real.log k + k := by
   have hR : (k.factorial : ℝ) * (m : ℝ) ^ (n - m) ≤ (k : ℝ) ^ n := by exact_mod_cast hc
-  have hmr : (0 : ℝ) < m := by exact_mod_cast hm
-  have hfr : (0 : ℝ) < k.factorial := by exact_mod_cast Nat.factorial_pos k
-  have hlog := Real.log_le_log (show (0 : ℝ) < (k.factorial : ℝ) * (m : ℝ) ^ (n-m) by positivity) hR
-  rw [Real.log_mul hfr.ne' (pow_pos hmr _).ne', Real.log_pow, Real.log_pow,
+  have hlog := Real.log_le_log (by positivity) hR
+  rw [Real.log_mul (by positivity) (by positivity), Real.log_pow, Real.log_pow,
     Nat.cast_sub hmn] at hlog
   linarith
 
@@ -248,16 +236,9 @@ theorem relative_mode :
     have horder := hs.2.2 m (Finset.mem_Icc.mpr ⟨hm, hmn⟩)
     have hc : (a n).factorial * m ^ (n-m) ≤ (a n)^n :=
       (Nat.mul_le_mul_left (a n).factorial ((lower hm hmn).trans horder)).trans (upper n (a n))
-    have hbound := log_comparison hm hmn hc (StirlingMode.log_factorial_lower (a n))
-    apply mode_loss (N := (n : ℝ))
-    · exact_mod_cast hn
-    · exact_mod_cast hs.1
-    · exact_mod_cast hm
-    · exact hmt
-    · rw [mul_comm, w_mul_t]
-    · linarith
-    · exact Real.log_exp _
-    · exact hbound
+    exact mode_loss (N := (n : ℝ)) (by exact_mod_cast hn) (by exact_mod_cast hs.1)
+      (by exact_mod_cast hm) hmt ((mul_comm ..).trans (w_mul_t n)) (by linarith)
+      (Real.log_exp _) (log_comparison hm hmn hc (log_factorial_lower _))
 
 end StirlingMode
 
@@ -266,9 +247,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a024417.main := by
   have hd : Tendsto (fun n : ℕ => 1 - (t n)⁻¹) atTop (𝓝 1) := by
     simpa using (tendsto_const_nhds (x := (1 : ℝ))).sub (tendsto_inv_atTop_zero.comp t_atTop)
   have hquot := relative_mode.div hd (by norm_num : (1 : ℝ) ≠ 0)
-  have hquot' : Tendsto (fun n : ℕ => ((a n : ℝ)/t n)/(1-(t n)⁻¹)) atTop (𝓝 1) := by
-    simpa only [Pi.div_def, div_one] using hquot
-  apply hquot'.congr'
+  rw [div_one] at hquot
+  apply hquot.congr'
   filter_upwards [eventually_ge_atTop 1, t_atTop.eventually_gt_atTop 1] with n hn ht
   have hw := w_pos (n := n) hn
   have hscale : (n : ℝ) / lambertW n = t n := by
@@ -276,6 +256,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a024417.main := by
     apply (div_eq_iff hw.ne').mpr
     rw [mul_comm, w_mul_t]
   rw [hscale]
+  dsimp only [Pi.div_apply]
   have ht0 := (t_pos n).ne'
   have ht1 : t n - 1 ≠ 0 := by linarith
   field_simp

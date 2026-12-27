@@ -84,25 +84,13 @@ lemma vajda (n a b : ℕ) :
       simp [F_zero]
       ring
     | succ b =>
-      have ha : F (n + (a + 1)) = F n * F a + F (n + 1) * F (a + 1) := by
-        simpa [Nat.add_assoc] using F_add n a
-      have hb : F (n + (b + 1)) = F n * F b + F (n + 1) * F (b + 1) := by
-        simpa [Nat.add_assoc] using F_add n b
-      have hab1 : F (a + b + 1) = F a * F b + F (a + 1) * F (b + 1) := F_add a b
-      have hab2 : F (a + b + 2) = F (a + 1) * F b + F (a + 2) * F (b + 1) := by
-        have h := F_add (a + 1) b
-        simpa [Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] using h
-      have ha2 : F (a + 2) = F (a + 1) + F a := F_add_two a
-      have hn2 : F (n + 2) = F (n + 1) + F n := F_add_two n
-      have hnab : F (n + (a + 1) + (b + 1)) =
-          F n * F (a + b + 1) + F (n + 1) * F (a + b + 2) := by
-        have h := F_add n (a + b + 1)
-        have heq : n + (a + 1) + (b + 1) = n + (a + b + 1) + 1 := by omega
-        rw [heq]
-        exact h
-      rw [ha, hb, hnab, hab2, hab1, ha2]
+      have hab : F (a + b + 2) = F (a + 1) * F b + F (a + 2) * F (b + 1) := by
+        simpa [Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] using F_add (a + 1) b
+      rw [show n + (a + 1) + (b + 1) = n + (a + b + 1) + 1 by omega,
+        ← Nat.add_assoc n a, ← Nat.add_assoc n b, F_add n a, F_add n b, F_add n (a + b + 1),
+        hab, F_add a b, F_add_two a]
       linear_combination (F (a + 1) * F (b + 1)) * cassini n +
-        (F n * F (a + 1) * F (b + 1)) * hn2
+        (F n * F (a + 1) * F (b + 1)) * F_add_two n
 
 def ValidPair (p : ℕ × ℕ) : Prop := 3 ≤ p.1 ∧ p.1 < p.2
 
@@ -253,55 +241,7 @@ lemma nextPair_prevPair {p : ℕ × ℕ} (hp : ValidPair p) (h9 : 9 ≤ p.1 + p.
   rcases p with ⟨i, j⟩
   rcases hp with ⟨hi3, hij⟩
   dsimp [prevPair]
-  by_cases h4 : i = 4
-  · rw [if_pos h4]
-    subst h4
-    simp [nextPair]
-  · rw [if_neg h4]
-    by_cases hev : i % 2 = 0
-    · rw [if_pos hev]
-      dsimp [nextPair]
-      have hne3 : i - 2 ≠ 3 := by omega
-      have hev2 : (i - 2) % 2 = 0 := by omega
-      have hfar : i - 2 + 4 < j + 2 := by omega
-      rw [if_neg hne3, if_pos hev2, if_pos hfar]
-      exact Prod.ext (by omega) (by omega)
-    · rw [if_neg hev]
-      by_cases h5 : 5 ≤ j - i
-      · rw [if_pos h5]
-        dsimp [nextPair]
-        have hne3 : i + 2 ≠ 3 := by omega
-        have hn_ev : ¬ (i + 2) % 2 = 0 := by omega
-        rw [if_neg hne3, if_neg hn_ev]
-        exact Prod.ext (by omega) (by omega)
-      · rw [if_neg h5]
-        by_cases hle2 : j - i ≤ 2
-        · rw [if_pos hle2]
-          dsimp [nextPair]
-          have hne3 : i - 1 ≠ 3 := by omega
-          have hev1 : (i - 1) % 2 = 0 := by omega
-          have hnfar : ¬ (i - 1 + 4 < j + 1) := by omega
-          have hne_d1 : j + 1 ≠ i - 1 + 1 := by omega
-          have hne_d2 : j + 1 ≠ i - 1 + 2 := by omega
-          rw [if_neg hne3, if_pos hev1, if_neg hnfar, if_neg hne_d1, if_neg hne_d2]
-          by_cases hd3 : j + 1 = i - 1 + 3
-          · rw [if_pos hd3]
-            exact Prod.ext (by omega) (by omega)
-          · rw [if_neg hd3]
-            exact Prod.ext (by omega) (by omega)
-        · rw [if_neg hle2]
-          dsimp [nextPair]
-          have hne3 : i + 1 ≠ 3 := by omega
-          have hev1 : (i + 1) % 2 = 0 := by omega
-          have hnfar : ¬ (i + 1 + 4 < j - 1) := by omega
-          rw [if_neg hne3, if_pos hev1, if_neg hnfar]
-          by_cases hd1 : j - 1 = i + 1 + 1
-          · rw [if_pos hd1]
-            exact Prod.ext (by omega) (by omega)
-          · rw [if_neg hd1]
-            have hd2 : j - 1 = i + 1 + 2 := by omega
-            rw [if_pos hd2]
-            exact Prod.ext (by omega) (by omega)
+  split_ifs <;> dsimp [nextPair] <;> (try split_ifs) <;> apply Prod.ext <;> omega
 
 def pairSeq : ℕ → ℕ × ℕ
   | 0 => (3, 4)
