@@ -1,9 +1,7 @@
 import OMAReductions.R_Erdos101_erdos_101_R1_H2_R2_H2_R2_H2_R3_H3_R1
--- Step Erdos101.erdos_101.R1.H2.R2.H2.R2.H2.R3.H3.R1.H1: hypothesis H1 of reduction Erdos101.erdos_101.R1.H2.R2.H2.R2.H2.R3.H3.R1
+
 -- Credit: @dogaozden
-open EuclideanGeometry 
-open scoped BigOperators Classical
-/-! Opus-D (@dogaozden) helper lemmas: four-point line counting. -/
+
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R2_H2_R2_H2_R3_H3_R1.H1 := by
   unfold OMA.R_Erdos101_erdos_101_R1_H2_R2_H2_R2_H2_R3_H3_R1.H1
   intro c S hS
