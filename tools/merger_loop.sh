@@ -2287,7 +2287,10 @@ backlog_due() {
     [[ ! -e "$ROOT/writer-has-claims" && ! -e "$ROOT/writer-block-main" ]] &&
     { [[ -z "$BPID" ]] || ! kill -0 "$BPID" 2>/dev/null; } && ! backlog_pass_pid > /dev/null &&
     ! pgrep -f -- "$ROOT/backlog/base/tools/backlog_pass.sh" > /dev/null 2>&1 &&
-    [[ ! -e "$ROOT/backlog.stop" ]]   # (a stop was asked for: backlog_pass_stop)
+    [[ ! -e "$ROOT/backlog.stop" ]] &&   # (a stop was asked for: backlog_pass_stop)
+    # .github/merger-backlog-pause on main (any content; delete to undo; absent: as before): no new pass and none of its
+    # full copies of main (14 GB) start. One already running ends as usual. review_slot_budget reads the file too.
+    [[ ! -e "$ROOT/base/.github/merger-backlog-pause" ]]
 }
 backlog_ready() {
   local rem

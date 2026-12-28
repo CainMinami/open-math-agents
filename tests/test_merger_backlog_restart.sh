@@ -93,6 +93,10 @@ grep -q "restart: stopping the backlog pass ($SUB)" "$ROOT/restart.out"
 for p in "$SUB" "$PASS" "$GRAND"; do gone "$p" || { echo "backlog process $p survived the restart" >&2; exit 1; }; done
 [[ ! -e $ROOT/backlog.pid ]]
 NOW=$(( $(date -u +%s) + 7200 )); backlog_due    # nothing runs: the new version may start its pass
+# .github/merger-backlog-pause on main: none starts; without it, as before.
+mkdir -p "$ROOT/base/.github"; echo on > "$ROOT/base/.github/merger-backlog-pause"
+expect_false backlog_due
+rm "$ROOT/base/.github/merger-backlog-pause"; backlog_due
 
 # PID reuse: a record naming a live process with another start token is not believed and not killed.
 sleep 600 & OTHER=$!

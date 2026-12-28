@@ -153,6 +153,21 @@ rmdir "$ROOT/writer-sparse"
 # Enough disk for main's copy whatever the count (a small full copy): the three copies at the slots' price decide.
 boundary=$(( 3072 + 3 * 2010 + 2330 + 40 * 2010 ))
 [[ $(review_slot_budget "$B" "$boundary" 4950) == 40 && $(review_slot_budget "$B" "$(( boundary - 1 ))" 4950) == 39 ]]
+# merger-backlog-pause: main's copy is not made, so its room is not kept. The other rooms are: at 88 GB the three copies at
+# the slots' price decide (38), and with the writer's checkout missing the disk at its fullest still can.
+pause="$B/.github/merger-backlog-pause"; echo on > "$pause"
+[[ $(slots 80300) == 34 && $(slots 88300) == 38 ]] || { echo "backlog pause: $(slots 80300) and $(slots 88300)" >&2; exit 1; }
+for free in $(seq 20000 3700 160000); do
+  with=$(slots "$free" || echo 0); mv "$pause" "$pause.off"; without=$(slots "$free" || echo 0); mv "$pause.off" "$pause"
+  # At the fullest (each slot's own files, two older packs, the writer's checkout) 3 GB and one copy's price stay free,
+  # unless the count is the one of today without either switch.
+  mv "$shared" "$shared.off"; today=$(slots "$free" || echo 0); mv "$shared.off" "$shared"
+  (( with >= without && with <= 54 )) && (( with == today || free - with * 1608 - 2 * 2330 - 4922 >= 3072 + 4922 )) ||
+    { echo "backlog pause: $free MB free, $with slots with it, $without without, $today today" >&2; exit 1; }
+done
+# Alone, without merger-shared-reserve, it changes no count.
+mv "$shared" "$shared.off"; [[ $(slots 80300) == 29 && $(slots 88300) == 33 ]]; mv "$shared.off" "$shared"
+rm "$pause"
 # Never fewer slots than without the switch, on any disk, and the limits still hold.
 for free in $(seq 20000 3700 160000); do
   with=$(slots "$free" || echo 0); mv "$shared" "$shared.off"; without=$(slots "$free" || echo 0); mv "$shared.off" "$shared"
@@ -162,4 +177,4 @@ done
 echo "use 32 $(( NOW + 3600 )) budget" > "$shares"; [[ $(slots 88300) == 32 ]]
 # Without shared packs nothing changes: the copies are not smaller than their price.
 rm "$shares"; with=$(slots 88300); rm "$shared"; [[ $(slots 88300) == "$with" ]]
-echo "slot budget: shared reserve, the disk at its fullest and its switch passed."
+echo "slot budget: shared reserve, the disk at its fullest and its switch, and a paused backlog passed."
