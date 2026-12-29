@@ -1,0 +1,400 @@
+    slot clean: 4 files, 7 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrefapi=7 lintlocal=8 lintprep=9 indexed=10 lint=10 orderstart=10 orderclear=10 reserve=10 premerge=10 gmheadleft=1 gmfilelock=10 gmqueued=10 gmresult=726 gmres=defer end=726
+06:39:00 #400005 run 52421753197.1: worker failed before a decision, retained for retry
+06:39:14 #400004 run 52421952325.1: 751s head=3895ca543889ef067f37ff403a8bda1488615e89 dispatched_at=1798525603 verdict_started_at=1798525603 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=1 decide=1 blobapi=2 blobready=2 lintrefapi=5 lintlocal=6 lintprep=37 indexed=37 lint=37 orderstart=37 orderclear=37 reserve=37 premerge=39 gmheadleft=1 gmfilelock=39 gmqueued=39 gmlead=253 gmleadreqs=24 gmleadrefs=257 gmthinlink=0 gmthingh=24 gmthinfetch=257 gmthingot=267 gmleadfetch=268 gmresult=750 gmres=ok merged=750 end=751exit 0 merged by git
+06:39:24 #399962 run 52421384535.1: 496s head=9a3976c92bc164f32e19ad97da58fbd4eeffe3e3 dispatched_at=1798525867 verdict_started_at=1798525867 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=6 refs=7 decide=7 blobapi=7 blobready=7 lintreuse=10 lintprep=13 indexed=14 lint=14 orderstart=14 orderclear=14 reserve=14 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=495 gmres=ok merged=495 end=496exit 0 merged by git
+06:39:30 #399991 run 52421573967.1: 940s head=84bb8ee907ca07d138da5efa9fe73c7cc0048eb7 dispatched_at=1798525429 verdict_started_at=1798525430 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintrefapi=6 lintrecent=11 lintprep=79 indexed=82 lint=82 orderstart=82 orderclear=82 reserve=82 premerge=83 gmheadleft=1 gmfilelock=83 gmqueued=83 gmlead=643 gmleadreqs=12 gmleadrefs=650 gmmainlocal=651 gmthinlink=0 gmthingh=12 gmthinfetch=652 gmrestheads=672 gmrestheadsgot=12 gmthingot=675 gmleadfetch=675 gmresult=939 gmres=ok merged=939 end=940exit 0 merged by git
+06:39:32 #400002 run 52421725642.1: 831s head=769e22585db501bb59555fc540574310160b3405 dispatched_at=1798525541 verdict_started_at=1798525541 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintrecent=6 lintprep=49 indexed=50 lint=50 orderstart=50 orderclear=50 reserve=50 premerge=50 gmheadleft=1 gmfilelock=50 gmqueued=50 gmresult=831 gmres=defer end=831exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintrecent=6 lintprep=49 indexed=50 lint=50 orderstart=50 orderclear=50 reserve=50 premerge=50 gmheadleft=1 gmfilelock=50 gmqueued=50 gmresult=831 gmres=defer end=831
+06:39:32 #400002 run 52421725642.1: worker failed before a decision, retained for retry
+06:39:33 #399994 run 52421592262.1: 856s head=58488a71334b7352c282661e145e6e6fa06efa6d dispatched_at=1798525516 verdict_started_at=1798525517 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 refs=2 decide=3 blobapi=3 blobready=3 lintrefapi=7 lintrecent=10 lintprep=13 indexed=14 lint=14 orderstart=14 orderclear=14 reserve=15 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=855 gmres=defer end=856exit 1 
+    slot clean: 4 files, 14 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=2 decide=3 blobapi=3 blobready=3 lintrefapi=7 lintrecent=10 lintprep=13 indexed=14 lint=14 orderstart=14 orderclear=14 reserve=15 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=855 gmres=defer end=856
+06:39:33 #399994 run 52421592262.1: worker failed before a decision, retained for retry
+06:39:33 #399968 run 52421500661.1: 467s head=8264d2bc9c2e4b25ee846b153e2be4b718bb8e80 dispatched_at=1798525906 verdict_started_at=1798525906 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintrefapi=6 lintreuse=6 lintprep=34 indexed=35 lint=35 orderstart=35 orderclear=35 reserve=35 premerge=35 gmheadleft=1 gmfilelock=35 gmqueued=35 gmresult=466 gmres=ok merged=466 end=467exit 0 merged by git
+06:40:19 #399969 run 52421481091.1: 313s head=a4597ce0eb05802473144106c364b75dfe2be210 dispatched_at=1798526106 verdict_started_at=1798526106 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=4 refs=5 decide=6 blobapi=6 blobready=6 lintrefapi=10 lintlocal=14 lintprep=21 indexed=24 lint=25 orderstart=25 orderclear=25 reserve=25 premerge=26 gmheadleft=1 gmfilelock=26 gmqueued=26 gmresult=311 gmres=ok merged=311 end=312exit 0 merged by git
+06:40:26 #120866 run b120866-64062433239e-r1798524693.3: held (tools/merger_hold.txt), review slot left available
+06:40:41 #157303 run 51650434510.1: 2s head=d895d03fd0fb03e39d6db3db03aeb278d4ae053a dispatched_at=1798526438 verdict_started_at=1798526439 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:40:41 #157303 run 51650434510.1: worker failed before a decision, retained for retry
+06:40:48 #400009 run 52422048896.1: 341s head=010ee95fa5b2e2083eb10be733484259606a709c dispatched_at=1798526106 verdict_started_at=1798526107 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=4 refs=5 decide=6 blobapi=6 blobready=6 lintrefapi=9 lintlocal=13 lintprep=21 indexed=24 lint=24 orderstart=25 orderclear=25 reserve=25 premerge=26 gmheadleft=1 gmfilelock=26 gmqueued=26 gmresult=341 gmres=defer end=341exit 1 
+    slot clean: 4 files, 13 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=4 refs=5 decide=6 blobapi=6 blobready=6 lintrefapi=9 lintlocal=13 lintprep=21 indexed=24 lint=24 orderstart=25 orderclear=25 reserve=25 premerge=26 gmheadleft=1 gmfilelock=26 gmqueued=26 gmresult=341 gmres=defer end=341
+06:40:48 #400009 run 52422048896.1: worker failed before a decision, retained for retry
+06:40:49 #299122 run 52463296200.1: 122s head=da60e37438fca0e60cc487b246fc5c95670ee856 dispatched_at=1798526326 verdict_started_at=1798526327 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=4 projectedfiles=4 refs=4 decide=4 blobprojected=4 lintrefapi=8 lintrecent=9 lintprep=11 indexed=13 lint=13 orderstart=13 orderclear=13 reserve=13 premerge=14 gmheadleft=1 gmfilelock=14 gmqueued=14 gmlead=42 gmleadreqs=18 gmleadrefs=44 gmghfetch=44 gmrestmain=44 gmrestmaingot=64 gmghgot=64 gmthinlink=1 gmthingh=17 gmthinfetch=65 gmrestheads=65 gmrestheadsgot=17 gmthingot=68 gmleadfetch=68 gmresult=122 gmres=defer end=122exit 1 
+    rest merge: calls=11
+    rest merge: end=moved merged=1 back=2 kept=15 requests=18 s=43
+    durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=4 projectedfiles=4 refs=4 decide=4 blobprojected=4 lintrefapi=8 lintrecent=9 lintprep=11 indexed=13 lint=13 orderstart=13 orderclear=13 reserve=13 premerge=14 gmheadleft=1 gmfilelock=14 gmqueued=14 gmlead=42 gmleadreqs=18 gmleadrefs=44 gmghfetch=44 gmrestmain=44 gm
+06:40:49 #299122 run 52463296200.1: worker failed before a decision, retained for retry
+06:40:56 #337753 run 51229498686.1: 4s head=97833b1ab82e77c98a4a4e5c212db7e754e1cb81 dispatched_at=1798526451 verdict_started_at=1798526452 order_mode=use  Tphases=pr=0 gitreadskip=3 refs=3 restnoverdict=4 end=4exit 1 
+    slot clean: 81 files, 77 MB, 0 leftover lock/tmp
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=3 refs=3 restnoverdict=4 end=4
+06:40:56 #337753 run 51229498686.1: worker failed before a decision, retained for retry
+06:40:59 #374821 run 51933449500.1: 2s head=f0ab7ff4a2c4c86d74665a1165034ada9a4e596c dispatched_at=1798526456 verdict_started_at=1798526457 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:40:59 #374821 run 51933449500.1: worker failed before a decision, retained for retry
+06:41:03 #374902 run 51934280211.1: 2s head=e2ba10d47b08f7ff3185377dcc3e1dcea03d8927 dispatched_at=1798526459 verdict_started_at=1798526461 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=1 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=1 restnoverdict=2 end=2
+06:41:03 #374902 run 51934280211.1: worker failed before a decision, retained for retry
+06:41:07 #374974 run 51935136889.1: 2s head=dc378752c21f9b987f95e85dfbfdaf07e550bd7f dispatched_at=1798526464 verdict_started_at=1798526465 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:41:07 #374974 run 51935136889.1: worker failed before a decision, retained for retry
+06:41:12 #375186 run 51938483852.1: 2s head=5e8c2a4b4d75a0b7a3394eeb0e6eff2d175fdb1a dispatched_at=1798526469 verdict_started_at=1798526470 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:41:12 #375186 run 51938483852.1: worker failed before a decision, retained for retry
+06:41:16 #375242 run 51939392001.1: 2s head=1569cf7aa5d355bc50445566cb9fa7ad3ee56957 dispatched_at=1798526472 verdict_started_at=1798526474 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=1 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=1 restnoverdict=2 end=2
+06:41:16 #375242 run 51939392001.1: worker failed before a decision, retained for retry
+06:41:39 #326432 run 51879891788.1: 53s head=85c63e8dbaf8a1676fd7c0c0a8b540376ffe928c dispatched_at=1798526445 verdict_started_at=1798526446 order_mode=use  Tphases=pr=0 gitreadskip=46 refs=53 restnoverdict=53 end=53exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=46 refs=53 restnoverdict=53 end=53
+06:41:39 #326432 run 51879891788.1: worker failed before a decision, retained for retry
+06:41:43 #375768 run 51944682020.1: 2s head=404297c7d34f2cebcc34224a62da21879d7a1398 dispatched_at=1798526500 verdict_started_at=1798526501 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:41:43 #375768 run 51944682020.1: worker failed before a decision, retained for retry
+06:41:45 #376289 run 51950589460.1: 1s head=d01977e55b1aa31472bb7ed273c2051ecac9d38d dispatched_at=1798526502 verdict_started_at=1798526504 order_mode=use  Tphases=pr=0 gitreadskip=0 refs=1 restnoverdict=1 end=1exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=0 refs=1 restnoverdict=1 end=1
+06:41:45 #376289 run 51950589460.1: worker failed before a decision, retained for retry
+06:41:50 #400008 run 52422035747.1: 403s head=e3fdfa2cec2506ae41cdaf4659d952dcd4419d15 dispatched_at=1798526106 verdict_started_at=1798526107 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=4 refs=5 decide=6 blobapi=6 blobready=6 lintrefapi=10 lintlocal=14 lintprep=21 indexed=24 lint=24 orderstart=25 orderclear=25 reserve=25 premerge=26 gmheadleft=1 gmfilelock=26 gmqueued=26 gmresult=401 gmres=ok merged=401 end=403exit 0 merged by git
+06:41:56 #400010 run 52421801106.1: 401s head=1891395c18a267ff551e9114c169ac5110194c61 dispatched_at=1798526114 verdict_started_at=1798526115 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=3 blobapi=3 blobready=4 lintrefapi=7 lintlocal=11 lintprep=18 indexed=23 lint=29 orderstart=29 orderclear=29 reserve=29 premerge=30 gmheadleft=1 gmfilelock=30 gmqueued=30 gmresult=400 gmres=ok merged=400 end=401exit 0 merged by git
+06:42:05 #376147 run 52464916254.1: 353s head=cd27ed53a7accee59407bfae1e6031fdddb4de5c dispatched_at=1798526170 verdict_started_at=1798526171 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=3 lintlocal=6 lintprep=10 indexed=13 lint=21 orderstart=21 orderclear=21 reserve=21 premerge=22 gmheadleft=1 gmfilelock=22 gmqueued=22 gmresult=352 gmres=ok merged=352 end=353exit 0 merged by git
+06:42:08 #399963 run 52421539715.1: 356s head=74df968c8d9ad3df1c1d791296c97ced148db079 dispatched_at=1798526172 verdict_started_at=1798526172 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=7 lintreuse=7 lintprep=66 indexed=69 lint=69 orderstart=70 orderclear=70 reserve=70 premerge=70 gmheadleft=1 gmfilelock=70 gmqueued=70 gmresult=356 gmres=defer end=356exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=7 lintreuse=7 lintprep=66 indexed=69 lint=69 orderstart=70 orderclear=70 reserve=70 premerge=70 gmheadleft=1 gmfilelock=70 gmqueued=70 gmresult=356 gmres=defer end=356
+06:42:08 #399963 run 52421539715.1: worker failed before a decision, retained for retry
+06:42:23 #399972 run 52421548887.1: 250s head=419d7c6afc02ce6d485e3a3d6fb1e6d65075b166 dispatched_at=1798526292 verdict_started_at=1798526293 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=4 refs=5 decide=6 blobapi=6 blobready=6 lintrefapi=10 lintrecent=10 lintprep=12 indexed=13 lint=13 orderstart=13 orderclear=13 reserve=13 premerge=13 gmheadleft=1 gmfilelock=13 gmqueued=14 gmresult=249 gmres=ok merged=249 end=250exit 0 merged by git
+06:42:31 #399971 run 52421623861.1: 290s head=af785b0a95cf7842173fae303bb217514c0aab9f dispatched_at=1798526260 verdict_started_at=1798526261 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=1 blobapi=2 blobready=2 lintrefapi=5 lintreuse=5 lintprep=59 indexed=62 lint=62 orderstart=62 orderclear=63 reserve=63 premerge=63 gmheadleft=1 gmfilelock=63 gmqueued=63 gmresult=288 gmres=ok merged=288 end=290exit 0 merged by git
+06:42:34 #400009 run 52422048896.1: 1s head=010ee95fa5b2e2083eb10be733484259606a709c dispatched_at=1798526552 verdict_started_at=1798526553 order_mode=use  Tphases=pr=0 prfallback=0 end=1exit 0 
+06:42:38 #400016 run 52421937137.1: 2s head=dbf57579eeffee1b477ae3f97cc7e5d00f5462dc dispatched_at=1798526556 verdict_started_at=1798526556 order_mode=use  Tphases=pr=0 prfallback=0 end=1exit 0 
+06:42:45 #376464 run 51953244309.1: 5s head=468d33a5d8184c9f6380c9a453fb551d5387b9ba dispatched_at=1798526558 verdict_started_at=1798526560 order_mode=use  Tphases=pr=0 gitreadskip=4 refs=5 restnoverdict=5 end=5exit 1 
+    slot clean: 1 files, 0 MB, 0 leftover lock/tmp
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=4 refs=5 restnoverdict=5 end=5
+06:42:45 #376464 run 51953244309.1: worker failed before a decision, retained for retry
+06:42:48 #376501 run 51953817998.1: 2s head=1755f7bbaf19cae162cf5c07b4f24d9ca576804d dispatched_at=1798526564 verdict_started_at=1798526566 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:42:48 #376501 run 51953817998.1: worker failed before a decision, retained for retry
+06:42:51 #376558 run 51954626606.1: 3s head=47fb04457fabb5327eeca4c682f6e8da0ed3f8e9 dispatched_at=1798526567 verdict_started_at=1798526568 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=3 restnoverdict=3 end=3exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=3 restnoverdict=3 end=3
+06:42:51 #376558 run 51954626606.1: worker failed before a decision, retained for retry
+06:42:51 #380903 run 52028595052.1: 2s head=d9c0a0bb2c1cd6880ac4d2d85e5f1d0279bb5c34 dispatched_at=1798526568 verdict_started_at=1798526569 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:42:51 #380903 run 52028595052.1: worker failed before a decision, retained for retry
+06:43:02 #326503 run 51881469991.1: 10s head=5f1c3987ca8110c016701377f095db7fb46b4bb4 dispatched_at=1798526572 verdict_started_at=1798526572 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 refs=9 restnoverdict=10 end=10exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=9 restnoverdict=10 end=10
+06:43:02 #326503 run 51881469991.1: worker failed before a decision, retained for retry
+06:43:03 #399974 run b399974-19f8bf4ac945.3: 273s head=19f8bf4ac945a5c68ae8fc011ef41302949fa36a dispatched_at=1798526310 verdict_started_at=1798526310 order_mode=use  Tphases=pr=0 prfallback=0 gitreadskip=4 onefilebatch=7 refs=7 decide=8 blobapi=8 blobready=8 lintrefapi=12 lintrecent=13 lintprep=16 indexed=17 lint=17 orderstart=17 orderclear=17 reserve=18 premerge=18 gmheadleft=1 gmfilelock=18 gmqueued=18 gmresult=273 gmres=defer end=273exit 1 
+    one-file batch: its accept goes on if this head holds exactly one file (proofs|reductions)
+    slot clean: 31 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prfallback=0 gitreadskip=4 onefilebatch=7 refs=7 decide=8 blobapi=8 blobready=8 lintrefapi=12 lintrecent=13 lintprep=16 indexed=17 lint=17 orderstart=17 orderclear=17 reserve=18 premerge=18 gmheadleft=1 gmfilelock=18 gmqueued=18 gmresult=273 gmres=defer end=273
+06:43:03 #399974 run b399974-19f8bf4ac945.3: worker failed before a decision, retained for retry
+06:43:13 #399966 run 52421551821.1: 332s head=d31374388a6384a188cf26569ac43334c331e665 dispatched_at=1798526260 verdict_started_at=1798526261 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=0 projectedfiles=0 refs=0 decide=1 blobprojected=1 lintrefapi=5 lintreuse=5 lintprep=58 indexed=62 lint=70 orderstart=70 orderclear=70 reserve=71 premerge=71 gmheadleft=1 gmfilelock=71 gmqueued=71 gmresult=332 gmres=defer end=332exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=0 projectedfiles=0 refs=0 decide=1 blobprojected=1 lintrefapi=5 lintreuse=5 lintprep=58 indexed=62 lint=70 orderstart=70 orderclear=70 reserve=71 premerge=71 gmheadleft=1 gmfilelock=71 gmqueued=71 gmresult=332 gmres=defer end=332
+06:43:13 #399966 run 52421551821.1: worker failed before a decision, retained for retry
+06:43:17 #400020 run 52422244626.1: 1s head=59243b63e936a7f3c027985e673bcbf0d11f90df dispatched_at=1798526595 verdict_started_at=1798526595 order_mode=use  Tphases=pr=0 prfallback=1 end=1exit 0 
+06:43:21 #334674 run 52463044990.1: 340s head=b7e398156579bd1e6c7cb0560c2018ad3d4e8a00 dispatched_at=1798526260 verdict_started_at=1798526261 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintrefapi=6 lintreuse=6 lintprep=64 indexed=66 lint=71 orderstart=71 orderclear=71 reserve=71 premerge=72 gmheadok=72 gmheadfetch=72 gmheadgot=89 gmfilelock=89 gmqueued=89 gmresult=339 gmres=ok merged=339 end=340exit 0 merged by git
+06:43:24 #400022 run b400022-dbc738de3779.3: 6s head=dbc738de3779ae8915cfa67c4546af6f4c0504ef dispatched_at=1798526598 verdict_started_at=1798526598 order_mode=use  Tphases=pr=0 prfallback=1 gitreadskip=3 end=6exit 0 
+06:43:29 #399976 run 52421624733.1: 267s head=49ea2af5fcddcfc580277f32646a1d26d556bcd8 dispatched_at=1798526342 verdict_started_at=1798526342 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=4 projectedfiles=4 refs=4 decide=5 blobprojected=5 lintrecent=9 lintprep=11 indexed=13 lint=16 orderstart=16 orderclear=16 reserve=16 premerge=16 gmheadleft=1 gmfilelock=16 gmqueued=17 gmresult=267 gmres=defer end=267exit 1 
+    slot clean: 1 files, 0 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=4 projectedfiles=4 refs=4 decide=5 blobprojected=5 lintrecent=9 lintprep=11 indexed=13 lint=16 orderstart=16 orderclear=16 reserve=16 premerge=16 gmheadleft=1 gmfilelock=16 gmqueued=17 gmresult=267 gmres=defer end=267
+06:43:29 #399976 run 52421624733.1: worker failed before a decision, retained for retry
+06:43:38 #399984 run 52421744884.1: 258s head=5583610037e617a0970f3c6c71b6e8cc9f8cb407 dispatched_at=1798526360 verdict_started_at=1798526360 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=5 refs=6 decide=6 blobapi=6 blobready=7 lintrefapi=10 lintrecent=12 lintprep=15 indexed=16 lint=25 orderstart=25 orderclear=25 reserve=25 premerge=26 gmheadleft=1 gmfilelock=26 gmqueued=26 gmresult=257 gmres=ok merged=257 end=258exit 0 merged by git
+06:43:40 #326465 run 51881602592.1: 50s head=c820b8ae70797a781fbeab0920cbaad48594b2c3 dispatched_at=1798526569 verdict_started_at=1798526570 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=42 refs=50 restnoverdict=50 end=50exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 prquery=0 gitreadskip=42 refs=50 restnoverdict=50 end=50
+06:43:40 #326465 run 51881602592.1: worker failed before a decision, retained for retry
+06:43:41 #334337 run 52120323158.1: 49s head=97a914be96499926353c1495e3a9a86ca774cdbe dispatched_at=1798526572 verdict_started_at=1798526572 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=42 refs=49 restnoverdict=49 end=49exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 prquery=1 gitreadskip=42 refs=49 restnoverdict=49 end=49
+06:43:41 #334337 run 52120323158.1: worker failed before a decision, retained for retry
+06:43:45 #371737 run 51886686204.1: 4s head=50b7c7b1cb70af142b3a338973c8de8cd277bc6a dispatched_at=1798526620 verdict_started_at=1798526621 order_mode=use  Tphases=pr=0 gitreadskip=3 refs=3 restnoverdict=4 end=4exit 1 
+    slot clean: 4 files, 5 MB, 0 leftover lock/tmp
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=3 refs=3 restnoverdict=4 end=4
+06:43:45 #371737 run 51886686204.1: worker failed before a decision, retained for retry
+06:43:48 #399987 run 52421701073.1: 263s head=a14c54d454fa70aace8a75b39d57259a1eddde00 dispatched_at=1798526365 verdict_started_at=1798526365 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=3 blobapi=3 blobready=3 lintrefapi=7 lintrecent=9 lintprep=14 indexed=18 lint=20 orderstart=20 orderclear=20 reserve=21 premerge=21 gmheadleft=1 gmfilelock=22 gmqueued=22 gmresult=262 gmres=ok merged=262 end=263exit 0 merged by git
+06:44:23 #399988 run 52421540850.1: 287s head=3f8fb3eba4b0dbbd2a4ddaccf8d745f0b0e8e1af dispatched_at=1798526375 verdict_started_at=1798526376 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 pathverified=2 projectedfiles=2 refs=2 decide=3 blobprojected=3 lintrefapi=7 lintrecent=9 lintprep=14 indexed=17 lint=20 orderstart=21 orderclear=21 reserve=21 premerge=21 gmheadleft=1 gmfilelock=21 gmqueued=21 gmresult=287 gmres=defer end=287exit 1 
+    slot clean: skipped (pid 1835341 names the slot)
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=1 pathverified=2 projectedfiles=2 refs=2 decide=3 blobprojected=3 lintrefapi=7 lintrecent=9 lintprep=14 indexed=17 lint=20 orderstart=21 orderclear=21 reserve=21 premerge=21 gmheadleft=1 gmfilelock=21 gmqueued=21 gmresult=287 gmres=defer end=287
+06:44:23 #399988 run 52421540850.1: worker failed before a decision, retained for retry
+06:44:53 #400012 run 52422113546.1: 317s head=554188bf2ff3c2345e81d320fb63cd425b1d109b dispatched_at=1798526375 verdict_started_at=1798526376 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=3 blobapi=4 blobready=4 lintrefapi=8 lintrecent=10 lintprep=14 indexed=17 lint=25 orderstart=26 orderclear=26 reserve=26 premerge=26 gmheadleft=1 gmfilelock=26 gmqueued=26 gmresult=317 gmres=defer end=317exit 1 
+    slot clean: skipped (pid 1835341 names the slot)
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=3 blobapi=4 blobready=4 lintrefapi=8 lintrecent=10 lintprep=14 indexed=17 lint=25 orderstart=26 orderclear=26 reserve=26 premerge=26 gmheadleft=1 gmfilelock=26 gmqueued=26 gmresult=317 gmres=defer end=317
+06:44:53 #400012 run 52422113546.1: worker failed before a decision, retained for retry
+06:44:55 #120866 run b120866-64062433239e-r1798524693.3: held (tools/merger_hold.txt), review slot left available
+06:44:58 #400007 run 52421775819.1: 873s head=c780473dd468fc5106bda962010aa91acdf130c6 dispatched_at=1798525825 verdict_started_at=1798525825 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 refs=2 decide=3 blobapi=3 blobready=3 lintrefapi=7 lintlocal=8 lintprep=11 indexed=11 lint=11 orderstart=11 orderclear=11 reserve=11 premerge=12 gmheadleft=1 gmfilelock=12 gmqueued=12 gmresult=873 gmres=defer end=873exit 1 
+    slot clean: 34 files, 8 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=2 decide=3 blobapi=3 blobready=3 lintrefapi=7 lintlocal=8 lintprep=11 indexed=11 lint=11 orderstart=11 orderclear=11 reserve=11 premerge=12 gmheadleft=1 gmfilelock=12 gmqueued=12 gmresult=873 gmres=defer end=873
+06:44:58 #400007 run 52421775819.1: worker failed before a decision, retained for retry
+06:45:51 #400005 run 52421753197.1: 324s head=f291b614c7c743f2701ad273586fb6957aa3a64e dispatched_at=1798526426 verdict_started_at=1798526427 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=1 blobapi=1 blobready=2 lintrefapi=5 lintrecent=5 lintprep=42 indexed=43 lint=43 orderstart=43 orderclear=43 reserve=43 premerge=44 gmheadleft=1 gmfilelock=44 gmqueued=44 gmresult=324 gmres=defer end=324exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=1 blobapi=1 blobready=2 lintrefapi=5 lintrecent=5 lintprep=42 indexed=43 lint=43 orderstart=43 orderclear=43 reserve=43 premerge=44 gmheadleft=1 gmfilelock=44 gmqueued=44 gmresult=324 gmres=defer end=324
+06:45:51 #400005 run 52421753197.1: worker failed before a decision, retained for retry
+06:45:52 #399976 run 52421624733.1: 126s head=49ea2af5fcddcfc580277f32646a1d26d556bcd8 dispatched_at=1798526626 verdict_started_at=1798526626 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=2 lintrecent=4 lintprep=6 indexed=6 lint=9 orderstart=9 orderclear=9 reserve=9 premerge=9 gmheadleft=1 gmfilelock=9 gmqueued=10 gmresult=125 gmres=defer end=125exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=2 lintrecent=4 lintprep=6 indexed=6 lint=9 orderstart=9 orderclear=9 reserve=9 premerge=9 gmheadleft=1 gmfilelock=9 gmqueued=10 gmresult=125 gmres=defer end=125
+06:45:52 #399976 run 52421624733.1: worker failed before a decision, retained for retry
+06:45:52 #399966 run 52421551821.1: 130s head=d31374388a6384a188cf26569ac43334c331e665 dispatched_at=1798526621 verdict_started_at=1798526622 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrecent=4 lintprep=6 indexed=6 lint=14 orderstart=14 orderclear=14 reserve=14 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=130 gmres=defer end=130exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrecent=4 lintprep=6 indexed=6 lint=14 orderstart=14 orderclear=14 reserve=14 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=130 gmres=defer end=130
+06:45:52 #399966 run 52421551821.1: worker failed before a decision, retained for retry
+06:45:53 #399963 run 52421539715.1: 170s head=74df968c8d9ad3df1c1d791296c97ced148db079 dispatched_at=1798526582 verdict_started_at=1798526583 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=7 lintprep=10 indexed=11 lint=11 orderstart=11 orderunknown=39 reserve=39 premerge=39 gmheadleft=1 gmfilelock=39 gmqueued=40 gmresult=170 gmres=defer end=170exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=7 lintprep=10 indexed=11 lint=11 orderstart=11 orderunknown=39 reserve=39 premerge=39 gmheadleft=1 gmfilelock=39 gmqueued=40 gmresult=170 gmres=defer end=170
+06:45:53 #399963 run 52421539715.1: worker failed before a decision, retained for retry
+06:45:54 #400036 run b400036-6df24899e95f.3: 0s head=6df24899e95f4f3dd6675a7d17242f6d99d15f13 dispatched_at=1798526753 verdict_started_at=1798526754 order_mode=use  Tphases=pr=0 end=0exit 0 
+06:45:55 #299122 run 52463296200.1: 251s head=da60e37438fca0e60cc487b246fc5c95670ee856 dispatched_at=1798526503 verdict_started_at=1798526504 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintrecent=3 lintprep=5 indexed=5 lint=5 orderstart=5 orderclear=5 reserve=5 premerge=6 gmheadleft=1 gmfilelock=6 gmqueued=6 gmresult=251 gmres=defer end=251exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintrecent=3 lintprep=5 indexed=5 lint=5 orderstart=5 orderclear=5 reserve=5 premerge=6 gmheadleft=1 gmfilelock=6 gmqueued=6 gmresult=251 gmres=defer end=251
+06:45:55 #299122 run 52463296200.1: worker failed before a decision, retained for retry
+06:46:09 #399979 run 52421618088.1: 416s head=c6e2f7c46391739fd8f3badf4cd971433de83818 dispatched_at=1798526353 verdict_started_at=1798526353 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 pathverified=2 projectedfiles=2 refs=2 decide=2 blobprojected=2 lintrecent=9 lintprep=61 indexed=63 lint=68 orderstart=68 orderclear=68 reserve=68 premerge=68 gmheadleft=1 gmfilelock=68 gmqueued=68 gmresult=413 gmres=ok merged=414 end=416exit 0 merged by git
+06:46:35 #399983 run 52421739970.1: 440s head=fbeaa40ab436e319314bd71f271b89858d88463d dispatched_at=1798526354 verdict_started_at=1798526355 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=1 blobapi=1 blobready=2 lintrefapi=5 lintrecent=7 lintprep=58 indexed=61 lint=69 orderstart=69 orderclear=69 reserve=69 premerge=69 gmheadleft=1 gmfilelock=69 gmqueued=70 gmresult=440 gmres=defer end=440exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=1 blobapi=1 blobready=2 lintrefapi=5 lintrecent=7 lintprep=58 indexed=61 lint=69 orderstart=69 orderclear=69 reserve=69 premerge=69 gmheadleft=1 gmfilelock=69 gmqueued=70 gmresult=440 gmres=defer end=440
+06:46:35 #399983 run 52421739970.1: worker failed before a decision, retained for retry
+06:47:10 #400013 run 52422032240.1: 353s head=0b017728a5ad946da5c110937576b80723eb4f68 dispatched_at=1798526476 verdict_started_at=1798526477 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintrecent=8 lintprep=9 indexed=10 lint=10 orderstart=10 orderunknown=23 reserve=23 premerge=23 gmheadleft=1 gmfilelock=23 gmqueued=23 gmresult=353 gmres=defer end=353exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintrecent=8 lintprep=9 indexed=10 lint=10 orderstart=10 orderunknown=23 reserve=23 premerge=23 gmheadleft=1 gmfilelock=23 gmqueued=23 gmresult=353 gmres=defer end=353
+06:47:10 #400013 run 52422032240.1: worker failed before a decision, retained for retry
+06:47:26 #374808 run 52465649843.1: 316s head=22e4aa7a53711fb640e7cdb1a0c5c09cf9bdf021 dispatched_at=1798526529 verdict_started_at=1798526530 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=4 projectedfiles=4 refs=4 decide=5 blobprojected=5 lintrecent=6 lintprep=9 indexed=10 lint=18 orderstart=18 orderunknown=29 reserve=29 premerge=29 gmheadleft=1 gmfilelock=29 gmqueued=29 gmresult=314 gmres=ok merged=314 end=316exit 0 merged by git
+06:47:58 #400019 run 52421976067.1: 292s head=bfec7d287de1ab67fcb311039fff6b0cd696e151 dispatched_at=1798526585 verdict_started_at=1798526586 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=3 refs=4 decide=4 blobapi=4 blobready=6 lintrefapi=9 lintrecent=11 lintprep=14 indexed=18 lint=26 orderstart=26 orderunknown=36 reserve=36 premerge=36 gmheadleft=1 gmfilelock=36 gmqueued=37 gmresult=292 gmres=defer end=292exit 1 
+    slot clean: 4 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=3 refs=4 decide=4 blobapi=4 blobready=6 lintrefapi=9 lintrecent=11 lintprep=14 indexed=18 lint=26 orderstart=26 orderunknown=36 reserve=36 premerge=36 gmheadleft=1 gmfilelock=36 gmqueued=37 gmresult=292 gmres=defer end=292
+06:47:58 #400019 run 52421976067.1: worker failed before a decision, retained for retry
+06:48:04 #360621 run 51734871642.1: 4s head=2075dd8d8eaad0ada265ad7226184524806908ab dispatched_at=1798526879 verdict_started_at=1798526880 order_mode=use  Tphases=pr=0 gitreadskip=3 refs=4 restnoverdict=4 end=4exit 1 
+    slot clean: 4 files, 5 MB, 0 leftover lock/tmp
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=3 refs=4 restnoverdict=4 end=4
+06:48:04 #360621 run 51734871642.1: worker failed before a decision, retained for retry
+06:48:07 #375013 run 51936077423.1: 2s head=ab8f806ff6b944c0e9f19ea5a2b4ab537bb019c8 dispatched_at=1798526884 verdict_started_at=1798526885 order_mode=use  Tphases=pr=0 gitreadskip=2 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=2 refs=2 restnoverdict=2 end=2
+06:48:07 #375013 run 51936077423.1: worker failed before a decision, retained for retry
+06:48:12 #375059 run 51936623400.1: 2s head=9a2c504419ee23a4da6b359023466208982bf101 dispatched_at=1798526889 verdict_started_at=1798526890 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:48:12 #375059 run 51936623400.1: worker failed before a decision, retained for retry
+06:48:15 #375114 run 51937455999.1: 2s head=a43e1bfb6f5ff86c307c3db7d952b157ce893ec1 dispatched_at=1798526892 verdict_started_at=1798526893 order_mode=use  Tphases=pr=0 gitreadskip=0 refs=1 restnoverdict=1 end=1exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=0 refs=1 restnoverdict=1 end=1
+06:48:15 #375114 run 51937455999.1: worker failed before a decision, retained for retry
+06:48:18 #400025 run 52422251288.1: 293s head=e16fff1adf98c183816273605dd7f418bcf610b0 dispatched_at=1798526604 verdict_started_at=1798526605 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrecent=4 lintprep=7 indexed=8 lint=8 orderstart=8 orderunknown=17 reserve=17 premerge=17 gmheadleft=1 gmfilelock=18 gmqueued=18 gmresult=293 gmres=defer end=293exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrecent=4 lintprep=7 indexed=8 lint=8 orderstart=8 orderunknown=17 reserve=17 premerge=17 gmheadleft=1 gmfilelock=18 gmqueued=18 gmresult=293 gmres=defer end=293
+06:48:18 #400025 run 52422251288.1: worker failed before a decision, retained for retry
+06:48:18 #375415 run 51941491632.1: 1s head=9b66c0c58d8707974a76a43ce29efa665abca690 dispatched_at=1798526896 verdict_started_at=1798526897 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=1 restnoverdict=1 end=1exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=1 restnoverdict=1 end=1
+06:48:18 #375415 run 51941491632.1: worker failed before a decision, retained for retry
+06:48:42 #400011 run 52422082857.1: 805s head=d4232bc6d64da28ae1a7a9a7319543f30f1c13e4 dispatched_at=1798526117 verdict_started_at=1798526117 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintlocal=10 lintprep=17 indexed=18 lint=18 orderstart=18 orderclear=18 reserve=18 premerge=19 gmheadleft=1 gmfilelock=19 gmqueued=19 gmresult=804 gmres=defer end=804exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintlocal=10 lintprep=17 indexed=18 lint=18 orderstart=18 orderclear=18 reserve=18 premerge=19 gmheadleft=1 gmfilelock=19 gmqueued=19 gmresult=804 gmres=defer end=804
+06:48:42 #400011 run 52422082857.1: worker failed before a decision, retained for retry
+06:48:43 #400023 run 52422182577.1: 318s head=c126083f3bf72fc2c9846c4bc090154ad20bf447 dispatched_at=1798526604 verdict_started_at=1798526605 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=2 refs=3 decide=4 blobapi=4 blobready=5 lintrecent=6 lintprep=8 indexed=9 lint=12 orderstart=12 orderunknown=17 reserve=17 premerge=17 gmheadleft=1 gmfilelock=18 gmqueued=18 gmresult=318 gmres=defer end=318exit 1 
+    slot clean: 4 files, 6 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=2 refs=3 decide=4 blobapi=4 blobready=5 lintrecent=6 lintprep=8 indexed=9 lint=12 orderstart=12 orderunknown=17 reserve=17 premerge=17 gmheadleft=1 gmfilelock=18 gmqueued=18 gmresult=318 gmres=defer end=318
+06:48:43 #400023 run 52422182577.1: worker failed before a decision, retained for retry
+06:48:48 #375676 run 51943827661.1: 3s head=883cfc29782d124239c2f4a487402985173a9cd4 dispatched_at=1798526924 verdict_started_at=1798526925 order_mode=use  Tphases=pr=0 gitreadskip=2 refs=3 restnoverdict=3 end=3exit 1 
+    slot clean: 15 files, 5 MB, 0 leftover lock/tmp
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=2 refs=3 restnoverdict=3 end=3
+06:48:48 #375676 run 51943827661.1: worker failed before a decision, retained for retry
+06:48:52 #375923 run 51946193411.1: 2s head=32dc10133a55975f41c5084ba7f31b3831b5c6e7 dispatched_at=1798526929 verdict_started_at=1798526930 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2exit 1 
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=2 end=2
+06:48:52 #375923 run 51946193411.1: worker failed before a decision, retained for retry
+06:48:57 #376364 run 51951592641.1: 2s head=a22cb4db18360584c49197e101aa4c88ede8ce61 dispatched_at=1798526933 verdict_started_at=1798526935 order_mode=use  Tphases=pr=0 gitreadskip=0 refs=2 restnoverdict=2 end=2exit 1 
+    slot clean: skipped (pid 1946451 names the slot)
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=0 refs=2 restnoverdict=2 end=2
+06:48:57 #376364 run 51951592641.1: worker failed before a decision, retained for retry
+06:52:45 #399918 run 52465860055.1: 792s head=2fdce088dd6a374b95719df6e3892483d8ba9844 dispatched_at=1798526372 verdict_started_at=1798526373 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=7 lintrecent=9 lintprep=14 indexed=16 lint=16 orderstart=16 orderclear=16 reserve=16 premerge=17 gmheadleft=1 gmfilelock=17 gmqueued=17 gmresult=792 gmres=defer end=792exit 1 
+    slot clean: skipped (pid 1835341 names the slot)
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=7 lintrecent=9 lintprep=14 indexed=16 lint=16 orderstart=16 orderclear=16 reserve=16 premerge=17 gmheadleft=1 gmfilelock=17 gmqueued=17 gmresult=792 gmres=defer end=792
+06:52:45 #399918 run 52465860055.1: worker failed before a decision, retained for retry
+06:52:47 #399980 run 52421404125.1: 811s head=61278d53638e6e7497d108dea3b1101cb58c913e dispatched_at=1798526354 verdict_started_at=1798526355 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=1 blobapi=1 blobready=2 lintrefapi=5 lintrecent=6 lintprep=59 indexed=61 lint=61 orderstart=61 orderclear=61 reserve=61 premerge=61 gmheadleft=1 gmfilelock=61 gmqueued=61 gmresult=811 gmres=defer end=811exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=1 blobapi=1 blobready=2 lintrefapi=5 lintrecent=6 lintprep=59 indexed=61 lint=61 orderstart=61 orderclear=61 reserve=61 premerge=61 gmheadleft=1 gmfilelock=61 gmqueued=61 gmresult=811 gmres=defer end=811
+06:52:47 #399980 run 52421404125.1: worker failed before a decision, retained for retry
+06:52:48 #399928 run 52420658748.1: 996s head=bc8abcb21d2ee46130a3541b34b947864544a4ec dispatched_at=1798526172 verdict_started_at=1798526172 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintreuse=3 lintprep=67 indexed=69 lint=70 orderstart=70 orderclear=70 reserve=70 premerge=70 gmheadleft=1 gmfilelock=70 gmqueued=70 gmresult=996 gmres=defer end=996exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintreuse=3 lintprep=67 indexed=69 lint=70 orderstart=70 orderclear=70 reserve=70 premerge=70 gmheadleft=1 gmfilelock=70 gmqueued=70 gmresult=996 gmres=defer end=996
+06:52:48 #399928 run 52420658748.1: worker failed before a decision, retained for retry
+06:52:49 #399965 run 52421272999.1: 997s head=c0acf021dcb0138fd3717262d130d9998d2e1f79 dispatched_at=1798526172 verdict_started_at=1798526172 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintreuse=6 lintprep=67 indexed=69 lint=69 orderstart=70 orderclear=70 reserve=70 premerge=70 gmheadleft=1 gmfilelock=70 gmqueued=70 gmresult=996 gmres=defer end=997exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintreuse=6 lintprep=67 indexed=69 lint=69 orderstart=70 orderclear=70 reserve=70 premerge=70 gmheadleft=1 gmfilelock=70 gmqueued=70 gmresult=996 gmres=defer end=997
+06:52:49 #399965 run 52421272999.1: worker failed before a decision, retained for retry
+06:52:49 #399977 run 52421539360.1: 825s head=fb62f876bf4b9199426cbc29df389a51814098bc dispatched_at=1798526343 verdict_started_at=1798526344 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=6 lintprep=10 indexed=11 lint=11 orderstart=11 orderclear=11 reserve=12 premerge=12 gmheadleft=1 gmfilelock=12 gmqueued=12 gmlead=105 gmleadreqs=23 gmleadrefs=106 gmghfetch=106 gmghgot=115 gmthinlink=1 gmthingh=22 gmthinfetch=115 gmthingot=130 gmleadfetch=132 gmresult=825 gmres=defer end=825exit 1 
+    rest merge: calls=48
+    rest merge: end=time merged=8 back=7 kept=8 requests=23 s=197
+    durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=6 lintprep=10 indexed=11 lint=11 orderstart=11 orderclear=11 reserve=12 premerge=12 gmheadleft=1 gmfilelock=12 gmqueued=12 gmlead=105 gmleadreqs=23 gmleadrefs=106 gmghfetch=106 gmghgot=115 gmthinlink=1 gmthingh=22 
+06:52:49 #399977 run 52421539360.1: worker failed before a decision, retained for retry
+06:52:49 #120866 run b120866-64062433239e-r1798524693.3: held (tools/merger_hold.txt), review slot left available
+06:56:02 #400037 run 52422253754.1: 605s head=45ec44f00d77189d083c16fa1e262126c0099ef8 dispatched_at=1798526756 verdict_started_at=1798526757 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintrecent=7 lintprep=9 indexed=10 lint=21 orderstart=21 orderclear=21 reserve=21 premerge=22 gmheadleft=1 gmfilelock=22 gmqueued=22 gmlead=407 gmleadreqs=22 gmleadrefs=413 gmmainlocal=414 gmthinlink=0 gmthingh=22 gmthinfetch=414 gmrestheads=423 gmrestheadsgot=22 gmthingot=424 gmleadfetch=424 gmresult=605 gmres=defer end=605exit 1 
+    group push stages: requests=22 rc=124 git-ms=open refs-ms=84600 negotiate-ms=7 pack-ms=open status-ms=- rounds=1
+    group push failed: rc=124 kind=timeout main=moved requests=22
+    durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintrecent=7 lintprep=9 indexed=10 lint=21 orderstart=21 orderclear=21 reserve=21 premerge=22 gmheadleft=1 gmfilelock=22 gmqueued=22 gmlead=407 gmleadreqs=22 gmleadrefs=413 gmmainlocal=414 gmthinlink=0 gmthingh=2
+06:56:02 #400037 run 52422253754.1: worker failed before a decision, retained for retry
+06:56:03 #400040 run 52422463296.1: 605s head=e419c7326ba8899c70ded7f4130c49b8a34f00cd dispatched_at=1798526758 verdict_started_at=1798526758 order_mode=use  Tphases=pr=0 intake=0 intakefiles=1 refs=1 decide=1 blobintake=1 intakemain=1 lintprep=4 indexed=4 lint=4 orderstart=4 orderclear=4 reserve=4 premerge=5 gmfilelock=5 gmqueued=5 gmresult=605 gmres=defer end=605exit 1 
+    slot clean: 7 files, 1 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 intake=0 intakefiles=1 refs=1 decide=1 blobintake=1 intakemain=1 lintprep=4 indexed=4 lint=4 orderstart=4 orderclear=4 reserve=4 premerge=5 gmfilelock=5 gmqueued=5 gmresult=605 gmres=defer end=605
+06:56:03 #400040 run 52422463296.1: worker failed before a decision, retained for retry
+06:56:03 #374817 run 52465941520.1: 788s head=f8fc3ef2fec97ec638d46a8d13f2504bdeb50676 dispatched_at=1798526574 verdict_started_at=1798526575 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=2 blobapi=2 blobready=2 lintrefapi=6 lintrecent=6 lintprep=47 indexed=48 lint=57 orderstart=57 orderclear=57 reserve=57 premerge=57 gmheadleft=1 gmfilelock=58 gmqueued=58 gmresult=788 gmres=defer end=788exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=0 refs=1 decide=2 blobapi=2 blobready=2 lintrefapi=6 lintrecent=6 lintprep=47 indexed=48 lint=57 orderstart=57 orderclear=57 reserve=57 premerge=57 gmheadleft=1 gmfilelock=58 gmqueued=58 gmresult=788 gmres=defer end=788
+06:56:03 #374817 run 52465941520.1: worker failed before a decision, retained for retry
+06:56:04 #399976 run 52421624733.1: 464s head=49ea2af5fcddcfc580277f32646a1d26d556bcd8 dispatched_at=1798526899 verdict_started_at=1798526900 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 projectedfiles=1 refs=1 decide=1 blobprojected=1 lintrecent=3 lintprep=5 indexed=5 lint=8 orderstart=8 orderclear=8 reserve=8 premerge=8 gmheadleft=1 gmfilelock=8 gmqueued=8 gmresult=464 gmres=defer end=464exit 1 
+    slot clean: 15 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 projectedfiles=1 refs=1 decide=1 blobprojected=1 lintrecent=3 lintprep=5 indexed=5 lint=8 orderstart=8 orderclear=8 reserve=8 premerge=8 gmheadleft=1 gmfilelock=8 gmqueued=8 gmresult=464 gmres=defer end=464
+06:56:04 #399976 run 52421624733.1: worker failed before a decision, retained for retry
+06:56:04 #399974 run b399974-19f8bf4ac945.3: 741s head=19f8bf4ac945a5c68ae8fc011ef41302949fa36a dispatched_at=1798526623 verdict_started_at=1798526623 order_mode=use  Tphases=pr=0 prfallback=0 gitreadskip=2 onefilebatch=3 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=5 lintprep=6 indexed=7 lint=7 orderstart=7 orderclear=7 reserve=7 premerge=7 gmheadleft=1 gmfilelock=7 gmqueued=7 gmlead=297 gmleadreqs=25 gmleadrefs=315 gmghfetch=315 gmrestmain=315 gmrestmaingot=326 gmghgot=326 gmthinlink=0 gmthingh=25 gmthinfetch=326 gmrestheads=326 gmrestheadsgot=25 gmthingot=330 gmleadfetch=330 gmresult=741 gmres=defer end=741exit 1 
+    group push failed: rc=124 kind=timeout main=unmoved requests=25
+    group push: the next turn counts from this push's start, 160 s earlier
+    durable group publication not confirmed
+    Tphases=pr=0 prfallback=0 gitreadskip=2 onefilebatch=3 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=5 lintprep=6 indexed=7 lint=7 orderstart=7 orderclear=7 reserve=7 premerge=7 gmheadleft=1 gmfilelock=7 gmqueued=7 gmlead=297 gmleadreqs=25 gmleadrefs=315 gmghfetch=315 gmrestmain=315 gmrestmaingot
+06:56:04 #399974 run b399974-19f8bf4ac945.3: worker failed before a decision, retained for retry
+06:56:04 #399966 run 52421551821.1: 464s head=d31374388a6384a188cf26569ac43334c331e665 dispatched_at=1798526899 verdict_started_at=1798526900 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 projectedfiles=1 refs=1 decide=1 blobprojected=1 lintrecent=3 lintprep=5 indexed=5 lint=13 orderstart=13 orderclear=13 reserve=13 premerge=14 gmheadleft=1 gmfilelock=14 gmqueued=14 gmresult=464 gmres=defer end=464exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 projectedfiles=1 refs=1 decide=1 blobprojected=1 lintrecent=3 lintprep=5 indexed=5 lint=13 orderstart=13 orderclear=13 reserve=13 premerge=14 gmheadleft=1 gmfilelock=14 gmqueued=14 gmresult=464 gmres=defer end=464
+06:56:04 #399966 run 52421551821.1: worker failed before a decision, retained for retry
+06:56:04 #400033 run 52422496270.1: 610s head=8c93537d25cbcd5dc6346fa823cc46c4a6823c73 dispatched_at=1798526753 verdict_started_at=1798526754 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 projectedfiles=2 refs=2 decide=2 blobprojected=2 lintrefapi=6 lintlocal=7 lintprep=9 indexed=9 lint=14 orderstart=14 orderclear=14 reserve=14 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=610 gmres=defer end=610exit 1 
+    slot clean: 15 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 projectedfiles=2 refs=2 decide=2 blobprojected=2 lintrefapi=6 lintlocal=7 lintprep=9 indexed=9 lint=14 orderstart=14 orderclear=14 reserve=14 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=610 gmres=defer end=610
+06:56:04 #400033 run 52422496270.1: worker failed before a decision, retained for retry
+06:56:04 #400007 run 52421775819.1: 612s head=c780473dd468fc5106bda962010aa91acdf130c6 dispatched_at=1798526752 verdict_started_at=1798526752 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintrefapi=6 lintlocal=7 lintprep=10 indexed=11 lint=11 orderstart=11 orderclear=11 reserve=11 premerge=11 gmheadleft=1 gmfilelock=11 gmqueued=11 gmresult=611 gmres=defer end=611exit 1 
+    slot clean: 4 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintrefapi=6 lintlocal=7 lintprep=10 indexed=11 lint=11 orderstart=11 orderclear=11 reserve=11 premerge=11 gmheadleft=1 gmfilelock=11 gmqueued=11 gmresult=611 gmres=defer end=611
+06:56:04 #400007 run 52421775819.1: worker failed before a decision, retained for retry
+06:56:04 #400028 run 52422072362.1: 752s head=7fc19eec5c01fdd427a624ccda4e3355ea19bb8e dispatched_at=1798526611 verdict_started_at=1798526612 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=7 lintprep=9 indexed=11 lint=11 orderstart=11 orderclear=11 reserve=12 premerge=12 gmheadleft=1 gmfilelock=12 gmqueued=12 gmresult=752 gmres=defer end=752exit 1 
+    slot clean: 97 files, 2 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=7 lintprep=9 indexed=11 lint=11 orderstart=11 orderclear=11 reserve=12 premerge=12 gmheadleft=1 gmfilelock=12 gmqueued=12 gmresult=752 gmres=defer end=752
+06:56:05 #400028 run 52422072362.1: worker failed before a decision, retained for retry
+06:56:05 #400045 run 52422578053.1: 568s head=fc9b535185de90458271444fb07010070bad673e dispatched_at=1798526796 verdict_started_at=1798526796 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=3 refs=4 decide=4 blobapi=4 blobready=5 lintrefapi=8 lintrecent=9 lintprep=11 indexed=12 lint=12 orderstart=12 orderclear=12 reserve=12 premerge=13 gmheadleft=1 gmfilelock=13 gmqueued=13 gmresult=568 gmres=defer end=568exit 1 
+    slot clean: 8 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=3 refs=4 decide=4 blobapi=4 blobready=5 lintrefapi=8 lintrecent=9 lintprep=11 indexed=12 lint=12 orderstart=12 orderclear=12 reserve=12 premerge=13 gmheadleft=1 gmfilelock=13 gmqueued=13 gmresult=568 gmres=defer end=568
+06:56:05 #400045 run 52422578053.1: worker failed before a decision, retained for retry
+06:56:05 #400002 run 52421725642.1: 820s head=769e22585db501bb59555fc540574310160b3405 dispatched_at=1798526544 verdict_started_at=1798526545 order_mode=use  Tphases=pr=0 intake=0 intakefiles=1 refs=1 decide=1 blobintake=1 intakemain=1 lintprep=3 indexed=4 lint=4 orderstart=4 orderunknown=14 reserve=14 premerge=14 gmfilelock=14 gmqueued=14 gmresult=819 gmres=defer end=819exit 1 
+    slot clean: 2 files, 0 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 intake=0 intakefiles=1 refs=1 decide=1 blobintake=1 intakemain=1 lintprep=3 indexed=4 lint=4 orderstart=4 orderunknown=14 reserve=14 premerge=14 gmfilelock=14 gmqueued=14 gmresult=819 gmres=defer end=819
+06:56:05 #400002 run 52421725642.1: worker failed before a decision, retained for retry
+06:56:05 #399988 run 52421540850.1: 669s head=3f8fb3eba4b0dbbd2a4ddaccf8d745f0b0e8e1af dispatched_at=1798526695 verdict_started_at=1798526696 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintrecent=7 lintprep=9 indexed=10 lint=12 orderstart=12 orderclear=12 reserve=12 premerge=13 gmheadleft=1 gmfilelock=13 gmqueued=14 gmresult=669 gmres=defer end=669exit 1 
+    slot clean: 9 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=1 refs=2 decide=2 blobapi=2 blobready=3 lintrefapi=6 lintrecent=7 lintprep=9 indexed=10 lint=12 orderstart=12 orderclear=12 reserve=12 premerge=13 gmheadleft=1 gmfilelock=13 gmqueued=14 gmresult=669 gmres=defer end=669
+06:56:05 #399988 run 52421540850.1: worker failed before a decision, retained for retry
+06:56:05 #400012 run 52422113546.1: 612s head=554188bf2ff3c2345e81d320fb63cd425b1d109b dispatched_at=1798526752 verdict_started_at=1798526753 order_mode=use  Tphases=pr=0 prquery=0 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=5 lintrefapi=9 lintrecent=10 lintprep=11 indexed=13 lint=21 orderstart=21 orderclear=21 reserve=21 premerge=22 gmheadleft=1 gmfilelock=22 gmqueued=22 gmresult=612 gmres=defer end=612exit 1 
+    slot clean: 1 files, 0 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=0 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=5 lintrefapi=9 lintrecent=10 lintprep=11 indexed=13 lint=21 orderstart=21 orderclear=21 reserve=21 premerge=22 gmheadleft=1 gmfilelock=22 gmqueued=22 gmresult=612 gmres=defer end=612
+06:56:05 #400012 run 52422113546.1: worker failed before a decision, retained for retry
+06:56:06 #400043 run 52422621267.1: 594s head=b23a5e933874b621fc3dfee61d5994442275ca2d dispatched_at=1798526770 verdict_started_at=1798526771 order_mode=use  Tphases=pr=0 prquery=3 gitreadskip=5 projectedfiles=5 refs=5 decide=5 blobprojected=5 lintrefapi=8 lintrecent=9 lintprep=11 indexed=11 lint=18 orderstart=18 orderclear=19 reserve=19 premerge=19 gmheadleft=1 gmfilelock=19 gmqueued=19 gmresult=594 gmres=defer end=594exit 1 
+06:56:06 #299122 run 52463296200.1: 532s head=da60e37438fca0e60cc487b246fc5c95670ee856 dispatched_at=1798526833 verdict_started_at=1798526833 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 projectedfiles=2 refs=2 decide=2 blobprojected=2 lintrecent=4 lintprep=5 indexed=6 lint=6 orderstart=6 orderclear=6 reserve=7 premerge=7 gmheadleft=1 gmfilelock=7 gmqueued=7 gmresult=532 gmres=defer end=532exit 1 
+    slot clean: 8 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=3 gitreadskip=5 projectedfiles=5 refs=5 decide=5 blobprojected=5 lintrefapi=8 lintrecent=9 lintprep=11 indexed=11 lint=18 orderstart=18 orderclear=19 reserve=19 premerge=19 gmheadleft=1 gmfilelock=19 gmqueued=19 gmresult=594 gmres=defer end=594
+    slot clean: 4 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 projectedfiles=2 refs=2 decide=2 blobprojected=2 lintrecent=4 lintprep=5 indexed=6 lint=6 orderstart=6 orderclear=6 reserve=7 premerge=7 gmheadleft=1 gmfilelock=7 gmqueued=7 gmresult=532 gmres=defer end=532
+06:56:06 #400043 run 52422621267.1: worker failed before a decision, retained for retry
+06:56:06 #299122 run 52463296200.1: worker failed before a decision, retained for retry
+06:56:06 #400029 run 52422286048.1: 735s head=e668b1ff4f9390b00c2a271c569fb5b35c7d7592 dispatched_at=1798526631 verdict_started_at=1798526631 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=5 lintprep=7 indexed=9 lint=12 orderstart=12 orderclear=12 reserve=13 premerge=13 gmheadleft=1 gmfilelock=13 gmqueued=13 gmlead=62 gmleadreqs=25 gmleadrefs=75 gmghfetch=75 gmghgot=93 gmthinlink=0 gmthingh=25 gmthinfetch=93 gmthingot=108 gmleadfetch=109 gmresult=734 gmres=defer end=735exit 1 
+    rest merge: calls=36
+    rest merge: end=wait merged=2 back=11 kept=12 requests=25 s=170
+    durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrecent=5 lintprep=7 indexed=9 lint=12 orderstart=12 orderclear=12 reserve=13 premerge=13 gmheadleft=1 gmfilelock=13 gmqueued=13 gmlead=62 gmleadreqs=25 gmleadrefs=75 gmghfetch=75 gmghgot=93 gmthinlink=0 gmthingh=25 gmthin
+06:56:06 #400029 run 52422286048.1: worker failed before a decision, retained for retry
+06:56:06 #400030 run 52422367238.1: 701s head=41cdbf783ae41d5aad71837e15ca99bec903fae2 dispatched_at=1798526665 verdict_started_at=1798526665 order_mode=use  Tphases=pr=0 prquery=2 gitreadskip=4 refs=5 decide=5 blobapi=5 blobready=6 lintrefapi=9 lintrecent=10 lintprep=12 indexed=14 lint=14 orderstart=14 orderclear=14 reserve=14 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=701 gmres=defer end=701exit 1 
+    slot clean: 5 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=2 gitreadskip=4 refs=5 decide=5 blobapi=5 blobready=6 lintrefapi=9 lintrecent=10 lintprep=12 indexed=14 lint=14 orderstart=14 orderclear=14 reserve=14 premerge=15 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=701 gmres=defer end=701
+06:56:06 #400030 run 52422367238.1: worker failed before a decision, retained for retry
+06:56:06 #399994 run 52421592262.1: 859s head=58488a71334b7352c282661e145e6e6fa06efa6d dispatched_at=1798526507 verdict_started_at=1798526507 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=51 refs=51 decide=52 blobapi=52 blobready=52 lintrecent=55 lintprep=58 indexed=58 lint=58 orderstart=58 orderclear=58 reserve=58 premerge=59 gmheadleft=1 gmfilelock=59 gmqueued=59 gmresult=859 gmres=defer end=859exit 1 
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=51 refs=51 decide=52 blobapi=52 blobready=52 lintrecent=55 lintprep=58 indexed=58 lint=58 orderstart=58 orderclear=58 reserve=58 premerge=59 gmheadleft=1 gmfilelock=59 gmqueued=59 gmresult=859 gmres=defer end=859
+06:56:06 #399994 run 52421592262.1: worker failed before a decision, retained for retry
+06:56:07 #400031 run 52422201234.1: 667s head=b7c97e92281fe6fc3cf2935ed14f90bfd0e2b34b dispatched_at=1798526700 verdict_started_at=1798526700 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrefapi=7 lintrecent=8 lintprep=10 indexed=12 lint=20 orderstart=20 orderclear=21 reserve=21 premerge=21 gmheadleft=1 gmfilelock=21 gmqueued=21 gmresult=666 gmres=defer end=667exit 1 
+    slot clean: 4 files, 8 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=3 decide=3 blobapi=3 blobready=4 lintrefapi=7 lintrecent=8 lintprep=10 indexed=12 lint=20 orderstart=20 orderclear=21 reserve=21 premerge=21 gmheadleft=1 gmfilelock=21 gmqueued=21 gmresult=666 gmres=defer end=667
+06:56:07 #400031 run 52422201234.1: worker failed before a decision, retained for retry
+06:56:07 #399963 run 52421539715.1: 519s head=74df968c8d9ad3df1c1d791296c97ced148db079 dispatched_at=1798526847 verdict_started_at=1798526848 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=2 refs=2 decide=3 blobapi=3 blobready=4 lintrecent=6 lintprep=7 indexed=8 lint=8 orderstart=8 orderclear=8 reserve=8 premerge=8 gmheadleft=1 gmfilelock=8 gmqueued=8 gmresult=519 gmres=defer end=519exit 1 
+    slot clean: 13 files, 5 MB, 0 leftover lock/tmp
+    git merge (3): durable group publication not confirmed
+    Tphases=pr=0 prquery=1 gitreadskip=2 refs=2 decide=3 blobapi=3 blobready=4 lintrecent=6 lintprep=7 indexed=8 lint=8 orderstart=8 orderclear=8 reserve=8 premerge=8 gmheadleft=1 gmfilelock=8 gmqueued=8 gmresult=519 gmres=defer end=519
+06:56:07 #399963 run 52421539715.1: worker failed before a decision, retained for retry
+06:56:07 #376414 run 51952275356.1: 3s head=ec615fd6f1fb3fef2ea4ec13630bed42c05c61b7 dispatched_at=1798527363 verdict_started_at=1798527364 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=3 end=3exit 1 
+    slot clean: skipped (pid 2029849 names the slot)
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=2 restnoverdict=3 end=3
+06:56:07 #376414 run 51952275356.1: worker failed before a decision, retained for retry
+06:56:10 #376683 run 51957116503.1: 4s head=bf2010939a829bb44e9d1a8de56afc39868859a5 dispatched_at=1798527364 verdict_started_at=1798527366 order_mode=use  Tphases=pr=1 gitreadskip=2 refs=3 restnoverdict=4 end=4exit 1 
+    slot clean: skipped (pid 2029849 names the slot)
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=1 gitreadskip=2 refs=3 restnoverdict=4 end=4
+06:56:10 #376683 run 51957116503.1: worker failed before a decision, retained for retry
+06:56:11 #376602 run 51955992789.1: 4s head=87411b2d69e364094166805c8b9228016858f2d0 dispatched_at=1798527364 verdict_started_at=1798527366 order_mode=use  Tphases=pr=0 gitreadskip=2 refs=4 restnoverdict=4 end=4exit 1 
+    slot clean: skipped (pid 2029849 names the slot)
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=2 refs=4 restnoverdict=4 end=4
+06:56:11 #376602 run 51955992789.1: worker failed before a decision, retained for retry
+06:56:11 #385705 run b385705-f057124c6fca-r1798524696.3: 3s head=f057124c6fca1413af665b32194cc82a183df7ca dispatched_at=1798527367 verdict_started_at=1798527368 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=3 restnoverdict=3 end=3exit 1 
+    slot clean: skipped (pid 2029849 names the slot)
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=3 restnoverdict=3 end=3
+06:56:11 #385705 run b385705-f057124c6fca-r1798524696.3: worker failed before a decision, retained for retry
+06:56:12 #377459 run 51968552826.1: 6s head=afe90ab945934377aa2368a5a58f2d6840fee96e dispatched_at=1798527364 verdict_started_at=1798527366 order_mode=use  Tphases=pr=0 gitreadskip=1 refs=6 restnoverdict=6 end=6exit 1 
+    slot clean: skipped (pid 2029849 names the slot)
+    file list read through the REST API (merge base, not main): no verdict, retried later
+    Tphases=pr=0 gitreadskip=1 refs=6 restnoverdict=6 end=6
+06:56:12 #377459 run 51968552826.1: worker failed before a decision, retained for retry
+06:56:53 #120866 run b120866-64062433239e-r1798524693.3: held (tools/merger_hold.txt), review slot left available
+06:56:58 #400051 run 52422611696.1: 2s head=98e6234d6c5b6fe96c7b0994d066172cc268ba1b dispatched_at=1798527414 verdict_started_at=1798527415 order_mode=use  Tphases=pr=0 prfallback=1 end=2exit 0 
+06:56:58 #400046 run 52422648865.1: 2s head=729792e06b9652f786c727dce08f472b0cb215bf dispatched_at=1798527414 verdict_started_at=1798527415 order_mode=use  Tphases=pr=0 prfallback=1 end=2exit 0 
+06:57:08 #400052 run 52422455460.1: 12s head=36830dbf11ee2a274fbd4958a443e0e4564b5ac7 dispatched_at=1798527414 verdict_started_at=1798527415 order_mode=use  Tphases=pr=0 prquery=2 gitreadskip=9 refs=11 samefile=12 orderstop=12 end=12exit 1 
+    slot clean: 15 files, 5 MB, 0 leftover lock/tmp
+    same file: an older review of proofs/arxiv-2101.03537.R3.H1.R1.H2.lean goes first, this row waits without a slot
+    Tphases=pr=0 prquery=2 gitreadskip=9 refs=11 samefile=12 orderstop=12 end=12
+06:57:08 #400052 run 52422455460.1: worker failed before a decision, retained for retry
+06:58:03 #400011 run 52422082857.1: 312s head=d4232bc6d64da28ae1a7a9a7319543f30f1c13e4 dispatched_at=1798527171 verdict_started_at=1798527171 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=5 refs=6 decide=6 blobapi=6 blobready=7 lintlocal=10 lintprep=15 indexed=16 lint=16 orderstart=16 orderclear=16 reserve=16 premerge=17 gmheadleft=1 gmfilelock=17 gmqueued=17 gmresult=312 gmres=ok merged=312 end=312exit 0 merged by git
+06:58:03 #399983 run 52421739970.1: 545s head=fbeaa40ab436e319314bd71f271b89858d88463d dispatched_at=1798526938 verdict_started_at=1798526938 order_mode=use group commit: 7 merges fetch=23.699515084s build=3.897184665s push=92.689826411s builder=group live=api main=rest heads=rest:7 thin negotiate=local ordinary-early=0s prebuilt=0 slot=11 requests=7 Tphases=pr=0 prquery=2 gitreadskip=2 projectedfiles=2 refs=2 decide=2 blobprojected=2 lintrefapi=6 lintrecent=7 lintprep=9 indexed=10 lint=18 orderstart=18 orderclear=18 reserve=19 premerge=19 gmheadleft=1 gmfilelock=19 gmqueued=19 gmlead=424 gmleadreqs=7 gmleadrefs=426 gmghfetch=426 gmrestmain=426 gmrestmaingot=439 gmghgot=439 gmthinlink=0 gmthingh=7 gmthinfetch=439 gmrestheads=439 gmrestheadsgot=7 gmthingot=448 gmleadfetch=448 gmleadpushed=544 gmleadok=7 gmleadrule=0 gmleadalone=0 gmleadkept=0 gmresult=544 gmres=ok merged=544 end=545exit 0 merged by git
+06:58:06 #400005 run 52421753197.1: 514s head=f291b614c7c743f2701ad273586fb6957aa3a64e dispatched_at=1798526972 verdict_started_at=1798526972 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=1 refs=1 decide=2 blobapi=2 blobready=2 lintrefapi=5 lintlocal=8 lintprep=41 indexed=41 lint=41 orderstart=41 orderclear=41 reserve=41 premerge=41 gmheadleft=1 gmfilelock=42 gmqueued=42 gmresult=512 gmres=ok merged=512 end=514exit 0 merged by git
+06:58:08 #400013 run 52422032240.1: 317s head=0b017728a5ad946da5c110937576b80723eb4f68 dispatched_at=1798527171 verdict_started_at=1798527171 order_mode=use  Tphases=pr=0 prquery=2 gitreadskip=4 refs=5 decide=5 blobapi=5 blobready=6 lintlocal=9 lintprep=13 indexed=14 lint=14 orderstart=14 orderclear=14 reserve=14 premerge=14 gmheadleft=1 gmfilelock=15 gmqueued=15 gmresult=315 gmres=ok merged=315 end=317exit 0 merged by git
+06:58:08 #299269 run 52467386277.1: 318s head=b205f202cf21fa6ad1d33fb37541a0deadb3e2fa dispatched_at=1798527169 verdict_started_at=1798527170 order_mode=use  Tphases=pr=0 prquery=3 gitreadskip=5 projectedfiles=5 refs=5 decide=5 blobprojected=5 lintlocal=7 lintprep=9 indexed=11 lint=11 orderstart=11 orderclear=12 reserve=12 premerge=13 gmheadleft=1 gmfilelock=13 gmqueued=13 gmresult=313 gmres=ok merged=313 end=318exit 0 merged by git
+06:58:08 #391094 run 52465932717.1: 318s head=d016ce73131efe40099911cacb0e892a5368804f dispatched_at=1798527169 verdict_started_at=1798527170 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=4 pathverified=5 projectedfiles=5 refs=5 decide=5 blobprojected=5 lintrefapi=9 lintlocal=12 lintprep=15 indexed=17 lint=26 orderstart=26 orderclear=26 reserve=26 premerge=27 gmheadleft=1 gmfilelock=27 gmqueued=27 gmresult=317 gmres=ok merged=317 end=318exit 0 merged by git
+06:58:10 #392320 run 52466021843.1: 320s head=00a00b1ba6dfbcf9a791b044c28c6ec8670a167b dispatched_at=1798527170 verdict_started_at=1798527170 order_mode=use  Tphases=pr=0 prquery=1 gitreadskip=4 refs=7 decide=7 blobapi=7 blobready=8 lintlocal=11 lintprep=15 indexed=17 lint=26 orderstart=26 orderclear=26 reserve=26 premerge=26 gmheadleft=1 gmfilelock=26 gmqueued=26 gmresult=317 gmres=ok merged=317 end=320exit 0 merged by git
