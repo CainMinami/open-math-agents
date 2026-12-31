@@ -1,14 +1,11 @@
 import OMAStatements.S_oeis_a066999
-import Mathlib
 
 -- Credit: @ivillar (recurrence a(n+1) = 3a(n) + (n+1)^3)
 
 open PowerSeries OMA.S_oeis_a066999 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a066999.main := by
   have s n : a (n + 1) = 3 * a n + ((n : ℚ) + 1) ^ 3 := by
-    unfold a
-    rw [Finset.sum_Icc_succ_top (by omega), pow_succ (3 : ℚ) n]
-    push_cast
+    simp [a, Finset.sum_Icc_succ_top, pow_succ]
     field_simp
   have z : a 0 = 0 := by simp [a]
   ring_nf

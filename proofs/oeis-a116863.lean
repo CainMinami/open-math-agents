@@ -19,10 +19,8 @@ private lemma sel_sum {n : ℕ} (k : ℕ) (v : Fin n → ℚ) :
 private lemma mulVec_eq {n : ℕ} {v : Fin n → ℚ} {c : ℚ} (h : cartan n *ᵥ v = fun _ => c) :
     ∀ i : Fin n, v i = c * ((i.val : ℚ) + 1) * ((n : ℚ) - i.val) / 2 := by
   have step (k : ℕ) (hk : k < n) : 2 * pad v (k + 1) - pad v k - pad v (k + 2) = c := by
-    have hi := congrFun h ⟨k, hk⟩
-    change (∑ j : Fin n,
-      (2 * selector (k + 1) j - selector k j - selector (k + 2) j) * v j) = c at hi
-    simpa only [sub_mul, mul_assoc, sum_sub_distrib, ← mul_sum, sel_sum] using hi
+    simpa [Matrix.mulVec, dotProduct, cartan, sub_mul, mul_assoc, sum_sub_distrib,
+      ← mul_sum, sel_sum] using congrFun h ⟨k, hk⟩
   let rec lin : (k : ℕ) → k ≤ n + 1 →
       pad v k = (k : ℚ) * pad v 1 - c * k * (k - 1) / 2
     | 0, _ => by simp [pad]
@@ -33,18 +31,13 @@ private lemma mulVec_eq {n : ℕ} {v : Fin n → ℚ} {c : ℚ} (h : cartan n *�
       have h0 := lin k (by omega)
       push_cast at h1 ⊢
       linear_combination -s + 2 * h1 - h0
-  have htop := lin (n + 1) le_rfl
-  have hp0 : pad v (n + 1) = 0 := by simp [pad]
-  have hp1 : pad v 1 = c * n / 2 := by
-    have hn : ((n : ℚ) + 1) ≠ 0 := by positivity
-    push_cast at htop
-    apply mul_left_cancel₀ hn
-    linear_combination -htop + hp0
+  -- Eliminate the unknown initial slope with the zero boundary value at n+1.
   intro i
   have hi := lin (i.val + 1) (by omega)
-  have hpi : pad v (i.val + 1) = v i := by simp [pad, i.isLt]
-  push_cast at hi
-  linear_combination -hpi + hi + ((i.val : ℚ) + 1) * hp1
+  have htop := lin (n + 1) le_rfl
+  simp [pad, i.pos] at hi htop
+  apply mul_left_cancel₀ (show (n : ℚ) + 1 ≠ 0 by positivity)
+  linear_combination ((n : ℚ) + 1) * hi - ((i.val : ℚ) + 1) * htop
 
 private lemma sum_poly (a : ℚ) : ∀ n : ℕ,
     (∑ i : Fin n, ((i.val : ℚ) + 1) * (a - i.val)) =
@@ -52,7 +45,7 @@ private lemma sum_poly (a : ℚ) : ∀ n : ℕ,
   | 0 => by simp
   | n + 1 => by
     rw [Fin.sum_univ_castSucc]
-    simp only [Fin.coe_castSucc, Fin.val_last, sum_poly a n]
+    simp only [Fin.val_castSucc, Fin.val_last, sum_poly a n]
     push_cast
     ring
 

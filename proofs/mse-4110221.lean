@@ -447,25 +447,9 @@ private lemma differentiableAt_prod_linear (a : ℝ) (b : ℕ → ℝ) (m : ℕ)
     rw [heq]
     exact ih.mul ((differentiableAt_id.const_mul a).sub (differentiableAt_const (b r)))
 
-private lemma deriv_gFun_half (k : ℕ) : deriv (gFun (k + 1)) (1 / 2) = 0 := by
-  let h : ℝ → ℝ := fun s =>
-    qPoly (k + 1) s *
-      (((2 * s * ∏ j ∈ Finset.range k, (2 * s - ((j + 2 : ℕ) : ℝ))) /
-        (∏ j ∈ Finset.range (k + 3), (s - (j : ℝ)))) ^ 2)
-  have hfac : gFun (k + 1) = fun s => (2 * s - 1) ^ 2 * h s := by
-    ext s
-    simp only [gFun, fFun, pFun, h]
-    have hnum : ∏ j ∈ Finset.range (k + 2), (2 * s - (j : ℝ)) =
-        (2 * s - 1) * (2 * s * ∏ j ∈ Finset.range k, (2 * s - ((j + 2 : ℕ) : ℝ))) := by
-      rw [Finset.prod_range_succ', Finset.prod_range_succ']
-      simp only [Nat.cast_zero, sub_zero]
-      have hc : ∏ x ∈ Finset.range k, (2 * s - ((x + 1 + 1 : ℕ) : ℝ)) =
-          ∏ x ∈ Finset.range k, (2 * s - ((x + 2 : ℕ) : ℝ)) := by rfl
-      rw [hc]
-      push_cast
-      ring
-    rw [hnum]
-    ring
+-- At the half-integer the factor indexed by one vanishes. Squaring the
+-- quotient therefore kills the derivative without factoring the whole product.
+private lemma hasDerivAt_gFun_half (k : ℕ) : HasDerivAt (gFun (k + 1)) 0 (1 / 2) := by
   have hden_ne : ∏ j ∈ Finset.range (k + 3), ((1 / 2 : ℝ) - (j : ℝ)) ≠ 0 := by
     rw [Finset.prod_ne_zero_iff]
     intro j _
@@ -473,28 +457,20 @@ private lemma deriv_gFun_half (k : ℕ) : deriv (gFun (k + 1)) (1 / 2) = 0 := by
     · subst hj; norm_num
     · have hj1 : (1 : ℝ) ≤ (j : ℝ) := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hj
       linarith
-  have hdiff_h : DifferentiableAt ℝ h (1 / 2) := by
-    have hq : DifferentiableAt ℝ (qPoly (k + 1)) (1 / 2) :=
-      (hasDerivAt_qPoly (k + 1) (1 / 2)).differentiableAt
-    have hnum : DifferentiableAt ℝ
-        (fun s : ℝ => 2 * s * ∏ j ∈ Finset.range k, (2 * s - ((j + 2 : ℕ) : ℝ))) (1 / 2) :=
-      (differentiableAt_id.const_mul 2).mul
-        (differentiableAt_prod_linear 2 (fun j => ((j + 2 : ℕ) : ℝ)) k (1 / 2))
-    have hden : DifferentiableAt ℝ (fun s : ℝ => ∏ j ∈ Finset.range (k + 3), (s - (j : ℝ))) (1 / 2) := by
-      simpa only [one_mul] using differentiableAt_prod_linear 1 (fun j => (j : ℝ)) (k + 3) (1 / 2)
-    exact hq.mul ((hnum.div hden hden_ne).pow 2)
-  have hlin : HasDerivAt (fun s : ℝ => 2 * s - 1) 2 (1 / 2) := by
-    simpa using ((hasDerivAt_id (1 / 2 : ℝ)).const_mul 2).sub_const 1
-  have hsq : HasDerivAt (fun s : ℝ => (2 * s - 1) ^ 2) 0 (1 / 2) := by
-    have h2 := hlin.fun_pow 2
-    have hval : (2 : ℝ) * (2 * (1 / 2 : ℝ) - 1) ^ (2 - 1) * 2 = 0 := by norm_num
-    rw [← hval]
-    exact h2
-  have hprod : HasDerivAt (fun s : ℝ => (2 * s - 1) ^ 2 * h s)
-      (0 * h (1 / 2) + (2 * (1 / 2 : ℝ) - 1) ^ 2 * deriv h (1 / 2)) (1 / 2) :=
-    hsq.fun_mul hdiff_h.hasDerivAt
-  rw [hfac, hprod.deriv]
-  ring
+  have hnum := differentiableAt_prod_linear 2 (fun j => (j : ℝ)) (k + 2) (1 / 2)
+  have hden : DifferentiableAt ℝ (fun s : ℝ => ∏ j ∈ Finset.range (k + 3), (s - (j : ℝ))) (1 / 2) := by
+    simpa only [one_mul] using differentiableAt_prod_linear 1 (fun j => (j : ℝ)) (k + 3) (1 / 2)
+  have hd : DifferentiableAt ℝ (pFun (k + 2)) (1 / 2) := hnum.div hden hden_ne
+  have hz : pFun (k + 2) (1 / 2) = 0 := by
+    have zero : ∏ j ∈ Finset.range (k + 2), (2 * (1 / 2 : ℝ) - (j : ℝ)) = 0 := by
+      apply Finset.prod_eq_zero (i := 1)
+      · exact Finset.mem_range.mpr (by omega)
+      · norm_num
+    rw [pFun, zero, zero_div]
+  have h := (hasDerivAt_qPoly (k + 1) (1 / 2)).fun_mul (hd.hasDerivAt.fun_pow 2)
+  rw [hz] at h
+  norm_num at h
+  exact h
 
 private lemma fFun_bound (n : ℕ) {t : ℝ} (ht : t < 0) :
     0 ≤ fFun n t ∧ fFun n t ≤ (4 : ℝ) ^ n / t ^ 2 := by
@@ -773,20 +749,7 @@ private lemma deriv_zeilberger (k m : ℕ) :
     | zero =>
       have h12 : t0 + 1 = 1 / 2 := by rw [ht0_def]; norm_num
       rw [h12]
-      have hden_ne : ∏ j ∈ Finset.range (k + 3), ((1 / 2 : ℝ) - (j : ℝ)) ≠ 0 := by
-        rw [Finset.prod_ne_zero_iff]
-        intro j _
-        by_cases hj : j = 0
-        · subst hj; norm_num
-        · have hj1 : (1 : ℝ) ≤ (j : ℝ) := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hj
-          linarith
-      have hq : DifferentiableAt ℝ (qPoly (k + 1)) (1 / 2) :=
-        (hasDerivAt_qPoly (k + 1) (1 / 2)).differentiableAt
-      have hnum : DifferentiableAt ℝ (fun s : ℝ => ∏ j ∈ Finset.range (k + 2), (2 * s - (j : ℝ))) (1 / 2) :=
-        differentiableAt_prod_linear 2 (fun j => (j : ℝ)) (k + 2) (1 / 2)
-      have hden : DifferentiableAt ℝ (fun s : ℝ => ∏ j ∈ Finset.range (k + 3), (s - (j : ℝ))) (1 / 2) := by
-        simpa only [one_mul] using differentiableAt_prod_linear 1 (fun j => (j : ℝ)) (k + 3) (1 / 2)
-      exact hq.mul ((hnum.div hden hden_ne).pow 2)
+      exact (hasDerivAt_gFun_half k).differentiableAt
     | succ r =>
       have hneg : t0 + 1 < 0 := by
         have : (0 : ℝ) ≤ (r : ℝ) := Nat.cast_nonneg r
@@ -855,7 +818,7 @@ private lemma seqS_rec (k : ℕ) :
           fun M : ℕ => -deriv (gFun (k + 1)) (-(M : ℝ) + 1 / 2) := by
         ext M
         simp_rw [deriv_zeilberger k]
-        rw [telescope_sum (deriv (gFun (k + 1))) M, deriv_gFun_half k, zero_sub]
+        rw [telescope_sum (deriv (gFun (k + 1))) M, (hasDerivAt_gFun_half k).deriv, zero_sub]
       rw [hfn]
       simpa using (tendsto_deriv_gFun_atTop (k + 1)).neg
     exact tendsto_nhds_unique ht1 ht2
@@ -922,36 +885,9 @@ private lemma abs_seqS_bound (n : ℕ) :
 
 private lemma tendsto_linear_div_pow_two :
     Tendsto (fun n : ℕ => (2 * (n : ℝ) + 1) / (2 : ℝ) ^ n) atTop (𝓝 0) := by
-  have hle : ∀ n : ℕ, 1 ≤ n → ((n : ℝ) * ((n : ℝ) - 1)) / 2 ≤ (2 : ℝ) ^ n := by
-    intro n
-    induction n with
-    | zero => intro h; omega
-    | succ k ih =>
-      intro _
-      cases k with
-      | zero => norm_num
-      | succ r =>
-        cases r with
-        | zero => norm_num
-        | succ m =>
-          cases m with
-          | zero => norm_num
-          | succ q =>
-            have h1 := ih (by omega)
-            rw [pow_succ']
-            have h1' : (((q + 3 : ℕ) : ℝ) * (((q + 3 : ℕ) : ℝ) - 1)) / 2 ≤ (2 : ℝ) ^ (q + 3) := h1
-            have hq : (0 : ℝ) ≤ (q : ℝ) := Nat.cast_nonneg q
-            push_cast at h1' ⊢
-            nlinarith
-  refine squeeze_zero_norm' (a := fun n : ℕ => (12 : ℝ) / (n : ℝ)) ?_ ?_
-  · filter_upwards [eventually_ge_atTop 2] with n hn
-    have hn2 : (2 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
-    have hpow := hle n (by omega)
-    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-    rw [div_le_div_iff₀ (by positivity) (by positivity)]
-    nlinarith
-  · simpa [div_eq_mul_inv] using
-      (tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop).const_mul (12 : ℝ)
+  have h (k : ℕ) := tendsto_pow_const_div_const_pow_of_one_lt k (by norm_num : (1:ℝ) < 2)
+  simpa only [pow_one, pow_zero, mul_zero, zero_add, add_div, mul_div_assoc] using
+    ((h 1).const_mul 2).add (h 0)
 
 private lemma tendsto_seqB_div_seqA :
     Tendsto (fun n : ℕ => seqB n / seqA n) atTop (𝓝 ((7 / 8 : ℝ) * (riemannZeta 3).re)) := by

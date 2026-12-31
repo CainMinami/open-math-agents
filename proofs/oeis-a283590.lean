@@ -2,108 +2,67 @@ import OMAStatements.S_oeis_a283590
 
 namespace OMA.S_oeis_a283590
 
-def W : ℕ := 4
+def picture (i : ℕ) (p : ℤ × ℤ) : Bool :=
+  let x := p.1.natAbs
+  let y := p.2.natAbs
+  let d := x + y
+  if i = 0 then decide (p = (0, 0))
+  else if i = 1 then decide (1 < d)
+  else if i = 2 then decide (1 < x ∨ 1 < y ∨ d = 0)
+  else decide (d ≠ 0)
 
-def decode (s : Bool × List ℕ) (p : ℤ × ℤ) : Bool :=
-  if -(W : ℤ) ≤ p.1 ∧ p.1 ≤ W ∧ -(W : ℤ) ≤ p.2 ∧ p.2 ≤ W then
-    (s.2.getD (p.2 + W).toNat 0).testBit (p.1 + W).toNat
-  else s.1
+def ix (t : ℕ) : ℕ := if t < 3 then t else 3
 
-lemma dout (s : Bool × List ℕ) (x y : ℤ) (h : x < -W ∨ W < x ∨ y < -W ∨ W < y) :
-    decode s (x, y) = s.1 := if_neg (by dsimp only; omega)
+lemma advance (k : ℕ) (hk : k ≤ 3) (x y : ℤ) :
+    rule (picture k (x, y)) ((nbrs (x, y)).countP (picture k)) =
+      picture (ix (k + 1)) (x, y) := by
+  by_cases h : (-2 ≤ x ∧ x ≤ 2) ∧ -2 ≤ y ∧ y ≤ 2
+  · have central : ∀ t ∈ Finset.range 4, ∀ u ∈ Finset.Icc (-2 : ℤ) 2, ∀ v ∈ Finset.Icc (-2 : ℤ) 2,
+        rule (picture t (u, v)) ((nbrs (u, v)).countP (picture t)) =
+          picture (ix (t + 1)) (u, v) := by decide +kernel
+    exact central k (Finset.mem_range.mpr (by omega)) x (Finset.mem_Icc.mpr h.1) y (Finset.mem_Icc.mpr h.2)
+  · have far (i : ℕ) (u v : ℤ) (hu : 1 < u.natAbs ∨ 1 < v.natAbs) :
+        picture i (u, v) = decide (i ≠ 0) := by
+      apply Bool.eq_iff_iff.mpr
+      simp only [picture]
+      split_ifs <;> simp only [decide_eq_true_eq, Prod.mk.injEq] <;> omega
+    simp (disch := omega) only [nbrs, List.countP_cons, List.countP_nil, far]
+    interval_cases k <;> decide
 
-def ok (s s' : Bool × List ℕ) : Bool :=
-  (s'.1 == rule s.1 (cond s.1 4 0)) && (List.range (2 * W + 3)).all fun i => (List.range (2 * W + 3)).all fun j =>
-    let p : ℤ × ℤ := (i - W - 1, j - W - 1)
-    decode s' p == rule (decode s p) ((nbrs p).countP (decode s))
-
-lemma stp {s s' : Bool × List ℕ} (h : ok s s' = true) (x y : ℤ) :
-    rule (decode s (x, y)) ((nbrs (x, y)).countP (decode s)) = decode s' (x, y) := by
-  simp only [ok, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at h
-  by_cases hw : -(W : ℤ) - 1 ≤ x ∧ x ≤ W + 1 ∧ -(W : ℤ) - 1 ≤ y ∧ y ≤ W + 1
-  · have := h.2 (x + W + 1).toNat (by omega) (y + W + 1).toNat (by omega)
-    rwa [show ((x + W + 1).toNat : ℤ) - W - 1 = x by omega,
-      show ((y + W + 1).toNat : ℤ) - W - 1 = y by omega, eq_comm] at this
-  · simp only [nbrs, List.countP_cons, List.countP_nil, dout s x y (by omega), dout s' x y (by omega),
-      dout s (x + 1) y (by omega), dout s (x - 1) y (by omega), dout s x (y + 1) (by omega),
-      dout s x (y - 1) (by omega), h.1]
-    cases s.1 <;> rfl
-
-def stages : List (Bool × List ℕ) :=
-  [(false, [0, 0, 0, 0, 16, 0, 0, 0, 0]),
-    (true, [511, 511, 511, 495, 455, 495, 511, 511, 511]),
-    (true, [511, 511, 511, 455, 471, 455, 511, 511, 511]),
-    (true, [511, 511, 511, 511, 495, 511, 511, 511, 511])]
-
-def ix (t : ℕ) : ℕ := if t < 3 then t else 3 + (t - 3) % 1
-
-lemma hok : ((List.range (2 * W + 1)).all fun i => (List.range (2 * W + 1)).all fun j =>
-    decode (stages.getD 0 default) (i - W, j - W) == decide (((i : ℤ) - W, (j : ℤ) - W) = (0, 0))) ∧
-    ∀ i < 4, ok (stages.getD i default) (stages.getD (ix (i + 1)) default) := by
-  decide +kernel
-
-lemma key (t : ℕ) : state t = decode (stages.getD (ix t) default) := by
+lemma key (t : ℕ) : state t = picture (ix t) := by
   induction t with
-  | zero =>
-    funext ⟨x, y⟩
-    have h := hok.1
-    simp only [beq_iff_eq, List.all_eq_true, List.mem_range] at h
-    by_cases hw : -(W : ℤ) ≤ x ∧ x ≤ W ∧ -(W : ℤ) ≤ y ∧ y ≤ W
-    · have := h (x + W).toNat (by omega) (y + W).toNat (by omega)
-      rwa [show ((x + W).toNat : ℤ) - W = x by omega, show ((y + W).toNat : ℤ) - W = y by omega, eq_comm] at this
-    · rw [dout _ _ _ (by omega)]
-      simp [state, ix, stages]
-      omega
+  | zero => rfl
   | succ t ih =>
     funext ⟨x, y⟩
-    have := stp (hok.2 (ix t) (by unfold ix; split_ifs <;> omega)) x y
-    rwa [show ix (ix t + 1) = ix (t + 1) by unfold ix; split_ifs <;> omega, ← ih] at this
-
-lemma period (t : ℕ) (ht : 3 ≤ t) : state (t + 1) = state t := by
-  rw [key, key, show ix (t + 1) = ix t by unfold ix; split_ifs <;> omega]
-
-def bgOf (t : ℕ) : Bool := (stages.getD (3 + (t - 3) % 1) default).1
-
-lemma outside (t : ℕ) (ht : 3 ≤ t) (p : ℤ × ℤ)
-    (hp : ¬ (-(W : ℤ) ≤ p.1 ∧ p.1 ≤ W ∧ -(W : ℤ) ≤ p.2 ∧ p.2 ≤ W)) : state t p = bgOf t := by
-  rw [key, decode, if_neg hp, ix, if_neg (by omega)]
-  rfl
+    have e : ix (t + 1) = ix (ix t + 1) := by unfold ix; split_ifs <;> omega
+    rw [state, ih, e]
+    exact advance _ (by unfold ix; split_ifs <;> omega) x y
 
 lemma vals : a 0 = 1 ∧ a 1 = 0 ∧ a 2 = 101 ∧ a 3 = 111 ∧ a 4 = 1111 := by
   simp only [a,key]
   decide +kernel
 
 
-lemma rel (n : ℕ) (hn : 4 ≤ n) :
-    a (n + 1) = 10 ^ 1 * a n + (if bgOf n then ∑ j ∈ Finset.range 1, 10 ^ (1 - 1 - j) else 0) := by
-  unfold a
-  rw [show n + 1 + 1 = (n + 1) + 1 by ring, Finset.sum_range_add, period n (by omega),
-    Finset.mul_sum]
+-- The origin is the only dark cell after the third step.
+lemma row (n : ℕ) (h : 3 ≤ n) : a n = ∑ i ∈ Finset.range n, 10 ^ i := by
+  have phase : ix n = 3 := by simp [ix, not_lt_of_ge h]
+  have lit (k : ℕ) : state n (((k + 1 : ℕ) : ℤ), 0) = true := by
+    rw [key, phase]
+    change decide (((k + 1 : ℕ) : ℤ).natAbs + (0 : ℤ).natAbs ≠ 0) = true
+    exact decide_eq_true (by omega)
+  have dark : state n (0, 0) = false := by simp [key, phase, picture]
+  rw [a, Finset.sum_range_succ']
+  simp only [lit, Nat.cast_zero, dark, if_true, Bool.false_eq_true, if_false, add_zero]
+  rw [← Finset.sum_range_reflect (fun i => (10 : ℕ) ^ i) n]
+  refine Finset.sum_congr rfl fun i _ => ?_
   congr 1
-  · refine Finset.sum_congr rfl fun d hd => ?_
-    have hd' : d < n + 1 := Finset.mem_range.mp hd
-    split_ifs
-    · rw [← pow_add]; congr 1; omega
-    · simp
-  · have h : ∀ j ∈ Finset.range 1,
-        (if state n (((n + 1 + j : ℕ) : ℤ), 0) then 10 ^ (n + 1 - (n + 1 + j)) else 0) =
-        if bgOf n then 10 ^ (1 - 1 - j) else 0 := by
-      intro j _
-      rw [outside n (by omega) _ (by unfold W; push_cast; omega),
-        show n + 1 - (n + 1 + j) = 1 - 1 - j by omega]
-    rw [Finset.sum_congr rfl h]
-    cases bgOf n <;> simp
+  omega
 
 lemma closed (n : ℕ) (h : 3 ≤ n) : (a n : ℚ) = (10 ^ n - 1) / 9 := by
-  induction n, h using Nat.le_induction with
-  | base => norm_num [vals]
-  | succ n hn ih =>
-    by_cases hn' : n = 3
-    · subst n; norm_num [vals]
-    have g : bgOf n = true := by unfold bgOf; rw [Nat.mod_one]; rfl
-    rw [rel _ (by omega),g]
-    simp [pow_succ] at ih ⊢
-    linear_combination 10 * ih
+  rw [row n h]
+  push_cast
+  rw [geom_sum_eq (by norm_num : (10 : ℚ) ≠ 1)]
+  norm_num
 
 lemma recQ (n : ℕ) (h : 5 ≤ n) : (a n : ℚ) = 11 * a (n - 1) - 10 * a (n - 2) := by
   obtain ⟨m,rfl⟩ : ∃ m, n = m+2 := ⟨n-2,by omega⟩
