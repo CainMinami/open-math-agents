@@ -85,84 +85,43 @@ private lemma teleTerm_diff (n : ℕ) :
 
 /-! ### Growth bound and summability -/
 
-private lemma fib_ge_pow_two (n : ℕ) : (2 : ℝ) ^ n ≤ (fib (2 * n + 2) : ℝ) := by
-  induction n with
-  | zero =>
-    norm_num [fib]
-  | succ n ih =>
-    have hstep : (fib (2 * (n + 1) + 2) : ℝ) =
-        3 * (fib (2 * n + 2) : ℝ) - (fib (2 * n) : ℝ) := by
-      have h := fib_even_step (2 * n)
-      rwa [show 2 * n + 4 = 2 * (n + 1) + 2 by omega] at h
-    have hle : (fib (2 * n) : ℝ) ≤ (fib (2 * n + 2) : ℝ) := by
-      exact_mod_cast Nat.fib_mono (by omega : 2 * n ≤ 2 * n + 2)
-    rw [hstep, pow_succ']
-    linarith
-
+-- A linear lower bound on the Fibonacci denominator is enough. By the
+-- recurrence the numerator of the first fraction is at most twice its
+-- second denominator factor. The correction stays below the first term.
 private lemma tendsto_teleTerm : Tendsto teleTerm atTop (nhds 0) := by
-  have hbound : ∀ n : ℕ, ‖teleTerm n‖ ≤ 10 * ((1 / 2 : ℝ) ^ n) := by
+  have hf : Tendsto (fun n : ℕ => (fib (2*n+2) : ℝ)) atTop atTop := by
+    refine tendsto_atTop_mono ?_ (show Tendsto (fun n : ℕ => (n : ℝ)) atTop atTop from
+      tendsto_natCast_atTop_atTop)
     intro n
-    rw [norm_eq_abs]
-    have hp2 : (0 : ℝ) < (fib (2 * n + 2) : ℝ) := fib_pos_of_pos (by omega)
-    have hp4 : (0 : ℝ) < (fib (2 * n + 4) : ℝ) := fib_pos_of_pos (by omega)
-    have hp6 : (0 : ℝ) < (fib (2 * n + 6) : ℝ) := fib_pos_of_pos (by omega)
-    have h2ge : (2 : ℝ) ^ n ≤ (fib (2 * n + 2) : ℝ) := fib_ge_pow_two n
-    have h4ge1 : (1 : ℝ) ≤ (fib (2 * n + 4) : ℝ) := by
-      have := fib_ge_pow_two (n + 1)
-      have hpow : (1 : ℝ) ≤ (2 : ℝ) ^ (n + 1) := one_le_pow₀ (by norm_num)
-      rw [show 2 * (n + 1) + 2 = 2 * n + 4 by omega] at this
-      linarith
-    have h6ge1 : (1 : ℝ) ≤ (fib (2 * n + 6) : ℝ) := by
-      have := fib_ge_pow_two (n + 2)
-      have hpow : (1 : ℝ) ≤ (2 : ℝ) ^ (n + 2) := one_le_pow₀ (by norm_num)
-      rw [show 2 * (n + 2) + 2 = 2 * n + 6 by omega] at this
-      linarith
-    have h5le : (fib (2 * n + 5) : ℝ) ≤ 2 * (fib (2 * n + 4) : ℝ) := by
-      have h1 : fib (2 * n + 5) = fib (2 * n + 4) + fib (2 * n + 3) := fib_add_two (2 * n + 3)
-      have h2 : fib (2 * n + 3) ≤ fib (2 * n + 4) := Nat.fib_mono (by omega)
-      have h1r : (fib (2 * n + 5) : ℝ) = (fib (2 * n + 4) : ℝ) + (fib (2 * n + 3) : ℝ) :=
-        mod_cast h1
-      have h2r : (fib (2 * n + 3) : ℝ) ≤ (fib (2 * n + 4) : ℝ) := mod_cast h2
-      linarith
-    have ha : (fib (2 * n + 5) : ℝ) / ((fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ)) ≤
-        2 * ((1 / 2 : ℝ) ^ n) := by
-      have hinv : (1 : ℝ) / (fib (2 * n + 2) : ℝ) ≤ (1 / 2 : ℝ) ^ n := by
-        rw [one_div_pow]
-        exact one_div_le_one_div_of_le (by positivity) h2ge
-      have hdiv : (fib (2 * n + 5) : ℝ) / ((fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ)) ≤
-          (2 * (fib (2 * n + 4) : ℝ)) / ((fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ)) := by
-        exact div_le_div_of_nonneg_right h5le (by positivity)
-      have hsimp : (2 * (fib (2 * n + 4) : ℝ)) / ((fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ)) =
-          2 * ((1 : ℝ) / (fib (2 * n + 2) : ℝ)) := by
-        field_simp [hp2.ne', hp4.ne']
-      linarith
-    have hb : (9 : ℝ) / (4 * (fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ) * (fib (2 * n + 6) : ℝ)) ≤
-        8 * ((1 / 2 : ℝ) ^ n) := by
-      have h9 : (9 : ℝ) / (4 * (fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ) * (fib (2 * n + 6) : ℝ)) ≤
-          (9 : ℝ) / (4 * (2 : ℝ) ^ n) := by
-        have h4den : 4 * (2 : ℝ) ^ n ≤ 4 * (fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ) * (fib (2 * n + 6) : ℝ) := by
-          have hmul1 : (fib (2 * n + 2) : ℝ) ≤ (fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ) :=
-            le_mul_of_one_le_right hp2.le h4ge1
-          have hmul2 : (fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ) ≤
-              (fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ) * (fib (2 * n + 6) : ℝ) :=
-            le_mul_of_one_le_right (by positivity) h6ge1
-          nlinarith
-        exact div_le_div_of_nonneg_left (by norm_num) (by positivity) h4den
-      have h4eq : (9 : ℝ) / (4 * (2 : ℝ) ^ n) = (9 / 4 : ℝ) * ((1 / 2 : ℝ) ^ n) := by
-        rw [one_div_pow]; ring
-      have hpow_nn : (0 : ℝ) ≤ (1 / 2 : ℝ) ^ n := by positivity
-      linarith
-    have ha_nn : (0 : ℝ) ≤ (fib (2 * n + 5) : ℝ) / ((fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ)) := by
-      positivity
-    have hb_nn : (0 : ℝ) ≤ (9 : ℝ) / (4 * (fib (2 * n + 2) : ℝ) * (fib (2 * n + 4) : ℝ) * (fib (2 * n + 6) : ℝ)) := by
-      positivity
+    have h : n ≤ fib (2*n+2) := by
+      have := Nat.le_fib_add_one (2*n+2)
+      omega
+    exact_mod_cast h
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds (hf.const_div_atTop 2) ?_ ?_
+  · intro n
+    have hp2 : (0 : ℝ) < fib (2*n+2) := fib_pos_of_pos (by omega)
+    have hp4 : (0 : ℝ) < fib (2*n+4) := fib_pos_of_pos (by omega)
+    have hp6 : (0 : ℝ) < fib (2*n+6) := fib_pos_of_pos (by omega)
+    have large (k : ℕ) (hk : 5 ≤ k) : (5 : ℝ) ≤ fib k := by
+      exact_mod_cast hk.trans (Nat.le_fib_self hk)
+    have h : (9 : ℝ) ≤ 4 * (fib (2*n+5) : ℝ) * fib (2*n+6) := by
+      nlinarith [large (2*n+5) (by omega), large (2*n+6) (by omega)]
     unfold teleTerm
-    rw [abs_le]
-    constructor <;> linarith
-  have hgeom : Tendsto (fun n : ℕ => (10 : ℝ) * ((1 / 2 : ℝ) ^ n)) atTop (nhds 0) := by
-    have h := tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num : (1 / 2 : ℝ) < 1)
-    simpa using h.const_mul (10 : ℝ)
-  exact squeeze_zero_norm hbound hgeom
+    rw [sub_nonneg, div_le_div_iff₀ (by positivity) (by positivity)]
+    convert mul_le_mul_of_nonneg_right h (mul_nonneg hp2.le hp4.le) using 1 <;> ring
+  · intro n
+    have hp2 : (0 : ℝ) < fib (2*n+2) := fib_pos_of_pos (by omega)
+    have hp4 : (0 : ℝ) < fib (2*n+4) := fib_pos_of_pos (by omega)
+    have h : (fib (2*n+5) : ℝ) ≤ 2 * fib (2*n+4) := by
+      have ht : fib (2*n+5) ≤ 2 * fib (2*n+4) := by
+        have h1 : fib (2*n+5) = fib (2*n+4) + fib (2*n+3) := fib_add_two (2*n+3)
+        have h2 : fib (2*n+3) ≤ fib (2*n+4) := Nat.fib_mono (by omega)
+        omega
+      exact_mod_cast ht
+    unfold teleTerm
+    refine le_trans (sub_le_self _ (by positivity)) ?_
+    rw [div_le_div_iff₀ (by positivity) hp2]
+    nlinarith [mul_le_mul_of_nonneg_right h hp2.le]
 
 -- The summability of both pieces follows from the one telescoping sum.
 theorem solution :

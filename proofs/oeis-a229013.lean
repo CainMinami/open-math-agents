@@ -53,7 +53,7 @@ theorem count {n : ℕ} (hn : 1 ≤ n) : (a n : ℤ) = n^3 + 3*n^2 - 3*n + 1 := 
       split_ifs <;> simp [Good] <;> omega
     · rintro ⟨x,y,z⟩ h
       simp [((mem_outputs hn).1 h).2.1]
-  obtain ⟨k,rfl⟩ : ∃ k, n = k+1 := ⟨n-1, by omega⟩
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
   rw [e, sum_range_succ, sum_range_succ', sum_congr rfl fun j hj => (show #(pairs (k+1) (j+1)) = k*k+4*k+2 by
     have := mem_range.1 hj
     rw [pairs, if_neg (by omega), if_neg (by omega), card_erase_of_mem (by simp), card_erase_of_mem (by simp)]
@@ -62,22 +62,20 @@ theorem count {n : ℕ} (hn : 1 ≤ n) : (a n : ℤ) = n^3 + 3*n^2 - 3*n + 1 := 
   simp [pairs, sq]
   ring
 
-
-theorem backward (n : ℕ) (hn : 4 < n) : (a n : ℤ) = 4*a (n-1) - 6*a (n-2) + 4*a (n-3) - a (n-4) := by
-  obtain ⟨k,rfl⟩ : ∃ k, n = k+5 := ⟨n-5, by omega⟩
-  simp [count]
-  ring
-
-theorem generating : mk (fun n => (a n : ℚ)) * (1-X)^4 = X*(2-X)*(1+4*X+X^2) := by
-  have h (n) (h : 1 ≤ n) : (a n : ℚ) = n^3 + 3*n^2 - 3*n + 1 := by exact_mod_cast count h
-  have h0 : a 0 = 0 := by decide
-  generalize a = f at h h0 ⊢
-  ext (_|_|_|_|_|m) <;>
-    simp (disch := omega) [h0,h,pow_succ,mul_add,mul_sub,sub_mul,← mul_assoc,
-      coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat C] <;> norm_num
-  ring
-
 end MedianWindows
 
+open OMA.S_oeis_a229013 MedianWindows PowerSeries
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a229013.main :=
-  ⟨fun _ => MedianWindows.count, MedianWindows.generating, MedianWindows.backward⟩
+  by
+    refine ⟨fun _ => count, ?_, ?_⟩
+    · have h (n) (hn : 1 ≤ n) : (a n : ℚ) = n^3 + 3*n^2 - 3*n + 1 := by exact_mod_cast count hn
+      have h0 : a 0 = 0 := by decide
+      generalize a = f at h h0 ⊢
+      ring_nf
+      ext (_ | _ | _ | _ | _ | m) <;>
+        simp (disch := omega) [h0, h, ← map_ofNat C, coeff_mul_X_pow', coeff_X] <;> ring
+    · intro n hn
+      obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
+      simp [count]
+      ring

@@ -62,91 +62,6 @@ private lemma summable_norm_theta4 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
   refine (summable_theta3 hq0 hq1).norm.congr fun m => ?_
   simp only [Real.norm_eq_abs, abs_mul, abs_neg_one_pow, one_mul]
 
-private lemma summable_theta4 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable fun m : ℤ => (-1 : ℝ) ^ m.natAbs * q ^ (m.natAbs ^ 2) :=
-  (summable_norm_theta4 hq0 hq1).of_norm
-
-private lemma summable_succ_sq {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable fun n : ℕ => q ^ ((n + 1) ^ 2) := by
-  refine Summable.of_nonneg_of_le (fun _ => pow_nonneg hq0 _) (fun n => ?_)
-    ((summable_geometric_of_lt_one hq0 hq1).mul_left q)
-  calc
-    q ^ ((n + 1) ^ 2) ≤ q ^ (n + 1) := pow_le_pow_of_le_one hq0 hq1.le (by nlinarith)
-    _ = q * q ^ n := pow_succ' q n
-
-private lemma tsum_succ_sq_le {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    (∑' n : ℕ, q ^ ((n + 1) ^ 2)) ≤ q / (1 - q) := by
-  have hgeom : Summable fun n : ℕ => q * q ^ n :=
-    (summable_geometric_of_lt_one hq0 hq1).mul_left q
-  have hle : ∀ n : ℕ, q ^ ((n + 1) ^ 2) ≤ q * q ^ n := fun n => by
-    calc
-      q ^ ((n + 1) ^ 2) ≤ q ^ (n + 1) := pow_le_pow_of_le_one hq0 hq1.le (by nlinarith)
-      _ = q * q ^ n := pow_succ' q n
-  calc
-    (∑' n : ℕ, q ^ ((n + 1) ^ 2)) ≤ ∑' n : ℕ, q * q ^ n :=
-      (summable_succ_sq hq0 hq1).tsum_le_tsum hle hgeom
-    _ = q * ∑' n : ℕ, q ^ n := tsum_mul_left
-    _ = q * (1 - q)⁻¹ := by rw [tsum_geometric_of_lt_one hq0 hq1]
-    _ = q / (1 - q) := (div_eq_mul_inv q (1 - q)).symm
-
-private lemma theta3_bounds {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    1 ≤ theta3 q ∧ theta3 q ≤ 1 + 2 * (q / (1 - q)) := by
-  have heven : Function.Even (fun m : ℤ => q ^ (m.natAbs ^ 2)) :=
-    fun m => by simp only [Int.natAbs_neg]
-  have hsplit := tsum_int_eq_zero_add_two_mul_tsum_pnat heven (summable_theta3 hq0 hq1)
-  have h0 : q ^ ((0 : ℤ).natAbs ^ 2) = 1 := by simp
-  have hpnat : (∑' n : ℕ+, q ^ ((↑(n : ℕ) : ℤ).natAbs ^ 2)) = ∑' n : ℕ, q ^ ((n + 1) ^ 2) := by
-    have hcongr : (∑' n : ℕ+, q ^ ((↑(n : ℕ) : ℤ).natAbs ^ 2)) = ∑' n : ℕ+, q ^ ((n : ℕ) ^ 2) :=
-      tsum_congr fun n => by simp only [Int.natAbs_natCast]
-    rw [hcongr, tsum_pnat_eq_tsum_succ (f := fun n : ℕ => q ^ (n ^ 2))]
-  have htheta : theta3 q = 1 + 2 * ∑' n : ℕ, q ^ ((n + 1) ^ 2) := by
-    rw [theta3, hsplit, h0, hpnat, nsmul_eq_mul]
-    norm_num
-  rw [htheta]
-  have hnonneg : 0 ≤ ∑' n : ℕ, q ^ ((n + 1) ^ 2) := tsum_nonneg fun _ => pow_nonneg hq0 _
-  have hle := tsum_succ_sq_le hq0 hq1
-  constructor <;> linarith
-
-private lemma theta3_pos {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) : 0 < theta3 q := by
-  linarith [(theta3_bounds hq0 hq1).1]
-
-private lemma theta4_pos {q : ℝ} (hq0 : 0 ≤ q) (hq3 : q < 1 / 3) : 0 < theta4 q := by
-  have hq1 : q < 1 := by linarith
-  have heven : Function.Even (fun m : ℤ => (-1 : ℝ) ^ m.natAbs * q ^ (m.natAbs ^ 2)) :=
-    fun m => by simp only [Int.natAbs_neg]
-  have hsplit := tsum_int_eq_zero_add_two_mul_tsum_pnat heven (summable_theta4 hq0 hq1)
-  have h0 : (-1 : ℝ) ^ (0 : ℤ).natAbs * q ^ ((0 : ℤ).natAbs ^ 2) = 1 := by simp
-  have hpnat : (∑' n : ℕ+, (-1 : ℝ) ^ (↑(n : ℕ) : ℤ).natAbs * q ^ ((↑(n : ℕ) : ℤ).natAbs ^ 2)) =
-      ∑' n : ℕ, (-1 : ℝ) ^ (n + 1) * q ^ ((n + 1) ^ 2) := by
-    have hcongr : (∑' n : ℕ+, (-1 : ℝ) ^ (↑(n : ℕ) : ℤ).natAbs * q ^ ((↑(n : ℕ) : ℤ).natAbs ^ 2)) =
-        ∑' n : ℕ+, (-1 : ℝ) ^ (n : ℕ) * q ^ ((n : ℕ) ^ 2) :=
-      tsum_congr fun n => by simp only [Int.natAbs_natCast]
-    rw [hcongr, tsum_pnat_eq_tsum_succ (f := fun n : ℕ => (-1 : ℝ) ^ n * q ^ (n ^ 2))]
-  have htheta : theta4 q = 1 + 2 * ∑' n : ℕ, (-1 : ℝ) ^ (n + 1) * q ^ ((n + 1) ^ 2) := by
-    rw [theta4, hsplit, h0, hpnat, nsmul_eq_mul]
-    norm_num
-  have hsum_alt : Summable fun n : ℕ => (-1 : ℝ) ^ (n + 1) * q ^ ((n + 1) ^ 2) := by
-    refine ((summable_succ_sq hq0 hq1).norm.congr fun n => ?_).of_norm
-    simp only [Real.norm_eq_abs, abs_mul, abs_neg_one_pow, one_mul]
-  have hge_term : ∀ n : ℕ, -(q ^ ((n + 1) ^ 2)) ≤ (-1 : ℝ) ^ (n + 1) * q ^ ((n + 1) ^ 2) := by
-    intro n
-    have hsign : (-1 : ℝ) ≤ (-1 : ℝ) ^ (n + 1) := by
-      rcases Nat.even_or_odd (n + 1) with h | h
-      · rw [h.neg_one_pow]; norm_num
-      · rw [h.neg_one_pow]
-    have hnn : 0 ≤ q ^ ((n + 1) ^ 2) := pow_nonneg hq0 _
-    nlinarith
-  have htail : -(q / (1 - q)) ≤ ∑' n : ℕ, (-1 : ℝ) ^ (n + 1) * q ^ ((n + 1) ^ 2) := by
-    calc
-      -(q / (1 - q)) ≤ -(∑' n : ℕ, q ^ ((n + 1) ^ 2)) := neg_le_neg (tsum_succ_sq_le hq0 hq1)
-      _ = ∑' n : ℕ, -(q ^ ((n + 1) ^ 2)) := tsum_neg.symm
-      _ ≤ ∑' n : ℕ, (-1 : ℝ) ^ (n + 1) * q ^ ((n + 1) ^ 2) :=
-          (summable_succ_sq hq0 hq1).neg.tsum_le_tsum hge_term hsum_alt
-  have hfrac : 2 * (q / (1 - q)) < 1 := by
-    rw [← mul_div_assoc, div_lt_one (by linarith)]
-    linarith
-  linarith
-
 private lemma neg_one_pow_add_natAbs (x y : ℤ) :
     (-1 : ℝ) ^ x.natAbs * (-1 : ℝ) ^ y.natAbs = (-1 : ℝ) ^ (x + y).natAbs := by
   have h (z : ℤ) : (-1 : ℝ) ^ z = (-1 : ℝ) ^ z.natAbs := by
@@ -328,19 +243,8 @@ private lemma agm_step_geom {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
 
 private lemma q0_pos : 0 < q0 := Real.exp_pos _
 
-private lemma q0_lt_third : q0 < 1 / 3 := by
-  have hexp3 : (3 : ℝ) < Real.exp Real.pi := by
-    calc
-      (3 : ℝ) < (2 : ℝ) ^ 3 := by norm_num
-      _ < (Real.exp 1) ^ 3 := by gcongr; exact Real.exp_one_gt_two
-      _ = Real.exp ((3 : ℕ) : ℝ) := Real.exp_one_pow 3
-      _ = Real.exp 3 := by norm_num
-      _ < Real.exp Real.pi := Real.exp_lt_exp.mpr Real.pi_gt_three
-  have hpos : 0 < Real.exp Real.pi := Real.exp_pos _
-  rw [q0, Real.exp_neg, one_div]
-  exact inv_strictAnti₀ (by norm_num) hexp3
-
-private lemma q0_lt_one : q0 < 1 := by linarith [q0_lt_third]
+private lemma q0_lt_one : q0 < 1 :=
+  Real.exp_lt_one_iff.mpr (neg_lt_zero.mpr Real.pi_pos)
 
 private lemma exp_pow_natAbs_sq (c : ℝ) (m : ℤ) :
     Real.exp c ^ (m.natAbs ^ 2) = Real.exp (c * (m : ℝ) ^ 2) := by
@@ -559,38 +463,42 @@ private lemma tsum_A104794_eq_theta4_sq :
     rfl
   rw [hA]
 
-private lemma q0_pow_two_pow_lt_third (n : ℕ) : q0 ^ (2 ^ n) < 1 / 3 := by
-  have hge : 1 ≤ 2 ^ n := Nat.one_le_two_pow
-  have hle : q0 ^ (2 ^ n) ≤ q0 ^ 1 := pow_le_pow_of_le_one q0_pos.le q0_lt_one.le hge
-  rw [pow_one] at hle
-  exact hle.trans_lt q0_lt_third
+private lemma q0_pow_le (n : ℕ) : q0 ^ (2 ^ n) ≤ q0 := by
+  simpa only [pow_one] using
+    pow_le_pow_of_le_one q0_pos.le q0_lt_one.le (Nat.one_le_two_pow : 1 ≤ (2 : ℕ) ^ n)
 
-private lemma theta_step_div {q d : ℝ} (hq0 : 0 ≤ q) (hq3 : q < 1 / 3) (hd : 0 < d) :
+-- The product identity writes the radicand as the square of a nonnegative
+-- quotient, so we can take the root without estimating the alternating sum.
+private lemma theta_step_div {q d : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) (hd : 0 < d) :
     (((theta3 q) ^ 2 / d + (theta4 q) ^ 2 / d) / 2,
       √((theta3 q) ^ 2 / d * ((theta4 q) ^ 2 / d))) =
     ((theta3 (q ^ 2)) ^ 2 / d, (theta4 (q ^ 2)) ^ 2 / d) := by
-  have hq1 : q < 1 := by linarith
   apply Prod.ext
   · dsimp only
     rw [← agm_step_arith hq0 hq1]
     ring
   · dsimp only
-    have hnn := div_nonneg (mul_nonneg (theta3_pos hq0 hq1).le (theta4_pos hq0 hq3).le) hd.le
     rw [show (theta3 q) ^ 2 / d * ((theta4 q) ^ 2 / d) = (theta3 q * theta4 q / d) ^ 2 by ring,
-      Real.sqrt_sq hnn, agm_step_geom hq0 hq1]
+      agm_step_geom hq0 hq1, Real.sqrt_sq (div_nonneg (sq_nonneg _) hd.le)]
 
 private lemma agmSeq_succ (k : ℕ) :
     agmSeq (k + 1) =
       ((theta3 (q0 ^ (2 ^ (k + 1)))) ^ 2 / (theta4 q0) ^ 2,
        (theta4 (q0 ^ (2 ^ (k + 1)))) ^ 2 / (theta4 q0) ^ 2) := by
-  have hd : 0 < (theta4 q0) ^ 2 := sq_pos_of_pos (theta4_pos q0_pos.le q0_lt_third)
+  have h3 : 0 < theta3 q0 :=
+    lt_of_lt_of_le (pow_pos q0_pos _) ((summable_theta3 q0_pos.le q0_lt_one).le_tsum 0
+      (fun _ _ => pow_nonneg q0_pos.le _))
+  have hd : 0 < (theta4 q0) ^ 2 := by
+    have h := sq_pos_of_pos h3
+    rw [theta3_q0_sq_eq_sqrt2] at h
+    exact pos_of_mul_pos_right h (Real.sqrt_nonneg _)
   induction k with
   | zero =>
     have h1 : (theta4 q0) ^ 2 / (theta4 q0) ^ 2 = 1 := div_self hd.ne'
     have h2 : (theta3 q0) ^ 2 / (theta4 q0) ^ 2 = √2 := by
       rw [theta3_q0_sq_eq_sqrt2, mul_div_cancel_right₀ _ hd.ne']
     simpa only [agmSeq, h1, h2, zero_add, pow_one, add_comm (1 : ℝ), mul_comm (1 : ℝ)] using
-      theta_step_div q0_pos.le q0_lt_third hd
+      theta_step_div q0_pos.le q0_lt_one hd
   | succ k ih =>
     let r : ℝ := q0 ^ (2 ^ (k + 1))
     have hr : r ^ 2 = q0 ^ (2 ^ (k + 2)) := by
@@ -598,7 +506,7 @@ private lemma agmSeq_succ (k : ℕ) :
       rw [← pow_mul]
       rfl
     rw [agmSeq, ih, ← hr]
-    exact theta_step_div (pow_nonneg q0_pos.le _) (q0_pow_two_pow_lt_third (k + 1)) hd
+    exact theta_step_div (pow_nonneg q0_pos.le _) ((q0_pow_le (k + 1)).trans_lt q0_lt_one) hd
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a104794.main := by
   rw [tsum_A104794_eq_theta4_sq, ← Filter.tendsto_add_atTop_iff_nat 1]
@@ -617,25 +525,31 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a104794.main := by
       have h2 : 2 ^ k ≤ 2 ^ (k + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
       omega
     exact pow_le_pow_of_le_one q0_pos.le q0_lt_one.le hle
-  have hupper : Tendsto (fun k : ℕ => 1 + 2 * (q0 ^ (2 ^ (k + 1)) / (1 - q0 ^ (2 ^ (k + 1)))))
-      atTop (𝓝 1) := by
-    have hden : Tendsto (fun k : ℕ => 1 - q0 ^ (2 ^ (k + 1))) atTop (𝓝 (1 - 0)) :=
-      tendsto_const_nhds.sub hq_tendsto
-    have hdiv : Tendsto (fun k : ℕ => q0 ^ (2 ^ (k + 1)) / (1 - q0 ^ (2 ^ (k + 1))))
-        atTop (𝓝 (0 / (1 - 0))) := hq_tendsto.div hden (by norm_num)
-    have hmul : Tendsto (fun k : ℕ => 1 + 2 * (q0 ^ (2 ^ (k + 1)) / (1 - q0 ^ (2 ^ (k + 1)))))
-        atTop (𝓝 (1 + 2 * (0 / (1 - 0)))) :=
-      tendsto_const_nhds.add (tendsto_const_nhds.mul hdiv)
-    simpa only [sub_zero, zero_div, mul_zero, add_zero] using hmul
+  -- Along the AGM iteration all terms are bounded by the initial
+  -- summable theta series. The zero term alone survives in the limit.
+  let f (k : ℕ) (m : ℤ) := (q0 ^ (2 ^ (k + 1))) ^ (m.natAbs ^ 2)
+  let g (m : ℤ) : ℝ := if m = 0 then 1 else 0
+  have point (m : ℤ) : Tendsto (fun k => f k m) atTop (𝓝 (g m)) := by
+    by_cases hm : m = 0
+    · simp [hm, f, g]
+    have hn : m.natAbs ^ 2 ≠ 0 := by simp [hm]
+    -- Every positive power of a number in [0,1] lies between zero and
+    -- the number itself, so the first-power limit suffices for all m ≠ 0.
+    simp only [g, if_neg hm]
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hq_tendsto
+      (fun k => pow_nonneg (pow_nonneg q0_pos.le _) _) (fun k => ?_)
+    have hle : f k m ≤ (q0 ^ (2 ^ (k + 1))) ^ 1 :=
+      pow_le_pow_of_le_one (pow_nonneg q0_pos.le _) ((q0_pow_le (k + 1)).trans q0_lt_one.le)
+        (Nat.pos_of_ne_zero hn)
+    rw [pow_one] at hle
+    exact hle
+  have bound : ∀ᶠ k : ℕ in atTop, ∀ m : ℤ, ‖f k m‖ ≤ q0 ^ (m.natAbs ^ 2) := by
+    refine Eventually.of_forall fun k m => ?_
+    unfold f
+    rw [Real.norm_of_nonneg (pow_nonneg (pow_nonneg q0_pos.le _) _)]
+    exact pow_le_pow_left₀ (pow_nonneg q0_pos.le _) (q0_pow_le (k + 1)) _
   have htheta3_tendsto : Tendsto (fun k : ℕ => theta3 (q0 ^ (2 ^ (k + 1)))) atTop (𝓝 1) := by
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hupper ?_ ?_
-    · intro k
-      have hr0 : 0 ≤ q0 ^ (2 ^ (k + 1)) := pow_nonneg q0_pos.le _
-      have hr1 : q0 ^ (2 ^ (k + 1)) < 1 := by linarith [q0_pow_two_pow_lt_third (k + 1)]
-      exact (theta3_bounds hr0 hr1).1
-    · intro k
-      have hr0 : 0 ≤ q0 ^ (2 ^ (k + 1)) := pow_nonneg q0_pos.le _
-      have hr1 : q0 ^ (2 ^ (k + 1)) < 1 := by linarith [q0_pow_two_pow_lt_third (k + 1)]
-      exact (theta3_bounds hr0 hr1).2
+    simpa [f, g, theta3] using
+      tendsto_tsum_of_dominated_convergence (summable_theta3 q0_pos.le q0_lt_one) point bound
   have hlim := (htheta3_tendsto.pow 2).div_const ((theta4 q0) ^ 2)
   simpa only [one_pow] using hlim
