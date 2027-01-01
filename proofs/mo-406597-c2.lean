@@ -85,11 +85,6 @@ theorem field_run (hF : ringChar F ≠ 2) (hq : 9 < Fintype.card F) :
     simp
     ring
   -- the bound in the absence of a run
-  have h2 : (2 : F) ≠ 0 := Ring.two_ne_zero hF
-  have h1m : (1 : F) ≠ -1 := by
-    intro h
-    apply h2
-    linear_combination h
   have hpt : ∀ x : F, f x ≤ (if x = 0 then 1 else 0) + (if x = 1 then 2 else 0) +
       (if x = -1 then 2 else 0) := by
     intro x
@@ -101,17 +96,10 @@ theorem field_run (hF : ringChar F ≠ 2) (hq : 9 < Fintype.card F) :
       rcases ha with rfl | rfl | rfl <;> rcases hb with rfl | rfl | rfl <;>
         rcases hc with rfl | rfl | rfl <;> decide
     have := key _ _ _ (vals (x - 1)) (vals x) (vals (x + 1)) (hno x)
-    have e0 : (quadraticChar F x = 0) ↔ x = 0 := quadraticChar_eq_zero_iff
-    have e1 : (quadraticChar F (x - 1) = 0) ↔ x = 1 := quadraticChar_eq_zero_iff.trans sub_eq_zero
-    have e2 : (quadraticChar F (x + 1) = 0) ↔ x = -1 := quadraticChar_eq_zero_iff.trans add_eq_zero_iff_eq_neg
-    simp only [e0, e1, e2] at this
+    simp only [quadraticChar_eq_zero_iff, sub_eq_zero, add_eq_zero_iff_eq_neg] at this
     exact this
-  have hle : ∑ x : F, f x ≤ 5 := by
-    calc ∑ x : F, f x ≤ ∑ x : F, ((if x = 0 then (1 : ℤ) else 0) + (if x = 1 then 2 else 0) +
-          (if x = -1 then 2 else 0)) := Finset.sum_le_sum (fun x _ => hpt x)
-      _ = 5 := by
-        rw [Finset.sum_add_distrib, Finset.sum_add_distrib]
-        simp
+  have hle := Finset.sum_le_sum (s := Finset.univ) (fun x _ => hpt x)
+  simp [Finset.sum_add_distrib] at hle
   have hm1 : χ (-1) ≤ 1 := by
     rcases vals (-1 : F) with h | h | h <;> rw [h] <;> norm_num
   have : (9 : ℤ) < Fintype.card F := by exact_mod_cast hq
@@ -124,13 +112,11 @@ open OMA.S_mo_406597_c2
 /-- The file's `chi` is the quadratic character of `ZMod p`. -/
 lemma chi_eq (p : ℕ) [Fact p.Prime] (a : ℕ) : chi p a = quadraticChar (ZMod p) (a : ZMod p) := by
   unfold chi
-  by_cases ha : a % p = 0
-  · have : (a : ZMod p) = 0 := by
-      rw [ZMod.natCast_eq_zero_iff]; exact Nat.dvd_of_mod_eq_zero ha
-    simp [ha, this]
-  · have ha' : (a : ZMod p) ≠ 0 := by
-      rw [Ne, ZMod.natCast_eq_zero_iff]; exact fun h => ha (Nat.mod_eq_zero_of_dvd h)
-    rw [if_neg ha]
+  have h0 : a % p = 0 ↔ (a : ZMod p) = 0 := by
+    rw [ZMod.natCast_eq_zero_iff, Nat.dvd_iff_mod_eq_zero]
+  by_cases ha' : (a : ZMod p) = 0
+  · simp [h0.mpr ha', ha']
+  · rw [if_neg (mt h0.mp ha')]
     have hsq : (∃ x ∈ Finset.range p, x * x % p = a % p) ↔ IsSquare (a : ZMod p) := by
       constructor
       · rintro ⟨x, -, hx⟩
