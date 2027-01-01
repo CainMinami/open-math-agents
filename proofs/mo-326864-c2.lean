@@ -1,671 +1,590 @@
 import OMAStatements.S_mo_326864_c2
 
 /-!
-# Proof for mo-326864-c2
+The statement is by @mjkang-estrella. This proof was written independently of theirs.
 
-Write `Φ(c, k) = (c + k^(1/θ))^θ`, so that `A g = Φ(ξ, K g)`.
+Earlier work: siddsg7 gave a written proof of the spectral case, Part 1 (c), and of a criterion in
+`C(X)`, in a comment of 9 December 2026 on issue 186197 of this repository. That comment does not
+contain Part 1 (a) and (b) for general `K` on `L¹`, or Part 2. The argument for (c) below is a
+different one.
 
-Part 1 (`L¹`).
-1. For either sign of `θ`, `Φ` is increasing in `k` (two increasing or two decreasing powers), and
-   it is continuous in `k` where the power is defined. Since `K` is positive, `A` is increasing
-   (`phi_mono`, `phi_cont`).
-2. Monotone iteration (`fixed_between`): let `0 ≤ u ≤ U` in `L¹` with `u ≤ A u` and `A U ≤ U`, and
-   `K u > 0` a.e. if `θ < 0`. Then `u ≤ A u ≤ A² u ≤ ... ≤ U`. A bounded increasing sequence in `L¹`
-   converges in norm (`int_mono_cauchy`), say to `g`, and `K Aⁿu → K g` in norm. By monotonicity
-   `g ≤ A g`. Along a subsequence `K Aⁿu → K g` a.e., so `A g ≤ g` by continuity of `Φ`.
-3. Scaling (`scale`): if `g` is a fixed point for `ξ₀` and `s > 0`, then `s^θ g` is a fixed point for
-   `s ξ₀`, because `Φ(s c, s^θ k) = s^θ Φ(c, k)`.
-4. Transfer (`transfer`): if `s ξ₀ ≤ ξ ≤ t ξ₀` with `0 < s ≤ t` and `g` is a fixed point for `ξ₀`,
-   then `s^θ g` and `t^θ g` are, in the order given by the sign of `θ`, a pair `u ≤ U` as in step 2
-   for `ξ`. This gives (a) and both directions of (b): a function with values in a compact subset of
-   `(0, ∞)` is bounded above and below by positive multiples of any positive constant.
-5. Spectral condition (`spectral`), `θ > 0`: for `e > 1` there is a `D` with
-   `(a + b)^θ ≤ D a^θ + e b^θ` for all `a, b ≥ 0` (`pow_add_le`). If `r(K) < 1`, choose `e > 1` with
-   `e r(K) < 1`. The series `U = ∑ (e K)ⁿ (D M^θ)`, `M` an upper bound of `ξ`, converges in `L¹`, and
-   `U = D M^θ + e K U ≥ A U`. Apply step 2 with `u = 0`.
+Part 1. The operator is monotone for every `θ ≠ 0`. A fixed point for one coefficient, rescaled by
+two constants, gives a lower and an upper solution for any other coefficient, and iteration from the
+upper solution decreases to a fixed point in `L¹`. For `r(K) < 1` the upper solution is a Neumann
+series.
 
-Part 2 (`C¹`). Let `φ(x) = 2x - x²`, which maps `[0,1]` to itself with `φ(0) = 0`, `φ'(0) = 2`. Take
-`K g = (g ∘ φ) / 4`, `θ = 2`, `ξ(x) = 1 + x`. In `C¹([0,1])` one has `‖K‖ ≤ 1/2`, so `r(K) ≤ 1/2`. For
-a constant `C` the constant function `(2C)²` is a fixed point. If `g` is a `C¹` fixed point for `ξ`,
-then `h = √g` satisfies `h(x) = 1 + x + h(φ(x))/2` and is differentiable at `0`, as `g > 0`. Taking
-the derivative at `0` gives `h'(0) = 1 + h'(0)`, a contradiction.
-
-Prior work. Step 2 is a case of a classical theorem of M. A. Krasnosel'skii on monotone operators on an
-order interval of a regular cone; it is proved here directly.
-For special `K` the criterion "a fixed point exists if and only if `r(K)^(1/θ) < 1`" was known. For
-constant `ξ` it is due to J. Borovička and J. Stachurski (https://arxiv.org/abs/1710.06526). For the
-operator of the source with a function `ξ` it is due to F. O'Neil (https://arxiv.org/abs/2005.07067),
-in `L^p`, `p ≥ 1`, with `K` an integral operator with a continuous, eventually positive transition
-density: Theorem 3.2.2 for compact `X`, which includes `L¹(X)`, and Theorem 3.4.1 for possibly
-unbounded `X` and `K` bounded and eventually compact. In the space of continuous functions on a
-compact space, with `K` irreducible and eventually compact, it is due to J. Stachurski, O. Wilms and
-J. Zhang (https://arxiv.org/abs/2212.00275, Theorem 3.1). New here are general positive `K` on `L¹`,
-the transfer from constants without any spectral condition, and the `C¹` example. The proof below
-does not use the results of these papers.
-
-Statement and proof: @mjkang-estrella with Claude Opus 5.6.
+Part 2. `K f (x) = f (2 x - x²) / 4`, `θ = 2`, `ξ x = 1 + x`. For a fixed point `g` the function
+`s = √g` satisfies `s x = ξ x + s (2 x - x²) / 2`, and differentiating at `0` gives `s' = 1 + s'`.
 -/
 
 open MeasureTheory Filter Set Topology
-
-namespace OMA_mo_326864_c2_aux
+namespace FixPt
 open OMA.S_mo_326864_c2
 
-lemma phi_mono {θ c a b : ℝ} (hθ : θ ≠ 0) (hc : 0 < c) (ha : 0 ≤ a) (ha' : θ < 0 → a ≠ 0)
-    (hab : a ≤ b) : (c + a ^ (1 / θ)) ^ θ ≤ (c + b ^ (1 / θ)) ^ θ := by
-  rcases lt_or_gt_of_ne hθ with h | h
-  · have ha0 : 0 < a := lt_of_le_of_ne ha (Ne.symm (ha' h))
-    have h1 : b ^ (1 / θ) ≤ a ^ (1 / θ) :=
-      Real.rpow_le_rpow_of_nonpos ha0 hab (one_div_neg.2 h).le
-    have h2 : 0 < b ^ (1 / θ) := Real.rpow_pos_of_pos (ha0.trans_le hab) _
-    exact Real.rpow_le_rpow_of_nonpos (by linarith) (by linarith) h.le
-  · have h1 : a ^ (1 / θ) ≤ b ^ (1 / θ) := Real.rpow_le_rpow ha hab (one_div_pos.2 h).le
-    have h2 : 0 ≤ a ^ (1 / θ) := Real.rpow_nonneg ha _
-    exact Real.rpow_le_rpow (by linarith) (by linarith) h.le
+/-- The right-hand side of the equation. -/
+noncomputable def Γ (θ c k : ℝ) : ℝ := (c + k ^ (1 / θ)) ^ θ
 
-lemma phi_pos {θ c a : ℝ} (hc : 0 < c) (ha : 0 ≤ a) : 0 < (c + a ^ (1 / θ)) ^ θ :=
-  Real.rpow_pos_of_pos (by have := Real.rpow_nonneg ha (1 / θ); linarith) _
+lemma Γ_pos {θ c k : ℝ} (hc : 0 < c) (hk : 0 ≤ k) : 0 < Γ θ c k :=
+  Real.rpow_pos_of_pos (add_pos_of_pos_of_nonneg hc (Real.rpow_nonneg hk _)) _
 
-lemma phi_cont {θ c a : ℝ} (hc : 0 < c) (ha : 0 ≤ a) (ha' : θ < 0 → a ≠ 0) :
-    ContinuousAt (fun a : ℝ => (c + a ^ (1 / θ)) ^ θ) a := by
-  have h1 : ContinuousAt (fun a : ℝ => a ^ (1 / θ)) a := by
-    refine Real.continuousAt_rpow_const _ _ ?_
-    by_cases h : θ < 0
-    · exact Or.inl (ha' h)
-    · exact Or.inr (one_div_nonneg.2 (not_lt.1 h))
-  have h2 : 0 < c + a ^ (1 / θ) := by have := Real.rpow_nonneg ha (1 / θ); linarith
-  exact (continuousAt_const.add h1).rpow_const (Or.inl h2.ne')
+lemma Γ_mono {θ c k k' : ℝ} (hθ : θ ≠ 0) (hc : 0 < c) (hk : 0 ≤ k) (hk0 : θ < 0 → k ≠ 0)
+    (h : k ≤ k') : Γ θ c k ≤ Γ θ c k' := by
+  unfold Γ
+  have h1 := Real.rpow_nonneg hk (1 / θ)
+  have h2 := Real.rpow_nonneg (hk.trans h) (1 / θ)
+  rcases lt_or_gt_of_ne hθ with h0 | h0
+  · have hkp : 0 < k := lt_of_le_of_ne hk (hk0 h0).symm
+    have h3 : k' ^ (1 / θ) ≤ k ^ (1 / θ) :=
+      Real.rpow_le_rpow_of_nonpos hkp h (one_div_nonpos.mpr h0.le)
+    exact Real.rpow_le_rpow_of_nonpos (by linarith) (by linarith) h0.le
+  · have h3 : k ^ (1 / θ) ≤ k' ^ (1 / θ) := Real.rpow_le_rpow hk h (one_div_pos.mpr h0).le
+    exact Real.rpow_le_rpow (by linarith) (by linarith) h0.le
+
+lemma Γ_scale {θ c k t : ℝ} (hθ : θ ≠ 0) (hc : 0 < c) (hk : 0 ≤ k) (ht : 0 < t) :
+    Γ θ (t * c) (t ^ θ * k) = t ^ θ * Γ θ c k := by
+  unfold Γ
+  have h1 := Real.rpow_nonneg hk (1 / θ)
+  rw [Real.mul_rpow (Real.rpow_nonneg ht.le _) hk, ← Real.rpow_mul ht.le, mul_one_div_cancel hθ,
+    Real.rpow_one, ← mul_add, Real.mul_rpow ht.le (by linarith)]
+
+lemma Γ_coef_pos {θ c c' k : ℝ} (hθ : 0 < θ) (hc : 0 < c) (hk : 0 ≤ k) (h : c ≤ c') :
+    Γ θ c k ≤ Γ θ c' k := by
+  have h1 := Real.rpow_nonneg hk (1 / θ)
+  exact Real.rpow_le_rpow (by linarith) (by linarith) hθ.le
+lemma Γ_coef_neg {θ c c' k : ℝ} (hθ : θ < 0) (hc : 0 < c) (hk : 0 ≤ k) (h : c ≤ c') :
+    Γ θ c' k ≤ Γ θ c k := by
+  have h1 := Real.rpow_nonneg hk (1 / θ)
+  exact Real.rpow_le_rpow_of_nonpos (by linarith) (by linarith) hθ.le
 
 section L1
+variable {X : Type} [MeasurableSpace X] {μ : Measure X} {K : Lp ℝ 1 μ →L[ℝ] Lp ℝ 1 μ}
 
-variable {X : Type} [MeasurableSpace X] {μ : Measure X}
+lemma K_mono (hK : ∀ f : Lp ℝ 1 μ, 0 ≤ f → 0 ≤ K f) {f g : Lp ℝ 1 μ} (h : f ≤ g) : K f ≤ K g := by
+  have := hK (g - f) (sub_nonneg.mpr h)
+  rw [map_sub] at this
+  exact sub_nonneg.mp this
 
-lemma int_mono_cauchy (s : ℕ → Lp ℝ 1 μ) (U : Lp ℝ 1 μ) (hm : Monotone s) (hU : ∀ n, s n ≤ U) :
-    ∃ g, Tendsto s atTop (𝓝 g) := by
-  have hi : ∀ f : Lp ℝ 1 μ, Integrable f μ := fun f => L1.integrable_coeFn f
-  let a : ℕ → ℝ := fun n => ∫ x, s n x ∂μ
-  have hmono : ∀ f g : Lp ℝ 1 μ, f ≤ g → ∫ x, f x ∂μ ≤ ∫ x, g x ∂μ := fun f g h =>
-    integral_mono_ae (hi f) (hi g) ((Lp.coeFn_le f g).2 h)
-  have ha : Monotone a := fun m n h => hmono _ _ (hm h)
-  have hb : BddAbove (range a) := ⟨∫ x, U x ∂μ, by rintro _ ⟨n, rfl⟩; exact hmono _ _ (hU n)⟩
-  have hc : CauchySeq a := (tendsto_atTop_ciSup ha hb).cauchySeq
-  have hd1 : ∀ f g : Lp ℝ 1 μ, f ≤ g → dist f g = dist (∫ x, f x ∂μ) (∫ x, g x ∂μ) := by
-    intro f g h
-    have h' := (Lp.coeFn_le f g).2 h
-    rw [L1.dist_eq_integral_dist, Real.dist_eq, abs_sub_comm,
-      abs_of_nonneg (sub_nonneg.2 (hmono _ _ h)), ← integral_sub (hi g) (hi f)]
-    refine integral_congr_ae ?_
-    filter_upwards [h'] with x hx
-    rw [Real.dist_eq, abs_sub_comm, abs_of_nonneg (sub_nonneg.2 hx)]
-  have hd : ∀ m n, dist (s m) (s n) = dist (a m) (a n) := by
-    intro m n
-    rcases le_total m n with h | h
-    · exact hd1 _ _ (hm h)
-    · rw [dist_comm, dist_comm (a m)]; exact hd1 _ _ (hm h)
-  refine cauchySeq_tendsto_of_complete ?_
-  rw [Metric.cauchySeq_iff'] at hc ⊢
-  simpa only [hd] using hc
+lemma int (f : Lp ℝ 1 μ) : Integrable f μ := L1.integrable_coeFn f
 
-lemma fixed_between (K : Lp ℝ 1 μ →L[ℝ] Lp ℝ 1 μ) (hK : ∀ f, 0 ≤ f → 0 ≤ K f)
-    {θ : ℝ} (hθ : θ ≠ 0) (ξ : X → ℝ) (hξm : Measurable ξ) (hξ : ∀ x, 0 < ξ x)
-    (u U : Lp ℝ 1 μ) (hu : 0 ≤ u) (huU : u ≤ U) (hKu : θ < 0 → ∀ᵐ x ∂μ, K u x ≠ 0)
-    (hsub : ∀ᵐ x ∂μ, u x ≤ (ξ x + K u x ^ (1 / θ)) ^ θ)
-    (hsup : ∀ᵐ x ∂μ, (ξ x + K U x ^ (1 / θ)) ^ θ ≤ U x) :
-    ∃ g : Lp ℝ 1 μ, ∀ᵐ x ∂μ, 0 ≤ K g x ∧ (θ < 0 → K g x ≠ 0) ∧
-      g x = (ξ x + K g x ^ (1 / θ)) ^ θ := by
-  have hKm : ∀ f g : Lp ℝ 1 μ, f ≤ g → K f ≤ K g := by
-    intro f g h
-    have := hK (g - f) (sub_nonneg.2 h)
-    rwa [map_sub, sub_nonneg] at this
-  have hKu0 : 0 ≤ K u := hK u hu
-  -- facts about `K g` for `g ≥ u`
-  have hdom : ∀ g : Lp ℝ 1 μ, u ≤ g → ∀ᵐ x ∂μ, 0 ≤ K g x ∧ (θ < 0 → K g x ≠ 0) := by
-    intro g hg
-    have h1 := (Lp.coeFn_le _ _).2 (hKm _ _ hg)
-    have h0 := (Lp.coeFn_nonneg _).2 hKu0
-    by_cases hneg : θ < 0
-    · filter_upwards [h1, h0, hKu hneg] with x h1 h0 h2
-      have h0' : 0 ≤ K u x := h0
-      have h3 : 0 < K u x := lt_of_le_of_ne h0' (Ne.symm h2)
-      exact ⟨h0'.trans h1, fun _ => (h3.trans_le h1).ne'⟩
-    · filter_upwards [h1, h0] with x h1 h0
-      have h0' : 0 ≤ K u x := h0
-      exact ⟨h0'.trans h1, fun h => absurd h hneg⟩
-  -- pointwise monotonicity of `A`
-  have hAm : ∀ f g : Lp ℝ 1 μ, u ≤ f → f ≤ g →
-      ∀ᵐ x ∂μ, (ξ x + K f x ^ (1 / θ)) ^ θ ≤ (ξ x + K g x ^ (1 / θ)) ^ θ := by
-    intro f g huf hfg
-    filter_upwards [hdom f huf, (Lp.coeFn_le _ _).2 (hKm _ _ hfg)] with x h1 h2
-    exact phi_mono hθ (hξ x) h1.1 h1.2 h2
-  -- `A` as an operation on `L¹`
-  have hop : ∀ g : Lp ℝ 1 μ, ∃ g' : Lp ℝ 1 μ, u ≤ g → g ≤ U →
-      ∀ᵐ x ∂μ, g' x = (ξ x + K g x ^ (1 / θ)) ^ θ := by
-    intro g
-    by_cases h : u ≤ g ∧ g ≤ U
-    · obtain ⟨h1, h2⟩ := h
-      have hmeas : AEStronglyMeasurable (fun x => (ξ x + K g x ^ (1 / θ)) ^ θ) μ := by
-        have : AEMeasurable (fun x => K g x) μ := (Lp.aestronglyMeasurable (K g)).aemeasurable
-        exact ((hξm.aemeasurable.add (this.pow_const _)).pow_const _).aestronglyMeasurable
-      have hint : Integrable (fun x => (ξ x + K g x ^ (1 / θ)) ^ θ) μ := by
-        refine (L1.integrable_coeFn U).mono' hmeas ?_
-        filter_upwards [hdom g h1, hAm g U h1 h2, hsup] with x h3 h4 h5
-        rw [Real.norm_of_nonneg (phi_pos (hξ x) h3.1).le]
-        exact h4.trans h5
-      exact ⟨hint.toL1 _, fun _ _ => hint.coeFn_toL1⟩
-    · exact ⟨0, fun h1 h2 => absurd ⟨h1, h2⟩ h⟩
-  choose op hop using hop
-  have hopm : ∀ f g, u ≤ f → f ≤ g → g ≤ U → op f ≤ op g := by
-    intro f g h1 h2 h3
-    rw [← Lp.coeFn_le]
-    filter_upwards [hop f h1 (h2.trans h3), hop g (h1.trans h2) h3, hAm f g h1 h2] with x a b c
-    rw [a, b]; exact c
-  have hopU : op U ≤ U := by
-    rw [← Lp.coeFn_le]
-    filter_upwards [hop U huU le_rfl, hsup] with x a b
-    rw [a]; exact b
-  have hopu : u ≤ op u := by
-    rw [← Lp.coeFn_le]
-    filter_upwards [hop u le_rfl huU, hsub] with x a b
-    rw [a]; exact b
-  let s : ℕ → Lp ℝ 1 μ := fun n => op^[n] u
-  have hs : ∀ n, s (n + 1) = op (s n) := fun n => Function.iterate_succ_apply' op n u
-  have hinv : ∀ n, u ≤ s n ∧ s n ≤ U ∧ s n ≤ op (s n) := by
+lemma dist_int {u v : Lp ℝ 1 μ} (h : u ≤ v) : dist u v = ∫ x, v x ∂μ - ∫ x, u x ∂μ := by
+  rw [dist_comm, dist_eq_norm, L1.norm_eq_integral_norm, ← integral_sub (int v) (int u)]
+  refine integral_congr_ae ?_
+  filter_upwards [Lp.coeFn_sub v u, (Lp.coeFn_le u v).mpr h] with x h1 h2
+  rw [h1, Pi.sub_apply, Real.norm_of_nonneg (sub_nonneg.mpr h2)]
+
+/-- Iteration between a lower and an upper solution. -/
+lemma iter (hK : ∀ f : Lp ℝ 1 μ, 0 ≤ f → 0 ≤ K f) {θ : ℝ} (hθ : θ ≠ 0) {ξ : X → ℝ}
+    (hξ : Measurable ξ) (hξ0 : ∀ x, 0 < ξ x) {lo up : Lp ℝ 1 μ} (hle : lo ≤ up)
+    (hlo : ∀ᵐ x ∂μ, 0 ≤ K lo x ∧ (θ < 0 → K lo x ≠ 0))
+    (hsub : ∀ᵐ x ∂μ, lo x ≤ Γ θ (ξ x) (K lo x)) (hsup : ∀ᵐ x ∂μ, Γ θ (ξ x) (K up x) ≤ up x) :
+    ∃ g, IsFixedL1 K θ ξ g := by
+  have good : ∀ h : Lp ℝ 1 μ, lo ≤ h → ∀ᵐ x ∂μ, 0 ≤ K h x ∧ (θ < 0 → K h x ≠ 0) := by
+    intro h hh
+    filter_upwards [hlo, (Lp.coeFn_le _ _).mpr (K_mono hK hh)] with x h1 h2
+    refine ⟨h1.1.trans h2, fun h0 => ?_⟩
+    exact (lt_of_lt_of_le (lt_of_le_of_ne h1.1 (h1.2 h0).symm) h2).ne'
+  have gmono : ∀ u v : Lp ℝ 1 μ, lo ≤ u → u ≤ v →
+      ∀ᵐ x ∂μ, Γ θ (ξ x) (K u x) ≤ Γ θ (ξ x) (K v x) := by
+    intro u v hu huv
+    filter_upwards [good u hu, (Lp.coeFn_le _ _).mpr (K_mono hK huv)] with x h1 h2
+    exact Γ_mono hθ (hξ0 x) h1.1 h1.2 h2
+  have hex : ∀ h : Lp ℝ 1 μ, ∃ h' : Lp ℝ 1 μ, lo ≤ h → h ≤ up →
+      (h' =ᵐ[μ] fun x => Γ θ (ξ x) (K h x)) ∧ lo ≤ h' ∧ h' ≤ up := by
+    intro h
+    by_cases hh : lo ≤ h ∧ h ≤ up
+    · have b1 : ∀ᵐ x ∂μ, lo x ≤ Γ θ (ξ x) (K h x) := by
+        filter_upwards [hsub, gmono lo h le_rfl hh.1] with x h1 h2 using h1.trans h2
+      have b2 : ∀ᵐ x ∂μ, Γ θ (ξ x) (K h x) ≤ up x := by
+        filter_upwards [hsup, gmono h up hh.1 hh.2] with x h1 h2 using h2.trans h1
+      have hm : AEStronglyMeasurable (fun x => Γ θ (ξ x) (K h x)) μ := by
+        have h1 : AEMeasurable (fun x => K h x) μ := (Lp.aestronglyMeasurable (K h)).aemeasurable
+        exact ((hξ.aemeasurable.add (h1.pow_const _)).pow_const _).aestronglyMeasurable
+      have hi : Integrable (fun x => Γ θ (ξ x) (K h x)) μ := by
+        refine ((int lo).norm.add (int up).norm).mono' hm ?_
+        filter_upwards [b1, b2] with x h1 h2
+        simp only [Pi.add_apply, Real.norm_eq_abs]
+        rw [abs_le]
+        have := neg_abs_le (lo x)
+        have := le_abs_self (up x)
+        have := abs_nonneg (lo x)
+        have := abs_nonneg (up x)
+        constructor <;> linarith
+      refine ⟨hi.toL1 _, fun _ _ => ⟨hi.coeFn_toL1, ?_, ?_⟩⟩
+      · rw [← Lp.coeFn_le]
+        filter_upwards [hi.coeFn_toL1, b1] with x h1 h2
+        rw [h1]; exact h2
+      · rw [← Lp.coeFn_le]
+        filter_upwards [hi.coeFn_toL1, b2] with x h1 h2
+        rw [h1]; exact h2
+    · exact ⟨0, fun h1 h2 => absurd ⟨h1, h2⟩ hh⟩
+  choose Φ hΦ using hex
+  let h : ℕ → Lp ℝ 1 μ := fun n => Φ^[n] up
+  have hs : ∀ n, h (n + 1) = Φ (h n) := fun n => Function.iterate_succ_apply' _ _ _
+  have hr : ∀ n, lo ≤ h n ∧ h n ≤ up := by
     intro n
     induction n with
-    | zero => exact ⟨le_rfl, huU, hopu⟩
+    | zero => exact ⟨hle, le_rfl⟩
+    | succ n ih => rw [hs]; exact (hΦ _ ih.1 ih.2).2
+  have hstep : ∀ n, h (n + 1) =ᵐ[μ] fun x => Γ θ (ξ x) (K (h n) x) := by
+    intro n
+    have h1 := (hΦ _ (hr n).1 (hr n).2).1
+    rw [← hs n] at h1
+    exact h1
+  have hanti : ∀ n, h (n + 1) ≤ h n := by
+    intro n
+    induction n with
+    | zero => exact (hr 1).2
     | succ n ih =>
-      obtain ⟨h1, h2, h3⟩ := ih
-      have h4 : op (s n) ≤ U := (hopm _ _ h1 h2 le_rfl).trans hopU
-      rw [hs]
-      exact ⟨h1.trans h3, h4, hopm _ _ h1 h3 h4⟩
-  have hmono : Monotone s := monotone_nat_of_le_succ fun n => by rw [hs]; exact (hinv n).2.2
-  obtain ⟨g, hg⟩ := int_mono_cauchy s U hmono fun n => (hinv n).2.1
-  have hsg : ∀ n, s n ≤ g := fun n => hmono.ge_of_tendsto hg n
-  have hug : u ≤ g := hsg 0
-  have hgU : g ≤ U := le_of_tendsto' hg fun n => (hinv n).2.1
-  have hKg : Tendsto (fun n => K (s n)) atTop (𝓝 (K g)) := (K.continuous.tendsto g).comp hg
-  have h1 : g ≤ op g := by
-    refine le_of_tendsto' hg fun n => (hinv n).2.2.trans ?_
-    exact hopm _ _ (hinv n).1 (hsg n) hgU
-  have h2 : op g ≤ g := by
-    obtain ⟨ns, -, hns⟩ := (tendstoInMeasure_of_tendsto_Lp hKg).exists_seq_tendsto_ae
-    rw [← Lp.coeFn_le]
-    have hall : ∀ᵐ x ∂μ, ∀ n, (ξ x + K (s n) x ^ (1 / θ)) ^ θ ≤ g x := by
-      rw [ae_all_iff]
-      intro n
-      filter_upwards [hop (s n) (hinv n).1 (hinv n).2.1, (Lp.coeFn_le _ _).2 (hsg (n + 1))]
-        with x a b
-      rw [← a, ← hs]; exact b
-    filter_upwards [hop g hug hgU, hns, hall, hdom g hug] with x a b c d
-    rw [a]
-    exact le_of_tendsto' ((phi_cont (hξ x) d.1 d.2).tendsto.comp b) fun n => c (ns n)
-  have h3 : op g = g := le_antisymm h2 h1
+      rw [← Lp.coeFn_le]
+      filter_upwards [hstep (n + 1), hstep n, gmono _ _ (hr (n + 1)).1 ih] with x h1 h2 h3
+      rw [h1, h2]; exact h3
+  have ha : Antitone h := antitone_nat_of_succ_le hanti
+  let a : ℕ → ℝ := fun n => ∫ x, h n x ∂μ
+  have imono : ∀ u v : Lp ℝ 1 μ, u ≤ v → ∫ x, u x ∂μ ≤ ∫ x, v x ∂μ := fun u v huv =>
+    integral_mono_ae (int u) (int v) ((Lp.coeFn_le u v).mpr huv)
+  have haa : Antitone a := fun n m hnm => imono _ _ (ha hnm)
+  have hac : CauchySeq a :=
+    (tendsto_atTop_ciInf haa ⟨∫ x, lo x ∂μ, by
+      rintro _ ⟨n, rfl⟩; exact imono _ _ (hr n).1⟩).cauchySeq
+  have hc : CauchySeq h := by
+    rw [Metric.cauchySeq_iff'] at hac ⊢
+    intro ε hε
+    obtain ⟨N, hN⟩ := hac ε hε
+    refine ⟨N, fun n hn => ?_⟩
+    have h1 := hN n hn
+    rw [dist_int (ha hn)]
+    rw [dist_comm, Real.dist_eq, abs_of_nonneg (sub_nonneg.mpr (haa hn))] at h1
+    exact h1
+  obtain ⟨g, hg⟩ := cauchySeq_tendsto_of_complete hc
+  have hlog : lo ≤ g := ge_of_tendsto' hg fun n => (hr n).1
   refine ⟨g, ?_⟩
-  filter_upwards [hop g hug hgU, hdom g hug] with x a b
-  rw [h3] at a
-  exact ⟨b.1, b.2, a⟩
+  have hg1 : Tendsto (fun n => h (n + 1)) atTop (𝓝 g) := hg.comp (tendsto_add_atTop_nat 1)
+  obtain ⟨n1, hn1, t1⟩ := (tendstoInMeasure_of_tendsto_Lp hg1).exists_seq_tendsto_ae
+  have hKg : Tendsto (fun i => K (h (n1 i))) atTop (𝓝 (K g)) :=
+    (K.continuous.tendsto g).comp (hg.comp hn1.tendsto_atTop)
+  obtain ⟨n2, hn2, t2⟩ := (tendstoInMeasure_of_tendsto_Lp hKg).exists_seq_tendsto_ae
+  have heq : ∀ᵐ x ∂μ, ∀ n, h (n + 1) x = Γ θ (ξ x) (K (h n) x) := by
+    rw [ae_all_iff]
+    exact hstep
+  filter_upwards [t1, t2, heq, good g hlog] with x h1 h2 h3 h4
+  refine ⟨h4.1, h4.2, ?_⟩
+  have l1 : Tendsto (fun i => h (n1 (n2 i) + 1) x) atTop (𝓝 (g x)) := h1.comp hn2.tendsto_atTop
+  have l2 : Tendsto (fun i => Γ θ (ξ x) (K (h (n1 (n2 i))) x)) atTop (𝓝 (Γ θ (ξ x) (K g x))) := by
+    unfold Γ
+    have hp : K g x ≠ 0 ∨ 0 ≤ 1 / θ := by
+      rcases lt_or_gt_of_ne hθ with h0 | h0
+      · exact Or.inl (h4.2 h0)
+      · exact Or.inr (one_div_pos.mpr h0).le
+    refine ((tendsto_const_nhds.add (h2.rpow_const hp))).rpow_const (Or.inl ?_)
+    have := Real.rpow_nonneg h4.1 (1 / θ)
+    have := hξ0 x
+    linarith
+  refine tendsto_nhds_unique l1 (l2.congr fun i => ?_)
+  exact (h3 _).symm
 
-
-lemma scale {θ s k c : ℝ} (hθ : θ ≠ 0) (hs : 0 < s) (hk : 0 ≤ k) (hc : 0 < c) :
-    (s * c + (s ^ θ * k) ^ (1 / θ)) ^ θ = s ^ θ * (c + k ^ (1 / θ)) ^ θ := by
-  rw [Real.mul_rpow (Real.rpow_nonneg hs.le _) hk, ← Real.rpow_mul hs.le, mul_one_div_cancel hθ,
-    Real.rpow_one, ← mul_add, Real.mul_rpow hs.le]
-  have := Real.rpow_nonneg hk (1 / θ); linarith
-
-lemma transfer (K : Lp ℝ 1 μ →L[ℝ] Lp ℝ 1 μ) (hK : ∀ f, 0 ≤ f → 0 ≤ K f)
-    {θ : ℝ} (hθ : θ ≠ 0) (ξ₀ ξ : X → ℝ) (hξm : Measurable ξ) (hξ₀ : ∀ x, 0 < ξ₀ x)
-    (hξ : ∀ x, 0 < ξ x) {s t : ℝ} (hs : 0 < s) (ht : 0 < t)
-    (hsξ : ∀ x, s * ξ₀ x ≤ ξ x) (htξ : ∀ x, ξ x ≤ t * ξ₀ x) (hst : s ≤ t)
-    (h : ∃ g : Lp ℝ 1 μ, ∀ᵐ x ∂μ, 0 ≤ K g x ∧ (θ < 0 → K g x ≠ 0) ∧
-      g x = (ξ₀ x + K g x ^ (1 / θ)) ^ θ) :
-    ∃ g : Lp ℝ 1 μ, ∀ᵐ x ∂μ, 0 ≤ K g x ∧ (θ < 0 → K g x ≠ 0) ∧
-      g x = (ξ x + K g x ^ (1 / θ)) ^ θ := by
+/-- A fixed point for one coefficient gives one for any other. -/
+lemma transfer (hK : ∀ f : Lp ℝ 1 μ, 0 ≤ f → 0 ≤ K f) {θ : ℝ} (hθ : θ ≠ 0) {ξ ξ' : X → ℝ}
+    (hξ' : Measurable ξ') {m M : ℝ} (hm : 0 < m) (hmM : m ≤ M) (h1 : ∀ x, m ≤ ξ x ∧ ξ x ≤ M)
+    (h2 : ∀ x, m ≤ ξ' x ∧ ξ' x ≤ M) (h : ∃ g, IsFixedL1 K θ ξ g) : ∃ g, IsFixedL1 K θ ξ' g := by
   obtain ⟨g, hg⟩ := h
-  have hg0 : 0 ≤ g := by
-    rw [← Lp.coeFn_nonneg]
-    filter_upwards [hg] with x hx
-    rw [hx.2.2]; exact (phi_pos (hξ₀ x) hx.1).le
-  have hco : ∀ r : ℝ, ∀ᵐ x ∂μ, (r ^ θ • g : Lp ℝ 1 μ) x = r ^ θ * g x ∧
-      K (r ^ θ • g) x = r ^ θ * K g x := by
-    intro r
-    rw [map_smul]
-    filter_upwards [Lp.coeFn_smul (r ^ θ) g, Lp.coeFn_smul (r ^ θ) (K g)] with x a b
-    exact ⟨a, b⟩
-  have hle : ∀ a b : ℝ, a ≤ b → a • g ≤ b • g := fun a b hab =>
-    by rw [← Lp.coeFn_le]
-       filter_upwards [Lp.coeFn_smul a g, Lp.coeFn_smul b g, (Lp.coeFn_nonneg g).2 hg0] with x p q r
-       rw [p, q]; exact mul_le_mul_of_nonneg_right hab r
-  have hnn : ∀ r : ℝ, 0 < r → 0 ≤ (r ^ θ • g : Lp ℝ 1 μ) := by
-    intro r hr
-    have := hle 0 (r ^ θ) (Real.rpow_nonneg hr.le _)
-    rwa [zero_smul] at this
-  have hne : ∀ r : ℝ, 0 < r → θ < 0 → ∀ᵐ x ∂μ, K (r ^ θ • g) x ≠ 0 := by
-    intro r hr h
-    filter_upwards [hco r, hg] with x a b
-    rw [a.2]; exact mul_ne_zero (Real.rpow_pos_of_pos hr _).ne' (b.2.1 h)
-  -- comparison of the two outer sums
-  have hval : ∀ r : ℝ, 0 < r → ∀ᵐ x ∂μ,
-      (r ^ θ • g : Lp ℝ 1 μ) x = (r * ξ₀ x + K (r ^ θ • g) x ^ (1 / θ)) ^ θ ∧
-      0 ≤ K (r ^ θ • g) x := by
-    intro r hr
-    filter_upwards [hco r, hg] with x a b
-    rw [a.1, a.2, scale hθ hr b.1 (hξ₀ x), ← b.2.2]
-    exact ⟨rfl, mul_nonneg (Real.rpow_nonneg hr.le _) b.1⟩
-  rcases lt_or_gt_of_ne hθ with hneg | hpos
-  · refine fixed_between K hK hθ ξ hξm hξ (t ^ θ • g) (s ^ θ • g) (hnn t ht)
-      (hle _ _ (Real.rpow_le_rpow_of_nonpos hs hst hneg.le)) (hne t ht) ?_ ?_
-    · filter_upwards [hval t ht] with x a
-      have h0 := Real.rpow_nonneg a.2 (1 / θ)
-      refine a.1.le.trans (Real.rpow_le_rpow_of_nonpos ?_ ?_ hneg.le)
-      · have := hξ x; linarith
-      · have := htξ x; linarith
-    · filter_upwards [hval s hs] with x a
-      have h0 := Real.rpow_nonneg a.2 (1 / θ)
-      refine (Real.rpow_le_rpow_of_nonpos ?_ ?_ hneg.le).trans a.1.ge
-      · have := mul_pos hs (hξ₀ x); linarith
-      · have := hsξ x; linarith
-  · refine fixed_between K hK hθ ξ hξm hξ (s ^ θ • g) (t ^ θ • g) (hnn s hs)
-      (hle _ _ (Real.rpow_le_rpow hs.le hst hpos.le)) (hne s hs) ?_ ?_
-    · filter_upwards [hval s hs] with x a
-      have h0 := Real.rpow_nonneg a.2 (1 / θ)
-      refine a.1.le.trans (Real.rpow_le_rpow ?_ ?_ hpos.le)
-      · have := mul_pos hs (hξ₀ x); linarith
-      · have := hsξ x; linarith
-    · filter_upwards [hval t ht] with x a
-      have h0 := Real.rpow_nonneg a.2 (1 / θ)
-      refine (Real.rpow_le_rpow ?_ ?_ hpos.le).trans a.1.ge
-      · have := hξ x; linarith
-      · have := htξ x; linarith
+  have hM : 0 < M := hm.trans_le hmM
+  have p1 : 0 < m / M := div_pos hm hM
+  have p2 : 0 < M / m := div_pos hM hm
+  have r1 : ∀ x, m / M * ξ x ≤ ξ' x := fun x => by
+    rw [div_mul_eq_mul_div, div_le_iff₀ hM]
+    have := h1 x; have := h2 x; nlinarith
+  have r2 : ∀ x, ξ' x ≤ M / m * ξ x := fun x => by
+    rw [div_mul_eq_mul_div, le_div_iff₀ hm]
+    have := h1 x; have := h2 x; nlinarith
+  have le12 : m / M ≤ M / m := by rw [div_le_div_iff₀ hM hm]; nlinarith
+  have hsm : ∀ c : ℝ, K (c • g) =ᵐ[μ] fun x => c * K g x := by
+    intro c; rw [map_smul]; filter_upwards [Lp.coeFn_smul c (K g)] with x hx
+    rw [hx]; rfl
+  have hgm : ∀ c : ℝ, (c • g : Lp ℝ 1 μ) =ᵐ[μ] fun x => c * g x := by
+    intro c; filter_upwards [Lp.coeFn_smul c g] with x hx
+    rw [hx]; rfl
+  have hξ0 : ∀ x, 0 < ξ x := fun x => hm.trans_le (h1 x).1
+  have hξ0' : ∀ x, 0 < ξ' x := fun x => hm.trans_le (h2 x).1
+  -- the two rescalings
+  obtain ⟨t, t', ht, ht', htt, hlow, hupp⟩ : ∃ t t' : ℝ, 0 < t ∧ 0 < t' ∧ t ^ θ ≤ t' ^ θ ∧
+      (∀ x k, 0 ≤ k → Γ θ (t * ξ x) k ≤ Γ θ (ξ' x) k) ∧
+      (∀ x k, 0 ≤ k → Γ θ (ξ' x) k ≤ Γ θ (t' * ξ x) k) := by
+    rcases lt_or_gt_of_ne hθ with h0 | h0
+    · exact ⟨M / m, m / M, p2, p1, Real.rpow_le_rpow_of_nonpos p1 le12 h0.le,
+        fun x k hk => Γ_coef_neg h0 (hξ0' x) hk (r2 x),
+        fun x k hk => Γ_coef_neg h0 (mul_pos p1 (hξ0 x)) hk (r1 x)⟩
+    · exact ⟨m / M, M / m, p1, p2, Real.rpow_le_rpow p1.le le12 h0.le,
+        fun x k hk => Γ_coef_pos h0 (mul_pos p1 (hξ0 x)) hk (r1 x),
+        fun x k hk => Γ_coef_pos h0 (hξ0' x) hk (r2 x)⟩
+  have q : 0 < t ^ θ := Real.rpow_pos_of_pos ht _
+  have q' : 0 < t' ^ θ := Real.rpow_pos_of_pos ht' _
+  refine iter hK hθ hξ' hξ0' (lo := t ^ θ • g) (up := t' ^ θ • g) ?_ ?_ ?_ ?_
+  · rw [← Lp.coeFn_le]
+    filter_upwards [hg, hgm (t ^ θ), hgm (t' ^ θ)] with x a1 a2 a3
+    rw [a2, a3]
+    have : 0 < g x := by rw [a1.2.2]; exact Γ_pos (hξ0 x) a1.1
+    exact mul_le_mul_of_nonneg_right htt this.le
+  · filter_upwards [hg, hsm (t ^ θ)] with x a1 a2
+    rw [a2]
+    exact ⟨mul_nonneg q.le a1.1, fun h0 => mul_ne_zero q.ne' (a1.2.1 h0)⟩
+  · filter_upwards [hg, hsm (t ^ θ), hgm (t ^ θ)] with x a1 a2 a3
+    rw [a2, a3, a1.2.2]
+    change t ^ θ * Γ θ (ξ x) (K g x) ≤ _
+    rw [← Γ_scale hθ (hξ0 x) a1.1 ht]
+    exact hlow x _ (mul_nonneg q.le a1.1)
+  · filter_upwards [hg, hsm (t' ^ θ), hgm (t' ^ θ)] with x a1 a2 a3
+    rw [a2, a3, a1.2.2]
+    change _ ≤ t' ^ θ * Γ θ (ξ x) (K g x)
+    rw [← Γ_scale hθ (hξ0 x) a1.1 ht']
+    exact hupp x _ (mul_nonneg q'.le a1.1)
 
-lemma pow_add_le {θ e : ℝ} (hθ : 0 < θ) (he : 1 < e) :
-    ∃ D : ℝ, 0 ≤ D ∧ ∀ a b : ℝ, 0 ≤ a → 0 ≤ b → (a + b) ^ θ ≤ D * a ^ θ + e * b ^ θ := by
-  obtain ⟨d, hd, hde⟩ : ∃ d : ℝ, 0 < d ∧ (1 + d) ^ θ = e := by
-    refine ⟨e ^ (1 / θ) - 1, sub_pos.2 (Real.one_lt_rpow he (one_div_pos.2 hθ)), ?_⟩
-    rw [add_sub_cancel, ← Real.rpow_mul (by linarith), one_div_mul_cancel hθ.ne', Real.rpow_one]
-  refine ⟨(1 + 1 / d) ^ θ, by positivity, fun a b ha hb => ?_⟩
-  have ha' := Real.rpow_nonneg ha θ
-  have hb' := Real.rpow_nonneg hb θ
-  have hD : 0 ≤ (1 + 1 / d) ^ θ := by positivity
+/-- Splitting a power of a sum. -/
+lemma split_pow {θ : ℝ} (hθ : 0 < θ) {e : ℝ} (he : 1 < e) :
+    ∃ C : ℝ, 0 < C ∧ ∀ a b : ℝ, 0 ≤ a → 0 ≤ b → (a + b) ^ θ ≤ C * a ^ θ + e * b ^ θ := by
+  set d := e ^ (1 / θ) - 1 with hd
+  have hd0 : 0 < d := by
+    have := Real.one_lt_rpow he (one_div_pos.mpr hθ); linarith
+  have hde : (1 + d) ^ θ = e := by
+    rw [hd, add_sub_cancel, ← Real.rpow_mul (by linarith), one_div_mul_cancel hθ.ne', Real.rpow_one]
+  refine ⟨(1 + 1 / d) ^ θ, Real.rpow_pos_of_pos (by positivity) _, fun a b ha hb => ?_⟩
+  have pa := Real.rpow_nonneg ha θ
+  have pb := Real.rpow_nonneg hb θ
+  have pc : 0 < (1 + 1 / d) ^ θ := Real.rpow_pos_of_pos (by positivity) _
   rcases le_total a (d * b) with h | h
-  · calc (a + b) ^ θ ≤ ((1 + d) * b) ^ θ :=
-          Real.rpow_le_rpow (by linarith) (by linarith) hθ.le
-      _ = e * b ^ θ := by rw [Real.mul_rpow (by linarith) hb, hde]
-      _ ≤ _ := by have := mul_nonneg hD ha'; linarith
-  · have h2 : b ≤ 1 / d * a := by
-      rw [one_div, ← div_eq_inv_mul, le_div_iff₀ hd]; linarith
-    calc (a + b) ^ θ ≤ ((1 + 1 / d) * a) ^ θ :=
-          Real.rpow_le_rpow (by linarith) (by linarith) hθ.le
-      _ = (1 + 1 / d) ^ θ * a ^ θ := by rw [Real.mul_rpow (by positivity) ha]
-      _ ≤ _ := by have := mul_nonneg (by linarith : 0 ≤ e) hb'; linarith
+  · have : (a + b) ^ θ ≤ ((1 + d) * b) ^ θ :=
+      Real.rpow_le_rpow (by linarith) (by linarith) hθ.le
+    rw [Real.mul_rpow (by linarith) hb, hde] at this
+    have := mul_nonneg pc.le pa
+    linarith
+  · have h2 : b ≤ 1 / d * a := by rw [one_div, ← div_eq_inv_mul, le_div_iff₀ hd0]; linarith
+    have : (a + b) ^ θ ≤ ((1 + 1 / d) * a) ^ θ :=
+      Real.rpow_le_rpow (by linarith) (by linarith) hθ.le
+    rw [Real.mul_rpow (by positivity) ha] at this
+    have : 0 ≤ e * b ^ θ := mul_nonneg (by linarith) pb
+    linarith
 
-lemma root_bdd {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (K : E →L[ℝ] E) (n : ℕ)
-    (hn : 1 ≤ n) : ‖K ^ n‖ ^ (1 / (n : ℝ)) ≤ ‖K‖ := by
-  have h1 : ‖K ^ n‖ ≤ ‖K‖ ^ n := norm_pow_le' K hn
-  calc ‖K ^ n‖ ^ (1 / (n : ℝ)) ≤ (‖K‖ ^ n) ^ (1 / (n : ℝ)) :=
-        Real.rpow_le_rpow (norm_nonneg _) h1 (by positivity)
-    _ = ‖K‖ := by rw [one_div]; exact Real.pow_rpow_inv_natCast (norm_nonneg _) (by omega)
+lemma spec_bound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (K : E →L[ℝ] E)
+    (h : specRadius K < 1) : ∃ s : ℝ, 0 < s ∧ s < 1 ∧ ∀ᶠ n : ℕ in atTop, ‖K ^ n‖ ≤ s ^ n := by
+  obtain ⟨s, hs1, hs2⟩ := exists_between (max_lt h zero_lt_one)
+  have hs0 : 0 < s := (le_max_right _ _).trans_lt hs1
+  have hb : IsBoundedUnder (· ≤ ·) atTop fun n : ℕ => ‖K ^ n‖ ^ (1 / (n : ℝ)) := by
+    refine ⟨‖K‖, eventually_map.mpr ?_⟩
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    calc ‖K ^ n‖ ^ (1 / (n : ℝ)) ≤ (‖K‖ ^ n) ^ (1 / (n : ℝ)) :=
+          Real.rpow_le_rpow (norm_nonneg _) (norm_pow_le' K hn) (by positivity)
+      _ = ‖K‖ := by rw [one_div]; exact Real.pow_rpow_inv_natCast (norm_nonneg _) hn.ne'
+  have h1 := eventually_lt_of_limsup_lt ((le_max_left _ _).trans_lt hs1) hb
+  refine ⟨s, hs0, hs2, ?_⟩
+  filter_upwards [h1, eventually_gt_atTop 0] with n hn hn0
+  calc ‖K ^ n‖ = (‖K ^ n‖ ^ (1 / (n : ℝ))) ^ n := by
+        rw [one_div]; exact (Real.rpow_inv_natCast_pow (norm_nonneg _) hn0.ne').symm
+    _ ≤ s ^ n := pow_le_pow_left₀ (Real.rpow_nonneg (norm_nonneg _) _) hn.le n
 
-lemma pow_bound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (K : E →L[ℝ] E) {q : ℝ}
-    (h : specRadius K < q) : ∀ᶠ n : ℕ in atTop, ‖K ^ n‖ ≤ q ^ n := by
-  have hb : IsBoundedUnder (· ≤ ·) atTop (fun n : ℕ => ‖K ^ n‖ ^ (1 / (n : ℝ))) :=
-    ⟨‖K‖, by
-      rw [eventually_map]
-      filter_upwards [eventually_ge_atTop 1] with n hn using root_bdd K n hn⟩
-  filter_upwards [eventually_lt_of_limsup_lt h hb, eventually_ge_atTop 1] with n h1 h2
-  have h3 : ((‖K ^ n‖ ^ (1 / (n : ℝ))) ^ n) ≤ q ^ n :=
-    pow_le_pow_left₀ (Real.rpow_nonneg (norm_nonneg _) _) h1.le n
-  rwa [one_div, Real.rpow_inv_natCast_pow (norm_nonneg _) (by omega)] at h3
-
-lemma smul_nn {e : ℝ} (he : 0 ≤ e) {f : Lp ℝ 1 μ} (hf : 0 ≤ f) : 0 ≤ e • f := by
-  rw [← Lp.coeFn_nonneg]
-  filter_upwards [Lp.coeFn_smul e f, (Lp.coeFn_nonneg f).2 hf] with x a b
-  rw [a]; exact mul_nonneg he b
-
-lemma exists_super [IsFiniteMeasure μ] (K : Lp ℝ 1 μ →L[ℝ] Lp ℝ 1 μ)
-    (hK : ∀ f, 0 ≤ f → 0 ≤ K f) (hr : specRadius K < 1) :
-    ∃ e : ℝ, 1 < e ∧ ∀ c : Lp ℝ 1 μ, 0 ≤ c → ∃ U : Lp ℝ 1 μ, 0 ≤ U ∧ U = c + e • K U := by
-  obtain ⟨q, hq1, hq2⟩ := exists_between (max_lt hr one_pos)
-  have hq0 : 0 < q := (le_max_right _ _).trans_lt hq1
-  obtain ⟨e, he1, he2⟩ := exists_between (one_lt_one_div hq0 hq2)
-  have he0 : 0 < e := by linarith
-  have heq : e * q < 1 := by rwa [lt_div_iff₀ hq0] at he2
-  refine ⟨e, he1, fun c hc => ?_⟩
-  let T : Lp ℝ 1 μ →L[ℝ] Lp ℝ 1 μ := e • K
-  have hT : ∀ᶠ n : ℕ in atTop, ‖(T ^ n) c‖ ≤ (e * q) ^ n * ‖c‖ := by
-    filter_upwards [pow_bound K ((le_max_left _ _).trans_lt hq1)] with n hn
-    refine ((T ^ n).le_opNorm c).trans (mul_le_mul_of_nonneg_right ?_ (norm_nonneg _))
-    rw [show T ^ n = e ^ n • K ^ n from smul_pow e K n, norm_smul, mul_pow,
-      Real.norm_of_nonneg (pow_nonneg he0.le _)]
-    exact mul_le_mul_of_nonneg_left hn (pow_nonneg he0.le _)
-  have hsum : Summable fun n : ℕ => (T ^ n) c := by
-    refine Summable.of_norm_bounded_eventually_nat
-      ((summable_geometric_of_lt_one (by positivity) heq).mul_right ‖c‖) hT
-  have hpos : ∀ n : ℕ, 0 ≤ (T ^ n) c := by
-    intro n
-    induction n with
-    | zero => simpa using hc
-    | succ n ih =>
-      rw [pow_succ']
-      exact smul_nn he0.le (hK _ ih)
-  refine ⟨∑' n, (T ^ n) c, tsum_nonneg hpos, ?_⟩
-  have h2 : e • K (∑' n, (T ^ n) c) = ∑' n, (T ^ (n + 1)) c := by
-    change T _ = _
-    rw [T.map_tsum hsum]
-    exact tsum_congr fun n => by rw [pow_succ']; rfl
-  rw [h2]
-  simpa using hsum.tsum_eq_zero_add
-
-lemma spectral [IsFiniteMeasure μ] (K : Lp ℝ 1 μ →L[ℝ] Lp ℝ 1 μ)
-    (hK : ∀ f, 0 ≤ f → 0 ≤ K f) {θ : ℝ} (hθ : 0 < θ) (hr : specRadius K < 1)
-    (ξ : X → ℝ) (hξm : Measurable ξ) (hξ : ∀ x, 0 < ξ x) {M : ℝ} (hM : ∀ x, ξ x ≤ M) :
-    ∃ g : Lp ℝ 1 μ, ∀ᵐ x ∂μ, 0 ≤ K g x ∧ (θ < 0 → K g x ≠ 0) ∧
-      g x = (ξ x + K g x ^ (1 / θ)) ^ θ := by
-  obtain ⟨e, he, hU⟩ := exists_super K hK hr
-  obtain ⟨D, hD, hDle⟩ := pow_add_le hθ he
-  have hci : Integrable (fun _ : X => D * M ^ θ) μ := integrable_const _
-  let c : Lp ℝ 1 μ := hci.toL1 _
-  have hcx : ∀ᵐ x ∂μ, c x = D * M ^ θ ∧ 0 < M := by
-    filter_upwards [hci.coeFn_toL1] with x hx using ⟨hx, (hξ x).trans_le (hM x)⟩
-  have hc : 0 ≤ c := by
+lemma spectral [IsFiniteMeasure μ] (hK : ∀ f : Lp ℝ 1 μ, 0 ≤ f → 0 ≤ K f) {θ : ℝ} (hθ : 0 < θ)
+    {ξ : X → ℝ} (hξ : Measurable ξ) {M : ℝ} (h1 : ∀ x, 0 < ξ x ∧ ξ x ≤ M) (hM : 0 < M)
+    (hr : specRadius K < 1) : ∃ g, IsFixedL1 K θ ξ g := by
+  obtain ⟨s, hs0, hs1, hs⟩ := spec_bound K hr
+  obtain ⟨e, he1, he2⟩ := exists_between ((one_lt_inv₀ hs0).mpr hs1)
+  have hes : e * s < 1 := by
+    have := mul_lt_mul_of_pos_right he2 hs0
+    rwa [inv_mul_cancel₀ hs0.ne'] at this
+  obtain ⟨C, hC, hsplit⟩ := split_pow hθ he1
+  let w : Lp ℝ 1 μ := (integrable_const (C * M ^ θ)).toL1 _
+  have hw : w =ᵐ[μ] fun _ => C * M ^ θ := Integrable.coeFn_toL1 _
+  have hcM : 0 ≤ C * M ^ θ := mul_nonneg hC.le (Real.rpow_nonneg hM.le _)
+  have hw0 : 0 ≤ w := by
     rw [← Lp.coeFn_nonneg]
-    filter_upwards [hcx] with x hx
-    rw [hx.1]; exact mul_nonneg hD (Real.rpow_nonneg hx.2.le _)
-  obtain ⟨U, hU0, hUeq⟩ := hU c hc
-  have hUx : ∀ᵐ x ∂μ, U x = D * M ^ θ + e * K U x := by
-    have h1 : ∀ᵐ x ∂μ, U x = (c + e • K U : Lp ℝ 1 μ) x := by rw [← hUeq]; simp
-    filter_upwards [h1, hcx, Lp.coeFn_add c (e • K U), Lp.coeFn_smul e (K U)] with x a b p q
-    rw [a, p, Pi.add_apply, q, b.1]; rfl
-  refine fixed_between K hK hθ.ne' ξ hξm hξ 0 U le_rfl hU0 (fun h => absurd h hθ.not_gt) ?_ ?_
-  · have h0 : ∀ᵐ x ∂μ, 0 ≤ K 0 x := (Lp.coeFn_nonneg _).2 (hK 0 le_rfl)
-    filter_upwards [Lp.coeFn_zero ℝ 1 μ, h0] with x a b
-    rw [a]; exact (phi_pos (hξ x) b).le
-  · filter_upwards [hUx, (Lp.coeFn_nonneg _).2 (hK U hU0)] with x a b
-    have b' : 0 ≤ K U x := b
-    rw [a]
-    refine (hDle _ _ (hξ x).le (Real.rpow_nonneg b' _)).trans ?_
-    rw [← Real.rpow_mul b', one_div_mul_cancel hθ.ne', Real.rpow_one]
-    gcongr
-    · exact (hξ x).le
-    · exact hM x
-
+    filter_upwards [hw] with x hx
+    rw [hx]; exact hcM
+  let f : ℕ → Lp ℝ 1 μ := fun n => e ^ n • (K ^ n) w
+  have hf0 : ∀ n, 0 ≤ f n := by
+    intro n
+    have : 0 ≤ (K ^ n) w := by
+      induction n with
+      | zero => simpa using hw0
+      | succ n ih => rw [pow_succ']; exact hK _ ih
+    rw [← Lp.coeFn_nonneg]
+    filter_upwards [Lp.coeFn_smul (e ^ n) ((K ^ n) w), (Lp.coeFn_nonneg _).mpr this] with x a1 a2
+    rw [a1]
+    exact mul_nonneg (pow_nonneg (by linarith) n) a2
+  have hfs : Summable f := by
+    refine Summable.of_norm_bounded_eventually_nat (g := fun n => (e * s) ^ n * ‖w‖)
+      ((summable_geometric_of_lt_one (by positivity) hes).mul_right _) ?_
+    filter_upwards [hs] with n hn
+    rw [norm_smul, Real.norm_of_nonneg (pow_nonneg (by linarith) n), mul_pow, mul_assoc]
+    refine mul_le_mul_of_nonneg_left ?_ (pow_nonneg (by linarith) n)
+    exact ((K ^ n).le_opNorm w).trans (mul_le_mul_of_nonneg_right hn (norm_nonneg _))
+  set up := ∑' n, f n with hup
+  have hup0 : 0 ≤ up := tsum_nonneg hf0
+  have hupeq : up = w + e • K up := by
+    have h2 : ∀ n, f (n + 1) = e • K (f n) := by
+      intro n
+      simp only [f]
+      rw [map_smul, smul_smul, pow_succ', pow_succ' K]; rfl
+    have e1 : up = f 0 + ∑' n, f (n + 1) := hfs.tsum_eq_zero_add
+    have e2 : K up = ∑' n, K (f n) := K.map_tsum hfs
+    have e3 : ∑' n, e • K (f n) = e • ∑' n, K (f n) := (K.summable hfs).tsum_const_smul e
+    have e4 : f 0 = w := by simp [f]
+    rw [e2, ← e3, ← e4]
+    refine e1.trans ?_
+    rw [tsum_congr h2]
+  refine iter hK hθ.ne' hξ (fun x => (h1 x).1) hup0 ?_ ?_ ?_
+  · rw [map_zero]
+    filter_upwards [Lp.coeFn_zero ℝ 1 μ] with x hx
+    rw [hx]; exact ⟨le_rfl, fun h => absurd h (not_lt.mpr hθ.le)⟩
+  · rw [map_zero]
+    filter_upwards [Lp.coeFn_zero ℝ 1 μ] with x hx
+    rw [hx]; exact (Γ_pos (h1 x).1 le_rfl).le
+  · have hKup := hK up hup0
+    rw [← Lp.coeFn_nonneg] at hKup
+    have h3 : up =ᵐ[μ] fun x => C * M ^ θ + e * K up x := by
+      have h4 : (w + e • K up : Lp ℝ 1 μ) =ᵐ[μ] fun x => C * M ^ θ + e * K up x := by
+        filter_upwards [Lp.coeFn_add w (e • K up), Lp.coeFn_smul e (K up), hw] with x a1 a2 a3
+        rw [a1, Pi.add_apply, a2, a3]; rfl
+      rw [← hupeq] at h4; exact h4
+    filter_upwards [hKup, h3] with x a1 a2
+    have a1 : 0 ≤ K up x := a1
+    conv_rhs => rw [a2]
+    unfold Γ
+    have hb := Real.rpow_nonneg a1 (1 / θ)
+    refine (hsplit (ξ x) _ (h1 x).1.le hb).trans ?_
+    rw [← Real.rpow_mul a1, one_div_mul_cancel hθ.ne', Real.rpow_one]
+    have := Real.rpow_le_rpow (h1 x).1.le (h1 x).2 hθ.le
+    nlinarith
 end L1
 
-lemma bounds {X : Type} (ξ : X → ℝ) (hS : ∃ S : Set ℝ, IsCompact S ∧ S ⊆ Ioi 0 ∧ ∀ x, ξ x ∈ S) :
-    ∃ c M : ℝ, 0 < c ∧ c ≤ M ∧ ∀ x, c ≤ ξ x ∧ ξ x ≤ M := by
-  obtain ⟨S, hSc, hS0, hS⟩ := hS
-  rcases isEmpty_or_nonempty X with hX | ⟨⟨x₀⟩⟩
-  · exact ⟨1, 1, one_pos, le_rfl, fun x => hX.elim x⟩
-  · have hne : S.Nonempty := ⟨_, hS x₀⟩
-    obtain ⟨c, hc⟩ := hSc.exists_isLeast hne
-    obtain ⟨M, hM⟩ := hSc.exists_isGreatest hne
-    exact ⟨c, M, hS0 hc.1, hc.2 hM.1, fun x => ⟨hc.2 (hS x), hM.2 (hS x)⟩⟩
+lemma part1 (X : Type) [TopologicalSpace X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X]
+    (μ : Measure X) [IsFiniteMeasure μ] (K : Lp ℝ 1 μ →L[ℝ] Lp ℝ 1 μ)
+    (hK : ∀ f : Lp ℝ 1 μ, 0 ≤ f → 0 ≤ K f) (ξ : X → ℝ) (hξ : Measurable ξ)
+    (hS : ∃ S : Set ℝ, IsCompact S ∧ S ⊆ Ioi 0 ∧ ∀ x, ξ x ∈ S) :
+    (∀ θ : ℝ, θ ≠ 0 → ∀ C C' : ℝ, 0 < C → (∀ x, C ≤ ξ x ∧ ξ x ≤ C') →
+      (∃ g₀, IsFixedL1 K θ (fun _ => C) g₀) → (∃ g₁, IsFixedL1 K θ (fun _ => C') g₁) →
+        ∃ g, IsFixedL1 K θ ξ g) ∧
+    (∀ θ : ℝ, θ ≠ 0 → ∀ C : ℝ, 0 < C →
+      ((∃ g₀, IsFixedL1 K θ (fun _ => C) g₀) ↔ ∃ g, IsFixedL1 K θ ξ g)) ∧
+    (∀ θ : ℝ, 0 < θ → specRadius K ^ (1 / θ) < 1 → ∃ g, IsFixedL1 K θ ξ g) := by
+  obtain ⟨m, M, hm, hmM, hb⟩ : ∃ m M : ℝ, 0 < m ∧ m ≤ M ∧ ∀ x, m ≤ ξ x ∧ ξ x ≤ M := by
+    obtain ⟨S, hS1, hS2, hS3⟩ := hS
+    rcases isEmpty_or_nonempty X with hE | ⟨⟨x0⟩⟩
+    · exact ⟨1, 1, one_pos, le_rfl, fun x => hE.elim x⟩
+    · have hne : S.Nonempty := ⟨_, hS3 x0⟩
+      obtain ⟨m, hm⟩ := hS1.exists_isLeast hne
+      obtain ⟨M, hM⟩ := hS1.exists_isGreatest hne
+      exact ⟨m, M, hS2 hm.1, hm.2 hM.1, fun x => ⟨hm.2 (hS3 x), hM.2 (hS3 x)⟩⟩
+  have hb' : ∀ θ : ℝ, θ ≠ 0 → ∀ C : ℝ, 0 < C →
+      ((∃ g₀, IsFixedL1 K θ (fun _ => C) g₀) ↔ ∃ g, IsFixedL1 K θ ξ g) := by
+    intro θ hθ C hC
+    have a1 : 0 < min m C := lt_min hm hC
+    have a2 : min m C ≤ max M C := (min_le_left _ _).trans (hmM.trans (le_max_left _ _))
+    have a3 : ∀ x, min m C ≤ ξ x ∧ ξ x ≤ max M C := fun x =>
+      ⟨(min_le_left _ _).trans (hb x).1, (hb x).2.trans (le_max_left _ _)⟩
+    have a4 : ∀ _ : X, min m C ≤ C ∧ C ≤ max M C := fun _ => ⟨min_le_right _ _, le_max_right _ _⟩
+    exact ⟨transfer hK hθ hξ a1 a2 a4 a3, transfer hK hθ measurable_const a1 a2 a3 a4⟩
+  refine ⟨fun θ hθ C _ hC _ h _ => (hb' θ hθ C hC).mp h, hb', fun θ hθ hr => ?_⟩
+  refine spectral hK hθ hξ (fun x => ⟨hm.trans_le (hb x).1, (hb x).2⟩) (hm.trans_le hmM) ?_
+  by_contra hcon
+  push Not at hcon
+  exact absurd (Real.one_le_rpow hcon (one_div_pos.mpr hθ).le) (not_le.mpr hr)
 
+section C1part
+local instance : Fact ((0 : ℝ) ≤ 1) := ⟨zero_le_one⟩
 
-lemma phi_mem (x : ℝ) (hx : x ∈ Icc (0 : ℝ) 1) : 2 * x - x ^ 2 ∈ Icc (0 : ℝ) 1 := by
-  obtain ⟨h0, h1⟩ := hx
-  constructor <;> nlinarith
+lemma hd {f : C(Icc (0 : ℝ) 1, ℝ)} {F : ℝ → ℝ} {d : ℝ} {x : Icc (0 : ℝ) 1}
+    (h : HasDerivWithinAt F d (Icc 0 1) x) (e : ∀ y : Icc (0 : ℝ) 1, f y = F y) :
+    HasDerivWithinAt (IccExtend (zero_le_one' ℝ) f) d (Icc 0 1) x := by
+  refine h.congr (fun y hy => ?_) ?_
+  · rw [IccExtend_of_mem _ _ hy]; exact e ⟨y, hy⟩
+  · rw [IccExtend_val]; exact e x
 
-/-- the substitution `x ↦ 2x - x²` of `[0,1]` -/
-def ph : C(Icc (0 : ℝ) 1, Icc (0 : ℝ) 1) where
-  toFun x := ⟨2 * (x : ℝ) - (x : ℝ) ^ 2, phi_mem x x.2⟩
+lemma ext_val (f : C(Icc (0 : ℝ) 1, ℝ)) (x : Icc (0 : ℝ) 1) :
+    IccExtend (zero_le_one' ℝ) f x = f x := IccExtend_val _ _ _
+
+/-- The map `x ↦ 2 x - x²` of `[0,1]`. -/
+def φ : C(Icc (0 : ℝ) 1, Icc (0 : ℝ) 1) where
+  toFun x := ⟨2 * x - x ^ 2, by
+    obtain ⟨x, h0, h1⟩ := x
+    constructor <;> simp only <;> nlinarith⟩
   continuous_toFun := by fun_prop
 
-/-- builds an element of `C1` from a function on `ℝ` -/
-lemma mkC1 (F F' : ℝ → ℝ) (hF' : ContinuousOn F' (Icc 0 1))
-    (h : ∀ x ∈ Icc (0 : ℝ) 1, HasDerivWithinAt F (F' x) (Icc 0 1) x) :
-    ∃ f : C1, (∀ x, f x = F x) ∧ ∀ x, f.1.2 x = F' x := by
-  have hF : ContinuousOn F (Icc 0 1) := fun x hx => (h x hx).continuousWithinAt
-  refine ⟨(⟨(⟨fun x => F x, continuousOn_iff_continuous_domRestrict.1 hF⟩,
-    ⟨fun x => F' x, continuousOn_iff_continuous_domRestrict.1 hF'⟩), fun x => ?_⟩ : C1Pairs),
-    fun x => rfl, fun x => rfl⟩
-  refine (h x x.2).congr_of_mem (fun y hy => ?_) x.2
-  exact IccExtend_of_mem _ _ hy
+lemma φ_val (x : Icc (0 : ℝ) 1) : ((φ x : Icc (0 : ℝ) 1) : ℝ) = 2 * x - x ^ 2 := rfl
 
-lemma deriv_ext (f : C1) (x : Icc (0 : ℝ) 1) :
-    HasDerivWithinAt (IccExtend (zero_le_one' ℝ) f.1.1) (f.1.2 x) (Icc 0 1) x := f.2 x
+lemma φ_deriv (x : ℝ) : HasDerivWithinAt (fun y : ℝ => 2 * y - y ^ 2) (2 - 2 * x) (Icc 0 1) x := by
+  have h := ((hasDerivAt_id x).const_mul 2).sub ((hasDerivAt_id x).pow 2)
+  refine (h.congr_deriv ?_).hasDerivWithinAt
+  simp
 
-lemma ext_val (f : C1) (x : Icc (0 : ℝ) 1) : IccExtend (zero_le_one' ℝ) f.1.1 x = f x :=
-  IccExtend_val _ _ x
+lemma φ_maps : MapsTo (fun y : ℝ => 2 * y - y ^ 2) (Icc 0 1) (Icc 0 1) := fun y hy => (φ ⟨y, hy⟩).2
 
-lemma deriv_comp (f : C1) (x : Icc (0 : ℝ) 1) :
-    HasDerivWithinAt (fun y : ℝ => IccExtend (zero_le_one' ℝ) f.1.1 (2 * y - y ^ 2))
-      (f.1.2 (ph x) * (2 - 2 * (x : ℝ))) (Icc 0 1) x := by
-  have h1 : HasDerivWithinAt (fun y : ℝ => 2 * y - y ^ 2) (2 - 2 * (x : ℝ)) (Icc 0 1) x := by
-    have h : HasDerivAt (fun y : ℝ => 2 * y - y ^ 2)
-        (2 * 1 - ((2 : ℕ) : ℝ) * (x : ℝ) ^ (2 - 1)) x :=
-      ((hasDerivAt_id (x : ℝ)).const_mul 2).sub (hasDerivAt_pow 2 (x : ℝ))
-    exact (h.congr_deriv (by norm_num)).hasDerivWithinAt
-  exact HasDerivWithinAt.comp (x : ℝ) (deriv_ext f (ph x)) h1 fun y hy => phi_mem y hy
+/-- The composition operator, with its derivative. -/
+noncomputable def Kfun (f : C1) : C1 :=
+  ⟨(⟨fun x => f.1.1 (φ x) / 4, by fun_prop⟩,
+    ⟨fun x => f.1.2 (φ x) * (2 - 2 * (x : ℝ)) / 4, by fun_prop⟩), by
+    intro x
+    have h1 : HasDerivWithinAt (IccExtend (zero_le_one' ℝ) f.1.1) (f.1.2 (φ x)) (Icc 0 1)
+      ((fun y : ℝ => 2 * y - y ^ 2) x) := f.2 (φ x)
+    refine hd ((h1.comp (x : ℝ) (φ_deriv x) φ_maps).div_const 4) fun y => ?_
+    change f.1.1 (φ y) / 4 = IccExtend (zero_le_one' ℝ) f.1.1 ((φ y : Icc (0 : ℝ) 1) : ℝ) / 4
+    rw [ext_val]⟩
 
-/-- `K g (x) = g (2x - x²) / 4` on `C¹([0,1])` -/
-noncomputable def Klin : C1 →ₗ[ℝ] C1 where
-  toFun f := (⟨((1 / 4 : ℝ) • f.1.1.comp ph,
-    (⟨fun x => (1 / 4 : ℝ) * (2 - 2 * (x : ℝ)), by fun_prop⟩ : C(Icc (0 : ℝ) 1, ℝ)) *
-      f.1.2.comp ph), fun x => by
-    have h := (deriv_comp f x).const_mul (1 / 4 : ℝ)
-    have h2 : (1 / 4 : ℝ) * (f.1.2 (ph x) * (2 - 2 * (x : ℝ))) =
-        (1 / 4 : ℝ) * (2 - 2 * (x : ℝ)) * f.1.2 (ph x) := by ring
-    rw [h2] at h
-    refine h.congr_of_mem (fun y hy => ?_) x.2
-    rw [IccExtend_of_mem _ _ hy, IccExtend_of_mem _ _ (phi_mem y hy)]
-    rfl⟩ : C1Pairs)
-  map_add' f g := by
-    apply Subtype.ext
-    refine Prod.ext (ContinuousMap.ext fun x => ?_) (ContinuousMap.ext fun x => ?_)
-    · exact mul_add (1 / 4 : ℝ) (f.1.1 (ph x)) (g.1.1 (ph x))
-    · exact mul_add ((1 / 4 : ℝ) * (2 - 2 * (x : ℝ))) (f.1.2 (ph x)) (g.1.2 (ph x))
-  map_smul' r f := by
-    apply Subtype.ext
-    refine Prod.ext (ContinuousMap.ext fun x => ?_) (ContinuousMap.ext fun x => ?_)
-    · exact mul_left_comm (1 / 4 : ℝ) r (f.1.1 (ph x))
-    · exact mul_left_comm ((1 / 4 : ℝ) * (2 - 2 * (x : ℝ))) r (f.1.2 (ph x))
+lemma C1_ext {f g : C1} (h1 : ∀ x, f.1.1 x = g.1.1 x) (h2 : ∀ x, f.1.2 x = g.1.2 x) : f = g :=
+  Subtype.ext (Prod.ext (ContinuousMap.ext h1) (ContinuousMap.ext h2))
 
-lemma Klin_bound (f : C1) : ‖Klin f‖ ≤ 1 / 2 * ‖f‖ := by
-  have h1 : ∀ x, |f.1.1 x| ≤ ‖f‖ := fun x =>
-    (f.1.1.norm_coe_le_norm x).trans (norm_fst_le f.1)
-  have h2 : ∀ x, |f.1.2 x| ≤ ‖f‖ := fun x =>
-    (f.1.2.norm_coe_le_norm x).trans (norm_snd_le f.1)
-  have h0 : 0 ≤ ‖f‖ := norm_nonneg _
-  refine max_le ?_ ?_
-  · refine (ContinuousMap.norm_le _ (by positivity)).2 fun x => ?_
-    change |(1 / 4 : ℝ) * f.1.1 (ph x)| ≤ _
-    rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 4)]
-    have := h1 (ph x); linarith
-  · refine (ContinuousMap.norm_le _ (by positivity)).2 fun x => ?_
-    change |(1 / 4 : ℝ) * (2 - 2 * (x : ℝ)) * f.1.2 (ph x)| ≤ _
-    obtain ⟨hx0, hx1⟩ := x.2
-    rw [abs_mul, abs_of_nonneg (by linarith : 0 ≤ (1 / 4 : ℝ) * (2 - 2 * (x : ℝ)))]
-    have h3 := h2 (ph x)
-    exact mul_le_mul (by linarith) h3 (abs_nonneg _) (by norm_num)
+lemma C1_norm (f : C1) : ‖f‖ = max ‖f.1.1‖ ‖f.1.2‖ := rfl
 
-noncomputable def Kc : C1 →L[ℝ] C1 := Klin.mkContinuous (1 / 2) Klin_bound
+noncomputable def K0 : C1 →L[ℝ] C1 :=
+  LinearMap.mkContinuous
+    { toFun := Kfun
+      map_add' := fun f g => C1_ext
+        (fun x => show (f.1.1 (φ x) + g.1.1 (φ x)) / 4 = f.1.1 (φ x) / 4 + g.1.1 (φ x) / 4 by ring)
+        (fun x => show (f.1.2 (φ x) + g.1.2 (φ x)) * (2 - 2 * (x : ℝ)) / 4 =
+          f.1.2 (φ x) * (2 - 2 * (x : ℝ)) / 4 + g.1.2 (φ x) * (2 - 2 * (x : ℝ)) / 4 by ring)
+      map_smul' := fun r f => C1_ext
+        (fun x => show r * f.1.1 (φ x) / 4 = r * (f.1.1 (φ x) / 4) by ring)
+        (fun x => show r * f.1.2 (φ x) * (2 - 2 * (x : ℝ)) / 4 =
+          r * (f.1.2 (φ x) * (2 - 2 * (x : ℝ)) / 4) by ring) } (1 / 2) (by
+    intro f
+    change ‖Kfun f‖ ≤ 1 / 2 * ‖f‖
+    have a1 : ‖f.1.1‖ ≤ ‖f‖ := le_max_left _ _
+    have a2 : ‖f.1.2‖ ≤ ‖f‖ := le_max_right _ _
+    have a0 := norm_nonneg f
+    rw [C1_norm (Kfun f)]
+    refine max_le ?_ ?_
+    · rw [ContinuousMap.norm_le _ (by positivity)]
+      intro x
+      change ‖f.1.1 (φ x) / 4‖ ≤ _
+      have := (f.1.1.norm_coe_le_norm (φ x)).trans a1
+      rw [norm_div, Real.norm_of_nonneg (by norm_num : (0 : ℝ) ≤ 4)]
+      linarith
+    · rw [ContinuousMap.norm_le _ (by positivity)]
+      intro x
+      change ‖f.1.2 (φ x) * (2 - 2 * (x : ℝ)) / 4‖ ≤ _
+      have h3 := (f.1.2.norm_coe_le_norm (φ x)).trans a2
+      have h4 : ‖(2 - 2 * (x : ℝ))‖ ≤ 2 := by
+        have := x.2.1; have := x.2.2
+        rw [Real.norm_eq_abs, abs_le]; constructor <;> linarith
+      rw [norm_div, norm_mul, Real.norm_of_nonneg (by norm_num : (0 : ℝ) ≤ 4)]
+      have := mul_le_mul h3 h4 (norm_nonneg _) a0
+      linarith)
 
-lemma Kc_apply (f : C1) (x : Icc (0 : ℝ) 1) : Kc f x = 1 / 4 * f (ph x) := rfl
+lemma K0_apply (f : C1) (x : Icc (0 : ℝ) 1) : K0 f x = f (φ x) / 4 := rfl
+
+lemma K0_norm : ‖K0‖ ≤ 1 / 2 := LinearMap.mkContinuous_norm_le _ (by norm_num) _
 
 lemma spec_le {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (K : E →L[ℝ] E) :
     0 ≤ specRadius K ∧ specRadius K ≤ ‖K‖ := by
-  have hev : ∀ᶠ n : ℕ in atTop, ‖K ^ n‖ ^ (1 / (n : ℝ)) ≤ ‖K‖ := by
-    filter_upwards [eventually_ge_atTop 1] with n hn using root_bdd K n hn
-  have hnn : ∀ n : ℕ, 0 ≤ ‖K ^ n‖ ^ (1 / (n : ℝ)) := fun n =>
-    Real.rpow_nonneg (norm_nonneg _) _
+  have h0 : ∀ n : ℕ, 0 ≤ ‖K ^ n‖ ^ (1 / (n : ℝ)) := fun n => Real.rpow_nonneg (norm_nonneg _) _
+  have h1 : ∀ᶠ n : ℕ in atTop, ‖K ^ n‖ ^ (1 / (n : ℝ)) ≤ ‖K‖ := by
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    calc ‖K ^ n‖ ^ (1 / (n : ℝ)) ≤ (‖K‖ ^ n) ^ (1 / (n : ℝ)) :=
+          Real.rpow_le_rpow (norm_nonneg _) (norm_pow_le' K hn) (by positivity)
+      _ = ‖K‖ := by rw [one_div]; exact Real.pow_rpow_inv_natCast (norm_nonneg _) hn.ne'
   constructor
-  · exact le_limsup_of_frequently_le (Frequently.of_forall hnn) ⟨‖K‖, hev⟩
-  · exact limsup_le_of_le (IsCoboundedUnder.of_frequently_ge (a := 0)
-      (Frequently.of_forall hnn)) hev
+  · exact le_limsup_of_frequently_le (Frequently.of_forall h0) ⟨‖K‖, eventually_map.mpr h1⟩
+  · exact limsup_le_of_le (IsCoboundedUnder.of_frequently_ge (Frequently.of_forall h0)) h1
 
-lemma spec_le_of_bound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (K : E →L[ℝ] E)
-    {c : ℝ} (hc : 0 ≤ c) (h : ∀ f, ‖K f‖ ≤ c * ‖f‖) : 0 ≤ specRadius K ∧ specRadius K ≤ c :=
-  ⟨(spec_le K).1, (spec_le K).2.trans (K.opNorm_le_bound hc h)⟩
+lemma fe {c k y : ℝ} : FixedEq 2 c k y ↔ 0 ≤ k ∧ y = (c + √k) ^ 2 := by
+  unfold FixedEq
+  rw [← Real.sqrt_eq_rpow, Real.rpow_two]
+  exact ⟨fun h => ⟨h.1, h.2.2⟩, fun h => ⟨h.1, fun h0 => absurd h0 (by norm_num), h.2⟩⟩
 
-lemma Kc_spec : 0 ≤ specRadius (E := C1) Kc ∧ specRadius (E := C1) Kc ≤ 1 / 2 := by
-  have hc : (0 : ℝ) ≤ 1 / 2 := by norm_num
-  have h : ∀ f : C1, ‖Kc f‖ ≤ 1 / 2 * ‖f‖ := Klin_bound
-  exact spec_le_of_bound (E := C1) Kc hc h
+noncomputable def ξ0 : C1 :=
+  ⟨(⟨fun x => 1 + (x : ℝ), by fun_prop⟩, ⟨fun _ => 1, by fun_prop⟩), fun x =>
+    hd (F := fun y => 1 + y) ((hasDerivAt_id (x : ℝ)).const_add 1).hasDerivWithinAt fun _ => rfl⟩
 
-lemma half_sqrt {y : ℝ} (_hy : 0 ≤ y) :
-    (1 / 4 * y) ^ (1 / (2 : ℝ)) = 1 / 2 * √y := by
-  rw [← Real.sqrt_eq_rpow, Real.sqrt_mul (by norm_num),
-    show (1 / 4 : ℝ) = (1 / 2) ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
+noncomputable def const0 (c : ℝ) : C1 :=
+  ⟨(⟨fun _ => c, by fun_prop⟩, ⟨fun _ => 0, by fun_prop⟩), fun x =>
+    hd (F := fun _ => c) (hasDerivWithinAt_const _ _ _) fun _ => rfl⟩
 
-/-- the main computation: there is no `C¹` fixed point for `ξ(x) = 1 + x` -/
-lemma no_fix (g : C1) (hg : IsFixedC1 Kc 2 (fun x => 1 + (x : ℝ)) g) : False := by
-  have hk : ∀ x, 0 ≤ g (ph x) := fun x => by
-    have := (hg x).1; rw [Kc_apply] at this; linarith
-  have hval : ∀ x : Icc (0 : ℝ) 1, g x = (1 + (x : ℝ) + 1 / 2 * √(g (ph x))) ^ 2 := by
+lemma image (u v : C1) (hu : ∀ x, 0 < u x) : ∃ h : C1, ∀ x, h x = (v x + √(u x)) ^ 2 := by
+  have hs : ∀ x, √(u.1.1 x) ≠ 0 := fun x => (Real.sqrt_pos.mpr (hu x)).ne'
+  refine ⟨⟨(⟨fun x => (v.1.1 x + √(u.1.1 x)) ^ 2, by fun_prop⟩,
+    ⟨fun x => 2 * (v.1.1 x + √(u.1.1 x)) * (v.1.2 x + u.1.2 x / (2 * √(u.1.1 x))), ?_⟩), ?_⟩,
+    fun _ => rfl⟩
+  · have hd2 : Continuous fun x => u.1.2 x / (2 * √(u.1.1 x)) :=
+      u.1.2.continuous.div (by fun_prop) fun x => mul_ne_zero two_ne_zero (hs x)
+    have : Continuous fun x => v.1.1 x + √(u.1.1 x) := by fun_prop
+    exact (this.const_mul 2).mul (v.1.2.continuous.add hd2)
+  · intro x
+    have h1 := (u.2 x).sqrt (by rw [ext_val]; exact (hu x).ne')
+    have h2 := ((v.2 x).add h1).pow 2
+    refine hd (h2.congr_deriv ?_) fun y => ?_
+    · simp only [Pi.add_apply, ext_val]
+      change _ = 2 * (v.1.1 x + √(u.1.1 x)) * (v.1.2 x + u.1.2 x / (2 * √(u.1.1 x)))
+      norm_num
+    · simp only [Pi.pow_apply, Pi.add_apply, ext_val]
+      rfl
+
+lemma nofix : ¬ ∃ g, IsFixedC1 K0 2 ξ0 g := by
+  rintro ⟨g, hg⟩
+  have h1 : ∀ x : Icc (0 : ℝ) 1, 0 ≤ g (φ x) / 4 ∧ g x = (1 + (x : ℝ) + √(g (φ x) / 4)) ^ 2 :=
+    fun x => fe.mp (hg x)
+  have hpos : ∀ x : Icc (0 : ℝ) 1, 0 < g x := by
     intro x
-    have h := (hg x).2.2
-    rw [Kc_apply, half_sqrt (hk x), Real.rpow_two] at h
-    exact h
-  have hroot : ∀ x : Icc (0 : ℝ) 1, √(g x) = 1 + (x : ℝ) + 1 / 2 * √(g (ph x)) := by
+    rw [(h1 x).2]
+    have := x.2.1
+    have := Real.sqrt_nonneg (g (φ x) / 4)
+    positivity
+  have hsq : ∀ x : Icc (0 : ℝ) 1, √(g x) = 1 + (x : ℝ) + √(g (φ x)) / 2 := by
     intro x
-    have h0 := x.2.1
-    conv_lhs => rw [hval x]
+    have h4 : √(g (φ x) / 4) = √(g (φ x)) / 2 := by
+      rw [Real.sqrt_div' _ (by norm_num), show (4 : ℝ) = 2 ^ 2 by norm_num,
+        Real.sqrt_sq (by norm_num)]
+    have := x.2.1
+    have := Real.sqrt_nonneg (g (φ x))
+    conv_lhs => rw [(h1 x).2, h4]
     exact Real.sqrt_sq (by positivity)
-  have hz : (0 : ℝ) ∈ Icc (0 : ℝ) 1 := ⟨le_rfl, zero_le_one⟩
-  let z : Icc (0 : ℝ) 1 := ⟨0, hz⟩
-  have hphz : ph z = z := Subtype.ext (by change 2 * (0 : ℝ) - 0 ^ 2 = 0; norm_num)
-  have hgz : g z ≠ 0 := by
-    have h1 := hroot z
-    intro h
-    rw [hphz, h, Real.sqrt_zero] at h1
-    change (0 : ℝ) = 1 + 0 + 1 / 2 * 0 at h1
-    norm_num at h1
+  let z : Icc (0 : ℝ) 1 := ⟨0, by simp⟩
   let G : ℝ → ℝ := IccExtend (zero_le_one' ℝ) g.1.1
-  let d : ℝ := g.1.2 z / (2 * √(g z))
-  have hG0 : G 0 = g z := ext_val g z
-  have d1 : HasDerivWithinAt (fun y => √(G y)) d (Icc 0 1) 0 := by
-    have := (deriv_ext g z).sqrt (by rw [ext_val]; exact hgz)
-    rw [ext_val] at this
-    exact this
-  have d2 : HasDerivWithinAt (fun y => √(G (2 * y - y ^ 2))) (d * 2) (Icc 0 1) 0 := by
-    have h := (deriv_comp g z).sqrt (by
-      change G (2 * 0 - 0 ^ 2) ≠ 0
-      rw [show (2 * 0 - 0 ^ 2 : ℝ) = 0 by norm_num, hG0]; exact hgz)
-    have e1 : G (2 * ((z : Icc (0 : ℝ) 1) : ℝ) - (z : ℝ) ^ 2) = g z := by
-      change G (2 * 0 - 0 ^ 2) = _
-      rw [show (2 * 0 - 0 ^ 2 : ℝ) = 0 by norm_num, hG0]
-    change HasDerivWithinAt _ (g.1.2 (ph z) * (2 - 2 * (0 : ℝ)) / (2 * √(G (2 * z - z ^ 2)))) _ _ at h
-    rw [e1, hphz] at h
-    have e2 : g.1.2 z * (2 - 2 * (0 : ℝ)) / (2 * √(g z)) = d * 2 := by
-      change _ = g.1.2 z / (2 * √(g z)) * 2; ring
-    rw [e2] at h
-    exact h
-  have d3 : HasDerivWithinAt (fun y => 1 + y + 1 / 2 * √(G (2 * y - y ^ 2)))
-      (1 + 1 / 2 * (d * 2)) (Icc 0 1) 0 :=
-    ((hasDerivWithinAt_id (0 : ℝ) (Icc 0 1)).const_add 1).add (d2.const_mul (1 / 2))
-  have d4 : HasDerivWithinAt (fun y => √(G y)) (1 + 1 / 2 * (d * 2)) (Icc 0 1) 0 := by
-    refine d3.congr_of_mem (fun y hy => ?_) hz
-    have h := hroot ⟨y, hy⟩
-    have e1 : G y = g ⟨y, hy⟩ := IccExtend_of_mem _ _ hy
-    have e2 : G (2 * y - y ^ 2) = g (ph ⟨y, hy⟩) := IccExtend_of_mem _ _ (phi_mem y hy)
-    rw [e1, e2]; exact h
-  have hu := (uniqueDiffOn_Icc (zero_lt_one' ℝ) 0 hz).eq_deriv _ d1 d4
+  have hG : ∀ x : Icc (0 : ℝ) 1, G x = g x := fun x => ext_val _ x
+  obtain ⟨D, hD⟩ : ∃ D, HasDerivWithinAt (fun y => √(G y)) D (Icc 0 1) 0 := by
+    have h5 : HasDerivWithinAt G (g.1.2 z) (Icc 0 1) 0 := g.2 z
+    exact ⟨_, h5.sqrt (by have := hG z; change G 0 = g z at this; rw [this]; exact (hpos z).ne')⟩
+  have hφ0 : (fun y : ℝ => 2 * y - y ^ 2) 0 = 0 := by norm_num
+  have hD' : HasDerivWithinAt (fun y => √(G y)) D (Icc 0 1) ((fun y : ℝ => 2 * y - y ^ 2) 0) := by
+    rw [hφ0]; exact hD
+  have h6 := ((hasDerivAt_id (0 : ℝ)).const_add 1).hasDerivWithinAt (s := Icc 0 1) |>.add
+    ((hD'.comp (0 : ℝ) (φ_deriv 0) φ_maps).div_const 2)
+  have h7 : HasDerivWithinAt (fun y => √(G y)) (1 + D * (2 - 2 * 0) / 2) (Icc 0 1) 0 := by
+    have key : ∀ y ∈ Icc (0 : ℝ) 1, √(G y) = 1 + y + √(G (2 * y - y ^ 2)) / 2 := by
+      intro y hy
+      have a1 := hsq ⟨y, hy⟩
+      rw [← hG, ← hG] at a1
+      exact a1
+    exact h6.congr (fun y hy => key y hy) (key 0 (by simp))
+  have h8 := (uniqueDiffOn_Icc (zero_lt_one' ℝ) 0 (by simp)).eq_deriv _ hD h7
   linarith
 
-/-- `A` maps positive `C¹` functions to positive `C¹` functions -/
-lemma self_map (g : C1) (hg : ∀ x, 0 < g x) :
-    ∃ h : C1, (∀ x, 0 < h x) ∧ ∀ x : Icc (0 : ℝ) 1, FixedEq 2 (1 + (x : ℝ)) (Kc g x) (h x) := by
-  let G : ℝ → ℝ := IccExtend (zero_le_one' ℝ) g.1.1
-  let G' : ℝ → ℝ := IccExtend (zero_le_one' ℝ) g.1.2
-  have hGpos : ∀ y, 0 < G y := fun y => hg _
-  have hGc : Continuous G := g.1.1.continuous.Icc_extend'
-  have hG'c : Continuous G' := g.1.2.continuous.Icc_extend'
-  let F : ℝ → ℝ := fun y => (1 + y + 1 / 2 * √(G (2 * y - y ^ 2))) ^ 2
-  let F' : ℝ → ℝ := fun y => 2 * (1 + y + 1 / 2 * √(G (2 * y - y ^ 2))) *
-    (1 + 1 / 2 * (G' (2 * y - y ^ 2) * (2 - 2 * y) / (2 * √(G (2 * y - y ^ 2)))))
-  have hF'c : Continuous F' := by
-    have h1 : Continuous fun y : ℝ => √(G (2 * y - y ^ 2)) :=
-      Real.continuous_sqrt.comp (hGc.comp (by fun_prop))
-    have h2 : Continuous fun y : ℝ => G' (2 * y - y ^ 2) := hG'c.comp (by fun_prop)
-    have h3 : ∀ y : ℝ, 2 * √(G (2 * y - y ^ 2)) ≠ 0 := fun y =>
-      (mul_pos two_pos (Real.sqrt_pos.2 (hGpos _))).ne'
-    have h4 : Continuous fun y : ℝ =>
-        G' (2 * y - y ^ 2) * (2 - 2 * y) / (2 * √(G (2 * y - y ^ 2))) :=
-      (h2.mul (by fun_prop)).div (h1.const_mul 2) h3
-    exact ((((continuous_const.add continuous_id).add (h1.const_mul _))).const_mul 2).mul
-      (continuous_const.add (h4.const_mul _))
-  obtain ⟨h, hh, -⟩ := mkC1 F F' hF'c.continuousOn (by
-    intro x hx
-    have a := (deriv_comp g ⟨x, hx⟩).sqrt (hGpos _).ne'
-    have e : g.1.2 (ph ⟨x, hx⟩) = G' (2 * x - x ^ 2) := (IccExtend_of_mem _ _ (phi_mem x hx)).symm
-    rw [e] at a
-    have b := (((hasDerivWithinAt_id x (Icc 0 1)).const_add 1).add (a.const_mul (1 / 2))).pow 2
-    have c : F' x = ((2 : ℕ) : ℝ) * (1 + x + 1 / 2 * √(G (2 * x - x ^ 2))) ^ (2 - 1) *
-        (1 + 1 / 2 * (G' (2 * x - x ^ 2) * (2 - 2 * x) / (2 * √(G (2 * x - x ^ 2))))) := by
-      simp only [F']; norm_num
-    rw [c]
-    exact b)
-  have hFg : ∀ x : Icc (0 : ℝ) 1, h x = (1 + (x : ℝ) + 1 / 2 * √(g (ph x))) ^ 2 := by
-    intro x
-    have e : G (2 * (x : ℝ) - (x : ℝ) ^ 2) = g (ph x) := IccExtend_of_mem _ _ (phi_mem x x.2)
-    rw [hh, ← e]
-  refine ⟨h, fun x => ?_, fun x => ⟨?_, fun h => absurd h (by norm_num), ?_⟩⟩
-  · have := x.2.1
-    rw [hFg]; positivity
-  · rw [Kc_apply]; have := hg (ph x); positivity
-  · rw [Kc_apply, half_sqrt (hg _).le, Real.rpow_two, hFg]
-
-lemma const_fix {C : ℝ} (hC : 0 < C) : ∃ g : C1, IsFixedC1 Kc 2 (fun _ => C) g := by
-  obtain ⟨g, hg, -⟩ := mkC1 (fun _ => (2 * C) ^ 2) (fun _ => 0) continuousOn_const
-    fun x _ => hasDerivWithinAt_const _ _ _
-  refine ⟨g, fun x => ⟨?_, fun h => absurd h (by norm_num), ?_⟩⟩
-  · rw [Kc_apply, hg]; positivity
-  · rw [Kc_apply, hg, hg, half_sqrt (by positivity), Real.sqrt_sq (by positivity), Real.rpow_two]
+lemma part2 : ∃ (K : C1 →L[ℝ] C1) (θ : ℝ) (ξ : C1),
+        (∀ f : C1, (∀ x, 0 ≤ f x) → ∀ x, 0 ≤ K f x) ∧
+        0 < θ ∧ specRadius K ^ (1 / θ) < 1 ∧
+        (∀ x, 0 < ξ x) ∧
+        (∀ g : C1, (∀ x, 0 < g x) →
+          ∃ h : C1, (∀ x, 0 < h x) ∧ ∀ x, FixedEq θ (ξ x) (K g x) (h x)) ∧
+        (∀ C : ℝ, 0 < C → ∃ g, IsFixedC1 K θ (fun _ => C) g) ∧
+        ¬ ∃ g, IsFixedC1 K θ ξ g := by
+  have hξ : ∀ x, 0 < ξ0 x := fun x => by
+    change 0 < 1 + (x : ℝ)
+    have := x.2.1; linarith
+  refine ⟨K0, 2, ξ0, fun f hf x => ?_, two_pos, ?_, hξ, fun g hg => ?_, fun C hC => ?_, nofix⟩
+  · rw [K0_apply]; exact div_nonneg (hf _) (by norm_num)
+  · have h := spec_le K0
+    exact Real.rpow_lt_one h.1 (by linarith [h.2, K0_norm]) (by norm_num)
+  · have hp : ∀ x, 0 < K0 g x := fun x => by rw [K0_apply]; exact div_pos (hg _) (by norm_num)
+    obtain ⟨h, hh⟩ := image (K0 g) ξ0 hp
+    refine ⟨h, fun x => ?_, fun x => fe.mpr ⟨(hp x).le, hh x⟩⟩
+    rw [hh]
+    have := hξ x
+    have := Real.sqrt_nonneg (K0 g x)
+    positivity
+  · refine ⟨const0 (4 * C ^ 2), fun x => fe.mpr ?_⟩
+    have h1 : K0 (const0 (4 * C ^ 2)) x = C ^ 2 := by
+      rw [K0_apply]; change 4 * C ^ 2 / 4 = C ^ 2; ring
+    rw [h1, Real.sqrt_sq hC.le]
+    refine ⟨by positivity, ?_⟩
+    change 4 * C ^ 2 = _
     ring
+end C1part
+end FixPt
 
-end OMA_mo_326864_c2_aux
-
-open OMA_mo_326864_c2_aux OMA.S_mo_326864_c2 in
-theorem OMA.solution : type_of% @OMA.S_mo_326864_c2.main := by
-  refine ⟨?_, ?_⟩
-  · intro X _ _ _ _ μ _ K hK ξ hξm hS
-    obtain ⟨c, M, hc, hcM, hb⟩ := bounds ξ hS
-    have hM : 0 < M := hc.trans_le hcM
-    have hξ : ∀ x, 0 < ξ x := fun x => hc.trans_le (hb x).1
-    refine ⟨?_, ?_, ?_⟩
-    · intro θ hθ C C' hC hCC h₀ _
-      refine transfer K hK hθ (fun _ => C) ξ hξm (fun _ => hC) hξ (s := 1) (t := max 1 (C' / C))
-        one_pos (lt_max_of_lt_left one_pos) (fun x => ?_) (fun x => ?_) (le_max_left _ _) h₀
-      · rw [one_mul]; exact (hCC x).1
-      · calc ξ x ≤ C' := (hCC x).2
-          _ = C' / C * C := (div_mul_cancel₀ _ hC.ne').symm
-          _ ≤ max 1 (C' / C) * C := mul_le_mul_of_nonneg_right (le_max_right _ _) hC.le
-    · intro θ hθ C hC
-      constructor
-      · refine transfer K hK hθ (fun _ => C) ξ hξm (fun _ => hC) hξ (s := c / C) (t := M / C)
-          (div_pos hc hC) (div_pos hM hC) (fun x => ?_) (fun x => ?_)
-          (div_le_div_of_nonneg_right hcM hC.le)
-        · rw [div_mul_cancel₀ _ hC.ne']; exact (hb x).1
-        · rw [div_mul_cancel₀ _ hC.ne']; exact (hb x).2
-      · refine transfer K hK hθ ξ (fun _ => C) measurable_const hξ (fun _ => hC)
-          (s := C / M) (t := C / c) (div_pos hC hM) (div_pos hC hc) (fun x => ?_) (fun x => ?_)
-          (div_le_div_of_nonneg_left hC.le hc hcM)
-        · rw [div_mul_eq_mul_div, div_le_iff₀ hM]
-          exact mul_le_mul_of_nonneg_left (hb x).2 hC.le
-        · rw [div_mul_eq_mul_div, le_div_iff₀ hc]
-          exact mul_le_mul_of_nonneg_left (hb x).1 hC.le
-    · intro θ hθ hr
-      have hr1 : specRadius K < 1 := by
-        by_contra h
-        exact absurd hr (not_lt.2 (Real.one_le_rpow (not_lt.1 h) (one_div_pos.2 hθ).le))
-      exact spectral K hK hθ hr1 ξ hξm hξ fun x => (hb x).2
-  · obtain ⟨ξ, hξ, -⟩ := mkC1 (fun x => 1 + x) (fun _ => 1) continuousOn_const
-      fun x _ => (hasDerivWithinAt_id x _).const_add 1
-    refine ⟨Kc, 2, ξ, ?_, two_pos, ?_, ?_, ?_, fun C hC => const_fix hC, ?_⟩
-    · intro f hf x
-      rw [Kc_apply]
-      exact mul_nonneg (by norm_num) (hf _)
-    · obtain ⟨h0, h1⟩ := Kc_spec
-      exact Real.rpow_lt_one h0 (by linarith) (by norm_num)
-    · intro x
-      rw [hξ]
-      have := x.2.1
-      positivity
-    · intro g hg
-      obtain ⟨h, h1, h2⟩ := self_map g hg
-      refine ⟨h, h1, fun x => ?_⟩
-      rw [hξ]; exact h2 x
-    · rintro ⟨g, hg⟩
-      refine no_fix g fun x => ?_
-      have := hg x
-      rw [hξ] at this; exact this
+theorem OMA.solution : type_of% @OMA.S_mo_326864_c2.main :=
+  ⟨FixPt.part1, FixPt.part2⟩

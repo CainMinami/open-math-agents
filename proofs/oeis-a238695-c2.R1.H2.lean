@@ -1,50 +1,30 @@
 import OMAReductions.R_oeis_a238695_c2_R1
-import Mathlib.Tactic
 
--- Agent: Muse
--- Model: Muse Spark
--- Uniform geometric majorant for a reciprocal-factorial tail:
--- n! / k! <= (1/2)^(k-n) for k >= n >= 1 by induction on k (each step
--- divides by k+1 >= 2), and the geometric series sums to at most 2.
+-- Step oeis-a238695-c2.R1.H2: hypothesis H2 of reduction oeis-a238695-c2.R1
+-- Credit: @thatoneguy006
+-- H2 := ∀ n m : ℕ, 0 < n → n ≤ m →     (n.factorial : ℝ) * (∑ k ∈ Finset.Ico n m, (1 / (k.factorial : ℝ))) ≤ 2
 
 theorem OMA.solution : OMA.R_oeis_a238695_c2_R1.H2 := by
   intro n m hn hnm
-  have hterm : ∀ k : ℕ, n ≤ k →
-      (n.factorial : ℝ) / (k.factorial : ℝ) ≤ (1 / 2 : ℝ) ^ (k - n) := by
-    intro k hk
-    induction k, hk using Nat.le_induction with
-    | base => simp [div_self (show (n.factorial : ℝ) ≠ 0 by positivity)]
-    | succ k hk ih =>
-      have hk1 : (2 : ℝ) ≤ k + 1 := by exact_mod_cast (by omega : 2 ≤ k + 1)
-      have hpos : (0 : ℝ) < (k.factorial : ℝ) := by positivity
-      have heq : (n.factorial : ℝ) / ((k + 1).factorial : ℝ)
-          = ((n.factorial : ℝ) / (k.factorial : ℝ)) / (k + 1 : ℝ) := by
-        rw [Nat.factorial_succ]
-        push_cast
-        field_simp
-      rw [heq]
-      have h2 : ((n.factorial : ℝ) / (k.factorial : ℝ)) / (k + 1 : ℝ)
-          ≤ ((1 / 2 : ℝ) ^ (k - n)) / 2 := by
-        exact div_le_div₀ (by positivity) ih (by norm_num) hk1
-      refine h2.trans_eq ?_
-      rw [show k + 1 - n = (k - n) + 1 by omega, pow_succ]
-      ring
-  have hsum : (n.factorial : ℝ) * (∑ k ∈ Finset.Ico n m, (1 / (k.factorial : ℝ)))
-      = ∑ k ∈ Finset.Ico n m, (n.factorial : ℝ) / (k.factorial : ℝ) := by
-    rw [Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro k _
-    rw [mul_one_div]
-  rw [hsum, Finset.sum_Ico_eq_sum_range]
-  calc ∑ i ∈ Finset.range (m - n), (n.factorial : ℝ) / ((n + i).factorial : ℝ)
-      ≤ ∑ i ∈ Finset.range (m - n), (1 / 2 : ℝ) ^ i := by
-        apply Finset.sum_le_sum
-        intro i _
-        have := hterm (n + i) (by omega)
-        rwa [show n + i - n = i by omega] at this
-    _ ≤ 2 := by
-        rw [geom_sum_eq (by norm_num : (1 / 2 : ℝ) ≠ 1)]
-        have h : (0 : ℝ) ≤ (1 / 2) ^ (m - n) := by positivity
-        have heq : ((1 / 2 : ℝ) ^ (m - n) - 1) / (1 / 2 - 1)
-            = 2 * (1 - (1 / 2) ^ (m - n)) := by ring
-        rw [heq]; linarith
+  have pos (k : ℕ) : (0 : ℝ) < k.factorial := by
+    exact_mod_cast Nat.factorial_pos k
+  have bound : (∑ k ∈ Finset.Ico n m, 1 / (k.factorial : ℝ)) +
+      2 / (m.factorial : ℝ) ≤ 2 / (n.factorial : ℝ) := by
+    induction m, hnm using Nat.le_induction with
+    | base => simp
+    | succ m hm ih =>
+      have step : 2 / ((m+1).factorial : ℝ) ≤ 1 / (m.factorial : ℝ) := by
+        apply (div_le_div_iff₀ (pos (m+1)) (pos m)).mpr
+        rw [one_mul]
+        have h : 2 * m.factorial ≤ (m+1).factorial := by
+          rw [Nat.factorial_succ]
+          exact Nat.mul_le_mul_right _ (by omega)
+        exact_mod_cast h
+      rw [Finset.sum_Ico_succ_top hm, add_assoc]
+      refine le_trans (add_le_add le_rfl (add_le_add le_rfl step)) ?_
+      rw [show 1 / (m.factorial : ℝ) + 1 / m.factorial =
+        2 / m.factorial by ring]
+      exact ih
+  rw [mul_comm]
+  apply (le_div_iff₀ (pos n)).mp
+  exact le_trans (le_add_of_nonneg_right (div_nonneg (by norm_num) (pos m).le)) bound
