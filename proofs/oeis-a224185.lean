@@ -75,19 +75,19 @@ lemma cnt_succ (k : ℕ) (y : σ) :
       unfold cnt
       apply card_nbij' (fun f => Fin.init f) (fun g => Fin.snoc g y)
       · intro f hf
-        simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq] at hf ⊢
+        simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hf ⊢
         obtain ⟨hg, hl⟩ := hf
         rw [gd_succ] at hg
         refine ⟨hg.1, ?_⟩
         have := hg.2.2; rw [hl] at this; simpa [Fin.init] using this
       · intro g hg
-        simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq] at hg ⊢
+        simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hg ⊢
         refine ⟨?_, by simp⟩
         rw [gd_succ]
         refine ⟨by simpa using hg.1, by simpa using hy, ?_⟩
         simpa using hg.2
       · intro f hf
-        simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq] at hf
+        simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hf
         rw [← hf.2]; exact Fin.snoc_init_self f
       · intro g _; exact Fin.init_snoc _ _
     rw [e, card_eq_sum_card_fiberwise
@@ -331,14 +331,10 @@ lemma gfC : mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 7
     coeff_X_pow, coeff_one]
   rcases (show n ≤ 7 ∨ 8 ≤ n by omega) with h | h
   · interval_cases n <;> simp [av1, av2, av3, av4, av5, av6, av7] <;> norm_num
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
-    have hq : (a (m + 8) : ℚ) = 7 * a (m + 7) - 21 * a (m + 6) + 35 * a (m + 5) - 35 * a (m + 4) + 21 * a (m + 3) - 7 * a (m + 2) + a (m + 1) := by
-      have := recur (m + 8) (by omega)
-      rw [show m + 8 - 1 = m + 7 by omega, show m + 8 - 2 = m + 6 by omega, show m + 8 - 3 = m + 5 by omega, show m + 8 - 4 = m + 4 by omega, show m + 8 - 5 = m + 3 by omega, show m + 8 - 6 = m + 2 by omega, show m + 8 - 7 = m + 1 by omega] at this
-      exact_mod_cast this
-    simp [show m + 8 - 1 = m + 7 by omega, show m + 8 - 2 = m + 6 by omega, show m + 8 - 3 = m + 5 by omega, show m + 8 - 4 = m + 4 by omega, show m + 8 - 5 = m + 3 by omega, show m + 8 - 6 = m + 2 by omega, show m + 8 - 7 = m + 1 by omega,
-      show m + 8 ≠ 1 by omega, show m + 8 ≠ 2 by omega, show m + 8 ≠ 3 by omega, show m + 8 ≠ 4 by omega, show m + 8 ≠ 5 by omega, show m + 8 ≠ 6 by omega, show m + 8 ≠ 7 by omega]
-    rw [hq]; ring
+  · have hr := recur n (by omega)
+    qify at hr
+    simp (disch := omega) only [if_pos, if_neg]
+    linarith
 
 def pc (n : ℕ) : ℚ := (23 / 360) * (n : ℚ) ^ 6 + (27 / 40) * (n : ℚ) ^ 5 + (205 / 72) * (n : ℚ) ^ 4 + (49 / 8) * (n : ℚ) ^ 3 + (319 / 45) * (n : ℚ) ^ 2 + (21 / 5) * (n : ℚ) + 1
 
@@ -351,10 +347,10 @@ lemma closed : ∀ n : ℕ, 1 ≤ n → (a n : ℚ) = pc n := by
     · interval_cases n <;> norm_num [pc, av1, av2, av3, av4, av5, av6, av7]
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
       have hr := recur (m + 8) (by omega)
-      rw [show m + 8 - 1 = m + 7 by omega, show m + 8 - 2 = m + 6 by omega, show m + 8 - 3 = m + 5 by omega, show m + 8 - 4 = m + 4 by omega, show m + 8 - 5 = m + 3 by omega, show m + 8 - 6 = m + 2 by omega, show m + 8 - 7 = m + 1 by omega] at hr
-      have hq : (a (m + 8) : ℚ) = 7 * a (m + 7) - 21 * a (m + 6) + 35 * a (m + 5) - 35 * a (m + 4) + 21 * a (m + 3) - 7 * a (m + 2) + a (m + 1) := by exact_mod_cast hr
-      rw [hq, ih (m + 7) (by omega) (by omega), ih (m + 6) (by omega) (by omega), ih (m + 5) (by omega) (by omega), ih (m + 4) (by omega) (by omega), ih (m + 3) (by omega) (by omega), ih (m + 2) (by omega) (by omega), ih (m + 1) (by omega) (by omega)]
-      simp only [pc]; push_cast; ring
+      qify at hr
+      rw [hr]
+      simp (disch := omega) only [ih, pc, Nat.cast_sub, Nat.cast_add, Nat.cast_ofNat, Nat.cast_one]
+      ring
 
 end OMA.P_oeis_a224185
 open OMA.P_oeis_a224185
@@ -367,3 +363,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a224185.main := by
   · unfold G
     rw [eq_mul_inv_iff_mul_eq (by simp), gfC]
     simp only [map_ofNat]; ring
+
