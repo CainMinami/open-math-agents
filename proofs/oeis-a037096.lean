@@ -130,60 +130,52 @@ private lemma geom_eq_pow (m : ℕ) :
   have hpos : 1 ≤ 2 ^ m := Nat.one_le_two_pow
   rw [← pow_succ', show 2 ^ m - 1 + 1 = 2 ^ m by omega, add_pow_two_pow, one_pow]
 
-private lemma column_full_eq (n : ℕ) (hn : 3 ≤ n) :
-    column n (2 ^ n) = (X + 1) ^ (2 ^ (n - 1)) * column n (2 ^ (n - 1)) := by
-  set L := 2 ^ (n - 1)
-  have h2L : 2 ^ n = L + L := by
-    rw [show n = (n - 1) + 1 by omega, pow_succ']; omega
+private lemma column_split_pow (n m : ℕ) (e : ZMod 2)
+    (h : ∀ k ∈ Finset.range (2 ^ m), digit n (k + 2 ^ m) = digit n k + e) :
+    column n (2 ^ (m + 1)) = (X + 1 : R) ^ (2 ^ m) * column n (2 ^ m) +
+      X ^ (2 ^ m) * ∑ k ∈ Finset.range (2 ^ m), C e * X ^ k := by
+  have h2 : 2 ^ (m + 1) = 2 ^ m + 2 ^ m := by rw [pow_succ']; omega
+  rw [h2]
   unfold column
-  rw [h2L, Finset.sum_range_add]
+  rw [Finset.sum_range_add]
   have hshift :
-      ∑ k ∈ Finset.range L, C (digit n (L + k)) * X ^ (L + k) =
-        X ^ L * ∑ k ∈ Finset.range L, C (digit n k) * X ^ k := by
-    rw [Finset.mul_sum]
+      ∑ k ∈ Finset.range (2 ^ m), C (digit n (2 ^ m + k)) * X ^ (2 ^ m + k) =
+        X ^ (2 ^ m) * ((∑ k ∈ Finset.range (2 ^ m), C (digit n k) * X ^ k) +
+          ∑ k ∈ Finset.range (2 ^ m), C e * X ^ k) := by
+    rw [← Finset.sum_add_distrib, Finset.mul_sum]
     apply Finset.sum_congr rfl
-    intro k _
-    rw [add_comm L k, digit_add_period n k hn, pow_add]
+    intro k hk
+    rw [add_comm (2 ^ m) k, h k hk, map_add, pow_add]
     ring
   rw [hshift]
-  have hpow : (X + 1 : R) ^ L = X ^ L + 1 := by
-    simpa [L] using add_pow_two_pow X 1 (n - 1)
+  have hpow : (X + 1 : R) ^ (2 ^ m) = X ^ (2 ^ m) + 1 := by
+    simpa using add_pow_two_pow X 1 m
   rw [hpow]
   ring
 
+private lemma column_full_eq (n : ℕ) (hn : 3 ≤ n) :
+    column n (2 ^ n) = (X + 1) ^ (2 ^ (n - 1)) * column n (2 ^ (n - 1)) := by
+  have h := column_split_pow n (n - 1) 0 (by
+    intro k _
+    rw [digit_add_period n k hn, add_zero])
+  rw [show n - 1 + 1 = n by omega] at h
+  simpa using h
+
 private lemma dvd_column_half (n : ℕ) (hn : 3 ≤ n) :
     (X + 1 : R) ^ (2 ^ (n - 2) - 1) ∣ column n (2 ^ (n - 1)) := by
-  set L := 2 ^ (n - 2)
-  have h2L : 2 ^ (n - 1) = L + L := by
-    rw [show n - 1 = (n - 2) + 1 by omega, pow_succ']; omega
-  unfold column
-  rw [h2L, Finset.sum_range_add]
-  have hshift :
-      ∑ k ∈ Finset.range L, C (digit n (L + k)) * X ^ (L + k) =
-        X ^ L * (∑ k ∈ Finset.range L, C (digit n k) * X ^ k) +
-          X ^ L * (∑ k ∈ Finset.range L, X ^ k) := by
-    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-    apply Finset.sum_congr rfl
+  have h := column_split_pow n (n - 2) 1 (by
     intro k _
-    rw [add_comm L k, digit_add_half n k hn, map_add, map_one, pow_add]
-    ring
-  rw [hshift, geom_eq_pow (n - 2)]
-  have hpow : (X + 1 : R) ^ L = X ^ L + 1 := by
-    simpa [L] using add_pow_two_pow X 1 (n - 2)
-  have hpos : 1 ≤ L := Nat.one_le_two_pow
-  have hsplit : (X + 1 : R) ^ L = (X + 1) ^ (L - 1) * (X + 1) := by
-    rw [← pow_succ, show L - 1 + 1 = L by omega]
-  refine ⟨(X + 1) * (∑ k ∈ Finset.range L, C (digit n k) * X ^ k) + X ^ L, ?_⟩
-  calc
-    (∑ k ∈ Finset.range L, C (digit n k) * X ^ k) +
-        (X ^ L * (∑ k ∈ Finset.range L, C (digit n k) * X ^ k) +
-          X ^ L * (X + 1) ^ (L - 1))
-        = (X ^ L + 1) * (∑ k ∈ Finset.range L, C (digit n k) * X ^ k) +
-            X ^ L * (X + 1) ^ (L - 1) := by ring
-    _ = (X + 1) ^ L * (∑ k ∈ Finset.range L, C (digit n k) * X ^ k) +
-            X ^ L * (X + 1) ^ (L - 1) := by rw [← hpow]
-    _ = (X + 1) ^ (L - 1) * ((X + 1) * (∑ k ∈ Finset.range L, C (digit n k) * X ^ k) + X ^ L) := by
-        rw [hsplit]; ring
+    rw [digit_add_half n k hn])
+  rw [show n - 2 + 1 = n - 1 by omega] at h
+  simp only [map_one, one_mul] at h
+  rw [geom_eq_pow (n - 2)] at h
+  have hpos : 1 ≤ 2 ^ (n - 2) := Nat.one_le_two_pow
+  have hsplit : (X + 1 : R) ^ (2 ^ (n - 2)) =
+      (X + 1) ^ (2 ^ (n - 2) - 1) * (X + 1) := by
+    rw [← pow_succ, show 2 ^ (n - 2) - 1 + 1 = 2 ^ (n - 2) by omega]
+  refine ⟨(X + 1) * column n (2 ^ (n - 2)) + X ^ (2 ^ (n - 2)), ?_⟩
+  rw [h, hsplit]
+  ring
 
 private lemma solution_aux : ∀ n : ℕ, 3 ≤ n →
     (X + 1) ^ (3 * 2 ^ (n - 2) - 1) ∣ column n (2 ^ n) ∧
