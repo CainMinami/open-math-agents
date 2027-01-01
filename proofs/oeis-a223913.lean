@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a223913
 
+-- Based on the transfer table and proof by @ivillar and @amtamaddon.
 namespace A223913
 open OMA.S_oeis_a223913
 open Classical
@@ -313,82 +314,40 @@ theorem okB_line (b : Bool) (v w : T) (h : okB b v w = true) : lineB w = true :=
   simp only [Bool.and_eq_true] at h
   exact h.1
 
-theorem lin7 (l : List T) (p : T → Bool) (f : ℕ → T → ℕ) (a1 a2 a3 a4 a5 a6 : ℕ) :
-    (l.map (fun w => if p w then f 0 w + a1 * f 1 w + a2 * f 2 w + a3 * f 3 w + a4 * f 4 w
-      + a5 * f 5 w + a6 * f 6 w else 0)).sum =
-    (l.map (fun w => if p w then f 0 w else 0)).sum
-      + a1 * (l.map (fun w => if p w then f 1 w else 0)).sum
-      + a2 * (l.map (fun w => if p w then f 2 w else 0)).sum
-      + a3 * (l.map (fun w => if p w then f 3 w else 0)).sum
-      + a4 * (l.map (fun w => if p w then f 4 w else 0)).sum
-      + a5 * (l.map (fun w => if p w then f 5 w else 0)).sum
-      + a6 * (l.map (fun w => if p w then f 6 w else 0)).sum := by
-  induction l with
-  | nil => simp
-  | cons w l ih =>
-    simp only [List.map_cons, List.sum_cons, ih]
-    by_cases h : p w
-    · simp only [h, if_true]
-      ring
-    · simp only [h]
-      simp
-
+open Finset in
 theorem closed (n : ℕ) : ∀ (b : Bool) (t : T), lineB t = true →
-    cntT (n + 1) b t = c 0 b t + n.choose 1 * c 1 b t + n.choose 2 * c 2 b t
-      + n.choose 3 * c 3 b t + n.choose 4 * c 4 b t + n.choose 5 * c 5 b t
-      + n.choose 6 * c 6 b t := by
+    cntT (n + 1) b t = ∑ k ∈ range 7, n.choose k * c k b t := by
   induction n with
   | zero =>
     intro b t ht
     rw [base b t ht]
-    simp
+    simp [sum_range_succ]
   | succ n ih =>
     intro b t ht
-    have h1 : cntT (n + 1 + 1) b t =
-        (allT.map (fun w => if okB b t w then
-          c 0 (flagB t w) w + n.choose 1 * c 1 (flagB t w) w + n.choose 2 * c 2 (flagB t w) w
-          + n.choose 3 * c 3 (flagB t w) w + n.choose 4 * c 4 (flagB t w) w
-          + n.choose 5 * c 5 (flagB t w) w + n.choose 6 * c 6 (flagB t w) w else 0)).sum := by
-      rw [cntT]
-      refine congrArg List.sum ?_
-      apply List.map_congr_left
+    rw [cntT, ← sumT]
+    trans ∑ w : T, ∑ k ∈ range 7, n.choose k *
+      (if okB b t w then c k (flagB t w) w else 0)
+    · apply sum_congr rfl
       intro w _
       by_cases h : okB b t w = true
-      · rw [if_pos h, if_pos h]
-        exact ih (flagB t w) w (okB_line b t w h)
-      · rw [if_neg h, if_neg h]
-    have h2 := lin7 allT (fun w => okB b t w) (fun k w => c k (flagB t w) w) (n.choose 1)
-      (n.choose 2) (n.choose 3) (n.choose 4) (n.choose 5) (n.choose 6)
-    beta_reduce at h2
-    rw [h1, h2]
-    have s0 : (allT.map (fun w => if okB b t w then c 0 (flagB t w) w else 0)).sum
-      = c 0 b t + c 1 b t := star b t ht ⟨0, by norm_num⟩
-    have s1 : (allT.map (fun w => if okB b t w then c 1 (flagB t w) w else 0)).sum
-      = c 1 b t + c 2 b t := star b t ht ⟨1, by norm_num⟩
-    have s2 : (allT.map (fun w => if okB b t w then c 2 (flagB t w) w else 0)).sum
-      = c 2 b t + c 3 b t := star b t ht ⟨2, by norm_num⟩
-    have s3 : (allT.map (fun w => if okB b t w then c 3 (flagB t w) w else 0)).sum
-      = c 3 b t + c 4 b t := star b t ht ⟨3, by norm_num⟩
-    have s4 : (allT.map (fun w => if okB b t w then c 4 (flagB t w) w else 0)).sum
-      = c 4 b t + c 5 b t := star b t ht ⟨4, by norm_num⟩
-    have s5 : (allT.map (fun w => if okB b t w then c 5 (flagB t w) w else 0)).sum
-      = c 5 b t + c 6 b t := star b t ht ⟨5, by norm_num⟩
-    have s6 : (allT.map (fun w => if okB b t w then c 6 (flagB t w) w else 0)).sum
-      = c 6 b t + c 7 b t := star b t ht ⟨6, by norm_num⟩
-    have e1 : (n + 1).choose 1 = n.choose 0 + n.choose 1 := Nat.choose_succ_succ' n 0
-    have e2 : (n + 1).choose 2 = n.choose 1 + n.choose 2 := Nat.choose_succ_succ' n 1
-    have e3 : (n + 1).choose 3 = n.choose 2 + n.choose 3 := Nat.choose_succ_succ' n 2
-    have e4 : (n + 1).choose 4 = n.choose 3 + n.choose 4 := Nat.choose_succ_succ' n 3
-    have e5 : (n + 1).choose 5 = n.choose 4 + n.choose 5 := Nat.choose_succ_succ' n 4
-    have e6 : (n + 1).choose 6 = n.choose 5 + n.choose 6 := Nat.choose_succ_succ' n 5
-    have e0 : n.choose 0 = 1 := Nat.choose_zero_right n
-    have h7 := c7 b t
-    rw [s0, s1, s2, s3, s4, s5, s6, h7, e1, e2, e3, e4, e5, e6, e0]
+      · simp only [if_pos h, ih _ _ (okB_line b t w h)]
+      · simp [h]
+    rw [sum_comm]
+    trans ∑ k ∈ range 7, n.choose k * (c k b t + c (k+1) b t)
+    · apply sum_congr rfl
+      intro k hk
+      rw [← mul_sum, sumT, show (allT.map (fun w => if okB b t w then
+        c k (flagB t w) w else 0)).sum = _ from star b t ht ⟨k, mem_range.mp hk⟩]
+    simp only [sum_range_succ, sum_range_zero, zero_add, Nat.choose_succ_succ',
+      Nat.choose_zero_right]
+    have hz : c (6+1) b t = 0 := c7 b t
+    rw [hz]
     ring
 
 theorem a_succ (n : ℕ) : a (n + 1) = 22 + n.choose 1 * 136 + n.choose 2 * 372
     + n.choose 3 * 565 + n.choose 4 * 490 + n.choose 5 * 230 + n.choose 6 * 46 := by
   rw [a_eq, closed n false (0, 0, 0) rfl]
+  simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, Nat.choose_zero_right, one_mul]
   rfl
 
 end A223913
@@ -440,3 +399,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a223913.main := by
     ext (_|_|_|_|_|_|_|_|k) <;>
       simp (disch := omega) [←map_ofNat C,coeff_X,coeff_X_pow,coeff_mul_X_pow',Nat.add_assoc,hp] <;>
       norm_num <;> ring
+
+
