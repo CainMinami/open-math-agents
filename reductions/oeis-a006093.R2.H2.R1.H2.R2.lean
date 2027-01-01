@@ -9,7 +9,7 @@ all unbounded terminal indices for those starts.
 
 open Finset OMA.S_oeis_a006093
 
-namespace OMA.R_oeis_a006093_R2_H2_R1_H2_R1
+namespace OMA.R_oeis_a006093_R2_H2_R1_H2_R2
 
 private lemma interval_mono {a b c d : ℕ} (hca : c ≤ a) (hbd : b ≤ d) :
     intervalSum 1 1 a b ≤ intervalSum 1 1 c d := by
@@ -25,14 +25,14 @@ def H1 : Prop :=
 
 /-- Both the later start and the terminal prime are bounded. -/
 def H2 : Prop :=
-  ∀ i j s t : ℕ, 0<i → i≤j → j<s → s≤t →
+  ∀ i j s t : ℕ, 0 < i → i ≤ j → j < s → s ≤ t →
     s≤5000 → Nat.nth Nat.Prime (t-1)≤10^50 →
     intervalSum 1 1 i j = intervalSum 1 1 s t →
     i=4 ∧ j=4 ∧ s=8 ∧ t=10
 
 /-- Only the later starting index remains unrestricted above the cutoff. -/
 def H3 : Prop :=
-  ∀ i j s t : ℕ, 0<i → i≤j → j<s → s≤t → 5000<s →
+  ∀ i j s t : ℕ, 0 < i → i ≤ j → j < s → s ≤ t → 5000<s →
     intervalSum 1 1 i j ≠ intervalSum 1 1 s t
 
 theorem main : H1 → H2 → H3 → OMA.R_oeis_a006093_R2_H2_R1.H2 := by
@@ -47,9 +47,9 @@ theorem main : H1 → H2 → H3 → OMA.R_oeis_a006093_R2_H2_R1.H2 := by
         have inc := Nat.nth_strictMono Nat.infinite_setOfPred_prime before
         change Nat.nth Nat.Prime (t-1)<Nat.nth Nat.Prime (n-1) at inc
         exact cap (inc.le.trans hp)
-      have left := interval_mono (show 1≤i by omega) (show j≤4999 by omega)
+      have left := interval_mono (show 1 ≤ i by omega) (show j ≤ 4999 by omega)
       have right := interval_mono hs nt
       exact False.elim ((ne_of_lt ((left.trans_lt hit).trans_le right)) eq)
   · exact False.elim (large i j s t hi hij hjs hst (by omega) eq)
 
-end OMA.R_oeis_a006093_R2_H2_R1_H2_R1
+end OMA.R_oeis_a006093_R2_H2_R1_H2_R2
