@@ -8,20 +8,12 @@ import OMAReductions.R_sylver_coinage_16_R1
 open OMA.S_sylver_coinage_16
 
 theorem OMA.solution : OMA.R_sylver_coinage_16_R1.H1 := by
-  have coin : ∀ (S : Finset ℕ) (x : ℕ), x ∈ S →
-      x ∈ AddSubmonoid.closure (S : Set ℕ) :=
-    fun _ _ hx => AddSubmonoid.subset_closure hx
-  have blocked : ∀ m : ℕ, ¬ Legal {16} (16 * m) := by
-    intro m h
+  have blocked (m : ℕ) (h : Legal {16} (16 * m)) : False := by
     apply h.2
-    clear h
-    induction m with
-    | zero => rw [Nat.mul_zero]; exact zero_mem _
-    | succ m ih =>
-      rw [Nat.mul_succ]
-      exact add_mem ih (coin {16} 16 (Finset.mem_singleton_self 16))
+    rw [Finset.coe_singleton]
+    exact AddSubmonoid.mem_closure_singleton.mpr ⟨m, by simp [Nat.nsmul_eq_mul, Nat.mul_comm]⟩
   refine ⟨?_, blocked, ?_, ?_⟩
-  · exact fun S n h => ⟨h.1, fun hn => h.2 (coin S n hn)⟩
+  · exact fun S n h => ⟨h.1, fun hn => h.2 (AddSubmonoid.subset_closure hn)⟩
   · rintro n h ⟨m, rfl⟩
     exact blocked m h
   · exact fun S h => Lose.intro S fun n hn hne => (hne (h n hn)).elim
