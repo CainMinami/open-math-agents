@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a064091
-import Mathlib
 
 /-!
 OEIS A064091: generalized Catalan numbers with parameter q = 8. Same argument as the earlier proof:
@@ -8,25 +7,18 @@ summation by parts gives (1-q) a(n+1) - a(n) = -C(2n,n)/(n+1) * q^(n+1), and eli
 numbers with (n+1) C(2n+2,n+1) = 2 (2n+1) C(2n,n) gives Mathar's recurrence.
 -/
 
-open Finset
-
-namespace OMA
-
-open S_oeis_a064091
+open Finset OMA.S_oeis_a064091
 
 def t (N m : ℕ) : ℚ := ((N : ℚ) + 1 - m) * (N + m).choose m / (N + 1)
 
 lemma As (N : ℕ) : a (N + 1) = ∑ m ∈ range (N + 1), t N m * 8 ^ m := by
-  simp only [a, t, if_neg N.succ_ne_zero, sum_div, Nat.add_sub_cancel]
-  push_cast
-  exact sum_congr rfl fun _ _ => by ring
+  simp [a,t,sum_div,div_mul_eq_mul_div]
 
 lemma tr (K m : ℕ) : t (K + 1) (m + 1) - t (K + 1) m = t K (m + 1) := by
-  have h : ((K + 1 + m).choose (m + 1) : ℚ) * (m + 1) = (K + 1 + m).choose m * (K + 1) := by
-    exact_mod_cast (Nat.choose_succ_right_eq _ m).trans (by rw [show K + 1 + m - m = K + 1 by omega])
-  simp only [t, show K + 1 + (m + 1) = K + 1 + m + 1 by ring, show K + (m + 1) = K + 1 + m by ring,
-    Nat.choose_succ_succ]
-  push_cast
+  have h := Nat.choose_succ_right_eq (K + 1 + m) m
+  rw [Nat.add_sub_cancel] at h
+  qify at h
+  simp [t,←Nat.add_assoc,Nat.add_right_comm K m 1,Nat.choose_succ_succ]
   field_simp
   linear_combination h
 
@@ -41,26 +33,20 @@ lemma e (N : ℕ) : (1 - 8) * a (N + 1) - a N = -(N.centralBinom / ((N : ℚ) + 
   · simp [a]
   rw [As, As, ab]
   simp only [tr]
-  rw [sum_range_succ (fun m => t K (m + 1) * 8 ^ (m + 1)), sum_range_succ' (fun m => t K m * 8 ^ m)]
-  have h0 : ∀ N, t N 0 = 1 := fun N => by simp [t]; exact N.cast_add_one_ne_zero
-  rw [h0, h0, show t K (K + 1) = 0 by simp [t], show t (K + 1) (K + 1) = (K + 1).centralBinom / ((K + 1 : ℕ) + 1 : ℚ) by
-    simp [t, Nat.centralBinom_eq_two_mul_choose, two_mul]]
+  rw [sum_range_succ, sum_range_succ']
+  simp [t,Nat.centralBinom_eq_two_mul_choose,two_mul]
+  field_simp
   ring
 
-end OMA
-
-open OMA S_oeis_a064091 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a064091.main := by
   intro n hn
-  obtain ⟨N, rfl⟩ : ∃ N, n = N + 2 := ⟨n - 2, by omega⟩
+  obtain ⟨N,rfl⟩ := Nat.exists_eq_add_of_le' hn
+  have h := e (N+1)
   have hc : ((N + 1).centralBinom : ℚ) = 2 * (2 * N + 1) * N.centralBinom / (N + 1) := by
     rw [eq_div_iff (by positivity)]
     exact_mod_cast (mul_comm _ _).trans N.succ_mul_centralBinom_succ
-  have key : (N + 2) * ((1 - 8) * a (N + 2) - a (N + 1)) = 8 * (4 * N + 2) * ((1 - 8) * a (N + 1) - a N) := by
-    rw [e (N + 1), e N, hc]
-    push_cast
-    field_simp
-    ring
-  rw [show N + 2 - 1 = N + 1 from rfl, show N + 2 - 2 = N from rfl]
-  push_cast
-  linear_combination -key
+  rw [hc] at h
+  simp only [Nat.reduceSubDiff]
+  push_cast at h ⊢
+  linear_combination (norm := (field_simp; ring))
+    -((N : ℚ)+2)*h + 8*(4*(N : ℚ)+2)*e N

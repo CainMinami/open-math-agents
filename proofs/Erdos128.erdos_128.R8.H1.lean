@@ -11,6 +11,8 @@ this extension to Erdős #128 is the separate statement in the parent reduction.
 The proof of this structural subgoal does not assert the unrestricted conjecture.
 The matrix inertia comparison is the classical negative-index variational argument. -/
 -- Proof of Erdos128.erdos_128.R8.H1
+-- Credit: @prodypanda, @damred
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/Erdos128.erdos_128.R2.H3.R5.lean
 -- Credit: @damred
 namespace OMA.R_Erdos128_erdos_128_R8_H1
 section
