@@ -1,5 +1,6 @@
 import OMAReductions.R_ComplexityTheory_P_ne_NP_R1_H2_R2_H2_R2_H1_R2
 import Mathlib
+-- Credit: @Zauberio
 
 namespace NAE3SATH4Proof
 
