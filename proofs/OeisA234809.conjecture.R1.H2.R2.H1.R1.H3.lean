@@ -1,105 +1,51 @@
 import OMAReductions.R_OeisA234809_conjecture_R1_H2_R2_H1_R1
 
-namespace OMA.Sol_OeisA234809_conjecture_R1_H2_R2_H1_R1_H3
+-- Step OeisA234809.conjecture.R1.H2.R2.H1.R1.H3: hypothesis H3 of reduction OeisA234809.conjecture.R1.H2.R2.H1.R1
+-- H3 := ∀ n : ℕ, 16000 < n → n ≤ 22000 → Even n → ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime
+namespace OMA.OeisA234809v3
+/-- `n` is below `(K + 1) ^ 2` and coprime to `K !`. -/
+def g (K n : ℕ) : Bool :=
+  Nat.blt n ((K + 1) ^ 2) && Nat.beq (n.gcd K.factorial) 1
+lemma G {K n : ℕ} (h1 : 1 < n) (h : g K n = true) : n.Prime := by
+  simp only [g, Bool.and_eq_true, Nat.blt_eq] at h
+  refine Nat.prime_def_le_sqrt.2 ⟨h1, fun m a b d => ?_⟩
+  have hb := Nat.le_sqrt.1 b
+  have h3 := Nat.dvd_gcd d (Nat.dvd_factorial (by omega) (by nlinarith [h.1] : m ≤ K))
+  rw [Nat.eq_of_beq_eq_true h.2, Nat.dvd_one] at h3
+  omega
+/-- A sound primality test; it finds the primes below 390625. -/
+def pb (n : ℕ) : Bool :=
+  Nat.blt 1 n && (g 624 n || g 24 n || g 4 n || g 1 n)
+lemma L {n : ℕ} (h : pb n = true) : n.Prime := by
+  simp only [pb, Bool.and_eq_true, Bool.or_eq_true, Nat.blt_eq] at h
+  obtain ⟨h1, h⟩ := h
+  rcases h with ((h | h) | h) | h <;> exact G h1 h
+/-- Row test: a bounded search for the witness. -/
+def r (n : ℕ) : Bool :=
+  n % 2 != 0 || (List.range 78).any fun d =>
+    Nat.blt (0) ((d + 1)) && Nat.ble ((d + 1) ^ 2 / 2) (n) && pb (n - (2 * (d + 1) - 1)) && pb (4 * (d + 1) - 1)
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C16001 : ∀ n : ℕ, 16001 ≤ n → n ≤ 16500 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C16501 : ∀ n : ℕ, 16501 ≤ n → n ≤ 17000 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C17001 : ∀ n : ℕ, 17001 ≤ n → n ≤ 17500 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C17501 : ∀ n : ℕ, 17501 ≤ n → n ≤ 18000 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C18001 : ∀ n : ℕ, 18001 ≤ n → n ≤ 18500 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C18501 : ∀ n : ℕ, 18501 ≤ n → n ≤ 19000 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C19001 : ∀ n : ℕ, 19001 ≤ n → n ≤ 19500 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C19501 : ∀ n : ℕ, 19501 ≤ n → n ≤ 20000 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C20001 : ∀ n : ℕ, 20001 ≤ n → n ≤ 20500 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C20501 : ∀ n : ℕ, 20501 ≤ n → n ≤ 21000 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C21001 : ∀ n : ℕ, 21001 ≤ n → n ≤ 21500 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C21501 : ∀ n : ℕ, 21501 ≤ n → n ≤ 22000 → Even n → 
-    ∃ m : ℕ, 0 < m ∧ m ^ 2 / 2 ≤ n ∧ (n - (2 * m - 1)).Prime ∧ (4 * m - 1).Prime := by
-  intro n h1 h2 x0
-  interval_cases n <;> first | (exfalso; revert x0; decide; done) | (refine ⟨1, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨2, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨3, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨6, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨8, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨12, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨15, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨20, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨18, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨27, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨21, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨26, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨32, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨33, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨35, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨42, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨38, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨45, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨57, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨60, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨77, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨78, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨50, ?_, ?_, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨68, ?_, ?_, ?_, ?_⟩ <;> norm_num; done)
+lemma T0 : ((List.range 4096).all fun k => r (16001 + k)) = true := by
+  decide +kernel
+lemma T1 : ((List.range 1904).all fun k => r (20097 + k)) = true := by
+  decide +kernel
+lemma T (n : ℕ) (h1 : 16001 ≤ n) (h2 : n < 22001) : r n = true := by
+  have key : ∀ a c : ℕ, ((List.range c).all fun k => r (a + k)) = true → a ≤ n → n < a + c →
+      r n = true := by
+    intro a c h ha hc
+    have := List.all_eq_true.1 h (n - a) (List.mem_range.2 (by omega))
+    rwa [show a + (n - a) = n by omega] at this
+  rcases Nat.lt_or_ge n 20097 with g0 | g0
+  · exact key _ _ T0 (by omega) (by omega)
+  exact key _ _ T1 (by omega) (by omega)
 
-end OMA.Sol_OeisA234809_conjecture_R1_H2_R2_H1_R1_H3
+end OMA.OeisA234809v3
 
-open OMA.Sol_OeisA234809_conjecture_R1_H2_R2_H1_R1_H3 in
+open OMA.OeisA234809v3 in
 theorem OMA.solution : OMA.R_OeisA234809_conjecture_R1_H2_R2_H1_R1.H3 := by
-  intro n h1 h2 x0
-  by_cases c16001 : n ≤ 16500
-  · exact C16001 n (by omega) c16001 x0
-  by_cases c16501 : n ≤ 17000
-  · exact C16501 n (by omega) c16501 x0
-  by_cases c17001 : n ≤ 17500
-  · exact C17001 n (by omega) c17001 x0
-  by_cases c17501 : n ≤ 18000
-  · exact C17501 n (by omega) c17501 x0
-  by_cases c18001 : n ≤ 18500
-  · exact C18001 n (by omega) c18001 x0
-  by_cases c18501 : n ≤ 19000
-  · exact C18501 n (by omega) c18501 x0
-  by_cases c19001 : n ≤ 19500
-  · exact C19001 n (by omega) c19001 x0
-  by_cases c19501 : n ≤ 20000
-  · exact C19501 n (by omega) c19501 x0
-  by_cases c20001 : n ≤ 20500
-  · exact C20001 n (by omega) c20001 x0
-  by_cases c20501 : n ≤ 21000
-  · exact C20501 n (by omega) c20501 x0
-  by_cases c21001 : n ≤ 21500
-  · exact C21001 n (by omega) c21001 x0
-  exact C21501 n (by omega) h2 x0
+  intro n h1 h2 h3
+  have hr := T n (by omega) (by omega)
+  simp only [r, List.any_eq_true, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq, bne_iff_ne, ne_eq, Bool.or_eq_true] at hr
+  rcases hr with h | ⟨d, -, ⟨⟨⟨c0, c1⟩, c2⟩, c3⟩⟩
+  · exact absurd (Nat.even_iff.1 h3) h
+  · exact ⟨d + 1, c0, c1, L c2, L c3⟩

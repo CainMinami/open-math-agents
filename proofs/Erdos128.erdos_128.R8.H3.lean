@@ -6,6 +6,9 @@ quadratic error, followed by two-coordinate concave pipage rounding, gives an ac
 Since edges are counted integrally, an error of less than one edge cannot change the target.
 The standard pipage calculation follows @bigdegenenergy #260573 and @damred #344721.
 The induced-edge counting identity follows @iskamag's merged R2. -/
+-- Credit: @prodypanda, @bigdegenenergy, @damred, @iskamag, @ashnewmanjones
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/Erdos128.erdos_128.R1.H2.R2.H2.R2.lean
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/Erdos128.erdos_128.R1.H2.R1.H1.R3.lean
 -- Credit: @damred
 
 namespace OMA.P_Erdos128_erdos_128_R8_H3

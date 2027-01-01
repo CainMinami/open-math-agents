@@ -1,0 +1,9 @@
+import OMAReductions.R_oeis_a002450_R1_H2_R1_H4_R2_H1_R1_H4_R1_H2_R1
+
+-- Step oeis-a002450.R1.H2.R1.H4.R2.H1.R1.H4.R1.H2.R1.H1: hypothesis H1 of reduction oeis-a002450.R1.H2.R1.H4.R2.H1.R1.H4.R1.H2.R1
+-- Credit: @thatoneguy006
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/737dbb61013e4eedc6f2bd99258342df6d2c98bf/reductions/oeis-a002450.R1.H2.R1.H4.R2.H1.R1.H4.R1.H2.R1.lean
+-- The bound n ≤ 602 makes n its own remainder.
+theorem OMA.solution : OMA.R_oeis_a002450_R1_H2_R1_H4_R2_H1_R1_H4_R1_H2_R1.H1 := by
+  intro n lo hi _ h _
+  omega

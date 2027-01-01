@@ -89,34 +89,20 @@ theorem rsz_eq_of_orb {n : ℕ} {p q : Finset (Fin n) × Finset (Fin n)} (hp : p
   simp only [Good, mem_filter, mem_univ, true_and] at hp hq
   obtain ⟨σ, hσ⟩ := (orb_eq_iff _ _).1 h
   simp only [pr, act_pr] at hσ
-  have h1 : A.map σ.toEmbedding ∈ ({A', B'} : Finset (Finset (Fin n))) := by
-    rw [← hσ]
-    exact mem_insert_self _ _
-  have h2 : A' ∈ ({A.map σ.toEmbedding, B.map σ.toEmbedding} : Finset (Finset (Fin n))) := by
-    rw [hσ]
-    exact mem_insert_self _ _
-  have h3 : B' ∈ ({A.map σ.toEmbedding, B.map σ.toEmbedding} : Finset (Finset (Fin n))) := by
-    rw [hσ]
-    exact mem_insert_of_mem (mem_singleton_self _)
-  rw [mem_insert, mem_singleton] at h1 h2 h3
-  rcases h1 with e1 | e1
-  · rcases h3 with e3 | e3
-    · exact absurd (e1.symm.trans e3.symm) hq.2.2.1
-    · rw [← e1, e3, rsz_map]
-  · rcases h2 with e2 | e2
-    · exact absurd (e2.trans e1) hq.2.2.1
-    · have hc : B.card ≤ A.card := by
-        have hh := hq.2.2.2.2
-        rw [e2, ← e1, card_map, card_map] at hh
-        exact hh
-      have k1 := card_sdiff_add_card_inter A B
-      have k2 := card_sdiff_add_card_inter B A
-      rw [inter_comm B A] at k2
-      have hd : (A \ B).card = (B \ A).card := by
-        have := hp.2.2.2.2
-        omega
-      rw [← e1, e2, rsz_map]
-      simp only [rsz, inter_comm B A, hd]
+  rw [← Finset.coe_inj] at hσ
+  simp only [coe_insert, coe_singleton, Set.pair_eq_pair_iff] at hσ
+  rcases hσ with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · rw [rsz_map]
+  · have hc := hq.2.2.2.2
+    rw [card_map, card_map] at hc
+    have k1 := card_sdiff_add_card_inter A B
+    have k2 := card_sdiff_add_card_inter B A
+    rw [inter_comm B A] at k2
+    have hd : (A \ B).card = (B \ A).card := by
+      have := hp.2.2.2.2
+      omega
+    rw [rsz_map]
+    simp only [rsz, inter_comm B A, hd]
 
 /-- The region label of a vertex. -/
 def lab {n : ℕ} (A B : Finset (Fin n)) (x : Fin n) : Bool × Bool := (decide (x ∈ A), decide (x ∈ B))
@@ -266,37 +252,22 @@ theorem realize (n c a b : ℕ) (h1 : a ≤ b) (h2 : a + b + 2 * c = n) (h3 : 1 
     (h4 : 1 ≤ a + b) :
     ∃ A B : Finset (Fin n), (A.Nonempty ∧ B.Nonempty ∧ A ≠ B ∧ A.card + B.card = n ∧
       A.card ≤ B.card) ∧ rsz (A, B) = (c, a, b) := by
-  obtain ⟨A, hA⟩ : ∃ A : Finset (Fin n), A = univ.filter (fun x : Fin n => x.val < a + c) :=
-    ⟨_, rfl⟩
-  obtain ⟨B, hB⟩ : ∃ B : Finset (Fin n),
-      B = univ.filter (fun x : Fin n => a ≤ x.val ∧ x.val < a + c + b) := ⟨_, rfl⟩
-  have eI : A ∩ B = univ.filter (fun x : Fin n => a ≤ x.val ∧ x.val < a + c) := by
-    ext x
-    simp only [hA, hB, mem_inter, mem_filter, mem_univ, true_and]
-    constructor <;> intro h <;> omega
-  have eD1 : A \ B = univ.filter (fun x : Fin n => 0 ≤ x.val ∧ x.val < a) := by
-    ext x
-    simp only [hA, hB, mem_sdiff, mem_filter, mem_univ, true_and]
-    constructor <;> intro h <;> omega
-  have eD2 : B \ A = univ.filter (fun x : Fin n => a + c ≤ x.val ∧ x.val < a + c + b) := by
-    ext x
-    simp only [hA, hB, mem_sdiff, mem_filter, mem_univ, true_and]
-    constructor <;> intro h <;> omega
+  let A := univ.filter (fun x : Fin n => 0 ≤ x.val ∧ x.val < a + c)
+  let B := univ.filter (fun x : Fin n => a ≤ x.val ∧ x.val < a + c + b)
+  have cA : A.card = a + c := by rw [show A.card = _ from card_Iv n 0 (a + c) (by omega)]; omega
+  have cB : B.card = c + b := by rw [show B.card = _ from card_Iv n a (a + c + b) (by omega)]; omega
   have cI : (A ∩ B).card = c := by
-    have := card_Iv n a (a + c) (by omega)
-    rw [← eI] at this
-    omega
-  have cD1 : (A \ B).card = a := by
-    have := card_Iv n 0 a (by omega)
-    rw [← eD1] at this
-    omega
-  have cD2 : (B \ A).card = b := by
-    have := card_Iv n (a + c) (a + c + b) (by omega)
-    rw [← eD2] at this
+    have eI : A ∩ B = univ.filter (fun x : Fin n => a ≤ x.val ∧ x.val < a + c) := by
+      ext x
+      simp only [A, B, mem_inter, mem_filter, mem_univ, true_and]
+      omega
+    rw [eI, card_Iv n a (a + c) (by omega)]
     omega
   have k1 := card_sdiff_add_card_inter A B
   have k2 := card_sdiff_add_card_inter B A
   rw [inter_comm B A] at k2
+  have cD1 : (A \ B).card = a := by omega
+  have cD2 : (B \ A).card = b := by omega
   refine ⟨A, B, ⟨card_pos.1 (by omega), card_pos.1 (by omega), ?_, by omega,
     by omega⟩, ?_⟩
   · intro hAB
