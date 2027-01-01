@@ -18,6 +18,13 @@ def H1 : Prop := ∀ n : ℕ, n ≤ 300 → 1 ≤ n →
 /-- A sufficient prime-gap condition beyond the finite range. -/
 def H2 : Prop := ∀ n : ℕ, 300 < n → ∃ p : ℕ, p.Prime ∧ (p + 2*n).Prime
 
+/-- When `2*n + 1` is a squarefree semiprime, it is a witness. -/
+theorem fromNextSquare (n : ℕ) (hs : Squarefree (2*n + 1))
+    (hp : (2*n + 1).IsSemiprime) :
+    ∃ k : ℕ, Squarefree k ∧ k.IsSemiprime ∧ IsSquare (n ^ 2 + k) := by
+  refine ⟨2*n + 1, hs, hp, ?_⟩
+  exact ⟨n + 1, by ring⟩
+
 /-- A prime pair at distance `2*n` supplies a squarefree semiprime witness. -/
 theorem fromPrimeGap (n p : ℕ) (hn : 0 < n) (hp : p.Prime)
     (hq : (p + 2*n).Prime) :
