@@ -181,9 +181,7 @@ private theorem fixed_term_signed (i : ℕ) :
       (-D (i+1) + (D i + D (i+2)) / 3) / 2 := by
   rw [← mul_one_div, fixed_term]
   unfold D
-  rw [show i + 3 = (i + 1) + 2 by omega, pow_add,
-    show i + 1 + 1 = (i+1) + 1 by rfl, pow_succ]
-  norm_num [show i + 2 + 1 = i + 1 + 2 by omega, pow_add]
+  norm_num [pow_add]
   ring
 
 private theorem fixed_sums :
@@ -212,6 +210,9 @@ private theorem Z_add (m n : ℤ) :
   unfold Z
   exact_mod_cast Int.fib_add m n
 
+private theorem Z_neg (n : ℤ) : Z (-n) = if Even n then -Z n else Z n := by
+  simp [Z, Int.fib_neg]
+
 private theorem Z_neg_nat (n : ℕ) : Z (-(n:ℤ)) = (-1:ℝ)^(n+1)*F n := by
   unfold Z F
   exact_mod_cast Int.fib_neg_natCast n
@@ -227,13 +228,12 @@ private theorem odd_gap (s : ℕ) (hs : Odd s) (m : ℤ) :
   have hplus := Z_add (m+s) s
   have hminus := Z_add (m+s) (-(s:ℤ))
   have hdouble := Z_add s s
-  have hEven : Even (s+1) := by obtain ⟨k,hk⟩ := hs; exact ⟨k+1,by omega⟩
-  have hneg : Z (-(s:ℤ)) = Z s := by rw [Z_neg_nat, hEven.neg_one_pow, one_mul, Z_nat]
-  have hp : 0 < s := hs.pos
+  have ho : ¬ Even (s:ℤ) := by obtain ⟨k, hk⟩ := hs; rw [Int.even_iff]; omega
+  have hneg : Z (-(s:ℤ)) = Z s := by rw [Z_neg, if_neg ho]
   have hneg' : Z (-(s:ℤ)+1) = -Z ((s:ℤ)-1) := by
-    have hcast : ((s-1 : ℕ) : ℤ) = (s:ℤ)-1 := by omega
-    rw [show -(s:ℤ)+1 = -((s-1 : ℕ):ℤ) by omega, Z_neg_nat,
-      show s-1+1=s by omega, hs.neg_one_pow, neg_one_mul, ← hcast, Z_nat]
+    rw [show -(s:ℤ)+1 = -((s:ℤ)-1) by ring, Z_neg, if_pos]
+    rw [Int.even_iff] at ho ⊢
+    omega
   rw [show m + s + s = m+2*(s:ℤ) by ring] at hplus
   rw [show m + s + -(s:ℤ) = m by ring, hneg, hneg'] at hminus
   rw [show (s:ℤ) + s = 2*(s:ℤ) by ring] at hdouble
@@ -252,14 +252,12 @@ private theorem family_term (s : ℕ) (hs : Odd s) (i : ℕ) (hi : i+1 ≠ s) :
   have h3 := Z_ne (show (2:ℤ)*s ≠ 0 by have := hs.pos; omega)
   have hc := Z_catalan m s
   have hsign : (-1:ℝ)^m.natAbs = -((-1:ℝ)^(i+1)) := by
-    have hmParity : m.natAbs % 2 ≠ (i+1) % 2 := by
-      obtain ⟨k,hk⟩ := hs
-      dsimp [m]
-      omega
-    rw [neg_one_pow_eq_pow_mod_two m.natAbs, neg_one_pow_eq_pow_mod_two (i+1)]
-    have hr : m.natAbs % 2 < 2 := Nat.mod_lt _ (by decide)
-    have hr' : (i+1) % 2 < 2 := Nat.mod_lt _ (by decide)
-    interval_cases (m.natAbs % 2) <;> interval_cases ((i+1) % 2) <;> norm_num at *
+    rw [← neg_one_mul ((-1:ℝ)^(i+1)), ← pow_succ', neg_one_pow_eq_pow_mod_two m.natAbs,
+      neg_one_pow_eq_pow_mod_two (i+1+1)]
+    obtain ⟨k, hk⟩ := hs
+    dsimp [m]
+    congr 1
+    omega
   have hF : Z (m+s) = F (i+1) := by
     rw [hm1, ← Nat.cast_add_one, Z_nat]
   rw [hsign, hF, Z_nat] at hc
@@ -287,25 +285,15 @@ private theorem head_sum (s : ℕ) (hs : Odd s) :
   change (∑ i ∈ range (s-1), f i) = 0
   have hpair (i : ℕ) (hi : i ∈ range (s-1)) : f (s-1-1-i) = -f i := by
     have hi' := mem_range.mp hi
-    let d := s-1-i
-    let e := i+1
-    have hd : 0 < d := by dsimp [d]; omega
-    have he : 0 < e := by dsimp [e]; omega
-    have hds : d+e = s := by dsimp [d,e]; omega
-    have hd' : (((s-1-1-i:ℕ):ℤ)+1-s) = -(e:ℤ) := by dsimp [e]; omega
-    have he' : (i:ℤ)+1-s = -(d:ℤ) := by dsimp [d]; omega
-    have hde : -(d:ℤ)+s = (e:ℤ) := by omega
-    have hed : -(e:ℤ)+s = (d:ℤ) := by omega
-    dsimp [f, G]
-    rw [hd', he', hed, hde, Z_neg_nat, Z_neg_nat, Z_nat, Z_nat]
-    have hsign : (-1:ℝ)^(d+1) * (-1:ℝ)^(e+1) = -1 := by
-      rw [← pow_add, show d+1+(e+1) = s+2 by omega, pow_add, hs.neg_one_pow]
-      norm_num
-    have hflip : (-1:ℝ)^(e+1) = -((-1:ℝ)^(d+1)) := by
-      rcases neg_one_pow_eq_or ℝ (d+1) with h | h <;> rw [h] at hsign ⊢ <;>
-        linarith
-    rw [hflip]
-    ring
+    let m : ℤ := (i:ℤ)+1-s
+    have rev : (((s-1-1-i:ℕ):ℤ)+1-s) = -(m+s) := by dsimp [m]; omega
+    change G s _ = - G s m
+    unfold G
+    rw [rev, show -(m+s)+s = -m by ring, Z_neg, Z_neg]
+    have ho : ¬ Even (s:ℤ) := by obtain ⟨k, hk⟩ := hs; rw [Int.even_iff]; omega
+    rw [Int.even_iff] at ho
+    simp only [Int.even_iff]
+    split_ifs <;> first | omega | ring
   have hsum : (∑ i ∈ range (s-1), f (s-1-1-i)) = -(∑ i ∈ range (s-1), f i) := by
     rw [← sum_neg_distrib]
     exact sum_congr rfl hpair
@@ -374,3 +362,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a007598.main := by
   have h := OMA.A007598.family_sum (2*k+1) (odd_two_mul_add_one k)
   have he : ((2:ℤ) * ((2*k+1:ℕ):ℤ)) = ((4*k+2:ℕ):ℤ) := by push_cast; ring
   simpa only [he, OMA.A007598.Z_nat, OMA.A007598.F, OMA.S_oeis_a007598.a] using h
+
+end
