@@ -1,0 +1,8 @@
+import OMAReductions.R_mse_1854187_R2_H2_R1
+
+-- Credit: @Nocitule
+-- AI-generated with Claude Code (claude-opus-5-5).
+-- Uses the lemma H1_holds proved in the merged reduction reductions/mse-1854187.R2.H2.R1.lean.
+
+theorem OMA.solution : OMA.R_mse_1854187_R2_H2_R1.H1 :=
+  OMA.R_mse_1854187_R2_H2_R1.H1_holds
