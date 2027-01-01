@@ -118205,6 +118205,273 @@
     "eltociear"
    ],
    "issue": 270370
+  },
+  "mo-343638": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/343638",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-343638.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-343638.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270392"
+   ],
+   "reason": "Community review (issue 270392): The question asks whether A must be regular when B is regular and A to B is an injective finite flat map. Comments on the page settle this: one gives the flat-descent proof via finite projective resolutions, and another identifies it as Matsumura, Commutative Ring Theory, Theorem 23.7(i). The proof file header also cites that theorem. Source: https://mathoverflow.net/questions/343638 Comments: \"every finitely generated module over B has a finite projective resolution, since B is regular, it follows that the same holds for A and thus A is regular\" and \"I think this is also Thm 23.7(i) in Matsumura.\" Lean: `IsRegularRing B → IsRegularRing A` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-343638.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-343638.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270392
+  },
+  "mo-344683": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/344683",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-344683.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-344683.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270399"
+   ],
+   "reason": "Community review (issue 270399): The formal statement covers only the first part of the question: whether the trace-norm completions of a II_1 factor M and its commutant M' are isometrically isomorphic. That part was already settled on the page. Matthew Daws's comment shows both are isometric to preduals identified via x - Jx*J, and the asker's edit accepts this. Source: https://mathoverflow.net/questions/344683 Quote: \"Well this is clear that it is sometric isomorphism by the comment of Matthew.\" Comment: \"L^1(M,τ) is isometrically isomorphic to M_* the predual of M, and similarly for M', and M_* and (M')_* are isomorphic via the pre-adjoint of the anti-homomorphism M→M'; x↦Jx^*J\" Lean: `Nonempty (F ≃ₗᵢ[ℂ] E)` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-344683.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-344683.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270399
+  },
+  "mo-345518": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/345518",
+    "https://math.stackexchange.com/questions/2893911/subfields-of-the-p-adic-numbers",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-345518.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-345518.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270415"
+   ],
+   "reason": "Community review (issue 270415): The formal statement asks whether every subfield K of Q_p with Q_p finite over K equals Q_p. This was already proved by Lubin on Math StackExchange using continuity of field automorphisms of finite extensions of Q_p, and that answer is linked in the comments on the MathOverflow question. Source: https://mathoverflow.net/questions/345518 Prior answer: https://math.stackexchange.com/questions/2893911/subfields-of-the-p-adic-numbers Comment: \"The argument by Lubin is an answer at math.stackexchange.com/questions/2893911\" Lean: `∀ (p : ℕ) [Fact p.Prime] (K : Subfield ℚ_[p]), Module.Finite K ℚ_[p] → K = ⊤` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-345518.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-345518.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270415
+  },
+  "mo-353877": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/353877",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-353877.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-353877.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270486"
+   ],
+   "reason": "Community review (issue 270486): The MathOverflow post https://mathoverflow.net/questions/353877 explicitly begins by stating that there are no elliptic curves over `Z` with everywhere good reduction is already a well-known theorem (Tate/Ogg), asking instead whether a direct stacky proof via `M_{1,1}` is known. As the header of `statements/mo-353877.lean` itself acknowledges, `theorem main` formalizes only the known theorem (`∀ W : WeierstrassCurve ℤ, ¬ IsUnit W.Δ`) using Tate's standard elementary mod-8 Weierstrass discriminant argument. Source: \"It is a well known result that there are no Elliptic curves over the integers with every where good reduction...\" Header (`statements/mo-353877.lean`): \"Claim formalized: no Weierstrass curve ... with integer coefficients has unit discriminant. (Known theorem; this file gives a direct elementary proof.)\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-353877.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-353877.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270486
+  },
+  "mo-357695": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/357695",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-357695.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-357695.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270525"
+   ],
+   "reason": "Community review (issue 270525): The question asks for the value of the cardinal a', the largest bound below which every family of infinite subsets of ω has an almost disjoint refinement, and whether a' = r c is consistent. A comment on the page already answers a' = c, citing Theorem 2.1 of Baumgartner, Hajnal and Maté, and the asker accepts it. This also rules out a' = r c. The Lean statement formalizes a' = c and cites that comment. Source: https://mathoverflow.net/questions/357695 Comment: \"Yes, a'=c. This is a special case of Theorem 2.1 in the paper 'Weak saturation properties of ideals', by J. Baumgartner, A. Hajnal and A. Maté\" Lean: `IsGreatest {b : Cardinal.{u} | RefinementBound b} 𝔠` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-357695.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-357695.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270525
+  },
+  "mo-366757": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://github.com/mathlqwang/Partition-Parity-Lean",
+    "https://arxiv.org/abs/2611.10899",
+    "https://mathoverflow.net/questions/366757",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-366757.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-366757.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270587"
+   ],
+   "reason": "Community review (issue 270587): MathOverflow 366757 asks to show that {sqrt(p) : p prime} is equidistributed modulo 1, and itself cites Iwaniec-Kowalski, Analytic Number Theory, Chapter 13, Exercise 2 (p. 348): sum_{n=x} e(alpha sqrt n) Lambda(n) x^{5/6} (log x)^4, which with Weyl's criterion gives the result. The Lean statement docstring says 'The claim itself is a classical theorem', and the proof header says its analytic lemmas were copied from the public Lean formalization https://github.com/mathlqwang/Partition-Parity-Lean accompanying https://arxiv.org/abs/2611.10899 . Source: https://mathoverflow.net/questions/366757 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-366757.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-366757.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270587
+  },
+  "mo-366787": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://doi.org/10.1112/plms/s3-31.1.79",
+    "https://www.maths.dur.ac.uk/users/herbert.gangl/banff.pdf",
+    "https://mathoverflow.net/questions/366787",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-366787.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-366787.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270590"
+   ],
+   "reason": "Community review (issue 270590): MathOverflow 366787 asks for a proof of Zagier's identity zeta(s-1) L(Sym^2 E, s) = (1+N^{1-s}) zeta(2s-2) sum a_n^2 n^{-s}. In the comments the asker writes: 'Finally found a reference. See page 43 of Number theory 3 by Kurokawa,Kurihara and Saito (Translations of mathematical monographs Volume 242). The factor (1+N^{1-s}) comes from the primes of bad reduction and works for the case N=37.' Another commenter cites (0.2) of Shimura, On the Holomorphy of Certain Dirichlet Series (https://doi.org/10.1112/plms/s3-31.1.79), which gives the Euler factors; Zagier-Gangl p. 36 (https://www.maths.dur.ac.uk/users/herbert.gangl/banff.pdf) states the N = 37 formula. Source: https://mathoverflow.net/questions/366787 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-366787.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-366787.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270590
+  },
+  "mo-366816": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/366816",
+    "https://www.sciencedirect.com/science/article/abs/pii/S0096300314006572",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-366816.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-366816.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270594"
+   ],
+   "reason": "Community review (issue 270594): The MathOverflow question at https://mathoverflow.net/questions/366816 asks for the large-k asymptotics of the Fourier transform of exp(-x^4). This exact leading-order asymptotic formula was already established by John P. Boyd (2014), Applied Mathematics and Computation 241, 75-87 at https://www.sciencedirect.com/science/article/abs/pii/S0096300314006572 (cited by Johannes Trost in the MathOverflow comments with the asker replying 'Perfect, thank you!') and quoted verbatim by Gro-Tsen in the comment thread. Under the reparametrization k = 4 r^3, Boyd's leading term matches `statements/mo-366816.lean` identically, as the statement header itself notes. Source comment quote (Gro-Tsen, July 28, 2020): \"For completeness of MathOverflow, the Fourier transform $\\Phi$ in question, according to the paper cited by Johannes Trost, satisfies $\\Phi(k) \\sim 2^{7/6} \\, \\sqrt{\\pi/3}\\, k^{-1/3} \\exp(-(2^{1/3}\\,3/16)\\,k^{4/3}) \\, \\cos((3^{3/2}\\,2^{1/3}/16)\\,k^{4/3}-\\pi/6)$.\" Lean statement docstring (`statements/mo-366816.lean`): \"The MathOverflow question has no posted answer; a comment there quotes the same leading term from a paper cited by Johannes Trost.\" Statement: https://github.com/lefttosol…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270594
+  },
+  "mo-369409": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/369409",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369409.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369409.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270603"
+   ],
+   "reason": "Community review (issue 270603): MathOverflow 369409 asks whether K-theory built from Riemannian vector bundles and isometric isomorphisms gives anything new, and whether it extends to noncommutative C*-algebras. The page already answers this in comments: 'Two Riemannian vector bundles are (1)-equivalent iff they are isomorphic as vector bundles, so you can get nothing new from this ... Because the inclusion O(n) → GL(n) is a homotopy equivalence the induced map on classifying spaces is too', and 'the space of Riemannian metrics on a given vector bundle is convex, hence contractible'. The Lean `main` proves `(∃ x y : A, x * y = q ∧ y * x = p) ↔ ∃ v : A, star v * v = p ∧ v * star v = q` for projections in a unital C*-algebra, which the statement header itself calls 'the classical polar decomposition argument, see Rordam-Larsen-Laustsen, An Introduction to K-Theory for C*-Algebras, Ch. 2-3'. Source: https://mathoverflow.net/questions/369409 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369409.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369409.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270603
+  },
+  "mo-372424": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/372424",
+    "https://arxiv.org/abs/2511.08413",
+    "https://projecteuclid.org/euclid.jdg/1214429276",
+    "https://www.sciencedirect.com/science/article/pii/S0166864105000532",
+    "https://arxiv.org/html/2511.08413v1#S3",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-372424.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270607"
+   ],
+   "reason": "Community review (issue 270607): The MathOverflow post at https://mathoverflow.net/questions/372424 asks whether an arbitrary base Riemannian metric on a principal G-bundle with non-compact structure group G still lifts to a G-invariant Riemannian submersion metric on the total space. This existence result is already established in published prior art explicitly cited in `statements/mo-372424.lean` itself—Theorem 3 and Corollary 1 of Benziadi, Lopez Almorox, and Tejero Prieto (2025) at https://arxiv.org/abs/2511.08413 —as well as in the 2020 MathOverflow comment thread where Igor Belegradek cites Besse's *Einstein Manifolds* (9.54 and 9.59), Vilms (1970) at https://projecteuclid.org/euclid.jdg/1214429276 , Palais, and Kankaanrinta (2007) at https://www.sciencedirect.com/science/article/pii/S0166864105000532 , with the asker confirming resolution. Source comment quotes (Igor Belegradek / Lezkus, September 23-24, 2020): \"I don't see where compactness of $G$ is needed. You need a metric on the base, $G$-invariant metric on the fiber, and a principal connection, and they can be put together in an obvious way to a Riemannian submersion metric on the total space. For a reference see Besse's 'Einstein manifold', 9.59 and…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270607
+  },
+  "mo-372870": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/372870",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-372870.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-372870.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270611"
+   ],
+   "reason": "Community review (issue 270611): MathOverflow 372870 asks whether a smooth minimal graph u : Ω ⊂ R^2 → R^k that vanishes on an open set vanishes identically. The comments settle it: Willie Wong writes 'Define isothermal coordinates on your surface ... the minimal surface equation reduces to harmonicity of the component functions ... So your unique continuation follows from the unique continuation property of the flat Laplacian'; Connor Mooney adds 'The result holds in arbitrary domain and target dimensions n, m, with weak replaced by strong' and that 'any C^1 weak solution to the minimal surface system ... is real analytic (a classical result of Morrey)'. The asker replied 'Thank you very much to both of you.' The Lean proof is the same harmonic-chart / analytic-continuation argument. Source: https://mathoverflow.net/questions/372870 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-372870.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-372870.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270611
+  },
+  "mo-371719": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/371719",
+    "https://doi.org/10.1016/0021-8693",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-371719.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-371719.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270615"
+   ],
+   "reason": "Community review (issue 270615): The MathOverflow post at https://mathoverflow.net/questions/371719 asks whether Q[t_1, ..., t_n] = A[x_1, ..., x_{n-1}] implies A is isomorphic to Q[t]. This 1-dimensional Zariski cancellation theorem over any field (in particular Q) was proved in 1972 by S. Abhyankar, P. Eakin, and W. Heinzer, 'On the uniqueness of the coefficient ring in a polynomial ring', Journal of Algebra 23 (1972), 310-342 at https://doi.org/10.1016/0021-8693(72)90134-2 , and is explicitly marked 'KNOWN' with this exact citation in the docstring of `statements/mo-371719.lean`. Lean statement docstring (`statements/mo-371719.lean`): \"KNOWN. This is the rational case of Corollary 2.8 of Abhyankar, Heinzer, and Eakin, *On the uniqueness of the coefficient ring in a polynomial ring*, J. Algebra 23 (1972), 310–342. Section 2.6 gives the normal subalgebra result used in the corollary. https://doi.org/10.1016/0021-8693(72)90134-2\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-371719.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-371719.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270615
+  },
+  "mo-374643": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/374643",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-374643.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-374643.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270630"
+   ],
+   "reason": "Community review (issue 270630): MathOverflow 374643 Q1 asks for 'a logical explanation' of why the number of Stieltjes-constant terms in sigma_r* equals the partition number p(r). In the comments Wolfgang writes that with delta_j := gamma_{j-1}/Gamma(j) 'the recursion formula should simply become sigma*_r = r delta_r + ... + sum_{j=1}^{r-2} delta_j sigma*_{r-j}, thus positive integer coefficients for each partition of r', and adds 'it's all homogenous of height r, whence the natural appearance of the partitions of r'. The asker replied 'Merci, this is a nice simplification'. The Lean `main` states `(stieltjesPolynomial r).support.card = Fintype.card (Nat.Partition r)`, and the proof is the same positivity argument. Source: https://mathoverflow.net/questions/374643 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-374643.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-374643.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270630
+  },
+  "mo-375002": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/375002",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-375002.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-375002.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270633"
+   ],
+   "reason": "Community review (issue 270633): MathOverflow 375002 asks for the limit of the thresholds a_n beyond which (1/8π)√x log^n x − |π(x) − li(x)| 0. Emil Jeřábek comments: 'For large n, (1/8π)√x(log x)^n is approximately 0 until a bit below x=e ... Thus, the limit of your sequence is e', with nth term 'e + cn^{-1} + O(n^{-2})'. The question's own update says 'Emil Jeřábek's comment helped to deduce that the limit of this sequence is e. So one of the questions is solved.' The Lean `main` states `(∀ n, 0 n → IsGLB (cutoffs n) (a n)) → Tendsto a atTop (𝓝 (Real.exp 1))`, and its docstring credits that comment. Source: https://mathoverflow.net/questions/375002 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-375002.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-375002.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270633
+  },
+  "mo-376916": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/376916",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-376916.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-376916.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270641"
+   ],
+   "reason": "Community review (issue 270641): The MathOverflow post at https://mathoverflow.net/questions/376916 asks whether there is a nontrivial measure on L^p or Sobolev spaces and proposes extending a ball-radius function mu_0(B_r(f)) = r (or r^2, e^r, etc.) to a Borel measure. Both parts formalized in `statements/mo-376916.lean`—existence of an atomless Borel probability measure and nonexistence of any Borel measure on an infinite-dimensional normed space giving every ball of radius r the same finite positive measure g(r)—are standard textbook results and were completely settled in the 2020 MathOverflow comment thread by Dieter Kadelka and Nate Eldredge (using the exact infinite-disjoint-balls argument proved in `proofs/mo-376916.lean`), with the asker requesting that Nate Eldredge post his comments as an answer. Source comment quotes (Nate Eldredge, November 19-20, 2020): \"The measure you're trying to construct would be translation invariant, and it's a famous and not-too-difficult fact that there can be no nontrivial translation invariant Borel measure on an infinite-dimensional Banach space.\" / \"What's shown in the proof is that, for instance, each ball of radius 1 contains infinitely many disjoint balls of radius 1/4…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270641
+  },
+  "mo-378886": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://doi.org/10.1090/S0002-9947-1989-0988881-4",
+    "https://mathoverflow.net/questions/378886",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378886.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378886.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270670"
+   ],
+   "reason": "Community review (issue 270670): MathOverflow 378886 asks whether every automorphism of G = Homeo(Cantor set) is conjugation by some f in G. YCor's comment answers: 'It's reduced to inner automorphism (i.e., Out=1). This follows from very general results of Rubin in the 80's ... this is even true for arbitrary group automorphisms', and gives the reference 'On the reconstruction of topological spaces from their groups of homeomorphisms by M. Rubin, Trans. AMS 312 no 2, 487-538 1989' (https://doi.org/10.1090/S0002-9947-1989-0988881-4). The Lean `main` states `∀ φ : G ≃* G, ∃! h : G, ∀ g : G, φ g = h * g * h⁻¹` with `G := (ℕ → Bool) ≃ₜ (ℕ → Bool)`, and its docstring credits Rubin's reconstruction theorem. Source: https://mathoverflow.net/questions/378886 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378886.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378886.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270670
   }
  },
  "checked": {
