@@ -10,43 +10,18 @@ a first visit surrounded by an occupied annulus. The former are charged
 to distinct values, the latter by spacing. Based on our earlier lemmas.
 -/
 
-namespace Occupancy
-open OMA.S_oeis_a383730_c2 OMA.R_oeis_a383730_c2_R3 Finset
+section
+open OMA.S_oeis_a383730_c2 OMA.R_oeis_a383730_c2_R3 OMA.R_oeis_a383730_c2_R3_H2_R1_H1_R1 Finset
+
+namespace Core383730
 
 def T (m : ℕ) := m*(m+1)/2
-
-lemma next (m : ℕ) : T (m+1) = T m + (m+1) := tri_step m
-lemma inc : StrictMono T := tri_inc
-
-lemma in_row (m r : ℕ) (h : r ≤ m) : t (m*(m+1)/2+r+1) = r+1 := by
-  let T := fun m : ℕ => m*(m+1)/2
-  have inc : StrictMono T := tri_inc
-  have tstep (k : ℕ) : T (k+1) = T k + (k+1) := tri_step k
-  have e : Nat.findGreatest (fun k => k*(k+1)/2 < T m+r+1) (T m+r+1) = m := by
-    apply Nat.findGreatest_eq_iff.mpr
-    refine ⟨le_trans (inc.id_le m) (by omega), fun _ => ?_, ?_⟩
-    · change T m < _
-      omega
-    intro k hk _ bad
-    change T k < _ at bad
-    have u := inc.monotone (show m+1 ≤ k by omega)
-    rw [tstep] at u
-    omega
-  unfold t
-  rw [e]
-  change T m+r+1-T m = r+1
-  omega
-
-lemma lens (m i : ℕ) (hi : i ≤ m) : t (T m+i+1) = i+1 := in_row m i hi
 
 noncomputable def Used (D n : ℕ) : Finset ℤ :=
   (Icc (-(3*(D : ℤ))) (3*(D : ℤ))).filter fun z => z ∈ pre n
 
-lemma used_mono (D : ℕ) : Monotone (Used D) := by
-  intro n m h z hz
-  obtain ⟨hg,hv⟩ := mem_filter.mp hz
-  obtain ⟨i,hi,he⟩ := (mem_pre _ _).mp hv
-  exact mem_filter.mpr ⟨hg,(mem_pre _ _).mpr ⟨i,hi.trans h,he⟩⟩
+lemma used_mono (D : ℕ) : Monotone (Used D) := fun _ _ h _ hz =>
+  mem_filter.mpr ⟨(mem_filter.mp hz).1,earlier (mem_filter.mp hz).2 h⟩
 
 lemma grow (D n : ℕ) (h : a (n+1) ∉ pre n) (hD : |a (n+1)| ≤ 3*(D : ℤ)) :
     #(Used D n)+1 ≤ #(Used D (n+1)) := by
@@ -62,7 +37,7 @@ lemma travel (m i j : ℕ) (hij : i+j ≤ m+1)
   induction j with
   | zero => simp
   | succ j ih =>
-    have ht : t (T m+i+j+1) = i+j+1 := by rw [add_assoc (T m) i j]; exact lens m _ (by omega)
+    have ht : t (T m+i+j+1) = i+j+1 := by rw [add_assoc (T m) i j]; exact in_row m _ (by omega)
     have e := ih (by omega) (fun k hk => ho k (by omega))
     rw [← Nat.add_assoc, fallback _ (ho j (by omega)), ht, pow_succ]
     push_cast
@@ -81,62 +56,28 @@ lemma shift (m i j : ℕ) (hij : i+j+1 ≤ m+1)
     (ho : ∀ l < j, a (T m+i+l+1) ∈ pre (T m+i+l)) :
     |a (T m+i+j+1)-a (T m+i)| ≤ 2*((i : ℤ)+j+1) := by
   have h := abs_le.mp (short m i j (by omega) ho)
-  have ht : t (T m+i+j+1) = i+j+1 := by rw [add_assoc (T m) i j]; exact lens m _ (by omega)
+  have ht : t (T m+i+j+1) = i+j+1 := by rw [add_assoc (T m) i j]; exact in_row m _ (by omega)
   rw [step, ht, abs_le]
   push_cast
   split <;> rcases neg_one_pow_eq_or ℤ (T m+i+j) with s|s <;>
     rw [s] <;> simp only [mul_one,mul_neg_one] <;> omega
 
-end Occupancy
-
-namespace Core383730
-open OMA.R_oeis_a383730_c2_R3 Occupancy
-lemma T_succ (m : ℕ) : T (m+1) = T m + (m+1) := tri_step m
-lemma T_mono : StrictMono T := tri_inc
-
-lemma same_bucket {x y k : ℕ} (hk : 0 < k) (h : x/k = y/k) :
-    x < y+k ∧ y < x+k := by
-  have h1 := Nat.mod_add_div x k
-  have h2 := Nat.mod_add_div y k
-  rw [h] at h1
-  have := Nat.mod_lt x hk
-  have := Nat.mod_lt y hk
-  omega
-end Core383730
-
 /-!
 Counting first visits for which both sides have been swept, even when
 large fully occupied intervals are present. Local work by @al5ar8.
 -/
-namespace Core383730
-open OMA.S_oeis_a383730_c2 OMA.R_oeis_a383730_c2_R3 Occupancy Finset
 
 def Guarded (D k L m : ℕ) (y : ℤ) : Prop :=
   |y| ≤ 4*(D : ℤ) ∧ y ∉ pre (T m) ∧ y ∈ pre (T (m+1)) ∧
     ∀ w : ℤ, L < |w-y| → |w-y| ≤ (k : ℤ) → w ∈ pre (T (m+1))
 
-lemma history_le {y : ℤ} {m n : ℕ} (h : y ∈ pre m) (hm : m ≤ n) : y ∈ pre n := by
-  obtain ⟨i,hi,he⟩ := (mem_pre _ _).mp h
-  exact (mem_pre _ _).mpr ⟨i,hi.trans hm,he⟩
-
 lemma guarded_spacing {D k L m n : ℕ} {y z : ℤ}
     (h : Guarded D k L m y) (h' : Guarded D k L n z)
     (hmn : m < n) (hc : |z-y| ≤ (k : ℤ)) : 0 < |z-y| ∧ |z-y| ≤ (L : ℤ) := by
-  have hn : z ∉ pre (T (m+1)) := fun hz => h'.2.1 (history_le hz (T_mono.monotone hmn))
+  have hn : z ∉ pre (T (m+1)) := fun hz => h'.2.1 (earlier hz (tri_inc.monotone hmn))
   refine ⟨abs_pos.mpr (sub_ne_zero.mpr ?_),le_of_not_gt fun hl => hn (h.2.2.2 z hl hc)⟩
   rintro rfl
   exact hn h.2.2.1
-
-lemma mod_gap {x y L : ℕ} (h : x%(L+1) = y%(L+1)) (hxy : y ≤ x+L) : y ≤ x := by
-  have a := Nat.mod_add_div x (L+1)
-  have b := Nat.mod_add_div y (L+1)
-  rw [h] at a
-  rcases le_or_gt (y/(L+1)) (x/(L+1)) with l|l
-  · have := Nat.mul_le_mul_left (L+1) l
-    omega
-  · have hh := Nat.mul_le_mul_left (L+1) (show x/(L+1)+1 ≤ y/(L+1) from l)
-    rw [Nat.mul_add,Nat.mul_one] at hh
-    omega
 
 theorem guarded_count {D k L : ℕ} {S : Finset ℕ}
     (h : ∀ m ∈ S, ∃ y : ℤ, Guarded D k L m y) :
@@ -159,9 +100,7 @@ theorem guarded_count {D k L : ℕ} {S : Finset ℕ}
     rw [abs_le] at h1
     have hi := mod_gap e (by omega)
     have hj := mod_gap e.symm (by omega)
-    have eql : y n - y m = 0 := by omega
-    rw [eql,abs_zero] at h0
-    omega
+    exact h0.ne' (abs_eq_zero.mpr (by omega))
   have card : #S ≤ #((range (8*D/(k+1)+1)) ×ˢ (range (L+1))) := by
     apply card_le_card_of_injOn f
     · intro m hm
@@ -172,13 +111,9 @@ theorem guarded_count {D k L : ℕ} {S : Finset ℕ}
         (le_of_not_gt (different m n hm hn e))
   simpa only [card_product,card_range] using card
 
-end Core383730
-
 /-! A383730, by Markel Zubia. Local proofs by @al5ar8.
     When a row has only repeats from a given point, they sweep
     all distances beyond its current column on both sides. -/
-namespace Core383730.Sparse
-open OMA.S_oeis_a383730_c2 OMA.R_oeis_a383730_c2_R3 Occupancy Finset
 
 lemma two_rays {m i k : ℕ} (cap : i + 2*k ≤ m+1)
     (old : ∀ j < 2*k, a (T m+i+j+1) ∈ pre (T m+i+j)) :
@@ -186,44 +121,29 @@ lemma two_rays {m i k : ℕ} (cap : i + 2*k ≤ m+1)
       z ∈ pre (T m+i+2*k) := by
   intro z lo hi
   let s := (-1 : ℤ)^(T m+i)
-  have one : s=1 ∨ s= -1 := neg_one_pow_eq_or ℤ _
   have v (j : ℕ) (hj : j ≤ k) :
       a (T m+i)+s*j ∈ pre (T m+i+2*k) := by
     have h := travel m i (2*j) (by omega) (fun l hl => old l (by omega))
     rw [pow_add (-1 : ℤ) (T m+i) (2*j), pow_mul] at h
     norm_num at h
-    refine (mem_pre _ _).mpr ⟨T m+i+2*j, by omega, ?_⟩
-    unfold s
-    apply mul_left_cancel₀ (show (4 : ℤ) ≠ 0 by decide)
-    linear_combination h
+    exact (mem_pre _ _).mpr ⟨T m+i+2*j, by omega, by unfold s; linarith⟩
   have w (j : ℕ) (hj : j < k) :
       a (T m+i)-s*((i : ℤ)+j+1) ∈ pre (T m+i+2*k) := by
     have h := travel m i (2*j+1) (by omega) (fun l hl => old l (by omega))
     rw [pow_add (-1 : ℤ) (T m+i) (2*j+1),pow_succ (-1 : ℤ) (2*j),pow_mul] at h
     norm_num at h
-    refine (mem_pre _ _).mpr ⟨T m+i+(2*j+1), by omega, ?_⟩
-    unfold s
-    apply mul_left_cancel₀ (show (4 : ℤ) ≠ 0 by decide)
-    linear_combination h
-  by_cases pos : 0 ≤ s*(z-a (T m+i))
-  · let j := (s*(z-a (T m+i))).toNat
-    have e : (j : ℤ)=s*(z-a (T m+i)) := Int.toNat_of_nonneg pos
-    rw [abs_le] at hi
-    have l : j ≤ k := by rcases one with g|g <;> rw [g] at e <;> norm_num at e <;> omega
-    have eq : a (T m+i)+s*j = z := by
-      rw [e];rcases one with g|g <;> rw [g] <;> ring
-    rw [←eq]
-    exact v j l
-  · let j := (-(s*(z-a (T m+i)))-i-1).toNat
-    rw [abs_le] at hi
-    rw [lt_abs] at lo
-    have e : (j : ℤ)=-(s*(z-a (T m+i)))-i-1 := by
-      apply Int.toNat_of_nonneg
-      rcases one with g|g <;> rw [g] at pos ⊢ <;> norm_num at pos ⊢ <;> omega
-    have l : j < k := by rcases one with g|g <;> rw [g] at e <;> norm_num at e <;> omega
-    have eq : a (T m+i)-s*((i : ℤ)+j+1)=z := by
-      rw [e];rcases one with g|g <;> rw [g] <;> ring
-    exact eq ▸ w j l
+    exact (mem_pre _ _).mpr ⟨T m+i+(2*j+1), by omega, by unfold s; linarith⟩
+  have key (d : ℤ) (lo : (i : ℤ) < |d|) (hi : |d| ≤ k) : a (T m+i)+s*d ∈ pre (T m+i+2*k) := by
+    rcases d.eq_nat_or_neg with ⟨j,rfl|rfl⟩
+    · exact v j (by simpa using hi)
+    rw [abs_neg,Nat.abs_cast] at lo hi
+    obtain ⟨l,rfl⟩ : ∃ l, j = i+l+1 := ⟨j-i-1, by omega⟩
+    convert w l (by omega) using 1
+    push_cast
+    ring
+  have u : |s| = 1 := abs_neg_one_pow _
+  have h := key (s*(z-a (T m+i))) (by rwa [abs_mul,u,one_mul]) (by rwa [abs_mul,u,one_mul])
+  rwa [← mul_assoc,show s*s=1 by simp [s,← mul_pow],one_mul,add_sub_cancel] at h
 
 lemma first_charge {m b : ℕ} (cap : 2*b ≤ m+1)
     (hole : ∃ z : ℤ, z ∉ pre (T m) ∧ |z-a (T m)| ≤ b) :
@@ -239,13 +159,8 @@ lemma first_charge {m b : ℕ} (cap : 2*b ≤ m+1)
       induction u with
       | zero => simpa using hz
       | succ j ih =>
-        apply ih (by omega)
-        obtain ⟨n,hn,hv⟩ := (mem_pre _ _).mp hz
-        rcases le_or_gt n (T m+j) with le|gt
-        · exact (mem_pre _ _).mpr ⟨n,le,hv⟩
-        rw [show n=T m+j+1 by omega] at hv
-        rw [←hv]
-        exact old j (by omega)
+        rw [← Nat.add_assoc,extend,List.mem_append,List.mem_singleton] at hz
+        exact ih (by omega) (hz.elim id fun h => h ▸ old j (by omega))
     exact miss (recover _ le_rfl (by simpa using e))
   let j := Nat.find ex
   obtain ⟨u,g⟩ : j < 2*b ∧ a (T m+j+1) ∉ pre (T m+j) := Nat.find_spec ex
@@ -257,12 +172,8 @@ lemma first_charge {m b : ℕ} (cap : 2*b ≤ m+1)
     exact Nat.find_min ex hl ⟨hl.trans u,bad⟩)
   simpa using h
 
-end Core383730.Sparse
-
 /-! A geometric progression of column cutoffs for A383730.
     Original recurrence by Markel Zubia. Local proof by @al5ar8. -/
-namespace Core383730.Sparse
-open OMA.S_oeis_a383730_c2 OMA.R_oeis_a383730_c2_R3 Occupancy Finset
 
 def rad (b K j : ℕ) := 2*b*(2*K+1)^j
 
@@ -271,11 +182,8 @@ lemma rad_next (b K j : ℕ) : rad b K (j+1) = rad b K j + 2*(K * rad b K j) := 
   rw [pow_succ]
   ring
 
-lemma rad_mono (b K : ℕ) : Monotone (rad b K) := by
-  apply monotone_nat_of_le_succ
-  intro j
-  rw [rad_next]
-  omega
+lemma rad_mono (b K : ℕ) : Monotone (rad b K) := fun _ _ h =>
+  Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) h)
 
 lemma rad_start (b K : ℕ) : rad b K 0=2*b := by simp [rad]
 
@@ -290,13 +198,13 @@ lemma advance {D m b K j i : ℕ} (cap : rad b K (j+1) ≤ m+1)
   let k := K * rad b K j
   have eq : rad b K (j+1) = rad b K j+2*k := rad_next b K j
   have up : i+2*k ≤ m+1 := by omega
-  have endtime := T_succ m
+  have endtime : T (m+1) = T m+(m+1) := tri_step m
   have ex : ∃ l < 2*k, a (T m+i+l+1) ∉ pre (T m+i+l) := by
     by_contra! old
     apply notrap
     refine ⟨a (T m+i), by omega, new, (mem_pre _ _).mpr ⟨_,by omega,rfl⟩,?_⟩
     intro z l u
-    exact history_le (two_rays up old z (by omega) u) (by omega)
+    exact earlier (two_rays up old z (by omega) u) (by omega)
   let l := Nat.find ex
   obtain ⟨u,fr⟩ : l < 2*k ∧ a (T m+i+l+1) ∉ pre (T m+i+l) := Nat.find_spec ex
   have moved := shift m i l (by omega) (by
@@ -310,20 +218,8 @@ lemma advance {D m b K j i : ℕ} (cap : rad b K (j+1) ≤ m+1)
   push_cast
   exact moved
 
-end Core383730.Sparse
-
-
 /-! A383730. Counting gains in the absence of empty annuli.
     Local proofs by @al5ar8. Recurrence by Markel Zubia. -/
-namespace Core383730.Sparse
-open OMA.S_oeis_a383730_c2 OMA.R_oeis_a383730_c2_R3 Occupancy Finset
-
-lemma gain_at {D m i : ℕ} (hi : 0 < i)
-    (fr : a (T m+i) ∉ pre (T m+i-1)) (sz : |a (T m+i)| ≤ 3*(D : ℤ)) :
-    #(Used D (T m+i-1))+1 ≤ #(Used D (T m+i)) := by
-  have eq : T m+i-1+1=T m+i := by omega
-  have h := grow D (T m+i-1) (by rwa [eq]) (by rwa [eq])
-  rwa [eq] at h
 
 lemma chain {D b K r m : ℕ} (cap : rad b K r ≤ m+1) (lim : (r+1)*(2*rad b K r) ≤ D)
     (start : |a (T m)| ≤ 2*(D : ℤ)) (hole : ∃ z : ℤ, z ∉ pre (T m) ∧ |z-a (T m)| ≤ b)
@@ -359,7 +255,7 @@ lemma chain {D b K r m : ℕ} (cap : rad b K r ≤ m+1) (lim : (r+1)*(2*rad b K 
     | succ j ih =>
       obtain ⟨i,ip,iu,f,sz,ct⟩ := ih (by omega)
       have u := ub j (by omega)
-      have f0 : a (T m+i) ∉ pre (T m) := fun t => f (history_le t (by omega))
+      have f0 : a (T m+i) ∉ pre (T m) := fun t => f (earlier t (by omega))
       have bnd := (rad_mono b K hj)
       obtain ⟨n,lt,nu,fn,d⟩ := advance (D:=D) (bnd.trans cap) iu (by omega) f0 (notrap j hj)
       have sn : |a (T m+n)| ≤ 2*(D : ℤ)+((j+1+1)*L : ℕ) := by
@@ -369,101 +265,60 @@ lemma chain {D b K r m : ℕ} (cap : rad b K r ≤ m+1) (lim : (r+1)*(2*rad b K 
         omega
       refine ⟨n,by omega,nu,fn,sn,?_⟩
       have h1 := card_le_card (used_mono D (show T m+i ≤ T m+n-1 by omega))
-      have h2 := gain_at (D:=D) (by omega : 0 < n) fn (by have := ub (j+1) hj;omega)
+      have eq : T m+n-1+1=T m+n := by omega
+      have h2 := grow D (T m+n-1) (by rwa [eq]) (by rw [eq]; have := ub (j+1) hj;omega)
+      rw [eq] at h2
       omega
   obtain ⟨i,_,up,_,_,u⟩ := series r le_rfl
-  exact u.trans (card_le_card (used_mono D (by rw [T_succ];omega)))
-
-end Core383730.Sparse
-
-
+  exact u.trans (card_le_card (used_mono D ((Nat.add_le_add_left (up.trans cap) _).trans (tri_step m).ge)))
 
 /-! A383730. Sum the costs over finitely many geometric scales.
     Local work by @al5ar8. Recurrence by Markel Zubia. -/
-namespace Core383730.Sparse
-open OMA.S_oeis_a383730_c2 OMA.R_oeis_a383730_c2_R3 Occupancy Finset
 
 lemma payment {D r : ℕ} (S : Finset ℕ)
     (memb : ∀ m ∈ S, m ≤ D ∧ #(Used D (T m))+r ≤ #(Used D (T (m+1)))) :
     r * #S ≤ 6*D+1 := by
-  have induction_step (n : ℕ) : r * #(S ∩ range n) ≤ #(Used D (T n)) := by
+  have step (n : ℕ) : r * #((range n).filter (· ∈ S)) ≤ #(Used D (T n)) := by
     induction n with
     | zero => simp
     | succ n ih =>
-      rw [range_add_one]
-      by_cases h : n ∈ S
-      · have e : S ∩ insert n (range n) = insert n (S ∩ range n) := by
-          ext m
-          by_cases b : m=n <;> simp [b,h]
-        rw [e,card_insert_of_notMem (by simp),Nat.mul_add,Nat.mul_one]
-        exact (Nat.add_le_add_right ih r).trans (memb n h).2
-      have e : S ∩ insert n (range n) = S ∩ range n := by
-        ext m
-        by_cases b : m=n <;> simp [b,h]
-      rw [e]
-      exact ih.trans (card_le_card (used_mono D (inc.monotone (by omega))))
-  have final := induction_step (D+1)
-  have sub : S ⊆ range (D+1) := fun m hm => mem_range.mpr (Nat.lt_succ_of_le (memb m hm).1)
-  rw [inter_eq_left.mpr sub] at final
-  refine final.trans ((card_le_card (filter_subset _ _)).trans ?_)
+      rw [range_add_one,filter_insert]
+      split
+      · rw [card_insert_of_notMem (by simp),Nat.mul_add_one]
+        exact (Nat.add_le_add_right ih r).trans (memb n ‹_›).2
+      exact ih.trans (card_le_card (used_mono D (tri_inc.monotone n.le_succ)))
+  have final := step (D+1)
+  rw [filter_mem_eq_inter,inter_eq_right.mpr fun m hm => mem_range.mpr (Nat.lt_succ_of_le (memb m hm).1)] at final
+  refine final.trans ((card_filter_le _ _).trans ?_)
   rw [Int.card_Icc]
   omega
 
 lemma bucket_price {D K L : ℕ} (l : 0 < L) (h : K*L ≤ D) :
     K*((8*D/(K*L+1)+1)*(L+1)) ≤ 18*D := by
-  let n := 8*D/(K*L+1)
-  have a : n*(K*L+1) ≤ 8*D := Nat.div_mul_le_self _ _
-  have t : (n+1)*(K*L) ≤ 9*D := by
-    rw [Nat.mul_add] at a
-    rw [Nat.add_mul,one_mul]
-    omega
-  calc
-    _ ≤ K*((n+1)*(2*L)) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (by omega))
-    _ = 2*((n+1)*(K*L)) := by ring
-    _ ≤ 18*D := by omega
+  have a := Nat.div_mul_le_self (8*D) (K*L+1)
+  have b := Nat.mul_le_mul_left (K*(8*D/(K*L+1)+1)) (show L+1 ≤ 2*L by omega)
+  nlinarith [(8*D/(K*L+1)).zero_le]
 
 lemma trap_total {D K b r : ℕ} (pos : 0 < b) (lim : rad b K r ≤ D)
     (S : Finset ℕ) (pay : ∀ m ∈ S, ∃ j < r, Trapped D b K j m) :
     K * #S ≤ r * (18*D) := by
   classical
-  induction r generalizing S with
-  | zero =>
-    have emp : S=∅ := eq_empty_iff_forall_notMem.mpr (by
-      intro m hm
-      obtain ⟨j,hj,_⟩ := pay m hm
-      omega)
-    simp [emp]
-  | succ r ih =>
-    let R := S.filter (Trapped D b K r)
-    let Q := S.filter (fun m => ¬Trapped D b K r m)
-    have hq : K * #Q ≤ r*(18*D) := by
-      apply ih ((rad_mono b K (Nat.le_succ _)).trans lim)
-      intro m hm
-      obtain ⟨mS,h⟩ := mem_filter.mp hm
-      obtain ⟨j,hj,hp⟩ := pay m mS
-      exact ⟨j,by by_contra! bad;apply h; rwa [show r=j by omega],hp⟩
-    have hr : K * #R ≤ 18*D := by
-      have a := rad_mono b K (Nat.zero_le r)
-      rw [rad_start] at a
-      have h := guarded_count (D:=D) (k:=K*rad b K r) (L:=rad b K r)
-        (S:=R) (fun _ hm => (mem_filter.mp hm).2)
-      rw [rad_next] at lim
-      exact (Nat.mul_le_mul_left K h).trans (bucket_price (by omega) (by omega))
-    have c : #S ≤ #Q+#R := by
-      refine (card_le_card ?_).trans (card_union_le Q R)
-      intro m hm
-      by_cases h : Trapped D b K r m
-      · exact mem_union.mpr (.inr (mem_filter.mpr ⟨hm,h⟩))
-      · exact mem_union.mpr (.inl (mem_filter.mpr ⟨hm,h⟩))
-    rw [Nat.succ_mul]
-    exact (Nat.mul_le_mul_left K c).trans (by rw [Nat.mul_add];omega)
-
-end Core383730.Sparse
+  have sub : S ⊆ (range r).biUnion fun j => S.filter (Trapped D b K j) := fun m hm => by
+    obtain ⟨j,hj,h⟩ := pay m hm
+    exact mem_biUnion.mpr ⟨j,mem_range.mpr hj,mem_filter.mpr ⟨hm,h⟩⟩
+  refine (Nat.mul_le_mul_left K ((card_le_card sub).trans card_biUnion_le)).trans ?_
+  rw [mul_sum]
+  refine (sum_le_card_nsmul _ _ (18*D) fun j hj => ?_).trans (by rw [card_range,smul_eq_mul])
+  have a := rad_mono b K (Nat.zero_le j)
+  rw [rad_start] at a
+  have h := guarded_count (D:=D) (k:=K*rad b K j) (L:=rad b K j)
+    (S:=S.filter (Trapped D b K j)) (fun _ hm => (mem_filter.mp hm).2)
+  have c := (rad_mono b K (mem_range.mp hj)).trans lim
+  rw [rad_next] at c
+  exact (Nat.mul_le_mul_left K h).trans (bucket_price (by omega) (by omega))
 
 /-! A383730. A finite bound on endpoints near missing sites.
     Original recurrence by Markel Zubia. Proof by @al5ar8. -/
-namespace Core383730.Sparse
-open OMA.S_oeis_a383730_c2 OMA.R_oeis_a383730_c2_R3 Occupancy Finset
 
 def Close (D b m : ℕ) : Prop :=
   m ≤ D ∧ |a (T m)| ≤ 2*(D : ℤ) ∧ ∃ z : ℤ, z ∉ pre (T m) ∧ |z-a (T m)| ≤ b
@@ -477,12 +332,11 @@ lemma close_sum {D b K r : ℕ} (pos : 0 < b) (lim : (r+1)*(2*rad b K r) ≤ D)
   refine ⟨#V,#U,?_,?_,?_⟩
   · have sub : S ⊆ (range (rad b K r) ∪ V) ∪ U := by
       intro m hm
-      by_cases small : m < rad b K r
-      · exact mem_union.mpr (.inl (mem_union.mpr (.inl (mem_range.mpr small))))
+      simp only [U,V,mem_union,mem_filter,mem_range,hm,true_and]
       by_cases h : ∃ j < r, Trapped D b K j m
-      · exact mem_union.mpr (.inr (mem_filter.mpr ⟨hm,h⟩))
+      · exact .inr h
       push Not at h
-      exact mem_union.mpr (.inl (mem_union.mpr (.inr (mem_filter.mpr ⟨hm,by omega,h⟩))))
+      exact .inl ((lt_or_ge m _).imp_right fun _ => ⟨by omega,h⟩)
     have c := (card_le_card sub).trans (card_union_le _ _)
     have h := card_union_le (range (rad b K r)) V
     rw [card_range] at h
@@ -522,9 +376,9 @@ theorem close_count {D b p : ℕ} (pp : 0 < p) (pos : 0 < b) (h : scale p*b ≤ 
   rw [Nat.mul_add,Nat.mul_add] at f
   omega
 
-end Core383730.Sparse
+end Core383730
 
-open OMA.S_oeis_a383730_c2 Core383730.Sparse Finset
+open Core383730
 
 theorem OMA.solution : OMA.R_oeis_a383730_c2_R3_H2_R1_H1_R1_H2_R1.H1 := by
   intro p hp
@@ -534,18 +388,15 @@ theorem OMA.solution : OMA.R_oeis_a383730_c2_R3_H2_R1_H1_R1_H2_R1.H1 := by
   intro D hD S hS
   have positive : 0 < 4*(D/L) := Nat.mul_pos (by decide) (Nat.div_pos hD lp)
   have v : scale (2*p)*(4*(D/L)) ≤ 2*D := by
-    have bound := Nat.mul_le_mul_right (D/L) (show 4*scale (2*p) ≤ L from Nat.le_succ _)
-    have f := bound.trans (Nat.mul_div_le D L)
-    rw [show scale (2*p)*(4*(D/L))=4*scale (2*p)*(D/L) by ring]
-    exact f.trans (by omega)
+    have := Nat.mul_div_le D L
+    change (4*scale (2*p)+1)*(D/L) ≤ D at this
+    nlinarith
   have z : 2*p * #S ≤ 2*D := by
     apply close_count (by omega : 0 < 2*p) positive v
     intro m hm
     obtain ⟨small,cen,y,free,r⟩ := hS m hm
-    refine ⟨by omega,?_,y,free,?_⟩
-    · rw [Nat.cast_mul,Nat.cast_ofNat,show 2*(2*(D:ℤ))=4*(D:ℤ) by ring]
-      exact cen
-    · rw [Nat.cast_mul,Nat.cast_ofNat]
-      exact r
+    exact ⟨by omega,cen.trans_eq (by push_cast; ring),y,free,by exact_mod_cast r⟩
   rw [Nat.mul_assoc] at z
   omega
+
+end
