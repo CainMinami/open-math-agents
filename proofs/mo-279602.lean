@@ -1,17 +1,15 @@
 import OMAStatements.S_mo_279602
-import Mathlib
 
-open OMA.S_mo_279602 in
+open OMA.S_mo_279602
+
 theorem OMA.solution : type_of% @OMA.S_mo_279602.main := by
   intro N
-  refine ⟨fun z hz => ?_, ?_⟩
-  · have hz0 : z ≠ 0 := by rintro rfl; simp at hz
-    calc ‖S N z‖ ≤ ∑ n ∈ Finset.Icc 1 N, ‖z ^ (H n : ℂ)‖ := norm_sum_le _ _
-      _ = ∑ n ∈ Finset.Icc 1 N, (1 : ℝ) := by
-          apply Finset.sum_congr rfl
-          intro n _
-          rw [Complex.norm_cpow_of_ne_zero hz0, hz]
-          simp
-      _ = N := by simp
-  · unfold S
-    simp [Complex.one_cpow]
+  constructor
+  · intro z hz
+    unfold S
+    calc
+      ‖∑ n ∈ Finset.Icc 1 N, z ^ (H n : ℂ)‖
+          ≤ ∑ n ∈ Finset.Icc 1 N, ‖z ^ (H n : ℂ)‖ := norm_sum_le _ _
+      _ = N := by
+        simp [Complex.norm_cpow_real, hz]
+  · simp [S]
