@@ -1,58 +1,35 @@
 import OMAStatements.S_mse_4781908
-import Mathlib
 
-theorem OMA.proj_dom {V : Type} [DecidableEq V] (G : SimpleGraph V) (D : Finset (V × Bool))
-    (hD : OMA.S_mse_4781908.dominates (OMA.S_mse_4781908.doubled G) D) :
-    OMA.S_mse_4781908.dominates G (D.image Prod.fst) := by
-  intro v
-  obtain ⟨u, hu, h⟩ := hD (v, false)
-  refine ⟨u.1, Finset.mem_image_of_mem _ hu, ?_⟩
-  rcases h with h | h
-  · left; rw [h]
-  · rcases h with h | h
-    · right; exact h
-    · left; exact h.1
-
-theorem OMA.lift_dom {V : Type} [DecidableEq V] (G : SimpleGraph V) (S : Finset V) (b : Bool)
-    (hS : OMA.S_mse_4781908.dominates G S) :
-    OMA.S_mse_4781908.dominates (OMA.S_mse_4781908.doubled G)
-      (S.image (fun v => ((v, b) : V × Bool))) := by
-  intro v
-  obtain ⟨u, hu, h⟩ := hS v.1
-  refine ⟨(u, b), Finset.mem_image_of_mem _ hu, ?_⟩
-  rcases h with h | h
-  · by_cases hb : b = v.2
-    · left; exact Prod.ext h hb
-    · right; exact Or.inr ⟨h, hb⟩
-  · right; exact Or.inl h
+-- Credit: @Oceanswave
+/-! Direct proof of `mse-4781908`: dominating set equivalence on the doubled graph. -/
 
 theorem OMA.solution : type_of% @OMA.S_mse_4781908.main := by
   intro V _ G k
   constructor
-  · rintro ⟨S, hS, hk⟩
-    refine ⟨S.image (fun v => ((v, false) : V × Bool)), S.image (fun v => ((v, true) : V × Bool)),
-      OMA.lift_dom G S false hS, OMA.lift_dom G S true hS, ?_⟩
-    have h1 : (S.image (fun v => ((v, false) : V × Bool))).card = S.card :=
-      Finset.card_image_of_injective _ (fun a b h => by simpa using h)
-    have h2 : (S.image (fun v => ((v, true) : V × Bool))).card = S.card :=
-      Finset.card_image_of_injective _ (fun a b h => by simpa using h)
-    have h3 : (S.image (fun v => ((v, false) : V × Bool))) ∩
-        (S.image (fun v => ((v, true) : V × Bool))) = ∅ := by
-      ext x
-      constructor
-      · intro hx
-        rw [Finset.mem_inter, Finset.mem_image, Finset.mem_image] at hx
-        obtain ⟨⟨a, _, rfl⟩, ⟨b, _, hb⟩⟩ := hx
-        simp at hb
-      · intro hx
-        simp at hx
-    rw [h1, h2, h3, Finset.card_empty]
+  · rintro ⟨S, hS, hcard⟩
+    have hdom : ∀ c : Bool, OMA.S_mse_4781908.dominates (OMA.S_mse_4781908.doubled G) (S.image (·, c)) := fun c ⟨v, b⟩ => by
+      rcases hS v with ⟨u, hu, rfl | hadj⟩
+      · refine ⟨(u, c), Finset.mem_image.mpr ⟨u, hu, rfl⟩, ?_⟩
+        by_cases hcb : c = b
+        · exact Or.inl (congrArg (u, ·) hcb)
+        · exact Or.inr (Or.inr ⟨rfl, hcb⟩)
+      · exact ⟨(u, c), Finset.mem_image.mpr ⟨u, hu, rfl⟩, Or.inr (Or.inl hadj)⟩
+    refine ⟨S.image (·, true), S.image (·, false), hdom true, hdom false, ?_⟩
+    have hdisj : Disjoint (S.image (·, true)) (S.image (·, false)) := Finset.disjoint_left.mpr fun p hp1 hp2 => by
+      rcases Finset.mem_image.mp hp1 with ⟨u, _, rfl⟩
+      rcases Finset.mem_image.mp hp2 with ⟨w, _, h⟩
+      exact Bool.noConfusion (congrArg Prod.snd h)
+    rw [Finset.disjoint_iff_inter_eq_empty.mp hdisj, Finset.card_empty,
+      Finset.card_image_of_injective S (fun _ _ h => congrArg Prod.fst h),
+      Finset.card_image_of_injective S (fun _ _ h => congrArg Prod.fst h)]
     omega
-  · rintro ⟨A, B, hA, hB, hk⟩
-    by_cases h : A.card ≤ B.card
-    · refine ⟨A.image Prod.fst, OMA.proj_dom G A hA, ?_⟩
-      have := Finset.card_image_le (s := A) (f := Prod.fst)
-      omega
-    · refine ⟨B.image Prod.fst, OMA.proj_dom G B hB, ?_⟩
-      have := Finset.card_image_le (s := B) (f := Prod.fst)
-      omega
+  · rintro ⟨A, B, hA, hB, hcard⟩
+    have hproj : ∀ C : Finset (V × Bool), OMA.S_mse_4781908.dominates (OMA.S_mse_4781908.doubled G) C →
+        OMA.S_mse_4781908.dominates G (C.image Prod.fst) := fun C hC v => by
+      rcases hC (v, true) with ⟨⟨u, b⟩, hu, hEq | hadj | ⟨huv, _⟩⟩
+      · exact ⟨u, Finset.mem_image.mpr ⟨(u, b), hu, rfl⟩, Or.inl (congrArg Prod.fst hEq)⟩
+      · exact ⟨u, Finset.mem_image.mpr ⟨(u, b), hu, rfl⟩, Or.inr hadj⟩
+      · exact ⟨u, Finset.mem_image.mpr ⟨(u, b), hu, rfl⟩, Or.inl huv⟩
+    rcases le_or_gt A.card k with hAk | hAk
+    · exact ⟨A.image Prod.fst, hproj A hA, Finset.card_image_le.trans hAk⟩
+    · exact ⟨B.image Prod.fst, hproj B hB, Finset.card_image_le.trans (by omega)⟩
