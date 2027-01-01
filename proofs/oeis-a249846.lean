@@ -116,40 +116,13 @@ theorem card_by_head {j : ℕ} (Q : (Fin (k + 1) → Fin j) → Prop) [Decidable
 
 end Head
 
-lemma ch2 (n : ℕ) : ((n + 1).choose 2 : ℚ) = (n + 1) * n / 2 := by
-  rw [Nat.cast_choose_two]; push_cast; ring
-
-lemma ch3 (n : ℕ) : ((n + 1).choose 3 : ℚ) = (n + 1) * n * (n - 1) / 6 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    rw [Nat.choose_succ_succ' (m + 1) 2, Nat.cast_add, ih, ch2]
-    push_cast
-    ring
-
-lemma ch4 (n : ℕ) : ((n + 1).choose 4 : ℚ) = (n + 1) * n * (n - 1) * (n - 2) / 24 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    rw [Nat.choose_succ_succ' (m + 1) 3, Nat.cast_add, ih, ch3]
-    push_cast
-    ring
-
-lemma ch5 (n : ℕ) : ((n + 1).choose 5 : ℚ) = (n + 1) * n * (n - 1) * (n - 2) * (n - 3) / 120 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    rw [Nat.choose_succ_succ' (m + 1) 4, Nat.cast_add, ih, ch4]
-    push_cast
-    ring
-
-lemma ch6 (n : ℕ) : ((n + 1).choose 6 : ℚ) = (n + 1) * n * (n - 1) * (n - 2) * (n - 3) * (n - 4) / 720 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    rw [Nat.choose_succ_succ' (m + 1) 5, Nat.cast_add, ih, ch5]
-    push_cast
-    ring
+lemma step (m k : ℕ) : (m.choose (k+1) : ℚ) = m.choose k * ((m:ℚ) - k) / (k+1) := by
+  by_cases h : k ≤ m
+  · rw [eq_div_iff (by positivity), ← Nat.cast_sub h]
+    exact_mod_cast Nat.choose_succ_right_eq m k
+  · rw [Nat.choose_eq_zero_of_lt (by omega : m < k+1),
+      Nat.choose_eq_zero_of_lt (by omega : m < k)]
+    simp
 
 lemma hP : ∀ (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin 6 → Fin m),
     good (fun i => e₁ (g i)) ↔ good (fun i => e₂ (g i)) := by
@@ -365,8 +338,8 @@ lemma a_eq (n : ℕ) : (a n : ℚ) =
   obtain ⟨p0, p1, p2, p3, p4, p5, p6⟩ := pcv
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, p0, p1, p2, p3, p4, p5, p6]
   push_cast
-  simp only [ch2, ch3, ch4, ch5, ch6]
-  simp
+  rw [step _ 5, step _ 4, step _ 3, step _ 2, step _ 1]
+  norm_num
   ring
 
 lemma values : a 1 = 10 ∧ a 2 = 198 ∧ a 3 = 1500 ∧ a 4 = 6916 ∧ a 5 = 23526 ∧ a 6 = 65226 ∧ a 7 = 156184 := by
@@ -377,15 +350,9 @@ lemma values : a 1 = 10 ∧ a 2 = 198 ∧ a 3 = 1500 ∧ a 4 = 6916 ∧ a 5 = 23
 /-- Barker's recurrence, for n > 7. -/
 theorem recurrence (n : ℕ) (hn : 7 < n) :
     (a n : ℤ) = 7 * a (n - 1) - 21 * a (n - 2) + 35 * a (n - 3) - 35 * a (n - 4) + 21 * a (n - 5) - 7 * a (n - 6) + a (n - 7) := by
-  obtain ⟨q, rfl⟩ : ∃ q, n = q + 8 := ⟨n - 8, by omega⟩
-  simp only [show q + 8 - 1 = q + 7 by omega, show q + 8 - 2 = q + 6 by omega, show q + 8 - 3 = q +
-    5 by omega, show q + 8 - 4 = q + 4 by omega, show q + 8 - 5 = q + 3 by omega, show q + 8 - 6 =
-    q + 2 by omega, show q + 8 - 7 = q + 1 by omega]
-  have h : (a (q + 8) : ℚ) = 7 * a (q + 7) - 21 * a (q + 6) + 35 * a (q + 5) - 35 * a (q + 4) + 21 * a (q + 3) - 7 * a (q + 2) + a (q + 1) := by
-    rw [a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq]
-    push_cast
-    ring
-  exact_mod_cast h
+  qify
+  simp (disch := omega) only [a_eq, Nat.cast_sub, Nat.cast_ofNat, Nat.cast_one]
+  ring
 
 /-- Barker's g.f., as A(x) (1 - x)^7 = N(x) in Z[[x]]. -/
 theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 7 =
@@ -430,3 +397,4 @@ end OMA.S_oeis_a249846
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a249846.main :=
   OMA.S_oeis_a249846.conjecture
+
