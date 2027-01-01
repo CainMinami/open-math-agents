@@ -3,6 +3,7 @@ import Mathlib.Tactic
 
 open OMA.S_oeis_a195068 Filter Topology Finset
 
+-- Adapted from the proof on main. Linearize the exponent at the total child degree.
 namespace RecursiveCoefficientGrowth
 
 private lemma initial : term 0 = 1 := by rw [term]; simp
@@ -74,16 +75,6 @@ private lemma rootCost (r t : ℕ) :
 private noncomputable def envelope (b : ℝ) (m : ℕ) : ℝ :=
   b^(2*m)*3^((m:ℝ)^2/6)
 
-private lemma envelopeMul (b : ℝ) (hb : 0≤b) (i j : ℕ) :
-    envelope b i * envelope b j ≤ envelope b (i+j) := by
-  unfold envelope
-  rw [Nat.mul_add,pow_add]
-  push_cast
-  rw [mul_mul_mul_comm,←Real.rpow_add (by norm_num : (0:ℝ)<3)]
-  apply mul_le_mul_of_nonneg_left _ (by positivity)
-  apply Real.rpow_le_rpow_of_exponent_le (by norm_num)
-  nlinarith [show 0 ≤ (i:ℝ)*j by positivity]
-
 private lemma upper (n : ℕ) : (term n:ℝ) ≤ envelope ((n:ℝ)+1) n := by
   classical
   induction n using Nat.strong_induction_on with
@@ -99,30 +90,30 @@ private lemma upper (n : ℕ) : (term n:ℝ) ≤ envelope ((n:ℝ)+1) n := by
       let t := n-(j+1)
       have tj : (j+1)+t=n := by dsimp [t]; have := mem_range.mp hj; omega
       have count : ((allocations t (j+1)).card:ℝ) ≤ b^(j+1) := by
-        have natCount : (allocations t (j+1)).card ≤ (t+1)^(j+1) := by
-          simpa [allocations,Fintype.card_fun] using
-            (card_filter_le (s:=(univ : Finset (Fin (j+1) → Fin (t+1)))) (fun f => (∑ i,(f i:ℕ))=t))
-        have cardBound : (allocations t (j+1)).card ≤ (n+1)^(j+1) :=
-          natCount.trans (Nat.pow_le_pow_left (by omega) _)
         dsimp [b]
-        exact_mod_cast cardBound
+        have h := card_le_univ (allocations t (j+1))
+        simp only [Fintype.card_fun, Fintype.card_fin] at h
+        exact_mod_cast h.trans (Nat.pow_le_pow_left (by omega : t+1≤n+1) _)
       have products (f : Fin (j+1) → Fin (t+1)) (hf : f ∈ allocations t (j+1)) :
           (∏ i, (term (f i:ℕ):ℝ)) ≤ envelope b t := by
         have total := (mem_filter.mp hf).2
-        have part (s : Finset (Fin (j+1))) :
-            (∏ i ∈ s, (term (f i:ℕ):ℝ)) ≤ envelope b (∑ i ∈ s, (f i:ℕ)) := by
-          induction s using Finset.induction_on with
-          | empty => simp [envelope]
-          | @insert x s hx hs =>
-            simp only [prod_insert hx,sum_insert hx]
-            have lx := (f x).isLt
-            have a := ih (f x:ℕ) (by omega)
-            have bx : (f x:ℝ)+1 ≤ b := by dsimp [b]; exact_mod_cast (show (f x:ℕ)+1≤n+1 by omega)
-            have ax : (term (f x:ℕ):ℝ) ≤ envelope b (f x) := a.trans
-              (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (by positivity) bx _) (by positivity))
-            exact (mul_le_mul ax hs (by positivity) (by unfold envelope; positivity)).trans
-              (envelopeMul b (by linarith) _ _)
-        simpa only [total] using part univ
+        -- Each child of degree m ≤ t costs at most c^m, and the degrees add up to t.
+        let c : ℝ := b^2 * 3^((t:ℝ)/6)
+        have eq (m : ℕ) : c^m = b^(2*m) * 3^((t:ℝ)/6*m) := by
+          rw [pow_mul, Real.rpow_mul_natCast (by norm_num : (0:ℝ) ≤ 3)]
+          exact mul_pow _ _ _
+        have step (i : Fin (j+1)) (_ : i ∈ univ) : (term (f i:ℕ):ℝ) ≤ c^(f i:ℕ) := by
+          have h := (f i).isLt
+          rw [eq]
+          refine (ih _ (by omega : (f i:ℕ)<n)).trans (mul_le_mul
+            (pow_le_pow_left₀ (by positivity) ?_ _) ?_ (by positivity) (by positivity))
+          · dsimp [b]; exact_mod_cast (show (f i:ℕ)+1≤n+1 by omega)
+          · apply Real.rpow_le_rpow_of_exponent_le (by norm_num)
+            have ht : (f i:ℝ) ≤ t := by exact_mod_cast (show (f i:ℕ)≤t by omega)
+            nlinarith [Nat.cast_nonneg (α := ℝ) (f i:ℕ)]
+        refine (prod_le_prod (by intros; positivity) step).trans_eq ?_
+        rw [prod_pow_eq_pow_sum, total, eq, show (t:ℝ)/6*t=(t:ℝ)^2/6 by ring]
+        rfl
       have summed := sum_le_sum (s:=allocations t (j+1)) (fun f hf => products f hf)
       simp only [sum_const,nsmul_eq_mul] at summed
       have scaled := (rootCost (j+1) t)
@@ -155,15 +146,13 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a195068.main := by
     simpa [Function.comp_def] using Real.isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp
       (tendsto_natCast_atTop_atTop (R:=ℝ))
   have logSmall : Tendsto (fun n : ℕ => Real.log ((n:ℝ)+1)/(n:ℝ)) atTop (𝓝 0) := by
-    have h := lg.const_mul 2
-    rw [mul_zero] at h
-    apply squeeze_zero' _ _ h
-    · exact Eventually.of_forall fun n => div_nonneg
-        (Real.log_nonneg (le_add_of_nonneg_left (Nat.cast_nonneg n))) (by positivity)
-    · filter_upwards [eventually_ge_atTop 2] with n hn
-      have h2 : (2:ℝ) ≤ n := by exact_mod_cast hn
-      rw [←mul_div_assoc,←show Real.log ((n:ℝ)^2) = 2*Real.log n by simp [Real.log_pow]]
-      exact div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by nlinarith)) (by positivity)
+    have h := (lg.comp (tendsto_add_atTop_nat 1)).mul (inv.const_add 1)
+    rw [zero_mul] at h
+    apply h.congr'
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    simp only [Function.comp_apply,Nat.cast_add,Nat.cast_one]
+    field_simp
+
   have low : Tendsto (fun n : ℕ => (3:ℝ)^((1:ℝ)/6-(1/2)*(1/(n:ℝ)))) atTop
       (𝓝 ((3:ℝ)^((1:ℝ)/6))) := by
     have e := (tendsto_const_nhds (x:=(1:ℝ)/6)).sub (inv.const_mul ((1:ℝ)/2))
@@ -180,7 +169,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a195068.main := by
     rw [←Real.rpow_mul (by norm_num : (0:ℝ)≤3)] at h
     have E : (n:ℝ)*((n:ℝ)-3)/6*(1/(n:ℝ)^2)=1/6-(1/2)*(1/(n:ℝ)) := by
       field_simp [hpos.ne']
-      <;> ring
+      ring
     rwa [E] at h
   · filter_upwards [eventually_gt_atTop 0] with n hn
     have hpos : (0:ℝ)<n := by exact_mod_cast hn
@@ -193,3 +182,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a195068.main := by
     have A : Real.log ((n:ℝ)+1)*(2*n*(1/(n:ℝ)^2)) = 2*(Real.log ((n:ℝ)+1)/n) := by field_simp
     have B : (n:ℝ)^2/6*(1/(n:ℝ)^2)=1/6 := by field_simp
     rwa [A,B] at h
+
