@@ -11115,9 +11115,11 @@ lemma minimal_carrier {c : Chain j E} (ck : IsCompact K) (h : ¬ Van X K c) :
       · exact ⟨i,Subset.rfl,h⟩
       · exact ⟨k,h,Subset.rfl⟩
     obtain ⟨D,hD⟩ := (compact_carrier _).elim_directed_family_closed f cf
-      (subset_compl_iff_disjoint_right.mp u.carrier_sub) d
+      (by simpa only [Set.disjoint_iff_inter_eq_empty] using
+        (subset_compl_iff_disjoint_right.mp u.carrier_sub)) d
     exact (ha D.property).2 ⟨w,hw,(on_carrier _).mono
-      (subset_compl_iff_disjoint_right.mpr hD)⟩
+      (subset_compl_iff_disjoint_right.mpr (by
+        simpa only [Set.disjoint_iff_inter_eq_empty] using hD))⟩
   obtain ⟨B,b,bc,bm⟩ := zorn_superset_nonempty S z K ⟨ck,h⟩
   refine ⟨B,b,bc.1,bc.2,fun D s cd ne => ?_⟩
   by_contra nv
@@ -11283,10 +11285,48 @@ lemma coord_sep (x y : HSpace n) (ne : x ≠ y) : ∃ i, coord i x ≠ coord i y
   by_contra! e
   exact ne (funext fun i => Complex.ext (e (i,true)) (e (i,false)))
 
+/-- A countable cover by sets of bounded local slope suffices, even when
+the original derivative has no continuity assumption. -/
+lemma slope_image {E F : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [SecondCountableTopology E] [NormedAddCommGroup F] [NormedSpace ℝ F]
+    {s : Set E} {f : E → F} (h : DifferentiableOn ℝ f s) :
+    dimH (f '' s) ≤ dimH s := by
+  let P (n : ℕ) := {x ∈ s | ∀ y ∈ s, dist y x < ((n:ℝ)+1)⁻¹ →
+    dist (f y) (f x) ≤ n * dist y x}
+  have cover : s ⊆ ⋃ n, P n := by
+    intro x hx
+    obtain ⟨C,b⟩ := (h x hx).isBigO_sub.bound
+    simp only [← dist_eq_norm, Metric.nhdsWithin_basis_ball.eventually_iff] at b
+    obtain ⟨r,hr,e⟩ := b
+    obtain ⟨n,hn⟩ := exists_nat_gt (max C r⁻¹)
+    have a := (le_max_left _ _).trans_lt hn
+    have b' := (le_max_right _ _).trans_lt hn
+    have small : ((n:ℝ)+1)⁻¹ < r := by
+      rw [inv_lt_comm₀ (by positivity) hr]
+      linarith
+    refine mem_iUnion.mpr ⟨n,hx,fun y hy d => ?_⟩
+    exact (e ⟨mem_ball.mpr (d.trans small),hy⟩).trans
+      (mul_le_mul_of_nonneg_right a.le dist_nonneg)
+  apply (dimH_mono (image_mono cover)).trans
+  rw [image_iUnion,dimH_iUnion]
+  refine iSup_le fun n => le_trans ?_ (dimH_mono (show P n ⊆ s from fun _ x => x.1))
+  apply dimH_image_le_of_locally_lipschitzOn
+  intro x _
+  let r := ((n:ℝ)+1)⁻¹ / 2
+  refine ⟨n,P n ∩ ball x r,inter_mem_nhdsWithin _ (ball_mem_nhds x (show 0 < r by unfold r; positivity)),?_⟩
+  apply LipschitzOnWith.of_dist_le_mul
+  intro y hy z hz
+  simp only [NNReal.coe_natCast]
+  exact hz.1.2 y hy.1.1 (by
+    have a := mem_ball.mp hy.2
+    have b := mem_ball.mp hz.2
+    unfold r at a b
+    linarith [dist_triangle_right y z x])
+
 lemma thin_dim (small : dimH K < m) : Thin coord m K := by
   intro u D o n s
   have df : Differentiable ℝ (proj coord u) := differentiable_pi.mpr fun i => coord_diff _
-  have lt := (dimH_mono s).trans_lt (df.differentiableOn.dimH_image_le.trans_lt small)
+  have lt := (dimH_mono s).trans_lt ((slope_image df.differentiableOn).trans_lt small)
   rw [Real.dimH_of_nonempty_interior (by rwa [o.interior_eq]),finrank_pi,Fintype.card_fin] at lt
   exact lt_irrefl _ lt
 
@@ -11332,7 +11372,7 @@ lemma image_dim (p : Projections Z F) (sm : SmoothProj m d Z) :
     exact mem_iUnion.mpr ⟨⟨i,hi⟩,t,ht,rfl⟩
   apply (dimH_mono s).trans
   rw [dimH_iUnion]
-  refine iSup_le fun i => (projection_diff p (hg i.val i.val.property)).dimH_image_le.trans ?_
+  refine iSup_le fun i => (slope_image (projection_diff p (hg i.val i.val.property))).trans ?_
   apply (dimH_mono (subset_univ _)).trans
   rw [Real.dimH_univ_eq_finrank,finrank_pi_fintype]
   simp [Complex.finrank_real_complex,Nat.mul_comm]
