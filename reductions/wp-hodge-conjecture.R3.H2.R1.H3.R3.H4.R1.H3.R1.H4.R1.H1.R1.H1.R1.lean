@@ -161,12 +161,12 @@ theorem encode (g : ℕ)
   refine ⟨?_,fun i => ?_,fun j => ?_,fun i j => ?_⟩
   · rw [← map_pow,X_pow_eq_monomial]
     simpa [code,f] using h none none
-  · rw [mul_comm,← map_pow,← map_mul,X_pow_eq_monomial,X,monomial_mul_monomial,one_mul]
+  · rw [mul_comm,← map_pow,← map_mul,X_pow_eq_monomial,X,MvPolynomial.monomial_mul,one_mul]
     simpa [code,f] using h (some i) none
-  · rw [mul_comm,← map_pow,← map_mul,X_pow_eq_monomial,X,monomial_mul_monomial,one_mul]
+  · rw [mul_comm,← map_pow,← map_mul,X_pow_eq_monomial,X,MvPolynomial.monomial_mul,one_mul]
     simpa [code,f] using h none (some j)
   · rw [mul_comm,← mul_assoc,← map_pow,← map_mul,← map_mul,
-      X_pow_eq_monomial,X,X,monomial_mul_monomial,monomial_mul_monomial,one_mul,one_mul]
+      X_pow_eq_monomial,X,X,MvPolynomial.monomial_mul,MvPolynomial.monomial_mul,one_mul,one_mul]
     simpa [code,f] using h (some i) (some j)
 
 open Module
@@ -438,9 +438,9 @@ theorem main : H1 → H2 → OMA.R_wp_hodge_conjecture_R3_H2_R1_H3_R3_H4_R1_H3_R
     intro v f cv cf c i
     refine (formula v f cv cf c i).trans ?_
     by_cases eq : c = i
-    · rw [ite_eq_left eq,ite_eq_left eq]
+    · rw [if_pos eq,if_pos eq]
       exact (diag _ _).symm
-    · rw [ite_eq_right eq,ite_eq_right eq]
+    · rw [if_neg eq,if_neg eq]
       exact (off t v f).symm
   have tors : ∀ o : ↥X, ∀ a : Abelianization (FundamentalGroup ↥X o), IsOfFinOrder a :=
     fun o a => Classical.byContradiction fun no => h ⟨o,a,no⟩
