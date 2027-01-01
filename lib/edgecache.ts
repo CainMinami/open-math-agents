@@ -122,14 +122,20 @@ function remember(key: string, e: Entry<unknown>) {
   }
 }
 
+// Strict reads can discard an expired list before allocating its rows, even when both tiers kept it.
+// Other formats still take the normal JSON path. Recheck freshness after reading as usual.
+function expired(text: string, cutoff: number | undefined): boolean {
+  return cutoff !== undefined && text.length >= LARGE_CHARS && (sharedText(text)?.at ?? Infinity) <= cutoff;
+}
+
 /** The data centre's copy of a key (stored by any isolate there), or null. */
-async function fromColo<T>(req: Request): Promise<Entry<T> | null> {
+async function fromColo<T>(req: Request, cutoff?: number): Promise<Entry<T> | null> {
   const cache = edgeCache();
   if (!cache) return null;
   const hit = await cache.match(req).catch(() => undefined);
   if (!hit) return null;
   const text = await hit.text().catch(() => null);
-  if (text === null) return null;
+  if (text === null || expired(text, cutoff)) return null;
   try {
     const e = JSON.parse(text) as Entry<T> | null;
     if (e && typeof e === "object") e.chars = charsOf(text);
@@ -164,12 +170,12 @@ function globalKV(): KVText | null {
 }
 
 /** The network's copy of a key (stored by any data centre), or null (also on any error). */
-async function fromKV<T>(key: string): Promise<{ e: Entry<T>; text: string } | null> {
+async function fromKV<T>(key: string, cutoff?: number): Promise<{ e: Entry<T>; text: string } | null> {
   const store = globalKV();
   if (!store) return null;
   try {
     const text = await store.get(kvJsonKey(key), { type: "text", cacheTtl: 30 });
-    if (typeof text !== "string") return null;
+    if (typeof text !== "string" || expired(text, cutoff)) return null;
     const e = JSON.parse(text) as Entry<T> | null;
     if (!e || typeof e !== "object" || typeof e.at !== "number") return null;
     e.chars = charsOf(text);
@@ -189,10 +195,11 @@ function shareWithColo(req: Request, body: string, ttl: number, keep: number) {
 
 /** The newest of the data centre's copy and (global keys) the network's: the network's is read only when the data
  * centre has none within ttl. A copy from KV within ttl is also stored in the data centre's cache. */
-async function fromShared<T>(key: string, req: Request, ttl: number, keep: number, global: boolean): Promise<Entry<T> | null> {
-  const got = await fromColo<T>(req);
+async function fromShared<T>(key: string, req: Request, ttl: number, keep: number, global: boolean, staleFor = 0): Promise<Entry<T> | null> {
+  const cutoff = global && staleFor === 0 ? Date.now() - ttl * 1000 : undefined;
+  const got = await fromColo<T>(req, cutoff);
   if (!global || (got && ageOf(got) < ttl * 1000)) return got;
-  const kv = await fromKV<T>(key);
+  const kv = await fromKV<T>(key, cutoff);
   if (!kv || (got && got.at >= kv.e.at)) return got;
   if (ageOf(kv.e) < ttl * 1000 && !newerShown(key, kv.e.at)) shareWithColo(req, kv.text, ttl, keep);
   return kv.e;
@@ -411,7 +418,7 @@ export async function cachedJSON<T>(key: string, ttl: number, compute: () => Pro
   if (running) return running;
   const req = jsonCacheRequest(key);
   const p = (async () => {
-    const got = await fromShared<T>(key, req, ttl, keep, global);
+    const got = await fromShared<T>(key, req, ttl, keep, global, staleFor);
     if (got && ageOf(got) < ttl * 1000) {
       rememberShared(key, got, global);
       return got.value;
