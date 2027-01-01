@@ -32,14 +32,84 @@ private def packed (d : Bool) : ℕ → ℕ
 
 private def entry (d : Bool) (k n : ℕ) := (packed d k / 2^(56*n)) % 2^56
 
-private def verify (d : Bool) : Bool :=
-  (List.range 307).all fun k => (List.range 308).all fun n =>
+private def rowOK (d : Bool) (k : ℕ) : Bool := (List.range 308).all fun n =>
     entry d (k+1) n == entry d k n +
       (if k+1 ≤ n then entry d (if d then k else k+1) (n-(k+1)) else 0)
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 50000000 in
-private theorem checked : verify true && verify false := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem chunk0 (d : Bool) :
+    (List.range' 0 40).all (rowOK d) = true := by
+  cases d <;> decide +kernel
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem chunk40 (d : Bool) :
+    (List.range' 40 40).all (rowOK d) = true := by
+  cases d <;> decide +kernel
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem chunk80 (d : Bool) :
+    (List.range' 80 40).all (rowOK d) = true := by
+  cases d <;> decide +kernel
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem chunk120 (d : Bool) :
+    (List.range' 120 40).all (rowOK d) = true := by
+  cases d <;> decide +kernel
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem chunk160 (d : Bool) :
+    (List.range' 160 40).all (rowOK d) = true := by
+  cases d <;> decide +kernel
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem chunk200 (d : Bool) :
+    (List.range' 200 40).all (rowOK d) = true := by
+  cases d <;> decide +kernel
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem chunk240 (d : Bool) :
+    (List.range' 240 40).all (rowOK d) = true := by
+  cases d <;> decide +kernel
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem chunk280 (d : Bool) :
+    (List.range' 280 40).all (rowOK d) = true := by
+  cases d <;> decide +kernel
+
+private theorem checked (d : Bool) (k : ℕ) (h : k < 307) : rowOK d k = true := by
+  by_cases h0 : k < 40
+  · exact List.all_eq_true.mp (chunk0 d) k
+      (List.mem_range'.mpr ⟨k-0, by omega, by omega⟩)
+  by_cases h40 : k < 80
+  · exact List.all_eq_true.mp (chunk40 d) k
+      (List.mem_range'.mpr ⟨k-40, by omega, by omega⟩)
+  by_cases h80 : k < 120
+  · exact List.all_eq_true.mp (chunk80 d) k
+      (List.mem_range'.mpr ⟨k-80, by omega, by omega⟩)
+  by_cases h120 : k < 160
+  · exact List.all_eq_true.mp (chunk120 d) k
+      (List.mem_range'.mpr ⟨k-120, by omega, by omega⟩)
+  by_cases h160 : k < 200
+  · exact List.all_eq_true.mp (chunk160 d) k
+      (List.mem_range'.mpr ⟨k-160, by omega, by omega⟩)
+  by_cases h200 : k < 240
+  · exact List.all_eq_true.mp (chunk200 d) k
+      (List.mem_range'.mpr ⟨k-200, by omega, by omega⟩)
+  by_cases h240 : k < 280
+  · exact List.all_eq_true.mp (chunk240 d) k
+      (List.mem_range'.mpr ⟨k-240, by omega, by omega⟩)
+  by_cases h280 : k < 320
+  · exact List.all_eq_true.mp (chunk280 d) k
+      (List.mem_range'.mpr ⟨k-280, by omega, by omega⟩)
+  omega
 
 private def box (d : Bool) (k n : ℕ) : Finset (Nat.Partition n) :=
   Finset.univ.filter fun a =>
@@ -156,14 +226,8 @@ private theorem correct (d : Bool) (k n : ℕ) (hk : k ≤ 307) (hn : n ≤ 307)
   | succ k ih =>
     induction n using Nat.strong_induction_on with
     | h n inner =>
-      have test : verify d = true := by
-        have hh := checked
-        simp only [Bool.and_eq_true] at hh
-        cases d
-        · exact hh.2
-        · exact hh.1
-      unfold verify at test
-      have row := List.all_eq_true.mp test k (List.mem_range.mpr (by omega))
+      have row := checked d k (by omega)
+      unfold rowOK at row
       have e := List.all_eq_true.mp row n (List.mem_range.mpr (by omega))
       simp only [beq_iff_eq] at e
       rw [countStep, ih n (by omega) hn, e]
