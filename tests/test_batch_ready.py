@@ -10,7 +10,7 @@ MAIN = {"statements/a.lean", "statements/b.lean", "statements/done.lean", "proof
         "reductions/done.R1.lean"}
 
 
-def run(batches, main=MAIN, blockers=0, shards=1, shard=0, sweep=0, most=2, dead=()):
+def run(batches, main=MAIN, blockers=0, shards=1, shard=0, sweep=0, most=2, dead=(), raw=False):
     """batches: [(number, author, files)] in the pass's order; the numbers put first, or None when it says it cannot."""
     with tempfile.TemporaryDirectory() as folder:
         d = Path(folder)
@@ -20,6 +20,8 @@ def run(batches, main=MAIN, blockers=0, shards=1, shard=0, sweep=0, most=2, dead
         (d / "main").write_text("".join(f"{p}\n" for p in sorted(main)))
         done = subprocess.run([sys.executable, "-IB", SCRIPT, *(d / n for n in ("order", "map", "dead", "main")),
                                *map(str, (blockers, shards, shard, sweep, most))], capture_output=True, text=True)
+        if raw:
+            return done.stdout
         return None if done.returncode else [int(line.split()[0]) for line in done.stdout.splitlines()]
 
 
@@ -65,6 +67,31 @@ class Ready(unittest.TestCase):
         both = [run(rows, shards=6, shard=s, sweep=1) for s in range(1, 6)]
         self.assertEqual(both, [[5, 10], [1, 6], [2, 7], [3, 8], [4, 9]])      # (number modulo 5: tools/batch_pr.sh takes)
         self.assertEqual(run(rows[:3], blockers=1, dead=(3,)), [2])
+
+    def test_nothing_main_can_take(self):
+        """<nothing>: this shard's batches, of any size, whose every file is on main or a reduction of a proved target."""
+        rows = [(1, "a", ["statements/a.lean", "proofs/done.lean", "statements/b.lean"]),     # all on main
+                (2, "b", ["reductions/done.R2.lean", "statements/done.lean"]),               # its target is proved
+                (3, "c", ["statements/a.lean", "proofs/a.lean"]),                            # one file main lacks
+                (4, "d", ["proofs/a.R2.H1.lean"]),                                           # waits: not nothing
+                (5, "e", ["notes.md"]), (6, "f", []), (7, "g", ["statements/a.lean"]),       # no submission; unmapped; dead
+                (8, "h", ["reductions/done.R1.H1.R1.lean"])]                                 # an ancestor is proved
+        with tempfile.TemporaryDirectory() as folder:
+            d = Path(folder)
+            (d / "order").write_text("".join(f"{n} {who} 2026-12-01T00:00:00Z\n" for n, who, _ in rows))
+            (d / "map").write_text("".join(f"{p}\t{n}\t{who}\n" for n, who, files in rows for p in files))
+            (d / "dead").write_text("7 nohead\n")
+            (d / "main").write_text("".join(f"{p}\n" for p in sorted(MAIN)))
+            def last(*numbers):
+                done = subprocess.run([sys.executable, "-IB", SCRIPT, *(d / n for n in ("order", "map", "dead", "main")),
+                                       *map(str, numbers), d / "nothing"], capture_output=True, text=True)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                return [int(line) for line in (d / "nothing").read_text().split()], done.stdout
+            self.assertEqual(last(0, 1, 0, 0, 2)[0], [1, 2, 8])
+            self.assertEqual(last(1, 1, 0, 0, 2)[0], [2, 8])                  # the first row is a blocker: left in its place
+            self.assertEqual(last(0, 3, 0, 1, 2)[0], [])                      # shard 0 sweeps alone
+            self.assertEqual(last(0, 3, 1, 1, 2)[0], [2, 8])                  # number modulo 2 == 0
+            self.assertEqual(last(0, 1, 0, 0, 2)[1], run(rows, dead=(7,), raw=True))   # what is put first: unchanged
 
     def test_unknown(self):
         self.assertIsNone(run([(7, "x", ["proofs/a.lean"])], main=()))         # main's names not read

@@ -48,6 +48,26 @@ fires() { ( group=($(seq 1 "$1")); keep_tries=$2; group_since=$3; BATCH_GROUP_MA
 now=$(date +%s)
 [[ $(fires 8 0 $now) == yes && $(fires 8 1 $now) == no && $(fires 9 2 $now) == no && $(fires 8 1 $(( now - 301 ))) == yes && $(fires 3 0 $now) == no && $(fires 3 1 $(( now - 301 ))) == yes ]] &&
   ok "full group lands at once; a kept group, full or not, only BATCH_GROUP_WAIT after its last try" || bad "trigger: $(fires 8 0 $now) $(fires 8 1 $now) $(fires 9 2 $now) $(fires 8 1 $(( now - 301 ))) $(fires 3 0 $now) $(fires 3 1 $(( now - 301 )))"
+# --- 1 Jan: BATCH_LAND_KEEP_REFUSED=1: also kept when main was read and nothing landed; each such try has an end
+grep -q 'if (( main_read && ! merged && ! lost && ! lanes && ! nothing && ! push_unsure )) && \[\[ ${BATCH_LAND_KEEP_OK:-0} == 1 && ${BATCH_LAND_KEEP_REFUSED:-0} == 1 \]\]; then' tools/batch_pr.sh &&
+  ok "--land-group also keeps a group whose pushes were refused, only with BATCH_LAND_KEEP_REFUSED=1, never when nothing of it can land" || bad "refused keep condition"
+unsure() { ( out=$1; push_unsure=0; eval "$(grep -m1 "|| push_unsure=1" tools/batch_pr.sh)"; echo "$push_unsure" ); }
+[[ $(unsure ' ! [remote rejected] abc -> main (cannot lock ref)') == 0 && $(unsure ' ! [rejected]        abc -> main (fetch first)') == 0 &&
+   $(unsure 'error: RPC failed; HTTP 502 curl 22') == 1 && $(unsure '') == 1 && $(unsure 'fatal: the remote end hung up unexpectedly') == 1 ]] &&
+  ok "a push GitHub did not clearly reject (cut off, timed out, 5xx) is never kept: it may have landed" || bad "unsure push: $(unsure ' ! [remote rejected] x') $(unsure 'error: RPC failed') $(unsure '')"
+awk '/not landed \(main refused, or moved before every push\); kept for the next try/{k=NR} /group of \$\{#@\}: \$\{#members\[@\]\} landed in one push/{l=NR} END{exit !(k && l && k < l)}' tools/batch_pr.sh &&
+  ok "kept (refused pushes) before any member is reported" || bad "refused keep placement"
+tryby() {  # $1 BATCH_LAND_KEEP, $2 BATCH_LAND_KEEP_REFUSED, $3 BATCH_LAND_TRY_MINUTES, $4 'last' or '': the BATCH_LAND_TRY_BY handed on, less now
+  ( export BY=$T/by BATCH_LAND_KEEP=$1 BATCH_LAND_KEEP_REFUSED=$2 BATCH_LAND_TRY_MINUTES=$3; : > "$BY"; end=$(( $(date +%s) + 3600 ))
+    group=(4 7); group_since=1; keep_tries=0; keep_first=0; t0=$(date +%s)
+    bash() { echo "$BATCH_LAND_TRY_BY" > "$BY"; return 0; }
+    land_group $4 2>/dev/null; by=$(<"$BY"); (( by == 0 )) && echo 0 || echo $(( (by - t0) / 60 )) )
+}
+[[ $(tryby 3 1 10 "") == 10 && $(tryby 3 1 0 "") == 0 && $(tryby 3 0 10 "") == 0 && $(tryby 0 1 10 "") == 0 && $(tryby 3 1 10 last) == 0 && $(tryby 3 1 junk "") == 0 ]] &&
+  ok "a try's end is handed on only for a landing that may be kept after refused pushes" || bad "try end: $(tryby 3 1 10 "") $(tryby 3 1 0 "") $(tryby 3 0 10 "") $(tryby 0 1 10 "") $(tryby 3 1 10 last) $(tryby 3 1 junk "")"
+grep -q 'if (( try_by > 0 && $(date +%s) >= try_by )); then' tools/batch_pr.sh && grep -q '^    LAND_DEADLINE=$land_deadline_all ' tools/batch_pr.sh &&
+  ok "the try ends at its time; the members' reports keep the landing's own deadline" || bad "try end wiring"
+for v in BATCH_LAND_KEEP BATCH_LAND_KEEP_REFUSED BATCH_LAND_TRY_MINUTES; do ! grep -q "^$v[[:space:]]" .github/batch-loop-order || bad ".github/batch-loop-order sets $v: kept groups stay off until their own review"; done
 grep -q '^    land_group last$' tools/batch_pr.sh && ok "the job's end lands as before" || bad "last wiring"
 grep -q "BATCH_LAND_KEEP: \${{ vars.BATCH_LAND_KEEP || '0' }}" .github/workflows/batch-pr.yml && ok "batch-pr.yml: off by default" || bad "yml wiring"
 (( fail == 0 )) && echo "batch land keep: all checks passed"
