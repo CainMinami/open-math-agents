@@ -3,7 +3,7 @@ import OMAStatements.S_oeis_a309417
 /-!
 # Counting repeated subtraction of the decimal digit sum
 
-The positive departure states are all distinct, and their digit sums add to the
+Adapted from the existing proof on main. The positive departure states are all distinct, and their digit sums add to the
 starting point. Bounding the fourth moment on all decimal words therefore also
 bounds it on those states, without a distributional assumption on the orbit.
 -/
@@ -85,75 +85,32 @@ private lemma splitRange (m : ℕ) (f : ℕ → ℝ) :
     omega
 
 private def dev (n x : ℕ) : ℝ := 2 * (ds x : ℝ) - 9 * n
-private def moment (n k : ℕ) : ℝ := ∑ x ∈ range (10 ^ n), dev n x ^ k
-
-private lemma liftMoment (n k : ℕ) :
-    moment (n+1) k = ∑ h ∈ range (10 ^ n), ∑ j ∈ range 10,
-      (dev n h + (2 * (j : ℝ) - 9)) ^ k := by
-  unfold moment
-  rw [pow_succ, splitRange]
-  apply sum_congr rfl
-  intro h _
-  apply sum_congr rfl
-  intro j hj
-  rw [dev, dsDigit h j (mem_range.mp hj)]
-  unfold dev
-  push_cast
-  ring
-
-private lemma shiftTwo (z : ℝ) :
-    (∑ j ∈ range 10, (z + (2 * (j : ℝ) - 9))^2) = 10*z^2+330 := by
-  norm_num [sum_range_succ]
-  ring
-
-private lemma shiftFour (z : ℝ) :
-    (∑ j ∈ range 10, (z + (2 * (j : ℝ) - 9))^4) = 10*z^4+1980*z^2+19338 := by
-  norm_num [sum_range_succ]
-  ring
-
-private lemma moments (n : ℕ) :
-    moment n 2 = 33 * (n : ℝ) * 10^n ∧ moment n 4 ≤ 3300 * (n : ℝ)^2 * 10^n := by
-  induction n with
-  | zero => norm_num [moment, dev, ds]
+-- Reserve m more digits in the fourth-moment estimate.
+private lemma potential (n : ℕ) (m : ℝ) (hm : 0 ≤ m) :
+    (∑ x ∈ range (10 ^ n), (dev n x ^ 2 + 100*m)^2) ≤
+      10000 * ((n:ℝ)+m)^2 * 10^n := by
+  induction n generalizing m with
+  | zero => norm_num [dev, ds]; ring_nf; exact le_rfl
   | succ n ih =>
-    have h2 := liftMoment n 2
-    have h4 := liftMoment n 4
-    simp only [shiftTwo, sum_add_distrib, ← mul_sum, sum_const, card_range, nsmul_eq_mul,
-      Nat.cast_pow, Nat.cast_ofNat] at h2
-    simp only [shiftFour, sum_add_distrib, ← mul_sum, sum_const, card_range, nsmul_eq_mul,
-      Nat.cast_pow, Nat.cast_ofNat] at h4
-    change moment (n+1) 2 = 10 * moment n 2 + (10 : ℝ)^n * 330 at h2
-    change moment (n+1) 4 = 10 * moment n 4 + 1980 * moment n 2 + (10 : ℝ)^n * 19338 at h4
-    constructor
-    · rw [h2, ih.1, Nat.cast_succ, pow_succ (10 : ℝ) n]; ring
-    · rw [h4, ih.1, Nat.cast_succ, pow_succ (10 : ℝ) n]
-      nlinarith [ih.2, show (0:ℝ) ≤ 10^n by positivity,
-        show 0 ≤ (n:ℝ) * (10:ℝ)^n by positivity]
-
-private lemma squareBound (n : ℕ) : (n : ℝ)^2 ≤ 10^n := by
-  induction n with
-  | zero => norm_num
-  | succ n ih =>
-    rw [Nat.cast_succ, pow_succ (10 : ℝ) n]
-    by_cases h : n = 0
-    · subst n; norm_num
-    · have hp : (1 : ℝ) ≤ n := by exact_mod_cast (by omega : 1 ≤ n)
-      nlinarith [sq_nonneg ((n:ℝ)-1), ih]
-
-private lemma allMoment (n : ℕ) (hn : 1 ≤ n) :
-    (∑ x ∈ range (10 ^ n + 1), dev n x ^ 4) ≤ 10000 * (n : ℝ)^2 * 10^n := by
-  rw [sum_range_succ]
-  change moment n 4 + dev n (10^n)^4 ≤ _
-  have hp : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  have hdev : |dev n (10^n)| ≤ 9*(n:ℝ) := by
-    rw [dev, dsPower]
-    norm_num
-    rw [abs_le]
-    constructor <;> linarith
-  have hb := pow_le_pow_left₀ (abs_nonneg _) hdev 4
-  rw [← abs_pow, abs_of_nonneg (by positivity)] at hb
-  have hs := mul_le_mul_of_nonneg_left (squareBound n) (sq_nonneg (n : ℝ))
-  nlinarith [(moments n).2, hb, hs, show 0 ≤ (n:ℝ)^2 * (10:ℝ)^n by positivity]
+    rw [pow_succ, splitRange]
+    have step (z : ℝ) :
+        (∑ j ∈ range 10, ((z + (2*(j:ℝ)-9))^2 + 100*m)^2) ≤
+          10 * (z^2 + 100*(m+1))^2 := by
+      norm_num [sum_range_succ]
+      nlinarith only [sq_nonneg z, hm]
+    calc
+      _ ≤ ∑ h ∈ range (10^n), 10 * (dev n h ^ 2 + 100*(m+1))^2 := by
+        refine sum_le_sum fun h _ => le_trans ?_ (step (dev n h))
+        apply le_of_eq
+        refine sum_congr rfl fun j hj => ?_
+        rw [dev, dsDigit h j (mem_range.mp hj), dev]
+        push_cast
+        ring
+      _ ≤ _ := by
+        rw [← mul_sum, Nat.cast_succ, pow_succ (10:ℝ) n]
+        refine (mul_le_mul_of_nonneg_left (ih (m+1) (by linarith)) (by norm_num : (0:ℝ) ≤ 10)).trans
+          (le_of_eq ?_)
+        ring
 
 private def normalized (n : ℕ) : ℝ := (n : ℝ) * (term n : ℝ) / 10^n
 
@@ -168,8 +125,21 @@ private lemma discrepancy (n : ℕ) (hn : 1 ≤ n) :
   have hdev : (∑ x ∈ s, dev n x) = 2 * (10 : ℝ)^n - 9 * n * term n := by
     simp only [dev, sum_sub_distrib, ← mul_sum, hsumR, sum_const, nsmul_eq_mul, hcard]
     ring
+  -- The initial state contributes no more than the unused state zero.
+  have fresh : 0 ∉ s := fun h => (hmem 0 h).1.false
+  have sub : insert 0 s ⊆ range (10 ^ n + 1) := insert_subset (by simp) subset
+  have total := sum_le_sum_of_subset_of_nonneg (f := fun x => dev n x ^ 4)
+    sub (by intros; positivity)
+  rw [sum_insert fresh, sum_range_succ] at total
+  have hp : (1:ℝ) ≤ n := by exact_mod_cast hn
+  have swap : dev n (10^n)^4 ≤ dev n 0^4 := by
+    simp only [dev, dsPower, Nat.cast_one, show ds 0 = 0 by rfl, Nat.cast_zero]
+    nlinarith [show 0 ≤ ((n:ℝ)-1)^3 by exact pow_nonneg (by linarith) _,
+      sq_nonneg ((n:ℝ)-1)]
+  have hall := potential n 0 le_rfl
+  simp only [mul_zero, add_zero, ← pow_mul, show 2*2 = 4 by rfl] at hall
   have hfour : (∑ x ∈ s, dev n x ^ 4) ≤ 10000 * (n:ℝ)^2 * 10^n :=
-    (sum_le_sum_of_subset_of_nonneg subset (by intros; positivity)).trans (allMoment n hn)
+    by linarith only [total, swap, hall]
   have jensen := pow_sum_le_card_mul_sum_pow
     (s := s) (f := fun x => |dev n x|) (fun x _ => abs_nonneg _) 3
   have tri := pow_le_pow_left₀ (abs_nonneg _) (Finset.abs_sum_le_sum_abs (fun x => dev n x) s) 4
@@ -239,3 +209,4 @@ end
 end DigitSubtraction
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a309417.main := DigitSubtraction.ratio
+
