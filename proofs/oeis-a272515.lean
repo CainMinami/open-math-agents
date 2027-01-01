@@ -20,16 +20,12 @@ lemma cb_bound (j : ℕ) : Nat.centralBinom j ^ 2 * (2 * j + 1) ≤ 16 ^ j := by
   induction j with
   | zero => simp
   | succ j ih =>
-    have h := Nat.succ_mul_centralBinom_succ j
-    have h2 : (j + 1) ^ 2 * (Nat.centralBinom (j + 1) ^ 2 * (2 * (j + 1) + 1))
-        ≤ (j + 1) ^ 2 * 16 ^ (j + 1) := by
-      calc (j + 1) ^ 2 * (Nat.centralBinom (j + 1) ^ 2 * (2 * (j + 1) + 1))
-          = ((j + 1) * Nat.centralBinom (j + 1)) ^ 2 * (2 * j + 3) := by ring
-        _ = (2 * (2 * j + 1) * Nat.centralBinom j) ^ 2 * (2 * j + 3) := by rw [h]
-        _ = (Nat.centralBinom j ^ 2 * (2 * j + 1)) * (4 * (2 * j + 1) * (2 * j + 3)) := by ring
-        _ ≤ 16 ^ j * (16 * (j + 1) ^ 2) := Nat.mul_le_mul ih (by nlinarith)
-        _ = _ := by ring
-    exact Nat.le_of_mul_le_mul_left h2 (by positivity)
+    apply Nat.le_of_mul_le_mul_left _ (show 0 < (j + 1)^2 by positivity)
+    rw [← mul_assoc, ← mul_pow, Nat.succ_mul_centralBinom_succ]
+    calc
+      _ = (Nat.centralBinom j ^ 2 * (2*j+1)) * (4*(2*j+1)*(2*j+3)) := by ring
+      _ ≤ 16 ^ j * (16 * (j+1)^2) := Nat.mul_le_mul ih (by nlinarith)
+      _ = _ := by ring
 
 /-- the middle binomial coefficient -/
 def w (s : ℕ) : ℕ := s.choose (s / 2)
@@ -67,34 +63,27 @@ lemma W_sq (n : ℕ) : (W n : ℝ) ^ 2 * (2 * (n + 1)) ≤ 3 * 9 ^ n := by
   have hcs := Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul (range (n + 1))
     (r := fun s => (n.choose s : ℝ) * w s)
     (f := fun s => (n.choose s : ℝ) * 2 ^ s / (s + 1))
-    (g := fun s => (n.choose s : ℝ) * ((w s : ℝ) ^ 2 * (s + 1) / 2 ^ s))
+    (g := fun s => (n.choose s : ℝ) * 2 ^ s)
     (fun s _ => by positivity) (fun s _ => by positivity)
-    (fun s _ => le_of_eq (by field_simp))
-  have hg : ∑ s ∈ range (n + 1), (n.choose s : ℝ) * ((w s : ℝ) ^ 2 * (s + 1) / 2 ^ s)
-      ≤ 3 ^ n := by
-    rw [← sum_choose_two_pow]
-    refine Finset.sum_le_sum fun s _ => ?_
-    refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-    rw [div_le_iff₀ (by positivity)]
-    rw [← mul_pow, show (2:ℝ)*2=4 by norm_num]
-    exact_mod_cast w_bound s
+    (fun s _ => by
+      have hw : (w s : ℝ)^2 * (s + 1) ≤ 4 ^ s := by exact_mod_cast w_bound s
+      rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity), mul_pow]
+      rw [show (4:ℝ) = 2^2 by norm_num, ← pow_mul, mul_comm 2 s, pow_mul] at hw
+      nlinarith [mul_le_mul_of_nonneg_left hw (sq_nonneg (n.choose s : ℝ))])
   have hf : (∑ s ∈ range (n + 1), (n.choose s : ℝ) * 2 ^ s / (s + 1)) * (2 * (n + 1))
       ≤ 3 ^ (n + 1) := by
     rw [← sum_choose_two_pow (n + 1), Finset.sum_range_succ' _ (n + 1), Finset.sum_mul]
-    have : ∀ s ∈ range (n + 1), (n.choose s : ℝ) * 2 ^ s / (s + 1) * (2 * (n + 1))
-        = ((n + 1).choose (s + 1) : ℝ) * 2 ^ (s + 1) := by
-      intro s _
-      have e := Nat.add_one_mul_choose_eq n s
-      have e' : ((n : ℝ) + 1) * n.choose s = (n + 1).choose (s + 1) * (s + 1) := by
-        exact_mod_cast e
-      field_simp
-      rw [pow_succ]
-      linear_combination (2 : ℝ) ^ s * 2 * e'
-    rw [Finset.sum_congr rfl this]
-    simp
+    refine le_add_of_le_of_nonneg (Finset.sum_le_sum fun s _ => ?_) (by positivity)
+    have e : ((n : ℝ) + 1) * n.choose s = (n + 1).choose (s + 1) * (s + 1) := by
+      exact_mod_cast Nat.add_one_mul_choose_eq n s
+    field_simp
+    rw [pow_succ]
+    apply le_of_eq
+    linear_combination (2 : ℝ) ^ s * 2 * e
   unfold W
   push_cast
-  grw [hcs, hg]
+  grw [hcs]
+  rw [sum_choose_two_pow]
   rw [mul_right_comm]
   grw [hf]
   rw [show (9 : ℝ) = 3*3 by norm_num, mul_pow]
@@ -108,12 +97,10 @@ lemma W_tendsto : Filter.Tendsto (fun n : ℕ => (W n : ℝ) / 3 ^ n) Filter.atT
   rw [Real.sqrt_zero] at h1
   refine squeeze_zero (fun n => by positivity) (fun n => ?_) h1
   apply Real.le_sqrt_of_sq_le
-  have := W_sq n
-  rw [div_pow, div_le_div_iff₀ (by positivity) (by positivity)]
-  have e : ((3 : ℝ) ^ n) ^ 2 = 9 ^ n := by
-    rw [← pow_mul, mul_comm, pow_mul]; norm_num
-  rw [e]
-  linarith
+  rw [div_pow, div_le_div_iff₀ (by positivity) (by positivity), ← pow_mul,
+    mul_comm n 2, pow_mul]
+  norm_num
+  exact W_sq n
 
 
 /-- fibre of a map -/
@@ -281,13 +268,9 @@ def E (n : ℕ) (i j : Fin 3) : Finset (Fin n → Fin 3) :=
 lemma card_Z (n : ℕ) (i : Fin 3) : (Z n i).card ≤ 2 ^ n := by
   have hsub : Z n i ⊆ Fintype.piFinset (fun _ : Fin n => (univ : Finset (Fin 3)).erase i) := by
     intro f hf
-    have h0 : fib f i = ∅ := (mem_filter.1 hf).2
-    rw [Fintype.mem_piFinset]
-    intro x
-    refine mem_erase.2 ⟨fun hx => ?_, mem_univ _⟩
-    have : x ∈ fib f i := mem_filter.2 ⟨mem_univ _, hx⟩
-    rw [h0] at this
-    exact absurd this (notMem_empty x)
+    simp [Fintype.mem_piFinset]
+    have h : fib f i = ∅ := (mem_filter.1 hf).2
+    simpa [fib, Finset.filter_eq_empty_iff] using h
   refine (card_le_card hsub).trans ?_
   rw [Fintype.card_piFinset]
   simp
@@ -302,9 +285,8 @@ lemma card_E (n : ℕ) (i j : Fin 3) (hij : i ≠ j) : (E n i j).card ≤ W n :=
     · intro f hf
       have hc : (fib f i).card = (fib f j).card := (mem_filter.1 hf).2
       have hdis : Disjoint (fib f i) (fib f j) := by
-        rw [Finset.disjoint_left]
-        intro x hx hx'
-        exact hij ((mem_filter.1 hx).2.symm.trans (mem_filter.1 hx').2)
+        simp [Finset.disjoint_left, fib]
+        grind
       refine mem_sigma.2 ⟨mem_powerset.2 (subset_univ _), mem_powersetCard.2 ⟨subset_union_left, ?_⟩⟩
       show (fib f i).card = (fib f i ∪ fib f j).card / 2
       rw [card_union_of_disjoint hdis, ← hc]
@@ -315,10 +297,8 @@ lemma card_E (n : ℕ) (i j : Fin 3) (hij : i ≠ j) : (E n i j).card ≤ W n :=
       have hA' : fib f i = fib g i := eq_of_heq hA
       funext x
       refine fin3_aux i j (f x) (g x) hij ?_ ?_
-      · have := Finset.ext_iff.1 hA' x
-        simpa [fib] using this
-      · have := Finset.ext_iff.1 hU x
-        simpa [fib] using this
+      · simpa [fib] using Finset.ext_iff.mp hA' x
+      · simpa [fib] using Finset.ext_iff.mp hU x
   refine key.trans (le_of_eq ?_)
   rw [card_sigma]
   simp only [card_powersetCard]
@@ -335,8 +315,7 @@ lemma cover (n : ℕ) : (univ : Finset (Fin n → Fin 3)) ⊆
 
 lemma lower (n : ℕ) : 3 ^ n ≤ (G n).card * 6 + 3 * 2 ^ n + 3 * W n := by
   have h := card_le_card (cover n)
-  have h1 : (univ : Finset (Fin n → Fin 3)).card = 3 ^ n := by simp
-  rw [h1] at h
+  simp only [card_univ, Fintype.card_fun, Fintype.card_fin] at h
   refine h.trans ?_
   grw [card_union_le, card_union_le, card_union_le, card_union_le, card_union_le, card_union_le,
     lower1, card_Z, card_Z, card_Z, card_E n 0 1 (by decide), card_E n 0 2 (by decide),
@@ -347,8 +326,7 @@ lemma final : Filter.Tendsto (fun n : ℕ => ((G n).card : ℝ) / ((3 : ℝ) ^ n
     (nhds 1) := by
   have hlow : Filter.Tendsto (fun n : ℕ => 1 - 3 * (2 / 3 : ℝ) ^ n - 3 * ((W n : ℝ) / 3 ^ n))
       Filter.atTop (nhds 1) := by
-    have h2 : Filter.Tendsto (fun n : ℕ => (2 / 3 : ℝ) ^ n) Filter.atTop (nhds 0) :=
-      tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
+    have h2 := tendsto_pow_atTop_nhds_zero_of_lt_one (r := (2/3:ℝ)) (by norm_num) (by norm_num)
     have := ((tendsto_const_nhds (x := (1 : ℝ))).sub (h2.const_mul 3)).sub (W_tendsto.const_mul 3)
     simpa using this
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le hlow tendsto_const_nhds (fun n => ?_)
@@ -365,3 +343,4 @@ lemma final : Filter.Tendsto (fun n : ℕ => ((G n).card : ℝ) / ((3 : ℝ) ^ n
 end A272515
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a272515.main := A272515.final
+
