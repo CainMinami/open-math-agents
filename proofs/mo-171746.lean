@@ -3,8 +3,9 @@ open Fin
 open Complex
 
 /-! The segment of diagonal matrices with second diagonal entry
-2t − 1 + i/2 stays in the domain. The swapped coordinate selector
-makes the midpoint objective larger than both endpoint values. -/
+2t − 1 + i/2 stays in the domain. Selecting the second coordinate in each of four
+blocks makes the compression scalar, with the same entry in every row
+on the diagonal. The midpoint exceeds both endpoint values. -/
 
 open Matrix Set OMA.S_mo_171746
 open scoped ComplexOrder
@@ -14,10 +15,7 @@ def selector {ι κ : Type} [DecidableEq κ] (e : ι → κ) : Matrix ι κ ℂ 
 
 lemma selector_row {ι κ : Type} [DecidableEq κ] (e : ι → κ) (i : ι) :
     ∃! j, selector e i j ≠ 0 := by
-  refine ⟨e i, by simp [selector], ?_⟩
-  intro j hj
-  by_contra he
-  exact hj (by simp [selector, Ne.symm he])
+  simp [selector, existsUnique_eq']
 
 lemma selector_compress {ι κ : Type} [Fintype κ] [DecidableEq κ]
     (e : ι → κ) (A : Matrix κ κ ℂ) :
@@ -36,11 +34,9 @@ lemma diag_unit {ι : Type} [DecidableEq ι] [Fintype ι] (d : ι → ℂ)
 
 lemma diag_inverse {ι : Type} [DecidableEq ι] [Fintype ι] (d : ι → ℂ)
     (hd : ∀ i, d i ≠ 0) : (diagonal d)⁻¹ = diagonal fun i => (d i)⁻¹ := by
-  have h : diagonal d * diagonal (fun i => (d i)⁻¹) = 1 := by
-    rw [diagonal_mul_diagonal, ← diagonal_one]
-    congr 1
-    exact funext fun i => mul_inv_cancel₀ (hd i)
-  exact left_inv_eq_right_inv (nonsing_inv_mul _ (isUnit_det_of_right_inverse h)) h
+  apply Matrix.inv_eq_right_inv
+  rw [diagonal_mul_diagonal, ← diagonal_one]
+  exact congrArg diagonal (funext fun i => mul_inv_cancel₀ (hd i))
 
 lemma gram_diagonal {ι : Type} [DecidableEq ι] [Fintype ι] (d : ι → ℂ) :
     1 + (diagonal d)ᴴ * diagonal d = diagonal (fun i => 1 + (normSq (d i) : ℂ)) := by
@@ -69,7 +65,7 @@ lemma core_diagonal {ι : Type} [DecidableEq ι] [Fintype ι] (d : ι → ℂ) :
   simp only [diagonalCore, star_def, Pi.star_apply, div_eq_mul_inv]
   rw [mul_right_comm, mul_conj]
 
-def zIndex : Fin 4 → Fin 3 × Fin 2 := ![(0, 0), (0, 1), (1, 0), (1, 1)]
+def zIndex : Fin 4 → Fin 4 × Fin 2 := fun i => (i, 1)
 
 def dIndex : Fin 4 → Fin 2 × Fin 2 := ![(1, 1), (0, 1), (1, 0), (0, 0)]
 
@@ -82,17 +78,11 @@ noncomputable def diagonalInput (z : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=
 
 lemma compressed_diagonal (z : ℂ) :
     compressed 1 (selector zIndex) (diagonalInput z) =
-      diagonal (fun i => diagonalCore (![1, z] ((zIndex i).2))) := by
+      Matrix.diagonal (fun _ : Fin 4 => diagonalCore z) := by
   unfold compressed diagonalInput
   rw [core_diagonal, ← diagonal_one, kronecker, diagonal_kronecker_diagonal, selector_compress,
     submatrix_diagonal _ _ zIndex_inj]
-  simp
-
-lemma compressed_entry_ne (z : ℂ) (hz : z ≠ 0) (i : Fin 4) :
-    diagonalCore (![1, z] ((zIndex i).2)) ≠ 0 := by
-  apply diagonalCore_ne
-  generalize (zIndex i).2 = j
-  fin_cases j <;> simp [hz]
+  simp [Function.comp_def, zIndex]
 
 lemma d_vec (z : ℂ) :
     selector dIndex *ᵥ (fun p => diagonalInput z p.1 p.2) = ![z, 0, 0, 1] := by
@@ -102,12 +92,12 @@ lemma d_vec (z : ℂ) :
 
 lemma objective_diagonal (z : ℂ) (hz : z ≠ 0) :
     objective 1 (selector zIndex) (selector dIndex) (diagonalInput z) =
-      2 * normSq z + (1 + normSq z) / normSq z := by
+      (normSq z + 1) * ((1 + normSq z) / normSq z) := by
   unfold objective
-  rw [d_vec, compressed_diagonal, diag_inverse _ (compressed_entry_ne z hz)]
+  rw [d_vec, compressed_diagonal, diag_inverse _ (fun _ => diagonalCore_ne z hz)]
   simp only [dotProduct, Pi.star_apply, mulVec_diagonal, sum_univ_succ, sum_univ_zero,
     cons_val_zero]
-  simp [zIndex, diagonalCore]
+  simp [diagonalCore]
   rw [normSq_apply]
   ring
 
@@ -128,12 +118,10 @@ lemma mix_diagonal (t : ℝ) :
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_171746.main) := by
   intro h
-  have hSurj (j : Fin 2 × Fin 2) : ∃ i, selector dIndex i j ≠ 0 := by
-    obtain ⟨i, rfl⟩ := dIndex_surj j
-    exact ⟨i, by simp [selector]⟩
-  have h2 := h 3 2 4 1 (selector zIndex) (selector dIndex) (by decide)
+  have h2 := h 4 2 4 1 (selector zIndex) (selector dIndex) (by decide)
     Matrix.PosDef.one (by intro i j; by_cases hi : zIndex i = j <;> simp [selector, hi])
-    (selector_row zIndex) (selector_row dIndex) hSurj
+    (selector_row zIndex) (selector_row dIndex)
+    (by simpa [selector, Function.Surjective] using dIndex_surj)
     (diagonalInput (zAt 0)) (diagonalInput (zAt 1))
     (by
       intro t _
@@ -142,8 +130,10 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_171746.main) := by
       · unfold diagonalInput
         rw [gram_diagonal]
         exact diag_unit _ (fun i => gram_entry_ne _)
-      · exact diag_unit _ (compressed_entry_ne _ (zAt_ne t)))
+      · exact diag_unit _ (fun _ => diagonalCore_ne _ (zAt_ne t)))
     (1 / 2) (by norm_num : (1 / 2 : ℝ) ∈ Icc 0 1)
   rw [mix_diagonal] at h2
   simp_rw [objective_diagonal _ (zAt_ne _)] at h2
   norm_num [zAt, normSq_apply] at h2
+
+
