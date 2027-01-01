@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a297292
-import Mathlib
 
 /-!
 # A297292: the bounds of Kimberling for the system of three complementary equations
@@ -24,94 +23,36 @@ invariant at block 2 is checked from the first four steps.
 
 namespace OMA.S_oeis_a297292
 
-/-- The offsets (a(2j), b(2j), a(2j+1), b(2j+1)) - 5j for the configuration (o, e, e1). -/
-def tab : ℕ → ℕ → ℕ → ℕ × ℕ × ℕ × ℕ
-  | 0, 1, 2 => (2, 4, 3, 5)
-  | 0, 1, 3 => (2, 4, 3, 5)
-  | 0, 1, 4 => (2, 4, 3, 5)
-  | 0, 2, 0 => (1, 3, 4, 6)
-  | 0, 2, 3 => (1, 3, 4, 6)
-  | 0, 3, 0 => (1, 4, 2, 6)
-  | 0, 3, 1 => (1, 4, 2, 5)
-  | 0, 3, 4 => (1, 4, 2, 5)
-  | 0, 4, 1 => (1, 3, 2, 5)
-  | 1, 0, 1 => (2, 4, 3, 5)
-  | 1, 0, 2 => (2, 4, 3, 5)
-  | 1, 0, 3 => (2, 4, 3, 5)
-  | 1, 0, 4 => (2, 4, 3, 5)
-  | 1, 3, 0 => (0, 2, 4, 6)
-  | 1, 3, 4 => (0, 2, 4, 6)
-  | 1, 4, 1 => (0, 2, 3, 5)
-  | _, _, _ => (0, 0, 0, 0)
+/-- Each configuration gives the four offsets and the possible values of e(j+2).
+An empty list marks configurations that do not occur. -/
+def row : ℕ → ℕ → ℕ → (ℕ × ℕ × ℕ × ℕ) × List ℕ
+  | 0, 1, 2 => ((2, 4, 3, 5), [0, 3])
+  | 0, 1, 3 => ((2, 4, 3, 5), [0, 1])
+  | 0, 1, 4 => ((2, 4, 3, 5), [1])
+  | 0, 2, 0 => ((1, 3, 4, 6), [4])
+  | 0, 2, 3 => ((1, 3, 4, 6), [0, 4])
+  | 0, 3, 0 => ((1, 4, 2, 6), [1, 2, 4])
+  | 0, 3, 1 => ((1, 4, 2, 5), [4])
+  | 0, 3, 4 => ((1, 4, 2, 5), [1])
+  | 0, 4, 1 => ((1, 3, 2, 5), [2, 3, 4])
+  | 1, 0, 1 => ((2, 4, 3, 5), [4])
+  | 1, 0, 2 => ((2, 4, 3, 5), [0])
+  | 1, 0, 3 => ((2, 4, 3, 5), [0, 4])
+  | 1, 0, 4 => ((2, 4, 3, 5), [1])
+  | 1, 3, 0 => ((0, 2, 4, 6), [3])
+  | 1, 3, 4 => ((0, 2, 4, 6), [1])
+  | 1, 4, 1 => ((0, 2, 3, 5), [2])
+  | _, _, _ => ((0, 0, 0, 0), [])
 
-/-- The configurations that occur. -/
-def inS : ℕ → ℕ → ℕ → Bool
-  | 0, 1, 2 => true
-  | 0, 1, 3 => true
-  | 0, 1, 4 => true
-  | 0, 2, 0 => true
-  | 0, 2, 3 => true
-  | 0, 3, 0 => true
-  | 0, 3, 1 => true
-  | 0, 3, 4 => true
-  | 0, 4, 1 => true
-  | 1, 0, 1 => true
-  | 1, 0, 2 => true
-  | 1, 0, 3 => true
-  | 1, 0, 4 => true
-  | 1, 3, 0 => true
-  | 1, 3, 4 => true
-  | 1, 4, 1 => true
-  | _, _, _ => false
+def tab (o e e1 : ℕ) := (row o e e1).1
 
-/-- Relation between the configuration of block i and the value e(i+2). -/
-def inH : ℕ → ℕ → ℕ → ℕ → Bool
-  | 0, 1, 2, 0 => true
-  | 0, 1, 2, 3 => true
-  | 0, 1, 3, 0 => true
-  | 0, 1, 3, 1 => true
-  | 0, 1, 4, 1 => true
-  | 0, 2, 0, 4 => true
-  | 0, 2, 3, 0 => true
-  | 0, 2, 3, 4 => true
-  | 0, 3, 0, 1 => true
-  | 0, 3, 0, 2 => true
-  | 0, 3, 0, 4 => true
-  | 0, 3, 1, 4 => true
-  | 0, 3, 4, 1 => true
-  | 0, 4, 1, 2 => true
-  | 0, 4, 1, 3 => true
-  | 0, 4, 1, 4 => true
-  | 1, 0, 1, 4 => true
-  | 1, 0, 2, 0 => true
-  | 1, 0, 3, 0 => true
-  | 1, 0, 3, 4 => true
-  | 1, 0, 4, 1 => true
-  | 1, 3, 0, 3 => true
-  | 1, 3, 4, 1 => true
-  | 1, 4, 1, 2 => true
-  | _, _, _, _ => false
+def inS (o e e1 : ℕ) := !(row o e e1).2.isEmpty
 
-/-- Relation between the configuration of block i and the carry o(2i). -/
-def inV : ℕ → ℕ → ℕ → ℕ → Bool
-  | 0, 1, 2, 0 => true
-  | 0, 1, 3, 0 => true
-  | 0, 1, 4, 0 => true
-  | 0, 2, 0, 0 => true
-  | 0, 2, 3, 0 => true
-  | 0, 3, 0, 0 => true
-  | 0, 3, 1, 0 => true
-  | 0, 3, 4, 0 => true
-  | 0, 4, 1, 0 => true
-  | 1, 0, 1, 0 => true
-  | 1, 0, 2, 0 => true
-  | 1, 0, 3, 0 => true
-  | 1, 0, 4, 0 => true
-  | 1, 0, 4, 1 => true
-  | 1, 3, 0, 1 => true
-  | 1, 3, 4, 1 => true
-  | 1, 4, 1, 1 => true
-  | _, _, _, _ => false
+def inH (o e e1 e2 : ℕ) := (row o e e1).2.contains e2
+
+/-- The carry is determined except at (1,0,4), where either value can occur. -/
+def inV (o e e1 op : ℕ) := inS o e e1 &&
+  ((op == 0 && (o == 0 || e == 0)) || (op == 1 && o == 1 && (e != 0 || e1 == 4)))
 
 def X0 (o e e1 : ℕ) : ℕ := (tab o e e1).1
 def Y0 (o e e1 : ℕ) : ℕ := (tab o e e1).2.1
@@ -160,25 +101,6 @@ lemma closure_fin : ∀ o : Fin 2, ∀ e e1 e2 : Fin 5, ∀ op : Fin 2,
       = true := by decide
 
 
-lemma rowOK (o e e1 : ℕ) (ho : o < 2) (he : e < 5) (he1 : e1 < 5) (h : inS o e e1 = true) :
-    RowOK o e e1 (X0 o e e1) (Y0 o e e1) (X1 o e e1) (Y1 o e e1) :=
-  rowOK_fin ⟨o, ho⟩ ⟨e, he⟩ ⟨e1, he1⟩ h
-
-lemma hS (o e e1 e2 : ℕ) (ho : o < 2) (he : e < 5) (he1 : e1 < 5) (he2 : e2 < 5)
-    (h : inH o e e1 e2 = true) :
-    inS o e e1 = true ∧ carry o e e1 < 2 ∧ inS (carry o e e1) e1 e2 = true :=
-  hS_fin ⟨o, ho⟩ ⟨e, he⟩ ⟨e1, he1⟩ ⟨e2, he2⟩ h
-
-lemma closure (o e e1 e2 op : ℕ) (ho : o < 2) (he : e < 5) (he1 : e1 < 5) (he2 : e2 < 5)
-    (hop : op < 2) (hH : inH o e e1 e2 = true) (hV : inV o e e1 op = true) :
-    inH op (out0 o e e1) (out1 o e e1) (out0 (carry o e e1) e1 e2) = true ∧
-    inH (carry op (out0 o e e1) (out1 o e e1)) (out1 o e e1) (out0 (carry o e e1) e1 e2)
-      (out1 (carry o e e1) e1 e2) = true ∧
-    inV (carry o e e1) e1 e2
-      (carry (carry op (out0 o e e1) (out1 o e e1)) (out1 o e e1) (out0 (carry o e e1) e1 e2))
-      = true :=
-  closure_fin ⟨o, ho⟩ ⟨e, he⟩ ⟨e1, he1⟩ ⟨e2, he2⟩ ⟨op, hop⟩ hH hV
-
 lemma lnf_eq (s : Finset ℕ) (t m : ℕ) (hm : t ≤ m) (hns : m ∉ s)
     (hall : ∀ k, t ≤ k → k < m → k ∈ s) : leastNewFrom s t = m := by
   unfold leastNewFrom
@@ -208,7 +130,7 @@ lemma block (j m o e e1 : ℕ) (hj : 2 ≤ j) (hm : m + 1 = 2 * j)
     (state (m + 2)).2.2.2 = insert (c (m + 2)) (insert (b (m + 2)) (insert (a (m + 2))
       (insert (c (m + 1)) (insert (b (m + 1)) (insert (a (m + 1)) (state m).2.2.2))))) := by
   obtain ⟨⟨c1, c2, c3, c4, c5⟩, ⟨d1, d2, d3, d4, d5⟩, -, f1, f2, f3, f4, f5, f6, f7, f8, f9,
-    f10, f11⟩ := rowOK o e e1 ho he he1 hSc
+    f10, f11⟩ := rowOK_fin ⟨o,ho⟩ ⟨e,he⟩ ⟨e1,he1⟩ hSc
   generalize X0 o e e1 = x0 at *
   generalize Y0 o e e1 = y0 at *
   generalize X1 o e e1 = x1 at *
@@ -335,8 +257,8 @@ lemma inv_step (j : ℕ) (hj : 2 ≤ j) (h : Inv j) : Inv (j + 1) := by
     have h2 := (hD (j - 1) (by omega) (by omega)).2.2
     rw [show j - 1 + 1 = j by omega] at h1 h2
     rw [show j - 1 + 2 = j + 1 by omega] at h1
-    have := (hS _ _ _ _ (oS (j - 1) (by omega) (by omega)).2 (eS (j - 1) (by omega)).2 hej hej1
-      h1).2.2
+    have := (hS_fin ⟨_,(oS (j - 1) (by omega) (by omega)).2⟩
+      ⟨_,(eS (j - 1) (by omega)).2⟩ ⟨_,hej⟩ ⟨_,hej1⟩ h1).2.2
     rwa [← h2] at this
   have low : ∀ k, 0 < k → k < 5 * j → k ∈ (state m).2.2.2 :=
     fun k h1 h2 => (hU k).2 (Or.inl ⟨h1, h2⟩)
@@ -362,7 +284,8 @@ lemma inv_step (j : ℕ) (hj : 2 ≤ j) (h : Inv j) : Inv (j + 1) := by
   obtain ⟨ea1, eb1, ec1, ea2, eb2, ec2, hs⟩ :=
     block j m (oo j) (ee j) (ee (j + 1)) hj hm hoj hej hej1 hSj low win
   obtain ⟨-, -, hfill, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11⟩ :=
-    rowOK (oo j) (ee j) (ee (j + 1)) hoj hej hej1 hSj
+    rowOK_fin ⟨_,hoj⟩ ⟨_,hej⟩ ⟨_,hej1⟩ hSj
+  dsimp only at hfill f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11
   have hm2 : 2 * (j + 1) - 1 = m + 2 := by omega
   have eob : oo (j + 1) = Y1 (oo j) (ee j) (ee (j + 1)) - 5 := by
     rw [oo_def (j + 1), hm2, eb2]; omega
@@ -399,9 +322,10 @@ lemma inv_step (j : ℕ) (hj : 2 ≤ j) (h : Inv j) : Inv (j + 1) := by
   obtain ⟨dl0, dl1, -⟩ := hD' (k + 1) (by omega) (by omega)
   obtain ⟨-, -, d2k⟩ := hD' (2 * k) (by omega) (by omega)
   rw [show k + 1 + 1 = k + 2 from rfl] at dl0 dl1
-  have cl := closure (oo k) (ee k) (ee (k + 1)) (ee (k + 2)) (oo (2 * k))
-    (oS' k hk1 (by omega)) (eS' k (by omega)) (eS' (k + 1) (by omega)) (eS' (k + 2) (by omega))
-    (oS' (2 * k) (by omega) (by omega)) hHk hVk
+  have cl := closure_fin ⟨_,oS' k hk1 (by omega)⟩ ⟨_,eS' k (by omega)⟩
+    ⟨_,eS' (k+1) (by omega)⟩ ⟨_,eS' (k+2) (by omega)⟩
+    ⟨_,oS' (2*k) (by omega) (by omega)⟩ hHk hVk
+  dsimp only at cl
   rw [← dk0, ← dk1, ← dk2, ← dl0, ← dl1, ← d2k] at cl
   obtain ⟨cl1, cl2, cl3⟩ := cl
   have hHnew : inH (oo j) (ee j) (ee (j + 1)) (ee (j + 2)) = true := by
@@ -465,73 +389,49 @@ lemma inv_step (j : ℕ) (hj : 2 ≤ j) (h : Inv j) : Inv (j + 1) := by
         rw [show k + 1 + 1 = k + 2 from rfl, e3]
         exact cl3
 
-lemma st0 : state 0 = (1, 3, 2, insert 2 (insert 3 (insert 1 ∅))) := by
-  show step ∅ = _
-  rw [step_eq _ 1 3 (lnf_eq _ _ _ le_rfl (by simp) (by intro k h1 h2; omega))
-    (lnf_eq _ _ _ (by norm_num) (by decide) (by intro k h1 h2; omega))]
+-- The first four steps all have y = x+2. Check just the four least missing x.
+def seed (U : Finset ℕ) (x : ℕ) :=
+  (x, x+2, 2*x, insert (2*x) (insert (x+2) (insert x U)))
 
-lemma st1 : state 1 = (4, 6, 8, insert 8 (insert 6 (insert 4
-    (insert 2 (insert 3 (insert 1 ∅)))))) := by
-  rw [state_succ, st0]
-  rw [step_eq _ 4 6 (lnf_eq _ _ _ (by norm_num) (by decide)
-      (by intro k h1 h2; interval_cases k <;> decide))
-    (lnf_eq _ _ _ (by norm_num) (by decide) (by intro k h1 h2; omega))]
+def ready (U : Finset ℕ) (x : ℕ) :=
+  1 ≤ x ∧ x ∉ U ∧ (∀ k < x, 1 ≤ k → k ∈ U) ∧ x+2 ∉ U
 
-lemma st2 : state 2 = (5, 7, 10, insert 10 (insert 7 (insert 5 (insert 8 (insert 6 (insert 4
-    (insert 2 (insert 3 (insert 1 ∅))))))))) := by
-  rw [state_succ, st1]
-  rw [step_eq _ 5 7 (lnf_eq _ _ _ (by norm_num) (by decide)
-      (by intro k h1 h2; interval_cases k <;> decide))
-    (lnf_eq _ _ _ (by norm_num) (by decide) (by intro k h1 h2; omega))]
+instance (U x) : Decidable (ready U x) := by unfold ready; infer_instance
 
-lemma st3 : state 3 = (9, 11, 18, insert 18 (insert 11 (insert 9 (insert 10 (insert 7
-    (insert 5 (insert 8 (insert 6 (insert 4 (insert 2 (insert 3 (insert 1 ∅)))))))))))) := by
-  rw [state_succ, st2]
-  rw [step_eq _ 9 11 (lnf_eq _ _ _ (by norm_num) (by decide)
-      (by intro k h1 h2; interval_cases k <;> decide))
-    (lnf_eq _ _ _ (by norm_num) (by decide) (by intro k h1 h2; omega))]
+lemma take (U : Finset ℕ) (x : ℕ) (h : ready U x) : step U = seed U x := by
+  obtain ⟨p,f,l,g⟩ := h
+  rw [step_eq _ x (x+2) (lnf_eq _ _ _ p f (fun k a b => l k b a))
+    (lnf_eq _ _ _ le_rfl (by simp [g]) (by intros;omega)), show x+(x+2)-2=2*x by omega]
+  rfl
+
+lemma next {i U x} (h : state i = seed U x) (y : ℕ) (r : ready (seed U x).2.2.2 y) :
+    state (i+1) = seed (seed U x).2.2.2 y := by rw [state_succ,h,take _ _ r]
 
 lemma inv_two : Inv 2 := by
-  have va : a 0 = 1 ∧ a 1 = 4 ∧ a 2 = 5 ∧ a 3 = 9 := by
-    unfold a; rw [st0, st1, st2, st3]; decide
-  have vb : b 0 = 3 ∧ b 1 = 6 ∧ b 2 = 7 ∧ b 3 = 11 := by
-    unfold b; rw [st0, st1, st2, st3]; decide
-  have vc : c 0 = 2 ∧ c 1 = 8 ∧ c 2 = 10 ∧ c 3 = 18 := by
-    unfold c; rw [st0, st1, st2, st3]; decide
-  have vo : oo 1 = 1 ∧ oo 2 = 1 := by
-    unfold oo; exact ⟨by rw [show 2 * 1 - 1 = 1 from rfl, vb.2.1],
-      by rw [show 2 * 2 - 1 = 3 from rfl, vb.2.2.2]⟩
-  have ve : ee 1 = 3 ∧ ee 2 = 0 ∧ ee 3 = 3 := by
-    unfold ee; rw [vc.2.1, vc.2.2.1, vc.2.2.2]; decide
+  have st0 : state 0 = seed ∅ 1 := take _ _ (by decide)
+  have st1 := next st0 4 (by decide)
+  have st2 := next st1 5 (by decide)
+  have st3 := next st2 9 (by decide)
+  norm_num only [Nat.reduceAdd] at st1 st2 st3
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro k
-    have hex : (∃ i, 2 ≤ i ∧ i ≤ 2 * 2 - 1 ∧ k = c i) ↔ (k = 10 ∨ k = 18) := by
+    have hex : (∃ i, 2 ≤ i ∧ i ≤ 2 * 2 - 1 ∧ k = c i) ↔ (k = c 2 ∨ k = c 3) := by
       constructor
-      · rintro ⟨i, h1, h2, rfl⟩
-        interval_cases i
-        · exact Or.inl vc.2.2.1
-        · exact Or.inr vc.2.2.2
-      · rintro (rfl | rfl)
-        · exact ⟨2, le_rfl, by norm_num, vc.2.2.1.symm⟩
-        · exact ⟨3, by norm_num, by norm_num, vc.2.2.2.symm⟩
-    rw [hex, vo.2, show 2 * 2 - 1 = 3 from rfl, st3]
-    simp only [Finset.mem_insert, Finset.notMem_empty, or_false]
-    constructor <;> intro h <;> omega
+      · rintro ⟨i,u,v,rfl⟩
+        interval_cases i <;> simp
+      · rintro (rfl|rfl)
+        · exact ⟨2, by decide, by decide, rfl⟩
+        · exact ⟨3, by decide, by decide, rfl⟩
+    rw [hex]
+    norm_num [oo,b,c,st2,st3,seed]
+    omega
   · intro n hn
-    obtain ⟨a0, a1, a2, a3⟩ := va
-    obtain ⟨b0, b1, b2, b3⟩ := vb
-    obtain ⟨c0, c1, c2, c3⟩ := vc
-    unfold Bnd
-    interval_cases n <;> simp only [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3] <;> omega
-  · intro i h1 h2
-    obtain rfl : i = 1 := by omega
-    rw [vo.1, ve.1, ve.2.1, ve.2.2]; decide
-  · intro i h1 h2
-    obtain rfl : i = 1 := by omega
-    rw [vo.1, ve.1, ve.2.1, vo.2]; decide
-  · intro k h1 h2
-    obtain rfl : k = 1 := by omega
-    rw [vo.1, ve.1, ve.2.1, ve.2.2, vo.2]; decide
+    interval_cases n <;> norm_num [Bnd,a,b,c,st0,st1,st2,st3,seed]
+  all_goals
+    intro i u v
+    obtain rfl : i=1 := by omega
+    norm_num only [oo,ee,b,c,Nat.reduceMul,Nat.reduceAdd,Nat.reduceSub,st1,st2,st3]
+    decide
 
 lemma inv_all (j : ℕ) (hj : 2 ≤ j) : Inv j := by
   induction j, hj using Nat.le_induction with

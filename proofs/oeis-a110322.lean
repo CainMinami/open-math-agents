@@ -9,25 +9,15 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a110322.main := by
   have hG : (1 - X - 2 * X ^ 2 : PowerSeries ℚ) * G = exp ℚ := by
     simp only [G, one_mul, add_zero, hW]
     rw [mul_left_comm, PowerSeries.mul_inv_cancel _ (by simp), mul_one]
-  have hx (k : ℕ) : coeff (k + 1) (X * G) = coeff k G := by
-    simpa only [pow_one] using coeff_X_pow_mul G 1 k
-  have recurrence (k : ℕ) :
-      a (k + 2) - (k + 2 : ℚ) * a (k + 1) - 2 * (k + 2 : ℚ) * (k + 1) * a k = 1 := by
-    have h := congrArg (coeff (k + 2)) hG
-    rw [sub_mul, sub_mul, one_mul, mul_assoc, ← map_ofNat (C (R := ℚ)) 2,
-      map_sub, map_sub, coeff_C_mul, hx, coeff_X_pow_mul, coeff_exp,
-      Algebra.algebraMap_self, RingHom.id_apply] at h
-    have e := (eq_div_iff (by positivity : ((k + 2).factorial : ℚ) ≠ 0)).mp h
-    unfold a
-    change ((k + 2).factorial : ℚ) * coeff (k + 2) G -
-      (k + 2 : ℚ) * (((k + 1).factorial : ℚ) * coeff (k + 1) G) -
-        2 * (k + 2 : ℚ) * (k + 1) * ((k.factorial : ℚ) * coeff k G) = 1
-    simp only [Nat.factorial_succ, Nat.cast_mul] at e ⊢
-    push_cast at e ⊢
-    linear_combination e
   intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 3 := ⟨n - 3, by omega⟩
-  simp only [Nat.reduceSubDiff, Nat.add_sub_cancel]
-  have h := recurrence (k + 1)
-  push_cast at h ⊢
-  linear_combination h - recurrence k
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le' hn
+  -- Subtract consecutive factorial-weighted coefficients to cancel exp(X).
+  have e (m : ℕ) := congrArg (coeff (m+2)) hG
+  simp [sub_mul,mul_assoc,← map_ofNat C,pow_succ,coeff_exp, -one_div] at e
+  have t (m : ℕ) := (eq_div_iff (by positivity : ((m+2).factorial : ℚ) ≠ 0)).mp (e m)
+  have h := t (k+1)
+  have g := t k
+  simp only [Nat.reduceSubDiff,Nat.add_sub_cancel,a,Nat.factorial_succ] at h g ⊢
+  dsimp only [G] at h g
+  push_cast at h g ⊢
+  linear_combination h - g
