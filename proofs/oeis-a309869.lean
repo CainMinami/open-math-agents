@@ -139,14 +139,10 @@ theorem dvdD (n r : ℕ) (t : ℤ)
 theorem c2 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 2 * (4 * n + 5))
     (hP : n + 2 + 2 * (n + 1) + r ∣ (n + 2) * (2 * (n + 1)) * r) : n = 14 := by
   have hZ := dvdD n r 2 hP
-  have hN : n + 2 + 2 * (n + 1) + r ∣ 294912 := by
-    have e : (2 * (70 + 2) * (122 + 3 * 2) * (18 - 2) : ℤ) = ((294912 : ℕ) : ℤ) := by norm_num
-    rw [e, Int.natCast_dvd_natCast] at hZ
-    exact hZ
+  have hN : n + 2 + 2 * (n + 1) + r ∣ 294912 := Int.natAbs_dvd_natAbs.mpr hZ
   obtain ⟨w, rfl⟩ : ∃ w, n = 24 * w + 14 := ⟨n / 24, by omega⟩
   obtain rfl : r = 3 * w + 2 := by omega
-  have hS : 24 * w + 14 + 2 + 2 * (24 * w + 14 + 1) + (3 * w + 2) = 75 * w + 48 := by ring
-  rw [hS] at hN
+  have hN : 75 * w + 48 ∣ 294912 := by convert hN using 1; ring
   have hw : w = 0 := by
     rcases Nat.lt_or_ge w 63 with hw | hw
     · exact (by decide : ∀ w < 63, 75 * w + 48 ∣ 294912 → w = 0) w hw hN
@@ -158,14 +154,10 @@ theorem c2 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 2 * (4 * n + 5))
 theorem c10 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 10 * (4 * n + 5))
     (hP : n + 2 + 2 * (n + 1) + r ∣ (n + 2) * (2 * (n + 1)) * r) : False := by
   have hZ := dvdD n r 10 hP
-  have hN : n + 2 + 2 * (n + 1) + r ∣ 194560 := by
-    have e : (2 * (70 + 10) * (122 + 3 * 10) * (18 - 10) : ℤ) = ((194560 : ℕ) : ℤ) := by norm_num
-    rw [e, Int.natCast_dvd_natCast] at hZ
-    exact hZ
+  have hN : n + 2 + 2 * (n + 1) + r ∣ 194560 := Int.natAbs_dvd_natAbs.mpr hZ
   obtain ⟨w, rfl⟩ : ∃ w, n = 24 * w + 5 := ⟨n / 24, by omega⟩
   obtain rfl : r = 15 * w + 4 := by omega
-  have hS : 24 * w + 5 + 2 + 2 * (24 * w + 5 + 1) + (15 * w + 4) = 87 * w + 23 := by ring
-  rw [hS] at hN
+  have hN : 87 * w + 23 ∣ 194560 := by convert hN using 1; ring
   have hw : w = 447 := by
     rcases Nat.lt_or_ge w 48 with hw | hw
     · exact (by decide : ∀ w < 48, 87 * w + 23 ∣ 194560 → w = 447) w hw hN
@@ -179,14 +171,10 @@ theorem c10 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 10 * (4 * n + 5))
 theorem c26 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 26 * (4 * n + 5))
     (hP : n + 2 + 2 * (n + 1) + r ∣ (n + 2) * (2 * (n + 1)) * r) : False := by
   have hZ := dvdD n r 26 hP
-  have hN : n + 2 + 2 * (n + 1) + r ∣ 307200 := by
-    have e : (2 * (70 + 26) * (122 + 3 * 26) * (18 - 26) : ℤ) = -((307200 : ℕ) : ℤ) := by norm_num
-    rw [e, dvd_neg, Int.natCast_dvd_natCast] at hZ
-    exact hZ
+  have hN : n + 2 + 2 * (n + 1) + r ∣ 307200 := Int.natAbs_dvd_natAbs.mpr hZ
   obtain ⟨w, rfl⟩ : ∃ w, n = 24 * w + 11 := ⟨n / 24, by omega⟩
   obtain rfl : r = 39 * w + 20 := by omega
-  have hS : 24 * w + 11 + 2 + 2 * (24 * w + 11 + 1) + (39 * w + 20) = 111 * w + 57 := by ring
-  rw [hS] at hN
+  have hN : 111 * w + 57 ∣ 307200 := by convert hN using 1; ring
   have hw : w = 553 := by
     rcases Nat.lt_or_ge w 53 with hw | hw
     · exact (by decide : ∀ w < 53, 111 * w + 57 ∣ 307200 → w = 553) w hw hN
@@ -200,14 +188,10 @@ theorem c26 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 26 * (4 * n + 5))
 theorem c34 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 34 * (4 * n + 5))
     (hP : n + 2 + 2 * (n + 1) + r ∣ (n + 2) * (2 * (n + 1)) * r) : False := by
   have hZ := dvdD n r 34 hP
-  have hN : n + 2 + 2 * (n + 1) + r ∣ 745472 := by
-    have e : (2 * (70 + 34) * (122 + 3 * 34) * (18 - 34) : ℤ) = -((745472 : ℕ) : ℤ) := by norm_num
-    rw [e, dvd_neg, Int.natCast_dvd_natCast] at hZ
-    exact hZ
+  have hN : n + 2 + 2 * (n + 1) + r ∣ 745472 := Int.natAbs_dvd_natAbs.mpr hZ
   obtain ⟨w, rfl⟩ : ∃ w, n = 24 * w + 2 := ⟨n / 24, by omega⟩
   obtain rfl : r = 51 * w + 7 := by omega
-  have hS : 24 * w + 2 + 2 + 2 * (24 * w + 2 + 1) + (51 * w + 7) = 123 * w + 17 := by ring
-  rw [hS] at hN
+  have hN : 123 * w + 17 ∣ 745472 := by convert hN using 1; ring
   have hw : w = 29 := by
     rcases Nat.lt_or_ge w 78 with hw | hw
     · exact (by decide : ∀ w < 78, 123 * w + 17 ∣ 745472 → w = 29) w hw hN
@@ -221,14 +205,10 @@ theorem c34 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 34 * (4 * n + 5))
 theorem c42 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 42 * (4 * n + 5))
     (hP : n + 2 + 2 * (n + 1) + r ∣ (n + 2) * (2 * (n + 1)) * r) : False := by
   have hZ := dvdD n r 42 hP
-  have hN : n + 2 + 2 * (n + 1) + r ∣ 1333248 := by
-    have e : (2 * (70 + 42) * (122 + 3 * 42) * (18 - 42) : ℤ) = -((1333248 : ℕ) : ℤ) := by norm_num
-    rw [e, dvd_neg, Int.natCast_dvd_natCast] at hZ
-    exact hZ
+  have hN : n + 2 + 2 * (n + 1) + r ∣ 1333248 := Int.natAbs_dvd_natAbs.mpr hZ
   obtain ⟨w, rfl⟩ : ∃ w, n = 24 * w + 17 := ⟨n / 24, by omega⟩
   obtain rfl : r = 63 * w + 48 := by omega
-  have hS : 24 * w + 17 + 2 + 2 * (24 * w + 17 + 1) + (63 * w + 48) = 135 * w + 103 := by ring
-  rw [hS] at hN
+  have hN : 135 * w + 103 ∣ 1333248 := by convert hN using 1; ring
   rcases Nat.lt_or_ge w 100 with hw | hw
   · exact (by decide : ∀ w < 100, 135 * w + 103 ∣ 1333248 → False) w hw hN
   · obtain ⟨e, he⟩ := hN
@@ -238,14 +218,10 @@ theorem c42 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 42 * (4 * n + 5))
 theorem c50 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 50 * (4 * n + 5))
     (hP : n + 2 + 2 * (n + 1) + r ∣ (n + 2) * (2 * (n + 1)) * r) : n = 32 := by
   have hZ := dvdD n r 50 hP
-  have hN : n + 2 + 2 * (n + 1) + r ∣ 2088960 := by
-    have e : (2 * (70 + 50) * (122 + 3 * 50) * (18 - 50) : ℤ) = -((2088960 : ℕ) : ℤ) := by norm_num
-    rw [e, dvd_neg, Int.natCast_dvd_natCast] at hZ
-    exact hZ
+  have hN : n + 2 + 2 * (n + 1) + r ∣ 2088960 := Int.natAbs_dvd_natAbs.mpr hZ
   obtain ⟨w, rfl⟩ : ∃ w, n = 24 * w + 8 := ⟨n / 24, by omega⟩
   obtain rfl : r = 75 * w + 29 := by omega
-  have hS : 24 * w + 8 + 2 + 2 * (24 * w + 8 + 1) + (75 * w + 29) = 147 * w + 57 := by ring
-  rw [hS] at hN
+  have hN : 147 * w + 57 ∣ 2088960 := by convert hN using 1; ring
   have hw : w = 1 := by
     rcases Nat.lt_or_ge w 120 with hw | hw
     · exact (by decide : ∀ w < 120, 147 * w + 57 ∣ 2088960 → w = 1) w hw hN
@@ -257,14 +233,10 @@ theorem c50 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 50 * (4 * n + 5))
 theorem c58 (n r : ℕ) (hn : n % 3 = 2) (h : 64 * r = 6 + 58 * (4 * n + 5))
     (hP : n + 2 + 2 * (n + 1) + r ∣ (n + 2) * (2 * (n + 1)) * r) : False := by
   have hZ := dvdD n r 58 hP
-  have hN : n + 2 + 2 * (n + 1) + r ∣ 3031040 := by
-    have e : (2 * (70 + 58) * (122 + 3 * 58) * (18 - 58) : ℤ) = -((3031040 : ℕ) : ℤ) := by norm_num
-    rw [e, dvd_neg, Int.natCast_dvd_natCast] at hZ
-    exact hZ
+  have hN : n + 2 + 2 * (n + 1) + r ∣ 3031040 := Int.natAbs_dvd_natAbs.mpr hZ
   obtain ⟨w, rfl⟩ : ∃ w, n = 24 * w + 23 := ⟨n / 24, by omega⟩
   obtain rfl : r = 87 * w + 88 := by omega
-  have hS : 24 * w + 23 + 2 + 2 * (24 * w + 23 + 1) + (87 * w + 88) = 159 * w + 161 := by ring
-  rw [hS] at hN
+  have hN : 159 * w + 161 ∣ 3031040 := by convert hN using 1; ring
   have hw : w = 1 := by
     rcases Nat.lt_or_ge w 139 with hw | hw
     · exact (by decide : ∀ w < 139, 159 * w + 161 ∣ 3031040 → w = 1) w hw hN
@@ -408,3 +380,4 @@ end OMA.A309869Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a309869.main := by
   exact OMA.A309869Proof.main_proof
+
