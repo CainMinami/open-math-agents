@@ -55897,6 +55897,200 @@
     "mradon1337"
    ],
    "issue": 270135
+  },
+  "mo-326900": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/326900",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-326900.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-326900.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270136"
+   ],
+   "reason": "Community review (issue 270136): The question asks when the left and right Kan extensions of a cocontinuous F along a cocontinuous Y are cocontinuous, especially for the covariant Yoneda embedding of a general small category A. The Lean statement gives no general criterion. Apart from textbook facts (left adjoints preserve colimits; the covariant Yoneda embedding preserves colimits), it only treats the degenerate one-object category A = 1 with values in Type. Source: https://mathoverflow.net/questions/326900 - Question: \"Assume that we have a pair of functors Y : A - B and F : A - C where A is an essentially small category, B, C are cocomplete categories and Y, F preserve colimits ... Question: When are they cocontinuous? ... In the particular situation I am interested in Y : A - (Set^A)^op is the 'covariant Yoneda embedding'.\" - `statements/mo-326900.lean`: parts 3 and 4 quantify only over `F : CatFunctor unitCat TypeCat` with `covYoneda unitCat`, and the docstring calls this the \"Sharp Classification on A = 1\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-326900.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-326900.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270136
+  },
+  "mo-327079": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/327079",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-327079.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-327079.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270141"
+   ],
+   "reason": "Community review (issue 270141): The question is an open-ended reference request about why calculus over characteristic-zero function fields like C((x)) seems unexplored. The Lean statement instead formalizes a passing remark from a comment, that Laurent series over an infinite field are not locally compact, and its docstring admits that the question's main topic is not stated. That remark is also a standard fact. Source: https://mathoverflow.net/questions/327079 - Question: \"Is this because characteristic zero gunks up the theoretical machinery, or because no one has really explored it? Or do I just not know where to look for this? References to articles/books about this topic (if they exist) would be much appreciated.\" - KConrad's comment: \"Laurent series over a finite field will be locally compact, while the x-adic topology of K((x)) is never locally compact if K is infinite (as all fields of characteristic 0 are). You might want to look up higher-dimensional local fields.\" - `statements/mo-327079.lean`: `main : ∀ (K : Type) [Field K] [Infinite K], ¬ LocallyCompactSpace (LaurentSeries K)`; the docstring says \"Not stated: ... the question's main topic (calculus on Laurent series fields of characteristic zero).\"…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270141
+  },
+  "mo-327466": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/327466",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-327466.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-327466.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270150"
+   ],
+   "reason": "Community review (issue 270150): The MathOverflow post at https://mathoverflow.net/questions/327466 is an open-ended reference and philosophical question asking for sources beyond Tarski's 1956 study on the parallelism between concepts/definitions and theorems/proofs and what deeper reason might underlie it (a comment points to the Curry-Howard correspondence and Per Martin-Lof). Because the post poses no mathematical conjecture or theorem, statements/mo-327466.lean invents two elementary inductive-definition tautologies: that existence of a finitary ProofTree equals membership in every rule-closed superset, and that expression trees DefExpr agree with ProofTree for OperationRule. Source quote: \"My question would be that, apart from Tarski's study, there are other sources, research in this direction. Or what could be the deeper reason for far-reaching parallelism?\" Lean snippet (statements/mo-327466.lean): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-327466.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-327466.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270150
+  },
+  "mo-330105": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/330105",
+    "https://arxiv.org/abs/math/9802007",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330105.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330105.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270176"
+   ],
+   "reason": "Community review (issue 270176): The question asks about progress on Keller's open problem: if a morphism of schemes induces an isomorphism on Hochschild homology, does it induce one on cyclic homology? The Lean statement contains no schemes. It proves classical facts about abstract mixed complexes, and its counterexample is an unbounded mixed complex with no connection to any morphism of schemes, so it does not address the problem. Sources: https://mathoverflow.net/questions/330105 and https://arxiv.org/abs/math/9802007 - Question: \"If a morphism of schemes induces an isomorphism in Hochschild homology, does it always induce an isomorphism in cyclic homology? ... My question is: Is there any progress on the above problem now?\" - `statements/mo-330105.lean`: `main` quantifies over `MixedComplexData` with `IsMixedComplex` and `IsMixedHom`; the last conjunct is about the specific map `zeroToEx : zeroMixed → exMixed`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330105.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330105.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "bigdegenenergy",
+    "mradon1337"
+   ],
+   "issue": 270176
+  },
+  "mo-330115": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/330115",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330115.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330115.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270178"
+   ],
+   "reason": "Community review (issue 270178): The question asks whether morphisms and objects of the derived category of a complex space or scheme can be checked and glued locally. The Lean model of a 'complex on a cover' places no compatibility between the local pieces and the overlap, and the cover itself need not be an actual cover of any space. As a result the patching claim (2a) holds trivially by taking E' = E, and the counterexamples are realized on degenerate covers instead of the projective spaces named in the docstring. Part (1) is already answered in the comments. Source: https://mathoverflow.net/questions/330115 - Piotr Achinger: \"(1) No, e.g. a non-split extension of vector bundles 0 - E - F - G - 0 defines a nonzero map in the derived category G - E[1] which is zero locally because the sequence is locally split. (2) Yes, but the key is the 'higher homotopies'.\" - `statements/mo-330115.lean`: `structure Cover2Complex` has only fields `U0 U1 U01 r0 r1`, with no isomorphism to a base change. Part (2a) concludes `∃ (E E' : Cover2Complex X), E.U0 = E0 ∧ E.U1 = E1 ∧ E'.U0 = E0 ∧ E'.U1 = E1 ∧ (cech2 E).ChainIso (cech2 E')`. - `proofs/mo-330115.lean`: uses `trivCover2 k` and `trivCover3 k` and closes (2a) with `ChainMap.…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270178
+  },
+  "mo-331483": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/331483",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-331483.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-331483.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270202"
+   ],
+   "reason": "Community review (issue 270202): The MathOverflow post at https://mathoverflow.net/questions/331483 is a terminology question quoting Bombieri's phrase 'geometrically irreducible closed curve', proposing a two-bullet definition (irreducibility of F(x,y) over the algebraic closure, and that in the graph of C the beginning and end points are the same), and asking whether that definition is true (which Wojowu and Felipe Voloch already answered in the MO comments). Instead of evaluating or refuting either bullet, statements/mo-331483.lean states two generic PrimeSpectrum identities that hold for arbitrary ideals of arbitrary commutative rings while attaching unused formalizer-decoupled hypotheses ringKrullDim (A / I) = 1 and Algebra.FiniteType k A (neither is used anywhere in proofs/mo-331483.lean). Source quote: \"I think it means that a curve (C) which is geometrically irreducible and closed over k. This means that: If (C) is represented by F(x,y) = 0 with F(x,y) in k[X, Y] then F(x,y) is irreducible over bar{k}[x,y]... In the graph of (C), the beginning and end points are the same. My question: Is my definition true? Are there other definition of this problem?\" Lean snippet (statements/mo-331483.lean): [code] Statem…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270202
+  },
+  "mo-331519": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/331519",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-331519.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-331519.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270205"
+   ],
+   "reason": "Community review (issue 270205): The MathOverflow question at https://mathoverflow.net/questions/331519 asks how to cleanly induce an algebra structure (with full higher homotopical coherence data) on a full stable subcategory D of a coalgebra C in the infinity-category of presentable stable infinity-categories with continuous functors when the right adjoints preserve D and are continuous on D but not on all of C; in the comments, the author specifically identifies the key obstruction that the tensor product on presentable stable infinity-categories with continuous functors does not extend to non-continuous functors. The formalization in statements/mo-331519.lean truncates infinity-categories to an abstract strict 2-category MonoidalTwoCat (omitting all higher homotopical coherence), assumes away the obstruction by requiring tensHom to apply functorially to all 1-morphisms including the non-continuous right adjoints m and u, and leaves IsContinuous as an unconstrained predicate so that continuity descent is proved literally by id in proofs/mo-331519.lean. Source quote (question and OP comment on https://mathoverflow.net/questions/331519 ): \"Suppose I have a coalgebra C in the infinity-category of presentable stabl…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270205
+  },
+  "mo-334320": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/334320",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334320.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334320.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270225"
+   ],
+   "reason": "Community review (issue 270225): The question takes the hypergeometric formulas for E_4^(1/4) and E_6^(1/6), and their standard ODE-based proof, as known, and asks for a simpler unified proof also covering levels 2, 3 and 4. The Lean statement formalizes exactly that standard ODE derivation, for abstract functions satisfying Ramanujan's equations, without modular forms, without the higher levels, and without stating the final identity. Source: https://mathoverflow.net/questions/334320 - Question: \"The standard way of proving this is to show that both sides are solutions of the same linear differential equation of order 2 ... Is there a simple, more elegant manner to prove these results in a unified way without too much computation?\" - `statements/mo-334320.lean`: `main` quantifies over arbitrary `E2 E4 E6 y : ℝ → ℝ` satisfying Ramanujan's system and concludes only `hypODE (1 / 12) (5 / 12) 1 ... = 0`, `hypODE (1 / 12) (7 / 12) 1 ... = 0`, a Pfaff transformation lemma, and the `hypCoeff` recurrence. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334320.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334320.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270225
+  },
+  "mo-332717": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/332717",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-332717.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-332717.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270237"
+   ],
+   "reason": "Community review (issue 270237): The MathOverflow question at https://mathoverflow.net/questions/332717 asks whether the 2-categorical Yoneda embedding defined in A.2 Section 5 of Gaitsgory and Rozenblyum's 'A study in derived algebraic geometry' preserves limits for any (infinity, 2)-category, or at least for the (infinity, 2)-category of DG-categories with continuous functors. The formalization in statements/mo-332717.lean omits (infinity, 2)-categories, homotopy coherence, and DG-categories entirely, replacing them with a custom strict 2-category record Strict2Cat (strict equality naturality nat1 and strict conical 2-limits) and proving only the classical strict Cat-enriched theorem that strict 2-Yoneda preserves and reflects conical 2-limits. Source quote: \"Does the 2-categorical Yoneda embedding defined in A.2 Section 5 of 'A study in derived algebraic geometry' (Gaitsgory and Rozenblyum, version of 2018-11-14) preserve limits for any (infinity,2)-category? If not in general, does this hold for the (infinity,2)-category of DG-categories with continuous functors?\" Lean snippet (statements/mo-332717.lean): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-332717.lean Pro…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270237
+  },
+  "mo-332905": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/332905",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-332905.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-332905.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270240"
+   ],
+   "reason": "Community review (issue 270240): The MathOverflow question at https://mathoverflow.net/questions/332905 asks for checkable conditions under which the colimit functor colim : Fun(X, C) - C is comonadic when X is an infinity-groupoid and C is a presentable infinity-category, building on Lurie's straightening equivalence Fun(X, Top) ~= Top/X where colim is comonadic for every infinity-groupoid X. The formalization in statements/mo-332905.lean replaces infinity-groupoids and presentable infinity-categories with ordinary 1-categories (SmallCategory J, Category.{0} C, Discrete X = Type, SingleObj (Equiv.Perm Bool)), a setting where the motivating example itself fails: part 4 proves colim : (BC_2 = Type) = Type is not comonadic in Type (whereas colim : Fun(BC_2, Top) - Top is comonadic in infinity-groupoids). Parts 1-2 merely restate Mathlib's 1-categorical Barr-Beck comonadicity theorem for colim, part 3 restricts to discrete sets, and part 4's ModuleCat K proof leaves its [NeZero (2 : K)] hypothesis unused. Source quote: \"So really the question is, are there check-able conditions under which the colimit functor colim : Fun(X, C) - C is comonadic, under the assumptions that X is an infinity-groupoid and C is presentable…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270240
+  },
+  "mo-334336": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/334336",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334336.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334336.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270255"
+   ],
+   "reason": "Community review (issue 270255): The question asks for interesting algebro-geometric phenomena over algebraically closed fields bigger than the continuum that fail over C, and explicitly wants something appreciable without set theory. The Lean statement only says the affine line over such a field has more than continuum many closed points while over C it does not, a cardinality count rather than a geometric phenomenon. Source: https://mathoverflow.net/questions/334336 - Question: \"Are there any interesting algebro-geometric phenomena that happen over large algebraically closed fields of characteristic 0 and do not happen over C ... let's say something that can be appreciated by a person who doesn't know set theory.\" - `statements/mo-334336.lean`: `main` asserts existence of `f : I ↪ PrimeSpectrum K[X]` with `𝔠 #I`, dense range and closed points, and the negation of the same for `PrimeSpectrum ℂ[X]`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334336.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334336.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270255
+  },
+  "mo-334363": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/334363",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334363.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334363.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270259"
+   ],
+   "reason": "Community review (issue 270259): The question asks for a solution f(eta, R) of a fluid-dynamics PDE truncated at first order in R, with boundary conditions, noting that the zeroth-order part is solvable and the first-order nonlinear part is the difficulty. The Lean statement drops R and the boundary conditions entirely. It solves only the elementary zeroth-order linear ODE and notes that one quoted function fails it. Source: https://mathoverflow.net/questions/334363 - Question: \"I require a solution in eta and R since I need to use it in the energy equation.\" - Asker's comment: \"the second-order PDE is solvable but the second part of the equation (the one with the R term) is still pretty non-linear and Mathematica is unable to churn out a solution.\" - `statements/mo-334363.lean`: `L f η` involves only `iteratedDeriv 2..4 f η` for `f : ℝ → ℝ`; `main` states `(∀ η, L f η = 0) ↔ ∃ A B, ∀ η, iteratedDeriv 2 f η = (A * η + B) / (1 + η ^ 2) ^ 2` and that the quoted `f_1` fails it. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334363.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334363.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270259
   }
  },
  "known": {
@@ -117571,6 +117765,105 @@
     "mradon1337"
    ],
    "issue": 270128
+  },
+  "mo-327415": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/327415",
+    "https://doi.org/10.1007/BFb0058524",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-327415.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-327415.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270143"
+   ],
+   "reason": "Community review (issue 270143): The MathOverflow question at https://mathoverflow.net/questions/327415 asks whether assertion (5) — if c in C_*(O(r)/S_r) is a cycle and a, a' in C_*(X) are homologous cycles over F_2, then Phi(c, a) + Phi(c, a') is a boundary — holds beyond r = 2. Although statements/mo-327415.lean faithfully formalizes this for arbitrary r, the result is already proved in greater generality in J. P. May, \"A general algebraic approach to Steenrod operations\", Lecture Notes in Mathematics 168 (Springer, 1970), pp. 153-231, Lemma 1.1(iv) (pp. 156-157), available via https://doi.org/10.1007/BFb0058524 (and explicitly acknowledged in the docstring of statements/mo-327415.lean itself). Verbatim Lemma 1.1(iv) (May 1970): \"Let V be a positive Lambda*pi-free complex ... Let v in V satisfy d(v tensor 1) = 0 in V tensor_pi Lambda; let K be a Lambda-complex and let a, b in K be homologous cycles. Then v tensor a^r and v tensor b^r are homologous cycles.\" Docstring quote (statements/mo-327415.lean): \"ANSWER. No: (5) holds for every r. This is already in the literature: J. P. May, A general algebraic approach to Steenrod operations, Lecture Notes in Math. 168 (1970), 153-231, Lemma 1.1 (iv) (pp. 156-157).\" Sta…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270143
+  },
+  "mo-330176": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/330176",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330176.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330176.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270183"
+   ],
+   "reason": "Community review (issue 270183): The question asks for topological properties of spectra of Noetherian rings that fail for general Noetherian spectral spaces. The property formalized, that a chain of three primes forces infinitely many primes between the ends, is a classical textbook theorem (Kaplansky, Commutative Rings, Theorem 144), and the Lean proof takes it essentially straight from an existing Mathlib lemma. The 3-point counterexample follows at once, so the result is not new. Source: https://mathoverflow.net/questions/330176 - Question: \"what are some properties of the underlying space of a Noetherian affine scheme that do not hold for arbitrary Noetherian spectral spaces?\" - Kaplansky, Commutative Rings, Theorem 144: if P Q are primes in a Noetherian ring and some prime lies properly between them, then infinitely many primes lie between them. - `proofs/mo-330176.lean`: `obtain ⟨w, hw, hxw, hwz⟩ := PrimeSpectrum.exist_mem_one_of_mem_two h₁ h₂ ha` (a Mathlib lemma, not defined in the proof). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330176.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330176.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270183
+  },
+  "mo-330921": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/330921",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330921.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330921.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270184"
+   ],
+   "reason": "Community review (issue 270184): The MathOverflow post at https://mathoverflow.net/questions/330921 asks whether filling a geodesic triangle in a Hadamard manifold M from each vertex produces the same set, and in the update asks under what conditions the equality holds. In the comments on the post, Ivan Izmestiev already answered both parts: the three fillings coincide only when the resulting surface is totally geodesic, which forces M to be a constant-curvature space form (Cartan's classical Axiom of Planes theorem), with S^2 x R as a counterexample. The theorem proved in statements/mo-330921.lean merely verifies the elementary positive case of real hyperbolic space H^n in the hyperboloid model, where geodesic segments are intersections with nonnegative 2-cones and the segment-filling property is the classical Pasch axiom / 2-plane convexity of hyperbolic geometry. Comment quote (Ivan Izmestiev on https://mathoverflow.net/questions/330921 ): \"No. Otherwise filling the triangle with geodesic segments [z,p] or with segments [x,q] or with segments [y,r] would produce the same surface. ... But if all three fillings coincide, then the surface contains three geodesics through each point. Then the second fundamental for…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270184
+  },
+  "mo-331901": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/331901",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-331901.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-331901.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270187"
+   ],
+   "reason": "Community review (issue 270187): The question asks how ramification of holomorphic maps between Riemann surfaces relates to ramification of primes in number fields. Commenters already gave exactly the formalized answer: the local rings are DVRs, the image of the maximal ideal generates a power of the maximal ideal, and that power is the ramification index, checkable on z - z^n. The Lean statement restates this classical fact, which its own docstring attributes to standard textbooks. Source: https://mathoverflow.net/questions/331901 - gdb: \"Since for a 1-dimensional smooth complex analytic space the local rings O_{X,x} are DVRs ... we see that m_{f(x)} O_{X,x} must be some power of an ideal m_x. This is exactly the index of ramification.\" - Will Sawin: \"It's sufficient to do the calculation for the map x - x^n, where it is obvious: the maximal ideal of the image is generated by x^n, the nth power of the maximal ideal of the source.\" - `statements/mo-331901.lean` docstring: \"This is the classical dictionary between Riemann surfaces and Dedekind domains (see e.g. Forster, Lectures on Riemann Surfaces, and the function-field analogy in Neukirch, Algebraic Number Theory).\" Statement: https://github.com/lefttosolve2/ope…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270187
+  },
+  "mo-331522": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/331522",
+    "https://arxiv.org/abs/2402.13438",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-331522.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-331522.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270207"
+   ],
+   "reason": "Community review (issue 270207): The question asks whether the ideal J of representable operators in B(L_1) has a bounded right approximate identity. Bill Johnson answered yes in a comment, saying J has a contractive right approximate identity of idempotents, and the result was later published with proof by Johnson and Schechtman. The Lean statement formalizes exactly this known answer and its docstring cites the comment. Sources: https://mathoverflow.net/questions/331522 and https://arxiv.org/abs/2402.13438 - Bill Johnson: \"I emailed you earlier today that the answer to your question is 'yes'. The ideal J has a contractive right approximate identity consisting of idempotents.\" - Johnson and Schechtman, Approximate identities for ideals in L(L^p): the ideal of representable operators on L_1 has a contractive right approximate identity. - `statements/mo-331522.lean` docstring: \"a comment by Bill Johnson says the answer is yes, `J` has a contractive right approximate identity consisting of idempotents (work with Phillips and Schechtman).\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-331522.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-331522.l…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270207
+  },
+  "mo-334037": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/334037",
+    "https://www.renyi.hu/~p_erdos/1968-04.pdf",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334037.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334037.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270220"
+   ],
+   "reason": "Community review (issue 270220): The question asks whether F_{nl}(kappa) can consistently be smaller than beth_n(kappa), or depend on l. The post proves the upper bound itself, and a comment points to the classical Erdos-Hajnal lemma for the matching lower bound, so the answer (equality in ZFC) follows from known results. The Lean statement formalizes exactly that combination, as its own docstring admits. Sources: https://mathoverflow.net/questions/334037 and https://www.renyi.hu/~p_erdos/1968-04.pdf - Post: \"Proposition: F_{nl}(kappa) = beth_n(kappa)\" (proved via Erdos-Rado). - Comment by Ashutosh: \"You can get the other direction using Lemma 2 in P. Erdos, A. Hajnal, On chromatic numbers of infinite graphs\" - `statements/mo-334037.lean` docstring: \"The equality combines the classical Erdős–Rado theorem (upper bound) with the classical negative stepping-up relations (lower bound)\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334037.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334037.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270220
   }
  },
  "checked": {
