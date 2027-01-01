@@ -6,7 +6,8 @@ open Finset Real Nat
 Adapted from the formal proof by @Genbox (PR #44144), using the statement
 formalized by @marcusbuffett (PR #42997).
 Cubic-threshold construction and proof simplifications contributed by @rebelosa
-with Codex. The original contributors retain credit for their work.
+with Codex. Direct harmonic estimate via the maximal active index by @sashaMSU.
+The original contributors retain credit for their work.
 -/
 open Filter Asymptotics
 
@@ -93,86 +94,6 @@ lemma one_step_sum_bound (x : ℝ) (hx : 0 ≤ x) (j : ℕ) :
     _ ≤ x * (j + 1) := mul_le_mul_of_nonneg_right
       ((le_div_iff₀ ht).mp hcount) (by positivity)
 
-noncomputable def weights (x : ℝ) : ℝ :=
-  ∑ j ∈ range (⌊x⌋₊ + 1), if (threshold j : ℝ) ≤ x then (j + 1 : ℕ) else 0
-
-lemma error_sum_bound (x : ℝ) (hx : 0 ≤ x) :
-    (∑ n ∈ range ⌊x⌋₊, perturbation (x / (n + 1 : ℕ))) ≤ x * weights x := by
-  have hdiv (n : ℕ) : x / (n + 1 : ℕ) ≤ x := by
-    apply div_le_self hx
-    exact_mod_cast (le_add_left 1 n)
-  calc
-    _ ≤ ∑ n ∈ range ⌊x⌋₊, ∑ j ∈ range (⌊x⌋₊ + 1), step j (x / (n + 1 : ℕ)) := by
-      exact sum_le_sum fun n _ => sum_le_sum_of_subset_of_nonneg
-        (range_mono (Nat.succ_le_succ (Nat.floor_mono (hdiv n)))) (fun _ _ _ => step_nonneg _ _)
-    _ ≤ _ := by
-      rw [sum_comm, weights, Finset.mul_sum]
-      refine sum_le_sum fun j _ => ?_
-      split
-      next h => simpa using one_step_sum_bound x hx j
-      next h =>
-        rw [mul_zero]
-        exact le_of_eq (sum_eq_zero fun n _ => if_neg (fun hn => h (hn.trans (hdiv n))))
-
-noncomputable def active (x : ℝ) : Finset ℕ :=
-  (range (⌊x⌋₊ + 1)).filter fun j => (threshold j : ℝ) ≤ x
-
-noncomputable def level (x : ℝ) : ℕ := (active x).sup id
-
-lemma active_le_level (x : ℝ) (j : ℕ) (hj : (threshold j : ℝ) ≤ x) :
-    j ≤ level x := by
-  apply le_sup (f := id)
-  refine mem_filter.mpr ⟨mem_range.mpr ?_, hj⟩
-  have := le_floor hj
-  have := threshold_gt j
-  omega
-
-lemma weights_bound (x : ℝ) : weights x ≤ (((level x + 1 : ℕ) : ℝ) ^ 2) := by
-  unfold weights
-  rw [← sum_filter]
-  calc
-    _ ≤ ∑ j ∈ range (level x + 1), ((j + 1 : ℕ) : ℝ) :=
-      sum_le_sum_of_subset_of_nonneg (subset_range_sup_succ (active x))
-        (by intros; positivity)
-    _ ≤ ∑ _j ∈ range (level x + 1), ((level x + 1 : ℕ) : ℝ) := by
-      apply sum_le_sum
-      intro j hj
-      exact_mod_cast succ_le_of_lt (mem_range.mp hj)
-    _ = _ := by simp [pow_two]; ring
-
-lemma level_threshold (x : ℝ) (hx : 2 ≤ x) : (threshold (level x) : ℝ) ≤ x := by
-  have hs : (active x).Nonempty := ⟨0, by simpa [active, threshold] using hx⟩
-  have hm : level x ∈ active x := by
-    simpa [level] using (sup_mem_of_nonempty (f := id) hs)
-  exact (mem_filter.mp hm).2
-
-lemma weights_nonneg (x : ℝ) : 0 ≤ weights x := by unfold weights; positivity
-
-lemma weights_littleO_log : weights =o[atTop] Real.log := by
-  apply isLittleO_iff.mpr
-  intro ε hε
-  have hl2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  obtain ⟨K, hK⟩ := exists_nat_gt (1 / (ε * Real.log 2))
-  have hK' : 1 < (K : ℝ) * (ε * Real.log 2) :=
-    (div_lt_iff₀ (mul_pos hε hl2)).mp hK
-  filter_upwards [eventually_ge_atTop (max 2 (threshold K : ℝ))] with x hx
-  obtain ⟨hx2, hxt⟩ := max_le_iff.mp hx
-  have hlev' : (K : ℝ) ≤ level x := by exact_mod_cast active_le_level x K hxt
-  have hlog : ((level x : ℝ) + 1) ^ 3 * Real.log 2 ≤ Real.log x := by
-    have ht : (0 : ℝ) < threshold (level x) := by dsimp [threshold]; positivity
-    simpa [threshold, Nat.cast_pow, Nat.cast_add, Nat.cast_one, Real.log_pow]
-      using log_le_log ht (level_threshold x hx2)
-  have hscale : 1 ≤ ε * Real.log 2 * ((level x : ℝ) + 1) := by
-    have := mul_le_mul_of_nonneg_right hlev' (mul_pos hε hl2).le
-    nlinarith [mul_pos hε hl2]
-  have hsquare := mul_le_mul_of_nonneg_right hscale (sq_nonneg ((level x : ℝ) + 1))
-  have hlog' := mul_le_mul_of_nonneg_left hlog hε.le
-  have hw := weights_bound x
-  rw [norm_eq_abs, abs_of_nonneg (weights_nonneg x), norm_eq_abs,
-    abs_of_nonneg (log_nonneg (by linarith : 1 ≤ x))]
-  push_cast at hw
-  nlinarith
-
 noncomputable def H (x : ℝ) : ℝ :=
   ∑ n ∈ range ⌊x⌋₊, (1 : ℝ) / (n + 1 : ℕ)
 
@@ -180,20 +101,57 @@ noncomputable def error (x : ℝ) : ℝ :=
   ∑ n ∈ range ⌊x⌋₊, perturbation (x / (n + 1 : ℕ))
 
 lemma error_littleO : error =o[atTop] (fun x => x * H x) := by
-  have he : error =O[atTop] (fun x => x * weights x) := by
-    apply Asymptotics.IsBigO.of_bound'
-    filter_upwards [eventually_ge_atTop (0 : ℝ)] with x hx
-    have h : 0 ≤ error x := sum_nonneg fun n _ => sum_nonneg fun j _ => step_nonneg j _
-    rw [norm_eq_abs, abs_of_nonneg h, norm_eq_abs]
-    exact (error_sum_bound x hx).trans (le_abs_self _)
-  have hh : Real.log =O[atTop] H := by
-    apply IsBigO.of_bound'
-    filter_upwards [eventually_ge_atTop (1 : ℝ)] with x hx
-    rw [norm_eq_abs, abs_of_nonneg (log_nonneg hx), norm_eq_abs]
-    apply le_trans _ (le_abs_self _)
-    simpa [H, harmonic, one_div] using log_le_harmonic_floor x (by linarith)
-  exact he.trans_isLittleO ((isBigO_refl (fun x : ℝ => x) atTop).mul_isLittleO
-    (weights_littleO_log.trans_isBigO hh))
+  apply isLittleO_iff.mpr
+  intro ε hε
+  have hl : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  obtain ⟨K,hK⟩ := exists_nat_gt (1 / (ε * Real.log 2))
+  filter_upwards [eventually_ge_atTop (threshold K : ℝ)] with x hx
+  have hx0 : 0 ≤ x := le_trans (by positivity) hx
+  let A := (range (⌊x⌋₊+1)).filter fun j => (threshold j : ℝ) ≤ x
+  have hKmem : K ∈ A := mem_filter.mpr
+    ⟨mem_range.mpr (Nat.lt_succ_of_le ((threshold_gt K).le.trans (Nat.le_floor hx))),hx⟩
+  let m := A.max' ⟨K,hKmem⟩
+  have hkm : K ≤ m := le_max' A K hKmem
+  have hm := (mem_filter.mp (A.max'_mem ⟨K,hKmem⟩)).2
+  have hscale : 1 ≤ ((m : ℝ)+1) * (ε * Real.log 2) :=
+    ((div_lt_iff₀ (mul_pos hε hl)).mp hK).le.trans
+      (mul_le_mul_of_nonneg_right (by exact_mod_cast Nat.le_succ_of_le hkm) (by positivity))
+  have hlog : ((m : ℝ)+1)^3 * Real.log 2 ≤ H x := by
+    refine le_trans ?_ (show Real.log x ≤ H x by
+      simpa [H, harmonic, one_div] using log_le_harmonic_floor x hx0)
+    simpa [threshold, Real.log_pow, m] using
+      log_le_log (by unfold threshold; positivity : (0 : ℝ) < threshold m) hm
+  have h : 0 ≤ error x := sum_nonneg fun n _ => sum_nonneg fun j _ => step_nonneg j _
+  rw [norm_eq_abs, abs_of_nonneg h, norm_eq_abs]
+  refine le_trans ?_ (mul_le_mul_of_nonneg_left (le_abs_self _) hε.le)
+  calc
+    error x ≤ ∑ n ∈ range ⌊x⌋₊, ∑ j ∈ range (m+1), step j (x / (n+1 : ℕ)) := by
+      refine sum_le_sum fun n _ => ?_
+      let y := x / (n+1 : ℕ)
+      have hy : y ≤ x := div_le_self hx0 (by exact_mod_cast Nat.le_add_left 1 n)
+      let B := (range (⌊y⌋₊+1)).filter fun j => (threshold j : ℝ) ≤ y
+      have hb : B ⊆ range (m+1) := by
+        intro j hj
+        obtain ⟨a,b⟩ := mem_filter.mp hj
+        exact mem_range.mpr (Nat.lt_succ_of_le (le_max' A j (mem_filter.mpr
+          ⟨range_mono (Nat.succ_le_succ (Nat.floor_mono hy)) a,b.trans hy⟩)))
+      calc
+        perturbation y = ∑ j ∈ B, step j y := by
+          unfold B perturbation
+          rw [sum_filter]
+          refine sum_congr rfl fun j _ => ?_
+          unfold step
+          split_ifs <;> rfl
+        _ ≤ _ := sum_le_sum_of_subset_of_nonneg hb (fun _ _ _ => step_nonneg _ _)
+    _ ≤ ∑ _j ∈ range (m+1), x * (m+1 : ℝ) := by
+      rw [sum_comm]
+      exact sum_le_sum fun j hj => (one_step_sum_bound x hx0 j).trans
+        (mul_le_mul_of_nonneg_left (by exact_mod_cast mem_range.mp hj) hx0)
+    _ ≤ ε * (x * H x) := by
+      rw [sum_const, card_range, nsmul_eq_mul]
+      push_cast
+      nlinarith [mul_le_mul_of_nonneg_left hscale (by positivity : 0 ≤ x*((m:ℝ)+1)^2),
+        mul_le_mul_of_nonneg_left hlog (by positivity : 0 ≤ x*ε)]
 
 lemma sum_equivalent :
     ((fun x : ℝ => ∑ n ∈ OMA.S_mse_2003625.idx (fun n => n + 1) x, g (x / ((n + 1 : ℕ) : ℝ))) ~[atTop]
@@ -214,3 +172,5 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mse_2003625.main) := by
   intro h
   have hbad := h (fun n => n + 1) (by intro a b hab; exact Nat.add_lt_add_right hab 1) (by omega) Construction.g Construction.g_strictMono Construction.sum_equivalent
   exact Construction.not_bigO hbad
+
+
