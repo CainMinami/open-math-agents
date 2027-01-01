@@ -19,48 +19,6 @@ namespace OMA.S_oeis_a026735
 open Finset PowerSeries
 
 
-/-! ### The operator θ = X d/dX on rational power series -/
-
-/-- θ multiplies the n-th coefficient by n. -/
-noncomputable def θ (F : ℚ⟦X⟧) : ℚ⟦X⟧ := PowerSeries.mk fun n => (n : ℚ) * coeff n F
-
-lemma coeff_θ (F : ℚ⟦X⟧) (n : ℕ) : coeff n (θ F) = n * coeff n F := coeff_mk _ _
-
-lemma θ_sub (F G : ℚ⟦X⟧) : θ (F - G) = θ F - θ G := by
-  ext n
-  simp [coeff_θ, mul_sub]
-
-lemma θ_mul (F G : ℚ⟦X⟧) : θ (F * G) = θ F * G + F * θ G := by
-  ext n
-  simp only [coeff_θ, map_add, coeff_mul, mul_sum, ← sum_add_distrib]
-  refine sum_congr rfl (fun p hp => ?_)
-  rw [HasAntidiagonal.mem_antidiagonal] at hp
-  rw [← hp]
-  push_cast
-  ring
-
-lemma θ_C (c : ℚ) : θ (C c) = 0 := by
-  ext n
-  rw [coeff_θ, coeff_C]
-  split_ifs with h <;> simp [h]
-
-lemma θ_one : θ 1 = 0 := by
-  rw [← map_one C, θ_C]
-
-lemma θ_ofNat (c : ℕ) [c.AtLeastTwo] : θ (no_index (OfNat.ofNat c : ℚ⟦X⟧)) = 0 := by
-  rw [← map_ofNat C c, θ_C]
-
-lemma θ_X : θ X = X := by
-  ext n
-  rw [coeff_θ, coeff_X]
-  split_ifs with h <;> simp [h]
-
-lemma θ_sq (F : ℚ⟦X⟧) : θ (F ^ 2) = 2 * F * θ F := by
-  rw [pow_two, θ_mul]
-  ring
-
-
-
 lemma ne_zero_of_constantCoeff {G : ℚ⟦X⟧} (h : constantCoeff G ≠ 0) : G ≠ 0 := by
   intro hG
   rw [hG, map_zero] at h
@@ -170,45 +128,28 @@ lemma Fw_eq : 2 * X * Fw = Lw - 1 := by
     push_cast
     ring
 
-lemma θ_const (F : ℚ⟦X⟧) : constantCoeff (θ F) = 0 := by
-  rw [← coeff_zero_eq_constantCoeff_apply, coeff_θ]
-  simp
-
-lemma θLw : (1 - 4 * X) * θ Lw = 2 * X * Lw := by
-  ext m
-  rcases m with _ | m
-  · simp [θ_const]
-  · rw [sub_mul, one_mul, map_sub, mul_assoc, show (4 : ℚ⟦X⟧) = C 4 from (map_ofNat C 4).symm,
-      coeff_C_mul, coeff_succ_X_mul, mul_assoc,
-      show (2 : ℚ⟦X⟧) = C 2 from (map_ofNat C 2).symm, coeff_C_mul, coeff_succ_X_mul, coeff_θ,
-      coeff_θ]
-    simp only [Lw, coeff_mk]
-    have h := Nat.succ_mul_centralBinom_succ m
-    have hq : ((m + 1 : ℕ) : ℚ) * ((m + 1).centralBinom : ℚ) =
-        2 * (2 * m + 1) * (m.centralBinom : ℚ) := by exact_mod_cast h
-    push_cast at hq ⊢
-    linear_combination hq
-
-lemma θ_const_eq {F : ℚ⟦X⟧} (h : θ F = 0) : F = C (constantCoeff F) := by
+lemma derivL : (1 - 4 * X) * derivative ℚ Lw = 2 * Lw := by
   ext n
-  rcases n with _ | n
-  · simp
-  · have := congrArg (coeff (n + 1)) h
-    rw [coeff_θ, map_zero] at this
-    rw [coeff_C, if_neg (by omega)]
-    have h1 : ((n + 1 : ℕ) : ℚ) ≠ 0 := by positivity
-    exact (mul_eq_zero.mp this).resolve_left h1
+  have h : coeff n (X * derivative ℚ Lw) = coeff n Lw * n := by
+    cases n <;> simp [coeff_succ_X_mul, coeff_derivative]
+  rw [sub_mul, one_mul, mul_assoc, map_sub, ← map_ofNat (C : ℚ →+* ℚ⟦X⟧) 4,
+    ← map_ofNat (C : ℚ →+* ℚ⟦X⟧) 2, coeff_C_mul, coeff_C_mul, h, coeff_derivative]
+  simp only [Lw, coeff_mk]
+  have e := Nat.succ_mul_centralBinom_succ n
+  qify at e
+  linear_combination e
 
 lemma Lw_const : constantCoeff Lw = 1 := by
   simp [Lw, ← coeff_zero_eq_constantCoeff_apply]
 
 /-- Lw = 1/sqrt(1 - 4w): Lw^2 (1 - 4w) = 1. -/
 lemma Lw_sq : Lw ^ 2 * (1 - 4 * X) = 1 := by
-  have h : θ (Lw ^ 2 * (1 - 4 * X)) = 0 := by
-    rw [θ_mul, θ_sq, θ_sub, θ_one, θ_mul, θ_ofNat, θ_X]
-    linear_combination (2 * Lw) * θLw
-  rw [θ_const_eq h]
-  simp [Lw_const]
+  apply PowerSeries.derivative.ext
+  · rw [Derivation.leibniz, derivative_pow, map_sub, derivative_one, Derivation.leibniz,
+      show derivative ℚ 4 = 0 by rw [← map_ofNat (C : ℚ →+* ℚ⟦X⟧) 4, derivative_C]]
+    simp [smul_eq_mul]
+    linear_combination (2 * Lw) * derivL
+  · simp [Lw_const]
 
 /-- The closed form of the subdiagonal series. -/
 lemma Dw_closed : 2 * X * (1 - 4 * X - X ^ 2) * Dw = (1 - X) * (1 - 4 * X) * Lw - 1 + 5 * X := by
@@ -408,3 +349,4 @@ end OMA.S_oeis_a026735
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a026735.main :=
   OMA.S_oeis_a026735.conjecture
+
