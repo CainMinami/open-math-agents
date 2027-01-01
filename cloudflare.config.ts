@@ -186,6 +186,11 @@ export default defineConfig({
       // handed out only after its own last reads (lib/deskclosed.ts stepFresh). Owner, 31 Dec 2026: 480 while the list is renewed only
       // every few hours (its renewal runs out of memory). To go back to 5 minutes: remove this line.
       DESK_LIST_LATE_MINUTES: bindings.text("480"),
+      // The statistics' copy (the list of what is solved that the desk reads, whose age the limit above is counted from) made by the minute
+      // job in a step of its own, before the merges, without holding the ledger or the lists whole (lib/leanstats.ts): the merges run out
+      // of the Worker's memory at today's sizes and took this copy with them. "1": on. "0" or absent: the merges make it, as before. The
+      // same bytes (tests/lean-stats.test.mjs). Every run says what it did in one log line: { event: "lean_stats", outcome, why }.
+      LEAN_STATS: bindings.text("1"),
       // A lease on a statement that is flagged in review, doubted or not yet read against its source says so in the desk's
       // answer and on every beat, as statementNotice (lib/handoutstop.ts, 27 Dec 2026, owner's call). Only a notice: what is
       // handed out, leases, checks, points and credit do not change. "1" on; "0" or absent: no field. Declared because the
