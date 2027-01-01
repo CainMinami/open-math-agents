@@ -2,6 +2,7 @@ import OMAStatements.S_oeis_a250376
 
 
 /-!
+Credit: @Jonwel2 (#377742), @Ixionnyu (#384960) and earlier contributors.
 A250376: arrays x of length 9 with entries 0..n, where every window of 7 consecutive terms has 3 terms whose
 maximum is the minimum of the other 4. Only the level sets, the positions where x is below v, matter: such a
 split exists exactly when some level set has fewer than 3 positions in the window and the next one more than
@@ -44,32 +45,22 @@ private theorem z_eq (g : ℕ → ℕ) (t k u : ℕ) :
 /-- How many of the 7 positions of window i lie in the set s (a set of positions is a number, read in binary). -/
 private def c (i s : ℕ) : ℕ := (Finset.univ.filter fun t : Fin 7 => s.testBit (i + t)).card
 
-/-- The condition on two consecutive level sets. -/
-private def ok (s t : ℕ) : Prop := ∀ i < 3, c i s ≠ 3
+/-- No window has exactly three positions in this level set. -/
+private def ok (s : ℕ) : Prop := ∀ i < 3, c i s ≠ 3
 
-private instance (s t : ℕ) : Decidable (ok s t) := by
+private instance (s : ℕ) : Decidable (ok s) := by
   unfold ok
   infer_instance
 
-/-- Zero exactly when the condition holds. -/
-private def w (s t : ℕ) : ℕ := (Finset.univ.filter fun i : Fin 3 => c i s = 3).card
-
-private theorem w_eq (s t : ℕ) : w s t = 0 ↔ ok s t := by
-  simp [w, ok, Finset.filter_eq_empty_iff, Fin.forall_iff]
-
 /-- The number of chains of n + 1 level sets that end in t. -/
 private noncomputable def F (n : ℕ) : ℕ → ℕ :=
-  n.rec (fun t => if t = 0 then 1 else 0) fun _ f t => z (fun s => Nat.mul (f s) (Nat.sub 1 (w s t))) t 9 0
+  n.rec (fun t => if t = 0 then 1 else 0) fun _ f t => z (fun s => if ok s then f s else 0) t 9 0
 
 private theorem F_succ (k : ℕ) (hk : k = 9) (n t : ℕ) : F (n + 1) t =
-    ∑ s ∈ Finset.range (2 ^ k), if ∀ i < k, s.testBit i → t.testBit i then if ok s t then F n s else 0 else 0 := by
+    ∑ s ∈ Finset.range (2 ^ k), if ∀ i < k, s.testBit i → t.testBit i then if ok s then F n s else 0 else 0 := by
   subst hk
-  have e (s) : F n s * (1 - w s t) = if ok s t then F n s else 0 := by
-    split_ifs with h
-    · simp [(w_eq s t).2 h]
-    · rw [Nat.sub_eq_zero_of_le (Nat.one_le_iff_ne_zero.2 fun g => h ((w_eq s t).1 g)), mul_zero]
-  rw [show F (n + 1) t = z (fun s => F n s * (1 - w s t)) t 9 0 from rfl, z_eq]
-  simp only [e, mul_zero, zero_add]
+  rw [show F (n + 1) t = z (fun s => if ok s then F n s else 0) t 9 0 from rfl, z_eq]
+  simp only [mul_zero, zero_add]
 
 /-- The positions where x is below v. -/
 private def lev (x : Fin 9 → ℕ) (v : ℕ) : ℕ := Nat.ofBits fun k => decide (x k < v)
@@ -84,10 +75,10 @@ private theorem ext {s t : ℕ} (hs : s < 2 ^ 9) (ht : t < 2 ^ 9) (h : ∀ k : F
 
 /-- The arrays with values below n on t and equal to n elsewhere whose level sets satisfy the condition. -/
 private def Y (n t : ℕ) : Finset (Fin 9 → ℕ) :=
-  (Fintype.piFinset fun k : Fin 9 => if t.testBit k then Finset.range n else {n}).filter fun x => ∀ v < n, ok (lev x v) (lev x (v + 1))
+  (Fintype.piFinset fun k : Fin 9 => if t.testBit k then Finset.range n else {n}).filter fun x => ∀ v < n, ok (lev x v)
 
 private theorem mem (n t : ℕ) (x : Fin 9 → ℕ) : x ∈ Y n t ↔ (∀ k : Fin 9, if t.testBit k then x k < n else x k = n) ∧
-    ∀ v < n, ok (lev x v) (lev x (v + 1)) := by
+    ∀ v < n, ok (lev x v) := by
   rw [Y, Finset.mem_filter, Fintype.mem_piFinset]
   exact and_congr_left fun _ => forall_congr' fun k => by split_ifs <;> simp
 
@@ -113,7 +104,7 @@ private theorem top {n t : ℕ} (ht : t < 2 ^ 9) {x : Fin 9 → ℕ} (hx : x ∈
   rw [lev_bit]
   cases h : t.testBit k <;> rw [h] at this <;> simp at * <;> omega
 
-private theorem fib {n s t : ℕ} (hs : s < 2 ^ 9) (ht : t < 2 ^ 9) (h : ∀ k < 9, s.testBit k → t.testBit k) (o : ok s t) :
+private theorem fib {n s t : ℕ} (hs : s < 2 ^ 9) (h : ∀ k < 9, s.testBit k → t.testBit k) (o : ok s) :
     ((Y (n + 1) t).filter fun x => lev x n = s).card = (Y n s).card := by
   refine Finset.card_nbij' (fun x k => min (x k) n) (fun y k => if t.testBit k then y k else n + 1) ?_ ?_ ?_ ?_
   · intro x hx
@@ -122,18 +113,17 @@ private theorem fib {n s t : ℕ} (hs : s < 2 ^ 9) (ht : t < 2 ^ 9) (h : ∀ k <
     refine (mem _ _ _).2 ⟨fun k => ?_, fun v hv => ?_⟩
     · rw [lev_bit]
       exact (down (hx.1 k)).1
-    · rw [key (y := x) (n := n) (by simp) hv.le, key (y := x) (n := n) (by simp) hv]
+    · rw [key (y := x) (n := n) (by simp) hv.le]
       exact hx.2 v (by omega)
   · intro y hy
     have hy := (mem _ _ _).1 (Finset.mem_coe.1 hy)
     have e (k : Fin 9) := up (h k k.2) (hy.1 k)
     have l : lev (fun k => if t.testBit k then y k else n + 1) n = s := ext (lt _ _) hs fun k => (lev_bit _ _ _).trans (e k).2.1
-    have u : lev (fun k => if t.testBit k then y k else n + 1) (n + 1) = t := ext (lt _ _) ht fun k => (lev_bit _ _ _).trans (e k).2.2.2
     refine Finset.mem_filter.2 ⟨(mem _ _ _).2 ⟨fun k => (e k).2.2.1, fun v hv => ?_⟩, l⟩
     rcases Nat.lt_succ_iff_lt_or_eq.1 hv with hv | rfl
-    · rw [key (y := y) (fun k => (e k).1) hv.le, key (y := y) (fun k => (e k).1) hv]
+    · rw [key (y := y) (fun k => (e k).1) hv.le]
       exact hy.2 v hv
-    · rwa [l, u]
+    · rwa [l]
   · intro x hx
     have hx := (mem _ _ _).1 (Finset.mem_filter.1 (Finset.mem_coe.1 hx)).1
     exact funext fun k => (down (hx.1 k)).2
@@ -159,9 +149,9 @@ private theorem card_Y (n t : ℕ) (ht : t < 2 ^ 9) : (Y n t).card = F n t := by
     refine Finset.sum_congr rfl fun s hs => ?_
     have hs := Finset.mem_range.1 hs
     split_ifs with h o
-    · rw [fib hs ht h o, ih s hs]
+    · rw [fib hs h o, ih s hs]
     · refine Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 fun x hx e => o ?_)
-      rw [← e, ← top ht hx]
+      rw [← e]
       exact ((mem _ _ _).1 hx).2 n (by omega)
     · refine Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 fun x hx e => h fun i hi q => ?_)
       rw [← e, lev_bit x n ⟨i, hi⟩] at q
@@ -204,7 +194,7 @@ private theorem ord (f : Fin 7 → ℕ) (v : ℕ) : (∃ S ∈ (Finset.univ : Fi
       omega
 
 private theorem good_iff (n : ℕ) (x : Fin 9 → Fin (n + 1)) :
-    good x = true ↔ ∀ v < n + 1, ok (lev (fun k => x k) v) (lev (fun k => x k) (v + 1)) := by
+    good x = true ↔ ∀ v < n + 1, ok (lev (fun k => x k) v) := by
   have cc (i v) (hi : i < 3) : c i (lev (fun k => x k) v) = (Finset.univ.filter fun t : Fin 7 => get x (i + t) < v).card := by
     refine congrArg _ (Finset.filter_congr fun t _ => ?_)
     have h : i + t < 9 := by omega
@@ -214,16 +204,10 @@ private theorem good_iff (n : ℕ) (x : Fin 9 → Fin (n + 1)) :
       ∃ v < n + 1, c i (lev (fun k => x k) v) < 3 ∧ 3 < c i (lev (fun k => x k) (v + 1)) := by
     simp only [cc i _ hi, ← ord]
     exact ⟨fun ⟨S, h, v, hv, r⟩ => ⟨v, hv, S, h, r⟩, fun ⟨v, hv, S, h, r⟩ => ⟨S, h, v, hv, r⟩⟩
-  have mono (i) : Monotone fun v => c i (lev (fun k => x k) v) := fun u v h => Finset.card_le_card fun t ht => by
-    rw [Finset.mem_filter] at *
-    refine ⟨ht.1, ?_⟩
-    have g : i + (t : ℕ) < 9 := by
-      by_contra g
-      rw [lev, Nat.testBit_ofBits_ge _ _ (not_lt.1 g)] at ht
-      simp at ht
-    rw [lev_bit _ _ ⟨_, g⟩] at *
-    simp at *
-    omega
+  have mono (i) (hi : i < 3) : Monotone fun v => c i (lev (fun k => x k) v) := by
+    intro u v h
+    simp only [cc i _ hi]
+    exact Finset.card_le_card (Finset.monotone_filter_right _ fun _ _ h' => h'.trans_le h)
   have e0 (i) : c i (lev (fun k => (x k : ℕ)) 0) = 0 := by simp [c, lev, Nat.testBit_ofBits]
   have e1 (i) (hi : i < 3) : c i (lev (fun k => (x k : ℕ)) (n + 1)) = 7 := by
     rw [cc i _ hi, Finset.filter_true_of_mem, Finset.card_univ, Fintype.card_fin]
@@ -235,24 +219,21 @@ private theorem good_iff (n : ℕ) (x : Fin 9 → Fin (n + 1)) :
   · intro h v hv i hi
     obtain ⟨u, -, h1, h2⟩ := (w i hi).1 (h i hi)
     rcases le_or_gt v u with g | g
-    · exact ((mono i g).trans_lt h1).ne
-    · exact (h2.trans_le (mono i g)).ne'
+    · exact ((mono i hi g).trans_lt h1).ne
+    · exact (h2.trans_le (mono i hi g)).ne'
   · intro h i hi
     refine (w i hi).2 ?_
-    have ex : ∃ v, 3 ≤ c i (lev (fun k => (x k : ℕ)) v) := ⟨n + 1, by rw [e1 i hi]; norm_num⟩
-    obtain ⟨u, hu⟩ := Nat.exists_eq_succ_of_ne_zero (n := Nat.find ex) fun q => by
-      have := Nat.find_spec ex
-      rw [q, e0] at this
-      omega
-    have h1 := Nat.find_min ex (m := u) (by omega)
-    have h2 := Nat.find_spec ex
-    have h3 : Nat.find ex ≤ n + 1 := Nat.find_min' ex (by rw [e1 i hi]; norm_num)
-    rw [hu] at h2 h3
-    refine ⟨u, by omega, by omega, lt_of_le_of_ne h2 fun q => ?_⟩
-    rcases Nat.lt_or_ge (u + 1) (n + 1) with g | g
-    · exact h _ g i hi q.symm
-    · rw [show u + 1 = n + 1 by omega, e1 i hi] at q
-      omega
+    have last : 3 < c i (lev (fun k => x k) (n+1)) := by rw [e1 i hi]; decide
+    have ex : ∃ v, 3 < c i (lev (fun k => x k) v) := ⟨_, last⟩
+    have hu := Nat.find_spec ex
+    have hl := Nat.find_min' ex last
+    cases e : Nat.find ex with
+    | zero => rw [e, e0] at hu; omega
+    | succ u =>
+      rw [e] at hu hl
+      have := Nat.find_min ex (m := u) (by omega)
+      have := h u (by omega) i hi
+      exact ⟨u, by omega, by omega, hu⟩
 
 private theorem full : ∀ k : Fin 9, (511 : ℕ).testBit k = true := by decide
 
@@ -311,3 +292,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a250376.main := by
   intro n h
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
   exact_mod_cast a_rec m
+
