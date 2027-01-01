@@ -3,490 +3,282 @@ import OMAStatements.S_mo_364816_c2
 namespace OMA.S_mo_364816_c2
 variable {n : ℕ} {t u v : Table n}
 
-private theorem reflIso (t : Table n) : Iso t t := ⟨Equiv.refl _, fun _ _ => rfl⟩
+theorem transIso : Iso t u → Iso u v → Iso t v
+  | ⟨e,he⟩, ⟨d,hd⟩ => ⟨e.trans d, fun a b => (he a b).trans (hd _ _)⟩
 
-private theorem transIso (h : Iso t u) (k : Iso u v) : Iso t v := by
-  obtain ⟨e, he⟩ := h
-  obtain ⟨d, hd⟩ := k
-  exact ⟨e.trans d, fun a b => (he a b).trans (hd _ _)⟩
-
-private theorem degree_eq (e : Equiv.Perm (Fin n))
-    (h : ∀ a b, t a b = u (e a) (e b)) (a : Fin n) :
-    degree t a = degree u (e a) := by
-  unfold degree
-  apply Finset.card_bij (fun x _ => e x)
-  · intro x hx
-    simpa [← h] using hx
-  · exact fun _ _ _ _ he => e.injective he
-  · intro y hy
-    obtain ⟨x,rfl⟩ := e.surjective y
-    exact ⟨x, by simpa [← h] using hy, rfl⟩
-
-private theorem match_sound (xs seen : List (Fin n)) (f : Fin n → Fin n)
+theorem match_sound (xs seen : List (Fin n)) (f : Fin n → Fin n)
     (h : matchIso t u f seen xs = true) : Iso t u := by
   induction xs generalizing seen f with
   | nil =>
     simp only [matchIso, decide_eq_true_eq] at h
-    have hi : Function.Injective f := fun {_ _} => h.1 _ _
-    exact ⟨Equiv.ofBijective f ⟨hi, Finite.surjective_of_injective hi⟩, h.2⟩
+    exact ⟨.ofBijective f (Finite.injective_iff_bijective.1 fun _ _ => h.1 _ _), h.2⟩
   | cons a xs ih =>
     simp only [matchIso, List.any_eq_true, Bool.and_eq_true] at h
     obtain ⟨_,_,_,hm⟩ := h
     exact ih _ _ hm
 
-private theorem match_complete (e : Equiv.Perm (Fin n))
+theorem match_complete (e : Equiv.Perm (Fin n))
     (h : ∀ a b, t a b = u (e a) (e b)) (xs seen : List (Fin n)) (f : Fin n → Fin n)
     (hn : xs.Nodup) (hs : ∀ x ∈ seen, x ∉ xs)
     (hf : ∀ x, x ∉ xs → f x = e x) : matchIso t u f seen xs = true := by
   induction xs generalizing seen f with
   | nil =>
-    have he : f = ⇑e := funext fun x => hf x (by simp)
-    subst f
-    rw [matchIso, decide_eq_true_eq]
-    exact ⟨fun _ _ he => e.injective he, h⟩
+    obtain rfl : f = e := funext fun x => hf x (by simp)
+    exact decide_eq_true ⟨fun _ _ => e.injective.eq_iff.1, h⟩
   | cons a xs ih =>
-    obtain ⟨ha,hn'⟩ := List.nodup_cons.mp hn
-    rw [matchIso, List.any_eq_true]
-    refine ⟨e a, List.mem_finRange _, (Bool.and_eq_true _ _).mpr
-      ⟨(Bool.and_eq_true _ _).mpr ⟨decide_eq_true (degree_eq e h a), ?_⟩, ?_⟩⟩
-    · apply List.all_eq_true.mpr
-      intro x hx
-      have hx' := hs x hx
-      have ne : x ≠ a := fun he => hx' (by simp [he])
-      apply decide_eq_true
-      rw [hf x hx']
-      exact ⟨e.injective.ne ne, h _ _, h _ _⟩
-    · apply ih _ _ hn'
-      · intro x hx
-        rcases List.mem_cons.mp hx with rfl | hx
-        · exact ha
-        · exact fun hm => hs x hx (List.mem_cons_of_mem _ hm)
-      · intro x hx
-        by_cases he : x = a
-        · simp [he]
-        · rw [Function.update_of_ne he, hf x (by simp [he,hx])]
+    rw [List.nodup_cons] at hn
+    simp only [matchIso, List.any_eq_true, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
+    refine ⟨e a, List.mem_finRange _, ⟨Finset.card_equiv e (by simp [h]), fun x hx => ?_⟩,
+      ih _ _ hn.2 (fun x hx => ?_) fun x hx => ?_⟩
+    · rw [hf x (hs x hx)]
+      exact ⟨e.injective.ne fun k => hs x hx (by simp [k]), h _ _, h _ _⟩
+    · obtain _ | ⟨_,hx⟩ := hx
+      exacts [hn.1, fun hm => hs x hx (.tail _ hm)]
+    · obtain rfl | k := eq_or_ne x a
+      · simp
+      · rw [Function.update_of_ne k, hf x (by simp [k,hx])]
 
-private theorem same_iff : sameShape t u = true ↔ Iso t u := by
-  constructor
-  · exact match_sound _ _ _
-  · rintro ⟨e,h⟩
-    exact match_complete e h _ [] id (List.nodup_finRange _) (by simp)
-      (by simp [List.mem_finRange])
+theorem same_iff : sameShape t u = true ↔ Iso t u :=
+  ⟨match_sound _ _ _, fun ⟨e,h⟩ =>
+    match_complete e h _ [] id (List.nodup_finRange _) (by simp) (by simp)⟩
 
-private theorem reduce_spec (ts : List (Table n)) :
-    (∀ x ∈ reduceIso ts, x ∈ ts) ∧
-    (∀ x ∈ ts, ∃ y ∈ reduceIso ts, Iso x y) ∧
-    (reduceIso ts).Pairwise (fun x y => ¬ Iso x y) := by
-  induction ts with
-  | nil => simp [reduceIso]
-  | cons a ts ih =>
-    obtain ⟨sub,cov,pw⟩ := ih
-    rw [reduceIso]
-    split
-    next h =>
-      refine ⟨fun x hx => List.mem_cons_of_mem _ (sub x hx), ?_, pw⟩
-      intro x hx
-      rcases List.mem_cons.mp hx with rfl | hx
-      · simpa only [List.any_eq_true, same_iff] using h
-      · exact cov x hx
-    next h =>
-      refine ⟨?_, ?_, List.pairwise_cons.mpr ⟨?_,pw⟩⟩
-      · intro x hx
-        rcases List.mem_cons.mp hx with rfl | hx
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (sub x hx)
-      · intro x hx
-        rcases List.mem_cons.mp hx with rfl | hx
-        · exact ⟨_,List.mem_cons_self,reflIso _⟩
-        · obtain ⟨y,hy,hi⟩ := cov x hx
-          exact ⟨y,List.mem_cons_of_mem _ hy,hi⟩
-      · exact fun x hx hi => h (List.any_eq_true.mpr ⟨x,hx,same_iff.mpr hi⟩)
+def Below (t : Table n) (g : Graph n) := ∀ a b, (a,b) ∈ g → t a b = true
+def Diag (g : Graph n) := ∀ a, (a,a) ∈ g
 
-private theorem mem_pairs (a b : Fin n) : (a,b) ∈ pairs n :=
-  List.mem_product.mpr ⟨List.mem_finRange _,List.mem_finRange _⟩
-
-private def Below (t : Table n) (g : Graph n) := ∀ a b, (a,b) ∈ g → t a b = true
-private def Diag (g : Graph n) := ∀ a, (a,a) ∈ g
-
-private theorem close_mem (g : Graph n) (p : Edge n) (a b : Fin n) (h : (a,b) ∈ g) :
+theorem close_mem {g : Graph n} {p : Edge n} {a b : Fin n} (h : (a,b) ∈ g) :
     (a,b) ∈ closeEdge g p := by
   unfold closeEdge
-  split
-  · exact h
-  · exact List.mem_append_left _ h
+  split <;> simp [h]
 
-private theorem close_self (g : Graph n) (hd : Diag g) (a b : Fin n) :
+theorem close_self (g : Graph n) (hd : Diag g) (a b : Fin n) :
     (a,b) ∈ closeEdge g (a,b) := by
   unfold closeEdge
-  split
-  · assumption
-  next hn =>
-    apply List.mem_append_right
-    exact List.mem_filter.mpr ⟨List.mem_product.mpr
-      ⟨List.mem_filter.mpr ⟨List.mem_finRange _,decide_eq_true (hd a)⟩,
-       List.mem_filter.mpr ⟨List.mem_finRange _,decide_eq_true (hd b)⟩⟩,decide_eq_true hn⟩
+  split <;> simp [*, hd a, hd b]
 
-private theorem close_below (hp : PO t) {g : Graph n} (hg : Below t g)
+theorem close_below (hp : PO t) {g : Graph n} (hg : Below t g)
     {p : Edge n} (he : t p.1 p.2 = true) : Below t (closeEdge g p) := by
   unfold closeEdge
   split
   · exact hg
   intro a b hab
-  rcases List.mem_append.mp hab with h | h
-  · exact hg _ _ h
-  obtain ⟨hl,hu⟩ := List.mem_product.mp (List.mem_filter.mp h).1
-  have l : (a,p.1) ∈ g := of_decide_eq_true (List.mem_filter.mp hl).2
-  have r : (p.2,b) ∈ g := of_decide_eq_true (List.mem_filter.mp hu).2
-  exact hp.2.2 _ _ _ (hp.2.2 _ _ _ (hg _ _ l) he) (hg _ _ r)
+  simp only [List.mem_append, List.mem_filter, List.pair_mem_product, decide_eq_true_eq] at hab
+  obtain h | ⟨⟨⟨_,l⟩,_,r⟩,_⟩ := hab
+  exacts [hg _ _ h, hp.2.2 _ _ _ (hp.2.2 _ _ _ (hg _ _ l) he) (hg _ _ r)]
 
+def Models (t : Table n) (S : DataSet n) := ∀ q ∈ S, realizes t q
 
-private def Models (t : Table n) (S : DataSet n) := ∀ q ∈ S, realizes t q
-
-private theorem block_iff {S : DataSet n} {a b : Fin n} :
+theorem block_iff {S : DataSet n} {a b : Fin n} :
     blocked S a b = true ↔ ∃ q ∈ S, hits q a b := by
   simp [blocked,hits]
 
-private theorem block_apart {S : DataSet n} (hm : Models t S) {a b : Fin n}
+theorem block_apart {S : DataSet n} (hm : Models t S) {a b : Fin n}
     (h : blocked S a b = true) : Apart t a b := by
-  obtain ⟨q,hq,hh⟩ := block_iff.mp h
+  obtain ⟨q,hq,hh⟩ := block_iff.1 h
   have k := (hm q hq).1
   rcases hh with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-  · exact k
-  · exact ⟨k.2,k.1⟩
+  exacts [k, k.symm]
 
-private theorem consistent_of {S : DataSet n} {g : Graph n}
+theorem consistent_of {S : DataSet n} {g : Graph n}
     (hp : PO t) (hm : Models t S) (hg : Below t g) : consistent S g = true := by
-  apply List.all_eq_true.mpr
-  rintro ⟨a,b⟩ hab
-  apply (Bool.and_eq_true _ _).mpr
-  constructor
-  · have hn : blocked S a b ≠ true := by
-      intro hb
-      have h := (block_apart hm hb).1
-      rw [hg _ _ hab] at h
-      contradiction
-    simpa using hn
-  · apply decide_eq_true
-    exact or_iff_not_imp_left.mpr fun h h' => h (hp.2.1 _ _ (hg _ _ hab) (hg _ _ h'))
+  refine List.all_eq_true.2 fun ⟨a,b⟩ hab => ?_
+  have hn : blocked S a b = false := Bool.eq_false_iff.2 fun hb => by
+    simpa [hg _ _ hab] using (block_apart hm hb).1
+  simp only [hn, Bool.not_false, Bool.true_and, decide_eq_true_eq]
+  exact (em _).imp_right fun h h' => h (hp.2.1 _ _ (hg _ _ hab) (hg _ _ h'))
 
-private def Safe (S : DataSet n) (g : Graph n) :=
+def Safe (S : DataSet n) (g : Graph n) :=
   Diag g ∧ ∀ u, PO u → Models u S → Below u g
 
-private theorem force_safe {S : DataSet n} {g : Graph n} (hs : Safe S g) (q : Quad n) :
+theorem force_safe {S : DataSet n} {g : Graph n} (hs : Safe S g) (q : Quad n) :
     Safe (q :: S) (forceQuad g q) := by
-  rcases q with ⟨a,b,j,m⟩
-  simp only [forceQuad,List.foldl_cons,List.foldl_nil]
-  constructor
-  · intro x
-    exact close_mem _ _ _ _ (close_mem _ _ _ _ (close_mem _ _ _ _
-      (close_mem _ _ _ _ (hs.1 x))))
-  · intro u hp hm
-    have hg := hs.2 u hp (fun r hr => hm r (List.mem_cons_of_mem _ hr))
-    obtain ⟨_,h1,h2,h3,h4,_⟩ := hm _ List.mem_cons_self
-    apply close_below hp _ h4
-    apply close_below hp _ h3
-    apply close_below hp _ h2
-    exact close_below hp hg h1
+  refine ⟨fun x => close_mem <| close_mem <| close_mem <| close_mem <| hs.1 x, fun u hp hm => ?_⟩
+  obtain ⟨_,h1,h2,h3,h4,_⟩ := hm q (.head _)
+  exact close_below hp (close_below hp (close_below hp (close_below hp
+    (hs.2 u hp fun r hr => hm r (.tail _ hr)) h1) h2) h3) h4
 
-private def Covers (t : Table n) (S qs : DataSet n) :=
-  ∀ a b, Apart t a b → blocked S a b = true ∨
-    ∃ q ∈ qs, hits q a b ∧ realizes t q
-
-private theorem select_path {S qs : DataSet n} {g : Graph n} {R : DataSet n}
-    (hp : PO t) (hs : Safe S g) (hm : Models t S)
-    (hr : S ⊆ R) (hq : qs ⊆ R) (hc : Covers t S qs) :
-    ∃ D k, (D,k) ∈ chooseData S g qs ∧ Safe D k ∧ Models t D ∧ D ⊆ R ∧
-      ∀ a b, Apart t a b → blocked D a b = true := by
+theorem select_path {S qs R : DataSet n} {g : Graph n}
+    (hp : PO t) (hs : Safe S g) (hm : Models t S) (hr : S ⊆ R) (hq : qs ⊆ R) :
+    ∃ D k, (D,k) ∈ chooseData S g qs ∧ Safe D k ∧ Models t D ∧ D ⊆ R ∧ S ⊆ D ∧
+      ∀ q ∈ qs, realizes t q → ∀ a b, hits q a b → blocked D a b = true := by
   induction qs generalizing S g with
-  | nil =>
-    refine ⟨S,g,by simp [chooseData],hs,hm,hr,?_⟩
-    intro a b hab
-    simpa using hc a b hab
+  | nil => exact ⟨S,g,.head _,hs,hm,hr,.refl _,nofun⟩
   | cons q qs ih =>
-    have tail : qs ⊆ R := fun _ h => hq (List.mem_cons_of_mem _ h)
+    rw [List.cons_subset] at hq
+    rw [chooseData]
     by_cases take : realizes t q ∧ blocked S q.1 q.2.1 ≠ true
     · have hs' := force_safe hs q
-      have hm' : Models t (q :: S) := by
-        intro x hx
-        rcases List.mem_cons.mp hx with rfl | hx
-        · exact take.1
-        · exact hm x hx
-      have hr' : q :: S ⊆ R := List.cons_subset.mpr ⟨hq List.mem_cons_self,hr⟩
-      have hc' : Covers t (q :: S) qs := by
-        intro a b hab
-        rcases hc a b hab with h | ⟨r,hrq,hh,hreal⟩
-        · obtain ⟨r,hrq,hh⟩ := block_iff.mp h
-          exact Or.inl (block_iff.mpr ⟨r,List.mem_cons_of_mem _ hrq,hh⟩)
-        rcases List.mem_cons.mp hrq with rfl | hrq
-        · exact Or.inl (block_iff.mpr ⟨_,List.mem_cons_self,hh⟩)
-        · exact Or.inr ⟨r,hrq,hh,hreal⟩
-      obtain ⟨D,k,hk,hrest⟩ := ih hs' hm' hr' tail hc'
-      refine ⟨D,k,?_,hrest⟩
-      rw [chooseData]
-      apply List.mem_append_left
-      have ok := consistent_of hp hm' (hs'.2 t hp hm')
-      simpa [ok,take.2] using hk
-    · have hc' : Covers t S qs := by
-        intro a b hab
-        rcases hc a b hab with h | ⟨r,hrq,hh,hreal⟩
-        · exact Or.inl h
-        rcases List.mem_cons.mp hrq with he | hrq
-        · subst r
-          have hb : blocked S q.1 q.2.1 = true := by
-            by_contra hn
-            exact take ⟨hreal,hn⟩
-          left
-          rcases hh with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-          · exact hb
-          obtain ⟨w,hw,hw'⟩ := block_iff.mp hb
-          exact block_iff.mpr ⟨w,hw,Or.symm hw'⟩
-        · exact Or.inr ⟨r,hrq,hh,hreal⟩
-      obtain ⟨D,k,hk,hrest⟩ := ih hs hm hr tail hc'
-      exact ⟨D,k,by rw [chooseData]; exact List.mem_append_right _ hk,hrest⟩
+      have hm' : Models t (q :: S) := List.forall_mem_cons.2 ⟨take.1,hm⟩
+      obtain ⟨D,k,hk,h1,h2,h3,h4,h5⟩ := ih hs' hm' (List.cons_subset.2 ⟨hq.1,hr⟩) hq.2
+      refine ⟨D,k,List.mem_append_left _ ?_,h1,h2,h3,fun x hx => h4 (.tail _ hx),
+        List.forall_mem_cons.2 ⟨fun _ _ _ h => block_iff.2 ⟨q,h4 (.head _),h⟩,h5⟩⟩
+      simpa [consistent_of hp hm' (hs'.2 t hp hm'),take.2] using hk
+    · obtain ⟨D,k,hk,h1,h2,h3,h4,h5⟩ := ih hs hm hr hq.2
+      refine ⟨D,k,List.mem_append_right _ hk,h1,h2,h3,h4,
+        List.forall_mem_cons.2 ⟨fun h a b hab => ?_,h5⟩⟩
+      obtain ⟨w,hw,hh⟩ := block_iff.1 (by_contra fun hb => take ⟨h,hb⟩)
+      refine block_iff.2 ⟨w,h4 hw,?_⟩
+      rcases hab with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+      exacts [hh, hh.symm]
 
-
-private theorem degree_lt (hp : PO t) {a b : Fin n} (hab : t a b = true) (hne : a ≠ b) :
-    degree t a < degree t b := by
-  apply Finset.card_lt_card
-  constructor
-  · intro x hx
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,hp.2.2 _ _ _ (Finset.mem_filter.mp hx).2 hab⟩
-  · intro sub
-    have hb := sub (Finset.mem_filter.mpr ⟨Finset.mem_univ b,hp.1 b⟩)
-    exact hne (hp.2.1 _ _ hab (Finset.mem_filter.mp hb).2)
-
-private def Fixes (S : DataSet n) (e : Equiv.Perm (Fin n)) :=
+def Fixes (S : DataSet n) (e : Equiv.Perm (Fin n)) :=
   ∀ x, active S x = true → e x = x
 
-private theorem sorted_perm (S : DataSet n) (d : Fin n → ℕ) :
+theorem sorted_perm (S : DataSet n) (d : Fin n → ℕ) :
     ∃ e : Equiv.Perm (Fin n), Fixes S e ∧
       ∀ a b, a < b → active S a ≠ true → active S b ≠ true → d (e a) ≤ d (e b) := by
-  classical
-  let w (e : Equiv.Perm (Fin n)) (x : Fin n) := x.val * d (e x)
-  let F := Finset.univ.filter (Fixes S)
-  have hF : F.Nonempty := ⟨Equiv.refl _, Finset.mem_filter.mpr
-    ⟨Finset.mem_univ _,fun _ _ => rfl⟩⟩
-  obtain ⟨e,he,hmax⟩ := Finset.exists_max_image F (fun e => ∑ x, w e x) hF
-  have fix := (Finset.mem_filter.mp he).2
-  refine ⟨e,fix,?_⟩
-  intro a b hab ha hb
-  let f := (Equiv.swap a b).trans e
-  have eq : ∀ x, x ≠ a → x ≠ b → f x = e x := by
-    intro x xa xb
-    simp [f, Equiv.swap_apply_of_ne_of_ne xa xb]
-  have hf : f ∈ F := by
-    refine Finset.mem_filter.mpr ⟨Finset.mem_univ _,?_⟩
-    intro x hx
-    rw [eq x (by rintro rfl; contradiction) (by rintro rfl; contradiction),fix x hx]
-  have hm := hmax f hf
-  have hba : b ∈ (Finset.univ.erase a) := Finset.mem_erase.mpr ⟨hab.ne',Finset.mem_univ _⟩
-  rw [← Finset.sum_erase_add _ (w f) (Finset.mem_univ a),
-      ← Finset.sum_erase_add _ (w e) (Finset.mem_univ a),
-      ← Finset.sum_erase_add _ (w f) hba, ← Finset.sum_erase_add _ (w e) hba] at hm
-  have heq : ∑ x ∈ (Finset.univ.erase a).erase b, w f x =
-      ∑ x ∈ (Finset.univ.erase a).erase b, w e x := by
-    apply Finset.sum_congr rfl
-    intro x hx
-    simp only [Finset.mem_erase] at hx
-    simp [w,eq x hx.2.1 hx.1]
-  rw [heq, add_assoc,add_assoc, Nat.add_le_add_iff_left] at hm
-  simp [w,f] at hm
-  by_contra! h
-  have hv : a.val < b.val := hab
-  nlinarith [Nat.mul_pos (Nat.sub_pos_of_lt hv) (Nat.sub_pos_of_lt h)]
+  let φ := monoEquivOfFin {x // active S x ≠ true} rfl
+  let f i := d (φ i)
+  refine ⟨.ofSubtype (φ.symm.toEquiv.trans ((Tuple.sort f).trans φ.toEquiv)),
+    fun x hx => Equiv.Perm.ofSubtype_apply_of_not_mem _ (not_not_intro hx), fun a b h ha hb => ?_⟩
+  rw [Equiv.Perm.ofSubtype_apply_of_mem (a := a) _ ha, Equiv.Perm.ofSubtype_apply_of_mem (a := b) _ hb]
+  exact Tuple.monotone_sort f (φ.symm.monotone
+    (show (⟨a,ha⟩ : {x // active S x ≠ true}) ≤ ⟨b,hb⟩ from h.le))
 
-
-private theorem fixed_quad {S : DataSet n} {e : Equiv.Perm (Fin n)} (hf : Fixes S e)
+theorem fixed_quad {S : DataSet n} {e : Equiv.Perm (Fin n)} (hf : Fixes S e)
     {q : Quad n} (hq : q ∈ S) :
     e q.1 = q.1 ∧ e q.2.1 = q.2.1 ∧ e q.2.2.1 = q.2.2.1 ∧ e q.2.2.2 = q.2.2.2 := by
-  rcases q with ⟨a,b,j,m⟩
-  refine ⟨hf _ ?_,hf _ ?_,hf _ ?_,hf _ ?_⟩ <;>
-    apply List.any_eq_true.mpr <;> exact ⟨_,hq,by simp⟩
+  obtain ⟨a,b,j,m⟩ := q
+  refine ⟨hf _ ?_,hf _ ?_,hf _ ?_,hf _ ?_⟩ <;> exact List.any_eq_true.2 ⟨_,hq,by simp⟩
 
-private def Ready (t : Table n) (S : DataSet n) :=
+def Ready (t : Table n) (S : DataSet n) :=
   PO t ∧ Models t S ∧ (∀ a b, Apart t a b → blocked S a b = true) ∧
   ∀ a b, a < b → active S a ≠ true → active S b ≠ true → t a b = true
 
-private theorem normalize {S : DataSet n} (hp : PO t) (hm : Models t S)
+theorem normalize {S : DataSet n} (hp : PO t) (hm : Models t S)
     (hc : ∀ a b, Apart t a b → blocked S a b = true) :
     ∃ u, Iso t u ∧ Ready u S := by
   obtain ⟨e,hf,hs⟩ := sorted_perm S (degree t)
   let u : Table n := fun a b => t (e a) (e b)
   have hu : PO u := ⟨fun a => hp.1 _, fun a b h k => e.injective (hp.2.1 _ _ h k),
     fun a b c h k => hp.2.2 _ _ _ h k⟩
-  have hm' : Models u S := by
-    intro q hq
-    obtain ⟨h1,h2,h3,h4⟩ := fixed_quad hf hq
+  have hm' : Models u S := fun q hq => by
+    simp only [realizes, Apart, bounds, u, fixed_quad hf hq]
     obtain ⟨hi,hj,hk,hl,hm0,hub,hlb⟩ := hm q hq
-    simp only [realizes, Apart, bounds, u,h1,h2,h3,h4]
     exact ⟨hi,hj,hk,hl,hm0,fun z => hub (e z),fun z => hlb (e z)⟩
-  have hc' : ∀ a b, Apart u a b → blocked S a b = true := by
-    intro a b hab
-    obtain ⟨q,hq,hh⟩ := block_iff.mp (hc (e a) (e b) hab)
+  have hc' : ∀ a b, Apart u a b → blocked S a b = true := fun a b hab => by
+    obtain ⟨q,hq,hh⟩ := block_iff.1 (hc (e a) (e b) hab)
     obtain ⟨h1,h2,_⟩ := fixed_quad hf hq
-    refine block_iff.mpr ⟨q,hq,?_⟩
-    rcases hh with ⟨x,y⟩ | ⟨x,y⟩
-    · exact Or.inl ⟨e.injective (h1.trans x),e.injective (h2.trans y)⟩
-    · exact Or.inr ⟨e.injective (h1.trans x),e.injective (h2.trans y)⟩
-  refine ⟨u,⟨e.symm,by simp [u]⟩,hu,hm',hc',?_⟩
-  intro a b hab ha hb
-  by_contra h
-  have hn : u b a ≠ true := fun hba =>
-    (hs a b hab ha hb).not_gt (degree_lt hp hba (e.injective.ne hab.ne'))
-  obtain ⟨q,hq,hh⟩ := block_iff.mp (hc' a b ⟨by simpa using h,by simpa using hn⟩)
-  apply ha
-  apply List.any_eq_true.mpr
-  refine ⟨q,hq,?_⟩
-  rcases q with ⟨x,y,j,m⟩
-  rcases hh with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;> simp
+    rw [hits, ← h1, ← h2] at hh
+    exact block_iff.2 ⟨q,hq,by simpa [hits] using hh⟩
+  refine ⟨u,⟨e.symm,by simp [u]⟩,hu,hm',hc',fun a b hab ha hb => by_contra fun h => ?_⟩
+  obtain ⟨⟨x,y,j,m⟩,hq,hh⟩ := block_iff.1 (hc' a b ⟨Bool.eq_false_iff.2 h,
+    Bool.eq_false_iff.2 fun k => (hs a b hab ha hb).not_gt (Finset.card_lt_card
+      ⟨fun z hz => by
+        simp at hz ⊢
+        exact hp.2.2 _ _ _ hz k,
+      fun sub => e.injective.ne hab.ne' (hp.2.1 _ _ k (by
+        simpa using @sub (e a) (by simp [hp.1])))⟩)⟩)
+  exact ha (List.any_eq_true.2 ⟨_,hq,by rcases hh with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;> simp⟩)
 
-
-private theorem ready_valid {S R : DataSet n} (hr : S ⊆ pool R) (h : Ready t S) :
-    Valid R t := by
-  refine ⟨h.1,?_⟩
-  intro a b hab
-  obtain ⟨q,hq,hh⟩ := block_iff.mp (h.2.2.1 a b hab)
-  exact ⟨q,hr hq,hh,h.2.1 q hq⟩
-
-private def Done (t : Table n) (g : Graph n) (a b : Fin n) :=
+def Done (t : Table n) (g : Graph n) (a b : Fin n) :=
   (t a b = true → (a,b) ∈ g) ∧ (t b a = true → (b,a) ∈ g)
 
-private theorem one_step {S : DataSet n} {g : Graph n} (hr : Ready t S)
+theorem one_step {S : DataSet n} {g : Graph n} (hr : Ready t S)
     (hd : Diag g) (hg : Below t g) (a b : Fin n) (hab : a < b) :
     ∃ k ∈ choices S g (a,b), g ⊆ k ∧ Below t k ∧ Done t k a b := by
-  have leftDone : ∀ k : Graph n, t a b = true → (a,b) ∈ k → Done t k a b :=
-    fun _ ht hk => ⟨fun _ => hk,fun hu => False.elim (hab.ne (hr.1.2.1 _ _ ht hu))⟩
-  have rightDone : ∀ k : Graph n, t b a = true → (b,a) ∈ k → Done t k a b :=
-    fun _ ht hk => ⟨fun hu => False.elim (hab.ne (hr.1.2.1 _ _ hu ht)),fun _ => hk⟩
-  have sub : ∀ p, g ⊆ closeEdge g p := by
-    rintro p ⟨x,y⟩ hx
-    exact close_mem _ _ _ _ hx
+  have done : ∀ (k : Graph n) x y, x ≠ y → t x y = true → (x,y) ∈ k → Done t k x y :=
+    fun _ _ _ ne ht hk => ⟨fun _ => hk, fun hu => absurd (hr.1.2.1 _ _ ht hu) ne⟩
   simp only [choices]
   split
   next h =>
-    refine ⟨g,List.mem_cons_self,List.Subset.refl _,hg,?_⟩
+    refine ⟨g,.head _,.refl _,hg,?_⟩
     simp only [Bool.or_eq_true,decide_eq_true_eq] at h
     rcases h with h | h | h
     · obtain ⟨x,y⟩ := block_apart hr.2.1 h
       simp [Done,x,y]
-    · exact leftDone g (hg _ _ h) h
-    · exact rightDone g (hg _ _ h) h
+    · exact done g _ _ hab.ne (hg _ _ h) h
+    · exact (done g _ _ hab.ne' (hg _ _ h) h).symm
   next h =>
+    refine Exists.elim (?_ : ∃ p : Edge n, p ∈ _ ∧ t p.1 p.2 = true ∧ Done t (closeEdge g p) a b)
+      fun p ⟨hm,ht,dn⟩ => have hk := close_below hr.1 hg ht
+      ⟨_,List.mem_filter.2 ⟨List.mem_map_of_mem hm,consistent_of hr.1 hr.2.1 hk⟩,
+        fun _ => close_mem,hk,dn⟩
     by_cases ht : t a b = true
-    · have hk : Below t (closeEdge g (a,b)) := close_below hr.1 hg ht
-      refine ⟨_,List.mem_filter.mpr ⟨List.mem_map.mpr ⟨(a,b),?_,rfl⟩,
-        consistent_of hr.1 hr.2.1 hk⟩,sub _,hk,leftDone _ ht (close_self _ hd _ _)⟩
-      split <;> simp
-    · have ht' : t b a = true := by
-        by_contra hn
-        have hb := hr.2.2.1 a b ⟨by simpa using ht,by simpa using hn⟩
-        simp [hb] at h
-      have hk : Below t (closeEdge g (b,a)) := close_below hr.1 hg ht'
-      refine ⟨_,List.mem_filter.mpr ⟨List.mem_map.mpr ⟨(b,a),?_,rfl⟩,
-        consistent_of hr.1 hr.2.1 hk⟩,sub _,hk,rightDone _ ht' (close_self _ hd _ _)⟩
+    · exact ⟨(a,b),by split <;> simp,ht,done _ _ _ hab.ne ht (close_self _ hd _ _)⟩
+    · have ht' : t b a = true := by_contra fun hn => h (by
+        simp [hr.2.2.1 a b ⟨Bool.eq_false_iff.2 ht,Bool.eq_false_iff.2 hn⟩])
+      refine ⟨(b,a),?_,ht',(done _ _ _ hab.ne' ht' (close_self _ hd _ _)).symm⟩
       split
       · simp
       next hn =>
-        simp only [Bool.or_eq_true, not_or] at hn
-        exact False.elim (ht (hr.2.2.2 a b hab hn.1 hn.2))
+        rw [Bool.or_eq_true,not_or] at hn
+        exact absurd (hr.2.2.2 a b hab hn.1 hn.2) ht
 
-
-private theorem orient_complete {S : DataSet n} (hr : Ready t S) (ps : Graph n)
+theorem orient_complete {S : DataSet n} (hr : Ready t S) (ps : Graph n)
     (g : Graph n) (hd : Diag g) (hg : Below t g) (hs : ∀ p ∈ ps, p.1 < p.2)
     (hc : ∀ a b, a < b → (a,b) ∈ ps ∨ Done t g a b) : t ∈ orient S g ps := by
   induction ps generalizing g with
   | nil =>
-    have he : t = tabulate g := by
-      funext a b
-      unfold tabulate
-      apply Bool.eq_iff_iff.mpr
-      rw [decide_eq_true_eq]
-      refine ⟨?_,hg _ _⟩
-      intro ht
-      rcases lt_trichotomy a b with h | rfl | h
-      · exact ((hc a b h).resolve_left (by simp)).1 ht
-      · exact hd _
-      · exact ((hc b a h).resolve_left (by simp)).2 ht
-    rw [orient,List.mem_singleton]
-    exact he
+    refine List.mem_singleton.2 (funext₂ fun a b => Bool.eq_iff_iff.2
+      ⟨fun ht => decide_eq_true ?_, fun h => hg _ _ (of_decide_eq_true h)⟩)
+    rcases lt_trichotomy a b with h | rfl | h
+    exacts [((hc a b h).resolve_left (by simp)).1 ht, hd _,
+      ((hc b a h).resolve_left (by simp)).2 ht]
   | cons p ps ih =>
-    rcases p with ⟨a,b⟩
-    obtain ⟨k,hk,sub,hb,done⟩ := one_step hr hd hg a b (hs _ List.mem_cons_self)
-    rw [orient,List.mem_flatMap]
-    refine ⟨k,hk,ih k (fun x => sub (hd x)) hb
-      (fun p hp => hs p (List.mem_cons_of_mem _ hp)) ?_⟩
-    intro x y hxy
-    rcases hc x y hxy with h | h
-    · rcases List.mem_cons.mp h with he | he
-      · cases he
-        exact Or.inr done
-      · exact Or.inl he
-    · exact Or.inr ⟨fun h' => sub (h.1 h'),fun h' => sub (h.2 h')⟩
+    obtain ⟨a,b⟩ := p
+    obtain ⟨k,hk,sub,hb,done⟩ := one_step hr hd hg a b (hs _ (.head _))
+    refine List.mem_flatMap.2 ⟨k,hk,ih k (fun x => sub (hd x)) hb (fun p hp => hs p (.tail _ hp))
+      fun x y hxy => ?_⟩
+    obtain h | h := hc x y hxy
+    · obtain _ | ⟨_,he⟩ := h
+      exacts [.inr done, .inl he]
+    · exact .inr (h.imp (sub <| · ·) (sub <| · ·))
 
-private theorem schedule_iff {S : DataSet n} {a b : Fin n} :
+theorem schedule_iff {S : DataSet n} {a b : Fin n} :
     (a,b) ∈ schedule S ↔ a < b := by
-  simp only [schedule,List.mem_append,List.mem_filter,mem_pairs,decide_eq_true_eq,
-    true_and]
-  cases (active S a || active S b) <;> simp
+  simp [schedule,pairs]
+  grind
 
-private theorem candidate_complete {R : DataSet n} (hv : Valid R t) :
+theorem candidate_complete {R : DataSet n} (hv : Valid R t) :
     ∃ u ∈ candidates R, Iso t u := by
-  let diag : Graph n := (List.finRange n).map fun a => (a,a)
-  have hs : Safe [] diag := by
-    constructor
-    · exact fun a => List.mem_map.mpr ⟨a,List.mem_finRange _,rfl⟩
-    · intro u hp _ a b hab
-      obtain ⟨x,_,he⟩ := List.mem_map.mp hab
-      cases he
-      exact hp.1 _
-  have hc : Covers t [] (pool R) := fun a b h => Or.inr (hv.2 a b h)
-  obtain ⟨S,g,hpath,hsafe,hm,hsub,hcov⟩ :=
-    select_path hv.1 hs (by simp [Models]) (List.nil_subset (pool R))
-      (List.Subset.refl _) hc
-  obtain ⟨u,hi,hr⟩ := normalize hv.1 hm hcov
-  refine ⟨u,List.mem_flatMap.mpr ⟨(S,g),hpath,List.mem_filter.mpr
-    ⟨?_,?_⟩⟩,hi⟩
-  · apply orient_complete hr _ _ hsafe.1 (hsafe.2 u hr.1 hr.2.1)
-    · exact fun p hp => schedule_iff.mp hp
-    · exact fun a b h => Or.inl (schedule_iff.mpr h)
-  · rw [Bool.and_eq_true]
-    exact ⟨List.all_eq_true.mpr fun q hq => decide_eq_true (hr.2.1 q hq),
-      decide_eq_true (ready_valid hsub hr)⟩
+  have hs : Safe [] ((List.finRange n).map fun a => (a,a)) :=
+    ⟨fun a => List.mem_map_of_mem (List.mem_finRange a), fun u hp _ a b hab => by
+      obtain ⟨x,_,⟨⟩⟩ := List.mem_map.1 hab
+      exact hp.1 _⟩
+  obtain ⟨S,g,hpath,hsafe,hm,hsub,_,hcov⟩ :=
+    select_path hv.1 hs nofun (List.nil_subset (pool R)) (.refl _)
+  obtain ⟨u,hi,hr⟩ := normalize hv.1 hm fun a b h =>
+    let ⟨q,hq,hh,k⟩ := hv.2 a b h
+    hcov q hq k a b hh
+  exact ⟨u,List.mem_flatMap.2 ⟨(S,g),hpath,List.mem_filter.2
+    ⟨orient_complete hr _ _ hsafe.1 (hsafe.2 u hr.1 hr.2.1) (fun _ => schedule_iff.1)
+      fun _ _ h => .inl (schedule_iff.2 h), (Bool.and_eq_true _ _).mpr
+    ⟨List.all_eq_true.2 fun q hq => decide_eq_true (hr.2.1 q hq), decide_eq_true
+      ⟨hr.1,fun a b hab =>
+        let ⟨q,hq,hh⟩ := block_iff.1 (hr.2.2.1 a b hab)
+        ⟨q,hsub hq,hh,hr.2.1 q hq⟩⟩⟩⟩⟩,hi⟩
 
-private theorem candidate_valid {R : DataSet n} (ht : t ∈ candidates R) : Valid R t := by
-  obtain ⟨⟨S,g⟩,_,h⟩ := List.mem_flatMap.mp ht
-  exact of_decide_eq_true ((Bool.and_eq_true _ _).mp (List.mem_filter.mp h).2).2
-
-private theorem chain_bound (ps g : Graph n) : (orient [] g ps).length ≤ 1 := by
+theorem chain_bound (ps g : Graph n) : (orient [] g ps).length ≤ 1 := by
   induction ps generalizing g with
   | nil => simp [orient]
   | cons p ps ih =>
-    rcases p with ⟨a,b⟩
-    rw [orient]
-    simp only [choices,active,List.any_nil,Bool.false_or,Bool.false_eq_true,if_false]
+    obtain ⟨a,b⟩ := p
+    simp only [orient,choices,active,List.any_nil,Bool.false_or,Bool.false_eq_true,if_false]
     split
     · simpa using ih g
-    · rw [List.map_cons,List.map_nil,List.filter_cons]
-      split
-      · simpa using ih (closeEdge g (a,b))
-      · simp
-
-private theorem reject_conflict (S : DataSet n) (g : Graph n) (a b : Fin n)
-    (hb : blocked S a b = true) (hg : (a,b) ∈ g) : consistent S g = false := by
-  by_contra! h
-  have he : consistent S g = true := by simpa using h
-  have hx := List.all_eq_true.mp he (a,b) hg
-  simp [hb] at hx
+    · simp only [List.map_cons,List.map_nil,List.filter_cons]
+      split <;> simp [ih]
 
 end OMA.S_mo_364816_c2
 
-open OMA.S_mo_364816_c2
-
+open OMA.S_mo_364816_c2 in
 theorem OMA.solution : type_of% @OMA.S_mo_364816_c2.main := by
+  classical
   intro n R
-  obtain ⟨sub,cov,pw⟩ := reduce_spec (candidates R)
-  refine ⟨fun t ht => candidate_valid (sub t ht),?_,pw,chain_bound _,reject_conflict⟩
-  intro t ht
-  obtain ⟨u,hu,hi⟩ := candidate_complete ht
-  obtain ⟨v,hv,hj⟩ := cov u hu
-  exact ⟨v,hv,transIso hi hj⟩
+  have reduce : ∀ ts : List (Table n), reduceIso ts = ts.pwFilter (¬Iso · ·) := fun ts => by
+    induction ts with
+    | nil => rfl
+    | cons a ts ih =>
+      rw [reduceIso, ih]
+      split <;> rename_i h <;> simp [same_iff] at h
+      exacts [(List.pwFilter_cons_of_neg (by simpa)).symm, (List.pwFilter_cons_of_pos (by simpa)).symm]
+  rw [enumerate, reduce]
+  refine ⟨fun t ht => ?_, fun t ht => ?_, List.pairwise_pwFilter _, chain_bound _,
+    fun S g a b hb hg => List.all_eq_false.2 ⟨_,hg,by simp [hb]⟩⟩
+  · obtain ⟨⟨S,g⟩,_,h⟩ := List.mem_flatMap.1 (List.pwFilter_subset _ ht)
+    exact of_decide_eq_true ((Bool.and_eq_true _ _).mp (List.mem_filter.1 h).2).2
+  · obtain ⟨u,hu,hi⟩ := candidate_complete ht
+    by_contra! h
+    exact (List.forall_mem_pwFilter (R := (¬Iso · ·))
+      (fun k => not_and_or.1 fun j => k (transIso j.1 j.2)) u _).1
+      (fun v hv k => h v hv (transIso hi k)) u hu ⟨.refl _,fun _ _ => rfl⟩
