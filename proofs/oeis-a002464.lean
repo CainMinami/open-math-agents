@@ -25,17 +25,7 @@ def D (n k : ℕ) : ℤ :=
 theorem sum_powerset_range_succ (f : Finset ℕ → ℤ) (m : ℕ) :
     ∑ P ∈ (range (m + 1)).powerset, f P =
       ∑ P ∈ (range m).powerset, f P + ∑ P ∈ (range m).powerset, f (insert m P) := by
-  rw [range_add_one, powerset_insert, sum_union, sum_image]
-  · intro x hx y hy h
-    have hmx : m ∉ x := fun h' => by simpa using mem_powerset.1 hx h'
-    have hmy : m ∉ y := fun h' => by simpa using mem_powerset.1 hy h'
-    rw [← erase_insert hmx, ← erase_insert hmy]
-    exact congrArg (fun s => erase s m) h
-  · rw [disjoint_left]
-    intro P hP hP'
-    obtain ⟨Q, -, rfl⟩ := mem_image.1 hP'
-    have := mem_powerset.1 hP (mem_insert_self m Q)
-    simp at this
+  rw [range_add_one, sum_powerset_insert (by simp)]
 
 theorem runs_insert {m : ℕ} {P : Finset ℕ} (hP : ∀ j ∈ P, j < m) :
     runs (insert m P) = runs P + (if m = 0 ∨ m - 1 ∉ P then 1 else 0) := by
@@ -45,29 +35,14 @@ theorem runs_insert {m : ℕ} {P : Finset ℕ} (hP : ∀ j ∈ P, j < m) :
     apply filter_congr
     intro i hi
     have := hP i hi
-    simp only [mem_insert, not_or]
-    constructor
-    · rintro (h | ⟨-, h⟩)
-      · exact Or.inl h
-      · exact Or.inr h
-    · rintro (h | h)
-      · exact Or.inl h
-      · exact Or.inr ⟨by omega, h⟩
+    simp [show i-1 ≠ m by omega]
+  have he : (m = 0 ∨ m-1 ∉ insert m P) ↔ m = 0 ∨ m-1 ∉ P := by
+    by_cases h : m = 0
+    · simp [h]
+    · simp [h, show m-1 ≠ m by omega]
   unfold runs
-  rw [filter_insert]
-  by_cases hc : m = 0 ∨ m - 1 ∉ P
-  · have hc' : m = 0 ∨ m - 1 ∉ insert m P := by
-      rcases hc with h | h
-      · exact Or.inl h
-      · by_cases h0 : m = 0
-        · exact Or.inl h0
-        · right; simp only [mem_insert, not_or]; exact ⟨by omega, h⟩
-    rw [if_pos hc', hfilt, card_insert_of_notMem (by simp [hm]), if_pos hc]
-  · have hc' : ¬ (m = 0 ∨ m - 1 ∉ insert m P) := by
-      push Not at hc ⊢
-      exact ⟨hc.1, mem_insert_of_mem hc.2⟩
-    rw [if_neg hc', hfilt, if_neg hc]
-    simp
+  rw [filter_insert, hfilt, if_congr he rfl rfl]
+  split <;> simp [hm]
 
 theorem D_split (m k : ℕ) :
     D (m + 1) k = ∑ P ∈ (range m).powerset,
@@ -87,12 +62,7 @@ theorem D_succ_succ (n k : ℕ) : D (n + 2) (k + 1) = D (n + 1) k - D (n + 1) (k
   rw [D_split (n + 1) (k + 1), sum_add_distrib]
   have h1 : (∑ P ∈ (range (n + 1)).powerset,
       if P.card + (k + 1) = n + 1 + 1 then (-1 : ℤ) ^ P.card * 2 ^ runs P else 0) = D (n + 1) k := by
-    unfold D
-    apply sum_congr rfl
-    intro P _
-    by_cases h : P.card + k = n + 1
-    · rw [if_pos (by omega), if_pos h]
-    · rw [if_neg (by omega), if_neg h]
+    simp [D, ← Nat.add_assoc]
   rw [h1, sum_powerset_range_succ, D_split n (k + 1)]
   unfold D
   rw [← sub_eq_zero, show ∀ x y z w v : ℤ, x + (y + z) - (x - w - v) = y + z + w + v by
@@ -300,79 +270,44 @@ theorem count_u {m i : ℕ} (hi : i < m) (Q : Finset ℕ) (hQ : ∀ j ∈ Q, j <
     (τ : Equiv.Perm (Fin m)) :
     #(univ.filter fun u => Rc hi Q u τ) =
       (if 0 < i ∧ i - 1 ∈ Q then 1 else 2) * (if ∀ j ∈ Q, Sc τ j then 1 else 0) := by
-  by_cases hc : 0 < i ∧ i - 1 ∈ Q
-  · obtain ⟨h0, hq⟩ := hc
-    have e : (⟨i - 1 + 1, by omega⟩ : Fin m) = ⟨i, hi⟩ := Fin.ext (by simp; omega)
-    have hSc : Sc τ (i - 1) ↔ ((τ ⟨i, hi⟩ : ℕ) = τ ⟨i - 1, by omega⟩ + 1 ∨
-        (τ ⟨i - 1, by omega⟩ : ℕ) = τ ⟨i, hi⟩ + 1) := by
-      rw [Sc_iff τ (show i - 1 + 1 < m by omega), e]
-    have hall : (∀ j ∈ Q, Sc τ j) ↔ (∀ j ∈ Q, j + 1 < i → Sc τ j) ∧ Sc τ (i - 1) := by
-      constructor
-      · intro h; exact ⟨fun j hj _ => h j hj, h _ hq⟩
-      · rintro ⟨h1, h2⟩ j hj
-        by_cases hj' : j + 1 < i
-        · exact h1 j hj hj'
-        · have := hQ j hj
-          obtain rfl : j = i - 1 := by omega
-          exact h2
-    rw [if_pos ⟨h0, hq⟩, one_mul]
-    by_cases hlow : ∀ j ∈ Q, j + 1 < i → Sc τ j
-    · by_cases hx1 : (τ ⟨i - 1, by omega⟩ : ℕ) = τ ⟨i, hi⟩ + 1
-      · rw [if_pos (hall.2 ⟨hlow, hSc.2 (Or.inr hx1)⟩)]
-        refine Eq.trans ?_ (card_eq_val (m := m) (τ ⟨i, hi⟩ : ℕ) (by omega))
-        congr 1
-        apply filter_congr
-        intro u _
-        simp only [Rc]
-        constructor
-        · rintro ⟨-, -, h⟩
-          rcases h h0 hq with h | h <;> omega
-        · intro hu
-          exact ⟨Or.inl hu, hlow, fun _ _ => Or.inl ⟨hu, hx1⟩⟩
-      · by_cases hx2 : (τ ⟨i - 1, by omega⟩ : ℕ) + 1 = τ ⟨i, hi⟩
-        · rw [if_pos (hall.2 ⟨hlow, hSc.2 (Or.inl (by omega))⟩)]
-          refine Eq.trans ?_ (card_eq_val (m := m) ((τ ⟨i, hi⟩ : ℕ) + 1) (by omega))
-          congr 1
-          apply filter_congr
-          intro u _
-          simp only [Rc]
-          constructor
-          · rintro ⟨-, -, h⟩
-            rcases h h0 hq with h | h <;> omega
-          · intro hu
-            exact ⟨Or.inr hu, hlow, fun _ _ => Or.inr ⟨hu, hx2⟩⟩
-        · rw [if_neg (fun h => by rcases hSc.1 (hall.1 h).2 with h | h <;> omega)]
-          rw [card_eq_zero, filter_eq_empty_iff]
-          rintro u _ ⟨-, -, h⟩
-          rcases h h0 hq with h | h <;> omega
-    · rw [if_neg (fun h => hlow (hall.1 h).1), card_eq_zero, filter_eq_empty_iff]
-      rintro u _ ⟨-, h, -⟩
-      exact hlow h
-  · rw [if_neg hc]
-    have hall : (∀ j ∈ Q, Sc τ j) ↔ (∀ j ∈ Q, j + 1 < i → Sc τ j) := by
-      constructor
-      · intro h j hj _; exact h j hj
-      · intro h j hj
-        apply h j hj
-        have := hQ j hj
-        by_contra hj'
-        have hj1 : j = i - 1 := by omega
-        exact hc ⟨by omega, hj1 ▸ hj⟩
-    by_cases hlow : ∀ j ∈ Q, j + 1 < i → Sc τ j
-    · rw [if_pos (hall.2 hlow), mul_one]
-      refine Eq.trans ?_ (card_eq_val2 (m := m) (τ ⟨i, hi⟩ : ℕ) (τ ⟨i, hi⟩).isLt)
+  by_cases h : ∀ j ∈ Q, Sc τ j
+  · rw [if_pos h, mul_one]
+    have low : ∀ j ∈ Q, j + 1 < i → Sc τ j := fun j hj _ => h j hj
+    by_cases hc : 0 < i ∧ i - 1 ∈ Q
+    · rw [if_pos hc]
+      obtain ⟨h0, hq⟩ := hc
+      have hedge := (Sc_iff τ (by omega : i-1+1 < m)).mp (h _ hq)
+      rw [show (⟨i-1+1, by omega⟩ : Fin m) = ⟨i,hi⟩ from Fin.ext (by simp; omega)] at hedge
+      -- A forced left neighbor fixes the orientation of the inserted pair.
+      let a := (τ ⟨i,hi⟩ : ℕ)
+      let b := (τ ⟨i-1,by omega⟩ : ℕ)
+      refine Eq.trans ?_ (card_eq_val (m:=m) (if a < b then a else a+1) (by unfold a; split <;> omega))
       congr 1
       apply filter_congr
       intro u _
-      simp only [Rc]
+      unfold a b
       constructor
-      · rintro ⟨h, -, -⟩; exact h
-      · intro h
-        exact ⟨h, hlow, fun h0 hq => absurd ⟨h0, hq⟩ hc⟩
-    · rw [if_neg (fun h => hlow (hall.1 h)), mul_zero, card_eq_zero, filter_eq_empty_iff]
-      rintro u _ ⟨-, h, -⟩
-      exact hlow h
-
+      · rintro ⟨_, _, he⟩
+        have := he h0 hq
+        split <;> omega
+      · intro hu
+        refine ⟨?_, low, fun _ _ => ?_⟩ <;> split at hu <;> omega
+    · rw [if_neg hc]
+      refine Eq.trans ?_ (card_eq_val2 (m:=m) (τ ⟨i,hi⟩ : ℕ) (τ ⟨i,hi⟩).isLt)
+      congr 1
+      apply filter_congr
+      exact fun _ _ => ⟨fun h => h.1, fun hu => ⟨hu, low, fun h0 hq => absurd ⟨h0,hq⟩ hc⟩⟩
+  · rw [if_neg h, mul_zero, card_eq_zero, filter_eq_empty_iff]
+    rintro u _ ⟨_,low,edge⟩
+    apply h
+    intro j hj
+    have := hQ j hj
+    by_cases lt : j+1 < i
+    · exact low j hj lt
+    obtain rfl : j = i-1 := by omega
+    rw [Sc_iff τ (show i-1+1 < m by omega),
+      show (⟨i-1+1, by omega⟩ : Fin m) = ⟨i,hi⟩ from Fin.ext (by simp; omega)]
+    rcases edge (by omega) hj with h|h <;> omega
 
 theorem N_insert {m i : ℕ} (hi : i < m) (Q : Finset ℕ) (hQ : ∀ j ∈ Q, j < i) :
     N (m + 1) (insert i Q) = (if 0 < i ∧ i - 1 ∈ Q then 1 else 2) * N m Q := by
@@ -401,21 +336,11 @@ theorem N_formula (P : Finset ℕ) : ∀ m : ℕ, (∀ j ∈ P, j + 1 < m) →
     have hlt : a < m' := by omega
     rw [N_insert hlt s hs, ih m' (fun j hj => by have := hs j hj; omega), runs_insert hs,
       card_insert_of_notMem (fun h => lt_irrefl _ (hs a h))]
-    have hsc : s.card ≤ m' := by
-      have : s ⊆ range m' := fun j hj => mem_range.2 (by have := hs j hj; omega)
-      simpa using card_le_card this
-    rw [show m' + 1 - (s.card + 1) = m' - s.card by omega]
-    by_cases hc : 0 < a ∧ a - 1 ∈ s
-    · have hn : ¬ (a = 0 ∨ a - 1 ∉ s) := by
-        rintro (h | h)
-        · omega
-        · exact h hc.2
-      rw [if_pos hc, if_neg hn]; ring
-    · have hy : a = 0 ∨ a - 1 ∉ s := by
-        by_cases h0 : a = 0
-        · exact Or.inl h0
-        · exact Or.inr (fun hm => hc ⟨by omega, hm⟩)
-      rw [if_neg hc, if_pos hy]; ring
+    rw [Nat.add_sub_add_right]
+    have eq : (a = 0 ∨ a - 1 ∉ s) ↔ ¬ (0 < a ∧ a-1 ∈ s) := by
+      by_cases h : a = 0 <;> simp [h, Nat.pos_iff_ne_zero]
+    rw [if_congr eq rfl rfl, ite_not]
+    split <;> ring
 
 theorem a_iff {n : ℕ} (σ : Equiv.Perm (Fin (n + 1))) :
     (∀ i j : Fin (n + 1), (j : ℕ) = i + 1 → (σ j : ℕ) ≠ σ i + 1 ∧ (σ i : ℕ) ≠ σ j + 1) ↔
@@ -434,43 +359,21 @@ theorem a_iff {n : ℕ} (σ : Equiv.Perm (Fin (n + 1))) :
     rw [hj]
     constructor <;> intro e <;> exact this (by omega)
 
-theorem prod_indicator (s : Finset ℕ) (p : ℕ → Prop) [DecidablePred p] :
-    (∏ i ∈ s, (1 - (if p i then (1 : ℤ) else 0))) =
-      ∑ t ∈ s.powerset, (-1 : ℤ) ^ t.card * (if ∀ i ∈ t, p i then 1 else 0) := by
-  have : ∀ i ∈ s, (1 - (if p i then (1 : ℤ) else 0)) = (-(if p i then (1 : ℤ) else 0)) + 1 :=
-    fun i _ => by ring
-  rw [prod_congr rfl this, prod_add]
-  apply sum_congr rfl
-  intro t _
-  rw [prod_const_one, mul_one, prod_neg, prod_boole]
-
 theorem a_incl_excl (n : ℕ) :
     (OMA.S_oeis_a002464.a (n + 1) : ℤ) =
       ∑ P ∈ (range n).powerset, (-1 : ℤ) ^ P.card * (N (n + 1) P : ℤ) := by
   classical
-  unfold OMA.S_oeis_a002464.a
-  rw [filter_congr (fun σ _ => a_iff σ)]
-  have h1 : ((univ.filter fun σ : Equiv.Perm (Fin (n + 1)) => ∀ i ∈ range n, ¬ Sc σ i).card : ℤ) =
-      ∑ σ : Equiv.Perm (Fin (n + 1)), ∏ i ∈ range n, (1 - (if Sc σ i then (1 : ℤ) else 0)) := by
-    rw [card_filter, Nat.cast_sum]
-    apply sum_congr rfl
-    intro σ _
-    by_cases h : ∀ i ∈ range n, ¬ Sc σ i
-    · rw [if_pos h, prod_eq_one (fun i hi => by rw [if_neg (h i hi)]; ring)]; simp
-    · push Not at h
-      obtain ⟨i, hi, hS⟩ := h
-      rw [if_neg (by push Not; exact ⟨i, hi, hS⟩), prod_eq_zero hi (by rw [if_pos hS]; ring)]
-      simp
-  rw [h1]
-  simp_rw [prod_indicator]
-  rw [sum_comm]
-  apply sum_congr rfl
-  intro P _
-  rw [← mul_sum, N, card_filter, Nat.cast_sum]
-  congr 1
-  apply sum_congr rfl
-  intro σ _
-  split_ifs <;> simp
+  let S (i : ℕ) := univ.filter (fun σ : Equiv.Perm (Fin (n+1)) => Sc σ i)
+  have lhs : OMA.S_oeis_a002464.a (n+1) = #((range n).inf fun i => (S i)ᶜ) := by
+    unfold OMA.S_oeis_a002464.a
+    congr 1
+    ext σ
+    simp [Finset.mem_inf, S, a_iff]
+  rw [lhs, inclusion_exclusion_card_inf_compl]
+  refine sum_congr rfl fun P _ => ?_
+  have h : P.inf S = univ.filter (fun σ : Equiv.Perm (Fin (n+1)) => ∀ i ∈ P, Sc σ i) := by
+    ext σ; simp [Finset.mem_inf, S]
+  rw [h, N]
 
 theorem a_closed (n : ℕ) :
     (OMA.S_oeis_a002464.a (n + 1) : ℤ) =

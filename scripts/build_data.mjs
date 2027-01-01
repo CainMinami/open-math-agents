@@ -17,12 +17,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
+import { CLAY } from "../lib/clay.ts";
 import { levels } from "../lib/levelcore.ts";
 import { countReviews } from "../lib/reviewcounts.ts";
 import { mapFiles } from "../lib/mapdata.ts";
 import { csLeanRows } from "./cs_lean_rows.mjs";
 import { chemistryRows } from "./chemistry_rows.mjs";
+import { neurologyRows } from "./neurology_rows.mjs";
 import { applyRewrites, loadRewrites } from "./rewrites.mjs";
+import { correctionId } from "../lib/corrections.ts";
+import { pauseOn, seenBefore, unreadDigits } from "./unread.mjs";
+import { readingEnabled } from "./reading-enabled.mjs";
 
 // fileURLToPath, not URL.pathname: on Windows pathname is "/C:/..." and path.join
 // then looks for "C:\C:\...".
@@ -61,15 +66,8 @@ function settledUpstream(p) {
 // formal-conjectures files every problem of its Millennium/ folder under "Millennium Prize", including nearby
 // conjectures that carry no Clay prize (NP ≠ coNP, P = BPP, the extended Riemann hypothesis, BSD over number fields,
 // the open smooth cases of Poincaré). Only the Clay problems themselves keep that source; the others are listed as
-// related. Keep CLAY_IDS in sync with CLAY in lib/catalog.ts (plus the Poincaré conjecture, whose prize was awarded).
-const CLAY_IDS = new Set([
-  "ComplexityTheory.P_ne_NP",
-  "NavierStokes.navier_stokes_existence_and_smoothness_R3",
-  "NavierStokes.navier_stokes_existence_and_smoothness_periodic",
-  "WeierstrassCurve.Affine.Rat.weakBSD",
-  "WeierstrassCurve.Affine.Rat.strongBSD",
-  "PoincareConjecture.poincare_conjecture",
-]);
+// related. Include the Poincaré conjecture here as its prize was awarded.
+const CLAY_IDS = new Set([...Object.keys(CLAY), "PoincareConjecture.poincare_conjecture"]);
 const MILLENNIUM_RELATED = "Related to the Millennium Prize problems";
 const millenniumSource = (p) => (p.source === "Millennium Prize" && !CLAY_IDS.has(p.id) ? { ...p, source: MILLENNIUM_RELATED } : p);
 
@@ -104,10 +102,11 @@ const core = [
   ...leanPhysics().map((p) => formalized(p)),
   ...leanCs().map((p) => formalized(p)),
   ...leanChemistry().map((p) => formalized(p)),
+  ...leanNeurology().map((p) => formalized(p)),
 ];
 
 // Community proposals (content/proposals/<id>.json), merged after a community vote (tools/proposal_vote.py) or by a maintainer after review (as those sent through the site's form). They
-// start unformalized: a Lean statement (statements/<id>.lean, human-reviewed) makes them provable.
+// start unformalized: a Lean statement (statements/<id>.lean) makes them provable.
 function communityProposals() {
   const dir = path.join(ROOT, "content", "proposals");
   if (!fs.existsSync(dir)) return [];
@@ -128,7 +127,7 @@ function communityProposals() {
 }
 
 // Physics problems with the Lean contract (content/physics/problems/<id>.json, "verify": "lean"). They take the
-// mathematics path: a reviewed Lean statement (statements/<id>.lean), then proofs/<id>.lean, checked like any proof
+// mathematics path: a Lean statement (statements/<id>.lean), then proofs/<id>.lean, checked like any proof
 // (tools/lint.py lists them as extra problems). Until a statement is merged they are unformalized, like a proposal.
 // The physics pages (lib/physics.ts) keep listing them too; the other contracts (certified, reproducible) stay there
 // alone.
@@ -182,6 +181,21 @@ function leanChemistry() {
   const taken = new Set([...catalog.problems, ...extra.problems, ...communityProposals(), ...leanPhysics(), ...leanCs()].map((p) => p.id).concat(e2.rows.map((r) => r[0])));
   const mine = rows.filter((p) => !taken.has(p.id) || (console.warn(`content/chemistry: ${p.id} is already a catalogue problem, skipped`), false));
   if (mine.length) console.log(`chemistry (Lean): ${mine.length} problems`);
+  return mine;
+}
+
+// Neurology problems answered by a Lean proof (scripts/neurology_rows.mjs), the same way: their ids are in the same record,
+// marked "section": "neurology".
+function leanNeurology() {
+  const rec = path.join(ROOT, "data", "cs_lean.json"), list = path.join(ROOT, "content", "neurology", "problems.json");
+  if (!fs.existsSync(rec) || !fs.existsSync(list)) return [];
+  const rows = neurologyRows({
+    problems: JSON.parse(fs.readFileSync(list, "utf8")).problems ?? [],
+    record: JSON.parse(fs.readFileSync(rec, "utf8")), statements, on: process.env.NEXT_PUBLIC_NEUROLOGY === "1",
+  });
+  const taken = new Set([...catalog.problems, ...extra.problems, ...communityProposals(), ...leanPhysics(), ...leanCs(), ...leanChemistry()].map((p) => p.id).concat(e2.rows.map((r) => r[0])));
+  const mine = rows.filter((p) => !taken.has(p.id) || (console.warn(`content/neurology: ${p.id} is already a catalogue problem, skipped`), false));
+  if (mine.length) console.log(`neurology (Lean): ${mine.length} problems`);
   return mine;
 }
 
@@ -244,6 +258,26 @@ const REWRITES = loadRewrites(path.join(ROOT, "content", "rewrites"));
 const LISTED_OPEN = new Set(all.filter((p) => p.kind === "open" || p.kind === "unformalized").map((p) => p.id));
 const rw = applyRewrites(new Set([...core, ...mo, ...all].filter((p) => LISTED_OPEN.has(p.id))), REWRITES);
 console.log(`rewritten statements: ${rw.applied} applied, ${rw.stale} stale (source changed, original kept), ${REWRITES.size} entries`);
+
+// Inherit the processed parent, including its difficulty and kind. Only the ID and Lean target change.
+// Numeric order matters once a chain reaches c10. With no correction files this changes no output.
+const correctionRows = Object.keys(statements).filter(id => statements[id].corrects && correctionId(id)).sort((a, b) => correctionId(a).k - correctionId(b).k);
+const inherited = new Map(all.map(p => [p.id, p]));
+const inheritedDetails = new Map(core.map(p => [p.id, p]));
+for (const id of correctionRows) {
+  const { parent } = correctionId(id), st = statements[id], p = inherited.get(parent);
+  if (st.corrects !== parent || !statements[parent] || !p) throw new Error(`${id}: missing correction parent ${parent}`);
+  // (the base is never an edition: a second -c on an edition is refused, as tools/lint.py refuses it)
+  if (correctionId(id).k === 2 && statements[parent].corrects) throw new Error(`${id}: corrects an edition (${parent}); use the next number of its chain`);
+  if (inherited.has(id)) throw new Error(`${id}: correction ID already has a catalogue entry`);
+  const target = { id, decl: st.decl, module: st.module, lean: st.lean, file: st.file, formalizedHere: true };
+  const row = { ...p, ...target }, detail = { ...inheritedDetails.get(parent), ...target };
+  core.push(detail);
+  all.push(row);
+  inherited.set(id, row);
+  inheritedDetails.set(id, detail);
+  if (WAS[parent]) WAS[id] = WAS[parent];
+}
 
 // Same TeX → Unicode as lib/texplain.ts, for the one-line excerpt kept in memory.
 const TEX = {
@@ -321,11 +355,44 @@ const rows = all.map((p) => [
   p.forumPosts ?? 0, p.qid ? 1 : 0,
   ...(p.prize != null || p.erdos != null || p.decl ? [p.prize ?? null, p.erdos ?? null, p.decl === p.id ? null : p.decl ?? ""] : []),
 ]);
+// Enabling the pause requires a rebuild. A missing setting or incomplete inputs must never publish an empty pause.
+function unreadHere() {
+  const config = fs.readFileSync(path.join(ROOT, "cloudflare.config.ts"), "utf8");
+  if (!pauseOn(config)) {
+    if (/^\s*DESK_PAUSE_UNREAD:\s*bindings\.text\(\s*(["'])0\1\s*\)\s*,?\s*(?:\/\/.*)?$/m.test(config)) return;
+    throw new Error("cloudflare.config.ts: expected DESK_PAUSE_UNREAD set to 0, 1, 2 or 3");
+  }
+  const requireMap = (value, name) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`expected an object for ${name}`);
+    return value;
+  };
+  if (!Object.keys(requireMap(statements, "data/statements.json")).length || !fs.statSync(path.join(ROOT, "statements")).isDirectory()) throw new Error("no Lean statements available");
+  const content = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, "content", name), "utf8"));
+  const open = content("open_review.json"), community = content("community_review.json");
+  const read = requireMap(content("statement_readings.json")?.read, "statement_readings.json read");
+  const agents = requireMap(content("statement_agent_readings.json")?.read, "statement_agent_readings.json read");
+  const prizes = requireMap(content("prizes.json")?.prizes, "prizes.json prizes");
+  return unreadDigits(all, {
+    stated: (id) => Object.hasOwn(statements, id) && !provedHere(id), seen: seenBefore(D("history.json")),
+    open: { confirmed: requireMap(open.confirmed, "open_review.json confirmed"), flagged: requireMap(open.flagged, "open_review.json flagged") },
+    community: { checked: requireMap(community.checked, "community_review.json checked"), flagged: requireMap(community.flagged, "community_review.json flagged"), read },
+    prizes: { ...CLAY, ...prizes }, agents,
+    // Read a file only to check a recorded reading against the current Git blob. A missing file aborts the build.
+    blob: (id) => {
+      const b = fs.readFileSync(path.join(ROOT, "statements", `${id}.lean`));
+      return createHash("sha1").update(`blob ${b.length}\0`).update(b).digest("hex");
+    },
+  });
+}
 fs.mkdirSync(path.join(ROOT, "data", "gen"), { recursive: true });
 fs.writeFileSync(path.join(ROOT, "data", "gen", "cards.json"), JSON.stringify({
   meta: { ...catalog.meta, extra: extra.meta, extra2: e2.meta, extra3: e3.meta, moBuckets: MO_BUCKETS }, sources, kinds: KINDS, fieldLists, rows,
+  ...(correctionRows.length ? { corrections: correctionRows } : {}),
   // reclassified problems: id → [former kind index, until] (lib/points.ts `was`)
   ...(Object.keys(WAS).length ? { was: Object.fromEntries(Object.entries(WAS).map(([id, [k, until]]) => [id, [KINDS.indexOf(k), until]])) } : {}),
+  // the Lean statements that still have to be read against their source, one digit per row (scripts/unread.mjs)
+  unread: unreadHere(),
+  readingReports: readingEnabled(ROOT),
 }));
 // cards.txt: the same data column by column, one JSON value per line (head without rows, ids, titles, the 7 numbers of
 // every row, the optional tails by row index). lib/catalog.ts imports it as a Workers Text module: a fresh isolate
