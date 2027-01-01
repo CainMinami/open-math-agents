@@ -44,15 +44,20 @@ case $url in
   *actions/artifacts\?name=bv-[0-6]\&*)
     [[ -z ${SHARD_ZIPS:-} ]] || { k=${url#*name=bv-}; jq -r "$jq" <<< "{\"artifacts\":[{\"id\":10${k%%&*},\"expired\":false,\"workflow_run\":{\"id\":17}}]}"; exit 0; } ;;&
   *actions/artifacts\?name=bv-0*)
-    if [[ ${EARLY_FIXTURE:-} == yes ]]; then body='{"artifacts":[{"id":2,"expired":false,"workflow_run":{"id":7}}]}'
+    if [[ ${EARLY_FIXTURE:-} == yes ]]; then
+      # The largest ID is older. Among uploads in the same second, 10 wins over 3 and 2.
+      body='{"artifacts":[
+        {"id":11,"created_at":"2026-12-30T12:26:02Z","expired":false,"workflow_run":{"id":18}},
+        {"id":3,"created_at":"2026-12-30T12:38:56Z","expired":false,"workflow_run":{"id":6}},
+        {"id":10,"created_at":"2026-12-30T12:38:56Z","expired":false,"workflow_run":{"id":7}},
+        {"id":2,"created_at":"2026-12-30T12:38:56Z","expired":false,"workflow_run":{"id":17}}]}'
     else body='{"artifacts":[]}'; fi ;;
   *actions/artifacts\?name=*) body='{"artifacts":[]}' ;;
-  */actions/runs/7) body='{"id":7,"path":".github/workflows/batch-check.yml","head_branch":"main","event":"schedule","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}' ;;
-  */actions/runs/17) body='{"id":17,"path":".github/workflows/batch-check.yml","head_branch":"main","event":"schedule","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}' ;;
+  */actions/runs/[67]|*/actions/runs/1[78]) body='{"id":'"${url##*/}"',"path":".github/workflows/batch-check.yml","head_branch":"main","event":"schedule","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}' ;;
   */actions/runs/8) body='{"id":8,"path":".github/workflows/batch-check.yml","head_branch":"main","event":"pull_request","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}' ;;
   */actions/artifacts/1/zip) cat "${CHECKPOINT_ZIP:-$FAKE/prev/prev.zip}"; exit 0 ;;
   */actions/artifacts/10[0-6]/zip) k=${url%/zip}; k=${k##*/10}; sleep "0.$(( 6 - k ))"; cat "$SHARD_ZIPS/$k.zip"; exit 0 ;;
-  */actions/artifacts/2/zip) cat "$FAKE/prev/prev.zip"; exit 0 ;;
+  */actions/artifacts/[23]/zip|*/actions/artifacts/1[01]/zip) cat "$FAKE/prev/prev.zip"; exit 0 ;;
   *check-proof.yml/runs\?status=*)
     # FAIL_FIRST: the first attempt of every slice of that status fails; FAIL_ALWAYS: every attempt does
     if [[ -n ${FAIL_ALWAYS:-} && $url == *status=$FAIL_ALWAYS* ]]; then exit 1; fi
@@ -104,7 +109,8 @@ early_seed() {
 }
 early_seed yes
 [[ -f "$T/early/census/rej.tsv" && -f "$T/early/shard/done.tsv" ]]
-! grep -qE '/actions/runs/9|/actions/artifacts/(8|9)/zip|check-proof.yml' "$T/calls"
+grep -q '/actions/artifacts/10/zip$' "$T/calls" || { echo 'wrong shard artifact'; cat "$T/calls"; exit 1; }
+if grep -qE '/actions/runs/9|/actions/artifacts/(2|3|8|9|11)/zip|check-proof.yml' "$T/calls"; then cat "$T/calls"; exit 1; fi
 rm -rf "$T/early"
 if early_seed no-shard; then echo 'accepted an incomplete early seed'; exit 1; fi
 : > "$T/calls"
@@ -364,4 +370,35 @@ run env GITHUB_WORKSPACE="$T/fw" CHECKPOINT_ZIP="$T/flagheld/prev.zip" MERGER_DO
 grep -q "^43	$H16	" "$T/out/recheck.tsv" || { echo "a head with only a land hold not listed"; cat "$T/out/recheck.tsv"; exit 1; }
 grep -q "^44	$H17	" "$T/out/recheck.tsv" || { echo "a land-held head whose flag was lifted not listed"; cat "$T/out/recheck.tsv"; exit 1; }
 grep -q "census: skipped 2 rechecks for flagged statements" "$T/log" || { echo "the doubly held heads not counted as skipped"; cat "$T/log"; exit 1; }
+# The owner's release list (.github/merger-flag-release in the trusted checkout's commit, read by the merger's own
+# parser, tools/flagged_hold.sh flaghold_released_set): exactly the released pull request and head is listed again.
+# The other head held for the same statement stays skipped, and a list for another repository, a list that is not
+# valid as a whole, a row whose statement changed or a copy that is not committed releases nothing.
+listed() { cut -f1 "$T/out/recheck.tsv" | sort -n | tr '\n' ' '; }
+held_run() {
+  run env GITHUB_WORKSPACE="$T/fw" CHECKPOINT_ZIP="$T/flagheld/prev.zip" MERGER_DONE="$T/flagheld/done.list" \
+    MERGER_QUEUE="$T/flagheld/queue.tsv" MERGER_HOLDS="$T/flagheld/holds.tsv" || { cat "$T/log"; exit 1; }
+}
+fw_commit() { git -C "$T/fw" add . && git -C "$T/fw" -c user.name=test -c user.email=test@example.org -c commit.gpgsign=false commit -qm "$1"; }
+expect_listed() {  # $1 the numbers listed, $2 how many skipped, $3 what
+  held_run
+  [[ $(listed) == "$1" ]] || { echo "release list, $3: listed $(listed), expected $1"; cat "$T/log"; exit 1; }
+  grep -q "census: skipped $2 rechecks for flagged statements" "$T/log" || { echo "release list, $3: not $2 skipped"; cat "$T/log"; exit 1; }
+}
+[[ $(listed) == "43 44 " ]] || { echo "unexpected rechecks without a release list: $(listed)"; exit 1; }
+mkdir -p "$T/fw/.github" "$T/fw/statements"; echo 'theorem flag' > "$T/fw/statements/Flag.lean"; fw_commit statement
+FS=$(git -C "$T/fw" rev-parse HEAD:statements/Flag.lean)
+printf 'o/r 41 %s proofs/Flag.lean %s\n' "$H14" "$FS" > "$T/fw/.github/merger-flag-release"
+expect_listed "43 44 " 2 "not committed"
+fw_commit release
+expect_listed "41 43 44 " 1 "released"
+grep -q "^41	$H14	" "$T/out/recheck.tsv" || { echo "the released head not listed"; cat "$T/out/recheck.tsv"; exit 1; }
+printf 'o/x 41 %s proofs/Flag.lean %s\n' "$H14" "$FS" > "$T/fw/.github/merger-flag-release"; fw_commit "another repository"
+expect_listed "43 44 " 2 "another repository"
+printf 'o/r 42 %s proofs/Flag.lean %s\n' "$H14" "$FS" > "$T/fw/.github/merger-flag-release"; fw_commit "another pull request"
+expect_listed "43 44 " 2 "another pull request at the released head"
+printf 'o/r 41 %s proofs/Flag.lean %s\no/r 42 %s proofs/Flag.lean %s\n' "$H14" "$FS" "$H15" "$FS" > "$T/fw/.github/merger-flag-release"; fw_commit twice
+expect_listed "43 44 " 2 "a statement listed twice"
+printf 'o/r 41 %s proofs/Flag.lean %s\n' "$H14" "$FS" > "$T/fw/.github/merger-flag-release"; echo 'theorem flag, restated' > "$T/fw/statements/Flag.lean"; fw_commit restated
+expect_listed "43 44 " 2 "the statement changed"
 echo "batch census: newest-first slices, retries, window splits, listing budgets, always-finish (bootstrap and all-fail) and exact-head recovery after a pagination failure passed."

@@ -51,58 +51,55 @@ lemma S {l r : List ℕ} (hl : l.Palindrome) (hr : r.Palindrome)
     | @cons_concat b r hr =>
       have hn : l.length = r.length := by simpa using hl0
       have ha := dl a (by simp)
-      have dl' : ∀ d ∈ l, d < 10 := fun d hd => dl d (by simp [hd])
-      have dr' : ∀ d ∈ r, d < 10 := fun d hd => dr d (by simp [hd])
+      simp only [List.forall_mem_cons, List.forall_mem_append] at dl dr
       rw [W, W, ← hn] at hV
       simp at hS hw
       by_cases hab : a = b
       · subst b
         have hg' : g = 10 * (Nat.ofDigits 10 l - Nat.ofDigits 10 r) := by omega
-        refine ih hr hn dl' dr' (h + 1) (s + a + a) (g / 10) (by omega) (by omega) (by omega) (by omega) ?_
+        refine ih hr hn dl.2.1 dr.2.1 (h + 1) (s + a + a) (g / 10) (by omega) (by omega) (by omega) (by omega) ?_
         rw [pow_succ, Nat.mul_assoc, show 10 * (g / 10) = g by omega]
         omega
-      · exact U ha hab (Nat.ofDigits_lt_base_pow_length (by decide) dl')
-          (hn ▸ Nat.ofDigits_lt_base_pow_length (by decide) dr')
+      · exact U ha hab (Nat.ofDigits_lt_base_pow_length (by decide) dl.2.1)
+          (hn ▸ Nat.ofDigits_lt_base_pow_length (by decide) dr.2.1)
           (Nat.sum_le_ofDigits l (by decide)) hs hV (by omega)
 
 lemma N (k : ℕ) : Nat.digits 10 (10 ^ k - 1) = List.replicate k 9 := by
   induction k with
   | zero => simp
   | succ k ih =>
-    have := Nat.one_le_pow k 10 (by decide)
+    have : 0 < 10 ^ k := by positivity
     rw [List.replicate_succ, ← ih, pow_succ, Nat.digits_def' (by decide) (by omega)]
     congr 2 <;> omega
 
 lemma C (x : ℕ) (hx : 1000 ≤ x) : qualifies x ↔ ∃ k, 3 ≤ k ∧ x = 10 ^ k + 1 := by
   constructor
   · rintro ⟨hp, hq⟩
-    have hL : 3 < (Nat.digits 10 x).length := (Nat.lt_digits_length_iff (by decide) x).2 hx
+    have hL := (Nat.lt_digits_length_iff (by decide : 1 < 10) x (k := 3)).2 hx
+    obtain ⟨a,t,ht⟩ := O hp (by omega)
+    have nz := Nat.getLast_digit_ne_zero 10 (m := x) (by omega)
+    simp [ht] at nz
+    have hs := Nat.digit_sum_le 10 x
     rcases (Nat.le_length_digits_le 10 _ x (Nat.sub_le _ (Nat.digits 10 x).sum)).lt_or_eq with hl | heq
-    · obtain ⟨a, t, ht⟩ := O hp (by omega)
+    · have := Nat.sum_le_ofDigits t (by decide : 1 ≤ 10)
       have ha : a < 10 := Nat.digits_lt_base (by decide) (by rw [ht]; simp)
-      have hs := Nat.digit_sum_le 10 x
-      have := Nat.sum_le_ofDigits t (by decide : 1 ≤ 10)
-      have hV : x = a + 10 * Nat.ofDigits 10 t + 10 * 10 ^ t.length * a := by
-        rw [← W, ← ht, Nat.ofDigits_digits]
+      have hV := W a t
+      rw [← ht, Nat.ofDigits_digits] at hV
       simp [ht] at hl hs hL
       have := (Nat.digits_length_le_iff (by decide) _).1 hl
       rw [pow_succ'] at this
       have : 0 < 10 ^ t.length := by positivity
       obtain rfl : a = 1 := by
-        have := Nat.getLast_digit_ne_zero 10 (m := x) (by omega)
-        simp [ht] at this
         by_contra
         have := Nat.mul_le_mul_left (10 * 10 ^ t.length) (show 2 ≤ a by omega)
         omega
       exact ⟨t.length + 1, by omega, by rw [pow_succ']; omega⟩
-    · have := Nat.digit_sum_le 10 x
-      have := Nat.getLast_digit_ne_zero 10 (m := x) (by omega)
-      have := List.le_sum_of_mem (List.getLast_mem (Nat.digits_ne_nil_iff_ne_zero (b := 10).2 (by omega : x ≠ 0)))
+    · have pos : 0 < (Nat.digits 10 x).sum := by simp [ht];omega
       exact (S hp hq heq.symm (fun _ => Nat.digits_lt_base (by decide))
         (fun _ => Nat.digits_lt_base (by decide)) 0 0 (Nat.digits 10 x).sum (by decide) (by omega)
-        (by omega) (by simp only [Nat.ofDigits_digits]; omega) (by simp)).elim
-  · rintro ⟨k, hk, rfl⟩
-    obtain ⟨j, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show k ≠ 0 by omega)
+        pos (by simp only [Nat.ofDigits_digits]; omega) (by simp)).elim
+  · rintro ⟨_|j, hk, rfl⟩
+    · omega
     have : Nat.digits 10 (10 ^ (j + 1) + 1) = 1 :: (List.replicate j 0 ++ [1]) := by
       simpa [add_comm] using (Nat.digits_append_zeroes_append_digits (b := 10) (k := j) (by decide) one_pos (n := 1)).symm
     simp [qualifies, this, N, -Nat.digits_of_two_le_of_pos, List.Palindrome.iff_reverse_eq]
@@ -110,10 +107,11 @@ lemma C (x : ℕ) (hx : 1000 ≤ x) : qualifies x ↔ ∃ k, 3 ≤ k ∧ x = 10 
 instance : DecidablePred qualifies := fun n => by unfold qualifies; infer_instance
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a229623.main := by
-  have hp : StrictMono (10 ^ · + 1 : ℕ → ℕ) := fun i j h => by
-    simp [Nat.pow_lt_pow_right (by decide : 1 < 10) h]
-  have hq (k) (hk : 3 ≤ k) : qualifies (10 ^ k + 1) :=
-    (C _ (by have : 10 ^ 3 ≤ 10 ^ k := Nat.pow_le_pow_right (by decide) hk; omega)).2 ⟨k, hk, rfl⟩
+  have hp : StrictMono (10 ^ · + 1 : ℕ → ℕ) :=
+    (pow_right_strictMono₀ (by decide : 1 < (10:ℕ))).add_const 1
+  have lower (k) (hk : 3 ≤ k) : 1000 ≤ 10 ^ k :=
+    Nat.pow_le_pow_right (by decide : 0 < 10) hk
+  have hq (k) (hk : 3 ≤ k) := (C _ (show 1000 ≤ 10^k+1 by have := lower k hk;omega)).2 ⟨k,hk,rfl⟩
   have hc (r : ℕ) : Nat.count qualifies (10 ^ (r + 3) + 1) = 20 + r := by
     induction r with
     | zero => set_option maxRecDepth 10000 in decide +kernel
@@ -123,11 +121,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a229623.main := by
       refine le_antisymm (Nat.count_monotone _ (hp (by omega : r + 3 < r + 1 + 3))) ?_
       by_contra! h
       obtain ⟨x, ⟨h1, h2⟩, hx⟩ := Nat.exists_of_count_lt_count h
-      have : 10 ^ 3 ≤ 10 ^ (r + 3) := Nat.pow_le_pow_right (by decide) (by omega)
+      have := lower (r+3) (by omega)
       obtain ⟨k, -, rfl⟩ := (C x (by omega)).1 hx
-      have := hp.lt_iff_lt.1 h2
-      have := hp.lt_iff_lt.1 (by omega : 10 ^ (r + 3) + 1 < 10 ^ k + 1)
-      omega
+      exact (hp.lt_iff_lt.mp h2).not_ge (hp.lt_iff_lt.mp h1)
   intro n hn
   rw [show n - 1 = 20 + (n - 21) by omega, show n - 18 = n - 21 + 3 by omega, ← hc]
   exact Nat.nth_count (hq _ (by omega))

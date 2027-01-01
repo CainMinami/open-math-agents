@@ -46,10 +46,8 @@ noncomputable def removeCopies {n w j : ℕ} (hw : binary w) (hj : w * j ≤ n) 
   toFun p := by
     let s := p.val.val.parts
     have hr : Multiset.replicate j w ≤ s := Multiset.le_count_iff_replicate_le.mp p.property
-    have hs : s - Multiset.replicate j w + Multiset.replicate j w = s :=
-      tsub_add_cancel_of_le hr
     have hp : (s - Multiset.replicate j w).sum + w * j = n := by
-      simpa [s, p.val.val.parts_sum, mul_comm] using congrArg Multiset.sum hs
+      simpa [s, p.val.val.parts_sum, mul_comm] using congrArg Multiset.sum (tsub_add_cancel_of_le hr)
     refine ⟨⟨s - Multiset.replicate j w, ?_, by omega⟩, ?_⟩
     · intro x hx
       exact p.val.val.parts_pos (Multiset.mem_of_le (tsub_le_self) hx)
@@ -87,12 +85,8 @@ lemma b_mono : Monotone b := by
   simpa [b] using h
 
 lemma b_pos (n : ℕ) : 0 < b n := by
-  apply Fintype.card_pos_iff.mpr
-  refine ⟨⟨⟨Multiset.replicate n 1, ?_, by simp⟩, ?_⟩⟩
-  · intro x hx
-    simp [Multiset.eq_of_mem_replicate hx]
-  · intro x hx
-    exact (Multiset.eq_of_mem_replicate hx) ▸ binary_one
+  apply lt_of_lt_of_le _ (b_mono (Nat.zero_le n))
+  exact Fintype.card_pos_iff.mpr ⟨⟨⟨0, by simp, by simp⟩, by simp⟩⟩
 
 lemma double_half_parts {n : ℕ} (p : BP n) (h : 1 ∉ p.val.parts) :
     (p.val.parts.map (· / 2)).map (2 * ·) = p.val.parts := by
@@ -162,16 +156,14 @@ lemma b_odd (n : ℕ) : b (2 * n + 1) = b (2 * n) := by
 
 lemma b_even_succ (n : ℕ) : b (2 * (n + 1)) = b (2 * n) + b (n + 1) := by
   let P (p : BP (2 * (n + 1))) := 1 ≤ p.val.parts.count 1
-  have hc := Fintype.card_subtype_compl P
+  have hc := Fintype.card_congr (Equiv.sumCompl P)
   have h₁ : Fintype.card {p // P p} = b (2 * n + 1) := by
     change Fintype.card {p : BP (2 * (n + 1)) // 1 ≤ p.val.parts.count 1} = b (2 * n + 1)
     have h := Fintype.card_congr (removeCopies binary_one (n := 2 * (n + 1)) (j := 1) (by omega))
     simpa [b, show 2 * (n + 1) - 1 * 1 = 2 * n + 1 by omega] using h
   have h₂ : Fintype.card {p // ¬ P p} = b (n + 1) := Fintype.card_congr (evenParts (n + 1))
-  rw [h₁, h₂, b_odd] at hc
-  change b (n + 1) = b (2 * (n + 1)) - b (2 * n) at hc
-  have hle : b (2 * n) ≤ b (2 * (n + 1)) := b_mono (by omega)
-  omega
+  rw [Fintype.card_sum, h₁, h₂, b_odd] at hc
+  exact hc.symm
 
 def partialSum (f : ℕ → ℕ) (n : ℕ) : ℕ := ∑ j ∈ range n, f j
 
@@ -215,10 +207,7 @@ lemma sample_add (f : ℕ → ℕ) (n w : ℕ) (hw : 0 < w) :
 
 lemma prefix_add (f : ℕ → ℕ) (n w : ℕ) :
     partialSum f (n + w) = partialSum f n + ∑ j ∈ range w, f (n + j) := by
-  induction w with
-  | zero => simp
-  | succ w ih =>
-    rw [← Nat.add_assoc, prefix_succ, ih, sum_range_succ, add_assoc]
+  exact sum_range_add _ _ _
 
 lemma sample_bounds {f : ℕ → ℕ} (hf : Monotone f) (w : ℕ) (hw : 0 < w) (n : ℕ) :
     sample f n w ≤ partialSum f n ∧ partialSum f n ≤ sample f n w + w * f n := by
@@ -272,11 +261,7 @@ lemma count_sum (n w : ℕ) (hw : binary w) :
       omega
     rw [h]
     simp
-  have heq :
-      (∑ p : BP n, ∑ j ∈ range (n / w), if j < p.val.parts.count w then 1 else 0) =
-        ∑ p : BP n, p.val.parts.count w :=
-    sum_congr rfl fun p _ ↦ hterm p
-  rw [← heq, sum_comm]
+  rw [← sum_congr (s₁ := univ) rfl (fun p _ => hterm p), sum_comm]
   apply sum_congr rfl
   intro j hj
   have hnj : w * (j + 1) ≤ n := by
@@ -367,13 +352,6 @@ lemma dyadic_upper {n : ℕ} (hn : 0 < n) :
   rw [show Nat.log 2 n + 2 = (Nat.log 2 n + 1) + 1 by rfl, add_mul, one_mul]
   omega
 
-lemma geom_two (d : ℕ) : (∑ i ∈ range d, (2 : ℕ) ^ i) + 1 = 2 ^ d := by
-  induction d with
-  | zero => simp
-  | succ d ih =>
-    rw [sum_range_succ, pow_succ]
-    omega
-
 lemma dyadic_trunc {n t : ℕ} (hn : 0 < n) (ht : t ≤ Nat.log 2 n) :
     2 ^ t * (Nat.log 2 n - t + 2) * partialSum a n ≤ (2 ^ t + 2) * (n * a n) := by
   let d := Nat.log 2 n - t + 1
@@ -389,21 +367,17 @@ lemma dyadic_trunc {n t : ℕ} (hn : 0 < n) (ht : t ≤ Nat.log 2 n) :
     sum_le_sum_of_subset (range_subset_range.mpr (by dsimp [d]; omega))
   have hpow : 2 ^ t * (∑ i ∈ range d, (2 : ℕ) ^ i) ≤ 2 * n := by
     calc
-      _ ≤ 2 ^ t * 2 ^ d := Nat.mul_le_mul_left _ (by have := geom_two d; omega)
+      _ ≤ 2 ^ t * 2 ^ d := Nat.mul_le_mul_left _ (by have := geom_sum_mul_add (1:ℕ) d; simp at this; omega)
       _ = 2 ^ (Nat.log 2 n + 1) := by rw [← pow_add]; congr 1; dsimp [d]; omega
       _ ≤ 2 * n := by rw [pow_succ']; exact Nat.mul_le_mul_left _ (Nat.pow_log_le_self 2 hn.ne')
   have hsmall : (d + 1) * partialSum a n ≤
       n * a n + (∑ i ∈ range d, (2 : ℕ) ^ i) * a n := by
     rw [add_mul, one_mul, weight_a hn]
     omega
-  calc
-    _ = 2 ^ t * ((d + 1) * partialSum a n) := by rw [mul_assoc]
-    _ ≤ 2 ^ t * (n * a n + (∑ i ∈ range d, (2 : ℕ) ^ i) * a n) :=
-      Nat.mul_le_mul_left _ hsmall
-    _ = 2 ^ t * (n * a n) + (2 ^ t * ∑ i ∈ range d, (2 : ℕ) ^ i) * a n := by ring
-    _ ≤ 2 ^ t * (n * a n) + (2 * n) * a n :=
-      Nat.add_le_add_left (Nat.mul_le_mul_right _ hpow) _
-    _ = _ := by ring
+  rw [mul_assoc, add_mul (2^t)]
+  refine (Nat.mul_le_mul_left (2^t) hsmall).trans ?_
+  rw [mul_add]
+  exact Nat.add_le_add_left (by simpa only [mul_assoc] using Nat.mul_le_mul_right (a n) hpow) _
 
 lemma tendsto_index : Tendsto (fun n : ℕ ↦ (Nat.log 2 n : ℝ)) atTop atTop := by
   apply tendsto_natCast_atTop_atTop.comp
@@ -416,76 +390,49 @@ lemma tendsto_index : Tendsto (fun n : ℕ ↦ (Nat.log 2 n : ℝ)) atTop atTop 
 noncomputable def normalized (n : ℕ) : ℝ :=
   (Nat.log 2 n + 2 : ℕ) * (partialSum a n : ℝ) / (n * (a n : ℝ))
 
+-- Every fixed truncation omits a proportion tending to zero.
+lemma fraction (t : ℕ) :
+    Tendsto (fun n : ℕ => 1 - (t:ℝ) / (Nat.log 2 n + 2 : ℕ)) atTop (𝓝 1) := by
+  have hj : Tendsto (fun n : ℕ => ((Nat.log 2 n + 2 : ℕ) : ℝ)) atTop atTop :=
+    tendsto_atTop_mono (fun n => by simp) tendsto_index
+  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub
+    ((tendsto_const_nhds (x := (t:ℝ))).div_atTop hj)
+
 lemma normalized_limit : Tendsto normalized atTop (𝓝 1) := by
   rw [tendsto_order]
   constructor
   · intro c hc
-    filter_upwards [eventually_ge_atTop (1 : ℕ)] with n hn
-    have hW : 0 < (n : ℝ) * a n := by
-      exact_mod_cast Nat.mul_pos (show 0 < n by omega) (a_pos n)
-    have hlow : (n : ℝ) * a n ≤ (Nat.log 2 n + 2 : ℕ) * (partialSum a n : ℝ) := by
-      exact_mod_cast dyadic_upper (show 0 < n by omega)
-    exact hc.trans_le ((le_div_iff₀ hW).mpr (by simpa using hlow))
+    filter_upwards [eventually_gt_atTop (0 : ℕ)] with n hn
+    have ha := a_pos n
+    apply hc.trans_le
+    apply (le_div_iff₀ (by positivity : 0 < (n:ℝ) * a n)).mpr
+    rw [one_mul]
+    exact_mod_cast dyadic_upper hn
   · intro c hc
-    obtain ⟨t, ht⟩ := exists_nat_gt (2 / (c - 1))
-    let P : ℝ := ↑((2 : ℕ) ^ t)
-    let K : ℝ := 1 + 2 / P
-    have hP : 0 < P := by
-      dsimp [P]
-      exact_mod_cast Nat.two_pow_pos t
-    have htP : (t : ℝ) ≤ P := by
-      dsimp [P]
-      exact_mod_cast (Nat.lt_two_pow_self (n := t)).le
-    have hK : K < c := by
-      have ht' : 2 / (c - 1) < P := ht.trans_le htP
-      have hp' := (div_lt_iff₀ (sub_pos.mpr hc)).mp ht'
-      have hpp := (div_lt_iff₀ hP).mpr (show (2 : ℝ) < (c - 1) * P by
-        simpa [mul_comm] using hp')
-      dsimp [K]
-      linarith
-    filter_upwards [tendsto_index.eventually_gt_atTop (c * t / (c - K)),
-      eventually_ge_atTop ((2 : ℕ) ^ t)] with n hn hn2
-    have hn0 : 0 < n := (Nat.two_pow_pos t).trans_le hn2
-    have hL : t ≤ Nat.log 2 n := (Nat.le_log_iff_pow_le (by decide) hn0.ne').mpr hn2
-    let J : ℝ := ↑(Nat.log 2 n + 2 : ℕ)
-    let D : ℝ := ↑(Nat.log 2 n - t + 2 : ℕ)
-    let S : ℝ := partialSum a n
-    let W : ℝ := (n : ℝ) * a n
-    have hW : 0 < W := by
-      dsimp [W]
-      exact_mod_cast Nat.mul_pos hn0 (a_pos n)
-    have hJ : 0 ≤ J := Nat.cast_nonneg _
-    have hD : 0 < D := by
-      dsimp [D]
-      exact_mod_cast (by omega : 0 < Nat.log 2 n - t + 2)
-    have hJD : J = D + t := by
-      dsimp [J, D]
-      exact_mod_cast (by omega : Nat.log 2 n + 2 = (Nat.log 2 n - t + 2) + t)
-    have htr : P * D * S ≤ (P + 2) * W := by
-      dsimp [P, D, S, W]
-      exact_mod_cast dyadic_trunc hn0 hL
-    have hPK : P * K = P + 2 := by
-      dsimp [K]
-      field_simp
-    have hDS : D * S ≤ K * W := by
-      apply (mul_le_mul_iff_of_pos_left hP).mp
-      simpa only [← mul_assoc, hPK] using htr
-    have hcut := (div_lt_iff₀ (sub_pos.mpr hK)).mp hn
-    have hLogPos : (0 : ℝ) < 2 * (c - K) := by positivity
-    have hcmp : J * K < D * c := by
-      have hJ' : J = (Nat.log 2 n : ℝ) + 2 := by simp [J]
-      have hshift : D = (Nat.log 2 n : ℝ) + 2 - t := by linarith only [hJD, hJ']
-      rw [hJ', hshift]
-      nlinarith only [hcut, hLogPos]
-    change J * S / W < c
-    apply (div_lt_iff₀ hW).mpr
-    apply (mul_lt_mul_iff_of_pos_left hD).mp
-    calc
-      D * (J * S) = J * (D * S) := by ring
-      _ ≤ J * (K * W) := mul_le_mul_of_nonneg_left hDS hJ
-      _ = (J * K) * W := by ring
-      _ < (D * c) * W := mul_lt_mul_of_pos_right hcmp hW
-      _ = D * (c * W) := by ring
+    have cut : Tendsto (fun t : ℕ => (1:ℝ) + 2 / 2^t) atTop (𝓝 1) := by
+      simpa using (tendsto_const_nhds (x := (1:ℝ))).add
+        ((tendsto_const_nhds (x := (2:ℝ))).div_atTop
+          (tendsto_pow_atTop_atTop_of_one_lt (by norm_num : (1:ℝ) < 2)))
+    obtain ⟨t, ht⟩ := (cut.eventually (gt_mem_nhds hc)).exists
+    have h := ((fraction t).mul_const c).eventually (lt_mem_nhds
+      (show (1:ℝ) + 2 / 2^t < 1*c by simpa using ht))
+    filter_upwards [h, eventually_ge_atTop ((2 : ℕ)^t)] with n hbound hn
+    have hn0 := (Nat.two_pow_pos t).trans_le hn
+    have ht' := (Nat.le_log_iff_pow_le (by decide) hn0.ne').mpr hn
+    have hp : 0 < 1 - (t:ℝ) / (Nat.log 2 n + 2 : ℕ) :=
+      sub_pos.mpr ((div_lt_one (by positivity)).mpr (by exact_mod_cast (by omega : t < Nat.log 2 n + 2)))
+    apply (mul_lt_mul_iff_of_pos_left hp).mp
+    refine lt_of_le_of_lt ?_ hbound
+    have htr := dyadic_trunc hn0 ht'
+    have ha := a_pos n
+    have hreal : (2:ℝ)^t * ((Nat.log 2 n:ℝ) - t + 2) * partialSum a n ≤
+        (2^t+2) * ((n:ℝ) * a n) := by
+      rw [← Nat.cast_sub ht']; exact_mod_cast htr
+    unfold normalized
+    rw [one_sub_div (by positivity), div_mul_div_comm, mul_left_comm, mul_div_mul_left _ _ (by positivity)]
+    push_cast
+    field_simp
+    linarith
 
 lemma log_bounds {n : ℕ} (hn : 0 < n) :
     (Nat.log 2 n : ℝ) * Real.log 2 ≤ Real.log n ∧
@@ -503,29 +450,16 @@ lemma log_bounds {n : ℕ} (hn : 0 < n) :
 
 lemma log_ratio_limit :
     Tendsto (fun n : ℕ ↦ Real.log n / (Nat.log 2 n + 2 : ℕ)) atTop (𝓝 (Real.log 2)) := by
-  rw [tendsto_order]
-  constructor
-  · intro c hc
-    filter_upwards [tendsto_index.eventually_gt_atTop (2 * c / (Real.log 2 - c)),
-      eventually_ge_atTop (1 : ℕ)] with n hL hn
-    have hj : (0 : ℝ) < (Nat.log 2 n + 2 : ℕ) := by positivity
-    have hl := (div_lt_iff₀ (sub_pos.mpr hc)).mp hL
-    have hlo := (log_bounds (show 0 < n by omega)).1
-    apply (lt_div_iff₀ hj).mpr
-    push_cast
-    nlinarith only [hl, hlo]
-  · intro c hc
-    filter_upwards [eventually_ge_atTop (1 : ℕ)] with n hn
-    have hj : (0 : ℝ) < (Nat.log 2 n + 2 : ℕ) := by positivity
-    have hhi := (log_bounds (show 0 < n by omega)).2
-    have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
-    apply (div_lt_iff₀ hj).mpr
-    calc
-      _ < (Nat.log 2 n + 1 : ℕ) * Real.log 2 := hhi
-      _ ≤ (Nat.log 2 n + 2 : ℕ) * Real.log 2 := by
-        exact mul_le_mul_of_nonneg_right (by exact_mod_cast Nat.le_succ (Nat.log 2 n + 1)) hlog.le
-      _ < c * (Nat.log 2 n + 2 : ℕ) := by
-        simpa only [mul_comm] using mul_lt_mul_of_pos_right hc hj
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
+    (show Tendsto _ _ (𝓝 (Real.log 2)) by simpa using (fraction 2).mul_const (Real.log 2))
+    tendsto_const_nhds ?_ ?_
+  all_goals
+    filter_upwards [eventually_gt_atTop (0:ℕ)] with n hn
+    obtain ⟨lo,hi⟩ := log_bounds hn
+    have hp := Real.log_pos (by norm_num : (1:ℝ) < 2)
+    push_cast at hi ⊢
+    field_simp
+    linarith
 
 end OMA.BinaryRatio
 

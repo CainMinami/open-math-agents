@@ -116,8 +116,27 @@ a, why, r = rctx()
 ok(a == "hold" and r is None and "own claim.json" in why, "decide: a valid reproduction is held too (print(42) with {result: 42} would pass)")
 a, why, _ = rctx(texts=dict(TR, **{f"{D}/run.py": "print(42)\n", f"{D}/claim.json": '{"result": 42}'}), artifact=dict(ART_R, output="42\n"))
 ok(a == "hold", "decide: the trivial print(42) reproduction is held, never merged")
+# the large class (.github/physics-large): certificate.json is accepted for a listed pull request only, which is always held
+CJ = {"repository": "example-owner/example-repo", "tag": "v1.0", "asset": "example.bin", "sha256": "ab" * 32, "size": 1000}
+TL = dict(T, **{f"{D}/certificate.json": json.dumps(CJ)})
+a, why, _ = ctx(texts=TL)
+ok(a == "hold" and "unexpected files for the certified contract: certificate.json" in why and "Large class" not in why,
+   "large: certificate.json is refused for a pull request that is not listed")
+a, why, r = ctx(texts=TL, large=True)
+ok(a == "hold" and r is None and "cannot be checked by machine" in why and "Large class (.github/physics-large" in why
+   and f"1000 bytes, SHA-256 {'ab' * 32}, from https://github.com/example-owner/example-repo/releases/download/v1.0/example.bin" in why,
+   "large: a listed pull request with a certificate is held, and the hold names the class and the data file")
+a, why, _ = ctx(large=True)
+ok(a == "hold" and "Large class" in why and "data file" not in why, "large: a listed pull request without a certificate is held, and the hold names the class")
+ok(ctx()[1] == ctx(large=True)[1].split(". Large class")[0], "large: the reason is otherwise the same")
+a, why, _ = ctx(texts=dict(TL, **{f"{D}/certificate.json": json.dumps(dict(CJ, repository="example.org/x"))}), large=True)
+ok(a == "hold" and "main's format check refuses it: certificate.json: repository" in why, "large: a certificate.json that names anything but a release asset is held")
+a, why, _ = rctx(texts=dict(TR, **{f"{D}/certificate.json": json.dumps(CJ)}), large=True)
+ok(a == "hold" and "own claim.json" in why and "Large class" in why, "large: a listed reproduction is held the same way")
 # --- from here: the merge machinery, kept for a contract a machine can establish one day (AUTOMATIC is empty)
 pm.AUTOMATIC = ("reproducible",)
+a, why, r = rctx(large=True)
+ok(a == "hold" and r is None and "a maintainer merges and records a large-class run" in why, "large: never merged automatically, whatever AUTOMATIC says")
 a, _, r = rctx()
 ok(a == "merge" and r["outcome"] == "reproduced" and r["by"] == ["alice"] and r["pr"] == 10 and r["key"] == pm.code_key("print(2)\n"),
    "decide: a reproducible contribution is merged and credited to its author, with its program key")
@@ -700,6 +719,39 @@ with tempfile.TemporaryDirectory() as root:
     ok(all(any(l.startswith(f"#{n} ") and ": hold:" in l for l in out) for n in (41, 42, 43)), "pinned: symlink, oversized and mismatched files are held")
     ok(not any(r[0] == "blob" for r in g.reads), "pinned: sizes and modes are checked before any download")
     ok(any("mode 120000" in l for l in out) and any("larger than" in l for l in out), "pinned: the reasons are given")
+
+    # (4b) the large class (.github/physics-large): up to MAX_FILE_LARGE bytes a file and a certificate.json, for the
+    # listed pull requests only; the same pull requests without the list are held as before
+    c45 = contribution(45, "erin", h(45), "print(2)\n", CLAIM_R, REPRO_OUT)
+    c45["tree"]["run.py"] = dict(c45["tree"]["run.py"], size=pm.MAX_FILE + 1)
+    c46 = contribution(46, "frank", h(46), "print(1 + 1)\n", CLAIM_R, REPRO_OUT)
+    c46["tree"]["run.py"] = dict(c46["tree"]["run.py"], size=pm.MAX_FILE_LARGE + 1)
+    c47 = contribution(47, "grace", h(47), "print(3 - 1)\n", CLAIM_R, REPRO_OUT)
+    cert47 = json.dumps({"repository": "example-owner/example-repo", "tag": "v1.0", "asset": "example.bin", "sha256": "cd" * 32, "size": 7})
+    c47["blobs"]["c" * 40] = cert47
+    c47["changed"].append({"filename": f"evidence/physics/{PID}/grace-1/certificate.json", "status": "added", "sha": "c" * 40})
+    c47["tree"]["certificate.json"] = {"path": "certificate.json", "mode": "100644", "type": "blob", "sha": "c" * 40, "size": len(cert47)}
+    ok(pm.MAX_FILE == 200_000 and pm.MAX_FILE_LARGE == pm.ev.MAX_FILE == 500_000, "large: 200 KB a file by default, 500 KB (the format check's own limit) in the large class")
+    g, out = fake([c45, c46, c47]), []
+    pm.run_pass(g, "dry", 10, root, out, problems=rload)
+    ok(sum("larger than 200000 bytes" in l for l in out) == 2 and any(l.startswith("#47 ") and "unexpected files" in l and "certificate.json" in l for l in out)
+       and not any("Large class" in l for l in out), "large: with nobody listed, a file over 200 KB and a certificate.json are held as before")
+    g, out = fake([c45, c46, c47]), []
+    pm.run_pass(g, "dry", 10, root, out, problems=rload, large={45, 46, 47})
+    ok(any(l.startswith("#45 ") and ": hold:" in l and "larger than" not in l and "Large class" in l for l in out),
+       "large: a listed pull request's file of more than 200 KB is read, and the pull request held for a maintainer")
+    ok(any(l.startswith("#46 ") and "larger than 500000 bytes" in l for l in out) and not any(r == ("blob", c46["changed"][0]["sha"]) for r in g.reads),
+       "large: more than 500 KB is held even when listed, before any download")
+    ok(any(l.startswith("#47 ") and ": hold:" in l and "Large class" in l and "7 bytes, SHA-256 " + "cd" * 32 in l for l in out),
+       "large: a listed pull request's certificate.json is read as data, and the hold names the data file")
+    g, out = fake([c45, c47]), []
+    pm.run_pass(g, "apply", 10, root, out, problems=rload, large={45, 47})
+    ok(merges(g) == [] and sorted(int(w[1].split("/")[-2]) for w in g.writes if w[1].endswith("/labels") and w[2] == {"labels": [pm.HOLD]}) == [45, 47],
+       "large: in apply mode too (reproducible is automatic in this test), a listed pull request is held, never merged")
+    g, out = fake([c45, c47]), []
+    pm.run_pass(g, "dry", 10, root, out, problems=rload, large={46})
+    ok(any(l.startswith("#45 ") and "larger than 200000 bytes" in l for l in out) and any(l.startswith("#47 ") and "unexpected files" in l for l in out),
+       "large: another pull request's listing gives nothing to these")
 
     # A missing entry contradicts the compare at the same head, even if GitHub reports no truncation.
     c44 = contribution(44, "dave", h(44), "print(2)\n", CLAIM_R, REPRO_OUT)

@@ -18,10 +18,12 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a000364.main) := by
   obtain ⟨p, _, hd, hper⟩ := h 27 (by decide)
   obtain ⟨m, hm⟩ : p ∣ 18 := hd
   -- Start the periodic function at index 1, as in Bala's conjecture.
-  have periodic : Function.Periodic (fun n : ℕ => secantNumber (n + 1) % 27) p := by
-    intro n
-    simpa [Int.ModEq, Nat.add_right_comm n p 1] using hper (n + 1) (by omega)
-  have e := periodic.nat_mul_eq m
-  change Int.ModEq 27 (secantNumber (m * p + 1)) (secantNumber 1) at e
+  have e : Int.ModEq 27 (secantNumber (m * p + 1)) (secantNumber 1) := by
+    clear hm
+    induction m with
+    | zero => simp
+    | succ m ih =>
+      rw [Nat.succ_mul, Nat.add_right_comm (m * p) p 1]
+      exact (hper (m * p + 1) (by omega)).trans ih
   rw [mul_comm m p, ← hm] at e
   exact distinctResidues e

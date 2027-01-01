@@ -1,7 +1,8 @@
 import OMAStatements.S_oeis_a024812
 import Mathlib.Analysis.Real.Pi.Bounds
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
-import Mathlib.Tactic
+import Mathlib.Tactic.GCongr
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
 
 /-!
 Michal Buran recorded the counterexample to Colin Barker's recurrence in OEIS A024812.
@@ -14,14 +15,6 @@ open OMA.S_oeis_a024812
 
 private noncomputable def cotVal (m : ℕ) : ℝ :=
   Real.cos (Real.pi / (2 * (m : ℝ))) / Real.sin (Real.pi / (2 * (m : ℝ)))
-
-private lemma cot_anti {x y : ℝ} (hx0 : 0 < x) (hxy : x < y) (hy : y ≤ Real.pi / 2) :
-    Real.cos y / Real.sin y < Real.cos x / Real.sin x := by
-  have hsx : 0 < Real.sin x := Real.sin_pos_of_pos_of_lt_pi hx0 (by linarith [Real.pi_pos])
-  have hsy : 0 < Real.sin y := Real.sin_pos_of_pos_of_lt_pi (by linarith) (by linarith [Real.pi_pos])
-  rw [div_lt_div_iff₀ hsy hsx]
-  have hpos : 0 < Real.sin (y - x) := Real.sin_pos_of_pos_of_lt_pi (by linarith) (by linarith [Real.pi_pos])
-  linarith [Real.sin_sub y x]
 
 private def tab : List ℕ :=
   [0, 0, 1, 1, 2, 3, 3, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 12, 12, 13, 13, 14, 15, 15,
@@ -99,50 +92,54 @@ private lemma floor_cotVal_eq {m : ℕ} (hm1 : 1 ≤ m) (hm55 : m ≤ 55) :
     (lower.trans lowCos)), (div_lt_iff₀ hs).mpr (highCos.trans_lt (upper.trans_le
     (mul_le_mul_of_nonneg_left lowSin (by positivity))))⟩
 
-private lemma floor_cotVal_ge_35 {m : ℕ} (hm : 55 ≤ m) : 35 ≤ ⌊cotVal m⌋ := by
-  have h55 : ⌊cotVal 55⌋ = 35 := by simpa [tab] using floor_cotVal_eq (by decide) (by decide : 55 ≤ 55)
-  rcases eq_or_lt_of_le hm with rfl | hlt
-  · omega
-  · have hmR : (55 : ℝ) < m := by exact_mod_cast hlt
-    have hmono : cotVal 55 < cotVal m := cot_anti (by positivity)
-      (div_lt_div_of_pos_left Real.pi_pos (by positivity) (by push_cast; linarith))
-      (div_le_div_of_nonneg_left Real.pi_pos.le (by positivity) (by norm_num))
-    have := Int.floor_mono hmono.le; omega
+-- From m = 56 on, a single quadratic bound suffices.
+private lemma tail {m : ℕ} (hm : 56 ≤ m) : 35 ≤ ⌊cotVal m⌋ := by
+  let x := Real.pi / (2 * (m : ℝ))
+  have hm' : (56 : ℝ) ≤ m := by exact_mod_cast hm
+  have hx : 0 < x := by unfold x; positivity
+  have hu : x ≤ 9/320 := by
+    unfold x
+    rw [div_le_iff₀ (by positivity : (0 : ℝ) < 2*m)]
+    linarith [Real.pi_lt_d4]
+  have hs := Real.sin_pos_of_pos_of_lt_pi hx (by linarith [Real.pi_gt_three])
+  apply Int.le_floor.mpr
+  change ((35 : ℤ) : ℝ) ≤ Real.cos x / Real.sin x
+  rw [le_div_iff₀ hs]
+  push_cast
+  nlinarith [Real.sin_le hx.le,Real.one_sub_sq_div_two_le_cos (x := x)]
 
-private def preim (n : ℕ) : Finset ℕ := (Finset.Icc 1 54).filter (fun m => tab.getD m 0 = n)
+private def preim (n : ℕ) : Finset ℕ := (Finset.Icc 1 55).filter fun m => tab.getD m 0 = n
 
-private lemma hasUnique_iff {n : ℕ} (hn : n ≤ 34) :
-    HasUniqueCotPreimage n ↔ 1 ≤ n ∧ (preim n).card = 1 := by
-  have hmem : ∀ m, m ∈ preim n ↔ 1 ≤ m ∧ ⌊cotVal m⌋ = (n : ℤ) := fun m => by
-    simp only [preim, Finset.mem_filter, Finset.mem_Icc]
-    constructor
-    · rintro ⟨⟨h1, h54⟩, htab⟩; exact ⟨h1, by rw [floor_cotVal_eq h1 (by omega), htab]⟩
-    · rintro ⟨h1, hfl⟩
-      have hm54 : m ≤ 54 := by by_contra h; linarith [floor_cotVal_ge_35 (show 55 ≤ m by omega)]
-      have := floor_cotVal_eq h1 (by omega); exact ⟨⟨h1, hm54⟩, by omega⟩
-  simp only [HasUniqueCotPreimage, Finset.card_eq_one, Finset.ext_iff, Finset.mem_singleton, hmem]
-  exact and_congr_right fun _ => exists_congr fun m =>
-    ⟨fun ⟨hm, hu⟩ k => ⟨fun hk => hu k hk, fun hk => hk ▸ hm⟩,
-     fun h => ⟨(h m).mpr rfl, fun k hk => (h k).mp hk⟩⟩
+private abbrev hit (n : ℕ) := 1 ≤ n ∧ (preim n).card = 1
 
-private lemma a024812_eq {k val : ℕ} (hv : val ≤ 34)
-    (hu : 1 ≤ val ∧ (preim val).card = 1)
-    (hc : ((Finset.range val).filter fun j => 1 ≤ j ∧ (preim j).card = 1).card = k - 1) :
-    a024812 k = val := by
+private lemma hits {n : ℕ} (hn : n ≤ 34) : HasUniqueCotPreimage n ↔ hit n := by
+  have hm (m : ℕ) : m ∈ preim n ↔ 1 ≤ m ∧ ⌊cotVal m⌋ = (n : ℤ) := by
+    simp only [preim,Finset.mem_filter,Finset.mem_Icc]
+    by_cases h : 1 ≤ m ∧ m ≤ 55
+    · rw [floor_cotVal_eq h.1 h.2]
+      omega
+    · by_cases h' : 1 ≤ m
+      · have := tail (m := m) (by omega)
+        omega
+      · omega
+  simp only [hit,Finset.card_eq_one_iff_existsUnique,hm,HasUniqueCotPreimage,cotVal]
+
+private lemma term (k v : ℕ) (h : v ≤ 34 ∧ hit v ∧ ((Finset.range v).filter hit).card = k-1) :
+    a024812 k = v := by
   classical
-  have hcnt : Nat.count HasUniqueCotPreimage val = k - 1 := by
-    rw [Nat.count_eq_card_filter_range, ← hc]
-    congr 1; ext j; simp only [Finset.mem_filter, Finset.mem_range]
-    exact and_congr_right fun hj => hasUnique_iff (by omega)
-  rw [a024812, ← hcnt]
-  exact Nat.nth_count ((hasUnique_iff hv).mpr hu)
+  have hc : Nat.count HasUniqueCotPreimage v = k-1 := by
+    rw [Nat.count_eq_card_filter_range,← h.2.2]
+    congr 1
+    ext j
+    simp only [Finset.mem_filter,Finset.mem_range]
+    exact and_congr_right fun hj => hits (by omega)
+  rw [a024812,← hc]
+  exact Nat.nth_count ((hits h.1).mpr h.2.1)
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a024812.main) := by
   intro h
-  have h15 := h 15 (by decide)
-  norm_num at h15
-  rw [a024812_eq (val := 34) (by decide) (by decide) (by decide),
-      a024812_eq (val := 25) (by decide) (by decide) (by decide),
-      a024812_eq (val := 32) (by decide) (by decide) (by decide),
-      a024812_eq (val := 28) (by decide) (by decide) (by decide)] at h15
+  have e := h 15 (by decide)
+  norm_num at e
+  rw [term 15 34 (by decide),term 11 25 (by decide),
+      term 14 32 (by decide),term 12 28 (by decide)] at e
   omega

@@ -25,7 +25,7 @@ lemma key (t : ℤ) : ∀ n : ℕ, t ^ 2 ∣ (Chebyshev.C ℤ n).eval (t + 1) - 
   | n + 1 => by
     obtain ⟨⟨a, ha⟩, b, hb⟩ := key t n
     refine ⟨⟨b, by exact_mod_cast hb⟩, (1 + t) * b - a + (n + 1) * s (n + 1), ?_⟩
-    rw [show ((n + 1 : ℕ) : ℤ) + 1 = n + 2 by push_cast; ring, Chebyshev.C_add_two]
+    rw [Chebyshev.C_add_one]
     simp [c, s]
     linear_combination (1 + t) * hb - ha + t * cs n
 
@@ -39,7 +39,7 @@ end OMA.S_oeis_a343260
 open OMA.S_oeis_a343260 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a343260.main := by
   intro p r hp h5 hr
-  have H := fun q (hq : q.Prime) (h : q ∣ p ^ r) => (Nat.prime_dvd_prime_iff_eq hq hp).1 (hq.dvd_of_dvd_pow h)
+  have H := fun q (hq : q.Prime) (h : q ∣ p ^ r) => Nat.prime_eq_prime_of_dvd_pow hq hp h
   have := H 2 Nat.prime_two
   have := H 3 Nat.prime_three
   have hc : c (p ^ r) = 1 := by

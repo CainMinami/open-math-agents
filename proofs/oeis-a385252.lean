@@ -123,11 +123,8 @@ lemma weight_below (n : ℕ) :
     exact_mod_cast succ_mul_catalan_eq_centralBinom (n+1)
   rw [← hc] at hz
   have hch : (m.choose n : ℤ) = ((n : ℤ)+1) * (catalan (n+1) : ℤ) := by
-    have hh : ((m.choose n : ℤ) - ((n : ℤ)+1) * (catalan (n+1) : ℤ)) *
-        ((n : ℤ)+2) = 0 := by linear_combination -hz
-    rcases mul_eq_zero.mp hh with h | h
-    · linarith
-    · omega
+    apply mul_right_cancel₀ (by omega : (n : ℤ)+2 ≠ 0)
+    linear_combination -hz
   rw [weight_formula, hs, hch, show n + 2 = (n+1)+1 by omega, pow_succ (2 : ℤ) (n+1)]
   unfold b
   ring
@@ -138,12 +135,9 @@ lemma b_step (n : ℕ) :
   rw [← succ_mul_catalan_eq_centralBinom, ← succ_mul_catalan_eq_centralBinom] at hn
   have hz : ((n : ℤ)+1) * (((n : ℤ)+2) * (catalan (n+1) : ℤ)) =
       2 * (2 * (n : ℤ)+1) * (((n : ℤ)+1) * (catalan n : ℤ)) := by exact_mod_cast hn
-  have hf : (((n : ℤ)+2) * (catalan (n+1) : ℤ) -
-      2 * (2 * (n : ℤ)+1) * (catalan n : ℤ)) * ((n : ℤ)+1) = 0 := by
-    linear_combination hz
-  have hcat := (mul_eq_zero.mp hf).resolve_right (by omega)
+  apply mul_right_cancel₀ (by omega : (n : ℤ)+1 ≠ 0)
   simp only [b, pow_succ]
-  linear_combination (2 * (2 : ℤ)^n) * hcat
+  linear_combination (2 * (2 : ℤ)^n) * hz
 
 lemma a_step (t : ℕ) (ht : 0 < t) :
     a (t + 1) = 9 * a t + 5 * 4 ^ t + (2 * (t : ℤ) + 4) * b t := by
@@ -158,50 +152,27 @@ lemma a_step (t : ℕ) (ht : 0 < t) :
   change a (n+1+1) = 9*a (n+1) + 5*4^(n+1) + (2*((n:ℤ)+1)+4)*b (n+1)
   linear_combination hh
 
-/-- A polynomial identity eliminating the two auxiliary sequences from five adjacent steps. -/
-lemma eliminate {t a₀ a₁ a₂ a₃ a₄ a₅ b₀ b₁ b₂ b₃ b₄ g : ℤ}
-    (s₀ : a₁ = 9*a₀ + 5*g + (2*t+4)*b₀)
-    (s₁ : a₂ = 9*a₁ + 5*(4*g) + (2*(t+1)+4)*b₁)
-    (s₂ : a₃ = 9*a₂ + 5*(16*g) + (2*(t+2)+4)*b₂)
-    (s₃ : a₄ = 9*a₃ + 5*(64*g) + (2*(t+3)+4)*b₃)
-    (s₄ : a₅ = 9*a₄ + 5*(256*g) + (2*(t+4)+4)*b₄)
-    (c₀ : (t+2)*b₁ = 4*(2*t+1)*b₀)
-    (c₁ : (t+3)*b₂ = 4*(2*(t+1)+1)*b₁)
-    (c₂ : (t+4)*b₃ = 4*(2*(t+2)+1)*b₂)
-    (c₃ : (t+5)*b₄ = 4*(2*(t+3)+1)*b₃) :
-    (t+5)*a₅ + (36-37*(t+5))*a₄ + 4*(131*(t+5)-245)*a₃ +
-      16*(605-221*(t+5))*a₂ + 192*(59*(t+5)-213)*a₁ +
-      6912*(9-2*(t+5))*a₀ = 0 := by
-  linear_combination (1536*t+768)*s₀ - (1088*t+1664)*s₁ + (272*t+704)*s₂ -
-    (28*t+104)*s₃ + (t+5)*s₄ - (384*t+768)*c₀ + (224*t+704)*c₁ -
-    (40*t+176)*c₂ + (2*t+12)*c₃
-
+/-- Eliminate both auxiliary sequences directly from five adjacent steps. -/
 theorem solution : ∀ n : ℕ, 6 ≤ n → residual n = 0 := by
   intro n hn
   obtain ⟨t, ht, rfl⟩ : ∃ t, 0 < t ∧ n = t + 5 := ⟨n-5, by omega, by omega⟩
+  have s₀ := a_step t ht
+  have s₁ := a_step (t+1) (by omega)
+  have s₂ := a_step (t+2) (by omega)
+  have s₃ := a_step (t+3) (by omega)
+  have s₄ := a_step (t+4) (by omega)
+  have c₀ := b_step t
+  have c₁ := b_step (t+1)
+  have c₂ := b_step (t+2)
+  have c₃ := b_step (t+3)
   unfold residual
-  simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_ofNat]
   rw [show t+5-1 = t+4 by omega, show t+5-2 = t+3 by omega,
     show t+5-3 = t+2 by omega, show t+5-4 = t+1 by omega]
-  apply eliminate (t := (t : ℤ)) (g := (4 : ℤ) ^ t)
-    (b₀ := b t) (b₁ := b (t+1)) (b₂ := b (t+2)) (b₃ := b (t+3)) (b₄ := b (t+4))
-  · exact a_step t ht
-  · convert a_step (t+1) (by omega) using 1
-    push_cast
-    ring_nf
-  · convert a_step (t+2) (by omega) using 1
-    push_cast
-    ring_nf
-  · convert a_step (t+3) (by omega) using 1
-    push_cast
-    ring_nf
-  · convert a_step (t+4) (by omega) using 1
-    push_cast
-    ring_nf
-  · exact b_step t
-  · convert b_step (t+1) using 1 <;> push_cast <;> ring_nf
-  · convert b_step (t+2) using 1 <;> push_cast <;> ring_nf
-  · convert b_step (t+3) using 1 <;> push_cast <;> ring_nf
+  simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat,
+    Nat.add_assoc, Nat.reduceAdd, pow_add] at s₁ s₂ s₃ s₄ c₁ c₂ c₃ ⊢
+  linear_combination (1536*(t:ℤ)+768)*s₀ - (1088*(t:ℤ)+1664)*s₁ + (272*(t:ℤ)+704)*s₂ -
+    (28*(t:ℤ)+104)*s₃ + ((t:ℤ)+5)*s₄ - (384*(t:ℤ)+768)*c₀ + (224*(t:ℤ)+704)*c₁ -
+    (40*(t:ℤ)+176)*c₂ + (2*(t:ℤ)+12)*c₃
 
 end OMA.S_oeis_a385252
 

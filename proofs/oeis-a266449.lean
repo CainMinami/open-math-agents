@@ -125,51 +125,20 @@ theorem recurrence (n : ℕ) (hn : 7 < n) : (a n : ℤ) = 2 * a (n - 2) - a (n -
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
   rw [show m + 4 - 2 = m + 2 by omega, show m + 4 - 4 = m by omega, closed (m + 4) (by omega),
     closed (m + 2) (by omega), closed m (by omega)]
-  rcases Nat.even_or_odd m with h | h
-  · rw [(show Even (m + 4) from h.add (by decide)).neg_one_pow,
-      (show Even (m + 2) from h.add (by decide)).neg_one_pow, h.neg_one_pow]
-    push_cast; ring
-  · rw [(show Odd (m + 4) from h.add_even (by decide)).neg_one_pow,
-      (show Odd (m + 2) from h.add_even (by decide)).neg_one_pow, h.neg_one_pow]
-    push_cast; ring
+  push_cast
+  ring
 
 /-- Barker's generating function, as an identity of formal power series. -/
 theorem gf : PowerSeries.mk (fun n => (a n : ℤ)) * ((1 - X) ^ 2 * (1 + X) ^ 2) =
     X * (1 + X - X ^ 2) * (2 + X + X ^ 2 - X ^ 3 + X ^ 4) := by
-  have hD : ((1 - X) ^ 2 * (1 + X) ^ 2 : ℤ⟦X⟧) = 1 - (X ^ 2 + X ^ 2) + X ^ 4 := by ring
-  have hN : (X * (1 + X - X ^ 2) * (2 + X + X ^ 2 - X ^ 3 + X ^ 4) : ℤ⟦X⟧) =
-      (X ^ 1 + X ^ 1) + (X ^ 2 + X ^ 2 + X ^ 2) - X ^ 4 - X ^ 5 + (X ^ 6 + X ^ 6) - X ^ 7 := by
-    ring
-  rw [hD, hN]
-  ext n
-  simp only [mul_sub, mul_add, mul_one, map_sub, map_add, coeff_mul_X_pow', coeff_mk,
-    coeff_X_pow]
-  obtain ⟨h0, h1, h2, h3⟩ := small
-  rcases Nat.lt_or_ge n 8 with hn | hn
-  · have h4 : (a 4 : ℤ) = 5 := by rw [closed 4 (by norm_num)]; norm_num
-    have h5 : (a 5 : ℤ) = 5 := by rw [closed 5 (by norm_num)]; norm_num
-    have h6 : (a 6 : ℤ) = 9 := by rw [closed 6 (by norm_num)]; norm_num
-    have h7 : (a 7 : ℤ) = 5 := by rw [closed 7 (by norm_num)]; norm_num
-    interval_cases n <;> simp [h0, h1, h2, h3, h4, h5, h6, h7]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
-    have := recurrence (m + 8) (by omega)
-    simp only [show m + 8 - 2 = m + 6 by omega, show m + 8 - 4 = m + 4 by omega] at this
-    rw [if_pos (show 2 ≤ m + 8 by omega), if_pos (show 4 ≤ m + 8 by omega),
-      show m + 8 - 2 = m + 6 by omega, show m + 8 - 4 = m + 4 by omega]
-    rw [if_neg (show ¬ (m + 8 = 1) by omega), if_neg (show ¬ (m + 8 = 2) by omega),
-      if_neg (show ¬ (m + 8 = 4) by omega), if_neg (show ¬ (m + 8 = 5) by omega),
-      if_neg (show ¬ (m + 8 = 6) by omega), if_neg (show ¬ (m + 8 = 7) by omega)]
-    linarith
-
-/-- Barker's three conjectures. -/
-theorem conjecture :
-    (∀ n : ℕ, 3 < n → (a n : ℤ) = (-1) ^ n * (n - 4) + n + 1) ∧
-    (∀ n : ℕ, 7 < n → (a n : ℤ) = 2 * a (n - 2) - a (n - 4)) ∧
-    PowerSeries.mk (fun n => (a n : ℤ)) * ((1 - X) ^ 2 * (1 + X) ^ 2) =
-      X * (1 + X - X ^ 2) * (2 + X + X ^ 2 - X ^ 3 + X ^ 4) :=
-  ⟨closed, recurrence, gf⟩
+  obtain ⟨h0,h1,h2,h3⟩ := small
+  ring_nf
+  ext (_|_|_|_|_|_|_|_|k) <;>
+    simp (disch := omega) [-eq_intCast,←map_ofNat C,coeff_X,coeff_X_pow,coeff_mul_X_pow',
+      h0,h1,h2,h3,closed,Nat.add_assoc] <;> norm_num <;> ring
 
 end OMA.S_oeis_a266449
 
+open OMA.S_oeis_a266449 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a266449.main :=
-  OMA.S_oeis_a266449.conjecture
+  ⟨closed, recurrence, gf⟩

@@ -76,10 +76,8 @@ lemma W_sq (n : ℕ) : (W n : ℝ) ^ 2 * (2 * (n + 1)) ≤ 3 * 9 ^ n := by
     refine Finset.sum_le_sum fun s _ => ?_
     refine mul_le_mul_of_nonneg_left ?_ (by positivity)
     rw [div_le_iff₀ (by positivity)]
-    have := w_bound s
-    have h4 : ((w s : ℝ)) ^ 2 * (s + 1) ≤ 4 ^ s := by exact_mod_cast this
-    calc ((w s : ℝ)) ^ 2 * (s + 1) ≤ 4 ^ s := h4
-      _ = 2 ^ s * 2 ^ s := by rw [← mul_pow]; norm_num
+    rw [← mul_pow, show (2:ℝ)*2=4 by norm_num]
+    exact_mod_cast w_bound s
   have hf : (∑ s ∈ range (n + 1), (n.choose s : ℝ) * 2 ^ s / (s + 1)) * (2 * (n + 1))
       ≤ 3 ^ (n + 1) := by
     rw [← sum_choose_two_pow (n + 1), Finset.sum_range_succ' _ (n + 1), Finset.sum_mul]
@@ -94,32 +92,20 @@ lemma W_sq (n : ℕ) : (W n : ℝ) ^ 2 * (2 * (n + 1)) ≤ 3 * 9 ^ n := by
       linear_combination (2 : ℝ) ^ s * 2 * e'
     rw [Finset.sum_congr rfl this]
     simp
-  have hW : (W n : ℝ) = ∑ s ∈ range (n + 1), (n.choose s : ℝ) * w s := by
-    unfold W; push_cast; rfl
-  rw [hW]
-  have hf0 : 0 ≤ ∑ s ∈ range (n + 1), (n.choose s : ℝ) * 2 ^ s / (s + 1) :=
-    Finset.sum_nonneg fun s _ => by positivity
-  calc (∑ s ∈ range (n + 1), (n.choose s : ℝ) * w s) ^ 2 * (2 * (n + 1))
-      ≤ ((∑ s ∈ range (n + 1), (n.choose s : ℝ) * 2 ^ s / (s + 1)) * 3 ^ n) * (2 * (n + 1)) := by
-        refine mul_le_mul_of_nonneg_right (hcs.trans ?_) (by positivity)
-        exact mul_le_mul_of_nonneg_left hg hf0
-    _ = ((∑ s ∈ range (n + 1), (n.choose s : ℝ) * 2 ^ s / (s + 1)) * (2 * (n + 1))) * 3 ^ n := by
-        ring
-    _ ≤ 3 ^ (n + 1) * 3 ^ n := mul_le_mul_of_nonneg_right hf (by positivity)
-    _ = 3 * 9 ^ n := by
-        rw [show (9 : ℝ) = 3 * 3 by norm_num, mul_pow]; ring
+  unfold W
+  push_cast
+  grw [hcs, hg]
+  rw [mul_right_comm]
+  grw [hf]
+  rw [show (9 : ℝ) = 3*3 by norm_num, mul_pow]
+  exact le_of_eq (by ring)
 
 lemma W_tendsto : Filter.Tendsto (fun n : ℕ => (W n : ℝ) / 3 ^ n) Filter.atTop (nhds 0) := by
-  have h1 : Filter.Tendsto (fun n : ℕ => Real.sqrt (3 / (2 * ((n : ℝ) + 1)))) Filter.atTop
-      (nhds 0) := by
-    have h0 : Filter.Tendsto (fun n : ℕ => 3 / (2 * ((n : ℝ) + 1))) Filter.atTop (nhds 0) := by
-      have := (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).const_mul (3 / 2 : ℝ)
-      simp only [mul_zero] at this
-      refine this.congr fun n => ?_
-      field_simp
-    have := (Real.continuous_sqrt.tendsto 0).comp h0
-    rw [Real.sqrt_zero] at this
-    exact this
+  have h : Filter.Tendsto (fun n : ℕ => 3 / (2 * ((n : ℝ) + 1))) Filter.atTop (nhds 0) :=
+    tendsto_const_nhds.div_atTop (Filter.tendsto_atTop_mono (f := fun n : ℕ => (n : ℝ))
+      (fun n => by linarith [Nat.cast_nonneg (α:=ℝ) n]) tendsto_natCast_atTop_atTop)
+  have h1 := h.sqrt
+  rw [Real.sqrt_zero] at h1
   refine squeeze_zero (fun n => by positivity) (fun n => ?_) h1
   apply Real.le_sqrt_of_sq_le
   have := W_sq n
@@ -343,39 +329,18 @@ lemma card_E (n : ℕ) (i j : Fin 3) (hij : i ≠ j) : (E n i j).card ≤ W n :=
 lemma cover (n : ℕ) : (univ : Finset (Fin n → Fin 3)) ⊆
     D n ∪ Z n 0 ∪ Z n 1 ∪ Z n 2 ∪ E n 0 1 ∪ E n 0 2 ∪ E n 1 2 := by
   intro f _
-  by_cases hf : f ∈ D n
-  · simp [hf]
-  · have hf' : ¬ ((∀ i, (fib f i).Nonempty) ∧
-        ∀ i j, i ≠ j → (fib f i).card ≠ (fib f j).card) := fun h => hf (mem_filter.2 ⟨mem_univ _, h⟩)
-    rw [not_and_or] at hf'
-    simp only [mem_union, Z, E, mem_filter, mem_univ, true_and]
-    rcases hf' with h | h
-    · push Not at h
-      obtain ⟨i, hi⟩ := h
-      fin_cases i <;> simp_all
-    · push Not at h
-      obtain ⟨i, j, hij, hc⟩ := h
-      have hc' := hc.symm
-      fin_cases i <;> fin_cases j <;> simp_all
+  simp only [mem_union, Z, E, D, mem_filter, mem_univ, true_and, Fin.forall_fin_succ]
+  simp +decide [Finset.nonempty_iff_ne_empty, ne_eq]
+  grind
 
 lemma lower (n : ℕ) : 3 ^ n ≤ (G n).card * 6 + 3 * 2 ^ n + 3 * W n := by
   have h := card_le_card (cover n)
   have h1 : (univ : Finset (Fin n → Fin 3)).card = 3 ^ n := by simp
   rw [h1] at h
-  have hu := fun (s t : Finset (Fin n → Fin 3)) => card_union_le s t
-  have := lower1 n
-  have := card_Z n 0
-  have := card_Z n 1
-  have := card_Z n 2
-  have := card_E n 0 1 (by decide)
-  have := card_E n 0 2 (by decide)
-  have := card_E n 1 2 (by decide)
-  have := hu (D n ∪ Z n 0 ∪ Z n 1 ∪ Z n 2 ∪ E n 0 1 ∪ E n 0 2) (E n 1 2)
-  have := hu (D n ∪ Z n 0 ∪ Z n 1 ∪ Z n 2 ∪ E n 0 1) (E n 0 2)
-  have := hu (D n ∪ Z n 0 ∪ Z n 1 ∪ Z n 2) (E n 0 1)
-  have := hu (D n ∪ Z n 0 ∪ Z n 1) (Z n 2)
-  have := hu (D n ∪ Z n 0) (Z n 1)
-  have := hu (D n) (Z n 0)
+  refine h.trans ?_
+  grw [card_union_le, card_union_le, card_union_le, card_union_le, card_union_le, card_union_le,
+    lower1, card_Z, card_Z, card_Z, card_E n 0 1 (by decide), card_E n 0 2 (by decide),
+    card_E n 1 2 (by decide)]
   omega
 
 lemma final : Filter.Tendsto (fun n : ℕ => ((G n).card : ℝ) / ((3 : ℝ) ^ n / 6)) Filter.atTop
@@ -388,22 +353,14 @@ lemma final : Filter.Tendsto (fun n : ℕ => ((G n).card : ℝ) / ((3 : ℝ) ^ n
     simpa using this
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le hlow tendsto_const_nhds (fun n => ?_)
     (fun n => ?_)
-  · have h := lower n
-    have h' : (3 : ℝ) ^ n ≤ (G n).card * 6 + 3 * 2 ^ n + 3 * W n := by exact_mod_cast h
-    have h3 : (0 : ℝ) < 3 ^ n := by positivity
-    show 1 - 3 * (2 / 3 : ℝ) ^ n - 3 * ((W n : ℝ) / 3 ^ n) ≤ ((G n).card : ℝ) / ((3 : ℝ) ^ n / 6)
-    rw [div_pow, div_div_eq_mul_div, le_div_iff₀ h3]
-    have e : (1 - 3 * ((2 : ℝ) ^ n / 3 ^ n) - 3 * ((W n : ℝ) / 3 ^ n)) * 3 ^ n
-        = 3 ^ n - 3 * 2 ^ n - 3 * W n := by
-      field_simp
-    rw [e]
+  · have h : (3 : ℝ)^n ≤ (G n).card * 6 + 3 * 2^n + 3 * W n := by exact_mod_cast lower n
+    dsimp
+    rw [div_pow]
+    field_simp
     linarith
-  · have h := upper n
-    have h' : ((G n).card : ℝ) * 6 ≤ 3 ^ n := by exact_mod_cast h
-    have h3 : (0 : ℝ) < 3 ^ n := by positivity
-    show ((G n).card : ℝ) / ((3 : ℝ) ^ n / 6) ≤ 1
-    rw [div_div_eq_mul_div, div_le_one h3]
-    exact h'
+  · dsimp
+    rw [div_div_eq_mul_div, div_le_one (by positivity)]
+    exact_mod_cast upper n
 
 end A272515
 

@@ -72,11 +72,9 @@ lemma OMA.rowStart_bounds (f : ℕ → ℕ) (hzero : f 0 = 0)
     1 ≤ OMA.rowStart f j ∧ OMA.rowStart f j ≤ n := by
   have hs : ({r : ℕ | j ≤ f r} : Set ℕ).Nonempty := ⟨n, hjn⟩
   have hm : j ≤ f (OMA.rowStart f j) := csInf_mem hs
-  have hb : OMA.rowStart f j ≤ n := csInf_le' hjn
-  refine ⟨?_, hb⟩
-  by_contra h
-  have he : OMA.rowStart f j = 0 := by omega
-  rw [he, hzero] at hm
+  refine ⟨?_,csInf_le' hjn⟩
+  by_contra! h
+  rw [show OMA.rowStart f j = 0 by omega,hzero] at hm
   omega
 
 lemma OMA.rowStart_eq_iff (f : ℕ → ℕ) (hf : Monotone f)
@@ -85,48 +83,13 @@ lemma OMA.rowStart_eq_iff (f : ℕ → ℕ) (hf : Monotone f)
   rw [OMA.rowStart, csInf_eq_iff (show ({a : ℕ | j ≤ f a} : Set ℕ).Nonempty from ⟨n, hjn⟩)]
   simp only [Set.mem_setOf_eq]
   constructor
-  · rintro ⟨hj, hmin⟩
-    refine ⟨?_, hj⟩
-    by_contra h
-    have hb := hmin (r - 1) (by omega)
+  · rintro ⟨h,m⟩
+    exact ⟨lt_of_not_ge fun e => by have := m (r-1) e; omega,h⟩
+  · rintro ⟨l,h⟩
+    refine ⟨h,fun a ha => ?_⟩
+    by_contra! e
+    have := hf (show a ≤ r-1 by omega)
     omega
-  · rintro ⟨hlt, hle⟩
-    refine ⟨hle, ?_⟩
-    intro a ha
-    by_contra h
-    have ham : a ≤ r - 1 := by omega
-    have hfm := hf ham
-    omega
-
-lemma OMA.row_filter (f : ℕ → ℕ) (hf : Monotone f) (hzero : f 0 = 0)
-    {n t : ℕ} (ht : 1 ≤ t) (htn : t ≤ n) :
-    (Finset.Icc 1 (f n)).filter (fun j => n - OMA.rowStart f j + 1 = t) =
-      Finset.Ioc (f (n - t)) (f (n - t + 1)) := by
-  classical
-  ext j
-  simp only [Finset.mem_filter, Finset.mem_Icc, Finset.mem_Ioc]
-  constructor
-  · rintro ⟨⟨hj, hjn⟩, he⟩
-    have hs := OMA.rowStart_bounds f hzero hj hjn
-    have hstart : OMA.rowStart f j = n - t + 1 := by omega
-    have hr : 1 ≤ n - t + 1 := by omega
-    have hspec := (OMA.rowStart_eq_iff f hf hjn hr).mp hstart
-    simpa only [Nat.add_sub_cancel] using hspec
-  · rintro ⟨hlo, hhi⟩
-    have hj : 1 ≤ j := by omega
-    have hbn : n - t + 1 ≤ n := by omega
-    have hjn : j ≤ f n := le_trans hhi (hf hbn)
-    refine ⟨⟨hj, hjn⟩, ?_⟩
-    have hspec : f (n - t + 1 - 1) < j ∧ j ≤ f (n - t + 1) := by
-      simpa only [Nat.add_sub_cancel] using And.intro hlo hhi
-    have hstart := (OMA.rowStart_eq_iff f hf hjn (show 1 ≤ n - t + 1 by omega)).mpr hspec
-    omega
-
-lemma OMA.row_histogram (f : ℕ → ℕ) (hf : Monotone f) (hzero : f 0 = 0)
-    {n t : ℕ} (ht : 1 ≤ t) (htn : t ≤ n) :
-    ((Finset.Icc 1 (f n)).filter (fun j => n - OMA.rowStart f j + 1 = t)).card =
-      f (n - t + 1) - f (n - t) := by
-  rw [OMA.row_filter f hf hzero ht htn, Nat.card_Ioc]
 
 lemma OMA.row_multiset_count (f : ℕ → ℕ) (hf : Monotone f) (hzero : f 0 = 0)
     {n t : ℕ} (ht : 1 ≤ t) (htn : t ≤ n) :
@@ -135,7 +98,17 @@ lemma OMA.row_multiset_count (f : ℕ → ℕ) (hf : Monotone f) (hzero : f 0 = 
   classical
   rw [Multiset.count_map]
   change ((Finset.Icc 1 (f n)).filter (fun j => t = n - OMA.rowStart f j + 1)).card = _
-  simpa only [eq_comm] using OMA.row_histogram f hf hzero ht htn
+  rw [← Nat.card_Ioc]
+  congr 1
+  ext j
+  simp only [Finset.mem_filter, Finset.mem_Icc, Finset.mem_Ioc]
+  have q := hf (show n-t+1 ≤ n by omega)
+  by_cases h : 1 ≤ j ∧ j ≤ f n
+  · have b := OMA.rowStart_bounds f hzero h.1 h.2
+    have a := OMA.rowStart_eq_iff f hf h.2 (show 1 ≤ n-t+1 by omega)
+    rw [Nat.add_sub_cancel] at a
+    omega
+  · omega
 
 lemma OMA.row_multiset_support (f : ℕ → ℕ) (hzero : f 0 = 0)
     {n t : ℕ}
@@ -152,21 +125,10 @@ open Finset
 lemma F07.sum_shift (f : ℕ → ℕ) (d n : ℕ) (hd : 0 < d) (hn : d ≤ n)
     (hz : ∀ j, 1 ≤ j → j < d → f j = 0) :
     (∑ j ∈ Icc 1 n, f j) = ∑ k ∈ range (n - d + 1), f (k + d) := by
-  calc
-    (∑ j ∈ Icc 1 n, f j) = ∑ j ∈ Icc d n, f j := by
-      symm
-      apply Finset.sum_subset
-      · intro j hj
-        simp only [mem_Icc] at *
-        omega
-      · intro j hj hnot
-        apply hz j (mem_Icc.mp hj).1
-        simp only [mem_Icc] at *
-        omega
-    _ = ∑ k ∈ range (n - d + 1), f (k + d) := by
-      rw [← Finset.Ico_add_one_right_eq_Icc, sum_Ico_eq_sum_range]
-      have he : n + 1 - d = n - d + 1 := by omega
-      simp only [he, Nat.add_comm d]
+  have h : (∑ j ∈ Icc d n, f j) = ∑ j ∈ Icc 1 n, f j := by
+    apply sum_subset <;> simp only [subset_iff,mem_Icc] <;> grind
+  rw [← h,← Finset.Ico_add_one_right_eq_Icc,sum_Ico_eq_sum_range]
+  simp only [show n+1-d=n-d+1 by omega, Nat.add_comm d]
 
 lemma F07.sum_zero_to_Icc (f : ℕ → ℕ) (n : ℕ) (h0 : f 0 = 0) :
     (∑ k ∈ range (n + 1), f k) = ∑ k ∈ Icc 1 n, f k := by
@@ -193,14 +155,10 @@ def F07.divisorConvolution (p : ℕ → ℕ) (d n : ℕ) : ℕ :=
 
 lemma F07.divisorConvolution_small (p : ℕ → ℕ) (d n : ℕ) (hn : n < d) :
     F07.divisorConvolution p d n = 0 := by
-  apply Finset.sum_eq_zero
+  apply sum_eq_zero
   intro t ht
-  simp only [mem_Icc] at ht
-  have hnot : ¬ d ∣ t := by
-    intro h
-    have := Nat.le_of_dvd (by omega : 0 < t) h
-    omega
-  simp [hnot]
+  obtain ⟨l,h⟩ := mem_Icc.mp ht
+  exact if_neg fun e => (hn.not_ge ((Nat.le_of_dvd l e).trans h))
 
 lemma F07.divisorConvolution_step (p : ℕ → ℕ) (d n : ℕ)
     (hd : 0 < d) (hn : d ≤ n) :
@@ -212,27 +170,13 @@ lemma F07.divisorConvolution_step (p : ℕ → ℕ) (d n : ℕ)
     simp only [zero_add, dvd_refl, if_true]
     rw [Nat.add_comm]
     congr 1
-    have hconvert : ∀ k ∈ range (n - d),
-        (if d ∣ k + 1 + d then ∑ i ∈ range (n - (k + 1 + d) + 1), p i else 0) =
-        (if d ∣ k + 1 then ∑ i ∈ range (n - d - (k + 1) + 1), p i else 0) := by
-      intro k hk
-      have hsub : n - (k + 1 + d) = n - d - (k + 1) := by omega
-      simp only [Nat.dvd_add_self_right, hsub]
-    calc
-      _ = ∑ k ∈ range (n - d),
-          if d ∣ k + 1 then ∑ i ∈ range (n - d - (k + 1) + 1), p i else 0 :=
-        Finset.sum_congr rfl hconvert
-      _ = ∑ t ∈ Icc 1 (n - d),
-          if d ∣ t then ∑ i ∈ range (n - d - t + 1), p i else 0 := by
-        rw [← Finset.Ico_add_one_right_eq_Icc, Finset.sum_Ico_eq_sum_range]
-        simp only [Nat.add_sub_cancel, Nat.add_comm 1]
+    rw [← Finset.Ico_add_one_right_eq_Icc, Finset.sum_Ico_eq_sum_range]
+    simp only [Nat.add_sub_cancel,Nat.add_comm 1]
+    apply sum_congr rfl
+    intro k _
+    simp only [Nat.dvd_add_self_right,show n-(k+1+d)=n-d-(k+1) by omega]
   · intro t hpos ht
-    have hnot : ¬ d ∣ t := by
-      intro h
-      have := Nat.le_of_dvd (by omega : 0 < t) h
-      omega
-    simp [hnot]
-
+    exact if_neg fun e => ht.not_ge (Nat.le_of_dvd hpos e)
 
 lemma F07.cumulative_convolution (p C : ℕ → ℕ) (d : ℕ) (hd : 0 < d)
     (hz : ∀ j < d, C j = 0)

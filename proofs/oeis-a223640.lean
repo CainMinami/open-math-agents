@@ -123,33 +123,16 @@ theorem lrun1 (l : List (Fin Q)) :
   | nil => simp [lrun, Unimodal]
   | append_singleton l b ih =>
     rw [lrun_append, ih]
-    by_cases hu : Unimodal l
-    · rw [if_pos hu]
-      simp only [Option.bind_some]
-      rcases List.eq_nil_or_concat' l with hl | ⟨l', h, rfl⟩
-      · subst hl
-        simp [δ, Unimodal]
-      · simp only [gl, Option.map_some]
-        by_cases hnd : (l' ++ [h]).IsChain (· ≤ ·)
-        · have hu2 : Unimodal (l' ++ [h] ++ [b]) := (unimodal_append _ b).2 ⟨hu, Or.inl hnd⟩
-          rw [if_pos hu2]
-          simp only [decide_eq_true hnd, Bool.not_true, δ, gl, Option.map_some]
-          congr 3
-          have e : (l' ++ [h] ++ [b]).IsChain (· ≤ ·) ↔ h ≤ b := by rw [nd_append]; simp [hnd]
-          by_cases hhb : h ≤ b
-          · simp [e.2 hhb, not_lt.2 hhb, hnd, hhb]
-          · simp [mt e.1 hhb, lt_of_not_ge hhb]
-        · have hnd2 : ¬ (l' ++ [h] ++ [b]).IsChain (· ≤ ·) := fun h2 => hnd ((nd_append _ b).1 h2).1
-          simp only [decide_eq_false hnd, Bool.not_false, δ, decide_eq_false hnd2, gl, Option.map_some, Bool.not_false]
-          by_cases hb : b ≤ h
-          · rw [if_pos hb, if_pos ((unimodal_append _ b).2 ⟨hu, Or.inr (by simpa using hb)⟩)]
-          · rw [if_neg hb, if_neg]
-            intro h2
-            rcases ((unimodal_append _ b).1 h2).2 with h3 | h3
-            · exact hnd h3
-            · exact hb (by simpa using h3)
-    · rw [if_neg hu, if_neg (fun h2 => hu ((unimodal_append l b).1 h2).1)]
-      rfl
+    simp only [unimodal_append l b, nd_append l b, gl]
+    rcases List.eq_nil_or_concat' l with rfl | ⟨t, h, rfl⟩
+    · simp [δ, Unimodal]
+    by_cases hu : Unimodal (t ++ [h])
+    · by_cases hc : (t ++ [h]).IsChain (· ≤ ·)
+      · by_cases hb : h ≤ b
+        · simp [hu, hc, δ, hb, not_lt.2 hb]
+        · simp [hu, hc, δ, hb, lt_of_not_ge hb]
+      · simp [hu, hc, δ]
+    · simp [hu]
 
 theorem lrun2 (l : List (Fin Q)) :
     lrun 2 l = if l.IsChain (· ≤ ·) then some (l.getLast?.map fun h => (h, false)) else none := by
@@ -157,20 +140,10 @@ theorem lrun2 (l : List (Fin Q)) :
   | nil => simp [lrun]
   | append_singleton l b ih =>
     rw [lrun_append, ih]
-    by_cases hu : l.IsChain (· ≤ ·)
-    · rw [if_pos hu]
-      simp only [Option.bind_some]
-      rcases List.eq_nil_or_concat' l with hl | ⟨l', h, rfl⟩
-      · subst hl
-        simp [δ]
-      · simp only [gl, Option.map_some, δ]
-        by_cases hb : h ≤ b
-        · rw [if_pos hb, if_pos ((nd_append _ b).2 ⟨hu, by simpa using hb⟩)]
-        · rw [if_neg hb, if_neg]
-          intro h2
-          exact hb (by simpa using ((nd_append _ b).1 h2).2)
-    · rw [if_neg hu, if_neg (fun h2 => hu ((nd_append l b).1 h2).1)]
-      rfl
+    simp only [nd_append l b, gl]
+    by_cases hc : l.IsChain (· ≤ ·)
+    · cases l.getLast? <;> simp [hc, δ]
+    · simp [hc]
 
 theorem lrun0 (κ : ℕ) (hκ : κ ≠ 1 ∧ κ ≠ 2) (l : List (Fin Q)) : lrun κ l = some none := by
   induction l using List.reverseRecOn with
@@ -648,37 +621,9 @@ def tb (t i : ℕ) : ℕ := TT.getD t 0 / 2 ^ (wTT.getD t 0 * i) % 2 ^ wTT.getD 
 
 theorem tb0 : ∀ i < M, tb 0 i = 1 := by decide +kernel
 
-theorem tbs0 : ∀ i < M, nxt (tb 0) i = tb 1 i := by decide +kernel
-theorem tbs1 : ∀ i < M, nxt (tb 1) i = tb 2 i := by decide +kernel
-theorem tbs2 : ∀ i < M, nxt (tb 2) i = tb 3 i := by decide +kernel
-theorem tbs3 : ∀ i < M, nxt (tb 3) i = tb 4 i := by decide +kernel
-theorem tbs4 : ∀ i < M, nxt (tb 4) i = tb 5 i := by decide +kernel
-theorem tbs5 : ∀ i < M, nxt (tb 5) i = tb 6 i := by decide +kernel
-theorem tbs6 : ∀ i < M, nxt (tb 6) i = tb 7 i := by decide +kernel
-theorem tbs7 : ∀ i < M, nxt (tb 7) i = tb 8 i := by decide +kernel
-theorem tbs8 : ∀ i < M, nxt (tb 8) i = tb 9 i := by decide +kernel
-theorem tbs9 : ∀ i < M, nxt (tb 9) i = tb 10 i := by decide +kernel
-theorem tbs10 : ∀ i < M, nxt (tb 10) i = tb 11 i := by decide +kernel
-theorem tbs11 : ∀ i < M, nxt (tb 11) i = tb 12 i := by decide +kernel
-theorem tbs12 : ∀ i < M, nxt (tb 12) i = tb 13 i := by decide +kernel
-theorem tbs13 : ∀ i < M, nxt (tb 13) i = tb 14 i := by decide +kernel
 theorem tbs : ∀ t < 14, ∀ i < M, nxt (tb t) i = tb (t + 1) i := by
   intro t ht
-  interval_cases t
-  · exact tbs0
-  · exact tbs1
-  · exact tbs2
-  · exact tbs3
-  · exact tbs4
-  · exact tbs5
-  · exact tbs6
-  · exact tbs7
-  · exact tbs8
-  · exact tbs9
-  · exact tbs10
-  · exact tbs11
-  · exact tbs12
-  · exact tbs13
+  interval_cases t <;> decide +kernel
 
 theorem E'_tb : ∀ t ≤ 14, ∀ i < M, E' t i = tb t i := by
   intro t
@@ -741,55 +686,30 @@ theorem a_tb (n : ℕ) (hn : n ≤ 14) : a n = tb n 0 := by
   rw [a_E', E'_tb n hn 0 (by decide)]
 
 
-theorem rec_small : ∀ n < 14, 13 < n → (tb n 0 : ℤ) = 9 * (tb (n - 1) 0 : ℤ) - 36 * (tb (n - 2) 0 : ℤ) + 84 * (tb (n - 3) 0 : ℤ) - 126 * (tb (n - 4) 0 : ℤ) + 126 * (tb (n - 5) 0 : ℤ) - 84 * (tb (n - 6) 0 : ℤ) + 36 * (tb (n - 7) 0 : ℤ) - 9 * (tb (n - 8) 0 : ℤ) + (tb (n - 9) 0 : ℤ) := by
-  decide +kernel
-
 theorem recurrence (n : ℕ) (hn : 13 < n) : (a n : ℤ) = 9 * a (n - 1) - 36 * a (n - 2) + 84 * a (n - 3) - 126 * a (n - 4) + 126 * a (n - 5) - 84 * a (n - 6) + 36 * a (n - 7) - 9 * a (n - 8) + a (n - 9) := by
-  rcases Nat.lt_or_ge n 14 with h | h
-  · have := rec_small n (by omega) hn
-    rw [a_tb n (by omega), a_tb (n - 1) (by omega), a_tb (n - 2) (by omega), a_tb (n - 3) (by omega), a_tb (n - 4) (by omega), a_tb (n - 5) (by omega), a_tb (n - 6) (by omega), a_tb (n - 7) (by omega), a_tb (n - 8) (by omega), a_tb (n - 9) (by omega)]
-    exact this
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 9 := ⟨n - 9, by omega⟩
-    have hr := a_rec (m + 9) (by omega)
-    simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, cf, Nat.add_sub_cancel, add_zero] at hr
-    simp only [show m + 9 - 1 = m + 8 by omega, show m + 9 - 2 = m + 7 by omega, show m + 9 - 3 = m + 6 by omega, show m + 9 - 4 = m + 5 by omega, show m + 9 - 5 = m + 4 by omega, show m + 9 - 6 = m + 3 by omega, show m + 9 - 7 = m + 2 by omega, show m + 9 - 8 = m + 1 by omega, show m + 9 - 9 = m by omega]
-    linarith
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 9 := ⟨n - 9, by omega⟩
+  have hr := a_rec (m + 9) (by omega)
+  norm_num [Finset.sum_range_succ, cf] at hr ⊢
+  simp only [Nat.reduceSubDiff]
+  linarith
 
 theorem gf_of (f : ℕ → ℕ) (hr : ∀ n, 14 ≤ n → (f n : ℤ) = 9 * f (n - 1) - 36 * f (n - 2) + 84 * f (n - 3) - 126 * f (n - 4) + 126 * f (n - 5) - 84 * f (n - 6) + 36 * f (n - 7) - 9 * f (n - 8) + f (n - 9))
     (hv : ∀ n < 14, f n = tb n 0) :
     PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (f n : ℚ)) * (1 - X) ^ 9 =
       X * (11 + 22 * X + 33 * X ^ 2 - 140 * X ^ 3 + 508 * X ^ 4 - 314 * X ^ 5 - 17 * X ^ 6 + 432 * X ^ 7 - 233 * X ^ 8 + 28 * X ^ 9 + 56 * X ^ 10 - 28 * X ^ 11 + 2 * X ^ 12) := by
-  have v1 : (f 1 : ℚ) = 11 := by exact_mod_cast (hv 1 (by norm_num)).trans (by decide +kernel : tb 1 0 = 11)
-  have v2 : (f 2 : ℚ) = 121 := by exact_mod_cast (hv 2 (by norm_num)).trans (by decide +kernel : tb 2 0 = 121)
-  have v3 : (f 3 : ℚ) = 726 := by exact_mod_cast (hv 3 (by norm_num)).trans (by decide +kernel : tb 3 0 = 726)
-  have v4 : (f 4 : ℚ) = 2962 := by exact_mod_cast (hv 4 (by norm_num)).trans (by decide +kernel : tb 4 0 = 2962)
-  have v5 : (f 5 : ℚ) = 9808 := by exact_mod_cast (hv 5 (by norm_num)).trans (by decide +kernel : tb 5 0 = 9808)
-  have v6 : (f 6 : ℚ) = 28450 := by exact_mod_cast (hv 6 (by norm_num)).trans (by decide +kernel : tb 6 0 = 28450)
-  have v7 : (f 7 : ℚ) = 74599 := by exact_mod_cast (hv 7 (by norm_num)).trans (by decide +kernel : tb 7 0 = 74599)
-  have v8 : (f 8 : ℚ) = 179991 := by exact_mod_cast (hv 8 (by norm_num)).trans (by decide +kernel : tb 8 0 = 179991)
-  have v9 : (f 9 : ℚ) = 404599 := by exact_mod_cast (hv 9 (by norm_num)).trans (by decide +kernel : tb 9 0 = 404599)
-  have v10 : (f 10 : ℚ) = 855417 := by exact_mod_cast (hv 10 (by norm_num)).trans (by decide +kernel : tb 10 0 = 855417)
-  have v11 : (f 11 : ℚ) = 1714062 := by exact_mod_cast (hv 11 (by norm_num)).trans (by decide +kernel : tb 11 0 = 1714062)
-  have v12 : (f 12 : ℚ) = 3275798 := by exact_mod_cast (hv 12 (by norm_num)).trans (by decide +kernel : tb 12 0 = 3275798)
-  have v13 : (f 13 : ℚ) = 6002946 := by exact_mod_cast (hv 13 (by norm_num)).trans (by decide +kernel : tb 13 0 = 6002946)
-  set A : ℚ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (f n : ℚ)) with hA
-  have e1 : A * (1 - X) ^ 9 = A - C 9 * (A * X ^ 1) + C 36 * (A * X ^ 2) - C 84 * (A * X ^ 3) + C 126 * (A * X ^ 4) - C 126 * (A * X ^ 5) + C 84 * (A * X ^ 6) - C 36 * (A * X ^ 7) + C 9 * (A * X ^ 8) - (A * X ^ 9) := by
-    simp only [map_ofNat]; ring
-  have e2 : (X * (11 + 22 * X + 33 * X ^ 2 - 140 * X ^ 3 + 508 * X ^ 4 - 314 * X ^ 5 - 17 * X ^ 6 + 432 * X ^ 7 - 233 * X ^ 8 + 28 * X ^ 9 + 56 * X ^ 10 - 28 * X ^ 11 + 2 * X ^ 12) : ℚ⟦X⟧) = X ^ 1 * C 11 + X ^ 2 * C 22 + X ^ 3 * C 33 - X ^ 4 * C 140 + X ^ 5 * C 508 - X ^ 6 * C 314 - X ^ 7 * C 17 + X ^ 8 * C 432 - X ^ 9 * C 233 + X ^ 10 * C 28 + X ^ 11 * C 56 - X ^ 12 * C 28 + X ^ 13 * C 2 := by
-    simp only [map_ofNat]; ring
-  rw [e1, e2]
+  have vals : ∀ k < 14, 0 < k → tb k 0 = [0, 11, 121, 726, 2962, 9808, 28450, 74599, 179991, 404599, 855417, 1714062, 3275798, 6002946][k]! := by decide +kernel
+  have value (k : ℕ) (hk : k < 14) (hp : 0 < k) := (hv k hk).trans (vals k hk hp)
+  ring_nf
   ext n
-  have hc : ∀ k, coeff k A = if k = 0 then (0 : ℚ) else (f k : ℚ) := fun k => by rw [hA, coeff_mk]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
+  simp only [← map_ofNat C, map_add, map_sub, map_neg, coeff_mul_C, coeff_C_mul, coeff_X_pow, coeff_mul_X_pow']
   rcases Nat.lt_or_ge n 14 with hn | hn
-  · interval_cases n <;> norm_num [v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13]
+  · interval_cases n <;> simp (disch := decide) [coeff_X, coeff_succ_mul_X, value] <;> norm_num
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 14 := ⟨n - 14, by omega⟩
     have h := hr (m + 14) (by omega)
-    simp only [show m + 14 - 1 = m + 13 by omega, show m + 14 - 2 = m + 12 by omega, show m + 14 - 3 = m + 11 by omega, show m + 14 - 4 = m + 10 by omega, show m + 14 - 5 = m + 9 by omega, show m + 14 - 6 = m + 8 by omega, show m + 14 - 7 = m + 7 by omega, show m + 14 - 8 = m + 6 by omega, show m + 14 - 9 = m + 5 by omega] at h ⊢
-    simp only [show ¬ (m + 14 = 0) by omega, show 1 ≤ m + 14 by omega, show ¬ (m + 13 = 0) by omega, show 2 ≤ m + 14 by omega, show ¬ (m + 12 = 0) by omega, show 3 ≤ m + 14 by omega, show ¬ (m + 11 = 0) by omega, show 4 ≤ m + 14 by omega, show ¬ (m + 10 = 0) by omega, show 5 ≤ m + 14 by omega, show ¬ (m + 9 = 0) by omega, show 6 ≤ m + 14 by omega, show ¬ (m + 8 = 0) by omega, show 7 ≤ m + 14 by omega, show ¬ (m + 7 = 0) by omega, show 8 ≤ m + 14 by omega, show ¬ (m + 6 = 0) by omega, show 9 ≤ m + 14 by omega, show ¬ (m + 5 = 0) by omega, show ¬ (m + 14 = 1) by omega, show ¬ (m + 14 = 2) by omega, show ¬ (m + 14 = 3) by omega, show ¬ (m + 14 = 4) by omega, show ¬ (m + 14 = 5) by omega, show ¬ (m + 14 = 6) by omega, show ¬ (m + 14 = 7) by omega, show ¬ (m + 14 = 8) by omega, show ¬ (m + 14 = 9) by omega, show ¬ (m + 14 = 10) by omega, show ¬ (m + 14 = 11) by omega, show ¬ (m + 14 = 12) by omega, show ¬ (m + 14 = 13) by omega, ↓reduceIte, zero_mul, mul_zero, add_zero, sub_zero]
-    have h' : ((f (m + 14) : ℤ) : ℚ) = (((9 * (f (m + 13) : ℤ) - 36 * (f (m + 12) : ℤ) + 84 * (f (m + 11) : ℤ) - 126 * (f (m + 10) : ℤ) + 126 * (f (m + 9) : ℤ) - 84 * (f (m + 8) : ℤ) + 36 * (f (m + 7) : ℤ) - 9 * (f (m + 6) : ℤ) + (f (m + 5) : ℤ) : ℤ)) : ℚ) := congrArg _ h
-    push_cast at h'
-    linarith
+    qify at h
+    simp [coeff_X, coeff_succ_mul_X] at h ⊢
+    rw [h]
+    ring
 
 theorem solution_main :
     PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 9 =

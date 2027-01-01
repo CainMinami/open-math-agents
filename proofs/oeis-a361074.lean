@@ -32,17 +32,14 @@ lemma code_inj : Function.Injective code := Function.LeftInverse.injective bits_
 lemma code_weight (s : Finset ℕ) : (code s).bitIndices.length = s.card := by rw [code_list,length_sort]
 lemma bits_card (x : ℕ) : (bits x).card = x.bitIndices.length := List.toFinset_card_of_nodup Nat.bitIndices_nodup
 lemma code_range (k : ℕ) : code (range k) + 1 = 2^k := by
-  induction k with
-  | zero => simp [code]
-  | succ k ih =>
-    change (∑ p ∈ range (k+1), 2^p)+1 = _
-    rw [sum_range_succ,pow_succ]; change code (range k) + 2^k + 1 = 2^k*2; omega
+  unfold code
+  simpa using geom_sum_mul_add (1 : ℕ) k
 
 lemma bits_subset {x s : ℕ} (hx : x<2^s) : bits x ⊆ range s := by
   intro p hp
   have hm : p ∈ x.bitIndices := by simpa [bits] using hp
-  have hi := (Nat.two_pow_le_of_mem_bitIndices hm).trans_lt hx
-  apply mem_range.mpr; exact lt_of_not_ge (fun h => hi.not_ge (Nat.pow_le_pow_right (by decide) h))
+  exact mem_range.mpr ((Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp
+    ((Nat.two_pow_le_of_mem_bitIndices hm).trans_lt hx))
 
 def word (k i : ℕ) : ℕ := code ((range (k+1)).erase (k-i))
 
@@ -56,9 +53,9 @@ lemma word_formula (k i : ℕ) : word k i + 1 + 2^(k-i) = 2^(k+1) := by
   omega
 
 lemma word_lt (k i : ℕ) : word k i < 2^(k+1) := by
-  calc
-    word k i < word k i+1+2^(k-i) := Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_add_right _ _)
-    _ = _ := word_formula k i
+  rw [← word_formula k i]
+  exact Nat.lt_of_succ_le (Nat.le_add_right _ _)
+
 lemma word_lt_iff {k i j : ℕ} (hi : i ≤ k) (hj : j ≤ k) : word k i < word k j ↔ i<j := by
   have a := word_formula k i; have b := word_formula k j
   have e : 2^(k-j) < 2^(k-i) ↔ k-j < k-i := Nat.pow_lt_pow_iff_right (by decide)
@@ -80,26 +77,19 @@ lemma entry_word {k i : ℕ} (hi : i ≤ k) : weightEntry k i = word k i := by
   let pred := fun x : ℕ => x.bitIndices.length = k
   have hset : ((range (word k i)).filter pred) = (range i).image (word k) := by
     ext x
+    simp only [mem_filter, mem_range, mem_image]
     constructor
-    · intro hx
-      obtain ⟨hr,hw⟩ := mem_filter.mp hx
-      have hxi := mem_range.mp hr
-      obtain ⟨j,hj,rfl⟩ := words_complete (hxi.trans (word_lt k i)) hw
-      exact mem_image.mpr ⟨j,mem_range.mpr ((word_lt_iff hj hi).mp hxi),rfl⟩
-    · intro hx
-      obtain ⟨j,hj,rfl⟩ := mem_image.mp hx
-      have hji := mem_range.mp hj
-      exact mem_filter.mpr ⟨mem_range.mpr ((word_lt_iff (by omega) hi).mpr hji),word_weight ..⟩
-  have hcount : Nat.count pred (word k i) = i := by
-    rw [Nat.count_eq_card_filter_range,hset,card_image_of_injOn,card_range]
-    intro x hx y hy hxy
-    have hx' := mem_range.mp hx; have hy' := mem_range.mp hy
-    have a := word_lt_iff (k:=k) (i:=x) (j:=y) (by omega) (by omega)
-    have b := word_lt_iff (k:=k) (i:=y) (j:=x) (by omega) (by omega)
-    omega
-  calc
-    weightEntry k i = Nat.nth pred (Nat.count pred (word k i)) := congrArg (Nat.nth pred) hcount.symm
-    _ = _ := Nat.nth_count (p:=pred) (word_weight k i)
+    · rintro ⟨h,hw⟩
+      obtain ⟨j,hj,rfl⟩ := words_complete (h.trans (word_lt k i)) hw
+      exact ⟨j,(word_lt_iff hj hi).mp h,rfl⟩
+    · rintro ⟨j,hj,rfl⟩
+      exact ⟨(word_lt_iff (by omega) hi).mpr hj,word_weight ..⟩
+  have mono : StrictMonoOn (word k) ↑(range i) := by
+    intro x hx y hy h
+    have := mem_range.mp hy
+    exact (word_lt_iff (by omega) (by omega)).mpr h
+  have e := Nat.nth_count (p:=pred) (word_weight k i)
+  rwa [Nat.count_eq_card_filter_range,hset,card_image_of_injOn mono.injOn,card_range] at e
 
 theorem initialLayer (k i : ℕ) (hi : i≤k) : weightEntry k i + 1 + 2^(k-i) = 2^(k+1) := by
   rw [entry_word hi,word_formula]
@@ -109,27 +99,17 @@ namespace A361074
 open Finset OMA.S_oeis_a361074
 
 theorem weightOne (i : ℕ) : weightEntry 1 i = 2^i := by
-  let pred := fun x : ℕ => x.bitIndices.length = 1
-  have hset : (range (2^i)).filter pred = (range i).image ((2:ℕ)^·) := by
+  have mono : StrictMono (fun n : ℕ => 2^n : ℕ → ℕ) := pow_right_strictMono₀ (by decide)
+  have ran : Set.ofPred (fun x : ℕ => x.bitIndices.length = 1) = Set.range (fun n : ℕ => 2^n) := by
     ext x
     constructor
-    · intro hx
-      obtain ⟨hr,hw⟩ := mem_filter.mp hx
-      have hc : (bits x).card=1 := (bits_card x).trans hw
-      obtain ⟨d,hd⟩ := card_eq_one.mp hc
-      have hx' := code_bits x
-      rw [hd,code,sum_singleton] at hx'
-      apply mem_image.mpr
-      exact ⟨d,mem_range.mpr ((Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp (hx' ▸ mem_range.mp hr)),hx'⟩
-    · intro hx
-      obtain ⟨d,hd,rfl⟩ := mem_image.mp hx
-      exact mem_filter.mpr ⟨mem_range.mpr ((Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mpr (mem_range.mp hd)),by simp [pred]⟩
-  have hc : Nat.count pred (2^i) = i := by
-    rw [Nat.count_eq_card_filter_range,hset,card_image_of_injective,card_range]
-    exact (Nat.pow_right_injective (by decide : 2 ≤ 2))
-  calc
-    weightEntry 1 i = Nat.nth pred (Nat.count pred (2^i)) := congrArg (Nat.nth pred) hc.symm
-    _ = _ := Nat.nth_count (p:=pred) (by simp [pred])
+    · intro h
+      obtain ⟨i,hi⟩ := List.length_eq_one_iff.mp h
+      exact ⟨i,by simpa [hi] using Nat.sum_map_two_pow_bitIndices x⟩
+    · rintro ⟨i,rfl⟩; simp
+  have inf := ran.symm ▸ Set.infinite_range_of_injective mono.injective
+  exact congrFun ((StrictMono.range_inj (Nat.nth_strictMono inf) mono).mp
+    ((Nat.range_nth_of_infinite inf).trans ran)) i
 
 def candidate (k r : ℕ) : Finset ℕ := insert (k+r/2) (insert (k-2+r%2) (range (k-2)))
 
@@ -186,8 +166,7 @@ private lemma half_pow (i : ℕ) : (2:ℝ)^(i/2) ≤ (3/2:ℝ)^i := by
     have hp : 0 ≤ (3/2:ℝ)^n := by positivity
     nlinarith
 
-private theorem cell_bound
-    (tail : ∀ k i, 2 ≤ k → weightEntry k i < 2^(k+i/2+1)) (n i : ℕ) :
+private theorem cell_bound (n i : ℕ) :
     ‖cell n i‖ ≤ 2*(3/4:ℝ)^i := by
   unfold cell
   split_ifs with hh
@@ -195,7 +174,7 @@ private theorem cell_bound
     let k := n-i
     have hk : 2 ≤ k := by dsimp [k]; omega
     have hn : n=k+i := by dsimp [k]; omega
-    have bound : (weightEntry k i : ℝ) ≤ (2:ℝ)^(k+i/2+1) := by exact_mod_cast (tail k i hk).le
+    have bound : (weightEntry k i : ℝ) ≤ (2:ℝ)^(k+i/2+1) := by exact_mod_cast (A361074.tailBound k i hk).le
     apply (div_le_iff₀ (by positivity : (0:ℝ)<2^n)).mpr
     apply bound.trans
     rw [hn, pow_succ, pow_add, pow_add]
@@ -205,8 +184,7 @@ private theorem cell_bound
   · simp only [norm_zero]
     positivity
 
-private theorem cell_limit
-    (near : ∀ k i, i ≤ k → weightEntry k i + 1 + 2^(k-i) = 2^(k+1)) (i : ℕ) :
+private theorem cell_limit (i : ℕ) :
     Tendsto (fun n => cell n i) atTop (𝓝 (limitCell i)) := by
   have hpow := tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (0:ℝ)≤1/2) (by norm_num : (1/2:ℝ)<1)
   have hl := (tendsto_const_nhds (x := limitCell i)).sub hpow
@@ -216,7 +194,7 @@ private theorem cell_limit
   let t := n-i-i
   have hn' : n=t+i+i := by dsimp [t]; omega
   have hw : (weightEntry (t+i) i:ℝ) + 1 + 2^t = (2:ℝ)^(t+i+1) := by
-    exact_mod_cast (show weightEntry (t+i) i + 1 + 2^t = 2^(t+i+1) by simpa using near (t+i) i (by omega))
+    exact_mod_cast (show weightEntry (t+i) i + 1 + 2^t = 2^(t+i+1) by simpa using A361074.initialLayer (t+i) i (by omega))
   have hc : i+2 ≤ n := by omega
   simp only [cell, if_pos hc, limitCell]
   rw [hn']
@@ -232,14 +210,13 @@ private theorem sum_limitCell : ∑' i, limitCell i = 8/3 := by
   have h2 := hasSum_geometric_of_norm_lt_one (by norm_num : ‖(1/4:ℝ)‖ < 1)
   convert ((h1.mul_left 2).sub h2).tsum_eq using 1 <;> norm_num [limitCell]
 
-theorem from_entries
-    (near : ∀ k i, i ≤ k → weightEntry k i + 1 + 2^(k-i) = 2^(k+1))
-    (one : ∀ i, weightEntry 1 i = 2^i)
-    (tail : ∀ k i, 2 ≤ k → weightEntry k i < 2^(k+i/2+1)) :
-    type_of% @OMA.S_oeis_a361074.main := by
+end BinaryDiagonal
+
+open Filter Finset OMA.S_oeis_a361074 BinaryDiagonal in
+theorem OMA.solution : type_of% @OMA.S_oeis_a361074.main := by
   have hbound := (hasSum_geometric_of_norm_lt_one (by norm_num : ‖(3/4:ℝ)‖ < 1)).summable.mul_left 2
-  have hs := tendsto_tsum_of_dominated_convergence hbound (cell_limit near)
-    (Eventually.of_forall (cell_bound tail))
+  have hs := tendsto_tsum_of_dominated_convergence hbound cell_limit
+    (Eventually.of_forall cell_bound)
   rw [sum_limitCell] at hs
   have hh := hs.add (tendsto_const_nhds (x := (1/2:ℝ)))
   norm_num at hh
@@ -255,10 +232,6 @@ theorem from_entries
     simp [cell, show j+2 ≤ m+1 by omega]
   rw [sum_congr rfl he, ← sum_div, a, sum_range_succ]
   push_cast
-  simp only [Nat.add_sub_cancel_left, one, Nat.cast_pow, Nat.cast_ofNat]
+  simp only [Nat.add_sub_cancel_left, A361074.weightOne, Nat.cast_pow, Nat.cast_ofNat]
   field_simp
   ring
-end BinaryDiagonal
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a361074.main :=
-  BinaryDiagonal.from_entries A361074.initialLayer A361074.weightOne A361074.tailBound

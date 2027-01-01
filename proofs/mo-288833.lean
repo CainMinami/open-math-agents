@@ -1,92 +1,84 @@
 import OMAStatements.S_mo_288833
 
-open OMA.S_mo_288833
-open scoped TensorProduct
-open Algebra.TensorProduct
+open TensorProduct
+namespace PrimeOrbits
 
-private theorem conjEmb (k K L : Type) [Field k] [Field K] [Field L]
-    [Algebra k K] [Algebra k L] [Normal k K] (s t : K →ₐ[k] L) :
-    ∃ σ : K ≃ₐ[k] K, ∀ x, s (σ x) = t x := by
-  letI : Algebra K L := s.toRingHom.toAlgebra
-  letI : IsScalarTower k K L := IsScalarTower.of_algebraMap_eq fun r => (s.commutes r).symm
-  refine ⟨t.restrictNormal' K, ?_⟩
-  intro x
-  exact t.restrictNormal_commutes K x
+private noncomputable def embed (R S : Type) [Field R] [Field S] [Algebra R S]
+    [Algebra.IsAlgebraic R S] : S →ₐ[R] AlgebraicClosure R := IsAlgClosed.lift
+
+-- Compare the two maps in one field, even if the base is imperfect.
+private theorem realize {A B : Type} [CommRing A] [CommRing B] [Algebra A B]
+    [Algebra.IsIntegral A B] (p : Ideal A) [p.IsPrime] (P : Ideal B) [P.IsPrime]
+    [P.LiesOver p] :
+    ∃ f : B →+* AlgebraicClosure p.ResidueField,
+      (∀ x, f x = 0 ↔ x ∈ P) ∧ ∀ a, f (algebraMap A B a) =
+        algebraMap p.ResidueField (AlgebraicClosure p.ResidueField) (algebraMap A p.ResidueField a) := by
+  let := Localization.AtPrime.algebraOfLiesOver p P
+  let j : P.ResidueField →ₐ[p.ResidueField] AlgebraicClosure p.ResidueField := embed _ _
+  refine ⟨j.toRingHom.comp (algebraMap B P.ResidueField), ?_, ?_⟩
+  · intro x
+    change j (algebraMap B P.ResidueField x) = 0 ↔ _
+    rw [map_eq_zero_iff j j.injective, Ideal.algebraMap_residueField_eq_zero]
+  · intro a
+    change j (algebraMap B P.ResidueField (algebraMap A B a)) = _
+    rw [← IsScalarTower.algebraMap_apply A B P.ResidueField,
+      IsScalarTower.algebraMap_apply A p.ResidueField P.ResidueField, j.commutes]
+
+private theorem conjugate {k K L : Type} [Field k] [Field K] [Field L]
+    [Algebra k K] [Normal k K] (i j : K →+* L)
+    (h : ∀ a, i (algebraMap k K a) = j (algebraMap k K a)) :
+    ∃ σ : K ≃ₐ[k] K, ∀ x, i (σ x) = j x := by
+  let := i.toAlgebra
+  let := (i.comp (algebraMap k K)).toAlgebra
+  let : IsScalarTower k K L := IsScalarTower.of_algebraMap_eq fun _ => rfl
+  let g : K →ₐ[k] L := { j with commutes' := fun x => (h x).symm }
+  exact ⟨g.restrictNormal' K, fun x => g.restrictNormal_commutes K x⟩
+
+end PrimeOrbits
+
+open Algebra.TensorProduct PrimeOrbits
 
 theorem OMA.solution : type_of% @OMA.S_mo_288833.main := by
-  classical
   intro k _ A _ _
   let K := AlgebraicClosure k
   let B := A ⊗[k] K
-  let i : A →+* B := includeLeftRingHom
   constructor
   · intro p hp
-    obtain ⟨P, hP, h⟩ := Ideal.exists_isPrime_liesOver_of_faithfullyFlat (B := B) p
-    exact ⟨P, hP, h.over.symm⟩
-  · intro P Q hP hQ
-    constructor
-    · intro h
-      let p := P.comap i
-      haveI : p.IsPrime := hP.comap i
-      let u := Ideal.ResidueField.map p P i rfl
-      let v := Ideal.ResidueField.map p Q i h
-      letI : Algebra p.ResidueField P.ResidueField := u.toAlgebra
-      letI : Algebra p.ResidueField Q.ResidueField := v.toAlgebra
-      let T := P.ResidueField ⊗[p.ResidueField] Q.ResidueField
-      obtain ⟨m, hm⟩ := Ideal.exists_maximal (α := T)
-      let L := T ⧸ m
-      letI : Field L := Ideal.Quotient.field m
-      let eP : P.ResidueField →+* L := (Ideal.Quotient.mk m).comp includeLeftRingHom
-      let eQ : Q.ResidueField →+* L := (Ideal.Quotient.mk m).comp includeRight.toRingHom
-      have he (a : A) :
-          eP (algebraMap B P.ResidueField (i a)) =
-          eQ (algebraMap B Q.ResidueField (i a)) := by
-        rw [← Ideal.ResidueField.map_algebraMap p P i rfl a,
-          ← Ideal.ResidueField.map_algebraMap p Q i h a]
-        change Ideal.Quotient.mk m (u (algebraMap A p.ResidueField a) ⊗ₜ[p.ResidueField] 1) =
-          Ideal.Quotient.mk m (1 ⊗ₜ[p.ResidueField] v (algebraMap A p.ResidueField a))
-        congr 1
-        change (algebraMap p.ResidueField P.ResidueField _ ⊗ₜ[p.ResidueField] 1) =
-          (1 ⊗ₜ[p.ResidueField] algebraMap p.ResidueField Q.ResidueField _)
-        rw [Algebra.algebraMap_eq_smul_one (R := p.ResidueField) (A := P.ResidueField),
-          Algebra.algebraMap_eq_smul_one (R := p.ResidueField) (A := Q.ResidueField),
-          TensorProduct.smul_tmul, TensorProduct.tmul_smul]
-      let gP : B →+* L := eP.comp (algebraMap B P.ResidueField)
-      let gQ : B →+* L := eQ.comp (algebraMap B Q.ResidueField)
-      letI : Algebra k L := (gP.comp (algebraMap k B)).toAlgebra
-      let fP : B →ₐ[k] L := ⟨gP, fun _ => rfl⟩
-      let fQ : B →ₐ[k] L := ⟨gQ, fun r => by
-        change gQ (algebraMap k B r) = gP (algebraMap k B r)
-        exact (he (algebraMap k A r)).symm⟩
-      let s : K →ₐ[k] L := fP.comp includeRight
-      let t : K →ₐ[k] L := fQ.comp includeRight
-      obtain ⟨σ, hs⟩ := conjEmb k K L s t
-      have hf : fQ = fP.comp (Algebra.TensorProduct.map (AlgHom.id k A) σ.toAlgHom) := by
-        apply AlgHom.coe_ringHom_injective
-        apply Algebra.TensorProduct.ringHom_ext
-        · apply RingHom.ext
-          intro a
-          change fQ (a ⊗ₜ[k] (1 : K)) =
-            fP (Algebra.TensorProduct.map (AlgHom.id k A) σ.toAlgHom (a ⊗ₜ[k] (1 : K)))
-          rw [Algebra.TensorProduct.map_tmul, AlgHom.id_apply, map_one]
-          exact (he a).symm
-        · apply RingHom.ext
-          intro b
-          change fQ ((1 : A) ⊗ₜ[k] b) =
-            fP (Algebra.TensorProduct.map (AlgHom.id k A) σ.toAlgHom ((1 : A) ⊗ₜ[k] b))
-          rw [Algebra.TensorProduct.map_tmul, AlgHom.id_apply]
-          exact (hs b).symm
-      refine ⟨σ, ?_⟩
-      ext x
-      have h1 (y : B) : fP y = 0 ↔ y ∈ P := by
-        change eP (algebraMap B P.ResidueField y) = 0 ↔ _
-        rw [map_eq_zero_iff eP eP.injective, Ideal.algebraMap_residueField_eq_zero]
-      have h2 (y : B) : fQ y = 0 ↔ y ∈ Q := by
-        change eQ (algebraMap B Q.ResidueField y) = 0 ↔ _
-        rw [map_eq_zero_iff eQ eQ.injective, Ideal.algebraMap_residueField_eq_zero]
-      rw [← h2, Ideal.mem_comap, ← h1, hf]
-      rfl
-    · rintro ⟨σ, rfl⟩
-      ext a
-      change i a ∈ P ↔ Algebra.TensorProduct.map (AlgHom.id k A) σ.toAlgHom (i a) ∈ P
-      simp [i, includeLeftRingHom]
+    have inj : Function.Injective (algebraMap A B) :=
+      includeLeft_injective (S := A) (algebraMap k K).injective
+    obtain ⟨P, -, hP, he⟩ := Ideal.exists_ideal_over_prime_of_isIntegral p (⊥ : Ideal B)
+      (by rw [← RingHom.ker_eq_comap_bot, (RingHom.injective_iff_ker_eq_bot _).mp inj]; exact bot_le)
+    exact ⟨P, hP, he⟩
+  intro P Q hP hQ
+  constructor
+  · intro h
+    let p := P.comap (algebraMap A B)
+    have hp : p.IsPrime := Ideal.comap_isPrime _ _
+    have hpP : P.LiesOver p := (Ideal.liesOver_iff _ _).mpr rfl
+    have hpQ : Q.LiesOver p := (Ideal.liesOver_iff _ _).mpr h
+    obtain ⟨f, hf, fa⟩ := realize p P
+    obtain ⟨g, hg, ga⟩ := realize p Q
+    have eq (a : A) : f (a ⊗ₜ[k] (1 : K)) = g (a ⊗ₜ[k] (1 : K)) :=
+      (fa a).trans (ga a).symm
+    let r : K →+* B := includeRight.toRingHom
+    obtain ⟨σ, hσ⟩ := conjugate (k := k) (f.comp r) (g.comp r) (by
+      intro a
+      change f ((1 : A) ⊗ₜ[k] algebraMap k K a) = g ((1 : A) ⊗ₜ[k] algebraMap k K a)
+      simpa only [Algebra.algebraMap_eq_smul_one, smul_tmul] using eq (algebraMap k A a))
+    refine ⟨σ, ?_⟩
+    let T := Algebra.TensorProduct.map (AlgHom.id k A) σ.toAlgHom
+    have comp (x : B) : f (T x) = g x := by
+      induction x using TensorProduct.induction_on with
+      | zero => simp
+      | add x y hx hy => simp only [map_add, hx, hy]
+      | tmul a b =>
+        change f (a ⊗ₜ[k] σ b) = g (a ⊗ₜ[k] b)
+        have mul (c : K) : a ⊗ₜ[k] c = (a ⊗ₜ[k] (1 : K)) * (1 ⊗ₜ[k] c) := by simp
+        rw [mul (σ b), mul b, map_mul, map_mul, eq]
+        exact congrArg (g (a ⊗ₜ[k] (1 : K)) * ·) (hσ b)
+    ext x
+    change x ∈ Q ↔ T x ∈ P
+    rw [← hf, ← hg, comp]
+  · rintro ⟨σ, rfl⟩
+    ext a
+    simp [Ideal.mem_comap]

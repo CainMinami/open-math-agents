@@ -1,92 +1,90 @@
+-- Credit: @zhibuzhibu
 import OMAStatements.S_mo_401834
-import Mathlib
 
-namespace OMA.W209B
+namespace OMA.Work
 
-def TT : List (List ℤ) :=
-  [[-3, -2, -1, -1, -1, 0, 0, 0],
-    [-2, -3, -1, -1, 0, -1, 0, 0],
-    [-3, 2, -1, 1, -1, 0, 0, 0],
-    [2, -3, 1, -1, 0, -1, 0, 0],
-    [-1, 1, 2, -3, 0, 0, 0, -1],
-    [1, -1, -3, 2, 0, 0, -1, 0],
-    [-1, -1, 2, 3, 0, 0, 0, 1],
-    [-1, -1, 3, 2, 0, 0, 1, 0],
-    [0, 0, 0, 1, 1, -1, 2, -3],
-    [0, 0, 1, 0, -1, 1, -3, 2],
-    [0, 0, 0, -1, 1, 1, 2, 3],
-    [0, 0, -1, 0, 1, 1, 3, 2],
-    [1, 0, 0, 0, -3, -2, 1, 1],
-    [0, 1, 0, 0, -2, -3, 1, 1],
-    [1, 0, 0, 0, -3, 2, 1, -1],
-    [0, 1, 0, 0, 2, -3, -1, 1]]
+def coeff : Fin 10 → Fin 5 → ℤ :=
+  ![![3, 4, 0, 0, 0], ![4, -3, 0, 0, 0],
+    ![0, 3, 4, 0, 0], ![0, 4, -3, 0, 0],
+    ![0, 0, 3, 4, 0], ![0, 0, 4, -3, 0],
+    ![0, 0, 0, 3, 4], ![0, 0, 0, 4, -3],
+    ![4, 0, 0, 0, 3], ![-3, 0, 0, 0, 4]]
 
-def tt (i k : ℕ) : ℤ := (TT.getD i []).getD k 0
+noncomputable def vec (i : Fin 10) : EuclideanSpace ℝ (Fin 5) :=
+  WithLp.toLp 2 (fun j => (coeff i j : ℝ) / 5)
 
-def DD (i j : ℕ) : ℤ :=
-  tt i 0 * tt j 0 + tt i 1 * tt j 1 + tt i 2 * tt j 2 + tt i 3 * tt j 3 +
-    tt i 4 * tt j 4 + tt i 5 * tt j 5 + tt i 6 * tt j 6 + tt i 7 * tt j 7
+def dot (i j : Fin 10) : ℤ := ∑ k : Fin 5, coeff i k * coeff j k
 
-noncomputable def vv (i : Fin (2 * 8)) : EuclideanSpace ℝ (Fin 8) :=
-  WithLp.toLp 2 (fun k : Fin 8 => ((tt i.val k.val : ℤ) : ℝ) / 4)
+lemma coeff_injective : Function.Injective coeff := by decide
 
-theorem inner_vv (i j : Fin (2 * 8)) :
-    inner ℝ (vv i) (vv j) = ((DD i.val j.val : ℤ) : ℝ) / 16 := by
-  rw [PiLp.inner_apply, Fin.sum_univ_eight]
-  simp only [vv, DD]
-  push_cast
-  simp only [Fin.val_zero, Fin.val_one, Fin.val_two, RCLike.inner_apply, conj_trivial]
-  norm_num
+lemma dot_self : ∀ i : Fin 10, dot i i = 25 := by decide
+
+lemma dot_triples : ∀ i j k : Fin 10, i ≠ j → j ≠ k → i ≠ k →
+    dot i j = 0 ∨ dot j k = 0 ∨ dot i k = 0 := by decide
+
+lemma inner_dot (i j : Fin 10) :
+    inner ℝ (vec i) (vec j) = (dot i j : ℝ) / 25 := by
+  simp [vec, dot, PiLp.inner_apply, Fin.sum_univ_succ]
   ring
 
-theorem tri : ∀ i j k : Fin 16, i ≠ j → j ≠ k → i ≠ k →
-    DD i.val j.val = 0 ∨ DD j.val k.val = 0 ∨ DD i.val k.val = 0 := by decide
+lemma vec_injective : Function.Injective vec := by
+  intro i j h
+  apply coeff_injective
+  funext k
+  have hk := congrArg (fun x : EuclideanSpace ℝ (Fin 5) => x k) h
+  change (coeff i k : ℝ) / 5 = (coeff j k : ℝ) / 5 at hk
+  have hc : (coeff i k : ℝ) = (coeff j k : ℝ) := by linarith
+  exact_mod_cast hc
 
-theorem diag : ∀ i : Fin 16, DD i.val i.val = 16 := by decide
+lemma vec_unit (i : Fin 10) : ‖vec i‖ = 1 := by
+  have h : inner ℝ (vec i) (vec i) = 1 := by
+    rw [inner_dot, dot_self]
+    norm_num
+  have hs := real_inner_self_eq_norm_sq (vec i)
+  have hn := norm_nonneg (vec i)
+  nlinarith
 
-theorem inj : ∀ i j : Fin 16, DD i.val j.val = 16 → i = j := by decide
+lemma vec_triples : OMA.S_mo_401834.OrthogonalPairInTriples vec := by
+  intro i j k hij hjk hik
+  rcases dot_triples i j k hij hjk hik with h | h | h
+  · left
+    rw [inner_dot, h]
+    norm_num
+  · right; left
+    rw [inner_dot, h]
+    norm_num
+  · right; right
+    rw [inner_dot, h]
+    norm_num
 
-theorem cyc : ∀ b : Fin 5 → Bool, ∃ k : Fin 5, b k = b (k + 1) := by decide
+lemma inner_nonzero (i j : Fin 10) (h : dot i j ≠ 0) :
+    inner ℝ (vec i) (vec j) ≠ 0 := by
+  rw [inner_dot]
+  exact div_ne_zero (by exact_mod_cast h) (by norm_num)
 
-def cy : Fin 5 → Fin (2 * 8) := ![0, 1, 3, 7, 15]
+lemma no_bases : ¬ OMA.S_mo_401834.TwoOrthonormalBases vec := by
+  classical
+  rintro ⟨S, _, hs, hc⟩
+  have alternate : ∀ i j : Fin 10, i ≠ j → dot i j ≠ 0 →
+      (i ∈ S ↔ j ∉ S) := by
+    intro i j hij hd
+    have hn := inner_nonzero i j hd
+    constructor
+    · intro hi hj
+      exact hn (hs i hi j hj hij)
+    · intro hj
+      by_contra hi
+      exact hn (hc i hi j hj hij)
+  have h02 := alternate 0 2 (by decide) (by decide)
+  have h24 := alternate 2 4 (by decide) (by decide)
+  have h46 := alternate 4 6 (by decide) (by decide)
+  have h68 := alternate 6 8 (by decide) (by decide)
+  have h80 := alternate 8 0 (by decide) (by decide)
+  tauto
 
-theorem cyne : ∀ k : Fin 5, cy k ≠ cy (k + 1) ∧ DD (cy k).val (cy (k + 1)).val ≠ 0 := by decide
+end OMA.Work
 
-end OMA.W209B
-
-open OMA.W209B in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_401834.main) := by
   intro h
-  have hinj : Function.Injective vv := by
-    intro i j hij
-    have h1 := inner_vv i j
-    rw [← hij, inner_vv] at h1
-    have h3 : ((DD i.val i.val : ℤ) : ℝ) = ((DD i.val j.val : ℤ) : ℝ) := by linarith
-    have h2 : DD i.val i.val = DD i.val j.val := by exact_mod_cast h3
-    exact inj i j (by rw [← h2]; exact diag i)
-  have hnorm : ∀ i, ‖vv i‖ = 1 := by
-    intro i
-    have h1 := inner_vv i i
-    rw [real_inner_self_eq_norm_sq, diag i] at h1
-    norm_num at h1
-    have := norm_nonneg (vv i)
-    rcases h1 with h1 | h1
-    · exact h1
-    · linarith
-  have htri : OMA.S_mo_401834.OrthogonalPairInTriples vv := by
-    intro i j k hij hjk hik
-    rcases tri i j k hij hjk hik with h1 | h1 | h1
-    · left; rw [inner_vv, h1]; simp
-    · right; left; rw [inner_vv, h1]; simp
-    · right; right; rw [inner_vv, h1]; simp
-  obtain ⟨S, -, hS, hSc⟩ := h 8 vv hinj hnorm htri
-  obtain ⟨k, hk⟩ := cyc (fun k => decide (cy k ∈ S))
-  obtain ⟨hne, hD⟩ := cyne k
-  have hI : inner ℝ (vv (cy k)) (vv (cy (k + 1))) ≠ 0 := by
-    rw [inner_vv]
-    exact div_ne_zero (by exact_mod_cast hD) (by norm_num)
-  by_cases hm : cy k ∈ S
-  · have hm2 : cy (k + 1) ∈ S := by simpa [hm] using hk.symm
-    exact hI (hS _ hm _ hm2 hne)
-  · have hm2 : cy (k + 1) ∉ S := by simpa [hm] using hk.symm
-    exact hI (hSc _ hm _ hm2 hne)
+  exact OMA.Work.no_bases
+    (h 5 OMA.Work.vec OMA.Work.vec_injective OMA.Work.vec_unit OMA.Work.vec_triples)

@@ -55,7 +55,7 @@ private lemma congruence_block (M : ℕ) (hM : 0 < M) (s : Finset (ℕ × ℕ)) 
 theorem OMA.solution : OMA.R_mo_504693_R1.H1 := by
   intro k
   let s : Finset (ℕ × ℕ) :=
-    Finset.Icc 1 k ×ˢ insert 0 ((Finset.range (k + 1)).image fun a => 2 ^ a)
+    Finset.Icc 1 k ×ˢ ((Finset.range (k + 1)).image fun a => 2 ^ a)
   obtain ⟨P, C, r, hP, hMP, hr, hblock⟩ :=
     congruence_block (2 ^ k) (by positivity) s
   refine ⟨r + P * (C + 1), ?_⟩
@@ -64,64 +64,50 @@ theorem OMA.solution : OMA.R_mo_504693_R1.H1 := by
   have hdiv := Nat.mod_add_div z P
   have hmod := Nat.mod_lt z hP
   have hPlo : C + 1 ≤ P * (C + 1) := Nat.le_mul_of_pos_left _ hP
-  have hZ : z ≤ x := by
-    dsimp [x]
-    rw [Nat.mul_add]
-    have hP' : P ≤ P * (C + 1) := Nat.le_mul_of_pos_right _ (by omega)
-    omega
-  have hB : x ≤ z + (r + P * (C + 1)) := by
-    dsimp [x]
-    rw [Nat.mul_add]
-    omega
-  have hC : C < x := by
-    dsimp [x]
-    rw [Nat.mul_add]
-    omega
   have hx : x ≡ r [MOD P] := by
     dsimp [x]
     rw [Nat.add_comm]
     exact Nat.ModEq.modulus_mul_add
   have hxM : 2 ^ k ∣ x := Nat.modEq_zero_iff_dvd.mp ((hx.of_dvd hMP).trans hr)
-  refine ⟨x, hZ, hB, ?_⟩
+  have hP' : P ≤ P * (C + 1) := Nat.le_mul_of_pos_right _ (by omega)
+  have ex : x = r + (P * (z / P) + P * (C + 1)) := by simp [x, Nat.mul_add]
+  have hC : C < x := by omega
+  refine ⟨x, by omega, by omega, ?_⟩
   intro m hmlo hmhi hme a
   obtain ⟨v, hv⟩ := hme
   let i := v - x
   have hi : 1 ≤ i ∧ i ≤ k := by dsimp [i]; omega
   have hmi : m = 2 * (x + i) := by dsimp [i]; omega
   have hi_mem : i ∈ Finset.Icc 1 k := Finset.mem_Icc.mpr hi
-  constructor
-  · have ht : (i, 0) ∈ s := by simp [s, hi_mem]
-    obtain ⟨q, hq, hq₂, hmodq, _⟩ := hblock x hx hC (i, 0) ht
-    intro he
-    have hd : q ∣ 2 := hq.dvd_of_dvd_pow (m := 2) (n := a) (by
-      rw [← he, hmi]
-      exact Nat.modEq_zero_iff_dvd.mp hmodq)
-    exact hq₂ ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp hd)
-  intro p hp _ hmp
-  have ha : a < k + 1 := by
-    by_contra! hlarge
-    have hd : 2 ^ (k + 1) ∣ m :=
-      (Nat.pow_dvd_pow 2 hlarge).trans (hmp.symm ▸ dvd_mul_right (2 ^ a) (p + 1))
-    rw [pow_succ', hmi] at hd
-    have hs := Nat.dvd_of_mul_dvd_mul_left (by decide : 0 < (2 : ℕ)) hd
-    have hi_dvd : 2 ^ k ∣ i := (Nat.dvd_add_iff_right hxM).mpr hs
-    have hle := Nat.le_of_dvd (by omega : 0 < i) hi_dvd
-    have hlt := k.lt_two_pow_self
+  -- The case p = 0 excludes pure powers of two with the same residue.
+  have exclude (p : ℕ) (hp : p = 0 ∨ p.Prime) (hmp : m = 2^a * (p+1)) : False := by
+    have ha : a < k + 1 := by
+      by_contra! hlarge
+      have hd : 2 ^ (k + 1) ∣ m := by
+        rw [hmp]
+        exact (Nat.pow_dvd_pow 2 hlarge).trans (dvd_mul_right _ _)
+      rw [pow_succ', hmi] at hd
+      have hs := Nat.dvd_of_mul_dvd_mul_left (by decide : 0 < (2 : ℕ)) hd
+      have hi_dvd : 2 ^ k ∣ i := (Nat.dvd_add_iff_right hxM).mpr hs
+      have hle := Nat.le_of_dvd (by omega : 0 < i) hi_dvd
+      have hlt := k.lt_two_pow_self
+      omega
+    have ht : (i, 2 ^ a) ∈ s := by
+      apply Finset.mem_product.mpr
+      exact ⟨hi_mem, (Finset.mem_image.mpr
+        ⟨a, Finset.mem_range.mpr ha, rfl⟩)⟩
+    obtain ⟨q, hq, hq₂, hmodq, hqbound⟩ := hblock x hx hC (i, 2 ^ a) ht
+    have hmodm : m ≡ 2 ^ a [MOD q] := by simpa only [hmi] using hmodq
+    have hd : q ∣ 2 ^ a * p := by
+      apply Nat.add_modEq_left_iff.mp
+      simpa only [hmp, Nat.mul_add, Nat.mul_one, Nat.add_comm] using hmodm
+    have hqp : q ∣ p := (hq.dvd_mul.mp hd).resolve_left fun h =>
+      hq₂ ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp (hq.dvd_of_dvd_pow h))
+    have hle : p ≤ q := hp.elim (fun h => h ▸ Nat.zero_le _)
+      fun h => ((Nat.dvd_prime_two_le h hq.two_le).mp hqp).ge
+    have hm : m < x := by
+      rw [hmp, mul_comm]
+      exact lt_of_le_of_lt (Nat.mul_le_mul_right _ (Nat.succ_le_succ hle)) hqbound
     omega
-  have ht : (i, 2 ^ a) ∈ s := by
-    apply Finset.mem_product.mpr
-    exact ⟨hi_mem, Finset.mem_insert_of_mem (Finset.mem_image.mpr
-      ⟨a, Finset.mem_range.mpr ha, rfl⟩)⟩
-  obtain ⟨q, hq, hq₂, hmodq, hqbound⟩ := hblock x hx hC (i, 2 ^ a) ht
-  have hmodm : m ≡ 2 ^ a [MOD q] := by simpa only [hmi] using hmodq
-  have hd : q ∣ 2 ^ a * p := by
-    apply Nat.add_modEq_left_iff.mp
-    simpa only [hmp, Nat.mul_add, Nat.mul_one, Nat.add_comm] using hmodm
-  have hqp : q ∣ p := (hq.dvd_mul.mp hd).resolve_left fun h =>
-    hq₂ ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp (hq.dvd_of_dvd_pow h))
-  have hqeq : q = p := (Nat.dvd_prime_two_le hp hq.two_le).mp hqp
-  have hmul : (q + 1) * 2 ^ a < m := by
-    rw [hmi]
-    exact (show (q + 1) * 2 ^ a < x from hqbound).trans_le (by omega)
-  rw [hqeq, hmp, Nat.mul_comm (p + 1)] at hmul
-  exact (lt_irrefl _ hmul)
+  exact ⟨fun h => exclude 0 (.inl rfl) (by simpa using h), fun p hp _ => exclude p (.inr hp)⟩
+

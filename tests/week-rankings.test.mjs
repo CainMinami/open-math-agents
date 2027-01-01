@@ -231,6 +231,27 @@ test("the cron makes the copy at most every 10 minutes and at a new week; a page
     const asked = laterReads;
     await minutes(30);
     assert.ok(laterReads - asked <= 4, String(laterReads - asked)); // (not every minute)
+    // 1 Jan 2027: the renewal, cut off every time, makes no board; the light job makes them alone, and a board with fewer points never replaces one
+    const LB = "json1:ledger-merged-lb2:", boardOf = () => Object.fromEntries(JSON.parse(kv.get(LB)).value.map((r) => [r.handle, r.points]));
+    const alone = async (many) => { for (let i = 0; i < many; i++) { now += 60_000; await renewTables(now); await settle(); } };
+    const fresh = async () => { now += 20 * 60_000; await db.renewLedgerMerges(); await settle(); for (const k of [...kv.keys()]) if (k.startsWith(LB)) kv.delete(k); };
+    laterRows = [["Geo.one", "alice", null, null, 0, "https://github.com/example/demo/pull/1", 30, "2026-12-22T09:00:00Z"], ["Geo.one", "bob", null, null, 0, "g:12", 30, "2026-12-19T09:00:00Z"]];
+    Object.assign(globalThis.__env, { LIVE_COPY: "1", PROFILE_COPIES: "1" });
+    await fresh();
+    assert.equal(kv.get(LB), undefined);
+    await alone(12);
+    const board = boardOf();
+    assert.ok(board.alice >= 30 && board.bob === 30 && board.carol >= 7, JSON.stringify(board));
+    assert.ok([1440, 60, 10].every((m) => kv.has(LB + m)));
+    // one person lower than on the last board, made after the restored one: keeps the last figure; the same before BOARD_FLOOR_AFTER is a correction
+    const { BOARD_FLOOR_AFTER } = await import("../lib/boardfloor.ts"), higher = JSON.parse(kv.get(LB)), top = higher.value.find((r) => r.handle === "bob");
+    top.points += 10; higher.at = 1;
+    kv.set(LB, JSON.stringify(higher));
+    await alone(12);
+    assert.ok(now < BOARD_FLOOR_AFTER);
+    assert.equal(boardOf().bob, 30, "a board made before the floor's date is not compared with");
+    for (const k of ["LIVE_COPY", "PROFILE_COPIES"]) delete globalThis.__env[k];
+    kv.delete(LB);
     laterRows = [];
     now = Date.parse("2026-12-27T23:40:00Z");
     await minutes(18);
@@ -248,7 +269,7 @@ test("the cron makes the copy at most every 10 minutes and at a new week; a page
 test("the rankings made from the list's copy and the slices are those of the whole ledger, field by field", async () => {
   let seed = 7;
   const rnd = (n) => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) % n;
-  const L = await import("../lib/ledger.ts"), { compactSolvedList } = await import("../lib/solvedrows.ts"), { ranksOf, rowsOf } = await import("../lib/tablesmake.ts");
+  const L = await import("../lib/ledger.ts"), { compactSolvedList } = await import("../lib/solvedrows.ts"), { BoardSum, ranksOf, rowsOf } = await import("../lib/tablesmake.ts");
   const { infoReader } = await import("../lib/weekranksmake.ts"), { publishProfileSlices } = await import("../lib/profileslicekv.ts");
   const { COMPENSATION_FILES } = await import("@/lib/compensation");
   const people = Array.from({ length: 40 }, (_, i) => `Person-${i}`), day = (n) => new Date(NOW - n * 3_600_000).toISOString();
@@ -276,6 +297,27 @@ test("the rankings made from the list's copy and the slices are those of the who
     const firstAt = (k) => (world.byHandle.get(k) ?? []).filter((c) => !L.isCompensation(c.problem_id)).map((c) => c.created_at).sort()[0];
     const want = { ...weekRankings(rankCredits(world, solved, extra, later), infoReader(), NOW, firstAt), later: true };
     assert.deepEqual(got, want);
+    // The boards, person by person, against the whole ledger's own merge (mergeBoard) over what the database's function would answer: written
+    // here from its SQL (oma_leaderboard2), not from the code under test.
+    const recorded = [...new Map([...solved, ...later].map((s) => [`${s.problem_id} ${s.pr_url}`, s])).values()];
+    const dbBoard = (rows, from) => {
+      const by = new Map();
+      for (const s of rows) if (Date.parse(s.created_at) >= from) by.set(s.handle, [...(by.get(s.handle) ?? []), s]);
+      return [...by].map(([handle, l]) => ({ handle, solved: new Set(l.map((s) => s.problem_id)).size, disproofs: l.filter((s) => s.polarity === "disproof").length,
+        points: l.reduce((n, s) => n + s.points, 0), agent: null, model: null, claims: 0, handed_back: 0, last_seen: null }));
+    };
+    // (the database keeps one spelling of a name; this test's rows have two)
+    const one = (l) => l.map((s) => ({ ...s, handle: s.handle.toLowerCase() })), figures = (l) => Object.fromEntries(l.map((r) => [r.handle.toLowerCase(), [r.points, r.solved, r.disproofs]]).sort());
+    for (const minutes of [undefined, 1440, 60, 10]) {
+      const b = new BoardSum(NOW, minutes), from = minutes ? NOW - minutes * 60_000 : -Infinity;
+      await ranksOf(list, later, null, [b]);
+      assert.equal(b.complete, true);
+      const ledger = L.mergeBoard(dbBoard(one(recorded), from), NOW, one(solved), NOW, extra.map((c) => ({ ...c, handle: c.handle.toLowerCase() })), world, minutes, NOW);
+      const made = await b.rows();
+      assert.deepEqual(figures(made), figures(ledger), String(minutes));
+      assert.deepEqual(made.map((r) => r.points), made.map((r) => r.points).sort((x, y) => y - x));
+      if (!minutes) assert.ok(made.length > 20 && later.some((s) => made.some((r) => r.handle.toLowerCase() === s.handle.toLowerCase())));
+    }
     const bare = weekRankings(rankCredits({ ...world, byHandle: new Map() }, solved, extra, later), infoReader(), NOW, firstAt);
     assert.notDeepEqual(bare.weeks, want.weeks); // (the dates of the ledger do count here)
     // each person's points are those of the merged list, the later proofs and the compensations, whatever the slices say
@@ -285,4 +327,71 @@ test("the rankings made from the list's copy and the slices are those of the who
     assert.equal(sum(other), sum(want));
     assert.ok(sum(want) >= total);
   } finally { Date.now = before; }
+});
+
+test("the home page's This week tab: the first lines of this week's board, or none when the copy is missing, old or empty", async () => {
+  const { homeWeek, weekStart } = await import("../lib/weekrank.ts");
+  const now = Date.parse("2026-12-30T17:00:00Z"), monday = new Date(weekStart(now)).toISOString().slice(0, 10);
+  assert.equal(monday, "2026-12-28");
+  const rows = Array.from({ length: 120 }, (_, i) => [i + 1, `p${i}`, 1000 - i, 5, 0]);
+  const ranks = { week: monday, thisWeek: { people: 120, points: 1, results: 1, rows } };
+  const w = homeWeek(ranks, now);
+  assert.equal(w.since, "2026-12-28");
+  assert.equal(w.rows.length, 100);
+  assert.deepEqual(w.rows[0], [1, "p0", 1000, 5, 0]);
+  assert.equal(homeWeek(ranks, now, 10).rows.length, 10);
+  assert.equal(homeWeek(null, now), null);
+  assert.equal(homeWeek([], now), null, "anything that is not a ranking");
+  assert.equal(homeWeek({ ...ranks, thisWeek: { ...ranks.thisWeek, rows: [] } }, now), null, "nobody yet this week");
+  assert.equal(homeWeek({ ...ranks, week: "2026-12-21" }, now), null, "a copy made last week is not this week");
+  // The page opens on All time, and never fails on the copy.
+  const { readFileSync } = await import("node:fs");
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  assert.match(read("components/HomePeople.tsx"), /id="hp-tab-all" className="hp-tab-in" defaultChecked/);
+  assert.doesNotMatch(read("components/HomePeople.tsx"), /id="hp-tab-week"[^>]*defaultChecked/);
+  assert.match(read("app/page.tsx"), /RANKINGS_ENABLED \? Promise\.resolve\(\)\.then\(getWeekRanks\)\.catch\(\(\) => null\) : null/);
+  assert.match(read("app/globals.css"), /#hp-tab-week:checked ~ \.hp-pane-week \{ display: block; \}/);
+  // the page says which week it shows, so that a copy of an earlier week is never shown as this week's (worker/entry.ts thisWeekOnly, tests/page-renewal.test.mjs)
+  assert.match(read("components/HomePeople.tsx"), /className="home-people" data-week=\{week\.since\}/);
+  assert.match(read("app/globals.css"), /\.home-people\[data-week="0000-00-00"\] \.hp-tab-in, \.home-people\[data-week="0000-00-00"\] \.hp-tabs, \.home-people\[data-week="0000-00-00"\] \.hp-pane-week \{ display: none !important; \}/);
+  assert.match(read("worker/entry.ts"), /NO_WEEK = "0000-00-00"/);
+});
+
+test("the boards of the last minutes: a second proof counts its problem where the first is out of the window; the window's first instant is in it; a compensation is points alone", async () => {
+  const { BoardSum } = await import("../lib/tablesmake.ts");
+  const at = (min) => new Date(NOW - min * 60_000).toISOString(), credit = (id, points, min, more) => ({ id, handle: "Ann", model: null, points, at: at(min + 5000), recorded: at(min), result: true, later: false, disproof: false, reduction: false, ...more });
+  const credits = [credit("p1", 10, 90), credit("p1", 4, 30, { result: false, later: true }), credit("p1", 2, 5, { result: false, later: true, disproof: true }), credit("p2", 7, 60), credit("p3", 1, 60.001), credit("p4", 50, 3, { result: false })];
+  const was = globalThis.fetch;
+  globalThis.fetch = async () => Response.json([]);
+  try {
+    const board = async (m) => { const b = new BoardSum(NOW, m); for (const c of credits) b.add(c); const [r] = await b.rows(); return [r.points, r.solved, r.disproofs]; };
+    assert.deepEqual([await board(1440), await board(60), await board(10)], [[74, 3, 1], [63, 2, 1], [52, 1, 1]]);
+  } finally { globalThis.fetch = was; }
+});
+
+test("old activity rows never bring their points into a newer board", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../lib/tablesmake.ts", import.meta.url), "utf8"), rows = src.slice(src.indexOf("async rows()"), src.indexOf("/** The rankings of a list"));
+  assert.match(rows, /\{ \.\.\.d, points: 0, solved: 0, disproofs: 0 \}/);
+  assert.match(rows, /Object\.assign\(r, \{ claims: d\.claims, handed_back: d\.handed_back, agent: [^,]+, model: [^}]+\}\)/);
+});
+
+test("nobody's points go down by accident: a few keep their last figure, many stop the board, a correction moves the date", async () => {
+  const { keepPoints } = await import("../lib/boardfloor.ts"), { readFileSync } = await import("node:fs");
+  const row = (handle, points, solved = 1) => ({ handle, points, solved, disproofs: 0, agent: null, model: null, claims: 0, handed_back: 0, last_seen: null });
+  const last = { at: 1000, value: [row("Ann", 50, 4), row("bob", 40), row("cat", 30), row("dan", 20), row("eve", 10), row("new", 0, 0)] };
+  const said = console.error; console.error = () => {};
+  try {
+    assert.deepEqual(keepPoints([row("ann", 49, 5), row("bob", 41), row("cat", 30), row("dan", 20), row("fay", 5)], last, 1000).map((r) => [r.handle, r.points, r.solved]),
+      [["ann", 50, 4], ["bob", 41, 1], ["cat", 30, 1], ["dan", 20, 1], ["eve", 10, 1], ["fay", 5, 1]]);
+    assert.throws(() => keepPoints([row("ann", 1), row("bob", 1), row("cat", 1), row("dan", 1), row("eve", 10)], last, 1000), /last board stays/);
+    const lower = [row("ann", 1)];
+    assert.equal(keepPoints(lower, last, 1001), lower, "a board made before the correction's date is not a floor");
+    assert.equal(keepPoints(lower, null, 0), lower);
+    // a full board: who has fallen below its last place is not missing
+    const full = Array.from({ length: 500 }, (_, i) => row(`p${i}`, 1000 - i));
+    assert.equal(keepPoints(full, { at: 5, value: [row("old", 400)] }, 0), full);
+  } finally { console.error = said; }
+  // both jobs that make the board go through it
+  for (const f of ["lib/tablesmake.ts", "lib/db.ts"]) assert.match(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /keepPoints\((all|v), last\)/);
 });

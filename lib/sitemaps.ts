@@ -1,13 +1,15 @@
 import "server-only";
 import { PROBLEMS, SOURCES } from "@/lib/catalog";
 import { SITE } from "@/lib/site";
-import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, COMPARE_ENABLED, CS_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, SEARCH_ENABLED, SUBMIT_ENABLED, VOTE_ENABLED } from "@/lib/flags";
+import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, COMPARE_ENABLED, CS_ENABLED, NEUROLOGY_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, SEARCH_ENABLED, SUBMIT_ENABLED, VOTE_ENABLED } from "@/lib/flags";
+import { mcpAnnounced } from "@/lib/mcp-flag";
 import { getLeaderboardKept } from "@/lib/db";
 import { physicsProblems } from "@/lib/physics";
 import { biologyProblems } from "@/lib/biology";
 import { biologyChallenges } from "@/lib/biology-challenges";
 import { csProblems } from "@/lib/cs";
 import { chemProblems } from "@/lib/chemistry";
+import { neuroProblems } from "@/lib/neurology";
 import { listDocs } from "@/lib/md";
 import { problemSlice, profileSitemapEntries, sitemapDate, sitemapNames, type SitemapEntry } from "@/lib/seocore";
 
@@ -18,7 +20,7 @@ import { problemSlice, profileSitemapEntries, sitemapDate, sitemapNames, type Si
  * SITEMAP_CHUNK per file. One sitemap holds at most 50,000 URLs and the catalogue is larger.
  * Physics pages are listed only with NEXT_PUBLIC_PHYSICS (lib/flags.ts), as before; biology pages (with its grand challenges)
  * only with NEXT_PUBLIC_BIOLOGY; computer-science pages only with NEXT_PUBLIC_CS; chemistry
- * pages only with NEXT_PUBLIC_CHEMISTRY.
+ * pages only with NEXT_PUBLIC_CHEMISTRY; neurology pages only with NEXT_PUBLIC_NEUROLOGY.
  */
 
 /** Every problem in sitemap order: most famous first, then by id (a stable order between two reads of the catalogue). */
@@ -52,6 +54,7 @@ function pageEntries(): SitemapEntry[] {
     // /propose answers 308 to /submit once "Submit a problem" is on: a sitemap lists only the address that answers 200.
     ...(SUBMIT_ENABLED ? ["submit", "proposed"] : ["propose"]).map((p) => daily(p)),
     ...(VOTE_ENABLED ? [daily("vote")] : []),
+    ...(mcpAnnounced() ? [daily("connect", 0.8)] : []),
     ...(SEARCH_ENABLED ? [daily("search")] : []),
     ...(ONE_STEP_ENABLED ? [daily("board/one-step")] : []),
     ...(COMPARE_ENABLED ? [daily("compare", 0.4)] : []),
@@ -72,6 +75,7 @@ function pageEntries(): SitemapEntry[] {
     ] : []),
     ...(CS_ENABLED ? [daily("cs"), ...csProblems().map((p) => ({ url: `${SITE}/cs/p/${p.id}`, priority: 0.6 }))] : []),
     ...(CHEMISTRY_ENABLED && chemProblems().length ? [daily("chemistry"), ...chemProblems().map((p) => ({ url: `${SITE}/chemistry/p/${p.id}`, priority: 0.6 }))] : []),
+    ...(NEUROLOGY_ENABLED && neuroProblems().length ? [daily("neurology"), ...neuroProblems().map((p) => ({ url: `${SITE}/neurology/p/${p.id}`, priority: 0.6 }))] : []),
   ];
 }
 

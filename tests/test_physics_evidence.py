@@ -118,6 +118,90 @@ with tempfile.TemporaryDirectory() as d:
     _, err = rec.record({"results": []}, pid, 7, "certified", ["bad login!"], "EXAMPLE ONLY: bound", False, None, d)
     ok(err is not None, "record: logins checked")
 
+# the large class: its list (.github/physics-large), its one data file (certificate.json), and who may add one
+import contextlib  # noqa: E402
+import io  # noqa: E402
+ok(ev.large_prs("# EXAMPLE\n12\n 13\t# why\n\n014\n0\n-5\n15 16\n1e3\n#17\n") == {12, 13}, "large: one number per line, with comments; any other line names nothing")
+ok(ev.large_prs("") == set() and ev.large_prs(None) == set() and ev.large_prs("# only comments\n") == set(), "large: an empty list names nobody")
+listed = open(os.path.join(HERE, "..", ".github", "physics-large"), encoding="utf-8").read()
+ok(all(ev.re.fullmatch(r"[ \t]*([1-9][0-9]{0,8})?[ \t]*(#.*)?", l) for l in listed.splitlines()),
+   "large: every line of main's list is a comment or a pull request number")
+DIGEST = "ab" * 32
+CJ = {"repository": "example-owner/example-repo", "tag": "v1.0", "asset": "example.bin", "sha256": DIGEST, "size": 1000}
+ok(ev.certificate(json.dumps(CJ)) == ([], ("https://github.com/example-owner/example-repo/releases/download/v1.0/example.bin", 1000, DIGEST)),
+   "certificate: the address is a GitHub release asset, built from the checked fields alone")
+ok(ev.certificate(json.dumps(dict(CJ, size=ev.CERT_MAX)))[0] == [] and ev.CERT_MAX == 512_000_000, "certificate: up to 512 MB")
+for what, c in {
+        "another host": dict(CJ, repository="example.org/x"), "a longer path": dict(CJ, repository="a/b/c"),
+        "a repository that climbs": dict(CJ, repository="example-owner/.."), "a repository with ..": dict(CJ, repository="example-owner/a..b"),
+        "an address as repository": dict(CJ, repository="https://example.org/a/b"), "a user in the repository": dict(CJ, repository="a@example.org/b"),
+        "a tag with a slash": dict(CJ, tag="v1/../../x"), "a tag with a newline": dict(CJ, tag="v1\n"), "an empty tag": dict(CJ, tag=""),
+        "an asset with a query": dict(CJ, asset="e.bin?x=1"), "an asset with a fragment": dict(CJ, asset="e.bin#x"),
+        "an asset with ..": dict(CJ, asset="a..b"), "an encoded character": dict(CJ, asset="a%2Fb"), "a hidden asset": dict(CJ, asset=".bin"),
+        "curl's braces": dict(CJ, asset="{a,b}"), "a space": dict(CJ, asset="a b"), "a name of 101 characters": dict(CJ, asset="a" * 101),
+        "an uppercase digest": dict(CJ, sha256=DIGEST.upper()), "a short digest": dict(CJ, sha256="ab"), "a digest that is not text": dict(CJ, sha256=1),
+        "more than 512 MB": dict(CJ, size=ev.CERT_MAX + 1), "no byte": dict(CJ, size=0), "a float size": dict(CJ, size=1000.0),
+        "a boolean size": dict(CJ, size=True), "a size as text": dict(CJ, size="1000"),
+        "one more key": dict(CJ, url="https://example.org/"), "a missing key": {k: v for k, v in CJ.items() if k != "size"},
+        "a list": [CJ]}.items():
+    e, spec = ev.certificate(json.dumps(c))
+    ok(e and spec is None, f"certificate: {what} is refused")
+ok(all(ev.certificate(x) == (ev.certificate(x)[0], None) and ev.certificate(x)[0] for x in ("{not json", " " * 2001, None)),
+   "certificate: broken JSON, more than 2 KB and no text are refused")
+fc = {f"{D}/run.py": "print(1)\n", f"{D}/claim.json": '{"interval": ["0", "1"]}', f"{D}/README.md": README, f"{D}/certificate.json": json.dumps(CJ)}
+f8, rd8 = files(fc)
+ok(ev.check(f8, "alice", pid, rd8, CERT) == ["unexpected files for the certified contract: certificate.json"],
+   "large: certificate.json is refused, as any other file, for a pull request that is not listed")
+ok(ev.check(f8, "alice", pid, rd8, CERT, large=True) == [] and ev.check(f8, "alice", pid, rd8, dict(CERT, verify="reproducible"), large=True)
+   == ["claim.json: a reproducible claim is {\"result\": ..., \"tolerance\": \"1e-9\"}"], "large: certificate.json is accepted for a listed pull request (certified, reproducible)")
+ok(ev.check(f, "alice", pid, rd, CERT, large=True) == [], "large: a listed pull request needs no certificate.json")
+f9, rd9 = files(dict(fc, **{f"{D}/certificate.json": json.dumps(dict(CJ, repository="example.org/x"))}))
+ok(ev.check(f9, "alice", pid, rd9, CERT, large=True) == ["certificate.json: repository: <owner>/<name> of a public GitHub repository"],
+   "large: a certificate.json that names anything else is refused")
+f10, rd10 = files(dict(fc, **{f"{D}/data.bin": "x"}))
+ok(ev.check(f10, "alice", pid, rd10, CERT, large=True) == ["unexpected files for the certified contract: data.bin"], "large: no other file is added")
+f11, rd11 = files({f"{D}/review.md": README, f"{D}/certificate.json": json.dumps(CJ)})
+ok(ev.check(f11, "alice", pid, rd11, REVIEW, large=True) == ["unexpected files for the review contract: certificate.json"], "large: nothing changes for the review contract")
+ok(any("500 KB" in x for x in ev.check([(f"{D}/run.py", 500_001)], "alice", pid, None, CERT, large=True)), "large: a file is still at most 500 KB")
+
+
+def cli(*argv):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        status = ev.main(list(argv))
+    return status, buf.getvalue().strip()
+
+
+with tempfile.TemporaryDirectory() as d:
+    lst = os.path.join(d, "physics-large")
+    open(lst, "w").write("# EXAMPLE\n77\n")
+    ok(cli("--class", lst, "77") == (0, "large"), "--class: a listed pull request is large")
+    ok(all(cli("--class", lst, n) == (0, "default") for n in ("78", "7", "777", "077", "77\n", " 77", "-77", "", "all", "*")),
+       "--class: any other number, and anything that is not a number, is default")
+    ok(cli("--class", os.path.join(d, "missing"), "77") == (0, "default") and cli("--class", d, "77") == (0, "default"), "--class: no list, everything is default")
+    open(lst, "wb").write(b"\xff\xfe77\n")
+    ok(cli("--class", lst, "77") == (0, "default"), "--class: an unreadable list, everything is default")
+    cj = os.path.join(d, "certificate.json")
+    json.dump(CJ, open(cj, "w"))
+    ok(cli("--certificate", cj) == (0, f"https://github.com/example-owner/example-repo/releases/download/v1.0/example.bin\n1000\n{DIGEST}"),
+       "--certificate: the address, the size and the SHA-256, one per line (for tools/physics_run.sh)")
+    json.dump(dict(CJ, tag="v1/x"), open(cj, "w"))
+    st, msg = cli("--certificate", cj)
+    ok(st == 1 and msg.startswith("tag:") and "\n" not in msg, "--certificate: the reasons on one line, exit 1")
+    os.symlink(lst, os.path.join(d, "link.json"))
+    ok(cli("--certificate", os.path.join(d, "link.json"))[0] == 1 and cli("--certificate", os.path.join(d, "none.json"))[0] == 1
+       and cli("--certificate", d)[0] == 1, "--certificate: a link, a missing file and a folder are refused")
+    # the command line of the check: --large, and nothing without it
+    saved, ev.physics_check.DIR = ev.physics_check.DIR, d
+    json.dump(CERT, open(os.path.join(d, pid + ".json"), "w"))
+    os.makedirs(os.path.join(d, "co", D))
+    for path, text in fc.items():
+        open(os.path.join(d, "co", path), "w").write(text)
+    args = ["--root", os.path.join(d, "co"), "--author", "alice", "--problem", pid] + sorted(fc)
+    ok(cli(*args) == (1, "Not accepted:\n  - unexpected files for the certified contract: certificate.json"), "CLI: without --large, certificate.json is refused")
+    ok(cli(*args, "--large") == (0, "OK: ready for its check") and cli("--large", *args) == (0, "OK: ready for its check"), "CLI: --large accepts it")
+    ev.physics_check.DIR = saved
+
 # the untrusted check workflow: pull_request only, read-only, no secrets, contribution data only via env
 wf = open(os.path.join(HERE, "..", ".github", "workflows", "physics-check.yml"), encoding="utf-8").read()
 ok("pull_request_target" not in wf.replace("never pull_request_target", ""), "workflow: never pull_request_target")
@@ -132,9 +216,23 @@ ok(wf.count('read_tree.sh" sparse "$main")') == 1 and "(cd base && PATTERNS=" in
    "workflow: the checks run from main, never from the pull request")
 import re as _re
 expr_lines = [l for l in wf.splitlines() if "${{" in l]
-ok(all(_re.match(r"^\s*([A-Z_]+|run-name|group|if):", l) for l in expr_lines),
-   "workflow: expressions only in env/if/names, never inside a run script")
+ok(all(_re.match(r"^\s*([A-Z_]+|run-name|group|if|timeout-minutes):", l) for l in expr_lines),
+   "workflow: expressions only in env/if/names/time limits, never inside a run script")
 ok(wf.count("::stop-commands::") == 3, "workflow: contribution output printed with workflow commands stopped")
+# the large class is main's decision: the list is main's file, and the pull request's number is all that is looked up
+ok(wf.count("physics-large") >= 2 and 'python3 -I base/tools/physics_evidence_check.py --class base/.github/physics-large "$PR")' in wf
+   and "pr/.github" not in wf and "PR: ${{ github.event.pull_request.number }}" in wf,
+   "workflow: the class is read from main's list, by main's tool, for the pull request's number")
+ok("/.github/\\n!/.github/*/' READ_LIST=1" in wf and wf.count("/.github/\\n") == 1, "workflow: main's .github files are read for it (never the pull request's)")
+ok(wf.count("PHYSICS_CLASS") == 1 and "          PHYSICS_CLASS: ${{ steps.files.outputs.class }}\n" in wf
+   and "          CLASS: ${{ steps.files.outputs.class }}\n" in wf and 'if [ "$CLASS" = large ]; then large=(--large); fi' in wf,
+   "workflow: the format check and the run get the class that main's list gives, and no other")
+ok(not any(v in wf for v in ("PHYSICS_CERTIFICATE", "PHYSICS_TIMEOUT", "curl -L", "wget")), "workflow: it sets no limit and downloads no data file itself (tools/physics_run.sh does)")
+import yaml as _yaml  # noqa: E402
+_job = _yaml.safe_load(wf)["jobs"]["check"]
+_limits = [s.get("timeout-minutes") for s in _job["steps"]]
+ok(_job["timeout-minutes"] == 100 and _limits == [None, None, None, "${{ steps.files.outputs.class == 'large' && 60 || 14 }}", None, None],
+   "workflow: the run step has 14 minutes (default class: as before, 50 with the reads) or 60 (large class), in a job of 100")
 
 print(f"\n{'FAILED' if FAIL else 'all passed'} ({FAIL} failures)")
 sys.exit(1 if FAIL else 0)

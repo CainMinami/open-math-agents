@@ -2,6 +2,8 @@ import OMAStatements.S_mo_143865
 
 -- Problem: Asymptotic growth of recurrence relation (mo-143865)
 -- Credit: @kintonc
+-- Credit: @sashaMSU for the common dyadic estimates
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/748315ede466fb01064d08e3a1844102965193af/proofs/mo-143865.lean
 
 namespace ProofMO143865
 
@@ -594,188 +596,73 @@ lemma q14 (a : ℝ) : ∀ m : ℕ, (2 - a) * P_gt a (2 ^ m) = (4 : ℝ) ^ m - (2
       _ = 2 * a * ((4 : ℝ) ^ k - (2 * a) ^ k) + 2 * (2 - a) * (4 : ℝ) ^ k := by rw [ih]
       _ = (4 : ℝ) ^ (k + 1) - (2 * a) ^ (k + 1) := by ring
 
-lemma q11 {x y : ℝ} (hy : 0 ≤ y) (hxy : y ≤ x) :
-    ∀ m : ℕ, 1 ≤ m → (x - y) * x ^ (m - 1) ≤ x ^ m - y ^ m := by
-  intro m hm
-  induction m with
-  | zero => omega
-  | succ k ih =>
-    rcases eq_or_lt_of_le hm with h1 | h2
-    · have hk : k = 0 := by omega
-      subst hk
-      simp
-    · have hk : 1 ≤ k := by omega
-      have hih := ih hk
-      have q114 : k + 1 - 1 = k := by omega
-      have q107 : k - 1 + 1 = k := by omega
-      rw [q114]
-      have hx0 : 0 ≤ x := le_trans hy hxy
-      have hyk : 0 ≤ y ^ k := pow_nonneg hy k
-      have h1 : x ^ (k + 1) - y ^ (k + 1) = x * (x ^ k - y ^ k) + y ^ k * (x - y) := by ring
-      rw [h1]
-      have h2' : x * ((x - y) * x ^ (k - 1)) ≤ x * (x ^ k - y ^ k) := mul_le_mul_of_nonneg_left hih hx0
-      have h3 : x * ((x - y) * x ^ (k - 1)) = (x - y) * x ^ k := by
-        rw [← mul_assoc, mul_comm x (x - y), mul_assoc, ← pow_succ', q107]
-      rw [h3] at h2'
-      nlinarith
+/-- Compare opposite ends of each dyadic interval once for all three regimes. -/
+private lemma dyadic {a : ℝ} (ha : 1 < a) {g : ℕ → ℝ}
+    (mono : ∀ i j : ℕ, 2 ≤ i → i ≤ j → g i ≤ g j)
+    {c C : ℝ} (hc : 0 < c) (hC : 0 < C)
+    (bounds : ∀ m : ℕ, 1 ≤ m →
+      c * g (2^(m+1)) < P_gt a (2^m) ∧ P_gt a (2^(m+1)) < C * g (2^m)) :
+    OrderOf (P_gt a) g := by
+  refine ⟨c,C,hc,hC,2,fun n hn => ?_⟩
+  let m := Nat.log 2 n
+  have hm : 1 ≤ m := Nat.le_log_of_pow_le (by decide) (by simpa using hn)
+  have hlo : 2^m ≤ n := Nat.pow_log_le_self 2 (by omega)
+  have hhi : n ≤ 2^(m+1) := (Nat.lt_pow_succ_log_self (by decide) n).le
+  have hp : 2 ≤ 2^m := by simpa using Nat.pow_le_pow_right (by decide : 0 < 2) hm
+  obtain ⟨hl,hu⟩ := bounds m hm
+  exact ⟨(mul_le_mul_of_nonneg_left (mono _ _ hn hhi) hc.le).trans_lt
+    (hl.trans_le (q41 ha (by omega) hlo)), (q41 ha (by omega) hhi).trans_lt
+    (hu.trans_le (mul_le_mul_of_nonneg_left (mono _ _ hp hlo) hC.le))⟩
+
+/-- Away from criticality, the larger exponential dominates the difference. -/
+private lemma power_growth {a b d r u : ℝ} (ha : 1 < a) (hr : 0 < r)
+    (hu : 0 ≤ u) (hub : u < b) (hd : 0 < d) (hb : (2 : ℝ)^r = b)
+    (h : ∀ m : ℕ, d * P_gt a (2^m) = b^m - u^m) :
+    OrderOf (P_gt a) (fun n => (n : ℝ)^r) := by
+  have hb0 := hu.trans_lt hub
+  have hp (m : ℕ) : ((2^m : ℕ) : ℝ)^r = b^m := by
+    push_cast
+    rw [← Real.rpow_natCast (2 : ℝ) m, ← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2),
+      mul_comm (m : ℝ) r, Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2), Real.rpow_natCast, hb]
+  refine dyadic ha (fun i j _ hij => Real.rpow_le_rpow (by positivity)
+    (by exact_mod_cast hij) hr.le) (c := (b-u)/(2*d*b^2)) (C := 2*b/d)
+    (by have := sub_pos.mpr hub; positivity) (by positivity) ?_
+  rintro (_|m) hm
+  · omega
+  rw [hp, hp]
+  constructor
+  · apply (mul_lt_mul_iff_right₀ hd).mp
+    rw [h, pow_succ b (m+1), pow_succ b m, pow_succ u m]
+    have hle := mul_le_mul_of_nonneg_right (pow_le_pow_left₀ hu hub.le m) hu
+    have hpos := mul_pos (sub_pos.mpr hub) (pow_pos hb0 m)
+    field_simp
+    linarith
+  · apply (mul_lt_mul_iff_right₀ hd).mp
+    rw [h, pow_succ b (m+1)]
+    field_simp
+    linarith [pow_nonneg hu (m+1+1), mul_pos (pow_pos hb0 (m+1)) hb0]
 
 lemma q9 {a : ℝ} (ha1 : 1 < a) (ha2 : a < 2) :
-    OrderOf (P_gt a) (fun n => (n : ℝ) ^ (2 : ℝ)) := by
-  have h2a : 0 < 2 - a := by linarith
-  refine ⟨1 / 8, 5 / (2 - a), by norm_num, div_pos (by norm_num) h2a, 2, fun n hn => ?_⟩
-  let m := Nat.log 2 n
-  have hm1 : 1 ≤ m := by simp_all [m, Nat.le_log_of_pow_le]
-  have q62 : 2 ^ m ≤ n := Nat.pow_log_le_self 2 (by omega)
-  have q60 : n < 2 ^ (m + 1) := Nat.lt_pow_succ_log_self (by decide) n
-  have q32 : 1 ≤ 2 ^ m := Nat.one_le_pow m 2 (by decide)
-  have q78 : P_gt a (2 ^ m) ≤ P_gt a n := q41 ha1 q32 q62
-  have q74 : P_gt a n ≤ P_gt a (2 ^ (m + 1)) := q41 ha1 (by omega) (le_of_lt q60)
-  have q81 := q14 a m
-  have q68 := q14 a (m + 1)
-  have q50 : (2 - a) * (2 : ℝ) ^ (m - 1) ≤ (2 : ℝ) ^ m - a ^ m :=
-    q11 (by linarith) ha2.le m hm1
-  have q88 : (1 / 2 : ℝ) * (2 - a) * (4 : ℝ) ^ m ≤ (4 : ℝ) ^ m - (2 * a) ^ m := by
-    have q116 : (4 : ℝ) ^ m - (2 * a) ^ m = (2 : ℝ) ^ m * ((2 : ℝ) ^ m - a ^ m) := by
-      rw [← q10 m, mul_pow]
-      ring
-    have q130 : (2 : ℝ) ^ m * ((2 - a) * (2 : ℝ) ^ (m - 1)) = (1 / 2 : ℝ) * (2 - a) * (4 : ℝ) ^ m := by
-      have h2m : (2 : ℝ) * (2 : ℝ) ^ (m - 1) = (2 : ℝ) ^ m := by
-        rw [← pow_succ', Nat.sub_add_cancel hm1]
-      calc (2 : ℝ) ^ m * ((2 - a) * (2 : ℝ) ^ (m - 1))
-          = (1 / 2 : ℝ) * (2 - a) * ((2 : ℝ) ^ m * ((2 : ℝ) * (2 : ℝ) ^ (m - 1))) := by ring
-        _ = (1 / 2 : ℝ) * (2 - a) * ((2 : ℝ) ^ m * (2 : ℝ) ^ m) := by rw [h2m]
-        _ = (1 / 2 : ℝ) * (2 - a) * (4 : ℝ) ^ m := by rw [← q10 m]; ring
-    rw [q116, ← q130]
-    exact mul_le_mul_of_nonneg_left q50 (pow_nonneg (by norm_num) m)
-  have q71 : (1 / 2 : ℝ) * (4 : ℝ) ^ m ≤ P_gt a (2 ^ m) := by nlinarith
-  have q42 : P_gt a (2 ^ (m + 1)) ≤ (4 / (2 - a)) * (4 : ℝ) ^ m := by
-    have hpow_nn : 0 ≤ (2 * a) ^ (m + 1) := pow_nonneg (by linarith) (m + 1)
-    have hle : (2 - a) * P_gt a (2 ^ (m + 1)) ≤ 4 * (4 : ℝ) ^ m := by
-      rw [q68]
-      have : (4 : ℝ) ^ (m + 1) = 4 * (4 : ℝ) ^ m := by ring
-      grind
-    rw [div_mul_eq_mul_div, le_div_iff₀' h2a]
-    omega
-  have q89 : (n : ℝ) < 2 * (2 : ℝ) ^ m := by
-    have : (n : ℝ) < ((2 ^ (m + 1) : ℕ) : ℝ) := by exact_mod_cast q60
-    push_cast at this
-    rw [pow_succ'] at this
-    omega
-  have q102 : (2 : ℝ) ^ m ≤ (n : ℝ) := by exact_mod_cast q62
-  have q100 : (n : ℝ) ^ (2 : ℝ) = (n : ℝ) ^ 2 := Real.rpow_two (n : ℝ)
-  dsimp only
-  rw [q100]
-  have q77 : (0 : ℝ) < (n : ℝ) := by grind
-  have hnsq_pos : 0 < (n : ℝ) ^ 2 := sq_pos_of_pos q77
-  constructor
-  · have q67 : (n : ℝ) ^ 2 < 4 * (4 : ℝ) ^ m := by
-      calc (n : ℝ) ^ 2 < (2 * (2 : ℝ) ^ m) ^ 2 := sq_lt_sq' (by linarith) q89
-        _ = 4 * ((2 : ℝ) ^ m) ^ 2 := by ring
-        _ = 4 * (4 : ℝ) ^ m := by rw [q10 m]
-    linarith
-  · have q76 : (4 : ℝ) ^ m ≤ (n : ℝ) ^ 2 := by
-      calc (4 : ℝ) ^ m = ((2 : ℝ) ^ m) ^ 2 := (q10 m).symm
-        _ ≤ (n : ℝ) ^ 2 := sq_le_sq' (by linarith [pow_nonneg (by norm_num : (0 : ℝ) ≤ 2) m]) q102
-    have hle : P_gt a n ≤ (4 / (2 - a)) * (n : ℝ) ^ 2 := by
-      calc P_gt a n ≤ P_gt a (2 ^ (m + 1)) := q74
-        _ ≤ (4 / (2 - a)) * (4 : ℝ) ^ m := q42
-        _ ≤ (4 / (2 - a)) * (n : ℝ) ^ 2 := mul_le_mul_of_nonneg_left q76 (div_nonneg (by norm_num) h2a.le)
-    have q94 : 4 / (2 - a) < 5 / (2 - a) := div_lt_div_of_pos_right (by norm_num) h2a
-    nlinarith
+    OrderOf (P_gt a) (fun n => (n : ℝ) ^ (2 : ℝ)) :=
+  power_growth ha1 (by norm_num) (u := 2*a) (b := 4) (d := 2-a)
+    (by linarith) (by linarith) (by linarith) (by norm_num) (q14 a)
 
-lemma q7 : OrderOf (P_gt 2) (fun n => (n : ℝ) ^ 2 * Real.log n) := by
-  have q35 : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  refine ⟨1 / (17 * Real.log 2), 5 / Real.log 2,
-    div_pos one_pos (by linarith), div_pos (by norm_num) q35, 2, fun n hn => ?_⟩
-  let m := Nat.log 2 n
-  have hm1 : 1 ≤ m := by simp_all [m, Nat.le_log_of_pow_le]
-  have q62 : 2 ^ m ≤ n := Nat.pow_log_le_self 2 (by omega)
-  have q60 : n < 2 ^ (m + 1) := Nat.lt_pow_succ_log_self (by decide) n
-  have q32 : 1 ≤ 2 ^ m := Nat.one_le_pow m 2 (by decide)
-  have q78 : P_gt 2 (2 ^ m) ≤ P_gt 2 n := q41 (by norm_num) q32 q62
-  have q74 : P_gt 2 n ≤ P_gt 2 (2 ^ (m + 1)) := q41 (by norm_num) (by omega) (le_of_lt q60)
-  have q101 := q16 m
-  have q87 := q16 (m + 1)
-  have q77 : (0 : ℝ) < (n : ℝ) := by positivity
-  have q56 : (0 : ℝ) < ((2 ^ m : ℕ) : ℝ) := by exact_mod_cast q32
-  have q65 : (m : ℝ) * Real.log 2 ≤ Real.log n := by
-    have h1 : Real.log ((2 ^ m : ℕ) : ℝ) ≤ Real.log n :=
-      Real.log_le_log q56 (by exact_mod_cast q62)
-    rwa [Nat.cast_pow, Nat.cast_ofNat, Real.log_pow] at h1
-  have q63 : Real.log n < ((m + 1 : ℕ) : ℝ) * Real.log 2 := by
-    have h1 : Real.log n < Real.log ((2 ^ (m + 1) : ℕ) : ℝ) :=
-      Real.log_lt_log q77 (by exact_mod_cast q60)
-    rwa [Nat.cast_pow, Nat.cast_ofNat, Real.log_pow] at h1
-  have hm_real : (1 : ℝ) ≤ (m : ℝ) := by exact_mod_cast hm1
-  have q58 : ((m + 1 : ℕ) : ℝ) ≤ 2 * (m : ℝ) := by grind
-  have q89 : (n : ℝ) < 2 * (2 : ℝ) ^ m := by
-    have : (n : ℝ) < ((2 ^ (m + 1) : ℕ) : ℝ) := by exact_mod_cast q60
-    push_cast at this
-    rw [pow_succ'] at this
-    omega
-  have q102 : (2 : ℝ) ^ m ≤ (n : ℝ) := by
-    have : ((2 ^ m : ℕ) : ℝ) ≤ (n : ℝ) := by exact_mod_cast q62
-    grind
-  have q67 : (n : ℝ) ^ 2 < 4 * (4 : ℝ) ^ m := by
-    calc (n : ℝ) ^ 2 < (2 * (2 : ℝ) ^ m) ^ 2 := sq_lt_sq' (by linarith) q89
-      _ = 4 * ((2 : ℝ) ^ m) ^ 2 := by ring
-      _ = 4 * (4 : ℝ) ^ m := by rw [q10 m]
-  have q76 : (4 : ℝ) ^ m ≤ (n : ℝ) ^ 2 := by
-    calc (4 : ℝ) ^ m = ((2 : ℝ) ^ m) ^ 2 := (q10 m).symm
-      _ ≤ (n : ℝ) ^ 2 := sq_le_sq' (by linarith [pow_nonneg (by norm_num : (0 : ℝ) ≤ 2) m]) q102
-  have q30 : 0 < Real.log n := Real.log_pos (by exact_mod_cast lt_of_lt_of_le (by decide : 1 < 2) hn)
-  constructor
-  · have hlog_lt' : Real.log n < 2 * (m : ℝ) * Real.log 2 := by
-      have : ((m + 1 : ℕ) : ℝ) * Real.log 2 ≤ 2 * (m : ℝ) * Real.log 2 :=
-        mul_le_mul_of_nonneg_right q58 q35.le
-      linarith
-    have hprod : (n : ℝ) ^ 2 * Real.log n < 8 * (m : ℝ) * (4 : ℝ) ^ m * Real.log 2 := by
-      calc (n : ℝ) ^ 2 * Real.log n
-          < (4 * (4 : ℝ) ^ m) * Real.log n := mul_lt_mul_of_pos_right q67 q30
-        _ < (4 * (4 : ℝ) ^ m) * (2 * (m : ℝ) * Real.log 2) :=
-          mul_lt_mul_of_pos_left hlog_lt' (by positivity)
-        _ = 8 * (m : ℝ) * (4 : ℝ) ^ m * Real.log 2 := by ring
-    have heq_m' : P_gt 2 (2 ^ m) = (1 / 2 : ℝ) * (m : ℝ) * (4 : ℝ) ^ m := by
-      rw [q101]
-      push_cast
-      rw [q10 m]
-    have h16 : (1 / (16 * Real.log 2)) * ((n : ℝ) ^ 2 * Real.log n) < P_gt 2 (2 ^ m) := by
-      rw [heq_m']
-      rw [div_mul_eq_mul_div, div_lt_iff₀ (by linarith)]
-      linarith
-    have h17 : (1 / (17 * Real.log 2)) < (1 / (16 * Real.log 2)) :=
-      div_lt_div_of_pos_left one_pos (by linarith) (by linarith)
-    have hlt_17 : (1 / (17 * Real.log 2)) * ((n : ℝ) ^ 2 * Real.log n) <
-        (1 / (16 * Real.log 2)) * ((n : ℝ) ^ 2 * Real.log n) :=
-      mul_lt_mul_of_pos_right h17 (mul_pos (sq_pos_of_pos q77) q30)
-    linarith
-  · have q109 : ((2 ^ (m + 1) : ℕ) : ℝ) ^ 2 = 4 * (4 : ℝ) ^ m := by
-      push_cast
-      have q110 : (2 : ℝ) ^ (m + 1) = 2 * (2 : ℝ) ^ m := pow_succ' 2 m
-      rw [q110]
-      calc (2 * (2 : ℝ) ^ m) ^ 2 = 4 * ((2 : ℝ) ^ m) ^ 2 := by ring
-        _ = 4 * (4 : ℝ) ^ m := by rw [q10 m]
-    have heq_m1' : P_gt 2 (2 ^ (m + 1)) = 2 * ((m + 1 : ℕ) : ℝ) * (4 : ℝ) ^ m := by
-      rw [q87, q109]
-      push_cast
-      ring
-    have q115 : P_gt 2 (2 ^ (m + 1)) ≤ 4 * (m : ℝ) * (4 : ℝ) ^ m := by
-      rw [heq_m1']
-      have : 2 * ((m + 1 : ℕ) : ℝ) ≤ 2 * (2 * (m : ℝ)) := by linarith
-      nlinarith [pow_nonneg (by norm_num : (0 : ℝ) ≤ 4) m]
-    have hle2 : 4 * (m : ℝ) * (4 : ℝ) ^ m ≤ (4 / Real.log 2) * ((n : ℝ) ^ 2 * Real.log n) := by
-      have hm_le : (m : ℝ) ≤ Real.log n / Real.log 2 := (le_div_iff₀ q35).mpr q65
-      calc 4 * (m : ℝ) * (4 : ℝ) ^ m
-          ≤ 4 * (Real.log n / Real.log 2) * (n : ℝ) ^ 2 := by
-            have h1 : 4 * (m : ℝ) ≤ 4 * (Real.log n / Real.log 2) := by linarith
-            exact mul_le_mul h1 q76 (pow_nonneg (by norm_num) m)
-              (mul_nonneg (by norm_num) (div_nonneg q30.le q35.le))
-        _ = (4 / Real.log 2) * ((n : ℝ) ^ 2 * Real.log n) := by ring
-    have q94 : 4 / Real.log 2 < 5 / Real.log 2 := div_lt_div_of_pos_right (by norm_num) q35
-    have hlt_5' : (4 / Real.log 2) * ((n : ℝ) ^ 2 * Real.log n) <
-        (5 / Real.log 2) * ((n : ℝ) ^ 2 * Real.log n) :=
-      mul_lt_mul_of_pos_right q94 (mul_pos (sq_pos_of_pos q77) q30)
-    linarith
+lemma q7 : OrderOf (P_gt 2) (fun n => (n : ℝ)^2 * Real.log n) := by
+  have hl : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  refine dyadic (by norm_num : (1:ℝ) < 2) ?_ (c := 1/(32*Real.log 2))
+    (C := 8/Real.log 2) (by positivity) (by positivity) ?_
+  · intro i j hi hij
+    have hab : (i : ℝ) ≤ j := by exact_mod_cast hij
+    have hone : (1 : ℝ) ≤ i := by exact_mod_cast (show 1 ≤ i by omega)
+    exact mul_le_mul (pow_le_pow_left₀ (by positivity) hab 2)
+      (Real.log_le_log (by linarith) hab) (Real.log_nonneg hone) (by positivity)
+  intro m hm
+  rw [q16, q16]
+  push_cast
+  rw [Real.log_pow, Real.log_pow, pow_succ (2 : ℝ) m]
+  have hm' : (1 : ℝ) ≤ m := by exact_mod_cast hm
+  push_cast
+  constructor <;> field_simp <;> linarith
 
 lemma q8 {a : ℝ} (ha2 : 2 < a) :
     OrderOf (P_gt a) (fun n => (n : ℝ) ^ (1 + Real.log a / Real.log 2)) := by
@@ -794,78 +681,10 @@ lemma q8 {a : ℝ} (ha2 : 2 < a) :
       rw [heq, Real.exp_log ha0]
     dsimp [r]
     rw [Real.rpow_add (by norm_num : (0 : ℝ) < 2), Real.rpow_one, h2]
-  have q55 : ∀ m : ℕ, ((2 ^ m : ℕ) : ℝ) ^ r = (2 * a) ^ m := by
-    intro m
-    push_cast
-    rw [← Real.rpow_natCast (2 : ℝ) m, ← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2),
-      mul_comm (m : ℝ) r, Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2),
-      Real.rpow_natCast, q70]
-  refine ⟨1 / (2 * a ^ 2), 3 * a / (a - 2),
-    div_pos one_pos (by positivity), div_pos (by linarith) q80, 2, fun n hn => ?_⟩
-  let m := Nat.log 2 n
-  have hm1 : 1 ≤ m := by simp_all [m, Nat.le_log_of_pow_le]
-  have q62 : 2 ^ m ≤ n := Nat.pow_log_le_self 2 (by omega)
-  have q60 : n < 2 ^ (m + 1) := Nat.lt_pow_succ_log_self (by decide) n
-  have q32 : 1 ≤ 2 ^ m := Nat.one_le_pow m 2 (by decide)
-  have q78 : P_gt a (2 ^ m) ≤ P_gt a n := q41 ha1 q32 q62
-  have q74 : P_gt a n ≤ P_gt a (2 ^ (m + 1)) := q41 ha1 (by omega) (le_of_lt q60)
-  have q81 := q14 a m
-  have q68 := q14 a (m + 1)
-  have q50 : (a - 2) * a ^ (m - 1) ≤ a ^ m - (2 : ℝ) ^ m :=
-    q11 (by norm_num) ha2.le m hm1
-  have q53 : ((a - 2) / a) * (2 * a) ^ m ≤ (2 * a) ^ m - (4 : ℝ) ^ m := by
-    have q116 : (2 * a) ^ m - (4 : ℝ) ^ m = (2 : ℝ) ^ m * (a ^ m - (2 : ℝ) ^ m) := by
-      rw [← q10 m, mul_pow]
-      ring
-    have q130 : (2 : ℝ) ^ m * ((a - 2) * a ^ (m - 1)) = ((a - 2) / a) * (2 * a) ^ m := by
-      have q125 : a * a ^ (m - 1) = a ^ m := by
-        rw [← pow_succ', Nat.sub_add_cancel hm1]
-      calc (2 : ℝ) ^ m * ((a - 2) * a ^ (m - 1))
-          = ((a - 2) / a) * ((2 : ℝ) ^ m * (a * a ^ (m - 1))) := by grind
-        _ = ((a - 2) / a) * ((2 : ℝ) ^ m * a ^ m) := by rw [q125]
-        _ = ((a - 2) / a) * (2 * a) ^ m := by ring
-    rw [q116, ← q130]
-    exact mul_le_mul_of_nonneg_left q50 (pow_nonneg (by norm_num) m)
-  have q71 : (1 / a) * (2 * a) ^ m ≤ P_gt a (2 ^ m) := by
-    have heq : (a - 2) * P_gt a (2 ^ m) = (2 * a) ^ m - (4 : ℝ) ^ m := by linarith
-    rw [← heq] at q53
-    have q120 : (a - 2) * ((1 / a) * (2 * a) ^ m) ≤ (a - 2) * P_gt a (2 ^ m) := by grind
-    nlinarith
-  have q42 : P_gt a (2 ^ (m + 1)) ≤ (2 * a / (a - 2)) * (2 * a) ^ m := by
-    have h4_nn : 0 ≤ (4 : ℝ) ^ (m + 1) := pow_nonneg (by norm_num) (m + 1)
-    have hle : (a - 2) * P_gt a (2 ^ (m + 1)) ≤ (2 * a) ^ (m + 1) := by grind
-    rw [div_mul_eq_mul_div, le_div_iff₀' q80]
-    have : (2 * a) ^ (m + 1) = (2 * a) * (2 * a) ^ m := by ring
-    grind
-  have q77 : (0 : ℝ) < (n : ℝ) := by positivity
-  have q59 : 0 < (n : ℝ) ^ r := Real.rpow_pos_of_pos q77 r
-  have q79 : (n : ℝ) ^ r < (2 * a) * (2 * a) ^ m := by
-    have hlt : (n : ℝ) ^ r < ((2 ^ (m + 1) : ℕ) : ℝ) ^ r :=
-      Real.rpow_lt_rpow q77.le (by exact_mod_cast q60) q82
-    rw [q55 (m + 1)] at hlt
-    have heq : (2 * a) ^ (m + 1) = (2 * a) * (2 * a) ^ m := by ring
-    grind
-  have q75 : (2 * a) ^ m ≤ (n : ℝ) ^ r := by
-    have hle : ((2 ^ m : ℕ) : ℝ) ^ r ≤ (n : ℝ) ^ r :=
-      Real.rpow_le_rpow (by positivity) (by exact_mod_cast q62) q82.le
-    grind
-  constructor
-  · have h1 : (1 / (2 * a ^ 2)) * (n : ℝ) ^ r < (1 / a) * (2 * a) ^ m := by
-      have h2 : (1 / (2 * a ^ 2)) * (n : ℝ) ^ r < (1 / (2 * a ^ 2)) * ((2 * a) * (2 * a) ^ m) :=
-        mul_lt_mul_of_pos_left q79 (by positivity)
-      have heq : (1 / (2 * a ^ 2)) * ((2 * a) * (2 * a) ^ m) = (1 / a) * (2 * a) ^ m := by
-        field_simp [ha0.ne']
-      linarith
-    linarith
-  · have hle : P_gt a n ≤ (2 * a / (a - 2)) * (n : ℝ) ^ r := by
-      calc P_gt a n ≤ P_gt a (2 ^ (m + 1)) := q74
-        _ ≤ (2 * a / (a - 2)) * (2 * a) ^ m := q42
-        _ ≤ (2 * a / (a - 2)) * (n : ℝ) ^ r :=
-          mul_le_mul_of_nonneg_left q75 (div_nonneg (by linarith) q80.le)
-    have hlt : (2 * a / (a - 2)) * (n : ℝ) ^ r < (3 * a / (a - 2)) * (n : ℝ) ^ r := by
-      have q111 : 2 * a / (a - 2) < 3 * a / (a - 2) := div_lt_div_of_pos_right (by linarith) q80
-      exact mul_lt_mul_of_pos_right q111 q59
-    linarith
+  refine power_growth ha1 q82 (u := 4) (b := 2*a) (d := a-2)
+    (by norm_num) (by linarith) q80 q70 ?_
+  intro m
+  linear_combination -q14 a m
 
 end ProofMO143865
 
@@ -934,3 +753,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_143865.main := by
       constructor
       · grind
       · grind
+

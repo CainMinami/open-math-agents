@@ -83,44 +83,30 @@ theorem transform_irreducible {d : ℕ} (hd : 0 < d) {c : ℚ} (hc : c+1 ≠ 0)
     apply hc
     apply (algebraMap ℚ E).injective
     simpa [add_comm] using hx
-  have hrel : y*(x-1) = x+1 := div_mul_cancel₀ _ hx1
-  have hy1 : y-1 ≠ 0 := by
-    intro h
-    rw [sub_eq_zero.mp h, one_mul] at hrel
-    have htwo : (2 : E) = 0 := by linear_combination -hrel
-    exact (by norm_num : (2 : E) ≠ 0) htwo
-  have hinv : x = (y+1)/(y-1) := by
-    apply (eq_div_iff hy1).mpr
-    linear_combination hrel
-  have hadj : ℚ⟮x⟯ = ℚ⟮y⟯ := by
-    apply le_antisymm
-    · apply adjoin_simple_le_iff.mpr
-      rw [hinv]
-      exact div_mem (add_mem (mem_adjoin_simple_self ℚ y) (one_mem _))
-        (sub_mem (mem_adjoin_simple_self ℚ y) (one_mem _))
-    · apply adjoin_simple_le_iff.mpr
-      exact div_mem (add_mem (mem_adjoin_simple_self ℚ x) (one_mem _))
-        (sub_mem (mem_adjoin_simple_self ℚ x) (one_mem _))
-  have hmon : f.Monic := monic_X_pow_add_C c hd.ne'
-  have hmin : minpoly ℚ x = f := by
-    symm
-    apply minpoly.eq_of_irreducible_of_monic hf _ hmon
-    simpa [f] using hx
+  have hxy : y+1 = x*(y-1) := by
+    linear_combination -(div_mul_cancel₀ (x+1) hx1)
+  have gen : ℚ⟮y⟯ = ⊤ := by
+    have ne : y-1 ≠ 0 := by
+      intro h
+      rw [h, mul_zero] at hxy
+      exact (by norm_num : (2 : E) ≠ 0) (by linear_combination hxy - h)
+    apply top_unique
+    have hxgen : ℚ⟮x⟯ = ⊤ := adjoin_root_eq_top f
+    rw [← hxgen, adjoin_simple_le_iff]
+    rw [← (div_eq_iff ne).mpr hxy]
+    have hy := mem_adjoin_simple_self ℚ y
+    exact div_mem (add_mem hy (one_mem _)) (sub_mem hy (one_mem _))
   have hi : IsIntegral ℚ y := Algebra.IsIntegral.isIntegral y
   have hdeg : (minpoly ℚ y).natDegree = d := by
-    have hix : IsIntegral ℚ x := Algebra.IsIntegral.isIntegral x
-    rw [← adjoin.finrank hi, ← hadj, adjoin.finrank hix,hmin]
+    rw [← adjoin.finrank hi, gen, finrank_top', (AdjoinRoot.powerBasis hf.ne_zero).finrank,
+      AdjoinRoot.powerBasis_dim]
     exact natDegree_X_pow_add_C ..
-  have hxy : y+1 = x*(y-1) := by linear_combination -hrel
+
   have hroot : aeval y g = 0 := by
     simp only [g, map_add, map_pow, aeval_X, map_one, map_mul, aeval_C, map_sub]
     rw [hxy, mul_pow, ← add_mul, hx, zero_mul]
   have hsmall : g.natDegree ≤ d := by
-    apply (natDegree_add_le ..).trans
-    apply max_le
-    · rw [natDegree_pow, ← C_1, natDegree_X_add_C, mul_one]
-    · apply (natDegree_mul_le ..).trans
-      rw [natDegree_C, zero_add, natDegree_pow, ← C_1, natDegree_X_sub_C, mul_one]
+    unfold g; compute_degree
   have hnon : g ≠ 0 := by
     intro he
     have h := congrArg (eval 1) he
@@ -150,7 +136,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a340263.main := by
     rw [pow_succ]
     change 1/2*b⁻¹*(b*2-1) = 1/2+1/2*b⁻¹*(b-1)
     field_simp
-    <;> ring
+    ring
   have hrow : OMA.S_oeis_a340263.row n =
       (C (1/2 : ℚ)*C b⁻¹) * (((X:ℚ[X])+1)^d + C ((2:ℚ)^(n+1)-1)*(X-1)^d) := by
     change C (1/2 : ℚ) * ((1-X)^d + C b⁻¹ * (C (b-1)*(X-1)^d+(X+1)^d)) = _

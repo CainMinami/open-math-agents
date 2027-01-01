@@ -87,63 +87,36 @@ namespace OMA.S_mo_336709
 open Matrix Filter Finset
 open scoped Topology
 
-lemma c {n : ℕ} (M : Mat n) (hm : M.IsHermitian) (i : Fin n) :
-    (M*M) i i = ((∑ j,‖M i j‖^2 : ℝ):ℂ) := by
-  rw [Matrix.mul_apply,Complex.ofReal_sum]
-  apply sum_congr rfl
-  intro j _
-  rw [←hm.apply j i]
-  rw [Complex.ofReal_pow]
-  exact Complex.mul_conj' _
-
-lemma o {n : ℕ} (A B : Mat n) (ha : A.IsHermitian) (hu : IsUnit A)
-    (he : A⁻¹=Bᵀ) (t : ℕ) (i : Fin n) : 1 ≤ ((term A B (2*t)) i i).re := by
-  let C := A^t
-  let D := (A⁻¹)^t
-  have hC : C.IsHermitian := ha.pow t
-  have hD : D.IsHermitian := ha.inv.pow t
-  have hu' := A.isUnit_iff_isUnit_det.mp hu
-  have E : Commute A A⁻¹ := by
-    show A*A⁻¹=A⁻¹*A
-    rw [mul_nonsing_inv _ hu',nonsing_inv_mul _ hu']
-  have L : C*D=1 := by
-    rw [show C*D=A^t*(A⁻¹)^t from rfl,←E.mul_pow,mul_nonsing_inv _ hu',one_pow]
-  have I : (∑ j,C i j*D j i)=1 := by simp only [←Matrix.mul_apply,L,Matrix.one_apply_eq]
-  have ht : 1 ≤ ∑ j,‖C i j‖*‖D i j‖ := by
-    have h := norm_sum_le (s:=univ) (f:=fun j => C i j*D j i)
-    rw [I,norm_one] at h
-    convert h using 1
-    apply sum_congr rfl
-    intro j _
-    rw [norm_mul,←hD.apply j i,norm_star]
-  have N := sum_mul_sq_le_sq_mul_sq univ (fun j => ‖C i j‖) (fun j => ‖D i j‖)
-  have h1 : 1 ≤ (∑ j,‖C i j‖^2)*(∑ j,‖D i j‖^2) := by nlinarith only [N,ht,sq_nonneg ((∑ j,‖C i j‖*‖D i j‖)-1)]
-  have hb : B^(2*t)=(D*D)ᵀ := by
-    rw [show D*D=(A⁻¹)^(2*t) by rw [two_mul,pow_add],he,←Matrix.transpose_pow,Matrix.transpose_transpose]
-  simpa only [term,Matrix.hadamard_apply,hb,Matrix.transpose_apply,
-    show A^(2*t)=C*C by rw [two_mul,pow_add],c C hC,c D hD,
-    ←Complex.ofReal_mul,Complex.ofReal_re] using h1
-
-lemma g {n : ℕ} (hn : 0 < n) (A B : Mat n) (ha : A.IsHermitian)
+-- A row sum of the Hadamard product is a diagonal entry of A^k (B^k)ᵀ.
+-- In the inverse-transpose case this is 1, without Hermitian assumptions.
+lemma g {n : ℕ} (hn : 0 < n) (A B : Mat n)
     (hu : IsUnit A) (he : A⁻¹=Bᵀ) : ¬ Tendsto (term A B) atTop (𝓝 0) := by
   intro h
   let i : Fin n := ⟨0,hn⟩
-  have v : Continuous (fun M : Mat n => (M i i).re) := by fun_prop
-  have H : Tendsto (fun t : ℕ => 2*t) atTop atTop :=
-    tendsto_atTop_atTop.mpr (fun b => ⟨b,fun t ht => by omega⟩)
-  have u : Tendsto (fun t : ℕ => ((term A B (2*t)) i i).re) atTop (𝓝 0) := by
-    simpa [Function.comp_def] using (v.continuousAt.tendsto.comp (h.comp H))
-  have hh := le_of_tendsto_of_tendsto tendsto_const_nhds u
-    (Filter.Eventually.of_forall (fun t => o A B ha hu he t i))
-  norm_num at hh
+  have inv : A * Bᵀ = 1 := he ▸ mul_nonsing_inv A (A.isUnit_iff_isUnit_det.mp hu)
+  have cancel (k : ℕ) : A^k * (Bᵀ)^k = 1 := by
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [pow_succ, pow_succ' Bᵀ, ← mul_assoc, mul_assoc (A^k) A, inv, mul_one, ih]
+  have row (k : ℕ) : (∑ j, term A B k i j) = 1 := by
+    have e := cancel k
+    rw [← Matrix.transpose_pow] at e
+    simpa only [term, Matrix.hadamard_apply, Matrix.mul_apply, Matrix.transpose_apply, Matrix.one_apply_eq] using congrArg (fun M => M i i) e
+  have cont : Continuous (fun M : Mat n => ∑ j, M i j) := by fun_prop
+  have lim : Tendsto (fun _ : ℕ => (1:ℂ)) atTop (𝓝 0) := by
+    simpa [Function.comp_def, row] using (cont.continuousAt.tendsto.comp h)
+  exact one_ne_zero (tendsto_nhds_unique tendsto_const_nhds lim)
+
 end OMA.S_mo_336709
 
 open OMA.S_mo_336709
 theorem OMA.solution : type_of% @OMA.S_mo_336709.main := by
   refine ⟨fun _ _ h => ⟨h.eigenvectorUnitary,h.eigenvalues,h.spectral_theorem⟩,?_,
-    fun _ hn A B hA _ hu he => g hn A B hA hu he⟩
+    fun _ hn A B _ _ hu he => g hn A B hu he⟩
   intro n A B U V a b hA hB
   have hn := e A B U V a b hA hB
   have hs := m A B U V a b hA hB
   exact ⟨d A B U V a b hA hB,⟨hn,fun h => (hs h).summable.tendsto_atTop_zero⟩,
     ⟨fun h => hn h.tendsto_atTop_zero,fun h => (hs h).summable⟩,hs⟩
+

@@ -43,35 +43,25 @@ private lemma reduced {n : ℕ} {r : ℝ} (h : r ∈ radii n) :
   obtain ⟨_,U,V,h⟩ := h
   refine ⟨U⁻¹*V,fun x => ?_⟩
   rw [← isometry U (x-_),mulVec_sub,mulVec_mulVec]
-  have he : (U : Mat n) * ((U⁻¹*V : Matrix.unitaryGroup (Fin n) ℂ) : Mat n) = (V : Mat n) := by
-    change ((U*(U⁻¹*V) : Matrix.unitaryGroup (Fin n) ℂ) : Mat n) = _
-    simp
-  rw [he]
-  exact h x
+  change euclid (_-((U*(U⁻¹*V) : Matrix.unitaryGroup (Fin n) ℂ) : Mat n) *ᵥ star x) ≤ _
+  simpa only [mul_inv_cancel_left] using h x
 
+-- Multiplication by I converts the difference to the sum, so the two
+-- bounds control both diagonals of the same parallelogram.
 private lemma sqrt_lower {n : ℕ} (hn : 0<n) {r : ℝ} (hr : r ∈ radii n) : √2 ≤ r := by
   obtain ⟨W,h⟩ := reduced hr
-  let i : Fin n := ⟨0,hn⟩
-  let x : Fin n → ℂ := Pi.single i 1
+  let x : Fin n → ℂ := Pi.single ⟨0,hn⟩ 1
   let y := (W : Mat n) *ᵥ star x
-  have hx : euclid x = 1 := by
-    rw [euclid, EuclideanSpace.norm_eq]
-    simp [x,Pi.single_apply,apply_ite]
-  have hy : euclid y = 1 := (isometry W _).trans ((Q2 x).trans hx)
-  have h₁ := h x
-  change euclid (x-y) ≤ _ at h₁
-  rw [hx,mul_one] at h₁
-  have h₂ := h (I • x)
-  have he : (I • x) - (W : Mat n) *ᵥ star (I • x) = I • (x - -y) := by
-    simp [y,star_smul,mulVec_neg,mulVec_smul]
-  rw [he,Q4,Q4,hx,mul_one] at h₂
-  have h₃ := sq_le_sq' ((neg_nonpos.mpr hr.1).trans (Q0 _)) h₁
-  have h₄ := sq_le_sq' ((neg_nonpos.mpr hr.1).trans (Q0 _)) h₂
-  have hy' : euclid (-y) = euclid y := by
-    change ‖-(WithLp.toLp 2 y : EuclideanSpace ℂ (Fin n))‖ = _
-    exact norm_neg _
-  simp only [Q6,hx,hy',hy,dotProduct_neg,Complex.neg_re] at h₃ h₄
-  nlinarith [hr.1,Real.sq_sqrt (by norm_num : (0:ℝ)≤2)]
+  have hx : euclid x = 1 := by simp [euclid,x]
+  have add := h (I • x)
+  rw [show (I • x) - (W : Mat n) *ᵥ star (I • x) = I • (x+y) by
+    simp [y,star_smul,mulVec_neg,mulVec_smul,smul_add],Q4,Q4,hx,mul_one] at add
+  have sub : euclid (x-y) ≤ r := by simpa [hx] using h x
+  have law : euclid (x+y)^2 + euclid (x-y)^2 = 2*(euclid x^2 + euclid y^2) :=
+    parallelogram_law_with_norm ℂ (WithLp.toLp 2 x : EuclideanSpace ℂ (Fin n)) (WithLp.toLp 2 y)
+  rw [show euclid y = euclid x from (isometry W _).trans (Q2 x),hx] at law
+  apply (Real.sqrt_le_iff).mpr
+  exact ⟨hr.1,by linarith [pow_le_pow_left₀ (Q0 _) add 2, pow_le_pow_left₀ (Q0 _) sub 2]⟩
 
 lemma Q3 {n : ℕ} (ho : Odd n) (W : Matrix.unitaryGroup (Fin n) ℂ) :
     ∃ z : Fin n → ℂ, z ≠ 0 ∧ (W : Mat n) *ᵥ star z = -z := by
@@ -93,27 +83,19 @@ lemma Q3 {n : ℕ} (ho : Odd n) (W : Matrix.unitaryGroup (Fin n) ℂ) :
     rw [hu,one_mulVec]
   by_cases h : z=T z
   · refine ⟨I • z, smul_ne_zero I_ne_zero hzz, ?_⟩
-    change T (I • z) = _
-    have hh : T (I • z) = -(I • T z) := by simp [T,star_smul,mulVec_neg,mulVec_smul]
-    rw [hh,←h]
+    simp [star_smul,mulVec_neg,mulVec_smul,show (W : Mat n) *ᵥ star z = z from h.symm]
   · refine ⟨z-T z, sub_ne_zero.mpr h,?_⟩
-    change T (z-T z) = _
-    have hh (a b) : T (a-b)=T a-T b := by simp [T,star_sub,mulVec_sub]
-    rw [hh,ht2,neg_sub]
+    rw [star_sub,mulVec_sub]
+    exact (congrArg (T z - ·) ht2).trans (neg_sub _ _).symm
 
 private lemma odd_lower {n : ℕ} (ho : Odd n) {r : ℝ} (hr : r ∈ radii n) : 2 ≤ r := by
   obtain ⟨W,hW⟩ := reduced hr
   obtain ⟨z,hz,hT⟩ := Q3 ho W
   have h := hW z
+  apply le_of_mul_le_mul_right _ (show 0 < euclid z from norm_pos_iff.mpr (by simpa using hz))
   rw [hT,sub_neg_eq_add,←two_smul ℂ z] at h
-  have he : euclid ((2:ℂ) • z) = 2 * euclid z := by
-    change ‖(2:ℂ) • (WithLp.toLp 2 z : EuclideanSpace ℂ (Fin n))‖ = _
-    simp [norm_smul,euclid]
-  rw [he] at h
-  apply le_of_not_gt
-  intro h'
-  have hz' : 0 < euclid z := norm_pos_iff.mpr (by simpa using hz)
-  exact (not_lt_of_ge h) (mul_lt_mul_of_pos_right h' hz')
+  change ‖(2:ℂ) • (WithLp.toLp 2 z : EuclideanSpace ℂ (Fin n))‖ ≤ _ at h
+  simpa [norm_smul,euclid] using h
 
 private lemma two_mem (n : ℕ) : 2 ∈ radii n := by
   refine ⟨by norm_num,1,1,fun x => ?_⟩
@@ -147,12 +129,9 @@ private lemma sqrt_mem {n : ℕ} (he : Even n) : √2 ∈ radii n := by
   have h := dotProduct_transpose_mulVec (W : Mat n) (star x) (star x)
   rw [hW,neg_mulVec,dotProduct_neg] at h
   have hz : star x ⬝ᵥ ((W : Mat n) *ᵥ star x) = 0 := by linear_combination -h/2
-  have hn := Q6 x ((W : Mat n) *ᵥ star x)
-  rw [hz,isometry,Q2] at hn
   apply (sq_le_sq₀ (Q0 _) (mul_nonneg (Real.sqrt_nonneg _) (Q0 _))).mp
-  rw [mul_pow,Real.sq_sqrt (by norm_num : (0:ℝ)≤2)]
-  simp at hn
-  linarith
+  rw [Q6,hz,isometry,Q2,mul_pow,Real.sq_sqrt (by norm_num : (0:ℝ)≤2)]
+  simp [two_mul]
 
 end OMA.S_mo_442655
 
@@ -163,3 +142,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_442655.main := by
     exact ⟨OMA.S_mo_442655.sqrt_mem he, fun _ h => OMA.S_mo_442655.sqrt_lower hn h⟩
   · rw [if_neg he]
     exact ⟨OMA.S_mo_442655.two_mem n, fun _ h => OMA.S_mo_442655.odd_lower (Nat.not_even_iff_odd.mp he) h⟩
+

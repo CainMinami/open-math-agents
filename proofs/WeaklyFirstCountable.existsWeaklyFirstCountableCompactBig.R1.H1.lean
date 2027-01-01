@@ -1,0 +1,4 @@
+import OMAReductions.R_WeaklyFirstCountable_existsWeaklyFirstCountableCompactBig_R1
+
+theorem OMA.solution : OMA.R_WeaklyFirstCountable_existsWeaklyFirstCountableCompactBig_R1.H1 := by
+  exact OMA.R_WeaklyFirstCountable_existsWeaklyFirstCountableCompactBig_R1.compactBound

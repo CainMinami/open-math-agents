@@ -2,13 +2,8 @@ import OMAStatements.S_mo_275117
 
 namespace OMA.S_mo_275117_Proof
 
-private lemma zpow_mod {M d : ℕ} {x : ZMod M} (hd : x ^ d = 1) (e : ℕ) :
-    x ^ e = x ^ (e % d) := by
-  conv_lhs => rw [← Nat.div_add_mod e d, pow_add, pow_mul, hd, one_pow, one_mul]
-
-private lemma mod_of_zmod {p M r : ℕ} [NeZero M] (hr : r < M) (h : (p : ZMod M) = r) : p % M = r := by
-  simpa [ZMod.val_natCast, Nat.mod_eq_of_lt hr] using congrArg ZMod.val h
-
+-- Credit: @chocomoonc (#324722) for the totient classification and reciprocity argument.
+-- Joint residue obstruction modulo 2520 by @sashaMSU.
 private lemma totient_ne_68 (m : ℕ) : m.totient ≠ 68 := by
   intro hm
   have hm0 : m ≠ 0 := by rintro rfl; simp at hm
@@ -91,18 +86,32 @@ private lemma totient_mod4_eq_two {m : ℕ} (hmod : m.totient % 4 = 2) (hgt : 2 
   refine ⟨p, m.factorization p - 1, hp, hp2, ?_⟩
   rw [hfac, h2fac, one_mul, hpS, Finset.prod_singleton]
 
-private lemma zmod_checks :
-    (∀ (x : ZMod 5) (r : Fin 4), r.1 % 2 = 1 → x ≠ 0 → x ^ r.1 * (x - 1) + 2 = 0 → x = 2) ∧
-    (∀ x : ZMod 8, x.val % 4 = 3 → x * (x - 1) + 2 = 0 → x = 3) ∧
-    (∀ (x : ZMod 9) (r : Fin 6), x.val % 3 = 2 → r.1 % 2 = 1 → x ^ r.1 * (x - 1) + 2 = 7 → r.1 % 3 ≠ 1) ∧
-    (∀ (y : ZMod 7) (r : Fin 3), y ≠ 0 → r.1 ≠ 1 → (y * y) ^ r.1 * (y * y - 1) + 2 ≠ 0) ∧
-    (∀ y : ZMod 5, y * y ≠ 2) ∧
-    (∀ x : ZMod 5, x ≠ 0 → x ^ 4 = 1) ∧
-    (∀ x : ZMod 8, x.val % 2 = 1 → x ^ 2 = 1) ∧
-    (∀ x : ZMod 9, x.val % 3 = 2 → x ^ 6 = 1) ∧
-    (∀ y : ZMod 7, y ≠ 0 → (y * y) ^ 3 = 1) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide
 
+-- The period holds also at nonunits, after the first three powers.
+private lemma reduceExp (x : ZMod 2520) (e : ℕ) (h : e ≠ 0) :
+    ∃ r : Fin 14, x^e = x^(r.val+1) := by
+  have cycle : ∀ y : ZMod 2520, y^15 = y^3 := by decide +kernel
+  induction e with
+  | zero => exact (h rfl).elim
+  | succ e ih =>
+    by_cases hz : e = 0
+    · exact ⟨0,by simp [hz]⟩
+    obtain ⟨r, hr⟩ := ih hz
+    rw [pow_succ,hr,← pow_succ]
+    by_cases hb : r.val+1 < 14
+    · exact ⟨⟨_,hb⟩,rfl⟩
+    · rw [show r.val+1+1 = 15 by omega]
+      exact ⟨2,cycle x⟩
+
+private lemma residues : ∀ (x : ZMod 2520) (r : Fin 14), x.val % 2 = 1 →
+    let t := x^(r.val+1)*(x-1)+2
+    (t = 700 → 26 < x.val) ∧ (t = 1960 → x.val = 1067 ∨ x.val = 1307) := by
+  decide +kernel
+
+private lemma five : ∀ a : ZMod 5, a * a ≠ 2 := by decide
+private lemma seven : ∀ a : ZMod 7, (3 : ZMod 7) ≠ a*a ∧ (5 : ZMod 7) ≠ a*a := by decide
+
+set_option maxHeartbeats 800000 in
 lemma main_proof : ∀ l m : ℕ, Nat.totient m ≠ 7 * 10 ^ (l + 1) - 2 := by
   intro l m hm
   rcases l with _ | l
@@ -118,68 +127,43 @@ lemma main_proof : ∀ l m : ℕ, Nat.totient m ≠ 7 * 10 ^ (l + 1) - 2 := by
   have hcast (M : ℕ) : (p : ZMod M) ^ e * ((p : ZMod M) - 1) + 2 = 7 * (10 : ZMod M) ^ (l + 2) := by
     simpa [Nat.cast_sub hp.one_le] using congrArg (Nat.cast (R := ZMod M)) heq
   have hp_odd : p % 2 = 1 := hp.eq_two_or_odd.resolve_left hp2
-  have hp4 : p % 4 = 3 := by
-    have h4' := hcast 4
-    have hz : (10 : ZMod 4) ^ (l + 2) = 0 := by
-      rw [show l + 2 = 2 + l by omega, pow_add]; simp [show (10 : ZMod 4) ^ 2 = 0 by decide]
-    rw [hz, mul_zero] at h4'
-    have : p % 4 = 1 ∨ p % 4 = 3 := by omega
-    rcases this with h1 | h3
-    · have : (p : ZMod 4) = 1 := by rw [← ZMod.natCast_mod p 4, h1]; rfl
-      rw [this] at h4'; simp at h4'; exact absurd h4' (by decide)
-    · exact h3
-  have hp3_he : p % 3 = 2 ∧ e % 2 = 1 := by
-    have h3 := hcast 3
-    rw [show (10 : ZMod 3) = 1 by decide, one_pow, mul_one] at h3
-    have hx : (p : ZMod 3) = 2 := by
-      have hlt : p % 3 < 3 := Nat.mod_lt p (by decide)
-      rw [← ZMod.natCast_mod p 3] at h3 ⊢
-      interval_cases hpm3 : p % 3
-      · have hp3 : p = 3 := ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp
-          (Nat.dvd_of_mod_eq_zero hpm3)).symm
-        have hene : e ≠ 0 := by rintro rfl; subst hp3; omega
-        simp [zero_pow hene] at h3; exact absurd h3 (by decide)
-      · simp at h3; exact absurd h3 (by decide)
-      · rfl
-    rw [hx, zpow_mod (by decide : (2 : ZMod 3) ^ 2 = 1) e] at h3
-    have he2 : e % 2 = 1 := by
-      have : e % 2 < 2 := Nat.mod_lt e (by decide)
-      interval_cases e % 2
-      · exact absurd h3 (by decide)
-      · rfl
-    exact ⟨mod_of_zmod (by decide) hx, he2⟩
-  have hp5 : (p : ZMod 5) = 2 := by
-    have h5 := hcast 5
-    rw [show (10 : ZMod 5) = 0 by decide, zero_pow (by omega), mul_zero] at h5
-    have hne : (p : ZMod 5) ≠ 0 := by intro h0; rw [h0, zero_pow (by omega), zero_mul] at h5; exact absurd h5 (by decide)
-    rw [zpow_mod (zmod_checks.2.2.2.2.2.1 _ hne) e] at h5
-    exact zmod_checks.1 _ ⟨e % 4, Nat.mod_lt _ (by decide)⟩ (show (e % 4) % 2 = 1 by omega) hne h5
-  have hp5m : p % 5 = 2 := mod_of_zmod (by decide) hp5
-  rcases l with _ | l
-  · have h47 : 47 ≤ p := by omega
-    have hpe1 : p ≤ p ^ e := le_trans (pow_one p).symm.le (Nat.pow_le_pow_right hp.pos (by omega))
-    have : 47 * 46 ≤ p ^ e * (p - 1) := Nat.mul_le_mul (by omega) (by omega)
+  have he : e ≠ 0 := by
+    intro h
+    rw [h,pow_zero,one_mul] at heq
+    have d : 3 ∣ p := by
+      have hh := hcast 3
+      rw [h,pow_zero,one_mul,show (10 : ZMod 3) = 1 by decide,one_pow,mul_one] at hh
+      rw [← ZMod.natCast_eq_zero_iff]
+      calc
+        (p : ZMod 3) = 7 - 1 := by linear_combination hh
+        _ = 0 := by decide
+    have := (hp.eq_one_or_self_of_dvd 3 d).resolve_left (by decide)
     omega
-  have heq' : p ^ e * (p - 1) + 2 = 7 * 10 ^ (l + 3) := by simpa [Nat.add_assoc] using heq
-  have hcast' (M : ℕ) : (p : ZMod M) ^ e * ((p : ZMod M) - 1) + 2 = 7 * (10 : ZMod M) ^ (l + 3) := by
-    simpa [Nat.cast_sub hp.one_le] using congrArg (Nat.cast (R := ZMod M)) heq'
-  have hp8 : p % 8 = 3 := by
-    have h8 := hcast' 8
-    have hz : (10 : ZMod 8) ^ (l + 3) = 0 := by
-      rw [show l + 3 = 3 + l by omega, pow_add]; simp [show (10 : ZMod 8) ^ 3 = 0 by decide]
-    rw [hz, mul_zero, zpow_mod (zmod_checks.2.2.2.2.2.2.1 _ (by simp [ZMod.val_natCast]; omega)) e,
-      hp3_he.2, pow_one] at h8
-    have hx := zmod_checks.2.1 _ (by simp [ZMod.val_natCast]; omega) h8
-    exact mod_of_zmod (by decide) hx
-  have he3 : e % 3 ≠ 1 := by
-    have h9 := hcast' 9
-    rw [show (10 : ZMod 9) = 1 by decide, one_pow, mul_one] at h9
-    have hx3 : (p : ZMod 9).val % 3 = 2 := by simp [ZMod.val_natCast]; omega
-    rw [zpow_mod (zmod_checks.2.2.2.2.2.2.2.1 _ hx3) e] at h9
-    have h6 := zmod_checks.2.2.1 _ ⟨e % 6, Nat.mod_lt _ (by decide)⟩ hx3
-      (show (e % 6) % 2 = 1 by omega) h9
-    change (e % 6) % 3 ≠ 1 at h6
+  obtain ⟨r, hr⟩ := reduceExp p e he
+  have hc := hcast 2520
+  rw [hr] at hc
+  have ht := residues p r (by simp [ZMod.val_natCast]; omega)
+  rcases l with _|l
+  · have hsmall := ht.1 (hc.trans (by decide))
+    rw [ZMod.val_natCast] at hsmall
+    have hle : p ≤ p^e := (pow_one p).symm.le.trans (Nat.pow_le_pow_right hp.pos (by omega))
+    have hu := Nat.mul_le_mul_right (p-1) hle
+    have hm : p * (p-1) ≤ 698 := by norm_num at heq; omega
+    have hp27 : 27 ≤ p := by omega
+    have := Nat.mul_le_mul hp27 (show 26 ≤ p-1 by omega)
     omega
+  have periodic (j : ℕ) : 7 * (10 : ZMod 2520)^(j+1+2) = 1960 := by
+    induction j with
+    | zero => decide
+    | succ j ih =>
+      rw [pow_succ,← mul_assoc,ih]
+      decide
+  have hd := ht.2 (hc.trans (periodic l))
+  rw [ZMod.val_natCast] at hd
+  have hp4 : p % 4 = 3 := by omega
+  have hp8 : p % 8 = 3 := by omega
+  have hp5m : p % 5 = 2 := by omega
+  have hp7 : p % 7 = 3 ∨ p % 7 = 5 := by omega
   have : Fact p.Prime := ⟨hp⟩
   have : Fact (Nat.Prime 5) := ⟨by decide⟩
   have : Fact (Nat.Prime 7) := ⟨by decide⟩
@@ -190,10 +174,10 @@ lemma main_proof : ∀ l m : ℕ, Nat.totient m ≠ 7 * 10 ^ (l + 1) - 2 := by
     rw [legendreSym.quadratic_reciprocity_one_mod_four (p := 5) (q := p) (by decide) hp2,
       legendreSym.mod 5 (p : ℤ), show (p : ℤ) % (5 : ℕ) = 2 by exact_mod_cast hp5m,
       legendreSym.eq_neg_one_iff 5]
-    rintro ⟨y, hy⟩; exact zmod_checks.2.2.2.2.1 y hy.symm
+    rintro ⟨y, hy⟩; exact five y hy.symm
   have hleg7p : legendreSym 7 p = 1 := by
     have hcp : ((7 * (10 : ℤ) ^ (l + 3) : ℤ) : ZMod p) = ((2 : ℤ) : ZMod p) := by
-      have := hcast' p
+      have := hcast p
       rw [CharP.cast_eq_zero (ZMod p) p, zero_pow (by omega), zero_mul, zero_add] at this
       push_cast; exact this.symm
     have hleg_eq : legendreSym p (7 * (10 : ℤ) ^ (l + 3)) = legendreSym p 2 := by
@@ -206,18 +190,17 @@ lemma main_proof : ∀ l m : ℕ, Nat.totient m ≠ 7 * 10 ^ (l + 1) - 2 := by
       exact hleg_eq
     rw [legendreSym.quadratic_reciprocity_three_mod_four (p := p) (q := 7) hp4 (by decide)]
     change -legendreSym p 7 = 1; rw [hleg7]; norm_num
-  have hp7_ne : (p : ZMod 7) ≠ 0 := by
-    intro h0; rw [legendreSym, show ((p : ℤ) : ZMod 7) = 0 by exact_mod_cast h0] at hleg7p; simp at hleg7p
-  obtain ⟨y7, hy7⟩ : IsSquare (p : ZMod 7) := by
+  have hp7_ne : (p : ZMod 7) ≠ 0 := by rw [Ne, ZMod.natCast_eq_zero_iff]; omega
+  obtain ⟨y,hy⟩ : IsSquare (p : ZMod 7) := by
     have := (legendreSym.eq_one_iff 7 (by exact_mod_cast hp7_ne : ((p : ℤ) : ZMod 7) ≠ 0)).mp hleg7p
     exact_mod_cast this
-  have hy7_ne : y7 ≠ 0 := fun h0 => hp7_ne (by simp [hy7, h0])
-  have h7 := hcast' 7
-  rw [show (7 : ZMod 7) = 0 from ZMod.natCast_self 7, zero_mul, hy7,
-    zpow_mod (zmod_checks.2.2.2.2.2.2.2.2 y7 hy7_ne) e] at h7
-  exact zmod_checks.2.2.2.1 y7 ⟨e % 3, Nat.mod_lt _ (by decide)⟩ hy7_ne he3 h7
+  rw [← ZMod.natCast_mod p 7] at hy
+  rcases hp7 with h | h <;> rw [h] at hy
+  · exact (seven y).1 hy
+  · exact (seven y).2 hy
 
 end OMA.S_mo_275117_Proof
 
 theorem OMA.solution : type_of% @OMA.S_mo_275117.main :=
   OMA.S_mo_275117_Proof.main_proof
+

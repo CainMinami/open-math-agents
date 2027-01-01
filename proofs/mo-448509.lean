@@ -4,25 +4,23 @@ import Mathlib
 namespace OMA.P448509
 open OMA.S_mo_448509 Finset
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L7-L9 (via LTS Wiki)
 lemma uniq {ι : Type*} [Fintype ι] (M : Mat ι) (v : ℕ) (h : freq M v = 1) (x y : ι × ι)
     (hx : entry M x = v) (hy : entry M y = v) : x = y := by
   exact Finset.card_le_one.mp h.le x (by simp [hx]) y (by simp [hy])
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L11-L14 (via LTS Wiki)
 lemma exists_of {ι : Type*} [Fintype ι] (M : Mat ι) (v : ℕ) (h : freq M v = 1) :
     ∃ x : ι × ι, entry M x = v := by
   obtain ⟨x, hx⟩ := Finset.card_pos.mp (show 0 < freq M v by omega)
   exact ⟨x, (Finset.mem_filter.mp hx).2⟩
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L16-L24 (via LTS Wiki)
 lemma not_free {ι : Type*} [Fintype ι] (A : Mat ι) (i j : ι) (h : freq A (A i j) = 1) :
     i ∉ free A ∧ j ∉ free A := by
-  constructor
-  · intro hi
-    simp only [free, mem_filter, mem_univ, true_and] at hi
-    exact (hi j).1 h
-  · intro hj
-    simp only [free, mem_filter, mem_univ, true_and] at hj
-    exact (hj i).2 h
+  exact ⟨fun hi => ((mem_filter.mp hi).2 j).1 h, fun hj => ((mem_filter.mp hj).2 i).2 h⟩
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L26-L32 (via LTS Wiki)
 lemma of_not_free {ι : Type*} [Fintype ι] (A : Mat ι) (i : ι) (hi : i ∉ free A) :
     ∃ j, freq A (A i j) = 1 ∨ freq A (A j i) = 1 := by
   by_contra hc
@@ -31,11 +29,13 @@ lemma of_not_free {ι : Type*} [Fintype ι] (A : Mat ι) (i : ι) (hi : i ∉ fr
   simp only [free, mem_filter, mem_univ, true_and]
   exact hc
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L34-L37 (via LTS Wiki)
 lemma mem_cand {ι : Type*} [Fintype ι] [DecidableEq ι] (A B : Mat ι) (p : Equiv.Perm ι) :
     p ∈ cand A B ↔ ∀ i j, freq A (A i j) = 1 → B (p i) (p j) = A i j := by
   unfold cand
   simp
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L39-L44 (via LTS Wiki)
 lemma freq_perm {ι : Type*} [Fintype ι] (A B : Mat ι) (p : Equiv.Perm ι)
     (h : ∀ i j, B (p i) (p j) = A i j) (v : ℕ) : freq A v = freq B v := by
   apply Finset.card_equiv (Equiv.prodCongr p p)
@@ -43,63 +43,38 @@ lemma freq_perm {ι : Type*} [Fintype ι] (A B : Mat ι) (p : Equiv.Perm ι)
   simp only [Finset.mem_filter]
   simp [entry, h]
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L46-L101 (via LTS Wiki)
 lemma part1 {ι : Type*} [Fintype ι] (A : Mat ι) :
     (Fintype.card ι)^2-(Fintype.card ι-(free A).card)^2 ≤
       2*((Fintype.card ι)^2-(labels A).card) := by
   classical
-  have hTS : (univ.filter (fun p : ι × ι => freq A (entry A p) = 1)).card +
-      (univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1)).card = (Fintype.card ι)^2 := by
-    rw [Finset.card_filter_add_card_filter_not]; simp [sq]
-  have hSI : 2 * ((univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1)).image (entry A)).card
-      ≤ (univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1)).card := by
-    rw [Finset.card_eq_sum_card_image (entry A)
-      (univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1))]
-    have := Finset.card_nsmul_le_sum
-      ((univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1)).image (entry A))
-      (fun a => ((univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1)).filter
-        fun x => entry A x = a).card) 2 ?_
-    · simp only [smul_eq_mul] at this
-      rw [mul_comm]; exact this
-    intro a ha
-    obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp ha
-    have hx' : freq A (entry A x) ≠ 1 := (Finset.mem_filter.mp hx).2
-    have heq : ((univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1)).filter
-        fun y => entry A y = entry A x) = univ.filter (fun y => entry A y = entry A x) := by
-      ext y
-      simp only [mem_filter, mem_univ, true_and]
-      constructor
-      · exact fun h => h.2
-      · intro h; exact ⟨by rw [h]; exact hx', h⟩
-    rw [heq]
-    have h1 : x ∈ univ.filter (fun y => entry A y = entry A x) := by simp
-    have : 0 < freq A (entry A x) := Finset.card_pos.mpr ⟨x, h1⟩
-    unfold freq at hx' this
-    omega
-  have hL : (labels A).card ≤ (univ.filter (fun p : ι × ι => freq A (entry A p) = 1)).card +
-      ((univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1)).image (entry A)).card := by
-    have : labels A ⊆ (univ.filter (fun p : ι × ι => freq A (entry A p) = 1)).image (entry A) ∪
-        (univ.filter (fun p : ι × ι => ¬ freq A (entry A p) = 1)).image (entry A) := by
-      intro v hv
-      obtain ⟨x, -, rfl⟩ := Finset.mem_image.mp hv
-      by_cases h : freq A (entry A x) = 1
-      · exact mem_union_left _ (mem_image_of_mem _ (by simp [h]))
-      · exact mem_union_right _ (mem_image_of_mem _ (by simp [h]))
-    calc _ ≤ _ := card_le_card this
-      _ ≤ _ := card_union_le _ _
-      _ ≤ _ := Nat.add_le_add_right card_image_le _
-  have hTc : (univ.filter (fun p : ι × ι => freq A (entry A p) = 1)).card ≤
-      (Fintype.card ι - (free A).card)^2 := by
-    have : (univ.filter (fun p : ι × ι => freq A (entry A p) = 1)) ⊆ (free A)ᶜ ×ˢ (free A)ᶜ := by
-      intro x hx
-      have h := (mem_filter.mp hx).2
-      obtain ⟨i, j⟩ := x
-      have := not_free A i j h
-      simp only [mem_product, mem_compl]
-      exact this
-    calc _ ≤ _ := card_le_card this
-      _ = _ := by rw [card_product, card_compl, sq]
+  -- A singleton label has its unique position in the square on the pinned indices.
+  let T := (free A)ᶜ ×ˢ (free A)ᶜ
+  have sub : (labels A).filter (fun v => freq A v = 1) ⊆ T.image (entry A) := by
+    intro v hv
+    have h := (mem_filter.mp hv).2
+    obtain ⟨⟨i,j⟩,eq⟩ := exists_of A v h
+    refine mem_image.mpr ⟨(i,j), ?_, eq⟩
+    rw [←eq] at h
+    simpa only [T, mem_product, mem_compl] using not_free A i j h
+  have cap := (card_le_card sub).trans card_image_le
+  dsimp only [T] at cap
+  rw [card_product, card_compl, ←sq] at cap
+  -- Sum 2 ≤ multiplicity + indicator(multiplicity=1) over distinct labels.
+  have total : (∑ v ∈ labels A, freq A v) = Fintype.card ι ^ 2 := by
+    rw [show Fintype.card ι ^ 2 = (univ : Finset (ι × ι)).card by simp [sq],
+      card_eq_sum_card_image (entry A)]
+    rfl
+  have count : (∑ _v ∈ labels A, 2) ≤
+      ∑ v ∈ labels A, (freq A v + if freq A v = 1 then 1 else 0) := by
+    refine sum_le_sum fun v hv => ?_
+    obtain ⟨x,_,rfl⟩ := mem_image.mp hv
+    have : 0 < freq A (entry A x) := card_pos.mpr ⟨x,by simp⟩
+    split <;> omega
+  rw [sum_const,smul_eq_mul,sum_add_distrib,total,←card_filter] at count
   omega
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L103-L115 (via LTS Wiki)
 lemma part2 {ι : Type*} [Fintype ι] (A : Mat ι) (hN : 0 < Fintype.card ι) :
     (free A).card ≤ 2*((Fintype.card ι)^2-(labels A).card)/(Fintype.card ι) := by
   have h1 := part1 A
@@ -114,6 +89,7 @@ lemma part2 {ι : Type*} [Fintype ι] (A : Mat ι) (hN : 0 < Fintype.card ι) :
   rw [e3] at h1
   omega
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L117-L123 (via LTS Wiki)
 lemma part3 {ι : Type*} [Fintype ι] [DecidableEq ι] (A B : Mat ι) :
     similar A B ↔ (∀ v, freq A v = freq B v) ∧ ∃ p ∈ cand A B, ∀ i j, B (p i) (p j) = A i j := by
   constructor
@@ -122,6 +98,7 @@ lemma part3 {ι : Type*} [Fintype ι] [DecidableEq ι] (A B : Mat ι) :
   · rintro ⟨-, p, -, hp⟩
     exact ⟨p, hp⟩
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L125-L133 (via LTS Wiki)
 lemma forced_eq {ι : Type*} [Fintype ι] [DecidableEq ι] {A B : Mat ι}
     (hf : ∀ v, freq A v = freq B v) {p : Equiv.Perm ι} (hp : p ∈ cand A B) {i t : ι}
     (h : forced A B i t) : p i = t := by
@@ -132,6 +109,7 @@ lemma forced_eq {ι : Type*} [Fintype ι] [DecidableEq ι] {A B : Mat ι}
   · have := uniq B (A j i) (by rw [← hf]; exact h1) (p j, p i) (u, t) (hp' j i h1) h2
     exact congrArg Prod.snd this
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L135-L169 (via LTS Wiki)
 lemma part4a {ι : Type*} [Fintype ι] [DecidableEq ι] {A B : Mat ι}
     (hf : ∀ v, freq A v = freq B v) : (cand A B).Nonempty ↔ consistent A B := by
   constructor
@@ -168,6 +146,7 @@ lemma part4a {ι : Type*} [Fintype ι] [DecidableEq ι] {A B : Mat ι}
     rw [hpi i t h1, hpi j u h2]
     exact htu
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L171-L186 (via LTS Wiki)
 lemma part4b {ι : Type*} [Fintype ι] [DecidableEq ι] {A B : Mat ι}
     (hf : ∀ v, freq A v = freq B v) {p : Equiv.Perm ι} (hp : p ∈ cand A B) :
     ∀ q : Equiv.Perm ι, q ∈ cand A B ↔ ∀ i ∉ free A, q i = p i := by
@@ -185,6 +164,7 @@ lemma part4b {ι : Type*} [Fintype ι] [DecidableEq ι] {A B : Mat ι}
     rw [hq i hi, hq j hj]
     exact hp' i j hij
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L188-L206 (via LTS Wiki)
 lemma part4c {ι : Type*} [Fintype ι] [DecidableEq ι] {A B : Mat ι}
     (hf : ∀ v, freq A v = freq B v) {p : Equiv.Perm ι} (hp : p ∈ cand A B) :
     (cand A B).card = (free A).card.factorial := by
@@ -205,30 +185,19 @@ lemma part4c {ι : Type*} [Fintype ι] [DecidableEq ι] {A B : Mat ι}
     Fintype.card_perm]
   simp
 
-lemma part5a {n m : ℕ} (A B : Mat (Fin n)) (hB : ∀ i j, B i j ≤ 1) :
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L208-L242 (via LTS Wiki)
+lemma part5a {n m : ℕ} (A B : Mat (Fin n)) (hA : ∀ i, A i i ≤ 2) :
     similar (padded A m) (padded B m) → similar A B := by
   rintro ⟨P, hP⟩
-  have hr : ∀ x, P (.inr x) = .inr x := by
-    intro x
-    have h := hP (.inr x) (.inr x)
-    rcases hc : P (.inr x) with a | b
-    · rw [hc] at h
-      have h' : B a a = 3 + (finProdFinEquiv (x, x)).val := h
-      have := hB a a
-      omega
-    · rw [hc] at h
-      have h' : 3 + (finProdFinEquiv (b, b)).val = 3 + (finProdFinEquiv (x, x)).val := h
-      have h3 : finProdFinEquiv (b, b) = finProdFinEquiv (x, x) := Fin.ext (by omega)
-      have := congrArg Prod.fst (finProdFinEquiv.injective h3)
-      simp only at this
-      rw [this]
   have hl : ∀ a, ∃ b, P (.inl a) = .inl b := by
     intro a
     rcases hc : P (.inl a) with b | x
     · exact ⟨b, rfl⟩
-    · exfalso
-      have := P.injective (hc.trans (hr x).symm)
-      simp at this
+    · have h := hP (.inl a) (.inl a)
+      rw [hc] at h
+      change 3 + (finProdFinEquiv (x,x)).val = A a a at h
+      have := hA a
+      omega
   choose f hf using hl
   have finj : Function.Injective f := by
     intro a b h
@@ -241,6 +210,7 @@ lemma part5a {n m : ℕ} (A B : Mat (Fin n)) (hB : ∀ i j, B i j ≤ 1) :
   rw [hf i, hf j] at this
   exact this
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L244-L250 (via LTS Wiki)
 lemma part5a' {n m : ℕ} (A B : Mat (Fin n)) :
     similar A B → similar (padded A m) (padded B m) := by
   rintro ⟨p, hp⟩
@@ -249,6 +219,7 @@ lemma part5a' {n m : ℕ} (A B : Mat (Fin n)) :
   · exact hp i j
   all_goals rfl
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L252-L259 (via LTS Wiki)
 lemma part5b {n : ℕ} (A : Mat (Fin n)) (m : ℕ) : m^2 ≤ (labels (padded A m)).card := by
   have h : (univ : Finset (Fin m × Fin m)).card ≤ (labels (padded A m)).card := by
     apply card_le_card_of_injOn (fun p => 3 + (finProdFinEquiv p).val)
@@ -258,6 +229,7 @@ lemma part5b {n : ℕ} (A : Mat (Fin n)) (m : ℕ) : m^2 ≤ (labels (padded A m
       exact finProdFinEquiv.injective (Fin.ext (Nat.add_left_cancel h))
   simpa [sq] using h
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L261-L272 (via LTS Wiki)
 lemma part5c {n : ℕ} (A : Mat (Fin n)) (h : ℕ) :
     ((n+n^h)^2-(labels (padded A (n^h))).card)^h ≤ 2^h*(n+n^h)^(h+1) := by
   have hL := part5b A (n^h)
@@ -273,9 +245,10 @@ lemma part5c {n : ℕ} (A : Mat (Fin n)) (h : ℕ) :
 
 end OMA.P448509
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/63b2f6bdf8487ca046dd2d9c7dd6fb72ce177ca4/proofs/mo-448509.lean#L276-L281 (via LTS Wiki)
 theorem OMA.solution : type_of% @OMA.S_mo_448509.main := by
   refine ⟨fun ι _ _ A B => ⟨OMA.P448509.part1 A, OMA.P448509.part2 A, OMA.P448509.part3 A B,
     fun hf => ⟨OMA.P448509.part4a hf, fun p hp =>
       ⟨OMA.P448509.part4c hf hp, OMA.P448509.part4b hf hp⟩⟩⟩,
-    fun n m A B _ hB => ⟨⟨OMA.P448509.part5a A B hB, OMA.P448509.part5a' A B⟩,
+    fun n m A B hA _ => ⟨⟨OMA.P448509.part5a A B (fun i => (hA i i).trans (by decide)), OMA.P448509.part5a' A B⟩,
       OMA.P448509.part5b A m, fun h => OMA.P448509.part5c A h⟩⟩

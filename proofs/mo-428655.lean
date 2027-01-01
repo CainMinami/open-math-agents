@@ -11,12 +11,6 @@ lemma realify_det {m : ℕ} (B : Mat m) : (realify B).det = (B.det : ℝ) := by
 lemma realify_add {m : ℕ} (B C : Mat m) : realify (B + C) = realify B + realify C := by
   unfold realify; ext i j; simp
 
-lemma realify_smul {m : ℕ} (k : ℤ) (B : Mat m) : realify (k • B) = (k : ℝ) • realify B := by
-  unfold realify; ext i j
-  rw [Matrix.smul_apply, Matrix.map_apply, Matrix.map_apply, Matrix.smul_apply, smul_eq_mul,
-    smul_eq_mul]
-  simp
-
 lemma part1 : ∃ A : Mat 2, A.IsSymm ∧ hasNegative A ∧ A.det=0 ∧
     ∀ (m : ℕ) (B : Mat m),¬ works A B := by
   refine ⟨!![-1, 0; 0, 0], ?_, ?_, ?_, ?_⟩
@@ -74,13 +68,9 @@ lemma det_mod {m : ℕ} (C M : Mat m) (k : ℤ) : k ∣ (C + k • M).det - C.de
     ext i j
     simp only [RingHom.mapMatrix_apply, Matrix.map_apply, Matrix.add_apply, Matrix.smul_apply,
       smul_eq_mul, map_add, map_mul, eq_intCast, hk0, zero_mul, add_zero]
-  have h1 := RingHom.map_det (Int.castRingHom (ZMod k.natAbs)) (C + k • M)
-  have h2 := RingHom.map_det (Int.castRingHom (ZMod k.natAbs)) C
-  rw [key, ← h2] at h1
-  have h3 : (Int.castRingHom (ZMod k.natAbs)) ((C + k • M).det - C.det) = 0 := by
-    rw [map_sub, h1, sub_self]
-  rw [eq_intCast, ZMod.intCast_zmod_eq_zero_iff_dvd] at h3
-  exact Int.natAbs_dvd.mp h3
+  apply Int.natAbs_dvd.mp
+  rw [← ZMod.intCast_zmod_eq_zero_iff_dvd, ← eq_intCast (Int.castRingHom (ZMod k.natAbs)),
+      map_sub,RingHom.map_det,RingHom.map_det,key,sub_self]
 
 lemma part2 : ∀ (m : ℕ) (C : Mat m) (L : Mat 2 →ₗ[ℤ] Mat m),
       ∃ A : Mat 2, A.IsSymm ∧ hasNegative A ∧ hasNegative (-A) ∧ A.det≠0 ∧
@@ -111,15 +101,11 @@ lemma part2 : ∀ (m : ℕ) (C : Mat m) (L : Mat 2 →ₗ[ℤ] Mat m),
     have : 0 < C.det.natAbs := Int.natAbs_pos.mpr hne
     simp at h4
     omega
-  have hdetR : (realify C).det = 0 := by rw [realify_det, hdet]; simp
-  obtain ⟨v, hv0, hv⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hdetR
-  have p1 := ((hw 1 one_ne_zero).1).dotProduct_mulVec_pos hv0
-  have p2 := ((hw (-1) (by norm_num)).1).dotProduct_mulVec_pos hv0
-  rw [realify_add, realify_smul, add_mulVec, hv] at p1 p2
-  simp only [smul_mulVec, dotProduct_add, dotProduct_smul, dotProduct_zero] at p1 p2
-  push_cast at p1 p2
-  simp at p1 p2
-  linarith
+  -- The two positive definite outputs add up to twice the constant term.
+  have hpos := ((hw 1 one_ne_zero).1.add (hw (-1) (by norm_num)).1).det_pos
+  rw [← realify_add,realify_det,show C + (1:ℤ) • M + (C + (-1:ℤ) • M) = (2:ℤ) • C by
+    simp only [one_smul,neg_smul,two_smul]; abel,det_smul,hdet] at hpos
+  simp at hpos
 
 lemma part3 : ∀ (n : ℕ) (A : Mat n), A.det≠0 → works A (Aᵀ*A) ∧ (Aᵀ*A).det=A.det^2 := by
   intro n A hA
@@ -131,14 +117,11 @@ lemma part3 : ∀ (n : ℕ) (A : Mat n), A.det≠0 → works A (Aᵀ*A) ∧ (A�
     rw [hr]
     apply PosDef.conjTranspose_mul_self
     have hdetR : (realify A).det ≠ 0 := by rw [realify_det]; exact_mod_cast hA
-    intro x y hxy
-    have hu : IsUnit (realify A) := (isUnit_iff_isUnit_det _).mpr (Ne.isUnit hdetR)
-    have := congrArg (fun z => (realify A)⁻¹ *ᵥ z) hxy
-    simp only [mulVec_mulVec, nonsing_inv_mul _ ((isUnit_iff_isUnit_det _).mp hu), one_mulVec] at this
-    exact this
+    exact Matrix.mulVec_injective_iff_isUnit.mpr ((isUnit_iff_isUnit_det _).mpr hdetR.isUnit)
   · rw [hd]; exact ⟨A.det, by ring⟩
 
 end OMA.P428655
 
 theorem OMA.solution : type_of% @OMA.S_mo_428655.main :=
   ⟨OMA.P428655.part1, OMA.P428655.part2, OMA.P428655.part3⟩
+

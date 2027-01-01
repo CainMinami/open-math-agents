@@ -1,6 +1,6 @@
 // No answer builds the whole credit ledger (256 MB for the 128 of a Worker: error 1102, 24 Dec 2026) while the site has a copy of it, however
 // late: the agent brief, /api/problems/<id>, the MCP tools, /contributors and its windows, the sitemap and the account pages take the last copy, up
-// to 6 hours old, and give its date past 5 minutes. A proved problem stays proved; nothing read is said, never "open". The desk keeps its own readers.
+// to 6 hours old, and give its date past 5 minutes. A proved problem stays proved; nothing read is said, never "open". The desk has its own reader (tests/desk-late-list.test.mjs).
 // The real lib/db.ts, lib/mcp-tools.ts and /api/problems/<id> over a stand-in for KV, the data centre's cache and the database.
 // Run: node --experimental-strip-types --no-warnings --test tests/late-ledger.test.mjs
 import assert from "node:assert/strict";
@@ -16,11 +16,12 @@ const STUBS = {
   "@/lib/biology": "export const biologyProblem = () => null;",
   "@/lib/deskd1": "export const bioLeaseId = () => '', d1Api = null, d1CreditBatch = null, isBioLease = () => false; export class D1Refused extends Error {}",
   "@/lib/catalog": `const make = (id) => ({ id, title: id, kind: "open", difficulty: 30, fame: 1, fields: [], source: "demo", prize: 0, moduleDoc: "", file: "f" });
-    export const SETTLED = [], META = {}, IDS = ["Demo1.demo_1", "Demo2.demo_2", "mo-1", "mo-2"], getProblem = (id) => (id.includes(".R") ? undefined : make(id)), refById = getProblem, settledEntry = () => null,
-      getFull = async (id) => (IDS.includes(id) ? make(id) : null), resolveId = () => null, prizeOf = () => null, skeleton = () => "", reductionSkeleton = () => "", proofPath = () => "";
+    export const SETTLED = [], PROBLEMS = [], SOURCES = ["demo"], FIELDS = [], META = {}, IDS = ["Demo1.demo_1", "Demo2.demo_2", "mo-1", "mo-2"], getProblem = (id) => (id.includes(".R") ? undefined : make(id)), refById = getProblem, settledEntry = () => null,
+      getFull = async (id) => (IDS.includes(id) ? make(id) : null), inOrder = () => IDS.map(make), resolveId = () => null, prizeOf = () => null, skeleton = () => "", reductionSkeleton = () => "", proofPath = () => "";
     export const search = async ({ solved, solvedFilter, kind = "open", offset = 0 }) => { const items = IDS.filter((id) => (solvedFilter === "only" ? solved.has(id) : solvedFilter === "hide" ? !solved.has(id) : true)).map(make); return { total: items.length, items: offset || kind !== "open" ? [] : items }; };`,
   "@/lib/outcome": "export const outcomeOf = () => 'open', reviewOf = () => null, communityCheckOf = () => null, statementUnderReview = () => false, shownSolved = (solved, _k, id) => solved.has(id);",
-  "@/lib/pendingprs": "export const getPending = async () => new Map();",
+  "@/lib/withdrawn": "export const withdrawnFrom = () => null;",
+  "@/lib/pendingprs": "export const getPending = async () => new Map(), pendingListed = () => true, pendingComplete = () => true, pendingCapped = () => new Set();",
 };
 const query = (u) => { try { return new URL(u).search; } catch { return ""; } };
 registerHooks({
@@ -107,8 +108,12 @@ for (const [name, [read, want]] of Object.entries(READS)) {
       const { value, built } = await cold(read);
       assert.deepEqual([built, value.shown, value.at, value.unread ?? false], [false, want, min < 5 ? null : made, false], `${min} minutes`);
     }
-    now = made + 7 * HOUR; // without any copy: built, as before
-    assert.equal((await cold(read)).built, true);
+    const board = /leaderboard|contributors/.test(name);
+    // a board's copy is kept 30 days (1 Jan 2027: kept six hours, the home page lost its leaderboard)
+    if (board) for (const h of [7, 24, 29 * 24]) { now = made + h * HOUR; assert.deepEqual((({ built, value }) => [built, value.shown, value.at])(await cold(read)), [false, want, made], `${h} hours`); }
+    now = made + (board ? 31 * 24 : 7) * HOUR; // without any copy: built, as before; a board is not, and comes empty (tests/no-rebuild.test.mjs)
+    const late = await cold(read);
+    assert.deepEqual([late.built, board ? late.value.shown : null], board ? [false, []] : [true, null]);
   });
 }
 test("LIVE_COPY off: as before, built past its time and no date", async () => {
@@ -168,6 +173,7 @@ test("the MCP tools: no ledger, a proved problem said proved, never offered as o
       const { value, built } = await cold(tool(name, args), MCP);
       assert.deepEqual([built, value.asOf, value.unread], [false, asOf, undefined], `${name} ${min}`);
       assert.equal("asOfNote" in value, !!asOf);
+      if (asOf) assert.match(value.asOfNote, /The desk checks again before it hands a problem out\.$/);
       check(value);
     }
   }
@@ -222,7 +228,44 @@ test("/api/problems/<id>: no ledger, the solution of record, the date of an old 
   assert.ok(![...colo.keys()].some((k) => k.includes("problem%3F")), "not shared");
 });
 
-test("each answer uses these readers and gives the date; the desk and the certificates keep their own", () => {
+test("a delayed list read cannot take a newer copy back from this isolate or its neighbours", async () => {
+  const store = g.__env.DESK_KV, get = store.get, key = "json1:ledger-merged-solved:c1";
+  for (const first of ["near", "kept", "profile", "unreadable"]) {
+    const m = await isolate(), held = Promise.withResolvers(), release = Promise.withResolvers();
+    const row = DB.solved_compact[0], next = ["mo-2", ...row.slice(1)];
+    colo.clear();
+    kv.set(key, JSON.stringify({ at: now - MIN, value: [row] }));
+    store.get = async (k, opts) => {
+      const t = await get(k, opts);
+      if (k === key && opts?.type === "text") {
+        store.get = get;
+        held.resolve();
+        await release.promise;
+      }
+      return t;
+    };
+    const near = () => m.getSolvedKept(() => true);
+    const kept = () => m.getSolvedWhere(() => true, true);
+    const slow = first === "profile" ? m.getSolved() : first === "near" ? near() : kept();
+    await held.promise;
+    const invalid = first === "unreadable";
+    kv.set(key, JSON.stringify({ at: now, value: invalid ? [] : [row, next] }));
+    const current = await (first === "kept" || invalid ? near() : kept());
+    release.resolve();
+    const late = await slow;
+    await settle();
+    const other = await isolate();
+    // A request which has already read the old list can finish with it as before.
+    assert.deepEqual(ids(late), first === "kept" ? ["mo-1", "mo-2"] : ["mo-1"], first);
+    const expected = invalid ? ["mo-1"] : ["mo-1", "mo-2"];
+    assert.deepEqual(current && ids(current), invalid ? null : expected, first);
+    for (const rows of [await kept(), await other.getSolvedWhere(() => true, true)]) {
+      assert.deepEqual(ids(rows), expected, first);
+    }
+  }
+});
+
+test("each answer uses these readers and gives the date; the desk's choice and the certificates keep their own", () => {
   const src = (f) => readFileSync(new URL(f, root), "utf8");
   const page = src("app/contributors/page.tsx");
   assert.match(page, /minutes \? getWindowBoard\(minutes\) : getLeaderboardKept\(\)/); assert.match(page, /<AsOf at=\{solvedAsOf\(rows\)\} \/>/);
@@ -236,6 +279,8 @@ test("each answer uses these readers and gives the date; the desk and the certif
   assert.match(src("lib/follownews.ts"), /people\.has\(handle\.toLowerCase\(\)\), true\)/); assert.match(src("components/FollowingView.tsx"), /<AsOf at=\{page\.asOf\} \/>/);
   assert.match(src("components/WorkView.tsx"), /<AsOf at=\{countedAt\(w\)\} \/>/);
   const next = src("app/api/desk/next/route.ts");
-  assert.match(next, /getStats\(\)/); assert.doesNotMatch(next, /Kept\(|deadEnds\([^)]*, true\)/);
+  assert.match(next, /getStats\("desk"\)/); assert.doesNotMatch(next, /getStats\(\)/); assert.doesNotMatch(next, /Kept\(/);
+  // (the notes sent beside a lease only: they never decide what is handed out, and must not build the whole ledger in this request)
+  assert.deepEqual(next.match(/deadEnds\([^)]*, true\)/g), ["deadEnds(id, 8, true)"]);
   assert.doesNotMatch(src("lib/cert.ts"), /Kept\(|, true\)/);
 });

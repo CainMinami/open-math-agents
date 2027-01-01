@@ -1,33 +1,16 @@
 import OMAStatements.S_mo_34896
 import Mathlib
 
-/-!
-Proof for mo-34896. For a sorted tuple `y`, the sum of distances is `4 * ∑ u i * y i` with
-`u i = i - (n - 1) / 2`, and the sum of squared distances is `2 * n * ∑ (y i - m) ^ 2` with `m` the
-mean. Cauchy-Schwarz then gives `n * S1 ^ 2 ≤ 8 * U * S2` with `U = ∑ u i ^ 2`, with equality for
-the progression `i ↦ i`. Both sums are invariant under reordering, so the bound holds for every `x`.
--/
-
+-- Sort the data. Equal total distance makes the residual orthogonal
+-- to the centered arithmetic progression, so its variance is excess.
 namespace OMA.P_mo_34896
 
 open Finset
 
-noncomputable def sg {n : ℕ} (i j : Fin n) : ℝ := if j < i then 1 else if i < j then -1 else 0
+noncomputable def sg {n : ℕ} (i j : Fin n) : ℝ :=
+  (if j < i then 1 else 0) - (if i < j then 1 else 0)
 
-lemma sg_anti {n : ℕ} (i j : Fin n) : sg i j = - sg j i := by
-  unfold sg
-  rcases lt_trichotomy i j with h | rfl | h
-  · simp [h, not_lt.2 h.le]
-  · simp
-  · simp [h, not_lt.2 h.le]
-
-lemma sg_eq {n : ℕ} (i j : Fin n) :
-    sg i j = (if j < i then (1 : ℝ) else 0) - (if i < j then (1 : ℝ) else 0) := by
-  unfold sg
-  rcases lt_trichotomy i j with h | rfl | h
-  · simp [h, not_lt.2 h.le]
-  · simp
-  · simp [h, not_lt.2 h.le]
+lemma sg_anti {n : ℕ} (i j : Fin n) : sg i j = - sg j i := by simp [sg]
 
 lemma abs_eq_sg {n : ℕ} (y : Fin n → ℝ) (hy : Monotone y) (i j : Fin n) :
     |y i - y j| = sg i j * (y i - y j) := by
@@ -39,10 +22,10 @@ lemma abs_eq_sg {n : ℕ} (y : Fin n → ℝ) (hy : Monotone y) (i j : Fin n) :
   · simp
   · have := hy h.le
     rw [abs_of_nonneg (by linarith)]
-    simp [h]
+    simp [h, not_lt.2 h.le]
 
 lemma sum_sg {n : ℕ} (i : Fin n) : ∑ j, sg i j = 2 * ((i : ℝ) - ((n : ℝ) - 1) / 2) := by
-  simp only [sg_eq, sum_sub_distrib, sum_boole]
+  simp only [sg, sum_sub_distrib, sum_boole]
   rw [filter_gt_eq_Iio, filter_lt_eq_Ioi, Fin.card_Iio, Fin.card_Ioi]
   have hi : (i : ℕ) < n := i.isLt
   rw [Nat.cast_sub (by omega), Nat.cast_sub (by omega)]
@@ -84,105 +67,37 @@ lemma S2_eq {n : ℕ} (z : Fin n → ℝ) :
     nsmul_eq_mul, ← mul_sum, ← sum_mul]
   ring
 
-lemma key {n : ℕ} (hn : 0 < n) (y : Fin n → ℝ) (hy : Monotone y) :
-    (n : ℝ) * (∑ i, ∑ j, |y i - y j|) ^ 2 ≤
-      8 * (∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) ^ 2) * ∑ i, ∑ j, (y i - y j) ^ 2 := by
-  set m : ℝ := (∑ i, y i) / n
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  have hz : ∑ i, (y i - m) = 0 := by
-    rw [sum_sub_distrib, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
-    simp only [m]
-    field_simp
-    ring
-  have h2 : ∑ i, ∑ j, (y i - y j) ^ 2 = 2 * n * ∑ i, (y i - m) ^ 2 := by
-    have := S2_eq (fun i => y i - m)
-    simp only [hz] at this
-    have e : ∑ i, ∑ j, (y i - y j) ^ 2 = ∑ i, ∑ j, ((y i - m) - (y j - m)) ^ 2 :=
-      sum_congr rfl fun i _ => sum_congr rfl fun j _ => by ring
-    rw [e, this]
-    ring
-  have hu : ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) * y i =
-      ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) * (y i - m) := by
-    have e : ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) * (y i - m) =
-        ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) * y i -
-          (∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2)) * m := by
-      rw [sum_mul, ← sum_sub_distrib]
-      exact sum_congr rfl fun i _ => by ring
-    rw [e, sum_u]
-    ring
-  have cs := sum_mul_sq_le_sq_mul_sq univ (fun i : Fin n => ((i : ℝ) - ((n : ℝ) - 1) / 2))
-    (fun i => y i - m)
-  rw [S1_mono y hy, hu, h2]
-  have h16 := mul_le_mul_of_nonneg_left cs (by positivity : (0 : ℝ) ≤ 16 * n)
-  calc (n : ℝ) * (4 * ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) * (y i - m)) ^ 2
-      = 16 * n * (∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) * (y i - m)) ^ 2 := by ring
-    _ ≤ 16 * n * ((∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) ^ 2) * ∑ i, (y i - m) ^ 2) := h16
-    _ = _ := by ring
-
 end OMA.P_mo_34896
 
 open OMA.P_mo_34896 Finset in
 theorem OMA.solution : type_of% @OMA.S_mo_34896.main := by
   intro n hn x t h
-  have hn0 : 0 < n := by omega
-  set U : ℝ := ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) ^ 2 with hU
-  have hUpos : 0 < U := by
-    have h0 := single_le_sum (f := fun i : Fin n => ((i : ℝ) - ((n : ℝ) - 1) / 2) ^ 2)
-      (fun i _ => sq_nonneg _) (mem_univ (⟨0, hn0⟩ : Fin n))
-    have hn2 : (2 : ℝ) ≤ n := by exact_mod_cast hn
-    have : (0 : ℝ) < (((⟨0, hn0⟩ : Fin n) : ℕ) - ((n : ℝ) - 1) / 2) ^ 2 := by
-      simp only [Fin.val_mk, Nat.cast_zero, zero_sub]
-      have : (0 : ℝ) < ((n : ℝ) - 1) / 2 := by linarith
-      rw [neg_sq]
-      positivity
-    exact lt_of_lt_of_le this h0
-  -- the progression `a i = i`
-  have ha : Monotone (fun i : Fin n => (i : ℝ)) := fun i j hij => by
-    dsimp only
-    exact Nat.cast_le.2 hij
-  have hS1a : ∑ i : Fin n, ∑ j : Fin n, |(i : ℝ) - (j : ℝ)| = 4 * U := by
-    rw [S1_mono (fun i : Fin n => (i : ℝ)) ha, hU]
-    have := @sum_u n
-    have e : ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) * (i : ℝ) =
-        ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) ^ 2 +
-          ((n : ℝ) - 1) / 2 * ∑ i : Fin n, ((i : ℝ) - ((n : ℝ) - 1) / 2) := by
-      rw [mul_sum, ← sum_add_distrib]
-      exact sum_congr rfl fun i _ => by ring
-    rw [e, this]
-    ring
-  have hS2a : ∑ i : Fin n, ∑ j : Fin n, ((i : ℝ) - (j : ℝ)) ^ 2 = 2 * n * U := by
-    have := S2_eq (fun i : Fin n => ((i : ℝ) - ((n : ℝ) - 1) / 2))
-    rw [sum_u] at this
-    have e : ∑ i : Fin n, ∑ j : Fin n, ((i : ℝ) - (j : ℝ)) ^ 2 = ∑ i : Fin n, ∑ j : Fin n,
-        (((i : ℝ) - ((n : ℝ) - 1) / 2) - ((j : ℝ) - ((n : ℝ) - 1) / 2)) ^ 2 :=
-      sum_congr rfl fun i _ => sum_congr rfl fun j _ => by ring
-    rw [e, this, hU]
-    ring
-  have hS1t : ∑ i : Fin n, ∑ j : Fin n, |t * (i : ℝ) - t * (j : ℝ)| = |t| * (4 * U) := by
-    rw [← hS1a, mul_sum]
-    refine sum_congr rfl fun i _ => ?_
-    rw [mul_sum]
-    exact sum_congr rfl fun j _ => by rw [← mul_sub, abs_mul]
-  have hS2t : ∑ i : Fin n, ∑ j : Fin n, (t * (i : ℝ) - t * (j : ℝ)) ^ 2 = t ^ 2 * (2 * n * U) := by
-    rw [← hS2a, mul_sum]
-    refine sum_congr rfl fun i _ => ?_
-    rw [mul_sum]
-    exact sum_congr rfl fun j _ => by ring
-  -- sort `x`
-  have hk := key hn0 (x ∘ Tuple.sort x) (Tuple.monotone_sort x)
-  have e1 : ∑ i, ∑ j, |(x ∘ Tuple.sort x) i - (x ∘ Tuple.sort x) j| = ∑ i, ∑ j, |x i - x j| :=
+  let y := x ∘ Tuple.sort x
+  let p (i : Fin n) := |t| * ((i : ℝ) - (n-1)/2)
+  have hp : Monotone p := fun i j hij => by
+    exact mul_le_mul_of_nonneg_left (sub_le_sub (Nat.cast_le.mpr hij) le_rfl) (abs_nonneg _)
+  have e (g : ℝ → ℝ) : ∑ i, ∑ j, g (y i - y j) = ∑ i, ∑ j, g (x i - x j) :=
     Fintype.sum_equiv (Tuple.sort x) _ _ fun i =>
       Fintype.sum_equiv (Tuple.sort x) _ _ fun j => rfl
-  have e2 : ∑ i, ∑ j, ((x ∘ Tuple.sort x) i - (x ∘ Tuple.sort x) j) ^ 2 =
-      ∑ i, ∑ j, (x i - x j) ^ 2 :=
-    Fintype.sum_equiv (Tuple.sort x) _ _ fun i =>
-      Fintype.sum_equiv (Tuple.sort x) _ _ fun j => rfl
-  rw [e1, e2, h, hS1t, ← hU] at hk
-  rw [hS2t]
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn0
-  have h3 : 8 * U * (t ^ 2 * (2 * n * U)) ≤ 8 * U * ∑ i, ∑ j, (x i - x j) ^ 2 := by
-    have : (|t| * (4 * U)) ^ 2 = 16 * t ^ 2 * U ^ 2 := by rw [mul_pow, sq_abs]; ring
-    rw [this] at hk
-    calc 8 * U * (t ^ 2 * (2 * n * U)) = n * (16 * t ^ 2 * U ^ 2) := by ring
-      _ ≤ _ := hk
-  exact le_of_mul_le_mul_left h3 (by positivity)
+  have d (i j : Fin n) : p i - p j = |t| * ((i : ℝ) - j) := by unfold p; ring
+  have he : ∑ i, ∑ j, |y i - y j| = ∑ i, ∑ j, |p i - p j| := by
+    rw [e (fun r => |r|), h]
+    simp only [d, ← mul_sub, abs_mul, abs_abs]
+  rw [S1_mono y (Tuple.monotone_sort x), S1_mono p hp] at he
+  have hh : ∑ i, p i * (y i - p i) = 0 := by
+    have hs := sub_eq_zero.mpr (mul_left_cancel₀ (by norm_num : (4:ℝ) ≠ 0) he)
+    rw [← sum_sub_distrib] at hs
+    simp_rw [← mul_sub] at hs
+    rw [← mul_zero |t|, ← hs, mul_sum]
+    exact sum_congr rfl fun i _ => by rw [← mul_assoc]
+  have hz : ∑ i, p i = 0 := by simp only [p, ← mul_sum, sum_u, mul_zero]
+  have hr : 0 ≤ ∑ i, ∑ j, ((y i - p i) - (y j - p j))^2 :=
+    sum_nonneg fun _ _ => sum_nonneg fun _ _ => sq_nonneg _
+  have hw (i) : (y i - p i)^2 = y i ^ 2 - p i ^ 2 - 2 * (p i * (y i - p i)) := by ring
+  rw [S2_eq (fun i => y i - p i)] at hr
+  simp only [hw, sum_sub_distrib, ← mul_sum, hh, hz] at hr
+  have r : (∑ i, ∑ j, (p i - p j)^2) ≤ ∑ i, ∑ j, (y i - y j)^2 := by
+    rw [S2_eq, S2_eq, hz]
+    linarith
+  rw [e (fun a => a^2)] at r
+  simpa only [d, ← mul_sub, mul_pow, sq_abs] using r

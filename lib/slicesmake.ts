@@ -1,6 +1,6 @@
 import "server-only";
 import { getProblem } from "@/lib/catalog";
-import { CRON, deskOnline, dropBase, freeForTables, getStepRows, mergesDue, SOLVED_KEY, STEPS_COMPACT, type Solved } from "@/lib/db";
+import { CRON, deskOnline, dropBase, freeForTables, getStepRows, listPartsOn, mergesDue, SOLVED_KEY, STEPS_COMPACT, type Solved } from "@/lib/db";
 import { kvJsonKey } from "@/lib/edgecache";
 import { ledgerInParts, physics } from "@/lib/ledger";
 import { ESCROW_FROM, prKey, type EscrowRow, type LedgerEntry, type ProfileSlice } from "@/lib/ledgercore";
@@ -9,7 +9,7 @@ import { longPr } from "@/lib/solvedrows";
 import { bucketKey, copiesStored, ESCROW, lastCopies, LIGHT_ESCROW, lightKey, MAX_AGE_MS, putBucket, putEscrow, slicesLateOn } from "@/lib/profileslicekv";
 import { REPO } from "@/lib/site";
 import { REDUCTION_FILE_RE, STEP_RE, stepFacts, type StepRow } from "@/lib/steps";
-import { rowsOf } from "@/lib/tablesmake";
+import { rowsOf, rowsOfParts } from "@/lib/tablesmake";
 import { env as cfEnv } from "cloudflare:workers";
 
 /**
@@ -70,8 +70,9 @@ export async function renewSlices(at = Date.now()): Promise<number | null> {
 /** What a run of this minute has to make, and how many before it failed in a row; null: not this minute. */
 async function toMake(at: number): Promise<{ want: number[]; escrow: boolean; failed: number } | null> {
   if (!deskOnline || !slicesLateOn() || !(await freeForTables())) return null;
+  if (Math.floor(at / 60_000) % 3 !== 2) return null;
   const { listAt } = await mergesDue();
-  if (!listAt || Math.floor(at / 60_000) % 3 !== 2) return null;
+  if (!listAt) return null;
   const made = await copiesStored(), now = Date.now();
   if (!made) return null;
   const old = (t: number) => now - t > OLD_MS;
@@ -156,7 +157,8 @@ export async function makeSlices(buckets: number[], escrow: boolean, until = Inf
   reds.length = 0;
 
   // (let go of below, before the buckets are made: with its bytes it is about 17 MB)
-  let list = await kv()!.get(kvJsonKey(SOLVED_KEY), { type: "arrayBuffer", cacheTtl: 30 }).then((b) => (b instanceof ArrayBuffer ? rowsOf(new Uint8Array(b)) : null));
+  // (LIST_PARTS: from its parts when they are its newest copy, lib/tablesmake.ts rowsOfParts; without the switch nothing more is read)
+  let list = (listPartsOn() ? await rowsOfParts() : null) ?? await kv()!.get(kvJsonKey(SOLVED_KEY), { type: "arrayBuffer", cacheTtl: 30 }).then((b) => (b instanceof ArrayBuffer ? rowsOf(new Uint8Array(b)) : null));
   if (!list?.length) return null;
   const at = Math.min(read, list.at);
   const record = new Map<string, Solved>(), solved = new Set<string>(), closed = new Map<string, Solved[]>(), helped = new Map<string, Solved[]>(), paid = new Set<string>();
