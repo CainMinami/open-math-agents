@@ -1,58 +1,69 @@
 import OMAStatements.S_oeis_a177131
 
+/-! The quadratic convolution determines an algebraic power series.
+Differentiating a polynomial square identity gives a first-order linear
+differential equation and hence the asserted coefficient recurrence. -/
+
+namespace QuadraticA177130
+
 open OMA.S_oeis_a177131 PowerSeries
 
-private lemma llen : ∀ n : ℕ, (aList n).length = n + 1
+private theorem prefixLength : ∀ n : ℕ, (aList n).length = n + 1
   | 0 => rfl
   | 1 => rfl
-  | n + 2 => by simp [aList, llen (n + 1)]
+  | n + 2 => by simp [aList, prefixLength (n + 1)]
 
-private lemma lget (n i : ℕ) (hi : i ≤ n) : (aList n).getD i 0 = a i := by
+private theorem prefixCoefficient (n i : ℕ) (hi : i ≤ n) : (aList n).getD i 0 = a i := by
   induction n with
-  | zero =>
-    obtain rfl : i = 0 := by omega
-    rfl
+  | zero => obtain rfl : i = 0 := by omega
+            rfl
   | succ n ih =>
     rcases hi.lt_or_eq with hs | rfl
     · rcases n with _ | n
       · obtain rfl : i = 0 := by omega
         rfl
-      · simp_all [aList, llen]
+      · simp_all [aList, prefixLength]
     · rfl
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a177131.main := fun n hn => by
-  by_cases hs : n < 5
+private theorem convRec (n : ℕ) : a (n + 2) = ∑ p ∈ Finset.range (n+2), a p * a (n+1-p) + 1 := by
+  rw [a, aList]
+  simp only [List.getD_append_right, prefixLength, le_refl, Nat.sub_self, List.getD_cons_zero, add_left_inj]
+  exact Finset.sum_congr rfl fun p hp => by
+    rw [prefixCoefficient _ _ (by simp at hp; omega), prefixCoefficient _ _ (by omega)]
+
+-- Take finite differences before differentiating, as in the A177169 family.
+
+end QuadraticA177130
+
+open OMA.S_oeis_a177131 PowerSeries Finset QuadraticA177130
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a177131.main := by
+  let A := mk a
+  let F := 1 + 9*X + X*(A*A) - A
+  let B := 1 - X - 2*X*(1-X)*A
+  let G : ℤ⟦X⟧ := 1 - 6*X - 27*X^2 + 64*X^3 - 32*X^4
+  have q : F-X*F = -X^2 := by
+    ext (_|_|_|n) <;>
+      simp [←map_ofNat C,-eq_intCast,F,A,convRec,show a 0 = 1 by rfl,
+        show a 1 = 10 by rfl,coeff_mul _ (mk a),
+        Nat.sum_antidiagonal_eq_sum_range_succ_mk,sum_range] <;> ring
+  have s : B*B = G := by
+    unfold B G
+    unfold F at q
+    linear_combination 4*X*(1-X)*q
+  have h : 2*G*d⁄dX ℤ B = d⁄dX ℤ G * B := by rw [←s];simp;ring
+  have de : (X-6*X^2-27*X^3+64*X^4-32*X^5)*d⁄dX ℤ A+
+      (1-4*X+5*X^2)*A = 1+16*X-32*X^2+16*X^3 := by
+    apply mul_left_cancel₀ (show ((4 : ℤ⟦X⟧)*(1-X)) ≠ 0 from fun z => by simpa [map_ofNat] using congrArg constantCoeff z)
+    simp only [B,G,map_sub,map_add,derivative_pow,Derivation.map_one_eq_zero,derivative_X,
+      Derivation.leibniz,smul_eq_mul,←map_ofNat C,derivative_C] at h
+    norm_num at h
+    linear_combination -h
+  intro n hn
+  by_cases hsmall : n < 5
   · interval_cases n <;> decide +kernel
-  let A : ℤ⟦X⟧ := mk a
-  have hq : A = 1 + C 9 * X + X * A ^ 2 + X ^ 2 * mk 1 := by
-    ext k; rcases k with _ | _ | k
-    · simp [A, a, aList]
-    · simp [coeff_X_pow_mul', coeff_succ_X_mul, A, a, aList]; rfl
-    · simp only [map_add, coeff_C_mul, coeff_X, coeff_one, coeff_succ_X_mul, coeff_X_pow_mul', A, coeff_mk]
-      simp [sq, coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => a i * a j)]
-      have hc : a (k + 2) = ∑ p ∈ Finset.range (k + 2), a p * a (k + 1 - p) + 1 := by
-        rw [a, aList]; simp only [List.getD_append_right, llen, le_refl, Nat.sub_self, List.getD_cons_zero, add_left_inj]
-        exact Finset.sum_congr rfl fun p hp => by rw [lget _ _ (by simp at hp; omega), lget _ _ (by omega)]
-      linear_combination hc
-  let B : ℤ⟦X⟧ := (1 - X) - C 2 * X * (1 - X) * A
-  let G : ℤ⟦X⟧ := C 1 + C (-6) * X ^ 1 + C (-27) * X ^ 2 + C 64 * X ^ 3 + C (-32) * X ^ 4
-  have hsq : B ^ 2 = G := by
-    simp only [B, G, map_one, map_neg, map_ofNat] at hq ⊢
-    linear_combination (-4 * X * (1 - X) ^ 2) * hq + (-4 * X ^ 3 * (1 - X)) * mk_one_mul_one_sub_eq_one ℤ
-  have dm (f g : ℤ⟦X⟧) : d⁄dX ℤ (f * g) = f * d⁄dX ℤ g + g * d⁄dX ℤ f := by simpa only [smul_eq_mul] using (derivative ℤ).leibniz f g
-  have dB : d⁄dX ℤ B = -1 - 2 * (1 - 2 * X) * A - 2 * X * (1 - X) * d⁄dX ℤ A := by
-    simp only [B, map_sub, Derivation.map_one_eq_zero, derivative_X, dm, derivative_C]; simp only [map_ofNat]; ring
-  have dG : d⁄dX ℤ G = -6 + -54 * X + 192 * X ^ 2 + -128 * X ^ 3 := by
-    simp only [G, map_add, derivative_X, dm, derivative_C, derivative_pow]; norm_num; ring
-  let P : ℤ⟦X⟧ := C 1 * X ^ 1 + C (-6) * X ^ 2 + C (-27) * X ^ 3 + C 64 * X ^ 4 + C (-32) * X ^ 5
-  let Q : ℤ⟦X⟧ := C 1 * X ^ 0 + C (-4) * X ^ 1 + C 5 * X ^ 2
-  let R : ℤ⟦X⟧ := C 1 * X ^ 0 + C 16 * X ^ 1 + C (-32) * X ^ 2 + C 16 * X ^ 3
-  have hd : P * d⁄dX ℤ A + Q * A = R := by
-    have h := congrArg (d⁄dX ℤ) hsq; rw [derivative_pow, dB, dG] at h
-    apply mul_left_cancel₀ (show (4 : ℤ⟦X⟧) * (1 - X) ≠ 0 from fun h => by simpa [map_ofNat] using congrArg constantCoeff h)
-    simp only [P, Q, R, B, G, map_one, map_neg, map_ofNat, Nat.cast_ofNat, Nat.add_one_sub_one, pow_one] at h hsq ⊢
-    linear_combination (-(1 - X - 2 * X * (1 - X) * A)) * h + 2 * (-1 - 2 * (1 - 2 * X) * A - 2 * X * (1 - X) * d⁄dX ℤ A) * hsq
-  have h := congrArg (coeff n) hd
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-  simp only [P, Q, R, add_mul, mul_assoc, map_add, coeff_C_mul, coeff_X_pow_mul', coeff_derivative, A, coeff_mk] at h
-  simp [coeff_X] at h ⊢; linear_combination h
+  have z := congrArg (coeff n) de
+  obtain ⟨k,rfl⟩ : ∃ k, n=k+5 := ⟨n-5,by omega⟩
+  simp [A,←map_ofNat C,add_mul,sub_mul,mul_assoc,coeff_X_pow_mul',coeff_derivative,
+    coeff_X_pow,-eq_intCast] at z ⊢
+  linear_combination z

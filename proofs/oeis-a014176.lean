@@ -41,19 +41,22 @@ lemma Q (s n : ℕ) : F s (n + 2) + (F (s + 1) (n - s) + F (s + 1) (n + 1)) = 2 
       cases j <;> simp at *
       omega
   simp only [sum_add_distrib, ← mul_sum, e, Nat.sub_sub, ← add_one_mul] at this
-  rw [R s (by simp), R s (by simp), R (s + 1) (by simp), G s (by simp), G (s + 1) (by omega)] at this
+  simp (disch := omega) only [R, G] at this
   simpa using this
-lemma Q' (s n : ℕ) : F s (n + 2) = 2 * F s (n + 1) + F s (n + 1 - s) - (F (s + 1) (n - s) + F (s + 1) (n + 1)) :=
-  Nat.eq_sub_of_add_eq (Q s n)
+-- Consecutive terms used in the induction.
+abbrev U (m : ℕ) : ℝ := F 1 (m+17)
+abbrev V (m : ℕ) : ℝ := F 1 (m+18)
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a014176.main := by
-  have I (m : ℕ) : 20 * (4 * F 2 (m + 18) + F 2 (m + 17) + 2 * F 2 (m + 16) : ℝ) ≤ (99 / 100) ^ m * (5 * F 1 (m + 18) + 2 * F 1 (m + 17)) ∧ |(F 1 (m + 18) : ℝ) - (1 + √2) * F 1 (m + 17)| ≤ (99 / 100) ^ m * (5 * F 1 (m + 18) + 2 * F 1 (m + 17)) ∧ (0 : ℝ) < F 1 (m + 17) ∧ (F 1 (m + 17) : ℝ) ≤ F 1 (m + 18) ∧ (F 1 (m + 18) : ℝ) ≤ 3 * F 1 (m + 17) := by
+  have I (m : ℕ) : 20 * (4 * F 2 (m + 18) + F 2 (m + 17) + 2 * F 2 (m + 16) : ℝ) ≤ (99 / 100) ^ m * (5 * V m + 2 * U m) ∧ |V m - (1 + √2) * U m| ≤ (99 / 100) ^ m * (5 * V m + 2 * U m) ∧ (0 : ℝ) < U m ∧ U m ≤ V m ∧ V m ≤ 3 * U m := by
     have a := Real.one_lt_sqrt_two
     have b := Real.sqrt_two_lt_three_halves
     induction m with
     | zero =>
       have c s : F s 0 = 0 := by simp [F]
       have d s : F s 1 = 1 := by simp [F, O 0]
-      norm_num [Q', c, d, abs_le]
+      have hQ (s n : ℕ) := Nat.eq_sub_of_add_eq (Q s n)
+      norm_num [U, V, hQ, c, d, abs_le]
       constructor <;> linarith
     | succ m h =>
       have p := Q 1 (m + 17)
@@ -70,11 +73,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a014176.main := by
       have ⟨h, ⟨f, g⟩, i, j, k⟩ := h
       have z : 0 < (99 / 100 : ℝ) ^ m := by positivity
       have y : (99 / 100 : ℝ) ^ m ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
-      have y := mul_le_of_le_one_left (by linarith : 0 ≤ (5 * F 1 (m + 18) + 2 * F 1 (m + 17) : ℝ)) y
-      have x := mul_le_mul_of_nonneg_left (by linarith : 91 / 40 * (5 * F 1 (m + 18) + 2 * F 1 (m + 17)) ≤ (5 * F 1 (m + 19) + 2 * F 1 (m + 18) : ℝ)) z.le
+      have y := mul_le_of_le_one_left (by linarith : 0 ≤ (5 * V m + 2 * U m : ℝ)) y
+      have x := mul_le_mul_of_nonneg_left (by linarith : 91 / 40 * (5 * V m + 2 * U m) ≤ (5 * U (m+2) + 2 * V m : ℝ)) z.le
       have r := Real.sq_sqrt (zero_le_two (α := ℝ))
-      have e : (F 1 (m + 19) : ℝ) - (1 + √2) * F 1 (m + 18) = (1 - √2) * (F 1 (m + 18) - (1 + √2) * F 1 (m + 17)) - (F 2 (m + 16) + F 2 (m + 18)) := by
-        linear_combination p - r * F 1 (m + 17)
+      have e : U (m+2) - (1 + √2) * V m = (1 - √2) * (V m - (1 + √2) * U m) - (F 2 (m + 16) + F 2 (m + 18)) := by
+        linear_combination p - r * U m
       refine ⟨by linarith, ⟨?_, ?_⟩, by linarith, by linarith, by linarith⟩
       all_goals rw [e]; nlinarith
   have : a179807 = F 1 := by ext; simp [a179807, F]
