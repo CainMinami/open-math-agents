@@ -29,9 +29,9 @@ theorem fromPrimeGap (n p : ℕ) (hn : 0 < n) (hp : p.Prime)
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a387940.main := by
   intro h1 h2 n hn
-  rcases Nat.le_or_gt n 300 with h | h
+  by_cases h : n ≤ 300
   · exact h1 n h hn
-  · obtain ⟨p, hp, hq⟩ := h2 n h
+  · obtain ⟨p, hp, hq⟩ := h2 n (by omega)
     exact fromPrimeGap n p (by omega) hp hq
 
 end OMA.R_oeis_a387940_R2
