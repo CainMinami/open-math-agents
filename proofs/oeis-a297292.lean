@@ -76,8 +76,8 @@ def RowOK (o e e1 x0 y0 x1 y1 : ℕ) : Prop :=
   ((∀ t < x0, Pl o e e1 t) ∧ ¬ Pl o e e1 x0 ∧ x0 + 2 ≤ y0 ∧ ¬ Pl o e e1 y0 ∧
     (∀ t < y0, x0 + 2 ≤ t → Pl o e e1 t)) ∧
   ((∀ t < x1, Pl o e e1 t ∨ t = x0 ∨ t = y0) ∧ ¬ (Pl o e e1 x1 ∨ x1 = x0 ∨ x1 = y0) ∧
-    x1 + 2 ≤ y1 ∧ ¬ (Pl o e e1 y1 ∨ y1 = x0 ∨ y1 = y0 ∨ y1 = x1) ∧
-    (∀ t < y1, x1 + 2 ≤ t → Pl o e e1 t ∨ t = x0 ∨ t = y0 ∨ t = x1)) ∧
+    x1 + 2 ≤ y1 ∧ ¬ (Pl o e e1 y1 ∨ y1 = x0 ∨ y1 = y0 ) ∧
+    (∀ t < y1, x1 + 2 ≤ t → Pl o e e1 t ∨ t = x0 ∨ t = y0)) ∧
   (∀ t < 5, Pl o e e1 t ∨ t = x0 ∨ t = y0 ∨ t = x1) ∧
   (x0 ≤ 2 ∧ 2 ≤ y0 ∧ y0 ≤ 4 ∧ 2 ≤ x1 ∧ x1 ≤ 4 ∧ 5 ≤ y1 ∧ y1 ≤ 6 ∧
     2 ≤ x0 + y0 ∧ x0 + y0 ≤ 6 ∧ 7 ≤ x1 + y1 ∧ x1 + y1 ≤ 11)
@@ -118,6 +118,29 @@ lemma step_eq (U : Finset ℕ) (x y : ℕ) (h1 : leastNewFrom U 1 = x)
     step U = (x, y, x + y - 2, insert (x + y - 2) (insert y (insert x U))) := by
   unfold step; simp only [h1, h2]
 
+lemma window_step {U : Finset ℕ} {j x y : ℕ} {P : ℕ → Prop} (hj : 2 ≤ j)
+    (low : ∀ k, 0 < k → k < 5*j → k ∈ U)
+    (win : ∀ t, t ≤ 9 → (5*j+t ∈ U ↔ P t))
+    (h : (∀ t < x, P t) ∧ ¬ P x ∧ x+2 ≤ y ∧ ¬ P y ∧ (∀ t < y, x+2 ≤ t → P t))
+    (hy : y ≤ 9) :
+    step U = (5*j+x, 5*j+y, 5*j+x+(5*j+y)-2,
+      insert (5*j+x+(5*j+y)-2) (insert (5*j+y) (insert (5*j+x) U))) := by
+  obtain ⟨h₁,h₂,h₃,h₄,h₅⟩ := h
+  have mem (k : ℕ) (hk : 5*j ≤ k) (hu : k < 5*j+y) (hp : P (k-5*j)) : k ∈ U := by
+    simpa [Nat.add_sub_of_le hk] using (win (k-5*j) (by omega)).2 hp
+  apply step_eq
+  · apply lnf_eq _ _ _ (by omega)
+    · exact mt (win x (by omega)).1 h₂
+    · intro k hk hu
+      by_cases hl : k < 5*j
+      · exact low k hk hl
+      exact mem k (by omega) (by omega) (h₁ _ (by omega))
+  · apply lnf_eq _ _ _ (by omega)
+    · rw [Finset.mem_insert, not_or]
+      exact ⟨by omega, mt (win y hy).1 h₄⟩
+    · intro k hk hu
+      exact Finset.mem_insert_of_mem (mem k (by omega) hu (h₅ _ (by omega) (by omega)))
+
 /-- The two steps of block j, from the configuration (o, e, e1) of the window 5j, ..., 5j+9. -/
 lemma block (j m o e e1 : ℕ) (hj : 2 ≤ j) (hm : m + 1 = 2 * j)
     (ho : o < 2) (he : e < 5) (he1 : e1 < 5) (hSc : inS o e e1 = true)
@@ -129,32 +152,16 @@ lemma block (j m o e e1 : ℕ) (hj : 2 ≤ j) (hm : m + 1 = 2 * j)
     c (m + 2) = 10 * j + X1 o e e1 + Y1 o e e1 - 2 ∧
     (state (m + 2)).2.2.2 = insert (c (m + 2)) (insert (b (m + 2)) (insert (a (m + 2))
       (insert (c (m + 1)) (insert (b (m + 1)) (insert (a (m + 1)) (state m).2.2.2))))) := by
-  obtain ⟨⟨c1, c2, c3, c4, c5⟩, ⟨d1, d2, d3, d4, d5⟩, -, f1, f2, f3, f4, f5, f6, f7, f8, f9,
+  obtain ⟨C, D, -, f1, f2, f3, f4, f5, f6, f7, f8, f9,
     f10, f11⟩ := rowOK_fin ⟨o,ho⟩ ⟨e,he⟩ ⟨e1,he1⟩ hSc
   generalize X0 o e e1 = x0 at *
   generalize Y0 o e e1 = y0 at *
   generalize X1 o e e1 = x1 at *
   generalize Y1 o e e1 = y1 at *
   generalize hU : (state m).2.2.2 = U at low win
-  have mem_of : ∀ k t, k = 5 * j + t → t ≤ 9 → Pl o e e1 t → k ∈ U := by
-    rintro k t rfl ht hp; exact (win t ht).2 hp
-  have hA0 : leastNewFrom U 1 = 5 * j + x0 := by
-    apply lnf_eq _ _ _ (by omega)
-    · rw [win x0 (by omega)]; exact c2
-    · intro k hk1 hk2
-      by_cases hk : k < 5 * j
-      · exact low k (by omega) hk
-      · exact mem_of k (k - 5 * j) (by omega) (by omega) (c1 _ (by omega))
-  have hB0 : leastNewFrom (insert (5 * j + x0) U) (5 * j + x0 + 2) = 5 * j + y0 := by
-    apply lnf_eq _ _ _ (by omega)
-    · rw [Finset.mem_insert, not_or]
-      exact ⟨by omega, by rw [win y0 (by omega)]; exact c4⟩
-    · intro k hk1 hk2
-      exact Finset.mem_insert_of_mem
-        (mem_of k (k - 5 * j) (by omega) (by omega) (c5 _ (by omega) (by omega)))
-  have hs1 : state (m + 1) = (5 * j + x0, 5 * j + y0, 5 * j + x0 + (5 * j + y0) - 2,
-      insert (5 * j + x0 + (5 * j + y0) - 2) (insert (5 * j + y0) (insert (5 * j + x0) U))) := by
-    rw [state_succ, hU]; exact step_eq _ _ _ hA0 hB0
+  have hs1 := window_step hj low win C (by omega)
+  rw [← hU, ← state_succ] at hs1
+  rw [hU] at hs1
   generalize hU1 : insert (5 * j + x0 + (5 * j + y0) - 2) (insert (5 * j + y0)
     (insert (5 * j + x0) U)) = U1 at hs1
   have low1 : ∀ k, 0 < k → k < 5 * j → k ∈ U1 := by
@@ -165,42 +172,10 @@ lemma block (j m o e e1 : ℕ) (hj : 2 ≤ j) (hm : m + 1 = 2 * j)
     intro t ht
     rw [← hU1]
     simp only [Finset.mem_insert, win t ht]
-    constructor
-    · rintro (h | h | h | h)
-      · omega
-      · exact Or.inr (Or.inr (by omega))
-      · exact Or.inr (Or.inl (by omega))
-      · exact Or.inl h
-    · rintro (h | h | h)
-      · exact Or.inr (Or.inr (Or.inr h))
-      · exact Or.inr (Or.inr (Or.inl (by omega)))
-      · exact Or.inr (Or.inl (by omega))
-  have mem1 : ∀ k t, k = 5 * j + t → t ≤ 9 → (Pl o e e1 t ∨ t = x0 ∨ t = y0) → k ∈ U1 := by
-    rintro k t rfl ht hp; exact (win1 t ht).2 hp
-  have hA1 : leastNewFrom U1 1 = 5 * j + x1 := by
-    apply lnf_eq _ _ _ (by omega)
-    · rw [win1 x1 (by omega)]; exact d2
-    · intro k hk1 hk2
-      by_cases hk : k < 5 * j
-      · exact low1 k (by omega) hk
-      · exact mem1 k (k - 5 * j) (by omega) (by omega) (d1 _ (by omega))
-  have hB1 : leastNewFrom (insert (5 * j + x1) U1) (5 * j + x1 + 2) = 5 * j + y1 := by
-    apply lnf_eq _ _ _ (by omega)
-    · rw [Finset.mem_insert, not_or]
-      refine ⟨by omega, ?_⟩
-      rw [win1 y1 (by omega)]
-      intro h; exact d4 (by tauto)
-    · intro k hk1 hk2
-      apply Finset.mem_insert_of_mem
-      apply mem1 k (k - 5 * j) (by omega) (by omega)
-      rcases d5 (k - 5 * j) (by omega) (by omega) with h | h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr h)
-      · omega
-  have hs2 : state (m + 2) = (5 * j + x1, 5 * j + y1, 5 * j + x1 + (5 * j + y1) - 2,
-      insert (5 * j + x1 + (5 * j + y1) - 2) (insert (5 * j + y1) (insert (5 * j + x1) U1))) := by
-    rw [state_succ, hs1]; exact step_eq _ _ _ hA1 hB1
+    unfold Pl
+    omega
+  have hs2 : state (m + 2) = _ := (state_succ (m+1)).trans
+    ((congrArg (fun s => step s.2.2.2) hs1).trans (window_step hj low1 win1 D (by omega)))
   have ea1 : a (m + 1) = 5 * j + x0 := by unfold a; rw [hs1]
   have eb1 : b (m + 1) = 5 * j + y0 := by unfold b; rw [hs1]
   have ec1 : c (m + 1) = 5 * j + x0 + (5 * j + y0) - 2 := by unfold c; rw [hs1]
@@ -447,3 +422,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a297292.main := by
   have h := OMA.S_oeis_a297292.bounds n
   unfold OMA.S_oeis_a297292.Bnd at h
   omega
+
