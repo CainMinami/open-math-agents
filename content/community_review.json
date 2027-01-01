@@ -54027,6 +54027,213 @@
     "eltociear"
    ],
    "issue": 267456
+  },
+  "mo-368178": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/368178",
+    "https://github.com/lefttosolve2/open-math-agents/issues/220370"
+   ],
+   "reason": "Community review (issue 220370): **Lean (`main`):** `remainingDegree G order step position := ... filter (fun j = step j ∧ G.Adj (order position) (order j))` used by `greedy` **Source:** https://mathoverflow.net/questions/368178 (2020-08-03): \"A natural strategy would be to choose $v_1$ with maximum degree in $G_0$, $v_2$ with maximum degree in $G_1$, and so on.\" **Why:** `greedy` compares degrees counting only positions k i (the candidate at position i is excluded from the others' degrees), so it is not max-degree-first. In the disproof the star on Fin 3 (centre 0) with order = swap 0 1 removes a leaf first, profile (1,1,0), and counts as greedy; the true greedy profile (2,0,0) dominates it. The counterexample exploits this off-by-one, not the question. The post also only asks whether such sequences were studied. Checked by hand: `remainingDegree G order i j` counts neighbours of the vertex at position j among positions k i. For the candidate at position i this is its degree in G_i (positions ≥ i, without itself), but for another position j i it omits the edge to the vertex at position i, which is still present in G_i. So `greedy` compares the candidate's true degree against undercounted degrees of the others. In…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "bigdegenenergy",
+    "mradon1337"
+   ],
+   "issue": 220370
+  },
+  "oeis-a119018": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A119018",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a119018.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a119018.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267520"
+   ],
+   "reason": "Community review (issue 267520): In statements/oeis-a119018.lean, terms 0 = [1] causes terms 1 to evaluate sInf {m | 1 ≤ m ∧ m ∉ [1] ∧ Nat.gcd m 2 ≠ 1 ∧ Nat.gcd m 1 ≠ 1}. Since Nat.gcd m 1 = 1 for all m, the set is empty and sInf ∅ = 0, yielding terms 1 = [1, 0] instead of [1, 2] and corrupting all subsequent steps (since gcd(m, 0) = m). OEIS https://oeis.org/A119018 begins 1, 2, 6, 4, 10, ... Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a119018.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a119018.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267520
+  },
+  "mo-364845": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/364845",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-364845.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-364845.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/262430"
+   ],
+   "reason": "Community review (issue 262430): In https://mathoverflow.net/questions/364845 the poster explicitly states that extra structural hypotheses on the function class are required and asks what conditions suffice: Then, under **ADDITIONAL ASSUMPTIONS**, `sup_{g in G s.t. ||g|| = delta_n} |(1/sqrt(n)) sum_{i=1}^n g(Z_i)| -_{a.s.} 0`. I need to find which reasonable assumptions could be made to establish this result. G is P-Donsker? Lipschitz functions? Bounds on moments? etc. Basically I need conditions that would allow me to establish this result. In `statements/mo-364845.lean` (lines 9-16), `theorem main` universally quantifies over every set `G : Set (S - R)` of bounded, measurable, mean-zero functions without any entropy, Donsker, Lipschitz, or envelope hypothesis: [code] Because no complexity assumption is imposed on `G`, `proofs/mo-364845.lean` (lines 12-66) trivially refutes `main` under `Q = gaussianReal 0 1` by taking `G` to be all bounded mean-zero measurable functions and choosing `f` to be `δ n` times the indicator of the finite sample `{Z_0(ω), ..., Z_{n-1}(ω)}` (which has `Q`-measure 0 and integral 0). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-364845.lean Proof: ht…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "bigdegenenergy"
+   ],
+   "issue": 262430
+  },
+  "oeis-a227202": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A227202",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a227202.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a227202.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267532"
+   ],
+   "reason": "Community review (issue 267532): In statements/oeis-a227202.lean, next p uses Nat.sInf (returning 0 on an empty set, with next 0 = 0), and theorem main : ∀ r : ℕ, r.Prime → ∃ m n : ℕ, next^[m] r = next^[n] 2 lacks a guard such as (next^[m] r).Prime or 0 next^[m] r. If both the chain from 2 and the chain from r stall, they falsely satisfy main by colliding at 0. Source: https://oeis.org/A227202 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a227202.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a227202.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267532
+  },
+  "oeis-a305875": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A305875",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a305875.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a305875.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267539"
+   ],
+   "reason": "Community review (issue 267539): In statements/oeis-a305875.lean, HasRun defines a length-m inward run by requiring Nat.nth Nat.Prime (i + k) + Nat.nth Nat.Prime (j - k) = 2 * n for k m, with only m = j + 1 and no non-crossing constraint i + k = j - k. As a result, any pair of distinct primes summing to 2*n can be reversed to extend the run: for n = 4 (2*n = 8 = 3 + 5), taking i = 1, j = 2 gives k = 0 (3 + 5 = 8) and k = 1 (5 + 3 = 8), so HasRun 4 2 holds and the Lean definition yields a 4 = 2 instead of OEIS A305875(4) = 1. Similarly, for n = 6 (2*n = 12 = 5 + 7), Lean yields a 6 = 2 instead of 1, and for n = 12 (2*n = 24), Lean yields a 12 = 6 instead of the OEIS value 3 (the file docstring explicitly expects a 12 = 3). This directly alters the set {n | a n = 1} counted by main (removing 4, 6, and every other interprime where 2*n is the sum of two consecutive primes). See https://oeis.org/A305875 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a305875.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a305875.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267539
+  },
+  "oeis-a332018": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A332018",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a332018.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a332018.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267558"
+   ],
+   "reason": "Community review (issue 267558): The OEIS A332018 conjecture (https://oeis.org/A332018) states that every positive n either reaches 1 or enters one of a finite number of periodic cycles. However, the formal statement main only proves eventual periodicity for each n individually (forall n 0, exists k m, 0 m and a^[k+m] n = a^[k] n), which drops the requirement that there are only finitely many periodic cycles globally. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a332018.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a332018.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267558
+  },
+  "wp-berry-tabor-conjecture-in-quantum-chaos": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/Quantum_chaos#Berry-Tabor_conjecture",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-berry-tabor-conjecture-in-quantum-chaos.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-berry-tabor-conjecture-in-quantum-chaos.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267583"
+   ],
+   "reason": "Community review (issue 267583): Theorem main in statements/wp-berry-tabor-conjecture-in-quantum-chaos.lean fails to faithfully formalize the Berry-Tabor conjecture (https://en.wikipedia.org/wiki/Quantum_chaos#Berry-Tabor_conjecture ) due to four structural Category 1 defects: 1. Broken eigenvalue counter (lines 98-104): countBelow applies Classical.choose to the upward-closed existential (exists a, forall b = a, ev b E) rather than Nat.find or cardinality. Because Classical.choose can pick an arbitrarily large threshold instead of the true count N(E) = |{k | ev k = E}|, both the Weyl law axiom (line 170) and poissonEmpiricalCDF (lines 182-184) do not measure the eigenvalue counting function. 2. Impossible global-geodesic axiom on compact surfaces (lines 125-127): IsGeodesicOfMetric requires edist (gamma t) (gamma (t + u)) = ENNReal.ofReal (|u| * L) with L 0 for all real u, which no curve can satisfy under the actual intrinsic Riemannian distance on a compact surface (finite diameter). 3. Decoupled abstract data (lines 200-236): main universally quantifies over an arbitrary Baire topology gmTop, an arbitrary extended metric edist unrelated to hTop or gm, and an unconstrained QuantumDynamics record whose spectrum i…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ],
+   "issue": 267583
+  },
+  "mo-509165": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/509165",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267581"
+   ],
+   "reason": "Community review (issue 267581): Source (https://mathoverflow.net/questions/509165): §I lists the constants in the coordinates of the 12 uniform snub polyhedra. It states as a fact that, for r the real root of r³ − 9r² + 4r − 1 = 0 (discriminant 1255), the two real roots of 2x⁴ − 5x³ + 3x + 1 = 0 are (5 + √(1+8r) ∓ √(74 − 8r + 58/√(1+8r)))/8. §II relates G_5, G_11, G_23 to φ, the tribonacci and plastic constants, and factors the degree-12 polynomial of G_1255 over ℚ(r). The actual question (§III) is: is the fact that the constants (φ, T, P, r) of all 12 uniform snub polyhedra are expressible through (G_5, G_11, G_23, G_1255) \"just a coincidence, or is there another reason?\" Lean (statements/mo-509165.lean) states only the §I root formula: the two radical expressions are distinct, and they are exactly the real roots of the quartic. Its own docstring says: \"The post states, as a fact it builds on: ...\" and \"The post's wider question ... is not what is stated.\" So the accepted proof verifies an explicit algebraic identity that the asker presents as known background. Nothing about G_1255, class invariants, or the coincidence question is formalized. The question as asked (\"coincidence or reason?\") is arguably not a for…",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 267581
+  },
+  "wp-spherical-bernstein-s-problem-a-generalization-of-bernstein-s-problem": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/Spherical_Bernstein%27s_problem",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-spherical-bernstein-s-problem-a-generalization-of-bernstein-s-problem.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-spherical-bernstein-s-problem-a-generalization-of-bernstein-s-problem.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267593"
+   ],
+   "reason": "Community review (issue 267593): The formal statement in `statements/wp-spherical-bernstein-s-problem-a-generalization-of-bernstein-s-problem.lean` (lines 38-44) restricts the spherical Bernstein problem exclusively to the even ambient sphere dimensions already resolved by Per Tomter in 1987, omitting the still-open odd ambient dimensions `n ≥ 9`. **Source verification ( https://en.wikipedia.org/wiki/Spherical_Bernstein%27s_problem ):** - Under the second formulation (embedding $S^{n-1}$ minimally in $S^n$, matching `unitSphere n → unitSphere (n + 1)` with `Space n := EuclideanSpace ℝ (Fin n)`), Wikipedia states verbatim: - \"In 1987, Per Tomter proved it for all even *n* (or all odd *n*, respectively).\" - \"Thus, it only remains unknown for all odd *n* ≥ 9 (or all even *n* ≥ 8, respectively)\" - Reference: P. Tomter, *The spherical Bernstein problem in even dimensions and related problems*, Acta Mathematica 158 (1987), pp. 189–212. - **Lean statement (`statements/wp-spherical-bernstein-s-problem-a-generalization-of-bernstein-s-problem.lean`, lines 38-44):** Explicitly comments `Tomter's negative answer to the spherical Bernstein problem in every even ambient sphere dimension at least four` and quantifies `theorem ma…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ],
+   "issue": 267593
+  },
+  "oeis-a241605": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A241605",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a241605.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a241605.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267597"
+   ],
+   "reason": "Community review (issue 267597): In statements/oeis-a241605.lean, f p is defined via sInf {m : ℕ | (∃ i : ℕ, Nat.fib i = m) ∧ ¬ IsSquare (m : ZMod p)}, which evaluates to 0 if the set is empty. Because main asserts only upper bounds (f p : ℝ) ≤ ε * p^(7/10) and (f p : ℝ) ≤ C * p^c without requiring 0 f p, nonexistence of a Fibonacci quadratic nonresidue makes both bounds hold trivially at 0. See https://oeis.org/A241605 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a241605.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a241605.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267597
+  },
+  "oeis-a320227": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A320227",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a320227.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a320227.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267616"
+   ],
+   "reason": "Community review (issue 267616): The formal statement asserts lastGap (fiber q) 2 for every odd q = 11, even though the OEIS entry's own table shows N1(11) = {6} is a singleton with no second element x + 2. Because fiber 11 = {6} provably has size 1, lastGap (fiber 11) 2 is unconditionally False and theorem main implies the negation of the Collatz conjecture. In https://oeis.org/A320227 the prose says: Second case: a(n) = 11, 13, 15, ... Conjecturally, N1(q) is finite and the last two elements of the set N1(q) are of the form y and y+2. Directly below that prose, the OEIS table prints: | 11 | {6} | | 12 | {12, 13} | | 13 | {24, 26} | Yet statements/oeis-a320227.lean acknowledges the contradiction and keeps q = 11: We read the odd range literally as starting at 11, as printed in the entry, even though its table gives a singleton there. (∀ q : ℕ, 11 ≤ q → Odd q → (fiber q).Finite ∧ lastGap (fiber q) 2) Any reverse Collatz path from 1 has monotonically non-decreasing pairCount and only the five families 2^k (0 pairs), 5*2^k (4), 21*2^k (6), 85*2^k (8), and 341*2^k (10) stay = 11 under doubling; exhaustive search through length 25 finds only n = 6 with pairCount = 11, and every odd child outside that finite prefix has…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267616
+  },
+  "oeis-a256330": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A256330",
+    "https://arxiv.org/abs/1312.4487",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a256330.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a256330.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267624"
+   ],
+   "reason": "Community review (issue 267624): The OEIS entry https://oeis.org/A256330 mentions Jay Pantone's conjectured generating function (Oct 2016). Instead of formalizing that conjecture, statements/oeis-a256330.lean states only count 0..3 and the elementary connected-component decomposition recurrence, which is already proved in Albert and Bousquet-Melou (2015, https://arxiv.org/abs/1312.4487 , Section 3). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a256330.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a256330.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267624
+  },
+  "oeis-a018890": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A018890",
+    "https://arxiv.org/abs/1505.00647",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a018890.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a018890.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267634"
+   ],
+   "reason": "Community review (issue 267634): OEIS A018890 (https://oeis.org/A018890) lists numbers requiring 'exactly 7 cubes', and conjectures that a(121) = 8042 is the last term — meaning every n 8042 is a sum of at most 6 positive cubes (assuming no integer 8042 requires 8 or 9 cubes, which is already known). However, statements/oeis-a018890.lean misreads the entry as 'eight positive cubes' (header line) and states `l.length = 7` for all `n 8042`. That weakened claim (`l.length = 7` for `n 8042`) is strictly weaker than the conjecture and is moreover already completely proved by Samir Siksek (2015), 'Every integer greater than 454 is the sum of at most seven positive cubes', https://arxiv.org/abs/1505.00647 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a018890.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a018890.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267634
   }
  },
  "known": {
@@ -113028,6 +113235,183 @@
     "eltociear"
    ],
    "issue": 267459
+  },
+  "oeis-a240562": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A240562",
+    "https://doi.org/10.2206/kyushujm.73.221",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a240562.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a240562.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267491"
+   ],
+   "reason": "Community review (issue 267491): The formalized claim `Set.Finite {k : ℕ | ∃ n : ℕ, k ^ 2 = tribonacci n}` on https://oeis.org/A240562 is already proved in the literature. Attila Pethő (Acta Math. Acad. Paedagog. Nyházi. (N.S.) 17 (2001), 81-96) proved finiteness of perfect powers for order-3 integer linear recurrences with irreducible characteristic polynomial and a dominant root, and Yann Bugeaud and Hajime Kaneko (Kyushu J. Math. 73 (2019), 221-227, https://doi.org/10.2206/kyushujm.73.221) generalized this to all orders ≥ 2. The Tribonacci recurrence has irreducible characteristic polynomial `X^3 - X^2 - X - 1` with a unique dominant real root. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a240562.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a240562.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267491
+  },
+  "oeis-a137939": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A137939",
+    "https://arxiv.org/abs/math/9508209",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a137939.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a137939.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267495"
+   ],
+   "reason": "Community review (issue 267495): The exact conjecture formalized for https://oeis.org/A137939 (same conjecture as oeis-a101364 and oeis-a101365) was already proved in Bjorn Poonen and Michael Rubinstein, 'The Number of Intersection Points Made by the Diagonals of a Regular Polygon', SIAM J. Discrete Math. 11 (1998) (https://arxiv.org/abs/math/9508209), page 19: a_k(n) = 0 for k = 8, a_6(n)/n = 4*delta_30(n) - 4*delta_60(n), and a_7(n)/n = delta_30(n) + 4*delta_60(n). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a137939.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a137939.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267495
+  },
+  "wp-dittert-conjecture": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/2610.10545",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-dittert-conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-dittert-conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267511"
+   ],
+   "reason": "Community review (issue 267511): statements/wp-dittert-conjecture.lean formalizes the Dittert-Hajek conjecture for `n ≥ 1` (with `n = 1` trivial). This conjecture is already proved for all `n ≥ 2` in https://arxiv.org/abs/2610.10545 whose abstract states verbatim: 'We prove the conjecture for every n ≥ 2.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-dittert-conjecture.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-dittert-conjecture.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ],
+   "issue": 267511
+  },
+  "oeis-a213892": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A213892",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a213892.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a213892.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267513"
+   ],
+   "reason": "Community review (issue 267513): The prime-case equivalence formalized in statements/oeis-a213892.lean is already settled on https://oeis.org/A213892 by M. Jeremie Lafitte (Levitas) (Aug 04 2026): 'For a prime p, these conditions are also equivalent to p dividing a term of every integer sequence satisfying f(k+2)=3*f(k+1)+f(k). Thus the equivalence proposed in the conjecture above holds for primes.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a213892.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a213892.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 267513
+  },
+  "wp-volume-conjecture": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/2611.09063",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-volume-conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-volume-conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267527"
+   ],
+   "reason": "Community review (issue 267527): statements/wp-volume-conjecture.lean quantifies the Murakami-Murakami Volume Conjecture universally over all tame knots (via `braidClosure`, `TubeDomain`, `IsReducedJones`, and `simplicialVolume`) and requires the full-sequence limit `Tendsto (fun n = jonesGrowth (J n) (n + 2)) atTop`. Haibin Hang's paper https://arxiv.org/abs/2611.09063 (submitted Nov 6, 2026) proves in Theorem `thm:main` and Corollary `cor:examples` that for $C_{1,2}(E \\# E)$ (where $E$ is the figure-eight knot), 'the odd-color limit is $2V$ and the even-color upper limit is at most $V$', so 'the full integer limit fails in the first example and the limit along all odd colors fails in the second.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-volume-conjecture.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-volume-conjecture.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 267527
+  },
+  "oeis-a273294": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A273294",
+    "https://oeis.org/A271518",
+    "https://arxiv.org/abs/2003.02592",
+    "https://arxiv.org/abs/2005.13526",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a273294.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a273294.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267535"
+   ],
+   "reason": "Community review (issue 267535): The statement '∀ n : ℕ, (S n).Nonempty' formalized for https://oeis.org/A273294 is Zhi-Wei Sun's 1-3-5 conjecture (https://oeis.org/A271518), which was already proved by A. Machiavelo, R. Reis, and N. Tsopanidis (https://arxiv.org/abs/2003.02592 , https://arxiv.org/abs/2005.13526 ; J. Number Theory 222 (2021), 1-29), as the statement file header itself notes. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a273294.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a273294.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267535
+  },
+  "wp-monomial-conjecture-on-noetherian-local-rings": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/Monomial_conjecture",
+    "https://arxiv.org/abs/1609.00345",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-monomial-conjecture-on-noetherian-local-rings.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-monomial-conjecture-on-noetherian-local-rings.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267542"
+   ],
+   "reason": "Community review (issue 267542): The formal statement (`statements/wp-monomial-conjecture-on-noetherian-local-rings.lean`, lines 22-27) states Hochster's Monomial Conjecture for all Noetherian local rings (source: https://en.wikipedia.org/wiki/Monomial_conjecture ). This conjecture was already settled in full generality well before the problem was formalized: Hochster (1973) proved the equal-characteristic case (and its equivalence to the Direct Summand Conjecture), and Yves André proved the remaining mixed-characteristic case via Scholze's perfectoid theory in *La conjecture du facteur direct*, https://arxiv.org/abs/1609.00345 (2016; published in *Publ. Math. IHÉS* 127, 2018). Indeed, line 10 of `statements/wp-monomial-conjecture-on-noetherian-local-rings.lean` explicitly acknowledges: \"(Settled in mixed characteristic by André, 2018; listed as open on the source page.)\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-monomial-conjecture-on-noetherian-local-rings.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-monomial-conjecture-on-noetherian-local-rings.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ],
+   "issue": 267542
+  },
+  "oeis-a095280": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/267580"
+   ],
+   "reason": "Community review (issue 267580): Statement (statements/oeis-a095280.lean): for every irrational r 0 and every real h, each of {⌊nr+h⌋}, {round(nr+h)} and {⌈nr+h⌉} (n ≥ 1) contains infinitely many primes. This is the \"generalized conjecture\" recorded in OEIS A184774 (Kimberling, Jan 03 2011). The translation itself looks faithful: same quantifiers, n over the positive integers, and the round tie-breaking convention is documented. The result is not new. It is the standard consequence of Vinogradov's exponential-sum estimate for primes (equidistribution of θp + c mod 1 for irrational θ): - Steuding & Technau, \"The least prime number in a Beatty sequence\", arXiv:1512.08382, introduction: for a positive real α and a non-negative real β, if α is irrational, \"it follows from a classical exponential sum estimate due to Ivan M. Vinogradov [17] that there exist infinitely many prime numbers in such a Beatty sequence\" ⌊αn+β⌋ (details in their §2). - Banks & Shparlinski, \"Prime numbers with Beatty sequences\", arXiv:0708.1015, go further and give the density 1/α for α of finite type. The other cases of the Lean statement reduce to this one: - 0 r 1: consecutive terms differ by at most 1, so every large integer occurs. That cas…",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 267580
+  },
+  "mo-474231": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/474231,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267587"
+   ],
+   "reason": "Community review (issue 267587): Source (https://mathoverflow.net/questions/474231, 0 answers): for a, b, n ∈ ℕ the asker observes that j((a+√−n)/b) always has a real Galois conjugate of the form j(√−m), j((1+√−m)/2) or j((1+√(1−m²))/m), and asks whether this is in the literature and how to prove it. Lean (statements/mo-474231.lean): for a ∈ ℤ, b, n 0 and z = (a + i√n)/b, j(z) is algebraic over ℚ, and some w = i√m or (1+i√m)/2 (m 0) has j(w) real and is a root of minpoly_ℚ(j(z)). The j defined by the q-expansion E₄³/Δ is the standard j. The statement is faithful and slightly stronger than the asker's claim (the third form is not needed). It also allows a 0, which changes nothing up to translation. This is a textbook fact, not a new result: - z is a CM point. It is a root of b²X² − 2abX + (a² + n), and after removing the content this is a primitive positive definite form of some discriminant D 0. - For the order O of discriminant D, the singular moduli j(τ), with τ running over the roots of the reduced forms of discriminant D, are exactly the roots of the class polynomial H_D. H_D has rational (indeed integer) coefficients and is irreducible over ℚ (and even over K = ℚ(√D)). So all h(D) values are Galois conjugates…",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 267587
+  },
+  "mo-348562": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/a/349095",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267603"
+   ],
+   "reason": "Community review (issue 267603): Statement (statements/mo-348562.lean): S(n) and T(n) sum s and t over pairs of positive integers with s odd, t even and s² + t² a prime ≤ n. By uniqueness of the representation, this is exactly Sun's S(n) = Σ s_p and T(n) = Σ t_p over primes p ≡ 1 (mod 4). main: S(n)/T(n) → 1. This is Question 1 of the post; Question 2 is left out, as the docstring says. The translation looks faithful to me. The ℕ ranges are wide enough, and division by zero only matters for small n, which does not affect the limit. Prior answer: the only answer on the question (answer 349095, by XIP, posted Dec 2019; https://mathoverflow.net/a/349095) proves the conjecture. It writes p = σ_p σ̄_p in ℤ[i] and turns the parity condition into the congruence σ_p² + 1 ≡ 0 (mod 4) in ℤ[i], and t even into σ_p² − 1 ≡ 0 (mod 4). It detects these with characters of (ℤ[i]/4)^× and evaluates the twisted angular sums Σ χ(σ_p)(√p cos θ_p)^k with Hecke Grössencharacters (Hecke's equidistribution of the arguments of Gaussian primes). It concludes that the limit is |A|/|B| with A = {z mod 4 : z² + 1 ≡ 0} and B = {z mod 4 : z² − 1 ≡ 0}, both of size 4, and closes with \"which proves the first conjecture\". This is also the expected…",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 267603
+  },
+  "wp-shephard-s-problem-a-k-a-durer-s-conjecture": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://palomar-registry.org/entry.html?id=PALOMAR-2026-11-27-000021&version=2",
+    "https://github.com/RBarish-UTokyo/Durer-Counterexample-Lean4/blob/5f383e1251875a72b6193643fa701d662382e451/Challenge.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185740",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-shephard-s-problem-a-k-a-durer-s-conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-shephard-s-problem-a-k-a-durer-s-conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267607"
+   ],
+   "reason": "Community review (issue 267607): Shephard's problem / Dürer's conjecture (`statements/wp-shephard-s-problem-a-k-a-durer-s-conjecture.lean`, lines 35-55) was already refuted publicly with a Lean 4 verified counterexample by Robert D. Barish on 2026-11-27T10:00:01Z. **Verified public prior art:** - Palomar registry entry (v2, 2026-11-27T10:00:01Z, checked with Lean 4, nanoda, con-ron, and Comparator using standard axioms only): https://palomar-registry.org/entry.html?id=PALOMAR-2026-11-27-000021&version=2 - Pinned Lean 4 challenge & counterexample specification: https://github.com/RBarish-UTokyo/Durer-Counterexample-Lean4/blob/5f383e1251875a72b6193643fa701d662382e451/Challenge.lean - Related alias review on `opg-d-urers-conjecture`: https://github.com/lefttosolve2/open-math-agents/issues/185740 **Exact correspondence with `statements/wp-shephard-s-problem-a-k-a-durer-s-conjecture.lean` (lines 35-55):** `FlatDurer.fixedAxisClosed` and `FlatDurer.not_durerConjecture` exhibit an explicit 276-vertex rational convex 3-polytope whose vertical squeeze by any `0 s ≤ 2⁻³²⁷⁶⁸` has 548 triangular faces and admits no non-overlapping edge unfolding (`HasNoNet`). Because every facet is a triangle, any facet isometry in `HasNonOve…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ],
+   "issue": 267607
   }
  },
  "checked": {

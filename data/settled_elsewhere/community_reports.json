@@ -9316,6 +9316,105 @@
     "Cameron-Lyons",
     "eltociear"
    ]
+  },
+  "opg-what-is-the-homotopy-type-of-the-group-of-diffeomorphisms-of-the-4-sphere": {
+   "reason": "Community review (issue 267501): statements/opg-what-is-the-homotopy-type-of-the-group-of-diffeomorphisms-of-the-4-sphere.lean asserts that `π_1(Diff(D^4, ∂))` contains an element of infinite order. This was already proved by Tadayuki Watanabe (Dec 2018) in https://arxiv.org/abs/1812.02448 (article.tex), which proves an epimorphism from `π_k BDiff(D^4, ∂) ⊗ ℚ` onto the space `𝒜_k` of trivalent diagrams and notes verbatim: 'The first nontrivial element is detected in $\\mathcal{A}_2 \\cong \\mathbb{Q}$'. Since `π_1 Diff(D^4, ∂) ≅ π_2 BDiff(D^4, ∂)`, this yields an element of infinite order in `π_1 Diff(D^4, ∂)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/opg-what-is-the-homotopy-type-of-the-group-of-diffeomorphisms-of-the-4-sphere.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/opg-what-is-the-homotopy-type-of-the-group-of-diffeomorphisms-of-the-4-sphere.lean",
+   "source": "https://arxiv.org/abs/1812.02448",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267501",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "oeis-a228424": {
+   "reason": "Community review (issue 267525): The infinitude statement formalized for https://oeis.org/A228424 is already proved in Soumya Bhattacharya and Habibur Rahaman, 'Primes and polygonal numbers' (https://arxiv.org/abs/2408.13650 , linked directly on A228424), which establishes a(n) ≍ n (log n)^(3/2) (as noted on OEIS by Charles R Greathouse IV, Aug 28 2024). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a228424.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a228424.lean",
+   "source": "https://oeis.org/A228424",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267525",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "oeis-a242433": {
+   "reason": "Community review (issue 267530): Stevenhagen's conjecture formalized for https://oeis.org/A242433 was already proved by Peter Koymans and Carlo Pagano in 'On Stevenhagen's conjecture' (https://arxiv.org/abs/2201.13424 , 2022). The statement file header itself acknowledges this prior proof. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a242433.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a242433.lean",
+   "source": "https://oeis.org/A242433",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267530",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "wp-for-which-number-fields-does-hilbert-s-tenth-problem-hold": {
+   "reason": "Community review (issue 267533): The formal statement (`statements/wp-for-which-number-fields-does-hilbert-s-tenth-problem-hold.lean`, lines 25-29) asserts that Hilbert's tenth problem is undecidable over the ring of integers `O_K` of every number field `K`. This exact problem was already unconditionally settled by Peter Koymans and Carlo Pagano in https://arxiv.org/abs/2412.01768 (Dec 2024) and independently by Levent Alpöge, Manjul Bhargava, Wei Ho, and Ari Shnidman in https://arxiv.org/abs/2501.18774 (Jan 2025), as also documented on https://en.wikipedia.org/wiki/Hilbert%27s_tenth_problem . Verbatim from the abstract of https://arxiv.org/abs/2412.01768 : \"For all infinite rings R that are finitely generated over Z, we show that Hilbert's tenth problem has a negative answer.\" Verbatim from the abstract of https://arxiv.org/abs/2501.18774 : \"That is, for the ring O_K of integers of any number field K, there does not exist an algorithm that answers the question of whether a polynomial equation in several variables over O_K has solutions in O_K.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-for-which-number-fields-does-hilbert-s-tenth-problem-hold.lean Proof: https://github.co…",
+   "source": "https://arxiv.org/abs/2412.01768",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267533",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "oeis-a230369": {
+   "reason": "Community review (issue 267537): The formula 'As n - inf, lim sup log(a(n))/n = 0.' on https://oeis.org/A230369 is listed as an established fact (not a conjecture), citing J. H. Silverman, 'Divisibility sequences and powers of algebraic integers', Documenta Math. Extra Vol. Coates (2006), 711-727 (https://www.math.uni-bielefeld.de/documenta/vol-coates/silverman.pdf). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a230369.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a230369.lean",
+   "source": "https://oeis.org/A230369",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267537",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "wp-green-s-conjecture": {
+   "reason": "Community review (issue 267600): The formal statement (`statements/wp-green-s-conjecture.lean`, lines 122-130) asserts Green's canonical syzygy conjecture for every smooth projective nonhyperelliptic curve `C` of genus `= 3` over every algebraically closed field `K` of characteristic zero: `(forall i = p, forall q = 1, KoszulExact f canonical i q) - (p : Int) c`. In November 2026, Marian Aprodu, Gavril Farkas, and Jinhyung Park disproved Green's Conjecture in characteristic zero in *Counterexamples to Green's Conjecture via E_6-covers*, https://arxiv.org/abs/2611.21197 , constructing a 9-dimensional family of explicit smooth genus-10 counterexamples over C. Verbatim Theorem 1.1 (`thm:main`) of https://arxiv.org/abs/2611.21197 : \"The general E_6-cover [f: C - P^1] in H_{E_6} corresponds to a smooth curve C of genus 10, Clifford index Cliff(C) = 4 and satisfying K_{3,2}(C, omega_C) != 0. In particular, C is a counterexample to Green's Conjecture.\" In `statements/wp-green-s-conjecture.lean` (lines 111-117), `KoszulExact f canonical 3 1` asserts exactness at `KoszulSpace f canonical 3 2` (i.e., `K_{3,2}(C, omega_C) = 0`), which is directly falsified at `p = 3 4 = c`. Statement: https://github.com/lefttosolve2/open-mat…",
+   "source": "https://arxiv.org/abs/2611.21197",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267600",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "oeis-a383780": {
+   "reason": "Community review (issue 267604): The conjectured finiteness of A383779 is already completely settled right inside the OEIS A383780 entry itself. Michael S. Branicky added a follow-up comment on May 16 2025 (five days after stating the May 11 2025 conjecture): 'A383779 is finite with 3356513448 terms (summing terms of b-file); a(n) = 0 for n = 114.' Because the b-file b383780.txt covers n = 1..115 and exhausts the entire right-truncatable alternating prime/nonprime tree (reaching zero terms at 114 and 115 digits, so no longer terms can exist), the theorem is already settled. See https://oeis.org/A383780 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a383780.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a383780.lean",
+   "source": "https://oeis.org/A383780",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267604",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
+  },
+  "wp-triangular-billiards-does-every-triangle-have-a-periodic-billiards-path": {
+   "reason": "Community review (issue 267612): The triangular billiards problem (`statements/wp-triangular-billiards-does-every-triangle-have-a-periodic-billiards-path.lean`, lines 34-46) is already addressed in full generality by Giovanni Forni's preprint https://arxiv.org/abs/2606.10102 (*Existence of a Periodic Orbit for Billiards in Polygons*, submitted June 8, 2026, more than five months before this statement was merged). **Source verification:** - **Wikipedia source page ( https://en.wikipedia.org/wiki/Triangular_billiards ):** explicitly notes: \"A June 2026 preprint by Giovanni Forni claims that yes, all polygons have periodic orbits.\" (citing arXiv:2606.10102). - **Verbatim abstract and Theorem A (`Flat_Periodic.tex` of https://arxiv.org/abs/2606.10102 ):** - Abstract: \"We prove that the billiard flow in any finite polygon has at least one periodic orbit.\" - Theorem A (`thm:A`): \"Let $\\mathcal{P} \\subset \\mathbb{R}^2$ be any finite bounded polygon. The billiard flow in $\\mathcal{P}$ has at least one (regular) periodic orbit.\" - **Exact correspondence with `statements/wp-triangular-billiards-does-every-triangle-have-a-periodic-billiards-path.lean` (lines 34-46):** `main` asserts `∀ v : Fin 3 → Plane, AffineIndependent ℝ…",
+   "source": "https://arxiv.org/abs/2606.10102",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267612",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "oeis-a018888": {
+   "reason": "Community review (issue 267627): The completeness of the list {15, 22, 23, 50, 114, 167, 175, 186, 212, 231, 238, 239, 303, 364, 420, 428, 454} of numbers not representable as a sum of seven nonnegative cubes was already proved by Samir Siksek in 2015 ('Every integer greater than 454 is the sum of at most seven positive cubes'), available at https://arxiv.org/abs/1505.00647 and cited directly in https://oeis.org/A018888 ('Siksek shows that this sequence is complete.') as well as the header of statements/oeis-a018888.lean. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a018888.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a018888.lean",
+   "source": "https://arxiv.org/abs/1505.00647",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267627",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
   }
  }
 }
