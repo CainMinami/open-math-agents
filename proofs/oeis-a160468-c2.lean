@@ -1,4 +1,5 @@
 import OMAStatements.S_oeis_a160468_c2
+section
 open PowerSeries OMA.S_oeis_a160468_c2
 namespace ResProof
 noncomputable section
@@ -9,8 +10,7 @@ abbrev D := PowerSeries.derivative ℚ
 def H : S := mk fun n => if n = 0 then 1 else
   if Even n then (2 : ℚ)^n / (2 * n.factorial) else 0
 
-@[simp] lemma hc : constantCoeff H = 1 := by
-  rw [← coeff_zero_eq_constantCoeff, H, coeff_mk, if_pos rfl]
+@[simp] lemma hc : constantCoeff H = 1 := by simp [H]
 
 lemma hd : D (D H) = 4 * H - 2 := by
   ext n
@@ -27,7 +27,7 @@ lemma hd : D (D H) = 4 * H - 2 := by
 
 lemma energy : (D H)^2 = 4 * H^2 - 4 * H := by
   apply PowerSeries.derivative.ext
-  · simp only [derivative_pow, hd, map_sub, Derivation.leibniz, show D 4 = 0 by rw [show (4 : S) = C 4 by rw [map_ofNat], derivative_C], smul_eq_mul]
+  · simp only [derivative_pow, hd, map_sub, Derivation.leibniz, show D 4 = 0 from D.map_natCast 4, smul_eq_mul]
     norm_num
     ring
   · have h : constantCoeff (D H) = 0 := by
@@ -45,9 +45,10 @@ lemma df (j : ℕ) : D (F^j) = -(j : S) * F^(j+1) * D H := by
     ring
 
 lemma ddf (j : ℕ) : D (D (F^j)) =
-    4 * (j : S)^2 * F^j - 2 * j * (2*j+1) * F^(j+1) := by
-  rw [df, Derivation.leibniz, Derivation.leibniz, map_neg, show D (j : S) = 0 by rw [← map_natCast (C (R := ℚ)) j, derivative_C], df, hd]
-  simp only [smul_eq_mul, Nat.cast_add, Nat.cast_one, pow_succ]
+    C (4 * (j : ℚ)^2) * F^j - C (2 * (j : ℚ) * (2*j+1)) * F^(j+1) := by
+  rw [df, Derivation.leibniz, Derivation.leibniz, map_neg, show D (j : S) = 0 from D.map_natCast j, df, hd]
+  simp only [smul_eq_mul, Nat.cast_add, Nat.cast_one, pow_succ, map_mul, map_pow, map_add,
+    map_natCast, map_ofNat, map_one]
   linear_combination
     (j : S) * (j+1) * F^j * F^2 * energy +
     (4*(j : S)*(j+1)*F^j*(F*H+1) - 4*j*(j+1)*F^j*F - 4*j*F^j) * fh
@@ -60,10 +61,7 @@ lemma formula (k j : ℕ) :
   | zero => simp [ecgp, coeff_zero_eq_constantCoeff]
   | succ k ih =>
     have h := congrArg (coeff (2*k)) (ddf j)
-    rw [coeff_derivative, coeff_derivative, map_sub,
-      show (4 * (j : S)^2) = C (4 * (j : ℚ)^2) by simp [map_ofNat],
-      show (2 * (j : S) * (2*j+1)) = C (2 * (j : ℚ) * (2*j+1)) by simp [map_ofNat],
-      coeff_C_mul, coeff_C_mul] at h
+    simp only [coeff_derivative, map_sub, coeff_C_mul] at h
     rw [Nat.mul_succ, Nat.factorial_succ, Nat.factorial_succ, ecgp, pow_succ]
     push_cast at *
     linear_combination
@@ -72,76 +70,43 @@ lemma formula (k j : ℕ) :
 
 /-- Rationals with odd denominator. -/
 def R : Subring ℚ where
-  carrier := {q | ∃ b : ℤ, Odd b ∧ ∃ a : ℤ, q * b = a}
-  one_mem' := ⟨1, odd_one, 1, by simp⟩
-  zero_mem' := ⟨1, odd_one, 0, by simp⟩
-  add_mem' := by
-    rintro x y ⟨b, hb, a, ha⟩ ⟨d, hd', c, hc'⟩
-    refine ⟨b*d, hb.mul hd', a*d+c*b, ?_⟩
-    push_cast
-    rw [← ha, ← hc']
-    ring
-  mul_mem' := by
-    rintro x y ⟨b, hb, a, ha⟩ ⟨d, hd', c, hc'⟩
-    refine ⟨b*d, hb.mul hd', a*c, ?_⟩
-    push_cast
-    rw [← ha, ← hc']
-    ring
-  neg_mem' := by
-    rintro x ⟨b, hb, a, ha⟩
-    exact ⟨b, hb, -a, by simp [ha]⟩
+  carrier := {q | Odd q.den}
+  one_mem' := odd_one
+  zero_mem' := odd_one
+  add_mem' hx hy := (Odd.mul hx hy).of_dvd_nat (Rat.add_den_dvd _ _)
+  mul_mem' hx hy := (Odd.mul hx hy).of_dvd_nat (Rat.mul_den_dvd _ _)
+  neg_mem' := by simp
 
 abbrev v (n : ℕ) := padicValNat 2 n.factorial
 
-lemma factor (n : ℕ) : ∃ b : ℕ, Odd b ∧ n.factorial = 2^v n * b := by
-  obtain ⟨b, hb⟩ := (pow_padicValNat_dvd (p := 2) (n := n.factorial))
-  refine ⟨b, Nat.not_even_iff_odd.mp ?_, hb⟩
-  intro h
-  apply pow_succ_padicValNat_not_dvd (p := 2) (Nat.factorial_ne_zero n)
-  rw [pow_succ]
-  exact dvd_trans (mul_dvd_mul_left (2^v n) (even_iff_two_dvd.mp h)) (dvd_of_eq hb.symm)
+lemma factor (n : ℕ) : ∃ b : ℕ, Odd b ∧ n.factorial = 2^v n * b :=
+  ⟨_, Nat.coprime_two_left.1 (Nat.coprime_ordCompl Nat.prime_two n.factorial_ne_zero), by
+    rw [v, ← Nat.factorization_def _ Nat.prime_two, Nat.ordProj_mul_ordCompl_eq_self]⟩
 
 lemma hmem (n : ℕ) : coeff n H ∈ R := by
   rw [H, coeff_mk]
   split
   · exact R.one_mem
-  rename_i hn
   split
   · obtain ⟨b, hb, he⟩ := factor n
-    have lt : v n < n := padicValNat_factorial_lt_of_ne_zero 2 hn
-    refine ⟨b, by exact_mod_cast hb, (2:ℤ)^(n-(v n+1)), ?_⟩
-    have hp : (2:ℚ)^n = 2^(n-(v n+1)) * 2^(v n+1) := by
-      rw [← pow_add, Nat.sub_add_cancel lt]
-    push_cast
-    field_simp
-    rw [he, hp]
-    push_cast
-    ring
+    have lt : v n + 1 ≤ n := padicValNat_factorial_lt_of_ne_zero 2 ‹_›
+    have e : (2:ℚ)^n / (2 * n.factorial) = (2^(n-(v n+1)) : ℕ) * (b:ℚ)⁻¹ := by
+      rw [he, ← pow_sub_mul_pow (2:ℚ) lt]
+      push_cast
+      rw [pow_succ]
+      field_simp
+    rw [e]
+    exact R.mul_mem (natCast_mem R _) (show Odd _ by rwa [Rat.inv_natCast_den_of_pos hb.pos])
   · exact R.zero_mem
 
-lemma fmem (n : ℕ) : coeff n F ∈ R := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    rw [F, coeff_inv, hc, inv_one]
-    split
-    · exact R.one_mem
-    apply R.mul_mem (R.neg_mem R.one_mem)
-    apply R.sum_mem
-    intro x _
-    split
-    · exact R.mul_mem (hmem _) (ih _ ‹_›)
-    · exact R.zero_mem
-
 lemma fpmem (j n : ℕ) : coeff n (F^j) ∈ R := by
-  induction j generalizing n with
-  | zero =>
-    rw [pow_zero, coeff_one]
-    split
-    · exact R.one_mem
-    · exact R.zero_mem
-  | succ j ih =>
-    rw [pow_succ, coeff_mul]
-    exact R.sum_mem fun _ _ => R.mul_mem (ih _) (fmem _)
+  let h : PowerSeries R := mk fun n => ⟨_, hmem n⟩
+  have e : F = map R.subtype (invOfUnit h 1) := by
+    refine ((eq_inv_iff_mul_eq_one (by simp)).2 ?_).symm
+    rw [show H = map R.subtype h by ext; simp [h], ← map_mul,
+      invOfUnit_mul h 1 (Subtype.ext (by simp [h])), map_one]
+  rw [e, ← map_pow, coeff_map]
+  exact SetLike.coe_mem _
 
 def B (k j : ℕ) : ℚ := ecgp k j / (2 : ℚ)^v k
 
@@ -150,47 +115,34 @@ lemma scale (k : ℕ) : ∃ b : ℤ, Odd b ∧
     ∀ j, B k j = b * coeff (2*k) (F^j) := by
   obtain ⟨b, hb, he⟩ := factor (2*k)
   rw [show v (2*k) = v k + k from padicValNat_factorial_mul k] at he
-  refine ⟨(-1 : ℤ)^k * b, (odd_one.neg.pow).mul (by exact_mod_cast hb), ?_, fun j => ?_⟩
-  · rw [he]
+  have s : (-1:ℚ)^k * (-1)^k = 1 := by simp [← mul_pow]
+  have e : (2 : ℚ)^(v k+k) * ((-1:ℚ)^k * ((-1)^k * b : ℤ)) = (2*k).factorial := by
+    rw [he]
     push_cast
-    rw [← mul_assoc ((-1:ℚ)^k), ← mul_pow]
-    norm_num
-  have h := formula k j
-  rw [he, neg_pow] at h
-  unfold B
-  push_cast at *
-  rw [pow_add] at h
-  apply (mul_left_cancel₀ (show (-2:ℚ)^k ≠ 0 by positivity))
-  rw [← mul_div_assoc, ← neg_pow] at *
-  rw [← h, show (-2:ℚ)^k = (-1:ℚ)^k * 2^k by rw [← mul_pow]; norm_num]
-  field_simp
-  ring_nf
-  rw [mul_comm k 2, pow_mul]
-  norm_num
+    linear_combination (2^(v k+k) * b : ℚ) * s
+  refine ⟨(-1)^k * b, (odd_one.neg.pow).mul (by exact_mod_cast hb), e, fun j => ?_⟩
+  rw [B, div_eq_iff (by positivity)]
+  apply mul_left_cancel₀ (pow_ne_zero k (show (-2:ℚ) ≠ 0 by norm_num))
+  rw [← formula, ← e, pow_add, show (-2:ℚ)^k = (-1)^k * 2^k by rw [← mul_pow]; norm_num]
+  ring
 
 lemma integral (k j : ℕ) : ∃ a : ℤ, B k j = a := by
   obtain ⟨b, _, _, he⟩ := scale k
-  have h : B k j ∈ R := he j ▸ R.mul_mem (show (b : ℚ) ∈ R from ⟨1, odd_one, b, by simp⟩) (fpmem j (2*k))
-  obtain ⟨d, hd, a, ha⟩ := h
-  have dvd : (2:ℤ)^v k ∣ ecgp k j * d := by
-    refine ⟨a, ?_⟩
-    unfold B at ha
-    rw [div_mul_eq_mul_div, div_eq_iff (by positivity)] at ha
-    rw [mul_comm _ a]
-    exact_mod_cast ha
-  obtain ⟨u, hu⟩ := hd
-  have cp : IsCoprime (2:ℤ) d := ⟨-u, 1, by rw [hu]; ring⟩
-  obtain ⟨z, hz⟩ := cp.pow_left.dvd_of_dvd_mul_right dvd
-  refine ⟨z, ?_⟩
-  rw [B, hz]
-  push_cast
-  field_simp
+  have h : Odd (B k j).den :=
+    (he j ▸ R.mul_mem (intCast_mem R b) (fpmem j (2*k)) : B k j ∈ R)
+  have d := Rat.den_dvd (ecgp k j) (2^v k)
+  rw [Rat.divInt_eq_div] at d
+  push_cast at d
+  refine ⟨_, (Rat.coe_int_num_of_den_eq_one
+    ((h.coprime_two_right.pow_right (v k)).eq_one_of_dvd ?_)).symm⟩
+  rw [B]
+  exact_mod_cast d
 
-lemma gv (k : ℕ) : gould k * 2^v k = 2^k := by
-  have l := Nat.sum_le_ofDigits (Nat.digits 2 k) (by decide : 1 ≤ 2)
-  rw [Nat.ofDigits_digits] at l
-  have h := sub_one_mul_padicValNat_factorial (p := 2) k
-  rw [gould, ← pow_add, show (Nat.digits 2 k).sum + v k = k by unfold v; omega]
+lemma gv (k : ℕ) : (gould k : ℚ) * 2^v k = 2^k := by
+  have := Nat.digit_sum_le 2 k
+  have := sub_one_mul_padicValNat_factorial (p := 2) k
+  exact_mod_cast (show gould k * 2^v k = 2^k by
+    rw [gould, ← pow_add, show (Nat.digits 2 k).sum + v k = k by unfold v; omega])
 
 /-- Padded row generating series after r backward differences. -/
 def A (k r : ℕ) : S := (1-X)^r * mk (B k)
@@ -203,17 +155,15 @@ lemma step (k r : ℕ) : A k (r+1) = A k r - X * A k r := by
 lemma shift (n : ℕ) (f : S) : coeff (n+1) (X*f) = coeff n f := by
   simp
 
+lemma atZero (k : ℕ) (hk : 0 < k) (r : ℕ) : coeff 0 (A k r) = 0 := by
+  cases k <;> simp_all [A, B, ecgp, coeff_zero_eq_constantCoeff]
+
 lemma link (k : ℕ) (hk : 0 < k) : A k (k+1) = X * reSeries k := by
   have e : mk (B k) = X * (C ((-1:ℚ)^k * 2 * gould k) * gf k) := by
-    ext n
-    cases n with
-    | zero =>
-      obtain _ | k := k
-      · omega
-      simp [coeff_zero_eq_constantCoeff, B, ecgp]
-    | succ n =>
-      rw [coeff_mk, shift, coeff_C_mul, gf, coeff_mk, B, res1]
-      have h : (gould k : ℚ) * 2^v k = 2^k := by exact_mod_cast gv k
+    ext (_|n)
+    · simpa [A] using atZero k hk 0
+    · rw [coeff_mk, shift, coeff_C_mul, gf, coeff_mk, B, res1]
+      have h := gv k
       rw [pow_succ]
       field_simp
       have s : (-1:ℚ)^k * (-1)^k = 1 := by rw [← mul_pow]; norm_num
@@ -268,26 +218,20 @@ lemma intA (k r n : ℕ) : ∃ a : ℤ, coeff n (A k r) = a := by
       obtain ⟨b, hb⟩ := ih n
       exact ⟨a-b, by rw [shift, hb, Int.cast_sub]⟩
 
-lemma atZero (k : ℕ) (hk : 0 < k) (r : ℕ) : coeff 0 (A k r) = 0 := by
-  obtain _ | k := k
-  · omega
-  simp [A, coeff_zero_eq_constantCoeff, B, ecgp]
-
 lemma firstOdd (k : ℕ) (hk : 0 < k) (n : ℕ) (a : ℤ)
     (ha : coeff n (A k k) = a) (ho : Odd a) :
-    ∃ i, i < n ∧ ∃ z : ℤ, Odd z ∧ triangle k i = z := by
+    ∃ i < n, ∃ z : ℤ, Odd z ∧ triangle k i = z := by
   induction n generalizing a with
   | zero =>
-    rw [atZero k hk] at ha
-    have : a = 0 := by exact_mod_cast ha.symm
-    simp [this, Int.odd_iff] at ho
+    rw [atZero k hk, eq_comm, Int.cast_eq_zero] at ha
+    exact absurd (ha ▸ ho) Int.not_odd_zero
   | succ n ih =>
     obtain ⟨b, hb⟩ := intA k k n
     by_cases h : Odd b
     · obtain ⟨i, hi, hz⟩ := ih b hb h
       exact ⟨i, by omega, hz⟩
-    refine ⟨n, by omega, a-b, by simp only [Int.odd_iff] at ho h ⊢; omega, ?_⟩
-    rw [triangle, ← shift, ← link k hk, step, map_sub, shift, ha, hb, Int.cast_sub]
+    exact ⟨n, by omega, _, ho.sub_even (Int.not_odd_iff_even.1 h),
+      by rw [triangle, ← shift, ← link k hk, step, map_sub, shift, ha, hb, Int.cast_sub]⟩
 
 /-- At the left boundary the missing term at j = -1 contributes H. -/
 lemma boundary (k r : ℕ) (b : ℤ) (hb : ∀ j, B k j = b * coeff (2*k) (F^j)) :
@@ -317,23 +261,18 @@ lemma edge (k : ℕ) (hk : 0 < k) : 2 * triangle k (k-1) = gould k := by
     exact dvd_mul_of_dvd_right (dvd_mul_right _ _) _
   rw [triangle, ← shift, Nat.sub_add_cancel hk, ← link k hk, boundary k k b hb, hz,
     H, coeff_mk, if_neg (by omega), if_pos (even_two_mul k), pow_succ (-1:ℚ)]
-  have hg : (gould k : ℚ) * 2^v k = 2^k := by exact_mod_cast gv k
+  have hg := gv k
   field_simp
   rw [← he, pow_add, Nat.mul_comm 2 k, pow_mul]
   linear_combination -((2:ℚ)^k * ((-1:ℚ)^k * b)) * hg
 
 lemma initial : reSeries 0 = 1 := by
-  have h : reSeries 0 = (1-X) * (C 2 * gf 0) := by
-    rw [reSeries, show gould 0 = 1 by simp [gould], Nat.cast_one, mul_one, pow_one]
-    ring
-  rw [h, sub_mul, one_mul]
-  ext n
-  rw [map_sub]
-  cases n with
-  | zero => norm_num [coeff_zero_eq_constantCoeff, gf, res1, ecgp]
-  | succ n =>
-    rw [shift, coeff_C_mul, coeff_C_mul, gf, coeff_mk, coeff_mk, coeff_one]
-    simp [res1, ecgp]
+  have h : C 2 * gf 0 = mk 1 := by
+    ext
+    simp [gf, res1, ecgp]
+  rw [← mk_one_mul_one_sub_eq_one ℚ, ← h, reSeries, show gould 0 = 1 by simp [gould],
+    Nat.cast_one, mul_one]
+  ring
 
 end
 end ResProof
@@ -341,17 +280,14 @@ end ResProof
 open ResProof in
 theorem OMA.solution : type_of% @OMA.S_oeis_a160468_c2.main := by
   intro k
-  by_cases hk : k = 0
-  · subst k
-    simp only [triangle, initial, coeff_one, max_eq_left (show 0 ≤ 1 by decide)]
-    refine ⟨fun i => ?_, fun i hi => if_neg (by omega), ⟨0, by decide, 1, odd_one, by simp⟩, by omega⟩
-    split
-    · exact ⟨1, by simp⟩
-    · exact ⟨0, by simp⟩
-  have pos : 0 < k := Nat.pos_of_ne_zero hk
+  obtain rfl | pos := Nat.eq_zero_or_pos k
+  · simp only [triangle, initial, coeff_one, Nat.max_zero]
+    exact ⟨fun i => ⟨if i = 0 then 1 else 0, by simp⟩, fun i hi => if_neg (by omega),
+      ⟨0, one_pos, 1, odd_one, by simp⟩, by omega⟩
   rw [max_eq_right pos]
   obtain ⟨c, hc', e⟩ := plateau k
   refine ⟨fun i => ?_, fun i hi => ?_, firstOdd k pos k c (e k le_rfl) hc', edge k⟩
   · rw [triangle, ← shift, ← link k pos]
     exact intA _ _ _
   · rw [triangle, ← shift, ← link k pos, step, map_sub, shift, e i hi, e (i+1) (by omega), sub_self]
+end
