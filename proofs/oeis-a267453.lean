@@ -1,226 +1,128 @@
 import OMAStatements.S_oeis_a267453
 
+open OMA.S_oeis_a267453 PowerSeries Finset
 
-/-!
-A267453: the elementary cellular automaton Rule 131 from a single ON cell. The right edge and the left edge of
-the triangle each repeat after 12 rows, moved by 12 (right, left), and every cell between them repeats after 12 rows
-in place (still). All three start from finite checks on rows stored as numbers, so no pattern is tabulated. The
-row sums then satisfy a linear recurrence (cut, tail); the claimed one follows by induction from its first
-values, and the generating function from the recurrence.
+private abbrev c (n : ℕ) (x : ℤ) := cell 131 n x
 
-It replaces a longer proof of the same statement in this repository. Apache License 2.0.
--/
+private theorem step (n : ℕ) (x : ℤ) :
+    c (n+1) x = ruleOut 131 (c n (x-1)) (c n x) (c n (x+1)) := rfl
 
-open OMA.S_oeis_a267453 PowerSeries
+-- The left edge trails the repeating word 100 all the way to site two.
+private theorem left (n : ℕ) (hn : 1 ≤ n) (x : ℤ) (hx : x ≤ 2) :
+    c n x = decide (x ≤ -(n:ℤ) ∨ (x+n)%3=0) := by
+  have tab : ∀ a b d, ruleOut 131 a b d = true ↔
+      (¬a=true ∧ ¬b=true) ∨ (a=true ∧ b=true ∧ d=true) := by decide
+  induction n, hn using Nat.le_induction generalizing x with
+  | base =>
+    apply Bool.eq_iff_iff.mpr
+    simp only [tab,c,cell,decide_eq_true_eq]
+    omega
+  | succ n _ ih =>
+    apply Bool.eq_iff_iff.mpr
+    rw [step,tab,ih _ (by omega),ih x hx]
+    by_cases h : x ≤ 1
+    · rw [ih (x+1) (by omega)]
+      simp only [decide_eq_true_eq]
+      omega
+    · simp only [decide_eq_true_eq]
+      cases c n (x+1) <;> simp only [Bool.false_eq_true, and_false, or_false, and_true] <;> omega
 
-/-- All cells of the window ON. -/
-private def M : ℕ := 2 ^ 221 - 1
-
-/-- One step of the rule on a whole row stored as one number: right neighbours, left neighbours, centres. -/
-private def step1 (a b c : ℕ) : ℕ := c ^^^ (b ^^^ (a ||| (M ^^^ (c &&& b))))
-
-/-- Cell x of row t is bit x + 110 (correct as long as the edge of the window has no influence). -/
-private def G : ℕ → ℕ
-  | 0 => 2 ^ 110
-  | t + 1 => step1 (G t >>> 1) (G t <<< 1) (G t)
-
-private theorem next (t : ℕ) (x : ℤ) : cell 131 (t + 1) x = (131 : ℕ).testBit (4 * (cell 131 t (x - 1)).toNat +
-    2 * (cell 131 t x).toNat + (cell 131 t (x + 1)).toNat) := rfl
-
-private theorem G_eq (t : ℕ) (x : ℤ) (h : x.natAbs + t < 110) : cell 131 t x = (G t).testBit (x + 110).toNat := by
-  induction t generalizing x with
-  | zero =>
-    rw [G, Nat.testBit_two_pow]
-    exact decide_eq_decide.2 (by omega)
-  | succ t ih =>
-    obtain ⟨m, hm⟩ : ∃ m : ℕ, x + 110 = m + 1 := ⟨(x + 110 - 1).toNat, by omega⟩
-    have hM : M.testBit (m + 1) = true := by rw [M, Nat.testBit_two_pow_sub_one]; simp; omega
-    rw [next, ih _ (by omega), ih _ (by omega), ih _ (by omega), hm, show x - 1 + 110 = m by omega,
-      show x + 1 + 110 = (m + 2 : ℕ) by push_cast; omega, show ((m : ℤ) + 1).toNat = m + 1 by omega]
-    simp only [G, step1, Int.toNat_natCast, Nat.testBit_xor, Nat.testBit_or, Nat.testBit_and, Nat.testBit_shiftRight,
-      Nat.testBit_shiftLeft, show 1 + (m + 1) = m + 2 by omega, Nat.add_sub_cancel, show m + 1 ≥ 1 by omega,
-      decide_true, Bool.true_and, hM]
-    generalize (G t).testBit m = b, (G t).testBit (m + 1) = c, (G t).testBit (m + 2) = a
-    revert a b c
+-- To the right of the two central sites the pattern moves four
+-- positions every four steps, with a three-phase boundary.
+private theorem right (n : ℕ) (hn : 5 ≤ n) :
+    c n 3 = decide (n%3=0) ∧ c n 4 = decide (n%3≠2) ∧
+    ∀ x : ℤ, 1 ≤ x → c n (x+4) = c (n-4) x := by
+  induction n, hn using Nat.le_induction with
+  | base =>
+    refine ⟨by decide,by decide,fun x hx => ?_⟩
+    by_cases h : x=1
+    · subst x; decide
+    have far (k : ℕ) (i : ℤ) (hi : k < i) : c k i = decide (k ≠ 0) := by
+      induction k generalizing i with
+      | zero => simp [c,cell]; omega
+      | succ k ih =>
+        rw [step,ih _ (by omega),ih _ (by omega),ih _ (by omega)]
+        cases k <;> simp <;> rfl
+    rw [far _ _ (by omega),far _ _ (by omega)]
     decide
+  | succ n hn ih =>
+    obtain ⟨a,b,m⟩ := ih
+    have v : c (n+1) 3 = decide ((n+1)%3=0) ∧ c (n+1) 4 = decide ((n+1)%3≠2) ∧
+        c (n+1) 5 = c (n+1-4) 1 := by
+      have e (k : ℕ) (hk : 1 ≤ k) (x : ℤ) (lo : 1 ≤ x) (hi : x ≤ 2) :
+          c k x = decide ((x+k)%3=0) := by
+        rw [left k hk x hi,decide_eq_decide]; omega
+      have u : c n 5 = c (n-4) 1 := m 1 le_rfl
+      have w : c n 6 = c (n-4) 2 := m 2 (by decide)
+      norm_num only [step]
+      simp only [a,b,u,w,e n (by omega) 2 (by decide) (by decide),
+        e (n-4) (by omega) 1 (by decide) (by decide),
+        e (n-4) (by omega) 2 (by decide) (by decide),
+        e (n+1-4) (by omega) 1 (by decide) (by decide)]
+      rcases show n%3=0 ∨ n%3=1 ∨ n%3=2 by omega with h|h|h <;>
+        repeat' first | rw [decide_eq_true (by omega)] | rw [decide_eq_false (by omega)]
+      all_goals decide
+    refine ⟨v.1,v.2.1,fun x hx => ?_⟩
+    by_cases h : x=1
+    · subst x; exact v.2.2
+    rw [show n+1-4=n-4+1 by omega,step,step,show x+4-1=x-1+4 by omega,
+      show x+4+1=x+1+4 by omega,m _ (by omega),m x hx,m _ (by omega)]
 
-private theorem outside (t : ℕ) (x : ℤ) (h : t < x.natAbs) : cell 131 t x = (decide (t ≠ 0)) := by
-  induction t generalizing x with
-  | zero => exact decide_eq_false (by omega)
-  | succ t ih =>
-    rw [next, ih _ (by omega), ih _ (by omega), ih _ (by omega)]
-    by_cases h : t = 0 <;> simp [h] <;> decide
+private def w (n : ℕ) (x : ℤ) : ℕ := if c n x then 1 else 0
 
-/-- The right edge repeats after 12 rows, moved by 12: it determines its own next row. -/
-private theorem right (t : ℕ) (ht : 15 ≤ t) (x : ℤ) (h : t ≤ x + 15) : cell 131 (t + 12) (x + 12) = cell 131 t x := by
-  induction t, ht using Nat.le_induction generalizing x with
-  | base =>
-    by_cases o : 15 < x
-    · rw [outside _ _ (by omega), outside _ _ (by omega)] <;> rfl
-    rw [G_eq _ _ (by omega), G_eq _ _ (by omega)]
-    exact (by decide +kernel : ∀ x ∈ Finset.Icc (-15 : ℤ) 15, 15 ≤ x + 15 →
-      (G 27).testBit (x + 12 + 110).toNat = (G 15).testBit (x + 110).toNat) x (by simp; omega) (by omega)
-  | succ t ht ih =>
-    rw [Nat.add_right_comm, next (_ + _), next t, ← ih _ (by omega), ← ih _ (by omega), ← ih _ (by omega), add_right_comm x 12, add_sub_right_comm]
-
-/-- So does the left edge. -/
-private theorem left (t : ℕ) (ht : 15 ≤ t) (x : ℤ) (h : x + t ≤ 13) : cell 131 (t + 12) (x - 12) = cell 131 t x := by
-  induction t, ht using Nat.le_induction generalizing x with
-  | base =>
-    by_cases o : x < -15
-    · rw [outside _ _ (by omega), outside _ _ (by omega)] <;> rfl
-    rw [G_eq _ _ (by omega), G_eq _ _ (by omega)]
-    exact (by decide +kernel : ∀ x ∈ Finset.Icc (-15 : ℤ) 15, x + 15 ≤ 13 →
-      (G 27).testBit (x - 12 + 110).toNat = (G 15).testBit (x + 110).toNat) x (by simp; omega) (by omega)
-  | succ t ht ih =>
-    rw [Nat.add_right_comm, next (_ + _), next t, ← ih _ (by omega), ← ih _ (by omega), ← ih _ (by omega), sub_right_comm, sub_add_eq_add_sub]
-
-/-- Between the edges every cell repeats after 12 rows. -/
-private theorem still (t : ℕ) (ht : 15 ≤ t) (x : ℤ) (h : 0 ≤ x + t) (k : x + 2 ≤ t) : cell 131 (t + 12) x = cell 131 t x := by
-  induction t using Nat.strong_induction_on generalizing x with | _ t ih
-  by_cases l : t < 27
-  · rw [G_eq _ _ (by omega), G_eq _ _ (by omega)]
-    exact (by decide +kernel : ∀ t ∈ Finset.Ico (15 : ℕ) 27, ∀ x ∈ Finset.Icc (-27 : ℤ) 27, 0 ≤ x + t → x + 2 ≤ t →
-      (G (t + 12)).testBit (x + 110).toNat = (G t).testBit (x + 110).toNat) t (by simp; omega) x (by simp; omega) h k
-  by_cases p : t < x + 2 + 2
-  · obtain ⟨s, rfl⟩ : ∃ s, t = s + 12 := ⟨t - 12, by omega⟩
-    obtain ⟨z, rfl⟩ : ∃ z, x = z + 12 := ⟨x - 12, by ring⟩
-    rw [right _ (by omega) _ (by push_cast at *; omega), right _ (by omega) _ (by push_cast at *; omega)]
-    exact ih s (by omega) (by omega) z (by push_cast at *; omega) (by push_cast at *; omega)
-  by_cases q : x + t < 0 + 2
-  · obtain ⟨s, rfl⟩ : ∃ s, t = s + 12 := ⟨t - 12, by omega⟩
-    obtain ⟨z, rfl⟩ : ∃ z, x = z - 12 := ⟨x + 12, by ring⟩
-    rw [left _ (by omega) _ (by push_cast at *; omega), left _ (by omega) _ (by push_cast at *; omega)]
-    exact ih s (by omega) (by omega) z (by push_cast at *; omega) (by push_cast at *; omega)
-  obtain ⟨s, rfl⟩ : ∃ s, t = s + 1 := ⟨t - 1, by omega⟩
-  push_cast at *
-  rw [Nat.add_right_comm, next (_ + _), next s, ih _ (by omega) (by omega) _ (by omega) (by omega),
-    ih _ (by omega) (by omega) _ (by omega) (by omega), ih _ (by omega) (by omega) _ (by omega) (by omega)]
-
-/-- The first j cells of row n from the right, read in base 1, and the whole row. -/
-private def P (j n : ℕ) : ℤ := ∑ k ∈ Finset.range j, (cell 131 n (n - k)).toNat * 1 ^ k
-private def S (n : ℕ) : ℤ := P (2 * n + 1) n
-
-/-- The same computed on the numbers G. -/
-private def d (n : ℕ) : ℤ := ∑ k ∈ Finset.range (2 * n + 1), ((G n).testBit (n + 110 - k)).toNat * 1 ^ k
-
-private theorem S_eq (n : ℕ) (h : 2 * n < 110) : S n = d n := by
-  rw [S, P, d]
-  refine Finset.sum_congr rfl fun k hk => ?_
-  have := Finset.mem_range.1 hk
-  rw [G_eq _ _ (by omega), show ((n : ℤ) - k + 110).toNat = n + 110 - k by omega]
-
-/-- The last j cells. -/
-private def L (j n : ℕ) : ℤ := ∑ k ∈ Finset.range j, (cell 131 n (j - 1 - k - n)).toNat * 1 ^ k
-
-private theorem P_per (j n : ℕ) (hj : j ≤ 15) (h : 15 ≤ n) : P j (n + 12) = P j n :=
-  Finset.sum_congr rfl fun k hk => by
-    have := Finset.mem_range.1 hk
-    rw [← right n h _ (by omega)]
-    push_cast
-    rw [add_sub_right_comm]
-
-private theorem L_per (j n : ℕ) (hj : j ≤ 13) (h : 15 ≤ n) : L j (n + 12) = L j n :=
-  Finset.sum_congr rfl fun k hk => by
-    have := Finset.mem_range.1 hk
-    rw [← left n h _ (by omega)]
-    push_cast
-    rw [sub_sub _ (n : ℤ)]
-
-/-- From row n to row n + 12: new cells appear only next to the two edges. -/
-private theorem cut (n : ℕ) (h : 15 ≤ n) : S (n + 12) = 1 * S n + (P 14 n - 1 * P 2 n) +
-    1 * 1 ^ (2 * n + 1 - 0) * (L 12 n - L 0 n) := by
-  obtain ⟨m, hm⟩ : ∃ m, 2 * n + 1 = 2 + m + 0 := ⟨2 * n + 1 - 2 - 0, by omega⟩
-  have e : ∑ i ∈ Finset.range m, ((cell 131 (n + 12) ((n + 12 : ℕ) - (14 + i : ℕ))).toNat : ℤ) * 1 ^ (14 + i) =
-      1 * ∑ i ∈ Finset.range m, ((cell 131 n (n - (2 + i : ℕ))).toNat : ℤ) * 1 ^ (2 + i) := by
-    rw [Finset.mul_sum]
-    refine Finset.sum_congr rfl fun i hi => ?_
-    have := Finset.mem_range.1 hi
-    rw [← still n h _ (by push_cast; omega) (by push_cast; omega),
-      show ((n + 12 : ℕ) : ℤ) - (14 + i : ℕ) = n - (2 + i : ℕ) by push_cast; ring]
-    ring
-  have f (u j c : ℕ) (hu : 2 * u + 1 = c + j) : ∑ i ∈ Finset.range j, ((cell 131 u (u - (c + i : ℕ))).toNat : ℤ) * 1 ^ (c + i) =
-      1 ^ c * L j u := by
-    rw [L, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [show (u : ℤ) - (c + i : ℕ) = j - 1 - i - u by push_cast; omega]
-    ring
-  rw [← P_per 14 _ (by norm_num) h, ← L_per 12 _ (by norm_num) h, S, S, hm, show 2 * (n + 12) + 1 = 14 + m + 12 by omega]
-  simp only [P, Finset.sum_range_add _ (_ + _), Finset.sum_range_add _ _ m]
-  rw [e, f _ 12 (14 + m) (by omega), f _ 0 (2 + m) hm, show 2 + m + 0 - 0 = 2 + m by omega]
-  ring
-
-private theorem tail (n : ℕ) (h : 15 ≤ n) : S (n + 24) = 2 * S (n + 12) - S n := by
-  have a := cut n h
-  have b := cut (n + 12) (by omega)
-  rw [show 2 * (n + 12) + 1 - 0 = 2 * n + 1 - 0 + 24 by omega, P_per 14 n (by norm_num) h,
-    P_per 2 n (by norm_num) h, L_per 12 n (by norm_num) h, L_per 0 n (by norm_num) h] at b
-  linear_combination b - a
-
-private theorem recS (m : ℕ) : S (m + 7) - S (m + 4) - S (m + 3) + S (m) = 0 := by
-  induction m using Nat.strong_induction_on with | _ m ih
-  by_cases h : m < 39
-  · repeat rw [S_eq _ (by omega)]
-    clear ih
-    revert m
-    decide +kernel
-  · obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
-    have i0 := ih (l + 27) (by omega)
-    have i1 := ih (l + 15) (by omega)
-    have t7 := tail (l + 22) (by omega)
-    have t4 := tail (l + 19) (by omega)
-    have t3 := tail (l + 18) (by omega)
-    have t0 := tail (l + 15) (by omega)
-    simp only [Nat.add_assoc, Nat.reduceAdd] at *
-    linear_combination 2 * i0 - i1 + (t7 - t4 - t3 + t0)
-
-private theorem row (n : ℕ) : (onCount 131 n : ℤ) = S n := by
-  rw [onCount]
-  rw [S, P, ← Finset.sum_range_reflect]
-  push_cast
-  refine Finset.sum_congr rfl fun k hk => ?_
-  have := Finset.mem_range.1 hk
-  rw [show ((2 * n - k : ℕ) : ℤ) - n = n - k by omega]
-  cases cell 131 n (n - k) <;> simp
-
-private theorem a_S (n : ℕ) : (a n : ℤ) = 2 * n + 1 - S n := by
-  rw [a, row]
-
-private def v (n : ℕ) : ℤ := 2 * n + 1 - d n
-
-private theorem a_eq (n : ℕ) (h : n < 48) : (a n : ℤ) = v n := by rw [a_S, S_eq _ (by omega), v]
-
-private theorem rec (m : ℕ) : (a (m + 7) : ℤ) = a (m + 4) + a (m + 3) - a (m) := by
-  have r := recS m
-  simp only [a_S]
-  push_cast
-  linear_combination -r
-
-set_option maxRecDepth 8000 in
-set_option maxHeartbeats 2000000 in
-private theorem gf : mk (fun n => (a n : ℚ)) * (X ^ 7 - X ^ 4 - X ^ 3 + 1) = -X ^ 6 + 3 * X ^ 5 + 3 * X ^ 4 + 5 * X ^ 3 + 3 * X ^ 2 + 2 * X := by
-  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
-      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
-    rw [← map_ofNat C, coeff_C_mul]
-  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
-    simpa using coeff_X_pow_mul' φ 1 n
-  have c (n : ℕ) : (a n : ℚ) = ((a n : ℤ) : ℚ) := by norm_cast
-  ext n
-  simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, neg_mul, map_neg, e, x, coeff_X_pow_mul', coeff_mk,
-    coeff_X_pow, coeff_X, coeff_one, c]
-  by_cases h : n < 7
-  · simp only [a_eq _ (show n < 48 by omega), a_eq _ (show n - _ < 48 by omega)]
-    norm_cast
-    revert n
-    decide +kernel
-  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
-    rw [rec m]
-    push_cast
-    simp <;> ring
+private theorem jump (n : ℕ) (hn : 1 ≤ n) : onCount 131 (n+4) =
+    onCount 131 n + (if n%3=0 then 3 else if n%3=1 then 2 else 4) := by
+  obtain ⟨p,q,m⟩ := right (n+4) (by omega)
+  change (∑ i ∈ range (2*(n+4)+1), w (n+4) ((i:ℤ)-↑(n+4:ℕ))) =
+    (∑ i ∈ range (2*n+1), w n ((i:ℤ)-n)) + _
+  rw [show 2*(n+4)+1=(n+1)+(8+n) by omega,show 2*n+1=n+1+n by omega,
+    sum_range_add,sum_range_add _ 8 n,sum_range_add _ (n+1) n]
+  have l (i : ℕ) (hi : i ∈ range (n+1)) : w (n+4) ((i:ℤ)-↑(n+4:ℕ)) =
+      w n ((i:ℤ)-n) := by
+    have := mem_range.mp hi
+    unfold w
+    rw [left _ (by omega) _ (by omega),left _ hn _ (by omega)]
+    simp only [decide_eq_true_eq]
+    split_ifs <;> omega
+  have r (i : ℕ) : w (n+4) ((↑(n+1+(8+i):ℕ):ℤ)-↑(n+4:ℕ)) =
+      w n (↑(n+1+i:ℕ)-↑n) := by
+    unfold w
+    rw [show (↑(n+1+(8+i):ℕ):ℤ)-↑(n+4:ℕ)=(↑(n+1+i:ℕ)-↑n)+4 by omega,
+      m _ (by omega),Nat.add_sub_cancel]
+  rw [sum_congr rfl l]
+  simp only [r]
+  have mid (i : ℕ) : (↑(n+1+i:ℕ):ℤ)-↑(n+4:ℕ) = i-3 := by omega
+  simp only [mid,sum_range_succ, sum_range_zero]
+  norm_num only [w, Nat.cast_ofNat, Nat.cast_zero]
+  simp (disch := omega) only [p,q,left,decide_eq_true_eq]
+  rcases show n%3=0 ∨ n%3=1 ∨ n%3=2 by omega with h|h|h <;>
+    simp (disch := omega) only [if_pos,if_neg] <;> omega
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a267453.main := by
-  refine ⟨?_, ?_⟩
-  · intro n h
-    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
-    exact_mod_cast rec m
-  · linear_combination gf
+  have recn : ∀ n : ℕ, 7 ≤ n → (a n : ℚ) = a (n - 3) + a (n - 4) - a (n - 7) := by
+    intro n hn
+    by_cases ht : n = 7
+    · subst n; norm_num [show a 7 = 10 by decide +kernel,show a 4 = 5 by decide,
+        show a 3 = 5 by decide,show a 0 = 0 by decide]
+    obtain ⟨k,rfl⟩ : ∃ k,n=k+8 := ⟨n-8, by omega⟩
+    have h := jump (k+4) (by omega)
+    have j := jump (k+1) (by omega)
+    rw [show (k+4)%3 = (k+1)%3 by omega] at h
+    simp only [Nat.reduceSubDiff,a]
+    push_cast
+    qify at h j
+    linarith
+  refine ⟨recn,?_⟩
+  have small (i : ℕ) (hi : i < 8) :
+      a i = [0,2,3,5,5,8,7,10][i]?.getD 0 := by interval_cases i <;> decide +kernel
+  rw [show ((1-X)^2*(1+X)*(1+X^2)*(1+X+X^2) : ℚ⟦X⟧) =
+      1-X^3-X^4+X^7 by ring]
+  rw [show (X*(2+3*X+5*X^2+3*X^3+3*X^4-X^5) : ℚ⟦X⟧) =
+      2*X^1+3*X^2+5*X^3+3*X^4+3*X^5-X^6 by ring]
+  ext n
+  simp only [mul_add, mul_sub, mul_one, map_add, map_sub, ← map_ofNat (C : ℚ →+* _),
+    coeff_mul_X_pow', coeff_mk, coeff_X_pow, coeff_C]
+  by_cases hn : n < 8
+  · interval_cases n <;> simp (disch := decide) [small] <;> norm_num
+  · simp (disch := omega) only [if_pos,if_neg]
+    linarith [recn n (by omega)]

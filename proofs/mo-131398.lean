@@ -11,6 +11,8 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 
 /- AI-assisted replacement: use Mathlib's polynomial reflection and hockey-stick identity. Source: https://mathoverflow.net/questions/131398. Original proof preserved in upstream history. -/
+-- Credit: @sashaMSU, adapting @mattdax, @hafidh561 and @alireza-karimi
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/cfe64f53a83e92d007d5f49faa9ef02b53b679c1/proofs/mo-131398.lean
 namespace OMA_mo_131398
 
 open scoped BigOperators
@@ -472,130 +474,55 @@ private lemma gPoly_recurrence (d n : ℕ) (hd : 2 ≤ d) :
   exact gPoly_rhs_extract d n k hd
 
 -- Part C: Polynomial reversal and symmetry of G
-private noncomputable def rev (n : ℕ) (p : ℤ[X]) : ℤ[X] :=
-  ∑ k ∈ range (n + 1), C (p.coeff (n - k)) * X ^ k
-
-private lemma rev_coeff (n : ℕ) (p : ℤ[X]) (k : ℕ) :
-    (rev n p).coeff k = if k ≤ n then p.coeff (n - k) else 0 := by
-  unfold rev
-  rw [finsetSum_coeff]
-  simp only [coeff_C_mul, coeff_X_pow]
-  by_cases hk : k ≤ n
-  · rw [if_pos hk, sum_eq_single k]
-    · simp
-    · intro b _ hbk; simp [if_neg (Ne.symm hbk)]
-    · intro h; exfalso; exact h (mem_range.mpr (by omega))
-  · rw [if_neg hk]
-    refine sum_eq_zero fun b hb => ?_
-    have hbn : b ≤ n := Nat.lt_succ_iff.mp (mem_range.mp hb)
-    simp [if_neg (show k ≠ b by omega)]
-
-private lemma rev_sum {ι : Type*} (n : ℕ) (s : Finset ι) (f : ι → ℤ[X]) :
-    rev n (∑ i ∈ s, f i) = ∑ i ∈ s, rev n (f i) := by
+private lemma reflect_sum {ι : Type*} (n : ℕ) (s : Finset ι) (f : ι → ℤ[X]) :
+    reflect n (∑ i ∈ s, f i) = ∑ i ∈ s, reflect n (f i) := by
   ext k
-  rw [rev_coeff, finsetSum_coeff, finsetSum_coeff]
-  simp only [rev_coeff]
-  split_ifs
-  · rfl
-  · simp
+  rw [coeff_reflect, finsetSum_coeff, finsetSum_coeff]
+  simp only [coeff_reflect]
 
-private lemma rev_C_mul (n : ℕ) (a : ℤ) (p : ℤ[X]) :
-    rev n (C a * p) = C a * rev n p := by
-  ext k
-  rw [rev_coeff, coeff_C_mul, coeff_C_mul, rev_coeff]
-  split_ifs <;> ring
+private lemma reflect_var (n : ℕ) : reflect (n+1) (X : ℤ[X]) = X ^ n := by
+  simpa [revAt_le (show 1 ≤ n+1 by omega)] using
+    (reflect_monomial (R := ℤ) (n+1) 1)
 
-private lemma rev_X_pow_sub_X_mul (n r : ℕ) (p : ℤ[X]) (hr : r ≤ n)
+-- Split the degree budget as (r+1) + (n-r). The first factor is
+-- anti-palindromic even for r = 0 and r = 1.
+private lemma reflect_factor (n r : ℕ) (p : ℤ[X]) (hr : r ≤ n)
     (hp : ∀ j, n - r < j → p.coeff j = 0) :
-    rev (n + 1) ((X ^ r - X) * p) = -((X ^ r - X) * rev (n - r) p) := by
-  ext k
-  rw [rev_coeff, coeff_neg, sub_mul, coeff_sub, sub_mul, coeff_sub]
-  rw [coeff_X_pow_mul', coeff_X_pow_mul']
-  have hX : (X : ℤ[X]) = X ^ 1 := (pow_one X).symm
-  rw [hX, coeff_X_pow_mul', coeff_X_pow_mul']
-  simp only [rev_coeff]
-  have h1 :
-      (if k ≤ n + 1 then if r ≤ n + 1 - k then p.coeff (n + 1 - k - r) else 0 else 0) =
-      (if 1 ≤ k then if k - 1 ≤ n - r then p.coeff (n - r - (k - 1)) else 0 else 0) := by
-    by_cases hcond : 1 ≤ k ∧ k - 1 ≤ n - r
-    · rw [if_pos (by omega), if_pos (by omega), if_pos hcond.1, if_pos hcond.2]
-      congr 1; omega
-    · have hR : (if 1 ≤ k then if k - 1 ≤ n - r then p.coeff (n - r - (k - 1)) else 0 else 0) = 0 := by
-        split_ifs with ha hb
-        · exfalso; exact hcond ⟨ha, hb⟩
-        · rfl
-        · rfl
-      rw [hR]
-      split_ifs with hc hd
-      · apply hp; omega
-      · rfl
-      · rfl
-  have h2 :
-      (if k ≤ n + 1 then if 1 ≤ n + 1 - k then p.coeff (n + 1 - k - 1) else 0 else 0) =
-      (if r ≤ k then if k - r ≤ n - r then p.coeff (n - r - (k - r)) else 0 else 0) := by
-    by_cases hcond : r ≤ k ∧ k ≤ n
-    · rw [if_pos (by omega), if_pos (by omega), if_pos hcond.1, if_pos (by omega)]
-      congr 1; omega
-    · have hR : (if r ≤ k then if k - r ≤ n - r then p.coeff (n - r - (k - r)) else 0 else 0) = 0 := by
-        split_ifs with ha hb
-        · exfalso; exact hcond ⟨ha, by omega⟩
-        · rfl
-        · rfl
-      rw [hR]
-      split_ifs with hc hd
-      · apply hp; omega
-      · rfl
-      · rfl
-  by_cases hk : k ≤ n + 1
-  · rw [if_pos hk]
-    rw [if_pos hk] at h1 h2
-    rw [h1, h2]
-    ring
-  · rw [if_neg hk]
-    rw [if_neg hk] at h1 h2
-    rw [← h1, ← h2]
-    ring
-
-private lemma rev_X_sub_X_pow (n s : ℕ) (hs : s ≤ n) :
-    rev (n + 1) (X - X ^ (s + 1)) = X ^ n - X ^ (n - s) := by
-  ext k
-  rw [rev_coeff, coeff_sub, coeff_sub,
-    coeff_X, coeff_X_pow, coeff_X_pow, coeff_X_pow]
-  by_cases hk : k ≤ n + 1
-  · rw [if_pos hk]
-    have ha : (if 1 = n + 1 - k then (1 : ℤ) else 0) = if k = n then 1 else 0 := by
-      split_ifs <;> omega
-    have hb : (if n + 1 - k = s + 1 then (1 : ℤ) else 0) = if k = n - s then 1 else 0 := by
-      split_ifs <;> omega
-    rw [ha, hb]
-  · rw [if_neg hk, if_neg (by omega), if_neg (by omega), sub_self]
+    reflect (n+1) ((X^r-X)*p) = -((X^r-X)*reflect (n-r) p) := by
+  have hb : ((X : ℤ[X])^r-X).natDegree ≤ r+1 :=
+    (natDegree_sub_le _ _).trans (by simp)
+  rw [show n+1 = (r+1)+(n-r) by omega,
+    reflect_mul _ _ hb (natDegree_le_iff_coeff_eq_zero.mpr hp),
+    reflect_sub, reflect_var, reflect_monomial, revAt_le (by omega),
+    show r+1-r = 1 by omega, pow_one, ← neg_sub (X^r) X, neg_mul]
 
 private lemma gPoly_rev_diff (d : ℕ) (hd : 2 ≤ d) :
-    ∀ n : ℕ, gPoly d n - rev n (gPoly d n) = C ((d - 1).choose n : ℤ) * (X ^ n - 1) := by
+    ∀ n : ℕ, gPoly d n - reflect n (gPoly d n) = C ((d - 1).choose n : ℤ) * (X ^ n - 1) := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
-    let err (m : ℕ) : ℤ[X] := gPoly d m - rev m (gPoly d m) - C ((d - 1).choose m : ℤ) * (X ^ m - 1)
+    let err (m : ℕ) : ℤ[X] := gPoly d m - reflect m (gPoly d m) - C ((d - 1).choose m : ℤ) * (X ^ m - 1)
     have hrec1 := gPoly_recurrence d n hd
-    have hrec2 := congrArg (rev (n + 1)) hrec1
-    rw [rev_sum, rev_sum] at hrec2
+    have hrec2 := congrArg (reflect (n + 1)) hrec1
+    rw [reflect_sum, reflect_sum] at hrec2
     have hlhs2 :
-        ∑ r ∈ range (n + 1), rev (n + 1) (C (d.choose r : ℤ) * (X ^ r - X) * gPoly d (n - r)) =
-        - ∑ r ∈ range (n + 1), C (d.choose r : ℤ) * (X ^ r - X) * rev (n - r) (gPoly d (n - r)) := by
+        ∑ r ∈ range (n + 1), reflect (n + 1) (C (d.choose r : ℤ) * (X ^ r - X) * gPoly d (n - r)) =
+        - ∑ r ∈ range (n + 1), C (d.choose r : ℤ) * (X ^ r - X) * reflect (n - r) (gPoly d (n - r)) := by
       rw [← sum_neg_distrib]
       refine sum_congr rfl fun r hr => ?_
       have hrn : r ≤ n := Nat.lt_succ_iff.mp (mem_range.mp hr)
-      rw [mul_assoc, rev_C_mul, rev_X_pow_sub_X_mul n r (gPoly d (n - r)) hrn
+      rw [mul_assoc, reflect_C_mul, reflect_factor n r (gPoly d (n - r)) hrn
         (fun j hj => by rw [gPoly_coeff d (n - r) j hd, G_eq_zero_of_gt d (n - r) j hd hj])]
       ring
     have hrhs2 :
         ∑ r ∈ range (n + 1),
-          rev (n + 1) (C ((d.choose r : ℤ) * ((d - 1).choose (n - r) : ℤ)) * (X - X ^ (n - r + 1))) =
+          reflect (n + 1) (C ((d.choose r : ℤ) * ((d - 1).choose (n - r) : ℤ)) * (X - X ^ (n - r + 1))) =
         ∑ r ∈ range (n + 1),
           C ((d.choose r : ℤ) * ((d - 1).choose (n - r) : ℤ)) * (X ^ n - X ^ r) := by
       refine sum_congr rfl fun r hr => ?_
       have hrn : r ≤ n := Nat.lt_succ_iff.mp (mem_range.mp hr)
-      rw [rev_C_mul, rev_X_sub_X_pow n (n - r) (by omega)]
+      rw [reflect_C_mul, reflect_sub, reflect_var, reflect_monomial, revAt_le (by omega),
+        show n+1-(n-r+1) = n-(n-r) by omega]
       have hsub : n - (n - r) = r := by omega
       rw [hsub]
     rw [hlhs2, hrhs2] at hrec2
@@ -604,7 +531,7 @@ private lemma gPoly_rev_diff (d : ℕ) (hd : 2 ≤ d) :
       have hexp :
           ∑ r ∈ range (n + 1), C (d.choose r : ℤ) * (X ^ r - X) * err (n - r) =
           (∑ r ∈ range (n + 1), C (d.choose r : ℤ) * (X ^ r - X) * gPoly d (n - r)) +
-          (- ∑ r ∈ range (n + 1), C (d.choose r : ℤ) * (X ^ r - X) * rev (n - r) (gPoly d (n - r))) -
+          (- ∑ r ∈ range (n + 1), C (d.choose r : ℤ) * (X ^ r - X) * reflect (n - r) (gPoly d (n - r))) -
           ∑ r ∈ range (n + 1),
             C (d.choose r : ℤ) * (X ^ r - X) * (C ((d - 1).choose (n - r) : ℤ) * (X ^ (n - r) - 1)) := by
         rw [← sum_neg_distrib, ← sum_add_distrib, ← sum_sub_distrib]
@@ -650,7 +577,7 @@ private lemma gPoly_rev_diff (d : ℕ) (hd : 2 ≤ d) :
 private lemma G_symm (d n k : ℕ) (hd : 2 ≤ d) (hk1 : 1 ≤ k) (hkn : k < n) :
     G d n k = G d n (n - k) := by
   have h := congrArg (fun p : ℤ[X] => p.coeff k) (gPoly_rev_diff d hd n)
-  rw [coeff_sub, gPoly_coeff d n k hd, rev_coeff, if_pos (by omega),
+  rw [coeff_sub, gPoly_coeff d n k hd, coeff_reflect, revAt_le hkn.le,
     gPoly_coeff d n (n - k) hd] at h
   rw [coeff_C_mul, coeff_sub, coeff_X_pow, coeff_one] at h
   rw [if_neg (by omega), if_neg (by omega), sub_self, mul_zero] at h
@@ -808,3 +735,4 @@ theorem main_proof : ∀ d n k : ℕ, 2 ≤ d → 1 ≤ k → k ≤ n →
 end OMA_mo_131398
 
 theorem OMA.solution : type_of% @OMA.S_mo_131398.main := OMA_mo_131398.main_proof
+

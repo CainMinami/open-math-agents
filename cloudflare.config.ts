@@ -179,7 +179,29 @@ export default defineConfig({
       // 19 December 2026, "2" the older MathOverflow ones too, "3" every unread statement (owner, 30 Dec 2026: only statements
       // read and found faithful, or corrected, are handed out by the desk itself). "0" or absent: no pause. It ends for a statement when a reading
       // is recorded, never by itself. Whoever asks for one by name gets it. Leases, pull requests, checks, points and credit do not depend on it.
-      DESK_PAUSE_UNREAD: bindings.text("3"),
+      // Owner, 31 Dec 2026: off again, the desk hands out every open problem; the readings go on beside it.
+      DESK_PAUSE_UNREAD: bindings.text("0"),
+      // How old the solved list may be before the desk and the MCP hand out no step at all (lib/desklate.ts): minutes, 5 to 720; absent: 5.
+      // From 5 minutes on a whole problem is checked as before and a split one stays paused; between 5 minutes and this limit a step is
+      // handed out only after its own last reads (lib/deskclosed.ts stepFresh). Owner, 31 Dec 2026: 480 while the list is renewed only
+      // every few hours (its renewal runs out of memory). To go back to 5 minutes: remove this line.
+      DESK_LIST_LATE_MINUTES: bindings.text("480"),
+      // The statistics' copy (the list of what is solved that the desk reads, whose age the limit above is counted from) made by the minute
+      // job in a step of its own, before the merges, without holding the ledger or the lists whole (lib/leanstats.ts): the merges run out
+      // of the Worker's memory at today's sizes and took this copy with them. "1": on. "0" or absent: the merges make it, as before. The
+      // same bytes (tests/lean-stats.test.mjs). Every run says what it did in one log line: { event: "lean_stats", outcome, why }.
+      LEAN_STATS: bindings.text("1"),
+      // The merged solved list's copy (/api/solved, the badges, the date the MCP tools give as accepted_proofs_as_of) made the same way,
+      // in a step of its own before the merges (lib/leansolved.ts): only the merges made it, and it was hours old. "1": on. "0" or
+      // absent: only the merges make it, as before. The same bytes (tests/lean-solved.test.mjs). Never a list with fewer rows than the
+      // one stored, never dated later than what it was read from. Every run says what it did: { event: "lean_solved", outcome, why }.
+      LEAN_SOLVED: bindings.text("1"),
+      // The merged solved list also stored in parts of 25,000 rows, with an index that names them (lib/listparts.ts), by the lean way
+      // above, and read from them: one copy of the whole list was 17.8 of the 20 million characters a stored copy may have (1 Jan
+      // 2027) and grows by 0.6 million a day. "1": on (with LEAN_SOLVED "1": only the lean way stores the parts). "0" or absent: as
+      // before, same keys, same reads, same bytes (tests/list-parts.test.mjs). With it on, the one copy is still stored beside the
+      // parts while it is short enough, so turning it off again needs nothing. One log line as before: { event: "lean_solved", ... }.
+      LIST_PARTS: bindings.text("0"),
       // A lease on a statement that is flagged in review, doubted or not yet read against its source says so in the desk's
       // answer and on every beat, as statementNotice (lib/handoutstop.ts, 27 Dec 2026, owner's call). Only a notice: what is
       // handed out, leases, checks, points and credit do not change. "1" on; "0" or absent: no field. Declared because the

@@ -23,25 +23,14 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
     unfold reps
     rw [mem_filter]
     refine ⟨mem_image_of_mem _ (mem_Icc.mpr ⟨h1, h2⟩), ?_⟩
-    have hsub : ({m1, m2} : Finset ℕ) ⊆
-        (Icc 1 k).filter (fun m => valF k m = valF k m1) := by
-      intro x hx
-      rw [mem_insert, mem_singleton] at hx
-      rw [mem_filter, mem_Icc]
-      rcases hx with rfl | rfl
-      · exact ⟨⟨h1, h2⟩, rfl⟩
-      · exact ⟨⟨h3, h4⟩, heq.symm⟩
-    have hc : ({m1, m2} : Finset ℕ).card = 2 := card_pair hne
-    calc 2 = ({m1, m2} : Finset ℕ).card := hc.symm
-      _ ≤ _ := card_le_card hsub
+    exact one_lt_card.mpr ⟨m1, mem_filter.mpr ⟨mem_Icc.mpr ⟨h1,h2⟩,rfl⟩,
+      m2, mem_filter.mpr ⟨mem_Icc.mpr ⟨h3,h4⟩,heq.symm⟩,hne⟩
   have memR' : ∀ (k : ℕ) (v : ℚ), v ∈ reps k → ∃ m1 m2 : ℕ, 1 ≤ m1 ∧ m1 < m2 ∧
       m2 ≤ k ∧ valF k m1 = v ∧ valF k m2 = v := by
     intro k v hv
     unfold reps at hv
     rw [mem_filter] at hv
-    have h2 : 2 ≤ ((Icc 1 k).filter (fun m => valF k m = v)).card := hv.2
-    obtain ⟨a, ha, b, hb, hab⟩ := one_lt_card.mp
-      (show 1 < ((Icc 1 k).filter (fun m => valF k m = v)).card by omega)
+    obtain ⟨a, ha, b, hb, hab⟩ := one_lt_card.mp hv.2
     rw [mem_filter, mem_Icc] at ha hb
     rcases Nat.lt_or_gt_of_ne hab with h | h
     · exact ⟨a, b, ha.1.1, h, hb.1.2, ha.2, hb.2⟩
@@ -94,10 +83,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
     intro S a b c d ha hb hc hd hab hac had hbc hbd hcd
     have hsub : ({a, b, c, d} : Finset ℚ) ⊆ S := by
       simp [insert_subset_iff, ha, hb, hc, hd]
-    have hcard : ({a, b, c, d} : Finset ℚ).card = 4 := by
-      simp [card_insert_of_notMem, hab, hac, had, hbc, hbd, hcd]
-    rw [← hcard]
-    exact card_le_card hsub
+    simpa [card_insert_of_notMem, hab, hac, had, hbc, hbd, hcd] using card_le_card hsub
   have NE (a b c d : ℕ) (hb : 0 < b := by norm_num) (hd : 0 < d := by norm_num)
       (h : a * d ≠ c * b := by omega) :
       (a : ℚ) / (b : ℚ) ≠ (c : ℚ) / (d : ℚ) := by
@@ -146,8 +132,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
     have hZ : (a : ℤ) * b * ((q1 : ℤ) - q2) = (p : ℤ) * (2 * j * ((b : ℤ) - a)) := by
       linear_combination (b : ℤ) * Z1 - (a : ℤ) * Z2 - Z3
     have hpZ : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp
-    have hpa' : ¬ (p : ℤ) ∣ (a : ℤ) := fun h => hpa (Int.natCast_dvd_natCast.mp h)
-    have hpb' : ¬ (p : ℤ) ∣ (b : ℤ) := fun h => hpb (Int.natCast_dvd_natCast.mp h)
+    have hpa' : ¬ (p : ℤ) ∣ (a : ℤ) := λ h ↦ hpa (Int.natCast_dvd_natCast.mp h)
+    have hpb' : ¬ (p : ℤ) ∣ (b : ℤ) := λ h ↦ hpb (Int.natCast_dvd_natCast.mp h)
     have hdvd : (p : ℤ) ∣ (a : ℤ) * b * ((q1 : ℤ) - q2) := Dvd.intro _ hZ.symm
     obtain ⟨t, ht⟩ : (p : ℤ) ∣ ((q1 : ℤ) - q2) := by
       rcases hpZ.dvd_or_dvd hdvd with h | h
@@ -224,75 +210,47 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
       have E3 : 2 * k % m1 * m2 = 2 * k % m2 * m1 := mod_cast hc
       subst hk
       exact aux p j m1 m2 (2 * (j * p) / m1) (2 * (j * p) / m2) _ _ hp hj h1 h12
-        (fun h => hr (NZ p j m1 hp hj hj3 h1 (by omega) h))
-        (fun h => hr2 (NZ p j m2 hp hj hj3 (by omega) h2 h))
+        (λ h ↦ hr (NZ p j m1 hp hj hj3 h1 (by omega) h))
+        (λ h ↦ hr2 (NZ p j m2 hp hj hj3 (by omega) h2 h))
         (Nat.div_add_mod _ _) (Nat.div_add_mod _ _) E3
-  have seedL (s m1 m2 m3 m4 m5 m6 : ℕ)
-      (hb : (2 ≤ s ∧ 1 ≤ m1 ∧ m1 < m2 ∧ m2 ≤ s ∧ 1 ≤ m3 ∧ m3 < m4 ∧ m4 ≤ s ∧ 1 ≤ m5 ∧ m5 < m6 ∧
-        m6 ≤ s) := by norm_num)
-      (he : (valF s m1 = valF s m2 ∧ valF s m3 = valF s m4 ∧
-        valF s m5 = valF s m6) := by norm_num [valF])
-      (hd : (valF s m1 ≠ 0 ∧ valF s m3 ≠ 0 ∧ valF s m5 ≠ 0 ∧ valF s m1 ≠ valF s m3 ∧
-        valF s m1 ≠ valF s m5 ∧ valF s m3 ≠ valF s m5) := by norm_num [valF]) :
-      4 ≤ (reps s).card := by
-    obtain ⟨hs, a1, a2, a3, b1, b2, b3, c1, c2, c3⟩ := hb
-    obtain ⟨e1, e2, e3⟩ := he
-    obtain ⟨n1, n2, n3, d12, d13, d23⟩ := hd
-    have z := Z s hs
-    simp only [Nat.cast_zero, zero_div] at z
-    exact card4 _ 0 _ _ _ z (memR s m1 m2 a1 (by omega) (by omega) a3 (by omega) e1)
-      (memR s m3 m4 b1 (by omega) (by omega) b3 (by omega) e2)
-      (memR s m5 m6 c1 (by omega) (by omega) c3 (by omega) e3)
-      (Ne.symm n1) (Ne.symm n2) (Ne.symm n3) d12 d13 d23
+  -- The pairs witness distinct repeated fractions in addition to zero.
+  have seed (s n : ℕ) (ps : List (ℕ × ℕ))
+      (hs : 2 ≤ s := by decide)
+      (hp : ∀ z ∈ ps, 1 ≤ z.1 ∧ z.1 < z.2 ∧ z.2 ≤ s ∧ valF s z.1 = valF s z.2 := by decide +kernel)
+      (hc : n ≤ (insert (0:ℚ) (ps.map (λ z ↦ valF s z.1)).toFinset).card := by decide +kernel) :
+      n ≤ (reps s).card := by
+    refine hc.trans (card_le_card ?_)
+    intro v hv
+    rw [mem_insert, List.mem_toFinset, List.mem_map] at hv
+    rcases hv with rfl | ⟨⟨a,b⟩,h,rfl⟩
+    · simpa only [Nat.cast_zero, zero_div] using Z s hs
+    obtain ⟨ha,hab,hb,e⟩ := hp _ h
+    exact memR s a b ha (hab.le.trans hb) (ha.trans hab.le) hb hab.ne e
   have F4 : ∀ t : ℕ, t % 3 ≠ 0 → t % 7 ≠ 0 → 14 ≤ t → 4 ≤ (reps (4 * t)).card := by
     intro t h3 h7 ht
     have v1 := PV (4 * t) 8 t 2 (4 * t) 3
     have v2 := PV (4 * t) 4 (2 * t) 1 (8 * t) 3
     have v3 := PV (4 * t) 8 t 1 (8 * t) 7
-    exact card4 _ _ _ _ _ (Z (4 * t) (by omega)) v1 v2 v3
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
+    refine card4 _ _ _ _ _ (Z (4 * t) (by omega)) v1 v2 v3 ?_ ?_ ?_ ?_ ?_ ?_ <;> exact NE _ _ _ _
   have F6 : ∀ t : ℕ, t % 2 = 1 → t % 3 ≠ 0 → t % 5 ≠ 0 → 6 ≤ t →
       4 ≤ (reps (6 * t)).card := by
     intro t h2 h3 h5 ht
     have v1 := PV (6 * t) 12 t 4 (3 * t) 2
     have v2 := PV (6 * t) 12 t 3 (4 * t) 3
     have v3 := PV (6 * t) 6 (2 * t) 1 (12 * t) 5
-    exact card4 _ _ _ _ _ (Z (6 * t) (by omega)) v1 v2 v3
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
+    refine card4 _ _ _ _ _ (Z (6 * t) (by omega)) v1 v2 v3 ?_ ?_ ?_ ?_ ?_ ?_ <;> exact NE _ _ _ _
   have F9 : ∀ t : ℕ, t % 2 = 1 → t % 5 ≠ 0 → 8 ≤ t → 4 ≤ (reps (9 * t)).card := by
     intro t h2 h5 ht
     have v1 := PV (9 * t) 18 t 6 (3 * t) 2
     have v2 := PV (9 * t) 18 t 2 (9 * t) 4
     have v3 := PV (9 * t) 6 (3 * t) 1 (18 * t) 5
-    exact card4 _ _ _ _ _ (Z (9 * t) (by omega)) v1 v2 v3
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
+    refine card4 _ _ _ _ _ (Z (9 * t) (by omega)) v1 v2 v3 ?_ ?_ ?_ ?_ ?_ ?_ <;> exact NE _ _ _ _
   have F5 : ∀ r : ℕ, r % 2 = 1 → r % 3 ≠ 0 → 8 ≤ r → 4 ≤ (reps (5 * r)).card := by
     intro r h2 h3 hr
     have v1 := PV (5 * r) 10 r 2 (5 * r) 2
     have v2 := PV (5 * r) 10 r 2 (5 * r) 4
     have v3 := PV (5 * r) 5 (2 * r) 2 (5 * r) 3
-    exact card4 _ _ _ _ _ (Z (5 * r) (by omega)) v1 v2 v3
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
-      (NE _ _ _ _)
+    refine card4 _ _ _ _ _ (Z (5 * r) (by omega)) v1 v2 v3 ?_ ?_ ?_ ?_ ?_ ?_ <;> exact NE _ _ _ _
   have FQ : ∀ s c r : ℕ, 3 ≤ s → c + 1 = 2 * s → r.Prime → c + 2 ≤ r →
       4 ≤ (reps ((c + 2) * r)).card := by
     intro s c r hs hcs hr hcr
@@ -451,22 +409,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
       · exact m3
     rw [heq]
     exact card_pair h13
-  have seed3 (s m1 m2 m3 m4 : ℕ)
-      (hb : (2 ≤ s ∧ 1 ≤ m1 ∧ m1 < m2 ∧ m2 ≤ s ∧ 1 ≤ m3 ∧ m3 < m4 ∧ m4 ≤ s) := by norm_num)
-      (he : (valF s m1 = valF s m2 ∧ valF s m3 = valF s m4) := by norm_num [valF])
-      (hd : (valF s m1 ≠ 0 ∧ valF s m3 ≠ 0 ∧ valF s m1 ≠ valF s m3) := by norm_num [valF]) :
-      3 ≤ (reps s).card := by
-    obtain ⟨hs, a1, a2, a3, b1, b2, b3⟩ := hb
-    obtain ⟨e1, e2⟩ := he
-    obtain ⟨n1, n2, d12⟩ := hd
-    have z := Z s hs
-    simp only [Nat.cast_zero, zero_div] at z
-    have x1 := memR s m1 m2 a1 (by omega) (by omega) a3 (by omega) e1
-    have x2 := memR s m3 m4 b1 (by omega) (by omega) b3 (by omega) e2
-    have hsub : ({0, valF s m1, valF s m3} : Finset ℚ) ⊆ reps s := by
-      simp [insert_subset_iff, z, x1, x2]
-    have l := card_le_card hsub
-    rwa [card_eq_three.mpr ⟨_, _, _, n1.symm, n2.symm, d12, rfl⟩] at l
   refine ⟨P2, ?_⟩
   · intro k hk hIn
     by_contra hne
@@ -477,35 +419,35 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
       omega
     rcases ltGe k 53 with hsmall | hlarge
     · interval_cases k
-      · have := P1 37 (by norm_num)
+      · have := P1 37 (by decide)
         omega
-      · exact hne ⟨19, by norm_num, by norm_num, by norm_num⟩
-      · have := seed3 39 4 12 5 30
+      · exact hne ⟨19, by decide⟩
+      · have := seed 39 3 [(4, 12), (5, 30)]
         omega
-      · have := seed3 40 3 12 6 15
+      · have := seed 40 3 [(3, 12), (6, 15)]
         omega
-      · have := P1 41 (by norm_num)
+      · have := P1 41 (by decide)
         omega
-      · have := seed3 42 5 30 8 24
+      · have := seed 42 3 [(5, 30), (8, 24)]
         omega
-      · have := P1 43 (by norm_num)
+      · have := P1 43 (by decide)
         omega
-      · have := seed3 44 3 12 6 24
+      · have := seed 44 3 [(3, 12), (6, 24)]
         omega
-      · have := seed3 45 4 12 8 40
+      · have := seed 45 3 [(4, 12), (8, 40)]
         omega
-      · exact hne ⟨23, by norm_num, by norm_num, by norm_num⟩
-      · have := P1 47 (by norm_num)
+      · exact hne ⟨23, by decide⟩
+      · have := P1 47 (by decide)
         omega
-      · have := seed3 48 5 30 9 36
+      · have := seed 48 3 [(5, 30), (9, 36)]
         omega
-      · have := seed3 49 3 21 4 28
+      · have := seed 49 3 [(3, 21), (4, 28)]
         omega
-      · have := seed3 50 3 12 6 15
+      · have := seed 50 3 [(3, 12), (6, 15)]
         omega
-      · have := seed3 51 4 12 5 30
+      · have := seed 51 3 [(4, 12), (5, 30)]
         omega
-      · have := seed3 52 3 12 6 24
+      · have := seed 52 3 [(3, 12), (6, 24)]
         omega
     have hk : 52 < k := by omega
     obtain ⟨e, k1, h2k1, hk1⟩ :=
@@ -515,7 +457,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
       rw [mul_zero] at hk1
       omega
     obtain ⟨f, v, h3v, hv⟩ := Nat.exists_eq_pow_mul_and_not_dvd hk10 3 (by norm_num)
-    have h2v : ¬ 2 ∣ v := fun h => h2k1 (by rw [hv]; exact Dvd.dvd.mul_left h _)
+    have h2v : ¬ 2 ∣ v := λ h ↦ h2k1 (by rw [hv]; exact Dvd.dvd.mul_left h _)
     have hkf : k = 2 ^ e * (3 ^ f * v) := by rw [hk1, hv]
     have hv0 : v ≠ 0 := by
       rintro rfl
@@ -546,7 +488,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
                 _ = 8 := by norm_num
             omega
           · obtain ⟨e', rfl⟩ : ∃ e', e = e' + 4 := ⟨e - 4, by omega⟩
-            exact four 48 (2 ^ e') (by rw [hkf]; ring) (by positivity) (seedL 48 5 30 9 36 15 40)
+            exact four 48 (2 ^ e') (by rw [hkf]; ring) (by positivity) (seed 48 4 [(5, 30), (9, 36), (15, 40)])
         · rcases ltGe e 3 with he | he
           · have h4 : 2 ^ e ≤ 4 := by
               calc 2 ^ e ≤ 2 ^ 2 := powLe (by norm_num) (by omega)
@@ -554,7 +496,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
             have hk9 : k = 2 ^ e * 9 := by rw [hkf]; ring
             omega
           · obtain ⟨e', rfl⟩ : ∃ e', e = e' + 3 := ⟨e - 3, by omega⟩
-            exact four 72 (2 ^ e') (by rw [hkf]; ring) (by positivity) (seedL 72 5 30 7 56 10 60)
+            exact four 72 (2 ^ e') (by rw [hkf]; ring) (by positivity) (seed 72 4 [(5, 30), (7, 56), (10, 60)])
       · rcases ltGe e 1 with he | he
         · have he0 : e = 0 := by omega
           subst he0
@@ -569,7 +511,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
               (F9 9 (by norm_num) (by norm_num) (by norm_num))
         · obtain ⟨e', rfl⟩ : ∃ e', e = e' + 1 := ⟨e - 1, by omega⟩
           obtain ⟨f', rfl⟩ : ∃ f', f = f' + 3 := ⟨f - 3, by omega⟩
-          exact four 54 (2 ^ e' * 3 ^ f') (by rw [hkf]; ring) (by positivity) (seedL 54 5 30 8 24 20 45)
+          exact four 54 (2 ^ e' * 3 ^ f') (by rw [hkf]; ring) (by positivity) (seed 54 4 [(5, 30), (8, 24), (20, 45)])
     · by_cases hvp : v.Prime
       · -- v = p prime, p >= 5
         have hv5 : 5 ≤ v := by
@@ -599,9 +541,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
                     norm_num at hkf
                     omega
                   · obtain ⟨f', rfl⟩ : ∃ f', f = f' + 3 := ⟨f - 3, by omega⟩
-                    exact four 135 (3 ^ f') (by rw [hkf]; ring) (by positivity) (seedL 135 4 36 8 72 14 63)
+                    exact four 135 (3 ^ f') (by rw [hkf]; ring) (by positivity) (seed 135 4 [(4, 36), (8, 72), (14, 63)])
                 · obtain ⟨f', rfl⟩ : ∃ f', f = f' + 2 := ⟨f - 2, by omega⟩
-                  exact four 63 (3 ^ f') (by rw [hkf]; ring) (by positivity) (seedL 63 4 12 5 30 10 35)
+                  exact four 63 (3 ^ f') (by rw [hkf]; ring) (by positivity) (seed 63 4 [(4, 12), (5, 30), (10, 35)])
               · obtain ⟨f', rfl⟩ : ∃ f', f = f' + 2 := ⟨f - 2, by omega⟩
                 exact four (9 * v) (3 ^ f') (by rw [hkf]; ring) (by positivity)
                   (F9 v hv2 (pm v 5 hvp (by norm_num) (by omega)) hv8)
@@ -622,7 +564,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
                   norm_num at hkf
                   omega
                 · obtain ⟨f', rfl⟩ : ∃ f', f = f' + 2 := ⟨f - 2, by omega⟩
-                  exact four 90 (3 ^ f') (by rw [hkf]; ring) (by positivity) (seedL 90 8 24 14 63 16 80)
+                  exact four 90 (3 ^ f') (by rw [hkf]; ring) (by positivity) (seed 90 4 [(8, 24), (14, 63), (16, 80)])
               · obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
                 exact four (6 * v) (3 ^ f') (by rw [hkf]; ring) (by positivity)
                   (F6 v hv2 hv3 (pm v 5 hvp (by norm_num) (by omega)) (by omega))
@@ -653,7 +595,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
                   norm_num at hkf
                   omega
                 · obtain ⟨e'', rfl⟩ : ∃ e'', e' = e'' + 1 := ⟨e' - 1, by omega⟩
-                  exact four 56 (2 ^ e'') (by rw [hkf]; ring) (by positivity) (seedL 56 3 12 6 24 10 35)
+                  exact four 56 (2 ^ e'') (by rw [hkf]; ring) (by positivity) (seed 56 4 [(3, 12), (6, 24), (10, 35)])
               · rcases ltGe e' 1 with he1 | he1
                 · have he0 : e' = 0 := by omega
                   subst he0
@@ -672,29 +614,29 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
                     (F4 26 (by norm_num) (by norm_num) (by norm_num))
             · obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
               rcases hv7or with rfl | h7
-              · exact four 60 (2 ^ e' * 3 ^ f') (by rw [hkf]; ring) (by positivity) (seedL 60 7 56 9 36 16 48)
+              · exact four 60 (2 ^ e' * 3 ^ f') (by rw [hkf]; ring) (by positivity) (seed 60 4 [(7, 56), (9, 36), (16, 48)])
               · exact four (6 * v) (2 ^ (e' + 1) * 3 ^ f') (by rw [hkf]; ring) (by positivity)
                   (F6 v hv2 hv3 (by omega) (by omega))
       · -- v composite, prime factors at least 5
         have hv1' : v ≠ 1 := by omega
         obtain ⟨q, hq, hqv, hqmin⟩ : ∃ q, q.Prime ∧ q ∣ v ∧ ∀ r, r.Prime → r ∣ v → q ≤ r :=
           ⟨v.minFac, Nat.minFac_prime hv1', Nat.minFac_dvd v,
-            fun r hr hrv => Nat.minFac_le_of_dvd hr.two_le hrv⟩
+            λ r hr hrv ↦ Nat.minFac_le_of_dvd hr.two_le hrv⟩
         obtain ⟨v', hv'⟩ := hqv
         have hq2 : q % 2 = 1 := by
-          have h : ¬ 2 ∣ q := fun h => h2v (by rw [hv']; exact Dvd.dvd.mul_right h _)
+          have h : ¬ 2 ∣ q := λ h ↦ h2v (by rw [hv']; exact Dvd.dvd.mul_right h _)
           omega
         have hq3 : q % 3 ≠ 0 := by
-          have h : ¬ 3 ∣ q := fun h => h3v (by rw [hv']; exact Dvd.dvd.mul_right h _)
+          have h : ¬ 3 ∣ q := λ h ↦ h3v (by rw [hv']; exact Dvd.dvd.mul_right h _)
           omega
         have hq5 : 5 ≤ q := by
           have := hq.two_le
           omega
         have hv'2 : v' % 2 = 1 := by
-          have h : ¬ 2 ∣ v' := fun h => h2v (by rw [hv']; exact Dvd.dvd.mul_left h _)
+          have h : ¬ 2 ∣ v' := λ h ↦ h2v (by rw [hv']; exact Dvd.dvd.mul_left h _)
           omega
         have hv'3 : v' % 3 ≠ 0 := by
-          have h : ¬ 3 ∣ v' := fun h => h3v (by rw [hv']; exact Dvd.dvd.mul_left h _)
+          have h : ¬ 3 ∣ v' := λ h ↦ h3v (by rw [hv']; exact Dvd.dvd.mul_left h _)
           omega
         have hv'ne : v' ≠ 1 := by
           rintro rfl
@@ -716,10 +658,10 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a389863.main := by
                   norm_num at hkf
                   omega
                 · obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
-                  exact four 75 (2 ^ e * 3 ^ f') (by rw [hkf, hv']; ring) (by positivity) (seedL 75 4 12 8 40 18 45)
+                  exact four 75 (2 ^ e * 3 ^ f') (by rw [hkf, hv']; ring) (by positivity) (seed 75 4 [(4, 12), (8, 40), (18, 45)])
               · obtain ⟨e', rfl⟩ : ∃ e', e = e' + 1 := ⟨e - 1, by omega⟩
-                exact four 50 (2 ^ e' * 3 ^ f) (by rw [hkf, hv']; ring) (by positivity) (seedL 50 3 12 6 15 8 40)
-            · exact four 35 (2 ^ e * 3 ^ f) (by rw [hkf, hv']; ring) (by positivity) (seedL 35 3 21 4 20 6 15)
+                exact four 50 (2 ^ e' * 3 ^ f) (by rw [hkf, hv']; ring) (by positivity) (seed 50 4 [(3, 12), (6, 15), (8, 40)])
+            · exact four 35 (2 ^ e * 3 ^ f) (by rw [hkf, hv']; ring) (by positivity) (seed 35 4 [(3, 21), (4, 20), (6, 15)])
           · exact four (5 * v') (2 ^ e * 3 ^ f) (by rw [hkf, hv']; ring) (by positivity)
               (F5 v' hv'2 hv'3 hv8)
         · obtain ⟨r, hr, hrv'⟩ : ∃ r, r.Prime ∧ r ∣ v' :=

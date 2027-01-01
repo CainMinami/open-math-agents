@@ -1,13 +1,10 @@
 import OMAReductions.R_Erdos1135_erdos_1135_R1_H1_R1_H3_R1_H3_R1_H3_R1_H2_R1
-import Mathlib
 
 -- Credit: @jmillertasirio
-/- Every permitted remainder exceeds the upper bound on the input. -/
 
 theorem OMA.solution : OMA.R_Erdos1135_erdos_1135_R1_H1_R1_H3_R1_H3_R1_H3_R1_H2_R1.H1 := by
-  intro n _ hhi _ hmem
-  have lower {l : List ℕ} (hm : n % 262144 ∈ l)
-      (hb : l.all (fun x => decide (139679 ≤ x)) = true) : 139679 ≤ n % 262144 :=
-    of_decide_eq_true (List.all_eq_true.mp hb _ hm)
-  exact (not_le_of_gt (show 602 < 139679 by decide)
-    ((lower hmem (by decide)).trans ((Nat.mod_le _ _).trans hhi))).elim
+  intro n _ hn _ h
+  exfalso
+  refine not_lt_of_ge ((Nat.mod_le n 262144).trans hn)
+    (of_decide_eq_true ((List.all_eq_true (p := fun x : ℕ => decide (602 < x))).mp ?_ _ h))
+  decide +kernel

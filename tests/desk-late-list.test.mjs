@@ -434,3 +434,158 @@ test("two requests at once in a fresh isolate read and parse the copy once", asy
   const m = await isolate(), r = await Promise.all([ask(m), ask(m, "problem=mo-4")]);
   assert.deepEqual([r.map((x) => x.status), statsReads, ledgerReads], [[200, 200], 1, 0]);
 });
+
+// DESK_LIST_LATE_MINUTES (lib/desklate.ts, 31 Dec 2026): between 5 minutes and that limit every check of a whole problem is as when late, and a
+// step is handed out only after its own last reads (lib/deskclosed.ts stepFresh); from the limit on, no step, as with 5 minutes.
+const withLimit = async (minutes, run) => {
+  process.env.DESK_LIST_LATE_MINUTES = minutes;
+  try { await run(); } finally { delete process.env.DESK_LIST_LATE_MINUTES; }
+};
+/** "reduced" events as the ledger writes them: `<reduction> into <n> steps`. */
+let listed = null;
+const reductions = (by) => { listed = by; };
+// (a text with " into " in it is the event's text as it is; a reduction's id alone: into 2 steps)
+const withReductions = () => { const was = DB.events; DB.events = (a) => (a.kind === "reduced" && listed?.[a.problem] ? listed[a.problem].map((rid) => ({ ...event(a.problem), kind: "reduced", detail: rid.includes(" into ") ? rid : `${rid} into 2 steps` })) : was(a)); };
+const stepOk = async (q, ids, what) => {
+  const r = await ask(await isolate(), q);
+  assert.equal(r.status, 200, `${what}, ${q}: ${JSON.stringify(r.body)}`);
+  assert.ok(ids.includes(r.body.problem.id), `${what}, ${q}: ${r.body.problem.id}`);
+  assert.ok(r.body.lease);
+  return r;
+};
+
+test("DESK_LIST_LATE_MINUTES=480: from 5 minutes to 8 hours a whole problem is checked as when late and a split one stays paused; a step is handed out", async () => {
+  await withLimit("480", async () => {
+    for (const min of [5, 6, 20, 350, 479]) {
+      fresh(); copy(min);
+      for (const q of WHOLE) {
+        const r = await ask(await isolate(), q);
+        assert.equal(r.status, 200, `${min} minutes, ${q}: ${JSON.stringify(r.body)}`);
+        assert.ok(["Demo2.demo_2", "mo-4"].includes(r.body.problem.id));
+      }
+      assert.ok(asked().length > 0, `${min} minutes: the last reads of a whole problem are made`);
+      for (const q of SPLIT) await paused(q, `${min} minutes, ${q}`);
+      await stepOk("problem=mo-2.R1.H1", ["mo-2.R1.H1"], `${min} minutes`);
+      await stepOk("kind=step", ["mo-2.R1.H1", "mo-2.R1.H2", "mo-3.R1.H1"], `${min} minutes`);
+      // (the step and everything above it were asked about, right before the claim)
+      for (const id of ["mo-2.R1.H1", "mo-2"]) assert.ok(asked().includes(id), `${min} minutes: ${id} asked`);
+      assert.ok(calls.some(([f, a]) => f === "events" && a.kind === "reduced" && a.problem === "mo-2" && a.limit === 20));
+    }
+    for (const min of [480, 481, 47 * 60]) {
+      fresh(); copy(min);
+      for (const q of [...SPLIT, ...STEPS]) await paused(q, `${min} minutes, ${q}`);
+    }
+    for (const min of [1, 4]) {
+      fresh(); copy(min);
+      for (const q of ROUTES) assert.equal((await ask(await isolate(), q)).status, 200, `${min} minutes, ${q}`);
+      assert.ok(!calls.some(([f, a]) => f === "events" && a.kind === "reduced"), `${min} minutes: no last read of a step under a recent copy`);
+    }
+  });
+});
+
+test("DESK_LIST_LATE_MINUTES=480, a copy 20 minutes old: a step is refused when it or something above it was settled, when it was split, or when another reduction above it may be complete", async () => {
+  await withLimit("480", async () => {
+    withReductions();
+    const at = () => { fresh(); copy(20); listed = null; };
+    // the problem above the step has an accepted solution since the list: refused by name with no claim; by kind another step is drawn
+    at(); accepted = ["mo-2"];
+    let r = await ask(await isolate(), "problem=mo-2.R1.H1");
+    assert.deepEqual([r.status, r.body.error, claims().length], [409, "already_solved", 0], JSON.stringify(r.body));
+    at(); accepted = ["mo-2"];
+    await stepOk("kind=step", ["mo-3.R1.H1"], "parent settled");
+    assert.ok(!claims().some((id) => id.startsWith("mo-2")));
+    // the step itself has one
+    at(); accepted = ["mo-2.R1.H1"];
+    r = await ask(await isolate(), "problem=mo-2.R1.H1");
+    assert.deepEqual([r.status, r.body.error, claims().length], [409, "already_solved", 0], JSON.stringify(r.body));
+    // the step itself was split, in the database or on main
+    at(); reduced = ["mo-2.R1.H1"];
+    await paused("problem=mo-2.R1.H1", "step split in the database");
+    at(); g.__split = ["mo-2", "mo-3", "mo-2.R1.H1"];
+    await paused("problem=mo-2.R1.H1", "step split on main");
+    // another reduction of the problem above it with every step proved (it may have closed the problem with no row and no file of its own)
+    at(); reductions({ "mo-2": ["mo-2.R1", "mo-2.R2"] }); accepted = ["mo-2.R2.H1", "mo-2.R2.H2"];
+    await paused("problem=mo-2.R1.H1", "another reduction above, complete");
+    at(); reductions({ "mo-2": ["mo-2.R1", "mo-2.R2"] }); accepted = ["mo-2.R2.H1", "mo-2.R2.H2"];
+    await stepOk("kind=step", ["mo-3.R1.H1"], "another reduction above mo-2, complete");
+    assert.ok(!claims().some((id) => id.startsWith("mo-2")));
+    // only its own reduction: handed out
+    at(); reductions({ "mo-2": ["mo-2.R1"] });
+    await stepOk("problem=mo-2.R1.H1", ["mo-2.R1.H1"], "own reduction only");
+    // a "reduced" event whose text cannot be read counts as another reduction
+    at(); reduced = ["mo-2"];
+    await paused("problem=mo-2.R1.H1", "unreadable reduced event above");
+    // too many reductions to list, or a database that does not answer: no step
+    at(); reductions({ "mo-2": Array.from({ length: 20 }, () => "mo-2.R1") });
+    await paused("problem=mo-2.R1.H1", "20 reduced events");
+    // the index of main does not answer whether the step is split: no step
+    at(); g.__split = null;
+    await quiet(async () => { await paused("problem=mo-2.R1.H1", "main unreadable"); });
+    at(); delete DB.events;
+    await quiet(async () => { for (const q of STEPS) await paused(q, `no events, ${q}`); });
+  });
+});
+
+test("DESK_LIST_LATE_MINUTES=480, a copy 20 minutes old: under a problem with another reduction a step is handed out only when that reduction has a step open for sure", async () => {
+  await withLimit("480", async () => {
+    withReductions();
+    const two = { "mo-2": ["mo-2.R1", "mo-2.R2"] }, at = (by = two) => { fresh(); copy(20); reductions(by); }, STEP = "problem=mo-2.R1.H1";
+    const reads = (kind) => calls.filter(([f, a]) => f === "events" && a.kind === kind).map(([, a]) => a.problem);
+    // the other reduction has two steps, neither proved nor split: it is not complete, so it has not closed the problem
+    for (const min of [5, 20, 479]) {
+      fresh(); copy(min); reductions(two);
+      await stepOk(STEP, ["mo-2.R1.H1"], `${min} minutes, other reduction open`);
+      for (const kind of ["accepted", "reduced"]) for (const id of ["mo-2.R2.H1", "mo-2.R2.H2"]) assert.ok(reads(kind).includes(id), `${min} minutes: ${kind} ${id} asked`);
+      assert.deepEqual(claims(), ["mo-2.R1.H1"]);
+    }
+    at();
+    await stepOk("kind=step", ["mo-2.R1.H1", "mo-2.R1.H2", "mo-3.R1.H1"], "other reduction open, drawn");
+    // one of its steps proved, the other open: handed out
+    at(); accepted = ["mo-2.R2.H1"];
+    await stepOk(STEP, ["mo-2.R1.H1"], "one step of the other reduction proved");
+    // every step of it proved: refused by name, another step drawn by kind
+    at(); accepted = ["mo-2.R2.H1", "mo-2.R2.H2"];
+    await paused(STEP, "every step of the other reduction proved");
+    at({ "mo-2": ["mo-2.R1", "mo-2.R2 into 3 steps"] }); accepted = ["mo-2.R2.H1", "mo-2.R2.H2", "mo-2.R2.H3"];
+    await paused(STEP, "every one of three steps proved");
+    at({ "mo-2": ["mo-2.R1", "mo-2.R2 into 3 steps"] }); accepted = ["mo-2.R2.H1", "mo-2.R2.H2"];
+    await stepOk(STEP, ["mo-2.R1.H1"], "two of three steps proved");
+    // one proved and the other split, in the database or on main, or proved on main with no event yet: none is open for sure
+    at(); accepted = ["mo-2.R2.H1"]; reduced = ["mo-2.R2.H2"];
+    await paused(STEP, "one proved, the other split in the database");
+    at(); accepted = ["mo-2.R2.H1"]; g.__split = ["mo-2", "mo-3", "mo-2.R2.H2"];
+    await paused(STEP, "one proved, the other split on main");
+    at(); accepted = ["mo-2.R2.H1"]; g.__onMain = ["proofs/mo-2.R2.H2.lean"];
+    await paused(STEP, "one proved, the other proved on main only");
+    at(); accepted = ["mo-2.R2.H1"]; g.__onMain = ["proofs/mo-2.R2.H2.lean"];
+    await stepOk("kind=step", ["mo-3.R1.H1"], "one proved, the other on main: another step drawn");
+    assert.ok(!claims().some((id) => id.startsWith("mo-2")));
+    // how many steps it has cannot be read
+    for (const text of ["mo-2.R2 into many steps", "mo-2.R2 into 5 steps", "mo-2.R2 into steps", "mo-9.R1 into 2 steps"]) {
+      at({ "mo-2": ["mo-2.R1", text] });
+      await paused(STEP, `unreadable: ${text}`);
+      assert.ok(!reads("accepted").some((id) => id.includes(".R2.")), `${text}: no step of it asked`);
+    }
+    // a read about one of its steps fails
+    at(); { const was = DB.events; DB.events = (a) => (a.problem === "mo-2.R2.H2" && a.kind === "reduced" ? undefined : was(a)); }
+    await quiet(async () => { await paused(STEP, "a read of the other reduction's step fails"); });
+    // more reductions than may be read about in one claim (the database registers three per problem; the events may hold more)
+    at({ "mo-2": ["mo-2.R1", ...Array.from({ length: 8 }, (_, i) => `mo-2.R${i + 2} into 4 steps`)] });
+    await paused(STEP, "over the cap of reads");
+    assert.equal(reads("accepted").filter((id) => /^mo-2\.R[2-9]\./.test(id)).length, 0, "no read over the cap is made");
+    // settled and split still come first
+    at(); accepted = ["mo-2"];
+    const r = await ask(await isolate(), STEP);
+    assert.deepEqual([r.status, r.body.error, claims().length], [409, "already_solved", 0], JSON.stringify(r.body));
+  });
+});
+
+test("DESK_LIST_LATE_MINUTES: without it, or with a value outside 5 to 720, the desk is as with 5 minutes", async () => {
+  for (const value of [undefined, "", "4", "721", "8h", "480.5"]) {
+    if (value === undefined) delete process.env.DESK_LIST_LATE_MINUTES; else process.env.DESK_LIST_LATE_MINUTES = value;
+    try {
+      fresh(); copy(20);
+      for (const q of [...SPLIT, ...STEPS]) await paused(q, `${value}, ${q}`);
+    } finally { delete process.env.DESK_LIST_LATE_MINUTES; }
+  }
+});
