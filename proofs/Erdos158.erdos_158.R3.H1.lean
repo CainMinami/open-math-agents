@@ -1,7 +1,7 @@
 import OMAReductions.R_Erdos158_erdos_158_R3
 
--- Credit: adapted from proofs/Erdos158.erdos_158.R3.H1.lean (Apache-2.0)
--- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/Erdos158.erdos_158.R3.H1.lean
+-- Credit: @ppleskov (Pavel Pleskov)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/Erdos158.erdos_158.R1.H1.lean
 
 /-!
 # Proof of `Erdos158.erdos_158.R3.H1`
