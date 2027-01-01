@@ -356,19 +356,18 @@ open A250271Machine
 open scoped BigOperators
 
 def u (s : State) : ℤ :=
-  ![![![0, -2], ![1, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0]], ![![4, 1], ![2, 0], ![0, -1], ![0, 0], ![0, 0], ![0, 0]], ![![0, -2], ![1, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0]]] s.1 s.2.1 s.2.2
+  (if s.1 = 1 then ![![4,1],![2,0],![0,-1],![0,0],![0,0],![0,0]]
+   else ![![0,-2],![1,0],![0,0],![0,0],![0,0],![0,0]]) s.2.1 s.2.2
 
-def v (s : State) : ℤ :=
-  ![![![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0]], ![![2, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0]], ![![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0]]] s.1 s.2.1 s.2.2
+def v (s : State) : ℤ := if s = initial 1 then 2 else 0
 
 def w (s : State) : ℤ :=
-  ![![![-2, -2], ![-2, -2], ![-2, -2], ![0, 0], ![0, 0], ![0, 0]], ![![-4, -4], ![-4, -4], ![0, 0], ![0, 0], ![0, 0], ![0, 0]], ![![-2, -2], ![-2, -2], ![-2, -2], ![0, 0], ![0, 0], ![0, 0]]] s.1 s.2.1 s.2.2
+  if s.1 = 1 then (if s.2.1 < 2 then -4 else 0)
+  else if s.2.1 < 3 then -2 else 0
 
-def z (s : State) : ℤ :=
-  ![![![-2, -2], ![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0]], ![![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0]], ![![-2, -2], ![0, 0], ![0, 0], ![0, 0], ![0, 0], ![0, 0]]] s.1 s.2.1 s.2.2
+def z (s : State) : ℤ := if s.1 ≠ 1 ∧ s.2.1 = 0 then -2 else 0
 
-def y (s : State) : ℤ :=
-  ![![![6, 6], ![3, 3], ![6, 6], ![3, 3], ![6, 6], ![3, 3]], ![![3, 3], ![6, 6], ![3, 3], ![6, 6], ![3, 3], ![6, 6]], ![![6, 6], ![3, 3], ![6, 6], ![3, 3], ![6, 6], ![3, 3]]] s.1 s.2.1 s.2.2
+def y (s : State) : ℤ := if s.1.val % 2 = s.2.1.val % 2 then 6 else 3
 
 lemma certificate_base : ∀ s : State, count 2 s = u s + w s + y s := by
   decide +kernel
@@ -412,32 +411,6 @@ lemma count_formula (n : ℕ) :
       Nat.cast_add, Nat.cast_one, pow_succ]
     ring
 
-lemma initial_formula_shift (n : ℕ) :
-    (∑ c : Letter, count (n + 2) (initial c)) =
-      5 * (3 : ℤ) ^ (n + 1) - ((2 : ℤ) ^ (n + 2) - 2) * (n + 2 : ℕ) := by
-  rw [count_formula]
-  simp only [Finset.sum_add_distrib, ← Finset.mul_sum]
-  rw [initial_sums.1, initial_sums.2.1, initial_sums.2.2.1,
-    initial_sums.2.2.2.1, initial_sums.2.2.2.2]
-  simp only [pow_succ, Nat.cast_add, Nat.cast_ofNat]
-  ring
-
-lemma initial_formula (n : ℕ) (hn : 1 < n) :
-    (∑ c : Letter, count n (initial c)) =
-      5 * (3 : ℤ) ^ (n - 1) - ((2 : ℤ) ^ n - 2) * n := by
-  have he : n = (n - 2) + 2 := by omega
-  conv_lhs => rw [he]
-  rw [initial_formula_shift]
-  have hex : n - 2 + 1 = n - 1 := by omega
-  rw [hex, ← he]
-
-lemma card_accepted_formula (n : ℕ) (hn : 1 < n) :
-    (Nat.card {w : Fin (n + 1) → Letter // Accepted w} : ℤ) =
-      5 * (3 : ℤ) ^ (n - 1) - ((2 : ℤ) ^ n - 2) * n := by
-  rw [card_accepted]
-  exact initial_formula n hn
-
-lemma initial_zero : (∑ c : Letter, count 0 (initial c)) = 3 := by decide +kernel
 lemma initial_one : (∑ c : Letter, count 1 (initial c)) = 3 := by decide +kernel
 
 end A250271Count
@@ -450,8 +423,14 @@ open OMA.S_oeis_a250271 PowerSeries
 
 lemma count_formula (n : ℕ) (hn : 1 < n) :
     (a n : ℤ) = 5 * 3 ^ (n - 1) - (2 ^ n - 2) * n := by
-  rw [A250271Machine.count_eq]
-  exact A250271Count.card_accepted_formula n hn
+  obtain _|_|k := n
+  · omega
+  · omega
+  rw [A250271Machine.count_eq, A250271Count.card_accepted, A250271Count.count_formula]
+  obtain ⟨hu,hv,hw,hz,hy⟩ := A250271Count.initial_sums
+  simp only [Finset.sum_add_distrib, ← Finset.mul_sum, hu, hv, hw, hz, hy,
+    Nat.cast_add, Nat.add_sub_cancel, pow_succ]
+  ring
 
 lemma count_one : a 1 = 3 := by
   have h : (a 1 : ℤ) = 3 := by
@@ -491,3 +470,4 @@ end A250271Finish
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a250271.main := by
   exact ⟨A250271Finish.generating_function, A250271Finish.count_formula⟩
+
