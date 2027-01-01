@@ -430,7 +430,15 @@ export function sharedText(text: unknown): SharedText | null {
 
 /** The key of a text in the pools above, next to the parsed values and within the same bounds. */
 const textKey = (key: string) => `${key}#text`;
-const TEXT_FLIGHTS = new Map<string, Flight>();
+const TEXT_FLIGHTS = new Map<string, Flight & { ttl?: number }>();
+
+// A 5-minute reader cannot use a 35-minute answer, or vice versa if the first found nothing.
+// Wait for the first lookup, then check the stored copy under the second reader's limit.
+function joinTextFlight<T>(key: string, ttl: number | undefined, again: () => Promise<T>): Promise<T> | null {
+  const same = TEXT_FLIGHTS.get(key)?.ttl === ttl;
+  const running = joinFlight(TEXT_FLIGHTS, key, again);
+  return running && !same ? running.then(again) : running;
+}
 
 /**
  * The shared copy of a cachedJSON key as it is stored, for a reader that needs a few rows of a large list
@@ -447,7 +455,7 @@ export async function sharedCopy<T>(key: string, ttl: number, keep = 0): Promise
   const mine = recall<SharedText>(textKey(key));
   if (mine && fresh(mine)) return mine.value;
   drop(textKey(key));
-  const running = joinFlight(TEXT_FLIGHTS, key, () => sharedCopy<T>(key, ttl, keep));
+  const running = joinTextFlight(key, ttl, () => sharedCopy<T>(key, ttl, keep));
   if (running) return running;
   const p = (async (): Promise<{ value: T } | SharedText | null> => {
     const req = jsonCacheRequest(key);
@@ -465,7 +473,7 @@ export async function sharedCopy<T>(key: string, ttl: number, keep = 0): Promise
     remember(textKey(key), { at: t!.at, value: t, chars: charsOf(t!.text) });
     return t;
   })().finally(() => { if (TEXT_FLIGHTS.get(key)?.p === p) TEXT_FLIGHTS.delete(key); });
-  TEXT_FLIGHTS.set(key, { p, at: Date.now() });
+  TEXT_FLIGHTS.set(key, { p, at: Date.now(), ttl });
   return p;
 }
 
@@ -495,7 +503,9 @@ export async function keptCopy<T>(key: string, maxMs: number, as: "text" | "valu
   const have = mine();
   if (good(have) && (ageOf(have) < FRESH_MS || Date.now() - (LOOKED.get(`${as} ${key}`) ?? 0) < LOOK_MS)) return have;
   const flight = `${key}\u0000kept ${as}`;
-  const running = joinFlight(TEXT_FLIGHTS, flight, () => (as === "text" ? keptCopy<T>(key, maxMs, "text") : keptCopy<T>(key, maxMs, "value")));
+  // Only the parts index has different solved-list age limits in this reader.
+  const ttl = key.endsWith(":parts") ? maxMs / 1000 : undefined;
+  const running = joinTextFlight(flight, ttl, () => (as === "text" ? keptCopy<T>(key, maxMs, "text") : keptCopy<T>(key, maxMs, "value")));
   if (running) return running;
   const p = (async (): Promise<{ at: number; value: T } | SharedText | null> => {
     const req = jsonCacheRequest(key), cache = edgeCache(), look = Date.now();
@@ -524,7 +534,7 @@ export async function keptCopy<T>(key: string, maxMs: number, as: "text" | "valu
     remember(key, { at: t.at, value, chars: charsOf(t.text) });
     return { at: t.at, value };
   })().finally(() => { if (TEXT_FLIGHTS.get(flight)?.p === p) TEXT_FLIGHTS.delete(flight); });
-  TEXT_FLIGHTS.set(flight, { p, at: Date.now() });
+  TEXT_FLIGHTS.set(flight, { p, at: Date.now(), ttl });
   return p;
 }
 

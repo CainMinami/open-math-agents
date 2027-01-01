@@ -176,3 +176,14 @@ test("the public queue counter keeps the original 30s expiry across isolates, ev
   assert.equal((await count(b)).queued, b.tag);
   await settle();
 });
+
+test("a concurrent solved-list read observes its own age limit in either order", async () => {
+  for (const limits of [[2100, 300], [300, 2100], [2100, 2100]]) {
+    const a = await isolate(), key = "solved-limits";
+    kvData.set(a.kvJsonKey(key), JSON.stringify({ at: now - 600_000, value: ["old"] }));
+    const before = kvLog.gets;
+    const copies = await Promise.all(limits.map(ttl => a.sharedCopy(key, ttl)));
+    assert.deepEqual(copies.map(c => c?.at ?? null), limits.map(ttl => ttl === 300 ? null : now - 600_000));
+    if (limits[0] === limits[1]) assert.equal(kvLog.gets, before + 1);
+  }
+});

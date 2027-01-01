@@ -434,6 +434,27 @@ test("a reader never sees two lists mixed: a write that fails leaves the list be
   assert.equal((await TM.rowsOfParts()).length, second.value.rows);
 });
 
+test("concurrent readers of the same parts index each apply their own age limit", async () => {
+  const x = await world(SMALL);
+  await x.lean();
+  x.w.kv.delete(LIST);
+  await x.later(40); // past the token page's 35 minutes, still usable on a dated problem page
+  const only = await x.visitor();
+  assert.equal(await only.getSolvedKept(() => true), null);
+  assert.ok(!x.ctl.whole.includes(INDEX), "an expired index is not loaded or kept by a single reader");
+  for (const datedFirst of [true, false]) {
+    const lib = await x.visitor();
+    const dated = () => lib.getSolvedWhere(() => true, true), tokens = () => lib.getSolvedKept(() => true);
+    const results = await Promise.all(datedFirst ? [dated(), tokens()] : [tokens(), dated()]);
+    const [page, usage] = datedFirst ? results : results.reverse();
+    assert.equal(lib.rowsAt(page), T);
+    assert.ok(page.length > 0);
+    assert.equal(usage, null);
+    await settle();
+    assert.equal(x.ctl.whole.filter(k => k === INDEX).length, 1);
+  }
+});
+
 test("an isolate that holds a newer list is not given older parts, and the date it gives is that list's", async () => {
   const x = await world(SMALL);
   await x.lean();
