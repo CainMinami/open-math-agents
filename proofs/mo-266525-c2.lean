@@ -1,258 +1,174 @@
 import OMAStatements.S_mo_266525_c2
-import Mathlib.Analysis.PSeries
+import Mathlib.Analysis.SpecialFunctions.Gamma.BohrMollerup
+import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
+import Mathlib.Tactic
+-- ID: mo-266525-c2
+-- UTC: 2027-01-01T13:10:00Z
+-- SHA: e7e408922d9e8bba260a8a9dbd436a6ade78fe9f
+-- Model: GPT-6
 
-open OMA.S_mo_266525_c2
-open Filter Topology
+open OMA.S_mo_266525_c2 Filter Topology Real
 
-namespace OMA.P_mo_266525_c2
-
-lemma mid {x : ℝ} (hx : 0 < x) :
-    Real.Gamma (x + 1 / 2) ^ 2 ≤ x * Real.Gamma x ^ 2 := by
-  have h := Real.Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma
-    hx (show 0 < x + 1 by positivity) (a := 1 / 2) (b := 1 / 2)
-    (by norm_num) (by norm_num) (by norm_num)
-  rw [show 1 / 2 * x + 1 / 2 * (x + 1) = x + 1 / 2 by ring,
-    ← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow] at h
-  have hs := pow_le_pow_left₀ (Real.Gamma_pos_of_pos (by positivity : 0 < x + 1 / 2)).le h 2
-  rwa [mul_pow, Real.sq_sqrt (Real.Gamma_pos_of_pos hx).le,
-    Real.sq_sqrt (Real.Gamma_pos_of_pos (by positivity : 0 < x + 1)).le,
-    Real.Gamma_add_one hx.ne', show Real.Gamma x * (x * Real.Gamma x) =
-      x * Real.Gamma x ^ 2 by ring] at hs
-
-lemma bounds {x : ℝ} (hx : 0 < x) :
-    1 ≤ x ^ 2 * fourth x ∧ x ^ 2 * fourth x ≤ (1 + 1 / 2 / x) ^ 2 := by
-  have hg := Real.Gamma_pos_of_pos (by positivity : 0 < x + 1 / 2)
-  have l : 1 ≤ x * (Real.Gamma x / Real.Gamma (x + 1 / 2)) ^ 2 := by
-    rw [div_pow, ← mul_div_assoc, le_div_iff₀ (by positivity), one_mul]
-    exact mid hx
-  have h := mid (show 0 < x + 1 / 2 by positivity)
-  rw [show x + 1 / 2 + 1 / 2 = x + 1 by ring, Real.Gamma_add_one hx.ne'] at h
-  have u : x * (Real.Gamma x / Real.Gamma (x + 1 / 2)) ^ 2 ≤ 1 + 1 / 2 / x := by
-    rw [div_pow, ← mul_div_assoc, div_le_iff₀ (by positivity)]
-    apply (mul_le_mul_iff_right₀ hx).mp
-    have hl : x * (x * Real.Gamma x ^ 2) = (x * Real.Gamma x) ^ 2 := by ring
-    have hr : x * ((1 + 1 / 2 / x) * Real.Gamma (x + 1 / 2) ^ 2) =
-        (x + 1 / 2) * Real.Gamma (x + 1 / 2) ^ 2 := by
-      field_simp [hx.ne'] <;> ring
-    rwa [hl, hr]
-  unfold fourth
-  constructor
-  · simpa only [one_pow, mul_pow, ← pow_mul] using
-      pow_le_pow_left₀ (by norm_num : 0 ≤ (1 : ℝ)) l 2
-  · simpa only [mul_pow, ← pow_mul] using
-      pow_le_pow_left₀ (by positivity : 0 ≤ x * (Real.Gamma x / Real.Gamma
-        (x + 1 / 2)) ^ 2) u 2
-
-lemma fourth_step {x : ℝ} (hx : 0 < x) :
-    fourth (x + 1) = (x / (x + 1 / 2)) ^ 4 * fourth x := by
-  unfold fourth
-  rw [show x + 1 + 1 / 2 = x + 1 / 2 + 1 by ring, Real.Gamma_add_one hx.ne',
-    Real.Gamma_add_one (by positivity : 0 < x + 1 / 2).ne']
-  rw [← mul_pow, div_mul_div_comm]
-
-lemma fourth_one : fourth 1 = 16 / Real.pi ^ 2 := by
-  unfold fourth
-  rw [add_comm (1 : ℝ), Real.Gamma_add_one (by norm_num : (1 / 2 : ℝ) ≠ 0),
-    Real.Gamma_one, Real.Gamma_one_half_eq, div_pow, mul_pow,
-    show Real.sqrt Real.pi ^ 4 = (Real.sqrt Real.pi ^ 2) ^ 2 by ring,
-    Real.sq_sqrt Real.pi_pos.le]
-  ring
-
-noncomputable def c (n : ℕ) := correction ((n : ℝ) + 1)
-
-lemma c_nonneg (n : ℕ) : 0 ≤ c n := by
-  unfold c correction fourth
-  positivity
-
-lemma c_bound {x : ℝ} (hx : 1 ≤ x) : correction x ≤ 9 / (64 * x ^ 6) := by
-  have hp : 0 < x := by linarith
-  have u := (bounds hp).2
-  have hu : fourth x ≤ (x + 1 / 2) ^ 2 / x ^ 4 := by
-    rw [le_div_iff₀ (by positivity)]
-    have h := mul_le_mul_of_nonneg_right u (sq_nonneg x)
-    convert h using 1 <;> field_simp <;> ring
-  calc
-    _ ≤ 9 * x * ((x + 1 / 2) ^ 2 / x ^ 4) / (64 * x * (x + 1 / 2) ^ 4) := by
-      unfold correction
-      gcongr <;> first | (unfold fourth; positivity) | linarith
-    _ = 9 / (64 * (x ^ 4 * (x + 1 / 2) ^ 2)) := by
-      field_simp
-    _ ≤ _ := by
-      rw [show x ^ 6 = x ^ 4 * x ^ 2 by ring]
-      gcongr
-      linarith
-
-lemma c_summable : Summable c := by
-  have hs : Summable (fun n : ℕ => 1 / (n : ℝ) ^ 6) :=
-    Real.summable_one_div_nat_pow.mpr (by decide)
-  have hs' := ((summable_nat_add_iff 1).2 hs).mul_left (9 / 64 : ℝ)
-  apply Summable.of_nonneg_of_le c_nonneg _ hs'
-  intro n
-  simpa only [c, Nat.cast_add, Nat.cast_one, div_eq_mul_inv, mul_inv_rev, one_mul, mul_assoc, mul_left_comm, mul_comm] using
-    (c_bound (x := (n : ℝ) + 1) (by linarith [Nat.cast_nonneg (α := ℝ) n]))
-
-noncomputable def w (x : ℝ) := (10 * x ^ 2 - 6 * x + 5 / 4) * fourth x
-
-lemma w_step {x : ℝ} (hx : 0 < x) :
-    w (x + 1) - w x = (x - 1 / 2) / x * fourth x + correction x := by
-  unfold w correction
-  rw [fourth_step hx]
-  field_simp
-  ring
-
-lemma inv_limit (k : ℕ) : Tendsto (fun n : ℕ => ((n : ℝ) + k)⁻¹) atTop (𝓝 0) := by
-  simpa only [Function.comp_def, Nat.cast_add] using
-    (tendsto_inv_atTop_nhds_zero_nat (𝕜 := ℝ)).comp (tendsto_add_atTop_nat k)
-
-set_option maxHeartbeats 2000000 in
-lemma w_limit : Tendsto (fun n : ℕ => w ((n : ℝ) + 1)) atTop (𝓝 10) := by
-  have h := inv_limit 1
-  have hu : Tendsto (fun n : ℕ => (1 + (1 / 2 : ℝ) * ((n : ℝ) + 1)⁻¹) ^ 2)
-      atTop (𝓝 1) := by
-    simpa only [Nat.cast_one, mul_zero, add_zero, one_pow] using ((h.const_mul (1 / 2)).const_add 1).pow 2
-  have hs : Tendsto (fun n : ℕ => ((n : ℝ) + 1) ^ 2 * fourth ((n : ℝ) + 1))
-      atTop (𝓝 1) := by
-    apply tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hu
-    · exact fun n => (bounds (by positivity : 0 < (n : ℝ) + 1)).1
-    · intro n
-      simpa only [div_eq_mul_inv] using (bounds (by positivity : 0 < (n : ℝ) + 1)).2
-  have hp : Tendsto (fun n : ℕ => 10 - 6 * ((n : ℝ) + 1)⁻¹ +
-      (5 / 4 : ℝ) * (((n : ℝ) + 1)⁻¹) ^ 2) atTop (𝓝 10) := by
-    simpa only [Nat.cast_one, mul_zero, sub_zero, zero_pow (by decide : 2 ≠ 0), add_zero] using
-      ((h.const_mul 6).const_sub 10).add ((h.pow 2).const_mul (5 / 4))
-  have hh := hp.mul hs
-  rw [mul_one] at hh
-  apply hh.congr
-  intro n
-  unfold w
-  field_simp <;> ring
-
-lemma c_step (n : ℕ) :
-    c (n + 1) = c n * (((n : ℝ) + 1) ^ 5 * ((n : ℝ) + 16 / 7) /
-      (((n : ℝ) + 2) * ((n : ℝ) + 5 / 2) ^ 4 * ((n : ℝ) + 9 / 7))) := by
-  unfold c correction
-  rw [Nat.cast_add, Nat.cast_one]
-  rw [fourth_step (x := (n : ℝ) + 1) (by positivity)]
-  field_simp
-  ring
-
-noncomputable def scale : ℂ := 9 / 64 * Complex.Gamma (9 / 7)
-
-lemma coeff (n : ℕ) : scale * Complex.regularizedHGFunCoeff uppers lowers n = (c n : ℂ) := by
-  induction n with
-  | zero =>
-    have hg : Complex.Gamma (9 / 7) ≠ 0 := by
-      rw [show (9 / 7 : ℂ) = ((9 / 7 : ℝ) : ℂ) by push_cast; rfl, Complex.Gamma_ofReal,
-        Complex.ofReal_ne_zero]
-      exact (Real.Gamma_pos_of_pos (by norm_num)).ne'
-    have h5 : Real.Gamma (5 / 2) ^ 4 = (81 / 256) * Real.pi ^ 2 := by
-      rw [show (5 / 2 : ℝ) = 3 / 2 + 1 by norm_num, Real.Gamma_add_one (by norm_num),
-        show (3 / 2 : ℝ) = 1 / 2 + 1 by norm_num, Real.Gamma_add_one (by norm_num),
-        Real.Gamma_one_half_eq, mul_pow, mul_pow, show Real.sqrt Real.pi ^ 4 =
-          (Real.sqrt Real.pi ^ 2) ^ 2 by ring, Real.sq_sqrt Real.pi_pos.le]
-      ring
-    have h5c : Complex.Gamma (5 / 2) ^ 4 = (81 / 256) * (Real.pi : ℂ) ^ 2 := by
-      rw [show (5 / 2 : ℂ) = ((5 / 2 : ℝ) : ℂ) by push_cast; rfl, Complex.Gamma_ofReal,
-        ← Complex.ofReal_pow, h5]
-      push_cast
-      rfl
-    have hπ : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_pos.ne'
-    have hG : Complex.Gamma (5 / 2) ≠ 0 := by
-      intro hz
-      rw [hz, zero_pow (by decide : 4 ≠ 0)] at h5c
-      exact (mul_ne_zero (by norm_num) (pow_ne_zero _ hπ)) h5c.symm
-    simp [Complex.regularizedHGFunCoeff, uppers, lowers, scale, c, correction, fourth_one,
-      Multiset.map_cons, Multiset.prod_cons, ascPochhammer_zero]
-    calc
-      _ = (9 / 64) / Complex.Gamma (5 / 2) ^ 4 := by field_simp [hg, hG] <;> ring
-      _ = _ := by rw [h5c]; field_simp <;> ring
-  | succ n ih =>
-    have hb : ∀ k ∈ lowers, k ≠ -(n : ℂ) := by
-      intro k hk he
-      have hr := congrArg Complex.re he
-      simp [lowers] at hk
-      rcases hk with rfl | rfl | rfl <;> simp [Complex.div_re] at hr <;> linarith [Nat.cast_nonneg (α := ℝ) n]
-    rw [Complex.regularizedHGFunCoeff_add_one hb, ← mul_assoc, ih, c_step]
-    push_cast
-    congr 1
-    simp [uppers, lowers, Multiset.map_cons, Multiset.prod_cons]
-    have hn : ∀ a : ℝ, 0 < a → (n : ℂ) + a ≠ 0 := by
-      intro a ha he
-      have he' := congrArg Complex.re he
-      simp at he'
-      linarith [Nat.cast_nonneg (α := ℝ) n]
-    field_simp [hn 1 (by norm_num), hn 2 (by norm_num), hn (5 / 2) (by norm_num),
-      hn (9 / 7) (by norm_num)]
-    ring
-
-lemma value_eq : value = 10 - 84 / Real.pi ^ 2 - ∑' n, c n := by
-  have h : scale * Complex.regularizedHGFun uppers lowers 1 = ((∑' n, c n : ℝ) : ℂ) := by
-    rw [Complex.regularizedHGFun, Complex.regularizedHGFunSeries,
-      show (FormalMultilinearSeries.ofScalars ℂ (Complex.regularizedHGFunCoeff uppers lowers)).sum 1 =
-        FormalMultilinearSeries.ofScalarsSum (Complex.regularizedHGFunCoeff uppers lowers) 1 by rfl,
-      FormalMultilinearSeries.ofScalars_sum_eq]
-    simp only [one_pow, smul_eq_mul, mul_one, Complex.ofReal_tsum, ← tsum_mul_left, coeff]
-  have hr := congrArg Complex.re h
-  simp only [Complex.ofReal_re] at hr
-  unfold value
-  rw [← hr]
-  rfl
-
-lemma diff_bound {x : ℝ} (hx : 0 < x) :
-    9 / (64 * (x + 1) ^ 6) ≤ 9 / (320 * x ^ 5) - 9 / (320 * (x + 1) ^ 5) := by
-  have hy : 0 < x + 1 := by positivity
-  field_simp
-  nlinarith [show 0 ≤ 15*x^4 + 20*x^3 + 15*x^2 + 6*x + 1 by positivity]
-
-end OMA.P_mo_266525_c2
-
-open OMA.P_mo_266525_c2
-
+set_option maxHeartbeats 6000000 in
 theorem OMA.solution : type_of% @OMA.S_mo_266525_c2.main := by
-  rw [value_eq]
-  let f := fun n : ℕ => (((n : ℝ) + 1 - 1 / 2) / (n + 1)) * fourth ((n : ℝ) + 1)
-  change HasSum f _ ∧ _
-  constructor
-  · have hn (n : ℕ) : 0 ≤ f n := by
-      have h : 0 ≤ (n : ℝ) + 1 - 1 / 2 := by linarith [Nat.cast_nonneg (α := ℝ) n]
-      unfold f fourth
-      positivity
-    apply (hasSum_iff_tendsto_nat_of_nonneg hn _).2
-    have hlim := (w_limit.sub_const (84 / Real.pi ^ 2)).sub c_summable.hasSum.tendsto_sum_nat
-    apply hlim.congr
-    intro N
-    have hs (n : ℕ) : f n + c n = w (((n + 1 : ℕ) : ℝ) + 1) - w ((n : ℝ) + 1) := by
-      simpa only [Nat.cast_add, Nat.cast_one, f, c] using (w_step (x := (n : ℝ) + 1) (by positivity)).symm
-    have hw : w 1 = 84 / Real.pi ^ 2 := by unfold w; rw [fourth_one]; ring
-    have he := Finset.sum_congr (s₁ := Finset.range N) rfl (fun n _ => hs n)
-    have ht := Finset.sum_range_sub (fun n : ℕ => w ((n : ℝ) + 1)) N
-    rw [Finset.sum_add_distrib, ht, Nat.cast_zero, zero_add, hw] at he
+  have mid (x : ℝ) (hx : 0 < x) : Gamma (x+1/2)^2 ≤ x * Gamma x ^ 2 := by
+    have h := Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma hx
+      (show 0 < x+1 by positivity) one_half_pos one_half_pos (by norm_num)
+    rw [show 1/2*x+1/2*(x+1) = x+1/2 by ring, Gamma_add_one hx.ne',
+      ← sqrt_eq_rpow, ← sqrt_eq_rpow] at h
+    have g := Gamma_pos_of_pos hx
+    have q := pow_le_pow_left₀ (Gamma_pos_of_pos (show 0 < x+1/2 by positivity)).le h 2
+    rw [mul_pow, sq_sqrt g.le, sq_sqrt (by positivity)] at q
     linarith
-  · intro N hN
-    let b := fun n : ℕ => (9 / 320 : ℝ) * (((n : ℝ) + N)⁻¹) ^ 5
-    have hb : Tendsto b atTop (𝓝 0) := by simpa [b] using ((inv_limit N).pow 5).const_mul (9 / 320)
-    have htail : Summable (fun n => c (n + N)) := (summable_nat_add_iff N).2 c_summable
-    have ht := htail.hasSum.tendsto_sum_nat
-    have hle (M : ℕ) : (∑ n ∈ Finset.range M, c (n + N)) ≤ b 0 - b M := by
-      have hbM := Finset.sum_range_sub (fun n => -b n) M
-      simp only [neg_sub_neg] at hbM
-      rw [← hbM]
-      apply Finset.sum_le_sum
-      intro n _
-      have hpos : 0 < (n : ℝ) + N := by
-        have : (0 : ℝ) < N := by exact_mod_cast (show 0 < N by omega)
-        positivity
-      have hc := c_bound (x := (n : ℝ) + N + 1) (by linarith)
-      have hh := hc.trans (diff_bound hpos)
-      simpa [c, b, Nat.cast_add, add_assoc, add_left_comm, add_comm, inv_pow, div_eq_mul_inv, mul_assoc, mul_left_comm, mul_comm] using hh
-    have hu := le_of_tendsto_of_tendsto' ht (hb.const_sub (b 0)) hle
-    have hl : 0 ≤ ∑' n, c (n + N) := tsum_nonneg fun n => c_nonneg _
-    have he := c_summable.sum_add_tsum_nat_add N
-    have h0 : b 0 = 9 / (320 * (N : ℝ) ^ 5) := by
-      simp [b, inv_pow, div_mul_eq_div_div, div_eq_mul_inv]
+  have bounds (x : ℝ) (hx : 0 < x) :
+      1 ≤ x^2 * fourth x ∧ x^2 * fourth x ≤ (1+1/2/x)^2 := by
+    have g := Gamma_pos_of_pos hx
+    have j := Gamma_pos_of_pos (show 0 < x+1/2 by positivity)
+    have h := mid (x+1/2) (by positivity)
+    rw [show x+1/2+1/2 = x+1 by ring, Gamma_add_one hx.ne'] at h
+    unfold fourth
+    rw [show (Gamma x / Gamma (x+1/2))^4 = ((Gamma x / Gamma (x+1/2))^2)^2 by ring,
+      ← mul_pow]
+    constructor
+    · apply one_le_pow₀
+      field_simp
+      rw [show (x*2+1)/2 = x+1/2 by ring]
+      exact mid x hx
+    · apply pow_le_pow_left₀ (by positivity)
+      field_simp
+      rw [show (x*2+1)/2 = x+1/2 by ring]
+      linarith
+  let c := fun n : ℕ => correction (n+1)
+  let S := fun n : ℕ => ∑ i ∈ Finset.range n, c i
+  let B := fun n : ℕ => 9 / (320 * (n : ℝ)^5)
+  have sm : Monotone S := monotone_nat_of_le_succ fun n => by
+    unfold S
+    rw [Finset.sum_range_succ]
+    unfold c correction fourth
+    exact le_add_of_nonneg_right (by positivity)
+  have bm : AntitoneOn (fun n => S n + B n) (Set.Ici 1) := by
+    apply antitoneOn_nat_Ici_of_succ_le
+    intro n hn
+    simp only [S, Finset.sum_range_succ, c, B, Nat.cast_succ]
+    rw [add_assoc]
+    apply add_le_add_right
+    have hn' : 1 ≤ (n : ℝ) := by exact_mod_cast hn
+    have aux (y : ℝ) (hy : 0 ≤ y) :
+        correction (y+1+1) + 9/(320*(y+1+1)^5) ≤ 9/(320*(y+1)^5) := by
+      have h := (bounds (y+1+1) (by positivity)).2
+      unfold correction
+      apply le_trans (b := (7*(y+1+1)+2)*((1+1/2/(y+1+1))^2/(y+1+1)^2) /
+        (64*(y+1+1)*(y+1+1+1/2)^4) + 9/(320*(y+1+1)^5))
+      · gcongr
+        rw [le_div_iff₀ (by positivity), mul_comm]
+        exact h
+      · field_simp
+        ring_nf
+        gcongr <;> norm_num
+    simpa only [sub_add_cancel] using aux (n-1) (by linarith)
+  have cap (n : ℕ) (hn : 1 ≤ n) (k : ℕ) : S k ≤ S n + B n := by
+    rcases le_total k n with h|h
+    · exact (sm h).trans (le_add_of_nonneg_right (by unfold B; positivity))
+    · exact (le_add_of_nonneg_right (show 0 ≤ B k by unfold B; positivity)).trans
+        (bm hn (hn.trans h) h)
+  have bd : BddAbove (Set.range S) := ⟨S 1 + B 1, by rintro _ ⟨k,rfl⟩; exact cap 1 le_rfl k⟩
+  have ts := tendsto_atTop_ciSup sm bd
+  have cs : HasSum c (⨆ i, S i) :=
+    (hasSum_iff_tendsto_nat_of_nonneg (fun i => by unfold c correction fourth; positivity) _).2 ts
+  have val : value = 10 - 84 / π ^ 2 - (⨆ i, S i) := by
+    unfold value
+    congr 1
+    rw [← cs.tsum_eq]
+    suffices h : 9/64 * Complex.Gamma (9/7) * Complex.regularizedHGFun uppers lowers 1 =
+        ((∑' i, c i : ℝ) : ℂ) by rw [h, Complex.ofReal_re]
+    unfold Complex.regularizedHGFun FormalMultilinearSeries.sum
+    rw [← tsum_mul_left, Complex.ofReal_tsum]
+    apply tsum_congr
+    intro n
+    simp only [FormalMultilinearSeries.apply_eq_prod_smul_coeff, Finset.prod_const_one,
+      one_smul, Complex.regularizedHGFunSeries_coeff, Complex.regularizedHGFunCoeff,
+      uppers, lowers, Multiset.insert_eq_cons, Multiset.map_cons, Multiset.map_singleton, Multiset.prod_cons,
+      Multiset.prod_singleton]
+    have poch (x : ℝ) (hx : 0 < x) :
+        (ascPochhammer ℂ n).eval (x : ℂ) = ↑(Gamma (x+n)/Gamma x) := by
+      rw [← Complex.Gamma_add_nat_div_Gamma_eq]
+      · simp only [Complex.ofReal_div, ← Complex.ofReal_add, ← Complex.ofReal_natCast,
+          Complex.Gamma_ofReal]
+      · intro k
+        exact_mod_cast (show x ≠ -(k : ℝ) by linarith [(Nat.cast_nonneg (α := ℝ) k)])
+    have p := poch (16/7) (by norm_num)
+    have q := poch 1 (by norm_num)
+    simp only [p, q, ← Complex.ofReal_natCast, ← Complex.ofReal_one,
+      ← Complex.ofReal_ofNat, ← Complex.ofReal_div, ← Complex.ofReal_add,
+      Complex.Gamma_ofReal, ← Complex.ofReal_mul, Complex.ofReal_inj]
+    unfold c correction fourth
+    rw [Gamma_one, add_comm (1 : ℝ) (n : ℝ), ← Gamma_nat_eq_factorial,
+      show 2+(n:ℝ) = n+1+1 by ring, show 5/2+(n:ℝ) = n+1+1/2+1 by ring,
+      show 16/7+(n:ℝ) = 9/7+n+1 by ring, show (16:ℝ)/7 = 9/7+1 by norm_num,
+      Gamma_add_one (show (n:ℝ)+1 ≠ 0 by positivity),
+      Gamma_add_one (show (n:ℝ)+1+1/2 ≠ 0 by positivity),
+      Gamma_add_one (show 9/7+(n:ℝ) ≠ 0 by positivity),
+      Gamma_add_one (show (9:ℝ)/7 ≠ 0 by positivity)]
+    have g := Gamma_pos_of_pos (show 0 < (n:ℝ)+1 by positivity)
+    have j := Gamma_pos_of_pos (show 0 < (n:ℝ)+1+1/2 by positivity)
+    have k := Gamma_pos_of_pos (show 0 < 9/7+(n:ℝ) by positivity)
+    have l := Gamma_pos_of_pos (show 0 < (9:ℝ)/7 by positivity)
+    field_simp
+    ring
+  rw [val]
+  constructor
+  · let P := fun x : ℝ => (10*x^2-6*x+5/4)*fourth x
+    have step (x : ℝ) (hx : 0 < x) :
+        (x-1/2)/x * fourth x = P (x+1) - P x - correction x := by
+      unfold P correction fourth
+      rw [show x+1+1/2 = x+1/2+1 by ring, Gamma_add_one hx.ne',
+        Gamma_add_one (show x+1/2 ≠ 0 by positivity)]
+      have g := Gamma_pos_of_pos (show 0 < x+1/2 by positivity)
+      field_simp
       ring
-    rw [sub_zero, h0] at hu
-    unfold approxSum
-    change _ ≤ 10 - 84 / Real.pi ^ 2 - ∑ k ∈ Finset.range N, c k ∧
-      10 - 84 / Real.pi ^ 2 - ∑ k ∈ Finset.range N, c k ≤ _
-    constructor <;> linarith
+    have init : P 1 = 84 / π ^ 2 := by
+      unfold P fourth
+      rw [Gamma_one, add_comm (1 : ℝ) (1/2), Gamma_add_one (by norm_num : (1:ℝ)/2 ≠ 0),
+        Gamma_one_half_eq]
+      have hp := Real.pi_pos
+      field_simp
+      ring_nf
+      norm_num [Real.sq_sqrt hp.le, show √π ^ 4 = π ^ 2 by
+        rw [show 4 = 2*2 by decide, pow_mul, Real.sq_sqrt hp.le]]
+    have ti : Tendsto (fun n : ℕ => ((n:ℝ)+1)⁻¹) atTop (𝓝 0) :=
+      tendsto_inv_atTop_zero.comp (tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop)
+    have tl : Tendsto (fun n : ℕ => ((n:ℝ)+1)^2 * fourth (n+1)) atTop (𝓝 1) := by
+      apply tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds _
+        (fun n : ℕ => (bounds (n+1) (by positivity)).1)
+        (fun n : ℕ => (bounds (n+1) (by positivity)).2)
+      simpa [div_eq_mul_inv] using
+        ((ti.const_mul (1/2:ℝ)).const_add 1).pow 2
+    have tp : Tendsto (fun n : ℕ => P (n+1)) atTop (𝓝 10) := by
+      have t := ((tendsto_const_nhds (x := (10:ℝ)) |>.sub (ti.const_mul 6)).add
+        ((ti.pow 2).const_mul (5/4))).mul tl
+      simp only [mul_zero, sub_zero, zero_pow, ne_eq, OfNat.ofNat_ne_zero,
+        not_false_eq_true, add_zero, mul_one] at t
+      apply t.congr
+      intro n
+      simp only [P]
+      generalize fourth ((n:ℝ)+1) = z
+      field_simp
+    apply (hasSum_iff_tendsto_nat_of_nonneg (fun n => by
+      apply mul_nonneg (div_nonneg (by linarith [Nat.cast_nonneg (α := ℝ) n]) (by positivity))
+      positivity) _).2
+    apply ((tp.sub_const (84/π^2)).sub ts).congr
+    intro n
+    change P (n+1) - 84/π^2 - S n = ∑ i ∈ Finset.range n,
+      ((i:ℝ)+1-1/2)/(i+1)*fourth (i+1)
+    induction n with
+    | zero => simp [S, init]
+    | succ n ih =>
+      rw [Finset.sum_range_succ, ← ih, step _ (by positivity)]
+      simp only [S, Finset.sum_range_succ, c, Nat.cast_succ]
+      ring
+  · intro n hn
+    change _ ≤ 10 - 84/π^2 - S n ∧ 10 - 84/π^2 - S n ≤ _ + B n
+    constructor
+    · exact sub_le_sub_left (le_ciSup bd n) _
+    · linarith only [show (⨆ i, S i) ≤ S n + B n from ciSup_le (cap n hn)]
+
