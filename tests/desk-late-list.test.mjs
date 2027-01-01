@@ -589,3 +589,20 @@ test("DESK_LIST_LATE_MINUTES: without it, or with a value outside 5 to 720, the 
     } finally { delete process.env.DESK_LIST_LATE_MINUTES; }
   }
 });
+
+test("DESK_TEAM_SHARE: the age of the list of live leases is the one of the copy read; the database failing for it, an old copy makes no team", async () => {
+  process.env.DESK_TEAM_SHARE = "50";
+  try {
+    for (const [age, joins] of [[30_000, true], [200_000, false]]) {
+      fresh(); copy(1);
+      DB.live = undefined;   // (503: the last copy is all there is)
+      kv.set("v1:live?{}", JSON.stringify({ at: now - age, value: [{ problem_id: "mo-2.R1.H1", agents: 1 }] }));
+      await quiet(async () => {
+        const r = await ask(await isolate(), "problem=mo-2.R1.H2");
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await ask(await isolate(), "problem=mo-2.R1.H1")).body.othersWorking, 1, "the old copy is read all the same");
+        assert.deepEqual(r.body.sameSplit?.steps, joins ? ["mo-2.R1.H1"] : undefined, `${age}`);
+      });
+    }
+  } finally { delete process.env.DESK_TEAM_SHARE; }
+});

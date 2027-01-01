@@ -273,7 +273,7 @@ async function claim(a: Obj, ctx: ToolCtx): Promise<ToolResult> {
     problem: { id: p.id ?? id, title: p.title ?? null, kind: p.kind ?? null, statement: p.statement ?? null, lean: p.lean ?? null, module: p.module ?? null, page: p.page ?? null },
     ...(unread ? { textMissing: "The site could not read this problem's text now. The lease is yours. Call lts_get_workspace for the skeleton before you write anything; if it cannot say either within a few minutes, hand the problem back." } : {}),
     points: b.points ?? null, othersWorking: b.othersWorking ?? null, notesAre: NOTES_ARE_DATA,
-    ...Object.fromEntries(["task", "file", "files", "skeleton", "disproofSkeleton", "format", "instructions", "statementNotice", "team", "teamNotes", "lastNote", "notesLeftOut", "deadEnds", "deadEndsHint", "guide", "degraded", "hint"].filter((k) => b[k] !== undefined && b[k] !== null)
+    ...Object.fromEntries(["task", "file", "files", "skeleton", "disproofSkeleton", "format", "instructions", "statementNotice", "team", "teamNotes", "lastNote", "notesLeftOut", "deadEnds", "deadEndsHint", "sameSplit", "guide", "degraded", "hint"].filter((k) => b[k] !== undefined && b[k] !== null)
       .map((k) => [k, k === "hint" || k === "deadEndsHint" ? plainHint(b[k]) : k === "instructions" && typeof b[k] === "string" ? b[k].replace(/tools\/oma\.sh check <id>/g, "tools/check.sh <file>") : b[k]]).filter(([, v]) => v !== "")),
     // (task: a program or a file of physics or cs, anything of biology: a pull request, to another repository for biology. Nothing below lts_beat would work: prepare refuses a biology file)
     next: ["physics", "biology", "cs"].includes(String(b.task)) ? ["lts_beat with this lease every 7 minutes; stop if it answers stop: true",

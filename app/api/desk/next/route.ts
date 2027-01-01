@@ -51,6 +51,7 @@ import { DeskUnknown, drawer, knownOnMain, ON_MAIN_MAX_AGE_MS, pickOffMain, reme
 import { lowestRank, NOREPEAT_MS, noRepeatRank, type Rank } from "@/lib/norepeat";
 import { asksNothingSpecific, asksOnlyKnown, asksOnlySteps, easyCuts, easyTiers, newcomerNote, newcomerStepNote, newcomerSteps, type NewcomerWhy } from "@/lib/newcomer";
 import { newcomerReason } from "@/lib/desknewcomer";
+import { firstThen, joinsTeam, liveFresh, sameSplit, teamAction, teamShare, teamSteps } from "@/lib/teamup";
 
 const NO_STATS: Stats = { liveAgents: 0, liveProblems: 0, top: [], solved: [], solvedToday: 0, claimsToday: 0, contributors: 0 };
 const IMPACT_IDS = IMPACT.groups.flatMap((g) => g.items.map((i) => i.id));
@@ -1067,9 +1068,18 @@ async function handle(req: Request, trace: Trace) {
     if (lineageMode === "count" && !wanted) countLineage(steps, solvedAbove);
     const young = newcomerStep ? newcomerSteps(all, steps, (id) => solved.has(id), Date.now(), rank) : [];
     const stepTiers = young.length ? [young, steps] : [steps];
+    // DESK_TEAM_SHARE (lib/teamup.ts, off by default): a share of these draws looks first among the open siblings of the steps
+    // being worked on. They go first in the same draw: the same checks, in the same reads. A newcomer's young steps stay first.
+    // Only from a recent list of live leases, with the database up (teamsKnown); else the usual draw, and nothing said.
+    const teamsKnown = () => !deskDown() && liveFresh((live as { at?: number }).at);
+    const share = teamShare(), dice = Math.random();
+    let team = !wanted && !young.length && dice < share && asksOnlySteps(get) && teamsKnown() ? teamSteps(all, steps, live, rank) : [];
+    if (!joinsTeam(dice, share, team.length)) team = [];
     const drawStep = async (skip: ReadonlySet<string>) => {
       for (const tier of stepTiers) {
-        const got = await pickOffMain(exDrawer(skip.size ? tier.filter((x) => !skip.has(x.id)) : tier, crowd, (x) => x.points, undefined, rank), stepsOnMain,
+        const usual = exDrawer(skip.size ? tier.filter((x) => !skip.has(x.id)) : tier, crowd, (x) => x.points, undefined, rank);
+        const mates = team.filter((x) => !skip.has(x.id));
+        const got = await pickOffMain(mates.length ? firstThen(exDrawer(mates, crowd, (x) => x.points, undefined, rank), usual) : usual, stepsOnMain,
           undefined, undefined, siteHeldIds(handleName, qb), stepKnownHeld(handleName), heldUntil(qb), !deskFailOpen(), lineageMode !== "on");
         if (got) return got;
       }
@@ -1114,6 +1124,9 @@ async function handle(req: Request, trace: Trace) {
     if (r.error === "held_elsewhere") return heldElsewhere(r, handleName, s.id);
     if (r.error) return json(r, r.error === "rate_limited" ? 429 : 409);
     const parent = getProblem(s.parent);
+    const fields = teamFields(r, { boardOn: r.boardOn, id: s.id, handle: handleName, deadEnds: r.deadEnds });
+    const beside = share > 0 && !r.degraded && teamsKnown() ? sameSplit(s.id, live, SITE) : null;
+    if (team.some((x) => x.id === s!.id)) console.log({ event: "desk_team_draw", id: s.id, steps: team.length });
     return json({
       lease: r.lease,
       points: s.points,
@@ -1127,7 +1140,9 @@ async function handle(req: Request, trace: Trace) {
       skeleton: stepSkeleton(s, handleName),
       next: nextHints(r.lease!, `proofs/${s.id}.lean`, s.id),
       ...noticeFields(s.id),
-      ...teamFields(r, { boardOn: r.boardOn, id: s.id, handle: handleName, deadEnds: r.deadEnds }),
+      ...fields,
+      // (suggest: what every client prints as the next action; the task board's own, where it is on, stays)
+      ...(beside ? { sameSplit: beside, ...("suggest" in fields ? {} : { suggest: teamAction(beside) }) } : {}),
       ...(steered ? { steered } : {}),
       ...(newcomerStep ? { newcomer: { reason: newcomerStep, note: newcomerStepNote(newcomerStep) } } : {}),
       ...(event ? { event } : {}),

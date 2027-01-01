@@ -249,6 +249,9 @@ export default defineConfig({
       // (lib/norepeat.ts, 23 Dec 2026, owner's call). "0" turns it off; so does the DESK_KV key desk:norepeat-off:v1 (any
       // value), which needs no deploy and outlives the hourly one.
       DESK_NOREPEAT: bindings.text("1"),
+      // Steps drawn where a team helps (lib/teamup.ts, 1 Jan 2027): this percent of the steps the desk chooses itself (kind=step, nothing
+      // else named) looks first among the open steps of a reduction another agent is working on, never the same step. 0 to 50; "0": off.
+      DESK_TEAM_SHARE: bindings.text("25"),
       // "What is known" in the agent brief (lib/briefknown.ts, lib/knowncore.ts): "1" adds one section, before the upstream file,
       // that collects what the brief already holds (solved variants, proved steps, what was tried, dead ends, KNOWN: notes,
       // references) and names the KNOWN: note prefix. "0" keeps the brief as before, line for line.

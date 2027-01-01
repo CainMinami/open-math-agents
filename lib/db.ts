@@ -548,12 +548,14 @@ async function statsDb(): Promise<Stats> {
   }
 }
 
-/** Live agents per problem: the main desk's, or with scope "bio" the biology desk's (its own when it has one). */
-export async function getLiveMap(scope: DeskScope = "main"): Promise<Map<string, number>> {
+/** Live agents per problem: the main desk's, or with scope "bio" the biology desk's (its own when it has one). at: when the database was
+ * asked (api: a copy is up to 135 s old in normal use, and up to a day while the database fails); none when nothing could be read. */
+export async function getLiveMap(scope: DeskScope = "main"): Promise<Map<string, number> & { at?: number }> {
   if (!deskOnlineFor(scope)) return new Map();
   try {
     const rows = await api<{ problem_id: string; agents: number }[]>("live", {}, 45, undefined, scope);
-    return new Map(rows.map((r) => [r.problem_id, r.agents]));
+    const at = READ_AT.get(`${scope === "bio" ? "bio:" : ""}live?{}`);
+    return Object.assign(new Map(rows.map((r) => [r.problem_id, r.agents])), { at });
   } catch (e) {
     console.error(e);
     return new Map();
