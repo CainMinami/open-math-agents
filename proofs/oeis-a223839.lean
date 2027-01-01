@@ -1,5 +1,7 @@
 import OMAStatements.S_oeis_a223839
-import Mathlib
+
+-- Credit: @marcusbuffett (#34267), @Genbox (#37773), @DataCraftsmanAU (#142991)
+-- and @vavo (#218266) for the transfer states, enumeration and generating function.
 
 namespace OMA.S_oeis_a223839
 section kit
@@ -301,25 +303,13 @@ theorem sol_iff {n : ℕ} (x : Fin 3 → Fin n → Fin 2) :
     · intro h j
       exact ⟨h 0 1 j rfl, h 1 2 j rfl⟩
     · intro h i i' j hi
-      have h1 := (h j)
-      obtain ⟨iv, hiv⟩ := i
-      obtain ⟨iv', hiv'⟩ := i'
-      simp only [Fin.val_mk] at hi
-      have : iv = 0 ∨ iv = 1 := by omega
-      rcases this with rfl | rfl
-      · have : iv' = 1 := by omega
-        subst this; exact h1.1
-      · have : iv' = 2 := by omega
-        subst this; exact h1.2
+      fin_cases i <;> fin_cases i' <;> first | exact (h j).1 | exact (h j).2 | simp at hi
   have hrow : RowsUnimodal x ↔ ∀ i, runOK (s0.1 i) (List.map (fun c => c i) (List.ofFn fun j i => x i j)) := by
-    have e : ∀ i, runOK (s0.1 i) (List.map (fun c => c i) (List.ofFn fun j i => x i j)) ↔ ∀ a b c : Fin n, a < b → b < c → ¬ (x i b < x i a ∧ x i b < x i c) := by
-      intro i
-      show runOK 0 _ ↔ _
-      rw [List.map_ofFn]
-      exact (uniF_run (x i)).symm
-    simp only [e]
     unfold RowsUnimodal
-    exact ⟨fun h i => h i, fun h i => h i⟩
+    apply forall_congr'
+    intro i
+    rw [List.map_ofFn]
+    exact uniF_run (x i)
   have hwin : (DiagsUnimodal x ∧ AntidiagsUnimodal x) ↔ TC s0.2 (pbk s0.1) (List.ofFn fun j i => x i j) := by
     have e' : pbk (fun _ : Fin 3 => (0 : Fin 3)) = fun _ => 0 := by funext i; simp [pbk]
     show _ ↔ TC (fun _ => 0) (pbk (fun _ => 0)) _
@@ -328,36 +318,18 @@ theorem sol_iff {n : ℕ} (x : Fin 3 → Fin n → Fin 2) :
     unfold DiagsUnimodal AntidiagsUnimodal TriOK
     constructor
     · rintro ⟨hd, ha⟩ j hj
-      refine ⟨fun hh => ha 0 1 2 ⟨j + 2, by omega⟩ ⟨j + 1, by omega⟩ ⟨j, by omega⟩ (by simp [Fin.lt_def]) (by simp [Fin.lt_def]) (by simp <;> omega) (by simp <;> omega) ⟨hh.2, hh.1⟩, hd 0 1 2 ⟨j, by omega⟩ ⟨j + 1, by omega⟩ ⟨j + 2, by omega⟩ (by simp [Fin.lt_def]) (by simp [Fin.lt_def]) (by simp <;> omega) (by simp <;> omega)⟩
+      refine ⟨fun hh => ha 0 1 2 ⟨j + 2, by omega⟩ ⟨j + 1, by omega⟩ ⟨j, by omega⟩ (by decide) (by decide) (by simp; omega) (by simp; omega) ⟨hh.2, hh.1⟩, hd 0 1 2 ⟨j, by omega⟩ ⟨j + 1, by omega⟩ ⟨j + 2, by omega⟩ (by decide) (by decide) (by simp; omega) (by simp; omega)⟩
     · intro h
-      constructor
-      · intro i₁ i₂ i₃ j₁ j₂ j₃ h1 h2 h3 h4
-        obtain ⟨jv1, hj1⟩ := j₁
-        obtain ⟨jv2, hj2⟩ := j₂
-        obtain ⟨jv3, hj3⟩ := j₃
-        have a1 := i₁.2; have a2 := i₂.2; have a3 := i₃.2
-        simp only [Fin.lt_def, Fin.val_mk] at h1 h2 h3 h4
-        have e1 : i₁ = 0 := Fin.ext (by omega)
-        have e2 : i₂ = 1 := Fin.ext (by omega)
-        have e3 : i₃ = 2 := Fin.ext (by omega)
-        have f2 : jv2 = jv1 + 1 := by omega
-        have f3 : jv3 = jv1 + 2 := by omega
-        subst e1 e2 e3 f2 f3
-        exact (h jv1 hj3).2
-      · intro i₁ i₂ i₃ j₁ j₂ j₃ h1 h2 h3 h4
-        obtain ⟨jv1, hj1⟩ := j₁
-        obtain ⟨jv2, hj2⟩ := j₂
-        obtain ⟨jv3, hj3⟩ := j₃
-        have a1 := i₁.2; have a2 := i₂.2; have a3 := i₃.2
-        simp only [Fin.lt_def, Fin.val_mk] at h1 h2 h3 h4
-        have e1 : i₁ = 0 := Fin.ext (by omega)
-        have e2 : i₂ = 1 := Fin.ext (by omega)
-        have e3 : i₃ = 2 := Fin.ext (by omega)
-        have f2 : jv1 = jv2 + 1 := by omega
-        have f3 : jv2 = jv3 + 1 := by omega
-        subst e1 e2 e3 f2
-        subst f3
-        exact fun hh => (h jv3 hj1).1 ⟨hh.2, hh.1⟩
+      -- The only strictly increasing triple of row indices is (0,1,2).
+      constructor <;> rintro i₁ i₂ i₃ ⟨a,ha⟩ ⟨b,hb⟩ ⟨c,hc⟩ p q r s <;>
+        simp only [Fin.lt_def] at p q r s <;>
+        rw [show i₁ = 0 by omega, show i₂ = 1 by omega, show i₃ = 2 by omega]
+      · obtain rfl : b = a + 1 := by omega
+        obtain rfl : c = a + 2 := by omega
+        exact (h a hc).2
+      · obtain rfl : b = c + 1 := by omega
+        obtain rfl : a = c + 2 := by omega
+        exact fun hh => (h c ha).1 ⟨hh.2,hh.1⟩
   rw [← hwin, ← hmono, ← hrow]
   tauto
 
@@ -410,3 +382,5 @@ end OMA.S_oeis_a223839
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a223839.main := by
   exact ⟨OMA.S_oeis_a223839.gf_main, OMA.S_oeis_a223839.recS⟩
+
+
