@@ -223,10 +223,18 @@ const RSC_VARY = "x-rsc-vary";
 // more, up to a day later, in every data centre that has it. Under another key it is not (these pages only).
 const rankKey = (url: URL) => (url.pathname === "/contributors" && /[?&]window=(week|last-week|new|fields|models)(&|$)/.test(url.search) ? "|2" : "");
 
+// These server-only choices can change while the client assets stay the same (lib/livefeed.ts).
+function liveKey(env: unknown): string {
+  const e = env as { LIVE_VIEW?: unknown; LIVE_WEEK_BEFORE?: unknown } | null;
+  if (String(e?.LIVE_VIEW).trim() !== "1") return "|off";
+  return String(e?.LIVE_WEEK_BEFORE).trim() === "1" ? "|before" : "|on";
+}
+const livePageKey = (url: URL, env: unknown) => url.pathname === "/live" ? liveKey(env) : "";
+
 async function rscRoute(req: Request, url: URL, env: unknown, ctx: ExecutionContext, cache: Cache): Promise<Response> {
   const search = rscSearch(url);
   const marked = readsLang(req);
-  const key = new Request(`${ORIGIN}/${marked ? "__rsc_lang" : "__rsc"}/${BUILD}${RSC_ID}${rankKey(url)}${url.pathname}${search}`);
+  const key = new Request(`${ORIGIN}/${marked ? "__rsc_lang" : "__rsc"}/${BUILD}${RSC_ID}${rankKey(url)}${livePageKey(url, env)}${url.pathname}${search}`);
   const hit = await cachedPage(cache, key, url.pathname) ?? await lateCopy(cache, key, url.pathname);
   if (hit) {
     const stale = expired(hit);
@@ -681,17 +689,17 @@ function sharedStore(env: unknown, url: URL, own: boolean): PageKV | null {
   const e = env as { SHARED_PAGES?: string; DESK_KV?: PageKV } | null;
   return e?.SHARED_PAGES === "1" && !own && !url.search && Object.hasOwn(SHARED_MAX_AGE, url.pathname) ? e.DESK_KV ?? null : null;
 }
-const sharedKey = (url: URL) => `page:${BUILD}:${url.pathname}`;
-const seenKey = (url: URL) => new Request(`${ORIGIN}/__html_seen/${BUILD}${url.pathname}`);
+const sharedKey = (url: URL, env: unknown) => `page:${BUILD}${livePageKey(url, env)}:${url.pathname}`;
+const seenKey = (url: URL, env: unknown) => new Request(`${ORIGIN}/__html_seen/${BUILD}${livePageKey(url, env)}${url.pathname}`);
 
 async function sharedCopy(env: unknown, url: URL, own: boolean, cache: Cache): Promise<Response | undefined> {
   const kv = sharedStore(env, url, own);
   if (!kv) return undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const got = await Promise.race([kv.getWithMetadata(sharedKey(url), "stream"), new Promise<null>((r) => { timer = setTimeout(() => r(null), SHARED_WAIT_MS); })]);
+    const got = await Promise.race([kv.getWithMetadata(sharedKey(url, env), "stream"), new Promise<null>((r) => { timer = setTimeout(() => r(null), SHARED_WAIT_MS); })]);
     if (!got?.value) return undefined;
-    const at = Number(got.metadata?.at ?? 0), seen = await cache.match(seenKey(url));
+    const at = Number(got.metadata?.at ?? 0), seen = await cache.match(seenKey(url, env));
     if (Date.now() - at > SHARED_MAX_AGE[url.pathname] * 1000 || (seen && Number(await seen.text()) > at)) {
       await got.value.cancel();
       return undefined;
@@ -707,9 +715,9 @@ async function sharedCopy(env: unknown, url: URL, own: boolean, cache: Cache): P
 
 /** Keeps a page just stored here as the network's last copy too, unless a recent one is there. Behind the answer. */
 function share(env: unknown, url: URL, res: Response, own: boolean, cache: Cache, ctx: ExecutionContext) {
-  const kv = sharedStore(env, url, own), key = sharedKey(url), now = Date.now();
+  const kv = sharedStore(env, url, own), key = sharedKey(url, env), now = Date.now();
   if (!kv || !(res.headers.get("content-type") ?? "").startsWith("text/html")) return;
-  ctx.waitUntil(cache.put(seenKey(url), new Response(String(now), { headers: { "cache-control": `public, max-age=${SHARED_MAX_AGE[url.pathname]}` } })).catch(() => undefined));
+  ctx.waitUntil(cache.put(seenKey(url, env), new Response(String(now), { headers: { "cache-control": `public, max-age=${SHARED_MAX_AGE[url.pathname]}` } })).catch(() => undefined));
   if (now - (sharedAt.get(key) ?? 0) < SHARED_EVERY * 1000) return;
   sharedAt.set(key, now);
   const page = res.clone();
@@ -879,7 +887,7 @@ async function apiProblem(req: Request, url: URL, env: unknown, ctx: ExecutionCo
 // the next. The query is ignored. Only a 200 is kept: 404 while LIVE_VIEW is off, and never a failure.
 const LIVE_TTL = 45, LIVE_STALE = 120;
 async function apiLive(env: unknown, ctx: ExecutionContext, cache: Cache): Promise<Response> {
-  const key = new Request(`${ORIGIN}/__api_live/${BUILD}`);
+  const key = new Request(`${ORIGIN}/__api_live/${BUILD}${liveKey(env)}`);
   const make = async () => {
     const res = await inner.fetch(new Request(`${ORIGIN}/api/live`), env, ctx);
     if (res.status !== 200 || !(res.headers.get("content-type") ?? "").startsWith("application/json") || res.headers.has("set-cookie")) return res;
@@ -939,7 +947,7 @@ async function route(req: Request, env: unknown, ctx: ExecutionContext): Promise
       req = new Request(plain.toString(), req);
     }
     const bot = CRAWLER.test(req.headers.get("user-agent") ?? "");
-    const key = new Request(`${ORIGIN}/${bot ? "__html_bot" : marked ? "__html_lang" : "__html"}/${BUILD}${rankKey(url)}${url.pathname}${url.search}`);
+    const key = new Request(`${ORIGIN}/${bot ? "__html_bot" : marked ? "__html_lang" : "__html"}/${BUILD}${rankKey(url)}${livePageKey(url, env)}${url.pathname}${url.search}`);
     const hit = await cachedPage(cache, key, url.pathname) ?? await sharedCopy(env, url, bot || marked, cache) ?? await lateCopy(cache, key, url.pathname);
     if (hit) {
       const stale = expired(hit);
