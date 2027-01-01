@@ -24,8 +24,9 @@ private theorem blocks (n : ℕ) :
     refine ⟨b, c, ?_, ?_⟩
     · rw [eqn]
       exact join (join a a) b
-    · change rewrite (word (n+3)) = rewrite (word n) ++ rewrite (word n) ++ rewrite (word (n+1))
-      rw [eqn, List.append_assoc, a, a, List.append_assoc]
+    · have h := congrArg rewrite eqn
+      rw [join a a, a] at h
+      exact h
 
 theorem lengths : ∀ n, (word n).length = reference n
   | 0 | 1 | 2 => by simp [word, rewrite, reference]
