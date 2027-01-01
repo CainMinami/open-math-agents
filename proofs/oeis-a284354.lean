@@ -2,26 +2,26 @@ import OMAStatements.S_oeis_a284354
 
 namespace OMA.S_oeis_a284354
 
-open PowerSeries
+open PowerSeries Finset Nat
 
-private def tick (f : ℤ → ℤ → Bool) (x y : ℤ) :=
-  Nat.testBit 899 ((f x y).toNat + 2 * ((f (x - 1) y).toNat + (f (x + 1) y).toNat +
+def tick (f : ℤ → ℤ → Bool) (x y : ℤ) :=
+  testBit 899 ((f x y).toNat + 2 * ((f (x - 1) y).toNat + (f (x + 1) y).toNat +
     (f x (y - 1)).toNat + (f x (y + 1)).toNat))
 
 /-- At odd times only the four orthogonal neighbors are off. -/
-private def oddState (x y : ℤ) := decide
+def oddState (x y : ℤ) := decide
   (¬ ((x = 0 ∧ (y = 1 ∨ y = -1)) ∨ (y = 0 ∧ (x = 1 ∨ x = -1))))
 
 /-- At positive even times only the four diagonal neighbors are off. -/
-private def evenState (x y : ℤ) := decide
+def evenState (x y : ℤ) := decide
   (¬ ((x = 1 ∨ x = -1) ∧ (y = 1 ∨ y = -1)))
 
-private theorem cycle : tick (state 0) = oddState ∧
+lemma cycle : tick (state 0) = oddState ∧
     tick oddState = evenState ∧ tick evenState = oddState := by
   refine ⟨?_, ?_, ?_⟩ <;> funext x y
   all_goals
     simp only [tick, state, oddState, evenState, Bool.toNat, Bool.cond_eq_ite, decide_eq_true_eq]
-    split_ifs <;> (first | apply true_eq_decide_iff.mpr | apply false_eq_decide_iff.mpr) <;> omega
+    split_ifs <;> (first | apply true_eq_decide_iff.mpr | apply false_eq_decide_iff.mpr) <;> lia
 
 lemma pattern (m : ℕ) :
     state (2 * m + 1) = oddState ∧ state (2 * m + 2) = evenState := by
@@ -33,63 +33,65 @@ lemma pattern (m : ℕ) :
     have h := (step ih.2).trans cycle.2.2
     exact ⟨h, (step h).trans cycle.2.1⟩
 
-lemma geom (n : ℕ) :
-    (∑ j ∈ Finset.range n, 2 ^ (n - 1 - j)) + 1 = 2 ^ n := by
-  rw [Finset.sum_range_reflect (fun j => 2 ^ j), Nat.geomSum_eq (by decide)]
-  simp [Nat.sub_add_cancel (Nat.one_le_two_pow (n := n))]
+variable (n : ℕ)
 
-private theorem even (n : ℕ) (h : n % 2 = 0) : 4 * (a n : ℤ) = 2 ^ (n + 3) - 4 := by
+lemma geom :
+    (∑ j ∈ range n, 2 ^ (n - 1 - j)) + 1 = 2 ^ n := by
+  rw [sum_range_reflect (λ j ↦ 2 ^ j), geomSum_eq (by decide)]
+  simp [Nat.sub_add_cancel (Nat.one_le_pow n 2 (by decide))]
+
+lemma even (h : n % 2 = 0) : 4 * (a n : ℤ) = 2 ^ (n + 3) - 4 := by
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · decide
-  obtain ⟨m, rfl⟩ : ∃ m, n = 2 * m + 2 := ⟨n / 2 - 1, by omega⟩
+  obtain ⟨m, rfl⟩ : ∃ m, n = 2 * m + 2 := ⟨n / 2 - 1, by lia⟩
   let n := 2 * m + 2
   have H : a n + 1 = 2 ^ (n + 1) := by
     simpa [n, a, (pattern m).2, evenState] using geom (n + 1)
   zify at H
-  change 4 * (a n : ℤ) = 2 ^ (n + 1 + 2) - 4
+  change _ = (2 : ℤ) ^ (n + 1 + 2) - 4
   rw [pow_add]
-  linear_combination 4 * H
+  linarith
 
-private theorem odd (n : ℕ) (h : n % 2 = 1) : 4 * (a n : ℤ) = 3 * 2 ^ (n + 1) - 4 := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = 2 * m + 1 := ⟨n / 2, by omega⟩
+lemma odd (h : n % 2 = 1) : 4 * (a n : ℤ) = 3 * 2 ^ (n + 1) - 4 := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = 2 * m + 1 := ⟨n / 2, by lia⟩
   let k := 2 * m
   have H : a (k + 1) + 1 = 3 * 2 ^ k := by
     unfold a
-    rw [Finset.sum_range_succ', Finset.sum_range_succ']
-    have on (x : ℕ) : ((x : ℤ) + 1 ≠ 0 ∧ (x : ℤ) + 1 + 1 ≠ -1) := by omega
+    rw [sum_range_succ', sum_range_succ']
+    have on (x : ℕ) : ((x : ℤ) + 1 ≠ 0 ∧ (x : ℤ) + 1 + 1 ≠ -1) := by lia
     simp [k, (pattern m).1, oddState, Nat.add_sub_add_right, pow_succ, on]
     have := geom k
-    simp [k, Nat.sub_sub, Nat.add_comm 1] at this
-    omega
+    simp [k] at this
+    lia
   zify at H
-  change 4 * (a (k + 1) : ℤ) = 3 * 2 ^ (k + 2) - 4
+  change _ = (3 : ℤ) * 2 ^ (k + 2) - 4
   rw [pow_add]
-  linear_combination 4 * H
+  linarith
 
-private theorem recurrence (n : ℕ) (hn : 2 < n) :
+lemma recurrence (hn : 2 < n) :
     (a n : ℤ) = a (n - 1) + 4 * a (n - 2) - 4 * a (n - 3) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 3 := ⟨n - 3, by omega⟩
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 3 := ⟨n - 3, by lia⟩
   change (a (k + 3) : ℤ) = a (k + 2) + 4 * a (k + 1) - 4 * a k
   have step (n : ℕ) : (a (n+2) : ℤ) = 4 * a n + 3 := by
-    rcases Nat.mod_two_eq_zero_or_one n with h | h
+    rcases mod_two_eq_zero_or_one n with h | h
     · have h₀ := even n h
-      have h₂ := even (n+2) (by omega)
+      have h₂ := even (n+2) (by lia)
       simp only [pow_add] at *
       linarith
     · have h₀ := odd n h
-      have h₂ := odd (n+2) (by omega)
+      have h₂ := odd (n+2) (by lia)
       simp only [pow_add] at *
       linarith
   linarith [step k, step (k+1)]
 
-private theorem gf : mk (fun n => (a n : ℤ)) * ((1 - X) * (1 - 2 * X) * (1 + 2 * X)) =
+lemma gf : mk (λ n ↦ (a n : ℤ)) * ((1 - X) * (1 - 2 * X) * (1 + 2 * X)) =
     (1 + X + X ^ 2 : PowerSeries ℤ) := by
   ring_nf
   ext (_|_|_|m) <;>
     simp [-eq_intCast,← map_ofNat C,coeff_mul_X_pow',coeff_mul_C,coeff_X] <;> try decide
-  have h := recurrence (m+3) (by omega)
-  simp [Nat.add_assoc] at h ⊢
-  omega
+  have h := recurrence (m+3) (by lia)
+  simp [add_assoc] at h ⊢
+  lia
 
 end OMA.S_oeis_a284354
 
