@@ -1,158 +1,94 @@
 import OMAStatements.S_mo_482481_c2
-
-/- The block determinant proof below is adapted from the original
-   open-math-agents proofs/mo-482481.lean. -/
+import Mathlib
 
 open Polynomial Matrix
 
-theorem OMA.key482 {K : Type} [Field K] {n : Type} [Fintype n] [DecidableEq n]
-    (B : Matrix n n K) {m : ℕ} (ev : Fin m → K) (hB : B.charpoly = ∏ i, (X - C (ev i))) (t : K[X]) :
-    (scalar n t + (Bᵀ.map C)).det = ∏ j, (t + C (ev j)) := by
-  have h := Matrix.eval_charpoly (Bᵀ.map (C : K →+* K[X])) (-t)
-  rw [Matrix.charpoly_map, charpoly_transpose, hB] at h
-  have h2 : scalar n (-t) - Bᵀ.map (C : K →+* K[X]) = -(scalar n t + Bᵀ.map (C : K →+* K[X])) := by
-    rw [map_neg]; abel
-  rw [h2, det_neg] at h
-  simp only [Polynomial.map_prod, eval_prod, Polynomial.map_sub, map_X, map_C, eval_sub, eval_X,
-    eval_C] at h
-  have h3 : ∏ j, (-t - C (ev j)) = (-1) ^ Fintype.card (Fin m) * ∏ j, (t + C (ev j)) := by
-    rw [← Finset.card_univ, ← Finset.prod_neg]
-    apply Finset.prod_congr rfl; intros; ring
-  have hc : Fintype.card n = Fintype.card (Fin m) := by
-    rw [← Matrix.charpoly_natDegree_eq_dim B, hB,
-      natDegree_prod_of_monic _ _ (fun i _ => monic_X_sub_C (ev i))]
-    simp
-  rw [h3, hc] at h
-  have h4 : ((-1 : K[X]) ^ Fintype.card (Fin m)) ≠ 0 := pow_ne_zero _ (by simp)
-  exact (mul_left_cancel₀ h4 h).symm
+namespace OMA_Helpers
 
-theorem OMA.repr482 {F : Type} [Field F] {n : Type} [Fintype n] [DecidableEq n]
-    (M : Matrix n n F) (i j : n) : (Matrix.stdBasis F n n).repr M (i, j) = M i j := by
-  simp [Matrix.stdBasis]
+/-- Determinant of a product of linear factors evaluated at a matrix. -/
+lemma det_aeval_roots {R : Type} [CommRing R] {n : ℕ} (B : Matrix (Fin n) (Fin n) R)
+    (s : Multiset R) :
+    (aeval B (s.map fun a => X - C a).prod).det
+      = (-1) ^ (n * s.card) * (s.map fun a => B.charpoly.eval a).prod := by
+  induction s using Multiset.induction_on with
+  | empty => simp
+  | cons a s ih =>
+    have h : (aeval B (X - C a)).det = (-1) ^ n * B.charpoly.eval a := by
+      rw [Matrix.eval_charpoly, map_sub, aeval_X, aeval_C, ← neg_sub, Matrix.det_neg,
+        Fintype.card_fin]
+      rfl
+    rw [Multiset.map_cons, Multiset.prod_cons, map_mul, Matrix.det_mul, ih, h,
+      Multiset.map_cons, Multiset.prod_cons, Multiset.card_cons]
+    ring
 
-theorem OMA.entry482 {F : Type} [Field F] {n : Type} [Fintype n] [DecidableEq n]
-    (A : Matrix n n F) (i j k l : n) :
-    LinearMap.toMatrix (Matrix.stdBasis F n n) (Matrix.stdBasis F n n)
-      (LinearMap.mulLeft F A - LinearMap.mulRight F A) (i, j) (k, l)
-      = (if j = l then A i k else 0) - (if i = k then A l j else 0) := by
-  rw [LinearMap.toMatrix_apply, OMA.repr482, Matrix.stdBasis_eq_single]
-  simp only [LinearMap.sub_apply, LinearMap.mulLeft_apply, LinearMap.mulRight_apply, Matrix.sub_apply]
-  congr 1
-  · by_cases h : j = l
-    · subst h; simp
-    · rw [if_neg h]; exact mul_single_apply_of_ne (c := 1) k l i j h A
-  · by_cases h : i = k
-    · subst h; simp
-    · rw [if_neg h]; exact single_mul_apply_of_ne (c := 1) k l i j h A
-
-theorem OMA.split482 : ∀ (F K : Type) [Field F] [Field K] [Algebra F K] (n m : ℕ)
-    (A : Matrix (Fin n) (Fin n) F) (ev : Fin m → K),
-    A.charpoly.map (algebraMap F K) = ∏ i, (X - C (ev i)) →
-    (LinearMap.mulLeft F A - LinearMap.mulRight F A).charpoly.map (algebraMap F K)
-      = ∏ i, ∏ j, (X - C (ev i - ev j)) := by
-  intro F K _ _ _ n m A ev h
-  classical
-  set B := A.map (algebraMap F K) with hBdef
-  have hB : B.charpoly = ∏ i, (X - C (ev i)) := by rw [hBdef, Matrix.charpoly_map]; exact h
-  rw [← LinearMap.charpoly_toMatrix _ (Matrix.stdBasis F (Fin n) (Fin n)), ← Matrix.charpoly_map]
-  let f : K[X][X] →+* Matrix (Fin n) (Fin n) K[X] :=
-    eval₂RingHom' (scalar (Fin n)) (scalar (Fin n) X + Bᵀ.map C)
-      (fun a => Matrix.scalar_commute a (fun _ => Commute.all _ _) _)
-  have hfX : f X = scalar (Fin n) X + Bᵀ.map C := eval₂_X _ _
-  have hfC : ∀ r, f (C r) = scalar (Fin n) r := fun r => eval₂_C _ _
-  have hcm : charmatrix ((LinearMap.toMatrix (Matrix.stdBasis F (Fin n) (Fin n))
-      (Matrix.stdBasis F (Fin n) (Fin n)) (LinearMap.mulLeft F A - LinearMap.mulRight F A)).map
-        (algebraMap F K)) = Matrix.comp _ _ _ _ _ ((charmatrix (B.map C)).map f) := by
-    refine Matrix.ext ?_
-    rintro ⟨i, j⟩ ⟨k, l⟩
-    rw [charmatrix_apply, Matrix.map_apply, OMA.entry482, Matrix.comp_apply, Matrix.map_apply,
-      charmatrix_apply]
-    simp only [map_sub, Matrix.map_apply, hfC]
-    by_cases hik : i = k
-    · subst hik
-      by_cases hjl : j = l
-      · subst hjl
-        simp [hfX, hBdef]
-        ring
-      · have : (i, j) ≠ (i, l) := by simp [hjl]
-        simp [hfX, hBdef, hjl, this]
-    · have : (i, j) ≠ (k, l) := by simp [hik]
-      by_cases hjl : j = l
-      · simp [hik, hBdef, hjl]
-      · simp [hik, this, hBdef, hjl]
-  unfold Matrix.charpoly
-  rw [hcm, ← Matrix.det_det]
-  change (f (B.map C).charpoly).det = _
-  rw [Matrix.charpoly_map, hB]
-  simp only [Polynomial.map_prod, Polynomial.map_sub, map_X, map_C]
-  have hdet : ∀ s : Finset (Fin m), (f (∏ x ∈ s, (X - C (C (ev x))))).det
-      = ∏ x ∈ s, ∏ j, (X - C (ev x - ev j)) := by
-    intro s
-    induction s using Finset.induction_on with
-    | empty => simp
-    | insert a s ha ih =>
-      rw [Finset.prod_insert ha, Finset.prod_insert ha, map_mul, det_mul, ih]
-      congr 1
-      rw [map_sub, hfX, hfC]
-      have hk := OMA.key482 B ev hB (X - C (ev a))
-      rw [show scalar (Fin n) X + Bᵀ.map C - scalar (Fin n) (C (ev a))
-        = scalar (Fin n) (X - C (ev a)) + Bᵀ.map C by rw [map_sub]; abel, hk]
-      apply Finset.prod_congr rfl
-      intros
-      rw [C_sub]; ring
-  exact hdet Finset.univ
-
-private theorem resultantSplit {K : Type} [Field K] {m n : ℕ}
-    (p : K[X]) (ev : Fin m → K) (hp : p = ∏ i, (X - C (ev i)))
-    (hd : p.natDegree = n) :
-    (p.map C).resultant ((p.map C).comp (X + C X)) n n =
-      ∏ i, ∏ j, (X - C (ev i - ev j)) := by
-  let g : K[X][X] := (p.map C).comp (X + C X)
-  have deg : (p.map C).natDegree = n := by
-    rw [natDegree_map_eq_of_injective C_injective, hd]
-  have hg : g.natDegree ≤ n := by
-    simp only [g, natDegree_comp, natDegree_X_add_C, deg, mul_one, le_refl]
-  have fac : p.map C = ∏ i, (X - C (C (ev i))) := by
-    rw [hp]
-    simp only [Polynomial.map_prod, Polynomial.map_sub, map_X, map_C]
-  have hr := resultant_prod_left Finset.univ (fun i => X - C (C (ev i))) g n
-    (by simp) hg
-  rw [← fac, deg] at hr
-  change (p.map C).resultant g n n = _
-  rw [hr, Finset.prod_comm (f := fun i j => X - C (ev i - ev j))]
-  refine Finset.prod_congr rfl fun j _ => ?_
-  rw [natDegree_X_sub_C, resultant_X_sub_C_left _ _ _ hg]
-  unfold g
-  rw [eval_comp, fac, eval_prod]
-  refine Finset.prod_congr rfl fun i _ => ?_
-  simp only [eval_sub, eval_add, eval_X, eval_C, C_sub]
+/-- Over an algebraically closed field, `det q(B) = Res(charpoly B, q)`. -/
+lemma det_aeval_closed {K : Type} [Field K] [IsAlgClosed K] {n : ℕ}
+    (B : Matrix (Fin n) (Fin n) K) (q : K[X]) :
+    (aeval B q).det = B.charpoly.resultant q n q.natDegree := by
+  have hq : q.Splits := IsAlgClosed.splits q
+  rw [resultant_comm, resultant_eq_prod_eval q B.charpoly n (by simp) hq]
+  conv_lhs => rw [hq.eq_prod_roots]
+  rw [map_mul, Matrix.det_mul, det_aeval_roots, ← hq.natDegree_eq_card_roots, aeval_C,
+    Matrix.algebraMap_eq_diagonal, Matrix.det_diagonal]
+  have hc : (∏ i, algebraMap K (Fin n → K) q.leadingCoeff i) = q.leadingCoeff ^ n := by simp
+  rw [hc]
   ring
+
+/-- Over any domain, `det q(B) = Res(charpoly B, q)`. -/
+lemma det_aeval_domain {R : Type} [CommRing R] [IsDomain R] {n : ℕ}
+    (B : Matrix (Fin n) (Fin n) R) (q : R[X]) :
+    (aeval B q).det = B.charpoly.resultant q n q.natDegree := by
+  let K := AlgebraicClosure (FractionRing R)
+  have hinj : Function.Injective (algebraMap R K) := by
+    rw [IsScalarTower.algebraMap_eq R (FractionRing R) K]
+    exact (algebraMap (FractionRing R) K).injective.comp (IsFractionRing.injective R _)
+  apply hinj
+  have h := det_aeval_closed (B.map (algebraMap R K)) (q.map (algebraMap R K))
+  rw [natDegree_map_eq_of_injective hinj, Matrix.charpoly_map, resultant_map_map] at h
+  rw [← h, RingHom.map_det]
+  congr 1
+  rw [aeval_map_algebraMap]
+  exact (aeval_algHom_apply (Algebra.ofId R K).mapMatrix B q).symm
+
+/-- Matrix entries of the commutator operator in the standard basis. -/
+lemma ad_entry {F : Type} [Field F] {n : ℕ} (A : Matrix (Fin n) (Fin n) F) (i j k l : Fin n) :
+    LinearMap.toMatrix (Matrix.stdBasis F (Fin n) (Fin n)) (Matrix.stdBasis F (Fin n) (Fin n))
+      (LinearMap.mulLeft F A - LinearMap.mulRight F A) (i, j) (k, l)
+      = A i k * (1 : Matrix (Fin n) (Fin n) F) j l
+        - (1 : Matrix (Fin n) (Fin n) F) i k * A l j := by
+  rw [LinearMap.toMatrix_apply, Matrix.stdBasis_eq_single]
+  simp [Matrix.stdBasis, Matrix.mul_apply, Matrix.single_apply, Matrix.one_apply, ite_and,
+    eq_comm]
+
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_482481_c2.main := by
   intro F _ n A
-  classical
-  let K := AlgebraicClosure F
-  let φ := algebraMap F K
-  let p := A.charpoly.map φ
-  have hd : p.natDegree = n := by
-    unfold p; rw [natDegree_map_eq_of_injective φ.injective,
-      Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin]
-  let ev : Fin p.roots.toList.length → K := fun i => p.roots.toList[i.val]
-  have hp : p = ∏ i, (X - C (ev i)) := by
-    exact ((IsAlgClosed.splits p).eq_prod_roots_of_monic (A.charpoly_monic.map φ)).trans
-      ((Multiset.prod_map_toList p.roots (fun a => X - C a)).symm.trans
-        (Fin.prod_univ_fun_getElem _ (fun a => X - C a)).symm)
-  let ψ := Polynomial.mapRingHom φ
-  have hmap : (A.charpoly.map C).map ψ = p.map C := by
-    unfold p
-    rw [Polynomial.map_map, Polynomial.map_map]
-    have he : ψ.comp C = C.comp φ := by
-      apply RingHom.ext
-      intro a
-      exact Polynomial.map_C φ
-    rw [he]
-  apply Polynomial.map_injective φ φ.injective
-  rw [OMA.split482 F K n _ A ev hp]
-  change _ = ψ ((A.charpoly.map C).resultant ((A.charpoly.map C).comp (X + C X)) n n)
-  rw [← resultant_map_map, Polynomial.map_comp, hmap, Polynomial.map_add, map_X, map_C,
-    show ψ X = X from Polynomial.map_X φ, resultantSplit p ev hp hd]
+  dsimp only
+  set p : F[X][X] := A.charpoly.map C with hp
+  have hpB : (Aᵀ.map (C : F →+* F[X])).charpoly = p := by
+    rw [Matrix.charpoly_map, Matrix.charpoly_transpose]
+  have hdeg : (p.comp (X + C X)).natDegree = n := by
+    rw [natDegree_comp, natDegree_X_add_C, mul_one, hp,
+      natDegree_map_eq_of_injective C_injective]
+    simp
+  have key := OMA_Helpers.det_aeval_domain (Aᵀ.map (C : F →+* F[X])) (p.comp (X + C X))
+  rw [hdeg, hpB] at key
+  rw [← key, ← LinearMap.charpoly_toMatrix _ (Matrix.stdBasis F (Fin n) (Fin n))]
+  let N : Matrix (Fin n) (Fin n) F[X][X] :=
+    Matrix.scalar (Fin n) (X + C X) - (A.map (C : F →+* F[X])).map (C : F[X] →+* F[X][X])
+  have hN : p.comp (X + C X) = N.det := by
+    have h := Matrix.eval_charpoly ((A.map (C : F →+* F[X])).map (C : F[X] →+* F[X][X])) (X + C X)
+    rw [Matrix.charpoly_map, Matrix.charpoly_map, eval_map] at h
+    exact h
+  rw [hN]
+  have hd := Matrix.det_det (M := N)
+    (f := (aeval (R := F[X]) (Aᵀ.map (C : F →+* F[X]))).toRingHom)
+  refine Eq.trans ?_ hd.symm
+  unfold Matrix.charpoly
+  congr 1
+  ext1 ⟨i, j⟩ ⟨k, l⟩
+  rw [Matrix.charmatrix_apply, OMA_Helpers.ad_entry]
+  by_cases hik : i = k <;> by_cases hjl : j = l <;>
+    simp [N, hik, hjl, Matrix.one_apply, Matrix.algebraMap_matrix_apply]
+  all_goals ring

@@ -1,245 +1,251 @@
 import OMAStatements.S_oeis_a275482_c2
 
+/-!
+# OEIS A275482 is a permutation of the positive integers
+Proof by @mjkang-estrella with Claude Opus 5.5.
+
+Write `lead y` for the leading decimal digit of `y ≥ 1`, and `allowed x y` for
+`x % 10 + lead y ∣ x * 10 ^ (digits of y) + y`. `term 0 = 1` and `term (n+1)` is the least `y ≥ 1`
+not among `term 0, …, term n` with `allowed (term n) y`.
+
+0. (`exists_big`) For any `x` and `N`, put `F = 1` if `10 ∣ x`, else `F = 10 - x % 10`; then
+   `y = F * 10 ^ (N+1)` is a multiple of `10` in `(N, 10 ^ (N+2))` with leading digit `F`, and
+   `x % 10 + F` is `1` or `10`, which divides the concatenation. Taking `N` above all earlier terms
+   shows the least element in the definition exists (`term_succ_spec`): `term (n+1)` is new (so
+   `term` is injective) and allowed, and it is at most every new allowed `y ≥ 1`
+   (`term_succ_le`).
+1. (`finite_witness`) If `y ≤ C` is never a term, then `allowed (term n) y` forces
+   `term (n+1) ≤ C`; by injectivity this happens for finitely many `n` only.
+2. (`inf_zero`) Infinitely many terms are `≡ 0 mod 10`: otherwise they are all `≤ N`, and the
+   witness of step 0 after every term is a non-term `< 10 ^ (N+2)`, so by step 1 only finitely
+   many `n` exist, which is absurd.
+3. (`inf_mod`) Every class `c mod 110` holds infinitely many terms: otherwise pick `y ≡ c` in
+   `[10 ^ e, 10 ^ e + 110)` above all of them; `lead y = 1`, so `y` is allowed after every term
+   `≡ 0 mod 10` (the divisor is `1`), against steps 1 and 2.
+4. (`every_pos`) Let `k ≥ 1` with `F = lead k`, and suppose `k` is never a term. If `F = 1`,
+   `k` is allowed after every term `≡ 0 mod 10`, against steps 1 and 2. If `F ≥ 2`, choose
+   `c < 110` with `c ≡ 11 - F mod 10` and `11 ∣ c * 10 ^ (digits of k) + k` (possible since
+   `10 ^ d ≡ ±1 mod 11`); after every term `x ≡ c mod 110` the divisor is `11` and it divides
+   `x * 10 ^ d + k`, against steps 1 and 3.
+
+Prior work: the conjecture and data are by Eric Angelini and Jean-Marc Falcoz (OEIS A275482,
+https://oeis.org/A275482); the positive-integer reading is from the community review of PR 35126.
+No public proof was found; the argument above is ours.
+-/
+
+namespace OMA_oeis_a275482_c2_aux
 open OMA.S_oeis_a275482_c2
 
-private theorem leading (n y : ℕ) (lo : 10^n ≤ y) (hi : y < 2 * 10^n) :
-    (Nat.digits 10 y).getLastD 0 = 1 ∧ (Nat.digits 10 y).length = n+1 := by
-  induction n generalizing y with
-  | zero =>
-    have : y = 1 := by norm_num at lo hi; omega
-    subst y
-    decide
-  | succ n ih =>
-    rw [pow_succ] at lo hi
-    obtain ⟨hd, hl⟩ := ih (y / 10) (by omega) (by omega)
-    rw [Nat.digits_def' (by decide : 2 ≤ 10) (by have := pow_pos (by decide : 0 < (10:ℕ)) n; omega)]
-    cases h : Nat.digits 10 (y / 10) with
-    | nil => simp [h] at hd
-    | cons a l => simp_all [List.getLastD]
+theorem term_zero : term 0 = 1 := rfl
 
-private theorem pow_bound (k : ℕ) : k ≤ 10^k := by
-  induction k with
-  | zero => decide
-  | succ k ih =>
-    rw [pow_succ]
-    have := pow_pos (by decide : 0 < (10:ℕ)) k
-    omega
+theorem term_succ (n : ℕ) : term (n + 1) = next (history n) := rfl
 
-private theorem candidate (x k : ℕ) :
-    ∃ y, 10^(k+2) ≤ y ∧ y < 2 * 10^(k+2) ∧ y % 10 = 0 ∧ allowed x y := by
-  let d := x % 10 + 1
-  let a := x * 10^(k+2) + 10^(k+1)
-  let t := (d - a % d) % d
-  let y := 10^(k+2) + 10*t
-  have dp : 0 < d := by dsimp [d]; omega
-  have dt : t < d := Nat.mod_lt _ dp
-  have db : d ≤ 10 := by dsimp [d]; omega
-  have hb : 100 ≤ (10:ℕ)^(k+2) := by
-    rw [pow_add]
-    have := pow_pos (by decide : 0 < (10:ℕ)) k
-    omega
-  have hy : 10^(k+2) ≤ y := Nat.le_add_right _ _
-  have hy' : y < 2 * 10^(k+2) := by dsimp [y]; omega
-  obtain ⟨hd, hl⟩ := leading (k+2) y hy hy'
-  refine ⟨y, hy, hy', ?_, ?_⟩
-  · simp [y, pow_succ, Nat.add_mod]
-  · change x % 10 + (Nat.digits 10 y).getLastD 0 ∣ x * 10^(Nat.digits 10 y).length + y
-    rw [hd, hl]
-    change d ∣ x * 10^(k+2+1) + y
-    have hh : d ∣ a + (d - a % d) := by
-      refine ⟨a / d + 1, ?_⟩
-      rw [Nat.mul_add, Nat.mul_one]
-      have := Nat.mod_add_div a d
-      have := Nat.mod_lt a dp
-      omega
-    have ht : d ∣ a + t := by
-      rw [Nat.dvd_iff_mod_eq_zero] at hh ⊢
-      simpa only [t, Nat.add_mod_mod] using hh
-    have hEq : x * 10^(k+2+1) + y = 10*(a+t) := by
-      dsimp [a, y]
-      simp only [pow_succ]
-      ring
-    rw [hEq]
-    exact dvd_mul_of_dvd_right ht _
-
-private theorem predecessor (m B : ℕ) (hd : 2 ≤ (Nat.digits 10 m).getLastD 0)
-    (hd' : (Nat.digits 10 m).getLastD 0 < 10) :
-    ∃ x, B ≤ x ∧ 0 < x ∧ (Nat.digits 10 x).getLastD 0 = 1 ∧ allowed x m := by
-  let r := 11 - (Nat.digits 10 m).getLastD 0
-  let b : ℕ := 10^(B+3)
-  let p : ℕ := 10^(Nat.digits 10 m).length
-  let t : ZMod 11 := (b : ZMod 11) + (r : ZMod 11) + (m : ZMod 11) * (p : ZMod 11)
-  let x := b + r + 10*t.val
-  have hr : r < 10 := by dsimp [r]; omega
-  have hb : 1000 ≤ b := by
-    dsimp [b]
-    rw [pow_add]
-    have := pow_pos (by decide : 0 < (10:ℕ)) B
-    omega
-  have hx : b ≤ x := by dsimp [x]; omega
-  have hx' : x < 2*b := by have := t.val_lt; dsimp [x]; omega
-  have hB := pow_bound (B+3)
-  change B + 3 ≤ b at hB
-  refine ⟨x, by omega, by omega, (leading (B+3) x hx hx').1, ?_⟩
-  have hl : x % 10 = r := by
-    dsimp [x, b]
-    simp [pow_succ, Nat.add_mod, Nat.mod_eq_of_lt hr]
-  change x % 10 + (Nat.digits 10 m).getLastD 0 ∣ x*p + m
-  rw [hl, show r + (Nat.digits 10 m).getLastD 0 = 11 by dsimp [r]; omega]
-  apply (ZMod.natCast_eq_zero_iff _ _).mp
-  have h10 : (10 : ZMod 11) = -1 := by decide
-  have hp : (p : ZMod 11)^2 = 1 := by
-    simp only [p, Nat.cast_pow, Nat.cast_ofNat]
-    rw [← pow_mul, Nat.mul_comm, pow_mul]
-    simp [h10]
-  simp only [x, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, ZMod.natCast_zmod_val]
-  rw [h10]
-  dsimp [t]
-  linear_combination -(m : ZMod 11) * hp
-
-private theorem hist_mem (i n : ℕ) (h : i ≤ n) : term i ∈ history n := by
+theorem mem_history {n x : ℕ} : x ∈ history n ↔ ∃ j ≤ n, term j = x := by
   induction n with
   | zero =>
-    have : i = 0 := by omega
-    subst i
-    simp [term, history]
+    rw [show history 0 = [1] from rfl, List.mem_singleton]
+    constructor
+    · rintro rfl; exact ⟨0, le_rfl, rfl⟩
+    · rintro ⟨j, hj, rfl⟩
+      obtain rfl : j = 0 := by omega
+      rfl
   | succ n ih =>
-    by_cases he : i = n+1
-    · subst i
-      simp [term, history]
-    · exact List.mem_cons_of_mem _ (ih (by omega))
+    rw [show history (n + 1) = next (history n) :: history n from rfl, List.mem_cons, ih]
+    constructor
+    · rintro (h | ⟨j, hj, rfl⟩)
+      · exact ⟨n + 1, le_rfl, by rw [term_succ, h]⟩
+      · exact ⟨j, by omega, rfl⟩
+    · rintro ⟨j, hj, rfl⟩
+      rcases Nat.lt_or_ge j (n + 1) with h | h
+      · exact Or.inr ⟨j, by omega, rfl⟩
+      · obtain rfl : j = n + 1 := by omega
+        exact Or.inl (term_succ n)
 
-private theorem available (used : List ℕ) :
-    Set.Nonempty {k : ℕ | k + 1 ∉ used ∧ allowed (used.headD 1) (k+1)} := by
-  let B := used.sum + 1
-  obtain ⟨y, hy, _, _, ha⟩ := candidate (used.headD 1) B
-  have hB := pow_bound (B+2)
-  have hys : used.sum < y := by
-    have hsum : used.sum < B := by dsimp [B]; omega
-    omega
-  have hp : 0 < y := by omega
-  refine ⟨y-1, ?_⟩
-  change (y-1+1 ∉ used ∧ allowed (used.headD 1) (y-1+1))
-  rw [Nat.sub_add_cancel hp]
-  exact ⟨fun hm => (not_le_of_gt hys) (List.le_sum_of_mem hm), ha⟩
-
-private theorem next_spec (used : List ℕ) :
-    next used ∉ used ∧ ∀ y, 0 < y → y ∉ used → allowed (used.headD 1) y → next used ≤ y := by
-  have hm := Nat.sInf_mem (available used)
-  change sInf {k : ℕ | k + 1 ∉ used ∧ allowed (used.headD 1) (k+1)} + 1 ∉ used ∧ _ at hm
-  constructor
-  · simpa [next, Nat.add_comm] using hm.1
-  · intro y hp hy ha
-    have hk : y-1 ∈ {k : ℕ | k + 1 ∉ used ∧ allowed (used.headD 1) (k+1)} := by
-      change y-1+1 ∉ used ∧ allowed (used.headD 1) (y-1+1)
-      simpa [Nat.sub_add_cancel hp] using And.intro hy ha
-    have := Nat.sInf_le hk
-    unfold next
-    omega
-
-private theorem inj : Function.Injective term := by
-  have aux (i j : ℕ) (h : i < j) : term i ≠ term j := by
-    obtain ⟨j, rfl⟩ : ∃ k, j = k+1 := ⟨j-1, by omega⟩
-    have hm := hist_mem i j (by omega)
-    intro he
-    change term i = next (history j) at he
-    exact (next_spec (history j)).1 (he ▸ hm)
-  intro i j he
-  rcases lt_trichotomy i j with h | h | h
-  · exact False.elim (aux i j h he)
-  · exact h
-  · exact False.elim (aux j i h he.symm)
-
-private theorem large (B : ℕ) : ∃ N, ∀ n, N ≤ n → B < term n := by
-  induction B with
+/-- Length and leading digit of a number with `e + 1` decimal digits. -/
+theorem digits_lead (e : ℕ) : ∀ y, 10 ^ e ≤ y → y < 10 ^ (e + 1) →
+    (Nat.digits 10 y).length = e + 1 ∧ (Nat.digits 10 y).getLastD 0 = y / 10 ^ e := by
+  induction e with
   | zero =>
-    refine ⟨0, fun n _ => ?_⟩
-    cases n <;> simp [term, history, next]
-  | succ B ih =>
-    obtain ⟨N, hN⟩ := ih
-    by_cases h : ∃ i, term i = B+1
-    · obtain ⟨i, hi⟩ := h
-      exact ⟨max N (i+1), fun n hn => by
-        have hnN := hN n (le_trans (le_max_left _ _) hn)
-        have hni := le_trans (le_max_right N (i+1)) hn
-        by_contra! hh
-        have he : term n = B+1 := by omega
-        have := inj (he.trans hi.symm)
-        omega⟩
-    · exact ⟨N, fun n hn => by have := hN n hn; have hn' : term n ≠ B+1 := fun he => h ⟨n, he⟩; omega⟩
+    intro y h1 h2
+    simp only [pow_zero, zero_add, pow_one] at h1 h2
+    rw [Nat.digits_of_lt 10 y (by omega) h2]
+    simp
+  | succ e ih =>
+    intro y h1 h2
+    have hy : y ≠ 0 := by have := Nat.one_le_pow (e + 1) 10 (by norm_num); omega
+    have h10 : 10 ^ e ≤ y / 10 := by
+      rw [Nat.le_div_iff_mul_le (by norm_num)]; rw [pow_succ] at h1; exact h1
+    have h10' : y / 10 < 10 ^ (e + 1) := by
+      rw [Nat.div_lt_iff_lt_mul (by norm_num)]; rw [pow_succ] at h2; exact h2
+    obtain ⟨hl, hg⟩ := ih (y / 10) h10 h10'
+    have hne : Nat.digits 10 (y / 10) ≠ [] := by
+      rw [Nat.digits_ne_nil_iff_ne_zero]; have := Nat.one_le_pow e 10 (by norm_num); omega
+    rw [Nat.digits_eq_cons_digits_div (by norm_num) hy]
+    obtain ⟨b, l, hbl⟩ := List.exists_cons_of_ne_nil hne
+    refine ⟨by simp [hl], ?_⟩
+    rw [hbl] at hg ⊢
+    simp only [List.getLastD_cons] at hg ⊢
+    rw [hg, Nat.div_div_eq_div_mul, pow_succ, Nat.mul_comm 10]
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a275482_c2.main := by
-  refine ⟨inj, fun n => ?_, ?_⟩
-  · cases n <;> simp [term, history, next]
-  · intro m mp
-    have zeros (N : ℕ) : ∃ n, N ≤ n ∧ term n % 10 = 0 := by
-      by_contra! hz
-      let B := (history N).sum + 1
-      obtain ⟨K, hK⟩ := large (2 * 10^(B+2))
-      let i := max K N
-      obtain ⟨y, hy, hy', hd, ha⟩ := candidate (term i) B
-      have hB := pow_bound (B+2)
-      have hy0 : 0 < y := by omega
-      have hm : y ∉ history i := by
-        intro hm
-        have occurs (i : ℕ) : ∀ y ∈ history i, ∃ j, j ≤ i ∧ term j = y := by
-          induction i with
-          | zero => simp [history, term]
-          | succ i ih =>
-            intro y hy
-            rcases List.mem_cons.mp hy with he | ht
-            · exact ⟨i+1, le_rfl, he.symm⟩
-            · obtain ⟨j, hj, hj'⟩ := ih y ht
-              exact ⟨j, by omega, hj'⟩
-        obtain ⟨j, hj, rfl⟩ := occurs i y hm
-        by_cases h : N ≤ j
-        · exact hz j h hd
-        · have := List.le_sum_of_mem (hist_mem j N (by omega))
-          have hsum : (history N).sum < B := by dsimp [B]; omega
-          omega
-      have hl := (next_spec (history i)).2 y hy0 hm ha
-      have hh := hK (i+1) (by dsimp [i]; omega)
-      change next (history i) ≤ y at hl
-      change 2 * 10^(B+2) < next (history i) at hh
-      omega
-    by_contra! hm
-    have bound (y : ℕ) (hp : 0 < y) (miss : ∀ n, term n ≠ y) (i : ℕ)
-        (ha : allowed (term i) y) : term (i+1) ≤ y := by
-      have absent (j : ℕ) : y ∉ history j := by
-        induction j with
-        | zero => simpa [history, term] using (miss 0).symm
-        | succ i ih => exact fun h => (List.mem_cons.mp h).elim (miss (i+1) ∘ Eq.symm) ih
-      exact (next_spec (history i)).2 y hp (absent i) ha
-    have ones (y : ℕ) (hp : 0 < y) (hd : (Nat.digits 10 y).getLastD 0 = 1) :
-        ∃ i, term i = y := by
-      by_contra! miss
-      obtain ⟨K, hK⟩ := large y
-      obtain ⟨i, hi, hz⟩ := zeros K
-      have ha : allowed (term i) y := by
-        unfold allowed
-        dsimp only
-        rw [hz, hd, zero_add]
-        exact one_dvd _
-      exact (not_lt_of_ge (bound y hp miss i ha)) (hK (i+1) (by omega))
-    have tail_digits : 0 < (Nat.digits 10 m).getLastD 0 ∧ (Nat.digits 10 m).getLastD 0 < 10 := by
-      have hn : Nat.digits 10 m ≠ [] := Nat.digits_ne_nil_iff_ne_zero.mpr mp.ne'
-      rw [List.getLastD_eq_getLast?, List.getLast?_eq_some_getLast hn]
-      exact ⟨Nat.pos_of_ne_zero (Nat.getLast_digit_ne_zero _ mp.ne'),
-        Nat.digits_lt_base (by decide) (List.getLast_mem hn)⟩
-    let d := (Nat.digits 10 m).getLastD 0
-    by_cases d1 : d = 1
-    · exact hm _ (Classical.choose_spec (ones m mp d1))
-    obtain ⟨K, hK⟩ := large m
-    let B := (history K).sum + 1
-    obtain ⟨x, hx, hp, hd, ha⟩ :
-        ∃ x, B ≤ x ∧ 0 < x ∧ (Nat.digits 10 x).getLastD 0 = 1 ∧ allowed x m := by
-      exact predecessor m B (by dsimp [d] at d1; omega) tail_digits.2
-    obtain ⟨i, hi⟩ := ones x hp hd
-    have hiK : K ≤ i := by
-      by_contra! hc
-      have := List.le_sum_of_mem (hist_mem i K hc.le)
-      rw [hi] at this
-      dsimp [B] at hx
-      omega
-    rw [← hi] at ha
-    exact (not_lt_of_ge (bound m mp hm i ha)) (hK (i+1) (by omega))
+theorem allowed_iff {x y e : ℕ} (h1 : 10 ^ e ≤ y) (h2 : y < 10 ^ (e + 1)) :
+    allowed x y ↔ x % 10 + y / 10 ^ e ∣ x * 10 ^ (e + 1) + y := by
+  obtain ⟨hl, hg⟩ := digits_lead e y h1 h2
+  simp only [allowed, hl, hg]
+
+/-- Step 0: after any `x` there is an allowed multiple of `10` in `(N, 10 ^ (N + 2))`. -/
+theorem exists_big (x N : ℕ) : ∃ y, N < y ∧ y < 10 ^ (N + 2) ∧ y % 10 = 0 ∧ allowed x y := by
+  obtain ⟨F, hF1, hF9, hs⟩ : ∃ F, 1 ≤ F ∧ F ≤ 9 ∧ (x % 10 + F = 1 ∨ x % 10 + F = 10) := by
+    by_cases h : x % 10 = 0
+    · exact ⟨1, le_rfl, by norm_num, Or.inl (by omega)⟩
+    · exact ⟨10 - x % 10, by omega, by omega, Or.inr (by omega)⟩
+  have hP : N < 10 ^ (N + 1) := (Nat.lt_succ_self N).trans (Nat.lt_pow_self (by norm_num))
+  have hP0 : 0 < 10 ^ (N + 1) := by positivity
+  have h1 : 10 ^ (N + 1) ≤ F * 10 ^ (N + 1) := Nat.le_mul_of_pos_left _ hF1
+  have h2 : F * 10 ^ (N + 1) < 10 ^ (N + 1 + 1) := by
+    rw [pow_succ 10 (N + 1)]; nlinarith
+  refine ⟨F * 10 ^ (N + 1), by omega, h2, ?_, ?_⟩
+  · exact Nat.mod_eq_zero_of_dvd (Dvd.dvd.mul_left (dvd_pow_self 10 (by omega)) F)
+  · rw [allowed_iff h1 h2, Nat.mul_div_cancel _ hP0]
+    rcases hs with hs | hs
+    · rw [hs]; exact one_dvd _
+    · rw [hs]
+      exact dvd_add (Dvd.dvd.mul_left (dvd_pow_self 10 (by omega)) x)
+        (Dvd.dvd.mul_left (dvd_pow_self 10 (by omega)) F)
+
+theorem set_nonempty (n : ℕ) :
+    {k : ℕ | k + 1 ∉ history n ∧ allowed ((history n).headD 1) (k + 1)}.Nonempty := by
+  obtain ⟨y, hy1, -, -, hy4⟩ := exists_big ((history n).headD 1) (history n).sum
+  refine ⟨y - 1, ?_, ?_⟩
+  · rw [show y - 1 + 1 = y by omega]
+    intro hm
+    have := List.le_sum_of_mem hm
+    omega
+  · rw [show y - 1 + 1 = y by omega]; exact hy4
+
+theorem term_succ_spec (n : ℕ) : term (n + 1) ∉ history n ∧ allowed (term n) (term (n + 1)) := by
+  have h := Nat.sInf_mem (set_nonempty n)
+  rw [term_succ, next, Nat.add_comm 1]
+  exact h
+
+theorem term_succ_le (n y : ℕ) (hy : 0 < y) (hn : y ∉ history n) (ha : allowed (term n) y) :
+    term (n + 1) ≤ y := by
+  have hmem : y - 1 ∈ {k : ℕ | k + 1 ∉ history n ∧ allowed ((history n).headD 1) (k + 1)} := by
+    show y - 1 + 1 ∉ history n ∧ allowed ((history n).headD 1) (y - 1 + 1)
+    rw [show y - 1 + 1 = y by omega]; exact ⟨hn, ha⟩
+  have := Nat.sInf_le hmem
+  rw [term_succ, next]; omega
+
+theorem term_ne_of_lt {i j : ℕ} (h : i < j) : term i ≠ term j := by
+  obtain ⟨n, rfl⟩ : ∃ n, j = n + 1 := ⟨j - 1, by omega⟩
+  intro heq
+  apply (term_succ_spec n).1
+  rw [mem_history]; exact ⟨i, by omega, heq⟩
+
+theorem term_injective : Function.Injective term := by
+  intro i j h
+  by_contra hne
+  rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
+  · exact term_ne_of_lt hlt h
+  · exact term_ne_of_lt hlt h.symm
+
+theorem term_pos (n : ℕ) : 0 < term n := by
+  cases n with
+  | zero => rw [term_zero]; norm_num
+  | succ n => rw [term_succ, next]; omega
+
+theorem finite_le (J : ℕ) : {n | term n ≤ J}.Finite :=
+  (Set.finite_Iic J).preimage term_injective.injOn
+
+/-- Step 1: only finitely many terms are followed by an allowed non-term below `C`. -/
+theorem finite_witness (C : ℕ) :
+    {n | ∃ y, 0 < y ∧ y ≤ C ∧ (∀ j, term j ≠ y) ∧ allowed (term n) y}.Finite := by
+  refine ((finite_le C).preimage (f := fun n => n + 1) (Nat.succ_injective.injOn)).subset ?_
+  rintro n ⟨y, hy0, hyC, hyn, ha⟩
+  show term (n + 1) ≤ C
+  have : y ∉ history n := by
+    rw [mem_history]; rintro ⟨j, -, hj⟩; exact hyn j hj
+  exact (term_succ_le n y hy0 this ha).trans hyC
+
+
+/-- Step 2: infinitely many terms are multiples of `10`. -/
+theorem inf_zero : {n | term n % 10 = 0}.Infinite := by
+  intro hfin
+  obtain ⟨N, hN⟩ := (hfin.image term).bddAbove
+  refine Set.infinite_univ ((finite_witness (10 ^ (N + 2))).subset fun n _ => ?_)
+  obtain ⟨y, hy1, hy2, hy3, hy4⟩ := exists_big (term n) N
+  refine ⟨y, by omega, hy2.le, fun j hj => ?_, hy4⟩
+  have : term j ≤ N := hN ⟨j, by show term j % 10 = 0; rw [hj]; exact hy3, rfl⟩
+  omega
+
+/-- Step 3: every residue class modulo `110` contains infinitely many terms. -/
+theorem inf_mod (c : ℕ) (hc : c < 110) : {n | term n % 110 = c}.Infinite := by
+  intro hfin
+  obtain ⟨N, hN⟩ := (hfin.image term).bddAbove
+  obtain ⟨P, hPdef⟩ : ∃ P, P = 10 ^ (N + 3) := ⟨_, rfl⟩
+  have hP1 : N < P := by
+    rw [hPdef]; exact (by omega : N < N + 3).trans (Nat.lt_pow_self (by norm_num))
+  have hP2 : 1000 ≤ P := by
+    rw [hPdef, show 1000 = 10 ^ 3 by norm_num]; exact Nat.pow_le_pow_right (by norm_num) (by omega)
+  obtain ⟨y, hydef⟩ : ∃ y, y = P + (c + 109 * P) % 110 := ⟨_, rfl⟩
+  have hy_mod : y % 110 = c := by omega
+  have hy1 : 10 ^ (N + 3) ≤ y := by omega
+  have hy2 : y < 10 ^ (N + 3 + 1) := by rw [pow_succ, ← hPdef]; omega
+  have hlead : y / 10 ^ (N + 3) = 1 := by
+    rw [← hPdef]; exact Nat.div_eq_of_lt_le (by omega) (by omega)
+  apply inf_zero
+  refine (finite_witness y).subset fun n hn => ⟨y, by omega, le_rfl, fun j hj => ?_, ?_⟩
+  · have : term j ≤ N := hN ⟨j, by show term j % 110 = c; rw [hj]; exact hy_mod, rfl⟩
+    omega
+  · rw [allowed_iff hy1 hy2, hlead, show term n % 10 = 0 from hn]
+    exact one_dvd _
+
+theorem pow10_mod11 (d : ℕ) : 10 ^ d % 11 = 1 ∨ 10 ^ d % 11 = 10 := by
+  induction d with
+  | zero => left; rfl
+  | succ d ih =>
+    rw [pow_succ, Nat.mul_mod]
+    rcases ih with h | h <;> rw [h] <;> norm_num
+
+/-- Step 4: every positive integer is a term. -/
+theorem every_pos (k : ℕ) (hk : 0 < k) : ∃ n, term n = k := by
+  by_contra hne
+  simp only [not_exists] at hne
+  have h1 : 10 ^ Nat.log 10 k ≤ k := Nat.pow_log_le_self 10 hk.ne'
+  have h2 : k < 10 ^ (Nat.log 10 k + 1) := Nat.lt_pow_succ_log_self (by norm_num) k
+  obtain ⟨e, he⟩ : ∃ e, e = Nat.log 10 k := ⟨_, rfl⟩
+  rw [← he] at h1 h2
+  obtain ⟨F, hFdef⟩ : ∃ F, F = k / 10 ^ e := ⟨_, rfl⟩
+  have hF1 : 1 ≤ F := by rw [hFdef]; exact Nat.div_pos h1 (by positivity)
+  have hF9 : F < 10 := by
+    rw [hFdef, Nat.div_lt_iff_lt_mul (by positivity)]; rw [pow_succ] at h2; linarith
+  have hal : ∀ x, allowed x k ↔ x % 10 + F ∣ x * 10 ^ (e + 1) + k := by
+    intro x; rw [hFdef]; exact allowed_iff h1 h2
+  by_cases hF : F = 1
+  · apply inf_zero
+    refine (finite_witness k).subset fun n hn => ⟨k, hk, le_rfl, hne, ?_⟩
+    rw [hal, show term n % 10 = 0 from hn, hF]
+    exact one_dvd _
+  · have key : ∃ c, c < 110 ∧ c % 10 = 11 - F ∧
+        ∀ x, x % 110 = c → 11 ∣ x * 10 ^ (e + 1) + k := by
+      rcases pow10_mod11 (e + 1) with hu | hu
+      · refine ⟨(11 - F) + 10 * ((11 - F + k % 11) % 11), by omega, by omega, fun x hx => ?_⟩
+        apply Nat.dvd_of_mod_eq_zero
+        rw [Nat.add_mod, Nat.mul_mod, hu]
+        omega
+      · refine ⟨(11 - F) + 10 * ((11 - F + k % 11 * 10) % 11), by omega, by omega,
+          fun x hx => ?_⟩
+        apply Nat.dvd_of_mod_eq_zero
+        rw [Nat.add_mod, Nat.mul_mod, hu]
+        omega
+    obtain ⟨c, hc, hc10, hc11⟩ := key
+    apply inf_mod c hc
+    refine (finite_witness k).subset fun n hn => ⟨k, hk, le_rfl, hne, ?_⟩
+    have hn' : term n % 110 = c := hn
+    rw [hal, show term n % 10 + F = 11 by omega]
+    exact hc11 _ hn'
+
+end OMA_oeis_a275482_c2_aux
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a275482_c2.main :=
+  ⟨OMA_oeis_a275482_c2_aux.term_injective, OMA_oeis_a275482_c2_aux.term_pos,
+    OMA_oeis_a275482_c2_aux.every_pos⟩
