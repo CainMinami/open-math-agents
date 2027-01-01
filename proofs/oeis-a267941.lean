@@ -27,13 +27,10 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a267941.main := by
   refine ⟨fun n hn => ?_, ?_⟩
   · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
     simpa using r m
-  rw [eq_mul_inv_iff_mul_eq (by simp), show ∀ F : ℚ⟦X⟧, F * ((1 - X) * (1 - 4 * X)) = F - 5 * (X ^ 1 * F) + 4 * (X ^ 2 * F) from fun F => by ring]
-  ext n
-  simp only [A, map_add, map_sub, ← map_ofNat (C (R := ℚ)), coeff_C_mul, coeff_mk, coeff_X_pow_mul', coeff_X_pow, coeff_one, coeff_X]
-  rcases lt_or_ge n 4 with h | h
-  · interval_cases n <;> simp [show a 0 = 1 ∧ a 1 = 3 ∧ a 2 = 31 ∧ a 3 = 127 by decide] <;> norm_num
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
-  have := r m
-  simp
-  qify at this
+  rw [eq_mul_inv_iff_mul_eq (by simp)]
+  ring_nf
+  ext (_|_|_|_|m) <;>
+    simp [A,←map_ofNat C,coeff_X,coeff_X_pow,coeff_mul_X_pow',Nat.add_assoc] <;> try decide +kernel
+  have h := r m
+  qify at h
   linarith
