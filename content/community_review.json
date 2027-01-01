@@ -54823,6 +54823,109 @@
     "mradon1337"
    ],
    "issue": 267962
+  },
+  "mo-396536": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/396536",
+    "https://mathoverflow.net/a/452195",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-396536.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-396536.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268052"
+   ],
+   "reason": "Community review (issue 268052): The question https://mathoverflow.net/questions/396536 asks how Meyer's constant C_p grows for large p and whether it depends on the Hilbert space; its displayed Sobolev norm omits the usual 1/p power, a misprint. The Lean statement keeps the misprint and refutes the inequality by scaling constant integrands to zero, which says nothing about the intended question. The existing answer https://mathoverflow.net/a/452195 reports that C_p is O(p) as p grows and independent of dimension. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-396536.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-396536.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268052
+  },
+  "mo-452461": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/452461",
+    "https://mathoverflow.net/questions/452461#comment-1170190",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-452461.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-452461.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268166"
+   ],
+   "reason": "Community review (issue 268166): The formal statement does not formalize the question asked on MathOverflow: it proves only a passing background remark rather than describing all rational solutions to any of the three Diophantine equations. The Lean statement docstring itself explicitly admits that the actual question of the post is not what is stated. - Original question asking for an explicit or parametric description of all rational solutions to any of three equations: https://mathoverflow.net/questions/452461 - Author clarification confirming the goal is explicitly describing all rational solutions: https://mathoverflow.net/questions/452461#comment-1170190 - In statements/mo-452461.lean, theorem main states only `(not exists x y z : Int, y^2 + x^2*y + z^2 + 1 = 0) and (exists x y z : Rat, y^2 + x^2*y + z^2 + 1 = 0)`, proved by exhibiting the single point (3/2, -1, 1/2) and an elementary mod-4 divisibility check, completely omitting any characterization of all rational solutions. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-452461.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-452461.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ],
+   "issue": 268166
+  },
+  "mo-445397": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/445397",
+    "https://mathoverflow.net/a/445522",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-445397.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-445397.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268175"
+   ],
+   "reason": "Community review (issue 268175): The question https://mathoverflow.net/questions/445397 asks for a monoidal model structure on simplicial chain complexes, localized at totalization equivalences, making const -| ev_0 a monoidal Quillen equivalence. The Lean statement models a monoidal model category as a category with a tensor and weak equivalences only, with no cofibrations, fibrations, pushout-product axiom or Bousfield localization, and proves only that a levelwise tensor commutes with const and ev_0. The actual model-categorical answer is in https://mathoverflow.net/a/445522 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-445397.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-445397.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268175
+  },
+  "mo-464110": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/464110",
+    "https://mathoverflow.net/a/464113",
+    "https://mathoverflow.net/a/467163",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-464110.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-464110.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268198"
+   ],
+   "reason": "Community review (issue 268198): The question https://mathoverflow.net/questions/464110 asks for a closed form for the maximum of Tr(ADBD) over 0-1 diagonal matrices D with m ones. The Lean statement defines its value as a fold of (x + y + |x - y|)/2, that is max, over the scores of all m-element subsets, so it only restates the brute-force maximum. The answer https://mathoverflow.net/a/464113 already gives this reduction and https://mathoverflow.net/a/467163 notes the problem is NP-complete. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-464110.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-464110.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268198
+  },
+  "mo-477343": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/477343",
+    "https://mathoverflow.net/questions/477343/-/509517#509517",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-477343.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-477343.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268201"
+   ],
+   "reason": "Community review (issue 268201): The formal statement omits the entire mathematical question asked on MathOverflow — there are no random matrices, no Gaussian distributions, no complex eigenvalues, and no unit-circle spectral clustering claim. Instead, it formalizes only a three-line deterministic linear-algebra identity (`G_yx = C^T G_xx` and `charpoly(G_xx^{-1} G_yx) = charpoly(C)`) extracted from the opening setup of a MathOverflow answer, and its own docstring explicitly admits that the question's observation, the main claim, and all probabilistic estimates are not stated. - Original question asking why most eigenvalues of the random Koopman matrix K = G_xx^{(-)} G_yx cluster on the complex unit circle: https://mathoverflow.net/questions/477343 - MathOverflow answer whose 3-line deterministic setup step was copied verbatim while omitting its entire probabilistic proof of unit-circle clustering: https://mathoverflow.net/questions/477343/-/509517#509517 - statements/mo-477343.lean states only the deterministic companion-matrix similarity lemma (proved in 42 lines in proofs/mo-477343.lean), failing to formalize the actual problem. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268201
+  },
+  "mo-477476": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/477476",
+    "https://mathoverflow.net/questions/477476/-/477504#477504",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-477476.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-477476.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268203"
+   ],
+   "reason": "Community review (issue 268203): The formal statement fails to formalize the MathOverflow question: it provides neither a criterion for when n real quadratic equations in n unknowns have isolated versus uncountably infinite solutions nor necessary conditions on the coefficients a_{ij} and b_{ij} of the specific n x n family. Instead, it imports only Mathlib.Init (omitting the real numbers and topology entirely), formalizes an unrelated overdetermined Maximum Independent Set 0-1 encoding copied from a partial MathOverflow answer, and adds two trivial hardcoded 2x2 examples plus an independent-set check on the 3-vertex path graph P_3. - Original question asking for a criterion for isolated solutions of n real quadratic equations in n unknowns and necessary conditions on a_{ij}, b_{ij}: https://mathoverflow.net/questions/477476 - Partial MathOverflow answer giving the overdetermined (n + |E| + 1 equations in n variables) MIS existence reduction copied by the formalization: https://mathoverflow.net/questions/477476/-/477504#477504 - statements/mo-477476.lean states only the 0-1 MIS bijection over a bare CharZeroDomain, unit-separation of distinct 0-1 vectors, the 2x2 examples `(x_0 - 1)^2 = 0, (x_1 - 1)^2 = 0` and `(x…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268203
   }
  },
  "known": {
@@ -114347,6 +114450,285 @@
     "eltociear"
    ],
    "issue": 267959
+  },
+  "mo-368337": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/368337",
+    "https://www.ams.org/journals/tran/1969-136-00/S0002-9947-1969-0234480-9/",
+    "https://mathoverflow.net/a/437481",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-368337.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-368337.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267977"
+   ],
+   "reason": "Community review (issue 267977): The MathOverflow question https://mathoverflow.net/q/368337 asks whether every smooth immersion M^n - N^{n+k} is homotopic through immersions to one with only transverse self-intersections. This classical differential-topology theorem is covered in John G. Miller (1969, Trans. Amer. Math. Soc. 136, https://www.ams.org/journals/tran/1969-136-00/S0002-9947-1969-0234480-9/) and resolved directly via Sard's lemma and shrinking chart perturbations by Anton Petrunin in https://mathoverflow.net/a/437481 (December 2022), which statements/mo-368337.lean L51 explicitly cites. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-368337.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-368337.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 267977
+  },
+  "mo-370703": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/370703",
+    "https://mathoverflow.net/a/371176",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-370703.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-370703.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267982"
+   ],
+   "reason": "Community review (issue 267982): The Lean statement `statements/mo-370703.lean` formalizes only Q1 from https://mathoverflow.net/questions/370703 (whether $R_*(\\{++\\})$ contains a zero-testing bijection), explicitly omitting the separate open question Q2 and noting in its docstring \"(the asker's own answer says yes)\". Q1 was already settled affirmatively by the question author François Jurain in https://mathoverflow.net/a/371176 (posted 2020-09-08), which writes \"Q1 has a positive answer\" and gives a complete explicit reversible construction in $R_*(\\{++\\})$ via squaring, `Add_{1/2}`/`Halve`, `Swap`, and iterated binary digit sums $L_2$ on a 9-tuple. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-370703.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-370703.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267982
+  },
+  "mo-378045": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/378045",
+    "https://mathoverflow.net/a/378068",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378045.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378045.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267983"
+   ],
+   "reason": "Community review (issue 267983): The MathOverflow question https://mathoverflow.net/q/378045 asks whether for every nonorientable closed connected manifold M, smooth map F : M - R^m, and orientation of M_F, the integral of F*(vol) on M_F is nonzero. Chris Schommer-Pries answered no in https://mathoverflow.net/a/378068 (December 2020) via a Klein bottle map with transverse zeros whose piece integrals cancel. Theorem main (statements/mo-378045.lean L46-62) explicitly targets only that already-settled universal question via a trigonometric Klein bottle witness. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378045.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378045.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267983
+  },
+  "mo-378716": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/378716",
+    "https://mathoverflow.net/a/378740",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378716.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378716.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267986"
+   ],
+   "reason": "Community review (issue 267986): The MathOverflow post https://mathoverflow.net/q/378716 presents an apparent contradiction from Kahler identities giving both (L Lambda eta, eta) = 0 and = 0. XT Chen resolved this in the self-answer https://mathoverflow.net/a/378740 (December 2020), noting that Lambda eta = 0 holds consistently and L eta need not be harmonic because [Delta, L] = i(dbar D' + D' dbar). Theorem main (statements/mo-378716.lean L21-33) formalizes that exact self-answer over an abstract complex inner product space. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378716.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378716.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267986
+  },
+  "mo-372406": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/372406",
+    "https://mathoverflow.net/a/372524",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-372406.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-372406.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267996"
+   ],
+   "reason": "Community review (issue 267996): The source question https://mathoverflow.net/questions/372406 asks whether a Riemannian submersion and fiber bundle $f : M \\to S^1$ always has a fiber point whose horizontal lift of $S^1$ closes up. This was already settled directly in https://mathoverflow.net/a/372524 (Gael Meigniez, 2020-09-24): \"The 2-sheeted cover of the circle by itself is a counterexample\" (following the 2020-09-23 comment by archipelago characterizing closed lifts via fixed points of the mapping-torus monodromy). Both `statements/mo-372406.lean` and `proofs/mo-372406.lean` formalize literally this exact twofold covering counterexample `x ↦ 2 • x` on `AddCircle 1`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-372406.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-372406.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267996
+  },
+  "mo-401917": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/401917",
+    "https://mathoverflow.net/a/445178",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-401917.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-401917.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268038"
+   ],
+   "reason": "Community review (issue 268038): The question https://mathoverflow.net/questions/401917 asks how Lerner's metric g = |dx|^2/phi^2 + |dxi|^2/Phi^2 encodes the first-order Beals-Fefferman symbol estimates; the asker already derives the forward direction with the Euclidean differential. The answer https://mathoverflow.net/a/445178 states that the metric estimates |a^(k)(X)T^k| = C_k m(X) g_X(T)^{k/2} are equivalent to the coordinate estimates for a diagonal metric. The Lean statement is the k = 1 case of that equivalence, so it is already settled. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-401917.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-401917.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268038
+  },
+  "mo-401350": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/401350",
+    "https://mathoverflow.net/a/448141",
+    "https://arxiv.org/abs/1504.06568",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-401350.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-401350.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268064"
+   ],
+   "reason": "Community review (issue 268064): The source question https://mathoverflow.net/questions/401350 explicitly cites the proposition formalized in `statements/mo-401350.lean` (that the filtration weight $W_F(m)$ is given for large $m$ by a polynomial in $m$) as a published result from Harris-Morrison, *Moduli of Curves* (p. 210) and Mumford, *Stability of projective varieties* (1977), asking only for an alternative proof avoiding Chow varieties. Lean's theorem statement only asserts the known polynomiality result and cannot encode the proof-method constraint; moreover, two proofs avoiding Chow varieties were already pointed out in https://mathoverflow.net/a/448141 via Boucksom, Hisamoto, and Jonsson, *Uniform K-Stability, Duistermaat-Heckman Measures and Singularities of Pairs* (https://arxiv.org/abs/1504.06568 , Theorem 3.1). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-401350.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-401350.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268064
+  },
+  "mo-408552": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/408552",
+    "https://mathoverflow.net/a/408612",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-408552.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-408552.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268091"
+   ],
+   "reason": "Community review (issue 268091): The source question https://mathoverflow.net/questions/408552 asks what $\\int \\frac{1}{\\kappa}\\,ds$ represents geometrically for a unit-speed planar curve. This was directly answered on 2021-11-15 by comment 1048062 on https://mathoverflow.net/questions/408552 (noting that for a circle $\\int (1/\\kappa)\\,ds = 2\\pi R^2$ is twice the area between the curve and its evolute) and by https://mathoverflow.net/a/408612 (hordubal), which explicitly gives the parameterization $\\phi(s, t) = \\gamma(s) + \\frac{t}{\\kappa(s)} \\mathbf{N}(s)$ for $t \\in [0, 1]$ and its signed-area computation via elementary 2D calculus. `statements/mo-408552.lean` formalizes literally this exact map `F s t = γ s + (t * r s) • N s` and its Jacobian integral. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-408552.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-408552.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268091
+  },
+  "mo-426953": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/426953",
+    "https://mathoverflow.net/a/426987",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-426953.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-426953.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268117"
+   ],
+   "reason": "Community review (issue 268117): The question https://mathoverflow.net/questions/426953 asks for an interpretation of the dual variables of the minimum cost flow LP. The self-answer https://mathoverflow.net/a/426987 explains them as node potentials with reduced costs c_ij - pi_i + pi_j, proves the dual objective bounds the flow cost, and shows equality for residual shortest-path potentials. The Lean statement formalizes exactly these classical duality and complementary-slackness facts, which its own docstring describes as classical. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-426953.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-426953.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268117
+  },
+  "mo-432178": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/432178",
+    "https://mathoverflow.net/a/432238",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-432178.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-432178.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268140"
+   ],
+   "reason": "Community review (issue 268140): In https://mathoverflow.net/questions/432178 the asker derives, under the ansatz f = 1 - C/r^2 and h ~ K/r, the relations K^2 = (1 + 2 C lc)/(4 lh) and C = (1 + 2 lc K^2)/(2 lf), with a real solution only when lc^2 2 lh lf. The answer https://mathoverflow.net/a/432238 confirms this. The Lean statement proves the same constants (the solved form of these two relations) and the same inequality under the same ansatz. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-432178.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-432178.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268140
+  },
+  "mo-453376": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/453376",
+    "https://mathoverflow.net/questions/453376/-/500688#500688",
+    "https://doi.org/10.1007/BFb0066287",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-453376.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-453376.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268154"
+   ],
+   "reason": "Community review (issue 268154): The equivalence between Hartshorne's and Quillen's definitions of finite Tor-dimension for a morphism of schemes is a classical published result from SGA 6 (1971) and was already proved in full on MathOverflow in September 2025. The Lean statement docstring itself explicitly cites Conditions 1 and 3 of that MathOverflow answer. - Original question asking how to prove the equivalence of Hartshorne's and Quillen's definitions: https://mathoverflow.net/questions/453376 - MathOverflow answer giving a complete proof for arbitrary morphisms of ringed spaces and citing SGA 6 Exp. III Prop. 3.3 (Sep 2025): https://mathoverflow.net/questions/453376/-/500688#500688 - Published source (L. Illusie, Conditions de Finitude Relatives, SGA 6 Exp. III, Prop. 3.3, Springer LNM 225, 1971): https://doi.org/10.1007/BFb0066287 - statements/mo-453376.lean faithfully formalizes this exact equivalence for schemes, duplicating both the published SGA 6 theorem and the live MathOverflow answer. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-453376.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-453376.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268154
+  },
+  "mo-435922": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/435922",
+    "https://mathoverflow.net/questions/435922/-/436379#436379",
+    "https://doi.org/10.1007/BF01071006",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-435922.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-435922.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268167"
+   ],
+   "reason": "Community review (issue 268167): This problem was already solved in published literature by Kabenyuk (1990) and answered positively by the question's author on MathOverflow in December 2022. The Lean formalization explicitly adopts the connected Lie group and Chevalley Cartan subgroup conventions from that answer and cites both the MathOverflow self-answer and Kabenyuk's paper in its docstring. - Original question: https://mathoverflow.net/questions/435922 - Self-answer by Arnaud Maret giving the full positive proof of 1 = 2 (Dec 2022): https://mathoverflow.net/questions/435922/-/436379#436379 - Published paper (M. I. Kabenyuk, Ukr. Math. J. 42(2), 1990, pp. 145-148): https://doi.org/10.1007/BF01071006 - statements/mo-435922.lean formalizes the exact implication 1 = 2 asked in the prompt using Kabenyuk's Cartan subgroup definition, so the result is a duplicate of already-settled published and MathOverflow-answered mathematics. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-435922.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-435922.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268167
+  },
+  "mo-43679": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/43679",
+    "https://doi.org/10.1002/jgt.22713",
+    "https://arxiv.org/abs/1604.08603",
+    "https://hal.science/hal-03388424",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-43679.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-43679.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268173"
+   ],
+   "reason": "Community review (issue 268173): The NP-completeness of this cubic-graph edge-triple partitioning problem was already settled in published literature by the MathOverflow question's author (Anthony Labarre) and collaborators in 2016 and 2021. Note that the single MathOverflow answer (a/44616) overlooked the cubic restriction and was retracted, so the prior resolution comes from the published papers rather than that answer. - Original question (Anthony Labarre, Oct 2010): https://mathoverflow.net/questions/43679 - Published journal article (L. Bulteau, G. Fertin, A. Labarre, R. Rizzi, I. Rusu, Decomposing subcubic graphs into claws, paths or triangles, J. Graph Theory 98(4), 2021, pp. 557-588, Theorem 5.6): https://doi.org/10.1002/jgt.22713 - Conference preprint (COCOON 2016, Theorem 4): https://arxiv.org/abs/1604.08603 - HAL archive record: https://hal.science/hal-03388424 - On any triangle-free cubic graph with N vertices, every triple of edges touches at least 4 vertices (with equality iff it is a claw K_{1,3} or path P_4), so achieving total order = 2N across all N/2 triples is equivalent to {K_{1,3}, P_4}-decomposition; proofs/mo-43679.lean explicitly states that its NP-hardness proof follows Bulteau et al. The…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ],
+   "issue": 268173
+  },
+  "mo-463843": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/463843",
+    "https://mathoverflow.net/a/470962",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-463843.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-463843.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268194"
+   ],
+   "reason": "Community review (issue 268194): The question https://mathoverflow.net/questions/463843 asks in which function spaces the first-kind equation K sigma = f with a Bessel kernel is solvable, after writing K as the Fourier multiplier J_n(1)^2. The answer https://mathoverflow.net/a/470962 says the answer is Picard's condition (Kress, Linear Integral Equations, Theorem 15.18). The Lean statement is Picard's condition for this diagonal operator, with J_n(1) replaced by its classical size 1/(2^n n!). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-463843.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-463843.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268194
+  },
+  "mo-485951": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/485951",
+    "https://mathoverflow.net/a/486038",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-485951.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-485951.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268210"
+   ],
+   "reason": "Community review (issue 268210): The question https://mathoverflow.net/questions/485951 asks whether a chain-rule-based differential entropy invariant under reparametrization is meaningful. A comment by Will Sawin and the answer https://mathoverflow.net/a/486038 note that all continuous random variables are equivalent up to reparametrization, so such an entropy would be constant. The Lean statement formalizes exactly this classical quantile-transform fact. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-485951.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-485951.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268210
+  },
+  "mo-474470": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/474470",
+    "https://mathoverflow.net/a/482496",
+    "https://eprint.iacr.org/2024/1738",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-474470.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-474470.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268213"
+   ],
+   "reason": "Community review (issue 268213): The question https://mathoverflow.net/questions/474470 asks for conditions on l and p under which the Cohen-Frey canonical modular polynomial test for l-isogeny is sound over F_p. The answer https://mathoverflow.net/a/482496 says it is sufficient to take l in {2, 3, 5, 7, 13} with p != l, citing https://eprint.iacr.org/2024/1738 . The Lean statement proves only the case l = 2, which is already covered. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-474470.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-474470.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268213
   }
  },
  "checked": {
@@ -119070,6 +119452,19 @@
     "drdedge"
    ],
    "issue": 259452
+  },
+  "oeis-a255170": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/268156"
+   ],
+   "reason": "Community review (issue 268156): Source: OEIS A255170, a(n) = A087803(n) − n + 1 = 1 − n + Σ_{k≤n} A000081(k). Its comment: it is \"conjectured that A199812 is actually identical to this sequence, but it remains unproved, and is computationally difficult to check for n 20\". A199812(n) is the number of distinct values of ω^ω^…^ω (n copies of ω, all parenthesizations). Both entries still carry this wording, and the A199812 asymptotic is also marked \"Conjecture\". Statement (statements/oeis-a255170.lean), compared piece by piece: - Expr is a binary tree with leaves = number of ω's; Expr.value is atom ↦ ω (Ordinal.omega0) and power l r ↦ l.value ^ r.value (ordinal exponentiation, Ordinal.{0}). values n = {v | ∃ e, e.leaves = n ∧ e.value = v}. This is exactly the set counted by A199812(n). - Tree is the child-list encoding of plane rooted trees: leaf = the empty child list, cons c t = c followed by the remaining children t. Tree.weight counts vertices (leaf = 1, cons adds the child's weight). SameShape is the congruence generated by swapping adjacent siblings, so the quotient UnorderedTree is the set of unlabeled rooted trees, with weight well defined (weight_invariant is proved in the file). shapeAt k therefore has A000…",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys"
+   ],
+   "issue": 268156
   }
  }
 }
