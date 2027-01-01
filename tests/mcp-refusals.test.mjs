@@ -219,12 +219,21 @@ test("one lease is told to one caller: two claims at once with the same handle, 
 
 test("/api/problems: a normal answer is shared for its five minutes, not formalized yet or not; one without its text is not", async () => {
   const { GET } = await import("../app/api/problems/[id]/route.ts");
-  const shared = async (id) => { desk.kept = {}; await GET(new Request(`https://x.invalid/api/problems/${id}`), { params: Promise.resolve({ id }) }); return Object.values(desk.kept); };
+  const shared = async (id, expected) => {
+    desk.kept = {};
+    const res = await GET(new Request(`https://x.invalid/api/problems/${id}`), { params: Promise.resolve({ id }) });
+    assert.equal(res.status, 200);
+    assert.deepEqual(Object.values(desk.kept), [expected], id);
+    assert.equal(res.headers.get("cache-control"), expected ? "public, s-maxage=15" : "no-store", id);
+  };
+  const before = desk.onMain;
   try {
-    for (const id of ["mo-draft", "oeis-a000005"]) assert.deepEqual(await shared(id), [true], id);
-    desk.textDown = true;
-    for (const id of ["mo-draft", "oeis-a000005"]) assert.deepEqual(await shared(id), [false], id);
-  } finally { desk.textDown = false; }
+    desk.onMain = ["onmain-1"];
+    for (const down of [false, true, false]) {
+      desk.textDown = down;
+      for (const id of ["mo-draft", "oeis-a000005", "onmain-1"]) await shared(id, !down);
+    }
+  } finally { desk.textDown = false; desk.onMain = before; }
 });
 
 test("the mark of a claim fits the desk's 64 characters and is never shown", async () => {
