@@ -157,43 +157,18 @@ theorem runF : ∀ (L : ℕ) (f : Fin 3) (g : Fin L → Fin 2), runOK f (List.of
   | zero => intro f g; simp only [List.ofFn_zero, runOK]; exact ⟨fun _ => specF_nil f g, fun _ => trivial⟩
   | succ L ih =>
     intro f g
-    rw [List.ofFn_succ, runOK]
-    have hg : g 0 = 0 ∨ g 0 = 1 := by
-      have := (g 0).2
-      rcases Fin.exists_fin_two.mp ⟨g 0, rfl⟩ with h | h <;> simp [h]
-    rcases hg with h | h
+    rw [List.ofFn_succ, runOK, ih]
+    rcases (show g 0 = 0 ∨ g 0 = 1 by omega) with h | h
+    · rw [h]
+      fin_cases f <;> refine (and_iff_right (by decide)).trans ?_
+      · exact (sF0_0 g h).symm
+      · exact (sF1_0 g h).symm
+      · exact (sF2_0 g h).symm
     · rw [h]
       fin_cases f
-      · have h1 : fnx 0 0 = 0 := by decide
-        have h2 : fok 0 0 := by decide
-        show (fok 0 0 ∧ runOK (fnx 0 0) (List.ofFn fun i => g i.succ)) ↔ specF 0 g
-        rw [sF0_0 g h, ← ih 0 (fun i => g i.succ), h1]
-        exact ⟨fun hh => hh.2, fun hh => ⟨h2, hh⟩⟩
-      · have h1 : fnx 1 0 = 2 := by decide
-        have h2 : fok 1 0 := by decide
-        show (fok 1 0 ∧ runOK (fnx 1 0) (List.ofFn fun i => g i.succ)) ↔ specF 1 g
-        rw [sF1_0 g h, ← ih 2 (fun i => g i.succ), h1]
-        exact ⟨fun hh => hh.2, fun hh => ⟨h2, hh⟩⟩
-      · have h1 : fnx 2 0 = 2 := by decide
-        have h2 : fok 2 0 := by decide
-        show (fok 2 0 ∧ runOK (fnx 2 0) (List.ofFn fun i => g i.succ)) ↔ specF 2 g
-        rw [sF2_0 g h, ← ih 2 (fun i => g i.succ), h1]
-        exact ⟨fun hh => hh.2, fun hh => ⟨h2, hh⟩⟩
-    · rw [h]
-      fin_cases f
-      · have h1 : fnx 0 1 = 1 := by decide
-        have h2 : fok 0 1 := by decide
-        show (fok 0 1 ∧ runOK (fnx 0 1) (List.ofFn fun i => g i.succ)) ↔ specF 0 g
-        rw [sF0_1 g h, ← ih 1 (fun i => g i.succ), h1]
-        exact ⟨fun hh => hh.2, fun hh => ⟨h2, hh⟩⟩
-      · have h1 : fnx 1 1 = 1 := by decide
-        have h2 : fok 1 1 := by decide
-        show (fok 1 1 ∧ runOK (fnx 1 1) (List.ofFn fun i => g i.succ)) ↔ specF 1 g
-        rw [sF1_1 g h, ← ih 1 (fun i => g i.succ), h1]
-        exact ⟨fun hh => hh.2, fun hh => ⟨h2, hh⟩⟩
-      · constructor
-        · intro hh; exact absurd ⟨rfl, rfl⟩ hh.1
-        · intro hh; exact absurd hh (sF2_1 g h)
+      · exact (and_iff_right (by decide)).trans (sF0_1 g h).symm
+      · exact (and_iff_right (by decide)).trans (sF1_1 g h).symm
+      · exact iff_of_false (fun hh => hh.1 ⟨rfl,rfl⟩) (sF2_1 g h)
 
 theorem uniF_run {L : ℕ} (g : Fin L → Fin 2) :
     (∀ a b c : Fin L, a < b → b < c → ¬ (g b < g a ∧ g b < g c)) ↔ runOK 0 (List.ofFn g) := by
@@ -414,3 +389,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a224147.main := by
   · intro n hn
     have := OMA.S_oeis_a224147.recS n hn
     linarith
+
+
