@@ -1,41 +1,32 @@
 import OMAReductions.R_mo_332255_R1
+import Mathlib
 
-/-! For each `p ≤ 15000` coprime to `min (p - 1) 123 !` (all primes) the kernel finds `m` with
-`q = (m * m) ^ (p - 2) % p` prime and `q * m * m % p = 1`; primality of `q < 124 ^ 2` is a gcd
-with a factorial. -/
+def t (B m : ℕ) : Bool :=
+  decide (1 < m) && decide (m < (B + 1) ^ 2) && Nat.gcd m (min (m - 1) B).factorial == 1
 
-namespace M332255s
+theorem tp (B m : ℕ) (h : t B m = true) : m.Prime := by
+  simp only [t, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+  obtain ⟨⟨h1, h2⟩, g⟩ := h
+  exact Nat.prime_def_le_sqrt.2 ⟨h1, fun d d2 hd hdv => by
+    have := Nat.sqrt_lt'.2 h2
+    have := Nat.sqrt_lt_self h1
+    have := Nat.dvd_gcd hdv (Nat.dvd_factorial (by omega) (by omega : d ≤ min (m - 1) B))
+    rw [g, Nat.dvd_one] at this
+    omega⟩
 
-def C (q : ℕ) : Bool := 2 ≤ q && Nat.gcd q (min (q - 1) 123).factorial == 1
-
-theorem C_prime {q : ℕ} (h : C q = true) (hq : q < 15376) : q.Prime := by
-  simp only [C, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-  by_contra hn
-  have h2 := Nat.minFac_sq_le_self (by omega) hn
-  have hd := Nat.minFac_prime (show q ≠ 1 by omega)
-  have := hd.two_le
-  have hlt : q.minFac < q := by nlinarith
-  have : q.minFac ≤ min (q - 1) 123 := le_min (by omega) (by nlinarith)
-  have := Nat.dvd_gcd (Nat.minFac_dvd q) (Nat.dvd_factorial hd.pos this)
-  rw [h.2, Nat.dvd_one] at this
-  exact hd.one_lt.ne' this
-
-set_option maxRecDepth 100000 in
-theorem hc : (List.range' 6 14995).all (fun p => Nat.gcd p (min (p - 1) 123).factorial != 1 ||
-    (List.range' 2 121).any fun m => decide (m * m < p) && C ((m * m) ^ (p - 2) % p) &&
-      (m * m) ^ (p - 2) % p * (m * m) % p == 1) = true := by decide +kernel
-
-end M332255s
-
-theorem OMA.solution : OMA.R_mo_332255_R1.H1 := by
-  intro p hp h5 h1
-  have h := List.all_eq_true.1 M332255s.hc p (List.mem_range'_1.2 ⟨by omega, by omega⟩)
-  have hco : Nat.gcd p (min (p - 1) 123).factorial = 1 :=
-    (Nat.Prime.coprime_iff_not_dvd hp).2 (by rw [hp.dvd_factorial]; omega)
-  rw [Bool.or_eq_true, hco] at h
-  obtain ⟨m, -, h⟩ := List.any_eq_true.1 (h.resolve_left (by decide))
-  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-  obtain ⟨⟨hmp, hC⟩, he⟩ := h
-  have hq := Nat.mod_lt ((m * m) ^ (p - 2)) (by omega : 0 < p)
-  refine ⟨_, m, M332255s.C_prime hC (by omega), hq, by rw [sq]; exact hmp, ?_⟩
-  rw [Nat.ModEq, sq, he, Nat.one_mod_eq_one.2 (by omega)]
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : OMA.R_mo_332255_R1.H1 := fun p hp h1 h2 => by
+  have T : ∀ b < 30, (List.range' (6 + 500 * b) 500).all (fun p =>
+      (List.range' 2 121).any (fun d => p % d == 0 && decide (d < p)) ||
+        (List.range 50).any fun m => decide (m ^ 2 < p) && t 123 ((m ^ 2) ^ (p - 2) % p) &&
+          (m ^ 2) ^ (p - 2) % p * m ^ 2 % p == 1) = true := by
+    intro b hb
+    interval_cases b <;> decide +kernel
+  have T := List.all_eq_true.1 (T ((p - 6) / 500) (by omega)) p
+    (List.mem_range'_1.2 ⟨by omega, by omega⟩)
+  simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.mem_range, List.mem_range'_1] at T
+  rcases T with ⟨d, ⟨h3, -⟩, h4, h5⟩ | ⟨m, -, ⟨h3, h4⟩, h5⟩
+  · have := (Nat.dvd_prime hp).1 (Nat.dvd_of_mod_eq_zero h4)
+    omega
+  · exact ⟨_, m, tp _ _ h4, Nat.mod_lt _ (by omega), h3,
+      h5.trans (Nat.mod_eq_of_lt (by omega : 1 < p)).symm⟩
