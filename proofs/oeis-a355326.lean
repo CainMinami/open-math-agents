@@ -70,19 +70,9 @@ private lemma faulh_comp_sub (k : ℕ) : (faulh k).comp (X + 1) - faulh k = X ^ 
       rw [← mul_sub, ih t.val t.isLt]
     have hpow : (X + 1 : ℚ[X]) ^ (k + 1) - X ^ (k + 1) =
         C (k + 1 : ℚ) * X ^ k + ∑ t : Fin k, C (((k + 1).choose t.val : ℚ)) * X ^ t.val := by
-      rw [add_pow, Finset.sum_range_succ, Finset.sum_range_succ]
-      simp only [Nat.choose_self, Nat.sub_self, pow_zero, mul_one, Nat.cast_one,
-        add_sub_cancel_right, Nat.choose_succ_self_right, Nat.add_sub_cancel_left, pow_one,
-        Nat.cast_add]
-      have hsub : ∑ x ∈ Finset.range k, X ^ x * (1 : ℚ[X]) ^ (k + 1 - x) *
-          ((k + 1).choose x : ℚ[X]) =
-          ∑ t : Fin k, C (((k + 1).choose t.val : ℚ)) * X ^ t.val := by
-        rw [← Fin.sum_univ_eq_sum_range]
-        refine Finset.sum_congr rfl fun t _ => ?_
-        simp [one_pow, mul_comm]
-      rw [hsub, add_comm]
-      congr 1
-      simp [mul_comm]
+      rw [add_comm X 1, Polynomial.one_add_X_pow_sub_X_pow (k + 1), Finset.sum_range_succ,
+        ← Fin.sum_univ_eq_sum_range, Nat.choose_succ_self_right]
+      simp only [nsmul_eq_mul, ← Polynomial.C_eq_natCast, add_comm, Nat.cast_add, Nat.cast_one, C_add, C_1]
     calc
       (X + 1 : ℚ[X]) ^ (k + 1) -
           ∑ t : Fin k, C (((k + 1).choose t.val : ℚ)) * (faulh t.val).comp (X + 1) -
@@ -377,91 +367,58 @@ private def cauchyMat (k : ℕ) (x y : Fin k → ℚ) : Matrix (Fin k) (Fin k) �
 
 private lemma cauchyMat_det_ne_zero :
     ∀ (k : ℕ) (x y : Fin k → ℚ), Function.Injective x → Function.Injective y →
-      (∀ i j, x i + y j ≠ 0) → (cauchyMat k x y).det ≠ 0
-  | 0, _, _, _, _, _ => by simp
-  | k + 1, x, y, hx, hy, hxy => by
-    let L : Matrix (Fin (k + 1)) (Fin (k + 1)) ℚ :=
-      fun i j => if i = j then 1 else if j = 0 then -((x 0 + y 0) / (x i + y 0)) else 0
-    have hLtri : L.IsLowerTriangular := by
-      intro i j hij
-      have hij' : i ≠ j := ne_of_lt hij
-      have hj0 : j ≠ 0 := Fin.ne_of_gt (lt_of_le_of_lt (Fin.zero_le i) hij)
-      simp [L, hij', hj0]
-    have hLdet : L.det = 1 := by
-      rw [Matrix.det_of_isLowerTriangular L hLtri]
-      exact Finset.prod_eq_one fun i _ => by simp [L]
-    have hLC_row0 : ∀ j : Fin (k + 1), (L * cauchyMat (k + 1) x y) 0 j = (x 0 + y j)⁻¹ := by
+      (∀ i j, x i + y j ≠ 0) → (cauchyMat k x y).det ≠ 0 := by
+  intro k x y hx hy hxy
+  cases k with
+  | zero => simp
+  | succ k =>
+    have hli : LinearIndependent ℚ (cauchyMat (k + 1) x y).col := by
+      rw [Fintype.linearIndependent_iff]
+      intro c hc
+      have hc' : (cauchyMat (k + 1) x y).mulVec c = 0 := by
+        ext i
+        simpa [Matrix.mulVec, Matrix.col, dotProduct, Finset.sum_apply, Pi.smul_apply,
+          smul_eq_mul, mul_comm] using congrFun hc i
+      let N : ℚ[X] := ∑ j : Fin (k + 1), C (c j) * ∏ l ∈ Finset.univ.erase j, (X + C (y l))
+      have hNdeg : N.natDegree < k + 1 := by
+        refine lt_of_le_of_lt (natDegree_sum_le_of_forall_le _ _ fun j _ => ?_) (Nat.lt_succ_self k)
+        refine (natDegree_C_mul_le _ _).trans ((natDegree_prod_le _ _).trans ?_)
+        simp [Finset.card_erase_of_mem (Finset.mem_univ j), Fintype.card_fin]
+      have hNeval (i : Fin (k + 1)) : N.eval (x i) = 0 := by
+        have hci : (cauchyMat (k + 1) x y).mulVec c i = 0 := by rw [hc', Pi.zero_apply]
+        have hsum : (∑ j : Fin (k + 1), (x i + y j)⁻¹ * c j) = 0 := by
+          simpa [Matrix.mulVec, dotProduct, cauchyMat] using hci
+        have hprod_zero : (∏ l : Fin (k + 1), (x i + y l)) * (∑ j : Fin (k + 1), (x i + y j)⁻¹ * c j) = 0 := by
+          rw [hsum, mul_zero]
+        rw [Finset.mul_sum] at hprod_zero
+        have hterm (j : Fin (k + 1)) : (∏ l : Fin (k + 1), (x i + y l)) * ((x i + y j)⁻¹ * c j) =
+            c j * ∏ l ∈ Finset.univ.erase j, (x i + y l) := by
+          rw [← Finset.mul_prod_erase Finset.univ (fun l => x i + y l) (Finset.mem_univ j)]
+          field_simp [hxy i j]
+        simp_rw [hterm] at hprod_zero
+        dsimp [N]
+        simp only [eval_finsetSum, eval_mul, eval_C, eval_prod, eval_add, eval_X]
+        exact hprod_zero
+      have hNzero : N = 0 :=
+        Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero N hx hNeval (by simpa using hNdeg)
       intro j
-      rw [Matrix.mul_apply, Fin.sum_univ_succ]
-      have hs : ∑ t : Fin k, L 0 t.succ * cauchyMat (k + 1) x y t.succ j = 0 :=
-        Finset.sum_eq_zero fun t _ => by
-          have h0ne : (0 : Fin (k + 1)) ≠ t.succ := (Fin.succ_ne_zero t).symm
-          simp [L, h0ne]
-      rw [hs, add_zero]
-      simp [L, cauchyMat]
-    have hLC_row_succ : ∀ (i : Fin k) (j : Fin (k + 1)),
-        (L * cauchyMat (k + 1) x y) i.succ j =
-          (x i.succ + y j)⁻¹ - ((x 0 + y 0) / (x i.succ + y 0)) * (x 0 + y j)⁻¹ := by
-      intro i j
-      rw [Matrix.mul_apply, Fin.sum_univ_succ]
-      have h0 : L i.succ 0 * cauchyMat (k + 1) x y 0 j =
-          -((x 0 + y 0) / (x i.succ + y 0)) * (x 0 + y j)⁻¹ := by
-        simp [L, cauchyMat, Fin.succ_ne_zero]
-      have hs : ∑ t : Fin k, L i.succ t.succ * cauchyMat (k + 1) x y t.succ j =
-          (x i.succ + y j)⁻¹ := by
-        have hsingle : ∀ t : Fin k, L i.succ t.succ * cauchyMat (k + 1) x y t.succ j =
-            if i = t then (x i.succ + y j)⁻¹ else 0 := by
-          intro t
-          by_cases hit : i = t
-          · subst hit
-            simp [L, cauchyMat]
-          · have hne : i.succ ≠ t.succ := fun h => hit (Fin.succ_inj.mp h)
-            simp [L, hne, hit, Fin.succ_ne_zero]
-        simp [hsingle]
-      rw [h0, hs]
-      ring
-    have hcol0 : ∀ i : Fin k, (L * cauchyMat (k + 1) x y) i.succ 0 = 0 := by
-      intro i
-      rw [hLC_row_succ]
-      have h1 : x i.succ + y 0 ≠ 0 := hxy i.succ 0
-      have h2 : x 0 + y 0 ≠ 0 := hxy 0 0
-      field_simp
-      ring
-    have hdet_eq : (cauchyMat (k + 1) x y).det =
-        (x 0 + y 0)⁻¹ * ((L * cauchyMat (k + 1) x y).submatrix Fin.succ Fin.succ).det := by
-      rw [← one_mul (cauchyMat (k + 1) x y).det, ← hLdet, ← Matrix.det_mul,
-        Matrix.det_succ_column_zero, Fin.sum_univ_succ]
-      have hs : ∑ i : Fin k, (-1 : ℚ) ^ i.succ.val * (L * cauchyMat (k + 1) x y) i.succ 0 *
-          ((L * cauchyMat (k + 1) x y).submatrix i.succ.succAbove Fin.succ).det = 0 :=
-        Finset.sum_eq_zero fun i _ => by rw [hcol0 i, mul_zero, zero_mul]
-      rw [hs, add_zero, Fin.val_zero, pow_zero, one_mul, hLC_row0 0, Fin.succAbove_zero]
-    let d₁ : Fin k → ℚ := fun i => (x i.succ - x 0) / (x i.succ + y 0)
-    let d₂ : Fin k → ℚ := fun j => (y j.succ - y 0) / (x 0 + y j.succ)
-    have hsub_eq : (L * cauchyMat (k + 1) x y).submatrix Fin.succ Fin.succ =
-        Matrix.diagonal d₁ * cauchyMat k (x ∘ Fin.succ) (y ∘ Fin.succ) * Matrix.diagonal d₂ := by
-      ext i j
-      simp only [Matrix.submatrix_apply, hLC_row_succ, Matrix.mul_apply, Matrix.diagonal_apply,
-        Function.comp_apply, cauchyMat, d₁, d₂]
-      simp only [ite_mul, zero_mul, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ,
-        ↓reduceIte, Finset.sum_ite_eq]
-      have h1 : x i.succ + y j.succ ≠ 0 := hxy i.succ j.succ
-      have h2 : x i.succ + y 0 ≠ 0 := hxy i.succ 0
-      have h3 : x 0 + y j.succ ≠ 0 := hxy 0 j.succ
-      field_simp
-      ring
-    rw [hdet_eq, hsub_eq, Matrix.det_mul, Matrix.det_mul, Matrix.det_diagonal, Matrix.det_diagonal]
-    have h00 : (x 0 + y 0)⁻¹ ≠ 0 := inv_ne_zero (hxy 0 0)
-    have hd1 : ∏ i : Fin k, d₁ i ≠ 0 := by
-      refine Finset.prod_ne_zero_iff.mpr fun i _ => div_ne_zero ?_ (hxy i.succ 0)
-      exact sub_ne_zero.mpr fun h => Fin.succ_ne_zero i (hx h)
-    have hd2 : ∏ j : Fin k, d₂ j ≠ 0 := by
-      refine Finset.prod_ne_zero_iff.mpr fun j _ => div_ne_zero ?_ (hxy 0 j.succ)
-      exact sub_ne_zero.mpr fun h => Fin.succ_ne_zero j (hy h)
-    have hIH : (cauchyMat k (x ∘ Fin.succ) (y ∘ Fin.succ)).det ≠ 0 :=
-      cauchyMat_det_ne_zero k (x ∘ Fin.succ) (y ∘ Fin.succ)
-        (hx.comp (@Fin.succ_injective k)) (hy.comp (@Fin.succ_injective k))
-        fun i j => hxy i.succ j.succ
-    exact mul_ne_zero h00 (mul_ne_zero (mul_ne_zero hd1 hIH) hd2)
+      have hNzero_eval : N.eval (-y j) = 0 := by rw [hNzero, eval_zero]
+      have hNeval_neg : N.eval (-y j) = c j * ∏ l ∈ Finset.univ.erase j, (y l - y j) := by
+        dsimp [N]
+        simp only [eval_finsetSum, eval_mul, eval_C, eval_prod, eval_add, eval_X]
+        rw [Finset.sum_eq_single j]
+        · simp [sub_eq_add_neg, add_comm]
+        · intro l _ hlj
+          have hjmem : j ∈ Finset.univ.erase l := Finset.mem_erase.mpr ⟨hlj.symm, Finset.mem_univ _⟩
+          simp [Finset.prod_eq_zero hjmem, add_comm]
+        · simp
+      rw [hNeval_neg] at hNzero_eval
+      have hprod_ne : (∏ l ∈ Finset.univ.erase j, (y l - y j)) ≠ 0 :=
+        Finset.prod_ne_zero_iff.mpr fun l hl => sub_ne_zero.mpr (hy.ne (Finset.mem_erase.mp hl).1)
+      exact (mul_eq_zero.mp hNzero_eval).resolve_right hprod_ne
+    have hdetunit : IsUnit (cauchyMat (k + 1) x y).det :=
+      (Matrix.isUnit_iff_isUnit_det _).mp ((Matrix.linearIndependent_cols_iff_isUnit).mp hli)
+    exact hdetunit.ne_zero
 
 private lemma prod_natDegree_and_coeff {ι : Type*} [DecidableEq ι] (s : Finset ι) (f : ι → ℚ[X]) (d : ι → ℕ)
     (hf : ∀ i ∈ s, (f i).natDegree ≤ d i) :
