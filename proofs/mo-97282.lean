@@ -1,1136 +1,1062 @@
 import OMAStatements.S_mo_97282
 
-namespace OMA.S_mo_97282
+namespace OMA.Sol97282
+open OMA.S_mo_97282
 
-section Alg
+universe u v
 
-variable {V A : Type*} [Fintype A] [DecidableEq V]
+structure RG (V : Type u) (A : Type v) where
+  root : V
+  src : A → V
+  rev : Equiv.Perm A
+  next : Equiv.Perm A
+  hrev : ∀ a, rev (rev a) = a
+  hsrc : ∀ a, src (next a) = src a
+  hcyc : ∀ a b, src a = src b → ∃ n : ℕ, next^[n] a = b
 
-def Lap (src : A → V) (rev : A → A) (f : V → ℤ) (v : V) : ℤ :=
-  ∑ a : A, if src a = v then f v - f (src (rev a)) else 0
+section
+variable {V : Type u} {A : Type v}
+variable (G : RG V A)
 
-lemma Lap_add (src : A → V) (rev : A → A) (f g : V → ℤ) :
-    Lap src rev (f + g) = Lap src rev f + Lap src rev g := by
-  funext v
-  simp only [Lap, Pi.add_apply, ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl fun a _ => ?_
-  split_ifs <;> ring
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+def ev (x : V) : V → ℤ := fun w => if w = x then 1 else 0
+end
 
-lemma Lap_neg (src : A → V) (rev : A → A) (f : V → ℤ) :
-    Lap src rev (-f) = -Lap src rev f := by
-  funext v
-  simp only [Lap, Pi.neg_apply, ← Finset.sum_neg_distrib]
-  refine Finset.sum_congr rfl fun a _ => ?_
-  split_ifs <;> ring
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+def dv (k : A → ℤ) : V → ℤ :=
+  fun v => ∑ a : A, if G.src a = v then k a - k (G.rev a) else 0
+end
 
-lemma Lap_sub (src : A → V) (rev : A → A) (f g : V → ℤ) :
-    Lap src rev (f - g) = Lap src rev f - Lap src rev g := by
-  rw [sub_eq_add_neg, Lap_add, Lap_neg, ← sub_eq_add_neg]
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+def lap (c : V → ℤ) : V → ℤ :=
+  fun v => ∑ a : A, if G.src a = v then c v - c (G.src (G.rev a)) else 0
+end
 
-lemma Lap_smul (src : A → V) (rev : A → A) (c : ℤ) (f : V → ℤ) :
-    Lap src rev (c • f) = c • Lap src rev f := by
-  funext v
-  simp only [Lap, Pi.smul_apply, smul_eq_mul, Finset.mul_sum]
-  refine Finset.sum_congr rfl fun a _ => ?_
-  split_ifs <;> ring
-
-lemma Lap_const (src : A → V) (rev : A → A) (c : ℤ) :
-    Lap src rev (fun _ => c) = 0 := by
-  funext v
-  simp [Lap]
-
-lemma sum_Lap [Fintype V] (src : A → V) (rev : Equiv.Perm A) (f : V → ℤ) :
-    ∑ v, Lap src rev f v = 0 := by
-  simp only [Lap]
+lemma sum_fiber [Fintype V] [Fintype A] [DecidableEq V] (F : V → A → ℤ) :
+    ∑ v : V, ∑ a : A, (if G.src a = v then F v a else 0) = ∑ a : A, F (G.src a) a := by
   rw [Finset.sum_comm]
-  have : ∀ a : A, (∑ v, if src a = v then f v - f (src (rev a)) else 0)
-      = f (src a) - f (src (rev a)) := by
-    intro a
-    rw [Finset.sum_eq_single (src a)]
-    · simp
-    · intro b _ hb; simp [Ne.symm hb]
-    · simp
-  simp only [this, Finset.sum_sub_distrib]
-  rw [Equiv.sum_comp rev (fun a => f (src a))]
+  refine Finset.sum_congr rfl (fun a _ => ?_)
   simp
 
-def H (root : V) (src : A → V) (rev : A → A) : AddSubgroup (V → ℤ) where
-  carrier := {x | ∃ f : V → ℤ, ∀ w, w ≠ root → x w = Lap src rev f w}
-  add_mem' := by
-    rintro x y ⟨f, hf⟩ ⟨g, hg⟩
-    exact ⟨f + g, fun w hw => by rw [Lap_add]; simp [hf w hw, hg w hw]⟩
-  zero_mem' := ⟨0, fun w _ => by simp [Lap]⟩
-  neg_mem' := by
-    rintro x ⟨f, hf⟩
-    exact ⟨-f, fun w hw => by rw [Lap_neg]; simp [hf w hw]⟩
-
-lemma mem_H {root : V} {src : A → V} {rev : A → A} {x : V → ℤ} :
-    x ∈ H root src rev ↔ ∃ f : V → ℤ, ∀ w, w ≠ root → x w = Lap src rev f w := Iff.rfl
-
-lemma Lap_mem_H (root : V) (src : A → V) (rev : A → A) (f : V → ℤ) :
-    Lap src rev f ∈ H root src rev := ⟨f, fun _ _ => rfl⟩
-
-/-- harmonic off the root implies constant -/
-lemma harmonic_const [Fintype V] (root : V) (src : A → V) (rev : Equiv.Perm A)
-    (hrev : ∀ a, rev (rev a) = a)
-    (hconn : ∀ v, Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) root v)
-    (f : V → ℤ) (hf : ∀ w, w ≠ root → Lap src rev f w = 0) : ∀ v, f v = f root := by
-  have hall : ∀ w, Lap src rev f w = 0 := by
-    have hs := sum_Lap src rev f
-    rw [Finset.sum_eq_single root (fun b _ hb => hf b hb) (by simp)] at hs
-    intro w
-    by_cases hw : w = root
-    · rw [hw]; exact hs
-    · exact hf w hw
-  obtain ⟨w0, -, hw0⟩ := Finset.exists_max_image Finset.univ f ⟨root, Finset.mem_univ _⟩
-  set M := f w0
-  have hstep : ∀ u w, f u = M → (∃ a, src a = u ∧ src (rev a) = w) → f w = M := by
-    rintro u w hu ⟨a, ha, hw⟩
-    have h0 := hall u
-    simp only [Lap] at h0
-    have hnn : ∀ b ∈ (Finset.univ : Finset A),
-        0 ≤ (if src b = u then f u - f (src (rev b)) else 0) := by
-      intro b _
-      split_ifs
-      · have := hw0 (src (rev b)) (Finset.mem_univ _); omega
-      · exact le_refl _
-    have := (Finset.sum_eq_zero_iff_of_nonneg hnn).1 h0 a (Finset.mem_univ _)
-    simp only [ha, if_true] at this
-    have := hw0 w (Finset.mem_univ _)
-    rw [← hw]; omega
-  have hpath : ∀ u w, Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) u w →
-      f u = M → f w = M := by
-    intro u w h hu
-    induction h with
-    | refl => exact hu
-    | tail _ hbc ih => exact hstep _ _ ih hbc
-  have hsymm : ∀ u w, Relation.ReflTransGen
-      (fun u w => ∃ a, src a = u ∧ src (rev a) = w) u w → Relation.ReflTransGen
-      (fun u w => ∃ a, src a = u ∧ src (rev a) = w) w u := by
-    intro u w h
-    induction h with
-    | refl => exact Relation.ReflTransGen.refl
-    | tail _ hbc ih =>
-      obtain ⟨a, ha, hw⟩ := hbc
-      exact Relation.ReflTransGen.head ⟨rev a, hw, by rw [hrev]; exact ha⟩ ih
-  have hr : f root = M := hpath w0 root (hsymm _ _ (hconn w0)) rfl
-  intro v
-  rw [hr]
-  exact hpath root v (hconn v) hr
-
-lemma signedCut_eq (src : A → V) (rev : A → A) (s : V → Bool) :
-    signedCut src rev s = Lap src rev (fun v => mark (s v)) := rfl
-
-lemma mark_xor (a b : Bool) : mark (xor a b) = mark a + mark b - 2 * (mark a * mark b) := by
-  cases a <;> cases b <;> rfl
-
-lemma two_halfCut (src : A → V) (rev : A → A) (s : V → Bool)
-    (hs : ∀ v, Even (signedCut src rev s v)) (v : V) :
-    halfCut src rev s v + halfCut src rev s v = Lap src rev (fun v => mark (s v)) v := by
-  have := hs v
-  rw [signedCut_eq] at this
-  obtain ⟨k, hk⟩ := this
-  simp only [halfCut, signedCut_eq, hk]
-  omega
-
-lemma A3a [Fintype V] (root : V) (src : A → V) (rev : Equiv.Perm A) (d : V → ℤ)
-    (h : d + d ∈ H root src rev) :
-    ∃ s, Bike root src rev s ∧ d - halfCut src rev s ∈ H root src rev := by
-  obtain ⟨f, hf⟩ := h
-  let s : V → Bool := fun w => decide ((f w - f root) % 2 = 1)
-  let g : V → ℤ := fun w => (f w - f root) / 2
-  have hms : (fun v => mark (s v)) = f - (fun _ => f root) - (2 : ℤ) • g := by
-    funext w
-    simp only [s, g, mark, Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
-    rcases Int.emod_two_eq_zero_or_one (f w - f root) with h | h <;> simp [h] <;> omega
-  have hL : ∀ w, Lap src rev (fun v => mark (s v)) w = Lap src rev f w - 2 * Lap src rev g w := by
-    intro w
-    rw [hms, Lap_sub, Lap_sub, Lap_smul, Lap_const]
-    simp
-  have hev : ∀ w, 2 ∣ Lap src rev f w := by
-    intro w
-    by_cases hw : w = root
-    · have hs := sum_Lap src rev f
-      rw [← Finset.add_sum_erase _ _ (Finset.mem_univ root)] at hs
-      have : 2 ∣ ∑ x ∈ Finset.univ.erase root, Lap src rev f x := by
-        apply Finset.dvd_sum
-        intro x hx
-        rw [← hf x (Finset.ne_of_mem_erase hx)]
-        simp only [Pi.add_apply]
-        exact ⟨d x, by ring⟩
-      rw [hw]
-      have : Lap src rev f root = -∑ x ∈ Finset.univ.erase root, Lap src rev f x := by
-        linarith
-      rw [this]
-      exact (Int.dvd_neg).2 (by assumption)
-    · rw [← hf w hw]
-      exact ⟨d w, by simp; ring⟩
-  refine ⟨s, ⟨?_, ?_⟩, ⟨g, ?_⟩⟩
-  · simp [s]
-  · intro w
-    rw [signedCut_eq, hL, even_iff_two_dvd]
-    exact dvd_sub (hev w) (dvd_mul_right _ _)
-  · intro w hw
-    have := hf w hw
-    simp only [Pi.add_apply] at this
-    simp only [Pi.sub_apply, halfCut, signedCut_eq, hL]
-    omega
-
-lemma A3b (root : V) (src : A → V) (rev : A → A) (d : V → ℤ) (s : V → Bool)
-    (hs : Bike root src rev s) (h : d - halfCut src rev s ∈ H root src rev) :
-    d + d ∈ H root src rev := by
-  have e : d + d = (d - halfCut src rev s) + (d - halfCut src rev s) +
-      Lap src rev (fun v => mark (s v)) := by
-    funext v
-    have := two_halfCut src rev s hs.2 v
-    simp only [Pi.add_apply, Pi.sub_apply]
-    linarith
-  rw [e]
-  exact add_mem (add_mem h h) (Lap_mem_H _ _ _ _)
-
-lemma A4 [Fintype V] (root : V) (src : A → V) (rev : Equiv.Perm A)
-    (hrev : ∀ a, rev (rev a) = a)
-    (hconn : ∀ v, Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) root v)
-    (s : V → Bool) (hs : Bike root src rev s) :
-    halfCut src rev s ∈ H root src rev ↔ ∀ v, s v = false := by
-  constructor
-  · rintro ⟨g, hg⟩
-    have hh := harmonic_const root src rev hrev hconn
-      ((fun v => mark (s v)) - (2 : ℤ) • g) (by
-        intro w hw
-        rw [Lap_sub, Lap_smul]
-        have := hg w hw
-        have h2 := two_halfCut src rev s hs.2 w
-        simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
-        linarith)
-    intro v
-    have := hh v
-    simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul, hs.1] at this
-    cases hv : s v
-    · rfl
-    · simp [hv, mark] at this
-      omega
-  · intro h
-    refine ⟨0, fun w _ => ?_⟩
-    simp [halfCut, signedCut, h, mark, Lap]
-
-lemma A5 (root : V) (src : A → V) (rev : A → A) (s u : V → Bool)
-    (hs : Bike root src rev s) (hu : Bike root src rev u) :
-    Bike root src rev (fun v => xor (s v) (u v)) ∧
-    halfCut src rev (fun v => xor (s v) (u v)) -
-      (halfCut src rev s + halfCut src rev u) ∈ H root src rev := by
-  have hm : (fun v => mark (xor (s v) (u v))) = (fun v => mark (s v)) + (fun v => mark (u v))
-      - (2 : ℤ) • (fun v => mark (s v) * mark (u v)) := by
-    funext v; simp [mark_xor]
-  have hL : ∀ w, Lap src rev (fun v => mark (xor (s v) (u v))) w =
-      Lap src rev (fun v => mark (s v)) w + Lap src rev (fun v => mark (u v)) w
-      - 2 * Lap src rev (fun v => mark (s v) * mark (u v)) w := by
-    intro w; rw [hm, Lap_sub, Lap_add, Lap_smul]; simp
-  have hb : Bike root src rev (fun v => xor (s v) (u v)) := by
-    refine ⟨by simp [hs.1, hu.1], fun w => ?_⟩
-    rw [signedCut_eq, hL]
-    have h1 := hs.2 w
-    have h2 := hu.2 w
-    rw [signedCut_eq] at h1 h2
-    obtain ⟨a, ha⟩ := h1
-    obtain ⟨b, hb⟩ := h2
-    exact ⟨a + b - Lap src rev (fun v => mark (s v) * mark (u v)) w, by rw [ha, hb]; ring⟩
-  refine ⟨hb, ⟨-(fun v => mark (s v) * mark (u v)), fun w _ => ?_⟩⟩
-  have e1 := two_halfCut src rev _ hb.2 w
-  have e2 := two_halfCut src rev s hs.2 w
-  have e3 := two_halfCut src rev u hu.2 w
-  rw [hL] at e1
-  rw [Lap_neg]
-  simp only [Pi.sub_apply, Pi.add_apply, Pi.neg_apply]
-  linarith
-
-end Alg
-
-section Act
-
-variable {T K W : Type*} [AddCommGroup K] [AddCommGroup W]
-
-noncomputable def sig (θ : T → K) (hcl : ∀ t k, ∃ t', θ t' = θ t + k) (k : K) (t : T) : T :=
-  Classical.choose (hcl t k)
-
-lemma sig_spec (θ : T → K) (hcl : ∀ t k, ∃ t', θ t' = θ t + k) (k : K) (t : T) :
-    θ (sig θ hcl k t) = θ t + k := Classical.choose_spec (hcl t k)
-
-noncomputable def actOf (θ : T → K) (hinj : Function.Injective θ)
-    (hcl : ∀ t k, ∃ t', θ t' = θ t + k) (π : W →+ K) : Multiplicative W →* Equiv.Perm T where
-  toFun d :=
-    { toFun := sig θ hcl (π d.toAdd)
-      invFun := sig θ hcl (-π d.toAdd)
-      left_inv := fun t => hinj (by rw [sig_spec θ hcl, sig_spec θ hcl]; abel)
-      right_inv := fun t => hinj (by rw [sig_spec θ hcl, sig_spec θ hcl]; abel) }
-  map_one' := by
-    ext t
-    show sig θ hcl (π (Multiplicative.toAdd 1)) t = t
-    exact hinj (by rw [sig_spec θ hcl]; simp)
-  map_mul' := by
-    intro a b
-    ext t
-    show sig θ hcl (π (Multiplicative.toAdd (a * b))) t =
-      sig θ hcl (π (Multiplicative.toAdd a)) (sig θ hcl (π (Multiplicative.toAdd b)) t)
-    exact hinj (by rw [sig_spec θ hcl, sig_spec θ hcl, sig_spec θ hcl, toAdd_mul, map_add]; abel)
-
-lemma actOf_apply (θ : T → K) (hinj : Function.Injective θ)
-    (hcl : ∀ t k, ∃ t', θ t' = θ t + k) (π : W →+ K) (d : W) (t : T) :
-    actOf θ hinj hcl π (Multiplicative.ofAdd d) t = sig θ hcl (π d) t := rfl
-
-lemma actOf_spec (θ : T → K) (hinj : Function.Injective θ)
-    (hcl : ∀ t k, ∃ t', θ t' = θ t + k) (π : W →+ K) (d : W) (t : T) :
-    θ (actOf θ hinj hcl π (Multiplicative.ofAdd d) t) = θ t + π d := sig_spec _ _ _ _
-
-lemma actOf_eq_iff (θ : T → K) (hinj : Function.Injective θ)
-    (hcl : ∀ t k, ∃ t', θ t' = θ t + k) (π : W →+ K) (d d' : W) :
-    actOf θ hinj hcl π (Multiplicative.ofAdd d) = actOf θ hinj hcl π (Multiplicative.ofAdd d') ↔
-      (Nonempty T → π d = π d') := by
-  constructor
-  · rintro h ⟨t⟩
-    have := congrArg θ (congrFun (congrArg DFunLike.coe h) t)
-    rw [actOf_spec θ hinj hcl, actOf_spec θ hinj hcl] at this
-    exact add_left_cancel this
-  · intro h
-    ext t
-    rw [actOf_apply, actOf_apply, h ⟨t⟩]
-
-end Act
-
-section Idx
-
-variable {V A : Type*}
-
-noncomputable def bse (src : A → V) (x : V) (h : ∃ a, src a = x) : A := Classical.choose h
-
-lemma bse_congr (src : A → V) (x y : V) (hx : ∃ a, src a = x) (hy : ∃ a, src a = y)
-    (h : x = y) : bse src x hx = bse src y hy := by subst h; rfl
-
-noncomputable def baseOf (src : A → V) (b : A) : A := bse src (src b) ⟨b, rfl⟩
-
-lemma src_baseOf (src : A → V) (b : A) : src (baseOf src b) = src b :=
-  Classical.choose_spec (⟨b, rfl⟩ : ∃ a, src a = src b)
-
-lemma baseOf_congr (src : A → V) {b c : A} (h : src b = src c) :
-    baseOf src b = baseOf src c := bse_congr src _ _ _ _ h
-
-variable (src : A → V) (next : Equiv.Perm A)
-  (hcyc : ∀ a b, src a = src b → ∃ n : ℕ, next^[n] a = b)
-
-open Classical in
-noncomputable def idx (b : A) : ℕ :=
-  Nat.find (hcyc (baseOf src b) b (src_baseOf src b))
-
-lemma idx_spec (b : A) : next^[idx src next hcyc b] (baseOf src b) = b := by
-  classical
-  unfold idx
-  convert Nat.find_spec (hcyc (baseOf src b) b (src_baseOf src b))
-
-lemma idx_le (b : A) (k : ℕ) (hk : next^[k] (baseOf src b) = b) : idx src next hcyc b ≤ k := by
-  classical
-  unfold idx
-  convert Nat.find_min' (hcyc (baseOf src b) b (src_baseOf src b)) hk
-
-lemma idx_inj {b c : A} (h : src b = src c) (hi : idx src next hcyc b = idx src next hcyc c) :
-    b = c := by
-  have hb := idx_spec src next hcyc b
-  have hc := idx_spec src next hcyc c
-  rw [hi, baseOf_congr src h] at hb
-  rw [← hb, hc]
-
-
-lemma idx_next_of_ne (hsrc : ∀ a, src (next a) = src a) (b : A) (hb : next b ≠ baseOf src b) :
-    idx src next hcyc (next b) = idx src next hcyc b + 1 := by
-  have hbase : baseOf src (next b) = baseOf src b := baseOf_congr src (hsrc b)
-  have h1 : next^[idx src next hcyc b + 1] (baseOf src (next b)) = next b := by
-    rw [hbase, Function.iterate_succ_apply', idx_spec]
-  have hle := idx_le src next hcyc (next b) _ h1
-  have hge : idx src next hcyc b + 1 ≤ idx src next hcyc (next b) := by
-    have hs := idx_spec src next hcyc (next b)
-    rw [hbase] at hs
-    rcases hj : idx src next hcyc (next b) with _ | j
-    · rw [hj] at hs; exact absurd hs.symm hb
-    · rw [hj, Function.iterate_succ_apply'] at hs
-      have := next.injective hs
-      have := idx_le src next hcyc b j this
-      omega
-  omega
-
-lemma idx_next_of_eq (hsrc : ∀ a, src (next a) = src a) (b : A) (hb : next b = baseOf src b) :
-    idx src next hcyc (next b) = 0 ∧
-      ∀ c, src c = src b → idx src next hcyc c ≤ idx src next hcyc b := by
-  have hbase : baseOf src (next b) = baseOf src b := baseOf_congr src (hsrc b)
-  refine ⟨?_, ?_⟩
-  · have := idx_le src next hcyc (next b) 0 (by rw [hbase, hb]; rfl)
-    omega
-  · intro c hc
-    by_contra hlt
-    push Not at hlt
-    have hcb : baseOf src c = baseOf src b := baseOf_congr src hc
-    have hper : next^[idx src next hcyc b + 1] (baseOf src b) = baseOf src b := by
-      rw [Function.iterate_succ_apply', idx_spec, hb]
-    have hcs := idx_spec src next hcyc c
-    have key : next^[idx src next hcyc c - (idx src next hcyc b + 1)] (baseOf src c) = c := by
-      rw [hcb]
-      conv_lhs => rw [← hper]
-      rw [← Function.iterate_add_apply]
-      rw [← hcb, Nat.sub_add_cancel (by omega), hcs]
-    have := idx_le src next hcyc c _ key
-    omega
-
-end Idx
-
-section Rotor
-
-variable {V A : Type*} [Fintype A] [DecidableEq V]
-
-def dv (src : A → V) (rev : A → A) (N : A → ℤ) (w : V) : ℤ :=
-  (∑ a, if src a = w then N a else 0) - ∑ a, if src (rev a) = w then N a else 0
-
-lemma dv_add (src : A → V) (rev : A → A) (N N' : A → ℤ) :
-    dv src rev (N + N') = dv src rev N + dv src rev N' := by
-  funext w
-  simp only [dv, Pi.add_apply]
-  have h1 : (∑ a, if src a = w then N a + N' a else 0) =
-      (∑ a, if src a = w then N a else 0) + ∑ a, if src a = w then N' a else 0 := by
-    rw [← Finset.sum_add_distrib]; exact Finset.sum_congr rfl fun a _ => by split_ifs <;> simp
-  have h2 : (∑ a, if src (rev a) = w then N a + N' a else 0) =
-      (∑ a, if src (rev a) = w then N a else 0) + ∑ a, if src (rev a) = w then N' a else 0 := by
-    rw [← Finset.sum_add_distrib]; exact Finset.sum_congr rfl fun a _ => by split_ifs <;> simp
-  rw [h1, h2]; ring
-
-lemma dv_neg (src : A → V) (rev : A → A) (N : A → ℤ) :
-    dv src rev (-N) = -dv src rev N := by
-  funext w
-  simp only [dv, Pi.neg_apply]
-  have h1 : (∑ a, if src a = w then -N a else 0) = -∑ a, if src a = w then N a else 0 := by
-    rw [← Finset.sum_neg_distrib]; exact Finset.sum_congr rfl fun a _ => by split_ifs <;> simp
-  have h2 : (∑ a, if src (rev a) = w then -N a else 0) =
-      -∑ a, if src (rev a) = w then N a else 0 := by
-    rw [← Finset.sum_neg_distrib]; exact Finset.sum_congr rfl fun a _ => by split_ifs <;> simp
-  rw [h1, h2]; ring
-
-lemma dv_sub (src : A → V) (rev : A → A) (N N' : A → ℤ) :
-    dv src rev (N - N') = dv src rev N - dv src rev N' := by
-  rw [sub_eq_add_neg, dv_add, dv_neg, ← sub_eq_add_neg]
-
-lemma dv_comp_src (src : A → V) (rev : Equiv.Perm A) (hrev : ∀ a, rev (rev a) = a)
-    (f : V → ℤ) : dv src rev (fun a => f (src a)) = Lap src rev f := by
-  funext w
-  simp only [dv, Lap]
-  have : (∑ a, if src (rev a) = w then f (src a) else 0) =
-      ∑ a, if src a = w then f (src (rev a)) else 0 := by
-    rw [← Equiv.sum_comp rev]
-    simp only [hrev]
-  rw [this, ← Finset.sum_sub_distrib]
-  exact Finset.sum_congr rfl fun a _ => by split_ifs with h <;> simp [h]
-
-lemma dv_single [DecidableEq A] (src : A → V) (rev : A → A) (b : A) (w : V) :
-    dv src rev (fun a => if a = b then 1 else 0) w =
-      (if src b = w then 1 else 0) - (if src (rev b) = w then 1 else 0) := by
-  simp only [dv]
-  congr 1
-  · rw [Finset.sum_eq_single b] <;> intros <;> simp_all
-  · rw [Finset.sum_eq_single b] <;> intros <;> simp_all
-
-variable (root : V) (src : A → V) (rev next : Equiv.Perm A)
-  (hcyc : ∀ a b, src a = src b → ∃ n : ℕ, next^[n] a = b)
-
-noncomputable def nvec (ρ : V → Option A) (b : A) : ℤ :=
-  if src b = root then 0 else
-    (ρ (src b)).elim 0 (fun a => if idx src next hcyc b ≤ idx src next hcyc a then 1 else 0)
-
-noncomputable def Phi (s : V × (V → Option A)) : V → ℤ :=
-  (fun w => if w = s.1 then 1 else 0) + dv src rev (nvec root src next hcyc s.2)
-
-def Good (ρ : V → Option A) : Prop :=
-  ρ root = none ∧ ∀ u, u ≠ root → ∃ a, ρ u = some a ∧ src a = u
-
-lemma step_of_ne {p : V} {ρ : V → Option A} {a : A} (hp : p ≠ root) (ha : ρ p = some a) :
-    step root src rev next (p, ρ) = (src (rev (next a)), Function.update ρ p (some (next a))) := by
-  simp [step, hp, ha]
-
-lemma step_of_eq (ρ : V → Option A) :
-    step root src rev next (root, ρ) = (root, ρ) := by
-  simp [step]
-
-lemma step_good (hsrc : ∀ a, src (next a) = src a) (s : V × (V → Option A))
-    (hs : Good root src s.2) : Good root src (step root src rev next s).2 := by
-  obtain ⟨p, ρ⟩ := s
-  change Good root src ρ at hs
-  by_cases hp : p = root
-  · subst hp; rw [step_of_eq]; exact hs
-  obtain ⟨a, ha, hsa⟩ := hs.2 p hp
-  rw [step_of_ne root src rev next hp ha]
-  refine ⟨(Function.update_of_ne (Ne.symm hp) _ _).trans hs.1, fun u hu => ?_⟩
-  by_cases hup : u = p
-  · subst hup; exact ⟨next a, by simp, by rw [hsrc, hsa]⟩
-  · show ∃ b, Function.update ρ p (some (next a)) u = some b ∧ src b = u
-    rw [Function.update_of_ne hup]; exact hs.2 u hu
-
-lemma step_phi [DecidableEq A] (hrev : ∀ a, rev (rev a) = a)
-    (hsrc : ∀ a, src (next a) = src a) (s : V × (V → Option A))
-    (hs : Good root src s.2) : ∃ g : V → ℤ,
-      Phi root src rev next hcyc (step root src rev next s) =
-        Phi root src rev next hcyc s + Lap src rev g := by
-  obtain ⟨p, ρ⟩ := s
-  change Good root src ρ at hs
-  by_cases hp : p = root
-  · refine ⟨0, ?_⟩
-    subst hp
-    rw [step_of_eq, show Lap src rev (0 : V → ℤ) = 0 from by funext; simp [Lap]]; simp
-  obtain ⟨a, ha, hsa⟩ := hs.2 p hp
-  rw [step_of_ne root src rev next hp ha]
-  have hsb : src (next a) = p := by rw [hsrc, hsa]
-  obtain ⟨g, hg⟩ : ∃ g : V → ℤ,
-    g = fun w => if w = p then (if next a = baseOf src a then -1 else 0) else 0 := ⟨_, rfl⟩
-  refine ⟨g, ?_⟩
-  have hn : nvec root src next hcyc (Function.update ρ p (some (next a))) =
-      nvec root src next hcyc ρ + (fun c => if c = next a then 1 else 0) +
-        (fun c => g (src c)) := by
-    funext c
-    simp only [Pi.add_apply, nvec, hg]
-    by_cases hc : src c = root
-    · have : c ≠ next a := fun h => hp (by rw [← hsb, ← h, hc])
-      simp [hc, this, Ne.symm hp]
-    by_cases hcp : src c = p
-    · simp only [hcp, Function.update_self, Option.elim, ha, if_true]
-      have hcb : src c = src (next a) := by rw [hcp, hsb]
-      have hca : src c = src a := by rw [hcp, hsa]
-      by_cases hw : next a = baseOf src a
-      · obtain ⟨h0, hle⟩ := idx_next_of_eq src next hcyc hsrc a hw
-        have := hle c hca
-        simp only [hw, if_true]
-        by_cases hcb' : c = next a
-        · subst hcb'; rw [← hw]; simp [h0]
-        · have : idx src next hcyc c ≠ 0 := fun h =>
-            hcb' (idx_inj src next hcyc hcb (by rw [h, h0]))
-          rw [← hw]
-          simp only [hcb', if_false]
-          split_ifs <;> omega
-      · have h1 := idx_next_of_ne src next hcyc hsrc a hw
-        simp only [hw, if_false]
-        by_cases hcb' : c = next a
-        · subst hcb'; simp only [h1, if_true]; split_ifs <;> omega
-        · have : idx src next hcyc c ≠ idx src next hcyc (next a) := fun h =>
-            hcb' (idx_inj src next hcyc hcb h)
-          simp only [hcb', if_false]
-          rw [h1] at this
-          split_ifs <;> omega
-    · have : c ≠ next a := fun h => hcp (by rw [h, hsb])
-      simp [hc, hcp, this]
-  simp only [Phi]
-  rw [hn, dv_add, dv_add, dv_comp_src src rev hrev g]
-  funext w
-  simp only [Pi.add_apply]
-  rw [dv_single, hsb]
-  simp only [eq_comm (a := p), eq_comm (a := src (rev (next a)))]
-  split_ifs <;> omega
-
-end Rotor
-
-section Inj
-
-variable {V A : Type*} [Fintype V] [Fintype A] [DecidableEq V]
-
-lemma exists_boundary (f : V → V) (P : V → Prop) (n : ℕ) :
-    ∀ x, P x → ¬ P (f^[n] x) → ∃ y, P y ∧ ¬ P (f y) := by
-  induction n with
-  | zero => intro x hx hn; exact absurd hx hn
-  | succ n ih =>
-    intro x hx hn
-    rw [Function.iterate_succ_apply] at hn
-    by_cases hfx : P (f x)
-    · exact ih _ hfx hn
-    · exact ⟨x, hx, hfx⟩
-
-lemma max_lemma (root : V) (src : A → V) (rev : Equiv.Perm A) (hrev : ∀ a, rev (rev a) = a)
-    (t' : V → Option A) (htree : ∀ v, ∃ n : ℕ, (parent root src rev t')^[n] v = root)
-    (N : A → ℤ) (hroot : ∀ a, src a = root → N a = 0)
-    (hloc : ∀ u, u ≠ root → ∃ a1, t' u = some a1 ∧ src a1 = u ∧
-      ∀ b, src b = u → N b ≤ N a1 ∧ N a1 ≤ N b + 1)
-    (hdiv : ∀ w, w ≠ root → dv src rev N w = 0) : ∀ a, N a ≤ 0 := by
-  classical
-  by_contra hcon
-  push Not at hcon
-  obtain ⟨a, ha⟩ := hcon
-  obtain ⟨am, -, hmax⟩ := Finset.exists_max_image Finset.univ N ⟨a, Finset.mem_univ _⟩
-  have hM : 0 < N am := lt_of_lt_of_le ha (hmax a (Finset.mem_univ _))
-  set M := N am with hMdef
-  let S : V → Prop := fun u => u ≠ root ∧ ∃ b, src b = u ∧ N b = M
-  let Sf := Finset.univ.filter S
-  have hmemS : ∀ u, u ∈ Sf ↔ S u := fun u => by simp [Sf]
-  have h1 : ∑ w ∈ Sf, dv src rev N w = 0 :=
-    Finset.sum_eq_zero fun w hw => hdiv w ((hmemS w).1 hw).1
-  have h2 : ∑ w ∈ Sf, dv src rev N w =
-      (∑ a, if src a ∈ Sf then N a else 0) - ∑ a, if src (rev a) ∈ Sf then N a else 0 := by
-    simp only [dv, Finset.sum_sub_distrib]
-    rw [Finset.sum_comm, Finset.sum_comm (s := Sf)]
-    congr 1
-    · exact Finset.sum_congr rfl fun a _ => by rw [Finset.sum_ite_eq]
-    · exact Finset.sum_congr rfl fun a _ => by rw [Finset.sum_ite_eq]
-  have h3 : (∑ a, if src a ∈ Sf then (M - 1) else 0) =
-      ∑ a, if src (rev a) ∈ Sf then (M - 1) else 0 := by
-    rw [← Equiv.sum_comp rev (fun a => if src (rev a) ∈ Sf then (M - 1) else 0)]
-    simp only [hrev]
-  let T : A → ℤ := fun a => ((if src a ∈ Sf then 1 else 0) - (if src (rev a) ∈ Sf then 1 else 0))
-    * (N a - (M - 1))
-  have hT : ∑ a, T a = 0 := by
-    have : ∀ a, T a = ((if src a ∈ Sf then N a else 0) - (if src (rev a) ∈ Sf then N a else 0))
-        - ((if src a ∈ Sf then (M - 1) else 0) - (if src (rev a) ∈ Sf then (M - 1) else 0)) := by
-      intro a; simp only [T]; split_ifs <;> ring
-    simp only [this, Finset.sum_sub_distrib]
-    rw [← h2, h1, h3]; ring
-  have hinS : ∀ u, S u → ∃ a1, t' u = some a1 ∧ src a1 = u ∧ N a1 = M ∧
-      ∀ b, src b = u → M - 1 ≤ N b := by
-    rintro u ⟨hu, b, hb, hbM⟩
-    obtain ⟨a1, h1, h2, h3⟩ := hloc u hu
-    have e := h3 b hb
-    have := hmax a1 (Finset.mem_univ _)
-    refine ⟨a1, h1, h2, by omega, fun c hc => ?_⟩
-    have := h3 c hc
-    omega
-  have hnotS : ∀ a, ¬ S (src a) → N a ≤ M - 1 := by
-    intro a hna
-    have := hmax a (Finset.mem_univ _)
-    by_cases hr : src a = root
-    · rw [hroot a hr]; omega
-    · by_contra hc
-      exact hna ⟨hr, a, rfl, by omega⟩
-  have hTnn : ∀ a ∈ (Finset.univ : Finset A), 0 ≤ T a := by
-    intro a _
-    simp only [T, hmemS]
-    by_cases hs : S (src a) <;> by_cases ht : S (src (rev a)) <;> simp only [hs, ht, if_true, if_false]
-    · simp
-    · obtain ⟨a1, -, -, -, hb⟩ := hinS _ hs
-      have := hb a rfl
-      nlinarith
-    · have := hnotS a hs
-      nlinarith
-    · simp
-  have hS0 : S (src am) := by
-    refine ⟨fun h => ?_, am, rfl, rfl⟩
-    have := hroot am h
-    omega
-  obtain ⟨n, hn⟩ := htree (src am)
-  obtain ⟨y, hy, hpy⟩ := exists_boundary (parent root src rev t') S n (src am) hS0
-    (by rw [hn]; exact fun h => h.1 rfl)
-  obtain ⟨a1, ha1, hsa1, hNa1, -⟩ := hinS y hy
-  have hpar : parent root src rev t' y = src (rev a1) := by simp [parent, ha1]
-  rw [hpar] at hpy
-  have hpos : 0 < T a1 := by
-    simp only [T, hmemS, hsa1, hy, hpy, if_true, if_false, hNa1]
-    omega
-  have := Finset.sum_pos' hTnn ⟨a1, Finset.mem_univ _, hpos⟩
-  omega
-
-end Inj
-
-section Inj2
-
-variable {V A : Type*} [Fintype V] [Fintype A] [DecidableEq V]
-  (root : V) (src : A → V) (rev next : Equiv.Perm A)
-  (hcyc : ∀ a b, src a = src b → ∃ n : ℕ, next^[n] a = b)
-
-lemma nvec_at (ρ : V → Option A) {u : V} (hu : u ≠ root) {a : A} (hρ : ρ u = some a)
-    {b : A} (hb : src b = u) :
-    nvec root src next hcyc ρ b = if idx src next hcyc b ≤ idx src next hcyc a then 1 else 0 := by
-  simp [nvec, hb, hu, hρ]
-
-lemma nvec_root (ρ : V → Option A) {b : A} (hb : src b = root) :
-    nvec root src next hcyc ρ b = 0 := by
-  simp [nvec, hb]
-
-lemma inj_core (hrev : ∀ a, rev (rev a) = a) (t t' : Trees root src rev)
-    (h : dv src rev (nvec root src next hcyc t'.val) - dv src rev (nvec root src next hcyc t.val)
-      ∈ H root src rev) : t = t' := by
-  obtain ⟨f, hf⟩ := h
-  let N : A → ℤ := nvec root src next hcyc t'.val - nvec root src next hcyc t.val
-    - (fun a => (fun v => f v - f root) (src a))
-  have hdvN : ∀ w, w ≠ root → dv src rev N w = 0 := by
-    intro w hw
-    have hc := dv_comp_src src rev hrev (fun v => f v - f root)
-    have : Lap src rev (fun v => f v - f root) = Lap src rev f := by
-      rw [show (fun v => f v - f root) = f - (fun _ => f root) from rfl, Lap_sub, Lap_const,
-        sub_zero]
-    rw [this] at hc
-    simp only [N, dv_sub, hc]
-    have := hf w hw
-    simp only [Pi.sub_apply] at this ⊢
-    omega
-  have hroot : ∀ a, src a = root → N a = 0 := by
-    intro a ha
-    simp [N, nvec_root root src next hcyc _ ha, ha]
-  have hloc : ∀ u, u ≠ root → ∃ a0 a1, t.val u = some a0 ∧ t'.val u = some a1 ∧
-      src a0 = u ∧ src a1 = u ∧ (∀ b, src b = u → N a0 ≤ N b ∧ N b ≤ N a1 ∧ N a1 ≤ N a0 + 1) ∧
-      (N a0 = N a1 → a0 = a1) := by
-    intro u hu
-    obtain ⟨a0, h0, hs0⟩ := t.2.2.1 u hu
-    obtain ⟨a1, h1, hs1⟩ := t'.2.2.1 u hu
-    have hN : ∀ b, src b = u → N b = (if idx src next hcyc b ≤ idx src next hcyc a1 then 1 else 0)
-        - (if idx src next hcyc b ≤ idx src next hcyc a0 then 1 else 0) - (f u - f root) := by
-      intro b hb
-      simp only [N, Pi.sub_apply, nvec_at root src next hcyc _ hu h0 hb,
-        nvec_at root src next hcyc _ hu h1 hb, hb]
-    refine ⟨a0, a1, h0, h1, hs0, hs1, fun b hb => ?_, fun he => ?_⟩
-    · rw [hN b hb, hN a0 hs0, hN a1 hs1]
-      split_ifs <;> omega
-    · rw [hN a0 hs0, hN a1 hs1] at he
-      apply idx_inj src next hcyc (hs0.trans hs1.symm)
-      split_ifs at he <;> omega
-  have hle : ∀ a, N a ≤ 0 := by
-    refine max_lemma root src rev hrev t'.val t'.2.2.2 N hroot (fun u hu => ?_) hdvN
-    obtain ⟨a0, a1, -, h1, hs0, hs1, hb, -⟩ := hloc u hu
-    refine ⟨a1, h1, hs1, fun b hbu => ?_⟩
-    have := hb b hbu
-    have := hb a0 hs0
-    omega
-  have hge : ∀ a, (-N) a ≤ 0 := by
-    refine max_lemma root src rev hrev t.val t.2.2.2 (-N) (fun a ha => by simp [hroot a ha])
-      (fun u hu => ?_) (fun w hw => by rw [dv_neg]; simp [hdvN w hw])
-    obtain ⟨a0, a1, h0, -, hs0, hs1, hb, -⟩ := hloc u hu
-    refine ⟨a0, h0, hs0, fun b hbu => ?_⟩
-    have := hb b hbu
-    simp only [Pi.neg_apply]
-    omega
-  apply Subtype.ext
-  funext u
-  by_cases hu : u = root
-  · rw [hu, t.2.1, t'.2.1]
-  · obtain ⟨a0, a1, h0, h1, -, -, -, he⟩ := hloc u hu
-    have e0 := hle a0
-    have e1 := hge a0
-    have e2 := hle a1
-    have e3 := hge a1
-    simp only [Pi.neg_apply] at e1 e3
-    rw [h0, h1, he (by omega)]
-
-end Inj2
-
-section Term
-
-variable {V A : Type*} [Fintype V] [Fintype A] [DecidableEq V]
-  (root : V) (src : A → V) (rev next : Equiv.Perm A)
-
-lemma conn_symm (hrev : ∀ a, rev (rev a) = a) (u w : V)
-    (h : Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) u w) :
-    Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) w u := by
-  induction h with
-  | refl => exact Relation.ReflTransGen.refl
-  | tail _ hbc ih =>
-    obtain ⟨a, ha, hw⟩ := hbc
-    exact Relation.ReflTransGen.head ⟨rev a, hw, by rw [hrev]; exact ha⟩ ih
-
-def cnt (f : ℕ → V) (n : ℕ) (u : V) : ℕ := ((Finset.range n).filter (fun k => f k = u)).card
-
-lemma cnt_succ (f : ℕ → V) (n : ℕ) (u : V) :
-    cnt f (n + 1) u = cnt f n u + if f n = u then 1 else 0 := by
-  simp only [cnt, Finset.range_add_one, Finset.filter_insert]
+lemma sum_rev [Fintype A] (k : A → ℤ) : ∑ a : A, k (G.rev a) = ∑ a : A, k a := Equiv.sum_comp G.rev k
+
+lemma sum_dv [Fintype V] [Fintype A] [DecidableEq V] (k : A → ℤ) : ∑ v : V, dv G k v = 0 := by
+  unfold dv
+  rw [sum_fiber G (fun _ a => k a - k (G.rev a)), Finset.sum_sub_distrib, sum_rev]
+  simp
+
+lemma lap_eq_dv [Fintype A] [DecidableEq V] (c : V → ℤ) : lap G c = dv G (fun a => c (G.src a)) := by
+  funext v
+  unfold lap dv
+  refine Finset.sum_congr rfl (fun a _ => ?_)
   split_ifs with h
-  · rw [Finset.card_insert_of_notMem (by simp)]
+  · subst h; rfl
   · rfl
 
-lemma cnt_mono (f : ℕ → V) (u : V) {m n : ℕ} (h : m ≤ n) : cnt f m u ≤ cnt f n u := by
-  induction h with
-  | refl => exact le_refl _
-  | step _ ih => rw [cnt_succ]; omega
+lemma dv_add [Fintype A] [DecidableEq V] (k l : A → ℤ) : dv G (k + l) = dv G k + dv G l := by
+  funext v
+  simp only [dv, Pi.add_apply, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl (fun a _ => ?_)
+  split_ifs <;> ring
 
-lemma good_iter (hsrc : ∀ a, src (next a) = src a) (s0 : V × (V → Option A))
-    (hs0 : Good root src s0.2) (n : ℕ) : Good root src ((step root src rev next)^[n] s0).2 := by
+lemma dv_sub [Fintype A] [DecidableEq V] (k l : A → ℤ) : dv G (k - l) = dv G k - dv G l := by
+  funext v
+  simp only [dv, Pi.sub_apply, ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl (fun a _ => ?_)
+  split_ifs <;> ring
+
+lemma dv_zero [Fintype A] [DecidableEq V] : dv G (0 : A → ℤ) = 0 := by
+  funext v
+  simp [dv]
+
+lemma lap_add [Fintype A] [DecidableEq V] (c d : V → ℤ) : lap G (c + d) = lap G c + lap G d := by
+  rw [lap_eq_dv, lap_eq_dv, lap_eq_dv, ← dv_add]
+  rfl
+
+lemma lap_sub [Fintype A] [DecidableEq V] (c d : V → ℤ) : lap G (c - d) = lap G c - lap G d := by
+  rw [lap_eq_dv, lap_eq_dv, lap_eq_dv, ← dv_sub]
+  rfl
+
+lemma lap_zero [Fintype A] [DecidableEq V] : lap G (0 : V → ℤ) = 0 := by
+  rw [lap_eq_dv]
+  exact dv_zero G
+
+lemma lap_neg [Fintype A] [DecidableEq V] (c : V → ℤ) : lap G (-c) = -lap G c := by
+  have h := lap_sub G 0 c
+  rw [lap_zero, zero_sub, zero_sub] at h
+  exact h
+
+lemma sum_lap [Fintype V] [Fintype A] [DecidableEq V] (c : V → ℤ) : ∑ v : V, lap G c v = 0 := by
+  rw [lap_eq_dv]
+  exact sum_dv G _
+
+lemma sum_ev [Fintype V] [DecidableEq V] (x : V) : ∑ v : V, ev x v = 1 := by
+  simp [ev]
+
+lemma dv_split [Fintype A] [DecidableEq V] (k : A → ℤ) (v : V) :
+    dv G k v = (∑ a : A, if G.src a = v then k a else 0)
+      - ∑ a : A, if G.src (G.rev a) = v then k a else 0 := by
+  unfold dv
+  rw [← Equiv.sum_comp G.rev (fun a => if G.src (G.rev a) = v then k a else 0),
+    ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl (fun a _ => ?_)
+  simp only [G.hrev]
+  split_ifs <;> ring
+
+lemma dv_single [Fintype A] [DecidableEq V] [DecidableEq A] (b : A) :
+    dv G (fun d => if d = b then 1 else 0) = ev (G.src b) - ev (G.src (G.rev b)) := by
+  funext v
+  rw [dv_split]
+  have h1 : ∀ a : A, (if G.src a = v then (if a = b then (1 : ℤ) else 0) else 0)
+      = if a = b then (if G.src b = v then (1 : ℤ) else 0) else 0 := by
+    intro a
+    by_cases h : a = b
+    · subst h; simp
+    · simp [h]
+  have h2 : ∀ a : A, (if G.src (G.rev a) = v then (if a = b then (1 : ℤ) else 0) else 0)
+      = if a = b then (if G.src (G.rev b) = v then (1 : ℤ) else 0) else 0 := by
+    intro a
+    by_cases h : a = b
+    · subst h; simp
+    · simp [h]
+  simp only [h1, h2, Finset.sum_ite_eq', Finset.mem_univ, if_true, ev, Pi.sub_apply]
+  simp only [eq_comm]
+
+lemma harmonic [Fintype V] [Fintype A] [DecidableEq V]
+    (hconn : ∀ v, Relation.ReflTransGen
+      (fun u w => ∃ a, G.src a = u ∧ G.src (G.rev a) = w) G.root v)
+    (q : V → ℤ) (h : lap G q = 0) : ∀ v, q v = q G.root := by
+  have key : ∀ a : A, q (G.src a) = q (G.src (G.rev a)) := by
+    have e1 : ∑ a : A, q (G.src a) * (q (G.src a) - q (G.src (G.rev a))) = 0 := by
+      rw [← sum_fiber G (fun v a => q v * (q v - q (G.src (G.rev a))))]
+      refine Finset.sum_eq_zero (fun v _ => ?_)
+      have hv := congrFun h v
+      simp only [lap, Pi.zero_apply] at hv
+      have h3 : ∑ a : A, (if G.src a = v then q v * (q v - q (G.src (G.rev a))) else 0)
+          = q v * ∑ a : A, (if G.src a = v then q v - q (G.src (G.rev a)) else 0) := by
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl (fun a _ => ?_)
+        split_ifs <;> simp
+      rw [h3, hv, mul_zero]
+    have e2 : ∑ a : A, q (G.src (G.rev a)) * (q (G.src (G.rev a)) - q (G.src a)) = 0 := by
+      have h4 := Equiv.sum_comp G.rev
+        (fun a => q (G.src a) * (q (G.src a) - q (G.src (G.rev a))))
+      simp only [G.hrev] at h4
+      rw [h4]
+      exact e1
+    have e3 : ∑ a : A, (q (G.src a) - q (G.src (G.rev a))) ^ 2 = 0 := by
+      have h5 : ∀ a : A, (q (G.src a) - q (G.src (G.rev a))) ^ 2
+          = q (G.src a) * (q (G.src a) - q (G.src (G.rev a)))
+            + q (G.src (G.rev a)) * (q (G.src (G.rev a)) - q (G.src a)) := by
+        intro a; ring
+      simp only [h5, Finset.sum_add_distrib, e1, e2, add_zero]
+    intro a
+    have h6 := (Finset.sum_eq_zero_iff_of_nonneg (fun a _ => sq_nonneg _)).1 e3 a
+      (Finset.mem_univ a)
+    have h7 := pow_eq_zero_iff (two_ne_zero) |>.1 h6
+    linarith
+  intro v
+  induction hconn v with
+  | refl => rfl
+  | tail _ hbc ih =>
+    obtain ⟨a, rfl, rfl⟩ := hbc
+    rw [← key a]
+    exact ih
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+noncomputable def bsv (x : V) (d : A) : A :=
+  if h : ∃ a, G.src a = x then Classical.choose h else d
+end
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+noncomputable def bs (d : A) : A := bsv G (G.src d) d
+end
+
+lemma src_bs [Fintype A] [DecidableEq V] (d : A) : G.src (bs G d) = G.src d := by
+  have h : ∃ a, G.src a = G.src d := ⟨d, rfl⟩
+  unfold bs bsv
+  rw [dif_pos h]
+  exact Classical.choose_spec h
+
+lemma bs_congr [Fintype A] [DecidableEq V] {d d' : A} (h : G.src d = G.src d') : bs G d = bs G d' := by
+  have h' : ∃ a, G.src a = G.src d' := ⟨d', rfl⟩
+  unfold bs
+  rw [h]
+  unfold bsv
+  rw [dif_pos h', dif_pos h']
+
+lemma src_iter (n : ℕ) (a : A) : G.src (G.next^[n] a) = G.src a := by
   induction n with
-  | zero => exact hs0
-  | succ n ih =>
-    rw [Function.iterate_succ_apply']
-    exact step_good root src rev next hsrc _ ih
+  | zero => rfl
+  | succ n ih => rw [Function.iterate_succ_apply', G.hsrc, ih]
 
-lemma rot_iter (hsrc : ∀ a, src (next a) = src a) (s0 : V × (V → Option A))
-    (hs0 : Good root src s0.2) (u : V) (hu : u ≠ root) (n : ℕ) :
-    ((step root src rev next)^[n] s0).2 u =
-      Option.map (next^[cnt (fun k => ((step root src rev next)^[k] s0).1) n u]) (s0.2 u) := by
-  induction n with
-  | zero =>
-    simp only [cnt, Finset.range_zero, Finset.filter_empty, Finset.card_empty,
-      Function.iterate_zero, id]
-    cases s0.2 u <;> rfl
-  | succ n ih =>
-    rw [cnt_succ]
-    have hg := good_iter root src rev next hsrc s0 hs0 n
-    rw [Function.iterate_succ_apply']
-    generalize hsn : (step root src rev next)^[n] s0 = sn at ih hg ⊢
-    obtain ⟨p, ρ⟩ := sn
-    change Good root src ρ at hg
-    simp only at ih ⊢
-    by_cases hp : p = root
-    · subst hp
-      rw [step_of_eq, if_neg (Ne.symm hu), add_zero]
-      exact ih
-    obtain ⟨a, ha, -⟩ := hg.2 p hp
-    rw [step_of_ne root src rev next hp ha]
-    by_cases hup : p = u
-    · subst hup
-      rw [if_pos rfl]
-      simp only [Function.update_self]
-      rw [ha] at ih
-      cases h0 : s0.2 p with
-      | none => rw [h0] at ih; simp at ih
-      | some a0 =>
-        rw [h0] at ih
-        simp only [Option.map_some, Option.some.injEq] at ih ⊢
-        rw [Function.iterate_succ_apply', ih]
-    · rw [if_neg hup, add_zero]
-      simp only [Function.update_of_ne (Ne.symm hup)]
-      exact ih
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+noncomputable def idx (d : A) : ℕ := Nat.find (G.hcyc (bs G d) d (src_bs G d))
+end
 
-lemma terminates (hrev : ∀ a, rev (rev a) = a)
-    (hconn : ∀ v, Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) root v)
-    (hsrc : ∀ a, src (next a) = src a)
-    (hcyc : ∀ a b, src a = src b → ∃ n : ℕ, next^[n] a = b)
-    (s0 : V × (V → Option A)) (hs0 : Good root src s0.2) :
-    ∃ n, ((step root src rev next)^[n] s0).1 = root := by
-  classical
-  by_contra hne
-  push Not at hne
-  set f : ℕ → V := fun k => ((step root src rev next)^[k] s0).1 with hf
-  have hInf0 : ∃ u, ∀ N, ∃ n, N ≤ n ∧ f n = u := by
-    by_contra h
-    push Not at h
-    choose Nf hNf using h
-    have := hNf (f (∑ u, Nf u)) (∑ u, Nf u)
-      (Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _))
-    exact this rfl
-  have hprop : ∀ u, (∀ N, ∃ n, N ≤ n ∧ f n = u) → ∀ b, src b = u →
-      ∀ N, ∃ n, N ≤ n ∧ f n = src (rev b) := by
-    intro u hInf b hb N
-    have hu : u ≠ root := by
-      obtain ⟨n, -, hn⟩ := hInf 0
-      rw [← hn]; exact hne n
-    obtain ⟨a0, ha0, hsa0⟩ := hs0.2 u hu
-    obtain ⟨j, hj⟩ := hcyc a0 b (hsa0.trans hb.symm)
-    have hP := orderOf_pos next
-    set P := orderOf next
-    set cs := j + P * (cnt f N u + 1) with hcs
-    have hcs1 : cnt f N u + 1 ≤ cs := by
-      have : cnt f N u + 1 ≤ P * (cnt f N u + 1) := Nat.le_mul_of_pos_left _ hP
-      omega
-    have hunb : ∀ c, ∃ n, c ≤ cnt f n u := by
-      intro c
-      induction c with
-      | zero => exact ⟨0, Nat.zero_le _⟩
-      | succ c ih =>
-        obtain ⟨n, hn⟩ := ih
-        obtain ⟨m, hm, hfm⟩ := hInf n
-        refine ⟨m + 1, ?_⟩
-        rw [cnt_succ, if_pos hfm]
-        have := cnt_mono f u hm
-        omega
-    have hex : ∃ n, cs ≤ cnt f n u := hunb cs
-    have hk := Nat.find_spec hex
-    have hk0 : Nat.find hex ≠ 0 := by
-      intro h0
-      rw [h0] at hk
-      simp [cnt] at hk
-      omega
-    obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero hk0
-    have hmin : ¬ cs ≤ cnt f n u := Nat.find_min hex (by omega)
-    rw [hn, cnt_succ] at hk
-    have hfn : f n = u := by
-      by_contra h; rw [if_neg h] at hk; omega
-    rw [if_pos hfn] at hk
-    have hceq : cnt f (n + 1) u = cs := by rw [cnt_succ, if_pos hfn]; omega
-    have hNn : N ≤ n := by
-      by_contra h
-      have := cnt_mono f u (show n + 1 ≤ N by omega)
-      omega
-    refine ⟨n + 1, by omega, ?_⟩
-    have hrot := rot_iter root src rev next hsrc s0 hs0 u hu (n + 1)
-    rw [ha0] at hrot
-    simp only [Option.map_some] at hrot
-    have hper : next^[cs] a0 = b := by
-      rw [hcs, Equiv.Perm.iterate_eq_pow, pow_add, pow_mul, pow_orderOf_eq_one, one_pow,
-        mul_one, ← Equiv.Perm.iterate_eq_pow, hj]
-    change cnt f (n + 1) u = cs at hceq
-    rw [show cnt (fun k => ((step root src rev next)^[k] s0).1) (n + 1) u = cs from hceq,
-      hper] at hrot
-    have hg := good_iter root src rev next hsrc s0 hs0 n
-    simp only [hf]
-    rw [Function.iterate_succ_apply'] at hrot ⊢
-    have hfn' : ((step root src rev next)^[n] s0).1 = u := hfn
-    generalize (step root src rev next)^[n] s0 = sn at hrot hg hfn'
-    obtain ⟨p, ρ⟩ := sn
-    change Good root src ρ at hg
-    simp only at hfn'
-    subst hfn'
-    obtain ⟨a, ha, -⟩ := hg.2 p hu
-    rw [step_of_ne root src rev next hu ha] at hrot ⊢
-    simp only [Function.update_self, Option.some.injEq] at hrot
-    rw [hrot]
-  obtain ⟨u0, hu0⟩ := hInf0
-  have hpath := conn_symm src rev hrev _ _ (hconn u0)
-  have : ∀ w, Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) u0 w →
-      ∀ N, ∃ n, N ≤ n ∧ f n = w := by
-    intro w h
-    induction h with
-    | refl => exact hu0
-    | tail _ hbc ih =>
-      obtain ⟨a, ha, hw⟩ := hbc
-      rw [← hw]
-      exact hprop _ ih a ha
-  obtain ⟨n, -, hn⟩ := this root hpath 0
-  exact hne n hn
+lemma idx_spec [Fintype A] [DecidableEq V] [DecidableEq A] (d : A) : G.next^[idx G d] (bs G d) = d :=
+  Nat.find_spec (G.hcyc (bs G d) d (src_bs G d))
 
-def Inv (p : V) (ρ : V → Option A) : Prop :=
-  ∀ w, ∃ n : ℕ, (parent root src rev ρ)^[n] w = root ∨ (parent root src rev ρ)^[n] w = p
+lemma idx_min [Fintype A] [DecidableEq V] [DecidableEq A] (d : A) {n : ℕ} (h : G.next^[n] (bs G d) = d) : idx G d ≤ n :=
+  Nat.find_min' _ h
 
-lemma step_Inv (s : V × (V → Option A)) (hg : Good root src s.2) (hi : Inv root src rev s.1 s.2) :
-    Inv root src rev (step root src rev next s).1 (step root src rev next s).2 := by
-  obtain ⟨p, ρ⟩ := s
-  change Good root src ρ at hg
-  change Inv root src rev p ρ at hi
-  by_cases hp : p = root
-  · subst hp; rw [step_of_eq]; exact hi
-  obtain ⟨a, ha, -⟩ := hg.2 p hp
-  rw [step_of_ne root src rev next hp ha]
-  simp only
-  have hpar_ne : ∀ x, x ≠ p → parent root src rev (Function.update ρ p (some (next a))) x =
-      parent root src rev ρ x := by
-    intro x hx; simp [parent, Function.update_of_ne hx]
-  have hpar_p : parent root src rev (Function.update ρ p (some (next a))) p =
-      src (rev (next a)) := by simp [parent]
-  have key : ∀ n w, ((parent root src rev ρ)^[n] w = root ∨ (parent root src rev ρ)^[n] w = p) →
-      ∃ m : ℕ, (parent root src rev (Function.update ρ p (some (next a))))^[m] w = root ∨
-        (parent root src rev (Function.update ρ p (some (next a))))^[m] w = src (rev (next a)) := by
+lemma idx_inj [Fintype A] [DecidableEq V] [DecidableEq A] {d d' : A} (hs : G.src d = G.src d') (hi : idx G d = idx G d') : d = d' := by
+  have h1 := idx_spec G d
+  have h2 := idx_spec G d'
+  rw [hi, bs_congr G hs] at h1
+  exact h1.symm.trans h2
+
+lemma idx_next_of_ne_zero [Fintype A] [DecidableEq V] [DecidableEq A] (a : A) (h : idx G (G.next a) ≠ 0) :
+    idx G (G.next a) = idx G a + 1 := by
+  have hb : bs G (G.next a) = bs G a := bs_congr G (G.hsrc a)
+  apply le_antisymm
+  · apply idx_min
+    rw [hb, Function.iterate_succ_apply', idx_spec]
+  · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h
+    have h1 := idx_spec G (G.next a)
+    rw [hk, hb, Function.iterate_succ_apply'] at h1
+    have h2 := G.next.injective h1
+    have h3 := idx_min G a h2
+    omega
+
+lemma idx_zero_iff [Fintype A] [DecidableEq V] [DecidableEq A] (d : A) : idx G d = 0 ↔ d = bs G d := by
+  constructor
+  · intro h
+    have h1 := idx_spec G d
+    rw [h] at h1
+    exact h1.symm
+  · intro h
+    have h1 : idx G d ≤ 0 := idx_min G d (n := 0) h.symm
+    omega
+
+lemma idx_le_of_wrap [Fintype A] [DecidableEq V] [DecidableEq A] (a : A) (h : idx G (G.next a) = 0) {d : A} (hd : G.src d = G.src a) :
+    idx G d ≤ idx G a := by
+  have hb : bs G (G.next a) = bs G a := bs_congr G (G.hsrc a)
+  have h0 : G.next a = bs G a := by
+    rw [← hb]
+    exact (idx_zero_iff G _).1 h
+  have hp : Function.IsPeriodicPt G.next (idx G a + 1) (bs G a) := by
+    unfold Function.IsPeriodicPt Function.IsFixedPt
+    rw [Function.iterate_succ_apply', idx_spec, h0]
+  have hd' : bs G d = bs G a := bs_congr G hd
+  have h1 := idx_spec G d
+  rw [hd'] at h1
+  have h2 : G.next^[idx G d % (idx G a + 1)] (bs G d) = d := by
+    rw [hd', hp.iterate_mod_apply]
+    exact h1
+  have h3 := idx_min G d h2
+  have h4 := Nat.mod_lt (idx G d) (show 0 < idx G a + 1 by omega)
+  omega
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+noncomputable def oidx (o : Option A) : ℕ := o.elim 0 (idx G)
+end
+
+lemma oidx_some [Fintype A] [DecidableEq V] [DecidableEq A] (b : A) : oidx G (some b) = idx G b := rfl
+
+lemma oidx_none [Fintype A] [DecidableEq V] [DecidableEq A] : oidx G (none : Option A) = 0 := rfl
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+noncomputable def U (t : V → Option A) : A → ℤ :=
+  fun d => if 0 < idx G d ∧ idx G d ≤ oidx G (t (G.src d)) then 1 else 0
+end
+
+lemma U_update [Fintype A] [DecidableEq V] [DecidableEq A] (t : V → Option A) (x : V) (a : A) (hta : t x = some a) (hsa : G.src a = x) :
+    U G (Function.update t x (some (G.next a)))
+      = U G t + (fun d => if d = G.next a then 1 else 0)
+        - (fun d => if idx G (G.next a) = 0 then ev x (G.src d) else 0) := by
+  funext d
+  simp only [U, Pi.add_apply, Pi.sub_apply, ev]
+  by_cases hd : G.src d = x
+  · subst hd
+    rw [Function.update_self, hta, oidx_some, oidx_some]
+    by_cases hw : idx G (G.next a) = 0
+    · have hle := idx_le_of_wrap G a hw hsa.symm
+      have hz : d = G.next a ↔ idx G d = 0 := by
+        rw [idx_zero_iff, bs_congr G hsa.symm, ← bs_congr G (G.hsrc a)]
+        have h9 := (idx_zero_iff G (G.next a)).1 hw
+        constructor
+        · intro h; rw [h]; exact h9
+        · intro h; rw [h]; exact h9.symm
+      simp only [hw, hz, eq_self, if_true]
+      split_ifs <;> omega
+    · have hn := idx_next_of_ne_zero G a hw
+      have he : d = G.next a ↔ idx G d = idx G a + 1 := by
+        constructor
+        · intro h; rw [h]; exact hn
+        · intro h
+          exact idx_inj G (by rw [G.hsrc, hsa]) (by rw [hn]; exact h)
+      rw [if_neg hw]
+      simp only [hn, he]
+      split_ifs <;> omega
+  · rw [Function.update_of_ne hd]
+    have h8 : d ≠ G.next a := fun h => hd (by rw [h, G.hsrc, hsa])
+    simp [h8, hd]
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+noncomputable def Ssum (t : V → Option A) : ℕ := ∑ v : V, oidx G (t v)
+end
+
+lemma Ssum_update [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A] (t : V → Option A) (x : V) (a : A) (hta : t x = some a) (b : A) :
+    Ssum G (Function.update t x (some b)) + idx G a = Ssum G t + idx G b := by
+  unfold Ssum
+  rw [← Finset.add_sum_erase Finset.univ (fun v => oidx G (Function.update t x (some b) v))
+      (Finset.mem_univ x),
+    ← Finset.add_sum_erase Finset.univ (fun v => oidx G (t v)) (Finset.mem_univ x)]
+  have h1 : ∑ v ∈ Finset.univ.erase x, oidx G (Function.update t x (some b) v)
+      = ∑ v ∈ Finset.univ.erase x, oidx G (t v) := by
+    refine Finset.sum_congr rfl (fun v hv => ?_)
+    rw [Function.update_of_ne (Finset.ne_of_mem_erase hv)]
+  rw [h1]
+  simp only [Function.update_self, hta, oidx_some]
+  omega
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+def Lat : AddSubgroup (V → ℤ) where
+  carrier := {d | ∃ c : V → ℤ, ∃ m : ℤ, d = lap G c + m • ev G.root}
+  zero_mem' := ⟨0, 0, by rw [lap_zero, zero_smul, add_zero]⟩
+  add_mem' := by
+    rintro _ _ ⟨c, m, rfl⟩ ⟨c', m', rfl⟩
+    exact ⟨c + c', m + m', by rw [lap_add, add_smul]; abel⟩
+  neg_mem' := by
+    rintro _ ⟨c, m, rfl⟩
+    exact ⟨-c, -m, by rw [lap_neg, neg_smul]; abel⟩
+end
+
+lemma mem_Lat [Fintype A] [DecidableEq V] (d : V → ℤ) : d ∈ Lat G ↔ ∃ c : V → ℤ, ∃ m : ℤ, d = lap G c + m • ev G.root :=
+  Iff.rfl
+
+lemma lap_mem [Fintype A] [DecidableEq V] (c : V → ℤ) : lap G c ∈ Lat G := ⟨c, 0, by rw [zero_smul, add_zero]⟩
+
+lemma ev_root_mem [Fintype A] [DecidableEq V] : ev G.root ∈ Lat G := ⟨0, 1, by rw [lap_zero, one_smul, zero_add]⟩
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+def Valid (t : V → Option A) : Prop :=
+  t G.root = none ∧ ∀ v, v ≠ G.root → ∃ a, t v = some a ∧ G.src a = v
+end
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+def Leads (x : V) (t : V → Option A) : Prop :=
+  ∀ v, ∃ n : ℕ, (parent G.root G.src G.rev t)^[n] v = G.root ∨
+    (parent G.root G.src G.rev t)^[n] v = x
+end
+
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+abbrev stp : V × (V → Option A) → V × (V → Option A) := step G.root G.src G.rev G.next
+end
+
+lemma step_eq [DecidableEq V] (x : V) (t : V → Option A) (hx : x ≠ G.root) (a : A) (ha : t x = some a) :
+    stp G (x, t) = (G.src (G.rev (G.next a)), Function.update t x (some (G.next a))) := by
+  simp [stp, step, hx, ha]
+
+lemma Valid_update [DecidableEq V] {t : V → Option A} (hv : Valid G t) {x : V} (hx : x ≠ G.root) (b : A)
+    (hb : G.src b = x) : Valid G (Function.update t x (some b)) := by
+  refine ⟨by rw [Function.update_of_ne (Ne.symm hx)]; exact hv.1, fun v hvr => ?_⟩
+  by_cases h : v = x
+  · subst h
+    exact ⟨b, by rw [Function.update_self], hb⟩
+  · rw [Function.update_of_ne h]
+    exact hv.2 v hvr
+
+lemma Leads_update [DecidableEq V] {t : V → Option A} {x : V} (hl : Leads G x t) (b : A) :
+    Leads G (G.src (G.rev b)) (Function.update t x (some b)) := by
+  have hp : ∀ v, v ≠ x → parent G.root G.src G.rev (Function.update t x (some b)) v
+      = parent G.root G.src G.rev t v := by
+    intro v hv
+    unfold parent
+    rw [Function.update_of_ne hv]
+  have hpx : parent G.root G.src G.rev (Function.update t x (some b)) x = G.src (G.rev b) := by
+    unfold parent
+    rw [Function.update_self]
+    rfl
+  have key : ∀ n v, ((parent G.root G.src G.rev t)^[n] v = G.root ∨
+      (parent G.root G.src G.rev t)^[n] v = x) →
+      ∃ m, (parent G.root G.src G.rev (Function.update t x (some b)))^[m] v = G.root ∨
+        (parent G.root G.src G.rev (Function.update t x (some b)))^[m] v
+          = G.src (G.rev b) := by
     intro n
     induction n with
     | zero =>
-      intro w hw
-      simp only [Function.iterate_zero, id] at hw
-      rcases hw with hw | hw
-      · exact ⟨0, Or.inl hw⟩
-      · exact ⟨1, Or.inr (by rw [hw]; simpa using hpar_p)⟩
+      intro v hv
+      rcases hv with hv | hv
+      · exact ⟨0, Or.inl hv⟩
+      · refine ⟨1, Or.inr ?_⟩
+        rw [Function.iterate_one, show v = x from hv, hpx]
     | succ n ih =>
-      intro w hw
-      by_cases hwp : w = p
-      · exact ⟨1, Or.inr (by rw [hwp]; simpa using hpar_p)⟩
-      rw [Function.iterate_succ_apply] at hw
-      obtain ⟨m, hm⟩ := ih _ hw
-      refine ⟨m + 1, ?_⟩
-      rw [Function.iterate_succ_apply, hpar_ne w hwp]
-      exact hm
-  intro w
-  obtain ⟨n, hn⟩ := hi w
-  exact key n w hn
+      intro v hv
+      by_cases hvx : v = x
+      · refine ⟨1, Or.inr ?_⟩
+        rw [Function.iterate_one, hvx, hpx]
+      · rw [Function.iterate_succ_apply] at hv
+        obtain ⟨m, hm⟩ := ih _ hv
+        refine ⟨m + 1, ?_⟩
+        rw [Function.iterate_succ_apply, hp v hvx]
+        exact hm
+  intro v
+  obtain ⟨n, hn⟩ := hl v
+  exact key n v hn
 
-lemma route_tree (hrev : ∀ a, rev (rev a) = a)
-    (hconn : ∀ v, Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) root v)
-    (hsrc : ∀ a, src (next a) = src a)
-    (hcyc : ∀ a b, src a = src b → ∃ n : ℕ, next^[n] a = b)
-    (v : V) (t : Trees root src rev) :
-    ∃ n, ((step root src rev next)^[n] (v, t.val)).1 = root ∧
-      Good root src ((step root src rev next)^[n] (v, t.val)).2 ∧
-      ∀ w, ∃ m : ℕ, (parent root src rev ((step root src rev next)^[n] (v, t.val)).2)^[m] w
-        = root := by
-  have hs0 : Good root src (v, t.val).2 := ⟨t.2.1, t.2.2.1⟩
-  obtain ⟨n, hn⟩ := terminates root src rev next hrev hconn hsrc hcyc _ hs0
-  refine ⟨n, hn, good_iter root src rev next hsrc _ hs0 n, ?_⟩
-  have hinv : ∀ k, Inv root src rev ((step root src rev next)^[k] (v, t.val)).1
-      ((step root src rev next)^[k] (v, t.val)).2 := by
-    intro k
-    induction k with
+lemma run_inv [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A] (x : V) (t : V → Option A) (hv : Valid G t) (hl : Leads G x t) (k : ℕ) :
+    (∀ j < k, ((stp G)^[j] (x, t)).1 ≠ G.root) →
+    ∃ q : V → ℤ, q G.root = 0 ∧ (∀ v, 0 ≤ q v) ∧ Valid G ((stp G)^[k] (x, t)).2 ∧
+      Leads G ((stp G)^[k] (x, t)).1 ((stp G)^[k] (x, t)).2 ∧
+      ev ((stp G)^[k] (x, t)).1 + dv G (U G ((stp G)^[k] (x, t)).2)
+        = ev x + dv G (U G t) - lap G q ∧
+      (q = 0 → Ssum G ((stp G)^[k] (x, t)).2 = Ssum G t + k) := by
+  induction k with
+  | zero =>
+    intro _
+    exact ⟨0, rfl, fun _ => le_rfl, hv, hl, by rw [lap_zero, sub_zero]; rfl, fun _ => rfl⟩
+  | succ k ih =>
+    intro hk
+    obtain ⟨q, hq0, hqn, hv', hl', hpot, hS⟩ := ih (fun j hj => hk j (Nat.lt_succ_of_lt hj))
+    have hy := hk k (Nat.lt_succ_self k)
+    rw [Function.iterate_succ_apply']
+    generalize (stp G)^[k] (x, t) = p at hy hv' hl' hpot hS ⊢
+    obtain ⟨y, s⟩ := p
+    simp only at hy hv' hl' hpot hS
+    obtain ⟨a, hsa, hsrc⟩ := hv'.2 y hy
+    rw [step_eq G y s hy a hsa]
+    simp only
+    have hUu := U_update G s y a hsa hsrc
+    by_cases hw : idx G (G.next a) = 0
+    · refine ⟨q + ev y, ?_, ?_, Valid_update G hv' hy _ (by rw [G.hsrc, hsrc]),
+        Leads_update G hl' _, ?_, ?_⟩
+      · simp [hq0, ev, Ne.symm hy]
+      · intro v
+        have h1 := hqn v
+        simp only [Pi.add_apply, ev]
+        split_ifs <;> omega
+      · simp only [hw, if_true] at hUu
+        rw [hUu, dv_sub, dv_add, dv_single, lap_add, G.hsrc, hsrc, ← lap_eq_dv]
+        linear_combination hpot
+      · intro hq'
+        exfalso
+        have h1 := congrFun hq' y
+        have h2 := hqn y
+        simp only [Pi.add_apply, ev, if_true, Pi.zero_apply] at h1
+        omega
+    · refine ⟨q, hq0, hqn, Valid_update G hv' hy _ (by rw [G.hsrc, hsrc]),
+        Leads_update G hl' _, ?_, ?_⟩
+      · simp only [hw, if_false] at hUu
+        have h0 : (fun _ : A => (0 : ℤ)) = 0 := rfl
+        rw [hUu, dv_sub, dv_add, dv_single, G.hsrc, hsrc, h0, dv_zero]
+        linear_combination hpot
+      · intro hq'
+        have h1 := hS hq'
+        have h2 := Ssum_update G s y a hsa (G.next a)
+        have h3 := idx_next_of_ne_zero G a hw
+        omega
+
+lemma terminates [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+    (hconn : ∀ v, Relation.ReflTransGen
+      (fun u w => ∃ a, G.src a = u ∧ G.src (G.rev a) = w) G.root v)
+    (x : V) (t : V → Option A) (hv : Valid G t) (hl : Leads G x t) :
+    ∃ n, ((stp G)^[n] (x, t)).1 = G.root := by
+  by_contra hne
+  simp only [not_exists] at hne
+  obtain ⟨n, m, hnm, hfe⟩ :=
+    Finite.exists_ne_map_eq_of_infinite (fun n : ℕ => (stp G)^[n] (x, t))
+  wlog hlt : n < m generalizing n m
+  · exact this m n hnm.symm hfe.symm (lt_of_le_of_ne (not_lt.1 hlt) hnm.symm)
+  obtain ⟨q0, -, -, hv', hl', -, -⟩ := run_inv G x t hv hl n (fun j _ => hne j)
+  have hiter : ∀ j, (stp G)^[j] ((stp G)^[n] (x, t)) = (stp G)^[j + n] (x, t) :=
+    fun j => (Function.iterate_add_apply _ j n _).symm
+  obtain ⟨q, hq0, hqn, -, -, hpot, hS⟩ :=
+    run_inv G ((stp G)^[n] (x, t)).1 ((stp G)^[n] (x, t)).2 hv' hl' (m - n)
+      (fun j _ => by rw [Prod.mk.eta, hiter]; exact hne _)
+  rw [Prod.mk.eta, hiter, Nat.sub_add_cancel hlt.le, ← hfe] at hpot hS
+  have hlap : lap G q = 0 := by linear_combination hpot
+  have hq : q = 0 := by
+    funext v
+    rw [harmonic G hconn q hlap v, hq0]
+    rfl
+  have h1 := hS hq
+  omega
+
+lemma route [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+    (hconn : ∀ v, Relation.ReflTransGen
+      (fun u w => ∃ a, G.src a = u ∧ G.src (G.rev a) = w) G.root v)
+    (v : V) (t : Trees G.root G.src G.rev) :
+    ∃ n : ℕ, ∃ t' : Trees G.root G.src G.rev, (stp G)^[n] (v, t.val) = (G.root, t'.val) ∧
+      (QuotientAddGroup.mk (dv G (U G t'.val)) : (V → ℤ) ⧸ Lat G)
+        = QuotientAddGroup.mk (dv G (U G t.val)) + QuotientAddGroup.mk (ev v) := by
+  have hv : Valid G t.val := ⟨t.2.1, t.2.2.1⟩
+  have hl : Leads G v t.val := fun w => (t.2.2.2 w).imp (fun n hn => Or.inl hn)
+  have hex := terminates G hconn v t.val hv hl
+  obtain ⟨q, hq0, -, hv', hl', hpot, -⟩ :=
+    run_inv G v t.val hv hl (Nat.find hex) (fun j hj => Nat.find_min hex hj)
+  have hroot := Nat.find_spec hex
+  refine ⟨Nat.find hex, ⟨((stp G)^[Nat.find hex] (v, t.val)).2, hv'.1, hv'.2, ?_⟩, ?_, ?_⟩
+  · intro w
+    obtain ⟨n, hn⟩ := hl' w
+    rw [hroot] at hn
+    exact ⟨n, hn.elim id id⟩
+  · exact Prod.ext hroot rfl
+  · rw [hroot] at hpot
+    have h1 : dv G (U G ((stp G)^[Nat.find hex] (v, t.val)).2)
+        = dv G (U G t.val) + ev v - (lap G q + ev G.root) := by
+      linear_combination hpot
+    show (QuotientAddGroup.mk (dv G (U G ((stp G)^[Nat.find hex] (v, t.val)).2)) :
+      (V → ℤ) ⧸ Lat G) = _
+    rw [h1, QuotientAddGroup.mk_sub, QuotientAddGroup.mk_add,
+      (QuotientAddGroup.eq_zero_iff _).2 (add_mem (lap_mem G q) (ev_root_mem G)), sub_zero]
+
+lemma comb [Fintype V] [Fintype A] [DecidableEq V] (t1 t2 : Trees G.root G.src G.rev) (g : A → ℤ) (c : V → ℤ)
+    (hg0 : ∀ a, 0 ≤ g a) (hg1 : ∀ a, g a ≤ 1)
+    (hbal : ∀ v, ∑ a : A,
+      (if G.src a = v then g a - g (G.rev a) - c v + c (G.src (G.rev a)) else 0) = 0)
+    (h1 : ∀ x a, t1.val x = some a → g a = 0)
+    (h2 : ∀ d, 0 < g d → ∀ a, t2.val (G.src d) = some a → 0 < g a)
+    (hroot : ∀ a, G.src a = G.root → g a = 0) :
+    ∀ a, g a = 0 := by
+  have hE : ∀ a : A, (c (G.src a) - c (G.src (G.rev a)))
+      * (g a - g (G.rev a) - (c (G.src a) - c (G.src (G.rev a)))) = 0 := by
+    have e1 : ∑ a : A, c (G.src a)
+        * (g a - g (G.rev a) - c (G.src a) + c (G.src (G.rev a))) = 0 := by
+      rw [← sum_fiber G (fun v a => c v * (g a - g (G.rev a) - c v + c (G.src (G.rev a))))]
+      refine Finset.sum_eq_zero (fun v _ => ?_)
+      have h3 : ∑ a : A, (if G.src a = v
+            then c v * (g a - g (G.rev a) - c v + c (G.src (G.rev a))) else 0)
+          = c v * ∑ a : A, (if G.src a = v
+            then g a - g (G.rev a) - c v + c (G.src (G.rev a)) else 0) := by
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl (fun a _ => ?_)
+        split_ifs <;> simp
+      rw [h3, hbal v, mul_zero]
+    have e2 : ∑ a : A, c (G.src (G.rev a))
+        * (g (G.rev a) - g a - c (G.src (G.rev a)) + c (G.src a)) = 0 := by
+      have h4 := Equiv.sum_comp G.rev
+        (fun a => c (G.src a) * (g a - g (G.rev a) - c (G.src a) + c (G.src (G.rev a))))
+      simp only [G.hrev] at h4
+      rw [h4]
+      exact e1
+    have e3 : ∑ a : A, (c (G.src a) - c (G.src (G.rev a)))
+        * (g a - g (G.rev a) - (c (G.src a) - c (G.src (G.rev a)))) = 0 := by
+      have h5 : ∀ a : A, (c (G.src a) - c (G.src (G.rev a)))
+          * (g a - g (G.rev a) - (c (G.src a) - c (G.src (G.rev a))))
+          = c (G.src a) * (g a - g (G.rev a) - c (G.src a) + c (G.src (G.rev a)))
+            + c (G.src (G.rev a))
+              * (g (G.rev a) - g a - c (G.src (G.rev a)) + c (G.src a)) := by
+        intro a; ring
+      simp only [h5, Finset.sum_add_distrib, e1, e2, add_zero]
+    have hnp : ∀ a ∈ (Finset.univ : Finset A), (c (G.src a) - c (G.src (G.rev a)))
+        * (g a - g (G.rev a) - (c (G.src a) - c (G.src (G.rev a)))) ≤ 0 := by
+      intro a _
+      have ha0 := hg0 a
+      have ha1 := hg1 a
+      have hb0 := hg0 (G.rev a)
+      have hb1 := hg1 (G.rev a)
+      rcases lt_trichotomy (c (G.src a) - c (G.src (G.rev a))) 0 with h | h | h
+      · exact mul_nonpos_of_nonpos_of_nonneg (by omega) (by omega)
+      · rw [h]; simp
+      · exact mul_nonpos_of_nonneg_of_nonpos (by omega) (by omega)
+    intro a
+    exact (Finset.sum_eq_zero_iff_of_nonpos hnp).1 e3 a (Finset.mem_univ a)
+  have hle : ∀ n v, (parent G.root G.src G.rev t1.val)^[n] v = G.root → c v ≤ c G.root := by
+    intro n
+    induction n with
     | zero =>
-      intro w
-      obtain ⟨m, hm⟩ := t.2.2.2 w
-      exact ⟨m, Or.inl hm⟩
-    | succ k ih =>
-      rw [Function.iterate_succ_apply']
-      exact step_Inv root src rev next _ (good_iter root src rev next hsrc _ hs0 k) ih
-  intro w
-  obtain ⟨m, hm⟩ := hinv n w
-  rw [hn] at hm
-  exact ⟨m, hm.elim id id⟩
+      intro v hv
+      rw [show v = G.root from hv]
+    | succ n ih =>
+      intro v hv
+      by_cases hvr : v = G.root
+      · rw [hvr]
+      · rw [Function.iterate_succ_apply] at hv
+        obtain ⟨a, hta, hsa⟩ := t1.2.2.1 v hvr
+        have hpar : parent G.root G.src G.rev t1.val v = G.src (G.rev a) := by
+          unfold parent
+          rw [hta]
+          rfl
+        rw [hpar] at hv
+        have h3 := ih _ hv
+        have h4 := hE a
+        have h5 := h1 v a hta
+        have h6 := hg0 (G.rev a)
+        rw [hsa, h5] at h4
+        rcases mul_eq_zero.1 h4 with h | h <;> omega
+  have hcr : ∀ v, c v ≤ c G.root := fun v => by
+    obtain ⟨n, hn⟩ := t1.2.2.2 v
+    exact hle n v hn
+  have hbal2 : ∀ y, ∑ a : A, (if G.src a = y then g a + (c G.root - c (G.src a)) else 0)
+      = ∑ a : A, (if G.src a = y
+          then g (G.rev a) + (c G.root - c (G.src (G.rev a))) else 0) := by
+    intro y
+    rw [← sub_eq_zero, ← Finset.sum_sub_distrib]
+    refine (Finset.sum_congr rfl (fun a _ => ?_)).trans (hbal y)
+    split_ifs with h
+    · rw [h]; ring
+    · simp
+  have hX : ∀ n x, (∃ a, G.src a = x ∧ 0 < g a + (c G.root - c (G.src a))) →
+      ∃ a, G.src a = (parent G.root G.src G.rev t2.val)^[n] x ∧
+        0 < g a + (c G.root - c (G.src a)) := by
+    intro n
+    induction n with
+    | zero =>
+      intro x hx
+      exact hx
+    | succ n ih =>
+      intro x hx
+      rw [Function.iterate_succ_apply]
+      apply ih
+      obtain ⟨a, hax, hpos⟩ := hx
+      rw [hax] at hpos
+      have hxr : x ≠ G.root := by
+        intro hr
+        have h3 := hroot a (hax.trans hr)
+        rw [hr] at hpos
+        omega
+      obtain ⟨a2, hta2, hsa2⟩ := t2.2.2.1 x hxr
+      have hpar : parent G.root G.src G.rev t2.val x = G.src (G.rev a2) := by
+        unfold parent
+        rw [hta2]
+        rfl
+      rw [hpar]
+      have hf2 : 0 < g a2 + (c G.root - c (G.src a2)) := by
+        have h3 := hcr x
+        have h4 := hg0 a2
+        rw [hsa2]
+        by_cases h5 : c x < c G.root
+        · omega
+        · have h6 : 0 < g a := by omega
+          have h7 := h2 a h6 a2 (by rw [hax]; exact hta2)
+          omega
+      have hb := hbal2 (G.src (G.rev a2))
+      by_contra hno
+      simp only [not_exists, not_and, not_lt] at hno
+      have hL : ∑ a : A, (if G.src a = G.src (G.rev a2)
+          then g a + (c G.root - c (G.src a)) else 0) ≤ 0 := by
+        refine Finset.sum_nonpos (fun a _ => ?_)
+        split_ifs with h
+        · exact hno a h
+        · exact le_rfl
+      have hnn : ∀ a ∈ (Finset.univ : Finset A), 0 ≤ (if G.src a = G.src (G.rev a2)
+          then g (G.rev a) + (c G.root - c (G.src (G.rev a))) else 0) := by
+        intro a _
+        split_ifs
+        · have h8 := hg0 (G.rev a)
+          have h9 := hcr (G.src (G.rev a))
+          omega
+        · exact le_rfl
+      have h8 := Finset.single_le_sum hnn (Finset.mem_univ (G.rev a2))
+      rw [if_pos rfl, G.hrev] at h8
+      omega
+  intro a
+  by_contra hne
+  have hpos : 0 < g a + (c G.root - c (G.src a)) := by
+    have h3 := hg0 a
+    have h4 := hcr (G.src a)
+    omega
+  obtain ⟨n, hn⟩ := t2.2.2.2 (G.src a)
+  obtain ⟨b, hb, hbpos⟩ := hX n (G.src a) ⟨a, rfl, hpos⟩
+  rw [hn] at hb
+  have h3 := hroot b hb
+  rw [hb] at hbpos
+  omega
 
-end Term
-
-section Final
-
-variable {V A : Type*} [Fintype V] [Fintype A] [DecidableEq V]
-  (root : V) (src : A → V) (rev next : Equiv.Perm A)
-  (hcyc : ∀ a b, src a = src b → ∃ n : ℕ, next^[n] a = b)
-
-noncomputable def theta (t : Trees root src rev) : (V → ℤ) ⧸ H root src rev :=
-  QuotientAddGroup.mk' (H root src rev) (dv src rev (nvec root src next hcyc t.val))
-
-lemma theta_inj (hrev : ∀ a, rev (rev a) = a) :
-    Function.Injective (theta root src rev next hcyc) := by
-  intro t t' h
-  simp only [theta, QuotientAddGroup.mk'_apply, QuotientAddGroup.eq_iff_sub_mem] at h
-  exact (inj_core root src rev next hcyc hrev t' t h).symm
-
-lemma route_theta (hrev : ∀ a, rev (rev a) = a)
-    (hconn : ∀ v, Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) root v)
-    (hsrc : ∀ a, src (next a) = src a) (v : V) (t : Trees root src rev) :
-    ∃ n, ∃ t' : Trees root src rev, (step root src rev next)^[n] (v, t.val) = (root, t'.val) ∧
-      theta root src rev next hcyc t' = theta root src rev next hcyc t +
-        QuotientAddGroup.mk' (H root src rev) (fun w => if w = v then 1 else 0) := by
-  classical
-  obtain ⟨n, hn, hg, htr⟩ := route_tree root src rev next hrev hconn hsrc hcyc v t
-  let t' : Trees root src rev := ⟨((step root src rev next)^[n] (v, t.val)).2, hg.1, hg.2, htr⟩
-  refine ⟨n, t', Prod.ext hn rfl, ?_⟩
-  have hs0 : Good root src (v, t.val).2 := ⟨t.2.1, t.2.2.1⟩
-  have hphi : ∀ k, ∃ g : V → ℤ, Phi root src rev next hcyc ((step root src rev next)^[k] (v, t.val))
-      = Phi root src rev next hcyc (v, t.val) + Lap src rev g := by
-    intro k
-    induction k with
-    | zero => exact ⟨0, by funext w; simp [Lap]⟩
-    | succ k ih =>
-      obtain ⟨g, hg⟩ := ih
-      obtain ⟨g', hg'⟩ := step_phi root src rev next hcyc hrev hsrc _
-        (good_iter root src rev next hsrc _ hs0 k)
-      refine ⟨g + g', ?_⟩
-      rw [Function.iterate_succ_apply', hg', hg, Lap_add, add_assoc]
-  obtain ⟨g, hg⟩ := hphi n
-  simp only [Phi, hn] at hg
-  simp only [theta, QuotientAddGroup.mk'_apply]
-  rw [← QuotientAddGroup.mk_add, QuotientAddGroup.eq_iff_sub_mem]
-  have e : dv src rev (nvec root src next hcyc t'.val) -
-      (dv src rev (nvec root src next hcyc t.val) + fun w => if w = v then 1 else 0) =
-      Lap src rev g - (fun w => if w = root then 1 else 0) := by
-    funext w
-    have := congrFun hg w
-    simp only [Pi.add_apply] at this
-    simp only [Pi.sub_apply, Pi.add_apply]
-    change _ - (_ + _) = _
-    simp only [t']
-    linarith
-  rw [e]
-  refine sub_mem (Lap_mem_H _ _ _ _) ⟨0, fun w hw => ?_⟩
-  simp [hw, Lap]
-
-lemma theta_closed (hrev : ∀ a, rev (rev a) = a)
-    (hconn : ∀ v, Relation.ReflTransGen (fun u w => ∃ a, src a = u ∧ src (rev a) = w) root v)
-    (hsrc : ∀ a, src (next a) = src a) :
-    ∀ t k, ∃ t', theta root src rev next hcyc t' = theta root src rev next hcyc t + k := by
-  classical
-  set θ := theta root src rev next hcyc
-  set π := QuotientAddGroup.mk' (H root src rev)
-  let Q : ((V → ℤ) ⧸ H root src rev) → Prop := fun k => ∀ t, ∃ t', θ t' = θ t + k
-  have hQadd : ∀ k k', Q k → Q k' → Q (k + k') := by
-    intro k k' hk hk' t
-    obtain ⟨t1, h1⟩ := hk t
-    obtain ⟨t2, h2⟩ := hk' t1
-    exact ⟨t2, by rw [h2, h1, add_assoc]⟩
-  have hQ0 : Q 0 := fun t => ⟨t, by simp⟩
-  have hR : ∀ v, ∀ t, ∃ t', θ t' = θ t + π (fun w => if w = v then 1 else 0) := by
-    intro v t
-    obtain ⟨n, t', -, h⟩ := route_theta root src rev next hcyc hrev hconn hsrc v t
-    exact ⟨t', h⟩
-  have hQpos : ∀ v, Q (π (Pi.single v 1)) := by
+lemma phi_inj [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A] (t1 t2 : Trees G.root G.src G.rev)
+    (h : (QuotientAddGroup.mk (dv G (U G t1.val)) : (V → ℤ) ⧸ Lat G)
+      = QuotientAddGroup.mk (dv G (U G t2.val))) : t1 = t2 := by
+  rw [QuotientAddGroup.eq] at h
+  obtain ⟨c0, m, hc⟩ := h
+  let eps : V → ℤ := fun x => if oidx G (t2.val x) < oidx G (t1.val x) then 1 else 0
+  let g : A → ℤ := fun d => U G t2.val d - U G t1.val d + eps (G.src d)
+  have hg : g = U G t2.val - U G t1.val + (fun d => eps (G.src d)) := rfl
+  have hdg : dv G g = lap G (c0 + eps) + m • ev G.root := by
+    rw [hg, dv_add, dv_sub, ← lap_eq_dv, lap_add]
+    linear_combination hc
+  have hm : m = 0 := by
+    have h3 := congrArg (fun f : V → ℤ => ∑ v, f v) hdg
+    simp only [Pi.add_apply, Finset.sum_add_distrib, sum_dv, sum_lap, Pi.smul_apply,
+      ← Finset.smul_sum, sum_ev] at h3
+    simpa using h3.symm
+  have hbal : ∀ v, ∑ a : A, (if G.src a = v
+      then g a - g (G.rev a) - (c0 + eps) v + (c0 + eps) (G.src (G.rev a)) else 0) = 0 := by
     intro v
-    have : (Pi.single v 1 : V → ℤ) = fun w => if w = v then 1 else 0 := by
-      funext w; simp [Pi.single_apply]
-    rw [this]; exact hR v
-  have hQneg : ∀ v, Q (-π (Pi.single v 1)) := by
+    have h3 := congrFun hdg v
+    rw [hm, zero_smul, add_zero] at h3
+    simp only [dv, lap] at h3
+    rw [← sub_eq_zero, ← Finset.sum_sub_distrib] at h3
+    refine (Finset.sum_congr rfl (fun a _ => ?_)).trans h3
+    split_ifs <;> ring
+  have hg0 : ∀ a, 0 ≤ g a := by
+    intro a
+    simp only [g, U, eps]
+    split_ifs <;> omega
+  have hg1 : ∀ a, g a ≤ 1 := by
+    intro a
+    simp only [g, U, eps]
+    split_ifs <;> omega
+  have h1 : ∀ x a, t1.val x = some a → g a = 0 := by
+    intro x a hta
+    have hxr : x ≠ G.root := by
+      intro hr
+      rw [hr, t1.2.1] at hta
+      cases hta
+    obtain ⟨a', hta', hsa'⟩ := t1.2.2.1 x hxr
+    have haa : a' = a := Option.some.inj (hta'.symm.trans hta)
+    subst haa
+    simp only [g, U, eps, hsa', hta, oidx_some]
+    split_ifs <;> omega
+  have h2 : ∀ d, 0 < g d → ∀ a, t2.val (G.src d) = some a → 0 < g a := by
+    intro d hpos a hta
+    have hxr : G.src d ≠ G.root := by
+      intro hr
+      rw [hr, t2.2.1] at hta
+      cases hta
+    obtain ⟨a', hta', hsa'⟩ := t2.2.2.1 (G.src d) hxr
+    have haa : a' = a := Option.some.inj (hta'.symm.trans hta)
+    subst haa
+    simp only [g, U, eps, hsa', hta, oidx_some] at hpos ⊢
+    split_ifs at hpos ⊢ <;> omega
+  have hroot : ∀ a, G.src a = G.root → g a = 0 := by
+    intro a ha
+    simp only [g, U, eps, ha, t1.2.1, t2.2.1, oidx_none]
+    split_ifs <;> omega
+  have hzero := comb G t1 t2 g (c0 + eps) hg0 hg1 hbal h1 h2 hroot
+  apply Subtype.ext
+  funext x
+  by_cases hxr : x = G.root
+  · rw [hxr, t1.2.1, t2.2.1]
+  · obtain ⟨a1, hta1, hsa1⟩ := t1.2.2.1 x hxr
+    obtain ⟨a2, hta2, hsa2⟩ := t2.2.2.1 x hxr
+    have h3 := hzero a2
+    simp only [g, U, eps, hsa2, hta1, hta2, oidx_some] at h3
+    have h4 : idx G a1 = idx G a2 := by
+      split_ifs at h3 <;> omega
+    rw [hta1, hta2, idx_inj G (hsa1.trans hsa2.symm) h4]
+
+lemma phi_surj [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+    (hconn : ∀ v, Relation.ReflTransGen
+      (fun u w => ∃ a, G.src a = u ∧ G.src (G.rev a) = w) G.root v)
+    (t0 : Trees G.root G.src G.rev) (y : (V → ℤ) ⧸ Lat G) :
+    ∃ t : Trees G.root G.src G.rev,
+      (QuotientAddGroup.mk (dv G (U G t.val)) : (V → ℤ) ⧸ Lat G) = y := by
+  have hfin : Finite (Trees G.root G.src G.rev) := by
+    unfold Trees
+    infer_instance
+  let phi : Trees G.root G.src G.rev → (V → ℤ) ⧸ Lat G :=
+    fun t => QuotientAddGroup.mk (dv G (U G t.val))
+  have hroute : ∀ v, ∃ T : Trees G.root G.src G.rev → Trees G.root G.src G.rev,
+      ∀ t, phi (T t) = phi t + QuotientAddGroup.mk (ev v) := by
     intro v
-    choose R hRs using hQpos v
-    have hRinj : Function.Injective R := by
+    choose n T hT using route G hconn v
+    exact ⟨T, fun t => (hT t).2⟩
+  let H : AddSubgroup ((V → ℤ) ⧸ Lat G) :=
+    { carrier := {q | ∀ z, (∃ t, phi t = z) ↔ ∃ t, phi t = z + q}
+      zero_mem' := by
+        intro z
+        rw [add_zero]
+      add_mem' := by
+        intro a b ha hb z
+        rw [ha z, hb (z + a), add_assoc]
+      neg_mem' := by
+        intro a ha z
+        rw [ha (z + -a), neg_add_cancel_right] }
+  have hgen : ∀ v, (QuotientAddGroup.mk (ev v) : (V → ℤ) ⧸ Lat G) ∈ H := by
+    intro v z
+    obtain ⟨T, hT⟩ := hroute v
+    have hinj : Function.Injective T := by
       intro a b hab
-      apply theta_inj root src rev next hcyc hrev
-      have h1 := hRs a
-      have h2 := hRs b
-      rw [hab] at h1
-      exact add_right_cancel (h1.symm.trans h2)
-    haveI : Finite (Trees root src rev) := by unfold Trees; infer_instance
-    have hRsurj := Finite.injective_iff_surjective.1 hRinj
-    intro t
-    obtain ⟨t'', ht''⟩ := hRsurj t
-    refine ⟨t'', ?_⟩
-    have := hRs t''
-    rw [ht''] at this
-    rw [this]; abel
-  have hQsingle : ∀ v (c : ℤ), Q (π (Pi.single v c)) := by
-    intro v c
-    induction c using Int.induction_on with
-    | zero => simpa using hQ0
-    | succ i ih =>
-      rw [Pi.single_add, map_add]
-      exact hQadd _ _ ih (hQpos v)
-    | pred i ih =>
-      rw [Pi.single_sub, map_sub, sub_eq_add_neg]
-      exact hQadd _ _ ih (hQneg v)
-  intro t k
-  obtain ⟨d, rfl⟩ := QuotientAddGroup.mk'_surjective (H root src rev) k
-  have hd : d = ∑ v, Pi.single v (d v) := (Finset.univ_sum_single d).symm
-  rw [hd, map_sum]
-  revert t
-  refine Finset.induction_on (Finset.univ : Finset V) (by simpa using hQ0) ?_
-  intro v s hv ih
-  rw [Finset.sum_insert hv]
-  exact hQadd _ _ (hQsingle v (d v)) ih
+      apply phi_inj G
+      have h3 := hT a
+      rw [hab, hT b] at h3
+      exact (add_right_cancel h3).symm
+    have hsurj : Function.Surjective T := Finite.injective_iff_surjective.1 hinj
+    constructor
+    · rintro ⟨t, rfl⟩
+      exact ⟨T t, hT t⟩
+    · rintro ⟨t, ht⟩
+      obtain ⟨t', rfl⟩ := hsurj t
+      rw [hT t'] at ht
+      exact ⟨t', add_right_cancel ht⟩
+  have hall : ∀ d : V → ℤ, (QuotientAddGroup.mk d : (V → ℤ) ⧸ Lat G) ∈ H := by
+    intro d
+    have hd : d = ∑ v, d v • ev v := by
+      funext w
+      simp [ev, Finset.sum_apply]
+    have h4 : (QuotientAddGroup.mk (∑ v, d v • ev v) : (V → ℤ) ⧸ Lat G)
+        = ∑ v, d v • (QuotientAddGroup.mk (ev v) : (V → ℤ) ⧸ Lat G) := by
+      simp
+    rw [hd, h4]
+    exact H.sum_mem (fun v _ => H.zsmul_mem (hgen v) _)
+  obtain ⟨d, hd⟩ := QuotientAddGroup.mk_surjective (y - phi t0)
+  have h6 := (hall d (phi t0)).1 ⟨t0, rfl⟩
+  rw [hd, add_sub_cancel] at h6
+  exact h6
 
-end Final
+section
+variable [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+noncomputable def actHom {T Q M : Type*} [AddCommGroup Q] [AddGroup M] (Φ : T ≃ Q)
+    (π : M →+ Q) : Multiplicative M →* Equiv.Perm T where
+  toFun d :=
+    { toFun := fun t => Φ.symm (Φ t + π (Multiplicative.toAdd d))
+      invFun := fun t => Φ.symm (Φ t - π (Multiplicative.toAdd d))
+      left_inv := by intro t; simp
+      right_inv := by intro t; simp }
+  map_one' := by
+    ext t
+    simp
+  map_mul' := by
+    intro a b
+    ext t
+    simp [add_comm, add_left_comm]
+end
 
-lemma bike_false {V A : Type*} [Fintype A] [DecidableEq V] (root : V) (src : A → V)
-    (rev : A → A) : Bike root src rev (fun _ => false) :=
-  ⟨rfl, fun v => by simp [signedCut, mark]⟩
+lemma hc_double [Fintype A] [DecidableEq V] (s : V → Bool) (hb : Bike G.root G.src G.rev s) :
+    halfCut G.src G.rev s + halfCut G.src G.rev s = lap G (fun v => mark (s v)) := by
+  funext v
+  obtain ⟨k, hk⟩ := hb.2 v
+  show signedCut G.src G.rev s v / 2 + signedCut G.src G.rev s v / 2
+    = signedCut G.src G.rev s v
+  omega
 
+lemma mark_xor (a b : Bool) :
+    mark (xor a b) = mark a + mark b - (mark (a && b) + mark (a && b)) := by
+  cases a <;> cases b <;> rfl
 
-end OMA.S_mo_97282
+lemma bike_xor [Fintype A] [DecidableEq V] (s u : V → Bool) (hs : Bike G.root G.src G.rev s)
+    (hu : Bike G.root G.src G.rev u) :
+    Bike G.root G.src G.rev (fun v => xor (s v) (u v)) ∧
+    halfCut G.src G.rev (fun v => xor (s v) (u v))
+      - (halfCut G.src G.rev s + halfCut G.src G.rev u) ∈ Lat G := by
+  have key : lap G (fun v => mark (xor (s v) (u v)))
+      = lap G (fun v => mark (s v)) + lap G (fun v => mark (u v))
+        - (lap G (fun v => mark (s v && u v)) + lap G (fun v => mark (s v && u v))) := by
+    rw [← lap_add, ← lap_add, ← lap_sub]
+    congr 1
+    funext v
+    exact mark_xor _ _
+  have keyv : ∀ v, signedCut G.src G.rev (fun v => xor (s v) (u v)) v
+      = signedCut G.src G.rev s v + signedCut G.src G.rev u v
+        - (lap G (fun v => mark (s v && u v)) v + lap G (fun v => mark (s v && u v)) v) :=
+    fun v => congrFun key v
+  refine ⟨⟨by simp [hs.1, hu.1], fun v => ?_⟩, ?_⟩
+  · obtain ⟨p, hp⟩ := hs.2 v
+    obtain ⟨q, hq⟩ := hu.2 v
+    rw [keyv v, hp, hq]
+    exact ⟨p + q - lap G (fun v => mark (s v && u v)) v, by ring⟩
+  · have h3 : halfCut G.src G.rev (fun v => xor (s v) (u v))
+        - (halfCut G.src G.rev s + halfCut G.src G.rev u)
+        = -lap G (fun v => mark (s v && u v)) := by
+      funext v
+      obtain ⟨p, hp⟩ := hs.2 v
+      obtain ⟨q, hq⟩ := hu.2 v
+      have h4 := keyv v
+      simp only [halfCut, Pi.sub_apply, Pi.add_apply, Pi.neg_apply]
+      omega
+    rw [h3]
+    exact neg_mem (lap_mem G _)
 
-open OMA.S_mo_97282 in
+lemma bike_mem [Fintype V] [Fintype A] [DecidableEq V]
+    (hconn : ∀ v, Relation.ReflTransGen
+      (fun u w => ∃ a, G.src a = u ∧ G.src (G.rev a) = w) G.root v)
+    (s : V → Bool) (hs : Bike G.root G.src G.rev s) :
+    halfCut G.src G.rev s ∈ Lat G ↔ ∀ v, s v = false := by
+  constructor
+  · rintro ⟨f, m, hf⟩
+    have hd := hc_double G s hs
+    have h2 : lap G (fun v => mark (s v)) = lap G (f + f) + (m + m) • ev G.root := by
+      rw [← hd, hf, lap_add, add_smul]
+      abel
+    have hm : m + m = 0 := by
+      have h3 := congrArg (fun f : V → ℤ => ∑ v, f v) h2
+      simp only [Pi.add_apply, Finset.sum_add_distrib, sum_lap, Pi.smul_apply,
+        ← Finset.smul_sum, sum_ev] at h3
+      simpa using h3.symm
+    rw [hm, zero_smul, add_zero] at h2
+    have h4 : lap G ((fun v => mark (s v)) - (f + f)) = 0 := by
+      rw [lap_sub, h2, sub_self]
+    have h5 := harmonic G hconn _ h4
+    intro v
+    have h6 := h5 v
+    simp only [Pi.sub_apply, Pi.add_apply, hs.1] at h6
+    have e1 : mark true = 1 := rfl
+    have e0 : mark false = 0 := rfl
+    cases hsv : s v
+    · rfl
+    · rw [hsv, e1, e0] at h6
+      omega
+  · intro h
+    have h3 : halfCut G.src G.rev s = 0 := by
+      funext v
+      simp [halfCut, signedCut, h]
+    rw [h3]
+    exact zero_mem _
+
+lemma bike_double [Fintype V] [Fintype A] [DecidableEq V] (d : V → ℤ) :
+    d + d ∈ Lat G ↔ ∃ s : V → Bool, Bike G.root G.src G.rev s ∧
+      d - halfCut G.src G.rev s ∈ Lat G := by
+  constructor
+  · rintro ⟨f, m, hf⟩
+    obtain ⟨m', hm⟩ : ∃ m' : ℤ, m = m' + m' := by
+      refine ⟨∑ v, d v, ?_⟩
+      have h3 := congrArg (fun f : V → ℤ => ∑ v, f v) hf
+      simp only [Pi.add_apply, Finset.sum_add_distrib, sum_lap, Pi.smul_apply,
+        ← Finset.smul_sum, sum_ev] at h3
+      simpa using h3.symm
+    subst hm
+    let gg : V → ℤ := fun v => f v - f G.root
+    let s : V → Bool := fun v => decide (gg v % 2 = 1)
+    let hh : V → ℤ := fun v => (gg v - mark (s v)) / 2
+    have e1 : mark true = 1 := rfl
+    have e0 : mark false = 0 := rfl
+    have hgg : ∀ v, gg v = mark (s v) + (hh v + hh v) := by
+      intro v
+      simp only [hh, s]
+      by_cases hp : gg v % 2 = 1
+      · simp only [hp, decide_true, e1]
+        omega
+      · simp only [hp, decide_false, e0]
+        omega
+    have hlap : lap G f = lap G (fun v => mark (s v)) + (lap G hh + lap G hh) := by
+      have h1 : lap G f = lap G gg := by
+        funext v
+        simp only [lap, gg]
+        refine Finset.sum_congr rfl (fun a _ => ?_)
+        split_ifs <;> ring
+      rw [h1, ← lap_add, ← lap_add]
+      congr 1
+      funext v
+      exact hgg v
+    have hsc : ∀ v, signedCut G.src G.rev s v
+        = d v + d v - (m' * ev G.root v + m' * ev G.root v)
+          - (lap G hh v + lap G hh v) := by
+      intro v
+      have h1 := congrFun hf v
+      have h2 := congrFun hlap v
+      simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul] at h1 h2
+      show lap G (fun v => mark (s v)) v = _
+      linarith
+    refine ⟨s, ⟨?_, fun v => ?_⟩, hh, m', ?_⟩
+    · simp [s, gg]
+    · rw [hsc v]
+      exact ⟨d v - m' * ev G.root v - lap G hh v, by ring⟩
+    · funext v
+      have h1 := hsc v
+      simp only [Pi.sub_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul, halfCut]
+      rw [h1]
+      generalize m' * ev G.root v = z
+      omega
+  · rintro ⟨s, hb, hmem⟩
+    have h2 := hc_double G s hb
+    have h3 : d + d = (d - halfCut G.src G.rev s) + (d - halfCut G.src G.rev s)
+        + lap G (fun v => mark (s v)) := by
+      rw [← h2]
+      abel
+    rw [h3]
+    exact add_mem (add_mem hmem hmem) (lap_mem G _)
+
+theorem main_aux [Fintype V] [Fintype A] [DecidableEq V] [DecidableEq A]
+    (hconn : ∀ v, Relation.ReflTransGen
+      (fun u w => ∃ a, G.src a = u ∧ G.src (G.rev a) = w) G.root v) :
+    ∃ act : Multiplicative (V → ℤ) →* Equiv.Perm (Trees G.root G.src G.rev),
+      (∀ (v : V) (t : Trees G.root G.src G.rev), ∃ n : ℕ,
+        (step G.root G.src G.rev G.next)^[n] (v, t.val) =
+          (G.root, (act (Multiplicative.ofAdd
+            (fun w : V => if w = v then (1 : ℤ) else 0)) t).val)) ∧
+      (∀ t u : Trees G.root G.src G.rev, ∃ d : V → ℤ, act (Multiplicative.ofAdd d) t = u) ∧
+      (∀ d : V → ℤ, act (Multiplicative.ofAdd (d + d)) = 1 ↔
+        ∃ s : V → Bool, Bike G.root G.src G.rev s ∧
+          act (Multiplicative.ofAdd d)
+            = act (Multiplicative.ofAdd (halfCut G.src G.rev s))) ∧
+      (∀ (s : V → Bool), Bike G.root G.src G.rev s → ∀ t : Trees G.root G.src G.rev,
+        act (Multiplicative.ofAdd (halfCut G.src G.rev s)) t = t ↔ ∀ v, s v = false) ∧
+      (∀ (s u : V → Bool), Bike G.root G.src G.rev s → Bike G.root G.src G.rev u →
+        Bike G.root G.src G.rev (fun v => xor (s v) (u v)) ∧
+        act (Multiplicative.ofAdd (halfCut G.src G.rev (fun v => xor (s v) (u v)))) =
+          act (Multiplicative.ofAdd (halfCut G.src G.rev s)) *
+          act (Multiplicative.ofAdd (halfCut G.src G.rev u))) := by
+  rcases isEmpty_or_nonempty (Trees G.root G.src G.rev) with hE | ⟨⟨t0⟩⟩
+  · refine ⟨1, fun v t => isEmptyElim t, fun t u => isEmptyElim t, fun d => ?_,
+      fun s hs t => isEmptyElim t,
+      fun s u hs hu => ⟨(bike_xor G s u hs hu).1, Subsingleton.elim _ _⟩⟩
+    refine ⟨fun _ => ⟨fun _ => false, ?_, Subsingleton.elim _ _⟩,
+      fun _ => Subsingleton.elim _ _⟩
+    exact ⟨rfl, fun v => ⟨0, by simp [signedCut]⟩⟩
+  · let phi : Trees G.root G.src G.rev → (V → ℤ) ⧸ Lat G :=
+      fun t => QuotientAddGroup.mk (dv G (U G t.val))
+    have hbij : Function.Bijective phi :=
+      ⟨fun a b h => phi_inj G a b h, fun y => phi_surj G hconn t0 y⟩
+    let Φ := Equiv.ofBijective phi hbij
+    let act := actHom Φ (QuotientAddGroup.mk' (Lat G))
+    have hact : ∀ (d : V → ℤ) (t : Trees G.root G.src G.rev),
+        act (Multiplicative.ofAdd d) t
+          = Φ.symm (Φ t + (QuotientAddGroup.mk d : (V → ℤ) ⧸ Lat G)) := fun d t => rfl
+    have heq : ∀ d d' : V → ℤ, act (Multiplicative.ofAdd d) = act (Multiplicative.ofAdd d')
+        ↔ d - d' ∈ Lat G := by
+      intro d d'
+      constructor
+      · intro h
+        have h1 := congrArg (fun p : Equiv.Perm (Trees G.root G.src G.rev) => p t0) h
+        simp only [hact] at h1
+        have h2 := add_left_cancel (Φ.symm.injective h1)
+        exact QuotientAddGroup.eq_iff_sub_mem.1 h2
+      · intro h
+        ext t
+        rw [hact, hact, QuotientAddGroup.eq_iff_sub_mem.2 h]
+    have hfix : ∀ (d : V → ℤ) (t : Trees G.root G.src G.rev),
+        act (Multiplicative.ofAdd d) t = t ↔ d ∈ Lat G := by
+      intro d t
+      rw [hact, Equiv.symm_apply_eq]
+      constructor
+      · intro h
+        exact (QuotientAddGroup.eq_zero_iff d).1
+          (add_left_cancel (a := Φ t) (by rw [h, add_zero]))
+      · intro h
+        rw [(QuotientAddGroup.eq_zero_iff d).2 h, add_zero]
+    have hone : ∀ d : V → ℤ, act (Multiplicative.ofAdd d) = 1 ↔ d ∈ Lat G := by
+      intro d
+      have h1 := heq d 0
+      rw [ofAdd_zero, map_one, sub_zero] at h1
+      exact h1
+    refine ⟨act, ?_, ?_, ?_, ?_, ?_⟩
+    · intro v t
+      obtain ⟨n, t', hn, hphi⟩ := route G hconn v t
+      refine ⟨n, ?_⟩
+      have h1 : act (Multiplicative.ofAdd (fun w : V => if w = v then (1 : ℤ) else 0)) t
+          = t' := by
+        rw [hact, Equiv.symm_apply_eq]
+        exact hphi.symm
+      rw [h1]
+      exact hn
+    · intro t u
+      obtain ⟨d, hd⟩ := QuotientAddGroup.mk_surjective (Φ u - Φ t)
+      exact ⟨d, by rw [hact, hd, add_sub_cancel, Equiv.symm_apply_apply]⟩
+    · intro d
+      rw [hone, bike_double]
+      constructor
+      · rintro ⟨s, hb, hm⟩
+        exact ⟨s, hb, (heq _ _).2 hm⟩
+      · rintro ⟨s, hb, hm⟩
+        exact ⟨s, hb, (heq _ _).1 hm⟩
+    · intro s hs t
+      rw [hfix, bike_mem G hconn s hs]
+    · intro s u hs hu
+      obtain ⟨hb, hm⟩ := bike_xor G s u hs hu
+      refine ⟨hb, ?_⟩
+      rw [← map_mul, ← ofAdd_add]
+      exact (heq _ _).2 hm
+
+end
+
+end OMA.Sol97282
+
 theorem OMA.solution : type_of% @OMA.S_mo_97282.main := by
   intro V A _ _ _ root src rev next hrev hpair hconn hsrc hcyc
   classical
-  have hinj := theta_inj root src rev next hcyc hrev
-  have hcl := theta_closed root src rev next hcyc hrev hconn hsrc
-  have hπ : ∀ x y : V → ℤ, QuotientAddGroup.mk' (H root src rev) x =
-      QuotientAddGroup.mk' (H root src rev) y ↔ x - y ∈ H root src rev := fun x y => by
-    simp only [QuotientAddGroup.mk'_apply, QuotientAddGroup.eq_iff_sub_mem]
-  refine ⟨actOf (theta root src rev next hcyc) hinj hcl (QuotientAddGroup.mk' (H root src rev)),
-    ?_, ?_, ?_, ?_, ?_⟩
-  · intro v t
-    obtain ⟨n, t', hn, ht'⟩ := route_theta root src rev next hcyc hrev hconn hsrc v t
-    refine ⟨n, ?_⟩
-    rw [hn]
-    have : t' = actOf (theta root src rev next hcyc) hinj hcl
-        (QuotientAddGroup.mk' (H root src rev))
-        (Multiplicative.ofAdd (fun w : V => if w = v then (1 : ℤ) else 0)) t :=
-      hinj (by rw [actOf_spec (theta root src rev next hcyc) hinj hcl]; exact ht')
-    rw [this]
-  · intro t u
-    obtain ⟨d, hd⟩ := QuotientAddGroup.mk'_surjective (H root src rev)
-      (theta root src rev next hcyc u - theta root src rev next hcyc t)
-    exact ⟨d, hinj (by rw [actOf_spec (theta root src rev next hcyc) hinj hcl, hd]; abel)⟩
-  · intro d
-    rw [show (1 : Equiv.Perm (Trees root src rev)) = actOf (theta root src rev next hcyc) hinj hcl
-      (QuotientAddGroup.mk' (H root src rev)) (Multiplicative.ofAdd 0) by
-        rw [ofAdd_zero, map_one], actOf_eq_iff]
-    simp only [actOf_eq_iff, hπ, sub_zero]
-    by_cases hT : Nonempty (Trees root src rev)
-    · simp only [hT, forall_true_left]
-      constructor
-      · intro h; exact A3a root src rev d h
-      · rintro ⟨s, hs, h⟩; exact A3b root src rev d s hs h
-    · constructor
-      · intro _; exact ⟨fun _ => false, bike_false root src rev, fun h => absurd h hT⟩
-      · intro _ h; exact absurd h hT
-  · intro s hs t
-    rw [← A4 root src rev hrev hconn s hs]
-    constructor
-    · intro h
-      have := congrArg (theta root src rev next hcyc) h
-      rw [actOf_spec (theta root src rev next hcyc) hinj hcl] at this
-      have h0 : QuotientAddGroup.mk' (H root src rev) (halfCut src rev s) =
-          QuotientAddGroup.mk' (H root src rev) 0 := by
-        rw [map_zero]; exact add_eq_left.1 this
-      simpa using (hπ _ _).1 h0
-    · intro h
-      apply hinj
-      rw [actOf_spec (theta root src rev next hcyc) hinj hcl]
-      have h0 := (hπ (halfCut src rev s) 0).2 (by simpa using h)
-      rw [h0, map_zero, add_zero]
-  · intro s u hs hu
-    obtain ⟨hb, hm⟩ := A5 root src rev s u hs hu
-    refine ⟨hb, ?_⟩
-    rw [← map_mul, ← ofAdd_add, actOf_eq_iff]
-    intro _
-    exact (hπ _ _).2 hm
-
+  exact OMA.Sol97282.main_aux ⟨root, src, rev, next, hrev, hsrc, hcyc⟩ hconn
