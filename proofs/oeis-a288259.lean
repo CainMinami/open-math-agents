@@ -105,8 +105,7 @@ lemma step_flat (s : List ℕ) (hs : Valid s) : step (flat s) = flat (tau s) := 
 lemma tauIter_append (n : ℕ) (u v : List ℕ) : tau^[n] (u ++ v) = tau^[n] u ++ tau^[n] v := by
   induction n generalizing u v with
   | zero => rfl
-  | succ n ih => rw [Function.iterate_succ_apply, Function.iterate_succ_apply,
-      Function.iterate_succ_apply, tau_append, ih]
+  | succ n ih => simp only [Function.iterate_succ_apply, tau_append, ih]
 
 lemma tauIter_valid (n : ℕ) (s : List ℕ) (hs : Valid s) : Valid (tau^[n] s) := by
   cases n with
@@ -115,10 +114,7 @@ lemma tauIter_valid (n : ℕ) (s : List ℕ) (hs : Valid s) : Valid (tau^[n] s) 
     rw [Function.iterate_succ_apply']
     exact tau_valid _
 
-lemma tauIter_nil (n : ℕ) : tau^[n] [] = [] := by
-  induction n with
-  | zero => rfl
-  | succ n ih => rw [Function.iterate_succ_apply]; exact ih
+lemma tauIter_nil (n : ℕ) : tau^[n] [] = [] := Function.iterate_fixed rfl n
 
 lemma flat_length_pos (s : List ℕ) (hs : s ≠ []) : 1 ≤ (flat s).length := by
   rcases s with _ | ⟨k, s⟩
@@ -322,31 +318,8 @@ lemma E_zero (x : ℕ) (hx : 1 ≤ x ∧ x ≤ 4) : E x 0 ≤ 1.66 := by
   obtain ⟨hp1, hp2, hq1, hq2⟩ := pq_bounds
   obtain ⟨h1, h4⟩ := hx
   have hab : |u x 0| ≤ 0.54 ∧ |u x 1| ≤ 0.85 := by
-    unfold u
-    have e10 : g [3] = 3 - cc := by simp [g]
-    have e11 : g [4, 1] = 5 - 2 * cc := by simp [g]; ring
-    have e20 : g [4, 2] = 6 - 2 * cc := by simp [g]; ring
-    have e21 : g [4, 3, 1, 3] = 11 - 4 * cc := by simp [g]; ring
-    have e30 : g [4, 3, 1, 4, 1] = 13 - 5 * cc := by simp [g]; ring
-    have e31 : g [4, 3, 1, 4, 2, 3] = 17 - 6 * cc := by simp [g]; ring
-    have e40 : g [4, 3, 1, 3] = 11 - 4 * cc := e21
-    have e41 : g [4, 3, 1, 4, 2, 3] = 17 - 6 * cc := e31
-    have e00 : g [6] = 6 - cc := by simp [g]
-    interval_cases x
-    · rw [show tau^[0 + 1] [1] = [3] from rfl, show tau^[1 + 1] [1] = [4, 2] from rfl, e10, e20,
-        abs_le, abs_le]
-      constructor <;> constructor <;> linarith
-    · rw [show tau^[0 + 1] [2] = [4, 1] from rfl, show tau^[1 + 1] [2] = [4, 3, 1, 3] from rfl,
-        e11, e21, abs_le, abs_le]
-      constructor <;> constructor <;> linarith
-    · rw [show tau^[0 + 1] [3] = [4, 2] from rfl, show tau^[1 + 1] [3] = [4, 3, 1, 4, 1] from rfl,
-        e20, e30, abs_le, abs_le]
-      constructor <;> constructor <;> linarith
-    · rw [show tau^[0 + 1] [4] = [4, 3, 1] from rfl,
-        show tau^[1 + 1] [4] = [4, 3, 1, 4, 2, 3] from rfl, abs_le, abs_le]
-      have e4a : g [4, 3, 1] = 8 - 3 * cc := by simp [g]; ring
-      rw [e4a, e31]
-      constructor <;> constructor <;> linarith
+    interval_cases x <;> norm_num [u, Function.iterate_succ_apply, tau, tauT, g, abs_le]
+    all_goals (repeat' apply And.intro) <;> linarith
   obtain ⟨ha, hb⟩ := hab
   unfold E
   have hsq0 : u x 0 ^ 2 ≤ 0.54 ^ 2 := by
@@ -816,17 +789,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a288259.main := by
   obtain ⟨hO, hZ⟩ := a_spec n hn
   have hle : n ≤ a n := by have := O_add_Z (a n); omega
   have hsq := D_sq (a n) (le_trans hnLarge hle)
-  have hb := hbound n hn
-  have ha4 : (a n : ℝ) ≤ 5 * n := by
-    have h1 : (a n : ℝ) / n < 4.7694 := by linarith [hb.1]
-    rw [div_lt_iff₀ hnpos] at h1
-    linarith
-  have hdev := a_dev n hn
-  rw [Real.norm_eq_abs]
+  have ha : (a n : ℝ) ≤ 5 * n := (div_le_iff₀ hnpos).mp (by linarith [(hbound n hn).1])
+  have := hsq.trans (mul_le_mul_of_nonneg_left ha (by norm_num))
+  rw [Real.norm_eq_abs, abs_sub_comm, show m1 - (a n : ℝ) / n = (m1 * n - a n) / n by field_simp, a_dev n hn]
   apply Real.abs_le_sqrt
-  have e : (a n : ℝ) / n - m1 = D (a n) / n := by
-    field_simp
-    linarith
-  rw [e, div_pow, div_le_div_iff₀ (by positivity) hnpos]
-  have hD3 := hsq.trans (mul_le_mul_of_nonneg_left ha4 (by norm_num))
-  nlinarith [hD3, hnpos]
+  field_simp
+  nlinarith

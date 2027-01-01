@@ -30,24 +30,24 @@ lemma ctP (z : ℝ) :
   fun_prop
 
 lemma maA : Measurable (λ p : Data×ℝ => ar x y p.1 p.2) := by
-  have hpr (i : Fin 3) : Measurable (λ p : (Data×ℝ)×ℝ => p.1.1.2.1 i) := by fun_prop
   have hm (i : Fin 3) : Measurable (λ p : (Data×ℝ)×ℝ => brW (p.1.1.2.1 i) p.2) :=
-    ctB.measurable.comp ((hpr i).prodMk measurable_snd)
+    ctB.measurable.comp (f:=λ p : (Data×ℝ)×ℝ ↦ (p.1.1.2.1 i,p.2)) (by fun_prop)
   have hmid : Measurable nzW := Measurable.ite (measurableSet_singleton 0) measurable_const measurable_id
   have ang : Measurable (cosine x y) := by unfold cosine; split <;> fun_prop
   have allm : Measurable (λ p : (Data×ℝ)×ℝ => ‖pW x y p.1.1 p.1.2 p.2‖) := by
     have hfixed (i : Fin 3) : Measurable (λ p : (Data×ℝ)×ℝ => brW (p.1.1.2.1 i) (1/2)) :=
-      ctB.measurable.comp ((hpr i).prodMk measurable_const)
+      ctB.measurable.comp (f:=λ p : (Data×ℝ)×ℝ ↦ (p.1.1.2.1 i,1/2)) (by fun_prop)
     unfold pW hoW trW resW tW
     simp only [pairC]
     fun_prop
   simp only [ar,intervalIntegral.integral_of_le (zero_le_one' ℝ)]
   exact allm.stronglyMeasurable.integral_prod_right'.measurable
 
+open Complex in
 lemma mixP (u v a b t : ℝ) (hab : a+b=1) :
     pW x y D (a*u+b*v) t = a • pW x y D u t + b • pW x y D v t := by
-  apply Complex.ext <;> simp only [pW,Complex.add_re,Complex.add_im,Complex.real_smul,
-    Complex.mul_re,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero,add_zero]
+  apply Complex.ext <;> simp only [pW,add_re,add_im,real_smul,
+    mul_re,mul_im,ofReal_re,ofReal_im,zero_mul,sub_zero,add_zero]
   · linear_combination -(hoW x y D t)*hab
   · linear_combination -(trW x y D t)*hab
 
@@ -78,25 +78,28 @@ lemma stA : StrictConvexOn ℝ univ (ar x y D) := by
   refine ⟨convex_univ,?_⟩
   intro u _ v _ hne a b ha hb hab
   let P := pW x y D
-  have hc (z : ℝ) : Continuous (λ t ↦ ‖P z t‖) := (ctP _ _ _ _).norm
-  change (∫ t in (0:ℝ)..1, ‖P (a*u+b*v) t‖) < a * (∫ t in (0:ℝ)..1, ‖P u t‖) + b*(∫ t in (0:ℝ)..1, ‖P v t‖)
+  have hc (z : ℝ) := (ctP x y D z).norm
+  simp only [ar,smul_eq_mul]
   rw [← cW,← cW,← intervalIntegral.integral_add (f:=λ t ↦ a*‖P u t‖) (g:=λ t ↦ b*‖P v t‖)
     ((conT.mul (hc u)).intervalIntegrable _ _) ((conT.mul (hc v)).intervalIntegrable _ _)]
   apply ltW zero_lt_one (hc _).continuousOn
     (((conT.mul (hc u)).add (conT.mul (hc v))).continuousOn)
   · intro t _
-    rw [show P (a*u+b*v) t = _ from mixP x y D u v a b t hab]
+    rw [mixP x y D u v a b t hab]
     simpa [norm_smul,Real.norm_eq_abs,abs_of_pos ha,abs_of_pos hb] using norm_add_le (a • P u t) (b • P v t)
   · refine ⟨1/2,by norm_num,?_⟩
-    rw [show P (a*u+b*v) (1/2) = _ from mixP x y D u v a b _ hab]
+    rw [mixP x y D u v a b _ hab]
     apply mixS (u:=pW x y D u (1/2)) (v:=pW x y D v (1/2)) ha hb rfl (midT _ _ _)
     simpa [P,pW,tW] using hne
 
 end
 
+lemma acW (x y : ℝ) (D : Data) : Continuous (ar x y D) :=
+  continuousOn_univ.mp ((stA x y D).convexOn.continuousOn isOpen_univ)
+
 lemma cmpA (x y a : ℝ) (D : Data) : IsCompact {z | ar x y D z ≤ a} := by
   let P := pW x y D
-  have hc (z : ℝ) : Continuous (λ t ↦ ‖P z t‖) := (ctP _ _ _ _).norm
+  have hc (z : ℝ) := (ctP x y D z).norm
   have htent : Continuous tW := by unfold tW; fun_prop
   let K := ∫ t in (0:ℝ)..1, tW t
   have hnon (t : ℝ) (ht : t∈Icc 0 1) : 0≤tW t := by
@@ -107,7 +110,7 @@ lemma cmpA (x y a : ℝ) (D : Data) : IsCompact {z | ar x y D z ≤ a} := by
       (λ t ht ↦ hnon t ⟨ht.1.le,ht.2⟩) ⟨1/2,by norm_num,by norm_num [tW]⟩
     simpa [K] using h
   have bound (z : ℝ) : K*|z| ≤ ar x y D z+ar x y D 0 := by
-    change (∫ t in (0:ℝ)..1, tW t)*|z| ≤ (∫ t in (0:ℝ)..1, ‖P z t‖)+(∫ t in (0:ℝ)..1, ‖P 0 t‖)
+    unfold K ar
     rw [← intervalIntegral.integral_mul_const,← intervalIntegral.integral_add ((hc _).intervalIntegrable _ _) ((hc _).intervalIntegrable _ _)]
     apply intervalIntegral.integral_mono_on zero_le_one ((htent.mul conT).intervalIntegrable _ _)
       (((hc _).add (hc _)).intervalIntegrable _ _)
@@ -121,9 +124,8 @@ lemma cmpA (x y a : ℝ) (D : Data) : IsCompact {z | ar x y D z ≤ a} := by
     apply abs_le.mp
     apply (le_div_iff₀ hk).mpr
     rw [mul_comm]
-    exact (bound z).trans (by change ar x y D z ≤ a at hz; linarith)
-  have hac : Continuous (ar x y D) := continuousOn_univ.mp ((stA x y D).convexOn.continuousOn isOpen_univ)
-  exact isCompact_Icc.of_isClosed_subset (isClosed_le hac conT) hsub
+    exact (bound z).trans (add_le_add_left hz _)
+  exact isCompact_Icc.of_isClosed_subset (isClosed_le (acW _ _ _) conT) hsub
 
 lemma invN {f : ℝ→ℝ} {S B : Set ℝ} {k : ℝ} (hk : 0<k)
     (h : ∀ x∈S, ∀ y∈S, k*|x-y| ≤ |f x-f y|) (hB : vW B=0) :
@@ -145,7 +147,8 @@ lemma invN {f : ℝ→ℝ} {S B : Set ℝ} {k : ℝ} (hk : 0<k)
   have him : vW (f '' T)=0 := mmW (by rintro _ ⟨x,hx,rfl⟩; exact hx.2) hB
   have hh := hl.hausdorffMeasure_image_le (d:=1) (by norm_num)
   simp only [hausdorffMeasure_real,him,mul_zero,nonpos_iff_eq_zero] at hh
-  exact mmW (s:=T) (t:=inv '' (f '' T)) (λ x hx ↦ ⟨f x,⟨x,hx,rfl⟩,hi.leftInvOn_invFunOn hx.1⟩) hh
+  refine mmW ?_ hh
+  exact λ x hx ↦ ⟨f x,⟨x,hx,rfl⟩,hi.leftInvOn_invFunOn hx.1⟩
 
 lemma nullR {f : ℝ→ℝ} (hc : ConvexOn ℝ univ f) {m : ℝ}
     (hm : ∀ x, m<x → f m<f x) {B : Set ℝ} (hB : vW B=0) :
@@ -209,19 +212,14 @@ instance {W : Measure Paths} [prW W] : prW (envW W) := by
 lemma sectA (x y a : ℝ) (D : Data) :
     cdfW (ar x y D) a = nW {z | ar x y D z ≤ a} := by
   classical
-  let f := ar x y D
-  let S := {z | f z≤a}
-  have hc : IsCompact S := cmpA x y a D
-  have hv : Convex ℝ S := by simpa [S,f] using (stA x y D).convexOn.convex_le a
+  let S := {z | ar x y D z≤a}
+  have hc := cmpA x y a D
+  have hv : Convex ℝ S := by simpa [S] using (stA x y D).convexOn.convex_le a
   unfold cdfW
   change (if S.Nonempty then nW (Icc (sInf S) (sSup S)) else 0) = nW S
   split_ifs with h
-  · apply congrArg nW
-    apply Set.Subset.antisymm
-    · exact hv.ordConnected.out (hc.sInf_mem h) (hc.sSup_mem h)
-    · intro z hz
-      exact ⟨(hc.isGLB_sInf h).1 hz,(hc.isLUB_sSup h).1 hz⟩
-  · rw [Set.not_nonempty_iff_eq_empty.mp h,measure_empty]
+  · exact congrArg nW (eq_Icc_of_connected_compact ⟨h,hv.isPreconnected⟩ hc).symm
+  · rw [not_nonempty_iff_eq_empty.mp h,measure_empty]
 
 lemma acA (x y : ℝ) (W : Measure Paths) [prW W] :
     lawA x y W ≪ vW := by
@@ -229,10 +227,8 @@ lemma acA (x y : ℝ) (W : Measure Paths) [prW W] :
   unfold lawA
   rw [Measure.map_apply (maA _ _) hm,Measure.prod_apply ((maA x y) hm)]
   have hn : nW ≪ vW := gaussianReal_absolutelyContinuous 0 (by norm_num : (1/4:ℝ≥0) ≠ 0)
-  have hz (D : Data) : nW ((ar x y D) ⁻¹' B)=0 :=
-    hn (secN (stA x y D) (λ a ↦ cmpA x y a D) hB)
-  change (∫⁻ D, nW ((ar x y D) ⁻¹' B) ∂envW W)=0
-  simp [hz]
+  exact lintegral_eq_zero_of_ae_eq_zero (ae_of_all _ λ D ↦
+    hn (secN (stA x y D) (λ a ↦ cmpA x y a D) hB))
 
 lemma winM (x y l u : ℝ) (W : Measure Paths) [prW W] (h : l≤u) :
     (∫⁻ D, cdfW (ar x y D) u - cdfW (ar x y D) l ∂envW W) =
@@ -243,10 +239,10 @@ lemma winM (x y l u : ℝ) (W : Measure Paths) [prW W] (h : l≤u) :
   intro D
   rw [sectA,sectA]
   let f := ar x y D
-  have hc : Continuous f := continuousOn_univ.mp ((stA x y D).convexOn.continuousOn isOpen_univ)
+  have hc := acW x y D
   have incl : {z | f z≤l} ⊆ {z | f z≤u} := λ _ hz ↦ hz.trans h
   have hset : f ⁻¹' Ioc l u = {z | f z≤u} \ {z | f z≤l} := by ext z; simp [and_comm]
-  change nW {z | f z≤u} - nW {z | f z≤l} = nW (f ⁻¹' Ioc l u)
+  change _ = nW (f ⁻¹' Ioc l u)
   rw [hset,measure_sdiff incl (hc.measurable measurableSet_Iic).nullMeasurableSet (measure_ne_top _ _)]
 
 end OMA.P_mo_112010
