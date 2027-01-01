@@ -173,6 +173,37 @@ ok("switching windows clears the previous lookup", !await profileLink.count());
 await page.unroute(lookupUrl);
 
 await page.goto(BASE + "/", { waitUntil: "networkidle" });
+if (await page.locator("footer [data-set-lang=fr]").count()) {
+  // A previous account read finishes between choosing French and the save completing.
+  const language = await browser.newPage();
+  const old = Promise.withResolvers(), saved = Promise.withResolvers();
+  await language.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (document.documentElement) { document.documentElement.setAttribute("data-in", ""); observer.disconnect(); }
+    });
+    observer.observe(document, { childList: true });
+  });
+  await language.route("**/api/account/lang", async r => {
+    const reading = r.request().method() === "GET";
+    await (reading ? old : saved).promise;
+    await r.fulfill({ json: reading ? { lang: "es" } : { saved: true } });
+  });
+  const read = language.waitForRequest("**/api/account/lang");
+  await language.goto(BASE + "/join");
+  await read;
+  const post = language.waitForRequest("**/api/account/lang");
+  await language.locator("footer [data-set-lang=fr]").click();
+  await post;
+  const response = language.waitForResponse("**/api/account/lang");
+  old.resolve();
+  await (await response).finished();
+  const reload = language.waitForEvent("load");
+  saved.resolve();
+  await reload;
+  ok("an older account read cannot replace the chosen language",
+    await language.locator("html").getAttribute("lang") === "fr");
+  await language.close();
+}
 await page.goto(BASE + "/join", { waitUntil: "networkidle" });
 await page.click(".prompt button");
 const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
