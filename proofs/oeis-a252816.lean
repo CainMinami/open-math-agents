@@ -82,57 +82,35 @@ lemma card_eq (R : ℕ) : {x : Fin R → Fin 4 → ℕ | Cond x}.ncard =
       obtain ⟨h0, hw, hh, hv⟩ := hx
       refine ⟨fun i j => ⟨i.val + j.val - x i j, by have := (hw i j).2; omega⟩, ⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
       · intro i j j' hj
-        have h1 := hle i j
-        have h2 := hle i j'
-        rcases hh i j j' hj with e | e
-        · right; simp only; omega
-        · left; ext; simp only; omega
+        have := hh i j j' hj
+        simp only [Fin.ext_iff]
+        omega
       · intro i i' hi j
-        have h1 := hle i j
-        have h2 := hle i' j
-        rcases hv i i' j hi with e | e
-        · right; simp only; omega
-        · left; ext; simp only; omega
+        have := hv i i' j hi
+        simp only [Fin.ext_iff]
+        omega
       · intro i j hi hj
-        ext; simp only [Fin.val_zero]; rw [h0 i j hi hj]; omega
+        ext; simp [hi,hj]
       · funext i j
-        have := hle i j
-        simp only
-        omega
+        exact Nat.sub_sub_self (hle i j)
     · rintro ⟨y, hy, rfl⟩
-      have hle := y_le y hy
-      obtain ⟨⟨hh, hv⟩, h0⟩ := hy
-      refine ⟨fun i j hi hj => ?_, fun i j => ?_, ?_, ?_⟩
-      · dsimp only
-        rw [h0 i j hi hj, hi, hj]; rfl
-      · dsimp only
-        have := (y i j).isLt
-        omega
+      obtain ⟨⟨hh,hv⟩,h0⟩ := hy
+      refine ⟨fun i j hi hj => by simp [hi,hj], fun i j => by dsimp; omega, ?_, ?_⟩
       · intro i j j' hj
-        dsimp only
-        have h1 := hle i j
-        have h2 := hle i j'
-        rcases hh i j j' hj with e | e
-        · right; rw [e]; omega
-        · left; omega
+        have := hh i j j' hj
+        dsimp; omega
       · intro i i' j hi
-        dsimp only
-        have h1 := hle i j
-        have h2 := hle i' j
-        rcases hv i i' hi j with e | e
-        · right; rw [e]; omega
-        · left; omega
-  have hinj : Set.InjOn (fun y : Fin R → Fin 4 → Fin 3 => fun i j => i.val + j.val - (y i j).val)
-      ↑((univ : Finset (Fin R → Fin 4 → Fin 3)).filter YCond) := by
-    intro y hy y' hy' e
-    simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hy hy'
-    funext i j
-    have h1 := y_le y hy i j
-    have h2 := y_le y' hy' i j
-    have := congrFun (congrFun e i) j
-    simp only at this
-    ext; omega
-  rw [himg, hinj.ncard_image, Set.ncard_coe_finset]
+        have := hv i i' hi j
+        dsimp; omega
+  rw [himg, Set.InjOn.ncard_image, Set.ncard_coe_finset]
+  intro y hy z hz e
+  simp at hy hz
+  funext i j
+  have := y_le y hy i j
+  have := y_le z hz i j
+  have := congrFun (congrFun e i) j
+  dsimp at this
+  ext; omega
 
 abbrev Row := Fin 4 → Fin 3
 

@@ -6,8 +6,7 @@ import OMAReductions.R_Erdos25_erdos_25_R1_H2_R1_H2_R1
 
 -- The hypotheses are contradictory: 0 < d 0 < d 1 ≤ 1 is impossible in ℕ.
 theorem OMA.solution : OMA.R_Erdos25_erdos_25_R1_H2_R1_H2_R1.H1 := by
-  intro d r h1 hpos hmono
-  have h01 : d 0 < d 1 := hmono Nat.zero_lt_one
-  have h0 : 0 < d 0 := hpos 0
-  exfalso
+  intro d r h p m
+  have := m Nat.one_pos
+  have := p 0
   omega
