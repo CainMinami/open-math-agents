@@ -1,260 +1,134 @@
 import OMAStatements.S_oeis_a308096
-import Mathlib
 
-namespace OMA.S_oeis_a308096
+open OMA.S_oeis_a308096 Finset PowerSeries
 
-open PowerSeries in
-section
-end
+-- Shifting each side up by one adds the old degenerate triangles to
+-- the count. Their contribution is a single arithmetic progression.
+def triRow (g : ℕ → ℕ) (r k : ℕ) := ∑ u ∈ range ((r-k)/2+1-k),
+  if r-(k+u)-k < k+u+k then g (k+u) else 0
 
-open PowerSeries
+def T (g : ℕ → ℕ) (r : ℕ) := ∑ j ∈ range (r/3+1), triRow g r (j)
 
-lemma mk_add (u v : ℕ → ℤ) : mk (fun n => u n + v n) = mk u + mk v := by
-  ext n; simp [coeff_mk]
+lemma shift (g : ℕ → ℕ) (r k : ℕ) :
+    triRow g (r+3) (k+1) = triRow (fun i => g (i+1)) r k +
+      (if r%2 = 0 ∧ 4*k ≤ r then g (r/2+1-k) else 0) := by
+  have e : (if r%2 = 0 ∧ 4*k ≤ r then g (r/2+1-k) else 0) =
+      ∑ u ∈ range ((r-k)/2+1-k), if r = 4*k+2*u then g (r/2+1-k) else 0 := by
+    rw [sum_eq_single (r/2-2*k)]
+    · split_ifs <;> omega
+    · intro b _ h; split_ifs <;> omega
+    · rw [mem_range]; intro h; split_ifs <;> omega
+  unfold triRow
+  rw [show (r+3-(k+1))/2+1-(k+1) = (r-k)/2+1-k by omega, e, ← sum_add_distrib]
+  refine sum_congr rfl fun u hu => ?_
+  rw [mem_range] at hu
+  split_ifs <;> first | omega | simp only [zero_add,add_zero]; congr 1; omega
 
-lemma coeff_zmul (c : ℤ) (φ : ℤ⟦X⟧) (n : ℕ) : coeff n ((c : ℤ⟦X⟧) * φ) = c * coeff n φ := by
-  rw [← map_intCast (C : ℤ →+* ℤ⟦X⟧) c, coeff_C_mul]; simp
+lemma zeroRow (g : ℕ → ℕ) (r : ℕ) : triRow g r 0 = 0 := by
+  unfold triRow
+  refine sum_eq_zero fun i hi => ?_
+  rw [mem_range] at hi
+  exact if_neg (by omega)
 
-lemma mk_zmul (c : ℤ) (u : ℕ → ℤ) : mk (fun n => c * u n) = (c : ℤ⟦X⟧) * mk u := by
-  ext n; rw [coeff_zmul]; simp [coeff_mk]
+lemma step3 (g : ℕ → ℕ) (r : ℕ) :
+    T g (r+3) = T (fun i => g (i+1)) r +
+      if r%2 = 0 then ∑ j ∈ range (r/4+1), g (r/2+1-j) else 0 := by
+  unfold T
+  rw [show (r+3)/3 = r/3+1 by omega, sum_range_succ', zeroRow, add_zero]
+  simp only [shift g r, sum_add_distrib]
+  congr 1
+  split
+  · rw [← sum_filter]
+    have eq : (range (r/3+1)).filter (fun j => r%2 = 0 ∧ 4*(j) ≤ r) = range (r/4+1) := by
+      ext j; simp; omega
+    rw [eq]
+  · exact sum_eq_zero fun j _ => if_neg (by omega)
 
-lemma ps_ne_zero (D : ℤ⟦X⟧) (h : constantCoeff D = 1) : D ≠ 0 := by
-  intro h0; rw [h0] at h; simp at h
+lemma a_eq (n : ℕ) : a n = T id n := by
+  have conv (k x : ℕ) (f : ℕ → ℕ) :
+      ∑ i ∈ Icc k x, f i = ∑ j ∈ range (x+1-k), f (k+j) := by
+    rw [← Ico_add_one_right_eq_Icc,sum_Ico_eq_sum_range]
+  unfold a T
+  rw [conv,Nat.add_sub_cancel,sum_range_succ',zeroRow,add_zero]
+  refine sum_congr rfl fun s _ => ?_
+  unfold triRow
+  rw [sum_filter,conv, Nat.add_comm s 1]; rfl
 
-def lat : List ℕ → ℕ → (List ℕ → ℤ) → ℤ
-  | [], N, w => if N = 0 then w [] else 0
-  | c :: cs, N, w => ∑ y ∈ Finset.range (N / c + 1), lat cs (N - c * y) (fun l => w (y :: l))
+def N := T (fun _ => 1)
+def D (r : ℕ) := if r%2 = 0 then ∑ j ∈ range (r/4+1), (r/2+1-j) else 0
 
-def inc : List ℕ → List ℕ
-  | [] => []
-  | y :: l => (y + 1) :: l
+lemma addN (r : ℕ) : N (r+3) = N r + if r%2 = 0 then r/4+1 else 0 := by
+  unfold N
+  rw [step3]; simp
 
-lemma lat_nil (N : ℕ) (w : List ℕ → ℤ) : lat [] N w = if N = 0 then w [] else 0 := rfl
-lemma lat_cons (c : ℕ) (cs : List ℕ) (N : ℕ) (w : List ℕ → ℤ) :
-    lat (c :: cs) N w = ∑ y ∈ Finset.range (N / c + 1), lat cs (N - c * y) (fun l => w (y :: l)) := rfl
+lemma addS (r : ℕ) : a (r+3) = a r + N r + D r := by
+  rw [a_eq,a_eq,step3]
+  unfold N D
+  simp only [id_eq]
+  congr 1
+  unfold T triRow
+  simp only [← sum_add_distrib, id_eq]
+  refine sum_congr rfl fun i _ => sum_congr rfl fun j _ => ?_
+  split <;> simp
 
-lemma lat_peel (c : ℕ) (hc : 1 ≤ c) (cs : List ℕ) (N : ℕ) (w : List ℕ → ℤ) :
-    lat (c :: cs) N w = lat cs N (fun l => w (0 :: l)) +
-      (if c ≤ N then lat (c :: cs) (N - c) (fun l => w (inc l)) else 0) := by
-  rw [lat_cons, Finset.sum_range_succ' _ (N / c)]
-  by_cases h : c ≤ N
-  · have hb : 1 ≤ N / c := (Nat.le_div_iff_mul_le (by omega)).2 (by omega)
-    have hb2 : (N - c) / c = N / c - 1 := by
-      have : N = (N - c) + c := by omega
-      conv_rhs => rw [this]
-      rw [Nat.add_div_right _ (by omega)]; simp
-    simp only [h, if_true]
-    rw [lat_cons, hb2]
-    have e : N / c - 1 + 1 = N / c := by omega
-    rw [e, add_comm]
-    congr 1
-    apply Finset.sum_congr rfl
-    intro y hy
-    simp only [Finset.mem_range] at hy
-    have : N - c * (y + 1) = N - c - c * y := by grind
-    rw [this]
-    rfl
-  · have : N / c = 0 := Nat.div_eq_of_lt (by omega)
-    simp [h, this]
-
-def wi (i : ℕ) (l : List ℕ) : ℤ := ((l.getD i 0 : ℕ) : ℤ)
-def lc (cs : List ℕ) (N : ℕ) : ℤ := lat cs N (fun _ => 1)
-def lw (i : ℕ) (cs : List ℕ) (N : ℕ) : ℤ := lat cs N (wi i)
-
-lemma lc_peel (c : ℕ) (hc : 1 ≤ c) (cs : List ℕ) (N : ℕ) :
-    lc (c :: cs) N = lc cs N + (if c ≤ N then lc (c :: cs) (N - c) else 0) := by
-  unfold lc; rw [lat_peel c hc]
-
-lemma lat_cong : ∀ (cs : List ℕ) (N : ℕ) (w w' : List ℕ → ℤ),
-    (∀ l : List ℕ, l.length = cs.length → w l = w' l) → lat cs N w = lat cs N w'
-  | [], N, w, w', h => by
-    rw [lat_nil, lat_nil]; split_ifs
-    · exact h [] rfl
+lemma delta (r : ℕ) (_hr : 1 ≤ r) :
+    D (r+8) + D r = 2*D (r+4) + if r%2 = 0 then 3 else 0 := by
+  have h (s : ℕ) :
+      D (s+4) = D s + if s%2 = 0 then 2*(s/4+1) + (s/2+2-s/4) else 0 := by
+    unfold D
+    rw [show (s+4)%2 = s%2 by omega,show (s+4)/4+1 = s/4+1+1 by omega]
+    split
+    · have e : ∀ j ∈ range (s/4+1), (s+4)/2+1-j = s/2+1-j+2 := by
+        simp only [mem_range]; intros; omega
+      rw [sum_range_succ,sum_congr rfl e,sum_add_distrib,sum_const,card_range,smul_eq_mul]
+      omega
     · rfl
-  | c :: cs, N, w, w', h => by
-    rw [lat_cons, lat_cons]
-    apply Finset.sum_congr rfl
-    intro y _
-    apply lat_cong
-    intro l hl
-    apply h
-    simp [hl]
+  have h' := h (r+4)
+  have h0 := h r
+  norm_num [Nat.add_assoc] at h'
+  split_ifs at * <;> omega
 
-lemma lat_add : ∀ (cs : List ℕ) (N : ℕ) (w w' : List ℕ → ℤ),
-    lat cs N (fun l => w l + w' l) = lat cs N w + lat cs N w'
-  | [], N, w, w' => by rw [lat_nil, lat_nil, lat_nil]; split_ifs <;> simp
-  | c :: cs, N, w, w' => by
-    rw [lat_cons, lat_cons, lat_cons, ← Finset.sum_add_distrib]
-    apply Finset.sum_congr rfl
-    intro y _
-    exact lat_add cs _ _ _
+lemma mixed (r : ℕ) (hr : 1 ≤ r) :
+    a (r+11) + a (r+3) + 2*a (r+4) + 2*N (r+4) =
+      a (r+8) + a r + 2*a (r+7) + N (r+8) + N r +
+        (if r%2 = 0 then 3 else 0) := by
+  rw [addS (r+8),addS (r+4),addS r]
+  have := delta r hr
+  omega
 
-lemma lat_zero : ∀ (cs : List ℕ) (N : ℕ), lat cs N (fun _ => 0) = 0
-  | [], N => by rw [lat_nil]; split_ifs <;> rfl
-  | c :: cs, N => by
-    rw [lat_cons]
-    apply Finset.sum_eq_zero
-    intro y _
-    exact lat_zero cs _
+lemma dbl (r : ℕ) (hr : 1 ≤ r) :
+    (a (r+14) : ℤ) - 2*a (r+11) - 2*a (r+10) + a (r+8) + 4*a (r+7)
+      + a (r+6) - 2*a (r+4) - 2*a (r+3) + a r =
+    if r%2 = 0 then -3 else 3 := by
+  have h := mixed r hr
+  have h' := mixed (r+3) (by omega)
+  rw [addN (r+8),addN (r+4),addN r] at h'
+  norm_num [Nat.add_assoc] at h'
+  split_ifs at * <;> omega
 
-lemma lw0_peel (c : ℕ) (hc : 1 ≤ c) (cs : List ℕ) (N : ℕ) :
-    lw 0 (c :: cs) N = (if c ≤ N then lw 0 (c :: cs) (N - c) + lc (c :: cs) (N - c) else 0) := by
-  unfold lw lc
-  rw [lat_peel c hc]
-  have e0 : lat cs N (fun l => wi 0 (0 :: l)) = 0 := by
-    rw [← lat_zero cs N]; apply lat_cong; intro l _; simp [wi]
-  rw [e0, zero_add]
-  split_ifs with h
-  · have e1 : lat (c :: cs) (N - c) (fun l => wi 0 (inc l)) =
-        lat (c :: cs) (N - c) (fun l => wi 0 l + 1) := by
-      apply lat_cong; intro l hl
-      match l, hl with
-      | y :: t, _ => simp [wi, inc]
-    rw [e1, lat_add]
-  · rfl
-
-lemma lwS_peel (c : ℕ) (hc : 1 ≤ c) (cs : List ℕ) (i N : ℕ) :
-    lw (i+1) (c :: cs) N = lw i cs N + (if c ≤ N then lw (i+1) (c :: cs) (N - c) else 0) := by
-  unfold lw
-  rw [lat_peel c hc]
-  have e0 : lat cs N (fun l => wi (i+1) (0 :: l)) = lat cs N (wi i) := by rfl
-  rw [e0]
-  congr 2
-
-lemma ps_peel (F G H : ℕ → ℤ) (c : ℕ) (h : ∀ N, F N = G N + if c ≤ N then H (N - c) else 0) :
-    PowerSeries.mk F = PowerSeries.mk G + PowerSeries.X ^ c * PowerSeries.mk H := by
-  ext N
-  rw [PowerSeries.coeff_mk, map_add, PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_mk, PowerSeries.coeff_mk, h N]
-  try (split_ifs <;> simp)
-
-lemma lat_smul : ∀ (cs : List ℕ) (N : ℕ) (r : ℤ) (w : List ℕ → ℤ),
-    lat cs N (fun l => r * w l) = r * lat cs N w
-  | [], N, r, w => by rw [lat_nil, lat_nil]; split_ifs <;> simp
-  | c :: cs, N, r, w => by
-    rw [lat_cons, lat_cons, Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro y _
-    exact lat_smul cs _ r _
-
-lemma lat_lin (cs : List ℕ) (N : ℕ) (α β γ δ : ℤ) :
-    lat cs N (fun l => α * wi 0 l + β * wi 1 l + γ * wi 2 l + δ * 1) =
-      α * lw 0 cs N + β * lw 1 cs N + γ * lw 2 cs N + δ * lc cs N := by
-  rw [lat_add, lat_add, lat_add, lat_smul, lat_smul, lat_smul, lat_smul]
-  rfl
-
-lemma mkZ : mk (fun _ : ℕ => (0:ℤ)) = 0 := by ext n; simp [coeff_mk]
-
-lemma mkLc0 : mk (lc []) = 1 := by aesop
-
-def tri (n : ℕ) (g : ℕ → ℕ → ℕ → ℤ) : ℤ :=
-  ∑ k ∈ Finset.Icc 1 (n / 3), ∑ i ∈ (Finset.Icc k ((n - k) / 2)).filter (fun i => n - i - k < i + k),
-    g k i (n - i - k)
-
-lemma tri_eq (N : ℕ) (g : ℕ → ℕ → ℕ → ℤ) :
-    tri (N + 3) g = lat [4, 3, 2] N (fun l => g (l.getD 0 0 + l.getD 1 0 + 1)
-      (l.getD 0 0 + l.getD 1 0 + l.getD 2 0 + 1) (2 * l.getD 0 0 + l.getD 1 0 + l.getD 2 0 + 1)) := by
-  unfold tri
-  simp only [lat_cons, lat_nil]
-  rw [Finset.sum_sigma']
-  simp only [Finset.sum_sigma', ← Finset.sum_filter]
-  refine Finset.sum_bij' (fun x _ => (⟨N+3-2*x.2-x.1, ⟨x.1 - 1 - (N+3-2*x.2-x.1), x.2 - x.1⟩⟩ : (_ : ℕ) × (_ : ℕ) × ℕ))
-    (fun y _ => (⟨y.1+y.2.1+1, y.1+y.2.1+y.2.2+1⟩ : (_ : ℕ) × ℕ)) ?_ ?_ ?_ ?_ ?_
-  · grind
-  · grind
-  · grind
-  · grind
-  · grind
-lemma rel_c_2 : mk (lc [2]) = mk (lc []) + X^2 * mk (lc [2]) := ps_peel _ _ _ 2 (fun N => lc_peel 2 (by norm_num) [] N)
-
-lemma rel_c_3_2 : mk (lc [3, 2]) = mk (lc [2]) + X^3 * mk (lc [3, 2]) := ps_peel _ _ _ 3 (fun N => lc_peel 3 (by norm_num) [2] N)
-
-lemma rel_c_4_3_2 : mk (lc [4, 3, 2]) = mk (lc [3, 2]) + X^4 * mk (lc [4, 3, 2]) := ps_peel _ _ _ 4 (fun N => lc_peel 4 (by norm_num) [3, 2] N)
-
-lemma rel_w0_4_3_2 : mk (lw 0 [4, 3, 2]) = X^4 * (mk (lw 0 [4, 3, 2]) + mk (lc [4, 3, 2])) := by
-  have h := ps_peel (lw 0 [4, 3, 2]) (fun _ => 0) (fun N => lw 0 [4, 3, 2] N + lc [4, 3, 2] N) 4 (fun N => by rw [lw0_peel 4 (by norm_num) [3, 2] N]; simp)
-  rw [mk_add, mkZ] at h
-  simpa using h
-
-lemma rel_w0_3_2 : mk (lw 0 [3, 2]) = X^3 * (mk (lw 0 [3, 2]) + mk (lc [3, 2])) := by
-  have h := ps_peel (lw 0 [3, 2]) (fun _ => 0) (fun N => lw 0 [3, 2] N + lc [3, 2] N) 3 (fun N => by rw [lw0_peel 3 (by norm_num) [2] N]; simp)
-  rw [mk_add, mkZ] at h
-  simpa using h
-
-lemma rel_w1_4_3_2 : mk (lw 1 [4, 3, 2]) = mk (lw 0 [3, 2]) + X^4 * mk (lw 1 [4, 3, 2]) := ps_peel _ _ _ 4 (fun N => lwS_peel 4 (by norm_num) [3, 2] 0 N)
-
-lemma rel_w0_2 : mk (lw 0 [2]) = X^2 * (mk (lw 0 [2]) + mk (lc [2])) := by
-  have h := ps_peel (lw 0 [2]) (fun _ => 0) (fun N => lw 0 [2] N + lc [2] N) 2 (fun N => by rw [lw0_peel 2 (by norm_num) [] N]; simp)
-  rw [mk_add, mkZ] at h
-  simpa using h
-
-lemma rel_w1_3_2 : mk (lw 1 [3, 2]) = mk (lw 0 [2]) + X^3 * mk (lw 1 [3, 2]) := ps_peel _ _ _ 3 (fun N => lwS_peel 3 (by norm_num) [2] 0 N)
-
-lemma rel_w2_4_3_2 : mk (lw 2 [4, 3, 2]) = mk (lw 1 [3, 2]) + X^4 * mk (lw 2 [4, 3, 2]) := ps_peel _ _ _ 4 (fun N => lwS_peel 4 (by norm_num) [3, 2] 1 N)
-
-def bb : ℕ → ℤ := fun N => (1:ℤ) * lw 0 [4, 3, 2] N + (1:ℤ) * lw 1 [4, 3, 2] N + (1:ℤ) * lw 2 [4, 3, 2] N + (1:ℤ) * lc [4, 3, 2] N
-lemma atri (n : ℕ) : (a n : ℤ) = if 3 ≤ n then bb (n - 3) else 0 := by
-  by_cases h : 3 ≤ n
-  · obtain ⟨N, rfl⟩ : ∃ N, n = N + 3 := ⟨n - 3, by omega⟩
-    have e : (a (N + 3) : ℤ) = tri (N + 3) (fun k i h => ((i:ℕ):ℤ)) := by
-      unfold a tri; push_cast; rfl
-    rw [if_pos h, e, tri_eq N (fun k i h => ((i:ℕ):ℤ)), Nat.add_sub_cancel]
-    refine (lat_cong _ N _ (fun l => (1:ℤ) * wi 0 l + (1:ℤ) * wi 1 l + (1:ℤ) * wi 2 l + (1:ℤ) * 1) (fun l _ => ?_)).trans ?_
-    · simp only [wi]; push_cast; ring
-    · rw [lat_lin]; rfl
-  · rw [if_neg h]
-    have : Finset.Icc 1 (n / 3) = ∅ := by ext k; simp; omega
-    simp [a, this]
-
-theorem mkA : mk (fun n => (a n : ℤ)) = X^3 * mk bb := by
-  ext n
-  rw [coeff_mk, atri n, coeff_X_pow_mul', coeff_mk]
-theorem keyB : (1 + X + (-2:ℤ⟦X⟧) * X^3 + (-4:ℤ⟦X⟧) * X^4 + (-2:ℤ⟦X⟧) * X^5 + X^6 + (5:ℤ⟦X⟧) * X^7 + (5:ℤ⟦X⟧) * X^8 + X^9 + (-2:ℤ⟦X⟧) * X^10 + (-4:ℤ⟦X⟧) * X^11 + (-2:ℤ⟦X⟧) * X^12 + X^14 + X^15) * mk bb = (1 + X + (2:ℤ⟦X⟧) * X^2 + (2:ℤ⟦X⟧) * X^3 + (3:ℤ⟦X⟧) * X^4 + (2:ℤ⟦X⟧) * X^5 + (2:ℤ⟦X⟧) * X^6) := by
-  have hD_c_nil : (1:ℤ⟦X⟧) * mk (lc []) = 1 := by rw [mkLc0]; ring
-  have hD_c_2 : (1 + (-1:ℤ⟦X⟧) * X^2) * mk (lc [2]) = (1) := by
-    linear_combination (1) * rel_c_2 + (1) * hD_c_nil
-  have hD_c_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^5) * mk (lc [3, 2]) = (1) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2) * rel_c_3_2 + (1) * hD_c_2
-  have hD_c_4_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + (-1:ℤ⟦X⟧) * X^4 + X^5 + X^6 + X^7 + (-1:ℤ⟦X⟧) * X^9) * mk (lc [4, 3, 2]) = (1) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^5) * rel_c_4_3_2 + (1) * hD_c_3_2
-  have hD_w0_4_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + (-2:ℤ⟦X⟧) * X^4 + X^5 + (2:ℤ⟦X⟧) * X^6 + (2:ℤ⟦X⟧) * X^7 + X^8 + (-2:ℤ⟦X⟧) * X^9 + (-1:ℤ⟦X⟧) * X^10 + (-1:ℤ⟦X⟧) * X^11 + X^13) * mk (lw 0 [4, 3, 2]) = (X^4) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + (-1:ℤ⟦X⟧) * X^4 + X^5 + X^6 + X^7 + (-1:ℤ⟦X⟧) * X^9) * rel_w0_4_3_2 + (X^4) * hD_c_4_3_2
-  have hD_w0_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-2:ℤ⟦X⟧) * X^3 + (2:ℤ⟦X⟧) * X^5 + X^6 + (-1:ℤ⟦X⟧) * X^8) * mk (lw 0 [3, 2]) = (X^3) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^5) * rel_w0_3_2 + (X^3) * hD_c_3_2
-  have hD_w1_4_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-2:ℤ⟦X⟧) * X^3 + (-1:ℤ⟦X⟧) * X^4 + (2:ℤ⟦X⟧) * X^5 + (2:ℤ⟦X⟧) * X^6 + (2:ℤ⟦X⟧) * X^7 + (-1:ℤ⟦X⟧) * X^8 + (-2:ℤ⟦X⟧) * X^9 + (-1:ℤ⟦X⟧) * X^10 + X^12) * mk (lw 1 [4, 3, 2]) = (X^3) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2 + (-2:ℤ⟦X⟧) * X^3 + (2:ℤ⟦X⟧) * X^5 + X^6 + (-1:ℤ⟦X⟧) * X^8) * rel_w1_4_3_2 + (1) * hD_w0_3_2
-  have hD_w0_2 : (1 + (-2:ℤ⟦X⟧) * X^2 + X^4) * mk (lw 0 [2]) = (X^2) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2) * rel_w0_2 + (X^2) * hD_c_2
-  have hD_w1_3_2 : (1 + (-2:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^4 + (2:ℤ⟦X⟧) * X^5 + (-1:ℤ⟦X⟧) * X^7) * mk (lw 1 [3, 2]) = (X^2) := by
-    linear_combination (1 + (-2:ℤ⟦X⟧) * X^2 + X^4) * rel_w1_3_2 + (1) * hD_w0_2
-  have hD_w2_4_3_2 : (1 + (-2:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + (2:ℤ⟦X⟧) * X^5 + (2:ℤ⟦X⟧) * X^6 + (-1:ℤ⟦X⟧) * X^8 + (-2:ℤ⟦X⟧) * X^9 + X^11) * mk (lw 2 [4, 3, 2]) = (X^2) := by
-    linear_combination (1 + (-2:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^4 + (2:ℤ⟦X⟧) * X^5 + (-1:ℤ⟦X⟧) * X^7) * rel_w2_4_3_2 + (1) * hD_w1_3_2
-  have hb : mk bb = ((1:ℤ):ℤ⟦X⟧) * mk (lw 0 [4, 3, 2]) + ((1:ℤ):ℤ⟦X⟧) * mk (lw 1 [4, 3, 2]) + ((1:ℤ):ℤ⟦X⟧) * mk (lw 2 [4, 3, 2]) + ((1:ℤ):ℤ⟦X⟧) * mk (lc [4, 3, 2]) := by
-    unfold bb
-    simp only [mk_add, mk_zmul]
-  rw [hb]
-  linear_combination (1:ℤ) * ((1 + X + X^2)) * hD_w0_4_3_2 + (1:ℤ) * ((1 + X + X^2 + X^3)) * hD_w1_4_3_2 + (1:ℤ) * ((1 + X + (2:ℤ⟦X⟧) * X^2 + X^3 + X^4)) * hD_w2_4_3_2 + (1:ℤ) * ((1 + X + X^2 + (-1:ℤ⟦X⟧) * X^4 + (-1:ℤ⟦X⟧) * X^5 + (-1:ℤ⟦X⟧) * X^6)) * hD_c_4_3_2
-theorem keyZ : (1 + X + (-2:ℤ⟦X⟧) * X^3 + (-4:ℤ⟦X⟧) * X^4 + (-2:ℤ⟦X⟧) * X^5 + X^6 + (5:ℤ⟦X⟧) * X^7 + (5:ℤ⟦X⟧) * X^8 + X^9 + (-2:ℤ⟦X⟧) * X^10 + (-4:ℤ⟦X⟧) * X^11 + (-2:ℤ⟦X⟧) * X^12 + X^14 + X^15) * mk (fun n => (a n : ℤ)) = (X^3 + X^4 + (2:ℤ⟦X⟧) * X^5 + (2:ℤ⟦X⟧) * X^6 + (3:ℤ⟦X⟧) * X^7 + (2:ℤ⟦X⟧) * X^8 + (2:ℤ⟦X⟧) * X^9) := by
-  apply mul_left_cancel₀ (ps_ne_zero ((1 + X + (-2:ℤ⟦X⟧) * X^3 + (-4:ℤ⟦X⟧) * X^4 + (-2:ℤ⟦X⟧) * X^5 + X^6 + (5:ℤ⟦X⟧) * X^7 + (5:ℤ⟦X⟧) * X^8 + X^9 + (-2:ℤ⟦X⟧) * X^10 + (-4:ℤ⟦X⟧) * X^11 + (-2:ℤ⟦X⟧) * X^12 + X^14 + X^15)) (by simp))
-  rw [mkA]
-  linear_combination ((1 + X + (-2:ℤ⟦X⟧) * X^3 + (-4:ℤ⟦X⟧) * X^4 + (-2:ℤ⟦X⟧) * X^5 + X^6 + (5:ℤ⟦X⟧) * X^7 + (5:ℤ⟦X⟧) * X^8 + X^9 + (-2:ℤ⟦X⟧) * X^10 + (-4:ℤ⟦X⟧) * X^11 + (-2:ℤ⟦X⟧) * X^12 + X^14 + X^15) * X^3) * keyB
-theorem keyQ' : mk (fun n => (a n : ℤ)) - ((-1:ℤ):ℤ⟦X⟧) * (X^1 * mk (fun n => (a n : ℤ))) - ((2:ℤ):ℤ⟦X⟧) * (X^3 * mk (fun n => (a n : ℤ))) - ((4:ℤ):ℤ⟦X⟧) * (X^4 * mk (fun n => (a n : ℤ))) - ((2:ℤ):ℤ⟦X⟧) * (X^5 * mk (fun n => (a n : ℤ))) - ((-1:ℤ):ℤ⟦X⟧) * (X^6 * mk (fun n => (a n : ℤ))) - ((-5:ℤ):ℤ⟦X⟧) * (X^7 * mk (fun n => (a n : ℤ))) - ((-5:ℤ):ℤ⟦X⟧) * (X^8 * mk (fun n => (a n : ℤ))) - ((-1:ℤ):ℤ⟦X⟧) * (X^9 * mk (fun n => (a n : ℤ))) - ((2:ℤ):ℤ⟦X⟧) * (X^10 * mk (fun n => (a n : ℤ))) - ((4:ℤ):ℤ⟦X⟧) * (X^11 * mk (fun n => (a n : ℤ))) - ((2:ℤ):ℤ⟦X⟧) * (X^12 * mk (fun n => (a n : ℤ))) - ((-1:ℤ):ℤ⟦X⟧) * (X^14 * mk (fun n => (a n : ℤ))) - ((-1:ℤ):ℤ⟦X⟧) * (X^15 * mk (fun n => (a n : ℤ))) = (((1:ℤ):ℤ⟦X⟧) * X^3 + ((1:ℤ):ℤ⟦X⟧) * X^4 + ((2:ℤ):ℤ⟦X⟧) * X^5 + ((2:ℤ):ℤ⟦X⟧) * X^6 + ((3:ℤ):ℤ⟦X⟧) * X^7 + ((2:ℤ):ℤ⟦X⟧) * X^8 + ((2:ℤ):ℤ⟦X⟧) * X^9) := by
-  linear_combination keyZ
-theorem key (n : ℕ) (hn : 15 < n) : (a n : ℤ) = (-1:ℤ) * (a (n - 1) : ℤ) + (2:ℤ) * (a (n - 3) : ℤ) + (4:ℤ) * (a (n - 4) : ℤ) + (2:ℤ) * (a (n - 5) : ℤ) + (-1:ℤ) * (a (n - 6) : ℤ) + (-5:ℤ) * (a (n - 7) : ℤ) + (-5:ℤ) * (a (n - 8) : ℤ) + (-1:ℤ) * (a (n - 9) : ℤ) + (2:ℤ) * (a (n - 10) : ℤ) + (4:ℤ) * (a (n - 11) : ℤ) + (2:ℤ) * (a (n - 12) : ℤ) + (-1:ℤ) * (a (n - 14) : ℤ) + (-1:ℤ) * (a (n - 15) : ℤ) := by
-  have h := congrArg (coeff n) keyQ'
-  simp only [map_sub, map_add, coeff_zmul, coeff_X_pow_mul', coeff_mk, coeff_X_pow, if_pos (show 1 ≤ n by omega), if_pos (show 3 ≤ n by omega), if_pos (show 4 ≤ n by omega), if_pos (show 5 ≤ n by omega), if_pos (show 6 ≤ n by omega), if_pos (show 7 ≤ n by omega), if_pos (show 8 ≤ n by omega), if_pos (show 9 ≤ n by omega), if_pos (show 10 ≤ n by omega), if_pos (show 11 ≤ n by omega), if_pos (show 12 ≤ n by omega), if_pos (show 14 ≤ n by omega), if_pos (show 15 ≤ n by omega), if_neg (show n ≠ 3 from by omega), if_neg (show n ≠ 4 from by omega), if_neg (show n ≠ 5 from by omega), if_neg (show n ≠ 6 from by omega), if_neg (show n ≠ 7 from by omega), if_neg (show n ≠ 8 from by omega), if_neg (show n ≠ 9 from by omega), mul_zero, add_zero, sub_zero] at h
-  linarith
-
-end OMA.S_oeis_a308096
-
+set_option maxHeartbeats 4000000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a308096.main := by
-  refine ⟨?_, ?_⟩
-  · have h := congrArg (PowerSeries.map (Int.castRingHom ℚ)) OMA.S_oeis_a308096.keyZ
-    have hm : PowerSeries.map (Int.castRingHom ℚ) (PowerSeries.mk (fun n => (OMA.S_oeis_a308096.a n : ℤ))) =
-        PowerSeries.mk (fun n => (OMA.S_oeis_a308096.a n : ℚ)) := by
-      ext n; simp
-    rw [map_mul, hm] at h
-    simp only [map_add, map_sub, map_mul, map_pow, map_one, PowerSeries.map_X, map_ofNat, map_neg, eq_intCast, Int.cast_ofNat, Int.cast_neg, Int.cast_one] at h
-    linear_combination h
-  · intro n hn
-    have := OMA.S_oeis_a308096.key n hn
-    linarith
+  have recA (n : ℕ) (hn : 15 < n) :
+      (a n : ℤ) = -(a (n-1) : ℤ) + 2*a (n-3) + 4*a (n-4) + 2*a (n-5) - a (n-6) -
+      5*a (n-7) - 5*a (n-8) - a (n-9) + 2*a (n-10) + 4*a (n-11) + 2*a (n-12) - a (n-14) - a (n-15) := by
+    obtain ⟨m,rfl⟩ : ∃ m, n = m+15 := ⟨n-15,by omega⟩
+    have h := dbl m (by omega)
+    have h' := dbl (m+1) (by omega)
+    norm_num [Nat.add_assoc,Nat.add_sub_assoc] at h' ⊢
+    split_ifs at * <;> omega
+  refine ⟨?_,recA⟩
+  rw [show ((1-X)^4*(1+X)^3*(1+X^2)^2*(1+X+X^2)^2 : ℚ⟦X⟧) =
+    1+X-2*X^3-4*X^4-2*X^5+X^6+5*X^7+5*X^8+X^9-2*X^10-4*X^11-2*X^12+X^14+X^15 by ring]
+  have vals : a 0 = 0 ∧ a 1 = 0 ∧ a 2 = 0 ∧ a 3 = 1 ∧
+      a 4 = 0 ∧ a 5 = 2 ∧ a 6 = 2 ∧ a 7 = 5 ∧
+      a 8 = 3 ∧ a 9 = 10 ∧ a 10 = 7 ∧ a 11 = 16 ∧
+      a 12 = 13 ∧ a 13 = 24 ∧ a 14 = 20 ∧ a 15 = 38 := by decide +kernel
+  obtain ⟨v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15⟩ := vals
+  ext (_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|m) <;>
+    simp [v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,
+      pow_succ,mul_add,mul_sub,← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat C]
+    <;> try norm_num
+  have e := recA (m+16) (by omega)
+  qify at e
+  norm_num [Nat.add_sub_assoc] at e
+  linarith only [e]

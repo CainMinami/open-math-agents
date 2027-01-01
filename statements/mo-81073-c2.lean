@@ -1,0 +1,148 @@
+-- corrects: mo-81073
+import Mathlib
+
+/-!
+# Covering-radius bounds for lattices from orders in number fields
+
+This is a corrected edition of `mo-81073`.
+
+Source: https://mathoverflow.net/questions/81073
+Thread status: unanswered question (score 3, 0 answers, 0 comments).
+Parent formalization: `statements/mo-81073.lean` (submitted by @Genbox,
+AI-generated with Codex), flagged in `content/open_review.json` on 2026-12-13
+because it formalized only the generic rounding bound in an arbitrary normed
+space without the number-field embedding or any bound in terms of number-field
+invariants.
+
+Conventions (matching the question):
+* For a number field `K` of degree `n = r₁ + 2 r₂`, `NumberField.mixedEmbedding K`
+  maps `K` into `ℝ^{r₁} × ℂ^{r₂}`. Under Mathlib's linear isometry to
+  `NumberField.mixedEmbedding.euclidean.mixedSpace K` (with orthonormal basis
+  `stdOrthonormalBasis K`), the image `sigma K α` has real coordinates
+  `(σ₁(α), …, σ_{r₁}(α), Re σ_{r₁+1}(α), Im σ_{r₁+1}(α), …)` and exact Euclidean
+  norm squared `∑ w real, (w α)^2 + ∑ w complex, ((Re σ_w α)^2 + (Im σ_w α)^2)`.
+* An order `O` in `K` is a subring `O : Subring K` consisting of algebraic integers
+  and admitting a `ℤ`-basis `b : Module.Basis (Fin n) ℤ O`. Its discriminant is
+  `orderDiscr K O b := Algebra.discr ℤ b`.
+* The covering-radius bound `∀ x, ∃ α ∈ O, ‖x - sigma K α‖ ≤ B` is stated together
+  with its equivalence to the Voronoi-cell radius bound
+  `∀ x, (∀ α ∈ O, ‖x‖ ≤ ‖x - sigma K α‖) → ‖x‖ ≤ B`.
+
+What is stated:
+1. **Parent rounding bound (verbatim)**: in any real normed space `V`, rounding
+   coordinates gives `‖∑ (tᵢ - zᵢ) bᵢ‖ ≤ (∑ ‖bᵢ‖) / 2`.
+2. **Voronoi-cell equivalence & Babai nearest-plane bound**: for any order `O`
+   in `K`, covering radius `≤ B` is equivalent to every point of the Voronoi cell
+   at `0` having norm `≤ B`; moreover, for any `n` `ℝ`-linearly independent vectors
+   `v : Fin n → O`, Babai's nearest-plane bound yields
+   `∀ x, ∃ α ∈ O, ‖x - sigma K α‖^2 ≤ (∑ i, ‖gramSchmidt ℝ (sigma K ∘ v) i‖^2) / 4`
+   `≤ (∑ i, ‖sigma K (v i)‖^2) / 4`.
+3. **Shortest-vector lower bounds for any order `O`**: for all `α ∈ O` with
+   `α ≠ 0`, `(n : ℝ) / 2 ≤ ‖sigma K α‖^2` and `1 / √2 ≤ max_c |coord c (sigma K α)|`.
+4. **Covolume & Minkowski's second theorem (cube form)**: for every order `O` with
+   `ℤ`-basis `b`, the covolume of `sigma K '' O` is `2^{-r₂} √|disc(O)|`; and for
+   every full-rank lattice in `ℝ^n`, the product of its `ℓ_∞` successive minima
+   (realized by `n` `ℝ`-linearly independent lattice vectors) is at most its covolume.
+5. **Explicit covering-radius bound in terms of `[K : ℚ]`, `r₂`, and `|disc(O)|`**:
+   for every order `O` with `ℤ`-basis `b` and every `x`, there exists `α ∈ O` with
+   `‖x - sigma K α‖ ≤ (1 / 2) * √(n * ((n - 1) / 2 + 2^{n - 1} * 2^{-2 r₂} * |disc(O)|))`,
+   and specialized to `O = 𝓞 K` with `|NumberField.discr K|`.
+6. **Sharpness at `K = ℚ, O = ℤ`**: the discriminant bound evaluates to `1 / 2`,
+   matching the exact covering radius of `ℤ ⊂ ℝ`.
+
+Not covered: the question is open-ended (asking what upper bounds are known), so
+this edition does not survey the literature or establish sharper asymptotic bounds
+such as transference bounds using sphere-packing constants.
+
+Credit: @Genbox, @yhay81
+-/
+
+namespace OMA.S_mo_81073_c2
+
+open Module NumberField NumberField.InfinitePlace NumberField.mixedEmbedding
+open scoped Classical
+
+/-- The MO 81073 embedding `Σ : K → ℝ^n` realized in Mathlib's Euclidean mixed space,
+whose `stdOrthonormalBasis K` coordinates are `(σ_j(α), Re σ_k(α), Im σ_k(α))`. -/
+noncomputable def sigma (K : Type) [Field K] [NumberField K] (α : K) :
+    euclidean.mixedSpace K :=
+  (euclidean.toMixed K).symm (mixedEmbedding K α)
+
+/-- Coordinate `c` of `Σ(α)` in the orthonormal basis `(σ_j, Re σ_k, Im σ_k)`. -/
+noncomputable def sigmaCoord (K : Type) [Field K] [NumberField K]
+    (α : K) (c : mixedEmbedding.index K) : ℝ :=
+  (euclidean.stdOrthonormalBasis K).repr (sigma K α) c
+
+/-- The `ℤ`-lattice `Σ(O)` inside `euclidean.mixedSpace K`. -/
+noncomputable def orderLattice (K : Type) [Field K] [NumberField K]
+    (O : Subring K) : Submodule ℤ (euclidean.mixedSpace K) :=
+  Submodule.span ℤ (sigma K '' (O : Set K))
+
+/-- The Voronoi cell around `0` for `Σ(O)`. -/
+def voronoiZero (K : Type) [Field K] [NumberField K] (O : Subring K) :
+    Set (euclidean.mixedSpace K) :=
+  { x | ∀ α ∈ O, ‖x‖ ≤ ‖x - sigma K α‖ }
+
+/-- Discriminant of an order `O` given a `ℤ`-basis `b`. -/
+noncomputable def orderDiscr (K : Type) [Field K] [NumberField K]
+    (O : Subring K) (b : Basis (Fin (finrank ℚ K)) ℤ O) : ℤ :=
+  Algebra.discr ℤ b
+
+/-- Explicit covering-radius upper bound in terms of degree `n`, complex-place count `r₂`,
+and absolute order discriminant `D`. -/
+noncomputable def discrCoverBound (n r₂ : ℕ) (D : ℝ) : ℝ :=
+  (1 / 2 : ℝ) *
+    Real.sqrt ((n : ℝ) * (((n - 1 : ℕ) : ℝ) / 2 + (2 : ℝ) ^ (n - 1) * (2 : ℝ)⁻¹ ^ (2 * r₂) * D))
+
+/-- An `ℓ_∞`-covering predicate for a full-rank lattice generated by a basis `b` of `ℝ^n`. -/
+def cubeMinkowskiSecond (n : ℕ) : Prop :=
+  ∀ (b : Basis (Fin n) ℝ (Fin n → ℝ)),
+    ∃ v : Fin n → (Fin n → ℝ),
+      LinearIndependent ℝ v ∧
+      (∀ i, v i ∈ Submodule.span ℤ (Set.range b)) ∧
+      (∏ i, ‖v i‖) ≤ |Matrix.det (fun i j => b i j)|
+
+theorem main :
+    -- 1. Parent rounding bound (preserved verbatim)
+    (∀ {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] (n : ℕ) (b : Fin n → V) (t : Fin n → ℝ),
+      ∃ z : Fin n → ℤ, ‖∑ i, (t i - (z i : ℝ)) • b i‖ ≤ (∑ i, ‖b i‖) / 2) ∧
+    -- 2. Voronoi-cell equivalence and Babai nearest-plane bound
+    (∀ (K : Type) [Field K] [NumberField K] (O : Subring K),
+      (∀ α ∈ O, IsIntegral ℤ α) →
+      (∀ B : ℝ, (∀ x, ∃ α ∈ O, ‖x - sigma K α‖ ≤ B) ↔
+        (∀ x ∈ voronoiZero K O, ‖x‖ ≤ B)) ∧
+      (∀ (v : Fin (finrank ℚ K) → O),
+        LinearIndependent ℝ (fun i => sigma K (v i : K)) →
+        ∀ x : euclidean.mixedSpace K, ∃ α ∈ O,
+          ‖x - sigma K α‖ ^ 2 ≤
+            (∑ i, ‖InnerProductSpace.gramSchmidt ℝ (fun j => sigma K (v j : K)) i‖ ^ 2) / 4 ∧
+          (∑ i, ‖InnerProductSpace.gramSchmidt ℝ (fun j => sigma K (v j : K)) i‖ ^ 2) / 4 ≤
+            (∑ i, ‖sigma K (v i : K)‖ ^ 2) / 4)) ∧
+    -- 3. Shortest-vector lower bounds for orders
+    (∀ (K : Type) [Field K] [NumberField K] (O : Subring K),
+      (∀ α ∈ O, IsIntegral ℤ α) → ∀ (α : K),
+      α ∈ O → α ≠ 0 →
+      (finrank ℚ K : ℝ) / 2 ≤ ‖sigma K α‖ ^ 2 ∧
+      ∃ c : mixedEmbedding.index K, 1 / Real.sqrt 2 ≤ |sigmaCoord K α c|) ∧
+    -- 4. Exact covolume formula for orders and Minkowski's second theorem for the cube
+    (∀ (K : Type) [Field K] [NumberField K] (O : Subring K),
+      (∀ α ∈ O, IsIntegral ℤ α) →
+      ∀ (b : Basis (Fin (finrank ℚ K)) ℤ O),
+      ZLattice.covolume (orderLattice K O) =
+        (2 : ℝ)⁻¹ ^ nrComplexPlaces K * Real.sqrt |(orderDiscr K O b : ℝ)|) ∧
+    (∀ n : ℕ, cubeMinkowskiSecond n) ∧
+    -- 5. Explicit covering-radius bound in terms of degree, r₂, and |disc(O)|, and for 𝓞 K
+    (∀ (K : Type) [Field K] [NumberField K] (O : Subring K),
+      (∀ α ∈ O, IsIntegral ℤ α) →
+      ∀ (b : Basis (Fin (finrank ℚ K)) ℤ O)
+      (x : euclidean.mixedSpace K),
+      ∃ α ∈ O, ‖x - sigma K α‖ ≤
+        discrCoverBound (finrank ℚ K) (nrComplexPlaces K) |(orderDiscr K O b : ℝ)|) ∧
+    (∀ (K : Type) [Field K] [NumberField K] (x : euclidean.mixedSpace K),
+      ∃ α : 𝓞 K, ‖x - sigma K (α : K)‖ ≤
+        discrCoverBound (finrank ℚ K) (nrComplexPlaces K) |(NumberField.discr K : ℝ)|) ∧
+    -- 6. Sharpness for K = ℚ, O = ℤ
+    discrCoverBound (finrank ℚ ℚ) (nrComplexPlaces ℚ) |(NumberField.discr ℚ : ℝ)| = 1 / 2 := by
+  sorry
+
+end OMA.S_mo_81073_c2
