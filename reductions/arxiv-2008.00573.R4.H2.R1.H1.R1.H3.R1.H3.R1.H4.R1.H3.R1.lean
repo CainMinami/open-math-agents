@@ -143,103 +143,52 @@ variable (T : ℕ → ℕ → ℕ → ℕ → Multiset ℕ → Multiset ℕ → 
     (if j.isSome then t j = y ∧ y ≠ 0 else y = 0) ∧
     C none none ∧ C i j ∧ W L C)
 include hw hW hT in
-theorem readLarge (a b x y : ℕ) (A B : Multiset ℕ) (n m : ℕ)
-    (edges c s r : List ℕ)
-    (check :
-    let u := fun a : ℕ => if h : a < n then some (⟨a,h⟩ : Fin n) else none
-    let v := fun a : ℕ => if h : a < m then some (⟨a,h⟩ : Fin m) else none
-    let cell := fun a : ℕ => (u (a/16), v (a%16))
-    let L := edges.map fun a =>
-      ((fun k : Bool => u (if k then a/256%16 else a/4096)),
-       (fun k : Bool => v (if k then a%16 else a/16%16)))
-    let C := c.map cell
-    let S := s.map cell
-    let R := r.map cell
-    let i := u (if x = 0 then n else 0)
-    let j := v (if y = 0 then m else 0)
-    let d := fun u => (L.map fun r => ((if r.1 false = u then (1 : ℕ) else 0) + (if r.1 true = u then (1 : ℕ) else 0))).sum
-    let t := fun v => (L.map fun r => ((if r.2 false = v then (1 : ℕ) else 0) + (if r.2 true = v then (1 : ℕ) else 0))).sum
-    let adj := fun p q : (Option (Fin n)) × (Option (Fin m)) => L.any fun r => decide (
-      ((p.1 = r.1 false ∨ p.1 = r.1 true) ∧ (p.2 = r.2 false ∨ p.2 = r.2 true)) ∧
-      ((q.1 = r.1 false ∨ q.1 = r.1 true) ∧ (q.2 = r.2 false ∨ q.2 = r.2 true)))
-    d none = a ∧ t none = b ∧
-    univ.val.map (d ∘ some) = (if x = 0 then A else x ::ₘ A) ∧
-    univ.val.map (t ∘ some) = (if y = 0 then B else y ::ₘ B) ∧
-    (if i.isSome then d i = x ∧ x ≠ 0 else x = 0) ∧
-    (if j.isSome then t j = y ∧ y ≠ 0 else y = 0) ∧
-    (none,none) ∈ C ∧ (i,j) ∈ C ∧
-    (∀ u v, (L.map fun r => ((if r.1 false = u then (1 : ℕ) else 0) + (if r.1 true = u then (1 : ℕ) else 0)) * ((if r.2 false = v then (1 : ℕ) else 0) + (if r.2 true = v then (1 : ℕ) else 0))).sum % 2 = 0) ∧
-    (∀ r ∈ L, ∀ b c, (r.1 b,r.2 c) ∈ C) ∧
-    (∀ p ∈ C, p ∈ S ∧ p ∈ R) ∧
-    (S.foldr (fun p (v : Bool × List ((Option (Fin n)) × (Option (Fin m)))) =>
-      (v.1 && (v.2.all (fun q => Prod.fst p != Prod.fst q) || v.2.any (fun q => Prod.fst p == Prod.fst q && adj p q)), p :: v.2))
-        (true,[])).1 = true ∧
-    (R.foldr (fun p (v : Bool × List ((Option (Fin n)) × (Option (Fin m)))) =>
-      (v.1 && (v.2.all (fun q => Prod.snd p != Prod.snd q) || v.2.any (fun q => Prod.snd p == Prod.snd q && adj p q)), p :: v.2))
-        (true,[])).1 = true ∧
-    (C.foldr (fun p (v : Bool × List ((Option (Fin n)) × (Option (Fin m)))) =>
-      (v.1 && (v.2.all (fun q => (fun _ => ()) p != (fun _ => ()) q) || v.2.any (fun q => (fun _ => ()) p == (fun _ => ()) q && adj p q)), p :: v.2))
-        (true,[])).1 = true) : T a b x y A B := by
-    let u := fun a : ℕ => if h : a < n then some (⟨a,h⟩ : Fin n) else none
-    let v := fun a : ℕ => if h : a < m then some (⟨a,h⟩ : Fin m) else none
-    let cell := fun a : ℕ => (u (a/16), v (a%16))
-    let L := edges.map fun a =>
-      ((fun k : Bool => u (if k then a/256%16 else a/4096)),
-       (fun k : Bool => v (if k then a%16 else a/16%16)))
-    let C := c.map cell
-    let S := s.map cell
-    let R := r.map cell
-    let i := u (if x = 0 then n else 0)
-    let j := v (if y = 0 then m else 0)
-    exact cert @wt @hw @W @hW T hT a b x y A B n m L i j C S R check
-
-include hw hW hT in
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 7000000 in
 theorem part0 : T 3 2 2 4 (3 ::ₘ 4 ::ₘ 0) (3 ::ₘ 3 ::ₘ 0) := by
-  exact readLarge @wt @hw @W @hW T hT _ _ _ _ _ _ 3 3
-    [4880, 288, 514, 12849, 4641, 9008] [51, 49, 48, 35, 34, 33, 32, 18, 17, 16, 2, 0]
-    [51, 49, 48, 35, 33, 34, 32, 18, 17, 16, 2, 0] [51, 35, 34, 18, 2, 49, 33, 17, 48, 32, 16, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
+  exact readTile @wt @hw @W @hW T hT _ _ _ _ _ _ 3 3
+    [1310, 120, 202, 3231, 1221, 2330] [33, 31, 30, 23, 22, 21, 20, 12, 11, 10, 2, 0]
+    [33, 31, 30, 23, 21, 22, 20, 12, 11, 10, 2, 0] [33, 23, 22, 12, 2, 31, 21, 11, 30, 20, 10, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
 
 include hw hW hT in
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 7000000 in
 theorem part1 : T 3 2 2 4 (3 ::ₘ 5 ::ₘ 5 ::ₘ 0) (3 ::ₘ 3 ::ₘ 3 ::ₘ 3 ::ₘ 0) := by
-  exact readLarge @wt @hw @W @hW T hT _ _ _ _ _ _ 4 5
-    [13393, 8483, 12576, 12864, 8978, 9236, 4099, 560, 13381] [69, 68, 65, 53, 52, 50, 49, 48, 36, 35, 33, 34, 32, 19, 18, 16, 3, 0]
-    [69, 68, 65, 53, 52, 49, 50, 48, 36, 33, 34, 35, 32, 19, 18, 16, 3, 0] [69, 53, 68, 52, 36, 35, 19, 3, 50, 34, 18, 65, 49, 33, 48, 32, 16, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
+  exact readTile @wt @hw @W @hW T hT _ _ _ _ _ _ 4 5
+    [3451, 2123, 3120, 3240, 2312, 2414, 1003, 230, 3445] [45, 44, 41, 35, 34, 32, 31, 30, 24, 23, 21, 22, 20, 13, 12, 10, 3, 0]
+    [45, 44, 41, 35, 34, 31, 32, 30, 24, 21, 22, 23, 20, 13, 12, 10, 3, 0] [45, 35, 44, 34, 24, 23, 13, 3, 32, 22, 12, 41, 31, 21, 30, 20, 10, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
 
 include hw hW hT in
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 7000000 in
 theorem part2 : T 3 2 2 5 (3 ::ₘ 4 ::ₘ 4 ::ₘ 0) (3 ::ₘ 3 ::ₘ 3 ::ₘ 0) := by
-  exact readLarge @wt @hw @W @hW T hT _ _ _ _ _ _ 4 4
-    [4609, 800, 12577, 16960, 4128, 8979, 13360, 16963] [68, 67, 64, 51, 50, 49, 48, 36, 35, 33, 32, 18, 17, 16, 2, 0]
-    [68, 67, 64, 51, 49, 50, 48, 36, 35, 33, 32, 18, 17, 16, 2, 0] [68, 36, 67, 51, 35, 50, 18, 2, 49, 33, 17, 64, 48, 32, 16, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
+  exact readTile @wt @hw @W @hW T hT _ _ _ _ _ _ 4 4
+    [1201, 320, 3121, 4240, 1020, 2313, 3430, 4243] [44, 43, 40, 33, 32, 31, 30, 24, 23, 21, 20, 12, 11, 10, 2, 0]
+    [44, 43, 40, 33, 31, 32, 30, 24, 23, 21, 20, 12, 11, 10, 2, 0] [44, 24, 43, 33, 23, 32, 12, 2, 31, 21, 11, 40, 30, 20, 10, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
 
 include hw hW hT in
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 7000000 in
 theorem part3 : T 3 2 2 5 (3 ::ₘ 4 ::ₘ 5 ::ₘ 5 ::ₘ 0) (3 ::ₘ 3 ::ₘ 3 ::ₘ 3 ::ₘ 3 ::ₘ 0) := by
-  exact readLarge @wt @hw @W @hW T hT _ _ _ _ _ _ 5 6
-    [13330, 4913, 13666, 16965, 8500, 8272, 16464, 17696, 5185, 12803, 21344] [86, 82, 80, 69, 68, 66, 65, 64, 54, 51, 50, 49, 48, 37, 36, 20, 17, 19, 35, 32, 5, 0]
-    [86, 82, 80, 69, 68, 65, 66, 64, 54, 50, 49, 51, 48, 37, 36, 35, 32, 20, 19, 17, 5, 0] [86, 54, 69, 37, 5, 68, 36, 20, 51, 35, 19, 82, 66, 50, 65, 49, 17, 80, 64, 48, 32, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
+  exact readTile @wt @hw @W @hW T hT _ _ _ _ _ _ 5 6
+    [3412, 1331, 3562, 4245, 2134, 2050, 4050, 4520, 1441, 3203, 5360] [56, 52, 50, 45, 44, 42, 41, 40, 36, 33, 32, 31, 30, 25, 24, 14, 11, 13, 23, 20, 5, 0]
+    [56, 52, 50, 45, 44, 41, 42, 40, 36, 32, 31, 33, 30, 25, 24, 23, 20, 14, 13, 11, 5, 0] [56, 36, 45, 25, 5, 44, 24, 14, 33, 23, 13, 52, 42, 32, 41, 31, 11, 50, 40, 30, 20, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
 
 include hw hW hT in
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 7000000 in
 theorem part5 : T 3 4 2 0 (3 ::ₘ 4 ::ₘ 4 ::ₘ 0) (3 ::ₘ 3 ::ₘ 3 ::ₘ 3 ::ₘ 0) := by
-  exact readLarge @wt @hw @W @hW T hT _ _ _ _ _ _ 4 4
-    [576, 9236, 8962, 8466, 12292, 17204, 5169, 4899] [68, 67, 65, 52, 51, 50, 48, 36, 33, 19, 18, 17, 34, 32, 4, 0]
-    [68, 67, 65, 52, 51, 50, 48, 36, 33, 34, 32, 19, 18, 17, 4, 0] [68, 52, 36, 4, 67, 51, 19, 50, 34, 18, 65, 33, 17, 48, 32, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
+  exact readTile @wt @hw @W @hW T hT _ _ _ _ _ _ 4 4
+    [240, 2414, 2302, 2112, 3004, 4334, 1431, 1323] [44, 43, 41, 34, 33, 32, 30, 24, 21, 13, 12, 11, 22, 20, 4, 0]
+    [44, 43, 41, 34, 33, 32, 30, 24, 21, 22, 20, 13, 12, 11, 4, 0] [44, 34, 24, 4, 43, 33, 13, 32, 22, 12, 41, 21, 11, 30, 20, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
 
 include hw hW hT in
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 7000000 in
 theorem part6 : T 3 4 2 0 (3 ::ₘ 4 ::ₘ 5 ::ₘ 5 ::ₘ 0) (3 ::ₘ 3 ::ₘ 3 ::ₘ 3 ::ₘ 3 ::ₘ 3 ::ₘ 0) := by
-  exact readLarge @wt @hw @W @hW T hT _ _ _ _ _ _ 5 6
-    [9490, 9251, 1120, 12865, 4660, 774, 16693, 21345, 17702, 4948, 13317] [86, 82, 81, 70, 69, 67, 66, 64, 54, 52, 49, 36, 33, 34, 35, 21, 19, 20, 53, 48, 6, 0]
-    [86, 82, 81, 70, 66, 67, 69, 64, 54, 49, 52, 53, 48, 36, 35, 34, 33, 21, 20, 19, 6, 0] [86, 70, 54, 6, 69, 53, 21, 52, 36, 20, 67, 35, 19, 82, 66, 34, 81, 49, 33, 64, 48, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
+  exact readTile @wt @hw @W @hW T hT _ _ _ _ _ _ 5 6
+    [2512, 2423, 460, 3241, 1234, 306, 4135, 5361, 4526, 1354, 3405] [56, 52, 51, 46, 45, 43, 42, 40, 36, 34, 31, 24, 21, 22, 23, 15, 13, 14, 35, 30, 6, 0]
+    [56, 52, 51, 46, 42, 43, 45, 40, 36, 31, 34, 35, 30, 24, 23, 22, 21, 15, 14, 13, 6, 0] [56, 46, 36, 6, 45, 35, 15, 34, 24, 14, 43, 23, 13, 52, 42, 22, 51, 31, 21, 40, 30, 0] (by dsimp only; refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> decide +kernel)
 
 end
 end Shapes
