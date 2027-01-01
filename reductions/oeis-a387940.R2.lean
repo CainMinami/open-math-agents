@@ -83,6 +83,67 @@ theorem fromPrimeGap (n p : ℕ) (hn : 0 < n) (hp : p.Prime)
       ⟨hp.squarefree, hq.squarefree⟩
   · exact ⟨p + n, by ring⟩
 
+/-- A factorization of a semiprime has a unit factor or two prime factors. -/
+private theorem semiprimeFactorSplit (a b : ℕ) (h : (a*b).IsSemiprime) :
+    a = 1 ∨ b = 1 ∨ (a.Prime ∧ b.Prime) := by
+  have ha0 : a ≠ 0 := by
+    intro ha
+    apply h.1
+    simp [ha]
+  have hb0 : b ≠ 0 := by
+    intro hb
+    apply h.1
+    simp [hb]
+  by_cases ha : a = 1
+  · exact Or.inl ha
+  by_cases hb : b = 1
+  · exact Or.inr (Or.inl hb)
+  have haC : ArithmeticFunction.cardFactors a ≠ 0 := by
+    intro hc
+    exact (ArithmeticFunction.cardFactors_eq_zero_iff_eq_zero_or_one.mp hc).elim ha0 ha
+  have hbC : ArithmeticFunction.cardFactors b ≠ 0 := by
+    intro hc
+    exact (ArithmeticFunction.cardFactors_eq_zero_iff_eq_zero_or_one.mp hc).elim hb0 hb
+  have hab : ArithmeticFunction.cardFactors a + ArithmeticFunction.cardFactors b = 2 := by
+    rw [← ArithmeticFunction.cardFactors_mul ha0 hb0]
+    exact h.2
+  exact Or.inr (Or.inr ⟨ArithmeticFunction.cardFactors_eq_one_iff_prime.mp (by omega),
+    ArithmeticFunction.cardFactors_eq_one_iff_prime.mp (by omega)⟩)
+
+/-- Existence is equivalent to the next-square case or a prime pair at distance `2*n`. -/
+theorem existence_iff_primeGap_or_nextSquare (n : ℕ) (hn : 1 ≤ n) :
+    (∃ k : ℕ, Squarefree k ∧ k.IsSemiprime ∧ IsSquare (n ^ 2 + k)) ↔
+      (Squarefree (2*n + 1) ∧ (2*n + 1).IsSemiprime) ∨
+        (∃ p : ℕ, p.Prime ∧ (p + 2*n).Prime) := by
+  constructor
+  · rintro ⟨k, hs, hk, hsq⟩
+    obtain ⟨m, hm⟩ := hsq
+    have hm' : n^2 + k = m*m := by simpa only [pow_two] using hm
+    have hle : n ≤ m := by
+      by_contra! hlt
+      nlinarith
+    have he : k = (m-n)*(m+n) := by
+      have hsub : m-n+n = m := Nat.sub_add_cancel hle
+      nlinarith [congrArg (fun x : ℕ => x*x) hsub,
+        congrArg (fun x : ℕ => (m-n)*x) hsub]
+    have hf := semiprimeFactorSplit (m-n) (m+n) (by rw [← he]; exact hk)
+    rcases hf with h | h | ⟨hp, hq⟩
+    · have hm1 : m = n + 1 := by omega
+      have hk1 : k = 2*n + 1 := by
+        rw [he, h, hm1]
+        omega
+      exact Or.inl (by simpa only [hk1] using And.intro hs hk)
+    · exfalso
+      omega
+    · right
+      refine ⟨m-n, hp, ?_⟩
+      have hsum : m-n+2*n = m+n := by omega
+      rw [hsum]
+      exact hq
+  · rintro (⟨hs, hk⟩ | ⟨p, hp, hq⟩)
+    · exact fromNextSquare n hs hk
+    · exact fromPrimeGap n p (by omega) hp hq
+
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a387940.main := by
   intro h1 h2 n hn
   by_cases h : n ≤ 300
