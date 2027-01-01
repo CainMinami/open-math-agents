@@ -9173,6 +9173,28 @@
     "CydeWeys",
     "mradon1337"
    ]
+  },
+  "arxiv-2604.00822": {
+   "reason": "Community review (issue 267126): This formalization states Theorem A (thm:A) of https://arxiv.org/abs/2604.00822 which gives exact class-number formulas for the number of superspecial parameters psi_p in the genus-2 curve family for primes p = 5. That theorem is already proved in the source paper itself rather than representing the open Lang-Trotter conjecture mentioned in the abstract. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2604.00822.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2604.00822.lean",
+   "source": "https://arxiv.org/abs/2604.00822",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267126",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "erdos-620": {
+   "reason": "Community review (issue 267158): The claim formalized in `statements/erdos-620.lean` (`f(n) = Theta(sqrt(n log n))` for https://www.erdosproblems.com/620 ) is already proved by Morris, Sahasrabudhe, and Verstraete in \"On the Erdős-Rogers function\" ( https://arxiv.org/abs/2607.16118 ). The abstract states verbatim that `f_{s,s+1}(n) = Theta(sqrt(n log n))` for every `s = 2`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-620.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-620.lean",
+   "source": "https://www.erdosproblems.com/620",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267158",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
   }
  }
 }

@@ -53461,6 +53461,39 @@
     "mradon1337"
    ],
    "issue": 266904
+  },
+  "erdos-1163": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://www.erdosproblems.com/1163",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-1163.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-1163.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267145"
+   ],
+   "reason": "Community review (issue 267145): The source problem at https://www.erdosproblems.com/1163 is an open-ended instruction ('Describe (by statistical means) the arithmetic structure of the orders of subgroups of S_n.'), not a mathematical proposition. As the formalization header itself explicitly acknowledges, the Lean statement instead asserts an invented bounded-odd-part conjecture ('there is M such that almost all subgroups of S_n have order 2^a * m with m = M') not claimed by Erdos and Turan or found in the literature. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-1163.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-1163.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267145
+  },
+  "erdos-432": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://www.erdosproblems.com/432",
+    "https://github.com/lsngchl/Erdos432",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-432.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-432.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267160"
+   ],
+   "reason": "Community review (issue 267160): Erdős Problem #432 (https://www.erdosproblems.com/432) is an open-ended question asking how dense the sumset A + B of two infinite sets of positive integers can be when its distinct elements are pairwise relatively prime. Instead of formalizing the open question, statements/erdos-432.lean explicitly substitutes three partial bounds announced in an unrefereed June 2026 comment manuscript (https://github.com/lsngchl/Erdos432) that already claims proofs for all three conjuncts. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-432.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-432.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267160
   }
  },
  "known": {
@@ -111873,6 +111906,72 @@
     "jswiergo"
    ],
    "issue": 266902
+  },
+  "arxiv-1905.08203": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/html/1905.08203",
+    "https://arxiv.org/abs/1905.08203",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-1905.08203.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-1905.08203.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267072"
+   ],
+   "reason": "Community review (issue 267072): The formal statement in `statements/arxiv-1905.08203.lean` explicitly states: 'Theorem 3.3 of https://arxiv.org/html/1905.08203 .' Checking the unpacked arXiv source (`sobolev_stability.tex`) confirms that Theorem 3.3 (`\\label{thm:main_close}`) is a proved main theorem of Figalli and Glaudo (https://arxiv.org/abs/1905.08203) establishing sharp quantitative stability for sums of $\\nu$ weakly-interacting Talenti bubbles in dimensions $3 \\le n \\le 5$, not an open problem or conjecture. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-1905.08203.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-1905.08203.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ],
+   "issue": 267072
+  },
+  "arxiv-2305.11749": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/2305.11749",
+    "https://arxiv.org/html/2305.11749",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2305.11749.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2305.11749.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267123"
+   ],
+   "reason": "Community review (issue 267123): The claim in `statements/arxiv-2305.11749.lean` formalizes Theorem 1.4 of https://arxiv.org/abs/2305.11749 (verified verbatim in https://arxiv.org/html/2305.11749 : \"For any F in F^{= 1/4} cap F^{= 1/4}, we have pi_1(F) = 1/4.\"), which is the main theorem already proved in the paper itself, not an open conjecture. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2305.11749.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2305.11749.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 267123
+  },
+  "arxiv-2611.26544": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/2611.26544",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2611.26544.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2611.26544.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267153"
+   ],
+   "reason": "Community review (issue 267153): This formalization encodes Theorem 1 (thm:main) of https://arxiv.org/abs/2611.26544 asserting strong existence and pathwise uniqueness for the one-dimensional stochastic heat equation with locally gamma-Holder diffusion for gamma in [3/4, 1]. That is the main theorem already proved in the source paper itself. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2611.26544.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2611.26544.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 267153
+  },
+  "erdos-585": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://www.erdosproblems.com/585",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-585.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-585.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267155"
+   ],
+   "reason": "Community review (issue 267155): Erdős Problem #585 (https://www.erdosproblems.com/585) asks for the maximum number of edges in an n-vertex graph without two edge-disjoint cycles on the same vertex set, whose exact order of magnitude remains open. Instead, statements/erdos-585.lean only states the conjunction of two already-proved published bounds: the lower bound c * n * log log n = maxEdges n (Pyber, Rödl, and Szemerédi 1995) and the upper bound maxEdges n = O(n (log n)^C) (Chakraborti, Janzer, Methuku, and Montgomery 2024). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-585.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-585.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267155
   }
  },
  "checked": {
