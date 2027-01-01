@@ -8,7 +8,7 @@ set -uo pipefail
 export BATCH_LIST_SHARE=0
 unset CHECK_MEM_ALONE CHECK_MEM
 here=$(cd "$(dirname "$0")/.." && pwd)
-top=$(mktemp -d) || exit 1; MOCK=""; case_n=0; PORT0=$((20000 + RANDOM % 20000))
+top=$(mktemp -d) || exit 1; MOCK=""; case_n=0
 trap '[[ -z $MOCK ]] || kill "$MOCK" 2>/dev/null' EXIT
 FAILS=0
 fail() { echo "FAIL: $*" >&2; FAILS=$((FAILS + 1)); }
@@ -134,12 +134,24 @@ o() { g --git-dir="$fx/origin.git" "$@"; }
 publish() { g -C "$fx/seed" add -A; g -C "$fx/seed" commit -q --allow-empty -m switch; g -C "$fx/seed" push -q "file://$fx/origin.git" main; main1=$(o rev-parse main); }
 far=$(( $(date +%s) + 7200 ))
 start() {  # <the switch's line, - for no file> <how pushes go> [<faults>]: a new directory, a claim of four files of three authors
-  local i; [[ -z $MOCK ]] || { kill "$MOCK"; wait "$MOCK" 2>/dev/null; }
-  case_n=$(( case_n + 1 )); export fx="$top/$case_n" MOCK_SITE="$top/$case_n/site" OMA_SITE="http://127.0.0.1:$(( PORT0 + case_n ))" BATCH_PUSH_STAMP="$top/$case_n/stamp"
+  local i port; [[ -z $MOCK ]] || { kill "$MOCK"; wait "$MOCK" 2>/dev/null; }
+  case_n=$(( case_n + 1 )); export fx="$top/$case_n" MOCK_SITE="$top/$case_n/site" BATCH_PUSH_STAMP="$top/$case_n/stamp"
   mkdir -p "$MOCK_SITE" "$fx/seed/statements" "$fx/seed/proofs" "$fx/seed/data" "$fx/seed/.github" "$fx/repo/tools" "$fx/repo/.github"
-  python3 -I "$here/tests/mock_site.py" "$(( PORT0 + case_n ))" 2>/dev/null & MOCK=$!
-  for i in $(seq 1 50); do curl -s -o /dev/null "$OMA_SITE/api/queue" && break; command sleep 0.1; done
-  echo true > "$MOCK_SITE/live"; echo "$2" > "$fx/push"; [[ -z ${3:-} ]] || printf '%s\n' $3 > "$fx/fault"
+  # Let the mock bind a free port. An unavailable queue makes site_batch.sh exit successfully without a claim.
+  echo true > "$MOCK_SITE/live"
+  MOCK_PORT_FILE="$fx/port" python3 -I "$here/tests/mock_site.py" 0 & MOCK=$!
+  for i in {1..50}; do
+    [[ -s $fx/port ]] && break
+    kill -0 "$MOCK" 2>/dev/null || break
+    command sleep 0.1
+  done
+  port=$(cat "$fx/port" 2>/dev/null)
+  [[ $port =~ ^[1-9][0-9]{0,4}$ && $port -le 65535 ]] && kill -0 "$MOCK" 2>/dev/null ||
+    { fail "$what: mock site did not start on a valid port"; exit 1; }
+  export OMA_SITE="http://127.0.0.1:$port"
+  curl -fsS --max-time 3 "$OMA_SITE/api/queue" | jq -es 'length == 1 and .[0].live == true' >/dev/null ||
+    { fail "$what: mock queue is not live"; exit 1; }
+  echo "$2" > "$fx/push"; [[ -z ${3:-} ]] || printf '%s\n' $3 > "$fx/fault"
   echo '{"total_count": 0, "incomplete_results": false, "items": []}' > "$fx/search.json"
   g init -q --bare -b main "$fx/origin.git"; o config uploadpack.allowFilter true; g init -q -b main "$fx/seed"
   echo '{}' > "$fx/seed/data/catalog.json"; echo old > "$fx/seed/statements/old.lean"; echo s2 > "$fx/seed/statements/s2.lean"
@@ -185,7 +197,9 @@ what="taken off since the job started"; start "on $far site-5\n" 124; echo off >
 go; none_landed; [[ $(sent POST) == 0 ]] || fail "$what: used"
 echo "ok 2 off without a valid line that names this lane, expired, or taken off meanwhile: as before"
 
-what="a push GitHub declines"; start "on $far all\n" declined; go; [[ $(sent POST) == 0 && $(site) == 0 ]] || fail "$what: sent through the API"
+what="a push GitHub declines"; start "on $far all\n" declined; go; none_landed
+grep -Eq '^declined [0-9a-f]{40}:refs/heads/main$' "$fx/pushes" || fail "$what: no declined push to main"
+[[ ! -s $fx/calls && $(o rev-parse main) == "$main1" ]] || fail "$what: API write or main moved"
 what="the push landed late"; start "on $far all\n" late; go; all_landed; [[ $(site) == 1 ]] || fail "$what: $(site) landings"
 echo "ok 3 never a push that GitHub declined; a push that landed late is found, not landed twice"
 
