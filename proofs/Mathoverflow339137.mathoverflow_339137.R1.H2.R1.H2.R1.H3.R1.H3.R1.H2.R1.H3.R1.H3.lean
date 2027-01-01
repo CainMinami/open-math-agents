@@ -355,7 +355,9 @@ theorem hyper_sign {u v w t : ℝ} (hu : 0 < u) (hv : 0 < v) (hw : 0 < w) (ht : 
   have s (z : ℤ) : Sgn (decide (0 ≤ z)) (decide (z ≤ 0)) (z:ℝ) := by
     unfold Sgn; simp only [decide_eq_true_eq]
     refine ⟨fun h => by exact_mod_cast h,fun h => by exact_mod_cast h,?_⟩
-    intro h; have e : z = 0 := by exact_mod_cast h; simp [e]
+    intro h
+    have e : z = 0 := by exact_mod_cast h
+    simp [e]
   exact horner_sign ht (horner_sign hw (horner_sign hv (horner_sign hu s))) p
 
 structure Frac where
@@ -738,7 +740,9 @@ theorem decode {p : List ℝ} {s : List ℕ} (hp : Valid p)
     (nd : (params s).Nodup) (he : p.map digit = s.map cap) :
     ∃ g : ℕ → ℝ, (∀ i, 0 < g i ∧ g i < 1) ∧ p = s.map (read g) := by
   induction s generalizing p with
-  | nil => have e : p = [] := by simpa using he; exact ⟨fun _ => 1/2,by intro i; norm_num,e⟩
+  | nil =>
+    have e : p = [] := by simpa using he
+    exact ⟨fun _ => 1/2, by intro i; norm_num, e⟩
   | cons i s ih =>
     cases p with
     | nil => simp at he
@@ -747,12 +751,19 @@ theorem decode {p : List ℝ} {s : List ℕ} (hp : Valid p)
       have vp : Valid p := fun y hy => hp y (by simp [hy])
       have bx := hp x (by simp)
       by_cases z : i = 0
-      · have x0 : x = 0 := by have d0 : digit x = 0 := by simpa [z,cap] using he.1; unfold digit at d0; split_ifs at d0; assumption
+      · have x0 : x = 0 := by
+          have d0 : digit x = 0 := by simpa [z,cap] using he.1
+          unfold digit at d0
+          split_ifs at d0
+          assumption
         have d : (params s).Nodup := by simpa [params,z,cap] using nd
         obtain ⟨g,bg,hg⟩ := ih vp d he.2
         exact ⟨g,bg,by rw [List.map_cons,← hg]; simp [read,z,x0]⟩
       by_cases t : i = 2
-      · have x1 : x = 1 := by have d1 : digit x = 2 := by simpa [t,cap] using he.1; unfold digit at d1; split_ifs at d1 <;> first | assumption | contradiction
+      · have x1 : x = 1 := by
+          have d1 : digit x = 2 := by simpa [t,cap] using he.1
+          unfold digit at d1
+          split_ifs at d1 <;> first | assumption | contradiction
         have d : (params s).Nodup := by simpa [params,t,cap] using nd
         obtain ⟨g,bg,hg⟩ := ih vp d he.2
         exact ⟨g,bg,by rw [List.map_cons,← hg]; simp [read,t,x1]⟩
@@ -932,7 +943,7 @@ theorem two_ends {P Q : ℝ[X]} (hP : P.Monic) (hQ : Q.Monic)
 
 
 theorem solve_H3 : OMA.R_Mathoverflow339137_mathoverflow_339137_R1_H2_R1_H2_R1_H3_R1_H3_R1_H2_R1_H3_R1.H3 := by
-  intro P Q hP hQ hp hq hp0 hq0 hd hr h1pos h1lt h2 h3
+  intro P Q hP hQ hp hq hp0 hq0 hd hr h1pos h1lt h2 h3 ⟨idx, hi2, hi9, hnz⟩
   have both := two_ends hP hQ hp hq hp0 hq0 hd hr
   have h9 := step table (any_digit (P.coeff 9))
   have h8 := step h9 (any_digit (P.coeff 8))
@@ -944,10 +955,12 @@ theorem solve_H3 : OMA.R_Mathoverflow339137_mathoverflow_339137_R1_H2_R1_H2_R1_H
   have h2' := step h3' (pos_digit h2)
   have t := step h2' (frac_digit h1pos h1lt)
   change trial ((block P).map digit) = true at t
-  have hnz : P.coeff 2 ≠ 0 := h2.ne'
   have htail : ((block P).map digit).tail.all (· == 0) = false := by
     rw [List.all_eq_false]
-    refine ⟨digit (P.coeff 2), by simp [block], ?_⟩
+    have hmem : digit (P.coeff idx) ∈ ((block P).map digit).tail := by
+      have : idx = 2 ∨ idx = 3 ∨ idx = 4 ∨ idx = 5 ∨ idx = 6 ∨ idx = 7 ∨ idx = 8 ∨ idx = 9 := by omega
+      rcases this with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> simp [block]
+    refine ⟨digit (P.coeff idx), hmem, ?_⟩
     unfold digit; split_ifs <;> simp_all
   have hm : 1 ∈ (block P).map digit := by
     refine List.mem_map.mpr ⟨P.coeff 1, by simp [block], ?_⟩
