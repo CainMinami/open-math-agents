@@ -44,19 +44,15 @@ theorem hK : ∀ n, A317974 (n + 1) = Y (n + 1) * X n - X (n + 1) * Y n
     simp only [X_rec, Y_rec]
     ring
 
-theorem mono (n : ℕ) : 0 ≤ A138573 n ∧ A138573 n ≤ A138573 (n + 1) ∧
-    A138573 (n + 1) ≤ A138573 (n + 2) ∧ A138573 (n + 2) ≤ A138573 (n + 3) ∧
-    1 ≤ A138573 (n + 1) := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    obtain ⟨h0, h1, h2, h3, h4⟩ := ih
-    have r : A138573 (n + 4) = 2 * A138573 (n + 3) + 2 * A138573 (n + 2)
-        + 2 * A138573 (n + 1) - A138573 n := rfl
-    show 0 ≤ A138573 (n + 1) ∧ A138573 (n + 1) ≤ A138573 (n + 2) ∧
-      A138573 (n + 2) ≤ A138573 (n + 3) ∧ A138573 (n + 3) ≤ A138573 (n + 4) ∧
-      1 ≤ A138573 (n + 2)
-    refine ⟨by linarith, h2, h3, by linarith, by linarith⟩
+theorem growth : ∀ n, 0 ≤ A138573 n ∧ A138573 n < A138573 (n+1)
+  | 0 | 1 | 2 => by decide
+  | n+3 => by
+    have h0 := growth n
+    have h1 := growth (n+1)
+    have h2 := growth (n+2)
+    simp only [Nat.add_assoc, Nat.reduceAdd] at h1 h2 ⊢
+    rw [A138573.eq_5 n]
+    omega
 
 noncomputable def U (n : ℕ) : ℂ := X n + Y n * Complex.I
 
@@ -68,7 +64,7 @@ theorem U_rec (n : ℕ) : U (n + 2) = (1 + Complex.I) * U (n + 1) + U n := by
 theorem U_ne (n : ℕ) : U (n + 1) ≠ 0 := by
   intro h
   simp [U, Complex.ext_iff] at h
-  have := (mono n).2.2.2.2
+  have := (growth n).1.trans_lt (growth n).2
   simp [hN, h] at this
 
 theorem conv_eq : ∀ m, conv (m + 1) = U (m + 2) / U (m + 1)

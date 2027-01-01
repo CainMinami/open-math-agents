@@ -1,263 +1,222 @@
 import OMAStatements.S_mo_514277
 
-/-!
-The complement of the nine-cycle is the required graph. A clique is disjoint
-from its cyclic translate, which bounds the number of singleton branch sets
-in any clique minor. Explicit branch sets attain the bound and give a larger
-minor after one adds a missing edge.
--/
-
 open OMA.S_mo_514277
+open scoped BigOperators
 
-namespace MO514277Proof
+/-- Two vertices are adjacent exactly when they are distinct and nonconsecutive on the cycle. -/
+private def cycleComplement : SimpleGraph (Fin 9) where
+  Adj x y := x ≠ y ∧ x + 1 ≠ y ∧ y + 1 ≠ x
+  symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.2, h.2.1⟩⟩
+  loopless := ⟨fun _ h => h.1 rfl⟩
 
-private abbrev V := Fin 9
+private instance : DecidableRel cycleComplement.Adj := fun x y => by
+  change Decidable (x ≠ y ∧ x + 1 ≠ y ∧ y + 1 ≠ x)
+  infer_instance
 
-private def cycleAdj (x y : V) : Prop :=
-  (x.val + 1) % 9 = y.val ∨ (y.val + 1) % 9 = x.val
+private abbrev augmented := cycleComplement ⊔ SimpleGraph.edge (8 : Fin 9) 0
 
-private instance : DecidableRel cycleAdj := fun x y =>
-  inferInstanceAs (Decidable ((x.val + 1) % 9 = y.val ∨ (y.val + 1) % 9 = x.val))
+private instance : DecidableRel augmented.Adj := fun x y =>
+  decidable_of_iff
+    (cycleComplement.Adj x y ∨ (x = 8 ∧ y = 0 ∨ x = 0 ∧ y = 8) ∧ x ≠ y)
+    (by rw [SimpleGraph.sup_adj, SimpleGraph.edge_adj])
 
-private def G : SimpleGraph V where
-  Adj x y := x ≠ y ∧ ¬ cycleAdj x y
-  symm := ⟨by
-    intro x y h
-    refine ⟨h.1.symm, ?_⟩
-    simpa only [cycleAdj, or_comm] using h.2⟩
-  loopless := ⟨by intro x h; exact h.1 rfl⟩
+private theorem cycleRotation (a x y : Fin 9) :
+    cycleComplement.Adj (x + a) (y + a) ↔ cycleComplement.Adj x y := by
+  change (x + a ≠ y + a ∧ x + a + 1 ≠ y + a ∧ y + a + 1 ≠ x + a) ↔ (x ≠ y ∧ x + 1 ≠ y ∧ y + 1 ≠ x)
+  rw [add_right_comm x a 1, add_right_comm y a 1]
+  simp
 
-private instance : DecidableRel G.Adj := fun x y =>
-  inferInstanceAs (Decidable (x ≠ y ∧ ¬ cycleAdj x y))
+private theorem independentTriple :
+    ∀ x y z : Fin 9, x ≠ y → x ≠ z → y ≠ z →
+      ¬ cycleComplement.Adj x y → ¬ cycleComplement.Adj x z → cycleComplement.Adj y z := by
+  intro x
+  fin_cases x <;> decide +kernel
 
-private def next (x : V) : V := ⟨(x.val + 1) % 9, by omega⟩
-
-private theorem next_injective : Function.Injective next := by decide +kernel
-
-private theorem next_not_adj : ∀ x : V, x ≠ next x ∧ ¬ G.Adj x (next x) := by decide +kernel
-
-/-- A clique and its one-step cyclic translate are disjoint. -/
-private theorem clique_le_four (S : Finset V)
-    (hc : ∀ x y : V, x ∈ S → y ∈ S → x ≠ y → G.Adj x y) : S.card ≤ 4 := by
-  have hd : Disjoint S (S.image next) := by
-    refine Finset.disjoint_left.mpr ?_
-    intro y hy him
-    obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp him
-    exact (next_not_adj x).2 (hc x (next x) hx hy (next_not_adj x).1)
-  have h := Finset.card_le_univ (S ∪ S.image next)
-  rw [Finset.card_union_of_disjoint hd, Finset.card_image_of_injective _ next_injective,
-    Fintype.card_fin] at h
+private theorem chromaticLower : (4 : ℕ∞) < cycleComplement.chromaticNumber := by
+  apply lt_of_not_ge
+  intro h
+  obtain ⟨C⟩ := SimpleGraph.chromaticNumber_le_iff_colorable.mp h
+  let fiber (j : Fin 4) := Finset.univ.filter fun v : Fin 9 => C v = j
+  have hsize (j : Fin 4) : (fiber j).card ≤ 2 := by
+    by_contra! h'
+    obtain ⟨x, hx, y, hy, z, hz, hxy, hxz, hyz⟩ := Finset.two_lt_card.mp h'
+    have hx' : C x = j := (Finset.mem_filter.mp hx).2
+    have hy' : C y = j := (Finset.mem_filter.mp hy).2
+    have hz' : C z = j := (Finset.mem_filter.mp hz).2
+    have hxy' : ¬ cycleComplement.Adj x y := fun e => C.valid e (hx'.trans hy'.symm)
+    have hxz' : ¬ cycleComplement.Adj x z := fun e => C.valid e (hx'.trans hz'.symm)
+    exact C.valid (independentTriple x y z hxy hxz hyz hxy' hxz') (hy'.trans hz'.symm)
+  have hsum : (∑ j : Fin 4, (fiber j).card) = 9 := by
+    simpa [fiber] using Finset.sum_card_fiberwise_eq_card_filter Finset.univ Finset.univ
+      (fun v : Fin 9 => C v)
+  have hbound : (∑ j : Fin 4, (fiber j).card) ≤ ∑ _ : Fin 4, 2 :=
+    Finset.sum_le_sum fun j _ => hsize j
+  simp at hbound
   omega
 
-private theorem three_contact :
-    ∀ x y z : V, x ≠ y → x ≠ z → y ≠ z → G.Adj x y ∨ G.Adj x z ∨ G.Adj y z := by
+private def pathColor (u : Fin 9) : Fin 4 :=
+  ⟨((u.val - 1) / 2) % 4, Nat.mod_lt _ (by decide)⟩
+
+private theorem pathColorValid :
+    ∀ x y : Fin 9, x ≠ 0 → y ≠ 0 → cycleComplement.Adj x y → pathColor x ≠ pathColor y := by
   decide +kernel
 
-private theorem independent_le_two (S : Finset V) (h : 3 ≤ S.card) :
-    ∃ x y : V, x ∈ S ∧ y ∈ S ∧ G.Adj x y := by
-  obtain ⟨x, hx, y, hy, z, hz, hxy, hxz, hyz⟩ := Finset.two_lt_card.mp (by omega : 2 < S.card)
-  rcases three_contact x y z hxy hxz hyz with hadj | hadj | hadj
-  · exact ⟨x, y, hx, hy, hadj⟩
-  · exact ⟨x, z, hx, hz, hadj⟩
-  · exact ⟨y, z, hy, hz, hadj⟩
+private theorem deletionColorable (v : Fin 9) :
+    (cycleComplement.induce {u : Fin 9 | u ≠ v}).Colorable 4 := by
+  refine ⟨SimpleGraph.Coloring.mk (fun u => pathColor (u.val + -v)) ?_⟩
+  intro x y he
+  apply pathColorValid
+  · intro hx
+    exact x.property (by simpa [add_assoc] using congrArg (fun z : Fin 9 => z + v) hx)
+  · intro hy
+    exact y.property (by simpa [add_assoc] using congrArg (fun z : Fin 9 => z + v) hy)
+  · exact (cycleRotation (-v) x.val y.val).2 he
 
-private theorem not_four_colors : ¬ G.Colorable 4 := by
-  rintro ⟨c⟩
-  have hcard (i : Fin 4) : (Finset.univ.filter (fun v : V => c v = i)).card ≤ 2 := by
-    by_contra! h
-    obtain ⟨x, y, hx, hy, hxy⟩ := independent_le_two (Finset.univ.filter (fun v : V => c v = i)) (by omega)
-    have hxc : c x = i := (Finset.mem_filter.mp hx).2
-    have hyc : c y = i := (Finset.mem_filter.mp hy).2
-    exact c.valid hxy (hxc.trans hyc.symm)
-  have he : (9 : ℕ) = ∑ i : Fin 4, (Finset.univ.filter (fun v : V => c v = i)).card := by
-    simpa using (Finset.card_eq_sum_card_fiberwise (f := fun v : V => c v)
-      (s := Finset.univ) (t := Finset.univ) (by intro; simp))
-  have hp : (∑ i : Fin 4, (Finset.univ.filter (fun v : V => c v = i)).card) ≤
-      ∑ _i : Fin 4, (2 : ℕ) := Finset.sum_le_sum (fun i _ => hcard i)
-  simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul] at hp
-  omega
+private theorem minorFromCliques {G : SimpleGraph (Fin 9)} {k : ℕ}
+    (branch : Fin k → Finset (Fin 9))
+    (hn : ∀ i, ∃ x : Fin 9, x ∈ branch i)
+    (hc : ∀ i x y, x ∈ branch i → y ∈ branch i → x ≠ y → G.Adj x y)
+    (hd : ∀ i j, i ≠ j → ∀ x ∈ branch i, x ∉ branch j)
+    (he : ∀ i j, i ≠ j → ∃ x ∈ branch i, ∃ y ∈ branch j, G.Adj x y) :
+    k ∈ cliqueMinorOrders G := by
+  refine ⟨branch, ?_, fun i j hij => ⟨Finset.disjoint_left.mpr (hd i j hij), he i j hij⟩⟩
+  intro i
+  obtain ⟨x, hx⟩ := hn i
+  refine {preconnected := ?_, nonempty := ⟨⟨x, hx⟩⟩}
+  intro u v
+  by_cases huv : u = v
+  · subst v
+    exact SimpleGraph.Reachable.rfl
+  · exact SimpleGraph.Adj.reachable (SimpleGraph.induce_adj.mpr
+      (hc i u.val v.val u.property v.property (fun eq => huv (Subtype.ext eq))))
 
-private def deleteColor (z x : V) : Fin 4 :=
-  ⟨(((x.val + 17 - z.val) % 9) / 2) % 4, by omega⟩
+-- Adding the edge between 8 and 0 lets the same minor include a seventh branch at 0.
+private def branchesSix : Fin 6 → Finset (Fin 9) := ![{2}, {4}, {6}, {8}, {1, 5}, {3, 7}]
 
-private theorem delete_color_valid :
-    ∀ z x y : V, x ≠ z → y ≠ z → G.Adj x y → deleteColor z x ≠ deleteColor z y := by
-  decide +kernel
+private def branchesSeven : Fin 7 → Finset (Fin 9) := ![{0}, {2}, {4}, {6}, {8}, {1, 5}, {3, 7}]
 
-private theorem vertex_critical (z : V) :
-    (G.induce {x : V | x ≠ z}).chromaticNumber < G.chromaticNumber := by
-  have h : (G.induce {x : V | x ≠ z}).Colorable 4 := by
-    refine ⟨SimpleGraph.Coloring.mk (fun x => deleteColor z x.val) ?_⟩
-    intro x y hxy
-    exact delete_color_valid _ _ _ x.property y.property hxy
-  have hle := SimpleGraph.chromaticNumber_le_iff_colorable.mpr h
-  have hlt : (4 : ℕ∞) < G.chromaticNumber :=
-    lt_of_not_ge (fun hf => not_four_colors (SimpleGraph.chromaticNumber_le_iff_colorable.mp hf))
-  exact hle.trans_lt hlt
+set_option maxHeartbeats 1200000 in
+private theorem sixMinor : 6 ∈ cliqueMinorOrders cycleComplement :=
+  minorFromCliques branchesSix (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
 
-private theorem induced_connected {H : SimpleGraph V} {S : Finset V} (hne : S.Nonempty)
-    (hc : ∀ x y : V, x ∈ S → y ∈ S → x ≠ y → H.Adj x y) :
-    (H.induce (S : Set V)).Connected := by
-  obtain ⟨u, hu⟩ := hne
-  refine (SimpleGraph.connected_iff_exists_forall_reachable (H.induce (S : Set V))).mpr ⟨⟨u, hu⟩, ?_⟩
-  intro v
-  by_cases h : u = v.val
-  · have he : (⟨u, hu⟩ : (S : Set V)) = v := Subtype.ext h
-    rw [he]
-  · exact SimpleGraph.Adj.reachable (G := H.induce (S : Set V)) (hc u v.val hu v.property h)
+set_option maxHeartbeats 1200000 in
+private theorem sevenMinor : 7 ∈ cliqueMinorOrders augmented :=
+  minorFromCliques branchesSeven (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
 
-private def six : Fin 6 → Finset V := ![{0}, {2}, {4}, {1, 5}, {3, 7}, {6, 8}]
-
-private theorem six_internal :
-    ∀ i : Fin 6, (six i).Nonempty ∧
-      ∀ x y : V, x ∈ six i → y ∈ six i → x ≠ y → G.Adj x y := by
-  decide +kernel
-
-private theorem six_contacts :
-    ∀ i j : Fin 6, i ≠ j → Disjoint (six i) (six j) ∧
-      ∃ x : V, x ∈ six i ∧ ∃ y : V, y ∈ six j ∧ G.Adj x y := by
-  decide +kernel
-
-private theorem six_mem : 6 ∈ cliqueMinorOrders G :=
-  ⟨six, fun i => induced_connected (six_internal i).1 (six_internal i).2, six_contacts⟩
-
-private theorem minor_order_le_six {k : ℕ} (hk : k ∈ cliqueMinorOrders G) : k ≤ 6 := by
-  obtain ⟨B, hconn, hcontact⟩ := hk
-  let I := (Finset.univ : Finset (Fin k)).filter (fun i => (B i).card = 1)
-  let S := I.biUnion B
-  have hpair (t : Finset (Fin k)) : Set.PairwiseDisjoint (↑t : Set (Fin k)) B := by
-    intro i _ j _ hij
-    exact (hcontact i j hij).1
-  have hI (i : Fin k) (hi : i ∈ I) : (B i).card = 1 := (Finset.mem_filter.mp hi).2
-  have hS : S.card = I.card := by
-    change (I.biUnion B).card = I.card
-    rw [Finset.card_biUnion (hpair I)]
-    simp only [Finset.sum_const_nat (m := 1) hI, mul_one]
-  have hc : ∀ x y : V, x ∈ S → y ∈ S → x ≠ y → G.Adj x y := by
-    intro x y hx hy hne
-    obtain ⟨i, hi, hxi⟩ := Finset.mem_biUnion.mp hx
-    obtain ⟨j, hj, hyj⟩ := Finset.mem_biUnion.mp hy
-    have hxi' := Finset.card_le_one.mp (hI i hi).le
-    have hyj' := Finset.card_le_one.mp (hI j hj).le
-    have hij : i ≠ j := by
-      intro he
-      subst j
-      exact hne (hxi' x hxi y hyj)
-    obtain ⟨u, hu, v, hv, hadj⟩ := (hcontact i j hij).2
-    simpa only [hxi' u hu x hxi, hyj' v hv y hyj] using hadj
-  have hSmall : I.card ≤ 4 := hS ▸ clique_le_four S hc
-  have htotal : ∑ i : Fin k, (B i).card ≤ 9 := by
-    rw [← Finset.card_biUnion (hpair Finset.univ)]
-    exact Finset.card_le_univ _
-  have hpos (i : Fin k) : 0 < (B i).card := by
-    have hin := (hconn i).nonempty
-    obtain ⟨x⟩ := hin
-    exact Finset.card_pos.mpr ⟨x.val, x.property⟩
-  have hsum : 2 * k ≤ (∑ i : Fin k, (B i).card) + I.card := by
-    calc
-      2 * k = ∑ _i : Fin k, 2 := by simp [smul_eq_mul, Nat.mul_comm]
-      _ ≤ ∑ i : Fin k, ((B i).card + if (B i).card = 1 then 1 else 0) := by
-        apply Finset.sum_le_sum
-        intro i _
-        have hp := hpos i
-        split <;> omega
-      _ = _ := by
-        rw [Finset.sum_add_distrib, ← Finset.sum_filter]
-        simp [I]
-  omega
-
-private def sevenBase : Fin 7 → Finset V := ![{0}, {2}, {4}, {6}, {8}, {1, 5}, {3, 7}]
-
-private def rotate (r x : V) : V := ⟨(x.val + r.val) % 9, by omega⟩
-
-private def alignment (u v : V) : V := if (u.val + 1) % 9 = v.val then v else u
-
-private def seven (u v : V) (i : Fin 7) : Finset V :=
-  (sevenBase i).image (rotate (alignment u v))
-
-private theorem rotate_injective : ∀ r : V, Function.Injective (rotate r) := by decide +kernel
-
-private theorem rotate_adj : ∀ r x y : V, G.Adj (rotate r x) (rotate r y) ↔ G.Adj x y := by
-  decide +kernel
-
-private theorem alignment_ends : ∀ u v : V, u ≠ v → ¬ G.Adj u v →
-    rotate (alignment u v) 8 = u ∧ rotate (alignment u v) 0 = v ∨
-    rotate (alignment u v) 8 = v ∧ rotate (alignment u v) 0 = u := by
-  decide +kernel
-
-private def augmentedAdj (u v x y : V) : Prop :=
-  G.Adj x y ∨ x = u ∧ y = v ∨ x = v ∧ y = u
-
-private instance (u v : V) : DecidableRel (augmentedAdj u v) := fun x y =>
-  inferInstanceAs (Decidable (G.Adj x y ∨ x = u ∧ y = v ∨ x = v ∧ y = u))
-
-private theorem augmented_of_rel {u v x y : V} (huv : u ≠ v) (h : augmentedAdj u v x y) :
-    (G ⊔ SimpleGraph.edge u v).Adj x y := by
-  apply (SimpleGraph.sup_adj _ _ _ _).mpr
-  rcases h with h | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact Or.inl h
-  · exact Or.inr ((SimpleGraph.edge_adj _ _ _ _).mpr ⟨Or.inl ⟨rfl, rfl⟩, huv⟩)
-  · exact Or.inr ((SimpleGraph.edge_adj _ _ _ _).mpr ⟨Or.inr ⟨rfl, rfl⟩, huv.symm⟩)
-
-private theorem seven_base_internal :
-    ∀ i : Fin 7, (sevenBase i).Nonempty ∧
-      ∀ x y : V, x ∈ sevenBase i → y ∈ sevenBase i → x ≠ y → G.Adj x y := by
-  decide +kernel
-
-private theorem seven_base_contacts :
-    ∀ i j : Fin 7, i ≠ j → Disjoint (sevenBase i) (sevenBase j) ∧
-        ∃ x : V, x ∈ sevenBase i ∧ ∃ y : V, y ∈ sevenBase j ∧ augmentedAdj 8 0 x y := by
-  decide +kernel
-
-private theorem seven_internal (u v : V) (i : Fin 7) : (seven u v i).Nonempty ∧
-    ∀ x y : V, x ∈ seven u v i → y ∈ seven u v i → x ≠ y → G.Adj x y := by
-  obtain ⟨hin, hcomplete⟩ := seven_base_internal i
-  refine ⟨hin.image _, ?_⟩
-  intro x y hx hy hxy
-  obtain ⟨x', hx', rfl⟩ := Finset.mem_image.mp hx
-  obtain ⟨y', hy', rfl⟩ := Finset.mem_image.mp hy
-  exact (rotate_adj _ _ _).mpr (hcomplete x' y' hx' hy' (fun h => hxy (congrArg _ h)))
-
-private theorem seven_contacts (u v : V) (hne : u ≠ v) (hn : ¬ G.Adj u v)
-    (i j : Fin 7) (hij : i ≠ j) : Disjoint (seven u v i) (seven u v j) ∧
-      ∃ x : V, x ∈ seven u v i ∧ ∃ y : V, y ∈ seven u v j ∧ augmentedAdj u v x y := by
-  obtain ⟨hd, x, hx, y, hy, hxy⟩ := seven_base_contacts i j hij
-  refine ⟨?_, _, Finset.mem_image_of_mem _ hx, _, Finset.mem_image_of_mem _ hy, ?_⟩
-  · refine Finset.disjoint_left.mpr ?_
-    intro w hwi hwj
-    obtain ⟨p, hp, heq⟩ := Finset.mem_image.mp hwi
-    obtain ⟨q, hq, heq'⟩ := Finset.mem_image.mp hwj
-    have he : p = q := rotate_injective _ (heq.trans heq'.symm)
-    exact Finset.disjoint_left.mp hd hp (he.symm ▸ hq)
-  · have hab := alignment_ends u v hne hn
-    rcases hxy with h | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inl ((rotate_adj _ _ _).mpr h)
-    · exact Or.inr hab
-    · exact Or.inr (hab.elim (fun h => Or.inr ⟨h.2, h.1⟩) (fun h => Or.inl ⟨h.2, h.1⟩))
-
-private theorem seven_mem {u v : V} (hne : u ≠ v) (hn : ¬ G.Adj u v) :
-    7 ∈ cliqueMinorOrders (G ⊔ SimpleGraph.edge u v) := by
-  refine ⟨seven u v, ?_, ?_⟩
+private theorem mapMinor {G H : SimpleGraph (Fin 9)} {k : ℕ} (r : Fin 9 ↪ Fin 9)
+    (hr : ∀ x y, G.Adj x y → H.Adj (r x) (r y)) (hk : k ∈ cliqueMinorOrders G) :
+    k ∈ cliqueMinorOrders H := by
+  obtain ⟨B, hB, hpair⟩ := hk
+  refine ⟨fun i => (B i).map r, ?_, ?_⟩
   · intro i
-    obtain ⟨hin, hcomplete⟩ := seven_internal u v i
-    exact induced_connected hin (fun x y hx hy hh =>
-      (SimpleGraph.sup_adj _ _ _ _).mpr (Or.inl (hcomplete x y hx hy hh)))
+    let F : G.induce (B i : Set (Fin 9)) →g H.induce ((B i).map r : Set (Fin 9)) :=
+      ⟨fun x => ⟨r x.val, Finset.mem_map.mpr ⟨x.val, x.property, rfl⟩⟩,
+        fun {x y} h => hr x.val y.val h⟩
+    apply (hB i).map F
+    intro y
+    obtain ⟨x, hx, hxy⟩ := Finset.mem_map.mp y.property
+    exact ⟨⟨x, hx⟩, Subtype.ext hxy⟩
   · intro i j hij
-    obtain ⟨hd, x, hx, y, hy, hxy⟩ := seven_contacts u v hne hn i j hij
-    exact ⟨hd, x, hx, y, hy, augmented_of_rel hne hxy⟩
+    obtain ⟨hd, x, hx, y, hy, hxy⟩ := hpair i j hij
+    refine ⟨(Finset.disjoint_map r).mpr hd, r x, Finset.mem_map_of_mem r hx,
+      r y, Finset.mem_map_of_mem r hy, hr x y hxy⟩
 
-theorem witness :
-    ∃ (n h : ℕ) (H : SimpleGraph (Fin n)),
-      (∃ u v, u ≠ v ∧ ¬ H.Adj u v) ∧
-      (∀ v : Fin n, (H.induce {u : Fin n | u ≠ v}).chromaticNumber < H.chromaticNumber) ∧
-      IsGreatest (cliqueMinorOrders H) h ∧
-      ∀ u v, u ≠ v → ¬ H.Adj u v →
-        ∃ h' ∈ cliqueMinorOrders (H ⊔ SimpleGraph.edge u v), h < h' := by
-  exact ⟨9, 6, G, ⟨0, 1, by decide, by decide⟩, vertex_critical,
-    ⟨six_mem, fun _ hx => minor_order_le_six hx⟩,
-    fun _ _ hne hn => ⟨7, seven_mem hne hn, by decide⟩⟩
+private theorem rotatedSeven (a : Fin 9) :
+    7 ∈ cliqueMinorOrders (cycleComplement ⊔ SimpleGraph.edge (8 + a) a) := by
+  let r : Fin 9 ↪ Fin 9 := ⟨fun x => x + a, fun _ _ h => add_right_cancel h⟩
+  apply mapMinor r _ sevenMinor
+  intro x y h
+  simp only [augmented, SimpleGraph.sup_adj, SimpleGraph.edge_adj] at h ⊢
+  change cycleComplement.Adj (x + a) (y + a) ∨
+    (x + a = 8 + a ∧ y + a = a ∨ x + a = a ∧ y + a = 8 + a) ∧ x + a ≠ y + a
+  rw [cycleRotation]
+  rcases h with h | ⟨h | h, hn⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨Or.inl ⟨by rw [h.1], by rw [h.2, zero_add]⟩,
+      fun eq => hn (add_right_cancel eq)⟩
+  · exact Or.inr ⟨Or.inr ⟨by rw [h.1, zero_add], by rw [h.2]⟩,
+      fun eq => hn (add_right_cancel eq)⟩
 
-end MO514277Proof
+-- Every cyclic successor of a clique vertex lies outside the clique.
+private theorem cliqueBound (S : Finset (Fin 9))
+    (hS : ∀ x ∈ S, ∀ y ∈ S, x ≠ y → cycleComplement.Adj x y) : S.card ≤ 4 := by
+  have hnext : ∀ x : Fin 9, x ≠ x + 1 := by decide
+  have hmap : S.card ≤ Sᶜ.card := by
+    refine Finset.card_le_card_of_injOn (fun x => x + 1) ?_ (fun _ _ _ _ h => add_right_cancel h)
+    intro x hx
+    apply Finset.mem_compl.mpr
+    intro hy
+    exact (hS x hx (x + 1) hy (hnext x)).2.1 rfl
+  have hcard : S.card + Sᶜ.card = 9 := by
+    simpa only [Fintype.card_fin] using Finset.card_add_card_compl S
+  omega
 
-theorem OMA.solution : type_of% @OMA.S_mo_514277.main :=
-  MO514277Proof.witness
+private theorem minorBound (k : ℕ) (hk : k ∈ cliqueMinorOrders cycleComplement) : k ≤ 6 := by
+  classical
+  obtain ⟨B, hc, hp⟩ := hk
+  have hn (i : Fin k) : (B i).Nonempty := by
+    obtain ⟨x⟩ := (hc i).nonempty
+    exact ⟨x.val, x.property⟩
+  let x (i : Fin k) := (hn i).choose
+  have hx (i : Fin k) : x i ∈ B i := (hn i).choose_spec
+  have hi : Function.Injective x := by
+    intro i j hij
+    by_contra h
+    exact (Finset.disjoint_left.mp (hp i j h).1) (hx i) (hij ▸ hx j)
+  -- The singleton branches form a clique, and all other branches use at least two vertices.
+  let S := (Finset.univ : Finset (Fin k)).filter (fun i => (B i).card = 1)
+  have hs : S.card ≤ 4 := by
+    rw [← Finset.card_image_of_injective S hi]
+    apply cliqueBound
+    intro a ha b hb hab
+    obtain ⟨i, hiS, rfl⟩ := Finset.mem_image.mp ha
+    obtain ⟨j, hjS, rfl⟩ := Finset.mem_image.mp hb
+    have hB (l : Fin k) (hl : l ∈ S) : B l = {x l} :=
+      Finset.card_eq_one.mp ((Finset.mem_filter.mp hl).2) |>.elim fun w hw => by
+        have hmem := hx l
+        rw [hw, Finset.mem_singleton] at hmem
+        rw [hw, hmem]
+    obtain ⟨a, ha, b, hb, hab⟩ := (hp i j (fun e => hab (congrArg x e))).2
+    rw [hB i hiS, Finset.mem_singleton] at ha
+    rw [hB j hjS, Finset.mem_singleton] at hb
+    simpa [ha, hb] using hab
+  have hdisj : ((Finset.univ : Finset (Fin k)) : Set (Fin k)).PairwiseDisjoint B :=
+    fun i _ j _ hij => (hp i j hij).1
+  have htotal : (∑ i : Fin k, (B i).card) ≤ 9 := by
+    rw [← Finset.card_biUnion hdisj]
+    simpa using Finset.card_le_univ ((Finset.univ : Finset (Fin k)).biUnion B)
+  have hpart : S.card + Sᶜ.card = k := by
+    simpa only [Fintype.card_fin] using Finset.card_add_card_compl S
+  have hsumS : (∑ i ∈ S, (B i).card) = S.card :=
+    (Finset.sum_const_nat fun i hi => (Finset.mem_filter.mp hi).2).trans (Nat.mul_one _)
+  have hsumRest : Sᶜ.card * 2 ≤ ∑ i ∈ Sᶜ, (B i).card := by
+    calc
+      Sᶜ.card * 2 = ∑ _ ∈ Sᶜ, 2 := by simp
+      _ ≤ ∑ i ∈ Sᶜ, (B i).card := by
+        apply Finset.sum_le_sum
+        intro i hi
+        have h0 := Finset.card_pos.mpr (hn i)
+        have h1 : (B i).card ≠ 1 := by simpa [S] using hi
+        omega
+  have hsplit :
+      (∑ i ∈ S, (B i).card) + (∑ i ∈ Sᶜ, (B i).card) = ∑ i : Fin k, (B i).card :=
+    Finset.sum_add_sum_compl S (fun i => (B i).card)
+  omega
+
+theorem OMA.solution : type_of% @OMA.S_mo_514277.main := by
+  refine ⟨9, 6, cycleComplement, ⟨0, 1, by decide, by decide⟩, ?_,
+    ⟨sixMinor, fun k hk => minorBound k hk⟩, ?_⟩
+  · intro v
+    exact (deletionColorable v).chromaticNumber_le.trans_lt chromaticLower
+  · intro u v huv he
+    refine ⟨7, ?_, by decide⟩
+    change ¬ (u ≠ v ∧ u + 1 ≠ v ∧ v + 1 ≠ u) at he
+    by_cases h : u + 1 = v
+    · have e : 8 + v = u := by rw [← h, ← add_assoc, add_comm 8 u, add_assoc]; simp
+      simpa [e] using rotatedSeven v
+    · have h' : v + 1 = u := by by_contra hn; exact he ⟨huv, h, hn⟩
+      have e : 8 + u = v := by rw [← h', ← add_assoc, add_comm 8 v, add_assoc]; simp
+      rw [SimpleGraph.edge_comm]
+      simpa [e] using rotatedSeven u

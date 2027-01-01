@@ -5,7 +5,6 @@ import Mathlib
 
 open OMA.S_oeis_a267472
 
-namespace OMA.P_a267472
 
 theorem sum_ite_one (q b : ℕ) (hb : b < q) (X Y : ℤ) :
     (∑ a ∈ Finset.range q, if a = b then X else Y) = X + ((q : ℤ) - 1) * Y := by
@@ -36,8 +35,8 @@ theorem hw (q : ℕ) : 6 * words q =
     (q : ℤ) * (q + 1) * (2 * q + 1) + 3 * ((q : ℤ) - 1) * q * (q + 1) + 6 * q * ((q : ℤ) - 1) ^ 2 * q := by
   rw [words_eq, gsum]
 
-theorem rec5 (t : ℕ) : coeff (t+6) = 5*coeff (t+5) - 10*coeff (t+4) + 10*coeff (t+3) - 5*coeff (t+2) + coeff (t+1) := by
-  simp only [coeff]
+theorem OMA.solution : OMA.R_oeis_a267472_R1.H2 := by
+  intro t; simp only [coeff]
   have h7 := hw (t + 5 + 2)
   have h6 := hw (t + 4 + 2)
   have h5 := hw (t + 3 + 2)
@@ -51,6 +50,4 @@ theorem rec5 (t : ℕ) : coeff (t+6) = 5*coeff (t+5) - 10*coeff (t+4) + 10*coeff
   simp only [add_zero] at key
   linarith
 
-end OMA.P_a267472
 
-theorem OMA.solution : OMA.R_oeis_a267472_R1.H2 := OMA.P_a267472.rec5

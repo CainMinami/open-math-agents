@@ -1,13 +1,12 @@
 import OMAStatements.S_oeis_a319317
 open OMA.S_oeis_a319317
 
-open Filter renaming atTop → topF, Tendsto → limF, eventually_ge_atTop → geTopF
 namespace A319317
 
 open Finset renaming sum_le_sum_of_subset_of_nonneg → sumSub, sum_range_succ → srsF
-open Nat renaming factorial → factN, factorial_ne_zero → fnzN, lt_pow_succ_log_self → logLt, pow_le_pow_right → pwRN, pow_log_le_self → pwL, digits → digsN, Prime → prN
+open Nat renaming factorial → factN, factorial_ne_zero → fnzN, lt_pow_succ_log_self → logLt, pow_le_pow_right → pwRN, pow_log_le_self → pwL, digits → digsN
 
-open Finset
+open Finset Filter
 
 /-! ### Digit sums and their generating function -/
 
@@ -48,28 +47,22 @@ lemma gen (b : ℕ) (hb : 1 < b) (x : ℝ) (m : ℕ) :
 /-! ### The two exponents in terms of digit sums (Legendre) -/
 
 lemma e3_eq (k : ℕ) : e3 k = padicValNat 3 (factN k) := by
-  unfold e3
-  have : Fact (prN 3) := ⟨Nat.prime_three⟩
   exact (padicValNat_def (fnzN k)).symm
 
 lemma e4_eq (k : ℕ) : e4 k = padicValNat 2 (factN k) / 2 := by
   unfold e4
-  have : Fact (prN 2) := ⟨Nat.prime_two⟩
   have hne := fnzN k
-  have h4 : (4 : ℕ) = 2 ^ 2 := by norm_num
+  have h4 : (4 : ℕ) = 2 ^ 2 := rfl
   apply multiplicity_eq_of_dvd_of_not_dvd <;> rw [h4, ← pow_mul, padicValNat_dvd_iff_le hne] <;> omega
 
 lemma goodD (k : ℕ) (h : ds 2 k + 2 ≤ ds 3 k) :
     e3 k < e4 k := by
   rw [e3_eq, e4_eq]
-  have : Fact (prN 2) := ⟨Nat.prime_two⟩
-  have : Fact (prN 3) := ⟨Nat.prime_three⟩
-  have h2 : 1 * padicValNat 2 (factN k) = k - (digsN 2 k).sum :=
-    sub_one_mul_padicValNat_factorial (p := 2) k
-  have h3 : 2 * padicValNat 3 (factN k) = k - (digsN 3 k).sum :=
-    sub_one_mul_padicValNat_factorial (p := 3) k
-  have l2 : (digsN 2 k).sum ≤ k := Nat.digit_sum_le 2 k
-  have l3 : (digsN 3 k).sum ≤ k := Nat.digit_sum_le 3 k
+  have u := sub_one_mul_padicValNat_factorial (p := 2) k
+  have v := sub_one_mul_padicValNat_factorial (p := 3) k
+  norm_num at u v
+  have := Nat.digit_sum_le 2 k
+  have := Nat.digit_sum_le 3 k
   unfold ds at h
   omega
 
@@ -162,49 +155,46 @@ lemma bsQ (N : ℕ) (hN : 1 ≤ N) :
   ring
 
 lemma limD :
-    limF (λ N : ℕ => Nat.log 2 N / 8) topF topF := by
-  rw [Filter.tendsto_atTop_atTop]
+    Tendsto (λ N : ℕ => Nat.log 2 N / 8) atTop atTop := by
+  rw [tendsto_atTop_atTop]
   intro M
   refine ⟨2 ^ (8 * M), λ N hN ↦ ?_⟩
-  have h1 : Nat.log 2 (2 ^ (8 * M)) ≤ Nat.log 2 N := Nat.log_mono_right hN
+  have h1 := Nat.log_mono_right (b := 2) hN
   rw [Nat.log_pow (by norm_num)] at h1
   omega
 
 lemma limB :
-    limF (λ N : ℕ => ((bad N).card : ℝ) / N) topF (nhds 0) := by
-  have h1 : limF (λ n : ℕ => ((145 / 128) ^ 8 * (15841 / 19683) ^ 5 : ℝ) ^ n)
-      topF (nhds 0) :=
-    tendsto_pow_atTop_nhds_zero_of_lt_one (by positivity) (by norm_num)
+    Tendsto (λ N : ℕ => ((bad N).card : ℝ) / N) atTop (nhds 0) := by
+  have h1 := tendsto_pow_atTop_nhds_zero_of_lt_one (r := ((145 / 128) ^ 8 * (15841 / 19683) ^ 5 : ℝ)) (by positivity) (by norm_num)
   have h2 := (h1.comp limD).const_mul (81 / 64 * 6 * (145 / 128) ^ 8 : ℝ)
   rw [mul_zero] at h2
   have h3 := (Real.continuous_sqrt.tendsto 0).comp h2
   rw [Real.sqrt_zero] at h3
   apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h3
-  · exact Filter.Eventually.of_forall (λ N ↦ by positivity)
-  · filter_upwards [geTopF 1] with N hN
+  · exact Eventually.of_forall (λ N ↦ by positivity)
+  · filter_upwards [eventually_ge_atTop 1] with N hN
     exact Real.le_sqrt_of_sq_le (bsQ N hN)
 
 end A319317
 
-open Finset A319317 in
+open Finset A319317 Filter in
 theorem OMA.solution : type_of% @OMA.S_oeis_a319317.main := by
   have small (p : ℕ → Prop) [DecidablePred p] (hp : ∀ k, p k → ¬ e3 k < e4 k) :
-      limF (λ N : ℕ => (((Icc 1 N).filter p).card : ℝ) / N)
-        topF (nhds 0) := by
+      Tendsto (λ N : ℕ => (((Icc 1 N).filter p).card : ℝ) / N)
+        atTop (nhds 0) := by
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds limB
       (λ N ↦ by positivity) λ N ↦ div_le_div_of_nonneg_right
         (Nat.cast_le.2 (card_le_card ?_)) (Nat.cast_nonneg N)
     intro k hk
     rw [mem_filter] at hk
     refine mem_filter.2 ⟨hk.1, ?_⟩
-    by_contra h
-    exact hp k hk.2 (goodD k (by omega))
+    exact lt_of_not_ge (λ h ↦ hp k hk.2 (goodD k h))
   refine ⟨?_, small _ (by intros; omega), small _ (by intros; omega)⟩
   have h := (tendsto_const_nhds (x := (1 : ℝ))).sub
     (small (λ k ↦ ¬ e3 k < e4 k) λ _ ↦ id)
   rw [sub_zero] at h
   refine h.congr' ?_
-  filter_upwards [geTopF 1] with N hN
+  filter_upwards [eventually_ge_atTop 1] with N hN
   have hn : (0 : ℝ) < N := by exact_mod_cast hN
   have hc := card_filter_add_card_filter_not (s := Icc 1 N) (λ k ↦ e3 k < e4 k)
   rw [Nat.card_Icc, Nat.add_sub_cancel] at hc

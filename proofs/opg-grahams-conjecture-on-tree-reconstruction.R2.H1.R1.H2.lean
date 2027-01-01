@@ -1,5 +1,7 @@
 import OMAReductions.R_opg_grahams_conjecture_on_tree_reconstruction_R2_H1_R1
 
+-- Credit: @sashaMSU for the zero-mass argument and simplified propagation.
+-- Source: Xavier Butler, original proof in this file, blob 12cf3b7c1339cb920262b6d1bbed86a6c7d5f7d5.
 /-
 Proof of `OMA.R_opg_grahams_conjecture_on_tree_reconstruction_R2_H1_R1.H2`
 (weighted mass propagation and Laplacian maximum principle for iterated line graphs).
@@ -19,11 +21,10 @@ and `lap_j(u) = ∑_{v ~ u} (ex_j(u) - ex_j(v))` the graph Laplacian of normaliz
    for `C = |V|^2 / 2 ≥ 0`.
 3. Starting from a unit mass `w_t = 1_{v_0}` at a vertex `v_0` with `deg_t(v_0) = 2 + 2^t * a > 2`
    and propagating `w_{j+1}({u, v}) = (w_j(u) + w_j(v)) / 2`, we have `0 ≤ w_j ≤ 1` (hence
-   `M_j = ∑_u w_j(u) ≤ |V(X_j)|`), `M_j > 0` (via a persistent triangle of positive weight
-   spawned from `deg_t(v_0) ≥ 3`), and for `h_j = (∑_u w_j(u) ex_j(u)) / M_j`:
+   `M_j = ∑_u w_j(u) ≤ |V(X_j)|`). For `h_j = (∑_u w_j(u) ex_j(u)) / M_j`:
      `2 * M_{j+1} = (2 + 2^j * h_j) * M_j`,
      `2 * M_{j+1} * (h_j - h_{j+1}) = -2^j * ∑_u w_j(u) (ex_j(u) - h_j)^2 + (1/2) * ∑_u w_j(u) lap_j(u) ≤ C * M_j`.
-   Cancelling `M_j > 0` gives `(h_j - h_{j+1}) * (2 + 2^j * h_j) ≤ C`.
+   If the mass vanishes, both means vanish. Otherwise cancellation gives `(h_j - h_{j+1}) * (2 + 2^j * h_j) ≤ C`.
 -/
 
 namespace GrahamTreeR2H1R1H2
@@ -432,84 +433,6 @@ private lemma wt_bounds (X : Σ V : Type, SimpleGraph V) (t : ℕ) (v₀ : (iter
       have hv := ih v
       constructor <;> linarith
 
-private lemma wt_triangle_pos (X : Σ V : Type, SimpleGraph V) [Finite X.1] (t : ℕ)
-    (v₀ : (iterStep X t).1) (hdeg3 : 3 ≤ Nat.card ((iterStep X t).2.neighborSet v₀)) :
-    ∀ d : ℕ, 1 ≤ d →
-      ∃ a b c : (iterStep X (t + d)).1,
-        (iterStep X (t + d)).2.Adj a b ∧
-        (iterStep X (t + d)).2.Adj b c ∧
-        (iterStep X (t + d)).2.Adj c a ∧
-        0 < wt X t v₀ d a ∧ 0 < wt X t v₀ d b ∧ 0 < wt X t v₀ d c := by
-  intro d hd
-  induction d, hd using Nat.le_induction with
-  | base =>
-    let G := (iterStep X t).2
-    have hcard : 3 ≤ (G.neighborFinset v₀).card := by
-      rw [G.card_neighborFinset_eq_degree, ← natCard_neighborSet_eq_degree]
-      exact hdeg3
-    have h2lt : 2 < (G.neighborFinset v₀).card := by omega
-    obtain ⟨u1, hu1, u2, hu2, u3, hu3, h12, h13, h23⟩ := Finset.two_lt_card.mp h2lt
-    have ha1 : G.Adj v₀ u1 := (G.mem_neighborFinset v₀ u1).mp hu1
-    have ha2 : G.Adj v₀ u2 := (G.mem_neighborFinset v₀ u2).mp hu2
-    have ha3 : G.Adj v₀ u3 := (G.mem_neighborFinset v₀ u3).mp hu3
-    let e1 : (iterStep X (t + 1)).1 := ⟨s(v₀, u1), ha1⟩
-    let e2 : (iterStep X (t + 1)).1 := ⟨s(v₀, u2), ha2⟩
-    let e3 : (iterStep X (t + 1)).1 := ⟨s(v₀, u3), ha3⟩
-    have hadj : ∀ {x y : (iterStep X t).1} (hx : G.Adj v₀ x) (hy : G.Adj v₀ y), x ≠ y →
-        G.lineGraph.Adj ⟨s(v₀, x), hx⟩ ⟨s(v₀, y), hy⟩ := by
-      intro x y hx hy hxy
-      rw [lineGraph_adj_iff_exists]
-      refine ⟨?_, v₀, Sym2.mem_iff.mpr (Or.inl rfl), Sym2.mem_iff.mpr (Or.inl rfl)⟩
-      intro heq
-      have hse : s(v₀, x) = s(v₀, y) := congrArg Subtype.val heq
-      rcases Sym2.eq_iff.mp hse with ⟨_, hxy'⟩ | ⟨_, hxv⟩
-      · exact hxy hxy'
-      · exact hx.ne hxv.symm
-    have hpos : ∀ {x : (iterStep X t).1} (hx : G.Adj v₀ x),
-        0 < wt X t v₀ 1 ⟨s(v₀, x), hx⟩ := by
-      intro x hx
-      change 0 < ((if v₀ = v₀ then (1 : ℝ) else 0) + (if x = v₀ then 1 else 0)) / 2
-      have hxv : x ≠ v₀ := hx.ne.symm
-      simp [hxv]
-    exact ⟨e1, e2, e3, hadj ha1 ha2 h12, hadj ha2 ha3 h23, hadj ha3 ha1 h13.symm,
-      hpos ha1, hpos ha2, hpos ha3⟩
-  | succ d _ ih =>
-    obtain ⟨a, b, c, hab, hbc, hca, ha, hb, hc⟩ := ih
-    let e1 : (iterStep X (t + (d + 1))).1 := ⟨s(a, b), hab⟩
-    let e2 : (iterStep X (t + (d + 1))).1 := ⟨s(b, c), hbc⟩
-    let e3 : (iterStep X (t + (d + 1))).1 := ⟨s(c, a), hca⟩
-    have h12 : (iterStep X (t + (d + 1))).2.Adj e1 e2 := by
-      change (iterStep X (t + d)).2.lineGraph.Adj ⟨s(a, b), hab⟩ ⟨s(b, c), hbc⟩
-      rw [lineGraph_adj_iff_exists]
-      refine ⟨?_, b, Sym2.mem_iff.mpr (Or.inr rfl), Sym2.mem_iff.mpr (Or.inl rfl)⟩
-      intro heq
-      have hse : s(a, b) = s(b, c) := congrArg Subtype.val heq
-      rcases Sym2.eq_iff.mp hse with ⟨hab', _⟩ | ⟨hac', _⟩
-      · exact hab.ne hab'
-      · exact hca.ne hac'.symm
-    have h23 : (iterStep X (t + (d + 1))).2.Adj e2 e3 := by
-      change (iterStep X (t + d)).2.lineGraph.Adj ⟨s(b, c), hbc⟩ ⟨s(c, a), hca⟩
-      rw [lineGraph_adj_iff_exists]
-      refine ⟨?_, c, Sym2.mem_iff.mpr (Or.inr rfl), Sym2.mem_iff.mpr (Or.inl rfl)⟩
-      intro heq
-      have hse : s(b, c) = s(c, a) := congrArg Subtype.val heq
-      rcases Sym2.eq_iff.mp hse with ⟨hbc', _⟩ | ⟨hba', _⟩
-      · exact hbc.ne hbc'
-      · exact hab.ne hba'.symm
-    have h31 : (iterStep X (t + (d + 1))).2.Adj e3 e1 := by
-      change (iterStep X (t + d)).2.lineGraph.Adj ⟨s(c, a), hca⟩ ⟨s(a, b), hab⟩
-      rw [lineGraph_adj_iff_exists]
-      refine ⟨?_, a, Sym2.mem_iff.mpr (Or.inr rfl), Sym2.mem_iff.mpr (Or.inl rfl)⟩
-      intro heq
-      have hse : s(c, a) = s(a, b) := congrArg Subtype.val heq
-      rcases Sym2.eq_iff.mp hse with ⟨hca', _⟩ | ⟨hcb', _⟩
-      · exact hca.ne hca'
-      · exact hbc.ne hcb'.symm
-    refine ⟨e1, e2, e3, h12, h23, h31, ?_, ?_, ?_⟩
-    · change 0 < (wt X t v₀ d a + wt X t v₀ d b) / 2; linarith
-    · change 0 < (wt X t v₀ d b + wt X t v₀ d c) / 2; linarith
-    · change 0 < (wt X t v₀ d c + wt X t v₀ d a) / 2; linarith
-
 private noncomputable def massAt (X : Σ V : Type, SimpleGraph V) [Finite X.1] (t : ℕ)
     (v₀ : (iterStep X t).1) (d : ℕ) : ℝ :=
   ∑ u : (iterStep X (t + d)).1, wt X t v₀ d u
@@ -532,16 +455,17 @@ private lemma meanExAt_zero (X : Σ V : Type, SimpleGraph V) [Finite X.1] (t : �
   unfold wt
   simp
 
-private lemma massAt_pos (X : Σ V : Type, SimpleGraph V) [Finite X.1] (t : ℕ)
-    (v₀ : (iterStep X t).1) (hdeg3 : 3 ≤ Nat.card ((iterStep X t).2.neighborSet v₀)) :
-    ∀ d : ℕ, 0 < massAt X t v₀ d
-  | 0 => by rw [massAt_zero]; norm_num
-  | d + 1 => by
-    obtain ⟨a, _, _, _, _, _, ha, _, _⟩ := wt_triangle_pos X t v₀ hdeg3 (d + 1) (Nat.succ_pos d)
-    unfold massAt
-    have hle : wt X t v₀ (d + 1) a ≤ ∑ u : (iterStep X (t + (d + 1))).1, wt X t v₀ (d + 1) u :=
-      Finset.single_le_sum (fun u _ => (wt_bounds X t v₀ (d + 1) u).1) (Finset.mem_univ a)
-    exact lt_of_lt_of_le ha hle
+-- Cross multiplication also holds at zero mass, since every summand vanishes.
+private lemma mass_mean (X : Σ V : Type, SimpleGraph V) [Finite X.1] (t : ℕ)
+    (v₀ : (iterStep X t).1) (d : ℕ) :
+    massAt X t v₀ d * meanExAt X t v₀ d =
+      ∑ u, wt X t v₀ d u * exAt X (t + d) u := by
+  by_cases h : massAt X t v₀ d = 0
+  · have zero := (Finset.sum_eq_zero_iff_of_nonneg
+      (fun u _ => (wt_bounds X t v₀ d u).1)).mp (show ∑ u, wt X t v₀ d u = 0 from h)
+    rw [h,zero_mul]
+    exact (sum_eq_zero fun u hu => by rw [zero u hu,zero_mul]).symm
+  exact mul_div_cancel₀ _ h
 
 private lemma massAt_le_card (X : Σ V : Type, SimpleGraph V) [Finite X.1] (t : ℕ)
     (v₀ : (iterStep X t).1) (d : ℕ) :
@@ -555,11 +479,10 @@ private lemma massAt_le_card (X : Σ V : Type, SimpleGraph V) [Finite X.1] (t : 
     _ = (Nat.card (iterStep X (t + d)).1 : ℝ) := by rw [Nat.card_eq_fintype_card]
 
 private lemma two_mul_massAt_succ (X : Σ V : Type, SimpleGraph V) [Finite X.1] (t : ℕ)
-    (v₀ : (iterStep X t).1) (hdeg3 : 3 ≤ Nat.card ((iterStep X t).2.neighborSet v₀)) (d : ℕ) :
+    (v₀ : (iterStep X t).1) (d : ℕ) :
     2 * massAt X t v₀ (d + 1) =
       (2 + (2 : ℝ) ^ (t + d) * meanExAt X t v₀ d) * massAt X t v₀ d := by
   let G := (iterStep X (t + d)).2
-  have hMpos : massAt X t v₀ d ≠ 0 := (massAt_pos X t v₀ hdeg3 d).ne'
   have hsum : 2 * massAt X t v₀ (d + 1) =
       ∑ u : (iterStep X (t + d)).1, degAt X (t + d) u * wt X t v₀ d u := by
     unfold massAt
@@ -577,8 +500,7 @@ private lemma two_mul_massAt_succ (X : Σ V : Type, SimpleGraph V) [Finite X.1] 
   rw [hsum]
   have hmean : (∑ u : (iterStep X (t + d)).1, wt X t v₀ d u * exAt X (t + d) u) =
       meanExAt X t v₀ d * massAt X t v₀ d := by
-    unfold meanExAt
-    exact (div_mul_cancel₀ _ hMpos).symm
+    rw [mul_comm, mass_mean]
   have hexp :
       (∑ u : (iterStep X (t + d)).1, degAt X (t + d) u * wt X t v₀ d u) =
       2 * massAt X t v₀ d + (2 : ℝ) ^ (t + d) *
@@ -593,7 +515,7 @@ private lemma two_mul_massAt_succ (X : Σ V : Type, SimpleGraph V) [Finite X.1] 
 
 private lemma drop_step_bound {V : Type} [Fintype V] (G : SimpleGraph V) (t : ℕ)
     (v₀ : (iterStep ⟨V, G⟩ t).1)
-    (hdeg3 : 3 ≤ Nat.card ((iterStep ⟨V, G⟩ t).2.neighborSet v₀)) (d : ℕ) :
+    (d : ℕ) :
     (meanExAt ⟨V, G⟩ t v₀ d - meanExAt ⟨V, G⟩ t v₀ (d + 1)) *
       (2 + (2 : ℝ) ^ (t + d) * meanExAt ⟨V, G⟩ t v₀ d) ≤ (Fintype.card V : ℝ) ^ 2 / 2 := by
   let X : Σ W : Type, SimpleGraph W := ⟨V, G⟩
@@ -602,17 +524,22 @@ private lemma drop_step_bound {V : Type} [Fintype V] (G : SimpleGraph V) (t : �
   let M1 := massAt X t v₀ (d + 1)
   let h0 := meanExAt X t v₀ d
   let h1 := meanExAt X t v₀ (d + 1)
-  have hM0pos : 0 < M0 := massAt_pos X t v₀ hdeg3 d
-  have hM1pos : 0 < M1 := massAt_pos X t v₀ hdeg3 (d + 1)
   have h2M1 : 2 * M1 = (2 + (2 : ℝ) ^ (t + d) * h0) * M0 :=
-    two_mul_massAt_succ X t v₀ hdeg3 d
+    two_mul_massAt_succ X t v₀ d
+  by_cases hM0pos : 0 < M0
+  case neg =>
+    have h := le_of_not_gt hM0pos
+    have hz : M0 = 0 := le_antisymm h (sum_nonneg fun u _ => (wt_bounds X t v₀ d u).1)
+    have hz' : M1 = 0 := by rw [hz,mul_zero] at h2M1; linarith
+    have e0 : h0 = 0 := by simp [h0,meanExAt,show massAt X t v₀ d = 0 from hz]
+    have e1 : h1 = 0 := by simp [h1,meanExAt,show massAt X t v₀ (d+1) = 0 from hz']
+    change (h0 - h1) * (2 + (2 : ℝ) ^ (t + d) * h0) ≤ _
+    rw [e0,e1,sub_self,zero_mul]
+    positivity
   have hM1h1 : 2 * M1 * h1 =
       2 * ∑ e : (iterStep X (t + (d + 1))).1, wt X t v₀ (d + 1) e * exAt X (t + (d + 1)) e := by
-    have hdef : M1 * h1 =
-        ∑ e : (iterStep X (t + (d + 1))).1, wt X t v₀ (d + 1) e * exAt X (t + (d + 1)) e := by
-      dsimp only [M1, h1, meanExAt]
-      exact mul_div_cancel₀ _ hM1pos.ne'
-    linarith
+    rw [mul_assoc]
+    exact congrArg (2 * ·) (mass_mean X t v₀ (d+1))
   have hnext :
       2 * M1 * h1 =
       (∑ u : (iterStep X (t + d)).1, degAt X (t + d) u * wt X t v₀ d u * exAt X (t + d) u) -
@@ -651,8 +578,7 @@ private lemma drop_step_bound {V : Type} [Fintype V] (G : SimpleGraph V) (t : �
     ring
   have hM0_sum : (∑ u : (iterStep X (t + d)).1, wt X t v₀ d u) = M0 := rfl
   have hM0h0 : (∑ u : (iterStep X (t + d)).1, wt X t v₀ d u * exAt X (t + d) u) = M0 * h0 := by
-    dsimp only [M0, h0, meanExAt]
-    exact (mul_div_cancel₀ _ hM0pos.ne').symm
+    exact (mass_mean X t v₀ d).symm
   have hvar :
       0 ≤ ∑ u : (iterStep X (t + d)).1, wt X t v₀ d u * (exAt X (t + d) u - h0) ^ 2 :=
     Finset.sum_nonneg fun u _ => mul_nonneg (wt_bounds X t v₀ d u).1 (sq_nonneg _)
@@ -705,7 +631,7 @@ private lemma main_proof :
     OMA.R_opg_grahams_conjecture_on_tree_reconstruction_R2_H1_R1.H2 := by
   intro V _ G _
   refine ⟨(Fintype.card V : ℝ) ^ 2 / 2, by positivity, ?_⟩
-  intro t X_def v a ha hv
+  intro t X_def v a _ hv
   let X : Σ W : Type, SimpleGraph W := ⟨V, G⟩
   have hEq : iterStep X t = lineStep^[t] X := iterStep_eq_iterate X t
   let v₀ : (iterStep X t).1 := cast (congrArg Sigma.fst hEq.symm) v
@@ -721,13 +647,6 @@ private lemma main_proof :
       exact this (iterStep X t) (lineStep^[t] X) hEq v
     rw [hcast]
     exact hv
-  have hdeg3 : 3 ≤ Nat.card ((iterStep X t).2.neighborSet v₀) := by
-    have hgt : (2 : ℝ) < (Nat.card ((iterStep X t).2.neighborSet v₀) : ℝ) := by
-      have hpa : (0 : ℝ) < (2 : ℝ) ^ t * a := mul_pos (by positivity) ha
-      unfold degAt at hv₀_deg
-      linarith [hv₀_deg]
-    have h2lt : 2 < Nat.card ((iterStep X t).2.neighborSet v₀) := by exact_mod_cast hgt
-    omega
   let M : ℕ → ℝ := fun j => if t ≤ j then massAt X t v₀ (j - t) else 0
   let h : ℕ → ℝ := fun j => if t ≤ j then meanExAt X t v₀ (j - t) else 0
   refine ⟨M, h, ?_, ?_, ?_⟩
@@ -751,13 +670,14 @@ private lemma main_proof :
       rw [← hcard]
       exact massAt_le_card X t v₀ d
     · simp only [M, h, hj, hj1, ↓reduceIte, hjd1]
-      have hstep := two_mul_massAt_succ X t v₀ hdeg3 d
+      have hstep := two_mul_massAt_succ X t v₀ d
       simpa [hjd] using hstep
     · simp only [h, hj, hj1, ↓reduceIte, hjd1]
-      have hdrop := drop_step_bound G t v₀ hdeg3 d
+      have hdrop := drop_step_bound G t v₀ d
       simpa [hjd] using hdrop
 
 end GrahamTreeR2H1R1H2
 
 theorem OMA.solution : OMA.R_opg_grahams_conjecture_on_tree_reconstruction_R2_H1_R1.H2 :=
   GrahamTreeR2H1R1H2.main_proof
+

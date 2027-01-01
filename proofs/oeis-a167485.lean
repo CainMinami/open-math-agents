@@ -2,106 +2,111 @@ import OMAStatements.S_oeis_a167485
 
 -- Credit: @JohannesDav
 
-open Nat renaming mul_le_mul_left → mulL, mul_le_mul_right → mulR, le_of_mul_le_mul_left → cancelL, Prime → primeN, two_pow_pos → pos2, mod_add_div → modDiv, divisors → divsN, sqrt → sqrtN, mul_comm → timesC, zero_le → zeroLe, mod_lt → modLt
-open List renaming mem_cons_of_mem → tailMem, mem_cons_self → headMem
-open Finset renaming sum_insert → sumIns, subset_insert → subIns, mem_sort → memSort, Ioc → oc
-
-open Finset renaming mem_sdiff → mDiff, mem_filter → mFilt, mem_image → mImg, mem_image_of_mem → imgMem, mem_insert → mIns, mem_singleton → mOne
-open Finset renaming card_le_card → monoC, disjoint_left → disjL
-
 namespace A167485Research
-def Attains (pool : Finset ℕ) (n : ℕ) : Prop :=
-  ∃ picked ⊆ pool, ∑ p ∈ picked, p = n
+open Nat renaming mul_le_mul_left → mL, mul_le_mul_right → mR, le_of_mul_le_mul_left → cL, Prime → PN, two_pow_pos → p₂, mod_add_div → modDiv, divisors → ds₀, sqrt → nS₁, mul_comm → mc, zero_le → zL, mod_lt → m₂
+open List renaming mem_cons_of_mem → tm, mem_cons_self → hm₀
+open Finset renaming sum_insert → sI, subset_insert → iS, mem_sort → ms, Ioc → oc
 
-lemma append_fresh {pool : Finset ℕ} {p n : ℕ} (hp : p ∉ pool)
-    (h : Attains pool n) : Attains (insert p pool) (n+p) := by
+open Finset renaming mem_sdiff → md, mem_filter → mf, mem_image → mi, mem_image_of_mem → iM, mem_insert → mι, mem_singleton → m₁
+open Finset renaming card_le_card → cM, disjoint_left → dL
+
+open Nat Finset
+abbrev Pool := Finset ℕ
+abbrev Nums := List ℕ
+abbrev Pairs := List (ℕ × ℕ)
+
+def Attains (F : Pool) (n : ℕ) : Prop :=
+  ∃ V ⊆ F, ∑ p ∈ V, p = n
+
+lemma append_fresh {F : Pool} {p n : ℕ} (hp : p ∉ F)
+    (h : Attains F n) : Attains (insert p F) (n+p) := by
   have ⟨s, hs, he⟩ := h
-  exact ⟨insert p s, Finset.insert_subset_insert _ hs, by
-    rw [sumIns (hp <| hs ·), he, Nat.add_comm]⟩
+  exact ⟨insert p s, insert_subset_insert _ hs, by
+    rw [sI (hp <| hs ·), he, add_comm]⟩
 
-lemma extend_interval {pool : Finset ℕ} {lo hi p : ℕ} (hlo : lo ≤ hi)
-    (hr : ∀ n, lo ≤ n → n ≤ hi → Attains pool n) (hp : p ∉ pool)
-    (hgap : lo+p ≤ hi+1) : ∀ n, lo ≤ n → n ≤ hi+p → Attains (insert p pool) n := by
+lemma extend_interval {F : Pool} {lo hi p : ℕ} (_hlo : lo ≤ hi)
+    (hr : ∀ n, lo ≤ n → n ≤ hi → Attains F n) (hp : p ∉ F)
+    (hgap : lo+p ≤ hi+1) : ∀ n, lo ≤ n → n ≤ hi+p → Attains (insert p F) n := by
   intro n hn htop
   by_cases small : n ≤ hi
   · have ⟨s, hs, he⟩ := hr n hn small
-    exact ⟨s, hs.trans (subIns _ _), he⟩
+    exact ⟨s, hs.trans (iS _ _), he⟩
   · simpa only [(by omega : n-p+p = n)] using
       append_fresh hp (hr (n-p) (by omega) (by omega))
 
-open Nat Finset Real
+open Real
 
-def dyadPrimes (n : ℕ) : Finset ℕ := (Ioc n (2*n)).filter primeN
+def dyadPrimes (n : ℕ) : Pool := (Ioc n (2*n)).filter PN
 
 lemma cb_band (n : ℕ) (hn : 2 < n) :
-    n.centralBinom ≤ (2*n)^(sqrtN (2*n)) * 4^(2*n/3) *
+    n.centralBinom ≤ (2*n)^(nS₁ (2*n)) * 4^(2*n/3) *
       (2*n)^(dyadPrimes n).card := by
-  let S := (range (2*n+1)).filter primeN
+  let S := (range (2*n+1)).filter PN
   let f (p : ℕ) := p ^ n.centralBinom.factorization p
   have h1 : ∏ p ∈ S, f p = ∏ p ∈ range (2*n+1), f p := by
-    apply Finset.prod_filter_of_ne
+    apply prod_filter_of_ne
     intro p _ h
     contrapose h
-    simp [f, Nat.factorization_eq_zero_of_not_prime _ h]
+    simp [f, factorization_eq_zero_of_not_prime _ h]
   rw [← n.prod_pow_factorization_centralBinom, ← h1,
-    ← Finset.prod_filter_mul_prod_filter_not S (· ≤ n)]
+    ← prod_filter_mul_prod_filter_not S (· ≤ n)]
   apply Nat.mul_le_mul
   · let T := S.filter (· ≤ n)
     change ∏ p ∈ T, f p ≤ _
-    rw [← Finset.prod_filter_mul_prod_filter_not T (· ≤ sqrtN (2*n))]
+    rw [← prod_filter_mul_prod_filter_not T (· ≤ nS₁ (2*n))]
     apply Nat.mul_le_mul
-    · refine (Finset.prod_le_prod' λ p _ ↦ (?_ : f p ≤ 2*n)).trans ?_
-      · exact Nat.pow_factorization_choose_le (by omega)
-      rw [Finset.prod_const]
+    · refine (prod_le_prod' λ p _ ↦ (?_ : f p ≤ 2*n)).trans ?_
+      · exact pow_factorization_choose_le (by omega)
+      rw [prod_const]
       apply pow_right_mono₀ (by omega : 1 ≤ 2*n)
       calc
-        _ ≤ (Icc 1 (sqrtN (2*n))).card := monoC λ p hp ↦ by
-          have ⟨h,h'⟩ := mFilt.mp hp
-          exact mem_Icc.mpr ⟨(mFilt.mp (mFilt.mp h).1).2.one_lt.le,h'⟩
+        _ ≤ (Icc 1 (nS₁ (2*n))).card := cM λ p hp ↦ by
+          have ⟨h,h'⟩ := mf.mp hp
+          exact mem_Icc.mpr ⟨(mf.mp (mf.mp h).1).2.one_lt.le,h'⟩
         _ = _ := by simp
-    · let B := (T.filter λ p ↦ ¬ p ≤ sqrtN (2*n))
+    · let B := (T.filter λ p ↦ ¬ p ≤ nS₁ (2*n))
       have hB : ∏ p ∈ B, f p = ∏ p ∈ B.filter (· ≤ 2*n/3), f p := by
         symm
-        apply Finset.prod_subset (Finset.filter_subset ..)
+        apply prod_subset (filter_subset ..)
         intro p hp hnot
-        have hl : ¬ p ≤ 2*n/3 := λ h ↦ hnot (mFilt.mpr ⟨hp,h⟩)
-        have hp' := (mFilt.mp (mFilt.mp hp).1).2
+        have hl : ¬ p ≤ 2*n/3 := λ h ↦ hnot (mf.mpr ⟨hp,h⟩)
+        have hp' := (mf.mp (mf.mp hp).1).2
         have h3 : 2*n < 3*p := by omega
-        simp [f, Nat.factorization_centralBinom_of_two_mul_self_lt_three_mul hn hp' h3]
+        simp [f, factorization_centralBinom_of_two_mul_self_lt_three_mul hn hp' h3]
       change ∏ p ∈ B, f p ≤ _
       rw [hB]
       refine le_trans ?_ (primorial_le_four_pow (2*n/3))
-      apply le_trans (Finset.prod_le_prod' λ p hp ↦ (?_ : f p ≤ p))
-      · apply Finset.prod_le_prod_of_subset_of_one_le'
+      apply le_trans (prod_le_prod' λ p hp ↦ (?_ : f p ≤ p))
+      · apply prod_le_prod_of_subset_of_one_le'
         · intro p hp
-          have ⟨hp,hle⟩ := mFilt.mp hp
-          have ⟨h,_⟩ := mFilt.mp hp
-          have ⟨h,_⟩ := mFilt.mp h
-          exact mFilt.mpr ⟨mem_range.mpr (by omega), (mFilt.mp h).2⟩
+          have ⟨hp,hle⟩ := mf.mp hp
+          have ⟨h,_⟩ := mf.mp hp
+          have ⟨h,_⟩ := mf.mp h
+          exact mf.mpr ⟨mem_range.mpr (by omega), (mf.mp h).2⟩
         · intro p hp _
-          exact (mFilt.mp hp).2.one_lt.le
-      · have ⟨hb,_⟩ := mFilt.mp hp
-        have ⟨ht,hgt⟩ := mFilt.mp hb
-        have ⟨hs,_⟩ := mFilt.mp ht
-        apply le_trans (pow_right_mono₀ (mFilt.mp hs).2.one_lt.le ?_) (pow_one p).le
-        exact Nat.factorization_choose_le_one (Nat.sqrt_lt'.mp (not_le.mp hgt))
-  · refine (Finset.prod_le_prod' λ p _ ↦ (?_ : f p ≤ 2*n)).trans ?_
-    · exact Nat.pow_factorization_choose_le (by omega)
-    rw [Finset.prod_const]
+          exact (mf.mp hp).2.one_lt.le
+      · have ⟨hb,_⟩ := mf.mp hp
+        have ⟨ht,hgt⟩ := mf.mp hb
+        have ⟨hs,_⟩ := mf.mp ht
+        apply le_trans (pow_right_mono₀ (mf.mp hs).2.one_lt.le ?_) (pow_one p).le
+        exact factorization_choose_le_one (sqrt_lt'.mp (not_le.mp hgt))
+  · refine (prod_le_prod' λ p _ ↦ (?_ : f p ≤ 2*n)).trans ?_
+    · exact pow_factorization_choose_le (by omega)
+    rw [prod_const]
     apply pow_right_mono₀ (by omega : 1 ≤ 2*n)
-    apply monoC
+    apply cM
     intro p hp
-    have ⟨hs,hp'⟩ := mFilt.mp hp
-    have ⟨hr,hpr⟩ := mFilt.mp hs
-    exact mFilt.mpr ⟨mem_Ioc.mpr ⟨by omega,by simpa using hr⟩,hpr⟩
+    have ⟨hs,hp'⟩ := mf.mp hp
+    have ⟨hr,hpr⟩ := mf.mp hs
+    exact mf.mpr ⟨mem_Ioc.mpr ⟨by omega,by simpa using hr⟩,hpr⟩
 
 lemma exponent_room {k : ℕ} (hk : 24 ≤ k) :
-    6 * (k + (k+1)*sqrtN (2*(2^k))) ≤ 2^k := by
+    6 * (k + (k+1)*nS₁ (2*(2^k))) ≤ 2^k := by
   let j := k/2
   have hj : 12 ≤ j := by dsimp [j]; omega
   have hr : ∀ a : ℕ, 12 ≤ a → 18*(2*a+2) ≤ 2^a := by
     intro a ha
-    induction a, ha using Nat.le_induction with
+    induction a, ha using le_induction with
     | base => decide
     | succ a ha ih => rw [pow_succ]; omega
   have hsmall : 18*(k+1) ≤ 2^j := le_trans (by dsimp [j]; omega) (hr j hj)
@@ -109,14 +114,14 @@ lemma exponent_room {k : ℕ} (hk : 24 ≤ k) :
     rw [← pow_mul]
     exact pow_right_mono₀ (by decide) (by dsimp [j]; omega)
   have hh : 2*(2^k) ≤ ((2:ℕ)*2^j)^2 := by
-    rw [← pow_succ', ← pow_succ', ← pow_mul]
+    rw [← _root_.pow_succ', ← _root_.pow_succ', ← pow_mul]
     exact pow_right_mono₀ (by decide) (by dsimp [j]; omega)
-  have hs := Nat.sqrt_le' (2*2^k)
-  have hs' : sqrtN (2*2^k) ≤ 2*2^j := by nlinarith
-  have hp : 1 ≤ (2:ℕ)^j := Nat.one_le_pow _ _ (by decide)
+  have hs := sqrt_le' (2*2^k)
+  have hs' : nS₁ (2*2^k) ≤ 2*2^j := by nlinarith
+  have hp : 1 ≤ (2:ℕ)^j := one_le_pow _ _ (by decide)
   calc
-    6*(k+(k+1)*sqrtN (2*2^k)) ≤ 6*(k+(k+1)*(2*2^j)) := by gcongr
-    _ ≤ (18*(k+1))*(2^j) := by nlinarith [mulL (k+1) hp]
+    6*(k+(k+1)*nS₁ (2*2^k)) ≤ 6*(k+(k+1)*(2*2^j)) := by gcongr
+    _ ≤ (18*(k+1))*(2^j) := by nlinarith [mL (k+1) hp]
     _ ≤ (2^j)^2 := by rw [pow_two]; gcongr
     _ ≤ _ := hl
 
@@ -129,10 +134,10 @@ lemma dyad_prime_count {k : ℕ} (hk : 24 ≤ k) :
     change 2^2 ≤ (2:ℕ)^k
     exact pow_right_mono₀ (by decide) (by omega)
   have hb := cb_band n (by omega)
-  have hlow := Nat.four_pow_lt_mul_centralBinom n (by omega)
-  have hh := hlow.trans_le (mulL n hb)
-  have h2 : 2*n=2^(k+1) := by simp [n,pow_succ']
-  change 4^n < n*((2*n)^sqrtN (2*n) * 4^(2*n/3) * (2*n)^c) at hh
+  have hlow := four_pow_lt_mul_centralBinom n (by omega)
+  have hh := hlow.trans_le (mL n hb)
+  have h2 : 2*n=2^(k+1) := by simp [n,_root_.pow_succ']
+  change 4^n < n*((2*n)^nS₁ (2*n) * 4^(2*n/3) * (2*n)^c) at hh
   rw [h2] at hh
   conv at hh =>
     lhs
@@ -143,19 +148,17 @@ lemma dyad_prime_count {k : ℕ} (hk : 24 ≤ k) :
         show n=2^k by rfl,←pow_add]
   have he := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp hh
   have room := exponent_room hk
-  change 6 * (k + (k+1)*sqrtN (2*n)) ≤ n at room
+  change 6 * (k + (k+1)*nS₁ (2*n)) ≤ n at room
   rw [← h2] at he
   change n ≤ 2*(k+1)*c
   nlinarith [Nat.div_mul_le_self (2*n) 3]
 
-end A167485Research
 
-namespace A167485Research
-open Nat Finset
+
 
 /-- A dyadic reserve of at least t=2^j primes, all in (3t,32jt]. -/
 lemma reserve_prime_count {j : ℕ} (hj : 24 ≤ j) :
-    ∃ S : Finset ℕ, 2^j ≤ S.card ∧
+    ∃ S : Pool, 2^j ≤ S.card ∧
       ∀ p ∈ S, p.Prime ∧ 3*2^j < p ∧ p ≤ 32*j*2^j := by
   let b := j.log2
   let m := 2^(j+b+4)
@@ -164,20 +167,20 @@ lemma reserve_prime_count {j : ℕ} (hj : 24 ≤ j) :
   have hpos : 0 < m := pow_pos (by decide) _
   have hbig := dyad_prime_count (k := j+b+4) (by omega)
   change m ≤ _*(dyadPrimes m).card at hbig
-  have hupper : b ≤ j := Nat.log2_le_self _
+  have hupper : b ≤ j := log2_le_self _
   have hnext := Nat.lt_log2_self (n := j)
   change j < 2^(b+1) at hnext
   rw [pow_succ] at hnext
   have hn : 2*(j+b+4+1) ≤ 16*(2^b) := by omega
-  have hden := mulR (2^j) hn
-  exact cancelL ((hden.trans hpow.ge).trans hbig) (by omega)
+  have hden := mR (2^j) hn
+  exact cL ((hden.trans hpow.ge).trans hbig) (by omega)
   intro p hp
-  have ⟨hr,hpr⟩ := mFilt.mp hp
+  have ⟨hr,hpr⟩ := mf.mp hp
   have ⟨ha,hb⟩ := mem_Ioc.mp hr
   have hpow : m = 16*2^b*2^j := by simp [m,pow_add]; ring
-  have hlow : 3 ≤ 16*2^b := by have := pos2 b; omega
-  have hu : 2^b ≤ j := Nat.log2_self_le (by omega)
-  refine ⟨hpr,lt_of_le_of_lt ((mulR _ hlow).trans hpow.ge) ha, ?_⟩
+  have hlow : 3 ≤ 16*2^b := by have := p₂ b; omega
+  have hu : 2^b ≤ j := log2_self_le (by omega)
+  refine ⟨hpr,lt_of_le_of_lt ((mR _ hlow).trans hpow.ge) ha, ?_⟩
   calc
     p ≤ 2*m := hb
     _ = 32*2^b*2^j := by rw [hpow]; ring
@@ -190,19 +193,18 @@ lemma tail_prime_mass {k : ℕ} (hk : 24 ≤ k) :
   let A := dyadPrimes (4*u)
   have hu : 0 < u := pow_pos (by decide) _
   have h := dyad_prime_count (k := k+2) (by omega)
-  have hpow : 2^(k+2) = 4*u := by simp [u,pow_add,timesC]
+  have hpow : 2^(k+2) = 4*u := by simp [u,pow_add,mc]
   rw [hpow] at h
   change 4*u ≤ 2*(k+3)*A.card at h
   have hsum : A.card*(4*u) ≤ ∑ p ∈ A, p := by
-    rw [← Finset.sum_const_nat (m := 4*u) (s := A) (f := λ _ ↦ 4*u) (by simp)]
-    exact Finset.sum_le_sum λ p hp ↦ (mem_Ioc.mp (mFilt.mp hp).1).1.le
+    rw [← sum_const_nat (m := 4*u) (s := A) (f := λ _ ↦ 4*u) (by simp)]
+    exact Finset.sum_le_sum λ p hp ↦ (mem_Ioc.mp (mf.mp hp).1).1.le
   change u^2 ≤ (k+3)*∑ p ∈ A, p
   calc
     u^2 ≤ (2*(k+3)*A.card)*u := by rw [pow_two]; gcongr; omega
     _ ≤ (k+3)*(A.card*(4*u)) := by ring_nf; omega
-    _ ≤ _ := mulL _ hsum
+    _ ≤ _ := mL _ hsum
 
-open Finset
 
 /-- Quantitative bridge for finite certificate scales: choose an integral dyadic
 band above all base primes and below the square of their common lower bound. -/
@@ -212,12 +214,12 @@ lemma dyad_prime_mass {k : ℕ} (hk : 24 ≤ k) :
   let A := dyadPrimes n
   have h := dyad_prime_count hk
   have hs : A.card*n ≤ ∑ p ∈ A, p := by
-    rw [← Finset.sum_const_nat (m := n) (s := A) (f := λ _ ↦ n) (by simp)]
-    exact Finset.sum_le_sum λ p hp ↦ (mem_Ioc.mp (mFilt.mp hp).1).1.le
+    rw [← sum_const_nat (m := n) (s := A) (f := λ _ ↦ n) (by simp)]
+    exact Finset.sum_le_sum λ p hp ↦ (mem_Ioc.mp (mf.mp hp).1).1.le
   calc
-    (2^k)^2 ≤ (2*(k+1)*A.card)*n := by rw [pow_two]; exact mulR n h
+    (2^k)^2 ≤ (2*(k+1)*A.card)*n := by rw [pow_two]; exact mR n h
     _ = (2*(k+1))*(A.card*n) := Nat.mul_assoc _ _ _
-    _ ≤ _ := mulL _ hs
+    _ ≤ _ := mL _ hs
 
 
 abbrev scaleT (j : ℕ) := 2^j
@@ -231,7 +233,7 @@ abbrev scaleStart (j : ℕ) :=
 
 lemma scale_growth {j : ℕ} (hj : 34 ≤ j) :
     32768*(scaleH j)^3 < scaleT j := by
-  induction j, hj using Nat.le_induction with
+  induction j, hj using le_induction with
   | base => decide
   | succ j hj ih =>
     change _ < 2^(j+1)
@@ -239,7 +241,7 @@ lemma scale_growth {j : ℕ} (hj : 34 ≤ j) :
     have hpoly : (scaleH (j+1))^3 ≤ 2*(scaleH j)^3 := by
       obtain ⟨a,rfl⟩ := Nat.exists_eq_add_of_le hj
       dsimp [scaleH]
-      nlinarith only [zeroLe a,zeroLe (a^2),zeroLe (a^3)]
+      nlinarith only [zL a,zL (a^2),zL (a^3)]
     change 32768 * (scaleH j)^3 < 2^j at ih
     omega
 
@@ -261,7 +263,7 @@ lemma scaleD_sandwich {j : ℕ} (hj : 34 ≤ j) :
   have hm : 0 < m := by dsimp [m,scaleH]; positivity
   have hD := scaleD_pos hj
   have hlow : scaleD j*m ≤ scaleT j := Nat.div_mul_le_self _ _
-  have hrem : scaleT j % m < m := modLt _ hm
+  have hrem : scaleT j % m < m := m₂ _ hm
   have hdecomp : scaleT j%m + m*scaleD j = scaleT j := modDiv _ _
   have hMD : m ≤ m*scaleD j := Nat.le_mul_of_pos_right _ hD
   change (scaleT j ≤ 16*scaleH j*scaleD j) ∧ _
@@ -269,7 +271,7 @@ lemma scaleD_sandwich {j : ℕ} (hj : 34 ≤ j) :
   constructor <;> nlinarith
 
 lemma scale_bins_cover {j : ℕ} (hj : 34 ≤ j) : scaleT j ≤ scaleD j * scaleBins j := by
-  simpa [scaleBins, timesC] using (scaleD_sandwich hj).1
+  simpa [scaleBins, mc] using (scaleD_sandwich hj).1
 
 lemma scale_band_enough {j : ℕ} (hj : 34 ≤ j) :
     scaleT j*scaleD j + scaleBins j*scaleM j < (dyadPrimes (scaleU j)).card := by
@@ -277,7 +279,7 @@ lemma scale_band_enough {j : ℕ} (hj : 34 ≤ j) :
   let h := scaleH j
   let D := scaleD j
   let K := (dyadPrimes (scaleU j)).card
-  have hp : 0 < t := pos2 _
+  have hp : 0 < t := p₂ _
   have hh : 0 < h := (scale_params hj).1
   have hg : 32768*h^3 < t := scale_growth hj
   have hU : scaleU j = 2^(2*j) := by dsimp [scaleU,scaleT]; rw [two_mul, pow_add]
@@ -287,56 +289,56 @@ lemma scale_band_enough {j : ℕ} (hj : 34 ≤ j) :
   have hD : 8*h*D ≤ t := (scaleD_sandwich hj).2
   change t*D + (16*h)*(512*t*h) < K
   by_contra! hn
-  have hK' := mulL (2*h) hn
-  have hD' := mulR t hD
+  have hK' := mL (2*h) hn
+  have hD' := mR t hD
   have hg' := Nat.mul_lt_mul_of_pos_right hg hp
   nlinarith only [hK,hK',hD',hg']
 
 lemma scale_prime_range {j : ℕ} (hj : 34 ≤ j) : 32*j*scaleT j < scaleU j :=
-  Nat.mul_lt_mul_of_pos_right (scale_params hj).2.2 (pos2 _)
+  Nat.mul_lt_mul_of_pos_right (scale_params hj).2.2 (p₂ _)
 
 lemma scale_offsets {j d : ℕ} (hj : 34 ≤ j) (hd : scaleD j ≤ d) :
     8*scaleU j + d*(32*j*scaleT j) ≤ d*scaleM j := by
   let t := scaleT j
   let h := scaleH j
   have hD := (scaleD_sandwich hj).1
-  have ht : t ≤ 16*h*d := hD.trans (mulL _ hd)
-  have hg := mulR t ht
+  have ht : t ≤ 16*h*d := hD.trans (mL _ hd)
+  have hg := mR t ht
   have hjh : j ≤ h := by dsimp [h,scaleH]; omega
-  have hjh' := mulR t (mulL d hjh)
+  have hjh' := mR t (mL d hjh)
   change 8*(t*t)+d*(32*j*t) ≤ d*(512*t*h)
-  nlinarith only [hg,hjh',zeroLe (d*t*h)]
+  nlinarith only [hg,hjh',zL (d*t*h)]
 
 lemma scaleStart_overlap {j : ℕ} (hj : 34 ≤ j) :
     scaleStart (j+1) ≤ ∑ p ∈ dyadPrimes (4*scaleU j), p := by
   let t := scaleT j
   let h := scaleH j
-  have ht : 1 ≤ t := pos2 _
+  have ht : 1 ≤ t := p₂ _
   have hh : 2 ≤ h := by dsimp [h,scaleH]; omega
   have hh' : j+1 ≤ h := by dsimp [h,scaleH]; omega
-  have ht' : scaleT (j+1) = 2*t := by simp [scaleT,t,pow_succ']
+  have ht' : scaleT (j+1) = 2*t := by simp [scaleT,t,_root_.pow_succ']
   have hh2 : scaleH (j+1) = h+2 := by dsimp [h,scaleH]; omega
   have hstart : scaleStart (j+1) ≤ 32768*t^3*h := by
     dsimp only [scaleStart,scaleM,scaleU]
     rw [ht',hh2]
     have a : t^2 ≤ t^3 := Nat.pow_le_pow_right ht (by decide)
-    have b := mulL (t^2) hh'
-    have c := mulR h a
-    have d := mulL (t^3) (by omega : 2 ≤ h)
-    have e : 1 ≤ t^3 := Nat.one_le_pow _ _ ht
+    have b := mL (t^2) hh'
+    have c := mR h a
+    have d := mL (t^3) (by omega : 2 ≤ h)
+    have e : 1 ≤ t^3 := one_le_pow _ _ ht
     nlinarith only [a,b,c,d,e]
-  have h2 : 2*h^2 ≤ h^3 := by rw [pow_succ h 2]; nlinarith [mulL (h^2) hh]
+  have h2 : 2*h^2 ≤ h^3 := by rw [pow_succ h 2]; nlinarith [mL (h^2) hh]
   have hg : 32768*h^3 < t := scale_growth hj
-  have hhg : 32768*h*(h+2) ≤ t := by nlinarith [sq_nonneg (h:ℤ),mulL h hh]
+  have hhg : 32768*h*(h+2) ≤ t := by nlinarith [sq_nonneg (h:ℤ),mL h hh]
   have hsm : (h+2)*scaleStart (j+1) ≤ (t*t)^2 := by
-    have a := mulL (h+2) hstart
-    have b := mulL (t^3) hhg
+    have a := mL (h+2) hstart
+    have b := mL (t^3) hhg
     nlinarith only [a,b]
   have hU : scaleU j = 2^(2*j) := by dsimp [scaleU,scaleT]; rw [two_mul,pow_add]
   have hm := tail_prime_mass (k := 2*j) (by omega)
   rw [← hU] at hm
   change (t*t)^2 ≤ (h+2)*_ at hm
-  exact cancelL (hsm.trans hm) (by omega)
+  exact cL (hsm.trans hm) (by omega)
 
 lemma scaleStart_at_base : scaleStart 34 < 10^36 := by decide
 
@@ -347,13 +349,13 @@ lemma exists_covering_scale {n : ℕ} (hn : scaleStart 34 ≤ n) :
   by_contra! h
   have retained : ∀ j ≥ 34, scaleStart j ≤ n := by
     intro j hj
-    induction j, hj using Nat.le_induction with
+    induction j, hj using le_induction with
     | base => exact hn
     | succ j hj ih => exact (scaleStart_overlap hj).trans (h j hj ih).le
   have hr := retained (n+34) (by omega)
   let j := n+34
   have hl : j ≤ scaleStart j := by
-    have ht : 1 ≤ scaleT j := pos2 _
+    have ht : 1 ≤ scaleT j := p₂ _
     have h1 : j ≤ j*scaleT j := Nat.le_mul_of_pos_right _ ht
     have h2 : j*scaleT j ≤ scaleT j*(32*j*scaleT j) := by
       calc
@@ -366,50 +368,50 @@ lemma exists_covering_scale {n : ℕ} (hn : scaleStart 34 ≤ n) :
 
 
 /-- Bucket by position and residue; assign each non-minimum to the minimum of its bucket. -/
-lemma frequent_gap {s : Finset ℕ} {u t D l M : ℕ} (ht : 0 < t) (hD : 0 < D)
+lemma frequent_gap {s : Pool} {u t D l M : ℕ} (ht : 0 < t) (hD : 0 < D)
     (hband : ∀ x ∈ s, u ≤ x ∧ x < u+t*t) (hwidth : t ≤ D*l)
     (hmany : t*D + l*M < s.card) :
     ∃ d A, D ≤ d ∧ d < t ∧ M ≤ A.card ∧ A ⊆ s ∧
       (A.image (· + d)) ⊆ s ∧ Disjoint A (A.image (· + d)) := by
   classical
-  let key := λ x : ℕ => ((x-u)/t,x%D)
-  let piv := λ k : ℕ × ℕ => sInf {x : ℕ | x ∈ s ∧ key x = k}
-  have spec (x) (hx : x ∈ s) : piv (key x) ∈ s ∧ key (piv (key x)) = key x :=
-    Nat.sInf_mem (s := {z : ℕ | z ∈ s ∧ key z = key x}) ⟨x,hx,rfl⟩
-  have le_piv (x) (hx : x ∈ s) : piv (key x) ≤ x :=
-    Nat.sInf_le (show x ∈ {z : ℕ | z ∈ s ∧ key z = key x} from ⟨hx,rfl⟩)
-  let keys := (Finset.range t) ×ˢ (Finset.range D)
-  let bases := (s.image key).image piv
-  have hsub : s.image key ⊆ keys := by
+  let E := λ x : ℕ => ((x-u)/t,x%D)
+  let G := λ k : ℕ × ℕ => sInf {x : ℕ | x ∈ s ∧ E x = k}
+  have spec (x) (hx : x ∈ s) : G (E x) ∈ s ∧ E (G (E x)) = E x :=
+    sInf_mem (s := {z : ℕ | z ∈ s ∧ E z = E x}) ⟨x,hx,rfl⟩
+  have le_piv (x) (hx : x ∈ s) : G (E x) ≤ x :=
+    Nat.sInf_le (show x ∈ {z : ℕ | z ∈ s ∧ E z = E x} from ⟨hx,rfl⟩)
+  let keys := (range t) ×ˢ (range D)
+  let bases := (s.image E).image G
+  have hsub : s.image E ⊆ keys := by
     intro k hk
-    obtain ⟨x,hx,rfl⟩ := mImg.mp hk
+    obtain ⟨x,hx,rfl⟩ := mi.mp hk
     have ⟨h1,h2⟩ := hband x hx
-    apply Finset.mem_product.mpr
-    exact ⟨Finset.mem_range.mpr ((Nat.div_lt_iff_lt_mul ht).mpr (by omega)),
-      Finset.mem_range.mpr (modLt _ hD)⟩
+    apply mem_product.mpr
+    exact ⟨mem_range.mpr ((Nat.div_lt_iff_lt_mul ht).mpr (by omega)),
+      mem_range.mpr (m₂ _ hD)⟩
   have bc : bases.card ≤ t*D := calc
-    _ ≤ (s.image key).card := Finset.card_image_le
-    _ ≤ keys.card := monoC hsub
+    _ ≤ (s.image E).card := Finset.card_image_le
+    _ ≤ keys.card := cM hsub
     _ = _ := by simp [keys]
   have bs : bases ⊆ s := by
     intro x hx
-    obtain ⟨_,hk,rfl⟩ := mImg.mp hx
-    obtain ⟨v,hv,rfl⟩ := mImg.mp hk
+    obtain ⟨_,hk,rfl⟩ := mi.mp hx
+    obtain ⟨v,hv,rfl⟩ := mi.mp hk
     exact (spec v hv).1
   let rest := s \ bases
   have rc : l*M < rest.card := by
-    have := Finset.card_sdiff_add_card_eq_card bs
+    have := card_sdiff_add_card_eq_card bs
     dsimp [rest]; omega
-  let gap := λ x ↦ x/D - piv (key x)/D
+  let gap := λ x ↦ x/D - G (E x)/D
   have facts (x) (hx : x ∈ rest) :
-      x = piv (key x) + D*gap x ∧ 0 < gap x ∧ D*gap x < t := by
-    have ⟨hx,hout⟩ := mDiff.mp hx
-    let p := piv (key x)
+      x = G (E x) + D*gap x ∧ 0 < gap x ∧ D*gap x < t := by
+    have ⟨hx,hout⟩ := md.mp hx
+    let p := G (E x)
     have hpk := spec x hx
     have hp := hband p hpk.1
     have hxb := hband x hx
     have hlt : p < x := lt_of_le_of_ne (le_piv x hx) (by
-      intro e; apply hout; rw [← e]; exact imgMem _ (imgMem key hx))
+      intro e; apply hout; rw [← e]; exact iM _ (iM E hx))
     have heq : p%D = x%D := congrArg Prod.snd hpk.2
     have hbin : (p-u)/t = (x-u)/t := congrArg Prod.fst hpk.2
     have hdiv : p/D ≤ x/D := Nat.div_le_div_right hlt.le
@@ -418,83 +420,83 @@ lemma frequent_gap {s : Finset ℕ} {u t D l M : ℕ} (ht : 0 < t) (hD : 0 < D)
       rw [Nat.mul_sub]
       have e1 := modDiv x D
       have e2 := modDiv p D
-      have e3 := mulL D hdiv
+      have e3 := mL D hdiv
       omega
     have hb1 := modDiv (p-u) t
     have hb2 := modDiv (x-u) t
     rw [hbin] at hb1
-    have hb3 := modLt (x-u) ht
+    have hb3 := m₂ (x-u) ht
     refine ⟨hid, ?_, by omega⟩
     by_contra! hz
     rw [Nat.eq_zero_of_le_zero hz, Nat.mul_zero, Nat.add_zero] at hid
     omega
-  have maps (x) (hx : x ∈ rest) : gap x ∈ Finset.Icc 1 l := by
+  have maps (x) (hx : x ∈ rest) : gap x ∈ Icc 1 l := by
     have f := facts x hx
     have hl := lt_of_lt_of_le f.2.2 hwidth
-    exact Finset.mem_Icc.mpr ⟨f.2.1,(Nat.lt_of_mul_lt_mul_left hl).le⟩
-  have ⟨j,hj,hbig⟩ := Finset.exists_lt_card_fiber_of_mul_lt_card_of_maps_to maps
-    (show (Finset.Icc 1 l).card*M < rest.card by simpa using rc)
+    exact mem_Icc.mpr ⟨f.2.1,(Nat.lt_of_mul_lt_mul_left hl).le⟩
+  have ⟨j,hj,hbig⟩ := exists_lt_card_fiber_of_mul_lt_card_of_maps_to maps
+    (show (Icc 1 l).card*M < rest.card by simpa using rc)
   let S := rest.filter (λ x ↦ gap x = j)
   have hS : M < S.card := hbig
-  have props (x) (hx : x ∈ S) : x = piv (key x) + D*j ∧ D*j<t ∧ piv (key x) ∈ bases := by
-    have ⟨hr,hj⟩ := mFilt.mp hx
+  have props (x) (hx : x ∈ S) : x = G (E x) + D*j ∧ D*j<t ∧ G (E x) ∈ bases := by
+    have ⟨hr,hj⟩ := mf.mp hx
     have f := facts x hr
     rw [hj] at f
-    exact ⟨f.1,f.2.2,imgMem _ (imgMem key (mDiff.mp hr).1)⟩
-  let A := S.image (λ x ↦ piv (key x))
+    exact ⟨f.1,f.2.2,iM _ (iM E (md.mp hr).1)⟩
+  let A := S.image (λ x ↦ G (E x))
   have eqim : A.image (· + D*j) = S := by
     ext x
     constructor
     · intro hx
-      obtain ⟨_,ha,rfl⟩ := mImg.mp hx
-      obtain ⟨z,hz,rfl⟩ := mImg.mp ha
+      obtain ⟨_,ha,rfl⟩ := mi.mp hx
+      obtain ⟨z,hz,rfl⟩ := mi.mp ha
       rwa [← (props z hz).1]
     · intro hx
-      exact mImg.mpr ⟨_,imgMem _ hx,(props x hx).1.symm⟩
-  have ⟨z,hz⟩ := Finset.card_pos.mp (by omega : 0 < S.card)
-  refine ⟨D*j,A, Nat.le_mul_of_pos_right _ (Finset.mem_Icc.mp hj).1, (props z hz).2.1, ?_, ?_, ?_, ?_⟩
+      exact mi.mpr ⟨_,iM _ hx,(props x hx).1.symm⟩
+  have ⟨z,hz⟩ := card_pos.mp (by omega : 0 < S.card)
+  refine ⟨D*j,A, Nat.le_mul_of_pos_right _ (mem_Icc.mp hj).1, (props z hz).2.1, ?_, ?_, ?_, ?_⟩
   · have := Finset.card_image_le (f := (· + D*j)) (s := A); rw [eqim] at this; omega
   · intro x hx
-    obtain ⟨z,hz,rfl⟩ := mImg.mp hx
+    obtain ⟨z,hz,rfl⟩ := mi.mp hx
     exact bs (props z hz).2.2
-  · rw [eqim]; exact λ _ hx ↦ (mDiff.mp (mFilt.mp hx).1).1
-  · rw [eqim]; apply disjL.mpr
+  · rw [eqim]; exact λ _ hx ↦ (md.mp (mf.mp hx).1).1
+  · rw [eqim]; apply dL.mpr
     intro x hx hsx
-    obtain ⟨z,hz,rfl⟩ := mImg.mp hx
-    exact (mDiff.mp (mFilt.mp hsx).1).2 (props z hz).2.2
+    obtain ⟨z,hz,rfl⟩ := mi.mp hx
+    exact (md.mp (mf.mp hsx).1).2 (props z hz).2.2
 
 
-def subsetResidues (d : ℕ) (S : Finset ℕ) : Finset (ZMod d) :=
-  S.powerset.image λ (T : Finset ℕ) => ∑ p ∈ T, (p : ZMod d)
+def subsetResidues (d : ℕ) (S : Pool) : Finset (ZMod d) :=
+  S.powerset.image λ (T : Pool) => ∑ p ∈ T, (p : ZMod d)
 
-lemma mem_subsetResidues {d : ℕ} {S : Finset ℕ} {x : ZMod d} :
+lemma mem_subsetResidues {d : ℕ} {S : Pool} {x : ZMod d} :
     x ∈ subsetResidues d S ↔ ∃ T ⊆ S, ∑ p ∈ T, (p : ZMod d) = x := by
   simp [subsetResidues]
 
-lemma subsetResidues_mono (d : ℕ) {S T : Finset ℕ} (h : S ⊆ T) :
+lemma subsetResidues_mono (d : ℕ) {S T : Pool} (h : S ⊆ T) :
     subsetResidues d S ⊆ subsetResidues d T := by
   intro x hx
   obtain ⟨U,hU,rfl⟩ := mem_subsetResidues.mp hx
   exact mem_subsetResidues.mpr ⟨U,hU.trans h,rfl⟩
 
-lemma translate_mem {d p : ℕ} {S : Finset ℕ} (hp : p ∉ S) {x : ZMod d}
+lemma translate_mem {d p : ℕ} {S : Pool} (hp : p ∉ S) {x : ZMod d}
     (hx : x ∈ subsetResidues d S) : x+p ∈ subsetResidues d (insert p S) := by
   obtain ⟨T,hT,rfl⟩ := mem_subsetResidues.mp hx
-  refine mem_subsetResidues.mpr ⟨insert p T, Finset.insert_subset_insert _ hT, ?_⟩
-  rw [sumIns (λ h ↦ hp (hT h)), add_comm]
+  refine mem_subsetResidues.mpr ⟨insert p T, insert_subset_insert _ hT, ?_⟩
+  rw [sI (λ h ↦ hp (hT h)), add_comm]
 
-lemma grow_residues {d p : ℕ} [NeZero d] {S : Finset ℕ}
-    (hp : p ∉ S) (hunit : p.Coprime d) (hne : subsetResidues d S ≠ Finset.univ) :
+lemma grow_residues {d p : ℕ} [NeZero d] {S : Pool}
+    (hp : p ∉ S) (hunit : p.Coprime d) (hne : subsetResidues d S ≠ univ) :
     subsetResidues d S ⊂ subsetResidues d (insert p S) := by
   refine Finset.ssubset_iff_subset_ne.mpr
-    ⟨subsetResidues_mono d (subIns _ _), ?_⟩
+    ⟨subsetResidues_mono d (iS _ _), ?_⟩
   intro heq
   apply hne
-  apply Finset.eq_univ_of_forall
+  apply eq_univ_of_forall
   intro x
   have hall (n : ℕ) : (n : ZMod d) * p ∈ subsetResidues d S := by
     induction n with
-    | zero => exact mem_subsetResidues.mpr ⟨∅,Finset.empty_subset _,by simp⟩
+    | zero => exact mem_subsetResidues.mpr ⟨∅,empty_subset _,by simp⟩
     | succ n ih =>
       rw [Nat.cast_succ, add_mul, one_mul, heq]
       exact translate_mem hp ih
@@ -504,72 +506,72 @@ lemma grow_residues {d p : ℕ} [NeZero d] {S : Finset ℕ}
   change x * (↑u⁻¹ : ZMod d) * ↑u ∈ subsetResidues d S at hh
   simpa only [mul_assoc, Units.inv_mul, mul_one] using hh
 
-lemma residue_lower_bound {d : ℕ} [NeZero d] (S : Finset ℕ)
+lemma residue_lower_bound {d : ℕ} [NeZero d] (S : Pool)
     (hc : ∀ p ∈ S, p.Coprime d) :
     min d (S.card+1) ≤ (subsetResidues d S).card := by
   classical
   induction S using Finset.induction_on with
   | empty => simp [subsetResidues]
   | @insert p S hp ih =>
-    obtain hcp := hc p (Finset.mem_insert_self _ _)
-    obtain h := ih λ q hq ↦ hc q (Finset.mem_insert_of_mem hq)
-    rw [Finset.card_insert_of_notMem hp]
-    by_cases heq : subsetResidues d S = Finset.univ
-    · have hg := monoC (subsetResidues_mono d (subIns p S))
+    obtain hcp := hc p (mem_insert_self _ _)
+    obtain h := ih λ q hq ↦ hc q (mem_insert_of_mem hq)
+    rw [card_insert_of_notMem hp]
+    by_cases heq : subsetResidues d S = univ
+    · have hg := cM (subsetResidues_mono d (iS p S))
       rw [heq,Finset.card_univ,ZMod.card] at hg
       omega
-    · have hg := Finset.card_lt_card (grow_residues hp hcp heq)
+    · have hg := card_lt_card (grow_residues hp hcp heq)
       omega
 
 /-- An attained integer representative of any residue, selected from the unused pool. -/
-lemma representative_of_coprime {d : ℕ} (hd : 0 < d) (S : Finset ℕ)
+lemma representative_of_coprime {d : ℕ} (hd : 0 < d) (S : Pool)
     (hc : ∀ p ∈ S, p.Coprime d) (hn : d ≤ S.card+1) (n : ℕ) :
     ∃ T ⊆ S, (∑ p ∈ T, p) ≡ n [MOD d] := by
   let : NeZero d := ⟨hd.ne'⟩
   have hg := residue_lower_bound S hc
-  have heq : subsetResidues d S = Finset.univ := by
-    apply Finset.eq_univ_of_card
-    apply le_antisymm (Finset.card_le_univ _)
+  have heq : subsetResidues d S = univ := by
+    apply eq_univ_of_card
+    apply le_antisymm (card_le_univ _)
     simpa [ZMod.card,min_eq_left hn] using hg
-  have hm : (n : ZMod d) ∈ subsetResidues d S := heq ▸ Finset.mem_univ _
+  have hm : (n : ZMod d) ∈ subsetResidues d S := heq ▸ mem_univ _
   have ⟨T,hT,ht⟩ := mem_subsetResidues.mp hm
   exact ⟨T,hT,(ZMod.natCast_eq_natCast_iff _ _ _).mp (by simpa using ht)⟩
 
 /-- A full progression in one pool and representatives from a disjoint pool
 fill all the intermediate values once there is room for the correction sum. -/
 lemma interval_of_progression_coprime {d B M : ℕ} (hd : 0 < d)
-    (P S : Finset ℕ) (hdis : Disjoint P S) (hc : ∀ p ∈ S, p.Coprime d)
+    (P S : Pool) (hdis : Disjoint P S) (hc : ∀ p ∈ S, p.Coprime d)
     (hcard : d ≤ S.card+1)
     (hprog : ∀ j ≤ M, ∃ U ⊆ P, ∑ p ∈ U, p = B + d*j)
     (n : ℕ) (hlo : B + (∑ p ∈ S, p) ≤ n) (hhi : n ≤ B+d*M) :
     ∃ W ⊆ P ∪ S, ∑ p ∈ W, p = n := by
   have ⟨T,hT,hmod⟩ := representative_of_coprime hd S hc hcard (n-B)
-  have hsum : (∑ p ∈ T, p) ≤ ∑ p ∈ S, p := Finset.sum_le_sum_of_subset hT
-  have ⟨j,hj⟩ := (Nat.modEq_iff_dvd' (by omega)).mp hmod
+  have hsum : (∑ p ∈ T, p) ≤ ∑ p ∈ S, p := sum_le_sum_of_subset hT
+  have ⟨j,hj⟩ := (modEq_iff_dvd' (by omega)).mp hmod
   have hmul : d*j ≤ d*M := by omega
-  have hle := cancelL hmul hd
+  have hle := cL hmul hd
   have ⟨U,hU,hu⟩ := hprog j hle
-  refine ⟨U ∪ T, Finset.union_subset_union hU hT, ?_⟩
-  rw [Finset.sum_union (hdis.mono hU hT),hu]
+  refine ⟨U ∪ T, union_subset_union hU hT, ?_⟩
+  rw [sum_union (hdis.mono hU hT),hu]
   omega
 
 /-- Take one element from each disjoint pair at distance d. Switching any j
 pairs to their right endpoints realizes the corresponding progression term. -/
-lemma fixed_pairs_progression (A : Finset ℕ) (d : ℕ)
+lemma fixed_pairs_progression (A : Pool) (d : ℕ)
     (hpair : Disjoint A (A.image (·+d))) (j : ℕ) (hj : j ≤ A.card) :
     ∃ U ⊆ A ∪ A.image (·+d), (∑ p ∈ U, p) = (∑ p ∈ A, p) + d*j := by
-  have ⟨T,hT,hcard⟩ := Finset.exists_subset_card_eq hj
-  have hsub : T.image (·+d) ⊆ A.image (·+d) := Finset.image_subset_image hT
-  refine ⟨(A \ T) ∪ T.image (·+d), Finset.union_subset_union Finset.sdiff_subset hsub, ?_⟩
-  rw [Finset.sum_union (hpair.mono Finset.sdiff_subset hsub), Finset.sum_image]
-  · have hs : (∑ p ∈ A \ T, p) + ∑ p ∈ T, p = ∑ p ∈ A, p := Finset.sum_sdiff hT
-    simp only [Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul, hcard]
+  have ⟨T,hT,hcard⟩ := exists_subset_card_eq hj
+  have hsub : T.image (·+d) ⊆ A.image (·+d) := image_subset_image hT
+  refine ⟨(A \ T) ∪ T.image (·+d), union_subset_union sdiff_subset hsub, ?_⟩
+  rw [sum_union (hpair.mono sdiff_subset hsub), sum_image]
+  · have hs : (∑ p ∈ A \ T, p) + ∑ p ∈ T, p = ∑ p ∈ A, p := sum_sdiff hT
+    simp only [sum_add_distrib, sum_const, nsmul_eq_mul, hcard]
     rw [← add_assoc, hs]
     change _ + j*d = _ + d*j
-    rw [timesC j d]
+    rw [mc j d]
   · intro a _ b _ h; exact Nat.add_right_cancel h
 
-lemma interval_of_disjoint_pairs (A S : Finset ℕ) (d : ℕ) (hd : 0 < d)
+lemma interval_of_disjoint_pairs (A S : Pool) (d : ℕ) (hd : 0 < d)
     (hpairs : Disjoint A (A.image (·+d))) (hdis : Disjoint (A ∪ A.image (·+d)) S)
     (hc : ∀ p ∈ S, p.Coprime d) (hn : d ≤ S.card+1) (n : ℕ)
     (hlo : (∑ p ∈ A, p) + ∑ p ∈ S, p ≤ n)
@@ -578,37 +580,37 @@ lemma interval_of_disjoint_pairs (A S : Finset ℕ) (d : ℕ) (hd : 0 < d)
   interval_of_progression_coprime hd _ _ hdis hc hn (fixed_pairs_progression A d hpairs) n hlo hhi
 
 /-- Append any disjoint finite family whose members each fit the initial width. -/
-lemma cover_union_small {P : Finset ℕ} {lo hi : ℕ} (hle : lo ≤ hi)
+lemma cover_union_small {P : Pool} {lo hi : ℕ} (hle : lo ≤ hi)
     (hP : ∀ n, lo ≤ n → n ≤ hi → Attains P n)
-    (T : Finset ℕ) (hd : Disjoint P T) (hgap : ∀ p ∈ T, lo+p ≤ hi+1) :
+    (T : Pool) (hd : Disjoint P T) (hgap : ∀ p ∈ T, lo+p ≤ hi+1) :
     ∀ n, lo ≤ n → n ≤ hi + ∑ p ∈ T, p → Attains (P ∪ T) n := by
   classical
   induction T using Finset.induction_on with
   | empty => simpa using hP
   | @insert p T hp ih =>
-    have ih' := ih (hd.mono_right (subIns _ _))
-      (λ q hq ↦ hgap q (Finset.mem_insert_of_mem hq))
-    have hpf : p ∉ P := λ h ↦ disjL.mp hd h (Finset.mem_insert_self _ _)
+    have ih' := ih (hd.mono_right (iS _ _))
+      (λ q hq ↦ hgap q (mem_insert_of_mem hq))
+    have hpf : p ∉ P := λ h ↦ dL.mp hd h (mem_insert_self _ _)
     have hp' : p ∉ P ∪ T := by simp [hp,hpf]
     have hnew := extend_interval (by omega : lo ≤ hi + ∑ q ∈ T, q) ih' hp'
-      (by have := hgap p (Finset.mem_insert_self _ _); omega)
-    simpa only [Finset.union_insert, sumIns hp, Nat.add_assoc,
-      Nat.add_left_comm, Nat.add_comm] using hnew
+      (by have := hgap p (mem_insert_self _ _); omega)
+    simpa only [union_insert, sI hp, add_assoc,
+      add_left_comm, add_comm] using hnew
 
-abbrev primeTail (old top : ℕ) := (oc old top).filter primeN
+abbrev primeTail (α τ : ℕ) := (oc α τ).filter PN
 
-lemma primeTail_mem {old top p : ℕ} :
-    p ∈ primeTail old top ↔ old < p ∧ p ≤ top ∧ p.Prime := by
+lemma primeTail_mem {α τ p : ℕ} :
+    p ∈ primeTail α τ ↔ α < p ∧ p ≤ τ ∧ p.Prime := by
   simp [primeTail, and_assoc]
 
-lemma primeTail_succ {old top : ℕ} :
-    primeTail old (top+1) = if old < top+1 ∧ (top+1).Prime
-      then insert (top+1) (primeTail old top) else primeTail old top := by
+lemma primeTail_succ {α τ : ℕ} :
+    primeTail α (τ+1) = if α < τ+1 ∧ (τ+1).Prime
+      then insert (τ+1) (primeTail α τ) else primeTail α τ := by
   ext p
   split
   · rename_i h
-    simp only [primeTail_mem,mIns]
-    by_cases h' : p = top+1
+    simp only [primeTail_mem,mι]
+    by_cases h' : p = τ+1
     · subst p; simp [h.1,h.2]
     · constructor
       · rintro ⟨hp,hl,hp'⟩; exact Or.inr ⟨hp,by omega,hp'⟩
@@ -619,50 +621,50 @@ lemma primeTail_succ {old top : ℕ} :
     simp only [primeTail_mem]
     constructor
     · rintro ⟨hp,hl,hp'⟩
-      have hneq : p ≠ top+1 := by rintro rfl; exact h ⟨hp,hp'⟩
+      have hneq : p ≠ τ+1 := by rintro rfl; exact h ⟨hp,hp'⟩
       exact ⟨hp,by omega,hp'⟩
     · rintro ⟨hp,hl,hp'⟩; exact ⟨hp,by omega,hp'⟩
 
 /-- Append every prime through top, even when this exceeds the initial width.
 Each appended prime pays for the next one, by Bertrand's postulate. -/
-lemma tail_primes_cover {P : Finset ℕ} {old lo hi : ℕ} (hold : 0 < old)
-    (hpool : ∀ p ∈ P, p ≤ old) (hle : lo ≤ hi)
-    (hP : ∀ n, lo ≤ n → n ≤ hi → Attains P n) (hw : lo+2*old ≤ hi+1) (top : ℕ) :
-    ∀ n, lo ≤ n → n ≤ hi + ∑ p ∈ (oc old top).filter primeN, p →
-      Attains (P ∪ (oc old top).filter primeN) n := by
-  suffices aux : (∀ n, lo ≤ n → n ≤ hi + ∑ p ∈ primeTail old top, p →
-      Attains (P ∪ primeTail old top) n) ∧
-      (∀ q ∈ primeTail old top, lo+2*q ≤ hi + (∑ p ∈ primeTail old top, p) + 1) by
+lemma tail_primes_cover {P : Pool} {α lo hi : ℕ} (hold : 0 < α)
+    (hpool : ∀ p ∈ P, p ≤ α) (_hle : lo ≤ hi)
+    (hP : ∀ n, lo ≤ n → n ≤ hi → Attains P n) (hw : lo+2*α ≤ hi+1) (τ : ℕ) :
+    ∀ n, lo ≤ n → n ≤ hi + ∑ p ∈ (oc α τ).filter PN, p →
+      Attains (P ∪ (oc α τ).filter PN) n := by
+  suffices aux : (∀ n, lo ≤ n → n ≤ hi + ∑ p ∈ primeTail α τ, p →
+      Attains (P ∪ primeTail α τ) n) ∧
+      (∀ q ∈ primeTail α τ, lo+2*q ≤ hi + (∑ p ∈ primeTail α τ, p) + 1) by
     exact aux.1
-  induction top with
+  induction τ with
   | zero => simpa [primeTail] using hP
-  | succ top ih =>
+  | succ τ ih =>
     rw [primeTail_succ]
     split
     · rename_i h
-      have hf : top+1 ∉ primeTail old top := λ hm ↦ by
+      have hf : τ+1 ∉ primeTail α τ := λ hm ↦ by
         have := (primeTail_mem.mp hm).2.1; omega
-      have hfP : top+1 ∉ P := λ hm ↦ by have := hpool _ hm; omega
-      have hgap : lo + (top+1) ≤ hi + (∑ p ∈ primeTail old top, p) + 1 := by
-        by_cases hs : top+1 ≤ 2*old
+      have hfP : τ+1 ∉ P := λ hm ↦ by have := hpool _ hm; omega
+      have hgap : lo + (τ+1) ≤ hi + (∑ p ∈ primeTail α τ, p) + 1 := by
+        by_cases hs : τ+1 ≤ 2*α
         · omega
-        have ⟨q, hqprime, hqgt, hqle⟩ := Nat.exists_prime_lt_and_le_two_mul
-          (top/2) (by omega)
-        have hm := primeTail_mem.mpr (show old < q ∧ q ≤ top ∧ q.Prime from
+        have ⟨q, hqprime, hqgt, hqle⟩ := exists_prime_lt_and_le_two_mul
+          (τ/2) (by omega)
+        have hm := primeTail_mem.mpr (show α < q ∧ q ≤ τ ∧ q.Prime from
           ⟨by omega, by omega, hqprime⟩)
         have := ih.2 q hm; omega
-      have hf' : top+1 ∉ P ∪ primeTail old top := by simp [hf,hfP]
-      have hcov := extend_interval (by omega : lo ≤ hi + ∑ p ∈ primeTail old top, p) ih.1 hf' hgap
-      rw [sumIns hf, Finset.union_insert]
+      have hf' : τ+1 ∉ P ∪ primeTail α τ := by simp [hf,hfP]
+      have hcov := extend_interval (by omega : lo ≤ hi + ∑ p ∈ primeTail α τ, p) ih.1 hf' hgap
+      rw [sI hf, union_insert]
       refine ⟨?_, ?_⟩
-      · simpa only [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using hcov
+      · simpa only [add_assoc,add_comm,add_left_comm] using hcov
       · intro q hq
-        rcases mIns.mp hq with rfl | hq
+        rcases mι.mp hq with rfl | hq
         · omega
         · have := ih.2 q hq; omega
     · exact ih
 
-lemma filter_prefix (xs : List ℕ) (c : ℕ) (hs : xs.Pairwise (· ≤ ·)) :
+lemma filter_prefix (xs : Nums) (c : ℕ) (hs : xs.Pairwise (· ≤ ·)) :
     ∃ j, xs.take j = xs.filter (· < c) := by
   induction xs with
   | nil => exact ⟨0,rfl⟩
@@ -676,7 +678,7 @@ lemma filter_prefix (xs : List ℕ) (c : ℕ) (hs : xs.Pairwise (· ≤ ·)) :
         λ z hz ↦ by have := hall z hz; simp; omega
       simp [hx,he]
 
-lemma prime_mem_of_dvd {s : Finset ℕ} (hs : ∀ p ∈ s, primeN p)
+lemma prime_mem_of_dvd {s : Pool} (hs : ∀ p ∈ s, PN p)
     {q : ℕ} (hq : q.Prime) (hd : q ∣ ∏ p ∈ s, p) : q ∈ s := by
   have ⟨p,hp,hqp⟩ := (hq.prime.dvd_finsetProd_iff id).mp hd
   have he : q = p := ((Nat.dvd_prime (hs _ hp)).mp hqp).resolve_left hq.ne_one
@@ -684,27 +686,27 @@ lemma prime_mem_of_dvd {s : Finset ℕ} (hs : ∀ p ∈ s, primeN p)
 
 /-- The beginning of the sorted divisor list of a product of distinct primes
 whose largest member is below the square of their common lower bound. -/
-lemma prime_subset_prefix (s : Finset ℕ) (b : ℕ) (hb : 2 ≤ b)
-    (hs : ∀ p ∈ s, primeN p ∧ b ≤ p ∧ p < b*b) :
+lemma prime_subset_prefix (s : Pool) (b : ℕ) (hb : 2 ≤ b)
+    (hs : ∀ p ∈ s, PN p ∧ b ≤ p ∧ p < b*b) :
     ∃ j, ((((∏ p ∈ s, p).divisors.sort (· ≤ ·)).take j).sum) = 1 + ∑ p ∈ s, p := by
   let m := ∏ p ∈ s, p
   have hm : 0 < m := Finset.prod_pos (λ p hp ↦ (hs p hp).1.pos)
   have prime_mem {q : ℕ} (hq : q.Prime) (h : q ∣ m) := prime_mem_of_dvd (λ p hp ↦ (hs p hp).1) hq h
   have hset : m.divisors.filter (· < b*b) = insert 1 s := by
     ext d
-    simp only [mFilt, Nat.mem_divisors, mIns, hm.ne', ne_eq,
+    simp only [mf, mem_divisors, mι, hm.ne', ne_eq,
       not_false_eq_true, and_true]
     constructor
     · rintro ⟨hd,hsmall⟩
       by_cases h1 : d = 1
       · exact Or.inl h1
-      have ⟨q,hq,hqd⟩ := Nat.exists_prime_and_dvd h1
+      have ⟨q,hq,hqd⟩ := exists_prime_and_dvd h1
       have ⟨v,he⟩ := hqd
       have hqm : q ∣ m := dvd_trans ⟨v,he⟩ hd
       have hqs := prime_mem hq hqm
       by_cases hv : v = 1
       · exact Or.inr (by simpa [he,hv] using hqs)
-      have ⟨r,hr,hrv⟩ := Nat.exists_prime_and_dvd hv
+      have ⟨r,hr,hrv⟩ := exists_prime_and_dvd hv
       have hvm : v ∣ m := dvd_trans (he ▸ dvd_mul_left v q) hd
       have hrs := prime_mem hr (dvd_trans hrv hvm)
       have hvpos : 0 < v := by
@@ -716,8 +718,8 @@ lemma prime_subset_prefix (s : Finset ℕ) (b : ℕ) (hb : 2 ≤ b)
       omega
     · rintro (rfl | h)
       · exact ⟨one_dvd _, by nlinarith⟩
-      · exact ⟨Finset.dvd_prod_of_mem id h,(hs _ h).2.2⟩
-  have ⟨j,hj⟩ := filter_prefix (m.divisors.sort (· ≤ ·)) (b*b) (Finset.pairwise_sort _ _)
+      · exact ⟨dvd_prod_of_mem id h,(hs _ h).2.2⟩
+  have ⟨j,hj⟩ := filter_prefix (m.divisors.sort (· ≤ ·)) (b*b) (pairwise_sort _ _)
   refine ⟨j, ?_⟩
   change ((m.divisors.sort (· ≤ ·)).take j).sum = _
   rw [hj]
@@ -725,7 +727,7 @@ lemma prime_subset_prefix (s : Finset ℕ) (b : ℕ) (hb : 2 ≤ b)
       (insert 1 s).val := by
     rw [← hset]
     change Multiset.filter (· < b*b) (↑(m.divisors.sort (· ≤ ·)) : Multiset ℕ) = _
-    rw [Finset.sort_eq]; rfl
+    rw [sort_eq]; rfl
   have hsum := congrArg Multiset.sum hmulti
   have h1 : 1 ∉ s := λ h ↦ (hs 1 h).1.not_dvd_one (dvd_refl _)
   simpa [h1, Multiset.sum_coe] using hsum
@@ -745,7 +747,7 @@ lemma large_band_coverage {j t D l M : ℕ} (hj : 24 ≤ j) (ht : t = 2^j)
   let u := t*t
   have hu : 0 < u := Nat.mul_pos (by omega) (by omega)
   have prop {v p : ℕ} (hp : p ∈ dyadPrimes v) : p.Prime ∧ v < p ∧ p ≤ 2*v := by
-    have h := mFilt.mp hp
+    have h := mf.mp hp
     exact ⟨h.2,mem_Ioc.mp h.1⟩
   have ⟨d, A0, hdD, hdt, hM, has, hbs, hdis⟩ := frequent_gap
     (s := dyadPrimes u) (u := u+1) (by omega : 0<t) hD
@@ -758,7 +760,7 @@ lemma large_band_coverage {j t D l M : ℕ} (hj : 24 ≤ j) (ht : t = 2^j)
   have ⟨S,hS,sc⟩ := exists_subset_card_eq (hdt.le.trans hSc)
   have ps {p} (hp : p ∈ S) := hSp p (hS hp)
   have hsdis : Disjoint (A ∪ A.image (·+d)) S := by
-    apply disjL.mpr
+    apply dL.mpr
     intro x hx hy
     have hm := (union_subset hAA hAB) hx
     have hu' := (prop hm).2.1
@@ -769,15 +771,15 @@ lemma large_band_coverage {j t D l M : ℕ} (hj : 24 ≤ j) (ht : t = 2^j)
   let R := ∑ p ∈ S, p
   have Rle : R ≤ d*(32*j*t) := by
     calc
-      R ≤ S.card • (32*j*t) := Finset.sum_le_card_nsmul _ _ _ (λ p hp ↦ (ps hp).2.2)
+      R ≤ S.card • (32*j*t) := sum_le_card_nsmul _ _ _ (λ p hp ↦ (ps hp).2.2)
       _ = _ := by simp [sc]
   have Ble : B ≤ M*(2*u) := by
     calc
-      B ≤ A.card • (2*u) := Finset.sum_le_card_nsmul _ _ _ (λ p hp ↦ (prop (hAA hp)).2.2)
+      B ≤ A.card • (2*u) := sum_le_card_nsmul _ _ _ (λ p hp ↦ (prop (hAA hp)).2.2)
       _ = _ := by simp [ac]
   have hcop (p) (hp : p ∈ S) : p.Coprime d := by
     apply (ps hp).1.coprime_iff_not_dvd.mpr
-    exact Nat.not_dvd_of_pos_of_lt (by omega) (by have := (ps hp).2.1; omega)
+    exact not_dvd_of_pos_of_lt (by omega) (by have := (ps hp).2.1; omega)
   have hbase : ∀ v, B+R ≤ v → v ≤ B+d*M → Attains P v := by
     intro v hlo hhi
     apply interval_of_disjoint_pairs A S d (by omega)
@@ -786,26 +788,26 @@ lemma large_band_coverage {j t D l M : ℕ} (hj : 24 ≤ j) (ht : t = 2^j)
   have hdwidth : R+8*u ≤ d*M := by
     have hm : 32*j*t ≤ M := by
       have hmult : D*(32*j*t) ≤ D*M := by omega
-      exact cancelL hmult hD
-    have he1 := mulL (d-D) hm
+      exact cL hmult hD
+    have he1 := mL (d-D) hm
     have he2 := Nat.sub_add_cancel hdD
-    have e1 : (d-D)*(32*j*t) + D*(32*j*t) = d*(32*j*t) := by rw [← Nat.add_mul,he2]
-    have e2 : (d-D)*M + D*M = d*M := by rw [← Nat.add_mul,he2]
+    have e1 : (d-D)*(32*j*t) + D*(32*j*t) = d*(32*j*t) := by rw [← add_mul,he2]
+    have e2 : (d-D)*M + D*M = d*M := by rw [← add_mul,he2]
     dsimp [u]; omega
   have pP {p} (hp : p ∈ P) : p.Prime ∧ 3*t < p ∧ p ≤ 2*u := by
     rcases mem_union.mp hp with h | h
     · have ⟨hp,hlo,hhi⟩ := prop ((union_subset hAA hAB) h)
-      have hu' : 3*t ≤ u := mulR t htbig.le
+      have hu' : 3*t ≤ u := mR t htbig.le
       exact ⟨hp,by omega,hhi⟩
     · have ⟨hp,hlo,hhi⟩ := ps h
       exact ⟨hp,hlo,by dsimp [u]; omega⟩
   let T := dyadPrimes (4*u)
   have hPT : Disjoint P T := by
-    apply disjL.mpr; intro p hp ht'
+    apply dL.mpr; intro p hp ht'
     have := (pP hp).2.2; have := (prop ht').2.1; omega
   have hstart : B+R+1 ≤ n := by
-    have := mulR (32*j*t) hdt.le
-    rw [timesC M] at Ble
+    have := mR (32*j*t) hdt.le
+    rw [mc M] at Ble
     dsimp [u] at Ble; omega
   have ⟨W,hW,hval⟩ := cover_union_small (by omega : B+R≤B+d*M) hbase T hPT
     (λ p hp ↦ by have := (prop hp).2.2; omega)
@@ -817,7 +819,7 @@ lemma large_band_coverage {j t D l M : ℕ} (hj : 24 ≤ j) (ht : t = 2^j)
     · have ⟨hpp,hlo,hhi⟩ := pP h
       exact ⟨hpp,hlo.le,by omega⟩
     · have ⟨hpp,hlo,hhi⟩ := prop h
-      have hut : 3*t ≤ u := mulR t htbig.le
+      have hut : 3*t ≤ u := mR t htbig.le
       exact ⟨hpp,by omega,by omega⟩
   have ⟨k,hk⟩ := prime_subset_prefix W (3*t) (by omega) hW'
   exact ⟨_,Finset.prod_pos (λ p hp ↦ (hW' p hp).1.pos), k, by rw [hk,hval]; omega⟩
@@ -836,12 +838,12 @@ lemma from_scale_start (n : ℕ) (hn : scaleStart 34 ≤ n) :
 
 
 lemma sorted_divs (m : ℕ) (hm : 0 < m) :
-    (divsN m).sort (· ≤ ·) = (List.range (m+1)).filter (λ d ↦ d ∣ m) := by
+    (ds₀ m).sort (· ≤ ·) = (List.range (m+1)).filter (λ d ↦ d ∣ m) := by
   apply List.SortedLT.eq_of_mem_iff
-  · exact Finset.sortedLT_sort _
+  · exact sortedLT_sort _
   · exact (List.pairwise_lt_range.filter _).sortedLT
   intro d
-  simp only [memSort, Nat.mem_divisors, List.mem_filter, List.mem_range,
+  simp only [ms, mem_divisors, List.mem_filter, List.mem_range,
     decide_eq_true_eq]
   constructor
   · rintro ⟨h,_⟩
@@ -858,7 +860,7 @@ def entry (i : ℕ) := ([
     4302, 6606, 5205, 12903, 3304, 7505, 4007, 7806, 4808, 22007, 3404,
     3608, 2806, 4903, 6009, 26503, 2408, 13208, 6102, 3206, 5607, 11705,
     5407, 10007, 6702, 9009, 8409, 20103, 3008, 9805, 7007, 19006, 4809,
-    21903, 4506, 14410, 5704, 12609, 10809, 23703, 4406, 18011, 12011, 7210] : List ℕ)[i]?.getD 0
+    21903, 4506, 14410, 5704, 12609, 10809, 23703, 4406, 18011, 12011, 7210] : Nums)[i]?.getD 0
 
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 1800000 in
@@ -869,40 +871,40 @@ lemma smallEntries : ∀ i : Fin 88, i.val ≠ 2 → i.val ≠ 5 →
 
 /-- Explicit divisor-prefix witnesses for all admissible targets below 88. -/
 lemma small_prefix (n : ℕ) (hn : n < 88) (h2 : n ≠ 2) (h5 : n ≠ 5) :
-    ∃ m > 0, ∃ j : ℕ, (((divsN m).sort (· ≤ ·)).take j).sum = n := by
+    ∃ m > 0, ∃ j : ℕ, (((ds₀ m).sort (· ≤ ·)).take j).sum = n := by
   have ⟨pos, total⟩ := smallEntries ⟨n, hn⟩ h2 h5
   refine ⟨entry n / 100, pos, entry n % 100, ?_⟩
   rw [sorted_divs _ pos]
   exact total
 
-def seedPick (pool : List ℕ) (n : ℕ) :=
-  ∃ s : Finset ℕ, (∀ x ∈ s, x ∈ pool) ∧ ∑ x ∈ s, x = n
+def seedPick (F : Nums) (n : ℕ) :=
+  ∃ s : Pool, (∀ x ∈ s, x ∈ F) ∧ ∑ x ∈ s, x = n
 
-def pairTerms : List (ℕ × ℕ) → List ℕ
+def pairTerms : Pairs → Nums
   | [] => []
   | (p,g)::tail => p :: (p+2*g) :: pairTerms tail
 
-def pairBase (cert : List (ℕ × ℕ)) : ℕ := (cert.map Prod.fst).sum
-def pairWidth (cert : List (ℕ × ℕ)) : ℕ := (cert.map Prod.snd).sum
+def pairBase (σ : Pairs) : ℕ := (σ.map Prod.fst).sum
+def pairWidth (σ : Pairs) : ℕ := (σ.map Prod.snd).sum
 
-def pairOK : List (ℕ × ℕ) → Bool
+def pairOK : Pairs → Bool
   | [] => true
   | (_,g)::tail => decide (g ≤ pairWidth tail + 1) && pairOK tail
 
-lemma append_pick {l L : List ℕ} {p v : ℕ} (fresh : p ∉ l)
+lemma append_pick {l L : Nums} {p v : ℕ} (fresh : p ∉ l)
     (inc : ∀ x ∈ l, x ∈ L) (hp : p ∈ L) (h : seedPick l v) : seedPick L (p+v) := by
   have ⟨s, hs, he⟩ := h
   refine ⟨insert p s, ?_, ?_⟩
   · intro x hx
-    rcases mIns.mp hx with rfl | hx
+    rcases mι.mp hx with rfl | hx
     · exact hp
     · exact inc _ (hs _ hx)
-  · rw [sumIns (λ hm ↦ fresh (hs p hm)), he]
+  · rw [sI (λ hm ↦ fresh (hs p hm)), he]
 
-lemma pair_sound (cert : List (ℕ × ℕ)) (hw : pairOK cert = true)
-    (hd : (pairTerms cert).Nodup) :
-    ∀ j ≤ pairWidth cert, seedPick (pairTerms cert) (pairBase cert + 2*j) := by
-  induction cert with
+lemma pair_sound (σ : Pairs) (hw : pairOK σ = true)
+    (hd : (pairTerms σ).Nodup) :
+    ∀ j ≤ pairWidth σ, seedPick (pairTerms σ) (pairBase σ + 2*j) := by
+  induction σ with
   | nil =>
     intro j hj
     have hj' : j = 0 := by simpa [pairWidth] using hj
@@ -914,12 +916,12 @@ lemma pair_sound (cert : List (ℕ × ℕ)) (hw : pairOK cert = true)
     intro j hj
     have hlen : j ≤ g + pairWidth tail := hj
     have hin : ∀ x ∈ pairTerms tail, x ∈ pairTerms ((p,g)::tail) := by
-      intro x hx; exact tailMem _ (tailMem _ hx)
+      intro x hx; exact tm _ (tm _ hx)
     by_cases hsmall : j ≤ pairWidth tail
     · have h := append_pick (p:=p) (l:=pairTerms tail)
-          (λ hx ↦ hd.1 (tailMem _ hx)) hin (by simp [pairTerms])
+          (λ hx ↦ hd.1 (tm _ hx)) hin (by simp [pairTerms])
           (ih hw.2 hd.2.2 j hsmall)
-      simpa [pairBase, Nat.add_assoc] using h
+      simpa [pairBase, add_assoc] using h
     · have hs := ih hw.2 hd.2.2 (j-g) (by omega)
       have h := append_pick hd.2.1 hin (by simp [pairTerms]) hs
       have heq : p + 2*g + (pairBase tail + 2*(j-g)) =
@@ -928,59 +930,59 @@ lemma pair_sound (cert : List (ℕ × ℕ)) (hw : pairOK cert = true)
         omega
       simpa only [heq] using h
 
-def finitePrimeSeed (s cap lo hi : ℕ) : Prop :=
-  ∀ n, lo ≤ n → n ≤ hi → ∃ picked : Finset ℕ,
-    (∀ p ∈ picked, s ≤ p ∧ p ≤ cap ∧ p.Prime) ∧ ∑ p ∈ picked, p = n
+def finitePrimeSeed (s κ lo hi : ℕ) : Prop :=
+  ∀ n, lo ≤ n → n ≤ hi → ∃ V : Pool,
+    (∀ p ∈ V, s ≤ p ∧ p ≤ κ ∧ p.Prime) ∧ ∑ p ∈ V, p = n
 
-lemma bridge_sound (cert : List (ℕ × ℕ)) (extra s cap : ℕ)
-    (hw : pairOK cert = true) (hd : (extra :: pairTerms cert).Nodup)
-    (hodd : extra % 2 = 1)
-    (hp : ∀ p ∈ extra :: pairTerms cert, s ≤ p ∧ p ≤ cap ∧ p.Prime) :
-    finitePrimeSeed s cap (pairBase cert+extra) (pairBase cert+2*pairWidth cert) := by
+lemma bridge_sound (σ : Pairs) (q₀ s κ : ℕ)
+    (hw : pairOK σ = true) (hd : (q₀ :: pairTerms σ).Nodup)
+    (hodd : q₀ % 2 = 1)
+    (hp : ∀ p ∈ q₀ :: pairTerms σ, s ≤ p ∧ p ≤ κ ∧ p.Prime) :
+    finitePrimeSeed s κ (pairBase σ+q₀) (pairBase σ+2*pairWidth σ) := by
   intro n hlo hhi
   have ⟨hf, hd⟩ := List.nodup_cons.mp hd
-  have hPick : seedPick (extra::pairTerms cert) n := by
-    by_cases par : (n-pairBase cert)%2 = 0
-    · let j := (n-pairBase cert)/2
-      have hj : j ≤ pairWidth cert := by dsimp [j]; omega
-      have ⟨g,hg,he⟩ := pair_sound cert hw hd j hj
-      exact ⟨g,λ p h ↦ tailMem _ (hg p h), by dsimp [j] at he; omega⟩
-    · let j := (n-pairBase cert-extra)/2
-      have hj : j ≤ pairWidth cert := by dsimp [j]; omega
-      have h := append_pick hf (λ x h ↦ tailMem extra h)
-          (headMem) (pair_sound cert hw hd j hj)
-      have eq : extra + (pairBase cert + 2*j) = n := by dsimp [j]; omega
+  have hPick : seedPick (q₀::pairTerms σ) n := by
+    by_cases par : (n-pairBase σ)%2 = 0
+    · let j := (n-pairBase σ)/2
+      have hj : j ≤ pairWidth σ := by dsimp [j]; omega
+      have ⟨g,hg,he⟩ := pair_sound σ hw hd j hj
+      exact ⟨g,λ p h ↦ tm _ (hg p h), by dsimp [j] at he; omega⟩
+    · let j := (n-pairBase σ-q₀)/2
+      have hj : j ≤ pairWidth σ := by dsimp [j]; omega
+      have h := append_pick hf (λ x h ↦ tm q₀ h)
+          (hm₀) (pair_sound σ hw hd j hj)
+      have eq : q₀ + (pairBase σ + 2*j) = n := by dsimp [j]; omega
       exact eq ▸ h
   have ⟨g,hg,he⟩ := hPick
   exact ⟨g,λ p h ↦ hp p (hg p h),he⟩
 
 
-def seedMask : List ℕ → ℕ
+def seedMask : Nums → ℕ
   | [] => 1
   | p::l => let m := seedMask l; m ||| (m <<< p)
 
-lemma seedMask_sound (l : List ℕ) (hd : l.Nodup) (n : ℕ)
+lemma seedMask_sound (l : Nums) (hd : l.Nodup) (n : ℕ)
     (h : (seedMask l).testBit n = true) : seedPick l n := by
   induction l generalizing n with
   | nil =>
-    have hn := Nat.testBit_one_eq_true_iff_self_eq_zero.mp h
+    have hn := testBit_one_eq_true_iff_self_eq_zero.mp h
     exact ⟨∅,by simp,by simp [hn]⟩
   | cons p l ih =>
     have ⟨hf,hd⟩ := List.nodup_cons.mp hd
-    simp only [seedMask, Nat.testBit_or, Bool.or_eq_true, Nat.testBit_shiftLeft] at h
+    simp only [seedMask, testBit_or, Bool.or_eq_true, testBit_shiftLeft] at h
     rcases h with hy | hy
     · have ⟨s,hs,he⟩ := ih hd _ hy
-      exact ⟨s,λ x hx ↦ tailMem _ (hs x hx), he⟩
+      exact ⟨s,λ x hx ↦ tm _ (hs x hx), he⟩
     · have hy' : p ≤ n ∧ (seedMask l).testBit (n-p) = true := by
         simpa using hy
-      have h := append_pick hf (λ x hx ↦ tailMem p hx) headMem
+      have h := append_pick hf (λ x hx ↦ tm p hx) hm₀
         (ih hd _ hy'.2)
       simpa [Nat.add_sub_of_le hy'.1] using h
 
-lemma small_seed_sound (l : List ℕ) (s cap lo count : ℕ) (hd : l.Nodup)
-    (hp : ∀ p ∈ l, s ≤ p ∧ p ≤ cap ∧ p.Prime)
+lemma small_seed_sound (l : Nums) (s κ lo count : ℕ) (hd : l.Nodup)
+    (hp : ∀ p ∈ l, s ≤ p ∧ p ≤ κ ∧ p.Prime)
     (hok : (List.range (count+1)).all (λ k ↦ (seedMask l).testBit (lo+k)) = true) :
-    finitePrimeSeed s cap lo (lo+count) := by
+    finitePrimeSeed s κ lo (lo+count) := by
   intro n hlo hhi
   have hn := List.all_eq_true.mp hok (n-lo) (List.mem_range.mpr (by omega))
   rw [Nat.add_sub_of_le hlo] at hn
@@ -989,28 +991,28 @@ lemma small_seed_sound (l : List ℕ) (s cap lo count : ℕ) (hd : l.Nodup)
 
 
 /-- One sieve for a whole list: nothing in 2..k*k+1 shares a factor with its product. -/
-lemma isSeed (l : List ℕ) (s cap k : ℕ)
-    (h : 1 < s ∧ cap < k*k*(k*k) ∧ (∀ p ∈ l, s ≤ p ∧ p ≤ cap) ∧
+lemma isSeed (l : Nums) (s κ k : ℕ)
+    (h : 1 < s ∧ κ < k*k*(k*k) ∧ (∀ p ∈ l, s ≤ p ∧ p ≤ κ) ∧
       ∀ a < k, ((a*k+2).ascFactorial k).Coprime l.prod) :
-    ∀ p ∈ l, s ≤ p ∧ p ≤ cap ∧ p.Prime := by
+    ∀ p ∈ l, s ≤ p ∧ p ≤ κ ∧ p.Prime := by
   intro p hp
   have ⟨hs,hc,hb,h⟩ := h
   have ⟨h1,h2⟩ := hb p hp
   refine ⟨h1,h2,by_contra λ hn ↦ ?_⟩
-  have hq := Nat.minFac_sq_le_self (by omega) hn
-  have hq' := Nat.minFac_prime (by omega : p ≠ 1)
+  have hq := minFac_sq_le_self (by omega) hn
+  have hq' := minFac_prime (by omega : p ≠ 1)
   have hq2 := hq'.two_le
   have hl : p.minFac - 2 < k*k := by nlinarith [Nat.sub_le p.minFac 2]
-  have hk : 0 < k := Nat.pos_of_ne_zero (by rintro rfl; simp at hc)
+  have hk : 0 < k := pos_of_ne_zero (by rintro rfl; simp at hc)
   refine hq'.not_dvd_one (h _ (Nat.div_lt_of_lt_mul hl) ▸ Nat.dvd_gcd ?_
-    ((Nat.minFac_dvd p).trans (List.dvd_prod hp)))
-  rw [Nat.ascFactorial_eq_prod_range]
+    ((minFac_dvd p).trans (List.dvd_prod hp)))
+  rw [ascFactorial_eq_prod_range]
   have := Nat.div_add_mod' (p.minFac-2) k
   exact (dvd_of_eq (by omega)).trans
-    (Finset.dvd_prod_of_mem _ (Finset.mem_range.mpr (modLt (p.minFac-2) hk)))
+    (dvd_prod_of_mem _ (mem_range.mpr (m₂ (p.minFac-2) hk)))
 
 /-- Recover the bounded powers of two used as gaps in the three finite witnesses. -/
-def gaps (s : ℕ) (ds : List ℕ) : List (ℕ × ℕ) :=
+def gaps (s : ℕ) (ds : Nums) : Pairs :=
   ds.mapIdx λ i d ↦ (s + d, min (s / 4) (2 ^ (ds.length - 1 - i)))
 
 def cert2048 := gaps 2048
@@ -1041,102 +1043,102 @@ lemma primeSeeds :
 
 
 abbrev prefixWitness (n : ℕ) :=
-  ∃ m > 0, ∃ j : ℕ, (((divsN m).sort (· ≤ ·)).take j).sum = n
+  ∃ m > 0, ∃ j : ℕ, (((ds₀ m).sort (· ≤ ·)).take j).sum = n
 
-lemma prime_seed_span {s cap lo hi top reach : ℕ}
-    (seed : finitePrimeSeed s cap lo hi)
-    (hs : 2 ≤ s) (hsc : s ≤ cap) (hc' : cap < s*s)
-    (ht : top < s*s) (hlo : lo ≤ hi) (hw : lo+2*cap ≤ hi+1)
-    (hmass : reach ≤ hi + ∑ p ∈ (oc cap top).filter primeN, p)
-    (n : ℕ) (hstart : 1+lo ≤ n) (hend : n ≤ reach+1) : prefixWitness n := by
-  let P := (Finset.Icc s cap).filter primeN
+lemma prime_seed_span {s κ lo hi τ ρ : ℕ}
+    (seed : finitePrimeSeed s κ lo hi)
+    (hs : 2 ≤ s) (hsc : s ≤ κ) (hc' : κ < s*s)
+    (ht : τ < s*s) (hlo : lo ≤ hi) (hw : lo+2*κ ≤ hi+1)
+    (hmass : ρ ≤ hi + ∑ p ∈ (oc κ τ).filter PN, p)
+    (n : ℕ) (hstart : 1+lo ≤ n) (hend : n ≤ ρ+1) : prefixWitness n := by
+  let P := (Icc s κ).filter PN
   have hP : ∀ v, lo ≤ v → v ≤ hi → Attains P v := by
     intro v hv hv'
     have ⟨T,hT,ht⟩ := seed v hv hv'
-    exact ⟨T, λ q hq ↦ mFilt.mpr
-      ⟨Finset.mem_Icc.mpr ⟨(hT q hq).1,(hT q hq).2.1⟩,(hT q hq).2.2⟩,ht⟩
-  have ⟨U,hU,hu⟩ := tail_primes_cover (by omega : 0 < cap)
-    (λ q (hq : q ∈ P) => (Finset.mem_Icc.mp (mFilt.mp hq).1).2)
-    hlo hP hw top (n-1) (by omega) (by omega)
-  have hinfo : ∀ p ∈ U, primeN p ∧ s ≤ p ∧ p < s*s := by
+    exact ⟨T, λ q hq ↦ mf.mpr
+      ⟨mem_Icc.mpr ⟨(hT q hq).1,(hT q hq).2.1⟩,(hT q hq).2.2⟩,ht⟩
+  have ⟨U,hU,hu⟩ := tail_primes_cover (by omega : 0 < κ)
+    (λ q (hq : q ∈ P) => (mem_Icc.mp (mf.mp hq).1).2)
+    hlo hP hw τ (n-1) (by omega) (by omega)
+  have hinfo : ∀ p ∈ U, PN p ∧ s ≤ p ∧ p < s*s := by
     intro p hp
-    rcases Finset.mem_union.mp (hU hp) with h | h
-    · have ⟨hbound,hpr⟩ := mFilt.mp h
-      have ⟨hl,hr⟩ := Finset.mem_Icc.mp hbound
+    rcases mem_union.mp (hU hp) with h | h
+    · have ⟨hbound,hpr⟩ := mf.mp h
+      have ⟨hl,hr⟩ := mem_Icc.mp hbound
       exact ⟨hpr,hl,by omega⟩
-    · have ⟨hbound,hpr⟩ := mFilt.mp h
-      have ⟨hl,hr⟩ := Finset.mem_Ioc.mp hbound
+    · have ⟨hbound,hpr⟩ := mf.mp h
+      have ⟨hl,hr⟩ := mem_Ioc.mp hbound
       exact ⟨hpr,by omega,by omega⟩
   have ⟨j,hj⟩ := prime_subset_prefix U s hs hinfo
   exact ⟨_, Finset.prod_pos (λ p hp ↦ (hinfo p hp).1.pos), j, by omega⟩
 
-lemma mass_of_subset {old top bound : ℕ} (T : Finset ℕ)
-    (h : ∀ p ∈ T, old < p ∧ p ≤ top ∧ p.Prime) (hbound : bound ≤ ∑ p ∈ T, p) :
-    bound ≤ ∑ p ∈ (oc old top).filter primeN, p := by
-  exact hbound.trans (Finset.sum_le_sum_of_subset (λ p hp ↦
-    mFilt.mpr ⟨Finset.mem_Ioc.mpr ⟨(h p hp).1,(h p hp).2.1⟩,(h p hp).2.2⟩))
+lemma mass_of_subset {α τ β : ℕ} (T : Pool)
+    (h : ∀ p ∈ T, α < p ∧ p ≤ τ ∧ p.Prime) (hbound : β ≤ ∑ p ∈ T, p) :
+    β ≤ ∑ p ∈ (oc α τ).filter PN, p := by
+  exact hbound.trans (sum_le_sum_of_subset (λ p hp ↦
+    mf.mpr ⟨mem_Ioc.mpr ⟨(h p hp).1,(h p hp).2.1⟩,(h p hp).2.2⟩))
 
-lemma mass_of_dyad {cap top k bound : ℕ} (hk : 24 ≤ k)
-    (hlo : cap ≤ 2^k) (hhi : 2*2^k ≤ top) (hm : (2*(k+1))*bound ≤ (2^k)^2) :
-    bound ≤ ∑ p ∈ (oc cap top).filter primeN, p := by
+lemma mass_of_dyad {κ τ k β : ℕ} (hk : 24 ≤ k)
+    (hlo : κ ≤ 2^k) (hhi : 2*2^k ≤ τ) (hm : (2*(k+1))*β ≤ (2^k)^2) :
+    β ≤ ∑ p ∈ (oc κ τ).filter PN, p := by
   apply mass_of_subset (dyadPrimes (2^k))
   · intro p hp
-    have ⟨hb, hprime⟩ := mFilt.mp hp
-    have ⟨hpl,hph⟩ := Finset.mem_Ioc.mp hb
+    have ⟨hb, hprime⟩ := mf.mp hp
+    have ⟨hpl,hph⟩ := mem_Ioc.mp hb
     exact ⟨by omega,by omega,hprime⟩
-  · exact cancelL (hm.trans (dyad_prime_mass hk)) (by omega)
+  · exact cL (hm.trans (dyad_prime_mass hk)) (by omega)
 
 lemma bridge_mass_64 :
-    100 ≤ ∑ p ∈ (oc 64 255).filter primeN, p := by
-  apply mass_of_subset ({223} : Finset ℕ)
+    100 ≤ ∑ p ∈ (oc 64 255).filter PN, p := by
+  apply mass_of_subset ({223} : Pool)
   · intro p hp
-    obtain rfl := mOne.mp hp
+    obtain rfl := m₁.mp hp
     norm_num
   · decide
 
 lemma bridge_mass_256 :
-    51000 ≤ ∑ p ∈ (oc 256 4095).filter primeN, p := by
-  apply mass_of_subset ({3803,3821,3823,3833,3847,3851,3853,3863,3877,3881,3889,3907,3911,3917} : Finset ℕ)
+    51000 ≤ ∑ p ∈ (oc 256 4095).filter PN, p := by
+  apply mass_of_subset ({3803,3821,3823,3833,3847,3851,3853,3863,3877,3881,3889,3907,3911,3917} : Pool)
   · intro p hp
-    simp only [mIns,mOne] at hp
+    simp only [mι,m₁] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> norm_num
   · decide
 
 lemma bridge_mass_4096 :
-    30100000 ≤ ∑ p ∈ (oc 4096 4194303).filter primeN, p := by
-  apply mass_of_subset ({3900067,3900097,3900121,3900131,3900167,3900199,3900223,3900227} : Finset ℕ)
+    30100000 ≤ ∑ p ∈ (oc 4096 4194303).filter PN, p := by
+  apply mass_of_subset ({3900067,3900097,3900121,3900131,3900167,3900199,3900223,3900227} : Pool)
   · intro p hp
-    simp only [mIns,mOne] at hp
+    simp only [mι,m₁] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> norm_num
   · decide
 
 lemma finite_bridge (n : ℕ) (hn : n < 10^36) (h2 : n ≠ 2) (h5 : n ≠ 5) :
-    ∃ m > 0, ∃ j : ℕ, (((divsN m).sort (· ≤ ·)).take j).sum = n := by
+    ∃ m > 0, ∃ j : ℕ, (((ds₀ m).sort (· ≤ ·)).take j).sum = n := by
   have ⟨seed16, seed64, seed2048, seed1000000, seed10000000000⟩ := primeSeeds
   by_cases h : n < 88
   · exact small_prefix n h h2 h5
   by_cases h1 : n ≤ 233
-  · refine prime_seed_span seed16 ?_ ?_ ?_ (top := 255)
-      ?_ ?_ ?_ (reach := 315)
+  · refine prime_seed_span seed16 ?_ ?_ ?_ (τ := 255)
+      ?_ ?_ ?_ (ρ := 315)
       (by have := bridge_mass_64; omega) n (by omega) (by omega) <;> decide
   by_cases h2a : n ≤ 50573
-  · refine prime_seed_span seed64 ?_ ?_ ?_ (top := 4095)
-      ?_ ?_ ?_ (reach := 51744)
+  · refine prime_seed_span seed64 ?_ ?_ ?_ (τ := 4095)
+      ?_ ?_ ?_ (ρ := 51744)
       (by have := bridge_mass_256; omega) n (by omega) (by omega) <;> decide
   by_cases h3 : n ≤ 30014445
-  · refine prime_seed_span seed2048 ?_ ?_ ?_ (top := 4194303)
-      ?_ ?_ ?_ (reach := 30161819)
+  · refine prime_seed_span seed2048 ?_ ?_ ?_ (τ := 4194303)
+      ?_ ?_ ?_ (ρ := 30161819)
       (by have := bridge_mass_4096; omega) n (by omega) (by omega) <;> decide
   by_cases h4 : n ≤ 440000062795
-  · have hm := mass_of_dyad (cap := 2000000) (top := 999999999999) (k := 38)
-      (bound := 440000062795) (by decide) (by decide) (by decide) (by decide)
+  · have hm := mass_of_dyad (κ := 2000000) (τ := 999999999999) (k := 38)
+      (β := 440000062795) (by decide) (by decide) (by decide) (by decide)
     refine prime_seed_span seed1000000 ?_ ?_ ?_
-      (top := 999999999999) ?_ ?_ ?_ (reach := 440000062795)
+      (τ := 999999999999) ?_ ?_ ?_ (ρ := 440000062795)
       (by omega) n (by omega) (by omega) <;> decide
-  have hm := mass_of_dyad (cap := 15001000000) (top := 99999999999999999999) (k := 65)
-    (bound := 10^36) (by decide) (by decide) (by decide) (by decide)
+  have hm := mass_of_dyad (κ := 15001000000) (τ := 99999999999999999999) (k := 65)
+    (β := 10^36) (by decide) (by decide) (by decide) (by decide)
   refine prime_seed_span seed10000000000 ?_ ?_ ?_
-    (top := 99999999999999999999) ?_ ?_ ?_ (reach := 10^36)
+    (τ := 99999999999999999999) ?_ ?_ ?_ (ρ := 10^36)
     (by omega) n (by omega) (by omega) <;> decide
 
 lemma exceptional_sums (m : ℕ) (hm : 0 < m) (j : ℕ) :
@@ -1145,17 +1147,17 @@ lemma exceptional_sums (m : ℕ) (hm : 0 < m) (j : ℕ) :
   let L := m.divisors.sort (· ≤ ·)
   change (L.take j).sum ≠ 2 ∧ (L.take j).sum ≠ 5
   have hpos (x) (hx : x ∈ L) : 0 < x :=
-    Nat.pos_of_mem_divisors ((memSort _).mp hx)
-  have h1 : 1 ∈ L := (memSort _).mpr (Nat.mem_divisors.mpr ⟨one_dvd _,hm.ne'⟩)
+    pos_of_mem_divisors ((ms _).mp hx)
+  have h1 : 1 ∈ L := (ms _).mpr (mem_divisors.mpr ⟨one_dvd _,hm.ne'⟩)
   have h4 (h : 4 ∈ L) : 2 ∈ L := by
-    have hm4 := (Nat.mem_divisors.mp ((memSort _).mp h)).1
-    exact (memSort _).mpr (Nat.mem_divisors.mpr ⟨dvd_trans (by decide : 2 ∣ 4) hm4,hm.ne'⟩)
-  have ho : L.Pairwise (· < ·) := (Finset.sortedLT_sort _).pairwise
+    have hm4 := (mem_divisors.mp ((ms _).mp h)).1
+    exact (ms _).mpr (mem_divisors.mpr ⟨dvd_trans (by decide : 2 ∣ 4) hm4,hm.ne'⟩)
+  have ho : L.Pairwise (· < ·) := (sortedLT_sort _).pairwise
   generalize he : L = xs at *
   cases xs with
   | nil => simp at h1
   | cons x xs =>
-    have hxpos := hpos x (headMem)
+    have hxpos := hpos x (hm₀)
     have ⟨hxs,ho⟩ := List.pairwise_cons.mp ho
     have hx : x=1 := by
       rcases List.mem_cons.mp h1 with e | h
@@ -1168,7 +1170,7 @@ lemma exceptional_sums (m : ℕ) (hm : 0 < m) (j : ℕ) :
       cases xs with
       | nil => simp
       | cons y ys =>
-        have hy := hxs y headMem
+        have hy := hxs y hm₀
         have hys : ∀ w ∈ ys, y < w := (List.pairwise_cons.mp (by assumption : (y::ys).Pairwise (· < ·))).1
         have hy4 : y ≠ 4 := by
           rintro rfl
@@ -1182,19 +1184,21 @@ lemma exceptional_sums (m : ℕ) (hm : 0 < m) (j : ℕ) :
           cases ys with
           | nil => simp; omega
           | cons z zs =>
-            have hz := hys z headMem
+            have hz := hys z hm₀
             cases j with
             | zero => simp; omega
             | succ j => simp; omega
+
+
 end A167485Research
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a167485.main := by
-  intro n
+open A167485Research in
+theorem OMA.solution : type_of% @OMA.S_oeis_a167485.main := λ n ↦ by
   constructor
   · rintro ⟨m,hm,k,hk⟩
-    exact hk ▸ A167485Research.exceptional_sums m hm k
+    exact hk ▸ exceptional_sums m hm k
   · rintro ⟨h2,h5⟩
     by_cases h : n < 10^36
-    · exact A167485Research.finite_bridge n h h2 h5
-    · exact A167485Research.from_scale_start n
-        (le_trans A167485Research.scaleStart_at_base.le (Nat.le_of_not_gt h))
+    · exact finite_bridge n h h2 h5
+    · exact from_scale_start n
+        (le_trans scaleStart_at_base.le (Nat.le_of_not_gt h))
