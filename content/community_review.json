@@ -56091,6 +56091,230 @@
     "mradon1337"
    ],
    "issue": 270259
+  },
+  "mo-334719": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/334719",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334719.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334719.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270262"
+   ],
+   "reason": "Community review (issue 270262): The question asks how to generalize the Eisenstein-series description of planar lattices to R^n, i.e. a direct formula assigning each lattice a unique point. The Lean statement proves only the textbook fact that two bases give the same lattice iff they differ by an integer unimodular matrix, which a commenter already gives as background. No invariants or Eisenstein series appear. Source: https://mathoverflow.net/questions/334719 - Question: \"What is a direct formula to represent the space of lattices in R^n, so that every lattice corresponds to a unique point? ... How do you generalize the Eisenstein series to lattices in R^3, or R^n in general?\" - YCor's comment: \"In general it can always be described as GL_n(R)/GL_n(Z).\" - `statements/mo-334719.lean`: `main : lattice A.val = lattice B.val ↔ ∃ U : (Mat n ℤ)ˣ, B.val = A.val * (Int.castRingHom ℝ).mapMatrix U.val`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334719.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334719.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270262
+  },
+  "mo-334720": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/334720",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334720.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334720.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270267"
+   ],
+   "reason": "Community review (issue 270267): The MathOverflow post at https://mathoverflow.net/questions/334720 quotes a coursework problem to compute pi_1^et(A^1_C \\ {0}) with the hint 'Find all finite algebraic extensions of C((t))', explicitly remarks that computing the absolute Galois group of C((t)) is easy, and asks whether one can show directly that A^1_C \\ {0} and Spec C((t)) have the same etale fundamental group (and whether this generalizes to higher dimensions). Instead of addressing the comparison, statements/mo-334720.lean formalizes only the classical background classification of finite field extensions of C((t)) as AdjoinRoot (X^n - t), completely omitting A^1_C \\ {0}, etale covers, and etale fundamental groups. Source quote: \"It's easy to compute the absolute Galois group of C((t))... Question: is it possible to show directly that A^1_C \\ {0} and Spec C((t)) have the same etale fundamental group? ... Does it generalize to higher dimensions?\" Lean snippet (statements/mo-334720.lean): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334720.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334720.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270267
+  },
+  "mo-334985": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/334985",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334985.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334985.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270270"
+   ],
+   "reason": "Community review (issue 270270): The MathOverflow post at https://mathoverflow.net/questions/334985 is purely a terminology and literature request asking for the standard name and textbook/article references for the algebraic gadget parametrizing isomorphism classes of commutative ring extensions (with a comment directing the author to EGA IV.1, section 18). Because no conjecture or theorem is posed in the source, statements/mo-334985.lean invents a multi-part theorem over bespoke ring structures (importing only Mathlib.Logic.Basic, adding injectivity of phi and surjectivity of psi) proving the classical textbook Harrison 2-cocycle classification for square-zero kernels and Everett/Mac Lane outer-multiplier classification for faithful kernels. Source quote: \"Is there a standard name for the algebraic gadget parametrizing the isomorphism classes of extensions? Is there a textbook or an article where I can read about it?\" Lean snippet (statements/mo-334985.lean): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334985.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334985.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270270
+  },
+  "mo-335204": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/335204",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-335204.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-335204.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270276"
+   ],
+   "reason": "Community review (issue 270276): The MathOverflow post at https://mathoverflow.net/questions/335204 observes empirical power-law approximations m_N ~= 1 - e^{0.71}(N+1)^{-1.81} and d_N ~= e^{1.4}(N+1)^{-0.88} for the maximum and argmax of a ratio chi_N(x) of Gaussian PDF/CDF sums, already derives the stationary-point equation for even N, and asks whether these asymptotic relations can be analytically explained. The formalization in statements/mo-335204.lean omits all large-N asymptotics, approximations, and bounds on m_N or d_N (explicitly acknowledging in its header that 'Published high-rate consequences are discussed separately in the companion'), proving only finite-m identities for pairSum, the quotient-rule stationary equation, and completing-the-square equivalences with an auxiliary distortion function (over m = N - 1 symmetric offsets rather than the N-element index set K_N). Source quote: \"In fact- the numerical solution is accurate enough for me to suspect that there is some analytical solution/approximation that can better explain those relations... I tried using approximations for the CDF and prove the d_N law by induction, to no avail. Can this relation be better explained?\" Lean snippet (statements/mo…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270276
+  },
+  "mo-335730": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/335730",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-335730.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-335730.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270279"
+   ],
+   "reason": "Community review (issue 270279): The MathOverflow post at https://mathoverflow.net/questions/335730 asks whether there has been progress on Idun Reiten's open problem of whether D Hom_A(-, T) : add(T)_coresol - add(D(T))_resol is an equivalence of categories for a tilting module T beyond the already-known case of finite global dimension (such as finite finitistic dimension or representation-finite algebras). The formalization in statements/mo-335730.lean defines neither tilting modules, category equivalence, finitistic dimension, nor representation-finiteness; it proves only that Module.Dual k preserves exactness when homPrecomp is already assumed surjective, sends a 1-step coresolution to a 1-step k-linear coresolution InDCoresol1 (ignoring the End_A(T)-module structure and not forming a resolution), and checks exactness for one module over the global-dimension-1 A_2 algebra T2 k. Source quote: \"It is noted that it is an equivalence in case A has finite global dimension. Question : Is there progress on this open problem since the article was released? In particular, is it known whether this is an equivalence in some other cases like when A has finite finitistic dimension or is representation-finite?\" Lean snippet…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270279
+  },
+  "mo-335946": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/335946",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-335946.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-335946.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270289"
+   ],
+   "reason": "Community review (issue 270289): The question asks for an explicit description of open subfunctors of the Hilbert functor that correspond to the standard charts of the Grassmannian. The asker already notes that such a cover must exist abstractly. The Lean statement proves only that abstract existence, for arbitrary presheaves and an arbitrary isomorphism, by pulling the cover back along the isomorphism. Neither the Grassmannian nor the Hilbert functor appears. Source: https://mathoverflow.net/questions/335946 - Question: \"Since Grass_{k+1,n+1} = h_P, there has to be such a cover, but I am not really able to find one ... Of course we could now define h_P^I as the image of this morphism, but then it is not clear how this functor is defined for an arbitrary scheme.\" - `statements/mo-335946.lean`: `main : ∀ (n k : ℕ) (G H : PSh.{u}) (e : G ≅ H) (A : ... → Chart G), OpenCover A → ∃ B, OpenCover B ∧ (∀ i S z, (B i).mem S z ↔ (A i).mem S (e.inv.app (op S) z)) ∧ ...`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-335946.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-335946.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270289
+  },
+  "mo-336630": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/336630",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-336630.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-336630.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270297"
+   ],
+   "reason": "Community review (issue 270297): The question asks whether h^1(X, O_X) equals the dimension of the Albanese for projective integral X, and whether h^1 is nonzero exactly when X maps non-constantly to an abelian variety. The Lean statement has no schemes, cohomology or abelian varieties. It uses a toy list encoding, and its 'no map to an abelian variety' part assumes the key fact as a hypothesis. The cuspidal-curve counterexample is already given in the comments. Source: https://mathoverflow.net/questions/336630 - naf: \"The answer to the first question depends on what you mean by Albanese. The second question has a negative answer: consider a nodal or cuspidal rational curve.\" - `statements/mo-336630.lean`: only `import Mathlib.Algebra.Ring.Defs`; `abbrev RawLaurent (k : Type) := List (Int × k)`; Part 3 concludes `Φ p = Φ q` on the cubic from the hypothesis `∀ t₁ t₂ : Option k, Φ (nuCusp t₁) = Φ (nuCusp t₂)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-336630.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-336630.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270297
+  },
+  "mo-337751": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/337751",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-337751.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-337751.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270304"
+   ],
+   "reason": "Community review (issue 270304): The question asks how to characterize the element e_{1,n}(1) of SL_n(Z) inside general Chevalley groups over Z. The Lean statement proves facts only about SL_n(Z) and the type A root system, which is the case the asker wants to generalize from. The general answer (a generator of the highest-root subgroup) is already in a comment. Source: https://mathoverflow.net/questions/337751 - Question: \"I'm trying to generalize a theorem on SL_n(Z) to the Chevalley groups over Z ... I was wondering if there is a way to characterize e_{1,n}(1) in the general Chevalley groups over Z?\" - LSpice: \"It is one of two generators of the highest-root subgroup.\" - `statements/mo-337751.lean`: every conjunct of `main` is stated for `SpecialLinearGroup (Fin n) ℤ`, `cornerSL`, `InCenterU`, `InBruhatBigCell`, and `IsHighestPosRoot` on `Fin n × Fin n`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-337751.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-337751.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270304
+  },
+  "mo-339279": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/339279",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339279.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-339279.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270330"
+   ],
+   "reason": "Community review (issue 270330): The question asks, for the orthogonal Grassmannian in general type B_n, how to know that the square roots of the 2^n maximal minors in a chart extend to homogeneous coordinates on all of G/P, and how to compute them. The Lean statement has no G/P or projective embedding. Apart from an elementary isotropy check of the chart, it proves only explicit Pfaffian-square identities for n = 3 and n = 4. Source: https://mathoverflow.net/questions/339279 - Question: \"But how do I know that there are regular functions on G/P which restrict to the positive square roots of the appropriate maximal minors in this chart? And is there a simple way to compute these functions on all of G/P?\" - Asker's clarification: \"I want to compute the 2^n homogeneous coordinates of the image under this embedding of a point in the matrix realization of G/P.\" - `statements/mo-339279.lean`: only `import Mathlib.Logic.Basic`; Part 2 is fixed to `matC3`/`augPfaff3` and Part 3 to `det4 (matC4 ...) = pfaff4 ... * pfaff4 ...`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339279.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-339279.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270330
+  },
+  "mo-338522": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/338522",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338522.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-338522.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270333"
+   ],
+   "reason": "Community review (issue 270333): The MathOverflow question at https://mathoverflow.net/questions/338522 asks for a description of both the algebras of the monad T_A = Hom_k(A, A tensor -) and the coalgebras of the comonad C_A = A tensor Hom_k(A, -) for general modules A over a commutative ring k, noting the finitely generated projective case in paragraph 2 as known background and highlighting univariate polynomial rings k[x] as the simplest unresolved case. The formalization in statements/mo-338522.lean restricts A with [Module.Finite R A] [Module.Projective R A] and proves only that background special case for T_A-algebras (omitting general non-projective modules, the k[x] case, and all C_A-coalgebras). Source quote: \"If I am not mistaken, when A is a finitely generated projective k-module, Hom_k(A, A tensor_k -) is isomorphic to Hom_k(A, A) tensor_k -, so that the category of T_A-algebras is equivalent to the category of Hom_k(A, A)-modules... Simplest example where I got stuck: when k is the algebra of univariate polynomials over some field. Thus A is given by a linear operator f : V - V. What are the T-algebras and C-coalgebras in this case?\" Lean snippet (statements/mo-338522.lean): [code] Statement: https://…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270333
+  },
+  "mo-338619": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/338619",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338619.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-338619.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270335"
+   ],
+   "reason": "Community review (issue 270335): The question asks which weight functions w_i maximize a specific double integral over measure spaces under constraints (3) and (5). The Lean statement contains no measures or integrals. It proves generic facts about a finite linear program (an LP rewriting, weak duality, a special symmetric case, a perturbation bound) and never determines an optimal choice of weights. Source: https://mathoverflow.net/questions/338619 - Question: \"I want to determine which choice of (w_i)_{i in I} is maximizing the quantity ∫ mu(dx) ∫ lambda(dy) k(x,y) |f(x)-f(y)|^2 subject to the constraints (3) and (5). How can we do that?\" - `statements/mo-338619.lean`: `energy` is a `Finset` sum `∑ e, c e * overlap ...`; `main` gives a min identity, `feasibleLift`/`linearObjective` rewriting, `energy ≤ budgetBound`, a `pairOverlap` uniform-weight inequality, and a perturbation bound. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338619.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-338619.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270335
+  },
+  "mo-339767": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/339767",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339767.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-339767.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270339"
+   ],
+   "reason": "Community review (issue 270339): The MathOverflow post at https://mathoverflow.net/questions/339767 asks which Euclidean tetrahedra are scissors congruent to cubes (along with the maximum dimension of an algebraic family of such tetrahedra and partial classifications by angle rank r(T)), while already citing r(T) = 1 and 1-dimensional families with r(T) = 2, 3 as known background. The formalization in statements/mo-339767.lean omits Sydler's theorem, any classification, and any algebraic-family dimension result (and weakens the post's 1 = r(T) = 6 to the trivial generator count = 7), proving only the elementary implication angleRank T = 1 - dehnInvariant T = 0, Hill's 1895 1-parameter family hillTet c, and Dehn's 1900 non-vanishing dehnInvariant regularTet != 0. Source quote: \"Question: Which Euclidean tetrahedra are scissor congruent to cubes? ... What is the biggest possible dimension of an algebraic family of tetrahedra scissor congruent to cubes? ... Can a partial answer be obtained for certain values of r(T)?\" Lean snippet (statements/mo-339767.lean): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339767.lean Proof: https://github.com/lefttosolve2/open-math-agents/b…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270339
+  },
+  "mo-339799": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/339799",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339799.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-339799.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270342"
+   ],
+   "reason": "Community review (issue 270342): The MathOverflow post at https://mathoverflow.net/questions/339799 defines an infinity-category Wald(C, cof, W) presented by a Waldhausen category (depending on both cof and W) and asks whether Wald(C, cof, W) has been studied, whether Waldhausen K-theory depends only on Wald(C, cof, W), and whether the definition of Wald(C, cof, W) should be adjusted; in the comments, the author explicitly clarifies that Question 2 is NOT asking whether K-theory is independent of cof. The formalization in statements/mo-339799.lean omits infinity-categories, Wald(C, cof, W), and Waldhausen K-theory altogether, proving only that two different cofibration classes W_split and W_mono on the 1-category (PairSet_*, IsIso) separate a K_0-style additivity predicate noExtraA. Source & comment quote (Tim Campion on https://mathoverflow.net/questions/339799 ): \"Question 2: Is it known in general whether Waldhausen K-theory is in fact an invariant of the infinity-category Wald(C, cof, W) presented by a Waldhausen category (C, cof, W)?\" / \"in (2) I'm not asking whether K-theory is independent of cof -- I'm asking whether it depends only on the infinity-category Wald(C, cof, W), which depends on cof as I've defi…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270342
+  },
+  "mo-341595": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/341595",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-341595.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-341595.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270366"
+   ],
+   "reason": "Community review (issue 270366): The question asks whether the simplicial mapping space Hom(Spec K, X) into a dg scheme X is discrete and equal to X^0(K). The formal statement never builds dg schemes or a model structure: it assumes, as a field of an arbitrary structure, that Map(incl T, X) is levelwise bijective to the constant simplicial set Hom(T, t_0 X), and Part 1A only derives discreteness from that assumption. The key claim is therefore baked into the definition, and the other parts are generic algebra lemmas and trivial Bool witnesses. Source: https://mathoverflow.net/questions/341595 Quote: \"Is the homotopy type of Hom_Δ(Spec(K), X) discrete and equivalent to X^0(K), or are there examples with nontrivial topology?\" Lean: `adj_equiv : ∀ (T : SchObj) (X : DSchObj), SimpLevelBijection (Map (incl T) X) (constSimpSet (SchHom T (t0 X)))` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-341595.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-341595.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "bigdegenenergy",
+    "eltociear"
+   ],
+   "issue": 270366
   }
  },
  "known": {
@@ -117864,6 +118088,123 @@
     "mradon1337"
    ],
    "issue": 270220
+  },
+  "Green39.green_39": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://people.maths.ox.ac.uk/greenbj/papers/open-problems.pdf#page=20",
+    "https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/GreensOpenProblems/39.lean#L88",
+    "https://conjectures.io/results/4c981fff-af7e-4fc8-bb2e-9fe13fd7f632",
+    "https://lefttosolve.com/p/Green39.green_39",
+    "https://github.com/lefttosolve2/open-math-agents/issues?q=is%3Aissue+%22Green39.green_39%22",
+    "https://github.com/lefttosolve2/open-math-agents/pulls?q=is%3Apr+%22Green39.green_39%22",
+    "https://github.com/lefttosolve2/open-math-agents/issues/252324"
+   ],
+   "reason": "Community review (issue 252324): Green’s Problem 39 asks whether a random subset of $\\mathbb Z/p\\mathbb Z$ of size $\\sqrt p$ can cover the group with $100\\sqrt p$ translates with probability tending to one. The pinned Lean target takes the limit along primes. It samples uniformly among subsets of size `k := Nat.sqrt p` and counts those that admit a set $T$ of at most `100 * k` shifts with $A+T=\\mathbb Z/p\\mathbb Z$. The shifts may depend on the sampled set. For every prime $p$, $1\\le k\\le p$, so the sampling family is nonempty and the definition’s invalid-input defaults do not apply. Green leaves integer rounding implicit. This report uses the pinned convention. [Green’s Problem 39, p. 20](https://people.maths.ox.ac.uk/greenbj/papers/open-problems.pdf#page=20) · [Pinned Lean statement at `9097e2f90e66d2f6244209cb1c07f7120d17ec53`](https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/GreensOpenProblems/39.lean#L88) Jordan’s result, certified by Conjectures.io on September 23, 2026, gives a limit of **zero** for this exact sample size and budget. Please record the original fixed-budget entry as disproved by this prior result. Left to Solve still listed…",
+   "reporter": "antunishdPursuit",
+   "confirmed_by": [
+    "drdedge",
+    "jagraj28",
+    "jswiergo"
+   ],
+   "issue": 252324
+  },
+  "mo-336313": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/336313",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-336313.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-336313.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270291"
+   ],
+   "reason": "Community review (issue 270291): The question asks for examples of finite-dimensional irreducible complex representations of SL_2(Q_p). Daniel Litt's comments already give the construction, the standard representation composed with an embedding of Q_p into C, together with the reason it stays irreducible. The Lean statement asserts exactly this 2-dimensional example. Source: https://mathoverflow.net/questions/336313 - Daniel Litt: \"Well, there are some obvious p-adic reps of SL_2(Q_p) (namely Sym^n of the standard rep); now choose an embedding of Q_p into C...\" - Daniel Litt: \"yes — the reps are irreducible over Q_p-bar. Now the Lemma you need is that irreducibility is preserved under extensions of algebraically closed fields.\" - `statements/mo-336313.lean`: `main : ∀ p [Fact p.Prime], ∃ ρ : Representation ℂ (Matrix.SpecialLinearGroup (Fin 2) (Padic p)) (Fin 2 → ℂ), ρ.IsIrreducible`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-336313.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-336313.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270291
+  },
+  "mo-338023": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/338023",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338023.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-338023.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270311"
+   ],
+   "reason": "Community review (issue 270311): The MathOverflow question at https://mathoverflow.net/questions/338023 asks whether a complex structure on the Lie algebra g making the Lie bracket C-bilinear still induces a complex Lie group structure on G when G is not connected. In the comments on the post, YCor already settled the question negatively using the exact semidirect product R^2 semidirect Z/2Z (with Z/2Z acting by reflection / complex conjugation) formalized in proofs/mo-338023.lean, and the author accepted this counterexample in the follow-up comment. Comment quote (YCor on https://mathoverflow.net/questions/338023 ): \"No, take R^2 semidirect Z/2Z acting as a reflection. You need at least to assume that the whole adjoint representation of G preserves the complex structure on g.\" (OP reply: \"@YCor, thanks again, this is a very simple but elegant counterexample.\") Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338023.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-338023.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270311
+  },
+  "mo-338156": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/338156",
+    "https://doi.org/10.1007/s00440-011-0360-9",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338156.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-338156.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270314"
+   ],
+   "reason": "Community review (issue 270314): The MathOverflow question at https://mathoverflow.net/questions/338156 asks for the distribution of the upper-triangular positive-diagonal factor R in the QR decomposition M = Q R of an n x n matrix M with i.i.d. Gaussian entries. This is the classical Bartlett decomposition (Bartlett 1933), published in Muirhead, Aspects of Multivariate Statistical Theory (1982), Section 3.2.4, Theorem 3.2.14, and stated explicitly for the QR factorization of a Gaussian matrix in J. A. Tropp, 'A comparison principle for functions of a uniformly random subspace', Probab. Theory Related Fields 153 (2012), Proposition 4 at https://doi.org/10.1007/s00440-011-0360-9 (explicitly cited in the docstring of statements/mo-338156.lean itself). Docstring quote (statements/mo-338156.lean): \"This is KNOWN. Tropp, 'A comparison principle for functions of a uniformly random subspace', Probab. Theory Related Fields 153 (2012), doi:10.1007/s00440-011-0360-9, Proposition 4 (The Bartlett Decomposition)... Tropp refers to Muirhead, Aspects of Multivariate Statistical Theory (1982), Section 3.2.4, Theorem 3.2.14 (Bartlett 1933).\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338156…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270314
+  },
+  "mo-339085": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/339085",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339085.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-339085.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270328"
+   ],
+   "reason": "Community review (issue 270328): The question asks for the largest modulus T such that 2*sqrt(rt) + M = 0 mod T, for coprime r, t, M of given sizes. Comments already settle this: the condition is equivalent to T dividing M^2 - 4rt (with a small adjustment when T is even), so that number is the maximum and the size bounds are irrelevant. The Lean statement formalizes exactly this elementary answer. Source: https://mathoverflow.net/questions/339085 - Wojowu: \"If T is odd, your condition is equivalent to ... T | M^2-4rt. If T is even, dividing by 2 this seems to be equivalent to T/2 | M^2/4-rt.\" - Wojowu: \"The fact that T divides M^2-4rt prohibits any higher than that. And the size condition, again, has nothing to do with it.\" - `statements/mo-339085.lean`: `IsGreatest {T | 0 T ∧ ∃ x, T ∣ (x ^ 2 - r * t) ∧ T ∣ (2 * x + M)} (if 2 ∣ M then (if 2 ∣ a then a else 2 * a) else |M ^ 2 - 4 * r * t|)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339085.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-339085.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270328
+  },
+  "mo-34023": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/34023",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-34023.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-34023.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270363"
+   ],
+   "reason": "Community review (issue 270363): The question asks whether the Serre spectral sequence still holds if every homology group is replaced by reduced homology. The comments on the page already settle this negatively by the same argument the Lean file formalizes: the reduced Kunneth formula fails over a field. The formal statement proves exactly that, with S^1 x point and S^1 x S^1 trivial-fibration counterexamples over Q. Source: https://mathoverflow.net/questions/34023 Comments: \"Hint for the Serre spectral sequence: is the Kuenneth formula valid in reduced homology? (Work over a field and count dimensions.)\" and \"As Tim Perutz indicates, this version is not valid.\" Lean: `naiveRedSerreDim circleComplex circleComplex 1 = 0 ∧ redBetti T₂ 1 = 2` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-34023.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-34023.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270363
+  },
+  "mo-341709": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/341709",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-341709.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-341709.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270370"
+   ],
+   "reason": "Community review (issue 270370): The question asks for the explicit automorphism alpha_g of the extended Koopman action on L-infinity for a group acting on a Cantor set by odometers. A comment on the page already gives that formula, alpha_g f(x) = f(g^{-1} x), and explains the non-singularity condition and what extended means. The formal statement proves exactly this formula plus the immediate cylinder shift, using Mathlib's composition with a measure-preserving map. Source: https://mathoverflow.net/questions/341709 Comment: \"I think the explicit automorphism is α_g f(x)=f(g^{-1}x). For this to make sense, μ should be non-singular with respect to the G-action\" Lean: `(∀ g f, (α g f : X → ℂ) =ᵐ[μ] fun x = f (g⁻¹ • x))` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-341709.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-341709.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270370
   }
  },
  "checked": {
