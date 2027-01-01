@@ -11,7 +11,16 @@ import OMAReductions.R_rna_design_stacking_np_hard_R1
 -- Includes PaperLib from Google DeepMind formal-papers commit e40841e338.
 -- Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
 
-section PLM32
+open List
+open Function (update comp_def comp_apply)
+open Polynomial (eval_add eval_mul eval_pow eval_comp eval_monomial eval_C eval_X eval_one eval_zero)
+open Fintype (ofFinite ofEquiv)
+open Turing.TM2 (step stepAux)
+open Sum (inl inr)
+private abbrev LB : List Bool → List Bool := id
+private abbrev PTime {α β αΓ βΓ : Type} := @Turing.TM2ComputableInPolyTime α β αΓ βΓ
+private lemma cs {α : Type*} {a b : α} (h : a = b) : some a = some b := congrArg some h
+
 
 section
 
@@ -20,9 +29,9 @@ namespace Polynomial
 theorem zq6k (p : Polynomial ℕ) : Monotone (fun n : ℕ ↦ p.eval n) := by
   induction p using Polynomial.induction_on' with
   | add r s hr hs =>
-    intro a b hab; simp only [Polynomial.eval_add]; exact Nat.add_le_add (hr hab) (hs hab)
+    intro a b hab; simp only [eval_add]; exact Nat.add_le_add (hr hab) (hs hab)
   | monomial k c =>
-    intro a b hab; simp only [Polynomial.eval_monomial]
+    intro a b hab; simp only [eval_monomial]
     exact Nat.mul_le_mul_left c (Nat.pow_le_pow_left hab k)
 
 end Polynomial
@@ -65,7 +74,7 @@ noncomputable def zq2c {K : Type} [DecidableEq K] [Fintype K]
     (L : List (Γ k₀)) (L' : List (Γ k₁)) (t : ℕ) (c₀ c₁ : TM2.Cfg Γ Λ σ)
     (hc₀ : c₀.l = some main ∧ c₀.var = v₀ ∧ c₀.stk k₀ = L ∧ ∀ k, k ≠ k₀ → c₀.stk k = [])
     (hc₁ : c₁.l = none ∧ c₁.var = v₀ ∧ c₁.stk k₁ = L' ∧ ∀ k, k ≠ k₁ → c₁.stk k = [])
-    (h : ∃ s ≤ t, (flip bind (TM2.step m))^[s] (some c₀) = some c₁) :
+    (h : ∃ s ≤ t, (flip bind (step m))^[s] (some c₀) = some c₁) :
     TM2OutputsInTime
       { K := K, k₀ := k₀, k₁ := k₁, Γ := Γ, Λ := Λ, main := main,
         σ := σ, initialState := v₀, m := m } L (some L') t := by
@@ -79,7 +88,7 @@ noncomputable def zq2c {K : Type} [DecidableEq K] [Fintype K]
     change dite (k = k₁) _ _ = c₁.stk k
     split_ifs with hk <;> [ (cases hk; exact hc₁.2.2.1.symm); exact (hc₁.2.2.2 k hk).symm ]
   refine ⟨⟨Classical.choose h, ?_⟩, (Classical.choose_spec h).1⟩
-  change (flip bind (TM2.step m))^[Classical.choose h] (some (initList tm L)) =
+  change (flip bind (step m))^[Classical.choose h] (some (initList tm L)) =
     some (haltList tm L')
   rw [hinit, hhalt]; exact (Classical.choose_spec h).2
 
@@ -116,27 +125,27 @@ lemma zqfd {K : Type*} {Γ : K → Type*} {Λ σ : Type*} (c : σ → Bool)
 
 theorem zqdh {K : Type*} [DecidableEq K] {Γ : K → Type*} {Λ σ : Type*}
     (s : Stmt Γ Λ σ) (v : σ) (S : ∀ k, List (Γ k)) (k : K) :
-    ((TM2.stepAux s v S).stk k).length ≤ (S k).length + s.zq30 := by
+    ((stepAux s v S).stk k).length ≤ (S k).length + s.zq30 := by
   induction s generalizing v S with
   | push k' f q ih =>
-    simp only [TM2.stepAux, zqge]
-    have h := ih v (Function.update S k' (f v :: S k'))
+    simp only [stepAux, zqge]
+    have h := ih v (update S k' (f v :: S k'))
     by_cases hk : k = k'
-    · subst hk; simp only [Function.update_self, List.length_cons] at h; omega
+    · subst hk; simp only [Function.update_self, length_cons] at h; omega
     · simp only [Function.update_of_ne hk] at h; omega
-  | peek k' f q ih => simpa only [TM2.stepAux, zqgq] using ih (f v (S k').head?) S
+  | peek k' f q ih => simpa only [stepAux, zqgq] using ih (f v (S k').head?) S
   | pop k' f q ih =>
-    simp only [TM2.stepAux, zqgu]
-    have h := ih (f v (S k').head?) (Function.update S k' (S k').tail)
+    simp only [stepAux, zqgu]
+    have h := ih (f v (S k').head?) (update S k' (S k').tail)
     by_cases hk : k = k'
-    · subst hk; simp only [Function.update_self, List.length_tail] at h; omega
+    · subst hk; simp only [Function.update_self, length_tail] at h; omega
     · simpa only [Function.update_of_ne hk] using h
-  | load a q ih => simpa only [TM2.stepAux, zqgf] using ih (a v) S
+  | load a q ih => simpa only [stepAux, zqgf] using ih (a v) S
   | branch c q₁ q₂ ih₁ ih₂ =>
-    simp only [TM2.stepAux, zqfd]; cases c v
+    simp only [stepAux, zqfd]; cases c v
     · exact (ih₂ v S).trans (Nat.add_le_add_left (le_max_right _ _) _)
     · exact (ih₁ v S).trans (Nat.add_le_add_left (le_max_left _ _) _)
-  | goto _ | halt => simp [TM2.stepAux]
+  | goto _ | halt => simp [stepAux]
 
 end TM2.Stmt
 
@@ -153,7 +162,7 @@ theorem zqef (tm : FinTM2) {c c' : tm.Cfg} (h : tm.step c = some c') (k : tm.K) 
     ((c' : TM2.Cfg tm.Γ tm.Λ tm.σ).stk k).length ≤
       ((c : TM2.Cfg tm.Γ tm.Λ tm.σ).stk k).length + tm.zq7j := by
   rcases c with ⟨_ | l, v, S⟩
-  · simp [FinTM2.step, TM2.step] at h
+  · simp [FinTM2.step, step] at h
   · rw [← Option.some.inj h]
     exact (TM2.Stmt.zqdh (tm.m l) v S k).trans
       (Nat.add_le_add_left (tm.zqc9 l) _)
@@ -197,21 +206,21 @@ def TM2OutputsInTime.mono {tm : FinTM2} {L : List (tm.Γ tm.k₀)}
 
 noncomputable def TM2ComputableInPolyTime.zq5f {α β αΓ βΓ : Type}
     {ea : α → List αΓ} {eb : β → List βΓ} {f : α → β}
-    (h : TM2ComputableInPolyTime ea eb f) : Polynomial ℕ :=
+    (h : PTime ea eb f) : Polynomial ℕ :=
   Polynomial.X + Polynomial.C h.tm.zq7j * h.time
 
 @[simp] 
 lemma TM2ComputableInPolyTime.zqdt {α β αΓ βΓ : Type}
     {ea : α → List αΓ} {eb : β → List βΓ} {f : α → β}
-    (h : TM2ComputableInPolyTime ea eb f) (n : ℕ) :
+    (h : PTime ea eb f) (n : ℕ) :
     h.zq5f.eval n = n + h.tm.zq7j * h.time.eval n := by simp [zq5f]
 
 theorem TM2ComputableInPolyTime.zq8i {α β αΓ βΓ : Type}
     {ea : α → List αΓ} {eb : β → List βΓ} {f : α → β}
-    (h : TM2ComputableInPolyTime ea eb f) (a : α) :
+    (h : PTime ea eb f) (a : α) :
     (eb (f a)).length ≤ h.zq5f.eval (ea a).length := by
   have hout := (h.outputsFun a).length_le
-  simp only [List.length_map] at hout
+  simp only [length_map] at hout
   rw [zqdt, mul_comm]; exact hout
 
 end Turing
@@ -222,15 +231,15 @@ open Turing
 
 def zq6 {α β αΓ βΓ : Type} (ea : α → List αΓ) (eb : β → List βΓ) (p : α × β) :
     List (αΓ ⊕ βΓ) :=
-  (ea p.1).map Sum.inl ++ (eb p.2).map Sum.inr
+  (ea p.1).map inl ++ (eb p.2).map inr
 
 lemma zqc2 {α β αΓ βΓ : Type} (ea : α → List αΓ) (eb : β → List βΓ) (p : α × β) :
-    zq6 ea eb p = (ea p.1).map Sum.inl ++ (eb p.2).map Sum.inr := by rfl
+    zq6 ea eb p = (ea p.1).map inl ++ (eb p.2).map inr := by rfl
 
 @[simp] 
 lemma zq1v {α β αΓ βΓ : Type} (ea : α → List αΓ) (eb : β → List βΓ)
     (a : α) (b : β) :
-    zq6 ea eb (a, b) = (ea a).map Sum.inl ++ (eb b).map Sum.inr := by rfl
+    zq6 ea eb (a, b) = (ea a).map inl ++ (eb b).map inr := by rfl
 
 @[simp] 
 lemma zq69 {α β αΓ βΓ : Type} (ea : α → List αΓ) (eb : β → List βΓ)
@@ -244,12 +253,12 @@ lemma zqe5 {α β αΓ βΓ : Type}
 
 def zq0 {α β αΓ βΓ : Type} (ea : α → List αΓ) (eb : β → List βΓ)
     (f : α → β) : Prop :=
-  Nonempty (TM2ComputableInPolyTime ea eb f)
+  Nonempty (PTime ea eb f)
 
 @[simp] 
 lemma zqt {α β αΓ βΓ : Type} {ea : α → List αΓ} {eb : β → List βΓ}
     {f : α → β} :
-    zq0 ea eb f ↔ Nonempty (TM2ComputableInPolyTime ea eb f) := Iff.rfl
+    zq0 ea eb f ↔ Nonempty (PTime ea eb f) := Iff.rfl
 
 theorem zq0.zq57 {α β αΓ βΓ : Type}
     {ea : α → List αΓ} {eb : β → List βΓ} {f : α → β} (hf : zq0 ea eb f) :
@@ -260,9 +269,7 @@ end Computability
 
 end
 
-end PLM32
 
-section PLM33
 
 section
 
@@ -283,13 +290,13 @@ def zq7s {K : Type*} {Γ : K → Type*} {Λ σ : Type*} (k : K) :
 
 lemma zqcx {K : Type*} [DecidableEq K] {Γ : K → Type*} {Λ σ : Type*}
     (k : K) (L : List (Γ k)) (q : TM2.Stmt Γ Λ σ) (v : σ) (S : ∀ j, List (Γ j)) :
-    TM2.stepAux (zq7s k L q) v S =
-      TM2.stepAux q v (Function.update S k (L.reverse ++ S k)) := by
+    stepAux (zq7s k L q) v S =
+      stepAux q v (update S k (L.reverse ++ S k)) := by
   induction L generalizing S with
   | nil => simp [zq7s]
   | cons x xs ih =>
-    simp only [zq7s, TM2.stepAux, ih, Function.update_idem, Function.update_self,
-      List.reverse_cons, List.append_assoc, List.singleton_append]
+    simp only [zq7s, stepAux, ih, Function.update_idem, Function.update_self,
+      reverse_cons, append_assoc, List.singleton_append]
 
 abbrev zqei (αΓ βΓ : Type) : Bool → Type | false => αΓ | true => βΓ
 
@@ -307,7 +314,7 @@ def zqac (αΓ βΓ : Type) (l : Option Bool) (u : List αΓ) (v : List βΓ) :
 
 noncomputable def zq58 {α β αΓ βΓ : Type} [Fintype αΓ]
     (ea : α → List αΓ) (eb : β → List βΓ) (b₀ : β) :
-    TM2ComputableInPolyTime ea eb (fun _ ↦ b₀) where
+    PTime ea eb (fun _ ↦ b₀) where
   tm :=
     { K := Bool, k₀ := false, k₁ := true, Γ := zqei αΓ βΓ, Λ := Bool, main := false,
       σ := Bool, initialState := false, m := zqc0 αΓ βΓ (eb b₀) }
@@ -318,25 +325,25 @@ noncomputable def zq58 {α β αΓ βΓ : Type} [Fintype αΓ]
     let w₀ := eb b₀
     let L := (ea a).map (Equiv.refl αΓ).invFun
     have hclear : ∀ u : List αΓ, ∃ s ≤ u.length + 1,
-        (flip bind (TM2.step (zqc0 αΓ βΓ w₀)))^[s]
+        (flip bind (step (zqc0 αΓ βΓ w₀)))^[s]
           (some (zqac αΓ βΓ (some false) u [])) =
           some (zqac αΓ βΓ (some true) [] []) := fun u ↦ by
       induction u with
       | nil =>
         refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun b ↦ by cases b <;> rfl)
+        exact cs (zqf rfl rfl fun b ↦ by cases b <;> rfl)
       | cons _ _ ih =>
-        rw [List.length_cons, Nat.add_right_comm]
+        rw [length_cons, Nat.add_right_comm]
         refine zq8 ?_ ih
-        exact congrArg some (zqf rfl rfl fun b ↦ by cases b <;> rfl)
+        exact cs (zqf rfl rfl fun b ↦ by cases b <;> rfl)
     have hwrite : ∃ s ≤ 1,
-        (flip bind (TM2.step (zqc0 αΓ βΓ w₀)))^[s]
+        (flip bind (step (zqc0 αΓ βΓ w₀)))^[s]
           (some (zqac αΓ βΓ (some true) [] [])) =
           some (zqac αΓ βΓ none [] (w₀.map (Equiv.refl βΓ).invFun)) := by
       refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-      dsimp only [TM2.step, zqc0, zqac]
-      rw [zqcx, List.reverse_reverse]
-      exact congrArg some (zqf rfl rfl fun b ↦ by cases b <;> simp [Equiv.refl])
+      dsimp only [step, zqc0, zqac]
+      rw [zqcx, reverse_reverse]
+      exact cs (zqf rfl rfl fun b ↦ by cases b <;> simp [Equiv.refl])
     refine TM2OutputsInTime.mono
       (zq2c false true (zqei αΓ βΓ) Bool false Bool false
         (zqc0 αΓ βΓ w₀) L (w₀.map (Equiv.refl βΓ).invFun) ((L.length + 1) + 1)
@@ -345,13 +352,8 @@ noncomputable def zq58 {α β αΓ βΓ : Type} [Fintype αΓ]
         ⟨rfl, rfl, rfl, fun k hk ↦ by cases k <;> [exact (hk rfl).elim; rfl]⟩
         ⟨rfl, rfl, rfl, fun k hk ↦ by cases k <;> [rfl; exact (hk rfl).elim]⟩
         (zqe (hclear L) hwrite)) ?_
-    simp only [L, List.length_map, Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_C]
+    simp only [L, length_map, eval_add, eval_X, eval_C]
     omega
-
-@[simp] 
-lemma zqfq {α β αΓ βΓ : Type} [Fintype αΓ]
-    (ea : α → List αΓ) (eb : β → List βΓ) (b₀ : β) :
-    (zq58 ea eb b₀).time = Polynomial.X + Polynomial.C 2 := by rfl
 
 def zq3s {K K' : Type} {Γ' : K' → Type} {Λ Λ' σ σ' : Type}
     (injK : K → K') (injΛ : Λ → Λ') (onHalt : Option Λ')
@@ -382,18 +384,18 @@ lemma zqfl {K K' : Type} [DecidableEq K] [DecidableEq K']
     (hget : ∀ v, getσ (mkσ v) = v) (hset : ∀ v w, setσ (mkσ v) w = mkσ w)
     (mkStk : (∀ k, List (Γ' (injK k))) → ∀ k', List (Γ' k'))
     (hgetStk : ∀ S k, mkStk S (injK k) = S k)
-    (hupdStk : ∀ S k u, Function.update (mkStk S) (injK k) u = mkStk (Function.update S k u))
+    (hupdStk : ∀ S k u, update (mkStk S) (injK k) u = mkStk (update S k u))
     (s : TM2.Stmt (fun k ↦ Γ' (injK k)) Λ σ) (v : σ) (S : ∀ k, List (Γ' (injK k))) :
-    TM2.stepAux (zq3s injK injΛ onHalt getσ setσ s) (mkσ v) (mkStk S) =
-      zq19 injK injΛ onHalt mkσ mkStk (TM2.stepAux s v S) := by
+    stepAux (zq3s injK injΛ onHalt getσ setσ s) (mkσ v) (mkStk S) =
+      zq19 injK injΛ onHalt mkσ mkStk (stepAux s v S) := by
   induction s generalizing v S with
-  | push k f q ih => simp only [zq3s, TM2.stepAux, hget, hgetStk, hupdStk]; exact ih v _
-  | peek k f q ih => simp only [zq3s, TM2.stepAux, hget, hgetStk, hset]; exact ih _ S
-  | pop k f q ih => simp only [zq3s, TM2.stepAux, hget, hgetStk, hset, hupdStk]; exact ih _ _
-  | load a q ih => simp only [zq3s, TM2.stepAux, hget, hset]; exact ih _ S
+  | push k f q ih => simp only [zq3s, stepAux, hget, hgetStk, hupdStk]; exact ih v _
+  | peek k f q ih => simp only [zq3s, stepAux, hget, hgetStk, hset]; exact ih _ S
+  | pop k f q ih => simp only [zq3s, stepAux, hget, hgetStk, hset, hupdStk]; exact ih _ _
+  | load a q ih => simp only [zq3s, stepAux, hget, hset]; exact ih _ S
   | branch c q₁ q₂ ih₁ ih₂ =>
-    simp only [zq3s, TM2.stepAux, hget]; cases c v <;> [exact ih₂ v S; exact ih₁ v S]
-  | goto l => simp [zq3s, TM2.stepAux, zq19, hget]
+    simp only [zq3s, stepAux, hget]; cases c v <;> [exact ih₂ v S; exact ih₁ v S]
+  | goto l => simp [zq3s, stepAux, zq19, hget]
   | halt => cases onHalt <;> rfl
 
 lemma zq73 {K K' : Type} [DecidableEq K] [DecidableEq K']
@@ -403,25 +405,25 @@ lemma zq73 {K K' : Type} [DecidableEq K] [DecidableEq K']
     (hget : ∀ v, getσ (mkσ v) = v) (hset : ∀ v w, setσ (mkσ v) w = mkσ w)
     (mkStk : (∀ k, List (Γ' (injK k))) → ∀ k', List (Γ' k'))
     (hgetStk : ∀ S k, mkStk S (injK k) = S k)
-    (hupdStk : ∀ S k u, Function.update (mkStk S) (injK k) u = mkStk (Function.update S k u))
+    (hupdStk : ∀ S k u, update (mkStk S) (injK k) u = mkStk (update S k u))
     (M₀ : Λ → TM2.Stmt (fun k ↦ Γ' (injK k)) Λ σ) (M' : Λ' → TM2.Stmt Γ' Λ' σ')
     (hM : ∀ l, M' (injΛ l) = zq3s injK injΛ onHalt getσ setσ (M₀ l))
     (t : ℕ) {c c' : TM2.Cfg (fun k ↦ Γ' (injK k)) Λ σ}
-    (ht : (flip bind (TM2.step M₀))^[t] (some c) = some c') :
-    (flip bind (TM2.step M'))^[t] (some (zq19 injK injΛ onHalt mkσ mkStk c)) =
+    (ht : (flip bind (step M₀))^[t] (some c) = some c') :
+    (flip bind (step M'))^[t] (some (zq19 injK injΛ onHalt mkσ mkStk c)) =
       some (zq19 injK injΛ onHalt mkσ mkStk c') := by
   induction t generalizing c with
   | zero => obtain rfl : c = c' := Option.some.inj ht; rfl
   | succ t ih =>
     rcases c with ⟨_ | l, v, S⟩
     · rw [Function.iterate_succ_apply] at ht
-      change (flip bind (TM2.step M₀))^[t] none = some c' at ht
+      change (flip bind (step M₀))^[t] none = some c' at ht
       rw [zq9r] at ht; cases ht
-    · have hstep₀ : TM2.step M₀ ⟨some l, v, S⟩ = some (TM2.stepAux (M₀ l) v S) := rfl
+    · have hstep₀ : step M₀ ⟨some l, v, S⟩ = some (stepAux (M₀ l) v S) := rfl
       rw [zq4t _ t hstep₀] at ht
-      have hstep : TM2.step M' (zq19 injK injΛ onHalt mkσ mkStk ⟨some l, v, S⟩) =
-          some (zq19 injK injΛ onHalt mkσ mkStk (TM2.stepAux (M₀ l) v S)) := by
-        change some (TM2.stepAux (M' (injΛ l)) (mkσ v) (mkStk S)) = _
+      have hstep : step M' (zq19 injK injΛ onHalt mkσ mkStk ⟨some l, v, S⟩) =
+          some (zq19 injK injΛ onHalt mkσ mkStk (stepAux (M₀ l) v S)) := by
+        change some (stepAux (M' (injΛ l)) (mkσ v) (mkStk S)) = _
         rw [hM l, zqfl injK injΛ onHalt getσ setσ mkσ hget hset mkStk hgetStk hupdStk]
       rw [zq4t _ t hstep]; exact ih ht
 
@@ -447,13 +449,13 @@ lemma zq10 {K' : Type} [DecidableEq K'] {Γ' : K' → Type}
     (hM : M lLoop = zq2s kSrc kDst tr getOpt setOpt v₀ lLoop onEmpty dOpt)
     (S₀ : ∀ k, List (Γ' k)) (u : List (Γ' kSrc)) (acc : List (Γ' kDst)) :
     ∃ s ≤ u.length + 1,
-      (flip bind (TM2.step M))^[s]
-        (some ⟨some lLoop, v₀, Function.update (Function.update S₀ kSrc u) kDst acc⟩) =
+      (flip bind (step M))^[s]
+        (some ⟨some lLoop, v₀, update (update S₀ kSrc u) kDst acc⟩) =
         some ⟨onEmpty, v₀,
-          Function.update (Function.update S₀ kSrc []) kDst ((u.reverse.map tr) ++ acc)⟩ := by
+          update (update S₀ kSrc []) kDst ((u.reverse.map tr) ++ acc)⟩ := by
   have hstk_eq : ∀ (a : List (Γ' kSrc)) (b : List (Γ' kDst)) (k : K'),
-      Function.update (Function.update (Function.update S₀ kSrc a) kDst b) kSrc a.tail k =
-        Function.update (Function.update S₀ kSrc a.tail) kDst b k := fun a b k ↦ by
+      update (update (update S₀ kSrc a) kDst b) kSrc a.tail k =
+        update (update S₀ kSrc a.tail) kDst b k := fun a b k ↦ by
     by_cases hk1 : k = kSrc
     · subst hk1; simp [hne]
     · by_cases hk2 : k = kDst <;> [ (subst hk2; simp [hk1]); simp [hk1, hk2] ]
@@ -463,28 +465,28 @@ lemma zq10 {K' : Type} [DecidableEq K'] {Γ' : K' → Type}
       cases acc with
       | nil =>
         refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        change some (TM2.stepAux (M lLoop) v₀ _) = _; rw [hM, hd]; cases onEmpty <;> rfl
+        change some (stepAux (M lLoop) v₀ _) = _; rw [hM, hd]; cases onEmpty <;> rfl
       | cons y _ => have h := hdOpt y; rw [hd] at h; cases h
     | cons x _ => have h := hdOpt (tr x); rw [hd] at h; cases h
   · induction u generalizing acc with
     | nil =>
       refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-      change some (TM2.stepAux (M lLoop) v₀ _) = _
-      rw [hM, hd]; dsimp only [zq2s, TM2.stepAux]
+      change some (stepAux (M lLoop) v₀ _) = _
+      rw [hM, hd]; dsimp only [zq2s, stepAux]
       rw [Function.update_of_ne hne, Function.update_self]
-      simp only [List.head?_nil, Option.map_none, hget_none, Option.isSome_none, Bool.cond_false,
-        List.reverse_nil, List.map_nil, List.nil_append]
-      cases onEmpty <;> exact congrArg some (zqf rfl rfl (hstk_eq [] acc))
+      simp only [head?_nil, Option.map_none, hget_none, Option.isSome_none, Bool.cond_false,
+        reverse_nil, map_nil, nil_append]
+      cases onEmpty <;> exact cs (zqf rfl rfl (hstk_eq [] acc))
     | cons x xs ih =>
-      rw [List.length_cons, Nat.add_right_comm, List.reverse_cons, List.map_append,
-        List.append_assoc, List.map_cons, List.map_nil, List.singleton_append]
+      rw [length_cons, Nat.add_right_comm, reverse_cons, map_append,
+        append_assoc, map_cons, map_nil, List.singleton_append]
       refine zq8 ?_ (ih (tr x :: acc))
-      change some (TM2.stepAux (M lLoop) v₀ _) = _
-      rw [hM, hd]; dsimp only [zq2s, TM2.stepAux]
+      change some (stepAux (M lLoop) v₀ _) = _
+      rw [hM, hd]; dsimp only [zq2s, stepAux]
       rw [Function.update_of_ne hne, Function.update_self]
-      simp only [List.head?_cons, Option.map_some, hget_some, Option.isSome_some, Bool.cond_true,
+      simp only [head?_cons, Option.map_some, hget_some, Option.isSome_some, Bool.cond_true,
         Option.getD_some]
-      refine congrArg some (zqf rfl rfl fun k ↦ ?_)
+      refine cs (zqf rfl rfl fun k ↦ ?_)
       dsimp only
       by_cases hk : k = kDst
       · subst hk
@@ -518,7 +520,7 @@ def zq2r (αΓ βΓ : Type) (l : Option Bool) (u₀ : List αΓ) (u₁ u₂ : Li
 
 noncomputable def zq2i (αΓ βΓ : Type)
     [Fintype αΓ] [Fintype βΓ] (p : αΓ → Option βΓ) :
-    TM2ComputableInPolyTime (id : List αΓ → List αΓ) (id : List βΓ → List βΓ)
+    PTime (id : List αΓ → List αΓ) (id : List βΓ → List βΓ)
       (List.filterMap p) where
   tm :=
     { K := Fin 3, k₀ := 0, k₁ := 2, Γ := zq6r αΓ βΓ, Λ := Bool, main := false,
@@ -531,7 +533,7 @@ noncomputable def zq2i (αΓ βΓ : Type)
     let bOpt := zq1d βΓ
     let zqb := zq6i αΓ βΓ bOpt p
     have hev : ∃ s ≤ 2 * L.length + 2,
-        (flip bind (TM2.step zqb))^[s] (some (zq2r αΓ βΓ (some false) L [] [])) =
+        (flip bind (step zqb))^[s] (some (zq2r αΓ βΓ (some false) L [] [])) =
           some (zq2r αΓ βΓ none [] [] (L.filterMap p)) := by
       rcases hb : bOpt with _ | b₀
       · have hp_none : ∀ a, p a = none := fun a ↦ by
@@ -541,64 +543,64 @@ noncomputable def zq2i (αΓ βΓ : Type)
           induction L with | nil => rfl | cons a _ ih => simp [hp_none a, ih]
         rw [hflt]
         have hclr : ∀ u : List αΓ, ∃ s ≤ u.length + 1,
-            (flip bind (TM2.step zqb))^[s] (some (zq2r αΓ βΓ (some false) u [] [])) =
+            (flip bind (step zqb))^[s] (some (zq2r αΓ βΓ (some false) u [] [])) =
               some (zq2r αΓ βΓ none [] [] []) := fun u ↦ by
           induction u with
           | nil =>
             refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-            change some (TM2.stepAux (zqb false) none _) = _
-            simp only [zqb, zq6i, hb, TM2.stepAux, zq2r]
-            exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+            change some (stepAux (zqb false) none _) = _
+            simp only [zqb, zq6i, hb, stepAux, zq2r]
+            exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
           | cons _ _ ih =>
-            rw [List.length_cons, Nat.add_right_comm]
+            rw [length_cons, Nat.add_right_comm]
             refine zq8 ?_ ih
-            change some (TM2.stepAux (zqb false) none _) = _
-            simp only [zqb, zq6i, hb, TM2.stepAux, zq2r]
-            exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+            change some (stepAux (zqb false) none _) = _
+            simp only [zqb, zq6i, hb, stepAux, zq2r]
+            exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
         rcases hclr L with ⟨s, hs, h⟩; exact ⟨s, hs.trans (by omega), h⟩
       · have h1 : ∀ (u : List αΓ) (acc : List βΓ), ∃ s ≤ u.length + 1,
-            (flip bind (TM2.step zqb))^[s] (some (zq2r αΓ βΓ (some false) u acc [])) =
+            (flip bind (step zqb))^[s] (some (zq2r αΓ βΓ (some false) u acc [])) =
               some (zq2r αΓ βΓ (some true) [] ((u.filterMap p).reverse ++ acc) []) := by
           intro u; induction u with
           | nil =>
             intro acc; refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-            change some (TM2.stepAux (zqb false) none _) = _
-            simp only [zqb, zq6i, hb, TM2.stepAux, zq2r, List.filterMap_nil,
-              List.reverse_nil, List.nil_append]
-            exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+            change some (stepAux (zqb false) none _) = _
+            simp only [zqb, zq6i, hb, stepAux, zq2r, filterMap_nil,
+              reverse_nil, nil_append]
+            exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
           | cons a as ih =>
-            intro acc; rw [List.length_cons, Nat.add_right_comm]
+            intro acc; rw [length_cons, Nat.add_right_comm]
             rcases hpa : p a with _ | b
             · simp only [List.filterMap_cons_none hpa]
               refine zq8 ?_ (ih acc)
-              change some (TM2.stepAux (zqb false) none _) = _
+              change some (stepAux (zqb false) none _) = _
               dsimp only [zqb, zq6i]
               rw [hb]
-              dsimp only [TM2.stepAux, zq2r, List.head?_cons, Option.map_some]
+              dsimp only [stepAux, zq2r, head?_cons, Option.map_some]
               rw [hpa]
-              exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
-            · simp only [List.filterMap_cons_some hpa, List.reverse_cons, List.append_assoc,
+              exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+            · simp only [List.filterMap_cons_some hpa, reverse_cons, append_assoc,
                 List.singleton_append]
               refine zq8 ?_ (ih (b :: acc))
-              change some (TM2.stepAux (zqb false) none _) = _
+              change some (stepAux (zqb false) none _) = _
               dsimp only [zqb, zq6i]
               rw [hb]
-              dsimp only [TM2.stepAux, zq2r, List.head?_cons, Option.map_some]
+              dsimp only [stepAux, zq2r, head?_cons, Option.map_some]
               rw [hpa]
-              exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
-        have h1L := h1 L []; rw [List.append_nil] at h1L
+              exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        have h1L := h1 L []; rw [append_nil] at h1L
         let emptyStk : ∀ k : Fin 3, List (zq6r αΓ βΓ k) := fun _ ↦ []
         have hcfg_mid : zq2r αΓ βΓ (some true) [] (L.filterMap p).reverse [] =
             ⟨some true, none,
-              Function.update (Function.update emptyStk 1 (L.filterMap p).reverse) 2 []⟩ :=
+              update (update emptyStk 1 (L.filterMap p).reverse) 2 []⟩ :=
           zqf rfl rfl fun i ↦ by fin_cases i <;> rfl
         rw [hcfg_mid] at h1L
         have h2 := zq10 zqb 1 2 (by decide) id
           (fun v ↦ v.getD none) (fun o ↦ o.map some) none (fun _ ↦ rfl) rfl
           true none bOpt zq1l rfl emptyStk (L.filterMap p).reverse []
-        rw [List.reverse_reverse, List.map_id, List.append_nil, List.length_reverse] at h2
+        rw [reverse_reverse, map_id, append_nil, length_reverse] at h2
         have hcfg_end :
-            (⟨none, none, Function.update (Function.update emptyStk 1 []) 2 (L.filterMap p)⟩ :
+            (⟨none, none, update (update emptyStk 1 []) 2 (L.filterMap p)⟩ :
               TM2.Cfg (zq6r αΓ βΓ) Bool (Option (Option βΓ))) =
             zq2r αΓ βΓ none [] [] (L.filterMap p) :=
           zqf rfl rfl fun i ↦ by fin_cases i <;> rfl
@@ -606,9 +608,9 @@ noncomputable def zq2i (αΓ βΓ : Type)
         rcases zqe h1L h2 with ⟨s, hs, htot⟩
         exact ⟨s, hs.trans (by have := List.length_filterMap_le p L; omega), htot⟩
     let instΓ0 : Fintype (zq6r αΓ βΓ 0) := inferInstanceAs (Fintype αΓ)
-    have hmapL : List.map (Equiv.refl αΓ).invFun L = L := List.map_id L
+    have hmapL : List.map (Equiv.refl αΓ).invFun L = L := map_id L
     have hmapOut : List.map (Equiv.refl βΓ).invFun (L.filterMap p) = L.filterMap p :=
-      List.map_id (L.filterMap p)
+      map_id (L.filterMap p)
     dsimp only [id_eq]
     rw [hmapL, hmapOut]
     refine TM2OutputsInTime.mono
@@ -621,43 +623,25 @@ noncomputable def zq2i (αΓ βΓ : Type)
         ⟨rfl, rfl, rfl, fun i hi ↦ by fin_cases i <;> [rfl; rfl; exact (hi rfl).elim]⟩ hev) ?_
     simp
 
-@[simp] 
-lemma zqe2 (αΓ βΓ : Type)
-    [Fintype αΓ] [Fintype βΓ] (p : αΓ → Option βΓ) :
-    (zq2i αΓ βΓ p).time =
-      Polynomial.C 2 * Polynomial.X + Polynomial.C 2 := by rfl
-
 noncomputable def zq9m {α β αΓ βΓ : Type} [Fintype αΓ] [Fintype βΓ]
     (ea : α → List αΓ) (eb : β → List βΓ) :
-    TM2ComputableInPolyTime (zq6 ea eb) ea Prod.fst :=
+    PTime (zq6 ea eb) ea Prod.fst :=
   let M := zq2i (αΓ ⊕ βΓ) αΓ Sum.getLeft?
   { tm := M.tm, inputAlphabet := M.inputAlphabet, outputAlphabet := M.outputAlphabet, time := M.time
     outputsFun := fun p ↦ by
       have hflt : (zq6 ea eb p).filterMap Sum.getLeft? = ea p.1 := by
-        simp [zqc2, Function.comp_def]
+        simp [zqc2, comp_def]
       simpa only [id_eq, hflt] using M.outputsFun (zq6 ea eb p) }
-
-@[simp] 
-lemma zqgn {α β αΓ βΓ : Type} [Fintype αΓ] [Fintype βΓ]
-    (ea : α → List αΓ) (eb : β → List βΓ) :
-    (zq9m ea eb).time =
-      Polynomial.C 2 * Polynomial.X + Polynomial.C 2 := by rfl
 
 noncomputable def zq9o {α β αΓ βΓ : Type} [Fintype αΓ] [Fintype βΓ]
     (ea : α → List αΓ) (eb : β → List βΓ) :
-    TM2ComputableInPolyTime (zq6 ea eb) eb Prod.snd :=
+    PTime (zq6 ea eb) eb Prod.snd :=
   let M := zq2i (αΓ ⊕ βΓ) βΓ Sum.getRight?
   { tm := M.tm, inputAlphabet := M.inputAlphabet, outputAlphabet := M.outputAlphabet, time := M.time
     outputsFun := fun p ↦ by
       have hflt : (zq6 ea eb p).filterMap Sum.getRight? = eb p.2 := by
-        simp [zqc2, Function.comp_def]
+        simp [zqc2, comp_def]
       simpa only [id_eq, hflt] using M.outputsFun (zq6 ea eb p) }
-
-@[simp] 
-lemma zqgp {α β αΓ βΓ : Type} [Fintype αΓ] [Fintype βΓ]
-    (ea : α → List αΓ) (eb : β → List βΓ) :
-    (zq9o ea eb).time =
-      Polynomial.C 2 * Polynomial.X + Polynomial.C 2 := by rfl
 
 end Turing
 
@@ -667,36 +651,34 @@ open Turing
 
 theorem zq12 {α αΓ : Type} [Finite αΓ] (ea : α → List αΓ) :
     zq0 ea ea id := by
-  let _ := Fintype.ofFinite αΓ
+  let _ := ofFinite αΓ
   exact ⟨idComputableInPolyTime ea⟩
 
 theorem zq1z {α β αΓ βΓ : Type} [Finite αΓ]
     (ea : α → List αΓ) (eb : β → List βΓ) (b₀ : β) :
     zq0 ea eb (fun _ ↦ b₀) := by
-  let _ := Fintype.ofFinite αΓ
+  let _ := ofFinite αΓ
   exact ⟨zq58 ea eb b₀⟩
 
 theorem zq2p {α β αΓ βΓ : Type} [Finite αΓ] [Finite βΓ]
     (ea : α → List αΓ) (eb : β → List βΓ) :
     zq0 (zq6 ea eb) ea Prod.fst := by
-  let _ := Fintype.ofFinite αΓ
-  let _ := Fintype.ofFinite βΓ
+  let _ := ofFinite αΓ
+  let _ := ofFinite βΓ
   exact ⟨zq9m ea eb⟩
 
 theorem zq2n {α β αΓ βΓ : Type} [Finite αΓ] [Finite βΓ]
     (ea : α → List αΓ) (eb : β → List βΓ) :
     zq0 (zq6 ea eb) eb Prod.snd := by
-  let _ := Fintype.ofFinite αΓ
-  let _ := Fintype.ofFinite βΓ
+  let _ := ofFinite αΓ
+  let _ := ofFinite βΓ
   exact ⟨zq9o ea eb⟩
 
 end Computability
 
 end
 
-end PLM33
 
-section PLM34
 
 section
 
@@ -714,23 +696,23 @@ abbrev zqjc {K₁ K₂ : Type} (Γ₁ : K₁ → Type) (Γ₂ : K₂ → Type) (
 
 noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
     {ea : α → List αΓ} {eb : β → List βΓ} {ec : γ → List γΓ} {f : α → β} {g : β → γ}
-    (h₁ : TM2ComputableInPolyTime ea eb f) (h₂ : TM2ComputableInPolyTime eb ec g) :
-    TM2ComputableInPolyTime ea ec (g ∘ f) := by
+    (h₁ : PTime ea eb f) (h₂ : PTime eb ec g) :
+    PTime ea ec (g ∘ f) := by
   let _ := h₁.tm.kDecidableEq; let _ := h₂.tm.kDecidableEq
   let _ := h₁.tm.kFin; let _ := h₂.tm.kFin
   let _ := h₁.tm.ΛFin; let _ := h₂.tm.ΛFin
   let _ := h₁.tm.σFin; let _ := h₂.tm.σFin
   let _ := h₁.tm.Γk₀Fin; let _ := h₂.tm.Γk₀Fin
-  let _ : Fintype βΓ := Fintype.ofEquiv _ h₂.inputAlphabet
+  let _ : Fintype βΓ := ofEquiv _ h₂.inputAlphabet
   let K' := zqit h₁.tm.K h₂.tm.K
   let Γ' := zqjc h₁.tm.Γ h₂.tm.Γ βΓ
   let Λ' := zqjf h₁.tm.Λ h₂.tm.Λ
   let σ' := h₁.tm.σ × h₂.tm.σ × Option βΓ × Option (h₂.tm.Γ h₂.tm.k₀)
   let v₀ : σ' := (h₁.tm.initialState, h₂.tm.initialState, none, none)
-  let injK₁ : h₁.tm.K → K' := Sum.inl ∘ Sum.inl
-  let injK₂ : h₂.tm.K → K' := Sum.inl ∘ Sum.inr
-  let injΛ₁ : h₁.tm.Λ → Λ' := Sum.inl ∘ Sum.inl
-  let injΛ₂ : h₂.tm.Λ → Λ' := Sum.inl ∘ Sum.inr
+  let injK₁ : h₁.tm.K → K' := inl ∘ inl
+  let injK₂ : h₂.tm.K → K' := inl ∘ inr
+  let injΛ₁ : h₁.tm.Λ → Λ' := inl ∘ inl
+  let injΛ₂ : h₂.tm.Λ → Λ' := inl ∘ inr
   let zqb : Λ' → TM2.Stmt Γ' Λ' σ' := fun
     | .inl (.inl l) =>
       zq3s injK₁ injΛ₁ (some (.inr false)) (fun s ↦ s.1) (fun s v ↦ (v, s.2)) (h₁.tm.m l)
@@ -769,7 +751,7 @@ noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
   let halt₂ : TM2.Cfg h₂.tm.Γ h₂.tm.Λ h₂.tm.σ := haltList h₂.tm out₂
   have hout₁ := h₁.outputsFun a
   have hp₁ : ∃ s ≤ h₁.time.eval (ea a).length,
-      (flip bind (TM2.step zqb))^[s]
+      (flip bind (step zqb))^[s]
         (some (zq19 injK₁ injΛ₁ (some (.inr false))
           (fun v ↦ (v, h₂.tm.initialState, none, none)) mkStk₁ init₁)) =
         some (zq19 injK₁ injΛ₁ (some (.inr false))
@@ -781,8 +763,8 @@ noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
         funext j; rcases j with ((k' | _) | ⟨⟩)
         · by_cases hk : k' = k
           · subst hk; simp [mkStk₁, injK₁]
-          · rw [Function.update_of_ne (a := Sum.inl (Sum.inl k')) (a' := injK₁ k)
-              (fun h ↦ hk (Sum.inl.inj (Sum.inl.inj h)))]
+          · rw [Function.update_of_ne (a := inl (inl k')) (a' := injK₁ k)
+              (fun h ↦ hk (inl.inj (inl.inj h)))]
             simp [mkStk₁, hk]
         · rfl
         · rfl)
@@ -792,15 +774,15 @@ noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
   have hcfg₁_end : zq19 injK₁ injΛ₁ (some (.inr false))
       (fun v ↦ (v, h₂.tm.initialState, none, none)) mkStk₁ halt₁ =
       ⟨some (.inr false), v₀,
-        Function.update (Function.update emptyStk (injK₁ h₁.tm.k₁) out₁) (.inr ()) []⟩ :=
+        update (update emptyStk (injK₁ h₁.tm.k₁) out₁) (.inr ()) []⟩ :=
     zqf rfl rfl fun
       | .inl (.inl k) => by
         dsimp only [zq19, mkStk₁, halt₁, haltList, emptyStk]
-        rw [Function.update_of_ne (fun h : Sum.inl (Sum.inl k) = Sum.inr () ↦ nomatch h)]
+        rw [Function.update_of_ne (fun h : inl (inl k) = inr () ↦ nomatch h)]
         by_cases hk : k = h₁.tm.k₁
         · subst hk; simp [injK₁]
-        · rw [Function.update_of_ne (fun h : Sum.inl (Sum.inl k) = injK₁ h₁.tm.k₁ ↦
-            hk (Sum.inl.inj (Sum.inl.inj h)))]; simp [hk]
+        · rw [Function.update_of_ne (fun h : inl (inl k) = injK₁ h₁.tm.k₁ ↦
+            hk (inl.inj (inl.inj h)))]; simp [hk]
       | .inl (.inr _) | .inr () => rfl
   rw [hcfg₁_end] at hp₁
   have hp_rev₁ := zq10 zqb (injK₁ h₁.tm.k₁) (.inr ()) (fun h ↦ nomatch h)
@@ -811,25 +793,25 @@ noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
     simp [out₁, ← List.map_reverse]
   rw [hout₁_map] at hp_rev₁
   have hstk_mid :
-      Function.update (Function.update emptyStk (injK₁ h₁.tm.k₁) []) (.inr ()) mid.reverse =
-      Function.update (Function.update emptyStk (.inr ()) mid.reverse) (injK₂ h₂.tm.k₀) [] := by
+      update (update emptyStk (injK₁ h₁.tm.k₁) []) (.inr ()) mid.reverse =
+      update (update emptyStk (.inr ()) mid.reverse) (injK₂ h₂.tm.k₀) [] := by
     funext j; rcases j with ((k | k) | u)
-    · rw [Function.update_of_ne (fun h : Sum.inl (Sum.inl k) = Sum.inr () ↦ nomatch h),
-        Function.update_of_ne (fun h : Sum.inl (Sum.inl k) = injK₂ h₂.tm.k₀ ↦ nomatch h),
-        Function.update_of_ne (fun h : Sum.inl (Sum.inl k) = Sum.inr () ↦ nomatch h)]
+    · rw [Function.update_of_ne (fun h : inl (inl k) = inr () ↦ nomatch h),
+        Function.update_of_ne (fun h : inl (inl k) = injK₂ h₂.tm.k₀ ↦ nomatch h),
+        Function.update_of_ne (fun h : inl (inl k) = inr () ↦ nomatch h)]
       by_cases hk : k = h₁.tm.k₁
       · subst hk; simp [emptyStk, injK₁]
-      · rw [Function.update_of_ne (fun h : Sum.inl (Sum.inl k) = injK₁ h₁.tm.k₁ ↦
-          hk (Sum.inl.inj (Sum.inl.inj h)))]
-    · rw [Function.update_of_ne (fun h : Sum.inl (Sum.inr k) = Sum.inr () ↦ nomatch h),
-        Function.update_of_ne (fun h : Sum.inl (Sum.inr k) = injK₁ h₁.tm.k₁ ↦ nomatch h)]
+      · rw [Function.update_of_ne (fun h : inl (inl k) = injK₁ h₁.tm.k₁ ↦
+          hk (inl.inj (inl.inj h)))]
+    · rw [Function.update_of_ne (fun h : inl (inr k) = inr () ↦ nomatch h),
+        Function.update_of_ne (fun h : inl (inr k) = injK₁ h₁.tm.k₁ ↦ nomatch h)]
       by_cases hk : k = h₂.tm.k₀
       · subst hk; simp [emptyStk, injK₂]
-      · rw [Function.update_of_ne (fun h : Sum.inl (Sum.inr k) = injK₂ h₂.tm.k₀ ↦
-          hk (Sum.inr.inj (Sum.inl.inj h)))]; rfl
+      · rw [Function.update_of_ne (fun h : inl (inr k) = injK₂ h₂.tm.k₀ ↦
+          hk (inr.inj (inl.inj h)))]; rfl
     · cases u
       rw [Function.update_self,
-        Function.update_of_ne (a := (Sum.inr () : K')) (a' := injK₂ h₂.tm.k₀)
+        Function.update_of_ne (a := (inr () : K')) (a' := injK₂ h₂.tm.k₀)
           (fun h ↦ nomatch h),
         Function.update_self]
   rw [hstk_mid] at hp_rev₁
@@ -843,7 +825,7 @@ noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
   rw [hmid_map] at hp_rev₂
   have hcfg₂_start :
       (⟨some (injΛ₂ h₂.tm.main), v₀,
-        Function.update (Function.update emptyStk (.inr ()) []) (injK₂ h₂.tm.k₀) in₂⟩ :
+        update (update emptyStk (.inr ()) []) (injK₂ h₂.tm.k₀) in₂⟩ :
         TM2.Cfg Γ' Λ' σ') =
       zq19 injK₂ injΛ₂ none (fun v ↦ (h₁.tm.initialState, v, none, none)) mkStk₂ init₂ :=
     zqf rfl rfl fun
@@ -852,14 +834,14 @@ noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
         dsimp only [zq19, mkStk₂, init₂, initList, emptyStk]
         by_cases hk : k = h₂.tm.k₀
         · subst hk; simp [injK₂]
-        · rw [Function.update_of_ne (fun h : Sum.inl (Sum.inr k) = injK₂ h₂.tm.k₀ ↦
-            hk (Sum.inr.inj (Sum.inl.inj h))),
-            Function.update_of_ne (fun h : Sum.inl (Sum.inr k) = Sum.inr () ↦ nomatch h)]
+        · rw [Function.update_of_ne (fun h : inl (inr k) = injK₂ h₂.tm.k₀ ↦
+            hk (inr.inj (inl.inj h))),
+            Function.update_of_ne (fun h : inl (inr k) = inr () ↦ nomatch h)]
           simp [hk]
   rw [hcfg₂_start] at hp_rev₂
   have hout₂ := h₂.outputsFun (f a)
   have hp₂ : ∃ s ≤ h₂.time.eval mid.length,
-      (flip bind (TM2.step zqb))^[s]
+      (flip bind (step zqb))^[s]
         (some (zq19 injK₂ injΛ₂ none
           (fun v ↦ (h₁.tm.initialState, v, none, none)) mkStk₂ init₂)) =
         some (zq19 injK₂ injΛ₂ none
@@ -872,15 +854,15 @@ noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
         · rfl
         · by_cases hk : k' = k
           · subst hk; simp [mkStk₂, injK₂]
-          · rw [Function.update_of_ne (a := Sum.inl (Sum.inr k')) (a' := injK₂ k)
-              (fun h ↦ hk (Sum.inr.inj (Sum.inl.inj h)))]
+          · rw [Function.update_of_ne (a := inl (inr k')) (a' := injK₂ k)
+              (fun h ↦ hk (inr.inj (inl.inj h)))]
             simp [mkStk₂, hk]
         · rfl)
       (h₂.tm.m : h₂.tm.Λ → TM2.Stmt (fun k ↦ Γ' (injK₂ k)) h₂.tm.Λ h₂.tm.σ) zqb (fun _ ↦ rfl)
       hout₂.steps
       (by exact hout₂.evals_in_steps)⟩
   have hev_final : ∃ s ≤ pTime.eval (ea a).length,
-      (flip bind (TM2.step zqb))^[s]
+      (flip bind (step zqb))^[s]
         (some (zq19 injK₁ injΛ₁ (some (.inr false))
           (fun v ↦ (v, h₂.tm.initialState, none, none)) mkStk₁ init₁)) =
         some (zq19 injK₂ injΛ₂ none
@@ -889,11 +871,11 @@ noncomputable def TM2ComputableInPolyTime.comp {α β γ αΓ βΓ γΓ : Type}
       hp₂ with ⟨s, hs, hev⟩
     have hmid_le : mid.length ≤ B₁.eval (ea a).length := h₁.zq8i a
     have ht2_le : h₂.time.eval mid.length ≤ (h₂.time.comp B₁).eval (ea a).length := by
-      rw [Polynomial.eval_comp]; exact h₂.time.zq6k hmid_le
+      rw [eval_comp]; exact h₂.time.zq6k hmid_le
     have hout₁_len : out₁.length = mid.length := by simp [out₁]
-    have hmrev_len : mid.reverse.length = mid.length := List.length_reverse
+    have hmrev_len : mid.reverse.length = mid.length := length_reverse
     refine ⟨s, hs.trans ?_, hev⟩
-    simp only [pTime, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C]; omega
+    simp only [pTime, eval_add, eval_mul, eval_C]; omega
   refine @zq2c K' _ _ (injK₁ h₁.tm.k₀) (injK₂ h₂.tm.k₁) Γ' instΓk₀ Λ' _
     (injΛ₁ h₁.tm.main) σ' _ v₀ zqb (in₁ : List (Γ' (injK₁ h₁.tm.k₀)))
     (out₂ : List (Γ' (injK₂ h₂.tm.k₁))) (pTime.eval (ea a).length)
@@ -931,14 +913,14 @@ abbrev zqhm (αΓ Γ₁₀ Γ₂₀ βΓ γΓ : Type) :=
 noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type}
     [Fintype βΓ] [Fintype γΓ] {ea : α → List αΓ} {eb : β → List βΓ} {ec : γ → List γΓ}
     {f₁ : α → β} {f₂ : α → γ}
-    (h₁ : TM2ComputableInPolyTime ea eb f₁) (h₂ : TM2ComputableInPolyTime ea ec f₂) :
-    TM2ComputableInPolyTime ea (zq6 eb ec) (fun a ↦ (f₁ a, f₂ a)) := by
+    (h₁ : PTime ea eb f₁) (h₂ : PTime ea ec f₂) :
+    PTime ea (zq6 eb ec) (fun a ↦ (f₁ a, f₂ a)) := by
   let _ := h₁.tm.kDecidableEq; let _ := h₂.tm.kDecidableEq
   let _ := h₁.tm.kFin; let _ := h₂.tm.kFin
   let _ := h₁.tm.ΛFin; let _ := h₂.tm.ΛFin
   let _ := h₁.tm.σFin; let _ := h₂.tm.σFin
   let _ := h₁.tm.Γk₀Fin; let _ := h₂.tm.Γk₀Fin
-  let _ : Fintype αΓ := Fintype.ofEquiv _ h₁.inputAlphabet
+  let _ : Fintype αΓ := ofEquiv _ h₁.inputAlphabet
   let K' := zqiw h₁.tm.K h₂.tm.K
   let Γ' := zqjg h₁.tm.Γ h₂.tm.Γ αΓ βΓ γΓ
   let Λ' := zqjd h₁.tm.Λ h₂.tm.Λ
@@ -946,16 +928,16 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
   let σ' := h₁.tm.σ × h₂.tm.σ × Scratch
   let v₀ : σ' := (h₁.tm.initialState, h₂.tm.initialState, none)
   let mkScr : Scratch → σ' := fun x ↦ (h₁.tm.initialState, h₂.tm.initialState, x)
-  let injK₁ : h₁.tm.K → K' := Sum.inl ∘ Sum.inl
-  let injK₂ : h₂.tm.K → K' := Sum.inl ∘ Sum.inr
-  let injΛ₁ : h₁.tm.Λ → Λ' := Sum.inl ∘ Sum.inl
-  let injΛ₂ : h₂.tm.Λ → Λ' := Sum.inl ∘ Sum.inr
+  let injK₁ : h₁.tm.K → K' := inl ∘ inl
+  let injK₂ : h₂.tm.K → K' := inl ∘ inr
+  let injΛ₁ : h₁.tm.Λ → Λ' := inl ∘ inl
+  let injΛ₂ : h₂.tm.Λ → Λ' := inl ∘ inr
   let zqb : Λ' → TM2.Stmt Γ' Λ' σ' := fun
     | .inr 0 =>
       match zq1d αΓ with
       | none => .goto (fun _ ↦ .inr 1)
       | some d =>
-        .pop (.inr 0) (fun _ o ↦ mkScr (o.map Sum.inl))
+        .pop (.inr 0) (fun _ o ↦ mkScr (o.map inl))
           (.branch (fun s ↦ match s.2.2 with | some (.inl _) => true | _ => false)
             (.push (.inr 1) (fun s ↦ match s.2.2 with | some (.inl a) => a | _ => d)
               (.push (.inr 2) (fun s ↦ match s.2.2 with | some (.inl a) => a | _ => d)
@@ -964,7 +946,7 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
     | .inr 1 =>
       zq2s (.inr 1) (injK₁ h₁.tm.k₀) h₁.inputAlphabet.symm
         (fun s ↦ match s.2.2 with | some (.inr (.inl x)) => some x | _ => none)
-        (fun o ↦ mkScr (o.map (Sum.inr ∘ Sum.inl))) v₀
+        (fun o ↦ mkScr (o.map (inr ∘ inl))) v₀
         (.inr 1) (some (injΛ₁ h₁.tm.main)) (zq1d (h₁.tm.Γ h₁.tm.k₀))
     | .inl (.inl l) =>
       zq3s injK₁ injΛ₁ (some (.inr 2)) (fun s ↦ s.1) (fun s v ↦ (v, s.2)) (h₁.tm.m l)
@@ -988,13 +970,13 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
         (fun o ↦ mkScr (o.map fun c ↦ .inr (.inr (.inr (.inr (.inl c)))))) v₀
         (.inr 4) (some (.inr 5)) (zq1d γΓ)
     | .inr 5 =>
-      zq2s (.inr 4) (.inr 5) Sum.inr
+      zq2s (.inr 4) (.inr 5) inr
         (fun s ↦ match s.2.2 with
           | some (.inr (.inr (.inr (.inr (.inr u))))) => some u | _ => none)
         (fun o ↦ mkScr (o.map fun u ↦ .inr (.inr (.inr (.inr (.inr u)))))) v₀
         (.inr 5) (some (.inr 6)) (zq1d (βΓ ⊕ γΓ))
     | .inr 6 =>
-      zq2s (.inr 3) (.inr 5) Sum.inl
+      zq2s (.inr 3) (.inr 5) inl
         (fun s ↦ match s.2.2 with
           | some (.inr (.inr (.inr (.inr (.inr u))))) => some u | _ => none)
         (fun o ↦ mkScr (o.map fun u ↦ .inr (.inr (.inr (.inr (.inr u)))))) v₀
@@ -1022,58 +1004,58 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
   let init₂ : TM2.Cfg h₂.tm.Γ h₂.tm.Λ h₂.tm.σ := initList h₂.tm in₂
   let halt₂ : TM2.Cfg h₂.tm.Γ h₂.tm.Λ h₂.tm.σ := haltList h₂.tm out₂
   let instΓ0 : Fintype (Γ' (.inr 0)) := inferInstanceAs (Fintype αΓ)
-  have hmap_in : List.map (Equiv.refl αΓ).invFun (ea a) = L := List.map_id L
+  have hmap_in : List.map (Equiv.refl αΓ).invFun (ea a) = L := map_id L
   have hmap_out : List.map (Equiv.refl (βΓ ⊕ γΓ)).invFun (zq6 eb ec (f₁ a, f₂ a)) =
-      y₁.map Sum.inl ++ y₂.map Sum.inr := by
-    rw [zq1v]; exact List.map_id _
+      y₁.map inl ++ y₂.map inr := by
+    rw [zq1v]; exact map_id _
   rw [hmap_in, hmap_out]
   have hp0 : ∃ s ≤ L.length + 1,
-      (flip bind (TM2.step zqb))^[s]
-        (some ⟨some (.inr 0), v₀, Function.update emptyStk (.inr 0) (L : List (Γ' (.inr 0)))⟩) =
+      (flip bind (step zqb))^[s]
+        (some ⟨some (.inr 0), v₀, update emptyStk (.inr 0) (L : List (Γ' (.inr 0)))⟩) =
         some ⟨some (.inr 1), v₀,
-          Function.update (Function.update emptyStk (.inr 2) (L.reverse : List (Γ' (.inr 2))))
+          update (update emptyStk (.inr 2) (L.reverse : List (Γ' (.inr 2))))
             (.inr 1) (L.reverse : List (Γ' (.inr 1)))⟩ := by
     rcases ha : zq1d αΓ with _ | d
     · cases hL : L with
       | nil =>
         refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        change some (TM2.stepAux (zqb (.inr 0)) v₀ _) = _
-        simp only [zqb, ha, TM2.stepAux]
-        exact congrArg some (zqf rfl rfl fun j ↦ by
+        change some (stepAux (zqb (.inr 0)) v₀ _) = _
+        simp only [zqb, ha, stepAux]
+        exact cs (zqf rfl rfl fun j ↦ by
           rcases j with ((_ | _) | j) <;> [rfl; rfl; (fin_cases j <;> rfl)])
       | cons x _ => have h := zq1l x; rw [ha] at h; cases h
     · have hdup : ∀ (u r₁ r₂ : List αΓ), ∃ s ≤ u.length + 1,
-          (flip bind (TM2.step zqb))^[s]
+          (flip bind (step zqb))^[s]
             (some ⟨some (.inr 0), v₀,
-              Function.update (Function.update (Function.update emptyStk (.inr 0) u) (.inr 2) r₂)
+              update (update (update emptyStk (.inr 0) u) (.inr 2) r₂)
                 (.inr 1) r₁⟩) =
             some ⟨some (.inr 1), v₀,
-              Function.update (Function.update emptyStk (.inr 2) (u.reverse ++ r₂))
+              update (update emptyStk (.inr 2) (u.reverse ++ r₂))
                 (.inr 1) (u.reverse ++ r₁)⟩ := by
         intro u; induction u with
         | nil =>
           intro r₁ r₂; refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-          change some (TM2.stepAux (zqb (.inr 0)) v₀ _) = _
-          simp only [zqb, ha, TM2.stepAux, mkScr, v₀]
-          exact congrArg some (zqf rfl rfl fun j ↦ by
+          change some (stepAux (zqb (.inr 0)) v₀ _) = _
+          simp only [zqb, ha, stepAux, mkScr, v₀]
+          exact cs (zqf rfl rfl fun j ↦ by
             rcases j with ((_ | _) | j) <;> [rfl; rfl; (fin_cases j <;> rfl)])
         | cons x xs ih =>
           intro r₁ r₂
-          rw [List.length_cons, Nat.add_right_comm, List.reverse_cons, List.append_assoc,
-            List.singleton_append, List.append_assoc, List.singleton_append]
+          rw [length_cons, Nat.add_right_comm, reverse_cons, append_assoc,
+            List.singleton_append, append_assoc, List.singleton_append]
           refine zq8 ?_ (ih (x :: r₁) (x :: r₂))
-          change some (TM2.stepAux (zqb (.inr 0)) v₀ _) = _
-          simp only [zqb, ha, TM2.stepAux, mkScr, v₀]
-          exact congrArg some (zqf rfl rfl fun j ↦ by
+          change some (stepAux (zqb (.inr 0)) v₀ _) = _
+          simp only [zqb, ha, stepAux, mkScr, v₀]
+          exact cs (zqf rfl rfl fun j ↦ by
             rcases j with ((_ | _) | j) <;> [rfl; rfl; (fin_cases j <;> rfl)])
-      have h0eq : Function.update emptyStk (.inr 0) (L : List (Γ' (.inr 0))) =
-          Function.update (Function.update (Function.update emptyStk (.inr 0) L) (.inr 2) [])
+      have h0eq : update emptyStk (.inr 0) (L : List (Γ' (.inr 0))) =
+          update (update (update emptyStk (.inr 0) L) (.inr 2) [])
             (.inr 1) [] :=
         funext fun j ↦ by rcases j with ((_ | _) | j) <;> [rfl; rfl; (fin_cases j <;> rfl)]
-      rw [h0eq]; simpa only [List.append_nil] using hdup L [] []
-  let base₂ := Function.update emptyStk (.inr 2) (L.reverse : List (Γ' (.inr 2)))
-  have hp0_eq : Function.update base₂ (.inr 1) (L.reverse : List (Γ' (.inr 1))) =
-      Function.update (Function.update base₂ (.inr 1) (L.reverse : List (Γ' (.inr 1))))
+      rw [h0eq]; simpa only [append_nil] using hdup L [] []
+  let base₂ := update emptyStk (.inr 2) (L.reverse : List (Γ' (.inr 2)))
+  have hp0_eq : update base₂ (.inr 1) (L.reverse : List (Γ' (.inr 1))) =
+      update (update base₂ (.inr 1) (L.reverse : List (Γ' (.inr 1))))
         (injK₁ h₁.tm.k₀) [] := by
     funext j; rcases j with ((k | _) | j)
     · by_cases hk : k = h₁.tm.k₀ <;> [subst hk; skip] <;> simp [base₂, emptyStk, injK₁, *]
@@ -1083,30 +1065,30 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
   have hp1 := zq10 zqb (.inr 1) (injK₁ h₁.tm.k₀) (fun h ↦ nomatch h)
     h₁.inputAlphabet.symm
     (fun s ↦ match s.2.2 with | some (.inr (.inl x)) => some x | _ => none)
-    (fun o ↦ mkScr (o.map (Sum.inr ∘ Sum.inl))) v₀ (fun _ ↦ rfl) rfl
+    (fun o ↦ mkScr (o.map (inr ∘ inl))) v₀ (fun _ ↦ rfl) rfl
     (.inr 1) (some (injΛ₁ h₁.tm.main)) (zq1d (h₁.tm.Γ h₁.tm.k₀)) zq1l rfl
     base₂ (L.reverse : List (Γ' (.inr 1))) ([] : List (Γ' (injK₁ h₁.tm.k₀)))
   have hin₁_eq : L.reverse.reverse.map h₁.inputAlphabet.symm ++ [] = in₁ := by simp [in₁]
-  rw [hin₁_eq, List.length_reverse] at hp1
+  rw [hin₁_eq, length_reverse] at hp1
   let mkStk₁ : (∀ k, List (h₁.tm.Γ k)) → ∀ k', List (Γ' k') := fun S ↦ fun
     | .inl (.inl k) => S k
     | .inr 2 => L.reverse
     | .inl (.inr _) | .inr 0 | .inr 1 | .inr 3 | .inr 4 | .inr 5 => []
   have hcfg₁_in :
       (⟨some (injΛ₁ h₁.tm.main), v₀,
-        Function.update (Function.update base₂ (.inr 1) []) (injK₁ h₁.tm.k₀) in₁⟩ :
+        update (update base₂ (.inr 1) []) (injK₁ h₁.tm.k₀) in₁⟩ :
         TM2.Cfg Γ' Λ' σ') =
       zq19 injK₁ injΛ₁ (some (.inr 2)) (fun v ↦ (v, h₂.tm.initialState, none)) mkStk₁ init₁ := by
     refine zqf rfl rfl fun j ↦ ?_
     rcases j with ((k | _) | j)
-    · dsimp only [zq19, mkStk₁, init₁, initList, base₂, emptyStk, injK₁, Function.comp_apply]
+    · dsimp only [zq19, mkStk₁, init₁, initList, base₂, emptyStk, injK₁, comp_apply]
       by_cases hk : k = h₁.tm.k₀ <;> [subst hk; skip] <;> simp [*]
     · rfl
     · fin_cases j <;> rfl
   rw [hcfg₁_in] at hp1
   have hout₁ := h₁.outputsFun a
   have hp2 : ∃ s ≤ h₁.time.eval L.length,
-      (flip bind (TM2.step zqb))^[s]
+      (flip bind (step zqb))^[s]
         (some (zq19 injK₁ injΛ₁ (some (.inr 2))
           (fun v ↦ (v, h₂.tm.initialState, none)) mkStk₁ init₁)) =
         some (zq19 injK₁ injΛ₁ (some (.inr 2))
@@ -1118,8 +1100,8 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
         funext j; rcases j with ((k' | _) | j)
         · by_cases hk : k' = k
           · subst hk; simp [mkStk₁, injK₁]
-          · rw [Function.update_of_ne (a := Sum.inl (Sum.inl k')) (a' := injK₁ k)
-              (fun h ↦ hk (Sum.inl.inj (Sum.inl.inj h)))]; simp [mkStk₁, hk]
+          · rw [Function.update_of_ne (a := inl (inl k')) (a' := injK₁ k)
+              (fun h ↦ hk (inl.inj (inl.inj h)))]; simp [mkStk₁, hk]
         · rfl
         · fin_cases j <;> rfl)
       (h₁.tm.m : h₁.tm.Λ → TM2.Stmt (fun k ↦ Γ' (injK₁ k)) h₁.tm.Λ h₁.tm.σ) zqb (fun _ ↦ rfl)
@@ -1128,21 +1110,21 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
   have hcfg₁_out : zq19 injK₁ injΛ₁ (some (.inr 2))
       (fun v ↦ (v, h₂.tm.initialState, none)) mkStk₁ halt₁ =
       ⟨some (.inr 2), v₀,
-        Function.update (Function.update base₂ (injK₁ h₁.tm.k₁) out₁) (.inr 3) []⟩ := by
+        update (update base₂ (injK₁ h₁.tm.k₁) out₁) (.inr 3) []⟩ := by
     refine zqf rfl rfl fun j ↦ ?_
     rcases j with ((k | _) | j)
     · change (zq19 injK₁ injΛ₁ (some (.inr 2))
-          (fun v ↦ (v, h₂.tm.initialState, none)) mkStk₁ halt₁).stk (Sum.inl (Sum.inl k)) =
-        Function.update (Function.update base₂ (injK₁ h₁.tm.k₁) out₁) (.inr 3) []
-          (Sum.inl (Sum.inl k))
+          (fun v ↦ (v, h₂.tm.initialState, none)) mkStk₁ halt₁).stk (inl (inl k)) =
+        update (update base₂ (injK₁ h₁.tm.k₁) out₁) (.inr 3) []
+          (inl (inl k))
       dsimp only [zq19, mkStk₁, halt₁, haltList, base₂, emptyStk]
-      rw [Function.update_of_ne (a := (Sum.inl (Sum.inl k) : K')) (a' := (Sum.inr 3 : K'))
+      rw [Function.update_of_ne (a := (inl (inl k) : K')) (a' := (inr 3 : K'))
         (fun h ↦ nomatch h)]
       by_cases hk : k = h₁.tm.k₁
       · subst hk; simp [injK₁]
-      · rw [Function.update_of_ne (a := (Sum.inl (Sum.inl k) : K')) (a' := injK₁ h₁.tm.k₁)
-          (fun h ↦ hk (Sum.inl.inj (Sum.inl.inj h))),
-          Function.update_of_ne (a := (Sum.inl (Sum.inl k) : K')) (a' := (Sum.inr 2 : K'))
+      · rw [Function.update_of_ne (a := (inl (inl k) : K')) (a' := injK₁ h₁.tm.k₁)
+          (fun h ↦ hk (inl.inj (inl.inj h))),
+          Function.update_of_ne (a := (inl (inl k) : K')) (a' := (inr 2 : K'))
           (fun h ↦ nomatch h)]
         simp [hk]
     · rfl
@@ -1157,10 +1139,10 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
   have hy₁_eq : out₁.reverse.map h₁.outputAlphabet ++ [] = y₁.reverse := by
     simp [out₁, ← List.map_reverse]
   rw [hy₁_eq] at hp3
-  let baseOut₁ := Function.update emptyStk (.inr 3) (y₁.reverse : List (Γ' (.inr 3)))
+  let baseOut₁ := update emptyStk (.inr 3) (y₁.reverse : List (Γ' (.inr 3)))
   have hstk_34 :
-      Function.update (Function.update base₂ (injK₁ h₁.tm.k₁) []) (.inr 3) y₁.reverse =
-      Function.update (Function.update baseOut₁ (.inr 2) (L.reverse : List (Γ' (.inr 2))))
+      update (update base₂ (injK₁ h₁.tm.k₁) []) (.inr 3) y₁.reverse =
+      update (update baseOut₁ (.inr 2) (L.reverse : List (Γ' (.inr 2))))
         (injK₂ h₂.tm.k₀) [] := by
     funext j; rcases j with ((k | k) | j)
     · by_cases hk : k = h₁.tm.k₁ <;> [subst hk; skip] <;>
@@ -1176,26 +1158,26 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
     (.inr 3) (some (injΛ₂ h₂.tm.main)) (zq1d (h₂.tm.Γ h₂.tm.k₀)) zq1l rfl
     baseOut₁ (L.reverse : List (Γ' (.inr 2))) ([] : List (Γ' (injK₂ h₂.tm.k₀)))
   have hin₂_eq : L.reverse.reverse.map h₂.inputAlphabet.symm ++ [] = in₂ := by simp [in₂]
-  rw [hin₂_eq, List.length_reverse] at hp4
+  rw [hin₂_eq, length_reverse] at hp4
   let mkStk₂ : (∀ k, List (h₂.tm.Γ k)) → ∀ k', List (Γ' k') := fun S ↦ fun
     | .inl (.inr k) => S k
     | .inr 3 => y₁.reverse
     | .inl (.inl _) | .inr 0 | .inr 1 | .inr 2 | .inr 4 | .inr 5 => []
   have hcfg₂_in :
       (⟨some (injΛ₂ h₂.tm.main), v₀,
-        Function.update (Function.update baseOut₁ (.inr 2) []) (injK₂ h₂.tm.k₀) in₂⟩ :
+        update (update baseOut₁ (.inr 2) []) (injK₂ h₂.tm.k₀) in₂⟩ :
         TM2.Cfg Γ' Λ' σ') =
       zq19 injK₂ injΛ₂ (some (.inr 4)) (fun v ↦ (h₁.tm.initialState, v, none)) mkStk₂ init₂ := by
     refine zqf rfl rfl fun j ↦ ?_
     rcases j with ((_ | k) | j)
     · rfl
-    · dsimp only [zq19, mkStk₂, init₂, initList, baseOut₁, emptyStk, injK₂, Function.comp_apply]
+    · dsimp only [zq19, mkStk₂, init₂, initList, baseOut₁, emptyStk, injK₂, comp_apply]
       by_cases hk : k = h₂.tm.k₀ <;> [subst hk; skip] <;> simp [*]
     · fin_cases j <;> rfl
   rw [hcfg₂_in] at hp4
   have hout₂ := h₂.outputsFun a
   have hp5 : ∃ s ≤ h₂.time.eval L.length,
-      (flip bind (TM2.step zqb))^[s]
+      (flip bind (step zqb))^[s]
         (some (zq19 injK₂ injΛ₂ (some (.inr 4))
           (fun v ↦ (h₁.tm.initialState, v, none)) mkStk₂ init₂)) =
         some (zq19 injK₂ injΛ₂ (some (.inr 4))
@@ -1208,8 +1190,8 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
         · rfl
         · by_cases hk : k' = k
           · subst hk; simp [mkStk₂, injK₂]
-          · rw [Function.update_of_ne (a := Sum.inl (Sum.inr k')) (a' := injK₂ k)
-              (fun h ↦ hk (Sum.inr.inj (Sum.inl.inj h)))]; simp [mkStk₂, hk]
+          · rw [Function.update_of_ne (a := inl (inr k')) (a' := injK₂ k)
+              (fun h ↦ hk (inr.inj (inl.inj h)))]; simp [mkStk₂, hk]
         · fin_cases j <;> rfl)
       (h₂.tm.m : h₂.tm.Λ → TM2.Stmt (fun k ↦ Γ' (injK₂ k)) h₂.tm.Λ h₂.tm.σ) zqb (fun _ ↦ rfl)
       hout₂.steps
@@ -1217,22 +1199,22 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
   have hcfg₂_out : zq19 injK₂ injΛ₂ (some (.inr 4))
       (fun v ↦ (h₁.tm.initialState, v, none)) mkStk₂ halt₂ =
       ⟨some (.inr 4), v₀,
-        Function.update (Function.update baseOut₁ (injK₂ h₂.tm.k₁) out₂) (.inr 4) []⟩ := by
+        update (update baseOut₁ (injK₂ h₂.tm.k₁) out₂) (.inr 4) []⟩ := by
     refine zqf rfl rfl fun j ↦ ?_
     rcases j with ((_ | k) | j)
     · rfl
     · change (zq19 injK₂ injΛ₂ (some (.inr 4))
-          (fun v ↦ (h₁.tm.initialState, v, none)) mkStk₂ halt₂).stk (Sum.inl (Sum.inr k)) =
-        Function.update (Function.update baseOut₁ (injK₂ h₂.tm.k₁) out₂) (.inr 4) []
-          (Sum.inl (Sum.inr k))
+          (fun v ↦ (h₁.tm.initialState, v, none)) mkStk₂ halt₂).stk (inl (inr k)) =
+        update (update baseOut₁ (injK₂ h₂.tm.k₁) out₂) (.inr 4) []
+          (inl (inr k))
       dsimp only [zq19, mkStk₂, halt₂, haltList, baseOut₁, emptyStk]
-      rw [Function.update_of_ne (a := (Sum.inl (Sum.inr k) : K')) (a' := (Sum.inr 4 : K'))
+      rw [Function.update_of_ne (a := (inl (inr k) : K')) (a' := (inr 4 : K'))
         (fun h ↦ nomatch h)]
       by_cases hk : k = h₂.tm.k₁
       · subst hk; simp [injK₂]
-      · rw [Function.update_of_ne (a := (Sum.inl (Sum.inr k) : K')) (a' := injK₂ h₂.tm.k₁)
-          (fun h ↦ hk (Sum.inr.inj (Sum.inl.inj h))),
-          Function.update_of_ne (a := (Sum.inl (Sum.inr k) : K')) (a' := (Sum.inr 3 : K'))
+      · rw [Function.update_of_ne (a := (inl (inr k) : K')) (a' := injK₂ h₂.tm.k₁)
+          (fun h ↦ hk (inr.inj (inl.inj h))),
+          Function.update_of_ne (a := (inl (inr k) : K')) (a' := (inr 3 : K'))
           (fun h ↦ nomatch h)]
         simp [hk]
     · fin_cases j <;> rfl
@@ -1247,40 +1229,40 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
     simp [out₂, ← List.map_reverse]
   rw [hy₂_eq] at hp6
   have hstk_67 :
-      Function.update (Function.update baseOut₁ (injK₂ h₂.tm.k₁) []) (.inr 4) y₂.reverse =
-      Function.update (Function.update baseOut₁ (.inr 4) (y₂.reverse : List (Γ' (.inr 4))))
+      update (update baseOut₁ (injK₂ h₂.tm.k₁) []) (.inr 4) y₂.reverse =
+      update (update baseOut₁ (.inr 4) (y₂.reverse : List (Γ' (.inr 4))))
         (.inr 5) [] := by
     funext j; rcases j with ((_ | k) | j)
     · rfl
     · by_cases hk : k = h₂.tm.k₁ <;> [subst hk; skip] <;> simp [baseOut₁, emptyStk, injK₂, *]
     · fin_cases j <;> rfl
   rw [hstk_67] at hp6
-  have hp7 := zq10 zqb (.inr 4) (.inr 5) (fun h ↦ by cases h) Sum.inr
+  have hp7 := zq10 zqb (.inr 4) (.inr 5) (fun h ↦ by cases h) inr
     (fun s ↦ match s.2.2 with | some (.inr (.inr (.inr (.inr (.inr u))))) => some u | _ => none)
     (fun o ↦ mkScr (o.map fun u ↦ .inr (.inr (.inr (.inr (.inr u)))))) v₀ (fun _ ↦ rfl) rfl
     (.inr 5) (some (.inr 6)) (zq1d (βΓ ⊕ γΓ)) zq1l rfl
     baseOut₁ (y₂.reverse : List (Γ' (.inr 4))) ([] : List (Γ' (.inr 5)))
-  rw [List.reverse_reverse, List.append_nil, List.length_reverse] at hp7
-  have hstk_78 : Function.update (Function.update baseOut₁ (.inr 4) []) (.inr 5) (y₂.map Sum.inr) =
-      Function.update (Function.update emptyStk (.inr 3) (y₁.reverse : List (Γ' (.inr 3))))
-        (.inr 5) (y₂.map Sum.inr) :=
+  rw [reverse_reverse, append_nil, length_reverse] at hp7
+  have hstk_78 : update (update baseOut₁ (.inr 4) []) (.inr 5) (y₂.map inr) =
+      update (update emptyStk (.inr 3) (y₁.reverse : List (Γ' (.inr 3))))
+        (.inr 5) (y₂.map inr) :=
     funext fun j ↦ by rcases j with ((_ | _) | j) <;> [rfl; rfl; (fin_cases j <;> rfl)]
   rw [hstk_78] at hp7
-  have hp8 := zq10 zqb (.inr 3) (.inr 5) (fun h ↦ by cases h) Sum.inl
+  have hp8 := zq10 zqb (.inr 3) (.inr 5) (fun h ↦ by cases h) inl
     (fun s ↦ match s.2.2 with | some (.inr (.inr (.inr (.inr (.inr u))))) => some u | _ => none)
     (fun o ↦ mkScr (o.map fun u ↦ .inr (.inr (.inr (.inr (.inr u)))))) v₀ (fun _ ↦ rfl) rfl
     (.inr 6) none (zq1d (βΓ ⊕ γΓ)) zq1l rfl
-    emptyStk (y₁.reverse : List (Γ' (.inr 3))) (y₂.map Sum.inr : List (Γ' (.inr 5)))
-  rw [List.reverse_reverse, List.length_reverse] at hp8
-  have hstk_end : Function.update (Function.update emptyStk (.inr 3) []) (.inr 5)
-      (y₁.map Sum.inl ++ y₂.map Sum.inr) =
-      Function.update emptyStk (.inr 5) (y₁.map Sum.inl ++ y₂.map Sum.inr) :=
+    emptyStk (y₁.reverse : List (Γ' (.inr 3))) (y₂.map inr : List (Γ' (.inr 5)))
+  rw [reverse_reverse, length_reverse] at hp8
+  have hstk_end : update (update emptyStk (.inr 3) []) (.inr 5)
+      (y₁.map inl ++ y₂.map inr) =
+      update emptyStk (.inr 5) (y₁.map inl ++ y₂.map inr) :=
     funext fun j ↦ by rcases j with ((_ | _) | j) <;> [rfl; rfl; (fin_cases j <;> rfl)]
   rw [hstk_end] at hp8
   have hev_final : ∃ s ≤ pTime.eval L.length,
-      (flip bind (TM2.step zqb))^[s]
-        (some ⟨some (.inr 0), v₀, Function.update emptyStk (.inr 0) L⟩) =
-        some ⟨none, v₀, Function.update emptyStk (.inr 5) (y₁.map Sum.inl ++ y₂.map Sum.inr)⟩ := by
+      (flip bind (step zqb))^[s]
+        (some ⟨some (.inr 0), v₀, update emptyStk (.inr 0) L⟩) =
+        some ⟨none, v₀, update emptyStk (.inr 5) (y₁.map inl ++ y₂.map inr)⟩ := by
     rcases zqe
       (zqe
         (zqe
@@ -1294,13 +1276,13 @@ noncomputable def TM2ComputableInPolyTime.prodMk {α β γ αΓ βΓ γΓ : Type
     have hout₁_len : out₁.length = y₁.length := by simp [out₁]
     have hout₂_len : out₂.length = y₂.length := by simp [out₂]
     refine ⟨s, hs.trans ?_, hev⟩
-    simp only [pTime, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_X,
-      Polynomial.eval_C]; omega
+    simp only [pTime, eval_add, eval_mul, eval_X,
+      eval_C]; omega
   refine @zq2c K' _ _ (.inr 0) (.inr 5) Γ' instΓ0 Λ' _ (.inr 0) σ' _ v₀ zqb
-    (L : List (Γ' (.inr 0))) (y₁.map Sum.inl ++ y₂.map Sum.inr : List (Γ' (.inr 5)))
+    (L : List (Γ' (.inr 0))) (y₁.map inl ++ y₂.map inr : List (Γ' (.inr 5)))
     (pTime.eval L.length)
-    ⟨some (.inr 0), v₀, Function.update emptyStk (.inr 0) L⟩
-    ⟨none, v₀, Function.update emptyStk (.inr 5) (y₁.map Sum.inl ++ y₂.map Sum.inr)⟩
+    ⟨some (.inr 0), v₀, update emptyStk (.inr 0) L⟩
+    ⟨none, v₀, update emptyStk (.inr 5) (y₁.map inl ++ y₂.map inr)⟩
     ⟨rfl, rfl, rfl, fun j hj ↦ ?_⟩ ⟨rfl, rfl, rfl, fun j hj ↦ ?_⟩ hev_final
   · rcases j with ((_ | _) | j) <;> [rfl; rfl; (fin_cases j <;> first | exact (hj rfl).elim | rfl)]
   · rcases j with ((_ | _) | j) <;> [rfl; rfl; (fin_cases j <;> first | exact (hj rfl).elim | rfl)]
@@ -1321,17 +1303,15 @@ theorem zq0.prodMk {α β γ αΓ βΓ γΓ : Type} [Finite βΓ] [Finite γΓ]
     {ea : α → List αΓ} {eb : β → List βΓ} {ec : γ → List γΓ} {f₁ : α → β} {f₂ : α → γ}
     (hf₁ : zq0 ea eb f₁) (hf₂ : zq0 ea ec f₂) :
     zq0 ea (zq6 eb ec) (fun a ↦ (f₁ a, f₂ a)) := by
-  let _ := Fintype.ofFinite βΓ
-  let _ := Fintype.ofFinite γΓ
+  let _ := ofFinite βΓ
+  let _ := ofFinite γΓ
   let ⟨M₁⟩ := hf₁; let ⟨M₂⟩ := hf₂; exact ⟨M₁.prodMk M₂⟩
 
 end Computability
 
 end
 
-end PLM34
 
-section PLM35
 
 section
 
@@ -1369,7 +1349,7 @@ namespace Turing
 open Computability StateTransition
 
 noncomputable def zqb2 (op : Bool → Bool) :
-    TM2ComputableInPolyTime encodeBool encodeBool op where
+    PTime encodeBool encodeBool op where
   tm :=
     { K := Bool, k₀ := false, k₁ := true, Γ := fun _ ↦ Bool, Λ := Unit, main := (),
       σ := Option Bool, initialState := none,
@@ -1380,17 +1360,17 @@ noncomputable def zqb2 (op : Bool → Bool) :
   time := 1
   outputsFun b :=
     { steps := 1
-      evals_in_steps := congrArg some (zqf rfl rfl fun k ↦ by cases k <;> cases b <;> rfl)
+      evals_in_steps := cs (zqf rfl rfl fun k ↦ by cases k <;> cases b <;> rfl)
       steps_le_m := by simp }
 
 noncomputable def zqcu :
-    TM2ComputableInPolyTime encodeBool encodeBool Bool.not :=
+    PTime encodeBool encodeBool Bool.not :=
   zqb2 Bool.not
 
 abbrev zqip : Bool → Type | false => Bool ⊕ Bool | true => Bool
 
 noncomputable def zq5j (op : Bool → Bool → Bool) :
-    TM2ComputableInPolyTime (zq6 encodeBool encodeBool) encodeBool
+    PTime (zq6 encodeBool encodeBool) encodeBool
       (fun p ↦ op p.1 p.2) where
   tm :=
     { K := Bool, k₀ := false, k₁ := true, Γ := zqip, Λ := Unit, main := (),
@@ -1413,12 +1393,12 @@ noncomputable def zq5j (op : Bool → Bool → Bool) :
       steps_le_m := by simp }
 
 noncomputable def zqcy :
-    TM2ComputableInPolyTime (zq6 encodeBool encodeBool) encodeBool
+    PTime (zq6 encodeBool encodeBool) encodeBool
       (fun p ↦ p.1 && p.2) :=
   zq5j Bool.and
 
 noncomputable def zqd9 :
-    TM2ComputableInPolyTime (zq6 encodeBool encodeBool) encodeBool
+    PTime (zq6 encodeBool encodeBool) encodeBool
       (fun p ↦ p.1 || p.2) :=
   zq5j Bool.or
 
@@ -1426,18 +1406,18 @@ def zqn (n : ℕ) : List Unit := List.replicate n ()
 
 noncomputable def zq5a {α αΓ : Type} [Fintype αΓ]
     (ea : α → List αΓ) :
-    TM2ComputableInPolyTime ea zqn (fun a ↦ (ea a).length) := by
+    PTime ea zqn (fun a ↦ (ea a).length) := by
   let M := zq2i αΓ Unit (fun _ ↦ some ())
   refine
     { tm := M.tm, inputAlphabet := M.inputAlphabet, outputAlphabet := M.outputAlphabet,
       time := M.time, outputsFun := fun a ↦ ?_ }
   have hflt : (ea a).filterMap (fun _ ↦ some ()) = zqn (ea a).length := by
     dsimp only [zqn]
-    induction ea a with | nil => rfl | cons _ _ ih => simp [List.replicate_succ, ih]
+    induction ea a with | nil => rfl | cons _ _ ih => simp [replicate_succ, ih]
   simpa only [id_eq, hflt] using M.outputsFun (ea a)
 
 noncomputable def zq8d :
-    TM2ComputableInPolyTime (zq6 zqn zqn) zqn
+    PTime (zq6 zqn zqn) zqn
       (fun p ↦ p.1 + p.2) :=
   let M := zq5a (zq6 zqn zqn)
   { tm := M.tm, inputAlphabet := M.inputAlphabet, outputAlphabet := M.outputAlphabet,
@@ -1453,18 +1433,18 @@ def zq5y : Fin 5 → TM2.Stmt zqfm (Fin 5) (Option (Unit ⊕ Unit))
         (.push 2 (fun _ ↦ ()) (.load (fun _ ↦ none) (.goto fun _ ↦ 0))))
       (.load (fun _ ↦ none) (.goto fun _ ↦ 1)))
   | 1 =>
-    .pop 1 (fun _ o ↦ o.map Sum.inl) (.branch Option.isSome
+    .pop 1 (fun _ o ↦ o.map inl) (.branch Option.isSome
       (.load (fun _ ↦ none) (.goto fun _ ↦ 2)) (.load (fun _ ↦ none) (.goto fun _ ↦ 4)))
   | 2 =>
-    .pop 2 (fun _ o ↦ o.map Sum.inl) (.branch Option.isSome
+    .pop 2 (fun _ o ↦ o.map inl) (.branch Option.isSome
       (.push 3 (fun _ ↦ ()) (.push 4 (fun _ ↦ ()) (.load (fun _ ↦ none) (.goto fun _ ↦ 2))))
       (.load (fun _ ↦ none) (.goto fun _ ↦ 3)))
   | 3 =>
-    .pop 3 (fun _ o ↦ o.map Sum.inl) (.branch Option.isSome
+    .pop 3 (fun _ o ↦ o.map inl) (.branch Option.isSome
       (.push 2 (fun _ ↦ ()) (.load (fun _ ↦ none) (.goto fun _ ↦ 3)))
       (.load (fun _ ↦ none) (.goto fun _ ↦ 1)))
   | 4 =>
-    .pop 2 (fun _ o ↦ o.map Sum.inl) (.branch Option.isSome
+    .pop 2 (fun _ o ↦ o.map inl) (.branch Option.isSome
       (.load (fun _ ↦ none) (.goto fun _ ↦ 4)) (.load (fun _ ↦ none) .halt))
 
 def zq4m (l : Option (Fin 5)) (u₀ : List (Unit ⊕ Unit)) (n₁ n₂ n₃ n₄ : ℕ) :
@@ -1474,7 +1454,7 @@ def zq4m (l : Option (Fin 5)) (u₀ : List (Unit ⊕ Unit)) (n₁ n₂ n₃ n₄
     | 3 => List.replicate n₃ () | 4 => List.replicate n₄ ()⟩
 
 noncomputable def zq8b :
-    TM2ComputableInPolyTime (zq6 zqn zqn) zqn
+    PTime (zq6 zqn zqn) zqn
       (fun p ↦ p.1 * p.2) where
   tm :=
     { K := Fin 5, k₀ := 0, k₁ := 4, Γ := zqfm, Λ := Fin 5, main := 0,
@@ -1487,77 +1467,77 @@ noncomputable def zq8b :
     let L := zq6 zqn zqn (m, n)
     let instΓ0 : Fintype (zqfm 0) := inferInstanceAs (Fintype (Unit ⊕ Unit))
     have hmap_in : List.map (Equiv.refl (Unit ⊕ Unit)).invFun
-        (zq6 zqn zqn (m, n)) = L := List.map_id L
+        (zq6 zqn zqn (m, n)) = L := map_id L
     have hmap_out : List.map (Equiv.refl Unit).invFun (zqn (m * n)) =
-        zqn (m * n) := List.map_id _
+        zqn (m * n) := map_id _
     dsimp only; rw [hmap_in, hmap_out]
     have hsplit : ∀ (u : List (Unit ⊕ Unit)) (a b : ℕ), ∃ s ≤ u.length + 1,
-        (flip bind (TM2.step zq5y))^[s] (some (zq4m (some 0) u a b 0 0)) =
+        (flip bind (step zq5y))^[s] (some (zq4m (some 0) u a b 0 0)) =
           some (zq4m (some 1) []
             (a + (u.filter Sum.isLeft).length) (b + (u.filter Sum.isRight).length) 0 0) := by
       intro u; induction u with
       | nil =>
         intro a b; refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | cons x xs ih =>
-        intro a b; rw [List.length_cons, Nat.add_right_comm]
+        intro a b; rw [length_cons, Nat.add_right_comm]
         rcases x with ⟨⟩ | ⟨⟩
-        · simp only [List.filter_cons, Sum.isLeft_inl, ↓reduceIte, List.length_cons,
+        · simp only [filter_cons, Sum.isLeft_inl, ↓reduceIte, length_cons,
             Sum.isRight_inl, Bool.false_eq_true]
           rw [show a + ((xs.filter Sum.isLeft).length + 1) =
             (a + 1) + (xs.filter Sum.isLeft).length by omega]
           refine zq8 ?_ (ih (a + 1) b)
-          exact congrArg some (zqf rfl rfl fun i ↦ by
-            fin_cases i <;> simp [zq5y, TM2.stepAux, zq4m, List.replicate_succ])
-        · simp only [List.filter_cons, Sum.isLeft_inr, Bool.false_eq_true, ↓reduceIte,
-            Sum.isRight_inr, List.length_cons]
+          exact cs (zqf rfl rfl fun i ↦ by
+            fin_cases i <;> simp [zq5y, stepAux, zq4m, replicate_succ])
+        · simp only [filter_cons, Sum.isLeft_inr, Bool.false_eq_true, ↓reduceIte,
+            Sum.isRight_inr, length_cons]
           rw [show b + ((xs.filter Sum.isRight).length + 1) =
             (b + 1) + (xs.filter Sum.isRight).length by omega]
           refine zq8 ?_ (ih a (b + 1))
-          exact congrArg some (zqf rfl rfl fun i ↦ by
-            fin_cases i <;> simp [zq5y, TM2.stepAux, zq4m, List.replicate_succ])
+          exact cs (zqf rfl rfl fun i ↦ by
+            fin_cases i <;> simp [zq5y, stepAux, zq4m, replicate_succ])
     have hinner : ∀ (b c out a : ℕ), ∃ s ≤ b + 1,
-        (flip bind (TM2.step zq5y))^[s] (some (zq4m (some 2) [] a b c out)) =
+        (flip bind (step zq5y))^[s] (some (zq4m (some 2) [] a b c out)) =
           some (zq4m (some 3) [] a 0 (c + b) (out + b)) := fun b ↦ by
       induction b with
       | zero =>
         intro c out a; refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | succ b ih =>
         intro c out a; rw [Nat.add_right_comm]
         have heq := ih (c + 1) (out + 1) a
         rw [show c + 1 + b = c + (b + 1) by omega, show out + 1 + b = out + (b + 1) by omega] at heq
         refine zq8 ?_ heq
-        exact congrArg some (zqf rfl rfl fun i ↦ by
-          fin_cases i <;> simp [zq5y, TM2.stepAux, zq4m, List.replicate_succ])
+        exact cs (zqf rfl rfl fun i ↦ by
+          fin_cases i <;> simp [zq5y, stepAux, zq4m, replicate_succ])
     have hrestore : ∀ (c b out a : ℕ), ∃ s ≤ c + 1,
-        (flip bind (TM2.step zq5y))^[s] (some (zq4m (some 3) [] a b c out)) =
+        (flip bind (step zq5y))^[s] (some (zq4m (some 3) [] a b c out)) =
           some (zq4m (some 1) [] a (b + c) 0 out) := fun c ↦ by
       induction c with
       | zero =>
         intro b out a; refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | succ c ih =>
         intro b out a; rw [Nat.add_right_comm]
         have heq := ih (b + 1) out a
         rw [show b + 1 + c = b + (c + 1) by omega] at heq
         refine zq8 ?_ heq
-        exact congrArg some (zqf rfl rfl fun i ↦ by
-          fin_cases i <;> simp [zq5y, TM2.stepAux, zq4m, List.replicate_succ])
+        exact cs (zqf rfl rfl fun i ↦ by
+          fin_cases i <;> simp [zq5y, stepAux, zq4m, replicate_succ])
     have houter : ∀ (a b out : ℕ), ∃ s ≤ a * (2 * b + 3) + 1,
-        (flip bind (TM2.step zq5y))^[s] (some (zq4m (some 1) [] a b 0 out)) =
+        (flip bind (step zq5y))^[s] (some (zq4m (some 1) [] a b 0 out)) =
           some (zq4m (some 4) [] 0 b 0 (out + a * b)) := fun a ↦ by
       induction a with
       | zero =>
         intro b out; simp only [Nat.zero_mul, Nat.add_zero]
         refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | succ a ih =>
         intro b out
-        have hstep0 : TM2.step zq5y (zq4m (some 1) [] (a + 1) b 0 out) =
+        have hstep0 : step zq5y (zq4m (some 1) [] (a + 1) b 0 out) =
             some (zq4m (some 2) [] a b 0 out) :=
-          congrArg some (zqf rfl rfl fun i ↦ by
-            fin_cases i <;> simp [zq5y, TM2.stepAux, zq4m, List.replicate_succ])
+          cs (zqf rfl rfl fun i ↦ by
+            fin_cases i <;> simp [zq5y, stepAux, zq4m, replicate_succ])
         have h1 := hinner b 0 out a; rw [Nat.zero_add] at h1
         have h2 := hrestore b 0 (out + b) a; rw [Nat.zero_add] at h2
         have h3 := ih b (out + b)
@@ -1569,26 +1549,26 @@ noncomputable def zq8b :
             Nat.add_one_mul a (2 * b + 3)
           omega), hev⟩
     have hclear : ∀ (b out : ℕ), ∃ s ≤ b + 1,
-        (flip bind (TM2.step zq5y))^[s] (some (zq4m (some 4) [] 0 b 0 out)) =
+        (flip bind (step zq5y))^[s] (some (zq4m (some 4) [] 0 b 0 out)) =
           some (zq4m none [] 0 0 0 out) := fun b ↦ by
       induction b with
       | zero =>
         intro out; refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | succ b ih =>
         intro out; rw [Nat.add_right_comm]
         refine zq8 ?_ (ih out)
-        exact congrArg some (zqf rfl rfl fun i ↦ by
-          fin_cases i <;> simp [zq5y, TM2.stepAux, zq4m, List.replicate_succ])
+        exact cs (zqf rfl rfl fun i ↦ by
+          fin_cases i <;> simp [zq5y, stepAux, zq4m, replicate_succ])
     have hs0 := hsplit L 0 0
     have hfl : (L.filter Sum.isLeft).length = m := by
-      simp [L, zqn, List.filter_append, List.filter_replicate]
+      simp [L, zqn, filter_append, List.filter_replicate]
     have hfr : (L.filter Sum.isRight).length = n := by
-      simp [L, zqn, List.filter_append, List.filter_replicate]
+      simp [L, zqn, filter_append, List.filter_replicate]
     rw [Nat.zero_add, Nat.zero_add, hfl, hfr] at hs0
     have ho0 := houter m n 0; rw [Nat.zero_add] at ho0
     have hev_final : ∃ s ≤ (L.length + 2) * (2 * L.length + 4),
-        (flip bind (TM2.step zq5y))^[s] (some (zq4m (some 0) L 0 0 0 0)) =
+        (flip bind (step zq5y))^[s] (some (zq4m (some 0) L 0 0 0 0)) =
           some (zq4m none [] 0 0 0 (m * n)) := by
       rcases zqe (zqe hs0 ho0) (hclear n (m * n))
         with ⟨s, hs, hev⟩
@@ -1617,7 +1597,7 @@ noncomputable def zq8b :
 
 noncomputable def zqcg {α αΓ : Type} [Fintype αΓ]
     (ea : α → List αΓ) (c : ℕ) : ∀ n : ℕ,
-      TM2ComputableInPolyTime ea zqn (fun a ↦ c * (ea a).length ^ n)
+      PTime ea zqn (fun a ↦ c * (ea a).length ^ n)
   | 0 =>
     let h := zq58 ea zqn c
     { tm := h.tm, inputAlphabet := h.inputAlphabet, outputAlphabet := h.outputAlphabet,
@@ -1628,11 +1608,11 @@ noncomputable def zqcg {α αΓ : Type} [Fintype αΓ]
     { tm := hmul.tm, inputAlphabet := hmul.inputAlphabet, outputAlphabet := hmul.outputAlphabet,
       time := hmul.time,
       outputsFun := fun a ↦ by
-        simpa [Function.comp_apply, pow_succ, ← mul_assoc] using hmul.outputsFun a }
+        simpa [comp_apply, pow_succ, ← mul_assoc] using hmul.outputsFun a }
 
 noncomputable def zqar {α αΓ : Type} [Fintype αΓ]
     (ea : α → List αΓ) (q : Polynomial ℕ) : ∀ d : ℕ,
-      TM2ComputableInPolyTime ea zqn
+      PTime ea zqn
         (fun a ↦ ∑ i ∈ Finset.range d, q.coeff i * (ea a).length ^ i)
   | 0 =>
     let h := zq58 ea zqn 0
@@ -1645,11 +1625,11 @@ noncomputable def zqar {α αΓ : Type} [Fintype αΓ]
     { tm := hsum.tm, inputAlphabet := hsum.inputAlphabet, outputAlphabet := hsum.outputAlphabet,
       time := hsum.time,
       outputsFun := fun a ↦ by
-        simpa [Function.comp_apply, Finset.sum_range_succ] using hsum.outputsFun a }
+        simpa [comp_apply, Finset.sum_range_succ] using hsum.outputsFun a }
 
 noncomputable def zqh4 {α αΓ : Type} [Fintype αΓ]
     (ea : α → List αΓ) (q : Polynomial ℕ) :
-    TM2ComputableInPolyTime ea zqn (fun a ↦ q.eval (ea a).length) :=
+    PTime ea zqn (fun a ↦ q.eval (ea a).length) :=
   let h := zqar ea q (q.natDegree + 1)
   { tm := h.tm, inputAlphabet := h.inputAlphabet, outputAlphabet := h.outputAlphabet,
     time := h.time,
@@ -1666,16 +1646,16 @@ def zq5w : Fin 4 → TM2.Stmt zqfi (Fin 4) (Option (Bool ⊕ Unit))
         (.push 2 (fun _ ↦ ()) (.load (fun _ ↦ none) (.goto fun _ ↦ 0))))
       (.load (fun _ ↦ none) (.goto fun _ ↦ 1)))
   | 1 =>
-    .pop 1 (fun _ o ↦ o.map Sum.inr) (.branch Option.isSome
-      (.pop 2 (fun _ o ↦ o.map Sum.inr) (.branch Option.isSome
+    .pop 1 (fun _ o ↦ o.map inr) (.branch Option.isSome
+      (.pop 2 (fun _ o ↦ o.map inr) (.branch Option.isSome
         (.load (fun _ ↦ none) (.goto fun _ ↦ 1)) (.load (fun _ ↦ none) (.goto fun _ ↦ 3))))
       (.load (fun _ ↦ none) (.goto fun _ ↦ 2)))
   | 2 =>
-    .pop 2 (fun _ o ↦ o.map Sum.inr) (.branch Option.isSome
+    .pop 2 (fun _ o ↦ o.map inr) (.branch Option.isSome
       (.load (fun _ ↦ none) (.goto fun _ ↦ 2))
       (.push 3 (fun _ ↦ true) (.load (fun _ ↦ none) .halt)))
   | 3 =>
-    .pop 1 (fun _ o ↦ o.map Sum.inr) (.branch Option.isSome
+    .pop 1 (fun _ o ↦ o.map inr) (.branch Option.isSome
       (.load (fun _ ↦ none) (.goto fun _ ↦ 3))
       (.push 3 (fun _ ↦ false) (.load (fun _ ↦ none) .halt)))
 
@@ -1684,7 +1664,7 @@ def zq4l (l : Option (Fin 4)) (u₀ : List (Bool ⊕ Unit)) (n₁ n₂ : ℕ) (o
   ⟨l, none, fun | 0 => u₀ | 1 => List.replicate n₁ () | 2 => List.replicate n₂ () | 3 => out⟩
 
 noncomputable def zq9w :
-    TM2ComputableInPolyTime (zq6 (id : List Bool → List Bool) zqn) encodeBool
+    PTime (zq6 LB zqn) encodeBool
       (fun p ↦ decide (p.1.length ≤ p.2)) where
   tm :=
     { K := Fin 4, k₀ := 0, k₁ := 3, Γ := zqfi, Λ := Fin 4, main := 0,
@@ -1694,100 +1674,100 @@ noncomputable def zq9w :
   outputAlphabet := Equiv.refl Bool
   time := Polynomial.C 2 * Polynomial.X + Polynomial.C 3
   outputsFun := fun ⟨w, B⟩ ↦ by
-    let L := zq6 (id : List Bool → List Bool) zqn (w, B)
+    let L := zq6 LB zqn (w, B)
     let instΓ0 : Fintype (zqfi 0) := inferInstanceAs (Fintype (Bool ⊕ Unit))
     have hmap_in : List.map (Equiv.refl (Bool ⊕ Unit)).invFun
-        (zq6 (id : List Bool → List Bool) zqn (w, B)) = L := List.map_id L
+        (zq6 LB zqn (w, B)) = L := map_id L
     have hmap_out : List.map (Equiv.refl Bool).invFun (encodeBool (decide (w.length ≤ B))) =
-        [decide (w.length ≤ B)] := List.map_id _
+        [decide (w.length ≤ B)] := map_id _
     dsimp only; rw [hmap_in, hmap_out]
     have hsplit : ∀ (u : List (Bool ⊕ Unit)) (a b : ℕ), ∃ s ≤ u.length + 1,
-        (flip bind (TM2.step zq5w))^[s] (some (zq4l (some 0) u a b [])) =
+        (flip bind (step zq5w))^[s] (some (zq4l (some 0) u a b [])) =
           some (zq4l (some 1) []
             (a + (u.filter Sum.isLeft).length) (b + (u.filter Sum.isRight).length) []) := by
       intro u; induction u with
       | nil =>
         intro a b; refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | cons x xs ih =>
-        intro a b; rw [List.length_cons, Nat.add_right_comm]
+        intro a b; rw [length_cons, Nat.add_right_comm]
         rcases x with bit | ⟨⟩
-        · simp only [List.filter_cons, Sum.isLeft_inl, ↓reduceIte, List.length_cons,
+        · simp only [filter_cons, Sum.isLeft_inl, ↓reduceIte, length_cons,
             Sum.isRight_inl, Bool.false_eq_true]
           rw [show a + ((xs.filter Sum.isLeft).length + 1) =
             (a + 1) + (xs.filter Sum.isLeft).length by omega]
           refine zq8 ?_ (ih (a + 1) b)
-          exact congrArg some (zqf rfl rfl fun i ↦ by
-            fin_cases i <;> simp [zq5w, TM2.stepAux, zq4l, List.replicate_succ])
-        · simp only [List.filter_cons, Sum.isLeft_inr, Bool.false_eq_true, ↓reduceIte,
-            Sum.isRight_inr, List.length_cons]
+          exact cs (zqf rfl rfl fun i ↦ by
+            fin_cases i <;> simp [zq5w, stepAux, zq4l, replicate_succ])
+        · simp only [filter_cons, Sum.isLeft_inr, Bool.false_eq_true, ↓reduceIte,
+            Sum.isRight_inr, length_cons]
           rw [show b + ((xs.filter Sum.isRight).length + 1) =
             (b + 1) + (xs.filter Sum.isRight).length by omega]
           refine zq8 ?_ (ih a (b + 1))
-          exact congrArg some (zqf rfl rfl fun i ↦ by
-            fin_cases i <;> simp [zq5w, TM2.stepAux, zq4l, List.replicate_succ])
+          exact cs (zqf rfl rfl fun i ↦ by
+            fin_cases i <;> simp [zq5w, stepAux, zq4l, replicate_succ])
     have hclearT : ∀ b : ℕ, ∃ s ≤ b + 1,
-        (flip bind (TM2.step zq5w))^[s] (some (zq4l (some 2) [] 0 b [])) =
+        (flip bind (step zq5w))^[s] (some (zq4l (some 2) [] 0 b [])) =
           some (zq4l none [] 0 0 [true]) := fun b ↦ by
       induction b with
       | zero =>
         refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | succ b ih =>
         rw [Nat.add_right_comm]
         refine zq8 ?_ ih
-        exact congrArg some (zqf rfl rfl fun i ↦ by
-          fin_cases i <;> simp [zq5w, TM2.stepAux, zq4l, List.replicate_succ])
+        exact cs (zqf rfl rfl fun i ↦ by
+          fin_cases i <;> simp [zq5w, stepAux, zq4l, replicate_succ])
     have hclearF : ∀ a : ℕ, ∃ s ≤ a + 1,
-        (flip bind (TM2.step zq5w))^[s] (some (zq4l (some 3) [] a 0 [])) =
+        (flip bind (step zq5w))^[s] (some (zq4l (some 3) [] a 0 [])) =
           some (zq4l none [] 0 0 [false]) := fun a ↦ by
       induction a with
       | zero =>
         refine zq8 ?_ ⟨0, Nat.zero_le _, rfl⟩
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | succ a ih =>
         rw [Nat.add_right_comm]
         refine zq8 ?_ ih
-        exact congrArg some (zqf rfl rfl fun i ↦ by
-          fin_cases i <;> simp [zq5w, TM2.stepAux, zq4l, List.replicate_succ])
+        exact cs (zqf rfl rfl fun i ↦ by
+          fin_cases i <;> simp [zq5w, stepAux, zq4l, replicate_succ])
     have hcmp : ∀ (a b : ℕ), ∃ s ≤ a + b + 2,
-        (flip bind (TM2.step zq5w))^[s] (some (zq4l (some 1) [] a b [])) =
+        (flip bind (step zq5w))^[s] (some (zq4l (some 1) [] a b [])) =
           some (zq4l none [] 0 0 [decide (a ≤ b)]) := fun a ↦ by
       induction a with
       | zero =>
         intro b; simp only [Nat.zero_le, decide_true, Nat.zero_add]
         refine zq8 ?_ (hclearT b)
-        exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
       | succ a ih =>
         intro b; cases b with
         | zero =>
           rw [show decide (a + 1 ≤ 0) = false by simp, Nat.add_zero]
-          have hst : TM2.step zq5w (zq4l (some 1) [] (a + 1) 0 []) =
+          have hst : step zq5w (zq4l (some 1) [] (a + 1) 0 []) =
               some (zq4l (some 3) [] a 0 []) :=
-            congrArg some (zqf rfl rfl fun i ↦ by
-              fin_cases i <;> simp [zq5w, TM2.stepAux, zq4l, List.replicate_succ])
+            cs (zqf rfl rfl fun i ↦ by
+              fin_cases i <;> simp [zq5w, stepAux, zq4l, replicate_succ])
           rcases zq8 hst (hclearF a) with ⟨s, hs, hev⟩
           exact ⟨s, hs.trans (by omega), hev⟩
         | succ b =>
           simp only [Nat.succ_le_succ_iff]
-          have hst : TM2.step zq5w (zq4l (some 1) [] (a + 1) (b + 1) []) =
+          have hst : step zq5w (zq4l (some 1) [] (a + 1) (b + 1) []) =
               some (zq4l (some 1) [] a b []) :=
-            congrArg some (zqf rfl rfl fun i ↦ by
-              fin_cases i <;> simp [zq5w, TM2.stepAux, zq4l, List.replicate_succ])
+            cs (zqf rfl rfl fun i ↦ by
+              fin_cases i <;> simp [zq5w, stepAux, zq4l, replicate_succ])
           rcases zq8 hst (ih b) with ⟨s, hs, hev⟩
           exact ⟨s, hs.trans (by omega), hev⟩
     have hs0 := hsplit L 0 0
     have hfl : (L.filter Sum.isLeft).length = w.length := by
-      have h1 : (w.map (Sum.inl (β := Unit))).filter Sum.isLeft = w.map Sum.inl := by
+      have h1 : (w.map (inl (β := Unit))).filter Sum.isLeft = w.map inl := by
         induction w with | nil => rfl | cons _ _ _ => simp_all
-      simp [L, zqn, List.filter_append, h1]
+      simp [L, zqn, filter_append, h1]
     have hfr : (L.filter Sum.isRight).length = B := by
-      have h1 : (w.map (Sum.inl (β := Unit))).filter Sum.isRight = [] := by
+      have h1 : (w.map (inl (β := Unit))).filter Sum.isRight = [] := by
         induction w with | nil => rfl | cons _ _ _ => simp_all
-      simp [L, zqn, List.filter_append, h1, List.filter_replicate]
+      simp [L, zqn, filter_append, h1, List.filter_replicate]
     rw [Nat.zero_add, Nat.zero_add, hfl, hfr] at hs0
     have hev_final : ∃ s ≤ 2 * L.length + 3,
-        (flip bind (TM2.step zq5w))^[s] (some (zq4l (some 0) L 0 0 [])) =
+        (flip bind (step zq5w))^[s] (some (zq4l (some 0) L 0 0 [])) =
           some (zq4l none [] 0 0 [decide (w.length ≤ B)]) := by
       rcases zqe hs0 (hcmp w.length B) with ⟨s, hs, hev⟩
       have hlen : L.length = w.length + B := by simp [L, zqn]
@@ -1825,9 +1805,7 @@ end Computability
 
 end
 
-end PLM35
 
-section PLM36
 
 section
 
@@ -1860,15 +1838,15 @@ namespace Turing
 open Computability StateTransition
 
 lemma zq5k {K Λ σ : Type} [DecidableEq K] {Γ : K → Type} {p : Λ → TM2.Stmt Γ Λ σ}
-    {a b : TM2.Cfg Γ Λ σ} (h : TM2.step p a = some b) :
-    ∃ s ≤ 1, (flip bind (TM2.step p))^[s] (some a) = some b :=
+    {a b : TM2.Cfg Γ Λ σ} (h : step p a = some b) :
+    ∃ s ≤ 1, (flip bind (step p))^[s] (some a) = some b :=
   zq8 h ⟨0, Nat.zero_le _, rfl⟩
 
 lemma zq50 {K Λ σ : Type} [DecidableEq K] {Γ : K → Type} {p : Λ → TM2.Stmt Γ Λ σ}
     {a b c : TM2.Cfg Γ Λ σ} {n : ℕ}
-    (ht : ∃ s ≤ n, (flip bind (TM2.step p))^[s] (some b) = some c)
-    (h : TM2.step p a = some b) :
-    ∃ s ≤ n + 1, (flip bind (TM2.step p))^[s] (some a) = some c :=
+    (ht : ∃ s ≤ n, (flip bind (step p))^[s] (some b) = some c)
+    (h : step p a = some b) :
+    ∃ s ≤ n + 1, (flip bind (step p))^[s] (some a) = some c :=
   zq8 h ht
 
 abbrev zqbh (βΓ : Type) : Fin 3 → Type | 0 => Bool ⊕ (βΓ ⊕ βΓ) | 1 | 2 => βΓ
@@ -1892,7 +1870,7 @@ def zq8j (βΓ : Type) (bOpt : Option βΓ) :
         (.load (fun _ ↦ (false, none)) (.goto fun _ ↦ 2)))
   | 2 => zq2s 1 2 id
       (fun s ↦ match s.2 with | some (.inr (.inl x)) => some x | _ => none)
-      (fun o ↦ (false, o.map (Sum.inr ∘ Sum.inl))) (false, none) 2 none bOpt
+      (fun o ↦ (false, o.map (inr ∘ inl))) (false, none) 2 none bOpt
 
 def zq3k (βΓ : Type) (l : Option (Fin 3)) (flag : Bool)
     (u₀ : List (Bool ⊕ (βΓ ⊕ βΓ))) (u₁ u₂ : List βΓ) :
@@ -1900,7 +1878,7 @@ def zq3k (βΓ : Type) (l : Option (Fin 3)) (flag : Bool)
   ⟨l, (flag, none), fun | 0 => u₀ | 1 => u₁ | 2 => u₂⟩
 
 noncomputable def zqb0 (βΓ : Type) [Fintype βΓ] :
-    TM2ComputableInPolyTime
+    PTime
       (zq6 encodeBool (zq6 (id : List βΓ → List βΓ) (id : List βΓ → List βΓ)))
       (id : List βΓ → List βΓ) (fun p ↦ if p.1 then p.2.1 else p.2.2) where
   tm :=
@@ -1912,18 +1890,18 @@ noncomputable def zqb0 (βΓ : Type) [Fintype βΓ] :
   time := Polynomial.C 2 * Polynomial.X + Polynomial.C 3
   outputsFun := fun ⟨b, y₁, y₂⟩ ↦ by
     let bOpt := zq1d βΓ; let zqb := zq8j βΓ bOpt
-    let rest : List (Bool ⊕ (βΓ ⊕ βΓ)) := (y₁.map Sum.inl ++ y₂.map Sum.inr).map Sum.inr
-    let L : List (Bool ⊕ (βΓ ⊕ βΓ)) := Sum.inl b :: rest
+    let rest : List (Bool ⊕ (βΓ ⊕ βΓ)) := (y₁.map inl ++ y₂.map inr).map inr
+    let L : List (Bool ⊕ (βΓ ⊕ βΓ)) := inl b :: rest
     have hL : zq6 encodeBool (zq6 id id) (b, (y₁, y₂)) = L := by
       simp [zq1v, encodeBool, L, rest]
-    have hstep0 : TM2.step zqb (zq3k βΓ (some 0) false L [] []) =
+    have hstep0 : step zqb (zq3k βΓ (some 0) false L [] []) =
         some (zq3k βΓ (some 1) b rest [] []) :=
-      congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+      cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
     have hpick : rest.filterMap (zq8k b) = if b then y₁ else y₂ := by
-      cases b <;> simp [rest, List.map_append, List.filterMap_append, List.filterMap_map,
-        zq8k, Function.comp_def]
+      cases b <;> simp [rest, map_append, filterMap_append, filterMap_map,
+        zq8k, comp_def]
     have hev : ∃ s ≤ 2 * L.length + 3,
-        (flip bind (TM2.step zqb))^[s] (some (zq3k βΓ (some 0) false L [] [])) =
+        (flip bind (step zqb))^[s] (some (zq3k βΓ (some 0) false L [] [])) =
           some (zq3k βΓ none false [] [] (if b then y₁ else y₂)) := by
       rcases hb : bOpt with _ | d
       · have hnil : (if b then y₁ else y₂) = [] := by
@@ -1934,56 +1912,56 @@ noncomputable def zqb0 (βΓ : Type) [Fintype βΓ] :
             rw [show zq1d βΓ = none from hb] at hs; cases hs
         rw [hnil]
         have hclr : ∀ (u : List (Bool ⊕ (βΓ ⊕ βΓ))) (fl : Bool), ∃ s ≤ u.length + 1,
-            (flip bind (TM2.step zqb))^[s] (some (zq3k βΓ (some 1) fl u [] [])) =
+            (flip bind (step zqb))^[s] (some (zq3k βΓ (some 1) fl u [] [])) =
               some (zq3k βΓ none false [] [] []) := fun u ↦ by
           induction u with
           | nil =>
-            intro fl; refine zq5k ?_; change some (TM2.stepAux (zqb 1) (fl, none) _) = _
-            simp only [zqb, zq8j, hb, TM2.stepAux, zq3k]
-            exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+            intro fl; refine zq5k ?_; change some (stepAux (zqb 1) (fl, none) _) = _
+            simp only [zqb, zq8j, hb, stepAux, zq3k]
+            exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
           | cons _ _ ih =>
-            intro fl; rw [List.length_cons, Nat.add_right_comm]
-            refine zq50 (ih false) ?_; change some (TM2.stepAux (zqb 1) (fl, none) _) = _
-            simp only [zqb, zq8j, hb, TM2.stepAux, zq3k]
-            exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+            intro fl; rw [length_cons, Nat.add_right_comm]
+            refine zq50 (ih false) ?_; change some (stepAux (zqb 1) (fl, none) _) = _
+            simp only [zqb, zq8j, hb, stepAux, zq3k]
+            exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
         rcases zq8 hstep0 (hclr rest b) with ⟨s, hs, h⟩
         exact ⟨s, hs.trans (by simp [L]; omega), h⟩
       · have hflt : ∀ (u : List (Bool ⊕ (βΓ ⊕ βΓ))) (acc : List βΓ), ∃ s ≤ u.length + 1,
-            (flip bind (TM2.step zqb))^[s] (some (zq3k βΓ (some 1) b u acc [])) =
+            (flip bind (step zqb))^[s] (some (zq3k βΓ (some 1) b u acc [])) =
               some (zq3k βΓ (some 2) false []
                 ((u.filterMap (zq8k b)).reverse ++ acc) []) := fun u ↦ by
           induction u with
           | nil =>
-            intro acc; refine zq5k ?_; change some (TM2.stepAux (zqb 1) (b, none) _) = _
-            simp only [zqb, zq8j, hb, TM2.stepAux, zq3k, List.filterMap_nil,
-              List.reverse_nil, List.nil_append]
-            exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+            intro acc; refine zq5k ?_; change some (stepAux (zqb 1) (b, none) _) = _
+            simp only [zqb, zq8j, hb, stepAux, zq3k, filterMap_nil,
+              reverse_nil, nil_append]
+            exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
           | cons x _ ih =>
-            intro acc; rw [List.length_cons, Nat.add_right_comm]
+            intro acc; rw [length_cons, Nat.add_right_comm]
             rcases hpx : zq8k b x with _ | y
             · simp only [List.filterMap_cons_none hpx]; refine zq50 (ih acc) ?_
-              change some (TM2.stepAux (zqb 1) (b, none) _) = _
+              change some (stepAux (zqb 1) (b, none) _) = _
               dsimp only [zqb, zq8j]; rw [hb]
-              dsimp only [TM2.stepAux, zq3k, List.head?_cons, Option.bind_some]; rw [hpx]
-              exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
-            · simp only [List.filterMap_cons_some hpx, List.reverse_cons, List.append_assoc,
+              dsimp only [stepAux, zq3k, head?_cons, Option.bind_some]; rw [hpx]
+              exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+            · simp only [List.filterMap_cons_some hpx, reverse_cons, append_assoc,
                 List.singleton_append]; refine zq50 (ih (y :: acc)) ?_
-              change some (TM2.stepAux (zqb 1) (b, none) _) = _
+              change some (stepAux (zqb 1) (b, none) _) = _
               dsimp only [zqb, zq8j]; rw [hb]
-              dsimp only [TM2.stepAux, zq3k, List.head?_cons, Option.bind_some]; rw [hpx]
-              exact congrArg some (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
-        have h1 := hflt rest []; rw [List.append_nil, hpick] at h1
+              dsimp only [stepAux, zq3k, head?_cons, Option.bind_some]; rw [hpx]
+              exact cs (zqf rfl rfl fun i ↦ by fin_cases i <;> rfl)
+        have h1 := hflt rest []; rw [append_nil, hpick] at h1
         let emptyStk : ∀ k : Fin 3, List (zqbh βΓ k) := fun _ ↦ []
         rw [show zq3k βΓ (some 2) false [] (if b then y₁ else y₂).reverse [] =
             ⟨some 2, (false, none),
-              Function.update (Function.update emptyStk 1 (if b then y₁ else y₂).reverse) 2 []⟩
+              update (update emptyStk 1 (if b then y₁ else y₂).reverse) 2 []⟩
             from zqf rfl rfl fun i ↦ by fin_cases i <;> rfl] at h1
         have h2 := zq10 zqb 1 2 (by decide) id
           (fun s ↦ match s.2 with | some (.inr (.inl x)) => some x | _ => none)
-          (fun o ↦ (false, o.map (Sum.inr ∘ Sum.inl))) (false, none) (fun _ ↦ rfl) rfl
+          (fun o ↦ (false, o.map (inr ∘ inl))) (false, none) (fun _ ↦ rfl) rfl
           2 none bOpt zq1l rfl emptyStk (if b then y₁ else y₂).reverse []
-        rw [List.reverse_reverse, List.map_id, List.append_nil, List.length_reverse] at h2
-        rw [show (⟨none, (false, none), Function.update (Function.update emptyStk 1 []) 2
+        rw [reverse_reverse, map_id, append_nil, length_reverse] at h2
+        rw [show (⟨none, (false, none), update (update emptyStk 1 []) 2
               (if b then y₁ else y₂)⟩ :
               TM2.Cfg (zqbh βΓ) (Fin 3) (Bool × Option (Bool ⊕ (βΓ ⊕ βΓ)))) =
             zq3k βΓ none false [] [] (if b then y₁ else y₂)
@@ -1993,9 +1971,9 @@ noncomputable def zqb0 (βΓ : Type) [Fintype βΓ] :
           rw [← hpick]; exact List.length_filterMap_le (zq8k b) rest
         exact ⟨s, hs.trans (by simp [L]; omega), htot⟩
     let instΓ0 : Fintype (zqbh βΓ 0) := inferInstanceAs (Fintype (Bool ⊕ (βΓ ⊕ βΓ)))
-    have hmi : List.map (Equiv.refl (Bool ⊕ (βΓ ⊕ βΓ))).invFun L = L := List.map_id L
+    have hmi : List.map (Equiv.refl (Bool ⊕ (βΓ ⊕ βΓ))).invFun L = L := map_id L
     have hmo : List.map (Equiv.refl βΓ).invFun (if b then y₁ else y₂) =
-        if b then y₁ else y₂ := List.map_id _
+        if b then y₁ else y₂ := map_id _
     dsimp only [id_eq]; rw [hL, hmi, hmo]
     exact TM2OutputsInTime.mono (@zq2c (Fin 3) _ _ 0 2 (zqbh βΓ) instΓ0
       (Fin 3) _ 0 (Bool × Option (Bool ⊕ (βΓ ⊕ βΓ))) _ (false, none) zqb L (if b then y₁ else y₂)
@@ -2009,17 +1987,17 @@ noncomputable def zqe8 {β : Type} {eb : β → List Bool} {f : List Bool → β
     {Λ : Type} [Fintype Λ] (main : Λ) (zqb : Λ → TM2.Stmt (fun _ : Bool ↦ Bool) Λ (Option Bool))
     (c : ℕ)
     (h : ∀ L, ∃ s ≤ L.length + c,
-      (flip bind (TM2.step zqb))^[s] (some ⟨some main, none, fun | false => L | true => []⟩) =
+      (flip bind (step zqb))^[s] (some ⟨some main, none, fun | false => L | true => []⟩) =
         some ⟨none, none, fun | false => [] | true => eb (f L)⟩) :
-    TM2ComputableInPolyTime (id : List Bool → List Bool) eb f where
+    PTime LB eb f where
   tm := { K := Bool, k₀ := false, k₁ := true, Γ := fun _ ↦ Bool, Λ := Λ, main := main,
           σ := Option Bool, initialState := none, m := zqb }
   inputAlphabet := Equiv.refl Bool
   outputAlphabet := Equiv.refl Bool
   time := Polynomial.X + Polynomial.C c
   outputsFun L := by
-    have hmi : List.map (Equiv.refl Bool).invFun L = L := List.map_id L
-    have hmo : List.map (Equiv.refl Bool).invFun (eb (f L)) = eb (f L) := List.map_id _
+    have hmi : List.map (Equiv.refl Bool).invFun L = L := map_id L
+    have hmo : List.map (Equiv.refl Bool).invFun (eb (f L)) = eb (f L) := map_id _
     dsimp only [id_eq]; rw [hmi, hmo]
     exact TM2OutputsInTime.mono
       (zq2c false true (fun _ ↦ Bool) Λ main (Option Bool) none zqb L (eb (f L))
@@ -2035,38 +2013,38 @@ def zqcb : Bool → TM2.Stmt (fun _ : Bool ↦ Bool) Bool (Option Bool)
       (.load (fun _ ↦ none) (.goto fun _ ↦ true)) (.load (fun _ ↦ none) .halt))
 
 noncomputable def zqb4 :
-    TM2ComputableInPolyTime (id : List Bool → List Bool) encodeBool (fun L ↦ L.headD false) :=
+    PTime LB encodeBool (fun L ↦ L.headD false) :=
   zqe8 false zqcb 2 fun L ↦ by
     let cfg (l : Option Bool) (u v : List Bool) :
         TM2.Cfg (fun _ : Bool ↦ Bool) Bool (Option Bool) := ⟨l, none, fun | false => u | true => v⟩
     have hdrain : ∀ u : List Bool, ∃ s ≤ u.length + 1,
-        (flip bind (TM2.step zqcb))^[s] (some (cfg (some true) u [L.headD false])) =
+        (flip bind (step zqcb))^[s] (some (cfg (some true) u [L.headD false])) =
           some (cfg none [] [L.headD false]) := fun u ↦ by
       induction u with
-      | nil => exact zq5k (congrArg some (zqf rfl rfl fun k ↦ by cases k <;> rfl))
+      | nil => exact zq5k (cs (zqf rfl rfl fun k ↦ by cases k <;> rfl))
       | cons _ _ ih =>
-        rw [List.length_cons, Nat.add_right_comm]
-        exact zq50 ih (congrArg some (zqf rfl rfl fun k ↦ by cases k <;> rfl))
-    have h0 : TM2.step zqcb (cfg (some false) L []) =
+        rw [length_cons, Nat.add_right_comm]
+        exact zq50 ih (cs (zqf rfl rfl fun k ↦ by cases k <;> rfl))
+    have h0 : step zqcb (cfg (some false) L []) =
         some (cfg (some true) L.tail [L.headD false]) :=
-      congrArg some (zqf rfl rfl fun k ↦ by cases L <;> cases k <;> rfl)
+      cs (zqf rfl rfl fun k ↦ by cases L <;> cases k <;> rfl)
     rcases zq8 h0 (hdrain L.tail) with ⟨s, hs, hev⟩
-    exact ⟨s, hs.trans (by have := List.length_tail (l := L); omega), hev⟩
+    exact ⟨s, hs.trans (by have := length_tail (l := L); omega), hev⟩
 
 def zqf0 : Unit → TM2.Stmt (fun _ : Bool ↦ Bool) Unit (Option Bool)
   | () => zq2s false true id id id none () none (some false)
 
 noncomputable def zqaq :
-    TM2ComputableInPolyTime (id : List Bool → List Bool) (id : List Bool → List Bool)
+    PTime LB LB
       List.reverse :=
   zqe8 () zqf0 1 fun L ↦ by
     let e : ∀ _ : Bool, List Bool := fun _ ↦ []
     have htr := zq10 zqf0 false true (by decide) id id id none
       (fun _ ↦ rfl) rfl () none (some false) (fun _ ↦ rfl) rfl e L []
-    rw [List.map_id, List.append_nil] at htr
-    rw [show (Function.update (Function.update e false L) true []) = (fun | false => L | true => [])
+    rw [map_id, append_nil] at htr
+    rw [show (update (update e false L) true []) = (fun | false => L | true => [])
       from funext fun | false => rfl | true => rfl,
-      show (Function.update (Function.update e false []) true L.reverse) =
+      show (update (update e false []) true L.reverse) =
         (fun | false => [] | true => L.reverse) from funext fun | false => rfl | true => rfl] at htr
     exact htr
 
@@ -2075,21 +2053,21 @@ def zqau : Bool → TM2.Stmt (fun _ : Bool ↦ Bool) Bool (Option Bool)
   | true => zq2s false true id id id none true none (some false)
 
 noncomputable def zqap :
-    TM2ComputableInPolyTime (id : List Bool → List Bool) (id : List Bool → List Bool)
+    PTime LB LB
       (fun L ↦ L.tail.reverse) :=
   zqe8 false zqau 2 fun L ↦ by
     let e : ∀ _ : Bool, List Bool := fun _ ↦ []
-    have h0 : TM2.step zqau ⟨some false, none, fun | false => L | true => []⟩ =
-        some ⟨some true, none, Function.update (Function.update e false L.tail) true []⟩ :=
-      congrArg some (zqf rfl rfl fun k ↦ by cases k <;> rfl)
+    have h0 : step zqau ⟨some false, none, fun | false => L | true => []⟩ =
+        some ⟨some true, none, update (update e false L.tail) true []⟩ :=
+      cs (zqf rfl rfl fun k ↦ by cases k <;> rfl)
     have h1 := zq10 zqau false true (by decide) id id id none
       (fun _ ↦ rfl) rfl true none (some false) (fun _ ↦ rfl) rfl e L.tail []
-    rw [List.map_id, List.append_nil,
-      show (Function.update (Function.update e false []) true L.tail.reverse) =
+    rw [map_id, append_nil,
+      show (update (update e false []) true L.tail.reverse) =
         (fun | false => [] | true => L.tail.reverse)
         from funext fun | false => rfl | true => rfl] at h1
     rcases zq8 h0 h1 with ⟨s, hs, hev⟩
-    exact ⟨s, hs.trans (by have := List.length_tail (l := L); omega), hev⟩
+    exact ⟨s, hs.trans (by have := length_tail (l := L); omega), hev⟩
 
 abbrev zqfu (K : Type) := K ⊕ Fin 8
 
@@ -2118,17 +2096,17 @@ def zq1q {K : Type} {Γ : K → Type} {Λ σ : Type} (k₀ k₁ : K) (main : Λ)
     (m : Λ → TM2.Stmt Γ Λ σ) (αΓ : Type)
     (inA : Γ k₀ ≃ (αΓ ⊕ Unit) ⊕ Bool) (outA : Γ k₁ ≃ Bool) (aOpt : Option αΓ) :
     zqbr Λ → TM2.Stmt (zqbu Γ αΓ) (zqbr Λ) (σ × zq8v αΓ (Γ k₀))
-  | .inl l => zq3s Sum.inl Sum.inl (some (.inr 7)) Prod.fst (fun s v ↦ (v, s.2)) (m l)
+  | .inl l => zq3s inl inl (some (.inr 7)) Prod.fst (fun s v ↦ (v, s.2)) (m l)
   | .inr l =>
     let go (i : Fin 11) := TM2.Stmt.load (fun _ ↦ (v₀, none)) (.goto fun _ ↦ .inr i)
     match l with
     | 0 => match aOpt with
-      | none => .pop (.inr 0) (fun _ o ↦ (v₀, o.map Sum.inl)) (.branch (fun s ↦ s.2.isSome)
+      | none => .pop (.inr 0) (fun _ o ↦ (v₀, o.map inl)) (.branch (fun s ↦ s.2.isSome)
           (.branch (fun s ↦ match s.2 with | some (.inl (.inl (.inr _))) => true | _ => false)
             (.push (.inr 3) (fun _ ↦ ()) (go 0))
             (.push (.inr 6) (fun s ↦ match s.2 with | some (.inl (.inr b)) => b | _ => false)
               (go 0))) (go 1))
-      | some d => .pop (.inr 0) (fun _ o ↦ (v₀, o.map Sum.inl)) (.branch (fun s ↦ s.2.isSome)
+      | some d => .pop (.inr 0) (fun _ o ↦ (v₀, o.map inl)) (.branch (fun s ↦ s.2.isSome)
           (.branch (fun s ↦ match s.2 with | some (.inl (.inl (.inl _))) => true | _ => false)
             (.push (.inr 1) (fun s ↦ match s.2 with | some (.inl (.inl (.inl a))) => a | _ => d)
               (go 0))
@@ -2186,7 +2164,7 @@ variable {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ αΓ : Type}
 lemma zqgb (u₀ : List ((αΓ ⊕ Unit) ⊕ Bool)) (xr : List αΓ) (nr : ℕ)
     (sr : List Bool) (haOpt : ∀ _ : αΓ, aOpt.isSome) :
     ∃ s ≤ u₀.length + 1,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
         (some (zq13 k₀ v₀ (some (.inr 0)) (fun _ ↦ []) u₀ xr [] nr 0 0 sr [])) =
         some (zq13 k₀ v₀ (some (.inr 1)) (fun _ ↦ []) []
           ((u₀.filterMap fun | .inl (.inl a) => some a | _ => none).reverse ++ xr) []
@@ -2195,181 +2173,181 @@ lemma zqgb (u₀ : List ((αΓ ⊕ Unit) ⊕ Bool)) (xr : List αΓ) (nr : ℕ)
   let c (l : Option (zqbr Λ)) (u : List ((αΓ ⊕ Unit) ⊕ Bool)) (x : List αΓ) (n : ℕ)
       (s : List Bool) : TM2.Cfg (zqbu Γ αΓ) (zqbr Λ) (σ × zq8v αΓ (Γ k₀)) :=
     zq13 k₀ v₀ l (fun _ ↦ []) u x [] n 0 0 s []
-  have hnil : ∀ x n s, TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
+  have hnil : ∀ x n s, step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
       (c (some (.inr 0)) [] x n s) = some (c (some (.inr 1)) [] x n s) := fun _ _ _ ↦ by
-    cases aOpt <;> exact congrArg some (zqf rfl rfl fun
+    cases aOpt <;> exact cs (zqf rfl rfl fun
       | .inl _ => rfl | .inr j => by fin_cases j <;> rfl)
-  have hun : ∀ cs x n s, TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
+  have hun : ∀ cs x n s, step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
       (c (some (.inr 0)) (.inl (.inr ()) :: cs) x n s) =
       some (c (some (.inr 0)) cs x (n + 1) s) := fun _ _ _ _ ↦ by
-    cases aOpt <;> exact congrArg some (zqf rfl rfl fun
+    cases aOpt <;> exact cs (zqf rfl rfl fun
       | .inl _ => rfl
-      | .inr j => by fin_cases j <;> simp [c, zq1q, zq13, zq46, TM2.stepAux,
-          List.replicate_succ])
-  have hbo : ∀ b cs x n s, TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
+      | .inr j => by fin_cases j <;> simp [c, zq1q, zq13, zq46, stepAux,
+          replicate_succ])
+  have hbo : ∀ b cs x n s, step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
       (c (some (.inr 0)) (.inr b :: cs) x n s) =
       some (c (some (.inr 0)) cs x n (b :: s)) := fun _ _ _ _ _ ↦ by
-    cases aOpt <;> exact congrArg some (zqf rfl rfl fun
+    cases aOpt <;> exact cs (zqf rfl rfl fun
       | .inl _ => rfl | .inr j => by fin_cases j <;> rfl)
-  have hal : ∀ a cs x n s, TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
+  have hal : ∀ a cs x n s, step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
       (c (some (.inr 0)) (.inl (.inl a) :: cs) x n s) =
       some (c (some (.inr 0)) cs (a :: x) n s) := fun a _ _ _ _ ↦ by
     rcases ha : aOpt with _ | d
     · have := haOpt a; rw [ha] at this; cases this
-    · exact congrArg some (zqf rfl rfl fun | .inl _ => rfl | .inr j => by fin_cases j <;> rfl)
+    · exact cs (zqf rfl rfl fun | .inl _ => rfl | .inr j => by fin_cases j <;> rfl)
   induction u₀ generalizing xr nr sr with
   | nil => exact zq5k (hnil xr nr sr)
   | cons ch cs ih =>
-    rw [List.length_cons, Nat.add_right_comm]
+    rw [length_cons, Nat.add_right_comm]
     rcases ch with (a | ⟨⟩) | b
-    · simp only [List.filterMap_cons, List.reverse_cons, List.append_assoc, List.singleton_append,
-        List.filter_cons, Bool.false_eq_true, ↓reduceIte]
+    · simp only [filterMap_cons, reverse_cons, append_assoc, List.singleton_append,
+        filter_cons, Bool.false_eq_true, ↓reduceIte]
       exact zq8 (hal a cs xr nr sr) (ih (a :: xr) nr sr)
-    · simp only [List.filterMap_cons, List.filter_cons, ↓reduceIte, List.length_cons]
+    · simp only [filterMap_cons, filter_cons, ↓reduceIte, length_cons]
       rw [show nr + ((cs.filter fun | .inl (.inr _) => true | _ => false).length + 1) =
         (nr + 1) + (cs.filter fun | .inl (.inr _) => true | _ => false).length by omega]
       exact zq8 (hun cs xr nr sr) (ih xr (nr + 1) sr)
-    · simp only [List.filterMap_cons, List.reverse_cons, List.append_assoc, List.singleton_append,
-        List.filter_cons, Bool.false_eq_true, ↓reduceIte]
+    · simp only [filterMap_cons, reverse_cons, append_assoc, List.singleton_append,
+        filter_cons, Bool.false_eq_true, ↓reduceIte]
       exact zq8 (hbo b cs xr nr sr) (ih xr nr (b :: sr))
 
 lemma zqe4 (xr : List αΓ) (m k : ℕ) (st : List Bool) (acc : List (Γ k₀)) :
     ∃ s ≤ st.length + 1,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
-        (some (zq13 k₀ v₀ (some (.inr 2)) (Function.update (fun _ ↦ []) k₀ acc)
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+        (some (zq13 k₀ v₀ (some (.inr 2)) (update (fun _ ↦ []) k₀ acc)
           [] xr [] m k 0 st [])) =
         some (zq13 k₀ v₀ (some (.inr 3))
-          (Function.update (fun _ ↦ []) k₀ (st.reverse.map (inA.symm ∘ Sum.inr) ++ acc))
+          (update (fun _ ↦ []) k₀ (st.reverse.map (inA.symm ∘ inr) ++ acc))
           [] xr [] m k 0 [] []) := by
   induction st generalizing acc with
-  | nil => exact zq5k (congrArg some (zqf rfl rfl fun
+  | nil => exact zq5k (cs (zqf rfl rfl fun
       | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
   | cons b _ ih =>
-    rw [List.length_cons, Nat.add_right_comm, List.reverse_cons, List.map_append,
-      List.append_assoc, List.map_cons, List.map_nil, List.singleton_append]
-    exact zq50 (ih (inA.symm (.inr b) :: acc)) (congrArg some (zqf rfl rfl fun
+    rw [length_cons, Nat.add_right_comm, reverse_cons, map_append,
+      append_assoc, map_cons, map_nil, List.singleton_append]
+    exact zq50 (ih (inA.symm (.inr b) :: acc)) (cs (zqf rfl rfl fun
       | .inl j => by by_cases hj : j = k₀ <;> [subst hj; skip] <;>
-          simp [zq1q, zq13, zq46, TM2.stepAux, *]
+          simp [zq1q, zq13, zq46, stepAux, *]
       | .inr j => by fin_cases j <;> rfl))
 
 lemma zqf9 (xr : List αΓ) (m k t : ℕ) (acc : List (Γ k₀)) :
     ∃ s ≤ k + 1,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
-        (some (zq13 k₀ v₀ (some (.inr 3)) (Function.update (fun _ ↦ []) k₀ acc)
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+        (some (zq13 k₀ v₀ (some (.inr 3)) (update (fun _ ↦ []) k₀ acc)
           [] xr [] m k t [] [])) =
         some (zq13 k₀ v₀ (some (.inr 4))
-          (Function.update (fun _ ↦ []) k₀
+          (update (fun _ ↦ []) k₀
             (List.replicate k (inA.symm (.inl (.inr ()))) ++ acc))
           [] xr [] m 0 (t + k + 1) [] []) := by
   induction k generalizing t acc with
-  | zero => exact zq5k (congrArg some (zqf rfl rfl fun
+  | zero => exact zq5k (cs (zqf rfl rfl fun
       | .inl _ => rfl
-      | .inr j => by fin_cases j <;> simp [zq1q, zq13, zq46, TM2.stepAux,
-          List.replicate_succ]))
+      | .inr j => by fin_cases j <;> simp [zq1q, zq13, zq46, stepAux,
+          replicate_succ]))
   | succ k ih =>
     rw [Nat.add_right_comm, show t + (k + 1) + 1 = (t + 1) + k + 1 by omega]
     have hrec := ih (t + 1) (inA.symm (.inl (.inr ())) :: acc)
     rw [show List.replicate k (inA.symm (.inl (.inr ()))) ++ inA.symm (.inl (.inr ())) :: acc =
         List.replicate (k + 1) (inA.symm (.inl (.inr ()))) ++ acc by
-      rw [← List.singleton_append, ← List.append_assoc, ← List.replicate_succ',
-        List.replicate_succ]] at hrec
-    exact zq50 hrec (congrArg some (zqf rfl rfl fun
+      rw [← List.singleton_append, ← append_assoc, ← replicate_succ',
+        replicate_succ]] at hrec
+    exact zq50 hrec (cs (zqf rfl rfl fun
       | .inl j => by by_cases hj : j = k₀ <;> [subst hj; skip] <;>
-          simp [zq1q, zq13, zq46, TM2.stepAux, List.replicate_succ, *]
-      | .inr j => by fin_cases j <;> simp [zq1q, zq13, zq46, TM2.stepAux,
-          List.replicate_succ]))
+          simp [zq1q, zq13, zq46, stepAux, replicate_succ, *]
+      | .inr j => by fin_cases j <;> simp [zq1q, zq13, zq46, stepAux,
+          replicate_succ]))
 
 lemma zqeo (ms : ∀ k : K, List (Γ k)) (xr : List αΓ) (m t i : ℕ) :
     ∃ s ≤ t + 1,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
         (some (zq13 k₀ v₀ (some (.inr 4)) ms [] xr [] m i t [] [])) =
         some (zq13 k₀ v₀ (some (.inr 5)) ms [] xr [] m (i + t) 0 [] []) := by
   induction t generalizing i with
-  | zero => exact zq5k (congrArg some (zqf rfl rfl fun
+  | zero => exact zq5k (cs (zqf rfl rfl fun
       | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
   | succ t ih =>
     rw [Nat.add_right_comm, show i + (t + 1) = (i + 1) + t by omega]
-    exact zq50 (ih (i + 1)) (congrArg some (zqf rfl rfl fun
+    exact zq50 (ih (i + 1)) (cs (zqf rfl rfl fun
       | .inl _ => rfl
-      | .inr j => by fin_cases j <;> simp [zq1q, zq13, zq46, TM2.stepAux,
-          List.replicate_succ]))
+      | .inr j => by fin_cases j <;> simp [zq1q, zq13, zq46, stepAux,
+          replicate_succ]))
 
 lemma zqgr (haOpt : ∀ _ : αΓ, aOpt.isSome)
     (xr xf : List αΓ) (m k : ℕ) (acc : List (Γ k₀)) :
     ∃ s ≤ xr.length + 1,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
-        (some (zq13 k₀ v₀ (some (.inr 5)) (Function.update (fun _ ↦ []) k₀ acc)
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+        (some (zq13 k₀ v₀ (some (.inr 5)) (update (fun _ ↦ []) k₀ acc)
           [] xr xf m k 0 [] [])) =
         some (zq13 k₀ v₀ (some (.inr 6))
-          (Function.update (fun _ ↦ []) k₀
-            (xr.reverse.map (inA.symm ∘ Sum.inl ∘ Sum.inl) ++ acc))
+          (update (fun _ ↦ []) k₀
+            (xr.reverse.map (inA.symm ∘ inl ∘ inl) ++ acc))
           [] [] (xr.reverse ++ xf) m k 0 [] []) := by
   rcases ha : aOpt with _ | d
   · cases xr with
-    | nil => exact zq5k (congrArg some (zqf rfl rfl fun
+    | nil => exact zq5k (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
     | cons a _ => have := haOpt a; rw [ha] at this; cases this
   · induction xr generalizing xf acc with
-    | nil => exact zq5k (congrArg some (zqf rfl rfl fun
+    | nil => exact zq5k (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
     | cons a _ ih =>
-      rw [List.length_cons, Nat.add_right_comm, List.reverse_cons, List.append_assoc,
-        List.singleton_append, List.map_append, List.append_assoc, List.map_cons, List.map_nil,
+      rw [length_cons, Nat.add_right_comm, reverse_cons, append_assoc,
+        List.singleton_append, map_append, append_assoc, map_cons, map_nil,
         List.singleton_append]
       exact zq50 (ih (a :: xf) (inA.symm (.inl (.inl a)) :: acc))
-        (congrArg some (zqf rfl rfl fun
+        (cs (zqf rfl rfl fun
           | .inl j => by by_cases hj : j = k₀ <;> [subst hj; skip] <;>
-              simp [zq1q, zq13, zq46, TM2.stepAux, *]
+              simp [zq1q, zq13, zq46, stepAux, *]
           | .inr j => by fin_cases j <;> rfl))
 
 lemma zqg2 (haOpt : ∀ _ : αΓ, aOpt.isSome)
     (ms : ∀ k : K, List (Γ k)) (xr xf : List αΓ) (m k : ℕ) :
     ∃ s ≤ xf.length + 1,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
         (some (zq13 k₀ v₀ (some (.inr 6)) ms [] xr xf m k 0 [] [])) =
         some (zq13 k₀ v₀ (some (.inl main)) ms [] (xf.reverse ++ xr) [] m k 0 [] []) := by
   rcases ha : aOpt with _ | d
   · cases xf with
-    | nil => exact zq5k (congrArg some (zqf rfl rfl fun
+    | nil => exact zq5k (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
     | cons a _ => have := haOpt a; rw [ha] at this; cases this
   · induction xf generalizing xr with
-    | nil => exact zq5k (congrArg some (zqf rfl rfl fun
+    | nil => exact zq5k (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
     | cons a _ ih =>
-      rw [List.length_cons, Nat.add_right_comm, List.reverse_cons, List.append_assoc,
+      rw [length_cons, Nat.add_right_comm, reverse_cons, append_assoc,
         List.singleton_append]
-      exact zq50 (ih (a :: xr)) (congrArg some (zqf rfl rfl fun
+      exact zq50 (ih (a :: xr)) (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
 
 lemma zqdu (xr : List αΓ) (m k : ℕ) (u : List (Γ k₁)) (acc : List Bool) :
     ∃ s ≤ u.length + 1,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
-        (some (zq13 k₀ v₀ (some (.inr 7)) (Function.update (fun _ ↦ []) k₁ u)
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+        (some (zq13 k₀ v₀ (some (.inr 7)) (update (fun _ ↦ []) k₁ u)
           [] xr [] m k 0 acc [])) =
         some (zq13 k₀ v₀ (some (.inr 1)) (fun _ ↦ [])
           [] xr [] m k 0 (u.reverse.map outA ++ acc) []) := by
   induction u generalizing acc with
   | nil =>
     refine zq5k ?_
-    change some (TM2.stepAux (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt (.inr 7)) _ _) = _
-    dsimp only [zq1q, zq13, zq46, TM2.stepAux]; rw [Function.update_self]
-    exact congrArg some (zqf rfl rfl fun
+    change some (stepAux (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt (.inr 7)) _ _) = _
+    dsimp only [zq1q, zq13, zq46, stepAux]; rw [Function.update_self]
+    exact cs (zqf rfl rfl fun
       | .inl j => by by_cases hj : j = k₁ <;> [subst hj; skip] <;> simp [zq46, *]
       | .inr j => by fin_cases j <;> rfl)
   | cons z _ ih =>
-    rw [List.length_cons, Nat.add_right_comm, List.reverse_cons, List.map_append,
-      List.append_assoc, List.map_cons, List.map_nil, List.singleton_append]
+    rw [length_cons, Nat.add_right_comm, reverse_cons, map_append,
+      append_assoc, map_cons, map_nil, List.singleton_append]
     refine zq50 (ih (outA z :: acc)) ?_
-    change some (TM2.stepAux (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt (.inr 7)) _ _) = _
-    dsimp only [zq1q, zq13, zq46, TM2.stepAux]; rw [Function.update_self]
-    exact congrArg some (zqf rfl rfl fun
+    change some (stepAux (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt (.inr 7)) _ _) = _
+    dsimp only [zq1q, zq13, zq46, stepAux]; rw [Function.update_self]
+    exact cs (zqf rfl rfl fun
       | .inl j => by by_cases hj : j = k₁ <;> [subst hj; skip] <;> simp [zq46, *]
       | .inr j => by fin_cases j <;> rfl)
 
 lemma zqff (xr : List αΓ) (k : ℕ) (st : List Bool) :
     ∃ s ≤ xr.length + k + st.length + 3,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
         (some (zq13 k₀ v₀ (some (.inr 8)) (fun _ ↦ []) [] xr [] 0 k 0 st [])) =
         some (zq13 k₀ v₀ none (fun _ ↦ []) [] [] [] 0 0 0 [] st.reverse) := by
   let p := zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt
@@ -2377,79 +2355,79 @@ lemma zqff (xr : List αΓ) (k : ℕ) (st : List Bool) :
       TM2.Cfg (zqbu Γ αΓ) (zqbr Λ) (σ × zq8v αΓ (Γ k₀)) :=
     zq13 k₀ v₀ l (fun _ ↦ []) [] x [] 0 n 0 u o
   have h8 : ∀ u : List αΓ, ∃ s ≤ u.length + 1,
-      (flip bind (TM2.step p))^[s] (some (c (some (.inr 8)) u k st [])) =
+      (flip bind (step p))^[s] (some (c (some (.inr 8)) u k st [])) =
         some (c (some (.inr 9)) [] k st []) := fun u ↦ by
     induction u with
-    | nil => exact zq5k (congrArg some (zqf rfl rfl fun
+    | nil => exact zq5k (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
     | cons _ _ ih =>
-      rw [List.length_cons, Nat.add_right_comm]
-      exact zq50 ih (congrArg some (zqf rfl rfl fun
+      rw [length_cons, Nat.add_right_comm]
+      exact zq50 ih (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
   have h9 : ∀ n : ℕ, ∃ s ≤ n + 1,
-      (flip bind (TM2.step p))^[s] (some (c (some (.inr 9)) [] n st [])) =
+      (flip bind (step p))^[s] (some (c (some (.inr 9)) [] n st [])) =
         some (c (some (.inr 10)) [] 0 st []) := fun n ↦ by
     induction n with
-    | zero => exact zq5k (congrArg some (zqf rfl rfl fun
+    | zero => exact zq5k (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
     | succ _ ih =>
       rw [Nat.add_right_comm]
-      exact zq50 ih (congrArg some (zqf rfl rfl fun
+      exact zq50 ih (cs (zqf rfl rfl fun
         | .inl _ => rfl
-        | .inr j => by fin_cases j <;> simp [p, c, zq1q, zq13, zq46, TM2.stepAux,
-            List.replicate_succ]))
+        | .inr j => by fin_cases j <;> simp [p, c, zq1q, zq13, zq46, stepAux,
+            replicate_succ]))
   have h10 : ∀ u acc : List Bool, ∃ s ≤ u.length + 1,
-      (flip bind (TM2.step p))^[s] (some (c (some (.inr 10)) [] 0 u acc)) =
+      (flip bind (step p))^[s] (some (c (some (.inr 10)) [] 0 u acc)) =
         some (c none [] 0 [] (u.reverse ++ acc)) := fun u ↦ by
     induction u with
-    | nil => intro _; exact zq5k (congrArg some (zqf rfl rfl fun
+    | nil => intro _; exact zq5k (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
     | cons b _ ih =>
-      intro acc; rw [List.length_cons, Nat.add_right_comm, List.reverse_cons, List.append_assoc,
+      intro acc; rw [length_cons, Nat.add_right_comm, reverse_cons, append_assoc,
         List.singleton_append]
-      exact zq50 (ih (b :: acc)) (congrArg some (zqf rfl rfl fun
+      exact zq50 (ih (b :: acc)) (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
-  have h10s := h10 st []; rw [List.append_nil] at h10s
+  have h10s := h10 st []; rw [append_nil] at h10s
   rcases zqe (zqe (h8 xr) (h9 k)) h10s with ⟨s, hs, h⟩
   exact ⟨s, hs.trans (by omega), h⟩
 
 lemma zqe9 (haOpt : ∀ _ : αΓ, aOpt.isSome)
     (L : List αΓ) (m k : ℕ) (sk : List Bool) :
     let inStep :=
-      (L.map (Sum.inl ∘ Sum.inl) ++ (List.replicate k ()).map (Sum.inl ∘ Sum.inr) ++
-        sk.map Sum.inr).map inA.symm
+      (L.map (inl ∘ inl) ++ (List.replicate k ()).map (inl ∘ inr) ++
+        sk.map inr).map inA.symm
     ∃ s ≤ 2 * L.length + 2 * k + sk.length + 7,
-      (flip bind (TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
+      (flip bind (step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)))^[s]
         (some (zq13 k₀ v₀ (some (.inr 1)) (fun _ ↦ []) [] L.reverse [] (m + 1) k 0
           sk.reverse [])) =
-        some (zq13 k₀ v₀ (some (.inl main)) (Function.update (fun _ ↦ []) k₀ inStep)
+        some (zq13 k₀ v₀ (some (.inl main)) (update (fun _ ↦ []) k₀ inStep)
           [] L.reverse [] m (k + 1) 0 [] []) := by
   intro inStep
-  have hs1 : TM2.step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
+  have hs1 : step (zq1q k₀ k₁ main v₀ progM αΓ inA outA aOpt)
       (zq13 k₀ v₀ (some (.inr 1)) (fun _ ↦ []) [] L.reverse [] (m + 1) k 0 sk.reverse []) =
-      some (zq13 k₀ v₀ (some (.inr 2)) (Function.update (fun _ ↦ []) k₀ [])
+      some (zq13 k₀ v₀ (some (.inr 2)) (update (fun _ ↦ []) k₀ [])
         [] L.reverse [] m k 0 sk.reverse []) :=
-    congrArg some (zqf rfl rfl fun
+    cs (zqf rfl rfl fun
       | .inl j => by by_cases hj : j = k₀ <;> [subst hj; skip] <;>
-          simp [zq1q, zq13, zq46, TM2.stepAux, List.replicate_succ, *]
-      | .inr j => by fin_cases j <;> simp [zq1q, zq13, zq46, TM2.stepAux,
-          List.replicate_succ])
+          simp [zq1q, zq13, zq46, stepAux, replicate_succ, *]
+      | .inr j => by fin_cases j <;> simp [zq1q, zq13, zq46, stepAux,
+          replicate_succ])
   have hp2 := zqe4 k₀ k₁ main v₀ progM inA outA aOpt L.reverse m k sk.reverse []
-  rw [List.reverse_reverse, List.append_nil, List.length_reverse] at hp2
+  rw [reverse_reverse, append_nil, length_reverse] at hp2
   have hp3 := zqf9 k₀ k₁ main v₀ progM inA outA aOpt L.reverse m k 0
-    (sk.map (inA.symm ∘ Sum.inr))
+    (sk.map (inA.symm ∘ inr))
   rw [Nat.zero_add] at hp3
-  let acc3 := List.replicate k (inA.symm (.inl (.inr ()))) ++ sk.map (inA.symm ∘ Sum.inr)
+  let acc3 := List.replicate k (inA.symm (.inl (.inr ()))) ++ sk.map (inA.symm ∘ inr)
   have hp4 := zqeo k₀ k₁ main v₀ progM inA outA aOpt
-    (Function.update (fun _ ↦ []) k₀ acc3) L.reverse m (k + 1) 0
+    (update (fun _ ↦ []) k₀ acc3) L.reverse m (k + 1) 0
   rw [Nat.zero_add] at hp4
   have hp5 := zqgr k₀ k₁ main v₀ progM inA outA aOpt haOpt L.reverse [] m (k + 1) acc3
-  have hin : L.reverse.reverse.map (inA.symm ∘ Sum.inl ∘ Sum.inl) ++ acc3 = inStep := by
-    simp [inStep, acc3, List.map_append, List.map_map, List.append_assoc, Function.comp_def]
-  rw [hin, List.reverse_reverse, List.append_nil, List.length_reverse] at hp5
+  have hin : L.reverse.reverse.map (inA.symm ∘ inl ∘ inl) ++ acc3 = inStep := by
+    simp [inStep, acc3, map_append, map_map, append_assoc, comp_def]
+  rw [hin, reverse_reverse, append_nil, length_reverse] at hp5
   have hp6 := zqg2 k₀ k₁ main v₀ progM inA outA aOpt haOpt
-    (Function.update (fun _ ↦ []) k₀ inStep) [] L m (k + 1)
-  rw [List.append_nil] at hp6
+    (update (fun _ ↦ []) k₀ inStep) [] L m (k + 1)
+  rw [append_nil] at hp6
   rcases zq8 hs1 (zqe (zqe (zqe
     (zqe hp2 hp3) hp4) hp5) hp6) with ⟨s, hs, h⟩
   exact ⟨s, hs.trans (by omega), h⟩
@@ -2459,15 +2437,15 @@ end IterHelpers
 noncomputable def zqbi {α αΓ : Type} [Fintype αΓ]
     {ea : α → List αΓ} (bound : α → ℕ) (init : α → List Bool)
     {step : (α × ℕ) × List Bool → List Bool}
-    (Mstep : TM2ComputableInPolyTime
-      (zq6 (zq6 ea Computability.zq2) (id : List Bool → List Bool))
-      (id : List Bool → List Bool) step)
+    (Mstep : PTime
+      (zq6 (zq6 ea Computability.zq2) LB)
+      LB step)
     (S : Polynomial ℕ)
     (hS : ∀ x j, j ≤ bound x → (zq1j step init x j).length ≤ S.eval (ea x).length) :
-    TM2ComputableInPolyTime
+    PTime
       (fun x ↦ zq6 (zq6 ea Computability.zq2)
-        (id : List Bool → List Bool) ((x, bound x), init x))
-      (id : List Bool → List Bool) (fun x ↦ zq1j step init x (bound x)) := by
+        LB ((x, bound x), init x))
+      LB (fun x ↦ zq1j step init x (bound x)) := by
   let _ := Mstep.tm.kDecidableEq; let _ := Mstep.tm.kFin
   let _ := Mstep.tm.ΛFin; let _ := Mstep.tm.σFin; let _ := Mstep.tm.Γk₀Fin
   let k₀ := Mstep.tm.k₀; let k₁ := Mstep.tm.k₁; let main := Mstep.tm.main
@@ -2487,22 +2465,22 @@ noncomputable def zqbi {α αΓ : Type} [Fintype αΓ]
       time := pTime, outputsFun := fun x ↦ ?_ }
   let L := ea x; let B := bound x; let s₀ := init x
   let W := zq6 (zq6 ea Computability.zq2)
-    (id : List Bool → List Bool) ((x, B), s₀)
+    LB ((x, B), s₀)
   have hN : W.length = L.length + B + s₀.length := by
     simp [W, L, B, s₀, Computability.zq3u]; omega
   have hS_mono : ∀ j ≤ B, (zq1j step init x j).length ≤ S.eval W.length := fun j hj ↦
     (hS x j hj).trans (S.zq6k (by change L.length ≤ W.length; omega))
   have hp0 := zqgb k₀ k₁ main v₀ pm inA outA (zq1d αΓ) W [] 0 [] zq1l
   have hW_x : (W.filterMap fun | .inl (.inl a) => some a | _ => none) = L := by
-    simp [W, L, zq1v, Computability.zq2, List.map_append, List.map_map,
-      List.filterMap_append, List.filterMap_map, Function.comp_def]
+    simp [W, L, zq1v, Computability.zq2, map_append, map_map,
+      filterMap_append, filterMap_map, comp_def]
   have hW_b : (W.filter fun | .inl (.inr _) => true | _ => false).length = B := by
-    simp [W, zq1v, Computability.zq2, List.map_append, List.map_map,
-      List.filter_append, List.filter_map, Function.comp_def]
+    simp [W, zq1v, Computability.zq2, map_append, map_map,
+      filter_append, filter_map, comp_def]
   have hW_s : (W.filterMap fun | .inr b => some b | _ => none) = s₀ := by
-    simp [W, zq1v, Computability.zq2, List.map_append, List.map_map,
-      List.filterMap_append, List.filterMap_map, Function.comp_def]
-  rw [List.append_nil, List.append_nil, Nat.zero_add, hW_x, hW_b, hW_s] at hp0
+    simp [W, zq1v, Computability.zq2, map_append, map_map,
+      filterMap_append, filterMap_map, comp_def]
+  rw [append_nil, append_nil, Nat.zero_add, hW_x, hW_b, hW_s] at hp0
   have hOneIter : ∀ (k m : ℕ), k + (m + 1) = B →
       ∃ s ≤ pIter.eval W.length,
         (flip bind (TM2.step zqb))^[s]
@@ -2513,50 +2491,50 @@ noncomputable def zqbi {α αΓ : Type} [Fintype αΓ]
     intro k m hkm
     let sk := zq1j step init x k; let sk1 := zq1j step init x (k + 1)
     let inStep : List (Mstep.tm.Γ k₀) :=
-      (zq6 (zq6 ea Computability.zq2) (id : List Bool → List Bool)
+      (zq6 (zq6 ea Computability.zq2) LB
         ((x, k), sk)).map inA.invFun
     let outStep : List (Mstep.tm.Γ k₁) := sk1.map outA.invFun
     have hprep := zqe9 k₀ k₁ main v₀ pm inA outA (zq1d αΓ)
       zq1l L m k sk
     have hin_eq :
-        (L.map (Sum.inl ∘ Sum.inl) ++ (List.replicate k ()).map (Sum.inl ∘ Sum.inr) ++
-          sk.map Sum.inr).map inA.symm = inStep := by
-      simp [inStep, L, zq1v, Computability.zq2, List.map_append,
-        List.map_map, Function.comp_def]
+        (L.map (inl ∘ inl) ++ (List.replicate k ()).map (inl ∘ inr) ++
+          sk.map inr).map inA.symm = inStep := by
+      simp [inStep, L, zq1v, Computability.zq2, map_append,
+        map_map, comp_def]
     dsimp only at hprep; rw [hin_eq] at hprep
     let mkStk : (∀ j, List (Mstep.tm.Γ j)) → ∀ k', List (zqbu Mstep.tm.Γ αΓ k') :=
       fun S ↦ zq46 S [] L.reverse [] m (k + 1) 0 [] []
     let initM : TM2.Cfg Mstep.tm.Γ Mstep.tm.Λ Mstep.tm.σ := initList Mstep.tm inStep
     let haltM : TM2.Cfg Mstep.tm.Γ Mstep.tm.Λ Mstep.tm.σ := haltList Mstep.tm outStep
     rw [show zq13 k₀ v₀ (some (.inl main))
-          (Function.update (fun _ ↦ []) k₀ inStep) [] L.reverse [] m (k + 1) 0 [] [] =
-        zq19 Sum.inl Sum.inl (some (.inr 7)) (fun v ↦ (v, none)) mkStk initM from
+          (update (fun _ ↦ []) k₀ inStep) [] L.reverse [] m (k + 1) 0 [] [] =
+        zq19 inl inl (some (.inr 7)) (fun v ↦ (v, none)) mkStk initM from
       zqf rfl rfl fun
         | .inl j => by by_cases hj : j = k₀ <;> [subst hj; skip] <;>
             simp [zq19, mkStk, initM, initList, zq13, zq46, k₀, *]
         | .inr j => by fin_cases j <;> rfl] at hprep
     have hout := Mstep.outputsFun ((x, k), sk)
     have hrun : ∃ s ≤ Mstep.time.eval
-        (zq6 (zq6 ea Computability.zq2) (id : List Bool → List Bool)
+        (zq6 (zq6 ea Computability.zq2) LB
           ((x, k), sk)).length,
         (flip bind (TM2.step zqb))^[s]
-          (some (zq19 Sum.inl Sum.inl (some (.inr 7)) (fun v ↦ (v, none)) mkStk initM)) =
-          some (zq19 Sum.inl Sum.inl (some (.inr 7)) (fun v ↦ (v, none)) mkStk haltM) :=
-      ⟨hout.steps, hout.steps_le_m, zq73 Sum.inl Sum.inl (some (.inr 7))
+          (some (zq19 inl inl (some (.inr 7)) (fun v ↦ (v, none)) mkStk initM)) =
+          some (zq19 inl inl (some (.inr 7)) (fun v ↦ (v, none)) mkStk haltM) :=
+      ⟨hout.steps, hout.steps_le_m, zq73 inl inl (some (.inr 7))
         Prod.fst (fun s v ↦ (v, s.2)) (fun v ↦ (v, none)) (fun _ ↦ rfl) (fun _ _ ↦ rfl)
         mkStk (fun _ _ ↦ rfl)
         (fun S j u ↦ funext fun
           | .inl j' => by
             by_cases hj : j' = j
             · subst hj; simp [mkStk, zq46]
-            · rw [Function.update_of_ne (a := (Sum.inl j' : zqfu Mstep.tm.K))
-                (a' := Sum.inl j) (fun h ↦ hj (Sum.inl.inj h))]; simp [mkStk, zq46, hj]
+            · rw [Function.update_of_ne (a := (inl j' : zqfu Mstep.tm.K))
+                (a' := inl j) (fun h ↦ hj (inl.inj h))]; simp [mkStk, zq46, hj]
           | .inr j' => by fin_cases j' <;> rfl)
         (pm : Mstep.tm.Λ → TM2.Stmt (fun j ↦ zqbu Mstep.tm.Γ αΓ (.inl j)) Mstep.tm.Λ Mstep.tm.σ)
         zqb (fun _ ↦ rfl) hout.steps (by exact hout.evals_in_steps)⟩
-    rw [show zq19 Sum.inl Sum.inl (some (.inr 7)) (fun v ↦ (v, none)) mkStk haltM =
+    rw [show zq19 inl inl (some (.inr 7)) (fun v ↦ (v, none)) mkStk haltM =
         zq13 k₀ v₀ (some (.inr 7))
-          (Function.update (fun _ ↦ []) k₁ outStep) [] L.reverse [] m (k + 1) 0 [] [] from
+          (update (fun _ ↦ []) k₁ outStep) [] L.reverse [] m (k + 1) 0 [] [] from
       zqf rfl rfl fun
         | .inl j => by by_cases hj : j = k₁ <;> [subst hj; skip] <;>
             simp [zq19, mkStk, haltM, haltList, zq13, zq46, k₁, *]
@@ -2570,15 +2548,15 @@ noncomputable def zqbi {α αΓ : Type} [Fintype αΓ]
     have hsk1_le : sk1.length ≤ S.eval W.length := hS_mono (k + 1) (by omega)
     have hout_len : outStep.length = sk1.length := by simp [outStep]
     have hMstep_time : Mstep.time.eval (zq6 (zq6 ea Computability.zq2)
-          (id : List Bool → List Bool) ((x, k), sk)).length ≤
+          LB ((x, k), sk)).length ≤
         (Mstep.time.comp (Polynomial.C 2 * Polynomial.X + S)).eval W.length := by
-      rw [Polynomial.eval_comp]; refine Mstep.time.zq6k ?_
-      simp only [zq69, Computability.zq3u, id_eq, Polynomial.eval_add,
-        Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X]
+      rw [eval_comp]; refine Mstep.time.zq6k ?_
+      simp only [zq69, Computability.zq3u, id_eq, eval_add,
+        eval_mul, eval_C, eval_X]
       change L.length + k + sk.length ≤ 2 * W.length + S.eval W.length; omega
     refine ⟨s, hs.trans ?_, h⟩
-    simp only [pIter, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
-      Polynomial.eval_X]; omega
+    simp only [pIter, eval_add, eval_mul, eval_C,
+      eval_X]; omega
   have hLoop : ∀ (m k : ℕ), k + m = B →
       ∃ s ≤ m * pIter.eval W.length + 1,
         (flip bind (TM2.step zqb))^[s]
@@ -2590,7 +2568,7 @@ noncomputable def zqbi {α αΓ : Type} [Fintype αΓ]
     | zero =>
       intro k hkm; obtain rfl : k = B := by omega
       rw [Nat.zero_mul, Nat.zero_add]
-      refine zq5k (congrArg some (zqf rfl rfl fun
+      refine zq5k (cs (zqf rfl rfl fun
         | .inl _ => rfl | .inr j => by fin_cases j <;> rfl))
     | succ m ih =>
       intro k hkm
@@ -2598,7 +2576,7 @@ noncomputable def zqbi {α αΓ : Type} [Fintype αΓ]
       exact ⟨s, hs.trans (by rw [Nat.add_one_mul]; omega), h⟩
   have hpClean := zqff k₀ k₁ main v₀ pm inA outA (zq1d αΓ)
     L.reverse B (zq1j step init x B).reverse
-  rw [List.reverse_reverse, List.length_reverse, List.length_reverse] at hpClean
+  rw [reverse_reverse, length_reverse, length_reverse] at hpClean
   have hev : ∃ s ≤ pTime.eval W.length,
       (flip bind (TM2.step zqb))^[s]
         (some (zq13 k₀ v₀ (some (.inr 0)) (fun _ ↦ []) W [] [] 0 0 0 [] [])) =
@@ -2609,13 +2587,13 @@ noncomputable def zqbi {α αΓ : Type} [Fintype αΓ]
       Nat.mul_le_mul_right _ (by omega)
     have hfin : (zq1j step init x B).length ≤ S.eval W.length := hS_mono B le_rfl
     refine ⟨s, hs.trans ?_, h⟩
-    simp only [pTime, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
-      Polynomial.eval_X]; omega
+    simp only [pTime, eval_add, eval_mul, eval_C,
+      eval_X]; omega
   let instΓ0 : Fintype (zqbu Mstep.tm.Γ αΓ (.inr 0)) :=
     inferInstanceAs (Fintype ((αΓ ⊕ Unit) ⊕ Bool))
-  have hmi : List.map (Equiv.refl ((αΓ ⊕ Unit) ⊕ Bool)).invFun W = W := List.map_id W
+  have hmi : List.map (Equiv.refl ((αΓ ⊕ Unit) ⊕ Bool)).invFun W = W := map_id W
   have hmo : List.map (Equiv.refl Bool).invFun (zq1j step init x B) =
-      zq1j step init x B := List.map_id _
+      zq1j step init x B := map_id _
   dsimp only [id_eq]; change TM2OutputsInTime _ (List.map _ W) _ _; rw [hmi, hmo]
   exact @zq2c (zqfu Mstep.tm.K) _ _ (.inr 0) (.inr 7)
     (zqbu Mstep.tm.Γ αΓ) instΓ0 (zqbr Mstep.tm.Λ) _ (.inr 0)
@@ -2658,7 +2636,7 @@ theorem zq0.zq8m {α β αΓ βΓ : Type} {ea : α → List αΓ} {eb : β → L
 theorem zq7r {αΓ βΓ : Type} [Finite αΓ] [Finite βΓ]
     (p : αΓ → Option βΓ) :
     zq0 (id : List αΓ → List αΓ) (id : List βΓ → List βΓ) (List.filterMap p) := by
-  let _ := Fintype.ofFinite αΓ; let _ := Fintype.ofFinite βΓ
+  let _ := ofFinite αΓ; let _ := ofFinite βΓ
   exact ⟨Turing.zq2i αΓ βΓ p⟩
 
 theorem zq5e {αΓ βΓ : Type} [Finite αΓ] [Finite βΓ] (g : αΓ → βΓ) :
@@ -2690,10 +2668,10 @@ theorem zq0.ite {α β αΓ βΓ : Type} [Finite βΓ]
     (hc : zq0 ea encodeBool c) (hf : zq0 ea eb f)
     (hg : zq0 ea eb g) :
     zq0 ea eb (fun x ↦ if c x then f x else g x) := by
-  let _ := Fintype.ofFinite βΓ
+  let _ := ofFinite βΓ
   rcases zqt.mp (hc.prodMk (hf.prodMk hg)) with ⟨Mp⟩
   let Ms := Turing.zqb0 βΓ
-  let Msel : Turing.TM2ComputableInPolyTime (zq6 encodeBool (zq6 eb eb)) eb
+  let Msel : PTime (zq6 encodeBool (zq6 eb eb)) eb
       (fun p : Bool × (β × β) ↦ if p.1 then p.2.1 else p.2.2) :=
     { tm := Ms.tm, inputAlphabet := Ms.inputAlphabet, outputAlphabet := Ms.outputAlphabet,
       time := Ms.time,
@@ -2705,7 +2683,7 @@ theorem zq0.ite {α β αΓ βΓ : Type} [Finite βΓ]
 
 theorem zq1b {α αΓ : Type} [Finite αΓ] (ea : α → List αΓ) :
     zq0 ea zq2 (fun x ↦ (ea x).length) := by
-  let _ := Fintype.ofFinite αΓ; exact ⟨Turing.zq5a ea⟩
+  let _ := ofFinite αΓ; exact ⟨Turing.zq5a ea⟩
 
 theorem zq33 :
     zq0 (zq6 zq2 zq2) zq2 (fun p ↦ p.1 + p.2) :=
@@ -2721,10 +2699,10 @@ theorem zq5b : zq0 zq2 zq2 Nat.succ :=
 
 theorem zq66 {α αΓ : Type} [Finite αΓ] (ea : α → List αΓ)
     (q : Polynomial ℕ) : zq0 ea zq2 (fun x ↦ q.eval (ea x).length) := by
-  let _ := Fintype.ofFinite αΓ; exact ⟨Turing.zqh4 ea q⟩
+  let _ := ofFinite αΓ; exact ⟨Turing.zqh4 ea q⟩
 
 lemma zq92 (b : Bool) :
-    zq0 zq2 (id : List Bool → List Bool) (fun n ↦ List.replicate n b) :=
+    zq0 zq2 LB (fun n ↦ List.replicate n b) :=
   (zq5e (fun _ : Unit ↦ b)).zq8m fun n ↦ by simp [zq2]
 
 theorem zq21 :
@@ -2746,41 +2724,41 @@ theorem zq38 :
     ((zq3m.prodMk zq3n).comp zq21)).of_eq fun ⟨a, b⟩ ↦ ?_
   by_cases h : a = b
   · simp [h]
-  · simp only [Function.comp_apply, decide_eq_false h, Bool.and_eq_false_iff,
+  · simp only [comp_apply, decide_eq_false h, Bool.and_eq_false_iff,
       decide_eq_false_iff_not]; omega
 
 theorem zq7z :
-    zq0 encodeBool (id : List Bool → List Bool) (fun b ↦ [b]) :=
-  (zq12 (id : List Bool → List Bool)).zq8m fun _ ↦ rfl
+    zq0 encodeBool LB (fun b ↦ [b]) :=
+  (zq12 LB).zq8m fun _ ↦ rfl
 
 theorem zq2q :
-    zq0 (zq6 (id : List Bool → List Bool) (id : List Bool → List Bool))
-      (id : List Bool → List Bool) (fun p ↦ p.1 ++ p.2) :=
+    zq0 (zq6 LB LB)
+      LB (fun p ↦ p.1 ++ p.2) :=
   (zq5e (Sum.elim id id : Bool ⊕ Bool → Bool)).zq8m fun ⟨_, _⟩ ↦ by
-    simp [zq1v, Function.comp_def]
+    simp [zq1v, comp_def]
 
 theorem zq7p :
-    zq0 (zq6 encodeBool (id : List Bool → List Bool))
-      (id : List Bool → List Bool) (fun p ↦ p.1 :: p.2) :=
+    zq0 (zq6 encodeBool LB)
+      LB (fun p ↦ p.1 :: p.2) :=
   (zq5e (Sum.elim id id : Bool ⊕ Bool → Bool)).zq8m fun ⟨_, _⟩ ↦ by
-    simp [zq1v, encodeBool, Function.comp_def]
+    simp [zq1v, encodeBool, comp_def]
 
 theorem zq59 :
-    zq0 (id : List Bool → List Bool) encodeBool (fun L ↦ L.headD false) :=
+    zq0 LB encodeBool (fun L ↦ L.headD false) :=
   ⟨Turing.zqb4⟩
 
 theorem zq6u :
-    zq0 (id : List Bool → List Bool) (id : List Bool → List Bool) List.reverse :=
+    zq0 LB LB List.reverse :=
   ⟨Turing.zqaq⟩
 
 theorem zq7q :
-    zq0 (id : List Bool → List Bool) (id : List Bool → List Bool) List.tail := by
-  have hrt : zq0 (id : List Bool → List Bool) (id : List Bool → List Bool)
+    zq0 LB LB List.tail := by
+  have hrt : zq0 LB LB
       (fun L ↦ L.tail.reverse) := ⟨Turing.zqap⟩
   exact (hrt.comp zq6u).of_eq fun L ↦ by simp
 
 theorem zq6b :
-    zq0 (zq6 zq2 encodeBool) (id : List Bool → List Bool)
+    zq0 (zq6 zq2 encodeBool) LB
       (fun p ↦ List.replicate p.1 p.2) :=
   (zq0.ite zq3m (zq3n.comp (zq92 true))
     (zq3n.comp (zq92 false))).of_eq fun ⟨_, b⟩ ↦ by cases b <;> rfl
@@ -2788,19 +2766,19 @@ theorem zq6b :
 theorem zq0.zq7h {α αΓ : Type} {ea : α → List αΓ}
     {bound : α → ℕ} {init : α → List Bool} {step : (α × ℕ) × List Bool → List Bool}
     (hbound : zq0 ea zq2 bound)
-    (hinit : zq0 ea (id : List Bool → List Bool) init)
+    (hinit : zq0 ea LB init)
     (hstep : zq0
-      (zq6 (zq6 ea zq2) (id : List Bool → List Bool))
-      (id : List Bool → List Bool) step)
+      (zq6 (zq6 ea zq2) LB)
+      LB step)
     (S : Polynomial ℕ)
     (hS : ∀ x j, j ≤ bound x → (zq1j step init x j).length ≤ S.eval (ea x).length) :
-    zq0 ea (id : List Bool → List Bool)
+    zq0 ea LB
       (fun x ↦ zq1j step init x (bound x)) := by
   rcases zqt.mp hbound with ⟨Mb⟩
   rcases zqt.mp hstep with ⟨Mstep⟩
-  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := Fintype.ofEquiv _ Mb.inputAlphabet
+  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := ofEquiv _ Mb.inputAlphabet
   let ea' : α → List ((αΓ ⊕ Unit) ⊕ Bool) := fun x ↦
-    zq6 (zq6 ea zq2) (id : List Bool → List Bool) ((x, bound x), init x)
+    zq6 (zq6 ea zq2) LB ((x, bound x), init x)
   have hprep : zq0 ea ea' id := by
     rcases zqt.mp
       (((zq12 ea).prodMk hbound).prodMk hinit) with ⟨Mp⟩
@@ -2811,111 +2789,111 @@ theorem zq0.exists_lt {α αΓ : Type} {ea : α → List αΓ}
     {bound : α → ℕ} {P : α × ℕ → Bool}
     (hbound : zq0 ea zq2 bound)
     (hP : zq0 (zq6 ea zq2) encodeBool P) :
-    zq0 ea encodeBool (fun x ↦ (List.range (bound x)).any (fun i ↦ P (x, i))) := by
+    zq0 ea encodeBool (fun x ↦ (range (bound x)).any (fun i ↦ P (x, i))) := by
   rcases zqt.mp hbound with ⟨Mb⟩
-  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := Fintype.ofEquiv _ Mb.inputAlphabet
+  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := ofEquiv _ Mb.inputAlphabet
   let step : (α × ℕ) × List Bool → List Bool := fun p ↦ [p.2.headD false || P p.1]
   have hinv : ∀ x k, zq1j step (fun _ ↦ [false]) x k =
-      [(List.range k).any (fun i ↦ P (x, i))] := fun x k ↦ by
+      [(range k).any (fun i ↦ P (x, i))] := fun x k ↦ by
     induction k with
     | zero => rfl
-    | succ k ih => rw [zq70, ih]; simp [step, List.range_succ]
+    | succ k ih => rw [zq70, ih]; simp [step, range_succ]
   have hiter := hbound.zq7h (zq7y [false]) (step := step)
     (((zq3m.comp zq59).or (zq3n.comp hP)).comp
       zq7z)
     (Polynomial.C 1) fun x j _ ↦ by rw [hinv x j]; simp
   exact (hiter.comp zq59).of_eq fun x ↦ by
-    dsimp only [Function.comp_apply]; rw [hinv x (bound x)]; rfl
+    dsimp only [comp_apply]; rw [hinv x (bound x)]; rfl
 
 theorem zq0.forall_lt {α αΓ : Type} {ea : α → List αΓ}
     {bound : α → ℕ} {P : α × ℕ → Bool}
     (hbound : zq0 ea zq2 bound)
     (hP : zq0 (zq6 ea zq2) encodeBool P) :
-    zq0 ea encodeBool (fun x ↦ (List.range (bound x)).all (fun i ↦ P (x, i))) :=
+    zq0 ea encodeBool (fun x ↦ (range (bound x)).all (fun i ↦ P (x, i))) :=
   (hbound.exists_lt hP.not).not.of_eq fun x ↦ by
-    induction bound x with | zero => rfl | succ k ih => simp [List.range_succ, ih]
+    induction bound x with | zero => rfl | succ k ih => simp [range_succ, ih]
 
 theorem zq0.zqcs {α αΓ : Type} {ea : α → List αΓ}
     {bound : α → ℕ} {P : α × ℕ → Bool}
     (hbound : zq0 ea zq2 bound)
     (hP : zq0 (zq6 ea zq2) encodeBool P) :
     zq0 ea zq2
-      (fun x ↦ ((List.range (bound x)).filter (fun i ↦ P (x, i))).length) := by
+      (fun x ↦ ((range (bound x)).filter (fun i ↦ P (x, i))).length) := by
   rcases zqt.mp hbound with ⟨Mb⟩
-  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := Fintype.ofEquiv _ Mb.inputAlphabet
+  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := ofEquiv _ Mb.inputAlphabet
   let step : (α × ℕ) × List Bool → List Bool := fun p ↦ if P p.1 then true :: p.2 else p.2
   have hinv : ∀ x k, (zq1j step (fun _ ↦ []) x k).length =
-      ((List.range k).filter (fun i ↦ P (x, i))).length := fun x k ↦ by
+      ((range k).filter (fun i ↦ P (x, i))).length := fun x k ↦ by
     induction k with
     | zero => rfl
     | succ k ih =>
-      rw [zq70]; cases h : P (x, k) <;> simp [step, h, ih, List.range_succ]
+      rw [zq70]; cases h : P (x, k) <;> simp [step, h, ih, range_succ]
   rcases hbound.zq57 with ⟨B, hB⟩
   have hiter := hbound.zq7h (zq7y []) (step := step)
     (zq0.ite (zq3n.comp hP)
       (((zq7y true).prodMk zq3m).comp zq7p) zq3m) B fun x j hj ↦ by
     rw [hinv x j]; exact (List.length_filter_le _ _).trans (by
-      simp only [List.length_range]; exact hj.trans (by simpa [zq3u] using hB x))
-  exact (hiter.comp (zq1b (id : List Bool → List Bool))).of_eq
+      simp only [length_range]; exact hj.trans (by simpa [zq3u] using hB x))
+  exact (hiter.comp (zq1b LB)).of_eq
     fun x ↦ hinv x (bound x)
 
 theorem zq0.zqcz {α αΓ : Type} {ea : α → List αΓ}
     {bound : α → ℕ} {f : α × ℕ → Bool}
     (hbound : zq0 ea zq2 bound)
     (hf : zq0 (zq6 ea zq2) encodeBool f) :
-    zq0 ea (id : List Bool → List Bool)
-      (fun x ↦ (List.range (bound x)).map (fun i ↦ f (x, i))) := by
+    zq0 ea LB
+      (fun x ↦ (range (bound x)).map (fun i ↦ f (x, i))) := by
   rcases zqt.mp hbound with ⟨Mb⟩
-  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := Fintype.ofEquiv _ Mb.inputAlphabet
+  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := ofEquiv _ Mb.inputAlphabet
   let step : (α × ℕ) × List Bool → List Bool := fun p ↦ f p.1 :: p.2
   have hinv : ∀ x k, zq1j step (fun _ ↦ []) x k =
-      ((List.range k).map (fun i ↦ f (x, i))).reverse := fun x k ↦ by
+      ((range k).map (fun i ↦ f (x, i))).reverse := fun x k ↦ by
     induction k with
     | zero => rfl
-    | succ k ih => rw [zq70, ih]; simp [step, List.range_succ]
+    | succ k ih => rw [zq70, ih]; simp [step, range_succ]
   rcases hbound.zq57 with ⟨B, hB⟩
   have hiter := hbound.zq7h (zq7y []) (step := step)
     (((zq3n.comp hf).prodMk zq3m).comp zq7p) B fun x j hj ↦ by
-    rw [hinv x j]; simp only [List.length_reverse, List.length_map, List.length_range]
+    rw [hinv x j]; simp only [length_reverse, length_map, length_range]
     exact hj.trans (by simpa [zq3u] using hB x)
   exact (hiter.comp zq6u).of_eq fun x ↦ by
-    dsimp only [Function.comp_apply]; rw [hinv x (bound x), List.reverse_reverse]
+    dsimp only [comp_apply]; rw [hinv x (bound x), reverse_reverse]
 
 theorem zq0.zq7t {α αΓ : Type} {ea : α → List αΓ}
     {bound : α → ℕ} {f : α × ℕ → List Bool}
     (hbound : zq0 ea zq2 bound)
-    (hf : zq0 (zq6 ea zq2) (id : List Bool → List Bool) f) :
-    zq0 ea (id : List Bool → List Bool)
-      (fun x ↦ (List.range (bound x)).flatMap (fun i ↦ f (x, i))) := by
+    (hf : zq0 (zq6 ea zq2) LB f) :
+    zq0 ea LB
+      (fun x ↦ (range (bound x)).flatMap (fun i ↦ f (x, i))) := by
   rcases zqt.mp hbound with ⟨Mb⟩
-  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := Fintype.ofEquiv _ Mb.inputAlphabet
+  let _ := Mb.tm.Γk₀Fin; let _ : Fintype αΓ := ofEquiv _ Mb.inputAlphabet
   let step : (α × ℕ) × List Bool → List Bool := fun p ↦ p.2 ++ f p.1
   have hinv : ∀ x k, zq1j step (fun _ ↦ []) x k =
-      (List.range k).flatMap (fun i ↦ f (x, i)) := fun x k ↦ by
+      (range k).flatMap (fun i ↦ f (x, i)) := fun x k ↦ by
     induction k with
     | zero => rfl
-    | succ k ih => rw [zq70, ih]; simp [step, List.range_succ]
+    | succ k ih => rw [zq70, ih]; simp [step, range_succ]
   rcases hbound.zq57 with ⟨Bb, hBb⟩
   rcases hf.zq57 with ⟨Bf, hBf⟩
   let C : Polynomial ℕ := Bf.comp (Polynomial.X + Bb)
   have hlen : ∀ x j, j ≤ bound x →
-      ((List.range j).flatMap (fun i ↦ f (x, i))).length ≤ j * C.eval (ea x).length := fun x j ↦ by
+      ((range j).flatMap (fun i ↦ f (x, i))).length ≤ j * C.eval (ea x).length := fun x j ↦ by
     induction j with
     | zero => intro _; simp
     | succ j ih =>
-      intro hj; simp only [List.range_succ, List.flatMap_append, List.flatMap_cons,
-        List.flatMap_nil, List.append_nil, List.length_append]
+      intro hj; simp only [range_succ, flatMap_append, flatMap_cons,
+        flatMap_nil, append_nil, length_append]
       have h1 := ih (by omega)
       have hbf := hBf (x, j); simp only [id_eq, zq69, zq3u] at hbf
       have hbi : j ≤ Bb.eval (ea x).length :=
         (by omega : j ≤ bound x).trans (by simpa [zq3u] using hBb x)
       have h2 : (f (x, j)).length ≤ C.eval (ea x).length := hbf.trans (by
-        simp only [C, Polynomial.eval_comp, Polynomial.eval_add, Polynomial.eval_X]
+        simp only [C, eval_comp, eval_add, eval_X]
         exact Bf.zq6k (by omega))
       rw [Nat.add_one_mul]; omega
   exact (hbound.zq7h (zq7y []) (step := step)
     ((zq3m.prodMk (zq3n.comp hf)).comp zq2q) (Bb * C) fun x j hj ↦ by
-      rw [hinv x j, Polynomial.eval_mul]
+      rw [hinv x j, eval_mul]
       exact (hlen x j hj).trans (Nat.mul_le_mul_right _
         (hj.trans (by simpa [zq3u] using hBb x)))).of_eq fun x ↦ hinv x (bound x)
 
@@ -2931,19 +2909,19 @@ theorem zq31 :
       rw [zq70, ih]; dsimp only [step]
       cases h : a - k with
       | zero => simp [show a - (k + 1) = 0 by omega]
-      | succ m => simp [show a - (k + 1) = m by omega, List.replicate_succ]
+      | succ m => simp [show a - (k + 1) = m by omega, replicate_succ]
   have hiter := zq3m.zq7h (ea := enc) (init := init) (step := step)
     (zq3n.comp (zq92 true)) (zq3m.comp zq7q) Polynomial.X
     fun ⟨a, b⟩ j _ ↦ by
-      rw [hinv (a, b) j]; simp only [enc, List.length_replicate, Polynomial.eval_X,
+      rw [hinv (a, b) j]; simp only [enc, length_replicate, eval_X,
         zq69, zq3u]; omega
-  exact (hiter.comp (zq1b (id : List Bool → List Bool))).of_eq
-    fun ⟨a, b⟩ ↦ by dsimp only [Function.comp_apply]; rw [hinv (a, b) b]; simp
+  exact (hiter.comp (zq1b LB)).of_eq
+    fun ⟨a, b⟩ ↦ by dsimp only [comp_apply]; rw [hinv (a, b) b]; simp
 
 theorem zq5i :
-    zq0 (zq6 (id : List Bool → List Bool) zq2) encodeBool
+    zq0 (zq6 LB zq2) encodeBool
       (fun p ↦ p.1.getD p.2 false) := by
-  let enc := zq6 (id : List Bool → List Bool) zq2
+  let enc := zq6 LB zq2
   let step : ((List Bool × ℕ) × ℕ) × List Bool → List Bool := fun p ↦ p.2.tail
   have htail_drop : ∀ (k : ℕ) (L : List Bool), (L.drop k).tail = L.drop (k + 1) := fun k ↦ by
     induction k with
@@ -2957,22 +2935,22 @@ theorem zq5i :
     | succ _ ih => intro L; cases L with | nil => rfl | cons _ xs => exact ih xs
   have hiter := zq3m.zq7h (ea := enc) (step := step) zq3n
     (zq3m.comp zq7q) Polynomial.X fun ⟨L, i⟩ j _ ↦ by
-      rw [hinv (L, i) j]; simp only [enc, List.length_drop, Polynomial.eval_X,
+      rw [hinv (L, i) j]; simp only [enc, List.length_drop, eval_X,
         zq69, id_eq, zq3u]; omega
   exact (hiter.comp zq59).of_eq fun ⟨L, i⟩ ↦ by
-    dsimp only [Function.comp_apply]; rw [hinv (L, i) i]; exact hdrop_head i L
+    dsimp only [comp_apply]; rw [hinv (L, i) i]; exact hdrop_head i L
 
 lemma zqch (n k : ℕ) (hkn : k ≤ n) :
-    ((List.range n).filter (fun i ↦ decide (i < k))).length = k := by
+    ((range n).filter (fun i ↦ decide (i < k))).length = k := by
   induction n with
   | zero => simp [show k = 0 by omega]
   | succ n ih =>
     by_cases h : k ≤ n
-    · simp only [List.range_succ, List.filter_append, List.length_append, List.filter_cons,
-        List.filter_nil, show decide (n < k) = false by simp; omega]; simpa using ih h
+    · simp only [range_succ, filter_append, length_append, filter_cons,
+        filter_nil, show decide (n < k) = false by simp; omega]; simpa using ih h
     · obtain rfl : k = n + 1 := by omega
-      rw [List.filter_eq_self.mpr fun i hi ↦ by simp only [List.mem_range] at hi; simp [hi],
-        List.length_range]
+      rw [filter_eq_self.mpr fun i hi ↦ by simp only [mem_range] at hi; simp [hi],
+        length_range]
 
 theorem zq45 :
     zq0 (zq6 zq2 zq2) zq2 (fun p ↦ p.1 / p.2) := by
@@ -3000,7 +2978,7 @@ theorem zq7k :
     zq0 (zq6 zq2 zq2) zq2 (fun p ↦ p.1 % p.2) :=
   ((zq3n.prodMk ((zq3m.prodMk zq45).comp
     zq1u)).comp zq31).of_eq fun ⟨a, b⟩ ↦ by
-      dsimp only [Function.comp_apply]; have h := Nat.div_add_mod a b; omega
+      dsimp only [comp_apply]; have h := Nat.div_add_mod a b; omega
 
 theorem zq76 : zq0 zq2 zq2 Nat.sqrt := by
   let enc := zq6 zq2 zq2
@@ -3021,35 +2999,8 @@ end Computability
 
 end
 
-end PLM36
 
-section PLM56
 
-section
-
-open Computability
-
-namespace zqcr.Computability
-
-theorem zq8n {α αΓ : Type} {ea : α → List αΓ} {f g : α → List Bool}
-    (hf : zq0 ea (id : List Bool → List Bool) f)
-    (hg : zq0 ea (id : List Bool → List Bool) g) :
-    zq0 ea (id : List Bool → List Bool) (fun x ↦ f x ++ g x) :=
-  (hf.prodMk hg).comp zq2q
-
-theorem zqcw {α αΓ : Type} {ea : α → List αΓ} {fn : α → ℕ} {fb : α → Bool}
-    (hfn : zq0 ea zq2 fn)
-    (hfb : zq0 ea encodeBool fb) :
-    zq0 ea (id : List Bool → List Bool) (fun x ↦ List.replicate (fn x) (fb x)) :=
-  (hfn.prodMk hfb).comp zq6b
-
-end zqcr.Computability
-
-end
-
-end PLM56
-
-section PLM44
 
 section
 
@@ -3066,9 +3017,7 @@ end Computability
 
 end
 
-end PLM44
 
-section PLM45
 
 section
 
@@ -3103,7 +3052,7 @@ lemma zqik {f g : α → ℕ} (hf : zq0 ea zq2 f)
 
 lemma zqi3 {f g : α → List Bool} (hf : zq0 ea id f)
     (hg : zq0 ea id g) :
-    zq0 ea (id : List Bool → List Bool) (fun x ↦ f x ++ g x) :=
+    zq0 ea LB (fun x ↦ f x ++ g x) :=
   (hf.prodMk hg).comp zq2q
 
 lemma zqg9 {f : α → List Bool} {g : α → ℕ} (hf : zq0 ea id f)
@@ -3114,111 +3063,111 @@ lemma zqg9 {f : α → List Bool} {g : α → ℕ} (hf : zq0 ea id f)
 end LocalCombinators
 
 def zq3g (L : List Bool) (p : ℕ) : ℕ :=
-  ((List.range p).filter (fun q ↦ !(L.getD q false))).length
+  ((range p).filter (fun q ↦ !(L.getD q false))).length
 
 lemma zqav (L : List Bool) (p : ℕ) :
-    zq3g L p = ((List.range p).filter (fun q ↦ !(L.getD q false))).length := rfl
+    zq3g L p = ((range p).filter (fun q ↦ !(L.getD q false))).length := rfl
 
 def zq4f (L : List Bool) (r : ℕ) : ℕ :=
-  ((List.range L.length).filter (fun p ↦ L.getD p false && decide (zq3g L p = r))).length
+  ((range L.length).filter (fun p ↦ L.getD p false && decide (zq3g L p = r))).length
 
 lemma zqce (L : List Bool) (r : ℕ) :
     zq4f L r =
-      ((List.range L.length).filter
+      ((range L.length).filter
         (fun p ↦ L.getD p false && decide (zq3g L p = r))).length := rfl
 
 lemma zqb6 (a b : ℕ) :
-    List.range (a + b) = List.range a ++ (List.range b).map (a + ·) := by
+    range (a + b) = range a ++ (range b).map (a + ·) := by
   induction b with
   | zero => simp
   | succ b ih =>
-    rw [show a + (b + 1) = (a + b) + 1 by omega, List.range_succ, ih, List.range_succ,
-      List.map_append, List.map_cons, List.map_nil, List.append_assoc]
+    rw [show a + (b + 1) = (a + b) + 1 by omega, range_succ, ih, range_succ,
+      map_append, map_cons, map_nil, append_assoc]
 
 lemma zq80 (k : ℕ) (rest : List Bool) {q : ℕ} (hq : q < k) :
     (zqa k ++ rest).getD q false = true := by
-  rw [zq94, List.append_assoc, List.getD_eq_getElem?_getD,
-    List.getElem?_append_left (by simp [hq]), List.getElem?_replicate]
+  rw [zq94, append_assoc, getD_eq_getElem?_getD,
+    getElem?_append_left (by simp [hq]), getElem?_replicate]
   simp [hq]
 
 lemma zq81 (k : ℕ) (rest : List Bool) :
     (zqa k ++ rest).getD k false = false := by
-  rw [zq94, List.append_assoc, List.singleton_append, List.getD_eq_getElem?_getD,
-    List.getElem?_append_right (by simp)]
+  rw [zq94, append_assoc, List.singleton_append, getD_eq_getElem?_getD,
+    getElem?_append_right (by simp)]
   simp
 
 lemma zq7m (k : ℕ) (rest : List Bool) (q : ℕ) :
     (zqa k ++ rest).getD (k + 1 + q) false = rest.getD q false := by
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-    List.getElem?_append_right (by simp)]
+  rw [getD_eq_getElem?_getD, getD_eq_getElem?_getD,
+    getElem?_append_right (by simp)]
   simp [show k + 1 + q - (k + 1) = q by omega]
 
 lemma zq4a (k : ℕ) (rest : List Bool) {p : ℕ}
     (hp : p ≤ k) : zq3g (zqa k ++ rest) p = 0 := by
-  rw [zqav, List.length_eq_zero_iff, List.filter_eq_nil_iff]
+  rw [zqav, length_eq_zero_iff, filter_eq_nil_iff]
   intro q hq
-  have hqk : q < k := (List.mem_range.mp hq).trans_le hp
+  have hqk : q < k := (mem_range.mp hq).trans_le hp
   rw [zq80 k rest hqk]
   simp
 
 lemma zq5z (k : ℕ) (rest : List Bool) (q : ℕ) :
     zq3g (zqa k ++ rest) (k + 1 + q) = zq3g rest q + 1 := by
-  rw [zqav, zqb6 (k + 1) q, List.range_succ, List.filter_append,
-    List.filter_append, List.length_append, List.length_append]
-  have h1 : ((List.range k).filter fun i ↦ !((zqa k ++ rest).getD i false)).length =
+  rw [zqav, zqb6 (k + 1) q, range_succ, filter_append,
+    filter_append, length_append, length_append]
+  have h1 : ((range k).filter fun i ↦ !((zqa k ++ rest).getD i false)).length =
       0 := zq4a k rest le_rfl
   have h2 : ([k].filter fun i ↦ !((zqa k ++ rest).getD i false)).length = 1 := by
-    rw [List.filter_cons, zq81]
+    rw [filter_cons, zq81]
     simp
-  have h3 : (((List.range q).map (k + 1 + ·)).filter
+  have h3 : (((range q).map (k + 1 + ·)).filter
       fun i ↦ !((zqa k ++ rest).getD i false)).length = zq3g rest q := by
-    rw [List.filter_map, List.length_map, zqav]
-    congr 1; refine List.filter_congr fun i _ ↦ ?_
-    dsimp only [Function.comp_def]
+    rw [filter_map, length_map, zqav]
+    congr 1; refine filter_congr fun i _ ↦ ?_
+    dsimp only [comp_def]
     rw [zq7m]
   omega
 
 theorem zq9e (k : ℕ) (rest : List Bool) (r : ℕ) :
     zq4f (zqa k ++ rest) r =
       match r with | 0 => k | r' + 1 => zq4f rest r' := by
-  rw [zqce, List.length_append, zqdd, zqb6 (k + 1),
-    List.range_succ, List.filter_append, List.filter_append, List.length_append,
-    List.length_append]
+  rw [zqce, length_append, zqdd, zqb6 (k + 1),
+    range_succ, filter_append, filter_append, length_append,
+    length_append]
   have hmid : ([k].filter fun p ↦ (zqa k ++ rest).getD p false &&
       decide (zq3g (zqa k ++ rest) p = r)).length = 0 := by
-    rw [List.filter_cons, zq81]
+    rw [filter_cons, zq81]
     simp
   cases r with
   | zero =>
-    have hpre : ((List.range k).filter fun p ↦ (zqa k ++ rest).getD p false &&
+    have hpre : ((range k).filter fun p ↦ (zqa k ++ rest).getD p false &&
         decide (zq3g (zqa k ++ rest) p = 0)).length = k := by
-      rw [List.filter_eq_self.mpr fun p hp ↦ ?_, List.length_range]
-      have hpk : p < k := List.mem_range.mp hp
+      rw [filter_eq_self.mpr fun p hp ↦ ?_, length_range]
+      have hpk : p < k := mem_range.mp hp
       rw [zq80 k rest hpk,
         zq4a k rest hpk.le]
       rfl
-    have hpost : (((List.range rest.length).map (k + 1 + ·)).filter fun p ↦
+    have hpost : (((range rest.length).map (k + 1 + ·)).filter fun p ↦
         (zqa k ++ rest).getD p false &&
           decide (zq3g (zqa k ++ rest) p = 0)).length = 0 := by
-      rw [List.length_eq_zero_iff, List.filter_eq_nil_iff]
+      rw [length_eq_zero_iff, filter_eq_nil_iff]
       intro p hp
-      rcases List.mem_map.mp hp with ⟨q, _, rfl⟩
+      rcases mem_map.mp hp with ⟨q, _, rfl⟩
       simp [zq5z]
     dsimp only; omega
   | succ r' =>
-    have hpre : ((List.range k).filter fun p ↦ (zqa k ++ rest).getD p false &&
+    have hpre : ((range k).filter fun p ↦ (zqa k ++ rest).getD p false &&
         decide (zq3g (zqa k ++ rest) p = r' + 1)).length = 0 := by
-      rw [List.length_eq_zero_iff, List.filter_eq_nil_iff]
+      rw [length_eq_zero_iff, filter_eq_nil_iff]
       intro p hp
-      have hpk : p < k := List.mem_range.mp hp
+      have hpk : p < k := mem_range.mp hp
       simp [zq4a k rest hpk.le]
-    have hpost : (((List.range rest.length).map (k + 1 + ·)).filter fun p ↦
+    have hpost : (((range rest.length).map (k + 1 + ·)).filter fun p ↦
         (zqa k ++ rest).getD p false &&
           decide (zq3g (zqa k ++ rest) p = r' + 1)).length =
         zq4f rest r' := by
-      rw [List.filter_map, List.length_map, zqce]
-      congr 1; refine List.filter_congr fun q _ ↦ ?_
-      dsimp only [Function.comp_def]
+      rw [filter_map, length_map, zqce]
+      congr 1; refine filter_congr fun q _ ↦ ?_
+      dsimp only [comp_def]
       rw [zq7m, zq5z]
       simp
     dsimp only; omega
@@ -3228,23 +3177,23 @@ theorem zq9e (k : ℕ) (rest : List Bool) (r : ℕ) :
   induction ts generalizing r with
   | nil => simp [zq4f]
   | cons k ts ih =>
-    rw [List.flatMap_cons, zq9e]
+    rw [flatMap_cons, zq9e]
     cases r with
     | zero => rfl
     | succ r' => exact ih r'
 
 theorem zqab :
-    zq0 (zq6 (id : List Bool → List Bool) zq2) zq2
+    zq0 (zq6 LB zq2) zq2
       (fun p ↦ zq3g p.1 p.2) :=
   zqc6.zqcs (zqg9 (zqan.comp zqan) zqc6).not
 
 theorem zq6l :
-    zq0 (zq6 (id : List Bool → List Bool) zq2) zq2
+    zq0 (zq6 LB zq2) zq2
       (fun p ↦ zq4f p.1 p.2) := by
-  let enc := zq6 (id : List Bool → List Bool) zq2
+  let enc := zq6 LB zq2
   have hbound : zq0 enc zq2 (fun p : List Bool × ℕ ↦ p.1.length) :=
-    zqan.comp (zq1b (id : List Bool → List Bool))
-  have hL : zq0 (zq6 enc zq2) (id : List Bool → List Bool)
+    zqan.comp (zq1b LB)
+  have hL : zq0 (zq6 enc zq2) LB
       (fun q : (List Bool × ℕ) × ℕ ↦ q.1.1) := zqan.comp zqan
   have hr : zq0 (zq6 enc zq2) zq2
       (fun q : (List Bool × ℕ) × ℕ ↦ q.1.2) := zqan.comp zqc6
@@ -3254,7 +3203,7 @@ theorem zq6l :
   exact hbound.zqcs ((zqg9 hL zqc6).and (zqik hfb hr))
 
 theorem zq68 :
-    zq0 zq2 (id : List Bool → List Bool) zqa :=
+    zq0 zq2 LB zqa :=
   zqi3 (((zq12 zq2).prodMk (zqf1 true)).comp
     zq6b) (zqf1 [false])
 
@@ -3262,9 +3211,7 @@ end Computability
 
 end
 
-end PLM45
 
-section PLM46
 
 section
 
@@ -3281,10 +3228,6 @@ def zq5o {n : ℕ} (c : zq2l n) (τ : Fin n → Bool) : Prop :=
 
 @[simp] lemma zqa6 {n : ℕ} {c : zq2l n} {τ : Fin n → Bool} :
     c.zq5o τ ↔ τ c.1.1 = c.1.2 ∨ τ c.2.1.1 = c.2.1.2 ∨ τ c.2.2.1 = c.2.2.2 := Iff.rfl
-
-instance zqhp {n : ℕ} (c : zq2l n) (τ : Fin n → Bool) :
-    Decidable (c.zq5o τ) :=
-  inferInstanceAs (Decidable (τ c.1.1 = c.1.2 ∨ τ c.2.1.1 = c.2.1.2 ∨ τ c.2.2.1 = c.2.2.2))
 
 end zq2l
 
@@ -3306,9 +3249,6 @@ def IsSatisfiable (Φ : zq5) : Prop :=
 
 @[simp] lemma zq9y {Φ : zq5} :
     Φ.IsSatisfiable ↔ ∃ τ : Fin Φ.numVars → Bool, ∀ c ∈ Φ.clauses, c.zq5o τ := Iff.rfl
-
-instance zqgx (Φ : zq5) : Decidable Φ.IsSatisfiable :=
-  inferInstanceAs (Decidable (∃ τ : Fin Φ.numVars → Bool, ∀ c ∈ Φ.clauses, c.zq5o τ))
 
 end zq5
 
@@ -3337,8 +3277,8 @@ def zq88 (Φ : zq5) : List ℕ :=
 
 lemma zq79 (Φ : zq5) :
     zqi Φ = (zq88 Φ).flatMap zqa := by
-  rw [zqbx, zq88, List.flatMap_cons, List.flatMap_assoc]
-  congr 1; exact List.flatMap_congr fun _ _ ↦ by simp [zqak, List.append_assoc]
+  rw [zqbx, zq88, flatMap_cons, flatMap_assoc]
+  congr 1; exact flatMap_congr fun _ _ ↦ by simp [zqak, append_assoc]
 
 lemma zq82 (ts : List ℕ) :
     (ts.flatMap zqa).filterMap (fun b ↦ if b then none else some ()) =
@@ -3347,15 +3287,15 @@ lemma zq82 (ts : List ℕ) :
   | nil => simp [zqgm]
   | cons k ts ih =>
     have hrep : (List.replicate k true).filterMap (fun b ↦ if b then none else some ()) = [] := by
-      induction k with | zero => rfl | succ k ihk => simp [List.replicate_succ, ihk]
-    rw [List.flatMap_cons, List.filterMap_append, zq94, List.filterMap_append, hrep,
-      ih, List.length_cons, zqgl]; rfl
+      induction k with | zero => rfl | succ k ihk => simp [replicate_succ, ihk]
+    rw [flatMap_cons, filterMap_append, zq94, filterMap_append, hrep,
+      ih, length_cons, zqgl]; rfl
 
 lemma zqb1 (Φ : zq5) :
     (zqi Φ).filterMap (fun b ↦ if b then none else some ()) =
       zq2 (1 + 6 * Φ.clauses.length) := by
   rw [zq79, zq82]
-  congr 1; simp [zq88, zqak, List.length_flatMap, List.map_const',
+  congr 1; simp [zq88, zqak, length_flatMap, map_const',
     List.sum_replicate, Nat.add_comm, Nat.mul_comm]
 
 lemma zqf6 {α : Type*} (f : α → List ℕ) (hf : ∀ a, (f a).length = 6)
@@ -3364,15 +3304,15 @@ lemma zqf6 {α : Type*} (f : α → List ℕ) (hf : ∀ a, (f a).length = 6)
   induction L generalizing j with
   | nil => simp
   | cons a as ih =>
-    rw [List.flatMap_cons, List.getD_eq_getElem?_getD]
+    rw [flatMap_cons, getD_eq_getElem?_getD]
     cases j with
     | zero =>
-      rw [Nat.mul_zero, Nat.zero_add, List.getElem?_append_left (by rw [hf]; omega)]
-      simp [List.getD_eq_getElem?_getD]
+      rw [Nat.mul_zero, Nat.zero_add, getElem?_append_left (by rw [hf]; omega)]
+      simp [getD_eq_getElem?_getD]
     | succ j' =>
-      rw [List.getElem?_append_right (by rw [hf]; omega),
+      rw [getElem?_append_right (by rw [hf]; omega),
         show 6 * (j' + 1) + r - (f a).length = 6 * j' + r by rw [hf]; omega,
-        ← List.getD_eq_getElem?_getD, ih j']; rfl
+        ← getD_eq_getElem?_getD, ih j']; rfl
 
 lemma zq89 (Φ : zq5) (r : ℕ) :
     zq4f (zqi Φ) r = (zq88 Φ).getD r 0 := by
@@ -3385,7 +3325,7 @@ lemma zq9k (Φ : zq5) (j r : ℕ) (hr : r < 6) :
     zq4f (zqi Φ) (6 * j + (r + 1)) =
       (Φ.clauses[j]?.map fun c ↦ (zqak c).getD r 0).getD 0 := by
   rw [show 6 * j + (r + 1) = (6 * j + r) + 1 by omega, zq89,
-    zq88, List.getD_cons_succ, zqf6 _ (fun _ ↦ rfl) Φ.clauses j r hr]
+    zq88, getD_cons_succ, zqf6 _ (fun _ ↦ rfl) Φ.clauses j r hr]
 
 section LocalCombinators
 
@@ -3427,14 +3367,14 @@ lemma zqir {f g : α → ℕ} (hf : zq0 ea zq2 f)
 
 lemma zqd1 {f g : α → List Bool} (hf : zq0 ea id f)
     (hg : zq0 ea id g) :
-    zq0 ea (id : List Bool → List Bool) (fun x ↦ f x ++ g x) :=
+    zq0 ea LB (fun x ↦ f x ++ g x) :=
   (hf.prodMk hg).comp zq2q
 
 end LocalCombinators
 
 theorem zqbw :
-    zq0 zqi (id : List Bool → List Bool) zqi :=
-  (zq12 (id : List Bool → List Bool)).zq8m fun _ ↦ rfl
+    zq0 zqi LB zqi :=
+  (zq12 LB).zq8m fun _ ↦ rfl
 
 theorem zq2u :
     zq0 zqi zq2 (fun Φ ↦ Φ.numVars) :=
@@ -3480,27 +3420,27 @@ lemma zqep (Φ : zq5) (j : ℕ) :
 
 @[simp] lemma zqbb {Φ : zq5} {j : ℕ}
     (hj : j < Φ.clauses.length) : zq5r Φ j = (Φ.clauses[j]'hj).1.1.val := by
-  simp [zq5r, List.getElem?_eq_getElem hj]
+  simp [zq5r, getElem?_eq_getElem hj]
 
 @[simp] lemma zqbe {Φ : zq5} {j : ℕ}
     (hj : j < Φ.clauses.length) : zq4x Φ j = (Φ.clauses[j]'hj).1.2 := by
-  simp [zq4x, List.getElem?_eq_getElem hj]
+  simp [zq4x, getElem?_eq_getElem hj]
 
 @[simp] lemma zqb7 {Φ : zq5} {j : ℕ}
     (hj : j < Φ.clauses.length) : zq5m Φ j = (Φ.clauses[j]'hj).2.1.1.val := by
-  simp [zq5m, List.getElem?_eq_getElem hj]
+  simp [zq5m, getElem?_eq_getElem hj]
 
 @[simp] lemma zqba {Φ : zq5} {j : ℕ}
     (hj : j < Φ.clauses.length) : zq4v Φ j = (Φ.clauses[j]'hj).2.1.2 := by
-  simp [zq4v, List.getElem?_eq_getElem hj]
+  simp [zq4v, getElem?_eq_getElem hj]
 
 @[simp] lemma zqb5 {Φ : zq5} {j : ℕ}
     (hj : j < Φ.clauses.length) : zq5q Φ j = (Φ.clauses[j]'hj).2.2.1.val := by
-  simp [zq5q, List.getElem?_eq_getElem hj]
+  simp [zq5q, getElem?_eq_getElem hj]
 
 @[simp] lemma zqbc {Φ : zq5} {j : ℕ}
     (hj : j < Φ.clauses.length) : zq4w Φ j = (Φ.clauses[j]'hj).2.2.2 := by
-  simp [zq4w, List.getElem?_eq_getElem hj]
+  simp [zq4w, getElem?_eq_getElem hj]
 
 lemma zqbk (r : ℕ) (hr : r < 6) (f : zq5 → ℕ → ℕ)
     (hf : ∀ Φ j, f Φ j = (Φ.clauses[j]?.map fun c ↦ (zqak c).getD r 0).getD 0) :
@@ -3602,7 +3542,7 @@ lemma zq7a {M : ℕ} {w : Fin M → Bool} {a₁ a₂ : ℕ → Bool} {k : ℕ}
   induction ls with
   | nil => rfl
   | cons l ls ih =>
-    simp only [zq18, List.any_cons, zq3a h (hls l (List.mem_cons_self ..))]
+    simp only [zq18, List.any_cons, zq3a h (hls l (mem_cons_self ..))]
     exact congrArg _ (ih fun l' hl' ↦ hls l' (List.mem_cons_of_mem _ hl'))
 
 def zq2y {M : ℕ} (ls : List (zq2j M)) (nxt : ℕ) : List (zq34 M) × ℕ :=
@@ -3624,11 +3564,11 @@ lemma zqae {M : ℕ} {ls : List (zq2j M)} {c₀ : zq34 M} {nxt : ℕ}
     ∀ (w : Fin M → Bool) (aux : ℕ → Bool),
       (∃ aux', (∀ j < nxt, aux' j = aux j) ∧ ∀ c ∈ [c₀], zq1e w aux' c = true) ↔
         zq18 w aux ls = true :=
-  ⟨le_rfl, fun _ hc ↦ by rcases List.mem_singleton.mp hc with rfl; exact hc₀,
+  ⟨le_rfl, fun _ hc ↦ by rcases mem_singleton.mp hc with rfl; exact hc₀,
     fun w aux ↦ ⟨fun ⟨aux', hpre, hall⟩ ↦ by
-        have h := hall c₀ (List.mem_cons_self ..); rwa [zq7v hpre hc₀, hev] at h,
+        have h := hall c₀ (mem_cons_self ..); rwa [zq7v hpre hc₀, hev] at h,
       fun h ↦ ⟨aux, fun _ _ ↦ rfl, fun _ hc ↦ by
-        rcases List.mem_singleton.mp hc with rfl; rwa [hev]⟩⟩⟩
+        rcases mem_singleton.mp hc with rfl; rwa [hev]⟩⟩⟩
 
 lemma zqb9 {M : ℕ} :
     ∀ (ls : List (zq2j M)) (nxt : ℕ), (∀ l ∈ ls, zq36 nxt l) →
@@ -3640,11 +3580,11 @@ lemma zqb9 {M : ℕ} :
         zq18 w aux ls = true
   | [], nxt, _ => by
     rw [zq2y]; dsimp only; have hs := Nat.lt_succ_self nxt
-    refine ⟨by omega, fun c hc ↦ (List.mem_cons.mp hc).elim (· ▸ ⟨hs, hs, hs⟩)
-      (fun h ↦ (List.mem_singleton.mp h) ▸ ⟨hs, hs, hs⟩),
+    refine ⟨by omega, fun c hc ↦ (mem_cons.mp hc).elim (· ▸ ⟨hs, hs, hs⟩)
+      (fun h ↦ (mem_singleton.mp h) ▸ ⟨hs, hs, hs⟩),
       fun w aux ↦ ⟨fun ⟨aux', _, h⟩ ↦ ?_, fun h ↦ by simp [zq18] at h⟩⟩
-    have h1 := h _ (List.mem_cons_self ..)
-    have h2 := h _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+    have h1 := h _ (mem_cons_self ..)
+    have h2 := h _ (List.mem_cons_of_mem _ (mem_cons_self ..))
     simp only [zq1e, zqx, Bool.or_self, beq_iff_eq] at h1 h2
     exact Bool.noConfusion (h1.symm.trans h2)
   | [l], nxt, hl => by
@@ -3660,7 +3600,7 @@ lemma zqb9 {M : ℕ} :
       simp [zq1e, zq18, Bool.or_assoc]
   | l₁ :: l₂ :: l₃ :: l₄ :: rest, nxt, hl => by
     have hlt : ∀ l ∈ (.inr nxt, false) :: l₃ :: l₄ :: rest, zq36 (nxt + 1) l := fun l h ↦
-      (List.mem_cons.mp h).elim (· ▸ Nat.lt_succ_self nxt) fun hm ↦
+      (mem_cons.mp h).elim (· ▸ Nat.lt_succ_self nxt) fun hm ↦
         zq6h (Nat.le_succ nxt) (hl l (by simp [hm]))
     have ⟨hle, hbound, hiff⟩ :=
       zqb9 ((.inr nxt, false) :: l₃ :: l₄ :: rest) (nxt + 1) hlt
@@ -3669,9 +3609,9 @@ lemma zqb9 {M : ℕ} :
       ⟨zq6h (Nat.le_succ nxt) h1, zq6h (Nat.le_succ nxt) h2, Nat.lt_succ_self nxt⟩
     have htl_lt : ∀ l ∈ l₃ :: l₄ :: rest, zq36 nxt l := fun l hm ↦ hl l (by simp [hm])
     rw [zq2y]; dsimp only
-    refine ⟨by omega, fun c hc ↦ (List.mem_cons.mp hc).elim (· ▸ zqcm hle hfirst)
+    refine ⟨by omega, fun c hc ↦ (mem_cons.mp hc).elim (· ▸ zqcm hle hfirst)
       (hbound c), fun w aux ↦ ⟨fun ⟨aux', hpre, hall⟩ ↦ ?_, fun hev ↦ ?_⟩⟩
-    · have hhd := hall _ (List.mem_cons_self ..)
+    · have hhd := hall _ (mem_cons_self ..)
       have htl := (hiff w aux').mp ⟨aux', fun _ _ ↦ rfl,
         fun c hc ↦ hall c (List.mem_cons_of_mem _ hc)⟩
       rw [zq18, List.any_cons] at htl
@@ -3693,7 +3633,7 @@ lemma zqb9 {M : ℕ} :
         have htl' : zq18 w aux' (l₃ :: l₄ :: rest) = true := htl
         rw [htl', Bool.or_true, Bool.or_true]
     · let y : Bool := !(zqx w aux l₁ || zqx w aux l₂)
-      let aux1 : ℕ → Bool := Function.update aux nxt y
+      let aux1 : ℕ → Bool := update aux nxt y
       have h1pre : ∀ j < nxt, aux1 j = aux j := fun j hj ↦
         Function.update_of_ne (Nat.ne_of_lt hj) _ _
       have hsub_ev : zq18 w aux1 ((.inr nxt, false) :: l₃ :: l₄ :: rest) = true := by
@@ -3709,7 +3649,7 @@ lemma zqb9 {M : ℕ} :
         · cases zqx w aux l₂ <;> rfl
       obtain ⟨aux', hpre', hall'⟩ := (hiff w aux1).mpr hsub_ev
       refine ⟨aux', fun j hj ↦ (hpre' j (by omega)).trans (h1pre j hj), fun c hc ↦ ?_⟩
-      rcases List.mem_cons.mp hc with rfl | hc
+      rcases mem_cons.mp hc with rfl | hc
       · rw [zq7v hpre' hfirst, zq1e,
           zq3a h1pre h1, zq3a h1pre h2]
         change (_ || _ || (aux1 nxt == true)) = true
@@ -3738,24 +3678,24 @@ lemma zqf7 {M : ℕ} (cls : List (List (zq2j M))) :
        fun _ ↦ ⟨aux, fun _ _ ↦ rfl, fun _ h ↦ (List.not_mem_nil h).elim⟩⟩⟩
   | cons cl cls ih =>
     intro nxt hlt
-    have ⟨hle1, hb1, hiff1⟩ := zqb9 cl nxt (hlt cl (List.mem_cons_self ..))
+    have ⟨hle1, hb1, hiff1⟩ := zqb9 cl nxt (hlt cl (mem_cons_self ..))
     have ⟨hle2, hb2, hiff2⟩ := ih (zq2y cl nxt).2 fun c hc l hl ↦
       zq6h hle1 (hlt c (List.mem_cons_of_mem _ hc) l hl)
-    refine ⟨le_trans hle1 hle2, fun c hc ↦ (List.mem_append.mp hc).elim
+    refine ⟨le_trans hle1 hle2, fun c hc ↦ (mem_append.mp hc).elim
       (fun h ↦ zqcm hle2 (hb1 c h)) (hb2 c), fun w aux ↦ ⟨?_, ?_⟩⟩
     · rintro ⟨aux', hpre, hall⟩ c hc
-      rcases List.mem_cons.mp hc with rfl | hc
+      rcases mem_cons.mp hc with rfl | hc
       · exact (hiff1 w aux).mp ⟨aux', hpre, fun g hg ↦ hall g (List.mem_append_left _ hg)⟩
       · have hsub := (hiff2 w aux').mp
           ⟨aux', fun _ _ ↦ rfl, fun g hg ↦ hall g (List.mem_append_right _ hg)⟩ c hc
         rwa [zq7a hpre (hlt c (List.mem_cons_of_mem _ hc))] at hsub
     · intro hall
-      obtain ⟨aux1, hpre1, hall1⟩ := (hiff1 w aux).mpr (hall cl (List.mem_cons_self ..))
+      obtain ⟨aux1, hpre1, hall1⟩ := (hiff1 w aux).mpr (hall cl (mem_cons_self ..))
       obtain ⟨aux2, hpre2, hall2⟩ := (hiff2 w aux1).mpr fun c hc ↦ by
         rw [zq7a hpre1 (hlt c (List.mem_cons_of_mem _ hc))]
         exact hall c (List.mem_cons_of_mem _ hc)
       refine ⟨aux2, fun j hj ↦ (hpre2 j (lt_of_lt_of_le hj hle1)).trans (hpre1 j hj), fun c hc ↦ ?_⟩
-      rcases List.mem_append.mp hc with hc | hc
+      rcases mem_append.mp hc with hc | hc
       · rw [zq7v hpre2 (hb1 c hc)]; exact hall1 c hc
       · exact hall2 c hc
 
@@ -3766,28 +3706,28 @@ def zq6y : (M : ℕ) → List (Fin M → Bool)
 lemma zqbv : ∀ {M : ℕ} (w : Fin M → Bool), w ∈ zq6y M
   | 0, w => by simp [zq6y, show w = Fin.elim0 from funext fun i ↦ Fin.elim0 i]
   | M + 1, w => by
-    rw [zq6y, List.mem_flatMap]
+    rw [zq6y, mem_flatMap]
     refine ⟨w ∘ Fin.succ, zqbv (w ∘ Fin.succ), ?_⟩
     have hw : Fin.cons (w 0) (w ∘ Fin.succ) = w := funext fun i ↦ Fin.cases rfl (fun _ ↦ rfl) i
     cases h0 : w 0 <;> rw [h0] at hw
-    · exact List.mem_cons.mpr (Or.inl hw.symm)
-    · exact List.mem_cons_of_mem _ (List.mem_singleton.mpr hw.symm)
+    · exact mem_cons.mpr (Or.inl hw.symm)
+    · exact List.mem_cons_of_mem _ (mem_singleton.mpr hw.symm)
 
 def zqd {M : ℕ} (R : (Fin M → Bool) → Bool) : List (zq34 M) × ℕ :=
   zq6t ((zq6y M).filterMap fun a ↦
-    if R a then none else some ((List.finRange M).map fun i ↦ (Sum.inl i, !(a i)))) 0
+    if R a then none else some ((finRange M).map fun i ↦ (inl i, !(a i)))) 0
 
 theorem zq5v {M : ℕ} (R : (Fin M → Bool) → Bool) :
     (∀ c ∈ (zqd R).1, zq3x (zqd R).2 c) ∧
     ∀ w : Fin M → Bool, R w = true ↔
       ∃ aux : ℕ → Bool, ∀ c ∈ (zqd R).1, zq1e w aux c = true := by
   let raw : List (List (zq2j M)) := (zq6y M).filterMap fun a ↦
-    if R a then none else some ((List.finRange M).map fun i ↦ (Sum.inl i, !(a i)))
+    if R a then none else some ((finRange M).map fun i ↦ (inl i, !(a i)))
   have hdef : zqd R = zq6t raw 0 := rfl
   have hlt : ∀ cl ∈ raw, ∀ l ∈ cl, zq36 0 l := fun cl hcl l hl ↦ by
     rcases List.mem_filterMap.mp hcl with ⟨a, _, ha⟩; split_ifs at ha
     have hcl' := Option.some.inj ha; subst hcl'
-    rcases List.mem_map.mp hl with ⟨_, _, rfl⟩; trivial
+    rcases mem_map.mp hl with ⟨_, _, rfl⟩; trivial
   have ⟨_, hb, hiff⟩ := zqf7 raw 0 hlt
   rw [hdef]; refine ⟨hb, fun w ↦ ?_⟩
   have h0 := hiff w (fun _ ↦ false)
@@ -3803,15 +3743,15 @@ theorem zq5v {M : ℕ} (R : (Fin M → Bool) → Bool) :
     obtain ⟨i, hi⟩ : ∃ i, w i ≠ a i := by
       by_contra hall; exact hne (funext fun j ↦ Classical.not_not.mp fun hnj ↦ hall ⟨j, hnj⟩)
     refine List.any_eq_true.mpr
-      ⟨(Sum.inl i, !(a i)), List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩, ?_⟩
+      ⟨(inl i, !(a i)), mem_map.mpr ⟨i, mem_finRange i, rfl⟩, ?_⟩
     change (w i == !(a i)) = true
     cases hwi : w i <;> cases hai : a i <;>
       (rw [hwi, hai] at hi; first | exact (hi rfl).elim | rfl)
   · intro hall; by_contra hRw
-    have hmem : ((List.finRange M).map fun i ↦ (Sum.inl i, !(w i))) ∈ raw :=
+    have hmem : ((finRange M).map fun i ↦ (inl i, !(w i))) ∈ raw :=
       List.mem_filterMap.mpr ⟨w, zqbv w, by simp [Bool.eq_false_iff.mpr hRw]⟩
     rcases List.any_eq_true.mp (hall _ hmem) with ⟨l, hl, hlt'⟩
-    rcases List.mem_map.mp hl with ⟨i, _, rfl⟩
+    rcases mem_map.mp hl with ⟨i, _, rfl⟩
     change (w i == !(w i)) = true at hlt'; cases hwi : w i <;> simp [hwi] at hlt'
 
 def zq1k {M N : ℕ} (wires : Fin M → ℕ) (hw : ∀ i, wires i < N)
@@ -3848,7 +3788,7 @@ lemma zqcn {M N : ℕ} (cs : List (zq34 M)) (k : ℕ)
   induction cs with
   | nil => rfl
   | cons c cs ih =>
-    have hc := hcs c (List.mem_cons_self ..)
+    have hc := hcs c (mem_cons_self ..)
     have hcs' : ∀ c' ∈ cs, zq3x k c' := fun c' m ↦ hcs c' (List.mem_cons_of_mem _ m)
     have hlit : ∀ (l : zq2j M) (hl : zq36 k l),
         zqa (zq1k wires hw auxBase k hk l hl).1.1 ++
@@ -3858,7 +3798,7 @@ lemma zqcn {M N : ℕ} (cs : List (zq34 M)) (k : ℕ)
       (zq4q wires auxBase c.1 ++ zq4q wires auxBase c.2.1 ++
         zq4q wires auxBase c.2.2) ++ zq14 cs wires auxBase
     rw [ih hcs']
-    simp only [List.append_assoc, ← hlit c.1 hc.1, ← hlit c.2.1 hc.2.1, ← hlit c.2.2 hc.2.2]
+    simp only [append_assoc, ← hlit c.1 hc.1, ← hlit c.2.1 hc.2.1, ← hlit c.2.2 hc.2.2]
 
 lemma zqao {M N : ℕ} (R : (Fin M → Bool) → Bool)
     (wires : Fin M → ℕ) (hw : ∀ i, wires i < N) (auxBase : ℕ)
@@ -3878,7 +3818,7 @@ lemma zqao {M N : ℕ} (R : (Fin M → Bool) → Bool)
     · have haN : auxBase + a < N := by have : a < (zqd R).2 := hl; omega
       simpa [zq1k, zqx, haN] using heq
   dsimp only [zq1e]
-  rcases zq2l.zqa6.mp (hsat _ (List.mem_pmap.mpr ⟨c, hc, rfl⟩)) with
+  rcases zq2l.zqa6.mp (hsat _ (mem_pmap.mpr ⟨c, hc, rfl⟩)) with
     h1 | h2 | h3 <;> [simp [hlit c.1 _ h1]; simp [hlit c.2.1 _ h2]; simp [hlit c.2.2 _ h3]]
 
 abbrev zq56 (N₀ : ℕ) : Type := Σ M : ℕ, ((Fin M → Bool) → Bool) × (Fin M → Fin N₀)
@@ -3893,7 +3833,7 @@ lemma zq75 {α : Type*} {gs : List α} {p : α × ℕ}
     (hm : p ∈ gs.zipIdx) : p.1 ∈ gs ∧ p.2 < gs.length := by
   have hget : gs[p.2]? = some p.1 := by simpa using List.mem_zipIdx_iff_getElem?.mp hm
   have hlt : p.2 < gs.length := by
-    by_contra hge; rw [List.getElem?_eq_none (by omega)] at hget; cases hget
+    by_contra hge; rw [getElem?_eq_none (by omega)] at hget; cases hget
   exact ⟨List.mem_of_getElem? hget, hlt⟩
 
 def zqfj {N₀ : ℕ} (B len : ℕ) (g : zq56 N₀) (s : ℕ)
@@ -3925,7 +3865,7 @@ theorem zqdf {N₀ : ℕ} (B : ℕ) (gs : List (zq56 N₀))
     intro L; induction L with
     | nil => intro _; rfl
     | cons p ps ih =>
-      intro hL; simp only [List.pmap, List.flatten_cons, List.flatMap_append, List.flatMap_cons]
+      intro hL; simp only [List.pmap, flatten_cons, flatMap_append, flatMap_cons]
       rw [zqfj, zqcn, ih (fun q hq ↦ hL q (List.mem_cons_of_mem _ hq))]
   exact haux gs.zipIdx (fun _ hm ↦ zq75 hm)
 
@@ -3938,11 +3878,11 @@ theorem zqaa {N₀ : ℕ} (B : ℕ)
     refine ⟨fun u ↦ τ ⟨u.1, lt_of_lt_of_le u.2 (Nat.le_add_right _ _)⟩, fun g hg ↦ ?_⟩
     obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem hg
     have hzip : (gs[s], s) ∈ gs.zipIdx :=
-      List.mem_zipIdx_iff_getElem?.mpr (by simp [List.getElem?_eq_getElem hs])
+      List.mem_zipIdx_iff_getElem?.mpr (by simp [getElem?_eq_getElem hs])
     exact zqao (gs[s]).2.1 (fun i ↦ ((gs[s]).2.2 i).1)
       (fun i ↦ lt_of_lt_of_le ((gs[s]).2.2 i).2 (Nat.le_add_right _ _)) (N₀ + s * B)
       (zqbm (hB gs[s] (List.getElem_mem hs)) hs) τ
-      fun c hc ↦ hτ c (List.mem_flatten.mpr ⟨_, List.mem_pmap.mpr ⟨(gs[s], s), hzip, rfl⟩, hc⟩)
+      fun c hc ↦ hτ c (List.mem_flatten.mpr ⟨_, mem_pmap.mpr ⟨(gs[s], s), hzip, rfl⟩, hc⟩)
   · rintro ⟨base, hbase⟩; classical
     let chs (s : ℕ) (hs : s < gs.length) :=
       ((zq5v (gs[s]).2.1).2 (base ∘ (gs[s]).2.2)).mp
@@ -3953,11 +3893,11 @@ theorem zqaa {N₀ : ℕ} (B : ℕ)
       if hv : v.1 < N₀ then base ⟨v.1, hv⟩ else slotAux ((v.1 - N₀) / B) ((v.1 - N₀) % B)
     refine ⟨τ, fun c hc ↦ ?_⟩
     rcases List.mem_flatten.mp hc with ⟨sub, hsub, hc⟩
-    rcases List.mem_pmap.mp hsub with ⟨⟨g, s⟩, hzip, rfl⟩
+    rcases mem_pmap.mp hsub with ⟨⟨g, s⟩, hzip, rfl⟩
     have hs : s < gs.length := (zq75 hzip).2
     have hget : gs[s]? = some g := by simpa using List.mem_zipIdx_iff_getElem?.mp hzip
-    have hgs := Option.some.inj ((List.getElem?_eq_getElem hs).symm.trans hget); subst hgs
-    rcases List.mem_pmap.mp hc with ⟨gc, hgc, rfl⟩
+    have hgs := Option.some.inj ((getElem?_eq_getElem hs).symm.trans hget); subst hgs
+    rcases mem_pmap.mp hc with ⟨gc, hgc, rfl⟩
     have hspec := Classical.choose_spec (chs s hs) gc hgc
     have hbnd := (zq5v (gs[s]).2.1).1 gc hgc
     have hB_s := hB gs[s] (List.getElem_mem hs)
@@ -3989,7 +3929,7 @@ lemma zq95 {α αΓ : Type} [Finite αΓ] {ea : α → List αΓ}
     {M : ℕ} (wires : Fin M → α → ℕ) (auxBase : α → ℕ)
     (hw : ∀ i, zq0 ea zq2 (wires i))
     (ha : zq0 ea zq2 auxBase) (l : zq2j M) :
-    zq0 ea (id : List Bool → List Bool)
+    zq0 ea LB
       (fun x ↦ zq4q (fun i ↦ wires i x) (auxBase x) l) := by
   have hv : zq0 ea zq2
       (fun x ↦ match l.1 with | .inl i => wires i x | .inr a => auxBase x + a) := by
@@ -4001,22 +3941,20 @@ theorem zqa3 {α αΓ : Type} [Finite αΓ] {ea : α → List αΓ}
     {M : ℕ} (cs : List (zq34 M)) (wires : Fin M → α → ℕ) (auxBase : α → ℕ)
     (hw : ∀ i, zq0 ea zq2 (wires i))
     (ha : zq0 ea zq2 auxBase) :
-    zq0 ea (id : List Bool → List Bool)
+    zq0 ea LB
       (fun x ↦ zq14 cs (fun i ↦ wires i x) (auxBase x)) := by
   let pl := zq95 wires auxBase hw ha
   induction cs with
   | nil => exact zq61 []
   | cons c cs ih =>
     exact (zqd1 (zqd1 (zqd1 (pl c.1) (pl c.2.1)) (pl c.2.2)) ih).of_eq fun _ ↦ by
-      simp [zq14, List.append_assoc]
+      simp [zq14, append_assoc]
 
 end Computability
 
 end
 
-end PLM46
 
-section PLM48
 
 section
 
@@ -4142,7 +4080,7 @@ theorem zqdb {K PC σ Sym : Type} [DecidableEq K]
     | push k' f _ => by_cases h : k' = k <;> simp [h]
     | pop k' _ _ =>
       by_cases h : k' = k
-      · simp [h]; have := List.length_tail (l := L); omega
+      · simp [h]; have := length_tail (l := L); omega
       · simp [h]
     | peek _ _ _ | load _ _ | branch _ _ _ | goto _ | halt => simp
 
@@ -4171,64 +4109,22 @@ inductive zq1s {K : Type} {Γ : K → Type} {Λ σ : Type} : TM2.Stmt Γ Λ σ �
   
   | zq9d {c q₁ q₂} : zq1s q₂ → zq1s (.branch c q₁ q₂)
 
-noncomputable instance zqig {K : Type} {Γ : K → Type} {Λ σ : Type}
+private noncomputable def zqigAux {K : Type} {Γ : K → Type} {Λ σ : Type}
     (q : TM2.Stmt Γ Λ σ) : Fintype (zq1s q) := by
+  let uF : Fintype Unit := ⟨{()}, fun _ => by simp⟩
+  let mk {α β : Type} (inst : Fintype β) (toF : α → Unit ⊕ β) (invF : Unit ⊕ β → α)
+      (li : Function.LeftInverse invF toF) (ri : Function.RightInverse invF toF) : Fintype α :=
+    @ofEquiv _ _ (@instFintypeSum Unit β uF inst) (Equiv.mk toF invF li ri).symm
   induction q with
-  | push k f q ih =>
-    let e : zq1s (.push k f q) ≃ Unit ⊕ zq1s q :=
-      { toFun := fun | .zq1x _ => .inl () | .push p => .inr p
-        invFun := fun | .inl () => .zq1x _ | .inr p => .push p
-        left_inv := fun | .zq1x _ => rfl | .push _ => rfl
-        right_inv := fun | .inl () => rfl | .inr _ => rfl }
-    exact Fintype.ofEquiv _ e.symm
-  | peek k f q ih =>
-    let e : zq1s (.peek k f q) ≃ Unit ⊕ zq1s q :=
-      { toFun := fun | .zq1x _ => .inl () | .peek p => .inr p
-        invFun := fun | .inl () => .zq1x _ | .inr p => .peek p
-        left_inv := fun | .zq1x _ => rfl | .peek _ => rfl
-        right_inv := fun | .inl () => rfl | .inr _ => rfl }
-    exact Fintype.ofEquiv _ e.symm
-  | pop k f q ih =>
-    let e : zq1s (.pop k f q) ≃ Unit ⊕ zq1s q :=
-      { toFun := fun | .zq1x _ => .inl () | .pop p => .inr p
-        invFun := fun | .inl () => .zq1x _ | .inr p => .pop p
-        left_inv := fun | .zq1x _ => rfl | .pop _ => rfl
-        right_inv := fun | .inl () => rfl | .inr _ => rfl }
-    exact Fintype.ofEquiv _ e.symm
-  | load a q ih =>
-    let e : zq1s (.load a q) ≃ Unit ⊕ zq1s q :=
-      { toFun := fun | .zq1x _ => .inl () | .load p => .inr p
-        invFun := fun | .inl () => .zq1x _ | .inr p => .load p
-        left_inv := fun | .zq1x _ => rfl | .load _ => rfl
-        right_inv := fun | .inl () => rfl | .inr _ => rfl }
-    exact Fintype.ofEquiv _ e.symm
-  | branch c q₁ q₂ ih₁ ih₂ =>
-    let e : zq1s (.branch c q₁ q₂) ≃ Unit ⊕ (zq1s q₁ ⊕ zq1s q₂) :=
-      { toFun := fun
-          | .zq1x _ => .inl ()
-          | .zq9f p => .inr (.inl p)
-          | .zq9d p => .inr (.inr p)
-        invFun := fun
-          | .inl () => .zq1x _
-          | .inr (.inl p) => .zq9f p
-          | .inr (.inr p) => .zq9d p
-        left_inv := fun | .zq1x _ => rfl | .zq9f _ => rfl | .zq9d _ => rfl
-        right_inv := fun | .inl () => rfl | .inr (.inl _) => rfl | .inr (.inr _) => rfl }
-    exact Fintype.ofEquiv _ e.symm
-  | goto l =>
-    let e : zq1s (.goto (Γ := Γ) l) ≃ Unit :=
-      { toFun := fun _ ↦ ()
-        invFun := fun _ ↦ .zq1x _
-        left_inv := fun | .zq1x _ => rfl
-        right_inv := fun () ↦ rfl }
-    exact Fintype.ofEquiv _ e.symm
-  | halt =>
-    let e : zq1s (TM2.Stmt.halt (Γ := Γ) (Λ := Λ) (σ := σ)) ≃ Unit :=
-      { toFun := fun _ ↦ ()
-        invFun := fun _ ↦ .zq1x _
-        left_inv := fun | .zq1x _ => rfl
-        right_inv := fun () ↦ rfl }
-    exact Fintype.ofEquiv _ e.symm
+  | push k f q ih => exact mk ih (fun | .zq1x _ => inl () | .push p => inr p) (fun | inl () => .zq1x _ | inr p => .push p) (fun | .zq1x _ => rfl | .push _ => rfl) (fun | inl () => rfl | inr _ => rfl)
+  | peek k f q ih => exact mk ih (fun | .zq1x _ => inl () | .peek p => inr p) (fun | inl () => .zq1x _ | inr p => .peek p) (fun | .zq1x _ => rfl | .peek _ => rfl) (fun | inl () => rfl | inr _ => rfl)
+  | pop k f q ih => exact mk ih (fun | .zq1x _ => inl () | .pop p => inr p) (fun | inl () => .zq1x _ | inr p => .pop p) (fun | .zq1x _ => rfl | .pop _ => rfl) (fun | inl () => rfl | inr _ => rfl)
+  | load a q ih => exact mk ih (fun | .zq1x _ => inl () | .load p => inr p) (fun | inl () => .zq1x _ | inr p => .load p) (fun | .zq1x _ => rfl | .load _ => rfl) (fun | inl () => rfl | inr _ => rfl)
+  | branch c q₁ q₂ ih₁ ih₂ => exact mk (@instFintypeSum _ _ ih₁ ih₂) (fun | .zq1x _ => inl () | .zq9f p => inr (inl p) | .zq9d p => inr (inr p)) (fun | inl () => .zq1x _ | inr (inl p) => .zq9f p | inr (inr p) => .zq9d p) (fun | .zq1x _ => rfl | .zq9f _ => rfl | .zq9d _ => rfl) (fun | inl () => rfl | inr (inl _) => rfl | inr (inr _) => rfl)
+  | goto l => exact ⟨{.zq1x _}, fun | .zq1x _ => by simp⟩
+  | halt => exact ⟨{.zq1x _}, fun | .zq1x _ => by simp⟩
+noncomputable instance zqig {K : Type} {Γ : K → Type} {Λ σ : Type}
+    (q : TM2.Stmt Γ Λ σ) : Fintype (zq1s q) := zqigAux q
 
 def zq2z {K : Type} {Γ : K → Type} {Λ σ : Type} : TM2.Stmt Γ Λ σ → ℕ
   | .push _ _ q | .peek _ _ q | .pop _ _ q | .load _ q => zq2z q + 1
@@ -4262,19 +4158,19 @@ lemma zqdw {K Λ σ Sym PC : Type} [DecidableEq K]
     (v : σ) (S : K → List Sym) :
     ∃ d, 1 ≤ d ∧ d ≤ zq2z q ∧
       (zqr zqb)^[d] (some (emb (.zq1x q)), v, S) =
-        let res := TM2.stepAux q v S
+        let res := stepAux q v S
         (res.l.map entry, res.var, res.stk) := by
   induction q generalizing v S with
   | push k f q ih =>
     have h0 : zqr zqb (some (emb (.zq1x (.push k f q))), v, S) =
-        (some (emb (.push (.zq1x q))), v, Function.update S k (f v :: S k)) := by
+        (some (emb (.push (.zq1x q))), v, update S k (f v :: S k)) := by
       simp only [zqr, zq25, hprog (.zq1x _), zq28]
       congr 1; congr 1; funext k'
       simp only [zq2e, hprog (.zq1x _), zq28]
       by_cases hk : k = k'
       · subst hk; simp
       · simp [hk, Ne.symm hk]
-    rcases ih (emb ∘ .push) (fun p ↦ hprog (.push p)) v (Function.update S k (f v :: S k))
+    rcases ih (emb ∘ .push) (fun p ↦ hprog (.push p)) v (update S k (f v :: S k))
       with ⟨d, hd1, hdd, hrun⟩
     refine ⟨d + 1, by omega, by simp [zq2z]; omega, ?_⟩
     rw [Function.iterate_succ_apply, h0]; exact hrun
@@ -4287,7 +4183,7 @@ lemma zqdw {K Λ σ Sym PC : Type} [DecidableEq K]
     rw [Function.iterate_succ_apply, h0]; exact hrun
   | pop k f q ih =>
     have h0 : zqr zqb (some (emb (.zq1x (.pop k f q))), v, S) =
-        (some (emb (.pop (.zq1x q))), f v (S k).head?, Function.update S k (S k).tail) := by
+        (some (emb (.pop (.zq1x q))), f v (S k).head?, update S k (S k).tail) := by
       simp only [zqr, zq25, zq5l, hprog (.zq1x _), zq28]
       congr 1; congr 1; funext k'
       simp only [zq2e, hprog (.zq1x _), zq28]
@@ -4295,7 +4191,7 @@ lemma zqdw {K Λ σ Sym PC : Type} [DecidableEq K]
       · subst hk; simp
       · simp [hk, Ne.symm hk]
     rcases ih (emb ∘ .pop) (fun p ↦ hprog (.pop p)) (f v (S k).head?)
-      (Function.update S k (S k).tail) with ⟨d, hd1, hdd, hrun⟩
+      (update S k (S k).tail) with ⟨d, hd1, hdd, hrun⟩
     refine ⟨d + 1, by omega, by simp [zq2z]; omega, ?_⟩
     rw [Function.iterate_succ_apply, h0]; exact hrun
   | load a q ih =>
@@ -4312,19 +4208,19 @@ lemma zqdw {K Λ σ Sym PC : Type} [DecidableEq K]
         simp [zqr, zq25, zq2e, hprog (.zq1x _), zq28, hcv]
       rcases ih₂ (emb ∘ .zq9d) (fun p ↦ hprog (.zq9d p)) v S with ⟨d, hd1, hdd, hrun⟩
       refine ⟨d + 1, by omega, by simp [zq2z]; omega, ?_⟩
-      rw [Function.iterate_succ_apply, h0]; simpa [TM2.stepAux, hcv] using hrun
+      rw [Function.iterate_succ_apply, h0]; simpa [stepAux, hcv] using hrun
     · have h0 : zqr zqb (some (emb (.zq1x (.branch c q₁ q₂))), v, S) =
           (some (emb (.zq9f (.zq1x q₁))), v, S) := by
         simp [zqr, zq25, zq2e, hprog (.zq1x _), zq28, hcv]
       rcases ih₁ (emb ∘ .zq9f) (fun p ↦ hprog (.zq9f p)) v S with ⟨d, hd1, hdd, hrun⟩
       refine ⟨d + 1, by omega, by simp [zq2z]; omega, ?_⟩
-      rw [Function.iterate_succ_apply, h0]; simpa [TM2.stepAux, hcv] using hrun
+      rw [Function.iterate_succ_apply, h0]; simpa [stepAux, hcv] using hrun
   | goto l =>
     refine ⟨1, le_rfl, le_rfl, ?_⟩
-    simp [zqr, zq25, zq2e, hprog (.zq1x _), zq28, TM2.stepAux]
+    simp [zqr, zq25, zq2e, hprog (.zq1x _), zq28, stepAux]
   | halt =>
     refine ⟨1, le_rfl, le_rfl, ?_⟩
-    simp [zqr, zq25, zq2e, hprog (.zq1x _), zq28, TM2.stepAux]
+    simp [zqr, zq25, zq2e, hprog (.zq1x _), zq28, stepAux]
 
 section UniformNormalization
 
@@ -4394,21 +4290,21 @@ lemma zqd6 {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ : Type}
       ev k (mkC (i, s)) = zq2w k q i s)
     (v : Fin nσ) (S : Fin nK → List (Fin C))
     (hS : ∀ k c, c ∈ S (eK k) → (ev k c).isSome) :
-    (∀ k c, c ∈ (TM2.stepAux (zq1o eK eΛ eσ ev q mkC) v S).stk (eK k) →
+    (∀ k c, c ∈ (stepAux (zq1o eK eΛ eσ ev q mkC) v S).stk (eK k) →
       (ev k c).isSome) ∧
-    zq32 eK eΛ eσ ev (TM2.stepAux (zq1o eK eΛ eσ ev q mkC) v S) =
-      TM2.stepAux q (eσ.symm v) (fun k ↦ (S (eK k)).filterMap (ev k)) := by
+    zq32 eK eΛ eσ ev (stepAux (zq1o eK eΛ eσ ev q mkC) v S) =
+      stepAux q (eσ.symm v) (fun k ↦ (S (eK k)).filterMap (ev k)) := by
   induction q generalizing v S with
   | push k f q ih =>
-    dsimp only [zq1o, TM2.stepAux]
+    dsimp only [zq1o, stepAux]
     have hev_last : ev k (mkC (Fin.last _, eσ.symm v)) = some (f (eσ.symm v)) := by
       simpa [zq2w] using hmk (Fin.last (zq2d q)) (eσ.symm v) k
     have hS' : ∀ k' c,
-        c ∈ Function.update S (eK k) (mkC (Fin.last _, eσ.symm v) :: S (eK k)) (eK k') →
+        c ∈ update S (eK k) (mkC (Fin.last _, eσ.symm v) :: S (eK k)) (eK k') →
         (ev k' c).isSome := fun k' c hc ↦ by
       by_cases hk : k' = k
       · subst hk; rw [Function.update_self] at hc
-        rcases List.mem_cons.mp hc with rfl | hc <;> [simp [hev_last]; exact hS _ c hc]
+        rcases mem_cons.mp hc with rfl | hc <;> [simp [hev_last]; exact hS _ c hc]
       · rw [Function.update_of_ne (eK.injective.ne hk)] at hc; exact hS _ c hc
     have hmk' : ∀ (j : Fin (zq2d q)) (s : σ) (k' : K),
         ev k' ((fun p : Fin (zq2d q) × σ ↦ mkC (p.1.castSucc, p.2)) (j, s)) =
@@ -4419,7 +4315,7 @@ lemma zqd6 {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ : Type}
     congr 1; funext k'
     by_cases hk : k' = k <;> [ (subst hk; simp [hev_last]); simp [hk, eK.injective.ne hk] ]
   | peek k f q ih =>
-    dsimp only [zq1o, TM2.stepAux]
+    dsimp only [zq1o, stepAux]
     have hhead : (S (eK k)).head?.bind (ev k) = ((S (eK k)).filterMap (ev k)).head? := by
       rcases hSk : S (eK k) with _ | ⟨c, cs⟩; · rfl
       have hc : (ev k c).isSome := hS k c (by simp [hSk])
@@ -4427,7 +4323,7 @@ lemma zqd6 {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ : Type}
     have ⟨hinv, hdec⟩ := ih mkC hmk (eσ (f (eσ.symm v) ((S (eK k)).head?.bind (ev k)))) S hS
     exact ⟨hinv, hdec.trans (by rw [Equiv.symm_apply_apply, hhead])⟩
   | pop k f q ih =>
-    dsimp only [zq1o, TM2.stepAux]
+    dsimp only [zq1o, stepAux]
     have hhead : (S (eK k)).head?.bind (ev k) = ((S (eK k)).filterMap (ev k)).head? := by
       rcases hSk : S (eK k) with _ | ⟨c, cs⟩; · rfl
       have hc : (ev k c).isSome := hS k c (by simp [hSk])
@@ -4436,7 +4332,7 @@ lemma zqd6 {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ : Type}
       rcases hSk : S (eK k) with _ | ⟨c, cs⟩; · rfl
       have hc : (ev k c).isSome := hS k c (by simp [hSk])
       rcases hev : ev k c with _ | x <;> [ (rw [hev] at hc; cases hc); simp [hev] ]
-    have hS' : ∀ k' c, c ∈ Function.update S (eK k) (S (eK k)).tail (eK k') → (ev k' c).isSome := by
+    have hS' : ∀ k' c, c ∈ update S (eK k) (S (eK k)).tail (eK k') → (ev k' c).isSome := by
       intro k' c hc
       by_cases hk : k' = k
       · subst hk; rw [Function.update_self] at hc; exact hS _ c (List.mem_of_mem_tail hc)
@@ -4447,11 +4343,11 @@ lemma zqd6 {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ : Type}
     rw [Equiv.symm_apply_apply, hhead]; congr 1; funext k'
     by_cases hk : k' = k <;> [ (subst hk; simp [htail]); simp [hk, eK.injective.ne hk] ]
   | load a q ih =>
-    dsimp only [zq1o, TM2.stepAux]
+    dsimp only [zq1o, stepAux]
     have ⟨hinv, hdec⟩ := ih mkC hmk (eσ (a (eσ.symm v))) S hS
     exact ⟨hinv, hdec.trans (by rw [Equiv.symm_apply_apply])⟩
   | branch c q₁ q₂ ih₁ ih₂ =>
-    dsimp only [zq1o, TM2.stepAux]
+    dsimp only [zq1o, stepAux]
     cases hc : c (eσ.symm v)
     · try dsimp only [Bool.cond_false]
       refine ih₂ (fun p ↦ mkC (Fin.natAdd _ p.1, p.2)) (fun j s k' ↦ ?_) v S hS
@@ -4459,7 +4355,7 @@ lemma zqd6 {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ : Type}
     · try dsimp only [Bool.cond_true]
       refine ih₁ (fun p ↦ mkC (Fin.castAdd _ p.1, p.2)) (fun j s k' ↦ ?_) v S hS
       simpa [zq2w] using hmk (Fin.castAdd (zq2d q₂) j) s k'
-  | goto _ | halt => exact ⟨hS, by simp [zq1o, TM2.stepAux, zq32]⟩
+  | goto _ | halt => exact ⟨hS, by simp [zq1o, stepAux, zq32]⟩
 
 structure zqj (tm : FinTM2) where
   
@@ -4587,17 +4483,17 @@ lemma zqer {tm : FinTM2} {L : List (tm.Γ tm.k₀)} {L' : List (tm.Γ tm.k₁)}
         have ⟨hinv, hdec⟩ := zqd6 eK eΛ eσ ev (tm.m (eΛ.symm l))
           (fun p ↦ eC (.inr ⟨eΛ.symm l, p.1, p.2⟩)) hmk v S hS
         have hs1 : tm.step (zq32 eK eΛ eσ ev ⟨some l, v, S⟩) =
-            some (zq32 eK eΛ eσ ev (TM2.stepAux (mUni l) v S)) := by
-          change some (TM2.stepAux (tm.m (eΛ.symm l)) (eσ.symm v)
+            some (zq32 eK eΛ eσ ev (stepAux (mUni l) v S)) := by
+          change some (stepAux (tm.m (eΛ.symm l)) (eσ.symm v)
             (fun k ↦ (S (eK k)).filterMap (ev k))) = _
-          exact congrArg some hdec.symm
+          exact cs hdec.symm
         rw [zq4t tm.step s hs1] at hst
         have hprog_l : ∀ p : zq1s (mUni l),
             zqb (ePC ⟨l, p⟩) = zq28 entry (mUni l) (fun q ↦ ePC ⟨l, q⟩) p := fun p ↦ by
           dsimp only [zqb]; rw [Equiv.symm_apply_apply]
         obtain ⟨d₁, _, hd₁, hmicro₁⟩ := zqdw entry zqb (mUni l)
           (fun p ↦ ePC ⟨l, p⟩) hprog_l v S
-        set nxt := TM2.stepAux (mUni l) v S
+        set nxt := stepAux (mUni l) v S
         obtain ⟨d₂, hd₂, hres⟩ := ih nxt.l nxt.var nxt.stk hinv hst
         refine ⟨d₁ + d₂, ?_, ?_⟩
         · have hd₁' : d₁ ≤ maxDepth := hd₁.trans (hDepth_ge l)
@@ -4612,14 +4508,14 @@ lemma zqer {tm : FinTM2} {L : List (tm.Γ tm.k₀)} {L' : List (tm.Γ tm.k₁)}
     dsimp only [initS] at hc
     by_cases hk : k = tm.k₀
     · subst hk; rw [if_pos rfl] at hc
-      rcases List.mem_map.mp hc with ⟨a, _, rfl⟩; simp [hinSym_ev]
+      rcases mem_map.mp hc with ⟨a, _, rfl⟩; simp [hinSym_ev]
     · rw [if_neg (eK.injective.ne hk)] at hc; cases hc
   have hinit_dec : zq32 eK eΛ eσ ev ⟨some (eΛ tm.main), eσ tm.initialState, initS⟩ =
       initList tm L := by
     refine zqf (by simp [zq32, initList]) (by simp [zq32, initList]) fun k ↦ ?_
     dsimp only [zq32, initS]
     by_cases hk : k = tm.k₀
-    · subst hk; rw [if_pos rfl, List.filterMap_map]
+    · subst hk; rw [if_pos rfl, filterMap_map]
       have hflt : L.filterMap (ev tm.k₀ ∘ zq6q) = L := by
         have hgo : ∀ xs : List (tm.Γ tm.k₀), xs.filterMap (ev tm.k₀ ∘ zq6q) = xs := by
           intro xs; induction xs with
@@ -4627,7 +4523,7 @@ lemma zqer {tm : FinTM2} {L : List (tm.Γ tm.k₀)} {L' : List (tm.Γ tm.k₁)}
           | cons a as ih => rw [List.filterMap_cons_some (by simpa using hinSym_ev a), ih]
         exact hgo L
       rw [hflt]; simp [initList]
-    · rw [if_neg (eK.injective.ne hk), List.filterMap_nil]; simp [initList, hk]
+    · rw [if_neg (eK.injective.ne hk), filterMap_nil]; simp [initList, hk]
   have hout_eq : (flip bind tm.step)^[hout.steps]
       (some (zq32 eK eΛ eσ ev ⟨some (eΛ tm.main), eσ tm.initialState, initS⟩)) =
       some (haltList tm L') := by
@@ -4662,7 +4558,7 @@ lemma zqer {tm : FinTM2} {L : List (tm.Γ tm.k₀)} {L' : List (tm.Γ tm.k₁)}
   · have hc : (ev tm.k₁ c).isSome := hres_inv tm.k₁ c (by simp [hSk])
     rcases hev : ev tm.k₁ c with _ | x
     · rw [hev] at hc; cases hc
-    · simp only [List.head?_cons, Option.bind_some, List.filterMap_cons_some hev]
+    · simp only [head?_cons, Option.bind_some, List.filterMap_cons_some hev]
       exact hev
 
 noncomputable def zqgv (tm : FinTM2) : zqj tm :=
@@ -4704,9 +4600,7 @@ end Computability
 
 end
 
-end PLM48
 
-section PLM49
 
 section
 
@@ -4756,7 +4650,7 @@ lemma zq8h {w x : ℕ} (hx : x < 2 ^ w) :
     rw [zqeg]
     have htl : ((fun i : Fin (w + 1) ↦ Nat.testBit x i.1) ∘ Fin.succ) =
         (fun i : Fin w ↦ Nat.testBit (x / 2) i.1) := by
-      funext i; simp [Function.comp_apply, Nat.testBit_div_two]
+      funext i; simp [comp_apply, Nat.testBit_div_two]
     rw [htl, ih (by rw [pow_succ'] at hx; omega)]
     have h0 : Nat.testBit x 0 = (x % 2 == 1) := by
       simp [Nat.testBit, Nat.shiftRight_zero, Nat.one_and_eq_mod_two]
@@ -5224,22 +5118,15 @@ lemma zqd5 {m₁ m₂ N : ℕ} (u : Fin m₁ → Fin N) (v : Fin m₂ → Fin N)
     (i : Fin (m₁ + m₂)) :
     zq27 u v i = if h : i.1 < m₁ then u ⟨i.1, h⟩ else v ⟨i.1 - m₁, by omega⟩ := rfl
 
-@[simp] 
-lemma zqis {m₁ m₂ N : ℕ} (u : Fin m₁ → Fin N) (v : Fin m₂ → Fin N)
-    (i : Fin (m₁ + m₂)) :
-    (zq27 u v i).1 =
-      if h : i.1 < m₁ then (u ⟨i.1, h⟩).1 else (v ⟨i.1 - m₁, by omega⟩).1 := by
-  dsimp only [zq27]; split_ifs <;> rfl
-
 lemma zqaj {α : Type*} {m₁ m₂ N : ℕ} (base : Fin N → α)
     (u : Fin m₁ → Fin N) (v : Fin m₂ → Fin N) (i : Fin m₁) :
     (base ∘ zq27 u v) ⟨i.1, lt_of_lt_of_le i.2 (Nat.le_add_right _ _)⟩ = base (u i) := by
-  simp [Function.comp_apply, zq27, i.2]
+  simp [comp_apply, zq27, i.2]
 
 lemma zqa2 {α : Type*} {m₁ m₂ N : ℕ} (base : Fin N → α)
     (u : Fin m₁ → Fin N) (v : Fin m₂ → Fin N) (i : Fin m₂) :
     (base ∘ zq27 u v) ⟨m₁ + i.1, Nat.add_lt_add_left i.2 _⟩ = base (v i) := by
-  simp [Function.comp_apply, zq27, show ¬ (m₁ + i.1 < m₁) by omega]
+  simp [comp_apply, zq27, show ¬ (m₁ + i.1 < m₁) by omega]
 
 def zq3c (t : ℕ) (ht : t < P.T) :
     Fin (2 * zq3 P.M + zq4 P.M) → Fin P.zqg := fun i ↦
@@ -5379,11 +5266,11 @@ lemma zq7x (r : ℕ) (hr : r + 1 < P.Q) :
 def zq3w (t : ℕ) (ht : t < P.T) : List (zq56 P.zqg) :=
   (⟨2 * zq3 P.M + zq4 P.M, zq4s P.M,
       P.zq3c t ht⟩ : zq56 P.zqg) ::
-    ((List.finRange P.M.nK).map fun k ↦
+    ((finRange P.M.nK).map fun k ↦
       (⟨zq3 P.M + 2 * zq4 P.M, zq2o P.M k,
         P.zq2x t (Nat.le_of_lt ht) k⟩ : zq56 P.zqg)) ++
-    ((List.finRange P.M.nK).flatMap fun k ↦
-      (List.finRange P.S).map fun j ↦
+    ((finRange P.M.nK).flatMap fun k ↦
+      (finRange P.S).map fun j ↦
         (⟨zq3 P.M + 4 * zq4 P.M, zq22 P.M k (j.1 == 0) (j.1 + 1 == P.S),
           P.zq26 t ht k j.1 j.2⟩ : zq56 P.zqg))
 
@@ -5391,32 +5278,32 @@ lemma zq4r (t : ℕ) (ht : t < P.T) :
     P.zq3w t ht =
       (⟨2 * zq3 P.M + zq4 P.M, zq4s P.M,
           P.zq3c t ht⟩ : zq56 P.zqg) ::
-        ((List.finRange P.M.nK).map fun k ↦
+        ((finRange P.M.nK).map fun k ↦
           (⟨zq3 P.M + 2 * zq4 P.M, zq2o P.M k,
             P.zq2x t (Nat.le_of_lt ht) k⟩ : zq56 P.zqg)) ++
-        ((List.finRange P.M.nK).flatMap fun k ↦
-          (List.finRange P.S).map fun j ↦
+        ((finRange P.M.nK).flatMap fun k ↦
+          (finRange P.S).map fun j ↦
             (⟨zq3 P.M + 4 * zq4 P.M, zq22 P.M k (j.1 == 0) (j.1 + 1 == P.S),
               P.zq26 t ht k j.1 j.2⟩ : zq56 P.zqg)) := rfl
 
 def zq4h : List (zq56 P.zqg) :=
   [⟨zq3 P.M, zq3r P.M, P.zq11 0 (Nat.zero_le _)⟩] ++
-  ((List.finRange P.M.nK).flatMap fun k ↦
-    (List.finRange P.S).map fun j ↦ P.zq1p k j.1 j.2) ++
-  ((List.finRange (P.Q - 1)).pmap (fun r hr ↦ P.zq4c r.1 hr)
+  ((finRange P.M.nK).flatMap fun k ↦
+    (finRange P.S).map fun j ↦ P.zq1p k j.1 j.2) ++
+  ((finRange (P.Q - 1)).pmap (fun r hr ↦ P.zq4c r.1 hr)
     fun r _ ↦ by have := r.2; omega) ++
-  ((List.finRange P.T).flatMap fun t ↦ P.zq3w t.1 t.2) ++
+  ((finRange P.T).flatMap fun t ↦ P.zq3w t.1 t.2) ++
   [⟨zq3 P.M + zq4 P.M, zq3y P.M P.zq1,
     zq27 (P.zq11 P.T le_rfl) (P.zql P.T le_rfl (P.M.eK tm.k₁) 0 P.zqa5)⟩]
 
 lemma zq3l :
     P.zq4h =
       [⟨zq3 P.M, zq3r P.M, P.zq11 0 (Nat.zero_le _)⟩] ++
-      ((List.finRange P.M.nK).flatMap fun k ↦
-        (List.finRange P.S).map fun j ↦ P.zq1p k j.1 j.2) ++
-      ((List.finRange (P.Q - 1)).pmap (fun r hr ↦ P.zq4c r.1 hr)
+      ((finRange P.M.nK).flatMap fun k ↦
+        (finRange P.S).map fun j ↦ P.zq1p k j.1 j.2) ++
+      ((finRange (P.Q - 1)).pmap (fun r hr ↦ P.zq4c r.1 hr)
         fun r _ ↦ by have := r.2; omega) ++
-      ((List.finRange P.T).flatMap fun t ↦ P.zq3w t.1 t.2) ++
+      ((finRange P.T).flatMap fun t ↦ P.zq3w t.1 t.2) ++
       [⟨zq3 P.M + zq4 P.M, zq3y P.M P.zq1,
         zq27 (P.zq11 P.T le_rfl)
           (P.zql P.T le_rfl (P.M.eK tm.k₁) 0 P.zqa5)⟩] := rfl
@@ -5425,8 +5312,8 @@ theorem zqal :
     ∀ g ∈ P.zq4h,
       (zqd g.2.1).2 ≤ zq1c P.M P.inR P.zq1 := by
   intro g hg
-  simp only [zq4h, List.mem_append, List.mem_singleton, List.mem_flatMap,
-    List.mem_finRange, true_and, List.mem_map, List.mem_pmap] at hg
+  simp only [zq4h, mem_append, mem_singleton, mem_flatMap,
+    mem_finRange, true_and, mem_map, mem_pmap] at hg
   rcases hg with (((rfl | ⟨k, j, rfl⟩) | ⟨r, hr, rfl⟩) | ⟨t, hg⟩) | rfl
   · exact zqe3 P.M P.inR P.zq1
   · dsimp only [zq1p]
@@ -5440,8 +5327,8 @@ theorem zqal :
         · rw [if_neg h2]; exact zqc5 P.M P.inR P.zq1
     · rw [if_neg hk]; exact zqc5 P.M P.inR P.zq1
   · exact zqcv P.M P.inR P.zq1
-  · simp only [zq3w, List.cons_append, List.mem_cons, List.mem_append, List.mem_map,
-      List.mem_finRange, true_and, List.mem_flatMap] at hg
+  · simp only [zq3w, cons_append, mem_cons, mem_append, mem_map,
+      mem_finRange, true_and, mem_flatMap] at hg
     rcases hg with rfl | ⟨k, rfl⟩ | ⟨k, j, rfl⟩
     · exact zqg4 P.M P.inR P.zq1
     · exact zqfy P.M P.inR P.zq1 k
@@ -5462,9 +5349,7 @@ end Computability
 
 end
 
-end PLM49
 
-section PLM50
 
 section
 
@@ -5506,7 +5391,7 @@ lemma zqai {K PC σ Sym : Type} [DecidableEq K]
         have htail : L.tail[j]? = L[j + 1]? := by cases L <;> simp
         rw [htail]
         by_cases hjS : j + 1 = S
-        · rw [if_pos hjS]; exact List.getElem?_eq_none (by omega)
+        · rw [if_pos hjS]; exact getElem?_eq_none (by omega)
         · rw [if_neg hjS]
       · simp [hk]
     | peek _ _ _ | load _ _ | branch _ _ _ | goto _ | halt => rfl
@@ -5559,18 +5444,18 @@ lemma zq7d (base : Fin P.zqg → Bool)
   have h0 : (fun i : Fin (zq3 P.M) ↦
       (base ∘ P.zq3c t ht) ⟨i.1, by have := i.2; omega⟩) =
       base ∘ P.zq11 t (Nat.le_of_lt ht) := by
-    funext i; simp only [Function.comp_apply, zq9x]; rw [dif_pos i.2]
+    funext i; simp only [comp_apply, zq9x]; rw [dif_pos i.2]
   have h1 : (fun i : Fin (zq4 P.M) ↦
       (base ∘ P.zq3c t ht) ⟨zq3 P.M + i.1, by have := i.2; omega⟩) =
       base ∘ P.zq4b t (Nat.le_of_lt ht) := by
-    funext i; simp only [Function.comp_apply, zq9x]
+    funext i; simp only [comp_apply, zq9x]
     rw [dif_neg (by omega), dif_pos (by omega)]
     exact congrArg (base ∘ P.zq4b t _) (Fin.ext (by simp))
   have h2 : (fun i : Fin (zq3 P.M) ↦
       (base ∘ P.zq3c t ht)
         ⟨zq3 P.M + zq4 P.M + i.1, by have := i.2; omega⟩) =
       base ∘ P.zq11 (t + 1) ht := by
-    funext i; simp only [Function.comp_apply, zq9x]
+    funext i; simp only [comp_apply, zq9x]
     rw [dif_neg (by omega), dif_neg (by omega)]
     exact congrArg (base ∘ P.zq11 (t + 1) ht) (Fin.ext (by dsimp only; omega))
   rw [zqfo, h0, h1, h2]; simp only
@@ -5593,18 +5478,18 @@ lemma zq78 (base : Fin P.zqg → Bool)
   have h0 : (fun i : Fin (zq3 P.M) ↦
       (base ∘ P.zq2x t ht k) ⟨i.1, by have := i.2; omega⟩) =
       base ∘ P.zq11 t ht := by
-    funext i; simp only [Function.comp_apply, zq99]; rw [dif_pos i.2]
+    funext i; simp only [comp_apply, zq99]; rw [dif_pos i.2]
   have h1 : (fun i : Fin (zq4 P.M) ↦
       (base ∘ P.zq2x t ht k) ⟨zq3 P.M + i.1, by have := i.2; omega⟩) =
       base ∘ P.zq4b t ht := by
-    funext i; simp only [Function.comp_apply, zq99]
+    funext i; simp only [comp_apply, zq99]
     rw [dif_neg (by omega), dif_pos (by omega)]
     exact congrArg (base ∘ P.zq4b t ht) (Fin.ext (by simp))
   have h2 : (fun i : Fin (zq4 P.M) ↦
       (base ∘ P.zq2x t ht k)
         ⟨zq3 P.M + zq4 P.M + i.1, by have := i.2; omega⟩) =
       base ∘ P.zql t ht k 0 P.zqa5 := by
-    funext i; simp only [Function.comp_apply, zq99]
+    funext i; simp only [comp_apply, zq99]
     rw [dif_neg (by omega), dif_neg (by omega)]
     exact congrArg (base ∘ P.zql t ht k 0 P.zqa5) (Fin.ext (by dsimp only; omega))
   rw [zqf8, h0, h1, h2]; simp only
@@ -5640,18 +5525,18 @@ lemma zq7e (base : Fin P.zqg → Bool)
   have h0 : (fun i : Fin (zq3 P.M) ↦
       (base ∘ P.zq26 t ht k j hj) ⟨i.1, by have := i.2; omega⟩) =
       base ∘ P.zq11 t (Nat.le_of_lt ht) := by
-    funext i; simp only [Function.comp_apply, zq6m]; rw [dif_pos i.2]
+    funext i; simp only [comp_apply, zq6m]; rw [dif_pos i.2]
   have h1 : (fun i : Fin (zq4 P.M) ↦
       (base ∘ P.zq26 t ht k j hj) ⟨zq3 P.M + i.1, by have := i.2; omega⟩) =
       base ∘ P.zql t (Nat.le_of_lt ht) k (j - 1) (by omega) := by
-    funext i; simp only [Function.comp_apply, zq6m]
+    funext i; simp only [comp_apply, zq6m]
     rw [dif_neg (by omega), dif_pos (by omega)]
     exact congrArg (base ∘ P.zql t _ k (j - 1) _) (Fin.ext (by simp))
   have h2 : (fun i : Fin (zq4 P.M) ↦
       (base ∘ P.zq26 t ht k j hj)
         ⟨zq3 P.M + zq4 P.M + i.1, by have := i.2; omega⟩) =
       base ∘ P.zql t (Nat.le_of_lt ht) k j hj := by
-    funext i; simp only [Function.comp_apply, zq6m]
+    funext i; simp only [comp_apply, zq6m]
     rw [dif_neg (by omega), dif_neg (by omega), dif_pos (by omega)]
     exact congrArg (base ∘ P.zql t _ k j hj) (Fin.ext (by dsimp only; omega))
   have h3 : (fun i : Fin (zq4 P.M) ↦
@@ -5659,7 +5544,7 @@ lemma zq7e (base : Fin P.zqg → Bool)
         ⟨zq3 P.M + 2 * zq4 P.M + i.1, by have := i.2; omega⟩) =
       base ∘ P.zql t (Nat.le_of_lt ht) k (if j + 1 < P.S then j + 1 else j)
         (by split_ifs <;> omega) := by
-    funext i; simp only [Function.comp_apply, zq6m]
+    funext i; simp only [comp_apply, zq6m]
     rw [dif_neg (by omega), dif_neg (by omega), dif_neg (by omega),
       dif_pos (by omega)]
     exact congrArg (base ∘ P.zql t _ k _ _) (Fin.ext (by dsimp only; omega))
@@ -5667,7 +5552,7 @@ lemma zq7e (base : Fin P.zqg → Bool)
       (base ∘ P.zq26 t ht k j hj)
         ⟨zq3 P.M + 3 * zq4 P.M + i.1, by have := i.2; omega⟩) =
       base ∘ P.zql (t + 1) ht k j hj := by
-    funext i; simp only [Function.comp_apply, zq6m]
+    funext i; simp only [comp_apply, zq6m]
     rw [dif_neg (by omega), dif_neg (by omega), dif_neg (by omega),
       dif_neg (by omega)]
     exact congrArg (base ∘ P.zql (t + 1) ht k j hj) (Fin.ext (by simp))
@@ -5680,7 +5565,7 @@ lemma zq7e (base : Fin P.zqg → Bool)
 
 lemma zqaf {Q : ℕ} (f : ℕ → Option Bool)
     (hmono : ∀ r, r + 1 < Q → f r = none → f (r + 1) = none) :
-    ∀ r < Q, ((List.range Q).filterMap f)[r]? = f r := by
+    ∀ r < Q, ((range Q).filterMap f)[r]? = f r := by
   have hall_none : ∀ a b, a ≤ b → b < Q → f a = none → f b = none := by
     intro a b hab hb ha
     obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hab; clear hab
@@ -5688,31 +5573,31 @@ lemma zqaf {Q : ℕ} (f : ℕ → Option Bool)
     | zero => exact ha
     | succ d ih => exact hmono (a + d) (by omega) (ih (by omega))
   have hflt_len : ∀ m, (∀ i < m, (f i).isSome = true) →
-      ((List.range m).filterMap f).length = m := by
+      ((range m).filterMap f).length = m := by
     intro m; induction m with
     | zero => intro _; rfl
     | succ m' ihm =>
       intro hm'
-      rw [List.range_succ, List.filterMap_append]
+      rw [range_succ, filterMap_append]
       have hs' := hm' m' (Nat.lt_succ_self m')
       rcases hfm' : f m' with _ | bm'
       · rw [hfm'] at hs'; cases hs'
       · simp [hfm', ihm (fun i hi ↦ hm' i (by omega))]
   have hflt_prefix : ∀ m ≤ Q, (∀ i < m, (f i).isSome = true) →
-      ∀ r < m, ((List.range m).filterMap f)[r]? = f r := by
+      ∀ r < m, ((range m).filterMap f)[r]? = f r := by
     intro m _ hall; induction m with
     | zero => intro r hr; omega
     | succ m ih =>
-      intro r hr; rw [List.range_succ, List.filterMap_append]
+      intro r hr; rw [range_succ, filterMap_append]
       rcases hfm : f m with _ | bm
       · have hs := hall m (Nat.lt_succ_self m); rw [hfm] at hs; cases hs
       · have hlen_m := hflt_len m (fun i hi ↦ hall i (by omega))
-        simp only [List.filterMap_cons_some hfm, List.filterMap_nil]
+        simp only [List.filterMap_cons_some hfm, filterMap_nil]
         by_cases hrm : r < m
-        · rw [List.getElem?_append_left (by omega)]
+        · rw [getElem?_append_left (by omega)]
           exact ih (by omega) (fun i hi ↦ hall i (by omega)) r hrm
         · obtain rfl : r = m := by omega
-          rw [List.getElem?_append_right (by omega), hlen_m, Nat.sub_self, hfm]; rfl
+          rw [getElem?_append_right (by omega), hlen_m, Nat.sub_self, hfm]; rfl
   by_cases hall : ∀ i < Q, (f i).isSome = true
   · exact hflt_prefix Q le_rfl hall
   · push Not at hall
@@ -5729,34 +5614,34 @@ lemma zqaf {Q : ℕ} (f : ℕ → Option Bool)
       rcases hfi : f i with _ | _
       · exact (Nat.find_min hex hi ⟨lt_trans hi hm_spec.1, hfi⟩).elim
       · rfl
-    have hpost_nil : ((List.range Q).drop m).filterMap f = [] := by
+    have hpost_nil : ((range Q).drop m).filterMap f = [] := by
       rw [List.filterMap_eq_nil_iff]
       intro x hx
-      have hlt : x < Q := List.mem_range.mp (List.mem_of_mem_drop hx)
+      have hlt : x < Q := mem_range.mp (List.mem_of_mem_drop hx)
       by_cases hxm : m ≤ x
       · exact hall_none m x hxm hlt hm_spec.2
       · exfalso
-        have hdrop : List.drop m (List.range Q) = (List.range (Q - m)).map (m + ·) := by
-          have hsplit : List.range Q = List.range m ++ (List.range (Q - m)).map (m + ·) := by
+        have hdrop : List.drop m (range Q) = (range (Q - m)).map (m + ·) := by
+          have hsplit : range Q = range m ++ (range (Q - m)).map (m + ·) := by
             have h1 : m + (Q - m) = Q := by omega
             conv_lhs => rw [← h1]
             clear h1
             induction (Q - m) with
             | zero => simp
             | succ d ih =>
-              rw [Nat.add_succ, List.range_succ, ih, List.range_succ,
-                List.map_append, List.map_singleton, List.append_assoc]
-          rw [hsplit, List.drop_left' (List.length_range (n := m))]
+              rw [Nat.add_succ, range_succ, ih, range_succ,
+                map_append, map_singleton, append_assoc]
+          rw [hsplit, List.drop_left' (length_range (n := m))]
         rw [hdrop] at hx
-        rcases List.mem_map.mp hx with ⟨_, _, rfl⟩; omega
-    have hw_split : (List.range Q).filterMap f = (List.range m).filterMap f := by
-      rw [← List.take_append_drop m (List.range Q), List.filterMap_append, hpost_nil,
-        List.append_nil, List.take_range, min_eq_left (by omega)]
+        rcases mem_map.mp hx with ⟨_, _, rfl⟩; omega
+    have hw_split : (range Q).filterMap f = (range m).filterMap f := by
+      rw [← List.take_append_drop m (range Q), filterMap_append, hpost_nil,
+        append_nil, List.take_range, min_eq_left (by omega)]
     intro r hr; rw [hw_split]
     by_cases hrm : r < m
     · exact hflt_prefix m (by omega) hm_min r hrm
     · rw [hall_none m r (by omega) hr hm_spec.2]
-      exact List.getElem?_eq_none ((List.length_filterMap_le _ _).trans (by simp; omega))
+      exact getElem?_eq_none ((List.length_filterMap_le _ _).trans (by simp; omega))
 
 lemma zqek (base : Fin P.zqg → Bool)
     (t : ℕ) (ht0 : t < P.T)
@@ -5789,8 +5674,8 @@ lemma zqek (base : Fin P.zqg → Bool)
         have hhd := h_step
           ⟨zq3 P.M + 2 * zq4 P.M, zq2o P.M k,
             P.zq2x t (Nat.le_of_lt ht0) k⟩
-          (by simp only [zq4r, List.cons_append, List.mem_cons, List.mem_append,
-                List.mem_map, List.mem_finRange, true_and]; exact Or.inr (Or.inl ⟨k, rfl⟩))
+          (by simp only [zq4r, cons_append, mem_cons, mem_append,
+                mem_map, mem_finRange, true_and]; exact Or.inr (Or.inl ⟨k, rfl⟩))
         dsimp only at hhd
         rw [P.zq78 base t (Nat.le_of_lt ht0) k,
           hctrl_t, hcfg1, hcell_t k 0 P.zqa5] at hhd
@@ -5817,8 +5702,8 @@ lemma zqek (base : Fin P.zqg → Bool)
   · have hcs := h_step
       ⟨zq3 P.M + 4 * zq4 P.M, zq22 P.M k (j == 0) (j + 1 == P.S),
         P.zq26 t ht0 k j hj⟩
-      (by simp only [zq4r, List.cons_append, List.mem_cons, List.mem_append,
-            List.mem_flatMap, List.mem_finRange, true_and, List.mem_map]
+      (by simp only [zq4r, cons_append, mem_cons, mem_append,
+            mem_flatMap, mem_finRange, true_and, mem_map]
           exact Or.inr (Or.inr ⟨k, ⟨j, hj⟩, rfl⟩))
     dsimp only at hcs
     rw [P.zq7e base t ht0 k j hj, hctrl_t] at hcs
@@ -5877,19 +5762,19 @@ lemma zqdi (base : Fin P.zqg → Bool)
   have h_initCell : ∀ (k : Fin P.M.nK) (j : Fin P.S),
       (P.zq1p k j.1 j.2).2.1 (base ∘ (P.zq1p k j.1 j.2).2.2) = true :=
     fun k j ↦ hg_mem _ (by
-      simp only [zq3l, List.mem_append, List.mem_flatMap, List.mem_finRange,
-        true_and, List.mem_map]
+      simp only [zq3l, mem_append, mem_flatMap, mem_finRange,
+        true_and, mem_map]
       exact Or.inl (Or.inl (Or.inl (Or.inr ⟨k, j, rfl⟩))))
   have h_wblank : ∀ (r : ℕ) (hr : r + 1 < P.Q),
       (P.zq4c r hr).2.1 (base ∘ (P.zq4c r hr).2.2) = true :=
     fun r hr ↦ hg_mem _ (by
-      have hrm : (⟨r, by omega⟩ : Fin (P.Q - 1)) ∈ List.finRange (P.Q - 1) := List.mem_finRange _
-      simp only [zq3l, List.mem_append, List.mem_pmap]
+      have hrm : (⟨r, by omega⟩ : Fin (P.Q - 1)) ∈ finRange (P.Q - 1) := mem_finRange _
+      simp only [zq3l, mem_append, mem_pmap]
       exact Or.inl (Or.inl (Or.inr ⟨⟨r, by omega⟩, hrm, rfl⟩)))
   have h_step : ∀ (t : Fin P.T) (g : zq56 P.zqg), g ∈ P.zq3w t.1 t.2 →
       g.2.1 (base ∘ g.2.2) = true := fun t g hg ↦
     hg_mem _ (by
-      simp only [zq3l, List.mem_append, List.mem_flatMap, List.mem_finRange, true_and]
+      simp only [zq3l, mem_append, mem_flatMap, mem_finRange, true_and]
       exact Or.inl (Or.inr ⟨t, hg⟩))
   have h_acc : zq3y P.M P.zq1
       (base ∘ zq27 (P.zq11 P.T le_rfl)
@@ -5905,7 +5790,7 @@ lemma zqdi (base : Fin P.zqg → Bool)
       | none => none
       | some c => some (decide (c = P.inR true))
     else none
-  let w : List Bool := (List.range P.Q).filterMap witOpt
+  let w : List Bool := (range P.Q).filterMap witOpt
   have hw_len : w.length ≤ P.Q := (List.length_filterMap_le _ _).trans (by simp)
   have hwit_mono : ∀ r, r + 1 < P.Q → witOpt r = none → witOpt (r + 1) = none := by
     intro r hr h0
@@ -5926,7 +5811,7 @@ lemma zqdi (base : Fin P.zqg → Bool)
         zq9 P.M.C (base ∘ P.zql 0 (Nat.zero_le _) (P.M.eK tm.k₀)
           (P.zqz.length + r) hj) := by
     intro r hr hj
-    rw [List.getElem?_map, zqaf witOpt hwit_mono r hr]
+    rw [getElem?_map, zqaf witOpt hwit_mono r hr]
     have hwc := h_initCell (P.M.eK tm.k₀) ⟨P.zqz.length + r, hj⟩
     rw [zq4e] at hwc; dsimp only at hwc
     rw [if_pos rfl, dif_neg (by omega), if_pos (by omega)] at hwc
@@ -5959,11 +5844,11 @@ lemma zqdi (base : Fin P.zqg → Bool)
         rw [if_pos rfl] at hic ⊢
         by_cases h1 : j < P.zqz.length
         · rw [dif_pos h1] at hic; dsimp only at hic; rw [zq54] at hic
-          rw [List.getElem?_append_left h1, List.getElem?_eq_getElem h1]
+          rw [getElem?_append_left h1, getElem?_eq_getElem h1]
           exact of_decide_eq_true hic
         · rw [dif_neg h1] at hic
           by_cases h2 : j < P.zqz.length + P.Q
-          · rw [List.getElem?_append_right (by omega)]
+          · rw [getElem?_append_right (by omega)]
             have hr : j - P.zqz.length < P.Q := by omega
             have hjeq : P.zqz.length + (j - P.zqz.length) = j := by omega
             have hw' := hwit_cell (j - P.zqz.length) hr (by omega)
@@ -5974,10 +5859,10 @@ lemma zqdi (base : Fin P.zqg → Bool)
             rw [hwires] at hw'
             exact hw'.symm
           · rw [if_neg h2] at hic; dsimp only at hic; rw [zq54] at hic
-            rw [List.getElem?_eq_none (by simp; omega)]
+            rw [getElem?_eq_none (by simp; omega)]
             exact of_decide_eq_true hic
       · rw [if_neg hk] at hic ⊢; dsimp only at hic; rw [zq54] at hic
-        simp only [List.getElem?_nil]
+        simp only [getElem?_nil]
         exact of_decide_eq_true hic
     | succ t ih =>
       intro ht
@@ -6119,8 +6004,8 @@ lemma zqde (w : List Bool) (hw_len : w.length ≤ P.Q)
     let cfgAt := fun s ↦ (zqr P.M.zqb)^[s] initCfg
     g.2.1 (P.zq8o cfgAt ∘ g.2.2) = true := by
   intro initCfg cfgAt
-  simp only [zq4r, List.cons_append, List.mem_cons, List.mem_append, List.mem_map,
-    List.mem_finRange, true_and, List.mem_flatMap] at hg
+  simp only [zq4r, cons_append, mem_cons, mem_append, mem_map,
+    mem_finRange, true_and, mem_flatMap] at hg
   rcases hg with rfl | ⟨k, rfl⟩ | ⟨k, j, rfl⟩
   · dsimp only
     rw [P.zq7d, P.zq3o, P.zq9l,
@@ -6196,8 +6081,8 @@ theorem zqa0 :
       fun k ↦ if k = P.M.eK tm.k₀ then P.zqz ++ w.map P.inR else [])
   let cfgAt (t : ℕ) := (zqr P.M.zqb)^[t] initCfg
   refine ⟨P.zq8o cfgAt, fun g hg ↦ ?_⟩
-  simp only [zq3l, List.mem_append, List.mem_singleton, List.mem_flatMap,
-    List.mem_finRange, true_and, List.mem_map, List.mem_pmap] at hg
+  simp only [zq3l, mem_append, mem_singleton, mem_flatMap,
+    mem_finRange, true_and, mem_map, mem_pmap] at hg
   rcases hg with (((rfl | ⟨k, j, rfl⟩) | ⟨r, hr, rfl⟩) | ⟨t, hg⟩) | rfl
   · dsimp only; rw [zqat]
     rw [P.zq3o cfgAt 0 (Nat.zero_le _), zq2f]
@@ -6210,18 +6095,18 @@ theorem zqa0 :
       · rw [dif_pos hj_in]; dsimp only; rw [zq54]
         rw [P.zq1a cfgAt 0 (Nat.zero_le _) k j.1 j.2,
           zqk, hstk0,
-          List.getElem?_append_left hj_in, List.getElem?_eq_getElem hj_in]
+          getElem?_append_left hj_in, getElem?_eq_getElem hj_in]
         simp
       · rw [dif_neg hj_in]
         by_cases hj_w : j.1 < P.zqz.length + P.Q
         · rw [if_pos hj_w]; dsimp only; rw [zq9n]
           rw [P.zq1a cfgAt 0 (Nat.zero_le _) k j.1 j.2,
             zqk, hstk0,
-            List.getElem?_append_right (by omega), List.getElem?_map]
+            getElem?_append_right (by omega), getElem?_map]
           rcases w[j.1 - P.zqz.length]? with _ | (_ | _) <;> simp
         · rw [if_neg hj_w]; dsimp only; rw [zq54]
           rw [P.zq1a cfgAt 0 (Nat.zero_le _) k j.1 j.2,
-            zqk, hstk0, List.getElem?_eq_none (by simp; omega)]
+            zqk, hstk0, getElem?_eq_none (by simp; omega)]
           simp
     · rw [if_neg hk]; dsimp only; rw [zq54]
       rw [P.zq1a cfgAt 0 (Nat.zero_le _) k j.1 j.2,
@@ -6235,9 +6120,9 @@ theorem zqa0 :
       simp [cfgAt, initCfg]
     rw [hstk0]
     rcases hprev : (P.zqz ++ w.map P.inR)[P.zqz.length + r.1]? with _ | _
-    · have hlen_le := List.getElem?_eq_none_iff.mp hprev
+    · have hlen_le := getElem?_eq_none_iff.mp hprev
       have hnext : (P.zqz ++ w.map P.inR)[P.zqz.length + (r.1 + 1)]? = none :=
-        List.getElem?_eq_none (by omega)
+        getElem?_eq_none (by omega)
       rw [hnext]; rfl
     · rfl
   · exact P.zqde w hw_len t g hg
@@ -6254,9 +6139,7 @@ end Computability
 
 end
 
-end PLM50
 
-section PLM51
 
 section
 
@@ -6268,54 +6151,54 @@ lemma zq3f {α β : Type*} (L₁ L₂ : List α) (k : ℕ)
     (f : α × ℕ → List β) :
     ((L₁ ++ L₂).zipIdx k).flatMap f =
       (L₁.zipIdx k).flatMap f ++ (L₂.zipIdx (k + L₁.length)).flatMap f := by
-  rw [List.zipIdx_append, List.flatMap_append]
+  rw [zipIdx_append, flatMap_append]
 
 lemma zqfc {α : Type*} (g : ℕ → α) (m s k : ℕ) :
-    (((List.range m).map (fun i ↦ g (s + i))).zipIdx k) =
-      (List.range m).map (fun i ↦ (g (s + i), k + i)) := by
+    (((range m).map (fun i ↦ g (s + i))).zipIdx k) =
+      (range m).map (fun i ↦ (g (s + i), k + i)) := by
   refine List.ext_getElem (by simp) fun i h1 _ ↦ ?_
   simp
 
 lemma zq91 {α β : Type*} {n : ℕ} (f : (i : ℕ) → i < n → α)
-    (hmem : ∀ i ∈ List.range n, i < n) (k : ℕ) (F : α × ℕ → List β)
+    (hmem : ∀ i ∈ range n, i < n) (k : ℕ) (F : α × ℕ → List β)
     (G : ℕ → List β) (hFG : ∀ (i : ℕ) (hi : i < n), F (f i hi, k + i) = G i) :
-    (((List.range n).pmap f hmem).zipIdx k).flatMap F = (List.range n).flatMap G := by
+    (((range n).pmap f hmem).zipIdx k).flatMap F = (range n).flatMap G := by
   cases n with
   | zero => rfl
   | succ m =>
     let fTot (i : ℕ) : α :=
       if hi : i < m + 1 then f i hi else f 0 (Nat.zero_lt_succ m)
-    have hpmap : (List.range (m + 1)).pmap f hmem =
-        (List.range (m + 1)).map (fun i ↦ fTot (0 + i)) := by
+    have hpmap : (range (m + 1)).pmap f hmem =
+        (range (m + 1)).map (fun i ↦ fTot (0 + i)) := by
       refine List.ext_getElem (by simp) fun i h1 _ ↦ ?_
       have hi : i < m + 1 := by simpa using h1
-      simp only [List.getElem_pmap, List.getElem_map, List.getElem_range, Nat.zero_add,
+      simp only [List.getElem_pmap, getElem_map, getElem_range, Nat.zero_add,
         fTot, dif_pos hi]
-    rw [hpmap, zqfc fTot (m + 1) 0 k, List.flatMap_map]
-    refine List.flatMap_congr fun i hi ↦ ?_
-    have hi' : i < m + 1 := List.mem_range.mp hi
+    rw [hpmap, zqfc fTot (m + 1) 0 k, flatMap_map]
+    refine flatMap_congr fun i hi ↦ ?_
+    have hi' : i < m + 1 := mem_range.mp hi
     simp only [Nat.zero_add, fTot, dif_pos hi']
     exact hFG i hi'
 
 lemma zq4p {α β : Type*} {n : ℕ} (f : Fin n → α)
     (k : ℕ) (F : α × ℕ → List β) (G : ℕ → List β)
     (hFG : ∀ (i : ℕ) (hi : i < n), F (f ⟨i, hi⟩, k + i) = G i) :
-    (((List.finRange n).map f).zipIdx k).flatMap F = (List.range n).flatMap G := by
-  have heq : (List.finRange n).map f =
-      (List.range n).pmap (fun i hi ↦ f ⟨i, hi⟩) (fun _ h ↦ List.mem_range.mp h) :=
+    (((finRange n).map f).zipIdx k).flatMap F = (range n).flatMap G := by
+  have heq : (finRange n).map f =
+      (range n).pmap (fun i hi ↦ f ⟨i, hi⟩) (fun _ h ↦ mem_range.mp h) :=
     List.ext_getElem (by simp) fun i _ _ ↦ by simp
   rw [heq]
   exact zq91 (fun i hi ↦ f ⟨i, hi⟩) _ k F G hFG
 
 lemma zqbf {α β : Type*} {n : ℕ} {P : Fin n → Prop}
-    (f : (r : Fin n) → P r → α) (hmem : ∀ r ∈ List.finRange n, P r)
+    (f : (r : Fin n) → P r → α) (hmem : ∀ r ∈ finRange n, P r)
     (k : ℕ) (F : α × ℕ → List β) (G : ℕ → List β)
-    (hFG : ∀ (i : ℕ) (hi : i < n), F (f ⟨i, hi⟩ (hmem ⟨i, hi⟩ (List.mem_finRange _)), k + i) =
+    (hFG : ∀ (i : ℕ) (hi : i < n), F (f ⟨i, hi⟩ (hmem ⟨i, hi⟩ (mem_finRange _)), k + i) =
       G i) :
-    (((List.finRange n).pmap f hmem).zipIdx k).flatMap F = (List.range n).flatMap G := by
-  have heq : (List.finRange n).pmap f hmem =
-      (List.range n).pmap (fun i hi ↦ f ⟨i, hi⟩ (hmem ⟨i, hi⟩ (List.mem_finRange _)))
-        (fun _ h ↦ List.mem_range.mp h) :=
+    (((finRange n).pmap f hmem).zipIdx k).flatMap F = (range n).flatMap G := by
+  have heq : (finRange n).pmap f hmem =
+      (range n).pmap (fun i hi ↦ f ⟨i, hi⟩ (hmem ⟨i, hi⟩ (mem_finRange _)))
+        (fun _ h ↦ mem_range.mp h) :=
     List.ext_getElem (by simp) fun i _ _ ↦ by simp
   rw [heq]
   exact zq91 _ _ k F G hFG
@@ -6323,8 +6206,8 @@ lemma zqbf {α β : Type*} {n : ℕ} {P : Fin n → Prop}
 lemma zq4k {α β : Type*} {n c : ℕ}
     (f : Fin n → List α) (hlen : ∀ t : Fin n, (f t).length = c)
     (k : ℕ) (F : α × ℕ → List β) :
-    (((List.finRange n).flatMap f).zipIdx k).flatMap F =
-      (List.finRange n).flatMap fun t ↦ ((f t).zipIdx (k + t.1 * c)).flatMap F := by
+    (((finRange n).flatMap f).zipIdx k).flatMap F =
+      (finRange n).flatMap fun t ↦ ((f t).zipIdx (k + t.1 * c)).flatMap F := by
   have hgen : ∀ (L : List (Fin n)) (k₀ : ℕ),
       ((L.flatMap f).zipIdx k₀).flatMap F =
         (L.zipIdx 0).flatMap fun p ↦ ((f p.1).zipIdx (k₀ + p.2 * c)).flatMap F := by
@@ -6332,8 +6215,8 @@ lemma zq4k {α β : Type*} {n c : ℕ}
     | nil => intro _; rfl
     | cons x xs ih =>
       intro k₀
-      rw [List.flatMap_cons, zq3f, hlen x, ih (k₀ + c),
-        List.zipIdx_cons, List.flatMap_cons, Nat.zero_mul, Nat.add_zero]
+      rw [flatMap_cons, zq3f, hlen x, ih (k₀ + c),
+        zipIdx_cons, flatMap_cons, Nat.zero_mul, Nat.add_zero]
       congr 1
       have hshift : ∀ (xs' : List (Fin n)) (m : ℕ),
           ((xs'.zipIdx (m + 1)).flatMap fun p ↦
@@ -6344,25 +6227,25 @@ lemma zq4k {α β : Type*} {n c : ℕ}
         | nil => intro _; rfl
         | cons _ ys ihy =>
           intro m
-          simp only [List.zipIdx_cons, List.flatMap_cons, ihy (m + 1)]
+          simp only [zipIdx_cons, flatMap_cons, ihy (m + 1)]
           have : k₀ + (m + 1) * c = k₀ + c + m * c := by rw [Nat.add_one_mul]; omega
           rw [this]
       exact (hshift xs 0).symm
-  rw [hgen (List.finRange n) k]
-  have hfin : (List.finRange n).zipIdx 0 = (List.finRange n).map fun t ↦ (t, t.1) :=
+  rw [hgen (finRange n) k]
+  have hfin : (finRange n).zipIdx 0 = (finRange n).map fun t ↦ (t, t.1) :=
     List.ext_getElem (by simp) fun i _ _ ↦ by simp
-  rw [hfin, List.flatMap_map]
+  rw [hfin, flatMap_map]
 
 lemma zqa1 {α β : Type*} {n c : ℕ}
     (f : Fin n → List α) (hlen : ∀ t : Fin n, (f t).length = c)
     (k : ℕ) (F : α × ℕ → List β) (G : ℕ → List β)
     (hG : ∀ (t : ℕ) (ht : t < n), ((f ⟨t, ht⟩).zipIdx (k + t * c)).flatMap F = G t) :
-    (((List.finRange n).flatMap f).zipIdx k).flatMap F = (List.range n).flatMap G := by
-  rw [zq4k f hlen k F, List.flatMap_def, List.flatMap_def]
+    (((finRange n).flatMap f).zipIdx k).flatMap F = (range n).flatMap G := by
+  rw [zq4k f hlen k F, flatMap_def, flatMap_def]
   congr 1
   exact List.ext_getElem (by simp) fun t h1 _ ↦ by
     have ht : t < n := by simpa using h1
-    simp only [List.getElem_map, List.getElem_finRange, List.getElem_range]
+    simp only [getElem_map, getElem_finRange, getElem_range]
     exact hG t ht
 
 lemma zq3q {α β : Type*} (L : List α) (f : α → List β) (c : ℕ)
@@ -6370,8 +6253,8 @@ lemma zq3q {α β : Type*} (L : List α) (f : α → List β) (c : ℕ)
   induction L with
   | nil => simp
   | cons a as ih =>
-    rw [List.flatMap_cons, List.length_append, hf a (List.mem_cons_self ..),
-      ih (fun x hx ↦ hf x (List.mem_cons_of_mem _ hx)), List.length_cons, Nat.succ_mul]
+    rw [flatMap_cons, length_append, hf a (mem_cons_self ..),
+      ih (fun x hx ↦ hf x (List.mem_cons_of_mem _ hx)), length_cons, Nat.succ_mul]
     omega
 
 def zq17 {α αΓ : Type} (ea : α → List αΓ) {tm : FinTM2}
@@ -6387,7 +6270,7 @@ def zq17 {α αΓ : Type} (ea : α → List αΓ) {tm : FinTM2}
   T := M.maxDepth * pTime.eval ((ea x).length + q.eval (ea x).length)
   S := (ea x).length + q.eval (ea x).length +
     M.maxDepth * pTime.eval ((ea x).length + q.eval (ea x).length) + 1
-  hS := by simp only [List.length_map]; exact le_rfl
+  hS := by simp only [length_map]; exact le_rfl
 
 @[simp] lemma zq5t {α αΓ : Type} (ea : α → List αΓ) {tm : FinTM2}
     (M : zqj tm) (inL : αΓ → Fin M.C) (inR : Bool → Fin M.C)
@@ -6474,7 +6357,7 @@ lemma zqio {f g : α → ℕ} (hf : zq0 ea zq2 f)
 
 lemma zqd0 {f g : α → List Bool} (hf : zq0 ea id f)
     (hg : zq0 ea id g) :
-    zq0 ea (id : List Bool → List Bool) (fun x ↦ f x ++ g x) :=
+    zq0 ea LB (fun x ↦ f x ++ g x) :=
   (hf.prodMk hg).comp zq2q
 
 noncomputable def zq1f {arity : ℕ} (R : (Fin arity → Bool) → Bool) :
@@ -6488,19 +6371,19 @@ lemma zq6o [Finite αΓ] {arity : ℕ} (R : (Fin arity → Bool) → Bool)
     (wires : Fin arity → α → ℕ) (auxBase : α → ℕ)
     (hw : ∀ i, zq0 ea zq2 (wires i))
     (ha : zq0 ea zq2 auxBase) :
-    zq0 ea (id : List Bool → List Bool)
+    zq0 ea LB
       (fun x ↦ zq14 (zq1f R) (fun i ↦ wires i x) (auxBase x)) :=
   zqa3 (zq1f R) wires auxBase hw ha
 
 lemma zqbs [Finite αΓ] :
     ∀ {m : ℕ} (f : Fin m → α → List Bool),
-      (∀ k, zq0 ea (id : List Bool → List Bool) (f k)) →
-      zq0 ea (id : List Bool → List Bool)
-        (fun x ↦ (List.finRange m).flatMap fun k ↦ f k x)
+      (∀ k, zq0 ea LB (f k)) →
+      zq0 ea LB
+        (fun x ↦ (finRange m).flatMap fun k ↦ f k x)
   | 0, _, _ => zqh []
   | _ + 1, f, hf =>
     (zqd0 (hf 0) (zqbs (fun k ↦ f k.succ) (fun k ↦ hf k.succ))).of_eq fun _ ↦ by
-      rw [List.finRange_succ, List.flatMap_cons, List.flatMap_map]
+      rw [finRange_succ, flatMap_cons, flatMap_map]
 
 def zqay {C : ℕ} (pred : Fin C → α → Bool) (branch : Fin C → α → List Bool) :
     (r : ℕ) → r ≤ C → α → List Bool
@@ -6524,9 +6407,9 @@ lemma zqe1 {C : ℕ} (pred : Fin C → α → Bool) (branch : Fin C → α → L
 lemma zqf3 [Finite αΓ] {C : ℕ} (pred : Fin C → α → Bool)
     (branch : Fin C → α → List Bool)
     (hpred : ∀ c, zq0 ea encodeBool (pred c))
-    (hbr : ∀ c, zq0 ea (id : List Bool → List Bool) (branch c)) :
+    (hbr : ∀ c, zq0 ea LB (branch c)) :
     ∀ (r : ℕ) (hr : r ≤ C),
-      zq0 ea (id : List Bool → List Bool) (zqay pred branch r hr)
+      zq0 ea LB (zqay pred branch r hr)
   | 0, _ => zqh []
   | r + 1, hr =>
     zq0.ite (hpred ⟨r, hr⟩) (hbr ⟨r, hr⟩)
@@ -6540,19 +6423,19 @@ lemma zqck {tm : FinTM2} (P : zqc tm) :
     P.zq4h.length =
       1 + P.M.nK * P.S + (P.Q - 1) + P.T * (1 + P.M.nK + P.M.nK * P.S) + 1 := by
   have hcell : ∀ k : Fin P.M.nK,
-      ((List.finRange P.S).map fun j ↦ P.zq1p k j.1 j.2).length = P.S := by simp
+      ((finRange P.S).map fun j ↦ P.zq1p k j.1 j.2).length = P.S := by simp
   have hstep : ∀ t : Fin P.T, (P.zq3w t.1 t.2).length = 1 + P.M.nK + P.M.nK * P.S := by
     intro t
-    rw [zqc.zq4r, List.cons_append, List.length_cons, List.length_append,
-      List.length_map, List.length_finRange,
-      zq3q _ _ P.S (fun _ _ ↦ by simp), List.length_finRange]
+    rw [zqc.zq4r, cons_append, length_cons, length_append,
+      length_map, length_finRange,
+      zq3q _ _ P.S (fun _ _ ↦ by simp), length_finRange]
     omega
-  rw [zqc.zq3l, List.length_append, List.length_append,
-    List.length_append, List.length_append, List.length_singleton, List.length_singleton,
-    zq3q _ _ P.S (fun k _ ↦ hcell k), List.length_finRange,
-    List.length_pmap, List.length_finRange,
+  rw [zqc.zq3l, length_append, length_append,
+    length_append, length_append, List.length_singleton, List.length_singleton,
+    zq3q _ _ P.S (fun k _ ↦ hcell k), length_finRange,
+    length_pmap, length_finRange,
     zq3q _ _ (1 + P.M.nK + P.M.nK * P.S) (fun t _ ↦ hstep t),
-    List.length_finRange]
+    length_finRange]
 
 noncomputable def zq37 {N₀ : ℕ} (B : ℕ) (p : zq56 N₀ × ℕ) : List Bool :=
   zq14 (zq1f p.1.2.1) (fun i ↦ (p.1.2.2 i).1) (N₀ + p.2 * B)
@@ -6573,7 +6456,7 @@ lemma zqa8 :
     zq0 ea zq2 (fun x ↦ (vP ea M inL inR hinR zq1 q pTime x).T) :=
   (zq1y (zqh M.maxDepth)
     (zq66 ea (pTime.comp (Polynomial.X + q)))).of_eq fun x ↦ by
-      simp [vP, Polynomial.eval_comp]
+      simp [vP, eval_comp]
 
 lemma zq8q :
     zq0 ea zq2 (fun x ↦ (vP ea M inL inR hinR zq1 q pTime x).S) :=
@@ -6634,11 +6517,12 @@ lemma zqci {tm : FinTM2} (P : zqc tm)
   rw [if_neg hk]
 
 lemma zqfx :
-    zq0 ea (id : List Bool → List Bool) fun x ↦
-      ((((List.finRange M.nK).flatMap fun k ↦
-        (List.finRange (vP ea M inL inR hinR zq1 q pTime x).S).map fun j ↦
+    zq0 ea LB fun x ↦
+      ((((finRange M.nK).flatMap fun k ↦
+        (finRange (vP ea M inL inR hinR zq1 q pTime x).S).map fun j ↦
           (vP ea M inL inR hinR zq1 q pTime x).zq1p k j.1 j.2).zipIdx 1).flatMap
         (zq37 (zq1c M inR zq1))) := by
+  let V := vP ea M inL inR hinR zq1 q pTime
   let B := zq1c M inR zq1
   have hn : zq0 ea zq2 (fun x ↦ (ea x).length) :=
     zq1b ea
@@ -6646,36 +6530,36 @@ lemma zqfx :
   have hS := zq8q ea M inL inR hinR zq1 q pTime
   have hN0 := zq5s ea M inL inR hinR zq1 q pTime
   refine (zqbs (m := M.nK)
-    (fun k x ↦ (((List.finRange (vP ea M inL inR hinR zq1 q pTime x).S).map fun j ↦
-      (vP ea M inL inR hinR zq1 q pTime x).zq1p k j.1 j.2).zipIdx
-      (1 + k.1 * (vP ea M inL inR hinR zq1 q pTime x).S)).flatMap (zq37 B))
+    (fun k x ↦ (((finRange (V x).S).map fun j ↦
+      (V x).zq1p k j.1 j.2).zipIdx
+      (1 + k.1 * (V x).S)).flatMap (zq37 B))
     fun k ↦ ?_).of_eq fun x ↦
     (zq4k (n := M.nK)
-      (c := (vP ea M inL inR hinR zq1 q pTime x).S)
-      (fun k : Fin M.nK ↦ (List.finRange (vP ea M inL inR hinR zq1 q pTime x).S).map fun j ↦
-        (vP ea M inL inR hinR zq1 q pTime x).zq1p k j.1 j.2)
-      (fun _ ↦ by rw [List.length_map, List.length_finRange]) 1 (zq37 B)).symm
+      (c := (V x).S)
+      (fun k : Fin M.nK ↦ (finRange (V x).S).map fun j ↦
+        (V x).zq1p k j.1 j.2)
+      (fun _ ↦ by rw [length_map, length_finRange]) 1 (zq37 B)).symm
   let eaJ := zq6 ea zq2
   have hx : zq0 eaJ ea Prod.fst := zqfr
   have hj : zq0 eaJ zq2 Prod.snd := zqg3
   let cellWire (p : α × ℕ) (i : Fin (zq4 M)) : ℕ :=
-    (vP ea M inL inR hinR zq1 q pTime p.1).zq3e 0 k.1 p.2 i.1
+    (V p.1).zq3e 0 k.1 p.2 i.1
   have hwCell (i : Fin (zq4 M)) :
       zq0 eaJ zq2 (fun p : α × ℕ ↦ cellWire p i) :=
     (zqw (zqh (zq3 M + zq4 M))
       (zqw (zq1y (zqw (zq1y (zqh k.1) (hx.comp hS)) hj)
         (zqh (zq4 M))) (zqh i.1))).of_eq fun ⟨x, j⟩ ↦ by
           dsimp only [cellWire]
-          rw [zqc.zqa4]; simp [vP]; omega
+          rw [zqc.zqa4]; simp [V, vP]; omega
   let auxSlot (p : α × ℕ) : ℕ :=
-    (vP ea M inL inR hinR zq1 q pTime p.1).zqg +
-      (1 + k.1 * (vP ea M inL inR hinR zq1 q pTime p.1).S + p.2) * B
+    (V p.1).zqg +
+      (1 + k.1 * (V p.1).S + p.2) * B
   have haux : zq0 eaJ zq2 auxSlot :=
     zqw (hx.comp hN0)
       (zq1y (zqw (zqw (zqh 1) (zq1y (zqh k.1) (hx.comp hS))) hj) (zqh B))
   have hNone := zq6o (zq1h M none) (fun i p ↦ cellWire p i) auxSlot hwCell haux
   have hWit := zq6o (zq41 M inR) (fun i p ↦ cellWire p i) auxSlot hwCell haux
-  have hInputSym : zq0 eaJ (id : List Bool → List Bool)
+  have hInputSym : zq0 eaJ LB
       (fun p : α × ℕ ↦
         zqay (fun c q0 ↦ ((ea q0.1).map (fun a ↦ decide (inL a = c))).getD q0.2 false)
           (fun c q0 ↦ zq14 (zq1f (zq1h M (some c)))
@@ -6684,7 +6568,7 @@ lemma zqfx :
     refine zqf3 _ _ (fun c ↦ ?_)
       (fun c ↦ zq6o (zq1h M (some c)) (fun i p ↦ cellWire p i) auxSlot hwCell
         haux) M.C le_rfl
-    have hmap : zq0 ea (id : List Bool → List Bool)
+    have hmap : zq0 ea LB
         (fun x ↦ (ea x).map (fun a ↦ decide (inL a = c))) :=
       ((zq12 (id : List αΓ → List αΓ)).comp
         (zq5e (fun a : αΓ ↦ decide (inL a = c)))).zq8m fun _ ↦ rfl
@@ -6696,48 +6580,48 @@ lemma zqfx :
   refine (hS.zq7t hBody).of_eq fun x ↦ ?_
   symm
   refine zq4p
-    (fun j : Fin (vP ea M inL inR hinR zq1 q pTime x).S ↦
-      (vP ea M inL inR hinR zq1 q pTime x).zq1p k j.1 j.2)
-    (1 + k.1 * (vP ea M inL inR hinR zq1 q pTime x).S) (zq37 B) _ fun j hj_lt ↦ ?_
-  let P := vP ea M inL inR hinR zq1 q pTime x
+    (fun j : Fin (V x).S ↦
+      (V x).zq1p k j.1 j.2)
+    (1 + k.1 * (V x).S) (zq37 B) _ fun j hj_lt ↦ ?_
+  let P := V x
   let kP : Fin P.M.nK := ⟨k.1, k.2⟩
   change zq37 B (P.zq1p kP j hj_lt, _) = _
   by_cases hk : k = M.eK tm.k₀
   · have hk' : kP = P.M.eK tm.k₀ := hk
     by_cases hj1 : j < (ea x).length
-    · have hj1' : j < P.zqz.length := by simp [P, vP, hj1]
+    · have hj1' : j < P.zqz.length := by simp [V, P, vP, hj1]
       rw [zqds P kP j hj_lt hk' hj1']
-      dsimp only [zq37, cellWire, auxSlot, Function.comp_apply]
+      dsimp only [zq37, cellWire, auxSlot, comp_apply]
       rw [if_pos (decide_eq_true hk), if_pos (decide_eq_true hj1)]
       symm
       refine (zqe1 _ _ M.C le_rfl (x, j) (inL ((ea x)[j]'hj1)) (inL ((ea x)[j]'hj1)).2
         fun c' ↦ ?_).trans ?_
-      · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj1, eq_comm]
-      · have hsym : P.zqz[j]'hj1' = inL ((ea x)[j]'hj1) := by simp [P, vP]
+      · simp [getD_eq_getElem?_getD, getElem?_eq_getElem hj1, eq_comm]
+      · have hsym : P.zqz[j]'hj1' = inL ((ea x)[j]'hj1) := by simp [V, P, vP]
         rw [hsym]
         exact congrArg (fun w ↦ zq14 _ w _)
           (funext fun i ↦ (zqc.zq6j P 0 (Nat.zero_le _) kP j hj_lt i).symm)
-    · have hj1' : ¬ (j < P.zqz.length) := by simp [P, vP, hj1]
+    · have hj1' : ¬ (j < P.zqz.length) := by simp [V, P, vP, hj1]
       by_cases hj2 : j < (ea x).length + q.eval (ea x).length
-      · have hj2' : j < P.zqz.length + P.Q := by simp [P, vP, hj2]
+      · have hj2' : j < P.zqz.length + P.Q := by simp [V, P, vP, hj2]
         rw [zqdl P kP j hj_lt hk' hj1' hj2']
-        dsimp only [zq37, cellWire, auxSlot, Function.comp_apply]
+        dsimp only [zq37, cellWire, auxSlot, comp_apply]
         have hnd1 : ¬ (decide (j < (ea x).length) = true) := by simp [hj1]
-        have hd2 : decide (j < (ea x).length + P.Q) = true := by simp [P, vP, hj2]
+        have hd2 : decide (j < (ea x).length + P.Q) = true := by simp [V, P, vP, hj2]
         rw [if_pos (decide_eq_true hk), if_neg hnd1, if_pos hd2]
         exact congrArg (fun w ↦ zq14 _ w _)
           (funext fun i ↦ zqc.zq6j P 0 (Nat.zero_le _) kP j hj_lt i)
-      · have hj2' : ¬ (j < P.zqz.length + P.Q) := by simp [P, vP, hj2]
+      · have hj2' : ¬ (j < P.zqz.length + P.Q) := by simp [V, P, vP, hj2]
         rw [zqcj P kP j hj_lt hk' hj1' hj2']
-        dsimp only [zq37, cellWire, auxSlot, Function.comp_apply]
+        dsimp only [zq37, cellWire, auxSlot, comp_apply]
         have hnd1 : ¬ (decide (j < (ea x).length) = true) := by simp [hj1]
-        have hnd2 : ¬ (decide (j < (ea x).length + P.Q) = true) := by simp [P, vP, hj2]
+        have hnd2 : ¬ (decide (j < (ea x).length + P.Q) = true) := by simp [V, P, vP, hj2]
         rw [if_pos (decide_eq_true hk), if_neg hnd1, if_neg hnd2]
         exact congrArg (fun w ↦ zq14 _ w _)
           (funext fun i ↦ zqc.zq6j P 0 (Nat.zero_le _) kP j hj_lt i)
   · have hk' : kP ≠ P.M.eK tm.k₀ := hk
     rw [zqci P kP j hj_lt hk']
-    dsimp only [zq37, cellWire, auxSlot, Function.comp_apply]
+    dsimp only [zq37, cellWire, auxSlot, comp_apply]
     have hnd : ¬ (decide (k = M.eK tm.k₀) = true) := by simp [hk]
     rw [if_neg hnd]
     exact congrArg (fun w ↦ zq14 _ w _)
@@ -6777,10 +6661,11 @@ noncomputable def zq93 (k : Fin M.nK) (p : α × ℕ) (j : ℕ) : List Bool :=
     else zq14 (zq1f (zq22 M k false false)) w aux
 
 lemma zqdg :
-    zq0 (zq6 ea zq2) (id : List Bool → List Bool)
-      (fun p : α × ℕ ↦ (List.finRange M.nK).flatMap fun k ↦
-        (List.range (vP ea M inL inR hinR zq1 q pTime p.1).S).flatMap fun j ↦
+    zq0 (zq6 ea zq2) LB
+      (fun p : α × ℕ ↦ (finRange M.nK).flatMap fun k ↦
+        (range (vP ea M inL inR hinR zq1 q pTime p.1).S).flatMap fun j ↦
           zq93 ea M inL inR hinR zq1 q pTime k p j) := by
+  let V := vP ea M inL inR hinR zq1 q pTime
   let B := zq1c M inR zq1
   have hQ := zq8p ea M inL inR hinR zq1 q pTime
   have hS := zq8q ea M inL inR hinR zq1 q pTime
@@ -6790,21 +6675,21 @@ lemma zqdg :
       (zq23 ea M inL inR hinR zq1 q pTime) :=
     zqw (zqw (zqh 1) (zq1y (zqh M.nK) hS)) (psub' hQ (zqh 1))
   have hStepLen : zq0 ea zq2
-      (fun x ↦ 1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) :=
+      (fun x ↦ 1 + M.nK + M.nK * (V x).S) :=
     zqw (zqh (1 + M.nK)) (zq1y (zqh M.nK) hS)
   let eaT := zq6 ea zq2
   have hxT : zq0 eaT ea Prod.fst := zqfr
   have htT : zq0 eaT zq2 Prod.snd := zqg3
   have hSP : zq0 eaT zq2
-      (fun p : α × ℕ ↦ (vP ea M inL inR hinR zq1 q pTime p.1).S) :=
+      (fun p : α × ℕ ↦ (V p.1).S) :=
     (hxT.comp hS).of_eq fun _ ↦ rfl
   have hSlotT : zq0 eaT zq2
       (fun p : α × ℕ ↦ zq23 ea M inL inR hinR zq1 q pTime p.1 +
-        p.2 * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime p.1).S)) :=
+        p.2 * (1 + M.nK + M.nK * (V p.1).S)) :=
     zqw (hxT.comp hs3) (zq1y htT (hxT.comp hStepLen))
   let eaTJ := zq6 eaT zq2
   refine zqbs _ fun k ↦ ?_
-  have hCellBody : zq0 eaTJ (id : List Bool → List Bool)
+  have hCellBody : zq0 eaTJ LB
       (fun q0 : (α × ℕ) × ℕ ↦
         zq93 ea M inL inR hinR zq1 q pTime k q0.1 q0.2) := by
     have hp : zq0 eaTJ eaT Prod.fst := zqfr
@@ -6812,12 +6697,12 @@ lemma zqdg :
     have hx' : zq0 eaTJ ea (fun q0 ↦ q0.1.1) := hp.comp hxT
     have ht' : zq0 eaTJ zq2 (fun q0 ↦ q0.1.2) := hp.comp htT
     have hS' : zq0 eaTJ zq2
-        (fun q0 ↦ (vP ea M inL inR hinR zq1 q pTime q0.1.1).S) := hx'.comp hS
+        (fun q0 ↦ (V q0.1.1).S) := hx'.comp hS
     have hRS' : zq0 eaTJ zq2
-        (fun q0 ↦ (vP ea M inL inR hinR zq1 q pTime q0.1.1).zqq) := hx'.comp hRS
+        (fun q0 ↦ (V q0.1.1).zqq) := hx'.comp hRS
     have hjR : zq0 eaTJ zq2
         (fun q0 : (α × ℕ) × ℕ ↦
-          if decide (q0.2 + 1 < (vP ea M inL inR hinR zq1 q pTime q0.1.1).S) then q0.2 + 1
+          if decide (q0.2 + 1 < (V q0.1.1).S) then q0.2 + 1
           else q0.2) :=
       zq0.ite (zqim (zqw hj (zqh 1)) hS') (zqw hj (zqh 1)) hj
     have hw (i : Fin (zq3 M + 4 * zq4 M)) :
@@ -6829,12 +6714,12 @@ lemma zqdg :
           (hjF : zq0 eaTJ zq2 jF) (b : ℕ) :
           zq0 eaTJ zq2
             (fun q0 ↦
-              (vP ea M inL inR hinR zq1 q pTime q0.1.1).zq3e (tF q0) k.1 (jF q0) b) :=
+              (V q0.1.1).zq3e (tF q0) k.1 (jF q0) b) :=
         (zqw (zqw (zq1y htF hRS') (zqh (zq3 M + zq4 M)))
           (zqw (zq1y (zqw (zq1y (zqh k.1) hS') hjF) (zqh (zq4 M)))
             (zqh b))).of_eq fun _ ↦ by
               rw [zqc.zqa4]
-              dsimp only [vP, zq17]
+              dsimp only [V, vP, zq17]
               omega
       split_ifs
       · exact (zqw (zq1y ht' hRS') (zqh i.1)).of_eq fun _ ↦ by
@@ -6845,10 +6730,10 @@ lemma zqdg :
       · exact mkCell _ _ (zqw ht' (zqh 1)) hj _
     have haux : zq0 eaTJ zq2
         (fun q0 : (α × ℕ) × ℕ ↦
-          (vP ea M inL inR hinR zq1 q pTime q0.1.1).zqg +
+          (V q0.1.1).zqg +
             (zq23 ea M inL inR hinR zq1 q pTime q0.1.1 +
-              q0.1.2 * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime q0.1.1).S) +
-              1 + M.nK + k.1 * (vP ea M inL inR hinR zq1 q pTime q0.1.1).S + q0.2) * B) :=
+              q0.1.2 * (1 + M.nK + M.nK * (V q0.1.1).S) +
+              1 + M.nK + k.1 * (V q0.1.1).S + q0.2) * B) :=
       zqw (hx'.comp hN0)
         (zq1y (zqw (zqw (zqw (zqw (hp.comp hSlotT) (zqh 1)) (zqh M.nK))
           (zq1y (zqh k.1) hS')) hj) (zqh B))
@@ -6860,15 +6745,16 @@ lemma zqdg :
         (encG true true) (encG true false))
       (zq0.ite (zqio (zqw hj (zqh 1)) hS')
         (encG false true) (encG false false))).of_eq fun ⟨p, j⟩ ↦ by
-          simp [zq93, B]
+          simp [V, zq93, B]
   exact hSP.zq7t hCellBody
 
 lemma zqg8 :
-    zq0 ea (id : List Bool → List Bool) fun x ↦
-      ((((List.finRange (vP ea M inL inR hinR zq1 q pTime x).T).flatMap fun t ↦
+    zq0 ea LB fun x ↦
+      ((((finRange (vP ea M inL inR hinR zq1 q pTime x).T).flatMap fun t ↦
         (vP ea M inL inR hinR zq1 q pTime x).zq3w t.1 t.2).zipIdx
         (zq23 ea M inL inR hinR zq1 q pTime x)).flatMap
         (zq37 (zq1c M inR zq1))) := by
+  let V := vP ea M inL inR hinR zq1 q pTime
   let B := zq1c M inR zq1
   have hQ := zq8p ea M inL inR hinR zq1 q pTime
   have hT := zqa8 ea M inL inR hinR zq1 q pTime
@@ -6879,17 +6765,17 @@ lemma zqg8 :
       (zq23 ea M inL inR hinR zq1 q pTime) :=
     zqw (zqw (zqh 1) (zq1y (zqh M.nK) hS)) (psub' hQ (zqh 1))
   have hStepLen : zq0 ea zq2
-      (fun x ↦ 1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) :=
+      (fun x ↦ 1 + M.nK + M.nK * (V x).S) :=
     zqw (zqh (1 + M.nK)) (zq1y (zqh M.nK) hS)
   let eaT := zq6 ea zq2
   have hxT : zq0 eaT ea Prod.fst := zqfr
   have htT : zq0 eaT zq2 Prod.snd := zqg3
   have hSlotT : zq0 eaT zq2
       (fun p : α × ℕ ↦ zq23 ea M inL inR hinR zq1 q pTime p.1 +
-        p.2 * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime p.1).S)) :=
+        p.2 * (1 + M.nK + M.nK * (V p.1).S)) :=
     zqw (hxT.comp hs3) (zq1y htT (hxT.comp hStepLen))
   let wCtrlStepVal (p : α × ℕ) (i : Fin (2 * zq3 M + zq4 M)) : ℕ :=
-    let P := vP ea M inL inR hinR zq1 q pTime p.1
+    let P := V p.1
     if i.1 < zq3 M then P.zq5x p.2 i.1
     else if i.1 < zq3 M + zq4 M then P.zqam p.2 (i.1 - zq3 M)
     else P.zq5x (p.2 + 1) (i.1 - (zq3 M + zq4 M))
@@ -6906,21 +6792,21 @@ lemma zqg8 :
         (zqh (i.1 - (zq3 M + zq4 M)))).of_eq fun _ ↦ by
         rw [zqc.zq8u]; rfl
   have hCtrlPart := zq6o (zq4s M) (fun i p ↦ wCtrlStepVal p i)
-    (fun p ↦ (vP ea M inL inR hinR zq1 q pTime p.1).zqg +
+    (fun p ↦ (V p.1).zqg +
       (zq23 ea M inL inR hinR zq1 q pTime p.1 +
-        p.2 * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime p.1).S)) * B)
+        p.2 * (1 + M.nK + M.nK * (V p.1).S)) * B)
     hwCtrlStep (zqw (hxT.comp hN0) (zq1y hSlotT (zqh B)))
   let wHeadVal (k : Fin M.nK) (p : α × ℕ) (i : Fin (zq3 M + 2 * zq4 M)) : ℕ :=
-    let P := vP ea M inL inR hinR zq1 q pTime p.1
+    let P := V p.1
     if i.1 < zq3 M then P.zq5x p.2 i.1
     else if i.1 < zq3 M + zq4 M then P.zqam p.2 (i.1 - zq3 M)
     else P.zq3e p.2 k.1 0 (i.1 - (zq3 M + zq4 M))
-  have hHeadPart : zq0 eaT (id : List Bool → List Bool)
-      (fun p : α × ℕ ↦ (List.finRange M.nK).flatMap fun k ↦
+  have hHeadPart : zq0 eaT LB
+      (fun p : α × ℕ ↦ (finRange M.nK).flatMap fun k ↦
         zq14 (zq1f (zq2o M k)) (fun i ↦ wHeadVal k p i)
-          ((vP ea M inL inR hinR zq1 q pTime p.1).zqg +
+          ((V p.1).zqg +
             (zq23 ea M inL inR hinR zq1 q pTime p.1 +
-              p.2 * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime p.1).S) +
+              p.2 * (1 + M.nK + M.nK * (V p.1).S) +
               1 + k.1) * B)) := by
     refine zqbs _ fun k ↦ zq6o (zq2o M k)
       (fun i p ↦ wHeadVal k p i) _ (fun i ↦ ?_)
@@ -6936,135 +6822,135 @@ lemma zqg8 :
         (zqh (zq3 M + zq4 M)))
         (zqw (zq1y (zq1y (zqh k.1) (hxT.comp hS)) (zqh (zq4 M)))
           (zqh (i.1 - (zq3 M + zq4 M))))).of_eq fun _ ↦ by
-        rw [zqc.zqa4]; simp [vP]; omega
+        rw [zqc.zqa4]; simp [V, vP]; omega
   have hCellPart := zqdg ea M inL inR hinR zq1 q pTime
   refine (hT.zq7t (zqd0 (zqd0 hCtrlPart hHeadPart) hCellPart)).of_eq fun x ↦ ?_
   symm
-  have hstep_len : ∀ t : Fin (vP ea M inL inR hinR zq1 q pTime x).T,
-      ((vP ea M inL inR hinR zq1 q pTime x).zq3w t.1 t.2).length =
-        1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S := by
+  have hstep_len : ∀ t : Fin (V x).T,
+      ((V x).zq3w t.1 t.2).length =
+        1 + M.nK + M.nK * (V x).S := by
     intro t
-    rw [zqc.zq4r, List.cons_append, List.length_cons, List.length_append,
-      List.length_map, List.length_finRange,
-      zq3q _ _ (vP ea M inL inR hinR zq1 q pTime x).S (fun _ _ ↦ by simp),
-      List.length_finRange]
-    simp only [vP, zq5t]
+    rw [zqc.zq4r, cons_append, length_cons, length_append,
+      length_map, length_finRange,
+      zq3q _ _ (V x).S (fun _ _ ↦ by simp),
+      length_finRange]
+    simp only [V, vP, zq5t]
     omega
   refine zqa1
-    (fun t : Fin (vP ea M inL inR hinR zq1 q pTime x).T ↦
-      (vP ea M inL inR hinR zq1 q pTime x).zq3w t.1 t.2) hstep_len
+    (fun t : Fin (V x).T ↦
+      (V x).zq3w t.1 t.2) hstep_len
     (zq23 ea M inL inR hinR zq1 q pTime x) (zq37 B) _ fun t ht ↦ ?_
-  have hsplit : (vP ea M inL inR hinR zq1 q pTime x).zq3w t ht =
+  have hsplit : (V x).zq3w t ht =
       [⟨2 * zq3 M + zq4 M, zq4s M,
-        (vP ea M inL inR hinR zq1 q pTime x).zq3c t ht⟩] ++
-      ((List.finRange M.nK).map fun k ↦
+        (V x).zq3c t ht⟩] ++
+      ((finRange M.nK).map fun k ↦
         (⟨zq3 M + 2 * zq4 M, zq2o M k,
-          (vP ea M inL inR hinR zq1 q pTime x).zq2x t (Nat.le_of_lt ht) k⟩ :
-            zq56 (vP ea M inL inR hinR zq1 q pTime x).zqg)) ++
-      ((List.finRange M.nK).flatMap fun k ↦
-        (List.finRange (vP ea M inL inR hinR zq1 q pTime x).S).map fun j ↦
+          (V x).zq2x t (Nat.le_of_lt ht) k⟩ :
+            zq56 (V x).zqg)) ++
+      ((finRange M.nK).flatMap fun k ↦
+        (finRange (V x).S).map fun j ↦
           (⟨zq3 M + 4 * zq4 M, zq22 M k (j.1 == 0)
-            (j.1 + 1 == (vP ea M inL inR hinR zq1 q pTime x).S),
-            (vP ea M inL inR hinR zq1 q pTime x).zq26 t ht k j.1 j.2⟩ :
-              zq56 (vP ea M inL inR hinR zq1 q pTime x).zqg)) := by
+            (j.1 + 1 == (V x).S),
+            (V x).zq26 t ht k j.1 j.2⟩ :
+              zq56 (V x).zqg)) := by
     rw [zqc.zq4r]; rfl
   rw [hsplit, zq3f, zq3f]
-  simp only [List.length_append, List.length_singleton, List.length_map, List.length_finRange]
+  simp only [length_append, List.length_singleton, length_map, length_finRange]
   congr 1
   · congr 1
-    · simp only [List.zipIdx_singleton, List.flatMap_singleton, zq37]
+    · simp only [zipIdx_singleton, flatMap_singleton, zq37]
       congr 2; funext i
-      refine (zqc.zqes (vP ea M inL inR hinR zq1 q pTime x)
+      refine (zqc.zqes (V x)
         t ht i).trans ?_
-      dsimp only [wCtrlStepVal, vP, zq17]
+      dsimp only [V, wCtrlStepVal, vP, zq17]
       by_cases h1 : i.1 < zq3 M
       · simp only [h1, ↓reduceIte]
       · simp only [h1, ↓reduceIte]
         by_cases h2 : i.1 < zq3 M + zq4 M <;> simp only [h2, ↓reduceIte]
     · have hhd := zq4p
         (fun k : Fin M.nK ↦ (⟨zq3 M + 2 * zq4 M, zq2o M k,
-          (vP ea M inL inR hinR zq1 q pTime x).zq2x t (Nat.le_of_lt ht) k⟩ :
-            zq56 (vP ea M inL inR hinR zq1 q pTime x).zqg))
+          (V x).zq2x t (Nat.le_of_lt ht) k⟩ :
+            zq56 (V x).zqg))
         (zq23 ea M inL inR hinR zq1 q pTime x +
-          t * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) + 1) (zq37 B)
+          t * (1 + M.nK + M.nK * (V x).S) + 1) (zq37 B)
         (fun k ↦ if hk : k < M.nK then
           zq14 (zq1f (zq2o M ⟨k, hk⟩))
             (fun i ↦ wHeadVal ⟨k, hk⟩ (x, t) i)
-            ((vP ea M inL inR hinR zq1 q pTime x).zqg +
+            ((V x).zqg +
               (zq23 ea M inL inR hinR zq1 q pTime x +
-                t * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) +
+                t * (1 + M.nK + M.nK * (V x).S) +
                 1 + k) * B) else [])
         fun k hk ↦ by
           simp only [hk, ↓reduceDIte, zq37]
           congr 2; funext i
-          refine (zqc.zqe7 (vP ea M inL inR hinR zq1 q pTime x)
+          refine (zqc.zqe7 (V x)
             t (Nat.le_of_lt ht) ⟨k, hk⟩ i).trans ?_
-          dsimp only [wHeadVal, vP, zq17]
+          dsimp only [V, wHeadVal, vP, zq17]
           by_cases h1 : i.1 < zq3 M
           · simp only [h1, ↓reduceIte]
           · simp only [h1, ↓reduceIte]
             by_cases h2 : i.1 < zq3 M + zq4 M <;> simp only [h2, ↓reduceIte]
       rw [hhd]
-      have hz : (List.finRange M.nK).zipIdx 0 = (List.finRange M.nK).map fun k ↦ (k, k.1) :=
+      have hz : (finRange M.nK).zipIdx 0 = (finRange M.nK).map fun k ↦ (k, k.1) :=
         List.ext_getElem (by simp) fun i _ _ ↦ by simp
-      have hfin : (List.finRange M.nK).flatMap (fun k ↦
+      have hfin : (finRange M.nK).flatMap (fun k ↦
           zq14 (zq1f (zq2o M k)) (fun i ↦ wHeadVal k (x, t) i)
-            ((vP ea M inL inR hinR zq1 q pTime x).zqg +
+            ((V x).zqg +
               (zq23 ea M inL inR hinR zq1 q pTime x +
-                t * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) +
+                t * (1 + M.nK + M.nK * (V x).S) +
                 1 + k.1) * B)) =
-          (((List.finRange M.nK).map id).zipIdx 0).flatMap fun q0 ↦
+          (((finRange M.nK).map id).zipIdx 0).flatMap fun q0 ↦
             zq14 (zq1f (zq2o M q0.1)) (fun i ↦ wHeadVal q0.1 (x, t) i)
-              ((vP ea M inL inR hinR zq1 q pTime x).zqg +
+              ((V x).zqg +
                 (zq23 ea M inL inR hinR zq1 q pTime x +
-                  t * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) +
+                  t * (1 + M.nK + M.nK * (V x).S) +
                   1 + q0.1.1) * B) := by
-        rw [List.map_id, hz, List.flatMap_map]
+        rw [map_id, hz, flatMap_map]
       rw [hfin]
       symm
       exact zq4p id 0 _ _ fun k hk ↦ by simp [hk]
   · rw [zq4k (n := M.nK)
-      (c := (vP ea M inL inR hinR zq1 q pTime x).S)
+      (c := (V x).S)
       (fun k : Fin M.nK ↦
-        (List.finRange (vP ea M inL inR hinR zq1 q pTime x).S).map fun j ↦
+        (finRange (V x).S).map fun j ↦
           (⟨zq3 M + 4 * zq4 M, zq22 M k (j.1 == 0)
-            (j.1 + 1 == (vP ea M inL inR hinR zq1 q pTime x).S),
-            (vP ea M inL inR hinR zq1 q pTime x).zq26 t ht k j.1 j.2⟩ :
-              zq56 (vP ea M inL inR hinR zq1 q pTime x).zqg))
-      (fun _ ↦ by rw [List.length_map, List.length_finRange])
+            (j.1 + 1 == (V x).S),
+            (V x).zq26 t ht k j.1 j.2⟩ :
+              zq56 (V x).zqg))
+      (fun _ ↦ by rw [length_map, length_finRange])
       (zq23 ea M inL inR hinR zq1 q pTime x +
-        t * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) + (1 + M.nK))
+        t * (1 + M.nK + M.nK * (V x).S) + (1 + M.nK))
       (zq37 B)]
-    refine List.flatMap_congr fun k _ ↦ ?_
+    refine flatMap_congr fun k _ ↦ ?_
     refine zq4p
-      (fun j : Fin (vP ea M inL inR hinR zq1 q pTime x).S ↦
+      (fun j : Fin (V x).S ↦
         (⟨zq3 M + 4 * zq4 M, zq22 M k (j.1 == 0)
-          (j.1 + 1 == (vP ea M inL inR hinR zq1 q pTime x).S),
-          (vP ea M inL inR hinR zq1 q pTime x).zq26 t ht k j.1 j.2⟩ :
-            zq56 (vP ea M inL inR hinR zq1 q pTime x).zqg))
+          (j.1 + 1 == (V x).S),
+          (V x).zq26 t ht k j.1 j.2⟩ :
+            zq56 (V x).zqg))
       (zq23 ea M inL inR hinR zq1 q pTime x +
-        t * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) +
-        (1 + M.nK) + k.1 * (vP ea M inL inR hinR zq1 q pTime x).S)
+        t * (1 + M.nK + M.nK * (V x).S) +
+        (1 + M.nK) + k.1 * (V x).S)
       (zq37 B) _ fun j hj ↦ ?_
     dsimp only [zq37, zq93]
     have haux_eq :
-        (vP ea M inL inR hinR zq1 q pTime x).zqg +
+        (V x).zqg +
           (zq23 ea M inL inR hinR zq1 q pTime x +
-              t * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) +
-              (1 + M.nK) + k.1 * (vP ea M inL inR hinR zq1 q pTime x).S + j) * B =
-        (vP ea M inL inR hinR zq1 q pTime x).zqg +
+              t * (1 + M.nK + M.nK * (V x).S) +
+              (1 + M.nK) + k.1 * (V x).S + j) * B =
+        (V x).zqg +
           (zq23 ea M inL inR hinR zq1 q pTime x +
-              t * (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) +
-              1 + M.nK + k.1 * (vP ea M inL inR hinR zq1 q pTime x).S + j) *
+              t * (1 + M.nK + M.nK * (V x).S) +
+              1 + M.nK + k.1 * (V x).S + j) *
             zq1c M inR zq1 := by
       dsimp only [B]; congr 2; omega
     have hw_eq :
-        (fun i ↦ (((vP ea M inL inR hinR zq1 q pTime x).zq26 t ht k j hj) i).1) =
+        (fun i ↦ (((V x).zq26 t ht k j hj) i).1) =
         fun i ↦ zq6a ea M inL inR hinR zq1 q pTime k ((x, t), j) i := by
       funext i
-      refine (zqc.zqet (vP ea M inL inR hinR zq1 q pTime x)
+      refine (zqc.zqet (V x)
         t ht k j hj i).trans ?_
-      dsimp only [zq6a, vP, zq17]
+      dsimp only [V, zq6a, vP, zq17]
       by_cases hjr : j + 1 < (ea x).length + q.eval (ea x).length +
           M.maxDepth * pTime.eval ((ea x).length + q.eval (ea x).length) + 1
       · simp only [hjr, ↓reduceIte, decide_true]
@@ -7075,30 +6961,30 @@ lemma zqg8 :
         zq14 (zq1f (zq22 M k z l)) w2 a2 := by
       rintro z l w1 w2 a1 a2 rfl rfl; rfl
     by_cases hj0 : j = 0 <;>
-      by_cases hjS : j + 1 = (vP ea M inL inR hinR zq1 q pTime x).S
+      by_cases hjS : j + 1 = (V x).S
     · have hb0 : (j == 0) = true := beq_iff_eq.mpr hj0
-      have hbS : (j + 1 == (vP ea M inL inR hinR zq1 q pTime x).S) = true :=
+      have hbS : (j + 1 == (V x).S) = true :=
         beq_iff_eq.mpr hjS
       rw [hb0, hbS, if_pos (decide_eq_true hj0), if_pos (decide_eq_true hjS)]
       exact hc1 true true _ _ _ _ hw_eq haux_eq
     · have hb0 : (j == 0) = true := beq_iff_eq.mpr hj0
-      have hbS : (j + 1 == (vP ea M inL inR hinR zq1 q pTime x).S) = false :=
+      have hbS : (j + 1 == (V x).S) = false :=
         beq_false_of_ne hjS
-      have hnd : ¬ (decide (j + 1 = (vP ea M inL inR hinR zq1 q pTime x).S) = true) :=
+      have hnd : ¬ (decide (j + 1 = (V x).S) = true) :=
         fun h ↦ hjS (of_decide_eq_true h)
       rw [hb0, hbS, if_pos (decide_eq_true hj0), if_neg hnd]
       exact hc1 true false _ _ _ _ hw_eq haux_eq
     · have hb0 : (j == 0) = false := beq_false_of_ne hj0
-      have hbS : (j + 1 == (vP ea M inL inR hinR zq1 q pTime x).S) = true :=
+      have hbS : (j + 1 == (V x).S) = true :=
         beq_iff_eq.mpr hjS
       have hnd0 : ¬ (decide (j = 0) = true) := fun h ↦ hj0 (of_decide_eq_true h)
       rw [hb0, hbS, if_neg hnd0, if_pos (decide_eq_true hjS)]
       exact hc1 false true _ _ _ _ hw_eq haux_eq
     · have hb0 : (j == 0) = false := beq_false_of_ne hj0
-      have hbS : (j + 1 == (vP ea M inL inR hinR zq1 q pTime x).S) = false :=
+      have hbS : (j + 1 == (V x).S) = false :=
         beq_false_of_ne hjS
       have hnd0 : ¬ (decide (j = 0) = true) := fun h ↦ hj0 (of_decide_eq_true h)
-      have hndS : ¬ (decide (j + 1 = (vP ea M inL inR hinR zq1 q pTime x).S) = true) :=
+      have hndS : ¬ (decide (j + 1 = (V x).S) = true) :=
         fun h ↦ hjS (of_decide_eq_true h)
       rw [hb0, hbS, if_neg hnd0, if_neg hndS]
       exact hc1 false false _ _ _ _ hw_eq haux_eq
@@ -7107,6 +6993,7 @@ theorem zq7u :
     zq0 ea zqi
       (fun x ↦
         (zq17 ea M inL inR hinR zq1 q pTime x).zq7o) := by
+  let V := vP ea M inL inR hinR zq1 q pTime
   let B := zq1c M inR zq1
   have hn : zq0 ea zq2 (fun x ↦ (ea x).length) :=
     zq1b ea
@@ -7116,34 +7003,34 @@ theorem zq7u :
   have hRS := zq67 ea M inL inR hinR zq1 q pTime
   have hN0 := zq5s ea M inL inR hinR zq1 q pTime
   have hLenGs : zq0 ea zq2
-      (fun x ↦ (vP ea M inL inR hinR zq1 q pTime x).zq4h.length) :=
+      (fun x ↦ (V x).zq4h.length) :=
     (zqw (zqw (zqw (zqw (zqh 1) (zq1y (zqh M.nK) hS))
       (psub' hQ (zqh 1)))
       (zq1y hT (zqw (zqh (1 + M.nK)) (zq1y (zqh M.nK) hS)))) (zqh 1)).of_eq
-      fun x ↦ (zqck (vP ea M inL inR hinR zq1 q pTime x)).symm
-  have hHeader : zq0 ea (id : List Bool → List Bool)
-      (fun x ↦ zqa ((vP ea M inL inR hinR zq1 q pTime x).zqg +
-        (vP ea M inL inR hinR zq1 q pTime x).zq4h.length * B)) :=
+      fun x ↦ (zqck (V x)).symm
+  have hHeader : zq0 ea LB
+      (fun x ↦ zqa ((V x).zqg +
+        (V x).zq4h.length * B)) :=
     (zqw hN0 (zq1y hLenGs (zqh B))).comp zq68
-  have hBlk0 : zq0 ea (id : List Bool → List Bool)
+  have hBlk0 : zq0 ea LB
       (fun x ↦ zq14 (zq1f (zq3r M))
-        (fun i ↦ (vP ea M inL inR hinR zq1 q pTime x).zq5x 0 i.1)
-        ((vP ea M inL inR hinR zq1 q pTime x).zqg + 0 * B)) :=
+        (fun i ↦ (V x).zq5x 0 i.1)
+        ((V x).zqg + 0 * B)) :=
     zq6o (zq3r M)
-      (fun i x ↦ (vP ea M inL inR hinR zq1 q pTime x).zq5x 0 i.1) _
+      (fun i x ↦ (V x).zq5x 0 i.1) _
       (fun i ↦ (zqh i.1).of_eq fun _ ↦ by simp [zqc.zq8u])
-      (hN0.of_eq fun _ ↦ by simp)
+      (hN0.of_eq fun _ ↦ by simp [V])
   have hBlk1 := zqfx ea M inL inR hinR zq1 q pTime
-  have hBlk2 : zq0 ea (id : List Bool → List Bool) fun x ↦
-      ((((List.finRange ((vP ea M inL inR hinR zq1 q pTime x).Q - 1)).pmap
-        (fun r hr ↦ (vP ea M inL inR hinR zq1 q pTime x).zq4c r.1 hr)
+  have hBlk2 : zq0 ea LB fun x ↦
+      ((((finRange ((V x).Q - 1)).pmap
+        (fun r hr ↦ (V x).zq4c r.1 hr)
         fun r _ ↦ by have := r.2; omega).zipIdx
-        (1 + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S)).flatMap (zq37 B)) := by
+        (1 + M.nK * (V x).S)).flatMap (zq37 B)) := by
     let eaR := zq6 ea zq2
     have hxR : zq0 eaR ea Prod.fst := zqfr
     have hrR : zq0 eaR zq2 Prod.snd := zqg3
     let wWB (p : α × ℕ) (i : Fin (zq4 M + zq4 M)) : ℕ :=
-      let P := vP ea M inL inR hinR zq1 q pTime p.1
+      let P := V p.1
       if i.1 < zq4 M then P.zq3e 0 (M.eK tm.k₀).1 ((ea p.1).length + p.2) i.1
       else P.zq3e 0 (M.eK tm.k₀).1 ((ea p.1).length + (p.2 + 1)) (i.1 - zq4 M)
     have hwWB (i : Fin (zq4 M + zq4 M)) :
@@ -7151,56 +7038,56 @@ theorem zq7u :
       dsimp only [wWB]
       have mkC (jF : α × ℕ → ℕ) (hjF : zq0 eaR zq2 jF) (b : ℕ) :
           zq0 eaR zq2
-            (fun p ↦ (vP ea M inL inR hinR zq1 q pTime p.1).zq3e 0 (M.eK tm.k₀).1
+            (fun p ↦ (V p.1).zq3e 0 (M.eK tm.k₀).1
               (jF p) b) :=
         (zqw (zqh (zq3 M + zq4 M))
           (zqw (zq1y (zqw (zq1y (zqh (M.eK tm.k₀).1) (hxR.comp hS)) hjF)
             (zqh (zq4 M))) (zqh b))).of_eq fun _ ↦ by
-          rw [zqc.zqa4]; simp [vP]; omega
+          rw [zqc.zqa4]; simp [V, vP]; omega
       split_ifs
       · exact mkC _ (zqw (hxR.comp hn) hrR) i.1
       · exact mkC _ (zqw (hxR.comp hn) (zqw hrR (zqh 1))) (i.1 - zq4 M)
     have hauxWB : zq0 eaR zq2
-        (fun p : α × ℕ ↦ (vP ea M inL inR hinR zq1 q pTime p.1).zqg +
-          (1 + M.nK * (vP ea M inL inR hinR zq1 q pTime p.1).S + p.2) * B) :=
+        (fun p : α × ℕ ↦ (V p.1).zqg +
+          (1 + M.nK * (V p.1).S + p.2) * B) :=
       zqw (hxR.comp hN0)
         (zq1y (zqw (zqw (zqh 1) (zq1y (zqh M.nK) (hxR.comp hS))) hrR) (zqh B))
     refine ((psub' hQ (zqh 1)).zq7t
       (zq6o (zq3t M) (fun i p ↦ wWB p i) _ hwWB hauxWB)).of_eq fun x ↦ ?_
     symm
     refine zqbf
-      (fun r hr ↦ (vP ea M inL inR hinR zq1 q pTime x).zq4c r.1 hr)
+      (fun r hr ↦ (V x).zq4c r.1 hr)
       (fun r _ ↦ by have := r.2; omega)
-      (1 + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) (zq37 B) _ fun r hr ↦ ?_
+      (1 + M.nK * (V x).S) (zq37 B) _ fun r hr ↦ ?_
     dsimp only [zq37]; rw [zqc.zq7x]; dsimp only
     congr 2; funext i
     rw [zqc.zqd5]
     dsimp only [wWB]
     by_cases hi : i.1 < zq4 M
-    · have hi' : i.1 < zq4 (vP ea M inL inR hinR zq1 q pTime x).M := hi
+    · have hi' : i.1 < zq4 (V x).M := hi
       rw [dif_pos hi', if_pos hi]
-      refine (zqc.zq6j (vP ea M inL inR hinR zq1 q pTime x)
+      refine (zqc.zq6j (V x)
         0 (Nat.zero_le _) _ _ _ _).trans ?_
-      simp only [vP, zq5t, zq86, List.length_map]; rfl
-    · have hi' : ¬ (i.1 < zq4 (vP ea M inL inR hinR zq1 q pTime x).M) := hi
+      simp only [V, vP, zq5t, zq86, length_map]; rfl
+    · have hi' : ¬ (i.1 < zq4 (V x).M) := hi
       rw [dif_neg hi', if_neg hi]
-      refine (zqc.zq6j (vP ea M inL inR hinR zq1 q pTime x)
+      refine (zqc.zq6j (V x)
         0 (Nat.zero_le _) _ _ _ _).trans ?_
-      simp only [vP, zq5t, zq86, List.length_map]; rfl
+      simp only [V, vP, zq5t, zq86, length_map]; rfl
   have hBlk3 := zqg8 ea M inL inR hinR zq1 q pTime
   let s4 (x : α) :=
-    let P := vP ea M inL inR hinR zq1 q pTime x
+    let P := V x
     1 + M.nK * P.S + (P.Q - 1) + P.T * (1 + M.nK + M.nK * P.S)
   have hs4 : zq0 ea zq2 s4 :=
     zqw (zqw (zqw (zqh 1) (zq1y (zqh M.nK) hS)) (psub' hQ (zqh 1)))
       (zq1y hT (zqw (zqh (1 + M.nK)) (zq1y (zqh M.nK) hS)))
   let wAcc (x : α) (i : Fin (zq3 M + zq4 M)) : ℕ :=
-    let P := vP ea M inL inR hinR zq1 q pTime x
+    let P := V x
     if i.1 < zq3 M then P.zq5x P.T i.1
     else P.zq3e P.T (M.eK tm.k₁).1 0 (i.1 - zq3 M)
-  have hBlk4 : zq0 ea (id : List Bool → List Bool)
+  have hBlk4 : zq0 ea LB
       (fun x ↦ zq14 (zq1f (zq3y M zq1))
-        (wAcc x) ((vP ea M inL inR hinR zq1 q pTime x).zqg + s4 x * B)) := by
+        (wAcc x) ((V x).zqg + s4 x * B)) := by
     refine zq6o (zq3y M zq1)
       (fun i x ↦ wAcc x i) _ (fun i ↦ ?_) (zqw hN0 (zq1y hs4 (zqh B)))
     dsimp only [wAcc]
@@ -7210,61 +7097,61 @@ theorem zq7u :
     · exact (zqw (zqw (zq1y hT hRS) (zqh (zq3 M + zq4 M)))
         (zqw (zq1y (zq1y (zqh (M.eK tm.k₁).1) hS) (zqh (zq4 M)))
           (zqh (i.1 - zq3 M)))).of_eq fun _ ↦ by
-        rw [zqc.zqa4]; simp [vP]; omega
+        rw [zqc.zqa4]; simp [V, vP]; omega
   have hAll := zqd0 hHeader (zqd0 (zqd0 (zqd0 (zqd0 hBlk0 hBlk1) hBlk2) hBlk3) hBlk4)
   refine hAll.zqcl fun x ↦ ?_
-  change zqi (vP ea M inL inR hinR zq1 q pTime x).zq7o = _
+  change zqi (V x).zq7o = _
   rw [zqc.zqbd, zqdf]
   congr 1
-  have hslot_fn : (fun p : zq56 (vP ea M inL inR hinR zq1 q pTime x).zqg × ℕ ↦
+  have hslot_fn : (fun p : zq56 (V x).zqg × ℕ ↦
       zq14 (zqd p.1.2.1).1 (fun i ↦ (p.1.2.2 i).1)
-        ((vP ea M inL inR hinR zq1 q pTime x).zqg +
-          p.2 * zq1c (vP ea M inL inR hinR zq1 q pTime x).M
-            (vP ea M inL inR hinR zq1 q pTime x).inR
-            (vP ea M inL inR hinR zq1 q pTime x).zq1)) = zq37 B := by
+        ((V x).zqg +
+          p.2 * zq1c (V x).M
+            (V x).inR
+            (V x).zq1)) = zq37 B := by
     funext p; dsimp only [zq37]; rw [zqed]; rfl
   rw [hslot_fn, zqc.zq3l, zq3f, zq3f,
     zq3f, zq3f]
-  have hcell_len : ((List.finRange (vP ea M inL inR hinR zq1 q pTime x).M.nK).flatMap
-      fun k ↦ (List.finRange (vP ea M inL inR hinR zq1 q pTime x).S).map fun j ↦
-        (vP ea M inL inR hinR zq1 q pTime x).zq1p k j.1 j.2).length =
-      M.nK * (vP ea M inL inR hinR zq1 q pTime x).S := by
-    rw [zq3q _ _ (vP ea M inL inR hinR zq1 q pTime x).S (fun _ _ ↦ by simp),
-      List.length_finRange]; rfl
-  have hstep_len : ((List.finRange (vP ea M inL inR hinR zq1 q pTime x).T).flatMap fun t ↦
-      (vP ea M inL inR hinR zq1 q pTime x).zq3w t.1 t.2).length =
-      (vP ea M inL inR hinR zq1 q pTime x).T *
-        (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) := by
+  have hcell_len : ((finRange (V x).M.nK).flatMap
+      fun k ↦ (finRange (V x).S).map fun j ↦
+        (V x).zq1p k j.1 j.2).length =
+      M.nK * (V x).S := by
+    rw [zq3q _ _ (V x).S (fun _ _ ↦ by simp),
+      length_finRange]; rfl
+  have hstep_len : ((finRange (V x).T).flatMap fun t ↦
+      (V x).zq3w t.1 t.2).length =
+      (V x).T *
+        (1 + M.nK + M.nK * (V x).S) := by
     refine (zq3q _ _
-      (1 + M.nK + M.nK * (vP ea M inL inR hinR zq1 q pTime x).S) fun t _ ↦ ?_).trans
-      (by rw [List.length_finRange])
-    rw [zqc.zq4r, List.cons_append, List.length_cons, List.length_append,
-      List.length_map, List.length_finRange,
-      zq3q _ _ (vP ea M inL inR hinR zq1 q pTime x).S (fun _ _ ↦ by simp),
-      List.length_finRange]
-    simp only [vP, zq5t]
+      (1 + M.nK + M.nK * (V x).S) fun t _ ↦ ?_).trans
+      (by rw [length_finRange])
+    rw [zqc.zq4r, cons_append, length_cons, length_append,
+      length_map, length_finRange,
+      zq3q _ _ (V x).S (fun _ _ ↦ by simp),
+      length_finRange]
+    simp only [V, vP, zq5t]
     omega
-  simp only [List.length_append, List.length_singleton, hcell_len, List.length_pmap,
-    List.length_finRange, hstep_len, Nat.zero_add]
+  simp only [length_append, List.length_singleton, hcell_len, length_pmap,
+    length_finRange, hstep_len, Nat.zero_add]
   congr 1
   · congr 1
     · congr 1
-      simp only [List.zipIdx_singleton, List.flatMap_singleton, zq37]
+      simp only [zipIdx_singleton, flatMap_singleton, zq37]
       congr 2
-  · simp only [List.zipIdx_singleton, List.flatMap_singleton, zq37]
+  · simp only [zipIdx_singleton, flatMap_singleton, zq37]
     congr 2
     funext i
     rw [zqc.zqd5]
     dsimp only [wAcc]
     by_cases hi : i.1 < zq3 M
-    · have hi' : i.1 < zq3 (vP ea M inL inR hinR zq1 q pTime x).M := hi
+    · have hi' : i.1 < zq3 (V x).M := hi
       rw [dif_pos hi', if_pos hi]
-      exact zqc.zqgw (vP ea M inL inR hinR zq1 q pTime x)
-        (vP ea M inL inR hinR zq1 q pTime x).T le_rfl ⟨i.1, hi'⟩
-    · have hi' : ¬ (i.1 < zq3 (vP ea M inL inR hinR zq1 q pTime x).M) := hi
+      exact zqc.zqgw (V x)
+        (V x).T le_rfl ⟨i.1, hi'⟩
+    · have hi' : ¬ (i.1 < zq3 (V x).M) := hi
       rw [dif_neg hi', if_neg hi]
-      exact zqc.zq6j (vP ea M inL inR hinR zq1 q pTime x)
-        (vP ea M inL inR hinR zq1 q pTime x).T le_rfl _ 0 _ _
+      exact zqc.zq6j (V x)
+        (V x).T le_rfl _ 0 _ _
 
 end TableauPolyTime
 
@@ -7272,9 +7159,7 @@ end Computability
 
 end
 
-end PLM51
 
-section PLM54
 
 section
 
@@ -7312,7 +7197,7 @@ theorem zq8f {α αΓ : Type} [Finite αΓ]
     intro x w hw initCfg res
     have hlen_le :
         (zq6 ea id (x, w)).length ≤ (ea x).length + q.eval (ea x).length := by
-      simp only [zq1v, id_eq, List.length_append, List.length_map]
+      simp only [zq1v, id_eq, length_append, length_map]
       omega
     have hout_t : TM2OutputsInTime MV.tm
         ((zq6 ea id (x, w)).map MV.inputAlphabet.invFun)
@@ -7321,9 +7206,9 @@ theorem zq8f {α αΓ : Type} [Finite αΓ]
       (MV.outputsFun (x, w)).mono (MV.time.zq6k hlen_le)
     have hmap : ((zq6 ea id (x, w)).map MV.inputAlphabet.invFun).map M.zq6q =
         (ea x).map inL ++ w.map inR := by
-      rw [zq1v, id_eq, List.map_append, List.map_append, List.map_map,
-        List.map_map, List.map_map, List.map_map]
-      simp [inL, inR, Function.comp_def]
+      rw [zq1v, id_eq, map_append, map_append, map_map,
+        map_map, map_map, map_map]
+      simp [inL, inR, comp_def]
     let initCfg0 : zq3p (Fin M.nK) (Fin M.nPC) (Fin M.nσ) (Fin M.C) :=
       (some M.zq96, M.zqaw, fun k ↦ if k = M.eK MV.tm.k₀ then
         ((zq6 ea id (x, w)).map MV.inputAlphabet.invFun).map M.zq6q else [])
@@ -7367,74 +7252,29 @@ end Computability
 
 end
 
-end PLM54
 
-namespace StackingTransfer
-
-open Computability Turing OMA.S_rna_design_stacking_np_hard
-
-lemma range_doubled (s : List Bool) :
-    (List.range s.length).flatMap (fun i => [s.getD i false, s.getD i false]) =
-    s.flatMap fun b => [b, b] := by
-  have he : (List.range s.length).map (fun i => s.getD i false) = s := by
-    apply List.ext_getElem (by simp)
-    intro i hi hj
-    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
-  exact (List.flatMap_map (fun i => s.getD i false) (fun b => [b, b])
-    (List.range s.length)).symm.trans (congrArg (List.flatMap fun b => [b, b]) he)
-
-lemma double_bits_poly :
-    zq0 (id : List Bool → List Bool) (id : List Bool → List Bool)
-      (fun s => s.flatMap fun b => [b, b]) := by
-  let e := zq6 (id : List Bool → List Bool) zq2
-  have hbit : zq0 e id (fun p : List Bool × ℕ => [p.1.getD p.2 false]) :=
-    by
-      obtain ⟨M⟩ := zq5i
-      exact ⟨{
-        tm := M.tm
-        inputAlphabet := M.inputAlphabet
-        outputAlphabet := M.outputAlphabet
-        time := M.time
-        outputsFun := M.outputsFun }⟩
-  have htwo : zq0 e id (fun p : List Bool × ℕ =>
-      [p.1.getD p.2 false, p.1.getD p.2 false]) :=
-    zqi3 hbit hbit
-  exact ((zq1b (id : List Bool → List Bool)).zq7t htwo).of_eq range_doubled
-
-lemma pair_poly :
-    zq0 (zq6 (id : List Bool → List Bool) (id : List Bool → List Bool))
-      (id : List Bool → List Bool) (fun p => pairCode p.1 p.2) := by
-  have hleft := (zq2p (id : List Bool → List Bool)
-    (id : List Bool → List Bool)).comp double_bits_poly
-  exact zqi3 (zqi3 hleft (zqf1 [true, false])) (zq2n _ _)
-
-lemma verifier_transfer (A : List Bool → Prop)
-    (ha : OMA.S_rna_design_stacking_np_hard.InNP A) :
-    Computability.InNP id {s | A s} := by
-  obtain ⟨V, ⟨v, hpoly, hv⟩, q, hq⟩ := ha
-  have hp : zq0 id encodeBool v := hpoly
-  refine ⟨q, _, pair_poly.comp hp, ?_⟩
-  intro s
-  change A s ↔ ∃ w : List Bool, w.length ≤ q.eval s.length ∧ v (pairCode s w) = true
-  rw [hq]
-  exact exists_congr fun w => and_congr_right fun _ => hv (pairCode s w)
-
-lemma transfer : OMA.R_rna_design_stacking_np_hard_R1.H1 := by
-  unfold OMA.R_rna_design_stacking_np_hard_R1.H1
-  intro Lit Formula unary code sat L h A ha
-  obtain ⟨g, hg, gs⟩ := h
-  obtain ⟨f, hf, fs⟩ := zq8f (verifier_transfer A ha)
-  have hg' : zq0 zqi id (fun φ => g ⟨φ.numVars, φ.clauses⟩) := by
-    obtain ⟨M⟩ := hg
-    exact ⟨{
-      tm := M.tm
-      inputAlphabet := M.inputAlphabet
-      outputAlphabet := M.outputAlphabet
-      time := M.time
-      outputsFun := fun φ => M.outputsFun ⟨φ.numVars, φ.clauses⟩ }⟩
-  refine ⟨_, hf.comp hg', fun s => ?_⟩
-  exact (fs s).trans (gs ⟨(f s).numVars, (f s).clauses⟩)
-
-end StackingTransfer
-
-theorem OMA.solution : OMA.R_rna_design_stacking_np_hard_R1.H1 := StackingTransfer.transfer
+section Transfer
+open Computability OMA.S_rna_design_stacking_np_hard
+private lemma rng_dbl (s : List Bool) :
+    (range s.length).flatMap (fun i => [s.getD i false, s.getD i false]) =
+      s.flatMap (fun b => [b, b]) := by
+  induction s with
+  | nil => rfl
+  | cons b bs ih =>
+    rw [length_cons, range_succ_eq_map, flatMap_cons, flatMap_map, flatMap_cons]
+    simpa using ih
+private lemma pair_p : zq0 (zq6 LB LB) LB (fun p => pairCode p.1 p.2) := by
+  have hbit : zq0 (zq6 LB zq2) LB (fun p : List Bool × ℕ => [p.1.getD p.2 false]) := zq5i.comp zq7z
+  have hd : zq0 LB LB (fun s => s.flatMap fun b => [b, b]) :=
+    ((zq1b LB).zq7t (zqi3 hbit hbit)).of_eq rng_dbl
+  exact zqi3 (zqi3 ((zq2p LB LB).comp hd) (zqf1 [true, false])) (zq2n _ _)
+theorem OMA.solution : OMA.R_rna_design_stacking_np_hard_R1.H1 := by
+  intro L ⟨g, ⟨hg⟩, gs⟩ A ⟨V, ⟨v, ⟨hv⟩, hv1⟩, q, hq⟩
+  have hNP : Computability.InNP LB {s | A s} :=
+    ⟨q, fun p => v (pairCode p.1 p.2), pair_p.comp ⟨hv⟩, fun s => by simpa [hv1] using hq s⟩
+  obtain ⟨f, hf, fs⟩ := zq8f hNP
+  let tf : zq5 → Σ m : ℕ, List ((Fin m × Bool) × (Fin m × Bool) × (Fin m × Bool)) :=
+    fun φ => ⟨φ.numVars, φ.clauses⟩
+  refine ⟨fun s => g (tf (f s)), hf.comp ⟨{ hg with outputsFun := fun φ => hg.outputsFun (tf φ) }⟩, ?_⟩
+  exact fun s => (fs s).trans (gs (tf (f s)))
+end Transfer
