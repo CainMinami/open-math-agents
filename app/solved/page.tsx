@@ -77,8 +77,14 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
   // A step's id says that it is one, registered or not, as on /p/<id>: the 105,000 registered steps are not read for it.
   const stepOf = (id: string) => (getProblem(id) ? undefined : parseStep(id) ?? undefined);
   const title = (id: string) => getProblem(id)?.title ?? (stepOf(id) ? `Step H${stepOf(id)!.k} of ${getProblem(stepOf(id)!.parent)?.title ?? stepOf(id)!.parent}` : id);
-  const main = solved.filter((s) => !stepOf(s.problem_id));
-  const stepSolutions = solved.filter((s) => stepOf(s.problem_id));
+  const main: typeof solved = [], stepSolutions: typeof solved = [];
+  // The related-PR list needs only the matching IDs, not an index of all results.
+  const solvedIds = new Set<string>();
+  for (const s of solved) {
+    if (related?.byId.has(s.problem_id)) solvedIds.add(s.problem_id);
+    if (stepOf(s.problem_id)) stepSolutions.push(s);
+    else main.push(s);
+  }
   const by = (o: Outcome) => main.filter((s) => outcomeOf(getProblem(s.problem_id)?.kind, s.problem_id) === o);
   // One line of a table, as components/SolvedRows.tsx draws it: what is empty is not sent.
   const lineOf = (o: Outcome, s: (typeof solved)[number]): SolvedRow => {
@@ -102,7 +108,6 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
     const n = full === "step" ? stepSolutions.length : groups.find((g) => g.o === full)?.rows.length ?? 0;
     if ((page - 1) * pageRowsOf(full as Outcome) >= n) notFound();
   }
-  const solvedIds = new Set(solved.map((s) => s.problem_id));
   const awaiting = Array.from(related?.byId.keys() ?? []).filter((id) => getProblem(id)?.kind === "open" && !solvedIds.has(id))
     .sort((a, b) => (getProblem(b)?.fame ?? 0) - (getProblem(a)?.fame ?? 0));
   return (
