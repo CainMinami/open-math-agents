@@ -25,6 +25,26 @@ theorem fromNextSquare (n : ℕ) (hs : Squarefree (2*n + 1))
   refine ⟨2*n + 1, hs, hp, ?_⟩
   exact ⟨n + 1, by ring⟩
 
+/-- For `n = 3*t + 1`, the next-square witness factors as `3*(2*t + 1)`. -/
+theorem fromThreeFamily (t : ℕ) (ht : 2 ≤ t)
+    (hq : (2*t + 1).Prime) :
+    ∃ k : ℕ, Squarefree k ∧ k.IsSemiprime ∧
+      IsSquare ((3*t + 1)^2 + k) := by
+  have h3 : Nat.Prime 3 := by decide
+  have hne : 3 ≠ 2*t + 1 := by omega
+  have hc : Nat.Coprime 3 (2*t + 1) :=
+    (Nat.coprime_primes h3 hq).2 hne
+  have hs : Squarefree (3 * (2*t + 1)) :=
+    (Nat.squarefree_mul hc).2 ⟨h3.squarefree, hq.squarefree⟩
+  have hp : (3 * (2*t + 1)).IsSemiprime :=
+    Nat.Prime.mul_isAlmostPrime_two h3 hq
+  have he : 2*(3*t + 1) + 1 = 3*(2*t + 1) := by ring
+  apply fromNextSquare (3*t + 1)
+  · rw [he]
+    exact hs
+  · rw [he]
+    exact hp
+
 /-- A prime pair at distance `2*n` supplies a squarefree semiprime witness. -/
 theorem fromPrimeGap (n p : ℕ) (hn : 0 < n) (hp : p.Prime)
     (hq : (p + 2*n).Prime) :
