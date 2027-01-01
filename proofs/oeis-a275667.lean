@@ -47,48 +47,6 @@ private theorem bm (p : Config) :
     (co p).coeff.support = p.coeff.support.image ch :=
   Finsupp.mapDomain_support_of_injective ak p.coeff
 
-private theorem ad (p : Config) (v : Point) :
-    (monomial v * co p).coeff.support = (p.coeff.support.image ch).image (v + ·) := by
-  rw [monomial, AddMonoidAlgebra.support_coeff_single_mul_eq_image _ (fun _ => by rw [one_mul]) (.all v),
-    bm]
-
-private theorem am (p : Config) (v : Point) :
-    (monomial v * co p).coeff.support.card = p.coeff.support.card := by
-  rw [ad, Finset.card_image_of_injective _ (add_right_injective v),
-    Finset.card_image_of_injective _ ak]
-
-private theorem aa (p : Config) (v w : Point)
-    (h : (v.1 % 2, v.2 % 2) ≠ (w.1 % 2, w.2 % 2)) :
-    Disjoint (monomial v * co p).coeff.support (monomial w * co p).coeff.support := by
-  rw [ad, ad, Finset.disjoint_left]
-  intro r hr hs
-  rcases Finset.mem_image.mp hr with ⟨a, ha, rfl⟩
-  rcases Finset.mem_image.mp hs with ⟨b, hb, hab⟩
-  rcases Finset.mem_image.mp ha with ⟨x, _, rfl⟩
-  rcases Finset.mem_image.mp hb with ⟨y, _, rfl⟩
-  apply h
-  have hx := congrArg Prod.fst hab
-  have hy := congrArg Prod.snd hab
-  change w.1 + 2 * y.1 = v.1 + 2 * x.1 at hx
-  change w.2 + 2 * y.2 = v.2 + 2 * x.2 at hy
-  exact Prod.ext (by omega) (by omega)
-
-private theorem ah (p : Config) (s : ℤ) (hs : s = 1 ∨ s = -1) :
-    (stencil s * p ^ 2).coeff.support.card = 3 * p.coeff.support.card := by
-  rw [← aq, stencil, add_mul, add_mul]
-  have d01 := aa p (0, 0) (s, 0) (by rcases hs with rfl|rfl <;> decide)
-  have d02 := aa p (0, 0) (0, s) (by rcases hs with rfl|rfl <;> decide)
-  have d12 := aa p (s, 0) (0, s) (by rcases hs with rfl|rfl <;> decide)
-  simp only [AddMonoidAlgebra.coeff_add]
-  have dUnion := Finset.disjoint_union_left.mpr ⟨d02, d12⟩
-  have hFirst := Finsupp.support_add_eq d01
-  have dLast : Disjoint
-      ((monomial (0, 0) * co p).coeff + (monomial (s, 0) * co p).coeff).support
-      (monomial (0, s) * co p).coeff.support := hFirst.symm ▸ dUnion
-  rw [Finsupp.support_add_eq dLast, hFirst, Finset.card_union_of_disjoint dUnion,
-    Finset.card_union_of_disjoint d01, am, am, am]
-  omega
-
 private def ck : Config := stencil 1 * stencil (-1)
 
 private theorem bc (n : ℕ) : generation (2 * n) = ck ^ n := by
@@ -103,23 +61,6 @@ private theorem bc (n : ℕ) : generation (2 * n) = ck ^ n := by
 private theorem bg (n : ℕ) :
     generation (2 * n + 1) = stencil 1 * ck ^ n := by
   rw [generation, if_pos (by omega), bc]
-
-theorem cg : population 0 = 1 ∧ ∀ n : ℕ, population (2 * n + 1) = 3 * population n := by
-  constructor
-  · simp [population, generation]
-  intro n
-  rcases (show ∃ k, n = 2 * k ∨ n = 2 * k + 1 from ⟨n / 2, by omega⟩) with
-    ⟨k, rfl | rfl⟩
-  · have hshape : generation (2 * (2 * k) + 1) = stencil 1 * generation (2 * k) ^ 2 := by
-      rw [bg, bc, show 2 * k = k * 2 by omega, pow_mul]
-    simpa only [population, hshape] using ah (generation (2 * k)) 1 (Or.inl rfl)
-  · have hshape : generation (2 * (2 * k + 1) + 1) = stencil (-1) * generation (2 * k + 1) ^ 2 := by
-      rw [bg (2 * k + 1), bg k, pow_succ,
-        show 2 * k = k * 2 by omega, pow_mul, mul_pow]
-      unfold ck
-      ring
-    simpa only [population, hshape] using ah (generation (2 * k + 1)) (-1) (Or.inr rfl)
-
 
 private def bu (k : ℤ) (v : Point) : Point := (v.1 % k, v.2 % k)
 
@@ -215,6 +156,31 @@ private theorem bk (wide : Bool) (p : Config) (L : List cp)
       obtain ⟨c, hc, hqc⟩ := br wide p L hqL
       exact distinct.1 c hc ((bn wide p b hq).symm.trans (bn wide p c hqc))
     rw [bw _ _ disj, cc, ih distinct.2]
+
+-- The three translates in either stencil occupy distinct parity classes.
+-- This is the same block decomposition used for the larger time steps.
+private theorem ah (p : Config) (s : ℤ) (hs : s = 1 ∨ s = -1) :
+    (stencil s * p ^ 2).coeff.support.card = 3 * p.coeff.support.card := by
+  have h := bk false p [((0,0), none), ((s,0), none), ((0,s), none)]
+    (by rcases hs with rfl | rfl <;> decide)
+  simpa [stencil, add_mul, add_assoc, bv, cm, aj, aq, cl, cd, show ∀ n : ℕ, 3 * n = n + (n + n) by intro n; omega] using h
+
+theorem cg : population 0 = 1 ∧ ∀ n : ℕ, population (2 * n + 1) = 3 * population n := by
+  constructor
+  · simp [population, generation]
+  intro n
+  rcases (show ∃ k, n = 2 * k ∨ n = 2 * k + 1 from ⟨n / 2, by omega⟩) with
+    ⟨k, rfl | rfl⟩
+  · have hshape : generation (2 * (2 * k) + 1) = stencil 1 * generation (2 * k) ^ 2 := by
+      rw [bg, bc, show 2 * k = k * 2 by omega, pow_mul]
+    simpa only [population, hshape] using ah (generation (2 * k)) 1 (Or.inl rfl)
+  · have hshape : generation (2 * (2 * k + 1) + 1) = stencil (-1) * generation (2 * k + 1) ^ 2 := by
+      rw [bg (2 * k + 1), bg k, pow_succ,
+        show 2 * k = k * 2 by omega, pow_mul, mul_pow]
+      unfold ck
+      ring
+    simpa only [population, hshape] using ah (generation (2 * k + 1)) (-1) (Or.inr rfl)
+
 
 private theorem bt (v w : Point) : monomial v * monomial w = monomial (v+w) := by
   simp [monomial, AddMonoidAlgebra.single_mul_single]
@@ -438,3 +404,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a275667.main := by
     omega
   · intro t
     rw [show 4*t = 2*(2*t) by omega, bz, bz, bb]
+
