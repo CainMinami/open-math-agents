@@ -88,6 +88,8 @@ async function onMain(paths: string[], end: number): Promise<Set<string> | null>
   return snap ? new Set(paths.filter((p) => snap.files.has(p))) : null;
 }
 const proofPath = (id: string) => `proofs/${id}.lean`;
+/** Every reduction a problem can have on main, as [reduction, path] (R_NAMES). */
+const reductionFiles = (id: string) => R_NAMES.map((r) => [`${id}.R${r}`, `reductions/${id}.R${r}.lean`]);
 
 /** The reductions a list of "reduced" events of `problem` names, as [reduction, steps]; false when a text cannot be read. */
 function reductionsOf(problem: string, rows: { detail?: unknown }[]): [string, number][] | false {
@@ -113,6 +115,9 @@ const stepLists = (reductions: [string, number][]) => [...new Map(reductions.map
  *    step stands under) is shown NOT complete: one of its steps H1 to Hn (n as the event says) is open for sure. A problem is closed
  *    through a reduction only when ALL its steps are proved, so one open step is enough; a reduction with none, or a "reduced" event
  *    whose text cannot be read: "other". Such a closing leaves no row and no file of its own: there the step waits for the list.
+ *    And a reduction of a problem above (or of its twin listing) that is on main and that no "reduced" event of it names, other than the
+ *    one this step stands under, cannot be listed (the database never registered it: it keeps three), so nothing shows it not
+ *    complete: "other". The index of main is asked for every name such a file can have (R_NAMES), in one read with the first round.
  * Open for sure, of a step and its twin listing: no "accepted" event (a proof, a disproof or a closing: the event does not say which) and
  * no proof in the index of main (the ledger closes a problem from what is merged, also where the database has no event of it), and
  *  - it is not split: no "reduced" event and no reduction in the index of main; or
@@ -129,8 +134,7 @@ const stepLists = (reductions: [string, number][]) => [...new Map(reductions.map
  * a followed step has too many reductions to list, or the reads would be more than STEP_READS_MAX. Proofs on main of the step and of
  * what is above it are the caller's read (app/api/desk/next stepsOnMain).
  * What this cannot see: a proof or reduction merged after the index of main was last made (up to ON_MAIN_MAX_AGE_MS) whose event the
- * database does not have yet, and a reduction of a problem ABOVE the step that is on main and that the database never registered (no
- * "reduced" event: as before this rule; for the split steps followed, main is asked).
+ * database does not have yet.
  */
 export async function stepFresh(id: string, until: number): Promise<"open" | "settled" | "split" | "other" | null> {
   const ask = (db as { deskAside?: <T>(fn: string, args: Record<string, unknown>, ms: number) => Promise<T> }).deskAside;
@@ -148,10 +152,12 @@ export async function stepFresh(id: string, until: number): Promise<"open" | "se
   };
   try {
     const line = [id, ...above];
-    const [accepted, reduced, main, others] = await Promise.all([
+    const [accepted, reduced, main, held, others] = await Promise.all([
       Promise.all([...new Set(line.flatMap(withTwin))].map((problem) => events(problem, "accepted", 1))),
       Promise.all(withTwin(id).map((problem) => events(problem, "reduced", 1))),
       splitOnMain([id], until, true),
+      // (every reduction file a problem above, or its twin listing, can have on main: 110 paths each, one read)
+      onMain(above.flatMap(withTwin).flatMap((x) => reductionFiles(x).map((f) => f[1])), end),
       // line[i] is the step right under above[i]: its reduction is the only one that needs no proof of being incomplete.
       // For each problem above: null (not known), false (a text that cannot be read), or its other reductions as [reduction, steps].
       Promise.all(above.map(async (a, i) => {
@@ -168,8 +174,13 @@ export async function stepFresh(id: string, until: number): Promise<"open" | "se
     ]);
     if (accepted.some((rows) => rows.length)) return "settled";
     if (reduced.some((rows) => rows.length) || main?.size) return "split";
-    if (!main || others.includes(null)) return null;
+    if (!main || !held || others.includes(null)) return null;
     if (others.includes(false)) return "other";
+    // A reduction on main of a problem above that none of its events names, and that is not the step's own: its steps cannot be listed.
+    if (above.some((a, i) => {
+      const own = parseStep(line[i])?.reduction, named = new Set((others[i] as [string, number][]).map(([rid]) => rid));
+      return withTwin(a).some((x) => reductionFiles(x).some(([rid, path]) => held.has(path) && rid !== own && !named.has(rid)));
+    })) return "other";
     const rest = stepLists((others as [string, number][][]).flat());
     if (!rest.length) return "open";
 
@@ -224,24 +235,23 @@ export async function stepFresh(id: string, until: number): Promise<"open" | "se
       // (a step at the last depth is only asked whether it is split: one row is enough)
       const limit = new Map<string, number>();
       for (const [s, depth] of steps) for (const x of withTwin(s)) limit.set(x, Math.max(limit.get(x) ?? 1, depth < STEP_DEPTH_MAX ? REDUCED_MAX : 1));
-      const files = (x: string) => R_NAMES.map((r) => [`${x}.R${r}`, `reductions/${x}.R${r}.lean`]);
-      const [done, cut, split, held] = await Promise.all([
+      const [done, cut, split, found] = await Promise.all([
         Promise.all(asked.map((problem) => events(problem, "accepted", 1))),
         Promise.all(asked.map((problem) => events(problem, "reduced", limit.get(problem)!))),
         steps.size ? splitOnMain([...steps.keys()], Math.min(until, end), true) : new Set<string>(),
-        onMain([...asked.map(proofPath), ...probe.flatMap(withTwin).flatMap((x) => files(x).map((f) => f[1]))], end),
+        onMain([...asked.map(proofPath), ...probe.flatMap(withTwin).flatMap((x) => reductionFiles(x).map((f) => f[1]))], end),
       ]);
-      if (!split || !held) return null;
+      if (!split || !found) return null;
       const settled = new Set(asked.filter((_, i) => done[i].length)), lists = new Map(asked.map((x, i) => [x, cut[i]]));
       // (first the split steps followed in this round: a reduction on main that no event names cannot be listed)
       for (const s of probe) {
         const v = seen.get(s) as Split;
-        if (withTwin(s).some((x) => files(x).some(([rid, path]) => held.has(path) && !v.named.has(rid)))) seen.set(s, false);
+        if (withTwin(s).some((x) => reductionFiles(x).some(([rid, path]) => found.has(path) && !v.named.has(rid)))) seen.set(s, false);
         else v.whole = true;
       }
       for (const [s, depth] of steps) {
         const of = withTwin(s), rows = of.map((x) => lists.get(x)!);
-        if (of.some((x) => settled.has(x) || held.has(proofPath(x)))) seen.set(s, false);
+        if (of.some((x) => settled.has(x) || found.has(proofPath(x)))) seen.set(s, false);
         // (split on main with no event: its steps cannot be listed)
         else if (!rows.some((l) => l.length)) seen.set(s, !split.has(s));
         else if (depth >= STEP_DEPTH_MAX) seen.set(s, false);
