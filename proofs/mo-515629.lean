@@ -5,7 +5,6 @@ import Mathlib.Analysis.SpecialFunctions.Complex.Log
 import Mathlib.NumberTheory.Real.Irrational
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.GCongr
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.LinearCombination
 
@@ -162,12 +161,10 @@ lemma norm_average (t : ℝ) (f : Op) (N : ℕ) :
   by_cases hN : N = 0
   · simp [hN]
   · have hNp : 0 < (N : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hN
-    calc
-      (N : ℝ)⁻¹ * ‖∑ j ∈ range N, (rotate t)^[j] f‖
-          ≤ (N : ℝ)⁻¹ * ∑ j ∈ range N, ‖f‖ :=
-        mul_le_mul_of_nonneg_left ((norm_sum_le _ _).trans (sum_le_sum fun j _ ↦ hiter j))
-          (inv_nonneg.mpr hNp.le)
-      _ = ‖f‖ := by simp [nsmul_eq_mul, hNp.ne']
+    rw [inv_mul_le_iff₀ hNp]
+    simpa [nsmul_eq_mul] using
+      (norm_sum_le (range N) (fun j => (rotate t)^[j] f)).trans
+        (sum_le_sum fun j _ => hiter j)
 
 lemma average_mem (θ t : ℝ) {f : Op} (hf : f ∈ M θ) (N : ℕ) :
     average t f N ∈ M θ := by
@@ -209,7 +206,7 @@ lemma average_apply_e (t : ℝ) (f : Op) (N : ℕ) (i : Index) :
     birkhoffAverage, birkhoffSum, id_eq, h]
 
 /-- Uniformly bounded operators that converge on the Fourier basis converge strongly. -/
-lemma exists_strongLimit (F : ℕ → Op) (C : ℝ) (hC : 0 ≤ C)
+lemma exists_strongLimit (F : ℕ → Op) (C : ℝ)
     (hF : ∀ n, ‖F n‖ ≤ C)
     (he : ∀ i, ∃ y, Tendsto (fun n ↦ F n (e i)) atTop (𝓝 y)) :
     ∃ T : Op, ∀ x, Tendsto (fun n ↦ F n x) atTop (𝓝 (T x)) := by
@@ -234,18 +231,13 @@ lemma exists_strongLimit (F : ℕ → Op) (C : ℝ) (hC : 0 ≤ C)
     exact (F n).le_of_opNorm_le (hF n) _
   have hseq (x : H) : CauchySeq (fun n ↦ F n x) := by
     refine Metric.cauchySeq_iff.2 fun ε hε ↦ ?_
-    have hCp : 0 < C + 1 := by linarith
-    obtain ⟨y, hy, hxy⟩ := Metric.mem_closure_iff.mp (hd x)
-      (ε / (3 * (C + 1))) (by positivity)
+    obtain ⟨y, hs, hy⟩ := mem_closure_iff_nhds.mp (hd x)
+      {y | C * dist x y < ε / 3} (IsOpen.mem_nhds
+        (isOpen_lt (continuous_const.mul (continuous_const.dist continuous_id)) continuous_const)
+        (by simpa using div_pos hε (by norm_num : (0:ℝ) < 3)))
+    change C * dist x y < ε / 3 at hs
     obtain ⟨z, hz⟩ := show ∃ z, Tendsto (fun n ↦ F n y) atTop (𝓝 z) from hy
     obtain ⟨N, hN⟩ := Metric.cauchySeq_iff.mp hz.cauchySeq (ε / 3) (by positivity)
-    have hs : C * dist x y < ε / 3 := by
-      have hh : (C + 1) * dist x y < (C + 1) * (ε / (3 * (C + 1))) :=
-        mul_lt_mul_of_pos_left hxy hCp
-      have hle : C * dist x y ≤ (C + 1) * dist x y := by gcongr; linarith
-      have heq : (C + 1) * (ε / (3 * (C + 1))) = ε / 3 := by
-        field_simp [hCp.ne']
-      exact hle.trans_lt (heq ▸ hh)
     refine ⟨N, fun m hm n hn ↦ ?_⟩
     have hm' := hdist m x y
     have hn' := hdist n x y
@@ -286,7 +278,7 @@ lemma exists_zero_row (θ : ℝ) {f : Op} (hf : f ∈ M θ) :
   let t := Real.sqrt 2
   have hb (i : Index) := (gaugeAt t i).tendsto_birkhoffAverage_orthogonalProjection
     (gaugeAt_norm t i) (f (e i))
-  obtain ⟨g, hg⟩ := exists_strongLimit (average t f) ‖f‖ (norm_nonneg _)
+  obtain ⟨g, hg⟩ := exists_strongLimit (average t f) ‖f‖
     (norm_average t f) (fun i ↦ ⟨_, (hb i).congr fun N ↦ (average_apply_e t f N i).symm⟩)
   refine ⟨g, strong_limit_mem θ (average_mem θ t hf) hg, ?_⟩
   let D := gaugeAt t (0, 0)
@@ -408,34 +400,23 @@ lemma hasSum_rows (x : H) (r : ℕ → H) (hx : ∀ m l : ℤ, l < 0 → x (m, l
     (hr : ∀ (n : ℕ) (m l : ℤ), r n (m, l) = if l = (n : ℤ) then x (m, l) else 0) :
     HasSum r x := by
   classical
-  let rows : ℤ → H := fun l ↦ if 0 ≤ l then r l.toNat else 0
-  have hrows (l m j : ℤ) : rows l (m, j) = if j = l then x (m, j) else 0 := by
-    by_cases hl : 0 ≤ l
-    · simp only [rows, if_pos hl, hr, Int.toNat_of_nonneg hl]
-    · simp only [rows, if_neg hl, lp.coeFn_zero, Pi.zero_apply]
-      by_cases hj : j = l
-      · subst j
-        simp [hx m l (lt_of_not_ge hl)]
-      · simp [hj]
-  have hrow (l : ℤ) : HasSum (fun m : ℤ ↦ lp.single 2 (m, l) (x (m, l))) (rows l) := by
-    have hinj : Injective (fun m : ℤ ↦ (m, l)) := fun _ _ h ↦ congrArg Prod.fst h
-    have hzero (j : Index) (hj : j ∉ Set.range (fun m : ℤ ↦ (m, l))) :
-        (lp.single 2 j (rows l j) : H) = 0 := by
-      rcases j with ⟨m, k⟩
-      have hkl : k ≠ l := fun h ↦ hj ⟨m, by rw [h]⟩
-      rw [hrows, if_neg hkl, lp.single_zero]
-    have hs := (hinj.hasSum_iff hzero).2 (lp.hasSum_single (p := 2) (by norm_num) (rows l))
-    simpa only [Function.comp_def, hrows, if_pos rfl, if_true] using hs
-  have hall : HasSum rows x := by
-    have hx' := lp.hasSum_single (p := 2) (by norm_num) x
-    have hs := (Equiv.prodComm ℤ ℤ).hasSum_iff.2 hx'
-    exact hs.prod_fiberwise hrow
-  have hz (l : ℤ) (hl : l ∉ Set.range (fun n : ℕ ↦ (n : ℤ))) : rows l = 0 := by
-    have hneg : ¬ 0 ≤ l := fun h ↦ hl ⟨l.toNat, Int.toNat_of_nonneg h⟩
-    simp [rows, hneg]
-  have hcast : Injective (fun n : ℕ ↦ (n : ℤ)) := fun _ _ hab ↦ Int.ofNat.inj hab
-  simpa only [Function.comp_def, rows, Int.natCast_nonneg, if_true, Int.toNat_natCast] using
-    (hcast.hasSum_iff hz).2 hall
+  let j : ℕ × ℤ → Index := fun p => (p.2, p.1)
+  have inj : Injective j := by
+    rintro ⟨n,m⟩ ⟨k,l⟩ h
+    simpa [j, and_comm] using h
+  have hz (i : Index) (hi : i ∉ Set.range j) : (lp.single 2 i (x i) : H) = 0 := by
+    obtain ⟨m,l⟩ := i
+    have hl : l < 0 := lt_of_not_ge fun h => hi ⟨(l.toNat,m), by simp [j,h]⟩
+    rw [hx m l hl, lp.single_zero]
+  refine ((inj.hasSum_iff hz).2 (lp.hasSum_single (p := 2) (by norm_num) x)).prod_fiberwise ?_
+  intro n
+  have hinj : Injective (fun m : ℤ ↦ (m, (n : ℤ))) := fun _ _ h ↦ congrArg Prod.fst h
+  have hzero (i : Index) (hi : i ∉ Set.range (fun m : ℤ ↦ (m, (n : ℤ)))) :
+      (lp.single 2 i (r n i) : H) = 0 := by
+    obtain ⟨m,l⟩ := i
+    rw [hr, if_neg (show l ≠ (n : ℤ) from fun h ↦ hi ⟨m, by rw [h]⟩), lp.single_zero]
+  simpa only [comp_def, j, hr, if_true] using
+    (hinj.hasSum_iff hzero).2 (lp.hasSum_single (p := 2) (by norm_num) (r n))
 
 end
 
@@ -470,3 +451,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_515629.main := by
       change coeff (c n * V θ ^ n) m l = _
       rw [coeff_mul_v_pow θ (hc n), hcCoeff, sub_add_cancel]
       simp only [sub_eq_zero, coeff]
+
