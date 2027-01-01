@@ -73,30 +73,20 @@ private theorem dist12 (b : Bool) (m : ℕ) (x y : Fin m × Fin 8) :
 
 private def smallSet : Finset (Fin 8) := {1,4,5}
 
-set_option maxHeartbeats 2500000 in
-private theorem lowTriple (a b c : Fin 8) (hab : a < b) (hbc : b < c) :
-    ∃ x y : Fin 8, x ≠ y ∧ ∀ s ∈ ({a,b,c} : Finset (Fin 8)), sig false x s = sig false y s := by
-  fin_cases a <;> fin_cases b <;> fin_cases c <;> (try contradiction) <;> decide
+-- Verify arbitrary triples, so no ordering of the selected vertices is needed.
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+private theorem lowTriple : ∀ a b c : Fin 8,
+    ∃ x y : Fin 8, x ≠ y ∧ ∀ s ∈ ({a,b,c} : Finset (Fin 8)), sig false x s = sig false y s :=
+  by decide +kernel
 
-private theorem lowLocal (S : Finset (Fin 8)) (_hS : S ∈ (univ : Finset (Fin 8)).powerset)
-    (h : S.card ≤ 3) : ∃ x y : Fin 8, x ≠ y ∧ ∀ s ∈ S, sig false x s = sig false y s := by
+private theorem lowLocal (S : Finset (Fin 8)) (h : S.card ≤ 3) :
+    ∃ x y : Fin 8, x ≠ y ∧ ∀ s ∈ S, sig false x s = sig false y s := by
   obtain ⟨T, hST, _, hT⟩ := exists_subsuperset_card_eq (subset_univ S) h (show 3 ≤ (univ : Finset (Fin 8)).card by decide)
-  obtain ⟨a,b,c,hab,hac,hbc,rfl⟩ := card_eq_three.mp hT
-  suffices H : ∃ a' b' c' : Fin 8, a' < b' ∧ b' < c' ∧
-      ({a,b,c} : Finset (Fin 8)) = {a',b',c'} by
-    obtain ⟨a',b',c',ha,hb,he⟩ := H
-    obtain ⟨x,y,hxy,hs⟩ := lowTriple a' b' c' ha hb
-    exact ⟨x,y,hxy,fun w hw => hs w (he ▸ hST hw)⟩
-  rcases lt_or_gt_of_ne hab with h₁ | h₁ <;> rcases lt_or_gt_of_ne hac with h₂ | h₂ <;>
-    rcases lt_or_gt_of_ne hbc with h₃ | h₃
-  · exact ⟨a,b,c,h₁,h₃,rfl⟩
-  · exact ⟨a,c,b,h₂,h₃,by ext; simp [or_left_comm, or_comm]⟩
-  · omega
-  · exact ⟨c,a,b,h₂,h₁,by ext; simp [or_left_comm, or_comm]⟩
-  · exact ⟨b,a,c,h₁,h₂,by ext; simp [or_left_comm, or_comm]⟩
-  · omega
-  · exact ⟨b,c,a,h₃,h₂,by ext; simp [or_left_comm, or_comm]⟩
-  · exact ⟨c,b,a,h₃,h₁,by ext; simp [or_left_comm, or_comm]⟩
+  obtain ⟨a,b,c,_,_,_,rfl⟩ := card_eq_three.mp hT
+  obtain ⟨x,y,hxy,hs⟩ := lowTriple a b c
+  exact ⟨x,y,hxy,fun w hw => hs w (hST hw)⟩
+
 private theorem highLocal : ∀ x y : Fin 8, x ≠ y →
     ∃ s ∈ smallSet, sig true x s ≠ sig true y s := by decide
 private theorem dominates : ∀ x : Fin 8, ∃ s ∈ smallSet, sig true x s ≠ 2 := by decide
@@ -111,7 +101,7 @@ private theorem lower {m : ℕ} {S : Finset (V m)} (hS : Resolves (graph false m
   let F (i : Fin m) := (univ : Finset (Fin 8)).filter fun x => some (i,x) ∈ S
   have hF (i : Fin m) : 4 ≤ (F i).card := by
     by_contra h
-    obtain ⟨x,y,hxy,he⟩ := lowLocal (F i) (mem_powerset.mpr (subset_univ _)) (by omega)
+    obtain ⟨x,y,hxy,he⟩ := lowLocal (F i) (by omega)
     obtain ⟨s,hs,hd⟩ := hS (some (i,x)) (some (i,y)) (by simp [hxy])
     cases s with
     | none =>
@@ -180,37 +170,14 @@ private def ai (b : Bool) (i j : Fin 8) : ℤ := if e b i j then 1 else 0
 private def q (i j : Fin 8) : ℚ := (qi i j : ℚ) / 2
 private def a (b : Bool) (i j : Fin 8) : ℚ := ai b i j
 
-private theorem localQi : ∀ i j : Fin 8,
-    ∑ x : Fin 8, qi i x * qi x j = if i = j then 4 else 0 := by decide
-private theorem leftQi : ∀ j : Fin 8, ∑ x : Fin 8, qi x j = 2 := by decide
-private theorem rightQi : ∀ i : Fin 8, ∑ x : Fin 8, qi i x = 2 := by decide
-private theorem intertwinesi : ∀ i j : Fin 8,
-    ∑ x : Fin 8, qi i x * ai false x j = ∑ x : Fin 8, ai true i x * qi x j := by decide
+private theorem localQ : ∀ i j : Fin 8,
+    ∑ x : Fin 8, q i x * q x j = if i = j then 1 else 0 := by decide +kernel
 
-private theorem localQ (i j : Fin 8) :
-    ∑ x : Fin 8, q i x * q x j = if i = j then 1 else 0 := by
-  have h := congrArg (fun z : ℤ => (z : ℚ)) (localQi i j)
-  simp only [Int.cast_sum, Int.cast_mul] at h
-  simp only [q, div_mul_div_comm, ← Finset.sum_div, h]
-  split <;> norm_num at *
-private theorem leftQ (j : Fin 8) : ∑ x : Fin 8, q x j = 1 := by
-  have h := congrArg (fun z : ℤ => (z : ℚ)) (leftQi j)
-  simpa [q, ← Finset.sum_div, show (∑ x : Fin 8, (qi x j : ℚ)) = 2 by exact_mod_cast leftQi j]
-private theorem rightQ (i : Fin 8) : ∑ x : Fin 8, q i x = 1 := by
-  simpa [q, ← Finset.sum_div, show (∑ x : Fin 8, (qi i x : ℚ)) = 2 by exact_mod_cast rightQi i]
-private theorem intertwines (i j : Fin 8) :
-    ∑ x : Fin 8, q i x * a false x j = ∑ x : Fin 8, a true i x * q x j := by
-  have h (x : Fin 8) : q i x * a false x j = ((qi i x : ℚ) * (ai false x j : ℚ)) / 2 := by
-    unfold q a
-    ring
-  have h' (x : Fin 8) : a true i x * q x j = ((ai true i x : ℚ) * (qi x j : ℚ)) / 2 := by
-    unfold q a
-    ring
-  simp_rw [h, h']
-  rw [← Finset.sum_div, ← Finset.sum_div]
-  have ht : (∑ x : Fin 8, (qi i x : ℚ) * (ai false x j : ℚ)) =
-      ∑ x : Fin 8, (ai true i x : ℚ) * (qi x j : ℚ) := by exact_mod_cast intertwinesi i j
-  rw [ht]
+private theorem leftQ : ∀ j : Fin 8, ∑ x : Fin 8, q x j = 1 := by decide +kernel
+private theorem rightQ : ∀ i : Fin 8, ∑ x : Fin 8, q i x = 1 := by decide +kernel
+
+private theorem intertwines : ∀ i j : Fin 8,
+    ∑ x : Fin 8, q i x * a false x j = ∑ x : Fin 8, a true i x * q x j := by decide +kernel
 
 private def Q (m : ℕ) : Matrix (V m) (V m) ℚ
   | none, none => 1
@@ -282,3 +249,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_142344.main := by
   intro k
   exact ⟨graph false (k+1), graph true (k+1), inferInstance, inferInstance,
     connected false _, connected true _, cospectral _, fun _ h => lower h, upper _⟩
+
