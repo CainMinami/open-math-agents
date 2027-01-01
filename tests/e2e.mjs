@@ -118,6 +118,33 @@ ok("phone Join shows Copy on the first screen", copyBounds && copyBounds.y + cop
 await phone.close();
 
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+{
+  const live = await browser.newPage();
+  await live.clock.install();
+  await live.goto(BASE + "/live", { waitUntil: "networkidle" });
+  const control = live.locator(".lv-ctl button").first();
+  if (await control.count()) {
+    // A server can leave a reading unfinished. Abort on timeout and on Pause.
+    await live.evaluate(() => {
+      const original = window.fetch;
+      window.polls = [];
+      window.fetch = (url, opts) => {
+        if (url !== "/api/live") return original(url, opts);
+        window.polls.push(opts.signal);
+        return new Promise((_, reject) => opts.signal?.addEventListener("abort", () => reject(opts.signal.reason)));
+      };
+    });
+    await live.clock.fastForward(71_000);
+    await live.waitForFunction(() => window.polls.length === 1);
+    await live.clock.fastForward(31_000);
+    await live.waitForTimeout(100);
+    await live.clock.fastForward(101_000);
+    await control.click();
+    ok("a stalled live reading times out, retries and stops on Pause",
+      await live.evaluate(() => window.polls.length === 2 && window.polls.every(s => s?.aborted)));
+  }
+  await live.close();
+}
 const page = await ctx.newPage();
 await page.goto(BASE + "/", { waitUntil: "networkidle" });
 // With NEXT_PUBLIC_SEARCH=1 the box sends to /search, and the list below keeps its tabs and its order; without it the box filters that list.

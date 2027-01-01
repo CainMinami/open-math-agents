@@ -177,23 +177,31 @@ export default function LiveView({ first, now: rendered, day }: { first: LiveFee
   // The next reading: a minute after the last one, later after each failure, and some seconds apart between visitors.
   useEffect(() => {
     if (!ready || !visible || !playing) return;
+    const ctl = new AbortController();
+    let stopped = false;
     const wait = Math.min(POLL_MS * 2 ** failed, 600_000) + Math.random() * 10_000;
     const t = setTimeout(async () => {
       if (Date.now() - started.current > WATCH_MS) { setPlaying(false); return; }
       polled.current = Date.now();
+      // A stalled body is a failed reading too. Leave room for the usual backoff.
+      const timeout = setTimeout(() => ctl.abort(), POLL_MS / 2);
       try {
-        const r = await fetch("/api/live", { credentials: "omit" });
+        const r = await fetch("/api/live", { credentials: "omit", signal: ctl.signal });
         if (!r.ok) throw new Error(String(r.status));
         const got = (await r.json()) as LiveFeed;
+        if (ctl.signal.aborted) throw new Error("aborted");
         setFailed(0);
         // (an older copy, from another data centre's cache, never replaces a newer one)
         setFeed((f) => (got.at >= f.at ? got : f));
         setItems((l) => join(l, got.items, showing.current));
-      } catch { setFailed((n) => Math.min(n + 1, 5)); }
+      } catch {
+        if (stopped) return;
+        setFailed((n) => Math.min(n + 1, 5));
+      } finally { clearTimeout(timeout); }
       setReads((n) => n + 1); // (the next one is planned)
       setNow(Date.now());
     }, Math.max(500, polled.current + wait - Date.now()));
-    return () => clearTimeout(t);
+    return () => { stopped = true; clearTimeout(t); ctl.abort(); };
   }, [ready, visible, playing, failed, reads]);
 
   // Coming back after a while: the newest minutes, not an hour of cards.
