@@ -27,8 +27,7 @@ lemma altq {n : ℕ} {K : Type} [CommRing K] (A : Matrix (Fin n) (Fin n) K)
   · intro p _; simp only [Prod.fst_swap, Prod.snd_swap]; rw [h1 p.2 p.1]; ring
   · intro p _ hp heq
     apply hp
-    have : p.1 = p.2 := by
-      have := congrArg Prod.fst heq; simpa using this.symm
+    have : p.1 = p.2 := congrArg Prod.fst heq.symm
     rw [this, h2]; ring
   · intro p _; simp
   · intro p _; simp
@@ -46,22 +45,6 @@ lemma cr {K : Type} [Field K] (s : K) (h2 : (2:K) ≠ 0) (hs : s + 1 ≠ 0) :
   field_simp
   ring
 
-lemma p6conv (r : ℕ) (K : Type 0) [CommRing K]
-      (lam : Fin r → K) (A B C D : Matrix (Fin r) (Fin r) K)
-      (h1 : ∀ i j : Fin r, i ≠ j → A i j = 0 ∧ B i j = 0 ∧ C i j = 0 ∧ D i j = 0)
-      (h2 : ∀ i : Fin r, D i i = -A i i) :
-      (-B + Bᵀ = 0 ∧ A + Dᵀ = 0 ∧ -D + -Aᵀ = 0 ∧ C + -Cᵀ = 0) ∧
-      (-(B * diagonal lam) + diagonal lam * Bᵀ = 0 ∧ A * diagonal lam + diagonal lam * Dᵀ = 0 ∧
-       -(D * diagonal lam) + -(diagonal lam * Aᵀ) = 0 ∧ C * diagonal lam + -(diagonal lam * Cᵀ) = 0) := by
-    refine ⟨⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩⟩ <;> ext i j <;>
-      simp only [Matrix.add_apply, Matrix.neg_apply, Matrix.transpose_apply, Matrix.zero_apply,
-        Matrix.mul_diagonal, Matrix.diagonal_mul] <;>
-      by_cases hij : i = j
-    all_goals first
-      | (subst hij; (try simp only [h2]); ring)
-      | (obtain ⟨a1, b1, c1, d1⟩ := h1 i j hij
-         obtain ⟨a2, b2, c2, d2⟩ := h1 j i (Ne.symm hij)
-         simp [a1, b1, c1, d1, a2, b2, c2, d2])
 
 end OMAH
 
@@ -152,17 +135,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_483854.main := by
   · intro n K _ A Ainv B g ginv h1 h2 h3 h4
     have t1 : gᵀ * ginvᵀ = 1 := by rw [← transpose_mul, h4, transpose_one]
     have t2 : ginvᵀ * gᵀ = 1 := by rw [← transpose_mul, h3, transpose_one]
-    simp only [congAct]
+    simp only [congAct, mAssoc]
     refine ⟨?_, ?_, ?_⟩
-    · calc g * A * gᵀ * (ginvᵀ * Ainv * ginv) = g * (A * (gᵀ * ginvᵀ) * Ainv) * ginv := by
-            simp only [mAssoc]
-        _ = 1 := by rw [t1, mOne, h1, mOne, h3]
-    · calc ginvᵀ * Ainv * ginv * (g * A * gᵀ) = ginvᵀ * (Ainv * (ginv * g) * A) * gᵀ := by
-            simp only [mAssoc]
-        _ = 1 := by rw [h4, mOne, h2, mOne, t2]
-    · calc ginvᵀ * Ainv * ginv * (g * B * gᵀ) = ginvᵀ * (Ainv * (ginv * g) * B) * gᵀ := by
-            simp only [mAssoc]
-        _ = _ := by rw [h4, mOne]
+    · rw [← mAssoc gᵀ, t1, oMul, ← mAssoc A, h1, oMul, h3]
+    · rw [← mAssoc ginv, h4, oMul, ← mAssoc Ainv, h2, oMul, t2]
+    · rw [← mAssoc ginv, h4, oMul]
   · intro r K _ lam
     simp [sympJ, pencilB, fromBlocks_neg,
       fromBlocks_multiply, fromBlocks_one]
@@ -201,14 +178,16 @@ theorem OMA.solution : type_of% @OMA.S_mo_483854.main := by
         exact (mul_eq_zero.mp h').resolve_right (sub_ne_zero.mpr (hlam j i hij.symm))
       refine ⟨λ i j hij ↦ ?_, λ i ↦ hD i i⟩
       have hl : lam j - lam i ≠ 0 := sub_ne_zero.mpr (hlam j i hij.symm)
-      have hB : B i j = 0 := by
-        have := f1 i j
-        have h' : B i j * (lam j - lam i) = 0 := by linear_combination -this + lam i * e1 i j
-        exact (mul_eq_zero.mp h').resolve_right hl
-      have hC : C i j = 0 := by
-        have := f4 i j
-        have h' : C i j * (lam j - lam i) = 0 := by linear_combination this - lam i * e4 i j
-        exact (mul_eq_zero.mp h').resolve_right hl
-      exact ⟨hA i j hij, hB, hC, by rw [hD, hA j i hij.symm, neg_zero]⟩
+      refine ⟨hA i j hij, ?_, ?_, by rw [hD, hA j i hij.symm, neg_zero]⟩
+      · exact (mul_eq_zero.mp (show B i j * (lam j - lam i) = 0 by linear_combination -(f1 i j) + lam i * e1 i j)).resolve_right hl
+      · exact (mul_eq_zero.mp (show C i j * (lam j - lam i) = 0 by linear_combination f4 i j - lam i * e4 i j)).resolve_right hl
     · rintro ⟨h1, h2⟩
-      exact p6conv r K lam A B C D h1 h2
+      refine ⟨⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩⟩ <;> ext i j <;>
+        simp only [Matrix.add_apply, Matrix.neg_apply, Matrix.transpose_apply, Matrix.zero_apply,
+          Matrix.mul_diagonal, Matrix.diagonal_mul] <;>
+        by_cases hij : i = j
+      all_goals first
+        | (subst hij; (try simp only [h2]); ring)
+        | (obtain ⟨a1, b1, c1, d1⟩ := h1 i j hij
+           obtain ⟨a2, b2, c2, d2⟩ := h1 j i (Ne.symm hij)
+           simp [a1, b1, c1, d1, a2, b2, c2, d2])

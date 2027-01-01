@@ -38,8 +38,8 @@ private lemma compactTest {X : Type*} [MetricSpace X] (K : Set X) (hK : IsCompac
         (λ _ hf ↦ hf.1.1.1.1)
     have hmono : ∀ i j : ℕ × Finset Time, i.1 ≤ j.1 → i.2 ⊆ j.2 → A j ⊆ A i := by
       intro i j h1 h2 f hf
-      obtain ⟨⟨⟨⟨hpi, h0⟩, h1'⟩, hS'⟩, hL⟩ := hf
-      refine ⟨⟨⟨⟨hpi, h0⟩, h1'⟩, ?_⟩, ?_⟩
+      obtain ⟨⟨h, hS'⟩, hL⟩ := hf
+      refine ⟨⟨h, ?_⟩, ?_⟩
       · exact mT.2 λ t ht ↦ hSa h1 (mT.1 hS' t (h2 ht))
       · exact mT.2 λ s hs ↦ mT.2 λ t ht ↦
           mT.1 (mT.1 hL s (h2 hs)) t (h2 ht)
@@ -58,13 +58,10 @@ private lemma compactTest {X : Type*} [MetricSpace X] (K : Set X) (hK : IsCompac
           f t = p ⟨t, coM.2 h⟩ := λ t h ↦ dif_pos h
       refine ⟨f, ⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩
       · intro t _
-        by_cases h : t ∈ insert start (insert finish i.2)
-        · rw [hf t h]
-          exact hSK _ (hpS _)
-        · show (if h : t ∈ insert start
-              (insert finish i.2) then p ⟨t, coM.2 h⟩ else x) ∈ K
-          rw [dif_neg h]
-          exact hx
+        unfold f
+        split
+        · exact hSK _ (hpS _)
+        · exact hx
       · show f start = x
         rw [hf _ (Finset.mem_insert_self _ _)]
         exact hp0
@@ -103,12 +100,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_25848.main := by
   have hanti : Antitone stage := by
     intro m n hmn
     refine Set.sdiff_subset_sdiff_right (Set.iUnion_subset λ k ↦ ?_)
-    exact Set.subset_iUnion (λ k : Fin n => ⋃ a : Fin (3 ^ (k : ℕ)), ⋃ b : Fin (3 ^ (k : ℕ)),
-      {p : Plane |
-        p 0 ∈ Set.Ioo (((3 * (a : ℕ) + 1 : ℕ) : ℝ) / (3 : ℝ) ^ ((k : ℕ) + 1))
-                    (((3 * (a : ℕ) + 2 : ℕ) : ℝ) / (3 : ℝ) ^ ((k : ℕ) + 1)) ∧
-        p 1 ∈ Set.Ioo (((3 * (b : ℕ) + 1 : ℕ) : ℝ) / (3 : ℝ) ^ ((k : ℕ) + 1))
-                    (((3 * (b : ℕ) + 2 : ℕ) : ℝ) / (3 : ℝ) ^ ((k : ℕ) + 1))})
-      (Fin.castLE hmn k)
-  have hsub : ∀ n, stage n ⊆ square := λ _ ↦ Set.sdiff_subset
-  exact compactTest _ hsq _ hcl hanti hsub
+    exact λ _ hp ↦ Set.mem_iUnion.mpr ⟨Fin.castLE hmn k,hp⟩
+  exact compactTest _ hsq _ hcl hanti (λ _ ↦ Set.sdiff_subset)

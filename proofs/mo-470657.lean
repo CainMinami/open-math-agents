@@ -5,9 +5,9 @@ open ContinuousLinearMap renaming fst → fsL, snd → snL, compL → compLx, id
 
 noncomputable def YD (s : Section ℝ) : Form ℝ :=
   ⟨λ x ↦ fderiv ℝ s.val x + s.val x • idL ℝ ℝ,
-    (s.2.fderiv_right (m:=↑(⊤:ℕ∞)) (le_of_eq rfl)).add (s.2.smul contDiff_const)⟩
+    (s.2.fderiv_right (m:=↑(⊤:ℕ∞)) (le_rfl)).add (s.2.smul contDiff_const)⟩
 
-lemma Ydiff {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] (s : Section X) :
+lemma Ydiff (s : Section ℝ) :
     Differentiable ℝ s.val := s.2.differentiable (by simp)
 
 theorem OMA.solution : type_of% @OMA.S_mo_470657.main := by
@@ -26,10 +26,10 @@ theorem OMA.solution : type_of% @OMA.S_mo_470657.main := by
   · intro X _ _ D hD
     let one : Section X := ⟨λ _ ↦ 1, contDiff_const⟩
     let A := (D one).val
-    have hA : ContDiff ℝ (↑(⊤ : ℕ∞)) A := (D one).2
+    have hA : ContDiff ℝ _ A := (D one).2
     let ω : LineFrameForm X := λ p ↦
       (A p.1).comp (fsL ℝ X ℝ) + (p.2)⁻¹ • snL ℝ X ℝ
-    have hω : ∀ x g v, ω (x, g) v = A x v.1 + g⁻¹ * v.2 := λ x g v ↦ by simp [ω]
+    have hω : ∀ x g v, ω (x, g) v = A x v.1 + g⁻¹ * v.2 := λ _ _ _ ↦ rfl
     refine ⟨ω, ⟨?_, λ x g h v ↦ ?_, λ x g ξ ↦ ?_⟩, λ s x v ↦ ?_⟩
     · intro p hp
       apply ContDiffAt.contDiffWithinAt
@@ -42,7 +42,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_470657.main := by
       field_simp
     · rw [hω]; simp
     · have := hD.2 s one x v
-      have he : (⟨s.val * one.val, s.property.mul one.property⟩ : Section X) = s :=
+      have he : (⟨s.val * one.val, s.2.mul one.2⟩ : Section X) = s :=
         Subtype.ext (funext λ y ↦ mul_one _)
       rw [he] at this
       rw [this, hω]
