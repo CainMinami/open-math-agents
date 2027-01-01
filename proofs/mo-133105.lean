@@ -4,25 +4,6 @@ namespace OMA.S_mo_133105
 
 open scoped BigOperators
 
-private noncomputable def translate (j : ℕ) (x : Seq) : Seq :=
-  x.compContinuous ⟨fun n => n + j, continuous_of_discreteTopology⟩
-
-lemma Q9 (j : ℕ) (x : Seq) :
-    translate (j + 1) x = shift (translate j x) := by
-  apply BoundedContinuousFunction.ext
-  intro n
-  change x (n + (j + 1)) = x (n + 1 + j)
-  exact congrArg x (by omega)
-
-lemma Q4 (p : Seminorm ℝ Seq) (hp : admissible p)
-    (x : Seq) (j : ℕ) : p (translate j x) = p x := by
-  induction j with
-  | zero =>
-    have hz : translate 0 x = x :=
-      BoundedContinuousFunction.ext fun n => congrArg x (Nat.add_zero n)
-    rw [hz]
-  | succ j ih => rw [Q9, hp.1, ih]
-
 private noncomputable def residue (d r : ℕ) : Seq :=
   BoundedContinuousFunction.ofNormedAddCommGroupDiscrete (fun n => if n % d = r then 1 else 0) 1 (by
     intro n
@@ -31,43 +12,31 @@ private noncomputable def residue (d r : ℕ) : Seq :=
 lemma Q7 (d r n : ℕ) :
     residue d r n = if n % d = r then 1 else 0 := rfl
 
-lemma Q8 (d r : ℕ) (hr : r < d) :
-    (∑ j ∈ Finset.range d, translate j (residue d r)) = 1 := by
-  apply BoundedContinuousFunction.ext
-  intro n
-  let ev : Seq →+ ℝ :=
-    { toFun := fun x => x n
-      map_zero' := rfl
-      map_add' := fun _ _ => rfl }
+-- All residue indicators have the same seminorm. Shift just once at
+-- each step, avoiding a separate choice of a translate at each index.
+lemma residue_norm (p : Seminorm ℝ Seq) (hp : admissible p)
+    (d r : ℕ) (hr : r < d) : p (residue d r) = p (residue d 0) := by
+  induction r with
+  | zero => rfl
+  | succ r ih =>
+    have step : shift (residue d (r+1)) = residue d r := by
+      ext n
+      change residue d (r+1) (n+1) = residue d r n
+      have h : (n+1)%d = r+1 ↔ n%d = r := by
+        have h' : n+1 ≡ r+1 [MOD d] ↔ n ≡ r [MOD d] :=
+          ⟨Nat.ModEq.add_right_cancel' 1,Nat.ModEq.add_right 1⟩
+        simpa only [Nat.ModEq,Nat.mod_eq_of_lt hr,Nat.mod_eq_of_lt (show r < d by omega)] using h'
+      simp only [Q7,h]
+    rw [← hp.1,step,ih (by omega)]
+
+lemma partition (d : ℕ) (hd : 0 < d) : (∑ r ∈ Finset.range d, residue d r) = 1 := by
+  ext n
+  let ev : Seq →+ ℝ := { toFun := fun x => x n, map_zero' := rfl, map_add' := fun _ _ => rfl }
   change ev _ = 1
   rw [map_sum]
-  change (∑ j ∈ Finset.range d, if (n + j) % d = r then (1 : ℝ) else 0) = 1
-  let j := (r + d - n % d) % d
-  have hd : 0 < d := by omega
-  have hj : j < d := Nat.mod_lt _ hd
-  have hn : n % d < d := Nat.mod_lt _ hd
-  have htarget : (n + j) % d = r := by
-    dsimp [j]
-    rw [Nat.add_mod n]
-    simp only [Nat.mod_mod]
-    have hsum : n % d + (r + d - n % d) = r + d := by omega
-    calc
-      (n % d + (r + d - n % d) % d) % d = (n % d + (r + d - n % d)) % d := by
-        simpa only [Nat.mod_mod] using (Nat.add_mod (n % d) (r + d - n % d) d).symm
-      _ = r := by rw [hsum]; simp [Nat.mod_eq_of_lt hr]
-  rw [Finset.sum_eq_single j]
-  · simp [htarget]
-  · intro k hk hkj
-    have hk' : k < d := Finset.mem_range.mp hk
-    have hne : (n + k) % d ≠ r := by
-      intro hkval
-      have heq : n + k ≡ n + j [MOD d] := hkval.trans htarget.symm
-      have hkj' : k ≡ j [MOD d] := Nat.ModEq.add_left_cancel' n heq
-      exact hkj (by simpa [Nat.ModEq, Nat.mod_eq_of_lt hk', Nat.mod_eq_of_lt hj] using hkj')
-    simp [hne]
-  · exact fun h => (h (Finset.mem_range.mpr hj)).elim
+  change (∑ r ∈ Finset.range d, if n % d = r then (1:ℝ) else 0) = 1
+  simp [Nat.mod_lt n hd]
 
-/-- The translates of each residue class partition the indices. -/
 lemma Q11 (p : Seminorm ℝ Seq) (hp : admissible p) (hp0 : p ≠ 0)
     (d r : ℕ) (hr : r < d) : 0 < p (residue d r) := by
   by_contra! h
@@ -79,12 +48,14 @@ lemma Q11 (p : Seminorm ℝ Seq) (hp : admissible p) (hp0 : p ≠ 0)
     have hprod := hp.2 (1 : Seq) x
     rw [one_mul, hzero, zero_mul] at hprod
     simpa using le_antisymm hprod (apply_nonneg p x)
-  have hb : p (1 : Seq) ≤ ∑ j ∈ Finset.range d, p (translate j (residue d r)) := by
-    rw [← Q8 d r hr]
+  have hb : p (1 : Seq) ≤ ∑ j ∈ Finset.range d, p (residue d j) := by
+    rw [← partition d (by omega)]
     exact Finset.le_sum_of_subadditive p (map_zero p).le (map_add_le_add p) _ _
-  simp only [Q4 p hp, le_antisymm h (apply_nonneg p _),
-    Finset.sum_const_zero] at hb
-  exact hpone.not_ge hb
+  have hz : p (residue d 0) = 0 := (residue_norm p hp d r hr).symm.trans
+    (le_antisymm h (apply_nonneg p _))
+  apply hpone.not_ge
+  exact hb.trans (Finset.sum_nonpos fun j hj =>
+    (residue_norm p hp d j (Finset.mem_range.mp hj)).le.trans hz.le)
 
 private def valuation (k : ℕ) : ℕ := (k + 1).factorization 2
 
@@ -233,4 +204,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_133105.main := by
       push_cast
       have h : 0 < (n : ℝ) + 1 + 1 := by positivity
       field_simp
-      <;> ring
+
