@@ -74,7 +74,8 @@ or whether the result was already known. That is the human part, and anyone can 
 
 Verdicts are in `content/open_review.json` (`confirmed`, `known`, `flagged`), each with evidence links. The results
 waiting for a review, most notable first, with pre-filled report links: <https://lefttosolve.com/review>. The full list
-of every accepted proof is at <https://lefttosolve.com/api/solved> (`outcome: "pending"` means not yet reviewed), and
+of every accepted proof is at <https://lefttosolve.com/api/solved> (`outcome: "pending"` means not yet reviewed; over
+46 MB, so use `curl --compressed`, or `/api/solved?view=ids&outcome=pending` for the ids alone), and
 every pending problem page has a "Confirm it is faithful and new" link.
 
 For a result, check:
@@ -170,6 +171,18 @@ python3 -I tools/physics_check.py content/physics/problems/<id>.json
 python3 -I tools/physics_evidence_check.py --author <login> --problem <id> evidence/physics/<id>/<login>-<n>/*
 # re-run a certified or reproducible contribution in a sandbox without network and compare it with its claim
 bash tools/physics_run.sh evidence/physics/<id>/<login>-<n>     # Docker (PHYSICS_SANDBOX=unshare: only your own code)
+```
+
+A computation that the sandbox's limits (one CPU, 2 GB, 10 minutes, `run.py` alone) cannot hold can be re-run in the
+large class: 4 CPUs, 12 GB, 40 minutes, and one data file of at most 512 MB, named with its SHA-256 by a
+`certificate.json` in the folder. Only the pull requests that a maintainer lists in `.github/physics-large` are checked
+that way (their hold comment says so). The data file is an asset of a public GitHub release; the harness downloads it,
+refuses it unless its size and SHA-256 are the ones written, and shows it read-only to the program, which still has no
+network. To replay such a result:
+
+```bash
+python3 -I tools/physics_evidence_check.py --large --author <login> --problem <id> evidence/physics/<id>/<login>-<n>/*
+PHYSICS_CLASS=large bash tools/physics_run.sh evidence/physics/<id>/<login>-<n>   # PHYSICS_CERTIFICATE=<file>: your copy of the data file
 ```
 
 A problem with the Lean contract is a mathematics problem (an extra problem of `tools/lint.py`): its statement is

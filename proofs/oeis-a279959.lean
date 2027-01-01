@@ -4,11 +4,12 @@ import OMAStatements.S_oeis_a279959
 
 namespace OMA.S_oeis_a279959
 
-def W : ℕ := 5
+def W : ℕ := 2
 
 def decode (s : Bool × List ℕ) (p : ℤ × ℤ) : Bool :=
   if -(W : ℤ) ≤ p.1 ∧ p.1 ≤ W ∧ -(W : ℤ) ≤ p.2 ∧ p.2 ≤ W then
-    (s.2.getD (p.2 + W).toNat 0).testBit (p.1 + W).toNat
+    if s.2.isEmpty then decide (p = (0, 0)) else
+      (s.2.getD (p.2 + W).toNat 0).testBit (p.1 + W).toNat
   else s.1
 
 lemma dout (s : Bool × List ℕ) (x y : ℤ) (h : x < -W ∨ W < x ∨ y < -W ∨ W < y) :
@@ -26,40 +27,33 @@ lemma stp {s s' : Bool × List ℕ} (h : ok s s' = true) (x y : ℤ) :
   · have := h.2 (x + W + 1).toNat (by omega) (y + W + 1).toNat (by omega)
     rwa [show ((x + W + 1).toNat : ℤ) - W - 1 = x by omega,
       show ((y + W + 1).toNat : ℤ) - W - 1 = y by omega, eq_comm] at this
-  · simp only [nbrs, List.countP_cons, List.countP_nil, dout s x y (by omega), dout s' x y (by omega),
-      dout s (x + 1) y (by omega), dout s (x - 1) y (by omega), dout s x (y + 1) (by omega),
-      dout s x (y - 1) (by omega), h.1]
+  · simp (disch := omega) only [nbrs, List.countP_cons, List.countP_nil, dout, h.1]
     cases s.1 <;> rfl
 
 def stages : List (Bool × List ℕ) :=
-  [(false, [0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0]),
-    (true, [2047, 2047, 2047, 2047, 2047, 2015, 2047, 2047, 2047, 2047, 2047]),
-    (false, [0, 0, 0, 0, 32, 80, 32, 0, 0, 0, 0]),
-    (true, [2047, 2047, 2047, 2047, 2015, 1935, 2015, 2047, 2047, 2047, 2047]),
-    (false, [0, 0, 0, 32, 32, 248, 32, 32, 0, 0, 0])]
+  [(false, []),
+   (true, [31, 31, 27, 31, 31]),
+   (false, [0, 4, 10, 4, 0]),
+   (true, [31, 27, 17, 27, 31]),
+   (false, [4, 4, 31, 4, 4])]
 
 def ix (t : ℕ) : ℕ := if t < 3 then t else 3 + (t - 3) % 2
 
-lemma hok : ((List.range (2 * W + 1)).all fun i => (List.range (2 * W + 1)).all fun j =>
-    decode (stages.getD 0 default) (i - W, j - W) == decide (((i : ℤ) - W, (j : ℤ) - W) = (0, 0))) ∧
-    ∀ i < 5, ok (stages.getD i default) (stages.getD (ix (i + 1)) default) := by
-  decide +kernel
+lemma hok : ∀ i < 5, ok (stages.getD i default) (stages.getD (ix (i + 1)) default) := by decide +kernel
 
 lemma key (t : ℕ) : state t = decode (stages.getD (ix t) default) := by
   induction t with
   | zero =>
     funext ⟨x, y⟩
-    have h := hok.1
-    simp only [beq_iff_eq, List.all_eq_true, List.mem_range] at h
-    by_cases hw : -(W : ℤ) ≤ x ∧ x ≤ W ∧ -(W : ℤ) ≤ y ∧ y ≤ W
-    · have := h (x + W).toNat (by omega) (y + W).toNat (by omega)
-      rwa [show ((x + W).toNat : ℤ) - W = x by omega, show ((y + W).toNat : ℤ) - W = y by omega, eq_comm] at this
-    · rw [dout _ _ _ (by omega)]
-      simp [state, ix, stages]
+    change decide ((x,y) = (0,0)) = decode (false,[]) (x,y)
+    unfold decode
+    split
+    · rfl
+    · simp_all
       omega
   | succ t ih =>
     funext ⟨x, y⟩
-    have := stp (hok.2 (ix t) (by unfold ix; split_ifs <;> omega)) x y
+    have := stp (hok (ix t) (by unfold ix; split_ifs <;> omega)) x y
     rwa [show ix (ix t + 1) = ix (t + 1) by unfold ix; split_ifs <;> omega, ← ih] at this
 
 lemma period (t : ℕ) (ht : 3 ≤ t) : state (t + 2) = state t := by

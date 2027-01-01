@@ -1,65 +1,58 @@
 import OMAStatements.S_mo_23347
 
-open OMA.S_mo_23347 FreeAbelianGroup
+namespace OMA_Helpers
+open FreeAbelianGroup OMA.S_mo_23347
 
-lemma W46_family_nsmul {X : Type*} {x : FreeAbelianGroup X} (hx : Family x) :
+theorem fam_nsmul {X : Type*} {x : FreeAbelianGroup X} (hx : Family x) :
     ∀ n : ℕ, Family (n • x)
-  | 0 => by simpa using Family.empty
-  | n+1 => by rw [succ_nsmul]; exact Family.sum (W46_family_nsmul hx n) hx
+  | 0 => by simpa using (Family.empty : Family (0 : FreeAbelianGroup X))
+  | n+1 => by rw [succ_nsmul]; exact Family.sum (fam_nsmul hx n) hx
 
-lemma W46_step_rel {X : Type*} (T : X → X → X → Prop) {a b : FreeAbelianGroup X}
-    (h : Step T a b) : a - b ∈ relations T := by
+theorem step_mem {X : Type*} (T : X → X → X → Prop) {p q : FreeAbelianGroup X}
+    (h : Step T p q) : p - q ∈ relations T := by
   induction h with
   | keep _ => simp
-  | split hT =>
-    apply AddSubgroup.subset_closure
-    exact ⟨_, _, _, hT, rfl⟩
+  | split h => exact AddSubgroup.subset_closure ⟨_, _, _, h, rfl⟩
   | sum _ _ ih1 ih2 =>
-    have := AddSubgroup.add_mem _ ih1 ih2
-    convert this using 1
-    abel
+    have := add_mem ih1 ih2
+    convert this using 1; abel
 
-lemma W46_decomp {X : Type*} (T : X → X → X → Prop) {w : FreeAbelianGroup X}
-    (hw : w ∈ relations T) :
-    ∃ U ZU V ZV : FreeAbelianGroup X, Family U ∧ Family V ∧ Step T U ZU ∧ Step T V ZV ∧
-      w = (U - ZU) - (V - ZV) := by
-  induction hw using AddSubgroup.closure_induction with
-  | mem w hw =>
-    obtain ⟨a, b, c, hT, rfl⟩ := hw
-    exact ⟨of b, of a + of c, 0, 0, Family.single b, Family.empty, Step.split hT,
-      Step.keep Family.empty, by abel⟩
-  | zero => exact ⟨0, 0, 0, 0, Family.empty, Family.empty, Step.keep Family.empty,
-      Step.keep Family.empty, by abel⟩
-  | add w1 w2 _ _ ih1 ih2 =>
-    obtain ⟨U1, Z1, V1, W1, hU1, hV1, s1, t1, rfl⟩ := ih1
-    obtain ⟨U2, Z2, V2, W2, hU2, hV2, s2, t2, rfl⟩ := ih2
-    exact ⟨U1 + U2, Z1 + Z2, V1 + V2, W1 + W2, hU1.sum hU2, hV1.sum hV2, s1.sum s2,
-      t1.sum t2, by abel⟩
-  | neg w _ ih =>
-    obtain ⟨U, Z, V, W, hU, hV, s, t, rfl⟩ := ih
-    exact ⟨V, W, U, Z, hV, hU, t, s, by abel⟩
+theorem mem_split {X : Type*} (T : X → X → X → Prop) {v : FreeAbelianGroup X}
+    (hv : v ∈ relations T) :
+    ∃ u z1 z2, Family u ∧ Step T u z1 ∧ Step T u z2 ∧ v = z2 - z1 := by
+  induction hv using AddSubgroup.closure_induction with
+  | mem v hv =>
+    obtain ⟨a, b, c, h, rfl⟩ := hv
+    exact ⟨of b, of a + of c, of b, Family.single b, Step.split h,
+      Step.keep (Family.single b), by abel⟩
+  | zero => exact ⟨0, 0, 0, Family.empty, Step.keep Family.empty,
+      Step.keep Family.empty, by simp⟩
+  | add _ _ _ _ h1 h2 =>
+    obtain ⟨u, z1, z2, hu, s1, s2, rfl⟩ := h1
+    obtain ⟨u', w1, w2, hu', t1, t2, rfl⟩ := h2
+    exact ⟨u + u', z1 + w1, z2 + w2, hu.sum hu', s1.sum t1, s2.sum t2, by abel⟩
+  | neg _ _ h =>
+    obtain ⟨u, z1, z2, hu, s1, s2, rfl⟩ := h
+    exact ⟨u, z2, z1, hu, s2, s1, by abel⟩
 
+end OMA_Helpers
+
+open OMA_Helpers OMA.S_mo_23347 in
 theorem OMA.solution : type_of% @OMA.S_mo_23347.main := by
   intro X T x y hx hy
+  have key : ∀ n : ℕ, n • (QuotientAddGroup.mk' (relations T)) (x - y) = 0 ↔
+      n • (x - y) ∈ relations T := fun n => by
+    rw [← map_nsmul, QuotientAddGroup.mk'_apply, QuotientAddGroup.eq_zero_iff]
+  simp only [key]
   constructor
   · rintro ⟨n, hn, h⟩
-    rw [← map_nsmul, QuotientAddGroup.mk'_apply, QuotientAddGroup.eq_zero_iff] at h
-    obtain ⟨U, ZU, V, ZV, hU, hV, sU, sV, he⟩ := W46_decomp T h
-    refine ⟨n, hn, U + V, n • x + ZU + V, hU.sum hV, ?_, ?_⟩
-    · have := ((Step.keep (W46_family_nsmul hx n)).sum sU).sum (Step.keep hV)
-      convert this using 1
-      abel
-    · have := ((Step.keep (W46_family_nsmul hy n)).sum (Step.keep hU)).sum sV
-      convert this using 1
-      · abel
-      · have e : n • x + ZU + V - (n • y + U + ZV) = n • (x - y) - (U - ZU - (V - ZV)) := by
-          rw [smul_sub]; abel
-        rw [← sub_eq_zero, e, he, sub_self]
-  · rintro ⟨n, hn, u, z, hu, h1, h2⟩
+    obtain ⟨u, z1, z2, hu, s1, s2, he⟩ := mem_split T h
+    refine ⟨n, hn, u, n • x + z1, hu, (Step.keep (fam_nsmul hx n)).sum s1, ?_⟩
+    rw [smul_sub, sub_eq_sub_iff_add_eq_add] at he
+    rw [he, add_comm z2]
+    exact (Step.keep (fam_nsmul hy n)).sum s2
+  · rintro ⟨n, hn, u, z, hu, s1, s2⟩
     refine ⟨n, hn, ?_⟩
-    rw [← map_nsmul, QuotientAddGroup.mk'_apply, QuotientAddGroup.eq_zero_iff]
-    have r1 := W46_step_rel T h1
-    have r2 := W46_step_rel T h2
-    have := AddSubgroup.sub_mem _ r1 r2
+    have := sub_mem (step_mem T s1) (step_mem T s2)
     convert this using 1
     rw [smul_sub]; abel

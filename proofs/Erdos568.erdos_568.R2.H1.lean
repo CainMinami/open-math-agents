@@ -89,42 +89,27 @@ lemma nb_update (x : W) (j j' : Fin b) :
   · simp [nb,h,h.ne']
   · simp [nb,h]
 
-/-- In a colouring with the fewest monochromatic pairs, no colour is rarer among the
-neighbours of `x` than the colour of `x` itself. -/
-lemma own_le (hc : ∀ c' : W → Fin b, #(mono R c) ≤ #(mono R c'))
-    (x : W) (j : Fin b) : #(nb R c x (c x)) ≤ (nb R c x j).card := by
-  have h1 := mono_card R c x
-  have h2 := mono_card R (Function.update c x j) x
-  rw [rest_update, nb_update, Function.update_self] at h2
-  have h3 := hc (Function.update c x j)
-  omega
-
-/-- In a colouring with the fewest monochromatic pairs, every vertex has at most `m`
-neighbours of its own colour, as soon as all degrees are at most `b * m`. -/
-lemma own_le_bound
-    (hc : ∀ c' : W → Fin b, #(mono R c) ≤ #(mono R c')) {m : ℕ} (hb : 0 < b)
-    (hdeg : ∀ x, R.degree x ≤ b * m) (x : W) : #(nb R c x (c x)) ≤ m := by
-  have h := (sum_le_sum (s := univ) λ j _ ↦ own_le R c hc x j).trans_eq (sum_nb R c x)
-  exact Nat.le_of_mul_le_mul_left (by simpa using h.trans (hdeg x)) hb
-
 end E568
+open E568
 
 theorem OMA.solution : OMA.R_Erdos568_erdos_568_R2.H1 := by
   intro W _ R _ b m hb hdeg
   classical
   have hne : Nonempty (Fin b) := ⟨⟨0, hb⟩⟩
-  obtain ⟨c, hc⟩ := Finite.exists_min (λ c : W → Fin b => (E568.mono R c).card)
+  have ⟨c, hc⟩ := Finite.exists_min (λ c : W → Fin b ↦ (E568.mono R c).card)
   let P (j : Fin b) := univ.filter (λ y ↦ c y = j)
   obtain ⟨j0, -, hj0⟩ := exists_max_image univ (λ j ↦ #(P j)) univ_nonempty
   refine ⟨P j0, ?_, ?_⟩
-  · calc Fintype.card W = (univ : Finset W).card := card_univ.symm
-      _ = ∑ j, #(P j) :=
-          card_eq_sum_card_fiberwise (f := c) (λ _ _ ↦ mem_coe.mpr (mem_univ _))
-      _ ≤ ∑ _j : Fin b, #(P j0) := sum_le_sum λ j _ ↦ hj0 j (mem_univ j)
-      _ = b * #(P j0) := by simp
+  · rw [← card_univ,card_eq_sum_card_fiberwise (f := c) (t := univ) (λ _ _ ↦ by simp)]
+    simpa [P] using sum_le_sum (s := univ) (λ j hj ↦ hj0 j hj)
   · intro x hx
-    refine (card_le_card ?_).trans (E568.own_le_bound R c hc hb hdeg x)
+    have le (j : Fin b) : #(nb R c x (c x)) ≤ #(nb R c x j) := by
+      have h := hc (Function.update c x j)
+      simp only [mono_card R _ x,rest_update,nb_update,Function.update_self] at h
+      omega
+    have h := (sum_le_sum (s := univ) λ j _ ↦ le j).trans_eq (sum_nb R c x)
+    refine (card_le_card ?_).trans (show #(nb R c x (c x)) ≤ m from
+      Nat.le_of_mul_le_mul_left (by simpa using h.trans (hdeg x)) hb)
     intro y hy
-    simp only [P, mem_filter, mem_univ, true_and] at hx hy
-    simp only [E568.nb, mem_filter, mem_univ, true_and]
-    exact ⟨hy.2, hy.1.trans hx.symm⟩
+    simp [P,nb] at hx hy ⊢
+    grind

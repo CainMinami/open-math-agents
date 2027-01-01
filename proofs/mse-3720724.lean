@@ -12,19 +12,25 @@ import OMAStatements.S_mse_3720724
 -- The two prime pools are separated by parity of their indices. Finite
 -- seed witnesses cover the starting levels and start the filler interval.
 
-namespace MSE3720724
 
+
+namespace MSE3720724
+open Finset
 open OMA.S_mse_3720724 (sopf)
 
-theorem prime_prod_data {s : Finset ℕ} (hp : ∀ p ∈ s, p.Prime) :
+open Finset renaming mem_filter → mF, mem_image → mI, mem_biUnion → mB, mem_insert → mN,
+  mem_union_left → lU, mem_union_right → rU, card_union_of_disjoint → cU, disjoint_union_left → dU
+open _root_.Nat renaming mul_le_mul_right → mR, mul_le_mul_left → mL
+
+lemma prime_prod_data {s : Finset ℕ} (hp : ∀ p ∈ s, p.Prime) :
     Squarefree (∏ p ∈ s, p) ∧ sopf (∏ p ∈ s, p) = ∑ p ∈ s, p := by
-  refine ⟨Finset.squarefree_prod_of_pairwise_isCoprime ?_ (fun p h ↦ (hp p h).squarefree), ?_⟩
+  refine ⟨Finset.squarefree_prod_of_pairwise_isCoprime ?_ (λ p h ↦ (hp p h).squarefree), ?_⟩
   · intro p hps q hqs hpq
     exact Nat.coprime_iff_isRelPrime.mp ((hp p hps).coprime_iff_not_dvd.mpr
-      (fun h ↦ hpq (((hp q hqs).dvd_iff_eq (hp p hps).ne_one).mp h).symm))
+      (λ h ↦ hpq (((hp q hqs).dvd_iff_eq (hp p hps).ne_one).mp h).symm))
   · simp only [sopf, Nat.primeFactors_prod hp]
 
-theorem composite_prime_prod {s : Finset ℕ} (hp : ∀ p ∈ s, p.Prime) (hs : 1 < s.card) :
+lemma composite_prime_prod {s : Finset ℕ} (hp : ∀ p ∈ s, p.Prime) (hs : 1 < s.card) :
     1 < (∏ p ∈ s, p) ∧ ¬ Nat.Prime (∏ p ∈ s, p) := by
   have hfac := Nat.primeFactors_prod hp
   constructor
@@ -38,13 +44,10 @@ theorem composite_prime_prod {s : Finset ℕ} (hp : ∀ p ∈ s, p.Prime) (hs : 
     omega
 
 
-end MSE3720724
 
 -- Equal-sum choices and promotion by one power of two.
 
-namespace MSE3720724
 
-open Finset
 
 def psum (s : Finset ℕ) : ℕ := ∑ p ∈ s, p
 def pprod (s : Finset ℕ) : ℕ := ∏ p ∈ s, p
@@ -60,7 +63,7 @@ lemma pprod_odd {s : Finset ℕ} (h : ∀ p ∈ s, Odd p) : Odd (pprod s) := by
   | empty => simp [pprod]
   | @insert a s ha ih =>
     rw [pprod, prod_insert ha]
-    exact (h a (mem_insert_self ..)).mul (ih fun p hp ↦ h p (mem_insert_of_mem hp))
+    exact (h a (mem_insert_self ..)).mul (ih λ p hp ↦ h p (mem_insert_of_mem hp))
 
 lemma pprod_mod_four {s : Finset ℕ} (hs : ∀ p ∈ s, Odd p) :
     (pprod s : ℤ) ≡ (psum s : ℤ) + 1 - (s.card : ℤ) [ZMOD 4] := by
@@ -69,8 +72,8 @@ lemma pprod_mod_four {s : Finset ℕ} (hs : ∀ p ∈ s, Odd p) :
   | @insert a s ha ih =>
     have hao : Odd (a : ℤ) := by exact_mod_cast hs a (mem_insert_self ..)
     have hpo : Odd (pprod s : ℤ) := by
-      exact_mod_cast pprod_odd (fun p hp ↦ hs p (mem_insert_of_mem hp))
-    have hprev := ih fun p hp ↦ hs p (mem_insert_of_mem hp)
+      exact_mod_cast pprod_odd (λ p hp ↦ hs p (mem_insert_of_mem hp))
+    have hprev := ih λ p hp ↦ hs p (mem_insert_of_mem hp)
     have hm : ((a : ℤ) * pprod s) ≡ (a : ℤ) + (pprod s - 1) [ZMOD 4] := by
       obtain ⟨u, hu⟩ := hao
       obtain ⟨v, hv⟩ := hpo
@@ -101,7 +104,7 @@ lemma left_subset {j : ℕ} (w : Switch j) : w.left ⊆ w.used := subset_union_l
 lemma right_subset {j : ℕ} (w : Switch j) : w.right ⊆ w.used := subset_union_right
 
 lemma left_odd {j : ℕ} (w : Switch j) : Odd (pprod w.left : ℤ) := by
-  exact_mod_cast pprod_odd (fun p hp ↦ (w.primes p (w.left_subset hp)).2)
+  exact_mod_cast pprod_odd (λ p hp ↦ (w.primes p (w.left_subset hp)).2)
 
 lemma used_nonempty {j : ℕ} (w : Switch j) : w.used.Nonempty := by
   by_contra! he
@@ -133,19 +136,19 @@ def join {i j k : ℕ} (u : Switch i) (v : Switch j) (h : Disjoint u.used v.used
     rw [psum_union (h.mono u.right_subset v.right_subset),
       psum_union (h.mono u.left_subset v.left_subset), u.sum_eq, v.sum_eq]
   card_eq := by
-    rw [card_union_of_disjoint (h.mono u.right_subset v.right_subset),
-      card_union_of_disjoint (h.mono u.left_subset v.left_subset), u.card_eq, v.card_eq]
+    rw [cU (h.mono u.right_subset v.right_subset),
+      cU (h.mono u.left_subset v.left_subset), u.card_eq, v.card_eq]
   even_card := by
-    rw [card_union_of_disjoint (h.mono u.left_subset v.left_subset)]
+    rw [cU (h.mono u.left_subset v.left_subset)]
     exact u.even_card.add v.even_card
   primes := by
     intro p hp
     simp only [mem_union] at hp
     rcases hp with (hu | hv) | (hu | hv)
-    · exact u.primes p (mem_union_left _ hu)
-    · exact v.primes p (mem_union_left _ hv)
-    · exact u.primes p (mem_union_right _ hu)
-    · exact v.primes p (mem_union_right _ hv)
+    · exact u.primes p (lU _ hu)
+    · exact v.primes p (lU _ hv)
+    · exact u.primes p (rU _ hu)
+    · exact v.primes p (rU _ hv)
   flip := by
     rw [pprod_union (h.mono u.right_subset v.right_subset),
       pprod_union (h.mono u.left_subset v.left_subset)]
@@ -210,7 +213,7 @@ lemma of_rectangle {a b c d j : ℕ} (h : a+d=b+c)
       even_card := by simp [had]
       primes := by
         intro p hp
-        simp only [mem_union, mem_insert, mem_singleton] at hp
+        simp only [mem_union, mN, mem_singleton] at hp
         rcases hp with (rfl | rfl) | (rfl | rfl) <;> assumption
       flip := by
         obtain ⟨z, hz, hv'⟩ := hv
@@ -219,21 +222,18 @@ lemma of_rectangle {a b c d j : ℕ} (h : a+d=b+c)
           (notMem_singleton.mpr hbc), prod_singleton, Nat.cast_mul]
         rw [← hv']
         have hc : (d : ℤ) + a = (b : ℤ) + c := by exact_mod_cast (add_comm d a ▸ h)
-        linarith [congrArg (fun x : ℤ ↦ (a : ℤ) * x) hc] }
-  exact ⟨w, by ext x; simp only [w, used, mem_union, mem_insert, mem_singleton]; tauto⟩
+        linarith [congrArg (λ x : ℤ ↦ (a : ℤ) * x) hc] }
+  exact ⟨w, by ext x; simp only [w, used, mem_union, mN, mem_singleton]; tauto⟩
 
 end Switch
-end MSE3720724
 
 -- Dense subsets of an interval contain the needed rectangles.
 
-namespace MSE3720724
 
-open Finset
 
 lemma card_le_bound_by_fiber {α β : Type*} [DecidableEq β] {s : Finset α} {t : Finset β}
     {f : α → β} {B : ℕ} (hf : ∀ x ∈ s, f x ∈ t)
-    (hb : ∀ y ∈ t, (s.filter (fun x ↦ f x = y)).card ≤ B) :
+    (hb : ∀ y ∈ t, (s.filter (λ x ↦ f x = y)).card ≤ B) :
     s.card ≤ t.card * B := by
   rw [card_eq_sum_card_fiberwise hf]
   calc
@@ -255,32 +255,32 @@ lemma four_points {S : Finset ℕ} {Q H D : ℕ}
   have hH0 : 0 < H := by nlinarith
   have hY0 : 0 < Y := Nat.mul_pos hQ hH0
   let P := S ×ˢ S
-  let bad := P.filter (fun p ↦ p.1 % H = p.2 % H)
-  let good := P.filter (fun p ↦ p.1 % H ≠ p.2 % H)
+  let bad := P.filter (λ p ↦ p.1 % H = p.2 % H)
+  let good := P.filter (λ p ↦ p.1 % H ≠ p.2 % H)
   have hSle : S.card ≤ Y := by simpa [Y] using card_le_card hS
   have hb : bad.card ≤ S.card * Q := by
-    apply card_le_bound_by_fiber (f := Prod.fst) (t := S) (fun p hp ↦
-      (mem_product.mp (mem_filter.mp hp).1).1)
+    apply card_le_bound_by_fiber (f := Prod.fst) (t := S) (λ p hp ↦
+      (mem_product.mp (mF.mp hp).1).1)
     intro a ha
-    have hi : (bad.filter (fun p ↦ p.1 = a)).card ≤ (range Q).card := by
-      apply card_le_card_of_injOn (fun p : ℕ × ℕ ↦ p.2 / H)
+    have hi : (bad.filter (λ p ↦ p.1 = a)).card ≤ (range Q).card := by
+      apply card_le_card_of_injOn (λ p : ℕ × ℕ ↦ p.2 / H)
       · intro p hp
-        have hp' := (mem_product.mp (mem_filter.mp (mem_filter.mp hp).1).1).2
+        have hp' := (mem_product.mp (mF.mp (mF.mp hp).1).1).2
         have hx := mem_range.mp (hS hp')
         exact mem_range.mpr ((Nat.div_lt_iff_lt_mul hH0).mpr hx)
       · intro p hp q hq he
-        have hp1 := (mem_filter.mp hp).2
-        have hq1 := (mem_filter.mp hq).2
-        have hp2 := (mem_filter.mp (mem_filter.mp hp).1).2
-        have hq2 := (mem_filter.mp (mem_filter.mp hq).1).2
+        have hp1 := (mF.mp hp).2
+        have hq1 := (mF.mp hq).2
+        have hp2 := (mF.mp (mF.mp hp).1).2
+        have hq2 := (mF.mp (mF.mp hq).1).2
         exact Prod.ext (hp1.trans hq1.symm)
           (eq_of_div_and_mod he (by rw [← hp2, ← hq2, hp1, hq1]))
     simpa using hi
-  let gap : ℕ × ℕ → ℕ := fun p ↦ Y + p.2 - p.1
+  let gap : ℕ × ℕ → ℕ := λ p ↦ Y + p.2 - p.1
   have hg_data {p : ℕ × ℕ} (hp : p ∈ good) :
       p.1 ∈ S ∧ p.2 ∈ S ∧ p.1 < Y ∧ p.2 < Y ∧ p.1 % H ≠ p.2 % H := by
-    have hx := mem_product.mp (mem_filter.mp hp).1
-    exact ⟨hx.1, hx.2, mem_range.mp (hS hx.1), mem_range.mp (hS hx.2), (mem_filter.mp hp).2⟩
+    have hx := mem_product.mp (mF.mp hp).1
+    exact ⟨hx.1, hx.2, mem_range.mp (hS hx.1), mem_range.mp (hS hx.2), (mF.mp hp).2⟩
   by_contra hnone
   have hg : good.card ≤ (2*Y) * (Q+2) := by
     have hg' : good.card ≤ (range (2*Y)).card * (Q+2) := by
@@ -291,54 +291,54 @@ lemma four_points {S : Finset ℕ} {Q H D : ℕ}
         dsimp [gap]
         omega
       · intro g _
-        let T := good.filter (fun p ↦ gap p = g)
+        let T := good.filter (λ p ↦ gap p = g)
         change T.card ≤ Q+2
         rcases T.eq_empty_or_nonempty with he | ⟨p, hp⟩
         · simp [he]
-        let A := T.filter (fun q ↦ q.1 % H = p.1 % H)
-        let B := T.filter (fun q ↦ q.1 = p.2)
-        let C := T.filter (fun q ↦ q.2 = p.1)
+        let A := T.filter (λ q ↦ q.1 % H = p.1 % H)
+        let B := T.filter (λ q ↦ q.1 = p.2)
+        let C := T.filter (λ q ↦ q.2 = p.1)
         have hs : T ⊆ (A ∪ B) ∪ C := by
           intro q hq
           by_contra! hn
-          have hqa : q.1 % H ≠ p.1 % H := fun h ↦
-            hn (mem_union_left _ (mem_union_left _ (mem_filter.mpr ⟨hq, h⟩)))
-          have hqb : q.1 ≠ p.2 := fun h ↦
-            hn (mem_union_left _ (mem_union_right _ (mem_filter.mpr ⟨hq, h⟩)))
-          have hqc : q.2 ≠ p.1 := fun h ↦
-            hn (mem_union_right _ (mem_filter.mpr ⟨hq, h⟩))
+          have hqa : q.1 % H ≠ p.1 % H := λ h ↦
+            hn (lU _ (lU _ (mF.mpr ⟨hq, h⟩)))
+          have hqb : q.1 ≠ p.2 := λ h ↦
+            hn (lU _ (rU _ (mF.mpr ⟨hq, h⟩)))
+          have hqc : q.2 ≠ p.1 := λ h ↦
+            hn (rU _ (mF.mpr ⟨hq, h⟩))
           refine hnone ⟨p.1, ?_, p.2, ?_, q.1, ?_, q.2, ?_, ?_, ?_, hqa.symm, hqc.symm, hqb.symm⟩
           all_goals
-            obtain ⟨hp1, hp2, hp1', hp2', hpH⟩ := hg_data (mem_filter.mp hp).1
-            obtain ⟨hq1, hq2, hq1', hq2', hqH⟩ := hg_data (mem_filter.mp hq).1
-            have hg1 := (mem_filter.mp hp).2
-            have hg2 := (mem_filter.mp hq).2
+            obtain ⟨hp1, hp2, hp1', hp2', hpH⟩ := hg_data (mF.mp hp).1
+            obtain ⟨hq1, hq2, hq1', hq2', hqH⟩ := hg_data (mF.mp hq).1
+            have hg1 := (mF.mp hp).2
+            have hg2 := (mF.mp hq).2
             dsimp [gap] at hg1 hg2
             first | assumption | omega
         have hgap {p q : ℕ × ℕ} (hp : p ∈ T) (hq : q ∈ T) : p.1 + q.2 = p.2 + q.1 := by
-          obtain ⟨_, _, hp1, hp2, _⟩ := hg_data (mem_filter.mp hp).1
-          obtain ⟨_, _, hq1, hq2, _⟩ := hg_data (mem_filter.mp hq).1
-          have hg1 := (mem_filter.mp hp).2
-          have hg2 := (mem_filter.mp hq).2
+          obtain ⟨_, _, hp1, hp2, _⟩ := hg_data (mF.mp hp).1
+          obtain ⟨_, _, hq1, hq2, _⟩ := hg_data (mF.mp hq).1
+          have hg1 := (mF.mp hp).2
+          have hg2 := (mF.mp hq).2
           dsimp [gap] at hg1 hg2
           omega
         have hA : A.card ≤ (range Q).card := by
-          apply card_le_card_of_injOn (fun p : ℕ × ℕ ↦ p.1 / H)
+          apply card_le_card_of_injOn (λ p : ℕ × ℕ ↦ p.1 / H)
           · intro x hx
-            have hlt := (hg_data (mem_filter.mp (mem_filter.mp hx).1).1).2.2.1
+            have hlt := (hg_data (mF.mp (mF.mp hx).1).1).2.2.1
             exact mem_range.mpr ((Nat.div_lt_iff_lt_mul hH0).mpr hlt)
           · intro x hx y hy he
             have h1 := eq_of_div_and_mod he
-              ((mem_filter.mp hx).2.trans (mem_filter.mp hy).2.symm)
-            have h2 := hgap (mem_filter.mp hx).1 (mem_filter.mp hy).1
+              ((mF.mp hx).2.trans (mF.mp hy).2.symm)
+            have h2 := hgap (mF.mp hx).1 (mF.mp hy).1
             exact Prod.ext h1 (by omega)
-        have hB : B.card ≤ 1 := card_le_one_iff.mpr (fun {x y} hx hy ↦ by
-          have h1 := (mem_filter.mp hx).2.trans (mem_filter.mp hy).2.symm
-          have h2 := hgap (mem_filter.mp hx).1 (mem_filter.mp hy).1
+        have hB : B.card ≤ 1 := card_le_one_iff.mpr (λ {x y} hx hy ↦ by
+          have h1 := (mF.mp hx).2.trans (mF.mp hy).2.symm
+          have h2 := hgap (mF.mp hx).1 (mF.mp hy).1
           exact Prod.ext h1 (by omega))
-        have hC : C.card ≤ 1 := card_le_one_iff.mpr (fun {x y} hx hy ↦ by
-          have h1 := (mem_filter.mp hx).2.trans (mem_filter.mp hy).2.symm
-          have h2 := hgap (mem_filter.mp hx).1 (mem_filter.mp hy).1
+        have hC : C.card ≤ 1 := card_le_one_iff.mpr (λ {x y} hx hy ↦ by
+          have h1 := (mF.mp hx).2.trans (mF.mp hy).2.symm
+          have h2 := hgap (mF.mp hx).1 (mF.mp hy).1
           exact Prod.ext (by omega) h1)
         have hAB := card_union_le A B
         have hABC := card_union_le (A ∪ B) C
@@ -352,13 +352,13 @@ lemma four_points {S : Finset ℕ} {Q H D : ℕ}
   have ha : S.card^2 ≤ 7*Y*Q := by
     calc
       _ = bad.card + good.card := hsum.symm
-      _ ≤ Y*Q + (2*Y)*(Q+2) := Nat.add_le_add (hb.trans (Nat.mul_le_mul_right _ hSle)) hg
+      _ ≤ Y*Q + (2*Y)*(Q+2) := Nat.add_le_add (hb.trans (mR _ hSle)) hg
       _ ≤ 7*Y*Q := by nlinarith
   have hlt : 7*D^2 < H := by nlinarith
   have hsqu : Y^2 ≤ (D*S.card)^2 := Nat.pow_le_pow_left hS' 2
   have hfinal := calc
     Y^2 ≤ D^2*S.card^2 := by simpa [mul_pow] using hsqu
-    _ ≤ D^2*(7*Y*Q) := Nat.mul_le_mul_left _ ha
+    _ ≤ D^2*(7*Y*Q) := mL _ ha
     _ = (7*D^2)*(Y*Q) := by ring
     _ < H*(Y*Q) := Nat.mul_lt_mul_of_pos_right hlt (Nat.mul_pos hY0 hQ)
     _ = Y^2 := by dsimp [Y]; ring
@@ -366,14 +366,14 @@ lemma four_points {S : Finset ℕ} {Q H D : ℕ}
 
 lemma large_fiber {α : Type*} {P : Finset α} {q D Y : ℕ} {f : α → ℕ}
     (hq : 0 < q) (hf : ∀ p ∈ P, f p < q) (hP : q*Y ≤ D*P.card) :
-    ∃ r < q, Y ≤ D * (P.filter (fun p ↦ f p = r)).card := by
-  obtain ⟨r, hr, hmax⟩ := (range q).exists_max_image (fun r ↦
-    (P.filter (fun p ↦ f p = r)).card) (by simp [hq.ne'])
+    ∃ r < q, Y ≤ D * (P.filter (λ p ↦ f p = r)).card := by
+  obtain ⟨r, hr, hmax⟩ := (range q).exists_max_image (λ r ↦
+    (P.filter (λ p ↦ f p = r)).card) (by simp [hq.ne'])
   have hc := card_le_bound_by_fiber (t := range q) (s := P) (f := f)
-    (fun p hp ↦ mem_range.mpr (hf p hp)) hmax
+    (λ p hp ↦ mem_range.mpr (hf p hp)) hmax
   rw [card_range] at hc
   refine ⟨r, mem_range.mp hr, Nat.le_of_mul_le_mul_left ?_ hq⟩
-  exact hP.trans (by simpa [mul_left_comm, mul_comm, mul_assoc] using Nat.mul_le_mul_left D hc)
+  exact hP.trans (by simpa [mul_left_comm, mul_comm, mul_assoc] using mL D hc)
 
 lemma exists_small_two_level {z : ℤ} {L : ℕ} (h : ¬ (2 : ℤ)^L ∣ z) :
     ∃ u < L, ∃ c : ℤ, Odd c ∧ z = (2 : ℤ)^u * c := by
@@ -389,13 +389,10 @@ lemma exists_small_two_level {z : ℤ} {L : ℕ} (h : ¬ (2 : ℤ)^L ∣ z) :
       obtain ⟨u, hu, c, hc, hc'⟩ := ih hd
       exact ⟨u+1, by omega, c, hc, by rw [hz', hc', pow_succ]; ring⟩
 
-end MSE3720724
 
 -- Chebyshev bounds give two disjoint supplies of primes.
 
-namespace MSE3720724
 
-open Finset
 open scoped Nat.Prime
 
 lemma pi_pow_two_eq (m : ℕ) (hm : 2 ≤ m) : π (2^m) = π' (2^m) := by
@@ -473,10 +470,10 @@ lemma upper_pi_power (t : ℕ) (ht : 8 ≤ t) :
   exact_mod_cast hfinal
 
 noncomputable def evenPrimePool (X : ℕ) : Finset ℕ :=
-  (range ((π' X - 1)/2)).image (fun i ↦ Nat.nth Nat.Prime (2*i+2))
+  (range ((π' X - 1)/2)).image (λ i ↦ Nat.nth Nat.Prime (2*i+2))
 
 noncomputable def oddPrimeWindow (x y : ℕ) : Finset ℕ :=
-  (Ico ((π' x)/2) ((π' y)/2)).image (fun i ↦ Nat.nth Nat.Prime (2*i+1))
+  (Ico ((π' x)/2) ((π' y)/2)).image (λ i ↦ Nat.nth Nat.Prime (2*i+1))
 
 lemma nth_prime_strict : StrictMono (Nat.nth Nat.Prime) :=
   Nat.nth_strictMono Nat.infinite_setOfPred_prime
@@ -492,7 +489,7 @@ lemma card_oddPrimeWindow (x y : ℕ) :
 
 lemma evenPrimePool_data {X p : ℕ} (hp : p ∈ evenPrimePool X) :
     p < X ∧ p.Prime ∧ Odd p := by
-  obtain ⟨i, hi, rfl⟩ := mem_image.mp hp
+  obtain ⟨i, hi, rfl⟩ := mI.mp hp
   have hlt : 2*i+2 < π' X := by have := mem_range.mp hi; omega
   have hpr := Nat.prime_nth_prime (2*i+2)
   exact ⟨Nat.nth_lt_of_lt_count hlt, hpr,
@@ -500,7 +497,7 @@ lemma evenPrimePool_data {X p : ℕ} (hp : p ∈ evenPrimePool X) :
 
 lemma oddPrimeWindow_data {x y p : ℕ} (hp : p ∈ oddPrimeWindow x y) :
     x ≤ p ∧ p < y ∧ p.Prime ∧ Odd p := by
-  obtain ⟨i, hi, rfl⟩ := mem_image.mp hp
+  obtain ⟨i, hi, rfl⟩ := mI.mp hp
   have he := mem_Ico.mp hi
   have hlo : π' x ≤ 2*i+1 := by omega
   have hhi : 2*i+1 < π' y := by omega
@@ -513,8 +510,8 @@ lemma oddPrimeWindow_data {x y p : ℕ} (hp : p ∈ oddPrimeWindow x y) :
 lemma disjoint_prime_pools (X x y : ℕ) : Disjoint (evenPrimePool X) (oddPrimeWindow x y) := by
   rw [Finset.disjoint_left]
   intro p hp hq
-  obtain ⟨i, _, hi⟩ := mem_image.mp hp
-  obtain ⟨j, _, hj⟩ := mem_image.mp hq
+  obtain ⟨i, _, hi⟩ := mI.mp hp
+  obtain ⟨j, _, hj⟩ := mI.mp hq
   have := nth_prime_strict.injective (hi.trans hj.symm)
   omega
 
@@ -535,7 +532,7 @@ lemma ample_odd_windows (t : ℕ) (ht : 8 ≤ t) :
     nlinarith only [he]
   have hc : 3*(2*t+4) ≤ 4*(2*t) := by omega
   have hba : 6*X ≤ (2*t)*b := by
-    nlinarith only [hl, Nat.mul_le_mul_right b hc]
+    nlinarith only [hl, mR b hc]
   have h := calc
     (2*t)*a + X ≤ 6*X := by omega
     _ ≤ (2*t)*b := hba
@@ -549,9 +546,9 @@ lemma ample_odd_windows (t : ℕ) (ht : 8 ≤ t) :
       have hh : 2*(r+1+8) = 2*(r+8)+2 := by omega
       have hc : 2*(r+1+8) ≤ (2*(r+8))*4 := by omega
       calc
-        _ ≤ ((2*(r+8))*4)*4096 := Nat.mul_le_mul_right _ hc
+        _ ≤ ((2*(r+8))*4)*4096 := mR _ hc
         _ = (2*(r+8)*4096)*4 := by ring
-        _ ≤ 2^(2*(r+8))*4 := Nat.mul_le_mul_right _ ih
+        _ ≤ 2^(2*(r+8))*4 := mR _ ih
         _ = _ := by rw [hh, pow_add]; rfl
   have hle : a+4096 ≤ b := by
     apply Nat.le_of_mul_le_mul_left _ (show 0 < 2*t by omega)
@@ -561,20 +558,17 @@ lemma ample_odd_windows (t : ℕ) (ht : 8 ≤ t) :
   change 2047 ≤ b/2-a/2
   omega
 
-end MSE3720724
 
 -- Turn rectangles and repeated levels into switches.
 
-namespace MSE3720724
 
-open Finset
 
 abbrev TaggedSwitch := Σ j : ℕ, Switch j
 
 def switchUsed (s : TaggedSwitch) : Finset ℕ := s.2.used
 def switchLeft (s : TaggedSwitch) : Finset ℕ := s.2.left
 
-private lemma cast_used {i j : ℕ} (h : i = j) (w : Switch i) :
+lemma cast_used {i j : ℕ} (h : i = j) (w : Switch i) :
     (h ▸ w : Switch j).used = w.used := by
   subst j
   rfl
@@ -598,18 +592,18 @@ lemma rect_switch {P : Finset ℕ} {Q D t L : ℕ}
   let q : ℕ := 2^t
   let Y : ℕ := Q*2^L
   have hq : 0 < q := by positivity
-  obtain ⟨r, hr, hr'⟩ := large_fiber (q := q) (Y := Y) (f := fun p ↦ p%q)
-    hq (fun p _ ↦ Nat.mod_lt p hq) hc
-  let T := P.filter (fun p ↦ p % q = r)
-  let S := T.image (fun p ↦ p / q)
+  obtain ⟨r, hr, hr'⟩ := large_fiber (q := q) (Y := Y) (f := λ p ↦ p%q)
+    hq (λ p _ ↦ Nat.mod_lt p hq) hc
+  let T := P.filter (λ p ↦ p % q = r)
+  let S := T.image (λ p ↦ p / q)
   have hS : S ⊆ range Y := by
     intro p hp
-    obtain ⟨a, ha, rfl⟩ := mem_image.mp hp
-    have ha' := (hP a (mem_filter.mp ha).1).1
+    obtain ⟨a, ha, rfl⟩ := mI.mp hp
+    have ha' := (hP a (mF.mp ha).1).1
     exact mem_range.mpr ((Nat.div_lt_iff_lt_mul hq).mpr (by simpa [q, Y, mul_comm] using ha'))
   have hSc : Y ≤ D*S.card := by
-    rw [show S.card = T.card from card_image_of_injOn (fun _ a _ b e ↦
-      eq_of_div_and_mod e ((mem_filter.mp a).2.trans (mem_filter.mp b).2.symm))]
+    rw [show S.card = T.card from card_image_of_injOn (λ _ a _ b e ↦
+      eq_of_div_and_mod e ((mF.mp a).2.trans (mF.mp b).2.symm))]
     exact hr'
   obtain ⟨i, hi, j, hj, k, hk, l, hl, he, hij, hik, hil, hjk⟩ :=
     four_points hQ hD hH hS hSc
@@ -623,16 +617,16 @@ lemma rect_switch {P : Finset ℕ} {Q D t L : ℕ}
     apply hik
     obtain rfl : i = k := by omega
     rfl
-  obtain ⟨a, ha, rfl⟩ := mem_image.mp hi
-  obtain ⟨b, hb, rfl⟩ := mem_image.mp hj
-  obtain ⟨c, hc', rfl⟩ := mem_image.mp hk
-  obtain ⟨d, hd, rfl⟩ := mem_image.mp hl
+  obtain ⟨a, ha, rfl⟩ := mI.mp hi
+  obtain ⟨b, hb, rfl⟩ := mI.mp hj
+  obtain ⟨c, hc', rfl⟩ := mI.mp hk
+  obtain ⟨d, hd, rfl⟩ := mI.mp hl
   have decomp (p : ℕ) (hp : p ∈ T) : p = r+q*(p/q) := by
-    rw [← (mem_filter.mp hp).2, Nat.mod_add_div]
+    rw [← (mF.mp hp).2, Nat.mod_add_div]
   have hsum : a + d = b + c := by
     conv_lhs => rw [decomp a ha, decomp d hd]
     conv_rhs => rw [decomp b hb, decomp c hc']
-    linarith [congrArg (fun x : ℕ ↦ q*x) he]
+    linarith [congrArg (λ x : ℕ ↦ q*x) he]
   have hdif (p u : ℕ) (hp : p ∈ T) (hu : u ∈ T) :
       (u : ℤ) - p = (2:ℤ)^t*((u/q:ℕ):ℤ) - (2:ℤ)^t*((p/q:ℕ):ℤ) := by
     have heq : (u:ℤ)-(p:ℤ) = (q:ℤ)*(((u/q:ℕ):ℤ)-((p/q:ℕ):ℤ)) := by
@@ -658,15 +652,15 @@ lemma rect_switch {P : Finset ℕ} {Q D t L : ℕ}
     rw [hdif a b ha hb, hdif a c ha hc']
     rw [← mul_sub, ← mul_sub, hxu, hyv, show 2*t=t+t by omega, pow_add, pow_add, pow_add]
     ring
-  have hab : a ≠ b := fun h ↦ hij (by rw [h])
-  have hac : a ≠ c := fun h ↦ hik (by rw [h])
-  have had : a ≠ d := fun h ↦ hil (by rw [h])
-  have hbc : b ≠ c := fun h ↦ hjk (by rw [h])
-  have hbd : b ≠ d := fun h ↦ hjl (by rw [h])
-  have hcd : c ≠ d := fun h ↦ hkl (by rw [h])
+  have hab : a ≠ b := λ h ↦ hij (by rw [h])
+  have hac : a ≠ c := λ h ↦ hik (by rw [h])
+  have had : a ≠ d := λ h ↦ hil (by rw [h])
+  have hbc : b ≠ c := λ h ↦ hjk (by rw [h])
+  have hbd : b ≠ d := λ h ↦ hjl (by rw [h])
+  have hcd : c ≠ d := λ h ↦ hkl (by rw [h])
   obtain ⟨w, hw⟩ := Switch.of_rectangle hsum hab hac had hbc hbd hcd
-    (hP a (mem_filter.mp ha).1).2 (hP b (mem_filter.mp hb).1).2
-    (hP c (mem_filter.mp hc').1).2 (hP d (mem_filter.mp hd).1).2 hval
+    (hP a (mF.mp ha).1).2 (hP b (mF.mp hb).1).2
+    (hP c (mF.mp hc').1).2 (hP d (mF.mp hd).1).2 hval
   refine ⟨⟨2*t+u+v, w⟩, ?_, ?_, ?_, ?_⟩
   · change 2*t ≤ 2*t+u+v
     omega
@@ -675,9 +669,9 @@ lemma rect_switch {P : Finset ℕ} {Q D t L : ℕ}
   · change w.used ⊆ P
     rw [hw]
     intro p hp
-    simp only [mem_insert, mem_singleton] at hp
+    simp only [mN, mem_singleton] at hp
     rcases hp with rfl | rfl | rfl | rfl <;>
-      exact (mem_filter.mp (by assumption : p ∈ T)).1
+      exact (mF.mp (by assumption : p ∈ T)).1
   · change w.used.card ≤ 4
     rw [hw]
     have h1 := card_insert_le a ({b,c,d} : Finset ℕ)
@@ -696,16 +690,16 @@ lemma pick_many_switches {J : TaggedSwitch → Prop} {m : ℕ}
   induction m with
   | zero => exact ⟨∅, by simp⟩
   | succ m ih =>
-    obtain ⟨S, hSc, hSj, hSd⟩ := ih (fun F hF ↦ h F (by omega))
+    obtain ⟨S, hSc, hSj, hSd⟩ := ih (λ F hF ↦ h F (by omega))
     let F := S.biUnion switchUsed
     have hF : F.card ≤ 4*m := by
       calc
         F.card ≤ ∑ u ∈ S, (switchUsed u).card := card_biUnion_le
-        _ ≤ ∑ _ ∈ S, 4 := sum_le_sum fun u hu ↦ (hSj u hu).2
+        _ ≤ ∑ _ ∈ S, 4 := sum_le_sum λ u hu ↦ (hSj u hu).2
         _ = _ := by simp [hSc, mul_comm]
     obtain ⟨w, hw, hWc, hWd⟩ := h F (by omega)
-    have hsub (u : TaggedSwitch) (hu : u ∈ S) : switchUsed u ⊆ F := fun p hp ↦
-      mem_biUnion.mpr ⟨u, hu, hp⟩
+    have hsub (u : TaggedSwitch) (hu : u ∈ S) : switchUsed u ⊆ F := λ p hp ↦
+      mB.mpr ⟨u, hu, hp⟩
     have hn : w ∉ S := by
       intro hws
       have hh := hWd.mono_left (hsub w hws)
@@ -713,16 +707,16 @@ lemma pick_many_switches {J : TaggedSwitch → Prop} {m : ℕ}
       exact hnon.ne_empty (disjoint_self.mp hh)
     refine ⟨insert w S, by simp [hn, hSc], ?_, ?_⟩
     · intro u hu
-      rcases mem_insert.mp hu with rfl | hu
+      rcases mN.mp hu with rfl | hu
       · exact ⟨hw,hWc⟩
       · exact hSj u hu
     · intro u hu v hv hne
-      rcases mem_insert.mp hu with hu' | hu'
+      rcases mN.mp hu with hu' | hu'
       · subst u
-        rcases mem_insert.mp hv with hv' | hv'
+        rcases mN.mp hv with hv' | hv'
         · exact (hne hv'.symm).elim
         · exact (hWd.mono_left (hsub v hv')).symm
-      · rcases mem_insert.mp hv with hv' | hv'
+      · rcases mN.mp hv with hv' | hv'
         · subst v
           exact hWd.mono_left (hsub u hu')
         · exact hSd u hu' v hv' hne
@@ -731,14 +725,14 @@ lemma Switch.promote_many {ι : Type*} {v : ℕ} (hv : 2 ≤ v) (d : ℕ)
     (I : Finset ι) (f : ι → Switch v)
     (hI : 2^d ≤ I.card) (hC : ∀ i ∈ I, (f i).used.card ≤ 4)
     (hD : ∀ i ∈ I, ∀ j ∈ I, i ≠ j → Disjoint (f i).used (f j).used) :
-    ∃ w : Switch (v+d), w.used ⊆ I.biUnion (fun i ↦ (f i).used) ∧
+    ∃ w : Switch (v+d), w.used ⊆ I.biUnion (λ i ↦ (f i).used) ∧
       w.used.card ≤ 4*2^d := by
   classical
   induction d generalizing I with
   | zero =>
     have hpos : 0 < I.card := by simpa using hI
     obtain ⟨i, hi⟩ := card_pos.mp hpos
-    exact ⟨f i, fun _ hp ↦ mem_biUnion.mpr ⟨i,hi,hp⟩, by simpa using hC i hi⟩
+    exact ⟨f i, λ _ hp ↦ mB.mpr ⟨i,hi,hp⟩, by simpa using hC i hi⟩
   | succ d ih =>
     have hle : 2^d ≤ I.card := (pow_le_pow_right₀ (by decide : 1 ≤ (2:ℕ)) (by omega)).trans hI
     obtain ⟨A, hA, hAc⟩ := exists_subset_card_eq hle
@@ -749,25 +743,25 @@ lemma Switch.promote_many {ι : Type*} {v : ℕ} (hv : 2 ≤ v) (d : ℕ)
       rw [pow_succ] at hI
       omega
     obtain ⟨a, ha, haC⟩ := ih A (by rw [hAc])
-      (fun i hi ↦ hC i (hA hi)) (fun i hi j hj h ↦ hD i (hA hi) j (hA hj) h)
+      (λ i hi ↦ hC i (hA hi)) (λ i hi j hj h ↦ hD i (hA hi) j (hA hj) h)
     obtain ⟨b, hb, hbC⟩ := ih B hBcard
-      (fun i hi ↦ hC i (hB hi)) (fun i hi j hj h ↦ hD i (hB hi) j (hB hj) h)
+      (λ i hi ↦ hC i (hB hi)) (λ i hi j hj h ↦ hD i (hB hi) j (hB hj) h)
     have hab : Disjoint a.used b.used := by
       rw [disjoint_left]
       intro p hpa hpb
-      obtain ⟨i, hi, hip⟩ := mem_biUnion.mp (ha hpa)
-      obtain ⟨j, hj, hjp⟩ := mem_biUnion.mp (hb hpb)
-      have hne : i ≠ j := fun e ↦ (mem_sdiff.mp hj).2 (e ▸ hi)
+      obtain ⟨i, hi, hip⟩ := mB.mp (ha hpa)
+      obtain ⟨j, hj, hjp⟩ := mB.mp (hb hpb)
+      have hne : i ≠ j := λ e ↦ (mem_sdiff.mp hj).2 (e ▸ hi)
       exact disjoint_left.mp (hD i (hA hi) j (hB hj) hne) hip hjp
     obtain ⟨w, hw⟩ := promote_pair (show 2 ≤ v+d by omega) a b hab
     refine ⟨w, ?_, ?_⟩
     · rw [hw]
       intro p hp
       rcases mem_union.mp hp with hp | hp
-      · obtain ⟨i, hi, hip⟩ := mem_biUnion.mp (ha hp)
-        exact mem_biUnion.mpr ⟨i, hA hi, hip⟩
-      · obtain ⟨i, hi, hip⟩ := mem_biUnion.mp (hb hp)
-        exact mem_biUnion.mpr ⟨i, hB hi, hip⟩
+      · obtain ⟨i, hi, hip⟩ := mB.mp (ha hp)
+        exact mB.mpr ⟨i, hA hi, hip⟩
+      · obtain ⟨i, hi, hip⟩ := mB.mp (hb hp)
+        exact mB.mpr ⟨i, hB hi, hip⟩
     · rw [hw, pow_succ]
       have hc := card_union_le a.used b.used
       omega
@@ -787,36 +781,36 @@ lemma common_level_switch {S : Finset TaggedSwitch} {lo j : ℕ} (hlo : 2 ≤ lo
   have hl : lo ≤ j := by
     obtain ⟨_, ha⟩ := hnon
     exact (mem_Icc.mp ha).1.trans (mem_Icc.mp ha).2
-  obtain ⟨v, hv, hv'⟩ := R.exists_max_image (fun v ↦ (S.filter fun w ↦ w.1 = v).card) hnon
-  let T := S.filter (fun w ↦ w.1 = v)
+  obtain ⟨v, hv, hv'⟩ := R.exists_max_image (λ v ↦ (S.filter λ w ↦ w.1 = v).card) hnon
+  let T := S.filter (λ w ↦ w.1 = v)
   have he := card_le_bound_by_fiber (s := S) (f := Sigma.fst) (t := R)
-    (fun w hw ↦ mem_Icc.mpr (hSj w hw)) hv'
+    (λ w hw ↦ mem_Icc.mpr (hSj w hw)) hv'
   have hc : R.card = j-lo+1 := by simp [R, Nat.card_Icc]; omega
   have ht : 2^(j-v) ≤ T.card := by
     have hm := hSc.trans he
     rw [hc] at hm
     exact (pow_le_pow_right₀ (by decide : 1 ≤ (2:ℕ)) (by have := (mem_Icc.mp hv).1; omega)).trans
       (Nat.le_of_mul_le_mul_left hm (by omega))
-  let f (x : T) : Switch v := (mem_filter.mp x.2).2 ▸ x.1.2
+  let f (x : T) : Switch v := (mF.mp x.2).2 ▸ x.1.2
   have hf (x : T) : (f x).used = switchUsed x.1 :=
-    cast_used (mem_filter.mp x.2).2 x.1.2
+    cast_used (mF.mp x.2).2 x.1.2
   have hv1 := (mem_Icc.mp hv).1
   have hv2 := (mem_Icc.mp hv).2
   obtain ⟨w, hw, hwc⟩ := Switch.promote_many (show 2 ≤ v by omega) (j-v)
     (Finset.univ : Finset T) f (by simpa using ht)
-    (fun i _ ↦ by rw [hf]; exact hSu i.1 (mem_filter.mp i.2).1)
-    (fun i _ j _ hij ↦ by
+    (λ i _ ↦ by rw [hf]; exact hSu i.1 (mF.mp i.2).1)
+    (λ i _ j _ hij ↦ by
       rw [hf, hf]
-      exact hSd _ (mem_filter.mp i.2).1 _ (mem_filter.mp j.2).1
-        (fun h ↦ hij (Subtype.ext h)))
+      exact hSd _ (mF.mp i.2).1 _ (mF.mp j.2).1
+        (λ h ↦ hij (Subtype.ext h)))
   have hre : v + (j-v) = j := by omega
   refine ⟨hre ▸ w, ?_, ?_⟩
   · rw [cast_used]
     intro p hp
-    obtain ⟨i, _, hip⟩ := mem_biUnion.mp (hw hp)
-    exact mem_biUnion.mpr ⟨i.1, (mem_filter.mp i.2).1, hf i ▸ hip⟩
+    obtain ⟨i, _, hip⟩ := mB.mp (hw hp)
+    exact mB.mpr ⟨i.1, (mF.mp i.2).1, hf i ▸ hip⟩
   · rw [cast_used]
-    exact hwc.trans (Nat.mul_le_mul_left _ (pow_le_pow_right₀
+    exact hwc.trans (mL _ (pow_le_pow_right₀
       (by decide : 1 ≤ (2:ℕ)) (by omega)))
 
 lemma density_two_power (n : ℕ) (hn : 8 ≤ n) : 8*(5*n+100) ≤ (2:ℕ)^(n/2+7) := by
@@ -830,20 +824,17 @@ lemma density_two_power (n : ℕ) (hn : 8 ≤ n) : 8*(5*n+100) ≤ (2:ℕ)^(n/2+
 
 lemma stage_index_bound (n j : ℕ) (hn : 8 ≤ n) (hj : j < 8*n+8) :
     j+1 ≤ (2:ℕ)^(n+8) := by
-  have hx := Nat.mul_le_mul_left 4 (two_linear_le_pow (m:=n) (by omega))
+  have hx := mL 4 (two_linear_le_pow (m:=n) (by omega))
   have hh : 4*2^n = (2:ℕ)^(n+2) := by rw [pow_add]; norm_num; omega
   rw [hh] at hx
   exact (show j+1 ≤ 4*(2*(n+1)) by omega).trans (hx.trans (pow_two_mono (by omega)))
 
-end MSE3720724
 
 -- Quantitative supply and size bounds for each large level.
 
-namespace MSE3720724
 
-open Finset
 
-private lemma four_mul_pow_two (a : ℕ) : 4*(2:ℕ)^a = 2^(a+2) := by
+lemma four_mul_pow_two (a : ℕ) : 4*(2:ℕ)^a = 2^(a+2) := by
   calc
     4*(2:ℕ)^a = 2^a*4 := Nat.mul_comm 4 _
     _ = _ := (pow_add (2:ℕ) a 2).symm
@@ -897,10 +888,10 @@ lemma high_switch_exists (j : ℕ) (hj : 64 ≤ j) (F : Finset ℕ)
       omega
     have hd : 8*M ≤ D := density_two_power n hn
     calc
-      2*X ≤ 2*((2*M)*Nat.primeCounting' X) := Nat.mul_le_mul_left 2 hlo
-      _ ≤ 2*((2*M)*(2*(P.card+1))) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hcount)
+      2*X ≤ 2*((2*M)*Nat.primeCounting' X) := mL 2 hlo
+      _ ≤ 2*((2*M)*(2*(P.card+1))) := mL _ (mL _ hcount)
       _ = (8*M)*(P.card+1) := by ring
-      _ ≤ D*(P.card+1) := Nat.mul_le_mul_right _ hd
+      _ ≤ D*(P.card+1) := mR _ hd
   have hSupply (G : Finset ℕ) (hG : G.card ≤ 4*R) :
       X ≤ D*(P \ (F∪G)).card := by
     have hu := card_union_le F G
@@ -925,55 +916,53 @@ lemma high_switch_exists (j : ℕ) (hj : 64 ≤ j) (F : Finset ℕ)
       refine (card_le_card (show P ⊆ (P \ (F∪G)) ∪ (F∪G) by
         intro p hp
         by_cases hh : p ∈ F ∪ G
-        · exact mem_union_right _ hh
-        · exact mem_union_left _ (mem_sdiff.mpr ⟨hp,hh⟩))).trans (card_union_le _ _)
-    have hmul := hpCount.trans (Nat.mul_le_mul_left D (Nat.add_le_add_right hP 1))
+        · exact rU _ hh
+        · exact lU _ (mem_sdiff.mpr ⟨hp,hh⟩))).trans (card_union_le _ _)
+    have hmul := hpCount.trans (mL D (Nat.add_le_add_right hP 1))
     have he : D*((P \ (F∪G)).card+(F∪G).card+1) =
         D*(P \ (F∪G)).card + D*((F∪G).card+1) := by ring
     rw [he] at hmul
     omega
-  let J : TaggedSwitch → Prop := fun w ↦ 2*t ≤ w.1 ∧ w.1 ≤ j ∧
+  let J : TaggedSwitch → Prop := λ w ↦ 2*t ≤ w.1 ∧ w.1 ≤ j ∧
     switchUsed w ⊆ P \ F
   have hPick (G : Finset ℕ) (hG : G.card ≤ 4*R) :
       ∃ w : TaggedSwitch, J w ∧ (switchUsed w).card ≤ 4 ∧ Disjoint G (switchUsed w) := by
     have hpool : ∀ p ∈ P \ (F∪G), p < 2^t*(Q*2^L) ∧ p.Prime ∧ Odd p := by
       rw [hX]
-      exact fun p hp ↦ evenPrimePool_data (mem_sdiff.mp hp).1
+      exact λ p hp ↦ evenPrimePool_data (mem_sdiff.mp hp).1
     obtain ⟨w, hw, hv, hsub, hcard⟩ := rect_switch hQ hD hH hpool (by rw [hX]; exact hSupply G hG)
     have hs : switchUsed w ⊆ P \ F := by
       intro p hp
       have hp' := mem_sdiff.mp (hsub hp)
-      exact mem_sdiff.mpr ⟨hp'.1, fun h ↦ hp'.2 (mem_union_left _ h)⟩
+      exact mem_sdiff.mpr ⟨hp'.1, λ h ↦ hp'.2 (lU _ h)⟩
     refine ⟨w, ⟨hw, by omega, hs⟩, hcard, ?_⟩
-    exact disjoint_left.mpr (fun p hp hwp ↦ (mem_sdiff.mp (hsub hwp)).2 (mem_union_right _ hp))
+    exact disjoint_left.mpr (λ p hp hwp ↦ (mem_sdiff.mp (hsub hwp)).2 (rU _ hp))
   obtain ⟨S, hS, hSj, hSd⟩ := pick_many_switches hPick
-  obtain ⟨w, hw, hwc⟩ := common_level_switch ht0 (fun w hw ↦ (hSj w hw).1.1 |> fun h ↦
-    ⟨h,(hSj w hw).1.2.1⟩) (by rw [hS]; exact hE) (fun w hw ↦ (hSj w hw).2) hSd
+  obtain ⟨w, hw, hwc⟩ := common_level_switch ht0 (λ w hw ↦ (hSj w hw).1.1 |> λ h ↦
+    ⟨h,(hSj w hw).1.2.1⟩) (by rw [hS]; exact hE) (λ w hw ↦ (hSj w hw).2) hSd
   have hsub : w.used ⊆ P \ F := by
     intro p hp
-    obtain ⟨u, hu, hup⟩ := mem_biUnion.mp (hw hp)
+    obtain ⟨u, hu, hup⟩ := mB.mp (hw hp)
     exact (hSj u hu).1.2.2 hup
   have hcard : w.used.card ≤ 2^(2*n+49) := by
     refine hwc.trans ?_
     rw [show (4:ℕ)=2^2 by decide, ← pow_add]
     exact pow_two_mono (by dsimp [t]; omega)
   refine ⟨w, hsub.trans sdiff_subset, disjoint_left.mpr ?_, hcard, ?_⟩
-  · exact fun p hp hw ↦ (mem_sdiff.mp (hsub hw)).2 hp
+  · exact λ p hp hw ↦ (mem_sdiff.mp (hsub hw)).2 hp
   · have hsum := psum_bound (s := w.left) (X := X)
-      (fun p hp ↦ (evenPrimePool_data (mem_sdiff.mp (hsub (w.left_subset hp))).1).1.le)
+      (λ p hp ↦ (evenPrimePool_data (mem_sdiff.mp (hsub (w.left_subset hp))).1).1.le)
     have hc := (card_le_card w.left_subset).trans hcard
     calc
       _ ≤ w.left.card*X := hsum
-      _ ≤ 2^(2*n+49)*X := Nat.mul_le_mul_right _ hc
+      _ ≤ 2^(2*n+49)*X := mR _ hc
       _ = _ := by
         change (2:ℕ)^(2*n+49)*2^(5*n+100) = 2^(7*n+149)
         rw [← pow_add, show 2*n+49+(5*n+100)=7*n+149 by omega]
 
-end MSE3720724
 
 -- Finite starting data, with primality checked by Lucas certificates.
 
-namespace MSE3720724
 
 
 -- Sources of the individual prime checks used in the certificates below.
@@ -1025,27 +1014,57 @@ namespace MSE3720724
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H3.R1.H3.R1.H1.R2.H2.R2.H2.R1.H2.R1.H1.lean (proof of this lemma)
 -- Prime 2796203
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H3.R1.H2.R3.H3.R2.H1.lean (proof of this lemma)
-private abbrev factPair (p : ℕ) (k : ℕ := 1) (h : p.Prime := by norm_num) : Nat.Primes × ℕ := (⟨p,h⟩,k)
+-- Binary powering adapted from the Pisano certificate in PR 261088.
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/261088
+def powmod (p a n : ℕ) : ℕ :=
+  Nat.binaryRec (motive := λ _ ↦ ℕ) (1 % p)
+    (λ b _ t ↦ if b then (t * t % p * a) % p else t * t % p) n
 
-private theorem cert {n : ℕ} (a : ZMod n) (L : List (Nat.Primes × ℕ))
-    (hf : (L.map fun x => x.1.val ^ x.2).prod = n-1 := by decide)
-    (ha : a ^ (n-1) = 1 := by reduce_mod_char)
-    (ht : ∀ x ∈ L, a ^ ((n-1)/x.1.val) ≠ 1 := by
-      simp [List.forall_mem_cons, factPair]
-      repeat' apply And.intro
-      all_goals reduce_mod_char <;> decide) : n.Prime := by
-  refine lucas_primality n a ha fun q hq hd => ?_
-  rw [← hf] at hd
+lemma cast_powmod (p a n : ℕ) :
+    ((powmod p a n : ℕ) : ZMod p) = (a : ZMod p) ^ n := by
+  induction n using Nat.binaryRec' with
+  | zero => simp [powmod, Nat.binaryRec_zero, ZMod.natCast_mod]
+  | bit b n h ih =>
+    unfold powmod
+    rw [Nat.binaryRec_eq _ _ (Or.inr h)]
+    change ((if b then (powmod p a n * powmod p a n % p * a) % p
+      else powmod p a n * powmod p a n % p : ℕ) : ZMod p) = _
+    cases b
+    · simp only [Bool.false_eq_true, if_false, ZMod.natCast_mod, Nat.cast_mul, ih]
+      change (a : ZMod p) ^ n * (a : ZMod p) ^ n = (a : ZMod p) ^ (2 * n)
+      rw [two_mul, pow_add]
+    · simp only [if_true, ZMod.natCast_mod, Nat.cast_mul, ih]
+      change (a : ZMod p) ^ n * (a : ZMod p) ^ n * (a : ZMod p) = (a : ZMod p) ^ (2 * n + 1)
+      rw [pow_succ, two_mul, pow_add]
+
+abbrev factPair (p : ℕ) (h : p.Prime := by norm_num) : Nat.Primes := ⟨p,h⟩
+
+-- Every prime factor of n-1 occurs in the augmented list. Its seventh
+-- power covers all multiplicities in these certificates.
+abbrev factors (L : List Nat.Primes) :=
+  factPair 2 :: factPair 3 :: factPair 5 :: factPair 7 :: L
+
+lemma cert {n : ℕ} (a : ℕ) (L : List Nat.Primes)
+    (hf : n-1 ∣ ((factors L).map (·.val)).prod ^ 7 := by decide)
+    (ha : powmod n a (n-1) = 1 := by decide)
+    (ht : ∀ x ∈ factors L, powmod n a ((n-1)/x.val) % n ≠ 1 % n := by decide) :
+    n.Prime := by
+  refine lucas_primality n (a : ZMod n) ?_ λ q hq hd ↦ ?_
+  · rw [← cast_powmod, ha, Nat.cast_one]
+  have hp := hq.dvd_of_dvd_pow (dvd_trans hd hf)
   clear hf
-  induction L with
-  | nil => exact (hq.not_dvd_one (by simpa using hd)).elim
+  generalize factors L = R at ht hp
+  induction R with
+  | nil => exact (hq.not_dvd_one (by simpa using hp)).elim
   | cons x l ih =>
-    rw [List.map_cons, List.prod_cons, hq.dvd_mul] at hd
-    rcases hd with h | h
-    · have he := (x.1.property.dvd_iff_eq hq.ne_one).mp (hq.dvd_of_dvd_pow h)
-      rw [← he]
-      exact ht x (by simp)
-    · exact ih (fun y hy => ht y (by simp [hy])) h
+    rw [List.map_cons, List.prod_cons, hq.dvd_mul] at hp
+    rcases hp with h | h
+    · rw [← (x.property.dvd_iff_eq hq.ne_one).mp h]
+      intro e
+      apply ht x (by simp)
+      apply (ZMod.natCast_eq_natCast_iff _ _ _).mp
+      rw [cast_powmod, Nat.cast_one, e]
+    · exact ih (λ y hy ↦ ht y (by simp [hy])) h
 
 def seedData : List (ℕ × ℕ) := [
   (101, 103),
@@ -1135,249 +1154,218 @@ def lowData : List (ℕ × ℕ × ℕ × ℕ) := [
   (4027, 6442454971, 19327356859, 25769807803),
   (479, 6442451423, 38654706143, 45097157087)]
 
-set_option maxHeartbeats 6000000 in
-theorem seedAllPrime : ∀ a ∈ seedData, a.1.Prime ∧ a.2.Prime := by
+set_option maxHeartbeats 12000000 in
+lemma seedAllPrime : ∀ a ∈ seedData, a.1.Prime ∧ a.2.Prime := by
   intro a ha
   simp only [seedData, List.mem_cons, List.not_mem_nil, or_false] at ha
   rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals dsimp only
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
+  iterate 13 norm_num
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 19 2, factPair 23]⟩
+      cert 5 [factPair 19, factPair 23]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2 2, factPair 3, factPair 2753]⟩
+      cert 2 [factPair 2753]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2 4, factPair 4111]⟩
+      cert 3 [factPair 4111]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2, factPair 3 2, factPair 5, factPair 1459]⟩
+      cert 3 [factPair 1459]⟩
   · exact ⟨by norm_num,
-      cert 7 [factPair 2, factPair 5, factPair 26251 1 (cert 2 [factPair 2, factPair 3, factPair 5 4, factPair 7])]⟩
+      cert 7 [factPair 26251 (cert 2 [])]⟩
   · exact ⟨by norm_num,
-      cert 22 [factPair 2 3, factPair 3 2, factPair 5, factPair 31, factPair 47]⟩
+      cert 22 [factPair 31, factPair 47]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 23, factPair 151 2]⟩
+      cert 5 [factPair 23, factPair 151]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2 2, factPair 3, factPair 11, factPair 15889 1 (cert 21 [factPair 2 4, factPair 3, factPair 331])]⟩
+      cert 2 [factPair 11, factPair 15889 (cert 21 [factPair 331])]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 13, factPair 29, factPair 5563]⟩
+      cert 5 [factPair 13, factPair 29, factPair 5563]⟩
 
-set_option maxHeartbeats 6000000 in
-theorem lowAllPrime : ∀ a ∈ lowData, a.1.Prime ∧ a.2.1.Prime ∧ a.2.2.1.Prime ∧ a.2.2.2.Prime := by
+set_option maxHeartbeats 12000000 in
+lemma lowAllPrime : ∀ a ∈ lowData, a.1.Prime ∧ a.2.1.Prime ∧ a.2.2.1.Prime ∧ a.2.2.2.Prime := by
   intro a ha
   simp only [lowData, List.mem_cons, List.not_mem_nil, or_false] at ha
   rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals dsimp only
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
-  · norm_num
+  iterate 17 norm_num
   · exact ⟨by norm_num, by norm_num, by norm_num,
-      cert 2 [factPair 2, factPair 5501]⟩
+      cert 2 [factPair 5501]⟩
   · exact ⟨by norm_num, by norm_num,
-      cert 3 [factPair 2 3, factPair 1367],
-      cert 3 [factPair 2 3, factPair 17, factPair 103]⟩
+      cert 3 [factPair 1367],
+      cert 3 [factPair 17, factPair 103]⟩
   · exact ⟨by norm_num, by norm_num,
-      cert 3 [factPair 2, factPair 3 2, factPair 1051],
-      cert 3 [factPair 2, factPair 3, factPair 5, factPair 733]⟩
+      cert 3 [factPair 1051],
+      cert 3 [factPair 733]⟩
   · exact ⟨by norm_num, by norm_num,
-      cert 3 [factPair 2, factPair 3 2, factPair 1151],
-      cert 5 [factPair 2, factPair 3, factPair 11 2, factPair 37]⟩
+      cert 3 [factPair 1151],
+      cert 5 [factPair 11, factPair 37]⟩
   · exact ⟨by norm_num, by norm_num,
-      cert 2 [factPair 2, factPair 18773 1 (cert 2 [factPair 2 2, factPair 13, factPair 19 2])],
-      cert 6 [factPair 2, factPair 5, factPair 17, factPair 257]⟩
+      cert 2 [factPair 18773 (cert 2 [factPair 13, factPair 19])],
+      cert 6 [factPair 17, factPair 257]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2 3, factPair 1697],
-      cert 3 [factPair 2 3, factPair 19, factPair 251],
-      cert 6 [factPair 2 3, factPair 5, factPair 13, factPair 97]⟩
+      cert 3 [factPair 1697],
+      cert 3 [factPair 19, factPair 251],
+      cert 6 [factPair 13, factPair 97]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2, factPair 5 2, factPair 269],
-      cert 2 [factPair 2, factPair 5, factPair 7489],
-      cert 2 [factPair 2, factPair 7, factPair 13, factPair 479]⟩
+      cert 2 [factPair 269],
+      cert 2 [factPair 7489],
+      cert 2 [factPair 13, factPair 479]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2 2, factPair 7027],
-      cert 2 [factPair 2 2, factPair 5, factPair 3863],
-      cert 5 [factPair 2 2, factPair 7, factPair 3637]⟩
+      cert 2 [factPair 7027],
+      cert 2 [factPair 3863],
+      cert 5 [factPair 3637]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2 2, factPair 3, factPair 7, factPair 13, factPair 23],
-      cert 2 [factPair 2 2, factPair 3 2, factPair 4111],
-      cert 5 [factPair 2 2, factPair 3, factPair 73, factPair 197]⟩
+      cert 5 [factPair 13, factPair 23],
+      cert 2 [factPair 4111],
+      cert 5 [factPair 73, factPair 197]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2 4, factPair 7, factPair 11, factPair 41],
-      cert 3 [factPair 2 4, factPair 71, factPair 131],
-      cert 3 [factPair 2 4, factPair 12373 1 (cert 2 [factPair 2 2, factPair 3, factPair 1031])]⟩
+      cert 3 [factPair 11, factPair 41],
+      cert 3 [factPair 71, factPair 131],
+      cert 3 [factPair 12373 (cert 2 [factPair 1031])]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2 2, factPair 3, factPair 5, factPair 7, factPair 11 2],
-      cert 2 [factPair 2 2, factPair 3, factPair 5, factPair 4943],
-      cert 2 [factPair 2 2, factPair 3, factPair 47, factPair 613]⟩
+      cert 2 [factPair 11],
+      cert 2 [factPair 4943],
+      cert 2 [factPair 47, factPair 613]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2 2, factPair 3 3, factPair 5 2, factPair 37],
-      cert 6 [factPair 2 2, factPair 3, factPair 24709 1 (cert 2 [factPair 2 2, factPair 3, factPair 29, factPair 71])],
-      cert 2 [factPair 2 2, factPair 3 2, factPair 11, factPair 997]⟩
+      cert 2 [factPair 37],
+      cert 6 [factPair 24709 (cert 2 [factPair 29, factPair 71])],
+      cert 2 [factPair 11, factPair 997]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 127, factPair 389],
-      cert 5 [factPair 2, factPair 11, factPair 26833 1 (cert 5 [factPair 2 4, factPair 3, factPair 13, factPair 43])],
-      cert 13 [factPair 2, factPair 5, factPair 68863 1 (cert 3 [factPair 2, factPair 3, factPair 23, factPair 499])]⟩
+      cert 5 [factPair 127, factPair 389],
+      cert 5 [factPair 11, factPair 26833 (cert 5 [factPair 13, factPair 43])],
+      cert 13 [factPair 68863 (cert 3 [factPair 23, factPair 499])]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2, factPair 3, factPair 33211 1 (cert 2 [factPair 2, factPair 3 4, factPair 5, factPair 41])],
-      cert 5 [factPair 2, factPair 3, factPair 11, factPair 47, factPair 191],
-      cert 18 [factPair 2, factPair 3, factPair 5, factPair 29, factPair 907]⟩
+      cert 2 [factPair 33211 (cert 2 [factPair 41])],
+      cert 5 [factPair 11, factPair 47, factPair 191],
+      cert 18 [factPair 29, factPair 907]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2 2, factPair 5, factPair 41, factPair 241],
-      cert 2 [factPair 2 2, factPair 5, factPair 13, factPair 19, factPair 239],
-      cert 2 [factPair 2 2, factPair 29, factPair 31, factPair 383]⟩
+      cert 2 [factPair 41, factPair 241],
+      cert 2 [factPair 13, factPair 19, factPair 239],
+      cert 2 [factPair 29, factPair 31, factPair 383]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2, factPair 3, factPair 137, factPair 479],
-      cert 3 [factPair 2, factPair 3 4, factPair 5, factPair 31, factPair 47],
-      cert 3 [factPair 2, factPair 3, factPair 262231 1 (cert 12 [factPair 2, factPair 3, factPair 5, factPair 8741])]⟩
+      cert 3 [factPair 137, factPair 479],
+      cert 3 [factPair 31, factPair 47],
+      cert 3 [factPair 262231 (cert 12 [factPair 8741])]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 3, factPair 41, factPair 1601],
-      cert 5 [factPair 2, factPair 3 2, factPair 43, factPair 3049],
-      cert 3 [factPair 2, factPair 3, factPair 7, factPair 65551 1 (cert 6 [factPair 2, factPair 3, factPair 5 2, factPair 19, factPair 23])]⟩
+      cert 5 [factPair 41, factPair 1601],
+      cert 5 [factPair 43, factPair 3049],
+      cert 3 [factPair 65551 (cert 6 [factPair 19, factPair 23])]⟩
   · exact ⟨by norm_num,
-      cert 10 [factPair 2 3, factPair 3 2, factPair 79, factPair 139],
-      cert 5 [factPair 2 3, factPair 3, factPair 98479 1 (cert 3 [factPair 2, factPair 3 2, factPair 5471])],
-      cert 11 [factPair 2 3, factPair 3 4, factPair 4861]⟩
+      cert 10 [factPair 79, factPair 139],
+      cert 5 [factPair 98479 (cert 3 [factPair 5471])],
+      cert 11 [factPair 4861]⟩
   · exact ⟨by norm_num,
-      cert 6 [factPair 2, factPair 3 2, factPair 7, factPair 13 2, factPair 37],
-      cert 3 [factPair 2, factPair 3, factPair 786673 1 (cert 5 [factPair 2 4, factPair 3 4, factPair 607])],
-      cert 19 [factPair 2, factPair 3 2, factPair 5, factPair 17, factPair 59, factPair 61]⟩
+      cert 6 [factPair 13, factPair 37],
+      cert 3 [factPair 786673 (cert 5 [factPair 607])],
+      cert 19 [factPair 17, factPair 59, factPair 61]⟩
   · exact ⟨by norm_num,
-      cert 11 [factPair 2 4, factPair 3, factPair 5, factPair 7, factPair 937],
-      cert 7 [factPair 2 4, factPair 3 2, factPair 73, factPair 449],
-      cert 7 [factPair 2 4, factPair 3, factPair 31, factPair 4229]⟩
+      cert 11 [factPair 937],
+      cert 7 [factPair 73, factPair 449],
+      cert 7 [factPair 31, factPair 4229]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2, factPair 3, factPair 11, factPair 23857 1 (cert 5 [factPair 2 4, factPair 3, factPair 7, factPair 71])],
-      cert 2 [factPair 2, factPair 3, factPair 71, factPair 22157 1 (cert 2 [factPair 2 2, factPair 29, factPair 191])],
-      cert 2 [factPair 2, factPair 3, factPair 1835291 1 (cert 2 [factPair 2, factPair 5, factPair 223, factPair 823])]⟩
+      cert 3 [factPair 11, factPair 23857 (cert 5 [factPair 71])],
+      cert 2 [factPair 71, factPair 22157 (cert 2 [factPair 29, factPair 191])],
+      cert 2 [factPair 1835291 (cert 2 [factPair 223, factPair 823])]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2 2, factPair 7, factPair 23, factPair 4889],
-      cert 2 [factPair 2 2, factPair 2359993 1 (cert 5 [factPair 2 3, factPair 3, factPair 107, factPair 919])],
-      cert 2 [factPair 2 2, factPair 5 2, factPair 127, factPair 991]⟩
+      cert 2 [factPair 23, factPair 4889],
+      cert 2 [factPair 2359993 (cert 5 [factPair 107, factPair 919])],
+      cert 2 [factPair 127, factPair 991]⟩
   · exact ⟨by norm_num,
-      cert 6 [factPair 2 2, factPair 3 2, factPair 87433 1 (cert 5 [factPair 2 3, factPair 3, factPair 3643])],
-      cert 2 [factPair 2 2, factPair 3, factPair 7, factPair 224717 1 (cert 2 [factPair 2 2, factPair 56179 1 (cert 3 [factPair 2, factPair 3 2, factPair 3121])])],
-      cert 6 [factPair 2 2, factPair 3 4, factPair 11, factPair 37, factPair 167]⟩
+      cert 6 [factPair 87433 (cert 5 [factPair 3643])],
+      cert 2 [factPair 224717 (cert 2 [factPair 56179 (cert 3 [factPair 3121])])],
+      cert 6 [factPair 11, factPair 37, factPair 167]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2, factPair 3 3, factPair 11, factPair 10607 1 (cert 5 [factPair 2, factPair 5303])],
-      cert 3 [factPair 2, factPair 3, factPair 5, factPair 629449 1 (cert 11 [factPair 2 3, factPair 3, factPair 26227 1 (cert 3 [factPair 2, factPair 3 2, factPair 31, factPair 47])])],
-      cert 6 [factPair 2, factPair 3 2, factPair 7 2, factPair 17, factPair 23, factPair 73]⟩
+      cert 3 [factPair 11, factPair 10607 (cert 5 [factPair 5303])],
+      cert 3 [factPair 629449 (cert 11 [factPair 26227 (cert 3 [factPair 31, factPair 47])])],
+      cert 6 [factPair 17, factPair 23, factPair 73]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 3 2, factPair 7, factPair 47, factPair 1063],
-      cert 5 [factPair 2, factPair 3, factPair 43, factPair 131, factPair 1117],
-      cert 3 [factPair 2, factPair 3 2, factPair 2446879 1 (cert 6 [factPair 2, factPair 3, factPair 7, factPair 17, factPair 23, factPair 149])]⟩
+      cert 5 [factPair 47, factPair 1063],
+      cert 5 [factPair 43, factPair 131, factPair 1117],
+      cert 3 [factPair 2446879 (cert 6 [factPair 17, factPair 23, factPair 149])]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2 3, factPair 59, factPair 149, factPair 179],
-      cert 3 [factPair 2 3, factPair 47, factPair 100411 1 (cert 2 [factPair 2, factPair 3, factPair 5, factPair 3347])],
-      cert 3 [factPair 2 3, factPair 7, factPair 199, factPair 4517]⟩
+      cert 3 [factPair 59, factPair 149, factPair 179],
+      cert 3 [factPair 47, factPair 100411 (cert 2 [factPair 3347])],
+      cert 3 [factPair 199, factPair 4517]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2 2, factPair 3146707 1 (cert 2 [factPair 2, factPair 3 2, factPair 59, factPair 2963])],
-      cert 2 [factPair 2 2, factPair 18875347 1 (cert 2 [factPair 2, factPair 3, factPair 7, factPair 29, factPair 15497 1 (cert 3 [factPair 2 3, factPair 13, factPair 149])])],
-      cert 2 [factPair 2 2, factPair 5 2, factPair 139, factPair 6337]⟩
+      cert 2 [factPair 3146707 (cert 2 [factPair 59, factPair 2963])],
+      cert 2 [factPair 18875347 (cert 2 [factPair 29, factPair 15497 (cert 3 [factPair 13, factPair 149])])],
+      cert 2 [factPair 139, factPair 6337]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2, factPair 5, factPair 13, factPair 31, factPair 6247],
-      cert 2 [factPair 2, factPair 11, factPair 331, factPair 10369 1 (cert 13 [factPair 2 7, factPair 3 4])],
-      cert 2 [factPair 2, factPair 50336441 1 (cert 3 [factPair 2 3, factPair 5, factPair 7, factPair 11, factPair 59, factPair 277])]⟩
+      cert 2 [factPair 13, factPair 31, factPair 6247],
+      cert 2 [factPair 11, factPair 331, factPair 10369 (cert 13 [])],
+      cert 2 [factPair 50336441 (cert 3 [factPair 11, factPair 59, factPair 277])]⟩
   · exact ⟨by norm_num,
-      cert 6 [factPair 2 2, factPair 3, factPair 23, factPair 67, factPair 1361],
-      cert 2 [factPair 2 2, factPair 3, factPair 12583061 1 (cert 3 [factPair 2 2, factPair 5, factPair 7, factPair 17 2, factPair 311])],
-      cert 2 [factPair 2 2, factPair 3, factPair 1367, factPair 10739 1 (cert 6 [factPair 2, factPair 7, factPair 13, factPair 59])]⟩
+      cert 6 [factPair 23, factPair 67, factPair 1361],
+      cert 2 [factPair 12583061 (cert 3 [factPair 17, factPair 311])],
+      cert 2 [factPair 1367, factPair 10739 (cert 6 [factPair 13, factPair 59])]⟩
   · exact ⟨by norm_num,
-      cert 10 [factPair 2 5, factPair 3 3, factPair 17, factPair 23, factPair 149],
-      cert 10 [factPair 2 5, factPair 3, factPair 7, factPair 37, factPair 6073],
-      cert 19 [factPair 2 5, factPair 3 2, factPair 5, factPair 139813 1 (cert 5 [factPair 2 2, factPair 3, factPair 61, factPair 191])]⟩
+      cert 10 [factPair 17, factPair 23, factPair 149],
+      cert 10 [factPair 37, factPair 6073],
+      cert 19 [factPair 139813 (cert 5 [factPair 61, factPair 191])]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2 4, factPair 19, factPair 23 2, factPair 313],
-      cert 3 [factPair 2 4, factPair 11, factPair 1715873 1 (cert 3 [factPair 2 5, factPair 29, factPair 43 2])],
-      cert 3 [factPair 2 4, factPair 1069, factPair 20599 1 (cert 3 [factPair 2, factPair 3, factPair 3433])]⟩
+      cert 3 [factPair 19, factPair 23, factPair 313],
+      cert 3 [factPair 11, factPair 1715873 (cert 3 [factPair 29, factPair 43])],
+      cert 3 [factPair 1069, factPair 20599 (cert 3 [factPair 3433])]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2 3, factPair 12583841 1 (cert 3 [factPair 2 5, factPair 5, factPair 78649 1 (cert 11 [factPair 2 3, factPair 3, factPair 29, factPair 113])])],
-      cert 3 [factPair 2 3, factPair 5, factPair 137, factPair 55109 1 (cert 2 [factPair 2 2, factPair 23, factPair 599])],
-      cert 3 [factPair 2 3, factPair 19, factPair 2649083 1 (cert 2 [factPair 2, factPair 131, factPair 10111 1 (cert 12 [factPair 2, factPair 3, factPair 5, factPair 337])])]⟩
+      cert 3 [factPair 12583841 (cert 3 [factPair 78649 (cert 11 [factPair 29, factPair 113])])],
+      cert 3 [factPair 137, factPair 55109 (cert 2 [factPair 23, factPair 599])],
+      cert 3 [factPair 19, factPair 2649083 (cert 2 [factPair 131, factPair 10111 (cert 12 [factPair 337])])]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 11, factPair 4575853 1 (cert 2 [factPair 2 2, factPair 3 4, factPair 29, factPair 487])],
-      cert 5 [factPair 2, factPair 1039, factPair 290657 1 (cert 3 [factPair 2 5, factPair 31, factPair 293])],
-      cert 5 [factPair 2, factPair 13 2, factPair 769, factPair 2711]⟩
+      cert 5 [factPair 11, factPair 4575853 (cert 2 [factPair 29, factPair 487])],
+      cert 5 [factPair 1039, factPair 290657 (cert 3 [factPair 31, factPair 293])],
+      cert 5 [factPair 13, factPair 769, factPair 2711]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2, factPair 3, factPair 127, factPair 264221 1 (cert 3 [factPair 2 2, factPair 5, factPair 11, factPair 1201])],
-      cert 11 [factPair 2, factPair 3 2, factPair 33554977 1 (cert 5 [factPair 2 5, factPair 3, factPair 7, factPair 13, factPair 23, factPair 167])],
-      cert 2 [factPair 2, factPair 3, factPair 19, factPair 41, factPair 172297 1 (cert 5 [factPair 2 3, factPair 3 2, factPair 2393])]⟩
+      cert 3 [factPair 127, factPair 264221 (cert 3 [factPair 11, factPair 1201])],
+      cert 11 [factPair 33554977 (cert 5 [factPair 13, factPair 23, factPair 167])],
+      cert 2 [factPair 19, factPair 41, factPair 172297 (cert 5 [factPair 2393])]⟩
   · exact ⟨by norm_num,
-      cert 3 [factPair 2 3, factPair 5, factPair 11, factPair 457571 1 (cert 2 [factPair 2, factPair 5, factPair 45757 1 (cert 2 [factPair 2 2, factPair 3 2, factPair 31, factPair 41])])],
-      cert 3 [factPair 2 3, factPair 5 2, factPair 6039821 1 (cert 3 [factPair 2 2, factPair 5, factPair 301991 1 (cert 14 [factPair 2, factPair 5, factPair 13, factPair 23, factPair 101])])],
-      cert 3 [factPair 2 3, factPair 7, factPair 13, factPair 89, factPair 21751 1 (cert 3 [factPair 2, factPair 3, factPair 5 3, factPair 29])]⟩
+      cert 3 [factPair 11, factPair 457571 (cert 2 [factPair 45757 (cert 2 [factPair 31, factPair 41])])],
+      cert 3 [factPair 6039821 (cert 3 [factPair 301991 (cert 14 [factPair 13, factPair 23, factPair 101])])],
+      cert 3 [factPair 13, factPair 89, factPair 21751 (cert 3 [factPair 29])]⟩
   · exact ⟨by norm_num,
-      cert 14 [factPair 2 2, factPair 3 4, factPair 5, factPair 17, factPair 14621 1 (cert 2 [factPair 2 2, factPair 5, factPair 17, factPair 43])],
-      cert 7 [factPair 2 2, factPair 3, factPair 839, factPair 119981 1 (cert 2 [factPair 2 2, factPair 5, factPair 7, factPair 857])],
-      cert 2 [factPair 2 2, factPair 3 2, factPair 11, factPair 4067227 1 (cert 2 [factPair 2, factPair 3 3, factPair 109, factPair 691])]⟩
+      cert 14 [factPair 17, factPair 14621 (cert 2 [factPair 17, factPair 43])],
+      cert 7 [factPair 839, factPair 119981 (cert 2 [factPair 857])],
+      cert 2 [factPair 11, factPair 4067227 (cert 2 [factPair 109, factPair 691])]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 103, factPair 233, factPair 8389],
-      cert 5 [factPair 2, factPair 37, factPair 32647583 1 (cert 10 [factPair 2, factPair 11, factPair 17, factPair 87293 1 (cert 2 [factPair 2 2, factPair 139, factPair 157])])],
-      cert 5 [factPair 2, factPair 1409287163 1 (cert 2 [factPair 2, factPair 79, factPair 8919539 1 (cert 2 [factPair 2, factPair 23, factPair 97, factPair 1999])])]⟩
+      cert 5 [factPair 103, factPair 233, factPair 8389],
+      cert 5 [factPair 37, factPair 32647583 (cert 10 [factPair 11, factPair 17, factPair 87293 (cert 2 [factPair 139, factPair 157])])],
+      cert 5 [factPair 1409287163 (cert 2 [factPair 79, factPair 8919539 (cert 2 [factPair 23, factPair 97, factPair 1999])])]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 4027, factPair 99989 1 (cert 2 [factPair 2 2, factPair 7, factPair 3571])],
-      cert 5 [factPair 2, factPair 3407, factPair 354553 1 (cert 7 [factPair 2 3, factPair 3, factPair 11, factPair 17, factPair 79])],
-      cert 7 [factPair 2, factPair 5, factPair 322123051 1 (cert 10 [factPair 2, factPair 3 2, factPair 5 2, factPair 23, factPair 31123 1 (cert 3 [factPair 2, factPair 3 2, factPair 7, factPair 13, factPair 19])])]⟩
+      cert 5 [factPair 4027, factPair 99989 (cert 2 [factPair 3571])],
+      cert 5 [factPair 3407, factPair 354553 (cert 7 [factPair 11, factPair 17, factPair 79])],
+      cert 7 [factPair 322123051 (cert 10 [factPair 23, factPair 31123 (cert 3 [factPair 13, factPair 19])])]⟩
   · exact ⟨by norm_num,
-      cert 19 [factPair 2 4, factPair 3, factPair 47, factPair 269, factPair 1327],
-      cert 7 [factPair 2 4, factPair 3 2, factPair 17, factPair 23, factPair 85817 1 (cert 3 [factPair 2 3, factPair 17, factPair 631])],
-      cert 7 [factPair 2 4, factPair 3, factPair 13, factPair 9033889 1 (cert 11 [factPair 2 5, factPair 3, factPair 139, factPair 677])]⟩
+      cert 19 [factPair 47, factPair 269, factPair 1327],
+      cert 7 [factPair 17, factPair 23, factPair 85817 (cert 3 [factPair 17, factPair 631])],
+      cert 7 [factPair 13, factPair 9033889 (cert 11 [factPair 139, factPair 677])]⟩
   · exact ⟨by norm_num,
-      cert 7 [factPair 2, factPair 7, factPair 197, factPair 583981 1 (cert 2 [factPair 2 2, factPair 3, factPair 5, factPair 9733])],
-      cert 7 [factPair 2, factPair 5, factPair 13, factPair 31, factPair 43, factPair 27883 1 (cert 3 [factPair 2, factPair 3 2, factPair 1549])],
-      cert 5 [factPair 2, factPair 3221228903 1 (cert 5 [factPair 2, factPair 1610614451 1 (cert 2 [factPair 2, factPair 5 2, factPair 43, factPair 59, factPair 12697 1 (cert 7 [factPair 2 3, factPair 3, factPair 23 2])])])]⟩
+      cert 7 [factPair 197, factPair 583981 (cert 2 [factPair 9733])],
+      cert 7 [factPair 13, factPair 31, factPair 43, factPair 27883 (cert 3 [factPair 1549])],
+      cert 5 [factPair 3221228903 (cert 5 [factPair 1610614451 (cert 2 [factPair 43, factPair 59, factPair 12697 (cert 7 [factPair 23])])])]⟩
   · exact ⟨by norm_num,
-      cert 13 [factPair 2 4, factPair 3 2, factPair 11, factPair 569, factPair 1787],
-      cert 5 [factPair 2 4, factPair 3, factPair 23, factPair 1013, factPair 8641],
-      cert 11 [factPair 2 4, factPair 3 3, factPair 457, factPair 57107 1 (cert 2 [factPair 2, factPair 7, factPair 4079])]⟩
+      cert 13 [factPair 11, factPair 569, factPair 1787],
+      cert 5 [factPair 23, factPair 1013, factPair 8641],
+      cert 11 [factPair 457, factPair 57107 (cert 2 [factPair 4079])]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2, factPair 1610615801 1 (cert 6 [factPair 2 3, factPair 5 2, factPair 8053079 1 (cert 11 [factPair 2, factPair 11, factPair 389, factPair 941])])],
-      cert 2 [factPair 2, factPair 7, factPair 8861, factPair 77899 1 (cert 14 [factPair 2, factPair 3, factPair 12983 1 (cert 5 [factPair 2, factPair 6491])])],
-      cert 2 [factPair 2, factPair 6442454009 1 (cert 3 [factPair 2 3, factPair 23 2, factPair 53, factPair 28723 1 (cert 2 [factPair 2, factPair 3, factPair 4787])])]⟩
+      cert 2 [factPair 1610615801 (cert 6 [factPair 8053079 (cert 11 [factPair 11, factPair 389, factPair 941])])],
+      cert 2 [factPair 8861, factPair 77899 (cert 14 [factPair 12983 (cert 5 [factPair 6491])])],
+      cert 2 [factPair 6442454009 (cert 3 [factPair 23, factPair 53, factPair 28723 (cert 2 [factPair 4787])])]⟩
   · exact ⟨by norm_num,
-      cert 11 [factPair 2 7, factPair 3 2, factPair 5, factPair 79, factPair 7079],
-      cert 13 [factPair 2 7, factPair 3, factPair 5, factPair 11, factPair 37, factPair 24733 1 (cert 2 [factPair 2 2, factPair 3 3, factPair 229])],
-      cert 5 [factPair 2 7, factPair 3 2, factPair 7, factPair 2796203 1 (cert 5 [factPair 2, factPair 23, factPair 89, factPair 683])]⟩
+      cert 11 [factPair 79, factPair 7079],
+      cert 13 [factPair 11, factPair 37, factPair 24733 (cert 2 [factPair 229])],
+      cert 5 [factPair 2796203 (cert 5 [factPair 23, factPair 89, factPair 683])]⟩
   · exact ⟨by norm_num,
-      cert 2 [factPair 2, factPair 3 2, factPair 5, factPair 7, factPair 47, factPair 217577 1 (cert 3 [factPair 2 3, factPair 27197 1 (cert 2 [factPair 2 2, factPair 13, factPair 523])])],
-      cert 2 [factPair 2, factPair 3, factPair 389, factPair 8280787 1 (cert 2 [factPair 2, factPair 3, factPair 139, factPair 9929])],
-      cert 2 [factPair 2, factPair 3 3, factPair 547, factPair 872429 1 (cert 2 [factPair 2 2, factPair 218107 1 (cert 2 [factPair 2, factPair 3 3, factPair 7, factPair 577])])]⟩
+      cert 2 [factPair 47, factPair 217577 (cert 3 [factPair 27197 (cert 2 [factPair 13, factPair 523])])],
+      cert 2 [factPair 389, factPair 8280787 (cert 2 [factPair 139, factPair 9929])],
+      cert 2 [factPair 547, factPair 872429 (cert 2 [factPair 218107 (cert 2 [factPair 577])])]⟩
   · exact ⟨by norm_num,
-      cert 5 [factPair 2, factPair 11, factPair 79, factPair 3706819 1 (cert 2 [factPair 2, factPair 3, factPair 23, factPair 26861 1 (cert 2 [factPair 2 2, factPair 5, factPair 17, factPair 79])])],
-      cert 5 [factPair 2, factPair 13, factPair 19, factPair 149, factPair 525157 1 (cert 2 [factPair 2 2, factPair 3, factPair 107, factPair 409])],
-      cert 5 [factPair 2, factPair 83, factPair 5099, factPair 53279 1 (cert 7 [factPair 2, factPair 17, factPair 1567])]⟩
+      cert 5 [factPair 11, factPair 79, factPair 3706819 (cert 2 [factPair 23, factPair 26861 (cert 2 [factPair 17, factPair 79])])],
+      cert 5 [factPair 13, factPair 19, factPair 149, factPair 525157 (cert 2 [factPair 107, factPair 409])],
+      cert 5 [factPair 83, factPair 5099, factPair 53279 (cert 7 [factPair 17, factPair 1567])]⟩
 
-end MSE3720724
 
 -- Check the supports and arithmetic of the starting data.
 
-namespace MSE3720724
 
-open Finset
 
 def seedAt (i : Fin 22) : ℕ × ℕ :=
   seedData.get ⟨i, i.isLt⟩
@@ -1403,12 +1391,12 @@ lemma lowAt_prime (i : Fin 62) :
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem seedAt_arithmetic : ∀ i : Fin 22, 2 < (seedAt i).1 ∧ 2 < (seedAt i).2 ∧
+lemma seedAt_arithmetic : ∀ i : Fin 22, 2 < (seedAt i).1 ∧ 2 < (seedAt i).2 ∧
     (seedAt i).2 = (seedAt i).1 + 2^(i.val+1) := by decide +kernel
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem lowAt_arithmetic : ∀ i : Fin 62,
+lemma lowAt_arithmetic : ∀ i : Fin 62,
     let (a,b,c,d) := lowAt i
     2 < a ∧ a < b ∧ b < c ∧ c < d ∧ a+d=b+c ∧
       ((b:ℤ)-a)*((c:ℤ)-a)=(2:ℤ)^(i.val+2)*27 ∧
@@ -1416,39 +1404,39 @@ theorem lowAt_arithmetic : ∀ i : Fin 62,
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem seedSupport_disjoint : ∀ i j : Fin 22, i ≠ j → Disjoint (seedSupport i) (seedSupport j) :=
+lemma seedSupport_disjoint : ∀ i j : Fin 22, i ≠ j → Disjoint (seedSupport i) (seedSupport j) :=
   by decide +kernel
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem lowSupport_disjoint : ∀ i j : Fin 62, i ≠ j → Disjoint (lowSupport i) (lowSupport j) :=
+lemma lowSupport_disjoint : ∀ i j : Fin 62, i ≠ j → Disjoint (lowSupport i) (lowSupport j) :=
   by decide +kernel
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem disjoint_addBase_seed : Disjoint addBase (Finset.univ.biUnion seedSupport) := by decide +kernel
+lemma disjoint_addBase_seed : Disjoint addBase (Finset.univ.biUnion seedSupport) := by decide +kernel
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem disjoint_add_low : Disjoint addSupport lowPool := by decide +kernel
+lemma disjoint_add_low : Disjoint addSupport lowPool := by decide +kernel
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem reserve_card : reserve.card ≤ 295 := by decide +kernel
+lemma reserve_card : reserve.card ≤ 295 := by decide +kernel
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem seed_sum_bound : ∑ i : Fin 22, (seedAt i).1 ≤ 2^22 := by decide +kernel
+lemma seed_sum_bound : ∑ i : Fin 22, (seedAt i).1 ≤ 2^22 := by decide +kernel
 
-theorem seedSupport_data {i : Fin 22} {p : ℕ} (hp : p ∈ seedSupport i) : p.Prime ∧ Odd p := by
-  simp only [seedSupport, mem_insert, mem_singleton] at hp
+lemma seedSupport_data {i : Fin 22} {p : ℕ} (hp : p ∈ seedSupport i) : p.Prime ∧ Odd p := by
+  simp only [seedSupport, mN, mem_singleton] at hp
   obtain ⟨h1,h2⟩ := seedAt_prime i
   obtain ⟨ha,hb,_⟩ := seedAt_arithmetic i
   rcases hp with rfl | rfl
   · exact ⟨h1, h1.odd_of_ne_two ha.ne'⟩
   · exact ⟨h2, h2.odd_of_ne_two hb.ne'⟩
 
-theorem low_switch_exists (i : Fin 62) :
+lemma low_switch_exists (i : Fin 62) :
     ∃ w : Switch (i.val+2), w.used = lowSupport i := by
   rcases h : lowAt i with ⟨a,b,c,d⟩
   have hpr := lowAt_prime i
@@ -1470,12 +1458,12 @@ theorem low_switch_exists (i : Fin 62) :
 noncomputable def lowSwitch (i : Fin 62) : Switch (i.val+2) :=
   (low_switch_exists i).choose
 
-theorem lowSwitch_used (i : Fin 62) : (lowSwitch i).used = lowSupport i :=
+lemma lowSwitch_used (i : Fin 62) : (lowSwitch i).used = lowSupport i :=
   (low_switch_exists i).choose_spec
 
-theorem lowSupport_bound (i : Fin 62) : ∀ p ∈ lowSupport i, p < 2^36 := by
+lemma lowSupport_bound (i : Fin 62) : ∀ p ∈ lowSupport i, p < 2^36 := by
   intro p hp
-  simp only [lowSupport, mem_insert, mem_singleton] at hp
+  simp only [lowSupport, mN, mem_singleton] at hp
   rcases h : lowAt i with ⟨a,b,c,d⟩
   have hd := lowAt_arithmetic i
   rw [h] at hp hd
@@ -1484,15 +1472,12 @@ theorem lowSupport_bound (i : Fin 62) : ∀ p ∈ lowSupport i, p < 2^36 := by
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-theorem lowSupport_card : ∀ i : Fin 62, (lowSupport i).card ≤ 4 := by decide +kernel
+lemma lowSupport_card : ∀ i : Fin 62, (lowSupport i).card ≤ 4 := by decide +kernel
 
-end MSE3720724
 
 -- Assemble one disjoint switch per level.
 
-namespace MSE3720724
 
-open Finset
 
 structure SwitchFamily (S : Finset TaggedSwitch) (k : ℕ) : Prop where
   count : S.card ≤ k
@@ -1506,36 +1491,36 @@ structure SwitchFamily (S : Finset TaggedSwitch) (k : ℕ) : Prop where
 
 noncomputable def lowTag (i : Fin 62) : TaggedSwitch := ⟨i.val+2,lowSwitch i⟩
 
-theorem lowTag_used (i : Fin 62) : switchUsed (lowTag i) = lowSupport i := lowSwitch_used i
+lemma lowTag_used (i : Fin 62) : switchUsed (lowTag i) = lowSupport i := lowSwitch_used i
 
 set_option maxRecDepth 10000 in
-theorem low_family : ∃ S, SwitchFamily S 64 := by
+lemma low_family : ∃ S, SwitchFamily S 64 := by
   classical
   let S := Finset.univ.image lowTag
   have hsub (i : Fin 62) : switchUsed (lowTag i) ⊆ lowPool := by
     rw [lowTag_used]
-    exact fun p hp ↦ mem_biUnion.mpr ⟨i,mem_univ _,hp⟩
+    exact λ p hp ↦ mB.mpr ⟨i,mem_univ _,hp⟩
   refine ⟨S, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have h := card_image_le (s := (Finset.univ : Finset (Fin 62))) (f := lowTag)
     simp at h
     exact h.trans (by decide)
   · intro j hj hj'
     let i : Fin 62 := ⟨j-2,by omega⟩
-    refine ⟨lowTag i,mem_image.mpr ⟨i,mem_univ _,rfl⟩,?_⟩
+    refine ⟨lowTag i,mI.mpr ⟨i,mem_univ _,rfl⟩,?_⟩
     change j-2+2=j
     omega
   · intro w hw
-    obtain ⟨i,_,rfl⟩ := mem_image.mp hw
+    obtain ⟨i,_,rfl⟩ := mI.mp hw
     change 2 ≤ i.val+2 ∧ i.val+2 < 64
     have := i.isLt
     omega
   · intro w hw v hv hne
-    obtain ⟨i,_,rfl⟩ := mem_image.mp hw
-    obtain ⟨j,_,rfl⟩ := mem_image.mp hv
+    obtain ⟨i,_,rfl⟩ := mI.mp hw
+    obtain ⟨j,_,rfl⟩ := mI.mp hv
     rw [lowTag_used,lowTag_used]
-    exact lowSupport_disjoint i j (fun h ↦ hne (congrArg lowTag h))
+    exact lowSupport_disjoint i j (λ h ↦ hne (congrArg lowTag h))
   · intro w hw
-    obtain ⟨i,_,rfl⟩ := mem_image.mp hw
+    obtain ⟨i,_,rfl⟩ := mI.mp hw
     have hc : (switchUsed (lowTag i)).card ≤ 4 := by rw [lowTag_used]; exact lowSupport_card i
     have hs : psum (switchLeft (lowTag i)) ≤ 4*2^36 := by
       have hb : ∀ p ∈ switchLeft (lowTag i), p ≤ 2^36 := by
@@ -1543,18 +1528,18 @@ theorem low_family : ∃ S, SwitchFamily S 64 := by
         have hp' : p ∈ switchUsed (lowTag i) := (lowSwitch i).left_subset hp
         rw [lowTag_used] at hp'
         exact (lowSupport_bound i p hp').le
-      exact (psum_bound hb).trans (Nat.mul_le_mul_right _
+      exact (psum_bound hb).trans (mR _
         ((card_le_card (lowSwitch i).left_subset).trans hc))
     exact ⟨hc.trans (pow_two_mono (a:=2) (by omega)),
       hs.trans (pow_two_mono (a:=38) (by omega))⟩
   · intro w hw
-    obtain ⟨i,_,rfl⟩ := mem_image.mp hw
+    obtain ⟨i,_,rfl⟩ := mI.mp hw
     exact disjoint_add_low.mono_right (hsub i)
   · intro w hw
-    obtain ⟨i,_,rfl⟩ := mem_image.mp hw
+    obtain ⟨i,_,rfl⟩ := mI.mp hw
     exact Or.inl (hsub i)
 
-theorem extend_family {S : Finset TaggedSwitch} {k : ℕ} (hk : 64 ≤ k)
+lemma extend_family {S : Finset TaggedSwitch} {k : ℕ} (hk : 64 ≤ k)
     (hS : SwitchFamily S k) : ∃ T, SwitchFamily T (k+1) := by
   classical
   let n := k/8
@@ -1572,7 +1557,7 @@ theorem extend_family {S : Finset TaggedSwitch} {k : ℕ} (hk : 64 ≤ k)
       U.card ≤ ∑ w ∈ S, (switchUsed w).card := card_biUnion_le
       _ ≤ ∑ _ ∈ S, (2:ℕ)^(2*n+49) := sum_le_sum hb
       _ = S.card*2^(2*n+49) := by simp
-      _ ≤ 2^(n+8)*2^(2*n+49) := Nat.mul_le_mul_right _
+      _ ≤ 2^(n+8)*2^(2*n+49) := mR _
         (hS.count.trans (Nat.le_succ k |>.trans (stage_index_bound n k hn hk')))
       _ = _ := by rw [← pow_add, show n+8+(2*n+49)=3*n+57 by omega]
   have hF : (reserve∪U).card ≤ 2^(3*n+60) := by
@@ -1599,34 +1584,34 @@ theorem extend_family {S : Finset TaggedSwitch} {k : ℕ} (hk : 64 ≤ k)
     · obtain ⟨u,hu,hu'⟩ := hS.coverage j hj (by omega)
       exact ⟨u,mem_insert_of_mem hu,hu'⟩
   · intro u hu
-    rcases mem_insert.mp hu with rfl | hu
+    rcases mN.mp hu with rfl | hu
     · change 2 ≤ k ∧ k < k+1
       omega
     · exact ⟨(hS.levels u hu).1, (hS.levels u hu).2.trans (Nat.lt_succ_self k)⟩
   · intro a ha b hb h
-    rcases mem_insert.mp ha with ha' | ha'
+    rcases mN.mp ha with ha' | ha'
     · subst a
-      rcases mem_insert.mp hb with hb' | hb'
+      rcases mN.mp hb with hb' | hb'
       · exact (h hb'.symm).elim
-      · exact (hdu.mono_left (fun p hp ↦ mem_biUnion.mpr ⟨b,hb',hp⟩)).symm
-    · rcases mem_insert.mp hb with hb' | hb'
+      · exact (hdu.mono_left (λ p hp ↦ mB.mpr ⟨b,hb',hp⟩)).symm
+    · rcases mN.mp hb with hb' | hb'
       · subst b
-        exact hdu.mono_left (fun p hp ↦ mem_biUnion.mpr ⟨a,ha',hp⟩)
+        exact hdu.mono_left (λ p hp ↦ mB.mpr ⟨a,ha',hp⟩)
       · exact hS.pairwise a ha' b hb' h
   · intro u hu
-    rcases mem_insert.mp hu with rfl | hu
+    rcases mN.mp hu with rfl | hu
     · exact ⟨hC,hW⟩
     · exact hS.bounds u hu
   · intro u hu
-    rcases mem_insert.mp hu with rfl | hu
+    rcases mN.mp hu with rfl | hu
     · exact hd.mono_left (subset_union_left.trans subset_union_left)
     · exact hS.avoid u hu
   · intro u hu
-    rcases mem_insert.mp hu with rfl | hu
+    rcases mN.mp hu with rfl | hu
     · exact Or.inr ⟨_,hw⟩
     · exact hS.pool u hu
 
-theorem family_exists (k : ℕ) (hk : 64 ≤ k) : ∃ S, SwitchFamily S k := by
+lemma family_exists (k : ℕ) (hk : 64 ≤ k) : ∃ S, SwitchFamily S k := by
   obtain ⟨n, rfl⟩ : ∃ n : ℕ, k=64+n := ⟨k-64,by omega⟩
   clear hk
   induction n with
@@ -1635,13 +1620,10 @@ theorem family_exists (k : ℕ) (hk : 64 ≤ k) : ∃ S, SwitchFamily S k := by
     obtain ⟨S,hS⟩ := ih
     exact extend_family (k := 64+n) (Nat.le_add_right 64 n) hS
 
-end MSE3720724
 
 -- Fill the remaining sum with a fixed cardinality modulo four.
 
-namespace MSE3720724
 
-open Finset
 
 def seedStock : Finset ℕ := Finset.univ.biUnion seedSupport
 def seedTotal : ℕ := ∑ i : Fin 22, (seedAt i).1
@@ -1650,11 +1632,11 @@ lemma seedStock_subset : seedStock ⊆ addSupport := subset_union_right
 lemma addSupport_reserve : addSupport ⊆ reserve := subset_union_left
 
 lemma addBase_data {p : ℕ} (hp : p ∈ addBase) : p.Prime ∧ Odd p := by
-  simp only [addBase, mem_insert, mem_singleton] at hp
+  simp only [addBase, mN, mem_singleton] at hp
   rcases hp with rfl | rfl | rfl <;> decide
 
 lemma seedStock_data {p : ℕ} (hp : p ∈ seedStock) : p.Prime ∧ Odd p := by
-  obtain ⟨i,_,hi⟩ := mem_biUnion.mp hp
+  obtain ⟨i,_,hi⟩ := mB.mp hp
   exact seedSupport_data hi
 
 lemma seedTotal_even : Even seedTotal := by decide +kernel
@@ -1672,7 +1654,7 @@ lemma bits_nat (m u : ℕ) (hu : u < 2^m) :
       exact ⟨A, hA.trans (range_mono (by omega)), hU⟩
     · have hlt : u-2^m < 2^m := by rw [pow_succ] at hu; omega
       obtain ⟨A,hA,hU⟩ := ih (u-2^m) hlt
-      have hm : m ∉ A := fun hh ↦ by have := mem_range.mp (hA hh); omega
+      have hm : m ∉ A := λ hh ↦ by have := mem_range.mp (hA hh); omega
       refine ⟨insert m A, ?_, ?_⟩
       · rw [range_add_one]
         exact insert_subset_insert m hA
@@ -1682,7 +1664,7 @@ lemma bits_nat (m u : ℕ) (hu : u < 2^m) :
 def CanFill (F : Finset ℕ) (w : ℕ) : Prop :=
   ∀ u ≤ w, ∃ S ⊆ F, psum S = seedTotal+2*u ∧ S.card % 4 = 2
 
-theorem seed_canFill : CanFill seedStock (2^22-1) := by
+lemma seed_canFill : CanFill seedStock (2^22-1) := by
   classical
   intro u hu
   obtain ⟨A,hA,hAu⟩ := bits_nat 22 u (by omega)
@@ -1697,23 +1679,23 @@ theorem seed_canFill : CanFill seedStock (2^22-1) := by
   let S := Finset.univ.image f
   refine ⟨S, ?_, ?_, ?_⟩
   · intro p hp
-    obtain ⟨i, hi, rfl⟩ := mem_image.mp hp
-    exact mem_biUnion.mpr ⟨i,hi,hf i⟩
+    obtain ⟨i, hi, rfl⟩ := mI.mp hp
+    exact mB.mpr ⟨i,hi,hf i⟩
   · have he (i : Fin 22) : f i = (seedAt i).1 + if i.val ∈ A then 2^(i.val+1) else 0 := by
       dsimp [f]
       split <;> simp [*, (seedAt_arithmetic i).2.2]
     have hh : (∑ i : Fin 22, if i.val ∈ A then (2:ℕ)^i.val else 0) = u := by
-      rw [Fin.sum_univ_eq_sum_range (fun i ↦ if i ∈ A then (2:ℕ)^i else 0) 22]
+      rw [Fin.sum_univ_eq_sum_range (λ i ↦ if i ∈ A then (2:ℕ)^i else 0) 22]
       rw [← sum_filter]
-      rwa [show (range 22).filter (fun i ↦ i ∈ A) = A by
+      rwa [show (range 22).filter (λ i ↦ i ∈ A) = A by
         ext a
-        exact mem_filter.trans (and_iff_right_of_imp (fun ha ↦ hA ha))]
-    rw [psum, sum_image hi.injOn, sum_congr rfl (fun i _ ↦ he i), sum_add_distrib]
+        exact mF.trans (and_iff_right_of_imp (λ ha ↦ hA ha))]
+    rw [psum, sum_image hi.injOn, sum_congr rfl (λ i _ ↦ he i), sum_add_distrib]
     change seedTotal + (∑ i : Fin 22, if i.val ∈ A then 2^(i.val+1) else 0) = seedTotal+2*u
     have hf' (i : Fin 22) : (if i.val ∈ A then (2:ℕ)^(i.val+1) else 0) =
          (if i.val ∈ A then (2:ℕ)^i.val else 0)*2 := by
       split <;> simp [*, pow_succ]
-    rw [sum_congr rfl (fun i _ ↦ hf' i), ← sum_mul, hh]
+    rw [sum_congr rfl (λ i _ ↦ hf' i), ← sum_mul, hh]
     omega
   · rw [show S.card = 22 by simp [S, card_image_of_injective, hi]]
 
@@ -1722,7 +1704,7 @@ lemma psum_mod_two {S : Finset ℕ} (h : ∀ p ∈ S, Odd p) : psum S % 2 = S.ca
   | empty => simp [psum]
   | @insert a S ha ih =>
     have hp := Nat.odd_iff.mp (h a (mem_insert_self ..))
-    have hs := ih (fun p hp ↦ h p (mem_insert_of_mem hp))
+    have hs := ih (λ p hp ↦ h p (mem_insert_of_mem hp))
     simp only [psum, sum_insert ha, card_insert_of_notMem ha] at *
     omega
 
@@ -1738,7 +1720,7 @@ lemma fill_add_block {F B : Finset ℕ} {w b : ℕ} (hf : CanFill F w)
     refine ⟨S ∪ B, union_subset_union hS (Subset.rfl), ?_, ?_⟩
     · rw [psum_union hSB,hT,hps]
       omega
-    · rw [card_union_of_disjoint hSB,hB]
+    · rw [cU hSB,hB]
       omega
 
 lemma fill_add_window {x : ℕ} {F B : Finset ℕ} {w r : ℕ} (hf : CanFill F w)
@@ -1755,25 +1737,25 @@ lemma fill_add_window {x : ℕ} {F B : Finset ℕ} {w r : ℕ} (hf : CanFill F w
     let C := B \ A
     have hC : C ⊆ B := sdiff_subset
     have hAeven : psum A % 2 = 0 := by
-      rw [psum_mod_two (fun p hp ↦ (hpr p (hA hp)).2.2),hAc]
+      rw [psum_mod_two (λ p hp ↦ (hpr p (hA hp)).2.2),hAc]
     let b := psum A/2
     have hps : psum A = 2*b := by dsimp [b]; omega
     have hsmall : psum A ≤ 64*x := by
       have hu : psum A ≤ A.card*(16*x) := by
         change (∑ p ∈ A, p) ≤ _
-        exact (sum_le_sum (fun p hp ↦ (hpr p (hA hp)).2.1.le)).trans (by simp [mul_comm])
+        exact (sum_le_sum (λ p hp ↦ (hpr p (hA hp)).2.1.le)).trans (by simp [mul_comm])
       rw [hAc] at hu
       omega
     have hlarge : 4*x ≤ psum A := by
-      have hsum : (∑ _ ∈ A, x) ≤ psum A := sum_le_sum (fun p hp ↦ (hpr p (hA hp)).1)
+      have hsum : (∑ _ ∈ A, x) ≤ psum A := sum_le_sum (λ p hp ↦ (hpr p (hA hp)).1)
       simpa [hAc] using hsum
     have hg := fill_add_block hf (hFD.mono_right hA) hAc hps (by omega)
-    have hDC : Disjoint (F∪A) C := disjoint_union_left.mpr
-      ⟨hFD.mono_right hC, disjoint_left.mpr (fun p hp hc ↦ (mem_sdiff.mp hc).2 hp)⟩
+    have hDC : Disjoint (F∪A) C := dU.mpr
+      ⟨hFD.mono_right hC, disjoint_left.mpr (λ p hp hc ↦ (mem_sdiff.mp hc).2 hp)⟩
     have hCcard : C.card = 4*r := by
       rw [show C.card = B.card-A.card from card_sdiff_of_subset hA, hB, hAc]
       omega
-    obtain ⟨v,hv,hfill⟩ := ih hg (by omega) hDC hCcard (fun p hp ↦ hpr p (hC hp))
+    obtain ⟨v,hv,hfill⟩ := ih hg (by omega) hDC hCcard (λ p hp ↦ hpr p (hC hp))
     refine ⟨v, ?_, ?_⟩
     · rw [Nat.mul_succ]
       omega
@@ -1796,14 +1778,14 @@ lemma eligible_data {p : ℕ} (hp : Eligible p) : p.Prime ∧ Odd p := by
   · exact seedStock_data hs
   · exact (oddPrimeWindow_data hw).2.2
 
-private lemma available_filler_stock (W B : Finset ℕ)
+lemma available_filler_stock (W B : Finset ℕ)
     (hW : 2047 ≤ W.card) (hB : B.card ≤ 295) : 1024 ≤ (W \ B).card := by
   have hc : W.card ≤ (W \ B).card+B.card := by
     have hsub : W ⊆ (W \ B)∪B := by
       intro p hp
       by_cases h : p ∈ B
-      · exact mem_union_right _ h
-      · exact mem_union_left _ (mem_sdiff.mpr ⟨hp,h⟩)
+      · exact rU _ h
+      · exact lU _ (mem_sdiff.mpr ⟨hp,h⟩)
     exact (card_le_card hsub).trans (card_union_le _ _)
   omega
 
@@ -1824,12 +1806,12 @@ lemma fill_pack (j : ℕ) : ∃ F : Finset ℕ, ∃ w ≥ 32*fillScale j,
   induction j with
   | zero =>
     exact ⟨seedStock,2^22-1,by norm_num [fillScale],seed_canFill,
-      fun p hp ↦ ⟨Or.inl hp,Or.inl hp⟩⟩
+      λ p hp ↦ ⟨Or.inl hp,Or.inl hp⟩⟩
   | succ j ih =>
     obtain ⟨F,w,hw,hF,hp⟩ := ih
     obtain ⟨B,hB,hBc⟩ := appendable j
     let x := fillScale j
-    have hD : Disjoint F B := disjoint_left.mpr fun p hF' hB' ↦ by
+    have hD : Disjoint F B := disjoint_left.mpr λ p hF' hB' ↦ by
       have he := mem_sdiff.mp (hB hB')
       rcases (hp p hF').2 with hS | hx
       · exact he.2 (addSupport_reserve (seedStock_subset hS))
@@ -1846,11 +1828,11 @@ lemma fill_pack (j : ℕ) : ∃ F : Finset ℕ, ∃ w ≥ 32*fillScale j,
       rw [fillScale_succ]
       rcases mem_union.mp hp' with hF' | hB'
       · obtain ⟨he,he'⟩ := hp p hF'
-        exact ⟨he, he'.elim Or.inl (fun h ↦ Or.inr (by omega))⟩
+        exact ⟨he, he'.elim Or.inl (λ h ↦ Or.inr (by omega))⟩
       · have h := mem_sdiff.mp (hB hB')
         exact ⟨Or.inr ⟨x,16*x,h.1,h.2⟩,Or.inr (hpr p hB').2.1⟩
 
-theorem fill_even {T : ℕ} (he : Even T) (hl : seedTotal ≤ T) :
+lemma fill_even {T : ℕ} (he : Even T) (hl : seedTotal ≤ T) :
     ∃ S : Finset ℕ, psum S = T ∧ S.card % 4 = 2 ∧ ∀ p ∈ S, Eligible p := by
   let u := (T-seedTotal)/2
   have hu : seedTotal+2*u = T := by
@@ -1866,15 +1848,12 @@ theorem fill_even {T : ℕ} (he : Even T) (hl : seedTotal ≤ T) :
       exact pow_le_pow_right₀ (by decide : 1 ≤ (2:ℕ)) (by omega)
     omega
   obtain ⟨S,hS,hT,hC⟩ := hF u hu'
-  exact ⟨S,hT.trans hu,hC,fun p hp' ↦ (hp p (hS hp')).1⟩
+  exact ⟨S,hT.trans hu,hC,λ p hp' ↦ (hp p (hS hp')).1⟩
 
-end MSE3720724
 
 -- Lift the product congruence one bit at a time.
 
-namespace MSE3720724
 
-open Finset
 
 lemma control_next {l : ℕ} {a b : ℤ} (h : (2:ℤ)^l ∣ a)
     (hf : ∃ c : ℤ, Odd c ∧ b-a=(2:ℤ)^l*c) :
@@ -1898,12 +1877,12 @@ noncomputable def familyLeft (S : Finset TaggedSwitch) : Finset ℕ := S.biUnion
 
 lemma familyLeft_subset (S : Finset TaggedSwitch) : familyLeft S ⊆ familyUsed S := by
   intro p hp
-  obtain ⟨w,hw,hw'⟩ := mem_biUnion.mp hp
-  exact mem_biUnion.mpr ⟨w,hw,w.2.left_subset hw'⟩
+  obtain ⟨w,hw,hw'⟩ := mB.mp hp
+  exact mB.mpr ⟨w,hw,w.2.left_subset hw'⟩
 
 lemma familyUsed_primes {S : Finset TaggedSwitch} {p : ℕ} (hp : p ∈ familyUsed S) :
     p.Prime ∧ Odd p := by
-  obtain ⟨w,_,hw⟩ := mem_biUnion.mp hp
+  obtain ⟨w,_,hw⟩ := mB.mp hp
   exact w.2.primes p hw
 
 lemma choose_switches (n l : ℕ) (S : Finset TaggedSwitch) (F : Finset ℕ)
@@ -1927,15 +1906,15 @@ lemma choose_switches (n l : ℕ) (S : Finset TaggedSwitch) (F : Finset ℕ)
     have hR : R ⊆ S := erase_subset ..
     have hV : V ⊆ familyUsed S := by
       intro p hp
-      obtain ⟨g,hg,hpg⟩ := mem_biUnion.mp hp
-      exact mem_biUnion.mpr ⟨g,hR hg,hpg⟩
-    have hU : U ⊆ familyUsed S := fun p hp ↦ mem_biUnion.mpr ⟨w,hw,hp⟩
+      obtain ⟨g,hg,hpg⟩ := mB.mp hp
+      exact mB.mpr ⟨g,hR hg,hpg⟩
+    have hU : U ⊆ familyUsed S := λ p hp ↦ mB.mpr ⟨w,hw,hp⟩
     have hFU : Disjoint F U := hF.mono_right hU
     have hFV : Disjoint F V := hF.mono_right hV
     have hUV : Disjoint U V := by
       rw [disjoint_left]
       intro p hp hp'
-      obtain ⟨g,hg,hpg⟩ := mem_biUnion.mp hp'
+      obtain ⟨g,hg,hpg⟩ := mB.mp hp'
       exact disjoint_left.mp (hpair w hw g (hR hg) (mem_erase.mp hg).1.symm) hp hpg
     have hW : W ⊆ V := familyLeft_subset R
     have hleft : familyLeft S = w.2.left ∪ W := by
@@ -1946,15 +1925,15 @@ lemma choose_switches (n l : ℕ) (S : Finset TaggedSwitch) (F : Finset ℕ)
     have hEq : F ∪ familyLeft S = (F∪w.2.left)∪W := by rw [hleft,union_assoc]
     have hsum (g : Finset ℕ) (hg : g ⊆ U) :
         psum ((F∪g)∪W) = psum F + psum g + psum W := by
-      rw [psum_union (disjoint_union_left.mpr ⟨hFV.mono_right hW, hUV.mono hg hW⟩),
+      rw [psum_union (dU.mpr ⟨hFV.mono_right hW, hUV.mono hg hW⟩),
         psum_union (hFU.mono_right hg)]
     have hcard (g : Finset ℕ) (hg : g ⊆ U) :
         ((F∪g)∪W).card = F.card + g.card + W.card := by
-      rw [card_union_of_disjoint (disjoint_union_left.mpr ⟨hFV.mono_right hW,hUV.mono hg hW⟩),
-        card_union_of_disjoint (hFU.mono_right hg)]
+      rw [cU (dU.mpr ⟨hFV.mono_right hW,hUV.mono hg hW⟩),
+        cU (hFU.mono_right hg)]
     have hprod (g : Finset ℕ) (hg : g ⊆ U) :
         (pprod ((F∪g)∪W):ℤ) = (pprod F:ℤ) * (pprod g:ℤ) * (pprod W:ℤ) := by
-      rw [pprod_union (disjoint_union_left.mpr ⟨hFV.mono_right hW,hUV.mono hg hW⟩),
+      rw [pprod_union (dU.mpr ⟨hFV.mono_right hW,hUV.mono hg hW⟩),
         pprod_union (hFU.mono_right hg)]
       push_cast
       rfl
@@ -1964,10 +1943,10 @@ lemma choose_switches (n l : ℕ) (S : Finset TaggedSwitch) (F : Finset ℕ)
         ((pprod ((F∪w.2.right)∪W):ℤ)+1)-((pprod ((F∪w.2.left)∪W):ℤ)+1) =
           (2:ℤ)^l*c := by
       obtain ⟨c,hc,hc'⟩ := w.2.flip
-      have hf' := hc'.trans (congrArg (fun e : ℕ ↦ (2:ℤ)^e*c) hwl)
+      have hf' := hc'.trans (congrArg (λ e : ℕ ↦ (2:ℤ)^e*c) hwl)
       have hf1 : Odd (pprod F:ℤ) := by exact_mod_cast pprod_odd ho
       have hw1 : Odd (pprod W:ℤ) := by
-        exact_mod_cast pprod_odd (fun p hp ↦ (familyUsed_primes (hW hp)).2)
+        exact_mod_cast pprod_odd (λ p hp ↦ (familyUsed_primes (hW hp)).2)
       refine ⟨(pprod F:ℤ)*(pprod W:ℤ)*c,(hf1.mul hw1).mul hc,?_⟩
       rw [hprod _ hl,hprod _ hr]
       linear_combination (pprod F:ℤ)*(pprod W:ℤ)*hf'
@@ -1981,12 +1960,12 @@ lemma choose_switches (n l : ℕ) (S : Finset TaggedSwitch) (F : Finset ℕ)
       have hcovR (j : ℕ) (hj : l+1 ≤ j) (hj' : j < l+1+n) :
           ∃ g ∈ R, g.1=j := by
         obtain ⟨r,hr,he⟩ := hcov j (by omega) (by omega)
-        exact ⟨r,mem_erase.mpr ⟨fun h ↦ by rw [h,hwl] at he; omega,hr⟩,he⟩
-      have hD : Disjoint (F∪g) V := disjoint_union_left.mpr ⟨hFV,hUV.mono_left hg⟩
-      have hO : ∀ p ∈ F∪g, Odd p := fun p hp ↦ (mem_union.mp hp).elim
-        (ho p) (fun hp' ↦ (w.2.primes p (hg hp')).2)
+        exact ⟨r,mem_erase.mpr ⟨λ h ↦ by rw [h,hwl] at he; omega,hr⟩,he⟩
+      have hD : Disjoint (F∪g) V := dU.mpr ⟨hFV,hUV.mono_left hg⟩
+      have hO : ∀ p ∈ F∪g, Odd p := λ p hp ↦ (mem_union.mp hp).elim
+        (ho p) (λ hp' ↦ (w.2.primes p (hg hp')).2)
       obtain ⟨T,hT,hTs,hTc,hTd⟩ := ih (l+1) R (F∪g) hcovR
-        (fun a ha b hb h ↦ hpair a (hR ha) b (hR hb) h) hD hO hb
+        (λ a ha b hb h ↦ hpair a (hR ha) b (hR hb) h) hD hO hb
       refine ⟨T,hT.trans ?_,?_,?_,?_⟩
       · rw [union_assoc]
         exact union_subset_union Subset.rfl (union_subset (hg.trans hU) hV)
@@ -1995,14 +1974,10 @@ lemma choose_switches (n l : ℕ) (S : Finset TaggedSwitch) (F : Finset ℕ)
       · rwa [show l+(n+1)=l+1+n by omega]
     exact next.elim (rec_case _ hl rfl rfl) (rec_case _ hr w.2.sum_eq w.2.card_eq)
 
-end MSE3720724
 
 -- Choose the starting residue and get distinct solutions.
 
-namespace MSE3720724
 
-open Finset
-open OMA.S_mse_3720724 (sopf)
 
 lemma family_left_data {S : Finset TaggedSwitch} {k : ℕ} (hk : 2560 ≤ k)
     (hS : SwitchFamily S k) :
@@ -2014,16 +1989,16 @@ lemma family_left_data {S : Finset TaggedSwitch} {k : ℕ} (hk : 2560 ≤ k)
     exact (hS.pairwise a ha b hb hab).mono a.2.left_subset b.2.left_subset
   have he : Even (familyLeft S).card := by
     rw [familyLeft, card_biUnion hd, even_iff_two_dvd]
-    exact dvd_sum (fun w _ ↦ w.2.even_card.two_dvd)
+    exact dvd_sum (λ w _ ↦ w.2.even_card.two_dvd)
   have hop : ∀ p ∈ familyLeft S, Odd p :=
-    fun _ hp ↦ (familyUsed_primes (familyLeft_subset S hp)).2
+    λ _ hp ↦ (familyUsed_primes (familyLeft_subset S hp)).2
   have hpar := psum_mod_two hop
   refine ⟨he, Nat.even_iff.mpr (hpar.trans (Nat.even_iff.mp he)), ?_⟩
   let n := k/8
   have hn : 320 ≤ n := by dsimp [n]; omega
   have hn' : 8*n ≤ k ∧ k < 8*n+8 := by dsimp [n]; omega
   have hkb : k ≤ (2:ℕ)^(n/2+3) := by
-    have hm := Nat.mul_le_mul_left 8 (two_linear_le_pow (m := n/2) (by omega))
+    have hm := mL 8 (two_linear_le_pow (m := n/2) (by omega))
     have hh : (2:ℕ)^(n/2+3) = 8*2^(n/2) := by
       rw [pow_add (2:ℕ) (n/2) 3]
       exact Nat.mul_comm _ 8
@@ -2039,7 +2014,7 @@ lemma family_left_data {S : Finset TaggedSwitch} {k : ℕ} (hk : 2560 ≤ k)
       exact (hS.bounds w hw).2.trans (pow_two_mono (by dsimp [n]; omega))
     _ = S.card*2^(7*n+149) := by simp
     _ ≤ 2^(n/2+3)*2^(7*n+149) :=
-      Nat.mul_le_mul_right _ (hS.count.trans hkb)
+      mR _ (hS.count.trans hkb)
     _ ≤ _ := by rw [← pow_add]; exact pow_two_mono (by omega)
 
 lemma base_choice (c : ℕ) (hc : Even c) :
@@ -2058,26 +2033,26 @@ set_option maxRecDepth 10000 in
 lemma eligible_avoids_base {p : ℕ} (hp : Eligible p) (ha : p ∈ addBase) : False := by
   rcases hp with hs | ⟨x,y,hp,hnot⟩
   · exact disjoint_left.mp disjoint_addBase_seed ha hs
-  · exact hnot (addSupport_reserve (mem_union_left (Finset.univ.biUnion seedSupport) ha))
+  · exact hnot (addSupport_reserve (lU (Finset.univ.biUnion seedSupport) ha))
 
 lemma base_disjoint_family {S : Finset TaggedSwitch} {k : ℕ} (hS : SwitchFamily S k) :
     Disjoint addBase (familyUsed S) := by
   rw [disjoint_left]
   intro p hp hsu
-  obtain ⟨w,hw,hwp⟩ := mem_biUnion.mp hsu
-  exact disjoint_left.mp (hS.avoid w hw) (mem_union_left _ hp) hwp
+  obtain ⟨w,hw,hwp⟩ := mB.mp hsu
+  exact disjoint_left.mp (hS.avoid w hw) (lU _ hp) hwp
 
 set_option maxRecDepth 10000 in
 lemma eligible_avoids_family {S : Finset TaggedSwitch} {k p : ℕ} (hS : SwitchFamily S k)
     (he : Eligible p) (hs : p ∈ familyUsed S) : False := by
-  obtain ⟨w,hw,hwp⟩ := mem_biUnion.mp hs
+  obtain ⟨w,hw,hwp⟩ := mB.mp hs
   rcases he with hseed | ⟨x,y,hwin,hnot⟩
   · exact disjoint_left.mp (hS.avoid w hw) (seedStock_subset hseed) hwp
   · rcases hS.pool w hw with hsub | ⟨X,hsub⟩
-    · exact hnot (mem_union_right addSupport (hsub hwp))
+    · exact hnot (rU addSupport (hsub hwp))
     · exact disjoint_left.mp (disjoint_prime_pools X x y) (hsub hwp) hwin
 
-theorem solution_at_power (k : ℕ) (hk : 2560 ≤ k) :
+lemma solution_at_power (k : ℕ) (hk : 2560 ≤ k) :
     ∃ n ∈ {n : ℕ | 1 < n ∧ ¬ n.Prime ∧ Squarefree n ∧ sopf n + 1 ∣ n + 1},
       sopf n + 1 = 2^k := by
   classical
@@ -2090,7 +2065,7 @@ theorem solution_at_power (k : ℕ) (hk : 2560 ≤ k) :
   have hp4 : 2^k = (2:ℕ)^(k-2)*4 := by
     have he : k = k-2+2 := by omega
     calc
-      (2:ℕ)^k = 2^(k-2+2) := congrArg (fun j : ℕ ↦ (2:ℕ)^j) he
+      (2:ℕ)^k = 2^(k-2+2) := congrArg (λ j : ℕ ↦ (2:ℕ)^j) he
       _ = _ := pow_add (2:ℕ) (k-2) 2
   have hBig : 2^22+15+1 ≤ (2:ℕ)^(k-2) :=
     (show 2^22+15+1 ≤ (2:ℕ)^23 by decide).trans (pow_two_mono (by omega))
@@ -2106,25 +2081,25 @@ theorem solution_at_power (k : ℕ) (hk : 2560 ≤ k) :
     omega
   obtain ⟨E,hEs,hEc,hEp⟩ := fill_even hRe (show seedTotal ≤ R by dsimp [R]; omega)
   have hAE : Disjoint A E :=
-    disjoint_left.mpr fun p ha he ↦ eligible_avoids_base (hEp p he) (hA ha)
+    disjoint_left.mpr λ p ha he ↦ eligible_avoids_base (hEp p he) (hA ha)
   let F := A∪E
-  have hFU : Disjoint F U := disjoint_union_left.mpr
+  have hFU : Disjoint F U := dU.mpr
     ⟨(base_disjoint_family hS).mono_left hA, disjoint_left.mpr
-      (fun p he hs ↦ eligible_avoids_family hS (hEp p he) hs)⟩
+      (λ p he hs ↦ eligible_avoids_family hS (hEp p he) hs)⟩
   have hFL : Disjoint F L := hFU.mono_right (familyLeft_subset S)
   have hFp (p : ℕ) (hp : p ∈ F) : p.Prime ∧ Odd p :=
-    (mem_union.mp hp).elim (fun ha ↦ addBase_data (hA ha)) (fun he ↦ eligible_data (hEp p he))
+    (mem_union.mp hp).elim (λ ha ↦ addBase_data (hA ha)) (λ he ↦ eligible_data (hEp p he))
   have hSum : psum (F∪L) = 2^k-1 := by
     rw [psum_union hFL, show psum F = _ from psum_union hAE, hEs]
     dsimp [R]
     omega
   have hCard : (F∪L).card % 4 = 1 := by
-    rw [card_union_of_disjoint hFL, show F.card = _ from card_union_of_disjoint hAE]
+    rw [cU hFL, show F.card = _ from cU hAE]
     omega
   have hBase : (2:ℤ)^2 ∣ (pprod (F∪L):ℤ)+1 := by
     have hM := pprod_mod_four (s := F∪L)
-      (fun p hp ↦ (mem_union.mp hp).elim (fun hf ↦ (hFp p hf).2)
-        (fun hl ↦ (familyUsed_primes (familyLeft_subset S hl)).2))
+      (λ p hp ↦ (mem_union.mp hp).elim (λ hf ↦ (hFp p hf).2)
+        (λ hl ↦ (familyUsed_primes (familyLeft_subset S hl)).2))
     change (pprod (F∪L):ℤ) % 4 = ((psum (F∪L):ℤ)+1-((F∪L).card:ℤ)) % 4 at hM
     have hSum' : (psum (F∪L):ℤ)+1 = (2:ℤ)^k := by
       exact_mod_cast (show psum (F∪L)+1 = (2:ℕ)^k by omega)
@@ -2136,12 +2111,12 @@ theorem solution_at_power (k : ℕ) (hk : 2560 ≤ k) :
   have hcov (j : ℕ) (hj : 2 ≤ j) (hj' : j < 2+(k-2)) :=
     hS.coverage j hj (show j < k by omega)
   obtain ⟨T,hT,hTs,hTc,hTd⟩ := choose_switches (k-2) 2 S F hcov hS.pairwise hFU
-    (fun p hp ↦ (hFp p hp).2) hBase
+    (λ p hp ↦ (hFp p hp).2) hBase
   have hPrime (p : ℕ) (hp : p ∈ T) : p.Prime :=
-    (mem_union.mp (hT hp)).elim (fun h ↦ (hFp p h).1) (fun h ↦ (familyUsed_primes h).1)
+    (mem_union.mp (hT hp)).elim (λ h ↦ (hFp p h).1) (λ h ↦ (familyUsed_primes h).1)
   have hTc' : 1 < T.card := by
-    rw [hTc, show F∪familyLeft S = F∪L by rfl, card_union_of_disjoint hFL,
-      show F.card = _ from card_union_of_disjoint hAE]
+    rw [hTc, show F∪familyLeft S = F∪L by rfl, cU hFL,
+      show F.card = _ from cU hAE]
     omega
   obtain ⟨hGT,hNP⟩ := composite_prime_prod hPrime hTc'
   obtain ⟨hSF,hSopf⟩ := prime_prod_data hPrime
@@ -2155,6 +2130,7 @@ theorem solution_at_power (k : ℕ) (hk : 2560 ≤ k) :
     exact_mod_cast hTd
   exact ⟨pprod T, ⟨hGT,hNP,hSF,hTarget.symm ▸ hDiv⟩, hTarget⟩
 
+
 end MSE3720724
 
 theorem OMA.solution : type_of% @OMA.S_mse_3720724.main := by
@@ -2163,7 +2139,7 @@ theorem OMA.solution : type_of% @OMA.S_mse_3720724.main := by
   choose f hf hs using h
   apply Set.infinite_of_injective_forall_mem (f := f) ?_ hf
   intro m n he
-  have he' := congrArg (fun k ↦ OMA.S_mse_3720724.sopf k+1) he
+  have he' := congrArg (λ k ↦ OMA.S_mse_3720724.sopf k+1) he
   rw [hs m,hs n] at he'
   have hm := (pow_right_strictMono₀ (by decide : 1 < (2:ℕ))).injective he'
   omega

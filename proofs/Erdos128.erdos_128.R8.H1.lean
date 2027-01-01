@@ -1,637 +1,305 @@
 import OMAReductions.R_Erdos128_erdos_128_R8
-import Mathlib.Analysis.Matrix.Spectrum
-import Mathlib.Combinatorics.SimpleGraph.Clique
-import Mathlib.Combinatorics.SimpleGraph.LapMatrix
-import Mathlib.LinearAlgebra.QuadraticForm.Signature
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
 
--- Step Erdos128.erdos_128.R8.H1: hypothesis H1 of reduction Erdos128.erdos_128.R8
+/-! # The induced-matching extension exists for every finite triangle-free graph
+
+Orient each base edge from its smaller endpoint, replace each vertex by a fibre of
+size N, and add two private tags per fibre. The tag matching gives the lower
+spectral bound; the adjacency form is exactly a sum of n hyperbolic column
+products, so it has at most n negative eigenvalues. Distinct twin neighbourhoods
+are bounded by 3n and the old complete blow-up is retained. The transfer from
+this extension to Erdős #128 is the separate statement in the parent reduction.
+The proof of this structural subgoal does not assert the unrestricted conjecture.
+The matrix inertia comparison is the classical negative-index variational argument. -/
+-- Proof of Erdos128.erdos_128.R8.H1
 -- Credit: @prodypanda, @damred
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/Erdos128.erdos_128.R2.H3.R5.lean
+-- Credit: @damred
+namespace OMA.R_Erdos128_erdos_128_R8_H1
+section
+namespace ErdosSparseInertia
+open Finset Matrix QuadraticMap
+variable {V:Type*} [Fintype V] [DecidableEq V]
+theorem qeval (A:Matrix V V ℝ)(x:V → ℝ):A.toQuadraticForm' x=x ⬝ᵥ A *ᵥ x:=by
+ rw[Matrix.toQuadraticForm',LinearMap.BilinMap.toQuadraticMap_apply,Matrix.toLinearMap₂'_apply']
+theorem negative_eigenvalue_count (A:Matrix V V ℝ)(h:A.IsHermitian):
+ sigNeg A.toQuadraticForm'={i|h.eigenvalues i<0}.ncard:=by
+ let U:Matrix V V ℝ:=h.eigenvectorUnitary
+ have starU:star U=U.transpose:=Matrix.conjTranspose_eq_transpose_of_trivial U
+ have inv1:Uᵀ*U=1:=by rw[←starU];exact Unitary.coe_star_mul_self h.eigenvectorUnitary
+ have inv2:U*Uᵀ=1:=by rw[←starU];exact Unitary.coe_mul_star_self h.eigenvectorUnitary
+ let isom:(V → ℝ)≃ₗ[ℝ](V → ℝ):=LinearEquiv.ofLinearMap U.mulVecLin Uᵀ.mulVecLin
+   (by rw[←Matrix.mulVecLin_mul,inv2];simp) (by rw[←Matrix.mulVecLin_mul,inv1];simp)
+ have diag:Uᵀ*A*U=diagonal h.eigenvalues:=by
+   have e:=h.conjStarAlgAut_star_eigenvectorUnitary
+   rw[Unitary.conjStarAlgAut_star_apply]at e
+   simpa only[←starU,RCLike.ofReal_real_eq_id,Function.id_comp] using e
+ let w:=weightedSumSquares ℝ h.eigenvalues
+ have ident:w.IsometryEquiv A.toQuadraticForm':=
+  {toLinearEquiv:=isom
+   map_app':=by
+    intro x
+    change A.toQuadraticForm' (U*ᵥ x)=w x
+    rw[qeval,dotProduct_comm,←dotProduct_transpose_mulVec U x (A*ᵥ (U*ᵥ x)),mulVec_mulVec,mulVec_mulVec,diag]
+    unfold w;rw[weightedSumSquares_apply];unfold dotProduct
+    apply sum_congr rfl;intro i _
+    simp only[Matrix.mulVec_diagonal,smul_eq_mul];ring}
+ exact QuadraticForm.sigNeg_of_equiv_weightedSumSquares ⟨ident.symm⟩
+end ErdosSparseInertia
 
-namespace Erdos128R8H1
+end
 
-open Finset Matrix SimpleGraph QuadraticMap
-open scoped Classical
+section
+namespace ErdosSparseInertia
+open Finset Matrix QuadraticMap
+variable {V:Type*} [Fintype V] [DecidableEq V]
+theorem countWitness {k:ℕ}(A:Matrix V V ℝ)(h:A.IsHermitian)
+ (L:(Fin k → ℝ) →ₗ[ℝ](V → ℝ))(hn:∀x:Fin k → ℝ,x≠0 → A.toQuadraticForm' (L x)<0):
+ k ≤ {i|h.eigenvalues i<0}.ncard:=by
+ rw[←negative_eigenvalue_count]
+ have inj:Function.Injective L:=by
+   intro x y he
+   by_contra ne
+   have n:=hn (x-y) (sub_ne_zero.mpr ne)
+   rw[map_sub,he,sub_self,map_zero]at n
+   exact lt_irrefl _ n
+ let B:=LinearEquiv.ofInjective L inj
+ have dim:Module.finrank ℝ (LinearMap.range L)=k:=by
+   rw[←B.finrank_eq,Module.finrank_pi,Fintype.card_fin]
+ have ok:((-A.toQuadraticForm').restrict (LinearMap.range L)).PosDef:=by
+  intro x hx;obtain ⟨z,hz⟩:=x.2
+  have nz:z≠0:=by
+   intro e;rw[e,map_zero]at hz;exact hx (Subtype.ext hz.symm)
+  change 0< -A.toQuadraticForm' x.val
+  rw[←hz];exact neg_pos.mpr (hn z nz)
+ rw[←dim];exact le_sigNeg_of_negDef A.toQuadraticForm' ok
+theorem formCongr {k:Type*}[Fintype k][DecidableEq k](A:Matrix V V ℝ)(B:Matrix V k ℝ)(x:k → ℝ):
+ A.toQuadraticForm' (B *ᵥ x)=x ⬝ᵥ (Bᵀ*A*B) *ᵥ x:=by
+ rw[qeval,dotProduct_comm,←dotProduct_transpose_mulVec B x (A*ᵥ (B*ᵥ x)),mulVec_mulVec,mulVec_mulVec]
+theorem countMatrix {k:ℕ}(A:Matrix V V ℝ)(h:A.IsHermitian)(B:Matrix V (Fin k) ℝ)
+ (hn:∀x:Fin k → ℝ,x≠0 → x ⬝ᵥ (Bᵀ*A*B) *ᵥ x<0):k ≤ {i|h.eigenvalues i<0}.ncard:=by
+ apply countWitness A h B.mulVecLin
+ intro x hx;simpa only[Matrix.mulVecLin_apply,formCongr] using hn x hx
+end ErdosSparseInertia
 
-section SpectralHelpers
+end
 
-variable {V : Type*} [Fintype V] [DecidableEq V]
+section
+namespace ErdosInertiaSandwich26
+open QuadraticMap Finset
+variable {M N : Type*} [AddCommGroup M] [Module ℝ M] [FiniteDimensional ℝ M]
+ [AddCommGroup N] [Module ℝ N] [FiniteDimensional ℝ N]
+theorem monotone (Q : QuadraticForm ℝ M) (P : QuadraticForm ℝ N) (L : M  →ₗ[ℝ] N)
+ (h : ∀ x, P (L x)  ≤  Q x) : sigNeg Q  ≤  sigNeg P := by
+ obtain ⟨S, dim, neg⟩ := exists_finrank_eq_sigNeg_and_negDef Q
+ let F : S  →ₗ[ℝ] N := L.comp S.subtype
+ have nn (x : S) (hx : x ≠ 0) : P (F x) < 0 := by
+  apply lt_of_le_of_lt (h x.val)
+  exact neg_pos.mp (neg x hx)
+ have inj : Function.Injective F := by
+  intro x y he
+  by_contra ne
+  have hn := nn (x-y) (sub_ne_zero.mpr ne)
+  rw [map_sub, he, sub_self, map_zero] at hn
+  exact lt_irrefl _ hn
+ have rd : Module.finrank ℝ S = Module.finrank ℝ (LinearMap.range F) :=
+  (LinearEquiv.ofInjective F inj).finrank_eq
+ have ok : ((-P).restrict (LinearMap.range F)).PosDef := by
+  intro u hu
+  obtain ⟨x, hx⟩ := u.2
+  have nz : x ≠ 0 := by
+   intro eq
+   rw [eq, map_zero] at hx
+   exact hu (Subtype.ext hx.symm)
+  change 0 < -P u.val
+  rw [←hx]
+  exact neg_pos.mpr (nn x nz)
+ rw [←dim,rd]
+ exact le_sigNeg_of_negDef P ok
+end ErdosInertiaSandwich26
 
--- Verbatim from reductions/Erdos128.erdos_128.R2.H3.R5.lean (@damred)
-private lemma qeval (A : Matrix V V ℝ) (x : V → ℝ) :
-    A.toQuadraticForm' x = x ⬝ᵥ A *ᵥ x := by
-  rw [Matrix.toQuadraticForm', LinearMap.BilinMap.toQuadraticMap_apply, Matrix.toLinearMap₂'_apply']
+end
 
--- Verbatim from reductions/Erdos128.erdos_128.R2.H3.R5.lean (@damred)
-private lemma negative_eigenvalue_count (A : Matrix V V ℝ) (h : A.IsHermitian) :
-    sigNeg A.toQuadraticForm' = {i | h.eigenvalues i < 0}.ncard := by
-  let U : Matrix V V ℝ := h.eigenvectorUnitary
-  have starU : star U = U.transpose := Matrix.conjTranspose_eq_transpose_of_trivial U
-  have inv1 : Uᵀ * U = 1 := by rw [← starU]; exact Unitary.coe_star_mul_self h.eigenvectorUnitary
-  have inv2 : U * Uᵀ = 1 := by rw [← starU]; exact Unitary.coe_mul_star_self h.eigenvectorUnitary
-  let isom : (V → ℝ) ≃ₗ[ℝ] (V → ℝ) := LinearEquiv.ofLinearMap U.mulVecLin Uᵀ.mulVecLin
-    (by rw [← Matrix.mulVecLin_mul, inv2]; simp) (by rw [← Matrix.mulVecLin_mul, inv1]; simp)
-  have diag : Uᵀ * A * U = diagonal h.eigenvalues := by
-    have e := h.conjStarAlgAut_star_eigenvectorUnitary
-    rw [Unitary.conjStarAlgAut_star_apply] at e
-    simpa only [← starU, RCLike.ofReal_real_eq_id, Function.id_comp] using e
-  let w := weightedSumSquares ℝ h.eigenvalues
-  have ident : w.IsometryEquiv A.toQuadraticForm' :=
-    { toLinearEquiv := isom
-      map_app' := by
-        intro x
-        change A.toQuadraticForm' (U *ᵥ x) = w x
-        rw [qeval, dotProduct_comm, ← dotProduct_transpose_mulVec U x (A *ᵥ (U *ᵥ x)),
-          mulVec_mulVec, mulVec_mulVec, diag]
-        unfold w; rw [weightedSumSquares_apply]; unfold dotProduct
-        apply sum_congr rfl; intro i _
-        simp only [Matrix.mulVec_diagonal, smul_eq_mul]; ring }
-  exact QuadraticForm.sigNeg_of_equiv_weightedSumSquares ⟨ident.symm⟩
+section
+namespace ErdosUniversalMatchLower27
+open Matrix Finset SimpleGraph ErdosSparseInertia
+abbrev Positions(k:ℕ):=Fin k⊕Fin k
+def turn{ k:ℕ}:Positions k → Positions k:=Sum.elim Sum.inr Sum.inl
+@[simp] theorem turn_inl{k:ℕ}(i:Fin k):turn (Sum.inl i)=Sum.inr i:=rfl
+@[simp] theorem turn_inr{k:ℕ}(i:Fin k):turn (Sum.inr i)=Sum.inl i:=rfl
+@[simp] theorem turn_turn{k:ℕ}(i:Positions k):turn (turn i)=i:=by cases i <;> rfl
+def K(k:ℕ):Matrix (Positions k) (Positions k) ℝ:=fun i j=>if i=turn j then 1 else 0
+theorem turn_eq{k:ℕ}(u v:Positions k):u=turn v ↔ v=turn u:=⟨fun h=>by rw[h,turn_turn],fun h=>by rw[h,turn_turn]⟩
+theorem ksym(k:ℕ):(K k)ᵀ=K k:=by ext i j;simp [K,Matrix.transpose_apply,turn_eq j i]
+theorem kinv(k:ℕ):K k*K k=1:=by ext i j;simp [K,Matrix.mul_apply,Matrix.one_apply,mul_ite]
+def W(k:ℕ):Matrix (Positions k) (Fin k) ℝ:=fun u i=>match u with
+ | .inl j=>if j=i then 1 else 0
+ | .inr j=>if j=i then -1 else 0
+theorem kw(k:ℕ):K k*W k= -(W k):=by
+ ext u i;have h:(K k*W k) u i=W k (turn u) i:=by simp [Matrix.mul_apply,K,turn_eq u,ite_mul]
+ rw[h];cases u with
+ | inl j=>by_cases eq:j=i <;> simp [W,Matrix.neg_apply,eq]
+ | inr j=>by_cases eq:j=i <;> simp [W,Matrix.neg_apply,eq]
+theorem gram(k:ℕ):(W k)ᵀ*K k*W k=diagonal (fun _=>(-2:ℝ)):=by
+ rw[Matrix.mul_assoc,kw,Matrix.mul_neg]
+ ext i j;simp only[Matrix.neg_apply,Matrix.mul_apply,Matrix.transpose_apply,Fintype.sum_sum_type]
+ by_cases eq:i=j
+ · subst j;norm_num [W,diagonal,mul_ite]
+ · simp [W,diagonal,eq,Ne.symm eq,mul_ite]
+theorem negative{k:ℕ}(x:Fin k → ℝ)(nz:x≠0):x ⬝ᵥ ((W k)ᵀ*K k*W k) *ᵥ x<0:=by
+ rw[gram]
+ obtain ⟨i,hi⟩:(∃i,x i≠0):=by by_contra! h;exact nz (funext h)
+ have gt:0<∑j,x j^2:=sum_pos' (fun j _=>sq_nonneg _) ⟨i,mem_univ _,sq_pos_of_ne_zero hi⟩
+ have eq:x ⬝ᵥ diagonal (fun _:Fin k=>(-2:ℝ)) *ᵥ x=(-2)*∑j,x j^2:=by
+  unfold dotProduct;rw[mul_sum];apply sum_congr rfl;intro j _;rw[mulVec_diagonal];ring
+ rw[eq];linarith
+variable {V:Type*}[Fintype V][DecidableEq V]{k:ℕ}(G:SimpleGraph V)[DecidableRel G.Adj]
+def tagSelection (e:Positions k → V):Matrix V (Positions k) ℝ:=fun v i=>if v=e i then 1 else 0
+def Induced(e:Positions k → V):Prop:=∀i j,G.Adj (e i) (e j) ↔ i=turn j
+theorem principal'(e:Positions k → V)(A:Matrix V V ℝ):(tagSelection e)ᵀ*A*tagSelection e=A.submatrix e e:=by
+ ext i j;simp [Matrix.mul_apply,tagSelection,Matrix.transpose_apply,mul_ite,ite_mul]
+theorem base(e:Positions k → V)(h:Induced G e):(tagSelection e)ᵀ*(G.adjMatrix ℝ)*tagSelection e=K k:=by
+ rw[principal'];ext i j;simp only[Matrix.submatrix_apply,SimpleGraph.adjMatrix_apply,K,h i j]
+theorem lower(e:Positions k → V)(h:Induced G e):
+ k ≤ {i|(G.isHermitian_adjMatrix ℝ).eigenvalues i<0}.ncard:=by
+ apply countMatrix (G.adjMatrix ℝ) (G.isHermitian_adjMatrix ℝ) (tagSelection e*W k)
+ intro x nz;have eq:(tagSelection e*W k)ᵀ*(G.adjMatrix ℝ)*(tagSelection e*W k)=(W k)ᵀ*((tagSelection e)ᵀ*(G.adjMatrix ℝ)*tagSelection e)*W k:=by simp only[Matrix.transpose_mul,Matrix.mul_assoc]
+ rw[eq,base G e h];exact negative _ nz
+end ErdosUniversalMatchLower27
 
--- Verbatim from reductions/Erdos128.erdos_128.R2.H3.R5.lean (@damred)
-private lemma countWitness {k : ℕ} (A : Matrix V V ℝ) (h : A.IsHermitian)
-    (L : (Fin k → ℝ) →ₗ[ℝ] (V → ℝ))
-    (hn : ∀ x : Fin k → ℝ, x ≠ 0 → A.toQuadraticForm' (L x) < 0) :
-    k ≤ {i | h.eigenvalues i < 0}.ncard := by
-  rw [← negative_eigenvalue_count]
-  have inj : Function.Injective L := by
-    intro x y he
-    by_contra ne
-    have n := hn (x - y) (sub_ne_zero.mpr ne)
-    rw [map_sub, he, sub_self, map_zero] at n
-    exact lt_irrefl _ n
-  let B := LinearEquiv.ofInjective L inj
-  have dim : Module.finrank ℝ (LinearMap.range L) = k := by
-    rw [← B.finrank_eq, Module.finrank_pi, Fintype.card_fin]
-  have ok : ((-A.toQuadraticForm').restrict (LinearMap.range L)).PosDef := by
-    intro x hx; obtain ⟨z, hz⟩ := x.2
-    have nz : z ≠ 0 := by
-      intro e; rw [e, map_zero] at hz; exact hx (Subtype.ext hz.symm)
-    change 0 < -A.toQuadraticForm' x.val
-    rw [← hz]; exact neg_pos.mpr (hn z nz)
-  rw [← dim]; exact le_sigNeg_of_negDef A.toQuadraticForm' ok
+end
 
-private lemma countUpper {k : ℕ} (A : Matrix V V ℝ) (h : A.IsHermitian)
-    (D : (V → ℝ) →ₗ[ℝ] (Fin k → ℝ))
-    (hnonneg : ∀ x : V → ℝ, D x = 0 → 0 ≤ A.toQuadraticForm' x) :
-    {i | h.eigenvalues i < 0}.ncard ≤ k := by
-  rw [← negative_eigenvalue_count A h]
-  obtain ⟨S, hdim, hneg⟩ := exists_finrank_eq_sigNeg_and_negDef A.toQuadraticForm'
-  by_contra hgt
-  have hgt' : k < sigNeg A.toQuadraticForm' := Nat.lt_of_not_ge hgt
-  let f : S →ₗ[ℝ] (Fin k → ℝ) := D.comp S.subtype
-  have hker_ne : LinearMap.ker f ≠ ⊥ := by
-    intro hbot
-    have hinj : Function.Injective f := LinearMap.ker_eq_bot.mp hbot
-    let E := LinearEquiv.ofInjective f hinj
-    have hle : Module.finrank ℝ S ≤ Module.finrank ℝ (Fin k → ℝ) := by
-      rw [E.finrank_eq]
-      exact Submodule.finrank_le (LinearMap.range f)
-    rw [Module.finrank_pi, Fintype.card_fin, hdim] at hle
-    omega
-  obtain ⟨y, hy_ker, hy_ne⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hker_ne
-  have hy_neg : A.toQuadraticForm' y.val < 0 := by
-    have hpos := hneg y hy_ne
-    change 0 < -A.toQuadraticForm' y.val at hpos
-    linarith
-  have hy_nn : 0 ≤ A.toQuadraticForm' y.val := hnonneg y.val (LinearMap.mem_ker.mp hy_ker)
-  linarith
+section
+namespace ErdosUniversalMatch27
+open Finset SimpleGraph Matrix
+variable {n N:ℕ}
+abbrev P (n N:ℕ):= (Fin n×Fin N) ⊕ (Fin n⊕Fin n)
+def dir (G:SimpleGraph (Fin n))(u v:Fin n):Prop:= u<v ∧ G.Adj u v
+instance (G:SimpleGraph (Fin n))[DecidableRel G.Adj](u v): Decidable (dir G u v):=inferInstanceAs (Decidable (_ ∧ _))
+def edge(G:SimpleGraph (Fin n)):P n N → P n N → Prop
+ | .inl x,.inl y =>G.Adj x.1 y.1
+ | .inl x,.inr (.inl y) =>dir G y x.1
+ | .inr (.inl x),.inl y =>dir G x y.1
+ | .inl x,.inr (.inr y) =>x.1=y
+ | .inr (.inr x),.inl y =>y.1=x
+ | .inr (.inl x),.inr (.inr y) =>x=y
+ | .inr (.inr x),.inr (.inl y) =>y=x
+ | _,_ =>False
+def gadget(G:SimpleGraph (Fin n))(N:ℕ):SimpleGraph (P n N) where
+ Adj:=edge G
+ symm:=by constructor; rintro (x|x|x) (y|y|y) h <;>first|exact G.adj_symm h|exact h
+ loopless:=by constructor; rintro (x|x|x) h <;>first|exact G.loopless.irrefl _ h|exact h
+instance(G:SimpleGraph (Fin n))[DecidableRel G.Adj] : DecidableRel (gadget G N).Adj := by
+ rintro (x|x|x) (y|y|y) <;>dsimp only [gadget,edge] <;>infer_instance
+lemma old(G:SimpleGraph (Fin n))(u v:Fin n×Fin N) : (gadget G N).Adj (.inl u) (.inl v) ↔ G.Adj u.1 v.1 := Iff.rfl
+lemma triangleFree (G:SimpleGraph (Fin n)) (tri:G.CliqueFree 3) : (gadget G N).CliqueFree 3 := by
+ have no(u v z:Fin n) (uv:G.Adj u v) (uz:G.Adj u z) : ¬G.Adj v z:=fun vz=>tri {u,v,z} (is3Clique_triple_iff.mpr ⟨uv,uz,vz⟩)
+ have safe : ∀ x y z:P n N,edge G x y  →  edge G x z  →  ¬edge G y z := by
+   rintro (⟨u,_⟩|u|u) (⟨v,_⟩|v|v) (⟨z,_⟩|z|z) <;>simp only[edge,dir] <;>grind only [G.loopless,G.symm]
+ intro s hs;obtain ⟨u,v,z,uv,uz,vz,_⟩:=is3Clique_iff.mp hs;exact safe u v z uv uz vz
+lemma matching (G:SimpleGraph (Fin n))(i j:Fin n⊕Fin n): (gadget G N).Adj (.inr i) (.inr j) ↔
+ i=(match j with | .inl x=>.inr x | .inr x=>.inl x) := by cases i <;>cases j <;>simp[gadget,edge,eq_comm]
+def center : P n N → Option (Fin n)
+ | .inl v=>some v.1
+ | .inr (.inl i)=>some i
+ | .inr (.inr _)=>none
+def rightAt (G:SimpleGraph (Fin n)) : P n N → Fin n → Prop
+ | .inl v,i=>dir G i v.1
+ | .inr (.inl _),_=>False
+ | .inr (.inr j),i=>i=j
+instance(G:SimpleGraph (Fin n))[DecidableRel G.Adj](x:P n N)(i:Fin n):Decidable (rightAt G x i):=by rcases x with x|x|x <;>dsimp[rightAt] <;>infer_instance
+def L : Matrix (P n N) (Fin n) ℝ:= fun u i=>if center u=some i then 1 else 0
+def R (G:SimpleGraph (Fin n))[DecidableRel G.Adj]:Matrix (P n N) (Fin n) ℝ:=fun u i=>if rightAt G u i then 1 else 0
+lemma product (G:SimpleGraph (Fin n))[DecidableRel G.Adj](u v:P n N):
+ (L (n:=n) (N:=N)*(R (N:=N) G)ᵀ) u v=(match center u with | none=>0 | some i=>R G v i):=by
+ cases h:center u <;>simp [Matrix.mul_apply,L,h,ite_mul]
+lemma transposed (G:SimpleGraph (Fin n))[DecidableRel G.Adj](u v:P n N): (R (N:=N) G*(L (n:=n) (N:=N))ᵀ) u v=(L (n:=n) (N:=N)*(R (N:=N) G)ᵀ) v u:=by
+ simp only[Matrix.mul_apply,Matrix.transpose_apply];apply sum_congr rfl;intro i _;ring
+lemma oriented (G:SimpleGraph (Fin n))[DecidableRel G.Adj](u v:Fin n):
+ (if G.Adj u v then (1:ℝ) else 0)=(if dir G u v then 1 else 0)+(if dir G v u then 1 else 0):=by
+ rcases lt_trichotomy u v with h|h|h
+ · by_cases e:G.Adj u v <;>simp[dir,h,not_lt_of_ge h.le,e]
+ · subst v;simp[dir]
+ · by_cases e:G.Adj u v <;>simp[dir,h,not_lt_of_ge h.le,e,G.adj_comm v u]
+theorem factor (G:SimpleGraph (Fin n))[DecidableRel G.Adj]: (gadget G N).adjMatrix ℝ=L*(R G)ᵀ+R G*Lᵀ := by
+ ext u v
+ rw [Matrix.add_apply]
+ have lr := product (N:=N) G u v
+ have rl := (transposed (N:=N) G u v).trans (product (N:=N) G v u)
+ apply Eq.trans ?_ (congrArg₂ (· + ·) lr.symm rl.symm)
+ rw [SimpleGraph.adjMatrix_apply]
+ rcases u with x|i|i <;>rcases v with y|j|j
+ · exact oriented G x.1 y.1
+ all_goals (simp only[gadget,edge,center,R,rightAt,Matrix.of_apply]; split_ifs <;> simp_all)
+end ErdosUniversalMatch27
 
+end
+
+section
+namespace ErdosUniversalMatch27
+open Finset SimpleGraph
+variable {n N:ℕ}
+abbrev Code(n:ℕ):=Fin n ⊕ (Fin n⊕Fin n)
+def rep (j:Fin N):Code n  →  P n N
+ | .inl i=>.inl (i,j)
+ | .inr p=>.inr p
+def profileIdentifier :P n N → Code n
+ | .inl (i,_)=>.inl i
+ | .inr p=>.inr p
+lemma twin_profile(G:SimpleGraph (Fin n))(j:Fin N)(u:P n N): (gadget G N).neighborSet (rep j (profileIdentifier u))=(gadget G N).neighborSet u:=by
+ ext v;rcases u with ⟨i,k⟩|u|u <;>rcases v with v|v|v <;>rfl
+lemma profiles(G:SimpleGraph (Fin n))(j:Fin N):(Set.range (gadget G N).neighborSet).ncard ≤ 3*n:=by
+ let f:Code n → Set (P n N):=fun k=>(gadget G N).neighborSet (rep j k)
+ have sub: Set.range (gadget G N).neighborSet ⊆ Set.range f :=by
+  rintro _ ⟨u,rfl⟩;exact ⟨profileIdentifier u,twin_profile G j u⟩
+ calc
+  _ ≤ (Set.range f).ncard:=Set.ncard_le_ncard sub
+  _ ≤ Nat.card (Code n):=Finite.card_range_le f
+  _=3*n:=by simp[Code,Nat.card_eq_fintype_card];omega
+end ErdosUniversalMatch27
+
+end
+
+section
+namespace ErdosUniversalMatch27
+open Matrix Finset QuadraticMap ErdosSparseInertia
+variable {V : Type*} [Fintype V] [DecidableEq V] {n N:ℕ}
 omit [DecidableEq V] in
-private lemma adjMatrix_mulVec_apply (J : SimpleGraph V) [DecidableRel J.Adj]
-    (x : V → ℝ) (u : V) :
-    (J.adjMatrix ℝ *ᵥ x) u = ∑ v : V, if J.Adj u v then x v else 0 := by
-  simp only [Matrix.mulVec, dotProduct, SimpleGraph.adjMatrix_apply]
-  apply Finset.sum_congr rfl
-  intro v _
-  split_ifs <;> simp
+lemma bilinear (L R:Matrix V (Fin n) ℝ) (x:V → ℝ):
+ x ⬝ᵥ (L*Rᵀ+R*Lᵀ) *ᵥ x=(Rᵀ*ᵥx) ⬝ᵥ (Lᵀ*ᵥx)+(Lᵀ*ᵥx) ⬝ᵥ (Rᵀ*ᵥx):=by
+ rw[Matrix.add_mulVec,dotProduct_add,←mulVec_mulVec,←mulVec_mulVec,←dotProduct_transpose_mulVec L _ x,←dotProduct_transpose_mulVec R _ x]
+lemma upper (A:Matrix V V ℝ)(h:A.IsHermitian) (L R:Matrix V (Fin n) ℝ) (eq:A=L*Rᵀ+R*Lᵀ) : {i|h.eigenvalues i<0}.ncard ≤ n := by
+ let P:=weightedSumSquares ℝ (fun _:Fin n=>(-1:ℝ))
+ have le:=ErdosInertiaSandwich26.monotone A.toQuadraticForm' P (Lᵀ-Rᵀ).mulVecLin (by
+  intro x;rw[qeval,eq,bilinear];unfold P;rw[weightedSumSquares_apply]
+  simp only [Matrix.mulVecLin_apply,Matrix.sub_mulVec,Pi.sub_apply,smul_eq_mul]
+  unfold dotProduct;rw[←sum_add_distrib];apply sum_le_sum;intro i _
+  nlinarith [sq_nonneg ((Lᵀ*ᵥx) i),sq_nonneg ((Rᵀ*ᵥx) i)])
+ rw[negative_eigenvalue_count A h] at le
+ simpa [P,QuadraticForm.sigNeg_weightedSumSquares] using le
+theorem exactNegative (G:SimpleGraph (Fin n))[DecidableRel G.Adj] :
+ {i|((gadget G N).isHermitian_adjMatrix ℝ).eigenvalues i<0}.ncard=n := by
+ apply Nat.le_antisymm (upper _ _ _ _ (factor G))
+ apply ErdosUniversalMatchLower27.lower (gadget G N) (fun p=>Sum.inr p)
+ intro i j
+ cases j <;> exact matching (N:=N) G i _
+end ErdosUniversalMatch27
 
-end SpectralHelpers
+end
 
-section Extension
+section
+namespace ErdosUniversalMatch27
+open Matrix Finset SimpleGraph
+/-- The extension lemma has a completely explicit witness; it does not depend on the conjecture. -/
+theorem structural : OMA.R_Erdos128_erdos_128_R8.H1 :=by
+ intro n N pos G tri
+ classical
+ refine ⟨gadget G N,inferInstance,triangleFree G tri,exactNegative G,profiles G ⟨0,pos⟩,?_,?_⟩
+ · intro i j;cases j <;>exact matching G i _
+ · intro u v i j ed;exact ed
+end ErdosUniversalMatch27
 
-variable {n N : ℕ}
+end
 
-private abbrev ExtV (n N : ℕ) := (Fin n × Fin N) ⊕ (Fin n ⊕ Fin n)
+end OMA.R_Erdos128_erdos_128_R8_H1
 
-private def extAdj (G : SimpleGraph (Fin n)) : ExtV n N → ExtV n N → Prop
-  | .inl (u, _), .inl (v, _) => G.Adj u v
-  | .inl (u, _), .inr (.inl v) => G.Adj v u ∧ v < u
-  | .inr (.inl v), .inl (u, _) => G.Adj v u ∧ v < u
-  | .inl (u, _), .inr (.inr v) => u = v
-  | .inr (.inr v), .inl (u, _) => u = v
-  | .inr (.inl u), .inr (.inr v) => u = v
-  | .inr (.inr v), .inr (.inl u) => u = v
-  | .inr (.inl _), .inr (.inl _) => False
-  | .inr (.inr _), .inr (.inr _) => False
-
-private def extGraph (G : SimpleGraph (Fin n)) : SimpleGraph (ExtV n N) where
-  Adj := extAdj G
-  symm := ⟨by
-    rintro (⟨u, i⟩ | u | u) (⟨v, j⟩ | v | v) h
-    · exact h.symm
-    · exact h
-    · exact h
-    · exact h
-    · exact h
-    · exact h
-    · exact h
-    · exact h
-    · exact h⟩
-  loopless := ⟨by
-    rintro (⟨u, i⟩ | u | u) h
-    · exact G.ne_of_adj h rfl
-    · exact h
-    · exact h⟩
-
-private lemma extGraph_no_tri_B (G : SimpleGraph (Fin n)) (w : Fin n)
-    {x y : ExtV n N} (hx : (extGraph G).Adj x (.inr (.inr w)))
-    (hy : (extGraph G).Adj y (.inr (.inr w)))
-    (hxy : (extGraph G).Adj x y) : False := by
-  rcases x with ⟨u, i⟩ | u | u <;> rcases y with ⟨v, j⟩ | v | v
-  · have hu : u = w := hx
-    have hv : v = w := hy
-    have hadj : G.Adj u v := hxy
-    subst hu; subst hv
-    exact G.ne_of_adj hadj rfl
-  · have hu : u = w := hx
-    have hv : v = w := hy
-    have hlt : v < u := hxy.2
-    subst hu; subst hv
-    exact lt_irrefl _ hlt
-  · exact hy
-  · have hu : u = w := hx
-    have hv : v = w := hy
-    have hlt : u < v := hxy.2
-    subst hu; subst hv
-    exact lt_irrefl _ hlt
-  · exact hxy
-  · exact hy
-  · exact hx
-  · exact hx
-  · exact hx
-
-private lemma extGraph_no_tri_A (G : SimpleGraph (Fin n)) (hG : G.CliqueFree 3) (w : Fin n)
-    {x y : ExtV n N} (hx : (extGraph G).Adj x (.inr (.inl w)))
-    (hy : (extGraph G).Adj y (.inr (.inl w)))
-    (hxy : (extGraph G).Adj x y) : False := by
-  rcases x with ⟨u, i⟩ | u | u <;> rcases y with ⟨v, j⟩ | v | v
-  · exact hG {w, u, v} (SimpleGraph.is3Clique_triple_iff.mpr ⟨hx.1, hy.1, hxy⟩)
-  · exact hy
-  · have hv : w = v := hy
-    have hu : u = v := hxy
-    have hlt : w < u := hx.2
-    subst hv; subst hu
-    exact lt_irrefl _ hlt
-  · exact hx
-  · exact hx
-  · exact hx
-  · have hu : w = u := hx
-    have hv : v = u := hxy
-    have hlt : w < v := hy.2
-    subst hu; subst hv
-    exact lt_irrefl _ hlt
-  · exact hy
-  · exact hxy
-
-private lemma extGraph_cliqueFree (G : SimpleGraph (Fin n)) (hG : G.CliqueFree 3) :
-    (extGraph (N := N) G).CliqueFree 3 := by
-  intro t ht
-  obtain ⟨x, y, z, hxy, hxz, hyz, _⟩ := SimpleGraph.is3Clique_iff.mp ht
-  rcases z with ⟨w, k⟩ | w | w
-  · rcases y with ⟨v, j⟩ | v | v
-    · rcases x with ⟨u, i⟩ | u | u
-      · exact hG {u, v, w} (SimpleGraph.is3Clique_triple_iff.mpr ⟨hxy, hxz, hyz⟩)
-      · exact extGraph_no_tri_A G hG u hxy.symm hxz.symm hyz
-      · exact extGraph_no_tri_B G u hxy.symm hxz.symm hyz
-    · exact extGraph_no_tri_A G hG v hxy hyz.symm hxz
-    · exact extGraph_no_tri_B G v hxy hyz.symm hxz
-  · exact extGraph_no_tri_A G hG w hxz hyz hxy
-  · exact extGraph_no_tri_B G w hxz hyz hxy
-
-private lemma sum_V (f : ExtV n N → ℝ) :
-    (∑ z : ExtV n N, f z) =
-      (∑ u : Fin n, ∑ i : Fin N, f (.inl (u, i))) +
-      (∑ u : Fin n, f (.inr (.inl u))) +
-      (∑ u : Fin n, f (.inr (.inr u))) := by
-  rw [Fintype.sum_sum_type, Fintype.sum_prod_type, Fintype.sum_sum_type, ← add_assoc]
-
-private def P_lin : (ExtV n N → ℝ) →ₗ[ℝ] (Fin n → ℝ) where
-  toFun x u := x (.inr (.inl u)) + ∑ i : Fin N, x (.inl (u, i))
-  map_add' x y := by
-    funext u
-    simp only [Pi.add_apply, Finset.sum_add_distrib]
-    ring
-  map_smul' r x := by
-    funext u
-    simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, ← Finset.mul_sum]
-    ring
-
-private noncomputable def Q_lin (G : SimpleGraph (Fin n)) :
-    (ExtV n N → ℝ) →ₗ[ℝ] (Fin n → ℝ) where
-  toFun x u :=
-    x (.inr (.inr u)) +
-      ∑ v : Fin n, if G.Adj u v ∧ u < v then ∑ j : Fin N, x (.inl (v, j)) else 0
-  map_add' x y := by
-    funext u
-    simp only [Pi.add_apply]
-    have hsum :
-        (∑ v : Fin n, if G.Adj u v ∧ u < v then ∑ j : Fin N, (x (.inl (v, j)) + y (.inl (v, j))) else 0) =
-        (∑ v : Fin n, if G.Adj u v ∧ u < v then ∑ j : Fin N, x (.inl (v, j)) else 0) +
-        (∑ v : Fin n, if G.Adj u v ∧ u < v then ∑ j : Fin N, y (.inl (v, j)) else 0) := by
-      rw [← Finset.sum_add_distrib]
-      apply Finset.sum_congr rfl
-      intro v _
-      split_ifs
-      · exact Finset.sum_add_distrib
-      · simp
-    rw [hsum]
-    ring
-  map_smul' r x := by
-    funext u
-    simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply]
-    have hsum :
-        (∑ v : Fin n, if G.Adj u v ∧ u < v then ∑ j : Fin N, r * x (.inl (v, j)) else 0) =
-        r * (∑ v : Fin n, if G.Adj u v ∧ u < v then ∑ j : Fin N, x (.inl (v, j)) else 0) := by
-      rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl
-      intro v _
-      split_ifs
-      · rw [Finset.mul_sum]
-      · simp
-    rw [hsum]
-    ring
-
-private lemma extGraph_quad_eq (G : SimpleGraph (Fin n))
-    [DecidableRel (extGraph (N := N) G).Adj] (x : ExtV n N → ℝ) :
-    ((extGraph (N := N) G).adjMatrix ℝ).toQuadraticForm' x =
-      2 * ∑ u : Fin n, P_lin x u * Q_lin G x u := by
-  let J := extGraph (N := N) G
-  let sL : Fin n → ℝ := fun u => ∑ i : Fin N, x (.inl (u, i))
-  let sQ : Fin n → ℝ := fun u => ∑ v : Fin n, if G.Adj u v ∧ u < v then sL v else 0
-  have hmulB : ∀ u : Fin n, (J.adjMatrix ℝ *ᵥ x) (.inr (.inr u)) = x (.inr (.inl u)) + sL u := by
-    intro u
-    rw [adjMatrix_mulVec_apply, sum_V]
-    have hL : (∑ v : Fin n, ∑ j : Fin N,
-        if J.Adj (.inr (.inr u)) (.inl (v, j)) then x (.inl (v, j)) else 0) = sL u := by
-      have h1 : ∀ v : Fin n,
-          (∑ j : Fin N, if J.Adj (.inr (.inr u)) (.inl (v, j)) then x (.inl (v, j)) else 0) =
-            if v = u then sL v else 0 := by
-        intro v
-        by_cases hvu : v = u
-        · subst hvu
-          simp only [↓reduceIte, sL]
-          apply Finset.sum_congr rfl; intro j _
-          have hadj : J.Adj (.inr (.inr v)) (.inl (v, j)) := rfl
-          simp only [hadj, ↓reduceIte]
-        · simp only [hvu, ↓reduceIte]
-          apply Finset.sum_eq_zero; intro j _
-          have hnot : ¬ J.Adj (.inr (.inr u)) (.inl (v, j)) := hvu
-          simp only [hnot, ↓reduceIte]
-      simp_rw [h1]
-      simp only [Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-    have hA : (∑ v : Fin n,
-        if J.Adj (.inr (.inr u)) (.inr (.inl v)) then x (.inr (.inl v)) else 0) =
-        x (.inr (.inl u)) := by
-      have h1 : ∀ v : Fin n,
-          (if J.Adj (.inr (.inr u)) (.inr (.inl v)) then x (.inr (.inl v)) else 0) =
-            if v = u then x (.inr (.inl v)) else 0 := by
-        intro v
-        by_cases hvu : v = u
-        · subst hvu
-          have hadj : J.Adj (.inr (.inr v)) (.inr (.inl v)) := rfl
-          simp only [hadj, ↓reduceIte]
-        · have hnot : ¬ J.Adj (.inr (.inr u)) (.inr (.inl v)) := hvu
-          simp only [hnot, hvu, ↓reduceIte]
-      simp_rw [h1]
-      simp only [Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-    have hB : (∑ v : Fin n,
-        if J.Adj (.inr (.inr u)) (.inr (.inr v)) then x (.inr (.inr v)) else 0) = 0 := by
-      apply Finset.sum_eq_zero; intro v _
-      have hnot : ¬ J.Adj (.inr (.inr u)) (.inr (.inr v)) := id
-      simp only [hnot, ↓reduceIte]
-    rw [hL, hA, hB]
-    ring
-  have hmulA : ∀ u : Fin n, (J.adjMatrix ℝ *ᵥ x) (.inr (.inl u)) = x (.inr (.inr u)) + sQ u := by
-    intro u
-    rw [adjMatrix_mulVec_apply, sum_V]
-    have hL : (∑ v : Fin n, ∑ j : Fin N,
-        if J.Adj (.inr (.inl u)) (.inl (v, j)) then x (.inl (v, j)) else 0) = sQ u := by
-      dsimp only [sQ]
-      apply Finset.sum_congr rfl; intro v _
-      by_cases h : G.Adj u v ∧ u < v
-      · rw [if_pos h]
-        dsimp only [sL]
-        apply Finset.sum_congr rfl; intro j _
-        have hadj : J.Adj (.inr (.inl u)) (.inl (v, j)) := h
-        rw [if_pos hadj]
-      · rw [if_neg h]
-        apply Finset.sum_eq_zero; intro j _
-        have hnot : ¬ J.Adj (.inr (.inl u)) (.inl (v, j)) := h
-        rw [if_neg hnot]
-    have hA : (∑ v : Fin n,
-        if J.Adj (.inr (.inl u)) (.inr (.inl v)) then x (.inr (.inl v)) else 0) = 0 := by
-      apply Finset.sum_eq_zero; intro v _
-      have hnot : ¬ J.Adj (.inr (.inl u)) (.inr (.inl v)) := id
-      simp only [hnot, ↓reduceIte]
-    have hB : (∑ v : Fin n,
-        if J.Adj (.inr (.inl u)) (.inr (.inr v)) then x (.inr (.inr v)) else 0) =
-        x (.inr (.inr u)) := by
-      have h1 : ∀ v : Fin n,
-          (if J.Adj (.inr (.inl u)) (.inr (.inr v)) then x (.inr (.inr v)) else 0) =
-            if v = u then x (.inr (.inr v)) else 0 := by
-        intro v
-        by_cases hvu : v = u
-        · subst hvu
-          have hadj : J.Adj (.inr (.inl v)) (.inr (.inr v)) := rfl
-          simp only [hadj, ↓reduceIte]
-        · have hnot : ¬ J.Adj (.inr (.inl u)) (.inr (.inr v)) := fun h => hvu (Eq.symm h)
-          simp only [hnot, hvu, ↓reduceIte]
-      simp_rw [h1]
-      simp only [Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-    rw [hL, hA, hB]
-    ring
-  have hmulL : ∀ (u : Fin n) (i : Fin N),
-      (J.adjMatrix ℝ *ᵥ x) (.inl (u, i)) =
-        (∑ v : Fin n, if G.Adj u v then sL v else 0) +
-        (∑ v : Fin n, if G.Adj v u ∧ v < u then x (.inr (.inl v)) else 0) +
-        x (.inr (.inr u)) := by
-    intro u i
-    rw [adjMatrix_mulVec_apply, sum_V]
-    have hL : (∑ v : Fin n, ∑ j : Fin N,
-        if J.Adj (.inl (u, i)) (.inl (v, j)) then x (.inl (v, j)) else 0) =
-        ∑ v : Fin n, if G.Adj u v then sL v else 0 := by
-      apply Finset.sum_congr rfl; intro v _
-      by_cases h : G.Adj u v
-      · simp only [h, ↓reduceIte, sL]
-        apply Finset.sum_congr rfl; intro j _
-        have hadj : J.Adj (.inl (u, i)) (.inl (v, j)) := h
-        simp only [hadj, ↓reduceIte]
-      · simp only [h, ↓reduceIte]
-        apply Finset.sum_eq_zero; intro j _
-        have hnot : ¬ J.Adj (.inl (u, i)) (.inl (v, j)) := h
-        simp only [hnot, ↓reduceIte]
-    have hA : (∑ v : Fin n,
-        if J.Adj (.inl (u, i)) (.inr (.inl v)) then x (.inr (.inl v)) else 0) =
-        ∑ v : Fin n, if G.Adj v u ∧ v < u then x (.inr (.inl v)) else 0 := by
-      apply Finset.sum_congr rfl; intro v _
-      by_cases h : G.Adj v u ∧ v < u
-      · have hadj : J.Adj (.inl (u, i)) (.inr (.inl v)) := h
-        rw [if_pos hadj, if_pos h]
-      · have hnot : ¬ J.Adj (.inl (u, i)) (.inr (.inl v)) := h
-        rw [if_neg hnot, if_neg h]
-    have hB : (∑ v : Fin n,
-        if J.Adj (.inl (u, i)) (.inr (.inr v)) then x (.inr (.inr v)) else 0) =
-        x (.inr (.inr u)) := by
-      have h1 : ∀ v : Fin n,
-          (if J.Adj (.inl (u, i)) (.inr (.inr v)) then x (.inr (.inr v)) else 0) =
-            if v = u then x (.inr (.inr v)) else 0 := by
-        intro v
-        by_cases hvu : v = u
-        · subst hvu
-          have hadj : J.Adj (.inl (v, i)) (.inr (.inr v)) := rfl
-          simp only [hadj, ↓reduceIte]
-        · have hnot : ¬ J.Adj (.inl (u, i)) (.inr (.inr v)) := fun h => hvu (Eq.symm h)
-          simp only [hnot, hvu, ↓reduceIte]
-      simp_rw [h1]
-      simp only [Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-    rw [hL, hA, hB]
-  have hswap_AL :
-      (∑ u : Fin n, sL u * (∑ v : Fin n, if G.Adj v u ∧ v < u then x (.inr (.inl v)) else 0)) =
-        ∑ u : Fin n, x (.inr (.inl u)) * sQ u := by
-    dsimp only [sQ]
-    simp_rw [Finset.mul_sum]
-    rw [Finset.sum_comm]
-    apply Finset.sum_congr rfl; intro u _
-    apply Finset.sum_congr rfl; intro v _
-    split_ifs <;> ring
-  have hswap_LL :
-      (∑ u : Fin n, sL u * (∑ v : Fin n, if G.Adj u v then sL v else 0)) =
-        2 * ∑ u : Fin n, sL u * sQ u := by
-    have hlhs :
-        (∑ u : Fin n, sL u * (∑ v : Fin n, if G.Adj u v then sL v else 0)) =
-          ∑ u : Fin n, ∑ v : Fin n, sL u * (if G.Adj u v then sL v else 0) := by
-      simp_rw [Finset.mul_sum]
-    have hrhs :
-        (∑ u : Fin n, sL u * sQ u) =
-          ∑ u : Fin n, ∑ v : Fin n, sL u * (if G.Adj u v ∧ u < v then sL v else 0) := by
-      dsimp only [sQ]
-      simp_rw [Finset.mul_sum]
-    rw [hlhs, hrhs]
-    have hsplit : ∀ u v : Fin n,
-        sL u * (if G.Adj u v then sL v else 0) =
-          (if G.Adj u v ∧ u < v then sL u * sL v else 0) +
-          (if G.Adj u v ∧ v < u then sL u * sL v else 0) := by
-      intro u v
-      by_cases hG : G.Adj u v
-      · have hne : u ≠ v := G.ne_of_adj hG
-        rcases lt_or_gt_of_ne hne with hlt | hgt
-        · have hnot : ¬ v < u := not_lt_of_gt hlt
-          simp [hG, hlt, hnot]
-        · have hnot : ¬ u < v := not_lt_of_gt hgt
-          simp [hG, hgt, hnot]
-      · simp [hG]
-    have hsum_split :
-        (∑ u : Fin n, ∑ v : Fin n, sL u * (if G.Adj u v then sL v else 0)) =
-          (∑ u : Fin n, ∑ v : Fin n, if G.Adj u v ∧ u < v then sL u * sL v else 0) +
-          (∑ u : Fin n, ∑ v : Fin n, if G.Adj u v ∧ v < u then sL u * sL v else 0) := by
-      simp_rw [← Finset.sum_add_distrib]
-      apply Finset.sum_congr rfl; intro u _
-      apply Finset.sum_congr rfl; intro v _
-      exact hsplit u v
-    have hsym :
-        (∑ u : Fin n, ∑ v : Fin n, if G.Adj u v ∧ v < u then sL u * sL v else 0) =
-          ∑ u : Fin n, ∑ v : Fin n, if G.Adj u v ∧ u < v then sL u * sL v else 0 := by
-      rw [Finset.sum_comm]
-      apply Finset.sum_congr rfl; intro u _
-      apply Finset.sum_congr rfl; intro v _
-      by_cases h : G.Adj u v ∧ u < v
-      · have h' : G.Adj v u ∧ u < v := ⟨h.1.symm, h.2⟩
-        rw [if_pos h', if_pos h]
-        ring
-      · have h' : ¬ (G.Adj v u ∧ u < v) := fun ⟨ha, hb⟩ => h ⟨ha.symm, hb⟩
-        rw [if_neg h', if_neg h]
-    have hpull :
-        (∑ u : Fin n, ∑ v : Fin n, if G.Adj u v ∧ u < v then sL u * sL v else 0) =
-          ∑ u : Fin n, ∑ v : Fin n, sL u * (if G.Adj u v ∧ u < v then sL v else 0) := by
-      apply Finset.sum_congr rfl; intro u _
-      apply Finset.sum_congr rfl; intro v _
-      split_ifs <;> ring
-    linarith
-  have hLHS :
-      ((extGraph (N := N) G).adjMatrix ℝ).toQuadraticForm' x =
-        (∑ u : Fin n, sL u * (∑ v : Fin n, if G.Adj u v then sL v else 0)) +
-        (∑ u : Fin n, sL u * (∑ v : Fin n, if G.Adj v u ∧ v < u then x (.inr (.inl v)) else 0)) +
-        (∑ u : Fin n, sL u * x (.inr (.inr u))) +
-        (∑ u : Fin n, x (.inr (.inl u)) * x (.inr (.inr u))) +
-        (∑ u : Fin n, x (.inr (.inl u)) * sQ u) +
-        (∑ u : Fin n, x (.inr (.inr u)) * x (.inr (.inl u))) +
-        (∑ u : Fin n, x (.inr (.inr u)) * sL u) := by
-    rw [qeval]
-    change (∑ z : ExtV n N, x z * (J.adjMatrix ℝ *ᵥ x) z) = _
-    rw [sum_V]
-    have hpartL :
-        (∑ u : Fin n, ∑ i : Fin N, x (.inl (u, i)) * (J.adjMatrix ℝ *ᵥ x) (.inl (u, i))) =
-          (∑ u : Fin n, sL u * (∑ v : Fin n, if G.Adj u v then sL v else 0)) +
-          (∑ u : Fin n, sL u * (∑ v : Fin n, if G.Adj v u ∧ v < u then x (.inr (.inl v)) else 0)) +
-          (∑ u : Fin n, sL u * x (.inr (.inr u))) := by
-      simp_rw [hmulL, ← Finset.sum_mul]
-      change (∑ u : Fin n, sL u * ((∑ v : Fin n, if G.Adj u v then sL v else 0) +
-        (∑ v : Fin n, if G.Adj v u ∧ v < u then x (.inr (.inl v)) else 0) + x (.inr (.inr u)))) = _
-      simp_rw [mul_add, Finset.sum_add_distrib]
-    have hpartA :
-        (∑ u : Fin n, x (.inr (.inl u)) * (J.adjMatrix ℝ *ᵥ x) (.inr (.inl u))) =
-          (∑ u : Fin n, x (.inr (.inl u)) * x (.inr (.inr u))) +
-          (∑ u : Fin n, x (.inr (.inl u)) * sQ u) := by
-      simp_rw [hmulA, mul_add, Finset.sum_add_distrib]
-    have hpartB :
-        (∑ u : Fin n, x (.inr (.inr u)) * (J.adjMatrix ℝ *ᵥ x) (.inr (.inr u))) =
-          (∑ u : Fin n, x (.inr (.inr u)) * x (.inr (.inl u))) +
-          (∑ u : Fin n, x (.inr (.inr u)) * sL u) := by
-      simp_rw [hmulB, mul_add, Finset.sum_add_distrib]
-    rw [hpartL, hpartA, hpartB]
-    ring
-  have hRHS :
-      2 * ∑ u : Fin n, P_lin x u * Q_lin G x u =
-        2 * (∑ u : Fin n, x (.inr (.inl u)) * x (.inr (.inr u))) +
-        2 * (∑ u : Fin n, x (.inr (.inl u)) * sQ u) +
-        2 * (∑ u : Fin n, sL u * x (.inr (.inr u))) +
-        2 * (∑ u : Fin n, sL u * sQ u) := by
-    have hterm : ∀ u : Fin n,
-        P_lin x u * Q_lin G x u =
-          x (.inr (.inl u)) * x (.inr (.inr u)) +
-          x (.inr (.inl u)) * sQ u +
-          sL u * x (.inr (.inr u)) +
-          sL u * sQ u := by
-      intro u
-      change (x (.inr (.inl u)) + sL u) * (x (.inr (.inr u)) + sQ u) = _
-      ring
-    simp_rw [hterm, Finset.sum_add_distrib]
-    ring
-  have hcomm1 :
-      (∑ u : Fin n, x (.inr (.inr u)) * x (.inr (.inl u))) =
-        ∑ u : Fin n, x (.inr (.inl u)) * x (.inr (.inr u)) :=
-    Finset.sum_congr rfl (fun u _ => mul_comm _ _)
-  have hcomm2 :
-      (∑ u : Fin n, x (.inr (.inr u)) * sL u) =
-        ∑ u : Fin n, sL u * x (.inr (.inr u)) :=
-    Finset.sum_congr rfl (fun u _ => mul_comm _ _)
-  linarith
-
-private lemma extGraph_inertia_eq (G : SimpleGraph (Fin n))
-    [DecidableRel (extGraph (N := N) G).Adj] :
-    {i | ((extGraph (N := N) G).isHermitian_adjMatrix ℝ).eigenvalues i < 0}.ncard = n := by
-  let J := extGraph (N := N) G
-  have hle : {i | (J.isHermitian_adjMatrix ℝ).eigenvalues i < 0}.ncard ≤ n := by
-    let D : (ExtV n N → ℝ) →ₗ[ℝ] (Fin n → ℝ) := P_lin - Q_lin G
-    apply countUpper (J.adjMatrix ℝ) (J.isHermitian_adjMatrix ℝ) D
-    intro x hx
-    dsimp only [J]
-    rw [extGraph_quad_eq]
-    have hpq : ∀ u : Fin n, P_lin x u = Q_lin G x u := by
-      intro u
-      have hu : D x u = 0 := congrFun hx u
-      change P_lin x u - Q_lin G x u = 0 at hu
-      linarith
-    have hnn : 0 ≤ ∑ u : Fin n, P_lin x u * Q_lin G x u := by
-      apply Finset.sum_nonneg
-      intro u _
-      rw [hpq u]
-      exact mul_self_nonneg _
-    linarith
-  have hge : n ≤ {i | (J.isHermitian_adjMatrix ℝ).eigenvalues i < 0}.ncard := by
-    let L : (Fin n → ℝ) →ₗ[ℝ] (ExtV n N → ℝ) :=
-      { toFun := fun c z => match z with
-          | .inl _ => 0
-          | .inr (.inl u) => c u
-          | .inr (.inr u) => -c u
-        map_add' := fun c₁ c₂ => by
-          funext z
-          rcases z with ⟨u, i⟩ | u | u
-          · simp
-          · simp
-          · simp only [Pi.add_apply]
-            ring
-        map_smul' := fun r c => by
-          funext z
-          rcases z with ⟨u, i⟩ | u | u <;> simp [smul_eq_mul, mul_neg] }
-    apply countWitness (J.adjMatrix ℝ) (J.isHermitian_adjMatrix ℝ) L
-    intro c hc
-    dsimp only [J]
-    rw [extGraph_quad_eq]
-    have hP : ∀ u : Fin n, P_lin (L c) u = c u := by
-      intro u
-      change c u + ∑ _i : Fin N, (0 : ℝ) = c u
-      simp
-    have hQ : ∀ u : Fin n, Q_lin G (L c) u = -c u := by
-      intro u
-      change -c u + ∑ v : Fin n, (if G.Adj u v ∧ u < v then ∑ _j : Fin N, (0 : ℝ) else 0) = -c u
-      simp
-    have hsum : (∑ u : Fin n, P_lin (L c) u * Q_lin G (L c) u) = -∑ u : Fin n, c u * c u := by
-      rw [← Finset.sum_neg_distrib]
-      apply Finset.sum_congr rfl; intro u _
-      rw [hP u, hQ u]
-      ring
-    have hpos : 0 < ∑ u : Fin n, c u * c u := by
-      have hex : ∃ u : Fin n, c u ≠ 0 := by
-        by_contra h
-        exact hc (funext fun u => Classical.byContradiction fun hu => h ⟨u, hu⟩)
-      obtain ⟨u₀, hu₀⟩ := hex
-      exact Finset.sum_pos' (fun u _ => mul_self_nonneg (c u))
-        ⟨u₀, Finset.mem_univ u₀, mul_self_pos.mpr hu₀⟩
-    linarith
-  omega
-
-private lemma extGraph_neighborSet_ncard (hN : 0 < N) (G : SimpleGraph (Fin n)) :
-    (Set.range (extGraph (N := N) G).neighborSet).ncard ≤ 3 * n := by
-  let J := extGraph (N := N) G
-  let i0 : Fin N := ⟨0, hN⟩
-  let f : (Fin n ⊕ (Fin n ⊕ Fin n)) → Set (ExtV n N)
-    | .inl u => J.neighborSet (.inl (u, i0))
-    | .inr q => J.neighborSet (.inr q)
-  let F : Finset (Set (ExtV n N)) := Finset.univ.image f
-  have hsub : Set.range J.neighborSet ⊆ (F : Set (Set (ExtV n N))) := by
-    rintro _ ⟨z, rfl⟩
-    rw [Finset.mem_coe]
-    rcases z with ⟨u, i⟩ | q
-    · have heq : J.neighborSet (.inl (u, i)) = f (.inl u) := by
-        ext w
-        rcases w with ⟨v, j⟩ | v | v <;> rfl
-      rw [heq]
-      exact Finset.mem_image_of_mem f (Finset.mem_univ (.inl u))
-    · exact Finset.mem_image_of_mem f (Finset.mem_univ (.inr q))
-  have h1 : (Set.range J.neighborSet).ncard ≤ (F : Set (Set (ExtV n N))).ncard :=
-    Set.ncard_le_ncard hsub F.finite_toSet
-  rw [Set.ncard_coe_finset] at h1
-  have h2 : F.card ≤ (Finset.univ : Finset (Fin n ⊕ (Fin n ⊕ Fin n))).card :=
-    Finset.card_image_le
-  have h3 : (Finset.univ : Finset (Fin n ⊕ (Fin n ⊕ Fin n))).card = 3 * n := by
-    simp [Finset.card_univ, Fintype.card_sum, Fintype.card_fin]
-    omega
-  dsimp only [J] at h1
-  omega
-
-end Extension
-
-end Erdos128R8H1
-
-theorem OMA.solution : OMA.R_Erdos128_erdos_128_R8.H1 := by
-  dsimp only [OMA.R_Erdos128_erdos_128_R8.H1]
-  intro n N hN G hG
-  let J := Erdos128R8H1.extGraph (N := N) G
-  let d : DecidableRel J.Adj := Classical.decRel J.Adj
-  refine ⟨J, d, ?_, ?_, ?_, ?_, ?_⟩
-  · exact Erdos128R8H1.extGraph_cliqueFree G hG
-  · exact @Erdos128R8H1.extGraph_inertia_eq n N G d
-  · exact Erdos128R8H1.extGraph_neighborSet_ncard hN G
-  · intro i j
-    rcases i with u | u <;> rcases j with v | v
-    · simp [J, Erdos128R8H1.extGraph, Erdos128R8H1.extAdj]
-    · simp [J, Erdos128R8H1.extGraph, Erdos128R8H1.extAdj]
-    · simp [J, Erdos128R8H1.extGraph, Erdos128R8H1.extAdj]
-      exact eq_comm
-    · simp [J, Erdos128R8H1.extGraph, Erdos128R8H1.extAdj]
-  · intro u v i j h
-    exact h
+theorem OMA.solution : OMA.R_Erdos128_erdos_128_R8.H1 := OMA.R_Erdos128_erdos_128_R8_H1.ErdosUniversalMatch27.structural

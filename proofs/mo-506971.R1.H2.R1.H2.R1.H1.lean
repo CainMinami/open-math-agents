@@ -1,148 +1,165 @@
 import OMAReductions.R_mo_506971_R1_H2_R1_H2_R1
-import Mathlib
 
+-- Step mo-506971.R1.H2.R1.H2.R1.H1: hypothesis H1 of reduction mo-506971.R1.H2.R1.H2.R1
 -- Credit: @bigdegenenergy
+-- Credit: @damred
+-- With successor fixed, the zero and recursion laws determine both graphs.
 
 open OMA.S_mo_506971
-open OMA.R_mo_506971_R1_H2_R1 (holds_andF holds_notF)
-open private notF andF IsSuccessor from OMAReductions.R_mo_506971_R1_H2_R1
-open private Arithmetic noRelations from OMAReductions.R_mo_506971_R1_H2_R1_H2_R1
+namespace OMA.ArithmeticGraphs
 
-namespace OMA.P_mo_506971_R1_H2_R1_H2_R1_H1
+abbrev PairRel := (Fin 2 → ℕ) → Prop
+abbrev TripleRel := (Fin 3 → ℕ) → Prop
+abbrev F (n : ℕ) := Formula [] n [3, 3, 2]
 
-private def someI {n : ℕ} (f : Formula [] (n + 1) [3, 3, 2]) : Formula [] n [3, 3, 2] :=
-  notF (.allIndividuals (notF f))
+def noneR : Relations ℕ [] := fun i => Fin.elim0 i
+def env (s : PairRel) (a m : TripleRel) : Relations ℕ [3, 3, 2] :=
+  pushRelation m (pushRelation a (pushRelation s noneR))
 
-private theorem some_holds {n : ℕ} (v : Fin n → ℕ) (rs : Relations ℕ [3, 3, 2])
-    (f : Formula [] (n + 1) [3, 3, 2]) :
-    (someI f).holds noRelations v rs ↔ ∃ x, f.holds noRelations (Fin.cons x v) rs := by
-  classical
-  change (¬ ∀ x, ¬ f.holds noRelations (Fin.cons x v) rs) ↔ _
-  simp only [not_forall, not_not]
+def both {n : ℕ} (p q : F n) : F n :=
+  .implies (.implies p (.implies q .falsum)) .falsum
 
-private def sAtom {n : ℕ} (x y : Fin n) : Formula [] n [3, 3, 2] :=
-  .boundRelation 2 ![x, y]
+def iffF {n : ℕ} (p q : F n) : F n :=
+  both (.implies p q) (.implies q p)
 
-private def opAtom {n : ℕ} (b : Bool) (x y z : Fin n) : Formula [] n [3, 3, 2] :=
-  match b with
-  | false => .boundRelation 1 ![x, y, z]
-  | true => .boundRelation 0 ![x, y, z]
+def succF {n : ℕ} (i j : Fin n) : F n := .boundRelation 2 ![i, j]
+def addF {n : ℕ} (i j k : Fin n) : F n := .boundRelation 1 ![i, j, k]
+def mulF {n : ℕ} (i j k : Fin n) : F n := .boundRelation 0 ![i, j, k]
 
-private abbrev arithmeticRels (s : (Fin 2 → ℕ) → Prop) (a m : (Fin 3 → ℕ) → Prop) :
-    Relations ℕ [3, 3, 2] := pushRelation m (pushRelation a (pushRelation s noRelations))
+lemma holds_both {n : ℕ} (p q : F n) (v : Fin n → ℕ) (r : Relations ℕ [3, 3, 2]) :
+    (both p q).holds noneR v r ↔ p.holds noneR v r ∧ q.holds noneR v r := by
+  change (¬ (p.holds noneR v r → ¬ q.holds noneR v r)) ↔ _
+  exact Classical.not_imp.trans (and_congr_right fun _ => Classical.not_not)
 
-private theorem sAtom_holds {n : ℕ} (x y : Fin n) (v : Fin n → ℕ)
-    (s : (Fin 2 → ℕ) → Prop) (a m : (Fin 3 → ℕ) → Prop) :
-    (sAtom x y).holds noRelations v (arithmeticRels s a m) ↔ s ![v x, v y] := by
-  change s (v ∘ ![x, y]) ↔ _
-  have he : v ∘ ![x, y] = ![v x, v y] := by
-    funext i
-    fin_cases i <;> rfl
-  rw [he]
+lemma holds_iffF {n : ℕ} (p q : F n) (v : Fin n → ℕ) (r : Relations ℕ [3, 3, 2]) :
+    (iffF p q).holds noneR v r ↔ (p.holds noneR v r ↔ q.holds noneR v r) := by
+  unfold iffF
+  rw [holds_both]
+  exact ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.mp, h.mpr⟩⟩
 
-private theorem opAtom_holds {n : ℕ} (b : Bool) (x y z : Fin n) (v : Fin n → ℕ)
-    (s : (Fin 2 → ℕ) → Prop) (a m : (Fin 3 → ℕ) → Prop) :
-    (opAtom b x y z).holds noRelations v (arithmeticRels s a m) ↔
-      (if b then m else a) ![v x, v y, v z] := by
-  have he : v ∘ ![x, y, z] = ![v x, v y, v z] := by
-    funext i
-    fin_cases i <;> rfl
-  cases b
-  · change a (v ∘ ![x, y, z]) ↔ a ![v x, v y, v z]
-    rw [he]
-  · change m (v ∘ ![x, y, z]) ↔ m ![v x, v y, v z]
-    rw [he]
+lemma holds_succF {n : ℕ} (i j : Fin n) (v : Fin n → ℕ) (s : PairRel) (a m : TripleRel) :
+    (succF i j).holds noneR v (env s a m) ↔ s ![v i, v j] := by
+  change s (v ∘ ![i, j]) ↔ _
+  have h : v ∘ ![i, j] = ![v i, v j] := by
+    funext l
+    refine Fin.cases ?_ (fun u => ?_) l
+    · rfl
+    · refine Fin.cases ?_ (fun w => Fin.elim0 w) u
+      rfl
+  rw [h]
 
-private def single (b : Bool) : Formula [] 0 [3, 3, 2] :=
-  .allIndividuals (.allIndividuals (.allIndividuals (.allIndividuals
-    (.implies (opAtom b 3 2 1) (.implies (opAtom b 3 2 0) (.equal 1 0))))))
+lemma triple {n : ℕ} (v : Fin n → ℕ) (i j k : Fin n) :
+    v ∘ ![i, j, k] = ![v i, v j, v k] := by
+  funext l
+  refine Fin.cases ?_ (fun u => ?_) l
+  · rfl
+  · refine Fin.cases ?_ (fun w => ?_) u
+    · rfl
+    · refine Fin.cases ?_ (fun t => Fin.elim0 t) w
+      rfl
 
-private def plusStep : Formula [] 0 [3, 3, 2] :=
-  .allIndividuals (.allIndividuals (.allIndividuals (.allIndividuals (.allIndividuals
-    (.implies (opAtom false 4 3 2) (.implies (sAtom 3 1)
-      (.implies (sAtom 2 0) (opAtom false 4 1 0))))))))
+lemma holds_addF {n : ℕ} (i j k : Fin n) (v : Fin n → ℕ) (s : PairRel) (a m : TripleRel) :
+    (addF i j k).holds noneR v (env s a m) ↔ a ![v i, v j, v k] := by
+  change a (v ∘ ![i, j, k]) ↔ _
+  rw [triple]
 
-private def mulStep : Formula [] 0 [3, 3, 2] :=
-  .allIndividuals (.allIndividuals (.allIndividuals (.allIndividuals (.allIndividuals
-    (.implies (opAtom true 4 3 2) (.implies (sAtom 3 1)
-      (.implies (opAtom false 2 4 0) (opAtom true 4 1 0))))))))
+lemma holds_mulF {n : ℕ} (i j k : Fin n) (v : Fin n → ℕ) (s : PairRel) (a m : TripleRel) :
+    (mulF i j k).holds noneR v (env s a m) ↔ m ![v i, v j, v k] := by
+  change m (v ∘ ![i, j, k]) ↔ _
+  rw [triple]
 
-private def base : Formula [] 0 [3, 3, 2] :=
-  someI (andF (.allIndividuals (notF (sAtom 0 1)))
-    (.allIndividuals (andF (opAtom false 0 1 0) (opAtom true 0 1 1))))
+-- Three binders for x,y,z at zero and five for x,y,z,t,u at a successor t of y.
+def sentence : F 0 :=
+  both
+    (.allIndividuals (.allIndividuals (.allIndividuals
+      (.implies (.allIndividuals (.implies (succF 0 2) .falsum))
+        (both (iffF (addF 2 1 0) (.equal 0 2)) (iffF (mulF 2 1 0) (.equal 0 1)))))))
+    (.allIndividuals (.allIndividuals (.allIndividuals (.allIndividuals (.allIndividuals
+      (.implies (succF 3 1)
+        (both (.implies (addF 4 3 2) (iffF (addF 4 1 0) (succF 2 0)))
+              (.implies (mulF 4 3 2) (iffF (mulF 4 1 0) (addF 2 4 0))))))))))
 
-private def certificate : Formula [] 0 [3, 3, 2] :=
-  andF (single false) (andF (single true) (andF plusStep (andF mulStep base)))
+def laws (s : PairRel) (a m : TripleRel) : Prop :=
+  (∀ x y z, (∀ t, ¬ s ![t, y]) → (a ![x, y, z] ↔ z = x) ∧ (m ![x, y, z] ↔ z = y)) ∧
+  (∀ x y z t u, s ![y, t] →
+    (a ![x, y, z] → (a ![x, t, u] ↔ s ![z, u])) ∧
+    (m ![x, y, z] → (m ![x, t, u] ↔ a ![z, x, u])))
 
-private def Recurrences (s : (Fin 2 → ℕ) → Prop) (a m : (Fin 3 → ℕ) → Prop) : Prop :=
-  (∀ x y z w : ℕ, a ![x, y, z] → a ![x, y, w] → z = w) ∧
-  (∀ x y z w : ℕ, m ![x, y, z] → m ![x, y, w] → z = w) ∧
-  (∀ x y z v w : ℕ, a ![x, y, z] → s ![y, v] → s ![z, w] → a ![x, v, w]) ∧
-  (∀ x y z v w : ℕ, m ![x, y, z] → s ![y, v] → a ![z, x, w] → m ![x, v, w]) ∧
-  ∃ o : ℕ, (∀ x : ℕ, ¬ s ![x, o]) ∧ ∀ x : ℕ, a ![x, o, x] ∧ m ![x, o, o]
-
-private theorem certificate_holds (s : (Fin 2 → ℕ) → Prop) (a m : (Fin 3 → ℕ) → Prop) :
-    certificate.holds noRelations Fin.elim0 (arithmeticRels s a m) ↔ Recurrences s a m := by
-  simp only [certificate, holds_andF, single, plusStep, mulStep, base, some_holds, Recurrences]
-  simp only [Formula.holds, opAtom_holds, sAtom_holds, holds_notF, holds_andF,
-    Bool.false_eq_true, ↓reduceIte, Fin.cons_zero, Fin.cons_one, Fin.isValue]
+lemma specification (s : PairRel) (a m : TripleRel) :
+    sentence.holds noneR Fin.elim0 (env s a m) ↔ laws s a m := by
+  unfold sentence laws
+  simp only [holds_both, holds_iffF, holds_succF, holds_addF, holds_mulF, Formula.holds]
   rfl
 
-private theorem recurrences_iff (s : (Fin 2 → ℕ) → Prop) (a m : (Fin 3 → ℕ) → Prop)
-    (hs : IsSuccessor s) : Recurrences s a m ↔ Arithmetic s a m := by
+def canonical (s : PairRel) (a m : TripleRel) : Prop :=
+  ∃ e : ℕ ≃ ℕ,
+    (∀ x y, s ![x, y] ↔ e.symm y = e.symm x + 1) ∧
+    (∀ x y z, a ![x, y, z] ↔ e.symm z = e.symm x + e.symm y) ∧
+    (∀ x y z, m ![x, y, z] ↔ e.symm z = e.symm x * e.symm y)
+
+lemma recognize (s : PairRel) (a m : TripleRel) (e : ℕ ≃ ℕ)
+    (he : ∀ i j, s ![e i, e j] ↔ j = i + 1) (h : laws s a m) : canonical s a m := by
+  have hs (x y) : s ![x, y] ↔ e.symm y = e.symm x + 1 := by
+    simpa only [e.apply_symm_apply] using he (e.symm x) (e.symm y)
+  have root (t) : ¬ s ![t, e 0] := by
+    intro ht
+    have := (hs _ _).mp ht
+    rw [e.symm_apply_apply] at this
+    exact Nat.succ_ne_zero _ this.symm
+  have step (n) : s ![e n, e (n + 1)] := (he n (n + 1)).mpr rfl
+  have addIndex (x n z : ℕ) : a ![x, e n, z] ↔ e.symm z = e.symm x + n := by
+    induction n generalizing z with
+    | zero =>
+      rw [(h.1 x (e 0) z root).1, Nat.add_zero]
+      exact ⟨congrArg e.symm, fun hzx => e.symm.injective hzx⟩
+    | succ n ih =>
+      let w := e (e.symm x + n)
+      have hw : e.symm w = e.symm x + n := e.symm_apply_apply _
+      have ha := (ih w).mpr hw
+      rw [(h.2 x (e n) w (e (n + 1)) z (step n)).1 ha, hs, hw, Nat.add_assoc]
+  have addGraph (x y z) : a ![x, y, z] ↔ e.symm z = e.symm x + e.symm y := by
+    simpa only [e.apply_symm_apply] using addIndex x (e.symm y) z
+  have mulIndex (x n z : ℕ) : m ![x, e n, z] ↔ e.symm z = e.symm x * n := by
+    induction n generalizing z with
+    | zero =>
+      rw [(h.1 x (e 0) z root).2, Nat.mul_zero]
+      exact ⟨fun hz => hz ▸ e.symm_apply_apply 0,
+        fun hz => e.symm.injective (hz.trans (e.symm_apply_apply 0).symm)⟩
+    | succ n ih =>
+      let w := e (e.symm x * n)
+      have hw : e.symm w = e.symm x * n := e.symm_apply_apply _
+      have hm := (ih w).mpr hw
+      rw [(h.2 x (e n) w (e (n + 1)) z (step n)).2 hm, addGraph, hw, Nat.mul_succ]
+  refine ⟨e, hs, addGraph, ?_⟩
+  intro x y z
+  simpa only [e.apply_symm_apply] using mulIndex x (e.symm y) z
+
+lemma validate (s : PairRel) (a m : TripleRel) (h : canonical s a m) : laws s a m := by
+  obtain ⟨e, hs, ha, hm⟩ := h
   constructor
-  · rintro ⟨ha, hm, hstepA, hstepM, o, ho, hbase⟩
-    obtain ⟨e, he⟩ := hs
-    have hzero : o = e 0 := by
-      obtain ⟨n, rfl⟩ := e.surjective o
-      cases n with
+  · intro x y z root
+    have hy : e.symm y = 0 := by
+      cases hidx : e.symm y with
       | zero => rfl
-      | succ n => exact False.elim (ho (e n) ((he n (n + 1)).mpr rfl))
-    subst o
-    have hA (x y : ℕ) : a ![e x, e y, e (x + y)] := by
-      induction y with
-      | zero => exact (hbase (e x)).1
-      | succ y ih =>
-        exact hstepA (e x) (e y) (e (x + y)) (e (y + 1)) (e (x + y + 1))
-          ih ((he y (y + 1)).mpr rfl) ((he (x + y) (x + y + 1)).mpr rfl)
-    have hM (x y : ℕ) : m ![e x, e y, e (x * y)] := by
-      induction y with
-      | zero => exact (hbase (e x)).2
-      | succ y ih =>
-        simpa only [Nat.mul_succ] using hstepM (e x) (e y) (e (x * y)) (e (y + 1))
-          (e (x * y + x)) ih ((he y (y + 1)).mpr rfl) (hA (x * y) x)
-    refine ⟨e, ?_, ?_, ?_⟩
-    · intro x y
-      simpa only [e.apply_symm_apply] using he (e.symm x) (e.symm y)
-    · intro x y z
-      have h : a ![x, y, e (e.symm x + e.symm y)] := by
-        simpa only [e.apply_symm_apply] using hA (e.symm x) (e.symm y)
-      exact ⟨fun hz => by rw [ha x y z _ hz h, e.symm_apply_apply],
-        fun hz => by simpa only [← hz, e.apply_symm_apply] using h⟩
-    · intro x y z
-      have h : m ![x, y, e (e.symm x * e.symm y)] := by
-        simpa only [e.apply_symm_apply] using hM (e.symm x) (e.symm y)
-      exact ⟨fun hz => by rw [hm x y z _ hz h, e.symm_apply_apply],
-        fun hz => by simpa only [← hz, e.apply_symm_apply] using h⟩
-  · rintro ⟨e, hs, ha, hm⟩
-    refine ⟨?_, ?_, ?_, ?_, e 0, ?_, ?_⟩
-    · intro x y z w hz hw
-      exact e.symm.injective (((ha x y z).mp hz).trans ((ha x y w).mp hw).symm)
-    · intro x y z w hz hw
-      exact e.symm.injective (((hm x y z).mp hz).trans ((hm x y w).mp hw).symm)
-    · intro x y z v w hz hv hw
-      exact (ha x v w).mpr (by
-        rw [(hs z w).mp hw, (ha x y z).mp hz, (hs y v).mp hv, Nat.add_assoc])
-    · intro x y z v w hz hv hw
-      exact (hm x v w).mpr (by rw [(ha z x w).mp hw, (hm x y z).mp hz, (hs y v).mp hv, Nat.mul_succ])
-    · intro x hx
-      exact Nat.succ_ne_zero _ (by simpa only [e.symm_apply_apply] using ((hs x (e 0)).mp hx).symm)
-    · intro x
-      exact ⟨(ha x _ x).mpr (by simp), (hm x _ _).mpr (by simp)⟩
+      | succ n =>
+        exact False.elim (root (e n) ((hs _ _).mpr (by rw [hidx, e.symm_apply_apply])))
+    rw [ha, hm, hy, Nat.add_zero, Nat.mul_zero]
+    exact ⟨⟨fun hzx => e.symm.injective hzx, congrArg e.symm⟩,
+      ⟨fun hz => e.symm.injective (hz.trans hy.symm), fun hz => hz ▸ hy⟩⟩
+  · intro x y z t u hyt
+    have ht := (hs y t).mp hyt
+    constructor
+    · intro hz
+      rw [ha, hs, ht, (ha _ _ _).mp hz, Nat.add_succ]
+    · intro hz
+      rw [hm, ha, ht, (hm _ _ _).mp hz, Nat.mul_succ]
 
-end OMA.P_mo_506971_R1_H2_R1_H2_R1_H1
+end OMA.ArithmeticGraphs
 
-theorem OMA.solution : OMA.R_mo_506971_R1_H2_R1_H2_R1.H1 :=
-  ⟨OMA.P_mo_506971_R1_H2_R1_H2_R1_H1.certificate, fun s a m hs =>
-    (OMA.P_mo_506971_R1_H2_R1_H2_R1_H1.certificate_holds s a m).trans
-      (OMA.P_mo_506971_R1_H2_R1_H2_R1_H1.recurrences_iff s a m hs)⟩
+open OMA.ArithmeticGraphs
+
+theorem OMA.solution : OMA.R_mo_506971_R1_H2_R1_H2_R1.H1 := by
+  refine ⟨sentence, ?_⟩
+  intro s a m hs
+  obtain ⟨e, he⟩ := hs
+  exact (specification s a m).trans ⟨recognize s a m e he, validate s a m⟩

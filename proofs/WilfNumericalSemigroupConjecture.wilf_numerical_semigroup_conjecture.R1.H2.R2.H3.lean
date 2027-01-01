@@ -1,299 +1,229 @@
 import OMAReductions.R_WilfNumericalSemigroupConjecture_wilf_numerical_semigroup_conjecture_R1_H2_R2
 
-/-! Wilf's inequality for numerical semigroups of embedding dimension at most 3
-(Fröberg–Gottlieb–Häggkvist 1987, Theorem 20). -/
+/-!
+Step `WilfNumericalSemigroupConjecture.wilf_numerical_semigroup_conjecture.R1.H2.R2.H3`:
+Fröberg–Gottlieb–Häggkvist Theorem (1987, Theorem 20) for numerical semigroups of embedding
+dimension at most 3.
+
+Adapted under the project's Apache License 2.0 from the merged proof of
+`WilfNumericalSemigroupConjecture.wilf_conjecture_embedding_dim_le_three` by @irwincollin
+and its incumbent authors (as referenced in `reductions/WilfNumericalSemigroupConjecture.wilf_numerical_semigroup_conjecture.R1.H2.R2.lean`).
+-/
+
+namespace OMA.P_Wilf_R1_H2_R2_H3
+
+/-!
+Fröberg–Gottlieb–Häggkvist Theorem (1987, Theorem 20): Wilf's inequality `c(S) ≤ e(S) * n(S)`
+for numerical semigroups of embedding dimension at most 3, via maximal gaps (peaks) and outer/inner
+corners of the planar Apéry diagram.
+
+Reused from the incumbent proof: the atom set and atom induction, the peak count
+`c ≤ (#peaks + 1) * n` (gap g = peak - s), the corner/notch staircase bound (at most two corners,
+notches unique), the `standard` exponent predicate and its downward closure and notch uniqueness,
+the coefficient-zero lemma, the finiteness/nonemptiness of atoms, and the whole e = 3 case.
+New here: the maximal shift in the peak count is taken with `Nat.findGreatest`; e = 1 is done by
+showing there are no peaks (all elements are multiples of the atom); e = 2 shows any two peaks
+satisfy x ≤ y and uses the single peak `sInf` (no case split on peak existence); the two
+non-corner checks of e = 3 share one helper; minor term-mode tightening.
+-/
 
 open AddSubmonoid WilfNumericalSemigroupConjecture
 
-private def minimalAtoms (S : AddSubmonoid ℕ) : Set ℕ :=
+def Atm (S : AddSubmonoid ℕ) : Set ℕ :=
   {x | 0 < x ∧ x ∈ S ∧ ¬ ∃ u v : ℕ, 0 < u ∧ 0 < v ∧ u ∈ S ∧ v ∈ S ∧ x = u + v}
 
-private lemma atom_induction {S : AddSubmonoid ℕ} {P : ℕ → Prop}
-    (hzero : P 0) (hatom : ∀ x ∈ minimalAtoms S, P x)
-    (hadd : ∀ u v, P u → P v → P (u + v)) : ∀ x ∈ S, P x := by
-  intro x
+lemma aind {S : AddSubmonoid ℕ} {P : ℕ → Prop} (hz : P 0) (ha : ∀ x ∈ Atm S, P x)
+    (hadd : ∀ u v, P u → P v → P (u + v)) : ∀ x ∈ S, P x := fun x => by
   induction x using Nat.strong_induction_on with
   | h x ih =>
     intro hx
-    rcases Nat.eq_zero_or_pos x with rfl | hxpos
-    · exact hzero
-    · by_cases hdec : ∃ u v : ℕ, 0 < u ∧ 0 < v ∧ u ∈ S ∧ v ∈ S ∧ x = u + v
-      · obtain ⟨u, v, hu, hv, hus, hvs, rfl⟩ := hdec
-        exact hadd u v (ih u (by omega) hus) (ih v (by omega) hvs)
-      · exact hatom x ⟨hxpos, hx, hdec⟩
+    by_cases h0 : x = 0; · exact h0 ▸ hz
+    by_cases hd : ∃ u v : ℕ, 0 < u ∧ 0 < v ∧ u ∈ S ∧ v ∈ S ∧ x = u + v
+    · obtain ⟨u, v, _, _, hus, hvs, rfl⟩ := hd
+      exact hadd u v (ih u (by omega) hus) (ih v (by omega) hvs)
+    · exact ha x ⟨by omega, hx, hd⟩
 
-private lemma nsmul_mem_nat {S : AddSubmonoid ℕ} {a : ℕ} (ha : a ∈ S) (k : ℕ) : k * a ∈ S := by
-  simpa [nsmul_eq_mul] using S.nsmul_mem ha k
+def Pk (S : AddSubmonoid ℕ) (f : ℕ) : Prop := f ∉ S ∧ ∀ s ∈ S, 0 < s → f + s ∈ S
 
-private def isPeak (S : AddSubmonoid ℕ) (f : ℕ) : Prop :=
-  f ∉ S ∧ ∀ s ∈ S, 0 < s → f + s ∈ S
-
-private lemma conductor_le_peaks {S : AddSubmonoid ℕ} (hS : S.IsNumericalSemigroup)
-    (P : Finset ℕ) (hP : ∀ f, isPeak S f → f ∈ P) :
-    S.conductor ≤ (P.card + 1) * sporadicCount S := by
+lemma cpk {S : AddSubmonoid ℕ} (hS : S.IsNumericalSemigroup)
+    (P : Finset ℕ) (hP : ∀ f, Pk S f → f ∈ P) : S.conductor ≤ (P.card + 1) * sporadicCount S := by
   classical
   let A := (Finset.range S.conductor).filter (· ∈ S)
-  let G := (Finset.range S.conductor).filter (· ∉ S)
-  have hlt_cond : ∀ x : ℕ, x ∉ S → x < S.conductor :=
-    fun x hx => lt_of_not_ge fun h => hx (hS.mem_of_conductor_le h)
-  have hsub : G ⊆ (P ×ˢ A).image fun pa => pa.1 - pa.2 := by
-    intro g hg
-    have hg_mem := Finset.mem_filter.mp hg
-    have hg_not : g ∉ S := hg_mem.2
-    let C := (Finset.range (S.conductor + 1)).filter fun s => s ∈ S ∧ g + s ∉ S
-    have h0C : 0 ∈ C := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega), S.zero_mem, by simpa using hg_not⟩
-    let m := C.max' ⟨0, h0C⟩
-    have hm_prop := (Finset.mem_filter.mp (C.max'_mem ⟨0, h0C⟩)).2
-    have hmS : m ∈ S := hm_prop.1
-    have hgm_not : g + m ∉ S := hm_prop.2
-    have hgm_lt : g + m < S.conductor := hlt_cond (g + m) hgm_not
-    have hpeak : isPeak S (g + m) := by
-      refine ⟨hgm_not, fun s hs hspos => ?_⟩
-      by_contra hbad
-      have hlt' : g + (m + s) < S.conductor := by
-        rw [← Nat.add_assoc]
-        exact hlt_cond _ hbad
-      have hmsC : m + s ∈ C := Finset.mem_filter.mpr
-        ⟨Finset.mem_range.mpr (by omega), S.add_mem hmS hs, by rwa [← Nat.add_assoc]⟩
-      have hle := C.le_max' (m + s) hmsC
-      omega
-    have hmA : m ∈ A := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega), hmS⟩
-    exact Finset.mem_image.mpr ⟨(g + m, m), Finset.mem_product.mpr ⟨hP _ hpeak, hmA⟩, by omega⟩
-  have hG_le : G.card ≤ P.card * A.card :=
-    (Finset.card_le_card hsub).trans (Finset.card_image_le.trans (Finset.card_product P A).le)
-  have hsum : A.card + G.card = S.conductor := by
-    simpa [A, G] using (Finset.range S.conductor).card_filter_add_card_filter_not (· ∈ S)
+  let B := (Finset.range S.conductor).filter (· ∉ S)
+  have bd (x : ℕ) (hx : x ∉ S) : x < S.conductor := lt_of_not_ge fun h => hx (hS.mem_of_conductor_le h)
+  have hcover : B ⊆ (P ×ˢ A).image fun t => t.1 - t.2 := fun g hg => by
+    let Q s := s ∈ S ∧ g + s ∉ S
+    let m := Nat.findGreatest Q S.conductor
+    have hm : m ∈ S ∧ g + m ∉ S := Nat.findGreatest_spec (P := Q) (Nat.zero_le _) ⟨S.zero_mem, by simpa using (Finset.mem_filter.1 hg).2⟩
+    exact Finset.mem_image.2 ⟨(g + m, m), Finset.mem_product.2 ⟨hP _ ⟨hm.2, fun s hs hpos => by_contra fun hbad =>
+      Nat.findGreatest_is_greatest (by omega : m < m + s) (by have := bd _ hbad; omega)
+        ⟨S.add_mem hm.1 hs, by rwa [← Nat.add_assoc]⟩⟩,
+      Finset.mem_filter.2 ⟨Finset.mem_range.2 (by have := bd _ hm.2; omega), hm.1⟩⟩, by simp⟩
+  have hcard : B.card ≤ P.card * A.card :=
+    (Finset.card_le_card hcover).trans (Finset.card_image_le.trans (Finset.card_product _ _).le)
+  have hsum : A.card + B.card = S.conductor := by
+    simpa [A, B] using (Finset.range S.conductor).card_filter_add_card_filter_not (· ∈ S)
   change S.conductor ≤ (P.card + 1) * A.card
-  rw [Nat.add_mul, Nat.one_mul]
-  omega
+  rw [Nat.add_mul, Nat.one_mul]; omega
 
-private lemma coeff_first_zero {S : AddSubmonoid ℕ} {f a k z : ℕ}
-    (hf : f ∉ S) (ha : a ∈ S) (hz : z ∈ S) (heq : f + a = k * a + z) : k = 0 := by
-  cases k with
-  | zero => rfl
-  | succ k =>
-    rw [Nat.succ_mul] at heq
-    have hf_eq : f = k * a + z := by omega
-    exact absurd (hf_eq ▸ S.add_mem (nsmul_mem_nat ha k) hz) hf
+def Cor (D : ℕ → ℕ → Prop) (i j : ℕ) : Prop := D i j ∧ ¬ D (i + 1) j ∧ ¬ D i (j + 1)
+def Nch (D : ℕ → ℕ → Prop) (i j : ℕ) : Prop := ¬ D (i + 1) (j + 1) ∧ D i (j + 1) ∧ D (i + 1) j
 
-private def isCorner (D : ℕ → ℕ → Prop) (i j : ℕ) : Prop :=
-  D i j ∧ ¬ D (i + 1) j ∧ ¬ D i (j + 1)
-
-private def isNotch (D : ℕ → ℕ → Prop) (i j : ℕ) : Prop :=
-  ¬ D (i + 1) (j + 1) ∧ D i (j + 1) ∧ D (i + 1) j
-
-private lemma corner_finset_card_le_two (D : ℕ → ℕ → Prop)
-    (hdown : ∀ {i j k l}, i ≤ k → j ≤ l → D k l → D i j)
-    (hnotch_uniq : ∀ {i j k l}, isNotch D i j → isNotch D k l → i = k) :
-    ∃ T : Finset (ℕ × ℕ), T.card ≤ 2 ∧ ∀ i j, isCorner D i j → (i, j) ∈ T := by
+lemma cbd (D : ℕ → ℕ → Prop)
+    (down : ∀ {i j k l}, i ≤ k → j ≤ l → D k l → D i j)
+    (unique : ∀ {i j k l}, Nch D i j → Nch D k l → i = k) :
+    ∃ T : Finset (ℕ × ℕ), T.card ≤ 2 ∧ ∀ i j, Cor D i j → (i, j) ∈ T := by
   classical
-  have hcol : ∀ {i j l}, isCorner D i j → isCorner D i l → j = l := by
-    intro i j l hij hil
-    exact le_antisymm
-      (not_lt.mp fun hlt => hil.2.2 (hdown le_rfl hlt hij.1))
-      (not_lt.mp fun hlt => hij.2.2 (hdown le_rfl hlt hil.1))
-  have hstep : ∀ {i j k l}, isCorner D i j → isCorner D k l → i < k → ∃ u, isNotch D i u := by
-    intro i j k l hij hkl hik
-    have hex : ∃ u, ¬ D (i + 1) u := ⟨j, hij.2.1⟩
-    let u₀ := Nat.find hex
-    have hu₀ : ¬ D (i + 1) u₀ := Nat.find_spec hex
-    have hu₀_pos : 0 < u₀ :=
-      Nat.pos_of_ne_zero fun h0 => hu₀ (h0 ▸ hdown hik (Nat.zero_le _) hkl.1)
-    obtain ⟨u, hu⟩ := Nat.exists_eq_succ_of_ne_zero hu₀_pos.ne'
-    have hDu : D (i + 1) u := of_not_not (Nat.find_min hex (by omega))
-    have hju : u + 1 ≤ j := by
-      have := Nat.find_min' hex hij.2.1
-      omega
-    refine ⟨u, by simpa [hu] using hu₀, hdown le_rfl hju hij.1, hDu⟩
-  by_cases hex : ∃ i j, isCorner D i j
-  · let i₀ := Nat.find hex
-    obtain ⟨j₀, hj₀⟩ := Nat.find_spec hex
-    have hmin : ∀ {k l}, isCorner D k l → i₀ ≤ k := fun hk => Nat.find_min' hex ⟨_, hk⟩
-    by_cases hnext : ∃ k l, i₀ < k ∧ isCorner D k l
-    · obtain ⟨k, l, hik, hkl⟩ := hnext
-      obtain ⟨u₀, hu₀⟩ := hstep hj₀ hkl hik
-      have hmax : ∀ {s w}, isCorner D s w → s ≤ k := by
-        intro s w hsw
-        by_contra hks
-        obtain ⟨u₁, hu₁⟩ := hstep hkl hsw (not_le.mp hks)
-        exact hik.ne (hnotch_uniq hu₀ hu₁)
-      refine ⟨{(i₀, j₀), (k, l)}, (Finset.card_insert_le _ _).trans (by simp), fun s w hsw => ?_⟩
-      by_cases hsi : s = i₀
-      · subst s
-        simp [hcol hj₀ hsw]
-      · have his : i₀ < s := lt_of_le_of_ne (hmin hsw) (Ne.symm hsi)
-        have hsk : s = k := by
-          by_contra hsk'
-          have hlt : s < k := lt_of_le_of_ne (hmax hsw) hsk'
-          obtain ⟨u₁, hu₁⟩ := hstep hsw hkl hlt
-          exact his.ne (hnotch_uniq hu₀ hu₁)
-        subst s
-        simp [hcol hkl hsw]
-    · refine ⟨{(i₀, j₀)}, by simp, fun s w hsw => ?_⟩
-      have hsi : s = i₀ := by
-        by_contra hne
-        exact hnext ⟨s, w, lt_of_le_of_ne (hmin hsw) (Ne.symm hne), hsw⟩
-      subst s
-      simp [hcol hj₀ hsw]
-  · exact ⟨∅, by simp, fun i j hij => False.elim (hex ⟨i, j, hij⟩)⟩
+  have height {i j l} (h : Cor D i j) (h' : Cor D i l) : j = l :=
+    le_antisymm (not_lt.1 fun hlt => h'.2.2 (down le_rfl hlt h.1)) (not_lt.1 fun hlt => h.2.2 (down le_rfl hlt h'.1))
+  have step {i j k l} (h : Cor D i j) (h' : Cor D k l) (hlt : i < k) : ∃ u, Nch D i u := by
+    have hex : ∃ u, ¬ D (i + 1) u := ⟨j, h.2.1⟩
+    have hf := Nat.find_spec hex
+    have hp : 0 < Nat.find hex := Nat.pos_of_ne_zero fun h0 => hf (h0 ▸ down hlt (Nat.zero_le _) h'.1)
+    have hj := Nat.find_min' hex h.2.1
+    obtain ⟨u, hu⟩ := Nat.exists_eq_succ_of_ne_zero hp.ne'
+    exact ⟨u, by simpa [hu] using hf, down le_rfl (by omega) h.1, of_not_not (Nat.find_min hex (by omega))⟩
+  by_cases h : ∃ i j, Cor D i j
+  · let i := Nat.find h
+    obtain ⟨j, hj⟩ := Nat.find_spec h
+    have hmin {k l} (hk : Cor D k l) : i ≤ k := Nat.find_min' h ⟨l, hk⟩
+    by_cases hnext : ∃ k l, i < k ∧ Cor D k l
+    · obtain ⟨k, l, hik, hl⟩ := hnext
+      obtain ⟨u, hu⟩ := step hj hl hik
+      have last {t v s w} (ht : i < t) (hv : Cor D t v) (hw : Cor D s w) : s ≤ t :=
+        not_lt.1 fun hts => (step hv hw hts).elim fun _ hu' => ht.ne (unique hu hu')
+      refine ⟨{(i, j), (k, l)}, (Finset.card_insert_le _ _).trans (by simp), fun s w hw => ?_⟩
+      by_cases his : i = s
+      · subst s; simp [height hj hw]
+      · have hs : i < s := lt_of_le_of_ne (hmin hw) his
+        have : s = k := le_antisymm (last hik hl hw) (last hs hw hl)
+        subst s; simp [height hl hw]
+    · refine ⟨{(i, j)}, by simp, fun s w hw => ?_⟩
+      have : i = s := by by_contra hne; exact hnext ⟨s, w, lt_of_le_of_ne (hmin hw) hne, hw⟩
+      subst s; simp [height hj hw]
+  · exact ⟨∅, by simp, fun i j hj => (h ⟨i, j, hj⟩).elim⟩
 
-private def stdPair (a b c i j : ℕ) : Prop :=
+def Std (a b c i j : ℕ) : Prop :=
   ¬ ∃ t u v : ℕ, i * b + j * c = t * a + u * b + v * c ∧ (0 < t ∨ u < i)
 
-private lemma stdPair_down {a b c i j k l : ℕ} (hi : i ≤ k) (hj : j ≤ l)
-    (h : stdPair a b c k l) : stdPair a b c i j := by
+lemma sdn {a b c i j k l : ℕ} (hi : i ≤ k) (hj : j ≤ l)
+    (h : Std a b c k l) : Std a b c i j := by
   obtain ⟨p, rfl⟩ := Nat.exists_eq_add_of_le hi
   obtain ⟨q, rfl⟩ := Nat.exists_eq_add_of_le hj
-  rintro ⟨t, u, v, heq, ht⟩
+  rintro ⟨t, u, v, he, ht⟩
   exact h ⟨t, u + p, v + q, by simp only [Nat.add_mul]; omega, by omega⟩
 
-private lemma stdPair_notch_unique {a b c i j k l : ℕ}
-    (h : isNotch (stdPair a b c) i j) (h' : isNotch (stdPair a b c) k l) : i = k := by
+lemma nun {a b c i j k l : ℕ}
+    (h : Nch (Std a b c) i j) (h' : Nch (Std a b c) k l) : i = k := by
   classical
-  have hmult : ∀ {x y : ℕ}, isNotch (stdPair a b c) x y →
-      ∃ t, (x + 1) * b + (y + 1) * c = t * a := by
-    intro x y hn
-    obtain ⟨t, u, v, heq, ht⟩ := Classical.not_not.mp hn.1
+  have nmult {x y : ℕ} (hn : Nch (Std a b c) x y) : ∃ t, (x + 1) * b + (y + 1) * c = t * a := by
+    obtain ⟨t, u, v, he, ht⟩ := Classical.not_not.1 hn.1
     cases u with
-    | succ u =>
-      exact False.elim (hn.2.1 ⟨t, u, v, by simp only [Nat.succ_mul] at heq ⊢; omega, by omega⟩)
-    | zero =>
-      cases v with
-      | zero => exact ⟨t, by simpa using heq⟩
-      | succ v =>
-        exact False.elim (hn.2.2 ⟨t, 0, v,
-          by simp only [Nat.succ_mul, Nat.zero_mul, Nat.add_zero] at heq ⊢; omega, by omega⟩)
-  have hnotlt : ∀ {x y z w : ℕ}, isNotch (stdPair a b c) x y →
-      isNotch (stdPair a b c) z w → x < z → False := by
-    intro x y z w hx hz hxz
+    | succ u => exact (hn.2.1 ⟨t, u, v, by simp only [Nat.succ_mul] at he ⊢; omega, by omega⟩).elim
+    | zero => cases v with
+      | zero => exact ⟨t, by simpa using he⟩
+      | succ v => exact (hn.2.2 ⟨t, 0, v, by simp only [Nat.succ_mul, Nat.zero_mul, Nat.add_zero] at he ⊢; omega, by omega⟩).elim
+  have noright {x y z w : ℕ} (hx : Nch (Std a b c) x y) (hz : Nch (Std a b c) z w)
+      (hxz : x < z) : False := by
     have hwy : w < y := by
-      by_contra! hle
-      exact hx.1 (stdPair_down (by omega) (by omega) hz.2.1)
-    obtain ⟨t, ht⟩ := hmult hx
-    obtain ⟨s, hs⟩ := hmult hz
-    obtain ⟨p, hp⟩ := Nat.exists_eq_add_of_le hxz.le
-    obtain ⟨q, hq⟩ := Nat.exists_eq_add_of_le hwy.le
+      by_contra! hle; exact hx.1 (sdn (by omega) (by omega) hz.2.1)
+    obtain ⟨t, ht⟩ := nmult hx; obtain ⟨s, hs⟩ := nmult hz
+    obtain ⟨p, hp⟩ := Nat.exists_eq_add_of_le hxz.le; obtain ⟨q, hq⟩ := Nat.exists_eq_add_of_le hwy.le
     have hbal : p * b + t * a = q * c + s * a := by
-      rw [hp] at hs
-      rw [hq] at ht
-      simp only [Nat.add_mul, Nat.one_mul] at ht hs
-      omega
-    have hpb := stdPair_down (by omega : p ≤ z) (Nat.zero_le _) hz.2.1
-    have hqc := stdPair_down (Nat.zero_le _) (by omega : q ≤ y) hx.2.2
+      rw [hp] at hs; rw [hq] at ht; simp only [Nat.add_mul, Nat.one_mul] at ht hs; omega
+    have hpb := sdn (by omega : p ≤ z) (Nat.zero_le _) hz.2.1
+    have hqc := sdn (Nat.zero_le _) (by omega : q ≤ y) hx.2.2
     by_cases hts : t ≤ s
-    · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hts
-      rw [Nat.add_mul] at hbal
+    · obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le hts
+      rw [hd, Nat.add_mul] at hbal
       exact hpb ⟨d, 0, q, by simp only [Nat.zero_mul, Nat.add_zero]; omega, Or.inr (by omega)⟩
     · obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le (show s ≤ t by omega)
       rw [hd, Nat.add_mul] at hbal
-      exact hqc ⟨d, p, 0, by simp only [Nat.zero_mul, Nat.zero_add, Nat.add_zero]; omega,
-        Or.inl (by omega)⟩
-  exact le_antisymm (not_lt.mp (hnotlt h' h)) (not_lt.mp (hnotlt h h'))
+      exact hqc ⟨d, p, 0, by simp only [Nat.zero_mul, Nat.zero_add, Nat.add_zero]; omega, Or.inl (by omega)⟩
+  exact le_antisymm (not_lt.1 (noright h' h)) (not_lt.1 (noright h h'))
 
-theorem OMA.solution :
-    OMA.R_WilfNumericalSemigroupConjecture_wilf_numerical_semigroup_conjecture_R1_H2_R2.H3 := by
+lemma mulm {S : AddSubmonoid ℕ} {a : ℕ} (ha : a ∈ S) (k : ℕ) : k * a ∈ S := by
+  simpa using S.nsmul_mem ha k
+
+lemma gcz {S : AddSubmonoid ℕ} {f a k z : ℕ}
+    (hf : f ∉ S) (ha : a ∈ S) (hz : z ∈ S) (he : f + a = k * a + z) : k = 0 := by
+  cases k with
+  | zero => rfl
+  | succ k => rw [Nat.succ_mul] at he; exact (hf ((show f = k * a + z by omega) ▸ S.add_mem (mulm ha k) hz)).elim
+
+theorem solve : OMA.R_WilfNumericalSemigroupConjecture_wilf_numerical_semigroup_conjecture_R1_H2_R2.H3 := by
   classical
   intro S hS _ _ he
-  change (minimalAtoms S).ncard ≤ 3 at he
-  change S.conductor ≤ (minimalAtoms S).ncard * sporadicCount S
-  have hfin : (minimalAtoms S).Finite := by
-    refine (Set.finite_Iio (2 * S.conductor + 2)).subset fun x hx => Set.mem_Iio.mpr ?_
-    by_contra! hle
-    exact hx.2.2 ⟨S.conductor + 1, x - (S.conductor + 1), by omega, by omega,
+  change (Atm S).ncard ≤ 3 at he
+  change _ ≤ (Atm S).ncard * _
+  have hfin : (Atm S).Finite := (Set.finite_Iio (2 * S.conductor + 2)).subset fun x hx => Set.mem_Iio.2 <| not_le.1 fun h =>
+    hx.2.2 ⟨S.conductor + 1, x - (S.conductor + 1), by omega, by omega,
       hS.mem_of_conductor_le (by omega), hS.mem_of_conductor_le (by omega), by omega⟩
-  have hne : (minimalAtoms S).ncard ≠ 0 := by
-    intro h0
-    have hempty := (Set.ncard_eq_zero hfin).mp h0
-    have hzero : S.conductor + 1 = 0 := atom_induction (P := (· = 0)) rfl
-      (fun _ hx => by simp [hempty] at hx) (fun _ _ hu hv => by omega)
+  have nz : (Atm S).ncard ≠ 0 := fun h => by
+    have hn := (Set.ncard_eq_zero hfin).1 h
+    have : S.conductor + 1 = 0 := aind (P := (· = 0)) rfl (fun _ hx => by simp [hn] at hx) (by intros; omega)
       (S.conductor + 1) (hS.mem_of_conductor_le (by omega))
     omega
-  rcases (show (minimalAtoms S).ncard = 1 ∨ (minimalAtoms S).ncard = 2 ∨
-      (minimalAtoms S).ncard = 3 by omega) with h | h | h <;> rw [h]
-  · obtain ⟨a, ha_eq⟩ := Set.ncard_eq_one.mp h
-    have ha : a ∈ minimalAtoms S := by simp [ha_eq]
-    have hdiv : ∀ x ∈ S, a ∣ x := atom_induction (dvd_zero a)
-      (fun t ht => by
-        have hta : t = a := by simpa [ha_eq] using ht
-        exact hta ▸ dvd_refl a)
-      (fun _ _ => dvd_add)
-    simpa using conductor_le_peaks hS ∅ fun f hf => by
-      exfalso
-      obtain ⟨k, hk⟩ := Nat.dvd_add_self_right.mp (hdiv _ (hf.2 a ha.2.1 ha.1))
-      have hfk : f = k * a := by rw [hk, mul_comm]
-      exact hf.1 (hfk ▸ nsmul_mem_nat ha.2.1 k)
-  · obtain ⟨a, b, _, hab⟩ := Set.ncard_eq_two.mp h
-    have ha : a ∈ minimalAtoms S := by simp [hab]
-    have hb : b ∈ minimalAtoms S := by simp [hab]
-    have hgen : ∀ x ∈ S, ∃ k i : ℕ, x = k * a + i * b := by
-      refine atom_induction ⟨0, 0, by simp⟩ ?_ ?_
-      · intro x hx
+  rcases (show (Atm S).ncard = 1 ∨ (Atm S).ncard = 2 ∨ (Atm S).ncard = 3 by omega) with h | h | h <;> rw [h]
+  · obtain ⟨a, ha⟩ := Set.ncard_eq_one.1 h
+    have hm : a ∈ Atm S := by simp [ha]
+    have hd : ∀ x ∈ S, a ∣ x := aind (dvd_zero _)
+      (fun t ht => by simp [show t = a by simpa [ha] using ht]) fun _ _ => dvd_add
+    simpa using cpk hS ∅ fun f hf => (hf.1 <| by
+      obtain ⟨k, rfl⟩ := Nat.dvd_add_self_right.1 (hd _ (hf.2 a hm.2.1 hm.1))
+      simpa [mul_comm] using mulm hm.2.1 k).elim
+  · obtain ⟨a, b, _, hab⟩ := Set.ncard_eq_two.1 h
+    have ha : a ∈ Atm S := by simp [hab]
+    have hb : b ∈ Atm S := by simp [hab]
+    have gen : ∀ x ∈ S, ∃ k i : ℕ, x = k * a + i * b := aind ⟨0, 0, by simp⟩
+      (fun x hx => by
         rcases (by simpa [hab] using hx : x = a ∨ x = b) with rfl | rfl
-        · exact ⟨1, 0, by simp⟩
-        · exact ⟨0, 1, by simp⟩
-      · rintro _ _ ⟨k, i, h1⟩ ⟨l, j, h2⟩
-        exact ⟨k + l, i + j, by rw [h1, h2]; ring⟩
-    have hrep : ∀ x, isPeak S x → ∃ i, x + a = i * b := by
-      intro x hx
-      obtain ⟨k, i, heq⟩ := hgen _ (hx.2 _ ha.2.1 ha.1)
-      have hk0 := coeff_first_zero hx.1 ha.2.1 (nsmul_mem_nat hb.2.1 i) heq
-      exact ⟨i, by simpa [hk0] using heq⟩
-    have huniq : ∀ {x y}, isPeak S x → isPeak S y → x ≤ y := by
-      intro x y hx hy
-      obtain ⟨i, hi⟩ := hrep x hx
-      obtain ⟨j, hj⟩ := hrep y hy
-      by_contra! hlt
-      have hji : j ≤ i := not_lt.mp fun hij => by
-        have := Nat.mul_le_mul_right b hij.le
-        omega
-      obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hji
+        exacts [⟨1, 0, by simp⟩, ⟨0, 1, by simp⟩])
+      fun _ _ ⟨k, i, h1⟩ ⟨l, j, h2⟩ => ⟨k + l, i + j, by rw [h1, h2]; ring⟩
+    have rep (x : ℕ) (hx : Pk S x) : ∃ i, x + a = i * b := by
+      obtain ⟨k, i, he⟩ := gen _ (hx.2 _ ha.2.1 ha.1)
+      exact ⟨i, by simpa [gcz hx.1 ha.2.1 (mulm hb.2.1 i) he] using he⟩
+    have hle {x y} (hx : Pk S x) (hy : Pk S y) : x ≤ y := by
+      obtain ⟨i, hi⟩ := rep x hx; obtain ⟨j, hj⟩ := rep y hy
+      by_contra hlt
+      obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le
+        (not_lt.1 fun h => hlt (by have := Nat.mul_le_mul_right b h.le; omega) : j ≤ i)
       rw [Nat.add_mul] at hi
-      have hxd : x = y + d * b := by omega
-      exact hx.1 (hxd ▸ hy.2 (d * b) (nsmul_mem_nat hb.2.1 d) (by omega))
-    simpa using conductor_le_peaks hS {sInf {x | isPeak S x}} fun g hg =>
-      Finset.mem_singleton.mpr (le_antisymm
-        (huniq hg (Nat.sInf_mem (s := {x | isPeak S x}) ⟨g, hg⟩))
-        (Nat.sInf_le hg))
-  · obtain ⟨a, b, c, _, _, _, habc⟩ := Set.ncard_eq_three.mp h
-    have ha : a ∈ minimalAtoms S := by simp [habc]
-    have hb : b ∈ minimalAtoms S := by simp [habc]
-    have hc : c ∈ minimalAtoms S := by simp [habc]
-    have hgen : ∀ x ∈ S, ∃ k i j : ℕ, x = k * a + i * b + j * c := by
-      refine atom_induction ⟨0, 0, 0, by simp⟩ ?_ ?_
-      · intro x hx
+      exact hx.1 ((show x = y + d * b by omega) ▸ hy.2 _ (mulm hb.2.1 d) (by omega))
+    simpa using cpk hS {sInf {x | Pk S x}} fun g hg =>
+      Finset.mem_singleton.2 (le_antisymm (hle hg (Nat.sInf_mem (s := {x | Pk S x}) ⟨g, hg⟩)) (Nat.sInf_le hg))
+  · obtain ⟨a, b, c, _, _, _, habc⟩ := Set.ncard_eq_three.1 h
+    have ha : a ∈ Atm S := by simp [habc]
+    have hb : b ∈ Atm S := by simp [habc]
+    have hc : c ∈ Atm S := by simp [habc]
+    have gen : ∀ x ∈ S, ∃ k i j : ℕ, x = k * a + i * b + j * c := aind ⟨0, 0, 0, by simp⟩
+      (fun x hx => by
         rcases (by simpa [habc] using hx : x = a ∨ x = b ∨ x = c) with rfl | rfl | rfl
-        · exact ⟨1, 0, 0, by simp⟩
-        · exact ⟨0, 1, 0, by simp⟩
-        · exact ⟨0, 0, 1, by simp⟩
-      · rintro _ _ ⟨k, i, j, h1⟩ ⟨l, u, v, h2⟩
-        exact ⟨k + l, i + u, j + v, by rw [h1, h2]; ring⟩
-    obtain ⟨T, hTcard, hT⟩ := corner_finset_card_le_two (stdPair a b c) stdPair_down stdPair_notch_unique
-    let val : ℕ × ℕ → ℕ := fun p => p.1 * b + p.2 * c - a
-    have hpk := conductor_le_peaks hS (T.image val) fun f hf => by
+        exacts [⟨1, 0, 0, by simp⟩, ⟨0, 1, 0, by simp⟩, ⟨0, 0, 1, by simp⟩])
+      fun _ _ ⟨k, i, j, h1⟩ ⟨l, u, v, h2⟩ => ⟨k + l, i + u, j + v, by rw [h1, h2]; ring⟩
+    obtain ⟨T, hcard, hT⟩ := cbd (Std a b c) sdn nun
+    let val (p : ℕ × ℕ) := p.1 * b + p.2 * c - a
+    have hpk := cpk hS (T.image val) fun f hf => by
       have hex : ∃ i j, f + a = i * b + j * c := by
-        obtain ⟨k, i, j, heq⟩ := hgen _ (hf.2 _ ha.2.1 ha.1)
-        rw [Nat.add_assoc] at heq
-        have hk0 := coeff_first_zero hf.1 ha.2.1
-          (S.add_mem (nsmul_mem_nat hb.2.1 i) (nsmul_mem_nat hc.2.1 j)) heq
-        exact ⟨i, j, by simpa [hk0] using heq⟩
-      let i := Nat.find hex
-      obtain ⟨j, heq⟩ := Nat.find_spec hex
-      change f + a = i * b + j * c at heq
-      have hbad : ∀ x ∈ minimalAtoms S, ∀ p q, p * b + q * c = f + a + x → ¬ stdPair a b c p q := by
-        intro x hx p q hsum hstd
-        obtain ⟨t, u, v, eqn⟩ := hgen _ (hf.2 _ hx.2.1 hx.1)
-        exact hstd ⟨t + 1, u, v, by simp only [Nat.succ_mul]; omega, Or.inl (by omega)⟩
-      have hcor : isCorner (stdPair a b c) i j := by
-        refine ⟨?_, hbad b hb _ _ (by simp only [Nat.succ_mul]; omega),
-          hbad c hc _ _ (by simp only [Nat.succ_mul]; omega)⟩
-        rintro ⟨t, u, v, eqn, ht⟩
-        rw [Nat.add_assoc] at eqn
-        have ht0 := coeff_first_zero hf.1 ha.2.1
-          (S.add_mem (nsmul_mem_nat hb.2.1 u) (nsmul_mem_nat hc.2.1 v)) (heq.trans eqn)
-        have hmin := Nat.find_min' hex ⟨v, by simpa [ht0] using heq.trans eqn⟩
-        omega
-      exact Finset.mem_image.mpr ⟨(i, j), hT i j hcor, by dsimp [val]; omega⟩
-    have hcard_img : (T.image val).card + 1 ≤ 3 := by
-      have hci : (T.image val).card ≤ T.card := Finset.card_image_le
-      omega
-    exact hpk.trans (Nat.mul_le_mul_right _ hcard_img)
+        obtain ⟨k, i, j, he⟩ := gen _ (hf.2 _ ha.2.1 ha.1); rw [Nat.add_assoc] at he
+        exact ⟨i, j, by simpa [gcz hf.1 ha.2.1 (S.add_mem (mulm hb.2.1 i) (mulm hc.2.1 j)) he] using he⟩
+      obtain ⟨j, he⟩ := Nat.find_spec hex
+      set i := Nat.find hex
+      have K x (hx : x ∈ Atm S) p q (h : p * b + q * c = f + a + x) : ¬ Std a b c p q := fun h1 => by
+        obtain ⟨t, u, v, eqn⟩ := gen _ (hf.2 _ hx.2.1 hx.1)
+        exact h1 ⟨t + 1, u, v, by simp only [Nat.succ_mul]; omega, Or.inl (by omega)⟩
+      have hcor : Cor (Std a b c) i j := ⟨
+        fun ⟨t, u, v, eqn, ht⟩ => by
+          rw [Nat.add_assoc] at eqn
+          have hz := gcz hf.1 ha.2.1 (S.add_mem (mulm hb.2.1 u) (mulm hc.2.1 v)) (he.trans eqn)
+          have := Nat.find_min' hex ⟨v, by simpa [hz] using he.trans eqn⟩; omega,
+        K b hb _ _ (by simp only [Nat.succ_mul]; omega), K c hc _ _ (by simp only [Nat.succ_mul]; omega)⟩
+      exact Finset.mem_image.2 ⟨(i, j), hT i j hcor, by dsimp [val]; omega⟩
+    exact hpk.trans (Nat.mul_le_mul_right _ (by have := Finset.card_image_le (s := T) (f := val); omega))
+
+
+end OMA.P_Wilf_R1_H2_R2_H3
+
+theorem OMA.solution :
+    OMA.R_WilfNumericalSemigroupConjecture_wilf_numerical_semigroup_conjecture_R1_H2_R2.H3 :=
+  OMA.P_Wilf_R1_H2_R2_H3.solve

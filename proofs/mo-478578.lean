@@ -1,6 +1,5 @@
 import OMAStatements.S_mo_478578
-import Mathlib.Algebra.Field.ZMod
-import Mathlib.Tactic.Ring
+import Mathlib
 
 /-!
 # Proof of `main`
@@ -17,7 +16,6 @@ and integers `a, b, c`:
    explicit bijection with the integer interval counted by `parityCount p r e f`.
 -/
 
-namespace Proof478578
 
 open Finset
 open OMA.S_mo_478578
@@ -80,12 +78,12 @@ lemma sumU {p : ℕ} (hp_odd : Odd p) (a b c : ℤ) :
   exact joint _ _ _ m
 
 lemma sizeI (L U d : ℤ) (hd : 0 < d) (hLU : L ≤ U) :
-    ((Finset.range (U / d - L / d).toNat).card : ℤ) = U / d - L / d := by
+    ((range (U / d - L / d).toNat).card : ℤ) = U / d - L / d := by
   have hdiv : L / d ≤ U / d := Int.ediv_le_ediv hd hLU
   rw [Finset.card_range, tN (sub_nonneg.mpr hdiv)]
 
 lemma memD (L U d : ℤ) (n : ℕ) (hd : 0 < d) :
-    n ∈ Finset.range (U / d - L / d).toNat ↔
+    n ∈ range (U / d - L / d).toNat ↔
       L < d * (L / d + 1 + (n : ℤ)) ∧ d * (L / d + 1 + (n : ℤ)) ≤ U := by
   rw [Finset.mem_range, Int.lt_toNat]
   constructor
@@ -128,15 +126,12 @@ lemma sizeB {p r e f : ℕ} (hp : p.Prime) (hp_odd : Odd p)
   have hd_pos : (0 : ℤ) < 2 * (p : ℤ) := by omega
   have hp_mod2 : p % 2 = 1 := Nat.odd_iff.mp hp_odd
   have hp_eq : 2 * (p / 2) + 1 = p := by omega
-  let S := ((uppP p).filter
-    (λ x : ℕ × ℕ => (p : ℤ) ∣ (x.2 : ℤ) - (r : ℤ) * (x.1 : ℤ) ∧
-      x.2 % 2 = e ∧ x.1 % 2 = f))
-  have hS_eq : (S.card : ℤ) = ∑ k ∈ (Ico 1 p).filter (λ k ↦ k % 2 = f),
-      (((Ico 1 k).filter (λ j ↦ j % 2 = e ∧ (p : ℤ) ∣ (j : ℤ) - (r : ℤ) * (k : ℤ))).card : ℤ) := by
-    rw [card_eq_sum_ones, Nat.cast_sum]
-    simp only [S, sF, Nat.cast_one]
+  trans ∑ k ∈ (Ico 1 p).filter (λ k ↦ k % 2 = f),
+      (((Ico 1 k).filter (λ j ↦ j % 2 = e ∧ (p : ℤ) ∣ (j : ℤ) - (r : ℤ) * k)).card : ℤ)
+  · rw [card_eq_sum_ones, Nat.cast_sum]
+    simp only [sF, Nat.cast_one]
     rw [sumP p (λ k j ↦
-      if (p : ℤ) ∣ (j : ℤ) - (r : ℤ) * (k : ℤ) ∧ j % 2 = e ∧ k % 2 = f then (1 : ℤ) else 0)]
+      if (p : ℤ) ∣ (j : ℤ) - (r : ℤ) * k ∧ j % 2 = e ∧ k % 2 = f then (1 : ℤ) else 0)]
     refine sC rfl λ k _ ↦ ?_
     by_cases hkf : k % 2 = f
     · simp only [hkf, ↓reduceIte, and_true, card_eq_sum_ones, Nat.cast_sum, sF,
@@ -144,13 +139,10 @@ lemma sizeB {p r e f : ℕ} (hp : p.Prime) (hp_odd : Odd p)
       refine sC rfl λ j _ ↦ ?_
       simp [and_comm]
     · simp [hkf]
-  rw [hS_eq]
-  have h_reidx : (∑ k ∈ (Ico 1 p).filter (λ k ↦ k % 2 = f),
-      (((Ico 1 k).filter (λ j ↦ j % 2 = e ∧ (p : ℤ) ∣ (j : ℤ) - (r : ℤ) * (k : ℤ))).card : ℤ)) =
-      ∑ i ∈ range (p / 2),
+  trans ∑ i ∈ range (p / 2),
         (((Ico 1 (2 * i + (2 - f))).filter
-          (λ j ↦ j % 2 = e ∧ (p : ℤ) ∣ (j : ℤ) - (r : ℤ) * ((2 * i + (2 - f) : ℕ) : ℤ))).card : ℤ) := by
-    symm
+          (λ j ↦ j % 2 = e ∧ (p : ℤ) ∣ (j : ℤ) - (r : ℤ) * ((2 * i + (2 - f) : ℕ) : ℤ))).card : ℤ)
+  · symm
     refine sum_nbij' (λ i ↦ 2 * i + (2 - f)) (λ k ↦ (k - (2 - f)) / 2) ?_ ?_ ?_ ?_ ?_
     · intro i hi
       rw [mem_range] at hi
@@ -165,33 +157,33 @@ lemma sizeB {p r e f : ℕ} (hp : p.Prime) (hp_odd : Odd p)
       rw [mF, mI] at hk
       omega
     · intro i _; rfl
-  rw [h_reidx]
   simp only [pcQ, floorSum]
   rw [← sum_sub_distrib]
   refine sC rfl λ i _ ↦ ?_
   let k : ℕ := 2 * i + (2 - f)
   have hk_pos : 1 ≤ k := by dsimp [k]; omega
-  let offset : ℤ := (p : ℤ) * ((e : ℤ) - (r : ℤ) * (f : ℤ))
-  let j₀ : ℤ := (r : ℤ) * (k : ℤ) + offset
+  let offset : ℤ := (p : ℤ) * ((e : ℤ) - (r : ℤ) * f)
+  let j₀ : ℤ := (r : ℤ) * k + offset
   let L : ℤ := j₀ - (k : ℤ)
   let U : ℤ := j₀ - 1
   have hLU : L ≤ U := by dsimp [L, U]; omega
+  have hf_cast : ((2 - f : ℕ) : ℤ) = 2 - (f : ℤ) := by omega
+  have hk_mod2 : (k : ℤ) % 2 = (f : ℤ) := by dsimp [k]; omega
+  have hp_mod2' : (p : ℤ) % 2 = 1 := by omega
   have hL_eq : L = 2 * ((r : ℤ) - 1) * (i : ℤ) +
-      (((r : ℤ) - 1) * (2 - (f : ℤ)) + (p : ℤ) * ((e : ℤ) - (r : ℤ) * (f : ℤ))) := by
+      (((r : ℤ) - 1) * (2 - (f : ℤ)) + (p : ℤ) * ((e : ℤ) - (r : ℤ) * f)) := by
     dsimp [L, j₀, k, offset]
-    have hf_cast : ((2 - f : ℕ) : ℤ) = 2 - (f : ℤ) := by omega
     rw [hf_cast]
     ring
   have hU_eq : U = 2 * (r : ℤ) * (i : ℤ) +
-      ((r : ℤ) * (2 - (f : ℤ)) + (p : ℤ) * ((e : ℤ) - (r : ℤ) * (f : ℤ)) - 1) := by
+      ((r : ℤ) * (2 - (f : ℤ)) + (p : ℤ) * ((e : ℤ) - (r : ℤ) * f) - 1) := by
     dsimp [U, j₀, k, offset]
-    have hf_cast : ((2 - f : ℕ) : ℤ) = 2 - (f : ℤ) := by omega
     rw [hf_cast]
     ring
   rw [← hU_eq, ← hL_eq, ← sizeI L U (2 * (p : ℤ)) hd_pos hLU]
   congr 1
   let tOf : ℕ → ℤ := λ n ↦ L / (2 * (p : ℤ)) + 1 + (n : ℤ)
-  have bounds (n : ℕ) (hn : n ∈ Finset.range
+  have bounds (n : ℕ) (hn : n ∈ range
       (U / (2 * (p : ℤ)) - L / (2 * (p : ℤ))).toNat) :
       1 ≤ j₀ - 2 * (p : ℤ) * tOf n ∧ j₀ - 2 * (p : ℤ) * tOf n < (k : ℤ) := by
     rw [memD L U (2 * (p : ℤ)) n hd_pos] at hn
@@ -208,11 +200,10 @@ lemma sizeB {p r e f : ℕ} (hp : p.Prime) (hp_odd : Odd p)
       tN (by omega)
     refine ⟨⟨by omega, by dsimp [k] at htk; omega⟩, ?_, ?_⟩
     · have hk_mod2 : (k : ℤ) % 2 = (f : ℤ) := by dsimp [k]; omega
-      have hp_mod2' : (p : ℤ) % 2 = 1 := by omega
       obtain ⟨u, hu⟩ : ∃ u : ℤ, (k : ℤ) - (f : ℤ) = 2 * u := ⟨((k : ℤ) - (f : ℤ)) / 2, by omega⟩
       obtain ⟨v, hv⟩ : ∃ v : ℤ, (p : ℤ) - 1 = 2 * v := ⟨((p : ℤ) - 1) / 2, by omega⟩
       have hdiff_even : j₀ - 2 * (p : ℤ) * tOf n =
-          (e : ℤ) + 2 * ((r : ℤ) * u + v * ((e : ℤ) - (r : ℤ) * (f : ℤ)) - (p : ℤ) * tOf n) := by
+          (e : ℤ) + 2 * ((r : ℤ) * u + v * ((e : ℤ) - (r : ℤ) * f) - (p : ℤ) * tOf n) := by
         have hk' : (k : ℤ) = (f : ℤ) + 2 * u := by omega
         have hp' : (p : ℤ) = 1 + 2 * v := by omega
         dsimp [j₀, offset]
@@ -222,10 +213,9 @@ lemma sizeB {p r e f : ℕ} (hp : p.Prime) (hp_odd : Odd p)
         rw [hval, hdiff_even]
         omega
       exact_mod_cast hmod'
-    · refine ⟨(e : ℤ) - (r : ℤ) * (f : ℤ) - 2 * tOf n, ?_⟩
+    · refine ⟨(e : ℤ) - (r : ℤ) * f - 2 * tOf n, ?_⟩
       rw [hval]
       dsimp [j₀, offset, k]
-      have hf_cast : ((2 - f : ℕ) : ℤ) = 2 - (f : ℤ) := by omega
       rw [hf_cast]
       ring
   · intro x hx y hy eq
@@ -240,30 +230,20 @@ lemma sizeB {p r e f : ℕ} (hp : p.Prime) (hp_odd : Odd p)
   · intro j hj
     rw [mem_coe, mF, mI] at hj
     rcases hj with ⟨⟨hj1, hjk⟩, hje, q, hq⟩
-    have hk_mod2 : (k : ℤ) % 2 = (f : ℤ) := by dsimp [k]; omega
     have hj_mod2 : (j : ℤ) % 2 = (e : ℤ) := by omega
-    have hp_mod2' : (p : ℤ) % 2 = 1 := by omega
-    have h_even : 2 ∣ ((e : ℤ) - (r : ℤ) * (f : ℤ) - q) := by
-      obtain ⟨u₁, hu₁⟩ : ∃ u₁ : ℤ, (j : ℤ) - (e : ℤ) = 2 * u₁ := ⟨((j : ℤ) - (e : ℤ)) / 2, by omega⟩
-      obtain ⟨u₂, hu₂⟩ : ∃ u₂ : ℤ, (k : ℤ) - (f : ℤ) = 2 * u₂ := ⟨((k : ℤ) - (f : ℤ)) / 2, by omega⟩
-      obtain ⟨u₃, hu₃⟩ : ∃ u₃ : ℤ, (p : ℤ) - 1 = 2 * u₃ := ⟨((p : ℤ) - 1) / 2, by omega⟩
-      refine ⟨-u₁ + (r : ℤ) * u₂ + u₃ * q, ?_⟩
-      calc
-        (e : ℤ) - (r : ℤ) * (f : ℤ) - q
-          = ((j : ℤ) - (r : ℤ) * (k : ℤ)) - q - ((j : ℤ) - (e : ℤ)) +
-              (r : ℤ) * ((k : ℤ) - (f : ℤ)) := by ring
-        _ = ((p : ℤ) - 1) * q - ((j : ℤ) - (e : ℤ)) + (r : ℤ) * ((k : ℤ) - (f : ℤ)) := by
-              rw [hq]; ring
-        _ = 2 * (-u₁ + (r : ℤ) * u₂ + u₃ * q) := by rw [hu₁, hu₂, hu₃]; ring
-    let t : ℤ := ((e : ℤ) - (r : ℤ) * (f : ℤ) - q) / 2
-    have h2t : 2 * t = (e : ℤ) - (r : ℤ) * (f : ℤ) - q := Int.mul_ediv_cancel' h_even
+    have h_even : 2 ∣ ((e : ℤ) - (r : ℤ) * f - q) := by
+      obtain ⟨u₁, hu₁⟩ : (2:ℤ) ∣ (j:ℤ) - e := by omega
+      obtain ⟨u₂, hu₂⟩ : (2:ℤ) ∣ (k:ℤ) - f := by omega
+      obtain ⟨u₃, hu₃⟩ : (2:ℤ) ∣ (p:ℤ) - 1 := by omega
+      refine ⟨-u₁ + (r:ℤ)*u₂ + u₃*q, ?_⟩
+      linear_combination hq - hu₁ + (r:ℤ)*hu₂ + q*hu₃
+    let t : ℤ := ((e : ℤ) - (r : ℤ) * f - q) / 2
+    have h2t : 2 * t = (e : ℤ) - (r : ℤ) * f - q := Int.mul_ediv_cancel' h_even
     have h2pt : 2 * (p : ℤ) * t = offset - (p : ℤ) * q := by
-      calc
-        2 * (p : ℤ) * t = (p : ℤ) * (2 * t) := by ring
-        _ = (p : ℤ) * ((e : ℤ) - (r : ℤ) * (f : ℤ) - q) := by rw [h2t]
-        _ = offset - (p : ℤ) * q := by dsimp [offset]; ring
-    have hj_int : (j : ℤ) = (r : ℤ) * (k : ℤ) + (p : ℤ) * q := by
-      change (j : ℤ) - (r : ℤ) * (k : ℤ) = (p : ℤ) * q at hq
+      dsimp [offset]
+      linear_combination (p:ℤ)*h2t
+    have hj_int : (j : ℤ) = (r : ℤ) * k + (p : ℤ) * q := by
+      change (j : ℤ) - (r : ℤ) * k = (p : ℤ) * q at hq
       omega
     have hjk' : (j : ℤ) < (k : ℤ) := by dsimp [k]; omega
     have hL_lt : L < 2 * (p : ℤ) * t := by dsimp [L, j₀]; rw [h2pt]; omega
@@ -328,7 +308,7 @@ lemma sumE {p : ℕ} (hp : p.Prime) (hp_odd : Odd p) (a b c : ℤ) :
     rw [sumP p (λ k j ↦ if (p : ℤ) ∣ Qf a b c j k then Qf a b c j k else 0)]
   rw [hP_sum]
   let rOf : ℕ × ℕ → ℕ := λ x ↦ ((x.2 : ZMod p) * (x.1 : ZMod p)⁻¹).val
-  letI : Fact p.Prime := ⟨hp⟩
+  let : Fact p.Prime := ⟨hp⟩
   have nz (x) (hx : x ∈ uppP p) : (x.1 : ZMod p) ≠ 0 := by
     have hx' := memP.1 hx
     rw [Ne, ZMod.natCast_eq_zero_iff]
@@ -382,10 +362,7 @@ lemma sumE {p : ℕ} (hp : p.Prime) (hp_odd : Odd p) (a b c : ℤ) :
   push_cast at hf
   exact hf
 
-lemma main_proof :
-    ∀ (p : ℕ) (a b c : ℤ), p.Prime → Odd p →
-      rsQ p a b c % 2 =
-        pfQ p a b c % 2 := by
+theorem OMA.solution : type_of% @OMA.S_mo_478578.main := by
   intro p a b c hp hp_odd
   by_cases h_all : (p : ℤ) ∣ a ∧ (p : ℤ) ∣ b ∧ (p : ℤ) ∣ c
   · have h_rhs : pfQ p a b c = 0 := by
@@ -433,8 +410,3 @@ lemma main_proof :
     rw [hsplit_cast, h_unr, h_exc]
     push_cast
     rfl
-
-end Proof478578
-
-theorem OMA.solution : type_of% @OMA.S_mo_478578.main :=
-  Proof478578.main_proof

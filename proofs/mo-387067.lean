@@ -2,13 +2,9 @@ import OMAStatements.S_mo_387067
 
 /-!
 Retains @romechenko’s grid counterexample from #16418.
-Uses standard outer-product and linear-map range APIs for the rank bounds.
-
-Index rows and columns by pairs in a square grid. Let B and D be the matrices
-recording equality of the first and second coordinates. Then the signed
-matrix B-D has rank linear in the grid side length, whereas its absolute value
-is B+D-2I and has rank quadratic. For blocks of size two the positive and
-negative indicator matrices both occur as submatrices of the blow-up.
+The difference of the two coordinate equality matrices has rank between r
+and 2r. The positive entries alone give a block of the blow-up differing
+from the first equality matrix by an identity of order r².
 -/
 
 open Matrix OMA.S_mo_387067
@@ -39,7 +35,6 @@ private def second (r : ℕ) : Matrix (Grid r) (Grid r) ℝ :=
 def Q0 (r : ℕ) : Matrix (Grid r) (Grid r) ℝ :=
   first r - second r
 
-def Q1 {ι : Type} (A : Matrix ι ι ℝ) : Matrix ι ι ℝ := of fun i j => |A i j|
 
 lemma Q4 (r : ℕ) : (first r).rank ≤ r := by
   simpa [first, Matrix.submatrix, Matrix.one_apply] using
@@ -61,84 +56,42 @@ private lemma entries (r : ℕ) (i j : Grid r) :
   by_cases h : i.1 = j.1 <;> by_cases h' : i.2 = j.2 <;>
     norm_num [Q0, first, second, h, h']
 
-lemma Q7 (r : ℕ) (hr : 0 < r) : r ≤ (Q0 r).rank + 1 := by
-  let z : Fin r := ⟨0, hr⟩
-  let J : Matrix (Fin r) (Fin r) ℝ := of fun _ _ => 1
-  let K := (Q0 r).submatrix (fun i : Fin r => (i, z)) (fun j : Fin r => (j, z))
-  have hjrank : J.rank ≤ 1 := by
-    simpa [J, vecMulVec] using rank_vecMulVec_le (fun _ : Fin r => (1 : ℝ)) (fun _ : Fin r => (1 : ℝ))
-  have hK : K + J = (1 : Matrix (Fin r) (Fin r) ℝ) := by
-    ext i j
-    by_cases h : i = j <;> simp [K, J, Q0, first, second, Matrix.one_apply, h]
-  have hrank := Q2 K J
-  rw [hK, rank_one, Fintype.card_fin] at hrank
-  have hkRank : K.rank ≤ (Q0 r).rank := rank_submatrix_le _ _ _
-  omega
-
-lemma Q8 (r : ℕ) : r * r ≤ 2 * r + (Q1 (Q0 r)).rank := by
-  let A := Q1 (Q0 r)
-  have h : first r + second r - A = (2 : ℝ) • (1 : Matrix (Grid r) (Grid r) ℝ) := by
-    ext i j
-    obtain ⟨i₁, i₂⟩ := i
-    obtain ⟨j₁, j₂⟩ := j
-    by_cases h₀ : i₁ = j₁ <;> by_cases h₁ : i₂ = j₂ <;>
-      norm_num [A, Q1, Q0, first, second, Matrix.one_apply, h₀, h₁]
-  have h1 : ((2 : ℝ) • (1 : Matrix (Grid r) (Grid r) ℝ)).rank = r * r := by
-    rw [rank_smul_of_mem_nonZeroDivisors _
-      (mem_nonZeroDivisors_of_ne_zero (show (2 : ℝ) ≠ 0 by norm_num)), rank_one]
-    simp
-  have h2 := Q2 (first r + second r) (-A)
-  rw [Q5, ← sub_eq_add_neg, h, h1] at h2
-  have h3 := Q2 (first r) (second r)
-  have h4 := Q4 r
-  have h5 := Q3 r
-  exact h2.trans (Nat.add_le_add_right (h3.trans (by omega)) _)
-
-lemma Q9 {n : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
-    (h : ∀ i j, A i j = -1 ∨ A i j = 0 ∨ A i j = 1) :
-    (Q1 A).rank ≤ 2 * (blowUp 2 n A).rank := by
-  let f (i : Fin n) : Fin n × Fin 2 := (i, 0)
-  let g (i : Fin n) : Fin n × Fin 2 := (i, 1)
-  let P := (blowUp 2 n A).submatrix f f
-  let Q := (blowUp 2 n A).submatrix g f
-  have hEq : Q1 A = P + Q := by
-    ext i j
-    rcases h i j with h₀ | h₀ | h₀ <;>
-      norm_num [P, Q, f, g, Q1, blowUp, h₀]
-  rw [hEq]
-  have hp : P.rank ≤ (blowUp 2 n A).rank := rank_submatrix_le _ _ _
-  have hq : Q.rank ≤ (blowUp 2 n A).rank := rank_submatrix_le _ _ _
-  have htotal := Q2 P Q
-  omega
-
 lemma disproof : ¬ (type_of% @OMA.S_mo_387067.main) := by
   intro h
   obtain ⟨C, r₀, hC⟩ := h 2
-  let r := max (r₀ + 1) (4 * C + 3)
-  have hr₀ : r₀ + 1 ≤ r := le_max_left _ _
-  have hrC : 4 * C + 3 ≤ r := le_max_right _ _
-  have hr : 0 < r := by omega
+  let r := r₀ + 2*C + 2
   let e : Grid r ≃ Fin (r * r) := finProdFinEquiv
   let A := (Q0 r).reindex e e
   have hA : A.rank = (Q0 r).rank := rank_reindex _ _ _
-  have hentries (i j : Fin (r * r)) : A i j = -1 ∨ A i j = 0 ∨ A i j = 1 :=
-    entries r (e.symm i) (e.symm j)
-  have hrank : r₀ ≤ A.rank := by
-    rw [hA]
-    have := Q7 r hr
-    omega
-  have hupper := hC (r * r) A hentries hrank
-  have hArUpper : A.rank ≤ 2 * r := hA ▸ Q6 r
-  have hblow := hupper.trans (Nat.mul_le_mul_left C hArUpper)
-  have habs : (Q1 A).rank = (Q1 (Q0 r)).rank :=
-    rank_reindex e e (Q1 (Q0 r))
-  have hlarge := Q8 r
-  rw [← habs] at hlarge
-  have hgrowth := hlarge.trans (Nat.add_le_add_left ((Q9 A hentries).trans
-    (Nat.mul_le_mul_left 2 hblow)) (2 * r))
-  have hlimit : r * r ≤ (4 * C + 2) * r := hgrowth.trans_eq (by ring)
-  exact (not_le_of_gt (Nat.mul_lt_mul_of_pos_right (by omega) hr)) hlimit
+  -- Fix distinct second coordinates, so the negative term vanishes.
+  have lower : r ≤ A.rank := by
+    let u (i : Fin r) : Grid r := (i,⟨0,by unfold r; omega⟩)
+    let v (i : Fin r) : Grid r := (i,⟨1,by unfold r; omega⟩)
+    have E : (Q0 r).submatrix u v = 1 := by
+      ext i j
+      simp [u,v,Q0,first,second,Matrix.one_apply,Fin.ext_iff]
+      unfold r
+      omega
+    have L := rank_submatrix_le (Q0 r) u v
+    rwa [E,rank_one,Fintype.card_fin,← hA] at L
+  have upper := hC _ A (fun i j => entries r (e.symm i) (e.symm j))
+    (le_trans (by unfold r; omega : r₀ ≤ r) lower)
+  -- Sample entry (0,0) in each block to detect exactly +1.
+  let f (i : Grid r) : Fin (r*r) × Fin 2 := (e i,0)
+  let B := (blowUp 2 (r*r) A).submatrix f f
+  have E : first r + -B = 1 := by
+    ext ⟨i,j⟩ ⟨k,l⟩
+    by_cases h : i=k <;> by_cases g : j=l <;>
+      norm_num [B,f,blowUp,A,Matrix.reindex_apply,Q0,first,second,Matrix.one_apply,h,g]
+  have L := Q2 (first r) (-B)
+  rw [E,rank_one,Fintype.card_prod,Fintype.card_fin,Q5] at L
+  have u : B.rank ≤ C * (2*r) :=
+    (rank_submatrix_le _ _ _).trans (upper.trans (Nat.mul_le_mul_left C (hA.le.trans (Q6 r))))
+  have bound := L.trans (Nat.add_le_add (Q4 r) u)
+  unfold r at bound
+  nlinarith
 
 end OMA.MO387067
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_387067.main) := OMA.MO387067.disproof
+

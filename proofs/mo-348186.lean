@@ -15,7 +15,7 @@ private lemma halving {a L m t : ℕ} (hl : 0 < L) (he : Even L)
     ¬ 2 ^ t ∣ ∑ i ∈ range L, (a + i) ^ m := by
   obtain ⟨l, rfl⟩ := he
   obtain ⟨k, b, hb, rfl⟩ := Nat.exists_eq_two_pow_mul_odd (show l ≠ 0 by omega)
-  have bp : 0 < b := by obtain ⟨_, _⟩ := hb; omega
+  have bp := hb.pos
   have ht : k + 1 ≤ t := (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp
     (by rw [pow_succ]; have := Nat.le_mul_of_pos_right (2 ^ k) bp; omega)
   intro hd
@@ -37,8 +37,8 @@ private lemma halving {a L m t : ℕ} (hl : 0 < L) (he : Even L)
     -- Shifting by d leaves every square unchanged modulo twice the 2-part of d.
     let d := 2 ^ (k + 1) * b
     have e (x : ℕ) : (x + d) ^ m ≡ x ^ m [MOD 2 ^ (k + 1 + 1)] := by
-      obtain ⟨j, hj⟩ := em
-      rw [show m = 2 * j by omega, pow_mul, pow_mul]
+      obtain ⟨j, rfl⟩ := even_iff_two_dvd.mp em
+      rw [pow_mul, pow_mul]
       apply Nat.ModEq.pow
       rw [show (x + d) ^ 2 = x ^ 2 + (x * b + 2 ^ k * b ^ 2) * 2 ^ (k + 1 + 1) by
         unfold d; ring]
@@ -62,20 +62,17 @@ theorem OMA.solution : type_of% @OMA.S_mo_348186.main := by
           (g := fun i => (a + i) ^ m) fun i _ => Nat.one_le_pow _ _ (by omega)) (by rw [eq])
     -- For an odd exponent, opposite terms cancel modulo the sum of the endpoints.
     let q := 2 * a + u
-    have hq : Odd q := by obtain ⟨_, _⟩ := he; rw [Nat.odd_iff]; unfold q; omega
-    have h0 : ((2 * ∑ i ∈ range (u + 1), (a + i) ^ m : ℕ) : ZMod q) = 0 := by
-      push_cast
+    have hq : Odd q := by simp only [q, Nat.odd_iff]; rw [Nat.even_iff] at he; omega
+    have h0 : q ∣ 2 * ∑ i ∈ range (u + 1), (a + i) ^ m := by
       rw [two_mul]
-      conv_lhs => lhs; rw [← sum_range_reflect]
-      have H : (2 : ZMod q) * a + u = 0 := by
-        simpa only [q, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat] using ZMod.natCast_self q
+      conv_rhs => lhs; rw [← sum_range_reflect]
       rw [← sum_add_distrib]
-      apply sum_eq_zero
+      apply dvd_sum
       intro i hi
-      have hi' : i ≤ u := by simpa using mem_range.mp hi
-      rw [show (a : ZMod q) + ((u + 1 - 1 - i : ℕ) : ZMod q) = -(a + i : ZMod q) by
-        simp only [Nat.add_sub_cancel, Nat.cast_sub hi']; linear_combination H, om.neg_pow, neg_add_cancel]
-    rw [ZMod.natCast_eq_zero_iff, eq, ← pow_succ'] at h0
+      have := mem_range.mp hi
+      rw [show q = a + (u+1-1-i) + (a+i) by unfold q; omega]
+      exact om.nat_add_dvd_pow_add_pow _ _
+    rw [eq, ← pow_succ'] at h0
     have := (hq.coprime_two_right.pow_right _).eq_one_of_dvd h0
     unfold q at this; omega
   -- The full residue sum is a unit, so every unit has m-th power 1.
@@ -97,10 +94,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_348186.main := by
       simpa using (unit (ZMod.unitOfCoprime 2 cop)).symm)
     have lt := one_lt_pow₀ (by decide : 1 < (2 : ℕ)) hm.ne'
     have le := Nat.le_of_dvd (by omega) e.dvd'
-    have ht : m ≤ t := (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp (eq ▸
-      (Nat.pow_le_pow_left (by omega : 2 ≤ a + 1) m).trans
-        (single_le_sum (f := fun i => (a + i) ^ m) (fun _ _ => Nat.zero_le _) (mem_range.mpr (by omega : 1 < u + 1))))
-    have hd := dvd_trans (pow_dvd_pow 2 ht) (dvd_refl (2 ^ t))
+    have hd : 2^m ∣ 2^t := by
+      apply pow_dvd_pow
+      apply (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp
+      rw [← eq, sum_range_succ]
+      exact (Nat.pow_le_pow_left (by omega : 2 ≤ a+u) m).trans (Nat.le_add_left _ _)
     rw [← eq] at hd
     -- Delete or adjoin one even endpoint. The new block has length at most 2^m.
     obtain ⟨j, hj⟩ := ho
@@ -117,3 +115,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_348186.main := by
     have h0 : ((2 : ℕ) : ZMod (u + 1)) = 0 := by push_cast; linear_combination -h
     have := cop.symm.eq_one_of_dvd ((ZMod.natCast_eq_zero_iff _ _).mp h0)
     omega
+

@@ -1,94 +1,114 @@
 import OMAReductions.R_Arxiv_1601_03081_crystals_components_unique_R1_H2_R1_H2_R1_H2_R2_H2_R1_H2_R1
-import Mathlib
 
 -- Credit: @bigdegenenergy
+-- Credit: @damred
+-- Put s = k(X-Y)-1 and D = kp-A. The first equation forces s ≤ 6
+-- and X(ks-2D) = s(s-2). Except at s = 2 this bounds X by 24.
 
-private theorem base_gap {A k r t p q : ℤ}
-    (hA : 256 < A) (hk : 0 < k) (hp : 5 ≤ p) (ht : 2 ≤ t) (hkt : k ≤ t)
-    (hAp : A < k*p) (hclose : k*p ≤ A+3*k) (hr : 2*p=r+3)
-    (h₁ : A*(r+t)=k*p*(r+1)) (h₂ : A*r=k*q*(r+t+1)) :
-    False := by
-  have hgap : A*(t-1)=(k*p-A)*(r+1) := by linear_combination h₁
-  have hr0 : 0 ≤ r+1 := by omega
-  have hb := mul_le_mul_of_nonneg_right (show k*p-A ≤ 3*k by omega) hr0
-  have hthin : A*(t-1) ≤ 6*k*(p-1) := by nlinarith only [hgap,hb, congrArg (fun z : ℤ => 3*k*z) hr]
-  have h12 : 6*k*(p-1) ≤ 12*A := by
-    have hmul := mul_le_mul_of_nonneg_left (show p-1 ≤ 2*(p-3) by omega)
-      (show 0 ≤ 6*k by omega)
-    nlinarith only [hmul,hclose]
-  have ht13 : t ≤ 13 := by
-    by_contra! h
-    have hmul := mul_lt_mul_of_pos_left (show (12 : ℤ) < t-1 by omega)
-      (show 0 < A by omega)
-    nlinarith only [hthin,h12,hmul]
-  have ht7 : t ≤ 7 := by
-    by_contra! h
-    have hmul := mul_le_mul_of_nonneg_left (show (7 : ℤ) ≤ t-1 by omega)
-      (show 0 ≤ A by omega)
-    have h12k : 12*k < A := by omega
-    nlinarith only [hmul,h12k,hthin,hclose]
-  have hr71 : 71 ≤ r := by
-    have hkp := mul_le_mul_of_nonneg_right (show k ≤ 7 by omega) (show 0 ≤ p by omega)
+private theorem short_gap (s b c X : ℕ) (hs : 1 ≤ s) (h : s ≠ 2)
+    (he : b*X + 2*s = c*X + s*s) : X+2*s ≤ s*s ∨ X+s*s ≤ 2*s := by
+  rcases Nat.lt_trichotomy b c with hl | heq | hg
+  · have hm := Nat.mul_le_mul_right X (show b+1 ≤ c from hl)
+    rw [Nat.add_mul, Nat.one_mul] at hm
     omega
-  have hprod : q*(r+t)*(r+t+1)=p*r*(r+1) := by
-    have h : k*(q*(r+t)*(r+t+1)-p*r*(r+1))=0 := by
-      linear_combination r*h₁ - (r+t)*h₂
-    have := (mul_eq_zero.mp h).resolve_left hk.ne'
-    linarith only [this]
-  let P := (r+t)*(r+t+1)
-  let L := (3*t-5)*r+(2*t-3)*(t+1)
-  have hfrac : 2*(t-(p-q))*P=t*L := by
-    dsimp [P,L]
-    linear_combination 2*hprod - t*(2*r+t+1)*hr
-  have hP : 0 < P := mul_pos (by omega) (by omega)
-  have hL : 0 < L := add_pos_of_pos_of_nonneg (mul_pos (by omega) (by omega))
-    (mul_nonneg (by omega) (by omega))
-  have hTL : t*L < 2*P := by
-    have h₃ := mul_le_mul_of_nonneg_right (show 3*t-5 ≤ 16 by omega) (show 0 ≤ r by omega)
-    have h₄ : (2*t-3)*(t+1) ≤ 11*8 := mul_le_mul (by omega) (by omega) (by omega) (by omega)
-    have h₅ : t*L ≤ 7*(16*r+88) := mul_le_mul (by omega) (by dsimp [L]; omega) hL.le (by norm_num)
-    have h₆ : r*r ≤ P := mul_le_mul (by omega) (by omega) (by omega) (by omega)
-    have h₇ := mul_le_mul_of_nonneg_right hr71 (show 0 ≤ r by omega)
-    nlinarith only [h₅,h₆,h₇,hr71]
-  have hpos : 0 < t*L := mul_pos (by omega) hL
-  have hdiff : 0 < t-(p-q) := by
-    by_contra! h
-    have := mul_nonpos_of_nonpos_of_nonneg h hP.le
-    nlinarith only [this,hfrac,hpos]
-  have hmul := mul_le_mul_of_nonneg_right (show (1 : ℤ) ≤ t-(p-q) by omega) hP.le
-  nlinarith only [hmul,hfrac,hTL]
+  · subst b
+    have hh : s*s = 2*s := by omega
+    exact (h (Nat.eq_of_mul_eq_mul_right hs hh)).elim
+  · have hm := Nat.mul_le_mul_right X (show c+1 ≤ b from hg)
+    rw [Nat.add_mul, Nat.one_mul] at hm
+    omega
 
-private theorem base_nat {A k X Y p q : ℕ}
-    (hA : 256 < A) (hk : 0 < k) (hp : 5 ≤ p) (hY : Y < X)
-    (hgap : 2 ≤ k*(X-Y)) (hAp : A < k*p) (hclose : k*p ≤ A+3*k)
-    (hr : k*Y=2*p-3) (hAX : A*X=p*(k*Y+1)) (hAY : A*Y=q*(k*X+1)) : False := by
-  let r : ℤ := k*(Y : ℤ)
-  let t : ℤ := k*((X : ℤ)-Y)
-  have hkt : (k : ℤ) ≤ t := by
-    have h : (1 : ℤ) ≤ X-Y := by
-      have hh : (Y : ℤ) < X := by exact_mod_cast hY
-      omega
-    simpa only [one_mul,mul_one,t] using
-      (mul_le_mul_of_nonneg_left h (show (0 : ℤ) ≤ k by positivity))
-  have ht : (2 : ℤ) ≤ t := by
-    dsimp [t]
-    rw [← Nat.cast_sub hY.le]
-    exact_mod_cast hgap
-  have hr' : 2*(p : ℤ)=r+3 := by
-    have hh : 3 ≤ 2*p := by omega
-    have he : k*Y+3=2*p := by omega
-    dsimp [r]
-    exact_mod_cast he.symm
-  have hAX' : (A : ℤ)*X=p*((k : ℤ)*Y+1) := by exact_mod_cast hAX
-  have hAY' : (A : ℤ)*Y=q*((k : ℤ)*X+1) := by exact_mod_cast hAY
-  apply base_gap (A := (A : ℤ)) (k := (k : ℤ)) (p := (p : ℤ)) (q := (q : ℤ))
-    (by exact_mod_cast hA) (by exact_mod_cast hk) (by exact_mod_cast hp) ht hkt
-    (by exact_mod_cast hAp) (by exact_mod_cast hclose) hr'
-  · dsimp [r,t]
-    linear_combination (k : ℤ)*hAX'
-  · dsimp [r,t]
-    linear_combination (k : ℤ)*hAY'
-
+set_option maxHeartbeats 1000000 in
 theorem OMA.solution : OMA.R_Arxiv_1601_03081_crystals_components_unique_R1_H2_R1_H2_R1_H2_R2_H2_R1_H2_R1.H2 := by
-  intro A k X Y p q hA hk hp hY hgap hAp hclose hr hAX hAY
-  exact base_nat hA hk hp hY hgap hAp hclose hr hAX hAY
+  intro A k X Y p q hA hk hp hXY ht hkA hAk hY hAX hAY
+  let s := k*(X-Y)-1
+  let D := k*p-A
+  have hs : 1 ≤ s := by unfold s; omega
+  have he : s+1 = k*(X-Y) := by unfold s; omega
+  have hks : k ≤ s+1 := by
+    rw [he]
+    simpa only [Nat.mul_one] using Nat.mul_le_mul_left k (show 1 ≤ X-Y by omega)
+  have hd : D+A = k*p := by unfold D; omega
+  have hb : D ≤ 3*k := by omega
+  have hx : s+(k*Y+1) = k*X := by
+    rw [Nat.mul_sub] at he
+    omega
+  have hx' : k*X+2 = 2*p+s := by omega
+  have hD : D*X = p*s := by
+    have h : D*X + A*X = p*s + A*X := by
+      rw [← Nat.add_mul, hd, hAX, ← Nat.mul_add, hx, Nat.mul_assoc, Nat.mul_left_comm k p]
+    exact Nat.add_right_cancel h
+  have hAs : A*s+2*D = 2*D*p := by
+    have hh : (D+A)*s + 2*D = (2*p+s)*D := by
+      rw [hd, ← hx', Nat.add_mul, Nat.mul_assoc k X D, Nat.mul_comm X D, hD, Nat.mul_assoc]
+    rw [Nat.add_mul, Nat.add_mul, Nat.mul_comm D s, Nat.mul_right_comm 2 p D] at hh
+    omega
+  have hs6 : s ≤ 6 := by
+    have ht' := Nat.mul_le_mul_left 2 (Nat.mul_le_mul_right p hb)
+    rw [← Nat.mul_assoc, Nat.mul_assoc 3] at ht'
+    by_cases h : s ≤ 6
+    · exact h
+    · have hlow := Nat.mul_le_mul_right (s-6) (show 257 ≤ A by omega)
+      rw [Nat.mul_sub A s 6] at hlow
+      omega
+  have heq : k*s*X + 2*s = 2*D*X + s*s := by
+    rw [Nat.mul_right_comm k s X, ← Nat.add_mul, hx', Nat.add_mul,
+      Nat.mul_assoc 2 p s, ← hD, Nat.mul_assoc 2 D X]
+  by_cases h2 : s = 2
+  · have hx2 : k*X = 2*p := by omega
+    have hdk : D = k := by
+      apply Nat.eq_of_mul_eq_mul_right (show 0 < X by omega)
+      rw [hD, h2, Nat.mul_comm p 2, hx2]
+    have hsum : q*(2*p+1) + k*Y + 4*p = p*(2*p+1) := by
+      have hk' : A+k = k*p := by omega
+      rw [← hx2, ← hAY, ← Nat.add_mul, hk', Nat.mul_right_comm k p Y, ← Nat.add_mul]
+      rw [show k*Y+4 = k*X+1 by omega, Nat.mul_comm (k*X+1) p]
+    by_cases hq : q+3 ≤ p
+    · have hm := Nat.mul_le_mul_right (2*p+1) hq
+      rw [Nat.add_mul] at hm
+      omega
+    · have hm := Nat.mul_le_mul_right (2*p+1) (show p ≤ q+2 by omega)
+      rw [Nat.add_mul] at hm
+      omega
+  have hshort := short_gap s (k*s) (2*D) X hs h2 heq
+  have hX : X ≤ 24 := by
+    have hsq := Nat.mul_le_mul_left s hs6
+    omega
+  have hk5 : 5 ≤ k := by
+    apply Nat.le_of_not_gt
+    intro h
+    have h1 := Nat.mul_le_mul (show k ≤ 4 by omega) (show Y ≤ 23 by omega)
+    have h3 := Nat.mul_le_mul_right p (show k ≤ 4 by omega)
+    omega
+  have he1 : X-Y = 1 := by
+    by_cases h : X-Y = 1
+    · exact h
+    · have hm := Nat.mul_le_mul hk5 (show 2 ≤ X-Y by omega)
+      omega
+  rw [he1, Nat.mul_one] at he
+  have hX12 : 12 ≤ X := by
+    have h1 := Nat.mul_le_mul_right p (show k ≤ 7 by omega)
+    have h3 := Nat.mul_le_mul_right Y (show k ≤ 7 by omega)
+    omega
+  have h7 : k = 7 := by
+    have cases : k = 5 ∨ k = 6 ∨ k = 7 := by omega
+    rcases cases with h5 | h6 | h7
+    · rw [show s = 4 by omega] at hshort
+      omega
+    · rw [h6] at hY
+      omega
+    · exact h7
+  rw [h7, show s = 6 by omega] at heq
+  have hd' : 2*D ≤ 40 := by
+    by_cases hl : 42 ≤ 2*D
+    · have hm := Nat.mul_le_mul_right X hl
+      omega
+    · omega
+  have hm := Nat.mul_le_mul_right X hd'
+  have h12 : X = 12 := by omega
+  have h11 : Y = 11 := by omega
+  rw [h7, h11] at hY
+  have h40 : p = 40 := by omega
+  rw [h7, h11, h12, h40] at hAX
+  rw [h7, h11, h12] at hAY
+  omega

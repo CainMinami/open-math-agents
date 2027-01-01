@@ -23,7 +23,7 @@ private theorem cycle : tick (state 0) = oddState ∧
     simp only [tick, state, oddState, evenState, Bool.toNat, Bool.cond_eq_ite, decide_eq_true_eq]
     split_ifs <;> (first | apply true_eq_decide_iff.mpr | apply false_eq_decide_iff.mpr) <;> omega
 
-private theorem pattern (m : ℕ) :
+lemma pattern (m : ℕ) :
     state (2 * m + 1) = oddState ∧ state (2 * m + 2) = evenState := by
   have step {t : ℕ} {f : ℤ → ℤ → Bool} (h : state t = f) :
       state (t + 1) = tick f := congrArg tick h
@@ -33,12 +33,10 @@ private theorem pattern (m : ℕ) :
     have h := (step ih.2).trans cycle.2.2
     exact ⟨h, (step h).trans cycle.2.1⟩
 
-private theorem geom (n : ℕ) :
+lemma geom (n : ℕ) :
     (∑ j ∈ Finset.range n, 2 ^ (n - 1 - j)) + 1 = 2 ^ n := by
   rw [Finset.sum_range_reflect (fun j => 2 ^ j), Nat.geomSum_eq (by decide)]
-  simp only [Nat.reduceSub, Nat.div_one]
-  have := Nat.one_le_two_pow (n := n)
-  omega
+  simp [Nat.sub_add_cancel (Nat.one_le_two_pow (n := n))]
 
 private theorem even (n : ℕ) (h : n % 2 = 0) : 4 * (a n : ℤ) = 2 ^ (n + 3) - 4 := by
   rcases Nat.eq_zero_or_pos n with rfl | hn
@@ -47,10 +45,10 @@ private theorem even (n : ℕ) (h : n % 2 = 0) : 4 * (a n : ℤ) = 2 ^ (n + 3) -
   let n := 2 * m + 2
   have H : a n + 1 = 2 ^ (n + 1) := by
     simpa [n, a, (pattern m).2, evenState] using geom (n + 1)
-  have E : (a n : ℤ) + 1 = 2 ^ (n + 1) := by exact_mod_cast H
+  zify at H
   change 4 * (a n : ℤ) = 2 ^ (n + 1 + 2) - 4
   rw [pow_add]
-  linear_combination 4 * E
+  linear_combination 4 * H
 
 private theorem odd (n : ℕ) (h : n % 2 = 1) : 4 * (a n : ℤ) = 3 * 2 ^ (n + 1) - 4 := by
   obtain ⟨m, rfl⟩ : ∃ m, n = 2 * m + 1 := ⟨n / 2, by omega⟩
@@ -63,46 +61,35 @@ private theorem odd (n : ℕ) (h : n % 2 = 1) : 4 * (a n : ℤ) = 3 * 2 ^ (n + 1
     have := geom k
     simp [k, Nat.sub_sub, Nat.add_comm 1] at this
     omega
-  have E : (a (k + 1) : ℤ) + 1 = 3 * 2 ^ k := by exact_mod_cast H
+  zify at H
   change 4 * (a (k + 1) : ℤ) = 3 * 2 ^ (k + 2) - 4
   rw [pow_add]
-  linear_combination 4 * E
+  linear_combination 4 * H
 
 private theorem recurrence (n : ℕ) (hn : 2 < n) :
     (a n : ℤ) = a (n - 1) + 4 * a (n - 2) - 4 * a (n - 3) := by
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 3 := ⟨n - 3, by omega⟩
   change (a (k + 3) : ℤ) = a (k + 2) + 4 * a (k + 1) - 4 * a k
-  rcases Nat.mod_two_eq_zero_or_one k with h | h
-  · have h₀ := even k h
-    have h₁ := odd (k + 1) (by omega)
-    have h₂ := even (k + 2) (by omega)
-    have h₃ := odd (k + 3) (by omega)
-    simp only [pow_add] at *
-    linarith
-  · have h₀ := odd k h
-    have h₁ := even (k + 1) (by omega)
-    have h₂ := odd (k + 2) (by omega)
-    have h₃ := even (k + 3) (by omega)
-    simp only [pow_add] at *
-    linarith
+  have step (n : ℕ) : (a (n+2) : ℤ) = 4 * a n + 3 := by
+    rcases Nat.mod_two_eq_zero_or_one n with h | h
+    · have h₀ := even n h
+      have h₂ := even (n+2) (by omega)
+      simp only [pow_add] at *
+      linarith
+    · have h₀ := odd n h
+      have h₂ := odd (n+2) (by omega)
+      simp only [pow_add] at *
+      linarith
+  linarith [step k, step (k+1)]
 
 private theorem gf : mk (fun n => (a n : ℤ)) * ((1 - X) * (1 - 2 * X) * (1 + 2 * X)) =
     (1 + X + X ^ 2 : PowerSeries ℤ) := by
-  set A : PowerSeries ℤ := mk (fun n => (a n : ℤ)) with hA
-  have h4 : (C (4 : ℤ) : PowerSeries ℤ) = 4 := map_ofNat C 4
-  have hD : A * ((1 - X) * (1 - 2 * X) * (1 + 2 * X)) =
-      A - A * X ^ 1 - C 4 * (A * X ^ 2) + C 4 * (A * X ^ 3) := by rw [h4]; ring
-  have hN : (1 + X + X ^ 2 : PowerSeries ℤ) = 1 + X ^ 1 + X ^ 2 := by ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk, coeff_one,
-    coeff_X_pow]
-  rcases Nat.lt_or_ge n 3 with h | h
-  · interval_cases n <;> decide
-  · have r := recurrence n (by omega)
-    simp only [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega, if_true,
-      show n ≠ 0 by omega, show n ≠ 1 by omega, show n ≠ 2 by omega, if_false]
-    linear_combination r
+  ring_nf
+  ext (_|_|_|m) <;>
+    simp [-eq_intCast,← map_ofNat C,coeff_mul_X_pow',coeff_mul_C,coeff_X] <;> try decide
+  have h := recurrence (m+3) (by omega)
+  simp [Nat.add_assoc] at h ⊢
+  omega
 
 end OMA.S_oeis_a284354
 

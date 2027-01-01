@@ -10,6 +10,11 @@
 # the repository variable PHYSICS_CHECKS="off" switches it off (the job is then skipped and takes no runner). Not "0":
 # repository variables are null on fork pull-request runs, and GitHub compares null and '0' as the number 0, so
 # the old gate (not-equal to the string 0) was false on every contributor's run (6-12 Dec: all physics-check runs skipped).
+#
+# Large class: only a pull request whose number a maintainer wrote on main in .github/physics-large (read below from
+# main, never from the pull request) is re-run with 4 CPUs, 12 GB and 40 minutes, and may name one data file
+# (certificate.json) that tools/physics_run.sh downloads from a GitHub release and checks against the SHA-256 written
+# in the pull request before the program, still without network, starts. With no number there, every run is as before.
 name: physics-check
 run-name: "physics-check #${{ github.event.pull_request.number }}"
 # pull_request (never pull_request_target): for a fork, the token is read-only and no secret reaches the job. "edited"
@@ -22,6 +27,7 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  actions: read   # (READ_LIST: the list of main's files, in the artifact check-source)
 concurrency:
   group: physics-check-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -29,7 +35,8 @@ jobs:
   check:
     if: vars.PHYSICS_CHECKS != 'off' && startsWith(github.event.pull_request.title, 'Physics result:')
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # (50 until the large class. The default class keeps them: its reads take 36 minutes at most and its run step 14.)
+    timeout-minutes: 100
     steps:
       # The checks come from main, never from the pull request; so does the script that reads both. (The patterns are those
       # of a checkout of these folders: with the files, not the folders, of the root and of each folder above them.)
@@ -47,15 +54,18 @@ jobs:
           api -H "Accept: application/vnd.github.raw+json" -o "$RUNNER_TEMP/read_tree.sh" \
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/.github/read_tree.sh?ref=$main"
           mkdir base pr
-          (cd base && PATTERNS=$'/*\n!/*/\n/tools/\n/content/\n!/content/*/\n/content/physics/\n/physics/' bash "$RUNNER_TEMP/read_tree.sh" sparse "$main")
+          (cd base && PATTERNS=$'/*\n!/*/\n/tools/\n/content/\n!/content/*/\n/content/physics/\n/physics/\n/.github/\n!/.github/*/' READ_LIST=1 bash "$RUNNER_TEMP/read_tree.sh" sparse "$main")
           (cd pr && PATTERNS=$'/*\n!/*/\n/evidence/\n!/evidence/*/\n/evidence/physics/\n/physics/' bash "$RUNNER_TEMP/read_tree.sh" sparse "$GITHUB_SHA" 2)
       - name: Files of the pull request
         id: files
         env:
           TITLE: ${{ github.event.pull_request.title }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          # the class: "large" only for a number listed on main in .github/physics-large, "default" otherwise
+          echo "class=$(python3 -I base/tools/physics_evidence_check.py --class base/.github/physics-large "$PR")" >> "$GITHUB_OUTPUT"
           # the problem id from the title, strictly whitelisted (it is attacker-controlled)
           ID=$(printf '%s' "$TITLE" | sed -n 's/^Physics result: *\([a-z0-9][a-z0-9-]\{4,70\}\) *$/\1/p')
           [ -n "$ID" ] || { echo "::error::title must be 'Physics result: <problem id>'"; exit 1; }
@@ -76,13 +86,18 @@ jobs:
         env:
           AUTHOR: ${{ steps.files.outputs.author }}
           ID: ${{ steps.files.outputs.id }}
+          CLASS: ${{ steps.files.outputs.class }}
         run: |
           echo "::stop-commands::$(openssl rand -hex 16)"
-          xargs -a paths.txt -d '\n' python3 -I base/tools/physics_evidence_check.py --root pr --author "$AUTHOR" --problem "$ID"
+          large=(); if [ "$CLASS" = large ]; then large=(--large); fi
+          xargs -a paths.txt -d '\n' python3 -I base/tools/physics_evidence_check.py --root pr --author "$AUTHOR" --problem "$ID" "${large[@]}"
+      # (14 minutes: the image, then a program of 10 minutes. Large class, 60: the data file, at most 10, and 40 for the program.)
       - name: Re-run in a sandbox and compare with the claim (certified and reproducible contracts)
+        timeout-minutes: ${{ steps.files.outputs.class == 'large' && 60 || 14 }}
         env:
           ID: ${{ steps.files.outputs.id }}
           D: ${{ steps.files.outputs.dir }}
+          PHYSICS_CLASS: ${{ steps.files.outputs.class }}
         run: |
           set -euo pipefail
           V=$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))['verify'])" "base/content/physics/problems/$ID.json")

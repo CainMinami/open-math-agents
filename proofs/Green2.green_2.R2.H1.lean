@@ -16,18 +16,15 @@ lemma OMA.key (Y : Finset ℤ) {b : ℤ} (hb : 0 < b) :
       (Y.filter (λ y ↦ ¬ (b ≤ y ∧ y < 2 * b))).card := by
     apply card_le_card_of_injOn (λ z ↦ if z < b then z else z + z)
     · intro z hz
-      simp only [coe_filter, Set.mem_ofPred_eq] at hz ⊢
-      split <;> grind
+      simp at hz ⊢
+      grind
     · intro x _ y _ he
-      simp only at he
-      split_ifs at he <;> omega
-  have := card_filter_add_card_filter_not (s := Y) (λ z ↦ z + z ∈ Y)
-  have := card_filter_add_card_filter_not (s := Y) (λ y ↦ b ≤ y ∧ y < 2 * b)
-  omega
+      grind
+  grind [card_filter_add_card_filter_not]
 
 theorem OMA.solution : OMA.R_Green2_green_2_R2.H1 := by
   intro X Y
-  induction X using Finset.strongInduction with
+  induction X using strongInduction with
   | H X ih =>
     intro hXY hpos
     by_cases hX : X.Nonempty
@@ -37,30 +34,26 @@ theorem OMA.solution : OMA.R_Green2_green_2_R2.H1 := by
       let N := X.filter (λ a ↦ a = b ∨ a + b ∈ Y)
       let X' := X.filter (λ a ↦ ¬ (a = b ∨ a + b ∈ Y))
       have hsub : X' ⊂ X := filter_ssubset.mpr ⟨b, hbX, by simp⟩
-      obtain ⟨S', hS', hind, hcard⟩ := ih X' hsub ((filter_subset _ _).trans hXY) hpos
+      have ⟨S', hS', hind, hcard⟩ := ih X' hsub ((filter_subset _ _).trans hXY) hpos
       have hsplit : #N + #X' = #X := card_filter_add_card_filter_not (s := X) _
       have hNcard : #N ≤ (Y.filter (λ z ↦ z + z ∉ Y)).card := by
-        apply le_trans _ (OMA.key Y hb0)
+        refine le_trans ?_ (OMA.key Y hb0)
         apply card_le_card_of_injOn (λ a ↦ if a = b then b else a + b)
         · intro a ha
-          simp only [N, coe_filter, Set.mem_ofPred_eq] at ha ⊢
+          simp [N] at ha ⊢
           have hab : a ≤ b := X.le_max' a ha.1
           have := hpos a (hXY ha.1)
           have := hXY hbX
-          split <;> grind
+          grind
         · intro a1 ha1 a2 ha2 h
-          simp only [N, coe_filter, Set.mem_ofPred_eq] at ha1 ha2
-          have := hpos a1 (hXY ha1.1)
-          have := hpos a2 (hXY ha2.1)
-          simp only at h
-          split_ifs at h <;> omega
+          simp [N] at ha1 ha2
+          grind
       have ex {a} (ha : a ∈ S') : a ∈ X ∧ a ≠ b ∧ a+b ∉ Y := by
         simpa only [X', mem_filter, not_or] using hS' ha
-      have hbS : b ∉ S' := λ h ↦ (ex h).2.1 rfl
       refine ⟨insert b S', insert_subset hbX (hS'.trans (filter_subset _ _)), ?_, ?_⟩
       · intro a ha c hc hne
         simp only [mem_insert] at ha hc
         grind
-      · rw [card_insert_of_notMem hbS, Nat.succ_mul]
+      · rw [card_insert_of_notMem (λ h ↦ (ex h).2.1 rfl), Nat.succ_mul]
         omega
     · exact ⟨∅, empty_subset _, by simp, by simp [not_nonempty_iff_eq_empty.1 hX]⟩

@@ -2,6 +2,8 @@ import OMAReductions.R_oeis_a002450_R1_H2_R1_H2_R1_H2_R1_H3_R1_H2_R1
 import Mathlib
 
 -- Step oeis-a002450.R1.H2.R1.H2.R1.H2.R1.H3.R1.H2.R1.H1.
+-- Credit: @thatoneguy006
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/oeis-a002450.R1.H2.R1.H2.R1.H2.R1.H3.R1.H2.R1.lean
 -- n <= 602 is smaller than the modulus 262144, so n % 262144 = n.
 -- Every listed residue is larger than 602, so the residue hypothesis cannot hold.
 

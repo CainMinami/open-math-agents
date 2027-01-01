@@ -1,5 +1,8 @@
 import OMAStatements.S_mo_360429
 
+-- Source: https://mathoverflow.net/questions/360429
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/b29896391d78046159de074f5e844d0790a26131/proofs/mo-360429.lean
+
 namespace OMA.P_mo_360429
 
 open OMA.S_mo_360429 DirectSum TrivSqZeroExt
@@ -17,8 +20,8 @@ private lemma Ad_bot (d i : ℕ) (h0 : i ≠ 0) (hd : i ≠ d) : Ad d i = ⊥ :=
 
 private def dec (d : ℕ) : T d →+ ⨁ i, Ad d i :=
   AddMonoidHom.mk' (fun x =>
-      of (fun i => Ad d i) 0 ⟨inl x.fst, fun h => absurd rfl h, fun _ => rfl⟩ +
-      of (fun i => Ad d i) d ⟨inr x.snd, fun _ => rfl, fun h => absurd rfl h⟩) fun x y => by
+      of (fun i => Ad d i) 0 ⟨inl x.fst, by simp, fun _ => rfl⟩ +
+      of (fun i => Ad d i) d ⟨inr x.snd, fun _ => rfl, by simp⟩) fun x y => by
     rw [add_add_add_comm, ← map_add, ← map_add]
     congr 2
 
@@ -26,34 +29,15 @@ private instance (d : ℕ) : GradedAlgebra (Ad d) where
   __ := Decomposition.ofAddHom (Ad d) (dec d)
     (AddMonoidHom.ext fun x => by simp [dec, inl_fst_add_inr_snd_eq])
     (DirectSum.addHom_ext fun i z => DirectSum.ext fun k => Subtype.ext <| by
-      have h0 : (if 0 = k then z.1.fst else 0) = if i = k then z.1.fst else 0 := by
-        by_cases h : i = 0
-        · subst h
-          rfl
-        · simp [z.2.1 h]
-      have h1 : (if d = k then z.1.snd else 0) = if i = k then z.1.snd else 0 := by
-        by_cases h : i = d
-        · subst h
-          rfl
-        · simp [z.2.2 h]
+      -- Outside its support each component already vanishes.
+      obtain ⟨hf, hs⟩ := z.2
       simp [dec, coe_of_apply, apply_ite Subtype.val]
-      refine TrivSqZeroExt.ext ?_ ?_ <;> simp [apply_ite fst, apply_ite snd, h0, h1])
-  one_mem := ⟨fun h => absurd rfl h, fun _ => rfl⟩
+      refine TrivSqZeroExt.ext ?_ ?_ <;> simp [apply_ite fst, apply_ite snd] <;> grind)
+  one_mem := ⟨by simp, fun _ => rfl⟩
   mul_mem := by
-    intro i j a b ha hb
-    refine ⟨fun h => ?_, fun h => ?_⟩
-    · by_cases hi : i = 0
-      · simp [hb.1 (by omega)]
-      · simp [ha.1 hi]
-    · have h1 : a.fst • b.snd = 0 := by
-        by_cases hi : i = 0
-        · simp [hb.2 (by omega)]
-        · simp [ha.1 hi]
-      have h2 : b.fst • a.snd = 0 := by
-        by_cases hj : j = 0
-        · simp [ha.2 (by omega)]
-        · simp [hb.1 hj]
-      simp [h1, h2]
+    rintro i j a b ⟨ai, ad⟩ ⟨bj, bd⟩
+    constructor <;> intro h <;>
+      by_cases hi : i = 0 <;> by_cases hj : j = 0 <;> simp_all
 
 private lemma gen0 (d : ℕ) (x : Ad d 0) : x.1 = x.1.fst • (1 : T d) := by
   refine TrivSqZeroExt.ext (by simp) (funext fun j => ?_)
@@ -68,10 +52,10 @@ private lemma g_gen (d k : ℕ) (hk : k = 0 ∨ k = d) :
     exact ⟨SetLike.GradedOne.one_mem, fun x hx => ⟨x.fst, gen0 d ⟨x, hx⟩⟩⟩
   · obtain rfl := hk.resolve_left h
     rw [g, if_neg h]
-    refine ⟨⟨fun _ => rfl, fun h => absurd rfl h⟩, fun x hx => ?_⟩
-    have : Unique (Fin (min k 1)) := ⟨⟨⟨0, by omega⟩⟩, fun a => Fin.ext (by omega)⟩
-    exact ⟨x.snd default, TrivSqZeroExt.ext (by simp [hx.1 h]) (funext fun j => by
-      simp [Subsingleton.elim j default])⟩
+    refine ⟨⟨fun _ => rfl, by simp⟩, fun x hx => ?_⟩
+    let i : Fin (min k 1) := ⟨0, by omega⟩
+    exact ⟨x.snd i, TrivSqZeroExt.ext (by simp [hx.1 h]) (funext fun j => by
+      simp [show j = i by omega])⟩
 
 private lemma g_inj (d : ℕ) (a b : ℤ) (h : a • g d d = b • g d d) : a = b := by
   by_cases hd : d = 0
@@ -117,8 +101,7 @@ private def pda (d : ℕ) : IntPoincareDualityAlgebra d where
 
 private lemma top_equiv {M : Type} [AddCommGroup M] [Module.Finite ℤ M]
     (eEnd : ℤ ≃ₗ[ℤ] Module.End ℤ M) : Nonempty (M ≃ₗ[ℤ] ℤ) := by
-  have : Module.IsTorsionFree ℤ (Module.End ℤ M) :=
-    eEnd.symm.injective.moduleIsTorsionFree eEnd.symm (map_smul eEnd.symm)
+  have : Module.Free ℤ (Module.End ℤ M) := .of_equiv eEnd
   let N := Submodule.torsion ℤ M
   obtain ⟨s, hs⟩ := Module.projective_lifting_property N.mkQ LinearMap.id N.mkQ_surjective
   obtain ⟨n, hn, hn0⟩ := Submodule.annihilator_top_inter_nonZeroDivisors
@@ -139,15 +122,14 @@ end OMA.P_mo_360429
 theorem OMA.solution : type_of% @OMA.S_mo_360429.main :=
   ⟨fun d => ⟨OMA.P_mo_360429.pda d⟩, fun d P => by
     have (i : ℕ) : Module.Finite ℤ (P.A i) := Module.Finite.iff_fg.mpr (IsNoetherian.noetherian _)
-    have eZero : ℤ ≃ₗ[ℤ] P.A 0 := LinearEquiv.ofBijective
+    have eZero := LinearEquiv.ofBijective
       (LinearMap.toSpanSingleton ℤ (P.A 0) ⟨1, SetLike.GradedOne.one_mem⟩) P.connected
     obtain ⟨e⟩ := OMA.P_mo_360429.top_equiv
       (eZero.trans (LinearEquiv.ofBijective _ (P.duality 0 d.zero_le)))
     have htf (i : ℕ) : Module.IsTorsionFree ℤ (P.A i) := by
       by_cases hi : i ≤ d
-      · have : Module.IsTorsionFree ℤ (P.A d) := e.injective.moduleIsTorsionFree e (map_smul e)
-        let f := LinearEquiv.ofBijective _ (P.duality i hi)
-        exact f.injective.moduleIsTorsionFree f (map_smul f)
+      · have : Module.Free ℤ (P.A d) := .of_equiv e.symm
+        exact (P.duality i hi).1.moduleIsTorsionFree _ (map_smul _)
       · rw [P.top_deg i (by omega)]
         infer_instance
     have : Module.Free ℤ P.R := .of_equiv (DirectSum.decomposeLinearEquiv P.A).symm

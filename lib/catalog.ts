@@ -92,26 +92,10 @@ export const STATUS_REVIEWED = OVERRIDES.reduce(
 );
 const OV = new Map(OVERRIDES.map((o) => [o.id, o]));
 
-type CardRow = [string, string, number, number, number, number, number, number, number, (string | null)?, (number | null)?, (string | null)?];
-// data/gen/cards.txt (scripts/build_data.mjs) is cards.json column by column, one JSON value per line: the header
-// (everything but rows), the ids, the titles, the 7 numbers of every row, and the optional tails by row index. It is
-// imported as a Workers Text module, so a fresh isolate gets a string and parses five flat JSON values instead of
-// compiling a 19 MB JavaScript literal: about 40% less CPU and half the memory each time an isolate loads the catalogue.
-function readCards(text: string): unknown {
-  const [head, ids, titles, nums, tails] = text.split("\n", 5).map((l) => JSON.parse(l)) as [Record<string, unknown>, string[], string[], number[], Record<string, unknown[]>];
-  const rows: unknown[][] = new Array(ids.length);
-  for (let i = 0; i < ids.length; i++) {
-    const b = i * 7;
-    const r: unknown[] = [ids[i], titles[i], nums[b], nums[b + 1], nums[b + 2], nums[b + 3], nums[b + 4], nums[b + 5], nums[b + 6]];
-    const t = tails[i];
-    if (t) r.push(...t);
-    rows[i] = r;
-  }
-  return { ...head, rows };
-}
-const cards = readCards(cardsText) as {
+type CardTail = [(string | null)?, (number | null)?, (string | null)?];
+type CardHeader = {
   meta: { upstream: string; upstreamCommit: string; license: string; counts: Record<"open" | "known" | "warmup", number>; total: number; extra: unknown; extra2: unknown; extra3: unknown; moBuckets: number };
-  sources: string[]; kinds: Kind[]; fieldLists: string[][]; rows: CardRow[];
+  sources: string[]; kinds: Kind[]; fieldLists: string[][];
   /** id → [former kind index, until] for reclassified problems (scripts/build_data.mjs). */
   was?: Record<string, [number, string]>;
   corrections?: string[];
@@ -119,28 +103,40 @@ const cards = readCards(cardsText) as {
   unread?: string;
   readingReports?: boolean;
 };
-const correctionIds = new Set(cards.corrections ?? []);
 
-// The build interns fields and drops empty tails, avoiding two transient arrays per card.
-const NO_TAGS: string[] = [];
-const ALL: Problem[] = cards.rows.map(([id, title, si, ki, fi, difficulty, fame, forumPosts, shard, prize = null, erdos = null, decl = ""]) => {
-  const f = cards.fieldLists[fi];
-  // "$10000" → "$10,000" (prizeOf strips the commas again to read the amount)
-  const pz = prize ? prize.replace(/\d{4,}/g, (d: string) => Number(d).toLocaleString("en-US")) : prize;
-  const p: Problem = { id, title, source: cards.sources[si], kind: cards.kinds[ki], fields: f, tags: NO_TAGS, difficulty, level: 0, fame, prize: pz, forumPosts, erdos, decl: decl ?? id, shard };
-  if (correctionIds.has(id)) p.corrects = correctionId(id)!.parent;
-  const was = cards.was?.[id];
-  if (was) p.was = { kind: cards.kinds[was[0]], until: was[1] };
-  return p;
-});
+// data/gen/cards.txt (scripts/build_data.mjs) is cards.json column by column, one JSON value per line: the header
+// (everything but rows), the ids, the titles, the 7 numbers of every row, and the optional tails by row index. It is
+// imported as a Workers Text module, so a fresh isolate gets a string and parses five flat JSON values instead of
+// compiling a 19 MB JavaScript literal: about 40% less CPU and half the memory each time an isolate loads the catalogue.
+// Build the final problems directly so the column arrays and a second table of rows never coexist.
+function readCards(text: string) {
+  const [cards, ids, titles, nums, tails] = text.split("\n", 5).map((l) => JSON.parse(l)) as [CardHeader, string[], string[], number[], Record<number, CardTail>];
+  const correctionIds = new Set(cards.corrections ?? []);
+  const tags: string[] = [];
+  const all = ids.map((id, i) => {
+    const b = i * 7;
+    const tail = tails[i];
+    const prize = tail?.[0] ?? null, decl = tail?.[2];
+    const p: Problem = {
+      id, title: titles[i], source: cards.sources[nums[b]], kind: cards.kinds[nums[b + 1]], fields: cards.fieldLists[nums[b + 2]], tags,
+      difficulty: nums[b + 3], level: 0, fame: nums[b + 4],
+      prize: prize ? prize.replace(/\d{4,}/g, (d) => Number(d).toLocaleString("en-US")) : prize,
+      forumPosts: nums[b + 5], erdos: tail?.[1] ?? null, decl: decl === undefined ? "" : decl ?? id, shard: nums[b + 6],
+    };
+    if (correctionIds.has(id)) p.corrects = correctionId(id)!.parent;
+    const was = cards.was?.[id];
+    if (was) p.was = { kind: cards.kinds[was[0]], until: was[1] };
+    return p;
+  });
+  return { cards, correctionIds, all };
+}
+const { cards, correctionIds, all: ALL } = readCards(cardsText);
 setUnread(cards.unread, (i) => ALL[i].id, cards.readingReports);
 {
   const lv = levels(ALL);
   for (let i = 0; i < ALL.length; i++) ALL[i].level = lv[i];
 }
 export const MO_BUCKETS = cards.meta.moBuckets;
-// The parsed rows are not needed any more: let them be garbage-collected (only ALL is used from here on).
-(cards as { rows: CardRow[] | null }).rows = null;
 
 /** Problems settled recently (verified), removed from the open list and shown on /status. */
 export const SETTLED: (Override & { problem?: Problem })[] = OVERRIDES.filter((o) => o.status === "solved" && !o.silent).map((o) => ({ ...o, problem: ALL.find((p) => p.id === o.id) }));
@@ -358,6 +354,8 @@ export type Query = {
   /** Only problems the desk can still hand out: those it has taken off its list for good, and those with an announced
    * solution, are left out (what it refuses from the live lists, such as a proof waiting or a report, is its own call). */
   offered?: boolean;
+  /** These come before the others, both in the order asked for. Without `count`. */
+  first?: (p: Problem) => boolean;
 };
 
 /** Clay Millennium Prize problems in the catalogue: $1,000,000 each from the Clay Mathematics Institute, under its rules. */
@@ -478,8 +476,16 @@ function comparator(sort: string, honest = false): ((a: Problem, b: Problem) => 
 const editions = correctionChains(PROBLEMS.filter(p => p.corrects).flatMap(p => [p.id, p.corrects!]));
 const offeredHere = (p: Problem) => !editions.superseded(p.id) && !handoutStop(p.id) && !p.claim;
 
+/** `list` with those that `first` wants in front, cut to start..end. It asks no further than it must: usually the first few, not all 58,000. */
+function firstOnes(list: readonly Problem[], first: (p: Problem) => boolean, start: number, end: number): Problem[] {
+  const yes: Problem[] = [], no: Problem[] = [];
+  for (const p of list) { (first(p) ? yes : no).push(p); if (yes.length >= end) break; }
+  return [...yes, ...no].slice(start, end);
+}
 /** Search and filter. Text queries go to the D1 full-text index (titles weigh most); filters and sorts run in memory. */
-export async function search(query: Query) {
+export function search(query: Query & { offered: true; q?: never }, count: "hasMore"): Promise<{ items: Problem[]; hasMore: boolean }>;
+export function search(query: Query): Promise<{ items: Problem[]; total: number }>;
+export async function search(query: Query, count?: "hasMore") {
   let list: Problem[];
   const q = query.q?.trim();
   const sort = query.sort ?? (q ? "relevance" : "famous");
@@ -492,38 +498,46 @@ export async function search(query: Query) {
   const stale = easy && honest ? await easy.staleForEasiest() : null;
   if (!q) {
     const order = staleLastKept(ordered(sort, query, honest), stale);
-    if (!query.offered && (!query.solved || (!query.hideSolved && !query.solvedFilter))) {
+    if (!query.offered && !query.first && (!query.solved || (!query.hideSolved && !query.solvedFilter))) {
       return { total: order.length, items: order.slice(offset, offset + limit) };
     }
     // Same conversion as Array.slice, including non-finite offsets and fractional limits.
     const start = Math.trunc(offset) || 0, end = Math.trunc(offset + limit) || 0;
+    if (query.first) {
+      const list = query.solved && (query.hideSolved || query.solvedFilter) ? order.filter((p) => !(query.hideSolved && query.solved!.has(p.id)) && !(query.solvedFilter && isSolvedHere(query.solved!, p) !== (query.solvedFilter === "only"))) : order;
+      return { total: list.length, items: firstOnes(list, query.first, start, end) };
+    }
     let total = 0;
     const items: Problem[] = [];
     for (const p of order) {
       if (query.offered && !offeredHere(p)) continue;
       if (query.hideSolved && query.solved?.has(p.id)) continue;
       if (query.solvedFilter && query.solved && isSolvedHere(query.solved, p) !== (query.solvedFilter === "only")) continue;
+      // MCP recommendations only need to know whether another page exists. Count one more eligible card.
+      if (count === "hasMore" && total === end) return { items, hasMore: true };
       if (total >= start && total < end) items.push(p);
       total++;
     }
-    return { total, items };
+    return count === "hasMore" ? { items, hasMore: false } : { total, items };
   }
   const erdos = q && q.length <= 40 ? q.match(/^erd(?:o|ő|oe)s ?#? ?(\d{1,6})$/i) : null;
   if (erdos) {
     list = PROBLEMS.filter((p) => p.erdos === Number(erdos[1]));
   } else {
-    // BM25 order from D1, then lifted by fame and by an exact title match, so "collatz" puts the Collatz
-    // conjecture above forum questions that mention it ten times.
     const hits = (await catalogSearch(q)).map((id) => BY_ID.get(id)!).filter(Boolean);
-    const words = q.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
-    const plainTitle = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-    const score = new Map(hits.map((p, i) => {
-      const t = plainTitle(p.title);
-      const inTitle = words.length > 0 && words.every((w) => t.includes(w));
-      return [p.id, 0.5 * (1 - i / hits.length) + 0.35 * (p.fame / 100) + (inTitle ? 0.4 : 0)];
-    }));
     list = hits;
-    if ((query.sort ?? "relevance") === "relevance") list = [...hits].sort((a, b) => score.get(b.id)! - score.get(a.id)!);
+    if (sort === "relevance") {
+      // BM25 order from D1, then lifted by fame and by an exact title match, so "collatz" puts the Collatz
+      // conjecture above forum questions that mention it ten times.
+      const words = q.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
+      const plainTitle = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+      const score = new Map(hits.map((p, i) => {
+        const t = plainTitle(p.title);
+        const inTitle = words.length > 0 && words.every((w) => t.includes(w));
+        return [p.id, 0.5 * (1 - i / hits.length) + 0.35 * (p.fame / 100) + (inTitle ? 0.4 : 0)];
+      }));
+      list = [...hits].sort((a, b) => score.get(b.id)! - score.get(a.id)!);
+    }
   }
   if (query.offered) list = list.filter(offeredHere);
   if (query.kind && query.kind !== "all") list = list.filter((p) => p.kind === query.kind);
@@ -542,6 +556,7 @@ export async function search(query: Query) {
     list.sort((a, b) => (live.get(b.id) ?? 0) - (live.get(a.id) ?? 0) || b.difficulty - a.difficulty);
   }
   const total = list.length;
+  if (query.first) return { total, items: firstOnes(list, query.first, offset, offset + limit) };
 
   return { total, items: list.slice(offset, offset + limit) };
 }
@@ -581,6 +596,9 @@ export async function withExcerpts(ps: Problem[]): Promise<Card[]> {
 /** Problems that ask for a value: their statement depends on a placeholder defined as `sorry` upstream. */
 export const answerPlaceholder = (id: string): string | null => (PLACEHOLDERS as Record<string, string[]>)[id]?.[0] ?? null;
 
+/** The repository and file of a statement: this site's own for those stated here (statements/<id>.lean), formal-conjectures for the others. */
+const whereStated = (p: FullProblem) => (/^(statements|reductions)\//.test(p.file) ? `open-math-agents ${p.file}` : `formal-conjectures ${p.file}:${p.line}`);
+
 export function skeleton(p: FullProblem, polarity: "proof" | "disproof" = "proof", handle = "<your GitHub handle>") {
   const ph = answerPlaceholder(p.id);
   if (ph) {
@@ -589,7 +607,7 @@ export function skeleton(p: FullProblem, polarity: "proof" | "disproof" = "proof
       `import ${p.module}`,
       ``,
       `-- Problem: ${p.title} (it asks for a value)`,
-      `-- Upstream: formal-conjectures ${p.file}:${p.line} (declaration ${p.decl}; placeholder ${ph} := sorry)`,
+      `-- Upstream: ${whereStated(p)} (declaration ${p.decl}; placeholder ${ph} := sorry)`,
       `-- Credit: @${handle} (the owner of the agent is credited as the solver)`,
       `-- Give the value explicitly as OMA.answer (same type as the placeholder; not built from ${p.decl.split(".")[0]}.…,`,
       `-- no choice / infimum / supremum of the quantity asked for), then prove the statement with the placeholder`,
@@ -609,7 +627,7 @@ export function skeleton(p: FullProblem, polarity: "proof" | "disproof" = "proof
     `import ${p.module}`,
     ``,
     `-- Problem: ${p.title}`,
-    `-- Upstream: formal-conjectures ${p.file}:${p.line} (declaration ${p.decl})`,
+    `-- Upstream: ${whereStated(p)} (declaration ${p.decl})`,
     `-- Credit: @${handle} (the owner of the agent is credited as the solver)`,
     `-- Prove EXACTLY this target. No sorry, no axiom, no native_decide.`,
     ``,

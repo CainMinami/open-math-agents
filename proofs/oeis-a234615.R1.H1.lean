@@ -28,7 +28,7 @@ def c : ℕ → ℕ → ℕ
   | m + 1, n => c m n + if m + 1 ≤ n then c m (n - (m + 1)) else 0
 
 lemma card_subsets (m : ℕ) : ∀ n : ℕ,
-    ((Icc 1 m).powerset.filter (fun s => ∑ x ∈ s, x = n)).card = c m n := by
+    ((Icc 1 m).powerset.filter (λ s ↦ ∑ x ∈ s, x = n)).card = c m n := by
   induction m with
   | zero =>
     intro n
@@ -38,75 +38,51 @@ lemma card_subsets (m : ℕ) : ∀ n : ℕ,
     intro n
     have hI : Icc 1 (m + 1) = insert (m + 1) (Icc 1 m) := by
       ext x
-      simp only [mem_Icc, mem_insert]
-      omega
+      simp; omega
     have hnot : m + 1 ∉ Icc 1 m := by simp
-    have hdisj : Disjoint ((Icc 1 m).powerset.filter (fun s => ∑ x ∈ s, x = n))
-        (((Icc 1 m).powerset.image (insert (m + 1))).filter
-          (fun s => ∑ x ∈ s, x = n)) := by
-      rw [disjoint_left]
-      intro s hs hs2
-      simp only [mem_filter, mem_powerset, mem_image] at hs hs2
-      obtain ⟨⟨t, ht, rfl⟩, _⟩ := hs2
+    rw [hI, powerset_insert, filter_union, card_union_of_disjoint]
+    · rw [ih n, filter_image, card_image_of_injOn]
+      · show c m n + _ = c m n + _
+        congr 1
+        split_ifs with h
+        · rw [← ih (n - (m + 1))]
+          congr 1
+          apply filter_congr
+          intro s hs
+          rw [sum_insert (notMem_of_mem_powerset_of_notMem hs hnot)]
+          omega
+        · rw [card_eq_zero, filter_eq_empty_iff]
+          intro s hs
+          rw [sum_insert (notMem_of_mem_powerset_of_notMem hs hnot)]
+          omega
+      · intro s hs t ht
+        rw [mem_coe, mem_filter, mem_powerset] at hs ht
+        exact insert_erase_invOn.2.injOn (notMem_mono hs.1 hnot) (notMem_mono ht.1 hnot)
+    · rw [disjoint_left]
+      intro s hs ht
+      simp only [mem_filter, mem_powerset, mem_image] at hs ht
+      obtain ⟨⟨t, _, rfl⟩, _⟩ := ht
       exact hnot (hs.1 (mem_insert_self _ _))
-    have hinj : Set.InjOn (insert (m + 1) : Finset ℕ → Finset ℕ)
-        ((Icc 1 m).powerset.filter
-          (fun a => ∑ x ∈ insert (m + 1) a, x = n) : Finset (Finset ℕ)) := by
-      intro s hs t ht hst
-      rw [mem_coe, mem_filter, mem_powerset] at hs ht
-      have hs' : m + 1 ∉ s := fun h => hnot (hs.1 h)
-      have ht' : m + 1 ∉ t := fun h => hnot (ht.1 h)
-      calc s = (insert (m + 1) s).erase (m + 1) := (erase_insert hs').symm
-        _ = (insert (m + 1) t).erase (m + 1) := by rw [hst]
-        _ = t := erase_insert ht'
-    rw [hI, powerset_insert, filter_union, card_union_of_disjoint hdisj, ih n,
-      filter_image]
-    rw [card_image_of_injOn hinj]
-    show c m n + _ = c m n + _
-    congr 1
-    split_ifs with h
-    · rw [← ih (n - (m + 1))]
-      congr 1
-      ext s
-      simp only [mem_filter, mem_powerset]
-      constructor
-      · rintro ⟨hs, hsum⟩
-        refine ⟨hs, ?_⟩
-        rw [sum_insert (fun hmem => hnot (hs hmem))] at hsum
-        omega
-      · rintro ⟨hs, hsum⟩
-        refine ⟨hs, ?_⟩
-        rw [sum_insert (fun hmem => hnot (hs hmem))]
-        omega
-    · rw [card_eq_zero, filter_eq_empty_iff]
-      intro s hs
-      rw [mem_powerset] at hs
-      rw [sum_insert (fun hmem => hnot (hs hmem))]
-      omega
 
 lemma card_distincts (n : ℕ) :
     (Nat.Partition.distincts n).card =
-      ((Icc 1 n).powerset.filter (fun s => ∑ x ∈ s, x = n)).card := by
-  refine card_bij (fun p _ => p.parts.toFinset) ?_ ?_ ?_
+      ((Icc 1 n).powerset.filter (λ s ↦ ∑ x ∈ s, x = n)).card := by
+  have h (p : Nat.Partition n) (hp : p ∈ Nat.Partition.distincts n) : p.parts.toFinset.val = p.parts := by
+    simp [Nat.Partition.distincts] at hp
+    exact Multiset.dedup_eq_self.mpr hp
+  refine card_bij (λ p _ ↦ p.parts.toFinset) ?_ ?_ ?_
   · intro p hp
-    simp only [Nat.Partition.distincts, mem_filter, mem_univ, true_and] at hp
     rw [mem_filter, mem_powerset]
     constructor
     · intro x hx
       rw [Multiset.mem_toFinset] at hx
       rw [mem_Icc]
       exact ⟨p.parts_pos hx, Nat.Partition.le_of_mem_parts hx⟩
-    · have hval : (p.parts.toFinset).val = p.parts := by
-        rw [Multiset.toFinset_val]
-        exact Multiset.dedup_eq_self.mpr hp
-      rw [sum_eq_multiset_sum, hval, Multiset.map_id']
+    · rw [sum_eq_multiset_sum,h p hp,Multiset.map_id']
       exact p.parts_sum
-  · intro p hp p' hp' h
-    simp only [Nat.Partition.distincts, mem_filter, mem_univ, true_and] at hp hp'
+  · intro p hp q hq e
     apply Nat.Partition.ext
-    have h2 := congrArg val h
-    rwa [Multiset.toFinset_val, Multiset.toFinset_val, Multiset.dedup_eq_self.mpr hp,
-      Multiset.dedup_eq_self.mpr hp'] at h2
+    simpa only [h p hp,h q hq] using congrArg val e
   · intro s hs
     rw [mem_filter, mem_powerset] at hs
     refine ⟨⟨s.val, ?_, ?_⟩, ?_, ?_⟩
@@ -117,13 +93,11 @@ lemma card_distincts (n : ℕ) :
     · simp
 
 lemma q_eq (n : ℕ) : OMA.S_oeis_a234615.q n = c n n := by
-  unfold OMA.S_oeis_a234615.q
-  rw [card_distincts, card_subsets]
+  rw [OMA.S_oeis_a234615.q,card_distincts, card_subsets]
 
 end A234615H1
 
 theorem OMA.solution : OMA.R_oeis_a234615_R1.H1 := by
   intro p hp
   rw [A234615H1.q_eq]
-  simp only [Finset.mem_insert, Finset.mem_singleton] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+  fin_cases hp <;> decide +kernel

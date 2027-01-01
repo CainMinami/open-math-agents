@@ -296,52 +296,21 @@ theorem poly (n : ℕ) : (a n : ℚ) = (n : ℚ) ^ 5 + (n : ℚ) ^ 4 - 2 * (n : 
   push_cast
   ring
 
-/-- The values a(0..T), from the explicit sum. -/
-theorem small : a 0 = 0 ∧ a 1 = 0 ∧ a 2 = 30 ∧ a 3 = 264 ∧ a 4 = 1140 ∧ a 5 = 3480 ∧ a 6 = 8610 ∧ a 7 = 18480 ∧ a 8 = 35784 ∧ a 9 = 64080 ∧ a 10 = 107910 ∧ a 11 = 172920 ∧ a 12 = 265980 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (rw [a_expand]; decide +kernel)
-
-/-- Barker's recurrence, for n > 6. -/
-theorem recurrence (n : ℕ) (hn : 6 < n) : (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
-  obtain ⟨p, rfl⟩ : ∃ p, n = 6 + p := ⟨n - 6, by omega⟩
-  rw [show 6 + p - 1 = 5 + p by omega, show 6 + p - 2 = 4 + p by omega, show 6 + p - 3 = 3 + p by omega, show 6 + p - 4 = 2 + p by omega, show 6 + p - 5 = 1 + p by omega, show 6 + p - 6 = 0 + p by omega]
-  have hq : (a (6 + p) : ℚ) = 6 * (a (5 + p) : ℚ) - 15 * (a (4 + p) : ℚ) + 20 * (a (3 + p) : ℚ) - 15 * (a (2 + p) : ℚ) + 6 * (a (1 + p) : ℚ) - (a (0 + p) : ℚ) := by
-    rw [poly (6 + p), poly (5 + p), poly (4 + p), poly (3 + p), poly (2 + p), poly (1 + p), poly (0 + p)]
-    push_cast
-    ring
-  exact_mod_cast hq
-
-open PowerSeries in
-/-- Barker's g.f., with a(0) = 0. -/
-theorem gf : mk (fun n => (a n : ℤ)) * (1 - X) ^ 6 = 6 * X ^ 2 * (5 + 14 * X + X ^ 2) := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-  set A : PowerSeries ℤ := mk (fun n => (a n : ℤ)) with hA
-  have hD : A * (1 - X) ^ 6 = A - C 6 * (A * X ^ 1) + C 15 * (A * X ^ 2) - C 20 * (A * X ^ 3) + C 15 * (A * X ^ 4) - C 6 * (A * X ^ 5) + A * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  have hN : (6 * X ^ 2 * (5 + 14 * X + X ^ 2) : PowerSeries ℤ) =
-      C 30 * X ^ 2 + C 84 * X ^ 3 + C 6 * X ^ 4 := by
-    simp only [map_ofNat]; ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, map_neg, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk, coeff_X_pow]
-  rcases Nat.lt_or_ge n 13 with h | h
-  · interval_cases n <;>
-      simp only [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, coeff_C, pow_zero, Nat.zero_le, Nat.sub_zero, Nat.sub_self, if_true, if_false] <;> norm_num
-  · have hq := recurrence n (by omega)
-    simp only [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega, show 4 ≤ n by omega, show 5 ≤ n by omega, show 6 ≤ n by omega, show n ≠ 2 by omega, show n - 2 ≠ 0 by omega, show n ≠ 3 by omega, show n - 3 ≠ 0 by omega, show n ≠ 4 by omega, show n - 4 ≠ 0 by omega, coeff_C, if_true, if_false, ite_self]
-    linear_combination hq
-
-/-- Controls: the entry's terms a(1..12). -/
-theorem controls : a 1 = 0 ∧ a 2 = 30 ∧ a 3 = 264 ∧ a 4 = 1140 ∧ a 5 = 3480 ∧ a 6 = 8610 ∧ a 7 = 18480 ∧ a 8 = 35784 ∧ a 9 = 64080 ∧ a 10 = 107910 ∧ a 11 = 172920 ∧ a 12 = 265980 := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-  exact ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩
-
-/-- The problem as the site states it. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => (a n : ℤ)) * (1 - PowerSeries.X) ^ 6 = 6 * PowerSeries.X ^ 2 * (5 + 14 * PowerSeries.X + PowerSeries.X ^ 2) ∧
-    (∀ n : ℕ, 6 < n → (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6)) :=
-  ⟨gf, recurrence⟩
-
 end OMA.S_oeis_a214944
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a214944.main :=
-  OMA.S_oeis_a214944.conjecture
+open PowerSeries OMA.S_oeis_a214944 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a214944.main := by
+  have recn (n : ℕ) (hn : 6 < n) : (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
+    qify
+    simp (disch := omega) only [poly, Nat.cast_sub,Nat.cast_ofNat]
+    ring
+  refine ⟨?_, recn⟩
+  ring_nf
+  ext n
+  simp only [map_add,map_sub,← map_ofNat C,coeff_mul_C,coeff_mul_X_pow',coeff_X_pow,coeff_mk]
+  rcases Nat.lt_or_ge n 7 with h|h
+  · interval_cases n <;> norm_num <;> qify <;> norm_num [poly]
+  · obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' h
+    simp (disch := omega) only [coeff_succ_mul_X,coeff_mk,if_neg,if_pos]
+    rw [← show m+7-1=m+6 by rfl]
+    linear_combination recn (m+7) (by omega)

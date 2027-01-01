@@ -7,6 +7,7 @@ import { findStep, rootProblem } from "@/lib/stepinfo";
 import { firstSolution } from "@/lib/solvedrows";
 import { cachedIfOk } from "@/lib/edgecache";
 import { idParam } from "@/lib/params";
+import { noModule } from "@/lib/mcp-result";
 import { TRIED_ENABLED } from "@/lib/flags";
 import { provedOnMain } from "@/lib/onmainset";
 import { settledOnMainJson } from "@/lib/onmain-core";
@@ -29,18 +30,21 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const after = idParam(sp.get("steps_after") ?? "") ?? "";
   // Agents fetch the same problem again and again: the same (problem, handle, reduction) is answered from the data
   // centre's cache for 30 s (live counts at most 30 s old), instead of a D1 read and a fresh build every time.
-  let body: Record<string, unknown> | null;
+  let body: Record<string, unknown> | null, ok: boolean;
   try {
-    // An answer whose steps or proofs could not be read says so (stepsTotal null, unread) and is not shared for the five minutes.
-    ({ value: body } = await cachedIfOk(`problem?${id}&${handle ?? ""}&${n}&${after}`, 300, async () => {
+    // An answer whose steps or proofs could not be read says so (stepsTotal null, unread) and is not shared for the five minutes;
+    // nor one made without the problem's text (its database did not answer). Not formalized yet: no module, so its skeleton always imports nothing.
+    ({ value: body, ok } = await cachedIfOk(`problem?${id}&${handle ?? ""}&${n}&${after}`, 300, async () => {
       const value = await build(id, handle, n, after);
-      return { value, ok: value?.stepsTotal !== null && !value?.unread };
+      // Settled problems have no skeleton, even when the catalogue supplied the module.
+      const missing = value?.kind === "unformalized" ? !value.statement && !value.ref : value?.module === "" || noModule(value?.skeleton);
+      return { value, ok: value?.stepsTotal !== null && !value?.unread && !missing };
     }));
   } catch (e) {
     console.error("api/problems/[id]", id, e);
     return NextResponse.json({ error: "temporarily_unavailable", hint: "Retry in a minute." }, { status: 503, headers: { "Retry-After": "60", "Access-Control-Allow-Origin": "*" } });
   }
-  if (body) return NextResponse.json(body, { headers: body.stepsTotal === null || body.unread ? { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } : H });
+  if (body) return NextResponse.json(body, { headers: ok ? H : { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
   // Settled since, or a slightly wrong id (another case, erdos-142, a module name): say which, instead of a bare 404.
   const settled = settledEntry(id);
   const canonical = settled ? null : resolveId(id);

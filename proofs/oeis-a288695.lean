@@ -100,8 +100,7 @@ lemma step_flat (s : List ℕ) (hs : Valid s) : step (flat s) = flat (tau s) := 
 lemma tauIter_append (n : ℕ) (u v : List ℕ) : tau^[n] (u ++ v) = tau^[n] u ++ tau^[n] v := by
   induction n generalizing u v with
   | zero => rfl
-  | succ n ih => rw [Function.iterate_succ_apply, Function.iterate_succ_apply,
-      Function.iterate_succ_apply, tau_append, ih]
+  | succ n ih => simp only [Function.iterate_succ_apply, tau_append, ih]
 
 lemma tauIter_valid (n : ℕ) (s : List ℕ) (hs : Valid s) : Valid (tau^[n] s) := by
   cases n with
@@ -144,10 +143,7 @@ lemma tauIter_ne_nil (n : ℕ) (s : List ℕ) (hs : s ≠ []) : tau^[n] s ≠ []
     rw [Function.iterate_succ_apply]
     exact ih _ (tau_ne_nil s hs)
 
-lemma tauIter_nil (n : ℕ) : tau^[n] [] = [] := by
-  induction n with
-  | zero => rfl
-  | succ n ih => rw [Function.iterate_succ_apply]; exact ih
+lemma tauIter_nil (n : ℕ) : tau^[n] [] = [] := Function.iterate_fixed rfl n
 
 /-! ### The fixed point -/
 
@@ -377,40 +373,21 @@ lemma gp_growth : ∀ j, ∀ x, x ≤ 3 →
   induction j with
   | zero =>
     intro x hx
-    have h := gp_base x hx
-    simp only [Function.iterate_zero, id, pow_zero, mul_one, zero_add, pow_one,
-      Function.iterate_one, tau_single]
-    exact h
+    simpa [tau_single] using gp_base x hx
   | succ j ih =>
     intro x hx
-    refine ⟨(ih x hx).2, ?_⟩
-    have hv : Valid (tau^[j] [x]) := tauIter_valid j _ (by intro y hy; simp at hy; omega)
-    have e : tau^[j + 1 + 1] [x] = tau (tau (tau^[j] [x])) := by
-      rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
-    have e1 : tau^[j + 1] [x] = tau (tau^[j] [x]) := Function.iterate_succ_apply' _ _ _
-    rw [e, gp_rec _ hv, ← e1]
     obtain ⟨h0, h1⟩ := ih x hx
-    have hp : 0 ≤ (1.1 : ℝ) ^ j := by positivity
-    have hA : (lam - 1) * |gp (tau^[j + 1] [x])| ≤ (lam - 1) * (1.15 * 1.1 ^ (j + 1)) :=
-      mul_le_mul_of_nonneg_left h1 (by linarith)
-    have hB : (lam ^ 2 - lam) * |gp (tau^[j] [x])| ≤ (lam ^ 2 - lam) * (1.15 * 1.1 ^ j) :=
-      mul_le_mul_of_nonneg_left h0 (by linarith)
-    have hB' : (lam ^ 2 - lam) * (1.15 * 1.1 ^ j) ≤ 0.6825 * (1.15 * 1.1 ^ j) :=
-      mul_le_mul_of_nonneg_right hq2 (by positivity)
-    have e1' : (1.1 : ℝ) ^ (j + 1) = 1.1 ^ j * 1.1 := pow_succ _ _
-    have e2' : (1.1 : ℝ) ^ (j + 1 + 1) = 1.1 ^ j * 1.1 * 1.1 := by rw [pow_succ, pow_succ]
-    have hC : (lam - 1) * (1.15 * 1.1 ^ (j + 1)) ≤ 0.4656 * (1.15 * 1.1 ^ (j + 1)) :=
-      mul_le_mul_of_nonneg_right (by linarith) (by positivity)
-    calc |(1 - lam) * gp (tau^[j + 1] [x]) - (lam ^ 2 - lam) * gp (tau^[j] [x])|
-        ≤ |(1 - lam) * gp (tau^[j + 1] [x])| + |(lam ^ 2 - lam) * gp (tau^[j] [x])| := by
-          have h := abs_add_le ((1 - lam) * gp (tau^[j + 1] [x]))
-            (-((lam ^ 2 - lam) * gp (tau^[j] [x])))
-          rwa [← sub_eq_add_neg, abs_neg] at h
-      _ = (lam - 1) * |gp (tau^[j + 1] [x])| + (lam ^ 2 - lam) * |gp (tau^[j] [x])| := by
-          rw [abs_mul, abs_mul, abs_of_neg (by linarith : 1 - lam < 0), neg_sub,
-            abs_of_nonneg (by linarith : (0 : ℝ) ≤ lam ^ 2 - lam)]
-      _ ≤ 1.15 * 1.1 ^ (j + 1 + 1) := by
-          linarith [hA, hB, hB', hC, e1', e2', hp]
+    refine ⟨h1, ?_⟩
+    have hv : Valid (tau^[j] [x]) := tauIter_valid j _ (by intro y hy; simp at hy; omega)
+    rw [Function.iterate_succ_apply', Function.iterate_succ_apply', gp_rec _ hv,
+      ← Function.iterate_succ_apply' tau j [x]]
+    apply (abs_sub _ _).trans
+    have ha := mul_le_mul (show lam - 1 ≤ 0.4656 by linarith) h1 (abs_nonneg _) (by norm_num)
+    rw [abs_mul, abs_mul, abs_of_neg (by linarith : 1 - lam < 0), neg_sub,
+      abs_of_nonneg (by linarith : (0 : ℝ) ≤ lam ^ 2 - lam)]
+    refine (add_le_add ha (mul_le_mul hq2 h0 (abs_nonneg _) (by norm_num))).trans ?_
+    simp only [pow_succ]
+    linarith only [show 0 ≤ (1.1 : ℝ) ^ j by positivity]
 
 lemma g_growth (j x : ℕ) (hx : x ≤ 3) : |g (tau^[j] [x])| ≤ 2.23 * 1.1 ^ j := by
   obtain ⟨hc1, hc2⟩ := cc_bounds
@@ -829,24 +806,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a288695.main := by
   obtain ⟨hZ, hO⟩ := a_spec n hn
   have hle : n ≤ a n := by have := O_add_Z (a n); omega
   have hsq := D_sq (a n) (le_trans hnLarge hle)
-  have hb := hbound n hn
-  have ha3 : (a n : ℝ) ≤ 3 * n := by
-    have h1 : (a n : ℝ) / n < 2.9314 := by linarith [hb.1]
-    rw [div_lt_iff₀ hnpos] at h1
-    linarith
-  have hdev := a_dev n hn
-  rw [Real.norm_eq_abs]
+  have ha : (a n : ℝ) ≤ 3 * n := (div_le_iff₀ hnpos).mp (by linarith [(hbound n hn).1])
+  have := hsq.trans (mul_le_mul_of_nonneg_left ha (by norm_num))
+  rw [Real.norm_eq_abs, abs_sub_comm, show m0 - (a n : ℝ) / n = (m0 * n - a n) / n by field_simp, a_dev n hn]
   apply Real.abs_le_sqrt
-  have e : (a n : ℝ) / n - m0 = -(D (a n) / cc) / n := by
-    rw [← hdev]
-    field_simp
-    ring
-  have key : ((a n : ℝ) / n - m0) ^ 2 = D (a n) ^ 2 / (cc ^ 2 * n ^ 2) := by
-    rw [e]
-    field_simp
-  rw [key, div_le_div_iff₀ (by positivity) hnpos]
-  have hD3 := hsq.trans (mul_le_mul_of_nonneg_left ha3 (by norm_num))
-  have e2 : 100000 * 3 / cc ^ 2 * (cc ^ 2 * (n : ℝ) ^ 2) = 100000 * 3 * n ^ 2 := by
-    field_simp
-  rw [e2]
-  nlinarith [hD3, hnpos]
+  field_simp
+  nlinarith
