@@ -288,11 +288,11 @@ test("no copy of the board at all (never made, or run out): the home page, /cont
   const start = ledgerReads, db = await load("lib/db.ts"), [read, board, day] = await Promise.all([db.getLeaderboardKeptRead(), db.getLeaderboardKept(), db.getWindowBoard(1440)]);
   await settle();
   assert.deepEqual([read, board, day, ledgerReads], [{ value: [], ok: false }, [], [], start]);
-  // the copies run out six hours after the last renewal that reached them: the same then
+  // the copies run out 30 days after the last run that made them: the same then
   await minute();
   const made = await load("lib/db.ts");
   assert.ok((await made.getLeaderboardKeptRead()).ok && (await made.getLeaderboardKept()).length > 1);
-  now += 7 * HOUR;
+  now += 31 * 24 * HOUR;
   colo = new Map();
   const late = await load("lib/db.ts"), before = ledgerReads;
   assert.deepEqual([await late.getLeaderboardKeptRead(), await late.getWindowBoard(60), ledgerReads], [{ value: [], ok: false }, [], before]);
