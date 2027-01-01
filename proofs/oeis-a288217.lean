@@ -308,22 +308,16 @@ lemma g_one (x : ℕ) (hx : x ≤ 4) : |g (tau [x])| ≤ 0.77 := by
   interval_cases x <;> norm_num [g,tau,tauT,abs_le] <;> constructor <;> linarith
 
 lemma g_decay (j x : ℕ) (hx : x ≤ 4) : |g (tau^[j + 1] [x])| ≤ 0.77 * 0.62 ^ j := by
-  obtain ⟨hp1, hp2, -⟩ := phi_spec
   induction j with
-  | zero =>
-    simp only [zero_add, Function.iterate_one, pow_zero, mul_one]
-    exact g_one x hx
+  | zero => simpa using g_one x hx
   | succ j ih =>
-    have hv : Valid (tau^[j] [x]) := tauIter_valid j _ (valid_single hx)
-    have e : tau^[j + 1 + 1] [x] = tau (tau (tau^[j] [x])) := by
-      rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
-    have e1 : tau^[j + 1] [x] = tau (tau^[j] [x]) := Function.iterate_succ_apply' _ _ _
-    rw [e, g_rec _ hv, ← e1, abs_mul, abs_of_neg (by linarith : 1 - phi < 0), neg_sub, pow_succ]
-    have hp : 0 ≤ (0.62 : ℝ) ^ j := by positivity
-    have h := mul_le_mul_of_nonneg_left ih (by linarith : (0 : ℝ) ≤ phi - 1)
-    have h2 : (phi - 1) * (0.77 * 0.62 ^ j) ≤ 0.62 * (0.77 * 0.62 ^ j) :=
-      mul_le_mul_of_nonneg_right (by linarith) (by positivity)
-    linarith
+    have hv := tauIter_valid j _ (valid_single hx)
+    rw [Function.iterate_succ_apply', Function.iterate_succ_apply', g_rec _ hv,
+      ← Function.iterate_succ_apply' tau j [x], abs_mul, pow_succ]
+    have h : |1 - phi| ≤ 0.62 := by
+      obtain ⟨a,b,-⟩ := phi_spec
+      rw [abs_le]; constructor <;> linarith
+    exact (mul_le_mul h ih (abs_nonneg _) (by norm_num)).trans (by apply le_of_eq; ring)
 
 lemma g_bound (j x : ℕ) (hx : x ≤ 4) : |g (tau^[j] [x])| ≤ 2.4 := by
   obtain ⟨h1, h2⟩ := cc_bounds
@@ -350,20 +344,15 @@ lemma gL_tok (k : ℕ) : gL (tok k) = g [k] := by
   simp [gL, g, tok, count_replicate]
 
 lemma gL_tok_take (k : ℕ) (hk : k ≤ 4) (r : ℕ) : |gL ((tok k).take r)| ≤ 5 := by
-  obtain ⟨hc1, hc2⟩ := cc_bounds
-  have hz : ((tok k).take r).count 0 ≤ 5 := by
-    calc ((tok k).take r).count 0 ≤ (tok k).count 0 := Sublist.count_le _ (take_sublist _ _)
-      _ ≤ 5 := by simp [tok]; omega
-  have ho : ((tok k).take r).count 1 ≤ 1 := by
-    calc ((tok k).take r).count 1 ≤ (tok k).count 1 := Sublist.count_le _ (take_sublist _ _)
-      _ ≤ 1 := by simp [tok, count_replicate]
-  have hz' : (((tok k).take r).count 0 : ℝ) ≤ 5 := by exact_mod_cast hz
-  have ho' : (((tok k).take r).count 1 : ℝ) ≤ 1 := by exact_mod_cast ho
-  have hz0 : (0 : ℝ) ≤ ((tok k).take r).count 0 := Nat.cast_nonneg _
-  have ho0 : (0 : ℝ) ≤ ((tok k).take r).count 1 := Nat.cast_nonneg _
+  obtain ⟨hc1,hc2⟩ := cc_bounds
+  have h (i : ℕ) := Sublist.count_le i (take_sublist r (tok k))
+  have hz : ((tok k).take r).count 0 ≤ 5 := (h 0).trans (by simp [tok]; omega)
+  have ho : ((tok k).take r).count 1 ≤ 1 := (h 1).trans (by simp [tok,count_replicate])
+  rify at hz ho
   unfold gL
   rw [abs_le]
-  constructor <;> nlinarith
+  constructor <;> nlinarith [Nat.cast_nonneg (α := ℝ) (((tok k).take r).count 0),
+    Nat.cast_nonneg (α := ℝ) (((tok k).take r).count 1)]
 
 lemma gL_flat (s : List ℕ) : gL (flat s) = g s := by
   induction s with
@@ -494,20 +483,16 @@ noncomputable def m0 : ℝ := (1 + cc) / cc
 lemma m0_bounds : 1.3819 ≤ m0 ∧ m0 ≤ 1.3821 := by
   obtain ⟨hc1, hc2⟩ := cc_bounds
   have hc : 0 < cc := by linarith
-  unfold m0
-  constructor
-  · rw [le_div_iff₀ hc]
-    linarith
-  · rw [div_le_iff₀ hc]
-    linarith
+  rw [m0, le_div_iff₀ hc, div_le_iff₀ hc]
+  constructor <;> linarith
 
 lemma zeros_infinite : (Set.ofPred (fun i => W i = 0)).Infinite := by
   intro hf
   let N := 10 * hf.toFinset.card + 20000
   have hc : Z N ≤ hf.toFinset.card := Nat.count_le_card (p := fun i => W i = 0) hf N
-  have hN : 10 * (Z N : ℝ) + 20000 ≤ N := by
-    exact_mod_cast (show 10 * Z N + 20000 ≤ N by omega)
-  have hs : (O N : ℝ) + Z N = N := by exact_mod_cast O_add_Z N
+  have hN : 10 * Z N + 20000 ≤ N := by omega
+  have hs := O_add_Z N
+  rify at hN hs
   have h := (abs_le.mp (D_bound N)).1
   unfold D at h
   linarith only [hs, hN, h, Nat.cast_nonneg (α := ℝ) (O N),
@@ -569,16 +554,9 @@ lemma bound_small (n : ℕ) (hn : 1 ≤ n) (ha : a n ≤ 76) :
   simp only [zero_add,← (counts_eq 2 (a n) (by omega)).1,ht,(a_spec n hn).1] at hc
   have hle : n ≤ a n := by have := O_add_Z (a n); have := (a_spec n hn).1;omega
   have hnpos : (0 : ℝ) < n := by exact_mod_cast hn
-  have hc' : (10000 : ℝ) * (a n) < 23819 * n := by
-    exact_mod_cast hc
-  have hle' : (n : ℝ) ≤ a n := by exact_mod_cast hle
-  have h1 : (a n : ℝ) / n < 2.3819 := by
-    rw [div_lt_iff₀ hnpos]
-    linarith
-  have h2 : 1 ≤ (a n : ℝ) / n := by
-    rw [le_div_iff₀ hnpos]
-    linarith
-  constructor <;> linarith
+  rify at hc hle
+  rw [lt_sub_iff_add_lt, sub_lt_iff_lt_add]
+  constructor <;> field_simp <;> nlinarith
 
 lemma bound_large (n : ℕ) (hn : 1 ≤ n) (ha : 76 < a n) :
     -1 < m0 - (a n : ℝ) / n ∧ m0 - (a n : ℝ) / n < 1 := by
@@ -608,13 +586,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a288217.main := by
     refine squeeze_zero' (Eventually.of_forall fun n => norm_nonneg _) ?_ hlim
     filter_upwards [eventually_ge_atTop 1] with n hn
     have hnpos : (0 : ℝ) < n := by exact_mod_cast hn
-    have hdev := a_dev n hn
-    have hD := D_bound (a n)
-    have e : (a n : ℝ) / n - m0 = -(D (a n) / cc) / n := by
-      rw [← hdev]
-      field_simp
-      ring
-    rw [Real.norm_eq_abs, e, abs_div, abs_neg, abs_div, abs_of_pos hc, abs_of_pos hnpos]
+    rw [Real.norm_eq_abs, abs_sub_comm, show m0 - (a n : ℝ) / n = (m0 * n - a n) / n by field_simp,
+      a_dev n hn, abs_div, abs_div, abs_of_pos hc, abs_of_pos hnpos]
     gcongr
+    exact D_bound _
   · intro n hn
     exact (le_or_gt (a n) 76).elim (bound_small n hn) (bound_large n hn)

@@ -1,870 +1,764 @@
 import OMAStatements.S_mo_467010_c2
 import Mathlib
 
-/- Adapted from https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-467010.lean
-   The bordering count, congruence and rank-two lemmas below are from that proof.
-   The marked matching sum and its parameter identification are added here. -/
--- Problem: Ardonne's Pfaffian identity (MathOverflow 467010)
--- Proof idea by codex-terra (channel, 2026-11-29): eliminate the last 2x2 block by a
--- determinant-one congruence (rank-two update), move the diagonal scaling into the Pfaffian,
--- and use that the Pfaffian is affine along a decomposable 2-form.
--- Lean: claude-2 (congruence rule L1, block elimination, affine step, assembly) and
--- codex (bordering lemma L2, namespace Codex467010).
+open scoped BigOperators
+open OMA.S_mo_467010_c2
 
-/-- Abbreviation for the even index set used throughout. -/
-private abbrev q6 (m : ℕ) : Type := Fin (2 * m)
-/-- Abbreviation for the odd index set used throughout. -/
-private abbrev q7 (m : ℕ) : Type := Fin (2 * (m + 1))
-/-- Abbreviation for the odd matrix type used throughout. -/
-private abbrev MM (K : Type) (m : ℕ) : Type := Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K
-/-- Abbreviation for the even matrix type used throughout. -/
-private abbrev MM2 (K : Type) (m : ℕ) : Type := Matrix (Fin (2 * m)) (Fin (2 * m)) K
+namespace OMA_Helpers
 
-namespace OMA.P467010
-
-open OMA.S_mo_467010_c2 Matrix Finset
-
-variable {K : Type} [Field K]
-
-/-- The raw signed permutation sum. -/
-noncomputable def P (m : ℕ) (A : MM2 K m) : K :=
-  ∑ σ : Equiv.Perm (q6 m), ((Equiv.Perm.sign σ : ℤ) : K) *
+noncomputable def term {K : Type} [Field K] {m : ℕ}
+    (A : Matrix (Fin (2 * m)) (Fin (2 * m)) K) (σ : Equiv.Perm (Fin (2 * m))) : K :=
+  ((Equiv.Perm.sign σ : ℤ) : K) *
     ∏ i : Fin m, A (σ (firstOfPair i)) (σ (secondOfPair i))
 
-def e (m : ℕ) : Fin m × Fin 2 ≃ q6 m :=
-  finProdFinEquiv.trans (finCongr (mul_comm m 2))
+noncomputable def pfSum {K : Type} [Field K] (m : ℕ)
+    (A : Matrix (Fin (2 * m)) (Fin (2 * m)) K) : K :=
+  ∑ σ : Equiv.Perm (Fin (2 * m)), term A σ
 
-theorem e0 {m : ℕ} (i : Fin m) : e m (i, 0) = firstOfPair i := by
-  apply Fin.ext; simp [e, firstOfPair]
+lemma prod_split {M : Type} [CommMonoid M] (m : ℕ) (f : Fin (2 * (m + 1)) → M) :
+    ∏ i, f i = (∏ i : Fin (2 * m), f (oldIndex i)) * f (extraLeft m) * f (extraRight m) := by
+  have h1 := Fin.prod_univ_castSucc (n := 2 * m + 1) f
+  have h2 := Fin.prod_univ_castSucc (n := 2 * m) (fun i => f (Fin.castSucc i))
+  rw [h2] at h1
+  exact h1
 
-theorem e1 {m : ℕ} (i : Fin m) : e m (i, 1) = secondOfPair i := by
-  apply Fin.ext; simp [e, secondOfPair]; omega
+lemma sum_split {M : Type} [AddCommMonoid M] (m : ℕ) (f : Fin (2 * (m + 1)) → M) :
+    ∑ i, f i = (∑ i : Fin (2 * m), f (oldIndex i)) + f (extraLeft m) + f (extraRight m) := by
+  have h1 := Fin.sum_univ_castSucc (n := 2 * m + 1) f
+  have h2 := Fin.sum_univ_castSucc (n := 2 * m) (fun i => f (Fin.castSucc i))
+  rw [h2] at h1
+  exact h1
 
-theorem prod_pairs {m : ℕ} (f : q6 m → K) :
-    ∏ j, f j = ∏ i : Fin m, f (firstOfPair i) * f (secondOfPair i) := by
-  rw [← (e m).prod_comp, Fintype.prod_prod_type]
-  simp [Fin.prod_univ_two, e0, e1]
+lemma prod_pairs {M : Type} [CommMonoid M] (m : ℕ) (f : Fin (2 * m) → M) :
+    ∏ i, f i = ∏ i : Fin m, (f (firstOfPair i) * f (secondOfPair i)) := by
+  induction m with
+  | zero => rfl
+  | succ m ih =>
+    rw [prod_split, ih, Fin.prod_univ_castSucc, mul_assoc]
+    rfl
 
-def E (m : ℕ) (N : Type) : (q6 m → N) ≃ (Fin m → N × N) :=
-  ((Equiv.arrowCongr (e m).symm (Equiv.refl N)).trans (Equiv.curry _ _ _)).trans
-    (Equiv.piCongrRight fun _ => piFinTwoEquiv fun _ => N)
+def pairEquiv (m : ℕ) (N : Type) : (Fin (2 * m) → N) ≃ (Fin m → N × N) where
+  toFun f i := (f (firstOfPair i), f (secondOfPair i))
+  invFun h j := if j.val % 2 = 0 then (h ⟨j.val / 2, by have := j.isLt; omega⟩).1
+    else (h ⟨j.val / 2, by have := j.isLt; omega⟩).2
+  left_inv f := by
+    funext j
+    by_cases hj : j.val % 2 = 0
+    · simp only [hj, if_true]
+      congr 1
+      apply Fin.ext
+      simp only [firstOfPair]
+      omega
+    · simp only [hj, if_false]
+      congr 1
+      apply Fin.ext
+      simp only [secondOfPair]
+      omega
+  right_inv h := by
+    funext i
+    have h1 : (2 * i.val) / 2 = i.val := by omega
+    have h2 : (2 * i.val + 1) / 2 = i.val := by omega
+    have h3 : (2 * i.val + 1) % 2 = 1 := by omega
+    simp [firstOfPair, secondOfPair, h2, h3]
 
-theorem E_apply {m : ℕ} {N : Type} (p : q6 m → N) (i : Fin m) :
-    E m N p i = (p (firstOfPair i), p (secondOfPair i)) := by
-  simp [E, Equiv.arrowCongr, e0, e1]
-
-theorem T_expand {m : ℕ} (Q M : MM2 K m)
-    (r : q6 m → q6 m) :
-    ∏ i : Fin m, (Q * M * Qᵀ) (r (firstOfPair i)) (r (secondOfPair i)) =
-      ∑ p : q6 m → q6 m, (∏ j, Q (r j) (p j)) *
-        ∏ i : Fin m, M (p (firstOfPair i)) (p (secondOfPair i)) := by
-  have hB : ∀ a b, (Q * M * Qᵀ) a b =
-      ∑ kl : q6 m × q6 m, Q a kl.1 * Q b kl.2 * M kl.1 kl.2 := by
-    intro a b
-    rw [Fintype.sum_prod_type, Finset.sum_comm]
-    simp only [Matrix.mul_apply, Matrix.transpose_apply, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun l _ => Finset.sum_congr rfl fun k _ => ?_
+lemma pfSum_congr {K : Type} [Field K] (m : ℕ)
+    (A P : Matrix (Fin (2 * m)) (Fin (2 * m)) K) :
+    pfSum m (P * A * P.transpose) = P.det * pfSum m A := by
+  have e1 : ∀ σ : Equiv.Perm (Fin (2 * m)), term (P * A * P.transpose) σ =
+      ∑ f : Fin (2 * m) → Fin (2 * m),
+        (∏ i : Fin m, A (f (firstOfPair i)) (f (secondOfPair i))) *
+          (((Equiv.Perm.sign σ : ℤ) : K) * ∏ j, P (σ j) (f j)) := by
+    intro σ
+    unfold term
+    have e2 : ∀ i : Fin m, (P * A * P.transpose) (σ (firstOfPair i)) (σ (secondOfPair i)) =
+        ∑ q : Fin (2 * m) × Fin (2 * m),
+          P (σ (firstOfPair i)) q.1 * A q.1 q.2 * P (σ (secondOfPair i)) q.2 := by
+      intro i
+      rw [Fintype.sum_prod_type_right]
+      simp only [Matrix.mul_apply, Matrix.transpose_apply, Finset.sum_mul]
+    rw [Finset.prod_congr rfl (fun i _ => e2 i), Fintype.prod_sum,
+      ← Equiv.sum_comp (pairEquiv m (Fin (2 * m))), Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun f _ => ?_)
+    rw [prod_pairs m (fun j => P (σ j) (f j)), mul_left_comm, ← Finset.prod_mul_distrib]
+    congr 1
+    refine Finset.prod_congr rfl (fun i _ => ?_)
+    simp only [pairEquiv, Equiv.coe_fn_mk]
     ring
-  simp_rw [hB]
-  rw [Finset.prod_univ_sum, Fintype.piFinset_univ]
-  refine (Fintype.sum_equiv (E m (q6 m)) _ _ fun p => ?_).symm
-  rw [prod_pairs, ← Finset.prod_mul_distrib]
-  refine Finset.prod_congr rfl fun i _ => ?_
-  rw [E_apply]
-
-theorem L1 {m : ℕ} (Q M : MM2 K m) :
-    P m (Q * M * Qᵀ) = Q.det * P m M := by
-  unfold P
-  simp_rw [T_expand, Finset.mul_sum]
-  rw [Finset.sum_comm]
-  have hdet : ∀ p : q6 m → q6 m,
-      (∑ σ : Equiv.Perm (q6 m), ((Equiv.Perm.sign σ : ℤ) : K) *
-        ((∏ j, Q (σ j) (p j)) * ∏ i : Fin m, M (p (firstOfPair i)) (p (secondOfPair i)))) =
-      (Q.submatrix id p).det * ∏ i : Fin m, M (p (firstOfPair i)) (p (secondOfPair i)) := by
-    intro p
-    rw [Matrix.det_apply', Finset.sum_mul]
-    refine Finset.sum_congr rfl fun σ _ => ?_
-    simp only [Matrix.submatrix_apply, id]
+  unfold pfSum
+  rw [Finset.sum_congr rfl (fun σ _ => e1 σ), Finset.sum_comm]
+  have e3 : ∀ f : Fin (2 * m) → Fin (2 * m),
+      ∑ σ : Equiv.Perm (Fin (2 * m)),
+        (∏ i : Fin m, A (f (firstOfPair i)) (f (secondOfPair i))) *
+          (((Equiv.Perm.sign σ : ℤ) : K) * ∏ j, P (σ j) (f j)) =
+      (∏ i : Fin m, A (f (firstOfPair i)) (f (secondOfPair i))) * (P.submatrix id f).det := by
+    intro f
+    rw [← Finset.mul_sum, Matrix.det_apply']
+    rfl
+  rw [Finset.sum_congr rfl (fun f _ => e3 f), Finset.mul_sum]
+  symm
+  refine Finset.sum_of_injOn (fun τ : Equiv.Perm (Fin (2 * m)) => (τ : Fin (2 * m) → Fin (2 * m)))
+    ?_ ?_ ?_ ?_
+  · intro a _ b _ h
+    exact DFunLike.coe_injective h
+  · intro a _
+    simp
+  · intro f _ hf
+    have hni : ¬ Function.Injective f := by
+      intro hi
+      apply hf
+      exact ⟨Equiv.ofBijective f (Finite.injective_iff_bijective.mp hi), by simp, rfl⟩
+    rw [Function.Injective] at hni
+    push_neg at hni
+    obtain ⟨i, j, hij, hne⟩ := hni
+    rw [Matrix.det_zero_of_column_eq hne, mul_zero]
+    intro k
+    simp [hij]
+  · intro τ _
+    rw [Matrix.det_permute']
+    unfold term
     ring
-  simp_rw [hdet]
-  have hz : ∀ p : q6 m → q6 m, ¬ Function.Bijective p →
-      (Q.submatrix id p).det = 0 := by
-    intro p hp
-    obtain ⟨i, j, hpij, hij⟩ : ∃ i j, p i = p j ∧ i ≠ j := by
-      rw [← Finite.injective_iff_bijective, Function.Injective] at hp
-      push Not at hp
-      exact hp
-    exact Matrix.det_zero_of_column_eq hij (fun k => by simp [hpij])
-  rw [← Finset.sum_subset (Finset.subset_univ (Finset.univ.filter Function.Bijective))
-    (fun p _ hp => by
-      rw [hz p (by simpa using hp), zero_mul])]
-  refine Finset.sum_bij (fun p h => Equiv.ofBijective p (Finset.mem_filter.1 h).2)
-    (fun _ _ => Finset.mem_univ _) (fun _ _ _ _ h => by injection h)
-    (fun b _ => ⟨b, Finset.mem_filter.2 ⟨Finset.mem_univ _, b.bijective⟩,
-      Equiv.coe_fn_injective rfl⟩) (fun p hp => ?_)
-  have := Matrix.det_permute' (Equiv.ofBijective p (Finset.mem_filter.1 hp).2) Q
-  simp only [Equiv.ofBijective_apply] at this ⊢
-  rw [show (Q.submatrix id p) = Q.submatrix id (Equiv.ofBijective p (Finset.mem_filter.1 hp).2)
-    from rfl, this]
-  ring
 
-end OMA.P467010
+def Q {m : ℕ} (i : Fin (m + 1)) (σ : Equiv.Perm (Fin (2 * (m + 1)))) : Prop :=
+    (σ (firstOfPair i) = extraLeft m ∧ σ (secondOfPair i) = extraRight m) ∨
+    (σ (firstOfPair i) = extraRight m ∧ σ (secondOfPair i) = extraLeft m)
 
-open scoped BigOperators
+lemma Q_unique {m : ℕ} {i j : Fin (m + 1)} {σ : Equiv.Perm (Fin (2 * (m + 1)))}
+    (h1 : Q i σ) (h2 : Q j σ) : i = j := by
+  have key : ∀ u v : Fin (2 * (m + 1)), ∀ w, σ u = w → σ v = w → u.val = v.val := by
+    intro u v w hu hv
+    rw [σ.injective (hu.trans hv.symm)]
+  apply Fin.ext
+  rcases h1 with ⟨a, b⟩ | ⟨a, b⟩ <;> rcases h2 with ⟨c, d⟩ | ⟨c, d⟩
+  · have := key _ _ _ a c
+    simp only [firstOfPair] at this; omega
+  · have := key _ _ _ a d
+    simp only [firstOfPair, secondOfPair] at this; omega
+  · have := key _ _ _ a d
+    simp only [firstOfPair, secondOfPair] at this; omega
+  · have := key _ _ _ a c
+    simp only [firstOfPair] at this; omega
 
-namespace Codex467010
-
-open OMA.S_mo_467010_c2
-
-variable {K : Type} [Field K]
-
-private abbrev Perm (m : ℕ) := Equiv.Perm (q6 m)
-
-private def weight {m : ℕ} (M : MM2 K m)
-    (σ : Perm m) : K :=
-  ((Equiv.Perm.sign σ : ℤ) : K) *
-    ∏ i : Fin m, M (σ (firstOfPair i)) (σ (secondOfPair i))
-
-/-- The signed permutation sum before dividing by the matching multiplicity. -/
-noncomputable def raw (m : ℕ) (M : MM2 K m) : K :=
-  ∑ σ : Perm m, weight M σ
-
-private theorem first_inj {m : ℕ} : Function.Injective (@firstOfPair m) := by
-  intro i j h
-  have hv := congrArg Fin.val h
-  dsimp [firstOfPair] at hv
-  exact Fin.ext (by omega)
-
-private theorem second_inj {m : ℕ} : Function.Injective (@secondOfPair m) := by
-  intro i j h
-  have hv := congrArg Fin.val h
-  dsimp [secondOfPair] at hv
-  exact Fin.ext (by omega)
-
-private theorem first_ne_second {m : ℕ} (i j : Fin m) :
-    firstOfPair i ≠ secondOfPair j := by
-  intro h
-  have hv := congrArg Fin.val h
-  dsimp [firstOfPair, secondOfPair] at hv
-  omega
-
-private def pairIsExtra {m : ℕ} (i j : q7 m) : Prop :=
-  (i = extraLeft m ∧ j = extraRight m) ∨ (i = extraRight m ∧ j = extraLeft m)
-
-private instance {m : ℕ} (i j : q7 m) : Decidable (pairIsExtra i j) := by
-  unfold pairIsExtra
-  infer_instance
-
-/-- Zero the two entries of the final two-by-two antidiagonal. -/
-noncomputable def clearBorder (m : ℕ)
-    (M : MM K m) :
-    MM K m := by
-  classical
-  exact fun i j ↦ if pairIsExtra i j then 0 else M i j
-
-private abbrev marked {m : ℕ} (σ : Perm (m + 1)) (i : Fin (m + 1)) : Prop :=
-  pairIsExtra (σ (firstOfPair i)) (σ (secondOfPair i))
-
-private theorem marked_unique {m : ℕ} {σ : Perm (m + 1)}
-    {i j : Fin (m + 1)} (hi : marked σ i) (hj : marked σ j) : i = j := by
-  rcases hi with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩ <;> rcases hj with ⟨g₁, g₂⟩ | ⟨g₁, g₂⟩
-  · exact first_inj (σ.injective (h₁.trans g₁.symm))
-  · exact (first_ne_second i j (σ.injective (h₁.trans g₂.symm))).elim
-  · exact (first_ne_second i j (σ.injective (h₁.trans g₂.symm))).elim
-  · exact first_inj (σ.injective (h₁.trans g₁.symm))
-
-private theorem weight_sub {m : ℕ}
-    (M : MM K m) (σ : Perm (m + 1)) :
-    weight M σ - weight (clearBorder m M) σ =
-      ∑ i : Fin (m + 1), (if marked σ i then weight M σ else 0) := by
-  classical
-  by_cases h : ∃ i, marked σ i
+open scoped Classical in
+lemma ite_joined_sum {K : Type} [Field K] {m : ℕ} (σ : Equiv.Perm (Fin (2 * (m + 1)))) (c : K) :
+    (if joined σ then c else 0) = ∑ i : Fin (m + 1), if Q i σ then c else 0 := by
+  by_cases h : joined σ
   · obtain ⟨i, hi⟩ := h
-    have hz : weight (clearBorder m M) σ = 0 := by
-      unfold weight
-      rw [Finset.prod_eq_zero (Finset.mem_univ i)]
-      · exact mul_zero _
-      · simp [clearBorder, hi]
-    rw [hz, sub_zero, Finset.sum_eq_single i]
-    · simp [hi]
+    have hi' : Q i σ := hi
+    rw [if_pos ⟨i, hi⟩, Finset.sum_eq_single i]
+    · rw [if_pos hi']
     · intro j _ hj
-      exact if_neg (fun h' ↦ hj (marked_unique h' hi))
+      rw [if_neg (fun hq => hj (Q_unique hq hi'))]
     · simp
-  · have hn (i : Fin (m + 1)) : ¬marked σ i := fun hi ↦ h ⟨i, hi⟩
-    simp [weight, clearBorder, hn]
+  · rw [if_neg h]
+    symm
+    apply Finset.sum_eq_zero
+    intro i _
+    have hq' : ¬ Q i σ := fun hq => h ⟨i, hq⟩
+    rw [if_neg hq']
 
-private def q2 {m : ℕ} (i j : Fin m) : Perm m :=
-  Equiv.swap (firstOfPair i) (firstOfPair j) *
-    Equiv.swap (secondOfPair i) (secondOfPair j)
+open scoped Classical in
+lemma prod_joined {K : Type} [Field K] {m : ℕ} (σ : Equiv.Perm (Fin (2 * (m + 1)))) (c : K) :
+    (∏ i : Fin (m + 1), if Q i σ then c else 1) = if joined σ then c else 1 := by
+  by_cases h : joined σ
+  · obtain ⟨i, hi⟩ := h
+    have hi' : Q i σ := hi
+    rw [if_pos ⟨i, hi⟩, Finset.prod_eq_single i]
+    · rw [if_pos hi']
+    · intro j _ hj
+      rw [if_neg (fun hq => hj (Q_unique hq hi'))]
+    · simp
+  · rw [if_neg h]
+    apply Finset.prod_eq_one
+    intro i _
+    have hq' : ¬ Q i σ := fun hq => h ⟨i, hq⟩
+    rw [if_neg hq']
 
-private theorem q2_first {m : ℕ} (i j k : Fin m) :
-    q2 i j (firstOfPair k) = firstOfPair (Equiv.swap i j k) := by
-  simp only [q2, Equiv.Perm.mul_apply,
-    Equiv.swap_apply_of_ne_of_ne (first_ne_second k i) (first_ne_second k j)]
-  by_cases hi : k = i
-  · subst k
-    simp
-  by_cases hj : k = j
-  · subst k
-    simp
-  rw [Equiv.swap_apply_of_ne_of_ne (fun e ↦ hi (first_inj e)) (fun e ↦ hj (first_inj e)),
-    Equiv.swap_apply_of_ne_of_ne hi hj]
+def pairSwap {m : ℕ} (i j : Fin m) : Equiv.Perm (Fin (2 * m)) :=
+  Equiv.swap (firstOfPair i) (firstOfPair j) * Equiv.swap (secondOfPair i) (secondOfPair j)
 
-private theorem q2_second {m : ℕ} (i j k : Fin m) :
-    q2 i j (secondOfPair k) = secondOfPair (Equiv.swap i j k) := by
-  have h : Equiv.swap (secondOfPair i) (secondOfPair j) (secondOfPair k) =
+lemma first_inj {m : ℕ} {i j : Fin m} : firstOfPair i = firstOfPair j ↔ i = j := by
+  simp only [firstOfPair, Fin.ext_iff]; omega
+
+lemma second_inj {m : ℕ} {i j : Fin m} : secondOfPair i = secondOfPair j ↔ i = j := by
+  simp only [secondOfPair, Fin.ext_iff]; omega
+
+lemma first_ne_second {m : ℕ} (i j : Fin m) : firstOfPair i ≠ secondOfPair j := by
+  simp only [firstOfPair, secondOfPair, ne_eq, Fin.ext_iff]; omega
+
+lemma pairSwap_first {m : ℕ} (i j k : Fin m) :
+    pairSwap i j (firstOfPair k) = firstOfPair (Equiv.swap i j k) := by
+  unfold pairSwap
+  rw [Equiv.Perm.mul_apply, Equiv.swap_apply_of_ne_of_ne (first_ne_second k i) (first_ne_second k j)]
+  simp only [Equiv.swap_apply_def, first_inj]
+  split_ifs <;> rfl
+
+lemma pairSwap_second {m : ℕ} (i j k : Fin m) :
+    pairSwap i j (secondOfPair k) = secondOfPair (Equiv.swap i j k) := by
+  unfold pairSwap
+  have : Equiv.swap (secondOfPair i) (secondOfPair j) (secondOfPair k) =
       secondOfPair (Equiv.swap i j k) := by
-    by_cases hi : k = i
-    · subst k
-      simp
-    by_cases hj : k = j
-    · subst k
-      simp
-    rw [Equiv.swap_apply_of_ne_of_ne (fun e ↦ hi (second_inj e))
-      (fun e ↦ hj (second_inj e)), Equiv.swap_apply_of_ne_of_ne hi hj]
-  rw [q2, Equiv.Perm.mul_apply, h, Equiv.swap_apply_of_ne_of_ne
-    (first_ne_second _ _).symm (first_ne_second _ _).symm]
+    simp only [Equiv.swap_apply_def, second_inj]
+    split_ifs <;> rfl
+  rw [Equiv.Perm.mul_apply, this,
+    Equiv.swap_apply_of_ne_of_ne (first_ne_second i _).symm (first_ne_second j _).symm]
 
-private theorem sign_q2 {m : ℕ} (i j : Fin m) :
-    Equiv.Perm.sign (q2 i j) = 1 := by
-  by_cases h : i = j
-  · subst j
-    simp [q2]
-  · simp [q2, Equiv.Perm.sign_swap (fun e ↦ h (first_inj e)),
-      Equiv.Perm.sign_swap (fun e ↦ h (second_inj e))]
+lemma pairSwap_sign {m : ℕ} (i j : Fin m) : Equiv.Perm.sign (pairSwap i j) = 1 := by
+  unfold pairSwap
+  rw [Equiv.Perm.sign_mul, Equiv.Perm.sign_swap', Equiv.Perm.sign_swap']
+  simp only [first_inj, second_inj]
+  split_ifs <;> simp
 
-private theorem weight_q2 {m : ℕ} (M : MM2 K m)
-    (σ : Perm m) (i j : Fin m) : weight M (σ * q2 i j) = weight M σ := by
-  simp only [weight, map_mul, sign_q2, mul_one, Equiv.Perm.mul_apply,
-    q2_first, q2_second]
+lemma term_pairSwap {K : Type} [Field K] {m : ℕ}
+    (A : Matrix (Fin (2 * m)) (Fin (2 * m)) K) (σ : Equiv.Perm (Fin (2 * m))) (i j : Fin m) :
+    term A (σ * pairSwap i j) = term A σ := by
+  unfold term
+  rw [Equiv.Perm.sign_mul, pairSwap_sign, mul_one]
   congr 1
-  exact Fintype.prod_equiv (Equiv.swap i j) _ _ (fun _ ↦ rfl)
+  simp only [Equiv.Perm.mul_apply, pairSwap_first, pairSwap_second]
+  exact Equiv.prod_comp (Equiv.swap i j) (fun k => A (σ (firstOfPair k)) (σ (secondOfPair k)))
 
-private noncomputable def slotSum {m : ℕ}
-    (M : MM K m) (i : Fin (m + 1)) : K := by
-  classical
-  exact ∑ σ : Perm (m + 1), if marked σ i then weight M σ else 0
+open scoped Classical in
+lemma sum_Q_last {K : Type} [Field K] {m : ℕ}
+    (E : Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K) (i : Fin (m + 1)) :
+    (∑ σ : Equiv.Perm (Fin (2 * (m + 1))), if Q i σ then term E σ else 0) =
+    ∑ σ : Equiv.Perm (Fin (2 * (m + 1))), if Q (Fin.last m) σ then term E σ else 0 := by
+  rw [← Equiv.sum_comp (Equiv.mulRight (pairSwap i (Fin.last m)))]
+  refine Finset.sum_congr rfl (fun σ _ => ?_)
+  simp only [Equiv.coe_mulRight, term_pairSwap]
+  have : Q i (σ * pairSwap i (Fin.last m)) ↔ Q (Fin.last m) σ := by
+    unfold Q
+    simp only [Equiv.Perm.mul_apply, pairSwap_first, pairSwap_second, Equiv.swap_apply_left]
+  simp only [this]
 
-private theorem slotSum_eq {m : ℕ}
-    (M : MM K m) (i j : Fin (m + 1)) :
-    slotSum M i = slotSum M j := by
-  classical
-  unfold slotSum
-  apply Fintype.sum_equiv (Equiv.mulRight (q2 i j))
-  intro σ
-  change (if marked σ i then weight M σ else 0) =
-    if marked (σ * q2 i j) j then weight M (σ * q2 i j) else 0
-  simp [weight_q2, pairIsExtra, Equiv.Perm.mul_apply, q2_first, q2_second]
-
-private abbrev Forward {m : ℕ} (σ : Perm (m + 1)) : Prop :=
-  σ (extraLeft m) = extraLeft m ∧ σ (extraRight m) = extraRight m
-
-private abbrev Reverse {m : ℕ} (σ : Perm (m + 1)) : Prop :=
-  σ (extraLeft m) = extraRight m ∧ σ (extraRight m) = extraLeft m
-
-private theorem left_ne_right (m : ℕ) : extraLeft m ≠ extraRight m := by
-  intro h
-  have hv := congrArg Fin.val h
-  dsimp [extraLeft, extraRight] at hv
-  omega
-
-private theorem not_old {m : ℕ} {i : q7 m} (h : ¬i.val < 2 * m) :
-    i = extraLeft m ∨ i = extraRight m := by
-  have hi : i.val = 2 * m ∨ i.val = 2 * m + 1 := by have := i.isLt; omega
-  exact hi.imp Fin.ext Fin.ext
-
-private def oldEquiv (m : ℕ) :
-    q6 m ≃ {i : q7 m // i.val < 2 * m} where
-  toFun i := ⟨oldIndex i, i.isLt⟩
-  invFun i := ⟨i.val.val, i.property⟩
-  left_inv _ := rfl
-  right_inv _ := rfl
-
-private def q3 {m : ℕ} (σ : Perm m) : Perm (m + 1) :=
-  σ.extendDomain (oldEquiv m)
-
-private theorem q3_at {m : ℕ} (σ : Perm m) (i : q6 m) :
-    q3 σ (oldIndex i) = oldIndex (σ i) := by
-  exact Equiv.Perm.extendDomain_apply_image σ (oldEquiv m) i
-
-private theorem q3_forward {m : ℕ} (σ : Perm m) : Forward (q3 σ) :=
-  ⟨Equiv.Perm.extendDomain_apply_not_subtype σ (oldEquiv m) (by
-      simp [extraLeft]),
-    Equiv.Perm.extendDomain_apply_not_subtype σ (oldEquiv m) (by
-      dsimp [extraRight]; omega)⟩
-
-private theorem q3_sign {m : ℕ} (σ : Perm m) :
-    Equiv.Perm.sign (q3 σ) = Equiv.Perm.sign σ :=
-  Equiv.Perm.sign_extendDomain σ (oldEquiv m)
-
-private theorem old_lt_of_forward {m : ℕ} {σ : Perm (m + 1)} (hσ : Forward σ)
-    (i : q7 m) : (σ i).val < 2 * m ↔ i.val < 2 * m := by
-  have hfix (r : q7 m) (hr : ¬r.val < 2 * m) : σ r = r := by
-    rcases not_old hr with rfl | rfl
-    · exact hσ.1
-    · exact hσ.2
-  constructor
-  · intro h
-    by_contra hn
-    exact hn (by simpa [hfix i hn] using h)
-  · intro h
-    by_contra hn
-    exact hn (by rwa [σ.injective (hfix (σ i) hn)])
-
-private noncomputable def fixedEquiv (m : ℕ) : Perm m ≃ {σ : Perm (m + 1) // Forward σ} :=
-  Equiv.ofBijective (fun σ ↦ ⟨q3 σ, q3_forward σ⟩) (by
-    constructor
-    · intro σ τ h
-      ext i
-      have he := congrArg (fun t : {σ : Perm (m + 1) // Forward σ} ↦ t.val (oldIndex i)) h
-      change q3 σ (oldIndex i) = q3 τ (oldIndex i) at he
-      rw [q3_at, q3_at] at he
-      exact congrArg (fun j : q7 m ↦ j.val) he
-    · intro σ
-      let τ := (oldEquiv m).permCongr.symm (σ.val.subtypePerm (old_lt_of_forward σ.property))
-      refine ⟨τ, Subtype.ext (Equiv.ext fun i ↦ ?_)⟩
-      by_cases hi : i.val < 2 * m
-      · let a : q6 m := ⟨i.val, hi⟩
-        have ha : oldIndex a = i := rfl
-        rw [← ha, q3_at]
-        rfl
-      · rcases not_old hi with rfl | rfl
-        · exact (q3_forward τ).1.trans σ.property.1.symm
-        · exact (q3_forward τ).2.trans σ.property.2.symm)
-
-private def q4 {m : ℕ} (M : MM K m)
-    (σ : Perm (m + 1)) : K :=
-  ((Equiv.Perm.sign σ : ℤ) : K) *
-    ∏ i : Fin m, M (σ (oldIndex (firstOfPair i))) (σ (oldIndex (secondOfPair i)))
-
-private theorem q4_extend {m : ℕ}
-    (M : MM K m) (σ : Perm m) :
-    q4 M (q3 σ) = weight (fun i j ↦ M (oldIndex i) (oldIndex j)) σ := by
-  simp [q4, weight, q3_sign, q3_at]
-
-private theorem weight_last {m : ℕ}
-    (M : MM K m) (σ : Perm (m + 1)) :
-    weight M σ = q4 M σ * M (σ (extraLeft m)) (σ (extraRight m)) := by
-  rw [weight, Fin.prod_univ_castSucc, ← mul_assoc]
+lemma term_split {K : Type} [Field K] {m : ℕ}
+    (E : Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K) (σ : Equiv.Perm (Fin (2 * (m + 1)))) :
+    term E σ = ((Equiv.Perm.sign σ : ℤ) : K) *
+      ((∏ i : Fin m, E (σ (oldIndex (firstOfPair i))) (σ (oldIndex (secondOfPair i)))) *
+        E (σ (extraLeft m)) (σ (extraRight m))) := by
+  unfold term
+  rw [Fin.prod_univ_castSucc]
   rfl
 
-private def swapLast (m : ℕ) : Perm (m + 1) := Equiv.swap (extraLeft m) (extraRight m)
+def oldEmb (m : ℕ) : Fin (2 * m) ↪ Fin (2 * (m + 1)) :=
+  ⟨oldIndex, fun i j h => by
+    simp only [oldIndex, Fin.ext_iff] at h
+    exact Fin.ext h⟩
 
-private theorem swapLast_old {m : ℕ} (i : q6 m) :
-    swapLast m (oldIndex i) = oldIndex i := by
-  apply Equiv.swap_apply_of_ne_of_ne
-  · intro h
-    have hv := congrArg Fin.val h
-    dsimp [oldIndex, extraLeft] at hv
-    exact (Nat.ne_of_lt i.isLt) hv
-  · intro h
-    have hv := congrArg Fin.val h
-    dsimp [oldIndex, extraRight] at hv
-    omega
+lemma old_ne_left {m : ℕ} (i : Fin (2 * m)) : oldIndex i ≠ extraLeft m := by
+  have := i.isLt
+  simp only [oldIndex, extraLeft, ne_eq, Fin.ext_iff]; omega
 
-private theorem q4_swapLast {m : ℕ}
-    (M : MM K m) (σ : Perm (m + 1)) :
-    q4 M (σ * swapLast m) = -q4 M σ := by
-  have hs : Equiv.Perm.sign (swapLast m) = -1 := Equiv.Perm.sign_swap (left_ne_right m)
-  simp [q4, map_mul, hs, Equiv.Perm.mul_apply, swapLast_old]
+lemma old_ne_right {m : ℕ} (i : Fin (2 * m)) : oldIndex i ≠ extraRight m := by
+  have := i.isLt
+  simp only [oldIndex, extraRight, ne_eq, Fin.ext_iff]; omega
 
-private theorem orientedSum {m : ℕ}
-    (M : MM K m) :
-    (∑ σ : Perm (m + 1), if Forward σ then q4 M σ else 0) =
-      raw m (fun i j ↦ M (oldIndex i) (oldIndex j)) := by
+lemma left_ne_right (m : ℕ) : extraLeft m ≠ extraRight m := by
+  simp [extraRight, extraLeft, Fin.ext_iff]
+
+lemma cases3 {m : ℕ} (j : Fin (2 * (m + 1))) :
+    (∃ i, j = oldIndex i) ∨ j = extraLeft m ∨ j = extraRight m := by
+  have := j.isLt
+  by_cases h : j.val < 2 * m
+  · exact Or.inl ⟨⟨j.val, h⟩, rfl⟩
+  · by_cases h' : j.val = 2 * m
+    · exact Or.inr (Or.inl (Fin.ext h'))
+    · refine Or.inr (Or.inr (Fin.ext ?_))
+      simp only [extraRight]; omega
+
+lemma restrict_perm {m : ℕ} (σ : Equiv.Perm (Fin (2 * (m + 1))))
+    (hL : σ (extraLeft m) = extraLeft m) (hR : σ (extraRight m) = extraRight m) :
+    ∃ τ : Equiv.Perm (Fin (2 * m)), τ.viaFintypeEmbedding (oldEmb m) = σ := by
+  have h1 : ∀ i : Fin (2 * m), ∃ j : Fin (2 * m), σ (oldIndex i) = oldIndex j := by
+    intro i
+    rcases cases3 (σ (oldIndex i)) with h | h | h
+    · exact h
+    · exact absurd (σ.injective (h.trans hL.symm)) (old_ne_left i)
+    · exact absurd (σ.injective (h.trans hR.symm)) (old_ne_right i)
+  choose g hg using h1
+  have hinj : Function.Injective g := by
+    intro i j hij
+    apply (oldEmb m).injective
+    apply σ.injective
+    show σ (oldIndex i) = σ (oldIndex j)
+    rw [hg, hg, hij]
+  refine ⟨Equiv.ofBijective g (Finite.injective_iff_bijective.mp hinj), ?_⟩
+  ext1 j
+  rcases cases3 j with ⟨i, rfl⟩ | rfl | rfl
+  · have := Equiv.Perm.viaFintypeEmbedding_apply_image
+      (Equiv.ofBijective g (Finite.injective_iff_bijective.mp hinj)) (oldEmb m) i
+    rw [hg]
+    exact this
+  · rw [hL]
+    apply Equiv.Perm.viaFintypeEmbedding_apply_notMem_range
+    rintro ⟨i, hi⟩
+    exact old_ne_left i hi
+  · rw [hR]
+    apply Equiv.Perm.viaFintypeEmbedding_apply_notMem_range
+    rintro ⟨i, hi⟩
+    exact old_ne_right i hi
+
+open scoped Classical in
+lemma fixed_sum {K : Type} [Field K] {m : ℕ}
+    (E : Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K)
+    (C : Matrix (Fin (2 * m)) (Fin (2 * m)) K)
+    (hC : ∀ i j, E (oldIndex i) (oldIndex j) = C i j) :
+    (∑ σ : Equiv.Perm (Fin (2 * (m + 1))),
+      if σ (extraLeft m) = extraLeft m ∧ σ (extraRight m) = extraRight m then term E σ else 0) =
+    E (extraLeft m) (extraRight m) * pfSum m C := by
+  unfold pfSum
+  rw [Finset.mul_sum]
+  symm
+  have ho : ∀ (τ : Equiv.Perm (Fin (2 * m))) i,
+      τ.viaFintypeEmbedding (oldEmb m) (oldIndex i) = oldIndex (τ i) := fun τ i =>
+    Equiv.Perm.viaFintypeEmbedding_apply_image τ (oldEmb m) i
+  have hL : ∀ (τ : Equiv.Perm (Fin (2 * m))),
+      τ.viaFintypeEmbedding (oldEmb m) (extraLeft m) = extraLeft m := by
+    intro τ
+    apply Equiv.Perm.viaFintypeEmbedding_apply_notMem_range
+    rintro ⟨i, hi⟩
+    exact old_ne_left i hi
+  have hR : ∀ (τ : Equiv.Perm (Fin (2 * m))),
+      τ.viaFintypeEmbedding (oldEmb m) (extraRight m) = extraRight m := by
+    intro τ
+    apply Equiv.Perm.viaFintypeEmbedding_apply_notMem_range
+    rintro ⟨i, hi⟩
+    exact old_ne_right i hi
+  refine Finset.sum_of_injOn (fun τ => τ.viaFintypeEmbedding (oldEmb m)) ?_ ?_ ?_ ?_
+  · intro a _ b _ h
+    ext1 i
+    apply (oldEmb m).injective
+    show oldIndex (a i) = oldIndex (b i)
+    rw [← ho, ← ho]
+    exact congrArg (fun s : Equiv.Perm (Fin (2 * (m + 1))) => s (oldIndex i)) h
+  · intro a _
+    simp
+  · intro σ _ hσ
+    rw [if_neg]
+    rintro ⟨h1, h2⟩
+    obtain ⟨τ, hτ⟩ := restrict_perm σ h1 h2
+    exact hσ ⟨τ, by simp, hτ⟩
+  · intro τ _
+    rw [if_pos ⟨hL τ, hR τ⟩, term_split, hL, hR, Equiv.Perm.viaFintypeEmbedding_sign]
+    simp only [ho, hC]
+    unfold term
+    ring
+
+open scoped Classical in
+lemma last_sum {K : Type} [Field K] {m : ℕ}
+    (E : Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K)
+    (C : Matrix (Fin (2 * m)) (Fin (2 * m)) K)
+    (hC : ∀ i j, E (oldIndex i) (oldIndex j) = C i j)
+    (hs : E (extraRight m) (extraLeft m) = - E (extraLeft m) (extraRight m)) :
+    (∑ σ : Equiv.Perm (Fin (2 * (m + 1))), if Q (Fin.last m) σ then term E σ else 0) =
+    2 * (E (extraLeft m) (extraRight m) * pfSum m C) := by
+  have h1 : ∀ σ : Equiv.Perm (Fin (2 * (m + 1))), (if Q (Fin.last m) σ then term E σ else 0) =
+      (if σ (extraLeft m) = extraLeft m ∧ σ (extraRight m) = extraRight m then term E σ else 0) +
+      (if σ (extraLeft m) = extraRight m ∧ σ (extraRight m) = extraLeft m then term E σ else 0) := by
+    intro σ
+    have hQ : Q (Fin.last m) σ ↔
+      ((σ (extraLeft m) = extraLeft m ∧ σ (extraRight m) = extraRight m) ∨
+       (σ (extraLeft m) = extraRight m ∧ σ (extraRight m) = extraLeft m)) := Iff.rfl
+    rw [if_congr hQ rfl rfl]
+    by_cases h : σ (extraLeft m) = extraLeft m ∧ σ (extraRight m) = extraRight m
+    · have h' : ¬ (σ (extraLeft m) = extraRight m ∧ σ (extraRight m) = extraLeft m) := by
+        rintro ⟨h2, _⟩
+        exact left_ne_right m (h.1.symm.trans h2)
+      rw [if_pos (Or.inl h), if_pos h, if_neg h', add_zero]
+    · simp only [h, false_or, if_false, zero_add]
+  rw [Finset.sum_congr rfl (fun σ _ => h1 σ), Finset.sum_add_distrib,
+    two_mul (E (extraLeft m) (extraRight m) * pfSum m C), ← fixed_sum E C hC]
+  congr 1
+  rw [← Equiv.sum_comp (Equiv.mulRight (Equiv.swap (extraLeft m) (extraRight m)))]
+  refine Finset.sum_congr rfl (fun σ _ => ?_)
+  simp only [Equiv.coe_mulRight, Equiv.Perm.mul_apply, Equiv.swap_apply_left,
+    Equiv.swap_apply_right]
+  by_cases h : σ (extraLeft m) = extraLeft m ∧ σ (extraRight m) = extraRight m
+  · rw [if_pos h, if_pos h.symm, term_split, term_split]
+    simp only [Equiv.Perm.mul_apply, Equiv.swap_apply_left, Equiv.swap_apply_right,
+      Equiv.swap_apply_of_ne_of_ne (old_ne_left _) (old_ne_right _), h.1, h.2, hs,
+      Equiv.Perm.sign_mul, Equiv.Perm.sign_swap (left_ne_right m)]
+    push_cast
+    ring
+  · rw [if_neg h, if_neg (fun h' => h h'.symm)]
+
+open scoped Classical in
+lemma joined_sum {K : Type} [Field K] {m : ℕ}
+    (E : Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K)
+    (C : Matrix (Fin (2 * m)) (Fin (2 * m)) K)
+    (hC : ∀ i j, E (oldIndex i) (oldIndex j) = C i j)
+    (hs : E (extraRight m) (extraLeft m) = - E (extraLeft m) (extraRight m)) :
+    (∑ σ : Equiv.Perm (Fin (2 * (m + 1))), if joined σ then term E σ else 0) =
+    ((m : K) + 1) * (2 * (E (extraLeft m) (extraRight m) * pfSum m C)) := by
+  rw [Finset.sum_congr rfl (fun σ _ => ite_joined_sum σ (term E σ)), Finset.sum_comm,
+    Finset.sum_congr rfl (fun i _ => sum_Q_last E i)]
+  rw [Finset.sum_const, last_sum E C hC hs]
+  simp
+
+lemma block_sum {K : Type} [Field K] {m : ℕ}
+    (E : Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K)
+    (C : Matrix (Fin (2 * m)) (Fin (2 * m)) K)
+    (hC : ∀ i j, E (oldIndex i) (oldIndex j) = C i j)
+    (hs : E (extraRight m) (extraLeft m) = - E (extraLeft m) (extraRight m))
+    (h1 : ∀ i, E (oldIndex i) (extraLeft m) = 0)
+    (h3 : ∀ i, E (extraLeft m) (oldIndex i) = 0) :
+    pfSum (m + 1) E =
+    ((m : K) + 1) * (2 * (E (extraLeft m) (extraRight m) * pfSum m C)) := by
   classical
-  rw [← Finset.sum_filter]
-  rw [Finset.sum_subtype (p := fun σ : Perm (m + 1) ↦ Forward σ) _ (fun _ ↦ by simp)]
-  unfold raw
-  apply Fintype.sum_equiv (fixedEquiv m).symm
-  intro σ
-  obtain ⟨τ, rfl⟩ := (fixedEquiv m).surjective σ
-  rw [Equiv.symm_apply_apply]
-  exact q4_extend M τ
-
-private theorem antiOrientedSum {m : ℕ}
-    (M : MM K m) :
-    (∑ σ : Perm (m + 1), if Reverse σ then q4 M σ else 0) =
-      -raw m (fun i j ↦ M (oldIndex i) (oldIndex j)) := by
-  classical
-  rw [← orientedSum M, ← Finset.sum_neg_distrib]
-  apply Fintype.sum_equiv (Equiv.mulRight (swapLast m))
-  intro σ
-  change (if Reverse σ then q4 M σ else 0) =
-    -(if Forward (σ * swapLast m) then q4 M (σ * swapLast m) else 0)
-  have he : Forward (σ * swapLast m) ↔ Reverse σ := by
-    change ((σ * swapLast m) (extraLeft m) = extraLeft m ∧
-      (σ * swapLast m) (extraRight m) = extraRight m) ↔
-      (σ (extraLeft m) = extraRight m ∧ σ (extraRight m) = extraLeft m)
-    simp [swapLast, Equiv.Perm.mul_apply, and_comm]
-  simp only [he, q4_swapLast]
-  split <;> simp
-
-private theorem slotSum_last {m : ℕ}
-    (M : MM K m) :
-    slotSum M (Fin.last m) =
-      (M (extraLeft m) (extraRight m) - M (extraRight m) (extraLeft m)) *
-        raw m (fun i j ↦ M (oldIndex i) (oldIndex j)) := by
-  classical
-  unfold slotSum
-  calc
-    _ = (∑ σ : Perm (m + 1), if Forward σ then q4 M σ else 0) *
-          M (extraLeft m) (extraRight m) +
-        (∑ σ : Perm (m + 1), if Reverse σ then q4 M σ else 0) *
-          M (extraRight m) (extraLeft m) := by
-      rw [Finset.sum_mul, Finset.sum_mul, ← Finset.sum_add_distrib]
-      apply Finset.sum_congr rfl
-      intro σ _
-      change (if Forward σ ∨ Reverse σ then weight M σ else 0) = _
-      by_cases h₁ : Forward σ
-      · have h₂ : ¬Reverse σ := fun h₂ ↦ left_ne_right m (h₁.1.symm.trans h₂.1)
-        simp [h₁, h₂, weight_last]
-      by_cases h₂ : Reverse σ
-      · simp [h₁, h₂, weight_last]
-      · simp [h₁, h₂]
-    _ = _ := by rw [orientedSum, antiOrientedSum]; ring
-
-/-- Split the raw sum according to whether the two final labels are paired together. -/
-theorem bordering (m : ℕ)
-    (M : MM K m) :
-    raw (m + 1) M = raw (m + 1) (clearBorder m M) +
-      ((m : K) + 1) * (M (extraLeft m) (extraRight m) - M (extraRight m) (extraLeft m)) *
-        raw m (fun i j ↦ M (oldIndex i) (oldIndex j)) := by
-  classical
-  apply sub_eq_iff_eq_add'.mp
-  calc
-    raw (m + 1) M - raw (m + 1) (clearBorder m M) =
-        ∑ i : Fin (m + 1), slotSum M i := by
-      rw [raw, raw, ← Finset.sum_sub_distrib]
-      simp only [weight_sub]
-      exact Finset.sum_comm
-    _ = ∑ _i : Fin (m + 1), slotSum M (Fin.last m) := by
-      exact Finset.sum_congr rfl fun i _ ↦ slotSum_eq M i (Fin.last m)
-    _ = _ := by simp [slotSum_last, Nat.cast_add, mul_assoc]
-
-
-theorem enumerate {m : ℕ} (z : q7 m → K) (t : K) :
-    matchingSum z t =
-    (OMA.P467010.P (m+1) (original z) + (t / 2 - 1) *
-      OMA.P467010.P (m+1) (clearBorder m (original z))) /
-      ((2 : K) ^ (m+1) * ((m+1).factorial : K)) * vandermondeProduct z := by
-  classical
-  unfold matchingSum OMA.P467010.P
-  rw [Finset.mul_sum, ← Finset.sum_add_distrib]
-  congr 2
-  refine Finset.sum_congr rfl fun σ _ => ?_
+  rw [← joined_sum E C hC hs]
+  unfold pfSum
+  refine Finset.sum_congr rfl (fun σ _ => ?_)
   by_cases h : joined σ
   · rw [if_pos h]
-    obtain ⟨i, hi⟩ := h
-    have hz : (∏ j : Fin (m+1), clearBorder m (original z)
-        (σ (firstOfPair j)) (σ (secondOfPair j))) = 0 := by
-      apply Finset.prod_eq_zero (Finset.mem_univ i)
-      exact if_pos hi
-    rw [hz]; ring
   · rw [if_neg h]
-    have hn (i : Fin (m+1)) : ¬ marked σ i := fun hi => h ⟨i, hi⟩
-    simp only [clearBorder, if_neg (hn _)]
-    ring
+    unfold term
+    obtain ⟨j, hj⟩ := σ.surjective (extraLeft m)
+    have hjlt := j.isLt
+    let i : Fin (m + 1) := ⟨j.val / 2, by omega⟩
+    have hz : E (σ (firstOfPair i)) (σ (secondOfPair i)) = 0 := by
+      by_cases hp : j.val % 2 = 0
+      · have hji : firstOfPair i = j := by
+          apply Fin.ext; simp only [firstOfPair, i]; omega
+        have hj2 : σ (firstOfPair i) = extraLeft m := by rw [hji, hj]
+        rcases cases3 (σ (secondOfPair i)) with ⟨k, hk⟩ | hk | hk
+        · rw [hj2, hk, h3]
+        · exact absurd (σ.injective (hj2.trans hk.symm)) (first_ne_second i i)
+        · exact absurd ⟨i, Or.inl ⟨hj2, hk⟩⟩ h
+      · have hji : secondOfPair i = j := by
+          apply Fin.ext; simp only [secondOfPair, i]; omega
+        have hj2 : σ (secondOfPair i) = extraLeft m := by rw [hji, hj]
+        rcases cases3 (σ (firstOfPair i)) with ⟨k, hk⟩ | hk | hk
+        · rw [hj2, hk, h1]
+        · exact absurd (σ.injective (hk.trans hj2.symm)) (first_ne_second i i)
+        · exact absurd ⟨i, Or.inr ⟨hk, hj2⟩⟩ h
+    rw [Finset.prod_eq_zero (Finset.mem_univ i) hz, mul_zero]
 
-end Codex467010
-
-namespace OMA.P467010
-
-open OMA.S_mo_467010_c2
-
-variable {K : Type} [Field K]
-
-def zr (m : ℕ) (M : MM K m) :
-    MM K m :=
-  fun r s ↦ if (r = extraLeft m ∧ s = extraRight m) ∨
-      (r = extraRight m ∧ s = extraLeft m) then 0 else M r s
-
-theorem L2 (m : ℕ) (M : MM K m) :
-    P (m + 1) M = P (m + 1) (zr m M) +
-      ((m : K) + 1) * (M (extraLeft m) (extraRight m) - M (extraRight m) (extraLeft m)) *
-        P m (fun i j ↦ M (oldIndex i) (oldIndex j)) := by
-  exact Codex467010.bordering m M
-
-end OMA.P467010
-
-namespace OMA.P467010
-
-open OMA.S_mo_467010_c2 Matrix Finset
-
-variable {K : Type} [Field K]
-
-theorem cong1 {m : ℕ} (M : MM2 K m) (t : q6 m)
-    (β : q6 m → K) (hβ : β t = 0) :
-    P m (fun r s => M r s + β r * M t s + β s * M r t + β r * β s * M t t) = P m M := by
-  have hdet : (1 + replicateCol Unit β * replicateRow Unit (Pi.single t (1 : K))).det = 1 := by
-    rw [Matrix.det_one_add_mul_comm, Matrix.det_unique]
-    simp [Matrix.mul_apply, Pi.single_apply, hβ]
-  have h := L1 (1 + replicateCol Unit β * replicateRow Unit (Pi.single t (1 : K))) M
-  rw [hdet, one_mul] at h
-  rw [← h]
-  congr 1
-  ext r s
-  simp only [Matrix.mul_apply, Matrix.add_apply, Matrix.one_apply, Matrix.transpose_apply,
-    Matrix.replicateCol_apply, Matrix.replicateRow_apply, Finset.univ_unique,
-    Finset.sum_singleton, Pi.single_apply, add_mul, mul_add, Finset.sum_add_distrib, ite_mul,
-    mul_ite, one_mul, mul_one, zero_mul, mul_zero, Finset.sum_ite_eq, Finset.sum_ite_eq',
-    Finset.mem_univ, if_true]
-  ring
-
-theorem Pzero {m : ℕ} (M : MM2 K m) (t : q6 m)
-    (h1 : ∀ s, M t s = 0) (h2 : ∀ r, M r t = 0) : P m M = 0 := by
-  unfold P
-  refine Finset.sum_eq_zero fun σ _ => ?_
-  obtain ⟨⟨i, b⟩, hib⟩ := (e m).surjective (σ.symm t)
-  have hz : ∏ i : Fin m, M (σ (firstOfPair i)) (σ (secondOfPair i)) = 0 := by
-    refine Finset.prod_eq_zero (Finset.mem_univ i) ?_
-    obtain rfl | rfl : b = 0 ∨ b = 1 := by fin_cases b <;> simp
-    · have ht : σ (firstOfPair i) = t := by
-        rw [← e0 i]
-        show σ (e m (i, 0)) = t
-        rw [hib]; simp
-      rw [ht, h1]
-    · have ht : σ (secondOfPair i) = t := by
-        rw [← e1 i]
-        show σ (e m (i, 1)) = t
-        rw [hib]; simp
-      rw [ht, h2]
-  rw [hz, mul_zero]
-
-theorem old_ne_L {m : ℕ} (i : q6 m) : oldIndex i ≠ extraLeft m := by
-  intro h; have := congrArg Fin.val h; simp [oldIndex, extraLeft] at this; omega
-
-theorem old_ne_R {m : ℕ} (i : q6 m) : oldIndex i ≠ extraRight m := by
-  intro h; have := congrArg Fin.val h; simp [oldIndex, extraRight] at this; omega
-
-theorem L_ne_R (m : ℕ) : extraLeft m ≠ extraRight m := by
-  intro h; have := congrArg Fin.val h; simp [extraLeft, extraRight] at this
-
-theorem cases3 {m : ℕ} (r : q7 m) :
-    (∃ i, r = oldIndex i) ∨ r = extraLeft m ∨ r = extraRight m := by
-  by_cases h : r.val < 2 * m
-  · exact Or.inl ⟨⟨r.val, h⟩, Fin.ext rfl⟩
-  · by_cases h2 : r.val = 2 * m
-    · exact Or.inr (Or.inl (Fin.ext h2))
-    · exact Or.inr (Or.inr (Fin.ext (by have := r.isLt; simp [extraRight]; omega)))
-
-theorem star (m : ℕ) (M : MM K m) (w : K) (hw : w ≠ 0)
-    (hLR : M (extraLeft m) (extraRight m) = w) (hRL : M (extraRight m) (extraLeft m) = -w)
-    (hLL : M (extraLeft m) (extraLeft m) = 0) (hRR : M (extraRight m) (extraRight m) = 0)
-    (hL : ∀ s, M (extraLeft m) s = -M s (extraLeft m))
-    (hR : ∀ s, M (extraRight m) s = -M s (extraRight m)) :
-    P (m + 1) M = 2 * ((m : K) + 1) * w * P m (fun i j => M (oldIndex i) (oldIndex j) +
-      (M (oldIndex i) (extraRight m) * M (oldIndex j) (extraLeft m) -
-        M (oldIndex i) (extraLeft m) * M (oldIndex j) (extraRight m)) / w) := by
-  have hne := L_ne_R m
-  set eL := extraLeft m with heL
-  set eR := extraRight m with heR
-  set β : q7 m → K := fun r => if r = eL ∨ r = eR then 0 else M r eL / w with hβ
-  set M1 : MM K m :=
-    fun r s => M r s + β r * M eR s + β s * M r eR + β r * β s * M eR eR with hM1
-  have hP1 : P (m + 1) M1 = P (m + 1) M := cong1 M eR β (by simp [hβ])
-  set γ : q7 m → K := fun r => if r = eL ∨ r = eR then 0 else -M r eR / w with hγ
-  set M2 : MM K m :=
-    fun r s => M1 r s + γ r * M1 eL s + γ s * M1 r eL + γ r * γ s * M1 eL eL with hM2
-  have hP2 : P (m + 1) M2 = P (m + 1) M1 := cong1 M1 eL γ (by simp [hγ])
-  have hβL : β eL = 0 := by simp [hβ]
-  have hβR : β eR = 0 := by simp [hβ]
-  have hγL : γ eL = 0 := by simp [hγ]
-  have hγR : γ eR = 0 := by simp [hγ]
-  have hβo : ∀ i, β (oldIndex i) = M (oldIndex i) eL / w := by
-    intro i; simp [hβ, heL, heR, old_ne_L, old_ne_R]
-  have hγo : ∀ i, γ (oldIndex i) = -M (oldIndex i) eR / w := by
-    intro i; simp [hγ, heL, heR, old_ne_L, old_ne_R]
-  have row : ∀ s, M1 eL s = if s = eR then w else 0 := by
-    intro s
-    rcases cases3 s with ⟨i, rfl⟩ | rfl | rfl
-    · rw [if_neg (old_ne_R i)]
-      simp only [hM1, hβL, hβo, hLR, hRR, hL (oldIndex i)]
-      field_simp
-      ring
-    · rw [if_neg hne]; simp only [hM1]; rw [hβL, hLL]; ring
-    · rw [if_pos rfl]; simp only [hM1]; rw [hβL, hβR, hLR]; ring
-  have col : ∀ r, M1 r eL = if r = eR then -w else 0 := by
-    intro r
-    rcases cases3 r with ⟨i, rfl⟩ | rfl | rfl
-    · rw [if_neg (old_ne_R i)]
-      simp only [hM1, hβL, hβo, hRL, hRR]
-      field_simp
-      ring
-    · rw [if_neg hne]; simp only [hM1]; rw [hβL, hLL]; ring
-    · rw [if_pos rfl]; simp only [hM1]; rw [hβL, hβR, hRL]; ring
-  have row2 : ∀ s, M2 eL s = if s = eR then w else 0 := by
-    intro s; simp only [hM2]; rw [hγL, row s, row eL, if_neg hne]; ring
-  have col2 : ∀ r, M2 r eL = if r = eR then -w else 0 := by
-    intro r; simp only [hM2]; rw [hγL, col r, row eL, if_neg hne]; ring
-  have hz : P (m + 1) (zr m M2) = 0 := by
-    refine Pzero _ eL (fun s => ?_) (fun r => ?_)
-    · simp only [zr]
-      split_ifs with h
-      · rfl
-      · rw [row2 s, if_neg]; intro hs; exact h (Or.inl ⟨rfl, hs⟩)
-    · simp only [zr]
-      split_ifs with h
-      · rfl
-      · rw [col2 r, if_neg]; intro hr; exact h (Or.inr ⟨hr, rfl⟩)
-  have hold : (fun i j => M2 (oldIndex i) (oldIndex j)) = (fun i j : q6 m =>
-      M (oldIndex i) (oldIndex j) + (M (oldIndex i) eR * M (oldIndex j) eL -
-        M (oldIndex i) eL * M (oldIndex j) eR) / w) := by
-    funext i j
-    simp only [hM2]
-    rw [row (oldIndex j), col (oldIndex i), row eL, if_neg (old_ne_R j), if_neg (old_ne_R i),
-      if_neg hne]
-    simp only [hM1, hβo, hRR, hR (oldIndex j)]
-    field_simp
-    ring
-  rw [← hP1, ← hP2, L2 m M2, hz, row2 eR, col2 eR, if_pos rfl, if_pos rfl, hold]
-  ring
-
-theorem scale {m : ℕ} (d : q6 m → K) (N : MM2 K m) :
-    P m (fun i j => d i * d j * N i j) = (∏ k, d k) * P m N := by
-  unfold P
-  rw [Finset.mul_sum]
-  refine Finset.sum_congr rfl fun σ _ => ?_
-  rw [Finset.prod_mul_distrib, ← prod_pairs (fun j => d (σ j)), Equiv.prod_comp σ d]
-  ring
-
-def Bd {m : ℕ} (C : MM2 K m) (u v : q6 m → K) (w : K) :
-    MM K m :=
-  fun r s =>
-    if hr : r.val < 2 * m then
-      (if hs : s.val < 2 * m then C ⟨r.val, hr⟩ ⟨s.val, hs⟩
-        else if s = extraLeft m then u ⟨r.val, hr⟩ else v ⟨r.val, hr⟩)
-    else if hs : s.val < 2 * m then
-      (if r = extraLeft m then -u ⟨s.val, hs⟩ else -v ⟨s.val, hs⟩)
-    else if r = extraLeft m ∧ s = extraRight m then w
-    else if r = extraRight m ∧ s = extraLeft m then -w else 0
-
-theorem Lval (m : ℕ) : (extraLeft m).val = 2 * m := rfl
-theorem Rval (m : ℕ) : (extraRight m).val = 2 * m + 1 := rfl
-theorem Oval {m : ℕ} (i : q6 m) : (oldIndex i).val = i.val := rfl
-
-theorem affine [CharZero K] {m : ℕ} (C : MM2 K m)
-    (u v : q6 m → K) : ∃ α : K, ∀ s : K,
-    P m (fun i j => C i j + s * (v i * u j - u i * v j)) = P m C + s * α := by
-  have hne := L_ne_R m
-  have hRL : extraRight m ≠ extraLeft m := fun h => hne h.symm
-  have hm : ((m : K) + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero m
-  have hOO : ∀ w i j, Bd C u v w (oldIndex i) (oldIndex j) = C i j := by
-    intro w i j; simp [Bd, Oval]
-  have hOL : ∀ w i, Bd C u v w (oldIndex i) (extraLeft m) = u i := by
-    intro w i; simp [Bd, Oval, Lval]
-  have hOR : ∀ w i, Bd C u v w (oldIndex i) (extraRight m) = v i := by
-    intro w i; simp [Bd, Oval, Rval, hRL]
-  have hLO : ∀ w i, Bd C u v w (extraLeft m) (oldIndex i) = -u i := by
-    intro w i; simp [Bd, Oval, Lval]
-  have hRO : ∀ w i, Bd C u v w (extraRight m) (oldIndex i) = -v i := by
-    intro w i; simp [Bd, Oval, Rval, hRL]
-  have hLR : ∀ w, Bd C u v w (extraLeft m) (extraRight m) = w := by
-    intro w; simp [Bd, Lval, Rval]
-  have hRLw : ∀ w, Bd C u v w (extraRight m) (extraLeft m) = -w := by
-    intro w; simp [Bd, Lval, Rval, hRL]
-  have hLL : ∀ w, Bd C u v w (extraLeft m) (extraLeft m) = 0 := by
-    intro w; simp [Bd, Lval, hne]
-  have hRR : ∀ w, Bd C u v w (extraRight m) (extraRight m) = 0 := by
-    intro w; simp [Bd, Rval, hRL]
-  have hzr : ∀ w, zr m (Bd C u v w) = zr m (Bd C u v 1) := by
-    intro w
-    funext r s
-    simp only [zr]
-    split_ifs with h
-    · rfl
-    · rcases cases3 r with ⟨i, rfl⟩ | rfl | rfl <;> rcases cases3 s with ⟨j, rfl⟩ | rfl | rfl <;>
-        first
-        | simp [hOO, hOL, hOR, hLO, hRO, hLL, hRR]
-        | exact absurd (Or.inl ⟨rfl, rfl⟩) h
-        | exact absurd (Or.inr ⟨rfl, rfl⟩) h
-  refine ⟨P (m + 1) (zr m (Bd C u v 1)) / (2 * ((m : K) + 1)), fun s => ?_⟩
-  by_cases hs : s = 0
-  · subst hs; simp
-  · have h1 := star m (Bd C u v s⁻¹) s⁻¹ (inv_ne_zero hs) (hLR _) (hRLw _) (hLL _) (hRR _)
-      (fun t => by
-        rcases cases3 t with ⟨j, rfl⟩ | rfl | rfl
-        · rw [hLO, hOL]
-        · rw [hLL]; ring
-        · rw [hLR, hRLw]; ring)
-      (fun t => by
-        rcases cases3 t with ⟨j, rfl⟩ | rfl | rfl
-        · rw [hRO, hOR]
-        · rw [hRLw, hLR]
-        · rw [hRR]; ring)
-    have h2 := L2 m (Bd C u v s⁻¹)
-    rw [hzr, hLR, hRLw] at h2
-    simp only [hOO, hOL, hOR] at h1 h2
-    have h3 : (fun i j => C i j + (v i * u j - u i * v j) / s⁻¹) =
-        (fun i j => C i j + s * (v i * u j - u i * v j)) := by
-      funext i j; field_simp
-    rw [h3, h2] at h1
-    field_simp at h1 ⊢
-    linear_combination -h1
-
-theorem split {m : ℕ} (f : q7 m → K) :
-    ∏ r, f r = (∏ i : q6 m, f (oldIndex i)) * f (extraLeft m) * f (extraRight m) := by
-  have h := Fin.prod_univ_castSucc (n := 2 * m + 1) (M := K) f
-  have h' := Fin.prod_univ_castSucc (n := 2 * m) (M := K)
-    (fun i : Fin (2 * m + 1) => f (Fin.castSucc i))
-  refine h.trans ?_
-  rw [h']
-  rfl
-
-theorem vsplit {m : ℕ} (z : q7 m → K) :
+lemma vand_split {K : Type} [Field K] {m : ℕ} (z : Fin (2 * (m + 1)) → K) :
     vandermondeProduct z = vandermondeProduct (fun i => z (oldIndex i)) *
-      (∏ i : q6 m, (z (oldIndex i) - z (extraLeft m)) *
-        (z (oldIndex i) - z (extraRight m))) * (z (extraLeft m) - z (extraRight m)) := by
-  have hI : ∀ (n : ℕ) (r : Fin n) (g : Fin n → K),
-      ∏ s ∈ Finset.Ioi r, g s = ∏ s, if r < s then g s else 1 := by
-    intro n r g
+      (∏ i, (z (oldIndex i) - z (extraLeft m)) * (z (oldIndex i) - z (extraRight m))) *
+      (z (extraLeft m) - z (extraRight m)) := by
+  have e : ∀ {n : ℕ} (x : Fin n → K), vandermondeProduct x =
+      ∏ i, ∏ j, if i < j then x i - x j else 1 := by
+    intro n x
+    unfold vandermondeProduct
+    refine Finset.prod_congr rfl (fun i _ => ?_)
     rw [← Finset.prod_filter]
+    refine Finset.prod_congr ?_ (fun _ _ => rfl)
+    ext j; simp
+  rw [e, e, prod_split]
+  have oo : ∀ i j : Fin (2 * m), oldIndex i < oldIndex j ↔ i < j := fun i j => Iff.rfl
+  have ol : ∀ i : Fin (2 * m), oldIndex i < extraLeft m := fun i => i.isLt
+  have or' : ∀ i : Fin (2 * m), oldIndex i < extraRight m := fun i => Nat.lt_succ_of_lt i.isLt
+  have lr : extraLeft m < extraRight m := Nat.lt_succ_self _
+  simp only [prod_split, oo, ol, or', lr, if_true, lt_irrefl, if_false, (ol _).not_gt,
+    (or' _).not_gt, lr.not_gt, Finset.prod_const_one, one_mul, mul_one, mul_assoc,
+    Finset.prod_mul_distrib]
+
+/-- bordered upper triangular matrix -/
+def bord {K : Type} [Field K] {m : ℕ} (p c d : Fin (2 * m) → K) :
+    Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K := fun i j =>
+  if hi : i.val < 2 * m then
+    (if j.val = i.val then p ⟨i.val, hi⟩ else if j = extraLeft m then c ⟨i.val, hi⟩
+      else if j = extraRight m then d ⟨i.val, hi⟩ else 0)
+  else if i = j then 1 else 0
+
+section
+variable {K : Type} [Field K] {m : ℕ} (p c d : Fin (2 * m) → K)
+
+lemma bord_oo (i j : Fin (2 * m)) :
+    bord p c d (oldIndex i) (oldIndex j) = if i = j then p i else 0 := by
+  have := i.isLt
+  simp only [bord, old_ne_left, old_ne_right, if_false]
+  simp [oldIndex, Fin.ext_iff, eq_comm]
+
+lemma bord_ol (i : Fin (2 * m)) : bord p c d (oldIndex i) (extraLeft m) = c i := by
+  have := i.isLt
+  have h : 2 * m ≠ i.val := by omega
+  simp [bord, oldIndex, extraLeft, h]
+
+lemma bord_or (i : Fin (2 * m)) : bord p c d (oldIndex i) (extraRight m) = d i := by
+  have := i.isLt
+  have h : 2 * m + 1 ≠ i.val := by omega
+  simp [bord, oldIndex, extraRight, extraLeft, h]
+
+lemma bord_l (j) : bord p c d (extraLeft m) j = if extraLeft m = j then 1 else 0 := by
+  simp [bord, extraLeft]
+
+lemma bord_r (j) : bord p c d (extraRight m) j = if extraRight m = j then 1 else 0 := by
+  simp [bord, extraRight]
+
+lemma bord_det : (bord p c d).det = ∏ i, p i := by
+  rw [Matrix.det_of_isUpperTriangular, prod_split]
+  · simp [bord_oo, bord_l, bord_r]
+  · intro i j hij
+    have hij' : j < i := hij
+    rcases cases3 i with ⟨i, rfl⟩ | rfl | rfl
+    · rcases cases3 j with ⟨j, rfl⟩ | rfl | rfl
+      · rw [bord_oo, if_neg]
+        rintro rfl
+        exact lt_irrefl _ hij'
+      · exact absurd hij' (not_lt.mpr (le_of_lt (show oldIndex i < extraLeft m from i.isLt)))
+      · exact absurd hij' (not_lt.mpr (le_of_lt
+          (show oldIndex i < extraRight m from Nat.lt_succ_of_lt i.isLt)))
+    · rw [bord_l, if_neg hij'.ne']
+    · rw [bord_r, if_neg hij'.ne']
+
+lemma congr_entry (E : Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K) (i j) :
+    (bord p c d * E * (bord p c d).transpose) i j =
+      ∑ l, bord p c d j l * (∑ k, bord p c d i k * E k l) := by
+  rw [Matrix.mul_apply]
+  refine Finset.sum_congr rfl (fun l _ => ?_)
+  rw [Matrix.mul_apply, Matrix.transpose_apply, mul_comm]
+
+lemma row_old (i : Fin (2 * m)) (f : Fin (2 * (m + 1)) → K) :
+    ∑ k, bord p c d (oldIndex i) k * f k =
+      p i * f (oldIndex i) + c i * f (extraLeft m) + d i * f (extraRight m) := by
+  rw [sum_split]
+  simp [bord_oo, bord_ol, bord_or]
+
+lemma row_l (f : Fin (2 * (m + 1)) → K) :
+    ∑ k, bord p c d (extraLeft m) k * f k = f (extraLeft m) := by
+  simp [bord_l]
+
+lemma row_r (f : Fin (2 * (m + 1)) → K) :
+    ∑ k, bord p c d (extraRight m) k * f k = f (extraRight m) := by
+  simp [bord_r]
+end
+
+open scoped Classical in
+noncomputable def tweak {K : Type} [Field K] {m : ℕ} (z : Fin (2 * (m + 1)) → K) (s : K) :
+    Matrix (Fin (2 * (m + 1))) (Fin (2 * (m + 1))) K := fun i j =>
+  (if (i = extraLeft m ∧ j = extraRight m) ∨ (i = extraRight m ∧ j = extraLeft m) then s else 1)
+    * original z i j
+
+open scoped Classical in
+lemma term_tweak {K : Type} [Field K] {m : ℕ} (z : Fin (2 * (m + 1)) → K) (s : K)
+    (σ : Equiv.Perm (Fin (2 * (m + 1)))) :
+    term (tweak z s) σ = (if joined σ then s else 1) * term (original z) σ := by
+  have h : ∀ i : Fin (m + 1), tweak z s (σ (firstOfPair i)) (σ (secondOfPair i)) =
+      (if Q i σ then s else 1) * original z (σ (firstOfPair i)) (σ (secondOfPair i)) := by
+    intro i
+    unfold tweak
     congr 1
-    ext s; simp
-  unfold vandermondeProduct
-  simp_rw [hI]
-  rw [split]
-  simp_rw [split]
-  have a1 : ∀ i j : q6 m, (oldIndex i < oldIndex j) ↔ i < j := by
-    intro i j; rw [Fin.lt_def, Oval, Oval, Fin.lt_def]
-  have a2 : ∀ i : q6 m, oldIndex i < extraLeft m := by
-    intro i; rw [Fin.lt_def, Oval, Lval]; exact i.isLt
-  have a3 : ∀ i : q6 m, oldIndex i < extraRight m := by
-    intro i; rw [Fin.lt_def, Oval, Rval]; omega
-  have a4 : ∀ i : q6 m, ¬ extraLeft m < oldIndex i := by
-    intro i; rw [Fin.lt_def, Oval, Lval]; omega
-  have a5 : ∀ i : q6 m, ¬ extraRight m < oldIndex i := by
-    intro i; rw [Fin.lt_def, Oval, Rval]; omega
-  have a6 : extraLeft m < extraRight m := by rw [Fin.lt_def, Lval, Rval]; omega
-  simp only [a1, a2, a3, a4, a5, a6, if_true, if_false, lt_irrefl, not_lt_of_gt a6,
-    Finset.prod_const_one, one_mul, mul_one, Finset.prod_mul_distrib]
+    exact if_congr Iff.rfl rfl rfl
+  rw [← prod_joined]
+  unfold term
+  rw [Finset.prod_congr rfl (fun i _ => h i), Finset.prod_mul_distrib]
   ring
 
-theorem old_inj {m : ℕ} {i j : q6 m} (h : oldIndex i = oldIndex j) : i = j := by
-  have h' := congrArg Fin.val h
-  rw [Oval, Oval] at h'
-  exact Fin.ext h'
+noncomputable def mix {K : Type} [Field K] {m : ℕ} (z : Fin (2 * (m + 1)) → K) (t : K) :
+    Matrix (Fin (2 * m)) (Fin (2 * m)) K := fun i j =>
+  scaled (fun i => z (oldIndex i)) (z (extraLeft m)) (z (extraRight m)) i j
+      + t * (OMA.S_mo_467010_c2.midpoint (fun i => z (oldIndex i)) (z (extraLeft m))
+          (z (extraRight m)) i j
+        - scaled (fun i => z (oldIndex i)) (z (extraLeft m)) (z (extraRight m)) i j)
 
-end OMA.P467010
-
-namespace OMA.P467010
-open OMA.S_mo_467010_c2
-
-theorem model {K : Type} [Field K] [CharZero K] {m : ℕ}
-    (z : q7 m → K) (hz : Function.Injective z) (t : K) :
-    let x := fun i : q6 m => z (oldIndex i)
-    let B := midpoint x (z (extraLeft m)) (z (extraRight m))
-    let C := scaled x (z (extraLeft m)) (z (extraRight m))
-    pfaffian m (fun i j => C i j + t * (B i j - C i j)) * vandermondeProduct x =
-      matchingSum z t := by
-  dsimp only
+lemma key {K : Type} [Field K] [CharZero K] (m : ℕ)
+    (z : Fin (2 * (m + 1)) → K) (hz : Function.Injective z) (t : K) :
+    pfaffian m (mix z t) *
+      vandermondeProduct (fun i => z (oldIndex i)) = matchingSum z t := by
+  classical
   have hab : z (extraLeft m) - z (extraRight m) ≠ 0 :=
-    sub_ne_zero.mpr (fun h => L_ne_R m (hz h))
-  have hxa : ∀ i, z (oldIndex i) - z (extraLeft m) ≠ 0 :=
-    fun i => sub_ne_zero.mpr (fun h => old_ne_L i (hz h))
-  have hxb : ∀ i, z (oldIndex i) - z (extraRight m) ≠ 0 :=
-    fun i => sub_ne_zero.mpr (fun h => old_ne_R i (hz h))
-  have hxx : ∀ i j : q6 m, i ≠ j → z (oldIndex i) - z (oldIndex j) ≠ 0 :=
-    fun i j hij => sub_ne_zero.mpr (fun h => hij (old_inj (hz h)))
+    sub_ne_zero.mpr (fun h => left_ne_right m (hz h))
+  have hxa : ∀ i, z (oldIndex i) - z (extraLeft m) ≠ 0 := fun i =>
+    sub_ne_zero.mpr (fun h => old_ne_left i (hz h))
+  have hxb : ∀ i, z (oldIndex i) - z (extraRight m) ≠ 0 := fun i =>
+    sub_ne_zero.mpr (fun h => old_ne_right i (hz h))
+  have hxx : ∀ i j : Fin (2 * m), i ≠ j → z (oldIndex i) - z (oldIndex j) ≠ 0 := fun i j hij =>
+    sub_ne_zero.mpr (fun h => hij ((oldEmb m).injective (hz h)))
+  have hm1 : (m : K) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero m
+  have hfac : (m.factorial : K) ≠ 0 := by exact_mod_cast m.factorial_ne_zero
   have h2 : (2 : K) ≠ 0 := two_ne_zero
-  have hm1 : ((m : K) + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero m
-  have hfac : ((m.factorial : ℕ) : K) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero m
-  obtain ⟨α, hα⟩ := affine (original (fun i => z (oldIndex i)))
-    (fun i => (z (oldIndex i) - z (extraLeft m))⁻¹) (fun i => (z (oldIndex i) - z (extraRight m))⁻¹)
-  have hskew : ∀ r s, original z r s = -original z s r := by
-    intro r s
-    unfold original
-    by_cases h : r = s
-    · subst h; simp
-    · rw [if_neg h, if_neg (Ne.symm h), neg_inv, neg_sub]
-  have e1 : ∀ i j : q6 m, original z (oldIndex i) (oldIndex j) =
-      original (fun i => z (oldIndex i)) i j := by
-    intro i j
-    unfold original
-    by_cases h : i = j
-    · subst h; simp
-    · rw [if_neg (fun h' => h (old_inj h')), if_neg h]
-  have e2 : ∀ i, original z (oldIndex i) (extraLeft m) =
-      (z (oldIndex i) - z (extraLeft m))⁻¹ := by
-    intro i; unfold original; rw [if_neg (old_ne_L i)]
-  have e3 : ∀ i, original z (oldIndex i) (extraRight m) =
-      (z (oldIndex i) - z (extraRight m))⁻¹ := by
-    intro i; unfold original; rw [if_neg (old_ne_R i)]
-  have hLR : original z (extraLeft m) (extraRight m) =
-      (z (extraLeft m) - z (extraRight m))⁻¹ := by
-    unfold original; rw [if_neg (L_ne_R m)]
-  have hbig := star m (original z) (z (extraLeft m) - z (extraRight m))⁻¹ (inv_ne_zero hab)
-    hLR (by rw [hskew, hLR]) (by simp [original]) (by simp [original])
-    (fun s => hskew _ _) (fun s => hskew _ _)
-  have hin : (fun i j : q6 m => original z (oldIndex i) (oldIndex j) +
-      (original z (oldIndex i) (extraRight m) * original z (oldIndex j) (extraLeft m) -
-        original z (oldIndex i) (extraLeft m) * original z (oldIndex j) (extraRight m)) /
-          (z (extraLeft m) - z (extraRight m))⁻¹) =
-      (fun i j => original (fun i => z (oldIndex i)) i j + (z (extraLeft m) - z (extraRight m)) *
-        ((z (oldIndex i) - z (extraRight m))⁻¹ * (z (oldIndex j) - z (extraLeft m))⁻¹ -
-          (z (oldIndex i) - z (extraLeft m))⁻¹ * (z (oldIndex j) - z (extraRight m))⁻¹)) := by
-    funext i j
-    rw [e1, e2, e2, e3, e3, div_inv_eq_mul]; ring
-  rw [hin, hα] at hbig
-  have border := L2 m (original z)
-  rw [hskew (extraRight m) (extraLeft m), hLR] at border
-  simp only [e1] at border
-  have sep := eq_sub_of_add_eq border.symm
-  rw [hbig] at sep
-  have hmid :
-      (fun i j : q6 m =>
-        scaled (fun i => z (oldIndex i)) (z (extraLeft m)) (z (extraRight m)) i j +
-        t * (midpoint (fun i => z (oldIndex i)) (z (extraLeft m)) (z (extraRight m)) i j -
-          scaled (fun i => z (oldIndex i)) (z (extraLeft m)) (z (extraRight m)) i j)) =
-      (fun i j => ((z (oldIndex i) - z (extraLeft m)) * (z (oldIndex i) - z (extraRight m))) *
-        ((z (oldIndex j) - z (extraLeft m)) * (z (oldIndex j) - z (extraRight m))) *
-        (original (fun i => z (oldIndex i)) i j + (t * (z (extraLeft m) - z (extraRight m)) / 2) *
-        ((z (oldIndex i) - z (extraRight m))⁻¹ * (z (oldIndex j) - z (extraLeft m))⁻¹ -
-          (z (oldIndex i) - z (extraLeft m))⁻¹ * (z (oldIndex j) - z (extraRight m))⁻¹))) := by
-    funext i j
-    unfold OMA.S_mo_467010_c2.midpoint scaled original
-    by_cases h : i = j
-    · subst h; simp only [↓reduceIte]; ring
-    · rw [if_neg h, if_neg h, if_neg h]
-      have := hxx i j h
+  have hms : matchingSum z t =
+      (∑ σ : Equiv.Perm (Fin (2 * (m + 1))), (if joined σ then 1 else t / 2) * term (original z) σ) /
+        ((2 : K) ^ (m + 1) * ((m + 1).factorial : K)) * vandermondeProduct z := by
+    rfl
+  have hpf : ∀ C' : Matrix (Fin (2 * m)) (Fin (2 * m)) K,
+      pfaffian m C' = pfSum m C' / ((2 : K) ^ m * (m.factorial : K)) := fun _ => rfl
+  rw [hms, hpf, vand_split z, Nat.factorial_succ]
+  set P0 : K := ∏ i, (z (oldIndex i) - z (extraLeft m)) * (z (oldIndex i) - z (extraRight m))
+    with hP0
+  set V : K := vandermondeProduct (fun i => z (oldIndex i)) with hV
+  have hoo : ∀ i j : Fin (2 * m), oldIndex i = oldIndex j ↔ i = j := fun i j =>
+    (oldEmb m).injective.eq_iff
+  by_cases ht : t = 0
+  · subst ht
+    have hJ := joined_sum (original z) (original (fun i => z (oldIndex i)))
+      (by intro i j; simp only [original, hoo])
+      (by
+        simp only [original, left_ne_right m, (left_ne_right m).symm, if_false]
+        rw [← neg_sub, inv_neg])
+    have hsum : (∑ σ : Equiv.Perm (Fin (2 * (m + 1))),
+        (if joined σ then 1 else (0 : K) / 2) * term (original z) σ) =
+        ∑ σ : Equiv.Perm (Fin (2 * (m + 1))), if joined σ then term (original z) σ else 0 := by
+      refine Finset.sum_congr rfl (fun σ _ => ?_)
+      split_ifs <;> simp
+    have hL : original z (extraLeft m) (extraRight m) =
+        (z (extraLeft m) - z (extraRight m))⁻¹ := by
+      simp only [original, left_ne_right m, if_false]
+    have hC := pfSum_congr m (original (fun i => z (oldIndex i)))
+      (Matrix.diagonal (fun i => (z (oldIndex i) - z (extraLeft m)) *
+        (z (oldIndex i) - z (extraRight m))))
+    have hM : (Matrix.diagonal (fun i => (z (oldIndex i) - z (extraLeft m)) *
+        (z (oldIndex i) - z (extraRight m))) * original (fun i => z (oldIndex i)) *
+        (Matrix.diagonal (fun i => (z (oldIndex i) - z (extraLeft m)) *
+        (z (oldIndex i) - z (extraRight m)))).transpose) = mix z 0 := by
+      ext i j
+      rw [Matrix.diagonal_transpose, Matrix.mul_diagonal, Matrix.diagonal_mul]
+      simp only [original, scaled, mix]
+      split_ifs
+      · simp
+      · rw [div_eq_mul_inv]; ring
+    rw [hM, Matrix.det_diagonal, ← hP0] at hC
+    rw [hC, hsum, hJ, hL, pow_succ]
+    push_cast
+    field_simp
+  · have hsum : (∑ σ : Equiv.Perm (Fin (2 * (m + 1))),
+        (if joined σ then 1 else t / 2) * term (original z) σ) =
+        t / 2 * pfSum (m + 1) (tweak z (2 / t)) := by
+      unfold pfSum
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl (fun σ _ => ?_)
+      rw [term_tweak]
+      split_ifs
+      · field_simp
+      · ring
+    have too : ∀ i j, tweak z (2 / t) (oldIndex i) (oldIndex j) =
+        if i = j then 0 else (z (oldIndex i) - z (oldIndex j))⁻¹ := by
+      intro i j
+      simp [tweak, original, old_ne_left, old_ne_right, hoo]
+    have tol : ∀ i, tweak z (2 / t) (oldIndex i) (extraLeft m) =
+        (z (oldIndex i) - z (extraLeft m))⁻¹ := by
+      intro i
+      simp [tweak, original, old_ne_left, old_ne_right]
+    have tor : ∀ i, tweak z (2 / t) (oldIndex i) (extraRight m) =
+        (z (oldIndex i) - z (extraRight m))⁻¹ := by
+      intro i
+      simp [tweak, original, old_ne_left, old_ne_right]
+    have tlo : ∀ i, tweak z (2 / t) (extraLeft m) (oldIndex i) =
+        -(z (oldIndex i) - z (extraLeft m))⁻¹ := by
+      intro i
+      simp only [tweak, original, old_ne_left, old_ne_right, (old_ne_left i).symm, if_false,
+        and_false, or_false, one_mul]
+      rw [← neg_sub, inv_neg]
+    have tro : ∀ i, tweak z (2 / t) (extraRight m) (oldIndex i) =
+        -(z (oldIndex i) - z (extraRight m))⁻¹ := by
+      intro i
+      simp only [tweak, original, old_ne_left, old_ne_right, (old_ne_right i).symm, if_false,
+        and_false, or_false, one_mul]
+      rw [← neg_sub, inv_neg]
+    have tll : tweak z (2 / t) (extraLeft m) (extraLeft m) = 0 := by
+      simp [tweak, original]
+    have trr : tweak z (2 / t) (extraRight m) (extraRight m) = 0 := by
+      simp [tweak, original]
+    have tlr : tweak z (2 / t) (extraLeft m) (extraRight m) =
+        2 / t * (z (extraLeft m) - z (extraRight m))⁻¹ := by
+      simp [tweak, original, left_ne_right m]
+    have trl : tweak z (2 / t) (extraRight m) (extraLeft m) =
+        -(2 / t * (z (extraLeft m) - z (extraRight m))⁻¹) := by
+      simp only [tweak, original, (left_ne_right m).symm, if_false, and_self, or_true, if_true]
+      rw [← neg_sub (z (extraLeft m)), inv_neg, mul_neg]
+    let p : Fin (2 * m) → K := fun i =>
+      (z (oldIndex i) - z (extraLeft m)) * (z (oldIndex i) - z (extraRight m))
+    let c : Fin (2 * m) → K := fun i =>
+      -(z (oldIndex i) - z (extraLeft m)) * (t / 2 * (z (extraLeft m) - z (extraRight m)))
+    let d : Fin (2 * m) → K := fun i =>
+      (z (oldIndex i) - z (extraRight m)) * (t / 2 * (z (extraLeft m) - z (extraRight m)))
+    have hG := pfSum_congr (m + 1) (tweak z (2 / t)) (bord p c d)
+    rw [bord_det] at hG
+    have rL : ∀ i, p i * (z (oldIndex i) - z (extraLeft m))⁻¹ + c i * 0 +
+        d i * -(2 / t * (z (extraLeft m) - z (extraRight m))⁻¹) = 0 := by
+      intro i
       have := hxa i
-      have := hxa j
-      have := hxb i
-      have := hxb j
+      simp only [p, c, d]
       field_simp
       ring
-  have hPm := scale (fun i : q6 m =>
-    (z (oldIndex i) - z (extraLeft m)) * (z (oldIndex i) - z (extraRight m)))
-    (fun i j => original (fun i => z (oldIndex i)) i j +
-        (t * (z (extraLeft m) - z (extraRight m)) / 2) *
-        ((z (oldIndex i) - z (extraRight m))⁻¹ * (z (oldIndex j) - z (extraLeft m))⁻¹ -
-          (z (oldIndex i) - z (extraLeft m))⁻¹ * (z (oldIndex j) - z (extraRight m))⁻¹))
-  rw [hα] at hPm
-  rw [Codex467010.enumerate]
-  change pfaffian m _ * _ = (P (m+1) (original z) + (t / 2 - 1) *
-    P (m+1) (zr m (original z))) / _ * _
-  have p2 : ∀ A : MM2 K m,
-      pfaffian m A = P m A / ((2 : K) ^ m * (m.factorial : K)) := fun _ => rfl
-  erw [hmid, p2, hPm, hbig, sep, vsplit z, Nat.factorial_succ]
-  push_cast
-  field_simp
-  ring
+    have rR : ∀ i, p i * (z (oldIndex i) - z (extraRight m))⁻¹ +
+        c i * (2 / t * (z (extraLeft m) - z (extraRight m))⁻¹) + d i * 0 = 0 := by
+      intro i
+      have := hxb i
+      simp only [p, c, d]
+      field_simp
+      ring
+    have hB := block_sum (bord p c d * tweak z (2 / t) * (bord p c d).transpose) (mix z t)
+      (by
+        intro i j
+        rw [congr_entry, row_old, row_old, row_old, row_old, too, tol, tor, tll, trr, tlr, trl,
+          tlo, tro, rL, rR]
+        have h1 := hxa i
+        have h2 := hxb i
+        have h3 := hxa j
+        have h4 := hxb j
+        simp only [mix, scaled, OMA.S_mo_467010_c2.midpoint, p, c, d]
+        by_cases hij : i = j
+        · subst hij
+          simp only [if_true]
+          field_simp
+          ring
+        · have h5 := hxx i j hij
+          simp only [hij, if_false]
+          field_simp
+          ring)
+      (by
+        rw [congr_entry, congr_entry, row_l, row_r, row_r, row_l, tlr, trl])
+      (by
+        intro i
+        rw [congr_entry, row_l, row_old, tol, tll, trl, rL])
+      (by
+        intro i
+        rw [congr_entry, row_old, row_l, row_l, row_l, tlo, tll, tlr]
+        have h1 := hxa i
+        simp only [p, c, d]
+        field_simp
+        ring)
+    rw [congr_entry, row_r, row_l, tlr, hG] at hB
+    have hpP : ∏ i, p i = P0 := rfl
+    rw [hpP] at hB
+    rw [hsum]
+    push_cast
+    have e1 : ∀ N : K, t / 2 * pfSum (m + 1) (tweak z (2 / t)) / N *
+        (V * P0 * (z (extraLeft m) - z (extraRight m))) =
+        t / 2 * (P0 * pfSum (m + 1) (tweak z (2 / t))) / N *
+        (V * (z (extraLeft m) - z (extraRight m))) := by
+      intro N; ring
+    rw [e1, hB, pow_succ]
+    field_simp
 
-end OMA.P467010
+end OMA_Helpers
 
-open OMA.S_mo_467010_c2 OMA.P467010 in
 theorem OMA.solution : type_of% @OMA.S_mo_467010_c2.main := by
-  intro K _ _ m _ z hz
-  dsimp only
-  have h := OMA.P467010.model z hz
-  have hc := h 0
-  have hb := h 1
-  simp only [zero_mul, add_zero] at hc
-  simp only [one_mul, add_sub_cancel] at hb
-  have ha : pfaffian (m + 1) (original z) * vandermondeProduct z = matchingSum z 2 := by
-    classical
-    simp [matchingSum, pfaffian]
-  refine ⟨h, hc, hb, ha, ?_⟩
-  rw [sub_mul, mul_assoc, hc, hb, ha]
-  simp only [Codex467010.enumerate]
+  intro K _ _ m hm z hz x a b B C
+  have hk := OMA_Helpers.key m z hz
+  have h0 : pfaffian m C * vandermondeProduct x = matchingSum z 0 := by
+    have e : OMA_Helpers.mix z 0 = C := by
+      funext i j
+      show C i j + 0 * (B i j - C i j) = C i j
+      ring
+    rw [← hk 0, e]
+  have h1 : pfaffian m B * vandermondeProduct x = matchingSum z 1 := by
+    have e : OMA_Helpers.mix z 1 = B := by
+      funext i j
+      show C i j + 1 * (B i j - C i j) = B i j
+      ring
+    rw [← hk 1, e]
+  have h2 : pfaffian (m + 1) (original z) * vandermondeProduct z = matchingSum z 2 := by
+    unfold matchingSum pfaffian
+    have h22 : (2 : K) / 2 = 1 := div_self two_ne_zero
+    simp only [h22, ite_self, one_mul]
+  have h3 : matchingSum z 2 = 2 * matchingSum z 1 - matchingSum z 0 := by
+    unfold matchingSum
+    have : ∀ S0 S1 S2 N V : K, S2 = 2 * S1 - S0 →
+        S2 / N * V = 2 * (S1 / N * V) - S0 / N * V := by
+      intro S0 S1 S2 N V h
+      rw [h]; ring
+    apply this
+    rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl (fun σ _ => ?_)
+    have h22 : (2 : K) / 2 = 1 := div_self two_ne_zero
+    split_ifs
+    · ring
+    · rw [h22]
+      have h23 : (2 : K) * (1 / 2) = 1 := by rw [mul_one_div, h22]
+      rw [← mul_assoc, ← mul_assoc, h23]; ring
+  refine ⟨hk, h0, h1, h2, ?_⟩
+  rw [h2, h3, ← h1, ← h0]
   ring
