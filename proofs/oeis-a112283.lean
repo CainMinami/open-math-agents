@@ -92,7 +92,7 @@ theorem dvd_coeff_pow {q : ℤ} {f : PowerSeries ℤ} (hf : ∀ j, q ∣ coeff j
 
 theorem frob_poly {p : ℕ} (hp : p.Prime) (P : Polynomial ℤ) (k : ℕ) :
     (p : ℤ) ∣ (P ^ p - Polynomial.expand ℤ p P).coeff k := by
-  haveI := Fact.mk hp
+  have := Fact.mk hp
   rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
   have h : Polynomial.map (Int.castRingHom (ZMod p)) (P ^ p - Polynomial.expand ℤ p P) = 0 := by
     rw [Polynomial.map_sub, Polynomial.map_pow, Polynomial.map_expand, ZMod.expand_card, sub_self]
@@ -100,50 +100,29 @@ theorem frob_poly {p : ℕ} (hp : p.Prime) (P : Polynomial ℤ) (k : ℕ) :
   simp only [Polynomial.coeff_map, Polynomial.coeff_zero, eq_intCast] at h2
   exact h2
 
-theorem frob_poly2 {p : ℕ} (hp : p.Prime) (P : Polynomial ℤ) (k : ℕ) :
-    (p : ℤ) ^ 2 ∣ (P ^ (p ^ 2) - Polynomial.expand ℤ p (P ^ p)).coeff k := by
-  have h1 : (p : Polynomial ℤ) ∣ P ^ p - Polynomial.expand ℤ p P := by
+theorem frob {p : ℕ} (hp : p.Prime) (B : PowerSeries ℤ) (e k : ℕ) :
+    (p : ℤ) ^ (e+1) ∣ coeff k (B ^ (p ^ (e+1))) -
+      if p ∣ k then coeff (k/p) (B ^ (p^e)) else 0 := by
+  let P := trunc (k+1) B
+  have h : (p : Polynomial ℤ) ∣ P ^ p - Polynomial.expand ℤ p P := by
     rw [← map_natCast (Polynomial.C (R := ℤ)) p]
     exact (Polynomial.C_dvd_iff_dvd_coeff _ _).mpr (frob_poly hp P)
-  have h2 := dvd_sub_pow_of_dvd_sub h1 1
-  have e1 : P ^ (p ^ 2) = (P ^ p) ^ p ^ 1 := by rw [pow_one, ← pow_mul, sq]
-  have e2 : Polynomial.expand ℤ p (P ^ p) = (Polynomial.expand ℤ p P) ^ p ^ 1 := by
-    rw [pow_one, map_pow]
-  have h3 : Polynomial.C ((p : ℤ) ^ 2) ∣ P ^ (p ^ 2) - Polynomial.expand ℤ p (P ^ p) := by
-    rw [map_pow Polynomial.C (p : ℤ) 2, map_natCast Polynomial.C p, e1, e2]
-    exact h2
-  exact (Polynomial.C_dvd_iff_dvd_coeff _ _).mp h3 k
+  have d : Polynomial.C ((p : ℤ) ^ (e+1)) ∣
+      P ^ (p ^ (e+1)) - Polynomial.expand ℤ p (P ^ (p^e)) := by
+    rw [map_pow, map_natCast, pow_succ' p, pow_mul, map_pow]
+    exact dvd_sub_pow_of_dvd_sub h e
+  have c := (Polynomial.C_dvd_iff_dvd_coeff _ _).mp d k
+  rw [Polynomial.coeff_sub, Polynomial.coeff_expand hp.pos] at c
+  rw [coeff_pow_eq_trunc B (k+1) _ k (by omega),
+    coeff_pow_eq_trunc B (k+1) _ (k/p) (Nat.lt_succ_of_le (Nat.div_le_self _ _))]
+  exact c
 
 theorem frob_ndvd {p : ℕ} (hp : p.Prime) (B : PowerSeries ℤ) {k : ℕ} (hk : ¬ p ∣ k) :
-    (p : ℤ) ∣ coeff k (B ^ p) := by
-  have h := frob_poly hp (PowerSeries.trunc (k + 1) B) k
-  rw [Polynomial.coeff_sub, Polynomial.coeff_expand hp.pos, if_neg hk, sub_zero] at h
-  rw [coeff_pow_eq_trunc B (k + 1) p k (Nat.lt_succ_self k)]
-  exact h
-
-theorem frob_mul {p : ℕ} (hp : p.Prime) (B : PowerSeries ℤ) (j : ℕ) :
-    (p : ℤ) ∣ coeff (p * j) (B ^ p) - coeff j B := by
-  have hj : j < p * j + 1 := Nat.lt_succ_of_le (Nat.le_mul_of_pos_left j hp.pos)
-  have h := frob_poly hp (PowerSeries.trunc (p * j + 1) B) (p * j)
-  rw [Polynomial.coeff_sub, Polynomial.coeff_expand_mul' hp.pos, coeff_trunc, if_pos hj] at h
-  rw [coeff_pow_eq_trunc B (p * j + 1) p (p * j) (Nat.lt_succ_self _)]
-  exact h
-
-theorem frob2_ndvd {p : ℕ} (hp : p.Prime) (B : PowerSeries ℤ) {k : ℕ} (hk : ¬ p ∣ k) :
-    (p : ℤ) ^ 2 ∣ coeff k (B ^ (p ^ 2)) := by
-  have h := frob_poly2 hp (PowerSeries.trunc (k + 1) B) k
-  rw [Polynomial.coeff_sub, Polynomial.coeff_expand hp.pos, if_neg hk, sub_zero] at h
-  rw [coeff_pow_eq_trunc B (k + 1) (p ^ 2) k (Nat.lt_succ_self k)]
-  exact h
+    (p : ℤ) ∣ coeff k (B ^ p) := by simpa [hk] using frob hp B 0 k
 
 theorem frob2_mul {p : ℕ} (hp : p.Prime) (B : PowerSeries ℤ) (j : ℕ) :
-    (p : ℤ) ^ 2 ∣ coeff (p * j) (B ^ (p ^ 2)) - coeff j (B ^ p) := by
-  have hj : j < p * j + 1 := Nat.lt_succ_of_le (Nat.le_mul_of_pos_left j hp.pos)
-  have h := frob_poly2 hp (PowerSeries.trunc (p * j + 1) B) (p * j)
-  rw [Polynomial.coeff_sub, Polynomial.coeff_expand_mul' hp.pos,
-    ← coeff_pow_eq_trunc B (p * j + 1) p j hj] at h
-  rw [coeff_pow_eq_trunc B (p * j + 1) (p ^ 2) (p * j) (Nat.lt_succ_self _)]
-  exact h
+    (p : ℤ)^2 ∣ coeff (p*j) (B ^ (p^2)) - coeff j (B ^ p) := by
+  simpa [Nat.mul_div_cancel_left _ hp.pos] using frob hp B 1 (p*j)
 
 /-! ## The key congruence `[x^p] D^p = p * D_p (mod p^3)` for odd `p` -/
 
@@ -195,11 +174,11 @@ theorem eq_one_of_mul_bounds {q b : ℤ} (hq : 0 < q) (h1 : 1 ≤ q * b) (h2 : q
     b = 1 := by
   have hb0 : 0 < b := by
     by_contra h
-    push_neg at h
+    push Not at h
     nlinarith
   have hb1 : b ≤ 1 := by
     by_contra h
-    push_neg at h
+    push Not at h
     nlinarith
   omega
 
@@ -233,8 +212,8 @@ theorem prime_case {p : ℕ} (hp : p.Prime) (B : PowerSeries ℤ) (hB0 : constan
     rw [coeff_one_of_pow B hB0] at h
     exact eq_one_of_mul_bounds (by omega) h.1 h.2
   refine ⟨?_, ?_⟩
-  · have h := frob_mul hp B 1
-    rw [mul_one, hb1] at h
+  · have h : (p : ℤ) ∣ coeff p (B ^ p) - 1 := by
+      simpa [Nat.div_self hp.pos, hb1] using frob hp B 0 p
     have hpb := hb p hp.one_lt.le
     exact eq_one_of_dvd_sub h hpb.1 hpb.2
   · intro k hk1 hkp
@@ -302,7 +281,7 @@ theorem sq_case {p : ℕ} (hp : p.Prime) (hp3 : 3 ≤ p) (B : PowerSeries ℤ)
         · exact h
       have hjp : j < p := by
         by_contra h
-        push_neg at h
+        push Not at h
         have h' : p * p ≤ p * j := Nat.mul_le_mul le_rfl h
         rw [sq] at hkp
         exact absurd hkp (not_lt.mpr h')
@@ -313,7 +292,7 @@ theorem sq_case {p : ℕ} (hp : p.Prime) (hp3 : 3 ≤ p) (B : PowerSeries ℤ)
         have h5 := dvd_add h4 h2
         rwa [sub_add_cancel] at h5
       exact ne_one_of_dvd hp2 h3
-    · exact ne_one_of_dvd hp2 (dvd_trans hpz (frob2_ndvd hp B hdk))
+    · exact ne_one_of_dvd hp2 (dvd_trans hpz (show (p : ℤ)^2 ∣ coeff k (B ^ (p^2)) by simpa [hdk] using frob hp B 1 k))
 
 theorem one_le_of_cases {n : ℕ}
     (hn : n = 1 ∨ n.Prime ∨ ∃ p : ℕ, p.Prime ∧ p ≠ 2 ∧ n = p ^ 2) : 1 ≤ n := by
@@ -447,5 +426,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a112283.main := by
   intro k hk
   have hk' : 1 ≤ k ∧ OMA.S_oeis_a112283.T n k = 1 := hk
   by_contra hlt
-  push_neg at hlt
+  push Not at hlt
   exact h2 k hk'.1 hlt hk'.2
+
