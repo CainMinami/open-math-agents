@@ -85,49 +85,39 @@ private theorem gapsB (n : ℕ) : (b tab) n < (b tab) (n+1) ∧ (b tab) (n+1) �
   | zero => cases tab <;> decide
   | succ n => rw [(bStep tab)]; split <;> omega
 
+private theorem spaced (n : ℕ) : (a tab) (n+1)+2 ≤ (a tab) (n+2) := by
+  rcases n with _|n
+  · cases tab <;> decide
+  rcases n with _|n
+  · cases tab <;> decide
+  rcases n with _|n
+  · cases tab <;> decide
+  have g1 := (gapsB tab) (n+2)
+  have g2 := (gapsB tab) (n+3)
+  have h0 := (aNext tab) (n+2)
+  have h1 := (aNext tab) (n+3)
+  simp [addend,Nat.add_assoc] at h0 h1
+  simp only [Nat.add_assoc, Nat.reduceAdd] at *
+  omega
+
 private theorem ma : StrictMono (a tab) := by
   apply strictMono_nat_of_lt_succ
   intro n
-  rcases n with _ | n
-  · cases tab <;> decide
-  rcases n with _ | n
-  · cases tab <;> decide
-  rcases n with _|n
-  · cases tab <;> decide
-  rcases n with _|n
-  · cases tab <;> decide
-  have g1 := (gapsB tab) (n+2)
-  have g2 := (gapsB tab) (n+3)
-  have h0 := (aNext tab) (n+2)
-  have h1 := (aNext tab) (n+3)
-  simp [addend,Nat.add_assoc] at h0 h1
-  simp only [Nat.add_assoc, Nat.reduceAdd] at *
-  omega
+  cases n with
+  | zero => cases tab <;> decide
+  | succ n => exact lt_of_lt_of_le (by omega) (spaced tab n)
 
 private theorem spaceA (n : ℕ) : (a tab) (n+1)+2 ≤ (a tab) (n+2) := by
-  rcases n with _|n
-  · cases tab <;> decide
-  rcases n with _|n
-  · cases tab <;> decide
-  rcases n with _|n
-  · cases tab <;> decide
-  have g1 := (gapsB tab) (n+2)
-  have g2 := (gapsB tab) (n+3)
-  have h0 := (aNext tab) (n+2)
-  have h1 := (aNext tab) (n+3)
-  simp [addend,Nat.add_assoc] at h0 h1
-  simp only [Nat.add_assoc, Nat.reduceAdd] at *
-  omega
+  exact spaced tab n
 
 private theorem no_adj {x : ℕ} (hx : 3 ≤ x) (hA : x ∈ Set.range (a tab)) :
     x+1 ∉ Set.range (a tab) := by
-  rintro ⟨j,hj⟩
   obtain ⟨i,hi⟩ := hA
-  have hij : i<j := (ma tab).lt_iff_lt.mp (by omega)
-  have hg : (a tab) (i+1) ≤ (a tab) j := (ma tab).monotone (by omega)
+  rintro ⟨j,hj⟩
   rcases i with _ | i
   · have : (a tab) 0=1 := rfl; omega
-  · have hh := (spaceA tab) i; simp only [Nat.add_assoc, Nat.reduceAdd] at hg; omega
+  · have hh := (spaceA tab) i
+    exact ((ma tab).monotone.ne_of_lt_of_lt_nat (i+1) (by omega) (lt_of_lt_of_le (by omega) hh) j) hj
 
 private theorem cut (n x : ℕ) (hx : 0 < x) (hb : x ≤ (b tab) (n+1)) :
     (∃ j ≤ n+1, (b tab) j=x) ↔ x ∉ (stage tab n).seen := by
@@ -232,9 +222,7 @@ private theorem jumps {tab : Bool} {u v : ℕ → ℕ} (h : Pair tab u v) (m : �
     have mid (x : ℕ) (hx : v m < x) (hy : x < v (m+1)) : x ∈ Set.range u := by
       by_contra hn
       obtain ⟨j,hj⟩ := (h.partition x (by omega)).mpr hn
-      have ha := h.monoB.lt_iff_lt.mp (show v m < v j by omega)
-      have hb := h.monoB.lt_iff_lt.mp (show v j < v (m+1) by omega)
-      omega
+      exact (h.monoB.monotone.ne_of_lt_of_lt_nat m hx hy j) hj
     obtain ⟨i,hi⟩ := mid (v m+1) (by omega) (by omega)
     obtain ⟨j,hj⟩ := mid (v m+2) (by omega) (by omega)
     have hij : i < j := h.monoA.lt_iff_lt.mp (by omega)
@@ -279,9 +267,7 @@ private theorem rank_cut {tab : Bool} {u v : ℕ → ℕ} (h : Pair tab u v) (m 
     · have hgap : v (m+1)=v m+2 := by omega
       have hmissing : v m+1 ∉ Set.range v := by
         rintro ⟨k,hk⟩
-        have ha := h.monoB.lt_iff_lt.mp (show v m < v k by omega)
-        have hb := h.monoB.lt_iff_lt.mp (show v k < v (m+1) by omega)
-        omega
+        exact (h.monoB.monotone.ne_of_lt_of_lt_nat m (by omega) (by omega) k) hk
       have hin : v m+1 ∈ Set.range u := by
         by_contra hn
         exact hmissing ((h.partition _ (by omega)).mpr hn)
@@ -298,15 +284,14 @@ private theorem seeds {tab : Bool} {u v : ℕ → ℕ} (h : Pair tab u v) :
   have hb1 := h.b1
   have g1 : v 2 ≤ v 1+2 := jumps h 1
   have v2 : v 2=6 := by omega
-  have not7 : 7 ∉ Set.range u := by
-    rintro ⟨k,hk⟩
-    have hk1 := h.monoA.lt_iff_lt.mp (show u 2 < u k by omega)
-    have hk2 := h.monoA.lt_iff_lt.mp (show u k < u 3 by omega)
+  have g2 : v 3 ≤ v 2+2 := jumps h 2
+  obtain ⟨j,hj,_,hr⟩ := rank_cut h 3
+  have v3 : v 3=7 := by
+    have hlo := h.monoB (show 2<3 by decide)
+    by_contra! hn
+    have hj3 : j=3 := by omega
+    rw [hj3] at hj
     omega
-  obtain ⟨k,hk⟩ := (h.partition 7 (by decide)).mpr not7
-  have hk1 := h.monoB.lt_iff_lt.mp (show v 2 < v k by omega)
-  have hk2 := h.monoB.monotone (show 3 ≤ k by omega)
-  have v3 : v 3=7 := by have := h.monoB (show 2<3 by decide); omega
   have u3 := h.recurrence 1
   have u4 := h.recurrence 2
   have u5 := h.recurrence 3
@@ -380,8 +365,8 @@ private theorem ahead {tab : Bool} {u v : ℕ → ℕ} (h : Pair tab u v)
   · have hh := (early h).2.2; change 7 < u 3; omega
   have hr := h.recurrence (j+2)
   have vv := h.monoB (show j+2 < j+3 by omega)
-  have hw := h.monoB.monotone (show 2 ≤ j+2 by omega)
-  have hv := (early h).2.1
+  have hw := h.monoB.add_le_nat (j+2) 0
+  rw [h.b0] at hw
   simp [addend,Nat.add_assoc] at hr
   simp only [Nat.add_assoc,Nat.reduceAdd] at *
   omega
@@ -474,12 +459,8 @@ private theorem aBound {tab : Bool} {u v : ℕ → ℕ} (h : Pair tab u v) (n : 
       obtain ⟨j,hl,hu,hr⟩ := rank_cut h (t+1)
       have hbj := b_le h (m := t+1) (by omega)
       have hj : 1 ≤ j := by
-        by_contra! hj
-        have he : j=0 := by omega
-        rw [he] at hu
-        norm_num [h.a1] at hu
-        have ha1 := h.a1
-        have hv : 3 ≤ v (t+1) := by simpa [h.b0] using h.monoB.monotone (Nat.zero_le (t+1))
+        have hv := h.monoB.add_le_nat (t+1) 0
+        rw [h.b0, add_zero] at hv
         omega
       have hbl := transfer hl hu hr (ih j (by omega) hj).1
         (ih (j+1) (by omega) (by omega)).2
@@ -498,12 +479,8 @@ private theorem bBound {tab : Bool} {u v : ℕ → ℕ} (h : Pair tab u v) (n : 
     3/2 < (v n:ℝ)-β*n ∧ (v n:ℝ)-β*n < 4 := by
   obtain ⟨j,hl,hu,hr⟩ := rank_cut h n
   have hj : 1 ≤ j := by
-    by_contra! hj
-    have he : j=0 := by omega
-    rw [he] at hu
-    norm_num [h.a1] at hu
-    have ha1 := h.a1
-    have hv : 3 ≤ v n := by simpa [h.b0] using h.monoB.monotone (Nat.zero_le n)
+    have hv := h.monoB.add_le_nat n 0
+    rw [h.b0, add_zero] at hv
     omega
   have ht := transfer hl hu hr (aBound h j hj).1 (aBound h (j+1) (by omega)).2
   constructor <;> linarith
