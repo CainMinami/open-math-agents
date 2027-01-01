@@ -1,53 +1,32 @@
 import OMAStatements.S_mo_474658
+import Mathlib
 
-open Set Filter MeasureTheory ProbabilityTheory
-open scoped Topology NNReal ENNReal
-open OMA.S_mo_474658
+open OMA.S_mo_474658 Set Filter MeasureTheory ProbabilityTheory
 
 theorem OMA.solution : type_of% @OMA.S_mo_474658.main := by
-  intro i1 i2 i3 i4 hm μ₀ K
-  letI : MeasurableSpace (ProbabilityMeasure Paths) := borel _
-  refine ⟨fun n => measurable_const, ae_of_all _ (fun s => tendsto_const_nhds), ?_⟩
-  rintro ⟨Ω, m, Q, hQ, Y, B, Kstar, hY, hB, hKm, hKlaw, hconv⟩
-  haveI : BorelSpace (ProbabilityMeasure Paths) := ⟨rfl⟩
-  have hs : IsProbabilityMeasure sampleLaw := by unfold sampleLaw; infer_instance
-  have h1 : ∀ n, ∀ᵐ ω ∂Q, Kstar n (fun i => Y ω i.val) = μ₀ := by
-    intro n
-    have hl := hKlaw n
-    apply ae_of_ae_map hl.aemeasurable (p := fun y => y = μ₀)
-    rw [hl.map_eq, Measure.map_const, measure_univ, one_smul, ae_dirac_eq]
-    exact rfl
-  have h2 : ∀ k : ℕ, ∀ᵐ ω ∂Q,
-      (μ₀ : Measure Paths) {f | (1 / ((k : ℝ) + 1)) < dist f (B ω)} = 0 := by
-    intro k
-    filter_upwards [ae_all_iff.2 h1, hconv (1 / ((k : ℝ) + 1)) (by positivity)] with ω h1ω hω
-    simp only [h1ω] at hω
-    exact tendsto_nhds_unique tendsto_const_nhds hω
-  obtain ⟨ω, hω⟩ := (ae_all_iff.2 h2).exists
-  have hcompl : (μ₀ : Measure Paths) {B ω}ᶜ = 0 := by
-    have : ({B ω}ᶜ : Set Paths) = ⋃ k : ℕ, {f | 1 / ((k : ℝ) + 1) < dist f (B ω)} := by
-      ext f
-      simp only [mem_compl_iff, mem_singleton_iff, mem_iUnion, mem_ofPred_eq]
-      constructor
-      · intro hf
-        exact exists_nat_one_div_lt (dist_pos.2 hf)
-      · rintro ⟨k, hk⟩ rfl
-        rw [dist_self] at hk
-        have : (0 : ℝ) < 1 / ((k : ℝ) + 1) := by positivity
-        linarith
-    rw [this]
-    exact measure_iUnion_null hω
-  have hsing : (μ₀ : Measure Paths) {B ω} = 0 := by
-    have hv : (1 / 4 : ℝ≥0) ≠ 0 := by norm_num
-    have := nullSingletonClass_gaussianReal (μ := 0) hv
-    have heq : (μ₀ : Measure Paths) = (gaussianReal 0 (1 / 4)).map bridgePath :=
-      ProbabilityMeasure.toMeasure_map _ _
-    rw [heq, Measure.map_apply hm (measurableSet_singleton _)]
-    apply Set.Subsingleton.measure_zero
-    intro z hz z' hz'
-    simp only [mem_preimage, mem_singleton_iff] at hz hz'
-    have := congrArg (fun p : Paths => p.1 0) (hz.trans hz'.symm)
-    simpa [bridgePath] using this
-  have := measure_union_null hsing hcompl
-  rw [union_compl_self, measure_univ] at this
-  exact one_ne_zero this
+  intro _ _ _ _ hm μ₀ K
+  refine ⟨fun n => measurable_const, Eventually.of_forall fun s => tendsto_const_nhds, ?_⟩
+  rintro ⟨Ω, m, Q, hQ, Y, B, Kstar, hY, hB, hKm, hK, hconv⟩
+  let _ : MeasurableSpace (ProbabilityMeasure Paths) := borel _
+  have _ : BorelSpace (ProbabilityMeasure Paths) := ⟨rfl⟩
+  have hX : ∀ n, ∀ᵐ ω ∂Q, Kstar n (fun i => Y ω i.val) = μ₀ := fun n => by
+    have hms : MeasurableSet {x : ProbabilityMeasure Paths | x ≠ μ₀} :=
+      (measurableSet_singleton μ₀).compl
+    have h1 := (hK n).measure_eq hms
+    rw [Measure.map_apply measurable_const hms] at h1
+    have h2 : (fun s : ℕ → unitInterval => K n (fun i => s i.val)) ⁻¹' {x | x ≠ μ₀} = ∅ := by
+      ext s; simp [K]
+    rw [h2, measure_empty] at h1
+    rw [ae_iff]
+    simpa using h1
+  obtain ⟨ω, hω1, hω2⟩ := ((ae_all_iff.2 hX).and (ae_all_iff.2 fun k : ℕ => hconv (1 / ((k : ℝ) + 1)) (by positivity))).exists
+  have hz : ∀ k : ℕ, (μ₀ : Measure Paths) {f | 1 / ((k : ℝ) + 1) < dist f (B ω)} = 0 := fun k =>
+    tendsto_nhds_unique tendsto_const_nhds (by simpa only [hω1] using hω2 k)
+  have hne : ∀ᵐ f ∂(μ₀ : Measure Paths), f = B ω := by
+    filter_upwards [ae_all_iff.2 fun k : ℕ => measure_eq_zero_iff_ae_notMem.1 (hz k)] with f hf
+    exact eq_of_forall_dist_le fun ε hε => let ⟨k, hk⟩ := exists_nat_one_div_lt hε; (not_lt.1 (hf k)).trans hk.le
+  have := nullSingletonClass_gaussianReal (μ := 0) (v := 1 / 4) (by norm_num)
+  obtain ⟨z, h6, h7⟩ := ((Set.Subsingleton.measure_zero (s := {z | bridgePath z = B ω}) (fun a ha b hb => by
+      simpa [bridgePath] using congrArg (fun p : Paths => p.1 0) (ha.trans hb.symm)) (gaussianReal 0 (1 / 4)) |> measure_eq_zero_iff_ae_notMem.1).and
+    ((ae_map_iff hm.aemeasurable (measurableSet_singleton (B ω))).1 hne)).exists
+  exact h6 h7
