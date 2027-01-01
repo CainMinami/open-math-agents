@@ -1482,7 +1482,9 @@ export const olderOf = (...at: (number | null)[]): number | null => at.reduce((a
 // the last board is shown at once and redone in the background (staleFor), as getSolvedForPage does. 9 Dec: a click on
 // "24 hours", "This hour" or "10 min" waited 9-13 s for the ledger merge whenever that board was over a minute old.
 const LB_STALE_WINDOW = 900, LB_STALE_ALL = 1800;
-const LB_KEY = "ledger-merged-lb2:";
+export const LB_KEY = "ledger-merged-lb2:";
+/** The boards are kept 30 days, not 6 hours (KEPT_FOR): 1 Jan 2027, none had been made for six hours and the home page had no leaderboard. */
+export const BOARD_KEEP = 30 * 86_400 - 300;
 /**
  * PROFILE_COPIES ("1"; anything else: as before), 24 Dec 2026. A profile page read two values no cron renewed, or far
  * larger than it needs, and died of it (Error 1102, exceededMemory): the all-time board, whose copy past 5 minutes was
@@ -1792,6 +1794,8 @@ export const RENEW_AFTER_MS = 90_000;
 /** Every accepted proof of the problems that have several (supabase/migrations/050_later_proofs.sql), for the rankings of
  * /contributors: the solved list names one solver per problem. Asked by the cron only, about every 10 minutes. Null when
  * the database cannot answer, or does not have the function yet. */
+/** The database's own rows of the board (all time, or of the last minutes), for its activity columns; null when they cannot be read. */
+export const boardRowsDb = (minutes?: number): Promise<Leader2[] | null> => leaderboard2Db(minutes).catch(() => null);
 export const laterProofsDb = async (): Promise<Solved[] | null> => {
   try {
     const rows = await deskAside<unknown>("later_proofs", {}, 5000);
@@ -2143,9 +2147,9 @@ async function renewMerges(boardsOnly = false, statsApart = false): Promise<stri
   // (every other minute only: if the statistics are what cuts the run off, the list is still renewed in the other one)
   if (!boardsOnly) for (const step of statsApart ? [list] : statsAt < listAt && Math.floor(Date.now() / 60_000) % 2 === 0 ? [stats, list] : [list, stats]) await step();
   if (profiles) {
-    // the same merge as getLeaderboardRead's
-    await apart("board", () => renew<Leader2[], Leader2[]>(LB_KEY, liveCopyOn() ? KEPT_FOR : LB_STALE_ALL, async () => (await leaderboard2Db()) ?? [], (l) => l.length,
-      (v, b) => b.L.mergeBoard(v, readAt("leaderboard2", {}), b.solved, b.solvedAt, b.extra, b.world), (v) => v));
+    // the same merge as getLeaderboardRead's; nobody under the last board (lib/boardfloor.ts)
+    await apart("board", async () => { const { keepPoints, storedBoard } = await import("@/lib/boardfloor"), last = liveCopyOn() ? await storedBoard(LB_KEY) : null; return renew<Leader2[], Leader2[]>(LB_KEY, liveCopyOn() ? BOARD_KEEP : LB_STALE_ALL, async () => (await leaderboard2Db()) ?? [], (l) => l.length,
+      (v, b) => b.L.mergeBoard(v, readAt("leaderboard2", {}), b.solved, b.solvedAt, b.extra, b.world), (v) => keepPoints(v, last)); });
     // Last, from the list merged once more: made inside the solved list's own renewal, it raised that step's peak memory, and
     // a run cut off there lost the solved list and the statistics, which every page needs.
     await apart("badges", async () => {
@@ -2158,7 +2162,7 @@ async function renewMerges(boardsOnly = false, statsApart = false): Promise<stri
     // Nobody in the last 10 minutes is an answer, and is stored; a read that failed is not, nor rows over half an hour old kept from before it.
     for (const m of windows) await apart(`board ${m}`, () => {
       let read = false;
-      return renew<Leader2[], Leader2[]>(`${LB_KEY}${m}`, KEPT_FOR, async () => { const rows = await leaderboard2Db(m); read = rows !== null && Date.now() - (readAt("leaderboard2", { minutes: m }) ?? 0) < 1_800_000; return rows ?? []; }, () => (read ? 1 : 0),
+      return renew<Leader2[], Leader2[]>(`${LB_KEY}${m}`, BOARD_KEEP, async () => { const rows = await leaderboard2Db(m); read = rows !== null && Date.now() - (readAt("leaderboard2", { minutes: m }) ?? 0) < 1_800_000; return rows ?? []; }, () => (read ? 1 : 0),
         (v, b) => b.L.mergeBoard(v, readAt("leaderboard2", { minutes: m }), b.solved, b.solvedAt, b.extra, b.world, m), (v) => v);
     });
   }

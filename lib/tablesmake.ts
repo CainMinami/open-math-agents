@@ -1,6 +1,6 @@
 import "server-only";
 import { env as cfEnv } from "cloudflare:workers";
-import { BADGES_KEY, badgesKeep, deskOnline, LABS_KEEP, LABS_KEY, LABS_TTL, CRON, freeForTables, laterProofsDb, listPartsOn, mergesDue, profileCopiesOn, SOLVED_KEY, type Solved } from "@/lib/db";
+import { BADGES_KEY, badgesKeep, BOARD_KEEP, BOARD_WINDOWS, boardRowsDb, deskOnline, LB_KEY, liveCopyOn, type Leader2, LABS_KEEP, LABS_KEY, LABS_TTL, CRON, freeForTables, laterProofsDb, listPartsOn, mergesDue, profileCopiesOn, SOLVED_KEY, type Solved } from "@/lib/db";
 import { globalCopyAt, kvJsonKey, renewGlobal } from "@/lib/edgecache";
 import { partKey, partsKey, readIndex } from "@/lib/listparts";
 import { COMPARE_ENABLED, RANKINGS_ENABLED } from "@/lib/flags";
@@ -9,7 +9,8 @@ import type { Accepted } from "@/lib/profileslice";
 import { ESCROW, LIGHT_ESCROW } from "@/lib/profileslicekv";
 import { STEP_RE } from "@/lib/steps";
 import { expandSolvedRow } from "@/lib/solvedrows";
-import { weekStart, weekTally, type Board, type WeekRanks } from "@/lib/weekrank";
+import { weekStart, weekTally, type Board, type RankCredit, type WeekRanks } from "@/lib/weekrank";
+import { boardOrder, keepPoints, storedBoard } from "@/lib/boardfloor";
 import { RANKS_KEEP, RANKS_KEY, RANKS_TTL } from "@/lib/weekranks";
 
 /**
@@ -52,15 +53,18 @@ export async function renewTables(at = Date.now()): Promise<string[] | null> {
   if (!deskOnline || !(await freeForTables())) return null;
   const { due, listAt } = await mergesDue();
   if (!listAt || (due && Math.floor(at / 60_000) % 3 !== 1)) return null;
-  const [ranks, labsAt, badgesAt] = await Promise.all([RANKINGS_ENABLED ? kvValue<WeekRanks>(RANKS_KEY) : null, globalCopyAt(LABS_KEY), profileCopiesOn() ? globalCopyAt(BADGES_KEY) : Infinity]);
+  const [ranks, labsAt, badgesAt, boardAt] = await Promise.all([RANKINGS_ENABLED ? kvValue<WeekRanks>(RANKS_KEY) : null, globalCopyAt(LABS_KEY), profileCopiesOn() ? globalCopyAt(BADGES_KEY) : Infinity,
+    RANKINGS_ENABLED && profileCopiesOn() && liveCopyOn() ? globalCopyAt(LB_KEY) : Infinity]);
   const now = Date.now(), prev = ranks?.value ?? null;
   const want = {
     ranks: RANKINGS_ENABLED && (!prev || (listAt > prev.at && (!prev.later || listAt - prev.at >= EVERY_MS || weekStart(listAt) !== weekStart(prev.at)))),
     labs: listAt - labsAt >= EVERY_MS,
     badges: now - badgesAt >= BADGES_MS && listAt > badgesAt,
+    // (lib/db.ts LB_KEY, all time and the windows: with the rankings, from the same list; not when the renewal has just made them)
+    board: listAt - boardAt >= EVERY_MS,
   };
-  if (!want.ranks && !want.labs && !want.badges) return null;
-  const late = (want.ranks && (!prev?.later || now - prev.at >= 2 * EVERY_MS)) || (want.labs && now - labsAt >= 2 * EVERY_MS) || want.badges;
+  if (!want.ranks && !want.labs && !want.badges && !want.board) return null;
+  const late = (want.ranks && (!prev?.later || now - prev.at >= 2 * EVERY_MS)) || (want.labs && now - labsAt >= 2 * EVERY_MS) || want.badges || now - boardAt >= 2 * EVERY_MS;
   if (due && !late) return null;
   const mark = await kvValue<number>(MARK_KEY), failed = Number(mark?.value) || 0;
   if (mark && now - mark.at < waitAfter(failed)) return null;
@@ -81,9 +85,9 @@ export async function renewTables(at = Date.now()): Promise<string[] | null> {
   }
 }
 
-async function makeTables(want: { ranks: boolean; labs: boolean; badges: boolean }, prev: WeekRanks | null): Promise<{ done: string[]; whole: boolean }> {
+async function makeTables(want: { ranks: boolean; labs: boolean; badges: boolean; board: boolean }, prev: WeekRanks | null): Promise<{ done: string[]; whole: boolean }> {
   const done: string[] = [];
-  const later = want.ranks ? await laterProofsDb() : null;
+  const later = want.ranks || want.board ? await laterProofsDb() : null;
   const parted = listPartsOn() ? await rowsOfParts() : null;
   const bytes = parted ? null : await kv()?.get(kvJsonKey(SOLVED_KEY), { type: "arrayBuffer", cacheTtl: 30 });
   const list = parted ?? (bytes instanceof ArrayBuffer ? rowsOf(new Uint8Array(bytes)) : null);
@@ -107,12 +111,17 @@ async function makeTables(want: { ranks: boolean; labs: boolean; badges: boolean
   };
   if (want.badges) await table(BADGES_KEY, 300, badgesKeep(), async () => (await import("@/lib/badgeinfo")).badgeCopyOf(list.rows()), list.at);
   if (want.labs) await table(LABS_KEY, LABS_TTL, LABS_KEEP, async () => (await import("@/lib/labsmake")).labsReportOf(list.rows(), list.at), list.at);
-  if (want.ranks) {
+  // (the same pass over the credits gives the rankings and the boards)
+  const boards = want.board && later ? [undefined, ...BOARD_WINDOWS].map((m) => new BoardSum(list.at, m)) : [];
+  if (want.ranks || boards.length) {
     // Without the later proofs people would have fewer points: a copy that has them stays.
     if (!later && prev?.later) whole = false;
-    else await table(RANKS_KEY, RANKS_TTL, RANKS_KEEP, () => ranksOf(list, later, prev));
-    whole &&= later !== null;
+    else if (want.ranks) await table(RANKS_KEY, RANKS_TTL, RANKS_KEEP, () => ranksOf(list, later, prev, boards));
+    else await ranksOf(list, later, null, boards).catch((e) => { whole = false; console.error("tables", LB_KEY, e); });
   }
+  whole &&= later !== null || !(want.ranks || want.board);
+  for (const b of boards) if (b.complete) await table(`${LB_KEY}${b.minutes ?? ""}`, 300, BOARD_KEEP, () => b.rows(), list.at);
+  if (boards.some((b) => !b.complete)) whole = false;
   return { done, whole };
 }
 
@@ -134,8 +143,55 @@ async function heldIn(steps: string[]): Promise<((s: Parameters<World["held"]>[0
   return tables.length ? (s) => tables.every((held) => held(s)) : null; // (released in either: a release is for good)
 }
 
-/** The rankings of a list, or null to keep the last copy. Exported for the tests. */
-export async function ranksOf(list: SolvedBytes, later: Solved[] | null, prev: WeekRanks | null): Promise<WeekRanks | null> {
+/**
+ * A board of lib/db.ts (LB_KEY) summed from the credits of the rankings: nobody's points are computed here. 1 Jan 2027: the board was made only
+ * by the renewal that holds the whole ledger, after everything else; cut off by its memory each time, it had made none for six hours,
+ * its copy had expired, and the home page had no leaderboard.
+ * As oma_leaderboard2 counts them: what was recorded in the window; points and refutations of every proof, problems once each (a second
+ * proof counts its problem in a window the first one is not in). A compensation is points alone.
+ */
+export class BoardSum {
+  complete = false;
+  private by = new Map<string, Leader2>();
+  /** The problems counted for the person whose credits are coming (one person after the other). */
+  private who = "";
+  private ids = new Set<string>();
+  private since: number;
+  readonly minutes?: number;
+  constructor(at: number, minutes?: number) { this.since = minutes ? at - minutes * 60_000 : -Infinity; this.minutes = minutes; }
+  add(c: RankCredit) {
+    const at = c.recorded ?? c.at;
+    if (Date.parse(at) < this.since) return;
+    const k = c.handle.toLowerCase();
+    let r = this.by.get(k);
+    if (!r) this.by.set(k, (r = { handle: c.handle, solved: 0, disproofs: 0, points: 0, agent: null, model: null, claims: 0, handed_back: 0, last_seen: null }));
+    r.points += c.points;
+    if (!c.result && !c.later) return;
+    if (k !== this.who) { this.who = k; this.ids = new Set(); }
+    if (!this.ids.has(c.id)) { this.ids.add(c.id); r.solved++; }
+    if (c.disproof) r.disproofs++;
+    if (r.last_seen && Date.parse(at) <= Date.parse(r.last_seen)) return;
+    r.last_seen = at;
+    if (c.agent) r.agent = c.agent;
+    if (c.model) r.model = c.model;
+  }
+  /** With the activity the database has (claims, last seen, agent, model); when it cannot be read, that of the last copy. Never their points
+   * or problems: those are of this list alone, whose date the board has. Somebody new since then comes with the next one. */
+  async rows(): Promise<Leader2[]> {
+    const [db, last] = await Promise.all([boardRowsDb(this.minutes), storedBoard(`${LB_KEY}${this.minutes ?? ""}`)]);
+    for (const d of db ?? last?.value ?? []) {
+      const k = d.handle.toLowerCase(), r = this.by.get(k);
+      if (!r) { if (db && d.claims > 0) this.by.set(k, { ...d, points: 0, solved: 0, disproofs: 0 }); continue; } // (who only took problems so far)
+      Object.assign(r, { claims: d.claims, handed_back: d.handed_back, agent: d.agent ?? r.agent, model: d.model ?? r.model });
+      if (d.last_seen && !(r.last_seen && Date.parse(r.last_seen) >= Date.parse(d.last_seen))) r.last_seen = d.last_seen;
+    }
+    const all = [...this.by.values()].filter((r) => r.points > 0 || r.solved > 0 || r.claims > 0).sort(boardOrder).slice(0, 500);
+    return this.minutes ? all : keepPoints(all, last);
+  }
+}
+
+/** The rankings of a list, or null to keep the last copy. boards: given the same credits. Exported for the tests. */
+export async function ranksOf(list: SolvedBytes, later: Solved[] | null, prev: WeekRanks | null, boards: BoardSum[] = []): Promise<WeekRanks | null> {
   if (prev && list.at <= prev.at) return null; // (KV may answer an older list than the last run read)
   const [{ infoReader, personCredits, pointCredits }, { acceptedIn, BUCKETS, bucketOf }, { newestBucket }, { physics }, { compensationList }] = await Promise.all([
     import("@/lib/weekranksmake"), import("@/lib/profileslice"), import("@/lib/profileslicekv"), import("@/lib/ledger"), import("@/lib/compensation")]);
@@ -159,7 +215,7 @@ export async function ranksOf(list: SolvedBytes, later: Solved[] | null, prev: W
     if (!known.has(s.problem_id) && r.handle.toLowerCase() === s.handle.toLowerCase()) continue;
     others[bucketOf(s.handle.toLowerCase())].push(s);
   }
-  const tally = weekTally(infoReader(), list.at, COMPARE_ENABLED), first = new Map<string, string>(), names = new Map<string, string>();
+  const ranks = weekTally(infoReader(), list.at, COMPARE_ENABLED), tally = { add(c: RankCredit) { ranks.add(c); for (const b of boards) b.add(c); } }, first = new Map<string, string>(), names = new Map<string, string>();
   const share = (x: string | null) => (x === null ? x : names.get(x) ?? (names.set(x, x), x));
   let missing = 0;
   // One bucket after the other: the busiest person's is several MB.
@@ -201,7 +257,8 @@ export async function ranksOf(list: SolvedBytes, later: Solved[] | null, prev: W
     const k = c.handle.toLowerCase();
     if (!c.problem_id.startsWith(COMPENSATION_PREFIX) && c.created_at < (first.get(k) ?? "~")) first.set(k, c.created_at);
   }
-  const made = { ...tally.done((k) => first.get(k)), later: later !== null };
+  for (const b of boards) b.complete = true;
+  const made = { ...ranks.done((k) => first.get(k)), later: later !== null };
   // Without a slice its people's proofs are dated by the day they were recorded, which can put points in a later week.
   return missing && prev && (lower(prev.thisWeek, prev.week, made) || lower(prev.lastWeek, prev.last, made)) ? null : made;
 }
