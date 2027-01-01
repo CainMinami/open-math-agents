@@ -13112,7 +13112,7 @@ variable {E A : Type} [NormedAddCommGroup A] [NormedSpace ℝ A] [MetricSpace E]
 
 lemma radial (a : A × R j) (z : a.2 = 0) {r : ℝ} (hr : 0 < r) (y : A × R j) :
     ((OpenPartialHomeomorph.univBall a r) y).2 = 0 ↔ y.2 = 0 := by
-  rw [OpenPartialHomeomorph.univBall,dite_eq_left hr]
+  rw [OpenPartialHomeomorph.univBall,dif_pos hr]
   change r • ((Real.sqrt (1 + ‖y‖^2))⁻¹ • y.2) + a.2 = 0 ↔ _
   rw [z,add_zero,smul_eq_zero,smul_eq_zero]
   have h : (Real.sqrt (1 + ‖y‖^2))⁻¹ ≠ 0 := by positivity
