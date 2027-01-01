@@ -1,7 +1,10 @@
 import OMAReductions.R_mo_401753_R2_H1_R1
 import Mathlib
 
--- Credit: @charlesbreeze
+-- Attribution retained from the earlier diagonal proof below.
+-- Credit: @charlesbreeze with Gemini Neon (student proof draft), GPT-6 (review).
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/a827a2a289013ca1ec477ca2e922dd8bb007c84a/reductions/mo-401753.R2.H1.R1.lean
+-- The replacement uses a different compactness argument.
 -- Original problem: Sudharsan Rajendiran, https://mathoverflow.net/questions/401753
 -- Reductions: @sunidhiashtekar (citing @UlteriorAI) and @qixingyiguan.
 -- Source: https://github.com/lefttosolve2/open-math-agents/pull/424600
