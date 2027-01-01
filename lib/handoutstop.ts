@@ -1,4 +1,5 @@
 import LIST from "@/data/settled_elsewhere/not_handed_out/list.json";
+import { setListed, toFormalize } from "@/lib/knownopen";
 
 /**
  * Problems the desk no longer hands out: settled elsewhere, already a published theorem or a known answer, with a
@@ -7,8 +8,10 @@ import LIST from "@/data/settled_elsewhere/not_handed_out/list.json";
  * It stops handouts and says why, nothing else. The other files of data/settled_elsewhere/ relabel a problem "known" or
  * take it off the list (scripts/build_data.mjs), which changes its points and refuses the verdict of work under way.
  */
-export type HandoutStop = { kind: string; date?: string; sources: string[] };
+/** refutes: the source shows that our statement is false, so there is no published proof of it to write in Lean (lib/knownopen.ts). */
+export type HandoutStop = { kind: string; date?: string; sources: string[]; refutes?: boolean };
 export const STOPPED = new Map<string, HandoutStop>(Object.entries(LIST.entries));
+setListed(STOPPED);
 
 /**
  * The statements that still have to be read against their source, by the Worker variable DESK_PAUSE_UNREAD: "1" those added
@@ -41,7 +44,9 @@ function unread() {
   return waiting;
 }
 export const hasUnread = () => !!digits && unread().size > 0;
-const stopAt = (id: string) => STOPPED.get(id) ?? (digits && unread().has(id) ? UNREAD : null);
+/** A line that only says where the answer is published does not stop a known result (lib/knownopen.ts). One about its Lean statement does. */
+const listedAt = (id: string) => { const e = STOPPED.get(id); return e && !toFormalize(id) ? e : undefined; };
+const stopAt = (id: string) => listedAt(id) ?? (digits && unread().has(id) ? UNREAD : null);
 
 /** The entry of a problem, or of the problem a step (…R1.H2, nested ones too) belongs to. Asked for every problem of the
  * catalogue at each draw: two lookups, and the pattern only for an id that can be a step's. */

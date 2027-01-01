@@ -207,6 +207,17 @@ for (const kind of ["doubt"]) test(`${kind}: a reading pause holds the problem u
   } finally { STOPPED.delete(id); }
 });
 
+test("a known result reported elsewhere is listed as a known result with DESK_KNOWN_PUBLISHED, and only then; an open problem never", async () => {
+  const { setKnown } = await import("../lib/knownopen.ts"), id = "Erdos53.erdos_53", rep = [id, "mo-7"];
+  setKnown((x) => x === id);
+  try {
+    assert.deepEqual(new Set(ids(await run("state=reported", [], rep))), new Set(rep));
+    process.env.DESK_KNOWN_PUBLISHED = "1";
+    assert.deepEqual(ids(await run("state=reported", [], rep)), ["mo-7"]);
+    assert.equal((await run("source=Erdős Problems", [], rep)).items.find((x) => x.id === id).state, "known");
+  } finally { delete process.env.DESK_KNOWN_PUBLISHED; setKnown(() => false); }
+});
+
 test("a state is what the desk and the reviews say", async () => {
   assert.deepEqual(new Set(ids(await run("state=held"))), new Set(["flagged-one", "Gone.a", "Stopped.a"]));
   assert.deepEqual(ids(await run("state=checking", ["wp-riemann"])), ["wp-riemann"]);

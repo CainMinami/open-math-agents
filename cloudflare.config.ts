@@ -181,6 +181,11 @@ export default defineConfig({
       // is recorded, never by itself. Whoever asks for one by name gets it. Leases, pull requests, checks, points and credit do not depend on it.
       // Owner, 31 Dec 2026: off again, the desk hands out every open problem; the readings go on beside it.
       DESK_PAUSE_UNREAD: bindings.text("0"),
+      // Known results are published by definition (lib/knownopen.ts, owner, 1 Jan 2027). "1": one that was reported solved elsewhere, or that
+      // the list of settled problems names, is handed out to be written in Lean, with its source and the order to credit its authors. Flagged,
+      // doubted and replaced statements stay off, and so does one with a proof waiting. Open problems, points, credit and the closing of
+      // splits do not depend on it. "0" or absent: a report or a line of that list stops a known result too, as before.
+      DESK_KNOWN_PUBLISHED: bindings.text("1"),
       // How old the solved list may be before the desk and the MCP hand out no step at all (lib/desklate.ts): minutes, 5 to 720; absent: 5.
       // From 5 minutes on a whole problem is checked as before and a split one stays paused; between 5 minutes and this limit a step is
       // handed out only after its own last reads (lib/deskclosed.ts stepFresh). Owner, 31 Dec 2026: 480 while the list is renewed only

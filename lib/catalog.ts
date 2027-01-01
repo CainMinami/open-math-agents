@@ -5,6 +5,7 @@ import THIRD_PARTY from "@/content/prizes.json";
 import cardsText from "@/data/gen/cards.txt";
 import overridesRaw from "@/data/status_overrides.json";
 import { handoutStop, setUnread, stopNote, stopOfStatement } from "@/lib/handoutstop";
+import { PUBLISHED_NOTE, publishedAt, setKnown } from "@/lib/knownopen";
 import variantStatesRaw from "@/data/gen/variant_states.json";
 import { outcomeOf } from "@/lib/outcome";
 import { catalogSearch, problemDetail, problemDetails, excerpts } from "@/lib/d1";
@@ -303,6 +304,8 @@ export async function getFull(id: string): Promise<FullProblem | undefined> {
     ...(d as Partial<FullProblem>), ...p,
     // Statement holds belong to the live page and brief, where a proof or report takes precedence.
     ...(stop && !stopOfStatement(stop) ? { note: stopNote(stop, p.note) } : {}),
+    // (a known result that the list no longer stops keeps its sources here)
+    ...(publishedAt(id).length ? { note: { summary: p.note ? `${PUBLISHED_NOTE} ${p.note.summary}` : PUBLISHED_NOTE, sources: [...new Set([...publishedAt(id), ...(p.note?.sources ?? [])])] } } : {}),
   };
 }
 
@@ -474,6 +477,8 @@ function comparator(sort: string, honest = false): ((a: Problem, b: Problem) => 
 /** What the desk can still hand out of the catalogue's own lists: not taken off it for good (lib/handoutstop.ts), no
  * announced solution. The desk's live reasons (a proof waiting, a report, a lease) stay with the desk. */
 const editions = correctionChains(PROBLEMS.filter(p => p.corrects).flatMap(p => [p.id, p.corrects!]));
+// (lib/knownopen.ts; "misstated": flagged in review, lib/outcome.ts)
+setKnown((id) => BY_ID.get(id)?.kind === "known" && outcomeOf("open", id) !== "misstated" && !editions.superseded(id));
 const offeredHere = (p: Problem) => !editions.superseded(p.id) && !handoutStop(p.id) && !p.claim;
 
 /** `list` with those that `first` wants in front, cut to start..end. It asks no further than it must: usually the first few, not all 58,000. */

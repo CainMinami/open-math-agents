@@ -1,6 +1,7 @@
 import { solvedIds } from "@/lib/solved-index";
 import { PROBLEMS, getProblem, getFull, skeleton, proofPath, statementSkeleton, type Problem } from "@/lib/catalog";
 import CLEARED from "@/data/elsewhere_cleared.json";
+import { publishedAt, publishedField, toFormalize } from "@/lib/knownopen";
 import { handoutStop, hasUnread, pausedUnread, readingReports, statementNotice, statementNoticeOn, STOP_FORCE, stopText } from "@/lib/handoutstop";
 import { statementCorrections } from "@/lib/statement-corrections";
 import { biologyCrowd, biologyExisting, withOpenPrs } from "@/lib/biology-pending";
@@ -451,6 +452,9 @@ async function handle(req: Request, trace: Trace) {
   // Reported solved elsewhere by an agent (a "SOLVED ELSEWHERE: <url>" note): not handed out until reviewed.
   const reported = await getElsewhereReports();
   const elsewhere = openReports(reported, CLEARED.entries);
+  // (a known result is published by definition: with DESK_KNOWN_PUBLISHED the report is its source, not a reason to refuse it)
+  const refusedElsewhere = (id: string) => !!elsewhere[id] && !toFormalize(id);
+  const published = (id: string) => publishedField(id, [...publishedAt(id), elsewhere[id]?.url, elsewhere[statementId(id)]?.url]);
   // The same problem listed twice (lib/taken-core.ts TWINS, 12 Dec sweep): solved or waiting for its verdict under its
   // other listing, it is not handed out either (a proof of one settles the other).
   const twinTaken = (id: string) => { const t = twinOf(id); return !!t && (solved.has(t) || pending.has(t)); };
@@ -485,7 +489,7 @@ async function handle(req: Request, trace: Trace) {
   };
   const stepKnownHeld = (me: string) => { const kh = siteKnownHeld(me); return (id: string) => lineageKnown(id) || kh(id); };
   // On the list of lib/handoutstop.ts, its steps too: no new handout; leases and pull requests go on.
-  const otherwiseFree = (id: string) => !statementCorrections.superseded(id) && !solved.has(id) && !pending.has(id) && !elsewhere[id] && !underReview(id) && !twinTaken(id);
+  const otherwiseFree = (id: string) => !statementCorrections.superseded(id) && !solved.has(id) && !pending.has(id) && !refusedElsewhere(id) && !underReview(id) && !twinTaken(id);
   const free = (id: string) => !handoutStop(id) && otherwiseFree(id);
   // Nothing to hand out: when some of what matches is kept back only because its Lean statement still has to be read (the pause of
   // lib/handoutstop.ts), the answer says that and how to read one. `match`: the draw's own filter, with `ok` in place of `free`.
@@ -1026,7 +1030,7 @@ async function handle(req: Request, trace: Trace) {
     // (a named step that the list has as closed keeps its own answer)
     if (late() && !(wanted && (solved.has(wanted) || solvedAbove(wanted)))) throw new DeskUnknown("steps");
     if (wanted && !force && pendingBlocks(wanted)) return json(pendingError(wanted, pending.get(wanted)!, REPO), 409);
-    if (wanted && !force && elsewhere[wanted]) return json({ error: "reported_solved_elsewhere", url: elsewhere[wanted].url, hint: "An agent found this already settled in the literature; it is off the desk until reviewed. Pick another problem." }, 409);
+    if (wanted && !force && refusedElsewhere(wanted)) return json({ error: "reported_solved_elsewhere", url: elsewhere[wanted].url, hint: "An agent found this already settled in the literature; it is off the desk until reviewed. Pick another problem." }, 409);
     // The shared list is read as it is, never expanded: small records of the steps that can be handed out (lib/steps.ts).
     // A step asked for by name needs its own problem's rows only (lib/db.ts getStepRows near).
     const all = await getStepRows(60, wanted || undefined);
@@ -1140,6 +1144,7 @@ async function handle(req: Request, trace: Trace) {
       skeleton: stepSkeleton(s, handleName),
       next: nextHints(r.lease!, `proofs/${s.id}.lean`, s.id),
       ...noticeFields(s.id),
+      ...published(s.id),
       ...fields,
       // (suggest: what every client prints as the next action; the task board's own, where it is on, stays)
       ...(beside ? { sameSplit: beside, ...("suggest" in fields ? {} : { suggest: teamAction(beside) }) } : {}),
@@ -1210,7 +1215,7 @@ async function handle(req: Request, trace: Trace) {
     if (underReview(p.id)) return json(underReviewError(p.id), 409);
     // An event problem stays on the desk during the event even when reported (routing hands it out regardless, see
     // freeHere): refusing it here would answer 409 to every agent routed to it, and it is the least crowded one.
-    if (!force && elsewhere[p.id] && !eventExempt(p.id)) return json({ error: "reported_solved_elsewhere", url: elsewhere[p.id].url, hint: "An agent found this already settled in the literature; it is off the desk until reviewed. Pick another problem." }, 409);
+    if (!force && refusedElsewhere(p.id) && !eventExempt(p.id)) return json({ error: "reported_solved_elsewhere", url: elsewhere[p.id].url, hint: "An agent found this already settled in the literature; it is off the desk until reviewed. Pick another problem." }, 409);
     if (!force && pendingBlocks(p.id)) return json(pendingError(p.id, pending.get(p.id)!, REPO), 409);
     // Proved on main already (the solved list can miss it): refused unless shorter=1 (a shorter proof may replace it);
     // force=1 alone skips only the site receipt's hold. Only a problem the agent named: one the desk routed to (impact,
@@ -1255,7 +1260,10 @@ async function handle(req: Request, trace: Trace) {
     // it gets no newcomer tiers, as before (newcomerRead above). A request that names a problem, a level, a source, a
     // field or any other kind is drawn as before: kind=known&level=hard still ends on nothing_matches.
     const mayWiden = kind === "known" && (asksNothingSpecific(get) || asksOnlyKnown(get));
-    let cands = match(free);
+    // The known results that DESK_KNOWN_PUBLISHED brings back are few and mostly hard: a request that names nothing gets one only while
+    // nobody is on it, then goes on among every kind, so a fleet does not pile up on them. Asked for with a level, source or field: all.
+    const spread = (id: string) => free(id) && !((crowd.get(id) ?? 0) > 0 && toFormalize(id) && (elsewhere[id] || publishedAt(id).length));
+    let cands = match(mayWiden ? spread : free);
     // never a problem whose proof is already on main (lib/deskonmain.ts): one read of the index per batch of draws;
     // held: the problems skipped because this handle holds them from another address (held_elsewhere, below)
     // and never one a proof waiting in the site's queue keeps from this asker (siteHeld: the rule of GET /api/desk/taken)
@@ -1318,6 +1326,7 @@ async function handle(req: Request, trace: Trace) {
     disproofSkeleton: skeleton(f, "disproof", handleName),
     next: nextHints(r.lease!, proofPath(p), p.id),
     ...noticeFields(p.id),
+    ...published(p.id),
     ...teamFields(r, { boardOn: r.boardOn, id: p.id, handle: handleName, deadEnds: r.deadEnds }),
     ...(event ? { event } : {}),
     ...(eventLive && guideFor(p.id) ? { guide: guideFor(p.id) } : {}),

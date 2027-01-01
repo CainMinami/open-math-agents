@@ -187,16 +187,16 @@ async function solvedMarks() {
 }
 /**
  * Whether the desk hands a problem out to whoever names it now: false for one with an accepted proof, one it has stopped, one with a proof waiting, and one
- * reported as solved elsewhere (but for one that only needs to be stated: the desk leases it). null: a list was not read. Leases are not looked at.
+ * reported as solved elsewhere (but for one that only needs to be stated, or a known result with DESK_KNOWN_PUBLISHED: the desk leases them). null: a list was not read. Leases are not looked at.
  * solved: with those proved on main (lib/onmainset.ts solvedWithMain), whose credit can come later.
  */
 export async function canTake(solved: ReadonlySet<string> | null, stops?: Awaited<ReturnType<typeof deskStops>>, unread: string[] = []) {
-  const [{ getPending, pendingListed }, { reportsOpen }] = await Promise.all([import("@/lib/pendingprs"), import("@/lib/mcp-more")]);
+  const [{ getPending, pendingListed }, { reportsOpen }, { toFormalize }] = await Promise.all([import("@/lib/pendingprs"), import("@/lib/mcp-more"), import("@/lib/knownopen")]);
   const [stopped, pending, reports] = await Promise.all([stops ?? deskStops(), getPending().catch(() => null), reportsOpen(unread)]);
   const listed = !!pending && pendingListed();   // (without the merger's list the map holds only the desk's own events)
   if (!listed) unread.push("open pull requests and recent submissions");
   return (p: { id: string; kind: string }): boolean | null =>
-    solved?.has(p.id) || stopped(p) || pending?.has(p.id) || (p.kind !== "unformalized" && !!reports && Object.hasOwn(reports, p.id)) ? false : solved && listed && reports ? true : null;
+    solved?.has(p.id) || stopped(p) || pending?.has(p.id) || (p.kind !== "unformalized" && !!reports && Object.hasOwn(reports, p.id) && !toFormalize(p.id)) ? false : solved && listed && reports ? true : null;
 }
 /** Why canTake says false of one that has no proof and is not stopped. */
 const waitingOr = async (id: string) => ((await (await import("@/lib/pendingprs")).getPending()).has(id) ? "A proof of it is waiting already." : "Someone reported a solution published elsewhere (lts_prior_work gives the link).");

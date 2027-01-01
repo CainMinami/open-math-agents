@@ -9,6 +9,7 @@ const LIST = { entries: { "Doubt.d_1": { kind: "doubt", sources: [] }, "Known.k_
 registerHooks({
   resolve(spec, ctx, next) {
     if (spec === "@/data/settled_elsewhere/not_handed_out/list.json") return { url: "stub:list.json", format: "json", shortCircuit: true };
+    if (spec === "@/lib/knownopen") return next(new URL("../lib/knownopen.ts", import.meta.url).href, ctx);
     return next(spec, ctx);
   },
   load(url, ctx, next) {

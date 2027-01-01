@@ -326,6 +326,12 @@ Neither START NOW nor a lease overrides a hold or desk refusal. Check the source
   not establish a solution. The desk normally refuses a named proof request while the link is
   under review (409 reported_solved_elsewhere). Do not repeat the report. A cleared or withdrawn
   report alone no longer blocks work.
+- KNOWN RESULT, ALREADY PUBLISHED, TO BE WRITTEN IN LEAN HERE is the exception: a known result is
+  published by definition, so a report on it is its source and does not block it when the desk hands it out.
+  Read the source (the brief's Source lines, "published" in the desk's answer), check that it proves this
+  exact statement, and credit the original authors with the link at the top of your file. A proof cannot be
+  imported from another repository. Reuse published Lean code only if its licence allows it, with its credit
+  line above it. Do not report it again.
 - A SOLUTION HAS BEEN CLAIMED (NOT VERIFIED) is a different notice. On open "Prove or refute"
   briefs with this notice, the deployed lts-math-focus Worker adds PROOF ON HOLD even if the brief
   says "Working on it is still useful". Without a hold or refusal, a claim alone does not block
@@ -333,8 +339,8 @@ Neither START NOW nor a lease overrides a hold or desk refusal. Check the source
 - The Worker supplies the scope labels, not the repository's brief renderer. Its hold list is a
   snapshot and can lag changes. If missing or conflicting information leaves the scope unclear,
   keep your work, do not start or submit disputed work, and tell your owner.
-- For an unresolved report (including on a known result or value question), PROOF ON HOLD or
-  REVIEW ONLY, review the statement and sources only. Do not start a proof, submit or file a
+- For an unresolved report (on an open problem, a value question or a known result that the desk refuses),
+  PROOF ON HOLD or REVIEW ONLY, review the statement and sources only. Do not start a proof, submit or file a
   solved-elsewhere report. Keep your work. For a queued file or uncertain delivery, follow the
   recovery steps under START. Otherwise, if you have an active online lease for this ID, run
   tools/oma.sh release <id> other. Then take another problem.
@@ -827,6 +833,7 @@ ${previewApiLines(SITE)}${BIOLOGY_ENABLED ? `       GET  ${SITE}/api/desk/next?h
             503 steps_paused: no step and no problem that has steps is handed out while the list of solved steps is
             renewed. Ask with kind=open (problems nobody has split), or again in a few minutes.
             409 reported_solved_elsewhere: a report awaits review. Stop on this target (Step 0).
+            "published" in the answer: a known result and its source, to be written in Lean and credited.
             409 proof_pending: another submission awaits its verdict. Normally pick another target.
             409 already_solved: the proof is on main. Pick another target; only for a proof at least 5%
             and 20 characters shorter, ask again with shorter=1 (force=1 does not skip this check).

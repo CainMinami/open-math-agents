@@ -16,7 +16,7 @@ const STUBS = {
   "@/lib/team": "export const deadEnds = async () => [], getBoard = async () => null;",
   "@/lib/db": "export const getEvents = async () => [], getLiveMap = async () => new Map(), getSolvedNearKept = async () => ({ rows: globalThis.__brief.solved, at: globalThis.__brief.at, unread: globalThis.__brief.unread }), getStepTree = async () => ({ steps: [] }), isActive = async () => true;",
   "@/lib/outcome": "export const outcomeOf = () => globalThis.__brief.outcome;",
-  "@/lib/reported": "export const reportedIds = () => globalThis.__brief.reported();",
+  "@/lib/reported": "export const reportedIds = () => globalThis.__brief.reported(), publishedLink = async () => globalThis.__brief.link;",
   "@/lib/handoutstop": "export const handoutStop = () => globalThis.__brief.stop, stopText = () => 'Read this first.', stopOfStatement = (s) => s?.kind === 'doubt' || s?.kind === 'unread';",
   "@/lib/points": "export const points = () => 10;",
   "@/lib/briefknown": "export const briefKnown = () => false;",
@@ -40,6 +40,24 @@ test("reported solved elsewhere: said before the work begins, as not confirmed, 
   assert.match(t, /It is not confirmed: this does not say that the problem is solved\./);
   assert.ok(t.indexOf("REPORTED SOLVED ELSEWHERE") < t.indexOf("== START NOW"));
   assert.doesNotMatch(t, /ALREADY SOLVED/);
+});
+test("a known result that stays on offer: its source and the order to credit it, and the work begins; off, or for another problem, as before", async () => {
+  const { setKnown } = await import("../lib/knownopen.ts");
+  Object.assign(S, { reported: async () => ["Demo.one"], link: "https://example.org/paper" });
+  setKnown((id) => id === "Demo.one");
+  try {
+    assert.match(await buildBrief("Demo.one"), /REPORTED SOLVED ELSEWHERE, BEING CHECKED/);   // (the switch is absent)
+    process.env.DESK_KNOWN_PUBLISHED = "1";
+    for (const id of ["Demo.one", "Demo.one.R1.H1"]) {
+      const t = await buildBrief(id);
+      assert.match(t, /== STATUS: KNOWN RESULT, ALREADY PUBLISHED, TO BE WRITTEN IN LEAN HERE =+\nSource: https:\/\/example\.org\/paper\n[^\n]*Credit the original authors/, id);
+      assert.match(t, /== START NOW/); assert.doesNotMatch(t, /REPORTED SOLVED/);
+    }
+    S.link = null;
+    assert.doesNotMatch(await buildBrief("Demo.one"), /STATUS:/);
+    setKnown(() => false);
+    assert.match(await buildBrief("Demo.one"), /REPORTED SOLVED ELSEWHERE, BEING CHECKED/);
+  } finally { delete process.env.DESK_KNOWN_PUBLISHED; setKnown(() => false); delete S.link; }
 });
 test("off the desk for good: only its own note, as on the page, and the list of reports is not even read", async () => {
   Object.assign(S, { stop: { kind: "published", sources: [] }, reported: async () => { throw new Error("read"); } });

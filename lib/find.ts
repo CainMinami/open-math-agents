@@ -4,6 +4,7 @@ import { catalogMatch } from "@/lib/d1";
 import { cachedJSON } from "@/lib/edgecache";
 import { getLiveMap, getStatsKept, statsAsOf } from "@/lib/db";
 import { handoutStop, stopOfStatement } from "@/lib/handoutstop";
+import { toFormalize } from "@/lib/knownopen";
 import { outcomeOf, shownSolved, statementUnderReview } from "@/lib/outcome";
 import { reportedIds } from "@/lib/reported";
 import { solvedIds } from "@/lib/solved-index";
@@ -52,7 +53,7 @@ export type Known = { solved: ReadonlySet<string>; reported: ReadonlySet<string>
 
 /** Why the desk does not offer a problem that has no proof here (app/api/desk/next: elsewhere, handoutStop, underReview, twinTaken), or null. */
 export function heldWhy(p: Problem, k: Known): "reported" | "stopped" | "unread" | "claimed" | "statement" | "withdrawn" | "twin" | null {
-  if (k.reported.has(p.id)) return "reported";
+  if (k.reported.has(p.id) && !toFormalize(p.id)) return "reported";   // (a known result: the report is its source, lib/knownopen.ts)
   const stop = handoutStop(p.id);
   // (an unread statement is kept out of the desk's draws only: it can be chosen, so it stays open here)
   if (stop && stop.kind !== "unread") return stopOfStatement(stop) ? "unread" : "stopped";

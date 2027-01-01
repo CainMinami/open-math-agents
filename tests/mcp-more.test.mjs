@@ -407,6 +407,27 @@ test("the proof, its shares, its brief", async () => {
   await bad("lts_problem_brief", { id: "gone-1" }, "not_found");
 });
 
+test("a known result reported or settled elsewhere: free with DESK_KNOWN_PUBLISHED, with its source; an open problem is not", async () => {
+  const { STOPPED } = await import("../lib/handoutstop.ts"), at = "2026-12-29T00:00:00Z", LIST = "https://example.org/list", LINK = "https://example.org/x";
+  const state = async (id) => (await good("lts_check_problems", { ids: [id] })).problems[0];
+  more.reports = { "known-1": { url: LINK, at }, "erdos-1": { url: LINK, at } };
+  try {
+    assert.equal((await state("known-1")).state, "not handed out");
+    assert.match((await good("lts_prior_work", { id: "known-1" })).next_step, /^A published proof of exactly this statement: leave/);
+    process.env.DESK_KNOWN_PUBLISHED = "1";
+    const s = await state("known-1");
+    assert.equal(s.state, "free"); assert.match(s.note, /credit its authors/);
+    assert.equal((await state("erdos-1")).state, "not handed out");
+    STOPPED.set("known-1", { kind: "settled", date: "2026-12-04", sources: [LIST] });
+    assert.equal((await state("known-1")).state, "free");
+    const p = await good("lts_prior_work", { id: "known-1" });
+    assert.deepEqual([p.published, p.reported_solved_elsewhere.link], [[LIST], LINK]); assert.match(p.next_step, /Credit the original authors/);
+    assert.match((await good("lts_prior_work", { id: "erdos-1" })).next_step, /^A published proof of exactly this statement: leave/);
+    STOPPED.set("known-1", { kind: "doubt", sources: [LIST] });
+    assert.equal((await state("known-1")).state, "not handed out");
+  } finally { delete process.env.DESK_KNOWN_PUBLISHED; STOPPED.delete("known-1"); more.reports = {}; }
+});
+
 test("prior work, similar problems, statement, fields, prizes", async () => {
   const p = await good("lts_prior_work", { id: "erdos-1" });
   assert.ok(p.look_here.some((l) => l.split(/\s+/).some((w) => w === "https://www.erdosproblems.com/1")));

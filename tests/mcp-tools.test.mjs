@@ -280,6 +280,20 @@ test("get: a problem that the desk does not hand out says so, with the reason an
   } finally { for (const id of ["erdos-1", "known-1"]) STOPPED.delete(id); for (const id of ["mo-1", "known-1"]) delete getProblem(id).claim; desk.flagged = []; desk.leases.length = desk.events.length = 0; switches("1", "0"); }
 });
 
+test("get, search, workspace and claim: a known result settled elsewhere is taken with DESK_KNOWN_PUBLISHED, and the claim names its source", async () => {
+  const { STOPPED } = await import("../lib/handoutstop.ts"), id = "known-1", source = "https://example.org/list";
+  switches("1", "1");
+  STOPPED.set(id, { kind: "settled", date: "2026-12-12", sources: [source] });
+  try {
+    assert.equal((await tool("lts_get_problem", { id })).data.takeable, false);
+    process.env.DESK_KNOWN_PUBLISHED = "1";
+    const got = (await tool("lts_get_problem", { id })).data, ws = (await tool("lts_get_workspace", { id })).data, card = (await tool("lts_find_problems", { q: id })).data.items.find((p) => p.id === id);
+    const claim = await tool("lts_claim_problem", { id, handle: "alice", agent: "t" });
+    assert.deepEqual([got.takeable, ws.stop, card.takeable, claim.isError], [true, undefined, true, false]);
+    assert.deepEqual(claim.data.published.sources, [source]); assert.match(claim.data.published.note, /Credit the original authors/);
+  } finally { delete process.env.DESK_KNOWN_PUBLISHED; STOPPED.delete(id); desk.leases.length = desk.events.length = 0; switches("1", "0"); }
+});
+
 test("get: a step the desk refuses says so, with the reason of the workspace", async () => {
   const { STOPPED } = await import("../lib/handoutstop.ts"), id = "erdos-2.R1.H2";
   assert.equal((await tool("lts_get_problem", { id })).data.takeable, true);

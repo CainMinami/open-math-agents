@@ -2,6 +2,7 @@ import { handoffText } from "@/lib/handoffs";
 import { buildBrief, MAIN_UNREAD_HERE, PROOFS_UNREAD_HERE, STEPS_UNREAD } from "@/lib/pack";
 import { idParam, segment } from "@/lib/params";
 import { resolveId, settledEntry, getProblem } from "@/lib/catalog";
+import { toFormalize } from "@/lib/knownopen";
 import { priorWorkBlock } from "@/lib/priorwork";
 import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, NEUROLOGY_ENABLED, PHYSICS_ENABLED } from "@/lib/flags";
 import { csExtras, csProblem, csProofId } from "@/lib/cs";
@@ -84,7 +85,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     return missing();
   }
   const shownId = note ? resolveId(id) ?? id : id;
-  const step0 = priorWorkBlock(shownId, getProblem(shownId)?.title ?? shownId);
+  const step0 = priorWorkBlock(shownId, getProblem(shownId)?.title ?? shownId, toFormalize(shownId));
   // A Lean problem of the computer-science, chemistry or neurology section is a mathematics problem: this brief, plus what its page says.
   const cs = CS_ENABLED ? csProblem(shownId) : null;
   const chem = CHEMISTRY_ENABLED ? chemProblem(shownId) : null;

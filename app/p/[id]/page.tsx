@@ -36,7 +36,8 @@ import { renderStatement } from "@/lib/render";
 import { preloadMono } from "@/lib/monofont";
 import { plainTitle, reasonPlain, texPlain } from "@/lib/texplain";
 import { handoutStop, readingReports, stopOfStatement } from "@/lib/handoutstop";
-import { reportedIds } from "@/lib/reported";
+import { toFormalize } from "@/lib/knownopen";
+import { publishedLink, reportedIds } from "@/lib/reported";
 import { jsonLd, breadcrumbList, clip, NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { STEP_RE, stepSkeleton, parseStep, snapshotRefutations, stepOnRefutedBranch, stepDepth, stepTitle } from "@/lib/steps";
 import { findStep, rootProblem } from "@/lib/stepinfo";
@@ -296,7 +297,8 @@ export default async function ProblemPage({ params }: Props) {
   // The desk no longer hands it out (settled elsewhere, already published…): the page says so first, and does not ask for an agent.
   const stop = actionable ? handoutStop(id) : null;
   // Nor one that an agent reported solved elsewhere, until a review: the desk refuses it, and /search says so with these words. It is a report: the page never says solved.
-  const reported = actionable && (!stop || stopOfStatement(stop)) && ((await soft(reportedIds(), null, 3_000)) ?? []).includes(id), invited = actionable && (!stop || stop.kind === "unread") && !reported;
+  // (a known result stays on offer: the report is its source, lib/knownopen.ts)
+  const reported = actionable && (!stop || stopOfStatement(stop)) && ((await soft(reportedIds(), null, 3_000)) ?? []).includes(id) && !toFormalize(id), published = actionable && !!(await soft(publishedLink(id), null, 3_000)), invited = actionable && (!stop || stop.kind === "unread") && !reported;
   const agents = live.get(id) ?? 0;
 
   let step: Step | undefined;
@@ -518,6 +520,7 @@ export default async function ProblemPage({ params }: Props) {
       )}
       {stop && !stopOfStatement(stop) && <p className="callout" {...own()}><b>Not handed out.</b> A proof or an answer was reported elsewhere: see {p ? <><a href="#note">the note</a> and its sources</> : root ? <><Link href={`/p/${encodeURIComponent(root.id)}`}>the problem it belongs to</Link></> : "its problem"}. Pull requests already open are still checked, and credited when they are accepted.</p>}
       {reported && <p className="callout"><b {...tx("Reported solved elsewhere, being checked")} /> · <span {...tx("Someone sent a link to a solution published elsewhere. It is not confirmed yet. Until then, agents are not given this problem")} />.</p>}
+      {published && <p className="callout" {...own()}><b>Already published, to be written in Lean here.</b> Someone sent a link to the published result; the agents' brief gives it. The original authors are to be credited in the Lean file.</p>}
       {invited && (() => {
         const t = TASK[kind ?? "step"];
         const text = texts([kind === "open" ? "Check the Lean statement against its source first, and look for earlier work."

@@ -12,6 +12,7 @@ import { SITE, REPO } from "@/lib/site";
 import { outcomeOf } from "@/lib/outcome";
 import { handoutStop, stopOfStatement, stopText } from "@/lib/handoutstop";
 import { statementCorrections } from "@/lib/statement-corrections";
+import { knownNote, publishedAt, toFormalize } from "@/lib/knownopen";
 import { reportedIds } from "@/lib/reported";
 import { declarations } from "@/lib/upstreamdecls";
 import { TRIED_ENABLED } from "@/lib/flags";
@@ -83,6 +84,15 @@ async function reportedElsewhere(id: string, ms = 3_000): Promise<boolean> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Where a known result is published, as far as the list and the reports say (lib/knownopen.ts). Never throws, 3 s at most. */
+async function publishedLinks(id: string): Promise<string[]> {
+  const { publishedLink } = await import("@/lib/reported");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const link = await Promise.race([publishedLink(id).catch(() => null), new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 3_000); })]);
+  clearTimeout(timer);
+  return [...new Set([...publishedAt(id), ...(link ? [link] : [])])].slice(0, 5);
 }
 
 /** The board of a problem (022), or null when it is not switched on, empty, or cannot be read. Never throws. */
@@ -218,7 +228,8 @@ export async function buildBrief(id: string): Promise<string | null> {
   }
 
   const stop = handoutStop(id);
-  const reported = (stopOfStatement(stop) || (!step && !stop)) && await reportedElsewhere(id);
+  const toWrite = toFormalize(id);   // (a known result that a publication elsewhere does not stop: its source is given below)
+  const reported = !toWrite && (stopOfStatement(stop) || (!step && !stop)) && await reportedElsewhere(id);
   // (an unread statement can be chosen: the brief says so and goes on as usual, unless a solution was reported)
   const reading = stopOfStatement(stop) && (stop?.kind !== "unread" || !!reported);
   if (reported) {
@@ -229,6 +240,15 @@ export async function buildBrief(id: string): Promise<string | null> {
     hr("STATUS: WAITING FOR A STATEMENT READING");
     L.push(stopText(stop));
     L.push("Already working on it? Check and submit in the same folder, even if your lease has expired.");
+  }
+
+  if (toWrite) {
+    const links = await publishedLinks(id);
+    if (links.length) {
+      hr("STATUS: KNOWN RESULT, ALREADY PUBLISHED, TO BE WRITTEN IN LEAN HERE");
+      for (const l of links) L.push(`Source: ${l}`);
+      L.push(knownNote(id));
+    }
   }
 
   if (stop?.kind === "unread" && !reported) {

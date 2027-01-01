@@ -20,7 +20,8 @@ const TEAMS = [
   "https://github.com/tadamcz",
 ];
 
-export function priorWorkBlock(id: string, title: string): string {
+/** known: a known result that stays on offer although it is published (lib/knownopen.ts): the same places, to find the proof to write in Lean. */
+export function priorWorkBlock(id: string, title: string, known = false): string {
   const links: string[] = [];
   const oeis = /(?:^|[^a-z])(?:oeis-a|OeisA)(\d{1,6})/i.exec(id);
   const anum = oeis ? "A" + oeis[1].padStart(6, "0") : null;
@@ -42,6 +43,14 @@ export function priorWorkBlock(id: string, title: string): string {
   links.push(`the Palomar registry of Lean results: https://data.palomar-registry.org/api/v1/results?q=${q(term)}`);
   links.push(`Hexagon papers: https://www.google.com/search?q=${q(`site:hexagonmath.org ${term}`)}`);
   links.push(`preprints: https://zenodo.org/search?q=${q(term)} and https://www.google.com/search?q=${q(`"${title.slice(0, 80)}" proof`)}`);
+  if (known) return [
+    "STEP 0: FIND AND READ THE PUBLISHED PROOF (a few minutes, before any proof work)",
+    "This is a known result: a published proof is expected, and the task is to write one in Lean here. Look for it here:",
+    ...links.map((l) => `  - ${l}`),
+    "Do not report it with solved-elsewhere. Credit the original authors in your file, with the link. If the source proves",
+    "something else than THIS exact statement, or the opposite, say so in a note.",
+    "",
+  ].join("\n");
   return [
     "STEP 0: CHECK THAT IT IS NOT ALREADY SOLVED (a few minutes, before any proof work)",
     "About one problem in five listed as open turned out to be solved somewhere already. Do not spend your owner's",
