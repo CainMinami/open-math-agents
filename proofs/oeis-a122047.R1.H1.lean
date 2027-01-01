@@ -5,7 +5,6 @@ import Mathlib
 
 open OMA.S_oeis_a122047
 
-namespace OMA.P_a122047
 
 theorem step5 (n : ℕ) : ∃ k : ℤ, a (n + 5) = a n + k ∧ 2 * k = ((n : ℤ) + 4) * ((n : ℤ) + 5) := by
   obtain ⟨k, hk⟩ : Even ((n + 4) * (n + 4 + 1)) := Nat.even_mul_succ_self (n + 4)
@@ -21,9 +20,8 @@ theorem step5 (n : ℕ) : ∃ k : ℤ, a (n + 5) = a n + k ∧ 2 * k = ((n : ℤ
   · have := congrArg (fun x : ℕ => (x : ℤ)) hk
     push_cast at this; linarith
 
-theorem rec8 (n : ℕ) (hn : 8 ≤ n) : a n = 3 * a (n - 1) - 3 * a (n - 2) + a (n - 3) + a (n - 5) - 3 * a (n - 6) +
-    3 * a (n - 7) - a (n - 8) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
+theorem OMA.solution : OMA.R_oeis_a122047_R1.H1 := by
+  intro n hn; obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
   simp only [show m + 8 - 1 = m + 2 + 5 by omega, show m + 8 - 2 = m + 1 + 5 by omega,
     show m + 8 - 3 = m + 5 by omega, show m + 8 - 5 = m + 3 by omega, show m + 8 - 6 = m + 2 by omega,
     show m + 8 - 7 = m + 1 by omega, show m + 8 - 8 = m by omega, show m + 8 = m + 3 + 5 by omega]
@@ -37,6 +35,4 @@ theorem rec8 (n : ℕ) (hn : 8 ≤ n) : a n = 3 * a (n - 1) - 3 * a (n - 2) + a 
   have : 2 * (k3 - 3 * k2 + 3 * k1 - k0) = 0 := by linear_combination h3 - 3 * h2 + 3 * h1 - h0
   linarith
 
-end OMA.P_a122047
 
-theorem OMA.solution : OMA.R_oeis_a122047_R1.H1 := OMA.P_a122047.rec8
