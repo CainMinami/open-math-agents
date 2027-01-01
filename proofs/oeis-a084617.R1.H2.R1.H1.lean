@@ -5,35 +5,14 @@ open OMA.S_oeis_a084617 Finset
 
 theorem OMA.solution : OMA.R_oeis_a084617_R1_H2_R1.H1 := by
   intro L r N T big box sep
-  let flip := fun p : ℤ × ℤ => toLex (p.2,p.1)
-  let S := T.image flip
-  have inj : Function.Injective flip := by
-    intro p q e
-    change toLex (p.2,p.1) = toLex (q.2,q.1) at e
-    have h := congrArg ofLex e
-    simp only [ofLex_toLex, Prod.mk.injEq] at h
-    exact Prod.ext h.2 h.1
-  have sz : S.card = T.card := card_image_of_injective _ inj
-  let idx := fun i : Fin (N+1) => i.castLE (show N+1 ≤ T.card from big)
-  let f := fun i : Fin (N+1) => (S.orderEmbOfFin sz) (idx i)
-  let u := fun i => (ofLex (f i)).2
-  let y := fun i => (ofLex (f i)).1
-  have mem (i : Fin (N+1)) : (u i, y i) ∈ T := by
-    obtain ⟨p,hp,e⟩ := mem_image.mp (show f i ∈ S from orderEmbOfFin_mem S sz (idx i))
-    unfold u y
-    rw [← e]
-    exact hp
-  have mono : Monotone y := by
-    intro i j h
-    exact Prod.Lex.monotone_fst (f i) (f j) ((S.orderEmbOfFin sz).monotone
-      (show idx i ≤ idx j from h))
-  have dist (i j : Fin (N+1)) (lt : i < j) :
-      r^2 ≤ (u i-u j)^2 + (y i-y j)^2 := by
-    apply sep _ (mem i) _ (mem j)
-    intro eq
-    have neq : f i < f j := (S.orderEmbOfFin sz).strictMono (show idx i < idx j from lt)
-    have z := Prod.mk.inj eq
-    exact neq.ne (ofLex.injective (Prod.ext z.2 z.1))
+  obtain ⟨e⟩ : Nonempty (Fin (N+1) ↪ T) :=
+    Function.Embedding.nonempty_of_card_le (by simpa using big)
+  let h := fun i => (e i).val.2
+  let f := fun i => e (Tuple.sort h i)
+  let u := fun i => (f i).val.1
+  let y := fun i => (f i).val.2
+  have mono : Monotone y := Tuple.monotone_sort h
+  have mem (i) := (f i).property
   let v := fun i => if 2*u 0 ≤ L then u i else L-u i
   have vb (i) : 0 ≤ v i ∧ v i ≤ L := by
     have h : 0 ≤ u i ∧ u i ≤ L := ⟨(box _ (mem i)).1,(box _ (mem i)).2.1⟩
@@ -49,7 +28,8 @@ theorem OMA.solution : OMA.R_oeis_a084617_R1_H2_R1.H1 := by
       unfold v
       split <;> ring
     rw [same]
-    exact dist i j lt
+    exact sep _ (mem i) _ (mem j) (fun eq =>
+      lt.ne ((Tuple.sort h).injective (e.injective (Subtype.ext eq))))
   change 2*(v 0-v a) ≤ L
   have := (vb a).1
   have h : 2*v 0 ≤ L := by unfold v; split <;> omega
