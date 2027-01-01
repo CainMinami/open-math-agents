@@ -1050,6 +1050,48 @@ exec {sys.executable} "$@"
         self.assertTrue(self.save())   # the last list and what changed: no list is asked for
         self.assertEqual(len(self.api_calls()), 5, self.api_calls())
 
+    def test_saver_retries_one_throttled_git_fetch(self):
+        # The saved list is unavailable and the API's answer is incomplete. Only the saver may use Git.
+        tree = git_id(self.repo, "main:reductions")
+        self.github.faults = [{"path": "^git/trees/" + tree, "code": 200, "times": 100,
+                               "body": b'{"tree": [], "truncated": true}'}]
+        wrapper, calls = self.tmp / "git", self.tmp / "fetches"
+        for status, pause, failures, attempts, saved in (
+                (403, "", 1, 1, False), (429, "try again in 700 seconds", 1, 1, False),
+                (429, "", 2, 2, False), (429, "", 1, 2, True),
+                (429, "try again in 110 seconds", 1, 2, True)):
+            with self.subTest(status=status, pause=pause, failures=failures):
+                self.github.artifacts.clear()
+                calls.write_text("")
+                self.slept.unlink(missing_ok=True)
+                self.script(wrapper, f"""#!/bin/bash
+if [[ $3 == fetch ]]; then
+    echo "$*" >> "{calls}"
+    if (( $(wc -l < "{calls}") <= {failures} )); then
+        echo "remote: HTTP 429 responses are subject to backoff" >&2
+        if [[ -n "{pause}" ]]; then
+            echo "fatal: rate limited by 'fixture', please {pause}" >&2
+        else
+            echo "fatal: unable to access repository: The requested URL returned error: {status}" >&2
+        fi
+        exit 128
+    fi
+fi
+exec "{shutil.which("git")}" "$@"
+""")
+                self.assertEqual(self.save(use_git=wrapper), saved, self.saver_log)
+                reads = calls.read_text().splitlines()
+                self.assertEqual(len(reads), attempts)
+                self.assertEqual(len(set(reads)), 1)
+                # subprocess also polls with subsecond sleeps under Python 3.13.
+                waits = [s for s in self.waits() if s >= 1]
+                if attempts == 2:
+                    delay, = waits
+                    self.assertGreaterEqual(delay, 110 if pause else 60)
+                    self.assertLessEqual(delay, 140 if pause else 90)
+                else:
+                    self.assertEqual(waits, [])
+
     def test_a_check_with_a_folder_above_githubs_limit(self):
         self.save_copy()
         self.commit({"reductions/fixture.R2.lean": REDUCTION.replace("R1", "R2")}, "main")

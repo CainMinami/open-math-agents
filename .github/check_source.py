@@ -446,8 +446,28 @@ def git_list(commit):
     git = ["git", "-C", str(STATE / "git")]
     shutil.rmtree(STATE / "git", ignore_errors=True)
     subprocess.run(["git", "init", "-q", str(STATE / "git")], check=True, timeout=60)
-    subprocess.run([*git, "fetch", "-q", "--depth=1", "--filter=blob:none", "--no-tags", url, commit], check=True,
-                   timeout=600)
+    # Only the shared saver fetches. As in read_tree.sh, let Git report a 429 and wait at least
+    # a minute. One retry of the same commit shares the original ten-minute fetch budget.
+    fetch = [*git, "fetch", "-q", "--depth=1", "--filter=blob:none", "--no-tags", url, commit]
+    env = dict(os.environ, GIT_HTTP_MAX_RETRIES="1")
+    deadline = time.monotonic() + 600
+    first = subprocess.run(fetch, stderr=subprocess.PIPE, env=env, timeout=600)
+    if first.returncode:
+        throttled = rb"^fatal: .*returned error: 429\b|^error: RPC failed; HTTP 429\b|^fatal: rate limited by "
+        if not re.search(throttled, first.stderr, re.M):
+            sys.stderr.buffer.write(first.stderr)
+            first.check_returncode()
+        asked = re.findall(rb"try again in ([0-9]+) seconds", first.stderr, re.I)
+        delay = max([60, *map(int, asked)]) + random.uniform(0, 30)
+        if waited() + delay > PATIENCE or time.monotonic() + delay >= deadline:
+            raise Unreadable("Git HTTP 429: no time left for another fetch")
+        log(f"Git HTTP 429: retrying the shared fetch once in {delay:.0f} s")
+        time.sleep(delay)
+        waited(delay)
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise Unreadable("Git HTTP 429: fetch budget exhausted")
+        subprocess.run(fetch, check=True, env=env, timeout=left)
     rows = subprocess.run([*git, "ls-tree", "-r", "-z", commit], check=True, timeout=60, capture_output=True).stdout
     return {os.fsdecode(name): (mode.decode(), sha.decode()) for row in rows.split(b"\0") if row
             for info, name in [row.split(b"\t", 1)] for mode, _, sha in [info.split()]}
