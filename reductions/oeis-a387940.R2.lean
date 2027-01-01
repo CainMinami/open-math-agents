@@ -37,6 +37,23 @@ theorem fromFactorPair (n q r : ℕ) (hq : q.Prime) (hr : r.Prime)
   · simpa only [he] using hs
   · simpa only [he] using hp
 
+/-- A prime divisor with a distinct prime quotient gives the next-square witness. -/
+theorem fromDivisorPair (n q : ℕ) (hq : q.Prime) (hd : q ∣ 2*n + 1)
+    (hr : ((2*n + 1) / q).Prime) (hne : q ≠ (2*n + 1) / q) :
+    ∃ k : ℕ, Squarefree k ∧ k.IsSemiprime ∧ IsSquare (n ^ 2 + k) := by
+  have he : 2*n + 1 = q * ((2*n + 1) / q) :=
+    (Nat.div_mul_cancel hd).symm.trans (Nat.mul_comm _ _)
+  exact fromFactorPair n q _ hq hr hne he
+
+/-- Two distinct odd primes give a family of inputs with a next-square witness. -/
+theorem fromOddPrimeProduct (a b : ℕ) (ha : (2*a + 1).Prime)
+    (hb : (2*b + 1).Prime) (hne : a ≠ b) :
+    ∃ k : ℕ, Squarefree k ∧ k.IsSemiprime ∧
+      IsSquare ((2*a*b + a + b)^2 + k) := by
+  have hp : 2*a + 1 ≠ 2*b + 1 := by omega
+  have he : 2*(2*a*b + a + b) + 1 = (2*a + 1)*(2*b + 1) := by ring
+  exact fromFactorPair (2*a*b + a + b) (2*a + 1) (2*b + 1) ha hb hp he
+
 /-- For `n = 3*t + 1`, the next-square witness factors as `3*(2*t + 1)`. -/
 theorem fromThreeFamily (t : ℕ) (ht : 2 ≤ t)
     (hq : (2*t + 1).Prime) :
