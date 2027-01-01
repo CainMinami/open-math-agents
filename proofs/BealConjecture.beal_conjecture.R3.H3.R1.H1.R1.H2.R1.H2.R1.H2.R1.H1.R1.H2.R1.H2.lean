@@ -1,9 +1,9 @@
 import OMAReductions.R_BealConjecture_beal_conjecture_R3_H3_R1_H1_R1_H2_R1_H2_R1_H2_R1_H1_R1_H2_R1
-import Mathlib
 
-/-! The leaf's numeric hypotheses are contradictory, so it holds vacuously. -/
+-- Step BealConjecture.beal_conjecture.R3.H3.R1.H1.R1.H2.R1.H2.R1.H2.R1.H1.R1.H2.R1.H2: contradictory hypotheses (linear_bounds)
+-- Credit: @xterLeVrai
 
 theorem OMA.solution : OMA.R_BealConjecture_beal_conjecture_R3_H3_R1_H1_R1_H2_R1_H2_R1_H2_R1_H1_R1_H2_R1.H2 := by
-  unfold OMA.R_BealConjecture_beal_conjecture_R3_H3_R1_H1_R1_H2_R1_H2_R1_H2_R1_H1_R1_H2_R1.H2
-  intros
+  intro x0 x1 x2 x3 x4 x5 h0 h1
+  exfalso
   omega
