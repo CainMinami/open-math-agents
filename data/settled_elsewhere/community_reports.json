@@ -9195,6 +9195,39 @@
     "Cameron-Lyons",
     "eltociear"
    ]
+  },
+  "opg-asymptotic-distribution-of-form-of-polyhedra": {
+   "reason": "Community review (issue 267184): Both conjuncts in `statements/opg-asymptotic-distribution-of-form-of-polyhedra.lean` are already proved by Lachlan Bridges, https://arxiv.org/abs/2609.22402 (Theorem 1.1). The abstract states verbatim: \"if beta_e = V_e/(e+2), then sqrt(e)(beta_e - 1/2) = N(0, 1/32)\", which directly implies convergence in distribution of `beta_e` to `1/2`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/opg-asymptotic-distribution-of-form-of-polyhedra.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/opg-asymptotic-distribution-of-form-of-polyhedra.lean",
+   "source": "https://arxiv.org/abs/2609.22402",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267184",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "wp-hilbert-s-fifteenth-problem": {
+   "reason": "Community review (issue 267208): statements/wp-hilbert-s-fifteenth-problem.lean explicitly formalizes the conservation-of-number theorem for Grassmannian Schubert calculus, which the docstring itself identifies as a known classical theorem: '(Mathematically this is Kleiman's transversality theorem together with the presentation of H*(Gr(k,n)) by Schur polynomials; it is a known theorem, and this file only states it.)' Source: https://en.wikipedia.org/wiki/Hilbert%27s_fifteenth_problem Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-hilbert-s-fifteenth-problem.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-hilbert-s-fifteenth-problem.lean",
+   "source": "https://en.wikipedia.org/wiki/Hilbert%27s_fifteenth_problem",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267208",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "aist-complex-grothendieck-constant": {
+   "reason": "Community review (issue 267222): Instead of posing the open problem of determining the exact value of the complex Grothendieck constant $K_G^{\\mathbb{C}}$, statements/aist-complex-grothendieck-constant.lean states only the already-proved bounds $1.4 K_G^{\\mathbb{C}} 1.404898554746$. The unpacked arXiv source of Heilman, Jones, and Malavolta (https://arxiv.org/abs/2609.25462 , mainv11.tex) states verbatim in its abstract: 'We show that $1.4 K_G^{\\mathbb{C}} 1.404898554746$, where $K_G^{\\mathbb{C}}$ is the complex Grothendieck constant.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/aist-complex-grothendieck-constant.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/aist-complex-grothendieck-constant.lean",
+   "source": "https://arxiv.org/abs/2609.25462",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267222",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
   }
  }
 }

@@ -53494,6 +53494,297 @@
     "eltociear"
    ],
    "issue": 267160
+  },
+  "aist-real-grothendieck-constant": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/2610.10477",
+    "https://arxiv.org/abs/2610.24417",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/aist-real-grothendieck-constant.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/aist-real-grothendieck-constant.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267226"
+   ],
+   "reason": "Community review (issue 267226): The source catalogue asks to determine the real Grothendieck constant K_G (whose third decimal digit is unknown), but theorem main in statements/aist-real-grothendieck-constant.lean instead states only the already-proved bounds 1.773 = K_G 1.77987164. As the file's own docstring acknowledges, it copies the pattern of aist-difference-bases-constant (itself flagged in community review issue 100123 for restating known bounds rather than an open problem). Both conjuncts of theorem main are proved verbatim in the papers cited in the statement header: - Lower bound 1.773 = K_G: Theorem 1 of Steven Heilman, Chris Jones, and Giulio Malavolta, Primal/Dual Method for the Grothendieck Constant, https://arxiv.org/abs/2610.10477 (proves 1.773 = K_G = 1.7799). - Upper bound K_G 1.77987164: Theorem 1 of Bo Peng, Certified Fourier rounding for the real Grothendieck inequality, https://arxiv.org/abs/2610.24417 (proves K_G 44496791/25000000 = 1.77987164). Because main replaces the open problem of determining K_G with already-proved literature bounds, the statement is mis-stated (Category 1). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/aist-real-grothendieck-const…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267226
+  },
+  "mo-357124": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/357124",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-357124.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-357124.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/263374"
+   ],
+   "reason": "Community review (issue 263374): https://mathoverflow.net/questions/357124 asks for the specific pair of planar convex regions {C_1, C_2} of unit perimeter and equal specified area (and in question 2, equal diameter) maximizing the isometry-minimized Hausdorff distance. statements/mo-357124.lean omits convexity, unit perimeter, equal area, and maximization entirely, proving only six elementary metric and diameter-stability properties of isoDiff for arbitrary sets in ℝ². Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-357124.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-357124.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 263374
+  },
+  "oeis-a166746": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A166746",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a166746.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a166746.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267244"
+   ],
+   "reason": "Community review (issue 267244): The entry https://oeis.org/A166746 defines a(n) as the count of propositional theorems up to 10^n in Richard C. Schroeppel's Goedelization of A101273. Instead of defining this sequence, statements/oeis-a166746.lean hardcodes only the 12 listed terms using List.getD with default 0, so a(n) = 0 for all n = 13; the proof trivially picks D = 1, C = 0 and applies List.getD_eq_default. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a166746.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a166746.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267244
+  },
+  "mo-179742": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/179742",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-179742.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-179742.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/263569"
+   ],
+   "reason": "Community review (issue 263569): The formal statement omits the asymptotic formula asked by the source and proves only an elementary completing-the-square bijection. Live MathOverflow question 179742 at https://mathoverflow.net/questions/179742 asks: \"How would one derive an asymptotic formula for the number of representations of a number n as the sum of k numbers of the form m(m + 1)/2\". In `statements/mo-179742.lean` lines 17-18, the docstring explicitly admits \"No asymptotic formula is asserted\", and lines 32-35 (`theorem main`) assert only `Nonempty (TriRep n k ≃ OddRep n k) ∧ Nat.card (TriRep n k) = Nat.card (OddRep n k)` via `(2m + 1)^2 = 8 * (m(m + 1)/2) + 1`, an elementary reduction already given in the 2014 MathOverflow comment. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-179742.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-179742.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 263569
+  },
+  "mo-181495": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/181495",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-181495.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-181495.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/263575"
+   ],
+   "reason": "Community review (issue 263575): MathOverflow question https://mathoverflow.net/questions/181495 asks how the marked points (a, b) with p = a^2 + b^2 distribute in angular sectors as X grows, and how this generalizes to lattices of prime ideals in general number fields. The formal statement explicitly admits in its header ('Not stated: the question's actual ask') that it omits all of this and proves only the elementary background count that a prime p = 1 (mod 4) has 8 representations as a sum of two integer squares. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-181495.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-181495.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 263575
+  },
+  "mo-161917": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/161917",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-161917.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-161917.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/263849"
+   ],
+   "reason": "Community review (issue 263849): The source post https://mathoverflow.net/questions/161917 explicitly treats the information-theoretic bound L = ln(n_1 * n_2) / ln(2) as known background ('Knowing that L = ln(n_1 * n_2) / ln(2), what value for the minimum binary string length L allows for this? And is there a clever way to perform the string assignment for each square?') and asks for the minimum length L and a construction preserving Manhattan distances = C as Hamming distances. Instead, statements/mo-161917.lean (lines 31-38) proves only that known background lower bound (admitting in lines 17-19 that 'this theorem proves exactly that necessary condition, without claiming it determines the optimal L'), and proofs/mo-161917.lean (line 6) discards the Hamming-Manhattan hypothesis completely (`_`), proving n_1 * n_2 = 2^L purely from injectivity. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-161917.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-161917.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 263849
+  },
+  "mo-229786": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/229786",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-229786.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-229786.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/264034"
+   ],
+   "reason": "Community review (issue 264034): MathOverflow question https://mathoverflow.net/questions/229786 asks for information about the maximum M_n or range R_n of a martingale over a length-11 window, explicitly stating: 'I know Doob's inequality, but can we give more precise informations about M_n or R_n ?' The formal statement merely restates a weakened form of Doob's maximal inequality (bounding the window maximum by the running maximum over range (n + 1)), and the proof calls Mathlib's maximal_ineq directly. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-229786.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-229786.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 264034
+  },
+  "mo-130745": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/130745",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-130745.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-130745.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/265515"
+   ],
+   "reason": "Community review (issue 265515): MathOverflow https://mathoverflow.net/questions/130745 asks how to express the homotopy type of the classifying space `BD` of a Grothendieck fibration `F : D - C` (including discrete fibrations) in terms of the homotopy type of `BC` and the classifying functor. In `statements/mo-130745.lean` lines 958-1032 and 130-147, the formalization never defines classifying spaces `BC` / `BD` , homotopy equivalence, homology, or higher homotopy groups. Instead, it defines `SameComp C a b := Nonempty (ZigZag C a b)` (only connected components `π_0`), and `main` proves only: (1) formal `ZigZag` transport equivalences for `LocalSystemStructure` , (2) the `π_0` orbit equivalence `SameComp (grothCat φ) a b ↔ ...` , and (3) three 1-object `Bool` toy witnesses. `SameComp` does not distinguish homotopy types of connected covering spaces `BD - BC` . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-130745.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-130745.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ],
+   "issue": 265515
+  },
+  "mo-125606": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/125606",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-125606.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-125606.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/265584"
+   ],
+   "reason": "Community review (issue 265584): The post at https://mathoverflow.net/questions/125606 asks for another Schur-like polynomial family satisfying a vanishing theorem, `f(λ) = s*_μ(λ) * g(n)` where `g(n)` depends only on `n`, and recursion relations. In `statements/mo-125606.lean` (L14-24), `binomSchur a b` simply divides column `j` of the shifted-Schur falling-factorial matrix by `(b j)!`, yielding `binomSchur a b = shifted a b * (∏ j, ((b j).factorial : ℚ))⁻¹` (L20), a trivial scalar rescaling depending on the partition `b` (`μ`) rather than `n` alone. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-125606.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-125606.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ],
+   "issue": 265584
+  },
+  "mo-100903": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/100903",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-100903.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-100903.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/265692"
+   ],
+   "reason": "Community review (issue 265692): The post at https://mathoverflow.net/questions/100903 asks to prove that for large M, the stopped vertical coordinate Y_T of the 2D walk has an approximately normal distribution with mean M*E[V]/E[U] and variance (M/E[U])*E[(V - U*E[V]/E[U])^2]. However, `statements/mo-100903.lean` (L18-30) omits any asymptotic limit, normal distribution, mean, or variance, stating only that for finite M the product `PMF (Fin M → S)` and stopping time `T` satisfy the definitional finite-sum identity `(walk.map (fun p = position p Prod.snd (T p))) y = ∑ p, ∑ k ∈ Finset.range (M + 1), ...`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-100903.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-100903.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 265692
+  },
+  "oeis-a131397": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A131397",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a131397.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a131397.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267262"
+   ],
+   "reason": "Community review (issue 267262): statements/oeis-a131397.lean omits the definition of A131394 completely and quantifies over an arbitrary bijection `d : ℕ → ℤ` with `d 0 = 0`, reducing the comment on https://oeis.org/A131397 to the trivial set-theoretic tautology `{n | d n 0} = Set.Ioi 0 \\ {n | 0 d n}`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a131397.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a131397.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267262
+  },
+  "mo-218543": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/218543",
+    "https://mathoverflow.net/questions/218543/-/218582#218582",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-218543.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-218543.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/265818"
+   ],
+   "reason": "Community review (issue 265818): In https://mathoverflow.net/questions/218543 Joseph O'Rourke defines the above/below DAG `G` on cells of a non-vertical, pairwise non-parallel `n`-line arrangement in `R^2` with source `A`, sink `B`, and recursive node weights (the count of `A - x` paths), and asks two questions: Q1 (\"What is the largest possible weight assigned to the sink node B, over all arrangements of n lines?\", with lower bound `2^{n-1}` proved in https://mathoverflow.net/questions/218543/-/218582#218582 ) and Q2 (whether this weighted graph has been studied before). `statements/mo-218543.lean` (lines 59-72) neither excludes parallel lines nor defines node weights or path counts, nor asks Q1 or Q2; instead it proves only elementary sign-vector Hamming-weight facts already built into the problem's setup (`level u = level v + 1`, `level u = level v + L`, acyclicity, and realization and degree/path-length properties of the all-`true` and all-`false` cells, proved in 68 lines in `proofs/mo-218543.lean`). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-218543.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-218543.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 265818
+  },
+  "oeis-a131649": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A131649",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a131649.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a131649.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267264"
+   ],
+   "reason": "Community review (issue 267264): In https://oeis.org/A131649 , the sequence is defined as the number of distinct improper 2-colorings of edges of odd-order cyclic graphs, and both the generating function (F1) and quadratic formula (F2) `3*n^2 - 17*n + 26` for `n 4` are conjectured. statements/oeis-a131649.lean defines `a` directly by (F2) and omits the graph-coloring definition entirely, only verifying algebraically that (F1) and (F2) agree. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a131649.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a131649.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267264
+  },
+  "mo-184908": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/184908",
+    "https://mathoverflow.net/a/17999",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-184908.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-184908.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266239"
+   ],
+   "reason": "Community review (issue 266239): In https://mathoverflow.net/questions/184908 the poster notes that the chromatic number of minimum-distance graphs is trivially bounded above by the one-sided kissing number and asks: \"What is the best known bound for the chromatic number for minimum-distance graphs? Is there already a (sub-)exponential lower bound or a polynomial upper bound?\" Instead of addressing polynomial versus exponential asymptotic growth, `statements/mo-184908.lean` (lines 33-40) proves only: (1) a conditional greedy bound `BoundsHemisphere d m - (contactGraph x).Colorable (m + 1)` without bounding `m`, and (2) the linear lower bound `q^3 + 1` in dimension `q^3 - q^2 + q`, taken from Hao Chen's answer at https://mathoverflow.net/a/17999 . Lines 11-14 of `statements/mo-184908.lean` explicitly acknowledge: \"These bounds leave the source's question about polynomial versus exponential growth open.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-184908.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-184908.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266239
+  },
+  "mo-315529": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/315529",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-315529.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-315529.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266261"
+   ],
+   "reason": "Community review (issue 266261): The MathOverflow question https://mathoverflow.net/questions/315529 asks whether for all k = 1 and distinct a, b in P^k(X) in the same G_1-orbit, there exists sigma in G_1 placing sigma(a) and sigma(b) in distinct G_0-orbits (with the asker explicitly emphasizing in comments that arbitrarily large k is required, without Choice). The formal statement `main` only formalizes orbit splitting for k = 1 and k = 2, omitting k = 3 entirely. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-315529.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-315529.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266261
+  },
+  "mo-209824": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/209824",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-209824.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-209824.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266314"
+   ],
+   "reason": "Community review (issue 266314): - MO question https://mathoverflow.net/questions/209824 asking for minimal alpha (already noting alpha = 4) - OMA.S_mo_209824.main concluding only 2 = α via unit lattice triangle S0 = {(0,0), (1,0), (0,1)} Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-209824.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-209824.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266314
+  },
+  "mo-307189": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/307189",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-307189.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-307189.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266417"
+   ],
+   "reason": "Community review (issue 266417): Cat 1 (warm-up fragment only): Source https://mathoverflow.net/questions/307189 asks \"what can we say about N(f,a,r)/T(f,r)?\" and \"When does this ratio nonzero for a general meromorphic function?\", noting `N(e^z, infinity, r) = 0, N(e^z, a, r) = r/pi + O(log r), T(e^z, r) = r/pi` as an elementary calculation. Yet statements/mo-307189.lean `theorem main` proves only `ValueDistribution.logCounting Complex.exp top r = 0 /\\ ValueDistribution.characteristic Complex.exp top r = r / Real.pi` for `0 r`, and its own docstring notes \"Not covered: the asker's third value N(e^z, a, r) = r/pi + O(log r) for a != 0, and the main, open-ended question about the ratio N(f,a,r)/T(f,r) for general f\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-307189.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-307189.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266417
+  },
+  "mo-345734": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/345734",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-345734.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-345734.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266545"
+   ],
+   "reason": "Community review (issue 266545): The MathOverflow post https://mathoverflow.net/questions/345734 defines `C^infty((S^1)^J)` as the completion of trigonometric polynomials in infinitely many variables `J` under the seminorms `||f||_N = max_t sum_{|alpha|=N} |partial^{[alpha]} f(t)|` and asks: \"How to describe `C^infty((S^1)^J)` in terms of the Fourier coefficients `a_n`?\" However, `statements/mo-345734.lean` (`main`, lines 41-52) neither formalizes infinitely many variables `J`, nor the `max_t` seminorm, nor the topological completion `C^infty((S^1)^J)`, nor any characterization via Fourier coefficients—instead proving only elementary finite-dimensional (`d : Nat`) single-mode multinomial evaluation and pointwise triangle-inequality bounds for finite trigonometric polynomials. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-345734.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-345734.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266545
   }
  },
  "known": {
@@ -111972,6 +112263,121 @@
     "eltociear"
    ],
    "issue": 267155
+  },
+  "mo-492446": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/492446",
+    "https://www2.mathematik.tu-darmstadt.de/~paffenholz/daten/preprints/20201007_Lattice_Polytopes.pdf#page=88",
+    "https://github.com/lefttosolve2/open-math-agents/issues/243122"
+   ],
+   "reason": "Community review (issue 243122): The Betke-McMullen theorem on lattice triangulations answers [MO 492446](https://mathoverflow.net/questions/492446) affirmatively in every dimension. For an arbitrary lattice triangulation T of a d-dimensional lattice polytope P, it gives h_i(T) ≤ h_i*(P) in each degree. For a unimodular triangulation U, h_i(U) = h_i*(P). See [Paffenholz, Lattice Polytopes, Theorem 3.40 and the preceding change of basis](https://www2.mathematik.tu-darmstadt.de/~paffenholz/daten/preprints/20201007_Lattice_Polytopes.pdf#page=88). For 0 ≤ k ≤ d, the inverse change of basis gives f_k(T) = Σ_{i=0}^{k+1} binom(d+1-i,k+1-i) h_i(T). The coefficients are nonnegative, so f_k(T) ≤ f_k(U) for every k. The top h_{d+1} vanishes for a triangulated ball. For kd both face counts vanish. This applies to the dilated lattice simplex in the source and to its affine-lattice equivalent barycentric model in the pinned Lean statement.",
+   "reporter": "ilpoli",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 243122
+  },
+  "oeis-a401899": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://vamshij.com/research/fibonacci-cycle-eigenvalues",
+    "https://doi.org/10.5281/zenodo.24419102",
+    "https://oeis.org/A401899",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a401899.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a401899.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267193"
+   ],
+   "reason": "Community review (issue 267193): Both claims in `statements/oeis-a401899.lean` (the exceptional deficits for `3 = n = 400` and `a(4*F(k)) = 3*F(k)` for `k = 4`) are already settled by Vamshi Jandhyala's preprint \"Double eigenvalues of cycles weighted by the Fibonacci word\" ( https://vamshij.com/research/fibonacci-cycle-eigenvalues , DOI https://doi.org/10.5281/zenodo.24419102 ). Its Theorem 1.1 proves that for all `k = 4` and positive weights `a != b`, the `4F_k`-cycle has exactly `F_k` double eigenvalues (hence `3F_k` distinct eigenvalues), and its exact search covers `n = 6000`. OEIS entry: https://oeis.org/A401899 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a401899.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a401899.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267193
+  },
+  "oeis-a306570": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://cs.uwaterloo.ca/journals/JIS/VOL12/Yebra/yebra4.pdf",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a306570.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a306570.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267195"
+   ],
+   "reason": "Community review (issue 267195): The base-5 expomorphic lifting property formalized in `statements/oeis-a306570.lean` (`∀ n k : ℕ, 1 ≤ n → IsExpomorphic 5 n k → IsExpomorphic 5 (n + 1) (5 ^ k % 10 ^ (n + 1))`) was already proved by J. Jiménez Urroz and J. Luis A. Yebra in 'On the Equation a^x = x (mod b^n)', J. Integer Seq. 12 (2009), Art. 09.8.8, https://cs.uwaterloo.ca/journals/JIS/VOL12/Yebra/yebra4.pdf (Theorem 3 and Remark for `b = 10`, `n(10) = 2`, `a = 5`). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a306570.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a306570.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 267195
+  },
+  "Arxiv.2606.03696.bondy_conjecture": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://proofatlas.ai/research/bondy-longest-cycle-proof/",
+    "https://proofatlas.ai/sources/bondy-longest-cycle-proof/commits/9e13b044d8821b587935fa3019d913699eadffa2/Bondy/Main.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/Arxiv.2606.03696.bondy_conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/Arxiv.2606.03696.bondy_conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267197"
+   ],
+   "reason": "Community review (issue 267197): OMA PR #197934 (merged Dec 11, 2026) proves `Arxiv.«2606.03696».bondy_conjecture`, the full minimum-degree Bondy longest-cycle conjecture for all `k = 1` and all finite graphs. Nearly four months earlier, Lech Mazur published a complete paper and Lean 4 formalization of the exact same theorem on ProofAtlas on Aug 16, 2026 ( https://proofatlas.ai/research/bondy-longest-cycle-proof/ and https://proofatlas.ai/sources/bondy-longest-cycle-proof/commits/9e13b044d8821b587935fa3019d913699eadffa2/Bondy/Main.lean ); the OMA proof header even notes adaptation from a Round 17 shared-set certificate. Verbatim ProofAtlas release quote (Aug 16, 2026): \"Lech Mazur's August 16 paper presents a candidate proof of Bondy's minimum-degree longest-cycle conjecture. ... Lean checks only the exact displayed endpoint Bondy.bondy_longest_cycle at audited source commit 9e13b044...\" Matching Lean endpoint in Mazur's August 16, 2026 `Bondy/Main.lean`: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/Arxiv.2606.03696.bondy_conjecture.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/Arxiv.2606.03696.bondy_conjecture.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 267197
+  },
+  "wp-improving-lower-and-upper-bounds-for-the-heilbronn-triangle-problem": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/Heilbronn_triangle_problem",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-improving-lower-and-upper-bounds-for-the-heilbronn-triangle-problem.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-improving-lower-and-upper-bounds-for-the-heilbronn-triangle-problem.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267216"
+   ],
+   "reason": "Community review (issue 267216): statements/wp-improving-lower-and-upper-bounds-for-the-heilbronn-triangle-problem.lean states only already-proved bounds on the Heilbronn triangle problem: the Komlos-Pintz-Szemeredi (1982) lower bound $\\Omega(\\log n / n^2)$ and the Cohen-Pohoata-Zakharov (2023) upper bound $O(n^{-7/6+\\varepsilon})$. The statement docstring itself acknowledges: 'Improving either bound, and determining the asymptotic growth rate, is open.' Source: https://en.wikipedia.org/wiki/Heilbronn_triangle_problem Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-improving-lower-and-upper-bounds-for-the-heilbronn-triangle-problem.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-improving-lower-and-upper-bounds-for-the-heilbronn-triangle-problem.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 267216
+  },
+  "arxiv-2303.00201": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/2303.00201",
+    "https://arxiv.org/abs/2609.35632",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2303.00201.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2303.00201.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267257"
+   ],
+   "reason": "Community review (issue 267257): Albouy–Cabral–Santos Problem 10 formalized in `statements/arxiv-2303.00201.lean` (from https://arxiv.org/abs/2303.00201 ) is already proved in T. S. Tomar, \"Uniqueness of four-body convex central configurations for all masses\" ( https://arxiv.org/abs/2609.35632 ). The abstract states verbatim that uniqueness holds for every choice of four positive masses and every cyclic ordering up to similarity. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2303.00201.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2303.00201.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267257
+  },
+  "arxiv-2112.01385": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/2112.01385",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2112.01385.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2112.01385.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267260"
+   ],
+   "reason": "Community review (issue 267260): The claim in `statements/arxiv-2112.01385.lean` formalizes Theorem 1.1 of Bucić, Cooper, Král, Mohr, and Munhá Correia ( https://arxiv.org/abs/2112.01385 ), stating that the uniform Turán density of tight 3-uniform cycles `C_l^(3)` (`l = 5`) is `4/27` if `3 ∤ l` and `0` otherwise. This is the main theorem already proved in the paper itself, not an open conjecture. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2112.01385.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2112.01385.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267260
   }
  },
  "checked": {
