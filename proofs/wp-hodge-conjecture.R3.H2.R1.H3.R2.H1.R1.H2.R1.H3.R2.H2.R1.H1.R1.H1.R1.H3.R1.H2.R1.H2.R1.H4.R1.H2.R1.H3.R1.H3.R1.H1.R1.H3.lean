@@ -78,7 +78,7 @@ theorem submLocal {V A B : Type} [NormedAddCommGroup V] [NormedSpace ℂ V] [Fin
     rw [hf y hys] at he
     exact congrArg Prod.snd he
   refine ⟨_, hm, measure_mono_null ?_ (thinNull μ ?_
-    ((ContinuousLinearMap.snd ℂ V A).lipschitzWith.comp_lipschitzOnWith hl))⟩
+    ((ContinuousLinearMap.snd ℂ V A).lipschitz.comp_lipschitzOnWith hl))⟩
   · rintro _ ⟨y,⟨hy,hy'⟩,rfl⟩
     exact hy hy'
   · have he := D.toLinearMap.finrank_range_add_finrank_ker
