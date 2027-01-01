@@ -1,167 +1,238 @@
 import OMAStatements.S_oeis_a328982
 
--- Problem: oeis-a328982 (statement written in this run, statements/oeis-a328982.lean)
+namespace Greedy
 -- Credit: @julianibarz
-
-namespace A328982
 open OMA.S_oeis_a328982
 
-def e (m : ℕ) : ℕ := m.factorization 2 % 2
-lemma eb (m : ℕ) : e m < 2 := Nat.mod_lt _ (by omega)
-lemma e0 : e 0 = 0 := by simp [e]
-lemma eo (m : ℕ) : e (2*m+1) = 0 := by
-  simp [e, Nat.factorization_eq_zero_of_not_dvd (show ¬2 ∣ 2*m+1 by omega)]
-lemma ed (m : ℕ) (hm : 0 < m) : e (2*m) + e m = 1 := by
-  have : (2*m).factorization 2 = 1 + m.factorization 2 := by
-    rw [Nat.factorization_mul (by omega) (by omega)]; simp [Nat.prime_two.factorization]
-  unfold e; rw [this]; omega
+def eps (m : ℕ) : ℕ := m.factorization 2 % 2
+
+theorem eps_bound (m : ℕ) : eps m < 2 := Nat.mod_lt _ (by omega)
+
+theorem eps_zero : eps 0 = 0 := by simp [eps]
+
+theorem eps_odd (m : ℕ) : eps (2*m+1) = 0 := by
+  have h : ¬ 2 ∣ 2*m+1 := by omega
+  simp [eps, Nat.factorization_eq_zero_of_not_dvd h]
+
+theorem eps_double (m : ℕ) (hm : 0 < m) : eps (2*m) + eps m = 1 := by
+  have h : (2*m).factorization 2 = 1 + m.factorization 2 := by
+    rw [Nat.factorization_mul (by omega) (by omega : m ≠ 0)]
+    simp [Nat.prime_two.factorization]
+  unfold eps
+  rw [h]
+  omega
 
 def seq (i : ℕ) : ℕ :=
   let m := i / 4
-  match i % 4 with
-  | 0 => 10*m+1+e m
-  | 1 => 5*m+3
-  | 2 => 10*m+7
-  | _ => 5*(m+1)
+  if i % 4 = 0 then 10*m+1+eps m
+  else if i % 4 = 1 then 5*m+3
+  else if i % 4 = 2 then 10*m+7
+  else 5*(m+1)
 
-lemma s0 (m : ℕ) : seq (4*m) = 10*m+1+e m := by simp [seq, show 4*m/4 = m by omega]
-lemma s1 (m : ℕ) : seq (4*m+1) = 5*m+3 := by simp [seq, show (4*m+1)/4 = m by omega, show (4*m+1)%4 = 1 by omega]
-lemma s2 (m : ℕ) : seq (4*m+2) = 10*m+7 := by simp [seq, show (4*m+2)/4 = m by omega, show (4*m+2)%4 = 2 by omega]
-lemma s3 (m : ℕ) : seq (4*m+3) = 5*(m+1) := by simp [seq, show (4*m+3)/4 = m by omega, show (4*m+3)%4 = 3 by omega]
-lemma s00 : seq 0 = 1 := by simpa [e0] using s0 0
-lemma d00 : difference seq 0 = 2 := by
-  change (seq 1 : ℤ) - seq 0 = 2; rw [s1 0, s00]; decide
-lemma d0 (m : ℕ) : difference seq (4*(m+1)) = -((5:ℤ)*(m+1)-2+e (m+1)) := by simp only [difference, s0, s1]; omega
-lemma d1 (m : ℕ) : difference seq (4*m+1) = (5:ℤ)*m+4 := by
-  simp only [difference, show 4*m+1+1 = 4*m+2 by omega, s1, s2]; omega
-lemma d2 (m : ℕ) : difference seq (4*m+2) = -((5:ℤ)*m+2) := by
-  simp only [difference, show 4*m+2+1 = 4*m+3 by omega, s2, s3]; omega
-lemma d3 (m : ℕ) : difference seq (4*m+3) = (5:ℤ)*(m+1)+1+e (m+1) := by
-  simp only [difference, show 4*m+3+1 = 4*(m+1) by omega, s3, s0]; omega
+theorem seq0 (m : ℕ) : seq (4*m) = 10*m+1+eps m := by
+  simp [seq, show 4*m/4 = m by omega]
 
-lemma idx (i : ℕ) : ∃ m, i = 4*m ∨ i = 4*m+1 ∨ i = 4*m+2 ∨ i = 4*m+3 := ⟨i/4, by omega⟩
-lemma didx (i : ℕ) : i = 0 ∨ ∃ m, i = 4*(m+1) ∨ i = 4*m+1 ∨ i = 4*m+2 ∨ i = 4*m+3 := by
-  rcases i with _ | j; exact Or.inl rfl; exact Or.inr ⟨j/4, by omega⟩
+theorem seq1 (m : ℕ) : seq (4*m+1) = 5*m+3 := by
+  simp [seq, show (4*m+1)/4 = m by omega, show (4*m+1)%4 = 1 by omega]
 
-lemma seq_adm : admissible seq := by
-  refine ⟨fun i => ?_, fun i j h => ?_, fun i j h => ?_, fun i j h => ?_⟩
-  · obtain ⟨m, rfl|rfl|rfl|rfl⟩ := idx i <;> simp only [s0, s1, s2, s3] <;> omega
-  · obtain ⟨m, rfl|rfl|rfl|rfl⟩ := idx i <;> obtain ⟨n, rfl|rfl|rfl|rfl⟩ := idx j <;>
-      simp only [s0, s1, s2, s3] at h <;> have := eb m <;> have := eb n <;> omega
-  · rcases didx i with rfl | ⟨m, rfl|rfl|rfl|rfl⟩ <;>
-      rcases didx j with rfl | ⟨n, rfl|rfl|rfl|rfl⟩ <;>
-      simp only [d00, d0, d1, d2, d3] at h <;> try have := eb (m+1)
-    all_goals try have := eb (n+1)
-    all_goals omega
-  · obtain ⟨m, rfl|rfl|rfl|rfl⟩ := idx i <;>
-      rcases didx j with rfl | ⟨n, rfl|rfl|rfl|rfl⟩ <;>
-      simp only [s0, s1, s2, s3, d00, d0, d1, d2, d3] at h <;> have := eb m
-    all_goals try have := eb (n+1)
-    all_goals try omega
-    · have hm : m = 0 := by omega
-      rw [hm, e0] at h; omega
-    · have hq : n+1 = 2*m := by omega
-      rw [hq] at h; have := ed m (by omega); omega
-    · have hq : n+1 = 2*m+1 := by omega
-      rw [hq, eo] at h; omega
+theorem seq2 (m : ℕ) : seq (4*m+2) = 10*m+7 := by
+  simp [seq, show (4*m+2)/4 = m by omega, show (4*m+2)%4 = 2 by omega]
 
-lemma neg_terms (k : ℕ) : occursInA328982 k ↔ ∃ i, difference seq i = -(k : ℤ) := by
+theorem seq3 (m : ℕ) : seq (4*m+3) = 5*(m+1) := by
+  simp [seq, show (4*m+3)/4 = m by omega, show (4*m+3)%4 = 3 by omega]
+
+theorem seq_zero : seq 0 = 1 := by simpa [eps_zero] using seq0 0
+
+theorem diff0 (m : ℕ) : difference seq (4*m) = 2-5*(m:ℤ)-eps m := by
+  simp only [difference,seq0,seq1]
+  omega
+
+theorem diff1 (m : ℕ) : difference seq (4*m+1) = (5 : ℤ)*m+4 := by
+  have h : 4*m+1+1 = 4*m+2 := by omega
+  simp only [difference, h, seq1, seq2]
+  omega
+
+theorem diff2 (m : ℕ) : difference seq (4*m+2) = -((5 : ℤ)*m+2) := by
+  have h : 4*m+2+1 = 4*m+3 := by omega
+  simp only [difference, h, seq2, seq3]
+  omega
+
+theorem diff3 (m : ℕ) :
+    difference seq (4*m+3) = (5 : ℤ)*(m+1)+1+eps (m+1) := by
+  have h : 4*m+3+1 = 4*(m+1) := by omega
+  simp only [difference, h, seq3, seq0]
+  omega
+
+lemma four (i : ℕ) : ∃ m, i=4*m ∨ i=4*m+1 ∨ i=4*m+2 ∨ i=4*m+3 :=
+  ⟨i/4,by omega⟩
+
+-- The high terms and the positive differences fall in complementary
+-- residue classes. At even indices this uses the flip of eps on doubling.
+theorem high0_ne_up3 (m q : ℕ) (hq : 0 < q) :
+    10*m+1+eps m ≠ 5*q+1+eps q := by
+  intro h
+  have hm := eps_bound m
+  have hq' := eps_bound q
+  have he : q = 2*m := by omega
+  subst q
+  have hf := eps_double m (by omega)
+  omega
+
+theorem high2_ne_up3 (m q : ℕ) : 10*m+7 ≠ 5*q+1+eps q := by
+  intro h
+  have hq := eps_bound q
+  have he : q = 2*m+1 := by omega
+  subst q
+  have hf := eps_odd m
+  omega
+
+lemma sep (i j : ℕ) : (seq i=seq j → i=j) ∧
+    (difference seq i=difference seq j → i=j) ∧ (seq i:ℤ)≠difference seq j := by
+  obtain ⟨m,hi⟩ := four i
+  obtain ⟨n,hj⟩ := four j
+  have h := eps_bound m
+  have h' := eps_bound n
+  have g := eps_bound (m+1)
+  have g' := eps_bound (n+1)
+  have a := high0_ne_up3 m (n+1) (by omega)
+  have b := high2_ne_up3 m (n+1)
+  have z : m≠0 ∨ eps m=0 := by by_cases t : m=0 <;> simp [t,eps_zero]
+  have z' : n≠0 ∨ eps n=0 := by by_cases t : n=0 <;> simp [t,eps_zero]
+  rcases hi with rfl|rfl|rfl|rfl <;> rcases hj with rfl|rfl|rfl|rfl <;>
+    simp only [seq0,seq1,seq2,seq3,diff0,diff1,diff2,diff3] <;> omega
+
+lemma valid : admissible seq :=
+  ⟨fun i => by dsimp [seq]; split_ifs <;> omega,fun i j => (sep i j).1,
+    fun i j => (sep i j).2.1,fun i j => (sep i j).2.2⟩
+
+lemma negative (k : ℕ) : occursInA328982 k ↔ ∃ i, difference seq i = -(k:ℤ) := by
+  unfold occursInA328982
+  change _ ∨ (∃ m, 1≤m ∧ k=5*m-2+eps m) ↔ _
   constructor
-  · rintro (⟨m, rfl⟩ | ⟨m, hm, rfl⟩)
-    · exact ⟨4*m+2, by rw [d2]; omega⟩
-    · obtain ⟨n, rfl⟩ : ∃ n, m = n+1 := ⟨m-1, by omega⟩
-      exact ⟨4*(n+1), by rw [d0]; change _ = -(↑(5*(n+1)-2+e (n+1)) : ℤ); omega⟩
-  · rintro ⟨i, hi⟩
-    rcases didx i with rfl | ⟨m, rfl|rfl|rfl|rfl⟩ <;> simp only [d00, d0, d1, d2, d3] at hi
-    · omega
-    · exact Or.inr ⟨m+1, by omega, by change k = 5*(m+1)-2+e (m+1); omega⟩
-    · omega
-    · exact Or.inl ⟨m, by omega⟩
-    · omega
+  · rintro (⟨m,rfl⟩|⟨m,hm,rfl⟩)
+    · exact ⟨4*m+2,by rw [diff2]; omega⟩
+    exact ⟨4*m,by rw [diff0]; omega⟩
+  rintro ⟨i,h⟩
+  obtain ⟨m,rfl|rfl|rfl|rfl⟩ := four i <;>
+    simp only [diff0,diff1,diff2,diff3] at h <;> try omega
+  · have := eps_bound m
+    exact Or.inr ⟨m,by omega,by omega⟩
+  exact Or.inl ⟨m,by omega⟩
 
-def occ (i x : ℕ) : Prop :=
-  (∃ j ≤ i, seq j = x) ∨ (∃ j < i, difference seq j = (x : ℤ))
+-- A value is occupied after reading through the term of index i.
+def occupied (i x : ℕ) : Prop :=
+  (∃ j, j ≤ i ∧ seq j = x) ∨ (∃ j, j < i ∧ difference seq j = (x : ℤ))
 
-lemma eh (q i : ℕ) (hq : 0 < q) (hi : 4*q-1 ≤ i) : occ i (5*q+2-e q) := by
-  obtain ⟨m, rfl|rfl⟩ : ∃ m, q = 2*m ∨ q = 2*m+1 := ⟨q/2, by omega⟩
-  · have := ed m (by omega); exact Or.inl ⟨4*m, by omega, by rw [s0]; omega⟩
-  · have := eo m; exact Or.inl ⟨4*m+2, by omega, by rw [s2, this]; omega⟩
+theorem occupied_mono {i j x : ℕ} (h : i ≤ j) (hx : occupied i x) :
+    occupied j x := by
+  rcases hx with ⟨k,hk,he⟩ | ⟨k,hk,he⟩
+  · exact Or.inl ⟨k, by omega, he⟩
+  · exact Or.inr ⟨k, by omega, he⟩
 
-lemma occ_of (i x : ℕ) (hx : 0 < x)
-    (h : 4*(x/5) + (if x%5 = 0 then 0 else if x = 2 then 2 else if x%5 ≤ 2 then 1 else x%5-1) ≤ i+1) :
-    occ i x := by
-  set q := x/5; set r := x%5; have := eb q
-  rcases (show r=0 ∨ r=1 ∨ r=2 ∨ r=3 ∨ r=4 by omega) with hr|hr|hr|hr|hr
-  · simp [hr] at h
-    obtain ⟨m, hq⟩ : ∃ m, q = m+1 := ⟨q-1, by omega⟩
-    exact Or.inl ⟨4*m+3, by omega, by rw [s3]; omega⟩
-  · have hx2 : x ≠ 2 := by omega
-    simp [hr, hx2] at h
-    by_cases hq : q = 0
-    · exact Or.inl ⟨0, by omega, by rw [s00]; omega⟩
-    · by_cases he : x = 5*q+2-e q
-      · rw [he]; exact eh q i (by omega) (by omega)
-      · obtain ⟨m, hq'⟩ : ∃ m, q = m+1 := ⟨q-1, by omega⟩
-        exact Or.inr ⟨4*m+3, by omega, by rw [d3, ← hq']; omega⟩
-  · by_cases hx2 : x = 2
-    · simp [hr, hx2] at h; exact Or.inr ⟨0, by omega, by rw [d00]; omega⟩
-    · simp [hr, hx2] at h
-      by_cases he : x = 5*q+2-e q
-      · rw [he]; exact eh q i (by omega) (by omega)
-      · obtain ⟨m, hq'⟩ : ∃ m, q = m+1 := ⟨q-1, by omega⟩
-        exact Or.inr ⟨4*m+3, by omega, by rw [d3, ← hq']; omega⟩
-  · have hx2 : x ≠ 2 := by omega
-    simp [hr, hx2] at h; exact Or.inl ⟨4*q+1, by omega, by rw [s1]; omega⟩
-  · have hx2 : x ≠ 2 := by omega
-    simp [hr, hx2] at h; exact Or.inr ⟨4*q+1, by omega, by rw [d1]; omega⟩
+theorem early_high (q : ℕ) (hq : 0 < q) :
+    occupied (4*q-1) (5*q+2-eps q) := by
+  obtain ⟨m, rfl | rfl⟩ : ∃ m, q = 2*m ∨ q = 2*m+1 :=
+    ⟨q/2, by omega⟩
+  · have he := eps_double m (by omega)
+    exact Or.inl ⟨4*m, by omega, by rw [seq0]; omega⟩
+  · have he := eps_odd m
+    exact Or.inl ⟨4*m+2, by omega, by rw [seq2, he]; omega⟩
 
-lemma blocked (i x : ℕ) (hx : 0 < x) (hlt : x < seq (i+1)) :
-    occ i x ∨ (seq i ≤ x ∧ occ i (x - seq i)) := by
-  rcases didx i with rfl | ⟨m, rfl|rfl|rfl|rfl⟩
-  · change x < seq 1 at hlt; rw [s1 0] at hlt; rw [s00]
-    rcases (show x = 1 ∨ x = 2 by omega) with rfl|rfl
-    · exact Or.inl (Or.inl ⟨0, le_rfl, s00⟩)
-    · exact Or.inr ⟨by omega, Or.inl ⟨0, le_rfl, s00⟩⟩
-  · rw [s1] at hlt; exact Or.inl (occ_of _ _ hx (by split_ifs <;> omega))
-  · have : seq (4*m+1+1) = 10*m+7 := by rw [show 4*m+1+1 = 4*m+2 by omega, s2]
-    rw [s1]; by_cases h : x ≤ 5*m+3
-    · exact Or.inl (occ_of _ _ hx (by split_ifs <;> omega))
-    · exact Or.inr ⟨by omega, occ_of _ _ (by omega) (by split_ifs <;> omega)⟩
-  · have : seq (4*m+2+1) = 5*(m+1) := by rw [show 4*m+2+1 = 4*m+3 by omega, s3]
-    exact Or.inl (occ_of _ _ hx (by split_ifs <;> omega))
-  · have : seq (4*m+3+1) = 10*(m+1)+1+e (m+1) := by rw [show 4*m+3+1 = 4*(m+1) by omega, s0]
-    rw [s3]; by_cases h : x ≤ 5*(m+1)
-    · exact Or.inl (occ_of _ _ hx (by split_ifs <;> omega))
-    · refine Or.inr ⟨by omega, ?_⟩
-      by_cases hd : x - 5*(m+1) ≤ 5*(m+1)
-      · exact occ_of _ _ (by omega) (by split_ifs <;> omega)
-      · have := eb (m+1); rw [show x - 5*(m+1) = 5*(m+1)+2-e (m+1) by omega]
-        exact eh (m+1) _ (by omega) (by omega)
+-- After the first step, all positive values through i + floor(i/4) + 2
+-- have been used, either as a term or as a first difference.
+lemma used {i x : ℕ} (hi : 0<i) (hp : 0<x) (h : x ≤ i+i/4+2) : occupied i x := by
+  obtain ⟨q,l,u⟩ : ∃ q,5*q ≤ x ∧ x < 5*q+5 := ⟨x/5,by omega,by omega⟩
+  by_cases a : x=5*q+4
+  · exact Or.inr ⟨4*q+1,by omega,by rw [diff1]; omega⟩
+  by_cases b : x=5*q+3
+  · exact Or.inl ⟨4*q+1,by omega,(seq1 q).trans b.symm⟩
+  by_cases z : q=0
+  · rcases (show x=1 ∨ x=2 by omega) with rfl|rfl
+    · exact Or.inl ⟨0,by omega,seq_zero⟩
+    exact Or.inr ⟨0,hi,by simpa [eps_zero] using diff0 0⟩
+  by_cases e : x=5*q+2-eps q
+  · rw [e]
+    exact occupied_mono (by omega) (early_high q (by omega))
+  have := eps_bound q
+  obtain ⟨m,rfl⟩ : ∃ m,q=m+1 := ⟨q-1,by omega⟩
+  by_cases c : x=5*(m+1)
+  · exact Or.inl ⟨4*m+3,by omega,(seq3 m).trans c.symm⟩
+  exact Or.inr ⟨4*m+3,by omega,by rw [diff3]; omega⟩
 
-lemma seq_least (t : ℕ → ℕ) (ht : admissible t) :
+lemma smaller_blocked (i x : ℕ) (hx : 0 < x) (hlt : x < seq (i+1)) :
+    occupied i x ∨ (seq i ≤ x ∧ occupied i (x-seq i)) := by
+  by_cases hi : i=0
+  · subst i
+    rw [show seq (0+1)=3 from seq1 0] at hlt
+    have t : occupied 0 1 := Or.inl ⟨0,le_rfl,seq_zero⟩
+    rw [seq_zero]
+    rcases (show x=1 ∨ x=2 by omega) with rfl|rfl
+    · exact Or.inl t
+    exact Or.inr ⟨by decide,t⟩
+  by_cases b : x ≤ i+i/4+2
+  · exact Or.inl (used (by omega) hx b)
+  obtain ⟨m,rfl|rfl|rfl|rfl⟩ := four i
+  · rw [seq1] at hlt; omega
+  · have h : seq (4*m+1+1)=10*m+7 := seq2 m
+    rw [seq1]
+    exact Or.inr ⟨by omega,used (by omega) (by omega) (by omega)⟩
+  · have h : seq (4*m+2+1)=5*(m+1) := seq3 m
+    omega
+  have h : seq (4*m+3+1)=10*(m+1)+1+eps (m+1) := by
+    rw [show 4*m+3+1=4*(m+1) by omega,seq0]
+  rw [seq3]
+  refine Or.inr ⟨by omega,?_⟩
+  by_cases hd : x-5*(m+1) ≤ 5*(m+1)
+  · exact used (by omega) (by omega) (by omega)
+  have := eps_bound (m+1)
+  rw [show x-5*(m+1)=5*(m+1)+2-eps (m+1) by omega]
+  exact occupied_mono (by omega) (early_high (m+1) (by omega))
+
+theorem blocked_for_admissible {t : ℕ → ℕ} (ht : admissible t) (i : ℕ)
+    (hprev : ∀ j, j ≤ i → t j = seq j) :
+    ¬ t (i+1) < seq (i+1) := by
+  intro hlt
+  obtain ⟨hpos, hinj, hdiff, hdisj⟩ := ht
+  have hprevDiff (j : ℕ) (hj : j < i) : difference t j = difference seq j := by
+    simp only [difference, hprev j (by omega), hprev (j+1) (by omega)]
+  rcases smaller_blocked i (t (i+1)) (hpos _) hlt with h | ⟨hle,h⟩
+  · rcases h with ⟨j,hj,hval⟩ | ⟨j,hj,hval⟩
+    · have he : t j = t (i+1) := (hprev j hj).trans hval
+      have hidx := hinj he
+      omega
+    · exact hdisj (i+1) j ((hprevDiff j hj).trans hval).symm
+  · have hd : difference t i = ((t (i+1)-seq i : ℕ) : ℤ) := by
+      unfold difference
+      rw [hprev i le_rfl]
+      omega
+    rcases h with ⟨j,hj,hval⟩ | ⟨j,hj,hval⟩
+    · have he : t j = t (i+1)-seq i := (hprev j hj).trans hval
+      apply hdisj j i
+      rw [he, hd]
+    · have he := hdiff ((hprevDiff j hj).trans (hval.trans hd.symm))
+      omega
+
+theorem seq_le_of_prefix {t : ℕ → ℕ} (ht : admissible t) (i : ℕ)
+    (hprev : ∀ j, j < i → t j = seq j) : seq i ≤ t i := by
+  cases i with
+  | zero =>
+    rw [seq_zero]
+    exact ht.1 0
+  | succ i =>
+    exact le_of_not_gt (blocked_for_admissible ht i (fun j hj => hprev j (by omega)))
+
+theorem seq_least (t : ℕ → ℕ) (ht : admissible t) :
     t = seq ∨ Pi.Lex (· < ·) (· < ·) seq t := by
   classical
-  by_cases h : t = seq; · exact Or.inl h
-  have hex : ∃ i, t i ≠ seq i := by by_contra hn; exact h (funext fun i => not_not.mp fun hi => hn ⟨i, hi⟩)
-  have hne : t (Nat.find hex) ≠ seq (Nat.find hex) := Nat.find_spec hex
-  have hp : ∀ j < Nat.find hex, t j = seq j := fun j hj => not_not.mp (Nat.find_min hex hj)
-  generalize Nat.find hex = i at hne hp
-  refine Or.inr ⟨i, fun j hj => (hp j hj).symm, lt_of_le_of_ne ?_ hne.symm⟩
-  cases i with
-  | zero => rw [s00]; exact ht.1 0
-  | succ i =>
-    refine le_of_not_gt fun hlt => ?_
-    obtain ⟨hpos, hinj, hdiff, hdisj⟩ := ht
-    have hpd : ∀ j < i, difference t j = difference seq j := fun j hj => by
-      simp only [difference, hp j (by omega), hp (j+1) (by omega)]
-    rcases blocked i (t (i+1)) (hpos _) hlt with (⟨j, hj, hv⟩ | ⟨j, hj, hv⟩) | ⟨hle, ⟨j, hj, hv⟩ | ⟨j, hj, hv⟩⟩
-    · have := hinj ((hp j (by omega)).trans hv); omega
-    · exact hdisj (i+1) j ((hpd j hj).trans hv).symm
-    · exact hdisj j i (by simp only [difference, hp j (by omega), hp i (by omega)]; omega)
-    · have hd : difference t i = ((t (i+1) - seq i : ℕ) : ℤ) := by simp only [difference, hp i (by omega)]; omega
-      have := hdiff ((hpd j hj).trans (hv.trans hd.symm)); omega
+  by_cases h : t = seq
+  · exact Or.inl h
+  have hex : ∃ i, t i ≠ seq i := Function.ne_iff.mp h
+  let i := Nat.find hex
+  have hprev (j : ℕ) (hj : j<i) : t j=seq j := not_not.mp (Nat.find_min hex hj)
+  exact Or.inr ⟨i,fun j hj => (hprev j hj).symm,
+    lt_of_le_of_ne (seq_le_of_prefix ht i hprev) (Nat.find_spec hex).symm⟩
+end Greedy
 
-end A328982
-
+open Greedy
 theorem OMA.solution : type_of% @OMA.S_oeis_a328982.main :=
-  ⟨A328982.seq, A328982.seq_adm, A328982.seq_least, A328982.neg_terms⟩
+  ⟨seq,valid,seq_least,negative⟩
