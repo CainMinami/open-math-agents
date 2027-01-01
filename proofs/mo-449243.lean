@@ -50,31 +50,12 @@ private lemma recurrence_conv (n : ℕ) :
   | succ n ih =>
     intro q
     rw [sum_range_succ']
-    have hsub0 : n + 1 - 0 = n + 1 := Nat.sub_zero (n + 1)
-    have hrec0 : recurrence 0 q = 1 := rfl
-    rw [hsub0, hrec0, one_mul]
-    have hstep :
-        (range (n + 1)).sum
-            (fun i => recurrence (i + 1) q * Nat.doubleFactorial (2 * (n + 1 - (i + 1)) - 1)) =
-          (range (n + 1)).sum
-            (fun i =>
-              2 * (q + 2) * (recurrence i (q + 1) * Nat.doubleFactorial (2 * (n - i) - 1)) +
-                (range (q + 1)).sum
-                  (fun j => recurrence i j * Nat.doubleFactorial (2 * (n - i) - 1))) := by
-      refine sum_congr rfl fun i _ => ?_
-      have hsub : n + 1 - (i + 1) = n - i := by omega
-      rw [hsub, recurrence, add_mul, mul_assoc, Finset.sum_mul]
-    rw [hstep, sum_add_distrib, ← Finset.mul_sum, ih (q + 1), Finset.sum_comm]
-    have hsum_j :
-        (range (q + 1)).sum
-            (fun j =>
-              (range (n + 1)).sum
-                (fun i => recurrence i j * Nat.doubleFactorial (2 * (n - i) - 1))) =
-          (range (q + 1)).sum (fun j => Nat.choose (j + n + 1) n) *
-            Nat.doubleFactorial (2 * (n + 1) - 1) := by
-      rw [Finset.sum_mul]
-      refine sum_congr rfl fun j _ => ih j
-    rw [hsum_j]
+    rw [Nat.sub_zero, show recurrence 0 q = 1 from rfl, one_mul]
+    simp_rw [Nat.succ_sub_succ_eq_sub, recurrence, add_mul (2 * (q+2) * _) (_ : ℕ),
+      Finset.sum_mul, mul_assoc (2 * (q+2))]
+    rw [sum_add_distrib, ← Finset.mul_sum, ih (q + 1), Finset.sum_comm]
+    simp_rw [ih]
+    rw [← Finset.sum_mul]
     have h1 : q + 1 + n + 1 = q + n + 2 := by omega
     have h2 : q + (n + 1) + 1 = q + n + 2 := by omega
     rw [h1, h2]
@@ -122,3 +103,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_449243.main := by
       have hodd0 : oddProduct 0 = 1 := rfl
       rw [hodd0, mul_one] at hconv
       rw [← hconv, add_sub_cancel_left]
+
