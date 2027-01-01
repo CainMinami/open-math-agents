@@ -288,12 +288,7 @@ theorem fwd_bwd (p : n.Partition) (h : DiffTwo p) : fwd (bwd p) = p := by
   apply Nat.Partition.ext
   rw [fwd_parts _ (bwd_allGe p h), fwdL, bwd_parts p h, Multiset.coe_card, bwdL_len,
     sort_coe_of_pw (bwdL_pw p h), bwdL, List.map_map]
-  have : ((fun x => x - p.parts.card) ∘ (fun x => x + p.parts.card)) = id := by
-    funext x; simp
-  rw [this, List.map_id, D_E_sort p h, Multiset.sort_eq]
-
-theorem fwd_card (p : n.Partition) (h : AllGe p) : (fwd p).parts.card = p.parts.card := by
-  rw [fwd_parts p h, Multiset.coe_card, fwdL_len]
+  simp [Function.comp_def, D_E_sort p h, Multiset.sort_eq]
 
 end bij
 
@@ -301,27 +296,14 @@ theorem solution' : ∀ n : ℕ, 1 ≤ n → a n =
     ∑ p ∈ Finset.univ.filter (fun p : n.Partition => DiffTwo p), p.parts.card := by
   intro n _
   unfold a
-  have h1 : ∑ p ∈ Finset.univ.filter (fun p : n.Partition => NoLeg p), durfee p =
-      ∑ p ∈ Finset.univ.filter (fun p : n.Partition => AllGe p), p.parts.card := by
-    rw [Finset.filter_congr (fun p _ => noLeg_iff p)]
-    exact Finset.sum_congr rfl (fun p hp => durfee_eq p (Finset.mem_filter.1 hp).2)
-  rw [h1]
-  apply Finset.sum_nbij' fwd bwd
+  rw [Finset.filter_congr (fun p _ => noLeg_iff p)]
+  apply Finset.sum_nbij' fwd bwd <;> simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+  · exact fwd_diff
+  · exact bwd_allGe
+  · exact bwd_fwd
+  · exact fwd_bwd
   · intro p hp
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp ⊢
-    exact fwd_diff p hp
-  · intro p hp
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp ⊢
-    exact bwd_allGe p hp
-  · intro p hp
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp
-    exact bwd_fwd p hp
-  · intro p hp
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp
-    exact fwd_bwd p hp
-  · intro p hp
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp
-    exact (fwd_card p hp).symm
+    rw [durfee_eq p hp, fwd_parts p hp, Multiset.coe_card, fwdL_len]
 
 end A268188Proof
 

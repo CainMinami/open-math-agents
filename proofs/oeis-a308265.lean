@@ -30,34 +30,18 @@ private theorem mem_tri (n x y z : ℕ) :
 private theorem split (n : ℕ) :
     tri (n+3) = (tri n).image bump ∪ (range (width n)).image (edge n) := by
   ext ⟨x,y,z⟩
-  rw [mem_tri, mem_union, mem_image, mem_image]
+  simp only [mem_tri, mem_union, mem_image, Prod.exists, mem_range, width, bump, edge, Prod.mk.injEq]
   constructor
-  · rintro ⟨hx,hxy,hyz,hs⟩
-    by_cases hx1 : x=1
-    · right
-      refine ⟨y-1, mem_range.mpr ?_, ?_⟩
-      · unfold width
-        omega
-      · simp only [edge, Prod.mk.injEq]
-        omega
-    · left
-      exact ⟨(x-1,y-1,z-1), (mem_tri ..).2 (by omega), by simp [bump]; omega⟩
-  · rintro (⟨⟨u,v,w⟩,ht,he⟩ | ⟨j,hj,he⟩)
-    · have ht' := (mem_tri ..).1 ht
-      simp only [bump, Prod.mk.injEq] at he
-      omega
-    · have hj' := mem_range.mp hj
-      simp only [edge, Prod.mk.injEq] at he
-      unfold width at hj'
-      omega
+  · intro h
+    by_cases x = 1
+    · exact .inr ⟨y-1, by omega⟩
+    · exact .inl ⟨x-1, y-1, z-1, by omega⟩
+  · rintro (⟨u,v,w,h⟩ | ⟨j,h⟩) <;> omega
 
 private theorem separated (n : ℕ) :
     Disjoint ((tri n).image bump) ((range (width n)).image (edge n)) := by
-  rw [disjoint_left]
-  rintro _ hx hy
-  obtain ⟨⟨u,v,w⟩, ht, rfl⟩ := mem_image.mp hx
-  obtain ⟨j, _, he⟩ := mem_image.mp hy
-  have hu := (mem_tri ..).1 ht
+  simp only [disjoint_left, mem_image, Prod.exists, mem_tri]
+  rintro _ ⟨u,v,w,ht,rfl⟩ ⟨j,_,he⟩
   simp only [bump, edge, Prod.mk.injEq] at he
   omega
 
@@ -96,34 +80,25 @@ private def correction (n : ℕ) : ℚ := width n + boundary (n+3) - boundary n
 
 private lemma second_difference (n : ℕ) :
     mass (n+6) - 2*mass (n+3) + mass n = correction n := by
-  have hs := weight_step (n+3)
-  rw [show n+3+3=n+6 by omega] at hs
-  unfold correction
-  linarith [weight_step n, card_step n]
+  rw [show n+6=n+3+3 by rfl, weight_step, card_step, weight_step, correction]
+  ring
 
 private lemma correction_affine (n : ℕ) :
     correction (n+4) - 2*correction (n+2) + correction n = 0 := by
   have w (k : ℕ) : width (k+2) = width k + 1 := by unfold width; omega
-  have wb (k : ℕ) : boundary (k+4) - 2*boundary (k+2) + boundary k = 3 := by
-    unfold boundary
-    rw [show width (k+4) = width k + 2 by unfold width; omega, w]
-    push_cast
-    ring
-  unfold correction
-  rw [show width (n+4) = width n + 2 by unfold width; omega, w]
+  unfold correction boundary
+  rw [show n+4=n+2+2 by rfl, show n+2+2+3=n+3+2+2 by rfl, show n+2+3=n+3+2 by rfl]
+  simp only [w]
   push_cast
-  have h := wb (n+3)
-  rw [show n+3+4=n+4+3 by omega, show n+3+2=n+2+3 by omega] at h
-  linarith [wb n]
+  ring
 
 private lemma annihilates (n : ℕ) :
     mass (n+10) - 2*mass (n+8) - 2*mass (n+7) + mass (n+6) + 4*mass (n+5) +
     mass (n+4) - 2*mass (n+3) - 2*mass (n+2) + mass n = 0 := by
-  have h0 := second_difference n
-  have h2 := second_difference (n+2)
-  have h4 := second_difference (n+4)
-  simp only [Nat.add_assoc] at h2 h4
-  linarith [correction_affine n]
+  have h := second_difference (n+2)
+  have h' := second_difference (n+4)
+  simp only [Nat.add_assoc] at h h'
+  linarith [second_difference n, correction_affine n]
 
 set_option maxRecDepth 8000 in
 private lemma initials :
@@ -144,10 +119,7 @@ theorem equation : A * den = num := by
     rcases hi with ⟨h0,h1,h2,h3,h4,h5,h6,h7,h8,h9⟩
     interval_cases n <;> norm_num [h0,h1,h2,h3,h4,h5,h6,h7,h8,h9]
   · obtain ⟨k,rfl⟩ : ∃ k, n = k+10 := ⟨n-10,by omega⟩
-    simp (disch := omega) only [if_pos,if_neg,coeff_C,add_zero,
-      show k+10-2=k+8 by omega, show k+10-3=k+7 by omega, show k+10-4=k+6 by omega,
-      show k+10-5=k+5 by omega, show k+10-6=k+4 by omega, show k+10-7=k+3 by omega,
-      show k+10-8=k+2 by omega, show k+10-10=k by omega]
+    simp (disch := omega) only [if_pos, if_neg, coeff_C, add_zero, Nat.add_sub_assoc, Nat.reduceSub]
     exact annihilates k
 
 end ThreePiles
@@ -160,9 +132,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a308265.main := by
     obtain ⟨k, rfl⟩ : ∃ k, n=k+10 := ⟨n-10, by omega⟩
     have h := ThreePiles.annihilates k
     simp only [ThreePiles.mass] at h
-    simp only [show k+10-2=k+8 by omega, show k+10-3=k+7 by omega,
-      show k+10-4=k+6 by omega, show k+10-5=k+5 by omega, show k+10-6=k+4 by omega,
-      show k+10-7=k+3 by omega, show k+10-8=k+2 by omega, show k+10-10=k by omega]
-    have hr : (a (k+10) : ℚ) = 2*a (k+8)+2*a (k+7)-a (k+6)-4*a (k+5)-a (k+4)+
-        2*a (k+3)+2*a (k+2)-a k := by linarith
-    exact_mod_cast hr
+    simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero]
+    qify
+    linarith
