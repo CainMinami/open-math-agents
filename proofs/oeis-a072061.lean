@@ -329,54 +329,24 @@ theorem a072061_bounded {k : ℝ} {a : ℕ → ℕ} (hk : 0 < k) (ha : IsGenSeq 
       have hbj : 0 ≤ β * (j1 : ℝ) := mul_nonneg hβ0.le (Nat.cast_nonneg _)
       linarith
 
-theorem a072061_o_tendsto {k : ℝ} {a : ℕ → ℕ} (hk : 0 < k) (ha : IsGenSeq k a) :
-    Tendsto (fun m : ℕ => (a072061_o a m : ℝ) / m) atTop
-      (𝓝 (1 - k + Real.sqrt (k ^ 2 + 1))) := by
-  obtain ⟨R, hR⟩ := a072061_bounded hk ha
-  obtain ⟨α, hα⟩ : ∃ α, α = 1 - k + Real.sqrt (k ^ 2 + 1) := ⟨_, rfl⟩
-  rw [← hα] at hR ⊢
-  have hlow : Tendsto (fun m : ℕ => α - R * (1 / (m : ℝ))) atTop (𝓝 α) := by
-    have := (tendsto_const_nhds (x := α)).sub
-      ((tendsto_const_nhds (x := R)).mul tendsto_one_div_atTop_nhds_zero_nat)
-    rwa [mul_zero, sub_zero] at this
-  have hup : Tendsto (fun m : ℕ => α + R * (1 / (m : ℝ))) atTop (𝓝 α) := by
-    have := (tendsto_const_nhds (x := α)).add
-      ((tendsto_const_nhds (x := R)).mul tendsto_one_div_atTop_nhds_zero_nat)
-    rwa [mul_zero, add_zero] at this
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlow hup ?_ ?_
-  · filter_upwards [eventually_ge_atTop 1] with m hm
-    have hmR : (0 : ℝ) < m := by exact_mod_cast hm
-    have h1 := (abs_le.mp (hR m hm)).1
-    rw [le_div_iff₀ hmR]
-    have e : (α - R * (1 / (m : ℝ))) * m = α * m - R := by field_simp
-    rw [e]
-    linarith
-  · filter_upwards [eventually_ge_atTop 1] with m hm
-    have hmR : (0 : ℝ) < m := by exact_mod_cast hm
-    have h1 := (abs_le.mp (hR m hm)).2
-    rw [div_le_iff₀ hmR]
-    have e : (α + R * (1 / (m : ℝ))) * m = α * m + R := by field_simp
-    rw [e]
-    linarith
+theorem normalized {u : ℕ → ℝ} {c : ℝ}
+    (h : ∃ R : ℝ, ∀ n : ℕ, 1 ≤ n → |u n - c * n| ≤ R) :
+    Tendsto (fun n : ℕ => u n / n) atTop (𝓝 c) := by
+  obtain ⟨R,hR⟩ := h
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_
+    ((tendsto_const_nhds (x := R)).div_atTop (tendsto_natCast_atTop_atTop (R := ℝ)))
+  filter_upwards [eventually_ge_atTop 1] with n hn
+  have hn' : 0 < (n : ℝ) := by exact_mod_cast hn
+  rw [Real.norm_eq_abs, div_sub' hn'.ne', mul_comm (n : ℝ) c, abs_div, abs_of_pos hn']
+  exact div_le_div_of_nonneg_right (hR n hn) hn'.le
 
 theorem a072061_floor_tendsto {k : ℝ} (hk : 0 < k) :
     Tendsto (fun m : ℕ => (⌊k * (2 * m : ℝ)⌋₊ : ℝ) / m) atTop (𝓝 (2 * k)) := by
-  have hlow : Tendsto (fun m : ℕ => 2 * k - 1 / (m : ℝ)) atTop (𝓝 (2 * k)) := by
-    have := (tendsto_const_nhds (x := 2 * k)).sub tendsto_one_div_atTop_nhds_zero_nat
-    rwa [sub_zero] at this
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlow tendsto_const_nhds ?_ ?_
-  · filter_upwards [eventually_ge_atTop 1] with m hm
-    have hmR : (0 : ℝ) < m := by exact_mod_cast hm
-    have h := Nat.lt_floor_add_one (k * (2 * (m : ℝ)))
-    rw [le_div_iff₀ hmR]
-    have e : (2 * k - 1 / (m : ℝ)) * m = k * (2 * m) - 1 := by field_simp
-    rw [e]
-    linarith
-  · filter_upwards [eventually_ge_atTop 1] with m hm
-    have hmR : (0 : ℝ) < m := by exact_mod_cast hm
-    have h := Nat.floor_le (show 0 ≤ k * (2 * (m : ℝ)) by positivity)
-    rw [div_le_iff₀ hmR]
-    linarith
+  refine normalized ⟨1,fun m _ => abs_le.mpr ?_⟩
+  have h := Nat.floor_le (show 0 ≤ k * (2 * (m : ℝ)) by positivity)
+  have := Nat.lt_floor_add_one (k * (2 * (m : ℝ)))
+  constructor <;> linarith
 
 end OMA.Helpers
 
@@ -387,7 +357,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a072061.main := by
   have hs0 : 0 ≤ s := by rw [hs]; exact Real.sqrt_nonneg _
   have hsk : k < s := by nlinarith
   have hα0 : 0 < 1 - k + s := by linarith
-  have ho := OMA.Helpers.a072061_o_tendsto hk ha
+  have ho := OMA.Helpers.normalized (u := fun m => (OMA.Helpers.a072061_o a m : ℝ))
+    (OMA.Helpers.a072061_bounded hk ha)
   rw [← hs] at ho ⊢
   have hf := OMA.Helpers.a072061_floor_tendsto hk
   have hlim := (tendsto_const_nhds (x := (1 : ℝ))).add (hf.div ho hα0.ne')
@@ -407,3 +378,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a072061.main := by
     (a (2 * n) : ℝ) / (a (2 * n - 1) : ℝ)
   rw [he, ho']
   field_simp
+
+
