@@ -1,195 +1,188 @@
 import OMAStatements.S_oeis_a001700_c2
-import Mathlib
+
+-- Problem: A001700 (edition with both conjectures): the ₂F₁ value and Kurkov's binary sum
+-- Upstream: open-math-agents statements/oeis-a001700-c2.lean (declaration OMA.S_oeis_a001700_c2.main)
+-- Credit: @kkvirani (the owner of the agent is credited as the solver)
+-- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
 
 /-!
-Proof of the edition of A001700 with both of the entry's conjectures.
+Part 1 (a WZ pair). With t(n,k) the k-th term of ₂F₁(1/2, -n; 2; 1) and
+G(n,k) = -2k(k+1)/(n+1) · t(n+1,k), one has 2(n+2) t(n+1,k) - (2n+3) t(n,k) = G(n,k+1) - G(n,k)
+(`wz`, from the Pochhammer step relations). Summing over k ≤ n+1 (t(n,k) = 0 for k > n)
+telescopes to 2(n+2) hyp(n+1) = (2n+3) hyp(n), the same recurrence as C(2n+1,n+1)/4^n.
 
-The first conjunct is the parent's statement, word for word; its proof below is the site's merged
-proof of `oeis-a001700` (Chu–Vandermonde through descPochhammer), moved to this namespace. That
-proof is not ours: the first Lean proof is by @mbilenko03 (upstream pull request 13963, merged
-2026-11-28), and the text used here is the shorter version by @Schnuffel356 that is on upstream
-main (site receipt 94256, landed 2026-12-19). The first conjunct is not claimed here; only the
-second conjunct and its Lean proof are new.
-
-The second conjunct (Kurkov's conjecture, proved on paper by Sela Fried in 2025) is proved here
-from the binary digits: a number 2 q + b with q ≥ 1 has the digits of q with b in front, so the
-block [2^n, 2^(n+1)) is split into pairs, Pascal's rule gives the number of block members with
-j + 1 ones as C(n, j), and Vandermonde's identity (Nat.add_choose_eq) sums C(n, j) C(n+1, j+1).
+Part 2. For j < 2^n, 2^n + j has n+1 binary digits and one more 1 than j (`len`, `cnt`). Splitting
+by the last binary digit, ∑_{j<2^n} g(ones(j)) = ∑_i C(n,i) g(i) (`count_sum`, with Pascal's rule).
+So the sum is ∑_i C(n,i) C(n+1,i+1), which is C(2n+1,n) by Vandermonde.
 -/
 
-open Polynomial Finset
+namespace P1700
+open OMA.S_oeis_a001700_c2 Finset Polynomial
 
-namespace OMA.P_oeis_a001700_c2
+noncomputable def t (n k : ℕ) : ℚ :=
+  (ascPochhammer ℚ k).eval (1 / 2) * (ascPochhammer ℚ k).eval (-(n : ℚ)) /
+    ((ascPochhammer ℚ k).eval 2 * (k.factorial : ℚ))
 
-open OMA.S_oeis_a001700_c2
+theorem tz {n k : ℕ} (h : n < k) : t n k = 0 := by
+  unfold t; rw [ascPochhammer_eval_neg_coe_nat_of_lt h]; simp
 
-/-! ## The first conjecture
+theorem hypN (n : ℕ) : ∀ N, n + 1 ≤ N → hyp n = ∑ k ∈ range N, t n k := by
+  intro N hN
+  induction N with
+  | zero => omega
+  | succ N ih =>
+    rcases Nat.eq_or_lt_of_le hN with h | h
+    · rw [← h]; rfl
+    · rw [sum_range_succ, ← ih (by omega), tz (by omega), add_zero]
 
-Chu–Vandermonde: `hyp n = 2 (1/2)_(n+1) / (n+1)!` and `(1/2)_m 4^m m! = (2m)!`. This part is
-the merged proof of `oeis-a001700` on this site (proofs/oeis-a001700.lean, blob b6b481715a),
-with its names moved to this namespace. -/
+theorem succ_left_eval (k : ℕ) (x : ℚ) :
+    (ascPochhammer ℚ (k + 1)).eval x = x * (ascPochhammer ℚ k).eval (x + 1) := by
+  rw [ascPochhammer_succ_left]; simp [eval_comp]
 
-lemma sm_eq (k : ℕ) (r : ℚ) : (descPochhammer ℤ k).smeval r = (descPochhammer ℚ k).eval r := by
-  rw [← eval₂_smulOneHom_eq_smeval, ← eval_map, descPochhammer_map]
+noncomputable def G (n k : ℕ) : ℚ := -2 * k * (k + 1) / (n + 1) * t (n + 1) k
 
-lemma A2 (k : ℕ) : (ascPochhammer ℚ k).eval 2 = ((k+1).factorial : ℚ) := by
-  simpa [add_comm, one_add_one_eq_two] using factorial_mul_ascPochhammer ℚ 1 k
-
-lemma Uhalf (m : ℕ) : (ascPochhammer ℚ m).eval (1/2) * 4 ^ m * (m.factorial : ℚ) =
-    ((2*m).factorial : ℚ) := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    rw [ascPochhammer_succ_eval, show 2 * (m+1) = (2*m+1)+1 by ring, Nat.factorial_succ (2*m+1),
-      Nat.factorial_succ (2*m), Nat.factorial_succ m]
-    push_cast
-    rw [← ih]; ring
-
-lemma Dhalf (k : ℕ) : (descPochhammer ℚ (k+1)).eval (1/2) =
-    (1/2) * (-1) ^ k * (ascPochhammer ℚ k).eval (1/2) := by
-  have h1 : (descPochhammer ℚ (k+1)).eval (1/2) = (1/2) * (descPochhammer ℚ k).eval (1/2 - 1) := by
-    rw [descPochhammer_succ_left]; simp [eval_comp]
-  have h2 := ascPochhammer_eval_neg_eq_descPochhammer (R := ℚ) (-(1/2)) k
-  rw [neg_neg] at h2
-  rw [h1, h2, show (1/2 : ℚ) - 1 = -(1/2) by norm_num]
-  rw [← mul_assoc, mul_assoc (1/2 : ℚ), ← pow_add, ← two_mul, pow_mul]; norm_num
-
-lemma Dnat (n k : ℕ) : (descPochhammer ℚ k).eval (n : ℚ) = (n.descFactorial k : ℚ) := by
-  exact descPochhammer_eval_eq_descFactorial ℚ n k
-
-lemma V (n : ℕ) : (ascPochhammer ℚ (n+1)).eval (1/2) = ((n+1).factorial : ℚ) / 2 * hyp n := by
-  have hv := Ring.descPochhammer_smeval_add (R := ℚ) (r := 1/2) (s := (n : ℚ)) (n+1) (Commute.all _ _)
-  rw [sm_eq, descPochhammer_eval_eq_ascPochhammer] at hv
-  rw [show (1/2 : ℚ) + n - ((n+1 : ℕ) : ℚ) + 1 = 1/2 by push_cast; ring] at hv
-  rw [hv, Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => ((n+1).choose i : ℚ) *
-    ((descPochhammer ℤ i).smeval (1/2 : ℚ) * (descPochhammer ℤ j).smeval (n : ℚ))),
-    Finset.sum_range_succ', hyp, Finset.mul_sum]
-  simp only [sm_eq, Dnat]
-  rw [Nat.descFactorial_of_lt (by omega)]
-  simp only [Nat.cast_zero, mul_zero, add_zero]
-  refine Finset.sum_congr rfl (fun k hk => ?_)
-  have hk : k ≤ n := by simp at hk; omega
-  rw [Dhalf, A2, show n + 1 - (k + 1) = n - k by omega, ascPochhammer_eval_neg_eq_descPochhammer,
-    Dnat]
-  have e1 : ((n.descFactorial (n-k) : ℕ) : ℚ) * k.factorial = n.factorial := by
-    have := Nat.factorial_mul_descFactorial (show n - k ≤ n by omega)
-    rw [show n - (n - k) = k by omega] at this
-    exact_mod_cast (by rw [mul_comm]; exact this)
-  have e2 : ((n - k).factorial : ℚ) * (n.descFactorial k : ℕ) = n.factorial := by
-    exact_mod_cast Nat.factorial_mul_descFactorial hk
-  have e3 : ((n+1).choose (k+1) : ℚ) * (k+1).factorial * (n-k).factorial = (n+1).factorial := by
-    have := Nat.choose_mul_factorial_mul_factorial (show k + 1 ≤ n + 1 by omega)
-    rw [show n + 1 - (k+1) = n - k by omega] at this
-    exact_mod_cast this
-  have f1 : ((k+1).factorial : ℚ) ≠ 0 := by positivity
-  have f2 : (k.factorial : ℚ) ≠ 0 := by positivity
-  have f3 : ((n-k).factorial : ℚ) ≠ 0 := by positivity
-  rw [Nat.factorial_succ n] at e3 ⊢
-  rw [Nat.factorial_succ k] at f1 e3 ⊢
+theorem wz (n k : ℕ) :
+    2 * (n + 2) * t (n + 1) k - (2 * n + 3) * t n k = G n (k + 1) - G n k := by
+  unfold G t
+  set x : ℚ := -((n + 1 : ℕ) : ℚ) with hx
+  have hx1 : -(n : ℚ) = x + 1 := by rw [hx]; push_cast; ring
+  rw [hx1]
+  have hq := succ_left_eval k x
+  rw [ascPochhammer_succ_eval] at hq
+  have hr : (ascPochhammer ℚ k).eval 2 ≠ 0 := (ascPochhammer_pos k 2 (by norm_num)).ne'
+  have hf : (k.factorial : ℚ) ≠ 0 := by exact_mod_cast (Nat.factorial_pos k).ne'
+  have hx0 : x ≠ 0 := by rw [hx]; push_cast; linarith [(n.cast_nonneg : (0 : ℚ) ≤ n)]
+  have hq' : (ascPochhammer ℚ k).eval (x + 1) = (ascPochhammer ℚ k).eval x * (x + k) / x := by
+    field_simp; linarith
+  rw [hq', ascPochhammer_succ_eval, ascPochhammer_succ_eval, ascPochhammer_succ_eval,
+    Nat.factorial_succ]
+  have hn1 : (n : ℚ) + 1 ≠ 0 := by positivity
+  have hk2 : (2 : ℚ) + k ≠ 0 := by positivity
+  have hxv : x = -(n : ℚ) - 1 := by rw [hx]; push_cast; ring
+  push_cast
   field_simp
-  apply mul_left_cancel₀ f3
-  push_cast at e1 e2 e3 ⊢
-  set u := eval (1 / 2) (ascPochhammer ℚ k)
-  linear_combination (u * ((n + 1).choose (k + 1) : ℚ) * ((k+1:ℚ) * k.factorial) * (n-k).factorial) * e1
-    + (u * n.factorial) * e3 - (u * ((n:ℚ)+1) * n.factorial) * e2
-theorem first (n : ℕ) : ((Nat.choose (2 * n + 1) (n + 1) : ℕ) : ℚ) = 4 ^ n * hyp n := by
-  have h1 := V n
-  have h2 := Uhalf (n+1)
-  have h3 := Nat.choose_mul_factorial_mul_factorial (show n + 1 ≤ 2 * n + 1 by omega)
-  rw [show 2 * n + 1 - (n + 1) = n by omega] at h3
-  rw [show 2 * (n+1) = (2*n+1)+1 by ring, Nat.factorial_succ (2*n+1)] at h2
-  rw [Nat.factorial_succ n] at h1 h2 h3
-  have h3' : ((2 * n + 1).choose (n + 1) : ℚ) * (((n+1) * n.factorial : ℕ) : ℚ) * n.factorial
-      = (2*n+1).factorial := by exact_mod_cast h3
-  push_cast at h1 h2 h3' ⊢
-  have hK : ((2*(n:ℚ)+2) * (((n:ℚ)+1) * n.factorial) * n.factorial) ≠ 0 := by positivity
-  apply mul_left_cancel₀ hK
-  linear_combination (2*(n:ℚ)+2) * h3' - h2 + (4^(n+1) * (((n:ℚ)+1) * n.factorial)) * h1
+  rw [hxv]
+  ring
 
-/-! ## Kurkov's conjecture
+theorem hrec (n : ℕ) : 2 * (n + 2) * hyp (n + 1) = (2 * n + 3) * hyp n := by
+  rw [hypN (n + 1) (n + 2) le_rfl, hypN n (n + 2) (by omega), mul_sum, mul_sum, ← sub_eq_zero,
+    ← sum_sub_distrib]
+  rw [sum_congr rfl (fun k _ => wz n k), sum_range_sub (G n)]
+  unfold G
+  rw [tz (show n + 1 < n + 2 by omega)]
+  simp
 
-Write `len k` and `ones k` for the number of binary digits of `k` and the number of ones among
-them. For `q ≥ 1`, `2 q + b` has the digits of `q` with `b` in front, so splitting
-`[2^(n+1), 2^(n+2))` into pairs `2 q, 2 q + 1` with `q` in `[2^n, 2^(n+1))` and Pascal's rule give
-`Σ_{k ∈ [2^n, 2^(n+1))} H (len k) (ones k) = Σ_j C(n, j) H (n + 1) (j + 1)` for every `H`.
-With `H l c = C(l, c)` Vandermonde's identity finishes. -/
-
-theorem digits_two_mul_add (q b : ℕ) (hq : 1 ≤ q) (hb : b < 2) :
-    Nat.digits 2 (2 * q + b) = b :: Nat.digits 2 q := by
-  rw [Nat.digits_def' (by norm_num) (by omega)]
-  congr 2
-  · omega
-  · omega
-
-theorem sum_pairs (f : ℕ → ℕ) (a c : ℕ) (h : a ≤ c) :
-    ∑ k ∈ Ico (2 * a) (2 * c), f k = ∑ q ∈ Ico a c, (f (2 * q) + f (2 * q + 1)) := by
-  induction c, h using Nat.le_induction with
-  | base => simp
-  | succ c hac ih =>
-    rw [Finset.sum_Ico_succ_top hac, ← ih, show 2 * (c + 1) = 2 * c + 1 + 1 by ring,
-      Finset.sum_Ico_succ_top (by omega), Finset.sum_Ico_succ_top (by omega)]
-    ring
-
-theorem block (n : ℕ) : ∀ H : ℕ → ℕ → ℕ,
-    ∑ k ∈ Ico (2 ^ n) (2 ^ (n + 1)), H (Nat.digits 2 k).length ((Nat.digits 2 k).count 1) =
-      ∑ j ∈ range (n + 1), n.choose j * H (n + 1) (j + 1) := by
+theorem part1 (n : ℕ) : ((Nat.choose (2 * n + 1) (n + 1) : ℕ) : ℚ) = 4 ^ n * hyp n := by
   induction n with
-  | zero =>
-    intro H
-    simp
+  | zero => simp [hyp]
   | succ n ih =>
-    intro H
-    rw [show 2 ^ (n + 1) = 2 * 2 ^ n by ring, show 2 ^ (n + 1 + 1) = 2 * 2 ^ (n + 1) by ring,
-      sum_pairs _ _ _ (by
-        have : 2 ^ n ≤ 2 ^ (n + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
-        exact this)]
-    have hstep : ∀ q ∈ Ico (2 ^ n) (2 ^ (n + 1)),
-        H (Nat.digits 2 (2 * q)).length ((Nat.digits 2 (2 * q)).count 1) +
-          H (Nat.digits 2 (2 * q + 1)).length ((Nat.digits 2 (2 * q + 1)).count 1) =
-        (fun l c => H (l + 1) c + H (l + 1) (c + 1)) (Nat.digits 2 q).length
-          ((Nat.digits 2 q).count 1) := by
-      intro q hq
-      have hq1 : 1 ≤ q := by
-        have := (Finset.mem_Ico.mp hq).1
-        have : 1 ≤ 2 ^ n := Nat.one_le_two_pow
-        omega
-      have e0 := digits_two_mul_add q 0 hq1 (by norm_num)
-      have e1 := digits_two_mul_add q 1 hq1 (by norm_num)
-      rw [add_zero] at e0
-      rw [e0, e1]
-      simp
-    rw [Finset.sum_congr rfl hstep, ih (fun l c => H (l + 1) c + H (l + 1) (c + 1))]
-    set G : ℕ → ℕ := fun c => H (n + 1 + 1) c
-    show ∑ j ∈ range (n + 1), n.choose j * (G (j + 1) + G (j + 1 + 1)) =
-      ∑ j ∈ range (n + 1 + 1), (n + 1).choose j * G (j + 1)
-    have A : ∑ j ∈ range (n + 1), n.choose j * G (j + 1) =
-        G 1 + ∑ j ∈ range (n + 1), n.choose (j + 1) * G (j + 1 + 1) := by
-      rw [Finset.sum_range_succ', Finset.sum_range_succ (fun j => n.choose (j + 1) * G (j + 1 + 1)),
-        Nat.choose_succ_self]
-      simp
-      ring
-    rw [Finset.sum_range_succ' (fun j => (n + 1).choose j * G (j + 1))]
-    simp only [Nat.choose_succ_succ', add_mul, Finset.sum_add_distrib, mul_add, Nat.choose_zero_right,
-      one_mul, zero_add]
-    rw [A]
+    have h1 := Nat.add_one_mul_choose_eq (2 * n + 2) (n + 1)
+    have h2 := Nat.add_one_mul_choose_eq (2 * n + 1) n
+    have h3 : (2 * n + 1).choose n = (2 * n + 1).choose (n + 1) := (Nat.choose_symm_half n).symm
+    rw [h3] at h2
+    have hr := hrec n
+    have e1 : ((2 * n + 3 : ℕ) : ℚ) * ((2 * n + 2).choose (n + 1) : ℕ) =
+        ((2 * n + 3).choose (n + 2) : ℕ) * ((n + 2 : ℕ) : ℚ) := by exact_mod_cast h1
+    have e2 : ((2 * n + 2 : ℕ) : ℚ) * ((2 * n + 1).choose (n + 1) : ℕ) =
+        ((2 * n + 2).choose (n + 1) : ℕ) * ((n + 1 : ℕ) : ℚ) := by exact_mod_cast h2
+    rw [show 2 * (n + 1) + 1 = 2 * n + 3 by ring, show n + 1 + 1 = n + 2 by ring]
+    push_cast at e1 e2 hr ⊢
+    have hn2 : (n : ℚ) + 2 ≠ 0 := by positivity
+    have hn1 : (n : ℚ) + 1 ≠ 0 := by positivity
+    have hc : (((2 * n + 2).choose (n + 1) : ℕ) : ℚ) = 2 * ((2 * n + 1).choose (n + 1) : ℕ) :=
+      mul_left_cancel₀ hn1 (by linear_combination -e2)
+    have h4 : (((2 * n + 3).choose (n + 2) : ℕ) : ℚ) * (n + 2) =
+        2 * (2 * n + 3) * ((2 * n + 1).choose (n + 1) : ℕ) := by
+      linear_combination -e1 + (2 * (n : ℚ) + 3) * hc
+    apply mul_left_cancel₀ hn2
+    linear_combination h4 + 2 * (2 * (n : ℚ) + 3) * ih - 2 * (4 : ℚ) ^ n * hr
+
+/-! Part 2 -/
+
+def c (y : ℕ) : ℕ := (Nat.digits 2 y).count 1
+
+theorem cdig (x b : ℕ) (hb : b < 2) : c (2 * x + b) = c x + b := by
+  unfold c
+  rcases Nat.eq_zero_or_pos (2 * x + b) with h | h
+  · have hx : x = 0 := by omega
+    have hb0 : b = 0 := by omega
+    subst hx hb0; simp
+  · rw [Nat.digits_def' (by norm_num) h, show (2 * x + b) % 2 = b by omega,
+      show (2 * x + b) / 2 = x by omega, List.count_cons]
+    interval_cases b <;> simp
+
+theorem cdig0 (x : ℕ) : c (2 * x) = c x := by simpa using cdig x 0 (by norm_num)
+
+theorem sum_two_mul (N : ℕ) (f : ℕ → ℕ) :
+    ∑ j ∈ range (2 * N), f j = ∑ m ∈ range N, (f (2 * m) + f (2 * m + 1)) := by
+  induction N with
+  | zero => simp
+  | succ N ih =>
+    rw [show 2 * (N + 1) = 2 * N + 1 + 1 by ring, sum_range_succ, sum_range_succ, ih,
+      sum_range_succ]; ring
+
+theorem pascal (n : ℕ) (g : ℕ → ℕ) :
+    ∑ i ∈ range (n + 1), n.choose i * (g i + g (i + 1)) = ∑ i ∈ range (n + 2), (n + 1).choose i * g i := by
+  rw [sum_range_succ' _ (n + 1)]
+  simp only [Nat.choose_succ_succ', add_mul, sum_add_distrib, Nat.choose_zero_right, one_mul,
+    mul_add]
+  rw [sum_range_succ (fun i => n.choose (i + 1) * g (i + 1)), Nat.choose_succ_self, zero_mul,
+    add_zero]
+  have := sum_range_succ' (fun i => n.choose i * g i) n
+  simp only [Nat.choose_zero_right, one_mul] at this
+  rw [add_assoc, ← this]; ring
+
+theorem count_sum (g : ℕ → ℕ) : ∀ n, ∑ j ∈ range (2 ^ n), g (c j) = ∑ i ∈ range (n + 1), n.choose i * g i := by
+  intro n
+  induction n generalizing g with
+  | zero => simp [c]
+  | succ n ih =>
+    rw [pow_succ, mul_comm, sum_two_mul]
+    simp only [cdig0, cdig _ 1 (by norm_num)]
+    rw [sum_add_distrib, ih g, ih (fun i => g (i + 1)), ← sum_add_distrib]
+    simp only [← mul_add]
+    exact pascal n g
+
+theorem len (n j : ℕ) (hj : j < 2 ^ n) : (Nat.digits 2 (2 ^ n + j)).length = n + 1 := by
+  rw [Nat.digits_len 2 _ (by norm_num) (by positivity)]
+  congr 1
+  rw [Nat.log_eq_iff (by simp)]
+  constructor
+  · omega
+  · rw [pow_succ]; omega
+
+theorem cnt : ∀ n j, j < 2 ^ n → c (2 ^ n + j) = c j + 1 := by
+  intro n
+  induction n with
+  | zero => intro j hj; interval_cases j; decide
+  | succ n ih =>
+    intro j hj
+    obtain ⟨m, b, hb, rfl⟩ : ∃ m b, b < 2 ∧ j = 2 * m + b := ⟨j / 2, j % 2, by omega, by omega⟩
+    rw [show 2 ^ (n + 1) + (2 * m + b) = 2 * (2 ^ n + m) + b by ring, cdig _ _ hb, cdig _ _ hb,
+      ih m (by rw [pow_succ] at hj; omega)]
     ring
 
-theorem vandermonde (n : ℕ) :
-    ∑ j ∈ range (n + 1), n.choose j * (n + 1).choose (j + 1) = (2 * n + 1).choose (n + 1) := by
-  have h := Nat.add_choose_eq n (n + 1) n
-  rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => n.choose i * (n + 1).choose j)] at h
-  rw [show (2 * n + 1).choose (n + 1) = (2 * n + 1).choose n by
-    rw [Nat.choose_symm_of_eq_add]; ring, show 2 * n + 1 = n + (n + 1) by ring, h]
-  refine Finset.sum_congr rfl fun j hj => ?_
-  have hj' : j ≤ n := by simp at hj; omega
-  rw [Nat.choose_symm_of_eq_add (show n + 1 = (j + 1) + (n - j) by omega)]
+theorem part2 (n : ℕ) :
+    ∑ k ∈ Finset.Ico (2 ^ n) (2 ^ (n + 1)), a178244 k = Nat.choose (2 * n + 1) (n + 1) := by
+  rw [sum_Ico_eq_sum_range, show 2 ^ (n + 1) - 2 ^ n = 2 ^ n by rw [pow_succ]; omega]
+  have : ∀ j ∈ range (2 ^ n), a178244 (2 ^ n + j) = (fun i => (n + 1).choose (i + 1)) (c j) := by
+    intro j hj
+    unfold a178244
+    rw [len n j (mem_range.1 hj)]
+    exact congrArg _ (cnt n j (mem_range.1 hj))
+  rw [sum_congr rfl this, count_sum (fun i => (n + 1).choose (i + 1)) n]
+  rw [Nat.choose_symm_half, show 2 * n + 1 = n + (n + 1) by ring, Nat.add_choose_eq,
+    Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  apply sum_congr rfl
+  intro i hi
+  have hi' := mem_range.1 hi
+  simp only
+  congr 1
+  rw [← Nat.choose_symm (show i + 1 ≤ n + 1 by omega)]
+  congr 1; omega
 
-theorem second (n : ℕ) :
-    ∑ k ∈ Ico (2 ^ n) (2 ^ (n + 1)), a178244 k = Nat.choose (2 * n + 1) (n + 1) := by
-  rw [← vandermonde]
-  exact block n (fun l c => l.choose c)
+end P1700
 
-end OMA.P_oeis_a001700_c2
-
+open OMA.S_oeis_a001700_c2 P1700 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a001700_c2.main :=
-  ⟨OMA.P_oeis_a001700_c2.first, OMA.P_oeis_a001700_c2.second⟩
+  ⟨part1, part2⟩
