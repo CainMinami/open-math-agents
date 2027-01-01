@@ -5,42 +5,21 @@ open Matrix
 open scoped Matrix.Norms.L2Operator
 open Finset WithLp
 
-private lemma row_only {n : ℕ} {J : Sq (Fin n)} (hJ : primaryUpper J)
-    (y : Fin n → ℂ) (i : Fin n) (h : ∀ j, i<j → J i i=J j j → y j=0) :
-    (J *ᵥ y) i=J i i*y i := by
-  classical
-  change (∑ j, J i j*y j)=J i i*y i
-  refine sum_eq_single i (fun j _ hji => ?_) (by simp)
-  by_cases hj : J i j=0
-  · simp [hj]
-  · obtain ⟨hij,he⟩ := hJ i j hji.symm hj
-    simp [h j hij he]
-
-private lemma eigen_support {n : ℕ} {J : Sq (Fin n)} (hJ : primaryUpper J)
-    (y : Fin n → ℂ) (b : ℂ) (hb : b≠0) (hy : J *ᵥ y=b • y) :
-    ∀ i, J i i=0 → y i=0 := by
+private lemma support {n : ℕ} {J : Sq (Fin n)} (hJ : primaryUpper J)
+    (y : Fin n → ℂ) (P : ℂ → Prop)
+    (step : ∀ i, P (J i i) → (J *ᵥ y) i = J i i * y i → y i = 0) :
+    ∀ i, P (J i i) → y i = 0 := by
   intro i
   induction hd : n-i.val using Nat.strong_induction_on generalizing i with
   | h d ih =>
     intro h0
-    have hrow := row_only hJ y i (by
-      intro j hij he
-      exact ih (n-j.val) (by omega) j rfl (he ▸ h0))
-    rw [hy,h0,zero_mul] at hrow
-    exact (mul_eq_zero.mp hrow).resolve_left hb
-
-private lemma strip_support {n : ℕ} {J : Sq (Fin n)} (hJ : primaryUpper J)
-    (y : Fin n → ℂ) (hy : ∀ i, J i i≠0 → (J *ᵥ y) i=0) :
-    ∀ i, J i i≠0 → y i=0 := by
-  intro i
-  induction hd : n-i.val using Nat.strong_induction_on generalizing i with
-  | h d ih =>
-    intro h0
-    have hrow := row_only hJ y i (by
-      intro j hij he
-      exact ih (n-j.val) (by omega) j rfl (he ▸ h0))
-    rw [hy i h0] at hrow
-    exact (mul_eq_zero.mp hrow.symm).resolve_left h0
+    apply step i h0
+    change (∑ j, J i j*y j)=J i i*y i
+    refine sum_eq_single i (fun j _ hji => ?_) (by simp)
+    by_cases hj : J i j=0
+    · simp [hj]
+    obtain ⟨hij,he⟩ := hJ i j hji.symm hj
+    exact mul_eq_zero_of_right _ (ih (n-j.val) (by omega) j rfl (he ▸ h0))
 
 private lemma nil_support {n : ℕ} {J : Sq (Fin n)} (hJ : primaryUpper J)
     (k : ℕ) (y : Fin n → ℂ) (hy : J^k *ᵥ y=0) : ∀ i, J i i≠0 → y i=0 := by
@@ -48,15 +27,15 @@ private lemma nil_support {n : ℕ} {J : Sq (Fin n)} (hJ : primaryUpper J)
   | zero => exact fun i _ => congrFun (by simpa using hy : y=0) i
   | succ k ih =>
     rw [pow_succ,← mulVec_mulVec] at hy
-    exact strip_support hJ y (ih _ hy)
+    apply support hJ y (· ≠ 0)
+    intro i hi e
+    rw [ih _ hy i hi] at e
+    exact (mul_eq_zero.mp e.symm).resolve_left hi
 
 private lemma two_norm_mono {ι : Type} [Fintype ι] (x y : ι → ℂ)
     (h : ∀ i, ‖x i‖≤‖y i‖) : ‖toLp 2 x‖≤‖toLp 2 y‖ := by
   rw [EuclideanSpace.norm_eq,EuclideanSpace.norm_eq]
   exact Real.sqrt_le_sqrt (sum_le_sum (fun i _ => pow_le_pow_left₀ (norm_nonneg _) (h i) 2))
-
-private lemma op_bound {ι κ : Type} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ] (M : Matrix ι κ ℂ) (x : κ → ℂ) :
-    ‖toLp 2 (M *ᵥ x)‖ ≤ ‖M‖ * ‖toLp 2 x‖ := M.l2_opNorm_mulVec (toLp 2 x)
 
 set_option maxHeartbeats 800000 in
 private lemma separation {ι : Type} [Fintype ι] [DecidableEq ι] {A : Sq ι}
@@ -65,33 +44,32 @@ private lemma separation {ι : Type} [Fintype ι] [DecidableEq ι] {A : Sq ι}
     lower A ‖toLp 2 v‖ := by
   intro V W J hVW hWV hAV hJ
   have hWA : W*A=J*W := by
-    calc W*A=W*A*(V*W) := by rw [hVW,Matrix.mul_one]
-         _ = W*(A*V)*W := by simp [Matrix.mul_assoc]
-         _ = J*W := by rw [hAV,← Matrix.mul_assoc,hWV,Matrix.one_mul]
+    have E := congrArg (fun T => W*T*W) hAV
+    simpa [Matrix.mul_assoc,hVW,← Matrix.mul_assoc W V,hWV] using E
   have hyv : J *ᵥ (W *ᵥ v)=b • (W *ᵥ v) := by
     rw [mulVec_mulVec,← hWA,← mulVec_mulVec,hv,mulVec_smul]
   have hwk (s : ℕ) : W*A^s=J^s*W := by
     induction s with
     | zero => simp
-    | succ s ih =>
-      rw [pow_succ,pow_succ,← Matrix.mul_assoc,ih,Matrix.mul_assoc,hWA,← Matrix.mul_assoc]
+    | succ s ih => rw [pow_succ,pow_succ,← Matrix.mul_assoc,ih,Matrix.mul_assoc,hWA,← Matrix.mul_assoc]
   have hyz : J^k *ᵥ (W *ᵥ z)=0 := by
     rw [mulVec_mulVec,← hwk,← mulVec_mulVec,hz,mulVec_zero]
+  have eigen := support hJ (W *ᵥ v) (· = 0) (by
+    intro i hi e
+    rw [hyv,hi,zero_mul] at e
+    exact (mul_eq_zero.mp e).resolve_left hb)
   have hy : ‖toLp 2 (W *ᵥ v)‖≤‖toLp 2 (W *ᵥ (v-z))‖ := by
     apply two_norm_mono
     intro i
     rw [mulVec_sub, Pi.sub_apply]
     by_cases hi : J i i=0
-    · rw [eigen_support hJ _ b hb hyv i hi]
+    · rw [eigen i hi]
       simpa only [norm_zero] using (norm_nonneg (0-(W *ᵥ z) i))
     · simp [nil_support hJ k _ hyz i hi]
-  have hvw : V *ᵥ (W *ᵥ v)=v := by simp [mulVec_mulVec,hVW]
-  calc ‖toLp 2 v‖ = ‖toLp 2 (V *ᵥ (W *ᵥ v))‖ := by rw [hvw]
-       _ ≤ ‖V‖* ‖toLp 2 (W *ᵥ v)‖ := op_bound V _
-       _ ≤ ‖V‖* ‖toLp 2 (W *ᵥ (v-z))‖ := mul_le_mul_of_nonneg_left hy (norm_nonneg _)
-       _ ≤ ‖V‖* (‖W‖* ‖toLp 2 (v-z)‖) := mul_le_mul_of_nonneg_left
-         (op_bound W (v-z)) (norm_nonneg _)
-       _ ≤ ‖V‖*‖W‖ := (mul_le_mul_of_nonneg_left (mul_le_of_le_one_right (norm_nonneg _) hd) (norm_nonneg _))
+  have h := (V.l2_opNorm_mulVec (toLp 2 (W *ᵥ v))).trans
+    (mul_le_mul_of_nonneg_left (hy.trans ((W.l2_opNorm_mulVec (toLp 2 (v-z))).trans
+      (mul_le_of_le_one_right (norm_nonneg _) hd))) (norm_nonneg _))
+  simpa only [ofLp_toLp, mulVec_mulVec, hVW, one_mulVec] using! h
 
 open Finset WithLp
 private lemma entry_le {ι : Type} [Fintype ι] [DecidableEq ι] (T : Sq ι) (i j : ι) :
@@ -432,4 +410,5 @@ private lemma answer : type_of% @OMA.S_mo_300617.main := by
 end OMA.S_mo_300617
 open OMA.S_mo_300617 in
 theorem OMA.solution : type_of% @OMA.S_mo_300617.main := answer
+
 
