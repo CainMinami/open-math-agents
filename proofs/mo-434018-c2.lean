@@ -1,218 +1,209 @@
 import OMAStatements.S_mo_434018_c2
+import Mathlib
 
+namespace OMA_Helpers
 open ArithmeticFunction Real
-open scoped ArithmeticFunction.zeta
 
-namespace HyperbolicWeights
+lemma hs_congr {ι : Type*} {f g : ι → ℝ} {S : ℝ} (h : HasSum f S) (e : ∀ n, g n = f n) :
+    HasSum g S := by
+  rwa [funext e]
 
-private theorem lambert (f : ℕ → ℝ) (hf : ∀ n : ℕ, 0 < n → |f n| ≤ n)
-    {q : ℝ} (hq : 0 < q) (h : q < 1) :
-    HasSum (fun n : ℕ => f n * (q^n / (1 - q^n)))
-      (∑' n : ℕ, (∑ d ∈ n.divisors, f d) * q^n) := by
-  let F := fun c : ℕ+ × ℕ+ => f c.2 * q^(c.1.val * c.2.val)
-  have hs : Summable F := by
-    apply Summable.of_norm_bounded (summable_prod_mul_pow 1
-      (show ‖q‖ < 1 by rwa [Real.norm_eq_abs, abs_of_pos hq]))
+lemma q_lt_one {x : ℝ} (hx : 0 < x) : exp (-2 / x) < 1 := by
+  rw [← Real.exp_zero]
+  exact Real.exp_lt_exp.mpr (div_neg_of_neg_of_pos (by norm_num) hx)
+
+lemma pnat_hasSum {h : ℕ → ℝ} (h0 : h 0 = 0) {S : ℝ} :
+    HasSum (fun n : ℕ+ => h n) S ↔ HasSum h S := by
+  refine Function.Injective.hasSum_iff (f := h) PNat.coe_injective ?_
+  intro x hx
+  rcases Nat.eq_zero_or_pos x with rfl | hp
+  · exact h0
+  · exact absurd ⟨⟨x, hp⟩, rfl⟩ hx
+
+lemma lam (f : ℕ → ℝ) (hf : ∀ n, |f n| ≤ n) {q : ℝ} (q0 : 0 < q) (q1 : q < 1) {S : ℝ}
+    (hS : HasSum (fun m : ℕ => (∑ d ∈ m.divisors, f d) * q ^ m) S) :
+    HasSum (fun n : ℕ => f n * (q ^ n / (1 - q ^ n))) S := by
+  have f0 : f 0 = 0 := by simpa using hf 0
+  have hq : ‖q‖ < 1 := by rwa [Real.norm_of_nonneg q0.le]
+  have hF : Summable (fun c : ℕ+ × ℕ+ => f c.2 * q ^ (c.1 * c.2 : ℕ)) := by
+    refine Summable.of_norm_bounded (summable_prod_mul_pow 1 hq) ?_
     intro c
-    simp only [F, Real.norm_eq_abs, abs_mul, abs_pow, abs_of_pos hq, pow_one]
-    exact mul_le_mul_of_nonneg_right (hf _ c.2.pos) (by positivity)
-  have ht := sigmaAntidiagonalEquivProd.summable_iff.mpr hs
-  have he (n : ℕ+) : (∑' d : ℕ+, F (d,n)) = f n * (q^n.val / (1 - q^n.val)) := by
-    simp only [F, tsum_mul_left]
-    simp_rw [mul_comm _ n.val, pow_mul]
-    rw [tsum_pnat_eq_tsum_succ (f := fun m => (q^n.val)^m)]
-    simp_rw [pow_succ', tsum_mul_left, tsum_geometric_of_lt_one
-      (by positivity : 0 ≤ q^n.val) (pow_lt_one₀ hq.le h n.pos.ne'), div_eq_mul_inv]
-  have hd (n : ℕ+) : (∑' c : n.val.divisorsAntidiagonal,
-      (F ∘ sigmaAntidiagonalEquivProd) ⟨n,c⟩) =
-      (∑ d ∈ n.val.divisors, f d) * q^n.val := by
-    rw [tsum_fintype, Finset.univ_eq_attach]
-    change ∑ c ∈ n.val.divisorsAntidiagonal.attach,
-      f c.val.2 * q^(c.val.1 * c.val.2) = _
-    rw [Finset.sum_attach _ (fun p : ℕ × ℕ => f p.2 * q^(p.1*p.2)),
-      Nat.sum_divisorsAntidiagonal' (fun x y => f y * q^(x*y)), Finset.sum_mul]
-    exact Finset.sum_congr rfl fun i hi => by
-      rw [Nat.div_mul_cancel (Nat.dvd_of_mem_divisors hi)]
-  have hl : Summable (fun n : ℕ => f n * (q^n / (1 - q^n))) :=
-    summable_pnat_iff_summable_nat.mp (hs.prod_symm.prod.congr he)
-  have hr : Summable (fun n : ℕ => (∑ d ∈ n.divisors, f d) * q^n) :=
-    summable_pnat_iff_summable_nat.mp (ht.sigma.congr hd)
-  convert hl.hasSum using 1
-  symm
-  rw [← tsum_zero_pnat_eq_tsum_nat hl, ← tsum_zero_pnat_eq_tsum_nat hr]
-  simp only [pow_zero, sub_self, div_zero, mul_zero, Nat.divisors_zero, Finset.sum_empty,
-    zero_mul, zero_add, ← he, ← hd]
-  exact (Summable.tsum_comm (f := fun d n => F (d,n)) hs).trans (hs.tsum_prod.symm.trans
-    ((sigmaAntidiagonalEquivProd.tsum_eq F).symm.trans ht.tsum_sigma))
-
-private theorem weight (y : ℝ) : 1 - tanh y = 2 / (exp (2*y) + 1) := by
-  rw [tanh_eq, exp_neg, two_mul, exp_add]
-  have hp := exp_pos y
-  field_simp
+    rw [norm_mul, Real.norm_eq_abs, Real.norm_of_nonneg (by positivity), pow_one]
+    exact mul_le_mul_of_nonneg_right (hf _) (by positivity)
+  obtain ⟨T, hT⟩ := hF
+  have h1 : HasSum (fun m : ℕ+ => (∑ d ∈ (m : ℕ).divisors, f d) * q ^ (m : ℕ)) T := by
+    refine (sigmaAntidiagonalEquivProd.hasSum_iff.mpr hT).sigma ?_
+    intro m
+    have h := hasSum_fintype (fun x : Nat.divisorsAntidiagonal m => f x.1.2 * q ^ (x.1.1 * x.1.2))
+    have key : ∑ x : Nat.divisorsAntidiagonal m, f x.1.2 * q ^ (x.1.1 * x.1.2)
+        = (∑ d ∈ (m : ℕ).divisors, f d) * q ^ (m : ℕ) := by
+      rw [Finset.univ_eq_attach,
+        (m : ℕ).divisorsAntidiagonal.sum_attach (fun x => f x.2 * q ^ (x.1 * x.2)),
+        Finset.sum_mul, ← Nat.sum_divisorsAntidiagonal' (fun _ y => f y * q ^ (m : ℕ))]
+      refine Finset.sum_congr rfl fun x hx => ?_
+      rw [(Nat.mem_divisorsAntidiagonal.mp hx).1]
+    rw [key] at h
+    exact h
+  have hTS : T = S := HasSum.unique
+    ((pnat_hasSum (h := fun m : ℕ => (∑ d ∈ m.divisors, f d) * q ^ m) (by simp)).mp h1) hS
+  subst hTS
+  refine (pnat_hasSum (h := fun n : ℕ => f n * (q ^ n / (1 - q ^ n))) (by simp [f0])).mp ?_
+  refine ((Equiv.prodComm ℕ+ ℕ+).hasSum_iff.mpr hT).prod_fiberwise ?_
+  intro n
+  have hn : q ^ (n : ℕ) < 1 := pow_lt_one₀ q0.le q1 n.ne_zero
+  have hg := (hasSum_geometric_of_lt_one (by positivity) hn).mul_left (f n * q ^ (n : ℕ))
+  have h2 := (Equiv.pnatEquivNat.hasSum_iff).mpr hg
+  have e : f n * (q ^ (n : ℕ) / (1 - q ^ (n : ℕ))) = f n * q ^ (n : ℕ) * (1 - q ^ (n : ℕ))⁻¹ := by
+    rw [div_eq_mul_inv, mul_assoc]
+  show HasSum _ (f n * (q ^ (n : ℕ) / (1 - q ^ (n : ℕ))))
+  rw [e]
+  refine hs_congr h2 ?_
+  intro k
+  have hk : (k : ℕ) = k.natPred + 1 := (PNat.natPred_add_one k).symm
+  show f n * q ^ ((k : ℕ) * (n : ℕ)) = f n * q ^ (n : ℕ) * (q ^ (n : ℕ)) ^ k.natPred
+  rw [mul_assoc, ← pow_mul, ← pow_add, hk]
+  congr 2
   ring
 
-private theorem transform (f : ℕ → ℝ) (hf : ∀ n : ℕ, 0 < n → |f n| ≤ n)
-    (hz : f 0 = 0) (x : ℝ) (hx : 0 < x) :
-    let q := exp (-2 / x)
-    HasSum (fun n : ℕ => (1 - tanh (n / x)) * f n)
-      (2 * (∑' n : ℕ, (∑ d ∈ n.divisors, f d) * q^n) -
-       4 * (∑' n : ℕ, (∑ d ∈ n.divisors, f d) * (q^2)^n)) := by
-  intro q
-  have hp : 0 < q := exp_pos _
-  have h : q < 1 := exp_lt_one_iff.mpr (div_neg_of_neg_of_pos (by norm_num) hx)
-  refine (((lambert f hf hp h).mul_left 2).sub
-    ((lambert f hf (sq_pos_of_pos hp) (pow_lt_one₀ hp.le h (by decide : 2 ≠ 0))).mul_left 4)).congr_fun ?_
+lemma one_sub_tanh {x : ℝ} {n : ℕ} (hn : n ≠ 0) (hx : 0 < x) :
+    1 - tanh (n / x) = 2 * (exp (-2 / x) ^ n / (1 - exp (-2 / x) ^ n))
+      - 4 * ((exp (-2 / x) ^ 2) ^ n / (1 - (exp (-2 / x) ^ 2) ^ n)) := by
+  have hn' : (0:ℝ) < n := by positivity
+  have e : exp (-2 / x) ^ n = (exp (n / x))⁻¹ ^ 2 := by
+    rw [← Real.exp_neg, ← Real.exp_nat_mul, ← Real.exp_nat_mul]
+    congr 1; push_cast; ring
+  rw [← pow_mul, mul_comm 2 n, pow_mul, e, Real.tanh_eq_sinh_div_cosh, Real.sinh_eq,
+    Real.cosh_eq, Real.exp_neg]
+  have ha : 1 < exp (n / x) := Real.one_lt_exp_iff.mpr (by positivity)
+  generalize exp (n / x) = a at ha
+  have a0 : a ≠ 0 := by positivity
+  have h1 : a ^ 2 - 1 ≠ 0 := by nlinarith
+  have h2 : a ^ 2 + 1 ≠ 0 := by positivity
+  have h3 : a ^ 4 - 1 ≠ 0 := by
+    have : a ^ 4 - 1 = (a^2-1)*(a^2+1) := by ring
+    rw [this]; exact mul_ne_zero h1 h2
+  have h4 : 1 - a⁻¹ ^ 2 ≠ 0 := by
+    have : 1 - a⁻¹ ^ 2 = (a^2-1)/a^2 := by field_simp
+    rw [this]; positivity
+  have h5 : 1 - (a⁻¹ ^ 2) ^ 2 ≠ 0 := by
+    have : 1 - (a⁻¹ ^ 2) ^ 2 = (a^4-1)/a^4 := by field_simp
+    rw [this]; positivity
+  have e1 : a⁻¹ ^ 2 / (1 - a⁻¹ ^ 2) = 1 / (a^2-1) := by
+    rw [div_eq_div_iff h4 h1]; field_simp
+  have e2 : (a⁻¹ ^ 2) ^ 2 / (1 - (a⁻¹ ^ 2) ^ 2) = 1 / ((a^2-1)*(a^2+1)) := by
+    rw [div_eq_div_iff h5 (mul_ne_zero h1 h2)]; field_simp; ring
+  have e3 : 1 - (a - a⁻¹) / 2 / ((a + a⁻¹) / 2) = 2 / (a^2+1) := by
+    field_simp; ring
+  rw [e1, e2, e3]
+  field_simp; ring
+
+lemma comb (f : ℕ → ℝ) (hf : ∀ n, |f n| ≤ n) {x : ℝ} (hx : 0 < x) {S T : ℝ}
+    (hS : HasSum (fun m : ℕ => (∑ d ∈ m.divisors, f d) * exp (-2 / x) ^ m) S)
+    (hT : HasSum (fun m : ℕ => (∑ d ∈ m.divisors, f d) * (exp (-2 / x) ^ 2) ^ m) T) :
+    HasSum (fun n : ℕ => (1 - tanh (n / x)) * f n) (2 * S - 4 * T) := by
+  have f0 : f 0 = 0 := by simpa using hf 0
+  have q1 : exp (-2 / x) < 1 := q_lt_one hx
+  have q0 := Real.exp_pos (-2 / x)
+  have h := ((lam f hf q0 q1 hS).mul_left 2).sub
+    ((lam f hf (by positivity) (pow_lt_one₀ q0.le q1 two_ne_zero) hT).mul_left 4)
+  refine hs_congr h ?_
   intro n
-  by_cases hn : n = 0
-  · simp [hn, hz]
-  have h1 := pow_lt_one₀ hp.le h hn
-  have h2 := pow_lt_one₀ (sq_nonneg q) (pow_lt_one₀ hp.le h (by decide : 2 ≠ 0)) hn
-  rw [weight, show exp (2*(n/x)) = (q^n)⁻¹ by
-    dsimp [q]; rw [← exp_nat_mul, ← exp_neg]; congr 1; ring]
-  rw [← pow_mul, mul_comm 2 n, pow_mul] at h2 ⊢
-  have ha := (sub_pos.mpr h1).ne'
-  have hb := (sub_pos.mpr h2).ne'
-  field_simp
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp [f0]
+  · rw [one_sub_tanh hn hx]; ring
+
+lemma log_le_self' (n : ℕ) : Real.log n ≤ n := Real.log_le_self (Nat.cast_nonneg n)
+
+lemma summ_log {q : ℝ} (q0 : 0 < q) (q1 : q < 1) : Summable (fun n : ℕ => Real.log n * q ^ n) := by
+  have hq : ‖q‖ < 1 := by rwa [Real.norm_of_nonneg q0.le]
+  refine Summable.of_norm_bounded (summable_norm_pow_mul_geometric_of_norm_lt_one 1 hq) ?_
+  intro n
+  rw [norm_mul, norm_mul, pow_one, Real.norm_of_nonneg (Real.log_natCast_nonneg n),
+    Real.norm_of_nonneg (Nat.cast_nonneg n)]
+  exact mul_le_mul_of_nonneg_right (log_le_self' n) (norm_nonneg _)
+
+lemma moeb (q : ℝ) :
+    HasSum (fun m : ℕ => (∑ d ∈ m.divisors, ((moebius d : ℤ) : ℝ)) * q ^ m) q := by
+  have h := hasSum_ite_eq 1 q
+  refine hs_congr h ?_
+  intro m
+  have : (∑ d ∈ m.divisors, ((moebius d : ℤ) : ℝ)) = if m = 1 then 1 else 0 := by
+    have h := congrArg (fun g : ArithmeticFunction ℤ => g m) moebius_mul_coe_zeta
+    simp only [coe_mul_zeta_apply, one_apply] at h
+    exact_mod_cast h
+  rw [this]
+  split_ifs with h1 <;> simp [h1]
+
+lemma cheb (N : ℕ) : ∑ n ∈ Finset.range (N+1), vonMangoldt n ≤
+      (exp 2 + 1) * Real.log 3 / 2 * N := by
+  rcases Nat.eq_zero_or_pos N with rfl | hN
+  · simp
+  have h1 : (1:ℝ) ≤ N := by exact_mod_cast hN
+  have h := Chebyshev.psi_le h1
+  rw [Chebyshev.psi_eq_sum_Icc, Nat.floor_natCast] at h
+  have e : Finset.range (N+1) = Finset.Icc 0 N := by
+    ext a
+    rw [Finset.mem_range, Finset.mem_Icc]
+    omega
+  rw [e]
+  refine h.trans ?_
+  have hs : 0 < √(N:ℝ) := Real.sqrt_pos.mpr (by linarith)
+  have hss : √(N:ℝ) * √(N:ℝ) = N := Real.mul_self_sqrt (by linarith)
+  have hl : Real.log N ≤ √(N:ℝ) := by
+    have := Real.log_le_sub_one_of_pos (half_pos hs)
+    rw [Real.log_div hs.ne' two_ne_zero, Real.log_sqrt (by linarith)] at this
+    linarith [Real.log_two_lt_d9]
+  have h4 : Real.log 4 = 2 * Real.log 2 := by
+    rw [show (4:ℝ) = 2^2 by norm_num, Real.log_pow]; norm_num
+  have h3 : 1 < Real.log 3 := by
+    rw [Real.lt_log_iff_exp_lt (by norm_num)]
+    linarith [Real.exp_one_lt_d9]
+  have he : 7 < exp 2 := by
+    have : exp 2 = exp 1 * exp 1 := by rw [← Real.exp_add]; norm_num
+    nlinarith [Real.exp_one_gt_d9]
+  have hA : (4:ℝ) ≤ (exp 2 + 1) * Real.log 3 / 2 := by nlinarith
+  have hB := mul_le_mul_of_nonneg_right hA (by linarith : (0:ℝ) ≤ N)
+  have hC := mul_le_mul_of_nonneg_left hl hs.le
+  have hD := mul_le_mul_of_nonneg_right (by linarith [Real.log_two_lt_d9] : Real.log 4 ≤ 2)
+    (by linarith : (0:ℝ) ≤ N)
+  nlinarith
+
+lemma expser (x : ℝ) :
+    HasSum (fun k : ℕ => (2 * (-2 : ℝ)^k - 4 * (-4 : ℝ)^k) * (1/x)^k / k.factorial)
+        (2*exp (-2 / x) - 4*exp (-2 / x)^2) := by
+  have key : ∀ y : ℝ, HasSum (fun k : ℕ => y ^ k / k.factorial) (exp y) := by
+    intro y
+    rw [Real.exp_eq_exp_ℝ]
+    exact NormedSpace.expSeries_div_hasSum_exp y
+  have e : exp (-2 / x) ^ 2 = exp (-4 / x) := by
+    rw [← Real.exp_nat_mul]; congr 1; push_cast; ring
+  rw [e]
+  refine hs_congr (((key (-2/x)).mul_left 2).sub ((key (-4/x)).mul_left 4)) ?_
+  intro k
+  rw [div_eq_mul_one_div (-2) x, div_eq_mul_one_div (-4) x, mul_pow, mul_pow]
   ring
 
-private theorem identities (x : ℝ) (hx : 0 < x) :
-    let q := exp (-2 / x)
-    HasSum (fun n : ℕ => (1 - tanh (n / x)) * (moebius n : ℝ)) (2*q - 4*q^2) ∧
-    HasSum (fun n : ℕ => (1 - tanh (n / x)) * vonMangoldt n)
-      (2 * (∑' n : ℕ, Real.log n * q^n) - 4 * (∑' n : ℕ, Real.log n * (q^2)^n)) := by
-  have hm (q : ℝ) : (∑' n : ℕ, (∑ d ∈ n.divisors, (moebius d : ℝ)) * q^n) = q := by
-    have hd (n : ℕ) : (∑ d ∈ n.divisors, (moebius d : ℝ)) =
-        if n = 1 then 1 else 0 := by
-      have t := congrArg (fun g : ArithmeticFunction ℤ => g n) moebius_mul_coe_zeta
-      simp only [coe_mul_zeta_apply, one_apply] at t
-      rw [← Int.cast_sum, t]
-      simp
-    simp [hd, ite_mul]
-  constructor
-  · have h := transform (fun n => (moebius n : ℝ)) (by
-      intro n hn
-      have h1 : |(moebius n : ℝ)| ≤ 1 := by exact_mod_cast (abs_moebius_le_one (n := n))
-      exact h1.trans (by exact_mod_cast hn)) (by simp) x hx
-    simpa only [hm] using h
-  · have h := transform vonMangoldt (by
-      intro n hn
-      rw [abs_of_nonneg vonMangoldt_nonneg]
-      exact vonMangoldt_le_log.trans ((log_le_sub_one_of_pos (by positivity)).trans (by linarith)))
-      (by simp) x hx
-    simpa only [vonMangoldt_sum] using h
+end OMA_Helpers
 
-private theorem logs {q : ℝ} (hp : 0 < q) (h : q < 1) :
-    Summable (fun n : ℕ => Real.log n * q^n) := by
-  apply Summable.of_norm_bounded (g := fun n : ℕ => (n : ℝ) * q^n)
-  · simpa [abs_of_pos hp] using summable_norm_pow_mul_geometric_of_norm_lt_one 1
-      (show ‖q‖ < 1 by rwa [Real.norm_eq_abs, abs_of_pos hp])
-  intro n
-  by_cases hn : n = 0
-  · simp [hn]
-  have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hn
-  rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (Real.log_nonneg hn1), abs_of_pos (by positivity : 0 < q^n)]
-  exact mul_le_mul_of_nonneg_right
-    ((log_le_sub_one_of_pos (by linarith)).trans (by linarith)) (by positivity)
-
-private theorem paired {q : ℝ} (hp : 0 < q) (h : q < 1) :
-    2 * (∑' n : ℕ, Real.log n * q^n) - 4 * (∑' n : ℕ, Real.log n * (q^2)^n) ≤
-      4 * Real.log 3 * ((1-q^2)⁻¹ - 1) := by
-  let L := fun n : ℕ => Real.log n * q^n
-  let R := fun n : ℕ => Real.log n * (q^2)^n
-  have he : Summable (fun n => L (2*n)) :=
-    (logs hp h).comp_injective (fun a b hab => by omega)
-  have ho : Summable (fun n => L (2*n+1)) :=
-    (logs hp h).comp_injective (fun a b hab => by omega)
-  have hr := pow_lt_one₀ hp.le h (by decide : 2 ≠ 0)
-  have hs : Summable R := logs (by positivity) hr
-  have hg := hasSum_geometric_of_lt_one (sq_nonneg q) hr
-  have hg' : HasSum (fun n : ℕ => if n = 0 then (0 : ℝ) else (q^2)^n)
-      ((1-q^2)⁻¹ - 1) := by
-    refine (hg.sub (hasSum_ite_eq 0 (1 : ℝ))).congr_fun ?_
-    intro n
-    by_cases hn : n = 0 <;> simp [hn]
-  have ht := ((he.add ho).hasSum.mul_left 2).sub (hs.hasSum.mul_left 4)
-  rw [he.tsum_add ho, tsum_even_add_odd (f := L) he ho] at ht
-  refine hasSum_le (fun n => ?_) ht (hg'.mul_left (4 * Real.log 3))
-  by_cases hn : n = 0
-  · simp [hn, L, R]
-  have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hn
-  have hlog (a : ℝ) (ha : 1 ≤ a) (hb : a ≤ 3*n) :
-      Real.log a ≤ Real.log 3 + Real.log n := by
-    rw [← Real.log_mul (by norm_num) (by positivity)]
-    exact Real.log_le_log (by linarith) hb
-  simp only [L, R, if_neg hn, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one,
-    pow_succ q (2*n), pow_mul q 2 n]
-  have hA := mul_le_mul_of_nonneg_right (hlog (2*n) (by linarith) (by linarith))
-    (show 0 ≤ (q^2)^n by positivity)
-  have hB := mul_le_mul_of_nonneg_right (hlog (2*n+1) (by linarith) (by linarith))
-    (show 0 ≤ (q^2)^n by positivity)
-  have hC := mul_le_mul_of_nonneg_left h.le (show 0 ≤ Real.log (2*n+1) * (q^2)^n from
-    mul_nonneg (Real.log_nonneg (by linarith)) (by positivity))
-  linarith
-
-private theorem geometric_bound (x : ℝ) (hx : 0 < x) :
-    4 * Real.log 3 * ((1 - exp (-2 / x)^2)⁻¹ - 1) ≤ Real.log 3 * x := by
-  have he : exp (-2 / x)^2 = (exp (4/x))⁻¹ := by
-    rw [← exp_neg, ← exp_nat_mul]
-    congr 1
-    push_cast
-    ring
-  have ha := Real.add_one_le_exp (4/x)
-  have hb : 0 < exp (4/x) - 1 := by linarith [show 0 < 4/x by positivity]
-  have hc : 0 < 1 - (exp (4/x))⁻¹ := by
-    exact sub_pos.mpr (inv_lt_one_of_one_lt₀ (by linarith))
-  rw [he, show (1 - (exp (4/x))⁻¹)⁻¹ - 1 = 1 / (exp (4/x) - 1) by
-    field_simp; ring, ← mul_div_assoc]
-  apply (div_le_iff₀ hb).mpr
-  have hd := (div_le_iff₀ hx).mp (show 4/x ≤ exp (4/x) - 1 by linarith)
-  linarith [mul_le_mul_of_nonneg_left hd (Real.log_nonneg (by norm_num : (1:ℝ) ≤ 3))]
-
-end HyperbolicWeights
-
-open HyperbolicWeights
-
+open ArithmeticFunction Real in
 theorem OMA.solution : type_of% @OMA.S_mo_434018_c2.main := by
-  constructor
-  · intro x hx q
-    have hp : 0 < q := exp_pos _
-    have h : q < 1 := exp_lt_one_iff.mpr (div_neg_of_neg_of_pos (by norm_num) hx)
-    refine ⟨(identities x hx).1, (identities x hx).2, ?_, logs hp h,
-      logs (by positivity) (pow_lt_one₀ hp.le h (by decide : 2 ≠ 0))⟩
-    have e (t : ℝ) : HasSum (fun k : ℕ => t^k / k.factorial) (exp t) := by
-      rw [Real.exp_eq_exp_ℝ]
-      exact NormedSpace.expSeries_div_hasSum_exp t
-    have hq : q^2 = exp (-4 / x) := by
-      dsimp [q]
-      rw [← exp_nat_mul]
-      congr 1
-      push_cast
-      ring
-    rw [hq]
-    refine (((e (-2 / x)).mul_left 2).sub ((e (-4 / x)).mul_left 4)).congr_fun ?_
-    intro k
-    simp only [div_pow, one_pow]
-    ring
-  intro N
-  by_cases hN : N = 0
-  · simp [hN]
-  have hx : 0 < (N : ℝ) := by positivity
-  have hs := (identities N hx).2
-  have hq : exp (-2 / (N : ℝ)) < 1 :=
-    exp_lt_one_iff.mpr (div_neg_of_neg_of_pos (by norm_num) hx)
-  have ht := hs.summable.sum_le_tsum (Finset.range (N+1)) (fun n _ =>
-    mul_nonneg (sub_nonneg.mpr (tanh_lt_one _).le) vonMangoldt_nonneg)
-  rw [hs.tsum_eq] at ht
-  have hu := ht.trans ((paired (exp_pos _) hq).trans (geometric_bound N hx))
-  have hl : 2 / (exp 2 + 1) * (∑ n ∈ Finset.range (N+1), vonMangoldt n) ≤
-      Real.log 3 * N := by
-    rw [Finset.mul_sum]
-    refine le_trans (Finset.sum_le_sum fun n hn => ?_) hu
-    apply mul_le_mul_of_nonneg_right _ vonMangoldt_nonneg
-    rw [weight]
-    have hn' : (n : ℝ) ≤ N := by exact_mod_cast Nat.le_of_lt_succ (Finset.mem_range.mp hn)
-    have hd := (div_le_one hx).mpr hn'
-    exact div_le_div_of_nonneg_left (by norm_num) (by positivity)
-      (add_le_add_left (exp_le_exp.mpr (by linarith)) _)
-  rw [div_mul_eq_mul_div, div_le_iff₀ (by positivity)] at hl
-  linarith
+  refine ⟨?_, OMA_Helpers.cheb⟩
+  intro x hx q
+  have q1 : q < 1 := OMA_Helpers.q_lt_one hx
+  have q0 : 0 < q := Real.exp_pos (-2 / x)
+  have s1 := OMA_Helpers.summ_log q0 q1
+  have s2 := OMA_Helpers.summ_log (q := q ^ 2) (by positivity) (pow_lt_one₀ q0.le q1 two_ne_zero)
+  refine ⟨?_, ?_, OMA_Helpers.expser x, s1, s2⟩
+  · refine OMA_Helpers.comb (fun n => ((moebius n : ℤ) : ℝ)) ?_ hx
+      (OMA_Helpers.moeb _) (OMA_Helpers.moeb _)
+    intro n
+    rcases Nat.eq_zero_or_pos n with rfl | hn
+    · simp
+    · have h1 : |((moebius n : ℤ) : ℝ)| ≤ 1 := by exact_mod_cast abs_moebius_le_one
+      exact h1.trans (by exact_mod_cast hn)
+  · refine OMA_Helpers.comb (fun n => vonMangoldt n) ?_ hx ?_ ?_
+    · intro n
+      rw [abs_of_nonneg vonMangoldt_nonneg]
+      exact vonMangoldt_le_log.trans (OMA_Helpers.log_le_self' n)
+    · simp only [vonMangoldt_sum]; exact s1.hasSum
+    · simp only [vonMangoldt_sum]; exact s2.hasSum

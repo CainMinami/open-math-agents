@@ -1,122 +1,137 @@
 import OMAStatements.S_mo_43774_c2
+/-
+# Proof sketch
 
+Let `S(n)` be the set of triples `(x, y, z)`, all integers or all half-integers, with
+`2x^2 + y^2 + z^2 = n`, and `T(m)` the set of integer triples `(a, b, c)` with
+`a^2 + b^2 + c^2 = m`. Put `g(a, b, c) = (c/2, (a+b)/2, (a-b)/2)`.
+
+1. `g` is injective: `c = 2x`, `a = y + z`, `b = y - z`.
+2. `g` maps `T(2n)` into `S(n)`. Since `t^2 ≡ t (mod 2)`, `a^2 + b^2 + c^2 = 2n` forces `a + b + c`
+   to be even. If `c` is even, then `a + b` and `a - b` are even and `g(a, b, c)` is integral; if
+   `c` is odd, then `a + b` and `a - b` are odd and all three coordinates lie in `ℤ + 1/2`. In both
+   cases `2(c/2)^2 + ((a+b)/2)^2 + ((a-b)/2)^2 = (a^2 + b^2 + c^2)/2 = n`.
+3. `g` maps `T(2n)` onto `S(n)`: `(x, y, z) ∈ S(n)` is the image of `(y + z, y - z, 2x)`, an integer
+   triple in both cases (for `(p + 1/2, q + 1/2, s + 1/2)` it is `(q + s + 1, q - s, 2p + 1)`), and
+   `(y + z)^2 + (y - z)^2 + (2x)^2 = 2(2x^2 + y^2 + z^2) = 2n`.
+4. `T(m)` is finite, since every coordinate `t` of a point of `T(m)` has `|t| ≤ t^2 ≤ m`. Hence
+   `S(n) = g(T(2n))` is finite and `#S(n) = #T(2n)` because `g` is injective.
+
+Prior work: the inverse map `(x, y, z) ↦ (y + z, y - z, 2x)` of `g` is the Bain correspondence
+(E. C. Bain, 1924; see https://www.phase-trans.msm.cam.ac.uk/2003/Lattices/bain.html). With norm
+`2x^2 + y^2 + z^2` the triples of `S(n)` form the body-centred tetragonal lattice with axis ratio
+`√2`, which is the face-centred cubic lattice `D₃ = {(a, b, c) ∈ ℤ^3 : a + b + c even}` (after
+doubling the norm). Its theta series has coefficients `r₃(2n)` (OEIS A004015; Conway–Sloane,
+SPLAG ch. 4, `D₃ ≅ A₃`; Burrows, Cooper and Schwerdtfeger, arXiv 2105.08922, §2). Gauss's
+class-number formula for `r₃` then gives `r(n)` explicitly.
+This Lean proof: @mjkang-estrella with Claude Opus 5.5.
+-/
+namespace OMA_mo_43774_c2_aux
 open OMA.S_mo_43774_c2
 
-private theorem square_mod_two (a : ℤ) : a ^ 2 % 2 = a % 2 := by
-  rw [pow_two, Int.mul_emod]
-  have h : a % 2 = 0 ∨ a % 2 = 1 := by omega
-  rcases h with h | h <;> simp [h]
+/-- The map `(a, b, c) ↦ (c/2, (a+b)/2, (a-b)/2)`. -/
+def g (w : ℤ × ℤ × ℤ) : ℚ × ℚ × ℚ :=
+  ((w.2.2 : ℚ) / 2, ((w.1 : ℚ) + w.2.1) / 2, ((w.1 : ℚ) - w.2.1) / 2)
 
-private theorem half_coordinate (a : ℤ) (r : ℤ)
-    (h : a % 2 = r) :
-    (a : ℚ) / 2 = ((a / 2 : ℤ) : ℚ) + (r : ℚ) / 2 := by
-  have ha : a = 2 * (a / 2) + r := by omega
-  have hq : (a : ℚ) = 2 * ((a / 2 : ℤ) : ℚ) + (r : ℚ) := by exact_mod_cast ha
-  linarith
+lemma g_injective : Function.Injective g := by
+  rintro ⟨a, b, c⟩ ⟨a', b', c'⟩ h
+  simp only [g, Prod.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  have e1 : (c : ℚ) = c' := by linarith
+  have e2 : (a : ℚ) = a' := by linarith
+  have e3 : (b : ℚ) = b' := by linarith
+  have : c = c' := by exact_mod_cast e1
+  have : a = a' := by exact_mod_cast e2
+  have : b = b' := by exact_mod_cast e3
+  subst_vars
+  rfl
 
-private theorem inverse_lattice (a b c : ℤ)
-    (h : (a + b - c) % 2 = 0) :
-    AllIntOrAllHalf ((c : ℚ) / 2, ((a : ℚ) + b) / 2, ((a : ℚ) - b) / 2) := by
-  have hr : c % 2 = 0 ∨ c % 2 = 1 := by omega
-  have hab : (a + b) % 2 = c % 2 := by omega
-  have hsub : (a - b) % 2 = c % 2 := by omega
-  have hc := half_coordinate c (c % 2) rfl
-  have hp := half_coordinate (a + b) (c % 2) hab
-  have hm := half_coordinate (a - b) (c % 2) hsub
-  push_cast at hp hm
-  rcases hr with hr | hr
-  · left
-    refine ⟨c / 2, (a + b) / 2, (a - b) / 2, ?_⟩
-    simp [hr] at hc hp hm
-    rw [hc, hp, hm] <;> simp only [one_div]
-  · right
-    refine ⟨c / 2, (a + b) / 2, (a - b) / 2, ?_⟩
-    simp [hr] at hc hp hm
-    rw [hc, hp, hm] <;> simp only [one_div]
+/-- Parity: if `a^2+b^2+c^2` is even then so is `a+b+c`. -/
+lemma parity {a b c n : ℤ} (h : a ^ 2 + b ^ 2 + c ^ 2 = 2 * n) : ∃ t, a + b + c = 2 * t := by
+  obtain ⟨s, hs⟩ := Int.even_mul_pred_self a
+  obtain ⟨t, ht⟩ := Int.even_mul_pred_self b
+  obtain ⟨u, hu⟩ := Int.even_mul_pred_self c
+  have ea : a ^ 2 = a + 2 * s := by linear_combination hs
+  have eb : b ^ 2 = b + 2 * t := by linear_combination ht
+  have ec : c ^ 2 = c + 2 * u := by linear_combination hu
+  exact ⟨n - s - t - u, by linarith⟩
 
-private def inverse_map (n : ℕ) (w : threeSq (2 * n)) : reps n := by
-  obtain ⟨⟨a, b, c⟩, hw⟩ := w
-  change a ^ 2 + b ^ 2 + c ^ 2 = ((2 * n : ℕ) : ℤ) at hw
-  push_cast at hw
-  refine ⟨((c : ℚ) / 2, ((a : ℚ) + b) / 2, ((a : ℚ) - b) / 2), ?_⟩
+lemma image_eq (n : ℕ) : g '' threeSq (2 * n) = reps n := by
+  ext v
   constructor
-  · apply inverse_lattice
-    have ha := square_mod_two a
-    have hb := square_mod_two b
-    have hc := square_mod_two c
-    omega
-  · change 2 * ((c : ℚ) / 2) ^ 2 + (((a : ℚ) + b) / 2) ^ 2 +
-      (((a : ℚ) - b) / 2) ^ 2 = (n : ℚ)
-    have hq : (a : ℚ) ^ 2 + (b : ℚ) ^ 2 + (c : ℚ) ^ 2 = 2 * (n : ℚ) := by
-      exact_mod_cast hw
-    linear_combination hq / 2
+  · rintro ⟨⟨a, b, c⟩, hw, rfl⟩
+    simp only [threeSq, Set.mem_ofPred_eq] at hw
+    push_cast at hw
+    refine ⟨?_, ?_⟩
+    · obtain ⟨t, ht⟩ := parity hw
+      rcases Int.even_or_odd c with ⟨k, hk⟩ | ⟨k, hk⟩
+      · left
+        obtain ⟨m, hm⟩ : ∃ m, a + b = 2 * m := ⟨t - k, by omega⟩
+        refine ⟨k, m, m - b, ?_⟩
+        have hk' : (c : ℚ) = k + k := by exact_mod_cast hk
+        have hm' : (a : ℚ) + b = 2 * m := by exact_mod_cast hm
+        simp only [g, Prod.mk.injEq]
+        push_cast
+        refine ⟨?_, ?_, ?_⟩ <;> linarith
+      · right
+        obtain ⟨m, hm⟩ : ∃ m, a + b = 2 * m + 1 := ⟨t - k - 1, by omega⟩
+        refine ⟨k, m, m - b, ?_⟩
+        have hk' : (c : ℚ) = 2 * k + 1 := by exact_mod_cast hk
+        have hm' : (a : ℚ) + b = 2 * m + 1 := by exact_mod_cast hm
+        simp only [g, Prod.mk.injEq]
+        push_cast
+        refine ⟨?_, ?_, ?_⟩ <;> linarith
+    · have hq : (a : ℚ) ^ 2 + (b : ℚ) ^ 2 + (c : ℚ) ^ 2 = 2 * (n : ℚ) := by exact_mod_cast hw
+      simp only [g]
+      linear_combination hq / 2
+  · rintro ⟨hv, heq⟩
+    rcases hv with ⟨p, q, s, rfl⟩ | ⟨p, q, s, rfl⟩
+    · refine ⟨(q + s, q - s, 2 * p), ?_, ?_⟩
+      · simp only [threeSq, Set.mem_ofPred_eq]
+        simp only at heq
+        have : ((q + s : ℤ) : ℚ) ^ 2 + ((q - s : ℤ) : ℚ) ^ 2 + ((2 * p : ℤ) : ℚ) ^ 2
+            = ((2 * n : ℕ) : ℚ) := by
+          push_cast
+          linear_combination 2 * heq
+        exact_mod_cast this
+      · simp only [g, Prod.mk.injEq]
+        push_cast
+        refine ⟨?_, ?_, ?_⟩ <;> ring
+    · refine ⟨(q + s + 1, q - s, 2 * p + 1), ?_, ?_⟩
+      · simp only [threeSq, Set.mem_ofPred_eq]
+        simp only at heq
+        have : ((q + s + 1 : ℤ) : ℚ) ^ 2 + ((q - s : ℤ) : ℚ) ^ 2 + ((2 * p + 1 : ℤ) : ℚ) ^ 2
+            = ((2 * n : ℕ) : ℚ) := by
+          push_cast
+          linear_combination 2 * heq
+        exact_mod_cast this
+      · simp only [g, Prod.mk.injEq]
+        push_cast
+        refine ⟨?_, ?_, ?_⟩ <;> ring
 
-private theorem inverse_injective (n : ℕ) : Function.Injective (inverse_map n) := by
-  rintro ⟨⟨a, b, c⟩, ha⟩ ⟨⟨d, e, f⟩, hd⟩ h
-  have hc : (c : ℚ) / 2 = (f : ℚ) / 2 := congrArg (fun v : reps n => v.val.1) h
-  have hp : ((a : ℚ) + b) / 2 = ((d : ℚ) + e) / 2 :=
-    congrArg (fun v : reps n => v.val.2.1) h
-  have hm : ((a : ℚ) - b) / 2 = ((d : ℚ) - e) / 2 :=
-    congrArg (fun v : reps n => v.val.2.2) h
-  have h₁ : (a : ℚ) = (d : ℚ) := by linarith
-  have h₂ : (b : ℚ) = (e : ℚ) := by linarith
-  have h₃ : (c : ℚ) = (f : ℚ) := by linarith
-  have h₁' : a = d := by exact_mod_cast h₁
-  have h₂' : b = e := by exact_mod_cast h₂
-  have h₃' : c = f := by exact_mod_cast h₃
-  apply Subtype.ext
-  simp [h₁', h₂', h₃']
+lemma threeSq_finite (m : ℕ) : (threeSq m).Finite := by
+  have hsub : threeSq m ⊆ Set.Icc (-(m : ℤ)) m ×ˢ (Set.Icc (-(m : ℤ)) m ×ˢ Set.Icc (-(m : ℤ)) m) := by
+    rintro ⟨a, b, c⟩ h
+    simp only [threeSq, Set.mem_ofPred_eq] at h
+    have ha := Int.le_self_sq a
+    have hb := Int.le_self_sq b
+    have hc := Int.le_self_sq c
+    have ha' := Int.le_self_sq (-a)
+    have hb' := Int.le_self_sq (-b)
+    have hc' := Int.le_self_sq (-c)
+    have h1 := sq_nonneg a
+    have h2 := sq_nonneg b
+    have h3 := sq_nonneg c
+    simp only [neg_sq] at ha' hb' hc'
+    simp only [Set.mem_prod, Set.mem_Icc]
+    refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> linarith
+  exact ((Set.finite_Icc _ _).prod ((Set.finite_Icc _ _).prod (Set.finite_Icc _ _))).subset hsub
 
-private theorem inverse_surjective (n : ℕ) : Function.Surjective (inverse_map n) := by
-  rintro ⟨v, hv⟩
-  change AllIntOrAllHalf v ∧ 2 * v.1 ^ 2 + v.2.1 ^ 2 + v.2.2 ^ 2 = (n : ℚ) at hv
-  obtain ⟨⟨a, b, c, rfl⟩ | ⟨a, b, c, rfl⟩, hn⟩ := hv
-  · refine ⟨⟨(b + c, b - c, 2 * a), ?_⟩, ?_⟩
-    · change (b + c) ^ 2 + (b - c) ^ 2 + (2 * a) ^ 2 = ((2 * n : ℕ) : ℤ)
-      apply Int.cast_injective (α := ℚ)
-      push_cast
-      change 2 * (a : ℚ) ^ 2 + (b : ℚ) ^ 2 + (c : ℚ) ^ 2 = (n : ℚ) at hn
-      linear_combination 2 * hn
-    · apply Subtype.ext
-      change (((2 * a : ℤ) : ℚ) / 2, (((b + c : ℤ) : ℚ) + ((b - c : ℤ) : ℚ)) / 2,
-        (((b + c : ℤ) : ℚ) - ((b - c : ℤ) : ℚ)) / 2) = ((a : ℚ), (b : ℚ), (c : ℚ))
-      push_cast
-      simp only [Prod.mk.injEq]
-      exact ⟨by ring, by ring, by ring⟩
-  · refine ⟨⟨(b + c + 1, b - c, 2 * a + 1), ?_⟩, ?_⟩
-    · change (b + c + 1) ^ 2 + (b - c) ^ 2 + (2 * a + 1) ^ 2 = ((2 * n : ℕ) : ℤ)
-      apply Int.cast_injective (α := ℚ)
-      push_cast
-      change 2 * ((a : ℚ) + 1 / 2) ^ 2 + ((b : ℚ) + 1 / 2) ^ 2 +
-        ((c : ℚ) + 1 / 2) ^ 2 = (n : ℚ) at hn
-      linear_combination 2 * hn
-    · apply Subtype.ext
-      change (((2 * a + 1 : ℤ) : ℚ) / 2,
-        (((b + c + 1 : ℤ) : ℚ) + ((b - c : ℤ) : ℚ)) / 2,
-        (((b + c + 1 : ℤ) : ℚ) - ((b - c : ℤ) : ℚ)) / 2) =
-        ((a : ℚ) + 1 / 2, (b : ℚ) + 1 / 2, (c : ℚ) + 1 / 2)
-      push_cast
-      simp only [Prod.mk.injEq]
-      exact ⟨by ring, by ring, by ring⟩
-
-private theorem three_finite (m : ℕ) : (threeSq m).Finite := by
-  let I := Set.Icc (-((m : ℤ) + 1)) ((m : ℤ) + 1)
-  have hI : I.Finite := Set.finite_Icc _ _
-  refine (hI.prod (hI.prod hI)).subset ?_
-  rintro ⟨a, b, c⟩ h
-  change a ^ 2 + b ^ 2 + c ^ 2 = (m : ℤ) at h
-  have hm : 0 ≤ (m : ℤ) := by positivity
-  have bound (x : ℤ) (hx : x ^ 2 ≤ (m : ℤ)) : x ∈ I := by
-    change -((m : ℤ) + 1) ≤ x ∧ x ≤ (m : ℤ) + 1
-    constructor <;> nlinarith [sq_nonneg (x - 1), sq_nonneg (x + 1)]
-  exact ⟨bound a (by nlinarith [sq_nonneg b, sq_nonneg c]),
-    bound b (by nlinarith [sq_nonneg a, sq_nonneg c]),
-    bound c (by nlinarith [sq_nonneg a, sq_nonneg b])⟩
+end OMA_mo_43774_c2_aux
 
 theorem OMA.solution : type_of% @OMA.S_mo_43774_c2.main := by
   intro n
-  have h := three_finite (2 * n)
-  let e := Equiv.ofBijective (inverse_map n) ⟨inverse_injective n, inverse_surjective n⟩
-  letI : Finite (threeSq (2 * n)) := h
-  letI : Finite (reps n) := Finite.of_injective e.symm e.symm.injective
-  exact ⟨Set.toFinite _, h, Nat.card_congr e.symm⟩
+  have hT := OMA_mo_43774_c2_aux.threeSq_finite (2 * n)
+  rw [← OMA_mo_43774_c2_aux.image_eq n]
+  exact ⟨hT.image OMA_mo_43774_c2_aux.g, hT,
+    Nat.card_image_of_injOn OMA_mo_43774_c2_aux.g_injective.injOn⟩

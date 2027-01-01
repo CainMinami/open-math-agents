@@ -1,169 +1,168 @@
 import OMAStatements.S_mo_121972_c2
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_121972_c2
-open Finset
 
-private theorem miss_bounds (x y : Point) : 0 ≤ miss x y ∧ miss x y ≤ 1 := by
-  unfold miss
-  split <;> norm_num
+variable {m k d : ℕ}
 
-private theorem loss_bounds {m : ℕ} (h : Predictor m) (s : Session m) :
-    0 ≤ loss h s ∧ loss h s ≤ 1 := by
-  have hp : (0 : ℚ) < (m : ℚ) + 1 := by positivity
-  unfold loss
-  constructor
-  · exact div_nonneg (sum_nonneg fun i _ => (miss_bounds _ _).1) hp.le
-  · apply (div_le_iff₀ hp).2
-    calc
-      _ ≤ ∑ _ : Fin (m+1), (1 : ℚ) := sum_le_sum fun i _ => (miss_bounds _ _).2
-      _ = _ := by simp
-
-section
-variable {m d : ℕ} (pop : Fin d → Session m) (p : Fin d → ℚ)
-
-private theorem iid_mono (hp : ∀ i, 0 ≤ p i) (n : ℕ)
-    {F G : List (Session m) → ℚ} (h : ∀ xs, F xs ≤ G xs) :
-    iid pop p n F ≤ iid pop p n G := by
-  induction n generalizing F G with
-  | zero => exact h []
-  | succ n ih =>
-    exact ih (fun xs => sum_le_sum fun i _ => mul_le_mul_of_nonneg_left (h _) (hp i))
-
-private theorem iid_add (n : ℕ) (F G : List (Session m) → ℚ) :
-    iid pop p n (fun xs => F xs + G xs) = iid pop p n F + iid pop p n G := by
-  induction n generalizing F G with
-  | zero => rfl
-  | succ n ih =>
-    simp only [iid, mul_add, sum_add_distrib]
-    exact ih _ _
-
-private theorem iid_const (hp : ∑ i, p i = 1) (n : ℕ) (c : ℚ) :
-    iid pop p n (fun _ => c) = c := by
+lemma iid_mono (pop : Fin d → Session m) (p : Fin d → ℚ) (hp : ∀ i, 0 ≤ p i) (n : ℕ) :
+    ∀ F G : List (Session m) → ℚ, (∀ xs, xs.length = n → F xs ≤ G xs) →
+      iid pop p n F ≤ iid pop p n G := by
   induction n with
-  | zero => rfl
-  | succ n ih => simpa only [iid, ← sum_mul, hp, one_mul] using ih
-
-private theorem iid_sum {a : ℕ} (n : ℕ) (S : Finset (Fin a))
-    (F : Fin a → List (Session m) → ℚ) (hp : ∑ i, p i = 1) :
-    iid pop p n (fun xs => ∑ i ∈ S, F i xs) = ∑ i ∈ S, iid pop p n (F i) := by
-  induction S using Finset.induction_on with
-  | empty => simpa using iid_const pop p hp n 0
-  | insert i S hi ih => simp only [sum_insert hi, iid_add, ih]
-
-private theorem iid_sq (hp : ∑ i, p i = 1) (g : Session m → ℚ)
-    (hg : ∑ i, p i * g (pop i) = 0) (n : ℕ) (b : ℚ) :
-    iid pop p n (fun xs => (b + (xs.map g).sum)^2) =
-      b^2 + n * (∑ i, p i * g (pop i)^2) := by
-  induction n with
-  | zero => simp [iid]
+  | zero => intro F G h; exact h [] rfl
   | succ n ih =>
-    rw [iid]
-    have h (xs : List (Session m)) :
-        (∑ i, p i * (b + ((pop i :: xs).map g).sum)^2) =
-          (b + (xs.map g).sum)^2 + ∑ i, p i * g (pop i)^2 := by
-      simp only [List.map_cons, List.sum_cons]
-      calc
-        _ = ∑ i, (p i * (b + (xs.map g).sum)^2 +
-            (p i * g (pop i)) * (2 * (b + (xs.map g).sum)) +
-            p i * g (pop i)^2) := sum_congr rfl fun _ _ => by ring
-        _ = _ := by simp only [sum_add_distrib, ← sum_mul, hp, hg, one_mul, zero_mul, add_zero]
-    simp only [h, iid_add, ih, iid_const pop p hp, Nat.cast_succ]
+    intro F G h
+    simp only [iid]
+    apply ih
+    intro xs hxs
+    apply Finset.sum_le_sum
+    intro i _
+    exact mul_le_mul_of_nonneg_left (h _ (by simp [hxs])) (hp i)
+
+lemma iid_sum {ι : Type} (s : Finset ι) (c : ℚ) (pop : Fin d → Session m) (p : Fin d → ℚ)
+    (n : ℕ) : ∀ F : ι → List (Session m) → ℚ,
+      iid pop p n (fun xs => ∑ a ∈ s, c * F a xs) = ∑ a ∈ s, c * iid pop p n (F a) := by
+  induction n with
+  | zero => intro F; rfl
+  | succ n ih =>
+    intro F
+    simp only [iid]
+    rw [← ih]
+    congr 1
+    funext xs
+    simp only [Finset.mul_sum]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun i _ => ?_
     ring
-end
 
-private theorem centered_bound {m d : ℕ} (pop : Fin d → Session m)
-    (p : Fin d → ℚ) (hp : ∀ i, 0 ≤ p i) (ht : ∑ i, p i = 1)
-    (h j : Predictor m) :
-    let r := risk pop p h - risk pop p j
-    let g := fun s => r - (loss h s - loss j s)
-    (∑ i, p i * g (pop i) = 0) ∧ (∑ i, p i * g (pop i)^2 ≤ 1) := by
-  dsimp
-  let r := risk pop p h - risk pop p j
-  have hr : (∑ i, p i * (loss h (pop i) - loss j (pop i))) = r := by
-    simp only [r, risk, mul_sub, sum_sub_distrib]
-  change (∑ i, p i * (r - (loss h (pop i) - loss j (pop i))) = 0) ∧ _
-  constructor
-  · simp only [mul_sub, sum_sub_distrib, ← sum_mul, ht, one_mul, r, risk, sub_self]
-  · change (∑ i, p i * (r - (loss h (pop i) - loss j (pop i)))^2) ≤ 1
-    have hsq : (∑ i, p i * (loss h (pop i) - loss j (pop i))^2) ≤ 1 := by
-      calc
-        _ ≤ ∑ i, p i * 1 := by
-          apply sum_le_sum
-          intro i _
-          apply mul_le_mul_of_nonneg_left _ (hp i)
-          have ha := loss_bounds h (pop i)
-          have hb := loss_bounds j (pop i)
-          have hlo : -(1 : ℚ) ≤ loss h (pop i) - loss j (pop i) := by linarith [ha.1, hb.2]
-          have hhi : loss h (pop i) - loss j (pop i) ≤ 1 := by linarith [ha.2, hb.1]
-          simpa using sq_le_sq' hlo hhi
-        _ = 1 := by simpa using ht
-    calc
-      _ = (∑ i, p i * (loss h (pop i) - loss j (pop i))^2) - r^2 := by
-        calc
-          _ = ∑ i, (p i * (loss h (pop i) - loss j (pop i))^2 -
-              (p i * (loss h (pop i) - loss j (pop i))) * (2*r) + p i * r^2) :=
-            sum_congr rfl fun _ _ => by ring
-          _ = _ := by simp only [sum_add_distrib, sum_sub_distrib, ← sum_mul, hr, ht, one_mul]; ring
-      _ ≤ 1 := by linarith [sq_nonneg r]
+lemma iid_sq (pop : Fin d → Session m) (p : Fin d → ℚ) (hp : ∀ i, 0 ≤ p i)
+    (h1 : ∑ i, p i = 1) (g : Session m → ℚ) (h0 : ∑ i, p i * g (pop i) = 0)
+    (h2 : ∑ i, p i * g (pop i) ^ 2 ≤ 1) (n : ℕ) :
+    ∀ a : ℚ, iid pop p n (fun xs => (xs.map g).sum ^ 2 + a) ≤ n + a := by
+  induction n with
+  | zero => intro a; simp [iid]
+  | succ n ih =>
+    intro a
+    simp only [iid]
+    refine le_trans (iid_mono pop p hp n _ (fun xs => (xs.map g).sum ^ 2 + (a + 1)) ?_) ?_
+    · intro xs _
+      have e : ∑ i, p i * (((pop i :: xs).map g).sum ^ 2 + a)
+          = ∑ i, p i * g (pop i) ^ 2 + 2 * (xs.map g).sum * ∑ i, p i * g (pop i)
+            + ((xs.map g).sum ^ 2 + a) * ∑ i, p i := by
+        simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
+        refine Finset.sum_congr rfl fun i _ => ?_
+        simp only [List.map_cons, List.sum_cons]
+        ring
+      rw [e, h0, h1]
+      linarith
+    · have := ih (a + 1)
+      push_cast
+      linarith
 
+lemma loss_nonneg (h : Predictor m) (s : Session m) : 0 ≤ loss h s := by
+  unfold loss
+  apply div_nonneg _ (by positivity)
+  apply Finset.sum_nonneg
+  intro i _
+  unfold miss
+  split_ifs <;> norm_num
+
+lemma loss_le_one (h : Predictor m) (s : Session m) : loss h s ≤ 1 := by
+  unfold loss
+  rw [div_le_one (by positivity)]
+  calc _ ≤ ∑ _i : Fin (m+1), (1:ℚ) := by
+        apply Finset.sum_le_sum
+        intro i _
+        unfold miss
+        split_ifs <;> norm_num
+    _ = _ := by simp
+
+lemma train_spec (H : Fin (k+1) → Predictor m) (xs : List (Session m)) :
+    ∃ i, train H xs = H i ∧ ∀ j, score (H i) xs ≤ score (H j) xs :=
+  ⟨_, rfl, fun j => (Finset.exists_min_image Finset.univ (fun i => score (H i) xs)
+    Finset.univ_nonempty).choose_spec.2 j (Finset.mem_univ j)⟩
+
+lemma sum_g (h h' : Predictor m) (μ : ℚ) (xs : List (Session m)) :
+    (xs.map (fun s => μ - (loss h s - loss h' s))).sum
+      = xs.length * μ - (score h xs - score h' xs) := by
+  induction xs with
+  | nil => simp [score]
+  | cons x xs ih =>
+    simp only [score, List.map_cons, List.sum_cons, List.length_cons] at ih ⊢
+    rw [ih]; push_cast; ring
+
+end OMA_Helpers
+
+open OMA.S_mo_121972_c2 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_121972_c2.main := by
-  intro m k d n hn pop p hp ht H j
-  let r := fun i => risk pop p (H i) - risk pop p (H j)
-  let g := fun i s => r i - (loss (H i) s - loss (H j) s)
-  have hnq : (0 : ℚ) < n := by exact_mod_cast hn
-  have hscore (i : Fin (k+1)) (xs : List (Session m)) :
-      (xs.map (g i)).sum = (xs.length : ℚ) * r i - (score (H i) xs - score (H j) xs) := by
-    induction xs with
-    | nil => simp [score]
-    | cons s xs ih =>
-      simp only [List.map_cons, List.sum_cons, ih, List.length_cons, Nat.cast_succ, score]
-      simp only [g, score, List.map_cons, List.sum_cons]
-      ring
-  have hiid_len (t : ℕ) (F G : List (Session m) → ℚ)
-      (hle : ∀ xs, xs.length = t → F xs ≤ G xs) : iid pop p t F ≤ iid pop p t G := by
-    induction t generalizing F G with
-    | zero => exact hle [] rfl
-    | succ t ih =>
-      exact ih _ _ fun xs hx => sum_le_sum fun i _ =>
-        mul_le_mul_of_nonneg_left (hle _ (by simp [hx])) (hp i)
-  calc
-    _ ≤ iid pop p n (fun xs => ∑ i, ((xs.map (g i)).sum)^2 / (n : ℚ)^2) := by
-      apply hiid_len
-      intro xs hx
-      let e := Finset.exists_min_image Finset.univ (fun i => score (H i) xs)
-        Finset.univ_nonempty
-      let i := e.choose
-      change (max 0 (r i))^2 ≤ _
-      have hmin : score (H i) xs ≤ score (H j) xs := e.choose_spec.2 j (mem_univ j)
-      refine le_trans ?_ (single_le_sum (fun i _ => by positivity) (mem_univ i))
-      apply (le_div_iff₀ (sq_pos_of_pos hnq)).2
-      rw [hscore, hx]
-      by_cases hr : 0 ≤ r i
-      · rw [max_eq_right hr, ← mul_pow]
-        apply sq_le_sq'
-        · nlinarith [mul_nonneg hr hnq.le]
-        · linarith
-      · rw [max_eq_left (le_of_not_ge hr)]
-        simpa using sq_nonneg ((n : ℚ) * r i - (score (H i) xs - score (H j) xs))
-    _ ≤ _ := by
-      rw [iid_sum pop p n univ _ ht]
-      have hscale (t : ℕ) (F : List (Session m) → ℚ) (c : ℚ) :
-          iid pop p t (fun xs => F xs * c) = iid pop p t F * c := by
-        induction t generalizing F with
-        | zero => rfl
-        | succ t ih => simp only [iid, ← mul_assoc, ← sum_mul, ih]
-      calc
-        _ ≤ ∑ _ : Fin (k+1), (1 : ℚ) / n := by
-          apply sum_le_sum
-          intro i _
-          have hi := centered_bound pop p hp ht (H i) (H j)
-          simp only [div_eq_mul_inv, hscale]
-          have he := iid_sq pop p ht (g i) hi.1 n 0
-          simp only [zero_add, zero_pow (by norm_num : 2 ≠ 0)] at he
-          rw [he, ← div_eq_mul_inv, ← div_eq_mul_inv]
-          apply (div_le_iff₀ (sq_pos_of_pos hnq)).2
-          have hb := mul_le_mul_of_nonneg_left hi.2 hnq.le
-          have hq : (1 / (n : ℚ)) * (n : ℚ)^2 = n := by field_simp
-          rw [hq]
-          simpa only [mul_one] using hb
-        _ = _ := by simp [div_eq_mul_inv]
+  intro m k d n hn pop p hp h1 H j
+  have hn' : (0:ℚ) < n := by exact_mod_cast hn
+  let μ : Fin (k+1) → ℚ := fun i => risk pop p (H i) - risk pop p (H j)
+  let g : Fin (k+1) → Session m → ℚ := fun i s => μ i - (loss (H i) s - loss (H j) s)
+  have hμ : ∀ i, μ i = ∑ a, p a * (loss (H i) (pop a) - loss (H j) (pop a)) := by
+    intro i
+    simp only [μ, risk, mul_sub, Finset.sum_sub_distrib]
+  have key : ∀ i, iid pop p n (fun xs => (xs.map (g i)).sum ^ 2) ≤ n := by
+    intro i
+    have h0 : ∑ a, p a * g i (pop a) = 0 := by
+      have : ∑ a, p a * g i (pop a) = (∑ a, p a) * μ i
+          - ∑ a, p a * (loss (H i) (pop a) - loss (H j) (pop a)) := by
+        rw [Finset.sum_mul, ← Finset.sum_sub_distrib]
+        refine Finset.sum_congr rfl fun a _ => ?_
+        simp only [g]; ring
+      rw [this, h1, ← hμ]; ring
+    have h2 : ∑ a, p a * g i (pop a) ^ 2 ≤ 1 := by
+      have e : ∑ a, p a * g i (pop a) ^ 2
+          = ∑ a, p a * (loss (H i) (pop a) - loss (H j) (pop a)) ^ 2
+            - 2 * μ i * ∑ a, p a * (loss (H i) (pop a) - loss (H j) (pop a))
+            + μ i ^ 2 * ∑ a, p a := by
+        simp only [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
+        refine Finset.sum_congr rfl fun a _ => ?_
+        simp only [g]; ring
+      have b : ∑ a, p a * (loss (H i) (pop a) - loss (H j) (pop a)) ^ 2 ≤ ∑ a, p a := by
+        apply Finset.sum_le_sum
+        intro a _
+        have := loss_nonneg (H i) (pop a)
+        have := loss_nonneg (H j) (pop a)
+        have := loss_le_one (H i) (pop a)
+        have := loss_le_one (H j) (pop a)
+        have : (loss (H i) (pop a) - loss (H j) (pop a)) ^ 2 ≤ 1 := by
+          rw [sq_le_one_iff_abs_le_one, abs_le]
+          constructor <;> linarith
+        nlinarith [hp a]
+      rw [e, ← hμ, h1]
+      rw [h1] at b
+      nlinarith [sq_nonneg (μ i)]
+    simpa using iid_sq pop p hp h1 (g i) h0 h2 n 0
+  calc _ ≤ iid pop p n (fun xs => ∑ i, (1 / (n:ℚ) ^ 2) * (xs.map (g i)).sum ^ 2) := by
+        apply iid_mono pop p hp
+        intro xs hxs
+        obtain ⟨i, hi, hmin⟩ := train_spec H xs
+        rw [hi]
+        refine le_trans ?_ (Finset.single_le_sum
+          (f := fun i => (1 / (n:ℚ) ^ 2) * (xs.map (g i)).sum ^ 2)
+          (fun i _ => by positivity) (Finset.mem_univ i))
+        have hs : (xs.map (g i)).sum = n * μ i - (score (H i) xs - score (H j) xs) := by
+          rw [← hxs]; exact sum_g _ _ _ _
+        have hj := hmin j
+        have e : (1 / (n:ℚ) ^ 2) * (xs.map (g i)).sum ^ 2 = ((xs.map (g i)).sum / n) ^ 2 := by
+          field_simp
+        show (max 0 (μ i)) ^ 2 ≤ (1 / (n:ℚ) ^ 2) * (xs.map (g i)).sum ^ 2
+        rw [e]
+        rcases le_total (μ i) 0 with h | h
+        · rw [max_eq_left h]; positivity
+        · rw [max_eq_right h]
+          apply pow_le_pow_left₀ h
+          rw [le_div_iff₀ hn', hs]
+          linarith
+    _ = ∑ i, (1 / (n:ℚ) ^ 2) * iid pop p n (fun xs => (xs.map (g i)).sum ^ 2) :=
+        iid_sum _ _ _ _ _ _
+    _ ≤ ∑ _i : Fin (k+1), (1 / (n:ℚ) ^ 2) * n := by
+        apply Finset.sum_le_sum
+        intro i _
+        exact mul_le_mul_of_nonneg_left (key i) (by positivity)
+    _ = _ := by
+        simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+        push_cast
+        field_simp
