@@ -1,344 +1,238 @@
 import OMAStatements.S_oeis_a386368_c2
-import Mathlib
 
 /-!
-The generating function F r has coefficients binom(6n+r,n).
-Pascal's identity gives a common ratio for successive F r. Putting
-u = X F 5 yields X (1+6u)^6 = u (1+5u)^5 and A = u (1+5u).
-The Euler operator acts on polynomials in u as u (1+5u) (1+6u) d/du.
-The differential equation below has only two nonzero initial terms.
+# A386368: proof of Mathar's recurrence for n >= 4
+
+With T(M,m) = Sum_{k<=m} 5^(m-k) C(M,k), two Pascal steps show that
+Sum_{i+j=m} C(6i,i) C(s+6j,j) = T(s+6m+1,m) for all s, m; so a(m+1) = T(6m+5,m).
+Since 5 T(M+1,m+1) = 6 T(M,m+1) - C(M,m+1), six steps give a first-order recurrence for a(m+1)
+with a hypergeometric inhomogeneous term, and Mathar's recurrence is a consequence of it.
 -/
 
-open PowerSeries OMA.S_oeis_a386368_c2
+namespace OMA.P_oeis_a386368_c2
 
-namespace Mathar386368
-noncomputable section
+open Finset OMA.S_oeis_a386368_c2
 
-private abbrev R := PowerSeries ℤ
+def T (M m : ℕ) : ℕ := ∑ k ∈ range (m + 1), 5 ^ (m - k) * M.choose k
 
-private def F (r : ℕ) : R := mk fun n => ↑((6*n+r).choose n)
-private def u : R := X * F 5
-private def A : R := X * (F 0 * F 4)
+def G (s m : ℕ) : ℕ :=
+  ∑ p ∈ antidiagonal m, (6 * p.1).choose p.1 * (s + 6 * p.2).choose p.2
 
-private theorem coeffA (n : ℕ) : coeff n A = (a n : ℤ) := by
-  cases n with
-  | zero => simp [A, a]
-  | succ n =>
-    rw [A, coeff_succ_X_mul, coeff_mul,
-      Finset.Nat.sum_antidiagonal_eq_sum_range_succ
-        (fun i j => coeff i (F 0) * coeff j (F 4))]
-    unfold a
-    push_cast
-    refine Finset.sum_congr rfl fun k hk => ?_
-    have := Finset.mem_range.mp hk
-    simp only [F,coeff_mk,Nat.add_zero]
-    rw [show 6 * (n + 1) - 6 * k - 2 = 6 * (n-k) + 4 by omega,
-      show n + 1 - k - 1 = n - k by omega]
+lemma T_zero (M : ℕ) : T M 0 = 1 := by simp [T]
 
-private theorem pascal (r : ℕ) : F (r+1) = F r + X * F (r+6) := by
-  ext n
-  cases n with
-  | zero => simp [F]
-  | succ n =>
-    rw [map_add, coeff_succ_X_mul]
-    simp only [F,coeff_mk]
-    rw [show 6*(n+1)+(r+1) = (6*(n+1)+r).succ by omega, Nat.choose_succ_succ,
-      show 6*n+(r+6) = 6*(n+1)+r by omega]
-    push_cast
-    ring
+lemma T_succ (M m : ℕ) : T M (m + 1) = 5 * T M m + M.choose (m + 1) := by
+  unfold T
+  rw [sum_range_succ, mul_sum]
+  congr 1
+  · refine sum_congr rfl fun k hk => ?_
+    have hk' : k ≤ m := by simpa [Nat.lt_succ_iff] using hk
+    rw [Nat.succ_sub hk', pow_succ]; ring
+  · simp
 
-private theorem base : F 0 = 1 + 6*u := by
-  ext n
-  cases n with
-  | zero => simp [u,F]
-  | succ n =>
-    rw [map_add, coeff_one, if_neg (by omega), zero_add, u,
-      show (6 : R) * (X * F 5) = X * (6 * F 5) by ring, coeff_succ_X_mul,
-      show (6:R)*F 5 = (6:ℤ) • F 5 by simp, map_zsmul, zsmul_eq_mul, Int.cast_id]
-    simp only [F,coeff_mk,Nat.add_zero]
-    have h := Nat.add_one_mul_choose_eq (6*n+5) n
-    rw [show 6*n+5+1 = 6*(n+1) by omega] at h
-    have e : (6*(n+1)).choose (n+1) = 6 * (6*n+5).choose n := by
-      apply mul_right_cancel₀ (show n+1 ≠ 0 by omega)
-      rw [← h]
-      ring
-    exact_mod_cast e
+lemma T_pascal (M m : ℕ) : T (M + 1) (m + 1) = T M (m + 1) + T M m := by
+  induction m with
+  | zero => simp [T, sum_range_succ]; ring
+  | succ m ih =>
+    rw [T_succ (M + 1) (m + 1), ih, T_succ M (m + 1), Nat.choose_succ_succ' M (m + 1)]
+    have := T_succ M m
+    omega
 
-/-- Pascal's identity propagates the same ratio to every adjacent pair. -/
-private theorem ratio (r : ℕ) : F (r+1) * (1+5*u) = F r * (1+6*u) := by
-  let E (j : ℕ) := F (j+1) * F 0 - F j * F 1
-  have eq (j : ℕ) : E (j+1) = E j + X * E (j+6) := by
-    unfold E
-    rw [pascal (j+1), show j+1+6 = j+6+1 by omega]
-    linear_combination -F 1 * pascal j
-  have ez (n j : ℕ) : coeff n (E j) = 0 := by
-    induction n generalizing j with
+lemma G_zero (s : ℕ) : G s 0 = 1 := by simp [G]
+
+lemma G_pascal (s m : ℕ) : G (s + 1) (m + 1) = G s (m + 1) + G (s + 6) m := by
+  unfold G
+  rw [Nat.sum_antidiagonal_succ', Nat.sum_antidiagonal_succ']
+  simp only [Nat.choose_zero_right]
+  rw [add_assoc, ← sum_add_distrib]
+  congr 1
+  refine sum_congr rfl fun p _ => ?_
+  rw [show s + 1 + 6 * (p.2 + 1) = (s + 6 + 6 * p.2) + 1 by ring,
+    show s + 6 * (p.2 + 1) = s + 6 + 6 * p.2 by ring, Nat.choose_succ_succ']
+  ring
+
+lemma central (j : ℕ) : (6 * (j + 1)).choose (j + 1) = 6 * (5 + 6 * j).choose j := by
+  have h := Nat.add_one_mul_choose_eq (5 + 6 * j) j
+  rw [show 5 + 6 * j + 1 = 6 * (j + 1) by ring] at h
+  have : (j + 1) * (6 * (j + 1)).choose (j + 1) = (j + 1) * (6 * (5 + 6 * j).choose j) := by
+    linarith
+  exact Nat.eq_of_mul_eq_mul_left (Nat.succ_pos j) this
+
+lemma G_base (m : ℕ) : G 0 (m + 1) = 6 * G 5 m + (6 * (m + 1)).choose (m + 1) := by
+  unfold G
+  rw [Nat.sum_antidiagonal_succ', mul_sum, add_comm]
+  congr 1
+  · refine sum_congr rfl fun p _ => ?_
+    have := central p.2
+    simp only [zero_add] at *
+    rw [this]; ring
+  · simp
+
+lemma G_eq_T (m : ℕ) : ∀ s, G s m = T (s + 6 * m + 1) m := by
+  induction m with
+  | zero => intro s; rw [G_zero, T_zero]
+  | succ m ih =>
+    intro s
+    induction s with
     | zero =>
-      induction j with
-      | zero => simp [E,mul_comm]
-      | succ j ih => rw [eq,map_add,coeff_zero_X_mul,ih,add_zero]
-    | succ n ih =>
-      induction j with
-      | zero => simp [E,mul_comm]
-      | succ j hj => rw [eq,map_add,coeff_succ_X_mul,ih,hj,add_zero]
-  have prod (j : ℕ) : F (j+1) * F 0 = F j * F 1 := by
-    apply sub_eq_zero.mp
-    change E j = 0
-    ext n
-    rw [ez, map_zero]
-  have h : F 1 * (1+5*u) = F 0 * F 0 := by
-    rw [show 1+5*u = F 0 - X*F 5 by rw [base,u]; ring]
-    have h1 : F 1 = F 0 + X * F 6 := pascal 0
-    linear_combination F 0 * h1 + X * prod 5
-  rw [← base]
-  apply mul_right_cancel₀ (show F 0 ≠ 0 by
-    intro hz
-    have := congrArg (coeff 0) hz
-    simp [F] at this)
-  linear_combination (1+5*u) * prod r + F r * h
+      rw [G_base, ih 5, T_pascal, T_succ]
+      rw [show 0 + 6 * (m + 1) = 5 + 6 * m + 1 by ring, show 6 * (m + 1) = 5 + 6 * m + 1 by ring]
+      ring
+    | succ s ihs =>
+      rw [G_pascal, ihs, ih (s + 6), show s + 1 + 6 * (m + 1) + 1 = (s + 6 * (m + 1) + 1) + 1 by ring,
+        T_pascal (s + 6 * (m + 1) + 1) m, show s + 6 + 6 * m + 1 = s + 6 * (m + 1) + 1 by ring]
 
-private theorem curve : X * (1+6*u)^6 = u * (1+5*u)^5 := by
-  have h (r : ℕ) : F r * (1+5*u)^r = (1+6*u)^(r+1) := by
-    induction r with
-    | zero => simp [base]
-    | succ r ih =>
-      rw [pow_succ _ r, ← mul_assoc, mul_right_comm, ratio, mul_right_comm, ih, pow_succ _ (r+1)]
-  rw [← h 5, ← mul_assoc]
-  rfl
+lemma a_eq (m : ℕ) : a (m + 1) = T (6 * m + 5) m := by
+  have h := G_eq_T m 4
+  rw [show 4 + 6 * m + 1 = 6 * m + 5 by ring] at h
+  rw [← h]
+  unfold a G
+  rw [Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  refine sum_congr rfl fun k hk => ?_
+  have hk' : k ≤ m := by simpa [Nat.lt_succ_iff] using hk
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hk'
+  congr 2 <;> simp <;> omega
 
-private theorem form : A = u * (1+5*u) := by
-  change X * (F 0 * F 4) = X * F 5 * (1+5*u)
-  rw [mul_assoc,ratio 4,base,mul_comm (F 4)]
+lemma T_step (M m : ℕ) :
+    (T (M + 1) (m + 1) : ℚ) = (6 * T M (m + 1) - M.choose (m + 1)) / 5 := by
+  have h1 : (T (M + 1) (m + 1) : ℚ) = T M (m + 1) + T M m := by exact_mod_cast T_pascal M m
+  have h2 : (T M (m + 1) : ℚ) = 5 * T M m + M.choose (m + 1) := by exact_mod_cast T_succ M m
+  linarith
 
-private def th (f : R) : R := X * derivative ℤ f
-
-private theorem coeffTh (f : R) (n : ℕ) : coeff n (th f) = (n:ℤ) * coeff n f := by
-  cases n with
-  | zero => simp [th]
-  | succ n => rw [th, coeff_succ_X_mul, coeff_derivative]; push_cast; ring
-
--- Implicit differentiation avoids division by a power series.
-private theorem du : X * derivative ℤ u = u*(1+5*u)*(1+6*u) := by
-  have h := congrArg (derivative ℤ) curve
-  have dc (k : ℕ) : derivative ℤ (k:R) = 0 := (derivative ℤ).map_natCast k
-  have d5 : derivative ℤ 5 = 0 := dc 5
-  have d6 : derivative ℤ 6 = 0 := dc 6
-  simp only [Derivation.leibniz, smul_eq_mul, derivative_X, derivative_pow,
-    map_add, derivative_one, d5, d6, zero_add, mul_zero, add_zero, mul_one] at h
-  norm_num at h
-  have he : (1+5*u)^4 * (X * derivative ℤ u - u*(1+5*u)*(1+6*u)) = 0 := by
-    linear_combination -(X*(1+6*u)) * h + ((1+6*u) + 36*X*derivative ℤ u) * curve
-  have h5 : 1+5*u ≠ 0 := by
-    intro hz
-    have := congrArg constantCoeff hz
-    simp [u] at this
-  exact sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (pow_ne_zero _ h5))
-
-private def iter : ℕ → R
-  | 0 => A
-  | i+1 => th (iter i)
-
-private theorem ci (i n : ℕ) : coeff n (iter i) = (n:ℤ)^i * a n := by
-  induction i with
-  | zero => simp [iter, coeffA]
-  | succ i ih => rw [iter,coeffTh,ih,pow_succ]; ring
-
-private theorem b0 : iter 0 = u + (↑(5:ℕ):R)*u^2 := by rw [iter,form]; ring
-
-set_option maxHeartbeats 2000000 in
-private theorem b1 : iter 1 =
-    u + (↑(21:ℕ):R)*u^2 + (↑(140:ℕ):R)*u^3 + (↑(300:ℕ):R)*u^4 := by
-  rw [iter, b0, th]
-  simp only [map_add, Derivation.leibniz, smul_eq_mul, derivative_pow, Derivation.map_natCast, mul_zero, add_zero]
-  norm_num
-  linear_combination (1 + 10*u) * du
-
-set_option maxHeartbeats 2000000 in
-private theorem b2 : iter 2 =
-    u + (↑(53:ℕ):R)*u^2 + (↑(912:ℕ):R)*u^3 + (↑(7080:ℕ):R)*u^4 + (↑(25800:ℕ):R)*u^5 + (↑(36000:ℕ):R)*u^6 := by
-  rw [iter, b1, th]
-  simp only [map_add, Derivation.leibniz, smul_eq_mul, derivative_pow, Derivation.map_natCast, mul_zero, add_zero]
-  norm_num
-  linear_combination (1 + 42*u + 420*u^2 + 1200*u^3) * du
-
-set_option maxHeartbeats 2000000 in
-private theorem b3 : iter 3 =
-    u + (↑(117:ℕ):R)*u^2 + (↑(3932:ℕ):R)*u^3 + (↑(61596:ℕ):R)*u^4 + (↑(522600:ℕ):R)*u^5 + 
-      (↑(2484600:ℕ):R)*u^6 + (↑(6246000:ℕ):R)*u^7 + (↑(6480000:ℕ):R)*u^8 := by
-  rw [iter, b2, th]
-  simp only [map_add, Derivation.leibniz, smul_eq_mul, derivative_pow, Derivation.map_natCast, mul_zero, add_zero]
-  norm_num
-  linear_combination (1 + 106*u + 2736*u^2 + 28320*u^3 + 129000*u^4 + 216000*u^5) * du
-
-set_option maxHeartbeats 2000000 in
-private theorem b4 : iter 4 =
-    u + (↑(245:ℕ):R)*u^2 + (↑(14400:ℕ):R)*u^3 + (↑(383160:ℕ):R)*u^4 + (↑(5677104:ℕ):R)*u^5 + 
-      (↑(51042120:ℕ):R)*u^6 + (↑(286095600:ℕ):R)*u^7 + (↑(980010000:ℕ):R)*u^8 + (↑(1881900000:ℕ):R)*u^9 + 
-      (↑(1555200000:ℕ):R)*u^10 := by
-  rw [iter, b3, th]
-  simp only [map_add, Derivation.leibniz, smul_eq_mul, derivative_pow, Derivation.map_natCast, mul_zero, add_zero]
-  norm_num
-  linear_combination (1 + 234*u + 11796*u^2 + 246384*u^3 + 2613000*u^4 + 14907600*u^5 + 43722000*u^6 + 51840000*u^7) * du
-
-set_option maxHeartbeats 2000000 in
-private theorem b5 : iter 5 =
-    u + (↑(501:ℕ):R)*u^2 + (↑(48620:ℕ):R)*u^3 + (↑(2022540:ℕ):R)*u^4 + (↑(46540560:ℕ):R)*u^5 + 
-      (↑(664472640:ℕ):R)*u^6 + (↑(6223014720:ℕ):R)*u^7 + (↑(39057022800:ℕ):R)*u^8 + 
-      (↑(163258056000:ℕ):R)*u^9 + (↑(437062500000:ℕ):R)*u^10 + (↑(679185000000:ℕ):R)*u^11 + 
-      (↑(466560000000:ℕ):R)*u^12 := by
-  rw [iter, b4, th]
-  simp only [map_add, Derivation.leibniz, smul_eq_mul, derivative_pow, Derivation.map_natCast, mul_zero, add_zero]
-  norm_num
-  linear_combination (1 + 490*u + 43200*u^2 + 1532640*u^3 + 28385520*u^4 + 306252720*u^5 + 2002669200*u^6 + 7840080000*u^7 + 16937100000*u^8 + 15552000000*u^9) * du
-
-set_option maxHeartbeats 2000000 in
-private theorem b6 : iter 6 =
-    u + (↑(1013:ℕ):R)*u^2 + (↑(156912:ℕ):R)*u^3 + (↑(9724680:ℕ):R)*u^4 + (↑(326070360:ℕ):R)*u^5 + 
-      (↑(6789271440:ℕ):R)*u^6 + (↑(94397381280:ℕ):R)*u^7 + (↑(911233391040:ℕ):R)*u^8 + 
-      (↑(6213173601600:ℕ):R)*u^9 + (↑(29906858016000:ℕ):R)*u^10 + (↑(99627585120000:ℕ):R)*u^11 + 
-      (↑(218898855000000:ℕ):R)*u^12 + (↑(285716970000000:ℕ):R)*u^13 + (↑(167961600000000:ℕ):R)*u^14 := by
-  rw [iter, b5, th]
-  simp only [map_add, Derivation.leibniz, smul_eq_mul, derivative_pow, Derivation.map_natCast, mul_zero, add_zero]
-  norm_num
-  linear_combination (1 + 1002*u + 145860*u^2 + 8090160*u^3 + 232702800*u^4 + 3986835840*u^5 + 43561103040*u^6 + 312456182400*u^7 + 1469322504000*u^8 + 4370625000000*u^9 + 7471035000000*u^10 + 5598720000000*u^11) * du
-
--- Lj is the j-th recurrence polynomial evaluated at θ+j on A, where
--- θ = X d/dX. The shift compensates for multiplication by X^j in ode.
-private def L0 : R :=
-  (901531244493555936328125000:ℤ) • iter 0 +
-  (-10799741961049674445605468750:ℤ) • iter 1 +
-  (48050498308316777707275390625:ℤ) • iter 2 +
-  (-103600903302732544116210937500:ℤ) • iter 3 +
-  (115345796717657065856933593750:ℤ) • iter 4 +
-  (-63107083430684595153808593750:ℤ) • iter 5 +
-  (13209902423999414215087890625:ℤ) • iter 6
-
-set_option maxHeartbeats 1500000 in
-private theorem l0 : L0 =
-    227786351525911735987500000000*u^2 + 300456624285266398661250000000000*u^3 + 
-      38976925218658737796991250000000000*u^4 + 1972246590846923735585664843750000000*u^5 + 
-      53384499933710131757247662109375000000*u^6 + 886616720341837852218941074218750000000*u^7 + 
-      9684898085122621035881627197265625000000*u^8 + 71989746514624591773326217773437500000000*u^9 + 
-      367664322330896426197214864501953125000000*u^10 + 1273209293714026453784267321777343750000000*u^11 + 
-      2862189274429776087638502044677734375000000*u^12 + 3774293294580767911309840393066406250000000*u^13 
-      + 2218756346978820010628906250000000000000000*u^14 := by
-  simp only [L0, b0, b1, b2, b3, b4, b5, b6, zsmul_eq_mul]
-  push_cast
+lemma choose_step (j i : ℕ) : ((6 * j + 5 + (i + 1)).choose (j + 1) : ℚ) =
+    (6 * j + 5 + i).choose (j + 1) * (6 * (j : ℚ) + 6 + i) / (5 * (j : ℚ) + 5 + i) := by
+  have h := Nat.choose_mul_succ_eq (6 * j + 5 + i) (j + 1)
+  rw [show 6 * j + 5 + i + 1 - (j + 1) = 5 * j + 5 + i by omega] at h
+  have h' : ((6 * j + 5 + i).choose (j + 1) : ℚ) * (6 * j + 5 + i + 1) =
+      (6 * j + 5 + i + 1).choose (j + 1) * (5 * j + 5 + i) := by exact_mod_cast h
+  have hp : (5 * (j : ℚ) + 5 + i) ≠ 0 := by positivity
+  rw [eq_div_iff hp, show 6 * j + 5 + (i + 1) = 6 * j + 5 + i + 1 by ring, ← h']
   ring
 
-private def L1 : R :=
-  (-23357498961700806187641750000:ℤ) • iter 0 +
-  (244530807102429256244530125000:ℤ) • iter 1 +
-  (-785178540584956872211185000000:ℤ) • iter 2 +
-  (1341837427338491963625421875000:ℤ) • iter 3 +
-  (-764934189031509998831718750000:ℤ) • iter 4 +
-  (204421908120764842060312500000:ℤ) • iter 5 +
-  (-455901081880293247021875000000:ℤ) • iter 6
+def c (j : ℕ) : ℚ := (6 * j + 5).choose (j + 1)
 
-set_option maxHeartbeats 1500000 in
-private theorem l1 : L1 =
-    -238581167896774862322156000000*u - 426422420487010467207535428000000*u^2 - 
-      68018153460946921509508013940000000*u^3 - 4235966717409260795827294632450000000*u^4 - 
-      142803544123995290111713160543625000000*u^5 - 2995141629536279245863626434363125000000*u^6 - 
-      41974210898092860858750314549981250000000*u^7 - 408189125742355713929598292979812500000000*u^8 - 
-      2800658573206249810981949325748125000000000*u^9 - 13546413400567470467694028228068750000000000*u^10 
-      - 45281483547662003448978304719187500000000000*u^11 - 
-      99700849731404614792608938053125000000000000*u^12 - 
-      130258675734559289250551648718750000000000000*u^13 - 
-      76573875154345062238989360000000000000000000*u^14 := by
-  simp only [L1, b0, b1, b2, b3, b4, b5, b6, zsmul_eq_mul]
-  push_cast
+def D (x : ℚ) : ℚ := (5 * x + 5) * (5 * x + 6) * (5 * x + 7) * (5 * x + 8) * (5 * x + 9)
+
+def N (x : ℚ) : ℚ := (50561280) * x ^ 0 + (155209680) * x ^ 1 + (176252400) * x ^ 2 + (87804000) * x ^ 3 + (16200000) * x ^ 4 + (0) * x ^ 5
+
+lemma a_step (j : ℕ) :
+    (a (j + 2) : ℚ) = (5 * 6 ^ 6 * a (j + 1) + N j / D j * c j) / 5 ^ 6 := by
+  have e0 : (T (6 * j + 5) (j + 1) : ℚ) = 5 * a (j + 1) + c j := by
+    rw [a_eq]; unfold c; exact_mod_cast T_succ (6 * j + 5) j
+  have ht : (a (j + 2) : ℚ) = T (6 * j + 11) (j + 1) := by
+    rw [a_eq (j + 1), show 6 * (j + 1) + 5 = 6 * j + 11 by ring]
+  have t0 := T_step (6 * j + 5) j
+  have t1 := T_step (6 * j + 6) j
+  have t2 := T_step (6 * j + 7) j
+  have t3 := T_step (6 * j + 8) j
+  have t4 := T_step (6 * j + 9) j
+  have t5 := T_step (6 * j + 10) j
+  have c0 := choose_step j 0
+  have c1 := choose_step j 1
+  have c2 := choose_step j 2
+  have c3 := choose_step j 3
+  have c4 := choose_step j 4
+  norm_num [add_assoc] at t0 t1 t2 t3 t4 t5 c0 c1 c2 c3 c4 e0 ht
+  have hc : (((6 * j + 5).choose (j + 1) : ℕ) : ℚ) = c j := rfl
+  rw [hc] at c0 t0
+  rw [ht, t5, t4, t3, t2, t1, t0, e0, c4, c3, c2, c1, c0]
+  unfold N D
+  have hj : (0 : ℚ) ≤ j := by positivity
+  generalize (j : ℚ) = x at *
+  have h0 : 5 * x + 5 ≠ 0 := by positivity
+  have h1 : 5 * x + 6 ≠ 0 := by positivity
+  have h2 : 5 * x + 7 ≠ 0 := by positivity
+  have h3 : 5 * x + 8 ≠ 0 := by positivity
+  have h4 : 5 * x + 9 ≠ 0 := by positivity
+  field_simp
   ring
 
-private def L2 : R :=
-  (379559864575424376749664000000:ℤ) • iter 0 +
-  (4987090620856924896705686461440:ℤ) • iter 1 +
-  (20745151588388712032718927897600:ℤ) • iter 2 +
-  (40640625737051438038862920320000:ℤ) • iter 3 +
-  (37243782793602292684373395200000:ℤ) • iter 4 +
-  (14812733462227962279549120000000:ℤ) • iter 5 +
-  (4779572091469515654996672000000:ℤ) • iter 6
+lemma c_step (j : ℕ) : c (j + 1) = c j *
+    ((6 * (j : ℚ) + 6) * (6 * j + 7) * (6 * j + 8) * (6 * j + 9) * (6 * j + 10) * (6 * j + 11)) /
+      (D j * (j + 2)) := by
+  have c0 := choose_step j 0
+  have c1 := choose_step j 1
+  have c2 := choose_step j 2
+  have c3 := choose_step j 3
+  have c4 := choose_step j 4
+  have h := Nat.add_one_mul_choose_eq (6 * j + 10) (j + 1)
+  have h' : (6 * (j : ℚ) + 11) * (6 * j + 10).choose (j + 1) =
+      c (j + 1) * (j + 2) := by
+    unfold c
+    rw [show 6 * (j + 1) + 5 = 6 * j + 10 + 1 by ring]
+    have h2 : (((6 * j + 10 + 1) * (6 * j + 10).choose (j + 1) : ℕ) : ℚ) =
+      ((6 * j + 10 + 1).choose (j + 1 + 1) * (j + 1 + 1) : ℕ) := by exact_mod_cast h
+    push_cast at h2
+    linear_combination h2
+  norm_num [add_assoc] at c0 c1 c2 c3 c4
+  have hc : (((6 * j + 5).choose (j + 1) : ℕ) : ℚ) = c j := rfl
+  rw [hc] at c0
+  rw [c4, c3, c2, c1, c0] at h'
+  have hj : (0 : ℚ) ≤ j := by positivity
+  have hx : (j : ℚ) + 2 ≠ 0 := by positivity
+  rw [← mul_div_cancel_right₀ (c (j + 1)) hx, ← h']
+  unfold D
+  generalize (j : ℚ) = x at *
+  have h0 : 5 * x + 5 ≠ 0 := by positivity
+  have h1 : 5 * x + 6 ≠ 0 := by positivity
+  have h2 : 5 * x + 7 ≠ 0 := by positivity
+  have h3 : 5 * x + 8 ≠ 0 := by positivity
+  have h4 : 5 * x + 9 ≠ 0 := by positivity
+  field_simp
 
-set_option maxHeartbeats 1500000 in
-private theorem l2 : L2 =
-    123588516158172269963956385879040*u + 27348685725447882701232852271703040*u^2 + 
-      2185894500511677910371680363189452800*u^3 + 93361154661694436329759285690076160000*u^4 + 
-      2481080547168100371296674080031610880000*u^5 + 44295192560066448096869665936561689600000*u^6 + 
-      554268071185535025411790867562246400000000*u^7 + 4970609584024806544810978702788180480000000*u^8 + 
-      32184698289591261923966495786391475200000000*u^9 + 
-      149473995766650588535662885220737792000000000*u^10 + 
-      486237811756598895364189062063920640000000000*u^11 + 
-      1053153887136769322364492967037760000000000000*u^12 + 
-      1365604855871232860313214483923840000000000000*u^13 + 
-      802784575798566200638289023795200000000000000*u^14 := by
-  simp only [L2, b0, b1, b2, b3, b4, b5, b6, zsmul_eq_mul]
-  push_cast
+def Q (x : ℚ) : ℚ :=
+  (6 * x + 6) * (6 * x + 7) * (6 * x + 8) * (6 * x + 9) * (6 * x + 10) * (6 * x + 11)
+
+set_option maxHeartbeats 2000000 in
+-- one polynomial identity of degree 23 in `x`
+lemma final (x A K a2 a3 a4 : ℚ)
+    (h2 : a2 = (5 * 6 ^ 6 * A + N x * D (x + 1) * D (x + 2) * (x + 2) * (x + 3) * K) / 5 ^ 6)
+    (h3 : a3 = (5 * 6 ^ 6 * a2 + N (x + 1) * D (x + 2) * (x + 3) * Q x * K) / 5 ^ 6)
+    (h4 : a4 = (5 * 6 ^ 6 * a3 + N (x + 2) * Q x * Q (x + 1) * K) / 5 ^ 6) :
+    48828125 * ( (x + 4) - 1) * (5 * (x + 4) - 4) * (5 * (x + 4) - 3) * (432862082629612805 * (x + 4) -
+      769306661967834399) * (5 * (x + 4) - 2) * (5 * (x + 4) - 1) * a4 + 1125000 *
+      (-405245406115816219575000 * (x + 4) ^ 6 + 2613180799468910510392500 * (x + 4) ^ 5 -
+      7667164406968651479521250 * (x + 4) ^ 4 + 13834502135358262506660375 * (x + 4) ^ 3 -
+      16251583347734702117341345 * (x + 4) ^ 2 + 11251247074043948959380314 * (x + 4) -
+      3395699069351241765495720) * a3 + 33592320 * (142281690918326440537500 * (x + 4)
+      ^ 6 - 1266424338521609272012500 * (x + 4) ^ 5 + 5236041263583271687953750 * (x + 4) ^ 4 -
+      12786608152035075786775875 * (x + 4) ^ 3 + 18838556229131595646260055 * (x + 4) ^ 2 -
+      15323925851720394901667853 * (x + 4) + 5240681406952416812161236) * a2 -
+      53444359913472 * (6 * (x + 4) - 17) * (395547729523405 * (x + 4) - 538181211711288) * (6 * (x + 4) - 13) * (3 * (x + 4) - 7) * (2 * (x + 4) - 5) * (3 * (x + 4) - 8) * A = 0 := by
+  rw [h4, h3, h2]
+  unfold N D Q
   ring
 
-private def L3 : R :=
-  (-346566352814500458680707645440:ℤ) • iter 0 +
-  (-4959356985754711596981682864128:ℤ) • iter 1 +
-  (-26289380760064738749814803333120:ℤ) • iter 2 +
-  (-67294013753852303809427467960320:ℤ) • iter 3 +
-  (-88487635841945537203840821166080:ℤ) • iter 4 +
-  (-56703967918140590437579931123712:ℤ) • iter 5 +
-  (-13698587302304384286028030279680:ℤ) • iter 6
+lemma D_ne (x : ℚ) (hx : 0 ≤ x) : D x ≠ 0 := by unfold D; positivity
 
-set_option maxHeartbeats 1500000 in
-private theorem l3 : L3 =
-    -257779508914876766542353444372480*u - 73337443763448505851188158558371840*u^2 - 
-      6469911894394528749841751703532339200*u^3 - 286138002483388592866570906062087782400*u^4 - 
-      7643937343286341912691743400532439203840*u^5 - 135366404452365053347195193536749514260480*u^6 - 
-      1671716637288679710509628549638666429399040*u^7 - 14784453160976185282386453804109208145100800*u^8 - 
-      94535605457583516529886618392576803471360000*u^9 - 
-      434602499419281405964126026062373393530880000*u^10 - 
-      1403269656934563534521795738915014941081600000*u^11 - 
-      3025060878863856255566085618792360837120000000*u^12 - 
-      3913918857294882695919542146578422169600000000*u^13 - 
-      2300836641034728071696125610623500288000000000*u^14 := by
-  simp only [L3, b0, b1, b2, b3, b4, b5, b6, zsmul_eq_mul]
-  push_cast
-  ring
+end OMA.P_oeis_a386368_c2
 
-/- The two low-degree terms record the exceptional initial indices. -/
-set_option maxHeartbeats 12000000 in
-private theorem ode :
-    L0 + X^1*L1 + X^2*L2 + X^3*L3 =
-    (-10794816370863126334656000000:ℤ) • (X:R)^2 + (9626843133736123852241879040:ℤ) • (X:R)^3 := by
-  let d : R := (1+6*u)^6
-  let v : R := u*(1+5*u)^5
-  have hd : d ≠ 0 := by
-    intro hz
-    have := congrArg constantCoeff hz
-    simp [d,u] at this
-  have h : X*d = v := curve
-  apply mul_right_cancel₀ (pow_ne_zero 3 hd)
-  simp only [zsmul_eq_mul]
-  push_cast
-  suffices hh : L0*d^3 + (X*d)*L1*d^2 + (X*d)^2*L2*d + (X*d)^3*L3 =
-      (-10794816370863126334656000000:R)*(X*d)^2*d + 9626843133736123852241879040*(X*d)^3 by
-    linear_combination hh
-  rw [h,l0,l1,l2,l3]
-  unfold v d
-  ring
-
-end
-end Mathar386368
-
-open Mathar386368
-
-set_option maxHeartbeats 2500000 in
+open OMA.S_oeis_a386368_c2 OMA.P_oeis_a386368_c2 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a386368_c2.main := by
   intro n hn
-  have eq := congrArg (coeff n) ode
-  simp only [map_add, map_zsmul, coeff_X_pow, if_neg (show n ≠ 2 by omega),
-    if_neg (show n ≠ 3 by omega), smul_zero, add_zero] at eq
-  have shift (j : ℕ) (f : R) (hj : j ≤ n) : coeff n (X^j*f) = coeff (n-j) f := by
-    simpa only [Nat.sub_add_cancel hj] using coeff_X_pow_mul f j (n-j)
-  rw [shift 1 L1 (by omega),shift 2 L2 (by omega),shift 3 L3 (by omega)] at eq
-  simp only [L0,L1,L2,L3,map_add,map_zsmul,ci] at eq
-  simp only [zsmul_eq_mul,Int.cast_id] at eq
-  rw [Nat.cast_sub (show 1 ≤ n by omega),Nat.cast_sub (show 2 ≤ n by omega),
-      Nat.cast_sub (show 3 ≤ n by omega)] at eq
-  push_cast at eq
-  linear_combination eq
+  obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le' hn
+  rw [show j + 4 - 1 = j + 3 by omega, show j + 4 - 2 = j + 2 by omega,
+    show j + 4 - 3 = j + 1 by omega]
+  have hj : (0 : ℚ) ≤ j := Nat.cast_nonneg j
+  have d0 := D_ne j hj
+  have d1 := D_ne (j + 1) (by positivity)
+  have d2 := D_ne (j + 2) (by positivity)
+  have x2 : (j : ℚ) + 2 ≠ 0 := by positivity
+  have x3 : (j : ℚ) + 3 ≠ 0 := by positivity
+  have s1 := a_step j
+  have s2 := a_step (j + 1)
+  have s3 := a_step (j + 2)
+  have k1 := c_step j
+  have k2 := c_step (j + 1)
+  rw [show j + 1 + 2 = j + 3 by ring, show j + 1 + 1 = j + 2 by ring] at s2
+  rw [show j + 2 + 2 = j + 4 by ring, show j + 2 + 1 = j + 3 by ring] at s3
+  rw [show j + 1 + 1 = j + 2 by ring] at k2
+  rw [← @Int.cast_inj ℚ]
+  push_cast at s1 s2 s3 k1 k2 ⊢
+  have k1' : c (j + 1) = c j * Q j / (D j * (j + 2)) := k1
+  have k2' : c (j + 2) = c (j + 1) * Q (j + 1) / (D (j + 1) * (j + 3)) := by
+    rw [k2]; unfold Q; congr 2; ring
+  refine final j (a (j + 1)) (c j / (D j * D (j + 1) * D (j + 2) * (j + 2) * (j + 3)))
+    (a (j + 2)) (a (j + 3)) (a (j + 4)) ?_ ?_ ?_
+  · rw [s1]; congr 2; field_simp
+  · rw [s2, k1']; congr 2; field_simp
+  · rw [s3, k2', k1']; congr 2; field_simp

@@ -6,22 +6,21 @@ theorem OMA.solution : type_of% @OMA.S_mo_311345_c2.main := by
   intro n
   refine ⟨?_, ?_, ?_⟩
   · rw [add_comm]
-    exact monic_X_pow_add (by simp)
-  · rw [add_comm, natDegree_add_eq_left_of_natDegree_lt (by simp)]
-    simp
-  intro k
-  unfold P
-  rw [add_pow, finsetSum_coeff, finsetSum_coeff]
-  trans ∑ j ∈ Finset.range (n / 2 + 1),
-    ((1 : ℤ[X]) ^ j * (X ^ 2) ^ (n - j) * (n.choose j : ℤ[X])).coeff (n + k)
-  · apply Finset.sum_congr rfl
-    intro j hj
-    simp only [Finset.mem_range] at hj
-    rw [one_pow, one_mul, ← pow_mul, mul_comm _ (↑(n.choose j) : ℤ[X]),
-      ← map_natCast C, coeff_C_mul_X_pow, coeff_C_mul_X_pow]
-    split_ifs <;> first | rfl | omega
-  · apply Finset.sum_subset (Finset.range_mono (by omega : n / 2 + 1 ≤ n + 1))
-    intro j hj h
-    simp only [Finset.mem_range] at hj h
-    rw [one_pow, one_mul, ← pow_mul, mul_comm, ← map_natCast C, coeff_C_mul_X_pow]
-    split <;> first | rfl | omega
+    exact monic_X_pow_add (by norm_num : (1 : ℤ[X]).degree < 2)
+  · rw [add_comm]
+    compute_degree!
+  · intro k
+    have hpow : (1 + X ^ 2 : ℤ[X]) ^ n =
+        ∑ j ∈ Finset.range (n + 1), C (n.choose j : ℤ) * X ^ (2 * (n - j)) := by
+      rw [add_pow]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      rw [one_pow, one_mul, ← pow_mul, mul_comm]
+      simp [C_eq_natCast]
+    rw [hpow, P]
+    simp only [finsetSum_coeff, coeff_C_mul, coeff_X_pow]
+    refine Finset.sum_subset_zero_on_sdiff (Finset.range_mono (by omega)) (fun j hj => ?_) (fun j hj => ?_)
+    · rw [Finset.mem_sdiff, Finset.mem_range, Finset.mem_range] at hj
+      rw [if_neg (by omega), mul_zero]
+    · rw [Finset.mem_range] at hj
+      have heq : (k = n - 2 * j) ↔ (n + k = 2 * (n - j)) := by omega
+      simp only [heq]
