@@ -122,6 +122,28 @@ const page = await ctx.newPage();
 await page.goto(BASE + "/", { waitUntil: "networkidle" });
 // With NEXT_PUBLIC_SEARCH=1 the box sends to /search, and the list below keeps its tabs and its order; without it the box filters that list.
 const sends = await page.locator("form.home-search").count() > 0;
+if (sends) {
+  // A slow script must not lose the first Order selection or clear the two reading options.
+  const early = await ctx.newPage();
+  const gate = Promise.withResolvers();
+  let requests = 0;
+  early.on("request", r => { if (new URL(r.url()).pathname === "/api/search") requests++; });
+  await early.route("**/*", async r => {
+    if (r.request().resourceType() === "script") await gate.promise;
+    await r.continue();
+  });
+  const expected = "?q=prime&sort=newest&exact=1&text=1";
+  await early.goto(BASE + "/search?q=prime&exact=1&text=1&page=2", { waitUntil: "commit" });
+  await early.selectOption(".find select[name=sort]", "newest");
+  gate.resolve();
+  await early.waitForURL(BASE + "/search" + expected, { timeout: 5000 }).catch(() => {});
+  const rows = await early.locator(".find .results a.row").evaluateAll(as => as.map(a => a.pathname));
+  const answer = await api("/api/search" + expected);
+  ok("Order chosen before hydration applies once with the same reading options", requests === 1 &&
+    early.url() === BASE + "/search" + expected && rows.length > 0 &&
+    rows.join() === answer.items.map(p => "/p/" + p.id).join());
+  await early.close();
+}
 await page.fill("input.q", "Collatz");
 if (sends) { await page.press("input.q", "Enter"); await page.waitForURL("**/search?q=Collatz", { timeout: 15000 }).catch(() => {}); }
 await page.waitForFunction(() => /results|problem/.test(document.querySelector(".count")?.textContent ?? "") && [...document.querySelectorAll(".row h3")].some((h) => /collatz/i.test(h.textContent)), null, { timeout: 15000 }).catch(() => {});

@@ -65,12 +65,13 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
     }, wait);
   }
   // On start, two things can be ahead of the filters this page was made with: the address (the browser's Back button, when
-  // the router kept an older page), and the form, when words were typed before this script had loaded (a slow phone).
+  // the router kept an older page), and the form, when choices were made before this script had loaded (a slow phone).
   useEffect(() => {
     const known = { fields: options.fields.map(([x]) => x), sources: options.sources.map(([x]) => x) };
     const form = new FormData(formRef.current!), typed = filtersOf((k) => form.get(k) as string | null, known);
-    const same = (["q", "field", "level", "year", "source", "state"] as const).every((k) => typed[k] === filters[k]);
-    if (!same) search({ ...typed, page: 1 }, 0, false);
+    const same = (["q", "field", "level", "year", "source", "state", "sort"] as const).every((k) => typed[k] === filters[k]);
+    // Exact words and statement search are link options, not form controls. Only new words reset them.
+    if (!same) search(typed.q === filters.q ? { ...typed, exact: filters.exact, text: filters.text } : typed, 0, false);
     else follow();
     function follow() {
       if (window.location.pathname !== "/search") return;
