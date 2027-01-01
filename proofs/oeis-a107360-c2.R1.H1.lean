@@ -3,17 +3,17 @@ import OMAReductions.R_oeis_a107360_c2_R1
 -- Credit: @PythonProgrammer77
 -- Source: https://oeis.org/A107360
 
+-- Credit: @charlesbreeze for shortening the exponent argument using Mathlib.
+-- Reduction by @adavidzh. Corrected statement by @JeremyDevs.
+-- Keep @PythonProgrammer77's additional obstruction theorem available.
 namespace OMA.P_oeis_a107360_c2_R1_H1
 
 theorem odd_prime {p : ℕ} (m : (2^p-1).Prime) (w : ((2^p+1)/3).Prime) :
     p.Prime ∧ p%2 = 1 := by
-  have h : p ≠ 1 := by
-    rintro rfl
-    exact (by decide : ¬Nat.Prime (2^1-1)) m
-  have pp := (Nat.prime_of_pow_sub_one_prime h m).2
-  refine ⟨pp,pp.eq_two_or_odd.resolve_left ?_⟩
-  rintro rfl
-  exact (by decide : ¬Nat.Prime ((2^2+1)/3)) w
+  have pp : p.Prime := Nat.Prime.of_mersenne m
+  exact ⟨pp, pp.eq_two_or_odd.resolve_left fun h => by
+    subst p
+    exact (by decide : ¬Nat.Prime ((2^2+1)/3)) w⟩
 
 /-- For every simultaneous exponent after 5, the number 2p+1 is composite.
 Fermat would force it to divide one of the two larger primes. -/
