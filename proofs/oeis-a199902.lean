@@ -1,91 +1,87 @@
 import OMAStatements.S_oeis_a199902
-import Mathlib
 -- Adapted from proofs/oeis-a199901.lean in lefttosolve2/open-math-agents at dfb5dd469ae4249ec763702afd13834c0ae74e41.
 -- This version counts arrays of length 7 and uses their coefficient polynomial and recurrence.
 
-open OMA.S_oeis_a199902 Fin Finset PowerSeries Matrix
+open OMA.S_oeis_a199902 Fin Finset PowerSeries Matrix SignType
 
+noncomputable section
 variable {n : ℕ}
 
 abbrev V (n : ℕ) := Fin (n + 1 + n)
 
 abbrev M : ℚ⟦X⟧ := .mk 1
 
-theorem U (n) : ∑ i : Fin n, X ^ i.val = (1 - X ^ n) * M := by
+lemma U n : ∑ i : Fin n, X ^ i.val = (1 - X ^ n) * M := by
   rw [← geom_sum_mul_neg, mul_assoc, mul_comm (1 - X), mk_one_mul_one_sub_eq_one, mul_one, sum_range]
 
-noncomputable def E (n : ℕ) : ℕ → SignType → ℚ⟦X⟧
+def E (n : ℕ) : ℕ → SignType → ℚ⟦X⟧
   | 0, _ => 1
   | m + 1, s => (1 - X ^ n) * M * ((if s = -1 then 0 else E n m (-1)) + X ^ (n + 1) * if s = 1 then 0 else E n m 1) + X ^ n * E n m 0
 
-noncomputable def s (y : V n) := SignType.sign ((y.val : ℤ) - n)
+def s (y : V n) := sign ((y.val : ℤ) - n)
 
-theorem Q (g : SignType → ℚ⟦X⟧) : ∑ v : V n, X ^ v.val * g (s v) = (1 - X ^ n) * M * (g (-1) + X ^ (n + 1) * g 1) + X ^ n * g 0 := by
-  have h (i : Fin n) : SignType.sign ((i.val : ℤ) - n) = -1 := by simp
-  have k (i : Fin n) : SignType.sign (n + 1 + (i.val : ℤ) - n) = 1 := by
+lemma Q (g : SignType → ℚ⟦X⟧) : ∑ v : V n, X ^ v.val * g (s v) = (1 - X ^ n) * M * (g (-1) + X ^ (n + 1) * g 1) + X ^ n * g 0 := by
+  have h (i : Fin n) : sign ((i.val : ℤ) - n) = -1 := by simp
+  have k (i : Fin n) : sign (n + 1 + (i.val : ℤ) - n) = 1 := by
     rw [sign_eq_one_iff]
     lia
-  simp [Fin.sum_univ_add, Fin.sum_univ_castSucc, s, h, k, pow_add, mul_assoc, ← sum_mul, ← mul_sum, U]
+  simp [sum_univ_add, sum_univ_castSucc, s, h, k, pow_add, mul_assoc, ← sum_mul, ← mul_sum, U]
   ring
 
-theorem P : ∀ m (v : V n), ∑ x : Fin m → V n, (if ∀ i : Fin m, s ((cons v x : Fin (m + 1) → V n) i.castSucc) * s (x i) ≠ 1 then X ^ ∑ i, (x i).val else 0) = E n m (s v)
+lemma P : ∀ m (v : V n), ∑ x : Fin m → V n, (if ∀ i : Fin m, s ((cons v x : Fin (m + 1) → V n) i.castSucc) * s (x i) ≠ 1 then X ^ ∑ i, (x i).val else 0) = E n m (s v)
   | 0, v => by simp [E]
   | m + 1, v => by
     trans ∑ w : V n, X ^ w.val * if s v * s w ≠ 1 then E n m (s w) else 0
-    · rw [← (consEquiv fun _ => V n).sum_comp, Fintype.sum_prod_type]
+    · rw [← (consEquiv λ _ ↦ V n).sum_comp, Fintype.sum_prod_type]
       congr with w
-      simp [forall_fin_succ (n := m), Fin.sum_univ_succ (n := m), pow_add, ite_and, ← P m, mul_sum, Finset.sum_ite_irrel]
-      done
-    · rw [Q fun t => if s v * t ≠ 1 then E n m t else 0]
+      simp [forall_fin_succ (n := m), sum_univ_succ (n := m), pow_add, ite_and, ← P m, mul_sum, sum_ite_irrel]
+    · rw [Q λ t ↦ if s v * t ≠ 1 then E n m t else 0]
       cases s v <;> simp [E]
-      done
 
-theorem A : a n = coeff (7 * n) (E n 7 0) := by
-  have h : Icc (-n : ℤ) n = univ.image fun y : V n => (y.val : ℤ) - n := by
+lemma A : a n = coeff (7 * n) (E n 7 0) := by
+  have h : Icc (-n : ℤ) n = univ.image λ y : V n ↦ (y.val : ℤ) - n := by
     ext z
     simp [Fin.exists_iff]
-    exact ⟨fun h => ⟨(z + n).toNat, by lia⟩, by grind⟩
+    exact ⟨λ h ↦ ⟨(z + n).toNat, by lia⟩, by grind⟩
   have : s (⟨n, by lia⟩ : V n) = 0 := by simp [s]
-  rw [← this, ← P, map_sum, a, arrays, h, Fintype.piFinset_image, filter_image, card_image_of_injective _ fun x y h => ?_, card_filter, Nat.cast_sum]
+  rw [← this, ← P, map_sum, a, arrays, h, Fintype.piFinset_image, filter_image, card_image_of_injective _ λ x y h ↦ ?_, card_filter, Nat.cast_sum]
   · simp [forall_fin_succ (n := 6), this, apply_ite, coeff_X_pow, ← ite_and, ← Nat.cast_sum]
     congr! 2 with x
     rw [and_comm]
-    refine and_congr (forall_congr' fun i => ?_) (by lia)
+    refine and_congr (forall_congr' λ i ↦ ?_) (by lia)
     rw [s, s, ← sign_mul, sign_eq_one_iff, mul_pos_iff]
     lia
   · simpa [funext_iff, Fin.ext_iff] using h
 
-theorem R {d e j : ℕ} (h : e < d + j) (g : 1 < j) : coeff d (X ^ e * M ^ j) = (descPochhammer ℚ (j - 1)).eval (d + (j - 1 : ℕ) - e : ℚ) / (j - 1).factorial := by
+lemma R {d e j : ℕ} (h : e < d + j) (g : 1 < j) : coeff d (X ^ e * M ^ j) = (descPochhammer ℚ (j - 1)).eval (d + (j - 1 : ℕ) - e : ℚ) / (j - 1).factorial := by
   obtain _ | j := j
   · lia
   have := Nat.cast_choose_eq_descPochhammer_div ℚ (d + j - e) j
   rw [Nat.cast_sub (by lia), Nat.cast_add] at this
   rw [mk_one_pow_eq_mk_choose_add, coeff_X_pow_mul', j.add_sub_cancel, ← this]
-  split_ifs with k
+  split
   · simp
     congr 1
     lia
   · simp [Nat.choose_eq_zero_of_lt (show d + j - e < j by lia)]
 
-theorem S {d e : ℕ} (f : ℚ⟦X⟧) (h : d < e) : coeff d (X ^ e * f) = 0 := by
-  simp [coeff_X_pow_mul', h]
-
-theorem Z (n) : (a n : ℚ) = (151*n^6 + 1956*n^5 + 7540*n^4 + 11850*n^3 + 7429*n^2 + 1674*n + 180)/180 := by
+set_option maxHeartbeats 1600000 in
+lemma Z n : (a n : ℚ) = (151*n^6 + 1956*n^5 + 7540*n^4 + 11850*n^3 + 7429*n^2 + 1674*n + 180)/180 := by
   simp [A, E]
   ring_nf
-  have r := @R (n * 7) 0 7 (by lia) (by lia)
-  simp at r
-  simp (disch := lia) [← pow_add, ← pow_succ', ← map_ofNat C, S, R, descPochhammer_succ_right, Nat.factorial, r, coeff_X_pow]
-  simp [coeff_X_pow_mul', Nat.mul_le_mul_left]
+  simp (disch := lia) [← pow_add, ← pow_succ', ← map_ofNat C, R, descPochhammer_succ_right, Nat.factorial, coeff_X_pow]
+  simp (disch := lia) [coeff_X_pow_mul', Nat.mul_le_mul_left, if_neg]
   ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a199902.main := by
   have h := Z
   generalize a = f at h ⊢
-  refine ⟨?_, fun n k => ?_⟩
+  refine ⟨?_, λ n k ↦ ?_⟩
   · ring_nf
     ext (_|_|_|_|_|_|_|_|n) <;> simp [coeff_X, coeff_X_pow, coeff_mul_X_pow', -eq_intCast, ← map_ofNat C] <;> qify <;> simp [h] <;> ring
   obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le' k
   qify
   simp [h]
   ring
+
+end
