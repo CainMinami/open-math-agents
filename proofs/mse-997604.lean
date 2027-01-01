@@ -223,8 +223,6 @@ theorem B_add_periods (t k : ℕ) : B (t + 360 * k) = B t := by
   rw [div_shift t k j hpos hdvd, hr, Nat.mul_assoc]
   simp only [C, Nat.add_mul_mod_self_left]
 
-theorem A_periodic (t : ℕ) : A (t + 360) = A t := by simpa using A_add_periods t 1
-theorem B_periodic (t : ℕ) : B (t + 360) = B t := by simpa using B_add_periods t 1
 
 theorem A_mod (t : ℕ) : A t = A (t % 360) := by
   simpa only [Nat.mod_add_div] using A_add_periods (t % 360) (t / 360)
@@ -760,17 +758,8 @@ theorem local_obstruction_general {n p : ℕ} (hp : p.Prime) (hres : p % 5 = 2 �
   have hp5 : IsSquare (p:ZMod 5) :=
     (ZMod.exists_sq_eq_prime_iff_of_mod_four_eq_one (p:=5) (q:=p) (by decide)
       (by omega)).2 (by exact_mod_cast square5)
-  rcases hres with hres | hres
-  · have hcast : (p : ZMod 5) = 2 := by
-      rw [← ZMod.natCast_mod p 5, hres]
-      rfl
-    rw [hcast] at hp5
-    exact (by decide : ¬ IsSquare (2 : ZMod 5)) hp5
-  · have hcast : (p : ZMod 5) = 3 := by
-      rw [← ZMod.natCast_mod p 5, hres]
-      rfl
-    rw [hcast] at hp5
-    exact (by decide : ¬ IsSquare (3 : ZMod 5)) hp5
+  rw [← ZMod.natCast_mod p 5] at hp5
+  rcases hres with e | e <;> rw [e] at hp5 <;> exact absurd hp5 (by decide)
 
 end ReciprocalSquares
 
@@ -798,137 +787,36 @@ theorem small {n : ℕ} (hl : 1≤n) (hu : n≤100) :
       decide +kernel
   exact table ⟨n,by omega⟩ hl
 
-theorem w {n : ℕ} (p : ℕ) (h1 : p.Prime := by norm_num) (h2 : p % 5 = 2 := by decide) (h3 : 5 < p := by decide)
-    (h4 : 2 * p ≤ n := by omega) (h5 : n < 3 * p := by omega) : ∃ p : ℕ, p.Prime ∧ p%5=2 ∧ 5<p ∧ 2*p≤n ∧ n<3*p :=
-  ⟨p, h1, h2, h3, h4, h5⟩
-
-set_option maxRecDepth 100000 in
-theorem medium {n : ℕ} (lo : 101 ≤ n) (hi : n < 24000000000) :
-    ∃ p : ℕ, p.Prime ∧ p%5=2 ∧ 5<p ∧ 2*p≤n ∧ n<3*p := by
-  by_cases n < 141
-  · exact w 47
-  by_cases n < 201
-  · exact w 67
-  by_cases n < 291
-  · exact w 97
-  by_cases n < 411
-  · exact w 137
-  by_cases n < 591
-  · exact w 197
-  by_cases n < 831
-  · exact w 277
-  by_cases n < 1191
-  · exact w 397
-  by_cases n < 1761
-  · exact w 587
-  by_cases n < 2631
-  · exact w 877
-  by_cases n < 3921
-  · exact w 1307
-  by_cases n < 5721
-  · exact w 1907
-  by_cases n < 8571
-  · exact w 2857
-  by_cases n < 12651
-  · exact w 4217
-  by_cases n < 18951
-  · exact w 6317
-  by_cases n < 28401
-  · exact w 9467
-  by_cases n < 42591
-  · exact w 14197
-  by_cases n < 63831
-  · exact w 21277
-  by_cases n < 95721
-  · exact w 31907
-  by_cases n < 143571
-  · exact w 47857
-  by_cases n < 215331
-  · exact w 71777
-  by_cases n < 322941
-  · exact w 107647
-  by_cases n < 484221
-  · exact w 161407
-  by_cases n < 726171
-  · exact w 242057
-  by_cases n < 1089201
-  · exact w 363067
-  by_cases n < 1633551
-  · exact w 544517
-  by_cases n < 2450001
-  · exact w 816667
-  by_cases n < 3674901
-  · exact w 1224967
-  by_cases n < 5512281
-  · exact w 1837427
-  by_cases n < 8268321
-  · exact w 2756107
-  by_cases n < 12402321
-  · exact w 4134107
-  by_cases n < 18603201
-  · exact w 6201067
-  by_cases n < 27904731
-  · exact w 9301577
-  by_cases n < 41857071
-  · exact w 13952357
-  by_cases n < 62785581
-  · exact w 20928527
-  by_cases n < 94178001
-  · exact w 31392667
-  by_cases n < 141266841
-  · exact w 47088947
-  by_cases n < 211900191
-  · exact w 70633397
-  by_cases n < 317850261
-  · exact w 105950087
-  by_cases n < 476775141
-  · exact w 158925047
-  by_cases n < 715162521
-  · exact w 238387507
-  by_cases n < 1072743501
-  · exact w 357581167
-  by_cases n < 1609115241
-  · exact w 536371747
-  by_cases n < 2413672671
-  · exact w 804557557
-  by_cases n < 3620508951
-  · exact w 1206836317
-  by_cases n < 5430762681
-  · exact w 1810254227
-  by_cases n < 8146143501
-  · exact w 2715381167
-  by_cases n < 12219214911
-  · exact w 4073071637
-  by_cases n < 18328822341
-  · exact w 6109607447
-  exact w 9164411117
+-- Each witness forces the lower bound forward to the next interval.
+theorem liftBound {n a : ℕ} (hs : IsSquare (∑ k ∈ Finset.Icc 1 n, (1:ℚ)/(k:ℚ)^2))
+    (p : ℕ) (h : a ≤ n) (hp : p.Prime := by norm_num) (hr : p % 5 = 2 := by decide)
+    (hl : 5 < p := by decide) (ha : 2*p ≤ a := by decide) : 3*p ≤ n :=
+  le_of_not_gt fun hu =>
+    ReciprocalSquares.local_obstruction_general hp (.inl hr) hl (ha.trans h) hu hs
 
 end HarmonicCover
 
+open HarmonicCover in
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 6000000 in
 theorem OMA.solution : type_of% @OMA.S_mse_997604.main := by
   ext n
-  change (1 ≤ n ∧ IsSquare (∑ k ∈ Finset.Icc 1 n, (1 : ℚ) / (k : ℚ) ^ 2)) ↔
-    n = 1 ∨ n = 3
-  constructor
-  · rintro ⟨hpos, hsquare⟩
-    by_cases hsmall : n ≤ 100
-    · exact (HarmonicCover.small hpos hsmall).1 hsquare
-    · exfalso
-      by_cases hmedium : n < 2^30
-      · obtain ⟨p, hp, hres, hp5, hlo, hup⟩ :=
-          HarmonicCover.medium (by omega : 101 ≤ n) (by omega : n < 24000000000)
-        exact ReciprocalSquares.local_obstruction_general hp (Or.inl hres) hp5 hlo hup hsquare
-      · obtain ⟨p, hp, hp5, hres, hlo, hup⟩ :=
-          HarmonicPrimeCover.prime_exists_large n (by omega)
-        exact ReciprocalSquares.local_obstruction_general hp hres hp5 hlo hup hsquare
-  · rintro (rfl | rfl)
-    · refine ⟨by decide, ?_⟩
-      have hsum : (∑ k ∈ Finset.Icc (1 : ℕ) 1, (1 : ℚ) / (k : ℚ) ^ 2) = 1 := by
-        decide +kernel
-      rw [hsum]
-      exact ⟨1, by norm_num⟩
-    · refine ⟨by decide, ?_⟩
-      have hsum : (∑ k ∈ Finset.Icc (1 : ℕ) 3, (1 : ℚ) / (k : ℚ) ^ 2) = 49 / 36 := by
-        decide +kernel
-      rw [hsum]
-      exact ⟨7 / 6, by norm_num⟩
+  change (1 ≤ n ∧ IsSquare (∑ k ∈ Finset.Icc 1 n, (1 : ℚ) / (k : ℚ) ^ 2)) ↔ n = 1 ∨ n = 3
+  by_cases hn : n ≤ 100
+  · exact ⟨fun ⟨l,s⟩ => (small l hn).mp s, fun e => ⟨by omega, (small (by omega) hn).mpr e⟩⟩
+  refine iff_of_false (fun ⟨_,hs⟩ => ?_) (by omega)
+  have h : 101 ≤ n := by omega
+  have large : 2^30 ≤ n := le_trans (by decide : 2^30 ≤ 3*536371747)
+    (liftBound hs 536371747 (liftBound hs 357581167 (liftBound hs 238387507 (liftBound hs 158925047
+      (liftBound hs 105950087 (liftBound hs 70633397 (liftBound hs 47088947 (liftBound hs 31392667
+      (liftBound hs 20928527 (liftBound hs 13952357 (liftBound hs 9301577 (liftBound hs 6201067
+      (liftBound hs 4134107 (liftBound hs 2756107 (liftBound hs 1837427 (liftBound hs 1224967
+      (liftBound hs 816667 (liftBound hs 544517 (liftBound hs 363067 (liftBound hs 242057
+      (liftBound hs 161407 (liftBound hs 107647 (liftBound hs 71777 (liftBound hs 47857
+      (liftBound hs 31907 (liftBound hs 21277 (liftBound hs 14197 (liftBound hs 9467
+      (liftBound hs 6317 (liftBound hs 4217 (liftBound hs 2857 (liftBound hs 1907
+      (liftBound hs 1307 (liftBound hs 877 (liftBound hs 587 (liftBound hs 397
+      (liftBound hs 277 (liftBound hs 197 (liftBound hs 137 (liftBound hs 97
+      (liftBound hs 67 (liftBound hs 47 h))))))))))))))))))))))))))))))))))))))))))
+  obtain ⟨p,hp,h5,hr,hl,hu⟩ := HarmonicPrimeCover.prime_exists_large n large
+  exact ReciprocalSquares.local_obstruction_general hp hr h5 hl hu hs
