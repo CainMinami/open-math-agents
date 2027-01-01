@@ -11,7 +11,6 @@ Coprimality with group order suffices in finite nilpotent groups.
 Universally over all nilpotent groups the exact condition is d = 1 or -1.
 Credit @Oceanswave
 -/
-namespace WordNilpotent
 open OMA.S_mo_207887
 
 def exponent (w : FreeGroup (Fin 3)) : ℤ :=
@@ -51,9 +50,8 @@ private theorem map_eval {F G : Type} [Group F] [Group G] (π : F →* G)
 
 /-- On a nilpotent group a word gives a permutation in its last variable
 whenever that variable's total exponent has a uniform inverse as a power map. -/
-theorem word_bijective (w : FreeGroup (Fin 3)) (e : ℤ) (G : Type) [Group G] [Group.IsNilpotent G]
-    (power : ∀ g : G, g^(exponent w*e)=g) (x y : G) : Function.Bijective (eval w x y) := by
-  revert x y
+theorem OMA.solution : OMA.R_mo_207887_R1.H4 := by
+  intro w e G _ _ power x y; revert x y
   revert power
   apply Group.nilpotent_center_quotient_ind G
     (P := fun G _ _ => (∀ g : G, g^(exponent w*e)=g) → ∀ x y : G, Function.Bijective (eval w x y))
@@ -92,6 +90,4 @@ theorem word_bijective (w : FreeGroup (Fin 3)) (e : ℤ) (G : Type) [Group G] [G
       change f*(f⁻¹*z)=z
       group
 
-end WordNilpotent
 
-theorem OMA.solution : OMA.R_mo_207887_R1.H4 := WordNilpotent.word_bijective
