@@ -3,2534 +3,867 @@ import OMAStatements.S_oeis_a261955_c2
 /-!
 # 由正三角形的生长规则证明 OEIS A261955
 
-本文件移植并修改了 Stephen Lamb 的 A261955 几何证明，按 Apache License 2.0 分发，
-原项目 https://gist.github.com/Lamb-Stephen/2e03f36095edbc5cb226dac537b1fd28 。
+本文件移植并大幅优化了 Stephen Lamb 的 A261955 几何证明（按 Apache License 2.0 分发，
+原项目 https://gist.github.com/Lamb-Stephen/2e03f36095edbc5cb226dac537b1fd28 ）。
 原题面代数式来自 @ivillar，形式幂级数计算源自 @Genbox 的 PR 54442。
-本版合并模块并直接用分段点列构造实平面生长规则的唯一解，省去中间的过程列表。
-以局部平移把充分远处的一步生长归约到八代之前，再由逐段互斥性计数。
+本版基于原始证明进行了以下重写与加速修改：
+1. 利用坐标置换群 S₃ 与符号反演对称性，将 15 个分段平移引理压缩为 2 个基本引理，
+   并将各层分段表改写为紧凑的轨道描述，以可判定谓词统一验证平移、界与无重复性；
+2. 利用 S₃ 对称性与增量二维前缀树（Trie）索引，将前 32 代初始核验缩减为单次紧凑核计算。
 -/
 
 namespace OMA.S_oeis_a261955_c2
 
-def sub (p q : P) : P := ⟨p.x-q.x,p.y-q.y,p.z-q.z⟩
-def plane (p : P) := p.x+p.y+p.z = 0
-def near (d : P) := -6 ≤ d.x ∧ d.x ≤ 6 ∧ -6 ≤ d.y ∧ d.y ≤ 6 ∧ -6 ≤ d.z ∧ d.z ≤ 6
+def sub (p q : P) : P := ⟨p.x - q.x, p.y - q.y, p.z - q.z⟩
+def plane (p : P) : Prop := p.x + p.y + p.z = 0
+def near (d : P) : Prop := -6 ≤ d.x ∧ d.x ≤ 6 ∧ -6 ≤ d.y ∧ d.y ≤ 6 ∧ -6 ≤ d.z ∧ d.z ≤ 6
+
 def steps (n : Nat) : List P :=
-  let t : Int := match n%4 with
+  let t : Int := match n % 4 with
     | 0 => -3
     | 1 => -2
     | 2 => 3
     | _ => 2
-  [⟨2*t,-t,-t⟩,⟨-t,2*t,-t⟩,⟨-t,-t,2*t⟩]
+  [⟨2 * t, -t, -t⟩, ⟨-t, 2 * t, -t⟩, ⟨-t, -t, 2 * t⟩]
+
 -- d 为旧三角形中心减去候选中心。
 def hit (s t : Bool) (d : P) : Bool :=
   if s == t then
     decide (-6 < d.x ∧ d.x < 6 ∧ -6 < d.y ∧ d.y < 6 ∧ -6 < d.z ∧ d.z < 6)
   else if s then decide (-4 < d.x ∧ -4 < d.y ∧ -4 < d.z)
   else decide (d.x < 4 ∧ d.y < 4 ∧ d.z < 4)
+
 abbrev Old := List (P × Bool)
-def candidates (n : Nat) (l : List P) := l.flatMap fun p => (steps n).map (plus p)
+def candidates (n : Nat) (l : List P) : List P := l.flatMap fun p => (steps n).map (plus p)
 def clear (n : Nat) (h : Old) (p : P) : Bool :=
   !(h.any fun b => hit (pos n) b.2 (sub b.1 p))
-def grow (n : Nat) (l : List P) (h : Old) := (candidates n l).filter (clear n h)
-def tagged (n : Nat) (l : List P) := l.map fun p => (p,pos n)
+def grow (n : Nat) (l : List P) (h : Old) : List P := (candidates n l).filter (clear n h)
+def tagged (n : Nat) (l : List P) : Old := l.map fun p => (p, pos n)
 
 theorem placements (n : ℕ) :
     let s : ℤ := if pos n then 1 else -1
-    steps (n+1) = offsets (if (n+1)%2 = 1 then -2*s else -3*s) ∧
-    pos (n+1) = (if (n+1)%2 = 1 then !(pos n) else pos n) := by
-  have h : n%4 = 0 ∨ n%4 = 1 ∨ n%4 = 2 ∨ n%4 = 3 := by omega
-  rcases h with h|h|h|h
-  · simp only [steps,pos,h,show (n+1)%4=1 by omega,show (n+1)%2=1 by omega]; decide
-  · simp only [steps,pos,h,show (n+1)%4=2 by omega,show (n+1)%2=0 by omega]; decide
-  · simp only [steps,pos,h,show (n+1)%4=3 by omega,show (n+1)%2=1 by omega]; decide
-  · simp only [steps,pos,h,show (n+1)%4=0 by omega,show (n+1)%2=0 by omega]; decide
+    steps (n + 1) = offsets (if (n + 1) % 2 = 1 then -2 * s else -3 * s) ∧
+    pos (n + 1) = (if (n + 1) % 2 = 1 then !(pos n) else pos n) := by
+  have h : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by omega
+  rcases h with h | h | h | h
+  · simp only [steps, pos, h, show (n + 1) % 4 = 1 by omega, show (n + 1) % 2 = 1 by omega]; decide
+  · simp only [steps, pos, h, show (n + 1) % 4 = 2 by omega, show (n + 1) % 2 = 0 by omega]; decide
+  · simp only [steps, pos, h, show (n + 1) % 4 = 3 by omega, show (n + 1) % 2 = 1 by omega]; decide
+  · simp only [steps, pos, h, show (n + 1) % 4 = 0 by omega, show (n + 1) % 2 = 0 by omega]; decide
 
 private theorem max_sum (p q : P) (hp : plane p) (hq : plane q) :
     hit true true (sub q p) = true ↔
       max p.x q.x + max p.y q.y + max p.z q.z < 6 := by
   simp only [plane] at hp hq
-  simp [hit,sub,max_def]
+  simp [hit, sub, max_def]
   split_ifs <;> omega
 
 private theorem same (p q : P) (hp : plane p) (hq : plane q) :
     hit true true (sub q p) = true ↔ overlaps p q true true := by
   rw [max_sum p q hp hq]
   have cast : max p.x q.x + max p.y q.y + max p.z q.z < 6 ↔
-      max (p.x:ℝ) q.x + max (p.y:ℝ) q.y + max (p.z:ℝ) q.z < 6 := by norm_cast
+      max (p.x : ℝ) q.x + max (p.y : ℝ) q.y + max (p.z : ℝ) q.z < 6 := by norm_cast
   rw [cast]
-  simp only [overlaps,inside,if_true]
+  simp only [overlaps, inside, if_true]
   constructor
   · intro h
-    let a := max (p.x:ℝ) q.x
-    let b := max (p.y:ℝ) q.y
-    let c := max (p.z:ℝ) q.z
-    change a+b+c < 6 at h
-    let d := (6-a-b-c)/3
+    let a := max (p.x : ℝ) q.x
+    let b := max (p.y : ℝ) q.y
+    let c := max (p.z : ℝ) q.z
+    change a + b + c < 6 at h
+    let d := (6 - a - b - c) / 3
     have hd : 0 < d := by unfold d; linarith
-    have ha : (p.x:ℝ) ≤ a ∧ (q.x:ℝ) ≤ a := ⟨le_max_left _ _, le_max_right _ _⟩
-    have hb : (p.y:ℝ) ≤ b ∧ (q.y:ℝ) ≤ b := ⟨le_max_left _ _, le_max_right _ _⟩
-    have hc : (p.z:ℝ) ≤ c ∧ (q.z:ℝ) ≤ c := ⟨le_max_left _ _, le_max_right _ _⟩
-    have e : a-2+d+(b-2+d)+(c-2+d) = 0 := by unfold d; ring
-    exact ⟨a-2+d,b-2+d,c-2+d,⟨e,by linarith,by linarith,by linarith⟩,e,by linarith,by linarith,by linarith⟩
-  · rintro ⟨x,y,z,⟨e,h1,h2,h3⟩,_,g1,g2,g3⟩
-    have a : max (p.x:ℝ) q.x < x+2 := max_lt (by linarith) (by linarith)
-    have b : max (p.y:ℝ) q.y < y+2 := max_lt (by linarith) (by linarith)
-    have c : max (p.z:ℝ) q.z < z+2 := max_lt (by linarith) (by linarith)
+    have ha : (p.x : ℝ) ≤ a ∧ (q.x : ℝ) ≤ a := ⟨le_max_left _ _, le_max_right _ _⟩
+    have hb : (p.y : ℝ) ≤ b ∧ (q.y : ℝ) ≤ b := ⟨le_max_left _ _, le_max_right _ _⟩
+    have hc : (p.z : ℝ) ≤ c ∧ (q.z : ℝ) ≤ c := ⟨le_max_left _ _, le_max_right _ _⟩
+    have e : a - 2 + d + (b - 2 + d) + (c - 2 + d) = 0 := by unfold d; ring
+    exact ⟨a - 2 + d, b - 2 + d, c - 2 + d,
+      ⟨e, by linarith, by linarith, by linarith⟩,
+      e, by linarith, by linarith, by linarith⟩
+  · rintro ⟨x, y, z, ⟨e, h1, h2, h3⟩, _, g1, g2, g3⟩
+    have a : max (p.x : ℝ) q.x < x + 2 := max_lt (by linarith) (by linarith)
+    have b : max (p.y : ℝ) q.y < y + 2 := max_lt (by linarith) (by linarith)
+    have c : max (p.z : ℝ) q.z < z + 2 := max_lt (by linarith) (by linarith)
     linarith
 
 private theorem opposite (p q : P) (hp : plane p) (hq : plane q) :
     hit true false (sub q p) = true ↔ overlaps p q true false := by
-  have ep : (p.x:ℝ)+p.y+p.z=0 := by exact_mod_cast hp
-  have eq : (q.x:ℝ)+q.y+q.z=0 := by exact_mod_cast hq
-  simp [hit,sub,overlaps,inside]
+  have ep : (p.x : ℝ) + p.y + p.z = 0 := by exact_mod_cast hp
+  have eq : (q.x : ℝ) + q.y + q.z = 0 := by exact_mod_cast hq
+  simp [hit, sub, overlaps, inside]
   constructor
-  · rintro ⟨a,b,c⟩
-    have ax : (p.x:ℝ) < 4 + q.x := by exact_mod_cast a
-    have ay : (p.y:ℝ) < 4 + q.y := by exact_mod_cast b
-    have az : (p.z:ℝ) < 4 + q.z := by exact_mod_cast c
-    refine ⟨((p.x:ℝ)+q.x)/2,((p.y:ℝ)+q.y)/2,((p.z:ℝ)+q.z)/2,?_⟩
+  · rintro ⟨a, b, c⟩
+    have ax : (p.x : ℝ) < 4 + q.x := by exact_mod_cast a
+    have ay : (p.y : ℝ) < 4 + q.y := by exact_mod_cast b
+    have az : (p.z : ℝ) < 4 + q.z := by exact_mod_cast c
+    refine ⟨((p.x : ℝ) + q.x) / 2, ((p.y : ℝ) + q.y) / 2, ((p.z : ℝ) + q.z) / 2, ?_⟩
     (repeat' apply And.intro) <;> linarith
-  · rintro ⟨x,y,z,⟨_,a,b,c⟩,_,u,v,w⟩
-    suffices (p.x:ℝ) < 4 + q.x ∧ (p.y:ℝ) < 4 + q.y ∧ (p.z:ℝ) < 4 + q.z by exact_mod_cast this
-    exact ⟨by linarith,by linarith,by linarith⟩
+  · rintro ⟨x, y, z, ⟨_, a, b, c⟩, _, u, v, w⟩
+    suffices (p.x : ℝ) < 4 + q.x ∧ (p.y : ℝ) < 4 + q.y ∧ (p.z : ℝ) < 4 + q.z by
+      exact_mod_cast this
+    exact ⟨by linarith, by linarith, by linarith⟩
 
 theorem collision_correct (p q : P) (hp : plane p) (hq : plane q) (s t : Bool) :
     hit s t (sub q p) = true ↔ overlaps p q s t := by
   cases s <;> cases t
-  · let neg (u : P) : P := ⟨-u.x,-u.y,-u.z⟩
-    have aux (u : P) (h : plane u) : plane (neg u) := by simp only [neg,plane] at *; omega
+  · let neg (u : P) : P := ⟨-u.x, -u.y, -u.z⟩
+    have aux (u : P) (h : plane u) : plane (neg u) := by simp only [neg, plane] at *; omega
     have eq : hit false false (sub q p) = true ↔ hit true true (sub (neg q) (neg p)) = true := by
-      simp [hit,sub,neg]; omega
+      simp [hit, sub, neg]; omega
     rw [eq, same _ _ (aux p hp) (aux q hq)]
-    simp [overlaps,inside,neg]
-    constructor <;> rintro ⟨x,y,z,⟨e,a,b,c⟩,_,u,v,w⟩ <;>
-      refine ⟨-x,-y,-z,?_⟩ <;> (repeat' apply And.intro) <;> linarith
+    simp [overlaps, inside, neg]
+    constructor <;> rintro ⟨x, y, z, ⟨e, a, b, c⟩, _, u, v, w⟩ <;>
+      refine ⟨-x, -y, -z, ?_⟩ <;> (repeat' apply And.intro) <;> linarith
   · have eq : hit false true (sub q p) = true ↔ hit true false (sub p q) = true := by
       simp [hit]; simp only [sub]; omega
-    rw [eq,opposite q p hq hp]
-    simp only [overlaps,and_comm]
+    rw [eq, opposite q p hq hp]
+    simp only [overlaps, and_comm]
   · exact opposite _ _ hp hq
   · exact same _ _ hp hq
 
-/- 各代的候选描述。分段点列的正确性将在下文由几何规则逐步证明。 -/
-
-def run (k c : Nat) (f : Int → P) := (List.range (k+c)).map fun (j : Nat) => f j
-theorem mem_run {p k c f} : p ∈ run k c f ↔ ∃ j : Int, 0 ≤ j ∧ j < (k:Int)+c ∧ f j = p := by
-  simp only [run,List.mem_map,List.mem_range]
-  constructor
-  · rintro ⟨j,h,rfl⟩
-    exact ⟨j,by omega,by omega,rfl⟩
-  · rintro ⟨j,h,h',rfl⟩
-    exact ⟨j.toNat,by omega,by rw [Int.toNat_of_nonneg h]⟩
+/-! ### 坐标置换群 S₃ 与符号反演对称性 -/
 
 def Far (p d : P) : Prop :=
-  (d = ⟨30,-30,0⟩ ∧ p.x > 30 ∧ p.y < -30 ∧ p.x-p.z > 42 ∧ p.z-p.y > 42) ∨
-  (d = ⟨30,0,-30⟩ ∧ p.x > 30 ∧ p.z < -30 ∧ p.x-p.y > 42 ∧ p.y-p.z > 42) ∨
-  (d = ⟨-30,30,0⟩ ∧ p.y > 30 ∧ p.x < -30 ∧ p.y-p.z > 42 ∧ p.z-p.x > 42) ∨
-  (d = ⟨0,30,-30⟩ ∧ p.y > 30 ∧ p.z < -30 ∧ p.y-p.x > 42 ∧ p.x-p.z > 42) ∨
-  (d = ⟨-30,0,30⟩ ∧ p.z > 30 ∧ p.x < -30 ∧ p.z-p.y > 42 ∧ p.y-p.x > 42) ∨
-  (d = ⟨0,-30,30⟩ ∧ p.z > 30 ∧ p.y < -30 ∧ p.z-p.x > 42 ∧ p.x-p.y > 42) ∨
-  (d = ⟨30,-15,-15⟩ ∧ p.x > 58 ∧ p.y < -15 ∧ p.z < -15) ∨
-  (d = ⟨-30,15,15⟩ ∧ p.x < -58 ∧ p.y > 15 ∧ p.z > 15) ∨
-  (d = ⟨-15,30,-15⟩ ∧ p.y > 58 ∧ p.z < -15 ∧ p.x < -15) ∨
-  (d = ⟨15,-30,15⟩ ∧ p.y < -58 ∧ p.z > 15 ∧ p.x > 15) ∨
-  (d = ⟨-15,-15,30⟩ ∧ p.z > 58 ∧ p.x < -15 ∧ p.y < -15) ∨
-  (d = ⟨15,15,-30⟩ ∧ p.z < -58 ∧ p.x > 15 ∧ p.y > 15)
-def large (p : P) := p.x ≥ 111 ∨ p.y ≥ 111 ∨ p.z ≥ 111 ∨ p.x ≤ -111 ∨ p.y ≤ -111 ∨ p.z ≤ -111
-def small (p : P) := -58 ≤ p.x ∧ p.x ≤ 58 ∧ -58 ≤ p.y ∧ p.y ≤ 58 ∧ -58 ≤ p.z ∧ p.z ≤ 58
+  (d = ⟨30, -30, 0⟩ ∧ p.x > 30 ∧ p.y < -30 ∧ p.x - p.z > 42 ∧ p.z - p.y > 42) ∨
+  (d = ⟨30, 0, -30⟩ ∧ p.x > 30 ∧ p.z < -30 ∧ p.x - p.y > 42 ∧ p.y - p.z > 42) ∨
+  (d = ⟨-30, 30, 0⟩ ∧ p.y > 30 ∧ p.x < -30 ∧ p.y - p.z > 42 ∧ p.z - p.x > 42) ∨
+  (d = ⟨0, 30, -30⟩ ∧ p.y > 30 ∧ p.z < -30 ∧ p.y - p.x > 42 ∧ p.x - p.z > 42) ∨
+  (d = ⟨-30, 0, 30⟩ ∧ p.z > 30 ∧ p.x < -30 ∧ p.z - p.y > 42 ∧ p.y - p.x > 42) ∨
+  (d = ⟨0, -30, 30⟩ ∧ p.z > 30 ∧ p.y < -30 ∧ p.z - p.x > 42 ∧ p.x - p.y > 42) ∨
+  (d = ⟨30, -15, -15⟩ ∧ p.x > 58 ∧ p.y < -15 ∧ p.z < -15) ∨
+  (d = ⟨-30, 15, 15⟩ ∧ p.x < -58 ∧ p.y > 15 ∧ p.z > 15) ∨
+  (d = ⟨-15, 30, -15⟩ ∧ p.y > 58 ∧ p.z < -15 ∧ p.x < -15) ∨
+  (d = ⟨15, -30, 15⟩ ∧ p.y < -58 ∧ p.z > 15 ∧ p.x > 15) ∨
+  (d = ⟨-15, -15, 30⟩ ∧ p.z > 58 ∧ p.x < -15 ∧ p.y < -15) ∨
+  (d = ⟨15, 15, -30⟩ ∧ p.z < -58 ∧ p.x > 15 ∧ p.y > 15)
 
-def bal0 (k : Nat) : List P :=
-  ((((run k 1 (fun j => ⟨-(30+30*(k:Int)),-(-6-15*j),-(6-30-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(6-30-30*(k:Int)+15*j),-(30+30*(k:Int)),-(-6-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-6-15*j),-(6-30-30*(k:Int)+15*j),-(30+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨-(30+30*(k:Int)),-(6-30-30*(k:Int)+15*j),-(-6-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-6-15*j),-(30+30*(k:Int)),-(6-30-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(6-30-30*(k:Int)+15*j),-(-6-15*j),-(30+30*(k:Int))⟩)))) ++
-  ((run k 0 (fun j => ⟨-(30+30*(k:Int)),-(-15-15*j),-(15-30-30*(k:Int)+15*j)⟩) ++
-  (run k 0 (fun j => ⟨-(15-30-30*(k:Int)+15*j),-(30+30*(k:Int)),-(-15-15*j)⟩) ++
-  run k 0 (fun j => ⟨-(-15-15*j),-(15-30-30*(k:Int)+15*j),-(30+30*(k:Int))⟩))) ++
-  (run k 0 (fun j => ⟨-(30+30*(k:Int)),-(15-30-30*(k:Int)+15*j),-(-15-15*j)⟩) ++
-  (run k 0 (fun j => ⟨-(-15-15*j),-(30+30*(k:Int)),-(15-30-30*(k:Int)+15*j)⟩) ++
-  run k 0 (fun j => ⟨-(15-30-30*(k:Int)+15*j),-(-15-15*j),-(30+30*(k:Int))⟩))))) ++
-  (((run k 1 (fun j => ⟨-(21+30*(k:Int)),-(-6-15*j),-(6-21-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(6-21-30*(k:Int)+15*j),-(21+30*(k:Int)),-(-6-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-6-15*j),-(6-21-30*(k:Int)+15*j),-(21+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨-(21+30*(k:Int)),-(6-21-30*(k:Int)+15*j),-(-6-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-6-15*j),-(21+30*(k:Int)),-(6-21-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(6-21-30*(k:Int)+15*j),-(-6-15*j),-(21+30*(k:Int))⟩)))) ++
-  ((run k 2 (fun j => ⟨(30+30*(k:Int)),(-0-15*j),(0-30-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨(0-30-30*(k:Int)+15*j),(30+30*(k:Int)),(-0-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-0-15*j),(0-30-30*(k:Int)+15*j),(30+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨(30+30*(k:Int)),(0-30-30*(k:Int)+15*j),(-0-15*j)⟩) ++
-  (run k 1 (fun j => ⟨(-0-15*j),(30+30*(k:Int)),(0-30-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(0-30-30*(k:Int)+15*j),(-0-15*j),(30+30*(k:Int))⟩))))))
-def bal1 (k : Nat) : List P :=
-  (((((run k 1 (fun j => ⟨-(34+30*(k:Int)),-(-2-15*j),-(2-34-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(2-34-30*(k:Int)+15*j),-(34+30*(k:Int)),-(-2-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-2-15*j),-(2-34-30*(k:Int)+15*j),-(34+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨-(34+30*(k:Int)),-(2-34-30*(k:Int)+15*j),-(-2-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-2-15*j),-(34+30*(k:Int)),-(2-34-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(2-34-30*(k:Int)+15*j),-(-2-15*j),-(34+30*(k:Int))⟩)))) ++
-  ((run k 1 (fun j => ⟨-(34+30*(k:Int)),-(-8-15*j),-(8-34-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(8-34-30*(k:Int)+15*j),-(34+30*(k:Int)),-(-8-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-8-15*j),-(8-34-30*(k:Int)+15*j),-(34+30*(k:Int))⟩))) ++
-  ((run k 1 (fun j => ⟨-(34+30*(k:Int)),-(8-34-30*(k:Int)+15*j),-(-8-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-8-15*j),-(34+30*(k:Int)),-(8-34-30*(k:Int)+15*j)⟩)) ++
-  (run k 1 (fun j => ⟨-(8-34-30*(k:Int)+15*j),-(-8-15*j),-(34+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨-(28+30*(k:Int)),-(-2-15*j),-(2-28-30*(k:Int)+15*j)⟩))))) ++
-  (((run k 1 (fun j => ⟨-(2-28-30*(k:Int)+15*j),-(28+30*(k:Int)),-(-2-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-2-15*j),-(2-28-30*(k:Int)+15*j),-(28+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨-(28+30*(k:Int)),-(2-28-30*(k:Int)+15*j),-(-2-15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨-(-2-15*j),-(28+30*(k:Int)),-(2-28-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(2-28-30*(k:Int)+15*j),-(-2-15*j),-(28+30*(k:Int))⟩)) ++
-  (run k 1 (fun j => ⟨-(28+30*(k:Int)),-(-8-15*j),-(8-28-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(8-28-30*(k:Int)+15*j),-(28+30*(k:Int)),-(-8-15*j)⟩)))) ++
-  ((run k 1 (fun j => ⟨-(-8-15*j),-(8-28-30*(k:Int)+15*j),-(28+30*(k:Int))⟩) ++
-  (run k 1 (fun j => ⟨-(28+30*(k:Int)),-(8-28-30*(k:Int)+15*j),-(-8-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-8-15*j),-(28+30*(k:Int)),-(8-28-30*(k:Int)+15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨-(8-28-30*(k:Int)+15*j),-(-8-15*j),-(28+30*(k:Int))⟩) ++
-  run k 0 (fun j => ⟨-(28+30*(k:Int)),-(-11-15*j),-(11-28-30*(k:Int)+15*j)⟩)) ++
-  (run k 0 (fun j => ⟨-(11-28-30*(k:Int)+15*j),-(28+30*(k:Int)),-(-11-15*j)⟩) ++
-  run k 0 (fun j => ⟨-(-11-15*j),-(11-28-30*(k:Int)+15*j),-(28+30*(k:Int))⟩)))))) ++
-  ((((run k 0 (fun j => ⟨-(28+30*(k:Int)),-(11-28-30*(k:Int)+15*j),-(-11-15*j)⟩) ++
-  (run k 0 (fun j => ⟨-(-11-15*j),-(28+30*(k:Int)),-(11-28-30*(k:Int)+15*j)⟩) ++
-  run k 0 (fun j => ⟨-(11-28-30*(k:Int)+15*j),-(-11-15*j),-(28+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨-(25+30*(k:Int)),-(-8-15*j),-(8-25-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(8-25-30*(k:Int)+15*j),-(25+30*(k:Int)),-(-8-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-8-15*j),-(8-25-30*(k:Int)+15*j),-(25+30*(k:Int))⟩)))) ++
-  ((run k 1 (fun j => ⟨-(25+30*(k:Int)),-(8-25-30*(k:Int)+15*j),-(-8-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-8-15*j),-(25+30*(k:Int)),-(8-25-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(8-25-30*(k:Int)+15*j),-(-8-15*j),-(25+30*(k:Int))⟩))) ++
-  ((run k 1 (fun j => ⟨(26+30*(k:Int)),(-13-15*j),(13-26-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(13-26-30*(k:Int)+15*j),(26+30*(k:Int)),(-13-15*j)⟩)) ++
-  (run k 1 (fun j => ⟨(-13-15*j),(13-26-30*(k:Int)+15*j),(26+30*(k:Int))⟩) ++
-  run k 0 (fun j => ⟨(26+30*(k:Int)),(13-26-30*(k:Int)+15*j),(-13-15*j)⟩))))) ++
-  (((run k 0 (fun j => ⟨(-13-15*j),(26+30*(k:Int)),(13-26-30*(k:Int)+15*j)⟩) ++
-  (run k 0 (fun j => ⟨(13-26-30*(k:Int)+15*j),(-13-15*j),(26+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(32+30*(k:Int)),(-4-15*j),(4-32-30*(k:Int)+15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(4-32-30*(k:Int)+15*j),(32+30*(k:Int)),(-4-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-4-15*j),(4-32-30*(k:Int)+15*j),(32+30*(k:Int))⟩)) ++
-  (run k 1 (fun j => ⟨(32+30*(k:Int)),(4-32-30*(k:Int)+15*j),(-4-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-4-15*j),(32+30*(k:Int)),(4-32-30*(k:Int)+15*j)⟩)))) ++
-  ((run k 1 (fun j => ⟨(4-32-30*(k:Int)+15*j),(-4-15*j),(32+30*(k:Int))⟩) ++
-  (run k 1 (fun j => ⟨(32+30*(k:Int)),(-13-15*j),(13-32-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(13-32-30*(k:Int)+15*j),(32+30*(k:Int)),(-13-15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(-13-15*j),(13-32-30*(k:Int)+15*j),(32+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(32+30*(k:Int)),(13-32-30*(k:Int)+15*j),(-13-15*j)⟩)) ++
-  (run k 1 (fun j => ⟨(-13-15*j),(32+30*(k:Int)),(13-32-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(13-32-30*(k:Int)+15*j),(-13-15*j),(32+30*(k:Int))⟩)))))))
-def bal2 (k : Nat) : List P :=
-  (((((run k 1 (fun j => ⟨-(37+30*(k:Int)),-(-14-15*j),-(14-37-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(14-37-30*(k:Int)+15*j),-(37+30*(k:Int)),-(-14-15*j)⟩)) ++
-  (run k 1 (fun j => ⟨-(-14-15*j),-(14-37-30*(k:Int)+15*j),-(37+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨-(37+30*(k:Int)),-(14-37-30*(k:Int)+15*j),-(-14-15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨-(-14-15*j),-(37+30*(k:Int)),-(14-37-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(14-37-30*(k:Int)+15*j),-(-14-15*j),-(37+30*(k:Int))⟩)) ++
-  (run 0 1 (fun j => ⟨-(31+30*(k:Int)),-(-14-15*(k:Int)+j),-(14-31-15*(k:Int)-j)⟩) ++
-  run 0 1 (fun j => ⟨-(14-31-15*(k:Int)-j),-(31+30*(k:Int)),-(-14-15*(k:Int)+j)⟩)))) ++
-  (((run 0 1 (fun j => ⟨-(-14-15*(k:Int)+j),-(14-31-15*(k:Int)-j),-(31+30*(k:Int))⟩) ++
-  run 0 1 (fun j => ⟨-(31+30*(k:Int)),-(-17-15*(k:Int)+j),-(17-31-15*(k:Int)-j)⟩)) ++
-  (run 0 1 (fun j => ⟨-(17-31-15*(k:Int)-j),-(31+30*(k:Int)),-(-17-15*(k:Int)+j)⟩) ++
-  run 0 1 (fun j => ⟨-(-17-15*(k:Int)+j),-(17-31-15*(k:Int)-j),-(31+30*(k:Int))⟩))) ++
-  ((run 0 1 (fun j => ⟨-(28+30*(k:Int)),-(-14-15*(k:Int)+j),-(14-28-15*(k:Int)-j)⟩) ++
-  run 0 1 (fun j => ⟨-(14-28-15*(k:Int)-j),-(28+30*(k:Int)),-(-14-15*(k:Int)+j)⟩)) ++
-  (run 0 1 (fun j => ⟨-(-14-15*(k:Int)+j),-(14-28-15*(k:Int)-j),-(28+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(29+30*(k:Int)),(-7-15*j),(7-29-30*(k:Int)+15*j)⟩))))) ++
-  ((((run k 1 (fun j => ⟨(7-29-30*(k:Int)+15*j),(29+30*(k:Int)),(-7-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-7-15*j),(7-29-30*(k:Int)+15*j),(29+30*(k:Int))⟩)) ++
-  (run k 1 (fun j => ⟨(29+30*(k:Int)),(7-29-30*(k:Int)+15*j),(-7-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-7-15*j),(29+30*(k:Int)),(7-29-30*(k:Int)+15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(7-29-30*(k:Int)+15*j),(-7-15*j),(29+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨(38+30*(k:Int)),(-1-15*j),(1-38-30*(k:Int)+15*j)⟩)) ++
-  (run k 2 (fun j => ⟨(1-38-30*(k:Int)+15*j),(38+30*(k:Int)),(-1-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-1-15*j),(1-38-30*(k:Int)+15*j),(38+30*(k:Int))⟩)))) ++
-  (((run k 2 (fun j => ⟨(38+30*(k:Int)),(1-38-30*(k:Int)+15*j),(-1-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-1-15*j),(38+30*(k:Int)),(1-38-30*(k:Int)+15*j)⟩)) ++
-  (run k 2 (fun j => ⟨(1-38-30*(k:Int)+15*j),(-1-15*j),(38+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(38+30*(k:Int)),(-7-15*j),(7-38-30*(k:Int)+15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(7-38-30*(k:Int)+15*j),(38+30*(k:Int)),(-7-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-7-15*j),(7-38-30*(k:Int)+15*j),(38+30*(k:Int))⟩)) ++
-  (run k 1 (fun j => ⟨(38+30*(k:Int)),(7-38-30*(k:Int)+15*j),(-7-15*j)⟩) ++
-  (run k 1 (fun j => ⟨(-7-15*j),(38+30*(k:Int)),(7-38-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(7-38-30*(k:Int)+15*j),(-7-15*j),(38+30*(k:Int))⟩)))))))
-def bal3 (k : Nat) : List P :=
-  (((((run k 2 (fun j => ⟨-(39+30*(k:Int)),-(-3-15*j),-(3-39-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(3-39-30*(k:Int)+15*j),-(39+30*(k:Int)),-(-3-15*j)⟩) ++
-  run k 2 (fun j => ⟨-(-3-15*j),-(3-39-30*(k:Int)+15*j),-(39+30*(k:Int))⟩))) ++
-  ((run k 2 (fun j => ⟨-(39+30*(k:Int)),-(3-39-30*(k:Int)+15*j),-(-3-15*j)⟩) ++
-  run k 2 (fun j => ⟨-(-3-15*j),-(39+30*(k:Int)),-(3-39-30*(k:Int)+15*j)⟩)) ++
-  (run k 2 (fun j => ⟨-(3-39-30*(k:Int)+15*j),-(-3-15*j),-(39+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨-(39+30*(k:Int)),-(-12-15*j),-(12-39-30*(k:Int)+15*j)⟩)))) ++
-  ((run k 1 (fun j => ⟨-(12-39-30*(k:Int)+15*j),-(39+30*(k:Int)),-(-12-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-12-15*j),-(12-39-30*(k:Int)+15*j),-(39+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨-(39+30*(k:Int)),-(12-39-30*(k:Int)+15*j),-(-12-15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨-(-12-15*j),-(39+30*(k:Int)),-(12-39-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(12-39-30*(k:Int)+15*j),-(-12-15*j),-(39+30*(k:Int))⟩)) ++
-  (run k 1 (fun j => ⟨-(33+30*(k:Int)),-(-12-15*j),-(12-33-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(12-33-30*(k:Int)+15*j),-(33+30*(k:Int)),-(-12-15*j)⟩))))) ++
-  (((run k 1 (fun j => ⟨-(-12-15*j),-(12-33-30*(k:Int)+15*j),-(33+30*(k:Int))⟩) ++
-  (run k 1 (fun j => ⟨-(33+30*(k:Int)),-(12-33-30*(k:Int)+15*j),-(-12-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-12-15*j),-(33+30*(k:Int)),-(12-33-30*(k:Int)+15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨-(12-33-30*(k:Int)+15*j),-(-12-15*j),-(33+30*(k:Int))⟩) ++
-  run 0 1 (fun j => ⟨-(24+30*(k:Int)),-(-12-15*(k:Int)+j),-(12-24-15*(k:Int)-j)⟩)) ++
-  (run 0 1 (fun j => ⟨-(12-24-15*(k:Int)-j),-(24+30*(k:Int)),-(-12-15*(k:Int)+j)⟩) ++
-  run 0 1 (fun j => ⟨-(-12-15*(k:Int)+j),-(12-24-15*(k:Int)-j),-(24+30*(k:Int))⟩)))) ++
-  ((run k 1 (fun j => ⟨(33+30*(k:Int)),(-9-15*j),(9-33-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨(9-33-30*(k:Int)+15*j),(33+30*(k:Int)),(-9-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-9-15*j),(9-33-30*(k:Int)+15*j),(33+30*(k:Int))⟩))) ++
-  ((run k 1 (fun j => ⟨(33+30*(k:Int)),(9-33-30*(k:Int)+15*j),(-9-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-9-15*j),(33+30*(k:Int)),(9-33-30*(k:Int)+15*j)⟩)) ++
-  (run k 1 (fun j => ⟨(9-33-30*(k:Int)+15*j),(-9-15*j),(33+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨(36+30*(k:Int)),(-3-15*j),(3-36-30*(k:Int)+15*j)⟩)))))) ++
-  ((((run k 2 (fun j => ⟨(3-36-30*(k:Int)+15*j),(36+30*(k:Int)),(-3-15*j)⟩) ++
-  (run k 2 (fun j => ⟨(-3-15*j),(3-36-30*(k:Int)+15*j),(36+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(36+30*(k:Int)),(3-36-30*(k:Int)+15*j),(-3-15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(-3-15*j),(36+30*(k:Int)),(3-36-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(3-36-30*(k:Int)+15*j),(-3-15*j),(36+30*(k:Int))⟩)) ++
-  (run k 1 (fun j => ⟨(36+30*(k:Int)),(-9-15*j),(9-36-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(9-36-30*(k:Int)+15*j),(36+30*(k:Int)),(-9-15*j)⟩)))) ++
-  ((run k 1 (fun j => ⟨(-9-15*j),(9-36-30*(k:Int)+15*j),(36+30*(k:Int))⟩) ++
-  (run k 1 (fun j => ⟨(36+30*(k:Int)),(9-36-30*(k:Int)+15*j),(-9-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-9-15*j),(36+30*(k:Int)),(9-36-30*(k:Int)+15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(9-36-30*(k:Int)+15*j),(-9-15*j),(36+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(36+30*(k:Int)),(-12-15*j),(12-36-30*(k:Int)+15*j)⟩)) ++
-  (run k 1 (fun j => ⟨(12-36-30*(k:Int)+15*j),(36+30*(k:Int)),(-12-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-12-15*j),(12-36-30*(k:Int)+15*j),(36+30*(k:Int))⟩))))) ++
-  (((run k 1 (fun j => ⟨(36+30*(k:Int)),(12-36-30*(k:Int)+15*j),(-12-15*j)⟩) ++
-  (run k 1 (fun j => ⟨(-12-15*j),(36+30*(k:Int)),(12-36-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(12-36-30*(k:Int)+15*j),(-12-15*j),(36+30*(k:Int))⟩))) ++
-  ((run k 2 (fun j => ⟨(42+30*(k:Int)),(-3-15*j),(3-42-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(3-42-30*(k:Int)+15*j),(42+30*(k:Int)),(-3-15*j)⟩)) ++
-  (run k 2 (fun j => ⟨(-3-15*j),(3-42-30*(k:Int)+15*j),(42+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨(42+30*(k:Int)),(3-42-30*(k:Int)+15*j),(-3-15*j)⟩)))) ++
-  (((run k 2 (fun j => ⟨(-3-15*j),(42+30*(k:Int)),(3-42-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(3-42-30*(k:Int)+15*j),(-3-15*j),(42+30*(k:Int))⟩)) ++
-  (run k 1 (fun j => ⟨(42+30*(k:Int)),(-9-15*j),(9-42-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(9-42-30*(k:Int)+15*j),(42+30*(k:Int)),(-9-15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(-9-15*j),(9-42-30*(k:Int)+15*j),(42+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(42+30*(k:Int)),(9-42-30*(k:Int)+15*j),(-9-15*j)⟩)) ++
-  (run k 1 (fun j => ⟨(-9-15*j),(42+30*(k:Int)),(9-42-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(9-42-30*(k:Int)+15*j),(-9-15*j),(42+30*(k:Int))⟩)))))))
-def bal4 (k : Nat) : List P :=
-  ((((run k 2 (fun j => ⟨-(45+30*(k:Int)),-(-6-15*j),-(6-45-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(6-45-30*(k:Int)+15*j),-(45+30*(k:Int)),-(-6-15*j)⟩) ++
-  run k 2 (fun j => ⟨-(-6-15*j),-(6-45-30*(k:Int)+15*j),-(45+30*(k:Int))⟩))) ++
-  (run k 2 (fun j => ⟨-(45+30*(k:Int)),-(6-45-30*(k:Int)+15*j),-(-6-15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(-6-15*j),-(45+30*(k:Int)),-(6-45-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨-(6-45-30*(k:Int)+15*j),-(-6-15*j),-(45+30*(k:Int))⟩)))) ++
-  ((run k 1 (fun j => ⟨-(45+30*(k:Int)),-(-15-15*j),-(15-45-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(15-45-30*(k:Int)+15*j),-(45+30*(k:Int)),-(-15-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-15-15*j),-(15-45-30*(k:Int)+15*j),-(45+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨-(45+30*(k:Int)),-(15-45-30*(k:Int)+15*j),-(-15-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-15-15*j),-(45+30*(k:Int)),-(15-45-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(15-45-30*(k:Int)+15*j),-(-15-15*j),-(45+30*(k:Int))⟩))))) ++
-  (((run k 1 (fun j => ⟨-(36+30*(k:Int)),-(-6-15*j),-(6-36-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(6-36-30*(k:Int)+15*j),-(36+30*(k:Int)),-(-6-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-6-15*j),-(6-36-30*(k:Int)+15*j),-(36+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨-(36+30*(k:Int)),-(6-36-30*(k:Int)+15*j),-(-6-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-6-15*j),-(36+30*(k:Int)),-(6-36-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(6-36-30*(k:Int)+15*j),-(-6-15*j),-(36+30*(k:Int))⟩)))) ++
-  ((run k 2 (fun j => ⟨(45+30*(k:Int)),(-0-15*j),(0-45-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨(0-45-30*(k:Int)+15*j),(45+30*(k:Int)),(-0-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-0-15*j),(0-45-30*(k:Int)+15*j),(45+30*(k:Int))⟩))) ++
-  (run k 2 (fun j => ⟨(45+30*(k:Int)),(0-45-30*(k:Int)+15*j),(-0-15*j)⟩) ++
-  (run k 2 (fun j => ⟨(-0-15*j),(45+30*(k:Int)),(0-45-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(0-45-30*(k:Int)+15*j),(-0-15*j),(45+30*(k:Int))⟩))))))
-def bal5 (k : Nat) : List P :=
-  (((((run k 2 (fun j => ⟨-(49+30*(k:Int)),-(-2-15*j),-(2-49-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(2-49-30*(k:Int)+15*j),-(49+30*(k:Int)),-(-2-15*j)⟩) ++
-  run k 2 (fun j => ⟨-(-2-15*j),-(2-49-30*(k:Int)+15*j),-(49+30*(k:Int))⟩))) ++
-  (run k 2 (fun j => ⟨-(49+30*(k:Int)),-(2-49-30*(k:Int)+15*j),-(-2-15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(-2-15*j),-(49+30*(k:Int)),-(2-49-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨-(2-49-30*(k:Int)+15*j),-(-2-15*j),-(49+30*(k:Int))⟩)))) ++
-  ((run k 2 (fun j => ⟨-(49+30*(k:Int)),-(-8-15*j),-(8-49-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(8-49-30*(k:Int)+15*j),-(49+30*(k:Int)),-(-8-15*j)⟩) ++
-  run k 2 (fun j => ⟨-(-8-15*j),-(8-49-30*(k:Int)+15*j),-(49+30*(k:Int))⟩))) ++
-  ((run k 2 (fun j => ⟨-(49+30*(k:Int)),-(8-49-30*(k:Int)+15*j),-(-8-15*j)⟩) ++
-  run k 2 (fun j => ⟨-(-8-15*j),-(49+30*(k:Int)),-(8-49-30*(k:Int)+15*j)⟩)) ++
-  (run k 2 (fun j => ⟨-(8-49-30*(k:Int)+15*j),-(-8-15*j),-(49+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨-(43+30*(k:Int)),-(-2-15*j),-(2-43-30*(k:Int)+15*j)⟩))))) ++
-  (((run k 2 (fun j => ⟨-(2-43-30*(k:Int)+15*j),-(43+30*(k:Int)),-(-2-15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(-2-15*j),-(2-43-30*(k:Int)+15*j),-(43+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨-(43+30*(k:Int)),-(2-43-30*(k:Int)+15*j),-(-2-15*j)⟩))) ++
-  ((run k 2 (fun j => ⟨-(-2-15*j),-(43+30*(k:Int)),-(2-43-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨-(2-43-30*(k:Int)+15*j),-(-2-15*j),-(43+30*(k:Int))⟩)) ++
-  (run k 1 (fun j => ⟨-(43+30*(k:Int)),-(-8-15*j),-(8-43-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(8-43-30*(k:Int)+15*j),-(43+30*(k:Int)),-(-8-15*j)⟩)))) ++
-  ((run k 1 (fun j => ⟨-(-8-15*j),-(8-43-30*(k:Int)+15*j),-(43+30*(k:Int))⟩) ++
-  (run k 1 (fun j => ⟨-(43+30*(k:Int)),-(8-43-30*(k:Int)+15*j),-(-8-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-8-15*j),-(43+30*(k:Int)),-(8-43-30*(k:Int)+15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨-(8-43-30*(k:Int)+15*j),-(-8-15*j),-(43+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨-(43+30*(k:Int)),-(-11-15*j),-(11-43-30*(k:Int)+15*j)⟩)) ++
-  (run k 1 (fun j => ⟨-(11-43-30*(k:Int)+15*j),-(43+30*(k:Int)),-(-11-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-11-15*j),-(11-43-30*(k:Int)+15*j),-(43+30*(k:Int))⟩)))))) ++
-  ((((run k 1 (fun j => ⟨-(43+30*(k:Int)),-(11-43-30*(k:Int)+15*j),-(-11-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-11-15*j),-(43+30*(k:Int)),-(11-43-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(11-43-30*(k:Int)+15*j),-(-11-15*j),-(43+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨-(40+30*(k:Int)),-(-8-15*j),-(8-40-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(8-40-30*(k:Int)+15*j),-(40+30*(k:Int)),-(-8-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-8-15*j),-(8-40-30*(k:Int)+15*j),-(40+30*(k:Int))⟩)))) ++
-  ((run k 1 (fun j => ⟨-(40+30*(k:Int)),-(8-40-30*(k:Int)+15*j),-(-8-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-8-15*j),-(40+30*(k:Int)),-(8-40-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(8-40-30*(k:Int)+15*j),-(-8-15*j),-(40+30*(k:Int))⟩))) ++
-  ((run k 1 (fun j => ⟨(41+30*(k:Int)),(-13-15*j),(13-41-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(13-41-30*(k:Int)+15*j),(41+30*(k:Int)),(-13-15*j)⟩)) ++
-  (run k 1 (fun j => ⟨(-13-15*j),(13-41-30*(k:Int)+15*j),(41+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(41+30*(k:Int)),(13-41-30*(k:Int)+15*j),(-13-15*j)⟩))))) ++
-  (((run k 1 (fun j => ⟨(-13-15*j),(41+30*(k:Int)),(13-41-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨(13-41-30*(k:Int)+15*j),(-13-15*j),(41+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨(47+30*(k:Int)),(-4-15*j),(4-47-30*(k:Int)+15*j)⟩))) ++
-  ((run k 2 (fun j => ⟨(4-47-30*(k:Int)+15*j),(47+30*(k:Int)),(-4-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-4-15*j),(4-47-30*(k:Int)+15*j),(47+30*(k:Int))⟩)) ++
-  (run k 2 (fun j => ⟨(47+30*(k:Int)),(4-47-30*(k:Int)+15*j),(-4-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-4-15*j),(47+30*(k:Int)),(4-47-30*(k:Int)+15*j)⟩)))) ++
-  ((run k 2 (fun j => ⟨(4-47-30*(k:Int)+15*j),(-4-15*j),(47+30*(k:Int))⟩) ++
-  (run k 1 (fun j => ⟨(47+30*(k:Int)),(-13-15*j),(13-47-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(13-47-30*(k:Int)+15*j),(47+30*(k:Int)),(-13-15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(-13-15*j),(13-47-30*(k:Int)+15*j),(47+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(47+30*(k:Int)),(13-47-30*(k:Int)+15*j),(-13-15*j)⟩)) ++
-  (run k 1 (fun j => ⟨(-13-15*j),(47+30*(k:Int)),(13-47-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(13-47-30*(k:Int)+15*j),(-13-15*j),(47+30*(k:Int))⟩)))))))
-def bal6 (k : Nat) : List P :=
-  ((((run k 1 (fun j => ⟨-(52+30*(k:Int)),-(-14-15*j),-(14-52-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(14-52-30*(k:Int)+15*j),-(52+30*(k:Int)),-(-14-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-14-15*j),-(14-52-30*(k:Int)+15*j),-(52+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨-(52+30*(k:Int)),-(14-52-30*(k:Int)+15*j),-(-14-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-14-15*j),-(52+30*(k:Int)),-(14-52-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(14-52-30*(k:Int)+15*j),-(-14-15*j),-(52+30*(k:Int))⟩)))) ++
-  ((run k 2 (fun j => ⟨(44+30*(k:Int)),(-7-15*j),(7-44-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨(7-44-30*(k:Int)+15*j),(44+30*(k:Int)),(-7-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-7-15*j),(7-44-30*(k:Int)+15*j),(44+30*(k:Int))⟩))) ++
-  (run k 1 (fun j => ⟨(44+30*(k:Int)),(7-44-30*(k:Int)+15*j),(-7-15*j)⟩) ++
-  (run k 1 (fun j => ⟨(-7-15*j),(44+30*(k:Int)),(7-44-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(7-44-30*(k:Int)+15*j),(-7-15*j),(44+30*(k:Int))⟩))))) ++
-  (((run k 2 (fun j => ⟨(53+30*(k:Int)),(-1-15*j),(1-53-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨(1-53-30*(k:Int)+15*j),(53+30*(k:Int)),(-1-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-1-15*j),(1-53-30*(k:Int)+15*j),(53+30*(k:Int))⟩))) ++
-  (run k 2 (fun j => ⟨(53+30*(k:Int)),(1-53-30*(k:Int)+15*j),(-1-15*j)⟩) ++
-  (run k 2 (fun j => ⟨(-1-15*j),(53+30*(k:Int)),(1-53-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(1-53-30*(k:Int)+15*j),(-1-15*j),(53+30*(k:Int))⟩)))) ++
-  ((run k 2 (fun j => ⟨(53+30*(k:Int)),(-7-15*j),(7-53-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨(7-53-30*(k:Int)+15*j),(53+30*(k:Int)),(-7-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-7-15*j),(7-53-30*(k:Int)+15*j),(53+30*(k:Int))⟩))) ++
-  (run k 2 (fun j => ⟨(53+30*(k:Int)),(7-53-30*(k:Int)+15*j),(-7-15*j)⟩) ++
-  (run k 2 (fun j => ⟨(-7-15*j),(53+30*(k:Int)),(7-53-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(7-53-30*(k:Int)+15*j),(-7-15*j),(53+30*(k:Int))⟩))))))
-def bal7 (k : Nat) : List P :=
-  (((((run k 2 (fun j => ⟨-(54+30*(k:Int)),-(-3-15*j),-(3-54-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(3-54-30*(k:Int)+15*j),-(54+30*(k:Int)),-(-3-15*j)⟩) ++
-  run k 2 (fun j => ⟨-(-3-15*j),-(3-54-30*(k:Int)+15*j),-(54+30*(k:Int))⟩))) ++
-  (run k 2 (fun j => ⟨-(54+30*(k:Int)),-(3-54-30*(k:Int)+15*j),-(-3-15*j)⟩) ++
-  (run k 2 (fun j => ⟨-(-3-15*j),-(54+30*(k:Int)),-(3-54-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨-(3-54-30*(k:Int)+15*j),-(-3-15*j),-(54+30*(k:Int))⟩)))) ++
-  ((run k 1 (fun j => ⟨-(54+30*(k:Int)),-(-12-15*j),-(12-54-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(12-54-30*(k:Int)+15*j),-(54+30*(k:Int)),-(-12-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-12-15*j),-(12-54-30*(k:Int)+15*j),-(54+30*(k:Int))⟩))) ++
-  ((run k 1 (fun j => ⟨-(54+30*(k:Int)),-(12-54-30*(k:Int)+15*j),-(-12-15*j)⟩) ++
-  run k 1 (fun j => ⟨-(-12-15*j),-(54+30*(k:Int)),-(12-54-30*(k:Int)+15*j)⟩)) ++
-  (run k 1 (fun j => ⟨-(12-54-30*(k:Int)+15*j),-(-12-15*j),-(54+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨-(48+30*(k:Int)),-(-12-15*j),-(12-48-30*(k:Int)+15*j)⟩))))) ++
-  (((run k 1 (fun j => ⟨-(12-48-30*(k:Int)+15*j),-(48+30*(k:Int)),-(-12-15*j)⟩) ++
-  (run k 1 (fun j => ⟨-(-12-15*j),-(12-48-30*(k:Int)+15*j),-(48+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨-(48+30*(k:Int)),-(12-48-30*(k:Int)+15*j),-(-12-15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨-(-12-15*j),-(48+30*(k:Int)),-(12-48-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨-(12-48-30*(k:Int)+15*j),-(-12-15*j),-(48+30*(k:Int))⟩)) ++
-  (run k 2 (fun j => ⟨(48+30*(k:Int)),(-9-15*j),(9-48-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(9-48-30*(k:Int)+15*j),(48+30*(k:Int)),(-9-15*j)⟩)))) ++
-  ((run k 2 (fun j => ⟨(-9-15*j),(9-48-30*(k:Int)+15*j),(48+30*(k:Int))⟩) ++
-  (run k 1 (fun j => ⟨(48+30*(k:Int)),(9-48-30*(k:Int)+15*j),(-9-15*j)⟩) ++
-  run k 1 (fun j => ⟨(-9-15*j),(48+30*(k:Int)),(9-48-30*(k:Int)+15*j)⟩))) ++
-  ((run k 1 (fun j => ⟨(9-48-30*(k:Int)+15*j),(-9-15*j),(48+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨(51+30*(k:Int)),(-3-15*j),(3-51-30*(k:Int)+15*j)⟩)) ++
-  (run k 2 (fun j => ⟨(3-51-30*(k:Int)+15*j),(51+30*(k:Int)),(-3-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-3-15*j),(3-51-30*(k:Int)+15*j),(51+30*(k:Int))⟩)))))) ++
-  ((((run k 2 (fun j => ⟨(51+30*(k:Int)),(3-51-30*(k:Int)+15*j),(-3-15*j)⟩) ++
-  (run k 2 (fun j => ⟨(-3-15*j),(51+30*(k:Int)),(3-51-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(3-51-30*(k:Int)+15*j),(-3-15*j),(51+30*(k:Int))⟩))) ++
-  (run k 2 (fun j => ⟨(51+30*(k:Int)),(-9-15*j),(9-51-30*(k:Int)+15*j)⟩) ++
-  (run k 2 (fun j => ⟨(9-51-30*(k:Int)+15*j),(51+30*(k:Int)),(-9-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-9-15*j),(9-51-30*(k:Int)+15*j),(51+30*(k:Int))⟩)))) ++
-  ((run k 2 (fun j => ⟨(51+30*(k:Int)),(9-51-30*(k:Int)+15*j),(-9-15*j)⟩) ++
-  (run k 2 (fun j => ⟨(-9-15*j),(51+30*(k:Int)),(9-51-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(9-51-30*(k:Int)+15*j),(-9-15*j),(51+30*(k:Int))⟩))) ++
-  ((run k 1 (fun j => ⟨(51+30*(k:Int)),(-12-15*j),(12-51-30*(k:Int)+15*j)⟩) ++
-  run k 1 (fun j => ⟨(12-51-30*(k:Int)+15*j),(51+30*(k:Int)),(-12-15*j)⟩)) ++
-  (run k 1 (fun j => ⟨(-12-15*j),(12-51-30*(k:Int)+15*j),(51+30*(k:Int))⟩) ++
-  run k 1 (fun j => ⟨(51+30*(k:Int)),(12-51-30*(k:Int)+15*j),(-12-15*j)⟩))))) ++
-  (((run k 1 (fun j => ⟨(-12-15*j),(51+30*(k:Int)),(12-51-30*(k:Int)+15*j)⟩) ++
-  (run k 1 (fun j => ⟨(12-51-30*(k:Int)+15*j),(-12-15*j),(51+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨(57+30*(k:Int)),(-3-15*j),(3-57-30*(k:Int)+15*j)⟩))) ++
-  ((run k 2 (fun j => ⟨(3-57-30*(k:Int)+15*j),(57+30*(k:Int)),(-3-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-3-15*j),(3-57-30*(k:Int)+15*j),(57+30*(k:Int))⟩)) ++
-  (run k 2 (fun j => ⟨(57+30*(k:Int)),(3-57-30*(k:Int)+15*j),(-3-15*j)⟩) ++
-  run k 2 (fun j => ⟨(-3-15*j),(57+30*(k:Int)),(3-57-30*(k:Int)+15*j)⟩)))) ++
-  ((run k 2 (fun j => ⟨(3-57-30*(k:Int)+15*j),(-3-15*j),(57+30*(k:Int))⟩) ++
-  (run k 2 (fun j => ⟨(57+30*(k:Int)),(-9-15*j),(9-57-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(9-57-30*(k:Int)+15*j),(57+30*(k:Int)),(-9-15*j)⟩))) ++
-  ((run k 2 (fun j => ⟨(-9-15*j),(9-57-30*(k:Int)+15*j),(57+30*(k:Int))⟩) ++
-  run k 2 (fun j => ⟨(57+30*(k:Int)),(9-57-30*(k:Int)+15*j),(-9-15*j)⟩)) ++
-  (run k 2 (fun j => ⟨(-9-15*j),(57+30*(k:Int)),(9-57-30*(k:Int)+15*j)⟩) ++
-  run k 2 (fun j => ⟨(9-57-30*(k:Int)+15*j),(-9-15*j),(57+30*(k:Int))⟩)))))))
+def large (p : P) : Prop :=
+  p.x ≥ 111 ∨ p.y ≥ 111 ∨ p.z ≥ 111 ∨ p.x ≤ -111 ∨ p.y ≤ -111 ∨ p.z ≤ -111
+
+def small (p : P) : Prop :=
+  -58 ≤ p.x ∧ p.x ≤ 58 ∧ -58 ≤ p.y ∧ p.y ≤ 58 ∧ -58 ≤ p.z ∧ p.z ≤ 58
+
+def applyPerm : Fin 6 → P → P
+  | 0, p => ⟨p.x, p.y, p.z⟩
+  | 1, p => ⟨p.x, p.z, p.y⟩
+  | 2, p => ⟨p.z, p.x, p.y⟩
+  | 3, p => ⟨p.z, p.y, p.x⟩
+  | 4, p => ⟨p.y, p.z, p.x⟩
+  | 5, p => ⟨p.y, p.x, p.z⟩
+
+def invPerm : Fin 6 → Fin 6
+  | 0 => 0
+  | 1 => 1
+  | 2 => 4
+  | 3 => 3
+  | 4 => 2
+  | 5 => 5
+
+def compPerm : Fin 6 → Fin 6 → Fin 6
+  | 0, σ => σ
+  | 1, 0 => 1 | 1, 1 => 0 | 1, 2 => 3 | 1, 3 => 2 | 1, 4 => 5 | 1, 5 => 4
+  | 2, 0 => 2 | 2, 1 => 5 | 2, 2 => 4 | 2, 3 => 1 | 2, 4 => 0 | 2, 5 => 3
+  | 3, 0 => 3 | 3, 1 => 4 | 3, 2 => 5 | 3, 3 => 0 | 3, 4 => 1 | 3, 5 => 2
+  | 4, 0 => 4 | 4, 1 => 3 | 4, 2 => 0 | 4, 3 => 5 | 4, 4 => 2 | 4, 5 => 1
+  | 5, 0 => 5 | 5, 1 => 2 | 5, 2 => 1 | 5, 3 => 4 | 5, 4 => 3 | 5, 5 => 0
+
+def projEven : Fin 6 → Fin 6
+  | 0 => 0 | 1 => 0 | 2 => 2 | 3 => 4 | 4 => 4 | 5 => 2
+
+def applySign (s : Bool) (p : P) : P := if s then p else ⟨-p.x, -p.y, -p.z⟩
+
+theorem applyPerm_inv (σ : Fin 6) (p : P) : applyPerm (invPerm σ) (applyPerm σ p) = p := by
+  fin_cases σ <;> rfl
+
+theorem applyPerm_inv' (σ : Fin 6) (p : P) : applyPerm σ (applyPerm (invPerm σ) p) = p := by
+  fin_cases σ <;> rfl
+
+theorem applyPerm_comp (τ σ : Fin 6) (p : P) :
+    applyPerm τ (applyPerm σ p) = applyPerm (compPerm τ σ) p := by
+  fin_cases τ <;> fin_cases σ <;> rfl
+
+theorem applyPerm_diag (σ : Fin 6) (q : P) (hq : q.y = q.z) :
+    applyPerm σ q = applyPerm (projEven σ) q := by
+  fin_cases σ <;> cases q <;> simp only [applyPerm, projEven] at hq ⊢ <;> subst hq <;> rfl
+
+theorem projEven_mem (σ : Fin 6) : projEven σ ∈ ([0, 2, 4] : List (Fin 6)) := by
+  fin_cases σ <;> decide
+
+theorem applyPerm_sub (σ : Fin 6) (p q : P) :
+    applyPerm σ (sub p q) = sub (applyPerm σ p) (applyPerm σ q) := by
+  fin_cases σ <;> rfl
+
+theorem applyPerm_plus (σ : Fin 6) (p q : P) :
+    applyPerm σ (plus p q) = plus (applyPerm σ p) (applyPerm σ q) := by
+  fin_cases σ <;> rfl
+
+theorem applySign_inv (s : Bool) (p : P) : applySign s (applySign s p) = p := by
+  cases s <;> cases p <;> simp [applySign]
+
+theorem applySign_sub (s : Bool) (p q : P) :
+    applySign s (sub p q) = sub (applySign s p) (applySign s q) := by
+  cases s <;> cases p <;> cases q <;> (simp only [applySign, sub, Bool.false_eq_true, ite_true, ite_false, P.mk.injEq]; try omega)
+
+theorem applyPerm_plane (σ : Fin 6) (p : P) : plane (applyPerm σ p) ↔ plane p := by
+  fin_cases σ <;> (simp only [applyPerm, plane]; try omega)
+
+theorem applyPerm_large (σ : Fin 6) (p : P) : large (applyPerm σ p) ↔ large p := by
+  fin_cases σ <;> (simp only [applyPerm, large]; try tauto)
+
+theorem applyPerm_small (σ : Fin 6) (p : P) : small (applyPerm σ p) ↔ small p := by
+  fin_cases σ <;> (simp only [applyPerm, small]; try tauto)
+
+theorem applySign_plane (s : Bool) (p : P) : plane (applySign s p) ↔ plane p := by
+  cases s <;> (simp only [applySign, plane, Bool.false_eq_true, ite_true, ite_false]; try omega)
+
+theorem applySign_large (s : Bool) (p : P) : large (applySign s p) ↔ large p := by
+  cases s <;> (simp only [applySign, large, Bool.false_eq_true, ite_true, ite_false]; try omega)
+
+theorem applySign_small (s : Bool) (p : P) : small (applySign s p) ↔ small p := by
+  cases s <;> (simp only [applySign, small, Bool.false_eq_true, ite_true, ite_false]; try omega)
+
+private theorem applyPerm1_Far (p d : P) (h : Far p d) :
+    Far (applyPerm 1 p) (applyPerm 1 d) := by
+  rcases h with ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ |
+                ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩
+  · exact Or.inr (Or.inl ⟨rfl, h⟩)
+  · exact Or.inl ⟨rfl, h⟩
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩)))))
+  · exact Or.inr (Or.inr (Or.inl ⟨rfl, h⟩))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h.1, h.2.2, h.2.1⟩))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h.1, h.2.2, h.2.1⟩)))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h.1, h.2.2, h.2.1⟩))))))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, h.1, h.2.2, h.2.1⟩))))))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h.1, h.2.2, h.2.1⟩))))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h.1, h.2.2, h.2.1⟩)))))))))
+
+private theorem applyPerm2_Far (p d : P) (h : Far p d) :
+    Far (applyPerm 2 p) (applyPerm 2 d) := by
+  rcases h with ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ |
+                ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩)))
+  · exact Or.inr (Or.inr (Or.inl ⟨rfl, h⟩))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩))))
+  · exact Or.inl ⟨rfl, h⟩
+  · exact Or.inr (Or.inl ⟨rfl, h⟩)
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩))))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩)))))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩))))))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, h⟩))))))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩)))))))
+
+theorem applyPerm_Far_imp (σ : Fin 6) (p d : P) (h : Far p d) :
+    Far (applyPerm σ p) (applyPerm σ d) := by
+  fin_cases σ
+  · exact h
+  · exact applyPerm1_Far p d h
+  · exact applyPerm2_Far p d h
+  · exact applyPerm1_Far _ _ (applyPerm2_Far p d h)
+  · exact applyPerm2_Far _ _ (applyPerm2_Far p d h)
+  · exact applyPerm2_Far _ _ (applyPerm1_Far p d h)
+
+theorem applySign_Far_imp (s : Bool) (p d : P) (h : Far p d) :
+    Far (applySign s p) (applySign s d) := by
+  cases s
+  · rcases h with ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ |
+                  ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩
+    · exact Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩))))
+    · exact Or.inl ⟨rfl, by simp [applySign]; omega⟩
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩)))))
+    · exact Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩)
+    · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩)))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩)))))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩))))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩)))))))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩))))))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, by simp [applySign]; omega⟩))))))))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by simp [applySign]; omega⟩))))))))))
+  · exact h
+
+theorem applyPerm_hit (σ : Fin 6) (s t : Bool) (d : P) :
+    hit s t (applyPerm σ d) = hit s t d := by
+  apply Bool.eq_iff_iff.mpr
+  cases d with | mk x y z =>
+  fin_cases σ <;> cases s <;> cases t <;>
+    (dsimp only [hit, applyPerm];
+     simp only [beq_iff_eq, Bool.false_eq_true, Bool.true_eq_false, ite_true, ite_false, decide_eq_true_eq];
+     try tauto)
+
+theorem applyPerm_steps (σ : Fin 6) (n : Nat) (d : P) :
+    applyPerm σ d ∈ steps n ↔ d ∈ steps n := by
+  unfold steps
+  generalize (match n % 4 with | 0 => (-3 : Int) | 1 => -2 | 2 => 3 | _ => 2) = t
+  cases d
+  fin_cases σ <;> simp only [applyPerm, List.mem_cons, List.not_mem_nil, or_false, P.mk.injEq] <;>
+    tauto
+
+def isCanon (p : P) : Prop := p.x ≤ p.y ∧ p.y ≤ p.z
+def isCanonB (p : P) : Bool := decide (p.x ≤ p.y ∧ p.y ≤ p.z)
+
+def canonPerm (p : P) : Fin 6 :=
+  if p.x ≤ p.y then
+    if p.y ≤ p.z then 0
+    else if p.x ≤ p.z then 1
+    else 2
+  else
+    if p.x ≤ p.z then 5
+    else if p.y ≤ p.z then 4
+    else 3
+
+def canon (p : P) : P := applyPerm (canonPerm p) p
+
+theorem canon_isCanon (p : P) : isCanon (canon p) := by
+  unfold canon canonPerm isCanon
+  split_ifs <;> simp only [applyPerm] <;> omega
+
+theorem sorted_perm_eq {p q : P} (σ : Fin 6) (hp : isCanon p) (hq : isCanon q)
+    (h : q = applyPerm σ p) : q = p := by
+  fin_cases σ <;> cases p <;> cases q <;>
+    simp only [applyPerm, isCanon, P.mk.injEq] at hp hq h ⊢ <;> omega
+
+/-! ### 分段轨道表示与统一验证引理 -/
+
+structure Seg where
+  pos : Bool
+  perm : Fin 6
+  corner : Bool
+  h : Int
+  a : Int
+  c : Nat
+  deriving DecidableEq
+
+inductive Orb where
+  | o6 (pos : Bool) (h a : Int) (c : Nat)
+  | o6C (pos : Bool) (h a : Int)
+  | o3C (pos : Bool) (h a : Int)
+
+def orbSegs : Orb → List Seg
+  | .o6 pos h a c => [0, 1, 2, 3, 4, 5].map fun σ => ⟨pos, σ, false, h, a, c⟩
+  | .o6C pos h a  => [0, 1, 2, 3, 4, 5].map fun σ => ⟨pos, σ, true, h, a, 0⟩
+  | .o3C pos h a  => [0, 2, 4].map fun σ => ⟨pos, σ, true, h, a, 0⟩
+
+def basePt (s : Seg) (k j : Int) : P :=
+  if s.corner then
+    ⟨s.h + 30 * k, -s.a - 15 * k, s.a - s.h - 15 * k⟩
+  else
+    ⟨s.h + 30 * k, -s.a - 15 * j, s.a - s.h - 30 * k + 15 * j⟩
+
+def evalPt (s : Seg) (k j : Int) : P :=
+  applyPerm s.perm (applySign s.pos (basePt s k j))
+
+def evalSeg (k : Nat) (s : Seg) : List P :=
+  if s.corner then [evalPt s k 0]
+  else (List.range (k + s.c)).map fun (j : Nat) => evalPt s k j
+
+def evalSegs (k : Nat) (ss : List Seg) : List P := ss.flatMap (evalSeg k)
+
+theorem mem_evalSeg {k : Nat} {s : Seg} {p : P} :
+    p ∈ evalSeg k s ↔
+      if s.corner then p = evalPt s k 0
+      else ∃ j : Int, 0 ≤ j ∧ j < (k : Int) + s.c ∧ evalPt s k j = p := by
+  unfold evalSeg
+  cases s.corner
+  · simp only [Bool.false_eq_true, ite_false, List.mem_map, List.mem_range]
+    constructor
+    · rintro ⟨j, hj, rfl⟩; exact ⟨j, by omega, by omega, rfl⟩
+    · rintro ⟨j, hj, hu, rfl⟩; exact ⟨j.toNat, by omega, by rw [Int.toNat_of_nonneg hj]⟩
+  · simp
+
+private theorem shiftBaseRun (k : Nat) (p d : P) (hd : Far p d) (h a : Int) (c : Nat)
+    (ha : 0 ≤ a ∧ a ≤ 15 ∧ -30 ≤ h - 2 * a - 30 * (c : Int) ∧ h - 2 * a - 30 * (c : Int) ≤ 12)
+    (hh : 20 ≤ h ∧ h ≤ 58) :
+    (∃ j : Int, 0 ≤ j ∧ j < ((k + 1 : Nat) : Int) + c ∧
+      (⟨h + 30 * ((k + 1 : Nat) : Int), -a - 15 * j, a - h - 30 * ((k + 1 : Nat) : Int) + 15 * j⟩ : P) = p) ↔
+    (∃ j : Int, 0 ≤ j ∧ j < (k : Int) + c ∧
+      (⟨h + 30 * (k : Int), -a - 15 * j, a - h - 30 * (k : Int) + 15 * j⟩ : P) = sub p d) := by
+  rcases hd with ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ |
+                 ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor
+    · rintro ⟨j, hj, hu, e⟩; refine ⟨j - 1, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega
+    · rintro ⟨j, hj, hu, e⟩; refine ⟨j + 1, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+  · constructor <;> (rintro ⟨j, hj, hu, e⟩; refine ⟨j, ?_⟩; cases p; simp only [sub, P.mk.injEq] at *; omega)
+
+private theorem shiftBaseCorner (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
+    (ha : 0 ≤ a ∧ a ≤ h ∧ -12 ≤ h - 2 * a ∧ h - 2 * a ≤ 12) (hh : 20 ≤ h ∧ h ≤ 58) :
+    p = ⟨h + 30 * ((k + 1 : Nat) : Int), -a - 15 * ((k + 1 : Nat) : Int), a - h - 15 * ((k + 1 : Nat) : Int)⟩ ↔
+    sub p d = ⟨h + 30 * (k : Int), -a - 15 * (k : Int), a - h - 15 * (k : Int)⟩ := by
+  rcases hd with ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ |
+                 ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ | ⟨rfl, hg⟩ <;>
+    (cases p; simp only [sub, P.mk.injEq] at *; constructor <;> intro e <;> omega)
+
+def validShift (s : Seg) : Bool :=
+  decide (20 ≤ s.h ∧ s.h ≤ 58) &&
+  if s.corner then
+    decide (0 ≤ s.a ∧ s.a ≤ s.h ∧ -12 ≤ s.h - 2 * s.a ∧ s.h - 2 * s.a ≤ 12)
+  else
+    decide (0 ≤ s.a ∧ s.a ≤ 15 ∧ -30 ≤ s.h - 2 * s.a - 30 * (s.c : Int) ∧
+      s.h - 2 * s.a - 30 * (s.c : Int) ≤ 12)
+
+theorem shiftSeg (s : Seg) (hs : validShift s = true) (k : Nat) (p d : P) (hd : Far p d) :
+    p ∈ evalSeg (k + 1) s ↔ sub p d ∈ evalSeg k s := by
+  let p' := applySign s.pos (applyPerm (invPerm s.perm) p)
+  let d' := applySign s.pos (applyPerm (invPerm s.perm) d)
+  have hd' : Far p' d' := applySign_Far_imp s.pos _ _ (applyPerm_Far_imp (invPerm s.perm) p d hd)
+  have hsub : applySign s.pos (applyPerm (invPerm s.perm) (sub p d)) = sub p' d' := by
+    rw [applyPerm_sub, applySign_sub]
+  have heq : ∀ (m j : Int) (q : P), evalPt s m j = q ↔ basePt s m j = applySign s.pos (applyPerm (invPerm s.perm) q) := by
+    intro m j q
+    unfold evalPt
+    constructor
+    · rintro rfl; rw [applyPerm_inv, applySign_inv]
+    · intro h; rw [h, applySign_inv, applyPerm_inv']
+  simp only [validShift, Bool.and_eq_true, decide_eq_true_eq] at hs
+  rw [mem_evalSeg, mem_evalSeg]
+  cases hc : s.corner
+  · simp only [hc, Bool.false_eq_true, ite_false, decide_eq_true_eq] at hs ⊢
+    simp only [heq, hsub, basePt, hc, Bool.false_eq_true, ite_false]
+    exact shiftBaseRun k p' d' hd' s.h s.a s.c hs.2 hs.1
+  · simp only [hc, ite_true, decide_eq_true_eq] at hs ⊢
+    rw [eq_comm, heq, eq_comm (a := sub p d), heq, hsub]
+    simp only [basePt, hc, ite_true]
+    simpa only [eq_comm] using shiftBaseCorner k p' d' hd' s.h s.a hs.2 hs.1
+
+theorem trans_evalSegs (ss : List Seg) (h : ss.all validShift = true) (k : Nat) (p d : P)
+    (hd : Far p d) : p ∈ evalSegs (k + 1) ss ↔ sub p d ∈ evalSegs k ss := by
+  simp only [evalSegs, List.mem_flatMap]
+  apply exists_congr
+  intro s
+  apply and_congr_right
+  intro hs
+  exact shiftSeg s (List.all_eq_true.mp h s hs) k p d hd
+
+def validBound (s : Seg) : Bool :=
+  decide (21 ≤ s.h ∧ s.h ≤ 58) &&
+  if s.corner then
+    decide (0 ≤ s.a ∧ s.a ≤ s.h)
+  else
+    decide (s.c = 0 ∨ (0 ≤ s.a ∧ s.a + 15 * ((s.c : Int) - 1) ≤ 58 ∧
+      s.h - s.a ≤ 58 ∧ s.a - s.h + 15 * ((s.c : Int) - 1) ≤ 58))
+
+theorem bounds_evalSegs (ss : List Seg) (h : ss.all validBound = true) (k : Nat) (p : P)
+    (hp : p ∈ evalSegs k ss) : plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
+  simp only [evalSegs, List.mem_flatMap] at hp
+  obtain ⟨s, hs, hp⟩ := hp
+  have hb := List.all_eq_true.mp h s hs
+  simp only [validBound, Bool.and_eq_true, decide_eq_true_eq] at hb
+  rw [mem_evalSeg] at hp
+  cases hc : s.corner
+  · simp only [hc, Bool.false_eq_true, ite_false, decide_eq_true_eq] at hb hp
+    obtain ⟨j, hj, hu, rfl⟩ := hp
+    simp only [evalPt, applyPerm_plane, applyPerm_large, applyPerm_small,
+      applySign_plane, applySign_large, applySign_small]
+    simp only [basePt, hc, Bool.false_eq_true, ite_false, plane, large, small]
+    refine ⟨by omega, fun hk => by omega, fun hk => ?_⟩
+    rcases hb.2 with hc0 | hcpos <;> omega
+  · simp only [hc, ite_true, decide_eq_true_eq] at hb hp
+    subst hp
+    simp only [evalPt, applyPerm_plane, applyPerm_large, applyPerm_small,
+      applySign_plane, applySign_large, applySign_small]
+    simp only [basePt, hc, ite_true, plane, large, small]
+    exact ⟨by omega, fun hk => by omega, fun hk => by omega⟩
+
+def segLenK (ss : List Seg) : Nat := (ss.filter fun s => !s.corner).length
+def segLenC (ss : List Seg) : Nat :=
+  ss.foldl (fun acc s => acc + if s.corner then 1 else s.c) 0
+
+private theorem foldl_add_shift (ss : List Seg) (acc : Nat) :
+    ss.foldl (fun a s => a + if s.corner then 1 else s.c) acc =
+      acc + ss.foldl (fun a s => a + if s.corner then 1 else s.c) 0 := by
+  induction ss generalizing acc with
+  | nil => simp
+  | cons s ss ih =>
+    simp only [List.foldl_cons, Nat.zero_add]
+    rw [ih, ih (if s.corner then 1 else s.c)]
+    omega
+
+theorem length_evalSegs (k : Nat) (ss : List Seg) :
+    (evalSegs k ss).length = segLenK ss * k + segLenC ss := by
+  induction ss with
+  | nil => simp [evalSegs, segLenK, segLenC]
+  | cons s ss ih =>
+    simp only [evalSegs, List.flatMap_cons, List.length_append, segLenK, segLenC,
+      List.filter_cons, List.foldl_cons, Nat.zero_add]
+    rw [foldl_add_shift]
+    change (evalSeg k s).length + (evalSegs k ss).length = _
+    rw [ih]
+    unfold evalSeg segLenK segLenC
+    cases s.corner <;> simp [Nat.add_mul] <;> omega
+
+/-! ### 可判定的分段互斥检验与无重复性 -/
+
+private def pCoord : Fin 3 → P → Int
+  | 0, p => p.x
+  | 1, p => p.y
+  | 2, p => p.z
+
+private def sel3 (x y z : α) : Fin 3 → α
+  | 0 => x
+  | 1 => y
+  | 2 => z
+
+private def permTriple (σ : Fin 6) (x y z : α) (d : Fin 3) : α :=
+  match σ with
+  | 0 => sel3 x y z d
+  | 1 => sel3 x z y d
+  | 2 => sel3 z x y d
+  | 3 => sel3 z y x d
+  | 4 => sel3 y z x d
+  | 5 => sel3 y x z d
+
+private def segForm (s : Seg) (d : Fin 3) : Int × Int × Int :=
+  let sgn : Int := if s.pos then 1 else -1
+  let fx : Int × Int × Int := (sgn * 30, 0, sgn * s.h)
+  let fy : Int × Int × Int :=
+    if s.corner then (sgn * (-15), 0, sgn * (-s.a)) else (0, sgn * (-15), sgn * (-s.a))
+  let fz : Int × Int × Int :=
+    if s.corner then (sgn * (-15), 0, sgn * (s.a - s.h))
+    else (sgn * (-30), sgn * 15, sgn * (s.a - s.h))
+  permTriple s.perm fx fy fz d
+
+private theorem evalPt_coord (s : Seg) (k j : Int) (d : Fin 3) :
+    let (ak, aj, b) := segForm s d
+    pCoord d (evalPt s k j) = ak * k + aj * j + b ∧ ak % 15 = 0 ∧ aj % 15 = 0 := by
+  cases s with
+  | mk pos perm corner h a c =>
+    cases pos <;> cases corner <;> fin_cases perm <;> fin_cases d <;>
+    (simp only [segForm, permTriple, sel3, evalPt, applyPerm, applySign, basePt, pCoord,
+      Bool.false_eq_true, ite_true, ite_false];
+     exact ⟨by ring, by omega, by omega⟩)
+
+private def coordBounds (ak aj b : Int) (ic : Bool) (c : Nat) : (Int × Int) × (Int × Int) :=
+  if ic then ((ak, b), (ak, b))
+  else if 0 ≤ aj then ((ak, b), (ak + aj, b + aj * ((c : Int) - 1)))
+  else ((ak + aj, b + aj * ((c : Int) - 1)), (ak, b))
+
+private theorem coordBounds_spec (ak aj b : Int) (ic : Bool) (c : Nat) (k j : Int)
+    (hj : if ic then j = 0 else 0 ≤ j ∧ j ≤ k + (c : Int) - 1) :
+    let ((lk, lb), (uk, ub)) := coordBounds ak aj b ic c
+    lk * k + lb ≤ ak * k + aj * j + b ∧ ak * k + aj * j + b ≤ uk * k + ub := by
+  unfold coordBounds
+  cases ic
+  · simp only [Bool.false_eq_true, ite_false] at hj ⊢
+    split_ifs with h
+    · constructor <;> nlinarith
+    · constructor <;> nlinarith
+  · simp only [ite_true] at hj ⊢
+    subst hj
+    constructor <;> omega
+
+def segsDisjointAt (s1 s2 : Seg) (d : Fin 3) : Bool :=
+  let (ak1, aj1, b1) := segForm s1 d
+  let (ak2, aj2, b2) := segForm s2 d
+  let kmin : Int := if (!s1.corner && s1.c == 0) || (!s2.corner && s2.c == 0) then 1 else 0
+  let ((l1k, l1b), (u1k, u1b)) := coordBounds ak1 aj1 b1 s1.corner s1.c
+  let ((l2k, l2b), (u2k, u2b)) := coordBounds ak2 aj2 b2 s2.corner s2.c
+  decide (b1 % 15 ≠ b2 % 15) ||
+  decide (u1k ≤ l2k ∧ u1k * kmin + u1b < l2k * kmin + l2b) ||
+  decide (u2k ≤ l1k ∧ u2k * kmin + u2b < l1k * kmin + l1b)
+
+def segsDisjoint (s1 s2 : Seg) : Bool :=
+  segsDisjointAt s1 s2 0 || segsDisjointAt s1 s2 1 || segsDisjointAt s1 s2 2
+
+private theorem segsDisjointAt_sound (s1 s2 : Seg) (d : Fin 3)
+    (h : segsDisjointAt s1 s2 d = true) (k : Nat) (p : P)
+    (h1 : p ∈ evalSeg k s1) (h2 : p ∈ evalSeg k s2) : False := by
+  rw [mem_evalSeg] at h1 h2
+  have ⟨j1, hj1, he1⟩ : ∃ j1 : Int, (if s1.corner then j1 = 0 else 0 ≤ j1 ∧ j1 ≤ (k : Int) + s1.c - 1) ∧ evalPt s1 k j1 = p := by
+    cases hc1 : s1.corner
+    · simp only [hc1, Bool.false_eq_true, ite_false] at h1 ⊢
+      obtain ⟨j, a, b, rfl⟩ := h1; exact ⟨j, ⟨a, by omega⟩, rfl⟩
+    · simp only [hc1, ite_true] at h1 ⊢; exact ⟨0, rfl, h1.symm⟩
+  have ⟨j2, hj2, he2⟩ : ∃ j2 : Int, (if s2.corner then j2 = 0 else 0 ≤ j2 ∧ j2 ≤ (k : Int) + s2.c - 1) ∧ evalPt s2 k j2 = p := by
+    cases hc2 : s2.corner
+    · simp only [hc2, Bool.false_eq_true, ite_false] at h2 ⊢
+      obtain ⟨j, a, b, rfl⟩ := h2; exact ⟨j, ⟨a, by omega⟩, rfl⟩
+    · simp only [hc2, ite_true] at h2 ⊢; exact ⟨0, rfl, h2.symm⟩
+  have hkmin : (if (!s1.corner && s1.c == 0) || (!s2.corner && s2.c == 0) then (1 : Int) else 0) ≤ (k : Int) := by
+    split_ifs with hm
+    · simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hm
+      rcases hm with ⟨hc1, h0⟩ | ⟨hc2, h0⟩
+      · simp only [hc1, Bool.false_eq_true, ite_false, h0] at hj1; omega
+      · simp only [hc2, Bool.false_eq_true, ite_false, h0] at hj2; omega
+    · omega
+  have hf1 := evalPt_coord s1 k j1 d
+  have hf2 := evalPt_coord s2 k j2 d
+  rcases hsf1 : segForm s1 d with ⟨ak1, aj1, b1⟩
+  rcases hsf2 : segForm s2 d with ⟨ak2, aj2, b2⟩
+  rw [hsf1, he1] at hf1
+  rw [hsf2, he2] at hf2
+  dsimp only at hf1 hf2
+  have hb1 := coordBounds_spec ak1 aj1 b1 s1.corner s1.c k j1 hj1
+  have hb2 := coordBounds_spec ak2 aj2 b2 s2.corner s2.c k j2 hj2
+  rcases hcb1 : coordBounds ak1 aj1 b1 s1.corner s1.c with ⟨⟨l1k, l1b⟩, ⟨u1k, u1b⟩⟩
+  rcases hcb2 : coordBounds ak2 aj2 b2 s2.corner s2.c with ⟨⟨l2k, l2b⟩, ⟨u2k, u2b⟩⟩
+  rw [hcb1] at hb1
+  rw [hcb2] at hb2
+  dsimp only at hb1 hb2
+  simp only [segsDisjointAt, hsf1, hsf2, hcb1, hcb2, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with (hmod | ⟨hsl, hlt⟩) | ⟨hsl, hlt⟩
+  · have hm1 : (ak1 * (k : Int) + aj1 * j1 + b1) % 15 = b1 % 15 := by
+      rw [Int.add_emod (ak1 * (k : Int) + aj1 * j1), Int.add_emod (ak1 * (k : Int)),
+          Int.mul_emod ak1, hf1.2.1, Int.mul_emod aj1, hf1.2.2]; simp
+    have hm2 : (ak2 * (k : Int) + aj2 * j2 + b2) % 15 = b2 % 15 := by
+      rw [Int.add_emod (ak2 * (k : Int) + aj2 * j2), Int.add_emod (ak2 * (k : Int)),
+          Int.mul_emod ak2, hf2.2.1, Int.mul_emod aj2, hf2.2.2]; simp
+    have heq : ak1 * (k : Int) + aj1 * j1 + b1 = ak2 * (k : Int) + aj2 * j2 + b2 := by
+      rw [← hf1.1, ← hf2.1]
+    rw [heq] at hm1
+    exact hmod (hm1.symm.trans hm2)
+  · simp only [Bool.or_eq_true] at hkmin
+    have hlt' : u1k * (k : Int) + u1b < l2k * (k : Int) + l2b := by nlinarith
+    linarith [hlt', hf1.1, hf2.1, hb1.2, hb2.1]
+  · simp only [Bool.or_eq_true] at hkmin
+    have hlt' : u2k * (k : Int) + u2b < l1k * (k : Int) + l1b := by nlinarith
+    linarith [hlt', hf1.1, hf2.1, hb2.2, hb1.1]
+
+theorem segsDisjoint_sound (s1 s2 : Seg) (h : segsDisjoint s1 s2 = true) (k : Nat) (p : P)
+    (h1 : p ∈ evalSeg k s1) (h2 : p ∈ evalSeg k s2) : False := by
+  simp only [segsDisjoint, Bool.or_eq_true] at h
+  rcases h with (h | h) | h
+  · exact segsDisjointAt_sound s1 s2 0 h k p h1 h2
+  · exact segsDisjointAt_sound s1 s2 1 h k p h1 h2
+  · exact segsDisjointAt_sound s1 s2 2 h k p h1 h2
+
+private theorem evalSeg_nodup (k : Nat) (s : Seg) : (evalSeg k s).Nodup := by
+  unfold evalSeg
+  cases hc : s.corner
+  · simp only [Bool.false_eq_true, ite_false]
+    rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
+    apply List.Pairwise.imp _ List.nodup_range
+    intro a b hab e
+    apply hab
+    have h1 : applySign s.pos (basePt s k a) = applySign s.pos (basePt s k b) := by
+      have := congrArg (applyPerm (invPerm s.perm)) e
+      simpa [evalPt, applyPerm_inv] using this
+    have h2 : basePt s k a = basePt s k b := by
+      have := congrArg (applySign s.pos) h1
+      simpa [applySign_inv] using this
+    simp only [basePt, hc, Bool.false_eq_true, ite_false, P.mk.injEq] at h2
+    omega
+  · simp
+
+def allDisjoint : List Seg → Bool
+  | [] => true
+  | s :: ss => ss.all (segsDisjoint s) && allDisjoint ss
+
+theorem nodup_evalSegs (ss : List Seg) (h : allDisjoint ss = true) (k : Nat) :
+    (evalSegs k ss).Nodup := by
+  induction ss with
+  | nil => simp [evalSegs]
+  | cons s ss ih =>
+    simp only [allDisjoint, Bool.and_eq_true] at h
+    simp only [evalSegs, List.flatMap_cons, List.nodup_append]
+    refine ⟨evalSeg_nodup k s, ih h.2, ?_⟩
+    intro p hp q hq heq
+    subst heq
+    simp only [List.mem_flatMap] at hq
+    obtain ⟨s', hs', hp'⟩ := hq
+    exact segsDisjoint_sound s s' (List.all_eq_true.mp h.1 s' hs') k p hp hp'
+
+def validOrb : Orb → Bool
+  | .o6 _ _ _ _ => true
+  | .o6C _ _ _ => true
+  | .o3C _ h a => decide (2 * a = h)
+
+private theorem mem_fin6 (ρ : Fin 6) : ρ ∈ ([0, 1, 2, 3, 4, 5] : List (Fin 6)) := by
+  fin_cases ρ <;> decide
+
+theorem orb_perm (o : Orb) (ho : validOrb o = true) (k : Nat) (τ : Fin 6) (p : P)
+    (hp : p ∈ evalSegs k (orbSegs o)) : applyPerm τ p ∈ evalSegs k (orbSegs o) := by
+  cases o with
+  | o6 pos h a c =>
+    simp only [orbSegs, evalSegs, List.mem_flatMap, List.mem_map] at hp ⊢
+    obtain ⟨s, ⟨σ, _, rfl⟩, hp⟩ := hp
+    refine ⟨⟨pos, compPerm τ σ, false, h, a, c⟩, ⟨compPerm τ σ, mem_fin6 _, rfl⟩, ?_⟩
+    rw [mem_evalSeg] at hp ⊢
+    simp only [Bool.false_eq_true, ite_false] at hp ⊢
+    obtain ⟨j, hj, hu, rfl⟩ := hp
+    exact ⟨j, hj, hu, by simp only [evalPt, basePt, applyPerm_comp]⟩
+  | o6C pos h a =>
+    simp only [orbSegs, evalSegs, List.mem_flatMap, List.mem_map] at hp ⊢
+    obtain ⟨s, ⟨σ, _, rfl⟩, hp⟩ := hp
+    refine ⟨⟨pos, compPerm τ σ, true, h, a, 0⟩, ⟨compPerm τ σ, mem_fin6 _, rfl⟩, ?_⟩
+    rw [mem_evalSeg] at hp ⊢
+    simp only [ite_true] at hp ⊢
+    subst hp; simp only [evalPt, basePt, applyPerm_comp]
+  | o3C pos h a =>
+    simp only [validOrb, decide_eq_true_eq] at ho
+    simp only [orbSegs, evalSegs, List.mem_flatMap, List.mem_map] at hp ⊢
+    obtain ⟨s, ⟨σ, _, rfl⟩, hp⟩ := hp
+    refine ⟨⟨pos, projEven (compPerm τ σ), true, h, a, 0⟩, ⟨projEven (compPerm τ σ), projEven_mem _, rfl⟩, ?_⟩
+    rw [mem_evalSeg] at hp ⊢
+    simp only [ite_true] at hp ⊢
+    subst hp
+    simp only [evalPt, basePt, ite_true, applyPerm_comp]
+    apply applyPerm_diag
+    cases pos <;> simp only [applySign, Bool.false_eq_true, ite_true, ite_false] <;> omega
+
+theorem orbs_perm (os : List Orb) (hos : os.all validOrb = true) (k : Nat) (τ : Fin 6) (p : P)
+    (hp : p ∈ evalSegs k (os.flatMap orbSegs)) : applyPerm τ p ∈ evalSegs k (os.flatMap orbSegs) := by
+  simp only [evalSegs, List.mem_flatMap] at hp ⊢
+  obtain ⟨s, ⟨o, ho, hs⟩, hp⟩ := hp
+  have h1 : p ∈ evalSegs k (orbSegs o) := List.mem_flatMap.mpr ⟨s, hs, hp⟩
+  have h2 := orb_perm o (List.all_eq_true.mp hos o ho) k τ p h1
+  obtain ⟨s', hs', hp'⟩ := List.mem_flatMap.mp h2
+  exact ⟨s', ⟨o, ho, hs'⟩, hp'⟩
+
+/-! ### 八个同余类的轨道表 -/
+
+def orbs0 : List Orb :=
+  [.o6 false 21 6 1, .o6 false 30 6 1, .o6 false 30 15 0, .o6 true 30 0 1, .o3C true 30 15]
+def orbs1 : List Orb :=
+  [.o6 false 25 8 1, .o6 false 28 2 1, .o6 false 28 8 1, .o6 false 28 11 0,
+   .o6 false 34 2 1, .o6 false 34 8 1, .o6 true 26 13 0, .o3C true 26 13,
+   .o6 true 32 4 1, .o6 true 32 13 1]
+def orbs2 : List Orb :=
+  [.o6 false 37 14 1, .o6 true 29 7 1, .o6 true 38 1 2, .o6 true 38 7 1,
+   .o3C false 28 14, .o6C false 31 14]
+def orbs3 : List Orb :=
+  [.o6 false 33 12 1, .o6 false 39 3 2, .o6 false 39 12 1, .o6 true 33 9 1,
+   .o6 true 36 3 1, .o3C true 36 18, .o6 true 36 9 1, .o6 true 36 12 1,
+   .o6 true 42 3 2, .o6 true 42 9 1, .o3C false 24 12]
+def orbs4 : List Orb :=
+  [.o6 false 36 6 1, .o6 false 45 6 2, .o6 false 45 15 1, .o6 true 45 0 2]
+def orbs5 : List Orb :=
+  [.o6 false 40 8 1, .o6 false 43 2 2, .o6 false 43 8 1, .o6 false 43 11 1,
+   .o6 false 49 2 2, .o6 false 49 8 2, .o6 true 41 13 1, .o6 true 47 4 2, .o6 true 47 13 1]
+def orbs6 : List Orb :=
+  [.o6 false 52 14 1, .o6 true 44 7 1, .o3C true 44 22, .o6 true 53 1 2, .o6 true 53 7 2]
+def orbs7 : List Orb :=
+  [.o6 false 48 12 1, .o6 false 54 3 2, .o6 false 54 12 1, .o6 true 48 9 1,
+   .o3C true 48 24, .o6 true 51 3 2, .o6 true 51 9 2, .o6 true 51 12 1,
+   .o6 true 57 3 2, .o6 true 57 9 2]
+
+def orbsAt : Nat → List Orb
+  | 0 => orbs0 | 1 => orbs1 | 2 => orbs2 | 3 => orbs3
+  | 4 => orbs4 | 5 => orbs5 | 6 => orbs6 | _ => orbs7
+
+def segsAt (r : Nat) : List Seg := (orbsAt r).flatMap orbSegs
 
 def layer (n : Nat) : List P :=
   match n with
-  | 0 => [⟨0,0,0⟩]
-  | 1 => [⟨-4,2,2⟩, ⟨2,-4,2⟩, ⟨2,2,-4⟩]
-  | 2 => [⟨-7,-1,8⟩, ⟨-7,8,-1⟩, ⟨-1,-7,8⟩, ⟨-1,8,-7⟩, ⟨8,-7,-1⟩, ⟨8,-1,-7⟩]
-  | 3 => [⟨-9,-3,12⟩, ⟨-9,3,6⟩, ⟨-9,6,3⟩, ⟨-9,12,-3⟩, ⟨-3,-9,12⟩, ⟨-3,-3,6⟩, ⟨-3,6,-3⟩, ⟨-3,12,-9⟩, ⟨3,-9,6⟩, ⟨3,6,-9⟩, ⟨6,-9,3⟩, ⟨6,-3,-3⟩, ⟨6,3,-9⟩, ⟨12,-9,-3⟩, ⟨12,-3,-9⟩]
-  | 4 => [⟨-15,0,15⟩, ⟨-15,6,9⟩, ⟨-15,9,6⟩, ⟨-15,15,0⟩, ⟨0,-15,15⟩, ⟨0,15,-15⟩, ⟨6,-15,9⟩, ⟨6,9,-15⟩, ⟨9,-15,6⟩, ⟨9,6,-15⟩, ⟨15,-15,0⟩, ⟨15,0,-15⟩]
-  | 5 => [⟨-19,2,17⟩, ⟨-19,8,11⟩, ⟨-19,11,8⟩, ⟨-19,17,2⟩, ⟨-13,-4,17⟩, ⟨-13,2,11⟩, ⟨-13,11,2⟩, ⟨-13,17,-4⟩, ⟨-4,-13,17⟩, ⟨-4,17,-13⟩, ⟨2,-19,17⟩, ⟨2,-13,11⟩, ⟨2,11,-13⟩, ⟨2,17,-19⟩, ⟨8,-19,11⟩, ⟨8,11,-19⟩, ⟨11,-19,8⟩, ⟨11,-13,2⟩, ⟨11,2,-13⟩, ⟨11,8,-19⟩, ⟨17,-19,2⟩, ⟨17,-13,-4⟩, ⟨17,-4,-13⟩, ⟨17,2,-19⟩]
-  | 6 => [⟨-22,-1,23⟩, ⟨-22,23,-1⟩, ⟨-16,-7,23⟩, ⟨-16,23,-7⟩, ⟨-7,-16,23⟩, ⟨-7,-7,14⟩, ⟨-7,14,-7⟩, ⟨-7,23,-16⟩, ⟨-1,-22,23⟩, ⟨-1,23,-22⟩, ⟨14,-7,-7⟩, ⟨23,-22,-1⟩, ⟨23,-16,-7⟩, ⟨23,-7,-16⟩, ⟨23,-1,-22⟩]
-  | 7 => [⟨-24,-3,27⟩, ⟨-24,3,21⟩, ⟨-24,21,3⟩, ⟨-24,27,-3⟩, ⟨-18,-9,27⟩, ⟨-18,-3,21⟩, ⟨-18,21,-3⟩, ⟨-18,27,-9⟩, ⟨-12,-9,21⟩, ⟨-12,21,-9⟩, ⟨-9,-18,27⟩, ⟨-9,-12,21⟩, ⟨-9,-9,18⟩, ⟨-9,18,-9⟩, ⟨-9,21,-12⟩, ⟨-9,27,-18⟩, ⟨-3,-24,27⟩, ⟨-3,-18,21⟩, ⟨-3,21,-18⟩, ⟨-3,27,-24⟩, ⟨3,-24,21⟩, ⟨3,21,-24⟩, ⟨18,-9,-9⟩, ⟨21,-24,3⟩, ⟨21,-18,-3⟩, ⟨21,-12,-9⟩, ⟨21,-9,-12⟩, ⟨21,-3,-18⟩, ⟨21,3,-24⟩, ⟨27,-24,-3⟩, ⟨27,-18,-9⟩, ⟨27,-9,-18⟩, ⟨27,-3,-24⟩]
-  | m+8 =>
-    match m%8 with
-    | 0 => bal0 (m/8)
-    | 1 => bal1 (m/8)
-    | 2 => bal2 (m/8)
-    | 3 => bal3 (m/8)
-    | 4 => bal4 (m/8)
-    | 5 => bal5 (m/8)
-    | 6 => bal6 (m/8)
-    | _ => bal7 (m/8)
+  | 0 => [⟨0, 0, 0⟩]
+  | 1 => [⟨-4, 2, 2⟩, ⟨2, -4, 2⟩, ⟨2, 2, -4⟩]
+  | 2 => [⟨-7, -1, 8⟩, ⟨-7, 8, -1⟩, ⟨-1, -7, 8⟩, ⟨-1, 8, -7⟩, ⟨8, -7, -1⟩, ⟨8, -1, -7⟩]
+  | 3 => [⟨-9, -3, 12⟩, ⟨-9, 3, 6⟩, ⟨-9, 6, 3⟩, ⟨-9, 12, -3⟩, ⟨-3, -9, 12⟩, ⟨-3, -3, 6⟩, ⟨-3, 6, -3⟩, ⟨-3, 12, -9⟩, ⟨3, -9, 6⟩, ⟨3, 6, -9⟩, ⟨6, -9, 3⟩, ⟨6, -3, -3⟩, ⟨6, 3, -9⟩, ⟨12, -9, -3⟩, ⟨12, -3, -9⟩]
+  | 4 => [⟨-15, 0, 15⟩, ⟨-15, 6, 9⟩, ⟨-15, 9, 6⟩, ⟨-15, 15, 0⟩, ⟨0, -15, 15⟩, ⟨0, 15, -15⟩, ⟨6, -15, 9⟩, ⟨6, 9, -15⟩, ⟨9, -15, 6⟩, ⟨9, 6, -15⟩, ⟨15, -15, 0⟩, ⟨15, 0, -15⟩]
+  | 5 => [⟨-19, 2, 17⟩, ⟨-19, 8, 11⟩, ⟨-19, 11, 8⟩, ⟨-19, 17, 2⟩, ⟨-13, -4, 17⟩, ⟨-13, 2, 11⟩, ⟨-13, 11, 2⟩, ⟨-13, 17, -4⟩, ⟨-4, -13, 17⟩, ⟨-4, 17, -13⟩, ⟨2, -19, 17⟩, ⟨2, -13, 11⟩, ⟨2, 11, -13⟩, ⟨2, 17, -19⟩, ⟨8, -19, 11⟩, ⟨8, 11, -19⟩, ⟨11, -19, 8⟩, ⟨11, -13, 2⟩, ⟨11, 2, -13⟩, ⟨11, 8, -19⟩, ⟨17, -19, 2⟩, ⟨17, -13, -4⟩, ⟨17, -4, -13⟩, ⟨17, 2, -19⟩]
+  | 6 => [⟨-22, -1, 23⟩, ⟨-22, 23, -1⟩, ⟨-16, -7, 23⟩, ⟨-16, 23, -7⟩, ⟨-7, -16, 23⟩, ⟨-7, -7, 14⟩, ⟨-7, 14, -7⟩, ⟨-7, 23, -16⟩, ⟨-1, -22, 23⟩, ⟨-1, 23, -22⟩, ⟨14, -7, -7⟩, ⟨23, -22, -1⟩, ⟨23, -16, -7⟩, ⟨23, -7, -16⟩, ⟨23, -1, -22⟩]
+  | 7 => [⟨-24, -3, 27⟩, ⟨-24, 3, 21⟩, ⟨-24, 21, 3⟩, ⟨-24, 27, -3⟩, ⟨-18, -9, 27⟩, ⟨-18, -3, 21⟩, ⟨-18, 21, -3⟩, ⟨-18, 27, -9⟩, ⟨-12, -9, 21⟩, ⟨-12, 21, -9⟩, ⟨-9, -18, 27⟩, ⟨-9, -12, 21⟩, ⟨-9, -9, 18⟩, ⟨-9, 18, -9⟩, ⟨-9, 21, -12⟩, ⟨-9, 27, -18⟩, ⟨-3, -24, 27⟩, ⟨-3, -18, 21⟩, ⟨-3, 21, -18⟩, ⟨-3, 27, -24⟩, ⟨3, -24, 21⟩, ⟨3, 21, -24⟩, ⟨18, -9, -9⟩, ⟨21, -24, 3⟩, ⟨21, -18, -3⟩, ⟨21, -12, -9⟩, ⟨21, -9, -12⟩, ⟨21, -3, -18⟩, ⟨21, 3, -24⟩, ⟨27, -24, -3⟩, ⟨27, -18, -9⟩, ⟨27, -9, -18⟩, ⟨27, -3, -24⟩]
+  | m + 8 => evalSegs (m / 8) (segsAt (m % 8))
 
 def past : Nat → Old
   | 0 => []
-  | n+1 => tagged n (layer n) ++ past n
-def actual (n : Nat) := grow (n+1) (layer n) (past (n+1))
-def Valid (n : Nat) := ∀ p, p ∈ actual n ↔ p ∈ layer (n+1)
+  | n + 1 => tagged n (layer n) ++ past n
 
-/- 在每个足够远的区域内，平移将点列的局部成员关系降到八代前。 -/
-
-set_option maxHeartbeats 12000000 in
-theorem shiftP0L (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨(h+30*((k+1:Nat):Int)),(-a-15*j),(a-h-30*((k+1:Nat):Int)+15*j)⟩) ↔ sub p d ∈ run k c (fun j => ⟨(h+30*(k:Int)),(-a-15*j),(a-h-30*(k:Int)+15*j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftP0R (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨(h+30*((k+1:Nat):Int)),(a-h-30*((k+1:Nat):Int)+15*j),(-a-15*j)⟩) ↔ sub p d ∈ run k c (fun j => ⟨(h+30*(k:Int)),(a-h-30*(k:Int)+15*j),(-a-15*j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftP1L (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨(a-h-30*((k+1:Nat):Int)+15*j),(h+30*((k+1:Nat):Int)),(-a-15*j)⟩) ↔ sub p d ∈ run k c (fun j => ⟨(a-h-30*(k:Int)+15*j),(h+30*(k:Int)),(-a-15*j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftP1R (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨(-a-15*j),(h+30*((k+1:Nat):Int)),(a-h-30*((k+1:Nat):Int)+15*j)⟩) ↔ sub p d ∈ run k c (fun j => ⟨(-a-15*j),(h+30*(k:Int)),(a-h-30*(k:Int)+15*j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftP2L (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨(-a-15*j),(a-h-30*((k+1:Nat):Int)+15*j),(h+30*((k+1:Nat):Int))⟩) ↔ sub p d ∈ run k c (fun j => ⟨(-a-15*j),(a-h-30*(k:Int)+15*j),(h+30*(k:Int))⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftP2R (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨(a-h-30*((k+1:Nat):Int)+15*j),(-a-15*j),(h+30*((k+1:Nat):Int))⟩) ↔ sub p d ∈ run k c (fun j => ⟨(a-h-30*(k:Int)+15*j),(-a-15*j),(h+30*(k:Int))⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN0L (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨-(h+30*((k+1:Nat):Int)),-(-a-15*j),-(a-h-30*((k+1:Nat):Int)+15*j)⟩) ↔ sub p d ∈ run k c (fun j => ⟨-(h+30*(k:Int)),-(-a-15*j),-(a-h-30*(k:Int)+15*j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN0R (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨-(h+30*((k+1:Nat):Int)),-(a-h-30*((k+1:Nat):Int)+15*j),-(-a-15*j)⟩) ↔ sub p d ∈ run k c (fun j => ⟨-(h+30*(k:Int)),-(a-h-30*(k:Int)+15*j),-(-a-15*j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN0C (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (ha : 0 ≤ a ∧ a ≤ h ∧ -12 ≤ h-2*a ∧ h-2*a ≤ 12) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run 0 1 (fun j => ⟨-(h+30*((k+1:Nat):Int)),-(-a-15*((k+1:Nat):Int)+j),-(a-h-15*((k+1:Nat):Int)-j)⟩) ↔ sub p d ∈ run 0 1 (fun j => ⟨-(h+30*(k:Int)),-(-a-15*(k:Int)+j),-(a-h-15*(k:Int)-j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN1L (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨-(a-h-30*((k+1:Nat):Int)+15*j),-(h+30*((k+1:Nat):Int)),-(-a-15*j)⟩) ↔ sub p d ∈ run k c (fun j => ⟨-(a-h-30*(k:Int)+15*j),-(h+30*(k:Int)),-(-a-15*j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN1R (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨-(-a-15*j),-(h+30*((k+1:Nat):Int)),-(a-h-30*((k+1:Nat):Int)+15*j)⟩) ↔ sub p d ∈ run k c (fun j => ⟨-(-a-15*j),-(h+30*(k:Int)),-(a-h-30*(k:Int)+15*j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN1C (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (ha : 0 ≤ a ∧ a ≤ h ∧ -12 ≤ h-2*a ∧ h-2*a ≤ 12) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run 0 1 (fun j => ⟨-(a-h-15*((k+1:Nat):Int)-j),-(h+30*((k+1:Nat):Int)),-(-a-15*((k+1:Nat):Int)+j)⟩) ↔ sub p d ∈ run 0 1 (fun j => ⟨-(a-h-15*(k:Int)-j),-(h+30*(k:Int)),-(-a-15*(k:Int)+j)⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN2L (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨-(-a-15*j),-(a-h-30*((k+1:Nat):Int)+15*j),-(h+30*((k+1:Nat):Int))⟩) ↔ sub p d ∈ run k c (fun j => ⟨-(-a-15*j),-(a-h-30*(k:Int)+15*j),-(h+30*(k:Int))⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN2R (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (c : Nat) (ha : 0 ≤ a ∧ a ≤ 15 ∧ h-2*a-30*c ≤ 12 ∧ -30 ≤ h-2*a-30*c) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run (k+1) c (fun j => ⟨-(a-h-30*((k+1:Nat):Int)+15*j),-(-a-15*j),-(h+30*((k+1:Nat):Int))⟩) ↔ sub p d ∈ run k c (fun j => ⟨-(a-h-30*(k:Int)+15*j),-(-a-15*j),-(h+30*(k:Int))⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j-1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j+1, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-set_option maxHeartbeats 12000000 in
-theorem shiftN2C (k : Nat) (p d : P) (hd : Far p d) (h a : Int)
-    (ha : 0 ≤ a ∧ a ≤ h ∧ -12 ≤ h-2*a ∧ h-2*a ≤ 12) (hh : 20 ≤ h ∧ h ≤ 58) :
-    p ∈ run 0 1 (fun j => ⟨-(-a-15*((k+1:Nat):Int)+j),-(a-h-15*((k+1:Nat):Int)-j),-(h+30*((k+1:Nat):Int))⟩) ↔ sub p d ∈ run 0 1 (fun j => ⟨-(-a-15*(k:Int)+j),-(a-h-15*(k:Int)-j),-(h+30*(k:Int))⟩) := by
-  rw [mem_run,mem_run]
-  rcases hd with ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩ | ⟨rfl,hg⟩
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-  · constructor
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-    · rintro ⟨j,hj,hu,e⟩
-      refine ⟨j, ?_⟩
-      cases p; simp only [sub,P.mk.injEq] at *; omega
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem trans0 (k : Nat) (p d : P) (hd : Far p d) :
-    p ∈ bal0 (k+1) ↔ sub p d ∈ bal0 k := by
-  simp only [bal0,List.mem_append,
-    shiftN0L k p d hd 30 6 1 (by decide) (by decide),
-    shiftN1L k p d hd 30 6 1 (by decide) (by decide),
-    shiftN2L k p d hd 30 6 1 (by decide) (by decide),
-    shiftN0R k p d hd 30 6 1 (by decide) (by decide),
-    shiftN1R k p d hd 30 6 1 (by decide) (by decide),
-    shiftN2R k p d hd 30 6 1 (by decide) (by decide),
-    shiftN0L k p d hd 30 15 0 (by decide) (by decide),
-    shiftN1L k p d hd 30 15 0 (by decide) (by decide),
-    shiftN2L k p d hd 30 15 0 (by decide) (by decide),
-    shiftN0R k p d hd 30 15 0 (by decide) (by decide),
-    shiftN1R k p d hd 30 15 0 (by decide) (by decide),
-    shiftN2R k p d hd 30 15 0 (by decide) (by decide),
-    shiftN0L k p d hd 21 6 1 (by decide) (by decide),
-    shiftN1L k p d hd 21 6 1 (by decide) (by decide),
-    shiftN2L k p d hd 21 6 1 (by decide) (by decide),
-    shiftN0R k p d hd 21 6 1 (by decide) (by decide),
-    shiftN1R k p d hd 21 6 1 (by decide) (by decide),
-    shiftN2R k p d hd 21 6 1 (by decide) (by decide),
-    shiftP0L k p d hd 30 0 2 (by decide) (by decide),
-    shiftP1L k p d hd 30 0 2 (by decide) (by decide),
-    shiftP2L k p d hd 30 0 2 (by decide) (by decide),
-    shiftP0R k p d hd 30 0 1 (by decide) (by decide),
-    shiftP1R k p d hd 30 0 1 (by decide) (by decide),
-    shiftP2R k p d hd 30 0 1 (by decide) (by decide)]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem bounds0 (k : Nat) (p : P) (hp : p ∈ bal0 k) :
-    plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
-  simp only [bal0,List.mem_append,mem_run,or_assoc] at hp
-  rcases hp with ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ <;> simp only [plane,large,small] <;> omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem length0 (k : Nat) : (bal0 k).length = 24*k+21 := by
-  simp only [bal0,List.length_append,run,List.length_map,List.length_range]; omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem nodup0 (k : Nat) : (bal0 k).Nodup := by
-  unfold bal0
-  simp only [List.nodup_append]
-  repeat' apply And.intro
-  all_goals
-    first
-    | rw [run,List.nodup_iff_pairwise_ne,List.pairwise_map]
-      apply List.Pairwise.imp _ List.nodup_range
-      intro a b hab e
-      simp only [P.mk.injEq] at e
-      omega
-    | intro p hp q hq e
-      simp only [List.mem_append,mem_run,or_assoc] at hp hq
-      repeat' (apply Or.elim hq <;> intro hq)
-      all_goals obtain ⟨b,hb,hb',rfl⟩ := hq
-      all_goals repeat' (apply Or.elim hp <;> intro hp)
-      all_goals obtain ⟨a,ha,ha',rfl⟩ := hp; simp only [P.mk.injEq] at e; omega
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem trans1 (k : Nat) (p d : P) (hd : Far p d) :
-    p ∈ bal1 (k+1) ↔ sub p d ∈ bal1 k := by
-  simp only [bal1,List.mem_append,
-    shiftN0L k p d hd 34 2 1 (by decide) (by decide),
-    shiftN1L k p d hd 34 2 1 (by decide) (by decide),
-    shiftN2L k p d hd 34 2 1 (by decide) (by decide),
-    shiftN0R k p d hd 34 2 1 (by decide) (by decide),
-    shiftN1R k p d hd 34 2 1 (by decide) (by decide),
-    shiftN2R k p d hd 34 2 1 (by decide) (by decide),
-    shiftN0L k p d hd 34 8 1 (by decide) (by decide),
-    shiftN1L k p d hd 34 8 1 (by decide) (by decide),
-    shiftN2L k p d hd 34 8 1 (by decide) (by decide),
-    shiftN0R k p d hd 34 8 1 (by decide) (by decide),
-    shiftN1R k p d hd 34 8 1 (by decide) (by decide),
-    shiftN2R k p d hd 34 8 1 (by decide) (by decide),
-    shiftN0L k p d hd 28 2 1 (by decide) (by decide),
-    shiftN1L k p d hd 28 2 1 (by decide) (by decide),
-    shiftN2L k p d hd 28 2 1 (by decide) (by decide),
-    shiftN0R k p d hd 28 2 1 (by decide) (by decide),
-    shiftN1R k p d hd 28 2 1 (by decide) (by decide),
-    shiftN2R k p d hd 28 2 1 (by decide) (by decide),
-    shiftN0L k p d hd 28 8 1 (by decide) (by decide),
-    shiftN1L k p d hd 28 8 1 (by decide) (by decide),
-    shiftN2L k p d hd 28 8 1 (by decide) (by decide),
-    shiftN0R k p d hd 28 8 1 (by decide) (by decide),
-    shiftN1R k p d hd 28 8 1 (by decide) (by decide),
-    shiftN2R k p d hd 28 8 1 (by decide) (by decide),
-    shiftN0L k p d hd 28 11 0 (by decide) (by decide),
-    shiftN1L k p d hd 28 11 0 (by decide) (by decide),
-    shiftN2L k p d hd 28 11 0 (by decide) (by decide),
-    shiftN0R k p d hd 28 11 0 (by decide) (by decide),
-    shiftN1R k p d hd 28 11 0 (by decide) (by decide),
-    shiftN2R k p d hd 28 11 0 (by decide) (by decide),
-    shiftN0L k p d hd 25 8 1 (by decide) (by decide),
-    shiftN1L k p d hd 25 8 1 (by decide) (by decide),
-    shiftN2L k p d hd 25 8 1 (by decide) (by decide),
-    shiftN0R k p d hd 25 8 1 (by decide) (by decide),
-    shiftN1R k p d hd 25 8 1 (by decide) (by decide),
-    shiftN2R k p d hd 25 8 1 (by decide) (by decide),
-    shiftP0L k p d hd 26 13 1 (by decide) (by decide),
-    shiftP1L k p d hd 26 13 1 (by decide) (by decide),
-    shiftP2L k p d hd 26 13 1 (by decide) (by decide),
-    shiftP0R k p d hd 26 13 0 (by decide) (by decide),
-    shiftP1R k p d hd 26 13 0 (by decide) (by decide),
-    shiftP2R k p d hd 26 13 0 (by decide) (by decide),
-    shiftP0L k p d hd 32 4 1 (by decide) (by decide),
-    shiftP1L k p d hd 32 4 1 (by decide) (by decide),
-    shiftP2L k p d hd 32 4 1 (by decide) (by decide),
-    shiftP0R k p d hd 32 4 1 (by decide) (by decide),
-    shiftP1R k p d hd 32 4 1 (by decide) (by decide),
-    shiftP2R k p d hd 32 4 1 (by decide) (by decide),
-    shiftP0L k p d hd 32 13 1 (by decide) (by decide),
-    shiftP1L k p d hd 32 13 1 (by decide) (by decide),
-    shiftP2L k p d hd 32 13 1 (by decide) (by decide),
-    shiftP0R k p d hd 32 13 1 (by decide) (by decide),
-    shiftP1R k p d hd 32 13 1 (by decide) (by decide),
-    shiftP2R k p d hd 32 13 1 (by decide) (by decide)]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem bounds1 (k : Nat) (p : P) (hp : p ∈ bal1 k) :
-    plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
-  simp only [bal1,List.mem_append,mem_run,or_assoc] at hp
-  rcases hp with ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ <;> simp only [plane,large,small] <;> omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem length1 (k : Nat) : (bal1 k).length = 54*k+45 := by
-  simp only [bal1,List.length_append,run,List.length_map,List.length_range]; omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem nodup1 (k : Nat) : (bal1 k).Nodup := by
-  unfold bal1
-  simp only [List.nodup_append]
-  repeat' apply And.intro
-  all_goals
-    first
-    | rw [run,List.nodup_iff_pairwise_ne,List.pairwise_map]
-      apply List.Pairwise.imp _ List.nodup_range
-      intro a b hab e
-      simp only [P.mk.injEq] at e
-      omega
-    | intro p hp q hq e
-      simp only [List.mem_append,mem_run,or_assoc] at hp hq
-      repeat' (apply Or.elim hq <;> intro hq)
-      all_goals obtain ⟨b,hb,hb',rfl⟩ := hq
-      all_goals repeat' (apply Or.elim hp <;> intro hp)
-      all_goals obtain ⟨a,ha,ha',rfl⟩ := hp; simp only [P.mk.injEq] at e; omega
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem trans2 (k : Nat) (p d : P) (hd : Far p d) :
-    p ∈ bal2 (k+1) ↔ sub p d ∈ bal2 k := by
-  simp only [bal2,List.mem_append,
-    shiftN0L k p d hd 37 14 1 (by decide) (by decide),
-    shiftN1L k p d hd 37 14 1 (by decide) (by decide),
-    shiftN2L k p d hd 37 14 1 (by decide) (by decide),
-    shiftN0R k p d hd 37 14 1 (by decide) (by decide),
-    shiftN1R k p d hd 37 14 1 (by decide) (by decide),
-    shiftN2R k p d hd 37 14 1 (by decide) (by decide),
-    shiftN0C k p d hd 31 14 (by decide) (by decide),
-    shiftN1C k p d hd 31 14 (by decide) (by decide),
-    shiftN2C k p d hd 31 14 (by decide) (by decide),
-    shiftN0C k p d hd 31 17 (by decide) (by decide),
-    shiftN1C k p d hd 31 17 (by decide) (by decide),
-    shiftN2C k p d hd 31 17 (by decide) (by decide),
-    shiftN0C k p d hd 28 14 (by decide) (by decide),
-    shiftN1C k p d hd 28 14 (by decide) (by decide),
-    shiftN2C k p d hd 28 14 (by decide) (by decide),
-    shiftP0L k p d hd 29 7 1 (by decide) (by decide),
-    shiftP1L k p d hd 29 7 1 (by decide) (by decide),
-    shiftP2L k p d hd 29 7 1 (by decide) (by decide),
-    shiftP0R k p d hd 29 7 1 (by decide) (by decide),
-    shiftP1R k p d hd 29 7 1 (by decide) (by decide),
-    shiftP2R k p d hd 29 7 1 (by decide) (by decide),
-    shiftP0L k p d hd 38 1 2 (by decide) (by decide),
-    shiftP1L k p d hd 38 1 2 (by decide) (by decide),
-    shiftP2L k p d hd 38 1 2 (by decide) (by decide),
-    shiftP0R k p d hd 38 1 2 (by decide) (by decide),
-    shiftP1R k p d hd 38 1 2 (by decide) (by decide),
-    shiftP2R k p d hd 38 1 2 (by decide) (by decide),
-    shiftP0L k p d hd 38 7 1 (by decide) (by decide),
-    shiftP1L k p d hd 38 7 1 (by decide) (by decide),
-    shiftP2L k p d hd 38 7 1 (by decide) (by decide),
-    shiftP0R k p d hd 38 7 1 (by decide) (by decide),
-    shiftP1R k p d hd 38 7 1 (by decide) (by decide),
-    shiftP2R k p d hd 38 7 1 (by decide) (by decide)]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem bounds2 (k : Nat) (p : P) (hp : p ∈ bal2 k) :
-    plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
-  simp only [bal2,List.mem_append,mem_run,or_assoc] at hp
-  rcases hp with ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ <;> simp only [plane,large,small] <;> omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem length2 (k : Nat) : (bal2 k).length = 24*k+39 := by
-  simp only [bal2,List.length_append,run,List.length_map,List.length_range]; omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem nodup2 (k : Nat) : (bal2 k).Nodup := by
-  unfold bal2
-  simp only [List.nodup_append]
-  repeat' apply And.intro
-  all_goals
-    first
-    | rw [run,List.nodup_iff_pairwise_ne,List.pairwise_map]
-      apply List.Pairwise.imp _ List.nodup_range
-      intro a b hab e
-      simp only [P.mk.injEq] at e
-      omega
-    | intro p hp q hq e
-      simp only [List.mem_append,mem_run,or_assoc] at hp hq
-      repeat' (apply Or.elim hq <;> intro hq)
-      all_goals obtain ⟨b,hb,hb',rfl⟩ := hq
-      all_goals repeat' (apply Or.elim hp <;> intro hp)
-      all_goals obtain ⟨a,ha,ha',rfl⟩ := hp; simp only [P.mk.injEq] at e; omega
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem trans3 (k : Nat) (p d : P) (hd : Far p d) :
-    p ∈ bal3 (k+1) ↔ sub p d ∈ bal3 k := by
-  simp only [bal3,List.mem_append,
-    shiftN0L k p d hd 39 3 2 (by decide) (by decide),
-    shiftN1L k p d hd 39 3 2 (by decide) (by decide),
-    shiftN2L k p d hd 39 3 2 (by decide) (by decide),
-    shiftN0R k p d hd 39 3 2 (by decide) (by decide),
-    shiftN1R k p d hd 39 3 2 (by decide) (by decide),
-    shiftN2R k p d hd 39 3 2 (by decide) (by decide),
-    shiftN0L k p d hd 39 12 1 (by decide) (by decide),
-    shiftN1L k p d hd 39 12 1 (by decide) (by decide),
-    shiftN2L k p d hd 39 12 1 (by decide) (by decide),
-    shiftN0R k p d hd 39 12 1 (by decide) (by decide),
-    shiftN1R k p d hd 39 12 1 (by decide) (by decide),
-    shiftN2R k p d hd 39 12 1 (by decide) (by decide),
-    shiftN0L k p d hd 33 12 1 (by decide) (by decide),
-    shiftN1L k p d hd 33 12 1 (by decide) (by decide),
-    shiftN2L k p d hd 33 12 1 (by decide) (by decide),
-    shiftN0R k p d hd 33 12 1 (by decide) (by decide),
-    shiftN1R k p d hd 33 12 1 (by decide) (by decide),
-    shiftN2R k p d hd 33 12 1 (by decide) (by decide),
-    shiftN0C k p d hd 24 12 (by decide) (by decide),
-    shiftN1C k p d hd 24 12 (by decide) (by decide),
-    shiftN2C k p d hd 24 12 (by decide) (by decide),
-    shiftP0L k p d hd 33 9 1 (by decide) (by decide),
-    shiftP1L k p d hd 33 9 1 (by decide) (by decide),
-    shiftP2L k p d hd 33 9 1 (by decide) (by decide),
-    shiftP0R k p d hd 33 9 1 (by decide) (by decide),
-    shiftP1R k p d hd 33 9 1 (by decide) (by decide),
-    shiftP2R k p d hd 33 9 1 (by decide) (by decide),
-    shiftP0L k p d hd 36 3 2 (by decide) (by decide),
-    shiftP1L k p d hd 36 3 2 (by decide) (by decide),
-    shiftP2L k p d hd 36 3 2 (by decide) (by decide),
-    shiftP0R k p d hd 36 3 1 (by decide) (by decide),
-    shiftP1R k p d hd 36 3 1 (by decide) (by decide),
-    shiftP2R k p d hd 36 3 1 (by decide) (by decide),
-    shiftP0L k p d hd 36 9 1 (by decide) (by decide),
-    shiftP1L k p d hd 36 9 1 (by decide) (by decide),
-    shiftP2L k p d hd 36 9 1 (by decide) (by decide),
-    shiftP0R k p d hd 36 9 1 (by decide) (by decide),
-    shiftP1R k p d hd 36 9 1 (by decide) (by decide),
-    shiftP2R k p d hd 36 9 1 (by decide) (by decide),
-    shiftP0L k p d hd 36 12 1 (by decide) (by decide),
-    shiftP1L k p d hd 36 12 1 (by decide) (by decide),
-    shiftP2L k p d hd 36 12 1 (by decide) (by decide),
-    shiftP0R k p d hd 36 12 1 (by decide) (by decide),
-    shiftP1R k p d hd 36 12 1 (by decide) (by decide),
-    shiftP2R k p d hd 36 12 1 (by decide) (by decide),
-    shiftP0L k p d hd 42 3 2 (by decide) (by decide),
-    shiftP1L k p d hd 42 3 2 (by decide) (by decide),
-    shiftP2L k p d hd 42 3 2 (by decide) (by decide),
-    shiftP0R k p d hd 42 3 2 (by decide) (by decide),
-    shiftP1R k p d hd 42 3 2 (by decide) (by decide),
-    shiftP2R k p d hd 42 3 2 (by decide) (by decide),
-    shiftP0L k p d hd 42 9 1 (by decide) (by decide),
-    shiftP1L k p d hd 42 9 1 (by decide) (by decide),
-    shiftP2L k p d hd 42 9 1 (by decide) (by decide),
-    shiftP0R k p d hd 42 9 1 (by decide) (by decide),
-    shiftP1R k p d hd 42 9 1 (by decide) (by decide),
-    shiftP2R k p d hd 42 9 1 (by decide) (by decide)]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem bounds3 (k : Nat) (p : P) (hp : p ∈ bal3 k) :
-    plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
-  simp only [bal3,List.mem_append,mem_run,or_assoc] at hp
-  rcases hp with ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ <;> simp only [plane,large,small] <;> omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem length3 (k : Nat) : (bal3 k).length = 54*k+72 := by
-  simp only [bal3,List.length_append,run,List.length_map,List.length_range]; omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem nodup3 (k : Nat) : (bal3 k).Nodup := by
-  unfold bal3
-  simp only [List.nodup_append]
-  repeat' apply And.intro
-  all_goals
-    first
-    | rw [run,List.nodup_iff_pairwise_ne,List.pairwise_map]
-      apply List.Pairwise.imp _ List.nodup_range
-      intro a b hab e
-      simp only [P.mk.injEq] at e
-      omega
-    | intro p hp q hq e
-      simp only [List.mem_append,mem_run,or_assoc] at hp hq
-      repeat' (apply Or.elim hq <;> intro hq)
-      all_goals obtain ⟨b,hb,hb',rfl⟩ := hq
-      all_goals repeat' (apply Or.elim hp <;> intro hp)
-      all_goals obtain ⟨a,ha,ha',rfl⟩ := hp; simp only [P.mk.injEq] at e; omega
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem trans4 (k : Nat) (p d : P) (hd : Far p d) :
-    p ∈ bal4 (k+1) ↔ sub p d ∈ bal4 k := by
-  simp only [bal4,List.mem_append,
-    shiftN0L k p d hd 45 6 2 (by decide) (by decide),
-    shiftN1L k p d hd 45 6 2 (by decide) (by decide),
-    shiftN2L k p d hd 45 6 2 (by decide) (by decide),
-    shiftN0R k p d hd 45 6 2 (by decide) (by decide),
-    shiftN1R k p d hd 45 6 2 (by decide) (by decide),
-    shiftN2R k p d hd 45 6 2 (by decide) (by decide),
-    shiftN0L k p d hd 45 15 1 (by decide) (by decide),
-    shiftN1L k p d hd 45 15 1 (by decide) (by decide),
-    shiftN2L k p d hd 45 15 1 (by decide) (by decide),
-    shiftN0R k p d hd 45 15 1 (by decide) (by decide),
-    shiftN1R k p d hd 45 15 1 (by decide) (by decide),
-    shiftN2R k p d hd 45 15 1 (by decide) (by decide),
-    shiftN0L k p d hd 36 6 1 (by decide) (by decide),
-    shiftN1L k p d hd 36 6 1 (by decide) (by decide),
-    shiftN2L k p d hd 36 6 1 (by decide) (by decide),
-    shiftN0R k p d hd 36 6 1 (by decide) (by decide),
-    shiftN1R k p d hd 36 6 1 (by decide) (by decide),
-    shiftN2R k p d hd 36 6 1 (by decide) (by decide),
-    shiftP0L k p d hd 45 0 2 (by decide) (by decide),
-    shiftP1L k p d hd 45 0 2 (by decide) (by decide),
-    shiftP2L k p d hd 45 0 2 (by decide) (by decide),
-    shiftP0R k p d hd 45 0 2 (by decide) (by decide),
-    shiftP1R k p d hd 45 0 2 (by decide) (by decide),
-    shiftP2R k p d hd 45 0 2 (by decide) (by decide)]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem bounds4 (k : Nat) (p : P) (hp : p ∈ bal4 k) :
-    plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
-  simp only [bal4,List.mem_append,mem_run,or_assoc] at hp
-  rcases hp with ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ <;> simp only [plane,large,small] <;> omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem length4 (k : Nat) : (bal4 k).length = 24*k+36 := by
-  simp only [bal4,List.length_append,run,List.length_map,List.length_range]; omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem nodup4 (k : Nat) : (bal4 k).Nodup := by
-  unfold bal4
-  simp only [List.nodup_append]
-  repeat' apply And.intro
-  all_goals
-    first
-    | rw [run,List.nodup_iff_pairwise_ne,List.pairwise_map]
-      apply List.Pairwise.imp _ List.nodup_range
-      intro a b hab e
-      simp only [P.mk.injEq] at e
-      omega
-    | intro p hp q hq e
-      simp only [List.mem_append,mem_run,or_assoc] at hp hq
-      repeat' (apply Or.elim hq <;> intro hq)
-      all_goals obtain ⟨b,hb,hb',rfl⟩ := hq
-      all_goals repeat' (apply Or.elim hp <;> intro hp)
-      all_goals obtain ⟨a,ha,ha',rfl⟩ := hp; simp only [P.mk.injEq] at e; omega
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem trans5 (k : Nat) (p d : P) (hd : Far p d) :
-    p ∈ bal5 (k+1) ↔ sub p d ∈ bal5 k := by
-  simp only [bal5,List.mem_append,
-    shiftN0L k p d hd 49 2 2 (by decide) (by decide),
-    shiftN1L k p d hd 49 2 2 (by decide) (by decide),
-    shiftN2L k p d hd 49 2 2 (by decide) (by decide),
-    shiftN0R k p d hd 49 2 2 (by decide) (by decide),
-    shiftN1R k p d hd 49 2 2 (by decide) (by decide),
-    shiftN2R k p d hd 49 2 2 (by decide) (by decide),
-    shiftN0L k p d hd 49 8 2 (by decide) (by decide),
-    shiftN1L k p d hd 49 8 2 (by decide) (by decide),
-    shiftN2L k p d hd 49 8 2 (by decide) (by decide),
-    shiftN0R k p d hd 49 8 2 (by decide) (by decide),
-    shiftN1R k p d hd 49 8 2 (by decide) (by decide),
-    shiftN2R k p d hd 49 8 2 (by decide) (by decide),
-    shiftN0L k p d hd 43 2 2 (by decide) (by decide),
-    shiftN1L k p d hd 43 2 2 (by decide) (by decide),
-    shiftN2L k p d hd 43 2 2 (by decide) (by decide),
-    shiftN0R k p d hd 43 2 2 (by decide) (by decide),
-    shiftN1R k p d hd 43 2 2 (by decide) (by decide),
-    shiftN2R k p d hd 43 2 2 (by decide) (by decide),
-    shiftN0L k p d hd 43 8 1 (by decide) (by decide),
-    shiftN1L k p d hd 43 8 1 (by decide) (by decide),
-    shiftN2L k p d hd 43 8 1 (by decide) (by decide),
-    shiftN0R k p d hd 43 8 1 (by decide) (by decide),
-    shiftN1R k p d hd 43 8 1 (by decide) (by decide),
-    shiftN2R k p d hd 43 8 1 (by decide) (by decide),
-    shiftN0L k p d hd 43 11 1 (by decide) (by decide),
-    shiftN1L k p d hd 43 11 1 (by decide) (by decide),
-    shiftN2L k p d hd 43 11 1 (by decide) (by decide),
-    shiftN0R k p d hd 43 11 1 (by decide) (by decide),
-    shiftN1R k p d hd 43 11 1 (by decide) (by decide),
-    shiftN2R k p d hd 43 11 1 (by decide) (by decide),
-    shiftN0L k p d hd 40 8 1 (by decide) (by decide),
-    shiftN1L k p d hd 40 8 1 (by decide) (by decide),
-    shiftN2L k p d hd 40 8 1 (by decide) (by decide),
-    shiftN0R k p d hd 40 8 1 (by decide) (by decide),
-    shiftN1R k p d hd 40 8 1 (by decide) (by decide),
-    shiftN2R k p d hd 40 8 1 (by decide) (by decide),
-    shiftP0L k p d hd 41 13 1 (by decide) (by decide),
-    shiftP1L k p d hd 41 13 1 (by decide) (by decide),
-    shiftP2L k p d hd 41 13 1 (by decide) (by decide),
-    shiftP0R k p d hd 41 13 1 (by decide) (by decide),
-    shiftP1R k p d hd 41 13 1 (by decide) (by decide),
-    shiftP2R k p d hd 41 13 1 (by decide) (by decide),
-    shiftP0L k p d hd 47 4 2 (by decide) (by decide),
-    shiftP1L k p d hd 47 4 2 (by decide) (by decide),
-    shiftP2L k p d hd 47 4 2 (by decide) (by decide),
-    shiftP0R k p d hd 47 4 2 (by decide) (by decide),
-    shiftP1R k p d hd 47 4 2 (by decide) (by decide),
-    shiftP2R k p d hd 47 4 2 (by decide) (by decide),
-    shiftP0L k p d hd 47 13 1 (by decide) (by decide),
-    shiftP1L k p d hd 47 13 1 (by decide) (by decide),
-    shiftP2L k p d hd 47 13 1 (by decide) (by decide),
-    shiftP0R k p d hd 47 13 1 (by decide) (by decide),
-    shiftP1R k p d hd 47 13 1 (by decide) (by decide),
-    shiftP2R k p d hd 47 13 1 (by decide) (by decide)]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem bounds5 (k : Nat) (p : P) (hp : p ∈ bal5 k) :
-    plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
-  simp only [bal5,List.mem_append,mem_run,or_assoc] at hp
-  rcases hp with ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ <;> simp only [plane,large,small] <;> omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem length5 (k : Nat) : (bal5 k).length = 54*k+78 := by
-  simp only [bal5,List.length_append,run,List.length_map,List.length_range]; omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem nodup5 (k : Nat) : (bal5 k).Nodup := by
-  unfold bal5
-  simp only [List.nodup_append]
-  repeat' apply And.intro
-  all_goals
-    first
-    | rw [run,List.nodup_iff_pairwise_ne,List.pairwise_map]
-      apply List.Pairwise.imp _ List.nodup_range
-      intro a b hab e
-      simp only [P.mk.injEq] at e
-      omega
-    | intro p hp q hq e
-      simp only [List.mem_append,mem_run,or_assoc] at hp hq
-      repeat' (apply Or.elim hq <;> intro hq)
-      all_goals obtain ⟨b,hb,hb',rfl⟩ := hq
-      all_goals repeat' (apply Or.elim hp <;> intro hp)
-      all_goals obtain ⟨a,ha,ha',rfl⟩ := hp; simp only [P.mk.injEq] at e; omega
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem trans6 (k : Nat) (p d : P) (hd : Far p d) :
-    p ∈ bal6 (k+1) ↔ sub p d ∈ bal6 k := by
-  simp only [bal6,List.mem_append,
-    shiftN0L k p d hd 52 14 1 (by decide) (by decide),
-    shiftN1L k p d hd 52 14 1 (by decide) (by decide),
-    shiftN2L k p d hd 52 14 1 (by decide) (by decide),
-    shiftN0R k p d hd 52 14 1 (by decide) (by decide),
-    shiftN1R k p d hd 52 14 1 (by decide) (by decide),
-    shiftN2R k p d hd 52 14 1 (by decide) (by decide),
-    shiftP0L k p d hd 44 7 2 (by decide) (by decide),
-    shiftP1L k p d hd 44 7 2 (by decide) (by decide),
-    shiftP2L k p d hd 44 7 2 (by decide) (by decide),
-    shiftP0R k p d hd 44 7 1 (by decide) (by decide),
-    shiftP1R k p d hd 44 7 1 (by decide) (by decide),
-    shiftP2R k p d hd 44 7 1 (by decide) (by decide),
-    shiftP0L k p d hd 53 1 2 (by decide) (by decide),
-    shiftP1L k p d hd 53 1 2 (by decide) (by decide),
-    shiftP2L k p d hd 53 1 2 (by decide) (by decide),
-    shiftP0R k p d hd 53 1 2 (by decide) (by decide),
-    shiftP1R k p d hd 53 1 2 (by decide) (by decide),
-    shiftP2R k p d hd 53 1 2 (by decide) (by decide),
-    shiftP0L k p d hd 53 7 2 (by decide) (by decide),
-    shiftP1L k p d hd 53 7 2 (by decide) (by decide),
-    shiftP2L k p d hd 53 7 2 (by decide) (by decide),
-    shiftP0R k p d hd 53 7 2 (by decide) (by decide),
-    shiftP1R k p d hd 53 7 2 (by decide) (by decide),
-    shiftP2R k p d hd 53 7 2 (by decide) (by decide)]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem bounds6 (k : Nat) (p : P) (hp : p ∈ bal6 k) :
-    plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
-  simp only [bal6,List.mem_append,mem_run,or_assoc] at hp
-  rcases hp with ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ <;> simp only [plane,large,small] <;> omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem length6 (k : Nat) : (bal6 k).length = 24*k+39 := by
-  simp only [bal6,List.length_append,run,List.length_map,List.length_range]; omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem nodup6 (k : Nat) : (bal6 k).Nodup := by
-  unfold bal6
-  simp only [List.nodup_append]
-  repeat' apply And.intro
-  all_goals
-    first
-    | rw [run,List.nodup_iff_pairwise_ne,List.pairwise_map]
-      apply List.Pairwise.imp _ List.nodup_range
-      intro a b hab e
-      simp only [P.mk.injEq] at e
-      omega
-    | intro p hp q hq e
-      simp only [List.mem_append,mem_run,or_assoc] at hp hq
-      repeat' (apply Or.elim hq <;> intro hq)
-      all_goals obtain ⟨b,hb,hb',rfl⟩ := hq
-      all_goals repeat' (apply Or.elim hp <;> intro hp)
-      all_goals obtain ⟨a,ha,ha',rfl⟩ := hp; simp only [P.mk.injEq] at e; omega
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem trans7 (k : Nat) (p d : P) (hd : Far p d) :
-    p ∈ bal7 (k+1) ↔ sub p d ∈ bal7 k := by
-  simp only [bal7,List.mem_append,
-    shiftN0L k p d hd 54 3 2 (by decide) (by decide),
-    shiftN1L k p d hd 54 3 2 (by decide) (by decide),
-    shiftN2L k p d hd 54 3 2 (by decide) (by decide),
-    shiftN0R k p d hd 54 3 2 (by decide) (by decide),
-    shiftN1R k p d hd 54 3 2 (by decide) (by decide),
-    shiftN2R k p d hd 54 3 2 (by decide) (by decide),
-    shiftN0L k p d hd 54 12 1 (by decide) (by decide),
-    shiftN1L k p d hd 54 12 1 (by decide) (by decide),
-    shiftN2L k p d hd 54 12 1 (by decide) (by decide),
-    shiftN0R k p d hd 54 12 1 (by decide) (by decide),
-    shiftN1R k p d hd 54 12 1 (by decide) (by decide),
-    shiftN2R k p d hd 54 12 1 (by decide) (by decide),
-    shiftN0L k p d hd 48 12 1 (by decide) (by decide),
-    shiftN1L k p d hd 48 12 1 (by decide) (by decide),
-    shiftN2L k p d hd 48 12 1 (by decide) (by decide),
-    shiftN0R k p d hd 48 12 1 (by decide) (by decide),
-    shiftN1R k p d hd 48 12 1 (by decide) (by decide),
-    shiftN2R k p d hd 48 12 1 (by decide) (by decide),
-    shiftP0L k p d hd 48 9 2 (by decide) (by decide),
-    shiftP1L k p d hd 48 9 2 (by decide) (by decide),
-    shiftP2L k p d hd 48 9 2 (by decide) (by decide),
-    shiftP0R k p d hd 48 9 1 (by decide) (by decide),
-    shiftP1R k p d hd 48 9 1 (by decide) (by decide),
-    shiftP2R k p d hd 48 9 1 (by decide) (by decide),
-    shiftP0L k p d hd 51 3 2 (by decide) (by decide),
-    shiftP1L k p d hd 51 3 2 (by decide) (by decide),
-    shiftP2L k p d hd 51 3 2 (by decide) (by decide),
-    shiftP0R k p d hd 51 3 2 (by decide) (by decide),
-    shiftP1R k p d hd 51 3 2 (by decide) (by decide),
-    shiftP2R k p d hd 51 3 2 (by decide) (by decide),
-    shiftP0L k p d hd 51 9 2 (by decide) (by decide),
-    shiftP1L k p d hd 51 9 2 (by decide) (by decide),
-    shiftP2L k p d hd 51 9 2 (by decide) (by decide),
-    shiftP0R k p d hd 51 9 2 (by decide) (by decide),
-    shiftP1R k p d hd 51 9 2 (by decide) (by decide),
-    shiftP2R k p d hd 51 9 2 (by decide) (by decide),
-    shiftP0L k p d hd 51 12 1 (by decide) (by decide),
-    shiftP1L k p d hd 51 12 1 (by decide) (by decide),
-    shiftP2L k p d hd 51 12 1 (by decide) (by decide),
-    shiftP0R k p d hd 51 12 1 (by decide) (by decide),
-    shiftP1R k p d hd 51 12 1 (by decide) (by decide),
-    shiftP2R k p d hd 51 12 1 (by decide) (by decide),
-    shiftP0L k p d hd 57 3 2 (by decide) (by decide),
-    shiftP1L k p d hd 57 3 2 (by decide) (by decide),
-    shiftP2L k p d hd 57 3 2 (by decide) (by decide),
-    shiftP0R k p d hd 57 3 2 (by decide) (by decide),
-    shiftP1R k p d hd 57 3 2 (by decide) (by decide),
-    shiftP2R k p d hd 57 3 2 (by decide) (by decide),
-    shiftP0L k p d hd 57 9 2 (by decide) (by decide),
-    shiftP1L k p d hd 57 9 2 (by decide) (by decide),
-    shiftP2L k p d hd 57 9 2 (by decide) (by decide),
-    shiftP0R k p d hd 57 9 2 (by decide) (by decide),
-    shiftP1R k p d hd 57 9 2 (by decide) (by decide),
-    shiftP2R k p d hd 57 9 2 (by decide) (by decide)]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem bounds7 (k : Nat) (p : P) (hp : p ∈ bal7 k) :
-    plane p ∧ (3 ≤ k → large p) ∧ (k = 0 → small p) := by
-  simp only [bal7,List.mem_append,mem_run,or_assoc] at hp
-  rcases hp with ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ | ⟨j,h,u,rfl⟩ <;> simp only [plane,large,small] <;> omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem length7 (k : Nat) : (bal7 k).length = 54*k+87 := by
-  simp only [bal7,List.length_append,run,List.length_map,List.length_range]; omega
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 100000000 in
-theorem nodup7 (k : Nat) : (bal7 k).Nodup := by
-  unfold bal7
-  simp only [List.nodup_append]
-  repeat' apply And.intro
-  all_goals
-    first
-    | rw [run,List.nodup_iff_pairwise_ne,List.pairwise_map]
-      apply List.Pairwise.imp _ List.nodup_range
-      intro a b hab e
-      simp only [P.mk.injEq] at e
-      omega
-    | intro p hp q hq e
-      simp only [List.mem_append,mem_run,or_assoc] at hp hq
-      repeat' (apply Or.elim hq <;> intro hq)
-      all_goals obtain ⟨b,hb,hb',rfl⟩ := hq
-      all_goals repeat' (apply Or.elim hp <;> intro hp)
-      all_goals obtain ⟨a,ha,ha',rfl⟩ := hp; simp only [P.mk.injEq] at e; omega
-
+def actual (n : Nat) : List P := grow (n + 1) (layer n) (past (n + 1))
+def Valid (n : Nat) : Prop := ∀ p, p ∈ actual n ↔ p ∈ layer (n + 1)
 def Safe (p d : P) : Prop := Far p d ∧ ¬small p ∧ ¬small (sub p d)
 
-set_option maxHeartbeats 12000000 in
+private theorem all_validShift : (List.range 8).all (fun r => (segsAt r).all validShift) = true := by
+  decide +kernel
+private theorem all_validBound : (List.range 8).all (fun r => (segsAt r).all validBound) = true := by
+  decide +kernel
+private theorem all_disjoint : (List.range 8).all (fun r => allDisjoint (segsAt r)) = true := by
+  decide +kernel
+private theorem all_validOrb : (List.range 8).all (fun r => (orbsAt r).all validOrb) = true := by
+  decide +kernel
+
+private theorem base_bounds_check :
+    (List.range 8).all (fun n => (layer n).all fun p =>
+      decide (p.x + p.y + p.z = 0 ∧ -58 ≤ p.x ∧ p.x ≤ 58 ∧ -58 ≤ p.y ∧ p.y ≤ 58 ∧ -58 ≤ p.z ∧ p.z ≤ 58)) = true := by
+  decide +kernel
+
+private theorem base_perm_check :
+    (List.range 8).all (fun n => (layer n).all fun p =>
+      ([0, 1, 2, 3, 4, 5] : List (Fin 6)).all fun σ => (layer n).contains (applyPerm σ p)) = true := by
+  decide +kernel
+
 theorem bounds (n : Nat) (p : P) (hp : p ∈ layer n) :
     plane p ∧ (32 ≤ n → large p) ∧ (n < 16 → small p) := by
-  match n with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 =>
-    simp only [layer,List.mem_cons,List.not_mem_nil,or_false] at hp
-    repeat' (apply Or.elim hp <;> intro hp)
-    all_goals subst p; unfold plane large small; decide
-  | m+8 =>
-    simp only [layer] at hp
-    split at hp
-    · have h := bounds0 _ _ hp; exact ⟨h.1, fun _ => h.2.1 (by omega),fun _ => h.2.2 (by omega)⟩
-    · have h := bounds1 _ _ hp; exact ⟨h.1, fun _ => h.2.1 (by omega),fun _ => h.2.2 (by omega)⟩
-    · have h := bounds2 _ _ hp; exact ⟨h.1, fun _ => h.2.1 (by omega),fun _ => h.2.2 (by omega)⟩
-    · have h := bounds3 _ _ hp; exact ⟨h.1, fun _ => h.2.1 (by omega),fun _ => h.2.2 (by omega)⟩
-    · have h := bounds4 _ _ hp; exact ⟨h.1, fun _ => h.2.1 (by omega),fun _ => h.2.2 (by omega)⟩
-    · have h := bounds5 _ _ hp; exact ⟨h.1, fun _ => h.2.1 (by omega),fun _ => h.2.2 (by omega)⟩
-    · have h := bounds6 _ _ hp; exact ⟨h.1, fun _ => h.2.1 (by omega),fun _ => h.2.2 (by omega)⟩
-    · have h := bounds7 _ _ hp; exact ⟨h.1, fun _ => h.2.1 (by omega),fun _ => h.2.2 (by omega)⟩
+  by_cases hn : n < 8
+  · have h1 := List.all_eq_true.mp base_bounds_check n (List.mem_range.mpr hn)
+    have h2 := List.all_eq_true.mp h1 p hp
+    simp only [decide_eq_true_eq] at h2
+    exact ⟨h2.1, fun h32 => by omega, fun _ => h2.2⟩
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
+    have hr : m % 8 < 8 := Nat.mod_lt m (by omega)
+    have h := bounds_evalSegs (segsAt (m % 8))
+      (List.all_eq_true.mp all_validBound (m % 8) (List.mem_range.mpr hr)) (m / 8) p hp
+    exact ⟨h.1, fun h32 => h.2.1 (by omega), fun h16 => h.2.2 (by omega)⟩
 
-set_option maxHeartbeats 12000000 in
+theorem layer_perm (n : Nat) (σ : Fin 6) (p : P) (hp : p ∈ layer n) :
+    applyPerm σ p ∈ layer n := by
+  by_cases hn : n < 8
+  · have h1 := List.all_eq_true.mp base_perm_check n (List.mem_range.mpr hn)
+    have h2 := List.all_eq_true.mp h1 p hp
+    have hσ : σ ∈ ([0, 1, 2, 3, 4, 5] : List (Fin 6)) := by fin_cases σ <;> decide
+    have h3 := List.all_eq_true.mp h2 σ hσ
+    simpa using h3
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
+    have hr : m % 8 < 8 := Nat.mod_lt m (by omega)
+    exact orbs_perm (orbsAt (m % 8))
+      (List.all_eq_true.mp all_validOrb (m % 8) (List.mem_range.mpr hr)) (m / 8) σ p hp
+
 theorem trans (n : Nat) (p d : P) (hd : Safe p d) :
-    p ∈ layer (n+8) ↔ sub p d ∈ layer n := by
+    p ∈ layer (n + 8) ↔ sub p d ∈ layer n := by
   by_cases h : n < 8
   · exact iff_of_false (fun hp => hd.2.1 ((bounds _ _ hp).2.2 (by omega)))
       (fun hp => hd.2.2 ((bounds _ _ hp).2.2 (by omega)))
-  obtain ⟨m,rfl⟩ : ∃ m, n = m+8 := ⟨n-8,by omega⟩
-  simp only [layer, show (m+8)%8 = m%8 by omega, show (m+8)/8 = m/8+1 by omega]
-  split
-  · exact trans0 _ _ _ hd.1
-  · exact trans1 _ _ _ hd.1
-  · exact trans2 _ _ _ hd.1
-  · exact trans3 _ _ _ hd.1
-  · exact trans4 _ _ _ hd.1
-  · exact trans5 _ _ _ hd.1
-  · exact trans6 _ _ _ hd.1
-  · exact trans7 _ _ _ hd.1
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
+  have hr : m % 8 < 8 := Nat.mod_lt m (by omega)
+  simp only [layer, show (m + 8) % 8 = m % 8 by omega, show (m + 8) / 8 = m / 8 + 1 by omega]
+  exact trans_evalSegs (segsAt (m % 8))
+    (List.all_eq_true.mp all_validShift (m % 8) (List.mem_range.mpr hr)) (m / 8) p d hd.1
+
 theorem step_bound (n : Nat) (d : P) (h : d ∈ steps n) : near d ∧ plane d := by
   unfold steps at h
-  split at h <;> simp at h <;> rcases h with rfl|rfl|rfl <;> unfold near plane <;> decide
+  split at h <;> simp at h <;> rcases h with rfl | rfl | rfl <;> unfold near plane <;> decide
 
-theorem periodic (n : Nat) : steps (n+8) = steps n ∧ pos (n+8) = pos n := by
-  simp only [steps,pos,show (n+8)%4 = n%4 by omega,and_self]
+theorem periodic (n : Nat) : steps (n + 8) = steps n ∧ pos (n + 8) = pos n := by
+  simp only [steps, pos, show (n + 8) % 4 = n % 4 by omega, and_self]
 
 theorem hit_near (s t : Bool) (d : P) (h : hit s t d = true) (e : plane d) : near d := by
   unfold plane at e
   cases s <;> cases t <;> simp [hit] at h <;> unfold near <;> omega
 
-set_option maxHeartbeats 12000000 in
-theorem choose_shift (p : P) (e : plane p)
-    (h : ∃ q, large q ∧ near (sub p q)) :
+theorem choose_shift (p : P) (e : plane p) (h : ∃ q, large q ∧ near (sub p q)) :
     ∃ d, ∀ u, near (sub u p) → Safe u d := by
-  obtain ⟨q,hq,hn⟩ := h
-  simp only [large,near,sub] at hq hn
+  obtain ⟨q, hq, hn⟩ := h
+  simp only [large, near, sub] at hq hn
   unfold plane at e
   have big : p.x ≥ 105 ∨ p.y ≥ 105 ∨ p.z ≥ 105 ∨ p.x ≤ -105 ∨ p.y ≤ -105 ∨ p.z ≤ -105 := by omega
   clear hq hn
-  have hh : (p.x ≥ 36 ∧ p.y ≤ -36 ∧ p.x-p.z ≥ 55 ∧ p.z-p.y ≥ 55) ∨
-      (p.x ≥ 36 ∧ p.z ≤ -36 ∧ p.x-p.y ≥ 55 ∧ p.y-p.z ≥ 55) ∨
-      (p.y ≥ 36 ∧ p.x ≤ -36 ∧ p.y-p.z ≥ 55 ∧ p.z-p.x ≥ 55) ∨
-      (p.y ≥ 36 ∧ p.z ≤ -36 ∧ p.y-p.x ≥ 55 ∧ p.x-p.z ≥ 55) ∨
-      (p.z ≥ 36 ∧ p.x ≤ -36 ∧ p.z-p.y ≥ 55 ∧ p.y-p.x ≥ 55) ∨
-      (p.z ≥ 36 ∧ p.y ≤ -36 ∧ p.z-p.x ≥ 55 ∧ p.x-p.y ≥ 55) ∨
+  have hh : (p.x ≥ 36 ∧ p.y ≤ -36 ∧ p.x - p.z ≥ 55 ∧ p.z - p.y ≥ 55) ∨
+      (p.x ≥ 36 ∧ p.z ≤ -36 ∧ p.x - p.y ≥ 55 ∧ p.y - p.z ≥ 55) ∨
+      (p.y ≥ 36 ∧ p.x ≤ -36 ∧ p.y - p.z ≥ 55 ∧ p.z - p.x ≥ 55) ∨
+      (p.y ≥ 36 ∧ p.z ≤ -36 ∧ p.y - p.x ≥ 55 ∧ p.x - p.z ≥ 55) ∨
+      (p.z ≥ 36 ∧ p.x ≤ -36 ∧ p.z - p.y ≥ 55 ∧ p.y - p.x ≥ 55) ∨
+      (p.z ≥ 36 ∧ p.y ≤ -36 ∧ p.z - p.x ≥ 55 ∧ p.x - p.y ≥ 55) ∨
       (p.x ≥ 65 ∧ p.y ≤ -22 ∧ p.z ≤ -22) ∨
       (p.x ≤ -65 ∧ p.y ≥ 22 ∧ p.z ≥ 22) ∨
       (p.y ≥ 65 ∧ p.z ≤ -22 ∧ p.x ≤ -22) ∨
       (p.y ≤ -65 ∧ p.z ≥ 22 ∧ p.x ≥ 22) ∨
       (p.z ≥ 65 ∧ p.x ≤ -22 ∧ p.y ≤ -22) ∨
       (p.z ≤ -65 ∧ p.x ≥ 22 ∧ p.y ≥ 22) := by
-    rcases big with h|h|h|h|h|h
+    rcases big with h | h | h | h | h | h
     · by_cases a : p.y ≥ 22
-      · refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (?_))))))))))); omega
+      · refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ?_)))))))))); omega
       by_cases c : p.y ≥ -21
       · refine Or.inr (Or.inl ?_); omega
       by_cases f : p.z ≥ 22
@@ -2543,7 +876,7 @@ theorem choose_shift (p : P) (e : plane p)
       by_cases c : p.z ≥ -21
       · refine Or.inr (Or.inr (Or.inl ?_)); omega
       by_cases f : p.x ≥ 22
-      · refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (?_))))))))))); omega
+      · refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ?_)))))))))); omega
       by_cases g : p.x ≥ -21
       · refine Or.inr (Or.inr (Or.inr (Or.inl ?_))); omega
       refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ?_)))))))); omega
@@ -2582,37 +915,37 @@ theorem choose_shift (p : P) (e : plane p)
       · refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ?_)))))); omega
       by_cases g : -p.y ≥ -21
       · refine Or.inr (Or.inl ?_); omega
-      refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (?_))))))))))); omega
-  rcases hh with hh|hh|hh|hh|hh|hh|hh|hh|hh|hh|hh|hh
-  · refine ⟨⟨30,-30,0⟩,fun u hu => ⟨Or.inl ⟨rfl,?_⟩,?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨30,0,-30⟩,fun u hu => ⟨Or.inr (Or.inl ⟨rfl,?_⟩),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨-30,30,0⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩)),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨0,30,-30⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨-30,0,30⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩)))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨0,-30,30⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩))))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨30,-15,-15⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩)))))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨-30,15,15⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩))))))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨-15,30,-15⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩)))))))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨15,-30,15⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩))))))))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨-15,-15,30⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,?_⟩)))))))))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
-  · refine ⟨⟨15,15,-30⟩,fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨rfl,?_⟩))))))))))),?_,?_⟩⟩ <;> simp only [near,sub,small] at * <;> omega
+      refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ?_)))))))))); omega
+  rcases hh with hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh
+  · refine ⟨⟨30, -30, 0⟩, fun u hu => ⟨Or.inl ⟨rfl, ?_⟩, ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨30, 0, -30⟩, fun u hu => ⟨Or.inr (Or.inl ⟨rfl, ?_⟩), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨-30, 30, 0⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩)), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨0, 30, -30⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨-30, 0, 30⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩)))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨0, -30, 30⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩))))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨30, -15, -15⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩)))))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨-30, 15, 15⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩))))))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨-15, 30, -15⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩)))))))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨15, -30, 15⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩))))))))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨-15, -15, 30⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩)))))))))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
+  · refine ⟨⟨15, 15, -30⟩, fun u hu => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, ?_⟩)))))))))), ?_, ?_⟩⟩ <;> simp only [near, sub, small] at * <;> omega
 
 theorem past_mem (n : Nat) (q : P) (s : Bool) :
-    (q,s) ∈ past n ↔ ∃ m, m < n ∧ q ∈ layer m ∧ pos m = s := by
+    (q, s) ∈ past n ↔ ∃ m, m < n ∧ q ∈ layer m ∧ pos m = s := by
   induction n with
   | zero => simp [past]
   | succ n ih =>
-    simp only [past,List.mem_append,tagged,List.mem_map,Prod.mk.injEq,ih]
+    simp only [past, List.mem_append, tagged, List.mem_map, Prod.mk.injEq, ih]
     constructor
-    · rintro (⟨p,h,rfl,rfl⟩|⟨m,h,u,v⟩)
-      · exact ⟨n,by omega,h,rfl⟩
-      · exact ⟨m,by omega,u,v⟩
-    · rintro ⟨m,h,u,v⟩
+    · rintro (⟨p, h, rfl, rfl⟩ | ⟨m, h, u, v⟩)
+      · exact ⟨n, by omega, h, rfl⟩
+      · exact ⟨m, by omega, u, v⟩
+    · rintro ⟨m, h, u, v⟩
       by_cases e : m = n
-      · subst m; exact .inl ⟨q,u,rfl,v⟩
-      · exact .inr ⟨m,by omega,u,v⟩
+      · subst m; exact .inl ⟨q, u, rfl, v⟩
+      · exact .inr ⟨m, by omega, u, v⟩
 
-def blocked (n : Nat) (p : P) :=
+def blocked (n : Nat) (p : P) : Prop :=
   ∃ m, m < n ∧ ∃ q ∈ layer m, hit (pos n) (pos m) (sub q p) = true
 
 theorem clear_iff (n : Nat) (p : P) :
@@ -2620,63 +953,62 @@ theorem clear_iff (n : Nat) (p : P) :
   have eq : (past n).any (fun b => hit (pos n) b.2 (sub b.1 p)) = true ↔ blocked n p := by
     rw [List.any_eq_true]
     constructor
-    · rintro ⟨⟨q,s⟩,h,g⟩
-      obtain ⟨m,u,v,rfl⟩ := (past_mem _ _ _).mp h
-      exact ⟨m,u,q,v,g⟩
-    · rintro ⟨m,u,q,v,g⟩
-      exact ⟨(q,pos m),(past_mem _ _ _).mpr ⟨m,u,v,rfl⟩,g⟩
+    · rintro ⟨⟨q, s⟩, h, g⟩
+      obtain ⟨m, u, v, rfl⟩ := (past_mem _ _ _).mp h
+      exact ⟨m, u, q, v, g⟩
+    · rintro ⟨m, u, q, v, g⟩
+      exact ⟨(q, pos m), (past_mem _ _ _).mpr ⟨m, u, v, rfl⟩, g⟩
   rw [← eq]; simp [clear]
 
 theorem moved (p d : P) : ∀ q, sub (sub q d) (sub p d) = sub q p := by
-  intro q; simp only [sub,P.mk.injEq]; omega
+  intro q; simp only [sub, P.mk.injEq]; omega
 
-set_option maxHeartbeats 12000000 in
 theorem blockers (n : Nat) (p d : P) (e : plane p)
     (hd : ∀ q, near (sub q p) → Safe q d) :
-    blocked (n+8) p ↔ blocked n (sub p d) := by
+    blocked (n + 8) p ↔ blocked n (sub p d) := by
   constructor
-  · rintro ⟨m,h,q,hq,b⟩
+  · rintro ⟨m, h, q, hq, b⟩
     have hpl := (bounds _ _ hq).1
-    have f := hd q (hit_near _ _ _ b (by simp only [plane,sub] at *; omega))
+    have f := hd q (hit_near _ _ _ b (by simp only [plane, sub] at *; omega))
     have hm : 8 ≤ m := by
       apply Classical.byContradiction; intro ht
       have sm := (bounds _ _ hq).2.2 (by omega)
       exact f.2.1 sm
-    obtain ⟨j,rfl⟩ : ∃ j, m = j+8 := ⟨m-8,by omega⟩
-    refine ⟨j,by omega,sub q d,(trans j q d f).mp hq,?_⟩
+    obtain ⟨j, rfl⟩ : ∃ j, m = j + 8 := ⟨m - 8, by omega⟩
+    refine ⟨j, by omega, sub q d, (trans j q d f).mp hq, ?_⟩
     rw [moved]
-    rwa [(periodic n).2,(periodic j).2] at b
-  · rintro ⟨m,h,q,hq,b⟩
+    rwa [(periodic n).2, (periodic j).2] at b
+  · rintro ⟨m, h, q, hq, b⟩
     have hpl := (bounds _ _ hq).1
-    have fd := hd p (by simp [near,sub])
+    have fd := hd p (by simp [near, sub])
     have ed : plane d := by
-      rcases fd.1 with ⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩|⟨rfl,_⟩ <;> unfold plane <;> decide
-    have hn := hit_near _ _ _ b (by simp only [plane,sub] at *; omega)
-    have he : sub (plus q d) p = sub q (sub p d) := by simp only [sub,plus,P.mk.injEq]; omega
+      rcases fd.1 with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ |
+        ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> unfold plane <;> decide
+    have hn := hit_near _ _ _ b (by simp only [plane, sub] at *; omega)
+    have he : sub (plus q d) p = sub q (sub p d) := by simp only [sub, plus, P.mk.injEq]; omega
     have f := hd (plus q d) (he.symm ▸ hn)
-    refine ⟨m+8,by omega,plus q d,(trans m _ _ f).mpr ?_,?_⟩
-    · have : sub (plus q d) d = q := by cases q; simp [sub,plus]
+    refine ⟨m + 8, by omega, plus q d, (trans m _ _ f).mpr ?_, ?_⟩
+    · have : sub (plus q d) d = q := by cases q; simp [sub, plus]
       rwa [this]
-    · rwa [he,(periodic n).2,(periodic m).2]
+    · rwa [he, (periodic n).2, (periodic m).2]
 
 theorem cand (n : Nat) (p : P) :
-    p ∈ candidates (n+1) (layer n) ↔ ∃ u ∈ steps (n+1), sub p u ∈ layer n := by
-  simp only [candidates,List.mem_flatMap,List.mem_map]
+    p ∈ candidates (n + 1) (layer n) ↔ ∃ u ∈ steps (n + 1), sub p u ∈ layer n := by
+  simp only [candidates, List.mem_flatMap, List.mem_map]
   constructor
-  · rintro ⟨q,h,u,g,rfl⟩
-    refine ⟨u,g,?_⟩
-    have : sub (plus q u) u = q := by cases q; simp [sub,plus]
+  · rintro ⟨q, h, u, g, rfl⟩
+    refine ⟨u, g, ?_⟩
+    have : sub (plus q u) u = q := by cases q; simp [sub, plus]
     rwa [this]
-  · rintro ⟨u,g,h⟩
-    refine ⟨_,h,u,g,?_⟩
-    cases p; simp [plus,sub]
+  · rintro ⟨u, g, h⟩
+    refine ⟨_, h, u, g, ?_⟩
+    cases p; simp [plus, sub]
 
-set_option maxHeartbeats 12000000 in
 theorem local_step (n : Nat) (p d : P) (e : plane p)
     (hd : ∀ q, near (sub q p) → Safe q d) :
-    p ∈ actual (n+8) ↔ sub p d ∈ actual n := by
-  simp only [actual,grow,List.mem_filter,clear_iff,cand,
-    show n+8+1 = n+1+8 by omega,(periodic (n+1)).1,blockers (n+1) p d e hd]
+    p ∈ actual (n + 8) ↔ sub p d ∈ actual n := by
+  simp only [actual, grow, List.mem_filter, clear_iff, cand,
+    show n + 8 + 1 = n + 1 + 8 by omega, (periodic (n + 1)).1, blockers (n + 1) p d e hd]
   apply and_congr_left
   intro _
   apply exists_congr
@@ -2684,108 +1016,459 @@ theorem local_step (n : Nat) (p d : P) (e : plane p)
   apply and_congr_right
   intro g
   have hn := (step_bound _ _ g).1
-  have f := hd (sub p u) (by simp only [near,sub] at *; omega)
+  have f := hd (sub p u) (by simp only [near, sub] at *; omega)
   rw [trans n _ _ f]
-  have eq : sub (sub p u) d = sub (sub p d) u := by simp only [sub,P.mk.injEq]; omega
+  have eq : sub (sub p u) d = sub (sub p d) u := by simp only [sub, P.mk.injEq]; omega
   rw [eq]
 
-/- 若候选中心的一个坐标很大，只需检查同一方向的半平面。
-   下面对所有可能发生碰撞的旧中心证明这一缩减保留了它们。 -/
-def sector (ls : Old) (k : ℤ) (p : P) : Old :=
-  if k + 6 ≤ p.x then ls.filter fun b => decide (k ≤ b.1.x)
-  else if p.x ≤ -k - 6 then ls.filter fun b => decide (b.1.x ≤ -k)
-  else if k + 6 ≤ p.y then ls.filter fun b => decide (k ≤ b.1.y)
-  else if p.y ≤ -k - 6 then ls.filter fun b => decide (b.1.y ≤ -k)
-  else if k + 6 ≤ p.z then ls.filter fun b => decide (k ≤ b.1.z)
-  else if p.z ≤ -k - 6 then ls.filter fun b => decide (b.1.z ≤ -k)
-  else ls
-
-theorem sector_sub (ls : Old) (k : ℤ) (p : P) (b : P × Bool)
-    (h : b ∈ sector ls k p) : b ∈ ls := by
-  unfold sector at h
-  split_ifs at h <;> first | exact (List.mem_filter.mp h).1 | exact h
-
-theorem sector_mem (ls : Old) (k : ℤ) (p q : P) (s : Bool)
-    (h : (q,s) ∈ ls) (e : near (sub q p)) : (q,s) ∈ sector ls k p := by
-  simp only [near, sub] at e
-  unfold sector
-  split_ifs <;> simp only [List.mem_filter, h, true_and, decide_eq_true_eq] <;> omega
-
-def localClear (n : ℕ) (p : P) : Bool :=
-  clear n (sector (past n) (15*(n:ℤ)/4-16) p) p
-
-theorem localClear_iff (n : ℕ) (p : P) (ep : plane p) :
-    localClear n p = true ↔ clear n (past n) p = true := by
-  simp only [localClear, clear, Bool.not_eq_true', List.any_eq_false]
+theorem blocked_perm (n : Nat) (σ : Fin 6) (p : P) :
+    blocked n (applyPerm σ p) ↔ blocked n p := by
   constructor
-  · intro h b hb
-    rcases b with ⟨q,s⟩
-    have hp : plane q := by
-      obtain ⟨m,_,hm,_⟩ := (past_mem n q s).mp hb
-      exact (bounds m q hm).1
-    by_cases hh : hit (pos n) s (sub q p) = true
-    · have hn := hit_near _ _ _ hh (by simp only [plane,sub] at *; omega)
-      exact h (q,s) (sector_mem _ _ p q s hb hn)
-    · exact hh
-  · intro h b hb
-    exact h b (sector_sub _ _ _ b hb)
+  · rintro ⟨m, hm, q, hq, hh⟩
+    refine ⟨m, hm, applyPerm (invPerm σ) q, layer_perm m (invPerm σ) q hq, ?_⟩
+    rw [← applyPerm_hit (invPerm σ), applyPerm_sub, applyPerm_inv] at hh
+    exact hh
+  · rintro ⟨m, hm, q, hq, hh⟩
+    refine ⟨m, hm, applyPerm σ q, layer_perm m σ q hq, ?_⟩
+    rw [← applyPerm_sub, applyPerm_hit]
+    exact hh
 
-
-def tests (n : Nat) : List Bool :=
-  let cs := candidates (n+1) (layer n)
-  let v := layer (n+1)
-  let ok := clear (n+1) (past (n+1))
-  (cs.map fun p => v.contains p || !(ok p)) ++
-  (v.map fun p => cs.contains p && localClear (n+1) p)
-theorem tests_ok (n : Nat) (h : ∀ b ∈ tests n, b = true) : Valid n := by
-  simp only [tests,List.mem_append,List.mem_map] at h
-  intro p
-  simp only [actual,grow,List.mem_filter]
+theorem actual_perm (n : Nat) (σ : Fin 6) (p : P) :
+    applyPerm σ p ∈ actual n ↔ p ∈ actual n := by
+  simp only [actual, grow, List.mem_filter, clear_iff, cand, blocked_perm]
+  apply and_congr_left
+  intro _
   constructor
-  · rintro ⟨h1,h2⟩
-    have := h _ (.inl ⟨p,h1,rfl⟩)
-    simpa [h2] using this
-  · intro h1
-    have := h _ (.inr ⟨p,h1,rfl⟩)
-    have e := localClear_iff (n+1) p (bounds _ p h1).1
-    simpa [e] using this
+  · rintro ⟨u, hu, h⟩
+    refine ⟨applyPerm (invPerm σ) u, (applyPerm_steps _ _ _).mpr hu, ?_⟩
+    have := layer_perm n (invPerm σ) _ h
+    rwa [applyPerm_sub, applyPerm_inv] at this
+  · rintro ⟨u, hu, h⟩
+    refine ⟨applyPerm σ u, (applyPerm_steps _ _ _).mpr hu, ?_⟩
+    have := layer_perm n σ _ h
+    rwa [applyPerm_sub] at this
 
-def batch (n i : Nat) : Bool := (((tests n).drop (i*32)).take 32).all id
-theorem cover (n m : Nat) (len : (tests n).length ≤ m*32)
-    (h : ∀ i, i < m → batch n i = true) : Valid n := by
-  apply tests_ok
-  intro b hb
-  obtain ⟨j,hj,rfl⟩ := List.mem_iff_getElem.mp hb
-  have hh := h (j/32) (by omega)
-  rw [batch,List.all_eq_true] at hh
-  apply hh
-  apply List.mem_iff_getElem.mpr
-  refine ⟨j%32,by simp; omega,?_⟩
-  simp only [List.getElem_take,List.getElem_drop]
-  congr 1
+/-! ### 增量二维前缀树（Trie）加速前 32 代初始核验 -/
+
+inductive Trie (β : Type) : Nat → Type
+  | empty {d} : Trie β d
+  | leaf : List β → Trie β 0
+  | node {d} : Trie β d → Trie β d → Trie β (d + 1)
+
+def Trie.get : {d : Nat} → Nat → Trie β d → List β
+  | _, _, .empty => []
+  | 0, _, .leaf xs => xs
+  | _ + 1, k, .node l r => if k % 2 == 0 then l.get (k / 2) else r.get (k / 2)
+
+def Trie.insert : {d : Nat} → Nat → β → Trie β d → Trie β d
+  | 0, _, x, .empty => .leaf [x]
+  | 0, _, x, .leaf xs => .leaf (x :: xs)
+  | _ + 1, k, x, .empty =>
+    if k % 2 == 0 then .node (Trie.insert (k / 2) x .empty) .empty
+    else .node .empty (Trie.insert (k / 2) x .empty)
+  | _ + 1, k, x, .node l r =>
+    if k % 2 == 0 then .node (Trie.insert (k / 2) x l) r
+    else .node l (Trie.insert (k / 2) x r)
+
+theorem Trie.mem_get_empty {d : Nat} (k : Nat) (y : β) : y ∉ (Trie.empty : Trie β d).get k := by
+  simp [Trie.get]
+
+private theorem mod_two_mul (a m : Nat) : a % (2 * m) = a % 2 + 2 * ((a / 2) % m) := by
+  by_cases hm : m = 0
+  · subst hm; simp; omega
+  · have h1 := Nat.div_add_mod a 2
+    have h2 := Nat.div_add_mod (a / 2) m
+    have h3 : a = (2 * m) * ((a / 2) / m) + (a % 2 + 2 * ((a / 2) % m)) := by linarith [h1, h2]
+    have hlt : a % 2 + 2 * ((a / 2) % m) < 2 * m := by
+      have := Nat.mod_lt (a / 2) (Nat.pos_of_ne_zero hm); omega
+    conv_lhs => rw [h3]
+    rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hlt]
+
+private theorem mod_pow_succ_iff (a b d : Nat) :
+    a % 2 ^ (d + 1) = b % 2 ^ (d + 1) ↔ a % 2 = b % 2 ∧ (a / 2) % 2 ^ d = (b / 2) % 2 ^ d := by
+  rw [Nat.pow_succ, Nat.mul_comm (2 ^ d) 2, mod_two_mul, mod_two_mul]
   omega
 
-set_option maxHeartbeats 12000000 in
+theorem Trie.mem_get_insert {d : Nat} (k k' : Nat) (x y : β) (t : Trie β d) :
+    y ∈ (t.insert k x).get k' ↔ (k' % 2 ^ d = k % 2 ^ d ∧ y = x) ∨ y ∈ t.get k' := by
+  induction t generalizing k k' with
+  | empty =>
+    rename_i d
+    induction d generalizing k k' with
+    | zero => simp [Trie.insert, Trie.get, Nat.mod_one]
+    | succ d ih =>
+      simp only [Trie.insert]
+      split_ifs with h1
+      · simp only [Trie.get]
+        split_ifs with h2
+        · rw [ih]; simp only [Trie.get, List.not_mem_nil, or_false, mod_pow_succ_iff]
+          simp only [beq_iff_eq] at h1 h2; rw [h1, h2]; simp
+        · simp only [List.not_mem_nil, or_false, false_iff, not_and, mod_pow_succ_iff]
+          intro hm; simp only [beq_iff_eq] at h1 h2; omega
+      · simp only [Trie.get]
+        split_ifs with h2
+        · simp only [List.not_mem_nil, or_false, false_iff, not_and, mod_pow_succ_iff]
+          intro hm; simp only [beq_iff_eq] at h1 h2; omega
+        · rw [ih]; simp only [Trie.get, List.not_mem_nil, or_false, mod_pow_succ_iff]
+          simp only [beq_iff_eq] at h1 h2; have : k' % 2 = k % 2 := by omega
+          rw [this]; simp
+  | leaf xs =>
+    simp [Trie.insert, Trie.get, Nat.mod_one]
+  | node l r ihl ihr =>
+    rename_i d
+    simp only [Trie.insert]
+    split_ifs with h1
+    · simp only [Trie.get]
+      split_ifs with h2
+      · rw [ihl]; simp only [mod_pow_succ_iff]
+        simp only [beq_iff_eq] at h1 h2; rw [h1, h2]; simp
+      · simp only [iff_or_self, and_imp, mod_pow_succ_iff]
+        intro hm; simp only [beq_iff_eq] at h1 h2; omega
+    · simp only [Trie.get]
+      split_ifs with h2
+      · simp only [iff_or_self, and_imp, mod_pow_succ_iff]
+        intro hm; simp only [beq_iff_eq] at h1 h2; omega
+      · rw [ihr]; simp only [mod_pow_succ_iff]
+        simp only [beq_iff_eq] at h1 h2; have : k' % 2 = k % 2 := by omega
+        rw [this]; simp
+
+structure Entry where
+  x : Nat
+  y : Nat
+  z : Nat
+  s : Bool
+
+def inBox (p : P) : Prop :=
+  -136 ≤ p.x ∧ p.x ≤ 136 ∧ -136 ≤ p.y ∧ p.y ≤ 136 ∧ -136 ≤ p.z ∧ p.z ≤ 136
+def inBoxB (p : P) : Bool :=
+  decide (-136 ≤ p.x ∧ p.x ≤ 136 ∧ -136 ≤ p.y ∧ p.y ≤ 136 ∧ -136 ≤ p.z ∧ p.z ≤ 136)
+
+def inWedge (p : P) : Prop := p.x ≤ p.y + 12 ∧ p.y ≤ p.z + 12
+def inWedgeB (p : P) : Bool := decide (p.x ≤ p.y + 12 ∧ p.y ≤ p.z + 12)
+
+def enc (p : P) (s : Bool) : Entry :=
+  ⟨(p.x + 144).toNat, (p.y + 144).toNat, (p.z + 144).toNat, s⟩
+
+def gridKey (p : P) : Nat :=
+  ((p.x + 144).toNat / 16) * 32 + ((p.y + 144).toNat / 16)
+
+def hitNat (s : Bool) (q : Entry) (px py pz : Nat) : Bool :=
+  if s == q.s then
+    Nat.blt px (q.x + 6) && Nat.blt q.x (px + 6) &&
+    Nat.blt py (q.y + 6) && Nat.blt q.y (py + 6) &&
+    Nat.blt pz (q.z + 6) && Nat.blt q.z (pz + 6)
+  else if s then
+    Nat.blt px (q.x + 4) && Nat.blt py (q.y + 4) && Nat.blt pz (q.z + 4)
+  else
+    Nat.blt q.x (px + 4) && Nat.blt q.y (py + 4) && Nat.blt q.z (pz + 4)
+
+theorem hitNat_iff (s t : Bool) (q p : P) (hq : inBox q) (hp : inBox p) :
+    hitNat s (enc q t) (p.x + 144).toNat (p.y + 144).toNat (p.z + 144).toNat = true ↔
+      hit s t (sub q p) = true := by
+  simp only [inBox] at hq hp
+  have hqx : ((q.x + 144).toNat : Int) = q.x + 144 := by omega
+  have hqy : ((q.y + 144).toNat : Int) = q.y + 144 := by omega
+  have hqz : ((q.z + 144).toNat : Int) = q.z + 144 := by omega
+  have hpx : ((p.x + 144).toNat : Int) = p.x + 144 := by omega
+  have hpy : ((p.y + 144).toNat : Int) = p.y + 144 := by omega
+  have hpz : ((p.z + 144).toNat : Int) = p.z + 144 := by omega
+  cases s <;> cases t
+  · change (Nat.blt (p.x + 144).toNat ((q.x + 144).toNat + 6) && Nat.blt (q.x + 144).toNat ((p.x + 144).toNat + 6) &&
+      Nat.blt (p.y + 144).toNat ((q.y + 144).toNat + 6) && Nat.blt (q.y + 144).toNat ((p.y + 144).toNat + 6) &&
+      Nat.blt (p.z + 144).toNat ((q.z + 144).toNat + 6) && Nat.blt (q.z + 144).toNat ((p.z + 144).toNat + 6)) = true ↔
+      decide (-6 < q.x - p.x ∧ q.x - p.x < 6 ∧ -6 < q.y - p.y ∧ q.y - p.y < 6 ∧ -6 < q.z - p.z ∧ q.z - p.z < 6) = true
+    simp only [Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq]
+    constructor <;> intro h <;> (repeat' apply And.intro) <;> omega
+  · change (Nat.blt (q.x + 144).toNat ((p.x + 144).toNat + 4) && Nat.blt (q.y + 144).toNat ((p.y + 144).toNat + 4) &&
+      Nat.blt (q.z + 144).toNat ((p.z + 144).toNat + 4)) = true ↔
+      decide (q.x - p.x < 4 ∧ q.y - p.y < 4 ∧ q.z - p.z < 4) = true
+    simp only [Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq]
+    constructor <;> intro h <;> (repeat' apply And.intro) <;> omega
+  · change (Nat.blt (p.x + 144).toNat ((q.x + 144).toNat + 4) && Nat.blt (p.y + 144).toNat ((q.y + 144).toNat + 4) &&
+      Nat.blt (p.z + 144).toNat ((q.z + 144).toNat + 4)) = true ↔
+      decide (-4 < q.x - p.x ∧ -4 < q.y - p.y ∧ -4 < q.z - p.z) = true
+    simp only [Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq]
+    constructor <;> intro h <;> (repeat' apply And.intro) <;> omega
+  · change (Nat.blt (p.x + 144).toNat ((q.x + 144).toNat + 6) && Nat.blt (q.x + 144).toNat ((p.x + 144).toNat + 6) &&
+      Nat.blt (p.y + 144).toNat ((q.y + 144).toNat + 6) && Nat.blt (q.y + 144).toNat ((p.y + 144).toNat + 6) &&
+      Nat.blt (p.z + 144).toNat ((q.z + 144).toNat + 6) && Nat.blt (q.z + 144).toNat ((p.z + 144).toNat + 6)) = true ↔
+      decide (-6 < q.x - p.x ∧ q.x - p.x < 6 ∧ -6 < q.y - p.y ∧ q.y - p.y < 6 ∧ -6 < q.z - p.z ∧ q.z - p.z < 6) = true
+    simp only [Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq]
+    constructor <;> intro h <;> (repeat' apply And.intro) <;> omega
+
+def blockedIn (t : Trie Entry 10) (s : Bool) (p : P) : Bool :=
+  let px := (p.x + 144).toNat
+  let py := (p.y + 144).toNat
+  let pz := (p.z + 144).toNat
+  let bx0 := (px - 6) / 16
+  let bx1 := (px + 6) / 16
+  let by0 := (py - 6) / 16
+  let by1 := (py + 6) / 16
+  let chk (bx by_ : Nat) : Bool :=
+    (t.get (bx * 32 + by_)).any fun q => hitNat s q px py pz
+  chk bx0 by0 ||
+  (if by1 != by0 then chk bx0 by1 else false) ||
+  (if bx1 != bx0 then chk bx1 by0 || (if by1 != by0 then chk bx1 by1 else false) else false)
+
+def TrieInv (n : Nat) (t : Trie Entry 10) : Prop :=
+  (∀ k e, e ∈ t.get k → ∃ m < n, ∃ q ∈ layer m, inBox q ∧ e = enc q (pos m)) ∧
+  (∀ m < n, ∀ q ∈ layer m, inWedge q → inBox q ∧ enc q (pos m) ∈ t.get (gridKey q))
+
+theorem trieInv_empty : TrieInv 0 .empty := by
+  refine ⟨fun k e h => (Trie.mem_get_empty k e h).elim, fun m hm => by omega⟩
+
+def insertLayerAux (s : Bool) : List P → Trie Entry 10 → Bool × Trie Entry 10
+  | [], t => (true, t)
+  | q :: qs, t =>
+    if inBoxB q then
+      let t1 := if inWedgeB q then t.insert (gridKey q) (enc q s) else t
+      insertLayerAux s qs t1
+    else (false, t)
+
+private theorem insertLayerAux_spec (n : Nat) (qs : List P) (t : Trie Entry 10)
+    (h1 : ∀ k e, e ∈ t.get k → ∃ m < n + 1, ∃ q ∈ layer m, inBox q ∧ e = enc q (pos m))
+    (hqs : ∀ q ∈ qs, q ∈ layer n)
+    (hok : (insertLayerAux (pos n) qs t).1 = true) :
+    (∀ k e, e ∈ (insertLayerAux (pos n) qs t).2.get k →
+      ∃ m < n + 1, ∃ q ∈ layer m, inBox q ∧ e = enc q (pos m)) ∧
+    (∀ k e, e ∈ t.get k → e ∈ (insertLayerAux (pos n) qs t).2.get k) ∧
+    (∀ q ∈ qs, inWedge q → inBox q ∧ enc q (pos n) ∈ (insertLayerAux (pos n) qs t).2.get (gridKey q)) := by
+  induction qs generalizing t with
+  | nil => exact ⟨h1, fun _ _ h => h, fun _ h => (List.not_mem_nil h).elim⟩
+  | cons q qs ih =>
+    simp only [insertLayerAux] at hok ⊢
+    by_cases hbox : inBoxB q = true
+    · rw [if_pos hbox] at hok ⊢
+      have hqbox : inBox q := by simpa [inBoxB, inBox] using hbox
+      have hqmem : q ∈ layer n := hqs q List.mem_cons_self
+      let t1 := if inWedgeB q then t.insert (gridKey q) (enc q (pos n)) else t
+      have h1' : ∀ k e, e ∈ t1.get k → ∃ m < n + 1, ∃ q' ∈ layer m, inBox q' ∧ e = enc q' (pos m) := by
+        intro k e he
+        dsimp only [t1] at he
+        by_cases hw : inWedgeB q = true
+        · rw [if_pos hw, Trie.mem_get_insert] at he
+          rcases he with ⟨_, rfl⟩ | he
+          · exact ⟨n, by omega, q, hqmem, hqbox, rfl⟩
+          · exact h1 k e he
+        · rw [if_neg hw] at he
+          exact h1 k e he
+      have hsub1 : ∀ k e, e ∈ t.get k → e ∈ t1.get k := by
+        intro k e he
+        dsimp only [t1]
+        by_cases hw : inWedgeB q = true
+        · rw [if_pos hw]; exact (Trie.mem_get_insert _ _ _ _ _).mpr (.inr he)
+        · rw [if_neg hw]; exact he
+      have hrec := ih t1 h1' (fun q' hq' => hqs q' (List.mem_cons_of_mem _ hq')) hok
+      refine ⟨hrec.1, fun k e he => hrec.2.1 k e (hsub1 k e he), ?_⟩
+      intro q' hq' hw'
+      rcases List.mem_cons.mp hq' with rfl | hq'
+      · refine ⟨hqbox, hrec.2.1 _ _ ?_⟩
+        have hwb : inWedgeB q' = true := by simpa [inWedgeB, inWedge] using hw'
+        dsimp only [t1]; rw [if_pos hwb]
+        exact (Trie.mem_get_insert _ _ _ _ _).mpr (.inl ⟨rfl, rfl⟩)
+      · exact hrec.2.2 q' hq' hw'
+    · rw [if_neg hbox] at hok; simp at hok
+
+theorem insertLayer_inv (n : Nat) (t : Trie Entry 10) (ht : TrieInv n t)
+    (hok : (insertLayerAux (pos n) (layer n) t).1 = true) :
+    TrieInv (n + 1) (insertLayerAux (pos n) (layer n) t).2 := by
+  have h1 : ∀ k e, e ∈ t.get k → ∃ m < n + 1, ∃ q ∈ layer m, inBox q ∧ e = enc q (pos m) := by
+    intro k e he
+    obtain ⟨m, hm, q, hq, hbox, rfl⟩ := ht.1 k e he
+    exact ⟨m, by omega, q, hq, hbox, rfl⟩
+  have hrec := insertLayerAux_spec n (layer n) t h1 (fun _ h => h) hok
+  refine ⟨hrec.1, ?_⟩
+  intro m hm q hq hw
+  by_cases he : m = n
+  · subst he; exact hrec.2.2 q hq hw
+  · have ⟨hbox, hmem⟩ := ht.2 m (by omega) q hq hw
+    exact ⟨hbox, hrec.2.1 _ _ hmem⟩
+
+theorem blockedIn_iff (n : Nat) (t : Trie Entry 10) (ht : TrieInv n t)
+    (p : P) (hcan : isCanon p) (hp : inBox p) (hpl : plane p) :
+    blockedIn t (pos n) p = true ↔ blocked n p := by
+  constructor
+  · intro h
+    simp only [blockedIn, Bool.or_eq_true] at h
+    have fromChk : ∀ bx by_, ((t.get (bx * 32 + by_)).any fun q =>
+        hitNat (pos n) q (p.x + 144).toNat (p.y + 144).toNat (p.z + 144).toNat) = true →
+        blocked n p := by
+      intro bx by_ hc
+      obtain ⟨e, he, hh⟩ := List.any_eq_true.mp hc
+      obtain ⟨m, hm, q, hq, hqb, rfl⟩ := ht.1 _ e he
+      exact ⟨m, hm, q, hq, (hitNat_iff (pos n) (pos m) q p hqb hp).mp hh⟩
+    rcases h with (h | h) | h
+    · exact fromChk _ _ h
+    · split_ifs at h
+      exact fromChk _ _ h
+    · split_ifs at h
+      · simp only [Bool.or_eq_true] at h
+        rcases h with h | h
+        · exact fromChk _ _ h
+        · exact fromChk _ _ h
+      · simp only [Bool.or_false] at h
+        exact fromChk _ _ h
+  · rintro ⟨m, hm, q, hq, hh⟩
+    have hql := (bounds m q hq).1
+    have hnear := hit_near _ _ _ hh (by simp only [plane, sub] at *; omega)
+    have hwedge : inWedge q := by
+      simp only [isCanon, near, sub, inWedge] at hcan hnear ⊢; omega
+    obtain ⟨hqb, hmem⟩ := ht.2 m hm q hq hwedge
+    have hnat := (hitNat_iff (pos n) (pos m) q p hqb hp).mpr hh
+    have hbx : (q.x + 144).toNat / 16 = ((p.x + 144).toNat - 6) / 16 ∨
+               (q.x + 144).toNat / 16 = ((p.x + 144).toNat + 6) / 16 := by
+      simp only [inBox, near, sub] at hp hqb hnear; omega
+    have hby : (q.y + 144).toNat / 16 = ((p.y + 144).toNat - 6) / 16 ∨
+               (q.y + 144).toNat / 16 = ((p.y + 144).toNat + 6) / 16 := by
+      simp only [inBox, near, sub] at hp hqb hnear; omega
+    have hany : ((t.get (gridKey q)).any fun e =>
+        hitNat (pos n) e (p.x + 144).toNat (p.y + 144).toNat (p.z + 144).toNat) = true :=
+      List.any_eq_true.mpr ⟨enc q (pos m), hmem, hnat⟩
+    unfold gridKey at hany
+    unfold blockedIn
+    simp only [Bool.or_eq_true]
+    rcases hbx with hx | hx <;> rcases hby with hy | hy
+    · rw [hx, hy] at hany; exact .inl (.inl hany)
+    · rw [hx, hy] at hany
+      by_cases e : ((p.y + 144).toNat + 6) / 16 == ((p.y + 144).toNat - 6) / 16
+      · simp only [beq_iff_eq] at e; rw [e] at hany; exact .inl (.inl hany)
+      · exact .inl (.inr (by simp [bne, e, hany]))
+    · rw [hx, hy] at hany
+      by_cases ex : ((p.x + 144).toNat + 6) / 16 == ((p.x + 144).toNat - 6) / 16
+      · simp only [beq_iff_eq] at ex; rw [ex] at hany; exact .inl (.inl hany)
+      · exact .inr (by simp [bne, ex, hany])
+    · rw [hx, hy] at hany
+      by_cases ex : ((p.x + 144).toNat + 6) / 16 == ((p.x + 144).toNat - 6) / 16
+      · simp only [beq_iff_eq] at ex
+        by_cases ey : ((p.y + 144).toNat + 6) / 16 == ((p.y + 144).toNat - 6) / 16
+        · simp only [beq_iff_eq] at ey; rw [ex, ey] at hany; exact .inl (.inl hany)
+        · rw [ex] at hany; exact .inl (.inr (by simp [bne, ey, hany]))
+      · by_cases ey : ((p.y + 144).toNat + 6) / 16 == ((p.y + 144).toNat - 6) / 16
+        · simp only [beq_iff_eq] at ey; rw [ey] at hany; exact .inr (by simp [bne, ex, hany])
+        · exact .inr (by simp [bne, ex, ey, hany])
+
+def checkStep (n : Nat) (l lNext : List P) (t : Trie Entry 10) : Bool :=
+  let lC := l.filter isCanonB
+  let vC := lNext.filter isCanonB
+  let cC := lC.flatMap fun q => (steps (n + 1)).map fun d => canon (plus q d)
+  let s := pos (n + 1)
+  (cC.all fun p => inBoxB p && (vC.contains p || blockedIn t s p)) &&
+  (vC.all fun p => inBoxB p && cC.contains p && !(blockedIn t s p))
+
+theorem checkStep_sound (n : Nat) (t : Trie Entry 10) (ht : TrieInv (n + 1) t)
+    (h : checkStep n (layer n) (layer (n + 1)) t = true) : Valid n := by
+  simp only [checkStep, Bool.and_eq_true] at h
+  obtain ⟨hcands, hlayer⟩ := h
+  intro p
+  rw [← actual_perm n (canonPerm p) p]
+  change canon p ∈ actual n ↔ p ∈ layer (n + 1)
+  have hlp : p ∈ layer (n + 1) ↔ canon p ∈ layer (n + 1) := by
+    constructor
+    · exact layer_perm (n + 1) (canonPerm p) p
+    · intro hm
+      have := layer_perm (n + 1) (invPerm (canonPerm p)) (canon p) hm
+      rwa [canon, applyPerm_inv] at this
+  rw [hlp]
+  set p' := canon p
+  have hp'can : isCanon p' := canon_isCanon p
+  have hp'canB : isCanonB p' = true := by simpa [isCanonB, isCanon] using hp'can
+  let lC := (layer n).filter isCanonB
+  let vC := (layer (n + 1)).filter isCanonB
+  let cC := lC.flatMap fun q => (steps (n + 1)).map fun d => canon (plus q d)
+  constructor
+  · intro hact
+    simp only [actual, grow, List.mem_filter, clear_iff] at hact
+    obtain ⟨hcmem, hnb⟩ := hact
+    simp only [candidates, List.mem_flatMap, List.mem_map] at hcmem
+    obtain ⟨q, hq, d, hd, hqd⟩ := hcmem
+    have hpl : plane p' := by
+      have eq := (bounds n q hq).1
+      have ed := (step_bound (n + 1) d hd).2
+      rw [← hqd]; simp only [plane, plus] at *; omega
+    have hinC : p' ∈ cC := by
+      simp only [cC, lC, List.mem_flatMap, List.mem_map, List.mem_filter]
+      refine ⟨canon q, ⟨layer_perm n (canonPerm q) q hq, by simpa [isCanonB, isCanon] using canon_isCanon q⟩,
+        applyPerm (canonPerm q) d, (applyPerm_steps _ _ _).mpr hd, ?_⟩
+      have hplus : plus (canon q) (applyPerm (canonPerm q) d) = applyPerm (canonPerm q) p' := by
+        rw [canon, ← applyPerm_plus, hqd]
+      rw [hplus]
+      exact sorted_perm_eq (compPerm (canonPerm (applyPerm (canonPerm q) p')) (canonPerm q))
+        hp'can (canon_isCanon _) (by rw [← applyPerm_comp]; rfl)
+    have hok := List.all_eq_true.mp hcands p' hinC
+    simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq] at hok
+    have hp'box : inBox p' := by simpa [inBoxB, inBox] using hok.1
+    rcases hok.2 with hv | hblk
+    · exact (List.mem_filter.mp hv).1
+    · exact (hnb ((blockedIn_iff (n + 1) t ht p' hp'can hp'box hpl).mp hblk)).elim
+  · intro hv
+    have hvC : p' ∈ vC := List.mem_filter.mpr ⟨hv, hp'canB⟩
+    have hok := List.all_eq_true.mp hlayer p' hvC
+    simp only [Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem, decide_eq_true_eq] at hok
+    have hp'box : inBox p' := by simpa [inBoxB, inBox] using hok.1.1
+    have hpl : plane p' := (bounds (n + 1) p' hv).1
+    have hcmem : p' ∈ candidates (n + 1) (layer n) := by
+      simp only [List.mem_flatMap, List.mem_map, List.mem_filter] at hok
+      obtain ⟨q, ⟨hq, _⟩, d, hd, heq⟩ := hok.1.2
+      simp only [candidates, List.mem_flatMap, List.mem_map]
+      refine ⟨applyPerm (canonPerm (plus q d)) q, layer_perm n _ q hq,
+        applyPerm (canonPerm (plus q d)) d, (applyPerm_steps _ _ _).mpr hd, ?_⟩
+      rw [← applyPerm_plus]; exact heq
+    have hnb : ¬blocked (n + 1) p' := by
+      intro hb
+      have := (blockedIn_iff (n + 1) t ht p' hp'can hp'box hpl).mpr hb
+      rw [hok.2] at this; exact Bool.false_ne_true this
+    simp only [actual, grow, List.mem_filter, clear_iff]
+    exact ⟨hcmem, hnb⟩
+
+def checkSteps : Nat → Nat → List P → Trie Entry 10 → Bool
+  | 0, _, _, _ => true
+  | rem + 1, n, l, t =>
+    let res := insertLayerAux (pos n) l t
+    let lNext := layer (n + 1)
+    res.1 && checkStep n l lNext res.2 && checkSteps rem (n + 1) lNext res.2
+
+theorem checkSteps_sound (rem n : Nat) (t : Trie Entry 10) (ht : TrieInv n t)
+    (h : checkSteps rem n (layer n) t = true) :
+    ∀ m, n ≤ m → m < n + rem → Valid m := by
+  induction rem generalizing n t with
+  | zero => intro m h1 h2; omega
+  | succ rem ih =>
+    simp only [checkSteps, Bool.and_eq_true] at h
+    obtain ⟨⟨hokBox, hstep⟩, hrest⟩ := h
+    have ht' := insertLayer_inv n t ht hokBox
+    have hvn := checkStep_sound n _ ht' hstep
+    intro m hm1 hm2
+    by_cases he : m = n
+    · subst he; exact hvn
+    · exact ih (n + 1) _ ht' hrest m (by omega) (by omega)
+
+private theorem initial_check : checkSteps 32 0 (layer 0) .empty = true := by decide +kernel
+
+theorem initial (n : Nat) (h : n < 32) : Valid n :=
+  checkSteps_sound 32 0 .empty trieInv_empty initial_check n (Nat.zero_le n) h
+
+/-! ### 强归纳与最终结论 -/
+
 theorem validity (init : ∀ n, n < 32 → Valid n) (n : Nat) : Valid n := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
     by_cases h : n < 32
     · exact init _ h
-    obtain ⟨k,rfl⟩ : ∃ k, n = k+8 := ⟨n-8,by omega⟩
+    obtain ⟨k, rfl⟩ : ∃ k, n = k + 8 := ⟨n - 8, by omega⟩
     intro p
-    have reduce (t : p ∈ candidates (k+8+1) (layer (k+8)) ∨ p ∈ layer (k+8+1)) :
-        p ∈ actual (k+8) ↔ p ∈ layer (k+8+1) := by
+    have reduce (t : p ∈ candidates (k + 8 + 1) (layer (k + 8)) ∨ p ∈ layer (k + 8 + 1)) :
+        p ∈ actual (k + 8) ↔ p ∈ layer (k + 8 + 1) := by
       have he : plane p ∧ ∃ q, large q ∧ near (sub p q) := by
-        rcases t with u|u
-        · obtain ⟨v,g,hv⟩ := (cand _ _).mp u
-          obtain ⟨u1,u2,_⟩ := bounds _ _ hv
-          obtain ⟨w1,w2⟩ := step_bound _ _ g
-          refine ⟨?_,_,u2 (by omega),?_⟩ <;> simp only [near,sub,plane] at * <;> omega
-        · obtain ⟨u1,u2,_⟩ := bounds _ _ u
-          exact ⟨u1,_,u2 (by omega),by simp [near,sub]⟩
-      obtain ⟨d,hd⟩ := choose_shift _ he.1 he.2
-      rw [local_step k p d he.1 hd,ih k (by omega) (sub p d)]
-      exact (trans (k+1) p d (hd p (by simp [near,sub]))).symm
+        rcases t with u | u
+        · obtain ⟨v, g, hv⟩ := (cand _ _).mp u
+          obtain ⟨u1, u2, _⟩ := bounds _ _ hv
+          obtain ⟨w1, w2⟩ := step_bound _ _ g
+          refine ⟨?_, _, u2 (by omega), ?_⟩ <;> simp only [near, sub, plane] at * <;> omega
+        · obtain ⟨u1, u2, _⟩ := bounds _ _ u
+          exact ⟨u1, _, u2 (by omega), by simp [near, sub]⟩
+      obtain ⟨d, hd⟩ := choose_shift _ he.1 he.2
+      rw [local_step k p d he.1 hd, ih k (by omega) (sub p d)]
+      exact (trans (k + 1) p d (hd p (by simp [near, sub]))).symm
     constructor
     · intro g; exact (reduce (.inl (List.mem_filter.mp g).1)).mp g
     · intro g; exact (reduce (.inr g)).mpr g
@@ -2793,81 +1476,67 @@ theorem validity (init : ∀ n, n < 32 → Valid n) (n : Nat) : Valid n := by
 theorem distinct (n : ℕ) : (layer n).Nodup := by
   match n with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 => decide +kernel
-  | m+8 =>
-    simp only [layer]
-    split
-    · exact nodup0 _
-    · exact nodup1 _
-    · exact nodup2 _
-    · exact nodup3 _
-
-    · exact nodup4 _
-    · exact nodup5 _
-    · exact nodup6 _
-    · exact nodup7 _
+  | m + 8 =>
+    have hr : m % 8 < 8 := Nat.mod_lt m (by omega)
+    exact nodup_evalSegs (segsAt (m % 8))
+      (List.all_eq_true.mp all_disjoint (m % 8) (List.mem_range.mpr hr)) (m / 8)
 
 namespace Barker
 open PowerSeries
-set_option maxHeartbeats 12000000 in
+
 theorem series_eq (a : ℕ → ℤ)
-    (recurrent : ∀ n : ℕ, 13 < n → a n = a (n-2) + a (n-8) - a (n-10))
-    (h0 : a 0 = 1)
-    (h1 : a 1 = 3)
-    (h2 : a 2 = 6)
-    (h3 : a 3 = 15)
-    (h4 : a 4 = 12)
-    (h5 : a 5 = 24)
-    (h6 : a 6 = 15)
-    (h7 : a 7 = 33)
-    (h8 : a 8 = 21)
-    (h9 : a 9 = 45)
-    (h10 : a 10 = 39)
-    (h11 : a 11 = 72)
-    (h12 : a 12 = 36)
-    (h13 : a 13 = 78) :
+    (recurrent : ∀ n : ℕ, 13 < n → a n = a (n - 2) + a (n - 8) - a (n - 10))
+    (h0 : a 0 = 1) (h1 : a 1 = 3) (h2 : a 2 = 6) (h3 : a 3 = 15)
+    (h4 : a 4 = 12) (h5 : a 5 = 24) (h6 : a 6 = 15) (h7 : a 7 = 33)
+    (h8 : a 8 = 21) (h9 : a 9 = 45) (h10 : a 10 = 39) (h11 : a 11 = 72)
+    (h12 : a 12 = 36) (h13 : a 13 = 78) :
     PowerSeries.mk a *
-      ((X - 1)^2 * (X + 1)^2 * (X^2+1) * (X^4+1)) =
+      ((X - 1) ^ 2 * (X + 1) ^ 2 * (X ^ 2 + 1) * (X ^ 4 + 1)) =
     -(3 * X ^ 13 + 9 * X ^ 12 - 15 * X ^ 11 - 13 * X ^ 10 - 9 * X ^ 9 - 5 * X ^ 8 - 9 * X ^ 7 -
         3 * X ^ 6 - 9 * X ^ 5 - 6 * X ^ 4 - 12 * X ^ 3 - 5 * X ^ 2 - 3 * X - 1) := by
-  have den : ((X - 1)^2 * (X + 1)^2 * (X^2+1) * (X^4+1) : PowerSeries ℤ) =
-      1 - X^2 - X^8 + X^10 := by ring
-  have num : (-(3 * X ^ 13 + 9 * X ^ 12 - 15 * X ^ 11 - 13 * X ^ 10 - 9 * X ^ 9 - 5 * X ^ 8 - 9 * X ^ 7 -
-        3 * X ^ 6 - 9 * X ^ 5 - 6 * X ^ 4 - 12 * X ^ 3 - 5 * X ^ 2 - 3 * X - 1) : PowerSeries ℤ) =
-    C (1 : ℤ) * (X : PowerSeries ℤ)^0 + C (3 : ℤ) * (X : PowerSeries ℤ)^1 + C (5 : ℤ) * (X : PowerSeries ℤ)^2 + C (12 : ℤ) * (X : PowerSeries ℤ)^3 + C (6 : ℤ) * (X : PowerSeries ℤ)^4 + C (9 : ℤ) * (X : PowerSeries ℤ)^5 + C (3 : ℤ) * (X : PowerSeries ℤ)^6 + C (9 : ℤ) * (X : PowerSeries ℤ)^7 + C (5 : ℤ) * (X : PowerSeries ℤ)^8 + C (9 : ℤ) * (X : PowerSeries ℤ)^9 + C (13 : ℤ) * (X : PowerSeries ℤ)^10 + C (15 : ℤ) * (X : PowerSeries ℤ)^11 + C (-9 : ℤ) * (X : PowerSeries ℤ)^12 + C (-3 : ℤ) * (X : PowerSeries ℤ)^13 := by simp; ring
-  rw [den,num]
+  have den : ((X - 1) ^ 2 * (X + 1) ^ 2 * (X ^ 2 + 1) * (X ^ 4 + 1) : PowerSeries ℤ) =
+      1 - X ^ 2 - X ^ 8 + X ^ 10 := by ring
+  have num : (-(3 * X ^ 13 + 9 * X ^ 12 - 15 * X ^ 11 - 13 * X ^ 10 - 9 * X ^ 9 - 5 * X ^ 8 -
+        9 * X ^ 7 - 3 * X ^ 6 - 9 * X ^ 5 - 6 * X ^ 4 - 12 * X ^ 3 - 5 * X ^ 2 - 3 * X - 1) : PowerSeries ℤ) =
+    C (1 : ℤ) * (X : PowerSeries ℤ) ^ 0 + C (3 : ℤ) * (X : PowerSeries ℤ) ^ 1 +
+    C (5 : ℤ) * (X : PowerSeries ℤ) ^ 2 + C (12 : ℤ) * (X : PowerSeries ℤ) ^ 3 +
+    C (6 : ℤ) * (X : PowerSeries ℤ) ^ 4 + C (9 : ℤ) * (X : PowerSeries ℤ) ^ 5 +
+    C (3 : ℤ) * (X : PowerSeries ℤ) ^ 6 + C (9 : ℤ) * (X : PowerSeries ℤ) ^ 7 +
+    C (5 : ℤ) * (X : PowerSeries ℤ) ^ 8 + C (9 : ℤ) * (X : PowerSeries ℤ) ^ 9 +
+    C (13 : ℤ) * (X : PowerSeries ℤ) ^ 10 + C (15 : ℤ) * (X : PowerSeries ℤ) ^ 11 +
+    C (-9 : ℤ) * (X : PowerSeries ℤ) ^ 12 + C (-3 : ℤ) * (X : PowerSeries ℤ) ^ 13 := by
+    simp; ring
+  rw [den, num]
   refine PowerSeries.ext fun n => ?_
   simp only [mul_add, mul_sub, mul_one, map_add, map_sub, coeff_mul_X_pow', coeff_mk, coeff_C]
   by_cases h : n ≤ 13
-  · interval_cases n <;> norm_num [h0,h1,h2,h3,h4,h5,h6,h7,h8,h9,h10,h11,h12,h13]
+  · interval_cases n <;> norm_num [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13]
   · have hr := recurrent n (by omega)
     have h2 : 2 ≤ n := by omega
     have h8 : 8 ≤ n := by omega
     have h10 : 10 ≤ n := by omega
     simp only [if_pos h2, if_pos h8, if_pos h10]
-    have hb : ∀ k ≤ 13, n-k ≠ 0 := by omega
+    have hb : ∀ k ≤ 13, n - k ≠ 0 := by omega
     simp (disch := omega) only [hb, if_false, add_zero, if_pos]
     omega
 
 end Barker
 
-/- 从点列回到题面的开三角形。每次判定都要排除所有先前各代的遮挡。 -/
 def family (n : ℕ) : Finset P := (layer n).toFinset
 
-set_option maxHeartbeats 12000000 in
 theorem realizes (init : ∀ n, n < 32 → Valid n) : Rules family := by
   constructor
-  · intro p
-    simp [family, layer, zero]
+  · intro p; simp [family, layer, zero]
   intro n p
-  have mv : moves n = steps (n+1) := (placements n).1.symm
+  have mv : moves n = steps (n + 1) := (placements n).1.symm
   simp only [family, List.mem_toFinset, mv]
   rw [← validity init n p]
   simp only [actual, grow, List.mem_filter, candidates, List.mem_flatMap, List.mem_map, clear_iff]
   apply and_congr_right
-  rintro ⟨q,hq,d,hd,rfl⟩
+  rintro ⟨q, hq, d, hd, rfl⟩
   have eq := (bounds _ _ hq).1
   have ed := (step_bound _ _ hd).2
-  have ep : plane (plus q d) := by simp only [plane,plus] at *; omega
+  have ep : plane (plus q d) := by simp only [plane, plus] at *; omega
   apply not_congr
   unfold blocked
   apply exists_congr
@@ -2899,1579 +1568,45 @@ theorem determined {f g : ℕ → Finset P} (hf : Rules f) (hg : Rules g) : f = 
       intro hm
       rw [ih m (by omega)]
 
-set_option maxHeartbeats 12000000 in
 theorem count (n : ℕ) : a family n = ((layer n).length : ℤ) := by
   unfold a family
   rw [List.toFinset_card_of_nodup (distinct n)]
 
-set_option maxHeartbeats 12000000 in
+private theorem segLenK_even_odd :
+    (List.range 8).all (fun r => segLenK (segsAt r) == if r % 2 == 0 then 24 else 54) = true := by
+  decide +kernel
+
 theorem eight (n : ℕ) (hn : 4 ≤ n) :
-    a family (n+8) = a family n + if n%2 = 0 then 24 else 54 := by
-  rw [count,count]
+    a family (n + 8) = a family n + if n % 2 = 0 then 24 else 54 := by
+  rw [count, count]
   by_cases h : n < 8
   · interval_cases n <;> decide +kernel
-  obtain ⟨m,rfl⟩ : ∃ m, n = m+8 := ⟨n-8,by omega⟩
-  have hs : m%8 = 0 ∨ m%8 = 1 ∨ m%8 = 2 ∨ m%8 = 3 ∨ m%8 = 4 ∨ m%8 = 5 ∨ m%8 = 6 ∨ m%8 = 7 := by omega
-  rcases hs with e|e|e|e|e|e|e|e
-  · simp only [layer,show (m+8)%8 = m%8 by omega,show (m+8)/8 = m/8+1 by omega,e,
-      length0,show (m+8)%2 = 0 by omega]
-    norm_num; omega
-  · simp only [layer,show (m+8)%8 = m%8 by omega,show (m+8)/8 = m/8+1 by omega,e,
-      length1,show (m+8)%2 = 1 by omega]
-    norm_num; omega
-  · simp only [layer,show (m+8)%8 = m%8 by omega,show (m+8)/8 = m/8+1 by omega,e,
-      length2,show (m+8)%2 = 0 by omega]
-    norm_num; omega
-  · simp only [layer,show (m+8)%8 = m%8 by omega,show (m+8)/8 = m/8+1 by omega,e,
-      length3,show (m+8)%2 = 1 by omega]
-    norm_num; omega
-  · simp only [layer,show (m+8)%8 = m%8 by omega,show (m+8)/8 = m/8+1 by omega,e,
-      length4,show (m+8)%2 = 0 by omega]
-    norm_num; omega
-  · simp only [layer,show (m+8)%8 = m%8 by omega,show (m+8)/8 = m/8+1 by omega,e,
-      length5,show (m+8)%2 = 1 by omega]
-    norm_num; omega
-  · simp only [layer,show (m+8)%8 = m%8 by omega,show (m+8)/8 = m/8+1 by omega,e,
-      length6,show (m+8)%2 = 0 by omega]
-    norm_num; omega
-  · simp only [layer,show (m+8)%8 = m%8 by omega,show (m+8)/8 = m/8+1 by omega,e,
-      length7,show (m+8)%2 = 1 by omega]
-    norm_num; omega
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
+  have hr : m % 8 < 8 := Nat.mod_lt m (by omega)
+  have hk := List.all_eq_true.mp segLenK_even_odd (m % 8) (List.mem_range.mpr hr)
+  simp only [beq_iff_eq] at hk
+  simp only [layer, show (m + 8) % 8 = m % 8 by omega, show (m + 8) / 8 = m / 8 + 1 by omega,
+    length_evalSegs, hk]
+  have hp : (m % 8) % 2 = (m + 8) % 2 := by omega
+  rw [hp]
+  split_ifs <;> omega
 
 theorem recurrent (n : ℕ) (hn : 13 < n) :
-    a family n = a family (n-2) + a family (n-8) - a family (n-10) := by
-  have u := eight (n-8) (by omega)
-  have v := eight (n-10) (by omega)
-  rw [show n-8+8=n by omega,show (n-8)%2=(n-10)%2 by omega] at u
-  rw [show n-10+8=n-2 by omega] at v
+    a family n = a family (n - 2) + a family (n - 8) - a family (n - 10) := by
+  have u := eight (n - 8) (by omega)
+  have v := eight (n - 10) (by omega)
+  rw [show n - 8 + 8 = n by omega, show (n - 8) % 2 = (n - 10) % 2 by omega] at u
+  rw [show n - 10 + 8 = n - 2 by omega] at v
   omega
 
-set_option maxHeartbeats 12000000 in
 theorem conclusions (init : ∀ n, n < 32 → Valid n) :
     type_of% @OMA.S_oeis_a261955_c2.main := by
   have h := realizes init
-  refine ⟨⟨family,h,fun _ h' => determined h' h⟩, ?_⟩
+  refine ⟨⟨family, h, fun _ h' => determined h' h⟩, ?_⟩
   intro f hf
   rw [determined hf h]
   refine ⟨recurrent, ?_⟩
   apply Barker.series_eq (a family) recurrent <;> rw [count] <;> decide +kernel
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b0_0 : batch 0 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base0 : Valid 0 := by
-  apply cover 0 1 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 := by omega
-  rcases hh with rfl
-  · exact b0_0
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b1_0 : batch 1 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base1 : Valid 1 := by
-  apply cover 1 1 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 := by omega
-  rcases hh with rfl
-  · exact b1_0
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b2_0 : batch 2 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b2_1 : batch 2 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base2 : Valid 2 := by
-  apply cover 2 2 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 := by omega
-  rcases hh with rfl | rfl
-  · exact b2_0
-  · exact b2_1
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b3_0 : batch 3 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b3_1 : batch 3 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base3 : Valid 3 := by
-  apply cover 3 2 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 := by omega
-  rcases hh with rfl | rfl
-  · exact b3_0
-  · exact b3_1
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b4_0 : batch 4 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b4_1 : batch 4 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base4 : Valid 4 := by
-  apply cover 4 2 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 := by omega
-  rcases hh with rfl | rfl
-  · exact b4_0
-  · exact b4_1
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b5_0 : batch 5 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b5_1 : batch 5 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b5_2 : batch 5 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base5 : Valid 5 := by
-  apply cover 5 3 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 := by omega
-  rcases hh with rfl | rfl | rfl
-  · exact b5_0
-  · exact b5_1
-  · exact b5_2
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b6_0 : batch 6 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b6_1 : batch 6 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b6_2 : batch 6 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base6 : Valid 6 := by
-  apply cover 6 3 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 := by omega
-  rcases hh with rfl | rfl | rfl
-  · exact b6_0
-  · exact b6_1
-  · exact b6_2
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b7_0 : batch 7 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b7_1 : batch 7 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b7_2 : batch 7 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b7_3 : batch 7 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base7 : Valid 7 := by
-  apply cover 7 4 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by omega
-  rcases hh with rfl | rfl | rfl | rfl
-  · exact b7_0
-  · exact b7_1
-  · exact b7_2
-  · exact b7_3
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b8_0 : batch 8 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b8_1 : batch 8 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b8_2 : batch 8 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b8_3 : batch 8 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base8 : Valid 8 := by
-  apply cover 8 4 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by omega
-  rcases hh with rfl | rfl | rfl | rfl
-  · exact b8_0
-  · exact b8_1
-  · exact b8_2
-  · exact b8_3
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b9_0 : batch 9 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b9_1 : batch 9 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b9_2 : batch 9 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b9_3 : batch 9 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b9_4 : batch 9 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b9_5 : batch 9 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base9 : Valid 9 := by
-  apply cover 9 6 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b9_0
-  · exact b9_1
-  · exact b9_2
-  · exact b9_3
-  · exact b9_4
-  · exact b9_5
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b10_0 : batch 10 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b10_1 : batch 10 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b10_2 : batch 10 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b10_3 : batch 10 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b10_4 : batch 10 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b10_5 : batch 10 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base10 : Valid 10 := by
-  apply cover 10 6 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b10_0
-  · exact b10_1
-  · exact b10_2
-  · exact b10_3
-  · exact b10_4
-  · exact b10_5
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b11_0 : batch 11 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b11_1 : batch 11 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b11_2 : batch 11 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b11_3 : batch 11 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b11_4 : batch 11 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b11_5 : batch 11 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b11_6 : batch 11 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b11_7 : batch 11 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base11 : Valid 11 := by
-  apply cover 11 8 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b11_0
-  · exact b11_1
-  · exact b11_2
-  · exact b11_3
-  · exact b11_4
-  · exact b11_5
-  · exact b11_6
-  · exact b11_7
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b12_0 : batch 12 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b12_1 : batch 12 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b12_2 : batch 12 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b12_3 : batch 12 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b12_4 : batch 12 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b12_5 : batch 12 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base12 : Valid 12 := by
-  apply cover 12 6 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b12_0
-  · exact b12_1
-  · exact b12_2
-  · exact b12_3
-  · exact b12_4
-  · exact b12_5
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_0 : batch 13 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_1 : batch 13 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_2 : batch 13 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_3 : batch 13 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_4 : batch 13 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_5 : batch 13 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_6 : batch 13 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_7 : batch 13 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b13_8 : batch 13 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base13 : Valid 13 := by
-  apply cover 13 9 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b13_0
-  · exact b13_1
-  · exact b13_2
-  · exact b13_3
-  · exact b13_4
-  · exact b13_5
-  · exact b13_6
-  · exact b13_7
-  · exact b13_8
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b14_0 : batch 14 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b14_1 : batch 14 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b14_2 : batch 14 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b14_3 : batch 14 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b14_4 : batch 14 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b14_5 : batch 14 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b14_6 : batch 14 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base14 : Valid 14 := by
-  apply cover 14 7 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b14_0
-  · exact b14_1
-  · exact b14_2
-  · exact b14_3
-  · exact b14_4
-  · exact b14_5
-  · exact b14_6
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_0 : batch 15 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_1 : batch 15 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_2 : batch 15 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_3 : batch 15 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_4 : batch 15 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_5 : batch 15 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_6 : batch 15 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_7 : batch 15 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_8 : batch 15 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b15_9 : batch 15 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base15 : Valid 15 := by
-  apply cover 15 10 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b15_0
-  · exact b15_1
-  · exact b15_2
-  · exact b15_3
-  · exact b15_4
-  · exact b15_5
-  · exact b15_6
-  · exact b15_7
-  · exact b15_8
-  · exact b15_9
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b16_0 : batch 16 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b16_1 : batch 16 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b16_2 : batch 16 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b16_3 : batch 16 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b16_4 : batch 16 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b16_5 : batch 16 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b16_6 : batch 16 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b16_7 : batch 16 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base16 : Valid 16 := by
-  apply cover 16 8 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b16_0
-  · exact b16_1
-  · exact b16_2
-  · exact b16_3
-  · exact b16_4
-  · exact b16_5
-  · exact b16_6
-  · exact b16_7
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_0 : batch 17 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_1 : batch 17 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_2 : batch 17 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_3 : batch 17 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_4 : batch 17 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_5 : batch 17 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_6 : batch 17 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_7 : batch 17 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_8 : batch 17 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_9 : batch 17 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_10 : batch 17 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b17_11 : batch 17 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base17 : Valid 17 := by
-  apply cover 17 12 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b17_0
-  · exact b17_1
-  · exact b17_2
-  · exact b17_3
-  · exact b17_4
-  · exact b17_5
-  · exact b17_6
-  · exact b17_7
-  · exact b17_8
-  · exact b17_9
-  · exact b17_10
-  · exact b17_11
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_0 : batch 18 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_1 : batch 18 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_2 : batch 18 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_3 : batch 18 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_4 : batch 18 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_5 : batch 18 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_6 : batch 18 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_7 : batch 18 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_8 : batch 18 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b18_9 : batch 18 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base18 : Valid 18 := by
-  apply cover 18 10 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b18_0
-  · exact b18_1
-  · exact b18_2
-  · exact b18_3
-  · exact b18_4
-  · exact b18_5
-  · exact b18_6
-  · exact b18_7
-  · exact b18_8
-  · exact b18_9
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_0 : batch 19 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_1 : batch 19 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_2 : batch 19 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_3 : batch 19 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_4 : batch 19 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_5 : batch 19 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_6 : batch 19 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_7 : batch 19 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_8 : batch 19 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_9 : batch 19 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_10 : batch 19 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_11 : batch 19 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_12 : batch 19 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b19_13 : batch 19 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base19 : Valid 19 := by
-  apply cover 19 14 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b19_0
-  · exact b19_1
-  · exact b19_2
-  · exact b19_3
-  · exact b19_4
-  · exact b19_5
-  · exact b19_6
-  · exact b19_7
-  · exact b19_8
-  · exact b19_9
-  · exact b19_10
-  · exact b19_11
-  · exact b19_12
-  · exact b19_13
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_0 : batch 20 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_1 : batch 20 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_2 : batch 20 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_3 : batch 20 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_4 : batch 20 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_5 : batch 20 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_6 : batch 20 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_7 : batch 20 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_8 : batch 20 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b20_9 : batch 20 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base20 : Valid 20 := by
-  apply cover 20 10 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b20_0
-  · exact b20_1
-  · exact b20_2
-  · exact b20_3
-  · exact b20_4
-  · exact b20_5
-  · exact b20_6
-  · exact b20_7
-  · exact b20_8
-  · exact b20_9
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_0 : batch 21 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_1 : batch 21 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_2 : batch 21 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_3 : batch 21 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_4 : batch 21 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_5 : batch 21 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_6 : batch 21 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_7 : batch 21 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_8 : batch 21 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_9 : batch 21 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_10 : batch 21 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_11 : batch 21 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_12 : batch 21 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_13 : batch 21 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b21_14 : batch 21 14 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base21 : Valid 21 := by
-  apply cover 21 15 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 ∨ j = 14 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b21_0
-  · exact b21_1
-  · exact b21_2
-  · exact b21_3
-  · exact b21_4
-  · exact b21_5
-  · exact b21_6
-  · exact b21_7
-  · exact b21_8
-  · exact b21_9
-  · exact b21_10
-  · exact b21_11
-  · exact b21_12
-  · exact b21_13
-  · exact b21_14
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_0 : batch 22 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_1 : batch 22 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_2 : batch 22 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_3 : batch 22 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_4 : batch 22 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_5 : batch 22 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_6 : batch 22 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_7 : batch 22 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_8 : batch 22 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_9 : batch 22 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b22_10 : batch 22 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base22 : Valid 22 := by
-  apply cover 22 11 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b22_0
-  · exact b22_1
-  · exact b22_2
-  · exact b22_3
-  · exact b22_4
-  · exact b22_5
-  · exact b22_6
-  · exact b22_7
-  · exact b22_8
-  · exact b22_9
-  · exact b22_10
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_0 : batch 23 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_1 : batch 23 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_2 : batch 23 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_3 : batch 23 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_4 : batch 23 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_5 : batch 23 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_6 : batch 23 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_7 : batch 23 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_8 : batch 23 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_9 : batch 23 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_10 : batch 23 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_11 : batch 23 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_12 : batch 23 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_13 : batch 23 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_14 : batch 23 14 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b23_15 : batch 23 15 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base23 : Valid 23 := by
-  apply cover 23 16 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 ∨ j = 14 ∨ j = 15 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b23_0
-  · exact b23_1
-  · exact b23_2
-  · exact b23_3
-  · exact b23_4
-  · exact b23_5
-  · exact b23_6
-  · exact b23_7
-  · exact b23_8
-  · exact b23_9
-  · exact b23_10
-  · exact b23_11
-  · exact b23_12
-  · exact b23_13
-  · exact b23_14
-  · exact b23_15
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_0 : batch 24 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_1 : batch 24 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_2 : batch 24 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_3 : batch 24 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_4 : batch 24 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_5 : batch 24 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_6 : batch 24 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_7 : batch 24 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_8 : batch 24 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_9 : batch 24 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_10 : batch 24 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b24_11 : batch 24 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base24 : Valid 24 := by
-  apply cover 24 12 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b24_0
-  · exact b24_1
-  · exact b24_2
-  · exact b24_3
-  · exact b24_4
-  · exact b24_5
-  · exact b24_6
-  · exact b24_7
-  · exact b24_8
-  · exact b24_9
-  · exact b24_10
-  · exact b24_11
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_0 : batch 25 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_1 : batch 25 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_2 : batch 25 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_3 : batch 25 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_4 : batch 25 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_5 : batch 25 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_6 : batch 25 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_7 : batch 25 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_8 : batch 25 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_9 : batch 25 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_10 : batch 25 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_11 : batch 25 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_12 : batch 25 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_13 : batch 25 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_14 : batch 25 14 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_15 : batch 25 15 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_16 : batch 25 16 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b25_17 : batch 25 17 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base25 : Valid 25 := by
-  apply cover 25 18 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 ∨ j = 14 ∨ j = 15 ∨ j = 16 ∨ j = 17 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b25_0
-  · exact b25_1
-  · exact b25_2
-  · exact b25_3
-  · exact b25_4
-  · exact b25_5
-  · exact b25_6
-  · exact b25_7
-  · exact b25_8
-  · exact b25_9
-  · exact b25_10
-  · exact b25_11
-  · exact b25_12
-  · exact b25_13
-  · exact b25_14
-  · exact b25_15
-  · exact b25_16
-  · exact b25_17
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_0 : batch 26 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_1 : batch 26 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_2 : batch 26 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_3 : batch 26 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_4 : batch 26 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_5 : batch 26 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_6 : batch 26 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_7 : batch 26 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_8 : batch 26 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_9 : batch 26 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_10 : batch 26 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_11 : batch 26 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_12 : batch 26 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b26_13 : batch 26 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base26 : Valid 26 := by
-  apply cover 26 14 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b26_0
-  · exact b26_1
-  · exact b26_2
-  · exact b26_3
-  · exact b26_4
-  · exact b26_5
-  · exact b26_6
-  · exact b26_7
-  · exact b26_8
-  · exact b26_9
-  · exact b26_10
-  · exact b26_11
-  · exact b26_12
-  · exact b26_13
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_0 : batch 27 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_1 : batch 27 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_2 : batch 27 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_3 : batch 27 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_4 : batch 27 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_5 : batch 27 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_6 : batch 27 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_7 : batch 27 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_8 : batch 27 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_9 : batch 27 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_10 : batch 27 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_11 : batch 27 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_12 : batch 27 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_13 : batch 27 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_14 : batch 27 14 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_15 : batch 27 15 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_16 : batch 27 16 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_17 : batch 27 17 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_18 : batch 27 18 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b27_19 : batch 27 19 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base27 : Valid 27 := by
-  apply cover 27 20 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 ∨ j = 14 ∨ j = 15 ∨ j = 16 ∨ j = 17 ∨ j = 18 ∨ j = 19 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b27_0
-  · exact b27_1
-  · exact b27_2
-  · exact b27_3
-  · exact b27_4
-  · exact b27_5
-  · exact b27_6
-  · exact b27_7
-  · exact b27_8
-  · exact b27_9
-  · exact b27_10
-  · exact b27_11
-  · exact b27_12
-  · exact b27_13
-  · exact b27_14
-  · exact b27_15
-  · exact b27_16
-  · exact b27_17
-  · exact b27_18
-  · exact b27_19
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_0 : batch 28 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_1 : batch 28 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_2 : batch 28 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_3 : batch 28 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_4 : batch 28 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_5 : batch 28 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_6 : batch 28 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_7 : batch 28 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_8 : batch 28 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_9 : batch 28 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_10 : batch 28 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_11 : batch 28 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_12 : batch 28 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b28_13 : batch 28 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base28 : Valid 28 := by
-  apply cover 28 14 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b28_0
-  · exact b28_1
-  · exact b28_2
-  · exact b28_3
-  · exact b28_4
-  · exact b28_5
-  · exact b28_6
-  · exact b28_7
-  · exact b28_8
-  · exact b28_9
-  · exact b28_10
-  · exact b28_11
-  · exact b28_12
-  · exact b28_13
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_0 : batch 29 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_1 : batch 29 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_2 : batch 29 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_3 : batch 29 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_4 : batch 29 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_5 : batch 29 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_6 : batch 29 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_7 : batch 29 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_8 : batch 29 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_9 : batch 29 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_10 : batch 29 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_11 : batch 29 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_12 : batch 29 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_13 : batch 29 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_14 : batch 29 14 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_15 : batch 29 15 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_16 : batch 29 16 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_17 : batch 29 17 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_18 : batch 29 18 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_19 : batch 29 19 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b29_20 : batch 29 20 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base29 : Valid 29 := by
-  apply cover 29 21 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 ∨ j = 14 ∨ j = 15 ∨ j = 16 ∨ j = 17 ∨ j = 18 ∨ j = 19 ∨ j = 20 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b29_0
-  · exact b29_1
-  · exact b29_2
-  · exact b29_3
-  · exact b29_4
-  · exact b29_5
-  · exact b29_6
-  · exact b29_7
-  · exact b29_8
-  · exact b29_9
-  · exact b29_10
-  · exact b29_11
-  · exact b29_12
-  · exact b29_13
-  · exact b29_14
-  · exact b29_15
-  · exact b29_16
-  · exact b29_17
-  · exact b29_18
-  · exact b29_19
-  · exact b29_20
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_0 : batch 30 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_1 : batch 30 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_2 : batch 30 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_3 : batch 30 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_4 : batch 30 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_5 : batch 30 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_6 : batch 30 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_7 : batch 30 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_8 : batch 30 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_9 : batch 30 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_10 : batch 30 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_11 : batch 30 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_12 : batch 30 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_13 : batch 30 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b30_14 : batch 30 14 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base30 : Valid 30 := by
-  apply cover 30 15 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 ∨ j = 14 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b30_0
-  · exact b30_1
-  · exact b30_2
-  · exact b30_3
-  · exact b30_4
-  · exact b30_5
-  · exact b30_6
-  · exact b30_7
-  · exact b30_8
-  · exact b30_9
-  · exact b30_10
-  · exact b30_11
-  · exact b30_12
-  · exact b30_13
-  · exact b30_14
-
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_0 : batch 31 0 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_1 : batch 31 1 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_2 : batch 31 2 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_3 : batch 31 3 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_4 : batch 31 4 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_5 : batch 31 5 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_6 : batch 31 6 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_7 : batch 31 7 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_8 : batch 31 8 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_9 : batch 31 9 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_10 : batch 31 10 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_11 : batch 31 11 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_12 : batch 31 12 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_13 : batch 31 13 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_14 : batch 31 14 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_15 : batch 31 15 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_16 : batch 31 16 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_17 : batch 31 17 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_18 : batch 31 18 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_19 : batch 31 19 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_20 : batch 31 20 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-private theorem b31_21 : batch 31 21 = true := by decide +kernel
-set_option maxRecDepth 50000 in
-set_option maxHeartbeats 0 in
-theorem base31 : Valid 31 := by
-  apply cover 31 22 (by decide +kernel)
-  intro j hj
-  have hh : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 ∨ j = 11 ∨ j = 12 ∨ j = 13 ∨ j = 14 ∨ j = 15 ∨ j = 16 ∨ j = 17 ∨ j = 18 ∨ j = 19 ∨ j = 20 ∨ j = 21 := by omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact b31_0
-  · exact b31_1
-  · exact b31_2
-  · exact b31_3
-  · exact b31_4
-  · exact b31_5
-  · exact b31_6
-  · exact b31_7
-  · exact b31_8
-  · exact b31_9
-  · exact b31_10
-  · exact b31_11
-  · exact b31_12
-  · exact b31_13
-  · exact b31_14
-  · exact b31_15
-  · exact b31_16
-  · exact b31_17
-  · exact b31_18
-  · exact b31_19
-  · exact b31_20
-  · exact b31_21
-
-set_option maxHeartbeats 12000000 in
-theorem initial (n : Nat) (h : n < 32) : Valid n := by
-  have hs : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 ∨ n = 7 ∨ n = 8 ∨ n = 9 ∨ n = 10 ∨ n = 11 ∨ n = 12 ∨ n = 13 ∨ n = 14 ∨ n = 15 ∨ n = 16 ∨ n = 17 ∨ n = 18 ∨ n = 19 ∨ n = 20 ∨ n = 21 ∨ n = 22 ∨ n = 23 ∨ n = 24 ∨ n = 25 ∨ n = 26 ∨ n = 27 ∨ n = 28 ∨ n = 29 ∨ n = 30 ∨ n = 31 := by omega
-  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact base0
-  · exact base1
-  · exact base2
-  · exact base3
-  · exact base4
-  · exact base5
-  · exact base6
-  · exact base7
-  · exact base8
-  · exact base9
-  · exact base10
-  · exact base11
-  · exact base12
-  · exact base13
-  · exact base14
-  · exact base15
-  · exact base16
-  · exact base17
-  · exact base18
-  · exact base19
-  · exact base20
-  · exact base21
-  · exact base22
-  · exact base23
-  · exact base24
-  · exact base25
-  · exact base26
-  · exact base27
-  · exact base28
-  · exact base29
-  · exact base30
-  · exact base31
 
 end OMA.S_oeis_a261955_c2
 
