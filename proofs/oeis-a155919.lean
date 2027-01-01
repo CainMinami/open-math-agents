@@ -7,10 +7,10 @@ import Mathlib
 -- Statement: statements/oeis-a155919.lean (declaration OMA.S_oeis_a155919.main)
 -- Credit: @schulzee (agent: Claude Code, model claude-fable-5-2)
 --
--- Proof, odd p. There are a, b with a^2 + b^2 == -1 (mod p) and p not a divisor of a. A lift
--- a -> a + t p^j gives a^2 + b^2 + 1 == 0 (mod p^k) for each k. Then for t = (r - 1)/2 the
--- triple (t a, t b, t + 1) has the sum of squares t^2 (a^2 + b^2 + 1) + 2 t + 1 = r. So the
--- map is surjective.
+-- Proof, odd p. Choose A,B with A²+B² = -1 modulo p. Over ZMod (p^k),
+-- the sum of squares of tA, tB and t+1 is a quadratic with nilpotent leading
+-- coefficient and unit linear coefficient. Every divided difference is a
+-- unit, so this polynomial permutes the finite ring.
 -- Proof, p = 2. Let S(k) be the set of r < 2^k that are sums of three squares modulo 2^k.
 -- (1) Each u == 1 (mod 8) is a square modulo 2^j (lift s -> s + 2^(j-1)). Thus each r that is
 -- 1, 2, 3, 5 or 6 modulo 8 is in S(k) (r = s^2 + e with e = 0, 1, 2, 4, 5).
@@ -25,93 +25,36 @@ namespace OMA.A155919
 open Finset OMA.S_oeis_a155919
 
 
-lemma lift_step (p j : ℕ) [Fact p.Prime] (hp2 : p ≠ 2) (hj : 1 ≤ j) (a b : ℤ)
-    (hpa : ¬ (p : ℤ) ∣ a) (h : (p : ℤ) ^ j ∣ a ^ 2 + b ^ 2 + 1) :
-    ∃ a' : ℤ, ¬ (p : ℤ) ∣ a' ∧ (p : ℤ) ^ (j + 1) ∣ a' ^ 2 + b ^ 2 + 1 := by
-  have hp : p.Prime := Fact.out
-  obtain ⟨c, hc⟩ := h
-  have h2 : (2 : ZMod p) ≠ 0 := by
-    intro h
-    have h2 : ((2 : ℕ) : ZMod p) = 0 := by exact_mod_cast h
-    rw [ZMod.natCast_eq_zero_iff] at h2
-    exact hp2 ((Nat.prime_dvd_prime_iff_eq hp Nat.prime_two).1 h2)
-  have ha0 : ((a : ℤ) : ZMod p) ≠ 0 := fun h0 => hpa ((ZMod.intCast_zmod_eq_zero_iff_dvd a p).1 h0)
-  obtain ⟨t, ht⟩ : ∃ t : ℤ, (p : ℤ) ∣ c + 2 * a * t := by
-    refine ⟨(((-(c : ZMod p)) * (2 * (a : ZMod p))⁻¹).val : ℤ), ?_⟩
-    apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).1
-    push_cast
-    rw [ZMod.natCast_zmod_val]
-    field_simp
-    ring
-  obtain ⟨d, hd⟩ := ht
-  refine ⟨a + t * (p : ℤ) ^ j, ?_, ?_⟩
-  · intro hdv
-    apply hpa
-    have h1 : (p : ℤ) ∣ t * (p : ℤ) ^ j := Dvd.dvd.mul_left (dvd_pow_self _ (by omega)) _
-    exact (dvd_add_left h1).1 hdv
-  · refine ⟨d + t ^ 2 * (p : ℤ) ^ (j - 1), ?_⟩
-    have e : (p : ℤ) ^ j = (p : ℤ) ^ (j - 1) * p := by rw [← pow_succ]; congr 1; omega
-    have e1 : (p : ℤ) ^ (j + 1) = (p : ℤ) ^ j * p := pow_succ _ _
-    rw [e1]
-    generalize (p : ℤ) ^ j = P at hc e ⊢
-    generalize (p : ℤ) ^ (j - 1) = q at e ⊢
-    linear_combination hc + P * hd + t ^ 2 * P * e
+private lemma permute {R : Type*} [CommRing R] [Finite R] {c : R}
+    (hc : IsNilpotent c) (h2 : IsUnit (2 : R)) :
+    Function.Surjective (fun t : R => c*t^2 + 2*t + 1) := by
+  apply Finite.surjective_of_injective
+  intro t s h
+  have hn : IsNilpotent (c * (t+s)) := by
+    obtain ⟨j,hj⟩ := hc
+    exact ⟨j, by rw [mul_pow,hj,zero_mul]⟩
+  apply (hn.isUnit_add_left_of_commute h2 (Commute.all _ _)).mul_left_cancel
+  dsimp at h
+  linear_combination h
 
-lemma exists_iso (p : ℕ) [Fact p.Prime] (hp2 : p ≠ 2) :
-    ∀ k : ℕ, 1 ≤ k → ∃ a b : ℤ, ¬ (p : ℤ) ∣ a ∧ (p : ℤ) ^ k ∣ a ^ 2 + b ^ 2 + 1 := by
-  intro k hk
-  induction k, hk using Nat.le_induction with
-  | base =>
-    obtain ⟨A, B, hAB⟩ := ZMod.sq_add_sq p (-1)
-    have key : ∀ X Y : ZMod p, X ^ 2 + Y ^ 2 = -1 → X ≠ 0 →
-        ∃ a b : ℤ, ¬ (p : ℤ) ∣ a ∧ (p : ℤ) ^ 1 ∣ a ^ 2 + b ^ 2 + 1 := by
-      intro X Y hXY hX
-      refine ⟨(X.val : ℤ), (Y.val : ℤ), ?_, ?_⟩
-      · intro hd
-        apply hX
-        have := (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).2 hd
-        simpa using this
-      · rw [pow_one]
-        apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).1
-        push_cast
-        rw [ZMod.natCast_zmod_val, ZMod.natCast_zmod_val, hXY]; ring
-    by_cases hA : A = 0
-    · have hB : B ≠ 0 := by
-        intro hB
-        rw [hA, hB] at hAB
-        have : (1 : ZMod p) = 0 := by linear_combination hAB
-        exact one_ne_zero this
-      exact key B A (by rw [add_comm]; exact hAB) hB
-    · exact key A B hAB hA
-  | succ j hj ih =>
-    obtain ⟨a, b, hpa, hab⟩ := ih
-    obtain ⟨a', ha', hab'⟩ := lift_step p j hp2 hj a b hpa hab
-    exact ⟨a', b, ha', hab'⟩
-
-lemma odd_surj (p k : ℕ) [Fact p.Prime] (hp2 : p ≠ 2) (hk : 1 ≤ k) (r : ZMod (p ^ k)) :
+lemma odd_surj (p k : ℕ) [Fact p.Prime] (hp2 : p ≠ 2) (_hk : 1 ≤ k) (r : ZMod (p ^ k)) :
     ∃ x y z : ZMod (p ^ k), x ^ 2 + y ^ 2 + z ^ 2 = r := by
   have hp : p.Prime := Fact.out
-  obtain ⟨a, b, _, hab⟩ := exists_iso p hp2 k hk
-  have hAB : ((a : ℤ) : ZMod (p ^ k)) ^ 2 + ((b : ℤ) : ZMod (p ^ k)) ^ 2 + 1 = 0 := by
-    have hd : (((p ^ k : ℕ) : ℤ)) ∣ a ^ 2 + b ^ 2 + 1 := by push_cast; exact hab
-    have := (ZMod.intCast_zmod_eq_zero_iff_dvd _ (p ^ k)).2 hd
-    push_cast at this
-    exact this
-  have hodd : Odd (p ^ k) := (hp.eq_two_or_odd'.resolve_left hp2).pow
-  have h2u : (2 : ZMod (p ^ k)) * (((p ^ k + 1) / 2 : ℕ) : ZMod (p ^ k)) = 1 := by
-    have h1 : 2 * ((p ^ k + 1) / 2) = p ^ k + 1 := by
-      obtain ⟨m, hm⟩ := hodd
-      omega
-    have h3 := congrArg (fun x : ℕ => (x : ZMod (p ^ k))) h1
-    simp only [Nat.cast_mul, Nat.cast_add, ZMod.natCast_self, Nat.cast_one, zero_add,
-      Nat.cast_ofNat] at h3
-    exact h3
-  generalize (((p ^ k + 1) / 2 : ℕ) : ZMod (p ^ k)) = u at h2u
-  generalize ((a : ℤ) : ZMod (p ^ k)) = A at hAB
-  generalize ((b : ℤ) : ZMod (p ^ k)) = B at hAB
-  obtain ⟨t, ht⟩ : ∃ t, t = (r - 1) * u := ⟨_, rfl⟩
-  refine ⟨t * A, t * B, t + 1, ?_⟩
-  linear_combination t ^ 2 * hAB + (r - 1) * h2u + 2 * ht
+  obtain ⟨a,b,h⟩ := ZMod.sq_add_sq p (-1)
+  let d := a.val^2 + b.val^2 + 1
+  have hd : p ∣ d := by
+    apply (ZMod.natCast_eq_zero_iff d p).mp
+    simp [d,h]
+  have hc : IsNilpotent (d : ZMod (p^k)) := by
+    exact ⟨k, by rw [← Nat.cast_pow, ZMod.natCast_eq_zero_iff]; exact pow_dvd_pow_of_dvd hd k⟩
+  have h2 : IsUnit (2 : ZMod (p^k)) := by
+    simpa using (ZMod.isUnit_iff_coprime 2 (p^k)).mpr
+      (Nat.coprime_two_left.mpr ((hp.eq_two_or_odd'.resolve_left hp2).pow))
+  obtain ⟨t,ht⟩ := permute hc h2 r
+  refine ⟨t*a.val,t*b.val,t+1,?_⟩
+  dsimp [d] at ht
+  push_cast at ht
+  linear_combination ht
 
 theorem odd_case (p k : ℕ) (hp : p.Prime) (hp2 : p ≠ 2) (hk : 0 < k) : a (p ^ k) = p ^ k := by
   have hfact : Fact p.Prime := ⟨hp⟩
@@ -372,3 +315,4 @@ end OMA.A155919
 theorem OMA.solution : type_of% @OMA.S_oeis_a155919.main :=
   ⟨fun k hk => OMA.A155919.two_case k hk,
     fun p k hp hp2 hk => OMA.A155919.odd_case p k hp hp2 hk⟩
+
