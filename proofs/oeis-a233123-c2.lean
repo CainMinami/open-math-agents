@@ -1,332 +1,304 @@
 import OMAStatements.S_oeis_a233123_c2
-import Mathlib
 
-namespace A233123P
-open PowerSeries OMA.S_oeis_a233123_c2
+open OMA.S_oeis_a233123_c2
+open PowerSeries
 
-/-! The former edition's definitions (statements/oeis-a233123.lean, formalization credited to
-@KoaOkano), copied word for word, with its `a` renamed `pa`. -/
+namespace A233123Count
 
-abbrev Color := Fin 6
-abbrev Row := Color × Color
-def colors : List Color := [0,1,2,3,4,5]
-def rows : List Row := colors.flatMap fun l => colors.map fun r => (l,r)
-def compatible (x y : Color) : Bool := x != y && x.val+y.val != 5
-def usesTwo (r : Row) : Bool := r.1 == 2 || r.2 == 2
-def legal (seen : Bool) (prev r : Row) : Bool :=
-  compatible r.1 r.2 && compatible prev.1 r.1 && compatible prev.2 r.2 &&
-    (seen || r.1 != 3) && (seen || r.1 == 2 || r.2 != 3)
-def nextRows (seen : Bool) (r : Row) := rows.filter (legal seen r)
-def count : ℕ → Row → Bool → ℕ
-  | 0, _, _ => 1
-  | k+1, r, seen =>
-    ((nextRows seen r).map fun s => count k s (seen || usesTwo s)).sum
-def pa : ℕ → ℕ
-  | 0 => 0
-  | n+1 => count n (0,1) false
+private abbrev Row := Fin 2 → Fin 6
+private def horizontal (r : Row) : Prop := ¬ Clash (r 0) (r 1)
+private def step (r s : Row) : Prop := horizontal s ∧ ∀ j, ¬ Clash (r j) (s j)
+private def small (r : Row) : Prop := ∀ j, r j ≠ 2 ∧ r j ≠ 3
+private def allowed (b : Bool) (r : Row) : Prop := b = true ∨ small r
 
-/-! The three formulas for the recursion: the proof below (through `parentClaim`) is copied from
-the former edition's merged proof proofs/oeis-a233123.lean upstream, with its `a`
-renamed `pa` (two option lines of that file are not needed here). -/
+private instance (r s : Row) : Decidable (step r s) := by
+  unfold step horizontal Clash
+  infer_instance
 
-def oldR (r : Row) : Bool :=
-  compatible r.1 r.2 && r.1 != 2 && r.2 != 2 && r.1 != 3 && r.2 != 3
+private instance (b : Bool) (r : Row) : Decidable (allowed b r) := by
+  unfold allowed small
+  infer_instance
 
-lemma cnext (seen : Bool) (r s : Row) (hs : s ∈ nextRows seen r) :
-    compatible s.1 s.2 = true := by
-  have h := (List.mem_filter.mp hs).2; simp only [legal, Bool.and_eq_true_iff] at h; tauto
+private def Next (b : Bool) (r : Row) := {s : Row // step r s ∧ allowed b s}
 
-lemma deg : ∀ r : Row, compatible r.1 r.2 = true → (nextRows true r).length = 12 := by
-  decide +kernel
+private instance (b : Bool) (r : Row) : Fintype (Next b r) := by
+  unfold Next
+  infer_instance
 
-lemma rdeg : ∀ r : Row, oldR r = true →
-    ((nextRows false r).filter usesTwo).length = 4 ∧
-    ((nextRows false r).filter (fun s => !(usesTwo s))).length = 4 ∧
-    ∀ s ∈ nextRows false r, usesTwo s = false → oldR s = true := by
-  decide +kernel
+private theorem next_count (b : Bool) (r : Row) (hr : horizontal r) (ha : allowed b r) :
+    Nat.card (Next b r) = if b then 12 else 4 := by
+  revert hr ha
+  have h : ∀ (b : Bool) (u v : Fin 6),
+      horizontal (Fin.cons u (Fin.cons v Fin.elim0)) →
+      allowed b (Fin.cons u (Fin.cons v Fin.elim0)) →
+      Fintype.card {s : Row // step (Fin.cons u (Fin.cons v Fin.elim0)) s ∧ allowed b s}
+        = if b then 12 else 4 := by
+    unfold horizontal Clash
+    decide
+  have he : r = Fin.cons (r 0) (Fin.cons (r 1) Fin.elim0) := by
+    funext j
+    fin_cases j <;> rfl
+  rw [he]
+  intro hr ha
+  rw [Nat.card_eq_fintype_card]
+  exact h b _ _ hr ha
 
-lemma sumG {α : Type} (xs : List α) (f : α → ℕ) (p : α → Bool) (u v : ℕ)
-    (h : ∀ x ∈ xs, f x = if p x then u else v) :
-    (xs.map f).sum = (xs.filter p).length * u + (xs.filter (fun x => !(p x))).length * v := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    have hh := h x (by simp)
-    have ht := ih fun y hy => h y (List.mem_cons_of_mem x hy)
-    cases e : p x <;> simp [e, hh, ht, Nat.succ_mul] <;> omega
+private def Path (b : Bool) (r : Row) (n : ℕ) :=
+  {x : Fin (n+1) → Row // x 0 = r ∧
+    (∀ i : Fin n, step (x i.castSucc) (x i.succ)) ∧ ∀ i, allowed b (x i)}
 
-lemma free (k : ℕ) (r : Row) (hr : compatible r.1 r.2 = true) : count k r true = 12 ^ k := by
-  induction k generalizing r with
-  | zero => rfl
-  | succ k ih =>
-    rw [count]; simp only [Bool.true_or]
-    simpa [deg r hr, pow_succ, Nat.mul_comm] using
-      sumG (nextRows true r) (fun s => count k s true) (fun _ => true) (12 ^ k) 0
-        fun s hs => ih s (cnext true r s hs)
+private instance (b : Bool) (r : Row) (n : ℕ) : Finite (Path b r n) := by
+  unfold Path
+  infer_instance
 
-def lim : ℕ → ℕ
-  | 0 => 1
-  | n + 1 => 4 * 12 ^ n + 4 * lim n
-
-lemma limC (k : ℕ) (r : Row) (hr : oldR r = true) : count k r false = lim k := by
-  induction k generalizing r with
-  | zero => rfl
-  | succ k ih =>
-    obtain ⟨nR, oR, kp⟩ := rdeg r hr
-    rw [count]; simp only [Bool.false_or]
-    simpa only [lim, nR, oR] using sumG (nextRows false r) (fun s => count k s (usesTwo s)) usesTwo
-      (12 ^ k) (lim k) fun s hs => by
-        cases e : usesTwo s with
-        | false => simpa using ih s (kp s hs e)
-        | true => simpa using free k s (cnext false r s hs)
-
-lemma half (n : ℕ) : 2 * pa (n + 1) = 12 ^ n + 4 ^ n := by
-  change 2 * count n (0, 1) false = _
-  rw [limC n (0, 1) (by decide)]
-  induction n with
-  | zero => decide
-  | succ n ih => simp only [lim, pow_succ]; omega
-
-lemma recA (n : ℕ) : pa (n + 3) + 48 * pa (n + 1) = 16 * pa (n + 2) := by
-  have h₀ := half n
-  have h₁ : 2 * pa (n + 2) = 12 ^ n * 12 + 4 ^ n * 4 := by simpa [pow_succ] using half (n + 1)
-  have h₂ : 2 * pa (n + 3) = 12 ^ n * 12 * 12 + 4 ^ n * 4 * 4 := by simpa [pow_succ] using half (n + 2)
-  omega
-
-theorem parentClaim :
-    (∀ n : ℕ, pa (n+3)+48*pa (n+1)=16*pa (n+2)) ∧
-    ((1-4*X)*(1-12*X)*(PowerSeries.mk (fun n => (pa n : ℚ))) = X*(1-8*X)) ∧
-    ∀ n : ℕ, 6*pa (n+1) = 4^n*(3^(n+1)+3) := by
-  refine ⟨recA, ?_, fun n => ?_⟩
-  · let F : ℚ⟦X⟧ := PowerSeries.mk fun n => (pa n : ℚ)
-    have h : F - C (16 : ℚ) * (F * X) + C (48 : ℚ) * ((F * X) * X) = X - C (8 : ℚ) * X ^ 2 := by
-      ext k
-      by_cases hk : k ≤ 2
-      · interval_cases k <;> norm_num [F, coeff_C_mul, coeff_succ_mul_X, coeff_X, coeff_X_pow,
-          coeff_zero_eq_constantCoeff, show pa 0 = 0 from rfl, show pa 1 = 1 by decide,
-          show pa 2 = 8 by decide]
-      · obtain ⟨j, rfl⟩ : ∃ j, k = j + 3 := ⟨k - 3, by omega⟩
-        simp [F, coeff_C_mul, coeff_succ_mul_X, coeff_X, coeff_X_pow]
-        have : (pa (j + 3) : ℚ) + 48 * pa (j + 1) = 16 * pa (j + 2) := by exact_mod_cast recA j
-        linarith
-    change (1 - 4 * X) * (1 - 12 * X) * F = _
-    simp only [map_ofNat] at h; linear_combination h
-  · calc _ = 3 * (2 * pa (n + 1)) := by ring
-      _ = _ := by rw [half, show (12 : ℕ) = 4 * 3 by decide, mul_pow, pow_succ]; ring
-
-/-! New here: the recursion counts the arrays of the entry's name. -/
-
-/-- Rows after the start row `g 0` form a legal chain; `seen` records a 2 up to row `g 0`. -/
-def P (k : ℕ) (seen : Bool) (g : Fin (k+1) → Row) : Prop :=
-  ∀ i : Fin k, legal (seen || decide (∃ i' : Fin k, i' < i ∧ usesTwo (g i'.succ) = true))
-    (g i.castSucc) (g i.succ) = true
-
-lemma mem_rows : ∀ s : Row, s ∈ rows := by decide
-
-lemma rows_nodup : rows.Nodup := by decide
-
-lemma sum_rows (p : Row → Bool) (F : Row → ℕ) :
-    ∑ s, (if p s = true then F s else 0) = ((rows.filter p).map F).sum := by
-  rw [← Finset.sum_filter, ← List.sum_toFinset F (rows_nodup.filter p)]
-  congr 1
-  ext s
-  simp [mem_rows s]
-
-lemma key (k : ℕ) (seen : Bool) (r s : Row) (g : Fin k → Row) :
-    P (k+1) seen (Fin.cons r (Fin.cons s g)) ↔
-      legal seen r s = true ∧ P k (seen || usesTwo s) (Fin.cons s g) := by
-  unfold P
-  rw [Fin.forall_fin_succ]
-  apply and_congr
-  · simp
-  · apply forall_congr'
-    intro j
-    have e1 : (Fin.cons r (Fin.cons s g) : Fin (k+2) → Row) j.succ.castSucc =
-        (Fin.cons s g : Fin (k+1) → Row) j.castSucc := by
-      rw [← Fin.succ_castSucc, Fin.cons_succ]
-    have e2 : (Fin.cons r (Fin.cons s g) : Fin (k+2) → Row) j.succ.succ =
-        (Fin.cons s g : Fin (k+1) → Row) j.succ := by
-      rw [Fin.cons_succ]
-    have e3 : (∃ i' : Fin (k+1), i' < j.succ ∧
-          usesTwo ((Fin.cons r (Fin.cons s g) : Fin (k+2) → Row) i'.succ) = true) ↔
-        (usesTwo s = true ∨ ∃ i' : Fin k, i' < j ∧
-          usesTwo ((Fin.cons s g : Fin (k+1) → Row) i'.succ) = true) := by
-      rw [Fin.exists_fin_succ]
-      simp [Fin.succ_pos, Fin.succ_lt_succ_iff]
-    rw [e1, e2, decide_eq_decide.mpr e3, Bool.decide_or, Bool.or_assoc]
-    simp
-
-lemma card_P (k : ℕ) : ∀ (r : Row) (seen : Bool),
-    Nat.card {f : Fin k → Row // P k seen (Fin.cons r f)} = count k r seen := by
-  induction k with
-  | zero =>
-    intro r seen
-    have : ∀ f : Fin 0 → Row, P 0 seen (Fin.cons r f) := fun f i => i.elim0
-    simp [this, count]
-  | succ k ih =>
-    intro r seen
-    have e : {f : Fin (k+1) → Row // P (k+1) seen (Fin.cons r f)} ≃
-        {p : Row × (Fin k → Row) // legal seen r p.1 = true ∧
-          P k (seen || usesTwo p.1) (Fin.cons p.1 p.2)} :=
-      (Equiv.subtypeEquiv (Fin.consEquiv (fun _ => Row)) (fun p => by
-        rw [← key]; rfl)).symm
-    rw [Nat.card_congr (e.trans (Equiv.subtypeProdEquivSigmaSubtype
-      (fun s g => legal seen r s = true ∧ P k (seen || usesTwo s) (Fin.cons s g)))),
-      Nat.card_sigma, count, nextRows, ← sum_rows]
-    refine Finset.sum_congr rfl fun s _ => ?_
-    by_cases hs : legal seen r s = true
-    · simp only [hs, true_and, if_true]; exact ih s _
-    · simp [hs]
-
-lemma compat_iff (u v : Fin 6) : compatible u v = true ↔ ¬ Clash u v := by
-  unfold compatible Clash
-  revert u v; decide
-
-lemma legal_iff (seen : Bool) (p r : Row) : legal seen p r = true ↔
-    (¬ Clash r.1 r.2 ∧ ¬ Clash p.1 r.1 ∧ ¬ Clash p.2 r.2) ∧
-    (r.1 = 3 → seen = true) ∧ (r.2 = 3 → seen = true ∨ r.1 = 2) := by
-  simp only [legal, Bool.and_eq_true, Bool.or_eq_true, compat_iff, bne_iff_ne, ne_eq, beq_iff_eq]
-  tauto
-
-lemma fin2 (j : Fin 2) : j = 0 ∨ j = 1 := by
-  rcases j with ⟨_ | _ | _, h⟩
-  · left; rfl
-  · right; rfl
-  · omega
-
-lemma goodIff {n : ℕ} (x : Fin (n+1) → Fin 2 → Fin 6) :
-    Good x ↔ (x 0 0 = 0 ∧ x 0 1 = 1) ∧ P n false (fun i => (x i 0, x i 1)) := by
-  have hP : P n false (fun i => (x i 0, x i 1)) ↔ ∀ i : Fin n,
-      (¬ Clash (x i.succ 0) (x i.succ 1) ∧ ¬ Clash (x i.castSucc 0) (x i.succ 0) ∧
-        ¬ Clash (x i.castSucc 1) (x i.succ 1)) ∧
-      (x i.succ 0 = 3 → ∃ i' : Fin n, i' < i ∧ (x i'.succ 0 = 2 ∨ x i'.succ 1 = 2)) ∧
-      (x i.succ 1 = 3 → (∃ i' : Fin n, i' < i ∧ (x i'.succ 0 = 2 ∨ x i'.succ 1 = 2)) ∨
-        x i.succ 0 = 2) := by
-    unfold P
-    refine forall_congr' fun i => ?_
-    rw [legal_iff]
-    simp [usesTwo]
-  rw [hP]
-  constructor
-  · rintro ⟨hA, hB, ⟨_, hC⟩, hD, hE⟩
-    have h00 : x 0 0 = 0 := hC
-    have h01 : x 0 1 = 1 := by
-      by_contra hne
-      have hc := hA 0
-      rw [h00] at hc
-      have hv : x 0 1 = 2 ∨ x 0 1 = 3 ∨ x 0 1 = 4 := by
-        revert hc hne; generalize x 0 1 = v; unfold Clash; revert v; decide
-      obtain ⟨i', j', hlt, hv'⟩ := hD 0 1 hv
-      have hj := j'.isLt
-      have hi : i' = 0 := Fin.ext (by simp [pos] at hlt ⊢; omega)
-      have hj' : j' = 0 := Fin.ext (by simp [pos] at hlt ⊢; omega)
-      subst hi hj'
-      rw [h00] at hv'; exact absurd hv' (by decide)
-    have row0 : ∀ j' : Fin 2, x 0 j' ≠ 2 ∧ x 0 j' ≠ 3 := by
-      intro j'; rcases fin2 j' with rfl | rfl
-      · rw [h00]; decide
-      · rw [h01]; decide
-    have back : ∀ (i : Fin n) (i' : Fin (n+1)) (j' : Fin 2), x i' j' = 2 →
-        pos i' j' < pos i.succ 0 → ∃ i'' : Fin n, i'' < i ∧ (x i''.succ 0 = 2 ∨ x i''.succ 1 = 2) := by
-      intro i i' j' hv hlt
-      have hi' : i' ≠ 0 := by rintro rfl; exact (row0 j').1 hv
-      obtain ⟨i'', rfl⟩ := Fin.exists_succ_eq.mpr hi'
-      have hj := j'.isLt
-      refine ⟨i'', ?_, ?_⟩
-      · simp [pos] at hlt; rw [Fin.lt_def]; omega
-      · rcases fin2 j' with rfl | rfl
-        · left; exact hv
-        · right; exact hv
-    refine ⟨⟨h00, h01⟩, fun i => ⟨⟨hA i.succ, hB _ _ (by simp) 0, hB _ _ (by simp) 1⟩, ?_, ?_⟩⟩
-    · intro h3
-      obtain ⟨i', j', hlt, hv⟩ := hE i.succ 0 h3
-      exact back i i' j' hv hlt
-    · intro h3
-      obtain ⟨i', j', hlt, hv⟩ := hE i.succ 1 h3
-      by_cases hrow : i' = i.succ
-      · subst hrow; right
-        have hj := j'.isLt
-        have : j' = 0 := Fin.ext (by simp [pos] at hlt; omega)
-        subst this; exact hv
-      · left
-        have hne : (i' : ℕ) ≠ (i.succ : ℕ) := fun h => hrow (Fin.ext h)
-        have hj := j'.isLt
-        refine back i i' j' hv ?_
-        simp [pos] at hlt hne ⊢; omega
-  · rintro ⟨⟨h00, h01⟩, hR⟩
-    have row0 : ∀ j' : Fin 2, x 0 j' ≠ 2 ∧ x 0 j' ≠ 3 ∧ x 0 j' ≠ 4 := by
-      intro j'; rcases fin2 j' with rfl | rfl
-      · rw [h00]; decide
-      · rw [h01]; decide
-    refine ⟨?_, ?_, ⟨Nat.succ_pos n, h00⟩, ?_, ?_⟩
-    · intro i
-      refine Fin.cases ?_ (fun k => (hR k).1.1) i
-      rw [h00, h01]; unfold Clash; decide
-    · intro i i' h j
-      have hi' : i' ≠ 0 := by rintro rfl; simp at h
-      obtain ⟨k, rfl⟩ := Fin.exists_succ_eq.mpr hi'
-      have : i = k.castSucc := Fin.ext (by simp at h ⊢; omega)
-      subst this
-      rcases fin2 j with rfl | rfl
-      · exact (hR k).1.2.1
-      · exact (hR k).1.2.2
-    · intro i j hv
-      refine ⟨0, 1, ?_, h01⟩
-      have hi : i ≠ 0 := by
-        rintro rfl
-        obtain ⟨h2, h3, h4⟩ := row0 j
-        rcases hv with hv | hv | hv <;> contradiction
-      obtain ⟨k, rfl⟩ := Fin.exists_succ_eq.mpr hi
-      simp [pos]; omega
-    · intro i j hv
-      have hi : i ≠ 0 := by rintro rfl; exact (row0 j).2.1 hv
-      obtain ⟨k, rfl⟩ := Fin.exists_succ_eq.mpr hi
-      have earlier : (∃ i' : Fin n, i' < k ∧ (x i'.succ 0 = 2 ∨ x i'.succ 1 = 2)) →
-          ∃ (i' : Fin (n+1)) (j' : Fin 2), pos i' j' < pos k.succ j ∧ x i' j' = 2 := by
-        rintro ⟨i', hlt, h2 | h2⟩
-        · refine ⟨i'.succ, 0, ?_, h2⟩
-          rw [Fin.lt_def] at hlt; simp [pos]; omega
-        · refine ⟨i'.succ, 1, ?_, h2⟩
-          rw [Fin.lt_def] at hlt; simp [pos]; omega
-      rcases fin2 j with rfl | rfl
-      · exact earlier ((hR k).2.1 hv)
-      · rcases (hR k).2.2 hv with h | h
-        · exact earlier h
-        · exact ⟨k.succ, 0, by simp [pos], h⟩
-
-lemma a_eq (n : ℕ) : a n = pa n := by
-  cases n with
-  | zero =>
-    have : IsEmpty {x : Fin 0 → Fin 2 → Fin 6 // Good x} :=
-      ⟨fun x => by obtain ⟨h, _⟩ := (x.2).2.2.1; exact absurd h (lt_irrefl 0)⟩
-    simp [a, pa]
-  | succ n =>
-    have e1 : {x : Fin (n+1) → Fin 2 → Fin 6 // Good x} ≃
-        {f : Fin (n+1) → Row // f 0 = (0, 1) ∧ P n false f} :=
-      Equiv.subtypeEquiv (Equiv.arrowCongr (Equiv.refl _) (finTwoArrowEquiv (Fin 6)))
-        (fun x => by
-          have he : (Equiv.arrowCongr (Equiv.refl _) (finTwoArrowEquiv (Fin 6))) x =
-              fun i => (x i 0, x i 1) := rfl
-          rw [goodIff, he]; simp [Prod.ext_iff])
-    have e2 : {f : Fin (n+1) → Row // f 0 = (0, 1) ∧ P n false f} ≃
-        {g : Fin n → Row // P n false (Fin.cons (0, 1) g)} :=
-      { toFun := fun f => ⟨Fin.tail f.1, by
-          have h := f.2.2; rw [← Fin.cons_self_tail f.1, f.2.1] at h; exact h⟩
-        invFun := fun g => ⟨Fin.cons (0, 1) g.1, by simp, g.2⟩
-        left_inv := by
-          rintro ⟨f, h0, hP⟩
-          apply Subtype.ext
-          simp only
-          rw [← h0]; exact Fin.cons_self_tail f
-        right_inv := fun g => by
-          apply Subtype.ext
-          simp }
-    rw [a, Nat.card_congr (e1.trans e2), card_P]
+private def path_succ (b : Bool) (r : Row) (n : ℕ) (ha : allowed b r) :
+    Path b r (n+1) ≃ Σ s : Next b r, Path b s.val n := by
+  refine
+    { toFun := fun x =>
+        ⟨⟨x.val 1, ?_, x.property.2.2 1⟩,
+          ⟨fun i => x.val i.succ, rfl, ?_, fun i => x.property.2.2 i.succ⟩⟩
+      invFun := fun ⟨s,x⟩ => ⟨Fin.cons r x.val, rfl, ?_, ?_⟩
+      left_inv := ?_
+      right_inv := ?_ }
+  · have h := x.property.2.1 0
+    rwa [show (0 : Fin (n+1)).castSucc = 0 from rfl, x.property.1] at h
+  · intro i
+    exact x.property.2.1 i.succ
+  · intro i
+    refine Fin.cases ?_ (fun j => ?_) i
+    · change step r (x.val 0)
+      rw [x.property.1]
+      exact s.property.1
+    · exact x.property.2.1 j
+  · intro i
+    exact Fin.cases ha (fun j => x.property.2.2 j) i
+  · intro x
+    apply Subtype.ext
+    funext i
+    refine Fin.cases x.property.1.symm (fun _ => rfl) i
+  · rintro ⟨⟨s, hs⟩, ⟨x, hx, ht⟩⟩
+    change x 0 = s at hx
+    subst s
     rfl
 
-end A233123P
+private theorem path_count (n : ℕ) (b : Bool) (r : Row)
+    (hr : horizontal r) (ha : allowed b r) :
+    Nat.card (Path b r n) = (if b then 12 else 4)^n := by
+  induction n generalizing r with
+  | zero =>
+    have e : Path b r 0 ≃ Unit :=
+      ⟨fun _ => (), fun _ => ⟨fun _ => r, rfl, Fin.elim0, fun _ => ha⟩,
+        fun x => Subtype.ext (funext fun i => by fin_cases i; exact x.property.1.symm),
+        fun x => by cases x; rfl⟩
+    simp [Nat.card_congr e]
+  | succ n ih =>
+    rw [Nat.card_congr (path_succ b r n ha), Nat.card_sigma]
+    have hs : ∀ s : Next b r, Nat.card (Path b s.val n) = (if b then 12 else 4)^n :=
+      fun s => ih s.val s.property.1.1 s.property.2
+    simp only [hs, Finset.sum_const, Finset.card_univ, smul_eq_mul]
+    rw [← Nat.card_eq_fintype_card, next_count b r hr ha, pow_succ, Nat.mul_comm]
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a233123_c2.main := by
-  have e : OMA.S_oeis_a233123_c2.a = A233123P.pa := funext A233123P.a_eq
-  rw [e]
-  exact A233123P.parentClaim
+private def start : Row := Fin.cons 0 (Fin.cons 1 Fin.elim0)
+private abbrev Grid (n : ℕ) := Fin (n+1) → Row
+
+private def first (p q : Fin 6) {n : ℕ} (x : Grid n) : Prop :=
+  ∀ i j, x i j = q → ∃ k l, pos k l < pos i j ∧ x k l = p
+
+private def left (n : ℕ) : Set (Grid n) :=
+  {x | x 0 = start ∧ (∀ i : Fin n, step (x i.castSucc) (x i.succ)) ∧ first 2 3 x}
+
+private def right (n : ℕ) : Set (Grid n) :=
+  {x | x 0 = start ∧ (∀ i : Fin n, step (x i.castSucc) (x i.succ)) ∧ first 3 2 x}
+
+private theorem good_eq (n : ℕ) : {x : Grid n | Good x} = left n := by
+  ext x
+  change Good x ↔ x 0 = start ∧ (∀ i : Fin n, step (x i.castSucc) (x i.succ)) ∧ first 2 3 x
+  constructor
+  · rintro ⟨hh,hv,⟨_,hz⟩,ho,hf⟩
+    have hz : x 0 0 = 0 := hz
+    have h1 : x 0 1 = 1 := by
+      have test : ∀ v : Fin 6, ¬ Clash 0 v → (v = 2 ∨ v = 3 ∨ v = 4 → False) → v = 1 := by
+        unfold Clash
+        decide
+      apply test _ (hz ▸ hh 0)
+      intro hc
+      obtain ⟨k,l,hp,he⟩ := ho 0 1 hc
+      change 2 * (k : ℕ) + (l : ℕ) < 1 at hp
+      have hk : k = 0 := Fin.ext (show (k : ℕ) = 0 by omega)
+      have hl : l = 0 := Fin.ext (show (l : ℕ) = 0 by omega)
+      subst k
+      subst l
+      rw [hz] at he
+      contradiction
+    refine ⟨?_, fun i => ⟨hh _, hv _ _ rfl⟩, hf⟩
+    funext j
+    fin_cases j
+    · exact hz
+    · exact h1
+  · rintro ⟨hs,hp,hf⟩
+    refine ⟨?_, ?_, ⟨Nat.zero_lt_succ n, congrFun hs 0⟩, ?_, hf⟩
+    · intro i
+      refine Fin.cases ?_ (fun j => (hp j).1) i
+      rw [hs]
+      unfold Clash
+      decide
+    · intro i k h
+      have hi : (i : ℕ) < n := by have := k.isLt; omega
+      let j : Fin n := ⟨i,hi⟩
+      have h₁ : j.castSucc = i := Fin.ext rfl
+      have h₂ : j.succ = k := Fin.ext h.symm
+      simpa only [h₁,h₂] using (hp j).2
+    · intro i j hc
+      refine ⟨0,1,?_,congrFun hs 1⟩
+      have hi : i ≠ 0 := by
+        rintro rfl
+        rw [hs] at hc
+        fin_cases j <;> exact (by decide : ¬ _) hc
+      have hv : (i : ℕ) ≠ 0 := fun h => hi (Fin.ext h)
+      change 1 < 2 * (i : ℕ) + (j : ℕ)
+      omega
+
+private theorem first_either {n : ℕ} (x : Grid n) : first 2 3 x ∨ first 3 2 x := by
+  classical
+  by_cases h : first 2 3 x
+  · exact Or.inl h
+  right
+  unfold first at h
+  push_neg at h
+  obtain ⟨i,j,h3,hm⟩ := h
+  intro k l h2
+  refine ⟨i,j,lt_of_le_of_ne (le_of_not_gt (fun hlt => hm k l hlt h2)) ?_,h3⟩
+  intro he
+  unfold pos at he
+  have hi : i = k := Fin.ext (by have := j.isLt; have := l.isLt; omega)
+  subst k
+  have hj : j = l := Fin.ext (by omega)
+  subst l
+  rw [h2] at h3
+  contradiction
+
+private theorem first_both {n : ℕ} {x : Grid n} (h : first 2 3 x) (h' : first 3 2 x) :
+    ∀ i, small (x i) := by
+  have descend (p : ℕ) : ∀ i j, pos i j = p → x i j = 2 ∨ x i j = 3 → False := by
+    induction p using Nat.strong_induction_on with
+    | h p ih =>
+      intro i j he hc
+      rcases hc with h2 | h3
+      · obtain ⟨k,l,hlt,hc⟩ := h' i j h2
+        exact ih _ (he ▸ hlt) k l rfl (Or.inr hc)
+      · obtain ⟨k,l,hlt,hc⟩ := h i j h3
+        exact ih _ (he ▸ hlt) k l rfl (Or.inl hc)
+  exact fun i j => ⟨fun h2 => descend _ i j rfl (Or.inl h2),
+    fun h3 => descend _ i j rfl (Or.inr h3)⟩
+
+private def flip : Equiv.Perm (Fin 6) := Equiv.swap 2 3
+
+private theorem flip_clash (u v : Fin 6) : Clash (flip u) (flip v) ↔ Clash u v := by
+  revert u v
+  unfold flip Clash
+  decide
+
+private theorem flip_start (j : Fin 2) : flip (start j) = start j := by
+  revert j
+  unfold flip start
+  decide
+
+private theorem same_count (n : ℕ) : (left n).ncard = (right n).ncard := by
+  let e : Equiv.Perm (Grid n) :=
+    Equiv.piCongrRight fun _ => Equiv.piCongrRight fun _ => flip
+  have hp (x : Grid n) : x ∈ left n ↔ e x ∈ right n := by
+    change (x 0 = start ∧ (∀ i : Fin n, step (x i.castSucc) (x i.succ)) ∧ first 2 3 x) ↔
+      ((fun j => flip (x 0 j)) = start ∧
+        (∀ i : Fin n, step (fun j => flip (x i.castSucc j)) (fun j => flip (x i.succ j))) ∧
+        first 3 2 (fun i j => flip (x i j)))
+    have hstart : ((fun j => flip (x 0 j)) = start) ↔ x 0 = start := by
+      constructor
+      · intro h
+        funext j
+        exact flip.injective ((congrFun h j).trans (flip_start j).symm)
+      · intro h
+        rw [h]
+        exact funext flip_start
+    have h2 (v : Fin 6) : flip v = 2 ↔ v = 3 := by
+      rw [← show flip 3 = 2 by decide, Equiv.apply_eq_iff_eq]
+    have h3 (v : Fin 6) : flip v = 3 ↔ v = 2 := by
+      rw [← show flip 2 = 3 by decide, Equiv.apply_eq_iff_eq]
+    simp only [hstart, step, horizontal, flip_clash, first, h2, h3]
+  exact Nat.card_congr (e.subtypeEquiv hp)
+
+private theorem half (n : ℕ) : 2 * a (n+1) = 12^n + 4^n := by
+  have hu : left n ∪ right n = {x : Grid n | x 0 = start ∧
+      (∀ i : Fin n, step (x i.castSucc) (x i.succ)) ∧ ∀ i, allowed true (x i)} := by
+    ext x
+    have hf := first_either x
+    simp only [Set.mem_union, left, right, Set.mem_setOf_eq, allowed, true_or]
+    tauto
+  have hi : left n ∩ right n = {x : Grid n | x 0 = start ∧
+      (∀ i : Fin n, step (x i.castSucc) (x i.succ)) ∧ ∀ i, allowed false (x i)} := by
+    ext x
+    simp only [Set.mem_inter_iff, left, right, Set.mem_setOf_eq, allowed, Bool.false_eq_true, false_or]
+    constructor
+    · rintro ⟨⟨hs,hp,h⟩,_,_,h'⟩
+      exact ⟨hs,hp,first_both h h'⟩
+    · rintro ⟨hs,hp,h⟩
+      exact ⟨⟨hs,hp,fun i j he => ((h i j).2 he).elim⟩,
+        ⟨hs,hp,fun i j he => ((h i j).1 he).elim⟩⟩
+  have h := Set.ncard_union_add_ncard_inter (left n) (right n)
+  rw [hu,hi,← same_count,← good_eq] at h
+  change Nat.card (Path true start n) + Nat.card (Path false start n) = a (n+1) + a (n+1) at h
+  rw [path_count n true start (by unfold horizontal Clash; decide) (by decide),
+    path_count n false start (by unfold horizontal Clash; decide) (by decide)] at h
+  simp only [if_true, Bool.false_eq_true, if_false] at h
+  omega
+
+-- The recurrence and series calculation follow the earlier edition.
+private lemma formula (n : ℕ) : 6*a (n+1)=4^n*(3^(n+1)+3) := by
+  calc
+    _=3*(2*a (n+1)) := by ring
+    _=_ := by rw [half,show (12:ℕ)=4*3 by decide,mul_pow,pow_succ]; ring
+
+private lemma rec (n : ℕ) : a (n+3)+48*a (n+1)=16*a (n+2) := by
+  have h₀ := half n
+  have h₁ := half (n+1)
+  have h₂ := half (n+2)
+  simp only [pow_succ] at h₁ h₂
+  change 2*a (n+2)=12^n*12+4^n*4 at h₁
+  change 2*a (n+3)=12^n*12*12+4^n*4*4 at h₂
+  omega
+
+private lemma seriesOfRec (f : ℕ → ℚ) (z : f 0=0) (o : f 1=1) (t : f 2=8)
+    (R : ∀ n, f (n+3)+48*f (n+1)=16*f (n+2)) :
+    (1-4*X)*(1-12*X)*(PowerSeries.mk f)=X*(1-8*X) := by
+  let F := PowerSeries.mk f
+  have h : F-C (16:ℚ)*(F*X)+C (48:ℚ)*((F*X)*X)=X-C (8:ℚ)*X^2 := by
+    ext k
+    by_cases hk : k ≤ 2
+    · interval_cases k <;> norm_num [F,coeff_C_mul,coeff_succ_mul_X,coeff_X,coeff_X_pow,
+        coeff_zero_eq_constantCoeff,z,o,t]
+    · obtain ⟨j,rfl⟩ : ∃ j, k=j+3 := ⟨k-3,by omega⟩
+      simp [F,coeff_C_mul,coeff_succ_mul_X,coeff_X,coeff_X_pow]
+      linarith [R j]
+  change (1-4*X)*(1-12*X)*F=_
+  simp only [map_ofNat] at h
+  linear_combination h
+
+
+private lemma zero_count : a 0 = 0 := by
+  haveI : IsEmpty {x : Fin 0 → Row // Good x} :=
+    ⟨fun x => by obtain ⟨h,_⟩ := x.property.2.2.1; omega⟩
+  exact Nat.card_of_isEmpty
+
+theorem result : type_of% @OMA.S_oeis_a233123_c2.main := by
+  refine ⟨rec, seriesOfRec _ ?_ ?_ ?_ (fun j => by exact_mod_cast rec j), formula⟩
+  · simp [zero_count]
+  · have h := half 0
+    norm_num at h
+    exact_mod_cast (show a 1 = 1 by omega)
+  · have h := half 1
+    norm_num at h
+    exact_mod_cast (show a 2 = 8 by omega)
+
+end A233123Count
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a233123_c2.main :=
+  A233123Count.result
