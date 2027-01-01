@@ -1,7 +1,53 @@
 import OMAReductions.R_oeis_a261177_R1_H1_R1_H4_R2_H1_R1_H3_R1_H4_R1_H2_R1_H1_R1_H3_R1
 -- Credit: @Aranduil
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/082737af1e9b77146560f4c8dc2dd0bb844408b8/proofs/oeis-a261177.R1.H1.R1.H4.R2.H1.R1.H3.R1.H4.R1.H2.R1.H2.lean
-/- Credit: @damred with OpenAI. Original 9 × 9 Delacorte board and unrestricted unmarked labels; one registered far corner geometry obligation. -/
+-- Credit: @Aranduil
+-- Source: https://oeis.org/A261177
+-- Credit: @Aranduil
+-- Source: https://oeis.org/A261177
+-- Credit: @Aranduil
+-- Source: https://oeis.org/A261177
+-- Credit: @Aranduil
+-- Source: https://oeis.org/A261177
+/- Credit: @damred with OpenAI. Strict original-board upper bound on the physical position of printed 12 after eight corner marks. The wage and divisor prices cover all remaining original printed tiles. -/
+section
+namespace FourPhysicalOriginalFarEdgeBills
+open Finset
+def rimAndExceptionalShape : Prop:=∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35∈({63,73}:Finset (Fin 81)) → w 39∈({1,7,9,17,63,71,73,79,80}:Finset (Fin 81)) → 298864<OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1) → w 39∈({7,17}:Finset (Fin 81)) ∧ w 47∉({63,73}:Finset (Fin 81)) ∧ (w 47=1 → w 35=73 ∧ w 39=17)
+def lastTwicePinned : Prop:=∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35=73 → w 39=17 → w 47=1 → 298864<OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1) → w 19=62 ∧ w 29=80
+def exceptionalScore : Prop:=∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35=73 → w 39=17 → w 47=1 → w 19=62 → w 29=80 → OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1)≤298864
+def tandem : Prop:=∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35∈({63,73}:Finset (Fin 81)) → w 39∈({7,17}:Finset (Fin 81)) → w 47∈({7,17}:Finset (Fin 81)) → OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1)≤298864
+def target : Prop:=∀ q:Fin 81 ≃ Fin 9 × Fin 9, q 59=(0,0) → q 71=(0,8) → q 79=(8,0) →
+   q 35∈({(7,0),(8,1)}:Finset (Fin 9 × Fin 9)) →
+   q 39∈({(0,1),(0,7),(1,0),(1,8),(7,0),(7,8),(8,1),(8,7),(8,8)} : Finset (Fin 9 × Fin 9)) → q 47∈({(0,1),(0,7),(1,0),(1,8),(7,0),(7,8),(8,1),(8,7),(8,8)} : Finset (Fin 9 × Fin 9)) →
+   298864 < OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1) → let w:=q.trans finProdFinEquiv
+   w 39∈({7,17}:Finset (Fin 81)) ∧ w 47∈({9,71,79,80}:Finset (Fin 81))
+end FourPhysicalOriginalFarEdgeBills
+end
+section
+namespace FourSmallerOriginalScoreBoundsAcrossEveryPhysicalTwelvePosition
+open Finset
+def H1 : Prop :=
+ ∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35=73 → w 39=17 → w 47=1 → w 19=62 → w 29=80 → w 11∉({53,70,77}:Finset (Fin 81)) → OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1) ≤ 298852
+def H2 : Prop :=
+ ∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35=73 → w 39=17 → w 47=1 → w 19=62 → w 29=80 → w 11=70 → OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1) ≤ 298861
+def H3 : Prop :=
+ ∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35=73 → w 39=17 → w 47=1 → w 19=62 → w 29=80 → w 11=77 → OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1) ≤ 298857
+def H4 : Prop :=
+ ∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35=73 → w 39=17 → w 47=1 → w 19=62 → w 29=80 → w 11=53 → OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1) ≤ 298858
+def actualEightPins : Prop :=
+ ∀q:Fin 81 ≃ Fin 9 × Fin 9,q 59=(0,0) → q 71=(0,8) → q 79=(8,0) → let w:=q.trans finProdFinEquiv
+ w 35=73 → w 39=17 → w 47=1 → w 19=62 → w 29=80 → OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1)≤298864
+end FourSmallerOriginalScoreBoundsAcrossEveryPhysicalTwelvePosition
+end
 section
 namespace ElevenPhysicalPinsNearBoard
 section
@@ -32,31 +78,10 @@ theorem exactPayroll (q : Board) (scale : ℤ) (w : Wage) :
   rw [swap]
   abel
 
-/-- All 81 row and seat prices enter exactly once. An arbitrary proposed nonoptimal dual
+/- All 81 row and seat prices enter exactly once. An arbitrary proposed nonoptimal dual
 or a nonsharp physical invoice is sound as long as its actual inequalities are checked. -/
-theorem wholeOriginalBoardCeiling (q : Board) (scale : ℤ) (w : Wage)
-    (allowed : Cell → Cell → Prop) (held : ∀ i, allowed i (q i))
-    (rows cols : Cell → ℤ) (lo : ℕ → ℤ)
-    (priceCheck : ∀ i s, allowed i s → prize scale w i s ≤ rows i + cols s)
-    (billCheck : ∀ d ∈ Icc 1 40, lo d ≤ bank scale w q d) :
-    scale * original q ≤ ((∑ i, rows i) + ∑ s, cols s) - ∑ d ∈ Icc 1 40, lo d := by
-  rw [exactPayroll]
-  have rp := Finset.sum_le_sum (s := (univ : Finset Cell)) (fun i _ => priceCheck i (q i) (held i))
-  rw [Finset.sum_add_distrib, Equiv.sum_comp q cols] at rp
-  exact sub_le_sub rp (Finset.sum_le_sum billCheck)
-
-/-- The scaled bound is enough even if it is not precisely a multiple of the scale.
+/- The scaled bound is enough even if it is not precisely a multiple of the scale.
 This is used on the centered objective, whose integral quarter is the pairwise score. -/
-theorem upperFromScaledPhysicalGrid (q : Board) (scale cap score : ℤ)
-    (positive : 0 < scale) (four : original q = 4 * score)
-    (paid : scale * original q ≤ cap) (bound : cap < scale * 1195460) :
-    original q ≤ 1195456 := by
-  have sm : original q < 1195460 := by
-    by_contra hn
-    have v : 0 ≤ original q - 1195460 := by omega
-    nlinarith only [mul_nonneg (le_of_lt positive) v, paid, bound]
-  omega
-
 end RealNineGridDual
 end
 
@@ -74,7 +99,7 @@ def endCheck (n : ℕ) (rate shift floor : ℤ) (pot : Table) : Bool :=
 def paid (n : ℕ) (rate shift floor : ℤ) (rows pot : Table) : Bool :=
  arcCheck n rows pot && endCheck n rate shift floor pot
 
-/-- Only reachable coordinate totals have to be checked. For any actual eight-grid positions,
+/- Only reachable coordinate totals have to be checked. For any actual eight-grid positions,
 all individual powers and all terms in its physical one-coordinate bill are paid. -/
 theorem valid (n : ℕ) (rate shift floor : ℤ) (rows pot : Table)
     (cert : paid n rate shift floor rows pot = true) (cs : ℕ → Fin 9) :
@@ -152,31 +177,9 @@ theorem freeAxis (q : Board) (n : ℕ) (free : ℕ→Cell) (a : Bool) :
  push_cast
  simp
  ring
-/-- Same exact proof for every physical dividend, any number of actual pinned
+/- Same exact proof for every physical dividend, any number of actual pinned
 tiles and any incoming coordinate charge. Only the finite data, not the proof
 text or reconstruction of individual insertions, vary between charts. -/
-theorem oneAxis (q : Board) (d n m : ℕ) (free fixed chairs : ℕ → Cell)
-    (a : Bool) (rows pot : RealPhysicalNineAxis.Table) (rate shift floor : ℤ)
-    (cover : labels d=supported n free ∪ supported m fixed)
-    (apart : Disjoint (supported n free) (supported m fixed))
-    (distinct : separate n free) (distinctFixed : separate m fixed)
-    (pinned : ∀k∈range m, q (fixed k)=chairs k)
-    (offset : (∑k∈range m,signed a (chairs k))-8*(n:ℤ)=shift)
-    (check : RealPhysicalNineAxis.paid n rate shift floor rows pot=true) :
-    floor ≤ rate*(∑i∈labels d,signed a (q i))^2 + ∑i,rowWage n free rows a i (q i) := by
- let cs : ℕ→Fin 9 := fun j=>coordinate a (q (free j))
- have changeFixed : (∑k∈range m,signed a (q (fixed k)))=∑k∈range m,signed a (chairs k) := by
-   apply Finset.sum_congr rfl
-   intro k hk
-   rw [pinned k hk]
- have sum : (∑i∈labels d,signed a (q i))=shift+2*((∑j∈range n,(cs j).val : ℕ):ℤ) := by
-   rw [listedSum d n m free fixed cover apart distinct distinctFixed (fun i=>signed a (q i))]
-   rw [freeAxis q n free a,changeFixed]
-   dsimp only [cs]
-   linarith only [offset]
- have valid := RealPhysicalNineAxis.valid n rate shift floor rows pot check cs
- rw [sum,actualFees]
- exact valid
 end RealNineGridDual.SharedBank
 end
 
@@ -322,30 +325,6 @@ theorem unusedExactly (q : Board) (p : Finset Cell) (seat : Cell→Cell)
    intro hi
    have ht : t∈p.image seat := Finset.mem_image.mpr ⟨i,hi,(fixed i hi).symm.trans e⟩
    exact (Finset.mem_sdiff.mp h).2 ht
-theorem actualMatchingBound (q : Board) (p : Finset Cell) (seat : Cell→Cell)
- (income : Cell→Cell→ℤ) (rows cols : Cell→ℤ) (permit : Cell→Cell→Bool)
- (fixed : ∀i∈p,q i=seat i) (legal : ∀i∈freeTiles p,permit i (q i)=true)
- (priced : ∀i∈freeTiles p,∀s∈available p seat, permit i s=true → income i s ≤ rows i+cols s) :
- (∑i,income i (q i)) ≤
- (∑i∈p,income i (seat i))+(∑i∈freeTiles p,rows i)+(∑s∈available p seat,cols s) := by
- classical
- have used:=unusedExactly q p seat fixed
- have ar (i:Cell) (h:i∈freeTiles p) : q i∈available p seat := by
-   rw [←used]
-   exact Finset.mem_image.mpr ⟨_,h,rfl⟩
- have lo := Finset.sum_le_sum (s:=freeTiles p) (fun i hi=>priced i hi (q i) (ar i hi) (legal i hi))
- rw [Finset.sum_add_distrib] at lo
- have same : (∑s∈available p seat,cols s)=∑i∈freeTiles p,cols (q i) := by
-   rw [←used,Finset.sum_image]
-   exact fun a _ b _ eq=>q.injective eq
- have frozen : (∑i∈p,income i (q i))=∑i∈p,income i (seat i) := by
-   apply Finset.sum_congr rfl
-   intro i hi
-   rw [fixed i hi]
- have all : (∑i∈p,income i (q i))+(∑i∈freeTiles p,income i (q i))=∑i,income i (q i) :=
-   Finset.sum_add_sum_compl p _
- rw [←all,frozen,same]
- linarith only [lo]
 end RealNineGridDual.StaticAssignments
 end
 
@@ -446,8 +425,8 @@ theorem pairPhysicalSum (q : Board) (d m : ℕ) (a b : Cell) (fixed chairs : ℕ
     intro j hj
     rw [pin j hj]
   rw [h]
-  simp [Finset.sum_range_succ,pairLabels]; ring
-/-- The caller supplies only the ordinary per-seat pair inequality; both donors are
+  simp [Finset.sum_range_succ,pairLabels] <;> ring
+/- The caller supplies only the ordinary per-seat pair inequality; both donors are
 real distinct numbered tiles, with true pin offsets and actual possible chairs. -/
 theorem onePair (q : Board) (d m : ℕ) (a b : Cell) (fixed chairs : ℕ → Cell)
     (acceptA acceptB : Cell→Bool) (w z : Array ℤ) (rate u v floor : ℤ)
@@ -557,7 +536,6 @@ end RealNineGridDual.SharedBank
 end
 end
 end ElevenPhysicalPinsNearBoard
-
 end
 section
 namespace ElevenPhysicalPinsNearBoard
@@ -620,7 +598,7 @@ def Tariff.wage (t:Tariff) (rate:ℤ) (i s:Cell) : ℤ :=
  | .one p a => singleFee a rate p.offX p.offY i s
  | .two p => p.fee i s
  | .axes ax ay => ax.fee i s+ay.fee i s
-def Tariff.floor (t:Tariff) (_d:ℕ) (rate:ℤ) : ℤ := match t with
+def Tariff.floor (t:Tariff) (d:ℕ) (rate:ℤ) : ℤ := match t with
  | .parity => 0
  | .frozen p => rate*(p.offX^2+p.offY^2)
  | .one _ _ => 0
@@ -744,20 +722,6 @@ def registered (q : Board) : ℤ :=
     (∑ d ∈ Icc 1 40, (d.totient : ℤ) * ((∑ i ∈ labels d, x (q i)) ^ 2 + (∑ i ∈ labels d, y (q i)) ^ 2))
 def dispersion (s : Finset Cell) (f : Cell → ℤ) : ℤ :=
   (s.card : ℤ) * (∑ i ∈ s, (f i)^2) - (∑ i ∈ s, f i)^2
-theorem translateThenDouble (s : Finset Cell) (f : Cell → ℤ) :
-    dispersion s (fun i => 2 * f i - 8) = 4 * dispersion s f := by
-  have ha : (∑ i ∈ s, (2 * f i - 8)) = 2 * (∑ i ∈ s, f i) - (s.card : ℤ)*8 := by
-    rw [Finset.sum_sub_distrib,← Finset.mul_sum]
-    simp
-  have hb : (∑ i ∈ s, (2 * f i - 8)^2) =
-      4 * (∑ i ∈ s,(f i)^2) - 32 * (∑ i ∈ s,f i) + (s.card : ℤ)*64 := by
-    calc
-      _ = ∑ i ∈ s, (4*(f i)^2 - 32*f i + 64) := by apply Finset.sum_congr rfl;intro i hi;ring
-      _ = _ := by rw [Finset.sum_add_distrib,Finset.sum_sub_distrib,←Finset.mul_sum,←Finset.mul_sum];simp
-  unfold dispersion
-  change (s.card:ℤ)*(∑ i ∈ s,(2*f i-8)^2)-(∑i ∈ s,(2*f i-8))^2 = _
-  rw [ha,hb]
-  ring
 theorem interchange (f : Cell → ℤ) :
     (∑ i : Cell, (∑ d ∈ Icc 1 40, if i ∈ labels d then (d.totient : ℤ) * ((labels d).card : ℤ) else 0) * f i)
       = ∑ d ∈ Icc 1 40, (d.totient : ℤ) * ((labels d).card : ℤ) * (∑ i ∈ labels d, f i) := by
@@ -774,23 +738,6 @@ theorem interchange (f : Cell → ℤ) :
   simp
 def original (q : Board) : ℤ :=
   ∑ d ∈ Icc 1 40, (d.totient : ℤ) * (dispersion (labels d) (fun i => row (q i)) + dispersion (labels d) (fun i => column (q i)))
-theorem genuineCenteredValueIsFourTimesAnInteger (q : Board) : registered q = 4 * original q := by
-  unfold registered
-  change (∑ i : Cell, (∑ d ∈ Icc 1 40, if i ∈ labels d then (d.totient : ℤ) * ((labels d).card : ℤ) else 0) *
-      ((2*row (q i)-8)^2+(2*column (q i)-8)^2)) -
-       (∑ d ∈ Icc 1 40, (d.totient : ℤ) * ((∑ i ∈ labels d, (2*row (q i)-8))^2+(∑ i ∈ labels d,(2*column (q i)-8))^2)) = _
-  rw [interchange,←Finset.sum_sub_distrib]
-  unfold original
-  rw [Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro d hd
-  have a:=translateThenDouble (labels d) (fun i => row (q i))
-  have b:=translateThenDouble (labels d) (fun i => column (q i))
-  simp only [dispersion] at a b ⊢
-  rw [Finset.sum_add_distrib]
-  linear_combination (d.totient : ℤ)*a + (d.totient : ℤ)*b
-theorem strictHighReallyPaysNextWholeScore (q : Board) (h : 1195456 < registered q) :
-    1195460 ≤ registered q := by rw [genuineCenteredValueIsFourTimesAnInteger] at h ⊢; omega
 end OriginalNineGridArithmetic
 end
 
@@ -810,33 +757,6 @@ def Sheet.rowOK (c:Sheet) (i:Cell) : Bool :=
  decide (∀s:Cell,c.allows i s=true → c.salary i s≤c.row i+c.col s)
 def Sheet.low (c:Sheet) (d:ℕ) := (c.purse d).floor d (c.rate d)
 def Sheet.total (c:Sheet) := ((∑i,c.row i)+∑s,c.col s)-∑d∈Icc 1 40,c.low d
-theorem Sheet.genuineCap (c:Sheet) (q:Board) (pos:0<c.scale) (held:c.frame.holds q)
- (perm:∀i,c.extra i (q i)=true) (menu:decide c.exactMenu=true)
- (rows:∀i,c.rowOK i=true) (bills:∀d∈Icc 1 40, (c.purse d).accept c.frame d (c.rate d)=true) :
- c.scale*original q≤c.total := by
- apply wholeOriginalBoardCeiling q c.scale c.pay (fun i s=>c.allows i s=true) (c.permitted q held perm) c.row c.col c.low
- · intro i s h
-   rw [c.trueSalary i s menu]
-   exact of_decide_eq_true (rows i) s h
- · intro d hd
-   have interval:=Finset.mem_Icc.mp hd
-   have phi : (d.totient:ℤ)=fastPhi d:=trueTotients ⟨d,by omega⟩
-   have rate : c.rate d=c.scale*(d.totient:ℤ):=by simp [Sheet.rate,phi]
-   have nonneg : 0≤c.rate d:=by rw [rate]; positivity
-   have p:=(c.purse d).everyFeeIsGenuine c.frame q d (c.rate d) nonneg held (bills d hd)
-   change c.low d≤c.scale*((d.totient:ℤ)*physicalSquare d q)+∑i,c.pay d i (q i)
-   rw [←mul_assoc,←rate]
-   exact p
-theorem Sheet.originalBound (c:Sheet) (q:Board) (goal:ℤ) (pos:0<c.scale) (held:c.frame.holds q)
- (perm:∀i,c.extra i (q i)=true) (menu:decide c.exactMenu=true)
- (rows:∀i,c.rowOK i=true) (bills:∀d∈Icc 1 40, (c.purse d).accept c.frame d (c.rate d)=true)
- (h:c.total<c.scale*(4*(goal+1))) : original q≤4*goal := by
- have b:=c.genuineCap q pos held perm menu rows bills
- have cut:original q<4*(goal+1):=by
-   by_contra! deny
-   exact (not_lt_of_ge (mul_le_mul_of_nonneg_left deny (le_of_lt pos))) (lt_of_le_of_lt b h)
- have four : original q=4*OriginalNineGridArithmetic.original q := OriginalNineGridArithmetic.genuineCenteredValueIsFourTimesAnInteger q
- omega
 end RealNineGridDual.ReifiedOriginal
 end
 
@@ -916,63 +836,12 @@ theorem genuineBillForOneDivisor (c:Sheet) (q:Board) (m:Nat)(pos:0<c.scale)
  change c.low d≤c.scale*((d.totient:ℤ)*physicalSquare d q)+∑i,c.pay d i (q i)
  rw [←mul_assoc,←rate]
  exact p
-theorem singleChairToll (c:Sheet) (q:Board) (m:Nat)(pos:0<c.scale)
- (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
- (menu:decide c.exactMenu=true)(all:allPayments c m)(i:Cell):
- c.scale*original q + (c.row i+c.col (q i)-c.salary i (q i))≤c.total:=by
- have positive (j:Cell):0≤c.row j+c.col (q j)-c.salary j (q j):=by
-  apply sub_nonneg.mpr
-  exact of_decide_eq_true (everyRelevantRow c m seats all j) (q j) (c.permitted q held per j)
- have one:=Finset.single_le_sum (s:=(Finset.univ:Finset Cell))
-  (f:=fun j:Cell=>c.row j+c.col (q j)-c.salary j (q j))
-  (fun j _=>positive j) (Finset.mem_univ i)
- rw [Finset.sum_sub_distrib,Finset.sum_add_distrib,Equiv.sum_comp q c.col] at one
- have actual:(∑j,prize c.scale c.pay j (q j))=∑j,c.salary j (q j):=
-  Finset.sum_congr rfl fun j _=>c.trueSalary j (q j) menu
- have floor:=Finset.sum_le_sum (s:=Icc 1 40) (genuineBillForOneDivisor c q m pos held seats all)
- rw [exactPayroll,actual]
- change _ ≤ ((∑j,c.row j)+∑s,c.col s)-∑d∈Icc 1 40,c.low d
- omega
-theorem originalBound (c:Sheet)(m:Nat)(goal:ℤ)(all:allPayments c m)
- (seats:c.frame.matches m)(men:decide c.exactMenu=true)(pos:0<c.scale)(low:c.total<c.scale*(4*(goal+1)))
- (q:Board)(p:c.frame.holds q)(h:∀i,c.extra i (q i)=true):original q≤4*goal:=by
- exact c.originalBound q goal pos p h men (everyRelevantRow c m seats all) (everyRelevantBill c m seats all) low
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
 section
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
 open Finset SharedBank
-theorem trueUnpaidLabel (p:Donors)(f:Frame)(d:ℕ)(i:Cell)(good:p.truth f d)(listed:p.slot i<p.unpinned.size):i∈labels d:=by
- obtain ⟨cover,_,_,_,_,idx⟩:=good
- rw [cover]
- apply Finset.mem_union_left
- exact Finset.mem_image.mpr ⟨p.slot i,Finset.mem_range.mpr listed,((idx i ⟨_,listed⟩).2 rfl).symm⟩
-theorem payerMustBeDivisorMultiple (t:Tariff)(f:Frame)(d:ℕ)(r:ℤ)(i:Cell)
- (valid:t.accept f d r=true)(paid:t.pays i=true):d∣i.val+1:=by
- suffices i∈labels d by exact (Finset.mem_filter.mp this).2
- cases t with
- | parity=>simp [Tariff.pays] at paid
- | frozen z=>simp [Tariff.pays] at paid
- | one p a=>
-   obtain ⟨_,cover,_⟩:=of_decide_eq_true valid
-   have e:i=a:=by simpa [Tariff.pays] using paid
-   subst i
-   rw [cover]
-   exact Finset.mem_union_left _ (Finset.mem_image.mpr ⟨0,by decide,rfl⟩)
- | two p=>
-   have h:p.truth f d ∧ p.numerics f r:=of_decide_eq_true valid
-   rw [h.1.1]
-   have e:i=p.a ∨ i=p.b:=by simpa [Tariff.pays] using paid
-   rcases e with e|e
-   · subst i;exact Finset.mem_union_left _ (Finset.mem_image.mpr ⟨0,by decide,rfl⟩)
-   · subst i;exact Finset.mem_union_left _ (Finset.mem_image.mpr ⟨1,by decide,rfl⟩)
- | axes x y=>
-   obtain ⟨_,_,xt,_,yt,_⟩:=of_decide_eq_true valid
-   have e:x.p.slot i<x.p.unpinned.size ∨ y.p.slot i<y.p.unpinned.size:=of_decide_eq_true paid
-   rcases e with e|e
-   · exact trueUnpaidLabel x.p f d i xt e
-   · exact trueUnpaidLabel y.p f d i yt e
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
@@ -981,39 +850,9 @@ namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
 open Finset SharedBank
 def naturalDivisors: Array (Array ℕ):=((List.finRange 81).map fun i=>
  (((List.range 40).map (fun n=>n+1)).filter (fun d=>decide (d∣i.val+1))).toArray).toArray
-theorem trueUniversalMenu:∀i:Cell, (naturalDivisors[i.val]?.getD #[]).toList.toFinset =
- (Icc 1 40).filter (fun d:ℕ=>d∣i.val+1):=by decide +kernel
-theorem salaryFromUniversalMenu (c:Sheet)(i s:Cell)(menu:c.menu=naturalDivisors)
- (valid:∀d∈Icc 1 40,(c.purse d).accept c.frame d (c.rate d)=true):prize c.scale c.pay i s=c.salary i s:=by
- have M:c.contributors i=(Icc 1 40).filter (fun d:ℕ=>d∣i.val+1):=by unfold Sheet.contributors;rw [menu];exact trueUniversalMenu i
- unfold prize Sheet.salary moment
- rw [trueMass,M,←mul_assoc]
- congr 1
- symm
- apply Finset.sum_subset (Finset.filter_subset _ _)
- intro d hd unpaid
- apply (c.purse d).nothingFromOtherTiles
- by_cases pays:(c.purse d).pays i=true
- · exact (unpaid (Finset.mem_filter.mpr ⟨hd,payerMustBeDivisorMultiple _ _ _ _ _ (valid d hd) pays⟩)).elim
- · cases h:(c.purse d).pays i <;> simp_all
-theorem physicalBoundFromOneTrueMenu (c:Sheet)(m:ℕ)(goal:ℤ)(all:allPayments c m)
- (seats:c.frame.matches m)(men:c.menu=naturalDivisors)(pos:0<c.scale)(low:c.total<c.scale*(4*(goal+1)))
- (q:Board)(p:c.frame.holds q)(h:∀i,c.extra i (q i)=true):original q≤4*goal:=by
- have b:c.scale*original q≤c.total:=by
-  apply wholeOriginalBoardCeiling q c.scale c.pay (fun i s=>c.allows i s=true) (c.permitted q p h) c.row c.col c.low
-  · intro i s ha
-    rw [salaryFromUniversalMenu c i s men (everyRelevantBill c m seats all)]
-    exact of_decide_eq_true (everyRelevantRow c m seats all i) s ha
-  · exact genuineBillForOneDivisor c q m pos p seats all
- have cut:original q<4*(goal+1):=by
-   by_contra! deny
-   exact (not_lt_of_ge (mul_le_mul_of_nonneg_left deny (le_of_lt pos))) (lt_of_le_of_lt b low)
- have four:original q=4*OriginalNineGridArithmetic.original q:=OriginalNineGridArithmetic.genuineCenteredValueIsFourTimesAnInteger q
- omega
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 end ElevenPhysicalPinsNearBoard
-
 end
 section
 namespace ElevenPhysicalPinsNearBoard
@@ -1021,153 +860,28 @@ section
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
 open Finset
 def gap (c:Sheet)(i s:Cell):ℤ:=c.row i+c.col s-c.salary i s
-/-- Each reference placement is a true bijection. A potential may be chosen anew for
+/- Each reference placement is a true bijection. A potential may be chosen anew for
 the seat being tested; its global charges then cancel between two permutations. -/
-theorem oneExactAlternativeAssignment (c:Sheet)(p q:Board)(v:Cell→ℤ)(i:Cell)
-    (eligible:∀j,0≤gap c j (q j)+v (p j)-v (q j)) :
-    gap c i (q i)+v (p i)-v (q i) ≤ (∑j,c.row j)+(∑s,c.col s)-∑j,c.salary j (q j) := by
-  have one:=Finset.single_le_sum (s:=(Finset.univ:Finset Cell))
-    (f:=fun j=>gap c j (q j)+v (p j)-v (q j))
-    (fun j _=>eligible j) (Finset.mem_univ i)
-  simpa only [gap, Finset.sum_sub_distrib,Finset.sum_add_distrib,Equiv.sum_comp,add_sub_cancel_right] using one
-/-- Any individually derived excess in the physical divisor bills can be combined with
+/- Any individually derived excess in the physical divisor bills can be combined with
 the alternate assignment price. No interpolated layouts, optimizer or integrality relaxation. -/
-theorem actualAssignmentAndAllPhysicalDonorCharges (c:Sheet)(_m:ℕ)(p q:Board)(v:Cell→ℤ)(i:Cell)
-    (menu:decide c.exactMenu=true)
-    (legal:∀j,0≤gap c j (q j)+v (p j)-v (q j))
-    (surcharge:ℕ→ℤ)
-    (paid:∀d∈Icc 1 40,c.low d+surcharge d≤bank c.scale c.pay q d) :
-    c.scale*original q + (gap c i (q i)+v (p i)-v (q i)) + ∑d∈Icc 1 40,surcharge d ≤ c.total := by
-  have cell:=oneExactAlternativeAssignment c p q v i legal
-  have join : (∑ j,prize c.scale c.pay j (q j))=∑j,c.salary j (q j):=
-    Finset.sum_congr rfl fun j _=>c.trueSalary j (q j) menu
-  have bills:=Finset.sum_le_sum (s:=Icc 1 40) paid
-  rw [Finset.sum_add_distrib] at bills
-  rw [exactPayroll,join]
-  change _ ≤ ((∑j,c.row j)+∑s,c.col s)-∑d∈Icc 1 40,c.low d
-  omega
-theorem physicalSingleSeatWithPotential (c:Sheet)(m:ℕ)(p q:Board)(v:Cell→ℤ)(i:Cell)
-    (pos:0<c.scale)(frame:c.frame.holds q)(seats:c.frame.matches m)
-    (all:allPayments c m)(menu:decide c.exactMenu=true)
-    (legal:∀j,0≤gap c j (q j)+v (p j)-v (q j)) :
-    c.scale*original q + (gap c i (q i)+v (p i)-v (q i)) ≤ c.total := by
-  have h:=actualAssignmentAndAllPhysicalDonorCharges c m p q v i menu legal (fun _=>0)
-     (fun d hd=>by simpa using genuineBillForOneDivisor c q m pos frame seats all d hd)
-  simpa using h
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
 section
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
 open Finset
-theorem sumOfPaidRowGapsAndActualDivisor (c:Sheet)(q:Board)(m:ℕ)
-    (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
-    (menu:decide c.exactMenu=true)(all:allPayments c m)(pos:0<c.scale)
-    (T:Finset Cell)(d:ℕ)(hd:d∈Icc 1 40) :
-    c.scale*original q + (∑i∈T,gap c i (q i)) + (bank c.scale c.pay q d-c.low d) ≤ c.total := by
-  have hg (i:Cell):0≤gap c i (q i) := sub_nonneg.mpr (of_decide_eq_true
-    (everyRelevantRow c m seats all i) (q i) (c.permitted q held per i))
-  have sub : (∑i∈T,gap c i (q i)) ≤ ∑i,gap c i (q i) :=
-    Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ T) (fun i _ _=>hg i)
-  have ex:=Finset.single_le_sum (s:=Icc 1 40) (f:=fun a=>bank c.scale c.pay q a-c.low a)
-    (fun a ha=>sub_nonneg.mpr (genuineBillForOneDivisor c q m pos held seats all a ha)) hd
-  have wage:(∑i,prize c.scale c.pay i (q i))=∑i,c.salary i (q i):=
-    Finset.sum_congr rfl fun i _=>c.trueSalary i _ menu
-  rw [Finset.sum_sub_distrib] at ex
-  simp only [gap, Finset.sum_sub_distrib,Finset.sum_add_distrib,Equiv.sum_comp] at sub
-  rw [exactPayroll,wage]
-  change _ ≤ ((∑i,c.row i)+∑s,c.col s)-∑d∈Icc 1 40,c.low d
-  simp only [gap,Finset.sum_sub_distrib,Finset.sum_add_distrib]
-  omega
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
 section
 open Finset
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
-theorem oneRepricedPhysicalBank (c:Sheet)(q:Board)(m d:ℕ)(dGood:d∈Icc 1 40)
- (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
- (menu:decide c.exactMenu=true)(all:allPayments c m)(pos:0<c.scale)
- (w:Cell→Cell→ℤ)(floor:ℤ)(income:floor ≤ bank c.scale (fun _=>w) q d)
- (enough:∀i,w i (q i)≤c.pay d i (q i)+gap c i (q i)):
- c.scale*original q + (floor-c.low d) ≤ c.total:=by
- have old:=sumOfPaidRowGapsAndActualDivisor c q m held per seats menu all pos Finset.univ d dGood
- have transfer : (∑i:Cell,w i (q i))≤ ∑i:Cell,(c.pay d i (q i)+gap c i (q i)):=
-  Finset.sum_le_sum (fun i _=>enough i)
- rw [Finset.sum_add_distrib] at transfer
- unfold bank at old
- change floor ≤ c.scale * scatter d q + ∑i, w i (q i) at income
- omega
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
 section
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
 open Finset
-theorem simultaneousPhysicalSeatTollsWithNaturalDivisors (c:Sheet) (q:Board) (m:Nat)(pos:0<c.scale)
- (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
- (menu:c.menu=naturalDivisors)(all:allPayments c m)(owners:Finset Cell):
- c.scale*original q + (∑i∈owners,(c.row i+c.col (q i)-c.salary i (q i)))≤c.total:=by
- have positive (j:Cell):0≤c.row j+c.col (q j)-c.salary j (q j):=by
-  apply sub_nonneg.mpr
-  exact of_decide_eq_true (everyRelevantRow c m seats all j) (q j) (c.permitted q held per j)
- have one:(∑i∈owners,(c.row i+c.col (q i)-c.salary i (q i)))≤(∑i,c.row i)+(∑s,c.col s)-∑i,c.salary i (q i):=calc
-  _≤ ∑i:Cell,(c.row i+c.col (q i)-c.salary i (q i)):=by
-    exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ owners) (fun j _ _=>positive j)
-  _= _:=by rw [Finset.sum_sub_distrib,Finset.sum_add_distrib,Equiv.sum_comp q c.col]
- have actual:(∑j,prize c.scale c.pay j (q j))=∑j,c.salary j (q j):=
-  Finset.sum_congr rfl fun j _=>salaryFromUniversalMenu c j (q j) menu (everyRelevantBill c m seats all)
- have floor:=Finset.sum_le_sum (s:=Icc 1 40) (genuineBillForOneDivisor c q m pos held seats all)
- rw [exactPayroll,actual]
- change _ ≤ ((∑j,c.row j)+∑s,c.col s)-∑d∈Icc 1 40,c.low d
- omega
-
-theorem oneOriginalPaidOwnerAllowsOnlyARegionWithNaturalDivisors (c:Sheet) (q:Board) (m:Nat)(pos:0<c.scale)
- (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
- (menu:c.menu=naturalDivisors)(all:allPayments c m)(i:Cell)(P:Cell→Prop)(target:ℤ)
- (enough:target≤c.scale*original q)
- (outside:∀s,c.extra i s=true → ¬P s → c.total < target+(c.row i+c.col s-c.salary i s)):
- P (q i):=by
- by_contra neg
- have inv:=simultaneousPhysicalSeatTollsWithNaturalDivisors c q m pos held per seats menu all ({i}:Finset Cell)
- simp only [Finset.sum_singleton] at inv
- have bad:=outside (q i) (per i) neg
- omega
-
-theorem sumOfPaidRowGapsAndActualDivisorWithNaturalDivisors (c:Sheet)(q:Board)(m:ℕ)
-    (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
-    (menu:c.menu=naturalDivisors)(all:allPayments c m)(pos:0<c.scale)
-    (T:Finset Cell)(d:ℕ)(hd:d∈Icc 1 40) :
-    c.scale*original q + (∑i∈T,gap c i (q i)) + (bank c.scale c.pay q d-c.low d) ≤ c.total := by
-  have hg (i:Cell):0≤gap c i (q i) := sub_nonneg.mpr (of_decide_eq_true
-    (everyRelevantRow c m seats all i) (q i) (c.permitted q held per i))
-  have sub : (∑i∈T,gap c i (q i)) ≤ ∑i,gap c i (q i) :=
-    Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ T) (fun i _ _=>hg i)
-  have ex:=Finset.single_le_sum (s:=Icc 1 40) (f:=fun a=>bank c.scale c.pay q a-c.low a)
-    (fun a ha=>sub_nonneg.mpr (genuineBillForOneDivisor c q m pos held seats all a ha)) hd
-  have wage:(∑i,prize c.scale c.pay i (q i))=∑i,c.salary i (q i):=
-    Finset.sum_congr rfl fun i _=>salaryFromUniversalMenu c i _ menu (everyRelevantBill c m seats all)
-  rw [Finset.sum_sub_distrib] at ex
-  simp only [gap, Finset.sum_sub_distrib,Finset.sum_add_distrib,Equiv.sum_comp] at sub
-  rw [exactPayroll,wage]
-  change _ ≤ ((∑i,c.row i)+∑s,c.col s)-∑d∈Icc 1 40,c.low d
-  simp only [gap,Finset.sum_sub_distrib,Finset.sum_add_distrib]
-  omega
-
-theorem oneRepricedPhysicalBankWithNaturalDivisors (c:Sheet)(q:Board)(m d:ℕ)(dGood:d∈Icc 1 40)
- (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
- (menu:c.menu=naturalDivisors)(all:allPayments c m)(pos:0<c.scale)
- (w:Cell→Cell→ℤ)(floor:ℤ)(income:floor ≤ bank c.scale (fun _=>w) q d)
- (enough:∀i,w i (q i)≤c.pay d i (q i)+gap c i (q i)):
- c.scale*original q + (floor-c.low d) ≤ c.total:=by
- have old:=sumOfPaidRowGapsAndActualDivisorWithNaturalDivisors c q m held per seats menu all pos Finset.univ d dGood
- have transfer : (∑i:Cell,w i (q i))≤ ∑i:Cell,(c.pay d i (q i)+gap c i (q i)):=
-  Finset.sum_le_sum (fun i _=>enough i)
- rw [Finset.sum_add_distrib] at transfer
- unfold bank at old
- change floor ≤ c.scale * scatter d q + ∑i, w i (q i) at income
- omega
-
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
@@ -1190,34 +904,8 @@ def price(s:Cell):Piece→ℤ
  | .axis a v=>v[(coordinate a s).val]?.getD 0
  | .cell w=>valueAt w s
  | .one r u v=> -(r*((u+x s)^2+(v+y s)^2))
-theorem trueAxisParts (v:AxisPrices)(i s:Cell):((axisParts v i).map (price s)).sum=v.fee i s:=by
- by_cases h:v.p.slot i<v.p.unpinned.size <;> simp [axisParts,AxisPrices.fee,singleAxisDue,h,price,RealPhysicalNineAxis.get]
-theorem truePieces (t:Tariff)(r:ℤ)(i s:Cell):((pieces t r i).map (price s)).sum=t.wage r i s:=by
- cases t with
- | parity=>rfl
- | frozen z=>rfl
- | one z a=>by_cases h:i=a <;> simp [pieces,Tariff.wage,singleFee,price,h]
- | two p=>
-   by_cases ha:i=p.a <;> by_cases hb:i=p.b <;> simp [pieces,Tariff.wage,PairPrices.fee,twoRowFee,ha,hb,price]
-   all_goals split <;> simp [price]
- | axes v w=>simp [pieces,Tariff.wage,List.map_append,List.sum_append,trueAxisParts]
 def charges(c:Sheet)(i:Cell)(ds:List ℕ):List Piece:=ds.flatMap fun d=>pieces (c.purse d) (c.rate d) i
-theorem trueCharges(c:Sheet)(i s:Cell)(ds:List ℕ)(h:ds.Nodup):((charges c i ds).map (price s)).sum=∑d∈ds.toFinset,c.pay d i s:=by
- induction ds with
- | nil=>simp [charges]
- | cons d t ih=>
-  have ht:=List.nodup_cons.mp h
-  have rest:=ih ht.2
-  simpa [charges,List.map_append,List.sum_append,truePieces,ht.1,Sheet.pay] using congrArg (fun z:ℤ=>(c.purse d).wage (c.rate d) i s+z) rest
 def divisorsAt(i:Cell):List ℕ:=((List.range 40).map (fun n=>n+1)).filter (fun d=>decide (d∣i.val+1))
-theorem uniqueDivisors:∀i:Cell,(divisorsAt i).Nodup:=by decide +kernel
-theorem actualDivisors:∀i:Cell,(divisorsAt i).toFinset=(Icc 1 40).filter (fun d:ℕ=>d∣i.val+1):=by decide +kernel
-theorem physicallyListed (c:Sheet)(i s:Cell)(menu:c.menu=naturalDivisors):
- c.salary i s=c.scale*fastMass i*(x s^2+y s^2)+((charges c i (divisorsAt i)).map (price s)).sum:=by
- rw [trueCharges _ _ _ _ (uniqueDivisors i),Sheet.salary]
- have ee:c.contributors i=(divisorsAt i).toFinset:=by
-  unfold Sheet.contributors;rw [menu,trueUniversalMenu,actualDivisors]
- rw [ee]
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid.FactoredOwners
 end
 
@@ -1232,30 +920,11 @@ def axisValue (t:Bool)(k:Fin 9):Piece→ℤ
 def wholeCell(s:Cell):Piece→ℤ
  | .cell w=>valueAt w s
  | _=>0
-theorem separateOne(k:Piece)(s:Cell):price s k=axisValue false (coordinate false s) k+
- axisValue true (coordinate true s) k+wholeCell s k:=by
- cases k with
- | axis a r=>cases a <;> simp [price,axisValue,wholeCell]
- | cell w=>simp [price,axisValue,wholeCell]
- | one r u v=>
-   have ex:signedIndex (coordinate false s)=x s:=(signedIsCoordinate false s).symm
-   have ey:signedIndex (coordinate true s)=y s:=(signedIsCoordinate true s).symm
-   simp only [price,axisValue,wholeCell,Bool.false_eq_true,if_false,if_true,ex,ey]
-   ring
 def cashOnly : Piece→Option (Array ℤ)
  | .cell w=>some w
  | _=>none
 def totalAt(s:Cell)(ls:List (Array ℤ)):ℤ:=(ls.map (fun x=>valueAt x s)).sum
-theorem splitAll(ls:List Piece)(s:Cell):(ls.map (price s)).sum=
- (ls.map (axisValue false (coordinate false s))).sum+
- (ls.map (axisValue true (coordinate true s))).sum+totalAt s (ls.filterMap cashOnly):=by
- induction ls with
- | nil=>simp [totalAt]
- | cons x xs ih=>
-  have hx:=separateOne x s
-  cases x <;> simp [List.filterMap_cons,cashOnly,totalAt,List.map_cons,List.sum_cons,wholeCell] at hx ih ⊢ <;> linarith
 def nine (f:Fin 9→ℤ):Array ℤ:=((List.finRange 9).map f).toArray
-theorem atNine (f:Fin 9→ℤ)(k:Fin 9):(nine f)[k.val]?.getD 0=f k:=by simp [nine,k.isLt]
 structure PhysicalRows where
  rowTariff : Array ℤ
  colTariff : Array ℤ
@@ -1267,25 +936,10 @@ def compileOwner(c:Sheet)(i:Cell):PhysicalRows:=
   nine (fun k=>mass*signedIndex k^2+(ls.map (axisValue true k)).sum),ls.filterMap cashOnly⟩
 def atSeat(p:PhysicalRows)(s:Cell):ℤ:=
  (p.rowTariff[(coordinate false s).val]?.getD 0)+(p.colTariff[(coordinate true s).val]?.getD 0)+totalAt s p.exceptionallyCoupled
-theorem correctTable(c:Sheet)(i s:Cell)(menu:c.menu=naturalDivisors):c.salary i s=atSeat (compileOwner c i) s:=by
- have ex:signedIndex (coordinate false s)=x s:=(signedIsCoordinate false s).symm
- have ey:signedIndex (coordinate true s)=y s:=(signedIsCoordinate true s).symm
- rw [physicallyListed c i s menu,splitAll]
- simp only [atSeat,compileOwner,atNine,ex,ey]
- ring
 def ownerPaid(c:Sheet)(m:ℕ)(i:Cell):Bool:=
  let rates:=compileOwner c i
  (List.finRange 81).all fun s=>if c.quickAllow m i s then decide (atSeat rates s≤c.row i+c.col s) else true
-theorem ownerPaidIsTruePhysicalRow(c:Sheet)(m:ℕ)(i:Cell)(menu:c.menu=naturalDivisors)(paid:ownerPaid c m i=true):c.simpleRow m i=true:=by
- apply List.all_eq_true.mpr
- intro s hs
- have real:=List.all_eq_true.mp paid s hs
- simpa only [correctTable c i s menu] using real
 def originalOwnerPage(c:Sheet)(m:ℕ)(j:Fin 9):Bool:=(List.finRange 9).all fun k=>ownerPaid c m (tile j k)
-theorem genuineWages(c:Sheet)(m:ℕ)(j:Fin 9)(menu:c.menu=naturalDivisors)(h:originalOwnerPage c m j=true):paidOwnerPage c m j=true:=by
- apply List.all_eq_true.mpr
- intro k hk
- exact ownerPaidIsTruePhysicalRow _ _ _ menu (List.all_eq_true.mp h k hk)
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid.FactoredOwners
 end
 
@@ -1295,7 +949,6 @@ open SharedBank FactoredOwners
 abbrev Id := Fin 9
 def mr (s:Cell):Id:=coordinate false s
 def mc (s:Cell):Id:=coordinate true s
-theorem rebuilt (s:Cell):tile (mr s) (mc s)=s:=by revert s;decide +kernel
 theorem px (s:Cell):signedIndex (mr s)=x s:=(signedIsCoordinate false s).symm
 theorem py (s:Cell):signedIndex (mc s)=y s:=(signedIsCoordinate true s).symm
 
@@ -1306,21 +959,8 @@ def entry (ok:Cell→Bool)(rate v:ℤ)(w:Array ℤ)(skip:Bool)(b p k:Id):ℤ:=
  if ok (tile p k) && !(skip && b==k) then columnCost rate v w b p k else top
 def floorAt (ok:Cell→Bool)(r v:ℤ)(w:Array ℤ)(skip:Bool)(b p:Id):ℤ:=
  ((List.finRange 9).map (entry ok r v w skip b p)).foldl min top
-theorem isFloor (ok:Cell→Bool)(r v:ℤ)(w:Array ℤ)(skip:Bool)(b p k:Id)
- (h:ok (tile p k)=true)(apart:skip=true→b≠k):
- floorAt ok r v w skip b p ≤ columnCost r v w b p k:=by
- apply RealPhysicalNineAxis.SelfPaid.foldMinMember
- apply List.mem_map.mpr
- refine ⟨k,List.mem_finRange _,?_⟩
- cases skip with
- | false=>simp [entry,h]
- | true=>simp [entry,h,apart rfl]
-
 def matrix (f:Id→Id→ℤ):Array (Array ℤ):=Array.ofFn fun b=>nine (f b)
 def cell (a:Array (Array ℤ))(b p:Id):ℤ:=((a[b.val]?.getD #[])[p.val]?).getD 0
-theorem lookup (f:Id→Id→ℤ)(b p:Id):cell (matrix f) b p=f b p:=by
- simp [matrix,cell,b.isLt,atNine]
-
 def trueBill (okA okB:Cell→Bool)(r u v lim:ℤ)(w z:Array ℤ):Bool:=
  let full:=matrix (floorAt okB r v z false)
  let apart:=matrix (floorAt okB r v z true)
@@ -1328,45 +968,9 @@ def trueBill (okA okB:Cell→Bool)(r u v lim:ℤ)(w z:Array ℤ):Bool:=
     decide (lim≤r*(u+x s+signedIndex p)^2 + valueAt w s +
      cell (if mr s=p then apart else full) (mc s) p) else true
 
-theorem paysRows (okA okB:Cell→Bool)(r u v lim:ℤ)(w z:Array ℤ)
- (paid:trueBill okA okB r u v lim w z=true)(s:Cell):
- pairSeatRows okA okB r u v lim w z s=true:=by
- unfold pairSeatRows
- split
- next ha=>
-  apply List.all_eq_true.mpr
-  intro t _
-  split
-  next ht=>
-   apply decide_eq_true
-   obtain ⟨hb,hne⟩:=Bool.and_eq_true_iff.mp ht
-   have ne:s≠t:=by simpa using hne
-   have hg:=List.all_eq_true.mp paid s (List.mem_finRange _)
-   simp only [ha,if_true] at hg
-   have hp:=of_decide_eq_true (List.all_eq_true.mp hg (mr t) (List.mem_finRange _))
-   have ht':okB (tile (mr t) (mc t))=true:=by simpa only [rebuilt] using hb
-   by_cases same:mr s=mr t
-   · have ac:mc s≠mc t:=by
-       intro h
-       exact ne (calc s=tile (mr s) (mc s):=(rebuilt s).symm
-                      _=tile (mr t) (mc t):=by rw [same,h]
-                      _=t:=rebuilt t)
-     have low:=isFloor okB r v z true (mc s) (mr t) (mc t) ht' (fun _=>ac)
-     simp only [same,if_pos,lookup,px] at hp
-     simp only [columnCost,py,rebuilt] at low
-     unfold physicalPairBill
-     nlinarith only [hp,low]
-   · have low:=isFloor okB r v z false (mc s) (mr t) (mc t) ht' (by simp)
-     simp only [if_neg same,lookup,px] at hp
-     simp only [columnCost,py,rebuilt] at low
-     unfold physicalPairBill
-     nlinarith only [hp,low]
-  next=>rfl
- next=>rfl
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid.PairedColumns
 end
 end ElevenPhysicalPinsNearBoard
-
 end
 section
 namespace ElevenPhysicalPinsNearBoard
@@ -1384,7 +988,7 @@ theorem foldBound (b d:ℤ)(l:List ℤ)(v:ℤ)(start:b≤d*v)(other:∀x∈l,b�
      · simpa [min_eq_left h] using start
      · simpa [min_eq_right h] using other a (by simp)
    · exact fun x hx=>other x (List.mem_cons_of_mem _ hx)
-theorem computeDominates (rows:Table)(large d:ℤ)(n:ℕ)(p:ℕ→ℕ→ℤ)(_pos:0<d)
+theorem computeDominates (rows:Table)(large d:ℤ)(n:ℕ)(p:ℕ→ℕ→ℤ)(pos:0<d)
  (origin:p 0 0≤0)(infinity:∀j≤n,∀z≤8*j,p j z≤d*large)
  (arc:∀j<n,∀z≤8*j,∀c:Fin 9,p (j+1) (z+c.val)≤p j z+d*get rows j c.val):
  ∀j≤n,∀z≤8*j,p j z≤d*look (compute rows large j) z:=by
@@ -1432,16 +1036,9 @@ theorem ordinaryFinalCheckOfPotentials (rows:Table)(large d:ℤ)(n:ℕ)(p:ℕ→
  have neg:=mul_lt_mul_of_pos_left deny pos
  rw [mul_add] at neg
  linarith
-/-- Each row gives eight one-dimensional inequalities. There is no arc-by-arc recomputation
+/- Each row gives eight one-dimensional inequalities. There is no arc-by-arc recomputation
 when a single slope lies below all actual numbered salaries. -/
 def affine (a:ℤ)(g:Array ℤ)(j z:ℕ):ℤ:=a*(z:ℤ)+∑i∈range j,look g i
-theorem affineArc (a d:ℤ)(g:Array ℤ)(n:ℕ)(rows:Table)
- (per:∀j<n,∀c:Fin 9,look g j+a*(c.val:ℤ)≤d*get rows j c.val):
- ∀j<n,∀z≤8*j,∀c:Fin 9,affine a g (j+1) (z+c.val)≤affine a g j z+d*get rows j c.val:=by
- intro j hj z _ c
- have h:=per j hj c
- simp only [affine,Finset.sum_range_succ,Nat.cast_add,mul_add]
- linarith
 end RealPhysicalNineAxis.SelfPaid.RationalMinorant
 end
 
@@ -1530,7 +1127,7 @@ end
 
 section
 namespace RealPhysicalNineAxis.SelfPaid.RationalMinorant.ExplicitOriginalPrefix
-/-- Each prefix is provided explicitly, but both adjacent entries are checked against
+/- Each prefix is provided explicitly, but both adjacent entries are checked against
 each actual original eight-coordinate row; no cumulative prices are trusted. -/
 def pot (offset:Array ℤ)(a:ℤ)(j z:ℕ):ℤ:=look offset j+a*(z:ℤ)
 def test(rows:Table)(n:ℕ)(d a rate shift floor large:ℤ)(v:Array ℤ):Prop:=
@@ -1564,10 +1161,6 @@ end RealPhysicalNineAxis.SelfPaid.RationalMinorant.ExplicitOriginalPrefix
 
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
 open Finset SharedBank RealPhysicalNineAxis.SelfPaid.RationalMinorant
-theorem physicalAxisFromPrefix(v:AxisPrices)(f:Frame)(r a:ℤ)(w:Array ℤ)
- (shift:(∑j∈range v.p.pinned.size,signed v.a (f.pos (v.p.frozen j)))-8*(v.p.unpinned.size:ℤ)=v.shift)
- (cert:ExplicitOriginalPrefix.test v.rows v.p.unpinned.size 840 a r v.shift v.floor v.large w):v.numerics f r:=
- ⟨shift,ExplicitOriginalPrefix.sound _ _ _ _ _ _ _ _ _ cert⟩
 theorem axesPaidFromTwoOriginalPrefixes(t:Tariff)(x y:AxisPrices)(f:Frame)(m d:ℕ)(r:ℤ)(same:t=.axes x y)
  (hx:x.a=false)(hy:y.a=true)(xt:x.p.truth f d)(yt:y.p.truth f d)(xn:x.numerics f r)(yn:y.numerics f r):t.quickAccept f m d r=true:=by
  rw [same];exact decide_eq_true ⟨hx,hy,xt,xn,yt,yn⟩
@@ -1583,7 +1176,7 @@ def minimumBill(v:AxisPrices)(f:Frame)(r a:ℤ)(k:ℕ):Prop :=
 instance(v:AxisPrices)(f:Frame)(r a:ℤ)(k:ℕ):Decidable (minimumBill v f r a k):=by unfold minimumBill;infer_instance
 theorem enoughAtOneSeat(v:AxisPrices)(f:Frame)(r a:ℤ)(k:ℕ)(h:minimumBill v f r a k):v.numerics f r:=
  ⟨h.1,PhysicalOneCoordinate.certifiesAll _ _ _ _ _ _ _ _ h.2⟩
-def exactPairAtMinimum(t:Tariff)(f:Frame)(_m d:ℕ)(r a b:ℤ)(k l:ℕ):Bool:=
+def exactPairAtMinimum(t:Tariff)(f:Frame)(m d:ℕ)(r a b:ℤ)(k l:ℕ):Bool:=
  match t with | .axes x y=>decide (x.a=false ∧ y.a=true ∧ x.p.truth f d ∧ y.p.truth f d ∧ minimumBill x f r a k ∧ minimumBill y f r b l) | _=>false
 theorem acceptsTheOriginalBank (t:Tariff)(f:Frame)(m d:ℕ)(r a b:ℤ)(k l:ℕ)
  (h:exactPairAtMinimum t f m d r a b k l=true):t.quickAccept f m d r=true:=by
@@ -1618,62 +1211,8 @@ section
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
 open Finset SharedBank
 def seatEntry(l:List Cell)(i:ℕ):Cell:=l[i]?.getD 0
-theorem seatEntry_eq(l:List Cell)(i:ℕ)(hi:i<l.length):seatEntry l i=l[i]:=by
- simp [seatEntry,List.getElem?_eq_getElem hi]
-theorem supportOfPhysicalList(l:List Cell):supported l.length (seatEntry l)=l.toFinset:=by
- ext i
- simp only [supported,Finset.mem_image,Finset.mem_range,List.mem_toFinset]
- constructor
- · rintro ⟨j,hj,rfl⟩
-   rw [seatEntry_eq _ _ hj]
-   exact List.getElem_mem hj
- · intro h
-   obtain ⟨j,hj,e⟩:=List.mem_iff_getElem.mp h
-   exact ⟨j,hj,(seatEntry_eq _ _ hj).trans e⟩
-theorem separatePhysicalList(l:List Cell)(h:l.Nodup):separate l.length (seatEntry l):=by
- intro j hj k hk eq
- have hj':j<l.length:=Finset.mem_range.mp hj
- have hk':k<l.length:=Finset.mem_range.mp hk
- exact h.getElem_inj_iff.mp (by simpa only [seatEntry_eq _ _ hj',seatEntry_eq _ _ hk'] using eq)
 def physicalDonorsFromLists (u v:List Cell):Donors :=
  ⟨u.toArray,v.toArray,((List.finRange 81).map fun i=>u.idxOf i).toArray⟩
-theorem trueUnpaid (u v:List Cell)(i:ℕ):(physicalDonorsFromLists u v).free i=seatEntry u i:=by simp [physicalDonorsFromLists,Donors.free,seatEntry]
-theorem trueHeld (u v:List Cell)(i:ℕ):(physicalDonorsFromLists u v).frozen i=seatEntry v i:=by simp [physicalDonorsFromLists,Donors.frozen,seatEntry]
-theorem trueSlot (u v:List Cell)(i:Cell):(physicalDonorsFromLists u v).slot i=u.idxOf i:=by
- simp [physicalDonorsFromLists,Donors.slot,i.isLt]
-theorem genuinePrintedOwnerLists (f:Frame)(d:ℕ):(actualDonorsAtNineFrame f d).truth f d:=by
- let xs:List Cell:=(List.finRange 81).filter fun i=>decide (d∣i.val+1)
- let u:=xs.filter fun i=>decide (i ∉ f.pinned)
- let v:=xs.filter fun i=>decide (i ∈ f.pinned)
- change (physicalDonorsFromLists u v).truth f d
- have hu:u.Nodup:=((List.nodup_finRange 81).filter _).filter _
- have hv:v.Nodup:=((List.nodup_finRange 81).filter _).filter _
- have su:(physicalDonorsFromLists u v).unpinned.size=u.length:=by simp [physicalDonorsFromLists]
- have sv:(physicalDonorsFromLists u v).pinned.size=v.length:=by simp [physicalDonorsFromLists]
- unfold Donors.truth
- simp only [su,sv,funext (trueUnpaid u v),funext (trueHeld u v),supportOfPhysicalList,trueSlot]
- refine ⟨?_,?_,separatePhysicalList u hu,separatePhysicalList v hv,?_,?_⟩
- · ext i
-   simp [labels,u,v,xs]
-   tauto
- · rw [Finset.disjoint_left]
-   intro i h1 h2
-   simp [u,v] at h1 h2
-   tauto
- · intro j hj
-   have p:seatEntry v j∈v:=by rw [seatEntry_eq _ _ (Finset.mem_range.mp hj)];exact List.getElem_mem _
-   simpa [v] using (List.mem_filter.mp p).2
- · intro i j
-   have hj : j.val<u.length:=by simpa [physicalDonorsFromLists] using j.isLt
-   rw [seatEntry_eq u j.val hj]
-   constructor
-   · intro eq
-     subst i
-     exact (List.get_idxOf hu ⟨j.val,hj⟩).symm
-   · intro eq
-     have hi:u.idxOf i<u.length:=by omega
-     have e:u[u.idxOf i]=i:=List.idxOf_get hi
-     simpa only [←eq] using e.symm
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
@@ -1693,35 +1232,8 @@ instance (x y:AxisPrices)(f:Frame)(r:ℤ)(w:Option Contact):Decidable (numerical
 def originalBill (t:Tariff)(f:Frame)(m d:ℕ)(r:ℤ)(w:Option Contact):Bool:= match t with
  | .axes x y=>decide (x.a=false ∧ y.a=true ∧ numericalPayment (trueAxis f d x) (trueAxis f d y) f r w)
  | t=>t.quickAccept f m d r
-theorem originalBillPays (t:Tariff)(f:Frame)(m d:ℕ)(r:ℤ)(w:Option Contact)
- (h:originalBill t f m d r w=true):(canonicalPurse t f d).quickAccept f m d r=true:=by
- cases t with
- | parity=>exact h
- | frozen z=>exact h
- | one z w=>exact h
- | two z=>exact h
- | axes x y=>
-   obtain ⟨xa,ya,Z⟩:=of_decide_eq_true h
-   apply axesPaidFromTwoOriginalPrefixes _ (trueAxis f d x) (trueAxis f d y) f m d r rfl xa ya (genuinePrintedOwnerLists f d) (genuinePrintedOwnerLists f d)
-   · cases w with
-     | none=>exact Z.1
-     | some p=>rcases p with ⟨⟨a,k⟩,⟨b,l⟩⟩;exact enoughAtOneSeat _ f r a k Z.1
-   · cases w with
-     | none=>exact Z.2
-     | some p=>rcases p with ⟨⟨a,k⟩,⟨b,l⟩⟩;exact enoughAtOneSeat _ f r b l Z.2
 def physicalContactsPage(c:Sheet)(m:ℕ)(w:ℕ→Option Contact)(j:Fin 10):Bool:=
  (List.finRange 4).all fun k=>let d:=divisor j k;originalBill (c.purse d) c.frame m d (c.rate d) (w d)
-theorem allBillsFromPhysicalContacts(c:Sheet)(m:ℕ)(w:ℕ→Option Contact)
- (same:∀(j:Fin 10)(k:Fin 4),let d:=divisor j k;canonicalPurse (c.purse d) c.frame d=c.purse d)
- (owners:∀j:Fin 9,paidOwnerPage c m j=true)
- (bills:∀j:Fin 10,physicalContactsPage c m w j=true):allPayments c m:=by
- refine ⟨owners,?_⟩
- intro j
- apply List.all_eq_true.mpr
- intro k hk
- have g:=List.all_eq_true.mp (bills j) k hk
- have got:=originalBillPays _ _ _ _ _ _ g
- simpa only [same j k] using got
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
@@ -1735,29 +1247,11 @@ def payInvoice (t:Tariff)(f:Frame)(m d:ℕ)(r:ℤ)(w:Option Contact):Bool:=
   (∑j∈range p.fixed.size,y (f.pos (p.frozen j)))=p.offY ∧
   trueBill (mb m) (mb m) r p.offX p.offY p.floor p.wageA p.wageB=true)
  | _=>originalBill t f m d r w
-theorem restoreInvoice (t:Tariff)(f:Frame)(m d:ℕ)(r:ℤ)(w:Option Contact)
- (h:payInvoice t f m d r w=true):originalBill t f m d r w=true:=by
- cases t with
- | parity=>exact h
- | frozen z=>exact h
- | one z w=>exact h
- | axes x y=>exact h
- | two p=>
-    obtain ⟨hp,hx,hy,hz⟩:=of_decide_eq_true h
-    apply decide_eq_true
-    exact ⟨hp,hx,hy,paysRows _ _ _ _ _ _ _ _ hz⟩
-
 def certificatePage(c:Sheet)(m:ℕ)(w:ℕ→Option Contact)(j:Fin 10):Bool:=
  (List.finRange 4).all fun k=>let d:=divisor j k;payInvoice (c.purse d) c.frame m d (c.rate d) (w d)
-theorem restorePage (c:Sheet)(m:ℕ)(w:ℕ→Option Contact)(j:Fin 10)(h:certificatePage c m w j=true):
- physicalContactsPage c m w j=true:=by
- apply List.all_eq_true.mpr
- intro k hk
- exact restoreInvoice _ _ _ _ _ _ (List.all_eq_true.mp h k hk)
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid.PairedColumns
 end
 end ElevenPhysicalPinsNearBoard
-
 end
 section
 namespace ElevenPhysicalPinsNearBoard
@@ -1935,1488 +1429,1241 @@ end
 section
 open Finset
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
-theorem simultaneousPhysicalSeatTolls (c:Sheet) (q:Board) (m:Nat)(pos:0<c.scale)
- (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
- (menu:decide c.exactMenu=true)(all:allPayments c m)(owners:Finset Cell):
- c.scale*original q + (∑i∈owners,(c.row i+c.col (q i)-c.salary i (q i)))≤c.total:=by
- have positive (j:Cell):0≤c.row j+c.col (q j)-c.salary j (q j):=by
-  apply sub_nonneg.mpr
-  exact of_decide_eq_true (everyRelevantRow c m seats all j) (q j) (c.permitted q held per j)
- have one:(∑i∈owners,(c.row i+c.col (q i)-c.salary i (q i)))≤(∑i,c.row i)+(∑s,c.col s)-∑i,c.salary i (q i):=calc
-  _≤ ∑i:Cell,(c.row i+c.col (q i)-c.salary i (q i)):=by
-    exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ owners) (fun j _ _=>positive j)
-  _= _:=by rw [Finset.sum_sub_distrib,Finset.sum_add_distrib,Equiv.sum_comp q c.col]
- have actual:(∑j,prize c.scale c.pay j (q j))=∑j,c.salary j (q j):=
-  Finset.sum_congr rfl fun j _=>c.trueSalary j (q j) menu
- have floor:=Finset.sum_le_sum (s:=Icc 1 40) (genuineBillForOneDivisor c q m pos held seats all)
- rw [exactPayroll,actual]
- change _ ≤ ((∑j,c.row j)+∑s,c.col s)-∑d∈Icc 1 40,c.low d
- omega
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 
 section
 open Finset
 namespace RealNineGridDual.ReifiedOriginal.PublicNineGrid
-theorem oneOriginalPaidOwnerAllowsOnlyARegion (c:Sheet) (q:Board) (m:Nat)(pos:0<c.scale)
- (held:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
- (menu:decide c.exactMenu=true)(all:allPayments c m)(i:Cell)(P:Cell→Prop)(target:ℤ)
- (enough:target≤c.scale*original q)
- (outside:∀s,c.extra i s=true → ¬P s → c.total < target+(c.row i+c.col s-c.salary i s)):
- P (q i):=by
- by_contra neg
- have inv:=simultaneousPhysicalSeatTolls c q m pos held per seats menu all ({i}:Finset Cell)
- simp only [Finset.sum_singleton] at inv
- have bad:=outside (q i) (per i) neg
- omega
 end RealNineGridDual.ReifiedOriginal.PublicNineGrid
 end
 end ElevenPhysicalPinsNearBoard
-
 end
 section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.PublicNineGrid.FactoredOwners
-open Finset SharedBank
-def genuineRoster(c:Sheet)(i:Cell):List ℕ := (c.menu[i.val]?.getD #[]).toList
-def actualTable(c:Sheet)(i:Cell):PhysicalRows :=
- let ls:=charges c i (genuineRoster c i)
- let mass:=c.scale*fastMass i
- ⟨nine (fun k=>mass*signedIndex k^2 + (ls.map (axisValue false k)).sum),
-  nine (fun k=>mass*signedIndex k^2 + (ls.map (axisValue true k)).sum),ls.filterMap cashOnly⟩
-theorem actualSalary(c:Sheet)(i s:Cell)(h:(genuineRoster c i).Nodup) :
- c.salary i s = atSeat (actualTable c i) s := by
- have ex:signedIndex (coordinate false s)=x s:=(signedIsCoordinate false s).symm
- have ey:signedIndex (coordinate true s)=y s:=(signedIsCoordinate true s).symm
- unfold Sheet.salary
- change _ + ∑ d ∈ (genuineRoster c i).toFinset, c.pay d i s = _
- rw [←trueCharges c i s _ h,splitAll]
- simp only [atSeat,actualTable,atNine,ex,ey]
- ring
-def tablePays(c:Sheet)(m:ℕ)(i:Cell)(table:PhysicalRows):Bool:=
- (List.finRange 81).all fun s=>if c.quickAllow m i s then decide (atSeat table s≤c.row i+c.col s) else true
-theorem actualTablePays(c:Sheet)(m:ℕ)(i:Cell)(t:PhysicalRows)
- (h:(genuineRoster c i).Nodup)(same:actualTable c i=t)(ok:tablePays c m i t=true):
- c.simpleRow m i=true:=by
- apply List.all_eq_true.mpr
- intro s hs
- have v:=List.all_eq_true.mp ok s hs
- simpa only [actualSalary c i s h,same] using v
-def paidSmallPage(c:Sheet)(m:ℕ)(j:Fin 9):Bool:=
- (List.finRange 9).all fun k=>tablePays c m (tile j k) (actualTable c (tile j k))
-theorem smallPageCorrect(c:Sheet)(m:ℕ)(j:Fin 9)(nr:∀k:Fin 9,(genuineRoster c (tile j k)).Nodup)
- (paid:paidSmallPage c m j=true):paidOwnerPage c m j=true:=by
- apply List.all_eq_true.mpr
- intro k hk
- exact actualTablePays _ _ _ _ (nr k) rfl (List.all_eq_true.mp paid k hk)
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.PublicNineGrid.FactoredOwners
-
-end
-
--- Credit: @Aranduil
--- Source: https://oeis.org/A261177
-/- For each divisor of the labels, expand squared pair distances around the
-centre of the grid. Pay a label price and a cell price to cover each radial
-term and its two coordinate charges. A one-dimensional table then bounds
-the squared sum of the coordinates plus these charges from below, separately
-on each axis. The sum of the label and cell prices minus the guaranteed lower
-bounds gives 1224080282/4096 as an upper bound on the original integer score.
-An LP search produced the individual prices. Lean checks the inequalities
-on the displayed integers independently of the search. -/
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
 open Finset PublicNineGrid
-def frame : Frame := ⟨{59,71,79,35,39,47,19,29,11,69},#[0,0,0,0,0,0,0,0,0,0,0,53,0,0,0,0,0,0,0,62,0,0,0,0,0,0,0,0,0,80,0,0,0,0,0,73,0,0,0,17,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,8,0,0,0,0,0,0,0,72,0]⟩
-def freeChairs : ℕ := 1194754099472802556804732
-def dn2 : Donors := ⟨#[1,3,5,7,9,13,15,17,21,23,25,27,31,33,37,41,43,45,49,51,53,55,57,61,63,65,67,73,75,77],#[11,19,29,35,39,47,59,69,71,79],#[30,0,30,1,30,2,30,3,30,4,30,30,30,5,30,6,30,7,30,30,30,8,30,9,30,10,30,11,30,30,30,12,30,13,30,30,30,14,30,30,30,15,30,16,30,17,30,30,30,18,30,19,30,20,30,21,30,22,30,30,30,23,30,24,30,25,30,26,30,30,30,30,30,27,30,28,30,29,30,30,30]⟩
-def bank2 : Tariff := .axes ⟨dn2,false,#[#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646],#[(-4646),(-3485),(-2323),(-1162),0,1162,2323,3485,4646]],(-248),4634,2^60⟩ ⟨dn2,true,#[#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0]],(-222),0,2^60⟩
-def dn3 : Donors := ⟨#[2,5,8,14,17,20,23,26,32,38,41,44,50,53,56,62,65,68,74,77,80],#[11,29,35,47,59,71],#[21,21,0,21,21,1,21,21,2,21,21,21,21,21,3,21,21,4,21,21,5,21,21,6,21,21,7,21,21,21,21,21,8,21,21,21,21,21,9,21,21,10,21,21,11,21,21,21,21,21,12,21,21,13,21,21,14,21,21,21,21,21,15,21,21,16,21,21,17,21,21,21,21,21,18,21,21,19,21,21,20]⟩
-def bank3 : Tariff := .axes ⟨dn3,false,#[#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088],#[(-9088),(-6816),(-4544),(-2272),0,2272,4544,6816,9088]],(-174),6816,2^60⟩ ⟨dn3,true,#[#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333]],(-164),(-1675),2^60⟩
-def dn4 : Donors := ⟨#[3,7,15,23,27,31,43,51,55,63,67,75],#[11,19,35,39,47,59,71,79],#[12,12,12,0,12,12,12,1,12,12,12,12,12,12,12,2,12,12,12,12,12,12,12,3,12,12,12,4,12,12,12,5,12,12,12,12,12,12,12,12,12,12,12,6,12,12,12,12,12,12,12,7,12,12,12,8,12,12,12,12,12,12,12,9,12,12,12,10,12,12,12,12,12,12,12,11,12,12,12,12,12]⟩
-def bank4 : Tariff := .axes ⟨dn4,false,#[#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356],#[(-6356),(-4767),(-3178),(-1589),0,1589,3178,4767,6356]],(-104),6356,2^60⟩ ⟨dn4,true,#[#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333],#[(-3333),(-2500),(-1666),(-833),0,833,1666,2500,3333]],(-92),(-1672),2^60⟩
-def dn5 : Donors := ⟨#[4,9,14,24,34,44,49,54,64,74],#[19,29,39,59,69,79],#[10,10,10,10,0,10,10,10,10,1,10,10,10,10,2,10,10,10,10,10,10,10,10,10,3,10,10,10,10,10,10,10,10,10,4,10,10,10,10,10,10,10,10,10,5,10,10,10,10,6,10,10,10,10,7,10,10,10,10,10,10,10,10,10,8,10,10,10,10,10,10,10,10,10,9,10,10,10,10,10,10]⟩
-def bank5 : Tariff := .axes ⟨dn5,false,#[#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655],#[(-6655),(-4991),(-3327),(-1664),0,1664,3327,4991,6655]],(-82),1660,2^60⟩ ⟨dn5,true,#[#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549],#[(-4549),(-3412),(-2274),(-1137),0,1137,2274,3412,4549]],(-66),(-7965),2^60⟩
-def dn6 : Donors := ⟨#[5,17,23,41,53,65,77],#[11,29,35,47,59,71],#[7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,6,7,7,7]⟩
-def bank6 : Tariff := .axes ⟨dn6,false,#[#[98304,73728,49152,24576,0,(-24576),(-49152),(-73728),(-98304)],#[98304,73728,49152,24576,0,(-24576),(-49152),(-73728),(-98304)],#[98304,73728,49152,24576,0,(-24576),(-49152),(-73728),(-98304)],#[98304,73728,49152,24576,0,(-24576),(-49152),(-73728),(-98304)],#[98304,73728,49152,24576,0,(-24576),(-49152),(-73728),(-98304)],#[98304,73728,49152,24576,0,(-24576),(-49152),(-73728),(-98304)],#[98304,73728,49152,24576,0,(-24576),(-49152),(-73728),(-98304)]],(-62),(-90112),2^60⟩ ⟨dn6,true,#[#[(-36891),(-27668),(-18445),(-9223),0,9223,18445,27668,36891],#[(-36891),(-27668),(-18445),(-9223),0,9223,18445,27668,36891],#[(-36891),(-27668),(-18445),(-9223),0,9223,18445,27668,36891],#[(-36891),(-27668),(-18445),(-9223),0,9223,18445,27668,36891],#[(-36891),(-27668),(-18445),(-9223),0,9223,18445,27668,36891],#[(-36891),(-27668),(-18445),(-9223),0,9223,18445,27668,36891],#[(-36891),(-27668),(-18445),(-9223),0,9223,18445,27668,36891]],(-52),(-19479),2^60⟩
-def dn7 : Donors := ⟨#[6,13,20,27,34,41,48,55,62,76],#[69],#[10,10,10,10,10,10,0,10,10,10,10,10,10,1,10,10,10,10,10,10,2,10,10,10,10,10,10,3,10,10,10,10,10,10,4,10,10,10,10,10,10,5,10,10,10,10,10,10,6,10,10,10,10,10,10,7,10,10,10,10,10,10,8,10,10,10,10,10,10,10,10,10,10,10,10,10,9,10,10,10,10]⟩
-def bank7 : Tariff := .axes ⟨dn7,false,#[#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656],#[(-6656),(-4992),(-3328),(-1664),0,1664,3328,4992,6656]],(-88),6656,2^60⟩ ⟨dn7,true,#[#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549],#[(-4549),(-3411),(-2274),(-1137),0,1137,2274,3411,4549]],(-74),(-3416),2^60⟩
-def dn8 : Donors := ⟨#[7,15,23,31,55,63],#[39,47,71,79],#[6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]⟩
-def bank8 : Tariff := .axes ⟨dn8,false,#[#[(-28218),(-21163),(-14109),(-7054),0,7054,14109,21163,28218],#[(-28218),(-21163),(-14109),(-7054),0,7054,14109,21163,28218],#[(-28218),(-21163),(-14109),(-7054),0,7054,14109,21163,28218],#[(-28218),(-21163),(-14109),(-7054),0,7054,14109,21163,28218],#[(-28218),(-21163),(-14109),(-7054),0,7054,14109,21163,28218],#[(-28218),(-21163),(-14109),(-7054),0,7054,14109,21163,28218]],(-62),49378,2^60⟩ ⟨dn8,true,#[#[30615,22961,15308,7654,0,(-7654),(-15308),(-22961),(-30615)],#[30615,22961,15308,7654,0,(-7654),(-15308),(-22961),(-30615)],#[30615,22961,15308,7654,0,(-7654),(-15308),(-22961),(-30615)],#[30615,22961,15308,7654,0,(-7654),(-15308),(-22961),(-30615)],#[30615,22961,15308,7654,0,(-7654),(-15308),(-22961),(-30615)],#[30615,22961,15308,7654,0,(-7654),(-15308),(-22961),(-30615)]],(-46),7651,2^60⟩
-def dn9 : Donors := ⟨#[8,17,26,44,53,62,80],#[35,71],#[7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6]⟩
-def bank9 : Tariff := .axes ⟨dn9,false,#[#[(-42992),(-32244),(-21496),(-10748),0,10748,21496,32244,42992],#[(-42992),(-32244),(-21496),(-10748),0,10748,21496,32244,42992],#[(-42992),(-32244),(-21496),(-10748),0,10748,21496,32244,42992],#[(-42992),(-32244),(-21496),(-10748),0,10748,21496,32244,42992],#[(-42992),(-32244),(-21496),(-10748),0,10748,21496,32244,42992],#[(-42992),(-32244),(-21496),(-10748),0,10748,21496,32244,42992],#[(-42992),(-32244),(-21496),(-10748),0,10748,21496,32244,42992]],(-56),0,2^60⟩ ⟨dn9,true,#[#[(-36357),(-27268),(-18179),(-9089),0,9089,18179,27268,36357],#[(-36357),(-27268),(-18179),(-9089),0,9089,18179,27268,36357],#[(-36357),(-27268),(-18179),(-9089),0,9089,18179,27268,36357],#[(-36357),(-27268),(-18179),(-9089),0,9089,18179,27268,36357],#[(-36357),(-27268),(-18179),(-9089),0,9089,18179,27268,36357],#[(-36357),(-27268),(-18179),(-9089),0,9089,18179,27268,36357],#[(-36357),(-27268),(-18179),(-9089),0,9089,18179,27268,36357]],(-54),(-9092),2^60⟩
-def dn10 : Donors := ⟨#[9,49],#[19,29,39,59,69,79],#[2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank10 : Tariff := .axes ⟨dn10,false,#[#[0,(-192399),(-202766),(-153614),(-130172),(-148532),(-181233),(-183997),32759],#[0,33847,53605,47468,83680,3465,56655,91962,60461]],(-18),(-133766),2^60⟩ ⟨dn10,true,#[#[0,(-113303),(-129687),(-133835),(-196529),(-244311),(-349025),(-511058),(-215534)],#[0,(-16384),(-53590),(-145054),(-215676),(-355359),(-450977),(-625460),(-787992)]],(-2),(-113303),2^60⟩
-def dn11 : Donors := ⟨#[10,21,32,43,54,65,76],#[],#[7,7,7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,6,7,7,7,7]⟩
-def bank11 : Tariff := .axes ⟨dn11,false,#[#[0,(-1860850),(-1931229),(-1929351),(-1917335),(-1924808),(-1922536),(-1836690),31967],#[0,(-76982),(-74710),(-45922),(-61506),(-41983),(-65623),(-63351),17654],#[0,(-10849),4919,21425,128519,4517,10972,2782,5054],#[0,62855,165698,6816,27151,11360,197863,89118,18176],#[0,(-163456),(-161184),(-137334),(-85752),(-127228),(-139739),(-149822),20089],#[0,2272,10567,379033,621170,482157,74571,15904,18176],#[0,(-166413),(-164141),(-122560),(-107711),(-110630),(-142537),(-152781),20106]],(-56),(-2299342),2^60⟩ ⟨dn11,true,#[#[0,(-1839502),(-1911841),(-1911008),(-1900663),(-1909260),(-1908508),(-1828307),131132],#[0,(-49411),(-48578),(-13615),(-36702),(-12929),(-45245),(-44412),84612],#[0,(-7135),(-6301),(-5469),123711,(-3803),72501,(-2136),44926],#[0,79793,174182,2500,43631,4166,209961,67728,6665],#[0,(-135628),(-138436),(-112765),(-68565),(-105478),(-135103),(-134270),110546],#[0,420068,1666,391401,581754,386946,4999,5832,6665],#[0,(-130137),(-133089),(-91541),(-91551),(-84795),(-129757),(-128924),108458]],(-56),(-2223251),2^60⟩
-def dn12 : Donors := ⟨#[23],#[11,35,47,59,71],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank12 : Tariff := .axes ⟨dn12,false,#[#[0,(-686311),(-375015),(-96487),149273,362265,542489,689945,804633]],(-22),952089,2^60⟩ ⟨dn12,true,#[#[0,(-305),147151,261839,343759,392911,409295,392911,343759]],(-12),409295,2^60⟩
-def dn13 : Donors := ⟨#[12,25,38,51,64,77],#[],#[6,6,6,6,6,6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,6,6,6,6,6,5,6,6,6]⟩
-def bank13 : Tariff := .axes ⟨dn13,false,#[#[0,(-1785900),(-1835016),(-1812141),(-1813176),(-1807453),(-1824013),(-1761650),31505],#[0,4186,2631,37437,11926,77684,13634,34669,36270],#[0,(-42215),18524,31900,241107,69612,53540,(-28581),22306],#[0,60035,88860,6817,43884,15189,132026,110950,16265],#[0,(-143565),(-139379),(-96219),(-71084),(-85466),(-118246),(-129932),20240],#[0,(-43874),74651,439953,656850,528868,146668,(-30240),(-26054)]],(-48),(-2019583),2^60⟩ ⟨dn13,true,#[#[0,(-1762535),(-1818927),(-1799829),(-1794776),(-1797106),(-1815594),(-1752206),134488],#[0,(-3373),19195,54816,(-2787),55290,(-1121),(-2203),69630],#[0,(-27170),37902,45030,227674,41233,205260,(-26000),59990],#[0,75794,108142,584,45046,2252,149313,79745,2836],#[0,(-115786),(-117022),(-71994),(-54814),(-64194),(-113690),(-114771),108093],#[0,511310,70892,437341,618807,434720,65085,3917,2836]],(-48),(-1959154),2^60⟩
-def dn14 : Donors := ⟨#[13,27,41,55],#[69],#[4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]⟩
-def bank14 : Tariff := .axes ⟨dn14,false,#[#[0,(-152446),(-150733),(-106126),(-84574),(-96160),(-129201),(-127105),27518],#[0,10530,35106,59169,245655,187040,126339,129362,103858],#[0,33342,58908,446806,706949,580884,191623,101762,105608],#[0,122013,63324,366015,588732,456050,126338,128434,111014]],(-40),100995,2^60⟩ ⟨dn14,true,#[#[0,(-116109),(-137353),(-88136),(-82968),(-85914),(-134020),(-141518),85910],#[0,52769,(-29644),31586,102921,(-36752),(-72131),(-96707),(-150927)],#[0,349422,3333,396972,578978,349788,(-59862),(-96707),(-117950)],#[0,174959,3333,266493,433759,232171,(-72131),(-73118),(-117950)]],(-26),(-260371),2^60⟩
-def dn15 : Donors := ⟨#[14,44,74],#[29,59],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
-def bank15 : Tariff := .axes ⟨dn15,false,#[#[0,71377,95198,90445,94438,153723,88138,52005,5147],#[0,61400,16376,110172,294617,202744,16390,28995,(-66249)],#[0,22030,6665,93584,228171,206660,54674,(-7271),(-66249)]],(-24),28188,2^60⟩ ⟨dn15,true,#[#[0,69246,89546,132381,115530,149960,89570,67919,78256],#[0,143241,41415,192081,330640,193129,75904,84591,54333],#[0,121126,(-5919),127079,226896,108944,28872,258,(-10754)]],(-24),104776,2^60⟩
-def dn16 : Donors := ⟨#[15,31,63],#[47,79],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank16 : Tariff := .axes ⟨dn16,false,#[#[0,(-47952),(-110073),(-225591),(-192823),169331,(-110087),(-55467),(-11943)],#[0,32768,101675,50363,117514,97162,161807,111336,144104],#[0,32768,100387,50819,118902,98384,163056,111336,144104]],(-24),(-48719),2^60⟩ ⟨dn16,true,#[#[0,102340,203639,225226,258696,339002,437865,531871,638415],#[0,202036,333122,478175,646104,767379,931219,1074082,1236471],#[0,192720,325155,468018,634635,757222,921062,1066115,1237130]],(-38),2168724,2^60⟩
-def dn17 : Donors := ⟨#[16,33,50,67],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,4,4,4]⟩
-def bank17 : Tariff := .axes ⟨dn17,false,#[#[0,(-1908933),(-2043273),(-2042184),(-2009473),(-2037640),(-2035551),(-1885018),22795],#[0,(-45856),(-35623),(-41312),(-25941),(-38134),(-22597),(-33590),31489],#[0,(-512071),(-444983),(-508893),(-478626),(-501221),(-441470),(-501171),14948],#[0,17137,78180,6632,24317,11176,92561,38786,15444]],(-32),(-2578035),2^60⟩ ⟨dn17,true,#[#[0,(-1880464),(-2019284),(-2018722),(-1986400),(-2016514),(-2015952),(-1870054),161167],#[0,(-22793),(-16472),(-22147),(-5795),(-21476),(-19832),(-19269),99966],#[0,(-490263),(-426094),(-488056),(-458343),(-482054),(-424452),(-485177),117170],#[0,23733,75919,2316,24549,4523,76386,21812,9185]],(-32),(-2523731),2^60⟩
-def dn18 : Donors := ⟨#[17,53],#[35,71],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank18 : Tariff := .axes ⟨dn18,false,#[#[0,(-24037),(-48613),(-49543),82640,50878,55305,79881,109937],#[0,21489,68657,351278,532949,440645,180413,125407,101370]],(-16),101370,2^60⟩ ⟨dn18,true,#[#[0,16933,(-90389),(-104916),(-25275),(-96278),(-87754),(-63178),(-70507)],#[0,225615,41134,293006,420732,258342,7207,(-63178),(-87754)]],(-14),(-63178),2^60⟩
-def dn19 : Donors := ⟨#[18,37,56,75],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4]⟩
-def bank19 : Tariff := .axes ⟨dn19,false,#[#[0,(-1694197),(-1743459),(-1718148),(-1717382),(-1715223),(-1732456),(-1670800),23516],#[0,11800,(-1606),24920,8564,43249,9397,15652,18633],#[0,(-315787),(-256173),(-314955),(-257361),(-304784),(-238074),(-304886),14836],#[0,6255,7872,7087,10068,21114,36155,17155,3749]],(-32),(-2032695),2^60⟩ ⟨dn19,true,#[#[0,(-1668049),(-1720146),(-1697111),(-1697282),(-1696051),(-1716813),(-1659076),152745],#[0,19423,(-139),23116,3333,25160,3194,16408,13197],#[0,(-293771),(-238781),(-293910),(-237732),(-287656),(-234212),(-290577),110141],#[0,13214,17944,13075,14731,17289,63066,16408,(-3154)]],(-32),(-1994315),2^60⟩
-def dn20 : Donors := ⟨#[],#[19,39,59,79],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank20 : Tariff := .axes ⟨dn20,false,#[],(-2),32768,2^60⟩ ⟨dn20,true,#[],0,0,2^60⟩
-def dn21 : Donors := ⟨#[20,41,62],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank21 : Tariff := .axes ⟨dn21,false,#[#[0,66359,117586,168683,192225,254016,130851,47882,2000],#[0,25487,77436,311815,431549,327006,77092,(-46967),(-38872)],#[0,78514,56397,125081,310660,284245,130851,51851,(-59189)]],(-24),133036,2^60⟩ ⟨dn21,true,#[#[0,109009,156853,231840,217197,259327,178189,126962,109167],#[0,205476,92177,351481,483920,395456,185036,128485,138630],#[0,206511,154482,273856,403513,277885,179713,156387,138630]],(-24),355826,2^60⟩
-def dn22 : Donors := ⟨#[21,43,65],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank22 : Tariff := .axes ⟨dn22,false,#[#[0,(-10267),22506,82505,101196,91814,37780,(-7252),7274],#[0,18765,77607,82403,91825,99293,95240,26207,(-6694)],#[0,35268,77060,217636,304078,244371,84132,13300,19905]],(-24),92040,2^60⟩ ⟨dn22,true,#[#[0,(-590),28817,82734,95181,94978,33365,2232,33989],#[0,34481,91426,90438,96137,107985,113182,45767,19979],#[0,151438,61421,213366,288480,218422,76851,35891,20369]],(-24),110216,2^60⟩
-def dn23 : Donors := ⟨#[22,45,68],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank23 : Tariff := .axes ⟨dn23,false,#[#[0,(-1712420),(-1790822),(-1800385),(-1750105),(-1795841),(-1782646),(-1689554),(-20594)],#[0,(-721806),(-681218),(-690781),(-700333),(-684480),(-674862),(-704884),19831],#[0,(-401809),(-326357),(-376338),(-346968),(-368059),(-318429),(-390908),14274]],(-24),(-2872512),2^60⟩ ⟨dn23,true,#[#[0,(-1671368),(-1753357),(-1763447),(-1713932),(-1761694),(-1750024),(-1661625),194173],#[0,(-698328),(-658739),(-668829),(-679581),(-663196),(-655406),(-688242),152595],#[0,(-382237),(-307987),(-357737),(-329042),(-350984),(-304277),(-377151),119870]],(-24),(-2799337),2^60⟩
-def dn24 : Donors := ⟨#[23],#[47,71],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank24 : Tariff := .axes ⟨dn24,false,#[#[0,753664,1441792,2064384,2621440,3112960,3538944,3899392,4194304]],(-24),4718592,2^60⟩ ⟨dn24,true,#[#[0,163840,262144,294912,262144,163840,0,(-229376),(-524288)]],(-6),294912,2^60⟩
-def dn25 : Donors := ⟨#[24,49,74],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
-def bank25 : Tariff := .axes ⟨dn25,false,#[#[0,(-333963),(-259249),(-325255),(-263340),(-318954),(-234934),(-310618),22901],#[0,9716,(-25693),25346,60613,81064,22103,109452,35729],#[0,80912,55718,137178,252012,254961,151238,131732,85984]],(-24),(-229555),2^60⟩ ⟨dn25,true,#[#[0,(-316453),(-250107),(-280853),(-212841),(-269592),(-184327),(-269592),152305],#[0,81920,89532,123957,292605,343406,452223,501364,688649],#[0,173546,197970,296708,381967,341743,234287,319368,259457]],(-24),46615,2^60⟩
-def dn26 : Donors := ⟨#[25,51,77],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3]⟩
-def bank26 : Tariff := .axes ⟨dn26,false,#[#[0,(-3268),90931,152232,151137,184846,108117,(-20183),(-14093)],#[0,27815,121684,153776,167729,157269,128114,14585,(-4783)],#[0,(-9041),133110,401066,538356,447379,163913,(-31009),(-24248)]],(-24),126259,2^60⟩ ⟨dn26,true,#[#[0,27153,85463,180171,187442,199872,120622,29977,29756],#[0,60370,124595,154158,187216,171704,151238,50109,14239],#[0,361385,131496,415108,536026,416457,145024,31907,20370]],(-24),201681,2^60⟩
-def dn27 : Donors := ⟨#[26,53,80],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2]⟩
-def bank27 : Tariff := .axes ⟨dn27,false,#[#[0,68942,116572,61174,98919,152957,101786,(-4648),(-70673)],#[0,32668,42911,357340,529049,406053,33588,(-129787),(-75750)],#[0,71699,116884,61174,98919,152957,95386,(-75),(-70673)]],(-24),23169,2^60⟩ ⟨dn27,true,#[#[0,86630,136185,134916,127685,160354,122422,50197,44816],#[0,300109,37370,403943,570240,421039,72864,12147,44816],#[0,87302,137206,132904,127685,160354,120664,52840,44816]],(-24),172501,2^60⟩
-def dn28 : Donors := ⟨#[27,55],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank28 : Tariff := .axes ⟨dn28,false,#[#[0,(-23167),(-32776),(-81928),(-112246),(-102414),(-79327),(-127600),(-87955)],#[0,66812,(-8628),131850,211558,130074,(-55180),(-64788),(-87955)]],(-16),(-87956),2^60⟩ ⟨dn28,true,#[#[0,59269,56849,23668,58961,121248,167988,224490,273642],#[0,121093,105654,279005,392979,344158,216792,237225,273642]],(-16),273641,2^60⟩
-def dn29 : Donors := ⟨#[28,57],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank29 : Tariff := .axes ⟨dn29,false,#[#[0,(-1509742),(-1708331),(-1822347),(-1799049),(-1816792),(-1701482),(-1494018),(-141080)],#[0,(-587007),(-471697),(-345195),(-374753),(-337727),(-465422),(-575446),4941]],(-16),(-2173802),2^60⟩ ⟨dn29,true,#[#[0,(-1405156),(-1605267),(-1719454),(-1697178),(-1716572),(-1601935),(-1396094),326724],#[0,(-533735),(-419047),(-292830),(-323804),(-286117),(-415714),(-527370),274732]],(-16),(-2020982),2^60⟩
-def dn30 : Donors := ⟨#[],#[29,59],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank30 : Tariff := .axes ⟨dn30,false,#[],0,0,2^60⟩ ⟨dn30,true,#[],0,0,2^60⟩
-def dn31 : Donors := ⟨#[30,61],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank31 : Tariff := .axes ⟨dn31,false,#[#[0,(-1405566),(-1569826),(-1691792),(-1652222),(-1686350),(-1562052),(-1389222),(-133956)],#[0,(-508955),(-384658),(-261778),(-295905),(-253656),(-378301),(-498474),7273]],(-16),(-1948128),2^60⟩ ⟨dn31,true,#[#[0,(-1307198),(-1472903),(-1595238),(-1557417),(-1592342),(-1469570),(-1299027),305198],#[0,(-459828),(-336948),(-214176),(-249101),(-206490),(-333615),(-454566),258085]],(-16),(-1806518),2^60⟩
-def dn32 : Donors := ⟨#[31,63],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank32 : Tariff := .axes ⟨dn32,false,#[#[0,(-46605),(-75978),(-152136),(-69215),(-27893),(-66897),(-142453),(-189058)],#[0,(-46605),(-81291),(-160217),(-78001),(-35772),(-74538),(-142453),(-189058)]],(-16),(-189058),2^60⟩ ⟨dn32,true,#[#[0,(-53454),(-193421),(-367484),(-431061),(-622167),(-687703),(-859576),(-984984)],#[0,(-51735),(-191928),(-363801),(-426866),(-618484),(-684020),(-858083),(-984332)]],(-16),(-985968),2^60⟩
-def dn33 : Donors := ⟨#[32,65],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank33 : Tariff := .axes ⟨dn33,false,#[#[0,(-83397),(-164141),(-406913),(-535209),(-343214),(-149979),(-69110),12117],#[0,81227,274039,501647,601518,519315,344276,95514,13594]],(-16),12117,2^60⟩ ⟨dn33,true,#[#[0,(-82995),(-164915),(-354609),(-516719),(-337062),(-247504),(-80252),4174],#[0,213584,256811,476412,569949,476884,274358,84663,2743]],(-16),1668,2^60⟩
-def dn34 : Donors := ⟨#[33,67],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank34 : Tariff := .axes ⟨dn34,false,#[#[0,(-79486),(-150476),(-88515),(-61698),(-81194),(-140895),(-83448),(-8879)],#[0,69344,145980,63283,47419,70603,158479,74256,(-3962)]],(-16),(-17912),2^60⟩ ⟨dn34,true,#[#[0,(-73919),(-142069),(-80049),(-63750),(-63043),(-128579),(-66831),14114],#[0,72716,150151,61748,66988,78754,162071,80210,7509]],(-16),(-1295),2^60⟩
-def dn35 : Donors := ⟨#[34],#[69],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank35 : Tariff := .axes ⟨dn35,false,#[#[0,308316,1586268,2667612,3552348,4240476,4731996,5026908,5125212]],(-16),5125212,2^60⟩ ⟨dn35,true,#[#[0,(-13875),(-112179),(-407091),(-898611),(-1586739),(-2471475),(-3552819),(-4830771)]],(-2),(-13875),2^60⟩
-def dn36 : Donors := ⟨#[],#[35,71],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank36 : Tariff := .axes ⟨dn36,false,#[],0,0,2^60⟩ ⟨dn36,true,#[],2,49152,2^60⟩
-def dn37 : Donors := ⟨#[36,73],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2]⟩
-def bank37 : Tariff := .axes ⟨dn37,false,#[#[0,(-1116381),(-1242390),(-1246304),(-1289193),(-1238284),(-1233217),(-1093735),(-114601)],#[0,(-294172),(-156010),(-138602),(-100995),(-129189),(-147798),(-273807),15649]],(-16),(-1390188),2^60⟩ ⟨dn37,true,#[#[0,(-1030916),(-1160603),(-1167292),(-1209536),(-1160337),(-1157270),(-1020831),261208],#[0,(-254819),(-118380),(-102164),(-66114),(-93178),(-115047),(-244734),209449]],(-16),(-1275650),2^60⟩
-def dn38 : Donors := ⟨#[37,75],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2]⟩
-def bank38 : Tariff := .axes ⟨dn38,false,#[#[0,(-74463),(-149541),(-78082),(-134214),(-53302),(-134467),(-61667),6998],#[0,68665,143506,67737,141213,86847,162746,82812,7733]],(-16),6998,2^60⟩ ⟨dn38,true,#[#[0,(-40217),(-113945),(-50222),(-109397),(-33837),(-109397),(-31096),44453],#[0,78301,155672,78301,155059,93055,170141,82849,42632]],(-16),42632,2^60⟩
-def dn39 : Donors := ⟨#[38,77],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2]⟩
-def bank39 : Tariff := .axes ⟨dn39,false,#[#[0,(-104378),(-197656),(-490417),(-672328),(-466236),(-181294),(-90093),1771],#[0,88404,383090,662190,786069,685965,421683,102690,4386]],(-16),(-1689),2^60⟩ ⟨dn39,true,#[#[0,(-102293),(-194921),(-471042),(-651681),(-447237),(-324410),(-95721),8120],#[0,340016,357346,645630,761806,647394,383376,104876,6571]],(-16),2582,2^60⟩
-def dn40 : Donors := ⟨#[],#[39,79],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank40 : Tariff := .axes ⟨dn40,false,#[],2,65536,2^60⟩ ⟨dn40,true,#[],0,0,2^60⟩
-def chart : Sheet := ⟨frame,1024,#[15101180,15756540,15999407,16653350,16204208,18192110,16245167,18149469,17662276,18516122,12489833,18452480,12744431,18565349,20173532,20512160,12146678,22771263,12934769,23674880,20140981,18949717,12695363,32188636,17694572,19595249,20408348,23025127,12617702,46268416,12962429,22478283,20082155,18562102,26134939,37580800,13995381,19305966,20727756,36966400,15101180,27430400,15101180,21645509,23965317,16170205,15101180,37785600,16245167,22732355,17048069,22264370,15101180,27366667,18431567,26370799,17766180,16291738,15101180,58851328,15101180,16591949,23912347,22471809,18579368,28319079,15101180,21338107,17370571,36966400,15101180,56492032,15101180,17434236,24668905,22201003,18540452,29874202,15101180,52559872,20408348],#[0,0,0,(-3390454),(-4407495),(-3369575),76533,0,0,6741294,(-2212486),(-7292404),(-9904804),(-10681105),(-9885667),(-7284522),(-2199745),0,(-19986),(-7286437),(-11384869),(-13239072),(-13774076),(-13236797),(-11381536),(-7278616),136272,(-3378851),(-9900956),(-13238545),(-14437628),(-14769404),(-14437628),(-13233996),(-9890870),(-3355111),(-4423870),(-10675298),(-13774076),(-14769404),(-15101180),(-14769404),(-13774076),(-10665212),(-4299674),(-3361485),(-9886242),(-13234001),(-14437628),(-14769404),(-14437628),(-13230668),(-9878048),0,42353,(-7253603),(-11373867),(-13230896),(-13771753),(-13229143),(-11370534),(-7249608),0,6620389,(-2023194),(-7268788),(-9880273),(-10655920),(-9871854),(-7260907),(-2158195),6730613,0,0,114811,(-3356967),(-4374008),(-3336088),127752,6722981,0],#[.parity,.parity,bank2,bank3,bank4,bank5,bank6,bank7,bank8,bank9,bank10,bank11,bank12,bank13,bank14,bank15,bank16,bank17,bank18,bank19,bank20,bank21,bank22,bank23,bank24,bank25,bank26,bank27,bank28,bank29,bank30,bank31,bank32,bank33,bank34,bank35,bank36,bank37,bank38,bank39,bank40],#[#[],#[2],#[3],#[2,4],#[5],#[2,3,6],#[7],#[2,4,8],#[3,9],#[2,5,10],#[11],#[],#[13],#[2,7,14],#[3,5,15],#[2,4,8,16],#[17],#[2,3,6,9,18],#[19],#[],#[3,7,21],#[2,11,22],#[23],#[2,3,4,6,8,12,24],#[5,25],#[2,13,26],#[3,9,27],#[2,4,7,14,28],#[29],#[],#[31],#[2,4,8,16,32],#[3,11,33],#[2,17,34],#[5,7,35],#[],#[37],#[2,19,38],#[3,13,39],#[],#[],#[2,3,6,7,14,21],#[],#[2,4,11,22],#[3,5,9,15],#[2,23],#[],#[],#[7],#[2,5,10,25],#[3,17],#[2,4,13,26],#[],#[2,3,6,9,18,27],#[5,11],#[2,4,7,8,14,28],#[3,19],#[2,29],#[],#[],#[],#[2,31],#[3,7,9,21],#[2,4,8,16,32],#[5,13],#[2,3,6,11,22,33],#[],#[2,4,17,34],#[3,23],#[],#[],#[],#[],#[2,37],#[3,5,15,25],#[2,4,19,38],#[7,11],#[2,3,6,13,26,39],#[],#[],#[3,9,27]],#[2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351]⟩
-
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7
-
-end
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7
-open Finset PublicNineGrid
-theorem chairs : chart.frame.matches freeChairs := by decide +kernel
-theorem total : chart.total=1224080282 := by decide +kernel
-
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7
-
-end
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7
-open Finset PublicNineGrid
-theorem settledOriginalDivisors0 : paidDivisorPage chart freeChairs 0=true := by
- have pay1 : (chart.purse 1).quickAccept chart.frame freeChairs 1 (chart.rate 1)=true := by decide +kernel
- have pay2 : (chart.purse 2).quickAccept chart.frame freeChairs 2 (chart.rate 2)=true := acceptsTheOriginalBank _ _ _ _ _ 975744 0 124 111 (by decide +kernel)
- have pay3 : (chart.purse 3).quickAccept chart.frame freeChairs 3 (chart.rate 3)=true := acceptsTheOriginalBank _ _ _ _ _ 1908480 699888 87 82 (by decide +kernel)
- have pay4 : (chart.purse 4).quickAccept chart.frame freeChairs 4 (chart.rate 4)=true := acceptsTheOriginalBank _ _ _ _ _ 1334760 699888 52 46 (by decide +kernel)
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay1
- · exact pay2
- · exact pay3
- · exact pay4
-
-theorem settledOriginalDivisors1 : paidDivisorPage chart freeChairs 1=true := by
- have pay5 : (chart.purse 5).quickAccept chart.frame freeChairs 5 (chart.rate 5)=true := acceptsTheOriginalBank _ _ _ _ _ 1397480 955248 41 33 (by decide +kernel)
- have pay6 : (chart.purse 6).quickAccept chart.frame freeChairs 6 (chart.rate 6)=true := acceptsTheOriginalBank _ _ _ _ _ (-20643840) 7747040 32 25 (by decide +kernel)
- have pay7 : (chart.purse 7).quickAccept chart.frame freeChairs 7 (chart.rate 7)=true := acceptsTheOriginalBank _ _ _ _ _ 1397760 955200 44 37 (by decide +kernel)
- have pay8 : (chart.purse 8).quickAccept chart.frame freeChairs 8 (chart.rate 8)=true := acceptsTheOriginalBank _ _ _ _ _ 5925780 (-6429192) 31 23 (by decide +kernel)
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay5
- · exact pay6
- · exact pay7
- · exact pay8
-
-theorem settledOriginalDivisors2 : paidDivisorPage chart freeChairs 2=true := by
- have pay9 : (chart.purse 9).quickAccept chart.frame freeChairs 9 (chart.rate 9)=true := acceptsTheOriginalBank _ _ _ _ _ 9028320 7635040 28 27 (by decide +kernel)
- have pay10 : (chart.purse 10).quickAccept chart.frame freeChairs 10 (chart.rate 10)=true := by decide +kernel
- have pay11 : (chart.purse 11).quickAccept chart.frame freeChairs 11 (chart.rate 11)=true := by decide +kernel
- have pay12 : (chart.purse 12).quickAccept chart.frame freeChairs 12 (chart.rate 12)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay9
- · exact pay10
- · exact pay11
- · exact pay12
-
-theorem settledOriginalDivisors3 : paidDivisorPage chart freeChairs 3=true := by
- have pay13 : (chart.purse 13).quickAccept chart.frame freeChairs 13 (chart.rate 13)=true := by decide +kernel
- have pay14 : (chart.purse 14).quickAccept chart.frame freeChairs 14 (chart.rate 14)=true := by decide +kernel
- have pay15 : (chart.purse 15).quickAccept chart.frame freeChairs 15 (chart.rate 15)=true := by decide +kernel
- have pay16 : (chart.purse 16).quickAccept chart.frame freeChairs 16 (chart.rate 16)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay13
- · exact pay14
- · exact pay15
- · exact pay16
-
-theorem settledOriginalDivisors4 : paidDivisorPage chart freeChairs 4=true := by
- have pay17 : (chart.purse 17).quickAccept chart.frame freeChairs 17 (chart.rate 17)=true := by decide +kernel
- have pay18 : (chart.purse 18).quickAccept chart.frame freeChairs 18 (chart.rate 18)=true := by decide +kernel
- have pay19 : (chart.purse 19).quickAccept chart.frame freeChairs 19 (chart.rate 19)=true := by decide +kernel
- have pay20 : (chart.purse 20).quickAccept chart.frame freeChairs 20 (chart.rate 20)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay17
- · exact pay18
- · exact pay19
- · exact pay20
-
-theorem settledOriginalDivisors5 : paidDivisorPage chart freeChairs 5=true := by
- have pay21 : (chart.purse 21).quickAccept chart.frame freeChairs 21 (chart.rate 21)=true := by decide +kernel
- have pay22 : (chart.purse 22).quickAccept chart.frame freeChairs 22 (chart.rate 22)=true := by decide +kernel
- have pay23 : (chart.purse 23).quickAccept chart.frame freeChairs 23 (chart.rate 23)=true := by decide +kernel
- have pay24 : (chart.purse 24).quickAccept chart.frame freeChairs 24 (chart.rate 24)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay21
- · exact pay22
- · exact pay23
- · exact pay24
-
-theorem settledOriginalDivisors6 : paidDivisorPage chart freeChairs 6=true := by
- have pay25 : (chart.purse 25).quickAccept chart.frame freeChairs 25 (chart.rate 25)=true := by decide +kernel
- have pay26 : (chart.purse 26).quickAccept chart.frame freeChairs 26 (chart.rate 26)=true := by decide +kernel
- have pay27 : (chart.purse 27).quickAccept chart.frame freeChairs 27 (chart.rate 27)=true := by decide +kernel
- have pay28 : (chart.purse 28).quickAccept chart.frame freeChairs 28 (chart.rate 28)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay25
- · exact pay26
- · exact pay27
- · exact pay28
-
-theorem settledOriginalDivisors7 : paidDivisorPage chart freeChairs 7=true := by
- have pay29 : (chart.purse 29).quickAccept chart.frame freeChairs 29 (chart.rate 29)=true := by decide +kernel
- have pay30 : (chart.purse 30).quickAccept chart.frame freeChairs 30 (chart.rate 30)=true := by decide +kernel
- have pay31 : (chart.purse 31).quickAccept chart.frame freeChairs 31 (chart.rate 31)=true := by decide +kernel
- have pay32 : (chart.purse 32).quickAccept chart.frame freeChairs 32 (chart.rate 32)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay29
- · exact pay30
- · exact pay31
- · exact pay32
-
-theorem settledOriginalDivisors8 : paidDivisorPage chart freeChairs 8=true := by
- have pay33 : (chart.purse 33).quickAccept chart.frame freeChairs 33 (chart.rate 33)=true := by decide +kernel
- have pay34 : (chart.purse 34).quickAccept chart.frame freeChairs 34 (chart.rate 34)=true := by decide +kernel
- have pay35 : (chart.purse 35).quickAccept chart.frame freeChairs 35 (chart.rate 35)=true := by decide +kernel
- have pay36 : (chart.purse 36).quickAccept chart.frame freeChairs 36 (chart.rate 36)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay33
- · exact pay34
- · exact pay35
- · exact pay36
-
-theorem settledOriginalDivisors9 : paidDivisorPage chart freeChairs 9=true := by
- have pay37 : (chart.purse 37).quickAccept chart.frame freeChairs 37 (chart.rate 37)=true := by decide +kernel
- have pay38 : (chart.purse 38).quickAccept chart.frame freeChairs 38 (chart.rate 38)=true := by decide +kernel
- have pay39 : (chart.purse 39).quickAccept chart.frame freeChairs 39 (chart.rate 39)=true := by decide +kernel
- have pay40 : (chart.purse 40).quickAccept chart.frame freeChairs 40 (chart.rate 40)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay37
- · exact pay38
- · exact pay39
- · exact pay40
-
-theorem accountedOriginalOwners0 : paidOwnerPage chart freeChairs 0=true ∧ (∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 0 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners1 : paidOwnerPage chart freeChairs 1=true ∧ (∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 1 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners2 : paidOwnerPage chart freeChairs 2=true ∧ (∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 2 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners3 : paidOwnerPage chart freeChairs 3=true ∧ (∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 3 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners4 : paidOwnerPage chart freeChairs 4=true ∧ (∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 4 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners5 : paidOwnerPage chart freeChairs 5=true ∧ (∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 5 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners6 : paidOwnerPage chart freeChairs 6=true ∧ (∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 6 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners7 : paidOwnerPage chart freeChairs 7=true ∧ (∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 7 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners8 : paidOwnerPage chart freeChairs 8=true ∧ (∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 8 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem oneSparsePhysicalKernel : allPayments chart freeChairs ∧ decide chart.exactMenu=true := by
- constructor
- · constructor
-   · intro j
-     fin_cases j
-     · exact accountedOriginalOwners0.1
-     · exact accountedOriginalOwners1.1
-     · exact accountedOriginalOwners2.1
-     · exact accountedOriginalOwners3.1
-     · exact accountedOriginalOwners4.1
-     · exact accountedOriginalOwners5.1
-     · exact accountedOriginalOwners6.1
-     · exact accountedOriginalOwners7.1
-     · exact accountedOriginalOwners8.1
-   · intro j
-     fin_cases j
-     · exact settledOriginalDivisors0
-     · exact settledOriginalDivisors1
-     · exact settledOriginalDivisors2
-     · exact settledOriginalDivisors3
-     · exact settledOriginalDivisors4
-     · exact settledOriginalDivisors5
-     · exact settledOriginalDivisors6
-     · exact settledOriginalDivisors7
-     · exact settledOriginalDivisors8
-     · exact settledOriginalDivisors9
- · apply decide_eq_true
-   have test(j k:Fin 9):chart.contributors (tile j k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile j k)=true):=by
-    fin_cases j
-    · exact accountedOriginalOwners0.2 k
-    · exact accountedOriginalOwners1.2 k
-    · exact accountedOriginalOwners2.2 k
-    · exact accountedOriginalOwners3.2 k
-    · exact accountedOriginalOwners4.2 k
-    · exact accountedOriginalOwners5.2 k
-    · exact accountedOriginalOwners6.2 k
-    · exact accountedOriginalOwners7.2 k
-    · exact accountedOriginalOwners8.2 k
-   intro i
-   let j:Fin 9 := ⟨i.val/9,by omega⟩
-   let k:Fin 9 := ⟨i.val%9,Nat.mod_lt _ (by decide)⟩
-   have e:tile j k=i:=Fin.ext (by dsimp [tile,j,k]; omega)
-   exact e ▸ test j k
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7
-end
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7
-open Finset PublicNineGrid
-theorem bound : ∀ q : Fin 81 ≃ Fin 9 × Fin 9, q 59 = (0,0) → q 71 = (0,8) → q 79 = (8,0) →
-   let w := q.trans finProdFinEquiv
-   w 35 = 73 → w 39 = 17 → w 47 = 1 → w 19 = 62 → w 29 = 80 → w 11 = 53 → w 69 = 7 → OMA.S_oeis_a261177.val 9 (fun p => (q.symm p).val+1) ≤ 298847 := by
- intro q a b c
- let w := q.trans finProdFinEquiv
- change w 35 = 73 → w 39 = 17 → w 47 = 1 → w 19 = 62 → w 29 = 80 → w 11 = 53 → w 69 = 7 → _
- intro h35 h39 h47 h19 h29 h11 h69
- have ra:w 59=0:=by change finProdFinEquiv (q 59)=0;rw [a];decide
- have rb:w 71=8:=by change finProdFinEquiv (q 71)=8;rw [b];decide
- have rc:w 79=72:=by change finProdFinEquiv (q 79)=72;rw [c];decide
- have he : chart.frame.holds w := by
-  intro i hi
-  change i ∈ ({59,71,79,35,39,47,19,29,11,69} : Finset (Fin 81)) at hi
-  simp only [Finset.mem_insert,Finset.mem_singleton] at hi
-  rcases hi with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-  · exact ra
-  · exact rb
-  · exact rc
-  · exact h35
-  · exact h39
-  · exact h47
-  · exact h19
-  · exact h29
-  · exact h11
-  · exact h69
- have cap := PublicNineGrid.originalBound chart freeChairs 298847 oneSparsePhysicalKernel.1 chairs oneSparsePhysicalKernel.2 (by decide) (by rw [total]; decide) w he (fun i => by
-   have rest : ∀ u v : Fin 81, chart.extra u v = true := by decide +kernel
-   exact rest i (w i))
- have same := DelacorteNinePhysical.scorePaysTheRealSalary w
- have real : DelacorteNinePhysical.physical w = OMA.S_oeis_a261177.val 9 (fun p => (q.symm p).val+1) := DelacorteNinePhysical.unflatten q
- rw [← real]
- omega
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7
-
--- Credit: @Aranduil
--- Source: https://oeis.org/A261177
-/- For each divisor of the labels, expand squared pair distances around the
-centre of the grid. Pay a label price and a cell price to cover each radial
-term and its two coordinate charges. A one-dimensional table then bounds
-the squared sum of the coordinates plus these charges from below, separately
-on each axis. The sum of the label and cell prices minus the guaranteed lower
-bounds gives 1224069537/4096 as an upper bound on the original integer score.
-An LP search produced the individual prices. Lean checks the inequalities
-on the displayed integers independently of the search. -/
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9
-open Finset PublicNineGrid
-def frame : Frame := ⟨{59,71,79,35,39,47,19,29,11,69},#[0,0,0,0,0,0,0,0,0,0,0,53,0,0,0,0,0,0,0,62,0,0,0,0,0,0,0,0,0,80,0,0,0,0,0,73,0,0,0,17,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,8,0,0,0,0,0,0,0,72,0]⟩
-def freeChairs : ℕ := 1194754099472802556804348
-def dn2 : Donors := ⟨#[1,3,5,7,9,13,15,17,21,23,25,27,31,33,37,41,43,45,49,51,53,55,57,61,63,65,67,73,75,77],#[11,19,29,35,39,47,59,69,71,79],#[30,0,30,1,30,2,30,3,30,4,30,30,30,5,30,6,30,7,30,30,30,8,30,9,30,10,30,11,30,30,30,12,30,13,30,30,30,14,30,30,30,15,30,16,30,17,30,30,30,18,30,19,30,20,30,21,30,22,30,30,30,23,30,24,30,25,30,26,30,30,30,30,30,27,30,28,30,29,30,30,30]⟩
-def bank2 : Tariff := .axes ⟨dn2,false,#[#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0]],(-246),0,2^60⟩ ⟨dn2,true,#[#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0]],(-236),0,2^60⟩
-def dn3 : Donors := ⟨#[2,5,8,14,17,20,23,26,32,38,41,44,50,53,56,62,65,68,74,77,80],#[11,29,35,47,59,71],#[21,21,0,21,21,1,21,21,2,21,21,21,21,21,3,21,21,4,21,21,5,21,21,6,21,21,7,21,21,21,21,21,8,21,21,21,21,21,9,21,21,10,21,21,11,21,21,21,21,21,12,21,21,13,21,21,14,21,21,21,21,21,15,21,21,16,21,21,17,21,21,21,21,21,18,21,21,19,21,21,20]⟩
-def bank3 : Tariff := .axes ⟨dn3,false,#[#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989]],(-174),15735,2^60⟩ ⟨dn3,true,#[#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634]],(-164),(-15826),2^60⟩
-def dn4 : Donors := ⟨#[3,7,15,23,27,31,43,51,55,63,67,75],#[11,19,35,39,47,59,71,79],#[12,12,12,0,12,12,12,1,12,12,12,12,12,12,12,2,12,12,12,12,12,12,12,3,12,12,12,4,12,12,12,5,12,12,12,12,12,12,12,12,12,12,12,6,12,12,12,12,12,12,12,7,12,12,12,8,12,12,12,12,12,12,12,9,12,12,12,10,12,12,12,12,12,12,12,11,12,12,12,12,12]⟩
-def bank4 : Tariff := .axes ⟨dn4,false,#[#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565],#[(-35565),(-26674),(-17782),(-8891),0,8891,17782,26674,35565]],(-104),34860,2^60⟩ ⟨dn4,true,#[#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897],#[(-41897),(-31423),(-20949),(-10474),0,10474,20949,31423,41897]],(-92),(-23235),2^60⟩
-def dn5 : Donors := ⟨#[4,9,14,24,34,44,49,54,64,74],#[19,29,39,59,69,79],#[10,10,10,10,0,10,10,10,10,1,10,10,10,10,2,10,10,10,10,10,10,10,10,10,3,10,10,10,10,10,10,10,10,10,4,10,10,10,10,10,10,10,10,10,5,10,10,10,10,6,10,10,10,10,7,10,10,10,10,10,10,10,10,10,8,10,10,10,10,10,10,10,10,10,9,10,10,10,10,10,10]⟩
-def bank5 : Tariff := .axes ⟨dn5,false,#[#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989]],(-80),(-4),2^60⟩ ⟨dn5,true,#[#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634]],(-80),(-4),2^60⟩
-def dn6 : Donors := ⟨#[5,17,23,41,53,65,77],#[11,29,35,47,59,71],#[7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,6,7,7,7]⟩
-def bank6 : Tariff := .axes ⟨dn6,false,#[#[84310,63233,42155,21078,0,(-21078),(-42155),(-63233),(-84310)],#[84310,63233,42155,21078,0,(-21078),(-42155),(-63233),(-84310)],#[84310,63233,42155,21078,0,(-21078),(-42155),(-63233),(-84310)],#[84310,63233,42155,21078,0,(-21078),(-42155),(-63233),(-84310)],#[84310,63233,42155,21078,0,(-21078),(-42155),(-63233),(-84310)],#[84310,63233,42155,21078,0,(-21078),(-42155),(-63233),(-84310)],#[84310,63233,42155,21078,0,(-21078),(-42155),(-63233),(-84310)]],(-62),(-76122),2^60⟩ ⟨dn6,true,#[#[83564,62673,41782,20891,0,(-20891),(-41782),(-62673),(-83564)],#[83564,62673,41782,20891,0,(-20891),(-41782),(-62673),(-83564)],#[83564,62673,41782,20891,0,(-20891),(-41782),(-62673),(-83564)],#[83564,62673,41782,20891,0,(-20891),(-41782),(-62673),(-83564)],#[83564,62673,41782,20891,0,(-20891),(-41782),(-62673),(-83564)],#[83564,62673,41782,20891,0,(-20891),(-41782),(-62673),(-83564)],#[83564,62673,41782,20891,0,(-20891),(-41782),(-62673),(-83564)]],(-52),29083,2^60⟩
-def dn7 : Donors := ⟨#[6,13,20,27,34,41,48,55,62,76],#[69],#[10,10,10,10,10,10,0,10,10,10,10,10,10,1,10,10,10,10,10,10,2,10,10,10,10,10,10,3,10,10,10,10,10,10,4,10,10,10,10,10,10,5,10,10,10,10,10,10,6,10,10,10,10,10,10,7,10,10,10,10,10,10,8,10,10,10,10,10,10,10,10,10,10,10,10,10,9,10,10,10,10]⟩
-def bank7 : Tariff := .axes ⟨dn7,false,#[#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989],#[(-20989),(-15742),(-10495),(-5247),0,5247,10495,15742,20989]],(-86),15738,2^60⟩ ⟨dn7,true,#[#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634],#[(-31634),(-23725),(-15817),(-7908),0,7908,15817,23725,31634]],(-88),31629,2^60⟩
-def dn8 : Donors := ⟨#[7,15,23,31,55,63],#[39,47,71,79],#[6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]⟩
-def bank8 : Tariff := .axes ⟨dn8,false,#[#[(-65536),(-49152),(-32768),(-16384),0,16384,32768,49152,65536],#[(-65536),(-49152),(-32768),(-16384),0,16384,32768,49152,65536],#[(-65536),(-49152),(-32768),(-16384),0,16384,32768,49152,65536],#[(-65536),(-49152),(-32768),(-16384),0,16384,32768,49152,65536],#[(-65536),(-49152),(-32768),(-16384),0,16384,32768,49152,65536],#[(-65536),(-49152),(-32768),(-16384),0,16384,32768,49152,65536]],(-62),114688,2^60⟩ ⟨dn8,true,#[#[64722,48542,32361,16181,0,(-16181),(-32361),(-48542),(-64722)],#[64722,48542,32361,16181,0,(-16181),(-32361),(-48542),(-64722)],#[64722,48542,32361,16181,0,(-16181),(-32361),(-48542),(-64722)],#[64722,48542,32361,16181,0,(-16181),(-32361),(-48542),(-64722)],#[64722,48542,32361,16181,0,(-16181),(-32361),(-48542),(-64722)],#[64722,48542,32361,16181,0,(-16181),(-32361),(-48542),(-64722)]],(-46),16178,2^60⟩
-def dn9 : Donors := ⟨#[8,17,26,44,53,62,80],#[35,71],#[7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6]⟩
-def bank9 : Tariff := .axes ⟨dn9,false,#[#[(-41566),(-31175),(-20783),(-10392),0,10392,20783,31175,41566],#[(-41566),(-31175),(-20783),(-10392),0,10392,20783,31175,41566],#[(-41566),(-31175),(-20783),(-10392),0,10392,20783,31175,41566],#[(-41566),(-31175),(-20783),(-10392),0,10392,20783,31175,41566],#[(-41566),(-31175),(-20783),(-10392),0,10392,20783,31175,41566],#[(-41566),(-31175),(-20783),(-10392),0,10392,20783,31175,41566],#[(-41566),(-31175),(-20783),(-10392),0,10392,20783,31175,41566]],(-56),(-3),2^60⟩ ⟨dn9,true,#[#[(-30922),(-23191),(-15461),(-7730),0,7730,15461,23191,30922],#[(-30922),(-23191),(-15461),(-7730),0,7730,15461,23191,30922],#[(-30922),(-23191),(-15461),(-7730),0,7730,15461,23191,30922],#[(-30922),(-23191),(-15461),(-7730),0,7730,15461,23191,30922],#[(-30922),(-23191),(-15461),(-7730),0,7730,15461,23191,30922],#[(-30922),(-23191),(-15461),(-7730),0,7730,15461,23191,30922],#[(-30922),(-23191),(-15461),(-7730),0,7730,15461,23191,30922]],(-54),(-7734),2^60⟩
-def dn10 : Donors := ⟨#[9,49],#[19,29,39,59,69,79],#[2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank10 : Tariff := .axes ⟨dn10,false,#[#[0,(-132006),(-145367),(-86437),(-36860),(-55513),(-91170),(-74786),52389],#[0,16384,63509,16384,122411,75710,110200,73604,57220]],(-16),(-58402),2^60⟩ ⟨dn10,true,#[#[0,(-131276),(-136613),(-79430),(-30363),(-53270),(-84412),(-63210),133525],#[0,21202,49954,21202,102591,73404,112495,84451,68067]],(-16),(-46826),2^60⟩
-def dn11 : Donors := ⟨#[10,21,32,43,54,65,76],#[],#[7,7,7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,6,7,7,7,7]⟩
-def bank11 : Tariff := .axes ⟨dn11,false,#[#[0,(-1857596),(-1923015),(-1916175),(-1896187),(-1902496),(-1895656),(-1803936),103439],#[0,(-85949),(-62927),(-56087),(-42756),(-30006),(-35569),(-28729),41794],#[0,(-7307),(-467),42308,171519,40474,74065,49914,56753],#[0,66445,231584,36702,112739,50381,234650,122228,87082],#[0,(-192968),(-186129),(-138468),(-77648),(-113653),(-136045),(-135748),58875],#[0,156436,25648,410895,680203,498263,91719,64059,70899],#[0,(-193690),(-186851),(-125913),(-105634),(-96754),(-136794),(-136471),59871]],(-56),(-2203913),2^60⟩ ⟨dn11,true,#[#[0,(-1841240),(-1909375),(-1897563),(-1878683),(-1880454),(-1868731),(-1784706),229635],#[0,(-55206),(-43484),(-8660),(-10942),16161,1138,12860,121522],#[0,2008,13731,67360,170572,48831,91882,70075,129320],#[0,65442,205216,32966,78004,56344,235865,128695,91511],#[0,(-185425),(-173703),(-126378),(-70064),(-106131),(-122249),(-117359),154564],#[0,158439,23445,426168,675420,501305,108839,79789,91511],#[0,(-185984),(-174262),(-113847),(-98098),(-88789),(-122683),(-117918),153316]],(-56),(-2089140),2^60⟩
-def dn12 : Donors := ⟨#[23],#[11,35,47,59,71],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank12 : Tariff := .axes ⟨dn12,false,#[#[0,(-530898),(-219602),58926,304686,517678,697902,845358,960046]],(-22),1107502,2^60⟩ ⟨dn12,true,#[#[0,15143,162599,277287,359207,408359,424743,408359,359207]],(-12),424743,2^60⟩
-def dn13 : Donors := ⟨#[12,25,38,51,64,77],#[],#[6,6,6,6,6,6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,6,6,6,6,6,5,6,6,6]⟩
-def bank13 : Tariff := .axes ⟨dn13,false,#[#[0,(-1780868),(-1828057),(-1799227),(-1788748),(-1784393),(-1792492),(-1725550),104869],#[0,(-14787),19335,43410,21568,91624,35478,50178,64879],#[0,(-46242),75317,56373,285174,108624,234277,18724,84674],#[0,77291,182888,36355,121797,50265,185239,153973,86621],#[0,(-169459),(-162505),(-94826),(-59013),(-69217),(-111449),(-112239),60212],#[0,203579,135388,506790,748738,588944,213326,71920,86621]],(-48),(-1864441),2^60⟩ ⟨dn13,true,#[#[0,(-1763722),(-1812457),(-1785041),(-1771422),(-1766947),(-1770559),(-1707533),233159],#[0,9211,45353,74320,49710,113748,68067,82396,148468],#[0,(-43919),44678,72643,261606,91201,236099,29267,120442],#[0,76101,143729,40499,87471,58856,194193,164689,99354],#[0,(-161734),(-149896),(-82478),(-51933),(-61558),(-97694),(-93667),153750],#[0,198329,117496,506667,734206,572084,216853,82396,96728]],(-48),(-1785251),2^60⟩
-def dn14 : Donors := ⟨#[13,27,41,55],#[69],#[4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]⟩
-def bank14 : Tariff := .axes ⟨dn14,false,#[#[0,(-158690),(-127950),(-59907),(-22483),(-36250),(-76894),(-101470),68658],#[0,(-1887),22689,53429,242286,165018,112535,87959,79909],#[0,180017,55316,459704,733476,554787,159397,87959,124092],#[0,159322,66873,360875,598462,424620,89562,99516,124092]],(-38),100626,2^60⟩ ⟨dn14,true,#[#[0,(-148732),(-113109),(-46367),(-14882),(-24771),(-60907),(-80665),162902],#[0,(-19758),(-23287),24674,180471,113421,109675,89917,65341],#[0,135152,39861,449045,704955,531660,146921,85099,106238],#[0,145063,87246,286350,505691,367302,109675,119690,155313]],(-40),114108,2^60⟩
-def dn15 : Donors := ⟨#[14,44,74],#[29,59],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
-def bank15 : Tariff := .axes ⟨dn15,false,#[#[0,31960,58916,99777,132545,158802,101835,68500,15426],#[0,97477,91037,194035,393261,265949,97933,135467,66657],#[0,66778,92738,182852,319444,221315,101268,102737,66657]],(-24),199201,2^60⟩ ⟨dn15,true,#[#[0,52707,84410,102163,129800,152288,100250,70804,86628],#[0,73521,48139,163599,316608,194376,93105,123561,50357],#[0,47155,45390,148148,253073,157420,87052,68903,50357]],(-24),180157,2^60⟩
-def dn16 : Donors := ⟨#[15,31,63],#[47,79],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank16 : Tariff := .axes ⟨dn16,false,#[#[0,(-46116),(-123417),(-224008),(-191240),153367,(-139621),(-81538),(-31514)],#[0,37732,90055,34150,82887,78973,146019,97041,107354],#[0,37491,87683,37617,85830,84352,148234,95991,107354]],(-24),(-83886),2^60⟩ ⟨dn16,true,#[#[0,87677,215162,246978,304948,410799,495684,603398,737217],#[0,174518,333373,481781,660470,813920,977760,1138269,1293656],#[0,170988,328079,477455,654018,809593,973433,1133269,1295109]],(-38),2323503,2^60⟩
-def dn17 : Donors := ⟨#[16,33,50,67],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,4,4,4]⟩
-def bank17 : Tariff := .axes ⟨dn17,false,#[#[0,(-1896252),(-2021855),(-2020108),(-1985493),(-2009613),(-2000343),(-1842818),103258],#[0,(-56044),(-44159),(-28112),(-6041),(-34532),(-18711),(-16965),69020],#[0,(-520785),(-445781),(-503219),(-478521),(-483160),(-427528),(-481707),63319],#[0,22094,89701,26837,74103,49342,98972,68212,56645]],(-32),(-2520527),2^60⟩ ⟨dn17,true,#[#[0,(-1877761),(-2009121),(-2005235),(-1966436),(-1988896),(-1978108),(-1822295),258148],#[0,(-71961),(-68076),(-44968),(-31344),(-44118),(-29650),(-27031),144945],#[0,(-516974),(-440283),(-504764),(-467425),(-488424),(-424190),(-476919),164283],#[0,18447,85721,24706,56634,41046,101029,66886,65006]],(-32),(-2513072),2^60⟩
-def dn18 : Donors := ⟨#[17,53],#[35,71],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank18 : Tariff := .axes ⟨dn18,false,#[#[0,(-24576),(-49224),(-61901),112230,43526,62972,144703,177479],#[0,143995,112559,391321,591850,473423,229361,185924,161276]],(-16),161276,2^60⟩ ⟨dn18,true,#[#[0,(-24576),(-90820),(-40347),100086,61056,87037,147141,161673],#[0,122813,67895,370628,542226,410869,185750,111613,87037]],(-14),111613,2^60⟩
-def dn19 : Donors := ⟨#[18,37,56,75],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4]⟩
-def bank19 : Tariff := .axes ⟨dn19,false,#[#[0,(-1683807),(-1726759),(-1697455),(-1687245),(-1683160),(-1692805),(-1629655),103692],#[0,(-4237),17817,20790,33954,43066,50340,43615,67908],#[0,(-328035),(-293411),(-319107),(-264660),(-294081),(-245628),(-285153),61023],#[0,(-6724),54263,9661,70696,27230,77650,43615,56780]],(-32),(-1968297),2^60⟩ ⟨dn19,true,#[#[0,(-1665797),(-1711467),(-1682540),(-1668476),(-1664923),(-1671181),(-1609767),251841],#[0,(-6258),20143,13886,40287,55687,60430,54173,134540],#[0,(-329686),(-291094),(-320164),(-254111),(-300021),(-240724),(-279878),157434],#[0,(-6258),20143,14302,40287,34029,79537,54172,80574]],(-32),(-1937174),2^60⟩
-def dn20 : Donors := ⟨#[],#[19,39,59,79],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank20 : Tariff := .axes ⟨dn20,false,#[],(-2),32768,2^60⟩ ⟨dn20,true,#[],0,0,2^60⟩
-def dn21 : Donors := ⟨#[20,41,62],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank21 : Tariff := .axes ⟨dn21,false,#[#[0,44683,101031,167826,202042,233198,138762,68589,15426],#[0,153629,131018,353678,492183,380674,153276,66738,52609],#[0,94139,108208,201053,384860,280050,138762,140303,52609]],(-24),254651,2^60⟩ ⟨dn21,true,#[#[0,61178,119624,174524,199298,227787,147981,78991,91006],#[0,136617,96763,363184,493987,381902,158410,76180,74015],#[0,85547,88968,195886,335638,227058,147981,144972,74015]],(-24),273313,2^60⟩
-def dn22 : Donors := ⟨#[21,43,65],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank22 : Tariff := .axes ⟨dn22,false,#[#[0,4253,26369,148693,192306,154596,71056,35737,61159],#[0,29873,92134,85647,128646,146111,137839,75851,(-7805)],#[0,145323,164241,289557,375395,295799,122730,69832,91948]],(-24),181848,2^60⟩ ⟨dn22,true,#[#[0,11172,52132,142983,176255,152214,91345,58622,95850],#[0,30325,97217,104270,128043,152995,147446,86349,37857],#[0,107711,121629,273137,362284,291183,132931,79312,96176]],(-24),211617,2^60⟩
-def dn23 : Donors := ⟨#[22,45,68],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank23 : Tariff := .axes ⟨dn23,false,#[#[0,(-1689625),(-1760520),(-1770754),(-1718742),(-1757075),(-1738568),(-1636417),70147],#[0,(-707976),(-660739),(-670973),(-664444),(-650043),(-629181),(-657503),107421],#[0,(-402727),(-323320),(-369820),(-340453),(-344793),(-293834),(-359845),70269]],(-24),(-2791339),2^60⟩ ⟨dn23,true,#[#[0,(-1671537),(-1748522),(-1753869),(-1699273),(-1737089),(-1713700),(-1616978),286537],#[0,(-691117),(-647112),(-650481),(-647584),(-635342),(-611349),(-636149),252025],#[0,(-396811),(-318964),(-366942),(-327483),(-346798),(-290575),(-350634),176088]],(-24),(-2751615),2^60⟩
-def dn24 : Donors := ⟨#[23],#[47,71],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank24 : Tariff := .axes ⟨dn24,false,#[#[0,753664,1441792,2064384,2621440,3112960,3538944,3899392,4194304]],(-24),4718592,2^60⟩ ⟨dn24,true,#[#[0,163840,262144,294912,262144,163840,0,(-229376),(-524288)]],(-6),294912,2^60⟩
-def dn25 : Donors := ⟨#[24,49,74],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
-def bank25 : Tariff := .axes ⟨dn25,false,#[#[0,(-329184),(-247264),(-286950),(-234013),(-271048),(-211844),(-305254),57238],#[0,47714,91142,121853,172312,140287,118319,103548,63863],#[0,62772,13251,114453,223646,168665,53184,121938,69085]],(-24),(-170151),2^60⟩ ⟨dn25,true,#[#[0,(-337281),(-252816),(-290248),(-222996),(-289056),(-211840),(-302220),152519],#[0,67252,70893,128689,153320,141067,123615,127903,81829],#[0,64210,12379,119902,207255,161077,60651,137187,61843]],(-24),(-161153),2^60⟩
-def dn26 : Donors := ⟨#[25,51,77],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3]⟩
-def bank26 : Tariff := .axes ⟨dn26,false,#[#[0,3032,85115,200691,239967,238747,148652,26770,37851],#[0,26852,120796,145620,209632,205853,178488,55400,(-7344)],#[0,208171,212649,475815,620489,505969,215504,34819,83971]],(-24),232623,2^60⟩ ⟨dn26,true,#[#[0,4594,91300,194759,227023,238068,160958,46926,65228],#[0,33301,124619,156364,209854,210110,184486,67432,30014],#[0,197806,192454,471255,608710,497324,219807,46926,96078]],(-24),257036,2^60⟩
-def dn27 : Donors := ⟨#[26,53,80],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2]⟩
-def bank27 : Tariff := .axes ⟨dn27,false,#[#[0,73858,117316,111558,166368,183008,132125,45638,(-25728)],#[0,168227,81299,404323,595441,441702,74824,(-42367),(-25728)],#[0,70941,115803,108981,166368,183008,125909,48439,(-25728)]],(-24),140640,2^60⟩ ⟨dn27,true,#[#[0,78293,133045,137089,184913,203772,162958,101421,94641],#[0,182784,89166,444881,641403,498868,145295,75781,94641],#[0,78154,134786,134959,184913,203772,163554,106844,94641]],(-24),279553,2^60⟩
-def dn28 : Donors := ⟨#[27,55],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank28 : Tariff := .axes ⟨dn28,false,#[#[0,(-14178),(-45111),(-94263),(-118887),(-127817),(-99449),(-22470),26682],#[0,122567,126131,254316,338106,245744,71793,40860,26682]],(-16),26682,2^60⟩ ⟨dn28,true,#[#[0,5574,(-43578),(-90318),(-136543),(-139058),(-96869),(-21199),27953],#[0,116279,124822,233017,308048,223242,71531,22379,27953]],(-16),27953,2^60⟩
-def dn29 : Donors := ⟨#[28,57],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank29 : Tariff := .axes ⟨dn29,false,#[#[0,(-1457603),(-1652280),(-1760631),(-1735721),(-1739438),(-1626061),(-1412173),(-22049)],#[0,(-554060),(-439352),(-312244),(-329711),(-290853),(-409342),(-515958),101696]],(-16),(-2065433),2^60⟩ ⟨dn29,true,#[#[0,(-1432348),(-1630507),(-1736595),(-1704325),(-1711015),(-1594664),(-1379937),383925],#[0,(-536102),(-419732),(-291593),(-311754),(-268842),(-382616),(-491460),350619]],(-16),(-2016079),2^60⟩
-def dn30 : Donors := ⟨#[],#[29,59],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank30 : Tariff := .axes ⟨dn30,false,#[],0,0,2^60⟩ ⟨dn30,true,#[],0,0,2^60⟩
-def dn31 : Donors := ⟨#[30,61],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank31 : Tariff := .axes ⟨dn31,false,#[#[0,(-1355677),(-1517433),(-1625756),(-1591412),(-1609534),(-1488878),(-1310046),(-18576)],#[0,(-479189),(-356261),(-235653),(-253738),(-217100),(-325235),(-441556),101366]],(-16),(-1845187),2^60⟩ ⟨dn31,true,#[#[0,(-1326674),(-1492972),(-1597248),(-1557458),(-1580513),(-1454929),(-1276018),368023],#[0,(-461676),(-336044),(-212905),(-236227),(-196478),(-298448),(-416067),335055]],(-16),(-1793726),2^60⟩
-def dn32 : Donors := ⟨#[31,63],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank32 : Tariff := .axes ⟨dn32,false,#[#[0,(-58655),(-91435),(-149416),(-41466),14084,(-16794),(-82027),(-146494)],#[0,(-58693),(-94659),(-158393),(-50207),5500,(-22198),(-81959),(-146494)]],(-16),(-146494),2^60⟩ ⟨dn32,true,#[#[0,(-63569),(-156711),(-315491),(-375620),(-555820),(-621356),(-777033),(-867790)],#[0,(-62108),(-154331),(-314040),(-373047),(-554369),(-619905),(-774635),(-866364)]],(-16),(-869860),2^60⟩
-def dn33 : Donors := ⟨#[32,65],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank33 : Tariff := .axes ⟨dn33,false,#[#[0,(-84421),(-166341),(-400480),(-472845),(-278196),(-193066),(-28588),53332],#[0,181406,250368,482979,587440,516910,376216,137753,55833]],(-16),53332,2^60⟩ ⟨dn33,true,#[#[0,(-83314),(-165234),(-379154),(-483786),(-280021),(-194281),(-27481),57187],#[0,183728,252540,494950,596626,515538,356508,137753,55834]],(-16),54439,2^60⟩
-def dn34 : Donors := ⟨#[33,67],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank34 : Tariff := .axes ⟨dn34,false,#[#[0,(-82812),(-152925),(-85415),(-76516),(-39226),(-104761),(-47525),29072],#[0,67254,145204,57237,105373,107511,184226,110199,35287]],(-16),18011,2^60⟩ ⟨dn34,true,#[#[0,(-86224),(-139226),(-69685),(-30326),(-30582),(-94748),(-21863),65353],#[0,74749,159398,74255,79639,117364,196537,133334,64362]],(-16),43673,2^60⟩
-def dn35 : Donors := ⟨#[34],#[69],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank35 : Tariff := .axes ⟨dn35,false,#[#[0,423883,1505227,2389963,3078091,3569611,3864523,3962827,3864523]],(-14),3962827,2^60⟩ ⟨dn35,true,#[#[0,482948,1760900,2842244,3726980,4415108,4906628,5201540,5299844]],(-16),5299844,2^60⟩
-def dn36 : Donors := ⟨#[],#[35,71],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank36 : Tariff := .axes ⟨dn36,false,#[],0,0,2^60⟩ ⟨dn36,true,#[],2,49152,2^60⟩
-def dn37 : Donors := ⟨#[36,73],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2]⟩
-def bank37 : Tariff := .axes ⟨dn37,false,#[#[0,(-1074365),(-1194085),(-1188212),(-1226802),(-1169972),(-1159338),(-1019394),(-6108)],#[0,(-272427),(-132482),(-110135),(-65019),(-89977),(-97735),(-217455),100847]],(-16),(-1291821),2^60⟩ ⟨dn37,true,#[#[0,(-1043436),(-1168500),(-1159594),(-1195872),(-1139764),(-1127421),(-988464),329660],#[0,(-254255),(-115299),(-91877),(-46847),(-71086),(-74219),(-199283),288566]],(-16),(-1242720),2^60⟩
-def dn38 : Donors := ⟨#[37,75],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2]⟩
-def bank38 : Tariff := .axes ⟨dn38,false,#[#[0,(-73728),(-146972),(-95743),(-106605),(-29457),(-106605),(-32877),31475],#[0,64352,148703,64352,149539,127218,185836,105203,31475]],(-16),31475,2^60⟩ ⟨dn38,true,#[#[0,(-73728),(-142930),(-69202),(-94394),(-21885),(-99381),(-18641),64740],#[0,80740,154468,80802,149480,124289,202179,128815,55087]],(-16),55086,2^60⟩
-def dn39 : Donors := ⟨#[38,77],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2]⟩
-def bank39 : Tariff := .axes ⟨dn39,false,#[#[0,(-106021),(-194517),(-490036),(-638384),(-442201),(-292258),(-57933),44909],#[0,274991,393992,672941,800599,698026,456412,146392,48088]],(-16),40371,2^60⟩ ⟨dn39,true,#[#[0,(-105999),(-197479),(-487140),(-653282),(-438499),(-291008),(-55284),48883],#[0,275620,390717,687078,812908,705865,455589,149019,50715]],(-16),43020,2^60⟩
-def dn40 : Donors := ⟨#[],#[39,79],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank40 : Tariff := .axes ⟨dn40,false,#[],2,65536,2^60⟩ ⟨dn40,true,#[],0,0,2^60⟩
-def chart : Sheet := ⟨frame,1024,#[14986161,15641521,15888742,16543538,16093542,18115245,16134502,18081770,17546009,18526427,12420946,18452480,12679612,18523247,20062118,20427312,12085377,22800766,12880288,23674880,20000543,18966549,12639479,32173491,17576409,19599015,20358797,22859337,12573280,46268416,12922909,22454850,20098593,18480446,30032632,37580800,13956723,19264829,20706726,36966400,14986161,27469580,14986161,21639567,23920060,16124776,14986161,37785600,16134502,22783475,16939680,22256249,14986161,27474586,18321879,26381894,17648514,16245883,14986161,58851328,14986161,16543776,23797050,22451975,18475691,28421620,14986161,21322764,17281284,36966400,14986161,56492032,14986161,17382246,24478237,22154579,18427094,30041506,14986161,52559872,20358797],#[0,0,0,(-3374417),(-4311191),(-3281365),153202,6818008,0,0,(-2247733),(-7271788),(-9821811),(-10586768),(-9805682),(-7187953),(-2076382),0,37576,(-7279333),(-11305010),(-13142344),(-13659057),(-13126527),(-11264723),(-7163815),276311,(-3394054),(-9827345),(-13145005),(-14322609),(-14654385),(-14322609),(-13113372),(-9750300),(-3180891),(-4329735),(-10586768),(-13659057),(-14654385),(-14986161),(-14654385),(-13659057),(-10531796),(-4109984),(-3302129),(-9806415),(-13134511),(-14322609),(-14654385),(-14322609),(-13099692),(-9714778),0,128017,(-7207287),(-11271056),(-13121355),(-13659057),(-13104576),(-11229159),(-7091770),0,6772864,(-2103196),(-7183085),(-9767277),(-10531796),(-9731316),(-7099249),(-1693779),6912525,0,0,432439,(-3211356),(-4211808),(-3130959),372901,6910046,0],#[.parity,.parity,bank2,bank3,bank4,bank5,bank6,bank7,bank8,bank9,bank10,bank11,bank12,bank13,bank14,bank15,bank16,bank17,bank18,bank19,bank20,bank21,bank22,bank23,bank24,bank25,bank26,bank27,bank28,bank29,bank30,bank31,bank32,bank33,bank34,bank35,bank36,bank37,bank38,bank39,bank40],#[#[],#[2],#[3],#[2,4],#[5],#[2,3,6],#[7],#[2,4,8],#[3,9],#[2,5,10],#[11],#[],#[13],#[2,7,14],#[3,5,15],#[2,4,8,16],#[17],#[2,3,6,9,18],#[19],#[],#[3,7,21],#[2,11,22],#[23],#[2,3,4,6,8,12,24],#[5,25],#[2,13,26],#[3,9,27],#[2,4,7,14,28],#[29],#[],#[31],#[2,4,8,16,32],#[3,11,33],#[2,17,34],#[5,7,35],#[],#[37],#[2,19,38],#[3,13,39],#[],#[],#[2,3,6,7,14,21],#[],#[2,4,11,22],#[3,5,9,15],#[2,23],#[],#[],#[7],#[2,5,10,25],#[3,17],#[2,4,13,26],#[],#[2,3,6,9,18,27],#[5,11],#[2,4,7,8,14,28],#[3,19],#[2,29],#[],#[],#[],#[2,31],#[3,7,9,21],#[2,4,8,16,32],#[5,13],#[2,3,6,11,22,33],#[],#[2,4,17,34],#[3,23],#[],#[],#[],#[],#[2,37],#[3,5,15,25],#[2,4,19,38],#[7,11],#[2,3,6,13,26,39],#[],#[],#[3,9,27]],#[2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351]⟩
-
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9
-
-end
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9
-open Finset PublicNineGrid
-theorem chairs : chart.frame.matches freeChairs := by decide +kernel
-theorem total : chart.total=1224069537 := by decide +kernel
-
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9
-
-end
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9
-open Finset PublicNineGrid
-theorem settledOriginalDivisors0 : paidDivisorPage chart freeChairs 0=true := by
- have pay1 : (chart.purse 1).quickAccept chart.frame freeChairs 1 (chart.rate 1)=true := by decide +kernel
- have pay2 : (chart.purse 2).quickAccept chart.frame freeChairs 2 (chart.rate 2)=true := acceptsTheOriginalBank _ _ _ _ _ 0 0 123 118 (by decide +kernel)
- have pay3 : (chart.purse 3).quickAccept chart.frame freeChairs 3 (chart.rate 3)=true := acceptsTheOriginalBank _ _ _ _ _ 4407760 6643056 87 82 (by decide +kernel)
- have pay4 : (chart.purse 4).quickAccept chart.frame freeChairs 4 (chart.rate 4)=true := acceptsTheOriginalBank _ _ _ _ _ 7468608 8798440 51 45 (by decide +kernel)
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay1
- · exact pay2
- · exact pay3
- · exact pay4
-
-theorem settledOriginalDivisors1 : paidDivisorPage chart freeChairs 1=true := by
- have pay5 : (chart.purse 5).quickAccept chart.frame freeChairs 5 (chart.rate 5)=true := acceptsTheOriginalBank _ _ _ _ _ 4407760 6643056 40 40 (by decide +kernel)
- have pay6 : (chart.purse 6).quickAccept chart.frame freeChairs 6 (chart.rate 6)=true := acceptsTheOriginalBank _ _ _ _ _ (-17705184) (-17548440) 32 27 (by decide +kernel)
- have pay7 : (chart.purse 7).quickAccept chart.frame freeChairs 7 (chart.rate 7)=true := acceptsTheOriginalBank _ _ _ _ _ 4407760 6643056 43 44 (by decide +kernel)
- have pay8 : (chart.purse 8).quickAccept chart.frame freeChairs 8 (chart.rate 8)=true := acceptsTheOriginalBank _ _ _ _ _ 13762560 (-13591704) 30 23 (by decide +kernel)
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay5
- · exact pay6
- · exact pay7
- · exact pay8
-
-theorem settledOriginalDivisors2 : paidDivisorPage chart freeChairs 2=true := by
- have pay9 : (chart.purse 9).quickAccept chart.frame freeChairs 9 (chart.rate 9)=true := acceptsTheOriginalBank _ _ _ _ _ 8728944 6493536 28 27 (by decide +kernel)
- have pay10 : (chart.purse 10).quickAccept chart.frame freeChairs 10 (chart.rate 10)=true := by decide +kernel
- have pay11 : (chart.purse 11).quickAccept chart.frame freeChairs 11 (chart.rate 11)=true := by decide +kernel
- have pay12 : (chart.purse 12).quickAccept chart.frame freeChairs 12 (chart.rate 12)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay9
- · exact pay10
- · exact pay11
- · exact pay12
-
-theorem settledOriginalDivisors3 : paidDivisorPage chart freeChairs 3=true := by
- have pay13 : (chart.purse 13).quickAccept chart.frame freeChairs 13 (chart.rate 13)=true := by decide +kernel
- have pay14 : (chart.purse 14).quickAccept chart.frame freeChairs 14 (chart.rate 14)=true := by decide +kernel
- have pay15 : (chart.purse 15).quickAccept chart.frame freeChairs 15 (chart.rate 15)=true := by decide +kernel
- have pay16 : (chart.purse 16).quickAccept chart.frame freeChairs 16 (chart.rate 16)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay13
- · exact pay14
- · exact pay15
- · exact pay16
-
-theorem settledOriginalDivisors4 : paidDivisorPage chart freeChairs 4=true := by
- have pay17 : (chart.purse 17).quickAccept chart.frame freeChairs 17 (chart.rate 17)=true := by decide +kernel
- have pay18 : (chart.purse 18).quickAccept chart.frame freeChairs 18 (chart.rate 18)=true := by decide +kernel
- have pay19 : (chart.purse 19).quickAccept chart.frame freeChairs 19 (chart.rate 19)=true := by decide +kernel
- have pay20 : (chart.purse 20).quickAccept chart.frame freeChairs 20 (chart.rate 20)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay17
- · exact pay18
- · exact pay19
- · exact pay20
-
-theorem settledOriginalDivisors5 : paidDivisorPage chart freeChairs 5=true := by
- have pay21 : (chart.purse 21).quickAccept chart.frame freeChairs 21 (chart.rate 21)=true := by decide +kernel
- have pay22 : (chart.purse 22).quickAccept chart.frame freeChairs 22 (chart.rate 22)=true := by decide +kernel
- have pay23 : (chart.purse 23).quickAccept chart.frame freeChairs 23 (chart.rate 23)=true := by decide +kernel
- have pay24 : (chart.purse 24).quickAccept chart.frame freeChairs 24 (chart.rate 24)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay21
- · exact pay22
- · exact pay23
- · exact pay24
-
-theorem settledOriginalDivisors6 : paidDivisorPage chart freeChairs 6=true := by
- have pay25 : (chart.purse 25).quickAccept chart.frame freeChairs 25 (chart.rate 25)=true := by decide +kernel
- have pay26 : (chart.purse 26).quickAccept chart.frame freeChairs 26 (chart.rate 26)=true := by decide +kernel
- have pay27 : (chart.purse 27).quickAccept chart.frame freeChairs 27 (chart.rate 27)=true := by decide +kernel
- have pay28 : (chart.purse 28).quickAccept chart.frame freeChairs 28 (chart.rate 28)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay25
- · exact pay26
- · exact pay27
- · exact pay28
-
-theorem settledOriginalDivisors7 : paidDivisorPage chart freeChairs 7=true := by
- have pay29 : (chart.purse 29).quickAccept chart.frame freeChairs 29 (chart.rate 29)=true := by decide +kernel
- have pay30 : (chart.purse 30).quickAccept chart.frame freeChairs 30 (chart.rate 30)=true := by decide +kernel
- have pay31 : (chart.purse 31).quickAccept chart.frame freeChairs 31 (chart.rate 31)=true := by decide +kernel
- have pay32 : (chart.purse 32).quickAccept chart.frame freeChairs 32 (chart.rate 32)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay29
- · exact pay30
- · exact pay31
- · exact pay32
-
-theorem settledOriginalDivisors8 : paidDivisorPage chart freeChairs 8=true := by
- have pay33 : (chart.purse 33).quickAccept chart.frame freeChairs 33 (chart.rate 33)=true := by decide +kernel
- have pay34 : (chart.purse 34).quickAccept chart.frame freeChairs 34 (chart.rate 34)=true := by decide +kernel
- have pay35 : (chart.purse 35).quickAccept chart.frame freeChairs 35 (chart.rate 35)=true := by decide +kernel
- have pay36 : (chart.purse 36).quickAccept chart.frame freeChairs 36 (chart.rate 36)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay33
- · exact pay34
- · exact pay35
- · exact pay36
-
-theorem settledOriginalDivisors9 : paidDivisorPage chart freeChairs 9=true := by
- have pay37 : (chart.purse 37).quickAccept chart.frame freeChairs 37 (chart.rate 37)=true := by decide +kernel
- have pay38 : (chart.purse 38).quickAccept chart.frame freeChairs 38 (chart.rate 38)=true := by decide +kernel
- have pay39 : (chart.purse 39).quickAccept chart.frame freeChairs 39 (chart.rate 39)=true := by decide +kernel
- have pay40 : (chart.purse 40).quickAccept chart.frame freeChairs 40 (chart.rate 40)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay37
- · exact pay38
- · exact pay39
- · exact pay40
-
-theorem accountedOriginalOwners0 : paidOwnerPage chart freeChairs 0=true ∧ (∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 0 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners1 : paidOwnerPage chart freeChairs 1=true ∧ (∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 1 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners2 : paidOwnerPage chart freeChairs 2=true ∧ (∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 2 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners3 : paidOwnerPage chart freeChairs 3=true ∧ (∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 3 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners4 : paidOwnerPage chart freeChairs 4=true ∧ (∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 4 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners5 : paidOwnerPage chart freeChairs 5=true ∧ (∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 5 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners6 : paidOwnerPage chart freeChairs 6=true ∧ (∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 6 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners7 : paidOwnerPage chart freeChairs 7=true ∧ (∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 7 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners8 : paidOwnerPage chart freeChairs 8=true ∧ (∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 8 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem oneSparsePhysicalKernel : allPayments chart freeChairs ∧ decide chart.exactMenu=true := by
- constructor
- · constructor
-   · intro j
-     fin_cases j
-     · exact accountedOriginalOwners0.1
-     · exact accountedOriginalOwners1.1
-     · exact accountedOriginalOwners2.1
-     · exact accountedOriginalOwners3.1
-     · exact accountedOriginalOwners4.1
-     · exact accountedOriginalOwners5.1
-     · exact accountedOriginalOwners6.1
-     · exact accountedOriginalOwners7.1
-     · exact accountedOriginalOwners8.1
-   · intro j
-     fin_cases j
-     · exact settledOriginalDivisors0
-     · exact settledOriginalDivisors1
-     · exact settledOriginalDivisors2
-     · exact settledOriginalDivisors3
-     · exact settledOriginalDivisors4
-     · exact settledOriginalDivisors5
-     · exact settledOriginalDivisors6
-     · exact settledOriginalDivisors7
-     · exact settledOriginalDivisors8
-     · exact settledOriginalDivisors9
- · apply decide_eq_true
-   have test(j k:Fin 9):chart.contributors (tile j k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile j k)=true):=by
-    fin_cases j
-    · exact accountedOriginalOwners0.2 k
-    · exact accountedOriginalOwners1.2 k
-    · exact accountedOriginalOwners2.2 k
-    · exact accountedOriginalOwners3.2 k
-    · exact accountedOriginalOwners4.2 k
-    · exact accountedOriginalOwners5.2 k
-    · exact accountedOriginalOwners6.2 k
-    · exact accountedOriginalOwners7.2 k
-    · exact accountedOriginalOwners8.2 k
-   intro i
-   let j:Fin 9 := ⟨i.val/9,by omega⟩
-   let k:Fin 9 := ⟨i.val%9,Nat.mod_lt _ (by decide)⟩
-   have e:tile j k=i:=Fin.ext (by dsimp [tile,j,k]; omega)
-   exact e ▸ test j k
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9
-end
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9
-open Finset PublicNineGrid
-theorem bound : ∀ q : Fin 81 ≃ Fin 9 × Fin 9, q 59 = (0,0) → q 71 = (0,8) → q 79 = (8,0) →
-   let w := q.trans finProdFinEquiv
-   w 35 = 73 → w 39 = 17 → w 47 = 1 → w 19 = 62 → w 29 = 80 → w 11 = 53 → w 69 = 9 → OMA.S_oeis_a261177.val 9 (fun p => (q.symm p).val+1) ≤ 298845 := by
- intro q a b c
- let w := q.trans finProdFinEquiv
- change w 35 = 73 → w 39 = 17 → w 47 = 1 → w 19 = 62 → w 29 = 80 → w 11 = 53 → w 69 = 9 → _
- intro h35 h39 h47 h19 h29 h11 h69
- have ra:w 59=0:=by change finProdFinEquiv (q 59)=0;rw [a];decide
- have rb:w 71=8:=by change finProdFinEquiv (q 71)=8;rw [b];decide
- have rc:w 79=72:=by change finProdFinEquiv (q 79)=72;rw [c];decide
- have he : chart.frame.holds w := by
-  intro i hi
-  change i ∈ ({59,71,79,35,39,47,19,29,11,69} : Finset (Fin 81)) at hi
-  simp only [Finset.mem_insert,Finset.mem_singleton] at hi
-  rcases hi with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-  · exact ra
-  · exact rb
-  · exact rc
-  · exact h35
-  · exact h39
-  · exact h47
-  · exact h19
-  · exact h29
-  · exact h11
-  · exact h69
- have cap := PublicNineGrid.originalBound chart freeChairs 298845 oneSparsePhysicalKernel.1 chairs oneSparsePhysicalKernel.2 (by decide) (by rw [total]; decide) w he (fun i => by
-   have rest : ∀ u v : Fin 81, chart.extra u v = true := by decide +kernel
-   exact rest i (w i))
- have same := DelacorteNinePhysical.scorePaysTheRealSalary w
- have real : DelacorteNinePhysical.physical w = OMA.S_oeis_a261177.val 9 (fun p => (q.symm p).val+1) := DelacorteNinePhysical.unflatten q
- rw [← real]
- omega
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9
-
--- Credit: @Aranduil
--- Source: https://oeis.org/A261177
-/- For each divisor of the labels, expand squared pair distances around the
-centre of the grid. Pay a label price and a cell price to cover each radial
-term and its two coordinate charges. A one-dimensional table then bounds
-the squared sum of the coordinates plus these charges from below, separately
-on each axis. The sum of the label and cell prices minus the guaranteed lower
-bounds gives 1224109478/4096 as an upper bound on the original integer score.
-An LP search produced the individual prices. Lean checks the inequalities
-on the displayed integers independently of the search. -/
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63
-open Finset PublicNineGrid
-def frame : Frame := ⟨{59,71,79,35,39,47,19,29,11,69},#[0,0,0,0,0,0,0,0,0,0,0,53,0,0,0,0,0,0,0,62,0,0,0,0,0,0,0,0,0,80,0,0,0,0,0,73,0,0,0,17,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,63,0,8,0,0,0,0,0,0,0,72,0]⟩
-def freeChairs : ℕ := 1194744876100765702029052
-def dn2 : Donors := ⟨#[1,3,5,7,9,13,15,17,21,23,25,27,31,33,37,41,43,45,49,51,53,55,57,61,63,65,67,73,75,77],#[11,19,29,35,39,47,59,69,71,79],#[30,0,30,1,30,2,30,3,30,4,30,30,30,5,30,6,30,7,30,30,30,8,30,9,30,10,30,11,30,30,30,12,30,13,30,30,30,14,30,30,30,15,30,16,30,17,30,30,30,18,30,19,30,20,30,21,30,22,30,30,30,23,30,24,30,25,30,26,30,30,30,30,30,27,30,28,30,29,30,30,30]⟩
-def bank2 : Tariff := .axes ⟨dn2,false,#[#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0]],(-234),0,2^60⟩ ⟨dn2,true,#[#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147],#[(-5147),(-3860),(-2574),(-1287),0,1287,2574,3860,5147]],(-236),(-2586),2^60⟩
-def dn3 : Donors := ⟨#[2,5,8,14,17,20,23,26,32,38,41,44,50,53,56,62,65,68,74,77,80],#[11,29,35,47,59,71],#[21,21,0,21,21,1,21,21,2,21,21,21,21,21,3,21,21,4,21,21,5,21,21,6,21,21,7,21,21,21,21,21,8,21,21,21,21,21,9,21,21,10,21,21,11,21,21,21,21,21,12,21,21,13,21,21,14,21,21,21,21,21,15,21,21,16,21,21,17,21,21,21,21,21,18,21,21,19,21,21,20]⟩
-def bank3 : Tariff := .axes ⟨dn3,false,#[#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055]],(-174),1534,2^60⟩ ⟨dn3,true,#[#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836]],(-164),(-7918),2^60⟩
-def dn4 : Donors := ⟨#[3,7,15,23,27,31,43,51,55,63,67,75],#[11,19,35,39,47,59,71,79],#[12,12,12,0,12,12,12,1,12,12,12,12,12,12,12,2,12,12,12,12,12,12,12,3,12,12,12,4,12,12,12,5,12,12,12,12,12,12,12,12,12,12,12,6,12,12,12,12,12,12,12,7,12,12,12,8,12,12,12,12,12,12,12,9,12,12,12,10,12,12,12,12,12,12,12,11,12,12,12,12,12]⟩
-def bank4 : Tariff := .axes ⟨dn4,false,#[#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)],#[8817,6613,4409,2204,0,(-2204),(-4409),(-6613),(-8817)]],(-104),(-8822),2^60⟩ ⟨dn4,true,#[#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261],#[(-28261),(-21196),(-14131),(-7065),0,7065,14131,21196,28261]],(-92),(-14135),2^60⟩
-def dn5 : Donors := ⟨#[4,9,14,24,34,44,49,54,64,74],#[19,29,39,59,69,79],#[10,10,10,10,0,10,10,10,10,1,10,10,10,10,2,10,10,10,10,10,10,10,10,10,3,10,10,10,10,10,10,10,10,10,4,10,10,10,10,10,10,10,10,10,5,10,10,10,10,6,10,10,10,10,7,10,10,10,10,10,10,10,10,10,8,10,10,10,10,10,10,10,10,10,9,10,10,10,10,10,10]⟩
-def bank5 : Tariff := .axes ⟨dn5,false,#[#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055]],(-68),(-3086),2^60⟩ ⟨dn5,true,#[#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836]],(-80),0,2^60⟩
-def dn6 : Donors := ⟨#[5,17,23,41,53,65,77],#[11,29,35,47,59,71],#[7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,6,7,7,7]⟩
-def bank6 : Tariff := .axes ⟨dn6,false,#[#[3025,2269,1512,756,0,(-756),(-1512),(-2269),(-3025)],#[3025,2269,1512,756,0,(-756),(-1512),(-2269),(-3025)],#[3025,2269,1512,756,0,(-756),(-1512),(-2269),(-3025)],#[3025,2269,1512,756,0,(-756),(-1512),(-2269),(-3025)],#[3025,2269,1512,756,0,(-756),(-1512),(-2269),(-3025)],#[3025,2269,1512,756,0,(-756),(-1512),(-2269),(-3025)],#[3025,2269,1512,756,0,(-756),(-1512),(-2269),(-3025)]],(-62),(-2272),2^60⟩ ⟨dn6,true,#[#[24077,18058,12038,6019,0,(-6019),(-12038),(-18058),(-24077)],#[24077,18058,12038,6019,0,(-6019),(-12038),(-18058),(-24077)],#[24077,18058,12038,6019,0,(-6019),(-12038),(-18058),(-24077)],#[24077,18058,12038,6019,0,(-6019),(-12038),(-18058),(-24077)],#[24077,18058,12038,6019,0,(-6019),(-12038),(-18058),(-24077)],#[24077,18058,12038,6019,0,(-6019),(-12038),(-18058),(-24077)],#[24077,18058,12038,6019,0,(-6019),(-12038),(-18058),(-24077)]],(-52),12035,2^60⟩
-def dn7 : Donors := ⟨#[6,13,20,27,34,41,48,55,62,76],#[69],#[10,10,10,10,10,10,0,10,10,10,10,10,10,1,10,10,10,10,10,10,2,10,10,10,10,10,10,3,10,10,10,10,10,10,4,10,10,10,10,10,10,5,10,10,10,10,10,10,6,10,10,10,10,10,10,7,10,10,10,10,10,10,8,10,10,10,10,10,10,10,10,10,10,10,10,10,9,10,10,10,10]⟩
-def bank7 : Tariff := .axes ⟨dn7,false,#[#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055],#[(-2055),(-1541),(-1027),(-514),0,514,1027,1541,2055]],(-74),(-1545),2^60⟩ ⟨dn7,true,#[#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836],#[(-15836),(-11877),(-7918),(-3959),0,3959,7918,11877,15836]],(-88),15836,2^60⟩
-def dn8 : Donors := ⟨#[7,15,23,31,55,63],#[39,47,71,79],#[6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]⟩
-def bank8 : Tariff := .axes ⟨dn8,false,#[#[(-58705),(-44029),(-29353),(-14676),0,14676,29353,44029,58705],#[(-58705),(-44029),(-29353),(-14676),0,14676,29353,44029,58705],#[(-58705),(-44029),(-29353),(-14676),0,14676,29353,44029,58705],#[(-58705),(-44029),(-29353),(-14676),0,14676,29353,44029,58705],#[(-58705),(-44029),(-29353),(-14676),0,14676,29353,44029,58705],#[(-58705),(-44029),(-29353),(-14676),0,14676,29353,44029,58705]],(-62),102732,2^60⟩ ⟨dn8,true,#[#[57959,43469,28979,14490,0,(-14490),(-28979),(-43469),(-57959)],#[57959,43469,28979,14490,0,(-14490),(-28979),(-43469),(-57959)],#[57959,43469,28979,14490,0,(-14490),(-28979),(-43469),(-57959)],#[57959,43469,28979,14490,0,(-14490),(-28979),(-43469),(-57959)],#[57959,43469,28979,14490,0,(-14490),(-28979),(-43469),(-57959)],#[57959,43469,28979,14490,0,(-14490),(-28979),(-43469),(-57959)]],(-46),14487,2^60⟩
-def dn9 : Donors := ⟨#[8,17,26,44,53,62,80],#[35,71],#[7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6]⟩
-def bank9 : Tariff := .axes ⟨dn9,false,#[#[(-15130),(-11347),(-7565),(-3782),0,3782,7565,11347,15130],#[(-15130),(-11347),(-7565),(-3782),0,3782,7565,11347,15130],#[(-15130),(-11347),(-7565),(-3782),0,3782,7565,11347,15130],#[(-15130),(-11347),(-7565),(-3782),0,3782,7565,11347,15130],#[(-15130),(-11347),(-7565),(-3782),0,3782,7565,11347,15130],#[(-15130),(-11347),(-7565),(-3782),0,3782,7565,11347,15130],#[(-15130),(-11347),(-7565),(-3782),0,3782,7565,11347,15130]],(-56),(-3),2^60⟩ ⟨dn9,true,#[#[(-15074),(-11306),(-7537),(-3769),0,3769,7537,11306,15074],#[(-15074),(-11306),(-7537),(-3769),0,3769,7537,11306,15074],#[(-15074),(-11306),(-7537),(-3769),0,3769,7537,11306,15074],#[(-15074),(-11306),(-7537),(-3769),0,3769,7537,11306,15074],#[(-15074),(-11306),(-7537),(-3769),0,3769,7537,11306,15074],#[(-15074),(-11306),(-7537),(-3769),0,3769,7537,11306,15074],#[(-15074),(-11306),(-7537),(-3769),0,3769,7537,11306,15074]],(-54),(-3772),2^60⟩
-def dn10 : Donors := ⟨#[9,49],#[19,29,39,59,69,79],#[2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank10 : Tariff := .axes ⟨dn10,false,#[#[0,(-170705),(-179804),(-174896),(-189380),(-234917),(-328138),(-461365),(-335072)],#[0,(-9099),(-22597),(-74635),(-120366),(-257768),(-338720),(-524035),(-669097)]],(-4),(-179804),2^60⟩ ⟨dn10,true,#[#[0,(-180521),(-176509),(-120482),(-101107),(-105780),(-125612),(-109263),141796],#[0,16384,40088,19235,103672,67246,110821,136312,71258]],(-16),(-92879),2^60⟩
-def dn11 : Donors := ⟨#[10,21,32,43,54,65,76],#[],#[7,7,7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,6,7,7,7,7]⟩
-def bank11 : Tariff := .axes ⟨dn11,false,#[#[0,(-1882328),(-1954300),(-1958585),(-1948820),(-1959287),(-1956753),(-1875577),(-9686)],#[0,(-68007),(-70947),(-56301),(-61800),(-58670),(-82702),(-85642),(-23263)],#[0,(-2940),(-5879),16624,145186,16504,(-9458),(-20575),17002],#[0,73623,156393,(-8819),33625,(-14696),186196,26145,(-23514)],#[0,(-177068),(-180007),(-182945),(-108583),(-181207),(-191763),(-194703),(-14819)],#[0,(-2939),20575,408591,621999,423504,10966,(-20574),(-23514)],#[0,(-179946),(-182886),(-162876),(-137237),(-161499),(-194642),(-197581),(-15070)]],(-56),(-2448271),2^60⟩ ⟨dn11,true,#[#[0,(-1830666),(-1911471),(-1902775),(-1888703),(-1893670),(-1883298),(-1802798),222140],#[0,(-74125),(-62667),(-21519),(-20101),(-2594),(-6604),4853,174664],#[0,(-23225),(-6476),44103,148176,32840,103148,55754,112784],#[0,76199,203187,44607,74268,67521,265705,145338,112127],#[0,(-175881),(-164424),(-119814),(-64077),(-110514),(-108360),(-96903),179916],#[0,400177,22915,438591,653150,493281,119088,90435,101893],#[0,(-175546),(-164089),(-106107),(-92024),(-88830),(-108025),(-96568),178289]],(-56),(-2095141),2^60⟩
-def dn12 : Donors := ⟨#[23],#[11,35,47,59,71],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank12 : Tariff := .axes ⟨dn12,false,#[#[0,(-564131),(-252835),25693,271453,484445,664669,812125,926813]],(-22),1074269,2^60⟩ ⟨dn12,true,#[#[0,(-214311),(-66855),47833,129753,178905,195289,178905,129753]],(-12),195289,2^60⟩
-def dn13 : Donors := ⟨#[12,25,38,51,64,77],#[],#[6,6,6,6,6,6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,6,6,6,6,6,5,6,6,6]⟩
-def bank13 : Tariff := .axes ⟨dn13,false,#[#[0,(-1804239),(-1857083),(-1844993),(-1843838),(-1847065),(-1865901),(-1797131),(-7665)],#[0,(-15250),(-21694),11295,(-21694),33188,(-30512),(-34920),(-39329)],#[0,(-44755),23085,15052,250298,79449,90586,(-62390),23916],#[0,88319,87244,(-13226),35121,(-13226),129736,40315,(-26453)],#[0,(-159547),(-161017),(-141421),(-99408),(-139855),(-172773),(-177182),(-14900)],#[0,(-4409),121490,488296,693848,523593,138583,(-22044),(-20574)]],(-48),(-2135985),2^60⟩ ⟨dn13,true,#[#[0,(-1755103),(-1817635),(-1789091),(-1785876),(-1778185),(-1784227),(-1726784),225337],#[0,12927,42512,96496,47246,115662,62480,84225,170030],#[0,(-27800),44711,87363,276648,112907,265823,43498,125102],#[0,78253,144189,50817,88547,66051,211641,166753,100370],#[0,(-157562),(-144635),(-80290),(-54522),(-68938),(-88571),(-78583),178163],#[0,492636,125793,517796,718476,564458,219762,84225,100370]],(-48),(-1772067),2^60⟩
-def dn14 : Donors := ⟨#[13,27,41,55],#[69],#[4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]⟩
-def bank14 : Tariff := .axes ⟨dn14,false,#[#[0,(-155298),(-133663),(-112024),(-79411),(-113440),(-145419),(-172933),(-25410)],#[0,28067,(-18207),3431,154953,32084,(-17635),(-42211),(-69726)],#[0,21638,43274,412598,650681,480428,80553,(-42211),(-60337)],#[0,104767,43273,301853,501551,313059,(-17635),(-28959),(-60337)]],(-26),(-190569),2^60⟩ ⟨dn14,true,#[#[0,(-155577),(-120831),(-57943),(-30004),(-45338),(-69914),(-84318),175318],#[0,(-1173),(-3879),51786,197701,106839,106361,91956,67380],#[0,314726,62358,477914,696277,522296,138514,81785,102485],#[0,170323,64963,298568,512013,361789,106361,101475,161473]],(-40),103826,2^60⟩
-def dn15 : Donors := ⟨#[14,44,74],#[29,59],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
-def bank15 : Tariff := .axes ⟨dn15,false,#[#[0,38573,69530,61196,93963,116399,56403,22164,(-18662)],#[0,119132,26505,125219,324679,204339,54933,34255,(-9247)],#[0,121258,15472,81675,206939,88267,(-31617),(-64386),(-70649)]],(-24),23314,2^60⟩ ⟨dn15,true,#[#[0,55377,90224,141338,123780,184018,136638,110958,150780],#[0,82758,39608,200105,357093,240411,136638,163067,149495],#[0,50120,111931,158928,286180,199017,136638,116727,149495]],(-24),273275,2^60⟩
-def dn16 : Donors := ⟨#[15,31,63],#[47,79],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank16 : Tariff := .axes ⟨dn16,false,#[#[0,(-48212),(-124538),(-239715),(-209541),111525,(-170357),(-113380),(-72965)],#[0,36021,63508,32976,91318,56966,140680,66253,90641],#[0,36064,61719,34547,92528,58774,140492,65398,90641]],(-24),(-118900),2^60⟩ ⟨dn16,true,#[#[0,82786,204041,241286,285133,386259,477306,581842,713857],#[0,170430,325689,476951,652008,800365,964205,1120090,1273045],#[0,167629,321050,472315,644964,795728,959568,1115455,1273268]],(-38),2281448,2^60⟩
-def dn17 : Donors := ⟨#[16,33,50,67],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,4,4,4]⟩
-def bank17 : Tariff := .axes ⟨dn17,false,#[#[0,(-1923683),(-2063673),(-2062853),(-2033735),(-2061825),(-2061618),(-1916261),(-8750)],#[0,(-72034),(-64891),(-71007),(-44846),(-69979),(-67964),(-68952),(-3728)],#[0,(-530012),(-460791),(-528984),(-501017),(-526822),(-465338),(-526929),(-11693)],#[0,28136,69957,1234,32261,2262,73352,7175,4110]],(-32),(-2659555),2^60⟩ ⟨dn17,true,#[#[0,(-1874680),(-2013052),(-2008786),(-1977368),(-2000868),(-1997551),(-1848129),244669],#[0,(-57991),(-53982),(-35614),(-29357),(-45656),(-34953),(-37179),138205],#[0,(-496685),(-430401),(-492289),(-457587),(-484371),(-416399),(-478532),180112],#[0,8035,76605,10050,37030,20052,84374,40048,29097]],(-32),(-2528763),2^60⟩
-def dn18 : Donors := ⟨#[17,53],#[35,71],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank18 : Tariff := .axes ⟨dn18,false,#[#[0,(-2338),(-97451),(-87769),13406,(-80289),(-70494),(-58541),(-25154)],#[0,24576,59752,308373,477462,351649,89185,38910,(-33965)]],(-16),(-33965),2^60⟩ ⟨dn18,true,#[#[0,(-25246),(-76227),(-52819),59178,19864,62291,90138,102254],#[0,245015,82993,372771,519670,385074,150234,87537,62291]],(-14),86867,2^60⟩
-def dn19 : Donors := ⟨#[18,37,56,75],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4]⟩
-def bank19 : Tariff := .axes ⟨dn19,false,#[#[0,(-1710999),(-1759339),(-1736819),(-1733056),(-1736388),(-1757284),(-1702631),(-7484)],#[0,(-20459),1027,7230,2960,4026,3082,2315,5187],#[0,(-333623),(-296256),(-332596),(-277906),(-330422),(-304866),(-330541),(-10597)],#[0,2397,22546,260,30894,14999,67546,2315,23802]],(-32),(-2087565),2^60⟩ ⟨dn19,true,#[#[0,(-1662096),(-1711701),(-1682774),(-1677031),(-1674966),(-1689166),(-1636651),238135],#[0,(-19049),5353,23403,13271,40155,19110,9326,60597],#[0,(-302102),(-270395),(-297063),(-237053),(-289145),(-220438),(-283306),173100],#[0,(-10870),4753,(-5031),12671,2887,49465,8726,33128]],(-32),(-1986768),2^60⟩
-def dn20 : Donors := ⟨#[],#[19,39,59,79],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank20 : Tariff := .axes ⟨dn20,false,#[],(-2),32768,2^60⟩ ⟨dn20,true,#[],0,0,2^60⟩
-def dn21 : Donors := ⟨#[20,41,62],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank21 : Tariff := .axes ⟨dn21,false,#[#[0,49747,118425,177387,190856,218373,120384,29029,(-18662)],#[0,76119,125271,328331,472524,390720,157146,29029,7710],#[0,143620,91957,177077,357289,246670,120384,63342,7709]],(-24),198565,2^60⟩ ⟨dn21,true,#[#[0,66462,143921,230934,220673,280855,202089,120360,130906],#[0,268988,155422,411020,528372,427515,210821,118927,149495],#[0,94765,105060,231466,374987,271798,202089,176856,149495]],(-24),370168,2^60⟩
-def dn22 : Donors := ⟨#[21,43,65],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank22 : Tariff := .axes ⟨dn22,false,#[#[0,877,34746,86835,110918,92228,36800,3959,13042],#[0,44240,102488,105306,115677,114595,119456,48028,30706],#[0,12143,60414,222815,308885,239439,88271,40794,12371]],(-24),118554,2^60⟩ ⟨dn22,true,#[#[0,(-17606),18421,93553,123011,90138,29111,(-1572),25037],#[0,(-2049),60522,63733,90288,86952,90000,22340,(-35571)],#[0,161961,102531,242771,311547,237880,70581,15309,39254]],(-24),85380,2^60⟩
-def dn23 : Donors := ⟨#[22,45,68],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank23 : Tariff := .axes ⟨dn23,false,#[#[0,(-1720006),(-1802026),(-1815955),(-1769611),(-1814927),(-1799269),(-1712794),(-42820)],#[0,(-735848),(-697881),(-710632),(-717805),(-710676),(-695826),(-730243),(-3338)],#[0,(-415534),(-339447),(-393555),(-364100),(-391171),(-340759),(-412452),(-6586)]],(-24),(-2926288),2^60⟩ ⟨dn23,true,#[#[0,(-1671091),(-1752587),(-1763772),(-1713233),(-1755854),(-1737325),(-1646268),269867],#[0,(-695199),(-654181),(-665366),(-669294),(-656528),(-639059),(-672561),226303],#[0,(-385382),(-310932),(-358870),(-324877),(-350952),(-293283),(-366065),179560]],(-24),(-2784018),2^60⟩
-def dn24 : Donors := ⟨#[23],#[47,71],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank24 : Tariff := .axes ⟨dn24,false,#[#[0,753664,1441792,2064384,2621440,3112960,3538944,3899392,4194304]],(-24),4718592,2^60⟩ ⟨dn24,true,#[#[0,163840,262144,294912,262144,163840,0,(-229376),(-524288)]],(-6),294912,2^60⟩
-def dn25 : Donors := ⟨#[24,49,74],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
-def bank25 : Tariff := .axes ⟨dn25,false,#[#[0,(-360879),(-272052),(-291553),(-233992),(-289169),(-234239),(-307954),32350],#[0,57561,89041,164361,303712,335789,416983,384245,498573],#[0,134167,147195,255445,373929,344052,237841,292771,237595]],(-24),3602,2^60⟩ ⟨dn25,true,#[#[0,(-327082),(-253967),(-300152),(-230848),(-292234),(-206757),(-304851),162258],#[0,69304,41250,98201,124194,104151,85125,151124,30148],#[0,69304,56117,122008,188231,124515,22231,91534,30148]],(-24),(-200700),2^60⟩
-def dn26 : Donors := ⟨#[25,51,77],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3]⟩
-def bank26 : Tariff := .axes ⟨dn26,false,#[#[0,30937,144901,210665,227844,228721,144018,36316,30505],#[0,56676,165396,197193,233856,200959,176759,57569,33645],#[0,9576,173805,454832,594258,487489,215661,44105,9431]],(-24),237274,2^60⟩ ⟨dn26,true,#[#[0,(-13911),71843,191574,209519,212225,127103,9803,16303],#[0,22801,112800,145356,193725,176255,153270,29809,(-23461)],#[0,363321,194798,465390,583564,468974,188355,9803,54613]],(-24),186058,2^60⟩
-def dn27 : Donors := ⟨#[26,53,80],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2]⟩
-def bank27 : Tariff := .axes ⟨dn27,false,#[#[0,53681,112264,103612,128325,143605,96488,3122,(-44812)],#[0,24713,78564,401607,580206,440692,82425,(-60092),(-44812)],#[0,60969,106812,103612,128325,143605,88116,12116,(-44812)]],(-24),83513,2^60⟩ ⟨dn27,true,#[#[0,80173,149316,164496,171979,233804,200348,128136,131134],#[0,302004,88144,448447,623325,490874,152851,69309,131134],#[0,84175,142645,160355,171979,233804,192739,135856,131134]],(-24),303113,2^60⟩
-def dn28 : Donors := ⟨#[27,55],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank28 : Tariff := .axes ⟨dn28,false,#[#[0,51187,66844,17692,34530,85191,123477,80288,129440],#[0,71418,5963,169148,281415,222316,62596,88641,129440]],(-16),129440,2^60⟩ ⟨dn28,true,#[#[0,53724,54143,11051,(-23083),(-5256),38436,30743,79895],#[0,96101,41459,172504,255260,173943,25752,30743,83730]],(-16),79895,2^60⟩
-def dn29 : Donors := ⟨#[28,57],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank29 : Tariff := .axes ⟨dn29,false,#[#[0,(-1487277),(-1688941),(-1802267),(-1787574),(-1800760),(-1686886),(-1481298),(-124453)],#[0,(-583282),(-468594),(-342503),(-367906),(-341370),(-466539),(-578437),5379]],(-16),(-2155480),2^60⟩ ⟨dn29,true,#[#[0,(-1429816),(-1631229),(-1744473),(-1719439),(-1731559),(-1616178),(-1407196),368304],#[0,(-540963),(-425582),(-299387),(-323013),(-286435),(-409457),(-524770),325203]],(-16),(-2042453),2^60⟩
-def dn30 : Donors := ⟨#[],#[29,59],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank30 : Tariff := .axes ⟨dn30,false,#[],0,0,2^60⟩ ⟨dn30,true,#[],0,0,2^60⟩
-def dn31 : Donors := ⟨#[30,61],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank31 : Tariff := .axes ⟨dn31,false,#[#[0,(-1385447),(-1552775),(-1670527),(-1643380),(-1671012),(-1550720),(-1379713),(-121160)],#[0,(-506798),(-383918),(-263626),(-291258),(-264111),(-381863),(-503404),5447]],(-16),(-1934638),2^60⟩ ⟨dn31,true,#[#[0,(-1323528),(-1493870),(-1610352),(-1571755),(-1600258),(-1476521),(-1302320),352912],#[0,(-466529),(-342792),(-219912),(-248416),(-208492),(-325835),(-449180),309023]],(-16),(-1820171),2^60⟩
-def dn32 : Donors := ⟨#[31,63],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank32 : Tariff := .axes ⟨dn32,false,#[#[0,2785,(-61440),(-167197),(-76678),(-30282),(-67845),(-201559),(-200860)],#[0,3808,(-60918),(-170271),(-79421),(-33284),(-69603),(-200693),(-200860)]],(-16),(-200860),2^60⟩ ⟨dn32,true,#[#[0,(-63116),(-170148),(-324675),(-385547),(-572975),(-638511),(-791140),(-893781)],#[0,(-62728),(-166647),(-321164),(-381048),(-569464),(-635000),(-787649),(-893560)]],(-16),(-894139),2^60⟩
-def dn33 : Donors := ⟨#[32,65],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank33 : Tariff := .axes ⟨dn33,false,#[#[0,(-81920),(-191234),(-423235),(-545080),(-392803),(-200321),(-119294),(-34980)],#[0,81920,276716,470817,565718,477787,307133,71940,(-37374)]],(-16),(-37374),2^60⟩ ⟨dn33,true,#[#[0,(-86565),(-168023),(-389104),(-508610),(-316167),(-227308),(-52952),31517],#[0,216688,263214,495942,592371,508160,341135,115532,33612]],(-16),28967,2^60⟩
-def dn34 : Donors := ⟨#[33,67],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank34 : Tariff := .axes ⟨dn34,false,#[#[0,(-83711),(-148757),(-91367),(-84243),(-88982),(-154078),(-80629),(-5979)],#[0,80852,158114,73889,76061,76274,156274,70279,3082]],(-16),(-15093),2^60⟩ ⟨dn34,true,#[#[0,(-81771),(-146624),(-77139),(-48488),(-46380),(-100300),(-34991),53321],#[0,67512,152915,76925,84248,112178,194071,118612,47129]],(-16),30545,2^60⟩
-def dn35 : Donors := ⟨#[34],#[69],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank35 : Tariff := .axes ⟨dn35,false,#[#[0,(-16150),(-114454),(-409366),(-900886),(-1589014),(-2473750),(-3555094),(-4833046)]],(-2),(-16150),2^60⟩ ⟨dn35,true,#[#[0,475506,1753458,2834802,3719538,4407666,4899186,5194098,5292402]],(-16),5292402,2^60⟩
-def dn36 : Donors := ⟨#[],#[35,71],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank36 : Tariff := .axes ⟨dn36,false,#[],0,0,2^60⟩ ⟨dn36,true,#[],2,49152,2^60⟩
-def dn37 : Donors := ⟨#[36,73],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2]⟩
-def bank37 : Tariff := .axes ⟨dn37,false,#[#[0,(-1101587),(-1228841),(-1233145),(-1283082),(-1232696),(-1231243),(-1093246),(-110573)],#[0,(-297264),(-158108),(-144479),(-107427),(-143946),(-161669),(-288923),6861]],(-16),(-1390510),2^60⟩ ⟨dn37,true,#[#[0,(-1044625),(-1181191),(-1175188),(-1219687),(-1164511),(-1155633),(-1022096),309491],#[0,(-256860),(-124582),(-104411),(-61710),(-92905),(-100206),(-236772),262926]],(-16),(-1281397),2^60⟩
-def dn38 : Donors := ⟨#[37,75],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2]⟩
-def bank38 : Tariff := .axes ⟨dn38,false,#[#[0,(-53010),(-126738),(-70384),(-138217),(-63429),(-138495),(-90338),(-16147)],#[0,74388,122649,48157,124988,57273,123404,36401,(-16610)]],(-16),(-16610),2^60⟩ ⟨dn38,true,#[#[0,(-74172),(-134259),(-53189),(-96043),(-13599),(-81263),(-7535),72190],#[0,73217,146945,87997,161725,126212,206212,139853,66125]],(-16),65681,2^60⟩
-def dn39 : Donors := ⟨#[38,77],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2]⟩
-def bank39 : Tariff := .axes ⟨dn39,false,#[#[0,(-103781),(-196038),(-490433),(-673831),(-507796),(-226488),(-141154),(-36876)],#[0,98304,386457,637235,751818,641302,375992,60930,(-37374)]],(-16),(-42851),2^60⟩ ⟨dn39,true,#[#[0,(-103981),(-196674),(-485209),(-661606),(-455993),(-316872),(-62688),40526],#[0,353896,401528,691777,809428,701835,446861,139597,41293]],(-16),35616,2^60⟩
-def dn40 : Donors := ⟨#[],#[39,79],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank40 : Tariff := .axes ⟨dn40,false,#[],2,65536,2^60⟩ ⟨dn40,true,#[],0,0,2^60⟩
-def chart : Sheet := ⟨frame,1024,#[15092857,15748217,15986507,16642518,16191307,18136668,16232267,18165474,17635562,18499593,12463348,18452480,12717950,18570678,20150669,20484724,12123834,22766025,12921628,23674880,20116490,18957882,12672157,32120022,17675237,19634021,20447937,23051927,12604036,46268416,12953422,22483915,20081432,18521115,26230492,37580800,13982637,19292867,20733044,36966400,15092857,27495955,15092857,21648609,23999556,16152145,15092857,37785600,16232267,22765667,17018364,22293498,15092857,27438443,18401394,26355158,17737659,16282351,15092857,58851328,15092857,16580889,23901168,22482789,18545199,28325899,15092857,21348717,17348181,36966400,15092857,56492032,15092857,17419496,24649877,22180291,18505346,29976646,15092857,52559872,20447937],#[0,0,0,(-3365852),(-4367894),(-3303014),143777,6812430,0,6687447,(-2226139),(-7304024),(-9895125),(-10663718),(-9879289),(-7232123),(-1936320),0,(-26856),(-7321866),(-11379164),(-13226693),(-13765753),(-13218775),(-11345756),(-7219133),216132,(-3409372),(-9901144),(-13230139),(-14429305),(-14761081),(-14429305),(-13212751),(-9863477),(-3266000),(-4425274),(-10670152),(-13765753),(-14761081),(-15092857),(-14761081),(-13763179),(-10645083),(-4210783),(-3410369),(-9901629),(-13229111),(-14429305),(-14761081),(-14429305),(-13213275),(-9860065),0,20811,(-7331567),(-11377109),(-13224638),(-13765753),(-13216720),(-11354573),(-7228834),0,0,(-2278065),(-7318576),(-9888960),(-10655377),(-9873124),(-7246676),(-2141720),6855601,0,0,213376,(-3376294),(-4378336),(-3313456),189965,6761972,0],#[.parity,.parity,bank2,bank3,bank4,bank5,bank6,bank7,bank8,bank9,bank10,bank11,bank12,bank13,bank14,bank15,bank16,bank17,bank18,bank19,bank20,bank21,bank22,bank23,bank24,bank25,bank26,bank27,bank28,bank29,bank30,bank31,bank32,bank33,bank34,bank35,bank36,bank37,bank38,bank39,bank40],#[#[],#[2],#[3],#[2,4],#[5],#[2,3,6],#[7],#[2,4,8],#[3,9],#[2,5,10],#[11],#[],#[13],#[2,7,14],#[3,5,15],#[2,4,8,16],#[17],#[2,3,6,9,18],#[19],#[],#[3,7,21],#[2,11,22],#[23],#[2,3,4,6,8,12,24],#[5,25],#[2,13,26],#[3,9,27],#[2,4,7,14,28],#[29],#[],#[31],#[2,4,8,16,32],#[3,11,33],#[2,17,34],#[5,7,35],#[],#[37],#[2,19,38],#[3,13,39],#[],#[],#[2,3,6,7,14,21],#[],#[2,4,11,22],#[3,5,9,15],#[2,23],#[],#[],#[7],#[2,5,10,25],#[3,17],#[2,4,13,26],#[],#[2,3,6,9,18,27],#[5,11],#[2,4,7,8,14,28],#[3,19],#[2,29],#[],#[],#[],#[2,31],#[3,7,9,21],#[2,4,8,16,32],#[5,13],#[2,3,6,11,22,33],#[],#[2,4,17,34],#[3,23],#[],#[],#[],#[],#[2,37],#[3,5,15,25],#[2,4,19,38],#[7,11],#[2,3,6,13,26,39],#[],#[],#[3,9,27]],#[2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351]⟩
-
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63
-
-end
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63
-open Finset PublicNineGrid
-theorem chairs : chart.frame.matches freeChairs := by decide +kernel
-theorem total : chart.total=1224109478 := by decide +kernel
-
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63
-
-end
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63
-open Finset PublicNineGrid
-theorem settledOriginalDivisors0 : paidDivisorPage chart freeChairs 0=true := by
- have pay1 : (chart.purse 1).quickAccept chart.frame freeChairs 1 (chart.rate 1)=true := by decide +kernel
- have pay2 : (chart.purse 2).quickAccept chart.frame freeChairs 2 (chart.rate 2)=true := acceptsTheOriginalBank _ _ _ _ _ 0 1080912 117 118 (by decide +kernel)
- have pay3 : (chart.purse 3).quickAccept chart.frame freeChairs 3 (chart.rate 3)=true := acceptsTheOriginalBank _ _ _ _ _ 431480 3325560 87 82 (by decide +kernel)
- have pay4 : (chart.purse 4).quickAccept chart.frame freeChairs 4 (chart.rate 4)=true := acceptsTheOriginalBank _ _ _ _ _ (-1851640) 5934880 52 46 (by decide +kernel)
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay1
- · exact pay2
- · exact pay3
- · exact pay4
-
-theorem settledOriginalDivisors1 : paidDivisorPage chart freeChairs 1=true := by
- have pay5 : (chart.purse 5).quickAccept chart.frame freeChairs 5 (chart.rate 5)=true := acceptsTheOriginalBank _ _ _ _ _ 431480 3325560 34 40 (by decide +kernel)
- have pay6 : (chart.purse 6).quickAccept chart.frame freeChairs 6 (chart.rate 6)=true := acceptsTheOriginalBank _ _ _ _ _ (-635208) (-5056128) 31 26 (by decide +kernel)
- have pay7 : (chart.purse 7).quickAccept chart.frame freeChairs 7 (chart.rate 7)=true := acceptsTheOriginalBank _ _ _ _ _ 431480 3325560 37 44 (by decide +kernel)
- have pay8 : (chart.purse 8).quickAccept chart.frame freeChairs 8 (chart.rate 8)=true := acceptsTheOriginalBank _ _ _ _ _ 12328120 (-12171320) 31 23 (by decide +kernel)
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay5
- · exact pay6
- · exact pay7
- · exact pay8
-
-theorem settledOriginalDivisors2 : paidDivisorPage chart freeChairs 2=true := by
- have pay9 : (chart.purse 9).quickAccept chart.frame freeChairs 9 (chart.rate 9)=true := acceptsTheOriginalBank _ _ _ _ _ 3177216 3165624 28 27 (by decide +kernel)
- have pay10 : (chart.purse 10).quickAccept chart.frame freeChairs 10 (chart.rate 10)=true := by decide +kernel
- have pay11 : (chart.purse 11).quickAccept chart.frame freeChairs 11 (chart.rate 11)=true := by decide +kernel
- have pay12 : (chart.purse 12).quickAccept chart.frame freeChairs 12 (chart.rate 12)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay9
- · exact pay10
- · exact pay11
- · exact pay12
-
-theorem settledOriginalDivisors3 : paidDivisorPage chart freeChairs 3=true := by
- have pay13 : (chart.purse 13).quickAccept chart.frame freeChairs 13 (chart.rate 13)=true := by decide +kernel
- have pay14 : (chart.purse 14).quickAccept chart.frame freeChairs 14 (chart.rate 14)=true := by decide +kernel
- have pay15 : (chart.purse 15).quickAccept chart.frame freeChairs 15 (chart.rate 15)=true := by decide +kernel
- have pay16 : (chart.purse 16).quickAccept chart.frame freeChairs 16 (chart.rate 16)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay13
- · exact pay14
- · exact pay15
- · exact pay16
-
-theorem settledOriginalDivisors4 : paidDivisorPage chart freeChairs 4=true := by
- have pay17 : (chart.purse 17).quickAccept chart.frame freeChairs 17 (chart.rate 17)=true := by decide +kernel
- have pay18 : (chart.purse 18).quickAccept chart.frame freeChairs 18 (chart.rate 18)=true := by decide +kernel
- have pay19 : (chart.purse 19).quickAccept chart.frame freeChairs 19 (chart.rate 19)=true := by decide +kernel
- have pay20 : (chart.purse 20).quickAccept chart.frame freeChairs 20 (chart.rate 20)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay17
- · exact pay18
- · exact pay19
- · exact pay20
-
-theorem settledOriginalDivisors5 : paidDivisorPage chart freeChairs 5=true := by
- have pay21 : (chart.purse 21).quickAccept chart.frame freeChairs 21 (chart.rate 21)=true := by decide +kernel
- have pay22 : (chart.purse 22).quickAccept chart.frame freeChairs 22 (chart.rate 22)=true := by decide +kernel
- have pay23 : (chart.purse 23).quickAccept chart.frame freeChairs 23 (chart.rate 23)=true := by decide +kernel
- have pay24 : (chart.purse 24).quickAccept chart.frame freeChairs 24 (chart.rate 24)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay21
- · exact pay22
- · exact pay23
- · exact pay24
-
-theorem settledOriginalDivisors6 : paidDivisorPage chart freeChairs 6=true := by
- have pay25 : (chart.purse 25).quickAccept chart.frame freeChairs 25 (chart.rate 25)=true := by decide +kernel
- have pay26 : (chart.purse 26).quickAccept chart.frame freeChairs 26 (chart.rate 26)=true := by decide +kernel
- have pay27 : (chart.purse 27).quickAccept chart.frame freeChairs 27 (chart.rate 27)=true := by decide +kernel
- have pay28 : (chart.purse 28).quickAccept chart.frame freeChairs 28 (chart.rate 28)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay25
- · exact pay26
- · exact pay27
- · exact pay28
-
-theorem settledOriginalDivisors7 : paidDivisorPage chart freeChairs 7=true := by
- have pay29 : (chart.purse 29).quickAccept chart.frame freeChairs 29 (chart.rate 29)=true := by decide +kernel
- have pay30 : (chart.purse 30).quickAccept chart.frame freeChairs 30 (chart.rate 30)=true := by decide +kernel
- have pay31 : (chart.purse 31).quickAccept chart.frame freeChairs 31 (chart.rate 31)=true := by decide +kernel
- have pay32 : (chart.purse 32).quickAccept chart.frame freeChairs 32 (chart.rate 32)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay29
- · exact pay30
- · exact pay31
- · exact pay32
-
-theorem settledOriginalDivisors8 : paidDivisorPage chart freeChairs 8=true := by
- have pay33 : (chart.purse 33).quickAccept chart.frame freeChairs 33 (chart.rate 33)=true := by decide +kernel
- have pay34 : (chart.purse 34).quickAccept chart.frame freeChairs 34 (chart.rate 34)=true := by decide +kernel
- have pay35 : (chart.purse 35).quickAccept chart.frame freeChairs 35 (chart.rate 35)=true := by decide +kernel
- have pay36 : (chart.purse 36).quickAccept chart.frame freeChairs 36 (chart.rate 36)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay33
- · exact pay34
- · exact pay35
- · exact pay36
-
-theorem settledOriginalDivisors9 : paidDivisorPage chart freeChairs 9=true := by
- have pay37 : (chart.purse 37).quickAccept chart.frame freeChairs 37 (chart.rate 37)=true := by decide +kernel
- have pay38 : (chart.purse 38).quickAccept chart.frame freeChairs 38 (chart.rate 38)=true := by decide +kernel
- have pay39 : (chart.purse 39).quickAccept chart.frame freeChairs 39 (chart.rate 39)=true := by decide +kernel
- have pay40 : (chart.purse 40).quickAccept chart.frame freeChairs 40 (chart.rate 40)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay37
- · exact pay38
- · exact pay39
- · exact pay40
-
-theorem accountedOriginalOwners0 : paidOwnerPage chart freeChairs 0=true ∧ (∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 0 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners1 : paidOwnerPage chart freeChairs 1=true ∧ (∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 1 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners2 : paidOwnerPage chart freeChairs 2=true ∧ (∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 2 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners3 : paidOwnerPage chart freeChairs 3=true ∧ (∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 3 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners4 : paidOwnerPage chart freeChairs 4=true ∧ (∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 4 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners5 : paidOwnerPage chart freeChairs 5=true ∧ (∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 5 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners6 : paidOwnerPage chart freeChairs 6=true ∧ (∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 6 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners7 : paidOwnerPage chart freeChairs 7=true ∧ (∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 7 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners8 : paidOwnerPage chart freeChairs 8=true ∧ (∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 8 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem oneSparsePhysicalKernel : allPayments chart freeChairs ∧ decide chart.exactMenu=true := by
- constructor
- · constructor
-   · intro j
-     fin_cases j
-     · exact accountedOriginalOwners0.1
-     · exact accountedOriginalOwners1.1
-     · exact accountedOriginalOwners2.1
-     · exact accountedOriginalOwners3.1
-     · exact accountedOriginalOwners4.1
-     · exact accountedOriginalOwners5.1
-     · exact accountedOriginalOwners6.1
-     · exact accountedOriginalOwners7.1
-     · exact accountedOriginalOwners8.1
-   · intro j
-     fin_cases j
-     · exact settledOriginalDivisors0
-     · exact settledOriginalDivisors1
-     · exact settledOriginalDivisors2
-     · exact settledOriginalDivisors3
-     · exact settledOriginalDivisors4
-     · exact settledOriginalDivisors5
-     · exact settledOriginalDivisors6
-     · exact settledOriginalDivisors7
-     · exact settledOriginalDivisors8
-     · exact settledOriginalDivisors9
- · apply decide_eq_true
-   have test(j k:Fin 9):chart.contributors (tile j k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile j k)=true):=by
-    fin_cases j
-    · exact accountedOriginalOwners0.2 k
-    · exact accountedOriginalOwners1.2 k
-    · exact accountedOriginalOwners2.2 k
-    · exact accountedOriginalOwners3.2 k
-    · exact accountedOriginalOwners4.2 k
-    · exact accountedOriginalOwners5.2 k
-    · exact accountedOriginalOwners6.2 k
-    · exact accountedOriginalOwners7.2 k
-    · exact accountedOriginalOwners8.2 k
-   intro i
-   let j:Fin 9 := ⟨i.val/9,by omega⟩
-   let k:Fin 9 := ⟨i.val%9,Nat.mod_lt _ (by decide)⟩
-   have e:tile j k=i:=Fin.ext (by dsimp [tile,j,k]; omega)
-   exact e ▸ test j k
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63
-end
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63
-open Finset PublicNineGrid
-theorem bound : ∀ q : Fin 81 ≃ Fin 9 × Fin 9, q 59 = (0,0) → q 71 = (0,8) → q 79 = (8,0) →
-   let w := q.trans finProdFinEquiv
-   w 35 = 73 → w 39 = 17 → w 47 = 1 → w 19 = 62 → w 29 = 80 → w 11 = 53 → w 69 = 63 → OMA.S_oeis_a261177.val 9 (fun p => (q.symm p).val+1) ≤ 298854 := by
- intro q a b c
- let w := q.trans finProdFinEquiv
- change w 35 = 73 → w 39 = 17 → w 47 = 1 → w 19 = 62 → w 29 = 80 → w 11 = 53 → w 69 = 63 → _
- intro h35 h39 h47 h19 h29 h11 h69
- have ra:w 59=0:=by change finProdFinEquiv (q 59)=0;rw [a];decide
- have rb:w 71=8:=by change finProdFinEquiv (q 71)=8;rw [b];decide
- have rc:w 79=72:=by change finProdFinEquiv (q 79)=72;rw [c];decide
- have he : chart.frame.holds w := by
-  intro i hi
-  change i ∈ ({59,71,79,35,39,47,19,29,11,69} : Finset (Fin 81)) at hi
-  simp only [Finset.mem_insert,Finset.mem_singleton] at hi
-  rcases hi with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-  · exact ra
-  · exact rb
-  · exact rc
-  · exact h35
-  · exact h39
-  · exact h47
-  · exact h19
-  · exact h29
-  · exact h11
-  · exact h69
- have cap := PublicNineGrid.originalBound chart freeChairs 298854 oneSparsePhysicalKernel.1 chairs oneSparsePhysicalKernel.2 (by decide) (by rw [total]; decide) w he (fun i => by
-   have rest : ∀ u v : Fin 81, chart.extra u v = true := by decide +kernel
-   exact rest i (w i))
- have same := DelacorteNinePhysical.scorePaysTheRealSalary w
- have real : DelacorteNinePhysical.physical w = OMA.S_oeis_a261177.val 9 (fun p => (q.symm p).val+1) := DelacorteNinePhysical.unflatten q
- rw [← real]
- omega
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63
-
--- Credit: @Aranduil
--- Source: https://oeis.org/A261177
-/- For each divisor of the labels, expand squared pair distances around the
-centre of the grid. Pay a label price and a cell price to cover each radial
-term and its two coordinate charges. A one-dimensional table then bounds
-the squared sum of the coordinates plus these charges from below, separately
-on each axis. The sum of the label and cell prices minus the guaranteed lower
-bounds gives 1224051652/4096 as an upper bound on the original integer score.
-An LP search produced the individual prices. Lean checks the inequalities
-on the displayed integers independently of the search. -/
-section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63
-open Finset PublicNineGrid
-def frame : Frame := ⟨{59,71,79,35,39,47,19,29,11},#[0,0,0,0,0,0,0,0,0,0,0,53,0,0,0,0,0,0,0,62,0,0,0,0,0,0,0,0,0,80,0,0,0,0,0,73,0,0,0,17,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,0,0,0,0,72,0]⟩
+def frame : Frame := ⟨{11,19,29,35,39,47,59,71,79},#[0,0,0,0,0,0,0,0,0,0,0,53,0,0,0,0,0,0,0,62,0,0,0,0,0,0,0,0,0,80,0,0,0,0,0,73,0,0,0,17,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,0,0,0,0,72,0]⟩
 def freeChairs : ℕ := 1194754099472802556804860
 def dn2 : Donors := ⟨#[1,3,5,7,9,13,15,17,21,23,25,27,31,33,37,41,43,45,49,51,53,55,57,61,63,65,67,69,73,75,77],#[11,19,29,35,39,47,59,71,79],#[31,0,31,1,31,2,31,3,31,4,31,31,31,5,31,6,31,7,31,31,31,8,31,9,31,10,31,11,31,31,31,12,31,13,31,31,31,14,31,31,31,15,31,16,31,17,31,31,31,18,31,19,31,20,31,21,31,22,31,31,31,23,31,24,31,25,31,26,31,27,31,31,31,28,31,29,31,30,31,31,31]⟩
 def bank2 : Tariff := .axes ⟨dn2,false,#[#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0]],(-248),0,2^60⟩ ⟨dn2,true,#[#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0]],(-236),0,2^60⟩
 def dn3 : Donors := ⟨#[2,5,8,14,17,20,23,26,32,38,41,44,50,53,56,62,65,68,74,77,80],#[11,29,35,47,59,71],#[21,21,0,21,21,1,21,21,2,21,21,21,21,21,3,21,21,4,21,21,5,21,21,6,21,21,7,21,21,21,21,21,8,21,21,21,21,21,9,21,21,10,21,21,11,21,21,21,21,21,12,21,21,13,21,21,14,21,21,21,21,21,15,21,21,16,21,21,17,21,21,21,21,21,18,21,21,19,21,21,20]⟩
-def bank3 : Tariff := .axes ⟨dn3,false,#[#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162],#[(-3162),(-2371),(-1581),(-790),0,790,1581,2371,3162]],(-174),2362,2^60⟩ ⟨dn3,true,#[#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)],#[316,237,158,79,0,(-79),(-158),(-237),(-316)]],(-164),158,2^60⟩
+def bank3 : Tariff := .axes ⟨dn3,false,#[#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128]],(-174),846,2^60⟩ ⟨dn3,true,#[#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484]],(-164),(-1742),2^60⟩
 def dn4 : Donors := ⟨#[3,7,15,23,27,31,43,51,55,63,67,75],#[11,19,35,39,47,59,71,79],#[12,12,12,0,12,12,12,1,12,12,12,12,12,12,12,2,12,12,12,12,12,12,12,3,12,12,12,4,12,12,12,5,12,12,12,12,12,12,12,12,12,12,12,6,12,12,12,12,12,12,12,7,12,12,12,8,12,12,12,12,12,12,12,9,12,12,12,10,12,12,12,12,12,12,12,11,12,12,12,12,12]⟩
-def bank4 : Tariff := .axes ⟨dn4,false,#[#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478]],(-104),3472,2^60⟩ ⟨dn4,true,#[#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066]],(-92),(-5538),2^60⟩
+def bank4 : Tariff := .axes ⟨dn4,false,#[#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488]],(-104),1488,2^60⟩ ⟨dn4,true,#[#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636],#[(-5636),(-4227),(-2818),(-1409),0,1409,2818,4227,5636]],(-92),(-2818),2^60⟩
 def dn5 : Donors := ⟨#[4,9,14,24,34,44,49,54,64,69,74],#[19,29,39,59,79],#[11,11,11,11,0,11,11,11,11,1,11,11,11,11,2,11,11,11,11,11,11,11,11,11,3,11,11,11,11,11,11,11,11,11,4,11,11,11,11,11,11,11,11,11,5,11,11,11,11,6,11,11,11,11,7,11,11,11,11,11,11,11,11,11,8,11,11,11,11,9,11,11,11,11,10,11,11,11,11,11,11]⟩
-def bank5 : Tariff := .axes ⟨dn5,false,#[#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478]],(-82),(-2613),2^60⟩ ⟨dn5,true,#[#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066]],(-80),(-11070),2^60⟩
+def bank5 : Tariff := .axes ⟨dn5,false,#[#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128]],(-82),(-846),2^60⟩ ⟨dn5,true,#[#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484]],(-80),(-3484),2^60⟩
 def dn6 : Donors := ⟨#[5,17,23,41,53,65,77],#[11,29,35,47,59,71],#[7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,6,7,7,7]⟩
-def bank6 : Tariff := .axes ⟨dn6,false,#[#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478]],(-62),2605,2^60⟩ ⟨dn6,true,#[#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066]],(-52),(-5536),2^60⟩
+def bank6 : Tariff := .axes ⟨dn6,false,#[#[7748,5811,3874,1937,0,(-1937),(-3874),(-5811),(-7748)],#[7748,5811,3874,1937,0,(-1937),(-3874),(-5811),(-7748)],#[7748,5811,3874,1937,0,(-1937),(-3874),(-5811),(-7748)],#[7748,5811,3874,1937,0,(-1937),(-3874),(-5811),(-7748)],#[7748,5811,3874,1937,0,(-1937),(-3874),(-5811),(-7748)],#[7748,5811,3874,1937,0,(-1937),(-3874),(-5811),(-7748)],#[7748,5811,3874,1937,0,(-1937),(-3874),(-5811),(-7748)]],(-62),(-5811),2^60⟩ ⟨dn6,true,#[#[8568,6426,4284,2142,0,(-2142),(-4284),(-6426),(-8568)],#[8568,6426,4284,2142,0,(-2142),(-4284),(-6426),(-8568)],#[8568,6426,4284,2142,0,(-2142),(-4284),(-6426),(-8568)],#[8568,6426,4284,2142,0,(-2142),(-4284),(-6426),(-8568)],#[8568,6426,4284,2142,0,(-2142),(-4284),(-6426),(-8568)],#[8568,6426,4284,2142,0,(-2142),(-4284),(-6426),(-8568)],#[8568,6426,4284,2142,0,(-2142),(-4284),(-6426),(-8568)]],(-52),4190,2^60⟩
 def dn7 : Donors := ⟨#[6,13,20,27,34,41,48,55,62,69,76],#[],#[11,11,11,11,11,11,0,11,11,11,11,11,11,1,11,11,11,11,11,11,2,11,11,11,11,11,11,3,11,11,11,11,11,11,4,11,11,11,11,11,11,5,11,11,11,11,11,11,6,11,11,11,11,11,11,7,11,11,11,11,11,11,8,11,11,11,11,11,11,9,11,11,11,11,11,11,10,11,11,11,11]⟩
-def bank7 : Tariff := .axes ⟨dn7,false,#[#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478],#[(-3478),(-2608),(-1739),(-869),0,869,1739,2608,3478]],(-88),(-5),2^60⟩ ⟨dn7,true,#[#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066]],(-88),(-5),2^60⟩
+def bank7 : Tariff := .axes ⟨dn7,false,#[#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128],#[(-1128),(-846),(-564),(-282),0,282,564,846,1128]],(-88),0,2^60⟩ ⟨dn7,true,#[#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484],#[(-3484),(-2613),(-1742),(-871),0,871,1742,2613,3484]],(-88),0,2^60⟩
 def dn8 : Donors := ⟨#[7,15,23,31,55,63],#[39,47,71,79],#[6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]⟩
-def bank8 : Tariff := .axes ⟨dn8,false,#[#[(-40515),(-30387),(-20258),(-10129),0,10129,20258,30387,40515],#[(-40515),(-30387),(-20258),(-10129),0,10129,20258,30387,40515],#[(-40515),(-30387),(-20258),(-10129),0,10129,20258,30387,40515],#[(-40515),(-30387),(-20258),(-10129),0,10129,20258,30387,40515],#[(-40515),(-30387),(-20258),(-10129),0,10129,20258,30387,40515],#[(-40515),(-30387),(-20258),(-10129),0,10129,20258,30387,40515]],(-62),70899,2^60⟩ ⟨dn8,true,#[#[37986,28490,18993,9497,0,(-9497),(-18993),(-28490),(-37986)],#[37986,28490,18993,9497,0,(-9497),(-18993),(-28490),(-37986)],#[37986,28490,18993,9497,0,(-9497),(-18993),(-28490),(-37986)],#[37986,28490,18993,9497,0,(-9497),(-18993),(-28490),(-37986)],#[37986,28490,18993,9497,0,(-9497),(-18993),(-28490),(-37986)],#[37986,28490,18993,9497,0,(-9497),(-18993),(-28490),(-37986)]],(-46),9494,2^60⟩
+def bank8 : Tariff := .axes ⟨dn8,false,#[#[0,21126,39959,14240,18336,14240,39805,22483,149166],#[0,94791,8192,4096,8192,14240,19999,22483,26579],#[0,1332964,1079123,1012080,910378,649862,349263,207721,26579],#[0,4096,10144,14240,18387,22483,26579,30675,26579],#[0,4096,10144,117603,18387,22483,26579,30675,26579],#[0,4096,10144,14240,18387,22483,26579,30675,26579]],(-62),102169,2^60⟩ ⟨dn8,true,#[#[0,(-4096),10876,(-12288),167,(-11623),10722,(-3304),158641],#[0,(-4096),134255,94267,(-16384),(-20480),(-20352),(-28672),(-32768)],#[0,19443,(-8192),63376,137375,73830,(-18314),6516,26299],#[0,(-4096),(-8192),(-12288),(-16384),(-20480),(-24576),(-28672),(-32768)],#[0,(-4096),(-8192),(-12288),139313,(-20480),(-24576),(-28672),(-32768)],#[0,(-4096),(-8192),(-12288),(-9192),(-20480),(-24576),(-28672),(-32768)]],(-46),(-94208),2^60⟩
 def dn9 : Donors := ⟨#[8,17,26,44,53,62,80],#[35,71],#[7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6]⟩
-def bank9 : Tariff := .axes ⟨dn9,false,#[#[(-7588),(-5691),(-3794),(-1897),0,1897,3794,5691,7588],#[(-7588),(-5691),(-3794),(-1897),0,1897,3794,5691,7588],#[(-7588),(-5691),(-3794),(-1897),0,1897,3794,5691,7588],#[(-7588),(-5691),(-3794),(-1897),0,1897,3794,5691,7588],#[(-7588),(-5691),(-3794),(-1897),0,1897,3794,5691,7588],#[(-7588),(-5691),(-3794),(-1897),0,1897,3794,5691,7588],#[(-7588),(-5691),(-3794),(-1897),0,1897,3794,5691,7588]],(-56),0,2^60⟩ ⟨dn9,true,#[#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066],#[(-11066),(-8299),(-5533),(-2766),0,2766,5533,8299,11066]],(-54),(-2770),2^60⟩
+def bank9 : Tariff := .axes ⟨dn9,false,#[#[(-5476),(-4107),(-2738),(-1369),0,1369,2738,4107,5476],#[(-5476),(-4107),(-2738),(-1369),0,1369,2738,4107,5476],#[(-5476),(-4107),(-2738),(-1369),0,1369,2738,4107,5476],#[(-5476),(-4107),(-2738),(-1369),0,1369,2738,4107,5476],#[(-5476),(-4107),(-2738),(-1369),0,1369,2738,4107,5476],#[(-5476),(-4107),(-2738),(-1369),0,1369,2738,4107,5476],#[(-5476),(-4107),(-2738),(-1369),0,1369,2738,4107,5476]],(-56),0,2^60⟩ ⟨dn9,true,#[#[(-3120),(-2340),(-1560),(-780),0,780,1560,2340,3120],#[(-3120),(-2340),(-1560),(-780),0,780,1560,2340,3120],#[(-3120),(-2340),(-1560),(-780),0,780,1560,2340,3120],#[(-3120),(-2340),(-1560),(-780),0,780,1560,2340,3120],#[(-3120),(-2340),(-1560),(-780),0,780,1560,2340,3120],#[(-3120),(-2340),(-1560),(-780),0,780,1560,2340,3120],#[(-3120),(-2340),(-1560),(-780),0,780,1560,2340,3120]],(-54),(-780),2^60⟩
 def dn10 : Donors := ⟨#[9,49,69],#[19,29,39,59,79],#[3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank10 : Tariff := .axes ⟨dn10,false,#[#[0,(-149096),(-211698),(-166176),(-158676),(-168530),(-219872),(-199075),(-17391)],#[0,(-49152),(-110111),(-173082),(-98599),(-193645),(-172553),(-181257),(-159563)],#[0,168698,12388,359203,494099,319297,(-43280),(-136313),(-197641)]],(-18),(-392955),2^60⟩ ⟨dn10,true,#[#[0,(-151637),(-200789),(-165478),(-154375),(-171314),(-212929),(-200979),28801],#[0,(-49152),(-95334),(-155258),(-75626),(-153960),(-120703),(-141342),(-135570)],#[0,164698,(-12139),337257,465832,284632,(-52881),(-167397),(-216549)]],(-16),(-351803),2^60⟩
+def bank10 : Tariff := .axes ⟨dn10,false,#[#[0,(-12288),(-14296),(-2475),(-14296),(-1707),(-12809),(-10392),5073],#[0,536,(-6104),(-18392),12934,(-19347),(-15251),(-17259),(-21355)],#[100000000,0,100000000,100000000,100000000,100000000,100000000,(-15251),100000000]],(-18),(-29547),2^60⟩ ⟨dn10,true,#[#[0,(-4096),(-3855),17010,43006,18751,7531,11627,91814],#[0,4096,8192,8404,3194,15482,19578,19819,15723],#[0,100000000,100000000,100000000,100000000,100000000,100000000,100000000,100000000]],(-16),15723,2^60⟩
 def dn11 : Donors := ⟨#[10,21,32,43,54,65,76],#[],#[7,7,7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,6,7,7,7,7]⟩
-def bank11 : Tariff := .axes ⟨dn11,false,#[#[0,(-1863937),(-1938774),(-1937904),(-1927554),(-1936166),(-1935296),(-1853099),35709],#[0,(-79651),(-78782),(-46256),(-63285),(-45904),(-75305),(-74435),10628],#[0,(-14058),(-13189),(-712),139716,27027,13693,(-8842),46458],#[0,101113,177393,2608,54014,4347,183202,52364,6955],#[0,(-171150),(-170281),(-145171),(-90535),(-143555),(-166803),(-165934),29883],#[0,869,35649,410603,645206,474729,51367,6085,6955],#[0,(-171856),(-170987),(-127336),(-113152),(-124769),(-167510),(-166641),29322]],(-56),(-2356366),2^60⟩ ⟨dn11,true,#[#[0,(-1849966),(-1928442),(-1925675),(-1912846),(-1920142),(-1917376),(-1837939),114864],#[0,(-75531),(-65014),(-38101),(-58978),(-39259),(-67367),(-64601),66346],#[0,(-13415),1230,9815,139836,11111,105537,3183,45892],#[0,88059,193264,11838,53530,13832,220068,74763,34319],#[0,(-167715),(-164949),(-129436),(-84567),(-128911),(-153884),(-151117),79720],#[0,446870,27108,417365,636096,441804,69555,19364,25849],#[0,(-164341),(-161575),(-113571),(-107182),(-108550),(-150509),(-147743),78566]],(-56),(-2294253),2^60⟩
-def dn12 : Donors := ⟨#[23],#[11,35,47,59,71],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank12 : Tariff := .axes ⟨dn12,false,#[#[0,(-562457),(-251161),27367,273127,486119,666343,813799,928487]],(-22),1075943,2^60⟩ ⟨dn12,true,#[#[0,(-62742),84714,199402,281322,330474,346858,330474,281322]],(-12),346858,2^60⟩
+def bank11 : Tariff := .axes ⟨dn11,false,#[#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488],#[(-1488),(-1116),(-744),(-372),0,372,744,1116,1488]],(-56),0,2^60⟩ ⟨dn11,true,#[#[(-10484),(-7863),(-5242),(-2621),0,2621,5242,7863,10484],#[(-10484),(-7863),(-5242),(-2621),0,2621,5242,7863,10484],#[(-10484),(-7863),(-5242),(-2621),0,2621,5242,7863,10484],#[(-10484),(-7863),(-5242),(-2621),0,2621,5242,7863,10484],#[(-10484),(-7863),(-5242),(-2621),0,2621,5242,7863,10484],#[(-10484),(-7863),(-5242),(-2621),0,2621,5242,7863,10484],#[(-10484),(-7863),(-5242),(-2621),0,2621,5242,7863,10484]],(-56),0,2^60⟩
+def bank12 : Tariff := .one ⟨#[11,35,47,59,71],(-14),(-4)⟩ 23
 def dn13 : Donors := ⟨#[12,25,38,51,64,77],#[],#[6,6,6,6,6,6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,6,6,6,6,6,5,6,6,6]⟩
-def bank13 : Tariff := .axes ⟨dn13,false,#[#[0,(-1787993),(-1840216),(-1820960),(-1816678),(-1819049),(-1836738),(-1777183),34256],#[0,(-12502),(-11633),19707,(-3623),54933,(-8155),(-7286),7481],#[0,(-35229),14155,25601,264959,100989,75611,(-30012),52978],#[0,113909,108800,2608,69774,4347,112152,69273,6955],#[0,(-151310),(-150440),(-104399),(-78355),(-102496),(-146963),(-146094),28975],#[0,870,143848,507779,723646,570705,171937,6086,6955]],(-48),(-2022739),2^60⟩ ⟨dn13,true,#[#[0,(-1773295),(-1828550),(-1808056),(-1801281),(-1801616),(-1817484),(-1761316),120392],#[0,146,33454,57656,14541,62450,12427,15193,76092],#[0,(-22742),30599,52436,276155,108922,243317,(-6144),69471],#[0,90066,130653,14112,75266,14535,163447,93143,30575],#[0,(-147425),(-144659),(-91206),(-71892),(-89579),(-133593),(-130827),78588],#[0,533844,136716,508521,714547,532199,186227,20068,27653]],(-48),(-1946858),2^60⟩
+def bank13 : Tariff := .axes ⟨dn13,false,#[#[0,20849,743,3057,1487,3801,2230,24512,495555],#[0,372,743,1115,5127,33015,2230,2601,2973],#[0,372,43365,1115,1487,3768,55908,2601,2973],#[0,372,743,1115,24734,1858,2230,2601,2973],#[0,372,743,12564,37715,13332,2230,2601,14611],#[0,372,78679,286439,415528,289423,2230,2601,2973]],(-48),8918,2^60⟩ ⟨dn13,true,#[#[0,30762,9295,13992,11399,15733,14931,34424,537261],#[0,2607,6950,39662,11399,42987,14931,17538,33166],#[0,1717,6060,8680,11288,13116,15723,16648,20991],#[0,4343,6963,9571,12178,13103,15723,19274,21894],#[0,924,3545,24075,53528,25817,14931,16648,59862],#[0,2607,6950,275991,407266,301882,15723,17538,21881]],(-48),59611,2^60⟩
 def dn14 : Donors := ⟨#[13,27,41,55,69],#[],#[5,5,5,5,5,5,5,5,5,5,5,5,5,0,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,2,5,5,5,5,5,5,5,5,5,5,5,5,5,3,5,5,5,5,5,5,5,5,5,5,5,5,5,4,5,5,5,5,5,5,5,5,5,5,5]⟩
-def bank14 : Tariff := .axes ⟨dn14,false,#[#[0,(-149718),(-158878),(-110531),(-100560),(-112672),(-167053),(-169305),23692],#[0,19304,10144,985,136133,63419,(-17333),(-51070),(-60229)],#[0,(-9159),48191,447142,684659,499864,50655,(-51070),(-38231)],#[0,89741,19113,353700,594476,392185,(-41910),(-51070),(-60229)],#[0,193279,10144,475324,723935,510045,32649,(-51070),(-60229)]],(-40),(-269193),2^60⟩ ⟨dn14,true,#[#[0,(-150040),(-145750),(-108656),(-95123),(-111191),(-157889),(-156374),69436],#[0,41271,(-34461),11967,107978,(-18995),(-46602),(-71178),(-109930)],#[0,399517,30131,451255,665828,442636,41427,(-71178),(-66886)],#[0,261832,8584,320141,559045,308121,(-46602),(-71178),(-66886)],#[0,191906,8144,464263,718756,500603,46352,(-71178),(-67325)]],(-40),(-314423),2^60⟩
+def bank14 : Tariff := .axes ⟨dn14,false,#[#[0,196,2598,14419,39570,15187,4085,2426,14435],#[0,5876,(-3318),(-916),64338,26561,10745,2426,(-1088)],#[0,196,3670,146914,9055,168478,4085,2426,4828],#[0,4054,6457,10511,9055,122301,4085,6284,8686],#[100000000,0,100000000,100000000,100000000,100000000,100000000,3882,100000000]],(-40),10392,2^60⟩ ⟨dn14,true,#[#[0,1179,5830,26361,55813,28102,17216,16902,60117],#[0,(-314),(-6458),1018,7054,13198,17216,16902,10758],#[0,123583,5527,5242,11386,17530,17216,11072,15090],#[0,37781,13512,19656,23674,107406,17216,24584,30728],#[0,100000000,100000000,100000000,100000000,100000000,100000000,100000000,100000000]],(-40),45190,2^60⟩
 def dn15 : Donors := ⟨#[14,44,74],#[29,59],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
-def bank15 : Tariff := .axes ⟨dn15,false,#[#[0,39981,72564,85770,118538,154407,74689,42227,24764],#[0,110896,50958,129222,340464,259319,71699,68202,22915],#[0,102863,65731,127803,275599,208976,72072,36986,22915]],(-24),141453,2^60⟩ ⟨dn15,true,#[#[0,66115,102087,118271,127980,154669,129259,99147,81486],#[0,134836,63988,207092,383730,232823,127721,135176,127161],#[0,114464,107659,184903,321134,203260,125412,98463,125153]],(-24),253132,2^60⟩
+def bank15 : Tariff := .axes ⟨dn15,false,#[#[0,17190,25562,28463,36655,42579,25921,17729,2819],#[0,42089,14984,40683,104657,67592,25921,39411,13139],#[0,28465,31992,40586,91594,62127,23873,15681,13139]],(-24),49794,2^60⟩ ⟨dn15,true,#[#[0,9944,19976,34747,27271,41994,27879,20444,18663],#[0,9442,11183,42992,90032,48679,27879,19761,27953],#[0,17186,25378,40444,89605,35463,27344,19761,27953]],(-24),55223,2^60⟩
 def dn16 : Donors := ⟨#[15,31,63],#[47,79],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank16 : Tariff := .axes ⟨dn16,false,#[#[0,(-43777),(-105489),(-237208),(-204440),159768,(-130025),(-74727),(-29529)],#[0,32768,97919,47749,114894,88355,147410,98135,130903],#[0,32768,95614,47300,115471,88802,147852,98135,130903]],(-24),(-73537),2^60⟩ ⟨dn16,true,#[#[0,90042,209317,222902,284435,346188,449002,539114,650422],#[0,197304,331748,475522,656828,778252,942092,1084092,1246746],#[0,188591,325269,467269,645557,769998,933838,1077612,1247545]],(-38),2190854,2^60⟩
+def bank16 : Tariff := .axes ⟨dn16,false,#[#[0,11972,67392,28356,36548,147391,56713,85971,73097],#[0,8192,20164,28356,36548,44740,78358,64905,73097],#[0,8192,20164,28356,36548,44740,78358,64905,73097]],(-24),109644,2^60⟩ ⟨dn16,true,#[#[0,282418,114688,155648,261204,278307,278528,319488,360168],#[0,57344,98304,139264,187416,220904,261864,302824,360168],#[0,60952,98304,139264,180224,220904,261864,302824,360168]],(-38),794064,2^60⟩
 def dn17 : Donors := ⟨#[16,33,50,67],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,4,4,4]⟩
-def bank17 : Tariff := .axes ⟨dn17,false,#[#[0,(-1903430),(-2045509),(-2044401),(-2014831),(-2042662),(-2042031),(-1892854),27818],#[0,(-67411),(-54431),(-55342),(-40243),(-63934),(-61350),(-62195),34161],#[0,(-513438),(-448048),(-511699),(-480372),(-509960),(-446893),(-508222),27068],#[0,37528,83572,2369,34102,15641,86226,16244,6956]],(-32),(-2615926),2^60⟩ ⟨dn17,true,#[#[0,(-1884732),(-2029968),(-2026962),(-1995308),(-2021429),(-2018902),(-1872200),157761],#[0,(-59357),(-49769),(-46794),(-29310),(-49791),(-40585),(-44257),90658],#[0,(-502700),(-436020),(-497167),(-463347),(-491634),(-424243),(-486101),108768],#[0,25902,88028,8060,40766,21594,90766,30508,23950]],(-32),(-2560327),2^60⟩
+def bank17 : Tariff := .axes ⟨dn17,false,#[#[0,49589,768,820,1537,1563,1896,53251,581638],#[0,333,5522,10663,19712,1460,2178,2229,35983],#[0,51,3073,820,7539,1588,3277,1947,143055],#[0,6880,41236,1101,30570,1870,36406,2613,2664]],(-32),4943,2^60⟩ ⟨dn17,true,#[#[0,51996,2023,2843,3944,4584,5685,55659,615840],#[0,922,1741,2843,3765,4584,5685,6325,34027],#[0,1895,37274,2843,13788,4584,39273,6505,178744],#[0,4811,2023,2843,3944,4764,42444,6607,7427]],(-32),14853,2^60⟩
 def dn18 : Donors := ⟨#[17,53],#[35,71],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank18 : Tariff := .axes ⟨dn18,false,#[#[0,(-12874),(-97998),(-97412),17965,(-58789),(-77257),(-52681),(-14993)],#[0,24576,77423,328533,498083,377017,93591,45317,(-28105)]],(-16),(-28105),2^60⟩ ⟨dn18,true,#[#[0,(-2599),(-90319),(-96669),22088,(-55618),(-21235),3341,7419],#[0,259500,82671,345555,495164,335523,90781,3341,(-21235)]],(-14),3341,2^60⟩
+def bank18 : Tariff := .axes ⟨dn18,false,#[#[0,(-1633),(-16446),(-12807),33998,(-188),3368,9004,15148],#[0,6144,11781,155583,239252,27955,31595,25451,15148]],(-16),15148,2^60⟩ ⟨dn18,true,#[#[0,(-6144),(-18660),(-11102),24615,610,10087,22250,33325],#[0,9476,15620,21189,28747,177675,28747,16231,10087]],(-14),16230,2^60⟩
 def dn19 : Donors := ⟨#[18,37,56,75],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4]⟩
-def bank19 : Tariff := .axes ⟨dn19,false,#[#[0,(-1691707),(-1741381),(-1722561),(-1716869),(-1720673),(-1737903),(-1681022),28710],#[0,(-10748),1739,3508,3478,14906,5217,3207,16439],#[0,(-319055),(-262838),(-317316),(-260237),(-315577),(-266549),(-313838),28456],#[0,17022,10477,(-270),24161,10093,39248,3207,15694]],(-32),(-2052012),2^60⟩ ⟨dn19,true,#[#[0,(-1674347),(-1727247),(-1706461),(-1699047),(-1700900),(-1716181),(-1662600),148958],#[0,(-7112),5533,4563,11066,19441,16599,11494,40947],#[0,(-309147),(-255913),(-303614),(-244025),(-298081),(-239468),(-292548),101465],#[0,4042,16126,428,26941,12219,66345,11494,24139]],(-32),(-2008301),2^60⟩
-def dn20 : Donors := ⟨#[],#[19,39,59,79],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank20 : Tariff := .axes ⟨dn20,false,#[],(-2),32768,2^60⟩ ⟨dn20,true,#[],0,0,2^60⟩
+def bank19 : Tariff := .axes ⟨dn19,false,#[#[0,16806,(-2205),421,(-1436),1164,(-873),20468,491512],#[0,2600,4075,3369,9917,8213,1896,1728,2664],#[0,(-2037),8999,(-1473),13438,(-704),10485,(-141),83624],#[0,(-168),14651,396,22819,9445,1896,1728,(-309)]],(-32),(-619),2^60⟩ ⟨dn19,true,#[#[0,23413,2126,6823,5170,8564,7296,27075,529912],#[0,(-2187),2126,7580,4251,12524,7296,9062,19698],#[0,1766,15050,5195,24332,6936,26436,9062,123956],#[0,1766,9823,4811,8204,6936,21272,9062,13374]],(-32),20249,2^60⟩
+def bank20 : Tariff := .frozen ⟨#[19,39,59,79],(-2),0⟩
 def dn21 : Donors := ⟨#[20,41,62],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank21 : Tariff := .axes ⟨dn21,false,#[#[0,49530,121235,178979,207371,245942,127073,54062,24764],#[0,50038,123505,332665,465848,371041,144009,54062,32753],#[0,120946,106332,166199,358069,286480,127073,85338,22915]],(-24),230286,2^60⟩ ⟨dn21,true,#[#[0,80412,150377,207699,216813,243607,183094,112850,79266],#[0,238603,154801,366928,498298,398926,201609,112850,128283],#[0,145880,117106,245631,404868,267168,183094,153037,128283]],(-24),345096,2^60⟩
+def bank21 : Tariff := .axes ⟨dn21,false,#[#[0,11654,41376,45077,53077,61049,41735,12193,2819],#[0,20312,33423,51109,297209,54023,57171,12193,13139],#[0,50961,30797,51109,113036,77262,41735,48284,13139]],(-24),66216,2^60⟩ ⟨dn21,true,#[#[0,4409,35790,53217,43693,60465,43693,14908,20519],#[0,11086,26997,206166,290944,205410,43693,14908,27196],#[0,12288,26997,52662,97654,58349,43693,22606,27196]],(-24),70889,2^60⟩
 def dn22 : Donors := ⟨#[21,43,65],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank22 : Tariff := .axes ⟨dn22,false,#[#[0,(-1356),44559,103248,119712,108435,48037,3861,27293],#[0,20878,83126,86180,104108,116775,108643,38481,4743],#[0,30374,86908,237305,324193,257088,93311,31639,35811]],(-24),120635,2^60⟩ ⟨dn22,true,#[#[0,(-11586),27195,103027,128666,112043,53196,10917,33822],#[0,15381,79076,80387,110795,108986,110883,34244,(-5795)],#[0,179155,103053,247940,325209,246436,90920,25747,51673]],(-24),119903,2^60⟩
+def bank22 : Tariff := .axes ⟨dn22,false,#[#[0,10240,19891,43910,54150,44499,21019,11931,27748],#[0,35434,85728,33042,60385,43601,101423,39894,1382],#[0,24019,53683,43910,54150,224934,59503,24274,12251]],(-24),55532,2^60⟩ ⟨dn22,true,#[#[0,7607,17847,48916,48145,47158,22234,12831,44541],#[0,18608,76532,29803,42567,32474,82761,19879,(-2840)],#[0,169783,30298,40538,48145,215813,47936,12831,7895]],(-24),45305,2^60⟩
 def dn23 : Donors := ⟨#[22,45,68],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3]⟩
-def bank23 : Tariff := .axes ⟨dn23,false,#[#[0,(-1699438),(-1783821),(-1796349),(-1749015),(-1794610),(-1779903),(-1689489),(-10598)],#[0,(-717012),(-679089),(-691307),(-700408),(-689165),(-675611),(-709749),28858],#[0,(-400063),(-324454),(-375267),(-344414),(-373370),(-321794),(-394847),23196]],(-24),(-2870285),2^60⟩ ⟨dn23,true,#[#[0,(-1672750),(-1760327),(-1771399),(-1720966),(-1765866),(-1749262),(-1660551),188762],#[0,(-703892),(-664525),(-675597),(-682208),(-670222),(-653567),(-687746),146620],#[0,(-389270),(-312017),(-360680),(-327461),(-355147),(-300454),(-372829),117898]],(-24),(-2808754),2^60⟩
-def dn24 : Donors := ⟨#[23],#[47,71],#[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]⟩
-def bank24 : Tariff := .axes ⟨dn24,false,#[#[0,753664,1441792,2064384,2621440,3112960,3538944,3899392,4194304]],(-24),4718592,2^60⟩ ⟨dn24,true,#[#[0,163840,262144,294912,262144,163840,0,(-229376),(-524288)]],(-6),294912,2^60⟩
+def bank23 : Tariff := .axes ⟨dn23,false,#[#[0,32852,768,(-2666),6776,(-2103),1896,36514,550565],#[0,(-8878),564,(-2846),(-4112),(-2103),1896,(-5291),222115],#[0,(-7187),25038,(-1180),7587,(-411),25243,(-5291),121481]],(-24),(-7395),2^60⟩ ⟨dn23,true,#[#[0,34618,1741,(-1105),8542,637,5224,38280,584125],#[0,(-7905),1741,(-1105),(-1577),2378,7223,(-2681),256444],#[0,(-7292),8219,(-1105),11888,637,10217,(-2681),155221]],(-24),(-2045),2^60⟩
+def bank24 : Tariff := .one ⟨#[47,71],(-16),2⟩ 23
 def dn25 : Donors := ⟨#[24,49,74],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
-def bank25 : Tariff := .axes ⟨dn25,false,#[#[0,(-336382),(-248131),(-309289),(-246045),(-307708),(-238165),(-322985),30858],#[0,63244,18917,96029,140985,148925,105872,133648,131860],#[0,84282,52896,144288,243563,201785,74991,133648,71986]],(-24),(-174060),2^60⟩ ⟨dn25,true,#[#[0,(-324085),(-242558),(-307386),(-241929),(-307544),(-231560),(-324559),83110],#[0,65457,15302,82156,124430,110342,104405,119250,139612],#[0,52439,26971,121160,206879,131437,27207,92112,26497]],(-24),(-215432),2^60⟩
+def bank25 : Tariff := .axes ⟨dn25,false,#[#[0,36905,58664,45012,57875,45502,60150,38801,136902],#[0,13779,35797,45012,57875,57450,62485,38801,26428],#[0,20480,490,37395,57875,45502,25022,38801,26428]],(-24),84303,2^60⟩ ⟨dn25,true,#[#[0,4803,28811,12811,29900,14553,40197,9135,138366],#[0,15062,17701,23070,60587,24981,29615,19563,6707],#[0,14597,2125,22605,27408,34834,4501,27022,6242]],(-24),34115,2^60⟩
 def dn26 : Donors := ⟨#[25,51,77],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3]⟩
-def bank26 : Tariff := .axes ⟨dn26,false,#[#[0,14575,134619,194148,207725,222779,138097,19792,30420],#[0,29924,132602,161411,194578,192006,161127,39109,4743],#[0,23283,193079,463037,600483,499168,209656,24549,35811]],(-24),211797,2^60⟩ ⟨dn26,true,#[#[0,(-2502),81983,178282,202320,207141,132415,16007,17129],#[0,36682,122447,153135,194572,183514,161037,35440,(-1943)],#[0,382719,189802,464675,594077,470401,205104,17954,49684]],(-24),199521,2^60⟩
+def bank26 : Tariff := .axes ⟨dn26,false,#[#[0,10852,47716,80985,72292,61131,48843,12543,10814],#[0,8083,78682,50572,62860,61131,94377,12543,1382],#[0,12288,49152,61440,72292,61131,138210,12543,12251]],(-24),73674,2^60⟩ ⟨dn26,true,#[#[0,(-4903),30828,42599,54887,50004,37716,1113,(-3770)],#[0,53574,67764,45623,66592,50004,80151,55638,(-3770)],#[0,280388,107308,67175,54887,50004,125851,1113,10397]],(-24),51117,2^60⟩
 def dn27 : Donors := ⟨#[26,53,80],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2]⟩
-def bank27 : Tariff := .axes ⟨dn27,false,#[#[0,83201,156750,129925,179196,211262,165861,64707,16543],#[0,49271,116052,442920,626459,498807,123677,(-15522),16543],#[0,91384,147812,129925,179196,211262,155664,76035,16543]],(-24),195739,2^60⟩ ⟨dn27,true,#[#[0,80997,162320,161666,192748,203054,180811,96380,82632],#[0,343745,126580,466689,650169,498906,178873,72327,82632],#[0,83897,153335,156575,192748,203054,168104,108130,82632]],(-24),275380,2^60⟩
+def bank27 : Tariff := .axes ⟨dn27,false,#[#[0,25831,53736,54381,67438,68178,49746,19846,(-5879)],#[0,13419,23280,49006,67438,189252,23280,(-6620),(-5879)],#[0,25831,53736,54381,67438,68178,49746,19846,(-5879)]],(-24),61558,2^60⟩ ⟨dn27,true,#[#[0,27106,57849,66054,62764,73482,66114,38148,21242],#[0,125283,17226,190633,274087,45859,32847,10524,21242],#[0,27106,57849,66054,62764,73482,66114,38148,21242]],(-24),84006,2^60⟩
 def dn28 : Donors := ⟨#[27,55],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank28 : Tariff := .axes ⟨dn28,false,#[#[0,17789,30995,(-18157),22714,56527,84251,48536,97688],#[0,58109,15976,112305,203950,174202,66693,79899,97688]],(-16),97688,2^60⟩ ⟨dn28,true,#[#[0,71133,84836,47552,94281,111790,160394,188429,237581],#[0,88799,77188,180262,269018,235138,152746,188429,237581]],(-16),237581,2^60⟩
+def bank28 : Tariff := .axes ⟨dn28,false,#[#[0,3725,13959,1671,(-10617),3663,15951,12174,24462],#[0,63843,8511,22791,217389,22791,10503,20737,24462]],(-16),24462,2^60⟩ ⟨dn28,true,#[#[0,12288,11223,(-1065),27893,(-7074),5214,6842,19130],#[0,12288,13916,93582,13916,20195,7907,6842,19130]],(-16),19130,2^60⟩
 def dn29 : Donors := ⟨#[28,57],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank29 : Tariff := .axes ⟨dn29,false,#[#[0,(-1467399),(-1669831),(-1783524),(-1766726),(-1780779),(-1666353),(-1459728),(-101855)],#[0,(-566424),(-451736),(-325813),(-351364),(-322712),(-448259),(-559594),26716]],(-16),(-2118090),2^60⟩ ⟨dn29,true,#[#[0,(-1402762),(-1607937),(-1721352),(-1698235),(-1712880),(-1597863),(-1390983),328700],#[0,(-531400),(-416383),(-290103),(-316340),(-282637),(-406108),(-520847),275048]],(-16),(-2014575),2^60⟩
-def dn30 : Donors := ⟨#[],#[29,59],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank30 : Tariff := .axes ⟨dn30,false,#[],0,0,2^60⟩ ⟨dn30,true,#[],0,0,2^60⟩
+def bank29 : Tariff := .axes ⟨dn29,false,#[#[0,80963,2535,(-25753),(-23258),(-25010),3662,84625,670356],#[0,80963,109635,146499,136555,147242,110967,84625,383636]],(-16),113297,2^60⟩ ⟨dn29,true,#[#[0,80963,0,(-27519),(-23258),(-25778),3662,84625,702151],#[0,80963,110403,147192,136555,150675,115885,84625,415431]],(-16),113297,2^60⟩
+def bank30 : Tariff := .frozen ⟨#[29,59],0,0⟩
 def dn31 : Donors := ⟨#[30,61],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank31 : Tariff := .axes ⟨dn31,false,#[#[0,(-1366396),(-1534472),(-1655672),(-1624088),(-1653220),(-1530994),(-1358741),(-98326)],#[0,(-489868),(-366988),(-244762),(-273895),(-241820),(-363510),(-484527),26526]],(-16),(-1897983),2^60⟩ ⟨dn31,true,#[#[0,(-1304173),(-1476330),(-1594920),(-1558358),(-1589387),(-1465264),(-1292959),306905],#[0,(-458897),(-334774),(-211820),(-242924),(-206361),(-324510),(-447831),257333]],(-16),(-1801282),2^60⟩
+def bank31 : Tariff := .axes ⟨dn31,false,#[#[0,60408,2459,(-27876),(-21285),(-27133),3587,64070,621129],#[0,60483,91203,121923,116075,122666,92535,64070,334484]],(-16),94790,2^60⟩ ⟨dn31,true,#[#[0,60483,0,(-29567),(-21210),(-27826),3662,64145,652999],#[0,60483,91971,122691,116075,126174,97453,64145,366279]],(-16),94865,2^60⟩
 def dn32 : Donors := ⟨#[31,63],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank32 : Tariff := .axes ⟨dn32,false,#[#[0,(-19843),(-60527),(-157985),(-74888),(-34708),(-81432),(-180392),(-200235)],#[0,(-19843),(-63599),(-164374),(-82122),(-40843),(-87365),(-180392),(-200235)]],(-16),(-200235),2^60⟩ ⟨dn32,true,#[#[0,(-54962),(-191335),(-370014),(-427281),(-623673),(-689209),(-866114),(-989711)],#[0,(-53160),(-190307),(-367212),(-422993),(-620872),(-686408),(-865087),(-988925)]],(-16),(-990886),2^60⟩
+def bank32 : Tariff := .axes ⟨dn32,false,#[#[0,(-9359),(-25743),(-72211),(-39494),(-23110),(-39494),(-85961),(-95320)],#[0,(-9359),(-25743),(-72211),(-39494),(-23110),(-39494),(-85961),(-95320)]],(-16),(-95321),2^60⟩ ⟨dn32,true,#[#[0,(-12776),(-46548),(-90657),(-107041),(-156193),(-172577),(-216686),(-246850)],#[0,(-16384),(-46548),(-90657),(-107041),(-156193),(-172577),(-216686),(-246850)]],(-16),(-246850),2^60⟩
 def dn33 : Donors := ⟨#[32,65],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank33 : Tariff := .axes ⟨dn33,false,#[#[0,(-83774),(-165694),(-410086),(-556095),(-406681),(-202753),(-122926),(-38107)],#[0,81920,287442,476749,572600,483700,292452,42769,(-39151)]],(-16),(-41006),2^60⟩ ⟨dn33,true,#[#[0,(-83738),(-164494),(-408765),(-541031),(-373770),(-279268),(-78317),5831],#[0,246372,296883,505177,600845,510720,336481,87341,5753]],(-16),3603,2^60⟩
+def bank33 : Tariff := .axes ⟨dn33,false,#[#[0,(-20480),(-35962),(-81737),(-65635),(-63753),(-35962),(-15482),4998],#[0,20480,48271,253145,354195,86736,66256,25478,4998]],(-16),4998,2^60⟩ ⟨dn33,true,#[#[0,(-16269),(-32248),(-79283),(-82365),(-75536),(-31345),(-11768),8712],#[0,20480,63767,255238,344995,87995,67515,24981,8712]],(-16),8711,2^60⟩
 def dn34 : Donors := ⟨#[33,67],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank34 : Tariff := .axes ⟨dn34,false,#[#[0,(-82819),(-147598),(-91132),(-87503),(-76150),(-141211),(-78076),(-42)],#[0,77704,154254,63610,81738,80878,160726,73725,4742]],(-16),(-12541),2^60⟩ ⟨dn34,true,#[#[0,(-81592),(-147876),(-85249),(-85428),(-73271),(-136149),(-76936),5552],#[0,71966,152059,61871,80539,75855,158708,75078,5042]],(-16),(-11400),2^60⟩
+def bank34 : Tariff := .axes ⟨dn34,false,#[#[0,(-16384),(-37035),(-25227),(-8843),(-14693),(-31077),(-14693),1691],#[0,16384,32768,16384,10534,26918,38726,22342,1691]],(-16),1691,2^60⟩ ⟨dn34,true,#[#[0,(-16384),(-29828),(-9194),(-17640),(-7453),(-18903),(-5686),10698],#[0,16384,71713,18150,28337,24142,40526,27082,10698]],(-16),10697,2^60⟩
 def dn35 : Donors := ⟨#[34,69],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2]⟩
-def bank35 : Tariff := .axes ⟨dn35,false,#[#[0,(-98304),(-182087),(-387591),(-368140),(-346164),(-182584),(-165221),(-45620)],#[0,134088,180943,369334,451280,407204,233165,31387,(-66917)]],(-16),(-66917),2^60⟩ ⟨dn35,true,#[#[0,(-98304),(-177239),(-391300),(-370534),(-353954),(-166637),(-137248),(-13275)],#[0,135519,216706,401013,482282,438145,269789,59360,(-38944)]],(-16),(-38944),2^60⟩
-def dn36 : Donors := ⟨#[],#[35,71],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank36 : Tariff := .axes ⟨dn36,false,#[],0,0,2^60⟩ ⟨dn36,true,#[],2,49152,2^60⟩
+def bank35 : Tariff := .axes ⟨dn35,false,#[#[0,24576,52868,(-24512),6016,221631,81223,30113,5537],#[100000000,0,100000000,100000000,100000000,100000000,100000000,5537,100000000]],(-16),30113,2^60⟩ ⟨dn35,true,#[#[0,1533288,1586559,1533255,1546259,1540503,1598642,1548288,1572864],#[0,100000000,100000000,100000000,100000000,100000000,100000000,100000000,100000000]],(-16),1572864,2^60⟩
+def bank36 : Tariff := .frozen ⟨#[35,71],0,2⟩
 def dn37 : Donors := ⟨#[36,73],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2]⟩
-def bank37 : Tariff := .axes ⟨dn37,false,#[#[0,(-1082039),(-1212752),(-1216735),(-1264583),(-1213968),(-1209274),(-1070973),(-87997)],#[0,(-280716),(-142416),(-125710),(-87107),(-122651),(-138938),(-269650),27689]],(-16),(-1351690),2^60⟩ ⟨dn37,true,#[#[0,(-1026259),(-1161748),(-1163021),(-1208802),(-1157362),(-1150683),(-1015193),261826],#[0,(-253146),(-117657),(-98982),(-59537),(-93397),(-106591),(-242080),208377]],(-16),(-1268340),2^60⟩
+def bank37 : Tariff := .axes ⟨dn37,false,#[#[0,36864,2330,4644,(-12478),5388,3662,40526,511569],#[0,36864,73728,83428,89868,84172,75060,40526,224849]],(-16),77390,2^60⟩ ⟨dn37,true,#[#[0,36864,0,4697,(-12478),6438,5481,40526,543364],#[0,36864,71909,84122,89868,87604,77390,40526,256644]],(-16),77390,2^60⟩
 def dn38 : Donors := ⟨#[37,75],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2]⟩
-def bank38 : Tariff := .axes ⟨dn38,false,#[#[0,(-66185),(-139913),(-93014),(-148088),(-70859),(-148088),(-77724),(-1118)],#[0,79157,144092,70364,147519,90808,141598,62189,(-3996)]],(-16),(-3996),2^60⟩ ⟨dn38,true,#[#[0,(-71445),(-145173),(-83212),(-142123),(-65383),(-142123),(-68506),9278],#[0,77254,149426,73617,150613,89780,162337,76666,5222]],(-16),5221,2^60⟩
+def bank38 : Tariff := .axes ⟨dn38,false,#[#[0,(-18432),(-36864),(-20840),(-32070),(-13638),(-32070),(-13638),4664],#[0,18303,36735,18303,36735,25504,66671,23096,4664]],(-16),4664,2^60⟩ ⟨dn38,true,#[#[0,(-18432),(-36864),(-18432),(-31077),(-12645),(-27166),(-8734),9698],#[0,18432,36864,22344,42527,28130,46562,28130,9698]],(-16),9698,2^60⟩
 def dn39 : Donors := ⟨#[38,77],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2]⟩
-def bank39 : Tariff := .axes ⟨dn39,false,#[#[0,(-103088),(-197509),(-490658),(-685582),(-513926),(-231907),(-142240),(-38671)],#[0,98304,393742,646616,763442,654577,377464,59152,(-39152)]],(-16),(-43936),2^60⟩ ⟨dn39,true,#[#[0,(-101693),(-195714),(-487675),(-682110),(-515508),(-356239),(-96272),6764],#[0,369316,429883,688230,802484,685669,420504,103724,5848]],(-16),2031,2^60⟩
-def dn40 : Donors := ⟨#[],#[39,79],#[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]⟩
-def bank40 : Tariff := .axes ⟨dn40,false,#[],2,65536,2^60⟩ ⟨dn40,true,#[],0,0,2^60⟩
-def chart : Sheet := ⟨frame,1024,#[15097619,15752979,15998942,16646069,16198114,18120077,16239074,18157510,17631639,18469428,12461050,18452480,12722431,18523845,20172805,20511018,12130148,22745576,12922569,23674880,20130565,18946341,12688799,32331780,17651096,19614418,20495606,23051875,12650535,46268416,12991307,22474041,20056365,18504437,21039963,37580800,14016697,19265046,20725878,36966400,15097619,27445868,15097619,21656707,24041413,16161695,15097619,37785600,16239074,22604979,17032926,22288994,15097619,27475753,18399923,26342548,17748542,16309510,15097619,58851328,15097619,16606939,23932946,22468590,18546549,28351026,15097619,21355370,17364708,29767809,15097619,56492032,15097619,17441845,24616696,22195070,18509087,29998720,15097619,52559872,20495606],#[0,0,0,(-3396259),(-4388359),(-3360649),85549,6701249,0,6664808,(-2162833),(-7272637),(-9894783),(-10667346),(-9889408),(-7273711),(-2168579),0,(-16824),(-7287984),(-11377693),(-13233018),(-13770515),(-13227485),(-11366627),(-7266439),155091,(-3405902),(-9896838),(-13234774),(-14434067),(-14765843),(-14434067),(-13223849),(-9880713),(-3354410),(-4401911),(-10667346),(-13770515),(-14765843),(-15097619),(-14765843),(-13770515),(-10656280),(-4297779),(-3371830),(-9893360),(-13233176),(-14434067),(-14765843),(-14434067),(-13222111),(-9877394),0,18145,(-7292681),(-11374215),(-13229541),(-13770515),(-13224008),(-11363149),(-7259484),0,6642097,(-2219317),(-7285410),(-9884824),(-10656280),(-9879449),(-7263278),(-2197772),6747126,0,0,148267,(-3377605),(-4350316),(-3341995),136919,6718143,0],#[.parity,.parity,bank2,bank3,bank4,bank5,bank6,bank7,bank8,bank9,bank10,bank11,bank12,bank13,bank14,bank15,bank16,bank17,bank18,bank19,bank20,bank21,bank22,bank23,bank24,bank25,bank26,bank27,bank28,bank29,bank30,bank31,bank32,bank33,bank34,bank35,bank36,bank37,bank38,bank39,bank40],#[#[],#[2],#[3],#[2,4],#[5],#[2,3,6],#[7],#[2,4,8],#[3,9],#[2,5,10],#[11],#[],#[13],#[2,7,14],#[3,5,15],#[2,4,8,16],#[17],#[2,3,6,9,18],#[19],#[],#[3,7,21],#[2,11,22],#[23],#[2,3,4,6,8,12,24],#[5,25],#[2,13,26],#[3,9,27],#[2,4,7,14,28],#[29],#[],#[31],#[2,4,8,16,32],#[3,11,33],#[2,17,34],#[5,7,35],#[],#[37],#[2,19,38],#[3,13,39],#[],#[],#[2,3,6,7,14,21],#[],#[2,4,11,22],#[3,5,9,15],#[2,23],#[],#[],#[7],#[2,5,10,25],#[3,17],#[2,4,13,26],#[],#[2,3,6,9,18,27],#[5,11],#[2,4,7,8,14,28],#[3,19],#[2,29],#[],#[],#[],#[2,31],#[3,7,9,21],#[2,4,8,16,32],#[5,13],#[2,3,6,11,22,33],#[],#[2,4,17,34],#[3,23],#[2,5,7,10,14,35],#[],#[],#[],#[2,37],#[3,5,15,25],#[2,4,19,38],#[7,11],#[2,3,6,13,26,39],#[],#[],#[3,9,27]],#[2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417842415857221494635903,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351]⟩
+def bank39 : Tariff := .axes ⟨dn39,false,#[#[0,(-24576),(-49152),(-81412),(-56270),(-68730),(-44154),(-19578),4998],#[0,24576,49152,73728,61834,86410,61834,29574,4998]],(-16),4998,2^60⟩ ⟨dn39,true,#[#[0,(-24576),(-15648),(-83169),(-75997),(-78616),(-2011),(-19283),5293],#[0,24576,59333,83909,81290,88462,63886,29869,5293]],(-16),5293,2^60⟩
+def bank40 : Tariff := .frozen ⟨#[39,79],2,0⟩
+def chart : Sheet := ⟨frame,256,#[2947845,3111685,3170935,3331561,3222135,3709845,3232375,3709922,3580442,3870453,3256265,4613120,3279624,3892622,4214039,4560445,3227181,4875672,3269352,5918720,4197693,3964162,3233474,5622562,3792568,4097928,4310720,4930756,3157625,11567104,3175982,4808584,4205245,3845045,6063426,9395200,3271762,3998356,4388228,9241600,2947845,6036944,2947845,4589065,5177333,3550265,2947845,9446400,3232375,4874268,3684305,4757827,2947845,6033099,3853616,5764427,3766489,3686078,2947845,14712832,2947845,3681982,5152187,4808584,3890512,6258466,2947845,4514730,3693599,6718856,2947845,14123008,2947845,3742748,5323570,4729787,3880240,6672400,2947845,13139968,4310720],#[0,0,821715,(-22776),(-273246),(-12045),848499,2518128,0,2514086,261411,(-1000478),(-1645367),(-1837328),(-1641884),(-985609),286861,0,824339,(-1003316),(-2016055),(-2481169),(-2616069),(-2479428),(-2010573),(-982367),872467,(-29395),(-1646136),(-2481759),(-2781957),(-2864901),(-2781957),(-2478275),(-1636889),4,(-268573),(-1837327),(-2616069),(-2864901),(-2947845),(-2864901),(-2616069),(-1833664),(-234120),(-17349),(-1645392),(-2481195),(-2781957),(-2864901),(-2781957),(-2477531),(-1635556),0,843008,(-1000701),(-2014723),(-2480042),(-2616069),(-2478300),(-2009087),(-979751),0,2511638,270332,(-996556),(-1641780),(-1833665),(-1638296),(-981686),295783,2539044,0,0,886673,(-15445),(-265915),(-4714),877104,2525113,0],#[.parity,.parity,bank2,bank3,bank4,bank5,bank6,bank7,bank8,bank9,bank10,bank11,bank12,bank13,bank14,bank15,bank16,bank17,bank18,bank19,bank20,bank21,bank22,bank23,bank24,bank25,bank26,bank27,bank28,bank29,bank30,bank31,bank32,bank33,bank34,bank35,bank36,bank37,bank38,bank39,bank40],#[#[],#[2],#[3],#[2,4],#[5],#[2,3,6],#[7],#[2,4,8],#[3,9],#[2,5,10],#[11],#[],#[13],#[2,7,14],#[3,5,15],#[2,4,8,16],#[17],#[2,3,6,9,18],#[19],#[],#[3,7,21],#[2,11,22],#[23],#[2,3,4,6,8,12,24],#[5,25],#[2,13,26],#[3,9,27],#[2,4,7,14,28],#[29],#[],#[31],#[2,4,8,16,32],#[3,11,33],#[2,17,34],#[5,7,35],#[],#[37],#[2,19,38],#[3,13,39],#[],#[],#[2,3,6,7,14,21],#[],#[2,4,11,22],#[3,5,9,15],#[2,23],#[],#[],#[7],#[2,5,10,25],#[3,17],#[2,4,13,26],#[],#[2,3,6,9,18,27],#[5,11],#[2,4,7,8,14,28],#[3,19],#[2,29],#[],#[],#[],#[2,31],#[3,7,9,21],#[2,4,8,16,32],#[5,13],#[2,3,6,11,22,33],#[],#[2,4,17,34],#[3,23],#[2,5,7,10,14,35],#[],#[],#[],#[2,37],#[3,5,15,25],#[2,4,19,38],#[7,11],#[2,3,6,13,26,39],#[],#[],#[3,9,27]],#[2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,9223372036854776320,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351]⟩
 
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63
-
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
 end
 section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual
+open Finset
+/- Each overlapping divisor may make its own seat-dependent transfer at a printed label.
+These transfers cancel against the same eighty-one physical owner accounts once, without
+a disjointness assumption between the donor sets of different divisors. -/
+end ElevenPhysicalPinsNearBoard.RealNineGridDual
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+open Finset
+structure PlaceBill where
+ pos:ℤ×ℤ
+ bill:ℤ
+structure Book where
+ loc:Finset (ℤ×ℤ)
+ cap:ℤ×ℤ→ℤ
+def Book.encloses(b:Book)(st:PlaceBill):Prop:=st.pos∈b.loc ∧ st.bill≤b.cap st.pos
+def shift (x y:Cell→ℤ)(p:ℤ×ℤ)(s:Cell):ℤ×ℤ:=(p.1+x s,p.2+y s)
+def takeChair (x y:Cell→ℤ)(w:Cell→Cell→ℤ)(i s:Cell)(st:PlaceBill):PlaceBill:=
+ ⟨shift x y st.pos s,st.bill+w i s⟩
+def walk(x y:Cell→ℤ)(w:Cell→Cell→ℤ)(q:Cell→Cell):(L:List Cell)→PlaceBill→PlaceBill
+ | [],st=>st
+ | i::xs,st=>walk x y w q xs (takeChair x y w i (q i) st)
+def transfers(x y:Cell→ℤ)(w:Cell→Cell→ℤ)(S:Cell→Finset Cell)(i:Cell)(u v:Book):Prop:=
+ ∀p∈u.loc,∀s∈S i,shift x y p s∈v.loc ∧ u.cap p+w i s≤v.cap (shift x y p s)
+inductive PrefixChain(x y:Cell→ℤ)(w:Cell→Cell→ℤ)(S:Cell→Finset Cell): List Cell→Book→Book→Prop where
+ | nil (u:Book):PrefixChain x y w S [] u u
+ | cons {i xs u v z}:transfers x y w S i u v → PrefixChain x y w S xs v z → PrefixChain x y w S (i::xs) u z
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+open Finset
+structure Rectangle where
+ left : ℤ
+ bottom : ℤ
+ width : ℕ
+ height : ℕ
+ vals : Array ℤ
+def Rectangle.pos (r:Rectangle)(j:Fin r.width)(k:Fin r.height):ℤ×ℤ :=
+ (r.left+(j.val:ℤ),r.bottom+(k.val:ℤ))
+def Rectangle.salary (r:Rectangle)(p:ℤ×ℤ):ℤ :=
+ r.vals[(p.1-r.left).toNat*r.height+(p.2-r.bottom).toNat]?.getD 0
+noncomputable def Rectangle.book (r:Rectangle):Book where
+ loc := (Icc r.left (r.left+(r.width:ℤ)-1)).product (Icc r.bottom (r.bottom+(r.height:ℤ)-1))
+ cap := r.salary
+def Rectangle.within (r:Rectangle)(p:ℤ×ℤ):Prop:=
+ r.left≤p.1 ∧ p.1<r.left+(r.width:ℤ) ∧ r.bottom≤p.2 ∧ p.2<r.bottom+(r.height:ℤ)
+instance (r:Rectangle)(p:ℤ×ℤ): Decidable (r.within p) := by unfold Rectangle.within; infer_instance
+def atEdge (x y:Cell→ℤ)(w:Cell→Cell→ℤ)(i:Cell)(u v:Rectangle)(j:Fin u.width)(k:Fin u.height)(s:Cell):Bool:=
+ let p:=u.pos j k
+ let next:=shift x y p s
+ decide (v.within next ∧ u.salary p+w i s≤v.salary next)
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+open Finset
+theorem sumOfListedOwners (L:List Cell)(good:L.Nodup)(f:Cell→ℤ):
+ (∑i∈L.toFinset,f i)=(L.map f).sum:=by
+ induction L with
+ | nil=>simp
+ | cons i xs ih=>
+  have h:=List.nodup_cons.mp good
+  simp [List.toFinset_cons,h.1,ih h.2]
+theorem trueFixedAndFreeAxis(q:Board)(f:ReifiedOriginal.Frame)(held:f.holds q)
+ (d:ℕ)(v:Cell→ℤ)(half:Cell→ℤ)(coord:∀s,v s=2*half s)
+ (P L:List Cell)(physical:labels d=(P++L).toFinset)(distinct:(P++L).Nodup)
+ (pinned:∀i∈P,i∈f.pinned)(off:ℤ)(numeric:(P.map (fun i=>half (f.pos i))).sum=off):
+ (∑i∈labels d,v (q i))=2*(off+(L.map (fun i=>half (q i))).sum):=by
+ have fix:(P.map (fun i=>half (q i)))=(P.map (fun i=>half (f.pos i))):=by
+  apply List.map_congr_left
+  intro i hi
+  rw [held i (pinned i hi)]
+ calc
+  _ = (∑i∈labels d,2*half (q i)):=by apply Finset.sum_congr rfl; intro i _; exact coord _
+  _ = 2*(∑i∈labels d,half (q i)):=by rw [Finset.mul_sum]
+  _ = _:=by rw [physical,sumOfListedOwners (P++L) distinct, List.map_append,List.sum_append,fix,numeric]
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.PublicNineGrid
+open Finset TwoPhysicalCoordinates
+/- The printed tiles 32 and 64 contribute to BOTH genuine banks on the same board.
+Nothing in the original forty-bank identity requires their physical placements to decouple. -/
+theorem exactFewOwnerBank (c:Sheet)(q:Board)(held:c.frame.holds q)(d:ℕ)
+ (P L:List Cell)(X Y:Cell→ℤ)(coord:∀s,x s=2*X s ∧ y s=2*Y s)
+ (sh:labels d=(P++L).toFinset)(nd:(P++L).Nodup)(ndL:L.Nodup)
+ (pin:∀i∈P,i∈c.frame.pinned)(ox oy:ℤ)
+ (px:(P.map (fun i=>X (c.frame.pos i))).sum=ox)(py:(P.map (fun i=>Y (c.frame.pos i))).sum=oy)
+ (off:∀i∉L,(c.purse d).pays i=false):
+ bank c.scale c.pay q d =
+  4*c.scale*(d.totient:ℤ)*((ox+(L.map (fun i=>X (q i))).sum)^2+(oy+(L.map (fun i=>Y (q i))).sum)^2)
+  +(L.map (fun i=>c.pay d i (q i))).sum:=by
+ have sx:=trueFixedAndFreeAxis q c.frame held d x X (fun s=>(coord s).1) P L sh nd pin ox px
+ have sy:=trueFixedAndFreeAxis q c.frame held d y Y (fun s=>(coord s).2) P L sh nd pin oy py
+ have keep:(∑i∈L.toFinset,c.pay d i (q i))=∑i,c.pay d i (q i):=by
+  apply Finset.sum_subset (Finset.subset_univ _)
+  intro i _ nh
+  exact (c.purse d).nothingFromOtherTiles (c.rate d) i (q i) (off i (by simpa using nh))
+ unfold bank scatter
+ rw [sx,sy,←keep,sumOfListedOwners L ndL]
+ ring
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.PublicNineGrid
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.PublicNineGrid
+open Finset TwoPhysicalCoordinates
+theorem namedOwnersAndOneBank (c:Sheet)(q:Board)(m:ℕ)(owners:Finset Cell)(d0:ℕ)(inRange:d0∈Icc 1 40)
+ (pos:0<c.scale)(frame:c.frame.holds q)(per:∀i,c.extra i (q i)=true)(seats:c.frame.matches m)
+ (all:allPayments c m)(menu:decide c.exactMenu=true):
+ c.scale*original q + (∑i∈owners,(c.row i+c.col (q i)-c.salary i (q i))) + (bank c.scale c.pay q d0-c.low d0) ≤ c.total:=by
+ have base(d:ℕ)(hd:d∈Icc 1 40):0 ≤ bank c.scale c.pay q d-c.low d :=
+  sub_nonneg.mpr (genuineBillForOneDivisor c q m pos frame seats all d hd)
+ have paid:(∑d∈({d0}:Finset ℕ),(bank c.scale c.pay q d-c.low d)) ≤
+  ∑d∈Icc 1 40,(bank c.scale c.pay q d-c.low d):=by
+   apply Finset.sum_le_sum_of_subset_of_nonneg (Finset.singleton_subset_iff.mpr inRange)
+   intro d hd _;exact base d hd
+ simp only [Finset.sum_singleton,Finset.sum_sub_distrib] at paid
+ have nonneg(i:Cell):0≤c.row i+c.col (q i)-c.salary i (q i):=sub_nonneg.mpr (of_decide_eq_true (everyRelevantRow c m seats all i) (q i) (c.permitted q frame per i))
+ have charged:(∑i∈owners,(c.row i+c.col (q i)-c.salary i (q i)))≤∑i,(c.row i+c.col (q i)-c.salary i (q i)):=Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ owners) (fun i _ _=>nonneg i)
+ have income:(∑j,prize c.scale c.pay j (q j))=∑j,c.salary j (q j):=
+  Finset.sum_congr rfl fun j _=>c.trueSalary j _ menu
+ have wholeCost:(∑i,(c.row i+c.col (q i)-c.salary i (q i)))=(∑i,c.row i)+(∑s,c.col s)-∑i,c.salary i (q i):=by rw [Finset.sum_sub_distrib,Finset.sum_add_distrib,Equiv.sum_comp q c.col]
+ rw [wholeCost] at charged
+ rw [exactPayroll,income]
+ change _≤((∑i,c.row i)+∑s,c.col s)-∑d∈Icc 1 40,c.low d
+ omega
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.PublicNineGrid
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+def chairs0:List Cell:=([2,3,4,5,6,7,9,10,11,12,13,14,15,16,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,54,55,56,57,58,59,60,61,63,64,65,66,67,68,69,70,71,74,75,76,77,78,79]:List Cell)
+def X(s:Cell):ℤ:=((s.val/9:ℕ):ℤ)-4
+def Y(s:Cell):ℤ:=((s.val%9:ℕ):ℤ)-4
+theorem doubled(s:Cell):x s=2*X s ∧ y s=2*Y s:=by constructor <;> simp only [x,y,X,Y] <;> ring
+def credit23(s:Cell):ℤ:=(#[0,0,1044629,651722,551780,662453,1071413,1988402,0,1984360,785381,276132,82827,41394,86310,291001,810831,0,1047253,273294,13195,(-335),15293,1406,18677,294243,1095381,645103,82058,(-925),150461,218045,150461,2559,91305,674502,556453,41395,15293,218045,285629,218045,15293,45058,590906,657149,82802,(-361),150461,218045,150461,3303,92638,0,1065922,275909,14527,792,15293,2534,20163,296859,0,1981912,794302,280054,86414,45057,89898,294924,819753,2009318,0,0,1109587,659053,559111,669784,1100018,1995387,0]:Array ℤ)[s.val]?.getD 0
+def credit46(s:Cell):ℤ:=(#[0,0,542220,272193,213211,282924,569004,1281193,0,1277151,364892,60443,(-9982),(-10455),(-6499),75312,390342,0,544844,57605,2306,111656,168244,113397,7788,78554,592972,265574,(-10751),111066,385332,493876,385332,114550,(-1504),294973,217884,(-10454),168244,493876,602420,493876,168244,(-6791),252337,277620,(-10007),111630,385332,493876,385332,115294,(-171),0,563513,60220,3638,112783,168244,114525,9274,81170,0,1274703,373813,64365,(-6395),(-6792),(-2911),79235,399264,1302109,0,0,607178,279524,220542,290255,597609,1288178,0]:Array ℤ)[s.val]?.getD 0
+def credit69(s:Cell):ℤ:=(#[0,0,401704,173814,128297,182803,425004,1064642,0,1066415,253637,19997,(-8291),4701,(-6550),31382,273861,0,405506,17748,33258,184745,254798,184744,35256,33471,446666,168962,(-7882),184744,501147,623156,499405,184744,(-3861),191393,135326,6469,255976,623745,745754,622003,252492,4906,162811,180444,(-7702),184744,500583,622592,498841,184924,(-3092),0,423047,19235,33462,184744,253670,184744,35614,34959,0,1062275,260866,22227,(-6396),6672,(-4654),33613,281091,1082713,0,0,464406,178889,133372,187878,451353,1069371,0]:Array ℤ)[s.val]?.getD 0
+def pairBill(k:ℕ):ℤ:=(#[1000000000,1000000000,1000000000,1000000000,1586849,1193942,923915,823973,764991,834704,945377,1231457,1640417,2352606,3269595,1000000000,1000000000,1000000000,1000000000,2321780,1327601,818352,548325,355020,296038,254605,299521,369234,573925,860005,1379835,2092024,1000000000,1000000000,3261511,2062532,1150273,641024,336575,143270,72845,31412,30939,34895,79811,161622,366313,681343,1201173,2376574,1000000000,2324404,1330225,638186,333737,73638,3213,(-10317),(-10790),(-8576),(-9049),(-5093),12178,93989,369555,684585,1403803,1000000000,1592097,818138,330899,70800,15501,(-10907),(-11380),(-7424),20983,(-7423),(-7896),(-3940),26465,97231,372797,887215,1688353,1189947,538868,139663,2444,(-11086),4542,(-9345),7926,4865,5311,(-1839),8794,(-98),17173,169859,589216,1267474,910677,347632,71307,(-11676),(-10789),(-10343),(-10816),(-8192),17599,(-6679),(-7152),(-3196),(-5385),1055,89801,386278,969475,822027,299942,30644,(-11379),(-10342),4545,(-9190),(-9663),(-7448),(-7921),(-3965),13664,1235,(-4232),43554,340031,885879,774337,259279,30941,(-11112),16833,3098,17599,(-7448),22315,(-1865),23081,10322,27951,1799,38267,297395,843243,834073,300686,31388,(-10815),(-9959),4542,(-8217),(-7151),(-4989),(-7152),(-1505),13789,1030,(-3488),44887,344975,2397490,934769,360422,72795,(-10368),(-9662),(-7320),(-7920),(-6704),18931,(-3836),(-5999),(-352),(-4257),3132,92467,549196,1976611,1220662,553529,143022,4520,(-9215),5286,(-7473),10156,6941,8898,621,12382,2363,19992,173808,990170,1893015,1629435,839422,336129,74747,18165,(-6756),(-7153),(-3272),23801,(-3092),(-3489),392,29437,101333,378029,1394747,1000000000,2340625,1357815,649722,340274,78892,8132,(-5603),(-6000),(-3861),(-4258),(-377),17252,99398,376094,696123,1598968,1000000000,3256615,2069005,1168115,653867,344419,150779,80019,38662,38265,42146,86987,169133,374159,694188,1219017,2121862,3311427,1000000000,1000000000,2384290,1401480,887232,559578,365938,306956,265599,310440,380153,585179,892533,1417362,2107931,3297496,1000000000,1000000000,1000000000,1000000000,1000000000,1716765,1266231,938577,838635,779653,849366,960039,1267393,1697627,2388196,3283565,1000000000,1000000000]:Array ℤ)[k]?.getD 0
+def kg(s t:Cell):ℕ:=(s.val/9+t.val/9)*17+(s.val%9+t.val%9)
+def oneBill(s:Cell)(k:ℕ):ℤ:=22528*((X s+(k/17:ℕ)-8)^2+(Y s+(k%17:ℕ)-8)^2)+credit69 s-((-9440))+pairBill k
+def correctPair(s t:Cell):Bool:= decide (pairBill (kg s t) ≤  credit23 s+credit46 t)
+def correctThird(s:Cell)(k:ℕ):Bool:= decide ((7826:ℤ) ≤ oneBill s k)
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+end
+section
+namespace OneIntegralCentroidOnRealNineGridChairs
+abbrev Cell := Fin 81
+def row (s:Cell) : ℤ := ((s.val/9:ℕ):ℤ)-4
+def col (s:Cell) : ℤ := ((s.val%9:ℕ):ℤ)-4
+def forced (u v:Cell) : Cell := ⟨((12-(u.val/9+v.val/9))*9+(12-(u.val%9+v.val%9)))%81,Nat.mod_lt _ (by decide)⟩
+theorem oneSquare (z:ℤ)(nz:z≠0):1  ≤  z^2:=by
+ by_cases pos:0<z
+ · have zp:1 ≤ z:=by omega
+   nlinarith only [sq_nonneg (z-1),zp]
+ · have zn:z ≤ -1:=by omega
+   nlinarith only [sq_nonneg (z+1),zn]
+theorem integralMoment (x y:ℤ)(h:x≠0 ∨ y≠0):1  ≤  x^2 + y^2:=by
+ rcases h with hx|hy
+ · linarith only [oneSquare x hx,sq_nonneg y]
+ · linarith only [oneSquare y hy,sq_nonneg x]
+theorem zeroForcesThird(u v s:Cell)(hx:row u+row v+row s=0)(hy:col u+col v+col s=0):s=forced u v:=by
+ unfold row at hx
+ unfold col at hy
+ have sr:s.val/9=12-(u.val/9+v.val/9):=by omega
+ have sc:s.val%9=12-(u.val%9+v.val%9):=by omega
+ apply Fin.ext
+ change s.val=((12-(u.val/9+v.val/9))*9+(12-(u.val%9+v.val%9)))%81
+ rw [← sr,← sc]
+ have hb:=s.isLt
+ omega
+theorem allRealInvoices
+ (eligible cheapU cheapV:List Cell)(a b c:Cell→ℤ)(minA minB minC highA highB rate base target:ℤ)
+ (rateNonneg:0 ≤ rate)(nonzeroPays:target ≤ rate+minA+minB+minC+base)
+ (expensiveUPays:target ≤ highA+minB+minC+base)(expensiveVPays:target ≤ minA+highB+minC+base)
+ (prices:∀s∈eligible, minA ≤ a s ∧ minB ≤ b s ∧ minC ≤ c s ∧ (s∈cheapU ∨ highA ≤ a s) ∧ (s∈cheapV ∨ highB ≤ b s))
+ (exactZero:∀u∈cheapU,∀v∈cheapV,let s:=forced u v; s∈eligible → row u+row v+row s=0 → col u+col v+col s=0 → target ≤ a u+b v+c s+base)
+ (u v s:Cell)(hu:u∈eligible)(hv:v∈eligible)(hs:s∈eligible):
+ target ≤ rate*((row u+row v+row s)^2+(col u+col v+col s)^2)+a u+b v+c s+base:=by
+ have Fu:=prices u hu
+ have Fv:=prices v hv
+ have Fs:=prices s hs
+ by_cases zero:row u+row v+row s=0 ∧ col u+col v+col s=0
+ · obtain ⟨zx,zy⟩:=zero
+   rw [zx,zy]
+   simp only [zero_pow (by decide:2≠0),add_zero,mul_zero,zero_add]
+   rcases Fu.2.2.2.1 with cu|au
+   · rcases Fv.2.2.2.2 with cv|bv
+     · have b0:=exactZero u cu v cv
+       dsimp only at b0
+       rw [← zeroForcesThird u v s zx zy] at b0
+       exact b0 hs zx zy
+     · linarith only [expensiveVPays,Fu.1,bv,Fs.2.2.1]
+   · linarith only [expensiveUPays,au,Fv.2.1,Fs.2.2.1]
+ · have nz:row u+row v+row s≠0 ∨ col u+col v+col s≠0:=by tauto
+   have paid:=mul_le_mul_of_nonneg_left (integralMoment _ _ nz) rateNonneg
+   linarith only [paid,nonzeroPays,Fu.1,Fv.2.1,Fs.2.2.1]
+end OneIntegralCentroidOnRealNineGridChairs
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+def cheap23:List Cell:=([20,21,22,23,29,33,38,42,47,51,56,57,58,59]:List Cell)
+def cheap46:List Cell:=([12,13,14,20,28,34,37,43,46,52,56,66,67,68]:List Cell)
+def actualFloors(s:Cell):Prop:=(-925) ≤ credit23 s ∧ (-10751) ≤ credit46 s ∧ (-8291) ≤ credit69 s ∧ (s∈cheap23 ∨ 17428 ≤ credit23 s) ∧ (s∈cheap46 ∨ 7602 ≤ credit46 s)
+instance (s:Cell):Decidable (actualFloors s):=by unfold actualFloors; infer_instance
+theorem everyFloor:chairs0.all (fun s=>decide (actualFloors s))=true:=by decide +kernel
+def exceptionalPair(u v:Cell):Bool:=let s:=OneIntegralCentroidOnRealNineGridChairs.forced u v; decide (s∈chairs0 → X u+X v+X s=0 → Y u+Y v+Y s=0 → (7826:ℤ)  ≤  credit23 u+credit46 v+credit69 s+9440)
+theorem everyZero:cheap23.all (fun u=>cheap46.all (exceptionalPair u))=true:=by decide +kernel
+theorem algebraicPriced(u v s:Cell)(hu:u∈chairs0)(hv:v∈chairs0)(hs:s∈chairs0):(7826:ℤ)  ≤  22528*((X u+X v+X s)^2+(Y u+Y v+Y s)^2)+credit23 u+credit46 v+credit69 s-((-9440)):=by
+ have H:=OneIntegralCentroidOnRealNineGridChairs.allRealInvoices chairs0 cheap23 cheap46 credit23 credit46 credit69 (-925) (-10751) (-8291) 17428 7602 22528 9440 7826 (by decide) (by decide) (by decide) (by decide) (fun t ht=>of_decide_eq_true (List.all_eq_true.mp everyFloor _ ht)) (fun u hu v hv=>of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp everyZero _ hu) _ hv)) u v s hu hv hs
+ simpa only [X,Y,OneIntegralCentroidOnRealNineGridChairs.row,OneIntegralCentroidOnRealNineGridChairs.col,sub_neg_eq_add] using H
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+theorem bank23(q:Board)(held:chart.frame.holds q): bank chart.scale chart.pay q 23-chart.low 23=22528*((X (q 22)+X (q 45)+X (q 68))^2+(Y (q 22)+Y (q 45)+Y (q 68))^2)+chart.pay 23 22 (q 22)+chart.pay 23 45 (q 45)+chart.pay 23 68 (q 68)-((-9440)):=by
+ have off:∀i:Cell,i∉([22,45,68]:List Cell)→(chart.purse 23).pays i=false:=by decide +kernel
+ have h:=exactFewOwnerBank chart q held 23 [] [22,45,68] X Y doubled (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) 0 0 (by decide +kernel) (by decide +kernel) off
+ have coeff:4*chart.scale*((23:ℕ).totient:ℤ)=22528:=by decide +kernel
+ have bound:chart.low 23=(-9440):=by decide +kernel
+ rw [h,coeff,bound]
+ simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]
+ ring
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+def original23(s:Cell):ℤ:=chart.pay 23 22 s+(chart.row 22+chart.col s-chart.salary 22 s)
+theorem free23:∀s:Cell,chart.allows 22 s=true→s∈chairs0:=by decide +kernel
+theorem credited23(s:Cell)(h:s∈chairs0):credit23 s=original23 s:=by
+ have c23at0 : ([2,3,4,5,6,7]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at1 : ([9,10,11,12,13,14]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at2 : ([15,16,18,19,20,21]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at3 : ([22,23,24,25,26,27]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at4 : ([28,29,30,31,32,33]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at5 : ([34,35,36,37,38,39]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at6 : ([40,41,42,43,44,45]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at7 : ([46,47,48,49,50,51]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at8 : ([52,54,55,56,57,58]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at9 : ([59,60,61,63,64,65]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at10 : ([66,67,68,69,70,71]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at11 : ([74,75,76,77,78,79]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have all:chairs0.all (fun s=>decide (credit23 s=original23 s))=true:=by
+  change (([2,3,4,5,6,7]:List Cell) ++ ([9,10,11,12,13,14]:List Cell) ++ ([15,16,18,19,20,21]:List Cell) ++ ([22,23,24,25,26,27]:List Cell) ++ ([28,29,30,31,32,33]:List Cell) ++ ([34,35,36,37,38,39]:List Cell) ++ ([40,41,42,43,44,45]:List Cell) ++ ([46,47,48,49,50,51]:List Cell) ++ ([52,54,55,56,57,58]:List Cell) ++ ([59,60,61,63,64,65]:List Cell) ++ ([66,67,68,69,70,71]:List Cell) ++ ([74,75,76,77,78,79]:List Cell)).all _=true
+  simp only [List.all_append,c23at0,c23at1,c23at2,c23at3,c23at4,c23at5,c23at6,c23at7,c23at8,c23at9,c23at10,c23at11,Bool.and_true]
+ exact of_decide_eq_true (List.all_eq_true.mp all s h)
+
+def original46(s:Cell):ℤ:=chart.pay 23 45 s+(chart.row 45+chart.col s-chart.salary 45 s)
+theorem free46:∀s:Cell,chart.allows 45 s=true→s∈chairs0:=by decide +kernel
+theorem credited46(s:Cell)(h:s∈chairs0):credit46 s=original46 s:=by
+ have c46at0 : ([2,3,4,5,6,7]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at1 : ([9,10,11,12,13,14]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at2 : ([15,16,18,19,20,21]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at3 : ([22,23,24,25,26,27]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at4 : ([28,29,30,31,32,33]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at5 : ([34,35,36,37,38,39]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at6 : ([40,41,42,43,44,45]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at7 : ([46,47,48,49,50,51]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at8 : ([52,54,55,56,57,58]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at9 : ([59,60,61,63,64,65]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at10 : ([66,67,68,69,70,71]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at11 : ([74,75,76,77,78,79]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have all:chairs0.all (fun s=>decide (credit46 s=original46 s))=true:=by
+  change (([2,3,4,5,6,7]:List Cell) ++ ([9,10,11,12,13,14]:List Cell) ++ ([15,16,18,19,20,21]:List Cell) ++ ([22,23,24,25,26,27]:List Cell) ++ ([28,29,30,31,32,33]:List Cell) ++ ([34,35,36,37,38,39]:List Cell) ++ ([40,41,42,43,44,45]:List Cell) ++ ([46,47,48,49,50,51]:List Cell) ++ ([52,54,55,56,57,58]:List Cell) ++ ([59,60,61,63,64,65]:List Cell) ++ ([66,67,68,69,70,71]:List Cell) ++ ([74,75,76,77,78,79]:List Cell)).all _=true
+  simp only [List.all_append,c46at0,c46at1,c46at2,c46at3,c46at4,c46at5,c46at6,c46at7,c46at8,c46at9,c46at10,c46at11,Bool.and_true]
+ exact of_decide_eq_true (List.all_eq_true.mp all s h)
+
+def original69(s:Cell):ℤ:=chart.pay 23 68 s+(chart.row 68+chart.col s-chart.salary 68 s)
+theorem free69:∀s:Cell,chart.allows 68 s=true→s∈chairs0:=by decide +kernel
+theorem credited69(s:Cell)(h:s∈chairs0):credit69 s=original69 s:=by
+ have c69at0 : ([2,3,4,5,6,7]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at1 : ([9,10,11,12,13,14]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at2 : ([15,16,18,19,20,21]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at3 : ([22,23,24,25,26,27]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at4 : ([28,29,30,31,32,33]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at5 : ([34,35,36,37,38,39]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at6 : ([40,41,42,43,44,45]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at7 : ([46,47,48,49,50,51]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at8 : ([52,54,55,56,57,58]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at9 : ([59,60,61,63,64,65]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at10 : ([66,67,68,69,70,71]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at11 : ([74,75,76,77,78,79]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have all:chairs0.all (fun s=>decide (credit69 s=original69 s))=true:=by
+  change (([2,3,4,5,6,7]:List Cell) ++ ([9,10,11,12,13,14]:List Cell) ++ ([15,16,18,19,20,21]:List Cell) ++ ([22,23,24,25,26,27]:List Cell) ++ ([28,29,30,31,32,33]:List Cell) ++ ([34,35,36,37,38,39]:List Cell) ++ ([40,41,42,43,44,45]:List Cell) ++ ([46,47,48,49,50,51]:List Cell) ++ ([52,54,55,56,57,58]:List Cell) ++ ([59,60,61,63,64,65]:List Cell) ++ ([66,67,68,69,70,71]:List Cell) ++ ([74,75,76,77,78,79]:List Cell)).all _=true
+  simp only [List.all_append,c69at0,c69at1,c69at2,c69at3,c69at4,c69at5,c69at6,c69at7,c69at8,c69at9,c69at10,c69at11,Bool.and_true]
+ exact of_decide_eq_true (List.all_eq_true.mp all s h)
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
 open Finset PublicNineGrid
 theorem chairs : chart.frame.matches freeChairs := by decide +kernel
-theorem total : chart.total=1224051652 := by decide +kernel
+theorem total : chart.total=306039441 := by decide +kernel
 
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63
-
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
 end
 section
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
 open Finset PublicNineGrid
-theorem settledOriginalDivisors0 : paidDivisorPage chart freeChairs 0=true := by
+theorem joinedRealR0 : (∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true)) ∧ (paidOwnerPage chart freeChairs 0=true) ∧ (∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true)) ∧ (paidOwnerPage chart freeChairs 1=true) ∧ (∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true)) ∧ (paidOwnerPage chart freeChairs 2=true) := by
+ have menu0 : ∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true) := by decide +kernel
+ have row0 : paidOwnerPage chart freeChairs 0=true := by decide +kernel
+ have menu1 : ∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true) := by decide +kernel
+ have row1 : paidOwnerPage chart freeChairs 1=true := by decide +kernel
+ have menu2 : ∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true) := by decide +kernel
+ have row2 : paidOwnerPage chart freeChairs 2=true := by decide +kernel
+ exact ⟨menu0,row0,menu1,row1,menu2,row2⟩
+theorem menu0 : ∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true) := joinedRealR0.1
+theorem row0 : paidOwnerPage chart freeChairs 0=true := joinedRealR0.2.1
+theorem menu1 : ∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true) := joinedRealR0.2.2.1
+theorem row1 : paidOwnerPage chart freeChairs 1=true := joinedRealR0.2.2.2.1
+theorem menu2 : ∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true) := joinedRealR0.2.2.2.2.1
+theorem row2 : paidOwnerPage chart freeChairs 2=true := joinedRealR0.2.2.2.2.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+open Finset PublicNineGrid
+theorem joinedRealR1 : (∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true)) ∧ (paidOwnerPage chart freeChairs 3=true) ∧ (∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true)) ∧ (paidOwnerPage chart freeChairs 4=true) ∧ (∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true)) ∧ (paidOwnerPage chart freeChairs 5=true) := by
+ have menu3 : ∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true) := by decide +kernel
+ have row3 : paidOwnerPage chart freeChairs 3=true := by decide +kernel
+ have menu4 : ∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true) := by decide +kernel
+ have row4 : paidOwnerPage chart freeChairs 4=true := by decide +kernel
+ have menu5 : ∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true) := by decide +kernel
+ have row5 : paidOwnerPage chart freeChairs 5=true := by decide +kernel
+ exact ⟨menu3,row3,menu4,row4,menu5,row5⟩
+theorem menu3 : ∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true) := joinedRealR1.1
+theorem row3 : paidOwnerPage chart freeChairs 3=true := joinedRealR1.2.1
+theorem menu4 : ∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true) := joinedRealR1.2.2.1
+theorem row4 : paidOwnerPage chart freeChairs 4=true := joinedRealR1.2.2.2.1
+theorem menu5 : ∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true) := joinedRealR1.2.2.2.2.1
+theorem row5 : paidOwnerPage chart freeChairs 5=true := joinedRealR1.2.2.2.2.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+open Finset PublicNineGrid
+theorem joinedRealR2 : (∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true)) ∧ (paidOwnerPage chart freeChairs 6=true) ∧ (∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true)) ∧ (paidOwnerPage chart freeChairs 7=true) ∧ (∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true)) ∧ (paidOwnerPage chart freeChairs 8=true) := by
+ have menu6 : ∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true) := by decide +kernel
+ have row6 : paidOwnerPage chart freeChairs 6=true := by decide +kernel
+ have menu7 : ∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true) := by decide +kernel
+ have row7 : paidOwnerPage chart freeChairs 7=true := by decide +kernel
+ have menu8 : ∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true) := by decide +kernel
+ have row8 : paidOwnerPage chart freeChairs 8=true := by decide +kernel
+ exact ⟨menu6,row6,menu7,row7,menu8,row8⟩
+theorem menu6 : ∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true) := joinedRealR2.1
+theorem row6 : paidOwnerPage chart freeChairs 6=true := joinedRealR2.2.1
+theorem menu7 : ∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true) := joinedRealR2.2.2.1
+theorem row7 : paidOwnerPage chart freeChairs 7=true := joinedRealR2.2.2.2.1
+theorem menu8 : ∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true) := joinedRealR2.2.2.2.2.1
+theorem row8 : paidOwnerPage chart freeChairs 8=true := joinedRealR2.2.2.2.2.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+open Finset PublicNineGrid
+theorem joinedRealD0 : (paidDivisorPage chart freeChairs 0=true) ∧ (paidDivisorPage chart freeChairs 1=true) := by
  have pay1 : (chart.purse 1).quickAccept chart.frame freeChairs 1 (chart.rate 1)=true := by decide +kernel
  have pay2 : (chart.purse 2).quickAccept chart.frame freeChairs 2 (chart.rate 2)=true := acceptsTheOriginalBank _ _ _ _ _ 0 0 124 118 (by decide +kernel)
- have pay3 : (chart.purse 3).quickAccept chart.frame freeChairs 3 (chart.rate 3)=true := acceptsTheOriginalBank _ _ _ _ _ 663936 (-66360) 87 82 (by decide +kernel)
- have pay4 : (chart.purse 4).quickAccept chart.frame freeChairs 4 (chart.rate 4)=true := acceptsTheOriginalBank _ _ _ _ _ 730296 2323776 52 46 (by decide +kernel)
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay1
- · exact pay2
- · exact pay3
- · exact pay4
-
-theorem settledOriginalDivisors1 : paidDivisorPage chart freeChairs 1=true := by
- have pay5 : (chart.purse 5).quickAccept chart.frame freeChairs 5 (chart.rate 5)=true := acceptsTheOriginalBank _ _ _ _ _ 730296 2323776 41 40 (by decide +kernel)
- have pay6 : (chart.purse 6).quickAccept chart.frame freeChairs 6 (chart.rate 6)=true := acceptsTheOriginalBank _ _ _ _ _ 730296 2323776 31 26 (by decide +kernel)
- have pay7 : (chart.purse 7).quickAccept chart.frame freeChairs 7 (chart.rate 7)=true := acceptsTheOriginalBank _ _ _ _ _ 730296 2323776 44 44 (by decide +kernel)
- have pay8 : (chart.purse 8).quickAccept chart.frame freeChairs 8 (chart.rate 8)=true := acceptsTheOriginalBank _ _ _ _ _ 8508240 (-7977144) 31 23 (by decide +kernel)
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay5
- · exact pay6
- · exact pay7
- · exact pay8
-
-theorem settledOriginalDivisors2 : paidDivisorPage chart freeChairs 2=true := by
- have pay9 : (chart.purse 9).quickAccept chart.frame freeChairs 9 (chart.rate 9)=true := acceptsTheOriginalBank _ _ _ _ _ 1593480 2323776 28 27 (by decide +kernel)
+ have pay3 : (chart.purse 3).quickAccept chart.frame freeChairs 3 (chart.rate 3)=true := acceptsTheOriginalBank _ _ _ _ _ 236880 731640 87 82 (by decide +kernel)
+ have pay4 : (chart.purse 4).quickAccept chart.frame freeChairs 4 (chart.rate 4)=true := acceptsTheOriginalBank _ _ _ _ _ 312480 1183560 52 46 (by decide +kernel)
+ have band0 : paidDivisorPage chart freeChairs 0=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay1
+  · exact pay2
+  · exact pay3
+  · exact pay4
+ have pay5 : (chart.purse 5).quickAccept chart.frame freeChairs 5 (chart.rate 5)=true := acceptsTheOriginalBank _ _ _ _ _ 236880 731640 41 40 (by decide +kernel)
+ have pay6 : (chart.purse 6).quickAccept chart.frame freeChairs 6 (chart.rate 6)=true := acceptsTheOriginalBank _ _ _ _ _ (-1627080) (-1799280) 31 27 (by decide +kernel)
+ have pay7 : (chart.purse 7).quickAccept chart.frame freeChairs 7 (chart.rate 7)=true := acceptsTheOriginalBank _ _ _ _ _ 236880 731640 44 44 (by decide +kernel)
+ have pay8 : (chart.purse 8).quickAccept chart.frame freeChairs 8 (chart.rate 8)=true := by decide +kernel
+ have band1 : paidDivisorPage chart freeChairs 1=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay5
+  · exact pay6
+  · exact pay7
+  · exact pay8
+ exact ⟨band0,band1⟩
+theorem band0 : paidDivisorPage chart freeChairs 0=true := joinedRealD0.1
+theorem band1 : paidDivisorPage chart freeChairs 1=true := joinedRealD0.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+open Finset PublicNineGrid
+theorem joinedRealD1 : (paidDivisorPage chart freeChairs 2=true) ∧ (paidDivisorPage chart freeChairs 3=true) := by
+ have pay9 : (chart.purse 9).quickAccept chart.frame freeChairs 9 (chart.rate 9)=true := acceptsTheOriginalBank _ _ _ _ _ 1149960 655200 28 27 (by decide +kernel)
  have pay10 : (chart.purse 10).quickAccept chart.frame freeChairs 10 (chart.rate 10)=true := by decide +kernel
- have pay11 : (chart.purse 11).quickAccept chart.frame freeChairs 11 (chart.rate 11)=true := by decide +kernel
+ have pay11 : (chart.purse 11).quickAccept chart.frame freeChairs 11 (chart.rate 11)=true := acceptsTheOriginalBank _ _ _ _ _ 312480 2201640 28 28 (by decide +kernel)
  have pay12 : (chart.purse 12).quickAccept chart.frame freeChairs 12 (chart.rate 12)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay9
- · exact pay10
- · exact pay11
- · exact pay12
-
-theorem settledOriginalDivisors3 : paidDivisorPage chart freeChairs 3=true := by
+ have band2 : paidDivisorPage chart freeChairs 2=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay9
+  · exact pay10
+  · exact pay11
+  · exact pay12
  have pay13 : (chart.purse 13).quickAccept chart.frame freeChairs 13 (chart.rate 13)=true := by decide +kernel
  have pay14 : (chart.purse 14).quickAccept chart.frame freeChairs 14 (chart.rate 14)=true := by decide +kernel
  have pay15 : (chart.purse 15).quickAccept chart.frame freeChairs 15 (chart.rate 15)=true := by decide +kernel
  have pay16 : (chart.purse 16).quickAccept chart.frame freeChairs 16 (chart.rate 16)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay13
- · exact pay14
- · exact pay15
- · exact pay16
-
-theorem settledOriginalDivisors4 : paidDivisorPage chart freeChairs 4=true := by
+ have band3 : paidDivisorPage chart freeChairs 3=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay13
+  · exact pay14
+  · exact pay15
+  · exact pay16
+ exact ⟨band2,band3⟩
+theorem band2 : paidDivisorPage chart freeChairs 2=true := joinedRealD1.1
+theorem band3 : paidDivisorPage chart freeChairs 3=true := joinedRealD1.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+open Finset PublicNineGrid
+theorem joinedRealD2 : (paidDivisorPage chart freeChairs 4=true) ∧ (paidDivisorPage chart freeChairs 5=true) := by
  have pay17 : (chart.purse 17).quickAccept chart.frame freeChairs 17 (chart.rate 17)=true := by decide +kernel
  have pay18 : (chart.purse 18).quickAccept chart.frame freeChairs 18 (chart.rate 18)=true := by decide +kernel
  have pay19 : (chart.purse 19).quickAccept chart.frame freeChairs 19 (chart.rate 19)=true := by decide +kernel
  have pay20 : (chart.purse 20).quickAccept chart.frame freeChairs 20 (chart.rate 20)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay17
- · exact pay18
- · exact pay19
- · exact pay20
-
-theorem settledOriginalDivisors5 : paidDivisorPage chart freeChairs 5=true := by
+ have band4 : paidDivisorPage chart freeChairs 4=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay17
+  · exact pay18
+  · exact pay19
+  · exact pay20
  have pay21 : (chart.purse 21).quickAccept chart.frame freeChairs 21 (chart.rate 21)=true := by decide +kernel
  have pay22 : (chart.purse 22).quickAccept chart.frame freeChairs 22 (chart.rate 22)=true := by decide +kernel
  have pay23 : (chart.purse 23).quickAccept chart.frame freeChairs 23 (chart.rate 23)=true := by decide +kernel
  have pay24 : (chart.purse 24).quickAccept chart.frame freeChairs 24 (chart.rate 24)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay21
- · exact pay22
- · exact pay23
- · exact pay24
-
-theorem settledOriginalDivisors6 : paidDivisorPage chart freeChairs 6=true := by
+ have band5 : paidDivisorPage chart freeChairs 5=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay21
+  · exact pay22
+  · exact pay23
+  · exact pay24
+ exact ⟨band4,band5⟩
+theorem band4 : paidDivisorPage chart freeChairs 4=true := joinedRealD2.1
+theorem band5 : paidDivisorPage chart freeChairs 5=true := joinedRealD2.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+open Finset PublicNineGrid
+theorem joinedRealD3 : (paidDivisorPage chart freeChairs 6=true) ∧ (paidDivisorPage chart freeChairs 7=true) := by
  have pay25 : (chart.purse 25).quickAccept chart.frame freeChairs 25 (chart.rate 25)=true := by decide +kernel
  have pay26 : (chart.purse 26).quickAccept chart.frame freeChairs 26 (chart.rate 26)=true := by decide +kernel
  have pay27 : (chart.purse 27).quickAccept chart.frame freeChairs 27 (chart.rate 27)=true := by decide +kernel
  have pay28 : (chart.purse 28).quickAccept chart.frame freeChairs 28 (chart.rate 28)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay25
- · exact pay26
- · exact pay27
- · exact pay28
-
-theorem settledOriginalDivisors7 : paidDivisorPage chart freeChairs 7=true := by
+ have band6 : paidDivisorPage chart freeChairs 6=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay25
+  · exact pay26
+  · exact pay27
+  · exact pay28
  have pay29 : (chart.purse 29).quickAccept chart.frame freeChairs 29 (chart.rate 29)=true := by decide +kernel
  have pay30 : (chart.purse 30).quickAccept chart.frame freeChairs 30 (chart.rate 30)=true := by decide +kernel
  have pay31 : (chart.purse 31).quickAccept chart.frame freeChairs 31 (chart.rate 31)=true := by decide +kernel
  have pay32 : (chart.purse 32).quickAccept chart.frame freeChairs 32 (chart.rate 32)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay29
- · exact pay30
- · exact pay31
- · exact pay32
-
-theorem settledOriginalDivisors8 : paidDivisorPage chart freeChairs 8=true := by
+ have band7 : paidDivisorPage chart freeChairs 7=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay29
+  · exact pay30
+  · exact pay31
+  · exact pay32
+ exact ⟨band6,band7⟩
+theorem band6 : paidDivisorPage chart freeChairs 6=true := joinedRealD3.1
+theorem band7 : paidDivisorPage chart freeChairs 7=true := joinedRealD3.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+open Finset PublicNineGrid
+theorem joinedRealD4 : (paidDivisorPage chart freeChairs 8=true) ∧ (paidDivisorPage chart freeChairs 9=true) := by
  have pay33 : (chart.purse 33).quickAccept chart.frame freeChairs 33 (chart.rate 33)=true := by decide +kernel
  have pay34 : (chart.purse 34).quickAccept chart.frame freeChairs 34 (chart.rate 34)=true := by decide +kernel
  have pay35 : (chart.purse 35).quickAccept chart.frame freeChairs 35 (chart.rate 35)=true := by decide +kernel
  have pay36 : (chart.purse 36).quickAccept chart.frame freeChairs 36 (chart.rate 36)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay33
- · exact pay34
- · exact pay35
- · exact pay36
-
-theorem settledOriginalDivisors9 : paidDivisorPage chart freeChairs 9=true := by
+ have band8 : paidDivisorPage chart freeChairs 8=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay33
+  · exact pay34
+  · exact pay35
+  · exact pay36
  have pay37 : (chart.purse 37).quickAccept chart.frame freeChairs 37 (chart.rate 37)=true := by decide +kernel
  have pay38 : (chart.purse 38).quickAccept chart.frame freeChairs 38 (chart.rate 38)=true := by decide +kernel
  have pay39 : (chart.purse 39).quickAccept chart.frame freeChairs 39 (chart.rate 39)=true := by decide +kernel
  have pay40 : (chart.purse 40).quickAccept chart.frame freeChairs 40 (chart.rate 40)=true := by decide +kernel
- apply List.all_eq_true.mpr
- intro t _
- fin_cases t
- · exact pay37
- · exact pay38
- · exact pay39
- · exact pay40
-
-theorem accountedOriginalOwners0 : paidOwnerPage chart freeChairs 0=true ∧ (∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 0 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners1 : paidOwnerPage chart freeChairs 1=true ∧ (∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 1 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners2 : paidOwnerPage chart freeChairs 2=true ∧ (∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 2 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners3 : paidOwnerPage chart freeChairs 3=true ∧ (∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 3 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners4 : paidOwnerPage chart freeChairs 4=true ∧ (∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 4 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners5 : paidOwnerPage chart freeChairs 5=true ∧ (∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 5 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners6 : paidOwnerPage chart freeChairs 6=true ∧ (∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 6 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners7 : paidOwnerPage chart freeChairs 7=true ∧ (∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 7 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem accountedOriginalOwners8 : paidOwnerPage chart freeChairs 8=true ∧ (∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true)) :=
- ⟨FactoredOwners.smallPageCorrect chart freeChairs 8 (by decide +kernel) (by decide +kernel), by decide +kernel⟩
-
-theorem oneSparsePhysicalKernel : allPayments chart freeChairs ∧ decide chart.exactMenu=true := by
- constructor
- · constructor
-   · intro j
-     fin_cases j
-     · exact accountedOriginalOwners0.1
-     · exact accountedOriginalOwners1.1
-     · exact accountedOriginalOwners2.1
-     · exact accountedOriginalOwners3.1
-     · exact accountedOriginalOwners4.1
-     · exact accountedOriginalOwners5.1
-     · exact accountedOriginalOwners6.1
-     · exact accountedOriginalOwners7.1
-     · exact accountedOriginalOwners8.1
-   · intro j
-     fin_cases j
-     · exact settledOriginalDivisors0
-     · exact settledOriginalDivisors1
-     · exact settledOriginalDivisors2
-     · exact settledOriginalDivisors3
-     · exact settledOriginalDivisors4
-     · exact settledOriginalDivisors5
-     · exact settledOriginalDivisors6
-     · exact settledOriginalDivisors7
-     · exact settledOriginalDivisors8
-     · exact settledOriginalDivisors9
- · apply decide_eq_true
-   have test(j k:Fin 9):chart.contributors (tile j k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile j k)=true):=by
-    fin_cases j
-    · exact accountedOriginalOwners0.2 k
-    · exact accountedOriginalOwners1.2 k
-    · exact accountedOriginalOwners2.2 k
-    · exact accountedOriginalOwners3.2 k
-    · exact accountedOriginalOwners4.2 k
-    · exact accountedOriginalOwners5.2 k
-    · exact accountedOriginalOwners6.2 k
-    · exact accountedOriginalOwners7.2 k
-    · exact accountedOriginalOwners8.2 k
-   intro i
-   let j:Fin 9 := ⟨i.val/9,by omega⟩
-   let k:Fin 9 := ⟨i.val%9,Nat.mod_lt _ (by decide)⟩
-   have e:tile j k=i:=Fin.ext (by dsimp [tile,j,k]; omega)
-   exact e ▸ test j k
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63
+ have band9 : paidDivisorPage chart freeChairs 9=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay37
+  · exact pay38
+  · exact pay39
+  · exact pay40
+ exact ⟨band8,band9⟩
+theorem band8 : paidDivisorPage chart freeChairs 8=true := joinedRealD4.1
+theorem band9 : paidDivisorPage chart freeChairs 9=true := joinedRealD4.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
 end
-namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
 open Finset PublicNineGrid
-theorem bound : ∀ q : Fin 81 ≃ Fin 9 × Fin 9, q 59 = (0,0) → q 71 = (0,8) → q 79 = (8,0) →
-   let w := q.trans finProdFinEquiv
-   w 35 = 73 → w 39 = 17 → w 47 = 1 → w 19 = 62 → w 29 = 80 → w 11 = 53 → w 69 ∉ ({7,9,63} : Finset (Fin 81)) → OMA.S_oeis_a261177.val 9 (fun p => (q.symm p).val+1) ≤ 298840 := by
- intro q a b c
- let w := q.trans finProdFinEquiv
- change w 35 = 73 → w 39 = 17 → w 47 = 1 → w 19 = 62 → w 29 = 80 → w 11 = 53 → w 69 ∉ ({7,9,63} : Finset (Fin 81)) → _
- intro h35 h39 h47 h19 h29 h11 h69
- have ra:w 59=0:=by change finProdFinEquiv (q 59)=0;rw [a];decide
- have rb:w 71=8:=by change finProdFinEquiv (q 71)=8;rw [b];decide
- have rc:w 79=72:=by change finProdFinEquiv (q 79)=72;rw [c];decide
- have he : chart.frame.holds w := by
+theorem menus : decide chart.exactMenu=true := by
+ apply decide_eq_true
+ have test(j k:Fin 9):chart.contributors (tile j k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile j k)=true):=by
+  fin_cases j
+  · exact menu0 k
+  · exact menu1 k
+  · exact menu2 k
+  · exact menu3 k
+  · exact menu4 k
+  · exact menu5 k
+  · exact menu6 k
+  · exact menu7 k
+  · exact menu8 k
+ intro i
+ let j:Fin 9 := ⟨i.val/9,by omega⟩
+ let k:Fin 9 := ⟨i.val%9,Nat.mod_lt _ (by decide)⟩
+ have e:tile j k=i:=Fin.ext (by dsimp [tile,j,k]; omega)
+ exact e ▸ test j k
+theorem allBills : allPayments chart freeChairs := by
+ constructor
+ · intro j
+   fin_cases j
+   · exact row0
+   · exact row1
+   · exact row2
+   · exact row3
+   · exact row4
+   · exact row5
+   · exact row6
+   · exact row7
+   · exact row8
+ · intro j
+   fin_cases j
+   · exact band0
+   · exact band1
+   · exact band2
+   · exact band3
+   · exact band4
+   · exact band5
+   · exact band6
+   · exact band7
+   · exact band8
+   · exact band9
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+theorem compactCorrectBoard(q:Board)(held:chart.frame.holds q)(h70:q 69 ∈ ( {9,63}:Finset Cell)):DelacorteNinePhysical.physical q ≤ 298858:=by
+ have ex:∀u v:Cell,(u=69 → v ∈ ({9,63}:Finset Cell)) → chart.extra u v=true:=by decide +kernel
+ have per:∀j,chart.extra j (q j)=true:=by
+  intro j
+  apply ex
+  intro e
+  subst j
+  exact h70
+ have h23:=free23 _ (chart.permitted q held per 22)
+ have h46:=free46 _ (chart.permitted q held per 45)
+ have h69:=free69 _ (chart.permitted q held per 68)
+ have bound:=algebraicPriced _ _ _ h23 h46 h69
+ rw [credited23 _ h23,credited46 _ h46,credited69 _ h69] at bound
+ unfold original23 original46 original69 at bound
+ have pay:=namedOwnersAndOneBank chart q freeChairs ({22,45,68}:Finset Cell) 23 (by decide) (by decide) held per chairs allBills menus
+ have sc:chart.scale=256:=rfl
+ rw [bank23 q held,sc,total] at pay
+ simp only [Finset.sum_insert (by decide:(22:Cell)∉({45,68}:Finset Cell)),Finset.sum_insert (by decide:(45:Cell)∉({68}:Finset Cell)),Finset.sum_singleton] at pay
+ have corr:=DelacorteNinePhysical.scorePaysTheRealSalary q
+ omega
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+def frame : Frame := ⟨{11,19,29,35,39,47,59,71,79},#[0,0,0,0,0,0,0,0,0,0,0,53,0,0,0,0,0,0,0,62,0,0,0,0,0,0,0,0,0,80,0,0,0,0,0,73,0,0,0,17,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,0,0,0,0,72,0]⟩
+def freeChairs : ℕ := 1194754099472802556804860
+def dn2 : Donors := ⟨#[1,3,5,7,9,13,15,17,21,23,25,27,31,33,37,41,43,45,49,51,53,55,57,61,63,65,67,69,73,75,77],#[11,19,29,35,39,47,59,71,79],#[31,0,31,1,31,2,31,3,31,4,31,31,31,5,31,6,31,7,31,31,31,8,31,9,31,10,31,11,31,31,31,12,31,13,31,31,31,14,31,31,31,15,31,16,31,17,31,31,31,18,31,19,31,20,31,21,31,22,31,31,31,23,31,24,31,25,31,26,31,27,31,31,31,28,31,29,31,30,31,31,31]⟩
+def bank2 : Tariff := .axes ⟨dn2,false,#[#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0]],(-248),0,2^60⟩ ⟨dn2,true,#[#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0],#[0,0,0,0,0,0,0,0,0]],(-236),0,2^60⟩
+def dn3 : Donors := ⟨#[2,5,8,14,17,20,23,26,32,38,41,44,50,53,56,62,65,68,74,77,80],#[11,29,35,47,59,71],#[21,21,0,21,21,1,21,21,2,21,21,21,21,21,3,21,21,4,21,21,5,21,21,6,21,21,7,21,21,21,21,21,8,21,21,21,21,21,9,21,21,10,21,21,11,21,21,21,21,21,12,21,21,13,21,21,14,21,21,21,21,21,15,21,21,16,21,21,17,21,21,21,21,21,18,21,21,19,21,21,20]⟩
+def bank3 : Tariff := .axes ⟨dn3,false,#[#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156],#[(-1156),(-867),(-578),(-289),0,289,578,867,1156]],(-174),867,2^60⟩ ⟨dn3,true,#[#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796],#[(-796),(-597),(-398),(-199),0,199,398,597,796]],(-164),(-398),2^60⟩
+def dn4 : Donors := ⟨#[3,7,15,23,27,31,43,51,55,63,67,75],#[11,19,35,39,47,59,71,79],#[12,12,12,0,12,12,12,1,12,12,12,12,12,12,12,2,12,12,12,12,12,12,12,3,12,12,12,4,12,12,12,5,12,12,12,12,12,12,12,12,12,12,12,6,12,12,12,12,12,12,12,7,12,12,12,8,12,12,12,12,12,12,12,9,12,12,12,10,12,12,12,12,12,12,12,11,12,12,12,12,12]⟩
+def bank4 : Tariff := .axes ⟨dn4,false,#[#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300],#[(-1300),(-975),(-650),(-325),0,325,650,975,1300]],(-104),1300,2^60⟩ ⟨dn4,true,#[#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500],#[(-1500),(-1125),(-750),(-375),0,375,750,1125,1500]],(-92),(-750),2^60⟩
+def dn5 : Donors := ⟨#[4,9,14,24,34,44,49,54,64,69,74],#[19,29,39,59,79],#[11,11,11,11,0,11,11,11,11,1,11,11,11,11,2,11,11,11,11,11,11,11,11,11,3,11,11,11,11,11,11,11,11,11,4,11,11,11,11,11,11,11,11,11,5,11,11,11,11,6,11,11,11,11,7,11,11,11,11,11,11,11,11,11,8,11,11,11,11,9,11,11,11,11,10,11,11,11,11,11,11]⟩
+def bank5 : Tariff := .axes ⟨dn5,false,#[#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196]],(-82),(-897),2^60⟩ ⟨dn5,true,#[#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740]],(-80),(-1740),2^60⟩
+def dn6 : Donors := ⟨#[5,17,23,41,53,65,77],#[11,29,35,47,59,71],#[7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,6,7,7,7]⟩
+def bank6 : Tariff := .axes ⟨dn6,false,#[#[0,(-3555),4767,(-10665),(-12713),(-9815),4909,(-1807),134921],#[0,(-660),(-7110),(-9158),45109,2490,(-19823),(-23378),(-19194)],#[0,(-3555),1078469,(-9158),896165,(-16268),319055,(-23378),(-26933)],#[0,(-3555),(-5603),(-9158),(-12713),165449,(-19823),(-23378),(-26933)],#[0,(-3555),(-5603),126431,(-12713),(-16268),(-19823),(-23378),(-26933)],#[0,(-3555),(-5603),(-9158),(-12713),(-16268),(-19823),(-23378),(-26933)],#[0,(-3555),66499,(-9158),(-12713),(-16268),(-19823),(-23378),(-26933)]],(-62),(-105684),2^60⟩ ⟨dn6,true,#[#[0,14984,40634,8190,10238,9060,41339,17248,175906],#[0,29440,8189,12283,43268,16379,15200,17248,21343],#[0,2048,869,105697,9058,118813,15200,35060,19296],#[0,4094,6142,10237,14331,16379,18427,17248,19296],#[0,4094,8189,162520,14331,16379,18427,17248,21343],#[0,4094,8189,12283,14331,16379,18427,17248,21343],#[0,4094,8189,228349,16381,16379,18427,17248,21343]],(-52),60803,2^60⟩
+def dn7 : Donors := ⟨#[6,13,20,27,34,41,48,55,62,69,76],#[],#[11,11,11,11,11,11,0,11,11,11,11,11,11,1,11,11,11,11,11,11,2,11,11,11,11,11,11,3,11,11,11,11,11,11,4,11,11,11,11,11,11,5,11,11,11,11,11,11,6,11,11,11,11,11,11,7,11,11,11,11,11,11,8,11,11,11,11,11,11,9,11,11,11,11,11,11,10,11,11,11,11]⟩
+def bank7 : Tariff := .axes ⟨dn7,false,#[#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196],#[(-1196),(-897),(-598),(-299),0,299,598,897,1196]],(-88),0,2^60⟩ ⟨dn7,true,#[#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740],#[(-1740),(-1305),(-870),(-435),0,435,870,1305,1740]],(-88),0,2^60⟩
+def dn8 : Donors := ⟨#[7,15,23,31,55,63],#[39,47,71,79],#[6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]⟩
+def bank8 : Tariff := .axes ⟨dn8,false,#[#[0,12311,20598,8581,19642,9360,20598,13845,141561],#[0,389,54386,4875,5264,113086,16324,13845,17941],#[0,1314218,8192,1038160,12677,670075,17163,198309,17941],#[0,4096,4485,8581,12677,13067,17163,17552,17941],#[0,4096,8192,8581,197994,13067,17163,17552,17941],#[0,4096,8192,8581,12677,13067,17163,17552,17941]],(-62),67668,2^60⟩ ⟨dn8,true,#[#[0,(-4096),24830,(-7790),3059,(-7273),24830,(-2888),142449],#[0,247132,155889,112820,71863,40549,(-13331),(-15178),(-19274)],#[0,78005,(-5943),(-7790),166647,(-11484),(-13331),(-15178),(-7789)],#[0,(-1847),(-3694),(-5541),(-7388),(-9235),(-10811),(-15178),(-17025)],#[0,92386,(-3694),(-5541),(-7388),(-9235),(-13331),(-15178),(-17025)],#[0,19643,(-3694),(-5541),(-7388),(-9235),(-10811),(-15178),(-17025)]],(-46),(-53726),2^60⟩
+def dn9 : Donors := ⟨#[8,17,26,44,53,62,80],#[35,71],#[7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6]⟩
+def bank9 : Tariff := .axes ⟨dn9,false,#[#[0,12542,12210,9357,8166,10207,12248,14290,228057],#[0,2041,4083,30354,8166,10207,12248,14290,16331],#[0,2041,26377,6124,8166,10207,12248,14290,16331],#[0,2041,4083,23005,76379,10207,12248,14290,16331],#[0,2041,4083,6124,223517,10207,12248,14290,16331],#[0,2041,4083,6124,8166,10207,12248,14290,16331],#[0,16969,26377,6124,8166,10207,12248,14290,16331]],(-56),57157,2^60⟩ ⟨dn9,true,#[#[0,12659,26417,9790,8528,10660,27018,14923,246452],#[0,2132,4264,6396,8528,10660,12792,14923,17055],#[0,2132,4264,6396,8528,10660,12792,14923,17055],#[0,33540,4264,6396,8528,10660,12792,14923,17055],#[0,2132,4264,6396,8528,10660,12792,14923,17055],#[0,2132,4264,6396,59739,10660,12792,14923,17055],#[0,2132,4264,6396,8528,10660,12792,14923,17055]],(-54),57561,2^60⟩
+def dn10 : Donors := ⟨#[9,49,69],#[19,29,39,59,79],#[3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3]⟩
+def bank10 : Tariff := .axes ⟨dn10,false,#[#[0,(-12288),(-15658),224,(-1386),1054,(-13761),(-10599),46101],#[0,(-4096),(-12552),(-24840),(-7792),(-37215),(-27039),(-22943),(-26313)],#[0,10176,14272,10902,375844,(-1473),17575,(-17857),(-26313)]],(-18),(-38601),2^60⟩ ⟨dn10,true,#[#[0,(-14640),(-18736),(-2264),(-18736),(-1867),(-18067),(-14825),45879],#[0,(-4096),(-12904),(-31024),(-14528),(-48437),(-31379),(-48437),(-29902)],#[0,222823,0,(-4096),(-9221),(-21509),(-33797),(-48437),(-52533)]],(-16),(-63077),2^60⟩
+def dn11 : Donors := ⟨#[10,21,32,43,54,65,76],#[],#[7,7,7,7,7,7,7,7,7,7,0,7,7,7,7,7,7,7,7,7,7,1,7,7,7,7,7,7,7,7,7,7,2,7,7,7,7,7,7,7,7,7,7,3,7,7,7,7,7,7,7,7,7,7,4,7,7,7,7,7,7,7,7,7,7,5,7,7,7,7,7,7,7,7,7,7,6,7,7,7,7]⟩
+def bank11 : Tariff := .axes ⟨dn11,false,#[#[0,25880,598,916,1195,1494,1793,28125,514566],#[0,299,598,896,4187,2324,1793,2092,2391],#[0,299,598,896,1195,8604,1793,2092,2391],#[0,6108,598,896,1195,1494,54882,2092,2391],#[0,299,598,10336,36792,11166,2494,2092,29481],#[0,299,598,896,1195,193059,1793,2092,2391],#[0,299,598,16480,44482,17310,2494,2092,15145]],(-56),8366,2^60⟩ ⟨dn11,true,#[#[0,24492,(-854),(-627),(-192),242,658,26738,530849],#[0,(-427),2203,574,15,242,(-185),(-612),20603],#[0,(-427),(-628),(-420),55955,242,1869,(-612),15390],#[0,435,869,1097,670,242,70517,1112,1339],#[0,(-427),(-854),9370,34496,9767,(-185),(-612),44313],#[0,435,869,1097,173799,242,677,1112,1339],#[0,(-427),(-854),15514,42688,15911,(-185),(-612),30479]],(-56),(-2448),2^60⟩
+def bank12 : Tariff := .one ⟨#[11,35,47,59,71],(-14),(-4)⟩ 23
+def dn13 : Donors := ⟨#[12,25,38,51,64,77],#[],#[6,6,6,6,6,6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6,1,6,6,6,6,6,6,6,6,6,6,6,6,2,6,6,6,6,6,6,6,6,6,6,6,6,3,6,6,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,6,6,6,6,6,5,6,6,6]⟩
+def bank13 : Tariff := .axes ⟨dn13,false,#[#[0,19000,598,3816,1195,4394,1793,21246,493350],#[0,299,598,896,1195,1494,1793,2092,3222],#[0,299,598,896,1195,1494,20758,2092,2391],#[0,299,598,896,15749,1494,1793,2092,2391],#[0,299,598,16480,13184,17310,2494,2092,15145],#[0,299,598,272708,1195,301208,89898,2092,2391]],(-48),7170,2^60⟩ ⟨dn13,true,#[#[0,18475,(-1580),1547,670,2417,(-185),20720,510496],#[0,(-427),(-823),1823,1396,242,(-185),(-612),2065],#[0,(-427),(-854),1823,41083,61146,66061,(-612),16771],#[0,2677,36268,1823,18379,242,2920,2493,2065],#[0,(-427),(-854),15514,42688,15911,(-185),(-612),61777],#[0,288853,2250,1823,345212,264692,2920,2493,2065]],(-48),(-740),2^60⟩
+def dn14 : Donors := ⟨#[13,27,41,55,69],#[],#[5,5,5,5,5,5,5,5,5,5,5,5,5,0,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,2,5,5,5,5,5,5,5,5,5,5,5,5,5,3,5,5,5,5,5,5,5,5,5,5,5,5,5,4,5,5,5,5,5,5,5,5,5,5,5]⟩
+def bank14 : Tariff := .axes ⟨dn14,false,#[#[0,520,1040,16922,15473,17752,2937,2313,15367],#[0,4291,4811,5331,66862,38872,13947,2367,918],#[0,(-189),9383,6475,6996,5600,24860,1542,2062],#[0,17747,2825,118493,6996,136270,2991,2367,(-1068)],#[0,6144,6664,7184,6996,263774,4976,2367,2771]],(-40),6845,2^60⟩ ⟨dn14,true,#[#[0,(-13710),(-13916),2453,29626,2850,(-13247),(-13895),46647],#[0,(-2237),(-2443),1067,861,(-5283),(-13247),(-19391),(-33101)],#[0,152663,3304,138825,216565,464,(-13247),(-19391),(-27354)],#[0,3510,3304,107896,188389,105240,(-13247),(-19391),(-27354)],#[0,(-206),34071,273564,410527,(-11010),80182,(-30864),(-27354)]],(-40),(-71068),2^60⟩
+def dn15 : Donors := ⟨#[14,44,74],#[29,59],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
+def bank15 : Tariff := .axes ⟨dn15,false,#[#[0,18158,25734,24270,30540,43819,26474,18216,1929],#[0,37518,16138,22348,30540,68757,11296,20189,(-7667)],#[0,6270,4806,22348,109898,77884,11577,3385,(-7667)]],(-24),22873,2^60⟩ ⟨dn15,true,#[#[0,28458,35398,42145,40011,51447,35274,27082,28890],#[0,13522,21714,64159,115189,69197,35274,27082,25897],#[0,69623,15305,31819,125267,60378,30634,22442,25897]],(-24),65908,2^60⟩
+def dn16 : Donors := ⟨#[15,31,63],#[47,79],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
+def bank16 : Tariff := .axes ⟨dn16,false,#[#[0,110726,23471,31663,39855,55133,63325,98907,79709],#[0,8192,23471,31663,39855,48047,66618,71517,79709],#[0,8192,23471,31663,39855,48047,66618,71517,79709]],(-24),119564,2^60⟩ ⟨dn16,true,#[#[0,57344,114688,155648,196778,237738,284817,319829,357918],#[0,75128,98304,139434,190606,218484,259614,300574,357918],#[0,57344,98304,139434,190606,218484,259614,300574,357918]],(-38),789564,2^60⟩
+def dn17 : Donors := ⟨#[16,33,50,67],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4,4,4,4,4,4,4,4,4]⟩
+def bank17 : Tariff := .axes ⟨dn17,false,#[#[0,50226,552,874,1195,1471,1748,52472,581920],#[0,276,830,919,5602,1471,2305,2069,4943],#[0,321,1754,874,9922,1724,1793,2069,144156],#[0,5486,598,874,23487,1471,37940,2069,2345]],(-32),4689,2^60⟩ ⟨dn17,true,#[#[0,50795,895,1145,1764,2014,2426,53041,600160],#[0,412,758,1281,6600,1808,2426,2677,24019],#[0,276,36486,1145,10123,2014,37087,2541,162390],#[0,619,43782,1145,33346,10225,2426,11579,3160]],(-32),6112,2^60⟩
+def dn18 : Donors := ⟨#[17,53],#[35,71],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
+def bank18 : Tariff := .axes ⟨dn18,false,#[#[0,(-6144),(-14173),(-32605),(-26461),(-13265),(-5107),1037,7181],#[0,6144,14302,27498,33642,39786,50754,15210,7181]],(-16),7181,2^60⟩ ⟨dn18,true,#[#[0,(-6144),(-23624),(-21111),(-14967),(-19300),(-15337),(-9193),(-15337)],#[0,168550,10106,5774,11918,14431,8287,(-9193),(-15337)]],(-14),(-9194),2^60⟩
+def dn19 : Donors := ⟨#[18,37,56,75],#[],#[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,4,4]⟩
+def bank19 : Tariff := .axes ⟨dn19,false,#[#[0,20439,449,3771,1299,4349,1748,22685,494789],#[0,2221,449,3071,1299,6974,1748,4369,2597],#[0,(-1772),12472,(-1323),15917,(-473),14407,(-24),84719],#[0,2622,1477,3071,4459,3920,4060,4369,2597]],(-32),4794,2^60⟩ ⟨dn19,true,#[#[0,20640,733,3861,1499,4731,2232,22885,512661],#[0,3128,766,3861,1499,4627,2265,5360,5568],#[0,(-2362),12415,(-1597),15573,(-727),14029,(-97),102408],#[0,9057,766,3861,14274,4627,29799,5360,2998]],(-32),5995,2^60⟩
+def bank20 : Tariff := .frozen ⟨#[19,39,59,79],(-2),0⟩
+def dn21 : Donors := ⟨#[20,41,62],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
+def bank21 : Tariff := .axes ⟨dn21,false,#[#[0,16946,35707,52467,56689,72016,36447,17004,1929],#[0,11285,30046,195799,301360,44401,32113,4222,(-3732)],#[0,25885,27455,44401,101878,87765,36447,8556,(-3732)]],(-24),52957,2^60⟩ ⟨dn21,true,#[#[0,38490,56615,70342,66160,79645,56490,37113,28890],#[0,17849,30137,64714,77002,206235,56490,37113,39732],#[0,77619,46865,79231,77002,84270,56490,59771,39732]],(-24),105891,2^60⟩
+def dn22 : Donors := ⟨#[21,43,65],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]⟩
+def bank22 : Tariff := .axes ⟨dn22,false,#[#[0,10240,21213,49454,59694,49454,23110,12033,18438],#[0,26475,88973,47688,58590,49306,39066,27988,1644],#[0,28241,39214,206156,320403,49454,39066,27988,3410]],(-24),61338,2^60⟩ ⟨dn22,true,#[#[0,10240,18363,49083,59323,50681,23159,12919,13352],#[0,56415,94448,47488,68567,58161,47921,52232,11757],#[0,207376,43651,177092,84611,184022,47921,37681,13352]],(-24),71080,2^60⟩
+def dn23 : Donors := ⟨#[22,45,68],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3]⟩
+def bank23 : Tariff := .axes ⟨dn23,false,#[#[0,33679,1050,(-1902),7344,(-1323),2245,35924,551037],#[0,(-8667),578,(-2374),(-4249),(-946),1773,(-6422),221970],#[0,(-8170),2103,(-2173),8923,(-1323),2245,(-6422),121329]],(-24),(-7746),2^60⟩ ⟨dn23,true,#[#[0,33634,869,(-2173),7299,(-1304),2381,35879,568663],#[0,(-8603),869,(-2173),(-4048),(-907),2265,(-6222),239842],#[0,(-8486),28320,(-2173),8852,(-1304),29025,(-6222),139291]],(-24),(-7526),2^60⟩
+def bank24 : Tariff := .one ⟨#[47,71],(-16),2⟩ 23
+def dn25 : Donors := ⟨#[24,49,74],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3,3,3,3]⟩
+def bank25 : Tariff := .axes ⟨dn25,false,#[#[0,10563,36694,16745,31928,17576,38591,12253,111322],#[0,15128,830,21310,31874,35952,19798,30629,30554],#[0,32824,14642,40664,20824,35952,28407,30629,16331]],(-24),48204,2^60⟩ ⟨dn25,true,#[#[0,26786,53225,32833,47718,33230,53854,27635,144240],#[0,14885,6758,27238,47718,54351,48115,55361,42520],#[0,6633,27113,73607,39465,54351,33871,48756,34268]],(-24),81985,2^60⟩
+def dn26 : Donors := ⟨#[25,51,77],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,3,3,3]⟩
+def bank26 : Tariff := .axes ⟨dn26,false,#[#[0,4541,41301,63856,60175,83983,43197,6333,3410],#[0,66094,70577,53868,58409,55485,73758,60800,1644],#[0,6586,43346,55634,461207,55485,43197,6333,3410]],(-24),61818,2^60⟩ ⟨dn26,true,#[#[0,12288,49152,80940,69626,93089,50922,14895,31890],#[0,19348,40654,52942,65230,64341,97123,16027,11031],#[0,6765,51871,55917,68205,64341,52053,16027,14007]],(-24),79236,2^60⟩
+def dn27 : Donors := ⟨#[26,53,80],#[],#[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2]⟩
+def bank27 : Tariff := .axes ⟨dn27,false,#[#[0,33360,27528,45960,54584,62024,43592,22963,(-12012)],#[0,8623,27055,36152,54584,188632,1177,(-19453),(-12012)],#[0,18432,27528,45960,54584,62024,43592,22963,(-12012)]],(-24),42571,2^60⟩ ⟨dn27,true,#[#[0,42489,58361,63971,64236,69879,51447,30928,15311],#[0,265,23307,45804,280273,189195,30186,9668,15311],#[0,42489,58361,63971,64236,69879,51447,30928,15311]],(-24),79546,2^60⟩
+def dn28 : Donors := ⟨#[27,55],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
+def bank28 : Tariff := .axes ⟨dn28,false,#[#[0,(-2028),4847,(-7441),(-19729),(-7441),(-1108),(-5398),6890],#[0,12288,7998,14332,26620,14332,2044,8919,6890]],(-16),6890,2^60⟩ ⟨dn28,true,#[#[0,51316,17576,22175,63078,37475,49763,62356,74644],#[0,12593,24881,37169,40181,52469,57068,62356,74644]],(-16),74644,2^60⟩
+def dn29 : Donors := ⟨#[28,57],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
+def bank29 : Tariff := .axes ⟨dn29,false,#[#[0,79319,1050,(-27024),(-22639),(-26427),2245,81564,668356],#[0,79319,107991,144855,132875,146283,109186,81564,381636]],(-16),110236,2^60⟩ ⟨dn29,true,#[#[0,79319,714,(-27431),(-22639),(-26562),2245,81564,686028],#[0,79319,108126,144990,132875,146257,109522,81564,399308]],(-16),110236,2^60⟩
+def bank30 : Tariff := .frozen ⟨#[29,59],0,0⟩
+def dn31 : Donors := ⟨#[30,61],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
+def bank31 : Tariff := .axes ⟨dn31,false,#[#[0,58839,1050,(-29072),(-20591),(-28475),2245,61084,619204],#[0,58839,89559,120279,112395,121707,90754,61084,332484]],(-16),91804,2^60⟩ ⟨dn31,true,#[#[0,58839,714,(-29479),(-20591),(-28610),2245,61084,636876],#[0,58839,89694,120414,112395,121681,91090,61084,350156]],(-16),91804,2^60⟩
+def dn32 : Donors := ⟨#[31,63],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
+def bank32 : Tariff := .axes ⟨dn32,false,#[#[0,(-6667),(-23051),(-71384),(-42323),(-25939),(-42323),(-86949),(-93616)],#[0,(-6667),(-23051),(-67677),(-38616),(-22232),(-38616),(-86949),(-93616)]],(-16),(-93616),2^60⟩ ⟨dn32,true,#[#[0,(-16384),(-51782),(-100934),(-117318),(-166470),(-182854),(-232006),(-263696)],#[0,(-16384),(-48075),(-97227),(-113611),(-162763),(-179147),(-228299),(-263696)]],(-16),(-263697),2^60⟩
+def dn33 : Donors := ⟨#[32,65],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
+def bank33 : Tariff := .axes ⟨dn33,false,#[#[0,(-20480),(-40960),(-98939),(-104386),(-104360),(-40220),(-25560),1929],#[0,20480,78800,99280,99305,93859,96492,15400,(-5080)]],(-16),(-5081),2^60⟩ ⟨dn33,true,#[#[0,(-20480),(-40960),(-97201),(-149132),(-87692),(-41844),(-21364),(-884)],#[0,20480,66328,127768,148248,127768,75837,19596,(-884)]],(-16),(-884),2^60⟩
+def dn34 : Donors := ⟨#[33,67],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2]⟩
+def bank34 : Tariff := .axes ⟨dn34,false,#[#[0,(-16384),(-36949),(-19823),(-3439),(-18948),(-35332),(-14695),1689],#[0,20637,74187,20637,5129,22254,38638,25692,1689]],(-16),1689,2^60⟩ ⟨dn34,true,#[#[0,(-7639),(-27553),(-11169),5215,(-10429),(-26813),(-6447),9937],#[0,31892,36749,20365,4721,21105,79014,21105,9937]],(-16),9936,2^60⟩
+def dn35 : Donors := ⟨#[34,69],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2]⟩
+def bank35 : Tariff := .axes ⟨dn35,false,#[#[0,(-24576),(-45695),(-93098),(-84218),(-91428),(-42410),(-29715),1851],#[0,24576,61714,330505,79079,87959,63383,19437,(-5139)]],(-16),(-5139),2^60⟩ ⟨dn35,true,#[#[0,(-24576),(-40391),(-93762),(-75652),(-84931),(-19247),(-31049),9142],#[0,24576,53883,78459,69179,389276,62713,18103,(-6473)]],(-16),(-6473),2^60⟩
+def bank36 : Tariff := .frozen ⟨#[35,71],0,2⟩
+def dn37 : Donors := ⟨#[36,73],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2]⟩
+def bank37 : Tariff := .axes ⟨dn37,false,#[#[0,36864,947,4269,(-14415),4847,2245,39109,511214],#[0,36864,73728,85984,90388,87412,75027,39109,224494]],(-16),75973,2^60⟩ ⟨dn37,true,#[#[0,36864,746,3874,(-14415),4743,2245,39109,528885],#[0,36864,73728,86119,90388,87386,75227,39109,242165]],(-16),75973,2^60⟩
+def dn38 : Donors := ⟨#[37,75],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2]⟩
+def bank38 : Tariff := .axes ⟨dn38,false,#[#[0,(-18432),(-36864),(-15600),(-35071),(-16639),(-35071),(-16995),4035],#[0,25118,36508,18076,36508,19869,38301,19869,1437]],(-16),1437,2^60⟩ ⟨dn38,true,#[#[0,(-8096),(-26528),(-16240),(-25619),(-6437),(-25619),(-7906),10526],#[0,18432,42966,17713,36145,26767,37054,18622,10526]],(-16),10526,2^60⟩
+def dn39 : Donors := ⟨#[38,77],#[],#[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2]⟩
+def bank39 : Tariff := .axes ⟨dn39,false,#[#[0,(-24576),(-38591),(-98272),(-93478),(-96583),(-54232),(-29656),1929],#[0,24576,66927,91503,88398,93191,68615,19496,(-5080)]],(-16),(-5081),2^60⟩ ⟨dn39,true,#[#[0,(-24576),(-31111),(-98777),(-123353),(-147929),(-74201),(-26841),(-2265)],#[0,47360,121088,145664,121088,96512,133824,22311,(-2265)]],(-16),(-2265),2^60⟩
+def bank40 : Tariff := .frozen ⟨#[39,79],2,0⟩
+def chart : Sheet := ⟨frame,256,#[(-224347),(-60507),0,160305,50945,533810,61185,533413,428628,678198,82668,4613120,95082,695826,1054377,1410444,53675,1707750,97351,5918720,1047759,795340,61094,2461303,613266,923900,1153861,1772456,(-15364),11567104,3068,1638376,1020690,668085,1266356,9395200,97861,828758,1195437,9241600,(-224347),2862361,(-224347),1445105,2029555,376040,(-224347),9446400,61185,1671305,510162,1590548,(-224347),2870707,682042,2601014,587246,508790,(-224347),14712832,(-224347),504694,2013746,1642082,708666,3107718,(-224347),1348399,518832,3483661,(-224347),14123008,(-224347),571304,2168875,1557359,708666,3499760,(-224347),13139968,1153861],#[0,0,3993445,3145296,2899059,3155865,4018067,5696960,0,5665684,3453980,2177717,1528000,1334637,1529267,2180127,3452724,0,3987597,2178308,1157312,690423,556123,691293,1158708,2180733,4035619,3145145,1527864,690514,390235,307291,390235,692026,1531322,3161243,2889406,1334636,556123,307291,224347,307291,556123,1336883,2923365,3148009,1529292,691092,390235,307291,390235,692624,1532750,0,3993273,2181399,1158507,691618,556123,692488,1160007,2183825,0,5644056,3452427,2181303,1531482,1336883,1532749,2183713,3451172,5680801,0,0,4022196,3151929,2905692,3162498,4031435,5673062,0],#[.parity,.parity,bank2,bank3,bank4,bank5,bank6,bank7,bank8,bank9,bank10,bank11,bank12,bank13,bank14,bank15,bank16,bank17,bank18,bank19,bank20,bank21,bank22,bank23,bank24,bank25,bank26,bank27,bank28,bank29,bank30,bank31,bank32,bank33,bank34,bank35,bank36,bank37,bank38,bank39,bank40],#[#[],#[2],#[3],#[2,4],#[5],#[2,3,6],#[7],#[2,4,8],#[3,9],#[2,5,10],#[11],#[],#[13],#[2,7,14],#[3,5,15],#[2,4,8,16],#[17],#[2,3,6,9,18],#[19],#[],#[3,7,21],#[2,11,22],#[23],#[2,3,4,6,8,12,24],#[5,25],#[2,13,26],#[3,9,27],#[2,4,7,14,28],#[29],#[],#[31],#[2,4,8,16,32],#[3,11,33],#[2,17,34],#[5,7,35],#[],#[37],#[2,19,38],#[3,13,39],#[],#[],#[2,3,6,7,14,21],#[],#[2,4,11,22],#[3,5,9,15],#[2,23],#[],#[],#[7],#[2,5,10,25],#[3,17],#[2,4,13,26],#[],#[2,3,6,9,18,27],#[5,11],#[2,4,7,8,14,28],#[3,19],#[2,29],#[],#[],#[],#[2,31],#[3,7,9,21],#[2,4,8,16,32],#[5,13],#[2,3,6,11,22,33],#[],#[2,4,17,34],#[3,23],#[2,5,7,10,14,35],#[],#[],#[],#[2,37],#[3,5,15,25],#[2,4,19,38],#[7,11],#[2,3,6,13,26,39],#[],#[],#[3,9,27]],#[2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417842415857221494636031,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351,2417851639229258349412351]⟩
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+def chairs0:List Cell:=([2,3,4,5,6,7,9,10,11,12,13,14,15,16,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,54,55,56,57,58,59,60,61,63,64,65,66,67,68,69,70,71,74,75,76,77,78,79]:List Cell)
+def X(s:Cell):ℤ:=((s.val/9:ℕ):ℤ)-4
+def Y(s:Cell):ℤ:=((s.val%9:ℕ):ℤ)-4
+theorem doubled(s:Cell):x s=2*X s ∧ y s=2*Y s:=by constructor <;> simp only [x,y,X,Y] <;> ring
+def credit23(s:Cell):ℤ:=(#[0,0,1043979,647414,551705,657983,1068601,1994854,0,1963578,805570,281947,83814,40979,85081,284357,804314,0,1038131,282538,14182,(-1123),15105,(-253),15578,284963,1086153,647263,83678,(-1032),150273,217857,150273,480,87136,663361,542052,40978,15105,217857,285441,217857,15105,43225,576011,650127,85106,(-454),150273,217857,150273,1078,88564,0,1043807,285629,15377,72,15105,942,16877,288055,0,1941950,804017,285533,87296,43225,88563,287943,802762,1978695,0,0,1072730,654047,558338,664616,1081969,1970956,0]:Array ℤ)[s.val]?.getD 0
+def credit46(s:Cell):ℤ:=(#[0,0,539725,266040,211291,276609,564347,1285800,0,1254524,383236,64413,(-10840),(-12715),(-9573),66823,381980,0,533877,65004,1448,109023,166211,109893,2844,67429,581899,265889,(-10976),109114,383299,491843,383299,110626,(-7518),281987,201638,(-12716),166211,491843,600387,491843,166211,(-10469),235597,268753,(-9548),109692,383299,491843,383299,111224,(-6090),0,539553,68095,2643,110218,166211,111088,4143,70521,0,1232896,381683,67999,(-7358),(-10469),(-6091),70409,380428,1269641,0,0,568476,272673,217924,283242,577715,1261902,0]:Array ℤ)[s.val]?.getD 0
+def credit69(s:Cell):ℤ:=(#[0,0,397351,166475,125863,176646,421177,1070751,0,1040579,269444,22102,(-10342),1920,(-9473),23716,266994,0,391323,22603,30528,180912,252237,181384,31128,23834,437753,166054,(-10658),180913,497907,620588,497509,181629,(-8394),180560,115850,1649,252057,620498,743179,620100,251261,2702,148217,168340,(-9808),180913,497329,620010,496931,181649,(-7544),0,395843,24538,30567,180951,251081,181423,31271,25770,0,1017217,266157,23954,(-8594),2432,(-7725),25568,263708,1052370,0,0,423790,170796,130184,180967,432233,1044541,0]:Array ℤ)[s.val]?.getD 0
+def pairBill(k:ℕ):ℤ:=(#[1000000000,1000000000,1000000000,1000000000,1583704,1187139,913454,817745,762996,828314,934592,1222330,1632948,2354401,3280654,1000000000,1000000000,1000000000,1000000000,2298503,1345295,821672,547987,349854,295105,252270,296372,361690,560966,848704,1368661,2090114,1000000000,1000000000,3218102,2060094,1188806,665183,346360,148227,72974,30139,28264,31406,75508,151904,351180,666337,1186294,2371953,1000000000,2292655,1339447,665774,346951,78595,3342,(-11963),(-13838),(-11093),(-12968),(-9826),6005,82401,351786,666943,1386213,1000000000,1572008,816415,347542,79186,15630,(-11872),(-13747),(-10605),17026,(-10360),(-12235),(-9093),18422,83007,352392,866862,1668052,1181140,548427,148682,3206,(-12099),4129,(-11229),4602,1812,4265,(-8641),5532,(-7771),8060,154565,566950,1245260,913152,349567,72702,(-12008),(-13839),(-11294),(-13169),(-10496),16553,(-9762),(-11637),(-8495),(-10722),(-7038),79618,369123,945348,807941,285316,30002,(-13748),(-10671),4537,(-10768),(-12643),(-9898),(-11773),(-8631),7304,(-6343),(-9989),35707,322733,857998,743690,242616,28262,(-11430),16825,1520,16553,(-9898),18221,(-7972),17949,3786,19721,(-6440),32756,278822,811608,810805,286744,31430,(-13170),(-10904),4129,(-10034),(-11638),(-7611),(-10923),(-7446),7587,(-6576),(-9391),37135,324161,2355794,918880,353859,75558,(-10002),(-12644),(-8390),(-11774),(-8470),17748,(-6878),(-10397),(-5611),(-9527),(-5012),82474,523652,1933002,1189680,554382,153201,5829,(-9476),5557,(-8606),7329,3689,7747,(-6018),9014,(-5148),10787,159085,956439,1845652,1583360,825182,353724,83472,18020,(-7812),(-10923),(-6545),19520,(-6280),(-9391),(-5013),21020,87398,358576,1358205,1000000000,2276703,1343570,667312,353628,83376,8019,(-7286),(-10397),(-6416),(-9527),(-5149),10786,87286,358464,668483,1557696,1000000000,3174846,2036913,1185700,667216,353532,155295,79938,35867,32756,37134,82472,158972,358352,668371,1183190,2072403,3248336,1000000000,1000000000,2305626,1372493,854009,558206,359969,305220,261149,306487,371805,571185,865658,1380477,2064664,3240597,1000000000,1000000000,1000000000,1000000000,1000000000,1641206,1222523,926720,831011,776262,841580,947858,1242331,1659684,2343871,3232858,1000000000,1000000000]:Array ℤ)[k]?.getD 0
+def kg(s t:Cell):ℕ:=(s.val/9+t.val/9)*17+(s.val%9+t.val%9)
+def oneBill(s:Cell)(k:ℕ):ℤ:=22528*((X s+(k/17:ℕ)-8)^2+(Y s+(k%17:ℕ)-8)^2)+credit69 s-((-15272))+pairBill k
+def correctPair(s t:Cell):Bool:= decide (pairBill (kg s t) ≤  credit23 s+credit46 t)
+def correctThird(s:Cell)(k:ℕ):Bool:= decide ((9945:ℤ) ≤ oneBill s k)
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+def cheap23:List Cell:=([20,21,22,23,24,29,33,38,42,47,51,56,57,58,59,60]:List Cell)
+def cheap46:List Cell:=([12,13,14,20,24,28,34,37,43,46,52,56,60,66,67,68]:List Cell)
+def actualFloors(s:Cell):Prop:=(-1123) ≤ credit23 s ∧ (-12716) ≤ credit46 s ∧ (-10658) ≤ credit69 s ∧ (s∈cheap23 ∨ 18047 ≤ credit23 s) ∧ (s∈cheap46 ∨ 6454 ≤ credit46 s)
+instance (s:Cell):Decidable (actualFloors s):=by unfold actualFloors; infer_instance
+theorem everyFloor:chairs0.all (fun s=>decide (actualFloors s))=true:=by decide +kernel
+def exceptionalPair(u v:Cell):Bool:=let s:=OneIntegralCentroidOnRealNineGridChairs.forced u v; decide (s∈chairs0 → X u+X v+X s=0 → Y u+Y v+Y s=0 → (9945:ℤ)  ≤  credit23 u+credit46 v+credit69 s+15272)
+theorem everyZero:cheap23.all (fun u=>cheap46.all (exceptionalPair u))=true:=by decide +kernel
+theorem algebraicPriced(u v s:Cell)(hu:u∈chairs0)(hv:v∈chairs0)(hs:s∈chairs0):(9945:ℤ)  ≤  22528*((X u+X v+X s)^2+(Y u+Y v+Y s)^2)+credit23 u+credit46 v+credit69 s-((-15272)):=by
+ have H:=OneIntegralCentroidOnRealNineGridChairs.allRealInvoices chairs0 cheap23 cheap46 credit23 credit46 credit69 (-1123) (-12716) (-10658) 18047 6454 22528 15272 9945 (by decide) (by decide) (by decide) (by decide) (fun t ht=>of_decide_eq_true (List.all_eq_true.mp everyFloor _ ht)) (fun u hu v hv=>of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp everyZero _ hu) _ hv)) u v s hu hv hs
+ simpa only [X,Y,OneIntegralCentroidOnRealNineGridChairs.row,OneIntegralCentroidOnRealNineGridChairs.col,sub_neg_eq_add] using H
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+theorem bank23(q:Board)(held:chart.frame.holds q): bank chart.scale chart.pay q 23-chart.low 23=22528*((X (q 22)+X (q 45)+X (q 68))^2+(Y (q 22)+Y (q 45)+Y (q 68))^2)+chart.pay 23 22 (q 22)+chart.pay 23 45 (q 45)+chart.pay 23 68 (q 68)-((-15272)):=by
+ have off:∀i:Cell,i∉([22,45,68]:List Cell)→(chart.purse 23).pays i=false:=by decide +kernel
+ have h:=exactFewOwnerBank chart q held 23 [] [22,45,68] X Y doubled (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) 0 0 (by decide +kernel) (by decide +kernel) off
+ have coeff:4*chart.scale*((23:ℕ).totient:ℤ)=22528:=by decide +kernel
+ have bound:chart.low 23=(-15272):=by decide +kernel
+ rw [h,coeff,bound]
+ simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]
+ ring
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+def original23(s:Cell):ℤ:=chart.pay 23 22 s+(chart.row 22+chart.col s-chart.salary 22 s)
+theorem free23:∀s:Cell,chart.allows 22 s=true→s∈chairs0:=by decide +kernel
+theorem credited23(s:Cell)(h:s∈chairs0):credit23 s=original23 s:=by
+ have c23at0 : ([2,3,4,5,6,7]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at1 : ([9,10,11,12,13,14]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at2 : ([15,16,18,19,20,21]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at3 : ([22,23,24,25,26,27]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at4 : ([28,29,30,31,32,33]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at5 : ([34,35,36,37,38,39]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at6 : ([40,41,42,43,44,45]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at7 : ([46,47,48,49,50,51]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at8 : ([52,54,55,56,57,58]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at9 : ([59,60,61,63,64,65]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at10 : ([66,67,68,69,70,71]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have c23at11 : ([74,75,76,77,78,79]:List Cell).all (fun s=>decide (credit23 s=original23 s))=true:=by decide +kernel
+ have all:chairs0.all (fun s=>decide (credit23 s=original23 s))=true:=by
+  change (([2,3,4,5,6,7]:List Cell) ++ ([9,10,11,12,13,14]:List Cell) ++ ([15,16,18,19,20,21]:List Cell) ++ ([22,23,24,25,26,27]:List Cell) ++ ([28,29,30,31,32,33]:List Cell) ++ ([34,35,36,37,38,39]:List Cell) ++ ([40,41,42,43,44,45]:List Cell) ++ ([46,47,48,49,50,51]:List Cell) ++ ([52,54,55,56,57,58]:List Cell) ++ ([59,60,61,63,64,65]:List Cell) ++ ([66,67,68,69,70,71]:List Cell) ++ ([74,75,76,77,78,79]:List Cell)).all _=true
+  simp only [List.all_append,c23at0,c23at1,c23at2,c23at3,c23at4,c23at5,c23at6,c23at7,c23at8,c23at9,c23at10,c23at11,Bool.and_true]
+ exact of_decide_eq_true (List.all_eq_true.mp all s h)
+
+def original46(s:Cell):ℤ:=chart.pay 23 45 s+(chart.row 45+chart.col s-chart.salary 45 s)
+theorem free46:∀s:Cell,chart.allows 45 s=true→s∈chairs0:=by decide +kernel
+theorem credited46(s:Cell)(h:s∈chairs0):credit46 s=original46 s:=by
+ have c46at0 : ([2,3,4,5,6,7]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at1 : ([9,10,11,12,13,14]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at2 : ([15,16,18,19,20,21]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at3 : ([22,23,24,25,26,27]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at4 : ([28,29,30,31,32,33]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at5 : ([34,35,36,37,38,39]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at6 : ([40,41,42,43,44,45]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at7 : ([46,47,48,49,50,51]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at8 : ([52,54,55,56,57,58]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at9 : ([59,60,61,63,64,65]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at10 : ([66,67,68,69,70,71]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have c46at11 : ([74,75,76,77,78,79]:List Cell).all (fun s=>decide (credit46 s=original46 s))=true:=by decide +kernel
+ have all:chairs0.all (fun s=>decide (credit46 s=original46 s))=true:=by
+  change (([2,3,4,5,6,7]:List Cell) ++ ([9,10,11,12,13,14]:List Cell) ++ ([15,16,18,19,20,21]:List Cell) ++ ([22,23,24,25,26,27]:List Cell) ++ ([28,29,30,31,32,33]:List Cell) ++ ([34,35,36,37,38,39]:List Cell) ++ ([40,41,42,43,44,45]:List Cell) ++ ([46,47,48,49,50,51]:List Cell) ++ ([52,54,55,56,57,58]:List Cell) ++ ([59,60,61,63,64,65]:List Cell) ++ ([66,67,68,69,70,71]:List Cell) ++ ([74,75,76,77,78,79]:List Cell)).all _=true
+  simp only [List.all_append,c46at0,c46at1,c46at2,c46at3,c46at4,c46at5,c46at6,c46at7,c46at8,c46at9,c46at10,c46at11,Bool.and_true]
+ exact of_decide_eq_true (List.all_eq_true.mp all s h)
+
+def original69(s:Cell):ℤ:=chart.pay 23 68 s+(chart.row 68+chart.col s-chart.salary 68 s)
+theorem free69:∀s:Cell,chart.allows 68 s=true→s∈chairs0:=by decide +kernel
+theorem credited69(s:Cell)(h:s∈chairs0):credit69 s=original69 s:=by
+ have c69at0 : ([2,3,4,5,6,7]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at1 : ([9,10,11,12,13,14]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at2 : ([15,16,18,19,20,21]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at3 : ([22,23,24,25,26,27]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at4 : ([28,29,30,31,32,33]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at5 : ([34,35,36,37,38,39]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at6 : ([40,41,42,43,44,45]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at7 : ([46,47,48,49,50,51]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at8 : ([52,54,55,56,57,58]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at9 : ([59,60,61,63,64,65]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at10 : ([66,67,68,69,70,71]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have c69at11 : ([74,75,76,77,78,79]:List Cell).all (fun s=>decide (credit69 s=original69 s))=true:=by decide +kernel
+ have all:chairs0.all (fun s=>decide (credit69 s=original69 s))=true:=by
+  change (([2,3,4,5,6,7]:List Cell) ++ ([9,10,11,12,13,14]:List Cell) ++ ([15,16,18,19,20,21]:List Cell) ++ ([22,23,24,25,26,27]:List Cell) ++ ([28,29,30,31,32,33]:List Cell) ++ ([34,35,36,37,38,39]:List Cell) ++ ([40,41,42,43,44,45]:List Cell) ++ ([46,47,48,49,50,51]:List Cell) ++ ([52,54,55,56,57,58]:List Cell) ++ ([59,60,61,63,64,65]:List Cell) ++ ([66,67,68,69,70,71]:List Cell) ++ ([74,75,76,77,78,79]:List Cell)).all _=true
+  simp only [List.all_append,c69at0,c69at1,c69at2,c69at3,c69at4,c69at5,c69at6,c69at7,c69at8,c69at9,c69at10,c69at11,Bool.and_true]
+ exact of_decide_eq_true (List.all_eq_true.mp all s h)
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem chairs : chart.frame.matches freeChairs := by decide +kernel
+theorem total : chart.total=306036440 := by decide +kernel
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem joinedRealR0 : (∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true)) ∧ (paidOwnerPage chart freeChairs 0=true) ∧ (∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true)) ∧ (paidOwnerPage chart freeChairs 1=true) ∧ (∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true)) ∧ (paidOwnerPage chart freeChairs 2=true) := by
+ have menu0 : ∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true) := by decide +kernel
+ have row0 : paidOwnerPage chart freeChairs 0=true := by decide +kernel
+ have menu1 : ∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true) := by decide +kernel
+ have row1 : paidOwnerPage chart freeChairs 1=true := by decide +kernel
+ have menu2 : ∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true) := by decide +kernel
+ have row2 : paidOwnerPage chart freeChairs 2=true := by decide +kernel
+ exact ⟨menu0,row0,menu1,row1,menu2,row2⟩
+theorem menu0 : ∀k:Fin 9,chart.contributors (tile 0 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 0 k)=true) := joinedRealR0.1
+theorem row0 : paidOwnerPage chart freeChairs 0=true := joinedRealR0.2.1
+theorem menu1 : ∀k:Fin 9,chart.contributors (tile 1 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 1 k)=true) := joinedRealR0.2.2.1
+theorem row1 : paidOwnerPage chart freeChairs 1=true := joinedRealR0.2.2.2.1
+theorem menu2 : ∀k:Fin 9,chart.contributors (tile 2 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 2 k)=true) := joinedRealR0.2.2.2.2.1
+theorem row2 : paidOwnerPage chart freeChairs 2=true := joinedRealR0.2.2.2.2.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem joinedRealR1 : (∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true)) ∧ (paidOwnerPage chart freeChairs 3=true) ∧ (∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true)) ∧ (paidOwnerPage chart freeChairs 4=true) ∧ (∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true)) ∧ (paidOwnerPage chart freeChairs 5=true) := by
+ have menu3 : ∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true) := by decide +kernel
+ have row3 : paidOwnerPage chart freeChairs 3=true := by decide +kernel
+ have menu4 : ∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true) := by decide +kernel
+ have row4 : paidOwnerPage chart freeChairs 4=true := by decide +kernel
+ have menu5 : ∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true) := by decide +kernel
+ have row5 : paidOwnerPage chart freeChairs 5=true := by decide +kernel
+ exact ⟨menu3,row3,menu4,row4,menu5,row5⟩
+theorem menu3 : ∀k:Fin 9,chart.contributors (tile 3 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 3 k)=true) := joinedRealR1.1
+theorem row3 : paidOwnerPage chart freeChairs 3=true := joinedRealR1.2.1
+theorem menu4 : ∀k:Fin 9,chart.contributors (tile 4 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 4 k)=true) := joinedRealR1.2.2.1
+theorem row4 : paidOwnerPage chart freeChairs 4=true := joinedRealR1.2.2.2.1
+theorem menu5 : ∀k:Fin 9,chart.contributors (tile 5 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 5 k)=true) := joinedRealR1.2.2.2.2.1
+theorem row5 : paidOwnerPage chart freeChairs 5=true := joinedRealR1.2.2.2.2.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem joinedRealR2 : (∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true)) ∧ (paidOwnerPage chart freeChairs 6=true) ∧ (∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true)) ∧ (paidOwnerPage chart freeChairs 7=true) ∧ (∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true)) ∧ (paidOwnerPage chart freeChairs 8=true) := by
+ have menu6 : ∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true) := by decide +kernel
+ have row6 : paidOwnerPage chart freeChairs 6=true := by decide +kernel
+ have menu7 : ∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true) := by decide +kernel
+ have row7 : paidOwnerPage chart freeChairs 7=true := by decide +kernel
+ have menu8 : ∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true) := by decide +kernel
+ have row8 : paidOwnerPage chart freeChairs 8=true := by decide +kernel
+ exact ⟨menu6,row6,menu7,row7,menu8,row8⟩
+theorem menu6 : ∀k:Fin 9,chart.contributors (tile 6 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 6 k)=true) := joinedRealR2.1
+theorem row6 : paidOwnerPage chart freeChairs 6=true := joinedRealR2.2.1
+theorem menu7 : ∀k:Fin 9,chart.contributors (tile 7 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 7 k)=true) := joinedRealR2.2.2.1
+theorem row7 : paidOwnerPage chart freeChairs 7=true := joinedRealR2.2.2.2.1
+theorem menu8 : ∀k:Fin 9,chart.contributors (tile 8 k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile 8 k)=true) := joinedRealR2.2.2.2.2.1
+theorem row8 : paidOwnerPage chart freeChairs 8=true := joinedRealR2.2.2.2.2.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem joinedRealD0 : (paidDivisorPage chart freeChairs 0=true) ∧ (paidDivisorPage chart freeChairs 1=true) := by
+ have pay1 : (chart.purse 1).quickAccept chart.frame freeChairs 1 (chart.rate 1)=true := by decide +kernel
+ have pay2 : (chart.purse 2).quickAccept chart.frame freeChairs 2 (chart.rate 2)=true := acceptsTheOriginalBank _ _ _ _ _ 0 0 124 118 (by decide +kernel)
+ have pay3 : (chart.purse 3).quickAccept chart.frame freeChairs 3 (chart.rate 3)=true := acceptsTheOriginalBank _ _ _ _ _ 242760 167160 87 82 (by decide +kernel)
+ have pay4 : (chart.purse 4).quickAccept chart.frame freeChairs 4 (chart.rate 4)=true := acceptsTheOriginalBank _ _ _ _ _ 273000 315000 52 46 (by decide +kernel)
+ have band0 : paidDivisorPage chart freeChairs 0=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay1
+  · exact pay2
+  · exact pay3
+  · exact pay4
+ have pay5 : (chart.purse 5).quickAccept chart.frame freeChairs 5 (chart.rate 5)=true := acceptsTheOriginalBank _ _ _ _ _ 251160 365400 41 40 (by decide +kernel)
+ have pay6 : (chart.purse 6).quickAccept chart.frame freeChairs 6 (chart.rate 6)=true := by decide +kernel
+ have pay7 : (chart.purse 7).quickAccept chart.frame freeChairs 7 (chart.rate 7)=true := acceptsTheOriginalBank _ _ _ _ _ 251160 365400 44 44 (by decide +kernel)
+ have pay8 : (chart.purse 8).quickAccept chart.frame freeChairs 8 (chart.rate 8)=true := by decide +kernel
+ have band1 : paidDivisorPage chart freeChairs 1=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay5
+  · exact pay6
+  · exact pay7
+  · exact pay8
+ exact ⟨band0,band1⟩
+theorem band0 : paidDivisorPage chart freeChairs 0=true := joinedRealD0.1
+theorem band1 : paidDivisorPage chart freeChairs 1=true := joinedRealD0.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem joinedRealD1 : (paidDivisorPage chart freeChairs 2=true) ∧ (paidDivisorPage chart freeChairs 3=true) := by
+ have pay9 : (chart.purse 9).quickAccept chart.frame freeChairs 9 (chart.rate 9)=true := by decide +kernel
+ have pay10 : (chart.purse 10).quickAccept chart.frame freeChairs 10 (chart.rate 10)=true := by decide +kernel
+ have pay11 : (chart.purse 11).quickAccept chart.frame freeChairs 11 (chart.rate 11)=true := by decide +kernel
+ have pay12 : (chart.purse 12).quickAccept chart.frame freeChairs 12 (chart.rate 12)=true := by decide +kernel
+ have band2 : paidDivisorPage chart freeChairs 2=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay9
+  · exact pay10
+  · exact pay11
+  · exact pay12
+ have pay13 : (chart.purse 13).quickAccept chart.frame freeChairs 13 (chart.rate 13)=true := by decide +kernel
+ have pay14 : (chart.purse 14).quickAccept chart.frame freeChairs 14 (chart.rate 14)=true := by decide +kernel
+ have pay15 : (chart.purse 15).quickAccept chart.frame freeChairs 15 (chart.rate 15)=true := by decide +kernel
+ have pay16 : (chart.purse 16).quickAccept chart.frame freeChairs 16 (chart.rate 16)=true := by decide +kernel
+ have band3 : paidDivisorPage chart freeChairs 3=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay13
+  · exact pay14
+  · exact pay15
+  · exact pay16
+ exact ⟨band2,band3⟩
+theorem band2 : paidDivisorPage chart freeChairs 2=true := joinedRealD1.1
+theorem band3 : paidDivisorPage chart freeChairs 3=true := joinedRealD1.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem joinedRealD2 : (paidDivisorPage chart freeChairs 4=true) ∧ (paidDivisorPage chart freeChairs 5=true) := by
+ have pay17 : (chart.purse 17).quickAccept chart.frame freeChairs 17 (chart.rate 17)=true := by decide +kernel
+ have pay18 : (chart.purse 18).quickAccept chart.frame freeChairs 18 (chart.rate 18)=true := by decide +kernel
+ have pay19 : (chart.purse 19).quickAccept chart.frame freeChairs 19 (chart.rate 19)=true := by decide +kernel
+ have pay20 : (chart.purse 20).quickAccept chart.frame freeChairs 20 (chart.rate 20)=true := by decide +kernel
+ have band4 : paidDivisorPage chart freeChairs 4=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay17
+  · exact pay18
+  · exact pay19
+  · exact pay20
+ have pay21 : (chart.purse 21).quickAccept chart.frame freeChairs 21 (chart.rate 21)=true := by decide +kernel
+ have pay22 : (chart.purse 22).quickAccept chart.frame freeChairs 22 (chart.rate 22)=true := by decide +kernel
+ have pay23 : (chart.purse 23).quickAccept chart.frame freeChairs 23 (chart.rate 23)=true := by decide +kernel
+ have pay24 : (chart.purse 24).quickAccept chart.frame freeChairs 24 (chart.rate 24)=true := by decide +kernel
+ have band5 : paidDivisorPage chart freeChairs 5=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay21
+  · exact pay22
+  · exact pay23
+  · exact pay24
+ exact ⟨band4,band5⟩
+theorem band4 : paidDivisorPage chart freeChairs 4=true := joinedRealD2.1
+theorem band5 : paidDivisorPage chart freeChairs 5=true := joinedRealD2.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem joinedRealD3 : (paidDivisorPage chart freeChairs 6=true) ∧ (paidDivisorPage chart freeChairs 7=true) := by
+ have pay25 : (chart.purse 25).quickAccept chart.frame freeChairs 25 (chart.rate 25)=true := by decide +kernel
+ have pay26 : (chart.purse 26).quickAccept chart.frame freeChairs 26 (chart.rate 26)=true := by decide +kernel
+ have pay27 : (chart.purse 27).quickAccept chart.frame freeChairs 27 (chart.rate 27)=true := by decide +kernel
+ have pay28 : (chart.purse 28).quickAccept chart.frame freeChairs 28 (chart.rate 28)=true := by decide +kernel
+ have band6 : paidDivisorPage chart freeChairs 6=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay25
+  · exact pay26
+  · exact pay27
+  · exact pay28
+ have pay29 : (chart.purse 29).quickAccept chart.frame freeChairs 29 (chart.rate 29)=true := by decide +kernel
+ have pay30 : (chart.purse 30).quickAccept chart.frame freeChairs 30 (chart.rate 30)=true := by decide +kernel
+ have pay31 : (chart.purse 31).quickAccept chart.frame freeChairs 31 (chart.rate 31)=true := by decide +kernel
+ have pay32 : (chart.purse 32).quickAccept chart.frame freeChairs 32 (chart.rate 32)=true := by decide +kernel
+ have band7 : paidDivisorPage chart freeChairs 7=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay29
+  · exact pay30
+  · exact pay31
+  · exact pay32
+ exact ⟨band6,band7⟩
+theorem band6 : paidDivisorPage chart freeChairs 6=true := joinedRealD3.1
+theorem band7 : paidDivisorPage chart freeChairs 7=true := joinedRealD3.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem joinedRealD4 : (paidDivisorPage chart freeChairs 8=true) ∧ (paidDivisorPage chart freeChairs 9=true) := by
+ have pay33 : (chart.purse 33).quickAccept chart.frame freeChairs 33 (chart.rate 33)=true := by decide +kernel
+ have pay34 : (chart.purse 34).quickAccept chart.frame freeChairs 34 (chart.rate 34)=true := by decide +kernel
+ have pay35 : (chart.purse 35).quickAccept chart.frame freeChairs 35 (chart.rate 35)=true := by decide +kernel
+ have pay36 : (chart.purse 36).quickAccept chart.frame freeChairs 36 (chart.rate 36)=true := by decide +kernel
+ have band8 : paidDivisorPage chart freeChairs 8=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay33
+  · exact pay34
+  · exact pay35
+  · exact pay36
+ have pay37 : (chart.purse 37).quickAccept chart.frame freeChairs 37 (chart.rate 37)=true := by decide +kernel
+ have pay38 : (chart.purse 38).quickAccept chart.frame freeChairs 38 (chart.rate 38)=true := by decide +kernel
+ have pay39 : (chart.purse 39).quickAccept chart.frame freeChairs 39 (chart.rate 39)=true := by decide +kernel
+ have pay40 : (chart.purse 40).quickAccept chart.frame freeChairs 40 (chart.rate 40)=true := by decide +kernel
+ have band9 : paidDivisorPage chart freeChairs 9=true := by
+  apply List.all_eq_true.mpr
+  intro k _
+  fin_cases k
+  · exact pay37
+  · exact pay38
+  · exact pay39
+  · exact pay40
+ exact ⟨band8,band9⟩
+theorem band8 : paidDivisorPage chart freeChairs 8=true := joinedRealD4.1
+theorem band9 : paidDivisorPage chart freeChairs 9=true := joinedRealD4.2
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+open Finset PublicNineGrid
+theorem menus : decide chart.exactMenu=true := by
+ apply decide_eq_true
+ have test(j k:Fin 9):chart.contributors (tile j k)=(Icc 1 40).filter (fun d=>(chart.purse d).pays (tile j k)=true):=by
+  fin_cases j
+  · exact menu0 k
+  · exact menu1 k
+  · exact menu2 k
+  · exact menu3 k
+  · exact menu4 k
+  · exact menu5 k
+  · exact menu6 k
+  · exact menu7 k
+  · exact menu8 k
+ intro i
+ let j:Fin 9 := ⟨i.val/9,by omega⟩
+ let k:Fin 9 := ⟨i.val%9,Nat.mod_lt _ (by decide)⟩
+ have e:tile j k=i:=Fin.ext (by dsimp [tile,j,k]; omega)
+ exact e ▸ test j k
+theorem allBills : allPayments chart freeChairs := by
+ constructor
+ · intro j
+   fin_cases j
+   · exact row0
+   · exact row1
+   · exact row2
+   · exact row3
+   · exact row4
+   · exact row5
+   · exact row6
+   · exact row7
+   · exact row8
+ · intro j
+   fin_cases j
+   · exact band0
+   · exact band1
+   · exact band2
+   · exact band3
+   · exact band4
+   · exact band5
+   · exact band6
+   · exact band7
+   · exact band8
+   · exact band9
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats
+end
+section
+namespace ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+open Finset PublicNineGrid ElevenPhysicalPinsNearBoard.RealNineGridDual.TwoPhysicalCoordinates
+theorem compactCorrectBoard(q:Board)(held:chart.frame.holds q)(h70:q 69 ∉ ( {9,63}:Finset Cell)):DelacorteNinePhysical.physical q ≤ 298853:=by
+ have ex:∀u v:Cell,(u=69 → v ∉ ({9,63}:Finset Cell)) → chart.extra u v=true:=by decide +kernel
+ have per:∀j,chart.extra j (q j)=true:=by
+  intro j
+  apply ex
+  intro e
+  subst j
+  exact h70
+ have h23:=free23 _ (chart.permitted q held per 22)
+ have h46:=free46 _ (chart.permitted q held per 45)
+ have h69:=free69 _ (chart.permitted q held per 68)
+ have bound:=algebraicPriced _ _ _ h23 h46 h69
+ rw [credited23 _ h23,credited46 _ h46,credited69 _ h69] at bound
+ unfold original23 original46 original69 at bound
+ have pay:=namedOwnersAndOneBank chart q freeChairs ({22,45,68}:Finset Cell) 23 (by decide) (by decide) held per chairs allBills menus
+ have sc:chart.scale=256:=rfl
+ rw [bank23 q held,sc,total] at pay
+ simp only [Finset.sum_insert (by decide:(22:Cell)∉({45,68}:Finset Cell)),Finset.sum_insert (by decide:(45:Cell)∉({68}:Finset Cell)),Finset.sum_singleton] at pay
+ have corr:=DelacorteNinePhysical.scorePaysTheRealSalary q
+ omega
+
+end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree
+end
+section
+namespace FourSmallerOriginalScoreBoundsAcrossEveryPhysicalTwelvePosition
+open Finset ElevenPhysicalPinsNearBoard.DelacorteNinePhysical ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal
+theorem roof4:H4:=by
+ intro q A B C f i36 i40 i48 i20 i30 twelve
+ let w:=q.trans finProdFinEquiv
+ have ra:w 59=0:=by change finProdFinEquiv (q 59)=0;rw [A];decide
+ have rb:w 71=8:=by change finProdFinEquiv (q 71)=8;rw [B];decide
+ have rc:w 79=72:=by change finProdFinEquiv (q 79)=72;rw [C];decide
+ have real:physical w=OMA.S_oeis_a261177.val 9 (fun p=>(q.symm p).val+1):=unflatten q
+ have heldin:OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.chart.frame.holds w:=by
   intro i hi
-  change i ∈ ({59,71,79,35,39,47,19,29,11} : Finset (Fin 81)) at hi
+  change i∈({11,19,29,35,39,47,59,71,79}:Finset (Fin 81)) at hi
   simp only [Finset.mem_insert,Finset.mem_singleton] at hi
   rcases hi with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact twelve
+  · exact i20
+  · exact i30
+  · exact i36
+  · exact i40
+  · exact i48
   · exact ra
   · exact rb
   · exact rc
-  · exact h35
-  · exact h39
-  · exact h47
-  · exact h19
-  · exact h29
-  · exact h11
- have cap := PublicNineGrid.originalBound chart freeChairs 298840 oneSparsePhysicalKernel.1 chairs oneSparsePhysicalKernel.2 (by decide) (by rw [total]; decide) w he (fun i => by
-   by_cases e69 : i = 69
-   · subst i
-     have ok : ∀ s : Fin 81, s ∉ ({7,9,63} : Finset (Fin 81)) → chart.extra 69 s = true := by decide +kernel
-     exact ok _ h69
-   have rest : ∀ u v : Fin 81, u ≠ 69 → chart.extra u v = true := by decide +kernel
-   exact rest i (w i) e69)
- have same := DelacorteNinePhysical.scorePaysTheRealSalary w
- have real : DelacorteNinePhysical.physical w = OMA.S_oeis_a261177.val 9 (fun p => (q.symm p).val+1) := DelacorteNinePhysical.unflatten q
- rw [← real]
- omega
-end ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63
+ have heldout:OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.chart.frame.holds w:=by
+  intro i hi
+  change i∈({11,19,29,35,39,47,59,71,79}:Finset (Fin 81)) at hi
+  simp only [Finset.mem_insert,Finset.mem_singleton] at hi
+  rcases hi with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact twelve
+  · exact i20
+  · exact i30
+  · exact i36
+  · exact i40
+  · exact i48
+  · exact ra
+  · exact rb
+  · exact rc
+ by_cases h:w 69∈({9,63}:Finset (Fin 81))
+ · exact real ▸ (OriginalNinePinTwelveFiftyThreeAndSeventyAtNineOrSixtyThree.PaidTwentyThree.compactCorrectBoard w heldin h)
+ · exact real ▸ ((OriginalNinePinTwelveFiftyThreeBeyondTwoSeventySeats.PaidTwentyThree.compactCorrectBoard w heldout h).trans (by decide))
+end FourSmallerOriginalScoreBoundsAcrossEveryPhysicalTwelvePosition
+end
 
--- The four certificates split the possible seats of printed label 70.
-theorem OMA.solution : OMA.R_oeis_a261177_R1_H1_R1_H4_R2_H1_R1_H3_R1_H4_R1_H2_R1_H1_R1_H3_R1.H4 := by
-  intro q a b c w r s t u e z
-  by_cases h7 : w 69 = 7
-  · exact le_trans (ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S7.bound q a b c r s t u e z h7) (by decide : (298847 : ℕ) ≤ 298858)
-  by_cases h9 : w 69 = 9
-  · exact le_trans (ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S9.bound q a b c r s t u e z h9) (by decide : (298845 : ℕ) ≤ 298858)
-  by_cases h63 : w 69 = 63
-  · exact le_trans (ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4P69S63.bound q a b c r s t u e z h63) (by decide : (298854 : ℕ) ≤ 298858)
-  have h : w 69 ∉ ({7,9,63} : Finset (Fin 81)) := by
-    simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
-    exact ⟨h7,h9,h63⟩
-  exact le_trans (ElevenPhysicalPinsNearBoard.RealNineGridDual.ReifiedOriginal.VerifiedH4F69X7Y9Y63.bound q a b c r s t u e z h) (by decide : (298840 : ℕ) ≤ 298858)
+theorem OMA.solution : OMA.R_oeis_a261177_R1_H1_R1_H4_R2_H1_R1_H3_R1_H4_R1_H2_R1_H1_R1_H3_R1.H4 := FourSmallerOriginalScoreBoundsAcrossEveryPhysicalTwelvePosition.roof4
