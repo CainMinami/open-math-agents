@@ -1,66 +1,43 @@
 import OMAStatements.S_oeis_a072893_c2
 
-open OMA.S_oeis_a072893_c2 Filter
+open Filter OMA.S_oeis_a072893_c2
 
-namespace Orbit
+private lemma step6_1_3 : step^[6] (1, 3) = (1, 3) := by decide
 
-private theorem liftSix (y : ℤ) : step^[6] (1, 4*y - 2) = (1, y) := by
-  have a : step (1, 4*y-2) = (4*y-2, 4*y-3) := by
-    simp only [step]; split <;> first | omega | congr 1 <;> omega
-  have b : step (4*y-2, 4*y-3) = (4*y-3, -1) := by
-    simp only [step]; split <;> first | omega | congr 1 <;> omega
-  have d : step (4*y-3, -1) = (-1, 2*y-2) := by
-    simp only [step]; split <;> first | omega | congr 1 <;> omega
-  have e : step (-1, 2*y-2) = (2*y-2, 2*y-1) := by
-    simp only [step]; split <;> first | omega | congr 1 <;> omega
-  have f : step (2*y-2, 2*y-1) = (2*y-1, 1) := by
-    simp only [step]; split <;> first | omega | congr 1 <;> omega
-  have g : step (2*y-1, 1) = (1, y) := by
-    simp only [step]; split <;> first | omega | congr 1 <;> omega
-  change step (step (step (step (step (step (1, 4*y-2)))))) = _
-  rw [a,b,d,e,f,g]
-
-private theorem large (n : ℕ) :
-    ∃ x : ℤ, (n : ℤ) + 3 ≤ x ∧ ∃ t : ℕ, step^[t] (1,x) = (-3,-2) := by
-  induction n with
-  | zero => exact ⟨3, by decide, 4, by decide⟩
-  | succ n ih =>
-    obtain ⟨y, hy, t, ht⟩ := ih
-    exact ⟨4*y-2, by omega, t+6, by rw [Function.iterate_add_apply, liftSix, ht]⟩
-
-private theorem repeats (n : ℕ) : step^[6*n] (-3,-2) = (-3,-2) := by
-  induction n with
+private lemma step_6m (m : ℕ) : step^[6 * m] (1, 3) = (1, 3) := by
+  induction m with
   | zero => rfl
-  | succ n ih =>
-    rw [Nat.mul_succ, Function.iterate_add_apply, show step^[6] (-3,-2) = (-3,-2) by decide, ih]
+  | succ m ih =>
+    rw [show 6 * (m + 1) = 6 * m + 6 by omega, Function.iterate_add_apply, step6_1_3, ih]
 
-theorem counter (n : ℕ) :
-    ∃ x : ℤ, (n : ℤ) + 3 ≤ x ∧ ∀ N : ℕ, ∃ k ≥ N, c x k = -3 := by
-  obtain ⟨x,hx,t,ht⟩ := large n
-  refine ⟨x,hx,fun N => ⟨6*N+t+1, by omega, ?_⟩⟩
-  simp only [c, Nat.add_sub_cancel, Function.iterate_add_apply, ht, repeats]
+private lemma c_3_mod6_1 (m : ℕ) : c 3 (6 * m + 2) = 3 := by
+  unfold c
+  rw [show 6 * m + 2 - 1 = 1 + 6 * m by omega, Function.iterate_add_apply, step_6m]
+  decide
 
-end Orbit
+private lemma c_3_mod6_4 (m : ℕ) : c 3 (6 * m + 5) = -3 := by
+  unfold c
+  rw [show 6 * m + 5 - 1 = 4 + 6 * m by omega, Function.iterate_add_apply, step_6m]
+  decide
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a072893_c2.main) := by
-  intro h
-  obtain ⟨x,hx,hc⟩ := Orbit.counter 218
-  have hn : ¬ InSeq x := by
-    intro hi
-    obtain ⟨N,hN⟩ := eventually_atTop.1 hi.2
-    obtain ⟨k,hk,he⟩ := hc N
-    have := hN k hk
+  intro ⟨_, _, h3⟩
+  have hnot : ¬ InSeq 3 := by
+    rintro ⟨_, hev⟩
+    rw [eventually_atTop] at hev
+    obtain ⟨N, hN⟩ := hev
+    have hval := hN (6 * N + 2) (by omega)
+    rw [c_3_mod6_1] at hval
     omega
-  obtain ⟨K,hK⟩ := h.2.2 x (by omega) hn
-  obtain ⟨k,hk,he⟩ := hc K
-  rcases hK with h1 | h2 | h3
-  · have := h1 k hk
+  obtain ⟨K, hK | hK | hK⟩ := h3 3 (by omega) hnot
+  · have hval := hK (6 * K + 5) (by omega)
+    rw [c_3_mod6_4] at hval
     omega
-  · have H := h2 (k-K)
-    rw [Nat.add_sub_of_le hk, he] at H
-    exact (show ∀ i : Fin 4, (-3 : ℤ) ≠ [3,1,2,-1][i.val]'i.isLt by decide)
-      ⟨_, Nat.mod_lt (k-K) (by decide)⟩ H
-  · have H := h3 (k-K)
-    rw [Nat.add_sub_of_le hk, he] at H
-    exact (show ∀ i : Fin 6, (-3 : ℤ) ≠ [0,-1,1,0,1,-1][i.val]'i.isLt by decide)
-      ⟨_, Nat.mod_lt (k-K) (by decide)⟩ H
+  · have hval := hK (5 * K + 5)
+    rw [show K + (5 * K + 5) = 6 * K + 5 by omega, c_3_mod6_4] at hval
+    have hmem : (-3 : ℤ) ∈ ([3, 1, 2, -1] : List ℤ) := by rw [hval]; exact List.getElem_mem _
+    revert hmem; decide
+  · have hval := hK (5 * K + 5)
+    rw [show K + (5 * K + 5) = 6 * K + 5 by omega, c_3_mod6_4] at hval
+    have hmem : (-3 : ℤ) ∈ ([0, -1, 1, 0, 1, -1] : List ℤ) := by rw [hval]; exact List.getElem_mem _
+    revert hmem; decide

@@ -1,339 +1,408 @@
 import OMAReductions.R_oeis_a285549_R1_H1_R1_H1_R1_H2_R1
--- A285549, simultaneous existence for all indices through 604, reused for the band 152 < n <= 302.
--- Witness and certificate checker copied from the merged proof of oeis-a285549.R1.H1.R1.H2.R1.H1.
--- Pair pattern from Daniel Suteu's 2022 example on OEIS A285549.
--- The R22 witnesses have p = 2*q-1 and p congruent to 1 modulo every
--- prime up to 4447. Quadratic reciprocity replaces a table of roots.
-namespace PairBridge285549
+import Mathlib
+
+/-!
+# Step H1: an explicit non-Carmichael weak pseudoprime for every `n ≤ 302`
+
+Let `P` be the product of the primes up to `prime(302) = 1997`, `p = 22728·P + 1` and
+`q = 2·22728·P + 1`; both are prime (Lucas certificates: `p - 1` and `q - 1` factor into
+primes at most `1997` and the factors of `22728`). Put `K = p q`.
+
+* `p - 1 ∣ K - 1`, and every prime `b ≤ 1997` is a square modulo `q` (since `q ≡ 1` modulo `8` and
+  modulo every odd prime up to `1997`), so `b ^ K ≡ b (mod K)`; modulo `p` this is Fermat, and modulo `q` it is Euler's criterion:
+  `b` is a square modulo `q` by quadratic reciprocity (`q ≡ 1 (mod 8)`, `q ≡ 1 (mod b)`).
+* `K` is not a Carmichael number: `1999 ^ K ≢ 1999 (mod K)`.
+
+Since `nthPrime n ≤ nthPrime 302 = 1997` for `n ≤ 302`, the same `K` works for every such `n`.
+-/
+
+namespace OMA.P_oeis_a285549_R1_H1_R1_H1_R1_H2_R1_H1
+
 open OMA.S_oeis_a285549
 
-theorem fermatAll {p : ℕ} (hp : p.Prime) (b : ℕ) : b^p ≡ b [MOD p] := by
-  let : NeZero p := ⟨hp.ne_zero⟩
-  apply (ZMod.natCast_eq_natCast_iff _ _ _).mp
-  rw [Nat.cast_pow]
-  by_cases h : p ∣ b
-  · rw [(ZMod.natCast_eq_zero_iff b p).mpr h, zero_pow hp.ne_zero]
-  have hcop := (hp.coprime_iff_not_dvd.mpr h).symm
-  have hu := pow_card_eq_one (x := ZMod.unitOfCoprime b hcop)
-  rw [ZMod.card_units_eq_totient, Nat.totient_prime hp] at hu
-  have hv := congrArg (fun u : (ZMod p)ˣ => (u : ZMod p)) hu
-  simp only [Units.val_pow_eq_pow_val, ZMod.coe_unitOfCoprime, Units.val_one] at hv
-  calc
-    _ = (b : ZMod p) ^ (p-1+1) := by rw [Nat.sub_add_cancel hp.one_lt.le]
-    _ = _ := by rw [pow_succ, hv, one_mul]
+def modPower (a n m : ℕ) : ℕ :=
+  Nat.binaryRec (motive := fun _ => ℕ) (1 % m)
+    (fun b _ t => (if b then a * (t * t) else t * t) % m) n
 
-theorem pair_test {q p : ℕ} (hq : q.Prime) (hp : p.Prime) (he : p+1 = q+q)
-    (b : ℕ) : b^(q*p) ≡ b [MOD q*p] ↔ b^q ≡ b [MOD p] := by
-  have h := hq.one_lt
-  have hc := (Nat.coprime_primes hq hp).mpr (by omega)
-  have hf := fermatAll hq b
-  have left : b^(q*p) ≡ b [MOD q] := by
-    rw [pow_mul]
-    apply (hf.pow p).trans
-    rw [show p = q + (q-1) by omega, pow_add]
-    apply (hf.mul_right _).trans
-    rw [← pow_succ', Nat.sub_add_cancel h.le]
-    exact hf
-  have right : b^(q*p) ≡ b^q [MOD p] := by
-    rw [Nat.mul_comm q p, pow_mul]
-    exact (fermatAll hp b).pow q
-  rw [← Nat.modEq_and_modEq_iff_modEq_mul hc, and_iff_right left]
-  exact ⟨fun t => right.symm.trans t, fun t => right.trans t⟩
+theorem cast_modPower (a n m : ℕ) :
+    (modPower a n m : ZMod m) = (a : ZMod m) ^ n := by
+  induction n using Nat.binaryRec with
+  | zero => simp [modPower, ZMod.natCast_mod]
+  | bit b n ih =>
+    unfold modPower
+    rw [Nat.binaryRec_eq b n (Or.inl (by
+      change ((1 % m) * (1 % m)) % m = 1 % m
+      simpa only [one_mul] using (Nat.mul_mod 1 1 m).symm))]
+    change (((if b then a * (modPower a n m * modPower a n m)
+      else modPower a n m * modPower a n m) % m : ℕ) : ZMod m) =
+      (a : ZMod m) ^ (n.bit b)
+    rw [ZMod.natCast_mod]
+    cases b
+    · simp [Nat.bit, two_mul, pow_add, ih]
+    · simp [Nat.bit, pow_add, ih, mul_comm, pow_mul, pow_two]
 
-theorem square_pass {q p b y : ℕ} (hq : q.Prime) (hp : p.Prime) (he : p+1 = q+q)
-    (hy : b ≡ y^2 [MOD p]) : b^(q*p) ≡ b [MOD q*p] := by
-  apply (pair_test hq hp he b).mpr
-  apply (hy.pow q).trans
-  rw [← pow_mul, two_mul, ← he, pow_succ]
-  exact ((fermatAll hp y).mul_right y).trans (by rw [← pow_two]; exact hy.symm)
+theorem modPower_lt (a n m : ℕ) (hm : 0 < m) : modPower a n m < m := by
+  induction n using Nat.binaryRec with
+  | zero => exact Nat.mod_lt _ hm
+  | bit b n _ =>
+    unfold modPower
+    rw [Nat.binaryRec_eq b n (Or.inl (by
+      change ((1 % m) * (1 % m)) % m = 1 % m
+      simpa only [one_mul] using (Nat.mul_mod 1 1 m).symm))]
+    exact Nat.mod_lt _ hm
 
--- A generator of the multiplicative group has order p-1 > q-1.
-theorem some_failure {q p : ℕ} (hq : 1 < q) (hp : p.Prime) (h : q < p) :
-    ∃ b : ℕ, ¬ b^q ≡ b [MOD p] := by
-  let : Fact p.Prime := ⟨hp⟩
-  obtain ⟨u,hu⟩ := IsCyclic.exists_ofOrder_eq_natCard (α := (ZMod p)ˣ)
-  rw [Nat.card_eq_fintype_card, ZMod.card_units_eq_totient, Nat.totient_prime hp] at hu
-  refine ⟨(u : ZMod p).val, fun he => ?_⟩
-  have hx := (ZMod.natCast_eq_natCast_iff _ _ _).mpr he
-  rw [Nat.cast_pow, ZMod.natCast_zmod_val] at hx
-  have hv : u ^ q = u := by
-    apply Units.ext
-    simpa only [Units.val_pow_eq_pow_val] using hx
-  have ht : u ^ (q-1) = 1 := by
-    have hh : u ^ (q-1) * u = 1 * u := by
-      rw [← pow_succ, Nat.sub_add_cancel hq.le, hv, one_mul]
-    exact mul_right_cancel hh
-  have hb := orderOf_dvd_of_pow_eq_one ht
-  rw [hu] at hb
-  have := Nat.le_of_dvd (by omega : 0 < q-1) hb
-  omega
+theorem mem_factors {q : ℕ} (hq : q.Prime) (fs : List ℕ)
+    (hf : ∀ d ∈ fs, Nat.Prime d) (h : q ∣ fs.prod) : q ∈ fs := by
+  induction fs with
+  | nil => exact (hq.not_dvd_one h).elim
+  | cons d ds ih =>
+    rcases hq.dvd_mul.mp (show q ∣ d * ds.prod from h) with hd | hd
+    · exact List.mem_cons.mpr (Or.inl
+        ((Nat.prime_dvd_prime_iff_eq hq (hf d (by simp))).mp hd))
+    · exact List.mem_cons.mpr (Or.inr (ih (fun x hx => hf x (by simp [hx])) hd))
 
-theorem pair_term {q p n : ℕ} (hq : q.Prime) (hp : p.Prime) (he : p+1 = q+q)
-    (hs : ∀ b : ℕ, b.Prime → b ≤ nthPrime n → ∃ y : ℕ, b ≡ y^2 [MOD p])
-    : isTerm (q*p) n := by
-  have h := hq.one_lt
-  have hl : q < q*p := by simpa using Nat.mul_lt_mul_of_pos_left hp.one_lt hq.pos
-  refine ⟨⟨fun t => ?_, by omega, ?_⟩, ?_⟩
-  · exact (t.eq_one_or_self_of_dvd q (dvd_mul_right q p)).elim (by omega) (by omega)
-  · intro b hb
-    obtain ⟨hmem,hpr⟩ := Finset.mem_filter.mp hb
-    obtain ⟨y,hy⟩ := hs b hpr (Finset.mem_Icc.mp hmem).2
-    exact square_pass hq hp he hy
-  · obtain ⟨b,hb⟩ := some_failure h hp (by omega)
-    exact fun t => hb ((pair_test hq hp he b).mp (t b))
+theorem modPower_eq (a n m : ℕ) (hm : 0 < m) : modPower a n m = a ^ n % m := by
+  have h := cast_modPower a n m
+  rw [← Nat.cast_pow, ZMod.natCast_eq_natCast_iff'] at h
+  rwa [Nat.mod_eq_of_lt (modPower_lt a n m hm)] at h
 
-theorem reciprocity {p b : ℕ} (hp : p.Prime) (h8 : p % 8 = 1)
-    (hb : b.Prime) (h1 : p % b = 1) : ∃ y : ℕ, b ≡ y^2 [MOD p] := by
-  let : Fact p.Prime := ⟨hp⟩
-  have hs : IsSquare (b : ZMod p) := by
-    by_cases h2 : b = 2
-    · subst b
-      rw [Nat.cast_ofNat]
-      exact (ZMod.exists_sq_eq_two_iff (by omega : p ≠ 2)).mpr (Or.inl h8)
-    let : Fact b.Prime := ⟨hb⟩
-    apply (ZMod.exists_sq_eq_prime_iff_of_mod_four_eq_one (by omega : p % 4 = 1) h2).mpr
-    have e : p ≡ 1 [MOD b] := h1.trans (Nat.mod_eq_of_lt hb.one_lt).symm
-    rw [(ZMod.natCast_eq_natCast_iff _ _ _).mpr e, Nat.cast_one]
-    exact ⟨1, (one_mul _).symm⟩
-  obtain ⟨y,hy⟩ := hs
-  refine ⟨y.val, (ZMod.natCast_eq_natCast_iff _ _ _).mp ?_⟩
-  rw [Nat.cast_pow, ZMod.natCast_zmod_val, pow_two, hy]
+def allAt (f : ℕ → Bool) : ℕ → ℕ → Bool
+  | 0, _ => true
+  | n+1, i => f i && allAt f n (i+1)
 
-end PairBridge285549
+def Seg (f : ℕ → Bool) (lo hi : ℕ) : Prop := ∀ i, lo ≤ i → i < hi → f i = true
 
-namespace Check285
-open OMA.S_oeis_a285549
--- Truncated modular exponentiation in base 6.
-def radixPow (b m : ℕ) : ℕ → ℕ → ℕ
-  | 0, _ => 1 % m
-  | j + 1, e =>
-    ((radixPow b m j (e / 6))^6 * b^(e%6))%m
+theorem cert {f : ℕ → Bool} {n lo : ℕ} (h : allAt f n lo = true) : Seg f lo (lo+n) := by
+  induction n generalizing lo with
+  | zero => intro i h1 h2; omega
+  | succ n ih =>
+    simp only [allAt, Bool.and_eq_true] at h
+    intro i h1 h2
+    by_cases e : i = lo
+    · subst e; exact h.1
+    · exact ih h.2 i (by omega) (by omega)
 
-theorem radixPow_eq (b m j e : ℕ) (he : e < 6^j) :
-    radixPow b m j e = b^e % m := by
-  induction j generalizing e with
-  | zero =>
-    have : e = 0 := by simpa using he
-    simp [this, radixPow]
-  | succ j ih =>
-    rw [pow_succ] at he
-    have h := ih (e/6) (by omega)
-    rw [radixPow, h, ← Nat.mod_mul_mod, Nat.pow_mod (b^(e/6)) 6 m |>.symm,
-      Nat.mod_mul_mod, ← pow_mul, ← pow_add, show e/6 * 6 + e%6 = e by omega]
+theorem join {f : ℕ → Bool} {lo mid hi : ℕ} (L : Seg f lo mid) (R : Seg f mid hi) :
+    Seg f lo hi := by
+  intro i l h
+  by_cases m : i < mid
+  · exact L i l m
+  · exact R i (by omega) h
 
--- Above 66 and below 67^2, one gcd with 66! detects every composite.
-def sift (b : ℕ) : Bool :=
-  if b ≤ 66 then decide b.Prime else decide (b.Coprime (Nat.factorial 66))
+def isP (b : ℕ) : Bool := @decide b.Prime (Nat.decidablePrime' b)
 
-theorem sift_spec (b : ℕ) (hb : b < 4489) : sift b = true ↔ b.Prime := by
-  unfold sift
-  split
-  · exact decide_eq_true_iff
-  rw [decide_eq_true_eq]
-  constructor
-  · intro h
-    have hmin := (Nat.coprime_factorial_iff (by omega : b ≠ 1)).mp h
-    by_contra hc
-    have hsq := Nat.minFac_sq_le_self (by omega : 0 < b) hc
-    have hl := Nat.pow_le_pow_left (by omega : 67 ≤ b.minFac) 2
-    omega
-  · intro h
-    exact h.coprime_factorial_of_lt (by omega)
+theorem isP_of {b : ℕ} (h : b.Prime) : isP b = true := @decide_eq_true _ (Nat.decidablePrime' b) h
 
-def mp (x n e j : ℕ) := if e < 6^j then radixPow x n j e else x^e%n
+/-- Lucas condition at a prime divisor `b` of `N - 1`. -/
+def fl (N a b : ℕ) : Bool := !isP b || !((N - 1) % b == 0) || !(modPower a ((N - 1) / b) N == 1)
 
-theorem mp_eq (x n e j : ℕ) : mp x n e j = x^e%n := by
-  unfold mp
-  split
-  · next h => exact radixPow_eq _ _ _ _ h
-  · rfl
+/-- `b` divides `q - 1` at a prime `b`. -/
+def fd (q b : ℕ) : Bool := !isP b || (q - 1) % b == 0
 
-inductive Cert where
-  | leaf (r : ℕ)
-  | join (l r : Cert)
+theorem euler_one (q b : ℕ) (hq : q.Prime) (hb : b.Prime) (hq8 : q % 8 = 1) (hbq : b < q)
+    (hdiv : (q - 1) % b = 0) : (b : ZMod q) ^ ((q - 1) / 2) = 1 := by
+  have := Fact.mk hq
+  have hb0 : (b : ZMod q) ≠ 0 := by
+    intro h
+    have hd := (ZMod.natCast_eq_zero_iff b q).mp h
+    exact absurd (Nat.le_of_dvd hb.pos hd) (by omega)
+  have hsq : IsSquare (b : ZMod q) := by
+    rcases hb.eq_two_or_odd' with rfl | hodd
+    · have h := (ZMod.exists_sq_eq_two_iff (p := q) (by omega)).mpr (Or.inl hq8)
+      simpa using h
+    · have := Fact.mk hb
+      have hb2 : b ≠ 2 := by
+        rintro rfl
+        exact absurd hodd (by decide)
+      rw [ZMod.exists_sq_eq_prime_iff_of_mod_four_eq_one (by omega) hb2]
+      have h1 : ((q : ℕ) : ZMod b) = 1 := by
+        rw [show q = (q - 1) + 1 by omega, Nat.cast_add, Nat.cast_one,
+          (ZMod.natCast_eq_zero_iff (q - 1) b).mpr (Nat.dvd_of_mod_eq_zero hdiv), zero_add]
+      rw [h1]
+      exact ⟨1, by simp⟩
+  have h := (ZMod.euler_criterion q hb0).mp hsq
+  rwa [show q / 2 = (q - 1) / 2 by omega] at h
 
-def weight : Cert → ℕ
-  | .leaf r => r
-  | .join l r => weight l * weight r
-
-def fuel : Cert → ℕ
-  | .leaf _ => 5
-  | .join l r => fuel l + fuel r
-
-def test (n : ℕ) : Cert → ℕ → Bool
-  | .leaf r, x => decide (r < 4489) && sift r && mp x n r 5 == 1 && Nat.gcd (x+n-1) n == 1
-  | .join l r, x => test n l (mp x n (weight r) (fuel r)) && test n r (mp x n (weight l) (fuel l))
-
-theorem cast_mp {n d : ℕ} (hd : d ∣ n) (x e j : ℕ) :
-    (mp x n e j : ZMod d) = (x : ZMod d)^e := by
-  rw [mp_eq, ← Nat.cast_pow]
-  exact (ZMod.natCast_eq_natCast_iff _ _ _).mpr (Nat.mod_mod_of_dvd _ hd)
-
-theorem weight_dvd {n d : ℕ} (hn : 1 < n) (hd : d ∣ n) (hp : d.Prime)
-    (t : Cert) (x k : ℕ) (ht : test n t x = true) (hk : (x : ZMod d)^k = 1) :
-    weight t ∣ k := by
-  induction t generalizing x k with
-  | leaf r =>
-    simp only [test, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at ht
-    obtain ⟨⟨⟨hr,hs⟩,hv⟩,hg⟩ := ht
-    have hrp := (sift_spec _ hr).mp hs
-    have hpow := cast_mp hd x r 5
-    rw [hv, Nat.cast_one] at hpow
-    have hne : (x : ZMod d) ≠ 1 := by
+theorem pseudo (p q b : ℕ) (hp : p.Prime) (hq : q.Prime) (hpq : p ≠ q) (hbp : b < p)
+    (hb0 : 0 < b) (h1 : p * q = (p - 1) * (q + 2) + 1) (h2 : p * q = (q - 1) / 2 * (2 * p + 1) + 1)
+    (he' : (b : ZMod q) ^ ((q - 1) / 2) = 1) : b ^ (p * q) % (p * q) = b % (p * q) := by
+  have := Fact.mk hp
+  have := Fact.mk hq
+  have hA : ((b ^ (p * q) : ℕ) : ZMod p) = (b : ZMod p) := by
+    have hb : (b : ZMod p) ≠ 0 := by
       intro h
-      have he : x ≡ 1 [MOD d] := (ZMod.natCast_eq_natCast_iff _ _ _).mp (by simpa using h)
-      have ha : x+n ≡ 1 [MOD d] := by
-        simpa using he.add (Nat.modEq_zero_iff_dvd.mpr hd)
-      have hl := (Nat.modEq_iff_dvd' (by omega : 1 ≤ x+n)).mp ha.symm
-      have co : (x+n-1).Coprime n := hg
-      exact (hp.coprime_iff_not_dvd.mp (co.of_dvd_right hd).symm) hl
-    have horder := hrp.eq_one_or_self_of_dvd _ (orderOf_dvd_of_pow_eq_one hpow.symm)
-    have e := horder.resolve_left (mt orderOf_eq_one_iff.mp hne)
-    rw [weight, ← e]
-    exact orderOf_dvd_of_pow_eq_one hk
-  | join l r il ir =>
-    rw [test,Bool.and_eq_true] at ht
-    obtain ⟨u,hu⟩ := il _ k ht.1 (by
-      rw [cast_mp hd, ← pow_mul, Nat.mul_comm, pow_mul, hk, one_pow])
-    have hv := ir _ u ht.2 (by rw [cast_mp hd, ← pow_mul, ← hu, hk])
-    rw [weight, hu]
-    exact Nat.mul_dvd_mul_left _ hv
+      have hd := (ZMod.natCast_eq_zero_iff b p).mp h
+      exact absurd (Nat.le_of_dvd hb0 hd) (by omega)
+    rw [Nat.cast_pow, h1, pow_succ, pow_mul, ZMod.pow_card_sub_one_eq_one hb, one_pow, one_mul]
+  have hB : ((b ^ (p * q) : ℕ) : ZMod q) = (b : ZMod q) := by
+    rw [Nat.cast_pow, h2, pow_succ, pow_mul, he', one_pow, one_mul]
+  have c1 := (ZMod.natCast_eq_natCast_iff' _ _ _).mp hA
+  have c2 := (ZMod.natCast_eq_natCast_iff' _ _ _).mp hB
+  exact (Nat.modEq_and_modEq_iff_modEq_mul ((Nat.coprime_primes hp hq).mpr hpq)).mp ⟨c1, c2⟩
 
--- Each block proves a divisibility for every prime divisor of n.
--- The block witnesses are independent. Pairwise coprimality of the weights
--- allows their results to be combined without retaining a global power trace.
-def covers (n w : ℕ) : Prop :=
-  ∀ d : ℕ, d ∣ n → d.Prime → w ∣ d-1
+theorem allPrime {fs : List ℕ} (h : fs.all isP = true) : ∀ d ∈ fs, d.Prime := by
+  intro d hd
+  exact @of_decide_eq_true _ (Nat.decidablePrime' d) (List.all_eq_true.mp h d hd)
 
-theorem verified (n x : ℕ) (t : Cert) (hn : 1 < n) (ht : test n t x = true)
-    (hx : Nat.gcd x n = 1) : covers n (weight t) := by
-  intro d hd hp
-  have co : x.Coprime n := hx
-  let : NeZero d := ⟨hp.ne_zero⟩
-  have hu := pow_card_eq_one (x := ZMod.unitOfCoprime x (co.of_dvd_right hd))
-  rw [ZMod.card_units_eq_totient, Nat.totient_prime hp] at hu
-  have hv := congrArg (fun u : (ZMod d)ˣ => (u : ZMod d)) hu
-  simp only [Units.val_pow_eq_pow_val, ZMod.coe_unitOfCoprime, Units.val_one] at hv
-  exact weight_dvd hn hd hp t x _ ht hv
+theorem lucas_cert2 (N a M : ℕ) (fs : List ℕ) (hN : 1 < N)
+    (hprod : fs.prod = N - 1) (hf : ∀ d ∈ fs, Nat.Prime d) (hM : fs.all (· < M) = true)
+    (hfirst : modPower a (N - 1) N = 1) (hseg : Seg (fl N a) 0 M) : N.Prime := by
+  apply lucas_primality N (a : ZMod N)
+  · simpa only [hfirst, Nat.cast_one] using (cast_modPower a (N - 1) N).symm
+  · intro q hq hd hpow
+    have hmem := mem_factors hq fs hf (hprod.symm ▸ hd)
+    have hqM : q < M := of_decide_eq_true (List.all_eq_true.mp hM q hmem)
+    have hc := hseg q (Nat.zero_le _) hqM
+    have hcast : (modPower a ((N - 1) / q) N : ZMod N) = (1 : ℕ) := by
+      rw [cast_modPower, Nat.cast_one, hpow]
+    have hcong := (ZMod.natCast_eq_natCast_iff _ _ _).mp hcast
+    have hlt : modPower a ((N - 1) / q) N < N := modPower_lt a _ N (by omega)
+    have h1 : modPower a ((N - 1) / q) N = 1 := by
+      simpa only [Nat.ModEq, Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt hN] using hcong
+    have hdv : (N - 1) % q = 0 := Nat.mod_eq_zero_of_dvd hd
+    simp [fl, isP_of hq, hdv, h1] at hc
 
+def pp : ℕ := 3290098480507167403154701821226322272900452720111041410002366988625399930549376898995186628178788608443474114736862380657520510438574222350516603555574592722314299935584545820723774986625441861109554325136601330096725752441491270043257073394558814299682999165772512593040377871323051394684247420073896066076826420816714170701355791529639590171501723724681743273864961706882870930883566312802669817311601577475299425999649802888986125628075257118710329184058081575675035389332813661509232704462495825536827274241326197234741273334571562739497420459859058829372147669147985377094429117962782152401460218111007908082296135709511876462732678382866757255946022524106504707106233875671126463687606948382620761389089058471934192338357357851106952766112987944304064578249447168134997801004932514099779986034430987764225253930252670240632181216933140241
 
--- If a nontrivial divisor and n are both 1 mod w, write the factors as
--- 1+w*a and 1+w*b. For T = (n-1)/w one has T%w ≤ a+b ≤ a*b+1 ≤ T/w+1.
-theorem residual_bound {n w a b : ℕ} (hw : 0 < w) (ha : 0 < a) (hb : 0 < b)
-    (hn : n = (w*a+1)*(w*b+1)) :
-    (n-1)/w%w ≤ (n-1)/w/w + 1 := by
-  have h : (n-1)/w = a+b+w*(a*b) := by
-    rw [hn, show (w*a+1)*(w*b+1) = w*(a+b+w*(a*b))+1 by ring,
-      Nat.add_sub_cancel, Nat.mul_div_cancel_left _ hw]
-  have hsum : a+b ≤ a*b+1 := by
-    obtain ⟨s,rfl⟩ := Nat.exists_eq_succ_of_ne_zero ha.ne'
-    obtain ⟨t,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hb.ne'
-    rw [Nat.succ_mul, Nat.mul_succ]
-    omega
-  rw [h, Nat.add_mul_mod_self_left]
-  apply (Nat.mod_le _ _).trans
-  apply hsum.trans
-  apply Nat.add_le_add_right
-  rw [Nat.le_div_iff_mul_le hw, Nat.mul_comm]
-  exact Nat.le_add_left _ _
+def qq : ℕ := 6580196961014334806309403642452644545800905440222082820004733977250799861098753797990373256357577216886948229473724761315041020877148444701033207111149185444628599871169091641447549973250883722219108650273202660193451504882982540086514146789117628599365998331545025186080755742646102789368494840147792132153652841633428341402711583059279180343003447449363486547729923413765741861767132625605339634623203154950598851999299605777972251256150514237420658368116163151350070778665627323018465408924991651073654548482652394469482546669143125478994840919718117658744295338295970754188858235925564304802920436222015816164592271419023752925465356765733514511892045048213009414212467751342252927375213896765241522778178116943868384676714715702213905532225975888608129156498894336269995602009865028199559972068861975528450507860505340481264362433866280481
 
-theorem conclude {n w : ℕ} (h : covers n w) (hn : 1 < n) (hw : 0 < w)
-    (hr : w ∣ n-1) (ht : (n-1)/w/w + 1 < (n-1)/w%w) : n.Prime := by
-  by_contra hc
-  have hp := Nat.minFac_prime (by omega : n ≠ 1)
-  have hd := h _ (Nat.minFac_dvd n) hp
-  obtain ⟨c,hc'⟩ := Nat.minFac_dvd n
-  have h1 := hp.one_lt
-  have h2 : 1 < c := by
-    have hs := Nat.minFac_sq_le_self (by omega : 0 < n) hc
-    rw [sq] at hs
-    exact h1.trans_le (Nat.le_of_mul_le_mul_left (hs.trans_eq hc') hp.pos)
-  have he := (Nat.modEq_iff_dvd' h1.le).mpr hd
-  have hf := (Nat.modEq_iff_dvd' hn.le).mpr hr
-  have hg : 1 ≡ c [MOD w] := hf.trans (by simpa only [← hc', one_mul] using (he.symm.mul_right c))
-  obtain ⟨a,ha⟩ := hd
-  obtain ⟨b,hb⟩ := (Nat.modEq_iff_dvd' h2.le).mp hg
-  have ha' : 0 < a := Nat.pos_of_mul_pos_left (show 0 < w*a by omega)
-  have hb' : 0 < b := Nat.pos_of_mul_pos_left (show 0 < w*b by omega)
-  refine ht.not_ge (residual_bound hw ha' hb' ?_)
-  exact hc'.trans (congrArg₂ (· * ·) (by omega) (by omega))
+set_option maxRecDepth 100000 in
+theorem lp0 : Seg (fl pp 2069) 0 100 := cert (n := 100) (lo := 0) (by decide +kernel)
 
--- A bad prime residue would contribute 4490 and make the check fail.
-def score (p : ℕ) : ℕ → ℕ
-  | 0 => 0
-  | i+1 => score p i + if sift i then (if p % i = 1 then 1 else 4490) else 0
+set_option maxRecDepth 100000 in
+theorem lp1 : Seg (fl pp 2069) 100 200 := cert (n := 100) (lo := 100) (by decide +kernel)
 
-def good (p a k : ℕ) : Prop :=
-  Nat.count Nat.Prime a = k ∧ ∀ b : ℕ, b < a → b.Prime → p % b = 1
+set_option maxRecDepth 100000 in
+theorem lp2 : Seg (fl pp 2069) 200 300 := cert (n := 100) (lo := 200) (by decide +kernel)
 
-theorem scan_ok {p m : ℕ} (hb : m ≤ 4489) (hs : score p m ≤ 4489) :
-    good p m (score p m) := by
-  induction m with
-  | zero => simp [good, score]
-  | succ i ih =>
-    rw [score] at hs ⊢
-    have hi := ih (by omega) (by omega)
-    by_cases h : i.Prime
-    · rw [if_pos ((sift_spec i (by omega)).mpr h)] at hs ⊢
-      have hr : p % i = 1 := by split at hs <;> omega
-      rw [if_pos hr]
-      refine ⟨?_, ?_⟩
-      · rw [Nat.count_succ, hi.1, if_pos h]
-      · intro b hl hpr
-        rcases Nat.eq_or_lt_of_le (show b ≤ i by omega) with rfl|hlt
-        · exact hr
-        exact hi.2 b hlt hpr
-    · rw [if_neg (mt (sift_spec i (by omega)).mp h)]
-      refine ⟨?_, ?_⟩
-      · rw [Nat.count_succ, hi.1, if_neg h]
-      · intro b hl hpr
-        have e : b ≠ i := by intro he; exact h (he ▸ hpr)
-        exact hi.2 b (by omega) hpr
+set_option maxRecDepth 100000 in
+theorem lp3 : Seg (fl pp 2069) 300 400 := cert (n := 100) (lo := 300) (by decide +kernel)
 
-theorem validate {p m s : ℕ} (hb : m ≤ 4489) (hs : s ≤ 4489)
-    (hv : score p m = s) : good p m s := by
-  subst s
-  exact scan_ok hb hs
+set_option maxRecDepth 100000 in
+theorem lp4 : Seg (fl pp 2069) 400 500 := cert (n := 100) (lo := 400) (by decide +kernel)
 
-theorem witness {p q B m n : ℕ} (hp : p.Prime) (hq : q.Prime)
-    (he : p+1 = q+q) (h8 : p % 8 = 1) (hg : good p B m)
-    (hn : n ≤ m) (hm : 0 < m) : isTerm (q*p) n := by
-  apply PairBridge285549.pair_term hq hp he
-  intro b h hb
-  have ub : nthPrime n < B := Nat.nth_lt_of_lt_count (by rw [hg.1]; omega)
-  exact PairBridge285549.reciprocity hp h8 h (hg.2 b (hb.trans_lt ub) h)
+set_option maxRecDepth 100000 in
+theorem lp5 : Seg (fl pp 2069) 500 600 := cert (n := 100) (lo := 500) (by decide +kernel)
 
--- Q = 273480 * 4447# + 1 and P = 2*Q - 1. The order certificate
--- uses only the last 178 primes up to 4447, with separate roots for Q and P.
-def Q : ℕ := 5288770523250426933380312744455233308926897373833006300978735788754253517692168222049497063832557254054912830541891323401712522376776420035450216067372682654747367429583039520253893648500104356997905407641228122213277890080994578669150852570047974523767217816507177951087592442550538921122307583761577763772243864092285932058090943176340109164931366242689849661730180471421015238295346536811337996820371745813980333029045528839219019756797558241460707473701280027612922466236673949346260572413409618906818504309530671362076945954013393413657341384793651101880407964634786510158822336334910357533231096982512761611159882382476571963430577962173293111350650634312706845465630548902972306268670781839511834677436366243535859363839297459072301231266741861407946582578692652865727567117428158468680366481511272675073309231746248961380131480328411003084705073452935749969901530979710146552914218447408607659414081151940841780072519637804127348267128034420576656545522381962957184872411192071902875458134584428073721555922203802761196924247213150814355627944518652801741570142656568976861347121179126845904650997335589240180124156599511874068435168334655815051778903262692459462013168066834416161873603970604497640345896576389569518486700168992740971234648530235800903695849551645687320091388887574312260626294733596047906852857950146334924020478810821683023101176922509780466546434769873789892065546509915053186510508909403337713390183892392460403897691823240092582960470041925956956684011004633305839573745688989495258316548488542100379121740706407256407044014875641681477496394643739101204660915023709279003212312052407067484119614869837099551519039017464950490933923731572858747288373863917171053283025169030512867120722670590751810767174813714594099507042868687219617514190057097214094421262911456824428447286040698725641682194911566700709944345647011655187439915702651746974929894592945530782363727601
-private def tQ : Cert := (.join (.join (.join (.join (.join (.join (.join (.leaf 2963) (.leaf 2969)) (.join (.leaf 2971) (.join (.leaf 2999) (.leaf 3001)))) (.join (.join (.leaf 3011) (.join (.leaf 3019) (.leaf 3023))) (.join (.leaf 3037) (.join (.leaf 3041) (.leaf 3049))))) (.join (.join (.join (.leaf 3061) (.leaf 3067)) (.join (.leaf 3079) (.join (.leaf 3083) (.leaf 3089)))) (.join (.join (.leaf 3109) (.join (.leaf 3119) (.leaf 3121))) (.join (.leaf 3137) (.join (.leaf 3163) (.leaf 3167)))))) (.join (.join (.join (.join (.leaf 3169) (.leaf 3181)) (.join (.leaf 3187) (.join (.leaf 3191) (.leaf 3203)))) (.join (.join (.leaf 3209) (.join (.leaf 3217) (.leaf 3221))) (.join (.leaf 3229) (.join (.leaf 3251) (.leaf 3253))))) (.join (.join (.join (.leaf 3257) (.leaf 3259)) (.join (.leaf 3271) (.join (.leaf 3299) (.leaf 3301)))) (.join (.join (.leaf 3307) (.join (.leaf 3313) (.leaf 3319))) (.join (.leaf 3323) (.join (.leaf 3329) (.leaf 3331))))))) (.join (.join (.join (.join (.join (.leaf 3343) (.leaf 3347)) (.join (.leaf 3359) (.join (.leaf 3361) (.leaf 3371)))) (.join (.join (.leaf 3373) (.join (.leaf 3389) (.leaf 3391))) (.join (.leaf 3407) (.join (.leaf 3413) (.leaf 3433))))) (.join (.join (.join (.leaf 3449) (.leaf 3457)) (.join (.leaf 3461) (.join (.leaf 3463) (.leaf 3467)))) (.join (.join (.leaf 3469) (.join (.leaf 3491) (.leaf 3499))) (.join (.leaf 3511) (.join (.leaf 3517) (.leaf 3527)))))) (.join (.join (.join (.join (.leaf 3529) (.leaf 3533)) (.join (.leaf 3539) (.join (.leaf 3541) (.leaf 3547)))) (.join (.join (.leaf 3557) (.join (.leaf 3559) (.leaf 3571))) (.join (.leaf 3581) (.join (.leaf 3583) (.leaf 3593))))) (.join (.join (.join (.leaf 3607) (.join (.leaf 3613) (.leaf 3617))) (.join (.leaf 3623) (.join (.leaf 3631) (.leaf 3637)))) (.join (.join (.leaf 3643) (.join (.leaf 3659) (.leaf 3671))) (.join (.leaf 3673) (.join (.leaf 3677) (.leaf 3691)))))))) (.join (.join (.join (.join (.join (.join (.leaf 3697) (.leaf 3701)) (.join (.leaf 3709) (.join (.leaf 3719) (.leaf 3727)))) (.join (.join (.leaf 3733) (.join (.leaf 3739) (.leaf 3761))) (.join (.leaf 3767) (.join (.leaf 3769) (.leaf 3779))))) (.join (.join (.join (.leaf 3793) (.leaf 3797)) (.join (.leaf 3803) (.join (.leaf 3821) (.leaf 3823)))) (.join (.join (.leaf 3833) (.join (.leaf 3847) (.leaf 3851))) (.join (.leaf 3853) (.join (.leaf 3863) (.leaf 3877)))))) (.join (.join (.join (.join (.leaf 3881) (.leaf 3889)) (.join (.leaf 3907) (.join (.leaf 3911) (.leaf 3917)))) (.join (.join (.leaf 3919) (.join (.leaf 3923) (.leaf 3929))) (.join (.leaf 3931) (.join (.leaf 3943) (.leaf 3947))))) (.join (.join (.join (.leaf 3967) (.leaf 3989)) (.join (.leaf 4001) (.join (.leaf 4003) (.leaf 4007)))) (.join (.join (.leaf 4013) (.join (.leaf 4019) (.leaf 4021))) (.join (.leaf 4027) (.join (.leaf 4049) (.leaf 4051))))))) (.join (.join (.join (.join (.join (.leaf 4057) (.leaf 4073)) (.join (.leaf 4079) (.join (.leaf 4091) (.leaf 4093)))) (.join (.join (.leaf 4099) (.join (.leaf 4111) (.leaf 4127))) (.join (.leaf 4129) (.join (.leaf 4133) (.leaf 4139))))) (.join (.join (.join (.leaf 4153) (.leaf 4157)) (.join (.leaf 4159) (.join (.leaf 4177) (.leaf 4201)))) (.join (.join (.leaf 4211) (.join (.leaf 4217) (.leaf 4219))) (.join (.leaf 4229) (.join (.leaf 4231) (.leaf 4241)))))) (.join (.join (.join (.join (.leaf 4243) (.leaf 4253)) (.join (.leaf 4259) (.join (.leaf 4261) (.leaf 4271)))) (.join (.join (.leaf 4273) (.join (.leaf 4283) (.leaf 4289))) (.join (.leaf 4297) (.join (.leaf 4327) (.leaf 4337))))) (.join (.join (.join (.leaf 4339) (.join (.leaf 4349) (.leaf 4357))) (.join (.leaf 4363) (.join (.leaf 4373) (.leaf 4391)))) (.join (.join (.leaf 4397) (.join (.leaf 4409) (.leaf 4421))) (.join (.leaf 4423) (.join (.leaf 4441) (.leaf 4447)))))))))
-private def aQ : ℕ := 1417739434472609611652746276534261979967710167156354863466766886454305399038116014943290715006126304154596978903050174591793059186623098767563918871810965230155078148156363549050027199050695187214421803590831581518396062955567934976089019706661758412746305338909565822835253653880511375665681710997155757288824513736766117572951021819514119345745220076805651820853641857303761157555617984033897148116135318697458874831709412884679784330254014234916415294020615576613398764482234377946506309906643754950557293466332779025684385688419592884127640776427892421042339123876693268699427101709159009766783992052616377407251914372930189595808130754273313797413323903085462203728501073607242863993612392800930008057569176932482526063935282788953406014040023488402907277837936192446820298457065943996517110490087594184479809275822195488457590508864574130394208025731918874952889527813080198910578321150780289746792561767588222030562915781476751579985726518693551751133701316149858921385841531935033074183320591037165831053449677505970621858608537681188507053117322701949782937349064149993214847871986889048147957342666989921838505068447505079976761652172210432837996103006410580397899230952638425555767739026054484129813697724438646887759099100300052978915293086140303528648158029789616309636062005915029880638518374267375191035716259364397108420738971538203204307609204465057130547610186856360377972700226870020748655229605218565607055201108096996668352306610437628966338461240622926748462410450788173155726128167951363940958573415406108075552845884158737993576419712340910360677930594862047109226967734710867443688522034613907460041231796140829106221407206365979145527155586769975208341878475670466101953588609135392052798813811496071490075490891774639621132114544729711244441869415938294198967264714592641191751607759468952753833773419349398825737460283343814414189128052562862598273912888838707830759443511
-set_option maxRecDepth 32000 in
-set_option maxHeartbeats 32000000 in
-theorem primeQ : Q.Prime :=
-  conclude (verified Q aQ tQ (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel)
+set_option maxRecDepth 100000 in
+theorem lp6 : Seg (fl pp 2069) 600 700 := cert (n := 100) (lo := 600) (by decide +kernel)
 
-def P : ℕ := 10577541046500853866760625488910466617853794747666012601957471577508507035384336444098994127665114508109825661083782646803425044753552840070900432134745365309494734859166079040507787297000208713995810815282456244426555780161989157338301705140095949047534435633014355902175184885101077842244615167523155527544487728184571864116181886352680218329862732485379699323460360942842030476590693073622675993640743491627960666058091057678438039513595116482921414947402560055225844932473347898692521144826819237813637008619061342724153891908026786827314682769587302203760815929269573020317644672669820715066462193965025523222319764764953143926861155924346586222701301268625413690931261097805944612537341563679023669354872732487071718727678594918144602462533483722815893165157385305731455134234856316937360732963022545350146618463492497922760262960656822006169410146905871499939803061959420293105828436894817215318828162303881683560145039275608254696534256068841153313091044763925914369744822384143805750916269168856147443111844407605522393848494426301628711255889037305603483140285313137953722694242358253691809301994671178480360248313199023748136870336669311630103557806525384918924026336133668832323747207941208995280691793152779139036973400337985481942469297060471601807391699103291374640182777775148624521252589467192095813705715900292669848040957621643366046202353845019560933092869539747579784131093019830106373021017818806675426780367784784920807795383646480185165920940083851913913368022009266611679147491377978990516633096977084200758243481412814512814088029751283362954992789287478202409321830047418558006424624104814134968239229739674199103038078034929900981867847463145717494576747727834342106566050338061025734241445341181503621534349627429188199014085737374439235028380114194428188842525822913648856894572081397451283364389823133401419888691294023310374879831405303493949859789185891061564727455201
-private def aP : ℕ := 6239398442687469000703913202695975321867597393268132885118248211932202929812769823074803646522093319763023674347611923530263365657867960565725501937656934566521383264655496253967729561152788635055210954608804450179935361463083078343738931081672677967743497262278467808438437483055650922216264599687280163897978095770042404162415151397618438006354294638025221786241994301380491799017933643029984213087548880379288143395481737658992578624517104470520521325342277578306002753552930204398260986043110063154800347269439701700415329306689078496021361355217416656268022020072658552980305310611167823779092440672112760405751148898757818517651122398960524271557155687911724347769342989481427299274663728872434980454359241067966209080290478301371957077975812299573441803067545583925772510787048064202798650154457780082602888874689902875038240511414540677921901888751517302497872757583525675935252312025145661148070987808202281906850196394807295539555152620839191259955703377153918792985965552052637340427020393056390622201462187783515206302327740501914610536957273731677086393684597708042742354956013498989919986800142310833502410115794374261724219113982162214222884551268360608439943138509136089857530369746980079602231886940616050931233389352852054373505461234998365555715248283174200658101077336232198359442527024276931709481287414995032560640249425680375433631131203847210896733005046317461359527750641604408189512889605827246947705877456811325930847199876617738557792232651091189274774201656521086237558733325387182718272688762250732738191296502731588593895614762699446783237114623028298391444464888643509420506479562479957446761422936855300383882989352673726246446435388997792881890272654573088287553280248995193813302901515023387820099687562992103750684982012738587168759417683514736392303750548077185949547692899540092300318159212621625029076517932839552140959593632221313515475617837199911914232118919
-set_option maxRecDepth 32000 in
-set_option maxHeartbeats 32000000 in
-theorem primeP : P.Prime :=
-  conclude (verified P aP tQ (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel)
+set_option maxRecDepth 100000 in
+theorem lp7 : Seg (fl pp 2069) 700 800 := cert (n := 100) (lo := 700) (by decide +kernel)
 
-set_option maxRecDepth 18000 in
-set_option maxHeartbeats 24000000 in
-theorem bases : good P 4448 604 :=
-  validate (by decide) (by decide) (by decide +kernel)
+set_option maxRecDepth 100000 in
+theorem lp8 : Seg (fl pp 2069) 800 900 := cert (n := 100) (lo := 800) (by decide +kernel)
 
-theorem uniform (n : ℕ) (hn : n ≤ 604) : isTerm (Q*P) n :=
-  witness primeP primeQ (by decide +kernel) (by decide +kernel) bases hn (by decide)
+set_option maxRecDepth 100000 in
+theorem lp9 : Seg (fl pp 2069) 900 1000 := cert (n := 100) (lo := 900) (by decide +kernel)
 
-end Check285
+set_option maxRecDepth 100000 in
+theorem lp10 : Seg (fl pp 2069) 1000 1100 := cert (n := 100) (lo := 1000) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp11 : Seg (fl pp 2069) 1100 1200 := cert (n := 100) (lo := 1100) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp12 : Seg (fl pp 2069) 1200 1300 := cert (n := 100) (lo := 1200) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp13 : Seg (fl pp 2069) 1300 1400 := cert (n := 100) (lo := 1300) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp14 : Seg (fl pp 2069) 1400 1500 := cert (n := 100) (lo := 1400) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp15 : Seg (fl pp 2069) 1500 1600 := cert (n := 100) (lo := 1500) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp16 : Seg (fl pp 2069) 1600 1700 := cert (n := 100) (lo := 1600) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp17 : Seg (fl pp 2069) 1700 1800 := cert (n := 100) (lo := 1700) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp18 : Seg (fl pp 2069) 1800 1900 := cert (n := 100) (lo := 1800) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lp19 : Seg (fl pp 2069) 1900 1998 := cert (n := 98) (lo := 1900) (by decide +kernel)
+
+theorem lp_all : Seg (fl pp 2069) 0 1998 := (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join lp0 lp1) lp2) lp3) lp4) lp5) lp6) lp7) lp8) lp9) lp10) lp11) lp12) lp13) lp14) lp15) lp16) lp17) lp18) lp19)
+
+set_option maxRecDepth 100000 in
+theorem lq0 : Seg (fl qq 2063) 0 100 := cert (n := 100) (lo := 0) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq1 : Seg (fl qq 2063) 100 200 := cert (n := 100) (lo := 100) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq2 : Seg (fl qq 2063) 200 300 := cert (n := 100) (lo := 200) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq3 : Seg (fl qq 2063) 300 400 := cert (n := 100) (lo := 300) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq4 : Seg (fl qq 2063) 400 500 := cert (n := 100) (lo := 400) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq5 : Seg (fl qq 2063) 500 600 := cert (n := 100) (lo := 500) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq6 : Seg (fl qq 2063) 600 700 := cert (n := 100) (lo := 600) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq7 : Seg (fl qq 2063) 700 800 := cert (n := 100) (lo := 700) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq8 : Seg (fl qq 2063) 800 900 := cert (n := 100) (lo := 800) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq9 : Seg (fl qq 2063) 900 1000 := cert (n := 100) (lo := 900) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq10 : Seg (fl qq 2063) 1000 1100 := cert (n := 100) (lo := 1000) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq11 : Seg (fl qq 2063) 1100 1200 := cert (n := 100) (lo := 1100) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq12 : Seg (fl qq 2063) 1200 1300 := cert (n := 100) (lo := 1200) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq13 : Seg (fl qq 2063) 1300 1400 := cert (n := 100) (lo := 1300) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq14 : Seg (fl qq 2063) 1400 1500 := cert (n := 100) (lo := 1400) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq15 : Seg (fl qq 2063) 1500 1600 := cert (n := 100) (lo := 1500) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq16 : Seg (fl qq 2063) 1600 1700 := cert (n := 100) (lo := 1600) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq17 : Seg (fl qq 2063) 1700 1800 := cert (n := 100) (lo := 1700) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq18 : Seg (fl qq 2063) 1800 1900 := cert (n := 100) (lo := 1800) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lq19 : Seg (fl qq 2063) 1900 1998 := cert (n := 98) (lo := 1900) (by decide +kernel)
+
+theorem lq_all : Seg (fl qq 2063) 0 1998 := (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join lq0 lq1) lq2) lq3) lq4) lq5) lq6) lq7) lq8) lq9) lq10) lq11) lq12) lq13) lq14) lq15) lq16) lq17) lq18) lq19)
+
+set_option maxRecDepth 100000 in
+theorem pp_prime : pp.Prime :=
+  lucas_cert2 pp 2069 1998 [2, 2, 2, 2, 3, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317, 331, 337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409, 419, 421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503, 509, 521, 523, 541, 547, 557, 563, 569, 571, 577, 587, 593, 599, 601, 607, 613, 617, 619, 631, 641, 643, 647, 653, 659, 661, 673, 677, 683, 691, 701, 709, 719, 727, 733, 739, 743, 751, 757, 761, 769, 773, 787, 797, 809, 811, 821, 823, 827, 829, 839, 853, 857, 859, 863, 877, 881, 883, 887, 907, 911, 919, 929, 937, 941, 947, 947, 953, 967, 971, 977, 983, 991, 997, 1009, 1013, 1019, 1021, 1031, 1033, 1039, 1049, 1051, 1061, 1063, 1069, 1087, 1091, 1093, 1097, 1103, 1109, 1117, 1123, 1129, 1151, 1153, 1163, 1171, 1181, 1187, 1193, 1201, 1213, 1217, 1223, 1229, 1231, 1237, 1249, 1259, 1277, 1279, 1283, 1289, 1291, 1297, 1301, 1303, 1307, 1319, 1321, 1327, 1361, 1367, 1373, 1381, 1399, 1409, 1423, 1427, 1429, 1433, 1439, 1447, 1451, 1453, 1459, 1471, 1481, 1483, 1487, 1489, 1493, 1499, 1511, 1523, 1531, 1543, 1549, 1553, 1559, 1567, 1571, 1579, 1583, 1597, 1601, 1607, 1609, 1613, 1619, 1621, 1627, 1637, 1657, 1663, 1667, 1669, 1693, 1697, 1699, 1709, 1721, 1723, 1733, 1741, 1747, 1753, 1759, 1777, 1783, 1787, 1789, 1801, 1811, 1823, 1831, 1847, 1861, 1867, 1871, 1873, 1877, 1879, 1889, 1901, 1907, 1913, 1931, 1933, 1949, 1951, 1973, 1979, 1987, 1993, 1997]
+    (by decide +kernel) (by decide +kernel) (allPrime (by decide +kernel))
+    (by decide +kernel) (by decide +kernel) lp_all
+
+set_option maxRecDepth 100000 in
+theorem qq_prime : qq.Prime :=
+  lucas_cert2 qq 2063 1998 [2, 2, 2, 2, 2, 3, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317, 331, 337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409, 419, 421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503, 509, 521, 523, 541, 547, 557, 563, 569, 571, 577, 587, 593, 599, 601, 607, 613, 617, 619, 631, 641, 643, 647, 653, 659, 661, 673, 677, 683, 691, 701, 709, 719, 727, 733, 739, 743, 751, 757, 761, 769, 773, 787, 797, 809, 811, 821, 823, 827, 829, 839, 853, 857, 859, 863, 877, 881, 883, 887, 907, 911, 919, 929, 937, 941, 947, 947, 953, 967, 971, 977, 983, 991, 997, 1009, 1013, 1019, 1021, 1031, 1033, 1039, 1049, 1051, 1061, 1063, 1069, 1087, 1091, 1093, 1097, 1103, 1109, 1117, 1123, 1129, 1151, 1153, 1163, 1171, 1181, 1187, 1193, 1201, 1213, 1217, 1223, 1229, 1231, 1237, 1249, 1259, 1277, 1279, 1283, 1289, 1291, 1297, 1301, 1303, 1307, 1319, 1321, 1327, 1361, 1367, 1373, 1381, 1399, 1409, 1423, 1427, 1429, 1433, 1439, 1447, 1451, 1453, 1459, 1471, 1481, 1483, 1487, 1489, 1493, 1499, 1511, 1523, 1531, 1543, 1549, 1553, 1559, 1567, 1571, 1579, 1583, 1597, 1601, 1607, 1609, 1613, 1619, 1621, 1627, 1637, 1657, 1663, 1667, 1669, 1693, 1697, 1699, 1709, 1721, 1723, 1733, 1741, 1747, 1753, 1759, 1777, 1783, 1787, 1789, 1801, 1811, 1823, 1831, 1847, 1861, 1867, 1871, 1873, 1877, 1879, 1889, 1901, 1907, 1913, 1931, 1933, 1949, 1951, 1973, 1979, 1987, 1993, 1997]
+    (by decide +kernel) (by decide +kernel) (allPrime (by decide +kernel))
+    (by decide +kernel) (by decide +kernel) lq_all
+
+set_option maxRecDepth 100000 in
+theorem d0 : Seg (fd qq) 0 100 := cert (n := 100) (lo := 0) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d1 : Seg (fd qq) 100 200 := cert (n := 100) (lo := 100) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d2 : Seg (fd qq) 200 300 := cert (n := 100) (lo := 200) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d3 : Seg (fd qq) 300 400 := cert (n := 100) (lo := 300) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d4 : Seg (fd qq) 400 500 := cert (n := 100) (lo := 400) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d5 : Seg (fd qq) 500 600 := cert (n := 100) (lo := 500) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d6 : Seg (fd qq) 600 700 := cert (n := 100) (lo := 600) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d7 : Seg (fd qq) 700 800 := cert (n := 100) (lo := 700) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d8 : Seg (fd qq) 800 900 := cert (n := 100) (lo := 800) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d9 : Seg (fd qq) 900 1000 := cert (n := 100) (lo := 900) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d10 : Seg (fd qq) 1000 1100 := cert (n := 100) (lo := 1000) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d11 : Seg (fd qq) 1100 1200 := cert (n := 100) (lo := 1100) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d12 : Seg (fd qq) 1200 1300 := cert (n := 100) (lo := 1200) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d13 : Seg (fd qq) 1300 1400 := cert (n := 100) (lo := 1300) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d14 : Seg (fd qq) 1400 1500 := cert (n := 100) (lo := 1400) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d15 : Seg (fd qq) 1500 1600 := cert (n := 100) (lo := 1500) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d16 : Seg (fd qq) 1600 1700 := cert (n := 100) (lo := 1600) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d17 : Seg (fd qq) 1700 1800 := cert (n := 100) (lo := 1700) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d18 : Seg (fd qq) 1800 1900 := cert (n := 100) (lo := 1800) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem d19 : Seg (fd qq) 1900 1998 := cert (n := 98) (lo := 1900) (by decide +kernel)
+
+theorem d_all : Seg (fd qq) 0 1998 := (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join (join d0 d1) d2) d3) d4) d5) d6) d7) d8) d9) d10) d11) d12) d13) d14) d15) d16) d17) d18) d19)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 100000 in
+theorem nthB : Nat.nth Nat.Prime 301 = 1997 := by
+  have h := Nat.nth_count (p := Nat.Prime) (n := 1997) (by norm_num)
+  have hc' : @Nat.count Nat.Prime (fun n => Nat.decidablePrime' n) 1997 = 301 := by
+    decide +kernel
+  have hc : Nat.count Nat.Prime 1997 = 301 := by convert hc'
+  rw [hc] at h
+  exact h
+
+theorem Kpos : 0 < pp * qq := by decide +kernel
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 100000 in
+theorem isTerm_K (n : ℕ) (hn : n ≤ 302) : isTerm (pp * qq) n := by
+  refine ⟨⟨Nat.not_prime_mul (by decide +kernel) (by decide +kernel), by decide +kernel, ?_⟩, ?_⟩
+  · intro b hb
+    rw [Finset.mem_filter, Finset.mem_Icc] at hb
+    obtain ⟨⟨_, hbB⟩, hbp⟩ := hb
+    have hle : nthPrime n ≤ 1997 := by
+      unfold nthPrime
+      rw [← nthB]
+      exact Nat.nth_monotone Nat.infinite_setOfPred_prime (by omega)
+    have hc := d_all b (Nat.zero_le _) (by omega)
+    simp only [fd, isP_of hbp, Bool.not_true, Bool.false_or, beq_iff_eq] at hc
+    have hBp : 1997 < pp := by decide +kernel
+    have hpq : pp < qq := by decide +kernel
+    exact pseudo pp qq b pp_prime qq_prime (by decide +kernel) (by omega) hbp.pos
+      (by decide +kernel) (by decide +kernel)
+      (euler_one qq b qq_prime hbp (by decide +kernel) (by omega) hc)
+  · intro h
+    have h1 := h 1999
+    rw [← modPower_eq _ _ _ Kpos] at h1
+    exact absurd h1 (by decide +kernel)
+
+end OMA.P_oeis_a285549_R1_H1_R1_H1_R1_H2_R1_H1
 
 theorem OMA.solution : OMA.R_oeis_a285549_R1_H1_R1_H1_R1_H2_R1.H1 := by
-  intro n _ _ hn
-  exact ⟨Check285.Q*Check285.P, Check285.uniform n (by omega)⟩
+  unfold OMA.R_oeis_a285549_R1_H1_R1_H1_R1_H2_R1.H1
+  intro n
+  intros
+  exact ⟨_, OMA.P_oeis_a285549_R1_H1_R1_H1_R1_H2_R1_H1.isTerm_K n (by omega)⟩
