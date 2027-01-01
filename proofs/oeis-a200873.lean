@@ -1,209 +1,116 @@
 import OMAStatements.S_oeis_a200873
-import Mathlib.RingTheory.Polynomial.Pochhammer
 
-namespace OMA.S_oeis_a200873
+open OMA.S_oeis_a200873 Finset PowerSeries
 
-open PowerSeries
+private def okay {m : ℕ} (x : Fin 5 → Fin m) := good fun i => (x i).val
+private instance {m : ℕ} : DecidablePred (@okay m) := fun _ => by unfold okay;infer_instance
+private def b (m : ℕ) := #{x : Fin 5 → Fin m | okay x}
+private def ranks (j : ℕ) := #{x : Fin 5 → Fin j | okay x ∧ Function.Surjective x}
 
-
-
-
-section Patterns
-
-variable {k : ℕ} (P : (Fin k → ℕ) → Prop) [DecidablePred P]
-
-/-- The number of surjective patterns g : Fin k → Fin j with the property. -/
-def pc (j : ℕ) : ℕ :=
-  (Finset.univ.filter (fun g : Fin k → Fin j => Function.Surjective g ∧ P (fun i => (g i : ℕ)))).card
-
-variable {P}
-
-open Finset Function in
-/-- The arrays with image S correspond to the surjective patterns onto Fin S.card. -/
-theorem fiber_card (hP : ∀ (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin k → Fin m),
-      P (fun i => e₁ (g i)) ↔ P (fun i => e₂ (g i)))
-    {n : ℕ} (S : Finset (Fin (n + 1))) :
-    ((Finset.univ.filter (fun x : Fin k → Fin (n + 1) => P (fun i => (x i : ℕ)))).filter
-      (fun x => Finset.univ.image x = S)).card = pc P S.card := by
-  classical
-  let e := S.orderEmbOfFin rfl
-  have image_iff (g : Fin k → Fin S.card) : univ.image (e ∘ g) = S ↔ Surjective g := by
-    rw [← image_image]
-    constructor
-    · intro h j
-      have himg := (image_inj e.injective).mp (h.trans (image_orderEmbOfFin_univ S rfl).symm)
-      obtain ⟨i, _, hi⟩ := mem_image.mp (himg ▸ (mem_univ j))
-      exact ⟨i, hi⟩
-    · intro hg
-      rw [image_univ_of_surjective hg]
-      exact image_orderEmbOfFin_univ S rfl
-  have pat (g : Fin k → Fin S.card) :
-      P (fun i => ((e (g i)) : ℕ)) ↔ P (fun i => (g i : ℕ)) :=
-    hP _ (e.trans (Fin.valOrderEmb _)) (Fin.valOrderEmb _) g
+-- Sorting the image gives a unique surjective word on its ranks.
+private lemma byImage (m : ℕ) (s : Finset (Fin m)) :
+    #{x ∈ {x : Fin 5 → Fin m | okay x} | univ.image x = s} = ranks #s := by
+  let e := s.orderIsoOfFin rfl
+  let f : Fin #s → Fin m := fun i => e i
+  have hf : StrictMono f := fun _ _ h => e.strictMono h
   symm
-  unfold pc
-  refine card_bij (fun g _ => e ∘ g) ?_ ?_ ?_
-  · simpa only [mem_filter, mem_univ, true_and, image_iff, comp_apply, pat] using
-      fun _ h => h.symm
-  · intro g _ g' _ h
-    exact funext fun i => e.injective (congrFun h i)
+  refine card_bij (fun x _ => f ∘ x) ?_ (fun x _ y _ h => funext fun i =>
+    hf.injective (congrFun h i)) ?_
   · intro x hx
-    simp only [mem_filter, mem_univ, true_and] at hx
-    let g (i : Fin k) := (S.orderIsoOfFin rfl).symm ⟨x i, hx.2 ▸ mem_image_of_mem x (mem_univ i)⟩
-    have hg : e ∘ g = x := by
-      funext i
-      simp [e, g, ← coe_orderIsoOfFin_apply]
-    refine ⟨g, ?_, hg⟩
-    simp only [mem_filter, mem_univ, true_and, ← image_iff, ← pat]
-    exact ⟨hg ▸ hx.2, by simpa [← hg, Function.comp_def] using hx.1⟩
+    simp only [mem_filter,mem_univ,true_and] at hx ⊢
+    simp only [okay,good,← Fin.lt_def,Function.comp_apply,hf.lt_iff_lt] at hx ⊢
+    refine ⟨hx.1,?_⟩
+    ext y
+    simp only [mem_image,mem_univ,true_and]
+    refine ⟨by rintro ⟨i,rfl⟩; exact (e (x i)).property, fun h => ?_⟩
+    obtain ⟨i,hi⟩ := hx.2 (e.symm ⟨y,h⟩)
+    exact ⟨i,by simp [f,hi]⟩
+  intro x hx
+  simp only [mem_filter,mem_univ,true_and] at hx
+  let g (i) : s := ⟨x i, hx.2 ▸ mem_image_of_mem x (mem_univ i)⟩
+  have sur : Function.Surjective g := by
+    intro y
+    obtain ⟨i,_,h⟩ := mem_image.mp (hx.2.symm ▸ y.property : y.val ∈ univ.image x)
+    exact ⟨i,Subtype.ext h⟩
+  have h : f ∘ (e.symm ∘ g) = x := by ext i; simp [f,g]
+  refine ⟨_,mem_filter.mpr ⟨mem_univ _,?_,e.symm.surjective.comp sur⟩,h⟩
+  have h' : okay (f ∘ (e.symm ∘ g)) := h.symm ▸ hx.1
+  simpa only [okay,good,← Fin.lt_def,Function.comp_apply,hf.lt_iff_lt] using h'
 
-/-- The count of arrays as a sum over pattern sizes. -/
-theorem count_eq (hP : ∀ (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin k → Fin m),
-      P (fun i => e₁ (g i)) ↔ P (fun i => e₂ (g i))) (n : ℕ) :
-    (Finset.univ.filter (fun x : Fin k → Fin (n + 1) => P (fun i => (x i : ℕ)))).card =
-      ∑ j ∈ Finset.range (k + 1), (n + 1).choose j * pc P j := by
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun x : Fin k → Fin (n + 1) => Finset.univ.image x)
-    (t := Finset.univ) (by intro x _; simp)]
-  refine (Finset.sum_congr rfl (fun S _ => fiber_card hP S)).trans ?_
-  rw [← Finset.powerset_univ, Finset.sum_powerset_apply_card (f := pc P)]
-  simp only [Finset.card_univ, Fintype.card_fin, smul_eq_mul]
-  have hu : ∀ m ≥ min (n + 1 + 1) (k + 1), (n + 1).choose m * pc P m = 0 := fun m hm => by
-    rcases min_le_iff.mp hm with h | h
-    · rw [Nat.choose_eq_zero_of_lt (by omega), zero_mul]
-    · rw [show pc P m = 0 from Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 fun g _ hg => by
-        have := Fintype.card_le_of_surjective g hg.1
-        simp only [Fintype.card_fin] at this
-        omega), mul_zero]
-  rw [Finset.eventually_constant_sum hu (min_le_left _ _), Finset.eventually_constant_sum hu (min_le_right _ _)]
+private lemma decomp (m : ℕ) : b m = ∑ j ∈ range 6, m.choose j * ranks j := by
+  let T : Finset (Finset (Fin m)) := {s : Finset (Fin m) | #s < 6}
+  have h : ∀ s ∈ T, #s ∈ range 6 := fun s hs => by simpa [T] using hs
+  rw [b,card_eq_sum_card_fiberwise (t:=T) (f:=fun x => univ.image x)]
+  · simp_rw [byImage]
+    rw [← sum_fiberwise_of_maps_to h (fun s => ranks #s)]
+    refine sum_congr rfl fun j hj => ?_
+    have e : {s ∈ T | #s = j} = powersetCard j univ := by
+      ext s
+      simp [T]
+      grind
+    rw [sum_congr rfl (g:=fun _ => ranks j) (fun s hs => congrArg ranks (mem_filter.mp hs).2),
+      sum_const,smul_eq_mul,e,card_powersetCard,card_univ,Fintype.card_fin]
+  intro x _
+  exact mem_filter.mpr ⟨mem_univ _,lt_of_le_of_lt card_image_le (by simp)⟩
 
-end Patterns
+open fwdDiff Function
+private lemma vanish (u : ℕ) : Δ_[1] ^[6] (fun n => (b n:ℤ)) u=0 := by
+  have eq : (fun n => (b n:ℤ))=∑ j ∈ range 6,
+      (ranks j:ℤ) • (fun n => (n.choose j:ℤ)) := by
+    funext n
+    rw [decomp,Nat.cast_sum,Finset.sum_apply]
+    exact sum_congr rfl fun j _ => by rw [Nat.cast_mul,Pi.smul_apply,smul_eq_mul,mul_comm]
+  rw [eq,fwdDiff_iter_finsetSum,Finset.sum_apply]
+  refine sum_eq_zero fun j hj => ?_
+  obtain ⟨k,hk⟩ := Nat.exists_eq_add_of_lt (mem_range.mp hj)
+  rw [fwdDiff_iter_const_smul,show 6=k+1+j by omega,iterate_add_apply,
+    show Δ_[1] ^[j] (fun n => (n.choose j:ℤ))=(fun _ => 1) by
+      simpa using fwdDiff_iter_choose 0 j,iterate_succ_apply,fwdDiff_const]
+  simp [fwdDiff_iter_eq_sum_shift]
 
-section Head
 
-variable {k : ℕ} (P : (Fin (k + 1) → ℕ) → Prop) [DecidablePred P]
+private def W {m : ℕ} : ℕ → Fin m → Fin m → ℕ
+  | 0,_,_ => 1
+  | n+1,x,y => ∑ z, if (¬(x<y ∧ z<y) ∧ ¬(y<x ∧ y<z)) then W n y z else 0
 
-/-- Splitting a count of functions on Fin (k + 1) by the value at 0. -/
-theorem card_by_head {j : ℕ} (Q : (Fin (k + 1) → Fin j) → Prop) [DecidablePred Q] :
-    (Finset.univ.filter Q).card =
-      ∑ v : Fin j, (Finset.univ.filter (fun h : Fin k → Fin j => Q (Fin.cons v h))).card := by
-  simp only [Finset.card_filter]
-  exact ((Fin.consEquiv fun _ : Fin (k + 1) => Fin j).sum_comp _).symm.trans (Fintype.sum_prod_type _)
+private lemma countW (m : ℕ) : b m = ∑ x : Fin m,∑ y,W 3 x y := by
+  have step {n : ℕ} (f : (Fin (n+1) → Fin m) → ℕ) :
+      ∑ x,f x=∑ i,∑ w,f (Fin.cons i w) := by
+    rw [← (Fin.consEquiv (fun _ => Fin m)).sum_comp,Fintype.sum_prod_type]
+    rfl
+  rw [b,card_filter]
+  simp only [step,Fintype.sum_unique,okay,good,← Fin.lt_def,W]
+  have e (P : Prop) [Decidable P] (g : Fin m → ℕ) :
+      (if P then ∑ i,g i else 0)=∑ i,if P then g i else 0 := by by_cases h : P <;> simp [h]
+  simp only [e,ite_and]
+  rfl
 
-/-- The number of surjective patterns g : Fin (k + 1) → Fin j with the property and g 0 = v. -/
-def pcs (j : ℕ) (v : Fin j) : ℕ :=
-  (Finset.univ.filter (fun h : Fin k → Fin j =>
-    Function.Surjective (Fin.cons v h : Fin (k + 1) → Fin j) ∧
-      P (fun i => ((Fin.cons v h : Fin (k + 1) → Fin j) i : ℕ)))).card
+private lemma fromB (n : ℕ) : a n=b (n+1) := rfl
+private lemma recA : ∀ n : ℕ, 6 < n →
+      (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
+  intro n hn
+  obtain ⟨m,rfl⟩ : ∃ m,n=m+7 := ⟨n-7,by omega⟩
+  have z := vanish (m+2)
+  rw [fwdDiff_iter_eq_sum_shift] at z
+  norm_num [sum_range_succ,Nat.choose,smul_eq_mul] at z
+  simp (disch:=omega) [fromB,Nat.add_sub_assoc]
+  linear_combination z
 
-theorem pc_succ (j : ℕ) : pc P j = ∑ v : Fin j, pcs P j v := by
-  unfold pc pcs
-  exact card_by_head (fun g : Fin (k + 1) → Fin j => Function.Surjective g ∧ P (fun i => (g i : ℕ)))
-
-end Head
-
-lemma hP : ∀ (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin 5 → Fin m),
-    good (fun i => e₁ (g i)) ↔ good (fun i => e₂ (g i)) := by
-  intro m e₁ e₂ g
-  simp only [good, OrderEmbedding.lt_iff_lt]
-
-lemma pc0 : pc good 0 = 0 := by
-  decide +kernel
-
-lemma pc1 : pc good 1 = 1 := by
-  decide +kernel
-
-lemma pc2 : pc good 2 = 14 := by
-  decide +kernel
-
-lemma pc3 : pc good 3 = 32 := by
-  decide +kernel
-
-lemma pc4 : pc good 4 = 20 := by
-  decide +kernel
-
-lemma pcs0 : pcs good 5 0 = 1 := by
-  decide +kernel
-
-lemma pcs1 : pcs good 5 1 = 0 := by
-  decide +kernel
-
-lemma pcs2 : pcs good 5 2 = 0 := by
-  decide +kernel
-
-lemma pcs3 : pcs good 5 3 = 0 := by
-  decide +kernel
-
-lemma pcs4 : pcs good 5 4 = 1 := by
-  decide +kernel
-
-lemma pc5 : pc good 5 = 2 := by
-  simp only [pc_succ, Fin.sum_univ_five, pcs0, pcs1, pcs2, pcs3, pcs4]
-
-lemma pcv : pc good 0 = 0 ∧ pc good 1 = 1 ∧ pc good 2 = 14 ∧ pc good 3 = 32 ∧ pc good 4 = 20 ∧ pc good 5 = 2 :=
-  ⟨pc0, pc1, pc2, pc3, pc4, pc5⟩
-
-/-- The closed form a(n) = Sum_j c_j binomial(n+1, j). -/
-lemma a_eq (n : ℕ) : (a n : ℚ) =
-    1 * (n + 1) + 14 * ((n + 1) * n / 2) + 32 * ((n + 1) * n * (n - 1) / 6) + 20 * ((n + 1) * n * (n - 1) * (n - 2) / 24) + 2 * ((n + 1) * n * (n - 1) * (n - 2) * (n - 3) / 120) := by
-  have h := count_eq hP n
-  unfold a
-  rw [h]
-  obtain ⟨p0, p1, p2, p3, p4, p5⟩ := pcv
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, p0, p1, p2, p3, p4, p5]
-  push_cast
-  simp only [Nat.cast_choose_eq_descPochhammer_div]
-  norm_num [descPochhammer_succ_right]
-  ring
-
-lemma values : a 1 = 16 ∧ a 2 = 77 ∧ a 3 = 236 ∧ a 4 = 567 ∧ a 5 = 1168 ∧ a 6 = 2163 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-  · rw [← Nat.cast_inj (R := ℚ), a_eq]
-    norm_num
-
-/-- Barker's recurrence, for n > 6. -/
-theorem recurrence (n : ℕ) (hn : 6 < n) :
-    (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
-  obtain ⟨q, rfl⟩ := Nat.exists_eq_add_of_le' (show 7 ≤ n from hn)
-  qify
-  simp only [Nat.reduceSubDiff, a_eq]
-  push_cast
-  ring
-
-/-- Barker's g.f., as A(x) (1 - x)^6 = N(x) in Z[[x]]. -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 6 =
-    X * (16 - 19 * X + 14 * X ^ 2 - 14 * X ^ 3 + 6 * X ^ 4 - X ^ 5) := by
-  set A : ℤ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) with hA
-  have e1 : A * (1 - X) ^ 6 =
-      A - C 6 * (A * X ^ 1) + C 15 * (A * X ^ 2) - C 20 * (A * X ^ 3) + C 15 * (A * X ^ 4) - C 6 *
-        (A * X ^ 5) + A * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  have e2 : (X * (16 - 19 * X + 14 * X ^ 2 - 14 * X ^ 3 + 6 * X ^ 4 - X ^ 5) : ℤ⟦X⟧) =
-      X ^ 1 * C 16 - X ^ 2 * C 19 + X ^ 3 * C 14 - X ^ 4 * C 14 + X ^ 5 * C 6 - X ^ 6 := by
-    simp only [map_ofNat]; ring
-  rw [e1, e2]
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a200873.main := by
+  refine ⟨recA,?_⟩
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℤ) :
+      coeff n (φ*ofNat(k))=coeff n φ*ofNat(k) := by rw [← map_ofNat C,coeff_mul_C]
+  have x (n : ℕ) (φ : PowerSeries ℤ) : coeff n (φ*X)=if 1 ≤ n then coeff (n-1) φ else 0 := by
+    simpa using coeff_mul_X_pow' φ 1 n
+  ring_nf
   ext n
-  have hc : ∀ k, coeff k A = if k = 0 then (0 : ℤ) else a k := fun k => by rw [hA, coeff_mk]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
-  have v := values
-  rcases Nat.lt_or_ge n 7 with hn | hn
-  · interval_cases n <;> simp_all
-  · simp (disch := omega) only [if_pos, if_neg]
-    linear_combination recurrence n hn
-
-/-- Hardin's empirical formula, for all n. -/
-theorem empirical (n : ℕ) : (a n : ℚ) = (1 / 60) * n ^ 5 + (3 / 4) * n ^ 4 + (15 / 4) * n ^ 3 + (25 / 4) * n ^ 2 + (127 / 30) * n + 1 := by
-  rw [a_eq]
-  ring
-
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    (∀ n : ℕ, 6 < n →
-      (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6)) ∧
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 6 =
-      X * (16 - 19 * X + 14 * X ^ 2 - 14 * X ^ 3 + 6 * X ^ 4 - X ^ 5) :=
-  ⟨recurrence, gf⟩
-
-end OMA.S_oeis_a200873
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a200873.main :=
-  OMA.S_oeis_a200873.conjecture
+  simp only [map_sub,map_add,e,x,coeff_mul_X_pow',coeff_mk,coeff_X_pow,coeff_X]
+  by_cases h : n ≤ 6
+  · simp only [fromB,countW]
+    revert n
+    decide +kernel
+  simp (disch:=omega) only [if_pos,if_neg]
+  have r := recA n (by omega)
+  linarith only [r]
