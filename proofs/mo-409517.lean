@@ -1,6 +1,8 @@
 import OMAStatements.S_mo_409517
 import Mathlib
 
+-- Credit: @sashaMSU, adapting @Mapika
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/39399
 open Finset OMA.S_mo_409517
 
 private theorem weight_step {p : ℕ} (hp : 1 < p) (n : ℕ) :
@@ -31,42 +33,33 @@ private theorem parity_sign (u v : ℕ) :
 private theorem b_eq_transform (p n : ℕ) : b p n = transform p n (fun _ => 1) := by
   simp [b, transform, term, parity_sign]
 
+-- These are the only operations needed for the digit recurrence.
 private inductive PosPoly : (ℕ → ℤ) → Prop
   | const (c : ℕ) : PosPoly (fun _ => (c : ℤ))
-  | var : PosPoly (fun x => (x : ℤ))
   | add {f g} : PosPoly f → PosPoly g → PosPoly (fun x => f x + g x)
-  | mul {f g} : PosPoly f → PosPoly g → PosPoly (fun x => f x * g x)
+  | line (c : ℕ) {f} : PosPoly f → PosPoly (fun x => ((c:ℤ)+x)*f x)
 
 private theorem PosPoly.nonneg {f : ℕ → ℤ} (h : PosPoly f) (x : ℕ) : 0 ≤ f x := by
   induction h with
   | const => positivity
-  | var => positivity
   | add _ _ ih jh => exact add_nonneg ih jh
-  | mul _ _ ih jh => exact mul_nonneg ih jh
+  | line _ _ ih => exact mul_nonneg (by positivity) ih
 
 private theorem PosPoly.shift {f : ℕ → ℤ} (h : PosPoly f) (i : ℕ) :
     PosPoly (fun x => f (x+i)) := by
   induction h with
   | const c => exact .const c
-  | var => simpa using PosPoly.var.add (.const i)
   | add _ _ ih jh => exact ih.add jh
-  | mul _ _ ih jh => exact ih.mul jh
+  | line c _ ih => simpa [add_assoc,add_comm,add_left_comm] using ih.line (c+i)
 
 private theorem PosPoly.diff {f : ℕ → ℤ} (h : PosPoly f) :
     PosPoly (fun x => f (x+1)-f x) := by
   induction h with
   | const c => simpa using PosPoly.const 0
-  | var => simpa using PosPoly.const 1
-  | add hf hg ih jh =>
-    convert ih.add jh using 1
-    ext x
-    dsimp
-    ring
-  | mul hf hg ih jh =>
-    convert (ih.mul (hg.shift 1)).add (hf.mul jh) using 1
-    ext x
-    dsimp
-    ring
+  | add _ _ ih jh => convert ih.add jh using 1; ext; dsimp; ring
+  | line c h ih =>
+    convert (h.shift 1).add (ih.line c) using 1
+    ext; push_cast; ring
 
 private def alt (d : ℕ) (f : ℕ → ℤ) (x : ℕ) :=
   ∑ j ∈ range (d+1), (-1 : ℤ)^(d+j) * f (x+j)
@@ -80,44 +73,23 @@ private theorem alt_succ (d : ℕ) (f : ℕ → ℤ) (x : ℕ) :
     sum_neg_distrib]
   ring
 
-private theorem alt_nonneg {f : ℕ → ℤ} (hf : PosPoly f) (d : ℕ) : PosPoly (alt d f) := by
-  induction d using Nat.twoStepInduction with
-  | zero =>
-    convert hf using 1
-    ext x
-    simp [alt]
-  | one =>
-    convert hf.diff using 1
-    ext x
-    rw [show 1 = 0+1 by rfl, alt_succ]
-    simp [alt]
-  | more d ih _ =>
-    convert ((hf.diff.shift (d+1)).add ih) using 1
-    ext x
-    rw [alt_succ, alt_succ]
-    rw [show x + (d+1) + 1 = x+(d+1+1) by omega]
-    ring
-
 private theorem positive_step {f : ℕ → ℤ} (hf : PosPoly f) (h0 : 0 < f 0) (d : ℕ) :
-    0 < alt d (fun x => (1+(x:ℤ))*f x) 0 := by
-  let g := fun x : ℕ => (1+(x:ℤ))*f x
-  have hg : PosPoly g := ((PosPoly.const 1).add PosPoly.var).mul hf
+    let g := fun x : ℕ => (1+(x:ℤ))*f x
+    PosPoly (alt d g) ∧ 0 < alt d g 0 := by
+  intro g
+  have hg : PosPoly g := hf.line 1
   induction d using Nat.twoStepInduction with
-  | zero => simpa [alt] using h0
+  | zero => rw [show alt 0 g = g by ext; simp [alt]]; exact ⟨hg,by simpa [g]⟩
   | one =>
     have hh := hf.diff.nonneg 0
     change 0 ≤ f 1 - f 0 at hh
-    rw [show 1 = 0+1 by rfl, alt_succ]
-    simp [alt]
-    omega
+    rw [show alt 1 g = (fun x => g (x+1) - g x) by ext; simp [alt,sum_range_succ]; ring]
+    exact ⟨hg.diff, by simp [g]; omega⟩
   | more d ih _ =>
-    have hh := hg.diff.nonneg (d+1)
-    change 0 ≤ g (d+1+1)-g (d+1) at hh
-    change 0 < alt (d+1+1) g 0
-    change 0 < alt d g 0 at ih
-    rw [alt_succ, alt_succ]
-    simp only [zero_add]
-    omega
+    have hd := hg.diff.shift (d+1)
+    rw [show alt (d+1+1) g = (fun x => g (x+(d+1)+1) - g (x+(d+1)) + alt d g x) by
+      ext; rw [alt_succ,alt_succ,add_assoc]; ring]
+    exact ⟨hd.add ih.1, add_pos_of_nonneg_of_pos (hd.nonneg 0) ih.2⟩
 
 private theorem blocks (f : ℕ → ℤ) (p t : ℕ) :
     ∑ k ∈ range (t*p), f k = ∑ u ∈ range t, ∑ j ∈ range p, f (u*p+j) := by
@@ -165,23 +137,20 @@ private theorem reduce {p : ℕ} (hp : p.Prime) (n : ℕ) (f : ℕ → ℤ) :
       (Or.inl (by rw [(divmod j hj).2]; omega))
     simp [term, hdvd]
   rw [← cut]
+  have dvd (j : ℕ) (hj : j ∈ range (n%p+1)) :
+      p ∣ n.choose (u*p+j) ↔ p ∣ (n/p).choose u := by
+    have := mem_range.mp hj
+    obtain ⟨hd,hm⟩ := divmod j (by omega)
+    rw [support hp,hd,hm]
+    omega
   by_cases ht : p ∣ (n/p).choose u
-  · have hz (j) (hj : j ∈ range (n%p+1)) : term p n (u*p+j) f = 0 := by
-      have hj' := mem_range.mp hj
-      have hdvd : p ∣ n.choose (u*p+j) := (support hp).mpr
-        (Or.inr (by simpa only [(divmod j (by omega)).1] using ht))
-      simp [term, hdvd]
-    rw [sum_eq_zero hz]
+  · rw [sum_eq_zero (fun j hj => by simp [term, (dvd j hj).mpr ht])]
     simp [term, ht]
   · simp only [term, ht, if_false, alt, mul_sum]
-    apply sum_congr rfl
-    intro j hj
-    have hj' := mem_range.mp hj
+    refine sum_congr rfl fun j hj => ?_
+    have := mem_range.mp hj
     obtain ⟨hdiv,hmod⟩ := divmod j (by omega)
-    have hnondvd : ¬ p ∣ n.choose (u*p+j) := by
-      rw [support hp, hdiv, hmod]
-      omega
-    simp only [hnondvd, if_false]
+    rw [if_neg (mt (dvd j hj).mp ht)]
     rw [a_step hp.one_lt (u*p+j), weight_step hp.one_lt (u*p+j), hdiv,hmod,
       weight_step hp.one_lt n]
     rw [show n%p+weight p (n/p)+(j+weight p u) =
@@ -196,10 +165,10 @@ private theorem pos_transform {p : ℕ} (hp : p.Prime) (n : ℕ) (f : ℕ → �
     · simpa [hn,transform,term,a,weight,digitProduct,hp.not_dvd_one] using h0
     · rw [reduce hp]
       exact ih _ (Nat.div_lt_self (by omega) hp.one_lt) _
-        (alt_nonneg (((PosPoly.const 1).add PosPoly.var).mul hf) _)
-        (positive_step hf h0 _)
+        (positive_step hf h0 _).1 (positive_step hf h0 _).2
 
 theorem OMA.solution : type_of% @OMA.S_mo_409517.main := by
   intro p n hp
   rw [b_eq_transform]
   exact pos_transform hp n (fun _ => 1) (PosPoly.const 1) (by decide)
+

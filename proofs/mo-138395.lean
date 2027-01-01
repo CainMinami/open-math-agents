@@ -5,7 +5,9 @@ open scoped BigOperators
 /-!
 For a nonnegative geometric mass vector m of total mass K, the scaled entropy is
 K times the unnormalized entropy of m minus K times the entropy of the one mass K.
-The deficit is concave under mass rescaling at fixed overlap, so three atoms suffice.
+Adapted from the proof on main. Minimize over rescalings preserving both endpoint
+masses. Above three atoms we can also preserve overlap along a tangent direction,
+so strict negative curvature forces a boundary minimum. Drop a zero atom and repeat.
 On three atoms, bounded surprisal variance rules out a negative interior minimum
 along a line preserving the endpoint masses. The remaining binary case follows
 from convexity and slope bounds in log odds.
@@ -67,266 +69,12 @@ lemma q36 {ι : Type*} [Fintype ι] (x y : ι → ℝ) {a : ℝ}
       rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, hsx, hsy]
       ring
 
-lemma q53 {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (v : ι → Fin 3 → ℝ) (C A : ι → ℝ) (hC : ∀ i, 0 < C i)
-    (hv : ∀ i, v i 0 = 1) (b : Fin 3 → ℝ)
-    (b0 : b 0 = 2) (q : ι → ℝ) (hq : ∀ i, 0 ≤ q i)
-    (hqb : (∑ i, q i • v i) = b) :
-    ∃ p : ι → ℝ, (∀ i, 0 ≤ p i) ∧ ((∑ i, p i • v i) = b) ∧
-      (univ.filter (fun i => 0 < p i)).card ≤ 3 ∧
-      (∑ i, (C i * Real.negMulLog (p i) + A i * p i)) ≤
-        ∑ i, (C i * Real.negMulLog (q i) + A i * q i) := by
-  classical
-  let L (p : ι → ℝ) : Fin 3 → ℝ := ∑ i, p i • v i
-  let F (p : ι → ℝ) : ℝ := ∑ i, (C i * Real.negMulLog (p i) + A i * p i)
-  let S := Set.Icc (0 : ι → ℝ) (fun _ => (2 : ℝ)) ∩ {p | L p = b}
-  have mass (p : ι → ℝ) (hp : L p = b) : ∑ i, p i = 2 := by
-    have h := congrFun hp (0 : Fin 3)
-    simpa [L, Finset.sum_apply, hv, b0] using h
-  have mem (p : ι → ℝ) (hp0 : ∀ i, 0 ≤ p i) (hp : L p = b) : p ∈ S := by
-    refine ⟨⟨hp0, fun i => ?_⟩, hp⟩
-    rw [← mass p hp]
-    exact Finset.single_le_sum (fun j _ => hp0 j) (mem_univ i)
-  have hL : Continuous L := by
-    unfold L
-    fun_prop
-  have hF : Continuous F := by
-    unfold F
-    fun_prop
-  have hS : IsCompact S := isCompact_Icc.inter_right (isClosed_singleton.preimage hL)
-  obtain ⟨p, hp, hmin⟩ := hS.exists_isMinOn ⟨q, mem q hq hqb⟩ hF.continuousOn
-  have hp0 : ∀ i, 0 ≤ p i := hp.1.1
-  have hpb : L p = b := hp.2
-  refine ⟨p, hp0, hpb, ?_, hmin (mem q hq hqb)⟩
-  by_contra! hlarge
-  let T := univ.filter (fun i => 0 < p i)
-  have hpos (i : T) : 0 < p i := (mem_filter.mp i.2).2
-  have hdep : ¬ LinearIndependent ℝ (fun i : T => v i) := by
-    intro hi
-    have h := hi.fintype_card_le_finrank
-    have h' : T.card ≤ 3 := by simpa [Module.finrank_fintype_fun_eq_card] using h
-    exact (not_le_of_gt hlarge) h'
-  obtain ⟨e, he, i, hei⟩ := Fintype.not_linearIndependent_iff.mp hdep
-  let d : ι → ℝ := fun j => if h : j ∈ T then e ⟨j,h⟩ else 0
-  have hd : L d = 0 := by
-    change (∑ j, d j • v j) = 0
-    have hsum : (∑ j, d j • v j) = ∑ j ∈ T, d j • v j := by
-      symm
-      exact Finset.sum_subset (subset_univ _) (fun j _ hj => by simp [d, hj])
-    rw [hsum, ← Finset.sum_finset_coe]
-    simpa [d] using he
-  obtain ⟨j, hj, hjmin⟩ := T.exists_min_image
-    (fun j => p j / (1 + |d j|)) ⟨i, i.2⟩
-  let ε := p j / (1 + |d j|)
-  have hε : 0 < ε := div_pos (hpos ⟨j,hj⟩) (by positivity)
-  have hbound (j : ι) : ε * |d j| ≤ p j := by
-    by_cases hj : j ∈ T
-    · have h := (le_div_iff₀ (by positivity : 0 < 1 + |d j|)).mp (hjmin j hj)
-      change ε * (1 + |d j|) ≤ p j at h
-      linarith
-    · simpa [d, hj] using hp0 j
-  let u : ι → ℝ := fun j => p j + ε * d j
-  let w : ι → ℝ := fun j => p j - ε * d j
-  have hu (j : ι) : 0 ≤ u j := by
-    dsimp [u]
-    have h := mul_le_mul_of_nonneg_left (neg_abs_le (d j)) hε.le
-    linarith [hbound j]
-  have hw (j : ι) : 0 ≤ w j := by
-    dsimp [w]
-    have h := mul_le_mul_of_nonneg_left (le_abs_self (d j)) hε.le
-    linarith [hbound j]
-  have huL : L u = b := by
-    simp only [L, u, add_smul, mul_smul, Finset.sum_add_distrib, ← Finset.smul_sum]
-    change L p + ε • L d = b
-    simp [hpb, hd]
-  have hwL : L w = b := by
-    simp only [L, w, sub_smul, mul_smul, Finset.sum_sub_distrib, ← Finset.smul_sum]
-    change L p - ε • L d = b
-    simp [hpb, hd]
-  have havg (j : ι) : (1/2 : ℝ) * u j + (1/2 : ℝ) * w j = p j := by
-    dsimp [u, w]
-    ring
-  have hne : u i ≠ w i := by
-    have hdi : d i ≠ 0 := by simpa [d, i.2] using hei
-    intro heq
-    have hm : ε * d i = 0 := by dsimp [u, w] at heq; linarith
-    exact (mul_ne_zero hε.ne' hdi) hm
-  have hconc (j : ι) :
-      (1/2 : ℝ) * Real.negMulLog (u j) + (1/2 : ℝ) * Real.negMulLog (w j) ≤
-        Real.negMulLog (p j) := by
-    have h := Real.concaveOn_negMulLog.2 (hu j) (hw j)
-      (by norm_num : 0 ≤ (1/2 : ℝ)) (by norm_num : 0 ≤ (1/2 : ℝ))
-      (by norm_num : (1/2 : ℝ) + 1/2 = 1)
-    simpa only [smul_eq_mul, havg] using h
-  have hstrict :
-      (1/2 : ℝ) * Real.negMulLog (u i) + (1/2 : ℝ) * Real.negMulLog (w i) <
-        Real.negMulLog (p i) := by
-    have h := Real.strictConcaveOn_negMulLog.2 (hu i) (hw i) hne
-      (by norm_num : 0 < (1/2 : ℝ)) (by norm_num : 0 < (1/2 : ℝ))
-      (by norm_num : (1/2 : ℝ) + 1/2 = 1)
-    simpa only [smul_eq_mul, havg] using h
-  have haux (j : ι) :
-      (1/2 : ℝ) * (C j * Real.negMulLog (u j) + A j * u j) +
-      (1/2 : ℝ) * (C j * Real.negMulLog (w j) + A j * w j) ≤
-      C j * Real.negMulLog (p j) + A j * p j := by
-    have h := mul_le_mul_of_nonneg_left (hconc j) (hC j).le
-    have h' := congrArg (fun z => A j * z) (havg j)
-    linarith only [h, h']
-  have haux' :
-      (1/2 : ℝ) * (C i * Real.negMulLog (u i) + A i * u i) +
-      (1/2 : ℝ) * (C i * Real.negMulLog (w i) + A i * w i) <
-      C i * Real.negMulLog (p i) + A i * p i := by
-    have h := mul_lt_mul_of_pos_left hstrict (hC i)
-    have h' := congrArg (fun z => A i * z) (havg i)
-    linarith only [h, h']
-  have hlt : (1/2 : ℝ) * F u + (1/2 : ℝ) * F w < F p := by
-    unfold F
-    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-    exact Finset.sum_lt_sum (fun k _ => haux k) ⟨i, mem_univ _, haux'⟩
-  have hu' := hmin (mem u hu huL)
-  have hw' := hmin (mem w hw hwL)
-  change F p ≤ F u at hu'
-  change F p ≤ F w at hw'
-  linarith only [hlt, hu', hw']
-
-end EntropyBridge
-
-namespace EntropyBridge
-
 noncomputable def affinity {ι : Type*} [Fintype ι] (x y : ι → ℝ) (a : ℝ) : ℝ :=
   ∑ i, geom (x i) (y i) a
 
 noncomputable def deficit {ι : Type*} [Fintype ι] (x y : ι → ℝ) (a : ℝ) : ℝ :=
   a * entropy x + (1-a) * entropy y -
     (affinity x y a)^2 * entropy (fun i => geom (x i) (y i) a / affinity x y a)
-
-lemma q54 {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (x y : ι → ℝ) (a : ℝ) (hx : ∀ i, 0 ≤ x i) (hy : ∀ i, 0 ≤ y i)
-    (sx : ∑ i, x i = 1) (sy : ∑ i, y i = 1)
-    (ha : 0 < a) (hb : 0 < 1-a)
-    (hK : 0 < affinity x y a) (hK1 : affinity x y a < 1) :
-    ∃ x' y' : ι → ℝ, (∀ i, 0 ≤ x' i) ∧ (∀ i, 0 ≤ y' i) ∧
-      ((∑ i, x' i) = 1) ∧ ((∑ i, y' i) = 1) ∧
-      affinity x' y' a = affinity x y a ∧
-      (univ.filter (fun i => 0 < x' i + y' i)).card ≤ 3 ∧
-      deficit x' y' a ≤ deficit x y a := by
-  classical
-  let K := affinity x y a
-  let q (i : ι) := x i + y i
-  let r (i : ι) := if q i = 0 then 1 else x i / q i
-  let s (i : ι) := 1-r i
-  let c (i : ι) := geom (r i) (s i) a
-  let C (i : ι) := a * r i + (1-a) * s i - K * c i
-  let A (i : ι) := a * Real.negMulLog (r i) + (1-a) * Real.negMulLog (s i) -
-    K * Real.negMulLog (c i)
-  let v (i : ι) : Fin 3 → ℝ := ![1, r i, c i]
-  let b : Fin 3 → ℝ := ![2, 1, K]
-  have hq (i : ι) : 0 ≤ q i := add_nonneg (hx i) (hy i)
-  have hr (i : ι) : 0 ≤ r i := by
-    dsimp [r]
-    split_ifs
-    · norm_num
-    · exact div_nonneg (hx i) (hq i)
-  have hr' (i : ι) : r i ≤ 1 := by
-    dsimp [r]
-    split_ifs with h
-    · rfl
-    · exact (div_le_one (lt_of_le_of_ne (hq i) (Ne.symm h))).2
-        (le_add_of_nonneg_right (hy i))
-  have hs (i : ι) : 0 ≤ s i := sub_nonneg.mpr (hr' i)
-  have hqr (i : ι) : q i * r i = x i := by
-    by_cases h : q i = 0
-    · have hxi : x i = 0 := by dsimp [q] at h; linarith [hx i, hy i]
-      simp [h, hxi]
-    · simp only [r, if_neg h]
-      field_simp
-  have hqs (i : ι) : q i * s i = y i := by
-    dsimp [s]
-    rw [mul_sub, mul_one, hqr]
-    dsimp [q]
-    ring
-  have hqc (i : ι) : q i * c i = geom (x i) (y i) a := by
-    rw [← hqr i, ← hqs i, q45 _ _ _ _ (hq i) (hr i) (hs i) ha.le hb.le]
-  have hC (i : ι) : 0 < C i := by
-    have hamgm : (c i) ≤ a * r i + (1-a) * s i :=
-      Real.geom_mean_le_arith_mean2_weighted ha.le hb.le (hr i) (hs i) (by ring)
-    have havg : 0 < a * r i + (1-a) * s i := by
-      obtain h | h := (hr i).eq_or_lt
-      · have hsi : s i = 1 := by simp [s, ← h]
-        simp [← h, hsi, hb]
-      · exact add_pos_of_pos_of_nonneg (mul_pos ha h) (mul_nonneg hb.le (hs i))
-    change 0 < _ - K * c i
-    have hh := mul_le_mul_of_nonneg_left hamgm hK.le
-    have hh' := mul_lt_mul_of_pos_right hK1 havg
-    linarith only [hh, hh']
-  have hbq : (∑ i, q i • v i) = b := by
-    ext j
-    fin_cases j
-    · simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-      change (∑ i, q i * 1) = 2
-      simp only [mul_one, q, Finset.sum_add_distrib, sx, sy]
-      norm_num
-    · simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-      change (∑ i, q i * r i) = 1
-      simp only [hqr, sx]
-    · simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-      change (∑ i, q i * c i) = K
-      simp only [hqc, K, affinity]
-  obtain ⟨p, hp, hpb, hcard, hmin⟩ := q53 v C A hC (fun _ => rfl) b rfl q hq hbq
-  let xp (i : ι) := p i * r i
-  let yp (i : ι) := p i * s i
-  have hps : (∑ i, p i) = 2 := by
-    have h := congrFun hpb (0 : Fin 3)
-    simpa [Finset.sum_apply, v, b] using h
-  have hpx : (∑ i, xp i) = 1 := by
-    have h := congrFun hpb (1 : Fin 3)
-    simpa [Finset.sum_apply, v, b, xp] using h
-  have hpy : (∑ i, yp i) = 1 := by
-    simp only [yp, s, mul_sub, mul_one, Finset.sum_sub_distrib, hps]
-    change (2 : ℝ) - (∑ i, xp i) = 1
-    rw [hpx]
-    norm_num
-  have hpc : (∑ i, p i * c i) = K := by
-    have h := congrFun hpb (2 : Fin 3)
-    simpa [Finset.sum_apply, v, b] using h
-  have hrp (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (i : ι) :
-      geom (p i * r i) (p i * s i) a = p i * c i :=
-    q45 _ _ _ _ (hp i) (hr i) (hs i) ha.le hb.le
-  have hpK : affinity xp yp a = K := by
-    simp only [affinity, xp, yp, hrp p hp, hpc]
-  have hc' (i : ι) : xp i + yp i = p i := by dsimp [xp, yp, s]; ring
-  refine ⟨xp, yp, fun i => mul_nonneg (hp i) (hr i), fun i => mul_nonneg (hp i) (hs i),
-    hpx, hpy, hpK, by simpa only [hc'] using hcard, ?_⟩
-  have formula (t : ι → ℝ) (ht : ∀ i, 0 ≤ t i) (htK : (∑ i, t i * c i) = K) :
-      deficit (fun i => t i * r i) (fun i => t i * s i) a =
-        (∑ i, (C i * Real.negMulLog (t i) + A i * t i)) + K * Real.negMulLog K := by
-    have hk : affinity (fun i => t i * r i) (fun i => t i * s i) a = K := by
-      simp only [affinity, hrp t ht, htK]
-    unfold deficit
-    simp only [hk, hrp t ht]
-    rw [q9 (fun i => t i * c i) hK.ne' htK]
-    have htotal : a * entropy (fun i => t i * r i) +
-        (1-a) * entropy (fun i => t i * s i) - K * entropy (fun i => t i * c i) =
-          ∑ i, (C i * Real.negMulLog (t i) + A i * t i) := by
-      unfold entropy
-      rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib,
-        ← Finset.sum_sub_distrib]
-      apply Finset.sum_congr rfl
-      intro i _
-      simp only [Real.negMulLog_mul, C, A]
-      ring
-    change a * entropy (fun i => t i * r i) + (1-a) * entropy (fun i => t i * s i) -
-      (K * entropy (fun i => t i * c i) - K * Real.negMulLog K) = _
-    linarith only [htotal]
-  have hleft := formula p hp hpc
-  have hright := formula q hq (by simp only [hqc, K, affinity])
-  simp only [hqr, hqs] at hright
-  change deficit (fun i => p i * r i) (fun i => p i * s i) a ≤ deficit x y a
-  linarith only [hleft, hright, hmin]
-
-end EntropyBridge
-
-namespace EntropyBridge
 
 lemma q16 {ι : Type*} [Fintype ι]
     (x y : ι → ℝ) (a : ℝ) (hx : ∀ i, 0 ≤ x i) (hy : ∀ i, 0 ≤ y i)
@@ -347,74 +95,6 @@ lemma q16 {ι : Type*} [Fintype ι]
   change affinity x y a < (∑ i, (a * x i + (1-a) * y i)) at hlt
   rw [hK, hsum] at hlt
   exact (lt_irrefl _) hlt
-
-lemma q40
-    (small : ∀ (n : ℕ), n ≤ 3 → ∀ (x y : Fin n → ℝ) (a : ℝ),
-        (∀ i, 0 ≤ x i) → (∀ i, 0 ≤ y i) → (∑ i, x i) = 1 → (∑ i, y i) = 1 →
-        0 ≤ a → a ≤ 1 → 0 < affinity x y a → 0 ≤ deficit x y a)
-    (n : ℕ) (x y : Fin n → ℝ) (a : ℝ)
-    (hx : ∀ i, 0 ≤ x i) (hy : ∀ i, 0 ≤ y i)
-    (sx : ∑ i, x i = 1) (sy : ∑ i, y i = 1)
-    (ha : 0 ≤ a) (hb : a ≤ 1) (hK : 0 < affinity x y a) :
-    0 ≤ deficit x y a := by
-  classical
-  by_cases ha0 : a = 0
-  · subst a
-    simp [deficit, affinity, geom, sy]
-  by_cases ha1 : a = 1
-  · subst a
-    simp [deficit, affinity, geom, sx]
-  have ha' : 0 < a := lt_of_le_of_ne ha (Ne.symm ha0)
-  have hb' : 0 < 1-a := sub_pos.mpr (lt_of_le_of_ne hb ha1)
-  have hK' : affinity x y a ≤ 1 := q36 x y hx hy sx sy ha hb'.le
-  obtain he | hlt := hK'.eq_or_lt
-  · have hxy := q16 x y a hx hy sx sy ha' hb' he
-    subst y
-    have hg (i : Fin n) : geom (x i) (x i) a = x i := by
-      unfold geom
-      rw [← Real.rpow_add_of_nonneg (hx i) ha hb'.le, show a + (1-a) = 1 by ring,
-        Real.rpow_one]
-    simp only [deficit, he, one_pow, hg, div_one, one_mul]
-    ring_nf
-    exact le_rfl
-  obtain ⟨u, w, hu, hw, su, sw, hKuw, hcard, hle⟩ :=
-    q54 x y a hx hy sx sy ha' hb' hK hlt
-  let T := univ.filter (fun i => 0 < u i + w i)
-  let k := Fintype.card ↥T
-  let e : Fin k ≃ ↥T := (Fintype.equivFin ↥T).symm
-  let U : Fin k → ℝ := fun j => u (e j)
-  let W : Fin k → ℝ := fun j => w (e j)
-  have hk : k ≤ 3 := by simpa [k, T] using hcard
-  have hz (i : Fin n) (hi : i ∉ T) : u i = 0 ∧ w i = 0 := by
-    have hn : ¬ 0 < u i + w i := by simpa [T] using hi
-    exact ⟨by linarith [hu i, hw i], by linarith [hu i, hw i]⟩
-  have hs (f : ℝ → ℝ → ℝ) (hf : f 0 0 = 0) :
-      (∑ i, f (U i) (W i)) = ∑ i, f (u i) (w i) := by
-    calc
-      _ = ∑ i : ↥T, f (u i) (w i) := Fintype.sum_equiv e _ _ (by intro i; rfl)
-      _ = ∑ i ∈ T, f (u i) (w i) := Finset.sum_finset_coe (fun i => f (u i) (w i)) T
-      _ = _ := Finset.sum_subset (subset_univ _) (fun i _ hi => by
-        rw [(hz i hi).1, (hz i hi).2, hf])
-  have hgeom : geom 0 0 a = 0 := by simp [geom, Real.zero_rpow ha'.ne']
-  have hU : (∑ i, U i) = 1 := (hs (fun x _ => x) rfl).trans su
-  have hW : (∑ i, W i) = 1 := (hs (fun _ y => y) rfl).trans sw
-  have hUW : affinity U W a = affinity u w a := hs (fun x y => geom x y a) hgeom
-  have hduw : deficit U W a = deficit u w a := by
-    simp only [deficit, hUW, entropy]
-    rw [hs (fun x _ => Real.negMulLog x) Real.negMulLog_zero,
-      hs (fun _ y => Real.negMulLog y) Real.negMulLog_zero,
-      hs (fun x y => Real.negMulLog (geom x y a / affinity u w a))
-        (by simp [hgeom])]
-  have hsmall := small k hk U W a (fun j => hu (e j)) (fun j => hw (e j))
-    hU hW ha hb (hUW.symm ▸ hKuw.symm ▸ hK)
-  rw [hduw] at hsmall
-  exact hsmall.trans hle
-
-end EntropyBridge
-
-
-
-namespace EntropyBridge
 
 private lemma q38 {t : ℝ} (ht : 0 ≤ t) : t ≤ Real.sinh t := by
   have hd (x : ℝ) : HasDerivAt (fun x => Real.sinh x - x) (Real.cosh x - 1) x :=
@@ -521,12 +201,12 @@ private lemma q11 {t : ℝ} (ht : 0 ≤ t) : t / (1+t) ≤ log (1+t) := by
   have h := one_sub_inv_le_log_of_pos (show 0 < 1 + t by positivity)
   convert h using 1
   field_simp
-  <;> ring
+  ring
 
 private lemma q27 (u : ℝ) :
     HasDerivAt (fun u => exp (-u)) (-exp (-u)) u := by
   convert (hasDerivAt_exp (-u)).comp u (hasDerivAt_id u).neg using 1 <;>
-    first | rfl | simp [Function.comp_def]
+    first | rfl | simp
 
 private lemma q26 (u : ℝ) :
     HasDerivAt (fun u => log (1 + exp u)) (exp u / (1 + exp u)) u :=
@@ -553,7 +233,7 @@ lemma q2 (u : ℝ) : HasDerivAt oddsEntropy (oddsEntropySlope u) u := by
   have hpos : 0 < exp u := exp_pos _
   rw [exp_neg]
   field_simp
-  <;> ring
+  ring
 
 lemma q13 (u : ℝ) :
     HasDerivAt oddsEntropySlope
@@ -564,7 +244,7 @@ lemma q13 (u : ℝ) :
   have hpos : 0 < exp u := exp_pos _
   rw [exp_neg]
   field_simp
-  <;> ring
+  ring
 
 lemma q1 (u : ℝ) :
     HasDerivAt oddsEnergy ((exp u - 1) / (exp u + 1)) u := by
@@ -573,7 +253,7 @@ lemma q1 (u : ℝ) :
   have hpos : 0 < exp u := exp_pos _
   rw [exp_neg]
   field_simp
-  <;> ring
+  ring
 
 lemma q24 : ConvexOn ℝ univ oddsEntropy := by
   have hderiv : deriv oddsEntropy = oddsEntropySlope :=
@@ -593,7 +273,7 @@ lemma q24 : ConvexOn ℝ univ oddsEntropy := by
       have hpos : 0 < exp u := exp_pos _
       rw [exp_neg]
       field_simp
-      <;> ring
+      ring
     linarith only [h₀, h₁, hs]
 
 lemma q42 (u : ℝ) : 2 ≤ oddsEntropy u := by
@@ -624,7 +304,7 @@ private lemma q46 (r : ℝ) (hr : 1 ≤ r) :
     have htR : 1+t/r=(r+t)/r := by field_simp
     rw [htR]
     field_simp [hr0.ne', h₂.ne', h₁.ne']
-    <;> ring
+    ring
   have hmono : MonotoneOn F (Ici 0) := by
     apply monotoneOn_of_deriv_nonneg (convex_Ici 0)
     · exact fun t ht => (hF t ht).continuousAt.continuousWithinAt
@@ -777,8 +457,6 @@ private lemma q37 {a b ℓ : ℝ} (ha : 0 < a) (hb : 0 < b)
   have hcross :
       b*(1-exp (-a*ℓ))*ℓ ≤ a*(exp (b*ℓ)-1)*(1-exp (-ℓ)) := by
     rw [heR, heL, heX]
-    change b * (2*exp (-(a*x))*sinh (a*x)) * ℓ ≤
-      a * (2*exp (b*x)*sinh (b*x)) * (2*exp (-x)*sinh x)
     rw [show ℓ=2*x by dsimp [x]; ring]
     calc
       _ = (4*exp (-(a*x))) * (b*sinh (a*x)*x) := by ring
@@ -898,7 +576,6 @@ private lemma q6 {x y : ℝ} (hx : 0 < x) (hy : 0 < y) (hxy : x+y=1) :
   · rw [oddsEntropy,h₀,h₁,h₂,h₃,one_div,one_div,log_inv,log_inv]
     simp only [negMulLog_def]
     field_simp
-    <;> ring
 
 lemma q3 {ι : Type*} [Fintype ι] (x : ι → ℝ) (hx : ∀ i, 0 ≤ x i)
     (hs : (∑ i,x i) = 1) : 0 ≤ entropy x := by
@@ -973,7 +650,6 @@ theorem q41 (x y : Fin 2 → ℝ) (a : ℝ)
       rw [← hentZ]
       dsimp [z]
       field_simp
-      <;> ring
     have hI := q58 ha0' hb (by ring : a+(1-a)=1) (u := u) (v := v)
     rw [hentX, hentY, hpexp, ← hw, ← hscaled] at hI
     exact sub_nonneg.mpr hI
@@ -1062,7 +738,6 @@ private lemma q18 {ι : Type*} [Fintype ι] (p d : ι → ℝ)
     convert hd using 1 <;> try rfl
     rw [scaleLine_zero]
     field_simp
-    <;> ring
 
 noncomputable def lineMass {ι : Type*} [Fintype ι] (m d : ι → ℝ) (t : ℝ) : ℝ :=
   (∑ i,m i) + t*(∑ i,d i*m i)
@@ -1116,7 +791,7 @@ private lemma q33 {ι : Type*} [Fintype ι]
   convert h using 1 <;> try rfl
   simp only [Pi.neg_apply, hK0]
   field_simp [hK.ne']
-  <;> ring
+  ring
 
 lemma q32 {ι : Type*} [Fintype ι]
     (x y m d : ι → ℝ) (a : ℝ) : Continuous (lineDeficit x y m d a) := by
@@ -1147,7 +822,6 @@ lemma q43 {ι : Type*} [Fintype ι] (x y m d : ι → ℝ) (a : ℝ)
   have hslope : lineSlope m d 0 = (∑ i,m i*d i*(-log (m i/K))) + k*(-log K-1) := by
     unfold lineSlope
     rw [scaleLine_zero]
-    change (∑ i, d i*m i*(-log (m i)-1)) = _
     dsimp [k]
     rw [Finset.sum_mul, ← Finset.sum_add_distrib]
     apply Finset.sum_congr rfl
@@ -1190,7 +864,7 @@ private lemma q48 {ι : Type*} [Fintype ι] (w u v : ι → ℝ) (hw : ∀ i, 0 
   simpa only [hL, hR] using h
 
 private lemma q47 {K A B k V : ℝ} (hK0 : 0 ≤ K) (hK1 : K < 1)
-    (hA : 0 ≤ A) (hB : 0 ≤ B) (hk : k^2 ≤ (1-K)*A) (hV : V^2 ≤ K*B)
+    (hA : 0 ≤ A) (_hB : 0 ≤ B) (hk : k^2 ≤ (1-K)*A) (hV : V^2 ≤ K*B)
     (hpos : 0 < A+(1-K)*B) :
     -(A+(1-K)*B) < 2*k*V := by
   let C := (1+K)/2
@@ -1217,28 +891,29 @@ private lemma q47 {K A B k V : ℝ} (hK0 : 0 ≤ K) (hK1 : K < 1)
   change -D < 2*k*V
   linarith only [neg_abs_le (2*k*V), habs, hsmall]
 
-lemma q15 (x y m d : Fin 3 → ℝ) (a : ℝ)
+lemma q15 {n : ℕ} (x y m d : Fin n → ℝ) (a : ℝ)
     (hx : ∀ i,0 ≤ x i) (hy : ∀ i,0 ≤ y i) (hm : ∀ i,0 ≤ m i)
     (hxy : ∀ i,0 < x i+y i)
     (sx : (∑ i,x i)=1) (sy : (∑ i,y i)=1)
     (ha : 0 < a) (hb : 0 < 1-a)
     (hamgm : ∀ i, m i ≤ a*x i+(1-a)*y i)
     (hdx : (∑ i,d i*x i)=0) (hdy : (∑ i,d i*y i)=0) (hd : ∃ i,d i ≠ 0)
+    (hdim : n = 3 ∨ (∑ i,d i*m i)=0)
     {K : ℝ} (hK : 0 < K) (hK1 : K < 1) (hKsum : (∑ i,m i)=K) :
     deriv (deriv (lineDeficit x y m d a)) 0 < 0 := by
-  let δ (i : Fin 3) := a*x i+(1-a)*y i-m i
-  let p (i : Fin 3) := m i/K
-  let L (i : Fin 3) := -log (p i)
+  let δ (i : Fin n) := a*x i+(1-a)*y i-m i
+  let p (i : Fin n) := m i/K
+  let L (i : Fin n) := -log (p i)
   let H := ∑ i,p i*L i
   let A := ∑ i,δ i*(d i)^2
   let B := ∑ i,m i*(d i)^2
   let k := ∑ i,d i*m i
   let V := ∑ i,m i*d i*(L i-H)
-  have hδ (i : Fin 3) : 0 ≤ δ i := sub_nonneg.mpr (hamgm i)
-  have hp (i : Fin 3) : 0 ≤ p i := div_nonneg (hm i) hK.le
-  have hpM (i : Fin 3) : m i = K*p i := by dsimp [p]; field_simp
+  have hδ (i : Fin n) : 0 ≤ δ i := sub_nonneg.mpr (hamgm i)
+  have hp (i : Fin n) : 0 ≤ p i := div_nonneg (hm i) hK.le
+  have hpM (i : Fin n) : m i = K*p i := by dsimp [p]; field_simp
   have hp1 : (∑ i,p i) = 1 := by dsimp [p]; rw [← Finset.sum_div, hKsum, div_self hK.ne']
-  have hL (i : Fin 3) : p i*L i = negMulLog (p i) := by dsimp [L, negMulLog]; ring
+  have hL (i : Fin n) : p i*L i = negMulLog (p i) := by dsimp [L, negMulLog]; ring
   have hH : 0 ≤ H := by
     dsimp [H]
     simp only [hL]
@@ -1263,15 +938,6 @@ lemma q15 (x y m d : Fin 3 → ℝ) (a : ℝ)
     have h := q48 δ d (fun _ => 1) hδ
     simp only [mul_one, one_pow, hkδ, neg_sq, hsumδ] at h
     simpa only [A, mul_comm] using h
-  have hvar : (∑ i,m i*(L i-H)^2) ≤ K := by
-    have hh := q25 p hp hp1
-    have h := mul_le_mul_of_nonneg_left hh hK.le
-    change K * (∑ i,p i*(L i-H)^2) ≤ K*1 at h
-    simp only [mul_one, Finset.mul_sum, ← mul_assoc, ← hpM] at h
-    exact h
-  have hV : V^2 ≤ K*B := by
-    have h := q48 m d (fun i => L i-H) hm
-    exact h.trans (by rw [mul_comm K B]; exact mul_le_mul_of_nonneg_left hvar hB)
   have hCoeff :
       (∑ i,(a*x i+(1-a)*y i-K*m i)*(d i)^2) = A+(1-K)*B := by
     dsimp [A,B]
@@ -1283,7 +949,7 @@ lemma q15 (x y m d : Fin 3 → ℝ) (a : ℝ)
   have hD : 0 < A+(1-K)*B := by
     rw [← hCoeff]
     obtain ⟨i,hi⟩ := hd
-    have hstrict (j : Fin 3) : 0 < a*x j+(1-a)*y j-K*m j := by
+    have hstrict (j : Fin n) : 0 < a*x j+(1-a)*y j-K*m j := by
       have hM : 0 < a*x j+(1-a)*y j := by
         rcases (hx j).eq_or_lt with h | h
         · have hy' : 0 < y j := by linarith only [hxy j,h]
@@ -1304,9 +970,23 @@ lemma q15 (x y m d : Fin 3 → ℝ) (a : ℝ)
   rw [q43 x y m d a hx hy hm hK hKsum, hCoeff]
   change -(A+(1-K)*B) - 2*k*(∑ i,m i*d i*L i) - k^2 < 0
   rw [hcenter]
-  have hcross := q47 hK.le hK1 hA hB hkBound hV hD
-  have hl := mul_nonneg hH (sq_nonneg k)
-  nlinarith only [hcross, hl, sq_nonneg k]
+  rcases hdim with e | e
+  · subst n
+    have hvar : (∑ i,m i*(L i-H)^2) ≤ K := by
+      have hh := q25 p hp hp1
+      have h := mul_le_mul_of_nonneg_left hh hK.le
+      change K * (∑ i,p i*(L i-H)^2) ≤ K*1 at h
+      simp only [mul_one, Finset.mul_sum, ← mul_assoc, ← hpM] at h
+      exact h
+    have hV : V^2 ≤ K*B := by
+      have h := q48 m d (fun i => L i-H) hm
+      exact h.trans (by rw [mul_comm K B]; exact mul_le_mul_of_nonneg_left hvar hB)
+    have hcross := q47 hK.le hK1 hA hB hkBound hV hD
+    have hl := mul_nonneg hH (sq_nonneg k)
+    nlinarith only [hcross, hl, sq_nonneg k]
+  · change k = 0 at e
+    rw [e]
+    linarith only [hD]
 
 end EntropyBridge
 
@@ -1334,13 +1014,16 @@ private lemma q8 {ι : Type*} [Fintype ι]
   simp only [affinity]
   ring
 
-private lemma q28 (x y : Fin 3 → ℝ) (a : ℝ) (i : Fin 3)
+private lemma dropZero {n : ℕ} (ih : ∀ (x y : Fin n → ℝ) (a : ℝ),
+      (∀ i,0 ≤ x i) → (∀ i,0 ≤ y i) → (∑ i,x i)=1 → (∑ i,y i)=1 →
+      0 ≤ a → a ≤ 1 → 0 < affinity x y a → 0 ≤ deficit x y a)
+    (x y : Fin (n+1) → ℝ) (a : ℝ) (i : Fin (n+1))
     (hx : ∀ j,0 ≤ x j) (hy : ∀ j,0 ≤ y j) (hxi : x i=0) (hyi : y i=0)
     (sx : (∑ j,x j)=1) (sy : (∑ j,y j)=1)
     (ha : 0 < a) (hb : 0 < 1-a) (hK : 0 < affinity x y a) :
     0 ≤ deficit x y a := by
-  let X (j : Fin 2) := x (i.succAbove j)
-  let Y (j : Fin 2) := y (i.succAbove j)
+  let X (j : Fin n) := x (i.succAbove j)
+  let Y (j : Fin n) := y (i.succAbove j)
   have hsum (f : ℝ → ℝ → ℝ) (hf : f 0 0 = 0) :
       (∑ j,f (x j) (y j)) = ∑ j,f (X j) (Y j) := by
     rw [Fin.sum_univ_succAbove _ i, hxi, hyi, hf, zero_add]
@@ -1354,7 +1037,7 @@ private lemma q28 (x y : Fin 3 → ℝ) (a : ℝ) (i : Fin 3)
       hsum (fun _ y => negMulLog y) negMulLog_zero,
       hsum (fun x y => negMulLog (geom x y a / affinity X Y a)) (by simp [hg])]
   rw [hd]
-  exact q41 X Y a (fun j => hx _) (fun j => hy _) hsX hsY ha.le
+  exact ih X Y a (fun j => hx _) (fun j => hy _) hsX hsY ha.le
     (by linarith only [hb]) (hAff ▸ hK)
 
 private lemma q14 {f : ℝ → ℝ}
@@ -1368,7 +1051,34 @@ private lemma q14 {f : ℝ → ℝ}
   simp at h
   exact hneg.ne h
 
-theorem q52 (x y : Fin 3 → ℝ) (a : ℝ)
+private theorem direction {n : ℕ} (hn : 3 ≤ n) (x y m : Fin n → ℝ) :
+    ∃ d : Fin n → ℝ, (∑ i,d i*x i)=0 ∧ (∑ i,d i*y i)=0 ∧
+      (∃ i,d i ≠ 0) ∧ (n = 3 ∨ (∑ i,d i*m i)=0) := by
+  by_cases e : n = 3
+  · let v (i : Fin n) : Fin 2 → ℝ := ![x i,y i]
+    have hDep : ¬ LinearIndependent ℝ v := by
+      intro h
+      have hh := h.fintype_card_le_finrank
+      simp only [Fintype.card_fin, Module.finrank_fintype_fun_eq_card] at hh
+      omega
+    obtain ⟨d,h,hd⟩ := Fintype.not_linearIndependent_iff.mp hDep
+    exact ⟨d, by simpa [Finset.sum_apply,v] using congrFun h 0,
+      by simpa [Finset.sum_apply,v] using congrFun h 1,hd,Or.inl e⟩
+  let v (i : Fin n) : Fin 3 → ℝ := ![x i,y i,m i]
+  have hDep : ¬ LinearIndependent ℝ v := by
+    intro h
+    have hh := h.fintype_card_le_finrank
+    simp only [Fintype.card_fin, Module.finrank_fintype_fun_eq_card] at hh
+    omega
+  obtain ⟨d,h,hd⟩ := Fintype.not_linearIndependent_iff.mp hDep
+  exact ⟨d, by simpa [Finset.sum_apply,v] using congrFun h 0,
+    by simpa [Finset.sum_apply,v] using congrFun h 1,hd,
+    Or.inr (by simpa [Finset.sum_apply,v] using congrFun h 2)⟩
+
+theorem step {n : ℕ} (hn : 2 ≤ n) (ih : ∀ (x y : Fin n → ℝ) (a : ℝ),
+      (∀ i,0 ≤ x i) → (∀ i,0 ≤ y i) → (∑ i,x i)=1 → (∑ i,y i)=1 →
+      0 ≤ a → a ≤ 1 → 0 < affinity x y a → 0 ≤ deficit x y a)
+    (x y : Fin (n+1) → ℝ) (a : ℝ)
     (hx : ∀ i,0 ≤ x i) (hy : ∀ i,0 ≤ y i)
     (sx : (∑ i,x i)=1) (sy : (∑ i,y i)=1)
     (ha : 0 ≤ a) (ha' : a ≤ 1) (hK : 0 < affinity x y a) :
@@ -1384,20 +1094,20 @@ theorem q52 (x y : Fin 3 → ℝ) (a : ℝ)
   have hb : 0 < 1-a := sub_pos.mpr (lt_of_le_of_ne ha' ha1)
   by_cases hzero : ∃ i, x i = 0 ∧ y i = 0
   · obtain ⟨i,hxi,hyi⟩ := hzero
-    exact q28 x y a i hx hy hxi hyi sx sy ha0' hb hK
-  have hxy (i : Fin 3) : 0 < x i+y i := by
+    exact dropZero ih x y a i hx hy hxi hyi sx sy ha0' hb hK
+  have hxy (i : Fin (n+1)) : 0 < x i+y i := by
     by_contra! h
     exact hzero ⟨i,by linarith only [h,hx i,hy i],by linarith only [h,hx i,hy i]⟩
-  let m (i : Fin 3) := geom (x i) (y i) a
-  let X (q : Fin 3 → ℝ) (i : Fin 3) := q i*x i
-  let Y (q : Fin 3 → ℝ) (i : Fin 3) := q i*y i
-  let M (q : Fin 3 → ℝ) (i : Fin 3) := q i*m i
-  let F (q : Fin 3 → ℝ) := deficitFromMass (X q) (Y q) (M q) a
-  let S := Set.Icc (0 : Fin 3 → ℝ) (fun i => 2/(x i+y i)) ∩
+  let m (i : Fin (n+1)) := geom (x i) (y i) a
+  let X (q : Fin (n+1) → ℝ) (i : Fin (n+1)) := q i*x i
+  let Y (q : Fin (n+1) → ℝ) (i : Fin (n+1)) := q i*y i
+  let M (q : Fin (n+1) → ℝ) (i : Fin (n+1)) := q i*m i
+  let F (q : Fin (n+1) → ℝ) := deficitFromMass (X q) (Y q) (M q) a
+  let S := Set.Icc (0 : Fin (n+1) → ℝ) (fun i => 2/(x i+y i)) ∩
     ({q | (∑ i, X q i)=1} ∩ {q | (∑ i,Y q i)=1})
-  have hm (i : Fin 3) : 0 ≤ m i :=
+  have hm (i : Fin (n+1)) : 0 ≤ m i :=
     mul_nonneg (rpow_nonneg (hx i) _) (rpow_nonneg (hy i) _)
-  have memS (q : Fin 3 → ℝ) (hq : ∀ i,0 ≤ q i)
+  have memS (q : Fin (n+1) → ℝ) (hq : ∀ i,0 ≤ q i)
       (hxq : (∑ i,X q i)=1) (hyq : (∑ i,Y q i)=1) : q ∈ S := by
     have hmass : (∑ i,q i*(x i+y i)) = 2 := by
       simp only [mul_add, sum_add_distrib]
@@ -1426,13 +1136,13 @@ theorem q52 (x y : Fin 3 → ℝ) (a : ℝ)
     change F q ≤ F (fun _ => 1) at h
     rw [hFone] at h
     exact h.trans_lt hbad
-  have hq0 (i : Fin 3) : 0 ≤ q i := hq.1.1 i
-  have hXq (i : Fin 3) : 0 ≤ X q i := mul_nonneg (hq0 i) (hx i)
-  have hYq (i : Fin 3) : 0 ≤ Y q i := mul_nonneg (hq0 i) (hy i)
-  have hMq (i : Fin 3) : 0 ≤ M q i := mul_nonneg (hq0 i) (hm i)
+  have hq0 (i : Fin (n+1)) : 0 ≤ q i := hq.1.1 i
+  have hXq (i : Fin (n+1)) : 0 ≤ X q i := mul_nonneg (hq0 i) (hx i)
+  have hYq (i : Fin (n+1)) : 0 ≤ Y q i := mul_nonneg (hq0 i) (hy i)
+  have hMq (i : Fin (n+1)) : 0 ≤ M q i := mul_nonneg (hq0 i) (hm i)
   have sxq : (∑ i,X q i)=1 := hq.2.1
   have syq : (∑ i,Y q i)=1 := hq.2.2
-  have hgeom (i : Fin 3) : geom (X q i) (Y q i) a = M q i :=
+  have hgeom (i : Fin (n+1)) : geom (X q i) (Y q i) a = M q i :=
     q45 _ _ _ _ (hq0 i) (hx i) (hy i) ha hb.le
   let K := affinity (X q) (Y q) a
   have hsumK : (∑ i,M q i)=K := by simp only [K,affinity,hgeom]
@@ -1451,37 +1161,26 @@ theorem q52 (x y : Fin 3 → ℝ) (a : ℝ)
     have hle := q36 (X q) (Y q) hXq hYq sxq syq ha hb.le
     rcases hle.eq_or_lt with he | hh
     · have hxyeq := q16 (X q) (Y q) a hXq hYq sxq syq ha0' hb he
-      have hh (i : Fin 3) : geom (X q i) (X q i) a = X q i := by
+      have hh (i : Fin (n+1)) : geom (X q i) (X q i) a = X q i := by
         unfold geom
         rw [← rpow_add_of_nonneg (hXq i) ha hb.le,show a+(1-a)=1 by ring,rpow_one]
       rw [hfq,← hxyeq] at hminneg
       simp only [deficit,affinity,hh,sxq,one_pow,div_one,one_mul] at hminneg
       linarith only [hminneg]
     · exact hh
-  have hXqYq (i : Fin 3) : 0 < X q i+Y q i := by
+  have hXqYq (i : Fin (n+1)) : 0 < X q i+Y q i := by
     by_contra! hh
     have h₁ : X q i=0 := by linarith only [hh,hXq i,hYq i]
     have h₂ : Y q i=0 := by linarith only [hh,hXq i,hYq i]
-    have h := q28 (X q) (Y q) a i hXq hYq h₁ h₂ sxq syq ha0' hb hKq
+    have h := dropZero ih (X q) (Y q) a i hXq hYq h₁ h₂ sxq syq ha0' hb hKq
     rw [← hfq] at h
     exact (not_lt_of_ge h) hminneg
-  let v (i : Fin 3) : Fin 2 → ℝ := ![X q i, Y q i]
-  have hDep : ¬LinearIndependent ℝ v := by
-    intro h
-    have hh := h.fintype_card_le_finrank
-    simpa [Module.finrank_fintype_fun_eq_card] using hh
-  obtain ⟨d,hdv,hd⟩ := Fintype.not_linearIndependent_iff.mp hDep
-  have hdx : (∑ i,d i*X q i)=0 := by
-    have h := congrFun hdv (0 : Fin 2)
-    simpa [Finset.sum_apply,v] using h
-  have hdy : (∑ i,d i*Y q i)=0 := by
-    have h := congrFun hdv (1 : Fin 2)
-    simpa [Finset.sum_apply,v] using h
-  have hamgm (i : Fin 3) : M q i ≤ a*X q i+(1-a)*Y q i := by
+  obtain ⟨d,hdx,hdy,hd,hdim⟩ := direction (by omega : 3 ≤ n+1) (X q) (Y q) (M q)
+  have hamgm (i : Fin (n+1)) : M q i ≤ a*X q i+(1-a)*Y q i := by
     rw [← hgeom]
     exact geom_mean_le_arith_mean2_weighted ha hb.le (hXq i) (hYq i) (by ring)
   have hcurv := q15 (X q) (Y q) (M q) d a hXq hYq hMq
-    hXqYq sxq syq ha0' hb hamgm hdx hdy hd hKq hKlt hsumK
+    hXqYq sxq syq ha0' hb hamgm hdx hdy hd hdim hKq hKlt hsumK
   have hforbid := q14
     (q32 (X q) (Y q) (M q) d a).continuousAt hcurv
   apply hforbid
@@ -1517,11 +1216,11 @@ section SolutionTailSection
 
 namespace EntropyBridge
 
-lemma q59 (n : ℕ) (hn : n ≤ 3) (x y : Fin n → ℝ) (a : ℝ)
+lemma small (n : ℕ) (hn : n ≤ 2) (x y : Fin n → ℝ) (a : ℝ)
     (hx : ∀ i, 0 ≤ x i) (hy : ∀ i, 0 ≤ y i)
     (sx : (∑ i,x i)=1) (sy : (∑ i,y i)=1)
     (ha : 0 ≤ a) (ha' : a ≤ 1) (hK : 0 < affinity x y a) : 0 ≤ deficit x y a := by
-  rcases (show n=0 ∨ n=1 ∨ n=2 ∨ n=3 by omega) with rfl | rfl | rfl | rfl
+  rcases (show n=0 ∨ n=1 ∨ n=2 by omega) with rfl | rfl | rfl
   · simp at sx
   · have hx' : x = fun _ => 1 := by
       ext i
@@ -1534,13 +1233,23 @@ lemma q59 (n : ℕ) (hn : n ≤ 3) (x y : Fin n → ℝ) (a : ℝ)
     rw [hx', hy']
     simp [deficit, affinity, geom, entropy]
   · exact q41 x y a hx hy sx sy ha ha' hK
-  · exact q52 x y a hx hy sx sy ha ha' hK
+
 
 end EntropyBridge
 
 theorem OMA.solution : type_of% @OMA.S_mo_138395.main := by
-  intro n X Y hX sX hY sY α hα hα' hK
-  exact sub_nonneg.mp
-    (EntropyBridge.q40 EntropyBridge.q59 n X Y α hX hY sX sY hα hα' hK)
+  intro n
+  suffices h : ∀ (x y : Fin n → ℝ) (a : ℝ),
+      (∀ i,0 ≤ x i) → (∀ i,0 ≤ y i) → (∑ i,x i)=1 → (∑ i,y i)=1 →
+      0 ≤ a → a ≤ 1 → 0 < EntropyBridge.affinity x y a → 0 ≤ EntropyBridge.deficit x y a by
+    intro X Y hX sX hY sY a ha hb hK
+    exact sub_nonneg.mp (h X Y a hX hY sX sY ha hb hK)
+  induction n with
+  | zero => exact EntropyBridge.small 0 (by decide)
+  | succ n ih =>
+    by_cases hn : 2 ≤ n
+    · exact EntropyBridge.step hn ih
+    · exact EntropyBridge.small _ (by omega)
 
 end SolutionTailSection
+

@@ -262,90 +262,36 @@ theorem a_inj (i j : ℕ) (hi : 1 ≤ i) (hj : 1 ≤ j) (h : a i = a j) : i = j 
   · exact heq
   · exact absurd h.symm (a_ne j i hj hgt)
 
--- (3) The 2-children of `k`: one of each consecutive pair is not forced
+open Filter
 
-theorem k_lt_pow (k m : ℕ) (hm : k ≤ m) : k < 2 ^ m :=
-  lt_of_lt_of_le Nat.lt_two_pow_self (Nat.pow_le_pow_right (by norm_num) hm)
+-- If p * a k never occurs, each sufficiently late dyadic child of k
+-- must be forced. Two successive ones cannot both be divisible by 3.
+theorem closed_mul (k : ℕ) (hk : 1 ≤ k) (p : ℕ) (hp : p.Prime) (h5 : 5 ≤ p) :
+    ∃ n, 1 ≤ n ∧ a n = p * a k := by
+  by_contra miss
+  have inj : Function.Injective (fun n => a (n+1)) :=
+    fun i j h => Nat.succ.inj (a_inj _ _ (by omega) (by omega) h)
+  have lim := inj.tendsto_cofinite
+  rw [Nat.cofinite_eq_atTop] at lim
+  obtain ⟨B,hB⟩ := eventually_atTop.1 (lim.eventually (eventually_gt_atTop (p * a k)))
+  have forced (e : ℕ) (he : B + k ≤ e) : 3 ∣ 2^e + k := by
+    have big : e < 2^e := Nat.lt_two_pow_self
+    have child := child_k2 k e (by omega)
+    apply three_dvd_of_k3 _ (by omega)
+    by_contra h
+    have late : p * a k < a (2^e + k) := by
+      simpa only [Nat.sub_add_cancel (show 1 ≤ 2^e+k by omega)] using
+        hB (2^e + k - 1) (by omega)
+    apply late.not_ge
+    refine free_le _ (by omega) (by omega) _ p hp h5 ?_ (Or.inl (by rw [child]))
+    intro mem
+    obtain ⟨i,hi,_,eq⟩ := (mem_pre _ _).mp mem
+    exact miss ⟨i,hi,eq⟩
+  have u := forced (B+k) le_rfl
+  have v := forced (B+k+1) (by omega)
+  rw [pow_succ] at v
+  exact not3_pow2 (B+k) (by omega)
 
-/-- The index `2^(k + 2t) + k` or `2^(k + 2t + 1) + k`, whichever is not a power of 3. -/
-def idx (k t : ℕ) : ℕ :=
-  if k3 (2 ^ (k + 2 * t) + k) = 0 then 2 ^ (k + 2 * t + 1) + k else 2 ^ (k + 2 * t) + k
-
-theorem idx_free (k t : ℕ) (hk : 1 ≤ k) :
-    1 ≤ idx k t ∧ k2 (idx k t) = k ∧ ¬ (k2 (idx k t) = 0 ∨ k3 (idx k t) = 0) := by
-  have hc := k_lt_pow k (k + 2 * t) (by omega)
-  have hd := k_lt_pow k (k + 2 * t + 1) (by omega)
-  have hc2 := child_k2 k _ hc
-  have hd2 := child_k2 k _ hd
-  unfold idx
-  split_ifs with h
-  · refine ⟨by omega, hd2, ?_⟩
-    rintro (h' | h')
-    · omega
-    · have h1 := three_dvd_of_k3 _ (by omega) h
-      have h2 := three_dvd_of_k3 _ (by omega) h'
-      rw [pow_succ] at h2
-      have h3 : 3 ∣ 2 ^ (k + 2 * t) := by omega
-      exact not3_pow2 _ h3
-  · refine ⟨by omega, hc2, ?_⟩
-    rintro (h' | h')
-    · omega
-    · exact h h'
-
-theorem idx_ge (k t : ℕ) : 2 ^ (k + 2 * t) + k ≤ idx k t := by
-  have : 2 ^ (k + 2 * t) ≤ 2 ^ (k + 2 * t + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
-  unfold idx
-  split_ifs <;> omega
-
-theorem idx_le (k t : ℕ) : idx k t ≤ 2 ^ (k + 2 * t + 1) + k := by
-  have : 2 ^ (k + 2 * t) ≤ 2 ^ (k + 2 * t + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
-  unfold idx
-  split_ifs <;> omega
-
-theorem idx_lt (k s t : ℕ) (hst : s < t) : idx k s < idx k t := by
-  have h1 := idx_le k s
-  have h2 := idx_ge k t
-  have h3 : 2 ^ (k + 2 * s + 1) < 2 ^ (k + 2 * t) := Nat.pow_lt_pow_right (by norm_num) (by omega)
-  omega
-
-theorem idx_inj (k s t : ℕ) (h : idx k s = idx k t) : s = t := by
-  rcases lt_trichotomy s t with hlt | heq | hgt
-  · have := idx_lt k s t hlt
-    omega
-  · exact heq
-  · have := idx_lt k t s hgt
-    omega
-
--- (4) Closure under multiplication by a prime at least 5
-
-theorem closed_mul (k : ℕ) (hk : 1 ≤ k) (p0 : ℕ) (hp0 : p0.Prime) (h5 : 5 ≤ p0) :
-    ∃ n, 1 ≤ n ∧ a n = p0 * a k := by
-  by_contra hcon
-  have hmiss : ∀ n, 1 ≤ n → a n ≠ p0 * a k := fun n hn h => hcon ⟨n, hn, h⟩
-  have key : ∀ t, a (idx k t) < p0 * a k := by
-    intro t
-    obtain ⟨h1, h2, hF⟩ := idx_free k t hk
-    have hle : a (idx k t) ≤ p0 * a k := by
-      apply free_le (idx k t) h1 hF (p0 * a k) p0 hp0 h5
-      · intro hmem
-        obtain ⟨j, hj1, _, hj3⟩ := (mem_pre _ _).mp hmem
-        exact hmiss j hj1 hj3
-      · left
-        rw [h2]
-    have hne := hmiss (idx k t) h1
-    omega
-  have hcard : (Finset.range (p0 * a k + 1)).card ≤ (Finset.range (p0 * a k)).card :=
-    Finset.card_le_card_of_injOn (fun t => a (idx k t))
-      (by
-        intro t _
-        simpa using key t)
-      (by
-        intro s _ t _ hst
-        exact idx_inj k s t (a_inj _ _ (idx_free k s hk).1 (idx_free k t hk).1 hst))
-  rw [Finset.card_range, Finset.card_range] at hcard
-  omega
-
--- (5) Surjectivity onto the numbers not divisible by 6
 
 theorem a_two_pow (e : ℕ) : a (2 ^ e) = 2 ^ e :=
   step_forced _ Nat.one_le_two_pow (Or.inl (k2_two_pow e))
@@ -353,71 +299,37 @@ theorem a_two_pow (e : ℕ) : a (2 ^ e) = 2 ^ e :=
 theorem a_three_pow (e : ℕ) : a (3 ^ e) = 3 ^ e :=
   step_forced _ (Nat.one_le_pow _ _ (by norm_num)) (Or.inr (k3_three_pow e))
 
-theorem surj_core (r : ℕ) : 1 ≤ r → ¬ 2 ∣ r → ¬ 3 ∣ r → ∀ e : ℕ,
-    (∃ n, 1 ≤ n ∧ a n = 2 ^ e * r) ∧ (∃ n, 1 ≤ n ∧ a n = 3 ^ e * r) := by
+-- Any value already attained can be multiplied by any factor coprime to 6.
+theorem extend_range (z : ℕ) (hz : 1 ≤ z) (az : a z = z) (r : ℕ)
+    (h2 : ¬ 2 ∣ r) (h3 : ¬ 3 ∣ r) : ∃ n, 1 ≤ n ∧ a n = z * r := by
   induction r using Nat.strong_induction_on with
   | _ r ih =>
-    intro hr h2 h3 e
-    by_cases hr1 : r = 1
-    · subst hr1
-      refine ⟨⟨2 ^ e, Nat.one_le_two_pow, by rw [a_two_pow, mul_one]⟩,
-        ⟨3 ^ e, Nat.one_le_pow _ _ (by norm_num), by rw [a_three_pow, mul_one]⟩⟩
-    · obtain ⟨p, hp, hpd⟩ : ∃ p : ℕ, p.Prime ∧ p ∣ r := ⟨r.minFac, Nat.minFac_prime hr1, Nat.minFac_dvd r⟩
-      have hp2 := hp.two_le
-      have hn2 : p ≠ 2 := by
-        intro h
-        rw [h] at hpd
-        exact h2 hpd
-      have hn3 : p ≠ 3 := by
-        intro h
-        rw [h] at hpd
-        exact h3 hpd
-      have hn4 : p ≠ 4 := by
-        intro h
-        rw [h] at hpd
-        exact h2 (Nat.dvd_trans (by norm_num) hpd)
-      have hp5 : 5 ≤ p := by omega
-      obtain ⟨r', hr'⟩ := hpd
-      have hr'1 : 1 ≤ r' := by
-        rcases Nat.eq_zero_or_pos r' with h0 | h0
-        · rw [h0, mul_zero] at hr'
-          omega
-        · exact h0
-      have hlt : r' < r := by
-        have : 5 * r' ≤ p * r' := Nat.mul_le_mul_right _ hp5
-        omega
-      have h2' : ¬ 2 ∣ r' := fun h => h2 (by rw [hr']; exact Dvd.dvd.mul_left h _)
-      have h3' : ¬ 3 ∣ r' := fun h => h3 (by rw [hr']; exact Dvd.dvd.mul_left h _)
-      obtain ⟨⟨n1, hn1, ha1⟩, ⟨n2, hn2', ha2⟩⟩ := ih r' hlt hr'1 h2' h3' e
-      obtain ⟨m1, hm1, hb1⟩ := closed_mul n1 hn1 p hp hp5
-      obtain ⟨m2, hm2, hb2⟩ := closed_mul n2 hn2' p hp hp5
-      refine ⟨⟨m1, hm1, ?_⟩, ⟨m2, hm2, ?_⟩⟩
-      · rw [hb1, ha1, hr']
-        ring
-      · rw [hb2, ha2, hr']
-        ring
+    by_cases hr : r = 1
+    · exact ⟨z, hz, by rw [hr, mul_one, az]⟩
+    obtain ⟨p,hp,d⟩ := Nat.exists_prime_and_dvd hr
+    have large : 5 ≤ p := by
+      by_contra! h
+      have := hp.two_le
+      have : p ≠ 4 := by rintro rfl; norm_num at hp
+      rcases (show p = 2 ∨ p = 3 by omega) with rfl | rfl <;> contradiction
+    obtain ⟨s,rfl⟩ := d
+    have hs : 0 < s := Nat.pos_of_ne_zero (by intro h; simp [h] at h2)
+    obtain ⟨k,hk,eq⟩ := ih s (by nlinarith)
+      (fun h => h2 (dvd_mul_of_dvd_right h _)) (fun h => h3 (dvd_mul_of_dvd_right h _))
+    obtain ⟨n,hn,en⟩ := closed_mul k hk p hp large
+    exact ⟨n, hn, by rw [en, eq]; ring⟩
 
 theorem surj (m : ℕ) (hm : 1 ≤ m) (h6 : ¬ 6 ∣ m) : ∃ n, 1 ≤ n ∧ a n = m := by
-  by_cases h3 : 3 ∣ m
-  · have h2 : ¬ 2 ∣ m := fun h => h6 (by omega)
-    obtain ⟨e, r, hr3, hmr⟩ := Nat.exists_eq_pow_mul_and_not_dvd (show m ≠ 0 by omega) 3 (by norm_num)
-    have hr2 : ¬ 2 ∣ r := fun h => h2 (by rw [hmr]; exact Dvd.dvd.mul_left h _)
-    have hr1 : 1 ≤ r := by
-      rcases Nat.eq_zero_or_pos r with h0 | h0
-      · rw [h0, mul_zero] at hmr
-        omega
-      · exact h0
-    obtain ⟨n, hn, ha⟩ := (surj_core r hr1 hr2 hr3 e).2
-    exact ⟨n, hn, by rw [ha, hmr]⟩
-  · obtain ⟨e, r, hr2, hmr⟩ := Nat.exists_eq_pow_mul_and_not_dvd (show m ≠ 0 by omega) 2 (by norm_num)
-    have hr3 : ¬ 3 ∣ r := fun h => h3 (by rw [hmr]; exact Dvd.dvd.mul_left h _)
-    have hr1 : 1 ≤ r := by
-      rcases Nat.eq_zero_or_pos r with h0 | h0
-      · rw [h0, mul_zero] at hmr
-        omega
-      · exact h0
-    obtain ⟨n, hn, ha⟩ := (surj_core r hr1 hr2 hr3 e).1
-    exact ⟨n, hn, by rw [ha, hmr]⟩
+  by_cases h : 3 ∣ m
+  · obtain ⟨e,r,hr,rfl⟩ := Nat.exists_eq_pow_mul_and_not_dvd (show m ≠ 0 by omega) 3 (by decide)
+    apply extend_range (3^e) (by exact Nat.one_le_pow _ _ (by decide)) (a_three_pow e) r _ hr
+    intro d
+    have : 2 ∣ 3^e * r := dvd_mul_of_dvd_right d _
+    omega
+  · obtain ⟨e,r,hr,rfl⟩ := Nat.exists_eq_pow_mul_and_not_dvd (show m ≠ 0 by omega) 2 (by decide)
+    exact extend_range _ Nat.one_le_two_pow (a_two_pow e) r hr
+      (fun d => h (dvd_mul_of_dvd_right d _))
+
 
 -- (6) Primes in order
 
@@ -461,40 +373,25 @@ theorem primes_order (i j : ℕ) (hi : 1 ≤ i) (hij : i < j) (hpi : (a i).Prime
   have hne := a_ne i j hi hij
   have h2i := hpi.two_le
   have h2j := hpj.two_le
-  have h1 := a_one
-  have h2 := a_two
-  have h3 := a_three
-  by_cases hbi : 5 ≤ a i
-  · by_cases hbj : 5 ≤ a j
-    · have hle := prime_min i hi hpi hbi (a j) hpj hbj (by
-        intro hmem
-        obtain ⟨j', hj'1, hj'2, hj'3⟩ := (mem_pre _ _).mp hmem
-        exact a_ne j' j hj'1 (by omega) hj'3)
-      omega
-    · exfalso
-      rcases (show a j = 2 ∨ a j = 3 ∨ a j = 4 by omega) with h | h | h
-      · have := a_inj j 2 hj (by norm_num) (h.trans h2.symm)
-        have : i = 1 := by omega
-        subst this
-        omega
-      · have := a_inj j 3 hj (by norm_num) (h.trans h3.symm)
-        have : i = 1 ∨ i = 2 := by omega
-        rcases this with h' | h'
-        · subst h'
-          omega
-        · subst h'
-          omega
-      · rw [h] at hpj
-        norm_num at hpj
-  · rcases (show a i = 2 ∨ a i = 3 ∨ a i = 4 by omega) with h | h | h
-    · omega
-    · have hi3 := a_inj i 3 hi (by norm_num) (h.trans h3.symm)
-      have hj2 : a j ≠ 2 := fun h' => by
-        have := a_inj j 2 hj (by norm_num) (h'.trans h2.symm)
-        omega
-      omega
-    · rw [h] at hpi
-      norm_num at hpi
+  have fixed (n : ℕ) (hn : 1 ≤ n) (h : n ≤ 3) : a n = n := by
+    interval_cases n
+    · exact a_one
+    · exact a_two
+    · exact a_three
+  by_cases small : a j ≤ 3
+  · have eq := a_inj j (a j) hj (by omega) (fixed _ (by omega) small).symm
+    rw [fixed i hi (by omega)]
+    omega
+  have large : 5 ≤ a j := by
+    have : a j ≠ 4 := fun e => (by norm_num : ¬ Nat.Prime 4) (e ▸ hpj)
+    omega
+  by_cases big : 5 ≤ a i
+  · apply lt_of_le_of_ne _ hne
+    apply prime_min i hi hpi big _ hpj large
+    intro mem
+    obtain ⟨k,hk,hkj,eq⟩ := (mem_pre _ _).mp mem
+    exact a_ne k j hk (by omega) eq
+  · omega
 
 end OMA.A364902Proof
 
@@ -504,3 +401,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a364902.main := by
   · exact OMA.A364902Proof.a_inj
   · exact OMA.A364902Proof.surj
   · exact OMA.A364902Proof.primes_order
+
