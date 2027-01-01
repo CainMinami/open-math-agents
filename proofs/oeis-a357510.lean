@@ -97,17 +97,13 @@ private lemma key_zmod {p : ℕ} (hp : p.Prime) (m : ℕ) (hm : m + 1 < p) :
     have := hp.one_le
     omega
   rw [hp1, sub_add_cancel] at hA
-  have hpZ : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp
-  have hnd : ¬ (p : ℤ) ∣ ((m + 1).factorial : ℤ) ^ 2 := fun h => by
-    have := hp.dvd_factorial.mp (Int.natCast_dvd_natCast.mp (hpZ.dvd_of_dvd_pow h))
-    omega
   have hdvd : (p : ℤ) ∣
       ((p - 1).choose (m + 1) : ℤ) * ((p - 1 + (m + 1)).choose (m + 1) : ℤ) := by
     have h : (p : ℤ) ∣ ((m + 1).factorial : ℤ) ^ 2 *
         (((p - 1).choose (m + 1) : ℤ) * ((p - 1 + (m + 1)).choose (m + 1) : ℤ)) := by
       rw [← mul_assoc, hA, mul_assoc]
       exact dvd_mul_right _ _
-    exact (hpZ.dvd_or_dvd h).resolve_left hnd
+    exact ((hp.coprime_factorial_of_lt (n := m + 1) (by omega)).isCoprime.pow_right (n := 2)).dvd_of_dvd_mul_left h
   obtain ⟨b, hb⟩ := hdvd
   refine ⟨b, hb, ?_⟩
   have hX : ((m + 1).factorial : ℤ) ^ 2 * b =
@@ -130,9 +126,7 @@ private lemma key_zmod {p : ℕ} (hp : p.Prime) (m : ℕ) (hm : m + 1 < p) :
   rw [hkm]
   have hu : IsUnit (m.factorial : Z2 p) :=
     (ZMod.isUnit_iff_coprime _ _).mpr
-      (((hp.coprime_iff_not_dvd.mpr (fun hd => by
-        have := hp.dvd_factorial.mp hd
-        omega)).symm).pow_right 2)
+      ((hp.coprime_factorial_of_lt (by omega)).symm.pow_right 2)
   have h' : ((m : Z2 p) + 1) ^ 2 * (b : Z2 p) =
       ((p : Z2 p) - ((m : Z2 p) + 1)) * (-1 : Z2 p) ^ m := by
     apply (hu.pow 2).mul_left_cancel
@@ -170,17 +164,15 @@ private lemma sum_inv_sq_zmod_p {p : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) :
 private lemma p_mul_eq_zero_of_castHom {p : ℕ} (hp : p.Prime) (w : Z2 p)
     (h : ZMod.castHom (dvd_pow_self p two_ne_zero) (ZMod p) w = 0) :
     (p : Z2 p) * w = 0 := by
-  have : NeZero (p ^ 2) := ⟨pow_ne_zero 2 hp.ne_zero⟩
-  rw [ZMod.castHom_apply, ZMod.cast_eq_val] at h
-  have hval : p ∣ w.val := (ZMod.natCast_eq_zero_iff _ _).mp h
-  rw [← ZMod.natCast_zmod_val w, ← Nat.cast_mul]
-  apply (ZMod.natCast_eq_zero_iff _ _).mpr
-  exact dvd_trans (dvd_of_eq (sq p)) (mul_dvd_mul_left p hval)
+  obtain ⟨z, rfl⟩ := ZMod.intCast_surjective w
+  rw [map_intCast, ZMod.intCast_zmod_eq_zero_iff_dvd] at h
+  obtain ⟨c, rfl⟩ := h
+  push_cast
+  linear_combination (c : Z2 p) * p_sq_zero p
 
 /-- `p * sum_{k=1}^{p-1} k^(-2) = 0` in `ZMod (p^2)` for a prime `p >= 5`. -/
 private lemma p_mul_sum_inv_sq {p : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) :
     (p : Z2 p) * ∑ k ∈ Finset.Ico 1 p, ((k : Z2 p)⁻¹) ^ 2 = 0 := by
-  have : Fact p.Prime := ⟨hp⟩
   apply p_mul_eq_zero_of_castHom hp
   rw [map_sum]
   refine Eq.trans ?_ (sum_inv_sq_zmod_p hp hp5)
@@ -189,11 +181,9 @@ private lemma p_mul_sum_inv_sq {p : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) :
   have hm := congrArg (ZMod.castHom (dvd_pow_self p two_ne_zero) (ZMod p))
     (mul_inv_p2 hp hk'.1 hk'.2)
   simp only [map_mul, map_one, map_natCast] at hm
-  have hkne : (k : ZMod p) ≠ 0 := fun h =>
-    Nat.not_dvd_of_pos_of_lt hk'.1 hk'.2 ((ZMod.natCast_eq_zero_iff k p).mp h)
   rw [map_pow]
   congr 1
-  exact mul_left_cancel₀ hkne (by rw [hm, mul_inv_cancel₀ hkne])
+  exact (ZMod.inv_eq_of_mul_eq_one p _ _ hm).symm
 
 /-- `1/k + 1/(p-k) = -p/k^2` in `ZMod (p^2)`. -/
 private lemma inv_add_inv_reflect {p k : ℕ} (hp : p.Prime) (hk0 : 0 < k) (hkp : k < p) :
@@ -235,17 +225,17 @@ private lemma sum_zmod_zero {p : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (b : ℕ �
     intro k hk
     have hbk := hb k hk
     have h1 := mul_inv_p2 hp (Finset.mem_Ico.mp hk).1 (Finset.mem_Ico.mp hk).2
-    linear_combination ((k : Z2 p)⁻¹) ^ 3 * hbk +
-      (-(k : Z2 p) * ((b k : ℤ) : Z2 p) ^ 2 *
-            (((k : Z2 p) * (k : Z2 p)⁻¹) ^ 2 +
-              (k : Z2 p) * (k : Z2 p)⁻¹ + 1) +
-          (k : Z2 p)⁻¹ * ((k : Z2 p) * (k : Z2 p)⁻¹ + 1) -
-          2 * (p : Z2 p) * ((k : Z2 p)⁻¹) ^ 2) * h1
+    have hu : IsUnit (k : Z2 p) := IsUnit.of_mul_eq_one _ h1
+    apply (hu.pow 3).mul_left_cancel
+    linear_combination hbk +
+      (-(k : Z2 p) ^ 2 +
+        2 * (p : Z2 p) * (k : Z2 p) *
+          ((k : Z2 p) * (k : Z2 p)⁻¹ + 1)) * h1
   rw [Finset.sum_congr rfl hterm, Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
   have hW := two_mul_sum_inv hp
   have hF := p_mul_sum_inv_sq hp hp5
-  have h2u : IsUnit (2 : Z2 p) := by
-    exact_mod_cast (ZMod.isUnit_iff_coprime 2 (p ^ 2)).mpr (coprime_p2 hp (by norm_num) (by omega))
+  have h2u : IsUnit (2 : Z2 p) :=
+    IsUnit.of_mul_eq_one _ (mul_inv_p2 hp (k := 2) (by norm_num) (by omega))
   apply h2u.mul_left_cancel
   linear_combination hW - 5 * hF
 
