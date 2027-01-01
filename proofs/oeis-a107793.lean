@@ -160,40 +160,25 @@ lemma img_shift {X Y : ℕ → ℕ} (h : Img X Y) (j : ℕ) :
 
 lemma img_inj {X X' Y Y' : ℕ → ℕ} (hX : ∀ i, X i = X' i) (h : Img X Y) (h' : Img X' Y') :
     ∀ k, Y k = Y' k := by
-  have key : ∀ k, bs sigma Y k = bs sigma Y' k ∧ Y k = Y' k := by
+  -- The common positions of the 3s recover both strictly increasing
+  -- sequences of block boundaries. Their gaps determine the input letters.
+  have increasing {U V : ℕ → ℕ} (e : Img U V) : StrictMono (bs sigma V) := by
+    apply strictMono_nat_of_lt_succ
     intro k
-    induction k using Nat.strong_induction_on with
-    | _ k ih =>
-      have hbs : bs sigma Y k = bs sigma Y' k := by
-        rcases k with _ | k
-        · simp [bs]
-        · rw [bs_succ, bs_succ, (ih k (by omega)).1, (ih k (by omega)).2]
-      refine ⟨hbs, ?_⟩
-      apply sigma_len_inj (h.1 k) (h'.1 k)
-      -- the block length is the distance to the next 3
-      have next : ∀ {Z W : ℕ → ℕ}, Img Z W → Z (bs sigma W k + (sigma (W k)).length) = 3 := by
-        intro Z W hZ
-        have := hZ.2 (k + 1) 0 (by have := sigma_len (hZ.1 (k + 1)); omega)
-        rw [add_zero, bs_succ] at this
-        rw [this, sigma_zero (hZ.1 (k + 1))]
-      have inside : ∀ {Z W : ℕ → ℕ}, Img Z W → ∀ r, 0 < r → r < (sigma (W k)).length →
-          Z (bs sigma W k + r) ≠ 3 := by
-        intro Z W hZ r hr0 hr
-        rw [hZ.2 k r hr]
-        exact sigma_ne_three (hZ.1 k) hr0 hr
-      rcases lt_trichotomy (sigma (Y k)).length (sigma (Y' k)).length with hlt | heq | hgt
-      · exfalso
-        have a1 := next h
-        have a2 := inside h' (sigma (Y k)).length (by have := sigma_len (h.1 k); omega) hlt
-        rw [← hbs, ← hX] at a2
-        exact a2 a1
-      · exact heq
-      · exfalso
-        have a1 := next h'
-        have a2 := inside h (sigma (Y' k)).length (by have := sigma_len (h'.1 k); omega) hgt
-        rw [hbs, hX] at a2
-        exact a2 a1
-  exact fun k => (key k).2
+    rw [bs_succ]
+    have := sigma_len (e.1 k)
+    omega
+  have b : bs sigma Y = bs sigma Y' := by
+    apply (StrictMono.range_inj (increasing h) (increasing h')).mp
+    ext i
+    have e := three_iff h i
+    rw [hX, three_iff h' i] at e
+    simpa only [Set.mem_range,eq_comm] using e.symm
+  intro k
+  apply sigma_len_inj (h.1 k) (h'.1 k)
+  have := congrFun b (k+1)
+  rw [bs_succ,bs_succ,b] at this
+  omega
 
 /-! ### A275925 is a sigma-image of itself -/
 
@@ -585,56 +570,16 @@ lemma u_one_iff (x : ℕ) : u x = 1 ↔ ∃ n, x = 2 + Q n := by
       rw [show x - 2 - bs R N n' = 0 by unfold Q at hn'; omega]
       exact R_zero (N_letter n')
 
-lemma count_zero_of {P : ℕ → Prop} [DecidablePred P] {v : ℕ} (h : ∀ k < v, ¬ P k) :
-    Nat.count P v = 0 := by
-  rw [Nat.count_eq_card_filter_range, Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-  intro k hk
-  exact h k (Finset.mem_range.mp hk)
-
-lemma count_one_of {P : ℕ → Prop} [DecidablePred P] {v w : ℕ} (hw : P w) (hwv : w < v)
-    (h : ∀ k < v, P k → k = w) : Nat.count P v = 1 := by
-  rw [Nat.count_eq_card_filter_range, Finset.card_eq_one]
-  refine ⟨w, ?_⟩
-  ext k
-  simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_singleton]
-  constructor
-  · rintro ⟨hk1, hk2⟩
-    exact h k hk1 hk2
-  · rintro rfl
-    exact ⟨hwv, hw⟩
-
+-- The markers are already enumerated in order by the block boundaries.
 lemma nth_one (n : ℕ) : Nat.nth (fun x => u x = 1) n = 2 + Q n := by
-  classical
-  have hc : ∀ n, Nat.count (fun x => u x = 1) (2 + Q n) = n := by
-    intro n
-    induction n with
-    | zero =>
-      apply count_zero_of
-      intro k hk h1
-      obtain ⟨m, hm⟩ := (u_one_iff k).mp h1
-      have := Q_ge m
-      simp [Q, bs] at hk
-      omega
-    | succ n ih =>
-      rw [Q_succ, show 2 + (Q n + (R (N n)).length) = (2 + Q n) + (R (N n)).length by ring,
-        Nat.count_add, ih]
-      congr 1
-      apply count_one_of (w := 0) (by rw [add_zero]; exact (u_one_iff _).mpr ⟨n, rfl⟩)
-        (by have := R_len (N_letter n); omega)
-      intro k hk h1
-      obtain ⟨m, hm⟩ := (u_one_iff _).mp h1
-      by_contra hne
-      rcases Nat.lt_trichotomy m n with hlt | heq | hgt
-      · have := Q_strict hlt
-        omega
-      · subst heq
-        omega
-      · have h2 := bs_mono R N (show n + 1 ≤ m by omega)
-        have h3 := Q_succ n
-        unfold Q at *
-        omega
-  have := Nat.nth_count (p := fun x => u x = 1) (n := 2 + Q n) ((u_one_iff _).mpr ⟨n, rfl⟩)
-  rwa [hc] at this
+  let f (i : ℕ) := 2 + Q i
+  have mono : StrictMono f := fun _ _ h => Nat.add_lt_add_left (Q_strict h) 2
+  have ran : Set.ofPred (fun x => u x = 1) = Set.range f := by
+    ext x
+    exact (u_one_iff x).trans (exists_congr fun i => eq_comm)
+  have inf := ran.symm ▸ Set.infinite_range_of_injective mono.injective
+  exact congrFun ((StrictMono.range_inj (Nat.nth_strictMono inf) mono).mp
+    ((Nat.range_nth_of_infinite inf).trans ran)) n
 
 lemma M_eq (i : ℕ) : M i = N (i + 2) := by
   unfold M d
