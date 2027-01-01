@@ -67,19 +67,10 @@ lemma outside (t : ℕ) (ht : 0 ≤ t) (p : ℤ × ℤ)
   rw [key, decode, if_neg hp, ix, if_neg (by omega)]
   rfl
 
-lemma vals : ∀ n ≤ 15, a n = ([1, 2, 4, 11, 16, 47, 64, 191, 256, 767, 1024, 3071, 4096, 12287, 16384, 49151] : List ℕ).getD n 0 := by
-  intro n hn
-  simp only [a, key]
-  revert n
+lemma vals : a 0 = 1 ∧ a 1 = 2 ∧ a 2 = 4 ∧ a 3 = 11 ∧ a 4 = 16 ∧ a 5 = 47 := by
+  simp only [a,key]
   decide +kernel
 
-lemma v0 : a 0 = 1 := vals 0 (by norm_num)
-lemma v1 : a 1 = 2 := vals 1 (by norm_num)
-lemma v2 : a 2 = 4 := vals 2 (by norm_num)
-lemma v3 : a 3 = 11 := vals 3 (by norm_num)
-lemma v4 : a 4 = 16 := vals 4 (by norm_num)
-lemma v5 : a 5 = 47 := vals 5 (by norm_num)
-lemma v6 : a 6 = 64 := vals 6 (by norm_num)
 lemma rel (n : ℕ) (hn : 2 ≤ n) :
     a (n + 2) = 2 ^ 2 * a n + (if bgOf n then ∑ j ∈ Finset.range 2, 2 ^ (2 - 1 - j) else 0) := by
   unfold a
@@ -108,8 +99,7 @@ lemma cf0 (m : ℕ) : ((2 : ℚ) - 1) * (a (2 + 2 * m) : ℚ) + 0 = (4 : ℚ) * 
     rfl
   induction m with
   | zero =>
-    rw [show 2 + 2 * 0 = 2 by ring, v2]
-    norm_num
+    norm_num [vals]
   | succ m ih =>
     rw [show 2 + 2 * (m + 1) = (2 + 2 * m) + 2 by ring, rel _ (by omega), hb m, if_neg (by decide)]
     push_cast
@@ -130,12 +120,11 @@ lemma cf1 (m : ℕ) : ((2 : ℚ) - 1) * (a (3 + 2 * m) : ℚ) + 1 = (12 : ℚ) *
     rfl
   induction m with
   | zero =>
-    rw [show 3 + 2 * 0 = 3 by ring, v3]
-    norm_num
+    norm_num [vals]
   | succ m ih =>
     rw [show 3 + 2 * (m + 1) = (3 + 2 * m) + 2 by ring, rel _ (by omega), hb m, if_pos rfl]
     push_cast
-    try simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.reduceSub, Nat.reduceAdd]
+    try simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.reduceSub]
     linear_combination (2 : ℚ) ^ 2 * ih
 
 lemma cfn1 (n : ℕ) (h1 : 2 ≤ n) (h2 : n % 2 = 1) : (2 : ℚ) ^ 3 * (((2 : ℚ) - 1) * (a n : ℚ) + 1) = (12 : ℚ) * (2 : ℚ) ^ n := by
@@ -144,54 +133,42 @@ lemma cfn1 (n : ℕ) (h1 : 2 ≤ n) (h2 : n % 2 = 1) : (2 : ℚ) ^ 3 * (((2 : �
   rw [pow_add]
   linear_combination (2 : ℚ) ^ 3 * h
 
-/-- a(n) = (-2-(-2)^n+2*(-1)^n+5*2^n)/4 -/
-theorem closed1 (n : ℕ)  : (a n : ℚ) = (((((-(2 : ℚ)) - ((-(2 : ℚ)) ^ n)) + ((2 : ℚ) * ((-(1 : ℚ)) ^ n))) + ((5 : ℚ) * ((2 : ℚ) ^ n))) / (4 : ℚ)) := by
-  rcases Nat.lt_or_ge n 2 with hlt | hge
-  · interval_cases n <;> norm_num [v0, v1, v2] at *
-  · rcases Nat.mod_two_eq_zero_or_one n with hpar | hpar
-    · obtain ⟨q, rfl⟩ : ∃ q, n = 2 + 2 * q := ⟨(n - 2) / 2, by omega⟩
-      have c0 := cfn0 (2 + 2 * q) (by omega) (by omega)
-      simp only [pow_add, pow_mul, neg_one_sq, one_pow, mul_one, one_mul, neg_pow (2 : ℚ)] at c0 ⊢
-      push_cast at c0 ⊢
-      linear_combination (1 / ((2 : ℚ) ^ 2 * ((2 : ℚ) - 1))) * c0
-    · obtain ⟨q, rfl⟩ : ∃ q, n = 3 + 2 * q := ⟨(n - 3) / 2, by omega⟩
-      have c0 := cfn1 (3 + 2 * q) (by omega) (by omega)
-      simp only [pow_add, pow_mul, neg_one_sq, one_pow, mul_one, one_mul, neg_pow (2 : ℚ)] at c0 ⊢
-      push_cast at c0 ⊢
-      linear_combination (1 / ((2 : ℚ) ^ 3 * ((2 : ℚ) - 1))) * c0
-
--- Each exponential in the formula has two-step multiplier 1 or the squared base.
-lemma gfrec0 (n : ℕ) (hn : 4 ≤ n) : (a n : ℚ) = ((5 : ℚ)) * (a (n - 2) : ℚ) + ((-4 : ℚ)) * (a (n - 4) : ℚ) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
-  rw [show m + 4 - 2 = m + 2 by omega, Nat.add_sub_cancel]
-  simp only [closed1, pow_add]
-  ring
-
-open PowerSeries in
-/-- G.f.: (1+2*x-x^2+x^3) / ((1-x)*(1+x)*(1-2*x)*(1+2*x)) -/
-theorem gf0 : PowerSeries.mk (fun n => (a n : ℚ)) = ((1+2*X-X ^ 2+X ^ 3)) * (((1-X)*(1+X)*(1-2*X)*(1+2*X)))⁻¹ := by
-  rw [eq_mul_inv_iff_mul_eq (by simp), show (((1-X)*(1+X)*(1-2*X)*(1+2*X)) : ℚ⟦X⟧) = 1 - 5 * X ^ 2 + 4 * X ^ 4 by ring]
-  ext n
-  simp only [mul_sub, mul_add, mul_one, ← map_ofNat (C (R := ℚ)), map_add, map_sub, coeff_C_mul,
-    mul_left_comm _ (C _), coeff_mul_X_pow', coeff_X_pow, coeff_X, coeff_C, coeff_one, coeff_mk]
-  rcases Nat.lt_or_ge n 4 with hn | hn
-  · interval_cases n <;> norm_num [v0, v1, v2, v3, v4, v5, v6]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
-    have hr := gfrec0 _ hn
-    simp at hr ⊢
-    linear_combination hr
-
-/-! ## The statement's definitions and the bridge -/
-
-open PowerSeries
-
-/-- The site's problem, as stated in `main`. -/
-theorem conj : type_of% @main := by
-  rw [show A = PowerSeries.mk (fun n => (a n : ℚ)) from rfl]
-  exact ⟨gf0,
-    fun n => (closed1 n).trans (by ring)⟩
+lemma recQ (n : ℕ) (hn : 4 ≤ n) : (a n : ℚ) = 5 * a (n - 2) - 4 * a (n - 4) := by
+  rcases Nat.lt_or_ge n 6 with h|h
+  · interval_cases n <;> norm_num [vals]
+  · obtain ⟨m,rfl⟩ : ∃ m, n = m + 4 := ⟨n-4,by omega⟩
+    simp only [Nat.add_sub_cancel,Nat.reduceSubDiff]
+    rcases Nat.mod_two_eq_zero_or_one m with hpar | hpar
+    · have h0 := cfn0 m (by omega) (by omega)
+      have h2 := cfn0 (m+2) (by omega) (by omega)
+      have h4 := cfn0 (m+4) (by omega) (by omega)
+      simp only [pow_add] at h0 h2 h4
+      linarith only [h0,h2,h4]
+    · have h0 := cfn1 m (by omega) (by omega)
+      have h2 := cfn1 (m+2) (by omega) (by omega)
+      have h4 := cfn1 (m+4) (by omega) (by omega)
+      simp only [pow_add] at h0 h2 h4
+      linarith only [h0,h2,h4]
 
 end OMA.S_oeis_a277867
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a277867.main :=
-  OMA.S_oeis_a277867.conj
+open PowerSeries OMA.S_oeis_a277867 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a277867.main := by
+  constructor
+  · rw [A,eq_mul_inv_iff_mul_eq (by simp),
+      show (((1 - X) * (1 + X) * (1 - 2 * X) * (1 + 2 * X)) : ℚ⟦X⟧) = 1-5*X^2+4*X^4 by ring]
+    ext (_|_|_|_|m) <;>
+      simp [vals,mul_add,mul_sub,← mul_assoc,coeff_mul_X_pow',coeff_one,← map_ofNat C] <;> norm_num
+    have h := recQ (m+4) (by omega)
+    simp [Nat.add_assoc] at h ⊢
+    linarith only [h]
+  · intro n
+    rcases Nat.lt_or_ge n 2 with h|h
+    · interval_cases n <;> norm_num [vals] at *
+    rcases Nat.even_or_odd n with hp|hp
+    · have e := cfn0 n (by omega) (Nat.even_iff.mp hp)
+      rw [hp.neg_pow,hp.neg_pow]
+      linear_combination e/4
+    · have e := cfn1 n (by omega) (Nat.odd_iff.mp hp)
+      rw [hp.neg_pow,hp.neg_pow]
+      linear_combination e/8
