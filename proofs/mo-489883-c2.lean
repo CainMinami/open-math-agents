@@ -1,174 +1,31 @@
 import OMAStatements.S_mo_489883_c2
 
-open CategoryTheory CategoryTheory.Limits
+lemma OMA.key {R H ι : Type} [Ring R] [AddCommGroup H] [Module R H] [Infinite ι] {p : Prop}
+    (u : ι → H) (L : (ι → H) → R) (gen : ∀ x i, L x • u i = x i)
+    (ext : ∀ a b : R, (∀ i, a • u i = b • u i) → a = b) (hu : ∀ i, u i = 0 → p) :
+    (∃ ρ : R →+* AddMonoid.End H, Function.Injective ρ ∧ (∀ a t, ρ a t = a • t) ∧
+      ∀ F, F ∈ Set.range ρ ↔ ∀ t x, F (L x • t) = L (fun i => F (x i)) • t) ∧
+    (¬p → ∃ a b : R, a * b = 1 ∧ b * a ≠ 1) := by
+  refine ⟨⟨Module.toAddMonoidEnd R H, fun a b h => ext a b fun i => congr($h (u i)),
+    fun _ _ => rfl, fun F => ⟨?_, fun h => ⟨L fun i => F (u i), DFunLike.ext _ _ fun t =>
+      (h t u).symm.trans congr(F $(by simp [ext (L u) 1 (by simp [gen])]))⟩⟩⟩, fun hn => ?_⟩
+  · rintro ⟨a, rfl⟩ t x
+    exact (smul_smul a _ t).trans congr($(ext _ _ fun i => by simp [mul_smul, gen]; rfl) • t)
+  · obtain ⟨e⟩ :=
+      Cardinal.eq.1 (Cardinal.mk_option.trans (Cardinal.mk_add_one_eq (α := ι)))
+    refine ⟨L fun i => u ((e.symm i).getD i), L (u ∘ e ∘ some),
+      ext _ _ fun i => by simp [mul_smul, gen], fun h => hn (hu (e none) ?_)⟩
+    simpa [mul_smul, gen] using
+      congrArg (L (e.symm · |>.elim (u (e none)) 0) • · • u (e none)) h.symm
 
+open CategoryTheory CategoryTheory.Limits in
 theorem OMA.solution : type_of% @OMA.S_mo_489883_c2.main := by
-  intro C cat pre ι inf M
-  classical
-  obtain ⟨e⟩ : Nonempty (Option ι ≃ ι) :=
-    Cardinal.eq.mp (Cardinal.mk_option.trans Cardinal.mk_add_one_eq)
-  let j := e none
-  let s := fun i => e (some i)
-  let r := fun i => (e.symm i).getD j
-  have rs (i : ι) : r (s i) = i := by simp [r, s]
-  have miss (i : ι) : s i ≠ j := by simp [s, j]
-  let D := fun _ : ι => M
-  let δ : ι → (M ⟶ M) := fun i => if i = j then 𝟙 M else 0
-  constructor
-  · intro cop
-    let S := ∐ D
-    let u : ι → (M ⟶ S) := Sigma.ι D
-    let L : (ι → (M ⟶ S)) → End S := fun x => Sigma.desc (f := D) x
-    have gen (x : ι → (M ⟶ S)) (i : ι) : u i ≫ L x = x i :=
-      Sigma.ι_desc (f := D) x i
-    have unit : L u = 𝟙 S := by
-      apply Sigma.hom_ext
-      intro i
-      exact (gen u i).trans (Category.comp_id _).symm
-    constructor
-    · let ρ : End S →+* AddMonoid.End (M ⟶ S) :=
-        { toFun := fun a =>
-            { toFun := fun t => t ≫ a
-              map_zero' := zero_comp
-              map_add' := fun _ _ => Preadditive.add_comp _ _ _ _ _ _ }
-          map_zero' := by
-            apply AddMonoidHom.ext
-            intro t
-            exact comp_zero
-          map_one' := by
-            apply AddMonoidHom.ext
-            intro t
-            exact Category.comp_id t
-          map_add' := by
-            intro a b
-            apply AddMonoidHom.ext
-            intro t
-            exact Preadditive.comp_add _ _ _ t a b
-          map_mul' := by
-            intro a b
-            apply AddMonoidHom.ext
-            intro t
-            exact (Category.assoc t b a).symm }
-      refine ⟨ρ, ?_, fun _ _ => rfl, ?_⟩
-      · intro a b h
-        apply Sigma.hom_ext
-        intro i
-        exact DFunLike.congr_fun h (u i)
-      · intro F
-        constructor
-        · rintro ⟨a, rfl⟩ t x
-          change (t ≫ L x) ≫ a = t ≫ L (fun i => x i ≫ a)
-          rw [Category.assoc]
-          congr 1
-          apply Sigma.hom_ext
-          intro i
-          change u i ≫ L x ≫ a = u i ≫ L _
-          rw [← Category.assoc, gen, gen]
-        · intro h
-          refine ⟨L (fun i => F (u i)), ?_⟩
-          apply AddMonoidHom.ext
-          intro t
-          have ht : F (t ≫ L u) = t ≫ L (fun i => F (u i)) := h t u
-          rw [unit, Category.comp_id] at ht
-          exact ht.symm
-    · intro hn
-      refine ⟨L (u ∘ r), L (u ∘ s), ?_, ?_⟩
-      · rw [End.mul_def, End.one_def]
-        apply Sigma.hom_ext
-        intro i
-        change u i ≫ L (u ∘ s) ≫ L (u ∘ r) = u i ≫ 𝟙 S
-        rw [← Category.assoc, gen, Function.comp_apply, gen, Function.comp_apply, rs,
-          Category.comp_id]
-      · rw [End.mul_def, End.one_def]
-        intro h
-        have bad := congrArg (fun a : S ⟶ S => u j ≫ a) h
-        rw [← Category.assoc, gen, Function.comp_apply, gen, Function.comp_apply,
-          Category.comp_id] at bad
-        have distinguish (i : ι) : u i ≫ Sigma.desc (f := D) δ = δ i :=
-          Sigma.ι_desc (f := D) δ i
-        apply hn
-        calc
-          𝟙 M = δ j := by simp [δ]
-          _ = u j ≫ Sigma.desc (f := D) δ := (distinguish j).symm
-          _ = u (s (r j)) ≫ Sigma.desc (f := D) δ := by rw [bad]
-          _ = δ (s (r j)) := distinguish _
-          _ = 0 := if_neg (miss _)
-  · intro prod
-    let P := ∏ᶜ D
-    let p : ι → (P ⟶ M) := Pi.π D
-    let L : (ι → (P ⟶ M)) → End P := fun x => Pi.lift (f := D) x
-    have gen (x : ι → (P ⟶ M)) (i : ι) : L x ≫ p i = x i :=
-      Pi.lift_π (f := D) x i
-    have unit : L p = 𝟙 P := by
-      apply Pi.hom_ext
-      intro i
-      exact (gen p i).trans (Category.id_comp _).symm
-    constructor
-    · let ρ : (End P)ᵐᵒᵖ →+* AddMonoid.End (P ⟶ M) :=
-        { toFun := fun a =>
-            { toFun := fun t => a.unop ≫ t
-              map_zero' := comp_zero
-              map_add' := fun _ _ => Preadditive.comp_add _ _ _ _ _ _ }
-          map_zero' := by
-            apply AddMonoidHom.ext
-            intro t
-            exact zero_comp
-          map_one' := by
-            apply AddMonoidHom.ext
-            intro t
-            exact Category.id_comp t
-          map_add' := by
-            intro a b
-            apply AddMonoidHom.ext
-            intro t
-            exact Preadditive.add_comp _ _ _ a.unop b.unop t
-          map_mul' := by
-            intro a b
-            apply AddMonoidHom.ext
-            intro t
-            exact Category.assoc a.unop b.unop t }
-      refine ⟨ρ, ?_, fun _ _ => rfl, ?_⟩
-      · intro a b h
-        apply MulOpposite.unop_injective
-        apply Pi.hom_ext
-        intro i
-        exact DFunLike.congr_fun h (p i)
-      · intro F
-        constructor
-        · rintro ⟨a, rfl⟩ t x
-          change a.unop ≫ L x ≫ t = L (fun i => a.unop ≫ x i) ≫ t
-          rw [← Category.assoc]
-          congr 1
-          apply Pi.hom_ext
-          intro i
-          change (a.unop ≫ L x) ≫ p i = L _ ≫ p i
-          rw [Category.assoc, gen, gen]
-        · intro h
-          refine ⟨MulOpposite.op (L (fun i => F (p i))), ?_⟩
-          apply AddMonoidHom.ext
-          intro t
-          have ht : F (L p ≫ t) = L (fun i => F (p i)) ≫ t := h t p
-          rw [unit, Category.id_comp] at ht
-          exact ht.symm
-    · intro hn
-      refine ⟨L (p ∘ s), L (p ∘ r), ?_, ?_⟩
-      · rw [End.mul_def, End.one_def]
-        apply Pi.hom_ext
-        intro i
-        change (L (p ∘ r) ≫ L (p ∘ s)) ≫ p i = 𝟙 P ≫ p i
-        rw [Category.assoc, gen, Function.comp_apply, gen, Function.comp_apply, rs,
-          Category.id_comp]
-      · rw [End.mul_def, End.one_def]
-        intro h
-        have bad := congrArg (fun a : P ⟶ P => a ≫ p j) h
-        rw [Category.assoc, gen, Function.comp_apply, gen, Function.comp_apply,
-          Category.id_comp] at bad
-        have distinguish (i : ι) : Pi.lift (f := D) δ ≫ p i = δ i :=
-          Pi.lift_π (f := D) δ i
-        apply hn
-        calc
-          𝟙 M = δ j := by simp [δ]
-          _ = Pi.lift (f := D) δ ≫ p j := (distinguish j).symm
-          _ = Pi.lift (f := D) δ ≫ p (s (r j)) := by rw [bad]
-          _ = δ (s (r j)) := distinguish _
-          _ = 0 := if_neg (miss _)
+  intro C _ _ ι _ M
+  constructor <;> intro _
+  · exact key (Sigma.ι fun _ => M) (fun x => End.of (Sigma.desc x)) Sigma.ι_desc Sigma.hom_ext
+      fun _ h => (IsZero.of_mono_eq_zero _ h).eq_of_src _ _
+  · refine (key (Pi.π _) (fun x => MulOpposite.op (End.of (Pi.lift x))) Pi.lift_π
+      (fun _ _ h => MulOpposite.unop_injective (Pi.hom_ext _ _ h))
+      fun _ h => (IsZero.of_epi_eq_zero _ h).eq_of_src (𝟙 M) 0).imp_right fun h2 hn => ?_
+    obtain ⟨a, b, h, h'⟩ := h2 hn
+    exact ⟨b.unop, a.unop, congrArg (·.unop) h, (h' <| MulOpposite.unop_injective ·)⟩
