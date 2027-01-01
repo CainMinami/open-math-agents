@@ -7,12 +7,17 @@
  * Only what the STATISTICS need is kept: the first solves (id, polarity, date, pull request) and the number of people. No
  * points, no events, no credits per person: the boards, the solved list and the profiles still come from computeWorld.
  * tests/lean-world.test.mjs compares the two on random ledgers, entry for entry.
+ * (LEAN_SOLVED, `credits`) For the SOLVED LIST (lib/leansolved.ts) the first solves also carry who solved, the points and the
+ * escrow, as computeWorld gives them; tests/lean-solved.test.mjs compares the lists. Without `credits` nothing of that is kept.
  *
  * Anything this fold was not written for (an id with a number written "R01", a date in another form than toISOString's, a
  * row of another shape...) throws Unfit: the caller then makes the statistics as before, from computeWorld. It never guesses.
  */
+import { points as pointsOf } from "@/lib/points";
 import { REDUCTION_FILE_RE, STEP_RE } from "@/lib/steps";
 import { SETTLED_ZERO_FROM, settledBefore } from "@/lib/settled";
+import { twinOf } from "@/lib/taken-core";
+import type { Solved } from "@/lib/db";
 import type { Lookup } from "@/lib/ledgercore";
 
 /** An input the lean fold does not handle; `why` is a short fixed word for the log (never data). */
@@ -42,6 +47,7 @@ class Column<T extends Int32Array | Uint8Array | Float64Array | Int8Array> {
 }
 const ints = (fill = 0) => new Column(new Int32Array(4096), fill);
 const bytes = () => new Column(new Uint8Array(4096));
+const floats = () => new Column(new Float64Array(4096));
 
 export type LeanFirst = { problem_id: string; polarity: string; created_at: string };
 
@@ -92,10 +98,42 @@ export class LeanWorld {
   private dbPr: Uint8Array = new Uint8Array(0);
   dbRows = 0;
 
+  // (LEAN_SOLVED, `credits`) What the SOLVED LIST needs beside the first solves, as lib/ledgercore.ts computeWorld gives it: who solved
+  // (handle, agent, model), the points, and the escrow of the steps' points. Nothing of it is filled or read without `credits`.
+  private readonly text = new Map<string, number>(); // a handle, an agent or a model exactly as written -> its number
+  private readonly texts: string[] = [];
+  private readonly eName = ints(-1);
+  private readonly eAgent = ints(-1);
+  private readonly eModel = ints(-1);
+  private readonly dbPts = floats();    // step node -> the database's points for it (where dbStep)
+  private readonly lStep = bytes();     // node -> 1: a step of a reduction the ledger accepted (computeWorld's `steps`)
+  private readonly lPts = floats();     // such a step's points
+  private readonly rCount = bytes();    // accepted reduction -> its number of steps
+  private readonly rSettled = bytes();
+  private readonly rWho = ints(-1);     // its author (as eWho: the handle in lower case)
+  private readonly rName = ints(-1);    // its author as written
+  private readonly fName = ints(-1);
+  private readonly fAgent = ints(-1);
+  private readonly fModel = ints(-1);
+  private readonly fPts = floats();     // the points before the escrow
+  private readonly fRed = ints(-1);     // a closure: the reduction that closed
+  private readonly released = bytes();  // reduction -> 1: its tree is released, 2: it is not (0: not asked yet)
+
   private readonly problem: Lookup;
   private readonly shardSize: number;
   private readonly settledFrom: number;
-  constructor(problem: Lookup, shardSize: number, settledFrom = SETTLED_ZERO_FROM) { this.problem = problem; this.shardSize = shardSize; this.settledFrom = settledFrom; }
+  private readonly credits: boolean;
+  private readonly escrowFrom: number;
+  /** credits: also what the solved list needs (extraRows, heldRow); escrowFrom: lib/ledgercore.ts ESCROW_FROM, given by the caller. */
+  constructor(problem: Lookup, shardSize: number, settledFrom = SETTLED_ZERO_FROM, credits = false, escrowFrom = Infinity) {
+    this.problem = problem; this.shardSize = shardSize; this.settledFrom = settledFrom; this.credits = credits; this.escrowFrom = escrowFrom;
+  }
+  private textId(s: unknown): number {
+    if (typeof s !== "string") return -1; // (null or absent: null in the list)
+    let n = this.text.get(s);
+    if (n === undefined) { this.text.set(s, n = this.texts.length); this.texts.push(s); }
+    return n;
+  }
 
   private root(name: string, create: boolean): number {
     const got = this.roots.get(name);
@@ -164,7 +202,9 @@ export class LeanWorld {
       }
       const id = row[0];
       if (typeof id !== "string" || typeof row[1] !== "number" || !Number.isFinite(row[1]) || !STEP_RE.test(id)) throw new Unfit("step_row");
-      this.dbStep.set(this.nodeOf(id, true), 1);
+      const node = this.nodeOf(id, true);
+      this.dbStep.set(node, 1);
+      if (this.credits) this.dbPts.set(node, row[1]); // (the last row of an id, as ledgerStepIndex's Map)
       this.dbSteps++;
     }
   }
@@ -203,6 +243,7 @@ export class LeanWorld {
       let w = this.who.get(key);
       if (w === undefined) this.who.set(key, w = this.who.size);
       this.eWho.set(i, w);
+      if (this.credits) { this.eName.set(i, this.textId(handle)); this.eAgent.set(i, this.textId(e.agent)); this.eModel.set(i, this.textId(e.model)); }
       if (kd === 1) {
         const m = REDUCTION_FILE_RE.exec(path);
         if (m && !canonical(m[2])) throw new Unfit("id_number");
@@ -229,6 +270,13 @@ export class LeanWorld {
       const f = this.firsts++;
       this.first.set(node, f);
       this.fNode.set(f, node); this.fPol.set(f, disproof); this.fMs.set(f, at); this.fPr.set(f, pr); this.fClosed.set(f, closed);
+      return f;
+    };
+    const full = this.credits, reductionText = full ? this.textId("reduction") : -1;
+    /** (credits) computeWorld's points of a catalogue problem at a merge, or of a step (the database's figure, else the ledger's). */
+    const worth = (node: number, p: ReturnType<Lookup>, at: string): number => {
+      if (p) return pointsOf({ ...p, id: this.idOf(node), kind: p.kind === "unformalized" && formalized.get(node) ? "open" : p.kind }, at);
+      return this.dbStep.get(node) ? this.dbPts.get(node) : this.lPts.get(node);
     };
     const dbHyps = (r: number) => { let c = 0; for (let k = 1; k <= 4; k++) { const s = this.rStep.get(r * 4 + k - 1); if (s >= 0 && this.dbStep.get(s)) c++; } return c; };
     for (let o = 0; o < n; o++) {
@@ -253,6 +301,16 @@ export class LeanWorld {
         redPr.set(r, prs[i]);
         if (settledBefore(this.idOf(target), new Date(ms[i]).toISOString(), solved, this.settledFrom)) settled.set(r, 1);
         for (let k = 1; k <= count; k++) ledgerStep.set(this.step(r, k, true), 1);
+        if (full) {
+          // (each step: the database's figure when it has the step, else 0 under a settled reduction, else its share of the target's points)
+          const pts = worth(target, problem(target), new Date(ms[i]).toISOString()), was = settled.get(r);
+          this.rCount.set(r, count); this.rSettled.set(r, was); this.rWho.set(r, this.eWho.a[i]); this.rName.set(r, this.eName.a[i]);
+          for (let k = 1; k <= count; k++) {
+            const s = this.step(r, k, true);
+            this.lStep.set(s, 1);
+            this.lPts.set(s, this.dbStep.get(s) ? this.dbPts.get(s) : was ? 0 : Math.max(1, Math.floor(pts / count)));
+          }
+        }
         continue;
       }
       // A proof (or a disproof).
@@ -261,7 +319,15 @@ export class LeanWorld {
         if (kindOf === "unformalized") continue; // not_formalized_yet
       } else if (!(this.nRed.get(node) >= 0 && (this.dbStep.get(node) || ledgerStep.get(node)))) continue; // unknown_problem, unknown_step
       if (this.first.get(node) >= 0) continue;
-      add(node, this.ePol.a[i], ms[i], prs[i], 0);
+      // (credits) Its points, decided BEFORE it is added: a twin solved first (lib/settled.ts) makes this listing's first solve worth 0,
+      // and the twin's lineage holds this very id.
+      let pts = 0;
+      if (full) {
+        const at = new Date(ms[i]).toISOString(), twin = kindOf ? twinOf(this.idOf(node)) : undefined;
+        pts = twin && settledBefore(twin, at, solved, this.settledFrom) ? 0 : worth(node, p, at);
+      }
+      const f0 = add(node, this.ePol.a[i], ms[i], prs[i], 0);
+      if (full) { this.fPts.set(f0, pts); this.fName.set(f0, this.eName.a[i]); this.fAgent.set(f0, this.eAgent.a[i]); this.fModel.set(f0, this.eModel.a[i]); }
       // Climb: a closed step may close its parent, which may itself be a step.
       let cur = node;
       for (let guard = 0; guard < 100; guard++) {
@@ -275,7 +341,13 @@ export class LeanWorld {
         }
         const target = this.rTarget.get(r);
         if (!all || this.first.get(target) >= 0) break;
-        add(target, 0, ms[i], redPr.get(r), 1);
+        const f1 = add(target, 0, ms[i], redPr.get(r), 1);
+        if (full) {
+          let total = 0;
+          for (let k = 1, c = hypsOf.get(r); k <= c; k++) total += this.lPts.get(this.rStep.get(r * 4 + k - 1));
+          this.fPts.set(f1, Math.max(1, Math.floor(total / 10)));
+          this.fName.set(f1, this.rName.get(r)); this.fAgent.set(f1, reductionText); this.fRed.set(f1, r);
+        }
         cur = target;
       }
     }
@@ -283,9 +355,9 @@ export class LeanWorld {
     for (let i = 0; i < n; i++) people.add(this.eWho.a[i]);
     for (const h of others) { const w = this.who.get(h.toLowerCase()); people.add(w === undefined ? h.toLowerCase() : w); }
     this.handles = people.size;
-    this.who.clear();
+    if (!full) this.who.clear(); // (credits: heldRow asks it who a reduction's author is)
     // (the entries are not looked at again)
-    for (const c of [this.ePr, this.eKind, this.eNode, this.eNum, this.eHyps, this.ePol, this.eMs, this.eWho]) (c as { a: unknown }).a = new (c.a.constructor as { new(n: number): unknown })(0);
+    for (const c of [this.ePr, this.eKind, this.eNode, this.eNum, this.eHyps, this.ePol, this.eMs, this.eWho, this.eName, this.eAgent, this.eModel]) (c as { a: unknown }).a = new (c.a.constructor as { new(n: number): unknown })(0);
     let top = 0;
     for (let f = 0; f < this.firsts; f++) top = Math.max(top, this.fPr.a[f]);
     this.dbPr = new Uint8Array(top + 1);
@@ -311,6 +383,60 @@ export class LeanWorld {
       const node = this.fNode.a[f];
       if (this.dbSolved.get(node) || this.dbPr[this.fPr.a[f]] & (this.fClosed.a[f] ? 2 : 1)) continue;
       out.push({ problem_id: this.idOf(node), polarity: this.fPol.a[f] ? "disproof" : "proof", created_at: new Date(this.fMs.a[f]).toISOString() });
+    }
+    return out;
+  }
+
+  /** (credits) computeWorld's isReleased: every step of the reduction proved, it is not settled, and the same up to a catalogue problem. */
+  private isReleased(r: number, depth: number): boolean {
+    const known = this.released.get(r);
+    if (known) return known === 1;
+    // (computeWorld answers "no" at depth 100 and remembers it for whoever asked first: not modelled, left to today's path)
+    if (depth >= 100) throw new Unfit("escrow_depth");
+    let ok = !this.rSettled.get(r);
+    for (let k = 1, c = this.rCount.get(r); k <= c && ok; k++) {
+      const f = this.first.get(this.rStep.get(r * 4 + k - 1));
+      ok = f >= 0 && !this.fPol.get(f);
+    }
+    const target = this.rTarget.get(r);
+    if (ok && this.lStep.get(target)) ok = this.isReleased(this.nRed.get(target), depth + 1);
+    this.released.set(r, ok ? 1 : 2);
+    return ok;
+  }
+  /** (credits) computeWorld's `held`: whether the points of a solution are in escrow (a proof of a step of a tree that is not released; a
+   * refutation of a step by the author of its reduction), from ESCROW_FROM. at: Date.parse of its date. */
+  private held(node: number, disproof: boolean, at: number, handle: string): boolean {
+    if (node < 0 || !this.lStep.get(node) || !(at >= this.escrowFrom)) return false;
+    const r = this.nRed.get(node);
+    if (disproof) return this.who.get(handle.toLowerCase()) === this.rWho.get(r);
+    return !this.isReleased(r, 0);
+  }
+  /** (credits) The same for one solution of the database's list (lib/ledgercore.ts escrowSolved). */
+  heldRow(problemId: string, handle: string, disproof: boolean, createdAt: string): boolean {
+    if (!this.credits || !this.folded) throw new Error("lean fold: the escrow before the fold");
+    if (typeof handle !== "string" || typeof createdAt !== "string") throw new Unfit("solved_row");
+    return this.held(this.nodeOf(problemId, false), disproof, Date.parse(createdAt), handle);
+  }
+  /** (credits) extras() as the solved list shows them (lib/ledgercore.ts extraCredits, then mergeSolved's strip): every field of a
+   * solution, the points after the escrow. repo: "owner/name", for the pull request's link. */
+  extraRows(repo: string): Solved[] {
+    if (!this.credits || !this.folded) throw new Error("lean fold: the credits before the fold");
+    const out: Solved[] = [], name = (n: number) => (n < 0 ? null : this.texts[n]);
+    for (let f = 0; f < this.firsts; f++) {
+      const node = this.fNode.a[f], closed = this.fClosed.a[f], disproof = !!this.fPol.a[f];
+      if (this.dbSolved.get(node) || this.dbPr[this.fPr.a[f]] & (closed ? 2 : 1)) continue;
+      const handle = this.texts[this.fName.get(f)], at = this.fMs.a[f], pts = this.fPts.get(f);
+      let contributors: string[] | null = null;
+      if (closed) {
+        const r = this.fRed.get(f), who = new Set<string>();
+        for (let k = 1, c = this.rCount.get(r); k <= c; k++) who.add(this.texts[this.fName.get(this.first.get(this.rStep.get(r * 4 + k - 1)))]);
+        contributors = [...who].sort();
+      }
+      out.push({
+        problem_id: this.idOf(node), handle, agent: name(this.fAgent.get(f)), model: name(this.fModel.get(f)), polarity: disproof ? "disproof" : "proof",
+        pr_url: `https://github.com/${repo}/pull/${this.fPr.a[f]}${closed ? "#closed" : ""}`,
+        points: pts > 0 && this.held(node, disproof, at, handle) ? 0 : pts, contributors, created_at: new Date(at).toISOString(),
+      });
     }
     return out;
   }

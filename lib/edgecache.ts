@@ -274,6 +274,26 @@ export async function renewGlobal<T>(key: string, ttl: number, keep: number, com
   return true;
 }
 
+/**
+ * renewGlobal for a copy whose text is already made, as UTF-8 (lib/leansolved.ts: the merged solved list, 15 MB, which is then never
+ * held as a value with its text beside it). body: exactly the bytes of JSON.stringify({ at, value }); chars: that text's length.
+ * Stored where computeAndStore stores it, with the same times: the network's copy (its write goes to `writes`: true once stored) and
+ * the data centre's. This isolate keeps no form of the key. False, and nothing written: the text is over KV_MAX_CHARS, or there is
+ * no KV (the caller's copy is the network's, or none).
+ */
+export async function renewGlobalBytes(key: string, ttl: number, keep: number, body: Uint8Array, chars: number, writes: Promise<boolean>[]): Promise<boolean> {
+  const store = chars <= KV_MAX_CHARS ? globalKV() as unknown as { put(k: string, v: Uint8Array, o?: { expirationTtl?: number }): Promise<void> } | null : null;
+  if (!store) return false;
+  for (const k of [oldKey(key), textKey(key), key]) drop(k);
+  const put = (async () => store.put(kvJsonKey(key), body, { expirationTtl: Math.max(60, ttl + keep) }))();
+  writes.push(put.then(() => true, () => false));
+  inBackground(put, "cachedJSON kv put");
+  await edgeCache()
+    ?.put(jsonCacheRequest(key), new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl + keep}` } }))
+    .catch(() => undefined);
+  return true;
+}
+
 /** A copy another isolate of the data centre stored within ttl is used as is; only without one is the value computed. */
 async function fromColoOrCompute<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>, global = false): Promise<T> {
   const got = await fromShared<T>(key, req, ttl, keep, global);

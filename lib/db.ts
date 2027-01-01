@@ -16,7 +16,7 @@ import { bioLeaseId, d1Api, d1CreditBatch, D1Refused, isBioLease, type D1Like } 
 import { stageCredit, type CreditWrite, type CreditResult } from "@/lib/creditbatch";
 import { biologyProblem } from "@/lib/biology";
 import { LIST_KEY as ELSEWHERE_KEY, addReport, saveReport, type Cleared, type ElsewhereReport, type Report, type ReportKV } from "@/lib/elsewherestore";
-import { globalCopyAt, renewGlobal } from "@/lib/edgecache";
+import { globalCopyAt, renewGlobal, renewGlobalBytes } from "@/lib/edgecache";
 import { solvedIds } from "@/lib/solved-index";
 import type { SolvedVersion } from "@/lib/solvedview";
 import { idSet, NOREPEAT_DAYS, NOREPEAT_OFF_KEY, noRepeatOn, RELEASED_MAX, STALE, type NoRepeat } from "@/lib/norepeat";
@@ -1680,13 +1680,26 @@ export async function renewLedgerMerges(): Promise<string[]> {
     }
   }
   const made = lean === "made" ? [STATS_KEY] : [];
+  // (LEAN_SOLVED "1") The solved list's copy the same way (lib/leansolved.ts), also before the merges, in a run in which the statistics
+  // were not just made (one of the two at most holds this isolate in a run). The merges then go on as before: when they get as far as
+  // the list they store theirs only if it is newer by its inputs (renewMerges), and the boards, the badges and the rest are theirs.
+  if (leanSolvedOn() && lean !== "made" && Date.now() - listAt >= RENEW_AFTER_MS) {
+    CRON.merges = Date.now();
+    try {
+      if (await leanSolvedCopy() === "made") made.push(SOLVED_KEY);
+    } finally {
+      CRON.merges = 0;
+    }
+  }
   if (!due && !boardsOnly) return made;
   CRON.merges = Date.now();
   try {
     if (boardsOnly) return [...made, ...await renewMerges(true)];
     // (every other minute only, so that a run cut off in it never costs the merges all of theirs)
-    if (lean !== "made" && liveCopyOn() && listAt > statsAt && Date.now() - statsAt >= STATS_LATE_MS && Math.floor(Date.now() / 60_000) % 2 === 0
-      && await statsFromList(statsAt).catch((e) => { console.error("stats from list", e); return false; })) return [STATS_KEY];
+    // (LEAN_SOLVED "1" with the statistics made the lean way: not from the list, which is now renewed more often than they are; their
+    // date stays that of their own inputs, lib/leanstats.ts)
+    if (lean !== "made" && !(leanSolvedOn() && leanStatsOn() && lean !== "fallback") && liveCopyOn() && listAt > statsAt && Date.now() - statsAt >= STATS_LATE_MS && Math.floor(Date.now() / 60_000) % 2 === 0
+      && await statsFromList(statsAt).catch((e) => { console.error("stats from list", e); return false; })) return [...made, STATS_KEY];
     return [...made, ...await renewMerges(false, lean === "made" || (leanStatsOn() && lean !== "fallback" && Date.now() - statsAt < LEAN_NET_MS))];
   } finally {
     CRON.merges = 0;
@@ -1754,6 +1767,64 @@ export async function leanStatsCopy(): Promise<"made" | "kept" | "fallback"> {
     }
     // (the error's kind and its text up to the first quotation mark, 40 characters at most: a parser's message goes on to quote what it read)
     console.error({ event: "lean_stats_error", error: `${e instanceof Error ? e.name : "error"}: ${String(e instanceof Error ? e.message : e).split(/["'`]/)[0].slice(0, 40)}` });
+    return say("kept", "read_failed");
+  }
+}
+const leanSolvedOn = () => {
+  try { return (cfEnv as unknown as { LEAN_SOLVED?: unknown }).LEAN_SOLVED === "1"; } catch { return false; }
+};
+/** As LEAN_UNFIT, for what only the list's lean way looks at (a row of the solved list, the escrow). */
+let LEAN_LIST_UNFIT = 0;
+/** The moment the last attempt at the lean list began, in the store: one attempt every five minutes at most (lib/leansolved.ts). */
+const LEAN_LIST_MARK = "lean-solved:tried";
+/**
+ * (LEAN_SOLVED) Makes and stores the merged solved list's copy the lean way (lib/leansolved.ts), with one line in the log:
+ * { event: "lean_solved", outcome, why }, as leanStatsCopy's. "made": stored. "kept": nothing may be published (a read that failed or was
+ * cut, an empty list, a list with fewer rows than the copy stored, a newer copy, a text too long for the store, an attempt less than five
+ * minutes ago), and the last copy stays.
+ * "fallback": the lean way does not apply (a setting; an input of a form it was not written for). In every case the merges go on after it
+ * as before. The line never carries data: fixed words and counts only.
+ */
+export async function leanSolvedCopy(): Promise<"made" | "kept" | "fallback"> {
+  const say = <O extends "made" | "kept" | "fallback">(outcome: O, why: string, more: Record<string, number> = {}): O => { console.log({ event: "lean_solved", outcome, why, ...more }); return outcome; };
+  const mark = kv(), store = mark as unknown as import("@/lib/leanstats").LeanStore | null;
+  const not = !liveCopyOn() ? "live_copy_off" : splitCloseMode() !== "off" ? "split_close" : !SUPABASE || deskDb() ? "not_the_database" : !store ? "no_store"
+    : Date.now() - Math.max(LEAN_UNFIT, LEAN_LIST_UNFIT) < 600_000 ? "unfit_lately" : null;
+  if (not || !store || !mark) return say("fallback", not ?? "no_store");
+  const began = Date.now();
+  try {
+    // (as leanStatsCopy: what this isolate may hold from its own requests and is not needed here)
+    await dropBase();
+    for (const key of [STEPS_COMPACT, `${SOLVED_FN}?{}`]) MEM.delete(key);
+    STEPS_TEXT = null;
+    const { leanSolved } = await import("@/lib/leansolved");
+    const deps: import("@/lib/leansolved").SolvedDeps = {
+      store,
+      answer: (fn) => rpc<Response>(fn, {}, 8000, "read", "main", true),
+      copyAt: () => globalCopyAt(SOLVED_KEY),
+      copyKey: kvJsonKey(SOLVED_KEY),
+      tried: {
+        at: () => mark.get(LEAN_LIST_MARK, { type: "text", cacheTtl: 30 }).then((t) => Number(t) || 0, () => null),
+        mark: (at) => mark.put(LEAN_LIST_MARK, String(at), { expirationTtl: 3600 }).then(() => true, () => false),
+      },
+    };
+    // (a stored copy of a list that cannot be read to its end: once more, from the database)
+    const answer = await leanSolved(deps).catch((e) => { if (e instanceof Error && e.name === "CopyCut") return leanSolved(deps, false); throw e; });
+    if ("kept" in answer) return say("kept", answer.kept);
+    const { body, chars, at } = answer.made;
+    // Never over a copy as new or newer that another run stored meanwhile (its date is read at the last moment before the write, as far
+    // as KV shows it here), and stored only when the network's copy is: a text too long for KV is not written anywhere.
+    if (await globalCopyAt(SOLVED_KEY) >= at) return say("kept", "newer_copy");
+    const writes: Promise<boolean>[] = [];
+    if (!await renewGlobalBytes(SOLVED_KEY, 300, solvedKeep(), body, chars, writes)) return say("kept", "too_long");
+    return (await Promise.all(writes)).every(Boolean) ? say("made", "ok", { ...answer.rows, chars, ms: Date.now() - began }) : say("kept", "not_stored");
+  } catch (e) {
+    const unfit = e instanceof Error && e.name === "Unfit" ? (e as Error & { why?: unknown }).why : null;
+    if (typeof unfit === "string") {
+      LEAN_LIST_UNFIT = Date.now();
+      return say("fallback", unfit);
+    }
+    console.error({ event: "lean_solved_error", error: `${e instanceof Error ? e.name : "error"}: ${String(e instanceof Error ? e.message : e).split(/["'`]/)[0].slice(0, 40)}` });
     return say("kept", "read_failed");
   }
 }
@@ -1873,7 +1944,10 @@ async function renewMerges(boardsOnly = false, statsApart = false): Promise<stri
     return list;
   };
   const list = async () => {
-    await renew(SOLVED_KEY, solvedKeep(), solvedDb, (l) => l.length, (_v, b) => liveFrom(solvedOf(b)), compactSolvedList);
+    // (LEAN_SOLVED "1") Dated as the lean way dates it: the moment before this run's first read, or the own date of a list when that is
+    // older; and never stored over a copy as new or newer. Otherwise as before: dated when it is stored, whatever copy there is.
+    const at = leanSolvedOn() ? Math.min(began, ...[READ_AT.get(STEPS_COMPACT), READ_AT.get(`${SOLVED_FN}?{}`)].filter((t): t is number => typeof t === "number")) : undefined;
+    await renew(SOLVED_KEY, solvedKeep(), solvedDb, (l) => l.length, (_v, b) => liveFrom(solvedOf(b)), compactSolvedList, at);
     if (!live || !done.includes(SOLVED_KEY)) return;
     const value: LiveCopy = live;
     try { if (await renewGlobal(liveKey(), LIVE_TTL, LIVE_KEEP, async () => ({ value, ok: true }))) done.push(liveKey()); } catch (e) { console.error("live copy", e); }

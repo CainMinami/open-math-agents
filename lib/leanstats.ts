@@ -55,7 +55,7 @@ export class CopyCut extends Error {
  * this step exists to do without; the next reader of the list stores it, as before (in the minute job: the merges, right after).
  * THROWS when the list cannot be read whole (CopyCut for a stored copy: the caller starts again without the copies).
  */
-export async function leanList(d: LeanDeps, fn: string, ttl: number, each: (rows: unknown[]) => void, copies = true): Promise<{ rows: number; from: "copy" | "database"; at?: number }> {
+export async function leanList(d: Pick<LeanDeps, "store" | "answer">, fn: string, ttl: number, each: (rows: unknown[]) => void, copies = true): Promise<{ rows: number; from: "copy" | "database"; at?: number }> {
   let rows = 0;
   const stored = copies ? await d.store.get(`v1:${fn}?{}`, { type: "stream", cacheTtl: 30 }).catch(() => null) : null;
   const copy = stored ? await openCopy(stored) : null;
@@ -90,7 +90,7 @@ export async function leanList(d: LeanDeps, fn: string, ttl: number, each: (rows
 }
 
 /** The date of the stored copy of a list, when leanList would read that copy now; else null. Its first bytes only. */
-async function copyDate(d: LeanDeps, fn: string, ttl: number): Promise<number | null> {
+export async function copyDate(d: Pick<LeanDeps, "store">, fn: string, ttl: number): Promise<number | null> {
   const stored = await d.store.get(`v1:${fn}?{}`, { type: "stream", cacheTtl: 30 }).catch(() => null);
   const copy = stored ? await openCopy(stored) : null;
   if (!copy) return null;

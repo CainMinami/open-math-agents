@@ -4,7 +4,7 @@
 // values as bytes OUTSIDE the JavaScript heap, as the Workers runtime does, so that the heap measured is what lib/ holds.
 //   node --experimental-strip-types --no-warnings tests/lean_stats_world.mjs gen <dir> [scale=1] [seed=1]
 //   node --expose-gc --experimental-strip-types --no-warnings tests/lean_stats_world.mjs run <dir> '<json: vars, minute, only, measure>'
-// "run" is one renewal in a fresh process (only "lean": the statistics' lean step alone) and prints lines of JSON: {"stored":…} the
+// "run" is one renewal in a fresh process (only "lean": the statistics' lean step alone; only "solved": the solved list's, LEAN_SOLVED) and prints lines of JSON: {"stored":…} the
 // moment the statistics' copy is stored, with its digest and the largest memory until then (so a run that is cut off afterwards has
 // still said it), then {"keys":…}: the keys renewed, every key written with its length and digest, the largest reachable heap and
 // the largest memory outside it (collected and read at every large read and write, unless measure is false).
@@ -286,8 +286,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
     w.sample("lib/db.ts loaded");
     const loaded = w.state.peak, t = performance.now();
     let keys = null, error = null;
-    try { keys = only === "lean" ? [await lib.leanStatsCopy()] : await lib.renewLedgerMerges(); await settle(); } catch (e) { error = String(e); }
+    try { keys = only === "lean" ? [await lib.leanStatsCopy()] : only === "solved" ? [await lib.leanSolvedCopy()] : await lib.renewLedgerMerges(); await settle(); } catch (e) { error = String(e); }
     fs.writeSync(1, `${JSON.stringify({ keys, error, ms: Math.round(performance.now() - t), loadedMB: mb(loaded), peakMB: mb(w.state.peak), peakHeapMB: mb(w.state.peakHeap), peakOutsideMB: mb(w.state.peakOutside), peakAt: w.state.peakAt,
-      puts: w.state.puts.filter(written), logs: w.state.logs.filter((l) => l.event === "lean_stats"), digest: w.digest(written) })}\n`);
+      puts: w.state.puts.filter(written), logs: w.state.logs.filter((l) => l.event === "lean_stats" || l.event === "lean_solved"), digest: w.digest(written) })}\n`);
   } else throw new Error("gen <dir> [scale] [seed] | run <dir> '<json>'");
 }
