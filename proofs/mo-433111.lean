@@ -1,35 +1,15 @@
 import OMAStatements.S_mo_433111
 import Mathlib
 
-/- The ordering and numerical certificates are taken from the accepted proof.
-The bijection follows from injectivity of indexed access to a list without duplicates. -/
-
-/-! The 216 divisors of 554400 have a cyclic ordering whose sum is below 108.
-The search was seeded from the 288-divisor ordering in Solfanbtc's proof.
-Rounding each summand upward to a multiple of 1/100000 gives a sum of 107.99625. -/
+/-! Exact rational check of the ordering from the accepted proof.
+The search for this 216-divisor witness was seeded from Solfanbtc's
+288-divisor example. Retain the list bijection from the existing proof.
+Source: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-433111.lean
+Credit: @sashaMSU (exact check). -/
 
 open scoped BigOperators
-
 namespace ShapiroWitness
 
-/-- A scaled natural-number certificate bounds a finite sum of positive fractions. -/
-theorem sum_rat_lt_of_scaled_bounds (n scale K : ℕ) (hscale : 0 < scale)
-    (num den upper : ℕ → ℕ)
-    (bounds : ∀ i ∈ Finset.range n, 0 < den i ∧ num i * scale ≤ upper i * den i)
-    (total : (∑ i ∈ Finset.range n, upper i) < K * scale) :
-    (∑ i ∈ Finset.range n, (num i : ℚ) / den i) < K := by
-  have hS : (0 : ℚ) < scale := by exact_mod_cast hscale
-  calc
-    _ ≤ ∑ i ∈ Finset.range n, (upper i : ℚ) / scale := by
-        apply Finset.sum_le_sum
-        intro i hi
-        obtain ⟨hd, h⟩ := bounds i hi
-        exact (div_le_div_iff₀ (by exact_mod_cast hd) hS).mpr (by exact_mod_cast h)
-    _ = ((∑ i ∈ Finset.range n, upper i : ℕ) : ℚ) / scale := by
-        rw [Nat.cast_sum, Finset.sum_div]
-    _ < K := (div_lt_iff₀ hS).mpr (by exact_mod_cast total)
-
-/-- A distinct divisor list of the right cardinality is the complete divisor set. -/
 theorem list_toFinset_eq_divisors {N : ℕ} {ds : List ℕ} (hN : N ≠ 0)
     (hdiv : ∀ d ∈ ds, d ∣ N) (hlen : ds.length = N.divisors.card)
     (hnodup : ds.Nodup) : ds.toFinset = N.divisors := by
@@ -100,30 +80,14 @@ private theorem witness554400_bij :
       (by decide) witness554400_divisors witness554400_length
       witness554400_nodup
 
-private def witnessVal (i : ℕ) : ℕ := listEntry witness554400 i
-
-private def witnessDen (i : ℕ) : ℕ :=
-  witnessVal ((i + 1) % 216) + witnessVal ((i + 2) % 216)
-
-private def witnessUpper (i : ℕ) : ℕ :=
-  (100000 * witnessVal i + witnessDen i - 1) / witnessDen i
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 500000000 in
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 4000000 in
 private theorem witness554400_sum_lt :
     (∑ i ∈ Finset.range 216,
       (listEntry witness554400 i : ℚ) /
         ((listEntry witness554400 ((i + 1) % 216) : ℚ) +
           (listEntry witness554400 ((i + 2) % 216) : ℚ))) < (216 : ℚ) / 2 := by
-  have hscaled : (∑ i ∈ Finset.range 216,
-      (witnessVal i : ℚ) / witnessDen i) < (108 : ℚ) := by
-    apply sum_rat_lt_of_scaled_bounds 216 100000 108 (by decide)
-      witnessVal witnessDen witnessUpper
-    · decide +kernel
-    · decide +kernel
-  have hright : (216 : ℚ) / 2 = 108 := by norm_num
-  rw [hright]
-  simpa [witnessVal, witnessDen] using hscaled
+  decide +kernel
 
 end ShapiroWitness
 
@@ -134,3 +98,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_433111.main) := by
   rw [ShapiroWitness.divisors_card_554400] at hle
   have hle' := hle ShapiroWitness.witness554400_bij
   exact (not_lt_of_ge hle') ShapiroWitness.witness554400_sum_lt
+
