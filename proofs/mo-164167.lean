@@ -5,24 +5,13 @@ open OMA.S_mo_164167 Matrix
 namespace OMA.P_mo_164167
 
 section
-open scoped Matrix.Norms.Elementwise
+open scoped Matrix.Norms.L2Operator
 
 theorem compactUnitary : IsCompact (unitaryGroup (Fin 2) ℂ : Set Mat) := by
-  have hc : IsClosed (unitaryGroup (Fin 2) ℂ : Set Mat) := by
-    rw [show (unitaryGroup (Fin 2) ℂ : Set Mat) = {A | A * star A = 1} from
-      Set.ext fun _ => mem_unitaryGroup_iff]
-    exact isClosed_eq (by fun_prop : Continuous fun A : Mat => A * star A) continuous_const
-  refine (isCompact_closedBall (0 : Mat) 1).of_isClosed_subset hc ?_
+  refine (isCompact_closedBall (0 : Mat) 1).of_isClosed_subset (isClosed_unitary (R := Mat)) ?_
   intro A hA
-  rw [Metric.mem_closedBall, dist_zero_right, Matrix.norm_le_iff zero_le_one]
-  intro i j
-  have h := congrArg (fun B : Mat => (B i i).re) (mem_unitaryGroup_iff.mp hA)
-  simp only [mul_apply, Fin.sum_univ_two, star_apply, Complex.star_def, Complex.add_re,
-    Complex.mul_re, Complex.conj_re, Complex.conj_im, one_apply_eq, Complex.one_re] at h
-  apply (sq_le_sq₀ (norm_nonneg _) zero_le_one).mp
-  rw [Complex.sq_norm, Complex.normSq_apply]
-  fin_cases j <;> simp at * <;> nlinarith [sq_nonneg (A i 0).re, sq_nonneg (A i 0).im,
-    sq_nonneg (A i 1).re, sq_nonneg (A i 1).im]
+  rw [Metric.mem_closedBall, dist_zero_right]
+  exact (CStarRing.norm_of_mem_unitary hA).le
 
 end
 
@@ -30,17 +19,17 @@ theorem decompose (Z : Mat) : ∃! P : Mat × Mat, star P.1 = -P.1 ∧
     star P.2 = -P.2 ∧ Z = P.1 + Complex.I • P.2 := by
   let a : ℂ := 1 / 2
   let b : ℂ := -Complex.I / 2
-  have ha : star a = a := by simp [a, Complex.star_def]
-  have hb : star b = -b := by simp [b, Complex.star_def, neg_div]
+  have ha : star a = a := by simp [a]
+  have hb : star b = -b := by simp [b, neg_div]
   have hab : Complex.I * b = a := by
     dsimp [a, b]
     rw [← mul_div_assoc, mul_neg, Complex.I_mul_I, neg_neg]
   refine ⟨(a • (Z - star Z), b • (Z + star Z)), ⟨?_, ?_, ?_⟩, ?_⟩
-  · simp only [star_smul, ha, star_sub, star_star, ← smul_sub, ← smul_neg, neg_sub]
+  · simp only [star_smul, ha, star_sub, star_star, ← smul_neg, neg_sub]
   · simp only [star_smul, hb, star_add, star_star, neg_smul, add_comm]
   · dsimp
     rw [smul_smul, hab]
-    module <;> norm_num [a]
+    module
   · rintro ⟨X, Y⟩ ⟨hX, hY, hZ⟩
     have hs : star Z = -X + Complex.I • Y := by
       rw [hZ, star_add, star_smul, hX, hY, Complex.star_def, Complex.conj_I, neg_smul, smul_neg,
@@ -48,12 +37,12 @@ theorem decompose (Z : Mat) : ∃! P : Mat × Mat, star P.1 = -P.1 ∧
     apply Prod.ext
     · change X = a • (Z - star Z)
       rw [hs, hZ]
-      module <;> norm_num [a]
+      module
     · change Y = b • (Z + star Z)
       rw [hs, hZ]
       have hbi : b * Complex.I = a := by rw [mul_comm, hab]
       simp only [smul_add, smul_smul, hbi]
-      module <;> norm_num [a]
+      module
 
 open GeneralLinearGroup
 open scoped Matrix.Norms.Operator NNReal
@@ -123,13 +112,13 @@ theorem longDistance (M : Type) [MetricSpace M] (e : G ≃ₜ M)
       have he : e a = p := e.apply_symm_apply p
       have ha : d a ≤ δ * n := by
         rw [show d a = t * d g from by simpa [d, he] using hp, Nat.cast_succ] at *
-        exact (mul_le_mul_of_nonneg_left hg ht.1).trans_eq (by dsimp [t]; field_simp <;> ring)
+        exact (mul_le_mul_of_nonneg_left hg ht.1).trans_eq (by dsimp [t]; field_simp)
       have hb : d (a⁻¹ * g) ≤ δ := by
         rw [show d (a⁻¹ * g) = (1 - t) * d g from by
           simpa [d, he] using (L a 1 (a⁻¹ * g)).symm.trans (by simpa [he] using hp')]
         rw [Nat.cast_succ] at hg
         exact (mul_le_mul_of_nonneg_left hg (sub_nonneg.mpr ht.2)).trans_eq
-          (by dsimp [t]; field_simp <;> ring)
+          (by dsimp [t]; field_simp; ring)
       calc
         ‖(g : Mat)‖ = ‖((a * (a⁻¹ * g) : G) : Mat)‖ := by simp
         _ ≤ 2 ^ n * 2 := (norm_mul_le _ _).trans (by gcongr; exacts [ih a ha, localBound _ hb])
@@ -180,11 +169,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_164167.main := by
   intro M _ e L geo cmp
   obtain ⟨C, δ, hC, hδ, hsep⟩ := longDistance M e L geo
   let o := e 1
-  letI : WeaklyLocallyCompactSpace Mat :=
+  let _ : WeaklyLocallyCompactSpace Mat :=
     inferInstanceAs (WeaklyLocallyCompactSpace (Fin 2 → Fin 2 → ℂ))
-  letI : WeaklyLocallyCompactSpace G :=
+  let _ : WeaklyLocallyCompactSpace G :=
     inferInstanceAs (WeaklyLocallyCompactSpace Matˣ)
-  letI : WeaklyLocallyCompactSpace M := e.symm.isClosedEmbedding.weaklyLocallyCompactSpace
+  let _ : WeaklyLocallyCompactSpace M := e.symm.isClosedEmbedding.weaklyLocallyCompactSpace
   obtain ⟨ρ, hρ, hK⟩ := Metric.exists_isCompact_closedBall o
   let r := min ρ C
   have hr : 0 < r := lt_min hρ hC
@@ -193,7 +182,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_164167.main := by
   let q := r / C * δ
   have hq : 0 < q := by dsimp [q]; positivity
   obtain ⟨s, _, hs, hcover⟩ := hk.finite_cover_balls (show 0 < q / 2 by positivity)
-  letI := hs.fintype
+  let _ := hs.fintype
   let n := Fintype.card s + 1
   have hn : (1 : ℝ) ≤ n := by exact_mod_cast (show 1 ≤ n from Nat.succ_pos _)
   have hCn : 0 < C * (n : ℝ) := by positivity
@@ -220,11 +209,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_164167.main := by
     rw [dist_comm (x j) o, dist_comm (x j) (x i), dist_comm (x j) (p i)] at h₁
     rw [dist_comm (p i) o, hp] at h₂
     have hsquare : (t * dist (x i) (x j)) ^ 2 ≤ dist (p i) (p j) ^ 2 := by
-      calc
-        _ = (1 - t) * (t * dist o (x i)) ^ 2 +
-            t * ((1 - t) * dist o (x j) ^ 2 + t * dist (x i) (x j) ^ 2 -
-              t * (1 - t) * dist o (x i) ^ 2) - t * (1 - t) * dist o (x j) ^ 2 := by ring
-        _ ≤ _ := (sub_le_sub_right (add_le_add le_rfl (mul_le_mul_of_nonneg_left h₁ ht.1)) _).trans h₂
+      linarith only [h₂, mul_le_mul_of_nonneg_left h₁ ht.1]
     have hlower := (mul_le_mul_of_nonneg_left ((hsep n i j).2 hne) ht.1).trans
       ((sq_le_sq₀ (by positivity) dist_nonneg).mp hsquare)
     rw [htq] at hlower
@@ -235,3 +220,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_164167.main := by
     linarith
   have hcard := Fintype.card_le_of_injective f hinj
   simp [n] at hcard
+
