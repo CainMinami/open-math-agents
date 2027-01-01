@@ -57,7 +57,12 @@ def H2 : Prop :=
       let P : ℕ → ℝ := fun k => ∏ i ∈ Finset.range k, (1 + 6 * (2:ℝ)^i)
       (t:ℝ) * Real.exp t * (lineSeq ⟨V,G⟩ N : ℝ) * P t / P N < C
 
--- The degree and spoke identities below use the parent reduction.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/opg-grahams-conjecture-on-tree-reconstruction.R2.H1.R1.H3.R1.lean
+-- Credit: @JasonZhu314. The incidence and star calculations from the parent.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/opg-grahams-conjecture-on-tree-reconstruction.R2.lean
+-- Credit: @Deldor14. The following private counting lemmas from the
+-- parent reduction convert the first three orders to degree moments.
+-- Only the degree and connectivity lemmas of that calculation are needed here.
 section
 variable {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
 
