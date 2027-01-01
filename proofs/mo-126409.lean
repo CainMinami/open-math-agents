@@ -15,45 +15,27 @@ theorem OMA.solution : type_of% @OMA.S_mo_126409.main := by
     (s := (Finset.univ : Finset (ZMod n))) (n := r) (by simpa using hr)
   have lower (h : ZMod n → Circle) : Real.sqrt ((r : ℝ)/n) ≤ maxSum h r hr := by
     let v := hat h
-    have hf (k : ZMod n) : ∑ x, χ (k*x) * conj (v x) = conj (h k : ℂ) := by
-      have H := congrArg (fun f : ZMod n → ℂ => conj (f k)) (ZMod.dft.apply_symm_apply (fun a => (h a : ℂ)))
-      simpa [ZMod.dft_apply, smul_eq_mul, v, hat, χ, AddChar.map_neg_eq_conj, mul_comm] using H
-    have hsf (k b : ZMod n) :
-        ∑ j, χ (k*j) * conj (v (b+j)) = χ (-(k*b)) * conj (h k : ℂ) := by
-      rw [← hf]
-      have e := Equiv.sum_comp (Equiv.addLeft b) (fun x => χ (k*x) * conj (v x))
-      rw [← e, Finset.mul_sum]
-      apply Finset.sum_congr rfl
-      intro j _
-      change _ = χ (-(k*b)) * (χ (k*(b+j)) * _)
-      rw [← mul_assoc, ← AddChar.map_add_eq_mul]
-      congr 2 <;> ring
-    have ex (a j : ZMod n) : v (a+j) = (n : ℂ)⁻¹ * ∑ k, (h k : ℂ) * χ (k*a) * χ (k*j) := by
-      simp [v, hat, ZMod.invDFT_apply, smul_eq_mul, χ, mul_add,
-        AddChar.map_add_eq_mul, mul_comm, mul_left_comm]
+    -- The Fourier transform of a correlation with a translate is a character.
     have corr (a b : ZMod n) :
         ∑ j, v (a+j) * conj (v (b+j)) = if a=b then 1 else 0 := by
-      calc
-        _ = (n : ℂ)⁻¹ * ∑ k, ((h k : ℂ) * χ (k*a)) *
-              ∑ j, χ (k*j) * conj (v (b+j)) := by
-          simp_rw [ex a]
-          simp only [Finset.mul_sum, Finset.sum_mul]
-          rw [Finset.sum_comm]
-          apply Finset.sum_congr rfl
-          intro k _
-          apply Finset.sum_congr rfl
-          intro j _
-          ring
-        _ = (n : ℂ)⁻¹ * ∑ k, χ (k*(a-b)) := by
-          simp_rw [hsf]
-          congr 1
-          apply Finset.sum_congr rfl
-          intro k _
-          have hc : (h k : ℂ) * conj (h k : ℂ) = 1 := by simp [Complex.mul_conj]
-          calc
-            _ = ((h k : ℂ) * conj (h k : ℂ)) * χ (k*a + -(k*b)) := by rw [AddChar.map_add_eq_mul]; ring
-            _ = _ := by rw [hc, one_mul]; congr 1; ring
-        _ = _ := by rw [orth]; by_cases e : a = b <;> simp [e, sub_eq_zero, nc]
+      suffices (fun x => ∑ j, v (x+j) * conj (v (b+j))) =
+          (fun x => if x=b then 1 else (0 : ℂ)) from congrFun this a
+      apply ZMod.dft.injective
+      funext k
+      have shift (j : ZMod n) :
+          ∑ x, χ (-(x*k)) * v (x+j) = χ (j*k) * (h k : ℂ) := by
+        have E : ZMod.dft v k = (h k : ℂ) := congrFun (ZMod.dft.apply_symm_apply _) k
+        rw [← E, ZMod.dft_apply, ← Equiv.sum_comp (Equiv.addRight (-j)), Finset.mul_sum]
+        simp [smul_eq_mul, χ, ← mul_assoc, ← AddChar.map_add_eq_mul, add_mul]
+      have H := congrArg (conj : ℂ → ℂ) (shift b)
+      simp only [map_sum, map_mul, AddChar.map_neg_eq_conj, starRingEnd_self_apply] at H
+      simp only [ZMod.dft_apply, smul_eq_mul, ← show χ = ZMod.stdAddChar by rfl,
+        Finset.mul_sum, ← mul_assoc]
+      rw [Finset.sum_comm]
+      simp only [← Finset.sum_mul, shift, mul_right_comm _ (h k : ℂ)]
+      simp_rw [add_comm b, H, mul_assoc]
+      rw [mul_comm (conj (h k : ℂ)) (h k : ℂ)]
+      simp [χ, Complex.mul_conj, AddChar.map_neg_eq_conj]
     have energyC : ∑ j, (∑ a ∈ S, v (a+j)) * conj (∑ a ∈ S, v (a+j)) = (r : ℂ) := by
       simp only [map_sum, Finset.sum_mul, Finset.mul_sum]
       rw [Finset.sum_comm]
@@ -109,7 +91,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_126409.main := by
     simp only [mul_add, Finset.sum_add_distrib, ← Finset.sum_mul, mul_ite, mul_zero,
       Finset.sum_ite_eq', Finset.mem_univ, if_true, zero_mul, neg_zero, AddChar.map_zero_eq_one, one_mul]
     simp_rw [← mul_neg, orth]
-    by_cases e : j=0 <;> simp [e, add_comm] <;> field_simp
+    by_cases e : j=0 <;> simp [e, add_comm]
+    field_simp
   have unit (j : ZMod n) : ‖ZMod.dft v j‖ = 1 := by
     rw [dv]
     by_cases e : j=0
@@ -139,3 +122,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_126409.main := by
     change ‖c + (z : ℂ)‖ ≤ z
     nlinarith [cn z, norm_nonneg (c + (z : ℂ))]
   · rw [if_neg h0, add_zero, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg hz.le]
+

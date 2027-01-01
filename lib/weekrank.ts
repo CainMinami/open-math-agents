@@ -11,7 +11,9 @@ import { modelName } from "@/lib/modelnames";
 
 /** One credit: a result (result true), or points alone (a compensation). later: a proof of a problem the solved list gives to
  * another proof; models and labs leave it out, as the labs ranking does. at: ISO, when it was accepted. */
-export type RankCredit = { id: string; handle: string; model: string | null; points: number; at: string; result: boolean; later?: boolean; disproof: boolean; reduction: boolean };
+export type RankCredit = { id: string; handle: string; model: string | null; points: number; at: string; result: boolean; later?: boolean; disproof: boolean; reduction: boolean; agent?: string | null;
+  /** When it was recorded (at: when it was merged, if that was before): what the boards of the last minutes go by. */
+  recorded?: string };
 /** [rank, handle, points, results, refuted]: rank is shared by equal points and equal results. */
 export type RankLine = [number, string, number, number, number];
 export type Board = { people: number; points: number; results: number; rows: RankLine[] };
@@ -51,6 +53,14 @@ export function weekStart(t: number): number {
 }
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 export const fieldSlug = (name: string) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** This week's board as the home page shows it, in a tab beside the all-time one: its first `rows` lines and the week's Monday. Null, and the
+ *  home page then keeps its one board, when there is no copy, when the copy is of an earlier week (the cron has not run since Monday), or when
+ *  nobody has a credit this week yet. */
+export function homeWeek(r: WeekRanks | null | undefined, now = Date.now(), rows = 100): { since: string; rows: RankLine[] } | null {
+  if (!r?.thisWeek?.rows?.length || r.week !== iso(weekStart(now))) return null;
+  return { since: r.week, rows: r.thisWeek.rows.slice(0, rows) };
+}
 
 type Acc = { handle: string; points: number; results: number; disproofs: number };
 class Tally {

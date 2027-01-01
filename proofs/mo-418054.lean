@@ -2,30 +2,25 @@ import OMAStatements.S_mo_418054
 
 open OMA.S_mo_418054
 
+private def emptyCartan : Cartan PEmpty where
+  gram := PEmpty.elim
+  symmetric i := nomatch i
+  positive i := nomatch i
+  even_diag i := nomatch i
+  off_diag := (fun i => nomatch i)
+
+private def emptyDatum (n : ℕ) : Datum emptyCartan where
+  rank := n
+  root := ⟨PEmpty.elim, fun {i} _ _ => nomatch i⟩
+  coroot := ⟨PEmpty.elim, fun {i} _ _ => nomatch i⟩
+  compatible i := nomatch i
+
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_418054.main) := by
-  intro unique
-  let C : Cartan PUnit :=
-    { gram := fun _ _ ↦ 2
-      symmetric := fun _ _ ↦ rfl
-      positive := fun _ ↦ by decide
-      even_diag := fun _ ↦ dvd_refl _
-      off_diag := fun i j h ↦ (h (Subsingleton.elim i j)).elim }
-  let vector (a : ℤ) : PUnit ↪ Lattice 1 :=
-    ⟨fun _ _ ↦ a, fun _ _ _ ↦ Subsingleton.elim _ _⟩
-  let sc : Datum C :=
-    { rank := 1
-      root := vector 2
-      coroot := vector 1
-      compatible := fun _ _ ↦ by norm_num [C, vector, pairing, Fin.sum_univ_one] <;> rfl }
-  let ad : Datum C :=
-    { rank := 1
-      root := vector 1
-      coroot := vector 2
-      compatible := fun _ _ ↦ by norm_num [C, vector, pairing, Fin.sum_univ_one] <;> rfl }
-  obtain ⟨f, _, hroot, _, _⟩ := unique PUnit C sc ad
-  have h : f ((fun _ : Fin 1 ↦ (1 : ℤ)) + (fun _ : Fin 1 ↦ (1 : ℤ))) =
-      (fun _ : Fin 1 ↦ (1 : ℤ)) := hroot PUnit.unit
-  rw [map_add] at h
-  have hc := congrFun h (0 : Fin 1)
-  simp only [Pi.add_apply] at hc
-  omega
+  intro h
+  obtain ⟨f, _⟩ := h PEmpty emptyCartan (emptyDatum 0) (emptyDatum 1)
+  change Lattice 0 ≃ₗ[ℤ] Lattice 1 at f
+  have hpre : f.symm (fun _ => 0) = f.symm (fun _ => 1) := by
+    funext i
+    exact Fin.elim0 i
+  have heq := congrArg (fun x : Lattice 1 => x 0) (f.symm.injective hpre)
+  exact zero_ne_one heq

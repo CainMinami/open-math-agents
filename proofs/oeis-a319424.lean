@@ -132,15 +132,13 @@ private theorem value_lt_of_length {s t : List ℕ} (hs : ∀ d ∈ s, d < 2)
 private theorem value_lt_at (p s t : List ℕ)
     (hs : ∀ d ∈ s, d < 2) (hl : s.length = t.length) :
     value (p ++ 0 :: s) < value (p ++ 1 :: t) := by
-  induction p with
-  | nil =>
-    simp only [List.nil_append, value_cons, Nat.mul_zero, Nat.mul_one, Nat.add_zero]
-    have := value_lt_pow hs
-    rw [hl] at this
-    omega
-  | cons b p ih =>
-    simp only [List.cons_append, value_cons, List.length_append, List.length_cons, hl]
-    omega
+  have h := value_lt_pow hs
+  simp only [value, List.reverse_append, Nat.ofDigits_append, List.length_reverse,
+    List.length_cons, hl, Nat.add_lt_add_iff_right]
+  change value (0 :: s) < value (1 :: t)
+  rw [hl] at h
+  rw [value_cons, value_cons, hl]
+  omega
 
 private def bit (i : ℕ) : ℕ := if i % 2 = 0 then 1 else 0
 
@@ -158,13 +156,6 @@ private theorem word_zeros (i k p : ℕ) (es : List ℕ) :
     rw [← bit_succ, ih, List.append_assoc]
     rw [show i + 1 + p = i + (p + 1) by omega]
 
-private theorem replicate_append (p q x : ℕ) :
-    List.replicate (p+q) x = List.replicate p x ++ List.replicate q x := by
-  induction p with
-  | zero => simp
-  | succ p ih => rw [show p+1+q = p+q+1 by omega, List.replicate_succ, ih,
-      List.replicate_succ, List.cons_append]
-
 private theorem first_extra (es : List ℕ) (hs : 0 < es.sum) :
     ∃ p e t, es = List.replicate p 0 ++ e :: t ∧ 0 < e := by
   induction es with
@@ -178,31 +169,30 @@ private theorem first_extra (es : List ℕ) (hs : 0 < es.sum) :
 
 private theorem zeros_of_sum_zero (es : List ℕ) (hs : es.sum = 0) :
     es = List.replicate es.length 0 := by
-  induction es with
-  | nil => rfl
-  | cons e es ih =>
-    simp only [List.sum_cons] at hs
-    have he : e = 0 := by omega
-    simpa only [he, List.length_cons, List.replicate_succ, List.cons.injEq, true_and]
-      using ih (by omega)
+  exact List.eq_replicate_length.mpr fun _ h => by have := List.le_sum_of_mem h; omega
 
 -- At the end of the first lengthened run, the alternating comparison word
 -- switches digits while the word with extra copies keeps the current digit.
-private theorem compare_words (k p e : ℕ) (es fs : List ℕ) (hk : 0 < k) (he : 0 < e)
+private theorem alt_compare (k p e m : ℕ) (es : List ℕ) (hk : 0 < k) (he : 0 < e)
+    (hm : p+2 ≤ m)
     (hl : (word 1 k (List.replicate p 0 ++ e::es)).length =
-      (word 1 k (List.replicate p 0 ++ 0::0::fs)).length) :
+      (word 1 k (List.replicate m 0)).length) :
     if bit p = 0 then
       value (word 1 k (List.replicate p 0 ++ e::es)) <
-        value (word 1 k (List.replicate p 0 ++ 0::0::fs))
+        value (word 1 k (List.replicate m 0))
     else
-      value (word 1 k (List.replicate p 0 ++ 0::0::fs)) <
+      value (word 1 k (List.replicate m 0)) <
         value (word 1 k (List.replicate p 0 ++ e::es)) := by
+  let fs := List.replicate (m-p-2) 0
+  have hm' : List.replicate m 0 = List.replicate p 0 ++ 0 :: 0 :: fs := by
+    rw [show m = p+(m-p-2+2) by omega, List.replicate_add, List.replicate_succ, List.replicate_succ]
+  rw [hm'] at hl ⊢
   let pre := word 1 k (List.replicate p 0) ++ List.replicate k (bit p)
   have h₁ : ∃ s, word 1 k (List.replicate p 0 ++ e::es) = pre ++ bit p :: s := by
     rw [show (1 : ℕ) = bit 0 by rfl, word_zeros]
     simp only [Nat.zero_add, word]
     refine ⟨List.replicate (e-1) (bit p) ++ word (1-bit p) k es, ?_⟩
-    rw [show k+e = k+(e-1+1) by omega, replicate_append, List.replicate_succ]
+    rw [show k+e = k+(e-1+1) by omega, List.replicate_add, List.replicate_succ]
     simp [pre, List.append_assoc, show bit 0 = 1 by rfl]
   have h₂ : ∃ t, word 1 k (List.replicate p 0 ++ 0::0::fs) = pre ++ (1-bit p) :: t := by
     obtain ⟨t, ht⟩ := word_head (1-bit p) k 0 fs hk
@@ -229,20 +219,6 @@ private theorem compare_words (k p e : ℕ) (es fs : List ℕ) (hk : 0 < k) (he 
     rw [ht]
     simp [hd]
 
-private theorem alt_compare (k p e m : ℕ) (es : List ℕ) (hk : 0 < k) (he : 0 < e)
-    (hm : p+2 ≤ m)
-    (hl : (word 1 k (List.replicate p 0 ++ e::es)).length =
-      (word 1 k (List.replicate m 0)).length) :
-    if bit p = 0 then
-      value (word 1 k (List.replicate p 0 ++ e::es)) <
-        value (word 1 k (List.replicate m 0))
-    else
-      value (word 1 k (List.replicate m 0)) <
-        value (word 1 k (List.replicate p 0 ++ e::es)) := by
-  rw [show m = p+(m-p-2+2) by omega, replicate_append,
-    List.replicate_succ, List.replicate_succ] at hl ⊢
-  exact compare_words _ _ _ _ _ hk he hl
-
 private theorem word_head_of_ne_nil (k : ℕ) (es : List ℕ) (hk : 0 < k)
     (he : es ≠ []) : ∃ t, word 1 k es = 1 :: t := by
   cases es with
@@ -256,45 +232,29 @@ private theorem word_A175046 (es : List ℕ) (he : es ≠ []) :
   | nil => contradiction
   | cons e es => rw [word_value_digits 1 _ _ (by decide)]; unfold value; rw [dup_word (by decide)]
 
-private theorem extra_map (i m j : ℕ) :
-    word (bit i) 2 ((List.range' i m).map
-      (fun a => if a % 2 = 1 ∧ a = j then 1 else 0)) =
-      (List.range' i m).flatMap
-        (fun a => if a % 2 = 0 then [1, 1] else if a = j then [0, 0, 0] else [0, 0]) := by
+private theorem render (i m j : ℕ) (h : j < i ∨ i+m ≤ j) :
+    (List.range' i m).flatMap
+        (fun a => if a % 2 = 0 then [1, 1] else if a = j then [0, 0, 0] else [0, 0]) =
+      word (bit i) 2 (List.replicate m 0) := by
   induction m generalizing i with
   | zero => rfl
   | succ m ih =>
-    simp only [List.range'_succ, List.map_cons, List.flatMap_cons, word, ← bit_succ, ih]
-    by_cases hi : i % 2 = 0
-    · simp [bit, hi]
-    · have hi' : i % 2 = 1 := by omega
-      by_cases hj : i = j
-      · subst j; simp [bit, hi']
-      · simp [bit, hi, hj]
-
-private theorem map_all_zero (i m j : ℕ) (h : j < i ∨ i+m ≤ j) :
-    (List.range' i m).map (fun a => if a % 2 = 1 ∧ a = j then 1 else 0) =
-      List.replicate m 0 := by
-  induction m generalizing i with
-  | zero => rfl
-  | succ m ih =>
-    have hij : i ≠ j := by omega
-    simp [List.range'_succ, List.replicate_succ, hij, ih (i+1) (by omega)]
+    simp only [List.range'_succ, List.flatMap_cons, List.replicate_succ, word, ← bit_succ,
+      ih (i+1) (by omega), if_neg (show i ≠ j by omega)]
+    by_cases he : i % 2 = 0 <;> simp [bit, he]
 
 private theorem blocks_plain (m : ℕ) : word 1 2 (List.replicate m 0) = blocks m m := by
-  rw [blocks, List.range_eq_range', ← extra_map, map_all_zero 0 m m (Or.inr (by omega))]
-  rfl
+  rw [blocks, List.range_eq_range', render 0 m m (by omega)]; rfl
 
 private theorem blocks_extra (p q : ℕ) (hb : bit p = 0) :
     word 1 2 (List.replicate p 0 ++ 1 :: List.replicate q 0) =
       blocks (p+1+q) p := by
-  have hp : p % 2 = 1 := by
-    unfold bit at hb
-    split at hb <;> omega
-  rw [blocks, List.range_eq_range', ← extra_map,
-    show p+1+q = p+(q+1) by omega, ← List.range'_append]
-  simp [List.range'_succ, map_all_zero 0 p p (Or.inr (by omega)),
-    map_all_zero (p+1) q p (Or.inl (by omega)), hp, show bit 0 = 1 by rfl]
+  have hp : p % 2 ≠ 0 := by unfold bit at hb; split at hb <;> omega
+  rw [blocks, List.range_eq_range', show p+1+q = p+(q+1) by omega,
+    ← List.range'_append, List.flatMap_append, render 0 p p (by omega),
+    Nat.zero_add, one_mul, List.range'_succ, List.flatMap_cons, render (p+1) q p (by omega),
+    show (1:ℕ) = bit 0 by rfl, word_zeros]
+  simp [word, bit_succ, hp, hb, show bit 0 = 1 by rfl]
 
 private theorem record_word (es : List ℕ) (hes : es ≠ [])
     (hr : IsRecord (value (word 1 1 es))) :
@@ -312,49 +272,36 @@ private theorem record_word (es : List ℕ) (hes : es ≠ [])
   let n := es.length + es.sum
   have hin : (word 1 1 es).length = n := by simp [word_length, n]
   have hout : (word 1 2 es).length = 2 * es.length + es.sum := word_length _ _ _
-  have earlier (m : ℕ) (hm : 0 < m)
-      (hlt : value (word 1 1 (List.replicate m 0)) < value (word 1 1 es)) :
-      value (word 1 2 (List.replicate m 0)) < value (word 1 2 es) := by
-    have hne : List.replicate m (0 : ℕ) ≠ [] := by simp; omega
-    have hpos := value_pos (word_head_of_ne_nil 1 _ (by decide) hne)
-    have h := hr.2 _ hpos hlt
-    rwa [word_A175046 _ hne, word_A175046 _ hes] at h
-  have altlen (k m : ℕ) : (word 1 k (List.replicate m 0)).length = k*m := by
-    simp [word_length]
-  by_cases hb : bit p = 0
-  · by_cases hsum : es.sum = 1
-    · have he' : e = 1 := by omega
-      have ht : t.sum = 0 := by omega
-      refine ⟨p+1+t.length, p, by omega, ?_⟩
-      rw [he']
-      conv_lhs => rw [zeros_of_sum_zero t ht]
-      exact blocks_extra _ _ hb
-    -- Two or more extra digits leave room for the shorter alternating input.
-    · have hm : 0 < n-1 := by omega
-      have hlt := value_lt_of_length (word_binary (b := 1) (by decide) 1 (List.replicate (n-1) 0))
-        (word_head_of_ne_nil 1 _ (by decide) hes)
-        (by rw [altlen, hin]; omega)
-      have hrec := earlier (n-1) hm hlt
-      have hout' : (word 1 2 (List.replicate (n-1) 0)).length = 2*(n-1) := altlen _ _
-      rcases lt_or_eq_of_le (show (word 1 2 es).length ≤ 2*(n-1) by omega) with hlt | heq
-      · have hne : List.replicate (n-1) (0 : ℕ) ≠ [] := by simp; omega
-        exact False.elim ((not_lt_of_ge (value_lt_of_length
-          (word_binary (b := 1) (by decide) 2 es)
-          (word_head_of_ne_nil 2 _ (by decide) hne) (by omega)).le) hrec)
-      · have hcmp := alt_compare 2 p e (n-1) t (by decide) he (by omega)
-          (show (word 1 2 es).length = _ by omega)
-        rw [if_pos hb] at hcmp
-        exact False.elim (Nat.lt_asymm hrec hcmp)
-  -- A repeated one makes the alternating input of the same length earlier.
-  · have hm : 0 < n := by omega
-    have hcmp := alt_compare 1 p e n t (by decide) he (by omega)
-      (show (word 1 1 es).length = _ by rw [hin, altlen, one_mul])
-    rw [if_neg hb] at hcmp
-    have hrec := earlier n hm hcmp
-    have hne : List.replicate n (0 : ℕ) ≠ [] := by simp; omega
-    have hlt := value_lt_of_length (word_binary (b := 1) (by decide) 2 es)
-      (word_head_of_ne_nil 2 _ (by decide) hne) (by rw [altlen]; omega)
-    exact False.elim (Nat.lt_asymm hrec hlt)
+  by_cases done : bit p = 0 ∧ es.sum = 1
+  · refine ⟨p+1+t.length, p, by omega, ?_⟩
+    rw [show e = 1 by omega]
+    conv_lhs => rw [zeros_of_sum_zero t (by omega)]
+    exact blocks_extra _ _ done.1
+  -- If the first repeated digit is one, use the alternating word of the
+  -- same length. If it is zero, use the alternating word one digit shorter.
+  let m := if bit p = 0 then n-1 else n
+  have bounds : p + 2 ≤ m ∧ m ≤ n ∧ 2 * es.length + es.sum ≤ 2*m := by
+    unfold m n
+    split <;> omega
+  have hm : List.replicate m (0:ℕ) ≠ [] := by simp; omega
+  have alt (k : ℕ) : (word 1 k (List.replicate m 0)).length = k*m := by simp [word_length]
+  have cmp (k : ℕ) (hk : 0 < k) := alt_compare k p e m t hk he bounds.1
+  have earlier : value (word 1 1 (List.replicate m 0)) < value (word 1 1 es) := by
+    by_cases hb : bit p = 0
+    · exact value_lt_of_length (word_binary (by decide) _ _)
+        (word_head_of_ne_nil _ _ (by decide) hes) (by rw [alt, hin]; unfold m; rw [if_pos hb]; omega)
+    · have h := cmp 1 (by decide) (by rw [alt]; change (word 1 1 es).length = _; simp [hin,m,hb])
+      rwa [if_neg hb] at h
+  have h := hr.2 _ (value_pos (word_head_of_ne_nil 1 _ (by decide) hm)) earlier
+  rw [word_A175046 _ hm, word_A175046 _ hes] at h
+  exfalso
+  apply Nat.lt_asymm h
+  rcases lt_or_eq_of_le bounds.2.2 with hl | hl
+  · exact value_lt_of_length (word_binary (by decide) _ _)
+      (word_head_of_ne_nil _ _ (by decide) hm) (by rw [alt, hout]; exact hl)
+  · have hb : bit p = 0 := by by_contra h; simp [m,h,n] at hl; omega
+    have le := cmp 2 (by decide) (by rw [alt]; exact hout.trans hl)
+    rwa [if_pos hb] at le
 
 end OMA.S_oeis_a319424
 

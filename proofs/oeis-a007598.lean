@@ -40,25 +40,15 @@ private theorem Z_catalan (m s : ℤ) :
 private theorem F_catalan (m s : ℕ) :
     F (m + s) ^ 2 - F m * F (m + 2 * s) = (-1 : ℝ) ^ m * F s ^ 2 := by
   have h := Z_catalan (m : ℤ) (s : ℤ)
-  have h1 : (m:ℤ) + (s:ℤ) = ((m+s:ℕ):ℤ) := by push_cast; rfl
-  have h2 : (m:ℤ) + 2*(s:ℤ) = ((m+2*s:ℕ):ℤ) := by push_cast; rfl
-  simpa only [h1, h2, Z_nat, Int.natAbs_natCast] using h
+  rw [← Nat.cast_add, show (m:ℤ) + 2*s = ((m+2*s:ℕ):ℤ) by push_cast; rfl,
+    Z_nat, Z_nat, Z_nat, Z_nat, Int.natAbs_natCast] at h
+  exact h
 
-private theorem telescope (f : ℕ → ℝ) (j : ℕ) {l : ℝ}
-    (h : Tendsto f atTop (𝓝 l)) :
-    Tendsto (fun n : ℕ => ∑ i ∈ range n, (f i - f (i + j))) atTop
-      (𝓝 ((∑ i ∈ range j, f i) - ∑ _i ∈ range j, l)) := by
-  have hfinite : Tendsto (fun n : ℕ => ∑ i ∈ range j, f (n + i)) atTop
-      (𝓝 (∑ _i ∈ range j, l)) :=
-    tendsto_finsetSum _ fun i _ => h.comp (tendsto_add_atTop_nat i)
-  have heq (n : ℕ) : (∑ i ∈ range n, (f i - f (i + j))) =
-      (∑ i ∈ range j, f i) - ∑ i ∈ range j, f (n + i) := by
-    rw [sum_sub_distrib]
-    have h1 := sum_range_add f j n
-    have h2 := sum_range_add f n j
-    simp_rw [Nat.add_comm j] at h1
-    linear_combination h1 - h2
-  simpa only [heq] using tendsto_const_nhds.sub hfinite
+private theorem telescope (f : ℕ → ℝ) {l : ℝ} (h : Tendsto f atTop (𝓝 l)) :
+    Tendsto (fun n : ℕ => ∑ i ∈ range n, (f i - f (i+1))) atTop (𝓝 (f 0 - l)) := by
+  simpa only [sum_range_sub'] using (tendsto_const_nhds (x := f 0)).sub h
+
+private lemma F_ne (i : ℕ) : F (i+1) ≠ 0 := (F_pos (Nat.succ_pos i)).ne'
 
 private def B (i : ℕ) : ℝ := 1 / (F (i + 1) * F (i + 3))
 
@@ -86,32 +76,21 @@ private theorem V_zero : Tendsto V atTop (𝓝 0) := by
 
 private theorem B_diff (i : ℕ) : B i = V i - V (i + 1) := by
   unfold B V
-  have h1 := F_pos (n := i+1) (by omega)
-  have h2 := F_pos (n := i+2) (by omega)
-  have h3 := F_pos (n := i+3) (by omega)
-  have h := F_rec (i + 1)
-  field_simp [h1.ne', h2.ne', h3.ne']
-  linear_combination -h
+  field_simp [F_ne]
+  linear_combination -F_rec (i+1)
 
 private theorem B_sum (j : ℕ) : HasSum (fun i => B (i+j)) (V j) := by
   refine (hasSum_iff_tendsto_nat_of_nonneg (fun i => B_nonneg (i+j)) _).mpr ?_
-  have h := telescope (fun i => V (i+j)) 1 (V_zero.comp (tendsto_add_atTop_nat j))
-  convert h using 1
-  · ext n
-    apply sum_congr rfl
-    intro i _
-    rw [B_diff, show i + j + 1 = i + 1 + j by omega]
-  · simp
+  have h := telescope (fun i => V (i+j)) (V_zero.comp (tendsto_add_atTop_nat j))
+  simpa only [Nat.zero_add, sub_zero, B_diff, Nat.add_right_comm _ 1 j] using h
 
 private theorem D_diff (i : ℕ) : D i = R i - R (i + 2) := by
   have hc := F_catalan (i + 1) 1
   have h := F_rec (i + 2)
   have hc' : F (i + 2)^2 - F (i + 1) * F (i + 3) = (-1:ℝ)^(i+1) := by
     simpa [F, Nat.fib_one] using hc
-  have h1 := F_pos (n := i+1) (by omega)
-  have h3 := F_pos (n := i+3) (by omega)
   unfold D B R
-  field_simp [h1.ne', h3.ne']
+  field_simp [F_ne]
   linear_combination -hc' + F (i+1) * h - F (i+2) * F_rec (i+1)
 
 private theorem D_sum (j : ℕ) :
@@ -122,26 +101,21 @@ private theorem D_sum (j : ℕ) :
   refine (hasSum_iff_tendsto_nat_of_summable_norm hnorm).mpr ?_
   have hR : Tendsto R atTop (𝓝 Real.goldenRatio) :=
     tendsto_fib_succ_div_fib_atTop.comp (tendsto_add_atTop_nat 1)
-  have h := telescope (fun i => R (i+j)) 2 (hR.comp (tendsto_add_atTop_nat j))
+  have h := telescope (fun i => R (i+j) + R (i+j+1))
+    ((hR.comp (tendsto_add_atTop_nat j)).add (hR.comp ((tendsto_add_atTop_nat 1).comp
+      (tendsto_add_atTop_nat j))))
   convert h using 1
   · ext n
-    apply sum_congr rfl
-    intro i _
-    rw [D_diff, show i + j + 2 = i + 2 + j by omega]
-  · simp [sum_range_succ]
+    refine sum_congr rfl fun i _ => ?_
+    rw [D_diff, show i+1+j = i+j+1 by omega]
     ring
+  · simp [two_mul]
 
 private theorem reciprocal_gap (i : ℕ) :
     1 / (F (i+1) * F (i+5)) = (B i + B (i+2)) / 3 := by
-  have h1 := F_pos (n := i+1) (by omega)
-  have h3 := F_pos (n := i+3) (by omega)
-  have h5 := F_pos (n := i+5) (by omega)
-  have ha := F_rec (i+1)
-  have hb := F_rec (i+2)
-  have hc := F_rec (i+3)
   unfold B
-  field_simp [h1.ne', h3.ne', h5.ne']
-  linear_combination ha - hb - hc
+  field_simp [F_ne]
+  linear_combination F_rec (i+1) - F_rec (i+2) - F_rec (i+3)
 
 private theorem reciprocal_pair (x t : ℝ) (hx : x ≠ 0) (ht : t^2 = 1)
     (hp : x+t ≠ 0) (hm : x-t ≠ 0) :
@@ -155,11 +129,6 @@ private theorem reciprocal_pair (x t : ℝ) (hx : x ≠ 0) (ht : t^2 = 1)
 private theorem fixed_term (i : ℕ) :
     1 / (OMA.S_oeis_a007598.a (i+3) - 1 / OMA.S_oeis_a007598.a (i+3)) =
       (B (i+1) + (B i + B (i+2)) / 3) / 2 := by
-  have h1 := F_pos (n := i+1) (by omega)
-  have h2 := F_pos (n := i+2) (by omega)
-  have h3 := F_pos (n := i+3) (by omega)
-  have h4 := F_pos (n := i+4) (by omega)
-  have h5 := F_pos (n := i+5) (by omega)
   have hA : F (i+3)^2 + (-1:ℝ)^(i+3) = F (i+2)*F (i+4) := by
     have h := F_catalan (i+2) 1
     norm_num [F, pow_succ] at h ⊢
@@ -173,8 +142,8 @@ private theorem fixed_term (i : ℕ) :
   rw [← reciprocal_gap]
   unfold B
   rw [← hA, ← hB]
-  exact reciprocal_pair _ _ (pow_ne_zero _ h3.ne') hp
-    (hA ▸ (mul_pos h2 h4).ne') (hB ▸ (mul_pos h1 h5).ne')
+  exact reciprocal_pair _ _ (pow_ne_zero _ (F_ne _)) hp
+    (hA ▸ mul_ne_zero (F_ne _) (F_ne _)) (hB ▸ mul_ne_zero (F_ne _) (F_ne _))
 
 private theorem fixed_term_signed (i : ℕ) :
     (-1:ℝ)^(i+3) / (OMA.S_oeis_a007598.a (i+3) - 1 / OMA.S_oeis_a007598.a (i+3)) =
@@ -194,23 +163,20 @@ private theorem fixed_sums :
   constructor
   · simp_rw [fixed_term]
     have h := ((B_sum 1).add (((B_sum 0).add (B_sum 2)).div_const 3)).div_const 2
-    have hs : (V 1 + (V 0 + V 2) / 3) / 2 = 4 / 9 := by
-      norm_num [V, F, Nat.fib]
-    simpa only [hs, Nat.add_zero] using h
+    norm_num [V, F, Nat.fib] at h
+    exact h
   · simp_rw [fixed_term_signed]
     have h := ((D_sum 1).neg.add (((D_sum 0).add (D_sum 2)).div_const 3)).div_const 2
-    have hs : (-(R 1 + R (1+1) - 2 * Real.goldenRatio) +
-        ((R 0 + R (0+1) - 2 * Real.goldenRatio) +
-          (R 2 + R (2+1) - 2 * Real.goldenRatio))/3)/2 =
-        -(10 - 3 * Real.sqrt 5)/18 := by
-      norm_num [R, F, Nat.fib, Real.goldenRatio]
-      ring
-    simpa only [hs, Nat.add_zero] using h
+    norm_num [R, F, Nat.fib, Real.goldenRatio] at h
+    convert h using 1 <;> first | rfl | ring1
 
 private theorem Z_add (m n : ℤ) :
     Z (m+n) = Z (m-1)*Z n + Z m*Z (n+1) := by
   unfold Z
   exact_mod_cast Int.fib_add m n
+
+private theorem Z_neg (n : ℤ) : Z (-n) = if Even n then -Z n else Z n := by
+  unfold Z; rw [Int.fib_neg]; split <;> simp
 
 private theorem Z_neg_nat (n : ℕ) : Z (-(n:ℤ)) = (-1:ℝ)^(n+1)*F n := by
   unfold Z F
@@ -227,15 +193,11 @@ private theorem odd_gap (s : ℕ) (hs : Odd s) (m : ℤ) :
   have hplus := Z_add (m+s) s
   have hminus := Z_add (m+s) (-(s:ℤ))
   have hdouble := Z_add s s
-  have hEven : Even (s+1) := by obtain ⟨k,hk⟩ := hs; exact ⟨k+1,by omega⟩
-  have hneg : Z (-(s:ℤ)) = Z s := by rw [Z_neg_nat, hEven.neg_one_pow, one_mul, Z_nat]
-  have hp : 0 < s := hs.pos
-  have hneg' : Z (-(s:ℤ)+1) = -Z ((s:ℤ)-1) := by
-    have hcast : ((s-1 : ℕ) : ℤ) = (s:ℤ)-1 := by omega
-    rw [show -(s:ℤ)+1 = -((s-1 : ℕ):ℤ) by omega, Z_neg_nat,
-      show s-1+1=s by omega, hs.neg_one_pow, neg_one_mul, ← hcast, Z_nat]
+  have ho : Odd (s:ℤ) := by exact_mod_cast hs
+  have hn : Even ((s:ℤ)-1) := by rw [Int.even_iff]; obtain ⟨k,hk⟩ := hs; omega
+  rw [show -(s:ℤ)+1 = -((s:ℤ)-1) by ring, Z_neg, Z_neg, if_pos hn, if_neg (Int.not_even_iff_odd.mpr ho)] at hminus
   rw [show m + s + s = m+2*(s:ℤ) by ring] at hplus
-  rw [show m + s + -(s:ℤ) = m by ring, hneg, hneg'] at hminus
+  rw [show m + s + -(s:ℤ) = m by ring] at hminus
   rw [show (s:ℤ) + s = 2*(s:ℤ) by ring] at hdouble
   linear_combination Z s * (hplus - hminus) - Z (m+s) * hdouble
 
@@ -252,14 +214,9 @@ private theorem family_term (s : ℕ) (hs : Odd s) (i : ℕ) (hi : i+1 ≠ s) :
   have h3 := Z_ne (show (2:ℤ)*s ≠ 0 by have := hs.pos; omega)
   have hc := Z_catalan m s
   have hsign : (-1:ℝ)^m.natAbs = -((-1:ℝ)^(i+1)) := by
-    have hmParity : m.natAbs % 2 ≠ (i+1) % 2 := by
-      obtain ⟨k,hk⟩ := hs
-      dsimp [m]
-      omega
-    rw [neg_one_pow_eq_pow_mod_two m.natAbs, neg_one_pow_eq_pow_mod_two (i+1)]
-    have hr : m.natAbs % 2 < 2 := Nat.mod_lt _ (by decide)
-    have hr' : (i+1) % 2 < 2 := Nat.mod_lt _ (by decide)
-    interval_cases (m.natAbs % 2) <;> interval_cases ((i+1) % 2) <;> norm_num at *
+    have h : m.natAbs % 2 = (s + (i+1)) % 2 := by dsimp [m]; omega
+    rw [neg_one_pow_eq_pow_mod_two m.natAbs, h, ← neg_one_pow_eq_pow_mod_two,
+      pow_add, hs.neg_one_pow, neg_one_mul]
   have hF : Z (m+s) = F (i+1) := by
     rw [hm1, ← Nat.cast_add_one, Z_nat]
   rw [hsign, hF, Z_nat] at hc
@@ -279,33 +236,20 @@ private theorem head_sum (s : ℕ) (hs : Odd s) :
   have hsucc : s = (s-1)+1 := by omega
   nth_rw 1 [hsucc]
   rw [sum_range_succ]
-  have hz : G s (((s-1:ℕ):ℤ)+1-s) = 0 := by
-    rw [show (((s-1:ℕ):ℤ)+1-s) = 0 by omega]
-    simp [G, Z]
-  rw [hz, add_zero]
+  rw [show (((s-1:ℕ):ℤ)+1-s) = 0 by omega, show G s 0 = 0 by simp [G, Z], add_zero]
   let f (i : ℕ) := G s ((i:ℤ)+1-s)
   change (∑ i ∈ range (s-1), f i) = 0
   have hpair (i : ℕ) (hi : i ∈ range (s-1)) : f (s-1-1-i) = -f i := by
-    have hi' := mem_range.mp hi
-    let d := s-1-i
-    let e := i+1
-    have hd : 0 < d := by dsimp [d]; omega
-    have he : 0 < e := by dsimp [e]; omega
-    have hds : d+e = s := by dsimp [d,e]; omega
-    have hd' : (((s-1-1-i:ℕ):ℤ)+1-s) = -(e:ℤ) := by dsimp [e]; omega
-    have he' : (i:ℤ)+1-s = -(d:ℤ) := by dsimp [d]; omega
-    have hde : -(d:ℤ)+s = (e:ℤ) := by omega
-    have hed : -(e:ℤ)+s = (d:ℤ) := by omega
+    rw [mem_range] at hi
+    let x := (i:ℤ)+1
+    let y := (s:ℤ)-x
+    have he : (((s-1-1-i:ℕ):ℤ)+1-s) = -x := by unfold x; omega
     dsimp [f, G]
-    rw [hd', he', hed, hde, Z_neg_nat, Z_neg_nat, Z_nat, Z_nat]
-    have hsign : (-1:ℝ)^(d+1) * (-1:ℝ)^(e+1) = -1 := by
-      rw [← pow_add, show d+1+(e+1) = s+2 by omega, pow_add, hs.neg_one_pow]
-      norm_num
-    have hflip : (-1:ℝ)^(e+1) = -((-1:ℝ)^(d+1)) := by
-      rcases neg_one_pow_eq_or ℝ (d+1) with h | h <;> rw [h] at hsign ⊢ <;>
-        linarith
-    rw [hflip]
-    ring
+    rw [he, show (i:ℤ)+1-s = -y by unfold y x; ring,
+      show -x+s = y by unfold y; ring, show -y+s = x by unfold y; ring, Z_neg, Z_neg]
+    obtain ⟨k,hk⟩ := hs
+    simp only [Int.even_iff]
+    split_ifs <;> first | ring1 | (unfold y at *; omega)
   have hsum : (∑ i ∈ range (s-1), f (s-1-1-i)) = -(∑ i ∈ range (s-1), f i) := by
     rw [← sum_neg_distrib]
     exact sum_congr rfl hpair
@@ -316,13 +260,12 @@ private theorem G_summable (s : ℕ) (hs : 0 < s) :
     Summable (fun i : ℕ => G s ((i:ℤ)+1)) := by
   apply (summable_nat_add_iff 1).mp
   apply Summable.of_nonneg_of_le _ _ (B_sum 0).summable
-  · intro i
+  all_goals
+    intro i
     unfold G
     rw [show ((i+1:ℕ):ℤ)+1 = ((i+2:ℕ):ℤ) by omega, ← Nat.cast_add, Z_nat, Z_nat]
-    exact (one_div_pos.mpr (mul_pos (F_pos (by omega)) (F_pos (by omega)))).le
-  · intro i
-    unfold G B
-    rw [show ((i+1:ℕ):ℤ)+1 = ((i+2:ℕ):ℤ) by omega, ← Nat.cast_add, Z_nat, Z_nat]
+  · exact (one_div_pos.mpr (mul_pos (F_pos (by omega)) (F_pos (by omega)))).le
+  · unfold B
     apply one_div_le_one_div_of_le (mul_pos (F_pos (by omega)) (F_pos (by omega)))
     exact mul_le_mul (F_mono (by omega)) (F_mono (by omega)) (F_pos (by omega)).le
       (F_pos (by omega)).le
@@ -353,9 +296,8 @@ private theorem family_sum (s : ℕ) (hs : Odd s) :
     rw [show (s:ℤ)+s = 2*(s:ℤ) by ring]
     field_simp [h1,h2]
   have hsng : HasSum (fun i : ℕ => if i+1=s then c * G s s else 0) (c * G s s) := by
-    have hh : HasSum (fun i : ℕ => if i = s-1 then c * G s s else 0) (c * G s s) :=
-      hasSum_ite_eq _ _
-    simpa only [show ∀ i : ℕ, i+1=s ↔ i=s-1 by omega] using hh
+    simp_rw [show ∀ i : ℕ, i+1=s ↔ i=s-1 by omega]
+    exact hasSum_ite_eq _ _
   rw [← hc]
   convert hz.add hsng using 1
   · ext i

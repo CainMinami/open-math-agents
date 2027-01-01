@@ -326,44 +326,19 @@ theorem expand_live (s : Stream Bool) (n : ℕ) (h : ¬ IsStop s n) :
 theorem expand_prefix {s z : Stream Bool} (n : ℕ)
     (h : ∀ j, j ≤ n → s.val j = z.val j) :
     (expand s).val n = (expand z).val n := by
-  have hj (j : ℕ) (hj : j ≤ n) : IsStop s j ↔ IsStop z j := by
-    unfold IsStop
-    rw [h j hj]
-  have hb (j : ℕ) (hj : j ≤ n) : bits s j = bits z j := by
-    unfold bits
-    rw [h j hj]
-  by_cases hsStop : IsStop s n
-  · have hzStop := (hj n le_rfl).mp hsStop
-    rcases stream_cases s with hs | ⟨t,c,hf,hs⟩
-    · rw [hs] at hsStop
-      simp [IsStop, infiniteStream] at hsStop
-    rcases stream_cases z with hz | ⟨u,d,hg,hz⟩
-    · rw [hz] at hzStop
-      simp [IsStop, infiniteStream] at hzStop
-    have st (j : ℕ) : IsStop s j ↔ t ≤ j := by rw [hs, atStop_iff]
-    have zt (j : ℕ) : IsStop z j ↔ u ≤ j := by rw [hz, atStop_iff]
-    have ht := (st n).mp hsStop
-    have hu := (zt n).mp hzStop
-    have htu : t = u := le_antisymm
-      ((st u).mp ((hj u hu).mpr ((zt u).mpr le_rfl)))
-      ((zt t).mp ((hj t ht).mp ((st t).mpr le_rfl)))
-    subst u
-    have hcd : c = d := by
-      have he := h t ht
-      rw [hs, hz] at he
-      simpa [finiteStream] using he
-    subst d
-    have ha : anchor (bits s) t = anchor (bits z) t :=
-      anchor_congr (fun j hj => hb j (hj.le.trans ht))
-    have he : stretched (bits s) t c = stretched (bits z) t c := by
-      unfold stretched
-      rw [ha]
-    rw [congrArg expand hs, congrArg expand hz, expand_finite hf, expand_finite hg]
-    change (if n < stretched (bits s) t c then Sum.inl (bits s n) else Sum.inr ()) =
-      (if n < stretched (bits z) t c then Sum.inl (bits z n) else Sum.inr ())
-    rw [he, hb n le_rfl]
-  · rw [expand_live s n hsStop, expand_live z n (fun hz => hsStop ((hj n le_rfl).mpr hz)),
-      hb n le_rfl]
+  by_cases hs : IsStop s n
+  · obtain ⟨c, hc⟩ := hs
+    have e : s = z := by
+      apply Subtype.ext
+      funext j
+      rcases le_total j n with hj | hj
+      · exact h j hj
+      · exact (s.property n c hc j hj).trans
+          (z.property n c ((h n le_rfl).symm.trans hc) j hj).symm
+    rw [e]
+  · have hz : ¬ IsStop z n := by unfold IsStop at *; rwa [← h n le_rfl]
+    rw [expand_live s n hs, expand_live z n hz]
+    simp only [bits, h n le_rfl]
 
 open Filter Topology
 
@@ -437,3 +412,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_1266.main) := by
   rw [value_bool] at hx
   rw [value_unit] at hy
   exact one_ne_zero (show (1 : ℂ) = 0 by linear_combination hx - hy)
+

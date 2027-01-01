@@ -8,222 +8,60 @@ namespace PracticalComplements
 def practical (n : ℕ) : Prop :=
   ∀ m, m ≤ n → ∃ s : Finset ℕ, s ⊆ n.divisors ∧ m = ∑ i ∈ s, i
 
-end PracticalComplements
-
-/-! Subset sums and the practical component, adapted from the proof in
-the contributor's reduction of Coleman's A017666 (open-math-agents PR 5541).
-The prime-power argument is the Stewart–Sierpiński characterization. -/
-
-namespace PracticalComplements
-open ArithmeticFunction
-open scoped ArithmeticFunction.sigma
-
-def subsetSums (A : Set ℕ) : Set ℕ :=
-  {m | ∃ s : Finset ℕ, (s : Set ℕ) ⊆ A ∧ m = ∑ i ∈ s, i}
-
-def positivePractical (n : ℕ) : Prop := 0 < n ∧ practical n
-
 theorem practical_one : practical 1 := by
   intro m hm
   interval_cases m
   · exact ⟨∅, by simp, by simp⟩
   · exact ⟨{1}, by simp, by simp⟩
 
+-- No summand in a sum of naturals exceeds its total.
+private lemma part_le {s : Finset ℕ} {x : ℕ} (hx : x ∈ s) : x ≤ ∑ i ∈ s, i :=
+  Finset.single_le_sum (f := id) (fun _ _ => Nat.zero_le _) hx
 
-lemma covered_digit_split {m a b p : ℕ} (hp : 0 < p) (hg : p ≤ a + 1)
-    (hm : m ≤ a + p * b) : ∃ x ≤ a, ∃ y ≤ b, m = x + p * y := by
-  by_cases h : m / p ≤ b
-  · have hr := Nat.mod_lt m hp
-    have he := Nat.div_add_mod m p
-    exact ⟨m % p, by omega, m / p, h, by omega⟩
-  · have hle := Nat.mul_le_mul_left p (show b ≤ m / p by omega)
-    have he := Nat.mul_div_le m p
-    exact ⟨m - p * b, by omega, b, le_rfl, by omega⟩
-
-lemma covered_union_image (A B : Finset ℕ) {p : ℕ} (hp : 0 < p)
-    (hd : Disjoint A (B.image (p * ·))) (hg : p ≤ (∑ a ∈ A, a) + 1)
-    (hA : ∀ x, x ≤ ∑ a ∈ A, a → x ∈ subsetSums (A : Set ℕ))
-    (hB : ∀ x, x ≤ ∑ b ∈ B, b → x ∈ subsetSums (B : Set ℕ)) :
-    ∀ m, m ≤ ∑ d ∈ A ∪ (B.image (p * ·)), d →
-      m ∈ subsetSums ((A ∪ (B.image (p * ·)) : Finset ℕ) : Set ℕ) := by
-  have hsum (s : Finset ℕ) : (∑ d ∈ s.image (p * ·), d) = p * ∑ i ∈ s, i := by
-    rw [Finset.sum_image, Finset.mul_sum]
-    intro u hu v hv he
-    exact Nat.mul_left_cancel hp he
-  intro m hm
-  rw [Finset.sum_union hd, hsum] at hm
-  obtain ⟨x, hx, y, hy, he⟩ := covered_digit_split hp hg hm
-  obtain ⟨s, hs, es⟩ := hA x hx
-  obtain ⟨t, ht, et⟩ := hB y hy
-  have hs' : s ⊆ A := hs
-  have ht' : t.image (p * ·) ⊆ B.image (p * ·) := Finset.image_subset_image ht
-  refine ⟨s ∪ t.image (p * ·), ?_, ?_⟩
-  · exact Finset.union_subset_union hs' ht'
-  · rw [Finset.sum_union (hd.mono hs' ht'), hsum, ← es, ← et]
-    exact he
-
-lemma practical_prime_layer {c p : ℕ} (hc : 0 < c) (hp : p.Prime) (e : ℕ) :
-    (c * p ^ (e + 1)).divisors =
-      c.divisors ∪ ((c * p ^ e).divisors.image (p * ·)) := by
-  have hn : c * p ^ (e + 1) ≠ 0 := Nat.mul_ne_zero hc.ne' (pow_ne_zero _ hp.ne_zero)
-  have hn' : c * p ^ e ≠ 0 := Nat.mul_ne_zero hc.ne' (pow_ne_zero _ hp.ne_zero)
-  have he : c * p ^ (e + 1) = p * (c * p ^ e) := by rw [pow_succ]; ac_rfl
-  ext d
-  simp only [Finset.mem_union, Nat.mem_divisors, hn, hn', hc.ne', ne_eq,
-    not_false_eq_true, and_true, Finset.mem_image]
-  constructor
-  · intro h
-    by_cases hpd : p ∣ d
-    · obtain ⟨u, rfl⟩ := hpd
-      rw [he] at h
-      exact Or.inr ⟨u, Nat.dvd_of_mul_dvd_mul_left hp.pos h, rfl⟩
-    · exact Or.inl (((hp.coprime_iff_not_dvd.mpr hpd).symm.pow_right _).dvd_of_dvd_mul_right h)
-  · rintro (h | ⟨u, hu, rfl⟩)
-    · exact dvd_mul_of_dvd_left h _
-    · rw [he]
-      exact Nat.mul_dvd_mul_left p hu
-
-lemma cover_mul_prime_pow {c p : ℕ} (hc : 0 < c) (hp : p.Prime) (hcp : c.Coprime p)
-    (hgap : p ≤ (∑ d ∈ c.divisors, d) + 1)
-    (hcover : ∀ m, m ≤ ∑ d ∈ c.divisors, d → m ∈ subsetSums (c.divisors : Set ℕ))
-    (e : ℕ) : ∀ m, m ≤ ∑ d ∈ (c * p ^ e).divisors, d →
-      m ∈ subsetSums ((c * p ^ e).divisors : Set ℕ) := by
-  induction e with
-  | zero => simpa using hcover
-  | succ e ih =>
-    rw [practical_prime_layer hc hp e]
-    apply covered_union_image _ _ hp.pos _ hgap hcover ih
-    apply Finset.disjoint_left.mpr
-    intro d hd hdp
-    obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hdp
-    exact (hp.coprime_iff_not_dvd.mp hcp.symm)
-      ((dvd_mul_right p t).trans (Nat.mem_divisors.mp hd).1)
-
-theorem whole_le_sigma {c : ℕ} (hc : 0 < c) : c ≤ σ 1 c := by
-  rw [ArithmeticFunction.sigma_one_apply]
-  exact Finset.single_le_sum (f := fun i : ℕ => i) (fun _ _ => Nat.zero_le _) (Nat.mem_divisors.mpr ⟨dvd_rfl, hc.ne'⟩)
-
-theorem coprime_to_tail {c b t : ℕ} (ht : 0 < t) (hbound : t ≤ σ 1 c + 1)
-    (hrough : ∀ p : ℕ, p.Prime → p ∣ b → σ 1 c + 1 < p) : t.Coprime b := by
-  by_contra h
-  obtain ⟨p, hp, hpt, hpb⟩ := Nat.Prime.not_coprime_iff_dvd.mp h
-  exact (not_lt_of_ge ((Nat.le_of_dvd ht hpt).trans hbound)) (hrough p hp hpb)
-
-theorem practical_divisor_dvd_prefix {c b d : ℕ} (hc : 0 < c)
-    (hd : positivePractical d) (hdiv : d ∣ c * b)
-    (hrough : ∀ p : ℕ, p.Prime → p ∣ b → σ 1 c + 1 < p) : d ∣ c := by
-  have small (t : ℕ) (ht : 0 < t) (hsize : t ≤ σ 1 c + 1) (htd : t ∣ d) : t ∣ c :=
-    (coprime_to_tail ht hsize hrough).dvd_of_dvd_mul_right (htd.trans hdiv)
-  by_contra h
-  have hsize : σ 1 c + 1 ≤ d := by
-    by_contra! hdsmall
-    exact h (small d hd.1 (by omega) dvd_rfl)
-  obtain ⟨S, hS, hsum⟩ := hd.2 _ hsize
-  have hsub : S ⊆ c.divisors := by
-    intro x hx
-    have hxdiv := Nat.mem_divisors.mp (hS hx)
-    have hxle : x ≤ ∑ i ∈ S, i := Finset.single_le_sum (f := fun i : ℕ => i) (fun _ _ => Nat.zero_le _) hx
-    exact Nat.mem_divisors.mpr ⟨small x (Nat.pos_of_dvd_of_pos hxdiv.1 hd.1) (hsum ▸ hxle) hxdiv.1, hc.ne'⟩
-  have hle := Finset.sum_le_sum_of_subset_of_nonneg hsub (f := fun i : ℕ => i) (by intros; omega)
-  rw [← ArithmeticFunction.sigma_one_apply] at hle
+-- The divisor m itself extends the covered interval through 2*m-1.
+private lemma remainder {m r : ℕ} (hm : practical m) (hr : r < 2*m) :
+    ∃ s : Finset ℕ, s ⊆ m.divisors ∧ r = ∑ i ∈ s, i := by
+  by_cases small : r ≤ m
+  · exact hm r small
+  obtain ⟨s,hs,eq⟩ := hm (r-m) (by omega)
+  have fresh : m ∉ s := fun h => by have := part_le h; omega
+  refine ⟨insert m s, Finset.insert_subset (Nat.mem_divisors.mpr ⟨dvd_refl _, by omega⟩) hs, ?_⟩
+  rw [Finset.sum_insert fresh]
   omega
 
-theorem component_from_cover
-    {n : ℕ} (hn : 0 < n) (hnot : ¬ positivePractical n)
-    (b c : ℕ) (hcb : n = c * b) (hcop : c.Coprime b)
-    (hcover : ∀ m, m ≤ ∑ d ∈ c.divisors, d → m ∈ subsetSums (c.divisors : Set ℕ)) :
-    ∃ u v : ℕ, n = u * v ∧ 1 < v ∧ u.Coprime v ∧
-      ∀ p : ℕ, p.Prime → p ∣ v → σ 1 u + 1 < p := by
-  induction b using Nat.strong_induction_on generalizing c with
-  | h b ih =>
-    have hc : 0 < c := by by_contra! hz; simp_all
-    have hb : 0 < b := by by_contra! hz; simp_all
-    have hb1 : b ≠ 1 := by
-      rintro rfl
-      simp only [mul_one] at hcb
-      subst n
-      apply hnot
-      refine ⟨hc, fun m hm => hcover m (hm.trans ?_)⟩
-      simpa only [ArithmeticFunction.sigma_one_apply] using whole_le_sigma hc
-    by_cases hr : ∀ p : ℕ, p.Prime → p ∣ b → σ 1 c + 1 < p
-    · exact ⟨c, b, hcb, by omega, hcop, hr⟩
-    push Not at hr
-    obtain ⟨p, hp, hpb, hl⟩ := hr
-    obtain ⟨e, t, hpt, hbt⟩ := Nat.exists_eq_pow_mul_and_not_dvd hb.ne' p hp.ne_one
-    have he : e ≠ 0 := by rintro rfl; simp_all
-    have ht : 0 < t := by by_contra! hz; simp_all
-    have hpow : 1 < p ^ e := one_lt_pow₀ hp.one_lt he
-    have htb : t < b := by rw [hbt]; simpa using Nat.mul_lt_mul_of_pos_right hpow ht
-    have htt : t ∣ b := by rw [hbt]; exact dvd_mul_left _ _
-    have hcp := Nat.Coprime.coprime_dvd_right hpb hcop
-    have hct := Nat.Coprime.coprime_dvd_right htt hcop
-    have hptcop := hp.coprime_iff_not_dvd.mpr hpt
-    apply ih t htb (c * p ^ e)
-    · rw [hcb, hbt, Nat.mul_assoc]
-    · exact hct.mul_left (hptcop.pow_left e)
-    · exact cover_mul_prime_pow hc hp hcp (by simpa only [ArithmeticFunction.sigma_one_apply] using hl) hcover e
-
-theorem has_practical_component {n : ℕ} (hn : 0 < n) (hnot : ¬ positivePractical n) :
-    ∃ u v : ℕ, n = u * v ∧ 1 < v ∧ u.Coprime v ∧
-      ∀ p : ℕ, p.Prime → p ∣ v → σ 1 u + 1 < p := by
-  apply component_from_cover hn hnot n 1 (by simp) (by simp)
-  intro m hm
-  apply practical_one m
-  simpa using hm
+-- Divide by j. The remainder uses divisors below j, whereas every
+-- divisor contributed by the quotient is a positive multiple of j.
+theorem mul_double {m j : ℕ} (hm : practical m) (hm0 : 0 < m) (hj : 0 < j)
+    (h : j ≤ 2*m) : practical (m*j) := by
+  intro t ht
+  obtain ⟨s,hs,es⟩ := remainder hm ((Nat.mod_lt t hj).trans_le h)
+  obtain ⟨u,hu,eu⟩ := hm (t/j) (Nat.div_le_of_le_mul (by rwa [mul_comm]))
+  have pos := (Nat.mul_pos hm0 hj).ne'
+  have sep : Disjoint s (u.image (j * ·)) := by
+    refine Finset.disjoint_left.mpr ?_
+    intro x hx hx'
+    obtain ⟨d,hd,rfl⟩ := Finset.mem_image.mp hx'
+    have low := Nat.le_mul_of_pos_right j (Nat.pos_of_mem_divisors (hu hd))
+    have high := part_le hx
+    have := Nat.mod_lt t hj
+    omega
+  refine ⟨s ∪ u.image (j * ·), ?_, ?_⟩
+  · intro x hx
+    apply Nat.mem_divisors.mpr
+    refine ⟨?_,pos⟩
+    rcases Finset.mem_union.mp hx with hx | hx
+    · exact dvd_mul_of_dvd_left (Nat.mem_divisors.mp (hs hx)).1 _
+    obtain ⟨d,hd,rfl⟩ := Finset.mem_image.mp hx
+    rw [mul_comm m]
+    exact Nat.mul_dvd_mul_left j (Nat.mem_divisors.mp (hu hd)).1
+  · rw [Finset.sum_union sep, Finset.sum_image (fun _ _ _ _ e => Nat.eq_of_mul_eq_mul_left hj e),
+      ← Finset.mul_sum, ← es, ← eu, Nat.mod_add_div]
 
 end PracticalComplements
 
-namespace PracticalTriples
-
-open PracticalComplements ArithmeticFunction
-open scoped ArithmeticFunction.sigma
-
-theorem twice_le_sigma_succ {m : ℕ} (hm : practical m) (hm0 : 0 < m) :
-    2*m ≤ σ 1 m+1 := by
-  obtain ⟨s, hs, he⟩ := hm (m-1) (by omega)
-  have hi : m ∉ s := by
-    intro h
-    have := Finset.single_le_sum (f := fun i : ℕ => i) (fun i _ => Nat.zero_le i) h
-    omega
-  have hsub : insert m s ⊆ m.divisors :=
-    Finset.insert_subset (Nat.mem_divisors.mpr ⟨dvd_rfl,hm0.ne'⟩) hs
-  have hle := Finset.sum_le_sum_of_subset_of_nonneg hsub
-    (f := fun i : ℕ => i) (by intros; omega)
-  rw [Finset.sum_insert hi, ← ArithmeticFunction.sigma_one_apply] at hle
-  omega
-
-theorem mul_double {m j : ℕ} (hm : practical m) (hm0 : 0 < m) (hj : 0 < j)
-    (h : j ≤ 2*m) : practical (m*j) := by
-  by_contra hnot
-  obtain ⟨c,b,hcb,hbig,hcop,hrough⟩ :=
-    has_practical_component (Nat.mul_pos hm0 hj) (fun hh => hnot hh.2)
-  have hc : 0 < c := by by_contra! hz; simp_all
-  have hmc : m ∣ c := practical_divisor_dvd_prefix hc ⟨hm0,hm⟩
-    (hcb ▸ dvd_mul_right m j) hrough
-  have hjs : j ≤ σ 1 c+1 := by
-    obtain ⟨k,hk⟩ := hmc
-    by_cases he : k=1
-    · have e : c=m := by simpa [he] using hk
-      exact e ▸ h.trans (twice_le_sigma_succ hm hm0)
-    · have hge : 2≤k := by
-        by_cases hz : k=0
-        · simp_all
-        · omega
-      have hmul := Nat.mul_le_mul_left m hge
-      have := whole_le_sigma hc
-      omega
-  have hcop' : (m*j).Coprime b :=
-    (Nat.Coprime.coprime_dvd_left hmc hcop).mul_left (coprime_to_tail hj hjs hrough)
-  have hd : b ∣ m*j := hcb.symm ▸ dvd_mul_left b c
-  have e := hcop'.gcd_eq_one
-  rw [Nat.gcd_eq_right hd] at e
-  omega
-
-end PracticalTriples
-
 namespace PracticalPowerTowers
 
-open PracticalComplements PracticalTriples
+open PracticalComplements
 
 def T (a : ℕ) : ℕ := 3^(2^a)
 
@@ -353,3 +191,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a294307.main := by
   intro j hj
   obtain ⟨s,hs,he⟩ := hpr j hj.le
   exact ⟨s,hs,he.symm⟩
+

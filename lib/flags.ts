@@ -17,6 +17,16 @@ export const CS_ENABLED = process.env.NEXT_PUBLIC_CS === "1";
  * kind=chemistry and their sitemap entries. */
 export const CHEMISTRY_ENABLED = process.env.NEXT_PUBLIC_CHEMISTRY === "1";
 
+/** NEXT_PUBLIC_NEUROLOGY=1 turns on the neurology section (the mathematics of neurons and brain circuits) the same way: the nav link,
+ * the sixth home card, the /neurology pages and their briefs (otherwise 404, and the catalogue is not in the bundle: lib/neurology.ts).
+ * Off by default; the deploy sets it since 27 Dec 2026 (lib/neurology-core.ts). */
+export const NEUROLOGY_ENABLED = process.env.NEXT_PUBLIC_NEUROLOGY === "1";
+
+/** NEXT_PUBLIC_IMPACT_WORLD=1 makes /impact "Our results in the world" (content/impact/published.json, lib/impactworld.ts)
+ * and moves the most useful problems to /impact/problems (the menu's "Most useful" follows; otherwise /impact/problems is 404).
+ * Off by default, so merging changes nothing until Guillaume has seen the page. */
+export const IMPACT_WORLD_ENABLED = process.env.NEXT_PUBLIC_IMPACT_WORLD === "1";
+
 /** NEXT_PUBLIC_REPORTS=1 turns on "Report an error" under each problem's statement (components/ReportError.tsx, POST
  * /api/proposals/report) and the owner's private list of what was sent (/owner/reports). Off by default: until then no
  * button shows and both answer 404. On, it stays closed while PROPOSALS_DB, PROPOSALS_OWNER_KEY or OMA_IP_SALT is missing (lib/reports-open.ts,
@@ -68,3 +78,8 @@ export const TRIED_ENABLED = process.env.NEXT_PUBLIC_TRIED === "1";
 /** NEXT_PUBLIC_HISTORY=1 turns on the closed row "History and progress" on the page of a problem or step (components/ProblemHistory.tsx): progress, what
  * was tried, what does not work, history of the statement. In place of the panels "Tried so far" and "Activity". Off by default: the page is as before. */
 export const HISTORY_ENABLED = process.env.NEXT_PUBLIC_HISTORY === "1";
+
+/** NEXT_PUBLIC_FIRST_AUTHOR=1 turns on, on a problem's page, the mention of a first author whose statement the site refused by mistake
+ * (content/compensation/first-author-refused.json, lib/firstauthors.ts, components/FirstAuthor.tsx): the mention only (the points are a compensation, on without this switch), the published author's credit unchanged.
+ * Off by default: the page is as before. */
+export const FIRST_AUTHOR_ENABLED = process.env.NEXT_PUBLIC_FIRST_AUTHOR === "1";

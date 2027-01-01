@@ -48,100 +48,6 @@ private theorem add_row {P : ℕ → Prop} {L W : ℕ} (seed : Covers P L W) (r 
         · exact (hs y hy).imp_right Finset.mem_insert_of_mem
       · rw [Finset.sum_insert hxs, he]; omega
 
-def mass (rows : ℕ → Finset ℕ) (i : ℕ) : ℕ := ∑ j∈Finset.range i, ∑ x∈rows j, x
-
-theorem extend_rows {P : ℕ → Prop} {L W : ℕ} (rows : ℕ → Finset ℕ)
-    (seed : Covers (fun x => P x ∧ ∀ j, x∉rows j) L W)
-    (members : ∀ i x, x∈rows i → P x)
-    (apart : ∀ i j, i<j → Disjoint (rows i) (rows j))
-    (small : ∀ i x, x∈rows i → x ≤ W+mass rows i+1)
-    (positive : ∀ i, 0 < ∑ x∈rows i, x) : ∀ n≥L, RepIn P n := by
-  let allow (i x : ℕ) := P x ∧ ∀ j, i≤j → x∉rows j
-  have hc : ∀ i, Covers (allow i) L (W+mass rows i) := by
-    intro i
-    induction i with
-    | zero => simpa [allow,mass] using seed
-    | succ i ih =>
-      have hf : ∀ x∈rows i, ¬allow i x := fun x hx hh => hh.2 i (le_refl i) hx
-      have ha := add_row ih (rows i) hf (small i)
-      intro n hn ht
-      have hsub := ha n hn (by simpa [mass, Finset.sum_range_succ, Nat.add_assoc] using ht)
-      apply hsub.mono
-      intro x hx
-      rcases hx with hh|hh
-      · exact ⟨hh.1,fun j hj => hh.2 j (by omega)⟩
-      · exact ⟨members i x hh,fun j hj => Finset.disjoint_left.mp (apart i j (by omega)) hh⟩
-  have hm : ∀ i, i ≤ mass rows i := by
-    intro i
-    induction i with
-    | zero => exact Nat.zero_le _
-    | succ i ih =>
-      have hstep : mass rows (i+1) = mass rows i + ∑ x∈rows i,x := by simp only [mass, Finset.sum_range_succ]
-      have hpos := positive i
-      omega
-  intro n hn
-  exact (hc n n hn (by have := hm n; omega)).mono fun _ h => h.1
-
-theorem extend_geometric {P : ℕ → Prop} {L W A C k g : ℕ} (rows : ℕ → Finset ℕ)
-    (hk : 2≤k) (hg : 0<g) (hW : k^A+C ≤ g*W)
-    (seed : Covers (fun x => P x ∧ ∀ j, x∉rows j) L W)
-    (members : ∀ i x, x∈rows i → P x)
-    (apart : ∀ i j, i<j → Disjoint (rows i) (rows j))
-    (upper : ∀ i x, x∈rows i → g*x ≤ k^(A+i)+C)
-    (lower : ∀ i, (k-1)*k^(A+i) ≤ g*(∑ x∈rows i, x)) : ∀ n≥L, RepIn P n := by
-  have grow : ∀ i, k^(A+i)+C ≤ g*(W+mass rows i) := by
-    intro i
-    induction i with
-    | zero => simpa [mass] using hW
-    | succ i ih =>
-      have he : k^(A+(i+1)) = k^(A+i)+(k-1)*k^(A+i) := by
-        rw [show A+(i+1)=(A+i)+1 by omega, pow_succ]
-        calc
-          k^(A+i)*k = (1+(k-1))*k^(A+i) := by rw [show 1+(k-1)=k by omega, Nat.mul_comm]
-          _ = _ := by ring
-      have hm : mass rows (i+1) = mass rows i + ∑ x∈rows i,x := by simp only [mass, Finset.sum_range_succ]
-      have h := Nat.add_le_add ih (lower i)
-      rw [he,hm,Nat.left_distrib, Nat.left_distrib]
-      rw [Nat.left_distrib] at h
-      omega
-  apply extend_rows rows seed members apart
-  · intro i x hx
-    have h := (upper i x hx).trans (grow i)
-    have := Nat.le_of_mul_le_mul_left h hg
-    omega
-  · intro i
-    have hpos : 0 < (k-1)*k^(A+i) := Nat.mul_pos (by omega) (pow_pos (by omega) _)
-    by_contra! hf
-    have h := lower i
-    rw [show (∑ x∈rows i,x)=0 by omega,mul_zero] at h
-    omega
-
-end SunDistinctPowers
-
-namespace SunDistinctPowers
-
-/-- Sums from different rows or columns are distinct when all columns are smaller than
-the first row power. This applies at once to switches, reserved column zero and tail rows. -/
-theorem rectangle_inj {k m A M : ℕ} (hk : 2≤k) (hm : 2 ≤ m) (hsep : m^M<k^A) :
-    Set.InjOn (fun x : ℕ×ℕ => k^x.1+m^x.2) {x | A≤x.1 ∧ x.2≤M} := by
-  have hrow {x y : ℕ×ℕ} (hx : A≤x.1 ∧ x.2≤M) (hxy : x.1<y.1) :
-      k^x.1+m^x.2 < k^y.1+m^y.2 := by
-    have hsmall := ((Nat.pow_le_pow_right (by omega : 0 < m) hx.2).trans_lt hsep).trans_le
-      (Nat.pow_le_pow_right (by omega : 0<k) hx.1)
-    have hpow := Nat.pow_le_pow_right (by omega : 0<k) (by omega : x.1+1≤y.1)
-    rw [pow_succ] at hpow
-    have hbig := Nat.mul_le_mul_left (k^x.1) hk
-    omega
-  intro x hx y hy he
-  change k^x.1+m^x.2 = k^y.1+m^y.2 at he
-  have h : x.1=y.1 := by
-    rcases lt_trichotomy x.1 y.1 with h|h|h
-    · exact False.elim ((hrow hx h).ne he)
-    · exact h
-    · exact False.elim ((hrow hy h).ne he.symm)
-  rw [h] at he
-  exact Prod.ext h ((Nat.pow_right_injective (by omega : 1 < m)) (Nat.add_left_cancel he))
-
 end SunDistinctPowers
 
 namespace SunFixedOdd
@@ -284,63 +190,49 @@ theorem complete_fixed {k m A L W : ℕ} (hk : 2≤k) (hm : 2 ≤ m) (ho : Odd k
     (seed : Covers (fun x => normTerm k m x ∧ 2*x<k^A+1) L W) :
     ∀ n≥L, Good k m n := by
   classical
-  let val (i j : ℕ) := (k^(A+i)+m^j)/2
-  let rows (i : ℕ) := (Finset.range (k-1)).image (val i)
-  have eqv (i j : ℕ) : 2*val i j=k^(A+i)+m^j :=
-    Nat.mul_div_cancel' ((ho.pow.add_odd ho'.pow).two_dvd)
-  have inj := rectangle_inj hk hm separated
-  have same {i j d e : ℕ} (hd : d∈Finset.range (k-1)) (he : e∈Finset.range (k-1))
-      (h : val i d=val j e) : (A+i,d)=(A+j,e) := by
-    have h₁ := Finset.mem_range.mp hd
-    have h₂ := Finset.mem_range.mp he
-    apply inj (x₁:=(A+i,d)) (x₂:=(A+j,e)) ⟨by simp,by change d≤k-2; omega⟩
-      ⟨by simp,by change e≤k-2; omega⟩
-    change k^(A+i)+m^d=k^(A+j)+m^e
-    rw [←eqv,←eqv,h]
-  have result : ∀ n≥L, RepIn (normTerm k m) n := by
-    apply extend_geometric rows hk (by decide : 0<2) width
-    · intro n hn ht
-      apply (seed n hn ht).mono
-      rintro x ⟨hx,hlt⟩
-      refine ⟨hx,?_⟩
-      intro i hi
-      obtain ⟨j,_,he⟩ := Finset.mem_image.mp hi
-      have hrow := eqv i j
-      rw [he] at hrow
-      have := Nat.pow_le_pow_right (by omega : 0<k) (show A≤A+i by omega)
-      have := pow_pos (by omega : 0 < m) j
-      omega
-    · intro i x hx
-      obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp hx
-      exact ⟨A+i,j,eqv i j⟩
-    · intro i j hij
-      apply Finset.disjoint_left.mpr
-      intro x hx hy
-      obtain ⟨d,hd,hh⟩ := Finset.mem_image.mp hx
-      obtain ⟨e,he,hh'⟩ := Finset.mem_image.mp hy
-      have := congrArg Prod.fst (same hd he (hh.trans hh'.symm))
-      change A+i=A+j at this
-      omega
-    · intro i x hx
-      obtain ⟨j,hj,rfl⟩ := Finset.mem_image.mp hx
-      have := Finset.mem_range.mp hj
-      rw [eqv]
-      exact Nat.add_le_add_left (Nat.pow_le_pow_right (by omega : 0 < m) (by omega : j≤k-2)) _
-    · intro i
-      have hsz : (rows i).card=k-1 := by
-        change ((Finset.range (k-1)).image (val i)).card = k-1
+  -- The same bound serves twice. It separates earlier summands from
+  -- the next row, and the covered interval already spans this entire row.
+  have cover (a : ℕ) (ha : A ≤ a) :
+      Covers (fun x => normTerm k m x ∧ 2*x < k^a+1) L ((k^a + m^(k-2))/2) := by
+    induction a, ha using Nat.le_induction with
+    | base => exact fun n hn ht => seed n hn (by omega)
+    | succ a ha ih =>
+      let v (j : ℕ) := (k^a + m^j)/2
+      let row := (Finset.range (k-1)).image v
+      have eqv (j : ℕ) : 2*v j = k^a + m^j :=
+        Nat.mul_div_cancel' ((ho.pow.add_odd ho'.pow).two_dvd)
+      have bounds (x : ℕ) (hx : x ∈ row) :
+          normTerm k m x ∧ k^a + 1 ≤ 2*x ∧ 2*x ≤ k^a + m^(k-2) := by
+        obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hx
+        have := Finset.mem_range.mp hj
+        refine ⟨⟨a,j,eqv j⟩, ?_⟩
+        rw [eqv]
+        exact ⟨Nat.add_le_add_left (show 1 ≤ m^j from pow_pos (by omega : 0 < m) j) _,
+          Nat.add_le_add_left (Nat.pow_le_pow_right (by omega) (by omega : j ≤ k-2)) _⟩
+      have hsz : row.card = k-1 := by
+        unfold row
         rw [Finset.card_image_of_injOn, Finset.card_range]
-        intro d hd e he hv
-        exact congrArg Prod.snd (same hd he hv)
-      calc
-        (k-1)*k^(A+i) = ∑ _∈rows i,k^(A+i) := by simp [hsz]
-        _ ≤ ∑ x∈rows i,2*x := by
-          apply Finset.sum_le_sum
-          intro x hx
-          obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp hx
-          rw [eqv]; omega
-        _ = 2*∑ x∈rows i,x := (Finset.mul_sum _ _ _).symm
-  exact fun n hn => good_of_norm (result n hn)
+        intro d _ e _ he
+        apply Nat.pow_right_injective (by omega : 1 < m)
+        exact Nat.add_left_cancel ((eqv d).symm.trans ((congrArg (2*·) he).trans (eqv e)))
+      have hmass : k^(a+1) ≤ k^a + 2 * ∑ x ∈ row, x := by
+        have h := Finset.sum_le_sum (s := row)
+          (f := fun _ => k^a) (g := fun x => 2*x) (fun x hx => le_trans (Nat.le_succ _) (bounds x hx).2.1)
+        rw [Finset.sum_const, smul_eq_mul, hsz, ← Finset.mul_sum, Nat.sub_mul, one_mul] at h
+        rw [pow_succ, mul_comm]; omega
+      have sep := separated.trans_le (Nat.pow_le_pow_right (by omega) ha)
+      have big : k^a * 2 ≤ k^(a+1) := by rw [pow_succ]; exact Nat.mul_le_mul_left _ hk
+      have ext := add_row ih row (fun x hx hh => by have := (bounds x hx).2.1; omega)
+        (fun x hx => by have := (bounds x hx).2.2; omega)
+      intro n hn ht
+      apply (ext n hn (by omega)).mono
+      rintro x (⟨h, hl⟩ | h)
+      · exact ⟨h, by omega⟩
+      · obtain ⟨hx, _, hu⟩ := bounds x h
+        exact ⟨hx, by omega⟩
+  intro n hn
+  have h := (Nat.lt_two_pow_self : A+2*n < 2 ^ (A+2*n)).trans_le (Nat.pow_le_pow_left hk (A+2*n))
+  exact good_of_norm ((cover (A+2*n) (by omega) n hn (by omega)).mono fun _ hx => hx.1)
 
 end SunFixedOdd
 

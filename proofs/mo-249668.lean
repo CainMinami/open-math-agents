@@ -1,174 +1,132 @@
 import OMAStatements.S_mo_249668
 import Mathlib
 
-namespace OMA.S_mo_249668
+open Matrix
 
-lemma fg_cyc (X : Type) [Subsingleton X] : ∃ c : FreeGroup X, ∀ w : FreeGroup X, ∃ n : ℤ, w = c ^ n := by
-  by_cases hX : Nonempty X
-  · obtain ⟨x⟩ := hX
-    refine ⟨FreeGroup.of x, fun w => ?_⟩
-    induction w using FreeGroup.induction_on with
-    | C1 => exact ⟨0, by simp⟩
-    | of z => exact ⟨1, by rw [Subsingleton.elim z x]; simp⟩
-    | inv_of z => exact ⟨-1, by rw [Subsingleton.elim z x]; simp⟩
-    | mul a b ha hb =>
-      obtain ⟨n, hn⟩ := ha
-      obtain ⟨m, hm⟩ := hb
-      exact ⟨n + m, by rw [hn, hm, zpow_add]⟩
-  · refine ⟨1, fun w => ⟨0, ?_⟩⟩
-    induction w using FreeGroup.induction_on with
-    | C1 => simp
-    | of z => exact absurd ⟨z⟩ hX
-    | inv_of z => exact absurd ⟨z⟩ hX
-    | mul a b ha hb => simp_all
+/-!
+A finite-index subgroup contains a positive power of each upper unipotent matrix.
+Two independent integral coordinates give two such powers that satisfy no nontrivial
+power relation. Their ambient unipotent subgroup is abelian, so its intersection with
+a free subgroup would be both free and cyclic, which forces a power relation.
+-/
 
-lemma free_comm {G : Type} [Group G] [IsFreeGroup G] (h : ∀ a b : G, a * b = b * a) :
-    ∃ c : G, ∀ w, ∃ n : ℤ, w = c ^ n := by
+namespace FiniteIndexTransvections
+
+private theorem cyclic_of_commuting_free (G : Type*) [Group G] [IsFreeGroup G]
+    (hcomm : ∀ x y : G, x * y = y * x) : IsCyclic G := by
   classical
-  let e := IsFreeGroup.toFreeGroup (G := G)
-  have hs : Subsingleton (IsFreeGroup.Generators G) := by
-    refine ⟨fun x y => ?_⟩
-    by_contra hne
-    have h1 := h (e.symm (FreeGroup.of x)) (e.symm (FreeGroup.of y))
-    have h2 : FreeGroup.of x * FreeGroup.of y = FreeGroup.of y * FreeGroup.of x := by
-      have := congrArg e h1
-      simpa using this
-    let f : IsFreeGroup.Generators G → Equiv.Perm (Fin 3) :=
-      fun z => if z = x then Equiv.swap 0 1 else Equiv.swap 1 2
-    have h3 := congrArg (FreeGroup.lift f) h2
-    simp only [map_mul, FreeGroup.lift_apply_of, f, if_true, if_neg (Ne.symm hne)] at h3
-    revert h3
-    decide
-  obtain ⟨c, hc⟩ := fg_cyc (IsFreeGroup.Generators G)
-  refine ⟨e.symm c, fun w => ?_⟩
-  obtain ⟨n, hn⟩ := hc (e w)
-  exact ⟨n, by apply e.injective; simp [hn]⟩
+  obtain ⟨ι, ⟨b⟩⟩ := IsFreeGroup.nonempty_basis (G := G)
+  have hsub : Subsingleton ι := ⟨fun i j => by
+    have he := congrArg b.repr (hcomm (b.repr.symm (FreeGroup.of i)) (b.repr.symm (FreeGroup.of j)))
+    simp only [map_mul, MulEquiv.apply_symm_apply, FreeGroup.of, FreeGroup.mul_mk, List.singleton_append] at he
+    obtain ⟨w, hi, hj⟩ := FreeGroup.Red.exact.mp he
+    have hwi := (FreeGroup.IsReduced.red_iff_eq (by simp : FreeGroup.IsReduced [(i, true), (j, true)])).mp hi
+    have hwj := (FreeGroup.IsReduced.red_iff_eq (by simp : FreeGroup.IsReduced [(j, true), (i, true)])).mp hj
+    exact congrArg (fun l : List (ι × Bool) => l.head?.map Prod.fst) (hwi.symm.trans hwj) |> Option.some.inj⟩
+  let := hsub
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · let := hι
+    exact b.repr.isCyclic.mpr isCyclic_of_subsingleton
+  · let := hι
+    let : Unique ι := uniqueOfSubsingleton (Classical.choice hι)
+    exact b.repr.isCyclic.mpr inferInstance
 
-def uu (R : Type) [CommRing R] : Multiplicative R →* Matrix.SpecialLinearGroup (Fin 2) R where
-  toFun x := ⟨!![1, x.toAdd; 0, 1], by simp [Matrix.det_fin_two]⟩
-  map_one' := by ext i j; fin_cases i <;> fin_cases j <;> simp
-  map_mul' x y := by
+private theorem zero_ne_one_fin : (0 : Fin 2) ≠ 1 := by decide
+
+private def upperUnipotent (R : Type*) [CommRing R] :
+    Multiplicative R →* SpecialLinearGroup (Fin 2) R where
+  toFun a := SpecialLinearGroup.transvection zero_ne_one_fin a.toAdd
+  map_one' := SpecialLinearGroup.transvection_coeff_zero zero_ne_one_fin
+  map_mul' a b := SpecialLinearGroup.transvection_add zero_ne_one_fin a.toAdd b.toAdd
+
+private theorem upperUnipotent_injective (R : Type*) [CommRing R] :
+    Function.Injective (upperUnipotent R) := by
+  intro a b h
+  have hentry := congrArg (fun A : SpecialLinearGroup (Fin 2) R => A 0 1) h
+  change (SpecialLinearGroup.transvection zero_ne_one_fin a.toAdd) 0 1 =
+    (SpecialLinearGroup.transvection zero_ne_one_fin b.toAdd) 0 1 at hentry
+  simpa [SpecialLinearGroup.transvection_coe, zero_ne_one_fin] using hentry
+
+private theorem not_virtually_free {R : Type*} [CommRing R] {x y : R}
+    (hxy : ∀ a b : ℤ, a • x = b • y → a = 0 ∧ b = 0) :
+    ¬ ∃ H : Subgroup (SpecialLinearGroup (Fin 2) R), H.FiniteIndex ∧ IsFreeGroup H := by
+  rintro ⟨H, hfinite, hfree⟩
+  let := hfinite
+  let := hfree
+  let u := upperUnipotent R
+  let P := u.range.comap H.subtype
+  have hcomm (a b : P) : a * b = b * a := by
     apply Subtype.ext
-    show (!![1, (x * y).toAdd; 0, 1] : Matrix (Fin 2) (Fin 2) R) = !![1, x.toAdd; 0, 1] * !![1, y.toAdd; 0, 1]
-    ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_two, add_comm]
-
-lemma uu_inj (R : Type) [CommRing R] : Function.Injective (uu R) := by
-  intro x y h
-  have := congrArg (fun g : Matrix.SpecialLinearGroup (Fin 2) R => (g : Matrix (Fin 2) (Fin 2) R) 0 1) h
-  exact (this : x.toAdd = y.toAdd)
-
-lemma uu_zpow (R : Type) [CommRing R] (x : R) (n : ℤ) :
-    (uu R (Multiplicative.ofAdd x)) ^ n = uu R (Multiplicative.ofAdd ((n : R) * x)) := by
-  rw [← MonoidHom.map_zpow (uu R) (Multiplicative.ofAdd x) n]
-  congr 1
-  apply Multiplicative.toAdd.injective
-  simp [zsmul_eq_mul]
-
-lemma no_free (R : Type) [CommRing R] [IsDomain R] [CharZero R] (ω : R)
-    (hω : ∀ p q : ℤ, q ≠ 0 → (q : R) * ω ≠ p)
-    (H : Subgroup (Matrix.SpecialLinearGroup (Fin 2) R)) (hH : H.FiniteIndex) :
-    ¬ IsFreeGroup H := by
-  intro hfree
-  have hi : H.index ≠ 0 := hH.index_ne_zero
-  obtain ⟨m, hm, _, hmH⟩ := Subgroup.exists_pow_mem_of_index_ne_zero hi (uu R (Multiplicative.ofAdd 1))
-  obtain ⟨k, hk, _, hkH⟩ := Subgroup.exists_pow_mem_of_index_ne_zero hi (uu R (Multiplicative.ofAdd ω))
-  let a : H := ⟨_, hmH⟩
-  let b : H := ⟨_, hkH⟩
-  have hab : a * b = b * a := by
     apply Subtype.ext
-    simp only [Subgroup.coe_mul, a, b, ← map_pow, ← map_mul, mul_comm]
-  have hc : ∀ x ∈ ({a, b} : Set H), ∀ y ∈ ({a, b} : Set H), x * y = y * x := by
-    intro x hx y hy
-    rcases hx with rfl | rfl <;> rcases hy with rfl | rfl <;> first | rfl | exact hab | exact hab.symm
-  letI : CommGroup (Subgroup.closure ({a, b} : Set H)) := Subgroup.closureCommGroupOfComm hc
-  haveI : IsFreeGroup (Subgroup.closure ({a, b} : Set H)) := subgroupIsFreeOfIsFree _
-  obtain ⟨c, hcc⟩ := free_comm (G := Subgroup.closure ({a, b} : Set H)) (fun x y => mul_comm x y)
-  have haS : a ∈ Subgroup.closure ({a, b} : Set H) := Subgroup.subset_closure (by simp)
-  have hbS : b ∈ Subgroup.closure ({a, b} : Set H) := Subgroup.subset_closure (by simp)
-  obtain ⟨i, hi'⟩ := hcc ⟨a, haS⟩
-  obtain ⟨j, hj'⟩ := hcc ⟨b, hbS⟩
-  have key : (⟨a, haS⟩ : Subgroup.closure ({a, b} : Set H)) ^ j = (⟨b, hbS⟩ : Subgroup.closure ({a, b} : Set H)) ^ i := by
-    rw [hi', hj', ← zpow_mul, ← zpow_mul, mul_comm]
-  have key2 : a ^ j = b ^ i := by
-    have := congrArg (fun s : Subgroup.closure ({a, b} : Set H) => ((s : H) : Matrix.SpecialLinearGroup (Fin 2) R)) key
-    apply Subtype.ext
-    simpa using this
-  have key3 : (uu R (Multiplicative.ofAdd 1)) ^ ((m : ℤ) * j) = (uu R (Multiplicative.ofAdd ω)) ^ ((k : ℤ) * i) := by
-    have := congrArg (fun s : H => (s : Matrix.SpecialLinearGroup (Fin 2) R)) key2
-    simp only [a, b, Subgroup.coe_zpow] at this
-    rw [zpow_mul, zpow_mul, zpow_natCast, zpow_natCast]
-    exact this
-  rw [uu_zpow, uu_zpow] at key3
-  have key4 := congrArg Multiplicative.toAdd (uu_inj R key3)
-  simp only [toAdd_ofAdd, zsmul_eq_mul, mul_one] at key4
-  have hi0 : i ≠ 0 := by
-    rintro rfl
-    have h1 : a = 1 := by
-      have := congrArg Subtype.val hi'
-      simpa using this
-    have h2 : (uu R (Multiplicative.ofAdd 1)) ^ ((m : ℕ) : ℤ) = uu R (Multiplicative.ofAdd 0) := by
-      have := congrArg (fun s : H => (s : Matrix.SpecialLinearGroup (Fin 2) R)) h1
-      rw [zpow_natCast]
-      simp only [a] at this
-      rw [this]
-      exact (map_one (uu R)).symm
-    rw [uu_zpow] at h2
-    have h4 := congrArg Multiplicative.toAdd (uu_inj R h2)
-    simp only [toAdd_ofAdd, zsmul_eq_mul, mul_one] at h4
-    have : (m : R) = 0 := by exact_mod_cast h4
-    have : m = 0 := by exact_mod_cast this
-    omega
-  apply hω ((m : ℤ) * j) ((k : ℤ) * i) (mul_ne_zero (by exact_mod_cast hk.ne') hi0)
-  rw [key4]
+    obtain ⟨a', ha⟩ := a.property
+    obtain ⟨b', hb⟩ := b.property
+    change H.subtype (a : H) * H.subtype (b : H) = H.subtype (b : H) * H.subtype (a : H)
+    simpa only [map_mul, ha, hb] using congrArg u (mul_comm a' b')
+  let : IsCyclic P := cyclic_of_commuting_free P hcomm
+  obtain ⟨g, hg⟩ := IsCyclic.exists_generator (α := P)
+  obtain ⟨p, hp, _, hpx⟩ := H.exists_pow_mem_of_index_ne_zero
+    Subgroup.FiniteIndex.index_ne_zero (u (Multiplicative.ofAdd x))
+  obtain ⟨q, hq, _, hqy⟩ := H.exists_pow_mem_of_index_ne_zero
+    Subgroup.FiniteIndex.index_ne_zero (u (Multiplicative.ofAdd y))
+  let X : P := ⟨⟨u (Multiplicative.ofAdd x) ^ p, hpx⟩, ⟨(Multiplicative.ofAdd x) ^ p, map_pow _ _ _⟩⟩
+  let Y : P := ⟨⟨u (Multiplicative.ofAdd y) ^ q, hqy⟩, ⟨(Multiplicative.ofAdd y) ^ q, map_pow _ _ _⟩⟩
+  obtain ⟨a, ha⟩ := hg X
+  obtain ⟨b, hb⟩ := hg Y
+  change g ^ a = X at ha
+  change g ^ b = Y at hb
+  have hpow : X ^ b = Y ^ a := by
+    rw [← ha, ← hb, ← _root_.zpow_mul, ← _root_.zpow_mul, mul_comm a b]
+  have hpow' := congrArg (fun z : P => ((z : H) : SpecialLinearGroup (Fin 2) R)) hpow
+  change (u (Multiplicative.ofAdd x) ^ p) ^ b = (u (Multiplicative.ofAdd y) ^ q) ^ a at hpow'
+  have hr : ((Multiplicative.ofAdd x) ^ p) ^ b = ((Multiplicative.ofAdd y) ^ q) ^ a :=
+    (upperUnipotent_injective R) (by simpa only [map_zpow, map_pow] using hpow')
+  have hrel := congrArg Multiplicative.toAdd hr
+  change b • (p • x) = a • (q • y) at hrel
+  simp only [← natCast_zsmul, ← mul_smul] at hrel
+  have ha0 : a = 0 := (mul_eq_zero.mp (hxy _ _ hrel).2).resolve_right (by exact_mod_cast hq.ne')
+  have hX : X = 1 := by simpa [ha0] using ha.symm
+  have hX' := congrArg (fun z : P => ((z : H) : SpecialLinearGroup (Fin 2) R)) hX
+  change u (Multiplicative.ofAdd x) ^ p = 1 at hX'
+  have hx0 : (p : ℤ) • x = 0 := by
+    have h := (upperUnipotent_injective R) (show u ((Multiplicative.ofAdd x) ^ p) = u 1 by
+      simpa using hX')
+    have hx : p • x = 0 := congrArg Multiplicative.toAdd h
+    simpa only [natCast_zsmul] using hx
+  have : (p : ℤ) = 0 := (hxy p 0 (by simpa using hx0)).1
+  exact hp.ne' (by exact_mod_cast this)
 
-lemma exists_irr (K : Type) [Field K] [NumberField K] (h2 : 2 ≤ Module.finrank ℚ K) :
-    ∃ ω : NumberField.RingOfIntegers K, ∀ p q : ℤ, q ≠ 0 → (q : NumberField.RingOfIntegers K) * ω ≠ p := by
-  by_contra hcon
-  push_neg at hcon
-  have : Module.finrank ℚ K = 1 := by
-    rw [finrank_eq_one_iff_of_nonzero' (1 : K) one_ne_zero]
-    intro x
-    obtain ⟨a, b, hb, hx⟩ := IsFractionRing.div_surjective (A := NumberField.RingOfIntegers K) x
-    have hb0 : b ≠ 0 := nonZeroDivisors.ne_zero hb
-    obtain ⟨pa, qa, hqa, ha⟩ := hcon a
-    obtain ⟨pb, qb, hqb, hb'⟩ := hcon b
-    have hpb : pb ≠ 0 := by
-      rintro rfl
-      have : (qb : NumberField.RingOfIntegers K) * b = 0 := by simpa using hb'
-      rcases mul_eq_zero.mp this with h | h
-      · exact hqb (by exact_mod_cast h)
-      · exact hb0 h
-    have ha' : (qa : K) * algebraMap _ K a = pa := by
-      have := congrArg (algebraMap (NumberField.RingOfIntegers K) K) ha
-      simpa using this
-    have hb'' : (qb : K) * algebraMap _ K b = pb := by
-      have := congrArg (algebraMap (NumberField.RingOfIntegers K) K) hb'
-      simpa using this
-    refine ⟨((pa : ℚ) / qa) / ((pb : ℚ) / qb), ?_⟩
-    rw [← hx]
-    have hqa' : (qa : K) ≠ 0 := by exact_mod_cast hqa
-    have hqb' : (qb : K) ≠ 0 := by exact_mod_cast hqb
-    have hpb' : (pb : K) ≠ 0 := by exact_mod_cast hpb
-    have hbK : algebraMap (NumberField.RingOfIntegers K) K b ≠ 0 := by
-      intro h; apply hpb'; rw [← hb'', h, mul_zero]
-    have e1 : algebraMap (NumberField.RingOfIntegers K) K a = (pa : K) / qa := by
-      rw [eq_div_iff hqa']; linear_combination ha'
-    have e2 : algebraMap (NumberField.RingOfIntegers K) K b = (pb : K) / qb := by
-      rw [eq_div_iff hqb']; linear_combination hb''
-    rw [e1, e2, Rat.smul_def]
-    push_cast
-    rw [mul_one]
-  omega
+private theorem gaussian_pair :
+    ∃ x y : GaussianInt, ∀ a b : ℤ, a • x = b • y → a = 0 ∧ b = 0 := by
+  refine ⟨1, ⟨0, 1⟩, fun a b h => ⟨?_, ?_⟩⟩
+  · simpa [zsmul_eq_mul] using congrArg Zsqrtd.re h
+  · simpa [zsmul_eq_mul] using (congrArg Zsqrtd.im h).symm
 
-end OMA.S_mo_249668
+private theorem number_field_pair (K : Type*) [Field K] [NumberField K]
+    (hK : 2 ≤ Module.finrank ℚ K) :
+    ∃ x y : NumberField.RingOfIntegers K, ∀ a b : ℤ, a • x = b • y → a = 0 ∧ b = 0 := by
+  classical
+  let ι := Module.Free.ChooseBasisIndex ℤ (NumberField.RingOfIntegers K)
+  let b := NumberField.RingOfIntegers.basis K
+  have hc : Module.finrank ℚ K = Fintype.card ι := Module.finrank_eq_card_basis (NumberField.integralBasis K)
+  obtain ⟨i, j, hij⟩ := Fintype.exists_pair_of_one_lt_card (show 1 < Fintype.card ι by omega)
+  refine ⟨b i, b j, fun a c h => ⟨?_, ?_⟩⟩
+  · have hi := congrArg (fun z => b.repr z i) h
+    change (b.repr (a • b i)) i = (b.repr (c • b j)) i at hi
+    rw [map_smul, map_smul, Module.Basis.repr_self, Module.Basis.repr_self] at hi
+    simpa [Finsupp.single_apply, hij, Ne.symm hij] using hi
+  · have hj := congrArg (fun z => b.repr z j) h
+    change (b.repr (a • b i)) j = (b.repr (c • b j)) j at hj
+    rw [map_smul, map_smul, Module.Basis.repr_self, Module.Basis.repr_self] at hj
+    simpa [Finsupp.single_apply, hij, Ne.symm hij] using hj.symm
+
+end FiniteIndexTransvections
+
+open FiniteIndexTransvections
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_249668.main) := by
-  intro h
-  rcases h with ⟨H, hH, hf⟩ | ⟨K, _, _, h2, H, hH, hf⟩
-  · refine OMA.S_mo_249668.no_free GaussianInt (Zsqrtd.mk 0 1) ?_ H hH hf
-    intro p q hq h
-    have := congrArg Zsqrtd.im h
-    simp at this
-    exact hq this
-  · obtain ⟨ω, hω⟩ := OMA.S_mo_249668.exists_irr K h2
-    exact OMA.S_mo_249668.no_free _ ω hω H hH hf
+  rintro (h | ⟨K, _, _, hK, h⟩)
+  · obtain ⟨x, y, hxy⟩ := gaussian_pair
+    exact not_virtually_free hxy h
+  · obtain ⟨x, y, hxy⟩ := number_field_pair K hK
+    exact not_virtually_free hxy h
+

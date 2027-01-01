@@ -6,6 +6,7 @@ import Mathlib
 open OMA.S_oeis_a327136 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a327136.main) := by
   intro h
-  obtain ⟨a, b⟩ := h 0
-  obtain c | c : term 0 ≤ 1 ∨ 2 ≤ term 0 := by omega
-  all_goals rify at c; norm_num at a b; linarith [Real.pi_gt_three, Real.pi_lt_d4]
+  rcases h 0, h 1 with ⟨⟨a, b⟩, c, d⟩
+  suffices 2 * term 0 + 1 < term 1 ∧ term 1 < 2 * term 0 + 2 by omega
+  rify
+  constructor <;> linarith

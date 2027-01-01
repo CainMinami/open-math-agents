@@ -7,33 +7,30 @@ open Finset OMA.S_oeis_a386658
 namespace A386658
 
 -- Source: https://oeis.org/A386658
-private abbrev R := ZMod 6
-private def W (i j : ℕ) : R :=
+abbrev R := ZMod 6
+def W (i j : ℕ) : R :=
   if j = 0 then 5^(i^2) else 5^(i*(i+1)) * (5^i - j)^(j-1)
-private def T (f : ℕ → ℕ → R) (i j : ℕ) := f (i+1) j + f i (j+1)
+def T (f : ℕ → ℕ → R) (i j : ℕ) := f (i+1) j + f i (j+1)
 
-private lemma pascal (n i j : ℕ) : T^[n] W i j =
+lemma pascal (n i j : ℕ) : T^[n] W i j =
     ∑ k ∈ range (n+1), (n.choose k : R) * W (i+k) (j+(n-k)) := by
   induction n generalizing i j with
   | zero => simp
   | succ n ih =>
-    rw [Function.iterate_succ_apply', T, ih, ih, sum_range_succ' _ (n+1)]
-    simp only [Nat.choose_succ_succ', Nat.cast_add, add_mul, sum_add_distrib]
-    rw [sum_range_succ' (fun k => (n.choose k : R) * W (i+k) (j+1+(n-k))) n,
-        sum_range_succ (fun k => (n.choose (k+1) : R) * W (i+(k+1)) (j+(n+1-(k+1)))) n]
-    simp [Nat.add_right_comm i 1, Nat.add_right_comm j 1, add_assoc]
+    rw [Function.iterate_succ_apply',T,ih,ih,sum_choose_succ_mul (fun k l => W (i+k) (j+l)),add_comm]
+    simp only [Nat.add_right_comm i 1,add_assoc]
+    congr 1
     apply sum_congr rfl
     intro k hk
-    rw [show n-(k+1)+1=n-k by have := mem_range.mp hk; omega]
+    rw [show n+1-k=1+(n-k) by have := mem_range.mp hk; lia]
 
-private lemma inc (x : R) (n m : ℕ) (h : 0 < n) : x^(n + 2*m) = x^n := by
+lemma inc (x : R) (n m : ℕ) (h : 0 < n) : x^(n + 2*m) = x^n := by
   induction m with
   | zero => rfl
   | succ m ih =>
-    rw [show n+2*(m+1)=n+2*m-1+3 by omega, pow_add, show ∀ y : R, y^3 = y by decide,
-      ← pow_succ, Nat.sub_add_cancel (by omega), ih]
+    rw [show n+2*(m+1)=n+2*m-1+3 by lia,pow_add,show ∀ y : R, y^3=y by decide,← pow_succ,Nat.sub_add_cancel (by lia),ih]
 
-private lemma tile (n : ℕ) : ∀ i j : ℕ,
+lemma tile (n : ℕ) : ∀ i j : ℕ,
     (0 < i → T^[n] W (i+2) j = T^[n] W i j) ∧
     (2 ≤ j → T^[n] W i (j+6) = T^[n] W i j) := by
   induction n with
@@ -46,15 +43,16 @@ private lemma tile (n : ℕ) : ∀ i j : ℕ,
         show (i+2)*(i+2+1)=i*(i+1)+2*(2*i+3) by ring, inc _ _ _ (by positivity),
         inc _ i 1 h]
     · intro h
-      rw [if_neg (by omega), if_neg (by omega), Nat.cast_add, show ((6:ℕ):R)=0 by decide,
-        add_zero, show j+6-1=j-1+2*3 by omega, inc _ _ _ (by omega)]
+      rw [if_neg (by lia), if_neg (by lia), Nat.cast_add, show ((6:ℕ):R)=0 by decide,
+        add_zero, show j+6-1=j-1+2*3 by lia, inc _ _ _ (by lia)]
   | succ n ih =>
     intro i j
     simp only [Function.iterate_succ_apply',T]
-    exact ⟨fun h => congrArg₂ (·+·) ((ih (i+1) j).1 (by omega)) ((ih i (j+1)).1 h),
-      fun h => congrArg₂ (·+·) ((ih (i+1) j).2 h) ((ih i (j+1)).2 (by omega))⟩
+    have a := ih (i+1) j
+    have b := ih i (j+1)
+    grind
 
-private lemma cycle : T^[12] W = T^[6] W := by
+lemma cycle : T^[12] W = T^[6] W := by
   funext i j
   induction i using Nat.strong_induction_on with
   | _ i ih =>
@@ -64,10 +62,10 @@ private lemma cycle : T^[12] W = T^[6] W := by
       | _ j hj =>
         by_cases u : j < 8
         · interval_cases i <;> interval_cases j <;> decide +kernel
-        rw [show j=j-6+6 by omega, (tile _ _ _).2 (by omega),
-            (tile _ _ _).2 (by omega), hj _ (by omega)]
-    · rw [show i=i-2+2 by omega, (tile _ _ _).1 (by omega),
-        (tile _ _ _).1 (by omega), ih _ (by omega)]
+        rw [show j=j-6+6 by lia, (tile _ _ _).2 (by lia),
+            (tile _ _ _).2 (by lia), hj _ (by lia)]
+    · rw [show i=i-2+2 by lia, (tile _ _ _).1 (by lia),
+        (tile _ _ _).1 (by lia), ih _ (by lia)]
 
 end A386658
 open A386658 in
@@ -87,7 +85,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a386658.main := by
   | _ n ih =>
     by_cases h : n < 12
     · interval_cases n <;> decide +kernel
-    obtain ⟨m,rfl⟩ : ∃ m, n = m+12 := ⟨n-12,by omega⟩
+    obtain ⟨m,rfl⟩ := le_iff_exists_add'.mp (le_of_not_gt h)
     rw [Function.iterate_add_apply, cycle, ← Function.iterate_add_apply,
-      ih (m+6) (by omega) (by omega)]
-    simp [targetMod6, show (m+12)%6 = (m+6)%6 by omega]
+      ih (m+6) (by lia) (by lia)]
+    simp [targetMod6, show (m+12)%6 = (m+6)%6 by lia]

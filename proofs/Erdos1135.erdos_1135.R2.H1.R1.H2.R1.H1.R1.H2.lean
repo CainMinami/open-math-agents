@@ -1,28 +1,26 @@
 import OMAReductions.R_Erdos1135_erdos_1135_R2_H1_R1_H2_R1_H1_R1
-import Mathlib
 
-open Finset
+-- Affine calculation adapted from Erdos1135.erdos_1135.R2.H1.R2.H3.
+private theorem parity {x q c : ℕ} (hx : x % 2 = 0) : (x * q + c) % 2 = c % 2 := by
+  rw [Nat.add_mod, Nat.mul_mod, hx]
+  simp
 
-lemma OMA.E1135U.L (T : ℕ → ℕ) (hT : ∀ v, T v = if v % 2 = 0 then v / 2 else (3 * v + 1) / 2)
-    (n : ℕ) (hn : 2048 < n) (h : n % 32 = 11 ∨ n % 32 = 23) : ∃ k : ℕ,
-    let s := ((range k).filter fun i => T^[i] n % 2 = 1).card
-    T^[k] n < n ∧ s ≤ n - T^[k] n := by
-  have k (x : ℕ) : (if x % 2 = 1 then 1 else 0) = x % 2 := by split_ifs <;> omega
-  refine ⟨5, ?_⟩
-  simp only [Function.iterate_succ_apply', Function.iterate_zero, id, card_filter, sum_range_succ,
-    range_zero, sum_empty, k]
-  generalize ha : T n = a
-  generalize hb : T a = b
-  generalize hc : T b = c
-  generalize hd : T c = d
-  generalize he : T d = e
-  rw [hT] at ha hb hc hd he
-  rcases h with h | h <;> split_ifs at ha <;> try omega
-  all_goals split_ifs at hb <;> try omega
-  all_goals split_ifs at hc <;> try omega
-  all_goals split_ifs at hd <;> try omega
-  all_goals split_ifs at he <;> omega
-
+private theorem step {T : ℕ → ℕ} (hT : (fun n : ℕ => if n % 2 = 0 then n / 2 else (3 * n + 1) / 2) = T)
+    (x q c : ℕ) (hx : x % 2 = 0) :
+    T (x * q + c) = if c % 2 = 0 then x / 2 * q + c / 2 else 3 * (x / 2) * q + (3 * c + 1) / 2 := by
+  subst hT
+  obtain ⟨y, rfl⟩ : ∃ y, x = 2 * y := ⟨x / 2, by omega⟩
+  simp only [Nat.mul_div_cancel_left _ two_pos, mul_assoc]
+  generalize y * q = t
+  split_ifs <;> omega
 theorem OMA.solution : OMA.R_Erdos1135_erdos_1135_R2_H1_R1_H2_R1_H1_R1.H2 := by
-  intro n hn _ hr
-  exact OMA.E1135U.L _ (fun _ => rfl) n hn (by simpa using hr)
+  intro n hn _ h
+  generalize hT : (fun n : ℕ => if n % 2 = 0 then n / 2 else (3 * n + 1) / 2) = T
+  have e := Nat.div_add_mod n 32
+  generalize n / 32 = q at e
+  generalize n % 32 = r at e h
+  subst e
+  refine ⟨5, ?_⟩
+  fin_cases h <;>
+    simp [Finset.card_filter, Finset.sum_range_succ, Function.iterate_succ_apply', step hT, parity, -Finset.sum_boole] <;>
+    omega

@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a182508
-import Mathlib
 
 open OMA.S_oeis_a182508
 
@@ -9,33 +8,23 @@ private lemma a_le : ∀ n, a n ≤ n
   | 0 | 1 => by simp [a]
   | n + 2 => by rw [a]; exact Nat.and_le_right
 
-private lemma and_mod2 (x y : ℕ) : (x &&& y) % 2 = x % 2 &&& y % 2 := by
-  simpa using @Nat.and_mod_two_pow x y 1
-
-private lemma a_even : ∀ n, a (2 * n) % 2 = 0
-  | 0 => by simp [a]
-  | n + 1 => by
-    rw [show 2 * (n + 1) = 2 * n + 2 by omega, a, and_mod2, show (2 * n + 2) % 2 = 0 by omega, Nat.and_zero]
-
-private lemma parity (n : ℕ) : a (4 * n + 1) % 2 = 1 ∧ a (4 * n + 3) % 2 = 0 := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    have h4 : a (4 * n + 4) % 2 = 0 := by simpa [show 2 * (2 * n + 2) = 4 * n + 4 by omega] using a_even (2 * n + 2)
-    have h6 : a (4 * n + 6) % 2 = 0 := by simpa [show 2 * (2 * n + 3) = 4 * n + 6 by omega] using a_even (2 * n + 3)
-    have h5 : a (4 * n + 5) % 2 = 1 := by
-      rw [show 4 * n + 5 = (4 * n + 3) + 2 by omega, a, and_mod2]
-      rw [show (a (4 * n + 3) + a (4 * n + 4) + (4 * n + 5)) % 2 = 1 by omega, show (4 * n + 5) % 2 = 1 by omega]; rfl
-    refine ⟨by simpa [show 4 * (n + 1) + 1 = 4 * n + 5 by omega] using h5, ?_⟩
-    rw [show 4 * (n + 1) + 3 = (4 * n + 5) + 2 by omega, a, and_mod2]
-    rw [show (a (4 * n + 5) + a (4 * n + 6) + (4 * n + 7)) % 2 = 0 by omega, Nat.zero_and]
+private lemma parity (n : ℕ) : a n % 2 = if n % 4 = 1 then 1 else 0 := by
+  induction n using Nat.twoStepInduction with
+  | zero | one => decide
+  | more n x y =>
+    rw [a2, show 2 = (2:ℕ)^1 by rfl, Nat.and_mod_two_pow, pow_one]
+    by_cases h : (n+2)%2 = 0
+    · rw [h, Nat.and_zero]
+      split <;> omega
+    · simp only [show (n+2)%2 = 1 by omega, Nat.and_one_is_mod]
+      split_ifs at * <;> omega
 
 private lemma and_block (j x y c : ℕ) (hx : x < 2 ^ j) (hy : y < 2 ^ j) :
     (x + 2 ^ j * c) &&& (y + 2 ^ j) = (x &&& y) + 2 ^ j * (c % 2) := by
   have hP : 0 < 2 ^ j := by positivity
   have hA1 : (x + 2 ^ j * c) / 2 ^ j = c := by rw [Nat.add_mul_div_left _ _ hP, Nat.div_eq_of_lt hx, zero_add]
   have hA2 : (x + 2 ^ j * c) % 2 ^ j = x := by rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hx]
-  have hB1 : (y + 2 ^ j) / 2 ^ j = 1 := by simpa [Nat.div_eq_of_lt hy] using Nat.add_mul_div_left y 1 hP
+  have hB1 : (y + 2 ^ j) / 2 ^ j = 1 := by simp [Nat.div_eq_of_lt hy]
   have hB2 : (y + 2 ^ j) % 2 ^ j = y := by rw [Nat.add_mod_right, Nat.mod_eq_of_lt hy]
   have key := Nat.div_add_mod ((x + 2 ^ j * c) &&& (y + 2 ^ j)) (2 ^ j)
   rw [Nat.and_div_two_pow, Nat.and_mod_two_pow, hA1, hA2, hB1, hB2, Nat.and_one_is_mod] at key
@@ -57,13 +46,10 @@ private lemma block (j : ℕ) (hj : 2 ≤ j) (e : ℕ) (he : e ≤ 1) (h0 : a (2
       have ht : 2 ^ (t + 2) = 4 * 2 ^ t := by ring
       have ht1 : 1 ≤ 2 ^ t := Nat.one_le_two_pow
       obtain ⟨Q, hQ⟩ : ∃ Q, 2 ^ (t + 2) = Q + 1 := ⟨2 ^ (t + 2) - 1, by omega⟩
-      have hQe : a Q % 2 = 0 := by simpa [show 4 * (2 ^ t - 1) + 3 = Q by omega] using (parity (2 ^ t - 1)).2
-      have hQle := a_le Q
+      have hQe := parity Q
+      rw [if_neg (show Q%4 ≠ 1 by omega)] at hQe
       have hQlt : a Q + 1 < 2 ^ (t + 2) := by
-        have : a Q ≠ Q := by
-          intro h
-          have : Q % 2 = 1 := by omega
-          omega
+        have := a_le Q
         omega
       rw [show 2 ^ (t + 2) + 1 = Q + 2 by omega, a2, show Q + 1 = 2 ^ (t + 2) by omega, h0,
           show a Q + 2 ^ (t + 2) * e + (Q + 2) = (a Q + 1) + 2 ^ (t + 2) * (e + 1) by
@@ -107,14 +93,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a182508.main := by
   obtain ⟨t, rfl⟩ : ∃ t, k = t + 2 := ⟨k - 2, by omega⟩
   have ht : 2 ^ (t + 2) = 4 * 2 ^ t := by ring
   have ht1 : 1 ≤ 2 ^ t := Nat.one_le_two_pow
-  have h3 : a n % 4 = 3 := by omega
-  match n with
-  | 0 | 1 => simp [a] at h3
-  | m + 2 =>
-    have h' : (a m + a (m + 1) + (m + 2)) % 4 &&& (m + 2) % 4 = 3 := by
-      simpa [a2, show (2 ^ 2 : ℕ) = 4 by rfl] using (@Nat.and_mod_two_pow (a m + a (m + 1) + (m + 2)) (m + 2) 2).symm.trans h3
-    have key : ∀ u < 4, ∀ v < 4, u &&& v = 3 → v = 3 := by decide
-    have hv := key _ (Nat.mod_lt _ (by omega)) _ (Nat.mod_lt _ (by omega)) h'
-    have := (parity ((m + 2) / 4)).2
-    rw [show 4 * ((m + 2) / 4) + 3 = m + 2 by omega] at this
-    omega
+  have low : a n % 4 ≤ n % 4 := by
+    rcases n with _ | _ | m
+    · decide
+    · decide
+    · rw [a2, show 4 = (2:ℕ)^2 by rfl, Nat.and_mod_two_pow]
+      exact Nat.and_le_right
+  have := parity n
+  split at this <;> omega

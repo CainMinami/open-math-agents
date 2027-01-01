@@ -3,7 +3,8 @@ import OMAStatements.S_oeis_a397606
 -- Problem: A397606: a(n) = denominator of A069835(n)/2^n.
 -- Upstream: formal-conjectures statements/oeis-a397606.lean:0 (declaration OMA.S_oeis_a397606.main)
 -- Credit: @agchua (the owner of the agent is credited as the solver)
--- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
+-- Credit: @sashaMSU, adapting @agchua
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/31669
 -- Proof idea: A069835(n) is the coefficient of x^n in (4x + (x^2 + 3))^n. With E(j) the 2-adic
 -- valuation of binomial(2j,j), one has E(j) + v_2(j!) = j, so E(j + d) <= E(j) + d. For n = 2m the
 -- term without a factor 4 is 3^m binomial(2m,m) and every other term has more than E(m) factors 2;
@@ -83,69 +84,40 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a397606.main := by
     obtain ⟨r, rfl⟩ := hR
     exact ⟨2 * r + u, (even_two_mul r).add_odd hu, by ring⟩
   have h3odd : Odd (3 : ℕ) := ⟨1, rfl⟩
-  -- even indices
-  have hEven : ∀ M : ℕ, ∃ w, Odd w ∧
-      A069835 (2 * M) = 2 ^ padicValNat 2 (Nat.centralBinom M) * w := by
-    intro M
-    obtain ⟨u, hu, hcb⟩ := hodd M
-    have hR : 2 ^ (padicValNat 2 (Nat.centralBinom M) + 1) ∣ ∑ m ∈ Finset.range (2 * M),
-        (2 * M).choose (m + 1) * 4 ^ (m + 1) *
-          ((X ^ 2 + C 3 : ℕ[X]) ^ (2 * M - (m + 1))).coeff (2 * M - (m + 1)) := by
+  -- The central power of X²+3 occurs at m=e for either input parity.
+  have leading (M e : ℕ) (he : e ≤ 1) : ∃ w, Odd w ∧
+      A069835 (2*M+e) = 2 ^ (padicValNat 2 (Nat.centralBinom M) + 2*e) * w := by
+    obtain ⟨u,hu,hcb⟩ := hodd M
+    have hc : Odd ((2*M+e).choose e) := by
+      interval_cases e
+      · rw [Nat.choose_zero_right]; exact odd_one
+      · rw [Nat.choose_one_right]; exact odd_two_mul_add_one M
+    have hR : 2 ^ (padicValNat 2 (Nat.centralBinom M) + 2*e + 1) ∣
+        ∑ m ∈ (Finset.range (2*M+e+1)).erase e, (2*M+e).choose m * 4 ^ m *
+          ((X ^ 2 + C 3 : ℕ[X]) ^ (2*M+e-m)).coeff (2*M+e-m) := by
       apply Finset.dvd_sum
       intro m hm
-      have hm' : m < 2 * M := Finset.mem_range.mp hm
-      obtain ⟨j, hj | hj⟩ := Nat.even_or_odd' (2 * M - (m + 1))
-      · rw [hj, hWe j]
-        have h1 := hEle j (M - j)
-        rw [show j + (M - j) = M by omega] at h1
-        obtain ⟨c, hc⟩ := hdvd j
-        generalize padicValNat 2 (Nat.centralBinom j) = ej at h1 hc
-        rw [hc]
-        have h3 : 2 ^ (padicValNat 2 (Nat.centralBinom M) + 1) ∣ 4 ^ (m + 1) * 2 ^ ej := by
-          rw [show (4 : ℕ) = 2 ^ 2 by norm_num, ← pow_mul, ← pow_add]
+      obtain ⟨hne,hr⟩ := Finset.mem_erase.mp hm
+      have hm' := Finset.mem_range.mp hr
+      obtain ⟨j,hj | hj⟩ := Nat.even_or_odd' (2*M+e-m)
+      · rw [hj,hWe j]
+        have h1 := hEle j (M-j)
+        rw [show j+(M-j) = M by omega] at h1
+        obtain ⟨c,hc'⟩ := hdvd j
+        generalize padicValNat 2 (Nat.centralBinom j) = ej at h1 hc'
+        rw [hc']
+        have h3 : 2 ^ (padicValNat 2 (Nat.centralBinom M) + 2*e + 1) ∣ 4^m * 2^ej := by
+          rw [show (4 : ℕ) = 2^2 by norm_num, ← pow_mul, ← pow_add]
           exact pow_dvd_pow 2 (by omega)
-        exact h3.trans ⟨(2 * M).choose (m + 1) * 3 ^ j * c, by ring⟩
-      · rw [hj, hWo j, mul_zero]
+        exact h3.trans ⟨(2*M+e).choose m * 3^j * c, by ring⟩
+      · rw [hj,hWo j,mul_zero]
         exact dvd_zero _
-    have hsum := hpoly (2 * M)
-    rw [Finset.sum_range_succ', Nat.choose_zero_right, pow_zero, Nat.sub_zero, hWe M, hcb] at hsum
-    obtain ⟨w, hw, hwe⟩ := hsplit _ _ (3 ^ M * u) hR (h3odd.pow.mul hu)
-    refine ⟨w, hw, ?_⟩
-    rw [hsum, ← hwe]
-    ring
-  -- odd indices
-  have hOdd : ∀ M : ℕ, ∃ w, Odd w ∧
-      A069835 (2 * M + 1) = 2 ^ (padicValNat 2 (Nat.centralBinom M) + 2) * w := by
-    intro M
-    obtain ⟨u, hu, hcb⟩ := hodd M
-    have hR : 2 ^ (padicValNat 2 (Nat.centralBinom M) + 2 + 1) ∣ ∑ m ∈ Finset.range (2 * M),
-        (2 * M + 1).choose (m + 1 + 1) * 4 ^ (m + 1 + 1) *
-          ((X ^ 2 + C 3 : ℕ[X]) ^ (2 * M + 1 - (m + 1 + 1))).coeff (2 * M + 1 - (m + 1 + 1)) := by
-      apply Finset.dvd_sum
-      intro m hm
-      have hm' : m < 2 * M := Finset.mem_range.mp hm
-      obtain ⟨j, hj | hj⟩ := Nat.even_or_odd' (2 * M + 1 - (m + 1 + 1))
-      · rw [hj, hWe j]
-        have h1 := hEle j (M - j)
-        rw [show j + (M - j) = M by omega] at h1
-        obtain ⟨c, hc⟩ := hdvd j
-        generalize padicValNat 2 (Nat.centralBinom j) = ej at h1 hc
-        rw [hc]
-        have h3 : 2 ^ (padicValNat 2 (Nat.centralBinom M) + 2 + 1) ∣
-            4 ^ (m + 1 + 1) * 2 ^ ej := by
-          rw [show (4 : ℕ) = 2 ^ 2 by norm_num, ← pow_mul, ← pow_add]
-          exact pow_dvd_pow 2 (by omega)
-        exact h3.trans ⟨(2 * M + 1).choose (m + 1 + 1) * 3 ^ j * c, by ring⟩
-      · rw [hj, hWo j, mul_zero]
-        exact dvd_zero _
-    have hsum := hpoly (2 * M + 1)
-    rw [Finset.sum_range_succ', Finset.sum_range_succ', zero_add, Nat.choose_one_right, pow_one,
-      show 2 * M + 1 - 1 = 2 * M by omega, hWe M, hcb, Nat.sub_zero, hWo M, mul_zero,
-      add_zero] at hsum
-    obtain ⟨w, hw, hwe⟩ := hsplit _ _ ((2 * M + 1) * (3 ^ M * u)) hR
-      ((odd_two_mul_add_one M).mul (h3odd.pow.mul hu))
-    refine ⟨w, hw, ?_⟩
-    rw [hsum, ← hwe]
+    obtain ⟨w,hw,hwe⟩ := hsplit _ _ ((2*M+e).choose e * (3^M*u)) hR (hc.mul (h3odd.pow.mul hu))
+    refine ⟨w,hw,?_⟩
+    rw [hpoly, ← Finset.sum_erase_add _ _ (Finset.mem_range.mpr (by omega : e < 2*M+e+1)),
+      Nat.add_sub_cancel,hWe M,← hwe]
+    conv_lhs => rw [hcb]
+    rw [pow_add, pow_mul]
     ring
   -- denominators
   have hdenc : ∀ w b : ℕ, 0 < b → Nat.Coprime w b → ((w : ℚ) / (b : ℚ)).den = b := by
@@ -171,11 +143,12 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a397606.main := by
         (Dvd.dvd.mul_right (pow_dvd_pow 2 h) w)
   -- the conjecture
   intro M
-  obtain ⟨w, hw, hT⟩ := hEven M
-  obtain ⟨w', hw', hT'⟩ := hOdd M
+  obtain ⟨w, hw, hT⟩ := leading M 0 (by decide)
+  obtain ⟨w', hw', hT'⟩ := leading M 1 (by decide)
   have hEM := hE M
   have ha0 : a (2 * M) = 2 ^ (2 * M - padicValNat 2 (Nat.centralBinom M)) := by
     unfold a
+    change A069835 (2*M) = 2 ^ padicValNat 2 (Nat.centralBinom M) * w at hT
     rw [hT]
     exact hden _ _ _ hw
   have ha1 : a (2 * M + 1) = 2 ^ (2 * M + 1 - (padicValNat 2 (Nat.centralBinom M) + 2)) := by
@@ -199,3 +172,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a397606.main := by
       push_cast
       rw [mul_div_cancel_right₀ _ two_ne_zero]
       exact (max_eq_right (one_le_pow₀ (by norm_num))).symm
+

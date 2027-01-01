@@ -47,18 +47,15 @@ theorem flip_twice {n h : ℕ} (f : Form n h) : flip (flip f) = f := by
 def metaEq {n : ℕ} (a b : Info n) :=
   a.size = b.size ∧ a.free = b.free ∧ (a.well ↔ b.well)
 
+def dual {n : ℕ} (p : Prop) (a b : Info n) :=
+  metaEq a b ∧ (∀ ρ, a.holds ρ → ¬ b.holds ρ) ∧
+    (p → ∀ ρ, b.holds ρ ↔ ¬ a.holds ρ)
+
 theorem fold_props {n : ℕ} (w : Fin n → ℕ) (qs : List (Bool × Fin n))
-    (a b : Info n) (hm : metaEq a b)
-    (hd : ∀ ρ, a.holds ρ → ¬ b.holds ρ)
-    (hc : (∀ ρ, b.holds ρ ↔ ¬ a.holds ρ) ∨ True) :
-    metaEq (qs.foldr (quantify w) a) ((qs.map flipQ).foldr (quantify w) b) ∧
-      (∀ ρ, (qs.foldr (quantify w) a).holds ρ →
-        ¬ ((qs.map flipQ).foldr (quantify w) b).holds ρ) ∧
-      ((∀ ρ, b.holds ρ ↔ ¬ a.holds ρ) →
-        ∀ ρ, ((qs.map flipQ).foldr (quantify w) b).holds ρ ↔
-          ¬ (qs.foldr (quantify w) a).holds ρ) := by
+    {p : Prop} {a b : Info n} (h : dual p a b) :
+    dual p (qs.foldr (quantify w) a) ((qs.map flipQ).foldr (quantify w) b) := by
   induction qs with
-  | nil => exact ⟨hm, hd, id⟩
+  | nil => exact h
   | cons q qs ih =>
     rcases ih with ⟨⟨hs,hf,hw⟩,hi,hj⟩
     constructor
@@ -86,30 +83,18 @@ def isBool {n h : ℕ} (f : Form n h) : Prop :=
     | .inr _ => True
 
 theorem flip_props {n h : ℕ} (w : Fin n → ℕ) (f : Form n h) :
-    metaEq (info w h f) (info w h (flip f)) ∧
-    (∀ ρ, (info w h f).holds ρ → ¬ (info w h (flip f)).holds ρ) ∧
-    (isBool f → ∀ ρ, (info w h (flip f)).holds ρ ↔ ¬ (info w h f).holds ρ) := by
+    dual (isBool f) (info w h f) (info w h (flip f)) := by
+  classical
   cases h with
   | zero => exact f.elim
   | succ h =>
-    rcases f with ⟨qs,a | ⟨k,b,v⟩⟩
-    · have ht : ∀ ρ, (atomInfo w a).holds ρ → ¬ (atomInfo w (!a.1,a.2)).holds ρ := by
-        rcases a with ⟨a,s,t⟩
-        cases a <;> simp [atomInfo] <;> omega
-      have hh := fold_props w qs.val (atomInfo w a) (atomInfo w (!a.1,a.2))
-        ⟨rfl,rfl,Iff.rfl⟩ ht (.inr trivial)
-      exact ⟨hh.1, hh.2.1, fun h => False.elim h⟩
-    · have ht : ∀ ρ, (boolInfo b (fun i => info w h (v i))).holds ρ →
-          ¬ (boolInfo (fun x => !b x) (fun i => info w h (v i))).holds ρ := by
-        classical
-        simp [boolInfo]
-      have hc : ∀ ρ, (boolInfo (fun x => !b x) (fun i => info w h (v i))).holds ρ ↔
-          ¬ (boolInfo b (fun i => info w h (v i))).holds ρ := by
-        classical
-        simp [boolInfo]
-      have hh := fold_props w qs.val (boolInfo b (fun i => info w h (v i)))
-        (boolInfo (fun x => !b x) (fun i => info w h (v i))) ⟨rfl,rfl,Iff.rfl⟩ ht (.inl hc)
-      exact ⟨hh.1, hh.2.1, fun _ => hh.2.2 hc⟩
+    rcases f with ⟨qs,a | ⟨k,b,v⟩⟩ <;> simp only [info, flip, flipHead] <;>
+      apply fold_props <;> refine ⟨⟨rfl,rfl,Iff.rfl⟩, ?_, ?_⟩
+    · rcases a with ⟨a,s,t⟩
+      cases a <;> simp [atomInfo] <;> omega
+    · simp [isBool]
+    · simp [boolInfo]
+    · simp [boolInfo]
 
 theorem flip_bound {n : ℕ} (w : Fin n → ℕ) (f : Form n n) :
     Bounded w (flip f) ↔ Bounded w f := by
@@ -299,3 +284,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_451791.main := by
         rw [← pow_add]
         exact pow_le_pow_right' (by decide) (by simpa using poly_bound (h+2) hn)
       _ ≤ _ := lower h w
+

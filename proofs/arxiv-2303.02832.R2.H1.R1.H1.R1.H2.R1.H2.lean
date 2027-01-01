@@ -1,0 +1,6 @@
+import OMAReductions.R_arxiv_2303_02832_R2_H1_R1_H1_R1_H2_R1
+
+theorem OMA.solution : OMA.R_arxiv_2303_02832_R2_H1_R1_H1_R1_H2_R1.H2 := by
+  unfold OMA.R_arxiv_2303_02832_R2_H1_R1_H1_R1_H2_R1.H2
+  intros
+  omega

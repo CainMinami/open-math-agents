@@ -7,19 +7,7 @@ import Mathlib
 
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H3_R3_H2_R1_H3_R1_H2_R1.H1 := by
   intro n
-  constructor
-  · intro h
-    obtain ⟨hpos, hs⟩ := OMA.R_Erdos1052_erdos_1052_R1.sum_udiv_of_isUnitaryPerfect h
-    exact ⟨hpos, (OMA.R_Erdos1052_erdos_1052_R1.sum_udiv_eq_prod hpos.ne').symm.trans hs⟩
-  · rintro ⟨hpos, hprod⟩
-    have hs := OMA.R_Erdos1052_erdos_1052_R1.sum_udiv_eq_prod hpos.ne'
-    have hadd := OMA.R_Erdos1052_erdos_1052_R1.sum_udiv_eq_sum_proper_add hpos.ne'
-    have hsum :
-        ∑ d ∈ Finset.filter (fun d => Nat.Coprime d (n / d)) n.divisors, d = 2 * n := by
-      rw [hs, hprod]
-    have hproper : ∑ i ∈ Erdos1052.properUnitaryDivisors n, i = n := by
-      have h := hsum
-      rw [hadd] at h
-      omega
-    exact ⟨hproper, hpos⟩
-
+  have e (h : 0 < n) := (OMA.R_Erdos1052_erdos_1052_R1.sum_udiv_eq_sum_proper_add h.ne').symm.trans
+    (OMA.R_Erdos1052_erdos_1052_R1.sum_udiv_eq_prod h.ne')
+  exact ⟨fun ⟨h1, h2⟩ => ⟨h2, by rw [← e h2, h1, two_mul]⟩,
+    fun ⟨h2, h⟩ => ⟨by have := e h2; omega, h2⟩⟩

@@ -15,137 +15,67 @@ import Mathlib.Tactic.Ring
 -- Paseman's answer gives the displacement recurrence and conjectures the growth error.
 -- Credit: @mmexicann
 
-open OMA.S_mo_368162
+open OMA.S_mo_368162 Finset
 
 private theorem a_zero : a 0 = 0 := rfl
 private theorem a_one : a 1 = 1 := rfl
 
--- The settled prefix is fixed, and each moved future entry carries an earlier gap.
+-- A changed cell beyond the prefix has an index in the image of a.
+-- Only bounds on the displaced value are needed.
 private structure Stage (k : ℕ) : Prop where
   settled : ∀ i, i ≤ k + 1 → row k i = a i
-  largest : ∀ i, i ≤ k + 1 → a i ≤ a (k + 1)
   lower : k + 1 ≤ a (k + 1)
-  gap : ∀ i, 2 ≤ i → i ≤ k + 1 → a (i - 1) + 2 ≤ a i
-  untouched : ∀ i, k + 1 < i → (∀ j, j ≤ k + 1 → a j ≠ i) → row k i = i
-  carried : ∀ j, j ≤ k + 1 → k + 1 < a j → row k (a j) = a j - a (j - 1)
-
-private theorem stage_zero : Stage 0 := by
-  constructor
-  · intro i hi
-    have h : i - 1 = 0 := by omega
-    simp [a, h]
-  · intro i hi
-    by_cases h : i = 0
-    · simp [h, a_zero, a_one]
-    · have hi' : i = 1 := by omega
-      simp [hi']
-  · decide
-  · omega
-  · intros
-    rfl
-  · intro j hj h
-    by_cases h0 : j = 0
-    · simp [h0, a_zero] at h
-    · have h1 : j = 1 := by omega
-      simp [h1, a_one] at h
+  tail : ∀ i, k + 1 < i → 2 ≤ row k i ∧ row k i ≤ i ∧
+    (row k i = i ∨ (i ≤ a (k + 1) ∧ ∃ j, a j = i))
 
 private theorem extend {k : ℕ} (s : Stage k) :
     Stage (k + 1) ∧ a (k + 2) = a (k + 1) + row k (k + 2) := by
-  let p := k + 2
-  let x := row k p
-  let q := a (k + 1) + x
-  have hx : 2 ≤ x := by
-    by_cases h : ∃ j, j ≤ k + 1 ∧ a j = p
-    · obtain ⟨j, hj, he⟩ := h
-      have hpos : 2 ≤ j := by
-        by_contra hn
-        by_cases h0 : j = 0
-        · simp [h0, a_zero, p] at he
-        · have h1 : j = 1 := by omega
-          simp [h1, a_one, p] at he
-      have hi : k + 1 < a j := by rw [he]; omega
-      have hcarry := s.carried j hj hi
-      have hgap := s.gap j hpos hj
-      rw [he] at hcarry
-      change 2 ≤ row k p
-      omega
-    · have hnot : ∀ j, j ≤ k + 1 → a j ≠ p := fun j hj he => h ⟨j, hj, he⟩
-      change 2 ≤ row k p
-      rw [s.untouched p (by omega) hnot]
-      omega
-  have hpq : p < q := by
-    dsimp [p, q]
-    exact calc
-      k + 2 < (k + 1) + x := by omega
-      _ ≤ a (k + 1) + x := Nat.add_le_add_right s.lower x
-  have hqMax : a (k + 1) < q := by dsimp [q]; omega
-  have hfresh : ∀ j, j ≤ k + 1 → a j ≠ q :=
-    fun j hj => ne_of_lt (lt_of_le_of_lt (s.largest j hj) hqMax)
-  have hq : row k q = q := s.untouched q (by omega) hfresh
-  have hrow (i : ℕ) : row (k + 1) i =
-      if i = p then q else if i = q then x else row k i := by
+  let q := a (k + 1) + row k (k + 2)
+  obtain ⟨hl,hu,_⟩ := s.tail (k+2) (by omega)
+  have h := s.lower
+  have hq : row k q = q := (s.tail q (by unfold q; omega)).2.2.resolve_right
+    (fun e => by unfold q at e; omega)
+  have eq (i : ℕ) : row (k + 1) i =
+      if i = k+2 then q else if i = q then row k (k+2) else row k i := by
     rw [row]
-    change (if i = p then row k (row k (k + 1) + x) else
-      if i = row k (k + 1) + x then x else row k i) = _
-    rw [s.settled (k + 1) le_rfl]
-    change (if i = p then row k q else if i = q then x else row k i) = _
+    simp only [s.settled (k+1) le_rfl]
+    unfold q at *
     rw [hq]
-  have ha : a p = q := by
-    have he : p - 1 = k + 1 := by omega
+  have ha : a (k+2) = q := by
     unfold a
-    rw [he, hrow]
-    simp
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ha⟩
+    rw [show k+2-1 = k+1 by omega, eq, if_pos rfl]
+  refine ⟨⟨?_, ?_, ?_⟩, ha⟩
   · intro i hi
-    by_cases he : i = p
-    · subst i
-      exact (hrow p).trans (by simp [ha])
-    · rw [hrow]
-      simp [he, show i ≠ q by omega, s.settled i (by omega)]
+    rw [eq]
+    by_cases e : i = k+2
+    · simp [e,ha]
+    · rw [if_neg e, if_neg (by unfold q; omega), s.settled i (by omega)]
+  · rw [ha]
+    unfold q
+    omega
   · intro i hi
-    change a i ≤ a p
-    rw [ha]
-    by_cases he : i = p
-    · simp [he, ha]
-    · exact (s.largest i (by omega)).trans hqMax.le
-  · change p ≤ a p
-    exact ha ▸ hpq.le
-  · intro i hi₂ hi
-    by_cases he : i = p
+    rw [eq, if_neg (by omega), ha]
+    split
     · subst i
-      have hpred : p - 1 = k + 1 := by omega
-      rw [hpred, ha]
-      dsimp [q]
-      omega
-    · exact s.gap i hi₂ (by omega)
-  · intro i hi hf
-    have hp : i ≠ p := by omega
-    have hne : i ≠ q := by
-      intro he
-      exact hf p (by omega) (ha.trans he.symm)
-    rw [hrow]
-    simp [hp, hne, s.untouched i (by omega) fun j hj => hf j (by omega)]
-  · intro j hj h
-    by_cases he : j = p
-    · subst j
-      have hpred : p - 1 = k + 1 := by omega
-      rw [hpred, ha, hrow]
-      simp [show q ≠ p by omega, q]
-    · have hj' : j ≤ k + 1 := by omega
-      have hp : a j ≠ p := by omega
-      rw [hrow]
-      simp [hp, hfresh j hj', s.carried j hj' (by omega)]
+      exact ⟨hl, by unfold q; omega, .inr ⟨le_rfl, k+2, ha⟩⟩
+    · obtain ⟨l,u,e⟩ := s.tail i (by omega)
+      exact ⟨l,u,e.imp_right fun t => ⟨by unfold q; omega,t.2⟩⟩
 
 private theorem phase (k : ℕ) : Stage k := by
   induction k with
-  | zero => exact stage_zero
+  | zero =>
+    refine ⟨?_, le_rfl, fun i hi => ⟨hi,le_rfl,.inl rfl⟩⟩
+    intro i hi
+    simp [a, show i - 1 = 0 by omega]
   | succ k ih => exact (extend ih).1
 
 private theorem step_a (k : ℕ) : a (k + 2) = a (k + 1) + row k (k + 2) :=
   (extend (phase k)).2
 
-private theorem gap_a {n : ℕ} (hn : 2 ≤ n) : a (n - 1) + 2 ≤ a n :=
-  (phase (n - 1)).gap n hn (by omega)
+private theorem gap_a {n : ℕ} (hn : 2 ≤ n) : a (n - 1) + 2 ≤ a n := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
+  rw [step_a]
+  exact Nat.add_le_add_left ((phase k).tail (k+2) (by omega)).1 _
 
 private theorem strict_a : StrictMono a := by
   apply strictMono_nat_of_lt_succ
@@ -168,21 +98,16 @@ private theorem omits_two {n : ℕ} (hn : 0 < n) : a n ≠ 2 := by
 private theorem default_increment {n : ℕ} (hn : 2 ≤ n) (h : ∀ j, a j ≠ n) :
     a n = a (n - 1) + n := by
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
-  rw [step_a, (phase k).untouched (k + 2) (by omega) (fun j _ => h j)]
+  have e := ((phase k).tail (k+2) (by omega)).2.2.resolve_right
+    (fun t => t.2.elim fun j hj => h j hj)
+  rw [step_a, e]
   rfl
 
 private theorem upper_increment (n : ℕ) : a n ≤ a (n - 1) + n := by
   by_cases hn : 2 ≤ n
   · obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
-    rw [step_a, show k + 2 - 1 = k + 1 by omega]
-    apply Nat.add_le_add_left
-    by_cases h : ∃ j, j ≤ k + 1 ∧ a j = k + 2
-    · obtain ⟨j, hj, he⟩ := h
-      have hc := (phase k).carried j hj (by omega)
-      rw [he] at hc
-      rw [hc]
-      exact Nat.sub_le _ _
-    · rw [(phase k).untouched (k + 2) (by omega) (fun j hj he => h ⟨j, hj, he⟩)]
+    rw [step_a]
+    exact Nat.add_le_add_left ((phase k).tail (k+2) (by omega)).2.1 _
   · interval_cases n <;> decide
 
 private theorem consecutive_missing (n : ℕ) :
@@ -254,7 +179,7 @@ private theorem loss_step (n : ℕ) : a (n + 1) + loss (n + 1) = a n + (n + 1) :
   simp only [loss, Nat.add_sub_cancel] at hle ⊢
   omega
 
-private def lossSum (n : ℕ) : ℕ := ∑ i ∈ Finset.range n, loss (i + 1)
+private def lossSum (n : ℕ) : ℕ := ∑ i ∈ range n, loss (i + 1)
 
 private theorem total_formula (n : ℕ) :
     (a n : ℝ) + (lossSum n : ℝ) = (n : ℝ) * ((n : ℝ) + 1) / 2 := by
@@ -263,39 +188,38 @@ private theorem total_formula (n : ℕ) :
   | succ n ih =>
     have hstep : (a (n + 1) : ℝ) + (loss (n + 1) : ℝ) = a n + ((n : ℝ) + 1) := by
       exact_mod_cast loss_step n
-    simp only [lossSum, Finset.sum_range_succ, Nat.cast_add, Nat.cast_one]
+    simp only [lossSum, sum_range_succ, Nat.cast_add, Nat.cast_one]
     change (a (n + 1) : ℝ) + ((lossSum n : ℝ) + (loss (n + 1) : ℝ)) =
       ((n : ℝ) + 1) * ((n : ℝ) + 1 + 1) / 2
     nlinarith only [ih, hstep]
 
 private theorem lossSum_bound (n : ℕ) : lossSum n ≤ ((16 * n).sqrt + 1) * n := by
-  let hits := (Finset.range n).filter (fun k => 0 < loss (k + 1))
-  have hsub : hits ⊆ (Finset.range ((16 * n).sqrt + 1)).image (fun j => a j - 1) := by
+  let hits := (range n).filter (fun k => 0 < loss (k + 1))
+  have hsub : hits ⊆ (range ((16 * n).sqrt + 1)).image (fun j => a j - 1) := by
     intro i hi
-    have hh := Finset.mem_filter.mp hi
-    have hi' : i < n := Finset.mem_range.mp hh.1
+    have hh := mem_filter.mp hi
+    have hi' : i < n := mem_range.mp hh.1
     obtain ⟨j, hj⟩ := loss_hit hh.2
     have hjbound : j ≤ (16 * n).sqrt := by
       apply Nat.le_sqrt'.mpr
       apply (square_bound j).trans
       rw [hj]
       exact Nat.mul_le_mul_left 16 (by omega)
-    apply Finset.mem_image.mpr
-    exact ⟨j, Finset.mem_range.mpr (by omega), by omega⟩
+    exact mem_image.mpr ⟨j,mem_range.mpr (by omega),by omega⟩
   have hcard : hits.card ≤ (16 * n).sqrt + 1 :=
-    (Finset.card_le_card hsub).trans (Finset.card_image_le.trans_eq (Finset.card_range _))
+    (card_le_card hsub).trans (card_image_le.trans_eq (card_range _))
   have he : lossSum n = ∑ i ∈ hits, loss (i + 1) := by
     dsimp [lossSum, hits]
-    rw [Finset.sum_filter]
-    apply Finset.sum_congr rfl
+    rw [sum_filter]
+    apply sum_congr rfl
     intro i hi
     split_ifs <;> omega
   rw [he]
   calc
     _ ≤ ∑ _i ∈ hits, n := by
-      apply Finset.sum_le_sum
+      apply sum_le_sum
       intro i hi
-      have hi' := Finset.mem_range.mp (Finset.mem_filter.mp hi).1
+      have hi' := mem_range.mp (mem_filter.mp hi).1
       exact (loss_le (i + 1)).trans (by omega)
     _ = hits.card * n := by simp
     _ ≤ _ := Nat.mul_le_mul_right _ hcard
@@ -309,28 +233,19 @@ private theorem loss_normalized (n : ℕ) (hn : 0 < n) :
   have hn' : (0 : ℝ) < n := by exact_mod_cast hn
   have hSq : ((q : ℝ) ^ 2) ≤ 16 * (n : ℝ) := by
     exact_mod_cast Nat.sqrt_le' (16 * n)
-  have hRoot : Real.sqrt 16 = 4 := by
-    rw [Real.sqrt_eq_iff_mul_self_eq (by norm_num) (by norm_num)]
-    norm_num
-  have hq : (q : ℝ) ≤ 4 * (n : ℝ) ^ (1 / 2 : ℝ) := calc
-    _ ≤ Real.sqrt (16 * (n : ℝ)) := Real.le_sqrt_of_sq_le hSq
-    _ = _ := by rw [Real.sqrt_mul (by norm_num), hRoot, Real.sqrt_eq_rpow]
+  have hq := Real.le_sqrt_of_sq_le hSq
+  rw [Real.sqrt_mul (by norm_num), show Real.sqrt 16 = 4 by rw [Real.sqrt_eq_iff_mul_self_eq] <;> norm_num, Real.sqrt_eq_rpow] at hq
   have hl : (lossSum n : ℝ) ≤ ((q : ℝ) + 1) * (n : ℝ) := by
     exact_mod_cast lossSum_bound n
   have hRp : (n : ℝ) ^ (1 / 2 : ℝ) / (n : ℝ) = (n : ℝ) ^ (-(1 / 2) : ℝ) := by
     rw [show (-(1 / 2) : ℝ) = 1 / 2 - 1 by norm_num, Real.rpow_sub hn', Real.rpow_one]
-  calc
-    _ ≤ ((q : ℝ) + 1) * (n : ℝ) / (n : ℝ) ^ 2 :=
-      div_le_div_of_nonneg_right hl (by positivity)
-    _ = ((q : ℝ) + 1) / (n : ℝ) := by field_simp [hn'.ne']
-    _ ≤ (4 * (n : ℝ) ^ (1 / 2 : ℝ) + 1) / (n : ℝ) :=
-      div_le_div_of_nonneg_right (add_le_add hq le_rfl) hn'.le
-    _ = _ := by rw [add_div, mul_div_assoc, hRp]
+  rw [← hRp]
+  field_simp
+  nlinarith [mul_le_mul_of_nonneg_right hq hn'.le]
 
 private theorem growth :
     Tendsto (fun n : ℕ => (a n : ℝ) / (n : ℝ) ^ 2) atTop (𝓝 (1 / 2)) := by
-  have hinv : Tendsto (fun n : ℕ => 1 / (n : ℝ)) atTop (𝓝 0) :=
-    tendsto_one_div_atTop_nhds_zero_nat
+  have hinv := tendsto_one_div_atTop_nhds_zero_nat (𝕜 := ℝ)
   have hroot : Tendsto (fun n : ℕ => (n : ℝ) ^ (-(1 / 2) : ℝ)) atTop (𝓝 0) :=
     (tendsto_rpow_neg_atTop (by norm_num : (0 : ℝ) < 1 / 2)).comp tendsto_natCast_atTop_atTop
   have hbound : Tendsto (fun n : ℕ => 4 * (n : ℝ) ^ (-(1 / 2) : ℝ) + 1 / (n : ℝ)) atTop (𝓝 0) := by
@@ -339,14 +254,8 @@ private theorem growth :
     apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hbound
     · exact Eventually.of_forall fun n => by positivity
     · exact (eventually_gt_atTop (0 : ℕ)).mono fun n hn => loss_normalized n hn
-  have hconst : Tendsto (fun _ : ℕ => (1 / 2 : ℝ)) atTop (𝓝 (1 / 2)) :=
-    tendsto_const_nhds
-  have hhalf : Tendsto (fun n : ℕ => (1 / 2 : ℝ) * (1 / (n : ℝ))) atTop (𝓝 0) := by
-    simpa only [mul_zero] using hinv.const_mul (1 / 2 : ℝ)
-  have h : Tendsto
-      (fun n : ℕ => 1 / 2 + (1 / 2) * (1 / (n : ℝ)) - (lossSum n : ℝ) / (n : ℝ) ^ 2)
-      atTop (𝓝 (1 / 2)) := by
-    simpa only [add_zero, sub_zero] using (hconst.add hhalf).sub hloss
+  have h := ((hinv.const_mul (1/2:ℝ)).const_add (1/2:ℝ)).sub hloss
+  rw [mul_zero,add_zero,sub_zero] at h
   apply h.congr'
   filter_upwards [eventually_gt_atTop (0 : ℕ)] with n hn
   have hn' : (0 : ℝ) < n := by exact_mod_cast hn
@@ -358,3 +267,4 @@ private theorem growth :
 theorem OMA.solution : type_of% @OMA.S_mo_368162.main := by
   exact ⟨fun n hn k hk => (phase k).settled n (by omega), strict_a,
     fun _ hn => omits_two hn, growth⟩
+

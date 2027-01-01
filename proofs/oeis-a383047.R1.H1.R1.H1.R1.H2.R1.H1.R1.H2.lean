@@ -1,0 +1,168 @@
+import OMAReductions.R_oeis_a383047_R1_H1_R1_H1_R1_H2_R1_H1_R1
+import Mathlib
+
+/-!
+Evaluate the generating polynomials by separating the two outer
+variables after fixing the common coordinate. Modulo 100000^(m+1)
+all coefficients through m are preserved. Each residue below is
+independently checked by kernel reduction.
+-/
+
+open Finset
+
+private def acc (f : ℕ → ℕ) : ℕ → ℕ
+  | 0 => 0
+  | n+1 => acc f n + f n
+
+private def row (f : ℤ → ℕ) := acc (fun i => f ((i:ℤ)-20)) 41
+
+private def weight (f g : ℤ → ℤ → ℤ) :=
+  row fun y => (row fun x => 100000^(f x y).toNat) * (row fun x => 100000^(g x y).toNat)
+
+
+private noncomputable def box := Icc (-20:ℤ) 20
+
+private noncomputable def total (q : ℤ → ℤ → ℤ → ℤ) : ℕ :=
+  ∑ x ∈ box, ∑ y ∈ box, ∑ z ∈ box, 100000^(q x y z).toNat
+
+private theorem row_eq (f : ℤ → ℕ) : row f = ∑ x ∈ box, f x := by
+  have aux (g : ℕ → ℕ) (n : ℕ) : acc g n = ∑ i ∈ range n, g i := by
+    induction n with
+    | zero => simp [acc]
+    | succ n ih => rw [acc,ih,sum_range_succ]
+  unfold row
+  rw [aux]
+  refine sum_bij (fun i _ => (i:ℤ)-20) ?_ ?_ ?_ ?_
+  · intro i hi
+    exact mem_Icc.mpr (by have h := mem_range.mp hi; omega)
+  · intro i _ j _ h
+    omega
+  · intro x hx
+    have h := mem_Icc.mp hx
+    exact ⟨(x+20).toNat,mem_range.mpr (by omega),by omega⟩
+  · intro i _
+    rfl
+
+private theorem weight_eq (f g : ℤ → ℤ → ℤ)
+    (hf : ∀ x y, 0 ≤ f x y) (hg : ∀ x y, 0 ≤ g x y) :
+    weight f g = total (fun x y z => f x y + g z y) := by
+  unfold weight total
+  simp only [row_eq]
+  rw [sum_comm (s := box) (t := box) (f := fun x y =>
+    ∑ z ∈ box, (100000:ℕ)^(f x y + g z y).toNat)]
+  apply sum_congr rfl
+  intro y _
+  rw [sum_mul_sum]
+  apply sum_congr rfl
+  intro x _
+  apply sum_congr rfl
+  intro z _
+  rw [Int.toNat_add (hf x y) (hg z y),pow_add]
+
+private theorem swap_last (q : ℤ → ℤ → ℤ → ℤ) :
+    total q = total (fun x y z => q x z y) := by
+  unfold total
+  exact sum_congr rfl (fun _ _ => sum_comm)
+
+private theorem truncate {u v m : ℕ} (h : v < m) :
+    u / 100000^v % 100000 = u % 100000^m / 100000^v % 100000 := by
+  rw [← Nat.mod_mul_right_div_self,← Nat.mod_mul_right_div_self,
+    Nat.mod_mod_of_dvd _ (show 100000^v*100000 ∣ 100000^m by
+      rw [← pow_succ]; exact pow_dvd_pow _ h)]
+
+private def r1 : ℕ := 560005600000000320004000000000720004800000000880008800000000320005200084000480004000000000480006400000000480004800024000320010400000000560003200000000880003600024000560007200000000320004000000000640001600072000800005200000000480006800000000240009600072000240004800000000720003600000000720005600006000440002800000000320007200000000240004800024000800007200000000320004800000000400003200056000560002400000000640004800000000560005600000000320004000000000800002000000000320005600048000240008800000000320002400000000600001200048000880005200000000320006800000000320004000024000480004000000000320004800000000480006000048000240003200000000560004400000000720007200024000320004000000000320003200000000400004400012000320004000000000400005600000000320000800048000480001200000000560005600000000160004000044000320004800000000480001200000000480002400000000320006800000000240004000000000600005600024000480002400000000240003600000000160004000048000480000800000000480006400000000160004800018000400002400000000240001200000000400004400024000280002800000000320000800000000480002000024000160004800000000160004800000000240002400008000320003600000000480002400000000240002800036000160000800000000400003600000000320003600024000240002800000000080002400000000240000800000000400004000000000200001600000000160000800024000240002400000000160002400000000160002800020000160001600000000280001600000000240002400006000080002000000000160000800000000160000400012000160001200000000080002000000000080001600008000120000400000000080000400000000040000400001
+
+set_option maxHeartbeats 2500000 in
+private theorem eval1 : weight (fun x y => x^2+x*y+y^2) (fun x y => x^2+6*y^2) % 100000^303
+    = r1 := by decide +kernel
+
+private theorem form1 : total (fun x y z => x^2+y^2+7*z^2+x*z) % 100000^303 = r1 := by
+  have t := eval1
+  rw [weight_eq _ _ (by intro x y; nlinarith only [sq_nonneg x,sq_nonneg y,sq_nonneg (x+y)])
+    (by intro x y; positivity)] at t
+  rw [swap_last]
+  have eq : (fun x y z : ℤ => x^2+z^2+7*y^2+x*y) =
+      (fun x y z => (x^2+x*y+y^2) + (z^2+6*y^2)) := by funext x y z; ring
+  rw [eq]
+  exact t
+
+private def r2 : ℕ := 560006800000000320006400000000720004800000000880007600000000320005000084000480002800000000480005200000000480004800024000320011600000000560004400000000880001800024000560007200000000320002800000000640004000072000800002200000000480006000000000240009600072000240004800000000720005400000000720006800006000440003400000000320003600000000240004800024000800007200000000320004800000000400004400056000560002400000000640004800000000560006800000000320002800000000800005000000000320006800048000240007600000000320002400000000600003000048000880004400000000320006200000000320002800024000480002800000000320004800000000480004200048000240004400000000560003800000000720007200024000320003200000000320000800000000400003800012000320006400000000400006800000000320002000048000480003000000000560006800000000160002800044000320004800000000480003000000000480002400000000320006200000000240002800000000600003200024000480002400000000240003400000000160002800048000480002000000000480005200000000160004800018000400002400000000240003000000000400004800024000280003400000000320002000000000480001400024000160004800000000160004800000000240002400008000320001800000000480002400000000240003400036000160002000000000400001800000000320002800024000240003400000000080002400000000240002000000000400002800000000200002000000000160002000024000240002400000000160002400000000160003400020000160000400000000280000400000000240002400006000080001800000000160002000000000160001000012000160001600000000080001400000000080000400008000120001000000000080000800000000040000200001
+
+set_option maxHeartbeats 2500000 in
+private theorem eval2 : weight (fun x y => x^2+x*y+y^2) (fun x y => y^2+y*x+4*x^2) % 100000^303
+    = r2 := by decide +kernel
+
+private theorem form2 : total (fun x y z => x^2+2*y^2+4*z^2+x*y+y*z) % 100000^303 = r2 := by
+  have t := eval2
+  rw [weight_eq _ _ (by intro x y; nlinarith only [sq_nonneg x,sq_nonneg y,sq_nonneg (x+y)])
+    (by intro x y; nlinarith only [sq_nonneg x,sq_nonneg y,sq_nonneg (x+y)])] at t
+  have eq : (fun x y z : ℤ => x^2+2*y^2+4*z^2+x*y+y*z) =
+      (fun x y z => (x^2+x*y+y^2) + (y^2+y*z+4*z^2)) := by funext x y z; ring
+  rw [eq]
+  exact t
+
+private def r3 : ℕ := 1400000000000000400000000000000800004000000002000008000000000800000000000000000020000000000000002000000002800000000000002400014000000000400000000000000800000000000000400008000000001400016000000000400000000000000800004000000002400004000000001600000000000000600014000000000800000000000001600000000000000800016000000000400010000000000800000000000001600004000000001600004000000000200000000000000000004000000000400000000000000600000000000000400006000000000000002000000000400000000000000600002000000000200001
+
+set_option maxHeartbeats 2500000 in
+private theorem eval3 : weight (fun x _ => x^2) (fun x y => 3*x^2+27*y^2) % 100000^101
+    = r3 := by decide +kernel
+
+private theorem form3 : total (fun x y z => x^2+3*y^2+27*z^2) % 100000^101 = r3 := by
+  have t := eval3
+  rw [weight_eq _ _ (by intro x y; positivity)
+    (by intro x y; positivity)] at t
+  rw [swap_last]
+  have eq : (fun x y z : ℤ => x^2+3*z^2+27*y^2) =
+      (fun x y z => (x^2) + (3*z^2+27*y^2)) := by funext x y z; ring
+  rw [eq]
+  exact t
+
+private def r4 : ℕ := 1800000000000000600000000000001200004000000001400008000000001600000000000000800020000000000800002000000002600000000000002400014000000000600000000000000400000000000001000008000000002200016000000001000000000000000000004000000002000004000000001200000000000000600014000000000400000000000000400000000000001600016000000000200010000000000400000000000001600004000000000800004000000000400000000000000400004000000001000000000000001000000000000000200006000000000400002000000000600000000000000200002000000000000001
+
+set_option maxHeartbeats 2500000 in
+private theorem eval4 : weight (fun x _ => 3*x^2) (fun x y => 4*x^2+7*y^2-2*x*y) % 100000^101
+    = r4 := by decide +kernel
+
+private theorem form4 : total (fun x y z => 3*x^2+4*y^2+7*z^2-2*y*z) % 100000^101 = r4 := by
+  have t := eval4
+  rw [weight_eq _ _ (by intro x y; positivity)
+    (by intro x y; nlinarith only [sq_nonneg x,sq_nonneg y,sq_nonneg (x-y)])] at t
+  rw [swap_last]
+  have eq : (fun x y z : ℤ => 3*x^2+4*z^2+7*y^2-2*z*y) =
+      (fun x y z => (3*x^2) + (4*z^2+7*y^2-2*z*y)) := by funext x y z; ring
+  rw [eq]
+  exact t
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 5000000 in
+private theorem table : ∀ n : Fin 303, let d := n.val
+    152 < d → ¬ 4 ∣ d → ¬ 9 ∣ d → ¬ 25 ∣ d → ¬ 49 ∣ d → ¬ 121 ∣ d → ¬ 169 ∣ d → ¬ 289 ∣ d →
+    d ∉ ([154, 157, 163, 165, 166, 174, 178, 181, 183, 187, 190, 193, 199, 201, 205, 210, 211, 214, 217, 219, 226, 237, 238, 241, 246, 247, 255, 259, 262, 265, 271, 273, 274, 277, 282, 283, 286, 291, 298, 301] : List ℕ) →
+    if 3 ∣ d then r3 / 100000^(d/3) % 100000 = r4 / 100000^(d/3) % 100000
+    else r1 / 100000^d % 100000 = r2 / 100000^d % 100000 := by
+  decide +kernel
+
+theorem OMA.solution : OMA.R_oeis_a383047_R1_H1_R1_H1_R1_H2_R1_H1_R1.H2 := by
+  intro d lo hi sf off
+  have avoid (k : ℕ) (hk : 2 ≤ k) : ¬ k*k ∣ d := by
+    intro bad
+    have := Nat.isUnit_iff.mp (sf k bad)
+    omega
+  have t := table ⟨d,by omega⟩ lo
+    (avoid 2 (by decide)) (avoid 3 (by decide)) (avoid 5 (by decide)) (avoid 7 (by decide)) (avoid 11 (by decide)) (avoid 13 (by decide)) (avoid 17 (by decide))
+    off
+  change (if 3 ∣ d then
+    total (fun x y z => x^2+3*y^2+27*z^2) / 100000^(d/3) % 100000 =
+      total (fun x y z => 3*x^2+4*y^2+7*z^2-2*y*z) / 100000^(d/3) % 100000
+    else
+    total (fun x y z => x^2+y^2+7*z^2+x*z) / 100000^d % 100000 =
+      total (fun x y z => x^2+2*y^2+4*z^2+x*y+y*z) / 100000^d % 100000)
+  change (if 3 ∣ d then r3 / 100000^(d/3) % 100000 = r4 / 100000^(d/3) % 100000
+    else r1 / 100000^d % 100000 = r2 / 100000^d % 100000) at t
+  split_ifs at t ⊢
+  · rw [truncate (by omega : d/3 < 101),form3,truncate (u := total (fun x y z => 3*x^2+4*y^2+7*z^2-2*y*z))
+      (by omega : d/3 < 101),form4]
+    exact t
+  · rw [truncate (by omega : d < 303),form1,truncate (u := total (fun x y z => x^2+2*y^2+4*z^2+x*y+y*z))
+      (by omega : d < 303),form2]
+    exact t

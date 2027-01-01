@@ -31,67 +31,39 @@ private theorem convRec (n : ℕ) : a (n + 2) = ∑ p ∈ Finset.range (n+2), a 
   exact Finset.sum_congr rfl fun p hp => by
     rw [prefixCoefficient _ _ (by simp at hp; omega), prefixCoefficient _ _ (by omega)]
 
-private noncomputable abbrev Xz : PowerSeries ℤ := X
-private noncomputable def A : PowerSeries ℤ := mk a
-
-private theorem A_quad : A = 1 + C 9*Xz + Xz*A^2 + Xz^2*mk 1 := by
-  ext n
-  rcases n with _ | _ | n
-  · simp [A, Xz, a, aList]
-  · simp [coeff_X_pow_mul', coeff_succ_X_mul, A, a, aList]; rfl
-  · simp only [map_add, coeff_C_mul, coeff_X, coeff_one, coeff_succ_X_mul,
-      coeff_X_pow_mul', A, coeff_mk, Xz]
-    simp [sq, coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => a i * a j)]
-    linear_combination convRec n
-
-private noncomputable def B : PowerSeries ℤ :=
-  (1-Xz) - C 2 * Xz * (1-Xz) * A
-
-private noncomputable def G : PowerSeries ℤ := C 1 + C (-6) * Xz^1 + C (-27) * Xz^2 + C 64 * Xz^3 + C (-32) * Xz^4
-
-private theorem squareRelation : B^2 = G := by
-  have := A_quad
-  simp only [B, G, map_one, map_neg, map_ofNat] at this ⊢
-  linear_combination (-4*Xz*(1-Xz)^2) * this + (-4*Xz^3*(1-Xz)) * mk_one_mul_one_sub_eq_one ℤ
-
-private theorem derivativeMul (f g : PowerSeries ℤ) :
-    d⁄dX ℤ (f*g) = f*d⁄dX ℤ g + g*d⁄dX ℤ f := by
-  simpa only [smul_eq_mul] using (PowerSeries.derivative ℤ).leibniz f g
-
-private theorem derivativeB : d⁄dX ℤ B =
-    -1 - 2*(1-2*Xz)*A - 2*Xz*(1-Xz)*d⁄dX ℤ A := by
-  simp only [B, map_sub, Derivation.map_one_eq_zero, derivative_X, derivativeMul,
-    derivative_C]
-  simp only [map_ofNat]
-  ring
-
-private theorem derivativeG : d⁄dX ℤ G = -6 + -54 * Xz + 192 * Xz^2 + -128 * Xz^3 := by
-  simp only [G, map_add, derivative_X, derivativeMul, derivative_C, derivative_pow]
-  norm_num
-  ring
-
-private noncomputable def P : PowerSeries ℤ := C (1)*Xz^1 + C (-6)*Xz^2 + C (-27)*Xz^3 + C (64)*Xz^4 + C (-32)*Xz^5
-private noncomputable def Q : PowerSeries ℤ := C (1)*Xz^0 + C (-4)*Xz^1 + C (5)*Xz^2
-private noncomputable def R : PowerSeries ℤ := C (1)*Xz^0 + C (16)*Xz^1 + C (-32)*Xz^2 + C (16)*Xz^3
-
-private theorem differential : P*d⁄dX ℤ A + Q*A = R := by
-  have h := congrArg (d⁄dX ℤ) squareRelation
-  rw [derivative_pow, derivativeB, derivativeG] at h
-  have := squareRelation
-  apply mul_left_cancel₀ (show (4 : ℤ⟦X⟧) * (1-Xz) ≠ 0 from fun h => by simpa [Xz, map_ofNat] using congrArg constantCoeff h)
-  simp only [P, Q, R, B, G, map_one, map_neg, map_ofNat, Nat.cast_ofNat, Nat.add_one_sub_one, pow_one] at h this ⊢
-  linear_combination (-(1-Xz - 2*Xz*(1-Xz)*A))*h + 2*(-1 - 2*(1-2*Xz)*A - 2*Xz*(1-Xz)*d⁄dX ℤ A)*this
+-- Take finite differences before differentiating, as in the A177169 family.
 
 end QuadraticA177130
 
-open QuadraticA177130 PowerSeries
+open OMA.S_oeis_a177131 PowerSeries Finset QuadraticA177130
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a177131.main := by
+  let A := mk a
+  let F := 1 + 9*X + X*(A*A) - A
+  let B := 1 - X - 2*X*(1-X)*A
+  let G : ℤ⟦X⟧ := 1 - 6*X - 27*X^2 + 64*X^3 - 32*X^4
+  have q : F-X*F = -X^2 := by
+    ext (_|_|_|n) <;>
+      simp [←map_ofNat C,-eq_intCast,F,A,convRec,show a 0 = 1 by rfl,
+        show a 1 = 10 by rfl,coeff_mul _ (mk a),
+        Nat.sum_antidiagonal_eq_sum_range_succ_mk,sum_range] <;> ring
+  have s : B*B = G := by
+    unfold B G
+    unfold F at q
+    linear_combination 4*X*(1-X)*q
+  have h : 2*G*d⁄dX ℤ B = d⁄dX ℤ G * B := by rw [←s];simp;ring
+  have de : (X-6*X^2-27*X^3+64*X^4-32*X^5)*d⁄dX ℤ A+
+      (1-4*X+5*X^2)*A = 1+16*X-32*X^2+16*X^3 := by
+    apply mul_left_cancel₀ (show ((4 : ℤ⟦X⟧)*(1-X)) ≠ 0 from fun z => by simpa [map_ofNat] using congrArg constantCoeff z)
+    simp only [B,G,map_sub,map_add,derivative_pow,Derivation.map_one_eq_zero,derivative_X,
+      Derivation.leibniz,smul_eq_mul,←map_ofNat C,derivative_C] at h
+    norm_num at h
+    linear_combination -h
   intro n hn
   by_cases hsmall : n < 5
   · interval_cases n <;> decide +kernel
-  have h := congrArg (coeff n) differential
-  obtain ⟨n, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-  simp only [P, Q, R, add_mul, mul_assoc, map_add, coeff_C_mul, coeff_X_pow_mul', coeff_derivative, A, coeff_mk] at h
-  simp [coeff_X] at h ⊢
-  linear_combination h
+  have z := congrArg (coeff n) de
+  obtain ⟨k,rfl⟩ : ∃ k, n=k+5 := ⟨n-5,by omega⟩
+  simp [A,←map_ofNat C,add_mul,sub_mul,mul_assoc,coeff_X_pow_mul',coeff_derivative,
+    coeff_X_pow,-eq_intCast] at z ⊢
+  linear_combination z

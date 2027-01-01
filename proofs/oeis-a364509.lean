@@ -24,63 +24,50 @@ private lemma unitProd_coprime {p : ℕ} (hp : p.Prime) (N : ℕ) :
   have hndvd : ¬ p ∣ j := (mem_filter.mp hj).2
   exact (hp.coprime_iff_not_dvd.mpr hndvd).symm
 
+/-- If `p` is prime and `p ∤ a`, then `a` is a unit modulo `p ^ r` for any `r`. -/
+private lemma isUnit_zmod_pow_of_not_dvd {p r : ℕ} (hp : p.Prime) (a : ℕ) (ha : ¬ p ∣ a) :
+    IsUnit (a : ZMod (p ^ r)) :=
+  (ZMod.isUnit_iff_coprime a (p ^ r)).mpr ((hp.coprime_iff_not_dvd.mpr ha).symm.pow_right r)
+
 /-- `(M * p)! = unitProd p (M * p) * p^M * M!`. -/
 private lemma factorial_mul_prime (p : ℕ) (hp : 0 < p) (M : ℕ) :
     (M * p).factorial = unitProd p (M * p) * p ^ M * M.factorial := by
-  induction M with
-  | zero => simp [unitProd]
-  | succ M ih =>
-    have hstep : ((M + 1) * p).factorial =
-        (M * p).factorial * ∏ j ∈ Finset.Ioc (M * p) ((M + 1) * p), j := by
-      have h1 : ∀ k : ℕ, (M * p + k).factorial =
-          (M * p).factorial * ∏ j ∈ Finset.Ioc (M * p) (M * p + k), j := by
-        intro k
-        induction k with
-        | zero => simp
-        | succ k ihk =>
-          rw [show M * p + (k + 1) = (M * p + k) + 1 by omega, Nat.factorial_succ, ihk]
-          have hIoc : Finset.Ioc (M * p) (M * p + k + 1) =
-              insert (M * p + k + 1) (Finset.Ioc (M * p) (M * p + k)) := by
-            ext x; simp only [mem_Ioc, mem_insert]; omega
-          have hnm : M * p + k + 1 ∉ Finset.Ioc (M * p) (M * p + k) := by
-            simp only [mem_Ioc]; omega
-          rw [hIoc, prod_insert hnm]; ring
-      simpa [add_mul, one_mul] using h1 p
-    have hsplit : Finset.Ioc (M * p) ((M + 1) * p) =
-        insert ((M + 1) * p) ((Finset.Ioc (M * p) ((M + 1) * p)).filter (fun j => ¬ p ∣ j)) := by
+  -- Direct product decomposition: split Icc 1 (M*p) into p-divisible and non-p-divisible products.
+  have hfact : ∀ N : ℕ, N.factorial = ∏ j ∈ Finset.Icc 1 N, j := by
+    intro N
+    rw [Nat.factorial_eq_prod_range_add_one]
+    have himage : (Finset.range N).image (fun i => i + 1) = Finset.Icc 1 N := by
       ext j
-      simp only [mem_Ioc, mem_insert, mem_filter]
+      simp only [Finset.mem_image, Finset.mem_range, Finset.mem_Icc]
       constructor
-      · intro ⟨h1, h2⟩
-        by_cases hd : p ∣ j
-        · left
-          rcases hd with ⟨k, rfl⟩
-          have hk1 : M < k := by nlinarith
-          have hk2 : k ≤ M + 1 := by nlinarith
-          have : k = M + 1 := by omega
-          rw [this, mul_comm]
-        · right; exact ⟨⟨h1, h2⟩, hd⟩
-      · rintro (rfl | ⟨⟨h1, h2⟩, _⟩)
-        · exact ⟨by nlinarith, le_rfl⟩
-        · exact ⟨h1, h2⟩
-    have hnm : (M + 1) * p ∉ (Finset.Ioc (M * p) ((M + 1) * p)).filter (fun j => ¬ p ∣ j) := by
-      simp only [mem_filter, not_and, not_not]; intro _; exact dvd_mul_left p (M + 1)
-    have hU : unitProd p ((M + 1) * p) =
-        unitProd p (M * p) * ∏ j ∈ (Finset.Ioc (M * p) ((M + 1) * p)).filter (fun j => ¬ p ∣ j), j := by
-      unfold unitProd
-      have hunion : (Finset.Icc 1 ((M + 1) * p)).filter (fun j => ¬ p ∣ j) =
-          (Finset.Icc 1 (M * p)).filter (fun j => ¬ p ∣ j) ∪
-          (Finset.Ioc (M * p) ((M + 1) * p)).filter (fun j => ¬ p ∣ j) := by
-        have hle : M * p ≤ (M + 1) * p := Nat.mul_le_mul_right p (Nat.le_succ M)
-        ext j; simp only [mem_union, mem_filter, mem_Icc, mem_Ioc]; omega
-      have hdisj : Disjoint ((Finset.Icc 1 (M * p)).filter (fun j => ¬ p ∣ j))
-          ((Finset.Ioc (M * p) ((M + 1) * p)).filter (fun j => ¬ p ∣ j)) := by
-        rw [Finset.disjoint_left]
-        intro j h1 h2
-        simp only [mem_filter, mem_Icc, mem_Ioc] at h1 h2; omega
-      rw [hunion, prod_union hdisj]
-    rw [hstep, hsplit, prod_insert hnm, ih, hU, pow_succ, Nat.factorial_succ]
-    ring
+      · rintro ⟨i, hi, rfl⟩; omega
+      · rintro ⟨hj1, hj2⟩; refine ⟨j - 1, by omega, by omega⟩
+    rw [← himage, Finset.prod_image (fun a _ b _ h => by omega)]
+  rw [hfact (M * p), hfact M]
+  unfold unitProd
+  rw [← Finset.prod_filter_mul_prod_filter_not (Finset.Icc 1 (M * p)) (fun j => p ∣ j) (fun j => j)]
+  have hdiv : (∏ j ∈ (Finset.Icc 1 (M * p)).filter (fun j => p ∣ j), j) =
+      p ^ M * (∏ j ∈ Finset.Icc 1 M, j) := by
+    have himage : (Finset.Icc 1 M).image (fun k => p * k) =
+        (Finset.Icc 1 (M * p)).filter (fun j => p ∣ j) := by
+      ext j
+      simp only [Finset.mem_image, Finset.mem_filter, Finset.mem_Icc]
+      constructor
+      · rintro ⟨k, ⟨hk1, hk2⟩, rfl⟩
+        refine ⟨⟨by nlinarith, ?_⟩, ⟨k, rfl⟩⟩
+        rw [mul_comm p k]
+        exact Nat.mul_le_mul hk2 (le_refl p)
+      · rintro ⟨⟨hj1, hj2⟩, k, rfl⟩
+        refine ⟨k, ⟨by nlinarith, ?_⟩, rfl⟩
+        rw [mul_comm p k] at hj2
+        exact Nat.le_of_mul_le_mul_right hj2 hp
+    rw [← himage, Finset.prod_image (fun a _ b _ h => Nat.eq_of_mul_eq_mul_left hp h)]
+    rw [Finset.prod_mul_distrib]
+    have hcard : (Finset.Icc 1 M).card = M := by
+      rw [Nat.card_Icc]; omega
+    rw [Finset.prod_const, hcard]
+  rw [hdiv]
+  ring
 
 /-- First-order expansion of `∏ (a i + d i)` when every product `d i * d j = 0`. -/
 private lemma prod_add_of_mul_eq_zero {ι R : Type*} [DecidableEq ι] [CommRing R]
@@ -111,12 +98,10 @@ private lemma sum_inv_sq_units_eq_zero {p r : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p
   have hQ_pos : 0 < Q := by positivity
   have : NeZero Q := ⟨by omega⟩
   set S := (Finset.Icc 1 Q).filter (fun j => ¬ p ∣ j)
-  have h2cop : Nat.Coprime 2 Q := (hp.coprime_iff_not_dvd.mpr (by
-    intro h; have := Nat.le_of_dvd (by decide) h; omega)).symm.pow_right r
-  have h3cop : Nat.Coprime 3 Q := (hp.coprime_iff_not_dvd.mpr (by
-    intro h; have := Nat.le_of_dvd (by decide) h; omega)).symm.pow_right r
-  have h2u : IsUnit (2 : ZMod Q) := (ZMod.isUnit_iff_coprime 2 Q).mpr h2cop
-  have h3u : IsUnit (3 : ZMod Q) := (ZMod.isUnit_iff_coprime 3 Q).mpr h3cop
+  have h2u : IsUnit (2 : ZMod Q) := isUnit_zmod_pow_of_not_dvd hp 2 (by
+    intro h; have := Nat.le_of_dvd (by decide) h; omega)
+  have h3u : IsUnit (3 : ZMod Q) := isUnit_zmod_pow_of_not_dvd hp 3 (by
+    intro h; have := Nat.le_of_dvd (by decide) h; omega)
   -- Multiplication by `2` permutes `S` modulo `Q`
   let f : ℕ → ℕ := fun j => (2 * j) % Q
   have hf_mem : ∀ j ∈ S, f j ∈ S := by
@@ -177,11 +162,9 @@ private lemma sum_inv_sq_units_eq_zero {p r : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p
       simp only [f, ZMod.natCast_mod, Nat.cast_mul, Nat.cast_ofNat]
     rw [hfj]
     have hju : IsUnit ((j : ZMod Q) ^ 2) :=
-      ((ZMod.isUnit_iff_coprime j Q).mpr
-        ((hp.coprime_iff_not_dvd.mpr (mem_filter.mp hj).2).symm.pow_right r)).pow 2
-    have h4u : IsUnit (4 : ZMod Q) := by
-      have : (4 : ZMod Q) = 2 * 2 := by norm_num
-      rw [this]; exact h2u.mul h2u
+      (isUnit_zmod_pow_of_not_dvd hp j (mem_filter.mp hj).2).pow 2
+    have h4u : IsUnit (4 : ZMod Q) := isUnit_zmod_pow_of_not_dvd hp 4 (by
+      intro h; have := Nat.le_of_dvd (by decide) h; omega)
     have hsq : (2 * (j : ZMod Q)) ^ 2 = 4 * (j : ZMod Q) ^ 2 := by ring
     rw [hsq]
     have h1 : (4 * (j : ZMod Q) ^ 2) * (4 * (j : ZMod Q) ^ 2)⁻¹ = 1 :=
@@ -227,6 +210,13 @@ private lemma block_prod_congr {p r : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (hr : 
   have hrev_img : S.image rev = S :=
     Finset.eq_of_subset_of_card_le (Finset.image_subset_iff.mpr hrev_mem)
       (by rw [Finset.card_image_of_injOn hrev_inj])
+  -- In any modulus `d`, `U^2` equals the product of `i * (Q - i)` over `S`.
+  have hU_sq_prod (d : ℕ) : (U : ZMod d) ^ 2 = ∏ i ∈ S, (i : ZMod d) * ((Q - i : ℕ) : ZMod d) := by
+    rw [Finset.prod_mul_distrib, sq]
+    have h1 : (U : ZMod d) = ∏ i ∈ S, (i : ZMod d) := by simp [U, unitProd, S]
+    have h2 : (U : ZMod d) = ∏ i ∈ S, ((Q - i : ℕ) : ZMod d) := by
+      rw [h1]; conv_lhs => rw [← hrev_img]; exact Finset.prod_image hrev_inj
+    rw [← h1, ← h2]
   -- Compute `B^2` in `ZMod (Q^3)` using `j ↦ Q - j`
   have hB_sq : ((B : ZMod (Q ^ 3)) ^ 2) =
       ∏ j ∈ S, (((j : ZMod (Q ^ 3)) * ((Q - j : ℕ) : ZMod (Q ^ 3))) +
@@ -256,13 +246,7 @@ private lemma block_prod_congr {p r : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (hr : 
         (fun _ => ((t * (t + 1) : ℕ) : ZMod (Q ^ 3)) * (Q : ZMod (Q ^ 3)) ^ 2)
         (fun _ _ => by linear_combination ((t * (t + 1) : ℕ) : ZMod (Q ^ 3)) ^ 2 * hQ4)] at hB_sq
   have hprod_U2 : (∏ j ∈ S, (j : ZMod (Q ^ 3)) * ((Q - j : ℕ) : ZMod (Q ^ 3))) =
-      (U : ZMod (Q ^ 3)) ^ 2 := by
-    rw [Finset.prod_mul_distrib, sq]
-    have hU1 : (U : ZMod (Q ^ 3)) = ∏ j ∈ S, (j : ZMod (Q ^ 3)) := by simp [U, unitProd, S]
-    have hU2 : (U : ZMod (Q ^ 3)) = ∏ j ∈ S, ((Q - j : ℕ) : ZMod (Q ^ 3)) := by
-      rw [hU1]; conv_lhs => rw [← hrev_img]
-      exact Finset.prod_image hrev_inj
-    rw [← hU1, ← hU2]
+      (U : ZMod (Q ^ 3)) ^ 2 := (hU_sq_prod (Q ^ 3)).symm
   -- Show the first-order correction vanishes in `ZMod (Q^3)`
   have hcorr_zero : ∑ j ∈ S,
       (((t * (t + 1) : ℕ) : ZMod (Q ^ 3)) * (Q : ZMod (Q ^ 3)) ^ 2) *
@@ -283,12 +267,8 @@ private lemma block_prod_congr {p r : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (hr : 
           ∑ j ∈ S, ∏ i ∈ S.erase j, (i : ZMod Q) * ((Q - i : ℕ) : ZMod Q) := by
         simp [M]
       rw [hM_Q]
-      have hU2_Q : (U : ZMod Q) ^ 2 = ∏ i ∈ S, (i : ZMod Q) * ((Q - i : ℕ) : ZMod Q) := by
-        rw [Finset.prod_mul_distrib, sq]
-        have h1 : (U : ZMod Q) = ∏ i ∈ S, (i : ZMod Q) := by simp [U, unitProd, S]
-        have h2 : (U : ZMod Q) = ∏ i ∈ S, ((Q - i : ℕ) : ZMod Q) := by
-          rw [h1]; conv_lhs => rw [← hrev_img]; exact Finset.prod_image hrev_inj
-        rw [← h1, ← h2]
+      have hU2_Q : (U : ZMod Q) ^ 2 = ∏ i ∈ S, (i : ZMod Q) * ((Q - i : ℕ) : ZMod Q) :=
+        hU_sq_prod Q
       have hterm : ∀ j ∈ S,
           (∏ i ∈ S.erase j, (i : ZMod Q) * ((Q - i : ℕ) : ZMod Q)) =
           -((U : ZMod Q) ^ 2) * ((j : ZMod Q) ^ 2)⁻¹ := by
@@ -297,8 +277,7 @@ private lemma block_prod_congr {p r : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (hr : 
         have hqj : ((Q - j : ℕ) : ZMod Q) = -(j : ZMod Q) := by
           rw [Nat.cast_sub hj2, ZMod.natCast_self, zero_sub]
         have hju : IsUnit ((j : ZMod Q) ^ 2) :=
-          ((ZMod.isUnit_iff_coprime j Q).mpr
-            ((hp.coprime_iff_not_dvd.mpr (mem_filter.mp hj).2).symm.pow_right r)).pow 2
+          (isUnit_zmod_pow_of_not_dvd hp j (mem_filter.mp hj).2).pow 2
         have hmul : ((j : ZMod Q) * ((Q - j : ℕ) : ZMod Q)) *
             (∏ i ∈ S.erase j, (i : ZMod Q) * ((Q - i : ℕ) : ZMod Q)) = (U : ZMod Q) ^ 2 := by
           rw [hU2_Q, Finset.mul_prod_erase S (fun i => (i : ZMod Q) * ((Q - i : ℕ) : ZMod Q)) hj]
@@ -337,8 +316,9 @@ private lemma block_prod_congr {p r : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (hr : 
     have h2U : (2 : ZMod p) * (U : ZMod p) = 0 := by
       push_cast at h0; linear_combination h0 - hBU_p
     have hp2 : ¬ p ∣ 2 := fun h => by have := Nat.le_of_dvd (by decide) h; omega
-    have h2u : IsUnit (2 : ZMod p) := (ZMod.isUnit_iff_coprime 2 p).mpr
-      (hp.coprime_iff_not_dvd.mpr hp2).symm
+    have h2u : IsUnit (2 : ZMod p) := by
+      rw [← pow_one p]
+      exact isUnit_zmod_pow_of_not_dvd (r := 1) hp 2 hp2
     have hU0 : (U : ZMod p) = 0 := h2u.mul_left_cancel (by rw [h2U, mul_zero])
     have hpU : p ∣ U := (ZMod.natCast_eq_zero_iff U p).mp hU0
     exact (hp.coprime_iff_not_dvd.mp (unitProd_coprime hp Q).symm) hpU

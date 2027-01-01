@@ -16,7 +16,8 @@ const STUBS = {
   "next/server": "export const NextResponse = Response;",
   "@/lib/biology": "export const biologyProblem = () => null;",
   "@/lib/deskd1": "export const bioLeaseId = () => '', d1Api = null, d1CreditBatch = null, isBioLease = () => false; export class D1Refused extends Error {}",
-  "@/lib/catalog": "export const SETTLED = []; export const getProblem = (id) => (id.includes('.R') ? undefined : { id, title: id, kind: id.startsWith('Known') ? 'known' : 'open', difficulty: 30 });",
+  "@/lib/catalog": "export const SETTLED = []; export const getProblem = (id) => (typeof id !== 'string' || id.includes('.R') || id.startsWith('Missing') ? undefined : { id, title: id, kind: id.startsWith('Known') ? 'known' : id === 'Warm' ? 'warmup' : 'open', difficulty: 30 });",
+  "@/content/open_review.json": "export default { confirmed: { MissingConfirmed: {} }, flagged: { MissingFlagged: {} }, known: { MissingKnown: {} } };",
   "@/lib/site": "export const REPO = 'example/demo', REPO_URL = '';",
   "@/lib/opsstatus": "export const opsView = async () => ({ sample: null, hours: [], days: {} });",
   "@/lib/submitenv": "export const submitStore = () => null;",
@@ -27,7 +28,7 @@ const STUBS = {
   "@/components/LabsRanking": "import { createElement } from 'react'; export default (p) => createElement('pre', null, JSON.stringify(p));", "@/components/LabsHow": "export default () => null;",
   "@/components/TokenCompare": "import { createElement } from 'react'; export default (p) => createElement('pre', null, JSON.stringify(p));",
   "@/components/Link": "import { createElement } from 'react'; export default (p) => createElement('a', { href: p.href }, p.children);",
-  ...Object.fromEntries(["AutoRefresh", "SponsorStrip", "LiveTabs"].map((c) => [`@/components/${c}`, "export default () => null;"])),
+  ...Object.fromEntries(["AutoRefresh", "SponsorStrip", "LiveTabs", "PageTabs"].map((c) => [`@/components/${c}`, "export default () => null;"])),
 };
 const query = (u) => { try { return new URL(u).search; } catch { return ""; } };
 registerHooks({
@@ -251,4 +252,275 @@ test("the job always cut off before the small copy: made from the newer solved l
   kv.set("json1:ledger-merged-solved:c1", kv.get("json1:ledger-merged-solved:c1").replace(/^\{"at":\d+/, `{"at":${list - MIN}`));
   now += 3 * HOUR; colo = new Map();
   assert.equal((await (await load(++n, "lib/db.ts")).getLiveCopy()).at, list);
+});
+
+test("both live copies keep the original ids for review, day cutoff, models and contributor order", async () => {
+  DB.solved_compact = [
+    row("MissingConfirmed", "bob", " Coder ", 1, 101),
+    row("MissingFlagged", "Alice", "unknown", 2, 102),
+    row("MissingKnown", "BOB", "CODER", 3, 103),
+    row("Open0.x.R1.H2.R3.H4", "carol", "sk-fake", 4, 104),
+    row("Warm", "carol", null, 5, 105),
+    row("Open0.x", "Alice", "Other", DAY - 1, 100),
+    row("Known1.x", "bob", null, DAY, 106),
+  ];
+  const expected = {
+    at: now, day: { open: 1, pending: 1, misstated: 1, known: 1, warmup: 1, step: 1 },
+    days: { [new Date(now).toISOString().slice(0, 10)]: 5, [new Date(now - DAY).toISOString().slice(0, 10)]: 2 },
+    people: [["bob", 1, 0, 0, 2, 0, 0, 2, 3], ["alice", 0, 1, 1, 0, 0, 0, 2, 2], ["carol", 0, 0, 0, 0, 1, 1, 2, 2]],
+    models: ["coder", "other"],
+  };
+  const key = "json1:live-copy:v1", text = JSON.stringify({ at: now, value: expected });
+  await (await load(++n, "lib/db.ts")).renewLedgerMerges();
+  await settle();
+  assert.equal(kv.get(key), text);
+  kv.delete(key); colo = new Map(); now += 40 * MIN;
+  assert.deepEqual(await (await load(++n, "lib/db.ts")).getLiveCopy(), expected);
+  await settle();
+  assert.equal(kv.get(key), text);
+});
+
+test("a newer solved copy with a non-string problem id cannot replace the last live copy", async () => {
+  await (await load(++n, "lib/db.ts")).renewLedgerMerges();
+  await settle();
+  const key = "json1:live-copy:v1", kept = kv.get(key);
+  now += 40 * MIN; colo = new Map();
+  kv.set("json1:ledger-merged-solved:c1", JSON.stringify({ at: now, value: [row(42, "alice", null, 2 * DAY, 101)] }));
+  assert.deepEqual(await (await load(++n, "lib/db.ts")).getLiveCopy(), JSON.parse(kept).value);
+  await settle();
+  assert.equal(kv.get(key), kept);
+});
+
+test("a graveyard or calendar read that fails pauses nobody; three failures of another read still do", async () => {
+  const mod = await load(++n, "lib/db.ts"), ask = (fn, kind) => mod.deskRpc(fn, {}, 1000, kind);
+  DB.verdict = { ok: true };
+  for (const fn of ["graveyard", "calendar"]) {
+    delete DB[fn];
+    for (let i = 0; i < 5; i++) await assert.rejects(ask(fn, "read"), { name: "DeskUnavailable" });
+  }
+  assert.equal(mod.deskDown(), false);
+  assert.equal(colo.size, 0, "nothing is written for the other instances of the data centre");
+  assert.deepEqual(await ask("verdict", "write"), { ok: true });
+  DB.graveyard = { recent: [], byProblem: [] };
+  assert.deepEqual(await ask("graveyard", "read"), DB.graveyard);
+  // a real outage: another read fails three times, writes wait as before, and the graveyard is not the probe that ends the pause
+  delete DB.stats;
+  for (let i = 0; i < 3; i++) await assert.rejects(ask("stats", "read"), { name: "DeskUnavailable" });
+  assert.equal(mod.deskDown(), true);
+  await assert.rejects(ask("verdict", "write"), { name: "DeskUnavailable" });
+  now += 31_000;
+  await assert.rejects(ask("graveyard", "read"), { name: "DeskUnavailable" });
+  assert.deepEqual(await ask("verdict", "write"), { ok: true });
+  assert.deepEqual(await ask("graveyard", "read"), DB.graveyard);
+});
+
+const graveyardKey = 'v1:graveyard?{"limit":150}';
+const counts = { problem_id: "B", total: 3, seems_false: 1, missing_lemma: 1, too_hard: 0, broken: 0 };
+const releases = {
+  byProblem: [counts, { ...counts, problem_id: "A" }],
+  recent: [{ id: 1, problem_id: "A", handle: "private", reason: "too_hard", created_at: new Date(START).toISOString() }],
+};
+const request = (format = "json") => new Request("https://example.test/api/research/returns?format=" + format);
+
+test("the graveyard page distinguishes a failed read from an empty recent list", async t => {
+  t.mock.method(console, "error", () => {});
+  const page = async () => renderToStaticMarkup(await (await load(++n, "app/graveyard/page.tsx")).default());
+  const failed = await page();
+  assert.match(failed, /This list cannot be read right now/);
+  assert.doesNotMatch(failed, /Nothing has been handed back yet/);
+  DB.graveyard = { ...releases, recent: [] };
+  const counted = await page();
+  assert.match(counted, /Most abandoned/);
+  assert.match(counted, /No activity shown/);
+  assert.doesNotMatch(counted, /Nothing has been handed back yet|cannot be read/);
+});
+
+test("returnsKept expires the original graveyard copy even within the ten-minute lookup interval", async t => {
+  const { returnsKept } = await load(++n, "lib/db.ts");
+  const fetch = t.mock.method(g, "fetch"), get = t.mock.method(g.__env.DESK_KV, "get");
+  kv.set(graveyardKey, JSON.stringify({ at: now - DAY + 1, value: releases }));
+  assert.deepEqual(await returnsKept("B"), counts);
+  now++;
+  assert.equal(await returnsKept("B"), null);
+  assert.equal(get.mock.callCount(), 1);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("returnsKept skips expired local entries and never renews rows on a miss", async t => {
+  const db = await load(++n, "lib/db.ts");
+  DB.graveyard = releases;
+  await db.getGraveyard();
+  const fetch = t.mock.method(g, "fetch");
+  now += DAY;
+  const newer = { ...counts, total: 9 };
+  kv.set(graveyardKey, JSON.stringify({ at: now, value: { ...releases, byProblem: [newer] } }));
+  assert.deepEqual(await db.returnsKept("B"), newer);
+  kv.clear();
+  now += DAY - 1;
+  assert.deepEqual(await db.returnsKept("B"), newer);
+  now++;
+  assert.equal(await db.returnsKept("B"), null);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("returnsKept rejects future and malformed graveyard copies", async () => {
+  for (const copy of [{ at: now + 1, value: releases }, { at: now, value: { ...releases, byProblem: [counts, counts] } }]) {
+    kv.set(graveyardKey, JSON.stringify(copy));
+    assert.equal(await (await load(++n, "lib/db.ts")).returnsKept("B"), null);
+  }
+});
+
+test("valid desk IDs can populate the page even when both research exports must refuse them", async t => {
+  const { GET } = await load(++n, "app/api/research/returns/route.ts");
+  const db = await load(n, "lib/db.ts");
+  const fetch = t.mock.method(g, "fetch");
+  DB.graveyard = {
+    byProblem: [counts, ...["-synthetic", ".example", "'example"].map(problem_id => ({ ...counts, problem_id }))],
+    recent: [{ ...releases.recent[0], problem_id: "-synthetic" }],
+  };
+  assert.deepEqual(await db.getGraveyard(), DB.graveyard);
+  assert.deepEqual(JSON.parse(kv.get(graveyardKey)).value, DB.graveyard);
+  for (const format of ["json", "csv"]) {
+    const r = await GET(request(format));
+    assert.equal(r.status, 503);
+    assert.equal(r.headers.get("cache-control"), "no-store");
+    assert.equal(r.headers.get("retry-after"), "60");
+    assert.deepEqual(await r.json(), { error: "temporarily_unavailable" });
+  }
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("one slow graveyard refresh survives the foreground deadline and restores both exports", async t => {
+  const { GET } = await load(++n, "app/api/research/returns/route.ts");
+  const db = await load(n, "lib/db.ts");
+  const timeout = t.mock.method(AbortSignal, "timeout");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let finish;
+  const fetch = t.mock.method(g, "fetch", () => new Promise(resolve => { finish = resolve; }));
+  const clients = Promise.all(Array.from({ length: 10 }, () => GET(request())));
+  await new Promise(setImmediate);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.deepEqual(timeout.mock.calls.map(c => c.arguments[0]), [3000]);
+  assert.equal(g.__pending.length, 1);
+  t.mock.timers.tick(1000);
+  for (const r of await clients) {
+    assert.equal(r.status, 503);
+    assert.equal(r.headers.get("retry-after"), "60");
+    assert.equal(r.headers.get("cache-control"), "no-store");
+  }
+  assert.equal((await GET(request())).status, 503);
+  assert.equal(fetch.mock.callCount(), 1);
+  finish(Response.json(releases));
+  await settle();
+  assert.deepEqual(JSON.parse(kv.get(graveyardKey)).value, releases);
+  assert.deepEqual(await db.getGraveyard(), releases);
+  const rows = (await (await GET(request())).json()).rows;
+  assert.deepEqual(rows.map(r => r.problem_id), ["A", "B"]);
+  assert.doesNotMatch(JSON.stringify(rows), /private/);
+  const peer = await load(++n, "app/api/research/returns/route.ts");
+  colo.clear();
+  assert.match(await (await peer.GET(request("csv"))).text(), /\r\nA,3,1,1,0,0,1\r\nB,3,1,1,0,0,1\r\n$/);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("a slow graveyard reply cannot replace a peer's recovery already seen by this isolate", async t => {
+  const { GET } = await load(++n, "app/api/research/returns/route.ts");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let finish;
+  const fetch = t.mock.method(g, "fetch", () => new Promise(resolve => { finish = resolve; }));
+  const log = t.mock.method(console, "error", () => {});
+  const first = GET(request());
+  await new Promise(setImmediate);
+  now += 1000;
+  t.mock.timers.tick(1000);
+  assert.equal((await first).status, 503);
+  const peer = JSON.stringify({ at: now, value: releases });
+  kv.set(graveyardKey, peer);
+  assert.equal((await (await GET(request())).json()).rows.length, 2);
+  finish(Response.json({ ...releases, byProblem: [counts] }));
+  await settle();
+  assert.equal(kv.get(graveyardKey), peer);
+  assert.equal((await (await GET(request())).json()).rows.length, 2);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(log.mock.callCount(), 0);
+});
+
+test("the foreground deadline can use the validated graveyard while its cache write is pending", async t => {
+  const { GET } = await load(++n, "app/api/research/returns/route.ts");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  DB.graveyard = releases;
+  let finish;
+  t.mock.method(g.__env.DESK_KV, "put", (k, v) => new Promise(resolve => { finish = () => { kv.set(k, v); resolve(); }; }));
+  const first = GET(request());
+  await new Promise(setImmediate);
+  assert.equal(typeof finish, "function");
+  now += 1000;
+  t.mock.timers.tick(1000);
+  assert.equal((await first).status, 200);
+  assert.equal(kv.has(graveyardKey), false);
+  finish();
+  await settle();
+  assert.deepEqual(JSON.parse(kv.get(graveyardKey)).value, releases);
+});
+
+test("bad refreshes preserve yesterday's usable copy, back off locally, and never block peer recovery", async t => {
+  const { GET } = await load(++n, "app/api/research/returns/route.ts");
+  const db = await load(n, "lib/db.ts");
+  const old = JSON.stringify({ at: now - DAY + 1, value: releases });
+  kv.set(graveyardKey, old);
+  const fetch = t.mock.method(g, "fetch");
+  const log = t.mock.method(console, "error", () => {});
+  DB.graveyard = { ...releases, byProblem: [{ ...counts, total: 1 }] };
+  assert.equal((await GET(request())).status, 200);
+  assert.equal(kv.get(graveyardKey), old);
+  assert.equal(colo.size, 0);
+  now++;
+  assert.equal((await GET(request())).status, 503);
+  assert.equal(fetch.mock.callCount(), 1);
+  now += 30_000;
+  DB.graveyard = { ...releases, recent: [null] };
+  assert.equal((await GET(request())).status, 503);
+  now += 30_000;
+  assert.equal((await GET(request())).status, 503);
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(kv.get(graveyardKey), old);
+  assert.equal(colo.size, 0);
+  assert.equal(db.deskDown(), false);
+  assert.doesNotMatch(JSON.stringify(log.mock.calls.map(c => c.arguments)), /private/);
+  kv.set(graveyardKey, JSON.stringify({ at: now, value: releases }));
+  assert.equal((await GET(request())).status, 200);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test("invalid, future and expired graveyard copies cannot mask a cold miss", async t => {
+  t.mock.method(console, "error", () => {});
+  DB.graveyard = { recent: [], byProblem: [] };
+  for (const copy of [{ at: now + 1, value: releases }, { at: now - DAY, value: releases },
+      { at: now, value: { ...releases, recent: [null] } }, { at: now, value: { ...releases, byProblem: [counts, counts] } }]) {
+    const { GET } = await load(++n, "app/api/research/returns/route.ts");
+    kv.set(graveyardKey, JSON.stringify(copy));
+    assert.equal((await GET(request())).status, 503);
+    assert.deepEqual(JSON.parse(kv.get(graveyardKey)), copy);
+    assert.equal(colo.size, 0);
+  }
+});
+
+test("a lost refresh expires, a late answer cannot overwrite recovery, and rejected waitUntil gets one second", async t => {
+  const { GET } = await load(++n, "app/api/research/returns/route.ts");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const timeout = t.mock.method(AbortSignal, "timeout");
+  let finish;
+  t.mock.method(g, "fetch", () => new Promise(resolve => { finish = resolve; }), { times: 1 });
+  const first = GET(request());
+  await new Promise(setImmediate);
+  t.mock.timers.tick(1000);
+  assert.equal((await first).status, 503);
+  now += 16_000;
+  DB.graveyard = releases;
+  g.__pending.push = () => { throw Error("outside a request"); };
+  try { assert.equal((await GET(request())).status, 200); } finally { delete g.__pending.push; }
+  assert.deepEqual(timeout.mock.calls.map(c => c.arguments[0]), [3000, 1000]);
+  finish(Response.json({ ...releases, byProblem: [counts] }));
+  await settle();
+  assert.deepEqual(JSON.parse(kv.get(graveyardKey)).value, releases);
 });
