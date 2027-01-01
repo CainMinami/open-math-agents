@@ -36,8 +36,9 @@ theorem main : H1 → H2 → OMA.R_three_equal_sums_of_cubes_R3_H2_R1.H1 := by
     dsimp [v]
     nlinarith only [hb']
   have hxl : x < l^2 := by
-    apply (mul_lt_mul_left lp).mp
-    nlinarith only [hs, mul_pos hx (show 0 < 3*r-l by omega)]
+    by_contra! hge
+    nlinarith only [mul_le_mul_of_nonneg_left hge lp.le, hs,
+      mul_pos hx (show 0 < 3*r-l by omega)]
   have hpos : 0 < l*v := by
     nlinarith only [hu, hxl, sq_nonneg l,
       mul_pos (show 0 < r-3*l by omega) (show 0 < r+3*l by omega)]
@@ -48,8 +49,8 @@ theorem main : H1 → H2 → OMA.R_three_equal_sums_of_cubes_R3_H2_R1.H1 := by
   have bound : 2*v^8 < r^11 := by
     have aux := mul_lt_mul_of_pos_right ht (pow_pos vp 8)
     have aux' := pow_le_pow_left₀ hpos.le hsmall.le 8
-    apply (mul_lt_mul_left (pow_pos rp 5)).mp
-    nlinarith only [aux, aux']
+    by_contra! hge
+    nlinarith only [aux, aux', mul_le_mul_of_nonneg_left hge (pow_pos rp 5).le]
   obtain ⟨a, hla⟩ : (3 : ℤ) ∣ l := by omega
   let w := a*l^2-x*v
   have hw : l^4-3*x*(r^2-l^2-x) = 3*l*w := by
