@@ -566,14 +566,9 @@ theorem aQ (m : ℕ) : (a m : ℚ) = Q m := by
 
 
 theorem rec11 (k : ℕ) (hk : 11 ≤ k) : (1) * Q k + (-2) * Q (k - 1) + (-3) * Q (k - 2) + (8) * Q (k - 3) + (2) * Q (k - 4) + (-12) * Q (k - 5) + (2) * Q (k - 6) + (8) * Q (k - 7) + (-3) * Q (k - 8) + (-2) * Q (k - 9) + (1) * Q (k - 10) = 0 := by
-  obtain ⟨t, rfl | rfl⟩ : ∃ t, k = 2 * t + 11 ∨ k = 2 * t + 12 := ⟨(k - 11) / 2, by omega⟩
-  · rw [show 2 * t + 11 - 1 = 2 * t + 10 by omega, show 2 * t + 11 - 2 = 2 * t + 9 by omega, show 2 * t + 11 - 3 = 2 * t + 8 by omega, show 2 * t + 11 - 4 = 2 * t + 7 by omega, show 2 * t + 11 - 5 = 2 * t + 6 by omega, show 2 * t + 11 - 6 = 2 * t + 5 by omega, show 2 * t + 11 - 7 = 2 * t + 4 by omega, show 2 * t + 11 - 8 = 2 * t + 3 by omega, show 2 * t + 11 - 9 = 2 * t + 2 by omega, show 2 * t + 11 - 10 = 2 * t + 1 by omega]
-    simp only [Q, (show ¬ Even (2 * t + 11) from Nat.not_even_iff_odd.mpr ⟨t + 5, by ring⟩), (show Even (2 * t + 10) from ⟨t + 5, by ring⟩), (show ¬ Even (2 * t + 9) from Nat.not_even_iff_odd.mpr ⟨t + 4, by ring⟩), (show Even (2 * t + 8) from ⟨t + 4, by ring⟩), (show ¬ Even (2 * t + 7) from Nat.not_even_iff_odd.mpr ⟨t + 3, by ring⟩), (show Even (2 * t + 6) from ⟨t + 3, by ring⟩), (show ¬ Even (2 * t + 5) from Nat.not_even_iff_odd.mpr ⟨t + 2, by ring⟩), (show Even (2 * t + 4) from ⟨t + 2, by ring⟩), (show ¬ Even (2 * t + 3) from Nat.not_even_iff_odd.mpr ⟨t + 1, by ring⟩), (show Even (2 * t + 2) from ⟨t + 1, by ring⟩), (show ¬ Even (2 * t + 1) from Nat.not_even_iff_odd.mpr ⟨t + 0, by ring⟩), if_true, if_false]
-    push_cast; ring
-  · rw [show 2 * t + 12 - 1 = 2 * t + 11 by omega, show 2 * t + 12 - 2 = 2 * t + 10 by omega, show 2 * t + 12 - 3 = 2 * t + 9 by omega, show 2 * t + 12 - 4 = 2 * t + 8 by omega, show 2 * t + 12 - 5 = 2 * t + 7 by omega, show 2 * t + 12 - 6 = 2 * t + 6 by omega, show 2 * t + 12 - 7 = 2 * t + 5 by omega, show 2 * t + 12 - 8 = 2 * t + 4 by omega, show 2 * t + 12 - 9 = 2 * t + 3 by omega, show 2 * t + 12 - 10 = 2 * t + 2 by omega]
-    simp only [Q, (show Even (2 * t + 12) from ⟨t + 6, by ring⟩), (show ¬ Even (2 * t + 11) from Nat.not_even_iff_odd.mpr ⟨t + 5, by ring⟩), (show Even (2 * t + 10) from ⟨t + 5, by ring⟩), (show ¬ Even (2 * t + 9) from Nat.not_even_iff_odd.mpr ⟨t + 4, by ring⟩), (show Even (2 * t + 8) from ⟨t + 4, by ring⟩), (show ¬ Even (2 * t + 7) from Nat.not_even_iff_odd.mpr ⟨t + 3, by ring⟩), (show Even (2 * t + 6) from ⟨t + 3, by ring⟩), (show ¬ Even (2 * t + 5) from Nat.not_even_iff_odd.mpr ⟨t + 2, by ring⟩), (show Even (2 * t + 4) from ⟨t + 2, by ring⟩), (show ¬ Even (2 * t + 3) from Nat.not_even_iff_odd.mpr ⟨t + 1, by ring⟩), (show Even (2 * t + 2) from ⟨t + 1, by ring⟩), if_true, if_false]
-    push_cast; ring
-
+  by_cases h : k % 2 = 0 <;>
+    simp (disch := omega) only [Q, Nat.even_iff, if_pos, if_neg, Nat.cast_sub] <;>
+    push_cast <;> ring
 
 open PowerSeries in
 theorem gf : PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 6 * (1 + X) ^ 4 : PowerSeries ℚ) = X * (88 + 1325 * X + 4478 * X ^ 2 + 12178 * X ^ 3 + 8990 * X ^ 4 + 2708 * X ^ 5 - 310 * X ^ 6 - 658 * X ^ 7 + 2 * X ^ 8 - X ^ 9) := by

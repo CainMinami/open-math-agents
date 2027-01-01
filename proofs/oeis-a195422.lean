@@ -71,33 +71,20 @@ theorem term_next (n j : ℕ) (hj : j ≤ n) :
 zero extension for j>n, so all shifts can be summed over the same range. -/
 theorem term_prev (n j : ℕ) (hn : 2≤n) :
     term (n-1) j = prev n j * term n j := by
-  by_cases hj : j<n
-  · let u := n-1-j
-    let v := n-1+j-1
-    have h₁ : n-j=u+1 := by dsimp [u]; omega
-    have h₂ : n+j-1=v+1 := by dsimp [v]; omega
-    have hu : ((u:ℕ):ℚ)+1=(n:ℚ)-j := by
-      have h : u+1+j=n := by dsimp [u]; omega
-      exact_mod_cast (show (u:ℤ)+1=n-(j:ℤ) by omega)
-    have hv : ((v:ℕ):ℚ)+1=(n:ℚ)+j-1 := by
-      exact_mod_cast (show (v:ℤ)+1=(n:ℤ)+j-1 by dsimp [v]; omega)
-    have hp₁ : (u.factorial:ℚ)≠0 := by positivity
-    have hp₂ : ((2*j).factorial:ℚ)≠0 := by positivity
-    have hp₃ : (n:ℚ)≠0 := by positivity
-    have hp₄ : (n:ℚ)+j-1≠0 := by rw [←hv]; positivity
-    have hp₅ : (n:ℚ)-j≠0 := by rw [←hu]; positivity
-    simp only [term,if_pos (by omega : j≤n-1),if_pos (by omega : j≤n),prev,
-      Nat.cast_sub (by omega : 1≤n),Nat.cast_one]
-    change (-2:ℚ)^u*(2*((n:ℚ)-1))*(v.factorial:ℚ)*(j.factorial:ℚ) /
-      ((u.factorial:ℚ)*((2*j).factorial:ℚ)) = _
-    rw [h₁,h₂,pow_succ,Nat.factorial_succ v,Nat.factorial_succ u]
+  rcases lt_trichotomy j n with hj | rfl | hj
+  · -- Parameterizing the interior by n = j + k + 1 leaves no truncated differences.
+    obtain ⟨k,hk⟩ : ∃ k, n = j+k+1 := ⟨n-(j+1),by omega⟩
+    subst n
+    simp only [term, if_pos (by omega : j ≤ j+k), if_pos (by omega : j ≤ j+k+1),
+      Nat.add_sub_cancel, Nat.add_sub_cancel_left, show j+k+1-j=k+1 by omega,
+      show j+k+1+j-1=j+k+j by omega, prev]
+    rw [fact_pred_q (show 0 < j+k+j by omega), pow_succ (-2:ℚ) k, Nat.factorial_succ k]
     push_cast
-    rw [hu,hv]
-    field_simp
-  · by_cases h : j=n
-    · subst j
-      simp [term,prev,show ¬n≤n-1 by omega]
-    · simp [term,show ¬j≤n-1 by omega,show ¬j≤n by omega]
+    have hp : 0 < (j : ℚ)+k+j := by exact_mod_cast (show 0 < j+k+j by omega)
+    field_simp (disch := first | positivity | linarith)
+    ring
+  · simp [term,prev,show ¬j≤j-1 by omega]
+  · simp [term,show ¬j≤n-1 by omega,show ¬j≤n by omega]
 
 /-- The rational multiplier whose forward difference gives the third-order recurrence. -/
 def cert (x y : ℚ) : ℚ :=
@@ -127,15 +114,13 @@ theorem local_step (n j : ℕ) (hn : 4≤n) (hj : j≤n) :
     (-(n:ℚ)+2)*term n j+((n:ℚ)^2-4*n+6)*term (n-1) j+
       2*((n:ℚ)^2-2*n+3)*term (n-2) j+8*((n:ℚ)-1)*term (n-3) j =
       cert n ((j:ℚ)+1)*term n (j+1)-cert n j*term n j := by
-  have e₂ : term (n-2) j=prev ((n:ℚ)-1) j*term (n-1) j := by
-    simpa only [show n-1-1=n-2 by omega,Nat.cast_sub (by omega : 1≤n),Nat.cast_one]
-      using term_prev (n-1) j (by omega)
-  have e₃ : term (n-3) j=prev ((n:ℚ)-2) j*term (n-2) j := by
-    simpa only [show n-2-1=n-3 by omega,Nat.cast_sub (by omega : 2≤n),Nat.cast_ofNat]
-      using term_prev (n-2) j (by omega)
-  have ff : term n (j+1)=forward n j*term n j := term_next n j hj
-  rw [e₃,e₂,term_prev n j (by omega),ff]
-  linear_combination term n j * telescoping_algebra (n:ℚ) (j:ℚ) (by exact_mod_cast hn) (by positivity)
+  rw [show n-3=n-2-1 by omega, term_prev (n-2) j (by omega),
+      show n-2=n-1-1 by omega, term_prev (n-1) j (by omega),
+      term_prev n j (by omega), term_next n j hj, Nat.sub_sub]
+  simp only [Nat.cast_sub (by omega : 1≤n),Nat.cast_sub (by omega : 2≤n),Nat.cast_ofNat,Nat.cast_one,one_add_one_eq_two]
+  have h := telescoping_algebra (n:ℚ) (j:ℚ) (by exact_mod_cast hn) (by positivity)
+  unfold forward at h
+  linear_combination term n j * h
 
 theorem order_three (n : ℕ) (hn : 4≤n) :
     (-(n:ℚ)+2)*a n+((n:ℚ)^2-4*n+6)*a (n-1)+
