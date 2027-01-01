@@ -10,9 +10,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a292273.main := by
   intro n hn
   obtain ⟨q, r, hr, rfl⟩ : ∃ q r, r < 4 ∧ n = 4 * q + r :=
     ⟨n / 4, n % 4, Nat.mod_lt _ (by omega), (Nat.div_add_mod n 4).symm⟩
-  have hI : Complex.I ^ (4 * q) = 1 := by
-    rw [show 4 * q = 2 * (2 * q) by ring, pow_mul, Complex.I_sq, pow_mul, neg_one_sq, one_pow]
-  rw [pow_add, hI, one_mul]
+  rw [Complex.I_pow_eq_pow_mod, show (4 * q + r) % 4 = r by omega]
   interval_cases r
   · have hmu : ArithmeticFunction.moebius (4 * q) = 0 :=
       ArithmeticFunction.moebius_eq_zero_of_not_squarefree
