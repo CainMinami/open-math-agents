@@ -1,63 +1,52 @@
 import OMAStatements.S_mo_247038
 
-namespace OMA
-
-open scoped BigOperators
-
-lemma catalan_ge_index (n : ℕ) : n ≤ catalan n := by
-  induction n using Nat.twoStepInduction with
-  | zero => simp
-  | one => simp
-  | more n hn hn1 =>
-      by_cases hn0 : n = 0
-      · subst n
-        norm_num [catalan_two]
-      rw [catalan_succ, Fin.sum_univ_succ, Fin.sum_univ_succ]
-      simp only [Fin.val_zero, Fin.val_succ, catalan_zero, catalan_one, one_mul,
-        Nat.sub_zero, Nat.zero_add, Nat.add_sub_cancel]
-      omega
-
-lemma orbit_neg_one (n : ℕ) :
-    (fun z : ℂ => z ^ 2 - 1)^[n] 0 = 0 ∨ (fun z : ℂ => z ^ 2 - 1)^[n] 0 = -1 := by
+private theorem le_catalan (n : ℕ) : n ≤ catalan n := by
   induction n with
   | zero => simp
-  | succ n hn =>
-      rw [Function.iterate_succ_apply']
-      rcases hn with h | h <;> rw [h] <;> norm_num
-
-end OMA
+  | succ n ih =>
+    cases n with
+    | zero => simp
+    | succ n =>
+      rw [catalan_succ', Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+        (fun i j => catalan i * catalan j), Finset.sum_range_succ]
+      simp only [Nat.sub_self, catalan_zero, mul_one]
+      have h := Finset.single_le_sum (f := fun i : ℕ => catalan i * catalan (n + 1 - i))
+        (fun i _ => Nat.zero_le _) (a := 0) (Finset.mem_range.mpr (Nat.succ_pos n))
+      simp only [catalan_zero, Nat.sub_zero, one_mul] at h
+      simp only [Nat.succ_eq_add_one] at h ih ⊢
+      omega
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_247038.main) := by
   intro h
-  have horbit : BddAbove (Set.range fun n : ℕ =>
-      ‖(fun z : ℂ => z ^ 2 + (-1 : ℂ))^[n] 0‖) := by
+  -- At c = -1 the orbit alternates between zero and -1.
+  specialize h (-1)
+  have orbit (n : ℕ) :
+      (fun z : ℂ => z ^ 2 + (-1))^[n] 0 = 0 ∨
+        (fun z : ℂ => z ^ 2 + (-1))^[n] 0 = -1 := by
+    induction n with
+    | zero => exact Or.inl rfl
+    | succ n ih =>
+      rw [Function.iterate_succ_apply']
+      rcases ih with hx | hx
+      · right
+        rw [hx]
+        norm_num
+      · left
+        rw [hx]
+        norm_num
+  obtain ⟨M, hM⟩ := h.mpr (by
     refine ⟨1, ?_⟩
     rintro _ ⟨n, rfl⟩
-    have hn := orbit_neg_one n
-    have hf : (fun z : ℂ => z ^ 2 + -1) = (fun z : ℂ => z ^ 2 - 1) := by
-      funext z
-      ring
-    rw [hf]
-    change ‖(fun z : ℂ => z ^ 2 - 1)^[n] 0‖ ≤ 1
-    rcases hn with hn | hn <;> rw [hn] <;> norm_num
-  have hs := (h (-1)).mpr horbit
-  rcases hs with ⟨M, hM⟩
-  have hbound (N : ℕ) :
-      ‖∑ n ∈ Finset.range N, (catalan n : ℂ) * (-1 : ℂ) ^ n‖ ≤ M :=
-    hM ⟨N, rfl⟩
-  have hcat (N : ℕ) : (catalan N : ℝ) ≤ 2 * M := by
-    let S : ℕ → ℂ := fun k => ∑ n ∈ Finset.range k, (catalan n : ℂ) * (-1 : ℂ) ^ n
-    have hd : ‖(catalan N : ℂ) * (-1 : ℂ) ^ N‖ ≤ ‖S (N + 1)‖ + ‖S N‖ := by
-      have heq : (catalan N : ℂ) * (-1 : ℂ) ^ N = S (N + 1) - S N := by
-        simp [S, Finset.sum_range_succ]
-      rw [heq]
-      exact norm_sub_le _ _
-    have hb1 : ‖S (N + 1)‖ ≤ M := hbound (N + 1)
-    have hb2 : ‖S N‖ ≤ M := hbound N
-    norm_num at hd
-    exact le_trans hd (by linarith)
-  obtain ⟨N, hN⟩ : ∃ N : ℕ, 2 * M < N := exists_nat_gt (2 * M)
-  have := hcat N
-  have hc := catalan_ge_index N
-  exact (not_le_of_gt hN) (le_trans (by exact_mod_cast hc) this)
-
+    rcases orbit n with hn | hn <;> simp [hn])
+  -- Bounded partial sums would bound their successive differences.
+  let S (N : ℕ) : ℂ := ∑ n ∈ Finset.range N, (catalan n : ℂ) * (-1) ^ n
+  have hS (N : ℕ) : ‖S N‖ ≤ M := hM (Set.mem_range_self N)
+  obtain ⟨n, hn⟩ := exists_nat_gt (M + M)
+  have hdiff : S (n + 1) - S n = (catalan n : ℂ) * (-1) ^ n := by
+    simp only [S, Finset.sum_range_succ, add_sub_cancel_left]
+  have hterm : ‖S (n + 1) - S n‖ = (catalan n : ℝ) := by
+    simp [hdiff, norm_pow]
+  have hcast : (n : ℝ) ≤ (catalan n : ℝ) := by exact_mod_cast le_catalan n
+  have hb := (norm_sub_le (S (n + 1)) (S n)).trans (add_le_add (hS _) (hS _))
+  rw [hterm] at hb
+  exact (not_le_of_gt hn) (hcast.trans hb)

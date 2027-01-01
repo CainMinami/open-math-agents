@@ -123,33 +123,16 @@ theorem lrun1 (l : List (Fin Q)) :
   | nil => simp [lrun, Unimodal]
   | append_singleton l b ih =>
     rw [lrun_append, ih]
-    by_cases hu : Unimodal l
-    · rw [if_pos hu]
-      simp only [Option.bind_some]
-      rcases List.eq_nil_or_concat' l with hl | ⟨l', h, rfl⟩
-      · subst hl
-        simp [δ, Unimodal]
-      · simp only [gl, Option.map_some]
-        by_cases hnd : (l' ++ [h]).IsChain (· ≤ ·)
-        · have hu2 : Unimodal (l' ++ [h] ++ [b]) := (unimodal_append _ b).2 ⟨hu, Or.inl hnd⟩
-          rw [if_pos hu2]
-          simp only [decide_eq_true hnd, Bool.not_true, δ, gl, Option.map_some]
-          congr 3
-          have e : (l' ++ [h] ++ [b]).IsChain (· ≤ ·) ↔ h ≤ b := by rw [nd_append]; simp [hnd]
-          by_cases hhb : h ≤ b
-          · simp [e.2 hhb, not_lt.2 hhb, hnd, hhb]
-          · simp [mt e.1 hhb, lt_of_not_ge hhb]
-        · have hnd2 : ¬ (l' ++ [h] ++ [b]).IsChain (· ≤ ·) := fun h2 => hnd ((nd_append _ b).1 h2).1
-          simp only [decide_eq_false hnd, Bool.not_false, δ, decide_eq_false hnd2, gl, Option.map_some, Bool.not_false]
-          by_cases hb : b ≤ h
-          · rw [if_pos hb, if_pos ((unimodal_append _ b).2 ⟨hu, Or.inr (by simpa using hb)⟩)]
-          · rw [if_neg hb, if_neg]
-            intro h2
-            rcases ((unimodal_append _ b).1 h2).2 with h3 | h3
-            · exact hnd h3
-            · exact hb (by simpa using h3)
-    · rw [if_neg hu, if_neg (fun h2 => hu ((unimodal_append l b).1 h2).1)]
-      rfl
+    simp only [unimodal_append l b, nd_append l b, gl]
+    rcases List.eq_nil_or_concat' l with rfl | ⟨t, h, rfl⟩
+    · simp [δ, Unimodal]
+    by_cases hu : Unimodal (t ++ [h])
+    · by_cases hc : (t ++ [h]).IsChain (· ≤ ·)
+      · by_cases hb : h ≤ b
+        · simp [hu, hc, δ, hb, not_lt.2 hb]
+        · simp [hu, hc, δ, hb, lt_of_not_ge hb]
+      · simp [hu, hc, δ]
+    · simp [hu]
 
 theorem lrun2 (l : List (Fin Q)) :
     lrun 2 l = if l.IsChain (· ≤ ·) then some (l.getLast?.map fun h => (h, false)) else none := by
@@ -157,20 +140,10 @@ theorem lrun2 (l : List (Fin Q)) :
   | nil => simp [lrun]
   | append_singleton l b ih =>
     rw [lrun_append, ih]
-    by_cases hu : l.IsChain (· ≤ ·)
-    · rw [if_pos hu]
-      simp only [Option.bind_some]
-      rcases List.eq_nil_or_concat' l with hl | ⟨l', h, rfl⟩
-      · subst hl
-        simp [δ]
-      · simp only [gl, Option.map_some, δ]
-        by_cases hb : h ≤ b
-        · rw [if_pos hb, if_pos ((nd_append _ b).2 ⟨hu, by simpa using hb⟩)]
-        · rw [if_neg hb, if_neg]
-          intro h2
-          exact hb (by simpa using ((nd_append _ b).1 h2).2)
-    · rw [if_neg hu, if_neg (fun h2 => hu ((nd_append l b).1 h2).1)]
-      rfl
+    simp only [nd_append l b, gl]
+    by_cases hc : l.IsChain (· ≤ ·)
+    · cases l.getLast? <;> simp [hc, δ]
+    · simp [hc]
 
 theorem lrun0 (κ : ℕ) (hκ : κ ≠ 1 ∧ κ ≠ 2) (l : List (Fin Q)) : lrun κ l = some none := by
   induction l using List.reverseRecOn with
@@ -276,7 +249,7 @@ theorem dgE_snoc {t : ℕ} (y : Fin t → Row) (r : Row) (c : ℤ) :
   congr 1
   · apply List.filterMap_congr
     intro i _
-    simp only [Function.comp, Fin.coe_castSucc, Fin.snoc_castSucc]
+    simp only [Function.comp, Fin.val_castSucc, Fin.snoc_castSucc]
   · simp only [List.filterMap_cons, List.filterMap_nil, Fin.val_last, Fin.snoc_last]
     split_ifs <;> rfl
 
@@ -288,7 +261,7 @@ theorem adE_snoc {t : ℕ} (y : Fin t → Row) (r : Row) (c : ℤ) :
   congr 1
   · apply List.filterMap_congr
     intro i _
-    simp only [Function.comp, Fin.coe_castSucc, Fin.snoc_castSucc]
+    simp only [Function.comp, Fin.val_castSucc, Fin.snoc_castSucc]
   · simp only [List.filterMap_cons, List.filterMap_nil, Fin.val_last, Fin.snoc_last]
     split_ifs <;> rfl
 
@@ -529,7 +502,7 @@ theorem good_iff {n : ℕ} (x : Fin K → Fin n → Fin Q) : good x ↔ G (fun j
   unfold good G rowOK
   simp only [alive_iff, κr, κc, κd, κa]
   rw [ad_cellsT _ _ (LP_nil _)]
-  simp only [LP0, LP1, LP2, colE]
+  simp only [LP0, LP1, colE]
   simp only [show ∀ c, adE (fun j i => x i j) c = antidiag x c from fun _ => rfl]
   simp
 
@@ -599,9 +572,9 @@ theorem sum_row (g : Row → ℕ) : ∑ r : Row, g r = ∑ c ∈ Finset.range NR
   rw [← (finFunctionFinEquiv (m := Q) (n := K)).symm.sum_comp g]
   refine Finset.sum_congr rfl (fun c _ => ?_)
   congr 1
-  all_goals funext j
-  all_goals ext
-  all_goals simp [rowOf, finFunctionFinEquiv_symm_apply_val]
+
+
+
 
 theorem E_E' : ∀ t, ∀ i < M, E t (dec i) = E' t i := by
   intro t
@@ -719,57 +692,26 @@ theorem a_tb (n : ℕ) (hn : n ≤ 8) : a n = tb n 0 := by
   rw [a_E', E'_tb n hn 0 (by decide)]
 
 
-theorem rec_small : ∀ n < 8, 7 < n → (tb n 0 : ℤ) = 7 * (tb (n - 1) 0 : ℤ) - 21 * (tb (n - 2) 0 : ℤ) + 35 * (tb (n - 3) 0 : ℤ) - 35 * (tb (n - 4) 0 : ℤ) + 21 * (tb (n - 5) 0 : ℤ) - 7 * (tb (n - 6) 0 : ℤ) + (tb (n - 7) 0 : ℤ) := by
-  decide +kernel
-
 theorem recurrence (n : ℕ) (hn : 7 < n) : (a n : ℤ) = 7 * a (n - 1) - 21 * a (n - 2) + 35 * a (n - 3) - 35 * a (n - 4) + 21 * a (n - 5) - 7 * a (n - 6) + a (n - 7) := by
-  rcases Nat.lt_or_ge n 8 with h | h
-  · have := rec_small n (by omega) hn
-    rw [a_tb n (by omega), a_tb (n - 1) (by omega), a_tb (n - 2) (by omega), a_tb (n - 3) (by omega), a_tb (n - 4) (by omega), a_tb (n - 5) (by omega), a_tb (n - 6) (by omega), a_tb (n - 7) (by omega)]
-    exact this
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-    have hr := a_rec (m + 7) (by omega)
-    simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, cf, Nat.add_sub_cancel, add_zero] at hr
-    simp only [show m + 7 - 1 = m + 6 by omega, show m + 7 - 2 = m + 5 by omega, show m + 7 - 3 = m + 4 by omega, show m + 7 - 4 = m + 3 by omega, show m + 7 - 5 = m + 2 by omega, show m + 7 - 6 = m + 1 by omega, show m + 7 - 7 = m by omega]
-    linarith
-
-theorem gf_of (f : ℕ → ℕ) (hr : ∀ n, 8 ≤ n → (f n : ℤ) = 7 * f (n - 1) - 21 * f (n - 2) + 35 * f (n - 3) - 35 * f (n - 4) + 21 * f (n - 5) - 7 * f (n - 6) + f (n - 7))
-    (hv : ∀ n < 8, f n = tb n 0) :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (f n : ℚ)) * (1 - X) ^ 7 =
-      X * (8 + 8 * X + 36 * X ^ 2 - 30 * X ^ 3 + 27 * X ^ 4 - 4 * X ^ 5 + X ^ 6) := by
-  have v1 : (f 1 : ℚ) = 8 := by exact_mod_cast (hv 1 (by norm_num)).trans (by decide +kernel : tb 1 0 = 8)
-  have v2 : (f 2 : ℚ) = 64 := by exact_mod_cast (hv 2 (by norm_num)).trans (by decide +kernel : tb 2 0 = 64)
-  have v3 : (f 3 : ℚ) = 316 := by exact_mod_cast (hv 3 (by norm_num)).trans (by decide +kernel : tb 3 0 = 316)
-  have v4 : (f 4 : ℚ) = 1118 := by exact_mod_cast (hv 4 (by norm_num)).trans (by decide +kernel : tb 4 0 = 1118)
-  have v5 : (f 5 : ℚ) = 3177 := by exact_mod_cast (hv 5 (by norm_num)).trans (by decide +kernel : tb 5 0 = 3177)
-  have v6 : (f 6 : ℚ) = 7745 := by exact_mod_cast (hv 6 (by norm_num)).trans (by decide +kernel : tb 6 0 = 7745)
-  have v7 : (f 7 : ℚ) = 16857 := by exact_mod_cast (hv 7 (by norm_num)).trans (by decide +kernel : tb 7 0 = 16857)
-  set A : ℚ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (f n : ℚ)) with hA
-  have e1 : A * (1 - X) ^ 7 = A - C 7 * (A * X ^ 1) + C 21 * (A * X ^ 2) - C 35 * (A * X ^ 3) + C 35 * (A * X ^ 4) - C 21 * (A * X ^ 5) + C 7 * (A * X ^ 6) - (A * X ^ 7) := by
-    simp only [map_ofNat]; ring
-  have e2 : (X * (8 + 8 * X + 36 * X ^ 2 - 30 * X ^ 3 + 27 * X ^ 4 - 4 * X ^ 5 + X ^ 6) : ℚ⟦X⟧) = X ^ 1 * C 8 + X ^ 2 * C 8 + X ^ 3 * C 36 - X ^ 4 * C 30 + X ^ 5 * C 27 - X ^ 6 * C 4 + X ^ 7 := by
-    simp only [map_ofNat]; ring
-  rw [e1, e2]
-  ext n
-  have hc : ∀ k, coeff k A = if k = 0 then (0 : ℚ) else (f k : ℚ) := fun k => by rw [hA, coeff_mk]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
-  rcases Nat.lt_or_ge n 8 with hn | hn
-  · interval_cases n <;> norm_num [v1, v2, v3, v4, v5, v6, v7]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
-    have h := hr (m + 8) (by omega)
-    simp only [show m + 8 - 1 = m + 7 by omega, show m + 8 - 2 = m + 6 by omega, show m + 8 - 3 = m + 5 by omega, show m + 8 - 4 = m + 4 by omega, show m + 8 - 5 = m + 3 by omega, show m + 8 - 6 = m + 2 by omega, show m + 8 - 7 = m + 1 by omega] at h ⊢
-    simp only [show ¬ (m + 8 = 0) by omega, show 1 ≤ m + 8 by omega, show ¬ (m + 7 = 0) by omega, show 2 ≤ m + 8 by omega, show ¬ (m + 6 = 0) by omega, show 3 ≤ m + 8 by omega, show ¬ (m + 5 = 0) by omega, show 4 ≤ m + 8 by omega, show ¬ (m + 4 = 0) by omega, show 5 ≤ m + 8 by omega, show ¬ (m + 3 = 0) by omega, show 6 ≤ m + 8 by omega, show ¬ (m + 2 = 0) by omega, show 7 ≤ m + 8 by omega, show ¬ (m + 1 = 0) by omega, show ¬ (m + 8 = 1) by omega, show ¬ (m + 8 = 2) by omega, show ¬ (m + 8 = 3) by omega, show ¬ (m + 8 = 4) by omega, show ¬ (m + 8 = 5) by omega, show ¬ (m + 8 = 6) by omega, show ¬ (m + 8 = 7) by omega, ↓reduceIte, zero_mul, mul_zero, add_zero, sub_zero]
-    have h' : ((f (m + 8) : ℤ) : ℚ) = (((7 * (f (m + 7) : ℤ) - 21 * (f (m + 6) : ℤ) + 35 * (f (m + 5) : ℤ) - 35 * (f (m + 4) : ℤ) + 21 * (f (m + 3) : ℤ) - 7 * (f (m + 2) : ℤ) + (f (m + 1) : ℤ) : ℤ)) : ℚ) := congrArg _ h
-    push_cast at h'
-    linarith
-
-theorem solution_main :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 7 =
-      X * (8 + 8 * X + 36 * X ^ 2 - 30 * X ^ 3 + 27 * X ^ 4 - 4 * X ^ 5 + X ^ 6) ∧
-    ∀ n : ℕ, 7 < n → (a n : ℤ) = 7 * a (n - 1) - 21 * a (n - 2) + 35 * a (n - 3) - 35 * a (n - 4) + 21 * a (n - 5) - 7 * a (n - 6) + a (n - 7) :=
-  ⟨gf_of a (fun n hn => recurrence n (by omega)) (fun n hn => a_tb n (by omega)), recurrence⟩
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
+  have hr := a_rec (m + 7) (by omega)
+  norm_num [Finset.sum_range_succ, cf] at hr ⊢
+  simp only [Nat.reduceSubDiff]
+  linarith
 
 end OMA.S_oeis_a223681
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a223681.main :=
-  OMA.S_oeis_a223681.solution_main
+open PowerSeries OMA.S_oeis_a223681 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a223681.main := by
+  refine ⟨?_, recurrence⟩
+  have vals : a 1 = 8 ∧ a 2 = 64 ∧ a 3 = 316 ∧ a 4 = 1118 ∧ a 5 = 3177 ∧
+      a 6 = 7745 ∧ a 7 = 16857 := by
+    simp (disch := omega) only [a_tb]
+    decide +kernel
+  ring_nf
+  ext (_|_|_|_|_|_|_|_|m) <;>
+    simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,vals] <;> try norm_num
+  have h := recurrence (m+8) (by omega)
+  qify at h
+  simp at h
+  linear_combination h

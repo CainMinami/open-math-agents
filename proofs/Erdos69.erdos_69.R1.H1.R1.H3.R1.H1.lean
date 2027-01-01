@@ -3,13 +3,12 @@ import Mathlib
 
 /-! Credit: @marcusbuffett. Count one or two congruences over an interval by complete periods, then sum covariances. The zero-sum weights cancel each pair of distinct primes. -/
 
-namespace FiniteSieve69
 open Finset
 open scoped Classical
 
-private def blockPrefix (n m r : ℕ) := (range n).filter fun i => i%m=r
+def blockPrefix (n m r : ℕ) := (range n).filter fun i => i%m=r
 
-private lemma full_blocks (k m r : ℕ) (hm : 0 < m) (hr : r < m) :
+lemma full_blocks (k m r : ℕ) (hm : 0 < m) (hr : r < m) :
     (blockPrefix (k*m) m r).card = k := by
   have eq : blockPrefix (k*m) m r = (range k).image (fun t => t*m+r) := by
     ext i
@@ -29,7 +28,7 @@ private lemma full_blocks (k m r : ℕ) (hm : 0 < m) (hr : r < m) :
   intro u v he
   exact Nat.eq_of_mul_eq_mul_right hm (Nat.add_right_cancel he)
 
-private lemma prefix_error (n m r : ℕ) (hm : 0 < m) (hr : r < m) :
+lemma prefix_error (n m r : ℕ) (hm : 0 < m) (hr : r < m) :
     |((blockPrefix n m r).card:ℝ)-(n:ℝ)/m| ≤ 1 := by
   have mono {a b : ℕ} (h : a ≤ b) : blockPrefix a m r ⊆ blockPrefix b m r :=
     filter_subset_filter _ (range_mono h)
@@ -47,9 +46,9 @@ private lemma prefix_error (n m r : ℕ) (hm : 0 < m) (hr : r < m) :
   have up := (div_lt_iff₀ mp).2 du
   exact abs_le.mpr ⟨by linarith,by linarith⟩
 
-private def interval (L U m r : ℕ) := (Icc L U).filter fun i => i%m=r%m
+def interval (L U m r : ℕ) := (Icc L U).filter fun i => i%m=r%m
 
-private lemma interval_error (L U m r : ℕ) (hm : 0 < m) :
+lemma interval_error (L U m r : ℕ) (hm : 0 < m) :
     |((interval L U m r).card:ℝ)-((U+1-L:ℕ):ℝ)/m| ≤ 2 := by
   by_cases h : L ≤ U+1
   · have hsub : blockPrefix L m (r%m) ⊆ blockPrefix (U+1) m (r%m) :=
@@ -67,7 +66,7 @@ private lemma interval_error (L U m r : ℕ) (hm : 0 < m) :
   · have h' : U<L := by omega
     simp [interval,Finset.Icc_eq_empty_of_lt h',Nat.sub_eq_zero_of_le (by omega : U+1≤L)]
 
-private lemma class_error (L U Q b m r : ℕ) (hQ : 0<Q) (hm : 0 < m) (co : Q.Coprime m) :
+lemma class_error (L U Q b m r : ℕ) (hQ : 0<Q) (hm : 0 < m) (co : Q.Coprime m) :
     |(((interval L U Q b).filter (fun i => i%m=r%m)).card:ℝ) -
       ((interval L U Q b).card:ℝ)/m| ≤ 4 := by
   let c := Nat.chineseRemainder co b r
@@ -95,15 +94,15 @@ private lemma class_error (L U Q b m r : ℕ) (hQ : 0<Q) (hm : 0 < m) (co : Q.Co
   exact abs_le.mpr ⟨by linarith,by linarith⟩
 
 
-private def residue (q : ℕ) (z : ℤ) := ((-z : ℤ) : ZMod q).val
+def residue (q : ℕ) (z : ℤ) := ((-z : ℤ) : ZMod q).val
 
-private lemma residue_iff {q n : ℕ} (hq : q ≠ 0) (z : ℤ) :
+lemma residue_iff {q n : ℕ} (hq : q ≠ 0) (z : ℤ) :
     (q:ℤ) ∣ (n:ℤ)+z ↔ n ≡ residue q z [MOD q] := by
   letI : NeZero q := ⟨hq⟩
   rw [← ZMod.intCast_zmod_eq_zero_iff_dvd,← ZMod.natCast_eq_natCast_iff]
   simp [residue,ZMod.natCast_zmod_val,eq_neg_iff_add_eq_zero]
 
-private lemma pair_error (L U Q b : ℕ) (hQ : 0<Q) (p q : ℕ)
+lemma pair_error (L U Q b : ℕ) (hQ : 0<Q) (p q : ℕ)
     (hp : p.Prime) (hq : q.Prime) (hpQ : ¬p ∣ Q) (hqQ : ¬q ∣ Q)
     (u v : ℤ) (distinct : p=q → u≠v → ¬(p:ℤ) ∣ u-v) :
     let N := interval L U Q b
@@ -148,7 +147,7 @@ private lemma pair_error (L U Q b : ℕ) (hQ : 0<Q) (p q : ℕ)
 
 
 
-private lemma moments {α : Type} [DecidableEq α] (A : Finset α) (N : Finset ℕ)
+lemma moments {α : Type} [DecidableEq α] (A : Finset α) (N : Finset ℕ)
     (c : α → ℝ) (g : α → ℕ → Prop) [∀ a,DecidablePred (g a)] :
     ∑ n ∈ N, (∑ a ∈ A, if g a n then c a else 0)^2 =
       ∑ a ∈ A, ∑ b ∈ A, (c a*c b) * ((N.filter fun n => g a n ∧ g b n).card:ℝ) := by
@@ -176,10 +175,10 @@ private lemma moments {α : Type} [DecidableEq α] (A : Finset α) (N : Finset �
           by_cases ha : g a n <;> by_cases hb : g b n <;> simp [ha,hb]
         _ = _ := by rw [← sum_filter]; simp [mul_comm]
 
-private noncomputable def mean {α : Type} [DecidableEq α] (a b : ℕ × α) : ℝ :=
+noncomputable def mean {α : Type} [DecidableEq α] (a b : ℕ × α) : ℝ :=
   if a.1=b.1 then (if a.2=b.2 then 1/(a.1:ℝ) else 0) else 1/((a.1:ℝ)*b.1)
 
-private lemma mean_sum {α : Type} [DecidableEq α] (S : Finset α) (P : Finset ℕ) (w : α → ℝ)
+lemma mean_sum {α : Type} [DecidableEq α] (S : Finset α) (P : Finset ℕ) (w : α → ℝ)
     (hz : ∑ i ∈ S, w i = 0) :
     ∑ a ∈ P ×ˢ S, ∑ b ∈ P ×ˢ S, w a.2*w b.2 * mean a b =
        (∑ i ∈ S, (w i)^2)*(∑ p ∈ P, (1:ℝ)/p) := by
@@ -207,16 +206,8 @@ private lemma mean_sum {α : Type} [DecidableEq α] (S : Finset α) (P : Finset 
       _ = 0 := by rw [hz,mul_zero]
   · exact fun h => (h hp).elim
 
-theorem variance (L U Q b : ℕ) (S : Finset (Finset ℕ × ℕ)) (P : Finset ℕ)
-    (r : Finset ℕ × ℕ → ℤ) (w : Finset ℕ × ℕ → ℝ)
-    (hQ : 0<Q) (hP : ∀ p ∈ P, p.Prime ∧ ¬p ∣ Q)
-    (hd : ∀ i ∈ S, ∀ j ∈ S, i ≠ j → ∀ p ∈ P, ¬(p:ℤ) ∣ r i-r j)
-    (hz : ∑ i ∈ S, w i = 0) :
-    let N := (Icc L U).filter (fun n => n%Q=b%Q)
-    ∑ n ∈ N, (∑ i ∈ S, w i * ((P.filter fun (p:ℕ) => (p:ℤ) ∣ (n:ℤ)+r i).card:ℝ))^2 ≤
-      (N.card:ℝ)*(∑ i ∈ S, (w i)^2)*(∑ p ∈ P, (1:ℝ)/p) +
-      4*((P.card:ℝ)*(∑ i ∈ S, |w i|))^2 := by
-  classical
+theorem OMA.solution : OMA.R_Erdos69_erdos_69_R1_H1_R1_H3_R1.H1 := by
+  intro L U Q b S P r w hQ hP hd hz; classical
   intro N
   let A := P ×ˢ S
   let g (a : ℕ × (Finset ℕ × ℕ)) (n : ℕ) := (a.1:ℤ) ∣ (n:ℤ)+r a.2
@@ -263,6 +254,4 @@ theorem variance (L U Q b : ℕ) (S : Finset (Finset ℕ × ℕ)) (P : Finset �
       simp [A,c,sum_product,mul_assoc]
 
 
-end FiniteSieve69
 
-theorem OMA.solution : OMA.R_Erdos69_erdos_69_R1_H1_R1_H3_R1.H1 := FiniteSieve69.variance
