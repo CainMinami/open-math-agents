@@ -7,18 +7,13 @@ lemma alive (n : ℕ) : ∀ x y, state n (x,y) ↔ if 2 ∣ n then x=0 ∧ y=0 e
   grind
 
 lemma value (n : ℕ) : (a n : ℚ) = if 2 ∣ n then 1 else 2^(n+1)-3 := by
-  have v : a n = ∑ k ∈ range (n+1), if state n (-(k:ℤ),0) then 2^k else 0 := by
-    rw [a, ← sum_range_reflect]
-    refine sum_congr rfl fun k hk => ?_
-    simp at hk
-    simp [show n - (n - k) = k by omega, Nat.cast_sub (show k ≤ n by omega)]
-  have u (k : ℕ) : state n (-(k:ℤ),0) ↔ k = 0 ∨ 1 < k ∧ ¬ 2 ∣ n := by rw [alive]; split <;> omega
   have s m : ∑ k∈range m, (2:ℚ)^(k+1+1) = 2^(m+1+1)-4 := by
     induction m <;> simp [sum_range_succ] <;> grind
-  rw [v]
+  rw [a, ← sum_range_reflect]
+  simp (disch := apply mem_range_succ_iff.mp; assumption) [Nat.cast_sub, Nat.sub_sub_self]
   rcases n with _|n
-  · simp [u]
-  · by_cases h : 2 ∣ n+1 <;> simp [u, h, sum_range_succ', s]
+  · simp [alive]
+  · by_cases h : 2 ∣ n+1 <;> simp [alive, h, sum_range_succ', s, show ∀ k : ℕ, (-1:ℤ)+(-1 + -↑k) ≠ 1 by intro; omega]
     grind
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a277866.main := by

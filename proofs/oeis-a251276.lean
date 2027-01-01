@@ -4,147 +4,164 @@ import Mathlib.Tactic
 namespace OMA.P_oeis_a251276
 
 open OMA.S_oeis_a251276
+open OMA.S_oeis_a251276 renaming A251276 → aR
+open Nat renaming lt_succ_self → lS
 
-private abbrev Row := Fin 4 × Fin 4
 
-private def S (v : Row → ℤ) (r : Row) : ℤ :=
-  ∑ q : Row, if validBlock q.1 q.2 r.1 r.2 then v q else 0
+def aj (r1 r2 : Fin 4 × Fin 4) : Bool :=
+  decide (validBlock r1.1 r1.2 r2.1 r2.2)
 
-private lemma S_lin (a b : ℤ) (u v : Row → ℤ) (r : Row) :
-    S (fun x => a * u x - b * v x) r = a * S u r - b * S v r := by
-  simp only [S, Finset.mul_sum, ← Finset.sum_sub_distrib]
-  refine Finset.sum_congr rfl fun q _ => ?_
-  split_ifs <;> ring
+def sv (v : Fin 4 × Fin 4 → ℤ) (r2 : Fin 4 × Fin 4) : ℤ :=
+  ∑ r1 : Fin 4 × Fin 4, if aj r1 r2 then v r1 else 0
 
-private def V (n : ℕ) (A : Fin (n + 1) × Fin 2 → Fin 4) : Prop :=
+lemma lin (u v : Fin 4 × Fin 4 → ℤ) (r : Fin 4 × Fin 4) :
+    sv (λ x ↦ 16 * u x - 26 * v x) r = 16 * sv u r - 26 * sv v r := by
+  simp only [sv, Finset.mul_sum, ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl λ i _ ↦ ?_
+  by_cases h : aj i r <;> simp [h]
+
+def va (n : ℕ) (A : Fin (n + 1) × Fin 2 → Fin 4) : Prop :=
   ∀ i : Fin n, validBlock (A (⟨i.1, by omega⟩, 0)) (A (⟨i.1, by omega⟩, 1))
     (A (⟨i.1 + 1, by omega⟩, 0)) (A (⟨i.1 + 1, by omega⟩, 1))
 
-private instance (n : ℕ) (A : Fin (n + 1) × Fin 2 → Fin 4) : Decidable (V n A) := by
-  unfold V; infer_instance
+private instance (n : ℕ) (A : Fin (n + 1) × Fin 2 → Fin 4) : Decidable (va n A) := by
+  unfold va; infer_instance
 
-private def last (n : ℕ) (A : Fin (n + 1) × Fin 2 → Fin 4) : Row :=
-  (A (⟨n, by omega⟩, 0), A (⟨n, by omega⟩, 1))
+def rc (n : ℕ) (r : Fin 4 × Fin 4) : ℤ :=
+  ∑ A : Fin (n + 1) × Fin 2 → Fin 4,
+    if va n A ∧ (A (⟨n, lS n⟩, 0), A (⟨n, lS n⟩, 1)) = r
+    then 1 else 0
 
-private def R (n : ℕ) (r : Row) : ℤ :=
-  ∑ A : Fin (n + 1) × Fin 2 → Fin 4, if V n A ∧ last n A = r then 1 else 0
+lemma eqS (n : ℕ) :
+    (aR n : ℤ) = ∑ r : Fin 4 × Fin 4, rc n r := by
+  unfold aR rc
+  rw [Finset.sum_comm]
+  have hcard : ∀ S : Finset (Fin (n + 1) × Fin 2 → Fin 4),
+      (S.card : ℤ) = ∑ A : Fin (n + 1) × Fin 2 → Fin 4, if A ∈ S then (1 : ℤ) else 0 := by
+    intro S; simp
+  rw [hcard]
+  refine Finset.sum_congr rfl λ A _ ↦ ?_
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, va]
+  by_cases h : va n A <;> unfold va at h <;> simp [h]
 
-private lemma sum_R (n : ℕ) : (A251276 n : ℤ) = ∑ r, R n r := by
-  change ((Finset.univ.filter (V n)).card : ℤ) = ∑ r, R n r
-  unfold R; rw [Finset.sum_comm, Finset.card_filter, Nat.cast_sum]
-  refine Finset.sum_congr rfl fun A _ => ?_
-  by_cases h : V n A <;> simp [h]
+lemma rZ : rc 0 = λ _ ↦ 1 := by
+  funext r; revert r; decide +kernel
 
-private lemma R0 : R 0 = fun _ => 1 := by
-  funext r; unfold R V last
-  rw [Finset.sum_eq_single (fun p : Fin 1 × Fin 2 => if p.2 = 0 then r.1 else r.2)]
-  · simp
-  · intro A _ h; rw [if_neg]; rintro ⟨_, hr⟩; apply h; funext ⟨i, j⟩
-    fin_cases i; fin_cases j <;> simp [← hr]
-  · simp
-
-private lemma R_succ (n : ℕ) : R (n + 1) = S (R n) := by
-  funext r
-  let e : (Fin (n + 2) × Fin 2 → Fin 4) ≃ (Fin (n + 1) × Fin 2 → Fin 4) × Row :=
-    { toFun := fun A => (fun p => A (⟨p.1.1, by omega⟩, p.2), last (n + 1) A)
-      invFun := fun ⟨A, q⟩ p =>
-        if h : p.1.1 < n + 1 then A (⟨p.1.1, h⟩, p.2) else if p.2 = 0 then q.1 else q.2
-      left_inv := fun A => by
-        funext ⟨i, j⟩; by_cases h : i.1 < n + 1
+lemma rS (n : ℕ) (r : Fin 4 × Fin 4) :
+    rc (n + 1) r = sv (rc n) r := by
+  let e : (Fin (n + 2) × Fin 2 → Fin 4) ≃ ((Fin (n + 1) × Fin 2 → Fin 4) × (Fin 4 × Fin 4)) :=
+    { toFun := λ A ↦
+        (λ p ↦ A (⟨p.1.1, by omega⟩, p.2),
+         (A (⟨n + 1, lS _⟩, 0), A (⟨n + 1, lS _⟩, 1)))
+      invFun := λ ⟨A', r'⟩ p =>
+        if h : p.1.1 < n + 1 then A' (⟨p.1.1, h⟩, p.2)
+        else if p.2 = 0 then r'.1 else r'.2
+      left_inv := λ A ↦ by
+        funext ⟨i, j⟩
+        by_cases h : i.1 < n + 1
         · simp [h]
-        · have hi : i = ⟨n + 1, Nat.lt_succ_self _⟩ := Fin.ext (by have := i.isLt; dsimp; omega)
-          subst hi; fin_cases j <;> simp [last]
-      right_inv := fun ⟨A, q⟩ => Prod.ext (by funext ⟨i, j⟩; simp [i.isLt]) (by simp [last]) }
-  unfold R S
-  rw [Fintype.sum_equiv e _ (fun p =>
-      if V n p.1 ∧ validBlock (last n p.1).1 (last n p.1).2 p.2.1 p.2.2 ∧ p.2 = r then 1 else 0)]
-  · rw [Fintype.sum_prod_type]
-    trans ∑ A, if V n A ∧ validBlock (last n A).1 (last n A).2 r.1 r.2 then (1 : ℤ) else 0
-    · refine Finset.sum_congr rfl fun A _ => ?_
-      rw [Finset.sum_eq_single r] <;> simp (config := { contextual := true })
-    · symm
-      trans ∑ q, ∑ A, if (V n A ∧ last n A = q) ∧ validBlock q.1 q.2 r.1 r.2 then (1 : ℤ) else 0
-      · refine Finset.sum_congr rfl fun q _ => ?_
-        by_cases h : validBlock q.1 q.2 r.1 r.2 <;> simp [h]
-      · rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl fun A _ => ?_
-        rw [Finset.sum_eq_single (last n A)]
-        · simp
-        · intro q _ hq; simp [Ne.symm hq]
-        · simp
-  · intro A; congr 1; simp only [e, Equiv.coe_fn_mk, V, last, eq_iff_iff]
+        · have hi : i = ⟨n + 1, lS _⟩ := Fin.ext (by have := i.isLt; dsimp; omega)
+          subst hi; fin_cases j <;> simp
+      right_inv := λ ⟨A', r'⟩ => by
+        apply Prod.ext
+        · funext ⟨i, j⟩; simp [i.isLt]
+        · simp }
+  have hiff : ∀ A : Fin (n + 2) × Fin 2 → Fin 4,
+      (va (n + 1) A ∧
+       (A (⟨n + 1, lS _⟩, 0), A (⟨n + 1, lS _⟩, 1)) = r) ↔
+      (va n (e A).1 ∧
+       aj ((e A).1 (⟨n, lS n⟩, 0), (e A).1 (⟨n, lS n⟩, 1)) (e A).2 = true ∧
+       (e A).2 = r) := by
+    intro A
+    simp only [e, Equiv.coe_fn_mk, va, aj, decide_eq_true_eq]
     constructor
-    · rintro ⟨hA, hr⟩; exact ⟨fun i => hA ⟨i.1, by omega⟩, hA ⟨n, by omega⟩, hr⟩
-    · rintro ⟨hA, hl, hr⟩; refine ⟨fun i => ?_, hr⟩
+    · rintro ⟨hA, hr⟩
+      refine ⟨λ i ↦ hA ⟨i.1, by omega⟩, hA ⟨n, lS n⟩, hr⟩
+    · rintro ⟨hA', hlast, hr⟩
+      refine ⟨λ i ↦ ?_, hr⟩
       by_cases hi : i.1 < n
-      · exact hA ⟨i.1, hi⟩
-      · have hieq : i = ⟨n, Nat.lt_succ_self n⟩ := Fin.ext (by have := i.isLt; dsimp; omega)
-        subst hieq; exact hl
+      · exact hA' ⟨i.1, hi⟩
+      · have hieq : i = ⟨n, lS n⟩ := Fin.ext (by have := i.isLt; dsimp; omega)
+        subst hieq; exact hlast
+  unfold rc sv
+  rw [Fintype.sum_equiv e _ (λ p ↦
+      if va n p.1 ∧
+         aj (p.1 (⟨n, lS n⟩, 0), p.1 (⟨n, lS n⟩, 1)) p.2 = true ∧
+         p.2 = r then (1 : ℤ) else 0)
+      (λ A ↦ by simp only [hiff A])]
+  rw [Fintype.sum_prod_type]
+  simp_rw [Finset.ite_sum_zero]
+  conv_rhs => rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl λ A _ ↦ ?_
+  rw [Finset.sum_eq_single_of_mem r (Finset.mem_univ _),
+    Finset.sum_eq_single_of_mem (A (⟨n, lS n⟩, 0), A (⟨n, lS n⟩, 1)) (Finset.mem_univ _)]
+  · by_cases h : va n A <;> simp [h]
+  · intro a _ ha; simp [ha.symm]
+  · intro a _ ha; simp [ha]
 
-private lemma R_rec : ∀ m r, R (m + 2) r = 16 * R (m + 1) r - 26 * R m r
-  | 0, r => by rw [R_succ 1, R_succ 0, R0]; revert r; decide
-  | m + 1, r => by
+lemma rF (n : ℕ) : rc (n + 1) = sv (rc n) :=
+  funext (rS n)
+
+lemma rR (m : ℕ) :
+    rc (m + 2) = λ r ↦ 16 * rc (m + 1) r - 26 * rc m r := by
+  induction m with
+  | zero =>
+    funext r
+    rw [rF 1, rF 0, rZ]
+    revert r; decide +kernel
+  | succ m ih =>
+    funext r
     conv_lhs =>
-      rw [R_succ (m + 2), show R (m + 2) = fun q => 16 * R (m + 1) q - 26 * R m q from funext (R_rec m),
-        S_lin, ← R_succ (m + 1), ← R_succ m]
+      rw [rS (m + 2) r, ih, lin,
+        ← rS (m + 1) r, ← rS m r]
 
-private lemma A_rec (m : ℕ) : (A251276 (m + 3) : ℤ) = 16 * A251276 (m + 2) - 26 * A251276 (m + 1) := by
-  simp only [sum_R, show m + 3 = m + 1 + 2 by omega, show m + 2 = m + 1 + 1 by omega, R_rec,
-    Finset.sum_sub_distrib, ← Finset.mul_sum]
+lemma aRr (m : ℕ) :
+    (aR (m + 3) : ℤ) = 16 * aR (m + 2) - 26 * aR (m + 1) := by
+  simp only [eqS]
+  rw [show m + 3 = (m + 1) + 2 by omega, show m + 2 = (m + 1) + 1 by omega,
+    rR (m + 1), Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
 
-private lemma A_1 : (A251276 1 : ℤ) = 230 := by rw [sum_R, R_succ 0, R0]; decide
-private lemma A_2 : (A251276 2 : ℤ) = 3264 := by rw [sum_R, R_succ 1, R_succ 0, R0]; decide
+lemma aS : aR 1 = 230 ∧ aR 2 = 3264 := by
+  zify
+  simp only [eqS, rF, rZ]
+  decide +kernel
 
-private lemma gf :
-    (1 - 16 * PowerSeries.X + 26 * PowerSeries.X ^ 2) *
-      PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (A251276 n : ℤ)) =
-      2 * PowerSeries.X * (115 - 208 * PowerSeries.X) := by
-  set F : PowerSeries ℤ := PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (A251276 n : ℤ))
-  have hL : (1 - 16 * PowerSeries.X + 26 * PowerSeries.X ^ 2) * F =
-      F - PowerSeries.C 16 * (PowerSeries.X * F) + PowerSeries.C 26 * (PowerSeries.X * (PowerSeries.X * F)) := by
-    change _ = F - 16 * (PowerSeries.X * F) + 26 * (PowerSeries.X * (PowerSeries.X * F)); ring
-  have hR : 2 * (PowerSeries.X : PowerSeries ℤ) * (115 - 208 * PowerSeries.X) =
-      PowerSeries.C 230 * PowerSeries.X - PowerSeries.C 416 * PowerSeries.X ^ 2 := by
-    change _ = 230 * PowerSeries.X - 416 * PowerSeries.X ^ 2; ring
-  rw [hL, hR]; ext n
-  rcases n with _ | _ | _ | m
-  · simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_zero_X_mul,
-      PowerSeries.coeff_X, PowerSeries.coeff_X_pow, F, PowerSeries.coeff_mk]; simp
-  · simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_succ_X_mul,
-      PowerSeries.coeff_zero_X_mul, PowerSeries.coeff_X, PowerSeries.coeff_X_pow, F,
-      PowerSeries.coeff_mk]; simp [A_1]
-  · simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_succ_X_mul,
-      PowerSeries.coeff_X, PowerSeries.coeff_X_pow, F, PowerSeries.coeff_mk]; simp [A_1, A_2]
-  · simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_succ_X_mul,
-      PowerSeries.coeff_X, PowerSeries.coeff_X_pow, F, PowerSeries.coeff_mk]
-    have := A_rec m
-    simp only [Nat.succ_ne_zero, ↓reduceIte, show m + 3 ≠ 1 by omega, show m + 3 ≠ 2 by omega]
-    linarith
+open PowerSeries in
+set_option maxHeartbeats 1200000 in
+lemma A251276_gf :
+    (1 - 16 * X + 26 * X ^ 2) *
+      mk (λ n ↦ if n = 0 then (0 : ℤ) else (aR n : ℤ)) =
+      2 * X * (115 - 208 * X) := by
+  have ⟨h1, h2⟩ := aS
+  ext (_|_|_|m) <;>
+    simp [h1,h2,pow_succ,mul_sub,add_mul,sub_mul,mul_assoc,coeff_succ_X_mul,
+      coeff_X,coeff_C_mul,coeff_mul_C,-eq_intCast,← map_ofNat (C : ℤ →+* _)]
+  linear_combination aRr m
 
-private lemma binet (n : ℕ) (hn : 1 ≤ n) :
-    (A251276 n : ℝ) =
+lemma A251276_binet (n : ℕ) (hn : 1 ≤ n) :
+    (aR n : ℝ) =
       ((8 - Real.sqrt 38) ^ n * (-51 + 8 * Real.sqrt 38) +
        (8 + Real.sqrt 38) ^ n * (51 + 8 * Real.sqrt 38)) / Real.sqrt 38 := by
+  have hs_pos : (0 : ℝ) < Real.sqrt 38 := Real.sqrt_pos.mpr (by norm_num)
   have hs : Real.sqrt 38 ^ 2 = 38 := Real.sq_sqrt (by norm_num)
   set s := Real.sqrt 38
-  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
+  rw [eq_div_iff hs_pos.ne']
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le' hn
   clear hn
-  rw [eq_div_iff (Real.sqrt_pos.mpr (by norm_num)).ne']
-  induction k using Nat.strong_induction_on with
-  | h k ih =>
-    rcases k with _ | _ | m
-    · have : (A251276 1 : ℝ) = 230 := by exact_mod_cast A_1
-      rw [show 0 + 1 = 1 from rfl, this]; ring
-    · have : (A251276 2 : ℝ) = 3264 := by exact_mod_cast A_2
-      rw [show 1 + 1 = 2 from rfl, this]; linear_combination -16 * s * hs
-    · have hrec : (A251276 (m + 3) : ℝ) = 16 * A251276 (m + 2) - 26 * A251276 (m + 1) := by
-        exact_mod_cast A_rec m
-      have ih1 := ih (m + 1) (by omega)
-      have ih0 := ih m (by omega)
-      linear_combination hrec * s + 16 * ih1 - 26 * ih0 -
-        ((8 - s) ^ (m + 1) * (-51 + 8 * s) + (8 + s) ^ (m + 1) * (51 + 8 * s)) * hs
+  induction k using Nat.twoStepInduction with
+  | zero => rw [aS.1]; push_cast; ring
+  | one =>
+    rw [aS.2]
+    push_cast
+    linear_combination -16*s*hs
+  | more m h1 h2 =>
+    have e : (aR (m + 3) : ℝ) = 16 * aR (m + 2) - 26 * aR (m + 1) := by
+      exact_mod_cast aRr m
+    rw [show m+2+1=m+3 by rfl,e]
+    linear_combination 16*h2 - 26*h1 -
+      ((8-s)^(m+1)*(-51+8*s) + (8+s)^(m+1)*(51+8*s))*hs
 
 end OMA.P_oeis_a251276
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a251276.main :=
-  ⟨OMA.P_oeis_a251276.gf, OMA.P_oeis_a251276.binet⟩
+  ⟨OMA.P_oeis_a251276.A251276_gf, OMA.P_oeis_a251276.A251276_binet⟩
