@@ -1,10 +1,5 @@
 import OMAStatements.S_mo_255238
-import Mathlib.Analysis.SpecialFunctions.ExpDeriv
-import Mathlib.Analysis.SpecialFunctions.Complex.Log
-import Mathlib.NumberTheory.Real.Irrational
-import Mathlib.Tactic.LinearCombination
-
-import Mathlib.Analysis.Calculus.Deriv.Inv
+import Mathlib
 
 open Set Complex Metric MvPolynomial OMA.S_mo_255238
 
@@ -19,97 +14,73 @@ private def coord (z : ℂ) : ℂ := 1-(2*I)/(z+I)
 private def frequency (r : ℝ) : ℂ := 2*I*r
 
 variable {w : ℂ}
-lemma Q4 (hw : w ∈ circle) : ‖w‖ = 1/2 := by
+lemma circle_norm (hw : w ∈ circle) : ‖w‖ = 1/2 := by
   simpa [circle] using hw
 
-lemma Q5 (hw : w ∈ circle) : w ≠ 0 := by
+lemma circle_ne (hw : w ∈ circle) : w ≠ 0 := by
   rintro rfl; norm_num [circle] at hw
 
-lemma Q0 (hw : w ∈ circle) : 1-w ≠ 0 := by
+lemma avoid_pole (hw : w ∈ circle) : 1-w ≠ 0 := by
   rw [sub_ne_zero];rintro rfl;norm_num [circle] at hw
 
-lemma Q8 (w : ℂ) : chart w + I = 2*I/(1-w) :=
+lemma null (w : ℂ) : chart w + I = 2*I/(1-w) :=
   sub_add_cancel _ _
 
-lemma Q9 (hw : w ∈ circle) : chart w + I ≠ 0 := by
-  rw [Q8]
-  exact div_ne_zero (mul_ne_zero (by norm_num) I_ne_zero) (Q0 hw)
+lemma coord_chart (w : ℂ) : coord (chart w) = w := by
+  rw [coord, null, div_div_cancel₀ (mul_ne_zero (by norm_num) I_ne_zero), sub_sub_cancel]
 
-lemma Q10 (w : ℂ) : coord (chart w) = w := by
-  rw [coord, Q8, div_div_cancel₀ (mul_ne_zero (by norm_num) I_ne_zero), sub_sub_cancel]
-
-lemma Q6 (hw : w ∈ circle) :
+lemma chart_sq (hw : w ∈ circle) :
     (chart w)^2+1 = -(4*w)/(1-w)^2 := by
   unfold chart
-  field_simp [Q0 hw]
+  field_simp [avoid_pole hw]
   ring_nf
   simp only [I_sq]; ring
 
-lemma Q11 (hw : w ∈ circle) :
+lemma chart_deriv (hw : w ∈ circle) :
     HasDerivAt chart (2*I/(1-w)^2) w := by
   have hd : HasDerivAt (fun v : ℂ => 1-v) (-1) w :=
     (hasDerivAt_id w).const_sub (1 : ℂ)
   unfold chart
-  simpa using (((hasDerivAt_const w (2*I : ℂ)).fun_div hd (Q0 hw)).sub_const I)
+  simpa using (((hasDerivAt_const w (2*I : ℂ)).fun_div hd (avoid_pole hw)).sub_const I)
 
-lemma Q12 {z : ℂ} (hz : z+I ≠ 0) :
-    HasDerivAt coord (2*I/(z+I)^2) z := by
-  have hd : HasDerivAt (fun v : ℂ => v+I) 1 z := (hasDerivAt_id z).add_const I
-  unfold coord
-  simpa [neg_div] using (((hasDerivAt_const z (2*I : ℂ)).fun_div hd hz).const_sub (1 : ℂ))
-
-lemma Q3 (a : ℂ) (t : ℝ) :
+lemma rotation_deriv (a : ℂ) (t : ℝ) :
     HasDerivAt (fun s : ℝ => exp (a * s)) (a * exp (a * t)) t := by
   simpa [mul_comm] using ((hasDerivAt_id (t:ℂ)).const_mul a).comp_ofReal.cexp
 
-lemma Q13 (r : ℝ) (hw : w ∈ circle) (t : ℝ) :
+lemma rotate_mem (r : ℝ) (hw : w ∈ circle) (t : ℝ) :
     w * exp (frequency r * t) ∈ circle := by
-  rw [circle, mem_sphere, dist_zero_right, norm_mul, Q4 hw, norm_exp]
+  rw [circle, mem_sphere, dist_zero_right, norm_mul, circle_norm hw, norm_exp]
   simp [frequency, mul_re, mul_im]
 
-lemma Q7 (r : ℝ) (hw : w ∈ circle) (t : ℝ) :
+lemma orbit_deriv (r : ℝ) (hw : w ∈ circle) (t : ℝ) :
     let z := fun s : ℝ => chart (w * exp (frequency r * s))
     HasDerivAt z (r*((z t)^2+1)) t := by
-  have hv := Q13 r hw t
-  convert! (Q11 hv).comp t ((Q3 (frequency r) t).const_mul w) using 1
-  rw [mul_left_comm w, Q6 hv, frequency]
+  have hv := rotate_mem r hw t
+  convert! (chart_deriv hv).comp t ((rotation_deriv (frequency r) t).const_mul w) using 1
+  rw [mul_left_comm w, chart_sq hv, frequency]
   ring_nf
   simp only [I_sq]; ring
 
-lemma Q14 {z : ℂ} (hz : z + I ≠ 0) (r : ℝ) :
-    (2*I/(z+I)^2) * (r*(z^2+1)) = frequency r * coord z := by
-  unfold frequency coord
-  field_simp [hz]
-  ring_nf
-  simp only [I_sq]; ring
-
-lemma Q1 (r τ : ℝ) (u : ℝ → ℂ)
+/-- Uniqueness on the compact image identifies every return with a full rotation. -/
+lemma return_rotation (hc : IsCompact (chart '' circle)) (r τ : ℝ) (u : ℝ → ℂ)
     (hu : ∀ t, HasDerivAt u (r*((u t)^2+1)) t)
     (hm : ∀ t, u t ∈ chart '' circle)
     (hper : u τ = u 0) :
     exp (frequency r * τ) = 1 := by
-  let rate := frequency r
-  let f := fun t : ℝ => coord (u t) * exp ((-rate) * t)
-  have df (t : ℝ) : HasDerivAt f 0 t := by
-    have hn : u t + I ≠ 0 := by
-      obtain ⟨w, hw, he⟩ := hm t
-      rw [← he]
-      exact Q9 hw
-    have hd := (Q12 hn).comp t (hu t)
-    rw [Q14 hn] at hd
-    convert! hd.fun_mul (Q3 (-rate) t) using 1; dsimp [rate]; ring
-  have he := is_const_of_deriv_eq_zero (fun t => (df t).differentiableAt)
-    (fun t => (df t).deriv) τ 0
-  have hn : coord (u 0) ≠ 0 := by
-    obtain ⟨w, hw, hew⟩ := hm 0
-    rw [← hew, Q10]
-    exact Q5 hw
-  have himp : exp ((-rate)*τ) = 1 := by
-    apply mul_left_cancel₀ hn
-    simpa [f, hper] using he
-  simpa [rate, neg_mul, exp_neg] using congrArg Inv.inv himp
+  obtain ⟨w, hw, he⟩ := hm 0
+  let v := fun z : ℂ => (r : ℂ)*(z^2+1)
+  have hd : ContDiff ℝ 1 v := by unfold v; fun_prop
+  obtain ⟨_, hl⟩ := LocallyLipschitzOn.exists_lipschitzOnWith_of_compact hc
+    hd.locallyLipschitz.locallyLipschitzOn
+  have eq := ODE_solution_unique_univ (v := fun _ => v) (s := fun _ => chart '' circle)
+    (g := fun t => chart (w * exp (frequency r * t))) (fun _ => hl)
+    (fun t => ⟨hu t, hm t⟩) (fun t => ⟨orbit_deriv r hw t, _, rotate_mem r hw t, rfl⟩)
+    (t₀ := 0) (by simpa using he.symm)
+  rw [← he, congrFun eq τ] at hper
+  apply mul_left_cancel₀ (circle_ne hw)
+  simpa only [coord_chart, mul_one] using congrArg coord hper
 
-lemma Q2 {r τ : ℝ} (h : exp (frequency r * τ) = 1) :
+lemma period_multiple {r τ : ℝ} (h : exp (frequency r * τ) = 1) :
     ∃ m : ℤ, r*τ = Real.pi * m := by
   obtain ⟨m, hm⟩ := exp_eq_one_iff.mp h
   have hi := congrArg im hm
@@ -126,9 +97,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_255238.main := by
   have evalQ (z : ℂ × ℂ) : complexEval Q z = ((Real.sqrt 2 : ℝ) : ℂ) * (z.2^2+1) := by
     simp [Q, complexEval, show (1 : Fin 2) ≠ 0 by decide]
   have hC : IsCompact C := by
-    have hc : ContinuousOn chart circle :=
-      (continuousOn_const.div (continuousOn_const.sub continuousOn_id) (fun _ hw => Q0 hw)).sub continuousOn_const
-    exact (isCompact_sphere (0 : ℂ) (1/2)).image_of_continuousOn hc
+    exact (isCompact_sphere (0 : ℂ) (1/2)).image_of_continuousOn
+      fun _ hw => (chart_deriv hw).continuousAt.continuousWithinAt
   have nonempty : C.Nonempty := by
     refine ⟨chart (1/2), 1/2, ?_, rfl⟩
     norm_num [circle,norm_div]
@@ -139,18 +109,18 @@ theorem OMA.solution : type_of% @OMA.S_mo_255238.main := by
     refine ⟨u, Prod.ext (by simpa [u] using hwz) (by simpa [u] using hvz), ?_, ?_⟩
     · intro t
       rw [evalP, evalQ]
-      exact ⟨by simpa using Q7 1 hw t, Q7 (Real.sqrt 2) hv t⟩
+      exact ⟨by simpa using orbit_deriv 1 hw t, orbit_deriv (Real.sqrt 2) hv t⟩
     · intro t
-      exact ⟨⟨_, Q13 1 hw t, rfl⟩, ⟨_, Q13 (Real.sqrt 2) hv t, rfl⟩⟩
+      exact ⟨⟨_, rotate_mem 1 hw t, rfl⟩, ⟨_, rotate_mem (Real.sqrt 2) hv t, rfl⟩⟩
   · rintro z ⟨⟨w, hw, h⟩, _⟩
     left
-    rw [evalP, ← h, Q6 hw]
-    exact div_ne_zero (neg_ne_zero.mpr (mul_ne_zero (by norm_num) (Q5 hw))) (pow_ne_zero _ (Q0 hw))
+    rw [evalP, ← h, chart_sq hw]
+    exact div_ne_zero (neg_ne_zero.mpr (mul_ne_zero (by norm_num) (circle_ne hw))) (pow_ne_zero _ (avoid_pole hw))
   · rintro u hu hmem ⟨τ, hτ, hper⟩
     have hper' : u τ = u 0 := by simpa using hper 0
-    obtain ⟨m, hm⟩ := Q2 (Q1 1 τ (fun t => (u t).1)
+    obtain ⟨m, hm⟩ := period_multiple (return_rotation hC 1 τ (fun t => (u t).1)
       (fun t => by simpa [evalP] using (hu t).1) (fun t => (hmem t).1) (congrArg Prod.fst hper'))
-    obtain ⟨n, hn⟩ := Q2 (Q1 (Real.sqrt 2) τ (fun t => (u t).2)
+    obtain ⟨n, hn⟩ := period_multiple (return_rotation hC (Real.sqrt 2) τ (fun t => (u t).2)
       (fun t => by simpa [evalQ] using (hu t).2) (fun t => (hmem t).2) (congrArg Prod.snd hper'))
     simp only [one_mul] at hm
     have hm0 : m ≠ 0 := by rintro rfl; simp [hτ.ne'] at hm
@@ -159,3 +129,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_255238.main := by
     apply mul_left_cancel₀ Real.pi_ne_zero
     rw [hm] at hn
     linear_combination hn
+
+
