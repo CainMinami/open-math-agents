@@ -7,6 +7,7 @@ import { copyMadeAt, keptCopy, keptCopyAt, cachedIfOk, cachedJSON, inBackground,
 import type { BadgeCopy } from "@/lib/badges";
 import type { LabsReport } from "@/lib/labstats";
 import { isLiveCopy, type LiveCopy } from "@/lib/livecopy";
+import { usableGraveyard } from "@/lib/research-returns";
 import { holdsId, nearKey, nearObjects, nearRows, pickRows } from "@/lib/nearrows";
 import { trimHypothesisTail } from "@/lib/auditstatic";
 import { expandUnder, rowsUnder, snapshotTouchesStep, expandStepRow, type StepRow } from "@/lib/steps";
@@ -349,8 +350,9 @@ function seen<T>(key: string, e: Entry<T>): T {
 const readAt = (fn: string, args: Record<string, unknown>) => READ_AT.get(`${fn}?${JSON.stringify(args)}`);
 
 /** One read from the database, stored everywhere the next readers look: this instance, the data centre, KV. */
-async function refresh<T>(fn: string, args: Record<string, unknown>, key: string, revalidate: number, timeoutMs: number, store: KV | null, scope: DeskScope, history = false): Promise<T> {
+async function refresh<T>(fn: string, args: Record<string, unknown>, key: string, revalidate: number, timeoutMs: number, store: KV | null, scope: DeskScope, history = false, accept?: (value: T) => boolean): Promise<T> {
   const value = await rpc<T>(fn, args, timeoutMs, "read", scope);
+  if (accept && !accept(value)) throw new Error("unusable refresh");
   const at = Date.now();
   rememberRead(key, { at, value });
   markRead(key, at);
@@ -417,12 +419,13 @@ async function api<T>(fn: string, args: Record<string, unknown> = {}, revalidate
   if (!revalidate) return rpc<T>(fn, args, 4000, "write", scope);
   // the biology desk's cached reads have keys of their own (the same function names answer other data there)
   const key = `${scope === "bio" ? "bio:" : trustedHistory ? "submit-page:" : ""}${fn}?${JSON.stringify(args)}`;
+  const graveyard = SUPABASE && key === GRAVEYARD_COPY;
   const ttl = revalidate * 1000;
   // values read before the problem's last write are not served (touchProblem)
   const since = problem ? await touchedAt(problem) : 0;
   const fresh = (e: { at: number } | null | undefined): e is { at: number } => !!e && e.at >= since;
   const m = MEM.get(key);
-  if (fresh(m) && Date.now() - m.at < ttl) {
+  if (fresh(m) && Date.now() - m.at < ttl && (!graveyard || usableGraveyardCopy(m))) {
     rememberRead(key, m);
     return seen(key, m as Entry<T>);
   }
@@ -439,7 +442,7 @@ async function api<T>(fn: string, args: Record<string, unknown> = {}, revalidate
       const hit = await cache.match(req).catch(() => undefined);
       if (hit) {
         const got = (await hit.json().catch(() => null)) as Entry<T> | null;
-        if (fresh(got) && Date.now() - got.at < ttl) {
+        if (fresh(got) && Date.now() - got.at < ttl && (!graveyard || usableGraveyardCopy(got))) {
           rememberRead(key, got);
           return seen(key, got);
         }
@@ -465,7 +468,7 @@ async function api<T>(fn: string, args: Record<string, unknown> = {}, revalidate
       } catch {
         got = null;
       }
-      if (got && typeof got.at === "number") {
+      if (got && typeof got.at === "number" && (!graveyard || usableGraveyardCopy(got))) {
         const age = Date.now() - got.at;
         if (age >= 0 && (age < ttl || (!history && age < 3 * ttl && Math.random() > 0.15))) {
           rememberRead(key, got);
@@ -482,6 +485,7 @@ async function api<T>(fn: string, args: Record<string, unknown> = {}, revalidate
     // The last value: this instance's, KV's, or the data centre's day-long copy.
     let staleRead = false;
     let stale: Entry<T> | null = (MEM.get(key) as Entry<T> | undefined) ?? kvStale;
+    if (graveyard && (!usableGraveyardCopy(stale) || (kvStale && kvStale.at > stale.at))) stale = kvStale;
     const lastValue = async () => {
       if (!stale && !staleRead && cache) {
         staleRead = true;
@@ -493,6 +497,8 @@ async function api<T>(fn: string, args: Record<string, unknown> = {}, revalidate
     // response (one refresh per key per instance), so a page never waits on the database when it has a recent value.
     // Not a value older than the problem's last write: that one is read now (and served only if the database fails).
     const later = waitUntilFn();
+    if (graveyard) return readGraveyard(await lastValue(), ttl, later, (ms, accept) =>
+      refresh<T>(fn, args, key, revalidate, ms, store, scope, history, accept));
     if (later) {
       const last = await lastValue();
       if (fresh(last) && Date.now() - last.at < 3 * ttl) {
@@ -792,32 +798,91 @@ export type Graveyard = {
   recent: { id: number; problem_id: string; handle: string; reason: string; created_at: string }[];
   byProblem: { problem_id: string; total: number; seems_false: number; missing_lemma: number; too_hard: number; broken: number }[];
 };
-export async function getGraveyard(): Promise<Graveyard> {
-  const empty = { recent: [], byProblem: [] };
-  if (!deskOnline) return empty;
+
+function withinGraveyardDay(at: number) {
+  if (!Number.isSafeInteger(at)) return false;
+  const age = Date.now() - at;
+  return age >= 0 && age < 86_400_000;
+}
+
+function usableGraveyardCopy<T>(entry: Entry<T> | null): entry is Entry<T> {
+  return !!entry && withinGraveyardDay(entry.at) && usableGraveyard(entry.value);
+}
+
+// The grouped query can outlast the foreground second. Give one refresh the usual background budget even
+// without a recent copy. INFLIGHT shares the first second; after that, visitors still check for a peer's
+// copy, but this isolate waits for the same attempt to finish before starting another. A cancelled request
+// may never settle on Workers, so the marker expires and late results cannot replace a newer generation.
+let graveyardAfter = 0, graveyardPause = 0;
+async function readGraveyard<T>(last: Entry<T> | null, ttl: number, later: ReturnType<typeof waitUntilFn>,
+  start: (ms: number, accept: (value: T) => boolean) => Promise<T>): Promise<T> {
+  const started = Date.now();
+  if (started >= graveyardAfter) {
+    const until = graveyardAfter = started + 15_000;
+    // Another request may have read a peer's recovery while our query ran. Our own validated
+    // reply is also here before the shared cache writes finish, even if they take over a second.
+    const recovered = () => {
+      const m = MEM.get(GRAVEYARD_COPY) as Entry<T> | undefined;
+      return m && m.at >= started && usableGraveyardCopy(m) ? m : null;
+    };
+    // Register before choosing the budget. Some runtimes expose waitUntil outside a request but reject its use.
+    const work = Promise.resolve().then(() => start(later ? 3000 : 1000,
+      value => graveyardAfter === until && Date.now() < until && !recovered() && usableGraveyard(value)))
+      .catch(() => recovered()?.value ?? null)
+      .then(value => {
+        if (graveyardAfter !== until) return value;
+        if (value !== null) graveyardAfter = graveyardPause = 0;
+        else {
+          graveyardPause = Math.min(300_000, graveyardPause * 2 || 30_000);
+          graveyardAfter = Date.now() + graveyardPause;
+          console.error({ event: "graveyard_refresh_failed", retryMs: graveyardPause });
+        }
+        return value;
+      });
+    if (later) {
+      try { later(work); } catch { later = null; }
+    }
+    if (!later || !usableGraveyardCopy(last) || Date.now() - last.at >= 3 * ttl) {
+      const value = await within(work, 1000).catch(() => recovered()?.value ?? null);
+      if (value !== null) return value;
+    }
+  }
+  if (usableGraveyardCopy(last)) return seen(GRAVEYARD_COPY, last);
+  throw new DeskUnavailable();
+}
+
+export async function getGraveyard(): Promise<Graveyard & { unavailable?: true }> {
+  const unavailable = { recent: [], byProblem: [], unavailable: true as const };
+  if (!deskOnline) return unavailable;
   try {
     return await api<Graveyard>("graveyard", { limit: 150 }, 300);
-  } catch (e) {
-    console.error(e);
-    return empty;
+  } catch {
+    return unavailable;
   }
 }
 
 /** One problem's row of the graveyard (the 100 most handed back, counted since the start), from the last copy /graveyard and
  * /research left behind, at most a day old. Asks the database nothing: null without a copy, or when the problem is not in it. */
 const GRAVEYARD_COPY = `graveyard?${JSON.stringify({ limit: 150 })}`, RETURNS_LOOK_MS = 600_000;
+// A lookup (including a miss) delays the next lookup, never the expiry of a count.
+let returnsChecked: number | null = null;
 let RETURNS: { at: number; rows: Map<string, Graveyard["byProblem"][number]> } | null = null;
 export async function returnsKept(problem: string): Promise<Graveyard["byProblem"][number] | null> {
   if (!deskOnline) return null;
-  if (!RETURNS || Date.now() - RETURNS.at > RETURNS_LOOK_MS) {
+  if (returnsChecked === null || Date.now() - returnsChecked > RETURNS_LOOK_MS) {
     const near = async (kind: string) => edgeCache()?.match(new Request(`${CACHE_ORIGIN}/${kind}/${encodeURIComponent(GRAVEYARD_COPY)}`)).then((r) => (r ? r.json() : null)).catch(() => null);
-    const copy = (MEM.get(GRAVEYARD_COPY) ?? (await near("__desk_cache")) ?? (await near("__desk_stale"))
-      ?? (await kv()?.get(`v1:${GRAVEYARD_COPY}`, { type: "json", cacheTtl: 3600 }).catch(() => null))) as Entry<Graveyard> | null | undefined;
-    const rows = Array.isArray(copy?.value?.byProblem) ? copy.value.byProblem : null;
-    // (nothing found: looked for again in ten minutes too, with the older rows meanwhile)
-    RETURNS = { at: Date.now(), rows: rows ? new Map(rows.map((r) => [r.problem_id, r])) : RETURNS?.rows ?? new Map() };
+    const valid = (raw: unknown) => {
+      const entry = raw as Entry<Graveyard> | null;
+      return usableGraveyardCopy(entry) ? entry : null;
+    };
+    const copy = valid(MEM.get(GRAVEYARD_COPY)) ?? valid(await near("__desk_cache")) ?? valid(await near("__desk_stale"))
+      ?? valid(await kv()?.get(`v1:${GRAVEYARD_COPY}`, { type: "json", cacheTtl: 3600 }).catch(() => null));
+    if (copy && (!RETURNS || !withinGraveyardDay(RETURNS.at) || copy.at >= RETURNS.at)) {
+      RETURNS = { at: copy.at, rows: new Map(copy.value.byProblem.map(r => [r.problem_id, r])) };
+    }
+    returnsChecked = Date.now();
   }
-  return RETURNS.rows.get(problem) ?? null;
+  return RETURNS && withinGraveyardDay(RETURNS.at) ? RETURNS.rows.get(problem) ?? null : null;
 }
 
 export const claim2 = (problem: string, handle: string, agent: string, ipHash: string | null, points: number) =>
