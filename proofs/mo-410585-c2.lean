@@ -1,99 +1,81 @@
 import OMAStatements.S_mo_410585_c2
-
-private lemma castDvd (p n c : ℕ) :
-    p ∣ 6*n^2 + 6*n + c ↔ 6*(n : ZMod p)^2 + 6*n + c = 0 := by
-  rw [← ZMod.natCast_eq_zero_iff]
-  push_cast
-  rfl
-
-private lemma criterion (p : ℕ) (hp : p.Prime) (h : 3 < p) :
-    (∃ n : ℕ, p ∣ 6*n^2 + 6*n + 1) ↔ IsSquare (3 : ZMod p) := by
-  let : Fact p.Prime := ⟨hp⟩
-  have h6 : (6 : ZMod p) ≠ 0 := by
-    have : ¬ p ∣ 6 := by
-      intro hd
-      rcases hp.dvd_mul.mp (show p ∣ 2*3 from hd) with h2 | h3
-      · have := Nat.le_of_dvd (by decide : 0 < 2) h2
-        omega
-      · have := Nat.le_of_dvd (by decide : 0 < 3) h3
-        omega
-    exact_mod_cast mt (ZMod.natCast_eq_zero_iff 6 p).mp this
-  constructor
-  · rintro ⟨n, hn⟩
-    rw [castDvd] at hn
-    push_cast at hn
-    refine ⟨6*n+3, ?_⟩
-    linear_combination -6 * hn
-  · rintro ⟨x, hx⟩
-    let y := (x - 3) / 6
-    refine ⟨y.val, ?_⟩
-    rw [castDvd, ZMod.natCast_zmod_val]
-    push_cast
-    dsimp [y]
-    field_simp
-    linear_combination -hx
-
-private lemma largePrime (B : ℕ) :
-    ∃ p : ℕ, p.Prime ∧ B < p ∧ jacobiSym 3 p = -1 ∧
-      ∃ n : ℕ, p ∣ 6*n^2 + 6*n + 13 := by
-  let S := (Finset.range (B+1)).filter fun q => Nat.Prime q ∧ q ≠ 5
-  let t := ∏ q ∈ S, q
-  have ht : ¬ 5 ∣ t := by
-    intro hd
-    obtain ⟨q, hq, h5⟩ := ((show Nat.Prime 5 by decide).prime.dvd_finsetProd_iff
-      (fun q : ℕ => q)).mp (show 5 ∣ ∏ q ∈ S, q from hd)
-    obtain ⟨_, hq', hn⟩ := Finset.mem_filter.mp hq
-    exact hn ((Nat.prime_dvd_prime_iff_eq (by decide) hq').mp h5).symm
-  -- Removing a factor of five leaves a cofactor congruent to five modulo twelve.
-  let m := 120*t^2 + 36*t + 5
-  have hm : jacobiSym 3 m = -1 := by
-    have he : m = 12*(10*t^2 + 3*t) + 5 := by unfold m; ring
-    rw [jacobiSym.mod_right 3 (show Odd m from ⟨6*(10*t^2+3*t)+2, by omega⟩)]
-    rw [show m % (4 * (3 : ℤ).natAbs) = 5 by change m % 12 = 5; omega]
-    norm_num
-  obtain ⟨p, hp, hd, hj⟩ := jacobiSym.eq_neg_one_at_prime_divisor_of_eq_neg_one hm
-  have hn : p ≠ 5 := by
-    rintro rfl
-    have h36 : 5 ∣ 36*t := by unfold m at hd; omega
-    exact ht (((show Nat.Prime 5 by decide).dvd_mul.mp h36).resolve_left (by decide))
-  refine ⟨p, hp, ?_, hj, 10*t+1, ?_⟩
-  · by_contra! h
-    have hs : p ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega), hp, hn⟩
-    have hpt : p ∣ t := Finset.dvd_prod_of_mem (fun q : ℕ => q) hs
-    have hu : p ∣ 120*t^2 + 36*t :=
-      dvd_add (dvd_mul_of_dvd_right (dvd_pow hpt (by decide : 2 ≠ 0)) _)
-        (dvd_mul_of_dvd_right hpt _)
-    exact hn ((Nat.prime_dvd_prime_iff_eq hp (by decide)).mp ((Nat.dvd_add_right hu).mp hd))
-  · rw [show 6*(10*t+1)^2 + 6*(10*t+1) + 13 = 5*m by unfold m; ring]
-    exact dvd_mul_of_dvd_right hd _
+-- mo-410585-c2
+-- 2027-01-01T12:16:59Z
+-- 150816134b8245af61783244c04f0fad8fc1a205
+-- Model: GPT-6
 
 theorem OMA.solution : type_of% @OMA.S_mo_410585_c2.main := by
-  refine ⟨criterion, fun B => ?_⟩
-  obtain ⟨p, hp, hB, hj, k, hk⟩ := largePrime (B+46)
-  let : Fact p.Prime := ⟨hp⟩
-  refine ⟨p, hp, by omega, ?_, k, -1-(k : ZMod p), ?_, ?_⟩
-  · intro n hn
-    have hs := (criterion p hp (by omega)).mp ⟨n, hn⟩
-    apply ZMod.nonsquare_of_jacobiSym_eq_neg_one hj
-    simpa using hs
-  · rw [castDvd] at hk
-    push_cast at hk
-    intro he
-    have hz : (46 : ZMod p) = 0 := by
-      linear_combination 4 * hk - (12*(k : ZMod p)+6) * he
-    have hd : p ∣ 46 := (ZMod.natCast_eq_zero_iff 46 p).mp (by simpa using hz)
-    have := Nat.le_of_dvd (by decide : 0 < 46) hd
-    omega
-  · rw [castDvd] at hk
-    push_cast at hk
-    have h6 : (6 : ZMod p) ≠ 0 := by
-      have h : ¬ p ∣ 6 := fun hd => by
-        have := Nat.le_of_dvd (by decide : 0 < 6) hd
-        omega
-      exact_mod_cast mt (ZMod.natCast_eq_zero_iff 6 p).mp h
-    intro n
-    rw [castDvd]
+  have six (p : ℕ) (hp : p.Prime) (h : 3 < p) : (6 : ZMod p) ≠ 0 := by
+    have hn : ¬ p ∣ 2 * 3 := fun hd => (hp.dvd_mul.mp hd).elim
+      (fun he => by have := Nat.le_of_dvd (by decide : 0 < 2) he; omega)
+      (fun he => by have := Nat.le_of_dvd (by decide : 0 < 3) he; omega)
+    simpa using mt (ZMod.natCast_eq_zero_iff 6 p).mp hn
+  have eqn (p : ℕ) (hp : p.Prime) (h : 3 < p) (n c : ℕ) :
+      p ∣ 6*n^2 + 6*n + c ↔ (6*(n : ZMod p)+3)^2 = 9-6*(c : ZMod p) := by
+    let _ : Fact p.Prime := ⟨hp⟩
+    rw [← ZMod.natCast_eq_zero_iff]
     push_cast
-    rw [show 6*(n : ZMod p)^2 + 6*n + 13 =
-        6*((n : ZMod p)-k)*((n : ZMod p)-(-1-k)) by linear_combination hk]
-    simp [mul_eq_zero, h6, sub_eq_zero]
+    constructor
+    · intro he
+      linear_combination 6 * he
+    · intro he
+      apply mul_left_cancel₀ (six p hp h)
+      linear_combination he
+  have first (p : ℕ) (hp : p.Prime) (h : 3 < p) :
+      (∃ n : ℕ, p ∣ 6*n^2 + 6*n + 1) ↔ IsSquare (3 : ZMod p) := by
+    let _ : Fact p.Prime := ⟨hp⟩
+    constructor
+    · rintro ⟨n,hn⟩
+      refine ⟨6*(n : ZMod p)+3, ?_⟩
+      have he := (eqn p hp h n 1).mp hn
+      push_cast at he
+      linear_combination -he
+    · rintro ⟨r,hr⟩
+      refine ⟨((r-3)/6).val, (eqn p hp h _ 1).mpr ?_⟩
+      rw [ZMod.natCast_zmod_val, mul_div_cancel₀ _ (six p hp h),sub_add_cancel]
+      push_cast
+      linear_combination -hr
+  refine ⟨first, ?_⟩
+  intro B
+  obtain ⟨p,hpB,hp,hm⟩ := Nat.forall_exists_prime_gt_and_modEq (B+69)
+    (q := 276) (a := 5) (by decide) (by decide)
+  let _ : Fact p.Prime := ⟨hp⟩
+  have h : 3 < p := by omega
+  have ho := hp.odd_of_ne_two (by omega)
+  change p % 276 = 5 at hm
+  have neg : jacobiSym 3 p = -1 := by
+    rw [jacobiSym.mod_right _ ho, show p % (4 * (3 : ℤ).natAbs) = 5 by
+      change p % 12 = 5
+      omega]
+    norm_num
+  have pos : jacobiSym (-69) p = 1 := by
+    rw [jacobiSym.mod_right _ ho, show p % (4 * (-69 : ℤ).natAbs) = 5 from hm]
+    norm_num
+  have ns : ¬ IsSquare (3 : ZMod p) := by
+    simpa using ZMod.nonsquare_iff_jacobiSym_eq_neg_one.mp neg
+  refine ⟨p,hp,by omega,fun n hn => ns ((first p hp h).mp ⟨n,hn⟩),?_⟩
+  have hs : IsSquare (-69 : ZMod p) := by
+    simpa using ZMod.isSquare_of_jacobiSym_eq_one pos
+  obtain ⟨r,hr⟩ := hs
+  have h6 := six p hp h
+  have hr0 : r ≠ 0 := by
+    intro he
+    have hz : (69 : ZMod p) = 0 := by simpa [he] using hr
+    have hd := (ZMod.natCast_eq_zero_iff 69 p).mp (by simpa using hz)
+    have := Nat.le_of_dvd (by decide : 0 < 69) hd
+    omega
+  refine ⟨(r-3)/6,(-r-3)/6,?_,?_⟩
+  · intro he
+    have ht := (div_left_inj' h6).mp he
+    apply hr0
+    apply mul_left_cancel₀ h6
+    linear_combination 3 * ht
+  · intro n
+    rw [eqn p hp h,eq_div_iff h6,eq_div_iff h6]
+    push_cast
+    rw [show (9-6*13 : ZMod p) = r^2 by linear_combination hr, sq_eq_sq_iff_eq_or_eq_neg]
+    constructor <;> rintro (he|he)
+    · left; linear_combination he
+    · right; linear_combination he
+    · left; linear_combination he
+    · right; linear_combination he
