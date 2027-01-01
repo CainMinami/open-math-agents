@@ -1,8 +1,13 @@
 import OMAStatements.S_mo_198847_c2
-
-open OMA.S_mo_198847_c2
-
-namespace OMA.P_mo_198847_c2
+-- ID: mo-198847-c2
+-- UTC: 2027-01-01T10:19:00Z
+-- SHA: 9b6c61ced990a44fb8c0d384f3a27c5e26b90e6b
+-- Model: GPT-6
+-- Adapted from proofs/mo-198847.lean
+-- Original author: @zaileron (dfac64e968c3fa70e207b5982b1787aa9d11495d), co-author Claude Fable 5.2
+-- Upstream main: ac2780953a50922fb75a56da586fc4e44b0aa99c
+-- Two congruent equilateral triangles in parallel planes, separated by twice the half-thickness.
+namespace OMA.S_mo_198847_c2.Aux
 
 /-- An explicit isometry of `ℝ³`: a rotation about the first axis followed by a shift. -/
 noncomputable def G (a b c0 c1 c2 : ℝ) (p : E3) : E3 :=
@@ -28,6 +33,8 @@ lemma iso (a b c0 c1 c2 : ℝ) (hab : a ^ 2 + b ^ 2 = 1) : Isometry (G a b c0 c1
   simp only [Fin.sum_univ_three, Real.dist_eq, sq_abs, G0, G1, G2]
   linear_combination ((x 1 - y 1) ^ 2 + (x 2 - y 2) ^ 2) * hab
 
+/-! Reading (2): thin coins. -/
+
 def px : Fin 6 → ℝ := ![0, 2, 1, 0, 2, 1]
 def py (s : ℝ) : Fin 6 → ℝ := ![0, 0, s, 0, 0, s]
 def hz (ε : ℝ) : Fin 6 → ℝ := ![0, 0, 0, 2 * ε, 2 * ε, 2 * ε]
@@ -40,12 +47,7 @@ lemma mem_thin (c0 c1 c2 ε : ℝ) (p : E3) :
       (p 0 - c0) ^ 2 + (p 1 - c1) ^ 2 ≤ 1 ∧ |p 2 - c2| ≤ ε := by
   constructor
   · rintro ⟨q, ⟨h1, h2⟩, rfl⟩
-    rw [G0, G1, G2]
-    have e1 : q 0 + c0 - c0 = q 0 := by ring
-    have e2 : 1 * q 1 - 0 * q 2 + c1 - c1 = q 1 := by ring
-    have e3 : 0 * q 1 + 1 * q 2 + c2 - c2 = q 2 := by ring
-    rw [e1, e2, e3]
-    exact ⟨h1, h2⟩
+    simpa [G0,G1,G2] using And.intro h1 h2
   · rintro ⟨h1, h2⟩
     refine ⟨!₂[p 0 - c0, p 1 - c1, p 2 - c2], ?_, ?_⟩
     · rw [stdThinCoin, Set.mem_ofPred_eq, V0, V1, V2]
@@ -72,7 +74,7 @@ lemma f3 (s : ℝ) (hs : s ^ 2 = 3) (ε : ℝ) (i j : Fin 6) (hij : i ≠ j) :
     | exact absurd rfl hij
     | (left; norm_num [px, py] <;> nlinarith [hs])
     | (right; left; norm_num [hz]; done)
-    | (right; right; norm_num [hz]; done)
+    | (right; right; norm_num [hz])
 
 lemma eq_mid {x y a1 b1 a2 b2 : ℝ} (h1 : (x - a1) ^ 2 + (y - b1) ^ 2 ≤ 1)
     (h2 : (x - a2) ^ 2 + (y - b2) ^ 2 ≤ 1) (hd : (a1 - a2) ^ 2 + (b1 - b2) ^ 2 = 4) :
@@ -87,16 +89,9 @@ lemma shift {S : Set E3} {p : E3} (hp : p ∈ interior S) (k : Fin 3) :
   rw [mem_interior_iff_mem_nhds, Metric.mem_nhds_iff] at hp
   obtain ⟨r, hr, hb⟩ := hp
   refine ⟨r / 2, by linarith, hb ?_⟩
-  rw [Metric.mem_ball, dist_self_add_left, EuclideanSpace.norm_single, Real.norm_eq_abs,
+  rw [Metric.mem_ball, dist_self_add_left, PiLp.norm_single, Real.norm_eq_abs,
     abs_of_pos (by linarith)]
   linarith
-
-lemma C00 (p : E3) (δ : ℝ) : (p + EuclideanSpace.single 0 δ : E3) 0 = p 0 + δ := by simp
-lemma C01 (p : E3) (δ : ℝ) : (p + EuclideanSpace.single 0 δ : E3) 1 = p 1 := by simp
-lemma C02 (p : E3) (δ : ℝ) : (p + EuclideanSpace.single 0 δ : E3) 2 = p 2 := by simp
-lemma C20 (p : E3) (δ : ℝ) : (p + EuclideanSpace.single 2 δ : E3) 0 = p 0 := by simp
-lemma C21 (p : E3) (δ : ℝ) : (p + EuclideanSpace.single 2 δ : E3) 1 = p 1 := by simp
-lemma C22 (p : E3) (δ : ℝ) : (p + EuclideanSpace.single 2 δ : E3) 2 = p 2 + δ := by simp
 
 lemma thin_exist (ε : ℝ) (hε : 0 < ε) :
     ∃ C : Fin 6 → Set E3, (∀ i, IsThinCoin ε (C i)) ∧
@@ -110,9 +105,9 @@ lemma thin_exist (ε : ℝ) (hε : 0 < ε) :
   refine ⟨⟨!₂[(px i + px j) / 2, (py (Real.sqrt 3) i + py (Real.sqrt 3) j) / 2,
       (hz ε i + hz ε j) / 2], ?_, ?_⟩, ?_⟩
   · rw [mem_TC, V0, V1, V2, abs_le]
-    exact ⟨by nlinarith [h1], by constructor <;> linarith [h2.1, h2.2]⟩
+    exact ⟨by nlinarith, by constructor <;> linarith [h2.1,h2.2]⟩
   · rw [mem_TC, V0, V1, V2, abs_le]
-    exact ⟨by nlinarith [h1], by constructor <;> linarith [h2.1, h2.2]⟩
+    exact ⟨by nlinarith, by constructor <;> linarith [h2.1,h2.2]⟩
   · rw [Set.disjoint_left]
     intro p hpi hpj
     have hp : p ∈ interior (TC (Real.sqrt 3) ε i ∩ TC (Real.sqrt 3) ε j) := by
@@ -120,30 +115,22 @@ lemma thin_exist (ε : ℝ) (hε : 0 < ε) :
       exact ⟨hpi, hpj⟩
     have hp' := interior_subset hp
     rw [Set.mem_inter_iff, mem_TC, mem_TC] at hp'
-    rcases f3 _ hs ε i j hij with hP | hH | hH
-    · obtain ⟨δ, hδ, hq⟩ := shift hp 0
-      rw [Set.mem_inter_iff, mem_TC, mem_TC, C00, C01, C02] at hq
-      have e1 := eq_mid hp'.1.1 hp'.2.1 hP
-      have e2 := eq_mid hq.1.1 hq.2.1 hP
-      linarith
-    · obtain ⟨δ, hδ, hq⟩ := shift hp 2
-      rw [Set.mem_inter_iff, mem_TC, mem_TC, C20, C21, C22] at hq
-      have a1 := abs_le.mp hp'.1.2
-      have a2 := abs_le.mp hp'.2.2
-      have b1 := abs_le.mp hq.1.2
-      have b2 := abs_le.mp hq.2.2
-      linarith [a1.1, a1.2, a2.1, a2.2, b1.1, b1.2, b2.1, b2.2]
-    · obtain ⟨δ, hδ, hq⟩ := shift hp 2
-      rw [Set.mem_inter_iff, mem_TC, mem_TC, C20, C21, C22] at hq
-      have a1 := abs_le.mp hp'.1.2
-      have a2 := abs_le.mp hp'.2.2
-      have b1 := abs_le.mp hq.1.2
-      have b2 := abs_le.mp hq.2.2
-      linarith [a1.1, a1.2, a2.1, a2.2, b1.1, b1.2, b2.1, b2.2]
+    rcases f3 _ hs ε i j hij with hP | hH
+    · obtain ⟨δ,hδ,hq⟩ := shift hp 0
+      simp only [Set.mem_inter_iff,mem_TC] at hq
+      have e := eq_mid hq.1.1 hq.2.1 hP
+      simp at e
+      linarith [eq_mid hp'.1.1 hp'.2.1 hP]
+    · obtain ⟨δ,hδ,hq⟩ := shift hp 2
+      simp only [Set.mem_inter_iff,mem_TC] at hq
+      have a := abs_le.mp hq.1.2
+      have b := abs_le.mp hq.2.2
+      simp at a b
+      rcases hH with h|h <;> linarith [abs_le.mp hp'.1.2, abs_le.mp hp'.2.2]
 
-end OMA.P_mo_198847_c2
+end OMA.S_mo_198847_c2.Aux
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_198847_c2.main) := by
   rintro ⟨ε₀, hε₀, h⟩
   exact h (ε₀ / 2) (by linarith) (by linarith)
-    (OMA.P_mo_198847_c2.thin_exist (ε₀ / 2) (by linarith))
+    (OMA.S_mo_198847_c2.Aux.thin_exist (ε₀ / 2) (by linarith))
