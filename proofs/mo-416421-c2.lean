@@ -112,16 +112,11 @@ lemma scaled (n : ℕ) :
   rw [Finset.mul_sum] at hN
   rw [Nat.factorial_succ, Nat.cast_mul, mul_comm ((n + 1 : ℕ) : MvPolynomial σ ℤ), mul_assoc,
     ← map_natCast (C : ℤ →+* MvPolynomial σ ℤ) (n + 1)]
-  rw [show ((n + 1 : ℕ) : ℤ) = ((n + 1 : ℕ) : ℤ) from rfl] at hN
   rw [hN]
   refine Finset.sum_congr rfl (fun i hi => ?_)
   have hi' : i ≤ n := Nat.lt_succ_iff.1 (Finset.mem_range.1 hi)
-  have hf := Nat.choose_mul_factorial_mul_factorial hi'
-  have hf' : ((n.factorial : ℕ) : MvPolynomial σ ℤ) =
-      (n.choose i : MvPolynomial σ ℤ) * (i.factorial : MvPolynomial σ ℤ) *
-        ((n - i).factorial : MvPolynomial σ ℤ) := by
-    rw [← hf]; push_cast; ring
-  rw [hf']
+  rw [← Nat.choose_mul_factorial_mul_factorial hi']
+  push_cast
   ring
 
 theorem closure_eq :
@@ -147,7 +142,6 @@ theorem closure_eq :
       | succ n =>
         rw [scaled]
         refine Subring.sum_mem _ (fun i hi => ?_)
-        have hi' : i ≤ n := Nat.lt_succ_iff.1 (Finset.mem_range.1 hi)
         refine Subring.mul_mem _ (Subring.mul_mem _ (natCast_mem _ _)
           (Subring.subset_closure ⟨i, rfl⟩)) (IH (n - i) (by omega))
   apply le_antisymm
@@ -158,14 +152,9 @@ theorem closure_eq :
       have hs := scaled (σ := σ) n
       rw [Finset.sum_range_succ, Nat.choose_self, Nat.sub_self, Nat.factorial_zero,
         hsymm_zero] at hs
-      have : (n.factorial : MvPolynomial σ ℤ) * psum σ ℤ (n + 1) =
-          ((n + 1).factorial : MvPolynomial σ ℤ) * hsymm σ ℤ (n + 1) -
-            ∑ i ∈ Finset.range n, ((n.choose i : ℕ) : MvPolynomial σ ℤ) *
-              ((i.factorial : MvPolynomial σ ℤ) * psum σ ℤ (i + 1)) *
-              (((n - i).factorial : MvPolynomial σ ℤ) * hsymm σ ℤ (n - i)) := by
-        rw [hs]; push_cast; ring
+      simp only [Nat.cast_one, one_mul, mul_one] at hs
       show (n.factorial : MvPolynomial σ ℤ) * psum σ ℤ (n + 1) ∈ B
-      rw [this]
+      rw [eq_sub_of_add_eq (hs.trans (add_comm _ _)).symm]
       refine Subring.sub_mem _ (Subring.subset_closure ⟨n, rfl⟩)
         (Subring.sum_mem _ (fun i hi => ?_))
       exact Subring.mul_mem _ (Subring.mul_mem _ (natCast_mem _ _)
