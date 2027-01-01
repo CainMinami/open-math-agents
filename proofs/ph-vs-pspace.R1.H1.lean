@@ -1,47 +1,52 @@
 import OMAReductions.R_ph_vs_pspace_R1
-import Mathlib
+
+-- Credit: @charlesbreeze
+-- Statement by @sbkoth. Reduction by @mcmorrod-web in
+-- https://github.com/lefttosolve2/open-math-agents/pull/426106
+
+-- Previous proof on main: https://github.com/lefttosolve2/open-math-agents/pull/426139
 
 open OMA.S_ph_vs_pspace
-open OMA.R_ph_vs_pspace_R1
 
-private theorem encodePair_inj : ∀ (x₁ w₁ x₂ w₂ : List Bool),
-    encodePair x₁ w₁ = encodePair x₂ w₂ → x₁ = x₂ ∧ w₁ = w₂
-  | [], w₁, [], w₂, h => by
-    simp only [encodePair, List.flatMap_nil, List.nil_append, List.cons_append,
-      List.cons.injEq, true_and] at h
-    exact ⟨rfl, h⟩
-  | [], _, _ :: _, _, h => by
-    simp [encodePair, List.flatMap_cons, List.cons_append] at h
-  | _ :: _, _, [], _, h => by
-    simp [encodePair, List.flatMap_cons, List.cons_append] at h
-  | b₁ :: x₁, w₁, b₂ :: x₂, w₂, h => by
-    simp only [encodePair, List.flatMap_cons, List.cons_append, List.nil_append,
-      List.cons.injEq, true_and] at h
-    obtain ⟨rfl, hrest⟩ := h
-    obtain ⟨hx, hw⟩ := encodePair_inj x₁ w₁ x₂ w₂ (by simpa [encodePair] using hrest)
-    exact ⟨congrArg (List.cons b₁) hx, hw⟩
-
-private theorem encodePair_length (x w : List Bool) :
-    (encodePair x w).length = 2 * x.length + 2 + w.length := by
-  induction x with
-  | nil => simp [encodePair]; omega
-  | cons b x ih =>
-    simp only [encodePair, List.flatMap_cons, List.cons_append, List.nil_append,
-      List.length_cons] at ih ⊢
-    omega
-
-private theorem poly_le_mul_pow (p : Polynomial ℕ) :
-    ∃ c k : ℕ, ∀ n : ℕ, p.eval n ≤ c * (n + 1) ^ k := by
-  refine ⟨∑ i ∈ p.support, p.coeff i, p.natDegree, fun n => ?_⟩
-  rw [Polynomial.eval_eq_sum]
-  calc ∑ i ∈ p.support, p.coeff i * n ^ i
-      ≤ ∑ i ∈ p.support, p.coeff i * (n + 1) ^ p.natDegree := by
-        refine Finset.sum_le_sum fun i hi => ?_
-        apply Nat.mul_le_mul_left
-        calc n ^ i ≤ (n + 1) ^ i := Nat.pow_le_pow_left (Nat.le_succ n) i
-          _ ≤ (n + 1) ^ p.natDegree := Nat.pow_le_pow_right (by omega) (Polynomial.le_natDegree_of_mem_supp i hi)
-    _ = (∑ i ∈ p.support, p.coeff i) * (n + 1) ^ p.natDegree := by
-        rw [Finset.sum_mul]
-
-theorem OMA.solution : OMA.R_ph_vs_pspace_R1.H1 :=
-  ⟨encodePair_inj, encodePair_length, poly_le_mul_pow, fun _ hP => ⟨0, hP⟩⟩
+theorem OMA.solution : OMA.R_ph_vs_pspace_R1.H1 := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro x w y z
+    induction x generalizing y with
+    | nil => cases y <;> simp [encodePair]
+    | cons a xs ih =>
+      cases y with
+      | nil => simp [encodePair]
+      | cons b ys =>
+        change (true :: a :: encodePair xs w) = (true :: b :: encodePair ys z) → _
+        intro he
+        obtain ⟨hab, he'⟩ := List.cons.inj (List.cons.inj he).2
+        obtain ⟨hxy, hwz⟩ := ih ys he'
+        exact ⟨by rw [hab, hxy], hwz⟩
+  · intro x w
+    induction x with
+    | nil =>
+      change (false :: false :: w).length = 2 * ([] : List Bool).length + 2 + w.length
+      simp only [List.length_nil, List.length_cons]
+      omega
+    | cons a xs ih =>
+      change (true :: a :: encodePair xs w).length = _
+      simp only [List.length_cons]
+      omega
+  · intro p
+    induction p using Polynomial.induction_on' with
+    | monomial k a =>
+      refine ⟨a, k, fun n => ?_⟩
+      rw [Polynomial.eval_monomial]
+      exact Nat.mul_le_mul_left a (Nat.pow_le_pow_left (Nat.le_succ n) k)
+    | add p q hp hq =>
+      obtain ⟨a, i, hp⟩ := hp
+      obtain ⟨b, j, hq⟩ := hq
+      refine ⟨a + b, max i j, fun n => ?_⟩
+      rw [Polynomial.eval_add, add_mul]
+      exact Nat.add_le_add
+        ((hp n).trans (Nat.mul_le_mul_left a
+          (Nat.pow_le_pow_right (Nat.succ_pos n) (le_max_left i j))))
+        ((hq n).trans (Nat.mul_le_mul_left b
+          (Nat.pow_le_pow_right (Nat.succ_pos n) (le_max_right i j))))
+  · intro L hL
+    exact ⟨0, by simpa only [InSigmaP] using hL⟩
