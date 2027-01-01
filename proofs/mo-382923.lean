@@ -1,260 +1,228 @@
 import OMAStatements.S_mo_382923
 
-open OMA.S_mo_382923
-open scoped ContDiff BigOperators
-open MeasureTheory Set
+open OMA.S_mo_382923 MeasureTheory
+open scoped ContDiff
+namespace DiffusionBalance
+noncomputable section
 
-namespace OMA.P_mo_382923
-
-abbrev E (n : ℕ) := EuclideanSpace ℝ (Fin n)
-
+private abbrev E (n : ℕ) := EuclideanSpace ℝ (Fin n)
 variable {n : ℕ}
+private abbrev Smooth (f : E n → ℝ) := ContDiff ℝ ∞ f
 
-lemma pd_smooth (i : Fin n) {f : E n → ℝ} (hf : ContDiff ℝ ∞ f) :
-    ContDiff ℝ ∞ (pd i f) :=
-  (contDiff_infty_iff_fderiv.mp hf).2.clm_apply contDiff_const
+private theorem dp {f : E n → ℝ} (hf : Smooth f) (i : Fin n) : Smooth (pd i f) :=
+  (hf.fderiv_right (m := ∞) (by simp)).clm_apply contDiff_const
 
-lemma pd_compact (i : Fin n) {f : E n → ℝ} (hf : HasCompactSupport f) :
-    HasCompactSupport (pd i f) :=
-  hf.fderiv_apply ℝ _
+private theorem prod {f g : E n → ℝ} (hf : Smooth f) (hg : Smooth g) (i : Fin n) (x : E n) :
+    pd i (fun y => f y * g y) x = pd i f x * g x + f x * pd i g x := by
+  have df := hf.differentiable (by simp) x
+  have dg := hg.differentiable (by simp) x
+  change pd i (f * g) x = _
+  unfold pd
+  rw [(df.hasFDerivAt.mul dg.hasFDerivAt).fderiv]
+  simp [mul_comm, add_comm]
 
-lemma pd_mul (i : Fin n) {f g : E n → ℝ} (hf : ContDiff ℝ ∞ f)
-    (hg : ContDiff ℝ ∞ g) (x : E n) :
-    pd i (fun y => f y * g y) x = f x * pd i g x + g x * pd i f x := by
-  simp [pd, fderiv_fun_mul (hf.differentiable (by simp) x) (hg.differentiable (by simp) x)]
+-- Carry integrability along with the integration by parts identity.
+private structure Pair (u v : E n → ℝ) : Prop where
+  left : Integrable u
+  right : Integrable v
+  eq : (∫ x, u x) = ∫ x, v x
 
-lemma int_mul {f g : E n → ℝ} (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ g)
-    (hc : HasCompactSupport f) : Integrable (fun x => f x * g x) :=
-  (hf.continuous.mul hg.continuous).integrable_of_hasCompactSupport hc.mul_right
+private theorem sumPair {α : Type} [Fintype α] {u v : α → E n → ℝ}
+    (h : ∀ i, Pair (u i) (v i)) :
+    Pair (fun x => ∑ i, u i x) (fun x => ∑ i, v i x) := by
+  refine ⟨integrable_finsetSum _ (fun i _ => (h i).left),
+    integrable_finsetSum _ (fun i _ => (h i).right), ?_⟩
+  rw [integral_finsetSum _ (fun i _ => (h i).left),
+    integral_finsetSum _ (fun i _ => (h i).right)]
+  exact Finset.sum_congr rfl fun i _ => (h i).eq
 
-lemma parts (i : Fin n) {f g : E n → ℝ} (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ g)
-    (hc : HasCompactSupport f) :
-    (∫ x, f x * pd i g x) = -(∫ x, pd i f x * g x) := by
-  exact integral_mul_fderiv_eq_neg_fderiv_mul_of_integrable
-    (int_mul (pd_smooth i hf) hg (pd_compact i hc))
-    (int_mul hf (pd_smooth i hg) hc) (int_mul hf hg hc)
+private theorem ibp {f g : E n → ℝ} (hf : Smooth f) (cf : HasCompactSupport f)
+    (hg : Smooth g) (i : Fin n) :
+    Pair (fun x => f x * pd i g x) (fun x => -(pd i f x * g x)) := by
+  have hi : Integrable (fun x => f x * pd i g x) :=
+    (hf.continuous.mul (dp hg i).continuous).integrable_of_hasCompactSupport
+      (cf.mul_right (f' := pd i g))
+  have hj : Integrable (fun x => pd i f x * g x) :=
+    ((dp hf i).continuous.mul hg.continuous).integrable_of_hasCompactSupport
+      ((cf.fderiv_apply ℝ (EuclideanSpace.single i 1)).mul_right (f' := g))
+  refine ⟨hi, hj.neg, ?_⟩
+  rw [integral_neg]
+  exact integral_mul_fderiv_eq_neg_fderiv_mul_of_integrable hj hi
+    ((hf.continuous.mul hg.continuous).integrable_of_hasCompactSupport (cf.mul_right (f' := g)))
     (fun x _ => hf.differentiable (by simp) x) (fun x _ => hg.differentiable (by simp) x)
 
 variable (b : E n → Fin n → ℝ) (σ : E n → Matrix (Fin n) (Fin n) ℝ)
+private def drift (x : E n) (j : Fin n) : ℝ :=
+  b x j - 1 / 2 * ∑ i, pd i (fun y => diffusion σ y j i) x
 
-noncomputable def c (j : Fin n) (x : E n) :=
-  b x j - (1 / 2) * ∑ i, pd i (fun y => diffusion σ y i j) x
+private def energy (f h : E n → ℝ) (x : E n) : ℝ :=
+  ∑ k, (∑ i, pd i f x * σ x i k) * (∑ j, pd j h x * σ x j k)
 
-noncomputable def drift (f h : E n → ℝ) (x : E n) :=
-  ∑ j, pd j f x * (c b σ j x * h x)
+private def weak (f h : E n → ℝ) (x : E n) : ℝ :=
+  (∑ j, pd j f x * h x * drift b σ x j) - 1 / 2 * energy σ f h x
 
-noncomputable def energy (f h : E n → ℝ) (x : E n) :=
-  ∑ k, (∑ j, σ x j k * pd j f x) * (∑ i, σ x i k * pd i h x)
-
-lemma diff_smooth (hs : ∀ i j, ContDiff ℝ ∞ (fun x => σ x i j)) (i j : Fin n) :
-    ContDiff ℝ ∞ (fun x => diffusion σ x i j) :=
+private theorem smoothA (hs : ∀ i j, Smooth (fun x => σ x i j)) (i j : Fin n) :
+    Smooth (fun x => diffusion σ x i j) :=
   ContDiff.sum fun k _ => (hs i k).mul (hs j k)
 
-lemma c_smooth (hb : ∀ i, ContDiff ℝ ∞ (fun x => b x i))
-    (hs : ∀ i j, ContDiff ℝ ∞ (fun x => σ x i j)) (j : Fin n) :
-    ContDiff ℝ ∞ (c b σ j) :=
-  (hb j).sub (contDiff_const.mul (ContDiff.sum fun i _ => pd_smooth i (diff_smooth σ hs i j)))
+private theorem flipA (i j : Fin n) :
+    (fun y => diffusion σ y i j) = fun y => diffusion σ y j i := by
+  funext y
+  exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
 
-lemma drift_int (hb : ∀ i, ContDiff ℝ ∞ (fun x => b x i))
-    (hs : ∀ i j, ContDiff ℝ ∞ (fun x => σ x i j)) {f h : E n → ℝ}
-    (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ h) (hc : HasCompactSupport f) :
-    Integrable (drift b σ f h) :=
-  integrable_finsetSum _ fun j _ =>
-    int_mul (pd_smooth j hf) ((c_smooth b σ hb hs j).mul hg) (pd_compact j hc)
-
-lemma energy_expand (f h : E n → ℝ) (x : E n) :
-    energy σ f h x = ∑ j, pd j f x * ∑ i, diffusion σ x i j * pd i h x := by
+private theorem energy_eq (f h : E n → ℝ) (x : E n) :
+    energy σ f h x = ∑ j, ∑ i, pd j f x * (diffusion σ x i j * pd i h x) := by
   unfold energy diffusion
-  simp_rw [Finset.sum_mul, Finset.mul_sum]
+  simp only [Finset.sum_mul, Finset.mul_sum]
+  conv_rhs => rw [Finset.sum_comm]
   rw [Finset.sum_comm]
   apply Finset.sum_congr rfl
   intro j _
   rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro i _
-  apply Finset.sum_congr rfl
-  intro k _
+  exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun k _ => by ring
+
+private theorem point (hs : ∀ i j, Smooth (fun x => σ x i j))
+    (f h : E n → ℝ) (hh : Smooth h) (x : E n) :
+    weak b σ f h x =
+      -(∑ i, -(pd i f x * (h x * b x i))) +
+        1 / 2 * ∑ i, ∑ j, -(pd j f x * pd i (fun y => diffusion σ y i j * h y) x) := by
+  unfold weak
+  rw [energy_eq, Finset.sum_neg_distrib, neg_neg]
+  conv_rhs =>
+    rhs
+    rhs
+    rw [Finset.sum_comm]
+  rw [Finset.mul_sum, ← Finset.sum_sub_distrib, Finset.mul_sum, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  unfold drift
+  have e : (∑ i, -(pd j f x * pd i (fun y => diffusion σ y i j * h y) x)) =
+      -(pd j f x * h x * ∑ i, pd i (fun y => diffusion σ y j i) x) -
+        ∑ i, pd j f x * (diffusion σ x i j * pd i h x) := by
+    rw [Finset.mul_sum, ← Finset.sum_neg_distrib, ← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [prod (smoothA σ hs i j) hh, flipA σ j i]
+    ring
+  rw [e]
   ring
 
-lemma energy_int (hs : ∀ i j, ContDiff ℝ ∞ (fun x => σ x i j)) {f h : E n → ℝ}
-    (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ h) (hc : HasCompactSupport f) :
-    Integrable (energy σ f h) := by
-  change Integrable (fun x => energy σ f h x)
-  simp_rw [energy_expand]
-  exact integrable_finsetSum _ fun j _ => int_mul (pd_smooth j hf)
-    (ContDiff.sum fun i _ => (diff_smooth σ hs i j).mul (pd_smooth i hg)) (pd_compact j hc)
+private theorem pairing (hb : ∀ i, Smooth (fun x => b x i))
+    (hs : ∀ i j, Smooth (fun x => σ x i j))
+    {f h : E n → ℝ} (hf : Smooth f) (cf : HasCompactSupport f) (hh : Smooth h) :
+    Pair (fun x => f x * dualGen b σ h x) (weak b σ f h) := by
+  have a := sumPair (fun i => ibp hf cf (hh.mul (hb i)) i)
+  have d := sumPair (fun i => sumPair (fun j =>
+    ibp hf cf (dp ((smoothA σ hs i j).mul hh) i) j))
+  have combine {u v w z : E n → ℝ} (hu : Pair u v) (hw : Pair w z) :
+      Pair (fun x => -u x + 1 / 2 * w x) (fun x => -v x + 1 / 2 * z x) := by
+    refine ⟨hu.left.neg.add (hw.left.const_mul _), hu.right.neg.add (hw.right.const_mul _), ?_⟩
+    have inu : Integrable (fun x => -u x) := hu.left.neg
+    have inv : Integrable (fun x => -v x) := hu.right.neg
+    rw [integral_add inu (hw.left.const_mul (1 / 2 : ℝ)),
+      integral_add inv (hw.right.const_mul (1 / 2 : ℝ)), integral_neg, integral_neg,
+      integral_const_mul, integral_const_mul, hu.eq, hw.eq]
+  have out := combine a d
+  convert out using 1
+  · funext x
+    simp only [dualGen, mul_add, mul_neg, Finset.mul_sum, mul_left_comm (f x) (1 / 2 : ℝ)]
+  · exact funext (point b σ hs f h hh)
 
-set_option maxHeartbeats 1000000 in
-lemma form (hb : ∀ i, ContDiff ℝ ∞ (fun x => b x i))
-    (hs : ∀ i j, ContDiff ℝ ∞ (fun x => σ x i j)) {f h : E n → ℝ}
-    (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ h) (hc : HasCompactSupport f) :
-    (∫ x, f x * dualGen b σ h x) =
-    (∫ x, drift b σ f h x) - (1 / 2) * (∫ x, energy σ f h x) := by
-  have SD (i j : Fin n) : ContDiff ℝ ∞ (fun x => diffusion σ x i j * h x) :=
-    (diff_smooth σ hs i j).mul hg
-  have SB (i : Fin n) : ContDiff ℝ ∞ (fun x => h x * b x i) := hg.mul (hb i)
-  have I (i : Fin n) : Integrable (fun x => f x * pd i (fun y => h y * b y i) x) :=
-    int_mul hf (pd_smooth i (SB i)) hc
-  have J (i j : Fin n) : Integrable (fun x => f x * pd j (pd i (fun y => diffusion σ y i j * h y)) x) :=
-    int_mul hf (pd_smooth j (pd_smooth i (SD i j))) hc
-  have U (i : Fin n) : Integrable (fun x => pd i f x * (h x * b x i)) :=
-    int_mul (pd_smooth i hf) (SB i) (pd_compact i hc)
-  have V (i j : Fin n) : Integrable (fun x => pd j f x * pd i (fun y => diffusion σ y i j * h y) x) :=
-    int_mul (pd_smooth j hf) (pd_smooth i (SD i j)) (pd_compact j hc)
-  have IU : Integrable (fun x => ∑ i, pd i f x * (h x * b x i)) :=
-    integrable_finsetSum _ fun i _ => U i
-  have IV : Integrable (fun x => ∑ j, ∑ i, pd j f x * pd i (fun y => diffusion σ y i j * h y) x) :=
-    integrable_finsetSum _ fun j _ => integrable_finsetSum _ fun i _ => V i j
-  have II : Integrable (fun x => -(∑ i, f x * pd i (fun y => h y * b y i) x)) :=
-    (integrable_finsetSum _ fun i _ => I i).neg
-  have IJ : Integrable (fun x => ∑ i, ∑ j, f x * pd j (pd i (fun y => diffusion σ y i j * h y)) x) :=
-    integrable_finsetSum _ fun i _ => integrable_finsetSum _ fun j _ => J i j
-  have eq1 : (∫ x, f x * dualGen b σ h x) =
-      (∫ x, ∑ i, pd i f x * (h x * b x i)) -
-      (1 / 2) * (∫ x, ∑ j, ∑ i, pd j f x * pd i (fun y => diffusion σ y i j * h y) x) := by
-    calc
-      _ = (∫ x, -(∑ i, f x * pd i (fun y => h y * b y i) x)) +
-          (1 / 2) * (∫ x, ∑ i, ∑ j, f x * pd j (pd i (fun y => diffusion σ y i j * h y)) x) := by
-        rw [← integral_const_mul, ← integral_add II (IJ.const_mul _)]
-        congr 1
-        funext x
-        simp only [dualGen, Finset.mul_sum, mul_add, mul_neg, ← mul_assoc]
-        rw [mul_comm (f x) (1 / 2)]
-      _ = _ := by
-        have B : (∫ x, -(∑ i, f x * pd i (fun y => h y * b y i) x)) =
-            ∫ x, ∑ i, pd i f x * (h x * b x i) := by
-          rw [integral_neg, integral_finsetSum _ (fun i _ => I i),
-            integral_finsetSum _ (fun i _ => U i)]
-          simp_rw [parts _ hf (SB _) hc, Finset.sum_neg_distrib, neg_neg]
-        have D (i : Fin n) : (∫ x, ∑ j, f x * pd j (pd i (fun y => diffusion σ y i j * h y)) x) =
-            -(∑ j, ∫ x, pd j f x * pd i (fun y => diffusion σ y i j * h y) x) := by
-          rw [integral_finsetSum _ (fun j _ => J i j)]
-          simp_rw [parts _ hf (pd_smooth i (SD i _)) hc, Finset.sum_neg_distrib]
-        have W (j : Fin n) := integral_finsetSum Finset.univ (fun i _ => V i j)
-        rw [B, integral_finsetSum _ (fun i _ => integrable_finsetSum _ fun j _ => J i j),
-          integral_finsetSum _ (fun j _ => integrable_finsetSum _ fun i _ => V i j)]
-        simp_rw [D, W, Finset.sum_neg_distrib]
-        rw [Finset.sum_comm (f := fun i j => ∫ x, pd j f x * pd i (fun y => diffusion σ y i j * h y) x)]
-        ring
-  rw [eq1, ← integral_const_mul, ← integral_sub IU (IV.const_mul _)]
-  rw [← integral_const_mul, ← integral_sub (drift_int b σ hb hs hf hg hc)
-    ((energy_int σ hs hf hg hc).const_mul _)]
-  congr 1
-  funext x
-  unfold drift c
-  rw [energy_expand]
-  simp only [Finset.mul_sum, ← Finset.sum_sub_distrib]
-  apply Finset.sum_congr rfl
-  intro j _
-  simp_rw [pd_mul _ (diff_smooth σ hs _ _) hg]
-  simp only [Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.mul_sum]
-  ring
+private theorem swap (f h : E n → ℝ) (x : E n) : energy σ f h x = energy σ h f x :=
+  Finset.sum_congr rfl fun _ _ => mul_comm _ _
 
-lemma coord_pd (i j : Fin n) (x : E n) :
-    pd j (EuclideanSpace.proj i) x = if i = j then 1 else 0 := by
-  unfold pd
-  have H : fderiv ℝ (fun y : E n => y i) x = (EuclideanSpace.proj i : E n →L[ℝ] ℝ) :=
-    by simpa only [EuclideanSpace.coe_proj] using (ContinuousLinearMap.fderiv (x := x) (EuclideanSpace.proj (𝕜 := ℝ) i))
-  change (fderiv ℝ (fun y : E n => y i) x) (EuclideanSpace.single j 1) = _
-  rw [H]
-  change (EuclideanSpace.single j (1 : ℝ)) i = _
-  simp [EuclideanSpace.single_apply]
+private theorem sign (f : E n → ℝ) (x : E n) : 0 ≤ energy σ f f x :=
+  Finset.sum_nonneg fun _ _ => mul_self_nonneg _
 
-end OMA.P_mo_382923
+-- Test with a function and its product with one coordinate.
+private theorem coordinate (f : E n → ℝ) (hf : Smooth f) (j : Fin n) (x : E n) :
+    weak b σ (fun y => f y * y j) f x - weak b σ f (fun y => f y * y j) x =
+      f x * f x * drift b σ x j := by
+  have coord : Smooth (fun y : E n => y j) := (EuclideanSpace.proj j : E n →L[ℝ] ℝ).contDiff
+  have deriv (i : Fin n) : pd i (fun y : E n => y j) x = if j = i then 1 else 0 := by
+    change (fderiv ℝ (EuclideanSpace.proj j : E n →L[ℝ] ℝ) x) _ = _
+    rw [ContinuousLinearMap.fderiv]
+    exact PiLp.single_apply 2 ℝ i 1 j
+  unfold weak
+  rw [swap σ _ f, sub_sub_sub_cancel_right, ← Finset.sum_sub_distrib]
+  rw [Finset.sum_eq_single j]
+  · rw [prod hf coord, deriv, if_pos rfl]
+    ring
+  · intro i _ hne
+    rw [prod hf coord, deriv, if_neg (Ne.symm hne)]
+    ring
+  · simp
 
-open OMA.P_mo_382923
+private theorem detect {d : E n → ℝ} (hd : Continuous d)
+    (h : ∀ f : E n → ℝ, Smooth f → HasCompactSupport f → (∫ x, f x * f x * d x) = 0)
+    (x : E n) : d x = 0 := by
+  have noPos (g : E n → ℝ) (hg : Continuous g)
+      (hz : ∀ f : E n → ℝ, Smooth f → HasCompactSupport f → (∫ y, f y * f y * g y) = 0)
+      (hp : 0 < g x) : False := by
+    obtain ⟨r, hr, hs⟩ := Metric.isOpen_iff.mp (isOpen_lt continuous_const hg) x hp
+    let q : ContDiffBump x := ⟨r / 2, r, half_pos hr, half_lt_self hr⟩
+    have hq : q x = 1 := q.one_of_mem_closedBall (Metric.mem_closedBall_self q.rIn_pos.le)
+    have nn : 0 ≤ (fun y => q y * q y * g y) := by
+      intro y
+      change 0 ≤ q y * q y * g y
+      by_cases h0 : q y = 0
+      · simp [h0]
+      have hy : y ∈ Function.support q := h0
+      rw [q.support_eq] at hy
+      exact mul_nonneg (mul_self_nonneg _) (le_of_lt (hs hy))
+    have hc : HasCompactSupport (fun y => q y * q y * g y) :=
+      (q.hasCompactSupport.mul_right (f' := ⇑q)).mul_right (f' := g)
+    have hn : q x * q x * g x ≠ 0 := by rw [hq, one_mul, one_mul]; exact hp.ne'
+    have pos : 0 < ∫ y, q y * q y * g y :=
+      ((q.continuous.mul q.continuous).mul hg).integral_pos_of_hasCompactSupport_nonneg_nonzero
+        hc nn hn
+    exact (hz q q.contDiff q.hasCompactSupport).not_gt pos
+  rcases lt_trichotomy (d x) 0 with hn | hz | hp
+  · exfalso
+    refine noPos (fun y => -d y) hd.neg ?_ (neg_pos.mpr hn)
+    intro f hf cf
+    simp only [mul_neg, integral_neg, h f hf cf, neg_zero]
+  · exact hz
+  · exact (noPos d hd h hp).elim
 
-set_option maxHeartbeats 1000000 in
+end
+end DiffusionBalance
+
+open DiffusionBalance
+
 theorem OMA.solution : type_of% @OMA.S_mo_382923.main := by
   intro n b σ hb hs
-  have symm (i j : Fin n) : (fun y => diffusion σ y i j) = (fun y => diffusion σ y j i) := by
-    funext x
-    unfold diffusion
-    simp only [mul_comm (σ x i _)]
-  have balance : (∀ x i, b x i = (1 / 2) * ∑ j, pd j (fun y => diffusion σ y i j) x) ↔
-      ∀ j x, c b σ j x = 0 := by
-    constructor
-    · intro H j x
-      unfold c
-      rw [H x j]
-      simp_rw [symm j]
-      ring
-    · intro H x j
-      have hh := H j x
-      unfold c at hh
-      simp_rw [symm _ j] at hh
-      linarith
-  have drift_zero (H : ∀ j x, c b σ j x = 0) (f h : E n → ℝ) : drift b σ f h = 0 := by
-    funext x
-    simp [drift, H]
-  have esymm (f h : E n → ℝ) : energy σ f h = energy σ h f := by
-    funext x
-    unfold energy
-    simp only [mul_comm (∑ j, σ x j _ * pd j f x)]
-  constructor
-  · rw [balance]
-    constructor
-    · intro H j x
-      have tests (g : E n → ℝ) (hg : ContDiff ℝ ∞ g) (hc : HasCompactSupport g) :
-          (∫ y, c b σ j y * g y ^ 2) = 0 := by
-        let q : E n → ℝ := EuclideanSpace.proj j
-        have hq : ContDiff ℝ ∞ q := ContinuousLinearMap.contDiff _
-        have hqg : ContDiff ℝ ∞ (fun y => q y * g y) := hq.mul hg
-        have hqgc : HasCompactSupport (fun y => q y * g y) := hc.mul_left
-        have eq := H (fun y => q y * g y) g hqg hqgc hg hc
-        rw [form b σ hb hs hqg hg hqgc, form b σ hb hs hg hqg hc, esymm (fun y => q y * g y) g] at eq
-        have Z : (∫ y, drift b σ (fun y => q y * g y) g y - drift b σ g (fun y => q y * g y) y) = 0 := by
-          rw [integral_sub (drift_int b σ hb hs hqg hg hqgc) (drift_int b σ hb hs hg hqg hc)]
-          linarith
-        convert Z using 1
-        congr 1
-        funext y
-        symm
-        simp only [drift, ← Finset.sum_sub_distrib]
-        simp_rw [pd_mul _ hq hg, show ∀ i, pd i q y = if j = i then 1 else 0 from fun i => coord_pd j i y]
-        calc
-          _ = ∑ i : Fin n, if j = i then c b σ j y * g y ^ 2 else 0 := by
-            apply Finset.sum_congr rfl
-            intro i _
-            split_ifs with he
-            · subst i
-              ring
-            · ring
-          _ = _ := by simp [eq_comm]
-      by_contra hn
-      let u : Set (E n) := {y | 0 < c b σ j x * c b σ j y}
-      have ho : IsOpen u := isOpen_lt continuous_const (continuous_const.mul (c_smooth b σ hb hs j).continuous)
-      have hx : x ∈ u := mul_self_pos.mpr hn
-      obtain ⟨g, hsub, hgc, hg, _, hgx⟩ := exists_contDiff_tsupport_subset (n := ⊤) (ho.mem_nhds hx)
-      have hpos : 0 < (∫ y, c b σ j x * (c b σ j y * g y ^ 2)) := by
-        apply Continuous.integral_pos_of_hasCompactSupport_nonneg_nonzero
-          (x := x)
-        · exact continuous_const.mul ((c_smooth b σ hb hs j).continuous.mul (hg.continuous.pow 2))
-        · have he : (fun y => c b σ j x * (c b σ j y * g y ^ 2)) =
-                (fun _ : E n => c b σ j x) * (c b σ j * (g * g)) := by
-            funext y
-            simp [pow_two]
-          rw [he]
-          exact ((hgc.mul_right (f' := g)).mul_left (f := c b σ j)).mul_left
-        · intro y
-          change 0 ≤ c b σ j x * (c b σ j y * g y ^ 2)
-          by_cases hy : g y = 0
-          · simp [hy]
-          · have hp : 0 < c b σ j x * c b σ j y := hsub (subset_tsupport _ hy)
-            rw [← mul_assoc]
-            exact mul_nonneg hp.le (sq_nonneg _)
-        · simp [hgx, hn]
-      rw [integral_const_mul, tests g hg hgc, mul_zero] at hpos
-      exact (lt_irrefl _ hpos)
-    · intro H f h hf hc hg hgc
-      rw [form b σ hb hs hf hg hc, form b σ hb hs hg hf hgc,
-        drift_zero H, drift_zero H, esymm f h]
-  · intro H f hf hc
-    rw [form b σ hb hs hf hf hc, drift_zero (balance.mp H)]
-    simp only [Pi.zero_apply, integral_zero, zero_sub]
-    apply neg_nonpos.mpr
-    apply mul_nonneg (by norm_num)
-    apply integral_nonneg
+  have pair := @pairing n b σ hb hs
+  have balanced (h : ∀ x i, b x i = 1 / 2 * ∑ j, pd j (fun y => diffusion σ y i j) x)
+      (f g : E n → ℝ) (x : E n) :
+      weak b σ f g x = -(1 / 2 * energy σ f g x) := by
+    have he (i : Fin n) : drift b σ x i = 0 := sub_eq_zero.mpr (h x i)
+    simp [weak, he]
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · intro sym x i
+    apply sub_eq_zero.mp
+    change drift b σ x i = 0
+    have smooth : Smooth (fun y => drift b σ y i) :=
+      (hb i).sub (contDiff_const.mul (ContDiff.sum (fun j _ => dp (smoothA σ hs i j) j)))
+    refine detect smooth.continuous ?_ x
+    intro f hf cf
+    let g : E n → ℝ := fun y => f y * y i
+    have co : Smooth (fun y : E n => y i) := (EuclideanSpace.proj i : E n →L[ℝ] ℝ).contDiff
+    have hg : Smooth g := hf.mul co
+    have cg : HasCompactSupport g := cf.mul_right (f' := fun y => y i)
+    have a := pair hg cg hf
+    have d := pair hf cf hg
+    have he : (fun y => f y * f y * drift b σ y i) =
+        fun y => weak b σ g f y - weak b σ f g y :=
+      funext fun y => (coordinate b σ f hf i y).symm
+    rw [he, integral_sub a.right d.right, ← a.eq, ← d.eq, sym g f hg cg hf cf, sub_self]
+  · intro h f g hf cf hg cg
+    rw [(pair hf cf hg).eq, (pair hg cg hf).eq]
+    apply integral_congr_ae
+    exact Filter.Eventually.of_forall fun x => by
+      rw [balanced h, balanced h, swap σ f g]
+  · intro h f hf cf
+    rw [(pair hf cf hf).eq]
+    apply integral_nonpos
     intro x
-    unfold energy
-    exact Finset.sum_nonneg fun k _ => mul_self_nonneg _
+    change weak b σ f f x ≤ 0
+    rw [balanced h]
+    exact neg_nonpos.mpr (mul_nonneg (by norm_num) (sign σ f x))

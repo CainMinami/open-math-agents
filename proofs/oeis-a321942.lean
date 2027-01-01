@@ -31,9 +31,6 @@ lemma TLc (k j : ℕ) :
     have h := chooseF (j + 1) k
     rw [show j + 1 + k = k + j + 1 by ring] at h
     exact_mod_cast h
-  have hk : (k ! : ℚ) ≠ 0 := by positivity
-  have hj : (j ! : ℚ) ≠ 0 := by positivity
-  have hj1 : ((j + 1)! : ℚ) ≠ 0 := by positivity
   rw [eq_div_iff (by positivity)]
   unfold TL
   linear_combination ((k ! : ℚ) * ((k + j + 1).choose k : ℚ) *
@@ -89,10 +86,6 @@ lemma stepL (m k : ℕ) :
   have h3 := shK (m + 2) k
   rw [show m + 1 + 1 = m + 2 from rfl] at h1
   push_cast at h1 h2 h3
-  have p1 : (m : ℚ) + 1 ≠ 0 := by positivity
-  have p2 : (m : ℚ) + 2 ≠ 0 := by positivity
-  have p3 : (m : ℚ) + 3 ≠ 0 := by positivity
-  have pk : (k : ℚ) + 1 ≠ 0 := by positivity
   have e1 : TL (m + 1) k = TL (m + 2) k * (((m : ℚ) + 2 - k) * ((m : ℚ) + 3 - k)) /
       (((m : ℚ) + 2) * ((m : ℚ) + 3)) := by
     rw [eq_div_iff (by positivity)]
@@ -121,11 +114,11 @@ lemma extL (n d N : ℕ) (hN : N = n + 1 + d) :
       TL0 n (n + 1 + d) (by omega), add_zero]
 
 lemma castL (j : ℕ) :
-    ((Lah (j + 1) : ℕ) : ℚ) = ∑ k ∈ rgA (j + 1), TL j k := by
+    (Lah (j + 1) : ℚ) = ∑ k ∈ rgA (j + 1), TL j k := by
   simp [Lah, TL]
 
 lemma Lrec (m : ℕ) :
-    ((Lah (m + 3) : ℕ) : ℚ) =
+    (Lah (m + 3) : ℚ) =
       (2 * (m : ℚ) + 5) * (Lah (m + 2) : ℚ) -
         ((m : ℚ) + 2) * ((m : ℚ) + 1) * (Lah (m + 1) : ℚ) := by
   have tel : ∑ k ∈ rgA (m + 2 + 1), (TL (m + 2) k -
@@ -134,12 +127,12 @@ lemma Lrec (m : ℕ) :
     have h0 : TL (m + 2) (m + 2 + 1) = 0 := TL0 _ _ (by omega)
     simp [gL, h0]
   simp only [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum] at tel
-  have s2 : ((Lah (m + 3) : ℕ) : ℚ) =
+  have s2 : (Lah (m + 3) : ℚ) =
       ∑ k ∈ rgA (m + 2 + 1), TL (m + 2) k := castL (m + 2)
-  have s1 : ((Lah (m + 2) : ℕ) : ℚ) =
+  have s1 : (Lah (m + 2) : ℚ) =
       ∑ k ∈ rgA (m + 2 + 1), TL (m + 1) k :=
     (castL (m + 1)).trans (extL (m + 1) 1 _ (by omega))
-  have s0 : ((Lah (m + 1) : ℕ) : ℚ) =
+  have s0 : (Lah (m + 1) : ℚ) =
       ∑ k ∈ rgA (m + 2 + 1), TL m k :=
     (castL m).trans (extL m 2 _ (by omega))
   rw [s2, s1, s0]
@@ -178,12 +171,7 @@ lemma recL (m : ℕ) :
   have i2 := (intL (m + 2)).const_mul ((m:ℝ)+1)
   have i1 := (intL (m + 1)).const_mul (2*(m:ℝ)+3)
   have i0 := (intL m).const_mul ((m:ℝ)+1)
-  have i21 : Integrable (λ x : ℝ => ((m : ℝ) + 1) * ((x / (1 + x)) ^ (m + 2) * expA (-x)) -
-      (2 * (m : ℝ) + 3) * ((x / (1 + x)) ^ (m + 1) * expA (-x))) (volume.restrict (Ioi 0)) :=
-    i2.sub i1
-  have iall : IntegrableOn (λ x : ℝ => ((m : ℝ) + 1) * ((x / (1 + x)) ^ (m + 2) * expA (-x)) -
-      (2 * (m : ℝ) + 3) * ((x / (1 + x)) ^ (m + 1) * expA (-x)) +
-      ((m : ℝ) + 1) * ((x / (1 + x)) ^ m * expA (-x))) (Ioi 0) := i21.add i0
+  have i21 := i2.sub' i1
   have hderiv : ∀ x ∈ Ici (0 : ℝ), HasDerivAt (λ y : ℝ => (y / (1 + y)) ^ (m + 1) * expA (-y))
       (((m : ℝ) + 1) * ((x / (1 + x)) ^ (m + 2) * expA (-x)) -
         (2 * (m : ℝ) + 3) * ((x / (1 + x)) ^ (m + 1) * expA (-x)) +
@@ -211,7 +199,7 @@ lemma recL (m : ℕ) :
       have h1 : 0 ≤ x / (1 + x) := by positivity
       have h2 : x / (1 + x) ≤ 1 := div_le_one_of_le₀ (by linarith) (by linarith)
       exact mul_le_of_le_one_left (posE _).le (pow_le_one₀ h1 h2)
-  have hftc := integral_Ioi_of_hasDerivAt_of_tendsto' hderiv iall hlim
+  have hftc := integral_Ioi_of_hasDerivAt_of_tendsto' hderiv (i21.add i0) hlim
   rw [integral_add i21 i0, integral_sub i2 i1, integral_const_mul, integral_const_mul,
     integral_const_mul] at hftc
   rw [hftc]
@@ -252,8 +240,6 @@ lemma claimL (m : ℕ) :
         (Lah (m + 2) : ℝ) * G := by
   induction m with
   | zero =>
-    have h0 := IL0
-    have h1 := IL1
     have r := recL 0
     have L1 : Lah 1 = 1 := by decide +kernel
     have L2 : Lah 2 = 3 := by decide +kernel
@@ -263,7 +249,7 @@ lemma claimL (m : ℕ) :
     rw [L1, L2, a1, a2]
     push_cast at r ⊢
     simp only [Nat.factorial_zero, Nat.factorial_one, Nat.cast_one, mul_one] at r ⊢
-    constructor <;> linarith
+    constructor <;> linarith [IL0, IL1]
   | succ m ih =>
     obtain ⟨hP0, hP1⟩ := ih
     refine ⟨hP1, ?_⟩

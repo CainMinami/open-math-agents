@@ -17,29 +17,25 @@ lemma G_deriv {b a : ℝ} (h : a+b ≠ 0) :
   convert! (((hasDerivAt_id a).mul_const b).div ((hasDerivAt_id a).add_const b) h) using 1
   all_goals first | rfl | (dsimp; ring)
 
-lemma slope_deriv {m b a : ℝ} (h : a+b ≠ 0) :
-    HasDerivAt (slope m b) (-(m*a+2*a*b+3*m*b)/(a+b)^3) a := by
-  have ha := hasDerivAt_id a
-  have top := (((ha.const_mul m).const_add (2*m*b)).sub (ha.pow 2))
-  have bot := ((ha.add_const b).pow 2)
-  convert! (top.div bot (pow_ne_zero 2 h)) using 1
-  all_goals first | rfl | (dsimp; field_simp; ring)
-
+-- After clearing denominators the slope drop is a polynomial in
+-- the starting point and the positive increment with nonnegative coefficients.
 lemma slope_anti {m b : ℝ} (hm : 0 < m) (hb : 0 < b) :
     StrictAntiOn (slope m b) (Ici 0) := by
-  apply strictAntiOn_of_deriv_neg (convex_Ici _) (fun a ha =>
-    (slope_deriv (m := m) (show a+b ≠ 0 by have := ha.out; positivity)).continuousAt.continuousWithinAt)
-  intro a ha
-  have ha' : 0 ≤ a := interior_subset ha
-  rw [(slope_deriv (m := m) (show a+b ≠ 0 by positivity)).deriv]
-  rw [neg_div]; exact neg_neg_of_pos (by positivity)
+  intro x hx y _ hxy
+  have hx' : 0 ≤ x := hx
+  obtain ⟨d,hd,rfl⟩ : ∃ d : ℝ, 0 < d ∧ y = x+d := ⟨y-x, sub_pos.mpr hxy, by ring⟩
+  unfold JensenGap.slope
+  field_simp
+  apply sub_pos.mp
+  ring_nf
+  positivity
 
 lemma F_deriv {n : ℕ} {b : Fin n → ℝ} {m a : ℝ} (hm : 0 < m)
     (hb : ∀ i, 0<b i) (ha : 0≤a) (hmean : ∑ i, (b i-m) = 0) :
     HasDerivAt (F b m) (a/(a+m)^3 * H b m a) a := by
   have hterm (i : Fin n) : m^2/(a+m)^2 - (b i)^2/(a+b i)^2 =
       a/(a+m)^3 * ((b i-m)^2*slope m (b i) a) - 2*m*a/(a+m)^3*(b i-m) := by
-    unfold slope
+    unfold JensenGap.slope
     have := hb i
     field_simp
     ring
@@ -96,8 +92,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_204379.main := by
   have hc : ContinuousOn (H b m) (Icc 0 U) := by
     apply continuousOn_finsetSum
     intro i _ a ha
-    exact (continuousAt_const.mul (slope_deriv (m := m) (show a+b i ≠ 0 by
-      have := ha.1; have := hb i; positivity)).continuousAt).continuousWithinAt
+    have ha' := ha.1
+    have := hb i
+    apply ContinuousAt.continuousWithinAt
+    unfold JensenGap.slope
+    fun_prop (disch := positivity)
   obtain ⟨r,hr,hr0⟩ := intermediate_value_Icc' hU.le hc (show 0 ∈ Icc (H b m U) (H b m 0) from ⟨hUneg.le,h0.le⟩)
   have hrpos := hr.1.lt_of_ne (by rintro rfl; linarith)
   -- The mean value theorem compares each point directly to the zero of H.
@@ -128,3 +127,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_204379.main := by
     exact (peak x hx e).le
   · by_contra hne
     exact (peak y hy.1 hne).not_ge (by rw [← eqD y hy.1,← eqD r hrpos]; exact hy.2 r hrpos)
+

@@ -11,19 +11,15 @@ and evaluating at the origin shows `C ∘ S ∘ C ≠ S`.
 open Real.smoothTransition renaming contDiff → cd, zero_of_nonpos → tr0, one_of_one_le → tr1
 
 theorem OMA.solution : type_of% @OMA.S_mo_267520.main := by
-  have hda : ∀ t, HasDerivAt a (b t) t := λ t ↦
+  have hda t : HasDerivAt a (b t) t :=
     ((cd (n := 1)).differentiable (by simp)).differentiableAt.hasDerivAt
   refine ⟨cd, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro t ht
-    show deriv a t = 0
-    rcases ht with ht | ht
+  · rintro t (ht | ht)
     · have h : a =ᶠ[nhds t] λ _ ↦ 0 :=
-        eventually_of_mem (Iio_mem_nhds ht) λ s hs ↦
-          tr0 (le_of_lt hs)
+        eventually_of_mem (Iic_mem_nhds ht) λ _ ↦ tr0
       exact h.deriv_eq.trans (deriv_const t 0)
     · have h : a =ᶠ[nhds t] λ _ ↦ 1 :=
-        eventually_of_mem (Ioi_mem_nhds ht) λ s hs ↦
-          tr1 (le_of_lt hs)
+        eventually_of_mem (Ici_mem_nhds ht) λ _ ↦ tr1
       exact h.deriv_eq.trans (deriv_const t 1)
   · intro x t
     have hH (q p0 : ℝ) : HasDerivAt (λ p ↦ H t q p)
@@ -44,9 +40,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_267520.main := by
     ring
   · refine ⟨neg_neg, neg_neg, contDiff_neg, contDiff_neg, ?_⟩
     intro x u v
-    have hC : fderiv ℝ C x = -ContinuousLinearMap.id ℝ Phase :=
-      (hasFDerivAt_id x).neg.fderiv
-    rw [hC]
+    rw [show fderiv ℝ C x = _ from (hasFDerivAt_id (𝕜 := ℝ) x).neg.fderiv]
     simp [omega]
   · intro h
     have := congrArg Prod.fst (congrFun h (0, 0))

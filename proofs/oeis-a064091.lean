@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a064091
-import Mathlib
 
 /-!
 OEIS A064091: generalized Catalan numbers with parameter q = 8. Same argument as the earlier proof:
@@ -8,19 +7,12 @@ summation by parts gives (1-q) a(n+1) - a(n) = -C(2n,n)/(n+1) * q^(n+1), and eli
 numbers with (n+1) C(2n+2,n+1) = 2 (2n+1) C(2n,n) gives Mathar's recurrence.
 -/
 
-open Finset
-
-namespace OMA
-
-open S_oeis_a064091
+open Finset OMA.S_oeis_a064091
 
 def t (N m : ℕ) : ℚ := ((N : ℚ) + 1 - m) * (N + m).choose m / (N + 1)
 
 lemma As (N : ℕ) : a (N + 1) = ∑ m ∈ range (N + 1), t N m * 8 ^ m := by
-  simp [a,t,sum_div]
-  apply sum_congr rfl
-  intros
-  ring
+  simp [a,t,sum_div,div_mul_eq_mul_div]
 
 lemma tr (K m : ℕ) : t (K + 1) (m + 1) - t (K + 1) m = t K (m + 1) := by
   have h := Nat.choose_succ_right_eq (K + 1 + m) m
@@ -41,14 +33,11 @@ lemma e (N : ℕ) : (1 - 8) * a (N + 1) - a N = -(N.centralBinom / ((N : ℚ) + 
   · simp [a]
   rw [As, As, ab]
   simp only [tr]
-  rw [sum_range_succ (fun m => t K (m + 1) * 8 ^ (m + 1)), sum_range_succ' (fun m => t K m * 8 ^ m)]
+  rw [sum_range_succ, sum_range_succ']
   simp [t,Nat.centralBinom_eq_two_mul_choose,two_mul]
   field_simp
   ring
 
-end OMA
-
-open OMA S_oeis_a064091 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a064091.main := by
   intro n hn
   obtain ⟨N,rfl⟩ := Nat.exists_eq_add_of_le' hn
