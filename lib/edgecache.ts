@@ -194,8 +194,25 @@ async function fromShared<T>(key: string, req: Request, ttl: number, keep: numbe
   if (!global || (got && ageOf(got) < ttl * 1000)) return got;
   const kv = await fromKV<T>(key);
   if (!kv || (got && got.at >= kv.e.at)) return got;
-  if (ageOf(kv.e) < ttl * 1000) shareWithColo(req, kv.text, ttl, keep);
+  if (ageOf(kv.e) < ttl * 1000 && !newerShown(key, kv.e.at)) shareWithColo(req, kv.text, ttl, keep);
   return kv.e;
+}
+
+// A timestamp alone cannot tell us whether the reader could use this copy. A slow
+// response must not replace a newer list already shown, even if it is held as text.
+const shown = new WeakSet<object>();
+export function shownCopy(copy: object) { shown.add(copy); }
+function newerShown(key: string, at: number) {
+  for (const k of [key, textKey(key), oldKey(key)]) {
+    const e = peek<object>(k);
+    if (e && e.at > at && shown.has(e.value)) return true;
+  }
+  return false;
+}
+
+// A late shared hit can answer its own request without replacing a newer local copy.
+function rememberShared(key: string, entry: Entry<unknown>, global: boolean) {
+  if (!global || !newerShown(key, entry.at)) remember(key, entry);
 }
 
 /** Computes the value and stores it in this isolate and in the data centre's cache (kept ttl + keep seconds there, so
@@ -299,7 +316,7 @@ export async function renewGlobalBytes(key: string, ttl: number, keep: number, b
 async function fromColoOrCompute<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>, global = false): Promise<T> {
   const got = await fromShared<T>(key, req, ttl, keep, global);
   if (got && ageOf(got) < ttl * 1000) {
-    remember(key, got);
+    rememberShared(key, got, global);
     return got.value;
   }
   return computeAndStore(key, req, ttl, keep, compute, global);
@@ -396,14 +413,14 @@ export async function cachedJSON<T>(key: string, ttl: number, compute: () => Pro
   const p = (async () => {
     const got = await fromShared<T>(key, req, ttl, keep, global);
     if (got && ageOf(got) < ttl * 1000) {
-      remember(key, got);
+      rememberShared(key, got, global);
       return got.value;
     }
     if (staleFor > 0) {
       const mine = recall<T>(key);
       const best = mine && (!got || mine.at >= got.at) ? mine : got;
       if (best && ageOf(best) < (ttl + staleFor) * 1000 && refreshLater(key, req, ttl, keep, compute, global)) {
-        if (best !== mine) remember(key, best);
+        if (best !== mine) rememberShared(key, best, global);
         return best.value;
       }
     }
@@ -464,10 +481,11 @@ export async function sharedCopy<T>(key: string, ttl: number, keep = 0): Promise
     if (!fresh(t)) {
       t = sharedText(await globalKV()?.get(kvJsonKey(key), { type: "text", cacheTtl: 30 }).catch(() => null));
       if (!t || !fresh(t)) return null;
-      shareWithColo(req, t.text, ttl, keep);
+      if (!newerShown(key, t.at)) shareWithColo(req, t.text, ttl, keep);
     }
     const now = recall<T>(key); // (parsed by another reader while this one waited)
     if (now && fresh(now)) return { value: now.value };
+    if (newerShown(key, t!.at)) return t;
     drop(key); // (a parsed copy past its ttl: the fresh text replaces it)
     drop(oldKey(key));
     remember(textKey(key), { at: t!.at, value: t, chars: charsOf(t!.text) });
@@ -520,7 +538,7 @@ export async function keptCopy<T>(key: string, maxMs: number, as: "text" | "valu
     const t = sharedText(text);
     if (!good(t)) return good(held) ? held : null;
     // (the data centre's other isolates then find it there; kept as long as it may be shown)
-    if (far > near) shareWithColo(req, t.text, Math.ceil((maxMs - ageOf(t)) / 1000), 0);
+    if (far > near && !newerShown(key, t.at)) shareWithColo(req, t.text, Math.ceil((maxMs - ageOf(t)) / 1000), 0);
     LOOKED.set(`${as} ${key}`, look);
     const now = mine();
     if (good(now) && now.at >= t.at) return now; // (another reader stored a newer one while this one waited)

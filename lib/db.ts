@@ -18,7 +18,7 @@ import { stageCredit, type CreditWrite, type CreditResult } from "@/lib/creditba
 import { biologyProblem } from "@/lib/biology";
 import { LIST_KEY as ELSEWHERE_KEY, addReport, saveReport, type Cleared, type ElsewhereReport, type Report, type ReportKV } from "@/lib/elsewherestore";
 import { globalCopyAt, renewGlobal, renewGlobalBytes } from "@/lib/edgecache";
-import { heldAt, heldText, heldValue, KV_MAX_CHARS, listPart, listPartsValue, renewListParts } from "@/lib/edgecache";
+import { shownCopy, heldAt, heldText, heldValue, KV_MAX_CHARS, listPart, listPartsValue, renewListParts } from "@/lib/edgecache";
 import { partsKey, partsNear, readIndex, type PartsIndex } from "@/lib/listparts";
 import { solvedIds } from "@/lib/solved-index";
 import type { SolvedVersion } from "@/lib/solvedview";
@@ -1389,6 +1389,7 @@ const solvedRead = async (opts: { staleFor?: number; keepFor?: number }): Promis
   if (parted) return { value: parted.rows, ok: true };
   const r = await ledgerCached(SOLVED_KEY, 300, solvedDb,
     (_v, b) => solvedOf(b), { ...opts, ...(liveCopyOn() ? { keepFor: KEPT_FOR } : {}), out: compactSolvedList });
+  if (Array.isArray(r.value) && r.value.length) shownCopy(r.value);
   return { value: expandSolvedSnapshot(r.value), ok: r.ok };
 };
 const solvedMerged = (opts: { staleFor?: number; keepFor?: number }): Promise<Solved[]> => valueOf(solvedRead(opts));
@@ -1423,7 +1424,9 @@ async function lastSolvedList(): Promise<Solved[] | null> {
   const parted = listPartsOn() && liveCopyOn() ? await wholeFromParts(KEPT_FOR * 1000) : null;
   if (parted) return datedRows(parted.rows, parted.at);
   const old = liveCopyOn() ? await keptCopy<SolvedRow[]>(SOLVED_KEY, KEPT_FOR * 1000, "value").catch(() => null) : null;
-  return old?.value.length ? datedRows(expandSolvedSnapshot(old.value), old.at) : null;
+  if (!old?.value.length) return null;
+  if (Array.isArray(old.value)) shownCopy(old.value);
+  return datedRows(expandSolvedSnapshot(old.value), old.at);
 }
 /** getSolvedWhole() for a reader that keeps what it counts for hours (lib/work.ts readRanks): the last copy, dated (solvedAsOf), which is always
  * a whole one, rather than the ledger built for it. Null: neither could be read in full. */
@@ -1621,6 +1624,7 @@ export async function getSolvedKept(keep: (id: string, handle: string) => boolea
   if (!t) return null;
   if ("value" in t) return expandSolvedSnapshot(t.value).filter((s) => keep(s.problem_id, s.handle));
   const rows = pickRows(t, keep);
+  if (rows) shownCopy(t);
   return rows && expandSolvedSnapshot(rows);
 }
 export const getLeaderboard2 = (minutes?: number) => valueOf(getLeaderboardRead(minutes));
@@ -2190,16 +2194,22 @@ export async function getSolvedNearKept(id: string): Promise<{ rows: Solved[]; a
 /** getSolved() for a reader that only looks at the problem, steps and siblings of `id`. old: a page that gives the date (solvedAsOf) takes the
  * last copy, up to KEPT_FOR old, rather than build the ledger; the desk and the certificates do not. */
 export async function getSolvedNear(id: string, old = false): Promise<Solved[]> {
-  const last = old ? await oldSolved((c) => nearRows(c, nearKey(id))?.rows ?? null, nearKey(id)) : null;
+  const key = nearKey(id);
+  const pick = (t: SharedText) => {
+    const near = nearRows(t, key);
+    if (near && !near.empty) shownCopy(t);
+    return near?.rows ?? null;
+  };
+  const last = old ? await oldSolved(pick, key) : null;
   if (last) return last; // (before this isolate's own ledger: see getSolvedForPage)
   const local = solvedFromBase();
   if (local) return local;
-  const parted = listPartsOn() ? await fromParts(MERGE_TTL, (c) => nearRows(c, nearKey(id))?.rows ?? null, nearKey(id)) : null;
+  const parted = listPartsOn() ? await fromParts(MERGE_TTL, pick, key) : null;
   if (parted) return parted.rows;
   const t = await sharedCopy<Solved[]>(SOLVED_KEY, 300, solvedKeep());
   if (t && "value" in t) return expandSolvedSnapshot(t.value);
-  const near = t && nearRows(t, nearKey(id));
-  return near ? expandSolvedSnapshot(near.rows) : getSolved();
+  const rows = t && pick(t);
+  return rows ? expandSolvedSnapshot(rows) : getSolved();
 }
 /** (LIVE_COPY) What `pick` finds in the text of the last solved list, or the whole list when this isolate has it parsed; null without a copy. */
 async function oldSolved(pick: (t: SharedText) => unknown[] | null, near?: string): Promise<Solved[] | null> {
@@ -2210,6 +2220,7 @@ async function oldSolved(pick: (t: SharedText) => unknown[] | null, near?: strin
   if (!t) return null;
   if ("value" in t) return t.value.length ? datedRows(expandSolvedSnapshot(t.value), t.at) : null;
   const rows = pick(t);
+  if (rows && !near) shownCopy(t);
   return rows && datedRows(expandSolvedSnapshot(rows), t.at);
 }
 /** The rows of getSolved() that `keep` wants (some problems, some people), from the same shared copy, read once and parsed only
@@ -2221,7 +2232,7 @@ export async function getSolvedWhere(keep: (id: string, handle: string) => boole
   if (parted) return parted.whole ? parted.rows.filter((s) => keep(s.problem_id, s.handle)) : parted.rows;
   const t = solvedFromBase() ? null : await sharedCopy<Solved[]>(SOLVED_KEY, 300, solvedKeep());
   const rows = t && !("value" in t) ? pickRows(t, keep) : null;
-  if (rows) return expandSolvedSnapshot(rows);
+  if (t && rows) { shownCopy(t); return expandSolvedSnapshot(rows); }
   const all = await getSolved();
   return all.length ? all.filter((s) => keep(s.problem_id, s.handle)) : null;
 }

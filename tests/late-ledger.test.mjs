@@ -225,6 +225,43 @@ test("/api/problems/<id>: no ledger, the solution of record, the date of an old 
   assert.ok(![...colo.keys()].some((k) => k.includes("problem%3F")), "not shared");
 });
 
+test("a delayed list read cannot take a newer copy back from this isolate or its neighbours", async () => {
+  const store = g.__env.DESK_KV, get = store.get, key = "json1:ledger-merged-solved:c1";
+  for (const first of ["near", "kept", "profile", "unreadable"]) {
+    const m = await isolate(), held = Promise.withResolvers(), release = Promise.withResolvers();
+    const row = DB.solved_compact[0], next = ["mo-2", ...row.slice(1)];
+    colo.clear();
+    kv.set(key, JSON.stringify({ at: now - MIN, value: [row] }));
+    store.get = async (k, opts) => {
+      const t = await get(k, opts);
+      if (k === key && opts?.type === "text") {
+        store.get = get;
+        held.resolve();
+        await release.promise;
+      }
+      return t;
+    };
+    const near = () => m.getSolvedKept(() => true);
+    const kept = () => m.getSolvedWhere(() => true, true);
+    const slow = first === "profile" ? m.getSolved() : first === "near" ? near() : kept();
+    await held.promise;
+    const invalid = first === "unreadable";
+    kv.set(key, JSON.stringify({ at: now, value: invalid ? [] : [row, next] }));
+    const current = await (first === "kept" || invalid ? near() : kept());
+    release.resolve();
+    const late = await slow;
+    await settle();
+    const other = await isolate();
+    // A request which has already read the old list can finish with it as before.
+    assert.deepEqual(ids(late), first === "kept" ? ["mo-1", "mo-2"] : ["mo-1"], first);
+    const expected = invalid ? ["mo-1"] : ["mo-1", "mo-2"];
+    assert.deepEqual(current && ids(current), invalid ? null : expected, first);
+    for (const rows of [await kept(), await other.getSolvedWhere(() => true, true)]) {
+      assert.deepEqual(ids(rows), expected, first);
+    }
+  }
+});
+
 test("each answer uses these readers and gives the date; the desk's choice and the certificates keep their own", () => {
   const src = (f) => readFileSync(new URL(f, root), "utf8");
   const page = src("app/contributors/page.tsx");
