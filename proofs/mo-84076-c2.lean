@@ -1,8 +1,8 @@
 import OMAStatements.S_mo_84076_c2
 
-open Filter Topology
-
 namespace OMA.S_mo_84076_c2
+
+open Filter Topology
 
 lemma HasLineIntegral.unique {f : ℝ → ℤ} {u v : ℤ}
     (hu : HasLineIntegral f u) (hv : HasLineIntegral f v) : u = v := by
@@ -18,76 +18,52 @@ lemma HasLineIntegral.sub {f g : ℝ → ℤ} {u v : ℤ}
   refine ⟨fun x y h => congrArg₂ (· - ·) (hs.1 x y h) (ht.1 x y h), ?_⟩
   filter_upwards [hs.2, ht.2] with b hb hc
   filter_upwards [hb, hc] with ε he hd
-  rw [← he, ← hd]
-  simp only [Finset.sum_sub_distrib]
+  simp [← he, ← hd]
   ring
 
-lemma line_const (c : ℤ) : HasLineIntegral (fun _ => c) (-c) := by
-  simp [HasLineIntegral]
+noncomputable def flag (x t : ℝ) : ℤ := if x ≤ t then 1 else 0
 
-lemma line_le (c : ℝ) : HasLineIntegral (fun x => if x ≤ c then 1 else 0) 0 := by
+lemma line_flags (c : ℝ) (u v w : ℤ) :
+    HasLineIntegral (fun x => u * flag x c + v * flag c x + w) (-w) := by
   filter_upwards [eventually_finset_mem_atTop c] with s hs
-  refine ⟨fun x y h => by simp [(h c hs).1], ?_⟩
-  filter_upwards [eventually_le_atBot c] with b hb
-  have h : ∀ᶠ ε : ℝ in 𝓝[>] 0, ∀ x ∈ s,
-      (if x ≤ c then (1 : ℤ) else 0) - (if x + ε ≤ c then 1 else 0) =
-      if x = c then 1 else 0 := by
-    rw [eventually_all_finset]
-    intro x _
-    rcases lt_trichotomy x c with hx | rfl | hx
-    · filter_upwards [mem_nhdsWithin_of_mem_nhds (gt_mem_nhds (sub_pos.mpr hx))] with ε he
-      have he' : ε < c - x := he
-      simp [hx.le, hx.ne, show x + ε ≤ c by linarith]
-    · filter_upwards [self_mem_nhdsWithin] with ε he
-      have he' : 0 < ε := he
-      simp [he'.not_ge]
-    · filter_upwards [self_mem_nhdsWithin] with ε he
-      have he' : 0 < ε := he
-      simp [hx.not_ge, hx.ne', show ¬ x + ε ≤ c by linarith]
-  filter_upwards [h] with ε he
-  rw [Finset.sum_congr rfl he]
-  simp [hs, hb]
-
-lemma line_ge (c : ℝ) : HasLineIntegral (fun x => if c ≤ x then 1 else 0) 0 := by
-  filter_upwards [eventually_finset_mem_atTop c] with s hs
-  refine ⟨fun x y h => by simp [(h c hs).2], ?_⟩
+  refine ⟨fun x y h => by simp only [flag, h c hs], ?_⟩
   filter_upwards [eventually_lt_atBot c] with b hb
   have h : ∀ᶠ ε : ℝ in 𝓝[>] 0, ∀ x ∈ s,
-      (if c ≤ x then (1 : ℤ) else 0) - (if c ≤ x + ε then 1 else 0) = 0 := by
+      (u * flag x c + v * flag c x + w) - (u * flag (x + ε) c + v * flag c (x + ε) + w) =
+      if x = c then u else 0 := by
     rw [eventually_all_finset]
     intro x _
     rcases lt_or_ge x c with hx | hx
-    · filter_upwards [mem_nhdsWithin_of_mem_nhds (gt_mem_nhds (sub_pos.mpr hx))] with ε he
-      have he' : ε < c - x := he
-      simp [hx.not_ge, show ¬ c ≤ x + ε by linarith]
-    · filter_upwards [self_mem_nhdsWithin] with ε he
-      have he' : 0 < ε := he
-      simp [hx, show c ≤ x + ε by linarith]
+    · filter_upwards [Ioo_mem_nhdsGT (sub_pos.mpr hx)] with ε he
+      have : x + ε < c := by linarith [he.2]
+      simp [flag, hx.le, hx.ne, hx.not_ge, this.le, this.not_ge]
+    · filter_upwards [self_mem_nhdsWithin] with ε (he : 0 < ε)
+      have : c < x + ε := by linarith
+      simp [flag, hx, hx.ge_iff_eq', this.le, this.not_ge]
   filter_upwards [h] with ε he
-  rw [Finset.sum_eq_zero he]
-  simp [hb.not_ge]
+  rw [Finset.sum_congr rfl he]
+  simp [flag, hs, hb.le, hb.not_ge]
 
-lemma HasLineIntegral.add {f g : ℝ → ℤ} {u v : ℤ}
-    (hu : HasLineIntegral f u) (hv : HasLineIntegral g v) :
-    HasLineIntegral (fun t => f t + g t) (u + v) := by
-  simpa using hu.sub ((line_const 0).sub hv)
+lemma line_oriented {σ : ℝ → ℝ} (hs : σ = id ∨ σ = Neg.neg) (c : ℝ) (u v w : ℤ) :
+    HasLineIntegral (fun x => u * flag (σ x) c + v * flag c (σ x) + w) (-w) := by
+  rcases hs with rfl | rfl
+  · exact line_flags c u v w
+  · simpa only [flag, neg_le (b := c), le_neg (a := c), add_comm (u * _)] using line_flags (-c) v u w
 
 lemma HasEulerIntegral.unique {n : ℕ} {f : (Fin n → ℝ) → ℤ} {u v : ℤ}
     (hu : HasEulerIntegral n f u) (hv : HasEulerIntegral n f v) : u = v := by
   induction n generalizing u v with
-  | zero => exact Eq.trans (Eq.symm hu) hv
+  | zero => exact hu.symm.trans hv
   | succ n ih =>
     obtain ⟨g, hg, hgu⟩ := hu
     obtain ⟨k, hk, hkv⟩ := hv
-    have e : g = k := funext fun y => (hg y).unique (hk y)
-    subst k
-    exact ih hgu hkv
+    exact ih hgu (funext (fun y => (hg y).unique (hk y)) ▸ hkv)
 
 lemma HasEulerIntegral.sub {n : ℕ} {f g : (Fin n → ℝ) → ℤ} {u v : ℤ}
     (hu : HasEulerIntegral n f u) (hv : HasEulerIntegral n g v) :
     HasEulerIntegral n (fun x => f x - g x) (u - v) := by
   induction n generalizing u v with
-  | zero => exact congrArg₂ (· - ·) (show f 0 = u from hu) (show g 0 = v from hv)
+  | zero => exact congrArg₂ (· - ·) hu hv
   | succ n ih =>
     obtain ⟨a, ha, hau⟩ := hu
     obtain ⟨b, hb, hbv⟩ := hv
@@ -98,10 +74,9 @@ lemma integral_const (n : ℕ) (c : ℤ) :
   induction n generalizing c with
   | zero => simp [HasEulerIntegral]
   | succ n ih =>
-    refine ⟨fun _ => -c, fun _ => line_const c, ?_⟩
-    simpa [pow_succ] using ih (-c)
+    exact ⟨fun _ => -c, fun _ => by simpa using line_flags 0 0 0 c, by simpa [pow_succ] using ih (-c)⟩
 
-/- 在三个单调区间上分别求出三次函数的截点。 -/
+/- 由三次式的一个根作因式分解，从而得到全部截点。 -/
 noncomputable def p (x : ℝ) := x ^ 3 - x
 noncomputable def crit := Real.sqrt (1 / 3)
 noncomputable def height := 2 * crit / 3
@@ -116,146 +91,86 @@ lemma p_neg (x : ℝ) : p (-x) = -p x := by unfold p; ring
 
 lemma p_crit : p crit = -height := by
   unfold p height
-  rw [pow_succ, crit_sq]
-  ring
+  linear_combination crit * crit_sq
 
-lemma p_neg_crit : p (-crit) = height := by rw [p_neg, p_crit, neg_neg]
-
-lemma p_right : StrictMonoOn p (Set.Ici crit) := by
-  intro x hx y hy hxy
-  change crit ≤ x at hx
-  change crit ≤ y at hy
-  have hc := crit_pos
-  have h : 0 < y ^ 2 + x * y + x ^ 2 - 1 := by
-    nlinarith only [crit_sq, sq_pos_of_ne_zero (sub_ne_zero.mpr hxy.ne),
-      mul_nonneg (sub_nonneg.mpr hx) hc.le, mul_nonneg (sub_nonneg.mpr hy) hc.le,
-      sq_nonneg (x - crit), sq_nonneg (y - crit), mul_nonneg (sub_nonneg.mpr hx) (sub_nonneg.mpr hy)]
-  unfold p
-  nlinarith only [mul_pos (sub_pos.mpr hxy) h]
-
-lemma p_left : StrictMonoOn p (Set.Iic (-crit)) := by
-  intro x hx y hy hxy
-  change x ≤ -crit at hx
-  change y ≤ -crit at hy
-  have h := p_right (show -y ∈ Set.Ici crit from le_neg.mp hy)
-    (show -x ∈ Set.Ici crit from le_neg.mp hx) (neg_lt_neg hxy)
-  rwa [p_neg, p_neg, neg_lt_neg_iff] at h
-
-lemma p_middle : StrictAntiOn p (Set.Icc (-crit) crit) := by
-  intro x hx y hy hxy
-  have h : 0 < 1 - (y ^ 2 + x * y + x ^ 2) := by
-    nlinarith only [crit_sq, sq_pos_of_ne_zero (sub_ne_zero.mpr hxy.ne),
-      mul_nonneg (sub_nonneg.mpr hx.2) (sub_nonneg.mpr hx.1),
-      mul_nonneg (sub_nonneg.mpr hy.2) (sub_nonneg.mpr hy.1)]
-  unfold p
-  nlinarith only [mul_pos (sub_pos.mpr hxy) h]
-
-lemma p_cont : Continuous p := by unfold p; fun_prop
+lemma sub_height (r : ℝ) : p r - height = (r + crit) ^ 2 * (r - 2 * crit) := by
+  unfold p height
+  linear_combination (3 * r + 2 * crit) * crit_sq
 
 lemma root_right (t : ℝ) (h : -height ≤ t) : ∃ r : ℝ, crit ≤ r ∧ p r = t := by
-  let b := |t| + 2
-  have hb : 2 ≤ b := by dsimp [b]; linarith [abs_nonneg t]
-  have hcb : crit ≤ b := by nlinarith [crit_sq]
-  have htb : t ≤ b := by dsimp [b]; linarith [le_abs_self t]
-  have hp : b ≤ p b := by
+  have h1 : crit ≤ |t| + 2 := by nlinarith [crit_sq, abs_nonneg t]
+  have h2 : t ≤ p (|t| + 2) := by
     unfold p
-    nlinarith only [mul_nonneg (show 0 ≤ b by linarith) (show 0 ≤ b ^ 2 - 2 by nlinarith)]
-  obtain ⟨r, hr, he⟩ := intermediate_value_Icc hcb p_cont.continuousOn
-    (show t ∈ Set.Icc (p crit) (p b) from ⟨by rwa [p_crit], htb.trans hp⟩)
+    nlinarith [le_abs_self t, abs_nonneg t, pow_nonneg (abs_nonneg t) 3]
+  obtain ⟨r, hr, he⟩ := intermediate_value_Icc h1 (by unfold p; fun_prop : Continuous p).continuousOn
+    ⟨p_crit.trans_le h, h2⟩
   exact ⟨r, hr.1, he⟩
 
-lemma root_left (t : ℝ) (h : t ≤ height) : ∃ l : ℝ, l ≤ -crit ∧ p l = t := by
-  obtain ⟨r, hr, he⟩ := root_right (-t) (neg_le_neg h)
-  exact ⟨-r, neg_le_neg hr, by rw [p_neg, he, neg_neg]⟩
-
-lemma p_upper {x : ℝ} (hx : x ≤ crit) : p x ≤ height := by
-  rw [← p_neg_crit]
-  rcases le_total x (-crit) with h | h
-  · exact p_left.monotoneOn h (Set.mem_Iic.mpr le_rfl) h
-  · exact p_middle.antitoneOn ⟨le_rfl, h.trans hx⟩ ⟨h, hx⟩ h
-
-lemma p_lower {x : ℝ} (hx : -crit ≤ x) : -height ≤ p x := by
-  have h := p_upper (show -x ≤ crit by linarith)
-  rwa [p_neg, neg_le] at h
-
-noncomputable def flag (x t : ℝ) : ℤ := if x ≤ t then 1 else 0
-
-lemma oriented_le {σ : ℝ → ℝ} (hs : σ = id ∨ σ = Neg.neg) (c : ℝ) :
-    HasLineIntegral (fun x => flag (σ x) c) 0 := by
-  rcases hs with rfl | rfl
-  · exact line_le c
-  · simpa [flag, neg_le] using line_ge (-c)
-
-lemma oriented_ge {σ : ℝ → ℝ} (hs : σ = id ∨ σ = Neg.neg) (c : ℝ) :
-    HasLineIntegral (fun x => flag c (σ x)) 0 := by
-  rcases hs with rfl | rfl
-  · exact line_ge c
-  · simpa [flag, le_neg] using line_le (-c)
-
-lemma low_cut {t : ℝ} (h : t < -height) :
-    ∃ l, ∀ x, p x ≤ t ↔ x ≤ l := by
-  obtain ⟨l, hl, el⟩ := root_left t (by linarith [height_pos])
-  refine ⟨l, fun x => ?_⟩
-  rcases le_or_gt x (-crit) with hx | hx
-  · rw [← el]
-    exact p_left.le_iff_le hx hl
-  · exact iff_of_false (not_le.mpr (h.trans_le (p_lower hx.le))) (not_le.mpr (hl.trans_lt hx))
-
-lemma high_cut {t : ℝ} (h : height ≤ t) :
-    ∃ r, ∀ x, p x ≤ t ↔ x ≤ r := by
-  obtain ⟨r, hr, er⟩ := root_right t (by linarith [height_pos])
-  refine ⟨r, fun x => ?_⟩
-  rcases le_total crit x with hx | hx
-  · rw [← er]
-    exact p_right.le_iff_le hx hr
-  · exact iff_of_true ((p_upper hx).trans h) (hx.trans hr)
+lemma sign_iff {x r q : ℝ} (h : x ≤ r → 0 ≤ q) (h' : r < x → 0 < q) :
+    (x - r) * q ≤ 0 ↔ x ≤ r := by
+  rcases le_or_gt x r with hx | hx
+  · exact iff_of_true (mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hx) (h hx)) hx
+  · exact iff_of_false (mul_pos (sub_pos.mpr hx) (h' hx)).not_ge hx.not_ge
 
 /-- 临界值之间的次水平集由左闭射线和一个不相交的紧区间组成。 -/
-lemma middle_cut {t : ℝ} (ha : -height ≤ t) (hb : t < height) :
-    ∃ l d r, ∀ x, flag (p x) t = flag x l + flag d x + flag x r - 1 := by
-  obtain ⟨l, hl, el⟩ := root_left t hb.le
-  obtain ⟨r, hr, er⟩ := root_right t ha
-  obtain ⟨d, hd, ed⟩ := intermediate_value_Icc' (show -crit ≤ crit by linarith [crit_pos])
-    p_cont.continuousOn (show t ∈ Set.Icc (p crit) (p (-crit)) by
-      rw [p_crit, p_neg_crit]; exact ⟨ha, hb.le⟩)
-  have hlt : l < -crit := hl.lt_of_ne (by
-    intro e; rw [e, p_neg_crit] at el; exact hb.ne el.symm)
-  have hdt : -crit < d := hd.1.lt_of_ne (by
-    intro e; rw [← e, p_neg_crit] at ed; exact hb.ne ed.symm)
-  refine ⟨l, d, r, fun x => ?_⟩
+lemma cut_middle {r : ℝ} (hr : crit ≤ r) (h : 3 * r ^ 2 < 4) :
+    ∃ l d, ∀ x, flag (p x) (p r) = flag x l + flag d x + flag x r - 1 := by
+  obtain ⟨s, hs, es⟩ : ∃ s : ℝ, 0 < s ∧ s ^ 2 = 4 - 3 * r ^ 2 :=
+    ⟨_, Real.sqrt_pos.mpr (by linarith), Real.sq_sqrt (by linarith)⟩
+  have hc := crit_pos
+  have hd : s ≤ 3 * r := (abs_le_of_sq_le_sq' (by nlinarith [crit_sq]) (by linarith)).2
+  refine ⟨(-r - s) / 2, (-r + s) / 2, fun x => ?_⟩
+  have key : p x - p r = (x - (-r - s) / 2) * (x - (-r + s) / 2) * (x - r) := by
+    unfold p
+    linear_combination (x - r) / 4 * es
   unfold flag
-  rcases le_or_gt x (-crit) with hx | hx
-  · have eq : p x ≤ t ↔ x ≤ l := by rw [← el]; exact p_left.le_iff_le hx hl
-    rw [if_congr eq rfl rfl, if_neg (hx.trans_lt hdt).not_ge,
-        if_pos (hx.trans (hd.1.trans (hd.2.trans hr)))]
-    ring
-  · rw [if_neg (hlt.trans hx).not_ge]
-    rcases le_total x crit with hc | hc
-    · have eq : p x ≤ t ↔ d ≤ x := by
-        rw [← ed]
-        exact p_middle.le_iff_ge ⟨hx.le, hc⟩ hd
-      rw [if_congr eq rfl rfl, if_pos (hc.trans hr)]
-      ring
-    · have eq : p x ≤ t ↔ x ≤ r := by rw [← er]; exact p_right.le_iff_le hc hr
-      rw [if_congr eq rfl rfl, if_pos (hd.2.trans hc)]
-      ring
+  rcases lt_or_ge x ((-r + s) / 2) with h1 | h1
+  · have h2 : p x ≤ p r ↔ x ≤ (-r - s) / 2 := by
+      have : 0 < (x - (-r + s) / 2) * (x - r) :=
+        mul_pos_of_neg_of_neg (by linarith) (by linarith)
+      rw [← sub_nonpos, key, mul_assoc]
+      exact sign_iff (fun _ => this.le) fun _ => this
+    simp [h2, h1.not_ge, show x ≤ r by linarith]
+  · have h2 : p x ≤ p r ↔ x ≤ r := by
+      rw [← sub_nonpos, key, mul_comm]
+      exact sign_iff (fun _ => mul_nonneg (by linarith) (by linarith))
+        fun _ => mul_pos (by linarith) (by linarith)
+    simp [h2, h1, show ¬ x ≤ (-r - s) / 2 by linarith]
 
 lemma line_cubic {σ : ℝ → ℝ} (hs : σ = id ∨ σ = Neg.neg) (t : ℝ) :
     HasLineIntegral (fun x => flag (p (σ x)) t) (flag (-height) t - flag height t) := by
+  have hc := crit_pos
+  have hh := height_pos
+  have outer (c : ℝ) (ec : p c = t) (h : 4 ≤ 3 * c ^ 2)
+      (h' : ∀ x, c < x → 0 < x ^ 2 + c * x + c ^ 2 - 1) (ht : -height ≤ t ↔ height ≤ t) :
+      HasLineIntegral (fun x => flag (p (σ x)) t) (flag (-height) t - flag height t) := by
+    subst ec
+    have e (x) : p x ≤ p c ↔ x ≤ c := by
+      rw [← sub_nonpos, show p x - p c = (x - c) * (x ^ 2 + c * x + c ^ 2 - 1) by unfold p; ring]
+      exact sign_iff (fun _ => by nlinarith [sq_nonneg (2 * x + c)]) (h' x)
+    simpa [flag, e, ht] using line_oriented hs c 1 0 0
   rcases lt_or_ge t (-height) with ha | ha
-  · obtain ⟨l, hl⟩ := low_cut ha
-    have hb : t < height := by linarith [height_pos]
-    simp only [flag, hl, if_neg ha.not_ge, if_neg hb.not_ge, sub_zero]
-    exact oriented_le hs l
-  rcases lt_or_ge t height with hb | hb
-  · obtain ⟨l, d, r, he⟩ := middle_cut ha hb
-    have h := (((oriented_le hs l).add (oriented_ge hs d)).add
-      (oriented_le hs r)).sub (line_const 1)
-    simp only [he]
-    simpa [flag, ha, hb.not_ge] using h
-  · obtain ⟨r, hr⟩ := high_cut hb
-    simp only [flag, hr, if_pos ha, if_pos hb, sub_self]
-    exact oriented_le hs r
+  · obtain ⟨r, hr, er⟩ := root_right (-t) (by linarith)
+    have : 2 * crit < r := sub_pos.mp <| pos_of_mul_pos_right
+      (b := r - 2 * crit) (by rw [← sub_height]; linarith) (sq_nonneg (r + crit))
+    have h4 : 4 < 3 * r ^ 2 := by nlinarith [crit_sq]
+    exact outer (-r) (by rw [p_neg, er, neg_neg]) (by rw [neg_sq]; exact h4.le)
+      (fun x _ => by nlinarith [sq_nonneg (2 * x - r)]) (iff_of_false ha.not_ge (by linarith))
+  obtain ⟨r, hr, er⟩ := root_right t ha
+  have e := sub_height r
+  rw [er] at e
+  rcases lt_or_ge r (2 * crit) with h2 | h2
+  · have hb : t < height :=
+      sub_neg.mp (e ▸ mul_neg_of_pos_of_neg (pow_pos (by linarith) 2) (sub_neg.mpr h2))
+    obtain ⟨l, d, h⟩ := cut_middle hr (by nlinarith [crit_sq])
+    convert ((line_oriented hs l 1 0 0).sub (line_oriented hs d 0 (-1) 0)).sub
+      (line_oriented hs r (-1) 0 1) using 1
+    · funext x
+      rw [← er, h]
+      ring
+    · simp [flag, ha, hb.not_ge]
+  · have hb : height ≤ t := sub_nonneg.mp (e ▸ mul_nonneg (sq_nonneg _) (sub_nonneg.mpr h2))
+    exact outer r er (by nlinarith [crit_sq]) (fun x _ => by nlinarith [crit_sq]) (iff_of_true ha hb)
 
 /- 选取与临界值交错的阈值。消去一个坐标把阈值分别平移 ±height，
 从而只需对相邻两项作差。 -/
@@ -267,161 +182,79 @@ def coeff : ℕ → ℤ → ℤ
   | n + 1, k => if k < 0 then 0 else (-1 : ℤ) ^ k.toNat * (n.choose k.toNat : ℤ)
 
 lemma coeff_step (n : ℕ) (k : ℤ) : coeff (n + 1) k = coeff n k - coeff n (k - 1) := by
-  rcases lt_trichotomy k 0 with hk | rfl | hk
-  · have hk' : k - 1 < 0 := by omega
-    cases n <;> simp [coeff, hk, hk', hk.not_ge, show k < 1 by omega]
-  · cases n <;> norm_num [coeff]
-  · let j := (k - 1).toNat
-    have he : k.toNat = j + 1 := by unfold j; omega
-    have h0 : 0 ≤ k - 1 := by omega
-    cases n with
-    | zero =>
-      simp [coeff, hk.le, hk.not_gt, show 1 ≤ k by omega, he, Nat.choose_zero_succ]
-    | succ n =>
-      simp only [coeff, if_neg hk.not_gt, if_neg h0.not_gt, he, Nat.choose_succ_succ',
-        Nat.cast_add, pow_succ]
-      change (-1 : ℤ) ^ j * (-1) * ((n.choose j : ℤ) + (n.choose (j + 1) : ℤ)) =
-        (-1 : ℤ) ^ j * (-1) * (n.choose (j + 1) : ℤ) - (-1 : ℤ) ^ j * (n.choose j : ℤ)
-      ring
-
-lemma level_zero (k : ℤ) : flag 0 (level 0 k) = coeff 0 k := by
-  have hp := height_pos
-  by_cases h : 0 ≤ k
-  · have h' : 0 ≤ (k : ℝ) := by exact_mod_cast h
-    have he : 0 ≤ level 0 k := by unfold level; push_cast; exact mul_nonneg (by linarith) hp.le
-    simp [flag, he, coeff, h]
-  · have h' : (k : ℝ) ≤ -1 := by exact_mod_cast (show k ≤ -1 by omega)
-    have he : level 0 k < 0 := by
-      unfold level
-      push_cast
-      exact mul_neg_of_neg_of_pos (by linarith) hp
-    simp [flag, he.not_ge, coeff, h]
+  rcases lt_or_ge k 0 with hk | hk
+  · cases n <;> simp [coeff, hk, hk.not_ge, show k - 1 < 0 by omega, show k < 1 by omega]
+  lift k to ℕ using hk
+  rcases k with _ | j
+  · cases n <;> simp [coeff]
+  have h : (0 : ℤ) ≤ j + 1 := by omega
+  cases n <;> simp [coeff, h, h.not_gt, (Int.natCast_nonneg j).not_gt, Nat.choose_succ_succ', pow_succ] <;> ring
 
 noncomputable def total {n : ℕ} (σ : ℝ → ℝ) (x : Fin n → ℝ) : ℝ :=
   ∑ i, p (σ (x i))
 
-lemma fiber {σ : ℝ → ℝ} (hs : σ = id ∨ σ = Neg.neg)
-    {n : ℕ} (k : ℤ) (y : Fin n → ℝ) :
-    HasLineIntegral (fun x => flag (total σ (Fin.cons x y)) (level (n + 1) k))
-      (flag (total σ y) (level n k) - flag (total σ y) (level n (k - 1))) := by
-  have e1 : -height ≤ level (n + 1) k - total σ y ↔ total σ y ≤ level n k := by
-    unfold level
-    push_cast
-    constructor <;> intro h <;> linarith
-  have e2 : height ≤ level (n + 1) k - total σ y ↔ total σ y ≤ level n (k - 1) := by
-    unfold level
-    push_cast
-    constructor <;> intro h <;> linarith
-  have et (x : ℝ) : total σ (Fin.cons x y) = p (σ x) + total σ y := by
-    simp only [total, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ]
-  simpa only [flag, et, ← le_sub_iff_add_le, e1, e2] using
-    line_cubic hs (level (n + 1) k - total σ y)
-
 lemma sublevel {σ : ℝ → ℝ} (hs : σ = id ∨ σ = Neg.neg) (n : ℕ) (k : ℤ) :
     HasEulerIntegral n (fun x => flag (total σ x) (level n k)) (coeff n k) := by
   induction n generalizing k with
-  | zero => simpa [HasEulerIntegral, total] using level_zero k
+  | zero =>
+    refine if_congr ?_ rfl rfl
+    simp [total, level, mul_nonneg_iff_of_pos_right height_pos]
+    norm_cast
+    omega
   | succ n ih =>
     rw [coeff_step]
-    exact ⟨_, fiber hs k, (ih k).sub (ih (k - 1))⟩
-
-lemma sublevel_at_zero {σ : ℝ → ℝ} (hs : σ = id ∨ σ = Neg.neg) (m : ℕ) :
-    HasEulerIntegral (2 * m + 1) (fun x => flag (total σ x) 0)
-      ((-1 : ℤ) ^ m * ((2 * m).choose m : ℤ)) := by
-  have he : level (2 * m + 1) m = 0 := by unfold level; push_cast; ring
-  simpa [he, coeff, show ¬ (m : ℤ) < 0 by omega] using sublevel hs (2 * m + 1) m
+    refine ⟨_, fun y => ?_, (ih k).sub (ih (k - 1))⟩
+    convert line_cubic hs (level (n + 1) k - total σ y) using 1
+    · simp [flag, total, Fin.sum_univ_succ, le_sub_iff_add_le]
+    · unfold flag level
+      push_cast
+      congr 1 <;> exact if_congr (by constructor <;> intro <;> linarith) rfl rfl
 
 /- 用相反方向的两个次水平集作容斥。 -/
-lemma indicator_eq (n : ℕ) :
-    (cubic n).indicator (fun _ => (1 : ℤ)) = fun x =>
-      flag (total id x) 0 - (1 - flag (total Neg.neg x) 0) := by
-  classical
-  funext x
-  have h : total Neg.neg x = -total id x := by
-    simp [total, p_neg, Finset.sum_neg_distrib]
-  have e : x ∈ cubic n ↔ total id x = 0 := Iff.rfl
-  simp only [Set.indicator, h, e]
-  rcases lt_trichotomy (total id x) 0 with hx | hx | hx
-  · simp [flag, hx.le, hx.ne, hx.not_ge]
-  · simp [flag, hx]
-  · simp [flag, hx.le, hx.ne', hx.not_ge]
-
 lemma cubic_integral (m : ℕ) : HasEulerChar (cubic (2 * m + 1))
     (1 + 2 * (-1 : ℤ) ^ m * ((2 * m).choose m : ℤ)) := by
+  have h := (sublevel (σ := id) (Or.inl rfl) (2 * m + 1) m).sub
+    ((integral_const (2 * m + 1) 1).sub (sublevel (σ := Neg.neg) (Or.inr rfl) (2 * m + 1) m))
+  rw [show level (2 * m + 1) m = 0 by unfold level; push_cast; ring,
+    (odd_two_mul_add_one m).neg_one_pow] at h
   unfold HasEulerChar
-  rw [indicator_eq]
-  have h := (sublevel_at_zero (σ := id) (Or.inl rfl) m).sub
-    ((integral_const (2 * m + 1) 1).sub (sublevel_at_zero (σ := Neg.neg) (Or.inr rfl) m))
-  have he : (-1 : ℤ) ^ (2 * m + 1) = -1 := by rw [pow_succ, pow_mul]; norm_num
-  rw [he] at h
   convert h using 1
-  ring
+  · funext x
+    simp only [Set.indicator, flag, show total Neg.neg x = -total id x by simp [total, p_neg], neg_nonpos,
+      show x ∈ cubic (2 * m + 1) ↔ total id x ≤ 0 ∧ 0 ≤ total id x from le_antisymm_iff]
+    split_ifs <;> simp_all <;> linarith
+  · simp [coeff, (Int.natCast_nonneg m).not_gt]
+    ring
 
 /- 临界点处，每一项为 ±height，因此奇数项的和不可能为零。 -/
-lemma critical_value {x : ℝ} (h : 3 * x ^ 2 - 1 = 0) :
-    p x = height ∨ p x = -height := by
-  have he : (x - crit) * (x + crit) = 0 := by nlinarith [crit_sq]
-  rcases mul_eq_zero.mp he with h₁ | h₂
-  · exact Or.inr (by rw [sub_eq_zero.mp h₁, p_crit])
-  · exact Or.inl (by rw [show x = -crit by linarith, p_neg_crit])
-
-lemma critical_sum {n : ℕ} (x : Fin n → ℝ) (h : ∀ i, 3 * x i ^ 2 - 1 = 0) :
-    ∃ k : ℤ, (∑ i, p (x i)) = (2 * (k : ℝ) - n) * height := by
-  induction n with
-  | zero => exact ⟨0, by simp⟩
-  | succ n ih =>
-    obtain ⟨k, hk⟩ := ih (fun i => x i.succ) (fun i => h i.succ)
-    rw [Fin.sum_univ_succ, hk]
-    rcases critical_value (h 0) with he | he
-    · refine ⟨k + 1, ?_⟩
-      rw [he]
-      push_cast
-      ring
-    · refine ⟨k, ?_⟩
-      rw [he]
-      push_cast
-      ring
-
 lemma regular (m : ℕ) (x : Fin (2 * m + 1) → ℝ) (hx : x ∈ cubic (2 * m + 1)) :
     ∃ i, 3 * x i ^ 2 - 1 ≠ 0 := by
   by_contra! h
-  obtain ⟨k, hk⟩ := critical_sum x h
+  have : ∀ i, ∃ k : ℤ, p (x i) = (2 * k - 1) * height := fun i => by
+    rcases sq_eq_sq_iff_eq_or_eq_neg.mp (show x i ^ 2 = crit ^ 2 by rw [crit_sq]; linarith [h i])
+      with e | e
+    exacts [⟨0, by simp [e, p_crit]⟩, ⟨1, by rw [e, p_neg, p_crit]; push_cast; ring⟩]
+  choose k hk using this
   change ∑ i, p (x i) = 0 at hx
-  rw [hk] at hx
-  have he := sub_eq_zero.mp ((mul_eq_zero.mp hx).resolve_right height_pos.ne')
-  have he' : 2 * k = (↑(2 * m + 1 : ℕ) : ℤ) := by exact_mod_cast he
+  simp only [hk, ← Finset.sum_mul, mul_eq_zero, height_pos.ne', or_false] at hx
+  have : ∑ i, (2 * k i - 1) = 0 := by exact_mod_cast hx
+  simp [← Finset.mul_sum] at this
   omega
-
-lemma central_bound (m : ℕ) : 2 ^ m ≤ Nat.centralBinom m := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    apply Nat.le_of_mul_le_mul_left _ (Nat.succ_pos m)
-    rw [Nat.succ_mul_centralBinom_succ, pow_succ]
-    calc
-      _ = 2 * (m + 1) * 2 ^ m := by rw [Nat.succ_eq_add_one]; ring
-      _ ≤ _ := by gcongr; omega
 
 lemma growth (m : ℕ) :
     (2 : ℤ) ^ m ≤ |1 + 2 * (-1 : ℤ) ^ m * ((2 * m).choose m : ℤ)| := by
-  have hb : (2 : ℤ) ^ m ≤ ((2 * m).choose m : ℤ) := by
-    exact_mod_cast central_bound m
-  have hp : (0 : ℤ) < 2 ^ m := by positivity
-  have hh := abs_add_le (-1) (1 + 2 * (-1 : ℤ) ^ m * ((2 * m).choose m : ℤ))
-  rw [← add_assoc, neg_add_cancel, zero_add] at hh
-  simp [abs_mul, abs_pow] at hh
-  omega
+  have hb : 2 ^ m ≤ (2 * m).choose m := by
+    rw [← Nat.sum_range_choose_sq, ← Nat.sum_range_choose]
+    exact Finset.sum_le_sum fun i _ => Nat.le_self_pow two_ne_zero _
+  have : (0 : ℤ) < 2 ^ m := by positivity
+  zify at hb
+  rcases neg_one_pow_eq_or ℤ m with h | h <;> rw [h, le_abs] <;> omega
 
 end OMA.S_mo_84076_c2
 
-open OMA.S_mo_84076_c2
-
+open OMA.S_mo_84076_c2 in
 theorem OMA.solution : type_of% @OMA.S_mo_84076_c2.main := by
   intro m
   have hm := cubic_integral m
-  refine ⟨regular m, fun z => ⟨fun hz => HasEulerIntegral.unique hz hm, ?_⟩, ?_⟩
-  · rintro rfl
-    exact hm
-  · intro z hz
-    rw [HasEulerIntegral.unique hz hm]
-    exact growth m
+  exact ⟨regular m, fun z => ⟨(HasEulerIntegral.unique · hm), (· ▸ hm)⟩,
+    fun z hz => HasEulerIntegral.unique hz hm ▸ growth m⟩
