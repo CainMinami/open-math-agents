@@ -55736,6 +55736,167 @@
     "eltociear"
    ],
    "issue": 269946
+  },
+  "mo-370736": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/370736",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-370736.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-370736.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/237806"
+   ],
+   "reason": "Community review (issue 237806): The MathOverflow question \"Two questions on counterexamples to Borsuk's conjecture and ball-packings\" asks why Larman's two-distance sets capture difficulties of Borsuk's conjecture and why ball-packing chromatic numbers relate to it as an \"opposite\". The Lean formalization omits Borsuk's conjecture, dimension `d + 1` partition bounds, and counterexamples completely, stating only five elementary background lemmas on two-distance graphs, ball graphs, rescaling, simplex embeddings, and strongly regular projections. Source: https://mathoverflow.net/questions/370736 - **Formalized statement**: Conjoins equivalences between `smallerParts p D m` and coloring `distanceGraph (scale D⁻¹ p) 1`, between `ballGraph p` and `distanceGraph p 2`, `ballGraph (scale (2 / a) p) = (distanceGraph p b)ᶜ` on `{a, b}`-distance sets, two-distance embeddability of any finite `SimpleGraph`, and orthogonal `projection` distance formulas, without mentioning Borsuk's conjecture. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-370736.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-370736.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "guiwi",
+    "jswiergo"
+   ],
+   "issue": 237806
+  },
+  "mo-310493": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/310493",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-310493.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-310493.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269964"
+   ],
+   "reason": "Community review (issue 269964): The formalization removes all differential geometry, spin representation theory, and index theory from the question and reduces it to an elementary trigonometric algebra identity by hardcoding the answer into a local definition. MathOverflow question 310493 ( https://mathoverflow.net/questions/310493 ) asks how to derive (or find a reference for) the isolated fixed-point integrand `prod_{j=1}^k sqrt(lambda_j) / (lambda_j - 1)` in Donnelly's equivariant Atiyah-Patodi-Singer index theorem for spin manifolds, as stated without proof in Gilkey, Leahy, and Park equation (1.6.20.a). In statements/mo-310493.lean, there are no manifolds, Spin lifts, Clifford bundles, Dirac operators, eta invariants, or fixed-point index theorems. Instead, `spinSupertrace` is hardcoded directly as `(if s then -1 else 1) * sum_{b : Fin n - Bool} prod_j (if b j then -halfWeight (t j) else (halfWeight (t j))^-1)`, and `OMA.S_mo_310493.main` hardcodes the witness `mu j = if s && (j == 0) then -halfWeight (t j) else halfWeight (t j)` and proves only the factorwise algebraic identity `(e^{-it/2} - e^{it/2}) / det(I - R(t)) = e^{it/2} / (e^{it} - 1)`. Statement: https://github.com/lefttosolve2/open-math-agents/blo…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 269964
+  },
+  "mo-316434": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/316434",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-316434.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-316434.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270030"
+   ],
+   "reason": "Community review (issue 270030): The question asks about the status of Problems P and C (whether every finite group has a prime, resp. cyclic, factorization), whether Problem C has a counterexample, the role of 4 in minimal factorizations, and whether some group has a minimal but no prime or cyclic factorization. The formal statement proves only a background lemma the asker calls easy (a cyclic set factors into cyclic sets of prime size). Source: https://mathoverflow.net/questions/316434 Question text: \"Problem P. Has every finite group $G$ a prime factorization? Problem C. Has every finite group $G$ a cyclic factorization? ... I am interested in the status of Problems P and C. Have we a counterexample to Problem C? What is the role of the number 4 in the definition of a minimal factorization? Is there any example of a finite group for which we know that a minimal factorization exists but a prime (or cyclic) factorization cannot be constructed?\" Background lemma that was formalized instead: \"It is easy to see that each cyclic set $A$ can be written as the product $A=A_1\\cdots A_n$ of cyclic sets $A_1,\\dots,A_n\\subset A$ of prime cardinality with $|A|=|A_1|\\cdots|A_n|$.\" `statements/mo-316434.lean`: `theorem main :…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270030
+  },
+  "mo-319170": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/319170",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-319170.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-319170.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270048"
+   ],
+   "reason": "Community review (issue 270048): MathOverflow 319170 asks whether the topological compactly supported Euler characteristic `chi_c(C)` of a constructible subset `C` of a complex algebraic variety agrees with `phi([C]) = sum_i chi_c(V_i)` induced from the Grothendieck group `K_0` of complex algebraic varieties. However, `statements/mo-319170.lean` completely omits complex algebraic varieties, the isomorphism relation `[X] = [Y]`, and `chi_c` itself, instead proving only a tautological universal-property identity for an abstract function `χ_ext` assumed a priori to be scissors-additive on constructible sets of an arbitrary Noetherian topological space. Source: https://mathoverflow.net/questions/319170 - **Live source ask**: \"Question: is $\\chi_c(C)= \\phi([C])= \\sum_i \\chi_c(V_i)$? Remark: if $C$ were a variety, then this would be true by definition the map $\\phi$. However, $C$ is merely assumed here to be a constructible set.\" - **Missing core objects in `statements/mo-319170.lean`**: `GrothendieckGroup X` quotients `FreeAbelianGroup (LocallyClosedSet X)` solely by `scissorsRel X` on an arbitrary `TopologicalSpace.NoetherianSpace X`, omitting complex algebraic varieties, the isomorphism relation `[X] = [Y]`, and any…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270048
+  },
+  "mo-322012": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/322012",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-322012.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-322012.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270079"
+   ],
+   "reason": "Community review (issue 270079): The MathOverflow question at https://mathoverflow.net/questions/322012 asks whether every Noetherian scheme X admits quasicoherent ideal sheaves I_1,...,I_n whose sections on every affine open U = Spec(A) form a minimal primary decomposition of (0) in A (with uniqueness theorems), and a comment points to EGA IV, section 3. Instead of formalizing schemes, rings, or quasicoherent ideal sheaves, statements/mo-322012.lean imports only Mathlib.Init and defines an abstract bounded lattice structure NoetherianScheme whose fields directly assume ACC (acc_max), associated-point exactness and witness properties (ass_witness_sub, ass_inf_embed, ass_inf_sup), finite assTopList, eqOn_iff_no_ass_in, and locEq_iff_no_ass_gen, without proving any Noetherian scheme satisfies these axioms; moreover, IsAffine : Open - Prop is unconstrained and unused in both the axioms and the proof. Source quote: \"Given X a noetherian scheme. Are there quasicoherent ideals I_1,...,I_n such that for every affine open set U subseteq X with U = Spec(A) one have that I_1(U) cap ... cap I_n(U) = (0) is a minimal (if one exclude the terms I_i(U) = A) primary decomposition in A?\" Lean snippet (statements/mo-322012.lean): […",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 270079
+  },
+  "mo-32345": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/32345",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-32345.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-32345.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270094"
+   ],
+   "reason": "Community review (issue 270094): The MathOverflow post at https://mathoverflow.net/questions/32345 asks an open-ended modeling question about whether compressed sensing can and should be applied to tracking network communities over time (or whether a Bayesian approach is preferable), followed by four questions on (i) convex/submodular measurements, (ii) the dual of basis pursuit, (iii) avoiding basis mismatch, and (iv) vector-valued measurements. The formalization in statements/mo-32345.lean omits compressed sensing (L1 minimization/basis pursuit and incoherence), network structure, temporal coupling across the dummy index T, and all four sub-questions, substituting two elementary linear-algebra lemmas: a triangle-inequality error bound dist (est t) (x t) = 2 * eps t / a for an exact L0 k-sparse minimizer under a 2k lower-RIP bound, and the non-existence of a 1-sparse left inverse when two columns coincide. Source quote: \"I'm wondering if compressed sensing can be applied to a problem I have in the way I describe, and also whether it should be applied to this problem (or whether it's simply the wrong tool)... Misc Questions about Compressed Sensing: i) If my measurements are not linear combinations of my represent…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270094
+  },
+  "mo-323949": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/323949",
+    "https://staff.fnwi.uva.nl/j.v.stokman/Aanvulling2.pdf",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-323949.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-323949.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270100"
+   ],
+   "reason": "Community review (issue 270100): The question asks how the characters of Specht modules of S_n, for any partition of n, can be computed from the first Frobenius formula. The Lean statement takes the needed system of central idempotents as a hypothesis, and ties the result to Specht characters only for S_3, checked by computation. The general mechanism it does state is the textbook explanation already given in a comment by Richard Stanley. Source: https://mathoverflow.net/questions/323949 - Question: \"It would be lovely if we could compute the characters of the Speecht modules utilizing the first formula. If it is possible, how could I do it?\" - Richard Stanley's comment: \"There is a unique set (up to sign and order) of primitive orthogonal idempotents in the center of the group algebra over Z. The character values are the coefficients when the class sums are expanded in terms of these idempotents ... In fact, this is how one proves Frobenius' formula.\" He also points to Proposition 3.7 of https://staff.fnwi.uva.nl/j.v.stokman/Aanvulling2.pdf - `statements/mo-323949.lean`: part 1 quantifies over arbitrary `e : ι → MonoidAlgebra K G` assumed central, orthogonal, complete and diagonalizing; part 2 is fixed to `Equiv.…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270100
+  },
+  "mo-325702": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/325702",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-325702.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-325702.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270119"
+   ],
+   "reason": "Community review (issue 270119): The question asks whether Beth definability and the de Jongh-Sambin fixed point theorem of provability logic GL have a topological or metric-space interpretation. The Lean statement contains no topological or metric spaces. It proves standard Kripke-frame facts about GL (frame correspondence for the Lob axiom and unique fixed points of modalized operators), and Beth definability does not appear. That is a solver-chosen substitute for an open-ended interpretive question. Source: https://mathoverflow.net/questions/325702 - Question: \"Is there a topological or metric space interpretation of these theorems?\" - Comment by Noah Schweber: \"There seems to be an existing literature on topological semantics and provability logics.\" - `statements/mo-325702.lean`: only `import Mathlib.Data.Set.Basic`; `main` is about `KripkeFrame`, `ValidOnFrame F lobAxiom ↔ (TransitiveFrame F ∧ ConverselyWellFounded F)`, and fixed points of `IsModalized` operators. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-325702.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-325702.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270119
+  },
+  "mo-325857": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/325857",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-325857.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-325857.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270122"
+   ],
+   "reason": "Community review (issue 270122): The question asks whether ideals I in m with every I^n/I^(n+1) free over R/I have a name, and what they, and ideals with free conormal module I/I^2, mean geometrically. The Lean statement answers none of this. It proves the two examples the asker already gives in the question, plus finite-ring toy examples in ZMod 4 and ZMod 8 chosen by the solver. Source: https://mathoverflow.net/questions/325857 - Question: \"Do such ideals have a name in commutative algebra? Do they have an interpretation in algebraic geometry? What is the geometric interpretation of ideals I in m such that the conormal module I/I^2 is a free R/I-module?\" - Question body: \"The maximal ideal m of R is such an ideal. For any regular element x in m the cyclic ideal (x) is such an ideal.\" - `statements/mo-325857.lean`: `main` is the conjunction `part1_maximalIdeal_graded_free ∧ part2_regular_principal_graded_free ∧ part3_not_generated_by_regular_seq ∧ part4_conormal_not_always_free`, with parts 3 and 4 fixed to `ZMod 4` and `ZMod 8`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-325857.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-325857.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270122
+  },
+  "mo-325948": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/325948",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-325948.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-325948.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270135"
+   ],
+   "reason": "Community review (issue 270135): The question asks whether R^g - (C^{-1})^* R^C equals d^{nabla^g}(d^{nabla^g} C)^T, possibly up to a constant. The Lean statement never states or refutes this identity. It proves only the standard Koszul formula for the difference of the two Levi-Civita connections and the algebraic expansion of the curvature of a perturbed connection, which is the generic recipe already sketched in the comments. Source: https://mathoverflow.net/questions/325948 - Question: \"The question is whether it is true that R^g - (C^{-1})^*R^C = d^{nabla^g}(d^{nabla^g} C)^T (possibly up to a constant)?\" - Deane Yang: \"It's the top order terms which are linear. There are however a first order nonlinear terms, too. So it's the linearization of the curvature difference.\" and \"The difference between the connections is a tensor which can be written in terms of C and its covariant derivative. Putting this into the definition of the curvature tensor and expanding everything out will give you the formula for the curvature difference.\" - `statements/mo-325948.lean`: `main` concludes only `2 * g (C (A x y)) z = ...` (Koszul) and an identity for `g (curvature E br x y z) (C w) - g (curvature D br x y z) w`; no `C⁻¹` pu…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270135
   }
  },
  "known": {
@@ -117263,6 +117424,153 @@
     "eltociear"
    ],
    "issue": 269922
+  },
+  "mo-310129": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/310129",
+    "https://en.wikipedia.org/wiki/Permanent_",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-310129.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-310129.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269956"
+   ],
+   "reason": "Community review (issue 269956): The mathematical result formalized here is a classic 1963 textbook theorem rather than an open problem. MathOverflow question 310129 ( https://mathoverflow.net/questions/310129 ) reduces piece-rank probabilities in a 21-piece game to uniform marginal probabilities over bijections f : {1, ..., n} - {1, ..., n} satisfying per-piece allowed sets, asking for an exact way to compute these proportions without empirically enumerating all n! assignments. In statements/mo-310129.lean, `OMA.S_mo_310129.main` equates this marginal proportion to `subsetCount (forceRank allowed piece rank) / subsetCount allowed`, where `subsetCount allowed := sum_{missing subset Fin n} (-1)^|missing| * prod_i |allowed i \\ missing|`. That expression is verbatim H. J. Ryser's 1963 inclusion-exclusion formula for the permanent of a (0, 1)-matrix (H. J. Ryser, Combinatorial Mathematics, Carus Mathematical Monographs No. 14, MAA, 1963, Chapter 2, pp. 25-27; see also https://en.wikipedia.org/wiki/Permanent_(mathematics) ), which evaluates the permanent in O(n 2^n) steps instead of n! and directly solves the ratio of permanent counts. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269956
+  },
+  "mo-312383": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/312383",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-312383.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-312383.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269981"
+   ],
+   "reason": "Community review (issue 269981): The formal statement asserts that some Gamma-space is homologically special (its Segal maps are integral homology isomorphisms) but not special (they are not weak equivalences), which is Question 2 of the post. This is already answered in the comments with an explicit example, and the asker accepts it: https://mathoverflow.net/questions/312383 Question text: \"Question 2: Does there exists a $\\Gamma$-space that is homologically special, but not special?\" Comment by Tyler Lawson: \"A silly example of a $\\Gamma$-space that is homologically special but not special is given by $X \\mapsto X \\wedge P$ where $P$ is a nontrivial acyclic space.\" Reply by the asker (Gregory Arone): \"Good example. I guess it takes every connected space to a contractible space, so it does not falsify question 3.\" `statements/mo-312383.lean`: `theorem main : ∃ F : GammaSpace.{u}, HomologicallySpecial F ∧ ¬ Special F` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-312383.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-312383.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269981
+  },
+  "mo-313369": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/313369",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-313369.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-313369.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269988"
+   ],
+   "reason": "Community review (issue 269988): The question asks whether, for X = C x C and the projection p to C, H^1(E) = H^1(p_*E) + H^0(R^1 p_*E), i.e. whether the Leray spectral sequence degenerates at E_2. The comments already answer yes, with the standard two-column argument, which is what the formal statement encodes for a 2x2 Cech double complex; the asker thanks the commenters. Source: https://mathoverflow.net/questions/313369 Comment by Piotr Achinger: \"Yes: $E^{pq}_2=0$ if $p1$ or $q1$ and the differential has degree $(2, -1)$. Right?\" Comment by abx: \"Two remarks: 1) That would be true for any morphism of any variety $X$ onto a curve $C$. 2) Note however that the splitting is not canonical.\" Reply by the asker: \"@abx and Piotr: Thanks for the answer.\" `statements/mo-313369.lean`: `structure CechBicomplex (k : Type) [Field k]` with `main` asserting, for every such bicomplex, `Nonempty (B.H0Tot ≃ₗ[k] B.E2_00) ∧ Nonempty (B.H2Tot ≃ₗ[k] B.E2_11) ∧ (∃ (ι : B.E2_10 →ₗ[k] B.H1Tot) (π : B.H1Tot →ₗ[k] B.E2_01), ...` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-313369.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-313369.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269988
+  },
+  "mo-320472": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/320472",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320472.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-320472.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270066"
+   ],
+   "reason": "Community review (issue 270066): The question asks for a (desirably Hausdorff) space with a countable network but no countable Borel network. The Lean statement asks only for a T1 example, and that exact example, the real line with the cofinite topology, is already given in the question body, together with the reason it works. The proof formalizes that same countable-or-co-countable argument, so the result is not new. The open Hausdorff case is not formalized. Source: https://mathoverflow.net/questions/320472 - Question body, Added in Edit: \"Alex Ravsky informed me that the real line endowed with the cofinite topology ... is an example of a T1-space with a countable network that does not have a countable Borel network (since each Borel subset of (R, tau) is either countable or has countable complement in R).\" - Asker's comment: \"The real line endowed with the cofinite topology has a countable network but does not have a countable closed network ... This is a T1-example, but it is not Hausdorff.\" - `statements/mo-320472.lean` asks for `T1Space X`. `proofs/mo-320472.lean` uses `CofiniteTopology ℝ` and the countable/co-countable sigma-algebra. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/stat…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270066
+  },
+  "mo-321971": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/321971",
+    "https://ncatlab.org/nlab/show/pseudomonic+functor",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-321971.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-321971.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270074"
+   ],
+   "reason": "Community review (issue 270074): The question asks for known characterizations of both pseudomonomorphisms and pseudoepimorphisms in Cat. The Lean statement formalizes only the pseudomono half, and that half is the characterization already given in a comment with an nLab reference, which the asker accepted. The genuinely open pseudoepi half is explicitly left out, so the formal result adds nothing new. Sources: https://mathoverflow.net/questions/321971 and https://ncatlab.org/nlab/show/pseudomonic+functor - Mike Shulman's comment: \"It's easy to prove that the pseudomonics ( ncatlab.org/nlab/show/pseudomonic+functor ) are just the functors that are (1) faithful and (2) full onto isomorphisms. The pseudoepis would probably be much harder to characterize.\" - Asker's reply: \"Thanks, that's what I was expecting.\" - `statements/mo-321971.lean` docstring: \"`main` states the characterization of the pseudomonomorphisms of the 2-category Cat given by Mike Shulman in a comment ... The pseudoepi half of the question (open on the page) is NOT covered.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-321971.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-32197…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270074
+  },
+  "mo-322121": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/322121",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-322121.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-322121.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270082"
+   ],
+   "reason": "Community review (issue 270082): The MathOverflow question at https://mathoverflow.net/questions/322121 asks for a nice description of the Puppe connecting map X/X_k - Sigma X_k induced by the skeletal cofibration i_k : X_k - X and the homotopy equivalence C(i_k) ~ X/X_k. The theorem formalized in statements/mo-322121.lean constructs, for any cofibration satisfying the homotopy extension property, a homotopy inverse r : Q - M of p : C(i) - X/A and expresses the connecting map as delta = b.comp r via the HEP homotopy F; this exact factorization is already given verbatim in Denis Nardin's comment on the post and is a standard textbook theorem in algebraic topology (Hatcher, Algebraic Topology, Ch. 0; May, A Concise Course in Algebraic Topology, Ch. 6). Comment quote (Denis Nardin on https://mathoverflow.net/questions/322121 ): \"It is the composite of X/X_k ~= C(i_k)/C(X_k) -~ C(i_k) - C(i_k)/X = Sigma X_k, so in order to have an explicit map you essentially need to find an inverse of the equivalence C(i_k) - C(i_k)/C(X_k).\" (In a follow-up comment, Nardin also gives the explicit Pontryagin-Thom tubular-neighborhood formula when X_k has a vector-bundle neighborhood.) Statement: https://github.com/lefttosolve2/open-ma…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270082
+  },
+  "mo-322509": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/322509",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-322509.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-322509.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270089"
+   ],
+   "reason": "Community review (issue 270089): The MathOverflow question at https://mathoverflow.net/questions/322509 asks whether an extremal metric for the image curve family f(Gamma) under a smooth diffeomorphism f can be expressed in terms of f and an extremal metric rho for Gamma. In statements/mo-322509.lean, the theorem proves that on the unit square (0,1)^2 both horizontal and vertical segments share the extremal metric rho = 1, whereas under the horizontal stretch (s,t) - (2s,t) to (0,2) x (0,1) the extremal metrics become 1/2 and 1 respectively so no common extremal metric exists. This exact negative answer and horizontal-vs-vertical counterexample mechanism is already given in Lasse Rempe's comment on the post, and the underlying computation of the extremal metrics of horizontal and vertical crossings of a rectangle is the standard first textbook example of extremal length and conformal modulus (Ahlfors, Conformal Invariants, Ch. 4; Vaisala, Lectures on n-Dimensional Quasiconformal Mappings, section 7.2). Comment quote (Lasse Rempe on https://mathoverflow.net/questions/322509 ): \"Consider a diffeomorphism f of the unit square to itself that preserves the y-coordinate, but not the x-coordinate. For a family of horizon…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270089
+  },
+  "mo-323574": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/323574",
+    "https://mathoverflow.net/questions/323574#comment807280_323574",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-323574.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-323574.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270097"
+   ],
+   "reason": "Community review (issue 270097): The question asks whether every I-bundle with orientable total space over an orientable surface is trivial. A comment thread on the question already settles this with the standard argument: I-bundles correspond to real line bundles, which are classified by w_1, and orientability of the total space forces w_1 of the bundle to equal w_1 of the surface, which is zero. The Lean statement formalizes this textbook fact and cites the correcting comment itself. Source: https://mathoverflow.net/questions/323574 - mme: \"I-bundles are the unit disc bundles of (normed) real line bundles, because the inclusion O(1) - Diff(I) is a homotopy equivalence. Real line bundles are trivial if and only if they are orientable.\" - mme (correction): \"the total space is orientable iff w_1(lambda) = w_1(F), as desired.\" - mme: \"Real line bundles are determined up to isomorphism by their first Stiefel-Whitney class ... (you can find this in many sources, eg Hatcher's notes on vector bundles.) ... The discussion on orientability of the total space follows from additivity: w_1(L tensor L') = w_1(L) + w_1(L').\" - `statements/mo-323574.lean` docstring: \"The correction at https://mathoverflow.net/questions/323574#c…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270097
+  },
+  "mo-325896": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/325896",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-325896.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-325896.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270128"
+   ],
+   "reason": "Community review (issue 270128): The question presents an argument that A^2 is not cancellative in characteristic p and asks where it goes wrong. A comment already pinpoints the mistake: the quotient ring k[y1,y2]/(y1^p + y2) is just the polynomial ring k[y], and the asker accepted this. The Lean statement formalizes exactly that isomorphism together with the asker's own computations from the post, so the result is already settled on the page. Source: https://mathoverflow.net/questions/325896 - Jason Starr: \"The k-algebra k[y_1,y_2]/y_1^p + y_2 is isomorphic as a k-algebra to the polynomial ring k[y] via the homomorphism that sends y_1 to y and that sends y_2 to -y^p.\" - Asker: \"Thank you Jason!! I really appreciate it.\" - `statements/mo-325896.lean`, last conjunct: `Nonempty ((MvPolynomial (Fin 2) k ⧸ Ideal.span {(X 0 ^ p + X 1 : MvPolynomial (Fin 2) k)}) ≃ₐ[k] Polynomial k)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-325896.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-325896.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 270128
   }
  },
  "checked": {
