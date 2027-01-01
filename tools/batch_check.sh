@@ -57,8 +57,17 @@ stage_submission() {
 stage_proposal() {
   local W="$1" id="${2#*/}" path entry
   id="${id%%.*}"
-  [[ $id =~ ^[a-z0-9][a-z0-9-]{4,70}$ ]] || return 0
-  for path in "content/proposals/$id.json" "content/physics/problems/$id.json"; do
+  local -a files=()
+  if [[ $id =~ ^[a-z0-9][a-z0-9-]{4,70}-c([2-9]|[1-9][0-9])$ ]]; then
+    # Both lint modes need the same catalogue as individual checkout. Reuse the list for fast lint.
+    python3 -I "$WS/tools/proof_checkout.py" --prerequisites "$2" > "$W/prerequisites" || return 1
+    while IFS= read -r path; do
+      [[ $path == content/proposals/* || $path == content/physics/problems/* ]] && files+=("$path")
+    done < "$W/prerequisites"
+  elif [[ $id =~ ^[a-z0-9][a-z0-9-]{4,70}$ ]]; then
+    files=("content/proposals/$id.json" "content/physics/problems/$id.json")
+  fi
+  for path in "${files[@]}"; do
     entry=$(git -C "$WS" ls-tree HEAD -- "$path") || return 1
     [[ $entry == "100644 blob "* || $entry == "100755 blob "* ]] || continue
     mkdir -p "$W/root/$(dirname "$path")" &&
@@ -68,7 +77,8 @@ stage_proposal() {
 
 stage_lint_inputs() {
   local W="$1" F="$2" paths path
-  paths=$(python3 -I "$W/root/tools/proof_checkout.py" --prerequisites "$F") || return 1
+  if [[ -f $W/prerequisites ]]; then paths=$(< "$W/prerequisites")
+  else paths=$(python3 -I "$W/root/tools/proof_checkout.py" --prerequisites "$F") || return 1; fi
   mkdir -p "$W/root/reductions" "$W/root/statements" || return 1
   while IFS= read -r path; do
     [[ -n "$path" && $path != content/proposals/* && $path != content/physics/* ]] || continue
@@ -1786,6 +1796,13 @@ worker() {
   if [[ -n ${BATCH_ROUND:-} ]]; then   # (what an earlier round handed on: alone, before anything else)
     mapfile -t SOLO < <(awk -v job="$SHARD" '$1 == job && $6 == "alone" { print $2, $3, $4 }' "$BATCH_ROUND")
   fi
+  # (sent straight to a check alone for its size, .github/batch_round.py BATCH_ALONE_LINES, "alone big": once checked
+  # alone, never again in a shared lane of this round, whatever its verdict: the next round decides a fault)
+  local -A BIG_SOLO=()
+  if [[ -n ${BATCH_ROUND:-} ]]; then
+    local big_p
+    while read -r big_p; do [[ $big_p =~ ^[0-9]+$ ]] && BIG_SOLO[$big_p]=1; done < <(awk -v job="$SHARD" '$1 == job && $6 == "alone" && $7 == "big" { print $2 }' "$BATCH_ROUND")
+  fi
   local -A HF_SOLO=()
   local hf_rc
   local -A LANE_OVERLAP=() SHARED_EXTRA=()
@@ -1851,6 +1868,7 @@ worker() {
       t=$(check_tail "$BC/w0") && log "#$P ${H:0:10} $t"
       t=$(check_reuse "$BC/w0") && log "#$P ${H:0:10} $t"
       record "$BC/w0" "$P" "$M" "$H"; unset "LANE_ITEM[0]"
+      [[ -z ${BIG_SOLO[$P]:-} ]] || ROUND_RUNS[$P]=3
       log "#$P checked alone in $(( $(date -u +%s) - T0 )) s"; continue
     fi
     local NOW limit=$LANES
