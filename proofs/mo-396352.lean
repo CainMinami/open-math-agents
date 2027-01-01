@@ -3,14 +3,11 @@ import OMAStatements.S_mo_396352
 namespace OMA.S_mo_396352
 open Matrix
 
-private def fromTables (f g : Fin 6 → Fin 6) (h : ∀ i, g (f i) = i) (h' : ∀ i, f (g i) = i) :
-    Equiv.Perm (Fin 6) := ⟨f,g,h,h'⟩
-
-private def perms : Fin 4 → Equiv.Perm (Fin 6) := ![
-  fromTables ![0,3,2,5,4,1] ![0,5,2,1,4,3] (by decide) (by decide),
-  fromTables ![3,0,5,2,1,4] ![1,4,3,0,5,2] (by decide) (by decide),
-  fromTables ![4,5,0,1,2,3] ![2,3,4,5,0,1] (by decide) (by decide),
-  fromTables ![5,4,1,0,3,2] ![3,2,5,4,1,0] (by decide) (by decide)]
+private noncomputable def perms : Fin 4 → Equiv.Perm (Fin 6) := ![
+  Equiv.ofBijective ![0,3,2,5,4,1] (by decide),
+  Equiv.ofBijective ![3,0,5,2,1,4] (by decide),
+  Equiv.ofBijective ![4,5,0,1,2,3] (by decide),
+  Equiv.ofBijective ![5,4,1,0,3,2] (by decide)]
 
 private lemma six : ∃ (p : Fin 4 → Equiv.Perm (Fin 6)) (w : Fin 4 → ℝ),
       Function.Injective p ∧ (∀ i, 0 < w i) ∧ (∑ i, w i) = 1 ∧ (mix p w)^2 = uniform 6 := by
@@ -25,14 +22,14 @@ private lemma six : ∃ (p : Fin 4 → Equiv.Perm (Fin 6)) (w : Fin 4 → ℝ),
     have hK : mix perms w = (1/6:ℝ) • K := by
       ext i j
       fin_cases i <;> fin_cases j <;>
-        norm_num [K, mix, w, perms, fromTables, Fin.sum_univ_succ, Equiv.Perm.permMatrix,
+        norm_num [K, mix, w, perms, Equiv.ofBijective, Fin.sum_univ_succ, Equiv.Perm.permMatrix,
           PEquiv.toMatrix_apply, Equiv.toPEquiv_apply, Matrix.smul_apply, Fin.ext_iff]
     rw [hK,smul_pow]
     ext i j
     fin_cases i <;> fin_cases j <;>
       norm_num [K, uniform, sq, mul_apply, Fin.sum_univ_succ, Matrix.smul_apply]
 
-private lemma two (n k : ℕ) (hn : 2≤n) (hk : 0<k) (p q : Equiv.Perm (Fin n)) (a : ℝ)
+private lemma two (n k : ℕ) (hn : 2≤n) (_hk : 0<k) (p q : Equiv.Perm (Fin n)) (a : ℝ)
     (_ha : 0≤a) (_hb : a≤1) (h : (a • p.permMatrix ℝ + (1-a) • q.permMatrix ℝ)^k = uniform n) :
     a=1/2 ∧ n ∣ 2^k := by
   let A := a • p.permMatrix ℝ + (1-a) • q.permMatrix ℝ
@@ -46,21 +43,15 @@ private lemma two (n k : ℕ) (hn : 2≤n) (hk : 0<k) (p q : Equiv.Perm (Fin n))
   obtain ⟨v,hv,hker⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hdet
   change (a • p.permMatrix ℝ + (1-a) • q.permMatrix ℝ) *ᵥ v = 0 at hker
   rw [add_mulVec,smul_mulVec,smul_mulVec,permMatrix_mulVec,permMatrix_mulVec] at hker
-  have hv' : ∃ i, v i ≠ 0 := by
-    by_contra! h
-    exact hv (funext h)
-  obtain ⟨b,hb'⟩ := hv'
-  let S := ∑ i, (v i)^2
-  have hS : 0<S := Finset.sum_pos' (fun i _ => sq_nonneg (v i)) ⟨b,Finset.mem_univ _,sq_pos_of_ne_zero hb'⟩
-  have point (i : Fin n) : a^2*(v (p i))^2=(1-a)^2*(v (q i))^2 := by
-    have e := congrFun hker i
-    change a*v (p i)+(1-a)*v (q i)=0 at e
-    grind
-  have ee := Finset.sum_congr (s₁ := Finset.univ) rfl (fun i _ => point i)
-  rw [← Finset.mul_sum, ← Finset.mul_sum, Equiv.sum_comp p (fun i => (v i)^2), Equiv.sum_comp q (fun i => (v i)^2)] at ee
-  change a^2*S=(1-a)^2*S at ee
-  have he := mul_right_cancel₀ hS.ne' ee
-  have hw : a=1/2 := by nlinarith
+  have permNorm (r : Equiv.Perm (Fin n)) : ‖v ∘ r‖ = ‖v‖ := by
+    rw [Pi.norm_def, Pi.norm_def]
+    congr 1
+    simpa only [Finset.sup_image, Function.comp_def] using
+      congrArg (fun s : Finset (Fin n) => s.sup fun i => ‖v i‖₊) (Finset.image_univ_equiv r)
+  have he := congrArg norm (eq_neg_of_add_eq_zero_left hker)
+  rw [norm_neg,norm_smul,norm_smul,permNorm p,permNorm q,
+    Real.norm_of_nonneg _ha, Real.norm_of_nonneg (sub_nonneg.mpr _hb)] at he
+  have hw : a=1/2 := by linarith [mul_right_cancel₀ (norm_ne_zero_iff.mpr hv) he]
   refine ⟨hw,?_⟩
   -- Once the weights coincide, scaling by two gives a matrix over the naturals.
   let U := p.permMatrix ℕ + q.permMatrix ℕ
@@ -91,21 +82,11 @@ private lemma no_three_draws (w : Fin 3 → ℝ) (hw : ∀ i, 0 ≤ w i) (hs : �
   obtain ⟨a,_,ha⟩ := Finset.exists_max_image univ w (by simp)
   let M := w a
   have leM (i) : w i ≤ M := ha i (mem_univ _)
-  have hM : 0<M := by
-    have h0 := leM 0
-    have h1 := leM 1
-    have h2 := leM 2
-    rw [Fin.sum_univ_succ,Fin.sum_univ_succ,Fin.sum_univ_succ] at hs
-    simp at hs
-    linarith
+  have hM : 0 ≤ M := hw a
   have budget : ∑ y, (B y).card = 9 := by
     simpa [B] using sum_card_fiberwise_eq_card_filter (univ : Finset (Fin 3 × Fin 3)) (univ : Finset (Fin 6)) f
-  have nz (y) : 1 ≤ (B y).card := by
-    by_contra! h
-    have hy : B y = ∅ := card_eq_zero.mp (by omega)
-    have e := hm y
-    rw [hy,sum_empty] at e
-    norm_num at e
+  have nz (y) : 1 ≤ (B y).card := card_pos.mpr
+    (nonempty_of_sum_ne_zero (show ∑ u ∈ B y, w u.1*w u.2 ≠ 0 by rw [hm]; norm_num))
   have sq_le : M*M ≤ 1/6 := by
     rw [← hm (f (a,a))]
     exact single_le_sum (fun u _ => mul_nonneg (hw u.1) (hw u.2)) ((memB _ (a,a)).mpr rfl)
@@ -115,23 +96,21 @@ private lemma no_three_draws (w : Fin 3 → ℝ) (hw : ∀ i, 0 ≤ w i) (hs : �
     obtain ⟨u,hu⟩ := card_eq_one.mp h
     have e := hm y
     rw [hu,sum_singleton] at e
-    have le := mul_le_mul (leM u.1) (leM u.2) (hw _) hM.le
+    have le := mul_le_mul (leM u.1) (leM u.2) (hw _) hM
     have eq : M*M=1/6 := le_antisymm sq_le (e ▸ le)
     have h₁ : w u.1=M := by
-      by_contra! hne
-      have hh := calc w u.1*w u.2 ≤ w u.1*M := mul_le_mul_of_nonneg_left (leM _) (hw _)
-                      _ < M*M := mul_lt_mul_of_pos_right (lt_of_le_of_ne (leM _) hne) hM
-      linarith
+      nlinarith [mul_le_mul_of_nonneg_left (leM u.2) (hw u.1), leM u.1,
+        show 0 < M by nlinarith]
     have h₂ : w u.2=M := by grind
     exact ⟨u,(memB _ _).mp (by simp [hu]),h₁,h₂,eq⟩
   -- Nine ordered draws cannot give at least two outcomes to each of five other fibers.
   have extra : ∃ y : Fin 6, y≠f (a,a) ∧ (B y).card=1 := by
     by_contra! h
     have lower (y : Fin 6) : (if y=f (a,a) then 1 else 2) ≤ (B y).card := by
+      have := nz y
       split_ifs with he
-      · exact nz _
-      · have hh := h y he
-        have := nz y
+      · assumption
+      · specialize h y he
         omega
     have e := Finset.sum_le_sum (s := univ) (fun y _ => lower y)
     rw [budget] at e
@@ -166,17 +145,17 @@ private lemma no_three_draws (w : Fin 3 → ℝ) (hw : ∀ i, 0 ≤ w i) (hs : �
   have ee := (sum_congr rfl weights).symm.trans (hm z)
   simp only [sum_const, nsmul_eq_mul] at ee
   let D := (B z).card
-  have hD : D≤9 := (card_le_univ _).trans (by decide)
+  -- A mixed product lies strictly between 1/18 and 1/12.
+  -- No integer number of copies can have mass 1/6.
   change (D:ℝ)*(M*w c)=1/6 at ee
-  rw [hc] at ee
-  -- The number of contributions would have to solve 6D² = (2D + 1)².
-  have rel : (6*(D:ℝ))*M=2*(D:ℝ)+1 := by nlinarith [congrArg (fun v : ℝ => (D:ℝ)*v) eq]
-  have alg := congrArg (fun v : ℝ => v^2) rel
-  change ((6*(D:ℝ))*M)^2=(2*(D:ℝ)+1)^2 at alg
-  have impossible : 6*(D:ℝ)^2=(2*(D:ℝ)+1)^2 := by
-    rw [←alg]
-    nlinarith [congrArg (fun v : ℝ => (D:ℝ)^2*v) eq]
-  interval_cases D <;> norm_num at impossible
+  have mass : 1/18 < M*w c ∧ M*w c < 1/12 := by
+    rw [hc]
+    constructor <;> nlinarith [show M < 5/12 by nlinarith, show 7/18 < M by nlinarith]
+  rcases le_or_gt D 2 with h | h
+  · have h' : (D:ℝ) ≤ 2 := by exact_mod_cast h
+    nlinarith [mass.2, mul_le_mul_of_nonneg_right h' (mul_nonneg hM (hw c))]
+  · have h' : (3:ℝ) ≤ D := by exact_mod_cast (show 3 ≤ D by omega)
+    nlinarith [mass.1, mul_le_mul_of_nonneg_right h' (mul_nonneg hM (hw c))]
 
 end OMA.S_mo_396352
 
@@ -201,3 +180,4 @@ end OMA.S_mo_396352
 
 theorem OMA.solution : type_of% @OMA.S_mo_396352.main :=
   ⟨OMA.S_mo_396352.six, OMA.S_mo_396352.three_impossible, OMA.S_mo_396352.two⟩
+
