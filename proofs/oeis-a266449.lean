@@ -12,7 +12,9 @@ lemma rule25 (l c x : Bool) :
     rule 25 l c x = ((!l && !c && !x) || (!l && c && x) || (l && !c && !x)) := by
   cases l <;> cases c <;> cases x <;> decide
 
-lemma abs_aux {n i : ℤ} (h : n + 1 < |i|) : n < |i - 1| ∧ n < |i| ∧ n < |i + 1| := by grind
+lemma abs_aux {n i : ℤ} (h : n + 1 < |i|) : n < |i - 1| ∧ n < |i| ∧ n < |i + 1| := by
+  rcases abs_cases i with ⟨h1, _⟩ | ⟨h1, _⟩ <;> rcases abs_cases (i - 1) with ⟨h2, _⟩ | ⟨h2, _⟩ <;>
+    rcases abs_cases (i + 1) with ⟨h3, _⟩ | ⟨h3, _⟩ <;> omega
 
 /-- Outside the light cone the row is the background, which alternates. -/
 lemma outside (n : ℕ) (i : ℤ) (h : (n : ℤ) < |i|) : row 25 n i = decide (n % 2 = 1) := by
@@ -48,9 +50,11 @@ lemma E_step (n : ℕ) (i : ℤ) :
     simp only [decide_eq_true_eq, decide_eq_false_iff_not] at h1 h0 h5 <;>
     simp only [Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.or_false,
       Bool.or_true] <;>
-    grind
+    symm <;> simp only [decide_eq_true_eq, decide_eq_false_iff_not] <;> omega
   · have h3 : (n + 1) % 2 = 0 := by omega
-    have h4 : (((n + 1) / 2 : ℕ) : ℤ) = ((n / 2 : ℕ) : ℤ) + 1 := by omega
+    have h4 : (((n + 1) / 2 : ℕ) : ℤ) = ((n / 2 : ℕ) : ℤ) + 1 := by
+      have : (n + 1) / 2 = n / 2 + 1 := by omega
+      rw [this]; push_cast; ring
     simp only [E, h2, h3, h4, if_true, show ¬ (1 = 0) by omega, if_false]
     generalize ((n / 2 : ℕ) : ℤ) = m
     cases h1 : decide (i - 1 ≤ m - 6 ∨ i - 1 = m - 4 ∨ m + 1 ≤ i - 1) <;>
@@ -59,14 +63,14 @@ lemma E_step (n : ℕ) (i : ℤ) :
     simp only [decide_eq_true_eq, decide_eq_false_iff_not] at h1 h0 h5 <;>
     simp only [Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.or_false,
       Bool.or_true] <;>
-    grind
+    symm <;> simp only [decide_eq_true_eq, decide_eq_false_iff_not] <;> omega
 
 lemma row4 (i : ℤ) : row 25 4 i = E 4 i := by
   by_cases h : (4 : ℤ) < |i|
   · rw [outside 4 i (by exact_mod_cast h)]
     simp only [E]
     norm_num
-    grind
+    rcases abs_cases i with ⟨h1, _⟩ | ⟨h1, _⟩ <;> omega
   · have hi : -4 ≤ i ∧ i ≤ 4 := by cases abs_cases i <;> omega
     obtain ⟨h1, h2⟩ := hi
     interval_cases i <;> decide
@@ -121,47 +125,20 @@ theorem recurrence (n : ℕ) (hn : 7 < n) : (a n : ℤ) = 2 * a (n - 2) - a (n -
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
   rw [show m + 4 - 2 = m + 2 by omega, show m + 4 - 4 = m by omega, closed (m + 4) (by omega),
     closed (m + 2) (by omega), closed m (by omega)]
-  rcases Nat.even_or_odd m with h | h
-  · grind
-  · grind
+  push_cast
+  ring
 
 /-- Barker's generating function, as an identity of formal power series. -/
 theorem gf : PowerSeries.mk (fun n => (a n : ℤ)) * ((1 - X) ^ 2 * (1 + X) ^ 2) =
     X * (1 + X - X ^ 2) * (2 + X + X ^ 2 - X ^ 3 + X ^ 4) := by
-  have hD : ((1 - X) ^ 2 * (1 + X) ^ 2 : ℤ⟦X⟧) = 1 - (X ^ 2 + X ^ 2) + X ^ 4 := by ring
-  have hN : (X * (1 + X - X ^ 2) * (2 + X + X ^ 2 - X ^ 3 + X ^ 4) : ℤ⟦X⟧) =
-      (X ^ 1 + X ^ 1) + (X ^ 2 + X ^ 2 + X ^ 2) - X ^ 4 - X ^ 5 + (X ^ 6 + X ^ 6) - X ^ 7 := by
-    ring
-  rw [hD, hN]
-  ext n
-  simp only [mul_sub, mul_add, mul_one, map_sub, map_add, coeff_mul_X_pow', coeff_mk,
-    coeff_X_pow]
-  obtain ⟨h0, h1, h2, h3⟩ := small
-  rcases Nat.lt_or_ge n 8 with hn | hn
-  · have h4 : (a 4 : ℤ) = 5 := by rw [closed 4 (by norm_num)]; norm_num
-    have h5 : (a 5 : ℤ) = 5 := by rfl
-    have h6 : (a 6 : ℤ) = 9 := by rfl
-    have h7 : (a 7 : ℤ) = 5 := by rfl
-    grind
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
-    have := recurrence (m + 8) (by omega)
-    simp only [show m + 8 - 2 = m + 6 by omega, show m + 8 - 4 = m + 4 by omega] at this
-    rw [if_pos (show 2 ≤ m + 8 by omega), if_pos (show 4 ≤ m + 8 by omega),
-      show m + 8 - 2 = m + 6 by omega, show m + 8 - 4 = m + 4 by omega]
-    rw [if_neg (show ¬ (m + 8 = 1) by omega), if_neg (show ¬ (m + 8 = 2) by omega),
-      if_neg (show ¬ (m + 8 = 4) by omega), if_neg (show ¬ (m + 8 = 5) by omega),
-      if_neg (show ¬ (m + 8 = 6) by omega), if_neg (show ¬ (m + 8 = 7) by omega)]
-    linarith
-
-/-- Barker's three conjectures. -/
-theorem conjecture :
-    (∀ n : ℕ, 3 < n → (a n : ℤ) = (-1) ^ n * (n - 4) + n + 1) ∧
-    (∀ n : ℕ, 7 < n → (a n : ℤ) = 2 * a (n - 2) - a (n - 4)) ∧
-    PowerSeries.mk (fun n => (a n : ℤ)) * ((1 - X) ^ 2 * (1 + X) ^ 2) =
-      X * (1 + X - X ^ 2) * (2 + X + X ^ 2 - X ^ 3 + X ^ 4) :=
-  ⟨closed, recurrence, gf⟩
+  obtain ⟨h0,h1,h2,h3⟩ := small
+  ring_nf
+  ext (_|_|_|_|_|_|_|_|k) <;>
+    simp (disch := omega) [-eq_intCast,←map_ofNat C,coeff_X,coeff_X_pow,coeff_mul_X_pow',
+      h0,h1,h2,h3,closed,Nat.add_assoc] <;> norm_num <;> ring
 
 end OMA.S_oeis_a266449
 
+open OMA.S_oeis_a266449 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a266449.main :=
-  OMA.S_oeis_a266449.conjecture
+  ⟨closed, recurrence, gf⟩

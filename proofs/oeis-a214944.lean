@@ -35,54 +35,21 @@ lemma ext_succ (M : ℕ) (u : List ℕ) (r : ℕ) :
   simp [Fin.consEquiv, List.ofFn_succ]
 
 /-- Exchanging two letters that do not occur in u maps the extensions of u a to those of u b. -/
-lemma swap_good (hP : EqInv P) (M : ℕ) (u : List ℕ) (r : ℕ) (a b : Fin M) (ha : (a : ℕ) ∉ u)
-    (hb : (b : ℕ) ∉ u) (v : Fin r → Fin M)
-    (hv : P (u ++ [(a : ℕ)] ++ List.ofFn (fun i => (v i : ℕ)))) :
-    P (u ++ [(b : ℕ)] ++ List.ofFn (fun i => (Equiv.swap a b (v i) : ℕ))) := by
-  set τ : ℕ → ℕ := fun x => if x = a then b else if x = b then a else x with hτ
-  have hinj : Function.Injective τ := by
-    intro x y h
-    simp only [hτ] at h
-    split_ifs at h <;> omega
-  have hu : u.map τ = u := by
-    conv_rhs => rw [← List.map_id u]
-    apply List.map_congr_left
-    intro x hx
-    have h1 : x ≠ a := fun h => ha (h ▸ hx)
-    have h2 : x ≠ b := fun h => hb (h ▸ hx)
-    simp [hτ, h1, h2]
-  have hw : (List.ofFn (fun i => (v i : ℕ))).map τ =
-      List.ofFn (fun i => (Equiv.swap a b (v i) : ℕ)) := by
-    rw [List.map_ofFn]
-    congr 1
-    funext i
-    simp only [Function.comp, hτ, Equiv.swap_apply_def]
-    split_ifs with h1 h2 h3 h4 h5 h6 h7 <;> simp_all [Fin.ext_iff]
-  have he : (u ++ [(a : ℕ)] ++ List.ofFn (fun i => (v i : ℕ))).map τ =
-      u ++ [(b : ℕ)] ++ List.ofFn (fun i => (Equiv.swap a b (v i) : ℕ)) := by
-    rw [List.map_append, List.map_append, hu, hw]
-    simp [hτ]
-  rw [← he]
-  exact (hP τ hinj _).2 hv
-
 lemma ext_swap (hP : EqInv P) (M : ℕ) (u : List ℕ) (r : ℕ) (a b : Fin M) (ha : (a : ℕ) ∉ u)
     (hb : (b : ℕ) ∉ u) : Ext P M (u ++ [(a : ℕ)]) r = Ext P M (u ++ [(b : ℕ)]) r := by
-  unfold Ext
-  refine Finset.card_bij' (fun v _ => fun i => Equiv.swap a b (v i))
-    (fun w _ => fun i => Equiv.swap a b (w i)) ?_ ?_ ?_ ?_
-  · intro v hv
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hv ⊢
-    exact swap_good P hP M u r a b ha hb v hv
-  · intro w hw
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hw ⊢
-    have := swap_good P hP M u r b a hb ha w hw
-    simpa [Equiv.swap_comm] using this
-  · intro v _
-    funext i
-    simp
-  · intro w _
-    funext i
-    simp
+  apply Finset.card_equiv ((Equiv.refl (Fin r)).arrowCongr (Equiv.swap a b))
+  intro v
+  simp only [mem_filter, mem_univ, true_and]
+  let τ := Equiv.swap (a : ℕ) (b : ℕ)
+  have hu : u.map τ = u := by
+    conv_rhs => rw [← List.map_id u]
+    exact List.map_congr_left fun x hx =>
+      Equiv.swap_apply_of_ne_of_ne (fun e => ha (e ▸ hx)) (fun e => hb (e ▸ hx))
+  rw [← hP τ τ.injective, List.map_append, List.map_append, hu, List.map_ofFn]
+  have g (c : Fin M) : τ c = (Equiv.swap a b c : ℕ) := by
+    simp [τ, Equiv.swap_apply_def, Fin.ext_iff, apply_ite Fin.val]
+  simp only [List.map_cons, List.map_nil, Function.comp_def, g, Equiv.swap_apply_left]
+  <;> rfl
 
 /-- When the letters of u are below k, the extensions by a new letter are all alike. -/
 lemma ext_succ_new (hP : EqInv P) (M : ℕ) (u : List ℕ) (k r : ℕ) (hk : k ≤ M)
@@ -262,39 +229,18 @@ lemma desc_cast (m : ℕ) : ∀ K, ((m.descFactorial K : ℕ) : ℚ) = ∏ i ∈
     · push_cast [Nat.cast_sub h]
       ring
 
-lemma s0 : S (fun l : List ℕ => SquarefreeWord l) 0 0 [] 5 = 0 := by
-  decide +kernel
-
-lemma s1 : S (fun l : List ℕ => SquarefreeWord l) 1 0 [] 5 = 0 := by
-  decide +kernel
-
-lemma s2 : S (fun l : List ℕ => SquarefreeWord l) 2 0 [] 5 = 0 := by
-  decide +kernel
-
-lemma s3 : S (fun l : List ℕ => SquarefreeWord l) 3 0 [] 5 = 5 := by
-  decide +kernel
-
-lemma s4 : S (fun l : List ℕ => SquarefreeWord l) 4 0 [] 5 = 6 := by
-  decide +kernel
-
-lemma s5 : S (fun l : List ℕ => SquarefreeWord l) 5 0 [] 5 = 1 := by
-  decide +kernel
-
-/-- a(n) as a sum of falling factorials over the squarefree patterns. -/
-theorem a_expand (n : ℕ) : a n = 5 * (n + 1).descFactorial 3 + 6 * (n + 1).descFactorial 4 + 1 * (n + 1).descFactorial 5 := by
-  unfold a
-  rw [card_sq]
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
-  rw [s0, s1, s2, s3, s4, s5]
-  ring
+lemma counts (k : ℕ) (h : k < 6) :
+    S (fun l : List ℕ => SquarefreeWord l) k 0 [] 5 = [0, 0, 0, 5, 6, 1].getD k 0 := by
+  interval_cases k <;> decide +kernel
 
 /-- Hardin's empirical formula, for every n. -/
 theorem poly (n : ℕ) : (a n : ℚ) = (n : ℚ) ^ 5 + (n : ℚ) ^ 4 - 2 * (n : ℚ) ^ 3 - (n : ℚ) ^ 2 + (n : ℚ) := by
-  rw [a_expand]
-  simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one, desc_cast]
-  simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-  push_cast
-  ring
+  unfold a
+  rw [card_sq]
+  simp (disch := decide) only [sum_range_succ, sum_range_zero, counts]
+  simp only [Nat.cast_add, Nat.cast_mul, desc_cast, prod_range_succ, prod_range_zero]
+  norm_num
+  <;> ring
 
 end OMA.S_oeis_a214944
 
