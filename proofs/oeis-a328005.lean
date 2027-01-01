@@ -31,9 +31,7 @@ lemma interval_mirror (n : ℕ) : reflect (n - 1) (interval n) = interval n := b
   rw [coeff_reflect]
   by_cases hk : k ≤ n - 1
   · rw [revAt_le hk, interval_coeff, interval_coeff]
-    by_cases hn : n = 0
-    · simp [hn]
-    · rw [if_pos (by omega), if_pos (by omega)]
+    split_ifs <;> first | rfl | omega
   · rw [revAt_eq_self_of_lt (by omega : n - 1 < k)]
 
 lemma power_degree (m r : ℕ) :
@@ -353,7 +351,7 @@ lemma not_both {m i j : ℕ} (hm : 2 ≤ m) (h : i+j+1 = m*m) (hi : m ∣ i) : �
   obtain ⟨a,rfl⟩ := hi
   rintro ⟨b,rfl⟩
   have hmod := congrArg (fun v => v % m) h
-  simpa [Nat.add_mod, Nat.mod_eq_of_lt (show 1 < m by omega)] using hmod
+  simp [Nat.add_mod, Nat.mod_eq_of_lt (show 1 < m by omega)] at hmod
 
 lemma count (m : ℕ) (hm : 4 ≤ m) (p : Polynomial ℚ) (f : ℕ → ℚ)
     (hpos : ∀ i < (m*m+1)/2, 1 < f i)
@@ -374,55 +372,35 @@ lemma count (m : ℕ) (hm : 4 ≤ m) (p : Polynomial ℚ) (f : ℕ → ℚ)
     not_both (by omega) (show i+(d-1-i)+1 = d by omega) hd
   have hcases : p.support.image p.coeff = insert 1 (A ∪ B) := by
     ext v
+    simp only [A, B, mem_insert, mem_image, mem_union, mem_range, Polynomial.mem_support_iff]
     constructor
-    · intro hv
-      obtain ⟨i,his,rfl⟩ := mem_image.mp hv
-      have hn := Polynomial.mem_support_iff.mp his
-      by_cases hi : i < d
+    · rintro ⟨i,hn,rfl⟩
+      rcases lt_trichotomy i d with hi|rfl|hi
       · rw [hc i hi]
-        by_cases hd : m ∣ i
-        · obtain ⟨k,hk⟩ := hd
-          have hkm : k < m := by
-            by_contra! h
-            exact (not_le_of_gt hi) (hk ▸ Nat.mul_le_mul_left m h)
-          simp only [if_pos (show m ∣ i from ⟨k,hk⟩)]
-          exact mem_insert_of_mem (mem_union_right A (mem_image.mpr ⟨k,mem_range.mpr hkm,by simp [g,hk,d]⟩))
-        · simp only [if_neg hd, add_zero]
-          exact mem_insert_of_mem (mem_union_left B (mem_image.mpr ⟨layer d i,mem_range.mpr (layer_lt hi),rfl⟩))
-      · have he : i = d := by
-          by_contra hne
-          exact hn (hout i (show d < i by omega))
-        rw [he, show p.coeff d = 1 from htop]
-        exact mem_insert_self _ _
-    · intro hv
-      rcases mem_insert.mp hv with htop' | hv
-      · subst v
-        exact mem_image.mpr ⟨d,Polynomial.mem_support_iff.mpr (by rw [show p.coeff d = 1 from htop]; norm_num),htop⟩
-      rcases mem_union.mp hv with ha | hb
-      · obtain ⟨i,hi,rfl⟩ := mem_image.mp ha
-        have hi' : i < h := mem_range.mp hi
-        have hiD : i < d := by dsimp [h] at hi'; omega
-        have hfi : f i ≠ 0 := by linarith [hpos i hi']
-        have make (t : ℕ) (ht : t < d) (hl : layer d t = i) (hd : ¬m ∣ t) :
-            f i ∈ p.support.image p.coeff := by
-          have he : p.coeff t = f i := by simpa only [if_neg hd, add_zero, ← hl] using hc t ht
-          exact mem_image.mpr ⟨t,Polynomial.mem_support_iff.mpr (he ▸ hfi),he⟩
-        by_cases hd : m ∣ i
-        · exact make (d-1-i) (by omega) ((layer_reflect hiD).trans (layer_self hi')) (dv i hiD hd)
-        · exact make i hiD (layer_self hi') hd
-      · obtain ⟨k,hk,rfl⟩ := mem_image.mp hb
-        have hk' := hmk k (mem_range.mp hk)
-        have he : p.coeff (m*k) = g k := by simpa only [if_pos (dvd_mul_right m k)] using hc (m*k) hk'
-        have hg : g k ≠ 0 := by dsimp [g]; linarith [hpos _ (layer_lt hk')]
-        exact mem_image.mpr ⟨m*k,Polynomial.mem_support_iff.mpr (he ▸ hg),he⟩
+        split
+        · next hd =>
+          obtain ⟨k,rfl⟩ := hd
+          exact .inr (.inr ⟨k, Nat.lt_of_mul_lt_mul_left hi, rfl⟩)
+        · rw [add_zero]
+          exact .inr (.inl ⟨_,layer_lt hi,rfl⟩)
+      · exact .inl htop
+      · exact (hn (hout _ hi)).elim
+    · rintro (rfl | ⟨i,hi,rfl⟩ | ⟨k,hk,rfl⟩)
+      · exact ⟨_,htop.trans_ne one_ne_zero,htop⟩
+      · have hiD : i < d := by unfold h at hi; omega
+        obtain ⟨t,ht,hl,hd⟩ : ∃ t < d, layer d t = i ∧ ¬m ∣ t := by
+          by_cases hd : m ∣ i
+          · exact ⟨d-1-i, by omega, (layer_reflect hiD).trans (layer_self hi), dv i hiD hd⟩
+          · exact ⟨i,hiD,layer_self hi,hd⟩
+        have e : p.coeff t = f i := by simpa only [if_neg hd, add_zero, ← hl] using hc t ht
+        exact ⟨t,e.trans_ne (by linarith [hpos i hi]),e⟩
+      · have e : p.coeff (m*k) = g k := by
+          simpa only [if_pos (dvd_mul_right m k)] using hc _ (hmk k hk)
+        exact ⟨_,e.trans_ne (by dsimp [g]; linarith [hpos _ (layer_lt (hmk k hk))]),e⟩
   have hinj : Set.InjOn f ↑(range h) := by
-    intro i hi j hj he
-    have hi' := mem_range.mp hi
-    have hj' := mem_range.mp hj
-    rcases lt_trichotomy i j with hlt|heq|hgt
-    · linarith [hsep _ _ hlt hj']
-    · exact heq
-    · linarith [hsep _ _ hgt hi']
+    apply StrictMonoOn.injOn
+    intro i _ j hj hij
+    linarith [hsep i j hij (mem_range.mp hj)]
   have hginj : Set.InjOn g ↑(range m) := by
     intro i hi j hj he
     have hiD := hmk i (mem_range.mp hi)
@@ -432,26 +410,20 @@ lemma count (m : ℕ) (hm : 4 ≤ m) (p : Polynomial ℚ) (f : ℕ → ℚ)
     · exact Nat.eq_of_mul_eq_mul_left (by omega : 0 < m) hij
     · exact (not_both (by omega) hij (dvd_mul_right m i) (dvd_mul_right m j)).elim
   have hdj : Disjoint A B := by
-    rw [Finset.disjoint_left]
-    intro v hvA hvB
-    obtain ⟨i,hi,rfl⟩ := mem_image.mp hvA
-    obtain ⟨j,hj,he⟩ := mem_image.mp hvB
-    have hjD := hmk j (mem_range.mp hj)
-    have hl := layer_lt hjD
-    have hi' := mem_range.mp hi
+    simp only [A, B, Finset.disjoint_left, mem_image, mem_range]
+    rintro _ ⟨i,hi,rfl⟩ ⟨j,hj,he⟩
+    have hl := layer_lt (hmk j hj)
     dsimp [g] at he
     rcases lt_trichotomy i (layer d (m*j)) with hh|hh|hh
     · linarith [hsep _ _ hh hl]
     · rw [hh] at he; linarith
-    · linarith [hsep _ _ hh hi']
+    · linarith [hsep _ _ hh hi]
   have h1 : (1 : ℚ) ∉ A ∪ B := by
-    intro hv
-    rcases mem_union.mp hv with ha|hb
-    · obtain ⟨i,hi,he⟩ := mem_image.mp ha
-      linarith [hpos i (mem_range.mp hi)]
-    · obtain ⟨i,hi,he⟩ := mem_image.mp hb
-      dsimp [g] at he
-      linarith [hpos _ (layer_lt (hmk i (mem_range.mp hi)))]
+    simp only [A, B, mem_union, mem_image, mem_range]
+    rintro (⟨i,hi,he⟩ | ⟨i,hi,he⟩)
+    · linarith [hpos i hi]
+    · dsimp [g] at he
+      linarith [hpos _ (layer_lt (hmk i hi))]
   rw [hcases, card_insert_of_notMem h1, card_union_of_disjoint hdj,
       card_image_of_injOn hinj, card_image_of_injOn hginj, card_range, card_range]
 
@@ -516,15 +488,11 @@ lemma horner_hit (xs : List ℚ) (r : ℚ) (hr : r ≠ 0) :
   induction xs with
   | nil => simp [horner, Ne.symm hr]
   | cons x xs ih =>
-    rw [List.mem_cons, ← ih]
-    constructor
-    · rintro ⟨i, hi⟩
-      cases i with
-      | zero => exact Or.inl (by simpa [horner, eq_comm] using hi)
-      | succ i => exact Or.inr ⟨i, by simpa [horner] using hi⟩
-    · rintro (h | ⟨i, hi⟩)
-      · exact ⟨0, by simpa [horner] using h.symm⟩
-      · exact ⟨i+1, by simpa [horner] using hi⟩
+    have split (P : ℕ → Prop) : (∃ n, P n) ↔ P 0 ∨ ∃ i, P (i+1) :=
+      ⟨by rintro ⟨_|n,h⟩; exact .inl h; exact .inr ⟨n,h⟩,
+       by rintro (h|⟨n,h⟩); exact ⟨_,h⟩; exact ⟨_,h⟩⟩
+    rw [List.mem_cons, ← ih, split]
+    simp [horner, eq_comm]
 
 lemma horner_values (xs : List ℚ) :
     (horner xs).support.image (horner xs).coeff = xs.toFinset.erase 0 := by
@@ -576,8 +544,8 @@ lemma series_identity (h : ∀ n, 5 ≤ n → a328005 n = n ^ 2 / 2 + 1) :
   have recurrence (k : ℕ) (hk : 5 ≤ k) :
       (a328005 (k+4) : ℚ) - (a328005 (k+3) + (a328005 (k+3) : ℚ)) +
         (a328005 (k+1) + (a328005 (k+1) : ℚ)) - a328005 k = 0 := by
-    rw [show k+4 = (k+2)+2 by omega, shift (k+2) (by omega), shift k hk,
-      show k+3 = (k+1)+2 by omega, shift (k+1) (by omega)]
+    rw [show k+4 = (k+2)+2 by rfl, shift (k+2) (by omega), shift k hk,
+      show k+3 = (k+1)+2 by rfl, shift (k+1) (by omega)]
     push_cast
     ring
   have den : genSeries * denSeries =
@@ -596,18 +564,10 @@ lemma series_identity (h : ∀ n, 5 ≤ n → a328005 n = n ^ 2 / 2 + 1) :
   by_cases hn : n ≤ 8
   · interval_cases n <;> norm_num [value_zero, value_one, value_two, value_three, value_four,
       h 5 (by decide), h 6 (by decide), h 7 (by decide), h 8 (by decide)]
-  · have e1 : 1 ≤ n := by omega
-    have e3 : 3 ≤ n := by omega
-    have e4 : 4 ≤ n := by omega
-    have h8 : n ≠ 8 := by omega
-    have h7 : n ≠ 7 := by omega
-    have h6 : n ≠ 6 := by omega
-    have h4 : n ≠ 4 := by omega
-    have h1 : n ≠ 1 := by omega
-    simp only [e1, e3, e4, if_true, h8, h7, h6, h4, Ne.symm h1, if_false, mul_zero,
-      zero_sub, neg_zero, add_zero]
-    simpa only [show n-4+4 = n by omega, show n-4+3 = n-1 by omega,
-      show n-4+1 = n-3 by omega] using recurrence (n-4) (by omega)
+  · obtain ⟨k,rfl⟩ : ∃ k, n=k+4 := ⟨n-4,by omega⟩
+    simp (disch := omega) only [if_pos, if_neg, mul_zero, zero_sub, neg_zero, add_zero,
+      Nat.add_sub_assoc, Nat.reduceSub]
+    exact recurrence k (by omega)
 
 end A328Series
 theorem OMA.solution : type_of% @OMA.S_oeis_a328005.main := by
