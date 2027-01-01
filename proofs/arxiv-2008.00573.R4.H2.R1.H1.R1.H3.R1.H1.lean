@@ -1024,16 +1024,6 @@ def Gate.cut (a : Gate V F) : Boundary V F :=
   ⟨{⟨a.x,2,side a.x a.y a.t false,side a.x a.y a.s true⟩},
     {⟨a.y,2,side a.x a.y a.s true,side a.x a.y a.t false⟩},
     {((a.x,a.y),a.s)} + {((a.x,a.y),a.t)}⟩
-def Gate.swap (a : Gate V F) : Gate V F := ⟨a.x,a.y,a.t,a.s⟩
-theorem Gate.swap_cut (a : Gate V F) : a.swap.cut.reflect = a.cut := by
-  simp [Boundary.reflect,Gate.swap,Gate.cut,Live.mirror,Edge.flip,side]
-  exact Multiset.cons_swap _ _ 0
-theorem Gate.rim (a : Gate V F) (h : a.s ≠ a.t) : Rim a.swap.cut.row a.swap.cut.col := by
-  refine ⟨by simp [Separate,Gate.swap,Gate.cut,side,h],by simp [Separate,Gate.swap,Gate.cut,side,Ne.symm h],
-    by simp [Gate.swap,Gate.cut],?_⟩
-  intro w hx _
-  have e := hx _ (Multiset.mem_singleton_self _)
-  exact ⟨_,fun x h => by obtain rfl := Multiset.mem_singleton.mp h; exact ⟨rfl,e.symm⟩⟩
 def anchor (d : A → ℕ) (r : A → E) (i : A) : Birth A E := ⟨i,d i,r i⟩
 abbrev Demand := Set (ℕ × ℕ)
 def Covers (T : List (Tile V F)) (d : V → ℕ) (t : F → ℕ) (Q : Demand) :=
@@ -1048,15 +1038,6 @@ theorem Covers.append {T U : List (Tile V F)} {d : V → ℕ} {t : F → ℕ} {Q
   · obtain ⟨i,j,e,f,q,hq,a,b,r,s⟩ := k p hp
     exact ⟨i,j,e,f,q,List.mem_append_right _ hq,a,b,r,s⟩
 
-def Chunk (I J : Multiset ℕ) (Q : Demand) :=
-  ∀ {V F : Type} [DecidableEq V] [DecidableEq F]
-    (d : V → ℕ) (t : F → ℕ) (M : Multiset V) (N : Multiset F),
-    M.Nodup → N.Nodup → M.map d = I → N.map t = J →
-    ∀ lo : ℕ, ∃ hi : ℕ, lo ≤ hi ∧ ∃ y : Gate V F, y.s ≠ y.t ∧
-    ∀ x : Gate V F, ∃ (T : List (Tile V F)) (R : Multiset (Key V F)) (r : V → Edge V F) (s : F → Edge V F),
-      Run T x.cut y.cut (M.map (anchor d r)) (N.map (anchor t s)) R ∧
-      R.Nodup ∧ (∀ k ∈ R, lo ≤ k.2 ∧ k.2 < hi) ∧
-      (∀ i ∈ M, (r i).1.1.1 = i) ∧ (∀ j ∈ N, (s j).1.1.2 = j) ∧ Covers T d t Q
 end
 theorem splitMap (d : A → ℕ) {m : Multiset A} {I J : Multiset ℕ} (eq : m.map d = I+J) :
     ∃ u w : Multiset A, m = u+w ∧ u.map d = I ∧ w.map d = J := by
@@ -1086,55 +1067,11 @@ theorem splice {m n : Multiset A} (h : Disjoint m n)
     · simpa [w,aux a hn] using hs a hn
 
 namespace Chunk
-variable {I J K L : Multiset ℕ} {Q W : Demand}
-theorem append (h : Chunk I J Q) (k : Chunk K L W) :
-    Chunk (I+K) (J+L) (Q ∪ W) := by
-  intro V F _ _ d t M N hm hn ex ey lo
-  obtain ⟨a,c,rfl,ea,ec⟩ := splitMap d ex
-  obtain ⟨b,e,rfl,eb,ee⟩ := splitMap t ey
-  obtain ⟨ha,hc,hac⟩ := Multiset.nodup_add.mp hm
-  obtain ⟨hb,he,hbe⟩ := Multiset.nodup_add.mp hn
-  obtain ⟨mid,lm,y,_,p⟩ := h d t a b ha hb ea eb lo
-  obtain ⟨hi,mh,z,hz,q⟩ := k d t c e hc he ec ee mid
-  refine ⟨hi,lm.trans mh,z,hz,?_⟩
-  intro x
-  obtain ⟨T,R,r,s,u,nd,bR,hr,hs,hT⟩ := p x
-  obtain ⟨U,S,r',s',u',nd',bS,hr',hs',hU⟩ := q y
-  obtain ⟨v,ev,hv⟩ := splice hac d r r' (fun i x => x.1.1.1 = i) hr hr'
-  obtain ⟨f,ef,hf⟩ := splice hbe t s s' (fun j x => x.1.1.2 = j) hs hs'
-  refine ⟨T++U,R+S,v,f,?_,?_,?_,hv,hf,hT.append hU⟩
-  · rw [ev,ef]
-    exact u.append u'
-  · rw [Multiset.nodup_add]
-    refine ⟨nd,nd',Multiset.disjoint_left.mpr ?_⟩
-    intro i hr0 hs0
-    exact (Nat.not_lt.mpr (bS i hs0).1) (bR i hr0).2
-  · intro i hi
-    rcases Multiset.mem_add.mp hi with hi|hi
-    · exact ⟨(bR i hi).1,lt_of_lt_of_le (bR i hi).2 mh⟩
-    · exact ⟨lm.trans (bS i hi).1,(bS i hi).2⟩
-
 theorem map_list (l : List ℕ) : univ.val.map l.get = (l : Multiset ℕ) := by
   rw [← List.toFinset_finRange,List.toFinset_val,List.dedup_eq_self.mpr (List.nodup_finRange _)]
   change ((List.map l.get (List.finRange l.length) : List ℕ) : Multiset ℕ) = _
   rw [← List.ofFn_eq_map,List.ofFn_get]
 
-theorem close {x y : ℕ} (h : Chunk (x ::ₘ I) (y ::ₘ J) Q) (hq : (x,y) ∈ Q) : P x y I J := by
-  let d := (x ::ₘ I).toList.get
-  let t := (y ::ₘ J).toList.get
-  have ed : univ.val.map d = x ::ₘ I := (map_list _).trans (Multiset.coe_toList _)
-  have et : univ.val.map t = y ::ₘ J := (map_list _).trans (Multiset.coe_toList _)
-  obtain ⟨_,_,a,ha,g⟩ := h d t univ.val univ.val univ.nodup univ.nodup ed et 0
-  obtain ⟨T,R,r,s,run,nd,_,hr,hs,c⟩ := g a.swap
-  rw [← a.swap_cut] at run
-  have web : Web T d t := Run.web (r:=r) (s:=s) run nd (a.rim ha)
-    (fun i => hr i (mem_univ i)) (fun j => hs j (mem_univ j))
-  obtain ⟨i,j,ei,ej,touch⟩ := c _ hq
-  change d i = x at ei
-  change t j = y at ej
-  have ex : univ.val.map d = d i ::ₘ I := ed.trans (by rw [ei])
-  have ey : univ.val.map t = t j ::ₘ J := et.trans (by rw [ej])
-  exact ei ▸ ej ▸ web.marked touch ex ey
 end Chunk
 end Band
 namespace Tape
@@ -1498,13 +1435,7 @@ omit [DecidableEq V] [DecidableEq F]
 def blacks (B : List New) := B.filter fun b => !b.white
 def whites (B : List New) := B.filter New.white
 def numbers (R : List Ticket) := R.map fun e => e.2.2
-def cc (x y s t : ℕ) : List Slot :=
-  [⟨false,x,2,(y,t),(y,s)⟩,⟨true,y,2,(x,s),(x,t)⟩]
 variable (v : ℕ → V) (f : ℕ → F) (σ : ℕ → ℕ)
-theorem read_cc (x y s t : ℕ) :
-    read v f ((cc x y s t).map (Slot.rekey σ)) =
-      (Gate.mk (v x) (f y) (σ s) (σ t)).cut := by
-  simp [read,cc,Slot.rekey,atom,Boundary.plus,Gate.cut]
 def stampV (a : New) : Birth V (Edge V F) :=
   ⟨v a.name,a.deg,side (v a.name) (f a.p.1) (σ a.p.2) false⟩
 def stampF (a : New) : Birth F (Edge V F) :=
@@ -1546,89 +1477,12 @@ theorem lookup {l : List New} {M : Multiset A} {g : A → New} {u : ℕ → A}
   have h : a ∈ M.map g := hg.symm ▸ (show a ∈ (l : Multiset New) from ha)
   obtain ⟨i,hi,rfl⟩ := Multiset.mem_map.mp h
   rw [(he i hi).2,(he i hi).1]
-omit [DecidableEq A] in
-theorem refill {M : Multiset A} {g : A → New} {u : ℕ → A}
-    {d : A → ℕ} (he : ∀ i ∈ M, (g i).deg = d i ∧ (g i).name ≠ 0 ∧ u (g i).name = i)
-    (a : A) :
-    ∀ i ∈ M, (g i).deg = d i ∧ (fun n => if n = 0 then a else u n) (g i).name = i :=
-  fun i hi => ⟨(he i hi).1,by simp [(he i hi).2.1,(he i hi).2.2]⟩
 section
 omit [DecidableEq V] [DecidableEq F]
-def rebase (lo s t i : ℕ) := if i = 0 then s else if i = 1 then t else lo + i
-
-theorem issues (v : ℕ → V) (f : ℕ → F)
-    (lo s t : ℕ) {R : List Ticket} (nd : (numbers R).Nodup) (nz : ∀ i ∈ numbers R, 2 ≤ i) :
-    let S := (((R.map (reissue (rebase lo s t))).map (entry v f)) : Multiset (Key V F))
-    S.Nodup ∧ ∀ k ∈ S, lo ≤ k.2 ∧ k.2 < lo + (numbers R).sum + 1 := by
-  intro S
-  have eq : S.map Prod.snd = ((numbers R).map (fun i => lo+i) : Multiset ℕ) := by
-    change ((R.map (reissue (rebase lo s t))).map (entry v f) |>.map Prod.snd : Multiset ℕ) = _
-    simp only [numbers,List.map_map]
-    apply congrArg (fun l : List ℕ => (l : Multiset ℕ))
-    apply List.map_congr_left
-    intro k hk
-    have n := nz k.2.2 (List.mem_map.mpr ⟨k,hk,rfl⟩)
-    simp [entry,reissue,rebase,show k.2.2 ≠ 0 by omega,show k.2.2 ≠ 1 by omega]
-  constructor
-  · apply Multiset.Nodup.of_map Prod.snd
-    rw [eq]
-    exact Multiset.coe_nodup.mpr (nd.map (fun _ _ h => Nat.add_left_cancel h))
-  · intro k hk
-    have := Multiset.mem_map.mpr (show ∃ a ∈ S, Prod.snd a = k.2 from ⟨k,hk,rfl⟩)
-    rw [eq] at this
-    obtain ⟨i,hi,e⟩ := List.mem_map.mp this
-    have h : i ≤ (numbers R).sum := Multiset.le_sum_of_mem (show i ∈ (numbers R : Multiset ℕ) from hi)
-    omega
-
 def evidence (B : List New) (R : List Ticket) (p : ℕ × ℕ) :=
   ∃ a ∈ blacks B, ∃ b ∈ whites B, a.deg = p.1 ∧ b.deg = p.2 ∧
     ∃ e ∈ R, e.1 = a.name ∧ e.2.1 = b.name
 end
-def ready (B : List New) (R : List Ticket) :=
-  blacks B ≠ [] ∧ whites B ≠ [] ∧
-  ((blacks B).map New.name).Nodup ∧ 0 ∉ (blacks B).map New.name ∧
-  ((whites B).map New.name).Nodup ∧ 0 ∉ (whites B).map New.name ∧
-  (numbers R).Nodup ∧ ∀ i ∈ numbers R, 2 ≤ i
-
-theorem realizeCC {B : List New} {R : List Ticket} {x y s t : ℕ} {Q : Demand}
-    (h : Sound (cc 0 0 0 1) (cc x y s t) B R)
-    (hx : x ≠ 0) (hy : y ≠ 0) (hs : 2 ≤ s) (ht : 2 ≤ t) (st : s ≠ t)
-    (valid : ready B R) (marks : ∀ p ∈ Q, evidence B R p) :
-    Chunk ((blacks B).map New.deg : Multiset ℕ) ((whites B).map New.deg : Multiset ℕ) Q := by
-  intro V F _ _ d u M N nm nn em en lo
-  obtain ⟨b,w,bn,bp,wn,wp,rn,rp⟩ := valid
-  obtain ⟨g,v,hg,eg⟩ := choose_names d nm em b bn bp
-  obtain ⟨j,f,hj,ej⟩ := choose_names u nn en w wn wp
-  let out : Gate V F := ⟨v x,f y,lo+s,lo+t⟩
-  refine ⟨lo + (numbers R).sum + 1,by omega,out,fun eq => st (Nat.add_left_cancel eq),?_⟩
-  intro a
-  let V' := fun i => if i = 0 then a.x else v i
-  let F' := fun i => if i = 0 then a.y else f i
-  let σ := rebase lo a.s a.t
-  obtain ⟨T,run⟩ := h V F V' F' σ
-  rw [read_cc,read_cc,hereV,hereF] at run
-  have ein : Gate.mk (V' 0) (F' 0) (σ 0) (σ 1) = a := rfl
-  have eout : Gate.mk (V' x) (F' y) (σ s) (σ t) = out := by
-    simp [V',F',hx,hy,σ,rebase,out,show s ≠ 0 by omega,show t ≠ 0 by omega,
-      show s ≠ 1 by omega,show t ≠ 1 by omega]
-  rw [ein,eout] at run
-  have rv := refill eg a.x
-  have sf := refill ej a.y
-  obtain ⟨r,er,hr⟩ := dispatch (u:=V') hg rv (fun b => (stampV V' F' σ b).root)
-    (fun e => e.1.1.1) (fun _ => rfl)
-  obtain ⟨z,ez,hz⟩ := dispatch (u:=F') hj sf (fun b => (stampF V' F' σ b).root)
-    (fun e => e.1.1.2) (fun _ => rfl)
-  change (blacks B : Multiset New).map (stampV V' F' σ) = _ at er
-  change (whites B : Multiset New).map (stampF V' F' σ) = _ at ez
-  rw [er,ez] at run
-  obtain ⟨nd,limit⟩ := issues V' F' lo a.s a.t rn rp
-  refine ⟨T,_,r,z,run,nd,limit,hr,hz,?_⟩
-  intro p hp
-  obtain ⟨l,hl,m,hm,el,em',k,hk,kl,km⟩ := marks p hp
-  refine ⟨V' l.name,F' m.name,(lookup (u:=V') hg rv l hl).trans el,(lookup (u:=F') hj sf m hm).trans em',?_⟩
-  rw [← kl,← km]
-  exact run.open_touch (k := entry V' F' (reissue σ k))
-    (List.mem_map.mpr ⟨_,List.mem_map.mpr ⟨k,hk,rfl⟩,rfl⟩)
 def guess (n x y : ℕ) (a b : Slot) (rest : List Slot) : Option Act :=
   let s := 3*n
   let t := s+1
@@ -1711,40 +1565,10 @@ theorem replay_sound {n : ℕ} {l : List Slot} {p : List ℕ} {a : Result}
 
 def hits (Q : List (ℕ × ℕ)) (B : List New) (R : List Ticket) :=
   ∀ p ∈ Q, evidence B R p
-instance (B : List New) (R : List Ticket) : Decidable (ready B R) := by unfold ready; infer_instance
 instance (B : List New) (R : List Ticket) (p : ℕ × ℕ) : Decidable (evidence B R p) := by
   unfold evidence; infer_instance
 instance (Q : List (ℕ × ℕ)) (B : List New) (R : List Ticket) : Decidable (hits Q B R) := by
   unfold hits; infer_instance
-def accepts (I J : List ℕ) (Q : List (ℕ × ℕ)) (a : Result) :=
-  match a.dst with
-  | [b,c] =>
-    let s := b.r.2
-    let t := b.l.2
-    decide (b.name ≠ 0 ∧ c.name ≠ 0 ∧ 2 ≤ s ∧ 2 ≤ t ∧ s ≠ t ∧
-      [b,c] = cc b.name c.name s t ∧ ready a.add a.emit ∧
-      (blacks a.add).map New.deg = I ∧ (whites a.add).map New.deg = J ∧ hits Q a.add a.emit)
-  | _ => false
-def check (I J : List ℕ) (Q : List (ℕ × ℕ)) (p : List ℕ) :=
-  (replay 1 (cc 0 0 0 1) p).any (accepts I J Q)
-theorem check_sound {I J : List ℕ} {Q : List (ℕ × ℕ)} (p : List ℕ)
-    (h : check I J Q p = true) : Chunk I J {q | q ∈ Q} := by
-  unfold check at h
-  cases e : replay 1 (cc 0 0 0 1) p with
-  | none => simp [e] at h
-  | some a =>
-    have run := replay_sound e
-    rw [e] at h
-    change accepts I J Q a = true at h
-    unfold accepts at h
-    split at h
-    · rename_i b c l
-      obtain ⟨hb,hc,hs,ht,st,eq,hv,hi,hj,hm⟩ := of_decide_eq_true h
-      rw [l,eq] at run
-      rw [← hi,← hj]
-      intro V F _ _ d t
-      exact realizeCC (Q:={q | q ∈ Q}) run hb hc hs ht st hv hm d t
-    · contradiction
 theorem boost {n : ℕ} {l : List Slot} {p : List ℕ} {a : Result}
     (h : replay n l p = some a) : CanRaise l a.dst a.add a.emit a.done := by
   induction p generalizing n l a with
@@ -2010,33 +1834,6 @@ theorem close2 (a b : ℕ) : Span.Closing (ring2 a b) (ring2 a b) := by
     intro k hx _
     have e := hx _ (Multiset.mem_singleton_self _)
     exact ⟨_,fun x h => by obtain rfl := Multiset.mem_singleton.mp h; exact ⟨rfl,e.symm⟩⟩
-theorem close4 (a b c d : ℕ) : Span.Closing (ring4 a b c d) (ring4 a d c b) := by
-  intro V F z h
-  let w : Env V F := ⟨z.v,fun i => z.f (4-i),fun i => z.tag (3-i)⟩
-  have p : z.tag 0 ≠ z.tag 1 := fun e => Nat.zero_ne_one (h 0 (by decide) 1 (by decide) e)
-  have q : z.tag 0 ≠ z.tag 3 := fun e => (by decide : (0:ℕ) ≠ 3) (h 0 (by decide) 3 (by decide) e)
-  have r : z.tag 2 ≠ z.tag 1 := fun e => (by decide : (2:ℕ) ≠ 1) (h 2 (by decide) 1 (by decide) e)
-  have s : z.tag 2 ≠ z.tag 3 := fun e => (by decide : (2:ℕ) ≠ 3) (h 2 (by decide) 3 (by decide) e)
-  refine ⟨w,?_,?_⟩
-  · simp only [ring4,w,Env.cut,read,atom,Slot.rekey,Boundary.plus,Boundary.reflect,Live.mirror,
-      Edge.flip,side,List.map_cons,List.map_nil,if_true,Bool.false_eq_true,if_false,
-      zero_add,add_zero,Nat.reduceSub,Multiset.map_add,Multiset.map_singleton,Bool.not_true,Bool.not_false]
-    congr 1 <;> ac_rfl
-  · simp only [ring4,w,Env.cut,read,atom,Slot.rekey,Boundary.plus,List.map_cons,List.map_nil,
-      if_true,Bool.false_eq_true,if_false,zero_add,add_zero,Nat.reduceSub]
-    refine ⟨?_,?_,by simp,?_⟩
-    · simp [Separate,side,p,q,r,s]
-    · simp [Separate,side,Ne.symm p,Ne.symm q,Ne.symm r,Ne.symm s]
-    · intro k hx hy
-      simp [Agree] at hx hy
-      obtain ⟨h₁,_⟩ := hx
-      obtain ⟨h₃,h₄⟩ := hy
-      refine ⟨k (side (z.v 0) (z.f 1) (z.tag 0) false),?_⟩
-      simp only [EvenTone,Multiset.mem_add,Multiset.mem_singleton]
-      intro x e
-      rcases e with rfl|rfl
-      · exact ⟨rfl,h₁.symm⟩
-      · exact ⟨h₃.symm.trans h₁.symm,h₄⟩
 abbrev Mask := List ℕ
 def Fixed (p : Mask) (a b : Env V F) := ∀ i ∈ p,
   a.v i = b.v i ∧ a.f i = b.f i ∧ a.tag i = b.tag i
@@ -2274,15 +2071,14 @@ def inflate (x : Label) (n : ℕ) : Shift := fun y => if y = x then n else 0
 theorem flex {l m : List Slot} {a b : Mask} {I J : List ℕ} (x : Label) (n : ℕ)
     (L : List Slot) (p : List ℕ) (u : Change)
     (h : replay 32 L p = some (record L p))
-    (free : x ∉ (record L p).done)
-    (hl : ∀ z ∈ L, Below z)
+    (checks : x ∉ (record L p).done ∧ (∀ z ∈ L, Below z) ∧
+      Own a b u ∧ Clear (record L p).add (record L p).emit)
     (e : L.map (Slot.raiseBy (inflate x n)) = l)
     (f : (record L p).dst.map (Slot.raiseBy (inflate x n)) = m.map (Slot.sub u))
-    (own : Own a b u)
-    (valid : Clear (record L p).add (record L p).emit)
     (i : (blacks ((record L p).add.map (New.raiseBy (inflate x n)))).map New.deg = I)
     (j : (whites ((record L p).add.map (New.raiseBy (inflate x n)))).map New.deg = J) :
     Path l m a b I J ∅ := by
+  obtain ⟨free,hl,own,valid⟩ := checks
   let d := inflate x n
   have run := boost h d (fun y hy => by unfold d inflate; exact if_neg (show y ≠ x from fun ey => free (ey ▸ hy)))
   have low : ∀ z ∈ L.map (Slot.raiseBy d), Below z := by
@@ -2335,12 +2131,12 @@ theorem load6 (n : ℕ) : Open3 (gate 0) (gate n) [] {n+6} :=
   flex (l:=gate 0) (m:=gate n) (a:=[]) (b:=all8)
     (I:=[n+6]) (J:=[3,3]) (false,32) n (gate 0) [3264,2,3072]
     (replacement [32,34] [102,103])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 theorem second (n : ℕ) : Open3 (gate 2) (gate n) all8 ({n+8}+{2}) :=
   flex (l:=gate 2) (m:=gate n) (a:=all8) (b:=all8)
     (I:=[n+8,2]) (J:=[3,3,3,3]) (false,32) n (gate 2) [3328,3136,1,3072,1,3072]
     (replacement [32,37] [111,112])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 
 def Cost (k : ℕ) (I : Bag) := ∀ n, Open3 (gate (n+k)) (gate n) all8 I
 theorem two : Cost 4 {2} := by
@@ -2348,7 +2144,7 @@ theorem two : Cost 4 {2} := by
   exact flex (l:=gate (n+4)) (m:=gate n) (a:=all8) (b:=all8)
     (I:=[2]) (J:=[3,3]) (false,0) n (gate 4) [3136,1,3072]
     (replacement [0,34] [102,103])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 theorem Cost.add {k j : ℕ} {I J : Bag} (h : Cost k I) (g : Cost j J) :
     Cost (k+j) (I+J) := by
   intro n
@@ -2607,7 +2403,7 @@ theorem startCC (n : ℕ) : Launch (gate n) {n+6} ({3}+{3}) := by
     flex (l:=ring2 (n+4) 1) (m:=gate n) (a:=all8) (b:=all8)
       (I:=[]) (J:=[3]) (false,0) n (ring2 4 1) [3072]
       (replacement [0,32] [96,97])
-      rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+      rfl (by decide) rfl rfl rfl rfl
   simpa only [add_zero] using (startB n).more h
 def twin (a b : ℕ) := ring4 a 2 b 2
 set_option maxHeartbeats 1000000 in
@@ -2790,7 +2586,7 @@ theorem chargeE (u : ℕ) : Step (B (u+1)) (B u) {4} := by
   have h := flex (l:=twin (2*u+5) 1) (m:=(twin (2*u+3) 1).rotate 2)
     (a:=all8) (b:=all8) (I:=[4]) (J:=[3,3]) (false,0) (2*u) (twin 5 1)
     [3200,2,3072] (replacement [0,32,32,34] [96,97,102,103])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
   exact Path.turn h (List.rotate_perm _ _)
 
 theorem introduce (v t : ℕ) : Step (B t) (Wedge v t) {2*(v+t)+6} := by
@@ -3133,7 +2929,7 @@ theorem sealRing : Path (B 0) flatEnd all8 all8 ({4}+{2}) ({3}+{3}) ∅ :=
   flex (l:=B 0) (m:=flatEnd) (a:=all8) (b:=all8)
     (I:=[4,2]) (J:=[3,3]) (false,0) 0 (B 0) [3200,3136,1,0]
     (replacement [32,3,0,33] [105,3,99,102])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 
 def diskX (e c : ℕ) : Bag := Multiset.replicate c 2+Multiset.replicate e 4+({4}+{2})
 def diskY (e c : ℕ) : Bag := Multiset.replicate (2*c+2*e+2) 3
@@ -3397,13 +3193,13 @@ theorem lowLoad (n : ℕ) : Step (B 0) (rail n) {n+5} :=
   flex (l:=B 0) (m:=rail n) (a:=all8) (b:=all8)
     (I:=[n+5]) (J:=[3,3]) (false,32) n (B 0) [3232,2,3072]
     (replacement [32,34,0,32] [102,103,96,97])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 
 theorem railPay (n : ℕ) : Step (rail (n+2)) (rail n) {4} := by
   have h := flex (l:=rail (n+2)) (m:=(rail n).rotate 2)
     (a:=all8) (b:=all8) (I:=[4]) (J:=[3,3]) (false,0) n (rail 2)
     [3200,2,3072] (replacement [0,32,32,34] [96,97,102,103])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
   exact Path.turn h (List.rotate_perm _ _)
 
 theorem railAll (n e : ℕ) : Step (rail (n+2*e)) (rail n) (Multiset.replicate e 4) := by
@@ -3417,7 +3213,7 @@ theorem railZero (n : ℕ) : Step (rail 0) (gate n) {n+7} :=
   flex (l:=rail 0) (m:=gate n) (a:=all8) (b:=all8)
     (I:=[n+7]) (J:=[3,3]) (false,32) n (rail 0) [3296,2,0,3072]
     (replacement [32,35] [105,106])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 
 theorem railGrow (a b : ℕ) : Step (rail (a+2)) (bar (b+5) (a+1) 2) {b+9} :=
   double (l:=rail (a+2)) (m:=bar (b+5) (a+1) 2)
@@ -3429,17 +3225,17 @@ theorem down (n : ℕ) : Step (bar (n+5) 1 2) (gate n) {2} :=
   flex (l:=bar (n+5) 1 2) (m:=gate n) (a:=all8) (b:=all8)
     (I:=[2]) (J:=[3,3]) (false,0) n (bar 5 1 2) [3136,1,2,3072]
     (replacement [0,35] [105,106])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 def ramp (n : ℕ) := bar (n+2) 1 1
 theorem rise (n : ℕ) : arc (B 1) (ramp n) ({n+7}+{2}) 3 :=
   flex (l:=B 1) (m:=ramp n) (a:=all8) (b:=all8) (I:=[n+7,2]) (J:=[3,3,3])
     (false,32) n (B 1) [3296,3136,1,0,3072] (replacement [32,36,0,33] [108,109,99,102])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 
 theorem bend (n : ℕ) : Step (ramp (n+2)) (ramp n) {4} :=
   flex (l:=ramp (n+2)) (m:=ramp n) (a:=all8) (b:=all8) (I:=[4]) (J:=[3,3])
     (false,0) n (ramp 2) [3200,3074,1] (replacement [0,32,32,33] [96,97,99,102])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 
 theorem bends (n e : ℕ) : Step (ramp (n+2*e)) (ramp n) (Multiset.replicate e 4) := by
   induction e with
@@ -3457,13 +3253,13 @@ theorem peak (a b : ℕ) : Step (ramp a) (bar a (b+4) 1) {b+7} :=
 theorem descend (n : ℕ) : arc (bar 0 (n+4) 1) (gate n) 0 1 :=
   flex (l:=bar 0 (n+4) 1) (m:=gate n) (a:=all8) (b:=all8) (I:=[]) (J:=[3])
     (false,2) n (bar 0 4 1) [2,3072] (replacement [2,33] [99,100])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 
 theorem oneEight : Step (B 1) (B 0) ({8}+{2}) := by
   have h := flex (l:=B 1) (m:=(B 0).rotate 2) (a:=all8) (b:=all8) (I:=[8,2])
     (J:=[3,3,3,3]) (false,32) 0 (B 1) [3328,3136,1,0,3072,3074]
     (replacement [32,36,0,37] [108,109,111,112])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
   exact Path.turn h (List.rotate_perm _ _)
 def Stage (l m : List Slot) (I : Bag) := Step l m I ∧ Ready m I
 theorem Stage.more {l m k : List Slot} {I J : Bag} (p : Stage l m I) (h : Step m k J) :
@@ -4348,12 +4144,12 @@ theorem load6 (s : Bool) (n : ℕ) :
   · have h := flex (l:=cut6 false 0) (m:=cut6 false n) (a:=keep false) (b:=all8)
       (I:=[n+6]) (J:=[3, 3]) (false,32) n (cut6 false 0) [3264, 2, 3072]
       (replacement [32, 34, 4, 5, 0, 32] [102, 103, 4, 5, 96, 97])
-      rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+      rfl (by decide) rfl rfl rfl rfl
     exact h
   · have h := flex (l:=cut6 true 0) (m:=(cut6 true n).rotate 4) (a:=keep true) (b:=all8)
       (I:=[n+6]) (J:=[3, 3]) (false,32) n (cut6 true 0) [3269, 5, 3076]
       (replacement [32, 32, 0, 1, 2, 34] [97, 98, 0, 1, 102, 103])
-      rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+      rfl (by decide) rfl rfl rfl rfl
     exact Path.turn h (List.rotate_perm _ _)
 theorem pay (s : Bool) (n : ℕ) :
     Step (cut6 s (n+1)) (cut6 (!s) n) {5} := by
@@ -4361,12 +4157,12 @@ theorem pay (s : Bool) (n : ℕ) :
   · have h := flex (l:=cut6 false (n+1)) (m:=(cut6 true n).rotate 2) (a:=all8) (b:=all8)
       (I:=[5]) (J:=[3, 3]) (false,0) n (cut6 false 1) [3232, 2, 3072]
       (replacement [0, 32, 32, 34, 4, 5] [96, 97, 102, 103, 4, 5])
-      rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+      rfl (by decide) rfl rfl rfl rfl
     exact Path.turn h (List.rotate_perm _ _)
   · have h := flex (l:=cut6 true (n+1)) (m:=(cut6 false n).rotate 2) (a:=all8) (b:=all8)
       (I:=[5]) (J:=[3, 3]) (false,0) n (cut6 true 1) [3237, 5, 3076]
       (replacement [0, 1, 2, 34, 32, 32] [0, 1, 102, 103, 97, 98])
-      rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+      rfl (by decide) rfl rfl rfl rfl
     exact Path.turn h (List.rotate_perm _ _)
 theorem initial (s : Bool) : Path (gate 2) (cut6 s 0) [] (keep s) ({5}+{5})
     (Multiset.replicate 4 3) ∅ := by
@@ -4374,18 +4170,18 @@ theorem initial (s : Bool) : Path (gate 2) (cut6 s 0) [] (keep s) ({5}+{5})
   · have h := flex (l:=gate 2) (m:=cut6 false 0) (a:=[]) (b:=keep false)
       (I:=[5, 5]) (J:=[3, 3, 3, 3]) (false,0) 0 (gate 2) [3232, 3074, 3232, 3074]
       (replacement [34, 35, 0, 32, 32, 34] [105, 106, 96, 97, 102, 103])
-      rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+      rfl (by decide) rfl rfl rfl rfl
     exact h
   · have h := flex (l:=gate 2) (m:=(cut6 true 0).rotate 2) (a:=[]) (b:=keep true)
       (I:=[5, 5]) (J:=[3, 3, 3, 3]) (false,0) 0 (gate 2) [3232, 3232, 3074, 3074]
       (replacement [33, 34, 32, 35, 0, 33] [102, 103, 105, 106, 99, 100])
-      rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+      rfl (by decide) rfl rfl rfl rfl
     exact Path.turn h (List.rotate_perm _ _)
 theorem exitC : Step (cut6 false 6) (gate 2) {2} :=
   flex (l:=cut6 false 6) (m:=gate 2) (a:=all8) (b:=all8)
     (I:=[2]) (J:=[3,3]) (false,0) 0 (cut6 false 6) [3140,1,3,1,3072]
     (replacement [0,36] [108,109])
-    rfl (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl
+    rfl (by decide) rfl rfl rfl rfl
 def pack (A : Bag) := A.map (fun x => x+6)+Multiset.replicate A.sum 5
 def setFive (A : Bag) (c f : ℕ) :=
   A.map (fun x => x+6)+Multiset.replicate c 2+Multiset.replicate f 5
@@ -4476,8 +4272,9 @@ theorem large (v : ℕ) (A : Bag) :
   exact bySeam p (close2 4 2) (by decide)
 theorem script {l m : List Slot} {a : Mask} {M : Bag} (j : ℕ) (I : List ℕ)
     (u : Change) (w : List ℕ)
-    (e : M = I) (p : frozen l (m.rotate j) a all8 u I (List.replicate (2*I.length) 3) [] w = true) :
+    (check : M = I ∧ frozen l (m.rotate j) a all8 u I (List.replicate (2*I.length) 3) [] w = true) :
     Open3 l m a M := by
+  obtain ⟨e,p⟩ := check
   have k := frozen_sound u w p
   rw [show {q : ℕ × ℕ | q ∈ ([] : List (ℕ × ℕ))} = ∅ by ext; simp] at k
   rw [e,Open3,Multiset.coe_card]
@@ -4488,170 +4285,170 @@ theorem coreHL : EitherWay (setFive ([1, 5] : List ℕ) 1 2) := by
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 11, 7, 5, 2]
       (replacement [35, 46, 42, 45, 38, 41] [138, 139, 135, 136, 123, 124]) [3232, 2, 3072, 3424, 2, 3072, 3296, 2, 0, 3072, 3234, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 11, 7, 5, 2]
       (replacement [35, 38, 38, 42, 42, 46] [114, 115, 126, 127, 138, 139]) [3232, 2, 3072, 3424, 2, 3072, 3296, 2, 0, 3072, 3232, 3074, 3136, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreIK : EitherWay (setFive ([2, 4] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 8, 10, 5, 2]
       (replacement [38, 46, 42, 45, 35, 38] [138, 139, 135, 136, 114, 115]) [3232, 2, 3072, 3328, 2, 3072, 3392, 2, 0, 3072, 3232, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 8, 10, 5, 2]
       (replacement [38, 41, 35, 42, 42, 46] [123, 124, 126, 127, 138, 139]) [3232, 2, 3072, 3328, 2, 3072, 3392, 2, 0, 3072, 3234, 3074, 3136, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreIL : EitherWay (setFive ([2, 5] : List ℕ) 1 3) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 5, 11, 8, 5, 2]
       (replacement [43, 49, 45, 48, 38, 43] [147, 148, 144, 145, 129, 130]) [3232, 2, 3072, 3232, 2, 3072, 3424, 2, 0, 0, 3072, 3328, 3074, 3232, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 5, 11, 8, 5, 2]
       (replacement [43, 48, 38, 44, 44, 49] [144, 145, 132, 133, 147, 148]) [3232, 2, 3072, 3232, 2, 3072, 3424, 2, 0, 0, 3072, 3328, 3232, 3074, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreJJ : EitherWay (setFive ([3, 3] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 9, 9, 2, 5]
       (replacement [45, 46, 35, 38, 38, 45] [138, 139, 114, 115, 135, 136]) [3232, 2, 3072, 3360, 2, 3072, 3360, 2, 0, 3072, 3136, 1, 3074, 3232, 3074]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 2 [5, 9, 9, 2, 5]
       (replacement [44, 45, 38, 46, 35, 44] [135, 136, 138, 139, 132, 133]) [3232, 2, 3072, 3360, 2, 3072, 3360, 2, 0, 3072, 3136, 1, 3232, 3074, 3074]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreJK : EitherWay (setFive ([3, 4] : List ℕ) 1 3) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 10, 5, 9, 5, 2]
       (replacement [42, 49, 43, 44, 35, 48] [147, 148, 132, 133, 144, 145]) [3232, 2, 3072, 3392, 2, 3072, 3232, 2, 0, 3072, 3361, 3232, 3074, 3, 3136, 1, 3074, 3074]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 10, 5, 9, 5, 2]
       (replacement [42, 42, 35, 45, 45, 49] [127, 128, 135, 136, 147, 148]) [3232, 2, 3072, 3392, 2, 3072, 3232, 2, 0, 3072, 3361, 3, 3074, 3232, 3074, 3136, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreJL : EitherWay (setFive ([3, 5] : List ℕ) 1 4) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 2 [5, 5, 11, 9, 2, 5, 5]
       (replacement [48, 49, 47, 52, 43, 48] [147, 148, 156, 157, 144, 145]) [3232, 2, 3072, 3232, 2, 3072, 3424, 2, 0, 0, 3072, 3360, 3136, 1, 3072, 3232, 3232, 3074, 3074, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 0 [5, 5, 11, 9, 2, 5, 5]
       (replacement [51, 52, 43, 47, 47, 51] [156, 157, 141, 142, 153, 154]) [3232, 2, 3072, 3232, 2, 3072, 3424, 2, 0, 0, 3072, 3360, 3136, 1, 3072, 3232, 3074, 1, 3074, 3232, 3074]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreKK : EitherWay (setFive ([4, 4] : List ℕ) 1 4) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 5, 10, 10, 2, 5, 5]
       (replacement [51, 52, 43, 49, 49, 51] [156, 157, 147, 148, 153, 154]) [3232, 2, 3072, 3232, 2, 3072, 3392, 2, 0, 0, 3072, 3392, 3136, 1, 3072, 1, 3072, 3232, 3074, 3232, 3074]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 2 [5, 5, 10, 10, 2, 5, 5]
       (replacement [50, 51, 49, 52, 43, 50] [153, 154, 156, 157, 150, 151]) [3232, 2, 3072, 3232, 2, 3072, 3392, 2, 0, 0, 3072, 3392, 3136, 1, 3072, 1, 3072, 3232, 3232, 3074, 3074]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreKL : EitherWay (setFive ([4, 5] : List ℕ) 1 5) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 5, 10, 5, 11, 2, 5, 5]
       (replacement [54, 55, 44, 52, 52, 54] [165, 166, 156, 157, 162, 163]) [3232, 2, 3072, 3232, 2, 3072, 3392, 2, 0, 0, 3072, 3232, 3424, 3074, 3136, 1, 3072, 4, 0, 3072, 3232, 3074, 3232, 3074]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 2 [5, 5, 10, 5, 11, 2, 5, 5]
       (replacement [53, 54, 52, 55, 44, 53] [162, 163, 165, 166, 159, 160]) [3232, 2, 3072, 3232, 2, 3072, 3392, 2, 0, 0, 3072, 3232, 3424, 3074, 3136, 1, 3072, 4, 0, 3072, 3232, 3232, 3074, 3074]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreLL : EitherWay (setFive ([5, 5] : List ℕ) 1 6) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 4 [5, 5, 11, 11, 5, 2, 5, 5, 5]
       (replacement [43, 49, 49, 55, 55, 58] [147, 148, 165, 166, 174, 175]) [3232, 2, 3072, 3232, 2, 3072, 3424, 2, 0, 0, 3072, 3424, 3232, 3074, 3136, 1, 3072, 3232, 3074, 161, 3072, 1, 3074, 3232, 3074, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 2 [5, 5, 11, 11, 5, 2, 5, 5, 5]
       (replacement [43, 55, 55, 58, 51, 52] [165, 166, 174, 175, 156, 157]) [3232, 2, 3072, 3232, 2, 3072, 3424, 2, 0, 0, 3072, 3424, 3074, 3232, 3136, 1, 3072, 3232, 3074, 161, 3072, 2, 3072, 3232, 3074, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreHHK : EitherWay (setFive ([1, 1, 4] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 4 [5, 5, 10, 7, 7, 2]
       (replacement [45, 48, 38, 43, 43, 49] [144, 145, 129, 130, 147, 148]) [3232, 2, 3072, 3232, 2, 3072, 3392, 2, 0, 0, 3072, 3296, 3074, 3296, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 0 [5, 5, 10, 7, 7, 2]
       (replacement [44, 49, 43, 48, 38, 44] [147, 148, 144, 145, 132, 133]) [3232, 2, 3072, 3232, 2, 3072, 3392, 2, 0, 0, 3072, 3296, 3296, 3074, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreHIJ : EitherWay (setFive ([1, 2, 3] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 7, 9, 5, 8, 2]
       (replacement [44, 49, 38, 42, 42, 44] [147, 148, 126, 127, 132, 133]) [3232, 2, 3072, 3296, 2, 3072, 3360, 2, 0, 3072, 3232, 3074, 3328, 2, 3072, 3136, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 7, 9, 8, 2, 5]
       (replacement [42, 46, 46, 48, 38, 49] [138, 139, 144, 145, 147, 148]) [3232, 2, 3072, 3296, 2, 3072, 3360, 2, 0, 3072, 3328, 3136, 1, 3072, 3232, 2, 3072, 3074]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreIII : EitherWay (setFive ([2, 2, 2] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 4 [5, 8, 8, 8, 2, 5]
       (replacement [42, 45, 35, 46, 46, 49] [135, 136, 138, 139, 147, 148]) [3232, 2, 3072, 3328, 2, 3072, 3328, 2, 0, 3072, 3328, 3136, 1, 3072, 3234, 3074, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 2 [5, 8, 8, 8, 2, 5]
       (replacement [46, 47, 42, 49, 38, 46] [141, 142, 147, 148, 138, 139]) [3232, 2, 3072, 3328, 2, 3072, 3328, 2, 0, 3072, 3328, 3074, 3136, 1, 3234, 3074, 2, 3072]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreIIJ : EitherWay (setFive ([2, 2, 3] : List ℕ) 1 3) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 5, 8, 9, 8, 5, 2]
       (replacement [46, 52, 48, 51, 43, 46] [156, 157, 153, 154, 138, 139]) [3232, 2, 3072, 3232, 2, 3072, 3328, 2, 0, 0, 3072, 3360, 2, 3072, 3328, 3074, 3232, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 5, 8, 9, 8, 5, 2]
       (replacement [46, 51, 43, 47, 47, 52] [153, 154, 141, 142, 156, 157]) [3232, 2, 3072, 3232, 2, 3072, 3328, 2, 0, 0, 3072, 3360, 2, 3072, 3328, 3232, 3074, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreHHHJ : EitherWay (setFive ([1, 1, 1, 3] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 5, 9, 7, 7, 7, 2]
       (replacement [48, 52, 44, 45, 43, 48] [156, 157, 135, 136, 144, 145]) [3232, 2, 3072, 3232, 2, 3072, 3360, 2, 0, 0, 3072, 3296, 3296, 3074, 2, 3072, 3296, 3074, 3136, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 5, 9, 7, 7, 7, 2]
       (replacement [46, 47, 43, 49, 44, 52] [141, 142, 147, 148, 156, 157]) [3232, 2, 3072, 3232, 2, 3072, 3360, 2, 0, 0, 3072, 3296, 3296, 3074, 3296, 3074, 2, 3072, 3138, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreHHII : EitherWay (setFive ([1, 1, 2, 2] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 4 [5, 5, 8, 8, 7, 7, 2]
       (replacement [48, 51, 43, 46, 46, 52] [153, 154, 138, 139, 156, 157]) [3232, 2, 3072, 3232, 2, 3072, 3328, 2, 0, 0, 3072, 3328, 2, 3072, 3296, 3074, 3296, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 0 [5, 5, 8, 8, 7, 7, 2]
       (replacement [47, 52, 46, 51, 43, 47] [156, 157, 153, 154, 141, 142]) [3232, 2, 3072, 3232, 2, 3072, 3328, 2, 0, 0, 3072, 3328, 2, 3072, 3296, 3296, 3074, 3136, 1, 3072, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreHHHHI : EitherWay (setFive ([1, 1, 1, 1, 2] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 5, 8, 7, 7, 7, 7, 2]
       (replacement [51, 55, 47, 48, 46, 51] [165, 166, 144, 145, 153, 154]) [3232, 2, 3072, 3232, 2, 3072, 3328, 2, 0, 0, 3072, 3296, 2, 3072, 3296, 3296, 3074, 2, 3072, 3296, 3074, 3136, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 5, 8, 7, 7, 7, 7, 2]
       (replacement [49, 50, 46, 52, 47, 55] [150, 151, 156, 157, 165, 166]) [3232, 2, 3072, 3232, 2, 3072, 3328, 2, 0, 0, 3072, 3296, 2, 3072, 3296, 3296, 3074, 3296, 3074, 2, 3072, 3138, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
 set_option maxHeartbeats 2000000 in
 theorem coreHHHHHH : EitherWay (setFive ([1, 1, 1, 1, 1, 1] : List ℕ) 1 2) := by
   intro t
   cases t
   · exact script (l:=cut6 false 0) (m:=cut6 false 0) (a:=[]) 0 [5, 7, 5, 7, 7, 7, 7, 7, 2]
       (replacement [54, 58, 50, 51, 49, 54] [174, 175, 153, 154, 162, 163]) [3232, 2, 3072, 3296, 2, 3072, 3232, 2, 0, 3072, 3297, 3, 1, 3072, 3296, 2, 3072, 3296, 3296, 3074, 2, 3072, 3296, 3074, 3136, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
   · exact script (l:=cut6 false 0) (m:=cut6 true 0) (a:=[]) 4 [5, 7, 5, 7, 7, 7, 7, 7, 2]
       (replacement [52, 53, 49, 55, 50, 58] [159, 160, 165, 166, 174, 175]) [3232, 2, 3072, 3296, 2, 3072, 3232, 2, 0, 3072, 3297, 3, 1, 3072, 3296, 2, 3072, 3296, 3296, 3074, 3296, 3074, 2, 3072, 3138, 1, 3076]
-      (by decide) (by decide)
+      (by decide)
 def Has (A : Bag) := ∃ D ≤ A, 4≤D.sum ∧ EitherWay (setFive D 1 (D.sum-4))
 
 theorem tot (A : Bag) (b : ∀ x ∈ A, x≤5) :
@@ -4905,7 +4702,7 @@ theorem partCHHIA : Stage A0 (B 0) ({2}+{7}+{7}+{8}) := by
   have k : Step (gate 1) (B 0) ({2}+{7}+{8}) := by
     exact script (l:=(gate 1)) (m:=(B 0)) (a:=all8) 0 [7, 8, 2]
       (replacement [33, 39, 32, 38] [117, 118, 114, 115]) [3296, 3328, 3074, 3136, 1, 0, 3072, 3074]
-      (by decide) (by decide)
+      (by decide)
   have h : Stage A0 (gate 1) {7} := beginA 1
   convert h.more k using 1
   ac_rfl
@@ -4914,11 +4711,11 @@ theorem partCHHIB : Stage (B 0) A0 ({2}+{7}+{7}+{8}) := by
   refine ⟨?_,?_⟩
   · exact script (l:=(B 0)) (m:=A0) (a:=all8) 0 [8, 7, 2, 7]
       (replacement [40, 44] [132, 133]) [3328, 3296, 3074, 2, 0, 3072, 3136, 1, 3296, 3074, 1, 2, 3072]
-      (by decide) (by decide)
+      (by decide)
   have k : Step (twin 1 5) A0 ({2}+{7}+{7}) := by
     exact script (l:=(twin 1 5)) (m:=A0) (a:=all8) 0 [7, 2, 7]
       (replacement [37, 41] [123, 124]) [3297, 3136, 1, 1, 3072, 3296, 3074, 1, 2, 3072]
-      (by decide) (by decide)
+      (by decide)
   have h : Ready (twin 1 5) {8} := startTwin 1 5
   convert h.join k using 1
   ac_rfl
@@ -4927,11 +4724,11 @@ theorem partCHHHHB : Stage (B 0) (B 0) ({2}+{7}+{7}+{7}+{7}) := by
   refine ⟨?_,?_⟩
   · exact script (l:=(B 0)) (m:=(B 0)) (a:=all8) 2 [7, 7, 7, 7, 2]
       (replacement [39, 39, 38, 46] [118, 119, 138, 139]) [3296, 3296, 3074, 2, 0, 3072, 3296, 3297, 3074, 3, 3138, 1, 3072, 4, 3072]
-      (by decide) (by decide)
+      (by decide)
   have k : Step (twin 1 4) (B 0) ({2}+{7}+{7}+{7}) := by
     exact script (l:=(twin 1 4)) (m:=(B 0)) (a:=all8) 0 [7, 7, 2, 7]
       (replacement [38, 43, 33, 38] [129, 130, 114, 115]) [3297, 3296, 3074, 3, 3136, 1, 3296, 3074, 1, 3072, 4, 3072]
-      (by decide) (by decide)
+      (by decide)
   have h : Ready (twin 1 4) {7} := startTwin 1 4
   convert h.join k using 1
   ac_rfl
@@ -4940,11 +4737,11 @@ theorem partCIIB : Stage (B 0) (B 0) ({2}+{8}+{8}) := by
   refine ⟨?_,?_⟩
   · exact script (l:=(B 0)) (m:=(B 0)) (a:=all8) 2 [8, 8, 2]
       (replacement [33, 34, 32, 40] [102, 103, 120, 121]) [3328, 3328, 3074, 2, 0, 3072, 3136, 1, 3074]
-      (by decide) (by decide)
+      (by decide)
   have k : Step (twin 1 5) (B 0) ({2}+{8}) := by
     exact script (l:=(twin 1 5)) (m:=(B 0)) (a:=all8) 2 [8, 2]
       (replacement [32, 36, 2, 37] [108, 109, 111, 112]) [3329, 3136, 1, 1, 3072, 3074]
-      (by decide) (by decide)
+      (by decide)
   have h : Ready (twin 1 5) {8} := startTwin 1 5
   convert h.join k using 1
   ac_rfl
@@ -4953,11 +4750,11 @@ theorem partFFIB : Stage (B 0) (B 0) ({5}+{5}+{8}) := by
   refine ⟨?_,?_⟩
   · exact script (l:=(B 0)) (m:=(B 0)) (a:=all8) 0 [5, 8, 5]
       (replacement [39, 40, 33, 39] [120, 121, 117, 118]) [3232, 3328, 3074, 2, 0, 3, 3072, 3232, 3074]
-      (by decide) (by decide)
+      (by decide)
   have k : Step (twin 1 2) (B 0) ({5}+{8}) := by
     exact script (l:=(twin 1 2)) (m:=(B 0)) (a:=all8) 0 [8, 5]
       (replacement [36, 37, 32, 36] [111, 112, 108, 109]) [3329, 3, 1, 3072, 3232, 3074]
-      (by decide) (by decide)
+      (by decide)
   have h : Ready (twin 1 2) {5} := startTwin 1 2
   convert h.join k using 1
   ac_rfl
@@ -4966,7 +4763,7 @@ theorem partCFLA : Stage A0 (B 0) ({2}+{5}+{11}) := by
   have k : Step (gate 5) (B 0) ({2}+{5}) := by
     exact script (l:=(gate 5)) (m:=(B 0)) (a:=all8) 0 [2, 5]
       (replacement [35, 36, 0, 35] [108, 109, 105, 106]) [3136, 1, 3072, 3232, 3074]
-      (by decide) (by decide)
+      (by decide)
   have h : Stage A0 (gate 5) {11} := beginA 5
   convert h.more k using 1
   ac_rfl
@@ -4975,7 +4772,7 @@ theorem partCFHKA : Stage A0 (B 0) ({2}+{5}+{7}+{10}) := by
   have k : Step (gate 4) (B 0) ({2}+{5}+{7}) := by
     exact script (l:=(gate 4)) (m:=(B 0)) (a:=all8) 0 [2, 7, 5]
       (replacement [38, 39, 35, 38] [117, 118, 114, 115]) [3136, 1, 3072, 3296, 2, 3072, 3232, 3074]
-      (by decide) (by decide)
+      (by decide)
   have h : Stage A0 (gate 4) {10} := beginA 4
   convert h.more k using 1
   ac_rfl
@@ -4984,7 +4781,7 @@ theorem partCFIJA : Stage A0 (B 0) ({2}+{5}+{8}+{9}) := by
   have k : Step (gate 3) (B 0) ({2}+{5}+{8}) := by
     exact script (l:=(gate 3)) (m:=(B 0)) (a:=all8) 2 [5, 8, 2]
       (replacement [33, 36, 32, 39] [108, 109, 117, 118]) [3232, 3328, 3136, 1, 3072, 3074, 1, 3074]
-      (by decide) (by decide)
+      (by decide)
   have h : Stage A0 (gate 3) {9} := beginA 3
   convert h.more k using 1
   ac_rfl
@@ -4993,7 +4790,7 @@ theorem partCFHHJA : Stage A0 A0 ({2}+{5}+{7}+{7}+{9}) := by
   have k : Step (gate 3) A0 ({2}+{5}+{7}+{7}) := by
     exact script (l:=(gate 3)) (m:=A0) (a:=all8) 0 [5, 7, 2, 7]
       (replacement [37, 43] [129, 130]) [3232, 3296, 3136, 1, 3072, 3296, 3074, 3074, 1, 3, 2, 3072]
-      (by decide) (by decide)
+      (by decide)
   have h : Stage A0 (gate 3) {9} := beginA 3
   convert h.more k using 1
   ac_rfl
