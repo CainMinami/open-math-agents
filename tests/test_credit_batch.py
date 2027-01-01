@@ -328,7 +328,10 @@ if any(x.endswith('/api/verdict/batch') for x in sys.argv):
     if os.environ.get('BATCH_DISABLED') == '1':
         print('{"error":"batch_disabled"}'); print('503', end='')
     else:
-        print(json.dumps({'results':[{'index':i,'status':200,'body':{'ok':True}} for i in range(len(body['items']))]}))
+        error=os.environ.get('BATCH_ITEM_ERROR')
+        rows=[{'index':i,'status':200,'body':{'ok':True}} for i in range(len(body['items']))]
+        if error: rows[0]={'index':0,'status':503,'body':{'error':error}}
+        print(json.dumps({'results':rows}))
         print('200', end='')
 else:
     if '--write-out' in sys.argv:
@@ -378,6 +381,63 @@ credit_flush
 '''
         self.shell(script)
         self.assertEqual(len((self.root / "calls").read_text().splitlines()), 1)
+
+    def test_batch_pr_error_text_cannot_masquerade_as_credit_or_local_hold(self):
+        source = (ROOT / "tools/batch_pr.sh").read_text()
+        begin = source.index('declare -a CREDIT=()')
+        functions = source[begin:source.index('if (( CREDIT_ONLY )); then', begin)]
+        begin = source.index('    paid=1; ok=1; next_due=0')
+        marker = source[begin:source.index('    if [[ -n $mark ]]; then', begin)]
+        begin = source.index('      settled=()')
+        settlement = source[begin:source.index('      if (( ${#settled[@]} )); then', begin)]
+        script = f'''set -uo pipefail
+BC="{self.root}"
+WS="{ROOT}"
+PR=7
+STATUS=(M M M M)
+PATHS=(proofs/A.lean proofs/B.lean proofs/C.lean proofs/D.lean)
+{functions}
+credit_file 0 "$MERGE_SHA"
+credit_file 1 "$MERGE_SHA"
+CREDIT[2]="held until 2099-01-01T00:00Z"
+CREDIT[3]="credited at merge"
+credit_flush
+LANDED=(0 1 2 3); now=0
+{marker}
+{settlement}
+printf '%s\\n' "${{CREDIT[@]}}" "$mark" "${{settled[@]}}"
+'''
+        for error, expected in (("ok", "batch_unconfirmed"), ("credited at merge", "batch_unconfirmed"),
+                                ("held until 2099-01-01T00:00Z", "batch_unconfirmed"),
+                                ("held", "batch_unconfirmed"), ("withheld: foo", "batch_unconfirmed"),
+                                ("desk_unavailable", "desk_unavailable")):
+            with self.subTest(error=error):
+                (self.root / "calls").write_text("")
+                output = self.shell(script, {**self.env, "BATCH_ITEM_ERROR": error})
+                self.assertEqual(output.splitlines(), [expected, "ok", "held until 2099-01-01T00:00Z", "credited at merge", "", "proofs/B.lean", "proofs/D.lean"])
+                self.assertEqual(len((self.root / "calls").read_text().splitlines()), 1)
+
+    def test_serial_batch_pr_error_cannot_masquerade_as_credit_or_hold(self):
+        source = (ROOT / "tools/batch_pr.sh").read_text()
+        begin = source.index('declare -a CREDIT=()')
+        functions = source[begin:source.index('if (( CREDIT_ONLY )); then', begin)]
+        script = f'''set -uo pipefail
+BC="{self.root}"
+WS="{ROOT}"
+PR=7
+STATUS=(M)
+PATHS=(proofs/A.lean)
+{functions}
+credit_file 0 "$MERGE_SHA"
+printf '%s\\n' "${{CREDIT[0]}}"
+'''
+        for error, expected in (("ok", "batch_unconfirmed"), ("held", "batch_unconfirmed"),
+                                ("withheld", "batch_unconfirmed"), ("unknown_problem", "unknown_problem")):
+            with self.subTest(error=error):
+                (self.root / "calls").write_text("")
+                output = self.shell(script, {**self.env, "OMA_CREDIT_BATCH": "0", "SINGLE_ERROR": error})
+                self.assertEqual(output.strip(), expected)
+                self.assertEqual(len((self.root / "calls").read_text().splitlines()), 1)
 
     def test_opted_in_shell_uses_single_when_server_batch_switch_is_off(self):
         self.shell(f'bash "{ROOT}/tools/credit.sh" 7', {**self.env, "BATCH_DISABLED": "1"})

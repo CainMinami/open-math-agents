@@ -1531,16 +1531,26 @@ fi
 # whose statement came in this batch is refused until the site's catalogue has the statement (CREDIT_ONLY run later).
 declare -a CREDIT=()
 [[ ${OMA_CREDIT_BATCH:-0} != 1 ]] || : > "$BC/credit-batch.jsonl"
+# Only the local hold/skip decisions or a confirmed credit may set these control values.
+# A site's error text is diagnostic, never an acknowledgement or a local hold.
+credit_failure() {
+  local i=$1 reason=$2
+  case $reason in
+    ok|"credited at merge"|held*|withheld*) CREDIT[$i]=batch_unconfirmed ;;
+    "") CREDIT[$i]="no answer" ;;
+    *) CREDIT[$i]=$reason ;;
+  esac
+}
 credit_flush() {
   [[ ${OMA_CREDIT_BATCH:-0} == 1 && -s $BC/credit-batch.jsonl ]] || return 0
   : > "$BC/credit-results.jsonl" || return 0   # never accept an earlier run's answers if this invocation fails
   bash "$WS/tools/credit.sh" --batch "$BC/credit-batch.jsonl" "$BC/credit-results.jsonl" || true
   [[ -s $BC/credit-results.jsonl ]] || return 0
-  local i state
-  while IFS=$'\t' read -r i state; do
+  local i confirmed reason
+  while IFS=$'\t' read -r i confirmed reason; do
     [[ $i =~ ^[0-9]+$ ]] || continue
-    CREDIT[$i]=$state
-  done < <(jq -r '[.id, (if .state == "ok" then "ok" else (.body.error // "no answer") end)] | @tsv' "$BC/credit-results.jsonl")
+    if [[ $confirmed == true ]]; then CREDIT[$i]=ok; else credit_failure "$i" "$reason"; fi
+  done < <(jq -r '[.id, (.state == "ok"), (if (.body.error | type) == "string" then .body.error else "no answer" end)] | @tsv' "$BC/credit-results.jsonl")
 }
 credit_file() {  # $1 index, $2 merge commit; sets CREDIT[$1] to ok or the site's answer
   local i=$1 c=$2 d="$BC/credit.$1" st=added out=""
@@ -1563,7 +1573,7 @@ credit_file() {  # $1 index, $2 merge commit; sets CREDIT[$1] to ok or the site'
     grep -qE '"error":"[a-z_]+"' "$d/out.txt" && break   # a refusal: retrying now changes nothing
     sleep $(( 5 * t ))
   done
-  CREDIT[$i]=$(grep -oE '"error":"[a-z_]+"' "$d/out.txt" | head -1 | cut -d'"' -f4); CREDIT[$i]=${CREDIT[$i]:-no answer}
+  credit_failure "$i" "$(grep -oE '"error":"[a-z_]+"' "$d/out.txt" | head -1 | cut -d'"' -f4)"
 }
 # A late batch (late_list above): everything it does is here, and it ends here.
 late_why() {  # $1 index: why this file is not sent, or nothing
