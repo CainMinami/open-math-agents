@@ -55576,6 +55576,22 @@
     "drdedge"
    ],
    "issue": 269172
+  },
+  "mo-234577": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/234577",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-234577.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-234577.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269385"
+   ],
+   "reason": "Community review (issue 269385): The question https://mathoverflow.net/questions/234577 gives as known background that Tate^oplus - Tate - Tate^prod are isomorphisms on bounded complexes and that only Tate preserves quasi-isomorphisms. It then asks: \"Are there derived-category interpretations for the constructions Tate^oplus or Tate^prod?\" `OMA.S_mo_234577.main` proves only those background facts for G = C_2 (D^2 = 0, bijections on bounded complexes, and failure of quasi-isomorphism invariance on one acyclic F_2[C_2]-complex). It never states anything about a derived-category interpretation, so the formal statement does not capture the question. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-234577.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-234577.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ],
+   "issue": 269385
   }
  },
  "known": {
@@ -116473,6 +116489,174 @@
     "doncan-orozco"
    ],
    "issue": 269192
+  },
+  "mo-192327": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/math/0212200",
+    "https://mathoverflow.net/questions/192327",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-192327.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-192327.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269258"
+   ],
+   "reason": "Community review (issue 269258): The MathOverflow post states a precise claim (a morphism of P^r over Z_p of degree greater than one has finitely many Q_p-rational periodic points) and asks whether it is already in the literature. The first comment answers \"This is true. See, for example, arxiv.org/abs/math/0212200\" (Fakhruddin, https://arxiv.org/abs/math/0212200). The asker thanks the commenter and asks only about the separate F_q[[T]] analogue. The Lean `theorem main` (`(Function.periodicPts φ.onRationalPoints).Finite` for `1 d`) encodes exactly this known result, and the statement header itself says the claim is \"the precise finiteness claim that the first comment resolves\". Source: https://mathoverflow.net/questions/192327 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-192327.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-192327.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269258
+  },
+  "mo-212622": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/212622",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-212622.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-212622.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269304"
+   ],
+   "reason": "Community review (issue 269304): The theorem formalized in `statements/mo-212622.lean` for https://mathoverflow.net/questions/212622 is directly settled by Birkhoff's classical 1931 Pointwise Ergodic Theorem—as pointed out verbatim in the MathOverflow comments—with the first branch merely echoing an assumed hypothesis and the outside-`E` branch asserting `mu`-a.e. convergence of Birkhoff averages to the conditional expectation given the invariant sigma-algebra. **Verbatim MathOverflow comments at https://mathoverflow.net/questions/212622 :** - Asaf (`c-527051`): `BTW your last equation need to be stated as conditional expectation, as it is in the pointwise ergodic theorem, in this view, you understand better how to phrase your question.` - OP (`c-527671`): `Yes, you are right. After giving this question additional thought, I realized that nu(E^c)=1 [sic] for every measure nu, thus making this question irrelevant.` **Classical prior art & proof verification:** - G. D. Birkhoff, *Proof of the ergodic theorem*, Proc. Natl. Acad. Sci. U.S.A. 17(12) (1931), 656–660 (and every standard ergodic theory textbook: for any measure-preserving map `T` on a probability space `(X, mu)` and `f in L^1(mu)`, Birkhoff averages conve…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269304
+  },
+  "mo-221602": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/221602",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-221602.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-221602.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269328"
+   ],
+   "reason": "Community review (issue 269328): The MathOverflow post asks for explicit estimates of the error in (1/π)∫ f(x) sin(Tx)/x dx = f(0) + error. A comment already gives the answer: \"There's the obvious estimate ∫_{|t|≥T} |f̂(t)| dt on the error, and that seems to be about all you can say without extra smoothness assumptions on f\". Another comment sketches the Plancherel derivation, and the asker offered to accept it as an answer. The Lean `theorem main` states exactly this bound: `‖f 0 - (1/π) ∫ f x * sin (T x)/x‖ ≤ ∫ w in (band T)ᶜ, ‖𝓕 f w‖` in Mathlib's 2π convention. It is already-given textbook prior art. Source: https://mathoverflow.net/questions/221602 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-221602.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-221602.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269328
+  },
+  "mo-230618": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/230618",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230618.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230618.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269366"
+   ],
+   "reason": "Community review (issue 269366): The MathOverflow post asks for explicit formulas for the conformal extensions to the unit ball of the conformal fields ∇_{S^n} x^i on the sphere. A comment on the page already gives one: \"Yes, it can be explicitly written down. Define Φ(x)=(x⋅e_{n+1})x−(1/2)(1+|x|^2)e_{n+1}, x∈R^{n+1}. Then Φ(x) is a conformal vector field in R^{n+1} and Φ(x)|_{S^n}=−∇_{S^n}x^{n+1}.\" The Lean `extension e x = ((1/2) * (1 + ⟪x, x⟫)) • e - ⟪e, x⟫ • x` is exactly −Φ, and `main` proves the same restriction and conformality facts. Source: https://mathoverflow.net/questions/230618 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230618.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230618.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269366
+  },
+  "mo-230972": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/230972",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230972.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230972.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269372"
+   ],
+   "reason": "Community review (issue 269372): The MathOverflow post claims that over a perfect field every connected one-dimensional affine algebraic group is G_a or G_m, and asks for which fields this holds. The top comment already gives the counterexample that is formalized here: \"Otherwise there are forms of G_m given by quadratic twists, namely norm-one tori in Weil restrictions R_{L/K} G_{m,L}. (Like S^1 over R.)\" Another comment cites Russell (1970) for forms of G_a over non-perfect fields. The Lean `theorem main` proves that `NormOne K d` (x^2 − d y^2 = 1) is `LaurentPolynomial K` for square d and neither that nor a polynomial ring for non-square d, which is this known counterexample. Source: https://mathoverflow.net/questions/230972 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230972.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230972.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269372
+  },
+  "mo-242009": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/242009",
+    "https://stacks.math.columbia.edu/tag/080E",
+    "https://math.stackexchange.com/questions/1823338",
+    "https://math.stackexchange.com/questions/1823338#comment3729349_1823338",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-242009.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-242009.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269434"
+   ],
+   "reason": "Community review (issue 269434): The MathOverflow post at https://mathoverflow.net/questions/242009 asks three standard textbook questions about blowing up a smooth projective variety X along a closed subvariety Z contained in a smooth irreducible divisor Y; OMA.S_mo_242009.main in statements/mo-242009.lean formalizes only Part (1) (that Bl_Z(Y) is the strict transform of Y in Bl_Z(X), omitting Parts 2 and 3). That identification is a standard published theorem proved in full generality as Lemma 31.34.2 (Tag 080E) of the Stacks Project at https://stacks.math.columbia.edu/tag/080E (and Hartshorne, Algebraic Geometry, Chapter II, Corollary 7.15). Comment-596907 on https://mathoverflow.net/questions/242009 also links directly to the Mathematics Stack Exchange cross-post at https://math.stackexchange.com/questions/1823338 where Part (1) was answered; the header of statements/mo-242009.lean explicitly acknowledges both references: \"The linked cross-post confirms part (1) at https://math.stackexchange.com/questions/1823338#comment3729349_1823338 . A proof of the general strict-transform identification appears at https://stacks.math.columbia.edu/tag/080E .\" Statement: https://github.com/lefttosolve2/open-math-agents/blob…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269434
+  },
+  "mo-242599": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/242599",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-242599.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-242599.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269435"
+   ],
+   "reason": "Community review (issue 269435): The MathOverflow post at https://mathoverflow.net/questions/242599 does not pose an open problem; it asks for an accessible detailed proof of a theorem already published in 1970. The question states verbatim: \"In 1970, V.D. Milman (Operators of class C_0 and C^*_0, Teor. Funkc. Funkc. Anal. Ih Priloz. 10(1970),15-26) proved that the product of two strictly singular operators on L_p[0,1](1 = p infty) or on C[0,1] is compact. But, this fundamental paper is written in Russian and could not be downloaded. Who could give a detailed proof of this result?\" In the comments on https://mathoverflow.net/questions/242599 Mikhail Ostrovskii (comment-598429) points to Milman's 1969 English-translated announcement (Funkt. Anal. 3(1):93-94), and Bill Johnson (comment-598465, explicitly cited in the header of statements/mo-242599.lean) supplies the inline proof for C(K) via weak compactness and the Dunford-Pettis property (Albiac-Kalton) alongside page 2 of Johnson and Schechtman's \"Multiplication operators...\" for the L_p case. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-242599.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269435
+  },
+  "mo-243061": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/243061",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-243061.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-243061.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269458"
+   ],
+   "reason": "Community review (issue 269458): The question https://mathoverflow.net/questions/243061 asks why H^*(G;A) has no ring structure for non-trivial coefficients. The formal statement asserts the cup-product graded ring when G acts on a ring by ring maps. That is standard, and the page's comments already answer it verbatim. Denis Nardin: \"All that you need is that G acts with ring maps (so the action does not need to be trivial)\". Omar Antolin-Camarena: \"if G acts on a ring A via ring homomorphisms, H^*(G;A) does get a ring structure\". The statement's docstring cites Nardin's comment itself. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-243061.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-243061.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269458
+  },
+  "mo-246936": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/246936",
+    "https://arxiv.org/abs/1212.1268",
+    "https://arxiv.org/abs/1604.01762",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-246936.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-246936.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269485"
+   ],
+   "reason": "Community review (issue 269485): The question https://mathoverflow.net/questions/246936 asks whether a segment-preserving bijection of an open convex subset of R^n is the restriction of a projective transformation. The statement's own docstring says \"This is KNOWN\". Pales, https://arxiv.org/abs/1212.1268 , proves that maps sending open segments to open segments with non-collinear range are \"the ratio of two affine functions\", which covers every n = 2. See also Theorem 5.7 of https://arxiv.org/abs/1604.01762 and Shiffman (Enseign. Math. 1995). The n = 1 counterexample x - x^3 is elementary. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-246936.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-246936.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269485
+  },
+  "mo-249560": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/249560",
+    "https://arxiv.org/abs/1703.02680",
+    "https://arxiv.org/pdf/1703.02680#page=14",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-249560.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-249560.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269497"
+   ],
+   "reason": "Community review (issue 269497): The MathOverflow question by D.E.G.Z. (David Garcia-Zelada) asks for a proof that the electrostatic energy functional I of the normalized Green function on a compact Riemann surface is convex on the space of probability measures. Although the MathOverflow thread received no answers, the question's author proved and published this exact convexity result in Proposition 4.8 of his subsequent paper (arXiv:1703.02680, Ann. Inst. Henri Poincare Probab. Stat. 2019), using the same differentiable signed measure setup in Proposition 4.3. The Lean statement file itself cites Proposition 4.8 of arXiv:1703.02680 directly in its docstring. Source: https://mathoverflow.net/questions/249560 and https://arxiv.org/abs/1703.02680 and https://arxiv.org/pdf/1703.02680#page=14 \"I would really appreciate if someone could tell me how to prove the existence of such sequence or, in any case, another way to prove the convexity of $I$.\" \"Proposition 4.8 (Convexity of $W$). $W$ is convex.\" [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-249560.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-249560.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269497
   }
  },
  "checked": {
