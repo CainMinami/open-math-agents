@@ -52,6 +52,9 @@ export default function Search({ sources, fields, initial, counts, initialSource
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [back, setBack] = useState(0); // rows shown when the visitor left this list, asked for again after Back
+  const input = useRef<HTMLInputElement>(null);
+  const sourceBox = useRef<HTMLSelectElement>(null), fieldBox = useRef<HTMLSelectElement>(null);
+  const statusBox = useRef<HTMLSelectElement>(null), sortBox = useRef<HTMLSelectElement>(null);
   const first = useRef(true), turn = useRef(0), want = useRef(PAGE);
 
   function params(offset: number, limit = PAGE) {
@@ -66,7 +69,16 @@ export default function Search({ sources, fields, initial, counts, initialSource
   useEffect(() => {
     const gone = () => { turn.current++; }; // rows still on their way when the page is left are dropped
     const k = keptList();
-    if (!k) return gone;
+    if (!k) {
+      // The list controls may have been used before the script loaded. The separate
+      // home search form submits its own words and never filters this list.
+      if (input.current) setQ(input.current.value);
+      setSource(sourceBox.current!.value);
+      setField(fieldBox.current!.value);
+      setStatus(statusBox.current!.value);
+      setSort(sortBox.current!.value);
+      return gone;
+    }
     setQ(k.q); setKind(k.kind); setSource(k.source); setField(k.field); setSort(k.sort); setStatus(k.status);
     want.current = k.rows;
     setBack(k.rows);
@@ -128,22 +140,22 @@ export default function Search({ sources, fields, initial, counts, initialSource
       </form>}
       {words && <p className="find-link"><a href="/search" {...tx("More filters →")} /></p>}
       <div className="searchbar s4">
-        {!words && <input className="input q" type="search" {...tas({ placeholder: N("Search: twin primes, Erdős 3, Sidon sets, Collatz, Ramsey, Hadamard…"), "aria-label": N("Search problems") })}
+        {!words && <input ref={input} className="input q" type="search" {...tas({ placeholder: N("Search: twin primes, Erdős 3, Sidon sets, Collatz, Ramsey, Hadamard…"), "aria-label": N("Search problems") })}
           value={q} onChange={(e) => setQ(e.target.value)} />}
-        <select className="select" value={source} onChange={(e) => setSource(e.target.value)} {...ta("aria-label", "Source⟨of a problem⟩")}>
+        <select ref={sourceBox} className="select" value={source} onChange={(e) => setSource(e.target.value)} {...ta("aria-label", "Source⟨of a problem⟩")}>
           <option value="all" {...tx("All sources")} />
           {sources.map((s) => <option key={s} value={s} {...own()}>{s}</option>)}
         </select>
-        <select className="select" value={field} onChange={(e) => setField(e.target.value)} {...ta("aria-label", "Field")}>
+        <select ref={fieldBox} className="select" value={field} onChange={(e) => setField(e.target.value)} {...ta("aria-label", "Field")}>
           <option value="all" {...tx("All fields")} />
           {fields.map((s) => <option key={s} value={s} {...tx(s)} />)}
         </select>
-        <select className="select" value={status} onChange={(e) => setStatus(e.target.value)} {...ta("aria-label", "Solved or not")}>
+        <select ref={statusBox} className="select" value={status} onChange={(e) => setStatus(e.target.value)} {...ta("aria-label", "Solved or not")}>
           <option value="any" {...tx("Solved or not")} />
           <option value="only" {...tx("Solved here")} />
           <option value="hide" {...tx("Not solved yet")} />
         </select>
-        <select className="select" value={sort} onChange={(e) => setSort(e.target.value)} {...ta("aria-label", "Sort")}>
+        <select ref={sortBox} className="select" value={sort} onChange={(e) => setSort(e.target.value)} {...ta("aria-label", "Sort")}>
           <option value="default" {...tx(q ? "Most relevant" : "Most famous first")} />
           {/* without a search, the default order already is "most famous first": show it once */}
           {(q || sort === "famous") && <option value="famous" {...tx("Most famous first")} />}

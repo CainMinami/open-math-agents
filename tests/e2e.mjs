@@ -78,6 +78,27 @@ for (const [label, viewport] of [["desktop", { width: 1360, height: 900 }], ["ph
   await ctx.close();
 }
 
+{
+  const early = await browser.newPage();
+  const gate = Promise.withResolvers();
+  let requests = 0;
+  early.on("request", r => { if (new URL(r.url()).pathname === "/api/problems") requests++; });
+  await early.route("**/*", async r => {
+    if (r.request().resourceType() === "script") await gate.promise;
+    await r.continue();
+  });
+  await early.goto(BASE + "/", { waitUntil: "commit" });
+  await early.selectOption("select[aria-label=Sort]", "hardest");
+  gate.resolve();
+  const answer = await api("/api/problems?kind=open&source=all&field=all&limit=30&offset=0&sort=hardest");
+  const expected = answer.items.map(p => "/p/" + p.id);
+  const applied = await early.waitForFunction(paths => {
+    const rows = [...document.querySelectorAll("a.row")].map(a => a.pathname);
+    return rows.length && rows.join() === paths.join();
+  }, expected, { timeout: 5000 }).then(() => true, () => false);
+  ok("the home list applies a sort chosen before the scripts load once", applied && requests === 1);
+  await early.close();
+}
 const phone = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 const phonePage = await phone.newPage();
 await phonePage.goto(BASE + "/", { waitUntil: "networkidle" });
