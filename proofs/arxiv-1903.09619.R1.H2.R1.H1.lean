@@ -14,7 +14,7 @@ import OMAReductions.R_arxiv_1903_09619_R1_H2_R1
 
 open Finset Nat
 noncomputable section
-namespace OMA.Shapiro1903
+
 
 /-- The height: the number of totient iterations needed to reach 1. -/
 def h (k : ℕ) : ℕ := sInf {j : ℕ | totient^[j] k = 1}
@@ -46,13 +46,11 @@ lemma Sd_prime_pow {p : ℕ} (hp : p.Prime) (n : ℕ) : Sd (p ^ n) = n * c p := 
   rw [divisors_prime_pow hp, sum_map]
   simp only [Function.Embedding.coeFn_mk]
   rw [sum_range_succ']
-  have h0 : ¬ IsPrimePow (p ^ 0) := by simp [not_isPrimePow_one]
-  rw [if_neg h0, add_zero]
+  rw [if_neg (by simp [not_isPrimePow_one]),add_zero]
   have hi : ∀ i ∈ range n,
       (if IsPrimePow (p ^ (i + 1)) then c (p ^ (i + 1)).minFac else 0) = c p := by
     intro i _
-    have h1 : IsPrimePow (p ^ (i + 1)) := hp.isPrimePow.pow (Nat.succ_ne_zero i)
-    rw [if_pos h1, hp.pow_minFac (Nat.succ_ne_zero i)]
+    rw [if_pos (hp.isPrimePow.pow (succ_ne_zero i)),hp.pow_minFac (succ_ne_zero i)]
   rw [sum_congr rfl hi, sum_const, card_range, smul_eq_mul]
 
 lemma Sd_mul_coprime {a b : ℕ} (hab : a.Coprime b) : Sd (a * b) = Sd a + Sd b := by
@@ -72,15 +70,15 @@ lemma Sd_eq_T (k : ℕ) : Sd k = T k := by
   · simp [Sd, T]
   · simp [Sd, T, not_isPrimePow_one]
   · intro a b ha hb hab iha ihb
-    rw [Sd_mul_coprime hab, T_mul (by omega) (by omega), iha, ihb]
+    rw [Sd_mul_coprime hab, T_mul (by lia) (by lia), iha, ihb]
 
 lemma exists_iter (n : ℕ) (hn : 0 < n) : ∃ j, totient^[j] n = 1 := by
-  induction n using Nat.strong_induction_on with
+  induction n using Nat.strongRecOn with
   | _ n ih =>
     by_cases h1 : n = 1
     · exact ⟨0, by simp [h1]⟩
-    · obtain ⟨j, hj⟩ := ih n.totient (totient_lt n (by omega)) (totient_pos.mpr hn)
-      exact ⟨j + 1, by rw [Function.iterate_succ_apply]; exact hj⟩
+    · have ⟨j, hj⟩ := ih n.totient (totient_lt n (by lia)) (totient_pos.2 hn)
+      exact ⟨j + 1,hj⟩
 
 lemma h_one : h 1 = 0 := by
   unfold h
@@ -88,17 +86,14 @@ lemma h_one : h 1 = 0 := by
   left
   simp
 
+lemma hit (n : ℕ) (hn : 0 < n) : totient^[h n] n = 1 :=
+  sInf_mem (s := {j : ℕ | totient^[j] n = 1}) (exists_iter n hn)
+
 lemma h_succ {n : ℕ} (hn : 2 ≤ n) : h n = h n.totient + 1 := by
-  have hne1 : {j : ℕ | totient^[j] n.totient = 1}.Nonempty :=
-    exists_iter _ (totient_pos.mpr (by omega))
-  have hne2 : {j : ℕ | totient^[j] n = 1}.Nonempty := exists_iter _ (by omega)
-  have m1 : totient^[h n.totient] n.totient = 1 := Nat.sInf_mem hne1
-  have m2 : totient^[h n] n = 1 := Nat.sInf_mem hne2
+  have m2 := hit n (by lia)
   apply le_antisymm
   · apply Nat.sInf_le
-    show totient^[h n.totient + 1] n = 1
-    rw [Function.iterate_succ_apply]
-    exact m1
+    exact hit n.totient (totient_pos.2 (by lia))
   · rcases hk : h n with _ | j
     · rw [hk] at m2
       simp at m2
@@ -111,20 +106,20 @@ lemma Q_step (p m : ℕ) (hp : p.Prime) (hm0 : 0 < m)
     (Qm : T m.totient + (if Even m then 1 else 0) = T m)
     (Pp : p ≠ 2 → h (p - 1) = T (p - 1)) :
     T (p * m).totient + (if Even (p * m) then 1 else 0) = T (p * m) := by
-  have hφ : m.totient ≠ 0 := (totient_pos.mpr hm0).ne'
+  have hφ : m.totient ≠ 0 := (totient_pos.2 hm0).ne'
   rw [T_mul hp.ne_zero hm0.ne', T_prime hp]
   by_cases hdvd : p ∣ m
   · rw [totient_mul_of_prime_of_dvd hp hdvd, T_mul hp.ne_zero hφ, T_prime hp]
     have hev : Even (p * m) ↔ Even m := by
       rw [even_mul, hp.even_iff]
-      exact or_iff_right_of_imp λ e ↦ even_iff_two_dvd.mpr (e ▸ hdvd)
+      exact or_iff_right_of_imp λ e ↦ even_iff_two_dvd.2 (e ▸ hdvd)
     simp only [hev]
     omega
   · rw [totient_mul_of_prime_of_not_dvd hp hdvd,
       T_mul (by have := hp.two_le; omega) hφ]
     by_cases h2 : p = 2
     · subst h2
-      have hodd : ¬ Even m := λ he ↦ hdvd (even_iff_two_dvd.mp he)
+      have hodd : ¬ Even m := λ he ↦ hdvd (even_iff_two_dvd.1 he)
       have hev : Even (2 * m) := even_two_mul m
       rw [if_neg hodd, add_zero] at Qm
       rw [if_pos hev, Qm]
@@ -137,7 +132,7 @@ lemma Q_step (p m : ℕ) (hp : p.Prime) (hm0 : 0 < m)
 lemma main_ind (n : ℕ) (hn : 0 < n) :
     T n.totient + (if Even n then 1 else 0) = T n ∧
       h n = T n + (if Odd n ∧ n ≠ 1 then 1 else 0) := by
-  induction n using Nat.strong_induction_on with
+  induction n using Nat.strongRecOn with
   | _ n ih =>
     have Q : T n.totient + (if Even n then 1 else 0) = T n := by
       by_cases h1 : n = 1
@@ -152,10 +147,8 @@ lemma main_ind (n : ℕ) (hn : 0 < n) :
         have hlt : p - 1 < p * m := by
           have : p ≤ p * m := Nat.le_mul_of_pos_right p hm0
           omega
-        have hP := (ih (p - 1) hlt (by omega)).2
-        have hev := hp.even_sub_one h2
-        have hnodd := not_odd_iff_even.mpr hev
-        simpa [hnodd] using hP
+        have hP := (ih (p - 1) hlt (by lia)).2
+        simpa [not_odd_iff_even.2 (hp.even_sub_one h2)] using hP
     refine ⟨Q, ?_⟩
     by_cases h1 : n = 1
     · subst h1
@@ -163,14 +156,14 @@ lemma main_ind (n : ℕ) (hn : 0 < n) :
     have e : ¬(Odd n.totient ∧ n.totient ≠ 1) := by
       by_cases h2 : n = 2
       · simp [h2, totient_two]
-      exact λ h ↦ (not_odd_iff_even.mpr (totient_even (by omega))) h.1
-    rw [h_succ (by omega), (ih _ (totient_lt n (by omega)) (totient_pos.mpr hn)).2,
+      exact λ h ↦ (not_odd_iff_even.2 (totient_even (by lia))) h.1
+    rw [h_succ (by lia), (ih _ (totient_lt n (by lia)) (totient_pos.2 hn)).2,
       if_neg e, add_zero, ← Q]
     by_cases he : Even n <;> simp [← Nat.not_even_iff_odd, he, h1]
 
-end OMA.Shapiro1903
 
-open OMA.Shapiro1903
+
+
 
 theorem OMA.solution : OMA.R_arxiv_1903_09619_R1_H2_R1.H1 := by
   unfold OMA.R_arxiv_1903_09619_R1_H2_R1.H1

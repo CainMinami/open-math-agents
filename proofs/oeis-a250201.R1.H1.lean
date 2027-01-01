@@ -1137,11 +1137,14 @@ lemma dvd_pred_of_all_prime_dvd_pred {F : ℕ} :
         rw [hpeq, Nat.add_mul_mod_self_left]
       rw [hk, Nat.mul_mod, hp_mod, hk_mod, ← Nat.mul_mod, one_mul]
 
-lemma pc2 {N F fuel : ℕ} (hN1 : 1 < N) (hF2 : N < F * F)
-    (L : List (ℕ × ℕ × ℕ × ℕ)) (hF_eq : prodFList L 1 = F)
-    (hfuel : div256Zero fuel (N - 1) = true)
-    (hprimes : ∀ t ∈ L, Nat.Prime t.1)
-    (hchk : checkPockList N fuel L 0 1 = true) : Nat.Prime N := by
+lemma ltB {a b : ℕ} (h : Nat.blt a b = true) : a < b := nblt_true.mp h
+
+lemma pc2 {N : ℕ} (F fuel : ℕ)
+    (L : List (ℕ × ℕ × ℕ × ℕ)) (hprimes : ∀ t ∈ L, Nat.Prime t.1)
+    (hN1 : 1 < N := by exact ltB rfl) (hF2 : N < F * F := by exact ltB rfl)
+    (hF_eq : prodFList L 1 = F := by rfl)
+    (hfuel : div256Zero fuel (N - 1) = true := by rfl)
+    (hchk : checkPockList N fuel L 0 1 = true := by rfl) : Nat.Prime N := by
   have hdvd : ∀ p, Nat.Prime p → p ∣ N → F ∣ p - 1 := by
     intro p hp hpN
     rw [← hF_eq]
@@ -1156,14 +1159,16 @@ lemma pc2 {N F fuel : ℕ} (hN1 : 1 < N) (hF2 : N < F * F)
   have : F * F ≤ N.minFac * N.minFac := Nat.mul_le_mul (by omega) (by omega)
   omega
 
-lemma pc3 {N F fuel t : ℕ} (hN1 : 1 < N) (hF1 : 1 < F) (hF3 : N < F * F * F)
-    (L : List (ℕ × ℕ × ℕ × ℕ)) (hF_eq : prodFList L 1 = F)
-    (hfuel : div256Zero fuel (N - 1) = true)
-    (hprimes : ∀ x ∈ L, Nat.Prime x.1)
-    (hchk : checkPockList N fuel L 0 1 = true)
-    (hnsq : let R := (N - 1) / F; let s := R / F; let r := R % F;
-      r * r < 4 * s ∨ (t * t < r * r - 4 * s ∧ r * r - 4 * s < (t + 1) * (t + 1))) :
-    Nat.Prime N := by
+lemma pc3 {N : ℕ} (F fuel t : ℕ)
+    (L : List (ℕ × ℕ × ℕ × ℕ)) (hprimes : ∀ x ∈ L, Nat.Prime x.1)
+    (hN1 : 1 < N := by exact ltB rfl) (hF1 : 1 < F := by exact ltB rfl)
+    (hF3 : N < F * F * F := by exact ltB rfl)
+    (hF_eq : prodFList L 1 = F := by rfl)
+    (hfuel : div256Zero fuel (N - 1) = true := by rfl)
+    (hchk : checkPockList N fuel L 0 1 = true := by rfl)
+    (hnsq : let R := (N-1)/F; let s := R/F; let r := R%F
+            r*r < 4*s ∨ (t*t < r*r-4*s ∧ r*r-4*s < (t+1)*(t+1)) := by
+      first | exact Or.inl (ltB rfl) | exact Or.inr ⟨ltB rfl,ltB rfl⟩) : Nat.Prime N := by
   have hdvd : ∀ p, Nat.Prime p → p ∣ N → F ∣ p - 1 := by
     intro p hp hpN
     rw [← hF_eq]
@@ -1623,15 +1628,15 @@ lemma bezout_lcm_dvd {F1 F2 M g a1 a2 u v : ℕ}
     refine ⟨(v : ℤ) * k1 - (u : ℤ) * k2, ?_⟩
     linear_combination (v : ℤ) * a2 * hk1 - (u : ℤ) * a1 * hk2 - x * hbz
 
-lemma wcP {n b P : ℕ} (hn : 1 ≤ n) (hb : 2 ≤ b)
-    (tbl : List (ℕ × ℕ)) (hchk : checkDivTbl n b tbl = true)
-    (hval : lookupVal tbl n = P) (hp : Nat.Prime P) :
+lemma wcP (n b : ℕ) {P : ℕ} (tbl : List (ℕ × ℕ)) (hp : Nat.Prime P)
+    (hn : 1 ≤ n := by decide) (hb : 2 ≤ b := by decide)
+    (hchk : checkDivTbl n b tbl = true := by rfl)
+    (hval : lookupVal tbl n = P := by rfl) :
     ∃ b : ℕ, 2 ≤ b ∧ Prime (OMA.S_oeis_a250201.homCyclotomic n b (b - 1 : ℕ)) := by
   refine ⟨b, hb, ?_⟩
   rw [homCyclotomic_eq_of_checkDivTbl hn hb hchk, hval]
   exact Int.prime_iff_natAbs_prime.mpr (by simpa using hp)
 
-lemma ltB {a b : ℕ} (h : Nat.blt a b = true) : a < b := nblt_true.mp h
 lemma ne_of_nbeq_false {a b : ℕ} (h : Nat.beq a b = false) : a ≠ b := nbeq_false.mp h
 
 
@@ -1960,525 +1965,525 @@ lemma pr_74 : Pr 8191 := smP rfl
 lemma pr_75 : Pr 9547 := smP rfl
 
 lemma pr_76 : Pr 15401 :=
-  @pc3 _ 56 2 50 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 3, 3, 7700), (7, 1, 2, 2703)] rfl rfl (acP pr_0 (aoP pr_3)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 56 2 50
+    [(2, 3, 3, 7700), (7, 1, 2, 2703)] (acP pr_0 (aoP pr_3))
 lemma pr_77 : Pr 17807 :=
-  @pc3 _ 29 2 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(29, 1, 2, 11829)] rfl rfl (aoP pr_9) rfl (Or.inl (ltB rfl))
+  pc3 29 2 0
+    [(29, 1, 2, 11829)] (aoP pr_9)
 lemma pr_78 : Pr 18251 :=
-  @pc3 _ 73 2 30 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(73, 1, 2, 2194)] rfl rfl (aoP pr_19) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 73 2 30
+    [(73, 1, 2, 2194)] (aoP pr_19)
 lemma pr_79 : Pr 21737 :=
-  @pc3 _ 88 2 70 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 3, 3, 10868), (11, 1, 2, 7760)] rfl rfl (acP pr_0 (aoP pr_4)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 88 2 70
+    [(2, 3, 3, 10868), (11, 1, 2, 7760)] (acP pr_0 (aoP pr_4))
 lemma pr_80 : Pr 26849 :=
-  @pc3 _ 32 2 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 5, 3, 13424)] rfl rfl (aoP pr_0) rfl (Or.inl (ltB rfl))
+  pc3 32 2 0
+    [(2, 5, 3, 13424)] (aoP pr_0)
 lemma pr_81 : Pr 27953 :=
-  @pc2 _ 1747 2 (ltB rfl) (ltB rfl)
-    [(1747, 1, 2, 21279)] rfl rfl (aoP pr_58) rfl
+  pc2 1747 2
+    [(1747, 1, 2, 21279)] (aoP pr_58)
 lemma pr_82 : Pr 30803 :=
-  @pc2 _ 15401 2 (ltB rfl) (ltB rfl)
-    [(15401, 1, 2, 10268)] rfl rfl (aoP pr_76) rfl
+  pc2 15401 2
+    [(15401, 1, 2, 10268)] (aoP pr_76)
 lemma pr_83 : Pr 31223 :=
-  @pc3 _ 67 2 63 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(67, 1, 2, 30435)] rfl rfl (aoP pr_18) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 67 2 63
+    [(67, 1, 2, 30435)] (aoP pr_18)
 lemma pr_84 : Pr 34297 :=
-  @pc2 _ 1429 2 (ltB rfl) (ltB rfl)
-    [(1429, 1, 2, 22836)] rfl rfl (aoP pr_53) rfl
+  pc2 1429 2
+    [(1429, 1, 2, 22836)] (aoP pr_53)
 lemma pr_85 : Pr 43691 :=
-  @pc3 _ 85 2 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(5, 1, 3, 11099), (17, 1, 2, 9709)] rfl rfl (acP pr_2 (aoP pr_6)) rfl (Or.inl (ltB rfl))
+  pc3 85 2 0
+    [(5, 1, 3, 11099), (17, 1, 2, 9709)] (acP pr_2 (aoP pr_6))
 lemma pr_86 : Pr 47779 :=
-  @pc2 _ 7963 2 (ltB rfl) (ltB rfl)
-    [(7963, 1, 2, 3792)] rfl rfl (aoP pr_73) rfl
+  pc2 7963 2
+    [(7963, 1, 2, 3792)] (aoP pr_73)
 lemma pr_87 : Pr 53699 :=
-  @pc2 _ 26849 2 (ltB rfl) (ltB rfl)
-    [(26849, 1, 2, 17900)] rfl rfl (aoP pr_80) rfl
+  pc2 26849 2
+    [(26849, 1, 2, 17900)] (aoP pr_80)
 lemma pr_88 : Pr 58171 :=
-  @pc3 _ 42 2 39 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 29085), (3, 1, 2, 37853), (7, 1, 2, 49362)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_3))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 42 2 39
+    [(2, 1, 2, 29085), (3, 1, 2, 37853), (7, 1, 2, 49362)] (acP pr_0 (acP pr_1 (aoP pr_3)))
 lemma pr_89 : Pr 61681 :=
-  @pc3 _ 48 2 35 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 17, 30840), (3, 1, 3, 27024)] rfl rfl (acP pr_0 (aoP pr_1)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 48 2 35
+    [(2, 4, 17, 30840), (3, 1, 3, 27024)] (acP pr_0 (aoP pr_1))
 lemma pr_90 : Pr 62467 :=
-  @pc3 _ 58 2 31 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 31233), (29, 1, 2, 25868)] rfl rfl (acP pr_0 (aoP pr_9)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 58 2 31
+    [(2, 1, 2, 31233), (29, 1, 2, 25868)] (acP pr_0 (aoP pr_9))
 lemma pr_91 : Pr 65537 :=
-  @pc2 _ 65536 3 (ltB rfl) (ltB rfl)
-    [(2, 16, 3, 32768)] rfl rfl (aoP pr_0) rfl
+  pc2 65536 3
+    [(2, 16, 3, 32768)] (aoP pr_0)
 lemma pr_92 : Pr 65551 :=
-  @pc3 _ 57 3 4 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 3, 64396), (19, 1, 2, 29001)] rfl rfl (acP pr_1 (aoP pr_7)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 57 3 4
+    [(3, 1, 3, 64396), (19, 1, 2, 29001)] (acP pr_1 (aoP pr_7))
 lemma pr_93 : Pr 75503 :=
-  @pc2 _ 5393 3 (ltB rfl) (ltB rfl)
-    [(5393, 1, 2, 67696)] rfl rfl (aoP pr_70) rfl
+  pc2 5393 3
+    [(5393, 1, 2, 67696)] (aoP pr_70)
 lemma pr_94 : Pr 109507 :=
-  @pc2 _ 18251 3 (ltB rfl) (ltB rfl)
-    [(18251, 1, 2, 50408)] rfl rfl (aoP pr_78) rfl
+  pc2 18251 3
+    [(18251, 1, 2, 50408)] (aoP pr_78)
 lemma pr_95 : Pr 130423 :=
-  @pc2 _ 21737 3 (ltB rfl) (ltB rfl)
-    [(21737, 1, 2, 60036)] rfl rfl (aoP pr_79) rfl
+  pc2 21737 3
+    [(21737, 1, 2, 60036)] (aoP pr_79)
 lemma pr_96 : Pr 131071 :=
-  @pc3 _ 51 3 14 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 3, 94682), (17, 1, 2, 513)] rfl rfl (acP pr_1 (aoP pr_6)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 51 3 14
+    [(3, 1, 3, 94682), (17, 1, 2, 513)] (acP pr_1 (aoP pr_6))
 lemma pr_97 : Pr 137791 :=
-  @pc3 _ 90 3 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 68895), (3, 2, 3, 135553), (5, 1, 2, 108850)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_2))) rfl (Or.inl (ltB rfl))
+  pc3 90 3 0
+    [(2, 1, 3, 68895), (3, 2, 3, 135553), (5, 1, 2, 108850)] (acP pr_0 (acP pr_1 (aoP pr_2)))
 lemma pr_98 : Pr 151007 :=
-  @pc2 _ 75503 3 (ltB rfl) (ltB rfl)
-    [(75503, 1, 2, 50336)] rfl rfl (aoP pr_93) rfl
+  pc2 75503 3
+    [(75503, 1, 2, 50336)] (aoP pr_93)
 lemma pr_99 : Pr 166841 :=
-  @pc3 _ 215 3 130 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(5, 1, 3, 46509), (43, 1, 2, 102037)] rfl rfl (acP pr_2 (aoP pr_13)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 215 3 130
+    [(5, 1, 3, 46509), (43, 1, 2, 102037)] (acP pr_2 (aoP pr_13))
 lemma pr_100 : Pr 174763 :=
-  @pc3 _ 63 3 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 2, 11, 27894), (7, 1, 3, 54890)] rfl rfl (acP pr_1 (aoP pr_3)) rfl (Or.inl (ltB rfl))
+  pc3 63 3 0
+    [(3, 2, 11, 27894), (7, 1, 3, 54890)] (acP pr_1 (aoP pr_3))
 lemma pr_101 : Pr 205783 :=
-  @pc2 _ 34297 3 (ltB rfl) (ltB rfl)
-    [(34297, 1, 2, 16332)] rfl rfl (aoP pr_84) rfl
+  pc2 34297 3
+    [(34297, 1, 2, 16332)] (aoP pr_84)
 lemma pr_102 : Pr 218513 :=
-  @pc3 _ 112 3 46 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 3, 109256), (7, 1, 2, 76549)] rfl rfl (acP pr_0 (aoP pr_3)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 112 3 46
+    [(2, 4, 3, 109256), (7, 1, 2, 76549)] (acP pr_0 (aoP pr_3))
 lemma pr_103 : Pr 240263 :=
-  @pc3 _ 67 3 31 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(67, 1, 2, 8881)] rfl rfl (aoP pr_18) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 67 3 31
+    [(67, 1, 2, 8881)] (aoP pr_18)
 lemma pr_104 : Pr 257561 :=
-  @pc3 _ 235 3 155 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(5, 1, 3, 53622), (47, 1, 2, 246189)] rfl rfl (acP pr_2 (aoP pr_14)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 235 3 155
+    [(5, 1, 3, 53622), (47, 1, 2, 246189)] (acP pr_2 (aoP pr_14))
 lemma pr_105 : Pr 262657 :=
-  @pc2 _ 513 3 (ltB rfl) (ltB rfl)
-    [(3, 3, 2, 175275), (19, 1, 3, 226764)] rfl rfl (acP pr_1 (aoP pr_7)) rfl
+  pc2 513 3
+    [(3, 3, 2, 175275), (19, 1, 3, 226764)] (acP pr_1 (aoP pr_7))
 lemma pr_106 : Pr 320923 :=
-  @pc3 _ 81 3 72 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 4, 2, 214137)] rfl rfl (aoP pr_1) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 81 3 72
+    [(3, 4, 2, 214137)] (aoP pr_1)
 lemma pr_107 : Pr 369181 :=
-  @pc3 _ 140 3 116 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 184590), (5, 1, 2, 261204), (7, 1, 2, 227188)] rfl rfl (acP pr_0 (acP pr_2 (aoP pr_3))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 140 3 116
+    [(2, 2, 2, 184590), (5, 1, 2, 261204), (7, 1, 2, 227188)] (acP pr_0 (acP pr_2 (aoP pr_3)))
 lemma pr_108 : Pr 480527 :=
-  @pc2 _ 240263 3 (ltB rfl) (ltB rfl)
-    [(240263, 1, 2, 160176)] rfl rfl (aoP pr_103) rfl
+  pc2 240263 3
+    [(240263, 1, 2, 160176)] (aoP pr_103)
 lemma pr_109 : Pr 524287 :=
-  @pc3 _ 133 3 84 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(7, 1, 3, 439504), (19, 1, 2, 515965)] rfl rfl (acP pr_3 (aoP pr_7)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 133 3 84
+    [(7, 1, 3, 439504), (19, 1, 2, 515965)] (acP pr_3 (aoP pr_7))
 lemma pr_110 : Pr 599479 :=
-  @pc3 _ 93 3 23 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 2, 199143), (31, 1, 3, 41367)] rfl rfl (acP pr_1 (aoP pr_10)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 93 3 23
+    [(3, 1, 2, 199143), (31, 1, 3, 41367)] (acP pr_1 (aoP pr_10))
 lemma pr_111 : Pr 600823 :=
-  @pc3 _ 261 3 213 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 2, 2, 268418), (29, 1, 2, 550666)] rfl rfl (acP pr_1 (aoP pr_9)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 261 3 213
+    [(3, 2, 2, 268418), (29, 1, 2, 550666)] (acP pr_1 (aoP pr_9))
 lemma pr_112 : Pr 906043 :=
-  @pc2 _ 151007 3 (ltB rfl) (ltB rfl)
-    [(151007, 1, 2, 158198)] rfl rfl (aoP pr_98) rfl
+  pc2 151007 3
+    [(151007, 1, 2, 158198)] (aoP pr_98)
 lemma pr_113 : Pr 966583 :=
-  @pc2 _ 53699 3 (ltB rfl) (ltB rfl)
-    [(53699, 1, 2, 652814)] rfl rfl (aoP pr_87) rfl
+  pc2 53699 3
+    [(53699, 1, 2, 652814)] (aoP pr_87)
 lemma pr_114 : Pr 1044587 :=
-  @pc3 _ 409 3 99 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(409, 1, 2, 171489)] rfl rfl (aoP pr_41) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 409 3 99
+    [(409, 1, 2, 171489)] (aoP pr_41)
 lemma pr_115 : Pr 1051139 :=
-  @pc2 _ 47779 3 (ltB rfl) (ltB rfl)
-    [(47779, 1, 2, 554839)] rfl rfl (aoP pr_86) rfl
+  pc2 47779 3
+    [(47779, 1, 2, 554839)] (aoP pr_86)
 lemma pr_116 : Pr 1095071 :=
-  @pc2 _ 109507 3 (ltB rfl) (ltB rfl)
-    [(109507, 1, 2, 672243)] rfl rfl (aoP pr_94) rfl
+  pc2 109507 3
+    [(109507, 1, 2, 672243)] (aoP pr_94)
 lemma pr_117 : Pr 1304231 :=
-  @pc2 _ 130423 3 (ltB rfl) (ltB rfl)
-    [(130423, 1, 2, 1068373)] rfl rfl (aoP pr_95) rfl
+  pc2 130423 3
+    [(130423, 1, 2, 1068373)] (aoP pr_95)
 lemma pr_118 : Pr 1377911 :=
-  @pc2 _ 137791 3 (ltB rfl) (ltB rfl)
-    [(137791, 1, 2, 255917)] rfl rfl (aoP pr_97) rfl
+  pc2 137791 3
+    [(137791, 1, 2, 255917)] (aoP pr_97)
 lemma pr_119 : Pr 1455767 :=
-  @pc3 _ 118 3 61 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 5, 727883), (59, 1, 2, 347052)] rfl rfl (acP pr_0 (aoP pr_16)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 118 3 61
+    [(2, 1, 5, 727883), (59, 1, 2, 347052)] (acP pr_0 (aoP pr_16))
 lemma pr_120 : Pr 1540151 :=
-  @pc2 _ 30803 3 (ltB rfl) (ltB rfl)
-    [(30803, 1, 2, 1005414)] rfl rfl (aoP pr_82) rfl
+  pc2 30803 3
+    [(30803, 1, 2, 1005414)] (aoP pr_82)
 lemma pr_121 : Pr 1545367 :=
-  @pc2 _ 257561 3 (ltB rfl) (ltB rfl)
-    [(257561, 1, 2, 269826)] rfl rfl (aoP pr_104) rfl
+  pc2 257561 3
+    [(257561, 1, 2, 269826)] (aoP pr_104)
 lemma pr_122 : Pr 1679281 :=
-  @pc3 _ 240 3 35 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 11, 839640), (3, 1, 2, 268155), (5, 1, 2, 1166287)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_2))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 240 3 35
+    [(2, 4, 11, 839640), (3, 1, 2, 268155), (5, 1, 2, 1166287)] (acP pr_0 (acP pr_1 (aoP pr_2)))
 lemma pr_123 : Pr 1935827 :=
-  @pc2 _ 31223 3 (ltB rfl) (ltB rfl)
-    [(31223, 1, 2, 296815)] rfl rfl (aoP pr_83) rfl
+  pc2 31223 3
+    [(31223, 1, 2, 296815)] (aoP pr_83)
 lemma pr_124 : Pr 2190143 :=
-  @pc2 _ 1095071 3 (ltB rfl) (ltB rfl)
-    [(1095071, 1, 2, 730048)] rfl rfl (aoP pr_116) rfl
+  pc2 1095071 3
+    [(1095071, 1, 2, 730048)] (aoP pr_116)
 lemma pr_125 : Pr 2796203 :=
-  @pc3 _ 178 3 40 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 1398101), (89, 1, 3, 2790320)] rfl rfl (acP pr_0 (aoP pr_21)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 178 3 40
+    [(2, 1, 2, 1398101), (89, 1, 3, 2790320)] (acP pr_0 (aoP pr_21))
 lemma pr_126 : Pr 3866333 :=
-  @pc2 _ 966583 3 (ltB rfl) (ltB rfl)
-    [(966583, 1, 2, 3350822)] rfl rfl (aoP pr_113) rfl
+  pc2 966583 3
+    [(966583, 1, 2, 3350822)] (aoP pr_113)
 lemma pr_127 : Pr 7275479 :=
-  @pc3 _ 262 3 258 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 7, 3637739), (131, 1, 2, 3341534)] rfl rfl (acP pr_0 (aoP pr_27)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 262 3 258
+    [(2, 1, 7, 3637739), (131, 1, 2, 3341534)] (acP pr_0 (aoP pr_27))
 lemma pr_128 : Pr 8352709 :=
-  @pc3 _ 273 3 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 3, 2781687), (7, 1, 2, 2810889), (13, 1, 2, 1350763)] rfl rfl (acP pr_1 (acP pr_3 (aoP pr_5))) rfl (Or.inl (ltB rfl))
+  pc3 273 3 0
+    [(3, 1, 3, 2781687), (7, 1, 2, 2810889), (13, 1, 2, 1350763)] (acP pr_1 (acP pr_3 (aoP pr_5)))
 lemma pr_129 : Pr 9234079 :=
-  @pc3 _ 258 3 185 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 4617039), (3, 1, 3, 213673), (43, 1, 2, 1249181)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_13))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 258 3 185
+    [(2, 1, 3, 4617039), (3, 1, 3, 213673), (43, 1, 2, 1249181)] (acP pr_0 (acP pr_1 (aoP pr_13)))
 lemma pr_130 : Pr 9391691 :=
-  @pc3 _ 385 3 138 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(5, 1, 2, 4706293), (7, 1, 2, 8461928), (11, 1, 2, 7255955)] rfl rfl (acP pr_2 (acP pr_3 (aoP pr_4))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 385 3 138
+    [(5, 1, 2, 4706293), (7, 1, 2, 8461928), (11, 1, 2, 7255955)] (acP pr_2 (acP pr_3 (aoP pr_4)))
 lemma pr_131 : Pr 10075687 :=
-  @pc2 _ 1679281 3 (ltB rfl) (ltB rfl)
-    [(1679281, 1, 2, 7996577)] rfl rfl (aoP pr_122) rfl
+  pc2 1679281 3
+    [(1679281, 1, 2, 7996577)] (aoP pr_122)
 lemma pr_132 : Pr 11023289 :=
-  @pc2 _ 1377911 3 (ltB rfl) (ltB rfl)
-    [(1377911, 1, 2, 7175945)] rfl rfl (aoP pr_118) rfl
+  pc2 1377911 3
+    [(1377911, 1, 2, 7175945)] (aoP pr_118)
 lemma pr_133 : Pr 13896143 :=
-  @pc3 _ 1339 3 1004 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(13, 1, 2, 456040), (103, 1, 2, 7575144)] rfl rfl (acP pr_5 (aoP pr_23)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1339 3 1004
+    [(13, 1, 2, 456040), (103, 1, 2, 7575144)] (acP pr_5 (aoP pr_23))
 lemma pr_134 : Pr 15790321 :=
-  @pc3 _ 315 3 34 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 2, 3, 5662557), (5, 1, 3, 13979445), (7, 1, 2, 11146108)] rfl rfl (acP pr_1 (acP pr_2 (aoP pr_3))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 315 3 34
+    [(3, 2, 3, 5662557), (5, 1, 3, 13979445), (7, 1, 2, 11146108)] (acP pr_1 (acP pr_2 (aoP pr_3)))
 lemma pr_135 : Pr 18837001 :=
-  @pc3 _ 504 4 77 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 3, 11, 9418500), (3, 2, 2, 10922), (7, 1, 3, 2691412)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_3))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 504 4 77
+    [(2, 3, 11, 9418500), (3, 2, 2, 10922), (7, 1, 3, 2691412)] (acP pr_0 (acP pr_1 (aoP pr_3)))
 lemma pr_136 : Pr 22366891 :=
-  @pc3 _ 315 4 127 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 2, 3, 22364160), (5, 1, 3, 9505216), (7, 1, 3, 4886278)] rfl rfl (acP pr_1 (acP pr_2 (aoP pr_3))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 315 4 127
+    [(3, 2, 3, 22364160), (5, 1, 3, 9505216), (7, 1, 3, 4886278)] (acP pr_1 (acP pr_2 (aoP pr_3)))
 lemma pr_137 : Pr 29583121 :=
-  @pc3 _ 336 4 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 11, 14791560), (3, 1, 2, 16521525), (7, 1, 2, 18202744)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_3))) rfl (Or.inl (ltB rfl))
+  pc3 336 4 0
+    [(2, 4, 11, 14791560), (3, 1, 2, 16521525), (7, 1, 2, 18202744)] (acP pr_0 (acP pr_1 (aoP pr_3)))
 lemma pr_138 : Pr 30217981 :=
-  @pc3 _ 780 4 520 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 15108990), (3, 1, 5, 28818949), (5, 1, 2, 551845), (13, 1, 2, 18411426)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_5)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 780 4 520
+    [(2, 2, 2, 15108990), (3, 1, 5, 28818949), (5, 1, 2, 551845), (13, 1, 2, 18411426)] (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_5))))
 lemma pr_139 : Pr 40302749 :=
-  @pc2 _ 10075687 4 (ltB rfl) (ltB rfl)
-    [(10075687, 1, 2, 2686850)] rfl rfl (aoP pr_131) rfl
+  pc2 10075687 4
+    [(10075687, 1, 2, 2686850)] (aoP pr_131)
 lemma pr_140 : Pr 41432641 :=
-  @pc3 _ 960 4 918 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 6, 7, 20716320), (3, 1, 2, 5233020), (5, 1, 2, 5368370)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_2))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 960 4 918
+    [(2, 6, 7, 20716320), (3, 1, 2, 5233020), (5, 1, 2, 5368370)] (acP pr_0 (acP pr_1 (aoP pr_2)))
 lemma pr_141 : Pr 43802861 :=
-  @pc2 _ 2190143 4 (ltB rfl) (ltB rfl)
-    [(2190143, 1, 2, 37109001)] rfl rfl (aoP pr_124) rfl
+  pc2 2190143 4
+    [(2190143, 1, 2, 37109001)] (aoP pr_124)
 lemma pr_142 : Pr 61814681 :=
-  @pc2 _ 1545367 4 (ltB rfl) (ltB rfl)
-    [(1545367, 1, 2, 13703871)] rfl rfl (aoP pr_121) rfl
+  pc2 1545367 4
+    [(1545367, 1, 2, 13703871)] (aoP pr_121)
 lemma pr_143 : Pr 72788351 :=
-  @pc2 _ 1455767 4 (ltB rfl) (ltB rfl)
-    [(1455767, 1, 2, 13199724)] rfl rfl (aoP pr_119) rfl
+  pc2 1455767 4
+    [(1455767, 1, 2, 13199724)] (aoP pr_119)
 lemma pr_144 : Pr 145576703 :=
-  @pc2 _ 72788351 4 (ltB rfl) (ltB rfl)
-    [(72788351, 1, 2, 48525568)] rfl rfl (aoP pr_143) rfl
+  pc2 72788351 4
+    [(72788351, 1, 2, 48525568)] (aoP pr_143)
 lemma pr_145 : Pr 196917841 :=
-  @pc3 _ 720 4 615 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 11, 98458920), (3, 2, 2, 126262669), (5, 1, 2, 99330907)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_2))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 720 4 615
+    [(2, 4, 11, 98458920), (3, 2, 2, 126262669), (5, 1, 2, 99330907)] (acP pr_0 (acP pr_1 (aoP pr_2)))
 lemma pr_146 : Pr 208125523 :=
-  @pc2 _ 1051139 4 (ltB rfl) (ltB rfl)
-    [(1051139, 1, 2, 77900013)] rfl rfl (aoP pr_115) rfl
+  pc2 1051139 4
+    [(1051139, 1, 2, 77900013)] (aoP pr_115)
 lemma pr_147 : Pr 234776411 :=
-  @pc3 _ 1265 4 903 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(5, 1, 2, 211048127), (11, 1, 2, 167391246), (23, 1, 3, 207609299)] rfl rfl (acP pr_2 (acP pr_4 (aoP pr_8))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1265 4 903
+    [(5, 1, 2, 211048127), (11, 1, 2, 167391246), (23, 1, 3, 207609299)] (acP pr_2 (acP pr_4 (aoP pr_8)))
 lemma pr_148 : Pr 255797413 :=
-  @pc3 _ 1572 4 804 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 127898706), (3, 1, 2, 222390808), (131, 1, 2, 80259634)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_27))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1572 4 804
+    [(2, 2, 2, 127898706), (3, 1, 2, 222390808), (131, 1, 2, 80259634)] (acP pr_0 (acP pr_1 (aoP pr_27)))
 lemma pr_149 : Pr 262817167 :=
-  @pc2 _ 43802861 4 (ltB rfl) (ltB rfl)
-    [(43802861, 1, 2, 196069950)] rfl rfl (aoP pr_141) rfl
+  pc2 43802861 4
+    [(43802861, 1, 2, 196069950)] (aoP pr_141)
 lemma pr_150 : Pr 313968931 :=
-  @pc3 _ 930 4 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 156984465), (3, 1, 2, 294534465), (5, 1, 2, 252619919), (31, 1, 2, 7684257)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_10)))) rfl (Or.inl (ltB rfl))
+  pc3 930 4 0
+    [(2, 1, 2, 156984465), (3, 1, 2, 294534465), (5, 1, 2, 252619919), (31, 1, 2, 7684257)] (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_10))))
 lemma pr_151 : Pr 377604937 :=
-  @pc3 _ 4104 4 1720 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 3, 5, 188802468), (3, 3, 2, 49904806), (19, 1, 2, 147657148)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_7))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 4104 4 1720
+    [(2, 3, 5, 188802468), (3, 3, 2, 49904806), (19, 1, 2, 147657148)] (acP pr_0 (acP pr_1 (aoP pr_7)))
 lemma pr_152 : Pr 480172109 :=
-  @pc2 _ 9234079 4 (ltB rfl) (ltB rfl)
-    [(9234079, 1, 2, 411694686)] rfl rfl (aoP pr_129) rfl
+  pc2 9234079 4
+    [(9234079, 1, 2, 411694686)] (aoP pr_129)
 lemma pr_153 : Pr 626752201 :=
-  @pc2 _ 1044587 4 (ltB rfl) (ltB rfl)
-    [(1044587, 1, 2, 559898322)] rfl rfl (aoP pr_114) rfl
+  pc2 1044587 4
+    [(1044587, 1, 2, 559898322)] (aoP pr_114)
 lemma pr_154 : Pr 715827883 :=
-  @pc3 _ 1302 4 344 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 357913941), (3, 1, 5, 665198305), (7, 1, 3, 552255240), (31, 1, 2, 381774871)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (aoP pr_10)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1302 4 344
+    [(2, 1, 2, 357913941), (3, 1, 5, 665198305), (7, 1, 3, 552255240), (31, 1, 2, 381774871)] (acP pr_0 (acP pr_1 (acP pr_3 (aoP pr_10))))
 lemma pr_155 : Pr 1002593101 :=
-  @pc3 _ 1668 4 593 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 501296550), (3, 1, 5, 467627826), (139, 1, 2, 106032677)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_28))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1668 4 593
+    [(2, 2, 2, 501296550), (3, 1, 5, 467627826), (139, 1, 2, 106032677)] (acP pr_0 (acP pr_1 (aoP pr_28)))
 lemma pr_156 : Pr v0 :=
-  @pc3 _ 1386 4 1247 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 1073741823), (3, 2, 5, 1642991068), (7, 1, 3, 678693448), (11, 1, 3, 1763801231)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (aoP pr_4)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1386 4 1247
+    [(2, 1, 3, 1073741823), (3, 2, 5, 1642991068), (7, 1, 3, 678693448), (11, 1, 3, 1763801231)] (acP pr_0 (acP pr_1 (acP pr_3 (aoP pr_4))))
 lemma pr_157 : Pr 2414250301 :=
-  @pc3 _ 2100 4 941 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 1207125150), (3, 1, 2, 2286153667), (5, 2, 5, 565197328), (7, 1, 2, 133664780)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_3)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 2100 4 941
+    [(2, 2, 2, 1207125150), (3, 1, 2, 2286153667), (5, 2, 5, 565197328), (7, 1, 2, 133664780)] (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_3))))
 lemma pr_158 : Pr 2817316933 :=
-  @pc2 _ 234776411 4 (ltB rfl) (ltB rfl)
-    [(234776411, 1, 2, 263499972)] rfl rfl (aoP pr_147) rfl
+  pc2 234776411 4
+    [(234776411, 1, 2, 263499972)] (aoP pr_147)
 lemma pr_159 : Pr 3250255669 :=
-  @pc3 _ 4289 4 2947 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(4289, 1, 2, 682891200)] rfl rfl (aoP pr_68) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 4289 4 2947
+    [(4289, 1, 2, 682891200)] (aoP pr_68)
 lemma pr_160 : Pr 4205074673 :=
-  @pc2 _ 262817167 4 (ltB rfl) (ltB rfl)
-    [(262817167, 1, 2, 2392596695)] rfl rfl (aoP pr_149) rfl
+  pc2 262817167 4
+    [(262817167, 1, 2, 2392596695)] (aoP pr_149)
 lemma pr_161 : Pr 4278255361 :=
-  @pc3 _ 3840 4 527 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 8, 11, 2139127680), (3, 1, 3, 4189671065), (5, 1, 2, 2563623834)] rfl rfl (acP pr_0 (acP pr_1 (aoP pr_2))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 3840 4 527
+    [(2, 8, 11, 2139127680), (3, 1, 3, 4189671065), (5, 1, 2, 2563623834)] (acP pr_0 (acP pr_1 (aoP pr_2)))
 lemma pr_162 : Pr 11159356577 :=
-  @pc3 _ 2749 5 1898 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2749, 1, 2, 136211787)] rfl rfl (aoP pr_64) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 2749 5 1898
+    [(2749, 1, 2, 136211787)] (aoP pr_64)
 lemma pr_163 : Pr 11269267733 :=
-  @pc2 _ 2817316933 5 (ltB rfl) (ltB rfl)
-    [(2817316933, 1, 2, 9766698702)] rfl rfl (aoP pr_158) rfl
+  pc2 2817316933 5
+    [(2817316933, 1, 2, 9766698702)] (aoP pr_158)
 lemma pr_164 : Pr 11794919231 :=
-  @pc2 _ 11023289 5 (ltB rfl) (ltB rfl)
-    [(11023289, 1, 2, 8953085557)] rfl rfl (aoP pr_132) rfl
+  pc2 11023289 5
+    [(11023289, 1, 2, 8953085557)] (aoP pr_132)
 lemma pr_165 : Pr 35927061463 :=
-  @pc3 _ 41337 5 1048 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 3, 2, 30615685534), (1531, 1, 2, 33346134247)] rfl rfl (acP pr_1 (aoP pr_55)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 41337 5 1048
+    [(3, 3, 2, 30615685534), (1531, 1, 2, 33346134247)] (acP pr_1 (aoP pr_55))
 lemma pr_166 : Pr 50460896077 :=
-  @pc2 _ 4205074673 5 (ltB rfl) (ltB rfl)
-    [(4205074673, 1, 2, 38101365243)] rfl rfl (aoP pr_160) rfl
+  pc2 4205074673 5
+    [(4205074673, 1, 2, 38101365243)] (aoP pr_160)
 lemma pr_167 : Pr 66745282421 :=
-  @pc3 _ 4405 5 3366 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(5, 1, 2, 14619292536), (881, 1, 2, 11587309937)] rfl rfl (acP pr_2 (aoP pr_46)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 4405 5 3366
+    [(5, 1, 2, 14619292536), (881, 1, 2, 11587309937)] (acP pr_2 (aoP pr_46))
 lemma pr_168 : Pr 77787881659 :=
-  @pc2 _ 480172109 5 (ltB rfl) (ltB rfl)
-    [(480172109, 1, 2, 42367963610)] rfl rfl (aoP pr_152) rfl
+  pc2 480172109 5
+    [(480172109, 1, 2, 42367963610)] (aoP pr_152)
 lemma pr_169 : Pr 83441974621 :=
-  @pc3 _ 11769 5 5041 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 2, 17187527557), (3923, 1, 2, 46775805039)] rfl rfl (acP pr_1 (aoP pr_67)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 11769 5 5041
+    [(3, 1, 2, 17187527557), (3923, 1, 2, 46775805039)] (acP pr_1 (aoP pr_67))
 lemma pr_170 : Pr 134473349011 :=
-  @pc3 _ 7098 5 675 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 67236674505), (3, 1, 3, 127124809406), (7, 1, 2, 62735532095), (13, 2, 2, 22445927429)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (aoP pr_5)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 7098 5 675
+    [(2, 1, 2, 67236674505), (3, 1, 3, 127124809406), (7, 1, 2, 62735532095), (13, 2, 2, 22445927429)] (acP pr_0 (acP pr_1 (acP pr_3 (aoP pr_5))))
 lemma pr_171 : Pr 171286683251 :=
-  @pc2 _ 40302749 5 (ltB rfl) (ltB rfl)
-    [(40302749, 1, 2, 116965248226)] rfl rfl (aoP pr_139) rfl
+  pc2 40302749 5
+    [(40302749, 1, 2, 116965248226)] (aoP pr_139)
 lemma pr_172 : Pr 179265994321 :=
-  @pc3 _ 11760 5 2746 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 11, 89632997160), (3, 1, 2, 62675408702), (5, 1, 2, 136947707042), (7, 2, 2, 116502891926)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_3)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 11760 5 2746
+    [(2, 4, 11, 89632997160), (3, 1, 2, 62675408702), (5, 1, 2, 136947707042), (7, 2, 2, 116502891926)] (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_3))))
 lemma pr_173 : Pr 204521695561 :=
-  @pc3 _ 6552 5 1420 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 3, 11, 102260847780), (3, 2, 2, 9626483876), (7, 1, 5, 105194572584), (13, 1, 2, 93286822555)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (aoP pr_5)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 6552 5 1420
+    [(2, 3, 11, 102260847780), (3, 2, 2, 9626483876), (7, 1, 5, 105194572584), (13, 1, 2, 93286822555)] (acP pr_0 (acP pr_1 (acP pr_3 (aoP pr_5))))
 lemma pr_174 : Pr 392943879511 :=
-  @pc3 _ 7665 5 1162 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 5, 49628070159), (5, 1, 2, 10672236348), (7, 1, 2, 161255905268), (73, 1, 2, 143608071757)] rfl rfl (acP pr_1 (acP pr_2 (acP pr_3 (aoP pr_19)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 7665 5 1162
+    [(3, 1, 5, 49628070159), (5, 1, 2, 10672236348), (7, 1, 2, 161255905268), (73, 1, 2, 143608071757)] (acP pr_1 (acP pr_2 (acP pr_3 (aoP pr_19))))
 lemma pr_175 : Pr 504608960771 :=
-  @pc2 _ 50460896077 5 (ltB rfl) (ltB rfl)
-    [(50460896077, 1, 2, 459228682774)] rfl rfl (aoP pr_166) rfl
+  pc2 50460896077 5
+    [(50460896077, 1, 2, 459228682774)] (aoP pr_166)
 lemma pr_176 : Pr 541203384023 :=
-  @pc3 _ 14398 5 10008 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 5, 270601692011), (23, 1, 2, 18669729669), (313, 1, 2, 504535257575)] rfl rfl (acP pr_0 (acP pr_8 (aoP pr_37))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 14398 5 10008
+    [(2, 1, 5, 270601692011), (23, 1, 2, 18669729669), (313, 1, 2, 504535257575)] (acP pr_0 (acP pr_8 (aoP pr_37)))
 lemma pr_177 : Pr 614671002901 :=
-  @pc3 _ 14425 5 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(5, 2, 3, 225765439948), (577, 1, 2, 349128805276)] rfl rfl (acP pr_2 (aoP pr_43)) rfl (Or.inl (ltB rfl))
+  pc3 14425 5 0
+    [(5, 2, 3, 225765439948), (577, 1, 2, 349128805276)] (acP pr_2 (aoP pr_43))
 lemma pr_178 : Pr 696438947153 :=
-  @pc2 _ 145576703 5 (ltB rfl) (ltB rfl)
-    [(145576703, 1, 2, 308600679634)] rfl rfl (aoP pr_144) rfl
+  pc2 145576703 5
+    [(145576703, 1, 2, 308600679634)] (aoP pr_144)
 lemma pr_179 : Pr 1440528320401 :=
-  @pc3 _ 15600 6 5156 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 17, 720264160200), (3, 1, 2, 526065075050), (5, 2, 2, 1226190251609), (13, 1, 2, 1410552299974)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_5)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 15600 6 5156
+    [(2, 4, 17, 720264160200), (3, 1, 2, 526065075050), (5, 2, 2, 1226190251609), (13, 1, 2, 1410552299974)] (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_5))))
 lemma pr_180 : Pr 1914069896149 :=
-  @pc3 _ 28797 6 4206 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 2, 1523819779248), (29, 1, 2, 117149930051), (331, 1, 2, 28152945410)] rfl rfl (acP pr_1 (acP pr_9 (aoP pr_38))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 28797 6 4206
+    [(3, 1, 2, 1523819779248), (29, 1, 2, 117149930051), (331, 1, 2, 28152945410)] (acP pr_1 (acP pr_9 (aoP pr_38)))
 lemma pr_181 : Pr 2932031007403 :=
-  @pc3 _ 16383 6 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 3, 1415826714131), (43, 1, 2, 2045619679645), (127, 1, 3, 821682259146)] rfl rfl (acP pr_1 (acP pr_13 (aoP pr_26))) rfl (Or.inl (ltB rfl))
+  pc3 16383 6 0
+    [(3, 1, 3, 1415826714131), (43, 1, 2, 2045619679645), (127, 1, 3, 821682259146)] (acP pr_1 (acP pr_13 (aoP pr_26)))
 lemma pr_182 : Pr 4363953127297 :=
-  @pc3 _ 18669 6 18102 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 5, 1664058510465), (7, 2, 2, 3112276648924), (127, 1, 3, 4256467697879)] rfl rfl (acP pr_1 (acP pr_3 (aoP pr_26))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 18669 6 18102
+    [(3, 1, 5, 1664058510465), (7, 2, 2, 3112276648924), (127, 1, 3, 4256467697879)] (acP pr_1 (acP pr_3 (aoP pr_26)))
 lemma pr_183 : Pr v1 :=
-  @pc3 _ 18963 6 16044 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 2, 3, 1318630429302), (7, 2, 2, 1256508922715), (43, 1, 3, 3052431025080)] rfl rfl (acP pr_1 (acP pr_3 (aoP pr_13))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 18963 6 16044
+    [(3, 2, 3, 1318630429302), (7, 2, 2, 1256508922715), (43, 1, 3, 3052431025080)] (acP pr_1 (acP pr_3 (aoP pr_13)))
 lemma pr_184 : Pr 0x924925b6db7 :=
-  @pc3 _ 22517 6 3844 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(11, 1, 3, 2418291950755), (23, 1, 2, 9095279346109), (89, 1, 3, 747360112689)] rfl rfl (acP pr_4 (acP pr_8 (aoP pr_21))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 22517 6 3844
+    [(11, 1, 3, 2418291950755), (23, 1, 2, 9095279346109), (89, 1, 3, 747360112689)] (acP pr_4 (acP pr_8 (aoP pr_21)))
 lemma pr_185 : Pr 0xba1954f38bb :=
-  @pc2 _ 11159356577 6 (ltB rfl) (ltB rfl)
-    [(11159356577, 1, 2, 8151545640516)] rfl rfl (aoP pr_162) rfl
+  pc2 11159356577 6
+    [(11159356577, 1, 2, 8151545640516)] (aoP pr_162)
 lemma pr_186 : Pr 0xbd3a38ac56d :=
-  @pc3 _ 600823 6 13367 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(600823, 1, 2, 9003640518817)] rfl rfl (aoP pr_111) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 600823 6 13367
+    [(600823, 1, 2, 9003640518817)] (aoP pr_111)
 lemma pr_187 : Pr 0xc4df290267d :=
-  @pc3 _ 35359 6 31687 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(19, 1, 2, 0x92f9f058a3d), (1861, 1, 2, 0xabcb37ea5b7)] rfl rfl (acP pr_7 (aoP pr_59)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 35359 6 31687
+    [(19, 1, 2, 0x92f9f058a3d), (1861, 1, 2, 0xabcb37ea5b7)] (acP pr_7 (aoP pr_59))
 lemma pr_188 : Pr 0xfcce6105b99 :=
-  @pc3 _ 32347 6 15980 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(7, 1, 2, 0xc05118ec4ce), (4621, 1, 2, 8168371392087)] rfl rfl (acP pr_3 (aoP pr_69)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 32347 6 15980
+    [(7, 1, 2, 0xc05118ec4ce), (4621, 1, 2, 8168371392087)] (acP pr_3 (aoP pr_69))
 lemma pr_189 : Pr 68629840493971 :=
-  @pc2 _ 11269267733 6 (ltB rfl) (ltB rfl)
-    [(11269267733, 1, 2, 25637713281706)] rfl rfl (aoP pr_163) rfl
+  pc2 11269267733 6
+    [(11269267733, 1, 2, 25637713281706)] (aoP pr_163)
 lemma pr_190 : Pr 0x60d5d85bb3b5 :=
-  @pc3 _ 60060 6 22520 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 53235787094490), (3, 1, 2, 18971060058171), (5, 1, 3, 52105598058094), (7, 1, 2, 32998401098555), (11, 1, 2, 31372342370854), (13, 1, 2, 57053264177554)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (acP pr_4 (aoP pr_5)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 60060 6 22520
+    [(2, 2, 2, 53235787094490), (3, 1, 2, 18971060058171), (5, 1, 3, 52105598058094), (7, 1, 2, 32998401098555), (11, 1, 2, 31372342370854), (13, 1, 2, 57053264177554)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (acP pr_4 (aoP pr_5))))))
 lemma pr_191 : Pr 0x8425296b5bdf :=
-  @pc3 _ 57330 6 34984 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 72647571779055), (3, 2, 5, 46909184148494), (5, 1, 2, 0x69d0ef89297f), (7, 2, 3, 0x7c7b02637a2e), (13, 1, 2, 79784368984937)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (aoP pr_5))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 57330 6 34984
+    [(2, 1, 3, 72647571779055), (3, 2, 5, 46909184148494), (5, 1, 2, 0x69d0ef89297f), (7, 2, 3, 0x7c7b02637a2e), (13, 1, 2, 79784368984937)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (aoP pr_5)))))
 lemma pr_192 : Pr 0xe70a8f998d77 :=
-  @pc2 _ 66745282421 6 (ltB rfl) (ltB rfl)
-    [(66745282421, 1, 2, 0xce977c1f71f1)] rfl rfl (aoP pr_167) rfl
+  pc2 66745282421 6
+    [(66745282421, 1, 2, 0xce977c1f71f1)] (aoP pr_167)
 lemma pr_193 : Pr 0x48ec17528a16d :=
-  @pc3 _ 196653 7 104343 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 2, 595384883605611), (65551, 1, 2, 0x62cc6d2ba386)] rfl rfl (acP pr_1 (aoP pr_92)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 196653 7 104343
+    [(3, 1, 2, 595384883605611), (65551, 1, 2, 0x62cc6d2ba386)] (acP pr_1 (aoP pr_92))
 lemma pr_194 : Pr 0x2bb1d40efc3f21 :=
-  @pc3 _ 305504 7 106664 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 5, 3, 6149474170576784), (9547, 1, 2, 5485126361579149)] rfl rfl (acP pr_0 (aoP pr_75)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 305504 7 106664
+    [(2, 5, 3, 6149474170576784), (9547, 1, 2, 5485126361579149)] (acP pr_0 (aoP pr_75))
 lemma pr_195 : Pr 0x2d7dd0dea893e5 :=
-  @pc3 _ 249868 7 219821 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 6402354997119474), (62467, 1, 2, 0x7489202060eba)] rfl rfl (acP pr_0 (aoP pr_90)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 249868 7 219821
+    [(2, 2, 2, 6402354997119474), (62467, 1, 2, 0x7489202060eba)] (acP pr_0 (aoP pr_90))
 lemma pr_196 : Pr 0x30a071d5a25eb5 :=
-  @pc3 _ 480527 7 28883 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(480527, 1, 2, 9187117035387268)] rfl rfl (aoP pr_108) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 480527 7 28883
+    [(480527, 1, 2, 9187117035387268)] (aoP pr_108)
 lemma pr_197 : Pr v2 :=
-  @pc3 _ 885780 8 16587 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 0xb8959108ed89be), (3, 2, 2, 0xdebe17f0199318), (5, 1, 2, 84035159099052358), (7, 1, 2, 0xb7e2dde4bdc9b9), (19, 1, 2, 0x6be929776f4c97), (37, 1, 2, 0xc55af8211c9516)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (acP pr_7 (aoP pr_11)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 885780 8 16587
+    [(2, 2, 2, 0xb8959108ed89be), (3, 2, 2, 0xdebe17f0199318), (5, 1, 2, 84035159099052358), (7, 1, 2, 0xb7e2dde4bdc9b9), (19, 1, 2, 0x6be929776f4c97), (37, 1, 2, 0xc55af8211c9516)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (acP pr_7 (aoP pr_11))))))
 lemma pr_198 : Pr v3 :=
-  @pc2 _ 0xc4df290267d 8 (ltB rfl) (ltB rfl)
-    [(0xc4df290267d, 1, 3, 0x3e1c336e8724f07)] rfl rfl (aoP pr_187) rfl
+  pc2 0xc4df290267d 8
+    [(0xc4df290267d, 1, 3, 0x3e1c336e8724f07)] (aoP pr_187)
 lemma pr_199 : Pr v4 :=
-  @pc3 _ 926838 8 0 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 0x49249249b6db6db), (3, 2, 5, 0x61861864f3cf3cf), (11, 1, 3, 0x60ba45fb7429d63), (31, 1, 2, 0x4343c7ace62982a), (151, 1, 3, 0x84d75f73d51aba6)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_4 (acP pr_10 (aoP pr_29))))) rfl (Or.inl (ltB rfl))
+  pc3 926838 8 0
+    [(2, 1, 3, 0x49249249b6db6db), (3, 2, 5, 0x61861864f3cf3cf), (11, 1, 3, 0x60ba45fb7429d63), (31, 1, 2, 0x4343c7ace62982a), (151, 1, 3, 0x84d75f73d51aba6)] (acP pr_0 (acP pr_1 (acP pr_4 (acP pr_10 (aoP pr_29)))))
 lemma pr_200 : Pr 0xa68ddf17b496fbd :=
-  @pc2 _ 1914069896149 8 (ltB rfl) (ltB rfl)
-    [(1914069896149, 1, 2, 0x8d4a22a9dcb1fd5)] rfl rfl (aoP pr_180) rfl
+  pc2 1914069896149 8
+    [(1914069896149, 1, 2, 0x8d4a22a9dcb1fd5)] (aoP pr_180)
 lemma pr_201 : Pr v5 :=
-  @pc3 _ 1133670 8 289032 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 0x565aab74adeb509), (3, 1, 3, 0xaab88a3962c6804), (5, 1, 2, 0x4729dd497e4d91d), (23, 1, 2, 0x9c2db47867500a0), (31, 1, 2, 0x79851da02705ded), (53, 1, 2, 0x25a36224eb37e8f)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_8 (acP pr_10 (aoP pr_15)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1133670 8 289032
+    [(2, 1, 2, 0x565aab74adeb509), (3, 1, 3, 0xaab88a3962c6804), (5, 1, 2, 0x4729dd497e4d91d), (23, 1, 2, 0x9c2db47867500a0), (31, 1, 2, 0x79851da02705ded), (53, 1, 2, 0x25a36224eb37e8f)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_8 (acP pr_10 (aoP pr_15))))))
 lemma pr_202 : Pr v6 :=
-  @pc3 _ 1551550 8 777556 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 0xfffffffffffffff), (5, 2, 3, 0x14a36154d2453792), (7, 1, 3, 0x1936edab0ecf4b0d), (11, 1, 3, 0x29d8c1b1b17e3d8), (13, 1, 3, 0x627ae8841121318), (31, 1, 3, 0x960d1a9d29693d)] rfl rfl (acP pr_0 (acP pr_2 (acP pr_3 (acP pr_4 (acP pr_5 (aoP pr_10)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1551550 8 777556
+    [(2, 1, 3, 0xfffffffffffffff), (5, 2, 3, 0x14a36154d2453792), (7, 1, 3, 0x1936edab0ecf4b0d), (11, 1, 3, 0x29d8c1b1b17e3d8), (13, 1, 3, 0x627ae8841121318), (31, 1, 3, 0x960d1a9d29693d)] (acP pr_0 (acP pr_2 (acP pr_3 (acP pr_4 (acP pr_5 (aoP pr_10))))))
 lemma pr_203 : Pr v7 :=
-  @pc3 _ 2018580 8 260857 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 0x37c542e748794cca), (3, 1, 2, 0x3871c61019d01c75), (5, 1, 2, 0x58466b85fb710d50), (17, 1, 2, 0x140889f220893b95), (1979, 1, 2, 0xc295bcded23a872)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_6 (aoP pr_60))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 2018580 8 260857
+    [(2, 2, 2, 0x37c542e748794cca), (3, 1, 2, 0x3871c61019d01c75), (5, 1, 2, 0x58466b85fb710d50), (17, 1, 2, 0x140889f220893b95), (1979, 1, 2, 0xc295bcded23a872)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_6 (aoP pr_60)))))
 lemma pr_204 : Pr v8 :=
-  @pc3 _ 2851206 8 876116 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 0x4210a5295ad6bdef), (3, 1, 5, 0x27c75f22561de4bd), (17, 1, 2, 0x110c8cafd560b524), (27953, 1, 3, 0x6230799f54ac4e64)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_6 (aoP pr_81)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 2851206 8 876116
+    [(2, 1, 3, 0x4210a5295ad6bdef), (3, 1, 5, 0x27c75f22561de4bd), (17, 1, 2, 0x110c8cafd560b524), (27953, 1, 3, 0x6230799f54ac4e64)] (acP pr_0 (acP pr_1 (acP pr_6 (aoP pr_81))))
 lemma pr_205 : Pr v9 :=
-  @pc3 _ 4874880 8 3327832 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 7, 11, 0x7ebadf07710f1f40), (3, 1, 2, 0xae096965504e0790), (5, 1, 5, 0x9e13b83e312f8d78), (2539, 1, 2, 0x606fbd4c3a20d951)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_62)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 4874880 8 3327832
+    [(2, 7, 11, 0x7ebadf07710f1f40), (3, 1, 2, 0xae096965504e0790), (5, 1, 5, 0x9e13b83e312f8d78), (2539, 1, 2, 0x606fbd4c3a20d951)] (acP pr_0 (acP pr_1 (acP pr_2 (aoP pr_62))))
 lemma pr_206 : Pr v10 :=
-  @pc3 _ 10304860 9 8357968 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 0x8fd478bf4d164376), (5, 1, 2, 0xa45fe41733b37f16), (29, 1, 2, 0x617bc7310837038f), (109, 1, 2, 0xee87278bd39ed64f), (163, 1, 2, 0xf3790db6a09c9822)] rfl rfl (acP pr_0 (acP pr_2 (acP pr_9 (acP pr_25 (aoP pr_30))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 10304860 9 8357968
+    [(2, 2, 2, 0x8fd478bf4d164376), (5, 1, 2, 0xa45fe41733b37f16), (29, 1, 2, 0x617bc7310837038f), (109, 1, 2, 0xee87278bd39ed64f), (163, 1, 2, 0xf3790db6a09c9822)] (acP pr_0 (acP pr_2 (acP pr_9 (acP pr_25 (aoP pr_30)))))
 lemma pr_207 : Pr v11 :=
-  @pc3 _ 3871654 9 2265164 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 0x114c59f4d11578a81), (1935827, 1, 2, 0x151c399223c798907)] rfl rfl (acP pr_0 (aoP pr_123)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 3871654 9 2265164
+    [(2, 1, 2, 0x114c59f4d11578a81), (1935827, 1, 2, 0x151c399223c798907)] (acP pr_0 (aoP pr_123))
 lemma pr_208 : Pr v12 :=
-  @pc3 _ 40028820 9 35869740 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 0x4925048d58427aaa9a), (3, 1, 2, 0x163da0c86fc1b46d8), (5, 1, 2, 0x69002ce444fbd10a4c), (13, 1, 2, 0xf97ce3e2caaa80b54), (19, 1, 2, 0x626ec3a2d55d7cd3d0), (37, 1, 2, 0x4df12704a8478970aa), (73, 1, 2, 0x1735a25a54213dec46)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_5 (acP pr_7 (acP pr_11 (aoP pr_19))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 40028820 9 35869740
+    [(2, 2, 2, 0x4925048d58427aaa9a), (3, 1, 2, 0x163da0c86fc1b46d8), (5, 1, 2, 0x69002ce444fbd10a4c), (13, 1, 2, 0xf97ce3e2caaa80b54), (19, 1, 2, 0x626ec3a2d55d7cd3d0), (37, 1, 2, 0x4df12704a8478970aa), (73, 1, 2, 0x1735a25a54213dec46)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_5 (acP pr_7 (acP pr_11 (aoP pr_19)))))))
 lemma pr_209 : Pr v13 :=
-  @pc3 _ 66751984 10 55712120 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 3, 0x61002b3d2f3f3ddc9b8), (13, 1, 2, 0xae32c7cf66894002ceb), (320923, 1, 2, 0x2d3a91f5c4b9511ee34)] rfl rfl (acP pr_0 (acP pr_5 (aoP pr_106))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 66751984 10 55712120
+    [(2, 4, 3, 0x61002b3d2f3f3ddc9b8), (13, 1, 2, 0xae32c7cf66894002ceb), (320923, 1, 2, 0x2d3a91f5c4b9511ee34)] (acP pr_0 (acP pr_5 (aoP pr_106)))
 lemma pr_210 : Pr v14 :=
-  @pc3 _ 57395520 10 46538506 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 6, 11, 0x6e401fcefcffd5e1ae0), (3, 3, 2, 0x310b89958ac4ed395f1), (5, 1, 2, 0xa285e5748bacfcda82c), (7, 1, 5, 0x91328efc6769d8cd96b), (13, 1, 2, 0x5dbdd6dede5ad1974b6), (73, 1, 2, 0x9a29b04417fbaf2272b)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (acP pr_5 (aoP pr_19)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 57395520 10 46538506
+    [(2, 6, 11, 0x6e401fcefcffd5e1ae0), (3, 3, 2, 0x310b89958ac4ed395f1), (5, 1, 2, 0xa285e5748bacfcda82c), (7, 1, 5, 0x91328efc6769d8cd96b), (13, 1, 2, 0x5dbdd6dede5ad1974b6), (73, 1, 2, 0x9a29b04417fbaf2272b)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (acP pr_5 (aoP pr_19))))))
 lemma pr_211 : Pr v15 :=
-  @pc3 _ 516099056 11 297417194 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 7, 0x155bbd3d9ef8936db5928), (11, 1, 2, 0x1842d2d5b7fb14e947015), (17, 1, 2, 0x352f5d117c85b0714560), (181, 1, 2, 0x10567b008e63f395aaceb), (953, 1, 2, 0x1eabb4c6bfa7e006d1cf6)] rfl rfl (acP pr_0 (acP pr_4 (acP pr_6 (acP pr_31 (aoP pr_48))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 516099056 11 297417194
+    [(2, 4, 7, 0x155bbd3d9ef8936db5928), (11, 1, 2, 0x1842d2d5b7fb14e947015), (17, 1, 2, 0x352f5d117c85b0714560), (181, 1, 2, 0x10567b008e63f395aaceb), (953, 1, 2, 0x1eabb4c6bfa7e006d1cf6)] (acP pr_0 (acP pr_4 (acP pr_6 (acP pr_31 (aoP pr_48)))))
 lemma pr_212 : Pr v16 :=
-  @pc3 _ 288121674 11 60104579 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 0x80447ed238f0580538319), (3, 1, 5, 0x16c95d9311c096e3b5594), (53, 1, 2, 0xfd486d31e0ec142614852), (906043, 1, 2, 0xd207080f163a132cba4b0)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_15 (aoP pr_112)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 288121674 11 60104579
+    [(2, 1, 2, 0x80447ed238f0580538319), (3, 1, 5, 0x16c95d9311c096e3b5594), (53, 1, 2, 0xfd486d31e0ec142614852), (906043, 1, 2, 0xd207080f163a132cba4b0)] (acP pr_0 (acP pr_1 (acP pr_15 (aoP pr_112))))
 lemma pr_213 : Pr v17 :=
-  @pc3 _ 992079843 11 109531063 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 2, 0x161f0d33cd91422e9a7b17), (1607, 1, 2, 0x1d86ba764b1d4ebf40e87c), (205783, 1, 2, 0x17331d66dae769fa438267)] rfl rfl (acP pr_1 (acP pr_56 (aoP pr_101))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 992079843 11 109531063
+    [(3, 1, 2, 0x161f0d33cd91422e9a7b17), (1607, 1, 2, 0x1d86ba764b1d4ebf40e87c), (205783, 1, 2, 0x17331d66dae769fa438267)] (acP pr_1 (acP pr_56 (aoP pr_101)))
 lemma pr_214 : Pr v18 :=
-  @pc2 _ v11 11 (ltB rfl) (ltB rfl)
-    [(v11, 1, 2, 0x5bed256a055e3919a37eed)] rfl rfl (aoP pr_207) rfl
+  pc2 v11 11
+    [(v11, 1, 2, 0x5bed256a055e3919a37eed)] (aoP pr_207)
 lemma pr_215 : Pr v19 :=
-  @pc3 _ 1643853930 12 887181316 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 0xffffffffffffffffffffff), (3, 1, 3, 0x1a32fc218e31125fcdcd14a), (5, 1, 3, 0xa267b26049224e97bcfcd3), (17, 1, 3, 0x1d82a9444f6253b8d5f4c7e), (23, 1, 3, 0x1cd8ddaedc2034889f06354), (353, 1, 3, 0x308601e0ca9a5e0ad9b749), (397, 1, 3, 0x823aee0903a949357f893)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_6 (acP pr_8 (acP pr_39 (aoP pr_40))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1643853930 12 887181316
+    [(2, 1, 3, 0xffffffffffffffffffffff), (3, 1, 3, 0x1a32fc218e31125fcdcd14a), (5, 1, 3, 0xa267b26049224e97bcfcd3), (17, 1, 3, 0x1d82a9444f6253b8d5f4c7e), (23, 1, 3, 0x1cd8ddaedc2034889f06354), (353, 1, 3, 0x308601e0ca9a5e0ad9b749), (397, 1, 3, 0x823aee0903a949357f893)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_6 (acP pr_8 (acP pr_39 (aoP pr_40)))))))
 lemma pr_216 : Pr v20 :=
-  @pc3 _ 1153521603 12 840574466 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 2, 3, 0x4a2b80228f6b1611eec6cf1), (13, 1, 2, 0x3d7d36402c9e47861a54ea4), (29, 1, 2, 0x8792648adb9ad76e378fef), (109, 1, 2, 0x258d41b22903e9c2cf91fca), (3119, 1, 2, 0x3d7bc1bc3d5aca265b92b72)] rfl rfl (acP pr_1 (acP pr_5 (acP pr_9 (acP pr_25 (aoP pr_66))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 1153521603 12 840574466
+    [(3, 2, 3, 0x4a2b80228f6b1611eec6cf1), (13, 1, 2, 0x3d7d36402c9e47861a54ea4), (29, 1, 2, 0x8792648adb9ad76e378fef), (109, 1, 2, 0x258d41b22903e9c2cf91fca), (3119, 1, 2, 0x3d7bc1bc3d5aca265b92b72)] (acP pr_1 (acP pr_5 (acP pr_9 (acP pr_25 (aoP pr_66)))))
 lemma pr_217 : Pr v21 :=
-  @pc3 _ 2072529900 12 1966954158 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 0x48b6aca141fb6a2b1f8d5e2), (3, 2, 11, 0x3d9c121d085ada21f8ee886), (5, 2, 2, 0x6316bc3dea2416db3417163), (7, 1, 3, 0x90e68ecc1d378243398d7bc), (61, 1, 2, 0x252216b34e0dffda69fd62d), (5393, 1, 2, 0x672c5f6a7146fb6f6e31c38)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (acP pr_17 (aoP pr_70)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 2072529900 12 1966954158
+    [(2, 2, 2, 0x48b6aca141fb6a2b1f8d5e2), (3, 2, 11, 0x3d9c121d085ada21f8ee886), (5, 2, 2, 0x6316bc3dea2416db3417163), (7, 1, 3, 0x90e68ecc1d378243398d7bc), (61, 1, 2, 0x252216b34e0dffda69fd62d), (5393, 1, 2, 0x672c5f6a7146fb6f6e31c38)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_3 (acP pr_17 (aoP pr_70))))))
 lemma pr_218 : Pr v22 :=
-  @pc3 _ 2812102482 12 23198084 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 0x16d430d273d246aa6dd0539d), (3, 1, 5, 0xf512e2448344364a13c4111), (7, 1, 5, 0x1fbd9fa67a979216bdd798c8), (1151, 1, 2, 0x1491da035a768f2836973671), (58171, 1, 2, 0x13344591b809f7fbd40712f4)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_51 (aoP pr_88))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 2812102482 12 23198084
+    [(2, 1, 2, 0x16d430d273d246aa6dd0539d), (3, 1, 5, 0xf512e2448344364a13c4111), (7, 1, 5, 0x1fbd9fa67a979216bdd798c8), (1151, 1, 2, 0x1491da035a768f2836973671), (58171, 1, 2, 0x13344591b809f7fbd40712f4)] (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_51 (aoP pr_88)))))
 lemma pr_219 : Pr v23 :=
-  @pc3 _ 13014175140 13 5044483216 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 0x72c95bd86321e38cb6ce6682e), (3, 2, 2, 0xc0d2ed54016168726166dfa3d), (5, 1, 2, 0x9dbcc20b2ba4f64215a2f14ef), (29, 1, 2, 0x2f6d18b14564b5a073d3d77d), (67, 1, 2, 0xf1a5caea83c167ac383ecb3f), (127, 1, 2, 0x753e7728faffc7e634df75fe9), (293, 1, 2, 0x5fc04ca75dd4a1f1a094c96d1)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_9 (acP pr_18 (acP pr_26 (aoP pr_35))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 13014175140 13 5044483216
+    [(2, 2, 2, 0x72c95bd86321e38cb6ce6682e), (3, 2, 2, 0xc0d2ed54016168726166dfa3d), (5, 1, 2, 0x9dbcc20b2ba4f64215a2f14ef), (29, 1, 2, 0x2f6d18b14564b5a073d3d77d), (67, 1, 2, 0xf1a5caea83c167ac383ecb3f), (127, 1, 2, 0x753e7728faffc7e634df75fe9), (293, 1, 2, 0x5fc04ca75dd4a1f1a094c96d1)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_9 (acP pr_18 (acP pr_26 (aoP pr_35)))))))
 lemma pr_220 : Pr v24 :=
-  @pc2 _ v20 13 (ltB rfl) (ltB rfl)
-    [(v20, 1, 2, 0x17d81367c7de9e5751899aed2c)] rfl rfl (aoP pr_216) rfl
+  pc2 v20 13
+    [(v20, 1, 2, 0x17d81367c7de9e5751899aed2c)] (aoP pr_216)
 lemma pr_221 : Pr v25 :=
-  @pc3 _ 163115731548 14 73650450352 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 0x2c47a9ad66e24d169379cf6de36), (3, 2, 2, 0x280152e05580db2e54078837504), (7, 1, 2, 0x4729c354f2ef819ddc19d8f3cbd), (11, 1, 2, 0x3eb16c6ab0bf1dd4ea340e576d), (73, 1, 2, 0x28a07ead4947d53377882e54ced), (463, 1, 2, 0x34e66870fa3c244add855e736c4), (1741, 1, 2, 0x3796dd13ef70d6d83d5546c238)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_4 (acP pr_19 (acP pr_42 (aoP pr_57))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 163115731548 14 73650450352
+    [(2, 2, 2, 0x2c47a9ad66e24d169379cf6de36), (3, 2, 2, 0x280152e05580db2e54078837504), (7, 1, 2, 0x4729c354f2ef819ddc19d8f3cbd), (11, 1, 2, 0x3eb16c6ab0bf1dd4ea340e576d), (73, 1, 2, 0x28a07ead4947d53377882e54ced), (463, 1, 2, 0x34e66870fa3c244add855e736c4), (1741, 1, 2, 0x3796dd13ef70d6d83d5546c238)] (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_4 (acP pr_19 (acP pr_42 (aoP pr_57)))))))
 lemma pr_222 : Pr v26 :=
-  @pc3 _ 186927321672 14 106391511058 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 3, 5, 0x800de072dc7befaad1080fa894c), (3, 4, 2, 0xc616519f9c1b842bab4fa8251ae), (7, 1, 2, 0x360977e796b62591f449299dbc0), (13, 1, 2, 0xfa237efce12d7aeeb588b9f54c9), (19, 1, 2, 0x3d70a3e619f509fd2b35612879e), (166841, 1, 2, 0xc8013f2f5cf934f78bec81fe602)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_5 (acP pr_7 (aoP pr_99)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 186927321672 14 106391511058
+    [(2, 3, 5, 0x800de072dc7befaad1080fa894c), (3, 4, 2, 0xc616519f9c1b842bab4fa8251ae), (7, 1, 2, 0x360977e796b62591f449299dbc0), (13, 1, 2, 0xfa237efce12d7aeeb588b9f54c9), (19, 1, 2, 0x3d70a3e619f509fd2b35612879e), (166841, 1, 2, 0xc8013f2f5cf934f78bec81fe602)] (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_5 (acP pr_7 (aoP pr_99))))))
 lemma pr_223 : Pr v27 :=
-  @pc2 _ v17 15 (ltB rfl) (ltB rfl)
-    [(v17, 1, 2, 0x694ac5aa4e7aa5efd620054c5df51)] rfl rfl (aoP pr_213) rfl
+  pc2 v17 15
+    [(v17, 1, 2, 0x694ac5aa4e7aa5efd620054c5df51)] (aoP pr_213)
 lemma pr_224 : Pr v28 :=
-  @pc3 _ 333618915754403 15 26372054043505 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(1304231, 1, 2, 0x55e109135badb8a5de713d2a536cb), (255797413, 1, 2, 0xd2b59116fff13b925d5932e9ab37)] rfl rfl (acP pr_117 (aoP pr_148)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 333618915754403 15 26372054043505
+    [(1304231, 1, 2, 0x55e109135badb8a5de713d2a536cb), (255797413, 1, 2, 0xd2b59116fff13b925d5932e9ab37)] (acP pr_117 (aoP pr_148))
 lemma pr_225 : Pr v29 :=
-  @pc3 _ 46540253655131 15 24865718246449 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(1540151, 1, 2, 0x1ed18c5efd41692078aac1d7749d5), (30217981, 1, 2, 0x1e307435510414b24640b5e739444c)] rfl rfl (acP pr_120 (aoP pr_138)) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 46540253655131 15 24865718246449
+    [(1540151, 1, 2, 0x1ed18c5efd41692078aac1d7749d5), (30217981, 1, 2, 0x1e307435510414b24640b5e739444c)] (acP pr_120 (aoP pr_138))
 lemma pr_226 : Pr v30 :=
-  @pc2 _ v28 16 (ltB rfl) (ltB rfl)
-    [(v28, 1, 2, 0x14676f8a96d90f17f89de6754f8a50c)] rfl rfl (aoP pr_224) rfl
+  pc2 v28 16
+    [(v28, 1, 2, 0x14676f8a96d90f17f89de6754f8a50c)] (aoP pr_224)
 lemma pr_227 : Pr v31 :=
-  @pc3 _ 0xbd3a38ac56d 16 0x99fa7dd21ae (ltB rfl) (ltB rfl) (ltB rfl)
-    [(0xbd3a38ac56d, 1, 2, 0x151fe3eb05e6f3776fe01164bac08f2)] rfl rfl (aoP pr_186) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0xbd3a38ac56d 16 0x99fa7dd21ae
+    [(0xbd3a38ac56d, 1, 2, 0x151fe3eb05e6f3776fe01164bac08f2)] (aoP pr_186)
 lemma pr_228 : Pr v32 :=
-  @pc2 _ v29 17 (ltB rfl) (ltB rfl)
-    [(v29, 1, 2, 0xae921735ecde323b99ad32ec0a66ffb49)] rfl rfl (aoP pr_225) rfl
+  pc2 v29 17
+    [(v29, 1, 2, 0xae921735ecde323b99ad32ec0a66ffb49)] (aoP pr_225)
 lemma pr_229 : Pr v33 :=
-  @pc3 _ 0x2bb1d40efc3f21 18 9782206412114392 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(0x2bb1d40efc3f21, 1, 2, 0x1d2ca4cc13f57b390022e8a627640a4eca1)] rfl rfl (aoP pr_194) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0x2bb1d40efc3f21 18 9782206412114392
+    [(0x2bb1d40efc3f21, 1, 2, 0x1d2ca4cc13f57b390022e8a627640a4eca1)] (aoP pr_194)
 lemma pr_230 : Pr v34 :=
-  @pc2 _ v30 18 (ltB rfl) (ltB rfl)
-    [(v30, 1, 2, 0x1e7cfe7181758482425ed030a8c01cc17d72)] rfl rfl (aoP pr_226) rfl
+  pc2 v30 18
+    [(v30, 1, 2, 0x1e7cfe7181758482425ed030a8c01cc17d72)] (aoP pr_226)
 lemma pr_231 : Pr v35 :=
-  @pc3 _ 561731373148572 19 433299645381796 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 2, 2, 0x32fce1cab2de9c732b41e3cca7340da04c6f2), (3, 2, 2, 0x144c4c8e9794559e9ca324d3253a9c3c60666), (11, 1, 2, 0x5f357d66482d4f54ee2e34b2f9c730754f5ae), (17, 1, 2, 0x65e9c9e85996cf36dab1a3b83eb96edd89d8a), (83441974621, 1, 2, 0x15bff419d15f4cce375a3668c6a378116b0d4)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_4 (acP pr_6 (aoP pr_169))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 561731373148572 19 433299645381796
+    [(2, 2, 2, 0x32fce1cab2de9c732b41e3cca7340da04c6f2), (3, 2, 2, 0x144c4c8e9794559e9ca324d3253a9c3c60666), (11, 1, 2, 0x5f357d66482d4f54ee2e34b2f9c730754f5ae), (17, 1, 2, 0x65e9c9e85996cf36dab1a3b83eb96edd89d8a), (83441974621, 1, 2, 0x15bff419d15f4cce375a3668c6a378116b0d4)] (acP pr_0 (acP pr_1 (acP pr_4 (acP pr_6 (aoP pr_169)))))
 lemma pr_232 : Pr v36 :=
-  @pc3 _ 0xb798ac0bca350 20 0x88edf20de57ed (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 5, 0x1576c86b84b00a7e5267550a4ddd1dc4dad6d58), (11, 1, 2, 0xbe399785e3d71874e340df6667e6d6842a4464), (61, 1, 2, 0x50b7c5b85e899fb51d7ab3e77005fe595ad6a2), (103, 1, 2, 0xcf456392d2bedfa1f3a4217d676849283f2fed), (311, 1, 2, 0x89c7a0b319d3afe5538e4aab975972e2768b65), (9391691, 1, 2, 0x171d5ab479a470074343e59f66c07f4706e19c2)] rfl rfl (acP pr_0 (acP pr_4 (acP pr_17 (acP pr_23 (acP pr_36 (aoP pr_130)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0xb798ac0bca350 20 0x88edf20de57ed
+    [(2, 4, 5, 0x1576c86b84b00a7e5267550a4ddd1dc4dad6d58), (11, 1, 2, 0xbe399785e3d71874e340df6667e6d6842a4464), (61, 1, 2, 0x50b7c5b85e899fb51d7ab3e77005fe595ad6a2), (103, 1, 2, 0xcf456392d2bedfa1f3a4217d676849283f2fed), (311, 1, 2, 0x89c7a0b319d3afe5538e4aab975972e2768b65), (9391691, 1, 2, 0x171d5ab479a470074343e59f66c07f4706e19c2)] (acP pr_0 (acP pr_4 (acP pr_17 (acP pr_23 (acP pr_36 (aoP pr_130))))))
 lemma pr_233 : Pr v37 :=
   prime_of_morr_cube (F := 0x8438afed44f9d6) (d := 3) (invD := 0x21a352938f01477db666634badc402a344f977826) (t1 := 0x5969be164ddb23) (t2 := 0x2acef1d6f71eb4)
     rfl (ltB rfl) (ltB rfl) (ltB rfl)
     rfl [⟨2, 1, 2, 1, [(6, 1351, 780), (20127, 0x2cb274ebb5c03b6e9592c440806d732201a5598b7, 0x3a6f0755046f7f9fcd5e2d3df86eb663861fbbb7c), (31658, v38, v39), (53309, 0x5121a74b0c4fb30771919d272522c91e49cf7d5a0, 0x2723db56f85a94dc649cc00a9e3eef1e85022141), (26514, v40, v41), (13106, v42, v43), (40496, v44, v45), (38080, v46, v47), (32412, v48, v49), (61126, v50, v51), (26738, 1, 0)], v52, 0, [(3, 26, 15), (10063, 0x5d3d90ae1d313024effbf4ebaf6705717ab2ab31, 0x6363c41f8822fde413263a0f5e6505d2b89ad853d), (48597, 0x4c202f1bbe377a27458d2bae7d5f7d80dabb9211, 0x5a7ae8b7bb2c807f2588d4fedbedc5cee03df6121), (26654, 0x44ee2167e5139bf00f27fd9141d0d46f9a159b008, 0x4bcd5dc988054506a5e1f2a70109192e8560c3bbb), (46025, 0x463260ce135a5cb230e445ce29bf047e59703b311, 0x37a297fd7d94c954b0f94c948563f884a1d3062b5), (6553, 0x458fa22b98302ab03f0a1a0eed99aa02413233fb7, 0x1f71acb7ecdaea9e13bfa02750c0572e9b4e00834), (20248, 0x1863d05305781d2ee7af358f4273c09f7d38563c9, 0x1c1c268c38a4483181948b9c9f98cf0681f66912d), (19040, 0xd33ed9d1b72efc1a37833298a0b677d284f79310, 0x113545bfb083f8bfaca2a2c6ab342a0450fdc87d1), (16206, 0x2ae7ab21c9424c833010fdc3ec84a8cbef0a7886d, 0x4233215c4d38ac0ac544590f3fe571c09cb09a052), (30563, 0x41777fb6b5f3a88bb4b95182b755cf3d97a3711fc, 0x51329bd73e1e39167851c45305b2876af2d641067), (13369, v52, 0)], false, v53⟩, ⟨3, 1, 0x2e935ea4ed643b9a5f03ebf2a1d4526be9596a65d, 0x3e19d38691dafa23295a8fee2d1b188fe1cc8ddd0, [(6, 0x26bb2a8ceb98c7eedee87ef4170d1abf057a958f3, 0x27150d002074a5dd39859dd085e238f0aab35084c), (20127, 0x1077818e02ef9a30d93a653e3c3d4ba8dae939f76, 0x1732bcc51790d9306e3b2beddfa469fb4b02497a4), (31658, 0x23d33f4da371935bc5f4823c34a721b47d95a79d6, 0x81b5db2304ac5c4d23ffa7ebbdfdd03f6c1911dd), (53309, 0x198054bfd66b5835e54f64f4e4fd3ec68429b10bc, 0x2e18b3aefff7093f675fa200f0c88b0d2075e5f5b), (26514, 0x277353701316ebe6b1ee1ffdd9a92ee6adcff4f8f, 0xe76fabcf4301b21bc7222fa5ebb61dfd25e190d9), (13106, 0x5fab05371f21412e102098aa264b510a57660eaf0, 0x144696d41a75cf7c033749c44cd890aa33f485abc), (40496, 0x6439193a0e4806d7eb25029b1b434e1486fb1fa67, 0x3aec8e1016d7041337f742de80a5dea2e0332fcfa), (38080, 0x5bbe06a50426a40c09ab3e345e5bcacb19c0cb284, 0x4b815f03bcfefc496eba88ff11896e614ccce4a05), (32412, 0x6437327a0ddb9028ce9971d6f149c2dcb46eccd89, 0x198a04d14ef517cf1195fa648f44172673d06f9e1), (61126, 0x1649be45b5cc66ef5aac3848ac75e63715e6709cb, 0x61d2b90688181d21a78a963bc58f49258854c214c), (26738, 1, 0)], v53, v54, [(2, 0x1b77bb190f483d682ae80e6e452e723fa3df6621f, 0x509c99f611061863cbd58e8666dbc9bac51ac1fef), (6709, 0x2fa1da2093fc8c5a228a3593950a7a0b807a1269, 0x553c36f1b3d8bbcbbc0ee362a1b928dae1f4b576), (10552, 0x27d3b3c5266bf801ec621f208c2af4c8fba955d9c, 0x5203bc3520a4b57a10d2578c24fd041782cbdd8ef), (61460, 0x4909f324fc31546f4b43ec6a9f2dab52fc793ad0e, 0x416cb63b49dd068852491a7f8dccfb48a6ee4b112), (30683, 0x5a327e87dba498f6a9666c49ab579bf1fc7b002e4, 0x5fb223384473386024be72caa0879bf3c2c8fc287), (26214, 0xa7d1eaba523796a1fd3474b75e00502c3a35f41e, 0x2c8e337bf6a408fd2988cd7d9c4959ac41595aca0), (13498, 0x2fa46d3f1f93565cebe5b0b4d88c4d2d7779cbd3d, 0x4ebb709af9bbbd45f6304cefe6e4364681b419e68), (56384, 0x1856ebb21b252fa4299272c89c625e0e1c4e3cdfd, 0x13cfe9c4515ff4a3f6ee123624c72627afae9e01b), (10804, 0x115d7d7f60b08b1014483f9e628002a89299b2264, 0x2c064ab2c683de7231adf7bb7c259e93c6d941bf1), (20375, 0x38fec9aca5da43be96fd280eb3f28814e55b4f747, 0x51a4bcff84b10740bed01aa2d8e2fc0a05d46d1a4), (30758, v53, v54)], true, 0x28f717a539fe21d787394e65fb223304c285afb7⟩, ⟨7, 1, v55, v52, [(6, 1351, 780), (20127, v56, v57), (31658, v38, v39), (53309, v58, v59), (26514, v40, v41), (13106, v42, v43), (40496, v44, v45), (38080, v46, v47), (32412, v48, v49), (61126, v50, v51), (26738, 1, 0)], v60, v61, [(59049, 0x56edf62ac3377180fd86b0ba1af8001450edccbe0, 0x6356795471d572c2a812c024a906671cded9534ea), (4522, 0x60e59503e3bdc78f36230dc3cbab8696b7a54659d, 0x2e4ac2df73024551c36ed57b24a51fd115e0f1289), (45064, 0x5b5be17910db24a6af02828a0e31648924711c8a8, 0x2feac6eb6e55ed00a36d45ecbc49b58146c95580), (50599, 0x1479483a01a3bbf1858130070472c5ba1af23eb40, 0x482e32bef1de527e1aed01a37dbac9bdf6b2b4c2a), (11234, 0x63a17636ecd2636472984cd6d19f0d7540f515e70, 0xcef8ef889aff4614405c3eac992dfc9b02d419a2), (43234, 0x7655794b82b148ef0c9754cb83cf4731037d09f1, 0x5a8b6f4dc4f1623f5eabe297bc20ef18f85846b40), (24164, 0x3f9123889074dc2c67c7968578254cb2c27e8ff9c, 0x1f9c4956c436949c5340b7f4a9712283fec217dd3), (42079, 0x3b7e06e0e7ee467e84a35a6e8bbff706d54c2e96b, 0x54dafae9e979331ec6aa7bca042e93c9fa5df679), (36819, 0x18cabdd386085d5d5d9d3c0d94cc19b4adeaf49dd, 0x342225ac85cb5c87dbb6b26031ce04f3aa2dd036a), (13182, v60, v61)], true, 0x376c854e33c060b8d47b6bbb761a032b487097b2f⟩, ⟨13, 2, v55, v52, [(6, 1351, 780), (20127, v56, v57), (31658, v38, v39), (53309, v58, v59), (26514, v40, v41), (13106, v42, v43), (40496, v44, v45), (38080, v46, v47), (32412, v48, v49), (61126, v50, v51), (26738, 1, 0)], v62, v63, [(31795, 0x23510dfe6cc153fad11ddaac0599f7f98fbfb95ba, 0x5bedcb4b66e43ea2201be086aff11c38f80591bbd), (42765, 0x11098054d80c80ea38bdbeec522ed49ca6ee4df34, 0x5fc15efd6c12577ad0412be53272806a832aea1d6), (9141, 0x113611b1de8915e3da27b29c9a9f0666dd1ab2771, 0x2b438d712d56838580b5b2709e0c480cd4dee3166), (62534, 0x1f2a52012bc518ba797654c5c25d1cfd8daa8f801, 0x312b1d91bfefe82f4ae32cf35e6cfd2068ac6e11a), (21173, 0x58ab717efe72bda613edbd55ddff91735a0c39cc7, 0x19931d312c265d6222df883a47de34668aa81c251), (8156, 0x352c289b9d9131db9786eb9c40c20d8e7227f83f6, 0xd88bc00b41a9b370181de0079b236380eba9a05f), (23094, 0x9d45997977b162a699bed0a26f950531e336c86f, 0x35a64f23925d3b0aec70e020ed202107392ab22ea), (12575, 0x7242cb22862bf7058fa046605bd5456da277ee72, 0x2b98b03d48e6d64372205f66f3ade9c747b6e7ff1), (50073, 0x22d732e04d8865da42b8848e3ea73f1409b5f5265, 0x1635360d374cfe42298f602d2b03dc941bcfc76a0), (7098, v62, v63)], true, 0x352c568055acdbb81534a4edc42b541f9fc242d45⟩, ⟨53, 1, v55, v52, [(6, 1351, 780), (20127, v56, v57), (31658, v38, v39), (53309, v58, v59), (26514, v40, v41), (13106, v42, v43), (40496, v44, v45), (38080, v46, v47), (32412, v48, v49), (61126, v50, v51), (26738, 1, 0)], v64, v65, [(7798, 0x4cf366ca3eafa76f7b986a278aba6765d524f7cec, 0x27d9e4584aa5716e9d9eb24d8db78cc2c35e0cc35), (61187, 0x3fbd535e0b0e3dea0d0c7fc343065ab963abc41e6, 0x1149707c594bccbd2c9f83c816cb6f642ac7c72ff), (14607, 0x5bc52d2c2c284614aaf5a2aa3616d1e12735d3366, 0x2b4128565734b342b7653509ce5c96039737c9899), (42542, 0xe6eae0ebaf457e4a3f6f932872c0d1a07c5b4fb0, 0x2d92a2610ed1589ee1e760b1317e415722854b9a0), (15085, 0x2fab88f743222ae68ea8851a6fa2471de6b4e7e07, 0x6463f6504371c03fc81ef71241db5b3abda926245), (41569, 0x2a461c3b25e7d0d91b282413a1e4c373db90d25d4, 0x475443ef2ed58024793051487fb8655dc7ceb12bd), (34104, 0x419e1165017f83dca4258c67716359c95156f7f5, 0x3fe39a096976285984f8acb667f2fcb6b945a329a), (50072, 0x5be3bad13f6f29e3ea25c3f52e9c4251edb62d1ef, 0x7dfc8c59db6aab9bfe72b314e775d0d61c5f008b), (45668, 0x4dae9bc744d78b7bde8728f9d1ffcc7ddd43478c1, 0x5fcf9e1f22c325bec68ac366edc68e426eea9b8c0), (22762, v64, v65)], true, 0x26362d3579213aebeb9ce261004ab3892c8c7336f⟩, ⟨79, 1, v55, v52, [(6, 1351, 780), (20127, v56, v57), (31658, v38, v39), (53309, v58, v59), (26514, v40, v41), (13106, v42, v43), (40496, v44, v45), (38080, v46, v47), (32412, v48, v49), (61126, v50, v51), (26738, 1, 0)], v66, v67, [(5232, 0x5c7b2bac6a62e274a90efef081ee68f2b4c6ac971, 0x268179a13cb5bd14ebcbcc5550be2577e8a70dbf5), (12844, 0x5df87341b4833396c42a2ccbfea81d4f469c4684d, 0x498142f5b1e9b4cd9d9d2c2cefac0aaa3a9c738f8), (18925, 0x194cdc6c283f4f4697ccf89475aa95feea6f516d9, 0x3cfac2d81ba4cd3e5db67108a2a880850dd52b1f7), (21904, 0x3e32fb6f84ad2a94884ac7ae713e3f75ab7c526f, 0x53c2e744d5ce23bb9a01238b8df73b454f9c7adef), (28371, 0x5d77bb8d39d787bae16280665c02bf24598048e18, 0x8b547ea67d1353db302272605419e27c2b1d2e6d), (17933, 0x405d33c1ab38f265e2bc98c6b1986612083abf35a, 0x1bd8a8bc3c4c09ec4b114bba0aa169eccee31f272), (37812, 0x5fb7f85a63bb4685c04f0d16ee183284d8001b1a2, 0x14a705ec0459520592f01d9833e861cf235672297), (43547, 0x520a713c0f4b9b7d6721b75df904201b53d1256e7, 0x2c656f80edc7cef86bbb8f0398f28dfd9841ee5a0), (59673, 0x21505b03808bb6420df3ea14909156551a9a219e, 0x355f602e00ffc1c6ba4a9f004bf5013d30e1f3b3f), (12782, v66, v67)], true, 0x24b1fd44527261888d20ddd0394c77369c651e745⟩, ⟨919, 1, v55, v52, [(6, 1351, 780), (20127, v56, v57), (31658, v38, v39), (53309, v58, v59), (26514, v40, v41), (13106, v42, v43), (40496, v44, v45), (38080, v46, v47), (32412, v48, v49), (61126, v50, v51), (26738, 1, 0)], v68, v69, [(449, 0x7de531691b6df614fa766dbf2f82da82d82ffcfa, 0x64487fbcae3a52e3724d6f250cdf51bc165d99a05), (50808, 0x39e2c0c18f44316e87ae148284af8151b5754fa42, 0x24e2e09664fbf94772b3758f628762624b82e04b3), (52686, 0x5928e90da93399b9e1a1a2161a1e350680cb8d60a, 0x489548e946feac796e557a8046dd9bd44a409f3b8), (31620, 0x2eca65d2f6666283e7a545e53750b664a81285075, 0x25c762fb7d07988440114d1ae10e6bb379756624e), (12993, 0xd34217f29b51c72dcf768b65687d29e16e1459c8, 0x3413246fa673b2f205d7e2c5e4a917427ac86bb2e), (6533, 0x4db7602b6f0c087f1f8bc0a9aa6e14ab90904aa65, 0x61dccab8c7a72a1b0dc5e0dc433ab5164607309f7), (31775, 0x6296a28f9842899b213be477360f5d3cb28e6a4dd, 0x467508ad773b84c897f09cf6f5cb9820c97ec04ef), (26777, 0xb754da75d3d28135a6b374bcf4812eb775345deb, 0x21b7a2413baca6be0e6787bf97f762555988837d), (24954, 0xd93334468271bd38f03cbc09743237f4f91b314e, 0x1758b8b111ebc87b3682a8300a3af3356058086d5), (33118, v68, v69)], true, 0x55551d5cd00d8a7635deb1161ebb0b5814fd48c3b⟩, ⟨1091, 1, v55, v52, [(6, 1351, 780), (20127, v56, v57), (31658, v38, v39), (53309, v58, v59), (26514, v40, v41), (13106, v42, v43), (40496, v44, v45), (38080, v46, v47), (32412, v48, v49), (61126, v50, v51), (26738, 1, 0)], v70, v71, [(378, 0x448a51bd5e3b406dd5702228ec177e0d7a6a5d289, 0x30f81572f4edc8d18aa625efe92fe822bd49dab11), (56794, 0x2db74af6b9e4411fd4ee0903d868d2a501eca073e, 0x151dd20a170aff6da892303fccaa8982d390f6f78), (55553, 0x36a87370a442f19f36cbfdeb89e5912bbcc20656b, 0x64bd3d6fb2752e4b29319a910bfdb9e79afb245e7), (15041, 0x3fc77398ee306b6671be9ebcd7332151805c8e7f4, 0x520508156ef94f02c044913aca721b59a4430b438), (47046, 0x3cfb82f8f10aec26405bcad8a5e6d31226056fcea, 0x2be53f0365028f29ca5acde88973a367f26d5058c), (36559, 0x4fec10caf52179f0ce22d23f9ac9a32fa6560effc, 0x5f728e8794c8b0b9b8cc5a4e8b89576086b89add9), (30970, 0x4984bfbb9f6f134858f16bfce37ba47be4028dce7, 0x5c3fb3dbc058d500ec62b9d1ee9766487802581d1), (51088, 0x5e123bd3450109711868cef3ed005743a9e4e99b4, 0x581dd8ec472e4af8e19adaa1404ee340e43bbefd6), (60365, 0x763cd2e1ca0607bdf27d4ab14802909ffa9c0229, 0x63551e18b059727e2296a50da9181d35cc82177e7), (63398, v70, v71)], true, 0xd5357ab82ad4ee1c85df73270edc0bdc6479a1a4⟩, ⟨1249, 1, v55, v52, [(6, 1351, 780), (20127, v56, v57), (31658, v38, v39), (53309, v58, v59), (26514, v40, v41), (13106, v42, v43), (40496, v44, v45), (38080, v46, v47), (32412, v48, v49), (61126, v50, v51), (26738, 1, 0)], v72, v73, [(330, 0x1b8eae03abec360a1d8732f4b5f43db57ad3380bb, 0x3302f855451340058701c04f743c83f44e1fd3478), (61573, 0x1ee1746fd92a24507cecd475ef96c456dd18e6d9f, 0x629586caca07da55b1321a08ed5660626ef87ef0e), (37244, 0x3e1ec734263f844d8c938a325592da95828ad828f, 0x13d4c3958d7de2021f898954f016d81efcd9cb4ec), (30296, 0x396470a0932eedcc62c8da154a4784996210af597, 0x5cb31c883e9575450b3deae81391ecfdf9eb186b0), (56783, 0x54cb51c4b42b0216c3227760b0cab10d1a1bb2183, 0x634b5ef3e72a90edd05bdf37f2c248d85172110ca), (57278, 0x4d9f864091821fe833cb8dfdb05fc69c89526cd05, 0x63a3fe0b40c4bcf83549f21b090dab5e5ed8c4bf6), (2654, 0x17a02057761aacdbcbca51a411eb265d00890ac5a, 0x499a9c734a65163c8a63fe0379e844668be3f7e9b), (1809, 0x4407b85f72f2f43f4853ef423a5454f591565dbff, 0x612cef52f91934b728724ac3ca86522903f0f3535), (62751, 0x2fbba570a1ccf483674532ae5eeb0bb72de0dc4c7, 0x9d0a5009bb3c7e09ccb7474163d9a9f34b951083), (33970, v72, v73)], true, 0x22c5aa1a6e41514cdc11381cc1591ce1e45a3cb35⟩] rfl (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_5 (acP pr_15 (acP pr_20 (acP pr_47 (acP pr_49 (aoP pr_52))))))))) rfl ⟨⟨ltB rfl, ltB rfl⟩, ⟨ltB rfl, ltB rfl⟩⟩
 lemma pr_234 : Pr v74 :=
-  @pc2 _ v31 21 (ltB rfl) (ltB rfl)
-    [(v31, 1, 2, 0x8a9e18db12288ad770f79d15cab5d455ede431a33)] rfl rfl (aoP pr_227) rfl
+  pc2 v31 21
+    [(v31, 1, 2, 0x8a9e18db12288ad770f79d15cab5d455ede431a33)] (aoP pr_227)
 lemma pr_235 : Pr v75 :=
-  @pc3 _ 0xcf3be57be60250 21 5363306005629056 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 4, 19, 0x2177c646b3e96f5584157609c753d0f726385390b8), (3, 2, 2, 0xb272819974da00077680d5cecef758e0ba0173203), (5, 2, 2, 0xaa565bbe9a4ed32e68b127031d79ecc96f265896d), (11, 1, 2, 0x2787cf2ac9f3baa3a3996fc85f169d8b835cee08c1), (41, 1, 2, 0x169c2d3e66bd601423464daedef646f53c4bf2271c), (35927061463, 1, 2, 0x2ae48ee2d13f742559a4965e9f126ac09ef65db6ec)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_4 (acP pr_12 (aoP pr_165)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0xcf3be57be60250 21 5363306005629056
+    [(2, 4, 19, 0x2177c646b3e96f5584157609c753d0f726385390b8), (3, 2, 2, 0xb272819974da00077680d5cecef758e0ba0173203), (5, 2, 2, 0xaa565bbe9a4ed32e68b127031d79ecc96f265896d), (11, 1, 2, 0x2787cf2ac9f3baa3a3996fc85f169d8b835cee08c1), (41, 1, 2, 0x169c2d3e66bd601423464daedef646f53c4bf2271c), (35927061463, 1, 2, 0x2ae48ee2d13f742559a4965e9f126ac09ef65db6ec)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_4 (acP pr_12 (aoP pr_165))))))
 lemma pr_236 : Pr v76 :=
-  @pc3 _ 0x2eb6fd035f14ca0 22 0x1eb8ceb56691516 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 5, 17, 0x863458a437c34fe29761d893d41031700042dbdc9d0), (3, 1, 2, 0xa3f78625dbcfcebe83417d04b3e59fb6bfddd70152b), (7, 1, 2, 0x5c51a5dbc146bda2f5725774a19b49b6b56cec75593), (11, 1, 2, 0x6dc0ab88f5fcf5508fa8fd9fc4bcaa02819c5efe897), (19, 1, 2, 0x20a21fc6960f0f040ecf71fb13df8f4064bbfa9b8a8), (127, 1, 2, 0x59a809053ddb622179587dafa65822e3ea350efdcc), (11794919231, 1, 2, 0x5a78149301da5e47444f2880eafb5501cf4d61b2291)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_4 (acP pr_7 (acP pr_26 (aoP pr_164))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0x2eb6fd035f14ca0 22 0x1eb8ceb56691516
+    [(2, 5, 17, 0x863458a437c34fe29761d893d41031700042dbdc9d0), (3, 1, 2, 0xa3f78625dbcfcebe83417d04b3e59fb6bfddd70152b), (7, 1, 2, 0x5c51a5dbc146bda2f5725774a19b49b6b56cec75593), (11, 1, 2, 0x6dc0ab88f5fcf5508fa8fd9fc4bcaa02819c5efe897), (19, 1, 2, 0x20a21fc6960f0f040ecf71fb13df8f4064bbfa9b8a8), (127, 1, 2, 0x59a809053ddb622179587dafa65822e3ea350efdcc), (11794919231, 1, 2, 0x5a78149301da5e47444f2880eafb5501cf4d61b2291)] (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_4 (acP pr_7 (acP pr_26 (aoP pr_164)))))))
 lemma pr_237 : Pr v77 :=
-  @pc3 _ 0x6ee2ad1ebae87e3 22 9033887823163338 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 2, 0x133d94890b911709aad7854b92c02d997ea5e18b983a), (13, 1, 2, 0x18b84348d4e93146b29141099d55759c3de677c32742), (0x2d7dd0dea893e5, 1, 2, 0xc62c17592662529a7499a72c5d88eaa37c1935ebf6e)] rfl rfl (acP pr_1 (acP pr_5 (aoP pr_195))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0x6ee2ad1ebae87e3 22 9033887823163338
+    [(3, 1, 2, 0x133d94890b911709aad7854b92c02d997ea5e18b983a), (13, 1, 2, 0x18b84348d4e93146b29141099d55759c3de677c32742), (0x2d7dd0dea893e5, 1, 2, 0xc62c17592662529a7499a72c5d88eaa37c1935ebf6e)] (acP pr_1 (acP pr_5 (aoP pr_195)))
 lemma pr_238 : Pr v78 :=
-  @pc2 _ v32 23 (ltB rfl) (ltB rfl)
-    [(v32, 1, 2, 0x58e8d46033005c3964183f02428462d990f32b3aacb37)] rfl rfl (aoP pr_228) rfl
+  pc2 v32 23
+    [(v32, 1, 2, 0x58e8d46033005c3964183f02428462d990f32b3aacb37)] (aoP pr_228)
 lemma pr_239 : Pr v79 :=
-  @pc3 _ 0x1f1a14d207ca78c8 23 0x16671e4781e57184 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 3, 23, 0x2ef05c36bb2afb491b2351834d8a80497098f6a6b5e1fc), (3, 5, 5, 0x33face24b707f8ca4ae274dbf269ed3cdb1aae8f7607be), (7, 1, 2, 0x2aafab2bdad2dd47ec7bbaf0a837b25ba96ebe24da46b5), (11, 1, 5, 0x1f5c551a50fe03fdcb600f2f799be564f7a69e76a03ced), (17, 1, 2, 0x2a7578173aa14926c8237deab5381dc3ee40134db7baa9), (37, 1, 2, 0x1c95d3f995914a83458738cfe739d1c88242e169591c5d), (97, 1, 2, 0x2e92a508b8d9647b0bcde00d672b2675c2fe9c533ed7d0), (1123, 1, 2, 0x5a3acf5de1183528d22d5bba77e0aff994f9dbe65449c2), (218513, 1, 2, 0x5b69f08bc7a018bffde3d8b9b906815033f21b3e06c8e8)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_4 (acP pr_6 (acP pr_11 (acP pr_22 (acP pr_50 (aoP pr_102))))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0x1f1a14d207ca78c8 23 0x16671e4781e57184
+    [(2, 3, 23, 0x2ef05c36bb2afb491b2351834d8a80497098f6a6b5e1fc), (3, 5, 5, 0x33face24b707f8ca4ae274dbf269ed3cdb1aae8f7607be), (7, 1, 2, 0x2aafab2bdad2dd47ec7bbaf0a837b25ba96ebe24da46b5), (11, 1, 5, 0x1f5c551a50fe03fdcb600f2f799be564f7a69e76a03ced), (17, 1, 2, 0x2a7578173aa14926c8237deab5381dc3ee40134db7baa9), (37, 1, 2, 0x1c95d3f995914a83458738cfe739d1c88242e169591c5d), (97, 1, 2, 0x2e92a508b8d9647b0bcde00d672b2675c2fe9c533ed7d0), (1123, 1, 2, 0x5a3acf5de1183528d22d5bba77e0aff994f9dbe65449c2), (218513, 1, 2, 0x5b69f08bc7a018bffde3d8b9b906815033f21b3e06c8e8)] (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_4 (acP pr_6 (acP pr_11 (acP pr_22 (acP pr_50 (aoP pr_102)))))))))
 lemma pr_240 : Pr v80 :=
-  @pc3 _ 0x750ff95d85f71cf6 24 0x47c9c355240207da (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 0x887f67d35c0f18463aecfd39566adbe22b5eefd1d958dab), (3, 1, 2, 0x1b28074d7aad4584c3f1d75cb1918ccf088fb10c6056d75), (7, 1, 2, 0x580eba6367c05041762d6252d665c9e905f3e88380ee6ca), (23, 1, 2, 0xdda05ddaac6683aab5fd747fe15ebce71734832c607c0d8), (43, 2, 2, 0x10c593e4f2ca1c8ebd0c0ccf8f2c81c96a63f8e81f069637), (1453, 1, 2, 0xa4bb6ea94a56a222582ff01870f3cc24172c27b3dfca3d8), (3250255669, 1, 2, 0xb7bc1ea06249d385aaee95622390eff02dd83f2b1189c45)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_8 (acP pr_13 (acP pr_54 (aoP pr_159))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0x750ff95d85f71cf6 24 0x47c9c355240207da
+    [(2, 1, 3, 0x887f67d35c0f18463aecfd39566adbe22b5eefd1d958dab), (3, 1, 2, 0x1b28074d7aad4584c3f1d75cb1918ccf088fb10c6056d75), (7, 1, 2, 0x580eba6367c05041762d6252d665c9e905f3e88380ee6ca), (23, 1, 2, 0xdda05ddaac6683aab5fd747fe15ebce71734832c607c0d8), (43, 2, 2, 0x10c593e4f2ca1c8ebd0c0ccf8f2c81c96a63f8e81f069637), (1453, 1, 2, 0xa4bb6ea94a56a222582ff01870f3cc24172c27b3dfca3d8), (3250255669, 1, 2, 0xb7bc1ea06249d385aaee95622390eff02dd83f2b1189c45)] (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_8 (acP pr_13 (acP pr_54 (aoP pr_159)))))))
 lemma pr_241 : Pr v81 :=
-  @pc3 _ 0x2f6d00e9e8432bec8 25 0x1127a7d85e7fba123 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 3, 17, 0x92654e260c93d6db453baa43485ddde3a2946b21b8458545c), (3, 1, 2, 0x9fe68e6c70f9bd921e164289d4fb51a205967ef996aa56788), (5, 1, 7, 0x5f4311f6959dd2bc8097330f8caaddb06b6d64a5491d0d48b), (13, 1, 2, 0xbd522f1f323207fb9415de2209301270572cd288a2cddd1fd), (19, 1, 2, 0xbf98fd63aee9865811fef9cd5392e424c540c5c2a8b72b973), (37, 1, 2, 0xae62e88c43b3e1259212e645518df29a3bad21b6bddccb2a3), (223, 2, 2, 0x64b2f75174011a9c9b942a623d89becfd5d9c2b0119ab3b2c), (1002593101, 1, 2, 0x8fb9d58bf1b539f7389d092dc3d410c33577ba1b59550322f)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_5 (acP pr_7 (acP pr_11 (acP pr_32 (aoP pr_155)))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0x2f6d00e9e8432bec8 25 0x1127a7d85e7fba123
+    [(2, 3, 17, 0x92654e260c93d6db453baa43485ddde3a2946b21b8458545c), (3, 1, 2, 0x9fe68e6c70f9bd921e164289d4fb51a205967ef996aa56788), (5, 1, 7, 0x5f4311f6959dd2bc8097330f8caaddb06b6d64a5491d0d48b), (13, 1, 2, 0xbd522f1f323207fb9415de2209301270572cd288a2cddd1fd), (19, 1, 2, 0xbf98fd63aee9865811fef9cd5392e424c540c5c2a8b72b973), (37, 1, 2, 0xae62e88c43b3e1259212e645518df29a3bad21b6bddccb2a3), (223, 2, 2, 0x64b2f75174011a9c9b942a623d89becfd5d9c2b0119ab3b2c), (1002593101, 1, 2, 0x8fb9d58bf1b539f7389d092dc3d410c33577ba1b59550322f)] (acP pr_0 (acP pr_1 (acP pr_2 (acP pr_5 (acP pr_7 (acP pr_11 (acP pr_32 (aoP pr_155))))))))
 lemma pr_242 : Pr v82 :=
   prime_of_morr_sq (F := v36) (d := 5) (invD := 0x12379db7711c20eb149b1c5c073a6202e98ac78a84ede6569f813) rfl (ltB rfl) (ltB rfl) (ltB rfl)
     rfl [⟨v36, 1, 0x16c585254d632925d9c1e3730908fa83a3ed796d26295fec47616, 0x16c585254d632925d9c1e3730908fa83a3ed796d26295fec47617, [(2, 0x16c585254d632925d9c1e3730908fa83a3ed796d26295fec4761b, 0x16c585254d632925d9c1e3730908fa83a3ed796d26295fec47619), (55472, 0x17278abe0d5332f6be58a7a26f940be39f61cd3c37142b3ad66f5, 0x2a955cfe7ce291166ed6968205cd6e25f2864aafc040d199498aa), (42153, 0x984e631f667680fc7314c600e71ea6be1ab5852f69b5c265f239, 0x98df70a9075578aa0587b1c423da4d8617fc4c069302f640c39a), (44133, 0x14962618ca857ead671db4030ca864ba9874f54c089032bc0f3c0, 0xa9c16f050cce7cb63b0c332294158b1e75df878f80749c4f004e), (9403, 0x512f7982d7af24de15a74660e54ea407dc618032749c4b215cc9, 0x9950a4c79f5d1db6fceb99b18352aa7dff3038dbd7509f2c81b5), (14396, 0x1faeae7a462e996df4cd90f8be854fcf3e7ba347a6084fa2e962, 0xeb1b769e3a5590ce34884bbe4755e36f8d6823ed2f3016aee3f5), (28257, 0xc7613dbb312f6ca2ed0c1ad2cb7aa8f53fd04d04029588061845, 0x1419f3ef1eedbdcc741c4e4903b717d22d008ccafca256586b247), (8479, 0x195c2fbb6f46695a6fa683c48fbd1bcd14dcb29b8286957f5b98, 0x200e9274d430a5c79a7eaffd3a25afa35e018265041e93d318dd4), (20596, 0x25ef6b942fede0047b1cde06f31fdbe2a35ec17463c76328153f4, 0x2051efa75f2ff30704404eeeae5c819e9dfeb036e214d299d7963), (32175, 0x46d6ef01b17c1721eafc48de5c7c628e5db712586045ec3c5052, 0x28fc0c1e36a68f7549e8b953a0016de6c9f4d772a91e44d276c5c), (11684, 0x1a5a60c80be572b2df8bffb5cb8c220f678347a9b2007d4b87708, 0x191876ea8b6f473074a2f14020d5c78188ecec83845a8fba1d989), (50475, 0x185ec9377a57e1216a5661fd5d270902e175dea7e5a684197acc2, 0x1d3235f9659699dd44f72c3918e108a7ecd2e15dde20edf9b4bf6), (64904, 0x28002ac57a21212ee73169b447d7e96d1bd8b9d591de7d500105b, 0x1a098ff83b5d1dc374adb75d03fb728e56955a8e8190758ae5b3f), (60464, 1, 0)], v83, v84, [(271, 0x22b65a81859d96c48a717900f0607dc5eab412bf80528b70b1094, 0x14b42c65c5cca78d3c43cb59cfc5f1c3ad9e7648f5929808b71dc), (39012, 0x194d6c47da8dc18ca97945e758f83aad43f45ea2e2775727404b2, 0x155e328a2b59b11f83334fa4583b873e68fb72603e82443775084), (55219, 0x133403c52b3049ab7bbbad36694daa4da7e9a7095ac8f19cc7313, 0xd6322665f2904761d6586a312cb4236ddf65b59462c23de3b6af), (23344, v83, v84)], true, 0x10b754894d7b61318b909157c8ddf042d5d5d649592d784fe272d⟩] rfl (aoP pr_232) rfl
 lemma pr_243 : Pr v85 :=
-  @pc3 _ 0xcc0bf14b9bc27a704d 27 0x9e88f78f304ad0f35a (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 2, 0x5a358cc07cd0ea2428de100f56f7da3f795907eab4c6d9b9fdf9e5), (31, 1, 2, 0x80f8401f5fc3868df06de243776e3d70afd64378455bb23d381be), (2957, 1, 2, 0x2a5e5f257d373c73bc5e0b9abaaecfab0d68920991778214114e64), (0x30a071d5a25eb5, 1, 2, 0x29ec0378fa1c521d351adf13d336d8d3bd7f998589f94ac74f9176)] rfl rfl (acP pr_1 (acP pr_10 (acP pr_65 (aoP pr_196)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0xcc0bf14b9bc27a704d 27 0x9e88f78f304ad0f35a
+    [(3, 1, 2, 0x5a358cc07cd0ea2428de100f56f7da3f795907eab4c6d9b9fdf9e5), (31, 1, 2, 0x80f8401f5fc3868df06de243776e3d70afd64378455bb23d381be), (2957, 1, 2, 0x2a5e5f257d373c73bc5e0b9abaaecfab0d68920991778214114e64), (0x30a071d5a25eb5, 1, 2, 0x29ec0378fa1c521d351adf13d336d8d3bd7f998589f94ac74f9176)] (acP pr_1 (acP pr_10 (acP pr_65 (aoP pr_196))))
 lemma pr_244 : Pr v86 :=
-  @pc3 _ 0x14f65d8bdf3e2e52572 27 0x471d0b2008b4aff2bf (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 0x5bf87f32ceac26c9e14e1ff65274b38daec263deed2585ddadd3a3), (5, 1, 2, 0x6d5c071dcce5cfe442f3b7d5bedcc62b69d33b6ac3c68ec6dbec4b), (19, 1, 2, 0x9788371862f97501dff9a9c05f109b85686e585669df8a08adfd54), (17807, 1, 2, 0x30a0243146151f331232f349a365d1537188aea97d17ad42be2d14), (29583121, 1, 2, 0xa1e75328e87d415d63703896cd407ae388d546fb56fe3ee593b62), (61814681, 1, 2, 0x3c623237317263e48f785db6f247cb8296f1c4d2b4ce791341763c)] rfl rfl (acP pr_0 (acP pr_2 (acP pr_7 (acP pr_77 (acP pr_137 (aoP pr_142)))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0x14f65d8bdf3e2e52572 27 0x471d0b2008b4aff2bf
+    [(2, 1, 3, 0x5bf87f32ceac26c9e14e1ff65274b38daec263deed2585ddadd3a3), (5, 1, 2, 0x6d5c071dcce5cfe442f3b7d5bedcc62b69d33b6ac3c68ec6dbec4b), (19, 1, 2, 0x9788371862f97501dff9a9c05f109b85686e585669df8a08adfd54), (17807, 1, 2, 0x30a0243146151f331232f349a365d1537188aea97d17ad42be2d14), (29583121, 1, 2, 0xa1e75328e87d415d63703896cd407ae388d546fb56fe3ee593b62), (61814681, 1, 2, 0x3c623237317263e48f785db6f247cb8296f1c4d2b4ce791341763c)] (acP pr_0 (acP pr_2 (acP pr_7 (acP pr_77 (acP pr_137 (aoP pr_142))))))
 lemma pr_245 : Pr v87 :=
   prime_of_morr_sq (F := v86) (d := 11) (invD := 0x2e8b52ed482016b44835cfc4622c1fd32a8a4fd7541f2e8e57057c3d19e) rfl (ltB rfl) (ltB rfl) (ltB rfl)
     rfl [⟨v86, 1, 0x19996d9c1ade72e327b732459c651180f0ff45833b112667e30fd1219b06, 0x19996d9c1ade72e327b732459c651180f0ff45833b112667e30fd1219b07, [(8191, 0x4c841d1c718fbdc186f1b79511ea92a341a6d75eb8f89b29131cb85b31, 0x8819028dd2ae8e8ca9d72d8f9ebdaf63328c5a36b984d9a0a9da99430b2), (51459, 0x6ddc89a2f262039bb666bba5760c9b1a5ad5be8cb4202c2dc1a2418d7e2, 0xe0ba0176ed41956076e7edd307e53181f95bfa8cf02d6b5659f064ec0f), (8598, 0x757e7dd0746ba38f1a0648f627393527cf910c12bff2a3353431d3fea0b, 0xf3692fa05725d6e52614999758c8aa883f3e301c2ee7e8be01bd168c000), (3995, 0x1ccb2c751f53d4198a71782f813b57bf3d643fa6bf8ffb7610d03bc9801, 0x1d23e7aed9578c1fdb693fc8ccb794f5643588cccb8f40dc52129e45a757), (61860, 0x1911eac5cbff2c84b09d6e2ba34bfb16db8ba39543af2187f98b48200393, 0xe65b6dd5e7073acef3b47d29aae4ed0e986e0ced8e1f98236235a0a9f89), (65239, 0xaee11b2bba2ed79b2b08b307278319e4b2255172f669fa316c7e7d8fadb, 0x179c99177cb422ccf830d526f23bd6cf5aae5f1f3005d439494789983dd0), (894, 0x3fd107c9766c7d90a0ad575499aec6fd378b5869ccf2e871b1d79161c3d, 0x15bda55bd4ecd33790909d5cd4ea067092c16ed0e24eb44d2bb6a95d83f7), (21985, 0x1281929cfd4163d288af23e46f9e5c0afced4f4695fd4ed6b66d5a7cf7e3, 0x9b441a3e8826a6ca54a8dcd2a33b66fa89f2d45db925cf28f3949b07d74), (11583, 0x81e8701a025701a824af6ea9dc78050aa02058e1340308e00e2f7ec7fe9, 0x12b2e89a135f8334486b793d21fa840b23e44579214f600862a4788b1c9f), (5860, 0xb271e1bb4f3f18b12b2417132a50656f0eabbc814f3f225de54f5362560, 0x1127f08430a1cfcd76bfbef828d4e04317a7753e5ab21c549ada1ff6b2da), (2517, 0xeba44cc150b06e7bfef08a3a95cbc4e3f28eb903af2dd24387c01fb0633, 0xd3c4c92ef13fbaea350463bad28c11f56fc2f96374564bba17185d72069), (28673, 0xda5636c8091ba62829084586e95270883bb341257a2431dde74306a023d, 0xa6b9632d35c2e970cdb9c14994a41507c800f99beea142ac00c6abd00b6), (56275, 0x26a8146ca796c5b97430ec0c1f74d4024535c829b17cb38f27fcb3613e2, 0x1a67ffaf1196c25c2ba7500f19ca91360197944c92d5648f22dd318118ef), (50538, 0x1fba8aadf9f645099f58a8bee895b6f1580cf87f80506b96b4c214a3f5e7, 0x9ea5fda4455e27d06631a275ba430df596fd10090bae4e4cea9fd04457d), (458, 1, 0)], v88, v89, [(44, 0x9be030a3adf9642f300501002e35775e2472c452675c2d7711bdbb0df64, 0x11f337fc8656bd50dde0fcfcdf05de91924959ff1e42ca01a1f62957c54), (35046, v88, v89)], true, 0x1dbc69cc875b02bd43aef947ce0e4f22229747fb3c3a140002a1588f0359⟩] rfl (aoP pr_244) rfl
 lemma pr_246 : Pr v90 :=
-  @pc3 _ 0xd39c46c19a4209484a4b 30 0xa33188a3b24af4105210 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(3, 1, 2, 0x46915de0d781d28bffdbc5fbade41df8b099d45eaf8f12f688719c1e7127), (5, 2, 2, 0x2b5b680a7a49393c37f0a0229c734d463787c8ce2a0eb3c10db84175d5a0), (77787881659, 1, 2, 0x2b1039963cb9a03a3ff3329716d977dc023d462f0cf4b370d22e9adefaca), (171286683251, 1, 2, 0xb422e12f7ebfd4a7fddef7c2c6c1ece23953183f97933e4ab602347817)] rfl rfl (acP pr_1 (acP pr_2 (acP pr_168 (aoP pr_171)))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0xd39c46c19a4209484a4b 30 0xa33188a3b24af4105210
+    [(3, 1, 2, 0x46915de0d781d28bffdbc5fbade41df8b099d45eaf8f12f688719c1e7127), (5, 2, 2, 0x2b5b680a7a49393c37f0a0229c734d463787c8ce2a0eb3c10db84175d5a0), (77787881659, 1, 2, 0x2b1039963cb9a03a3ff3329716d977dc023d462f0cf4b370d22e9adefaca), (171286683251, 1, 2, 0xb422e12f7ebfd4a7fddef7c2c6c1ece23953183f97933e4ab602347817)] (acP pr_1 (acP pr_2 (acP pr_168 (aoP pr_171))))
 lemma pr_247 : Pr v91 :=
-  @pc2 _ v82 34 (ltB rfl) (ltB rfl)
-    [(v82, 1, 2, 0x2a01f091b4dcec3708e44b4efb8420d4611529ea288e48251595bee2e88d1c5b7d4)] rfl rfl (aoP pr_242) rfl
+  pc2 v82 34
+    [(v82, 1, 2, 0x2a01f091b4dcec3708e44b4efb8420d4611529ea288e48251595bee2e88d1c5b7d4)] (aoP pr_242)
 lemma pr_248 : Pr v92 :=
-  @pc3 _ 0x12e43bd13259ec2b501dbf6a 35 0x113d2cb91456cdfe6d018c93 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 2, 0x61ef533a26c7c8ad77fb934b77ec808708c28aed203341462558a2cdc428b50b2bcf1), (3, 1, 2, 0x5198617f62783c4d39615953f1a1cb8138320ec870eb197f7c68d0ac0dd04d0f9a3af), (151, 1, 2, 0xd48cd9da49a83cf7fa0b63f7fea63f893ad4fbb6f5fc6158b639f83636b2b6b730b9), (504608960771, 1, 2, 0x83cf15d89efb8391c6a62e1490936c1c23bd9421ca13836b355a3f28abed656c38277), (0xba1954f38bb, 1, 2, 0x8c8987143e93d3dd3e7bd45b2d54b22773fbb6946845842c5b76dd28a81b839bbb5a8)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_29 (acP pr_175 (aoP pr_185))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0x12e43bd13259ec2b501dbf6a 35 0x113d2cb91456cdfe6d018c93
+    [(2, 1, 2, 0x61ef533a26c7c8ad77fb934b77ec808708c28aed203341462558a2cdc428b50b2bcf1), (3, 1, 2, 0x5198617f62783c4d39615953f1a1cb8138320ec870eb197f7c68d0ac0dd04d0f9a3af), (151, 1, 2, 0xd48cd9da49a83cf7fa0b63f7fea63f893ad4fbb6f5fc6158b639f83636b2b6b730b9), (504608960771, 1, 2, 0x83cf15d89efb8391c6a62e1490936c1c23bd9421ca13836b355a3f28abed656c38277), (0xba1954f38bb, 1, 2, 0x8c8987143e93d3dd3e7bd45b2d54b22773fbb6946845842c5b76dd28a81b839bbb5a8)] (acP pr_0 (acP pr_1 (acP pr_29 (acP pr_175 (aoP pr_185)))))
 lemma pr_249 : Pr v93 :=
   prime_of_morr_sq (F := v90) (d := 3) (invD := 0xaf684cd49c3df607c1da84579f4c2b65ccd9c3f47afe504171364a3be5cdf8e132c4d4b9b5) rfl (ltB rfl) (ltB rfl) (ltB rfl)
     rfl [⟨v90, 1, 0x1071c733eea5cf10ba2c7c6836ef24118b346a5eeb87d786229d16f59d8b4f551cc273f168d, 0x1071c733eea5cf10ba2c7c6836ef24118b346a5eeb87d786229d16f59d8b4f551cc273f168e, [(263, 0x962920a8257cffcb1333670b5bbc42b1c2c1e42e629d5dc767a7702a64a289b45e1d0ae2e2, 0x53a5faac819345edf11c3e99c9872c9c0c14888d7a0faeb9e13299b302670ce7e8fb8f98d9), (7283, 0xf60ccd349d683cbbf80004dba27b5e761fb5fdf32ee3854d76406aaa8f1ad8641f0699cc4c, 0xe7da54139b262974f711594328df35ebf04cc16720c9988925aa04e296fdebd5ceb33f2bb4), (16106, 0x112e7bb23a0a897170a82a6766b8ebbbaa5bb2cf4da730cd1653428c3772f511d1da7ddcc1, 0x51c4112587642c319341bc368daccbf9f690e87e89ff42d492438785fd7ac3a45f3a5565e3), (23793, 0xab7cc5e14c2bb96cb69c38ecffe212d93bbe303db0c187dc41b39d27a3aed05dba1be8b108, 0xe75b71f6234d4668742a407eda7a5d9844354d4b22f348a4648274f47def1ddc6b2a1da8bb), (2978, 0x2d8ba318744f8b79818a1f0925c6b65ab2bf236bf58c7012b6db7eb26051d96443462aa31a, 0x51e625ae8fcb1701696aba302b6afa316a86106a8578a2b506be8ef3dac9446a9e4a226e02), (51142, 0x9c7317bae895819b786c6e07a115266750eeb5f79f07dc2a3f0f0c5f7c57fc03de81033b90, 0x31c41aabac3582492b87501a5509e072349090cab48fb3341ddf69e7d25f6557e476e6ad00), (33646, 0x7a0c58a081a38f1ab946155d4908e9a4df9a8d6f75993becedd7997c83492caa27b8a20ae3, 0x6181d1c21b6a0efcb25ed3fc367538191ceef4334907090c894a31c8e8b0b10a7b824ce1a9), (62017, 0xe7f014bafdc19c72da06964f5a0d19d4fa097ecf0732aced487fa1faeaadadf407c6d99bbd, 0xc27cc35729271ebb12d6c888e7cee257b6bc7e82ee0bc46597c74a68dc9fe81261fd318518), (6323, 0x8af4976f3d9b6e8d8e7ada39775615e394f0802fa24e8fbab38da9f7e4d2b8db5e840a2cbb, 0xbb120c493f57d62698db4508d9f43c7f745931a5782b51e5610e90c0d8431d0d0879bd56c0), (18085, 0xc7bcba13d0dae46f91051a54966f649c3fb4ade42954081644bdb00f182c9aef6e81261da3, 0xa16e1762de76e04f8b96e50f8d8adddd245e4ef0276d4189f0d21054d2ab075ea4c610162e), (61112, 0x12ccdd7d579d9549a5da66aa4281abab7a0de50824d566ff28cd73de25178e73b4accfdc36, 0xae92c19bed4e3b8bb6f8498099956383bf8189e7e832e8e172bdbef3e90f4084f4554580f8), (32120, 0xe7e8d9b20b8ef032589476c8a6e3ec688788ec25ca20140fa50bbe0ccc746ebe17a94c80f4, 0x98c51bfa8aa7e3a5bebf783138053ce3a0770cb84576568a52be9c4864b758c700308200d9), (25129, 0x89b6244f0ba4f1752c09f263cf61723340cf350601e0c5e087c862597fc0ef75f2e670351d, 0xad5608b81e6e1a3d69758eaef130151c4b7c73ccd6b212eb11130571bedabce23ee9789913), (53615, 0xfe6c5f34ceab098d4d4427ac63bd137a5660735af2bc837cd73d1feee988e2da508e89b912, 0xbc2c5bf2b74700bf720ebe85d6b42b9d4e5d584eb7efe9d506df6bca753bb3ff201bd28d66), (23000, 0x5fea0ca691e82a7594059b257cfd38f16b42de1198d8e2cb33b46ea344a9ce2e6fdf58bb31, 0x1538106a746bd6559b37fb5ac0759459c58979f6aa7d1ed8c389823af068e6e51dcdd22b43), (46325, 0x9d6062f6d45bfb445d937a813bc852971bb3bc77f533ad9b21e203fb11da1b0fc44db3cbf0, 0x2fc6c7e0a71272e8688ce7e5782ec7ed4696f0a47acaf62dc97ead28ae6ebdca66d72f6573), (20940, 0x11838bbdf940cc03371809ddbae88af196a5cd1bb2acc2af5d870549ef6e19964cfdefb1e6, 0x22678aa71605ca0aac2b964d16571139e1ed363701fe3a0f917c0ecb796fa03134203fc1e2), (10047, 0xdd1681f4644f751dd3bc314824234a5a6800c6d8dc6b6ae0ee2aea879dea4c1d57a6a3dfbd, 0xa1928c49637cdbfaff635a64346c4c61ba592056923047116d09d1408bd415238d97c42cd1), (5776, 1, 0)], v94, v95, [(649, 0xc71318a60bda751a52942cc51691d399cda904b8f7f497a07a41c6d23113480ea19bd94ec9, 0x1879814ed890590b11aa7ec256de191e01349ef657d6865b80f5e24005db888014291a3e6a), (7474, 0xd8a81d6c470801b1eacab408c93bc01a1c5ef2c6db7c3433ff54db9db91e275dfae9f72c2b, 0xf84f1ca80c7cda7287eb2316666926ad403653e4c11a0eadab3651537c8f30d16fe6dea971), (3508, 0xce35e7212d6975e52335c881ece96334381cc8bef3646bb7c8bf3334997eea378c6a75e3eb, 0x26b4c3782e49624e0d4f6fd0b86329efa13a98fea85980906781f0a6428f69530f68a3d417), (14864, v94, v95)], true, 0x5dc69942ad5bf7e6e9c708ebfc99883fa01ee11b13cf8d62d03345dafb707046e813b78fd⟩] rfl (aoP pr_246) rfl
@@ -2497,14 +2502,14 @@ lemma pr_252 : Pr v102 :=
     [⟨2, 1, v103, v104, [(2, 0x2ef0b037295ac58d35743152293d7e216d14606bd53d1e6ae5e0c08b3ae89010630595e649e8f445f0db80927, 0x19311c58e8ba1af2d38b746a5d4c7e021fda80d804ba017f8c2c830291486cf20f95488a6ae0da13be8b8c2ae), (65277, 0x1d3682309358477b2fd69fc1cb154ab20b1ccce98daac8e88bf3adc73396a302eeadccaf11e01cef3ebd76a8c, 0x71b4c11a0d1682ea74abcc213864e8f95cd43c8ed543a288cfe08075f1aba39fb75b09365893e4220a6dd0aa), (59225, 0x4d12f85963305729b7199b865fad7a1b0e950acc64d4588d6d90242877b0d41d90316753ee6625d51d0474ef, 0x200d51d9a8db36e1d3a7dbfc2cce3f634936d9355668d3632d5a0f66f41acc024302d96751f665d1f1fcdbd88), (54818, 0x2994773559faa51b78af3eec4ec30e9d42f7f416bbac642107c71a23edd56d4f8f2ba497f1dff4158c1e99563, 0xedc436d72823b9d710e42d83d7a5cb9a5bc1b62d82cb4a9b0ccd83710d1067fea4c06d2818a2af20c26549ec), (11076, 0x2f148198f0dee3d4db9562bc98dec754d8f1fcb5d7b654169547ddc99b874e775bb817d283b8d774059003941, 0x19d43df27591427d46d5add7a58434764bce9203d57bd879122cd6a33627bcdf0737e26c07153d5a85ce85925), (36350, 0x210af741ecb8978e79cde942f184ae9756dd2f86b05094300b9eac282504c9bfd92406d925cd823119ee84712, 0x247e6f97410ed164344f5dc4f9f4ce704ce35c6caf4ec38c1230603526606b38a59af6ba6e136b3d2d24b58fc), (53981, 0x6b7b83727bfa80989e71a99871d391ff4b5c778a24e782174a8ef512242e064101e3d7931853b2d5d0957ec3, 0x17258776585d40ce28c3ea2bb494211a57efb7b5bc54a7484c59c05cfd33f2bd7c5d0a79f04a46f1c8058703d), (41181, 0x146cf1259392c4ba5a0513911edba25361350577e7220bb98fd3010e30e2b491b2f22cebe6741974a266bdba7, 0x1a84147f5f474b0ca2bf4e7c1e9c8951faf7aa345acbbca64d62c8e61c6ba6cdc66de94d1c729b30d3ea1731f), (62270, 0x2d7f5252749f04b64813277b2b73946f8b3dd6d45a00cfc8a94254f2de40a37b677ec199f086f7fb41b956880, 0x2b3ccf8ffc2542645297562c0f9d6761c2f8c3d6038c73ba3347ab8f1a807fa3c73032c07f8a9b6fccb8a39e5), (54964, 0xd87579e2743a651b94059077dcb00b4fae04e3f848ca1c10fa0562cb4a947dc07a2b9376f488ecc38ee6b6a3, 0xa069a028a64988eb3d842d14dd88e0230e848847275a29db08567e886396fadabb9f8694da645884386617c6), (48067, 0x5c0dfc58972abd1fcb8e311f2e56d731f7a748fe6661322ee8e3e8c75991c1fe1a64150b24a81b6ff96efdb3, 0x12f10a0009f48938787d7efbb04df2f9dcc50c32d2a462a2c70dd606118cf0067dff77739c1acc118c6a54c56), (21280, 0x2fba735977f2bd051388e8d36ea653187bed28953996680c6e25516ef0c317121c06c567c868342ffe58432f7, 0x1580d23ec10e35450d88afa0535b09726f1575ceeab02c712a17b5b363cd2c1140a64dec85a55c08ea07763e), (64483, 0x1f2aaf5210f05ea23ad8bc67091f0e55a4e3925ca8b95a1885a976bef616f15a6e12cbeeeb44cf121ba353fde, 0x25e6ee1a881eef11db677b6e9843d8f867d8d7089cf568baad32b4d1536efc99cb36179b789f0d2b693f1e1da), (32178, 0xe2f737415695c27cc8198251a63593b6f689ec8e8232d1c396fd4734c6387f23994ce138d665f35fe9b364ad, 0x279c99a99ba6ffd5de1303fb0e0447a29df37e58e32543b603fdf5af6dbcb39e6623f7dc45c1413f5a803417b), (22517, 0x2cc893584d3acee89806f0d25e95c0b163a1d68cb1cf4c991b7a9d65257c2f32d3b80b40550916a6b43a46efd, 0x15a4567bd3bd4f7cc371a1edc9e23b4c1458c359156a5cf5d09a9e30bfb83c891f39b477b57a64221ba526c98), (50310, 0x28ee65f3412241ecf5051863e5dcc22fe8decf4bf5a4234a178216455dd1d6da70fac1fbc115950a3741cc4f1, 0x1b33a017c59910164c927c181e347a4b08332f60749fdfa5ee348200a9e4e94d9f2fc37fef3e99768af233aa3), (63652, 0x234b8f1900cbd82707a78ccd73595eacdb86052f1af9ee3a06c0941d10c17a2032d3f53ff1270b902b2829b0c, 0x170465b32234368aef4a54a529dec055f7cf7824bd5a42c5aafff5acffe6c3649a45ad5673aebcc426977bc9e), (62994, 0x18765439286a2743f1278482bc51e453903ad6716745453768df329d507aafa88aa6e3945905bd9d5554bda8e, 0x1a2c4ebe19c341e36ce657c9673b591e39b656560b3eb7e865760f5065436cc6783912d50b812e926e761e5e6), (8103, 0xeb3c73982e851540aa150042aca70a3dc32efa90a8826fdab573959ce849a16cbe6451c6971ba6746e6effa1, 0x9fed15cf8b42459a0526ce778b219aa586c8d92fad74ad7ae12dbf4995d640a5bedcc507504d17df5ba310b7), (64985, 0x146dfa22f4140719359675332667731fddde7d4d0ee78b34e3920ae958dd75c38220e9e1378a081263e920001, 0xb1d32f74f98aaa920790501e43fbd11385a207598483f70a227d82dcbf7f37b7eb97ca9ced95233002eb79a5), (31159, 0x22ffd814ff9f3f377516190483573f02236a81101fd1505b657435c8091c2ba86f1f50cbfc2db115ee90f44fd, 0x6b1c87322e4a5801b8dbdd0f428f92d94fb4b96c5eaefd042ebbaa40e35c4b16b96de14969694f8858a924a6), (4219, 0xb351bc7e382bea48aaab888f171ba9d741e99e64f1c85063ade6eb7c104368cc3ba98afa361233a0454ded98, 0x2b91d12faacc1c064be88aa3b30fe2af8f443a5d8b4b57e9d2b8101953e7028b39450ea36dc176e5933ff9592), (13266, 1, 0)], v105, 0, [(1, v103, v104), (32638, 0x2e2c549b769b96ee337a4b93a3cb4508db29ea6009d7dcf51674856ef8e48fb2f47ed9c350aacd9452b83851a, 0x1547927db12bc1b943b4a1b0722106baa3f6fa7d7bf0a293b75d88f93f0711037c7dae3b140287abd8ce0450b), (62380, 0x10842c4a5a7dccd6ce1e5525d8081865d333a95f1173dd50c1cad8ff782c063a4762523d274d4db07f2168fe0, 0x167c5a74f8e84dc40000bd7a5f7c3f79ddd2373b20209cf83e08097d5fd961a9684accdaed94855b667f3c114), (60177, 0xaaf3edf99d81e68cd0bd126829b075e3246b31b3881f45d29cd83d8cee8078f2ca90d0f98fd2cac6483fdbd, 0x25e4ed4354cb4deaa5e4a207545d403105367b81ecab925560ead512e92a26b3b69cef66013d25bf2db5f6781), (5538, 0x2317f60ebaccf2a5eb7987be2895084fa1211420d9e36fc0e0456bb5d05946bb1b3dbd720e5e716c49a60a90, 0x1d3872a13e2daa6c8f195a0bf8812600ed947e0c4620175a83a3b80912fcd85793bc16281a65013a89ecf5a85), (18175, 0x50e4dc7eee6999d02ac0a0177f361bd0569461b6dc9acf9a5fbf7e3166dbc5ed78205bb61cd2574c5cea7e0d, 0x12e1480b35443cfe843062262a8b2c2d1ccf94d9dc5cce73b1e20bb2f9a17605fcb4a3cff729aae4097f96b1), (26990, 0x2904a5a66326dcefaf156872a582a42b739107446ff2bba8c8f3e32bd25ec6b9bb798f52e639b3177e65360ea, 0x2df8a55e9802a9db63a6519e48526a0a1fa1bffb5e1c9d7a33255224ce040a3e8449e35fc1edfc541f89fed48), (53358, 0x1c172a3b2df1e8e33f42c02a60c606162d6b3dfc49b33fdf91ef1a4349b94321001781e91bcb569865b7f7c8d, 0xf82536e0fc39e2ca82c220ae3d16ad20ce7fd2450716bc7f4ad1e300a3f04fe801be167004f52ee4098b3f2d), (63903, 0x104eb9a538bc524bd2565f665436b5ee82027ffdc197aec8b397aeebf34668c4fa3fec69c5a94c8e4d5bf804a, 0x2b5ce775adb6fb95f2a9e90ce3f456e4fb7eccd5bd42eb4af9746bc88ef577cb4534c29c221f8c81a0065bb79), (27482, 0x2bd29ad2fd0eea4f0c13e2f999ecd75228040f1796b0a1d830222c314e4201e27b9882f81965e6047d6c3b2a8, 0x2ded54e52fb9183ea62951064275a873def7f5d891c3e3e9e6afcec46e7574344e14056b66670a5e31d123ecb), (24033, 0x66ff7a52bf618df0950bbebaac8c738d7750d30dd382e277313a37a475fb8dcd8214dc8ab4833fe4c7a233a3, 0xd521944de3fc85322d3167761ef0a06cf9d665cbb8fe1e4ff64612d7d5bd434f4396026c7bb7d8fa28bd342f), (43408, 0x2f82ece6e2c3bfb62e53cc58d9ca5c5999df26c7d5f69f049bb4ace511f37818a8d4ca66756ab5c59b63078f, 0x26d855b440b8252d6a0f9a1d482a0a21edf34eddc79a8be21a5fa441973e931b35ef9a6493f8ab257202a9e5e), (32241, 0xb5d0c19f886a5f2dcad13dcf950332ccc189f78feca1029f184c63202a727346ee377022487ec4333173fe2f, 0x29d5b4d5d5649aed8730ed3a94ad2c2d6b146fbf9646e0326742ce3bfe0a7cc8b39fdb017848bf42f78a12af5), (48857, 0xcbddcd65c0758dea6d5e51c9d8bc4ae7816a54d1a9480fccd874aa629193486bb8358ba096cf0b35ae13ab66, 0x13cb9dc3b65864e44381408c27a633ef72f3a61f4b83aa179758f3010f6ce494b791a4d56272123e8299a34ef), (11258, 0x1b409659d65f76d131e8ba8f0610943359565cc068ce5d8ccbef1073323ead3da3528676f1e1e4c71d5cd8012, 0x217b14a4c59770b625dca4056a4eaea59eb26b961d8f9ff2853921e90381f2115305b5c26c38856caf92f0e99), (57923, 0x1779557d5a4c4dc71da6f8ba38bdb5ab1ee237f6f034bf420c99fcaac6dc4be614ff20761ab3763b94a34ae30, 0x11f68ea48746adda2bb28af33d9fb5b6b356ac6a7838e822f5b91d8e9478e86ce1fad30ea15c9b527ffe7e438), (31826, 0x191bccac023daba91f96af828cb8b6f97e1e70f01468ec95fff4683f2a8d96c1d977d0a2e9e32ba7c2a0bc486, 0x5ea8121458f4450787e57c0d0196641a8abeda329b5a974a44bd659ed133718f1368102e83c403a84085bed), (31497, 0x950c9227a858be43d40160a491779615e7b57b65684efea2d9cd6e5b16020c33f57a4146f452fc4c329a4b49, 0xfc362313abb396ecd1cd2bf3a07e29a22965ed44e8533fe68d664424b3ecbfd833a66522a2df83782b570d91), (4051, 0x217f14a673bd75ab10518204dbc00ef0a5e9b4ec5b55c8383c1b73c7cd66494c4d27cb24d19b6a1b0e9894f67, 0x8329d84fb5a0945c7b6bd4156172cdf1072f5ddb128ada46112470a5df586826072b95c8c492eea83796df9c), (65260, 0x2b5aed13692e096992ad7103d620c3637605be0ba5f9eb851d292484c32e502926ff2c4ec997be62664e5e055, 0x44593e2f72f5cfcbc2a657ef3daea5eaaa8c9dd060973cab9788770993d5cfb0a2fe2d862d4720b6439f1682), (48347, 0x9a3cd6a0ec1122865cdd1e046448dab4d564c3dbd551939fe122d1ec288eaa8ca35ed2c83131269536a2907e, 0x28889ce1cd5201a73fc61180c8b7060976d78ea8d75fda79644278c7e791050fb8dc67d30d1498f16e9eb335e), (34877, 0x18dd6c267e1a4f80bf2ef09fa01be37f4a8b21bd58eb7b73bc4233b00198a4c08f7db1a2a8d61182dd366d0e1, 0xe8056db2ec35ce6a8e563b1ea039ec250f936dc165e8d499bd3536bb8a4e5fdc9328e66df84e17bd654c1), (39401, v105, 0)], false, 0x17f7ef3aceb1115a246ff696ed06ef99f6b5a5de1a9907df1bed92bfae2437c527b090fd3feecbcdb883d99e8⟩, ⟨107, 1, v106, v107, [(2, v108, v109), (65277, v110, v111), (59225, v112, v113), (54818, v114, v115), (11076, v116, v117), (36350, v118, v119), (53981, v120, v121), (41181, v122, v123), (62270, v124, v125), (54964, v126, v127), (48067, v128, v129), (21280, v130, v131), (64483, v132, v133), (32178, v134, v135), (22517, v136, v137), (50310, v138, v139), (63652, v140, v141), (62994, v142, v143), (8103, v144, v145), (64985, v146, v147), (31159, v148, v149), (4219, v150, v151), (13266, 1, 0)], v152, v153, [(1835, 0x2a017c0ccb095e97be85b6ef42f969fb9996d65a14b09238ec74efba06e294ff4e00ec6ba7d4aecbc38aac5ee, 0x7625b7d36c67ba40e5ff7b3bc70bb32d9ab6f5527c06340c80b733dee092e5b662f62d8c8738bfe583d31f09), (3003, 0x1b9f6112c39b781dfa4376f53374c3955ba959717abeb6c401559a1e837b6343759c550a346725370c4f4d430, 0x251e4ca5c2e2d1cced14b67f5eaf602c2e653a7fe9872007f3c1f3aaf0f1f41233ebc3902dcd70a4de71ec8d), (29911, 0x298cddb71904314e3e0f975aa6b98e9d519afd85dc29509bdd7c63b9f43b16fa554bb07074ee1c95cd8fd1da5, 0xed49fb55061625d0c2246f0cb5bb49aac179b0bd673e2e47a184fb9c39c59d85cb63b93e745e8a9a9d7d8522), (42365, 0x154036a8d97e7d09d0828ad1664cce30c30ea1e642f64de5fed888c4eb6f818716d89371c1f90beb22ec540a9, 0x165c1dd25771058ca819a2d9121685574137622bcff78dc964b05e5fffcd11091c4025e97724b2c5711f700a6), (3402, 0x469e3b0116edd1ff904c801e78bb6fa64d5de5826e9913404b809587d20394d3549bbd5a6de063db39fdd351, 0xd5350b1883c606aafba1084fefcbe5f45c8211d8233f2bd1a03573493c53e090818e7b2b839ea3bc2f00880e), (10304, 0x2406b36639b6c8618f5287b876f8f5c14ec492e785f1f8b5990d714ae3c62030665cd5633116ecb8882da9915, 0x298bfdbbd30862ede42000c2cc590089ef6ee5449e14636a84b59bef15ee8f4057fb465530df2b26865e6c863), (18146, 0x2134c7394655c832047f7e2a8ed91125625b7b20ad65005b5f1d73c625a24167d08f61cd54667c51fcd3528ca, 0x757a0ffe3a85a7343408281e65847d669d98e6d81af52bd083044ca2f80dfa00e79b8b09e97bd26dede005c6), (63668, 0x1c24236114f13f9ff95c825b6d812ff40bff88b20c81adda4b53cb4407560b420633db560cbfda66ace06eed0, 0x270f4ada9396a1682103a23fef6e77b9398fd282c6f1acf29bebd0b8d6836aee1c20bf7b1f5e74611af13bdad), (1738, 0x16ba94ef89f0bdf75e8902af8c97b82c00e8203c32990890bdc531153b35b149583fd9fdc18a53d0e5dff0232, 0x240ba109a3df0455dad130ca7582635be5645b646b5f34fa9c27b3b72d5c1faf44bdf945ce990caf525bd857c), (43323, 0x22df6952d46bf7bde5e6cc3cf61409d1683c657082ceea2c76f606944b8bf6dc143462e2fcf11732f28db3762, 0x70812d28497ab0c36fed84ada46b848f55d6976335e31210ab4a0a26df45e316758a72c3bfb3e0222972c1be), (16123, 0x7e4a6d9c2719c79df836c5f904a920a50df55c31f8b648c6d173be1561cb75fc96476496107504efb90c5d67, 0xd7840a634b05acb05adb525328613bbd99ffc77a633605396ebd4ac0c62a72355e64054f5afd0ca854e89733), (34289, 0x227858c95ff3b90baa251990885cf489572db295c58860b251d6a1a5f04e528b7021ddd237fbd14b2d012271c, 0x17252bbf2ad236422160acdd9f7e9118e14d7830abbda59876d66f64f23768b9d33dbb7abfa7f5eeab188da04), (24800, 0x14f38e9802eff60be10295362ca33f33f1f3d814923a818d120df823deaede00a6783fac1dd68ce2c551b6df0, 0x16c8114b08876fa2a5997f0feed6edacf4071e476761530546e36ac2cc4c80f932babd798978eec6a440f95e7), (11235, 0x20107499bcaac35eac68af828af5e309a9989b2dfc123db59555ff21dd03d09766d6e3112cd2a76e3af2c77a4, 0x1c520fd4bdf5e5526333339a54b64c0430c19721309df4700c51f829e77ec90c4c518e5165ac7d25a7b2adb70), (12719, 0x124d80dc76bac29a5bdf7fd904ecb308e32e93bb811f07a80b7bfa727e27d2df3078363a080baa53fded0b7d7, 0x22f6fbdc5e737ff5310e045bc47af0d14a827b7e6e757758cb34622e1a0f8d5fb4c20a8030ab2c3d6e996fa9a), (60006, 0x2b91ec37f51d64247539be32a8bb1b551bc57b119578d7ef5ca421ba64fb3a19c1ebfea14bf9b5275234e1ace, 0x2fe43a8bf998c05917bb328de312e2e4690712dff7e5f0a86dfdacbb3df76643b5e451f2f38ebc8ade0f1157f), (1813, 0x304e061eca6c7072713a95b4d0824fa0a56a9558a25e90b4a6e05eeeac1c11a598f4177210c21a29d547ec94, 0x42c86c50b4a4c9a969cc3c095420caaab99326808f3e7296aadd08a03646d1604e028f2b6049bf00602c7997), (46012, 0x1c1983425abe9f1a90487ef12e3707d5463b15022f728461214389180fc3dbe6e1a4c42f1eadcffbb0dc4191e, 0x28bb7442352ba976f22cedd1be046e8e463368f14b103d4af38b0f9dc152ee7b1f957c0e539b91c05a494a05a), (12244, 0x2b6f3e630cffbb8a37cef67d0d2db899021628e4c17ff6824ce409c62160b65ec83a3f376cfb0a7726c04a2fe, 0x9756ea6efa70258735a614e99e3b3270c6872f526c6f9db7514abd13177fbb495bf9bb7b9d2efbbf333a2e65), (37652, 0x17f3522640cc56f685f5d609e5733cd8ce0e11f1c0e926deffded855a00ad0b70e1f37c923223a6d085a62ec6, 0x2cdd1f42c6a719531b350845dc5e53dab30ab17f70ce0792c3dc2d067e7fdfcf728496dc1e8abf16e778782d2), (55775, 0x1543e39b1f3075e29ca512e39f0c6cc0f12fbae53b1edb0bd0623b964c8f3fa05b118f684c7c28bcb2fadb6bc, 0x1033f4068dee62bba1636051b346732963337414e5360c4d214e4741fd57747ee124ab8364a5086d5e06e73e7), (42998, v152, v153)], true, 0x19be12abed1dd81273d27a7a24b0ec57058e612fa1134c3ee69cedc931008f1b16675ad64c1780f22bd361aa9⟩, ⟨3866333, 1, v106, v107, [(2, v108, v109), (65277, v110, v111), (59225, v112, v113), (54818, v114, v115), (11076, v116, v117), (36350, v118, v119), (53981, v120, v121), (41181, v122, v123), (62270, v124, v125), (54964, v126, v127), (48067, v128, v129), (21280, v130, v131), (64483, v132, v133), (32178, v134, v135), (22517, v136, v137), (50310, v138, v139), (63652, v140, v141), (62994, v142, v143), (8103, v144, v145), (64985, v146, v147), (31159, v148, v149), (4219, v150, v151), (13266, 1, 0)], v154, v155, [(3328, 0x12ee7171877ce25b99f4597007cbef26d702d862b1fd2601fdc49e8fb7c87c310c7f292c9c9f65c73e13ed81e, 0x24031d3d8f65b2049c111798919bb00e54eb80b8142241b21b23892cf835272b44289ff8003698ca6359e345d), (14086, 0x2689104c599f49b28994139a27fb52f87abe40c6ba64929dd2d42ae2e46bede8523a058f456624f3ccc946f03, 0x1435e6ce39371c9321b74230bfbb8a11fc32aaca9215919a75be85daf1fb1a3d2eb77134737c077fea894617d), (60411, 0x1900d409ed6f50abf28208c2c13aace3bff9e53d3765c51e11f20de7d3bd6e2d3046e40fd2ca38a751f667106, 0x2a20b158af2e96c2b34f72b0df5a1bf201c57364f3069be81436275d2d0010b766d0b0c3c7ecb7508f69b0a58), (43781, 0x4699064f5e3c0d0dcb81ee3c71660e67ec59af37f0934d32f853ce0570eca0c54746cbd39576957b612542db, 0x2c14398812f9cbf8b5d814346365824b83ecdd1b1e31883d07829eed1e7219fd2bedecfafc4cccacb4d8fe103), (54383, 0x2c8a6143d92fc68937761decdb5dbc22b8983ef84e68f747ef7ed619b87e806d879bcc568b42fe1f2e1caa8d4, 0x28cbda6711d527be51772a8a90b7a3351d0c5706aadad9a610a9a443e690c028b35e8c2f7df3d38c213d55f9e), (11442, 0x27c862a2edc7e0568d6626c3d513082003282a114d325c2b155ea2146b50a6b8aeeaadfdf1bce13521e4d6337, 0x24484dee9d6e506ab20e13d81aaf7cff8c434e2074771d42e4453345632bda297f2c42f97e7b82fcfee22d08a), (61580, 0x556cfd128c50c3f7a257b6617463468e289db506e1001222873b7f3edba4a324c6303d81c70690f3574db62c, 0xc0a4338b5aa9d545db7a458b7466e880539d07959cf1a9d6c7a8c6dc83599eba6c5bcd484f551fd15834ac16), (1537, 0x199fcf0efb6128e5ebea8b0378422afe67fc017a4bdedd9bf1f1eb4f4bb7ced04a969c13635a244699420184a, 0x1e772ac3aa347a451d309591c49307f931ca811ad2fe1470a868000a962ee6caa8f2baefc318da00dc0556a45), (51836, 0x620c8b21c1877637c2197d37ea06748168d2315efb6507e68cd6759c9f9becf0ed9b1b5d72ee32aa2d92e18d, 0x96e4f8b68496dca647c1c5b020449bc7a7b75950e96b4e4c0e032b9c727a8d13a9378700355cf2f94c492ea4), (46546, 0x14c8a59a232a1f9ac79c21cbdb0356fcb1fb3b635766ffc16e1e9183da87831c138056151b3a94c44c9c67ff9, 0xac27024454ef3481cc5559844d34babb35c0f7c97c9dc265edec91d14eeb7a2b175e47b074029b7417d1eae3), (35551, 0x1c6e5490ad62fae787dcdc5aa49a6b5e710872e9a1f59292f7977b3da58b7c026cbd86849a4d7fd0a78d07994, 0x11400a3a4976010c1c39bc8d22ea880216bc7d0da4ca402b19579418ccaf886c48a5e8b79b617556f64a51482), (17597, 0x23417173378ded69ab66c3fcf40feaff4b020365e2a1fdcdd1c28690f8525c0e4fd82cc558a1d4b20e1ea84d7, 0xf79e0b5830c3b8d00821262407f15492748364a6ee3d0c741117cbdc72405acf4394aaed2b7c48a1c9483716), (35133, 0x20b84088468bfc5f25716b9eb307a54d7f2018d61818a74092ac8a09f57d53ab6a653c2c711a9584fc88fc4b8, 0x1977529706586873832e254864d3e831073a5fa0d0373ea784aa5e7626d7719661999515cb90f6d4b510e7bc6), (24822, 0x209a60af1b52dc0c4f0463cc9ad54c3af8d3b7cd782e2d27742fad57e7f37be1efbfc0b2dd4939fdc186b760b, 0x2eb4f836ef4bcfab378ba8cde448428315088dbee74b5b2da785125faf9211ce251b1b18d6e608b473ad9a2f1), (9981, 0x142eeefbd24366e9203a253307fe7058a346f216f1d2b15d5c54ea044e4210c76b86a9d2d1e30bc74da70fe77, 0x1469f663cd60a457fb0039b39b3e32c2da61c2ab316411147e45619abf38b490456f93c035433caa3359ec0da), (6987, 0x1402ee376a000460346f79151e4d42fcf471c6301eb2512d8dc050e5eb874ab5391c1c527d18f79e05069c616, 0x2f1989b8241b3833b0d4d02a51bd907a82d39928cd3b99b99fd01a8fa0661df97314393cfb35c4820d1f1431), (19979, 0x17769a2db3abea40cd4a530a3210ef1534dc0db48e3844a1db10c4aeeb181dc0d011bafa37981611818bb722a, 0x1d12db8d2d38c47e29f72f0e297996cb23f4862ac69cd2d9c65a1402886efae7dcb500c6b0dbf975a6cbff29a), (38698, 0x16e33ebb1cbbd43a865e35c94bd1b3dfb0e222ce076b9a4dec8e5916a972d6a95ef9aebb76decb0329512cd52, 0x226d3c0da0dd559df0a977b3af7dc2c964f6f339e8e443f45b31362aa645e8261379fd07af8b22400b717a21b), (43126, 0x1d56738aac3357215757975f9c2794dd83630583a2d10b8a7129029749f8fcd709eb5573332e7e7a18054db6d, 0xf8b8a470f310faaf7489c7b4bdba2cb53cec5772210b331761346a5eac638e666dcf67fb78cd536f08f79af4), (41066, 0x2674bc6c84cf99c204516ff3d101ee9f45d82b9190dcbc9bf506af221ebb245d615e1f73db2de2aa2bb1912a3, 0x113ce94622aead4c72b5ec6d1e1bf9712de41b4774f9cf5d8f678edd7cd3eebc70cf1e94c0142595d5da29cda), (37114, v154, v155)], true, 0x1cc141cc676e6c5dba80ffa441f830bcc6b18aa803a0177150e2678399baec5241923bde6190cc15d416ebbcb⟩, ⟨7275479, 1, v106, v107, [(2, v108, v109), (65277, v110, v111), (59225, v112, v113), (54818, v114, v115), (11076, v116, v117), (36350, v118, v119), (53981, v120, v121), (41181, v122, v123), (62270, v124, v125), (54964, v126, v127), (48067, v128, v129), (21280, v130, v131), (64483, v132, v133), (32178, v134, v135), (22517, v136, v137), (50310, v138, v139), (63652, v140, v141), (62994, v142, v143), (8103, v144, v145), (64985, v146, v147), (31159, v148, v149), (4219, v150, v151), (13266, 1, 0)], v156, v157, [(1768, 0x282bbdf3e0f58b1bf80c057d8e9be6cb812773624be18dbe0e41978aaf60f2b4a945b44a932e92c504aa61b, 0x46b5745607bbbaca11b80c7fe908fdfbe3fd94ffe306abd8bdbc8d6ee6123eea10e274637e262ecbeb5d1d12), (44502, 0x1738026e2092d77e0d3eee61b246bcabcfa7e718c17a53d87d66dca56431dfdaf85fd6228ecf652d74d128a9f, 0x11fb27992f190471dc1503be0ddde61d95b4afb44fe7ddda8a0ddc21e69323ca02768b60eba1078f9836cdccd), (16726, 0x2ed6c8530a27e87b7f8b2721102a72d74029709d99d2e08dc20783548757f92e3f275db91ecc3539a6b4647e5, 0xf80b35efdd1d1feaba7787856d9a72a0d47e22a2f9b5528063d5a5e9544faa85acf55a34cc7bbf6c7cf6e4d1), (20832, 0xe12d078234a88355b2ec753596a3a70c0b66923a854722ecb5b46ec6982f2dc5930a9e1ef41954759f06f77f, 0x227311c1a21b5a2fc9e07e8d7bae8c00a6d22f13e826cb36c3bfd9e49860353ebc83ea7df82b9b83980a447b4), (29568, 0x1261fe3cbc98e7225fe3bed7c6ac0d03b9fc32dafe9697e8499f9ed78eb98466762a1fc03593b1bc6ff614c33, 0xcdcd5822485778919a92208028fd5ed71ee8eafc44aae814bc26b27d1894b1b5a5a7037a623f2fe2c5153425), (20851, 0x28bdb1f5fa345e3ed37bd0ffb7d3a050eeb6e89bf7c9c29ba3eff299ed51cd2bb20fd7b738f11f810ca9033b7, 0x127530bc0c86fbe770cda95f3c4de1c314b392930b1305ce204d085d0c46f08a433a951b1d98f4f91b7086697), (42430, 0x1ff8b91511958f05d59f44800d4880a575b310f0c4bd5ba7af7d18895508b65ec479de983d8ecec793095c73, 0x24c9d0fd003f9664f4de08ad87245c7f508be5bdce7e509b21e10f9b57fd479ec21e9c94e43bc1fb6fdf63d6c), (62886, 0x18c8e988c275ec28aa9fc0220b45c5ea58283fed1dd0fff0ea11b44b73bb37b45a4637b25c1382a2becc24545, 0x26371844a117c9ba77066beb8560aa2d53c23495f282e985d6ed66d5dd6d604b0c6ca2d82e54e8dd403dc343f), (2117, 0x20d2998642686d694060706525e387a2db3e158794c8a3e1519d9281b01b1b0b9d1facd0bc86803c47333e83d, 0xd5e3d0a4ae42794d2a80b3fd54ca2e00db106ac81f925fe41f8bd08bf1d47a6f3df43984e6eb5377bbabc947), (37769, 0x71e9771ce5dfd1abf85600aef3ed0f5a1ac3918d4f421a7a3288bdd498eee430c7a39958ca2b8d40b843a2e8, 0x2f813ef985bfd4c42fbc47ffef66d433f776c8cf4bab2341f649dde1a52e3261aeedd996ee209b82d5c1ce19a), (29996, 0x1c869fcb7b8074c138d849afc659124a2808f348d1212b9103a01bed9112b772facadda38523bb2501fdf9265, 0xc33ec5c0b62bf62acce7319db2c6bf320999632bb8b425bf8bdda5270ac3f3539f1ada65c3ef5dba95bb8490), (35456, 0x311baf6c7a4e7f9a4b1a2eca4933a6222949645da7f3048bfc87a032669ff32ccdda62f069f7b70520f40a3f, 0xf9fccc55e79986f44896e5495edbc72c8ddd7347cddfb930dcf4dce6e40a73920e5d6ae7b5cdcbe1de5b77a7), (54117, 0x170d7cc852cad940766e49d10e98192c95f571e32b001234e08e7d1de9ff1ca557ac29d83fadf52d287c3e7fb, 0x23ae4925327cca80ec60c9649a647219f2806ecadaad3389b24dc9aaa59cac7464565af97cb753d4d91fe126e), (35196, 0x882446717013ac5d20c58b574404c09a36c4aa7c7f612d6a31fab26d5467b368f084810d9aa7f9bee34447ab, 0x13a66ad187d7ae6b2d47578765773dec6ef181c3bb159270622630c38482ad749e7294b940ed0a6e6745b967f), (46547, 0x1f83d7a23d8e412976969ecb37a64132eed1a0d157d2807cc62c32b81ca27db1340c8b5de73530b52725b548b, 0xa6fa3d43420158d8610cb6ba6aaf54e37e306d241ae95f7c95920408e6cccefb4b7cdc8ea1fb2ab61b24efd0), (25853, 0xe0d71852f3c722d7615c94194e3481f0607c97bb63bd8fa3677584249a1375efc636aae96935943bd2be0d89, 0x2a0ef2defa329899ff6c4bb89be4fe12f22f823ceaa99f5e62fc63811d4efe2d9db4f61bc0cf6323886a6111b), (33756, 0x129f71d5b5b0e947492fc07f27c37c44031f2dfea4c457d2eb138a0548a26a5868913ba4ba0f6338fbbb8bce4, 0x218abb699c5208a9eea988da6fc704344f86274a85ad269456d0eae96e119062c7c912b5e031c875a7b506a2e), (33533, 0x273877863d526decfbba3015bda3a36a56ebe4aa3bbb071e2a8ff71a6b930ba2dd73e53ece54103e4b6263469, 0xbe726dfec25c9535d607f3cd0bc88a56871c559a6124610eff6ab8830e85576fca674fb2b19d3ca28c82c2a7), (34249, 0x25ca0b2a3928549fee7c1cbcbb98e27a42a2a38cf158e7abc846ae90b5be218410441d187e15dc1ed27b095fa, 0xbc1e27f356586e2ee16782f4b385e0cc1c98261bfbf2a231111231651c1833a569002eb52ecda97edcdfe4bf), (31737, 0xe466b29fc50407c6527b981a80cfaf3e251be6af66df5d41fdf8a4319c945a37160b2b372b43cc3e08a321c6, 0x19f12c24c31e87627ddb1dfe962cb1df1809c63e731335f8925ea94f9de321bb4c1c7478cbd05f46ecb181f7e), (12414, v156, v157)], true, 0x2681452f0d75dfb58507cc772862a5cffe91b8e245c5b8a27672a6d68f3513ae6cf97aa8e1138758c293fa9f9⟩, ⟨614671002901, 1, v106, v107, [(2, v108, v109), (65277, v110, v111), (59225, v112, v113), (54818, v114, v115), (11076, v116, v117), (36350, v118, v119), (53981, v120, v121), (41181, v122, v123), (62270, v124, v125), (54964, v126, v127), (48067, v128, v129), (21280, v130, v131), (64483, v132, v133), (32178, v134, v135), (22517, v136, v137), (50310, v138, v139), (63652, v140, v141), (62994, v142, v143), (8103, v144, v145), (64985, v146, v147), (31159, v148, v149), (4219, v150, v151), (13266, 1, 0)], v158, v159, [(1371, 0x2996456a1b11ee252a927fb7541423ce19a1745be47f8c7336d5db6ad95232fd38232564fd7b3b7912af94ca3, 0xb7af3fd2b9ba1a3c9b67f1d0c93d3b34ad6f069663569729bb1c4d7ae750dfe2744a86b8ca6ce8b9c8b13a4e), (64235, 0x2fdc351f5e4a00dcff34eb306ac17f516f650948e81ccf9d06c301eb4992529afd5f00b24a3893e893b03c285, 0x2aea29d12a93863a2922d607b46c4a9f853cc596206bf4b9c9d4492ca783947a98a428912ec826d44a7efe134), (9093, 0x1104c095c1695e39269e7888c0c196efc78b9308c2fe3af2be13bcd49b95803c8b7d506ce8e1862a6e40ac1cd, 0x577781baa5193461a8abbee688d010f031696f0b5330172ce5e19a00f218d5b616560a31b3dd7b9ea64dca4c), (35006, 0x10583f75aa73bde5e30f96617ec81f5a8ae81576e521fc6899fb0aca91c3c3374b53b2014159c68fbe0a42105, 0x1f6f6a5d8ba82d64f54b17fe46a2d224dff616521cf0c0002b287610177224f724571f6dd12d10e0955ccd43a), (29304, 0x12bd452b3002f70c61159a59df3829a71cc50f166fb46cd2f40bd6ddc4c4a955dfa674180ae1d83e777654c33, 0x175b5ad0f6d296fcd8955e27c99d61930d909b1fcf09934be24726f2f97899ccdfc1ab853177086919cf302f8), (16194, 0xdca961d56b2da99193424548d0ca75f4f2ef96de1acd74c04fe96f919cbbbb106ac1df758341eecfca933aec, 0x10b1eb41cd35a758695fc68f7625b3c66d5a117b58ed52d00a33cbee10c1d6ec026b2d86ae91c0949394cf6da), (58183, 0x2411395edac6ccb54c5aaf5b8b05f34106b75801058ade71a73d7570a89bea1b494dde7a7a4a58ed4dfa3dbca, 0x245e8e507762ffe7eb92f42c3d9fd1789136c53a2d25b17d99b6ecd5ff24da3f5978a0e811455e701d41650d), (1844, 0xc1ba6e89fafb68ef9ddf96ed81dc6dbe8ab0c194bfea782f753330e62f8e2439989e4f3fe066115c1c6c209a, 0x2e672598e209f355fb5e21a77047d0fdc2bd081f721f0c19c4bd7d239e8d4ed1de811c1c6869d9c062f328b9d), (54514, 0x164e95cc6324c7790a6cf41cf31243295d72587f478ecc7ea04674bcc05b749017bcd95f52ad7cdb81d1d2a83, 0x136506e3a4dfe56461a987ad6d8750e6e660d4b4d1fb2a35340ab2d8905db860539c3ea119473943259f80d24), (36193, 0x14cc29f5f0ae82333ae5460eb37161e4d72c7c8b434c7827e1f19332efe1ce63d3cd775c72b7217629b98870b, 0x2ea96f16c2a0fabe742710b83b625de92931c0389f6101d25e4555294fdbe9af21c3e13cae8dbc1d9244f4e3e), (12565, 0x3399d400ee8d3bebfa6b113d05b695dac6b2fd5ee18d2fc8a26ace8cd3accd3f1aece231bf05d748ec169047, 0x42d59dab02354579a72b4ad4878743e9512353b6dcde4889834bdd3f54041f7e4d9caeae156a284b2cedbb54), (20077, 0x16b3cddbc3ce4d741d33712ece62101bf1c4ee889ad4251b8a947c46c261de7ad396ffa25adc94a4c3a09e352, 0x9c762e7f0e00ae7c697845099addf105608a9975f95f75162d207737784762da25bd9068b042aa85535293c8), (32087, 0xca3535b9621df7c9f56d27452b56c1c637c916740b4deecaaaad638df2e540d7fbddce01423fb1f23677451e, 0x8d1f7b2daa37f75971756db96d98d17d1be826289316548a1d54636a29b5c2e6e2c9c7bb81e86755724cd4dc), (49439, 0x2d5ba5bce9913948ca052fddf9975113c8ecf49ac3045b0cba6a0379932b811fb48ca43027ac04ccd20d79eaa, 0x1ea170b4f1fb5bd42457f369e34bf6bfe8e20c437170e795485ef7ee45d7c4c02a188125efbbbfb71cff652ff), (18327, 0x27b57870d155e661b56775b026883f87485d88b699a6483d278d345c919d13ee0950476996db1cd6b054bb269, 0x4e035e2e816d5876303d9a09b47384c14f2f050808d6a4dd99fa7da572a322aad80baad78794f421683d1c80), (26517, 0x253fcb766968d75c13e56f9fffbdf9f6cea5322d3327fbe3f0f3535135422d43197bff6a4a5b838494091c4ea, 0xa5fb39f5d74369dec81e54d1275fdc2e9ee99b2326d4323b83902028f8942f4ae1ec0feea4ab2ac2f929d91a), (31644, 0x221bb41e88f95845ff03c54b120dcd9d1e82221fc0452bcb2790432b984fd2dd772a487e720381684e88f1d2f, 0x241615a0c002ba847e53df79d109d64f4238720aa54125361f1b54752870dc7c9b8bb6200702f314abde5ae12), (60107, 0x998df94351c884f42fd6a822cc7bb30d7fdeee73d20ef2905f2f45cc207c43276577ef106d1da56b0009e790, 0x9dc35d192dd77b2caa04607bdf2fa92cf4d1736b6ad3a74f7b8c32aaae0d32ca28668e369110106c346bc15), (6635, 0x1f771be2a5941222a0310d60da4ccd738961d4a430e939a655411a09508cc2b13f42601c9e2792276761473be, 0x2500a1a835600d7257f5354a8f85939f55fb0b6f9ddfc964bdb07fd3e1bf307914c826b29e13d9409266356ab), (60682, v158, v159)], true, 0x1bc352f98fb1c7d4325e6a3f02e39176bdf559d43f3590945a40b4b13977b1e227f1adefaa937c42a38e522e5⟩] rfl (acP pr_0 (acP pr_24 (acP pr_126 (acP pr_127 (aoP pr_177))))) rfl
     (Or.inr ⟨ltB rfl, rfl, rfl, (Or.inr (ne_of_nbeq_false rfl))⟩)
 lemma pr_253 : Pr v160 :=
-  @pc2 _ v92 46 (ltB rfl) (ltB rfl)
-    [(v92, 1, 2, 0xc201d16766de480dda7682089ce277e91447e4795dcace74c489b066d5598078cf05e324be90cb460d91342633e)] rfl rfl (aoP pr_248) rfl
+  pc2 v92 46
+    [(v92, 1, 2, 0xc201d16766de480dda7682089ce277e91447e4795dcace74c489b066d5598078cf05e324be90cb460d91342633e)] (aoP pr_248)
 lemma pr_254 : Pr v161 :=
-  @pc3 _ 0xde936dcd2490301e51964ead86b210e96e 51 0x9d2024650cbcd1af6698c784737fa29594 (ltB rfl) (ltB rfl) (ltB rfl)
-    [(2, 1, 3, 0x11bbf15673c3a2cc9d481ddb7ac67bd6da9d3b52d34fd048511927bcc6c02789c58d75d67d54174ff14a8d044780653718b4d7), (3, 3, 2, 0x2cf6507d830aa8e5c2fa723c75c22c8f50c83718e020c4f6aed9d5f61b8b6820fc5e9c1eb040a614c06c1cb785bd25cf7cd08), (7, 2, 2, 0xeb8fe6f538de702173e11aed48dc5015d934fe1684a6f7aa87f29c9c8c85d125f09dec9c7f47876aaad733ebd8fc24b96593f), (13, 1, 2, 0x1aac8f1cd4e70baf05a901e29abb960774b4191c0d5281365fa4958e52e05260c65921b0d781dae8e11e3939a98bd33c87dfa3), (19, 1, 2, 0x206516d0687588fed4474e0a6ca23ed447193ca179b61f39d954e9ecfe188dc9ac033be8747cfe58f888a0713060d7f37cdbe5), (23, 1, 2, 0xf795eea7395474f4f609bff9ccb562a0f8fa39370372a4995c6b15c93e51e1186b76c8485c20228bccf4dfd3154771ed298dc), (37, 1, 2, 0x8f2fff7b989b7c9a48db58341c36bfa0fe74ff41b4ee6981077a0fba458f342b0bc0c5179ed0b59f3600aaaaf731b44e0635), (47, 1, 2, 0x2005fedfd9d85bbd2744cd6a357a3a3effaa4ff0393fa37a9773cf872881c04147ed22d1dbb88968887fb14baa0bc6f64b87de), (6163, 1, 2, 0x168e8573f6e547adb2bdd54d09f6025a6ad65b4651254e18109d2f9bec491482a13615e563276c9f19065804dd1fa251cbfca), (626752201, 1, 2, 0xb27dfc5787b4fdb0aab49950a4759f6156b312f7ad2ff74f45322197ba376937b7c773a31a7ee858671d49356672a92be4a62), (0xa68ddf17b496fbd, 1, 2, 0x21cf190b3d773e291a30c8c7fdf7b26225f9b372fef6af5218a4b9ce5d72f561761bfcbddfba323fd914ff63fcc726d89db3a2)] rfl rfl (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_5 (acP pr_7 (acP pr_8 (acP pr_11 (acP pr_14 (acP pr_72 (acP pr_153 (aoP pr_200))))))))))) rfl (Or.inr ⟨ltB rfl, ltB rfl⟩)
+  pc3 0xde936dcd2490301e51964ead86b210e96e 51 0x9d2024650cbcd1af6698c784737fa29594
+    [(2, 1, 3, 0x11bbf15673c3a2cc9d481ddb7ac67bd6da9d3b52d34fd048511927bcc6c02789c58d75d67d54174ff14a8d044780653718b4d7), (3, 3, 2, 0x2cf6507d830aa8e5c2fa723c75c22c8f50c83718e020c4f6aed9d5f61b8b6820fc5e9c1eb040a614c06c1cb785bd25cf7cd08), (7, 2, 2, 0xeb8fe6f538de702173e11aed48dc5015d934fe1684a6f7aa87f29c9c8c85d125f09dec9c7f47876aaad733ebd8fc24b96593f), (13, 1, 2, 0x1aac8f1cd4e70baf05a901e29abb960774b4191c0d5281365fa4958e52e05260c65921b0d781dae8e11e3939a98bd33c87dfa3), (19, 1, 2, 0x206516d0687588fed4474e0a6ca23ed447193ca179b61f39d954e9ecfe188dc9ac033be8747cfe58f888a0713060d7f37cdbe5), (23, 1, 2, 0xf795eea7395474f4f609bff9ccb562a0f8fa39370372a4995c6b15c93e51e1186b76c8485c20228bccf4dfd3154771ed298dc), (37, 1, 2, 0x8f2fff7b989b7c9a48db58341c36bfa0fe74ff41b4ee6981077a0fba458f342b0bc0c5179ed0b59f3600aaaaf731b44e0635), (47, 1, 2, 0x2005fedfd9d85bbd2744cd6a357a3a3effaa4ff0393fa37a9773cf872881c04147ed22d1dbb88968887fb14baa0bc6f64b87de), (6163, 1, 2, 0x168e8573f6e547adb2bdd54d09f6025a6ad65b4651254e18109d2f9bec491482a13615e563276c9f19065804dd1fa251cbfca), (626752201, 1, 2, 0xb27dfc5787b4fdb0aab49950a4759f6156b312f7ad2ff74f45322197ba376937b7c773a31a7ee858671d49356672a92be4a62), (0xa68ddf17b496fbd, 1, 2, 0x21cf190b3d773e291a30c8c7fdf7b26225f9b372fef6af5218a4b9ce5d72f561761bfcbddfba323fd914ff63fcc726d89db3a2)] (acP pr_0 (acP pr_1 (acP pr_3 (acP pr_5 (acP pr_7 (acP pr_8 (acP pr_11 (acP pr_14 (acP pr_72 (acP pr_153 (aoP pr_200)))))))))))
 lemma pr_255 : Pr v162 :=
-  @pc2 _ v99 56 (ltB rfl) (ltB rfl)
-    [(v99, 1, 2, 0x281b01e559515a3234e67658d6a634d36da6db12cd7b35b4f0abedce316e76f5b42d0c5a79a1647586df612cfa5ed99a0a2841419d4fcd90)] rfl rfl (aoP pr_251) rfl
+  pc2 v99 56
+    [(v99, 1, 2, 0x281b01e559515a3234e67658d6a634d36da6db12cd7b35b4f0abedce316e76f5b42d0c5a79a1647586df612cfa5ed99a0a2841419d4fcd90)] (aoP pr_251)
 lemma pr_256 : Pr v163 :=
   prime_of_comb (F1 := 0x3ace16eca8385503f9e13d1a921d2d) (F2 := 0x4926b2e9a60cc927a7ee25f30368) (M := 0x10cda839dac105b27b5f5364691f58b27fb36959bef8b909e1b46a6148) (r0 := 0x4b7074aeedc0627430ba634b40cd10ea4f72d22b2de21f81ffdb63bdf) (fuel := 57) (d := 3) (invD := 0xa05cd940daa2c6b234acd76cb8605fb3cdaf4d169ab5d4df20a472c5ee4c5e496262213967a91f9125ea9cc52c26c5578c45fc749ac4e94745)
     rfl (ltB rfl) (ltB rfl)
@@ -2516,310 +2521,109 @@ lemma pr_256 : Pr v163 :=
 
 -- ### 7. Witnesses for `2 ≤ n ≤ 100`
 
-abbrev wiP (n : ℕ) : Prop :=
-  ∃ b : ℕ, 2 ≤ b ∧ Prime (OMA.S_oeis_a250201.homCyclotomic n b (b - 1 : ℕ))
-
-lemma case_2 : wiP 2 :=
-  @wcP 2 2 3 (by decide) (by decide) [(1, 1), (2, 3)] rfl rfl pr_1
-lemma case_3 : wiP 3 :=
-  @wcP 3 2 7 (by decide) (by decide) [(1, 1), (3, 7)] rfl rfl pr_3
-lemma case_4 : wiP 4 :=
-  @wcP 4 2 5 (by decide) (by decide) [(1, 1), (2, 3), (4, 5)] rfl rfl pr_2
-lemma case_5 : wiP 5 :=
-  @wcP 5 2 31 (by decide) (by decide) [(1, 1), (5, 31)] rfl rfl pr_10
-lemma case_6 : wiP 6 :=
-  @wcP 6 2 3 (by decide) (by decide) [(1, 1), (2, 3), (3, 7), (6, 3)] rfl rfl pr_1
-lemma case_7 : wiP 7 :=
-  @wcP 7 2 127 (by decide) (by decide) [(1, 1), (7, 127)] rfl rfl pr_26
-lemma case_8 : wiP 8 :=
-  @wcP 8 2 17 (by decide) (by decide) [(1, 1), (2, 3), (4, 5), (8, 17)] rfl rfl pr_6
-lemma case_9 : wiP 9 :=
-  @wcP 9 2 73 (by decide) (by decide) [(1, 1), (3, 7), (9, 73)] rfl rfl pr_19
-lemma case_10 : wiP 10 :=
-  @wcP 10 2 11 (by decide) (by decide) [(1, 1), (2, 3), (5, 31), (10, 11)] rfl rfl pr_4
-lemma case_11 : wiP 11 :=
-  @wcP 11 6 313968931 (by decide) (by decide) [(1, 1), (11, 313968931)] rfl rfl pr_150
-lemma case_12 : wiP 12 :=
-  @wcP 12 2 13 (by decide) (by decide) [(1, 1), (2, 3), (3, 7), (4, 5), (6, 3), (12, 13)] rfl rfl pr_5
-lemma case_13 : wiP 13 :=
-  @wcP 13 2 8191 (by decide) (by decide) [(1, 1), (13, 8191)] rfl rfl pr_74
-lemma case_14 : wiP 14 :=
-  @wcP 14 2 43 (by decide) (by decide) [(1, 1), (2, 3), (7, 127), (14, 43)] rfl rfl pr_13
-lemma case_15 : wiP 15 :=
-  @wcP 15 2 151 (by decide) (by decide) [(1, 1), (3, 7), (5, 31), (15, 151)] rfl rfl pr_29
-lemma case_16 : wiP 16 :=
-  @wcP 16 2 257 (by decide) (by decide) [(1, 1), (2, 3), (4, 5), (8, 17), (16, 257)] rfl rfl pr_34
-lemma case_17 : wiP 17 :=
-  @wcP 17 2 131071 (by decide) (by decide) [(1, 1), (17, 131071)] rfl rfl pr_96
-lemma case_18 : wiP 18 :=
-  @wcP 18 3 577 (by decide) (by decide) [(1, 1), (2, 5), (3, 19), (6, 7), (9, 1009), (18, 577)] rfl rfl pr_43
-lemma case_19 : wiP 19 :=
-  @wcP 19 2 524287 (by decide) (by decide) [(1, 1), (19, 524287)] rfl rfl pr_109
-lemma case_20 : wiP 20 :=
-  @wcP 20 3 4621 (by decide) (by decide) [(1, 1), (2, 5), (4, 13), (5, 211), (10, 55), (20, 4621)] rfl rfl pr_69
-lemma case_21 : wiP 21 :=
-  @wcP 21 4 8352709 (by decide) (by decide) [(1, 1), (3, 37), (7, 14197), (21, 8352709)] rfl rfl pr_128
-lemma case_22 : wiP 22 :=
-  @wcP 22 2 683 (by decide) (by decide) [(1, 1), (2, 3), (11, 2047), (22, 683)] rfl rfl pr_44
-lemma case_23 : wiP 23 :=
-  @wcP 23 6 v5 (by decide) (by decide) [(1, 1), (23, v5)] rfl rfl pr_201
-lemma case_24 : wiP 24 :=
-  @wcP 24 2 241 (by decide) (by decide) [(1, 1), (2, 3), (3, 7), (4, 5), (6, 3), (8, 17), (12, 13), (24, 241)] rfl rfl pr_33
-lemma case_25 : wiP 25 :=
-  @wcP 25 4 1440528320401 (by decide) (by decide) [(1, 1), (5, 781), (25, 1440528320401)] rfl rfl pr_179
-lemma case_26 : wiP 26 :=
-  @wcP 26 2 2731 (by decide) (by decide) [(1, 1), (2, 3), (13, 8191), (26, 2731)] rfl rfl pr_63
-lemma case_27 : wiP 27 :=
-  @wcP 27 2 262657 (by decide) (by decide) [(1, 1), (3, 7), (9, 73), (27, 262657)] rfl rfl pr_105
-lemma case_28 : wiP 28 :=
-  @wcP 28 3 369181 (by decide) (by decide) [(1, 1), (2, 5), (4, 13), (7, 2059), (14, 463), (28, 369181)] rfl rfl pr_107
-lemma case_29 : wiP 29 :=
-  @wcP 29 3 68629840493971 (by decide) (by decide) [(1, 1), (29, 68629840493971)] rfl rfl pr_189
-lemma case_30 : wiP 30 :=
-  @wcP 30 2 331 (by decide) (by decide) [(1, 1), (2, 3), (3, 7), (5, 31), (6, 3), (10, 11), (15, 151), (30, 331)] rfl rfl pr_38
-lemma case_31 : wiP 31 :=
-  @wcP 31 2 v0 (by decide) (by decide) [(1, 1), (31, v0)] rfl rfl pr_156
-lemma case_32 : wiP 32 :=
-  @wcP 32 2 65537 (by decide) (by decide) [(1, 1), (2, 3), (4, 5), (8, 17), (16, 257), (32, 65537)] rfl rfl pr_91
-lemma case_33 : wiP 33 :=
-  @wcP 33 2 599479 (by decide) (by decide) [(1, 1), (3, 7), (11, 2047), (33, 599479)] rfl rfl pr_110
-lemma case_34 : wiP 34 :=
-  @wcP 34 2 43691 (by decide) (by decide) [(1, 1), (2, 3), (17, 131071), (34, 43691)] rfl rfl pr_85
-lemma case_35 : wiP 35 :=
-  @wcP 35 4 0x60d5d85bb3b5 (by decide) (by decide) [(1, 1), (5, 781), (7, 14197), (35, 0x60d5d85bb3b5)] rfl rfl pr_190
-lemma case_36 : wiP 36 :=
-  @wcP 36 5 196917841 (by decide) (by decide) [(1, 1), (2, 9), (3, 61), (4, 41), (6, 21), (9, 27721), (12, 481), (18, 11721), (36, 196917841)] rfl rfl pr_145
-lemma case_37 : wiP 37 :=
-  @wcP 37 40 v81 (by decide) (by decide) [(1, 1), (37, v81)] rfl rfl pr_241
-lemma case_38 : wiP 38 :=
-  @wcP 38 2 174763 (by decide) (by decide) [(1, 1), (2, 3), (19, 524287), (38, 174763)] rfl rfl pr_100
-lemma case_39 : wiP 39 :=
-  @wcP 39 3 134473349011 (by decide) (by decide) [(1, 1), (3, 19), (13, 1586131), (39, 134473349011)] rfl rfl pr_170
-lemma case_40 : wiP 40 :=
-  @wcP 40 2 61681 (by decide) (by decide) [(1, 1), (2, 3), (4, 5), (5, 31), (8, 17), (10, 11), (20, 205), (40, 61681)] rfl rfl pr_89
-lemma case_41 : wiP 41 :=
-  @wcP 41 7 v27 (by decide) (by decide) [(1, 1), (41, v27)] rfl rfl pr_223
-lemma case_42 : wiP 42 :=
-  @wcP 42 2 5419 (by decide) (by decide) [(1, 1), (2, 3), (3, 7), (6, 3), (7, 127), (14, 43), (21, 2359), (42, 5419)] rfl rfl pr_71
-lemma case_43 : wiP 43 :=
-  @wcP 43 5 v23 (by decide) (by decide) [(1, 1), (43, v23)] rfl rfl pr_219
-lemma case_44 : wiP 44 :=
-  @wcP 44 3 2414250301 (by decide) (by decide) [(1, 1), (2, 5), (4, 13), (11, 175099), (22, 35839), (44, 2414250301)] rfl rfl pr_157
-lemma case_45 : wiP 45 :=
-  @wcP 45 3 204521695561 (by decide) (by decide) [(1, 1), (3, 19), (5, 211), (9, 1009), (15, 3571), (45, 204521695561)] rfl rfl pr_173
-lemma case_46 : wiP 46 :=
-  @wcP 46 2 2796203 (by decide) (by decide) [(1, 1), (2, 3), (23, 8388607), (46, 2796203)] rfl rfl pr_125
-lemma case_47 : wiP 47 :=
-  @wcP 47 13 v77 (by decide) (by decide) [(1, 1), (47, v77)] rfl rfl pr_237
-lemma case_48 : wiP 48 :=
-  @wcP 48 3 41432641 (by decide) (by decide) [(1, 1), (2, 5), (3, 19), (4, 13), (6, 7), (8, 97), (12, 61), (16, 6817), (24, 5521), (48, 41432641)] rfl rfl pr_140
-lemma case_49 : wiP 49 :=
-  @wcP 49 2 v1 (by decide) (by decide) [(1, 1), (7, 127), (49, v1)] rfl rfl pr_183
-lemma case_50 : wiP 50 :=
-  @wcP 50 14 v13 (by decide) (by decide) [(1, 1), (2, 27), (5, 166531), (10, 33671), (25, 0x303f3811eba3fb23a431), (50, v13)] rfl rfl pr_209
-lemma case_51 : wiP 51 :=
-  @wcP 51 4 v7 (by decide) (by decide) [(1, 1), (3, 37), (17, 17050729021), (51, v7)] rfl rfl pr_203
-lemma case_52 : wiP 52 :=
-  @wcP 52 22 v25 (by decide) (by decide) [(1, 1), (2, 43), (4, 925), (13, 0x1c7f270ac47549b), (26, 0x2420fa64e0eaaf), (52, v25)] rfl rfl pr_221
-lemma case_53 : wiP 53 :=
-  @wcP 53 3 v16 (by decide) (by decide) [(1, 1), (53, v16)] rfl rfl pr_212
-lemma case_54 : wiP 54 :=
-  @wcP 54 3 377604937 (by decide) (by decide) [(1, 1), (2, 5), (3, 19), (6, 7), (9, 1009), (18, 577), (27, 397760329), (54, 377604937)] rfl rfl pr_151
-lemma case_55 : wiP 55 :=
-  @wcP 55 13 v35 (by decide) (by decide) [(1, 1), (5, 122461), (11, 0xf446556b35), (55, v35)] rfl rfl pr_231
-lemma case_56 : wiP 56 :=
-  @wcP 56 2 15790321 (by decide) (by decide) [(1, 1), (2, 3), (4, 5), (7, 127), (8, 17), (14, 43), (28, 3277), (56, 15790321)] rfl rfl pr_134
-lemma case_57 : wiP 57 :=
-  @wcP 57 34 v78 (by decide) (by decide) [(1, 1), (3, 3367), (19, 0xaf52c8652c10518f1560d19f), (57, v78)] rfl rfl pr_238
-lemma case_58 : wiP 58 :=
-  @wcP 58 5 v10 (by decide) (by decide) [(1, 1), (2, 9), (29, 0xa14f07d736b90be55), (58, v10)] rfl rfl pr_206
-lemma case_59 : wiP 59 :=
-  @wcP 59 3 v22 (by decide) (by decide) [(1, 1), (59, v22)] rfl rfl pr_218
-lemma case_60 : wiP 60 :=
-  @wcP 60 5 179265994321 (by decide) (by decide) [(1, 1), (2, 9), (3, 61), (4, 41), (5, 2101), (6, 21), (10, 461), (12, 481), (15, 229741), (20, 263761), (30, 362581), (60, 179265994321)] rfl rfl pr_172
-lemma case_61 : wiP 61 :=
-  @wcP 61 2 v6 (by decide) (by decide) [(1, 1), (61, v6)] rfl rfl pr_202
-lemma case_62 : wiP 62 :=
-  @wcP 62 2 715827883 (by decide) (by decide) [(1, 1), (2, 3), (31, v0), (62, 715827883)] rfl rfl pr_154
-lemma case_63 : wiP 63 :=
-  @wcP 63 34 v79 (by decide) (by decide) [(1, 1), (3, 3367), (7, 9904907167), (9, 4248740233), (21, 0x1c154f416ca27257), (63, v79)] rfl rfl pr_239
-lemma case_64 : wiP 64 :=
-  @wcP 64 9 v24 (by decide) (by decide) [(1, 1), (2, 17), (4, 145), (8, 10657), (16, 59823937), (32, 0x7954fe21e3e81), (64, v24)] rfl rfl pr_220
-lemma case_65 : wiP 65 :=
-  @wcP 65 2 0x8425296b5bdf (by decide) (by decide) [(1, 1), (5, 31), (13, 8191), (65, 0x8425296b5bdf)] rfl rfl pr_191
-lemma case_66 : wiP 66 :=
-  @wcP 66 17 v15 (by decide) (by decide) [(1, 1), (2, 33), (3, 817), (6, 273), (11, 0xf2b8c3487b1), (22, 1571638859153), (33, 0x21cebac26c8daeab14c31), (66, v15)] rfl rfl pr_211
-lemma case_67 : wiP 67 :=
-  @wcP 67 7 v80 (by decide) (by decide) [(1, 1), (67, v80)] rfl rfl pr_240
-lemma case_68 : wiP 68 :=
-  @wcP 68 3 0x48ec17528a16d (by decide) (by decide) [(1, 1), (2, 5), (4, 13), (17, 129009091), (34, 25854247), (68, 0x48ec17528a16d)] rfl rfl pr_193
-lemma case_69 : wiP 69 :=
-  @wcP 69 2 0x924925b6db7 (by decide) (by decide) [(1, 1), (3, 7), (23, 8388607), (69, 0x924925b6db7)] rfl rfl pr_184
-lemma case_70 : wiP 70 :=
-  @wcP 70 3 392943879511 (by decide) (by decide) [(1, 1), (2, 5), (5, 211), (7, 2059), (10, 55), (14, 463), (35, 115160837611), (70, 392943879511)] rfl rfl pr_174
-lemma case_71 : wiP 71 :=
-  @wcP 71 18 v93 (by decide) (by decide) [(1, 1), (71, v93)] rfl rfl pr_249
-lemma case_72 : wiP 72 :=
-  @wcP 72 9 v14 (by decide) (by decide) [(1, 1), (2, 17), (3, 217), (4, 145), (6, 73), (8, 10657), (9, 1166833), (12, 5473), (18, 420337), (24, 32950081), (36, 211834943713), (72, v14)] rfl rfl pr_210
-lemma case_73 : wiP 73 :=
-  @wcP 73 47 v161 (by decide) (by decide) [(1, 1), (73, v161)] rfl rfl pr_254
-lemma case_74 : wiP 74 :=
-  @wcP 74 4 v12 (by decide) (by decide) [(1, 1), (2, 7), (37, 0x3fff9c0452c5d4aab8d), (74, v12)] rfl rfl pr_208
-lemma case_75 : wiP 75 :=
-  @wcP 75 20 v76 (by decide) (by decide) [(1, 1), (3, 1141), (5, 723901), (15, 21292360261), (25, 0x1150f990816208312a93751), (75, v76)] rfl rfl pr_236
-lemma case_76 : wiP 76 :=
-  @wcP 76 3 v2 (by decide) (by decide) [(1, 1), (2, 5), (4, 13), (19, 1161737179), (38, 232557151), (76, v2)] rfl rfl pr_197
-lemma case_77 : wiP 77 :=
-  @wcP 77 2 v3 (by decide) (by decide) [(1, 1), (7, 127), (11, 2047), (77, v3)] rfl rfl pr_198
-lemma case_78 : wiP 78 :=
-  @wcP 78 2 22366891 (by decide) (by decide) [(1, 1), (2, 3), (3, 7), (6, 3), (13, 8191), (26, 2731), (39, 9588151), (78, 22366891)] rfl rfl pr_136
-lemma case_79 : wiP 79 :=
-  @wcP 79 8 v87 (by decide) (by decide) [(1, 1), (79, v87)] rfl rfl pr_245
-lemma case_80 : wiP 80 :=
-  @wcP 80 2 4278255361 (by decide) (by decide) [(1, 1), (2, 3), (4, 5), (5, 31), (8, 17), (10, 11), (16, 257), (20, 205), (40, 61681), (80, 4278255361)] rfl rfl pr_161
-lemma case_81 : wiP 81 :=
-  @wcP 81 4 v26 (by decide) (by decide) [(1, 1), (3, 37), (9, 6553), (27, 74266677577), (81, v26)] rfl rfl pr_222
-lemma case_82 : wiP 82 :=
-  @wcP 82 17 v37 (by decide) (by decide) [(1, 1), (2, 33), (41, 0xb0228ef104d7ea59d8998664432cd0523ac7937691), (82, v37)] rfl rfl pr_233
-lemma case_83 : wiP 83 :=
-  @wcP 83 6 v85 (by decide) (by decide) [(1, 1), (83, v85)] rfl rfl pr_243
-lemma case_84 : wiP 84 :=
-  @wcP 84 14 v21 (by decide) (by decide) [(1, 1), (2, 27), (3, 547), (4, 365), (6, 183), (7, 42664987), (12, 33853), (14, 6228223), (21, 39604980363859), (28, 41231186880157), (42, 46092033680239), (84, v21)] rfl rfl pr_217
-lemma case_85 : wiP 85 :=
-  @wcP 85 2 v8 (by decide) (by decide) [(1, 1), (5, 31), (17, 131071), (85, v8)] rfl rfl pr_204
-lemma case_86 : wiP 86 :=
-  @wcP 86 2 2932031007403 (by decide) (by decide) [(1, 1), (2, 3), (43, 8796093022207), (86, 2932031007403)] rfl rfl pr_181
-lemma case_87 : wiP 87 :=
-  @wcP 87 80 v102 (by decide) (by decide) [(1, 1), (3, 18961), (29, 0x31618c235916ada61e386d8961ec1e860959925e8bbcf1), (87, v102)] rfl rfl pr_252
-lemma case_88 : wiP 88 :=
-  @wcP 88 18 v75 (by decide) (by decide) [(1, 1), (2, 35), (4, 613), (8, 188497), (11, 29996513771599), (22, 2815437325339), (44, 0x728962fde319492d6b04d), (88, v75)] rfl rfl pr_235
-lemma case_89 : wiP 89 :=
-  @wcP 89 2 v19 (by decide) (by decide) [(1, 1), (89, v19)] rfl rfl pr_215
-lemma case_90 : wiP 90 :=
-  @wcP 90 2 18837001 (by decide) (by decide) [(1, 1), (2, 3), (3, 7), (5, 31), (6, 3), (9, 73), (10, 11), (15, 151), (18, 57), (30, 331), (45, 14709241), (90, 18837001)] rfl rfl pr_135
-lemma case_91 : wiP 91 :=
-  @wcP 91 4 v34 (by decide) (by decide) [(1, 1), (7, 14197), (13, 65514541), (91, v34)] rfl rfl pr_230
-lemma case_92 : wiP 92 :=
-  @wcP 92 4 v18 (by decide) (by decide) [(1, 1), (2, 7), (4, 25), (23, 70274600998837), (46, 0x927b3e8fc9d), (92, v18)] rfl rfl pr_214
-lemma case_93 : wiP 93 :=
-  @wcP 93 2 v4 (by decide) (by decide) [(1, 1), (3, 7), (31, v0), (93, v4)] rfl rfl pr_199
-lemma case_94 : wiP 94 :=
-  @wcP 94 12 v74 (by decide) (by decide) [(1, 1), (2, 23), (47, 0x1624f97eabdaadd2be260c56063f60c4427903e8b9d), (94, v74)] rfl rfl pr_234
-lemma case_95 : wiP 95 :=
-  @wcP 95 34 v160 (by decide) (by decide) [(1, 1), (5, 6300031), (19, 0xaf52c8652c10518f1560d19f), (95, v160)] rfl rfl pr_253
-lemma case_96 : wiP 96 :=
-  @wcP 96 4 v9 (by decide) (by decide) [(1, 1), (2, 7), (3, 37), (4, 25), (6, 13), (8, 337), (12, 193), (16, 72097), (24, 51361), (32, 4338014017), (48, 3908032321), (96, v9)] rfl rfl pr_205
-lemma case_97 : wiP 97 :=
-  @wcP 97 26 v163 (by decide) (by decide) [(1, 1), (97, v163)] rfl rfl pr_256
-lemma case_98 : wiP 98 :=
-  @wcP 98 2 4363953127297 (by decide) (by decide) [(1, 1), (2, 3), (7, 127), (14, 43), (49, v1), (98, 4363953127297)] rfl rfl pr_182
-lemma case_99 : wiP 99 :=
-  @wcP 99 175 v162 (by decide) (by decide) [(1, 1), (3, 91351), (9, 84708293380201), (11, 0x3cfccc7170a8cce9c08f), (33, 0x1ec50e0a3cc15bb9b678e415a1932c6f1b8a07), (99, v162)] rfl rfl pr_255
-lemma case_100 : wiP 100 :=
-  @wcP 100 11 v33 (by decide) (by decide) [(1, 1), (2, 21), (4, 221), (5, 61051), (10, 12431), (20, 162612781), (25, 0x5753baabbb37791bd1), (50, 0x18937925af9e799c11), (100, v33)] rfl rfl pr_229
-
+set_option maxHeartbeats 18000000 in
 lemma main_proof : OMA.R_oeis_a250201_R1.H1 := by
   intro n hn2 hn100
   interval_cases n
-  · exact case_2
-  · exact case_3
-  · exact case_4
-  · exact case_5
-  · exact case_6
-  · exact case_7
-  · exact case_8
-  · exact case_9
-  · exact case_10
-  · exact case_11
-  · exact case_12
-  · exact case_13
-  · exact case_14
-  · exact case_15
-  · exact case_16
-  · exact case_17
-  · exact case_18
-  · exact case_19
-  · exact case_20
-  · exact case_21
-  · exact case_22
-  · exact case_23
-  · exact case_24
-  · exact case_25
-  · exact case_26
-  · exact case_27
-  · exact case_28
-  · exact case_29
-  · exact case_30
-  · exact case_31
-  · exact case_32
-  · exact case_33
-  · exact case_34
-  · exact case_35
-  · exact case_36
-  · exact case_37
-  · exact case_38
-  · exact case_39
-  · exact case_40
-  · exact case_41
-  · exact case_42
-  · exact case_43
-  · exact case_44
-  · exact case_45
-  · exact case_46
-  · exact case_47
-  · exact case_48
-  · exact case_49
-  · exact case_50
-  · exact case_51
-  · exact case_52
-  · exact case_53
-  · exact case_54
-  · exact case_55
-  · exact case_56
-  · exact case_57
-  · exact case_58
-  · exact case_59
-  · exact case_60
-  · exact case_61
-  · exact case_62
-  · exact case_63
-  · exact case_64
-  · exact case_65
-  · exact case_66
-  · exact case_67
-  · exact case_68
-  · exact case_69
-  · exact case_70
-  · exact case_71
-  · exact case_72
-  · exact case_73
-  · exact case_74
-  · exact case_75
-  · exact case_76
-  · exact case_77
-  · exact case_78
-  · exact case_79
-  · exact case_80
-  · exact case_81
-  · exact case_82
-  · exact case_83
-  · exact case_84
-  · exact case_85
-  · exact case_86
-  · exact case_87
-  · exact case_88
-  · exact case_89
-  · exact case_90
-  · exact case_91
-  · exact case_92
-  · exact case_93
-  · exact case_94
-  · exact case_95
-  · exact case_96
-  · exact case_97
-  · exact case_98
-  · exact case_99
-  · exact case_100
+  · exact wcP 2 2 [(1, 1), (2, 3)] pr_1
+  · exact wcP 3 2 [(1, 1), (3, 7)] pr_3
+  · exact wcP 4 2 [(1, 1), (2, 3), (4, 5)] pr_2
+  · exact wcP 5 2 [(1, 1), (5, 31)] pr_10
+  · exact wcP 6 2 [(1, 1), (2, 3), (3, 7), (6, 3)] pr_1
+  · exact wcP 7 2 [(1, 1), (7, 127)] pr_26
+  · exact wcP 8 2 [(1, 1), (2, 3), (4, 5), (8, 17)] pr_6
+  · exact wcP 9 2 [(1, 1), (3, 7), (9, 73)] pr_19
+  · exact wcP 10 2 [(1, 1), (2, 3), (5, 31), (10, 11)] pr_4
+  · exact wcP 11 6 [(1, 1), (11, 313968931)] pr_150
+  · exact wcP 12 2 [(1, 1), (2, 3), (3, 7), (4, 5), (6, 3), (12, 13)] pr_5
+  · exact wcP 13 2 [(1, 1), (13, 8191)] pr_74
+  · exact wcP 14 2 [(1, 1), (2, 3), (7, 127), (14, 43)] pr_13
+  · exact wcP 15 2 [(1, 1), (3, 7), (5, 31), (15, 151)] pr_29
+  · exact wcP 16 2 [(1, 1), (2, 3), (4, 5), (8, 17), (16, 257)] pr_34
+  · exact wcP 17 2 [(1, 1), (17, 131071)] pr_96
+  · exact wcP 18 3 [(1, 1), (2, 5), (3, 19), (6, 7), (9, 1009), (18, 577)] pr_43
+  · exact wcP 19 2 [(1, 1), (19, 524287)] pr_109
+  · exact wcP 20 3 [(1, 1), (2, 5), (4, 13), (5, 211), (10, 55), (20, 4621)] pr_69
+  · exact wcP 21 4 [(1, 1), (3, 37), (7, 14197), (21, 8352709)] pr_128
+  · exact wcP 22 2 [(1, 1), (2, 3), (11, 2047), (22, 683)] pr_44
+  · exact wcP 23 6 [(1, 1), (23, v5)] pr_201
+  · exact wcP 24 2 [(1, 1), (2, 3), (3, 7), (4, 5), (6, 3), (8, 17), (12, 13), (24, 241)] pr_33
+  · exact wcP 25 4 [(1, 1), (5, 781), (25, 1440528320401)] pr_179
+  · exact wcP 26 2 [(1, 1), (2, 3), (13, 8191), (26, 2731)] pr_63
+  · exact wcP 27 2 [(1, 1), (3, 7), (9, 73), (27, 262657)] pr_105
+  · exact wcP 28 3 [(1, 1), (2, 5), (4, 13), (7, 2059), (14, 463), (28, 369181)] pr_107
+  · exact wcP 29 3 [(1, 1), (29, 68629840493971)] pr_189
+  · exact wcP 30 2 [(1, 1), (2, 3), (3, 7), (5, 31), (6, 3), (10, 11), (15, 151), (30, 331)] pr_38
+  · exact wcP 31 2 [(1, 1), (31, v0)] pr_156
+  · exact wcP 32 2 [(1, 1), (2, 3), (4, 5), (8, 17), (16, 257), (32, 65537)] pr_91
+  · exact wcP 33 2 [(1, 1), (3, 7), (11, 2047), (33, 599479)] pr_110
+  · exact wcP 34 2 [(1, 1), (2, 3), (17, 131071), (34, 43691)] pr_85
+  · exact wcP 35 4 [(1, 1), (5, 781), (7, 14197), (35, 0x60d5d85bb3b5)] pr_190
+  · exact wcP 36 5 [(1, 1), (2, 9), (3, 61), (4, 41), (6, 21), (9, 27721), (12, 481), (18, 11721), (36, 196917841)] pr_145
+  · exact wcP 37 40 [(1, 1), (37, v81)] pr_241
+  · exact wcP 38 2 [(1, 1), (2, 3), (19, 524287), (38, 174763)] pr_100
+  · exact wcP 39 3 [(1, 1), (3, 19), (13, 1586131), (39, 134473349011)] pr_170
+  · exact wcP 40 2 [(1, 1), (2, 3), (4, 5), (5, 31), (8, 17), (10, 11), (20, 205), (40, 61681)] pr_89
+  · exact wcP 41 7 [(1, 1), (41, v27)] pr_223
+  · exact wcP 42 2 [(1, 1), (2, 3), (3, 7), (6, 3), (7, 127), (14, 43), (21, 2359), (42, 5419)] pr_71
+  · exact wcP 43 5 [(1, 1), (43, v23)] pr_219
+  · exact wcP 44 3 [(1, 1), (2, 5), (4, 13), (11, 175099), (22, 35839), (44, 2414250301)] pr_157
+  · exact wcP 45 3 [(1, 1), (3, 19), (5, 211), (9, 1009), (15, 3571), (45, 204521695561)] pr_173
+  · exact wcP 46 2 [(1, 1), (2, 3), (23, 8388607), (46, 2796203)] pr_125
+  · exact wcP 47 13 [(1, 1), (47, v77)] pr_237
+  · exact wcP 48 3 [(1, 1), (2, 5), (3, 19), (4, 13), (6, 7), (8, 97), (12, 61), (16, 6817), (24, 5521), (48, 41432641)] pr_140
+  · exact wcP 49 2 [(1, 1), (7, 127), (49, v1)] pr_183
+  · exact wcP 50 14 [(1, 1), (2, 27), (5, 166531), (10, 33671), (25, 0x303f3811eba3fb23a431), (50, v13)] pr_209
+  · exact wcP 51 4 [(1, 1), (3, 37), (17, 17050729021), (51, v7)] pr_203
+  · exact wcP 52 22 [(1, 1), (2, 43), (4, 925), (13, 0x1c7f270ac47549b), (26, 0x2420fa64e0eaaf), (52, v25)] pr_221
+  · exact wcP 53 3 [(1, 1), (53, v16)] pr_212
+  · exact wcP 54 3 [(1, 1), (2, 5), (3, 19), (6, 7), (9, 1009), (18, 577), (27, 397760329), (54, 377604937)] pr_151
+  · exact wcP 55 13 [(1, 1), (5, 122461), (11, 0xf446556b35), (55, v35)] pr_231
+  · exact wcP 56 2 [(1, 1), (2, 3), (4, 5), (7, 127), (8, 17), (14, 43), (28, 3277), (56, 15790321)] pr_134
+  · exact wcP 57 34 [(1, 1), (3, 3367), (19, 0xaf52c8652c10518f1560d19f), (57, v78)] pr_238
+  · exact wcP 58 5 [(1, 1), (2, 9), (29, 0xa14f07d736b90be55), (58, v10)] pr_206
+  · exact wcP 59 3 [(1, 1), (59, v22)] pr_218
+  · exact wcP 60 5 [(1, 1), (2, 9), (3, 61), (4, 41), (5, 2101), (6, 21), (10, 461), (12, 481), (15, 229741), (20, 263761), (30, 362581), (60, 179265994321)] pr_172
+  · exact wcP 61 2 [(1, 1), (61, v6)] pr_202
+  · exact wcP 62 2 [(1, 1), (2, 3), (31, v0), (62, 715827883)] pr_154
+  · exact wcP 63 34 [(1, 1), (3, 3367), (7, 9904907167), (9, 4248740233), (21, 0x1c154f416ca27257), (63, v79)] pr_239
+  · exact wcP 64 9 [(1, 1), (2, 17), (4, 145), (8, 10657), (16, 59823937), (32, 0x7954fe21e3e81), (64, v24)] pr_220
+  · exact wcP 65 2 [(1, 1), (5, 31), (13, 8191), (65, 0x8425296b5bdf)] pr_191
+  · exact wcP 66 17 [(1, 1), (2, 33), (3, 817), (6, 273), (11, 0xf2b8c3487b1), (22, 1571638859153), (33, 0x21cebac26c8daeab14c31), (66, v15)] pr_211
+  · exact wcP 67 7 [(1, 1), (67, v80)] pr_240
+  · exact wcP 68 3 [(1, 1), (2, 5), (4, 13), (17, 129009091), (34, 25854247), (68, 0x48ec17528a16d)] pr_193
+  · exact wcP 69 2 [(1, 1), (3, 7), (23, 8388607), (69, 0x924925b6db7)] pr_184
+  · exact wcP 70 3 [(1, 1), (2, 5), (5, 211), (7, 2059), (10, 55), (14, 463), (35, 115160837611), (70, 392943879511)] pr_174
+  · exact wcP 71 18 [(1, 1), (71, v93)] pr_249
+  · exact wcP 72 9 [(1, 1), (2, 17), (3, 217), (4, 145), (6, 73), (8, 10657), (9, 1166833), (12, 5473), (18, 420337), (24, 32950081), (36, 211834943713), (72, v14)] pr_210
+  · exact wcP 73 47 [(1, 1), (73, v161)] pr_254
+  · exact wcP 74 4 [(1, 1), (2, 7), (37, 0x3fff9c0452c5d4aab8d), (74, v12)] pr_208
+  · exact wcP 75 20 [(1, 1), (3, 1141), (5, 723901), (15, 21292360261), (25, 0x1150f990816208312a93751), (75, v76)] pr_236
+  · exact wcP 76 3 [(1, 1), (2, 5), (4, 13), (19, 1161737179), (38, 232557151), (76, v2)] pr_197
+  · exact wcP 77 2 [(1, 1), (7, 127), (11, 2047), (77, v3)] pr_198
+  · exact wcP 78 2 [(1, 1), (2, 3), (3, 7), (6, 3), (13, 8191), (26, 2731), (39, 9588151), (78, 22366891)] pr_136
+  · exact wcP 79 8 [(1, 1), (79, v87)] pr_245
+  · exact wcP 80 2 [(1, 1), (2, 3), (4, 5), (5, 31), (8, 17), (10, 11), (16, 257), (20, 205), (40, 61681), (80, 4278255361)] pr_161
+  · exact wcP 81 4 [(1, 1), (3, 37), (9, 6553), (27, 74266677577), (81, v26)] pr_222
+  · exact wcP 82 17 [(1, 1), (2, 33), (41, 0xb0228ef104d7ea59d8998664432cd0523ac7937691), (82, v37)] pr_233
+  · exact wcP 83 6 [(1, 1), (83, v85)] pr_243
+  · exact wcP 84 14 [(1, 1), (2, 27), (3, 547), (4, 365), (6, 183), (7, 42664987), (12, 33853), (14, 6228223), (21, 39604980363859), (28, 41231186880157), (42, 46092033680239), (84, v21)] pr_217
+  · exact wcP 85 2 [(1, 1), (5, 31), (17, 131071), (85, v8)] pr_204
+  · exact wcP 86 2 [(1, 1), (2, 3), (43, 8796093022207), (86, 2932031007403)] pr_181
+  · exact wcP 87 80 [(1, 1), (3, 18961), (29, 0x31618c235916ada61e386d8961ec1e860959925e8bbcf1), (87, v102)] pr_252
+  · exact wcP 88 18 [(1, 1), (2, 35), (4, 613), (8, 188497), (11, 29996513771599), (22, 2815437325339), (44, 0x728962fde319492d6b04d), (88, v75)] pr_235
+  · exact wcP 89 2 [(1, 1), (89, v19)] pr_215
+  · exact wcP 90 2 [(1, 1), (2, 3), (3, 7), (5, 31), (6, 3), (9, 73), (10, 11), (15, 151), (18, 57), (30, 331), (45, 14709241), (90, 18837001)] pr_135
+  · exact wcP 91 4 [(1, 1), (7, 14197), (13, 65514541), (91, v34)] pr_230
+  · exact wcP 92 4 [(1, 1), (2, 7), (4, 25), (23, 70274600998837), (46, 0x927b3e8fc9d), (92, v18)] pr_214
+  · exact wcP 93 2 [(1, 1), (3, 7), (31, v0), (93, v4)] pr_199
+  · exact wcP 94 12 [(1, 1), (2, 23), (47, 0x1624f97eabdaadd2be260c56063f60c4427903e8b9d), (94, v74)] pr_234
+  · exact wcP 95 34 [(1, 1), (5, 6300031), (19, 0xaf52c8652c10518f1560d19f), (95, v160)] pr_253
+  · exact wcP 96 4 [(1, 1), (2, 7), (3, 37), (4, 25), (6, 13), (8, 337), (12, 193), (16, 72097), (24, 51361), (32, 4338014017), (48, 3908032321), (96, v9)] pr_205
+  · exact wcP 97 26 [(1, 1), (97, v163)] pr_256
+  · exact wcP 98 2 [(1, 1), (2, 3), (7, 127), (14, 43), (49, v1), (98, 4363953127297)] pr_182
+  · exact wcP 99 175 [(1, 1), (3, 91351), (9, 84708293380201), (11, 0x3cfccc7170a8cce9c08f), (33, 0x1ec50e0a3cc15bb9b678e415a1932c6f1b8a07), (99, v162)] pr_255
+  · exact wcP 100 11 [(1, 1), (2, 21), (4, 221), (5, 61051), (10, 12431), (20, 162612781), (25, 0x5753baabbb37791bd1), (50, 0x18937925af9e799c11), (100, v33)] pr_229
 
 end A250201H1Proof
 

@@ -8,7 +8,7 @@ import OMAReductions.R_oeis_a007497_R1_H2_R1_H2_R1
 open OMA.S_oeis_a007497 Real Finset
 open ArithmeticFunction hiding log
 
-namespace OMA.SigmaBound
+
 
 /-- The elementary bound sigma(m) <= m * (1 + log m). -/
 lemma sigma_le_mul_one_add_log (m : ℕ) :
@@ -18,13 +18,11 @@ lemma sigma_le_mul_one_add_log (m : ℕ) :
     push_cast
     refine sum_congr rfl ?_
     intro d hd
-    have hd0 : ((d : ℕ) : ℝ) ≠ 0 := by
-      exact_mod_cast (Nat.pos_of_mem_divisors hd).ne'
-    rw [Nat.cast_div (Nat.dvd_of_mem_divisors hd) hd0]
+    rw [Nat.cast_div (Nat.dvd_of_mem_divisors hd) (Nat.cast_ne_zero.2 (Nat.pos_of_mem_divisors hd).ne')]
   rw [h1]
   refine le_trans (b := ∑ d ∈ Icc 1 m, (m : ℝ) / d) ?_ ?_
   · apply sum_le_sum_of_subset_of_nonneg
-    · exact fun d hd ↦ mem_Icc.mpr ⟨Nat.pos_of_mem_divisors hd, Nat.divisor_le hd⟩
+    · exact λ d hd ↦ mem_Icc.2 ⟨Nat.pos_of_mem_divisors hd, Nat.divisor_le hd⟩
     · intros
       positivity
   refine le_trans ?_ (mul_le_mul_of_nonneg_left (harmonic_le_one_add_log m) (Nat.cast_nonneg m))
@@ -32,19 +30,15 @@ lemma sigma_le_mul_one_add_log (m : ℕ) :
 
 /-- log n <= n / 2 for positive n. -/
 lemma log_le_half (n : ℕ) (hn : 0 < n) : log n ≤ (n : ℝ) / 2 := by
-  have hnpos : (0 : ℝ) < n := by exact_mod_cast hn
-  have hpos : (0 : ℝ) < (n : ℝ) / 2 := by positivity
-  have h := log_le_sub_one_of_pos hpos
-  rw [log_div hnpos.ne' (by norm_num)] at h
+  have h := log_le_sub_one_of_pos (show 0 < (n : ℝ)/2 by positivity)
+  rw [log_div (by positivity) (by norm_num)] at h
   linarith [log_two_lt_d9]
 
 lemma a_pos : ∀ n : ℕ, 0 < a n
   | 0 => by simp [a]
   | 1 => by simp [a]
   | n + 2 => by
-    have ih := a_pos (n + 1)
-    change 0 < sigma 1 (a (n + 1))
-    exact sigma_pos 1 _ (by omega)
+    exact sigma_pos 1 _ (a_pos (n+1)).ne'
 
 /-- The growth bound, for every n >= 2. -/
 lemma growth : ∀ n : ℕ, 2 ≤ n → log (a n) ≤ 2 * (n : ℝ) * log n := by
@@ -59,23 +53,22 @@ lemma growth : ∀ n : ℕ, 2 ≤ n → log (a n) ≤ 2 * (n : ℝ) * log n := b
     have hm := a_pos n
     have h1 : (1 : ℝ) ≤ a n := by exact_mod_cast hm
     have h0 := log_nonneg h1
-    have hs : (0 : ℝ) < (sigma 1 (a n) : ℝ) := by exact_mod_cast sigma_pos 1 (a n) hm.ne'
-    have h := log_le_log hs (sigma_le_mul_one_add_log (a n))
+    have h := log_le_log (Nat.cast_pos.2 (sigma_pos 1 _ hm.ne')) (sigma_le_mul_one_add_log (a n))
     rw [log_mul (by linarith) (by linarith)] at h
-    have hn0 : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
+    have hn0 : (0 : ℝ) < n := by positivity
     have h2 : (0 : ℝ) ≤ 2*n := by positivity
     have b : 1 + log (a n) ≤ ((n : ℝ) + 1) ^ 2 := by
-      nlinarith [mul_le_mul_of_nonneg_left (log_le_half n (by omega)) h2]
+      nlinarith [mul_le_mul_of_nonneg_left (log_le_half n (by lia)) h2]
     have hlog := log_le_log (by linarith) b
     rw [log_pow, Nat.cast_ofNat] at hlog
-    have hmono : log n ≤ log ((n : ℝ) + 1) := log_le_log hn0 (by linarith)
+    have hmono : log n ≤ log ((n : ℝ) + 1) := log_le_log hn0 (by simp)
     have hmul := mul_le_mul_of_nonneg_left hmono h2
     rw [hrec]
     push_cast
     linarith
 
-end OMA.SigmaBound
+
 
 theorem OMA.solution : OMA.R_oeis_a007497_R1_H2_R1_H2_R1.H1 := by
   intro n hn
-  exact OMA.SigmaBound.growth n (by omega)
+  exact growth n (by lia)
