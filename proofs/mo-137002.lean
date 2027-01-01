@@ -102,69 +102,42 @@ lemma continuous_w22Density {m n : ℕ} {g : (Fin m → ℝ) → (Fin n → ℝ)
 
 -- 1D rational derivative helpers
 
-lemma deriv_const_div_quad (C A c s : ℝ) (hA : 0 < A) :
-    deriv (λ t : ℝ => C / (A + (t - c) ^ 2)) s =
-      -2 * C * (s - c) / (A + (s - c) ^ 2) ^ 2 := by
+lemma quad (k A c s : ℝ) (hA : 0 < A := by positivity) :
+    (deriv (λ t : ℝ => k / (A + (t - c) ^ 2)) s =
+      -2 * k * (s - c) / (A + (s - c) ^ 2) ^ 2) ∧
+    (deriv (λ t : ℝ => -2 * k * (t - c) / (A + (t - c) ^ 2) ^ 2) s =
+      2 * k * (3 * (s - c) ^ 2 - A) / (A + (s - c) ^ 2) ^ 3) ∧
+    (deriv (λ t : ℝ => k * (t - c) / (A + (t - c) ^ 2)) s =
+      k * (A - (s - c) ^ 2) / (A + (s - c) ^ 2) ^ 2) ∧
+    (deriv (λ t : ℝ => k * (A - (t - c) ^ 2) / (A + (t - c) ^ 2) ^ 2) s =
+      2 * k * (s - c) * ((s - c) ^ 2 - 3 * A) / (A + (s - c) ^ 2) ^ 3) := by
   have hpos : 0 < A + (s - c) ^ 2 := by positivity
   have hsub : HasDerivAt (λ t : ℝ => t - c) 1 s := (hasDerivAt_id s).sub_const c
-  have hq := (hasDerivAt_const s A).add (hsub.pow 2)
-  have hd := (hasDerivAt_const s C).div hq hpos.ne'
-  calc deriv (λ t : ℝ => C / (A + (t - c) ^ 2)) s
-      = deriv _ s := rfl
-    _ = _ := hd.deriv
-    _ = -2 * C * (s - c) / (A + (s - c) ^ 2) ^ 2 := by
-      simp only [Pi.add_apply, Pi.pow_apply, Nat.cast_ofNat, addSub, pow_one]
-      ring
-
-lemma deriv2_const_div_quad (C A c s : ℝ) (hA : 0 < A) :
-    deriv (λ t : ℝ => -2 * C * (t - c) / (A + (t - c) ^ 2) ^ 2) s =
-      2 * C * (3 * (s - c) ^ 2 - A) / (A + (s - c) ^ 2) ^ 3 := by
-  have hpos : 0 < A + (s - c) ^ 2 := by positivity
-  have hsub : HasDerivAt (λ t : ℝ => t - c) 1 s := (hasDerivAt_id s).sub_const c
-  have hnum := hsub.const_mul (-2 * C)
   have hq := (hasDerivAt_const s A).add (hsub.pow 2)
   have hden := hq.pow 2
-  have hd := hnum.div hden (pow_ne_zero 2 hpos.ne')
-  calc deriv (λ t : ℝ => -2 * C * (t - c) / (A + (t - c) ^ 2) ^ 2) s
-      = deriv _ s := rfl
-    _ = _ := hd.deriv
-    _ = 2 * C * (3 * (s - c) ^ 2 - A) / (A + (s - c) ^ 2) ^ 3 := by
-      simp only [Pi.add_apply, Pi.pow_apply, Nat.cast_ofNat, addSub, pow_one]
-      field_simp [hpos.ne']
-      ring
-
-lemma deriv_lin_div_quad (k A c s : ℝ) (hA : 0 < A) :
-    deriv (λ t : ℝ => k * (t - c) / (A + (t - c) ^ 2)) s =
-      k * (A - (s - c) ^ 2) / (A + (s - c) ^ 2) ^ 2 := by
-  have hpos : 0 < A + (s - c) ^ 2 := by positivity
-  have hsub : HasDerivAt (λ t : ℝ => t - c) 1 s := (hasDerivAt_id s).sub_const c
-  have hnum := hsub.const_mul k
-  have hq := (hasDerivAt_const s A).add (hsub.pow 2)
-  have hd := hnum.div hq hpos.ne'
-  calc deriv (λ t : ℝ => k * (t - c) / (A + (t - c) ^ 2)) s
-      = deriv _ s := rfl
-    _ = _ := hd.deriv
-    _ = k * (A - (s - c) ^ 2) / (A + (s - c) ^ 2) ^ 2 := by
-      simp only [Pi.add_apply, Pi.pow_apply, Nat.cast_ofNat, addSub, pow_one]
-      ring
-
-lemma deriv2_lin_div_quad (k A c s : ℝ) (hA : 0 < A) :
-    deriv (λ t : ℝ => k * (A - (t - c) ^ 2) / (A + (t - c) ^ 2) ^ 2) s =
-      2 * k * (s - c) * ((s - c) ^ 2 - 3 * A) / (A + (s - c) ^ 2) ^ 3 := by
-  have hpos : 0 < A + (s - c) ^ 2 := by positivity
-  have hsub : HasDerivAt (λ t : ℝ => t - c) 1 s := (hasDerivAt_id s).sub_const c
-  have hnum := ((hasDerivAt_const s A).sub (hsub.pow 2)).const_mul k
-  have hq := (hasDerivAt_const s A).add (hsub.pow 2)
-  have hden := hq.pow 2
-  have hd := hnum.div hden (pow_ne_zero 2 hpos.ne')
-  calc deriv (λ t : ℝ => k * (A - (t - c) ^ 2) / (A + (t - c) ^ 2) ^ 2) s
-      = deriv _ s := rfl
-    _ = _ := hd.deriv
-    _ = 2 * k * (s - c) * ((s - c) ^ 2 - 3 * A) / (A + (s - c) ^ 2) ^ 3 := by
-      simp only [Pi.add_apply, Pi.sub_apply, Pi.pow_apply, Nat.cast_ofNat, addSub,
-        pow_one]
-      field_simp [hpos.ne']
-      ring
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · have hd := (hasDerivAt_const s k).div hq hpos.ne'
+    refine hd.deriv.trans ?_
+    simp only [Pi.add_apply, Pi.pow_apply, Nat.cast_ofNat, addSub, pow_one]
+    ring
+  · have hnum := hsub.const_mul (-2 * k)
+    have hd := hnum.div hden (pow_ne_zero 2 hpos.ne')
+    refine hd.deriv.trans ?_
+    simp only [Pi.add_apply, Pi.pow_apply, Nat.cast_ofNat, addSub, pow_one]
+    field_simp [hpos.ne']
+    ring
+  · have hnum := hsub.const_mul k
+    have hd := hnum.div hq hpos.ne'
+    refine hd.deriv.trans ?_
+    simp only [Pi.add_apply, Pi.pow_apply, Nat.cast_ofNat, addSub, pow_one]
+    ring
+  · have hnum := ((hasDerivAt_const s A).sub (hsub.pow 2)).const_mul k
+    have hd := hnum.div hden (pow_ne_zero 2 hpos.ne')
+    refine hd.deriv.trans ?_
+    simp only [Pi.add_apply, Pi.sub_apply, Pi.pow_apply, Nat.cast_ofNat, addSub,
+      pow_one]
+    field_simp [hpos.ne']
+    ring
 
 -- Domain and polynomial nonlinearity definitions
 
@@ -251,54 +224,54 @@ include hε
 lemma pd0_comp0 :
     pd 0 (λ y ↦ bubbleMap c ε κ y 0) x =
       2 * ε * ((ε ^ 2 + (x 1 - c 1) ^ 2) - (x 0 - c 0) ^ 2) / (denom c ε x) ^ 2 := by
-  simp (disch := decide) only [pd, bubbleMap, denom_update_0, updSelf,
-    updNe]
-  rw [deriv_lin_div_quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _ (by positivity)]
+  simp only [pd, bubbleMap, denom_update_0, updSelf]
+
+  rw [(quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _).2.2.1]
   unfold denom
   ring_nf
 
 lemma pd1_comp0 :
     pd 1 (λ y ↦ bubbleMap c ε κ y 0) x =
       -2 * (2 * ε * (x 0 - c 0)) * (x 1 - c 1) / (denom c ε x) ^ 2 := by
-  simp (disch := decide) only [pd, bubbleMap, denom_update_1, updSelf,
-    updNe]
-  rw [deriv_const_div_quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _ (by positivity)]
+  simp (disch := decide) only [pd, bubbleMap, denom_update_1, updNe]
+
+  rw [(quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _).1]
   unfold denom
   ring_nf
 
 lemma pd0_comp1 :
     pd 0 (λ y ↦ bubbleMap c ε κ y 1) x =
       -2 * (2 * ε * (x 1 - c 1)) * (x 0 - c 0) / (denom c ε x) ^ 2 := by
-  simp (disch := decide) only [pd, bubbleMap, denom_update_0, updSelf,
-    updNe]
-  rw [deriv_const_div_quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _ (by positivity)]
+  simp (disch := decide) only [pd, bubbleMap, denom_update_0, updNe]
+
+  rw [(quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _).1]
   unfold denom
   ring_nf
 
 lemma pd1_comp1 :
     pd 1 (λ y ↦ bubbleMap c ε κ y 1) x =
       2 * ε * ((ε ^ 2 + (x 0 - c 0) ^ 2) - (x 1 - c 1) ^ 2) / (denom c ε x) ^ 2 := by
-  simp (disch := decide) only [pd, bubbleMap, denom_update_1, updSelf,
-    updNe]
-  rw [deriv_lin_div_quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _ (by positivity)]
+  simp only [pd, bubbleMap, denom_update_1, updSelf]
+
+  rw [(quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _).2.2.1]
   unfold denom
   ring_nf
 
 lemma pd0_comp2 :
     pd 0 (λ y ↦ bubbleMap c ε κ y 2) x =
       -2 * (-2 * ε ^ 2) * (x 0 - c 0) / (denom c ε x) ^ 2 := by
-  simp (disch := decide) only [pd, bubbleMap, denom_update_0, updSelf,
-    updNe]
-  rw [deriv_const_add, deriv_const_div_quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _ (by positivity)]
+  simp only [pd, bubbleMap, denom_update_0]
+
+  rw [deriv_const_add, (quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _).1]
   unfold denom
   ring_nf
 
 lemma pd1_comp2 :
     pd 1 (λ y ↦ bubbleMap c ε κ y 2) x =
       -2 * (-2 * ε ^ 2) * (x 1 - c 1) / (denom c ε x) ^ 2 := by
-  simp (disch := decide) only [pd, bubbleMap, denom_update_1, updSelf,
-    updNe]
-  rw [deriv_const_add, deriv_const_div_quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _ (by positivity)]
+  simp only [pd, bubbleMap, denom_update_1]
+
+  rw [deriv_const_add, (quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _).1]
   unfold denom
   ring_nf
 
@@ -323,7 +296,7 @@ lemma pd00_comp0 :
   rw [funext (pd0_comp0 c hε κ)]
   simp (disch := decide) only [pd, denom_update_0, updSelf,
     updNe]
-  rw [deriv2_lin_div_quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _ (by positivity)]
+  rw [(quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _).2.2.2]
   unfold denom
   ring_nf
 
@@ -335,7 +308,7 @@ lemma pd11_comp0 :
   rw [funext (pd1_comp0 c hε κ)]
   simp (disch := decide) only [pd, denom_update_1, updSelf,
     updNe]
-  rw [deriv2_const_div_quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _ (by positivity)]
+  rw [(quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _).2.1]
   unfold denom
   ring_nf
 
@@ -347,7 +320,7 @@ lemma pd00_comp1 :
   rw [funext (pd0_comp1 c hε κ)]
   simp (disch := decide) only [pd, denom_update_0, updSelf,
     updNe]
-  rw [deriv2_const_div_quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _ (by positivity)]
+  rw [(quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _).2.1]
   unfold denom
   ring_nf
 
@@ -359,7 +332,7 @@ lemma pd11_comp1 :
   rw [funext (pd1_comp1 c hε κ)]
   simp (disch := decide) only [pd, denom_update_1, updSelf,
     updNe]
-  rw [deriv2_lin_div_quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _ (by positivity)]
+  rw [(quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _).2.2.2]
   unfold denom
   ring_nf
 
@@ -369,9 +342,9 @@ lemma pd00_comp2 :
       4 * ε ^ 2 * (ε ^ 2 + (x 1 - c 1) ^ 2 - 3 * (x 0 - c 0) ^ 2) /
         (denom c ε x) ^ 3 := by
   rw [funext (pd0_comp2 c hε κ)]
-  simp (disch := decide) only [pd, denom_update_0, updSelf,
-    updNe]
-  rw [deriv2_const_div_quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _ (by positivity)]
+  simp only [pd, denom_update_0, updSelf]
+
+  rw [(quad _ (ε ^ 2 + (x 1 - c 1) ^ 2) _ _).2.1]
   unfold denom
   ring_nf
 
@@ -381,9 +354,9 @@ lemma pd11_comp2 :
       4 * ε ^ 2 * (ε ^ 2 + (x 0 - c 0) ^ 2 - 3 * (x 1 - c 1) ^ 2) /
         (denom c ε x) ^ 3 := by
   rw [funext (pd1_comp2 c hε κ)]
-  simp (disch := decide) only [pd, denom_update_1, updSelf,
-    updNe]
-  rw [deriv2_const_div_quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _ (by positivity)]
+  simp only [pd, denom_update_1, updSelf]
+
+  rw [(quad _ (ε ^ 2 + (x 0 - c 0) ^ 2) _ _).2.1]
   unfold denom
   ring_nf
 
@@ -448,34 +421,22 @@ lemma bubbleMap_isGlobalSmoothSolution (c : Fin 2 → ℝ) {ε : ℝ} (hε : 0 <
     rw [Fin.sum_univ_two]
     have hd : denom c ε x ≠ 0 := (denom_pos c hε x).ne'
     have hgrad := grad_sq_sum_eq c hε κ x
-    have hα : α = 0 ∨ α = 1 ∨ α = 2 ∨ α = 3 := by fin_cases α <;> decide
+    have hα : α = 3 ∨ α = 0 ∨ α = 1 ∨ α = 2 := by fin_cases α <;> decide
     rcases hα with rfl | rfl | rfl | rfl
-    · rw [pd00_comp0 c hε κ x, pd11_comp0 c hε κ x]
-      simp only [evalNonlinearity, harmonicPoly, energyPoly,
-        Sum.elim_inl, Sum.elim_inr, map_mul, map_add, map_pow, MvPolynomial.eval_X]
-      rw [hgrad]
-      dsimp only [bubbleMap]
-      field_simp [hd]
-      unfold denom
-      ring
-    · rw [pd00_comp1 c hε κ x, pd11_comp1 c hε κ x]
-      simp only [evalNonlinearity, harmonicPoly, energyPoly,
-        Sum.elim_inl, Sum.elim_inr, map_mul, map_add, map_pow, MvPolynomial.eval_X]
-      rw [hgrad]
-      dsimp only [bubbleMap]
-      field_simp [hd]
-      unfold denom
-      ring
-    · rw [pd00_comp2 c hε κ x, pd11_comp2 c hε κ x]
-      simp only [evalNonlinearity, harmonicPoly, energyPoly,
-        Sum.elim_inl, Sum.elim_inr, map_mul, map_add, map_pow, MvPolynomial.eval_X]
-      rw [hgrad]
-      dsimp only [bubbleMap]
-      field_simp [hd]
-      unfold denom
-      ring
     · rw [pd_ii_comp3 c ε κ 0 x, pd_ii_comp3 c ε κ 1 x]
       simp [evalNonlinearity, harmonicPoly]
+    all_goals
+      first
+      | rw [pd00_comp0 c hε κ x, pd11_comp0 c hε κ x]
+      | rw [pd00_comp1 c hε κ x, pd11_comp1 c hε κ x]
+      | rw [pd00_comp2 c hε κ x, pd11_comp2 c hε κ x]
+      simp only [evalNonlinearity, harmonicPoly, energyPoly,
+        Sum.elim_inl, Sum.elim_inr, map_mul, map_add, map_pow, MvPolynomial.eval_X]
+      rw [hgrad]
+      dsimp only [bubbleMap]
+      field_simp [hd]
+      unfold denom
+      ring
 
 -- Measure and integral lemmas on Fin 2 → ℝ
 
