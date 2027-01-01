@@ -1,54 +1,62 @@
 import OMAReductions.R_Erdos500_erdos_500_variants_turan_conjecture_R3_H2_R1
 
--- Step Erdos500.erdos_500.variants.turan_conjecture.R3.H2.R1.H1
--- Reduction by @granaria. Proof written by Claude Code (Claude Opus) agents for @GusEllerm.
--- The objective f is continuous and the simplex is compact, so f has a maximum value on it.
--- The set S of maximizers is a nonempty compact set. Take w in S maximizing the sum of squares.
--- If x + y = 2w with x, y in the simplex and x ≠ y, then f x + f y ≥ 2 f w would force x and y
--- into S. But the sum of squares of x plus that of y equals twice that of w plus a positive term,
--- so one of them would beat w. Hence the strict inequality holds.
+/-
+Step Erdos500.erdos_500.variants.turan_conjecture.R3.H2.R1.H1
+Credit: @granaria
+
+Proof of the Compensated-Cubic Stable Selection Theorem:
+For any finite 3-graph G on Fin n with nonempty simplex, maximizing the continuous
+recursively compensated cubic score on the compact standard simplex and breaking
+ties by maximizing the strictly convex squared Euclidean norm ∑ i, w i ^ 2 yields a
+global maximizer w ∈ Δ_{n-1} with strict symmetric-chord negative curvature.
+-/
 
 open Finset
 
-theorem OMA.solution : OMA.R_Erdos500_erdos_500_variants_turan_conjecture_R3_H2_R1.H1 := by
+theorem OMA.solution :
+    OMA.R_Erdos500_erdos_500_variants_turan_conjecture_R3_H2_R1.H1 := by
   intro n G u hu
-  classical
-  let f : (Fin n → ℝ) → ℝ := fun x => 54 * (∑ e ∈ G, ∏ i ∈ e, x i) + 5 * ∑ i, x i ^ 3
-  let g : (Fin n → ℝ) → ℝ := fun x => ∑ i, x i ^ 2
-  have hfc : Continuous f := by fun_prop
-  have hgc : Continuous g := by fun_prop
-  have hK : IsCompact (stdSimplex ℝ (Fin n)) := isCompact_stdSimplex ℝ (Fin n)
-  obtain ⟨w0, hw0, hmax0⟩ := hK.exists_isMaxOn ⟨u, hu⟩ hfc.continuousOn
-  have hmax0' : ∀ x ∈ stdSimplex ℝ (Fin n), f x ≤ f w0 := fun x hx => hmax0 hx
-  let S := stdSimplex ℝ (Fin n) ∩ {w | f w = f w0}
-  have hS : IsCompact S := hK.inter_right (isClosed_eq hfc continuous_const)
-  obtain ⟨w, hwS, hwmax⟩ := hS.exists_isMaxOn ⟨w0, hw0, rfl⟩ hgc.continuousOn
-  have hwmax' : ∀ x ∈ S, g x ≤ g w := fun x hx => hwmax hx
-  have hw : w ∈ stdSimplex ℝ (Fin n) := hwS.1
-  have hfw : f w = f w0 := hwS.2
-  refine ⟨w, hw, fun x hx => ?_, fun x hx y hy hxy hne => ?_⟩
-  · show f x ≤ f w
-    rw [hfw]
-    exact hmax0' x hx
-  · show f x + f y < 2 * f w
-    by_contra hcon
-    have hcon := not_lt.mp hcon
-    have h1 := hmax0' x hx
-    have h2 := hmax0' y hy
-    have hxS : x ∈ S := ⟨hx, by show f x = f w0; linarith⟩
-    have hyS : y ∈ S := ⟨hy, by show f y = f w0; linarith⟩
-    have g1 := hwmax' x hxS
-    have g2 := hwmax' y hyS
-    have key : g x + g y = 2 * g w + (∑ i, (x i - y i) ^ 2) / 2 := by
-      show ∑ i, x i ^ 2 + ∑ i, y i ^ 2 = 2 * ∑ i, w i ^ 2 + (∑ i, (x i - y i) ^ 2) / 2
-      rw [← sum_add_distrib, mul_sum, sum_div, ← sum_add_distrib]
-      refine sum_congr rfl fun i _ => ?_
-      have hi : w i = (x i + y i) / 2 := by linarith [hxy i]
-      rw [hi]
-      ring
-    obtain ⟨i, hi⟩ : ∃ i, x i ≠ y i := Function.ne_iff.mp hne
-    have hpos : 0 < ∑ j, (x j - y j) ^ 2 :=
-      sum_pos' (fun j _ => sq_nonneg _)
-        ⟨i, mem_univ _, lt_of_le_of_ne (sq_nonneg _)
-          (Ne.symm (pow_ne_zero 2 (sub_ne_zero.mpr hi)))⟩
-    linarith
+  let S := stdSimplex ℝ (Fin n)
+  let score : (Fin n → ℝ) → ℝ := fun x =>
+    54 * (∑ e ∈ G, ∏ i ∈ e, x i) + 5 * ∑ i, x i ^ 3
+  have hc : Continuous score := by
+    dsimp only [score]
+    fun_prop
+  obtain ⟨z, hz, hm⟩ :=
+    (isCompact_stdSimplex ℝ (Fin n)).exists_isMaxOn ⟨u, hu⟩ hc.continuousOn
+  let C := S ∩ {x | score x = score z}
+  have hC : IsCompact C :=
+    (isCompact_stdSimplex ℝ (Fin n)).inter_right
+      (isClosed_eq hc continuous_const)
+  let q : (Fin n → ℝ) → ℝ := fun x => ∑ i, x i ^ 2
+  have hq : Continuous q := by
+    dsimp only [q]
+    fun_prop
+  obtain ⟨w, hw, hmax⟩ :=
+    hC.exists_isMaxOn ⟨z, hz, rfl⟩ hq.continuousOn
+  have he : score w = score z := hw.2
+  have top : ∀ a ∈ S, score a ≤ score w :=
+    fun a ha => he.symm ▸ (show score a ≤ score z from hm ha)
+  refine ⟨w, hw.1, top, ?_⟩
+  intro x hx y hy hxy hne
+  by_contra! h
+  have tx : score x ≤ score w := top x hx
+  have ty : score y ≤ score w := top y hy
+  have ax : x ∈ C := ⟨hx, show score x = score z by linarith⟩
+  have ay : y ∈ C := ⟨hy, show score y = score z by linarith⟩
+  obtain ⟨i, hi⟩ := Function.ne_iff.mp hne
+  have hs : 2 * q w < q x + q y := by
+    dsimp only [q]
+    rw [mul_sum, ← sum_add_distrib]
+    apply sum_lt_sum
+    · intro j _
+      nlinarith [
+        sq_nonneg (x j - y j),
+        congrArg (fun t : ℝ => t ^ 2) (hxy j)]
+    · refine ⟨i, mem_univ _, ?_⟩
+      nlinarith [
+        sq_pos_of_ne_zero (sub_ne_zero.mpr hi),
+        congrArg (fun t : ℝ => t ^ 2) (hxy i)]
+  linarith [
+    show q x ≤ q w from hmax ax,
+    show q y ≤ q w from hmax ay]
