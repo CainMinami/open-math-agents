@@ -105,15 +105,7 @@ lemma rule (k : ℕ) :
 
 open OMA.S_oeis_a356992
 
-omit rec h1 in
-lemma six_of_chain (b : ℕ → ℕ) (n x1 x2 x3 x4 x5 x6 : ℕ)
-    (h1 : n - b n = x1) (h2 : n - b x1 = x2)
-    (h3 : n - b x2 = x3) (h4 : n - b x3 = x4)
-    (h5 : n - b x4 = x5) (h6 : n - b x5 = x6) : a b n = x6 := by
-  dsimp [a]
-  rw [h1, h2, h3, h4, h5, h6]
-
-set_option maxHeartbeats 1800000 in
+set_option maxHeartbeats 5000000 in
 lemma composite (k n : ℕ) (l : 2*fib (k+4) ≤ n) (h : n ≤ 2*fib (k+5)) :
     a b n = max (fib (k+2)+fib (k+4)) (n-fib (k+4)) := by
   have p := rule b rec h1 (k+1)
@@ -126,91 +118,41 @@ lemma composite (k n : ℕ) (l : 2*fib (k+4) ≤ n) (h : n ≤ 2*fib (k+5)) :
   clear rec
   clear f2 f3 f4 f5 f6 f7
   generalize fib k = u, fib (k+1) = v at *
-  have rm : ∀ x, u+2*v ≤ x → x ≤ u+3*v → b x = x-v := by
-    intro x hx hy
-    have := p x (by omega) (by omega)
-    omega
-  have p0 : ∀ x, u+3*v ≤ x → x ≤ 2*u+3*v → b x = u+2*v := by
-    intro x hx hy
-    have := p x (by omega) (by omega)
-    omega
-  have r0 : ∀ x, 2*u+3*v ≤ x → x ≤ 3*u+4*v → b x = x-u-v := by
-    intro x hx hy
-    have := q x (by omega) (by omega)
-    omega
-  have p1 : ∀ x, 3*u+4*v ≤ x → x ≤ 3*u+5*v → b x = 2*u+3*v := by
-    intro x hx hy
-    have := q x (by omega) (by omega)
-    omega
-  have r1 : ∀ x, 3*u+5*v ≤ x → x ≤ 4*u+7*v → b x = x-u-2*v := by
-    intro x hx hy
-    have := r x (by omega) (by omega)
-    omega
-  have p2 : ∀ x, 4*u+7*v ≤ x → x ≤ 5*u+8*v → b x = 3*u+5*v := by
-    intro x hx hy
-    have := r x (by omega) (by omega)
-    omega
-  have r2 : ∀ x, 5*u+8*v ≤ x → x ≤ 7*u+11*v → b x = x-2*u-3*v := by
-    intro x hx hy
-    have := s x (by omega) (by omega)
-    omega
-  clear p q r s
+  -- For each subinterval track only the Fibonacci intervals visited by
+  -- the six arguments. The minimum in rule handles the ramp/plateau boundary.
+  unfold a
   have cases : n ≤ 4*u+7*v ∨
-    (4*u+7*v ≤ n ∧ n ≤ 5*u+7*v) ∨
-    (5*u+7*v ≤ n ∧ n ≤ 4*u+8*v) ∨
-    (4*u+8*v ≤ n ∧ n ≤ 5*u+8*v) ∨
-    (5*u+8*v ≤ n ∧ n ≤ 5*u+9*v) ∨
-    (5*u+9*v ≤ n ∧ n ≤ 6*u+9*v) ∨ 6*u+9*v ≤ n := by omega
-  rcases cases with e|e|e|e|e|e|e
-  · apply six_of_chain b n (u+2*v) (n-u-v) (2*u+3*v) (n-u-2*v) (n-2*u-3*v)
-    · rw [r1] <;> omega
-    · rw [rm] <;> omega
-    · rw [r1] <;> omega
-    · rw [p0] <;> omega
-    · rw [p1] <;> omega
-    · rw [r0] <;> omega
-  · apply six_of_chain b n (n-3*u-5*v) (3*u+6*v) (n-2*u-4*v) (3*u+5*v) (n-2*u-3*v)
-    · rw [p2] <;> omega
-    · rw [rm] <;> omega
-    · rw [r1] <;> omega
-    · rw [r0] <;> omega
-    · rw [p1] <;> omega
-    · rw [r0] <;> omega
-  · apply six_of_chain b n (n-3*u-5*v) (3*u+6*v) (n-2*u-4*v) (3*u+5*v) (n-2*u-3*v)
-    · rw [p2] <;> omega
-    · rw [rm] <;> omega
-    · rw [r1] <;> omega
-    · rw [r0] <;> omega
-    · rw [p1] <;> omega
-    · rw [p1] <;> omega
-  · apply six_of_chain b n (n-3*u-5*v) (n-u-2*v) (2*u+4*v) (n-u-3*v) (2*u+5*v)
-    · rw [p2] <;> omega
-    · rw [p0] <;> omega
-    · rw [r1] <;> omega
-    · rw [r0] <;> omega
-    · rw [r1] <;> omega
-    · rw [p1] <;> omega
-  · apply six_of_chain b n (2*u+3*v) (n-u-2*v) (2*u+4*v) (n-u-3*v) (2*u+5*v)
-    · rw [r2] <;> omega
-    · rw [p0] <;> omega
-    · rw [r1] <;> omega
-    · rw [r0] <;> omega
-    · rw [r1] <;> omega
-    · rw [p1] <;> omega
-  · apply six_of_chain b n (2*u+3*v) (n-u-2*v) (n-3*u-5*v) (4*u+6*v) (n-3*u-4*v)
-    · rw [r2] <;> omega
-    · rw [p0] <;> omega
-    · rw [p2] <;> omega
-    · rw [r0] <;> omega
-    · rw [r1] <;> omega
-    · rw [p1] <;> omega
-  · apply six_of_chain b n (2*u+3*v) (n-u-2*v) (n-3*u-5*v) (n-2*u-3*v) (3*u+5*v)
-    · rw [r2] <;> omega
-    · rw [p0] <;> omega
-    · rw [p2] <;> omega
-    · rw [p1] <;> omega
-    · rw [r1] <;> omega
-    · rw [p1] <;> omega
+    (4*u+7*v ≤ n ∧ n ≤ 4*u+8*v) ∨
+    (4*u+8*v ≤ n ∧ n ≤ 5*u+8*v) ∨ 5*u+8*v ≤ n := by omega
+  rcases cases with e|e|e|e
+  · have t0 := r n (by omega) (by omega)
+    have t1 := p (n - b n) (by omega) (by omega)
+    have t2 := r (n - b (n - b n)) (by omega) (by omega)
+    have t3 := p (n - b (n - b (n - b n))) (by omega) (by omega)
+    have t4 := q (n - b (n - b (n - b (n - b n)))) (by omega) (by omega)
+    have t5 := q (n - b (n - b (n - b (n - b (n - b n))))) (by omega) (by omega)
+    omega
+  · have t0 := r n (by omega) (by omega)
+    have t1 := p (n - b n) (by omega) (by omega)
+    have t2 := r (n - b (n - b n)) (by omega) (by omega)
+    have t3 := q (n - b (n - b (n - b n))) (by omega) (by omega)
+    have t4 := q (n - b (n - b (n - b (n - b n)))) (by omega) (by omega)
+    have t5 := q (n - b (n - b (n - b (n - b (n - b n))))) (by omega) (by omega)
+    omega
+  · have t0 := r n (by omega) (by omega)
+    have t1 := p (n - b n) (by omega) (by omega)
+    have t2 := r (n - b (n - b n)) (by omega) (by omega)
+    have t3 := q (n - b (n - b (n - b n))) (by omega) (by omega)
+    have t4 := r (n - b (n - b (n - b (n - b n)))) (by omega) (by omega)
+    have t5 := q (n - b (n - b (n - b (n - b (n - b n))))) (by omega) (by omega)
+    omega
+  · have t0 := s n (by omega) (by omega)
+    have t1 := p (n - b n) (by omega) (by omega)
+    have t2 := r (n - b (n - b n)) (by omega) (by omega)
+    have t3 := q (n - b (n - b (n - b n))) (by omega) (by omega)
+    have t4 := r (n - b (n - b (n - b (n - b n)))) (by omega) (by omega)
+    have t5 := q (n - b (n - b (n - b (n - b (n - b n))))) (by omega) (by omega)
+    omega
 
 end Ramp
 
@@ -471,3 +413,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a356992.main := by
     simp only [S,Nat.succ_ne_zero,if_false,Nat.add_assoc,Nat.reduceAdd] at h this
     rw [Ramp.composite b rec h1 k n (by split at this <;> omega) (by simpa only [Nat.add_assoc] using h)]
     unfold D;omega
+
+
