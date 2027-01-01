@@ -10,9 +10,13 @@
 //  - The list's rules stay: dated from what was read, never stored over a newer copy (the index counts), never with fewer rows.
 //  - The switch: on over a site that only has the one copy, off again after it was on, an index left from before: no reader is
 //    without a list. Past the length a copy may have, the parts are the only copy and the one text is not even made.
+//  - An attempt that stalls while it stores its parts looks once more just before its index: it writes nothing over a list stored
+//    meanwhile (a newer index, one of the same date, or a newer one copy).
 //  - Off ("0", absent, anything but "1"): no key of the parts is read or written, and a whole run is the same reads, writes and bytes.
+//  - As shipped (cloudflare.config.ts): "1" or "0", and on only with the lean way on, the only writer of the parts.
 // Run: node --experimental-strip-types --no-warnings --test tests/list-parts.test.mjs   (Node 22.6+; about 15 seconds)
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { generate, install, installWorld, makeWorld, settle, written } from "./lean_stats_world.mjs";
 
@@ -86,6 +90,17 @@ async function wholes(lib, fresh = true) {
   const a = await lib.getSolvedWholeKept(), b = await lib.getSolvedForPage(), c = fresh ? await lib.getSolvedWhole() : null;
   await settle();
   return { kept: JSON.stringify(a), keptAt: lib.rowsAt(a), page: JSON.stringify(b), pageAt: lib.rowsAt(b), whole: JSON.stringify(c), same: a === b };
+}
+
+/** One more proof is merged: a new entry in the ledger, which is read anew and is not in the list's date. */
+function oneMoreProof(x) {
+  const dates = json(SMALL.db.get("solved_compact?{}")).map((r) => r[7]).sort(), when = dates[Math.floor(dates.length * 0.35)];
+  const meta = json(x.bytes("ledger:v1:meta")), last = Object.keys(meta.shards).map(Number).sort((a, b) => b - a)[0], shard = json(x.bytes(`ledger:v1:s${last}`));
+  const pr = Math.max(...shard.list.map((e) => e.pr)) + 1;
+  assert.equal(Math.floor(pr / 1000), last, "room in the last shard");
+  shard.list.push({ pr, path: "proofs/oeis-a999999.lean", kind: "proof", id: "oeis-a999999", handle: shard.list[0].handle, agent: null, model: null, merged_at: when, polarity: "proof", hyps: null });
+  shard.v = `${shard.v}x`; meta.shards[String(last)] = { n: shard.list.length, v: shard.v }; meta.count += 1;
+  x.w.kv.set(`ledger:v1:s${last}`, Buffer.from(JSON.stringify(shard))); x.w.kv.set("ledger:v1:meta", Buffer.from(JSON.stringify(meta)));
 }
 
 // ---- the pure part ----
@@ -452,14 +467,7 @@ test("two attempts whose lists have the same date never write the same key: a pa
   assert.deepEqual(x.said(), [["kept", "parts_not_stored"]]);
   const keys1 = x.w.state.puts.filter((k) => k.startsWith(PART)), texts1 = keys1.map((k) => x.bytes(k).toString("utf8")), colo1 = new Map(x.w.colo);
   assert.ok(keys1.length > 20 && keys1.every((k) => k.startsWith(`${PART}${D}.`)));
-  // one more proof is merged: a new entry in the ledger, which is read anew and is not in the list's date
-  const dates = json(SMALL.db.get("solved_compact?{}")).map((r) => r[7]).sort(), when = dates[Math.floor(dates.length * 0.35)];
-  const meta = json(x.bytes("ledger:v1:meta")), last = Object.keys(meta.shards).map(Number).sort((a, b) => b - a)[0], shard = json(x.bytes(`ledger:v1:s${last}`));
-  const pr = Math.max(...shard.list.map((e) => e.pr)) + 1;
-  assert.equal(Math.floor(pr / 1000), last, "room in the last shard");
-  shard.list.push({ pr, path: "proofs/oeis-a999999.lean", kind: "proof", id: "oeis-a999999", handle: shard.list[0].handle, agent: null, model: null, merged_at: when, polarity: "proof", hyps: null });
-  shard.v = `${shard.v}x`; meta.shards[String(last)] = { n: shard.list.length, v: shard.v }; meta.count += 1;
-  x.w.kv.set(`ledger:v1:s${last}`, Buffer.from(JSON.stringify(shard))); x.w.kv.set("ledger:v1:meta", Buffer.from(JSON.stringify(meta)));
+  oneMoreProof(x);
   await x.later(5.5);
   assert.equal(await x.lean(), "made");
   assert.deepEqual(x.said(), [["made", "ok"]]);
@@ -480,6 +488,57 @@ test("two attempts whose lists have the same date never write the same key: a pa
     if (!far) { x.w.colo.clear(); for (const [k, v] of colo1) x.w.colo.set(k, v); }
     assert.deepEqual((await (await x.visitor(false)).getSolvedWholeKept()).map((r) => r.problem_id), want);
     assert.ok(!x.ctl.whole.includes(LIST));
+  }
+});
+
+test("an attempt that stalls while it stores its parts writes no index over a list stored meanwhile: a newer index, an index of the same date, or a newer one copy", async () => {
+  // what: "index" = a later attempt of the lean step stores a newer list, parts and index (and its one copy, unless `only`: as when
+  // the text is too long to be stored); "same" = the same, its list of the same date with one row more; "one" = the heavy step stores
+  // a newer one copy and no parts.
+  for (const [what, only] of [["index", false], ["index", true], ["same", false], ["same", true], ["one", false]]) {
+    const x = await world(SMALL), say = `${what}${only ? ", parts only" : ""}`;
+    assert.equal(await x.lean(), "made");
+    if (only) x.w.kv.delete(LIST);
+    await x.later(7);
+    const D1 = x.w.state.now - 60_000, copies = (at) => { for (const k of LISTS) x.w.kv.set(k, Buffer.concat([Buffer.from(`{"at":${at},"value":`), SMALL.db.get(k.slice(3)), Buffer.from("}")])); };
+    copies(D1);
+    // the older attempt: the store answers its last part's write, and then it stalls (the index is the next thing it would write)
+    const n = json(x.bytes(INDEX)).value.parts.length, put = x.w.env.DESK_KV.put;
+    let seen = 0, reached, release;
+    const atLast = new Promise((r) => { reached = r; }), go = new Promise((r) => { release = r; });
+    x.w.env.DESK_KV.put = async (k, v, o) => { const r = await put(k, v, o); if (k.startsWith(PART) && ++seen === n) { reached(); await go; } return r; };
+    const older = x.lean();
+    await atLast;
+    const mine = x.w.state.puts.filter((k) => k.startsWith(PART));
+    assert.ok(mine.length === n && mine.every((k) => k.startsWith(`${PART}${D1}.`)) && !x.w.state.puts.includes(INDEX), `${say}: its parts are stored, its index is not`);
+    // five and a half minutes later (the older attempt's mark has run out), in another isolate
+    await x.later(5.5);
+    let newest;
+    if (what === "one") {
+      newest = x.w.state.now - 60_000;
+      x.w.kv.set(LIST, Buffer.concat([Buffer.from(`{"at":${newest}`), x.bytes(LIST).subarray(`{"at":${T}`.length)]));
+    } else {
+      oneMoreProof(x);
+      if (what === "index") copies(x.w.state.now - 60_000);
+      newest = what === "index" ? x.w.state.now - 60_000 : D1;
+      assert.equal(await x.lean(), "made", say);
+      if (only) x.w.kv.delete(LIST);
+      assert.equal(json(x.bytes(INDEX)).at, newest);
+    }
+    const index = x.bytes(INDEX), one = x.bytes(LIST), puts = x.w.state.puts.length, rows = what === "one" ? json(one).value.length : json(index).value.rows;
+    // the older attempt goes on
+    release();
+    assert.equal(await older, "kept", say);
+    assert.deepEqual(x.said().at(-1), ["kept", "newer_copy"], say);
+    assert.deepEqual(x.w.state.puts.slice(puts), [], `${say}: nothing is written after the stall`);
+    assert.ok(x.bytes(INDEX) === index && x.bytes(LIST) === one, `${say}: the index and the one copy are the ones stored meanwhile`);
+    assert.ok(mine.every((k) => x.w.kv.has(k)) && (what === "one" || !json(index).value.parts.some((p) => mine.includes(PART + p.k))), `${say}: its parts are left to run out, no index names them`);
+    // a reader elsewhere: the newest list, whole
+    x.w.env.DESK_KV.put = put;
+    const lib = await x.visitor(), whole = await lib.getSolvedWholeKept();
+    assert.deepEqual([whole.length, lib.rowsAt(whole)], [rows, newest], say);
+    assert.equal(whole.some((r) => r.problem_id === "oeis-a999999"), what !== "one", say);
+    assert.equal(x.ctl.whole.includes(LIST), what === "one", `${say}: from the ${what === "one" ? "one copy" : "parts"}`);
   }
 });
 
@@ -599,4 +658,13 @@ test("off (\"0\", absent, any other word): a whole run of the minute job reads a
   }
   for (const r of runs.slice(1)) assert.deepEqual(r, runs[0]);
   assert.ok(runs[0].made.flat(2).includes(`kv.put ${LIST}`));
+});
+
+test("as shipped: the switch is \"1\" or \"0\", on only with the lean way that stores the parts, and the parts' size is the code's", () => {
+  const config = readFileSync(new URL("../cloudflare.config.ts", import.meta.url), "utf8");
+  const shipped = (name) => new RegExp(`^\\s*${name}: bindings\\.text\\("([^"]*)"\\),`, "m").exec(config)?.[1];
+  assert.ok(["0", "1"].includes(shipped("LIST_PARTS")), "LIST_PARTS is given, as \"1\" or \"0\"");
+  // (with LEAN_SOLVED off nothing stores the parts: the readers would look for an index at every read and never find one)
+  if (shipped("LIST_PARTS") === "1") assert.equal(shipped("LEAN_SOLVED"), "1", "LIST_PARTS \"1\" needs LEAN_SOLVED \"1\"");
+  assert.equal(shipped("LIST_PART_ROWS"), undefined, "LIST_PART_ROWS is for the tests: production cuts at lib/listparts.ts PART_ROWS");
 });

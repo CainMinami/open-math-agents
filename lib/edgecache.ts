@@ -606,9 +606,13 @@ function attemptWord(): string {
  * Every attempt writes under keys of its own (`<at>.<a word of this attempt>.<i>`, the index's `gen`): the list's date is its
  * inputs', and a later attempt can make another list of the same date after this one failed; a part left in a data centre's
  * cache by one attempt is then never read for the other.
+ * still: asked once, after the last part and just before the index is written, whether no list as new or newer has been stored
+ * since the caller's own look (the parts take many writes; an attempt that stalled there must not put its index over a newer
+ * one's). Not true: the index is not written, and this attempt's parts run out by themselves.
  */
 export async function renewListParts(key: string, ttl: number, keep: number, at: number, rows: number,
-  sizes: { rows: number; bytes: number }[], make: (i: number) => { body: Uint8Array; chars: number; near: string }): Promise<boolean> {
+  sizes: { rows: number; bytes: number }[], make: (i: number) => { body: Uint8Array; chars: number; near: string },
+  still?: () => Promise<boolean>): Promise<boolean> {
   const store = globalKV() as unknown as KVBytes | null, cache = edgeCache(), life = Math.max(60, ttl + keep);
   if (!store || !sizes.length || sizes.some((s) => !(s.bytes > 0) || s.bytes > PART_MAX_BYTES)) return false;
   const kept = (seconds: number) => ({ headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${seconds}` } });
@@ -621,6 +625,7 @@ export async function renewListParts(key: string, ttl: number, keep: number, at:
     parts.push({ k, rows: sizes[i].rows, chars, bytes: sizes[i].bytes, near });
   }
   const index: PartsIndex = { v: 1, rows, gen, parts }, text = JSON.stringify({ at, value: index });
+  if (still && !(await still().catch(() => false))) return false;
   try { await store.put(kvJsonKey(partsKey(key)), text, { expirationTtl: life }); } catch { return false; }
   for (const k of [partsKey(key), oldKey(key), textKey(key), key]) drop(k);
   dropParts(key);

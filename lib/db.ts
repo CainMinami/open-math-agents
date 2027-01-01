@@ -1886,7 +1886,8 @@ export async function leanSolvedCopy(): Promise<"made" | "kept" | "fallback"> {
         mark: (at) => mark.put(LEAN_LIST_MARK, String(at), { expirationTtl: 3600 }).then(() => true, () => false),
       },
       // (LIST_PARTS) The parts are stored from inside the step, before the one text is made: never over a list as new or newer (its
-      // date is read at the last moment before the first part is written), and the index that names them last.
+      // date is read at the last moment before the first part is written, and once more after the last part, just before the index
+      // that names them: an attempt that stalled between the two writes nothing over what a later attempt stored meanwhile).
       ...(parted ? {
         partsRows: async () => {
           const [one, at] = await Promise.all([SOLVED_KEY, partsKey(SOLVED_KEY)].map(globalCopyAt));
@@ -1896,8 +1897,13 @@ export async function leanSolvedCopy(): Promise<"made" | "kept" | "fallback"> {
             return (t && t.at === at && readIndex((JSON.parse(t.text) as { value: unknown }).value)?.rows) || null;
           } catch { return null; }
         },
-        parts: async (list, at) => (await listCopyAt() >= at ? "newer_copy"
-          : await renewListParts(SOLVED_KEY, 300, solvedKeep(), at, list.rows, list.sizes, list.make) ? null : "parts_not_stored"),
+        parts: async (list, at) => {
+          if (await listCopyAt() >= at) return "newer_copy";
+          let newer = false;
+          const stored = await renewListParts(SOLVED_KEY, 300, solvedKeep(), at, list.rows, list.sizes, list.make,
+            async () => !(newer = await listCopyAt() >= at));
+          return stored ? null : newer ? "newer_copy" : "parts_not_stored";
+        },
         oneMax: KV_MAX_CHARS, partRows: partRows(),
       } : {}),
     };
