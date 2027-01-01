@@ -1,43 +1,46 @@
 import OMAReductions.R_oeis_a219025_R1_H2_R1
 
-def t (F B : ℕ) : ℕ → Bool
-  | 0 => false
-  | k + 1 => Nat.blt 0 k && Nat.blt k.succ ((B + 1) ^ 2) &&
-    Nat.beq (Nat.gcd k.succ (bif Nat.blt k B then k.factorial else F)) 1
+-- Step oeis-a219025.R1.H2.R1.H1: hypothesis H1 of reduction oeis-a219025.R1.H2.R1
+-- H1 := ∀ n : ℕ, 6 ≤ n → 1005 < n → n ≤ 5000 → ∃ p : ℕ, p < n ∧ Nat.Prime p ∧ Nat.Prime (6 * n - p) ∧ Nat.Prime (6 * n + p)
+namespace OMA.Oa219025v25
+/-- `n` is below `(K + 1) ^ 2` and coprime to `K !`. -/
+def g (K n : ℕ) : Bool :=
+  Nat.blt n ((K + 1) ^ 2) && Nat.beq (n.gcd K.factorial) 1
+lemma G {K n : ℕ} (h1 : 1 < n) (h : g K n = true) : n.Prime := by
+  simp only [g, Bool.and_eq_true, Nat.blt_eq] at h
+  refine Nat.prime_def_le_sqrt.2 ⟨h1, fun m a b d => ?_⟩
+  have hb := Nat.le_sqrt.1 b
+  have h3 := Nat.dvd_gcd d (Nat.dvd_factorial (by omega) (by nlinarith [h.1] : m ≤ K))
+  rw [Nat.eq_of_beq_eq_true h.2, Nat.dvd_one] at h3
+  omega
+/-- A sound primality test; it finds the primes below 390625. -/
+def pb (n : ℕ) : Bool :=
+  Nat.blt 1 n && (g 624 n || g 24 n || g 4 n || g 1 n)
+lemma L {n : ℕ} (h : pb n = true) : n.Prime := by
+  simp only [pb, Bool.and_eq_true, Bool.or_eq_true, Nat.blt_eq] at h
+  obtain ⟨h1, h⟩ := h
+  rcases h with ((h | h) | h) | h <;> exact G h1 h
+/-- Row test: a bounded search for the witness. -/
+def r (n : ℕ) : Bool :=
+  (List.range 540).any fun d =>
+    Nat.blt ((d + 2)) (n) && pb (d + 2) && pb (6 * n - (d + 2)) && pb (6 * n + (d + 2))
 
-theorem tp (B m : ℕ) (h : t B.factorial B m = true) : m.Prime := by
-  cases m with
-  | zero => exact absurd h (by simp [t])
-  | succ k =>
-    simp only [t, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.succ_eq_add_one] at h
-    obtain ⟨⟨h1, h2⟩, g⟩ := h
-    have := Nat.sqrt_lt'.2 h2
-    have := Nat.sqrt_lt_self (show 1 < k + 1 by omega)
-    refine Nat.prime_def_le_sqrt.2 ⟨by omega, fun d d2 hd hdv => ?_⟩
-    have e : ∃ j, d ≤ j ∧ Nat.gcd (k + 1) j.factorial = 1 := by
-      cases q : Nat.blt k B <;> rw [q] at g
-      · exact ⟨B, by omega, g⟩
-      · exact ⟨k, by omega, g⟩
-    obtain ⟨j, hj, g⟩ := e
-    have := Nat.dvd_gcd hdv (Nat.dvd_factorial (by omega) hj)
-    rw [g, Nat.dvd_one] at this
-    omega
+lemma T0 : ((List.range 3995).all fun k => r (1006 + k)) = true := by
+  decide +kernel
+lemma T (n : ℕ) (h1 : 1006 ≤ n) (h2 : n < 5001) : r n = true := by
+  have key : ∀ a c : ℕ, ((List.range c).all fun k => r (a + k)) = true → a ≤ n → n < a + c →
+      r n = true := by
+    intro a c h ha hc
+    have := List.all_eq_true.1 h (n - a) (List.mem_range.2 (by omega))
+    rwa [show a + (n - a) = n by omega] at this
+  exact key _ _ T0 (by omega) (by omega)
 
-def fo (f : ℕ → Bool) : ℕ → Bool
-  | 0 => f 0
-  | k + 1 => f k.succ
+end OMA.Oa219025v25
 
-theorem fo_t (f : ℕ → Bool) (x : ℕ) : fo f x = f x := by cases x <;> rfl
-
-set_option maxHeartbeats 4000000 in
-theorem OMA.solution : OMA.R_oeis_a219025_R1_H2_R1.H1 := fun n _ h1 h2 => by
-  have T : ∀ b < 8, fo (fun F => (List.range' (1006 + 500 * b) 500).all (fo fun n =>
-      (List.range 542).any fun p =>
-        Nat.blt p n && t F 175 p && t F 175 (6 * n - p) && t F 175 (6 * n + p))) (Nat.factorial 175) = true := by
-    intro b hb
-    interval_cases b <;> decide +kernel
-  have T := List.all_eq_true.1 ((fo_t _ _).symm.trans (T ((n - 1006) / 500) (by omega))) n
-    (List.mem_range'_1.2 ⟨by omega, by omega⟩)
-  simp only [fo_t, List.any_eq_true, Bool.and_eq_true, Nat.blt_eq, List.mem_range] at T
-  obtain ⟨p, -, ⟨⟨h3, h4⟩, h5⟩, h6⟩ := T
-  exact ⟨p, h3, tp _ _ h4, tp _ _ h5, tp _ _ h6⟩
+open OMA.Oa219025v25 in
+theorem OMA.solution : OMA.R_oeis_a219025_R1_H2_R1.H1 := by
+  intro n h1 h2 h3
+  have hr := T n (by omega) (by omega)
+  simp only [r, List.any_eq_true, Bool.and_eq_true, Nat.blt_eq] at hr
+  obtain ⟨d, -, ⟨⟨⟨c0, c1⟩, c2⟩, c3⟩⟩ := hr
+  exact ⟨d + 2, c0, L c1, L c2, L c3⟩

@@ -1,133 +1,128 @@
 import OMAStatements.S_mo_427816_c2
+import Mathlib
 
-open OMA.S_mo_427816_c2 Set Filter Topology
+namespace OMA_Helpers
+open Filter Set OMA.S_mo_427816_c2
 open scoped ContDiff
 
-namespace MO427816
-variable {E F G : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup G] [NormedSpace ℝ G]
-
-private theorem locality {T : (E → F) → E → G} (h : Op E T)
-    {s : Set E} (hs : IsOpen s) : ∀ {f g}, EqOn f g s → EqOn (T f) (T g) s := by
-  induction h with
-  | mat L => exact fun h _ hx => congrArg L (h hx)
+theorem op_local {X U V : Type} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup V] [NormedSpace ℝ V]
+    {T : (X → U) → X → V} (hT : Op X T) {s : Set X} (hs : IsOpen s) :
+    ∀ f g : X → U, EqOn f g s → EqOn (T f) (T g) s := by
+  induction hT with
+  | mat L =>
+    intro f g h x hx
+    simp only [h hx]
   | partialD v =>
     intro f g h x hx
+    unfold diff
     apply Filter.EventuallyEq.deriv_eq
-    have hc : Continuous (fun t : ℝ => x + t • v) := by fun_prop
-    have hm := (hs.preimage hc).mem_nhds (x := (0 : ℝ)) (by simpa using hx)
-    exact Filter.eventually_of_mem hm fun _ ht => h ht
-  | add _ _ ha hb => exact fun h _ hx => congrArg₂ (· + ·) (ha h hx) (hb h hx)
-  | comp _ _ hb ha => exact fun h => hb (ha h)
+    have hc : ContinuousAt (fun t : ℝ => x + t • v) 0 := by fun_prop
+    have hm : s ∈ nhds (x + (0 : ℝ) • v) := by
+      simpa using hs.mem_nhds hx
+    filter_upwards [hc.preimage_mem_nhds hm] with t ht
+    exact h ht
+  | add _ _ ihA ihB =>
+    intro f g h x hx
+    simp only [ihA f g h hx, ihB f g h hx]
+  | comp _ _ ihB ihA =>
+    intro f g h
+    exact ihB _ _ (ihA f g h)
 
-private theorem criterion : TransferCriterion := by
-  intro X U V W _ _ _ _ _ _ _ _ _ _ _ _ A B a r _ S hA hB hc hp
-  have hs : IsOpen S := Metric.isOpen_ball
-  constructor
-  · intro he
+theorem criterion : TransferCriterion := by
+  intro X U V W _ _ _ _ _ _ _ _ _ _ _ _ D₁ D₂ a r hr S h1 h2 hC hP
+  have hS : IsOpen S := Metric.isOpen_ball
+  refine ⟨fun hE => ⟨?_, ?_⟩, ?_⟩
+  · intro u f hu hf hconv
+    refine (hE f hf).1 ?_
+    intro x hx
+    have h := hconv W D₂ h2 {x} (by simpa using hx) isCompact_singleton
+    have h' := h.tendsto_at (mem_singleton x)
+    have h0 : (fun i => D₂ (D₁ (u i)) x) = fun _ => 0 := by
+      funext i
+      exact (hC (u i) (hu i)).2 hx
+    rw [h0] at h'
+    exact (tendsto_nhds_unique h' tendsto_const_nhds)
+  · intro hD f hf hBf
+    obtain ⟨u, hu, hAu⟩ := (hE f hf).1 hBf
+    obtain ⟨q, hq, hqc⟩ := hD u hu
+    refine ⟨fun i => D₁ (q i), fun i => hP.1 _ (hq i), ?_⟩
+    intro Z _ _ T hT K hK hKc
+    have h := hqc Z (fun f => T (D₁ f)) (Op.comp hT h1) K hK hKc
+    exact h.congr_right (fun x hx => op_local hT hS _ _ hAu (hK hx))
+  · intro hR hD f hf
     constructor
-    · intro u f hu hf lim
-      apply (he f hf).mp
-      intro x hx
-      have t := (lim W B hB {x} (singleton_subset_iff.mpr hx)
-        isCompact_singleton).tendsto_at (mem_singleton x)
-      exact tendsto_nhds_unique t (tendsto_const_nhds.congr'
-        (Eventually.of_forall fun i => ((hc _ (hu i)).2 hx).symm))
-    · intro hd f hf hz
-      obtain ⟨g, hg, e⟩ := (he f hf).mp hz
-      obtain ⟨u, hu, lim⟩ := hd g hg
-      refine ⟨fun i => A (u i), fun i => hp.1 _ (hu i), ?_⟩
-      intro Z _ _ T hT K hK hcomp
-      have t := lim Z (fun w => T (A w)) (.comp hT hA) K hK hcomp
-      exact t.congr_right (fun x hx => locality hT hs e (hK hx))
-  · intro closed dense f hf
-    constructor
-    · intro hz
-      obtain ⟨p, h, lim⟩ := dense f hf hz
-      choose u hu eu using fun i => (hp.2 _ (h i).1).mp (h i).2
-      apply closed u f (fun i => (hu i).1.contDiffOn) hf
-      rwa [show (fun i => A (u i)) = p from funext eu]
-    · rintro ⟨u, hu, e⟩
-      exact (locality hB hs e).symm.trans (hc _ hu).2
+    · intro hBf
+      obtain ⟨p, hp, hpc⟩ := hD f hf hBf
+      choose u hu hAu using fun i => ((hP.2 (p i) (hp i).1).1 (hp i).2)
+      refine hR u f (fun i => (hu i).1.contDiffOn) hf ?_
+      have : (fun i => D₁ (u i)) = p := funext hAu
+      rw [this]
+      exact hpc
+    · rintro ⟨u, hu, hAu⟩ x hx
+      rw [← op_local h2 hS _ _ hAu hx]
+      exact (hC u hu).2 hx
 
-private def inc (u : ℝ → ℝ) (x : ℝ) := (u x, (0 : ℝ))
+noncomputable def D1 : (ℝ → ℝ) → ℝ → ℝ := fun f x => (0 : ℝ →L[ℝ] ℝ) (f x)
+noncomputable def D2 : (ℝ → ℝ) → ℝ → ℝ :=
+  fun f x => diff (1 : ℝ) f x + (-ContinuousLinearMap.id ℝ ℝ) (f x)
 
-private noncomputable def test (f : ℝ → ℝ × ℝ) (x : ℝ) :=
-  diff 1 (fun y => (f y).2) x + -(f x).2
+theorem D1_eq (u : ℝ → ℝ) : D1 u = 0 := by
+  funext x; simp [D1]
 
-private theorem killed (u : ℝ → ℝ) : test (inc u) = 0 := by
+theorem D2_eq (f : ℝ → ℝ) (x : ℝ) : D2 f x = deriv f x - f x := by
+  have : deriv (fun t : ℝ => f (x + t)) 0 = deriv f x := by
+    rw [deriv_comp_const_add]; simp
+  simp [D2, diff, this, sub_eq_add_neg]
+
+theorem D2_zero : D2 0 = 0 := by
   funext x
-  simp [test, inc, diff]
+  rw [D2_eq]
+  simp
 
-private theorem line (f : ℝ → ℝ) (x d : ℝ) (h : HasDerivAt f d x) :
-    diff 1 f x = d := by
-  have g : HasDerivAt (fun t : ℝ => x + t) 1 0 := (hasDerivAt_id' (0 : ℝ)).const_add x
-  have h' : HasDerivAt f d (x + 0) := by simpa
-  simpa [diff, Function.comp_def] using (h'.comp 0 g).deriv
+theorem poly_zero : Poly (0 : ℝ → ℝ) :=
+  ⟨contDiff_const, fun l x v => ⟨0, fun t => by simp⟩⟩
 
-private theorem polyKernel (f : ℝ → ℝ × ℝ) (hf : Poly f) (h : test f = 0) :
-    ∀ x, (f x).2 = 0 := by
-  obtain ⟨p, hp⟩ := hf.2 (ContinuousLinearMap.snd ℝ ℝ ℝ) 0 1
-  have e : (fun t => (f t).2) = fun t => p.eval t := by
-    funext t
-    simpa using (hp t).symm
-  have he : Polynomial.derivative p = p := by
-    apply Polynomial.funext
-    intro x
-    have hx := congrFun h x
-    change diff 1 (fun t => (f t).2) x + -(f x).2 = 0 at hx
-    rw [e, line _ _ _ (p.hasDerivAt x)] at hx
-    exact (eq_of_add_neg_eq_zero hx).trans (congrFun e x)
-  have hn : p.natDegree = 0 := by
-    by_contra hn
-    have lt := Polynomial.natDegree_derivative_lt hn
-    rw [he] at lt
-    exact (lt_irrefl _ lt)
-  have hz : p = 0 := by
-    calc
-      p = Polynomial.derivative p := he.symm
-      _ = 0 := by rw [Polynomial.eq_C_of_natDegree_eq_zero hn, Polynomial.derivative_C]
-  intro x
-  simpa [hz] using congrFun e x
-
-private theorem exactPoly : PolyExact inc test := by
-  constructor
-  · intro u hu
-    refine ⟨⟨hu.1.prodMk contDiff_const, ?_⟩, killed u⟩
-    intro l x v
-    exact hu.2 (l.comp (ContinuousLinearMap.inl ℝ ℝ ℝ)) x v
-  · intro f hf
-    constructor
-    · intro h
-      refine ⟨fun x => (f x).1, ⟨hf.1.fst, ?_⟩, ?_⟩
-      · intro l x v
-        exact hf.2 (l.comp (ContinuousLinearMap.fst ℝ ℝ ℝ)) x v
-      · funext x
-        exact Prod.ext rfl (polyKernel f hf h x).symm
-    · rintro ⟨u, _, rfl⟩
-      exact killed u
-
-private theorem negative : ¬ UnconditionalTransfer := by
+theorem not_uncond : ¬ UnconditionalTransfer := by
   intro h
-  have ha : Op ℝ inc := Op.mat (ContinuousLinearMap.inl ℝ ℝ ℝ)
-  have hb : Op ℝ test :=
-    Op.add (Op.comp (Op.partialD 1) (Op.mat (ContinuousLinearMap.snd ℝ ℝ ℝ)))
-      (Op.mat (-(ContinuousLinearMap.snd ℝ ℝ ℝ)))
-  have hc : ComplexOn inc test (Metric.ball 0 1) := by
-    intro u hu
-    exact ⟨hu.prodMk contDiffOn_const, fun _ _ => congrFun (killed u) _⟩
-  have he := h ℝ ℝ (ℝ × ℝ) ℝ inc test 0 1 zero_lt_one ha hb hc exactPoly
-  let f : ℝ → ℝ × ℝ := fun x => (0, Real.exp x)
-  have hf : ContDiff ℝ ∞ f := contDiff_const.prodMk Real.contDiff_exp
-  have hz : test f = 0 := by
-    funext x
-    exact (congrArg (· + -Real.exp x) (line Real.exp x _ (Real.hasDerivAt_exp x))).trans
-      (add_neg_cancel _)
-  obtain ⟨u, _, e⟩ := (he f hf.contDiffOn).mp (fun _ _ => congrFun hz _)
-  have bad := congrArg Prod.snd (e (Metric.mem_ball_self zero_lt_one))
-  simp [inc, f] at bad
+  have h1 := h ℝ ℝ ℝ ℝ D1 D2 0 1 one_pos (Op.mat _) (Op.add (Op.partialD 1) (Op.mat _))
+    (by
+      intro u _
+      rw [D1_eq, D2_zero]
+      exact ⟨contDiffOn_const, fun _ _ => rfl⟩)
+    (by
+      refine ⟨fun u _ => ?_, fun f hf => ⟨fun hB => ?_, ?_⟩⟩
+      · rw [D1_eq]
+        exact ⟨poly_zero, D2_zero⟩
+      · refine ⟨0, poly_zero, ?_⟩
+        rw [D1_eq]
+        obtain ⟨p, hp⟩ := hf.2 (ContinuousLinearMap.id ℝ ℝ) 0 1
+        have hfp : f = fun t => p.eval t := by
+          funext t
+          simpa using (hp t).symm
+        have hd : p.derivative = p := by
+          apply Polynomial.funext
+          intro x
+          have := congrFun hB x
+          rw [D2_eq, hfp, Polynomial.deriv] at this
+          simpa [sub_eq_zero] using this
+        have hp0 : p = 0 := by
+          by_contra hne
+          have := Polynomial.degree_derivative_lt hne
+          rw [hd] at this
+          exact lt_irrefl _ this
+        rw [hfp, hp0]
+        funext t
+        simp
+      · rintro ⟨u, _, hu⟩
+        rw [← hu, D1_eq, D2_zero])
+  obtain ⟨u, _, hu⟩ := (h1 Real.exp Real.contDiff_exp.contDiffOn).1
+    (fun x _ => by rw [D2_eq]; simp)
+  have h0 := hu (Metric.mem_ball_self one_pos)
+  rw [D1_eq] at h0
+  simp at h0
 
-end MO427816
+end OMA_Helpers
 
-theorem OMA.solution : type_of% @OMA.S_mo_427816_c2.main :=
-  ⟨MO427816.negative, MO427816.criterion⟩
+theorem OMA.solution : type_of% @OMA.S_mo_427816_c2.main := by
+  exact ⟨OMA_Helpers.not_uncond, OMA_Helpers.criterion⟩
