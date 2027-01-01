@@ -55592,6 +55592,54 @@
     "drdedge"
    ],
    "issue": 269385
+  },
+  "mo-252434": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/252434",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-252434.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-252434.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269527"
+   ],
+   "reason": "Community review (issue 269527): The MathOverflow post asks to describe all admissible polynomials f in the free associative algebra Cx, y that vanish on a nonzero pair in some unital Banach algebra, or to find an effective approach beyond studying closed ideals in the Arens-Michael envelope. The Lean statement omits the actual question completely and formalizes only the known motivating example xy - yx - 1 != 0 already stated in paragraph 2 of the post. The Lean file's own docstring explicitly acknowledges that the post's actual question is not what is stated. Source: https://mathoverflow.net/questions/252434 \"In other words, I aim to describe all possible relations which can occur in a Banach algebra. For example, using the notion of spectrum of an element, one is able to deduce that the relation $xy - yx - 1$ cannot occur in a non-trivial Banach algebra, so it is not admissible. ... Maybe there is another, more effective approach to this problem?\" [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-252434.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-252434.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269527
+  },
+  "mo-254203": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/254203",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-254203.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-254203.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269530"
+   ],
+   "reason": "Community review (issue 269530): The question https://mathoverflow.net/questions/254203 asks for the standard mollifier estimate ||u - u_eps||_{L^p(K)} = C eps |u|_{W^1_p}, but its formula misprints rho(x/eps) for rho(y/eps). `OMA.S_mo_254203.main` disproves the formula as printed: with u = 1, K = [1,2] and eps 1, the factor rho(x/eps) vanishes on K, so u_eps = 0 while the right-hand side is 0. The statement's own docstring admits that the intended rho(y/eps) version is \"a different, true statement\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-254203.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-254203.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269530
+  },
+  "mo-287905": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/287905",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-287905.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-287905.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269734"
+   ],
+   "reason": "Community review (issue 269734): In proofs/mo-287905.lean, the proof of the counterexample to https://mathoverflow.net/questions/287905 exploits Mathlib's Bochner integral default value (`integral_undef = 0` for non-integrable functions) rather than producing a genuine weight with finite integral below 1. The proof fixes `ε = 1/4` (independent of `r`, where the true integral over the boundary strip alone already exceeds 1 for large constant `c`) and defines `ρ x = |x - 1/2| ^ (1 / r)` away from the strip so that `|f x| ^ 2 * ρ x ^ (-r)` behaves like `|c| ^ 2 * |x - 1/2| ^ (-1)` near `1/2`, whose true integral diverges to `+∞`. Because statements/mo-287905.lean omits an `IntegrableOn` requirement, proofs/mo-287905.lean explicitly invokes `rw [integral_undef ?_]` to replace the divergent integral with dummy value `0` and conclude `(1 - r) * 0 1`. Source quote: \"Assume further that $(1-r)\\int_{\\Omega}|f(x)|^2(\\rho_r(x))^{-r}dV1, \\forall r\\in(0,1)$. Can we conclude that $\\limsup_{\\varepsilon\\to 0^+}\\int_{\\partial\\Omega_\\varepsilon}|f(s)|^2 dSM$, for some constant $M$ independent of $r$ and $f$?\" Lean snippet (`proofs/mo-287905.lean`): `refine ⟨fun x = if boundaryDistance x 1/4 then boundaryDistance x else if x = 1/2 t…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269734
   }
  },
  "known": {
@@ -116657,6 +116705,255 @@
     "eltociear"
    ],
    "issue": 269497
+  },
+  "mo-25118": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/25118",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-25118.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-25118.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269515"
+   ],
+   "reason": "Community review (issue 269515): The question https://mathoverflow.net/questions/25118 asks whether every bivariate paraunitary Laurent matrix factors into diagonal paraunitary and constant unitary matrices. The formal statement answers no with a 2x2 witness. Its docstring admits \"This negative answer is known\", citing Venkataraman-Levy (1994) and Hyungju Park's UC Berkeley thesis (ERL-95-39, 1995, section 7.7). Park constructs \"a closed-form 2x2 paraunitary matrix that is not a product of rotations (constant unitary matrices) and delays\", and the Lean example is built from Park's column. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-25118.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-25118.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269515
+  },
+  "mo-254269": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/254269",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-254269.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-254269.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269535"
+   ],
+   "reason": "Community review (issue 269535): The question https://mathoverflow.net/questions/254269 asks why varpi - w varpi is a non-negative combination of simple roots for a fundamental weight varpi. In the comments nfdc23 cites \"Bourbaki, 'Lie Groups and Lie Algebras', Ch. VI, section 1.6, Prop. 18 (i) = (iii)\", and the asker accepts this (\"you have cited the right reference\"). The statement's own docstring labels it \"a textbook fact\" (Humphreys, Lemma 13.2A). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-254269.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-254269.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269535
+  },
+  "mo-254458": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/254458",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-254458.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-254458.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269543"
+   ],
+   "reason": "Community review (issue 269543): The question https://mathoverflow.net/questions/254458 asks to rule out solutions of a^3 + 2b^3 + 4c^3 - 6abc = 1 other than powers of 1 + cbrt(2) + cbrt(4). GH from MO's comment answers: \"for a quick proof that 1+cbrt(2)+cbrt(4) generates all solutions, see Example 1 in Section V.3 of Fröhlich-Taylor: Algebraic number theory\". Noam D. Elkies repeats the reference. The statement's own docstring calls the result \"classical\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-254458.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-254458.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269543
+  },
+  "mo-256260": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/256260",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-256260.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-256260.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269559"
+   ],
+   "reason": "Community review (issue 269559): The question https://mathoverflow.net/questions/256260 asks whether the valuation topologies with bases {v(x - x0) g} and {v(x - x0) = g} coincide, and already gives the inclusion argument for nontrivial G. A comment confirms: \"I believe you are right. See for example, Efrat, Valuations, Orderings, and Milnor K-Theory, AMS 2006, Section 8.1, p. 75, which gives both bases for the topology.\" The formal statement is exactly this standard equality for nontrivial value group. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-256260.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-256260.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269559
+  },
+  "mo-257327": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/257327",
+    "https://arxiv.org/abs/1603.02091",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-257327.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-257327.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269566"
+   ],
+   "reason": "Community review (issue 269566): The question https://mathoverflow.net/questions/257327 asks whether an abelian Hausdorff group G with closed N, N topologically isomorphic to R and G/N topologically isomorphic to R^omega, must be topologically isomorphic to R^omega. Bello, Chasco, Dominguez and Tkachenko (\"Splittings and cross-sections in topological groups\", J. Math. Anal. Appl. 435, 2016) prove Ext(G, H) = 0 when G is a product of locally precompact abelian groups and H = T^alpha x R^beta. So the extension splits and G is topologically isomorphic to R^omega x R, i.e. to R^omega. See also https://arxiv.org/abs/1603.02091 (\"Ext(G, R) = 0\"). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-257327.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-257327.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269566
+  },
+  "mo-26834": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/26834",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-26834.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-26834.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269609"
+   ],
+   "reason": "Community review (issue 269609): The formal statement proves that some compact manifold, metric, and Anosov diffeomorphism have a Markov partition whose rectangles all have equal Riemannian volume. That is the 'ever' existential part of the question. It was settled in the comments on the question by changing the Riemannian metric locally, and the statement's own header credits that comment. Source: https://mathoverflow.net/questions/26834 Andrey Gogolev: \"Given a Markov partition you can find a R. metric so that volumes of the rectangles are the same. By changing locally volume of small balls that sit inside of rectangles.\" Follow-up: \"The property of being Anosov diffeomorphism is independent of the choice of R. metric on the manifold.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-26834.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-26834.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269609
+  },
+  "mo-267228": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/267228",
+    "https://arxiv.org/abs/math/0211037",
+    "https://arxiv.org/pdf/math/0211037#page=45",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-267228.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-267228.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269625"
+   ],
+   "reason": "Community review (issue 269625): The MathOverflow question asks whether a cohomology isomorphism m : a - b in an A_infinity-category C always extends to an A_infinity-endofunctor F with F(a) = b and a natural transformation N : Id - F with N_a = m. The OP's own Edit on the post already answers this first question affirmatively using the A_infinity Yoneda embedding into dg chain complexes. Moreover, the exact direct extension theorem formalized in Lean was already proved in published literature in Proposition 8.9 of Lyubashenko and Ovsienko (arXiv:math/0211037, Homology Homotopy Appl. 2006), which the Lean statement docstring itself cites explicitly. Source: https://mathoverflow.net/questions/267228 and https://arxiv.org/abs/math/0211037 and https://arxiv.org/pdf/math/0211037#page=45 \"Edit: For the first question the answer is affirmative by an abstract non-sense argument. Take the $A_{\\infty}$ Yoneda embedding $Y$ of C into Ch-dg the category of chain complexes. Then find the functor $F$ and the natural transformation $N$ for $Y(m)$ inside Y(C) which is a dg-category. Then just pull-back both by Y.\" \"8.9 Proposition. Let the assumptions of Section 8.8 hold and, moreover, let $f: \\mathcal{B} \\to \\mathcal{C}$ be a u…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269625
+  },
+  "mo-272965": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/272965",
+    "https://mathoverflow.net/a/382395",
+    "https://mathoverflow.net/questions/381936",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-272965.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-272965.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269642"
+   ],
+   "reason": "Community review (issue 269642): The formal statement proves that the canonical map from the inductive limit of the maximal tensor products A_n (x)max B to (lim A_n) (x)max B is injective. This was already settled on MathOverflow. Narutaka Ozawa's answer to the follow-up question shows the maximal tensor product is continuous, and that question's edit gives a full proof of the general case. The statement's own header cites that answer. Source: https://mathoverflow.net/questions/272965 Settling answer: https://mathoverflow.net/a/382395 (on https://mathoverflow.net/questions/381936) Ozawa: \"otimes_max is continuous by universality: lim (A_n otimes_max B) is a C*-completion of the algebraic tensor product A otimes_alg B and one is left to check maximality (which is easy).\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-272965.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-272965.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269642
+  },
+  "mo-275808": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/275808",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275808.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275808.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269653"
+   ],
+   "reason": "Community review (issue 269653): The formal statement proves that for a quartic non-Galois CM field the product over primes of the Euler-factor ratios zeta_K/zeta_{K+} converges at s = 1 and equals the limit of the Euler product as s - 1. That is exactly the interchange the question asks about, and it was answered yes in the comments by appeal to the prime number theorem for Dedekind zeta functions and summation by parts. The statement's own header cites that comment. Source: https://mathoverflow.net/questions/275808 Comment: \"Yes the Euler product of zeta_K(s)/zeta_Q(s) and hence of zeta_K(s)/zeta_{K^+}(s) converges for Re(s) = 1, this is equivalent to the prime number theorem for those zeta functions\". A follow-up adds: \"Taking the logarithm, it works the same way for your products.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275808.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275808.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269653
+  },
+  "mo-275852": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/275852",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275852.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275852.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269656"
+   ],
+   "reason": "Community review (issue 269656): The formal statement proves that the curve y^2 = x^3 - x over F_p, with p = a^2 + 1 and p = 1 mod 8, has group of points isomorphic to Z/a x Z/a. The asker had already shown the group has a^2 points. A comment on the question finishes the argument: Frobenius equals 1 + ai, so every rational point is killed by a. A group of order a^2 inside the a-torsion is then all of E[a], which is Z/a x Z/a. Source: https://mathoverflow.net/questions/275852 Felipe Voloch: \"I think it follows from your calculation that the trace of Frobenius is 2 and Frobenius divides p that Frobenius must be ai + 1 upon identifying the endomorphism ring with Z[i]. It follows that the fixed points of Frobenius are killed by a.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275852.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275852.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269656
+  },
+  "mo-275970": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/275970",
+    "https://arxiv.org/abs/1710.05884",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275970.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275970.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269664"
+   ],
+   "reason": "Community review (issue 269664): The formal statement proves that inserting independent geometric batches of excursions into a nonbacktracking walk on a (d+1)-regular tree yields simple random walk. The question presents this as a known exercise, and its update says the result is Proposition A.1 of a published paper. The statement's own header also cites that proposition. The only open part of the question is bibliographic. Source: https://mathoverflow.net/questions/275970 Prior art: https://arxiv.org/abs/1710.05884 (Hoffman, Johnson, Junge, Infection spread for the frog model on trees, Appendix A, Proposition A.1) Update in the post: \"This is now Proposition A.1 in Infection spread for the frog model on trees.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275970.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275970.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269664
+  },
+  "mo-280371": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/280371",
+    "https://www.numdam.org/item/SHC_1960-1961__13_1_A9_0/",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-280371.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-280371.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269693"
+   ],
+   "reason": "Community review (issue 269693): The formal statement proves that a morphism of complex analytic germs is flat with a nonsingular fiber exactly when it has the infinitesimal lifting property against square-zero extensions of Artin local algebras. The question asked whether such a formal smoothness criterion exists for analytic spaces. A comment on the question answered yes, citing Grothendieck's theorem, and the statement's own header cites both. Source: https://mathoverflow.net/questions/280371 Reference: https://www.numdam.org/item/SHC_1960-1961__13_1_A9_0/ Comment by nfdc23: \"Oui. ... See Thm. 3.1 in Seminaire H. Cartan, 1960/61 (vol. 13), Exp. 13 by Grothendieck. Via commutative algebra with (iii), it follows that (ii) is equivalent to the infinitesimal criterion using infinitesimal analytic spaces.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-280371.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-280371.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269693
+  },
+  "mo-284795": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/284795",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-284795.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-284795.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269708"
+   ],
+   "reason": "Community review (issue 269708): Both Yes/No questions at https://mathoverflow.net/questions/284795 were already settled negatively in the question's own comments on October 30-31, 2017 using the exact same counterexample formalized in statements/mo-284795.lean and proofs/mo-284795.lean. Mohan Ramachandran's comment supplies the locally irreducible cuspidal cubic `y^2 = x^3` in `C^2` and the function `y/x`, and notes the standard textbook normality/seminormality criterion in Grauert-Remmert (*Coherent Analytic Sheaves*, p. 144) and Grauert (*Several Complex Variables*, vol. 7, p. 92). Source quote (comment by Mohan Ramachandran, Oct 30, 2017): \"Consider the variety X; y^2=x^3 in C^2 and the function y/x restricted to X . If X has normal singularities what you hope for is true.\" Lean snippet (`proofs/mo-284795.lean`): `let C : Set (ℂ × ℂ) := {p | p.2 ^ 2 = p.1 ^ 3}` and `let f : ℂ × ℂ → ℂ := fun p = p.2 / p.1`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-284795.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-284795.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269708
+  },
+  "mo-288517": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/288517",
+    "https://mathoverflow.net/questions/288517#comment714464_288517",
+    "https://math.stanford.edu/~conrad/papers/luminysga3smf.pdf",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-288517.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-288517.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269740"
+   ],
+   "reason": "Community review (issue 269740): The post at https://mathoverflow.net/questions/288517 is a reference request for the known theorem that every holomorphic group homomorphism between complex reductive algebraic groups is algebraic. A December 15, 2017 comment at https://mathoverflow.net/questions/288517#comment714464_288517 directly settles the question by noting the reduction to the connected case and citing Brian Conrad, *Reductive Group Schemes* (*Panoramas et Synthèses* 42-43, SMF, 2014), Proposition D.2.1 at https://math.stanford.edu/~conrad/papers/luminysga3smf.pdf which proves that every holomorphic homomorphism from a connected complex reductive algebraic group is algebraic. The formalization in statements/mo-288517.lean directly cites both that comment and Conrad's Proposition D.2.1 in its own docstring. Source quote (comment by nfdc23, Dec 15, 2017): \"It suffices to treat the connected case, which is Proposition D.2.1 in the article Reductive Group Schemes\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-288517.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-288517.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269740
+  },
+  "mo-28961": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/28961",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-28961.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-28961.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269744"
+   ],
+   "reason": "Community review (issue 269744): The question at https://mathoverflow.net/questions/28961 (titled \"[Solved] Multiplicity of a Poincaré divisor at the points of order 2\") was directly answered in the comments on June 22, 2010, and marked `[Solved]` by the asker. The comment explains that restricting the normalized Poincare bundle `P` to `X x {0}` yields the trivial bundle on which the normalized symmetry `rho` is the identity, so `e(x, 0) = 1` for every 2-torsion point `x` (which is the exact proof formalized in proofs/mo-28961.lean). Source quote (comment by t3suji, Jun 22, 2010): \"You want to compute e(x,0)? (That line seems to have a typo.) If so, this is 1 by definition: after all, the restriction of P to A\\times{0} is trivial, and \\rho is normalized to be the trivial map. More generally, e(x,y) is a bilinear pairing.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-28961.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-28961.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269744
   }
  },
  "checked": {
