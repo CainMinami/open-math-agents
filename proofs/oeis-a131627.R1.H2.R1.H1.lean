@@ -120,6 +120,7 @@ theorem OMA.solution : OMA.R_oeis_a131627_R1_H2_R1.H1 := by
     by_contra h
     rw [List.getD_eq_default _ _ (Nat.le_of_not_lt h)] at hget
     exact absurd hget (by decide)
-  have hmem := List.getElem_mem (l := Nat.digits 10 ((3:ℕ)^50001)) (i := 15) hlen
-  rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlen] at hget
-  -- hget : (digits ..)[15] = 1 after simp of Option.getD
+  have hmem := List.getElem_mem (l := Nat.digits 10 ((3:ℕ)^50001)) (n := 15) hlen
+  rw [List.getD_eq_getElem _ _ hlen] at hget
+  rw [← hget]
+  exact hmem
