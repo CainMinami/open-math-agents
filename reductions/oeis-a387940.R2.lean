@@ -25,6 +25,18 @@ theorem fromNextSquare (n : ℕ) (hs : Squarefree (2*n + 1))
   refine ⟨2*n + 1, hs, hp, ?_⟩
   exact ⟨n + 1, by ring⟩
 
+/-- A factorization of `2*n + 1` into distinct primes gives a witness. -/
+theorem fromFactorPair (n q r : ℕ) (hq : q.Prime) (hr : r.Prime)
+    (hne : q ≠ r) (he : 2*n + 1 = q*r) :
+    ∃ k : ℕ, Squarefree k ∧ k.IsSemiprime ∧ IsSquare (n ^ 2 + k) := by
+  have hc : Nat.Coprime q r := (Nat.coprime_primes hq hr).2 hne
+  have hs : Squarefree (q*r) :=
+    (Nat.squarefree_mul hc).2 ⟨hq.squarefree, hr.squarefree⟩
+  have hp : (q*r).IsSemiprime := Nat.Prime.mul_isAlmostPrime_two hq hr
+  apply fromNextSquare n
+  · simpa only [he] using hs
+  · simpa only [he] using hp
+
 /-- For `n = 3*t + 1`, the next-square witness factors as `3*(2*t + 1)`. -/
 theorem fromThreeFamily (t : ℕ) (ht : 2 ≤ t)
     (hq : (2*t + 1).Prime) :
