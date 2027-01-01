@@ -262,50 +262,34 @@ theorem a_eq_S (n : ℕ) : (a n : ℤ) = S n := by
 lemma w_mul (i : ℕ) : w i * ((i : ℤ) + 1) ^ 2 = (2 * i + 1) * ((2 * i).choose i : ℤ) ^ 2 := by
   have hc := Nat.choose_succ_right_eq (2 * i) i
   rw [show 2 * i - i = i by omega] at hc
-  have hc' : ((2 * i).choose (i + 1) : ℤ) * ((i : ℤ) + 1) = ((2 * i).choose i : ℤ) * i := by
-    exact_mod_cast hc
+  zify at hc
   simp only [w]
-  linear_combination (-(((2 * i).choose (i + 1) : ℤ) * ((i : ℤ) + 1) + ((2 * i).choose i : ℤ) * i)) * hc'
+  linear_combination (-(((2 * i).choose (i + 1) : ℤ) * ((i : ℤ) + 1) + ((2 * i).choose i : ℤ) * i)) * hc
 
 lemma w_succ (i : ℕ) : w (i + 1) * ((i : ℤ) + 2) ^ 2 = 4 * (2 * i + 1) * (2 * i + 3) * w i := by
   have h1 := w_mul (i + 1)
   have h0 := w_mul i
   have hb := Nat.succ_mul_centralBinom_succ i
   rw [Nat.centralBinom_eq_two_mul_choose, Nat.centralBinom_eq_two_mul_choose] at hb
-  have hb' : ((i : ℤ) + 1) * ((2 * (i + 1)).choose (i + 1) : ℤ) = 2 * (2 * i + 1) * ((2 * i).choose i : ℤ) := by
-    exact_mod_cast hb
+  zify at hb
   push_cast at h1
-  have key : (w (i + 1) * ((i : ℤ) + 2) ^ 2 - 4 * (2 * i + 1) * (2 * i + 3) * w i) * ((i : ℤ) + 1) ^ 2 = 0 := by
-    linear_combination ((i : ℤ) + 1) ^ 2 * h1 - 4 * (2 * (i : ℤ) + 1) * (2 * i + 3) * h0 +
+  apply mul_right_cancel₀ (show ((i : ℤ) + 1) ^ 2 ≠ 0 by positivity)
+  linear_combination ((i : ℤ) + 1) ^ 2 * h1 - 4 * (2 * (i : ℤ) + 1) * (2 * i + 3) * h0 +
       (2 * (i : ℤ) + 3) * (((i : ℤ) + 1) * ((2 * (i + 1)).choose (i + 1) : ℤ) + 2 * (2 * i + 1) *
-        ((2 * i).choose i : ℤ)) * hb'
-  have hne : ((i : ℤ) + 1) ^ 2 ≠ 0 := by positivity
-  linear_combination (mul_eq_zero.1 key).resolve_right hne
+        ((2 * i).choose i : ℤ)) * hb
 
 lemma cb_succ (m : ℕ) : ((2 * m + 2).choose (m + 1) : ℤ) * ((m : ℤ) + 1) = 2 * (2 * m + 1) * ((2 * m).choose m : ℤ) := by
   have hb := Nat.succ_mul_centralBinom_succ m
   rw [Nat.centralBinom_eq_two_mul_choose, Nat.centralBinom_eq_two_mul_choose,
     show 2 * (m + 1) = 2 * m + 2 by ring] at hb
-  have e : ((m : ℤ) + 1) * ((2 * m + 2).choose (m + 1) : ℤ) = 2 * (2 * m + 1) * ((2 * m).choose m : ℤ) := by
-    exact_mod_cast hb
-  linear_combination e
+  rw [mul_comm]
+  exact_mod_cast hb
 
 /-- One more step in n. -/
 lemma Fn (n k : ℕ) : F (n + 1) k * ((n : ℤ) + 1 - k) ^ 2 = 2 * ((n : ℤ) + 1) * (2 * n + 1) * F n k := by
   rcases Nat.lt_or_ge n k with h | h
-  · have h0 : F n k = 0 := by
-      rw [F, Nat.choose_eq_zero_of_lt (by omega)]
-      simp
-    rcases Nat.eq_or_lt_of_le h with e | e
-    · subst e
-      rw [h0]
-      push_cast
-      ring
-    · have h1 : F (n + 1) k = 0 := by
-        rw [F, Nat.choose_eq_zero_of_lt (by omega)]
-        simp
-      rw [h0, h1]
-      ring
+  · rcases Nat.eq_or_lt_of_le h with rfl|h <;>
+      simp (disch := omega) [F, Nat.choose_eq_zero_of_lt]
   · obtain ⟨m, rfl⟩ : ∃ m, n = k + m := ⟨n - k, by omega⟩
     simp only [F]
     rw [show 2 * (k + m + 1) - 2 * k = 2 * m + 2 by omega, show k + m + 1 - k = m + 1 by omega,
@@ -344,10 +328,8 @@ lemma Fk (n k : ℕ) : F n (k + 1) * ((2 * (k : ℤ) + 2) * ((k : ℤ) + 2) ^ 2)
           (2 * (m : ℤ) + 1)) * ew -
         (2 * (2 * (k : ℤ) + 3) * (2 * (k : ℤ) + 1) ^ 2 * w k * ((2 * (k + 1 + m)).choose (2 * k + 1) : ℤ)) * eB +
         (2 * (2 * (k : ℤ) + 3) * ((m : ℤ) + 1) * (2 * (k : ℤ) + 1) * w k * ((2 * m + 2).choose (m + 1) : ℤ)) * hC1
-  · rcases Nat.eq_or_lt_of_le h with rfl|h'
-    · simp [F,Nat.choose_eq_zero_of_lt (show 2*n < 2*(n+1) by omega)]
-    · simp [F,Nat.choose_eq_zero_of_lt (show 2*n < 2*k by omega),
-        Nat.choose_eq_zero_of_lt (show 2*n < 2*(k+1) by omega)]
+  · rcases h.eq_or_lt with rfl|h <;>
+      simp (disch := omega) [F, Nat.choose_eq_zero_of_lt]
 
 /-! ### Mathar's operator, an order-3 telescoper, and its certificate -/
 
@@ -399,38 +381,24 @@ theorem rec_T (m : ℕ) : t0 m * S m + t1 m * S (m + 1) + t2 m * S (m + 2) + t3 
     rw [mem_range, not_lt] at hk
     rw [F, Nat.choose_eq_zero_of_lt (by omega)]
     simp
-  have g0 : G m 0 = 0 := by simp [G, cp]
-  have g1 : G m (m + 4) = 0 := by
-    rw [G, F, Nat.choose_eq_zero_of_lt (by omega)]
-    simp
-  have hq : (t0 m : ℚ) * S m + t1 m * S (m + 1) + t2 m * S (m + 2) + t3 m * S (m + 3) = 0 := by
-    rw [ext m (by omega), ext (m + 1) (by omega), ext (m + 2) (by omega), ext (m + 3) le_rfl,
-      mul_sum, mul_sum, mul_sum, mul_sum, ← sum_add_distrib,
-      ← sum_add_distrib, ← sum_add_distrib, sum_congr rfl (fun k _ => cert m k),
-      sum_range_sub (G m), g0, g1, sub_zero]
-  exact_mod_cast hq
+  qify
+  simp (disch := omega) only [ext, mul_sum, ← sum_add_distrib]
+  rw [sum_congr rfl (fun k _ => cert m k), sum_range_sub]
+  simp (disch := omega) [G, F, cp, Nat.choose_eq_zero_of_lt]
 
 /-! ### From the telescoper to Mathar's recurrence -/
 
 /-- Mathar's expression at n = m + 2. -/
 def b (m : ℕ) : ℤ := l0 m * S m + l1 m * S (m + 1) + l2 m * S (m + 2)
 
-lemma b_succ (m : ℕ) : ((m : ℤ) + 3) ^ 2 * b (m + 1) = 2 * ((m : ℤ) + 1) * (2 * m + 7) * b m := by
-  have h := rec_T m
-  simp only [b, t0, t1, t2, t3] at h ⊢
-  rw [show m + 1 + 1 = m + 2 from rfl, show m + 1 + 2 = m + 3 from rfl]
-  linear_combination h
-
-lemma b_zero : b 0 = 0 := by
-  decide +kernel
-
-lemma b_eq_zero : ∀ m, b m = 0
-  | 0 => b_zero
-  | m + 1 => by
-    have h := b_succ m
-    rw [b_eq_zero m, mul_zero] at h
-    have hne : ((m : ℤ) + 3) ^ 2 ≠ 0 := by positivity
-    exact (mul_eq_zero.1 h).resolve_left hne
+lemma b_eq_zero (m : ℕ) : b m = 0 := by
+  induction m with
+  | zero => decide +kernel
+  | succ m ih =>
+    have h := rec_T m
+    simp only [b, t0, t1, t2, t3, Nat.add_assoc, Nat.reduceAdd] at h ih ⊢
+    apply mul_left_cancel₀ (show ((m : ℤ) + 3) ^ 2 ≠ 0 by positivity)
+    linear_combination h + 2 * ((m : ℤ) + 1) * (2 * m + 7) * ih
 
 /-! ### The recurrence -/
 

@@ -19,11 +19,6 @@ lemma counterA_tA :
     Fin.sum_univ_four]
   fin_cases i <;> fin_cases j <;> simp [counterA] <;> norm_num
 
-lemma counterA_gram_00 :
-    gram counterA 0 0 = 1 := by
-  simp only [gram, mulA, trA, Fin.sum_univ_two]
-  simp [counterA]
-
 lemma counterA_hasTwoEigenvalues :
     hasTwoEigenvalues (gram counterA) 30 0 := by
   refine ⟨le_refl 0, by norm_num, ?_, ?_, ?_⟩
@@ -33,7 +28,8 @@ lemma counterA_hasTwoEigenvalues :
   all_goals
     intro h
     have g := congr_fun (congr_fun h 0) 0
-    simp [counterA_gram_00] at g
+    simp only [gram, mulA, trA, Fin.sum_univ_two] at g
+    simp [counterA] at g
 
 lemma counter_score_lt :
     eigScore (gram counterA) counterEps <
@@ -54,38 +50,31 @@ lemma gaussianReal_Ioo_pos {a b : ℝ} (hab : a < b) :
 lemma counterEta_prob_zero :
     orthantProbability counterA counterEta = 0 := by
   unfold orthantProbability normalProduct
-  have hsub :
-      {z : Fin 2 → ℝ | ∀ i : Fin 4, 0 ≤ counterEta i * (counterA.mulVec z) i} ⊆
-        univ.pi (λ _ : Fin 2 => ({0} : Set ℝ)) := by
-    intro z hz
-    have h0 := hz 0
-    have h1 := hz 1
-    have h2 := hz 2
-    simp [counterEta, counterA, mv, dotProduct, Fin.sum_univ_succ] at h0 h1 h2
-    have hz1 : z 1 = 0 := by linarith
-    have hz0 : z 0 = 0 := by linarith
-    intro j _
-    fin_cases j <;> simp [hz0, hz1]
-  haveI := nullSingletonClass_gaussianReal (μ:=0) one_ne_zero
-  exact measure_mono_null hsub (by rw [Measure.pi_pi]; simp)
+  have := nullSingletonClass_gaussianReal (μ:=0) one_ne_zero
+  refine measure_mono_null (t := univ.pi (λ _ : Fin 2 ↦ ({0} : Set ℝ))) ?_
+    (by rw [Measure.pi_pi]; simp)
+  intro z hz j _
+  have h0 := hz 0
+  have h1 := hz 1
+  have h2 := hz 2
+  simp [counterEta, counterA, mv, dotProduct, Fin.sum_univ_succ] at h0 h1 h2
+  fin_cases j <;> simp <;> linarith
 
 lemma counterEps_prob_pos :
     0 < orthantProbability counterA counterEps := by
   unfold orthantProbability normalProduct
   let box : Set (Fin 2 → ℝ) :=
     univ.pi ![Ioo (-5 / 2 : ℝ) (-2), Ioo (-1 : ℝ) (-3 / 4)]
-  have hsub :
-      box ⊆ {z : Fin 2 → ℝ | ∀ i : Fin 4, 0 ≤ counterEps i * (counterA.mulVec z) i} := by
-    intro z hz i
+  refine lt_of_lt_of_le ?_ (measure_mono (s := box) ?_)
+  · rw [Measure.pi_pi]
+    simp [Fin.prod_univ_succ]
+    exact ⟨gaussianReal_Ioo_pos (by norm_num), gaussianReal_Ioo_pos (by norm_num)⟩
+  · intro z hz i
     have hx : z 0 ∈ Ioo (-5 / 2 : ℝ) (-2) := hz 0 trivial
     have hy : z 1 ∈ Ioo (-1 : ℝ) (-3 / 4) := hz 1 trivial
     fin_cases i <;>
       simp [counterEps, counterA, mv, dotProduct, Fin.sum_univ_succ] <;>
       linarith [hx.1, hx.2, hy.1, hy.2]
-  apply lt_of_lt_of_le _ (measure_mono hsub)
-  rw [Measure.pi_pi]
-  simp [Fin.prod_univ_succ]
-  exact ⟨gaussianReal_Ioo_pos (by norm_num), gaussianReal_Ioo_pos (by norm_num)⟩
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_356787.main) := by
   intro hmain
