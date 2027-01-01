@@ -4,25 +4,33 @@ import Mathlib
 noncomputable section
 open scoped BigOperators
 
+open OMA.S_arxiv_2511_20805 renaming PlanePoint → Pt, LatticePoint → LPt, toPlane → projP,
+  location → locP
+open Sum renaming inl → inL, inr → inR
+open Finsupp renaming single_apply → oneAt, single → ptFn
+open Finset renaming mem_filter → mF
+open _root_ renaming Fintype → FT, DecidableEq → DE, congrArg → cg, ne_of_gt → ngt,
+  mul_nonneg → mNN, max_eq_right → maxR, max_eq_left → maxL, le_antisymm → leAS
+
 
 
 namespace M3Tropical
 
-def LocalSlope (f : ℝ → ℝ) (x : ℝ) (forward : Bool) (m : ℤ) : Prop :=
+def LocalSlope (f : ℝ → ℝ) (x : ℝ) (fw : Bool) (m : ℤ) : Prop :=
   ∃ ε : ℝ, 0 < ε ∧ ∀ y : ℝ,
-    0 ≤ (if forward then y - x else x - y) →
-    (if forward then y - x else x - y) < ε →
-    f y = f x + (m : ℝ) * (if forward then y - x else x - y)
+    0 ≤ (if fw then y - x else x - y) →
+    (if fw then y - x else x - y) < ε →
+    f y = f x + (m : ℝ) * (if fw then y - x else x - y)
 
-def LocalSlope.const (c x : ℝ) (forward : Bool) :
-    LocalSlope (fun _ => c) x forward 0 := by
+lemma LocalSlope.const (c x : ℝ) (fw : Bool) :
+    LocalSlope (fun _ => c) x fw 0 := by
   refine ⟨1, by norm_num, ?_⟩
   intro y h₀ h₁
   simp
 
-def LocalSlope.add {f g : ℝ → ℝ} {x : ℝ} {forward : Bool} {m n : ℤ}
-    (hf : LocalSlope f x forward m) (hg : LocalSlope g x forward n) :
-    LocalSlope (fun y => f y + g y) x forward (m + n) := by
+lemma LocalSlope.add {f g : ℝ → ℝ} {x : ℝ} {fw : Bool} {m n : ℤ}
+    (hf : LocalSlope f x fw m) (hg : LocalSlope g x fw n) :
+    LocalSlope (fun y => f y + g y) x fw (m + n) := by
   obtain ⟨ε, hε, hf⟩ := hf
   obtain ⟨δ, hδ, hg⟩ := hg
   refine ⟨min ε δ, lt_min hε hδ, ?_⟩
@@ -33,9 +41,9 @@ def LocalSlope.add {f g : ℝ → ℝ} {x : ℝ} {forward : Bool} {m n : ℤ}
   push_cast
   ring
 
-def LocalSlope.int_mul {f : ℝ → ℝ} {x : ℝ} {forward : Bool} {m : ℤ}
-    (hf : LocalSlope f x forward m) (a : ℤ) :
-    LocalSlope (fun y => (a : ℝ) * f y) x forward (a * m) := by
+lemma LocalSlope.int_mul {f : ℝ → ℝ} {x : ℝ} {fw : Bool} {m : ℤ}
+    (hf : LocalSlope f x fw m) (a : ℤ) :
+    LocalSlope (fun y => (a : ℝ) * f y) x fw (a * m) := by
   obtain ⟨ε, hε, hf⟩ := hf
   refine ⟨ε, hε, ?_⟩
   intro y h₀ h₁
@@ -44,13 +52,13 @@ def LocalSlope.int_mul {f : ℝ → ℝ} {x : ℝ} {forward : Bool} {m : ℤ}
   push_cast
   ring
 
-def LocalSlope.finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
-    (m : ι → ℤ) (x : ℝ) (forward : Bool)
-    (h : ∀ i ∈ s, LocalSlope (f i) x forward (m i)) :
-    LocalSlope (fun y => ∑ i ∈ s, f i y) x forward (∑ i ∈ s, m i) := by
+lemma LocalSlope.finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
+    (m : ι → ℤ) (x : ℝ) (fw : Bool)
+    (h : ∀ i ∈ s, LocalSlope (f i) x fw (m i)) :
+    LocalSlope (fun y => ∑ i ∈ s, f i y) x fw (∑ i ∈ s, m i) := by
   classical
   induction s using Finset.induction_on with
-  | empty => simpa using LocalSlope.const 0 x forward
+  | empty => simpa using LocalSlope.const 0 x fw
   | @insert a s ha ih =>
     simp only [Finset.sum_insert ha]
     exact (h a (Finset.mem_insert_self _ _)).add
@@ -58,134 +66,136 @@ def LocalSlope.finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
 
 def hinge (a x : ℝ) : ℝ := max 0 (x - a)
 
-def hinge_right (a x : ℝ) :
+lemma hinge_right (a x : ℝ) :
     LocalSlope (hinge a) x true (if a ≤ x then 1 else 0) := by
   by_cases h : a ≤ x
   · refine ⟨1, by norm_num, ?_⟩
     intro y h₀ h₁
     simp only [↓reduceIte] at h₀ h₁ ⊢
     have hy : a ≤ y := by linarith
-    simp only [hinge, max_eq_right (sub_nonneg.mpr hy),
-      max_eq_right (sub_nonneg.mpr h), if_pos h, Int.cast_one]
+    simp only [hinge, maxR (sub_nonneg.mpr hy),
+      maxR (sub_nonneg.mpr h), if_pos h, Int.cast_one]
     ring
   · refine ⟨a - x, sub_pos.mpr (lt_of_not_ge h), ?_⟩
     intro y h₀ h₁
     simp only [↓reduceIte] at h₀ h₁ ⊢
     have hy : y ≤ a := by linarith
     have hx : x ≤ a := le_of_lt (lt_of_not_ge h)
-    simp [hinge, max_eq_left (sub_nonpos.mpr hy),
-      max_eq_left (sub_nonpos.mpr hx), h]
+    simp [hinge, maxL (sub_nonpos.mpr hy),
+      maxL (sub_nonpos.mpr hx), h]
 
-def hinge_left (a x : ℝ) :
+lemma hinge_left (a x : ℝ) :
     LocalSlope (hinge a) x false (if a < x then -1 else 0) := by
   by_cases h : a < x
   · refine ⟨x - a, sub_pos.mpr h, ?_⟩
     intro y h₀ h₁
     simp only [Bool.false_eq_true, ↓reduceIte] at h₀ h₁ ⊢
     have hy : a ≤ y := by linarith
-    simp only [hinge, max_eq_right (sub_nonneg.mpr hy),
-      max_eq_right (sub_nonneg.mpr h.le), if_pos h, Int.cast_neg, Int.cast_one]
+    simp only [hinge, maxR (sub_nonneg.mpr hy),
+      maxR (sub_nonneg.mpr h.le), if_pos h, Int.cast_neg, Int.cast_one]
     ring
   · refine ⟨1, by norm_num, ?_⟩
     intro y h₀ h₁
     simp only [Bool.false_eq_true, ↓reduceIte] at h₀ h₁ ⊢
     have hx : x ≤ a := le_of_not_gt h
     have hy : y ≤ a := by linarith
-    simp [hinge, max_eq_left (sub_nonpos.mpr hy),
-      max_eq_left (sub_nonpos.mpr hx), h]
+    simp [hinge, maxL (sub_nonpos.mpr hy),
+      maxL (sub_nonpos.mpr hx), h]
 
 end M3Tropical
 
 
 namespace M3Tropical
 
+variable {n m : ℕ}
+
 structure MetricData (n m : ℕ) where
   src : Fin m → Fin n
   dst : Fin m → Fin n
-  length : Fin m → ℝ
-  length_pos : ∀ e, 0 < length e
+  len : Fin m → ℝ
+  lenP : ∀ e, 0 < len e
 
 abbrev MetricPoint (n m : ℕ) := Fin n ⊕ (Fin m × Set.Ioo (0 : ℝ) 1)
 
-def metricPointOn {n m : ℕ} (G : MetricData n m) (e : Fin m)
+def metricPointOn (G : MetricData n m) (e : Fin m)
     (t : Set.Icc (0 : ℝ) 1) : MetricPoint n m :=
-  if ht : t.val ∈ Set.Ioo (0 : ℝ) 1 then Sum.inr (e, ⟨t.val, ht⟩)
-  else Sum.inl (if t.val = 0 then G.src e else G.dst e)
+  if ht : t.val ∈ Set.Ioo (0 : ℝ) 1 then inR (e, ⟨t.val, ht⟩)
+  else inL (if t.val = 0 then G.src e else G.dst e)
 
-def directionAvailable (t : Set.Icc (0 : ℝ) 1) (forward : Bool) : Prop :=
-  if forward then t.val < 1 else 0 < t.val
+def directionAvailable (t : Set.Icc (0 : ℝ) 1) (fw : Bool) : Prop :=
+  if fw then t.val < 1 else 0 < t.val
 
-def paramDistance (s t : ℝ) (forward : Bool) : ℝ :=
-  if forward then t - s else s - t
+def paramDistance (s t : ℝ) (fw : Bool) : ℝ :=
+  if fw then t - s else s - t
 
-def MetricSlope {n m : ℕ} (G : MetricData n m)
+def MetricSlope (G : MetricData n m)
     (f : MetricPoint n m → ℝ) (p : MetricPoint n m)
-    (e : Fin m) (forward : Bool) (slope : ℤ) : Prop :=
-  (¬ (∃ t, metricPointOn G e t = p ∧ directionAvailable t forward) ∧ slope = 0) ∨
-    ∃ t, metricPointOn G e t = p ∧ directionAvailable t forward ∧
+    (e : Fin m) (fw : Bool) (slope : ℤ) : Prop :=
+  (¬ (∃ t, metricPointOn G e t = p ∧ directionAvailable t fw) ∧ slope = 0) ∨
+    ∃ t, metricPointOn G e t = p ∧ directionAvailable t fw ∧
       ∃ ε : ℝ, 0 < ε ∧ ∀ q : Set.Icc (0 : ℝ) 1,
-        0 ≤ paramDistance t.val q.val forward →
-        paramDistance t.val q.val forward < ε →
+        0 ≤ paramDistance t.val q.val fw →
+        paramDistance t.val q.val fw < ε →
           f (metricPointOn G e q) =
-            f p + (slope : ℝ) * G.length e * paramDistance t.val q.val forward
+            f p + (slope : ℝ) * G.len e * paramDistance t.val q.val fw
 
-def MetricPrincipal {n m : ℕ} (G : MetricData n m)
+def MetricPrincipal (G : MetricData n m)
     (D : MetricPoint n m →₀ ℤ) : Prop :=
   ∃ f : MetricPoint n m → ℝ, ∀ p : MetricPoint n m,
     ∃ slopes : Fin m × Bool → ℤ,
       (∀ direction, MetricSlope G f p direction.1 direction.2 (slopes direction)) ∧
         D p = ∑ direction, slopes direction
 
-def glue {n m : ℕ} (G : MetricData n m) (fV : Fin n → ℝ)
+def glue (G : MetricData n m) (fV : Fin n → ℝ)
     (fE : Fin m → ℝ → ℝ) : MetricPoint n m → ℝ :=
-  Sum.elim fV (fun p => fE p.1 (p.2.val * G.length p.1))
+  Sum.elim fV (fun p => fE p.1 (p.2.val * G.len p.1))
 
-def glue_pointOn {n m : ℕ} (G : MetricData n m)
+lemma glue_pointOn (G : MetricData n m)
     (fV : Fin n → ℝ) (fE : Fin m → ℝ → ℝ)
-    (hstart : ∀ e, fE e 0 = fV (G.src e))
-    (hend : ∀ e, fE e (G.length e) = fV (G.dst e))
+    (hs0 : ∀ e, fE e 0 = fV (G.src e))
+    (he0 : ∀ e, fE e (G.len e) = fV (G.dst e))
     (e : Fin m) (t : Set.Icc (0 : ℝ) 1) :
-    glue G fV fE (metricPointOn G e t) = fE e (t.val * G.length e) := by
+    glue G fV fE (metricPointOn G e t) = fE e (t.val * G.len e) := by
   unfold metricPointOn
   split_ifs with ht hzero
   · rfl
-  · simp [glue, hzero, hstart]
+  · simp [glue, hzero, hs0]
   · have hone : t.val = 1 := by
       rcases t.property with ⟨ht₀, ht₁⟩
       simp only [Set.mem_Ioo, not_and_or, not_lt] at ht
       rcases ht with ht | ht
-      · exact False.elim (hzero (le_antisymm ht ht₀))
-      · exact le_antisymm ht₁ ht
-    simp [glue, hone, hend]
+      · exact False.elim (hzero (leAS ht ht₀))
+      · exact leAS ht₁ ht
+    simp [glue, hone, he0]
 
-def MetricSlope.of_local {n m : ℕ} (G : MetricData n m)
+lemma MetricSlope.of_local (G : MetricData n m)
     (fV : Fin n → ℝ) (fE : Fin m → ℝ → ℝ)
-    (hstart : ∀ e, fE e 0 = fV (G.src e))
-    (hend : ∀ e, fE e (G.length e) = fV (G.dst e))
-    (e : Fin m) (t : Set.Icc (0 : ℝ) 1) (forward : Bool) (slope : ℤ)
-    (hdir : directionAvailable t forward)
-    (hlocal : LocalSlope (fE e) (t.val * G.length e) forward slope) :
-    MetricSlope G (glue G fV fE) (metricPointOn G e t) e forward slope := by
-  obtain ⟨ε, hε, hlocal⟩ := hlocal
-  refine Or.inr ⟨t, rfl, hdir, ε / G.length e,
-    div_pos hε (G.length_pos e), ?_⟩
+    (hs0 : ∀ e, fE e 0 = fV (G.src e))
+    (he0 : ∀ e, fE e (G.len e) = fV (G.dst e))
+    (e : Fin m) (t : Set.Icc (0 : ℝ) 1) (fw : Bool) (slope : ℤ)
+    (hdir : directionAvailable t fw)
+    (hl0 : LocalSlope (fE e) (t.val * G.len e) fw slope) :
+    MetricSlope G (glue G fV fE) (metricPointOn G e t) e fw slope := by
+  obtain ⟨ε, hε, hl0⟩ := hl0
+  refine Or.inr ⟨t, rfl, hdir, ε / G.len e,
+    div_pos hε (G.lenP e), ?_⟩
   intro q h₀ h₁
-  have hdist : (if forward then q.val * G.length e - t.val * G.length e
-      else t.val * G.length e - q.val * G.length e) =
-      paramDistance t.val q.val forward * G.length e := by
-    cases forward <;> simp [paramDistance] <;> ring
-  have hnonneg : 0 ≤ paramDistance t.val q.val forward * G.length e :=
-    mul_nonneg h₀ (G.length_pos e).le
-  have hsmall : paramDistance t.val q.val forward * G.length e < ε :=
-    (lt_div_iff₀ (G.length_pos e)).mp h₁
-  have hh := hlocal (q.val * G.length e)
+  have hdist : (if fw then q.val * G.len e - t.val * G.len e
+      else t.val * G.len e - q.val * G.len e) =
+      paramDistance t.val q.val fw * G.len e := by
+    cases fw <;> simp [paramDistance] <;> ring
+  have hnonneg : 0 ≤ paramDistance t.val q.val fw * G.len e :=
+    mNN h₀ (G.lenP e).le
+  have hsmall : paramDistance t.val q.val fw * G.len e < ε :=
+    (lt_div_iff₀ (G.lenP e)).mp h₁
+  have hh := hl0 (q.val * G.len e)
     (by simpa only [hdist] using hnonneg) (by simpa only [hdist] using hsmall)
-  rw [glue_pointOn G fV fE hstart hend e q,
-    glue_pointOn G fV fE hstart hend e t]
+  rw [glue_pointOn G fV fE hs0 he0 e q,
+    glue_pointOn G fV fE hs0 he0 e t]
   rw [hdist] at hh
   nlinarith [hh]
 
-def MetricPrincipal.neg {n m : ℕ} {G : MetricData n m}
+lemma MetricPrincipal.neg {G : MetricData n m}
     {D : MetricPoint n m →₀ ℤ} (h : MetricPrincipal G D) :
     MetricPrincipal G (-D) := by
   obtain ⟨f, hf⟩ := h
@@ -194,36 +204,38 @@ def MetricPrincipal.neg {n m : ℕ} {G : MetricData n m}
   obtain ⟨s, hs, hsum⟩ := hf p
   refine ⟨fun d => -s d, ?_, ?_⟩
   · intro d
-    rcases hs d with hnone | ⟨t, ht, hdir, ε, hε, hlocal⟩
+    rcases hs d with hnone | ⟨t, ht, hdir, ε, hε, hl0⟩
     · exact Or.inl ⟨hnone.1, by dsimp only; rw [hnone.2]; simp⟩
     · refine Or.inr ⟨t, ht, hdir, ε, hε, ?_⟩
       intro q h₀ h₁
       dsimp only
-      rw [hlocal q h₀ h₁]
+      rw [hl0 q h₀ h₁]
       push_cast
       ring
-  · simpa only [Finsupp.neg_apply, Finset.sum_neg_distrib] using congrArg Neg.neg hsum
+  · simpa only [Finsupp.neg_apply, Finset.sum_neg_distrib] using cg Neg.neg hsum
 
 end M3Tropical
 
 
 namespace M3Tropical
 
-def metricPointOn_zero {n m : ℕ} (G : MetricData n m) (e : Fin m) :
-    metricPointOn G e ⟨0, by constructor <;> norm_num⟩ = Sum.inl (G.src e) := by
+variable {n m : ℕ}
+
+lemma metricPointOn_zero (G : MetricData n m) (e : Fin m) :
+    metricPointOn G e ⟨0, by constructor <;> norm_num⟩ = inL (G.src e) := by
   simp [metricPointOn]
 
-def metricPointOn_one {n m : ℕ} (G : MetricData n m) (e : Fin m) :
-    metricPointOn G e ⟨1, by constructor <;> norm_num⟩ = Sum.inl (G.dst e) := by
+lemma metricPointOn_one (G : MetricData n m) (e : Fin m) :
+    metricPointOn G e ⟨1, by constructor <;> norm_num⟩ = inL (G.dst e) := by
   simp [metricPointOn]
 
-def pointOn_eq_vertex {n m : ℕ} (G : MetricData n m) (e : Fin m)
+lemma pointOn_eq_vertex (G : MetricData n m) (e : Fin m)
     (t : Set.Icc (0 : ℝ) 1) (v : Fin n) :
-    metricPointOn G e t = Sum.inl v ↔
+    metricPointOn G e t = inL v ↔
       (t.val = 0 ∧ G.src e = v) ∨ (t.val = 1 ∧ G.dst e = v) := by
   unfold metricPointOn
   split_ifs with ht hz
-  · have h₀ : t.val ≠ 0 := ne_of_gt ht.1
+  · have h₀ : t.val ≠ 0 := ngt ht.1
     have h₁ : t.val ≠ 1 := ne_of_lt ht.2
     simp [h₀, h₁]
   · simp [hz]
@@ -231,37 +243,37 @@ def pointOn_eq_vertex {n m : ℕ} (G : MetricData n m) (e : Fin m)
       rcases t.property with ⟨ht₀, ht₁⟩
       simp only [Set.mem_Ioo, not_and_or, not_lt] at ht
       rcases ht with ht | ht
-      · exact False.elim (hz (le_antisymm ht ht₀))
-      · exact le_antisymm ht₁ ht
+      · exact False.elim (hz (leAS ht ht₀))
+      · exact leAS ht₁ ht
     simp [hone]
 
-def pointOn_eq_interior {n m : ℕ} (G : MetricData n m) (e : Fin m)
+lemma pointOn_eq_interior (G : MetricData n m) (e : Fin m)
     (t : Set.Icc (0 : ℝ) 1) (q : Fin m × Set.Ioo (0 : ℝ) 1) :
-    metricPointOn G e t = Sum.inr q ↔ e = q.1 ∧ t.val = q.2.val := by
+    metricPointOn G e t = inR q ↔ e = q.1 ∧ t.val = q.2.val := by
   unfold metricPointOn
   split_ifs with ht
   · rcases q with ⟨e₀, t₀⟩
     rcases t₀ with ⟨t₀, ht₀⟩
-    simp only [Sum.inr.injEq, Prod.mk.injEq, Subtype.mk.injEq]
+    simp only [inR.injEq, Prod.mk.injEq, Subtype.mk.injEq]
   · constructor
     · intro h
       cases h
     · rintro ⟨he, hv⟩
       exact False.elim (ht (by rw [hv]; exact q.2.property))
 
-def MetricSlope.vertex_right {n m : ℕ} (G : MetricData n m)
+lemma MetricSlope.vertex_right (G : MetricData n m)
     (fV : Fin n → ℝ) (fE : Fin m → ℝ → ℝ)
-    (hstart : ∀ e, fE e 0 = fV (G.src e))
-    (hend : ∀ e, fE e (G.length e) = fV (G.dst e))
+    (hs0 : ∀ e, fE e 0 = fV (G.src e))
+    (he0 : ∀ e, fE e (G.len e) = fV (G.dst e))
     (e : Fin m) (v : Fin n) (s : ℤ)
-    (hlocal : LocalSlope (fE e) 0 true s) :
-    MetricSlope G (glue G fV fE) (Sum.inl v) e true
+    (hl0 : LocalSlope (fE e) 0 true s) :
+    MetricSlope G (glue G fV fE) (inL v) e true
       (if v = G.src e then s else 0) := by
   by_cases hv : v = G.src e
   · subst v
-    have h := MetricSlope.of_local G fV fE hstart hend e
+    have h := MetricSlope.of_local G fV fE hs0 he0 e
       ⟨0, by constructor <;> norm_num⟩ true s (by norm_num [directionAvailable])
-      (by simpa using hlocal)
+      (by simpa using hl0)
     simpa [metricPointOn, glue] using h
   · apply Or.inl
     refine ⟨?_, by simp [hv]⟩
@@ -270,19 +282,19 @@ def MetricSlope.vertex_right {n m : ℕ} (G : MetricData n m)
     · exact hv hs.symm
     · simp [directionAvailable, ho] at hdir
 
-def MetricSlope.vertex_left {n m : ℕ} (G : MetricData n m)
+lemma MetricSlope.vertex_left (G : MetricData n m)
     (fV : Fin n → ℝ) (fE : Fin m → ℝ → ℝ)
-    (hstart : ∀ e, fE e 0 = fV (G.src e))
-    (hend : ∀ e, fE e (G.length e) = fV (G.dst e))
+    (hs0 : ∀ e, fE e 0 = fV (G.src e))
+    (he0 : ∀ e, fE e (G.len e) = fV (G.dst e))
     (e : Fin m) (v : Fin n) (s : ℤ)
-    (hlocal : LocalSlope (fE e) (G.length e) false s) :
-    MetricSlope G (glue G fV fE) (Sum.inl v) e false
+    (hl0 : LocalSlope (fE e) (G.len e) false s) :
+    MetricSlope G (glue G fV fE) (inL v) e false
       (if v = G.dst e then s else 0) := by
   by_cases hv : v = G.dst e
   · subst v
-    have h := MetricSlope.of_local G fV fE hstart hend e
+    have h := MetricSlope.of_local G fV fE hs0 he0 e
       ⟨1, by constructor <;> norm_num⟩ false s (by norm_num [directionAvailable])
-      (by simpa using hlocal)
+      (by simpa using hl0)
     simpa [metricPointOn, glue] using h
   · apply Or.inl
     refine ⟨?_, by simp [hv]⟩
@@ -291,136 +303,138 @@ def MetricSlope.vertex_left {n m : ℕ} (G : MetricData n m)
     · simp [directionAvailable, hz] at hdir
     · exact hv hs.symm
 
-def MetricSlope.interior_here {n m : ℕ} (G : MetricData n m)
+lemma MetricSlope.interior_here (G : MetricData n m)
     (fV : Fin n → ℝ) (fE : Fin m → ℝ → ℝ)
-    (hstart : ∀ e, fE e 0 = fV (G.src e))
-    (hend : ∀ e, fE e (G.length e) = fV (G.dst e))
-    (e : Fin m) (t : Set.Ioo (0 : ℝ) 1) (forward : Bool) (s : ℤ)
-    (hlocal : LocalSlope (fE e) (t.val * G.length e) forward s) :
-    MetricSlope G (glue G fV fE) (Sum.inr (e, t)) e forward s := by
-  have h := MetricSlope.of_local G fV fE hstart hend e
-    ⟨t.val, ⟨t.property.1.le, t.property.2.le⟩⟩ forward s
-    (by cases forward
+    (hs0 : ∀ e, fE e 0 = fV (G.src e))
+    (he0 : ∀ e, fE e (G.len e) = fV (G.dst e))
+    (e : Fin m) (t : Set.Ioo (0 : ℝ) 1) (fw : Bool) (s : ℤ)
+    (hl0 : LocalSlope (fE e) (t.val * G.len e) fw s) :
+    MetricSlope G (glue G fV fE) (inR (e, t)) e fw s := by
+  have h := MetricSlope.of_local G fV fE hs0 he0 e
+    ⟨t.val, ⟨t.property.1.le, t.property.2.le⟩⟩ fw s
+    (by cases fw
         · simpa [directionAvailable] using t.property.1
-        · simpa [directionAvailable] using t.property.2) hlocal
+        · simpa [directionAvailable] using t.property.2) hl0
   simpa [metricPointOn, t.property] using h
 
-def MetricSlope.interior_elsewhere {n m : ℕ} (G : MetricData n m)
+lemma MetricSlope.interior_elsewhere (G : MetricData n m)
     (f : MetricPoint n m → ℝ) (e e₀ : Fin m) (t : Set.Ioo (0 : ℝ) 1)
-    (forward : Bool) (he : e ≠ e₀) :
-    MetricSlope G f (Sum.inr (e₀, t)) e forward 0 := by
+    (fw : Bool) (he : e ≠ e₀) :
+    MetricSlope G f (inR (e₀, t)) e fw 0 := by
   apply Or.inl
   refine ⟨?_, rfl⟩
   rintro ⟨q, hq, hdir⟩
   exact he ((pointOn_eq_interior G e q (e₀, t)).mp hq).1
 
-def metricCutPoint {n m : ℕ} (G : MetricData n m) (e : Fin m)
-    (a : Set.Icc (0 : ℝ) (G.length e)) : MetricPoint n m :=
+def metricCutPoint (G : MetricData n m) (e : Fin m)
+    (a : Set.Icc (0 : ℝ) (G.len e)) : MetricPoint n m :=
   metricPointOn G e
-    ⟨a.val / G.length e,
-      ⟨div_nonneg a.property.1 (G.length_pos e).le,
-        (div_le_one (G.length_pos e)).mpr a.property.2⟩⟩
+    ⟨a.val / G.len e,
+      ⟨div_nonneg a.property.1 (G.lenP e).le,
+        (div_le_one (G.lenP e)).mpr a.property.2⟩⟩
 
-def hingeDirection {n m : ℕ} (G : MetricData n m) (e : Fin m)
-    (a : Set.Icc (0 : ℝ) (G.length e)) (w : ℤ)
-    (p : MetricPoint n m) (forward : Bool) : ℤ :=
+def hingeDirection (G : MetricData n m) (e : Fin m)
+    (a : Set.Icc (0 : ℝ) (G.len e)) (w : ℤ)
+    (p : MetricPoint n m) (fw : Bool) : ℤ :=
   match p with
-  | Sum.inl v =>
-      if forward then
+  | inL v =>
+      if fw then
         if v = G.src e ∧ a.val = 0 then w else 0
       else
-        if v = G.dst e ∧ a.val < G.length e then -w else 0
-  | Sum.inr q =>
+        if v = G.dst e ∧ a.val < G.len e then -w else 0
+  | inR q =>
       if e = q.1 then
-        if forward then (if a.val ≤ q.2.val * G.length e then w else 0)
-        else (if a.val < q.2.val * G.length e then -w else 0)
+        if fw then (if a.val ≤ q.2.val * G.len e then w else 0)
+        else (if a.val < q.2.val * G.len e then -w else 0)
       else 0
 
-def hingeDivisor {n m : ℕ} (G : MetricData n m) (e : Fin m)
-    (a : Set.Icc (0 : ℝ) (G.length e)) (w : ℤ) : MetricPoint n m →₀ ℤ :=
-  Finsupp.single (metricCutPoint G e a) w - Finsupp.single (Sum.inl (G.dst e)) w
+def hingeDivisor (G : MetricData n m) (e : Fin m)
+    (a : Set.Icc (0 : ℝ) (G.len e)) (w : ℤ) : MetricPoint n m →₀ ℤ :=
+  ptFn (metricCutPoint G e a) w - ptFn (inL (G.dst e)) w
 
-def metricCutPoint_eq_vertex {n m : ℕ} (G : MetricData n m)
-    (e : Fin m) (a : Set.Icc (0 : ℝ) (G.length e)) (v : Fin n) :
-    metricCutPoint G e a = Sum.inl v ↔
+lemma metricCutPoint_eq_vertex (G : MetricData n m)
+    (e : Fin m) (a : Set.Icc (0 : ℝ) (G.len e)) (v : Fin n) :
+    metricCutPoint G e a = inL v ↔
       (a.val = 0 ∧ G.src e = v) ∨
-      (a.val = G.length e ∧ G.dst e = v) := by
+      (a.val = G.len e ∧ G.dst e = v) := by
   rw [metricCutPoint, pointOn_eq_vertex]
-  have hne := ne_of_gt (G.length_pos e)
+  have hne := ngt (G.lenP e)
   simp only [div_eq_zero_iff, hne, or_false, div_eq_one_iff_eq hne]
 
-def metricCutPoint_eq_interior {n m : ℕ} (G : MetricData n m)
-    (e : Fin m) (a : Set.Icc (0 : ℝ) (G.length e))
+lemma metricCutPoint_eq_interior (G : MetricData n m)
+    (e : Fin m) (a : Set.Icc (0 : ℝ) (G.len e))
     (q : Fin m × Set.Ioo (0 : ℝ) 1) :
-    metricCutPoint G e a = Sum.inr q ↔
-      e = q.1 ∧ a.val = q.2.val * G.length e := by
+    metricCutPoint G e a = inR q ↔
+      e = q.1 ∧ a.val = q.2.val * G.len e := by
   rw [metricCutPoint, pointOn_eq_interior]
-  rw [div_eq_iff (ne_of_gt (G.length_pos e))]
+  rw [div_eq_iff (ngt (G.lenP e))]
 
 end M3Tropical
 
 
 namespace M3Tropical
 
-def hingeDirection_add {n m : ℕ} (G : MetricData n m)
-    (e : Fin m) (a : Set.Icc (0 : ℝ) (G.length e)) (w : ℤ)
+variable {n m : ℕ}
+
+lemma hingeDirection_add (G : MetricData n m)
+    (e : Fin m) (a : Set.Icc (0 : ℝ) (G.len e)) (w : ℤ)
     (p : MetricPoint n m) :
     hingeDirection G e a w p false + hingeDirection G e a w p true =
       hingeDivisor G e a w p := by
   classical
   rcases p with v | ⟨e₀, t⟩
   · by_cases ha₀ : a.val = 0
-    · have hp : metricCutPoint G e a = Sum.inl (G.src e) :=
+    · have hp : metricCutPoint G e a = inL (G.src e) :=
         (metricCutPoint_eq_vertex G e a (G.src e)).mpr (Or.inl ⟨ha₀, rfl⟩)
       by_cases hs : v = G.src e <;> by_cases hd : v = G.dst e <;>
-        simp [hingeDirection, hingeDivisor, Finsupp.single_apply, hp, ha₀,
-          G.length_pos e, hs, hd, eq_comm] <;> split_ifs <;> abel
-    · by_cases ha₁ : a.val = G.length e
-      · have hp : metricCutPoint G e a = Sum.inl (G.dst e) :=
+        simp [hingeDirection, hingeDivisor, oneAt, hp, ha₀,
+          G.lenP e, hs, hd, eq_comm] <;> split_ifs <;> abel
+    · by_cases ha₁ : a.val = G.len e
+      · have hp : metricCutPoint G e a = inL (G.dst e) :=
           (metricCutPoint_eq_vertex G e a (G.dst e)).mpr (Or.inr ⟨ha₁, rfl⟩)
-        simp [hingeDirection, hingeDivisor, hp, ha₁, ne_of_gt (G.length_pos e)]
-      · have hlt : a.val < G.length e := lt_of_le_of_ne a.property.2 ha₁
-        have hp : metricCutPoint G e a ≠ Sum.inl v := by
+        simp [hingeDirection, hingeDivisor, hp, ha₁, ngt (G.lenP e)]
+      · have hlt : a.val < G.len e := lt_of_le_of_ne a.property.2 ha₁
+        have hp : metricCutPoint G e a ≠ inL v := by
           intro hp
           rcases (metricCutPoint_eq_vertex G e a v).mp hp with h | h
           · exact ha₀ h.1
           · exact ha₁ h.1
         by_cases hd : v = G.dst e
-        · have hp' : metricCutPoint G e a ≠ Sum.inl (G.dst e) := by
+        · have hp' : metricCutPoint G e a ≠ inL (G.dst e) := by
             simpa only [hd] using hp
-          simp [hingeDirection, hingeDivisor, Finsupp.single_apply, hp', ha₀, hlt, hd, eq_comm]
-        · simp [hingeDirection, hingeDivisor, Finsupp.single_apply, hp, ha₀, hlt, hd, eq_comm]
+          simp [hingeDirection, hingeDivisor, hp', ha₀, hlt, hd, eq_comm]
+        · simp [hingeDirection, hingeDivisor, hp, ha₀, hlt, hd, eq_comm]
   · by_cases he : e = e₀
     · subst e
-      have hp : metricCutPoint G e₀ a = Sum.inr (e₀, t) ↔
-          a.val = t.val * G.length e₀ := by
+      have hp : metricCutPoint G e₀ a = inR (e₀, t) ↔
+          a.val = t.val * G.len e₀ := by
         simpa using metricCutPoint_eq_interior G e₀ a (e₀, t)
-      rcases lt_trichotomy a.val (t.val * G.length e₀) with hlt | heq | hgt
-      · have hne : metricCutPoint G e₀ a ≠ Sum.inr (e₀, t) := by
+      rcases lt_trichotomy a.val (t.val * G.len e₀) with hlt | heq | hgt
+      · have hne : metricCutPoint G e₀ a ≠ inR (e₀, t) := by
           intro h
           exact (ne_of_lt hlt) (hp.mp h)
-        simp [hingeDirection, hingeDivisor, Finsupp.single_apply, hne, hlt, hlt.le]
+        simp [hingeDirection, hingeDivisor, hne, hlt, hlt.le]
       · have heqp := hp.mpr heq
-        simp [hingeDirection, hingeDivisor, Finsupp.single_apply, heqp, heq]
-      · have hne : metricCutPoint G e₀ a ≠ Sum.inr (e₀, t) := by
+        simp [hingeDirection, hingeDivisor, heqp, heq]
+      · have hne : metricCutPoint G e₀ a ≠ inR (e₀, t) := by
           intro h
-          exact (ne_of_gt hgt) (hp.mp h)
-        simp [hingeDirection, hingeDivisor, Finsupp.single_apply, hne,
+          exact (ngt hgt) (hp.mp h)
+        simp [hingeDirection, hingeDivisor, hne,
           not_le.mpr hgt, not_lt.mpr hgt.le]
-    · have hp : metricCutPoint G e a ≠ Sum.inr (e₀, t) := by
+    · have hp : metricCutPoint G e a ≠ inR (e₀, t) := by
         intro h
         exact he ((metricCutPoint_eq_interior G e a (e₀, t)).mp h).1
-      simp [hingeDirection, hingeDivisor, Finsupp.single_apply, hp, he]
+      simp [hingeDirection, hingeDivisor, hp, he]
 
-def edgeHinges {n m : ℕ} {ι : Fin m → Type*} [∀ e, Fintype (ι e)] (G : MetricData n m)
+def edgeHinges {ι : Fin m → Type*} [∀ e, FT (ι e)] (G : MetricData n m)
     (c : Fin m → ℝ)
-    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.length e))
+    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.len e))
     (w : (e : Fin m) → ι e → ℤ) (e : Fin m) (x : ℝ) : ℝ :=
   c e + ∑ i, (w e i : ℝ) * hinge (a e i).val x
 
-def edgeHinges_right {n m : ℕ} {ι : Fin m → Type*} [∀ e, Fintype (ι e)] (G : MetricData n m)
+lemma edgeHinges_right {ι : Fin m → Type*} [∀ e, FT (ι e)] (G : MetricData n m)
     (c : Fin m → ℝ)
-    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.length e))
+    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.len e))
     (w : (e : Fin m) → ι e → ℤ) (e : Fin m) (x : ℝ) :
     LocalSlope (edgeHinges G c a w e) x true
       (∑ i, w e i * (if (a e i).val ≤ x then 1 else 0)) := by
@@ -432,9 +446,9 @@ def edgeHinges_right {n m : ℕ} {ι : Fin m → Type*} [∀ e, Fintype (ι e)] 
     x true _
   simpa only [zero_add] using (LocalSlope.const (c e) x true).add hs
 
-def edgeHinges_left {n m : ℕ} {ι : Fin m → Type*} [∀ e, Fintype (ι e)] (G : MetricData n m)
+lemma edgeHinges_left {ι : Fin m → Type*} [∀ e, FT (ι e)] (G : MetricData n m)
     (c : Fin m → ℝ)
-    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.length e))
+    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.len e))
     (w : (e : Fin m) → ι e → ℤ) (e : Fin m) (x : ℝ) :
     LocalSlope (edgeHinges G c a w e) x false
       (∑ i, w e i * (if (a e i).val < x then -1 else 0)) := by
@@ -446,29 +460,29 @@ def edgeHinges_left {n m : ℕ} {ι : Fin m → Type*} [∀ e, Fintype (ι e)] (
     x false _
   simpa only [zero_add] using (LocalSlope.const (c e) x false).add hs
 
-def edgeHinges_slope {n m : ℕ} {ι : Fin m → Type*} [∀ e, Fintype (ι e)] (G : MetricData n m)
+lemma edgeHinges_slope {ι : Fin m → Type*} [∀ e, FT (ι e)] (G : MetricData n m)
     (fV : Fin n → ℝ) (c : Fin m → ℝ)
-    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.length e))
+    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.len e))
     (w : (e : Fin m) → ι e → ℤ)
-    (hstart : ∀ e, edgeHinges G c a w e 0 = fV (G.src e))
-    (hend : ∀ e, edgeHinges G c a w e (G.length e) = fV (G.dst e))
-    (p : MetricPoint n m) (e : Fin m) (forward : Bool) :
-    MetricSlope G (glue G fV (edgeHinges G c a w)) p e forward
-      (∑ i, hingeDirection G e (a e i) (w e i) p forward) := by
+    (hs0 : ∀ e, edgeHinges G c a w e 0 = fV (G.src e))
+    (he0 : ∀ e, edgeHinges G c a w e (G.len e) = fV (G.dst e))
+    (p : MetricPoint n m) (e : Fin m) (fw : Bool) :
+    MetricSlope G (glue G fV (edgeHinges G c a w)) p e fw
+      (∑ i, hingeDirection G e (a e i) (w e i) p fw) := by
   classical
   rcases p with v | ⟨e₀, t⟩
-  · cases forward
-    · have h := MetricSlope.vertex_left G fV (edgeHinges G c a w) hstart hend
-        e v _ (edgeHinges_left G c a w e (G.length e))
+  · cases fw
+    · have h := MetricSlope.vertex_left G fV (edgeHinges G c a w) hs0 he0
+        e v _ (edgeHinges_left G c a w e (G.len e))
       by_cases hv : v = G.dst e
       · simpa [hingeDirection, hv, mul_ite] using h
       · simpa [hingeDirection, hv] using h
-    · have h := MetricSlope.vertex_right G fV (edgeHinges G c a w) hstart hend
+    · have h := MetricSlope.vertex_right G fV (edgeHinges G c a w) hs0 he0
         e v _ (edgeHinges_right G c a w e 0)
       have ha : ∀ i, (a e i).val ≤ 0 ↔ (a e i).val = 0 := by
         intro i
         constructor
-        · exact fun h => le_antisymm h (a e i).property.1
+        · exact fun h => leAS h (a e i).property.1
         · intro h
           rw [h]
       by_cases hv : v = G.src e
@@ -476,29 +490,29 @@ def edgeHinges_slope {n m : ℕ} {ι : Fin m → Type*} [∀ e, Fintype (ι e)] 
       · simpa [hingeDirection, hv] using h
   · by_cases he : e = e₀
     · subst e
-      cases forward
-      · have h := MetricSlope.interior_here G fV (edgeHinges G c a w) hstart hend
-          e₀ t false _ (edgeHinges_left G c a w e₀ (t.val * G.length e₀))
+      cases fw
+      · have h := MetricSlope.interior_here G fV (edgeHinges G c a w) hs0 he0
+          e₀ t false _ (edgeHinges_left G c a w e₀ (t.val * G.len e₀))
         simpa [hingeDirection, mul_ite] using h
-      · have h := MetricSlope.interior_here G fV (edgeHinges G c a w) hstart hend
-          e₀ t true _ (edgeHinges_right G c a w e₀ (t.val * G.length e₀))
+      · have h := MetricSlope.interior_here G fV (edgeHinges G c a w) hs0 he0
+          e₀ t true _ (edgeHinges_right G c a w e₀ (t.val * G.len e₀))
         simpa [hingeDirection, mul_ite] using h
     · simpa [hingeDirection, he] using
-        MetricSlope.interior_elsewhere G (glue G fV (edgeHinges G c a w)) e e₀ t forward he
+        MetricSlope.interior_elsewhere G (glue G fV (edgeHinges G c a w)) e e₀ t fw he
 
-def edgeHinges_principal {n m : ℕ} {ι : Fin m → Type*} [∀ e, Fintype (ι e)] (G : MetricData n m)
+lemma edgeHinges_principal {ι : Fin m → Type*} [∀ e, FT (ι e)] (G : MetricData n m)
     (fV : Fin n → ℝ) (c : Fin m → ℝ)
-    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.length e))
+    (a : (e : Fin m) → ι e → Set.Icc (0 : ℝ) (G.len e))
     (w : (e : Fin m) → ι e → ℤ)
-    (hstart : ∀ e, edgeHinges G c a w e 0 = fV (G.src e))
-    (hend : ∀ e, edgeHinges G c a w e (G.length e) = fV (G.dst e)) :
+    (hs0 : ∀ e, edgeHinges G c a w e 0 = fV (G.src e))
+    (he0 : ∀ e, edgeHinges G c a w e (G.len e) = fV (G.dst e)) :
     MetricPrincipal G (∑ e, ∑ i, hingeDivisor G e (a e i) (w e i)) := by
   classical
   refine ⟨glue G fV (edgeHinges G c a w), ?_⟩
   intro p
   refine ⟨fun d => ∑ i, hingeDirection G d.1 (a d.1 i) (w d.1 i) p d.2,
-    fun d => edgeHinges_slope G fV c a w hstart hend p d.1 d.2, ?_⟩
-  simp only [Finsupp.finsetSum_apply, Fintype.sum_prod_type, Fintype.sum_bool]
+    fun d => edgeHinges_slope G fV c a w hs0 he0 p d.1 d.2, ?_⟩
+  simp only [Finsupp.finsetSum_apply, FT.sum_prod_type, FT.sum_bool]
   apply Finset.sum_congr rfl
   intro e he
   rw [← Finset.sum_add_distrib]
@@ -511,12 +525,14 @@ end M3Tropical
 
 namespace M3Tropical
 
-def MetricPositiveRank {n m : ℕ} (G : MetricData n m)
+variable {n m : ℕ}
+
+def MetricPositiveRank (G : MetricData n m)
     (D : MetricPoint n m →₀ ℤ) : Prop :=
   ∀ p : MetricPoint n m, ∃ E : MetricPoint n m →₀ ℤ,
-    (∀ q, 0 ≤ E q) ∧ MetricPrincipal G (D - Finsupp.single p 1 - E)
+    (∀ q, 0 ≤ E q) ∧ MetricPrincipal G (D - ptFn p 1 - E)
 
-def positiveRank_of_principal_family {n m : ℕ} (G : MetricData n m)
+lemma positiveRank_of_principal_family (G : MetricData n m)
     (D : MetricPoint n m →₀ ℤ)
     (h : ∀ p : MetricPoint n m, ∃ B : MetricPoint n m →₀ ℤ,
       MetricPrincipal G B ∧ (∀ q, 0 ≤ (D + B) q) ∧ 1 ≤ (D + B) p) :
@@ -524,15 +540,15 @@ def positiveRank_of_principal_family {n m : ℕ} (G : MetricData n m)
   classical
   intro p
   obtain ⟨B, hB, hnonneg, hp⟩ := h p
-  let E : MetricPoint n m →₀ ℤ := D + B - Finsupp.single p 1
+  let E : MetricPoint n m →₀ ℤ := D + B - ptFn p 1
   refine ⟨E, ?_, ?_⟩
   · intro q
     by_cases hq : p = q
     · subst q
       simp only [E, Finsupp.sub_apply, Finsupp.single_eq_same]
       linarith
-    · simpa [E, Finsupp.single_apply, hq] using hnonneg q
-  · have heq : D - Finsupp.single p 1 - E = -B := by
+    · simpa [E, oneAt, hq] using hnonneg q
+  · have heq : D - ptFn p 1 - E = -B := by
       dsimp only [E]
       abel
     rw [heq]
@@ -543,62 +559,67 @@ end M3Tropical
 
 namespace M3Tropical
 
-structure ClipData {X : Type*} {V : Type*} [Fintype V] [DecidableEq V] (node : V → X) (S : Type*) [Fintype S] where
-  value : V → ℤ
+
+structure ClipData {X : Type*} {V : Type*} [FT V] [DE V] (nd : V → X) (S : Type*) [FT S] where
+  vl : V → ℤ
   low : S → V
   high : S → V
-  weight : S → ℤ
-  weight_nonneg : ∀ e, 0 ≤ weight e
-  weight_eq : ∀ e, weight e = value (high e) - value (low e)
+  wt : S → ℤ
+  weight_nonneg : ∀ e, 0 ≤ wt e
+  weight_eq : ∀ e, wt e = vl (high e) - vl (low e)
   cut : ℝ → S → X
-  cut_node : ∀ e, 0 < weight e → ∀ a v,
-    cut a e = node v ↔
-      (a ≤ (value (low e) : ℝ) ∧ low e = v) ∨
-      ((value (high e) : ℝ) ≤ a ∧ high e = v)
+  cut_node : ∀ e, 0 < wt e → ∀ a v,
+    cut a e = nd v ↔
+      (a ≤ (vl (low e) : ℝ) ∧ low e = v) ∨
+      ((vl (high e) : ℝ) ≤ a ∧ high e = v)
 
-def nodeDivisor {X : Type*} {V : Type*} [Fintype V] [DecidableEq V] (node : V → X) (d : V → ℤ) : X →₀ ℤ :=
-  ∑ v, Finsupp.single (node v) (d v)
+variable {X V S : Type*} [FT V] [FT S]
 
-def ClipData.cutDivisor {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (C : ClipData node S) (a : ℝ) : X →₀ ℤ :=
-  ∑ e, (Finsupp.single (C.cut a e) (C.weight e) -
-    Finsupp.single (node (C.high e)) (C.weight e))
+def nodeDivisor (nd : V → X) (d : V → ℤ) : X →₀ ℤ :=
+  ∑ v, ptFn (nd v) (d v)
 
-def ClipData.incoming {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (C : ClipData node S) (v : V) : ℤ :=
-  ∑ e, if C.low e = v then C.weight e else 0
-
-def ClipData.baseDivisor {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (C : ClipData node S) (v : V) : ℤ :=
-  ∑ e, ((if C.low e = v then C.weight e else 0) -
-    (if C.high e = v then C.weight e else 0))
-
-def nodeDivisor_apply_node {X : Type*} {V : Type*} [Fintype V] [DecidableEq V] (node : V → X)
-    (hinj : Function.Injective node) (d : V → ℤ) (v : V) :
-    nodeDivisor node d (node v) = d v := by
+lemma nodeDivisor_apply_off (nd : V → X)
+    (d : V → ℤ) (p : X) (hp : ∀ v, nd v ≠ p) :
+    nodeDivisor nd d p = 0 := by
   classical
-  simp [nodeDivisor, Finsupp.finsetSum_apply, Finsupp.single_apply, hinj.eq_iff]
+  simp [nodeDivisor, Finsupp.finsetSum_apply, hp]
 
-def nodeDivisor_apply_off {X : Type*} {V : Type*} [Fintype V] [DecidableEq V] (node : V → X)
-    (d : V → ℤ) (p : X) (hp : ∀ v, node v ≠ p) :
-    nodeDivisor node d p = 0 := by
+variable [DE V]
+
+def ClipData.cutDivisor {nd : V → X}
+    (C : ClipData nd S) (a : ℝ) : X →₀ ℤ :=
+  ∑ e, (ptFn (C.cut a e) (C.wt e) -
+    ptFn (nd (C.high e)) (C.wt e))
+
+def ClipData.incoming {nd : V → X}
+    (C : ClipData nd S) (v : V) : ℤ :=
+  ∑ e, if C.low e = v then C.wt e else 0
+
+def ClipData.baseDivisor {nd : V → X}
+    (C : ClipData nd S) (v : V) : ℤ :=
+  ∑ e, ((if C.low e = v then C.wt e else 0) -
+    (if C.high e = v then C.wt e else 0))
+
+lemma nodeDivisor_apply_node (nd : V → X)
+    (hinj : Function.Injective nd) (d : V → ℤ) (v : V) :
+    nodeDivisor nd d (nd v) = d v := by
   classical
-  simp [nodeDivisor, Finsupp.finsetSum_apply, Finsupp.single_apply, hp]
+  simp [nodeDivisor, Finsupp.finsetSum_apply, oneAt, hinj.eq_iff]
 
-def ClipData.term_apply_node {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (hinj : Function.Injective node) (C : ClipData node S)
+lemma ClipData.term_apply_node {nd : V → X}
+    (hinj : Function.Injective nd) (C : ClipData nd S)
     (e : S) (a : ℝ) (v : V) :
-    (Finsupp.single (C.cut a e) (C.weight e) -
-      Finsupp.single (node (C.high e)) (C.weight e)) (node v) =
-      if (C.value v : ℝ) < a then 0
-      else if a < (C.value v : ℝ) then
-        (if C.low e = v then C.weight e else 0) -
-          (if C.high e = v then C.weight e else 0)
-      else (if C.low e = v then C.weight e else 0) := by
+    (ptFn (C.cut a e) (C.wt e) -
+      ptFn (nd (C.high e)) (C.wt e)) (nd v) =
+      if (C.vl v : ℝ) < a then 0
+      else if a < (C.vl v : ℝ) then
+        (if C.low e = v then C.wt e else 0) -
+          (if C.high e = v then C.wt e else 0)
+      else (if C.low e = v then C.wt e else 0) := by
   classical
-  by_cases hw : C.weight e = 0
+  by_cases hw : C.wt e = 0
   · simp [hw]
-  have hpos : 0 < C.weight e := by have := C.weight_nonneg e; omega
+  have hpos : 0 < C.wt e := by have := C.weight_nonneg e; omega
   have hne : C.low e ≠ C.high e := by
     intro h
     have heq := C.weight_eq e
@@ -606,47 +627,47 @@ def ClipData.term_apply_node {X : Type*} {V S : Type*} [Fintype V] [DecidableEq 
     omega
   by_cases hl : C.low e = v
   · have hh : C.high e ≠ v := fun h => hne (hl.trans h.symm)
-    have hcut : C.cut a e = node v ↔ a ≤ (C.value v : ℝ) := by
+    have hcut : C.cut a e = nd v ↔ a ≤ (C.vl v : ℝ) := by
       simpa [hl, hh] using C.cut_node e hpos a v
-    simp only [Finsupp.sub_apply, Finsupp.single_apply, hinj.eq_iff, hcut]
-    rcases lt_trichotomy (C.value v : ℝ) a with ha | ha | ha
-    · simp [hl, hh, ha, not_le.mpr ha]
+    simp only [Finsupp.sub_apply, oneAt, hinj.eq_iff, hcut]
+    rcases lt_trichotomy (C.vl v : ℝ) a with ha | ha | ha
+    · simp [hh, ha, not_le.mpr ha]
     · subst a
       simp [hl, hh]
     · simp [hl, hh, ha, ha.le, not_lt.mpr ha.le]
   · by_cases hh : C.high e = v
-    · have hcut : C.cut a e = node v ↔ (C.value v : ℝ) ≤ a := by
+    · have hcut : C.cut a e = nd v ↔ (C.vl v : ℝ) ≤ a := by
         simpa [hl, hh] using C.cut_node e hpos a v
-      simp only [Finsupp.sub_apply, Finsupp.single_apply, hinj.eq_iff, hcut]
-      rcases lt_trichotomy (C.value v : ℝ) a with ha | ha | ha
-      · simp [hl, hh, ha, ha.le]
+      simp only [Finsupp.sub_apply, oneAt, hinj.eq_iff, hcut]
+      rcases lt_trichotomy (C.vl v : ℝ) a with ha | ha | ha
+      · simp [hh, ha, ha.le]
       · subst a
         simp [hl, hh]
       · simp [hl, hh, ha, not_le.mpr ha, not_lt.mpr ha.le]
-    · have hcut : C.cut a e ≠ node v := by
+    · have hcut : C.cut a e ≠ nd v := by
         intro h
         rcases (C.cut_node e hpos a v).mp h with h | h
         · exact hl h.2
         · exact hh h.2
-      simp [Finsupp.single_apply, hinj.eq_iff, hcut, hl, hh]
+      simp [hinj.eq_iff, hcut, hl, hh]
 
-def ClipData.cutDivisor_apply_node {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S]
-    {node : V → X} (hinj : Function.Injective node) (C : ClipData node S)
+lemma ClipData.cutDivisor_apply_node
+    {nd : V → X} (hinj : Function.Injective nd) (C : ClipData nd S)
     (a : ℝ) (v : V) :
-    C.cutDivisor a (node v) =
-      if (C.value v : ℝ) < a then 0
-      else if a < (C.value v : ℝ) then C.baseDivisor v else C.incoming v := by
+    C.cutDivisor a (nd v) =
+      if (C.vl v : ℝ) < a then 0
+      else if a < (C.vl v : ℝ) then C.baseDivisor v else C.incoming v := by
   classical
   simp only [cutDivisor, Finsupp.finsetSum_apply]
   simp_rw [C.term_apply_node hinj]
-  by_cases h₀ : (C.value v : ℝ) < a
+  by_cases h₀ : (C.vl v : ℝ) < a
   · simp [h₀]
-  · by_cases h₁ : a < (C.value v : ℝ)
+  · by_cases h₁ : a < (C.vl v : ℝ)
     · simp [h₀, h₁, baseDivisor]
     · simp [h₀, h₁, incoming]
 
-def ClipData.incoming_nonneg {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (C : ClipData node S) (v : V) : 0 ≤ C.incoming v := by
+lemma ClipData.incoming_nonneg {nd : V → X}
+    (C : ClipData nd S) (v : V) : 0 ≤ C.incoming v := by
   unfold incoming
   apply Finset.sum_nonneg
   intro e he
@@ -654,53 +675,53 @@ def ClipData.incoming_nonneg {X : Type*} {V S : Type*} [Fintype V] [DecidableEq 
   · exact C.weight_nonneg e
   · exact le_rfl
 
-def ClipData.term_apply_off_nonneg {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (C : ClipData node S) (e : S) (a : ℝ) (p : X)
-    (hp : ∀ v, node v ≠ p) :
-    0 ≤ (Finsupp.single (C.cut a e) (C.weight e) -
-      Finsupp.single (node (C.high e)) (C.weight e)) p := by
+lemma ClipData.term_apply_off_nonneg {nd : V → X}
+    (C : ClipData nd S) (e : S) (a : ℝ) (p : X)
+    (hp : ∀ v, nd v ≠ p) :
+    0 ≤ (ptFn (C.cut a e) (C.wt e) -
+      ptFn (nd (C.high e)) (C.wt e)) p := by
   classical
-  simp only [Finsupp.sub_apply, Finsupp.single_apply, hp, ↓reduceIte, sub_zero]
+  simp only [Finsupp.sub_apply, oneAt, hp, ↓reduceIte, sub_zero]
   split_ifs
   · exact C.weight_nonneg e
   · exact le_rfl
 
-def ClipData.effective_clipping {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (hinj : Function.Injective node) (C : ClipData node S) (d : V → ℤ)
+lemma ClipData.effective_clipping {nd : V → X}
+    (hinj : Function.Injective nd) (C : ClipData nd S) (d : V → ℤ)
     (hd : ∀ v, 0 ≤ d v) (hbase : ∀ v, 0 ≤ d v + C.baseDivisor v)
     (a : ℝ) (p : X) :
-    0 ≤ (nodeDivisor node d + C.cutDivisor a) p := by
+    0 ≤ (nodeDivisor nd d + C.cutDivisor a) p := by
   classical
-  by_cases hp : ∃ v, node v = p
+  by_cases hp : ∃ v, nd v = p
   · obtain ⟨v, rfl⟩ := hp
-    simp only [Finsupp.add_apply, nodeDivisor_apply_node node hinj,
+    simp only [Finsupp.add_apply, nodeDivisor_apply_node nd hinj,
       C.cutDivisor_apply_node hinj]
     split_ifs
     · simpa using hd v
     · exact hbase v
     · exact add_nonneg (hd v) (C.incoming_nonneg v)
-  · have hoff : ∀ v, node v ≠ p := by simpa using hp
-    rw [Finsupp.add_apply, nodeDivisor_apply_off node d p hoff, zero_add]
+  · have hoff : ∀ v, nd v ≠ p := by simpa using hp
+    rw [Finsupp.add_apply, nodeDivisor_apply_off nd d p hoff, zero_add]
     simp only [cutDivisor, Finsupp.finsetSum_apply]
     exact Finset.sum_nonneg (fun e he => C.term_apply_off_nonneg e a p hoff)
 
-def ClipData.clipping_hits_node {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (hinj : Function.Injective node) (C : ClipData node S)
+lemma ClipData.clipping_hits_node {nd : V → X}
+    (hinj : Function.Injective nd) (C : ClipData nd S)
     (d : V → ℤ) (v : V) (hhit : 1 ≤ d v + C.incoming v) :
-    1 ≤ (nodeDivisor node d + C.cutDivisor (C.value v : ℝ)) (node v) := by
-  simpa [Finsupp.add_apply, nodeDivisor_apply_node node hinj,
+    1 ≤ (nodeDivisor nd d + C.cutDivisor (C.vl v : ℝ)) (nd v) := by
+  simpa [Finsupp.add_apply, nodeDivisor_apply_node nd hinj,
     C.cutDivisor_apply_node hinj] using hhit
 
-def ClipData.clipping_hits_off {X : Type*} {V S : Type*} [Fintype V] [DecidableEq V] [Fintype S] {node : V → X}
-    (C : ClipData node S) (d : V → ℤ) (p : X)
-    (hp : ∀ v, node v ≠ p) (e : S) (a : ℝ)
-    (hcut : C.cut a e = p) (hweight : 0 < C.weight e) :
-    1 ≤ (nodeDivisor node d + C.cutDivisor a) p := by
+lemma ClipData.clipping_hits_off {nd : V → X}
+    (C : ClipData nd S) (d : V → ℤ) (p : X)
+    (hp : ∀ v, nd v ≠ p) (e : S) (a : ℝ)
+    (hcut : C.cut a e = p) (hweight : 0 < C.wt e) :
+    1 ≤ (nodeDivisor nd d + C.cutDivisor a) p := by
   classical
-  rw [Finsupp.add_apply, nodeDivisor_apply_off node d p hp, zero_add]
-  have heq : (Finsupp.single (C.cut a e) (C.weight e) -
-      Finsupp.single (node (C.high e)) (C.weight e)) p = C.weight e := by
-    simp [Finsupp.single_apply, hcut, hp]
+  rw [Finsupp.add_apply, nodeDivisor_apply_off nd d p hp, zero_add]
+  have heq : (ptFn (C.cut a e) (C.wt e) -
+      ptFn (nd (C.high e)) (C.wt e)) p = C.wt e := by
+    simp [hcut, hp]
   have hle := Finset.single_le_sum
     (fun i hi => C.term_apply_off_nonneg i a p hp) (Finset.mem_univ e)
   rw [heq] at hle
@@ -715,14 +736,14 @@ namespace M3Tropical
 structure NatMetricData (n m : ℕ) where
   src : Fin m → Fin n
   dst : Fin m → Fin n
-  length : Fin m → ℕ
-  length_pos : ∀ e, 0 < length e
+  len : Fin m → ℕ
+  lenP : ∀ e, 0 < len e
 
 def NatMetricData.realData {n m : ℕ} (G : NatMetricData n m) : MetricData n m where
   src := G.src
   dst := G.dst
-  length := fun e => G.length e
-  length_pos := fun e => by exact_mod_cast G.length_pos e
+  len := fun e => G.len e
+  lenP := fun e => by exact_mod_cast G.lenP e
 
 
 end M3Tropical
@@ -730,72 +751,74 @@ end M3Tropical
 
 namespace M3Tropical
 
-abbrev GridNode {n m : ℕ} (G : NatMetricData n m) :=
-  Fin n ⊕ (Σ e : Fin m, Fin (G.length e - 1))
+variable {n m : ℕ}
 
-abbrev GridSegment {n m : ℕ} (G : NatMetricData n m) :=
-  Σ e : Fin m, Fin (G.length e)
+abbrev GridNode (G : NatMetricData n m) :=
+  Fin n ⊕ (Σ e : Fin m, Fin (G.len e - 1))
 
-def gridNodePoint {n m : ℕ} (G : NatMetricData n m) :
+abbrev GridSegment (G : NatMetricData n m) :=
+  Σ e : Fin m, Fin (G.len e)
+
+def gridNodePoint (G : NatMetricData n m) :
     GridNode G → MetricPoint n m
-  | Sum.inl v => Sum.inl v
-  | Sum.inr ⟨e, j⟩ =>
-      Sum.inr (e, ⟨((j.val + 1 : ℕ) : ℝ) / (G.length e : ℝ), by
-        have hL : 0 < (G.length e : ℝ) := by exact_mod_cast G.length_pos e
-        have hj : j.val + 1 < G.length e := by omega
+  | inL v => inL v
+  | inR ⟨e, j⟩ =>
+      inR (e, ⟨((j.val + 1 : ℕ) : ℝ) / (G.len e : ℝ), by
+        have hL : 0 < (G.len e : ℝ) := by exact_mod_cast G.lenP e
+        have hj : j.val + 1 < G.len e := by omega
         constructor
         · positivity
         · apply (div_lt_one hL).mpr
           exact_mod_cast hj⟩)
 
-def gridSegmentPoint {n m : ℕ} (G : NatMetricData n m)
+def gridSegmentPoint (G : NatMetricData n m)
     (s : GridSegment G) (t : Set.Icc (0 : ℝ) 1) : MetricPoint n m :=
   metricCutPoint G.realData s.1
     ⟨(s.2.val : ℝ) + t.val, by
-      have hj : (s.2.val : ℝ) + 1 ≤ (G.length s.1 : ℝ) := by
+      have hj : (s.2.val : ℝ) + 1 ≤ (G.len s.1 : ℝ) := by
         exact_mod_cast Nat.succ_le_of_lt s.2.isLt
       exact ⟨add_nonneg (Nat.cast_nonneg _) t.property.1,
         by dsimp [NatMetricData.realData]; linarith [t.property.2]⟩⟩
 
-def gridNodePoint_injective {n m : ℕ} (G : NatMetricData n m) :
+lemma gridNodePoint_injective (G : NatMetricData n m) :
     Function.Injective (gridNodePoint G) := by
   intro a b h
   rcases a with a | ⟨e, i⟩
   · rcases b with b | ⟨f, j⟩
-    · exact congrArg Sum.inl (Sum.inl.inj h)
+    · exact cg inL (inL.inj h)
     · cases h
   · rcases b with b | ⟨f, j⟩
     · cases h
     · have he : e = f := by
-        have hh := congrArg (fun p : Fin m × Set.Ioo (0 : ℝ) 1 => p.1)
-          (Sum.inr.inj h)
+        have hh := cg (fun p : Fin m × Set.Ioo (0 : ℝ) 1 => p.1)
+          (inR.inj h)
         exact hh
       subst f
-      have hv : ((i.val + 1 : ℕ) : ℝ) / (G.length e : ℝ) =
-          ((j.val + 1 : ℕ) : ℝ) / (G.length e : ℝ) := by
-        exact congrArg (fun p : Fin m × Set.Ioo (0 : ℝ) 1 => p.2.val)
-          (Sum.inr.inj h)
-      have hL : (G.length e : ℝ) ≠ 0 := by
-        exact_mod_cast ne_of_gt (G.length_pos e)
+      have hv : ((i.val + 1 : ℕ) : ℝ) / (G.len e : ℝ) =
+          ((j.val + 1 : ℕ) : ℝ) / (G.len e : ℝ) := by
+        exact cg (fun p : Fin m × Set.Ioo (0 : ℝ) 1 => p.2.val)
+          (inR.inj h)
+      have hL : (G.len e : ℝ) ≠ 0 := by
+        exact_mod_cast ngt (G.lenP e)
       have hv' : i.val + 1 = j.val + 1 := by
-        have hmul := congrArg (fun x : ℝ => x * (G.length e : ℝ)) hv
+        have hmul := cg (fun x : ℝ => x * (G.len e : ℝ)) hv
         simp only [div_mul_cancel₀ _ hL] at hmul
         exact_mod_cast hmul
       have hij : i = j := by apply Fin.ext; omega
       subst j
       rfl
 
-def gridSegment_interior_not_node {n m : ℕ} (G : NatMetricData n m)
+lemma gridSegment_interior_not_node (G : NatMetricData n m)
     (s : GridSegment G) (t : Set.Ioo (0 : ℝ) 1) (v : GridNode G) :
     gridSegmentPoint G s ⟨t.val, ⟨t.property.1.le, t.property.2.le⟩⟩ ≠
       gridNodePoint G v := by
   intro h
-  have hL : 0 < (G.length s.1 : ℝ) := by exact_mod_cast G.length_pos s.1
-  have hj : (s.2.val : ℝ) + 1 ≤ (G.length s.1 : ℝ) := by
+  have hL : 0 < (G.len s.1 : ℝ) := by exact_mod_cast G.lenP s.1
+  have hj : (s.2.val : ℝ) + 1 ≤ (G.len s.1 : ℝ) := by
     exact_mod_cast Nat.succ_le_of_lt s.2.isLt
   have h₀ : 0 < (s.2.val : ℝ) + t.val := by
     linarith [(Nat.cast_nonneg s.2.val : (0 : ℝ) ≤ (s.2.val : ℝ)), t.property.1]
-  have h₁ : (s.2.val : ℝ) + t.val < (G.length s.1 : ℝ) := by
+  have h₁ : (s.2.val : ℝ) + t.val < (G.len s.1 : ℝ) := by
     linarith [t.property.2]
   rcases v with v | ⟨e, j⟩
   · have hh := (metricCutPoint_eq_vertex G.realData s.1 _ v).mp h
@@ -805,15 +828,15 @@ def gridSegment_interior_not_node {n m : ℕ} (G : NatMetricData n m)
     · dsimp [NatMetricData.realData] at h
       linarith
   · have hh := (metricCutPoint_eq_interior G.realData s.1 _
-        (e, ⟨((j.val + 1 : ℕ) : ℝ) / (G.length e : ℝ), by
-          have hLe : 0 < (G.length e : ℝ) := by exact_mod_cast G.length_pos e
+        (e, ⟨((j.val + 1 : ℕ) : ℝ) / (G.len e : ℝ), by
+          have hLe : 0 < (G.len e : ℝ) := by exact_mod_cast G.lenP e
           constructor
           · positivity
           · apply (div_lt_one hLe).mpr
-            exact_mod_cast (show j.val + 1 < G.length e by omega)⟩)).mp h
+            exact_mod_cast (show j.val + 1 < G.len e by omega)⟩)).mp h
     rcases hh with ⟨he, hv⟩
     cases he
-    have hne : (G.length s.1 : ℝ) ≠ 0 := ne_of_gt hL
+    have hne : (G.len s.1 : ℝ) ≠ 0 := ngt hL
     simp only [NatMetricData.realData, div_mul_cancel₀ _ hne] at hv
     have hleft : (s.2.val : ℝ) < ((j.val + 1 : ℕ) : ℝ) := by
       linarith [t.property.1]
@@ -825,7 +848,7 @@ def gridSegment_interior_not_node {n m : ℕ} (G : NatMetricData n m)
     have hright' : j.val + 1 < s.2.val + 1 := by exact_mod_cast hright
     omega
 
-def real_interval_mesh (L : ℕ) (x : ℝ) (h₀ : 0 < x) (h₁ : x < L) :
+lemma real_interval_mesh (L : ℕ) (x : ℝ) (h₀ : 0 < x) (h₁ : x < L) :
     (∃ j : Fin (L - 1), x = ((j.val + 1 : ℕ) : ℝ)) ∨
       ∃ j : Fin L, ∃ t : Set.Ioo (0 : ℝ) 1, x = (j.val : ℝ) + t.val := by
   let k := ⌊x⌋₊
@@ -844,23 +867,23 @@ def real_interval_mesh (L : ℕ) (x : ℝ) (h₀ : 0 < x) (h₁ : x < L) :
     dsimp
     ring
 
-def grid_cover {n m : ℕ} (G : NatMetricData n m) (p : MetricPoint n m) :
+lemma grid_cover (G : NatMetricData n m) (p : MetricPoint n m) :
     (∃ v : GridNode G, gridNodePoint G v = p) ∨
       ∃ s : GridSegment G, ∃ t : Set.Ioo (0 : ℝ) 1,
         gridSegmentPoint G s ⟨t.val, ⟨t.property.1.le, t.property.2.le⟩⟩ = p := by
   rcases p with v | ⟨e, t⟩
-  · exact Or.inl ⟨Sum.inl v, rfl⟩
-  · have hL : 0 < (G.length e : ℝ) := by exact_mod_cast G.length_pos e
-    have h₀ : 0 < t.val * (G.length e : ℝ) := mul_pos t.property.1 hL
-    have h₁ : t.val * (G.length e : ℝ) < G.length e := by
+  · exact Or.inl ⟨inL v, rfl⟩
+  · have hL : 0 < (G.len e : ℝ) := by exact_mod_cast G.lenP e
+    have h₀ : 0 < t.val * (G.len e : ℝ) := mul_pos t.property.1 hL
+    have h₁ : t.val * (G.len e : ℝ) < G.len e := by
       nlinarith [t.property.2]
-    rcases real_interval_mesh (G.length e) (t.val * G.length e) h₀ h₁ with h | h
+    rcases real_interval_mesh (G.len e) (t.val * G.len e) h₀ h₁ with h | h
     · obtain ⟨j, hj⟩ := h
-      refine Or.inl ⟨Sum.inr ⟨e, j⟩, ?_⟩
-      apply congrArg (fun u : Set.Ioo (0 : ℝ) 1 => Sum.inr (e, u))
+      refine Or.inl ⟨inR ⟨e, j⟩, ?_⟩
+      apply cg (fun u : Set.Ioo (0 : ℝ) 1 => inR (e, u))
       apply Subtype.ext
       dsimp [gridNodePoint]
-      apply (div_eq_iff (ne_of_gt hL)).mpr
+      apply (div_eq_iff (ngt hL)).mpr
       exact hj.symm
     · obtain ⟨j, u, hu⟩ := h
       refine Or.inr ⟨⟨e, j⟩, u, ?_⟩
@@ -872,22 +895,24 @@ end M3Tropical
 
 namespace M3Tropical
 
-def gridSegmentNode {n m : ℕ} (G : NatMetricData n m)
-    (e : Fin m) (j : Fin (G.length e + 1)) : GridNode G :=
-  if h₀ : j.val = 0 then Sum.inl (G.src e)
-  else if h₁ : j.val = G.length e then Sum.inl (G.dst e)
-  else Sum.inr ⟨e, ⟨j.val - 1, by omega⟩⟩
+variable {n m : ℕ}
 
-def gridSegmentNode_zero {n m : ℕ} (G : NatMetricData n m) (e : Fin m) :
-    gridSegmentNode G e 0 = Sum.inl (G.src e) := by
+def gridSegmentNode (G : NatMetricData n m)
+    (e : Fin m) (j : Fin (G.len e + 1)) : GridNode G :=
+  if h₀ : j.val = 0 then inL (G.src e)
+  else if h₁ : j.val = G.len e then inL (G.dst e)
+  else inR ⟨e, ⟨j.val - 1, by omega⟩⟩
+
+lemma gridSegmentNode_zero (G : NatMetricData n m) (e : Fin m) :
+    gridSegmentNode G e 0 = inL (G.src e) := by
   simp [gridSegmentNode]
 
-def gridSegmentNode_last {n m : ℕ} (G : NatMetricData n m) (e : Fin m) :
-    gridSegmentNode G e (Fin.last (G.length e)) = Sum.inl (G.dst e) := by
-  simp [gridSegmentNode, ne_of_gt (G.length_pos e)]
+lemma gridSegmentNode_last (G : NatMetricData n m) (e : Fin m) :
+    gridSegmentNode G e (Fin.last (G.len e)) = inL (G.dst e) := by
+  simp [gridSegmentNode, ngt (G.lenP e)]
 
-def gridSegmentNode_point {n m : ℕ} (G : NatMetricData n m)
-    (e : Fin m) (j : Fin (G.length e + 1)) :
+lemma gridSegmentNode_point (G : NatMetricData n m)
+    (e : Fin m) (j : Fin (G.len e + 1)) :
     gridNodePoint G (gridSegmentNode G e j) =
       metricCutPoint G.realData e
         ⟨(j.val : ℝ), ⟨Nat.cast_nonneg _, by dsimp [NatMetricData.realData]; exact_mod_cast Nat.le_of_lt_succ j.isLt⟩⟩ := by
@@ -904,31 +929,31 @@ def gridSegmentNode_point {n m : ℕ} (G : NatMetricData n m)
     apply (metricCutPoint_eq_interior _ _ _ _).mpr
     refine ⟨rfl, ?_⟩
     dsimp [gridNodePoint, NatMetricData.realData]
-    rw [div_mul_cancel₀ _ (by exact_mod_cast ne_of_gt (G.length_pos e))]
+    rw [div_mul_cancel₀ _ (by exact_mod_cast ngt (G.lenP e))]
     congr 1
     omega
 
-def gridSegmentPoint_zero {n m : ℕ} (G : NatMetricData n m)
+lemma gridSegmentPoint_zero (G : NatMetricData n m)
     (s : GridSegment G) :
     gridSegmentPoint G s ⟨0, by norm_num⟩ =
       gridNodePoint G (gridSegmentNode G s.1 s.2.castSucc) := by
   rw [gridSegmentNode_point]
   unfold gridSegmentPoint
-  apply congrArg (metricCutPoint G.realData s.1)
+  apply cg (metricCutPoint G.realData s.1)
   apply Subtype.ext
   simp
 
-def gridSegmentPoint_one {n m : ℕ} (G : NatMetricData n m)
+lemma gridSegmentPoint_one (G : NatMetricData n m)
     (s : GridSegment G) :
     gridSegmentPoint G s ⟨1, by norm_num⟩ =
       gridNodePoint G (gridSegmentNode G s.1 s.2.succ) := by
   rw [gridSegmentNode_point]
   unfold gridSegmentPoint
-  apply congrArg (metricCutPoint G.realData s.1)
+  apply cg (metricCutPoint G.realData s.1)
   apply Subtype.ext
   simp
 
-def gridSegmentPoint_node_iff {n m : ℕ} (G : NatMetricData n m)
+lemma gridSegmentPoint_node_iff (G : NatMetricData n m)
     (s : GridSegment G) (t : Set.Icc (0 : ℝ) 1) (v : GridNode G) :
     gridSegmentPoint G s t = gridNodePoint G v ↔
       (t.val = 0 ∧ gridSegmentNode G s.1 s.2.castSucc = v) ∨
@@ -957,13 +982,13 @@ namespace M3Tropical
 
 def unitClamp (x : ℝ) : ℝ := max 0 (min 1 x)
 
-def unitClamp_bounds (x : ℝ) : 0 ≤ unitClamp x ∧ unitClamp x ≤ 1 := by
+lemma unitClamp_bounds (x : ℝ) : 0 ≤ unitClamp x ∧ unitClamp x ≤ 1 := by
   unfold unitClamp
   constructor
   · exact le_max_left _ _
   · exact max_le (by norm_num) (min_le_left _ _)
 
-def unitClamp_eq_zero (x : ℝ) : unitClamp x = 0 ↔ x ≤ 0 := by
+lemma unitClamp_eq_zero (x : ℝ) : unitClamp x = 0 ↔ x ≤ 0 := by
   unfold unitClamp
   constructor
   · intro h
@@ -972,9 +997,9 @@ def unitClamp_eq_zero (x : ℝ) : unitClamp x = 0 ↔ x ≤ 0 := by
     have hh : 0 < min 1 x := lt_min (by norm_num) hx
     linarith [le_max_right (0 : ℝ) (min 1 x)]
   · intro h
-    rw [min_eq_right (by linarith), max_eq_left h]
+    rw [min_eq_right (by linarith), maxL h]
 
-def unitClamp_eq_one (x : ℝ) : unitClamp x = 1 ↔ 1 ≤ x := by
+lemma unitClamp_eq_one (x : ℝ) : unitClamp x = 1 ↔ 1 ≤ x := by
   unfold unitClamp
   constructor
   · intro h
@@ -987,25 +1012,25 @@ def unitClamp_eq_one (x : ℝ) : unitClamp x = 1 ↔ 1 ≤ x := by
     rw [min_eq_left h]
     norm_num
 
-def clip_increment_pos_one (x a : ℝ) :
+lemma clip_increment_pos_one (x a : ℝ) :
     max 0 (x + 1 - a) - max 0 (x - a) = 1 - unitClamp (a - x) := by
   unfold unitClamp
   simp only [max_def, min_def]
   split_ifs <;> linarith
 
-def clip_increment_neg_one (x a : ℝ) :
+lemma clip_increment_neg_one (x a : ℝ) :
     max 0 (x - 1 - a) - max 0 (x - a) = -unitClamp (x - a) := by
   unfold unitClamp
   simp only [max_def, min_def]
   split_ifs <;> linarith
 
-def clip_increment_pos_two (x a : ℝ) :
+lemma clip_increment_pos_two (x a : ℝ) :
     max 0 (x + 2 - a) - max 0 (x - a) = 2 * (1 - unitClamp ((a - x) / 2)) := by
   unfold unitClamp
   simp only [max_def, min_def]
   split_ifs <;> linarith
 
-def sum_fin_differences (L : ℕ) (f : Fin (L + 1) → ℝ) :
+lemma sum_fin_differences (L : ℕ) (f : Fin (L + 1) → ℝ) :
     ∑ j : Fin L, (f j.succ - f j.castSucc) = f (Fin.last L) - f 0 := by
   induction L with
   | zero => simp
@@ -1029,6 +1054,8 @@ end M3Tropical
 
 namespace M3Tropical
 
+variable {n m : ℕ}
+
 def clipTime (z δ : ℤ) (a : ℝ) : ℝ :=
   if δ = 0 then 0 else unitClamp ((a - (z : ℝ)) / (δ : ℝ))
 
@@ -1038,28 +1065,28 @@ def clipLeft (z δ : ℤ) (a : ℝ) : ℝ :=
 def clipRight (z δ : ℤ) (a : ℝ) : ℝ :=
   if 0 ≤ δ then 1 else clipTime z δ a
 
-def clipTime_bounds (z δ : ℤ) (a : ℝ) :
+lemma clipTime_bounds (z δ : ℤ) (a : ℝ) :
     0 ≤ clipTime z δ a ∧ clipTime z δ a ≤ 1 := by
   unfold clipTime
   split_ifs
   · norm_num
   · exact unitClamp_bounds _
 
-def clipLeft_bounds (z δ : ℤ) (a : ℝ) :
+lemma clipLeft_bounds (z δ : ℤ) (a : ℝ) :
     0 ≤ clipLeft z δ a ∧ clipLeft z δ a ≤ 1 := by
   unfold clipLeft
   split_ifs
   · exact clipTime_bounds _ _ _
   · norm_num
 
-def clipRight_bounds (z δ : ℤ) (a : ℝ) :
+lemma clipRight_bounds (z δ : ℤ) (a : ℝ) :
     0 ≤ clipRight z δ a ∧ clipRight z δ a ≤ 1 := by
   unfold clipRight
   split_ifs
   · norm_num
   · exact clipTime_bounds _ _ _
 
-def clipTime_zero_iff (z δ : ℤ) (a : ℝ) (hδ : δ ≠ 0) :
+lemma clipTime_zero_iff (z δ : ℤ) (a : ℝ) (hδ : δ ≠ 0) :
     clipTime z δ a = 0 ↔
       (0 < δ ∧ a ≤ (z : ℝ)) ∨ (δ < 0 ∧ (z : ℝ) ≤ a) := by
   rw [clipTime, if_neg hδ, unitClamp_eq_zero]
@@ -1083,7 +1110,7 @@ def clipTime_zero_iff (z δ : ℤ) (a : ℝ) (hδ : δ ≠ 0) :
       · exact Or.inr ⟨by linarith, hh.le⟩
       · omega
 
-def clipTime_one_iff (z δ : ℤ) (a : ℝ) (hδ : δ ≠ 0) :
+lemma clipTime_one_iff (z δ : ℤ) (a : ℝ) (hδ : δ ≠ 0) :
     clipTime z δ a = 1 ↔
       (0 < δ ∧ (z + δ : ℤ) ≤ a) ∨ (δ < 0 ∧ a ≤ (z + δ : ℤ)) := by
   rw [clipTime, if_neg hδ, unitClamp_eq_one]
@@ -1107,7 +1134,7 @@ def clipTime_one_iff (z δ : ℤ) (a : ℝ) (hδ : δ ≠ 0) :
       · linarith
       · omega
 
-def clip_cell_increment (z δ : ℤ) (a : ℝ)
+lemma clip_cell_increment (z δ : ℤ) (a : ℝ)
     (hδ : δ = 0 ∨ δ = 1 ∨ δ = -1 ∨ δ = 2) :
     max 0 ((z + δ : ℤ) - a) - max 0 ((z : ℝ) - a) =
       (δ : ℝ) * (clipRight z δ a - clipLeft z δ a) := by
@@ -1117,12 +1144,12 @@ def clip_cell_increment (z δ : ℤ) (a : ℝ)
   · simpa [clipRight, clipLeft, clipTime, div_neg, sub_eq_add_neg] using clip_increment_neg_one (z : ℝ) a
   · simpa [clipRight, clipLeft, clipTime] using clip_increment_pos_two (z : ℝ) a
 
-def meshHingePoint {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ) (a : ℝ)
-    (e : Fin m) (i : Fin (G.length e) × Bool) :
-    Set.Icc (0 : ℝ) (G.realData.length e) :=
-  let z := value (gridSegmentNode G e i.1.castSucc)
-  let δ := value (gridSegmentNode G e i.1.succ) - z
+def meshHingePoint (G : NatMetricData n m)
+    (vl : GridNode G → ℤ) (a : ℝ)
+    (e : Fin m) (i : Fin (G.len e) × Bool) :
+    Set.Icc (0 : ℝ) (G.realData.len e) :=
+  let z := vl (gridSegmentNode G e i.1.castSucc)
+  let δ := vl (gridSegmentNode G e i.1.succ) - z
   let r := if i.2 then clipRight z δ a else clipLeft z δ a
   ⟨(i.1.val : ℝ) + r, by
     have hr : 0 ≤ r ∧ r ≤ 1 := by
@@ -1130,78 +1157,78 @@ def meshHingePoint {n m : ℕ} (G : NatMetricData n m)
       split_ifs
       · exact clipRight_bounds _ _ _
       · exact clipLeft_bounds _ _ _
-    have hj : (i.1.val : ℝ) + 1 ≤ (G.length e : ℝ) := by
+    have hj : (i.1.val : ℝ) + 1 ≤ (G.len e : ℝ) := by
       exact_mod_cast Nat.succ_le_of_lt i.1.isLt
     constructor
     · exact add_nonneg (Nat.cast_nonneg _) hr.1
     · dsimp [NatMetricData.realData]
       linarith [hr.2]⟩
 
-def meshHingeWeight {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ) (e : Fin m) (i : Fin (G.length e) × Bool) : ℤ :=
-  let δ := value (gridSegmentNode G e i.1.succ) -
-    value (gridSegmentNode G e i.1.castSucc)
+def meshHingeWeight (G : NatMetricData n m)
+    (vl : GridNode G → ℤ) (e : Fin m) (i : Fin (G.len e) × Bool) : ℤ :=
+  let δ := vl (gridSegmentNode G e i.1.succ) -
+    vl (gridSegmentNode G e i.1.castSucc)
   if i.2 then -δ else δ
 
-def hinge_at_zero (a : ℝ) (ha : 0 ≤ a) : hinge a 0 = 0 := by
+lemma hinge_at_zero (a : ℝ) (ha : 0 ≤ a) : hinge a 0 = 0 := by
   unfold hinge
-  exact max_eq_left (by linarith)
+  exact maxL (by linarith)
 
-def hinge_at_end (L a : ℝ) (ha : a ≤ L) : hinge a L = L - a := by
+lemma hinge_at_end (L a : ℝ) (ha : a ≤ L) : hinge a L = L - a := by
   unfold hinge
-  exact max_eq_right (sub_nonneg.mpr ha)
+  exact maxR (sub_nonneg.mpr ha)
 
-def meshHinges_start {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ) (a : ℝ) (e : Fin m) :
+lemma meshHinges_start (G : NatMetricData n m)
+    (vl : GridNode G → ℤ) (a : ℝ) (e : Fin m) :
     edgeHinges G.realData
-      (fun f => max 0 ((value (Sum.inl (G.src f)) : ℝ) - a))
-      (meshHingePoint G value a) (meshHingeWeight G value) e 0 =
-        max 0 ((value (Sum.inl (G.src e)) : ℝ) - a) := by
-  simp [edgeHinges, hinge_at_zero _ (meshHingePoint G value a e _).property.1]
+      (fun f => max 0 ((vl (inL (G.src f)) : ℝ) - a))
+      (meshHingePoint G vl a) (meshHingeWeight G vl) e 0 =
+        max 0 ((vl (inL (G.src e)) : ℝ) - a) := by
+  simp [edgeHinges, hinge_at_zero _ (meshHingePoint G vl a e _).property.1]
 
-def meshHinges_end {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ)
-    (hδ : ∀ (e : Fin m) (j : Fin (G.length e)),
-      let δ := value (gridSegmentNode G e j.succ) -
-        value (gridSegmentNode G e j.castSucc)
+lemma meshHinges_end (G : NatMetricData n m)
+    (vl : GridNode G → ℤ)
+    (hδ : ∀ (e : Fin m) (j : Fin (G.len e)),
+      let δ := vl (gridSegmentNode G e j.succ) -
+        vl (gridSegmentNode G e j.castSucc)
       δ = 0 ∨ δ = 1 ∨ δ = -1 ∨ δ = 2)
     (a : ℝ) (e : Fin m) :
     edgeHinges G.realData
-      (fun f => max 0 ((value (Sum.inl (G.src f)) : ℝ) - a))
-      (meshHingePoint G value a) (meshHingeWeight G value) e (G.realData.length e) =
-        max 0 ((value (Sum.inl (G.dst e)) : ℝ) - a) := by
+      (fun f => max 0 ((vl (inL (G.src f)) : ℝ) - a))
+      (meshHingePoint G vl a) (meshHingeWeight G vl) e (G.realData.len e) =
+        max 0 ((vl (inL (G.dst e)) : ℝ) - a) := by
   classical
   unfold edgeHinges
-  simp only [Fintype.sum_prod_type, Fintype.sum_bool]
-  have hsum : (∑ j : Fin (G.length e),
-      ((meshHingeWeight G value e (j, true) : ℝ) *
-        hinge (meshHingePoint G value a e (j, true)).val (G.realData.length e) +
-      (meshHingeWeight G value e (j, false) : ℝ) *
-        hinge (meshHingePoint G value a e (j, false)).val (G.realData.length e))) =
-      max 0 ((value (Sum.inl (G.dst e)) : ℝ) - a) -
-        max 0 ((value (Sum.inl (G.src e)) : ℝ) - a) := by
+  simp only [FT.sum_prod_type, FT.sum_bool]
+  have hsum : (∑ j : Fin (G.len e),
+      ((meshHingeWeight G vl e (j, true) : ℝ) *
+        hinge (meshHingePoint G vl a e (j, true)).val (G.realData.len e) +
+      (meshHingeWeight G vl e (j, false) : ℝ) *
+        hinge (meshHingePoint G vl a e (j, false)).val (G.realData.len e))) =
+      max 0 ((vl (inL (G.dst e)) : ℝ) - a) -
+        max 0 ((vl (inL (G.src e)) : ℝ) - a) := by
     calc
-      _ = ∑ j : Fin (G.length e),
-          (max 0 ((value (gridSegmentNode G e j.succ) : ℝ) - a) -
-            max 0 ((value (gridSegmentNode G e j.castSucc) : ℝ) - a)) := by
+      _ = ∑ j : Fin (G.len e),
+          (max 0 ((vl (gridSegmentNode G e j.succ) : ℝ) - a) -
+            max 0 ((vl (gridSegmentNode G e j.castSucc) : ℝ) - a)) := by
         apply Finset.sum_congr rfl
         intro j hj
-        rw [hinge_at_end _ _ (meshHingePoint G value a e (j, true)).property.2,
-          hinge_at_end _ _ (meshHingePoint G value a e (j, false)).property.2]
-        have hc := clip_cell_increment (value (gridSegmentNode G e j.castSucc))
-          (value (gridSegmentNode G e j.succ) - value (gridSegmentNode G e j.castSucc))
+        rw [hinge_at_end _ _ (meshHingePoint G vl a e (j, true)).property.2,
+          hinge_at_end _ _ (meshHingePoint G vl a e (j, false)).property.2]
+        have hc := clip_cell_increment (vl (gridSegmentNode G e j.castSucc))
+          (vl (gridSegmentNode G e j.succ) - vl (gridSegmentNode G e j.castSucc))
           a (hδ e j)
-        have hz : value (gridSegmentNode G e j.castSucc) +
-            (value (gridSegmentNode G e j.succ) - value (gridSegmentNode G e j.castSucc)) =
-              value (gridSegmentNode G e j.succ) := by omega
+        have hz : vl (gridSegmentNode G e j.castSucc) +
+            (vl (gridSegmentNode G e j.succ) - vl (gridSegmentNode G e j.castSucc)) =
+              vl (gridSegmentNode G e j.succ) := by omega
         rw [hz] at hc
         rw [hc]
         simp only [meshHingeWeight, meshHingePoint, Bool.false_eq_true,
           ↓reduceIte, Int.cast_neg]
         ring
       _ = _ := by
-        rw [sum_fin_differences (G.length e)
-          (fun j => max 0 ((value (gridSegmentNode G e j) : ℝ) - a))]
+        rw [sum_fin_differences (G.len e)
+          (fun j => max 0 ((vl (gridSegmentNode G e j) : ℝ) - a))]
         simp only [gridSegmentNode_zero, gridSegmentNode_last]
   rw [hsum]
   ring
@@ -1211,20 +1238,22 @@ end M3Tropical
 
 namespace M3Tropical
 
-def gridDelta {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ) (s : GridSegment G) : ℤ :=
-  value (gridSegmentNode G s.1 s.2.succ) -
-    value (gridSegmentNode G s.1 s.2.castSucc)
+variable {n m : ℕ}
 
-def meshClipData {n m : ℕ} (G : NatMetricData n m) (value : GridNode G → ℤ) :
+def gridDelta (G : NatMetricData n m)
+    (vl : GridNode G → ℤ) (s : GridSegment G) : ℤ :=
+  vl (gridSegmentNode G s.1 s.2.succ) -
+    vl (gridSegmentNode G s.1 s.2.castSucc)
+
+def meshClipData (G : NatMetricData n m) (vl : GridNode G → ℤ) :
     ClipData (gridNodePoint G) (GridSegment G) where
-  value := value
-  low := fun s => if 0 ≤ gridDelta G value s then
+  vl := vl
+  low := fun s => if 0 ≤ gridDelta G vl s then
     gridSegmentNode G s.1 s.2.castSucc else gridSegmentNode G s.1 s.2.succ
-  high := fun s => if 0 ≤ gridDelta G value s then
+  high := fun s => if 0 ≤ gridDelta G vl s then
     gridSegmentNode G s.1 s.2.succ else gridSegmentNode G s.1 s.2.castSucc
-  weight := fun s => if 0 ≤ gridDelta G value s then
-    gridDelta G value s else -gridDelta G value s
+  wt := fun s => if 0 ≤ gridDelta G vl s then
+    gridDelta G vl s else -gridDelta G vl s
   weight_nonneg := by
     intro s
     split_ifs with h
@@ -1232,32 +1261,33 @@ def meshClipData {n m : ℕ} (G : NatMetricData n m) (value : GridNode G → ℤ
     · omega
   weight_eq := by
     intro s
-    split_ifs <;> simp only [gridDelta] <;> omega
+    split_ifs <;> simp only [gridDelta]
+    omega
   cut := fun a s => gridSegmentPoint G s
-    ⟨clipTime (value (gridSegmentNode G s.1 s.2.castSucc)) (gridDelta G value s) a,
+    ⟨clipTime (vl (gridSegmentNode G s.1 s.2.castSucc)) (gridDelta G vl s) a,
       clipTime_bounds _ _ _⟩
   cut_node := by
     intro s hw a v
-    have hne : gridDelta G value s ≠ 0 := by
+    have hne : gridDelta G vl s ≠ 0 := by
       intro heq
       simp [heq] at hw
     rw [gridSegmentPoint_node_iff]
     rw [clipTime_zero_iff _ _ _ hne, clipTime_one_iff _ _ _ hne]
-    have hz : value (gridSegmentNode G s.1 s.2.castSucc) +
-        gridDelta G value s = value (gridSegmentNode G s.1 s.2.succ) := by
+    have hz : vl (gridSegmentNode G s.1 s.2.castSucc) +
+        gridDelta G vl s = vl (gridSegmentNode G s.1 s.2.succ) := by
       unfold gridDelta
       omega
-    by_cases h : 0 ≤ gridDelta G value s
-    · have hpos : 0 < gridDelta G value s := by omega
+    by_cases h : 0 ≤ gridDelta G vl s
+    · have hpos : 0 < gridDelta G vl s := by omega
       simp [h, hpos, not_lt.mpr h, hz]
-    · have hneg : gridDelta G value s < 0 := by omega
-      simp [h, hneg, not_lt.mpr (show gridDelta G value s ≤ 0 by omega), hz,
+    · have hneg : gridDelta G vl s < 0 := by omega
+      simp [h, hneg, not_lt.mpr (show gridDelta G vl s ≤ 0 by omega), hz,
         or_comm]
 
-def meshIntegerBase {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ) (v : GridNode G) : ℤ :=
+def meshIntegerBase (G : NatMetricData n m)
+    (vl : GridNode G → ℤ) (v : GridNode G) : ℤ :=
   ∑ s : GridSegment G,
-    let δ := gridDelta G value s
+    let δ := gridDelta G vl s
     let lo := if 0 ≤ δ then gridSegmentNode G s.1 s.2.castSucc
       else gridSegmentNode G s.1 s.2.succ
     let hi := if 0 ≤ δ then gridSegmentNode G s.1 s.2.succ
@@ -1265,46 +1295,46 @@ def meshIntegerBase {n m : ℕ} (G : NatMetricData n m)
     let w := if 0 ≤ δ then δ else -δ
     (if lo = v then w else 0) - (if hi = v then w else 0)
 
-def meshIntegerBase_eq {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ) (v : GridNode G) :
-    (meshClipData G value).baseDivisor v = meshIntegerBase G value v := rfl
+lemma meshIntegerBase_eq (G : NatMetricData n m)
+    (vl : GridNode G → ℤ) (v : GridNode G) :
+    (meshClipData G vl).baseDivisor v = meshIntegerBase G vl v := rfl
 
-def mesh_cell_divisor {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ) (a : ℝ) (e : Fin m) (j : Fin (G.length e)) :
-    hingeDivisor G.realData e (meshHingePoint G value a e (j, true))
-        (meshHingeWeight G value e (j, true)) +
-      hingeDivisor G.realData e (meshHingePoint G value a e (j, false))
-        (meshHingeWeight G value e (j, false)) =
-      Finsupp.single ((meshClipData G value).cut a ⟨e, j⟩)
-        ((meshClipData G value).weight ⟨e, j⟩) -
-      Finsupp.single (gridNodePoint G ((meshClipData G value).high ⟨e, j⟩))
-        ((meshClipData G value).weight ⟨e, j⟩) := by
+lemma mesh_cell_divisor (G : NatMetricData n m)
+    (vl : GridNode G → ℤ) (a : ℝ) (e : Fin m) (j : Fin (G.len e)) :
+    hingeDivisor G.realData e (meshHingePoint G vl a e (j, true))
+        (meshHingeWeight G vl e (j, true)) +
+      hingeDivisor G.realData e (meshHingePoint G vl a e (j, false))
+        (meshHingeWeight G vl e (j, false)) =
+      ptFn ((meshClipData G vl).cut a ⟨e, j⟩)
+        ((meshClipData G vl).wt ⟨e, j⟩) -
+      ptFn (gridNodePoint G ((meshClipData G vl).high ⟨e, j⟩))
+        ((meshClipData G vl).wt ⟨e, j⟩) := by
   classical
-  let z := value (gridSegmentNode G e j.castSucc)
-  let δ := gridDelta G value ⟨e, j⟩
-  have hwT : meshHingeWeight G value e (j, true) = -δ := rfl
-  have hwF : meshHingeWeight G value e (j, false) = δ := rfl
+  let z := vl (gridSegmentNode G e j.castSucc)
+  let δ := gridDelta G vl ⟨e, j⟩
+  have hwT : meshHingeWeight G vl e (j, true) = -δ := rfl
+  have hwF : meshHingeWeight G vl e (j, false) = δ := rfl
   by_cases hδ : 0 ≤ δ
   · have hleft : metricCutPoint G.realData e
-        (meshHingePoint G value a e (j, false)) =
-          (meshClipData G value).cut a ⟨e, j⟩ := by
-      apply congrArg (metricCutPoint G.realData e)
+        (meshHingePoint G vl a e (j, false)) =
+          (meshClipData G vl).cut a ⟨e, j⟩ := by
+      apply cg (metricCutPoint G.realData e)
       apply Subtype.ext
       change (j.val : ℝ) + clipLeft z δ a = (j.val : ℝ) + clipTime z δ a
       rw [clipLeft, if_pos hδ]
     have hright : metricCutPoint G.realData e
-        (meshHingePoint G value a e (j, true)) =
+        (meshHingePoint G vl a e (j, true)) =
           gridNodePoint G (gridSegmentNode G e j.succ) := by
       rw [gridSegmentNode_point]
-      apply congrArg (metricCutPoint G.realData e)
+      apply cg (metricCutPoint G.realData e)
       apply Subtype.ext
       change (j.val : ℝ) + clipRight z δ a = ((j.val + 1 : ℕ) : ℝ)
       rw [clipRight, if_pos hδ]
       norm_num
-    have hcW : (meshClipData G value).weight ⟨e, j⟩ = δ := by
+    have hcW : (meshClipData G vl).wt ⟨e, j⟩ = δ := by
       change (if 0 ≤ δ then δ else -δ) = δ
       rw [if_pos hδ]
-    have hcH : (meshClipData G value).high ⟨e, j⟩ =
+    have hcH : (meshClipData G vl).high ⟨e, j⟩ =
         gridSegmentNode G e j.succ := by
       change (if 0 ≤ δ then _ else _) = _
       rw [if_pos hδ]
@@ -1312,24 +1342,24 @@ def mesh_cell_divisor {n m : ℕ} (G : NatMetricData n m)
       Finsupp.single_neg]
     abel
   · have hright : metricCutPoint G.realData e
-        (meshHingePoint G value a e (j, true)) =
-          (meshClipData G value).cut a ⟨e, j⟩ := by
-      apply congrArg (metricCutPoint G.realData e)
+        (meshHingePoint G vl a e (j, true)) =
+          (meshClipData G vl).cut a ⟨e, j⟩ := by
+      apply cg (metricCutPoint G.realData e)
       apply Subtype.ext
       change (j.val : ℝ) + clipRight z δ a = (j.val : ℝ) + clipTime z δ a
       rw [clipRight, if_neg hδ]
     have hleft : metricCutPoint G.realData e
-        (meshHingePoint G value a e (j, false)) =
+        (meshHingePoint G vl a e (j, false)) =
           gridNodePoint G (gridSegmentNode G e j.castSucc) := by
       rw [gridSegmentNode_point]
-      apply congrArg (metricCutPoint G.realData e)
+      apply cg (metricCutPoint G.realData e)
       apply Subtype.ext
       change (j.val : ℝ) + clipLeft z δ a = (j.val : ℝ)
       rw [clipLeft, if_neg hδ, add_zero]
-    have hcW : (meshClipData G value).weight ⟨e, j⟩ = -δ := by
+    have hcW : (meshClipData G vl).wt ⟨e, j⟩ = -δ := by
       change (if 0 ≤ δ then δ else -δ) = -δ
       rw [if_neg hδ]
-    have hcH : (meshClipData G value).high ⟨e, j⟩ =
+    have hcH : (meshClipData G vl).high ⟨e, j⟩ =
         gridSegmentNode G e j.castSucc := by
       change (if 0 ≤ δ then _ else _) = _
       rw [if_neg hδ]
@@ -1337,25 +1367,25 @@ def mesh_cell_divisor {n m : ℕ} (G : NatMetricData n m)
       Finsupp.single_neg]
     abel
 
-def meshClipData_principal {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ)
-    (hδ : ∀ (e : Fin m) (j : Fin (G.length e)),
-      let δ := value (gridSegmentNode G e j.succ) -
-        value (gridSegmentNode G e j.castSucc)
+lemma meshClipData_principal (G : NatMetricData n m)
+    (vl : GridNode G → ℤ)
+    (hδ : ∀ (e : Fin m) (j : Fin (G.len e)),
+      let δ := vl (gridSegmentNode G e j.succ) -
+        vl (gridSegmentNode G e j.castSucc)
       δ = 0 ∨ δ = 1 ∨ δ = -1 ∨ δ = 2)
-    (a : ℝ) : MetricPrincipal G.realData ((meshClipData G value).cutDivisor a) := by
+    (a : ℝ) : MetricPrincipal G.realData ((meshClipData G vl).cutDivisor a) := by
   classical
   have h := edgeHinges_principal G.realData
-    (fun v => max 0 ((value (Sum.inl v) : ℝ) - a))
-    (fun e => max 0 ((value (Sum.inl (G.src e)) : ℝ) - a))
-    (meshHingePoint G value a) (meshHingeWeight G value)
-    (meshHinges_start G value a) (meshHinges_end G value hδ a)
+    (fun v => max 0 ((vl (inL v) : ℝ) - a))
+    (fun e => max 0 ((vl (inL (G.src e)) : ℝ) - a))
+    (meshHingePoint G vl a) (meshHingeWeight G vl)
+    (meshHinges_start G vl a) (meshHinges_end G vl hδ a)
   have heq : (∑ e, ∑ i, hingeDivisor G.realData e
-      (meshHingePoint G value a e i) (meshHingeWeight G value e i)) =
-      (meshClipData G value).cutDivisor a := by
-    simp only [Fintype.sum_prod_type, Fintype.sum_bool]
+      (meshHingePoint G vl a e i) (meshHingeWeight G vl e i)) =
+      (meshClipData G vl).cutDivisor a := by
+    simp only [FT.sum_prod_type, FT.sum_bool]
     simp_rw [mesh_cell_divisor]
-    rw [ClipData.cutDivisor, Fintype.sum_sigma]
+    rw [ClipData.cutDivisor, FT.sum_sigma]
   rwa [heq] at h
 
 end M3Tropical
@@ -1363,12 +1393,14 @@ end M3Tropical
 
 namespace M3Tropical
 
-def unitClamp_of_mem {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) :
+variable {n m : ℕ}
+
+lemma unitClamp_of_mem {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) :
     unitClamp t = t := by
   unfold unitClamp
-  rw [min_eq_right ht.2, max_eq_right ht.1]
+  rw [min_eq_right ht.2, maxR ht.1]
 
-def clipTime_at_value (z δ : ℤ) (hδ : δ ≠ 0)
+lemma clipTime_at_value (z δ : ℤ) (hδ : δ ≠ 0)
     (t : Set.Icc (0 : ℝ) 1) :
     clipTime z δ ((z : ℝ) + (δ : ℝ) * t.val) = t.val := by
   rw [clipTime, if_neg hδ]
@@ -1379,55 +1411,55 @@ def clipTime_at_value (z δ : ℤ) (hδ : δ ≠ 0)
   rw [heq]
   exact unitClamp_of_mem t.property
 
-def meshClipData_hits_segment {n m : ℕ} (G : NatMetricData n m)
-    (value : GridNode G → ℤ) (s : GridSegment G)
-    (hδ : gridDelta G value s ≠ 0) (t : Set.Icc (0 : ℝ) 1) :
-    (meshClipData G value).cut
-      ((value (gridSegmentNode G s.1 s.2.castSucc) : ℝ) +
-        (gridDelta G value s : ℝ) * t.val) s = gridSegmentPoint G s t := by
+lemma meshClipData_hits_segment (G : NatMetricData n m)
+    (vl : GridNode G → ℤ) (s : GridSegment G)
+    (hδ : gridDelta G vl s ≠ 0) (t : Set.Icc (0 : ℝ) 1) :
+    (meshClipData G vl).cut
+      ((vl (gridSegmentNode G s.1 s.2.castSucc) : ℝ) +
+        (gridDelta G vl s : ℝ) * t.val) s = gridSegmentPoint G s t := by
   unfold meshClipData
   dsimp only
   congr 1
   apply Subtype.ext
   exact clipTime_at_value _ _ hδ t
 
-def mesh_positive_rank {n m : ℕ} (G : NatMetricData n m)
-    {I : Type*} (values : I → GridNode G → ℤ)
+lemma mesh_positive_rank (G : NatMetricData n m)
+    {I : Type*} (vs : I → GridNode G → ℤ)
     (d : GridNode G → ℤ) (hd : ∀ v, 0 ≤ d v)
-    (hslopes : ∀ i (e : Fin m) (j : Fin (G.length e)),
-      let δ := values i (gridSegmentNode G e j.succ) -
-        values i (gridSegmentNode G e j.castSucc)
+    (hslopes : ∀ i (e : Fin m) (j : Fin (G.len e)),
+      let δ := vs i (gridSegmentNode G e j.succ) -
+        vs i (gridSegmentNode G e j.castSucc)
       δ = 0 ∨ δ = 1 ∨ δ = -1 ∨ δ = 2)
-    (hbase : ∀ i v, 0 ≤ d v + (meshClipData G (values i)).baseDivisor v)
-    (hnode : ∀ v, ∃ i, 1 ≤ d v + (meshClipData G (values i)).incoming v)
-    (hsegment : ∀ s, ∃ i, gridDelta G (values i) s ≠ 0) :
+    (hbase : ∀ i v, 0 ≤ d v + (meshClipData G (vs i)).baseDivisor v)
+    (hnode : ∀ v, ∃ i, 1 ≤ d v + (meshClipData G (vs i)).incoming v)
+    (hsegment : ∀ s, ∃ i, gridDelta G (vs i) s ≠ 0) :
     MetricPositiveRank G.realData (nodeDivisor (gridNodePoint G) d) := by
   classical
   apply positiveRank_of_principal_family
   intro p
   rcases grid_cover G p with ⟨v, rfl⟩ | ⟨s, t, rfl⟩
   · obtain ⟨i, hi⟩ := hnode v
-    let C := meshClipData G (values i)
-    refine ⟨C.cutDivisor (values i v : ℝ),
-      meshClipData_principal G (values i) (hslopes i) (values i v : ℝ), ?_, ?_⟩
-    · exact C.effective_clipping (gridNodePoint_injective G) d hd (hbase i) (values i v : ℝ)
+    let C := meshClipData G (vs i)
+    refine ⟨C.cutDivisor (vs i v : ℝ),
+      meshClipData_principal G (vs i) (hslopes i) (vs i v : ℝ), ?_, ?_⟩
+    · exact C.effective_clipping (gridNodePoint_injective G) d hd (hbase i) (vs i v : ℝ)
     · exact C.clipping_hits_node (gridNodePoint_injective G) d v hi
   · obtain ⟨i, hi⟩ := hsegment s
-    let C := meshClipData G (values i)
-    let a := (values i (gridSegmentNode G s.1 s.2.castSucc) : ℝ) +
-      (gridDelta G (values i) s : ℝ) * t.val
+    let C := meshClipData G (vs i)
+    let a := (vs i (gridSegmentNode G s.1 s.2.castSucc) : ℝ) +
+      (gridDelta G (vs i) s : ℝ) * t.val
     let p := gridSegmentPoint G s ⟨t.val, ⟨t.property.1.le, t.property.2.le⟩⟩
     have hoff : ∀ v, gridNodePoint G v ≠ p := by
       intro v heq
       exact gridSegment_interior_not_node G s t v heq.symm
-    have hw : 0 < C.weight s := by
-      change 0 < (if 0 ≤ gridDelta G (values i) s then
-        gridDelta G (values i) s else -gridDelta G (values i) s)
+    have hw : 0 < C.wt s := by
+      change 0 < (if 0 ≤ gridDelta G (vs i) s then
+        gridDelta G (vs i) s else -gridDelta G (vs i) s)
       split_ifs <;> omega
-    refine ⟨C.cutDivisor a, meshClipData_principal G (values i) (hslopes i) a, ?_, ?_⟩
+    refine ⟨C.cutDivisor a, meshClipData_principal G (vs i) (hslopes i) a, ?_, ?_⟩
     · exact C.effective_clipping (gridNodePoint_injective G) d hd (hbase i) a
     · apply C.clipping_hits_off d p hoff s a
-      · exact meshClipData_hits_segment G (values i) s hi
+      · exact meshClipData_hits_segment G (vs i) s hi
           ⟨t.val, ⟨t.property.1.le, t.property.2.le⟩⟩
       · exact hw
 
@@ -1438,8 +1470,8 @@ namespace M3Tropical.Example
 
 open OMA.S_arxiv_2511_20805
 
-def lattice (m3Index0 : Fin 13) : LatticePoint :=
-  match m3Index0.val with
+def lattice (idx : Fin 13) : LPt :=
+  match idx.val with
   | 0 => (0, 0)
   | 1 => (0, 1)
   | 2 => (0, 2)
@@ -1455,10 +1487,10 @@ def lattice (m3Index0 : Fin 13) : LatticePoint :=
   | 12 => (4, 2)
   | _ => (0, 0)
 
-def P : Finset LatticePoint := Finset.univ.image lattice
+def P : Finset LPt := Finset.univ.image lattice
 
-def heightValues (m3Index0 : Fin 13) : ℤ :=
-  match m3Index0.val with
+def heightValues (idx : Fin 13) : ℤ :=
+  match idx.val with
   | 0 => 0
   | 1 => 0
   | 2 => 2
@@ -1474,7 +1506,7 @@ def heightValues (m3Index0 : Fin 13) : ℤ :=
   | 12 => 30
   | _ => 0
 
-def heightZ (p : LatticePoint) : ℤ :=
+def heightZ (p : LPt) : ℤ :=
   if p = (0, 2) then 2 else
   if p = (0, 3) then 8 else
   if p = (0, 4) then 16 else
@@ -1485,14 +1517,14 @@ def heightZ (p : LatticePoint) : ℤ :=
   if p = (3, 2) then 16 else
   if p = (4, 2) then 30 else 0
 
-def height (p : LatticePoint) : ℝ := heightZ p
+def height (p : LPt) : ℝ := heightZ p
 
-def height_at_lattice : ∀ i, heightZ (lattice i) = heightValues i := by decide +kernel
+lemma height_at_lattice : ∀ i, heightZ (lattice i) = heightValues i := by decide +kernel
 
-def lattice_mem (i : Fin 13) : lattice i ∈ P :=
+lemma lattice_mem (i : Fin 13) : lattice i ∈ P :=
   Finset.mem_image_of_mem lattice (Finset.mem_univ i)
 
-def mem_P_iff (p : LatticePoint) :
+lemma mem_P_iff (p : LPt) :
     p ∈ P ↔ 0 ≤ p.1 ∧ p.1 ≤ 2 * p.2 ∧ p.1 + 2 * p.2 ≤ 8 := by
   constructor
   · intro h
@@ -1506,23 +1538,23 @@ def mem_P_iff (p : LatticePoint) :
     have hy₁ : y ≤ 4 := by omega
     interval_cases x <;> interval_cases y <;> first | omega | decide +kernel
 
-def region : Set PlanePoint :=
+def region : Set Pt :=
   {x | 0 ≤ x.1 ∧ x.1 ≤ 2 * x.2 ∧ x.1 + 2 * x.2 ≤ 8}
 
-def region_convex : Convex ℝ region := by
+lemma region_convex : Convex ℝ region := by
   intro x hx y hy a b ha hb hab
   rcases hx with ⟨hx₀, hx₁, hx₂⟩
   rcases hy with ⟨hy₀, hy₁, hy₂⟩
   change 0 ≤ a * x.1 + b * y.1 ∧
     a * x.1 + b * y.1 ≤ 2 * (a * x.2 + b * y.2) ∧
     a * x.1 + b * y.1 + 2 * (a * x.2 + b * y.2) ≤ 8
-  refine ⟨add_nonneg (mul_nonneg ha hx₀) (mul_nonneg hb hy₀), ?_, ?_⟩
-  · nlinarith [mul_nonneg ha (sub_nonneg.mpr hx₁),
-      mul_nonneg hb (sub_nonneg.mpr hy₁)]
-  · nlinarith [mul_nonneg ha (sub_nonneg.mpr hx₂),
-      mul_nonneg hb (sub_nonneg.mpr hy₂)]
+  refine ⟨add_nonneg (mNN ha hx₀) (mNN hb hy₀), ?_, ?_⟩
+  · nlinarith [mNN ha (sub_nonneg.mpr hx₁),
+      mNN hb (sub_nonneg.mpr hy₁)]
+  · nlinarith [mNN ha (sub_nonneg.mpr hx₂),
+      mNN hb (sub_nonneg.mpr hy₂)]
 
-def polygon_subset_region : polygon P ⊆ region := by
+lemma polygon_subset_region : polygon P ⊆ region := by
   apply convexHull_min
   · rintro x ⟨p, hp, rfl⟩
     have h := (mem_P_iff p).mp hp
@@ -1531,35 +1563,36 @@ def polygon_subset_region : polygon P ⊆ region := by
     exact_mod_cast h
   · exact region_convex
 
-def corners : Fin 3 → LatticePoint := ![(0, 0), (0, 4), (4, 2)]
+def corners : Fin 3 → LPt := ![(0, 0), (0, 4), (4, 2)]
 
-def region_subset_polygon : region ⊆ polygon P := by
+lemma region_subset_polygon : region ⊆ polygon P := by
   intro x hx
   rcases hx with ⟨hx₀, hx₁, hx₂⟩
   let w : Fin 3 → ℝ :=
     ![1 - x.2 / 4 - x.1 / 8, x.2 / 4 - x.1 / 8, x.1 / 4]
-  let v : Fin 3 → PlanePoint := fun i => toPlane (corners i)
+  let v : Fin 3 → Pt := fun i => projP (corners i)
   have hw : ∀ i ∈ (Finset.univ : Finset (Fin 3)), 0 ≤ w i := by
     intro i hi
     fin_cases i <;> dsimp [w] <;> linarith
   have hsum : ∑ i : Fin 3, w i = 1 := by
-    norm_num [Fin.sum_univ_succ, w] <;> ring
+    norm_num [Fin.sum_univ_succ, w]; ring
   have hv : ∀ i ∈ (Finset.univ : Finset (Fin 3)), v i ∈ polygon P := by
     intro i hi
     have hmem : corners i ∈ P := by fin_cases i <;> decide +kernel
     exact subset_convexHull ℝ _ ⟨corners i, hmem, rfl⟩
-  have h := (convex_convexHull ℝ (toPlane '' (P : Set LatticePoint))).sum_mem
+  have h := (convex_convexHull ℝ (projP '' (P : Set LPt))).sum_mem
     (t := Finset.univ) (w := w) (z := v) hw hsum hv
   have hvsum : ∑ i : Fin 3, w i • v i = x := by
-    ext <;> norm_num [Fin.sum_univ_succ, w, v, corners, toPlane] <;> ring
-  change x ∈ convexHull ℝ (toPlane '' (P : Set LatticePoint))
+    ext <;> norm_num [Fin.sum_univ_succ, w, v, corners, projP]
+    ring
+  change x ∈ convexHull ℝ (projP '' (P : Set LPt))
   rw [hvsum] at h
   exact h
 
-def polygon_eq_region : polygon P = region :=
+lemma polygon_eq_region : polygon P = region :=
   Set.Subset.antisymm polygon_subset_region region_subset_polygon
 
-def full_polygon : FullLatticePolygon P := by
+lemma full_polygon : FullLatticePolygon P := by
   refine ⟨?_, ?_⟩
   · refine ⟨(0, 0), by decide +kernel, (0, 4), by decide +kernel, (4, 2), by decide +kernel, ?_⟩
     norm_num [cross]
@@ -1578,17 +1611,17 @@ namespace M3Tropical.Example
 
 open OMA.S_arxiv_2511_20805
 
-def strictRegion : Set PlanePoint :=
+def strictRegion : Set Pt :=
   {x | 0 < x.1 ∧ x.1 < 2 * x.2 ∧ x.1 + 2 * x.2 < 8}
 
-def interior_region : interior region = strictRegion := by
+lemma interior_region : interior region = strictRegion := by
   apply Set.Subset.antisymm
   · intro x hx
     obtain ⟨ε, hε, hball⟩ :=
       Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hx)
     have hhalf : 0 < ε / 2 := by positivity
     have hdist (r : ℝ) : dist (x.1 + r, x.2) x = |r| := by
-      simp [Prod.dist_eq, Real.dist_eq]
+      simp [Prod.dist_eq]
     have hplus : (x.1 + ε / 2, x.2) ∈ Metric.ball x ε := by
       rw [Metric.mem_ball, hdist, abs_of_pos hhalf]
       linarith
@@ -1599,24 +1632,24 @@ def interior_region : interior region = strictRegion := by
     rcases hball hminus with ⟨hm₀, hm₁, hm₂⟩
     change 0 < x.1 ∧ x.1 < 2 * x.2 ∧ x.1 + 2 * x.2 < 8
     refine ⟨?_, ?_, ?_⟩ <;> dsimp at * <;> linarith
-  · have h₀ : IsOpen {x : PlanePoint | 0 < x.1} :=
+  · have h₀ : IsOpen {x : Pt | 0 < x.1} :=
       isOpen_lt continuous_const continuous_fst
-    have h₁ : IsOpen {x : PlanePoint | x.1 < 2 * x.2} :=
+    have h₁ : IsOpen {x : Pt | x.1 < 2 * x.2} :=
       isOpen_lt continuous_fst (by fun_prop)
-    have h₂ : IsOpen {x : PlanePoint | x.1 + 2 * x.2 < 8} :=
+    have h₂ : IsOpen {x : Pt | x.1 + 2 * x.2 < 8} :=
       isOpen_lt (by fun_prop) continuous_const
     have hopen : IsOpen strictRegion := h₀.inter (h₁.inter h₂)
     apply interior_maximal _ hopen
     intro x hx
     exact ⟨hx.1.le, hx.2.1.le, hx.2.2.le⟩
 
-def I : Finset LatticePoint := {(1, 1), (1, 2), (1, 3), (2, 2), (3, 2)}
+def I : Finset LPt := {(1, 1), (1, 2), (1, 3), (2, 2), (3, 2)}
 
-def interior_lattice_eq : interiorLatticePoints P = I := by
+lemma interior_lattice_eq : interiorLatticePoints P = I := by
   classical
   unfold interiorLatticePoints
   calc
-    P.filter (fun p => toPlane p ∈ interior (polygon P)) =
+    P.filter (fun p => projP p ∈ interior (polygon P)) =
         P.filter (fun p => 0 < p.1 ∧ p.1 < 2 * p.2 ∧ p.1 + 2 * p.2 < 8) := by
       apply Finset.filter_congr
       intro p hp
@@ -1626,13 +1659,13 @@ def interior_lattice_eq : interiorLatticePoints P = I := by
       norm_cast
     _ = I := by decide +kernel
 
-def I_nonempty : I.Nonempty := ⟨(1, 1), by decide +kernel⟩
+lemma I_nonempty : I.Nonempty := ⟨(1, 1), by decide +kernel⟩
 
-def I_noncollinear : Noncollinear I := by
+lemma I_noncollinear : Noncollinear I := by
   refine ⟨(1, 1), by decide +kernel, (1, 2), by decide +kernel, (2, 2), by decide +kernel, ?_⟩
   norm_num [cross]
 
-def I_width_two : LatticeWidth I 2 := by
+lemma I_width_two : LatticeWidth I 2 := by
   refine ⟨?_, ?_⟩
   · refine ⟨(1, 0), by decide +kernel, ?_⟩
     decide +kernel
@@ -1656,7 +1689,7 @@ namespace M3Tropical.Example
 
 open OMA.S_arxiv_2511_20805
 
-def exposed_mem {S U : Set PlanePoint} {v : PlanePoint}
+lemma exposed_mem {S U : Set Pt} {v : Pt}
     (hU : Convex ℝ U) (hvU : v ∉ U)
     (hS : ∀ p ∈ S, p ≠ v → p ∈ U)
     (hv : v ∈ convexHull ℝ S) : v ∈ S := by
@@ -1668,7 +1701,7 @@ def exposed_mem {S U : Set PlanePoint} {v : PlanePoint}
     exact h (heq ▸ hp)
   exact hvU (convexHull_min hsub hU hv)
 
-def zero_strict_support (q : PlanePoint) (hq : q ∈ region) (hne : q ≠ (0, 0)) :
+lemma zero_strict_support (q : Pt) (hq : q ∈ region) (hne : q ≠ (0, 0)) :
     0 < q.1 + q.2 := by
   rcases hq with ⟨h₀, h₁, h₂⟩
   by_contra h
@@ -1676,7 +1709,7 @@ def zero_strict_support (q : PlanePoint) (hq : q ∈ region) (hne : q ≠ (0, 0)
   have hy : q.2 = 0 := by linarith
   exact hne (Prod.ext hx hy)
 
-def top_strict_support (q : PlanePoint) (hq : q ∈ region) (hne : q ≠ (0, 4)) :
+lemma top_strict_support (q : Pt) (hq : q ∈ region) (hne : q ≠ (0, 4)) :
     q.2 < 4 := by
   rcases hq with ⟨h₀, h₁, h₂⟩
   by_contra h
@@ -1684,7 +1717,7 @@ def top_strict_support (q : PlanePoint) (hq : q ∈ region) (hne : q ≠ (0, 4))
   have hy : q.2 = 4 := by linarith
   exact hne (Prod.ext hx hy)
 
-def right_strict_support (q : PlanePoint) (hq : q ∈ region) (hne : q ≠ (4, 2)) :
+lemma right_strict_support (q : Pt) (hq : q ∈ region) (hne : q ≠ (4, 2)) :
     q.1 < 4 := by
   rcases hq with ⟨h₀, h₁, h₂⟩
   by_contra h
@@ -1692,9 +1725,9 @@ def right_strict_support (q : PlanePoint) (hq : q ∈ region) (hne : q ≠ (4, 2
   have hy : q.2 = 2 := by linarith
   exact hne (Prod.ext hx hy)
 
-def cornerSet : Finset LatticePoint := {(0, 0), (0, 4), (4, 2)}
+def cornerSet : Finset LPt := {(0, 0), (0, 4), (4, 2)}
 
-def corner_cross (a b c : LatticePoint)
+lemma corner_cross (a b c : LPt)
     (ha : a ∈ cornerSet) (hb : b ∈ cornerSet) (hc : c ∈ cornerSet) :
     (cross (b - a) (c - a)).natAbs = 0 ∨
       (cross (b - a) (c - a)).natAbs = 16 := by
@@ -1703,15 +1736,15 @@ def corner_cross (a b c : LatticePoint)
     rcases hb with rfl | rfl | rfl <;>
     rcases hc with rfl | rfl | rfl <;> norm_num [cross]
 
-def not_double_upsilon : ¬ IsDoubleUpsilon P := by
+lemma not_double_upsilon : ¬ IsDoubleUpsilon P := by
   classical
   rintro ⟨o, u, v, hdet, hpoly⟩
   let a := o - (2 : ℤ) • u - (2 : ℤ) • v
   let b := o + (2 : ℤ) • u
   let c := o + (2 : ℤ) • v
-  let T : Finset PlanePoint := {toPlane a, toPlane b, toPlane c}
-  let S : Finset PlanePoint := {(0, 0), (0, 4), (4, 2)}
-  have hHull : convexHull ℝ (T : Set PlanePoint) = region := by
+  let T : Finset Pt := {projP a, projP b, projP c}
+  let S : Finset Pt := {(0, 0), (0, 4), (4, 2)}
+  have hHull : convexHull ℝ (T : Set Pt) = region := by
     simpa [T, a, b, c] using hpoly.symm.trans polygon_eq_region
   have hT : ∀ p ∈ T, p ∈ region := by
     intro p hp
@@ -1719,7 +1752,7 @@ def not_double_upsilon : ¬ IsDoubleUpsilon P := by
     exact subset_convexHull ℝ _ hp
   have hzero : (0, 0) ∈ T := by
     apply exposed_mem
-      (U := {q : PlanePoint | 0 < q.1 + q.2})
+      (U := {q : Pt | 0 < q.1 + q.2})
     · apply convex_halfSpace_gt
       exact ⟨by intro x y; change (x.1 + y.1) + (x.2 + y.2) =
           (x.1 + x.2) + (y.1 + y.2); ring,
@@ -1730,7 +1763,7 @@ def not_double_upsilon : ¬ IsDoubleUpsilon P := by
     · rw [hHull]
       norm_num [region]
   have htop : (0, 4) ∈ T := by
-    apply exposed_mem (U := {q : PlanePoint | q.2 < 4})
+    apply exposed_mem (U := {q : Pt | q.2 < 4})
     · exact convex_halfSpace_lt ⟨fun x y => rfl, fun r x => rfl⟩ 4
     · norm_num
     · intro p hp hne
@@ -1738,7 +1771,7 @@ def not_double_upsilon : ¬ IsDoubleUpsilon P := by
     · rw [hHull]
       norm_num [region]
   have hright : (4, 2) ∈ T := by
-    apply exposed_mem (U := {q : PlanePoint | q.1 < 4})
+    apply exposed_mem (U := {q : Pt | q.1 < 4})
     · exact convex_halfSpace_lt ⟨fun x y => rfl, fun r x => rfl⟩ 4
     · norm_num
     · intro p hp hne
@@ -1749,31 +1782,31 @@ def not_double_upsilon : ¬ IsDoubleUpsilon P := by
     simpa [S, Finset.insert_subset_iff, Finset.singleton_subset_iff]
       using And.intro hzero (And.intro htop hright)
   have hcard : T.card ≤ 3 := by
-    have h₁ := Finset.card_insert_le (toPlane a) ({toPlane b, toPlane c} : Finset PlanePoint)
-    have h₂ := Finset.card_insert_le (toPlane b) ({toPlane c} : Finset PlanePoint)
+    have h₁ := Finset.card_insert_le (projP a) ({projP b, projP c} : Finset Pt)
+    have h₂ := Finset.card_insert_le (projP b) ({projP c} : Finset Pt)
     norm_num at h₂
     dsimp [T]
     omega
   have hScard : S.card = 3 := by norm_num [S]
   have hST : S = T := Finset.eq_of_subset_of_card_le hsub (by omega)
-  have hconvert : ∀ z : LatticePoint, toPlane z ∈ S → z ∈ cornerSet := by
+  have hconvert : ∀ z : LPt, projP z ∈ S → z ∈ cornerSet := by
     intro z hz
     simp only [S, Finset.mem_insert, Finset.mem_singleton,
-      toPlane, Prod.mk.injEq] at hz
+      projP, Prod.mk.injEq] at hz
     simp only [cornerSet, Finset.mem_insert, Finset.mem_singleton, Prod.ext_iff]
     exact_mod_cast hz
   have ha : a ∈ cornerSet := hconvert a (by rw [hST]; simp [T])
   have hb : b ∈ cornerSet := hconvert b (by rw [hST]; simp [T])
   have hc : c ∈ cornerSet := hconvert c (by rw [hST]; simp [T])
   have hid : cross (b - a) (c - a) = 12 * cross u v := by
-    simp [a, b, c, cross, smul_eq_mul]
+    simp [a, b, c, cross]
     ring
-  have habs := congrArg Int.natAbs hid
+  have habs := cg Int.natAbs hid
   rw [Int.natAbs_mul, hdet] at habs
   norm_num at habs
   rcases corner_cross a b c ha hb hc with h | h <;> omega
 
-def expected_unique (d : ℕ) (h : ExpectedGonality P d) : d = 4 := by
+lemma expected_unique (d : ℕ) (h : ExpectedGonality P d) : d = 4 := by
   dsimp only [ExpectedGonality] at h
   rw [interior_lattice_eq] at h
   rcases h with h | h | h | h
@@ -1791,8 +1824,8 @@ namespace M3Tropical.Example
 
 open OMA.S_arxiv_2511_20805
 
-def vertexPositionZ (m3Index0 : Fin 16) : LatticePoint :=
-  match m3Index0.val with
+def vertexPositionZ (idx : Fin 16) : LPt :=
+  match idx.val with
   | 0 => (2, 0)
   | 1 => (-2, 2)
   | 2 => (-10, 10)
@@ -1811,10 +1844,10 @@ def vertexPositionZ (m3Index0 : Fin 16) : LatticePoint :=
   | 15 => (-14, 2)
   | _ => (2, 0)
 
-def vertexPosition (i : Fin 16) : PlanePoint := toPlane (vertexPositionZ i)
+def vertexPosition (i : Fin 16) : Pt := projP (vertexPositionZ i)
 
-def faceIndex (m3Index0 : Fin 16) (m3Index1 : Fin 3) : Fin 13 :=
-  match m3Index0.val, m3Index1.val with
+def faceIndex (idx : Fin 16) (m3Index1 : Fin 3) : Fin 13 :=
+  match idx.val, m3Index1.val with
   | 0, 0 => 0
   | 0, 1 => 1
   | 0, 2 => 6
@@ -1867,61 +1900,61 @@ def faceIndex (m3Index0 : Fin 16) (m3Index1 : Fin 3) : Fin 13 :=
 
 def faceIndices (i : Fin 16) : Finset (Fin 13) := {faceIndex i 0, faceIndex i 1, faceIndex i 2}
 
-def face (i : Fin 16) : Finset LatticePoint := (faceIndices i).image lattice
+def face (i : Fin 16) : Finset LPt := (faceIndices i).image lattice
 
-def affine (i : Fin 13) (x : PlanePoint) : ℝ :=
+def affine (i : Fin 13) (x : Pt) : ℝ :=
   (heightValues i : ℝ) + ((lattice i).1 : ℝ) * x.1 + ((lattice i).2 : ℝ) * x.2
 
-structure minimumAt (i : Fin 13) (x : PlanePoint) : Prop where
+structure minimumAt (i : Fin 13) (x : Pt) : Prop where
   le : ∀ j : Fin 13, affine i x ≤ affine j x
 
-def activeIndex (x : PlanePoint) : Finset (Fin 13) := by
+def activeIndex (x : Pt) : Finset (Fin 13) := by
   classical
   exact Finset.univ.filter (fun i => minimumAt i x)
 
-def affine_eq_tropical (i : Fin 13) (x : PlanePoint) :
+lemma affine_eq_tropical (i : Fin 13) (x : Pt) :
     tropicalTerm height (lattice i) x = affine i x := by
   simp only [tropicalTerm, height, height_at_lattice, affine]
 
-def minimum_values_equal {i j : Fin 13} {x : PlanePoint}
+lemma minimum_values_equal {i j : Fin 13} {x : Pt}
     (hi : minimumAt i x) (hj : minimumAt j x) : affine i x = affine j x :=
-  le_antisymm (hi.le j) (hj.le i)
+  leAS (hi.le j) (hj.le i)
 
-def lattice_injective : Function.Injective lattice := by decide +kernel
+lemma lattice_injective : Function.Injective lattice := by decide +kernel
 
-def face_subset (i : Fin 16) : face i ⊆ P := by
+lemma face_subset (i : Fin 16) : face i ⊆ P := by
   intro p hp
   obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hp
   exact lattice_mem j
 
-def face_card : ∀ i : Fin 16, (face i).card = 3 := by decide +kernel
+lemma face_card : ∀ i : Fin 16, (face i).card = 3 := by decide +kernel
 
-def face_area : ∀ i : Fin 16,
+lemma face_area : ∀ i : Fin 16,
     (cross (lattice (faceIndex i 1) - lattice (faceIndex i 0))
       (lattice (faceIndex i 2) - lattice (faceIndex i 0))).natAbs = 1 := by decide +kernel
 
-def face_as_triple (i : Fin 16) : face i =
+lemma face_as_triple (i : Fin 16) : face i =
     {lattice (faceIndex i 0), lattice (faceIndex i 1), lattice (faceIndex i 2)} := by
   simp [face, faceIndices]
 
-def affineZ (i : Fin 13) (x : LatticePoint) : ℤ :=
+def affineZ (i : Fin 13) (x : LPt) : ℤ :=
   heightValues i + (lattice i).1 * x.1 + (lattice i).2 * x.2
 
-def activeIndicesZ (x : LatticePoint) : Finset (Fin 13) :=
+def activeIndicesZ (x : LPt) : Finset (Fin 13) :=
   Finset.univ.filter (fun i => ∀ j : Fin 13, affineZ i x ≤ affineZ j x)
 
-def affine_toPlane (i : Fin 13) (x : LatticePoint) :
-    affine i (toPlane x) = (affineZ i x : ℝ) := by
-  simp [affine, affineZ, toPlane]
+lemma affine_toPlane (i : Fin 13) (x : LPt) :
+    affine i (projP x) = (affineZ i x : ℝ) := by
+  simp [affine, affineZ, projP]
 
-def activeIndex_toPlane (x : LatticePoint) :
-    activeIndex (toPlane x) = activeIndicesZ x := by
+lemma activeIndex_toPlane (x : LPt) :
+    activeIndex (projP x) = activeIndicesZ x := by
   classical
   ext i
   constructor
   · intro h
-    have hm : minimumAt i (toPlane x) := (Finset.mem_filter.mp h).2
-    apply Finset.mem_filter.mpr
+    have hm : minimumAt i (projP x) := (mF.mp h).2
+    apply mF.mpr
     refine ⟨Finset.mem_univ i, ?_⟩
     intro j
     have hh := hm.le j
@@ -1929,18 +1962,18 @@ def activeIndex_toPlane (x : LatticePoint) :
     exact_mod_cast hh
   · intro h
     have hm : ∀ j : Fin 13, affineZ i x ≤ affineZ j x :=
-      (Finset.mem_filter.mp h).2
-    apply Finset.mem_filter.mpr
+      (mF.mp h).2
+    apply mF.mpr
     refine ⟨Finset.mem_univ i, ?_⟩
     constructor
     intro j
     rw [affine_toPlane, affine_toPlane]
     exact_mod_cast hm j
 
-def active_z_vertices : ∀ i : Fin 16,
+lemma active_z_vertices : ∀ i : Fin 16,
     activeIndicesZ (vertexPositionZ i) = faceIndices i := by decide +kernel
 
-def active_index_vertex (i : Fin 16) :
+lemma active_index_vertex (i : Fin 16) :
     activeIndex (vertexPosition i) = faceIndices i := by
   rw [vertexPosition, activeIndex_toPlane]
   exact active_z_vertices i
@@ -1968,7 +2001,7 @@ set_option maxHeartbeats 2000000 in
 theorem vertexRows (i : Fin 13) : vertexRow i := by
   fin_cases i <;> unfold vertexRow <;> decide +kernel
 
-lemma coincident {x : PlanePoint} {i j : Fin 13} (hi : minimumAt i x) (hj : minimumAt j x) :
+lemma coincident {x : Pt} {i j : Fin 13} (hi : minimumAt i x) (hj : minimumAt j x) :
     (ux i j : ℝ) * x.1 + (uy i j : ℝ) * x.2 = uh i j := by
   have h := minimum_values_equal hi hj
   unfold affine at h
@@ -1976,7 +2009,7 @@ lemma coincident {x : PlanePoint} {i j : Fin 13} (hi : minimumAt i x) (hj : mini
   push_cast
   linear_combination -h
 
-def dispatch_increasing (x : PlanePoint) (i j k : Fin 13)
+lemma dispatch_increasing (x : Pt) (i j k : Fin 13)
     (hij : i < j) (hjk : j < k)
     (hi : minimumAt i x) (hj : minimumAt j x) (hk : minimumAt k x) :
     ∃ v : Fin 16, x = vertexPosition v := by
@@ -2002,18 +2035,18 @@ def dispatch_increasing (x : PlanePoint) (i j k : Fin 13)
     have hn : 0 ≤ (scaleD i j k : ℝ) * ((ux i q : ℝ) * scaledX i j k +
         (uy i q : ℝ) * scaledY i j k - (uh i q : ℝ) * scaleD i j k) := by
       rw [← hx, ← hy]
-      linarith only [mul_nonneg (sq_nonneg (scaleD i j k : ℝ)) hp]
+      linarith only [mNN (sq_nonneg (scaleD i j k : ℝ)) hp]
     exact_mod_cast hn)
   have h : (scaleD i j k : ℝ) ≠ 0 := by exact_mod_cast hd
   refine ⟨v, Prod.ext (mul_left_cancel₀ h ?_) (mul_left_cancel₀ h ?_)⟩
   · rw [hx]
-    simp only [vertexPosition, toPlane]
+    simp only [vertexPosition, projP]
     exact_mod_cast hv
   · rw [hy]
-    simp only [vertexPosition, toPlane]
+    simp only [vertexPosition, projP]
     exact_mod_cast hw
 
-def dispatch_distinct (x : PlanePoint) (i j k : Fin 13)
+lemma dispatch_distinct (x : Pt) (i j k : Fin 13)
     (hij : i ≠ j) (hik : i ≠ k) (hjk : j ≠ k)
     (hi : minimumAt i x) (hj : minimumAt j x) (hk : minimumAt k x) :
     ∃ v : Fin 16, x = vertexPosition v := by
@@ -2036,46 +2069,46 @@ namespace M3Tropical.Example
 
 open OMA.S_arxiv_2511_20805
 
-def mem_active_lattice_iff (i : Fin 13) (x : PlanePoint) :
+lemma mem_active_lattice_iff (i : Fin 13) (x : Pt) :
     lattice i ∈ active P height x ↔ minimumAt i x := by
   classical
   constructor
   · intro h
-    have hmin := (Finset.mem_filter.mp h).2
+    have hmin := (mF.mp h).2
     constructor
     intro j
     rw [← affine_eq_tropical i x, ← affine_eq_tropical j x]
     exact hmin (lattice j) (lattice_mem j)
   · intro h
-    apply Finset.mem_filter.mpr
+    apply mF.mpr
     refine ⟨lattice_mem i, ?_⟩
     intro p hp
     obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hp
     rw [affine_eq_tropical, affine_eq_tropical]
     exact h.le j
 
-def active_eq_image (x : PlanePoint) :
+lemma active_eq_image (x : Pt) :
     active P height x = (activeIndex x).image lattice := by
   classical
   ext p
   constructor
   · intro h
-    have hp := (Finset.mem_filter.mp h).1
+    have hp := (mF.mp h).1
     obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hp
     apply Finset.mem_image.mpr
-    exact ⟨i, Finset.mem_filter.mpr
+    exact ⟨i, mF.mpr
       ⟨Finset.mem_univ i, (mem_active_lattice_iff i x).mp h⟩, rfl⟩
   · intro h
     obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp h
-    exact (mem_active_lattice_iff i x).mpr (Finset.mem_filter.mp hi).2
+    exact (mem_active_lattice_iff i x).mpr (mF.mp hi).2
 
-def active_vertex (i : Fin 16) :
+lemma active_vertex (i : Fin 16) :
     active P height (vertexPosition i) = face i := by
   classical
   rw [active_eq_image, active_index_vertex]
   rfl
 
-def exists_vertex_of_card (x : PlanePoint) (hcard : 3 ≤ (active P height x).card) :
+lemma exists_vertex_of_card (x : Pt) (hcard : 3 ≤ (active P height x).card) :
     ∃ v : Fin 16, x = vertexPosition v := by
   classical
   rw [active_eq_image] at hcard
@@ -2084,9 +2117,9 @@ def exists_vertex_of_card (x : PlanePoint) (hcard : 3 ≤ (active P height x).ca
   obtain ⟨i, j, k, hi, hj, hk, hij, hik, hjk⟩ :=
     Finset.two_lt_card_iff.mp (show 2 < (activeIndex x).card by omega)
   exact dispatch_distinct x i j k hij hik hjk
-    (Finset.mem_filter.mp hi).2 (Finset.mem_filter.mp hj).2 (Finset.mem_filter.mp hk).2
+    (mF.mp hi).2 (mF.mp hj).2 (mF.mp hk).2
 
-def smooth_height : Smooth P height := by
+lemma smooth_height : Smooth P height := by
   classical
   intro x hcard
   obtain ⟨i, rfl⟩ := exists_vertex_of_card x hcard
@@ -2094,13 +2127,13 @@ def smooth_height : Smooth P height := by
     lattice_mem _, lattice (faceIndex i 2), lattice_mem _, ?_, face_area i⟩
   exact (active_vertex i).trans (face_as_triple i)
 
-def vertices_eq_faces :
+lemma vertices_eq_faces :
     vertices P height = Finset.univ.image face := by
   classical
   ext triangle
   constructor
   · intro h
-    obtain ⟨hsub, x, hx⟩ := Finset.mem_filter.mp h
+    obtain ⟨hsub, x, hx⟩ := mF.mp h
     have hcard : triangle.card = 3 := (Finset.mem_powersetCard.mp hsub).2
     obtain ⟨i, hi⟩ := exists_vertex_of_card x (by rw [hx, hcard])
     subst x
@@ -2108,22 +2141,22 @@ def vertices_eq_faces :
     exact Finset.mem_image.mpr ⟨i, Finset.mem_univ i, heq⟩
   · intro h
     obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp h
-    exact Finset.mem_filter.mpr
+    exact mF.mpr
       ⟨Finset.mem_powersetCard.mpr ⟨face_subset i, face_card i⟩,
         ⟨vertexPosition i, active_vertex i⟩⟩
 
 def vertexOf (i : Fin 16) : Vertex P height :=
   ⟨face i, by rw [vertices_eq_faces]; exact Finset.mem_image_of_mem face (Finset.mem_univ i)⟩
 
-def face_injective : Function.Injective face := by decide +kernel
+lemma face_injective : Function.Injective face := by decide +kernel
 
-def vertexOf_injective : Function.Injective vertexOf := by
+lemma vertexOf_injective : Function.Injective vertexOf := by
   classical
   intro i j h
   apply face_injective
-  exact congrArg Subtype.val h
+  exact cg Subtype.val h
 
-def vertexOf_surjective : Function.Surjective vertexOf := by
+lemma vertexOf_surjective : Function.Surjective vertexOf := by
   classical
   intro v
   have hv : v.val ∈ Finset.univ.image face :=
@@ -2140,7 +2173,7 @@ end M3Tropical.Example
 namespace M3Tropical.Example
 
 open OMA.S_arxiv_2511_20805
-def face_minimum_unique (i : Fin 16) (x : PlanePoint)
+lemma face_minimum_unique (i : Fin 16) (x : Pt)
     (h₀ : minimumAt (faceIndex i 0) x) (h₁ : minimumAt (faceIndex i 1) x)
     (h₂ : minimumAt (faceIndex i 2) x) : x = vertexPosition i := by
   have h : ∀ u : Fin 16, faceIndex u 0 < faceIndex u 1 ∧
@@ -2149,17 +2182,17 @@ def face_minimum_unique (i : Fin 16) (x : PlanePoint)
       faceIndex u 1 ∈ faceIndices v → faceIndex u 2 ∈ faceIndices v → v = u := by decide +kernel
   obtain ⟨v,rfl⟩ := dispatch_increasing x _ _ _ (h i).1 (h i).2 h₀ h₁ h₂
   classical
-  apply congrArg vertexPosition
+  apply cg vertexPosition
   apply hu i v
   all_goals
     rw [← active_index_vertex]
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, by assumption⟩
+    exact mF.mpr ⟨Finset.mem_univ _, by assumption⟩
 
-def location_vertex (i : Fin 16) :
-    location (vertexOf i) = vertexPosition i := by
+lemma location_vertex (i : Fin 16) :
+    locP (vertexOf i) = vertexPosition i := by
   classical
-  have hv : active P height (location (vertexOf i)) = face i := by
-    exact Classical.choose_spec (Finset.mem_filter.mp (vertexOf i).property).2
+  have hv : active P height (locP (vertexOf i)) = face i := by
+    exact Classical.choose_spec (mF.mp (vertexOf i).property).2
   apply face_minimum_unique
   · apply (mem_active_lattice_iff _ _).mp
     rw [hv, face_as_triple]
@@ -2176,8 +2209,8 @@ end M3Tropical.Example
 
 namespace M3Tropical.Example
 
-def edgePair (m3Index0 : Fin 20) : Fin 16 × Fin 16 :=
-  match m3Index0.val with
+def edgePair (idx : Fin 20) : Fin 16 × Fin 16 :=
+  match idx.val with
   | 0 => (1, 0)
   | 1 => (0, 3)
   | 2 => (2, 1)
@@ -2200,8 +2233,8 @@ def edgePair (m3Index0 : Fin 20) : Fin 16 × Fin 16 :=
   | 19 => (15, 14)
   | _ => (1, 0)
 
-def edgeLengthN (m3Index0 : Fin 20) : ℕ :=
-  match m3Index0.val with
+def edgeLengthN (idx : Fin 20) : ℕ :=
+  match idx.val with
   | 0 => 2
   | 1 => 2
   | 2 => 8
@@ -2227,8 +2260,8 @@ def edgeLengthN (m3Index0 : Fin 20) : ℕ :=
 def graph : NatMetricData 16 20 where
   src := fun e => (edgePair e).1
   dst := fun e => (edgePair e).2
-  length := edgeLengthN
-  length_pos := by decide +kernel
+  len := edgeLengthN
+  lenP := by decide +kernel
 
 
 end M3Tropical.Example
@@ -2237,8 +2270,8 @@ end M3Tropical.Example
 namespace M3Tropical.Example
 open OMA.S_arxiv_2511_20805
 
-def commonIndex (m3Index0 : Fin 20) (m3Index1 : Fin 2) : Fin 13 :=
-  match m3Index0.val, m3Index1.val with
+def commonIndex (idx : Fin 20) (m3Index1 : Fin 2) : Fin 13 :=
+  match idx.val, m3Index1.val with
   | 0, 0 => 0
   | 0, 1 => 6
   | 1, 0 => 1
@@ -2287,33 +2320,33 @@ def validPair (i j : Fin 16) : Prop :=
       (vertexPositionZ i).2 < (vertexPositionZ j).2)) ∧
     (face i ∩ face j).card = 2
 
-def valid_pairs : ∀ i j, validPair i j ↔
+lemma valid_pairs : ∀ i j, validPair i j ↔
     ∃ e : Fin 20, edgePair e = (i, j) := by
   unfold validPair
   decide +kernel
 
-def edgePair_injective : Function.Injective edgePair := by decide +kernel
+lemma edgePair_injective : Function.Injective edgePair := by decide +kernel
 
-def bounded_iff_valid (i j : Fin 16) :
+lemma bounded_iff_valid (i j : Fin 16) :
     BoundedEdge (vertexOf i, vertexOf j) ↔ validPair i j := by
   unfold BoundedEdge validPair LexLess
   simp only [location_vertex]
-  dsimp [vertexOf, vertexPosition, toPlane]
+  dsimp [vertexOf, vertexPosition, projP]
   norm_cast
 
 def edgeOf (e : Fin 20) : Edge P height :=
   ⟨(vertexOf (edgePair e).1, vertexOf (edgePair e).2),
     (bounded_iff_valid _ _).mpr ((valid_pairs _ _).mpr ⟨e, rfl⟩)⟩
 
-def edgeOf_injective : Function.Injective edgeOf := by
+lemma edgeOf_injective : Function.Injective edgeOf := by
   intro i j h
   apply edgePair_injective
-  have hpair := congrArg Subtype.val h
+  have hpair := cg Subtype.val h
   apply Prod.ext
-  · exact vertexOf_injective (congrArg Prod.fst hpair)
-  · exact vertexOf_injective (congrArg Prod.snd hpair)
+  · exact vertexOf_injective (cg Prod.fst hpair)
+  · exact vertexOf_injective (cg Prod.snd hpair)
 
-def edgeOf_surjective : Function.Surjective edgeOf := by
+lemma edgeOf_surjective : Function.Surjective edgeOf := by
   intro e
   obtain ⟨i, hi⟩ := vertexOf_surjective e.val.1
   obtain ⟨j, hj⟩ := vertexOf_surjective e.val.2
@@ -2328,29 +2361,29 @@ def edgeOf_surjective : Function.Surjective edgeOf := by
 def edgeEquiv : Fin 20 ≃ Edge P height :=
   Equiv.ofBijective edgeOf ⟨edgeOf_injective, edgeOf_surjective⟩
 
-def edge_common : ∀ e : Fin 20,
+lemma edge_common : ∀ e : Fin 20,
     face (edgePair e).1 ∩ face (edgePair e).2 =
       {lattice (commonIndex e 0), lattice (commonIndex e 1)} := by decide +kernel
 
-def common_distinct : ∀ e : Fin 20,
+lemma common_distinct : ∀ e : Fin 20,
     lattice (commonIndex e 0) ≠ lattice (commonIndex e 1) := by decide +kernel
 
-def length_from_two (e : Edge P height) (a b : LatticePoint)
-    (hab : a ≠ b) (hcommon : e.val.1.val ∩ e.val.2.val = {a, b}) :
+lemma length_from_two (e : Edge P height) (a b : LPt)
+    (_hab : a ≠ b) (hcommon : e.val.1.val ∩ e.val.2.val = {a, b}) :
     edgeLength e =
-      max |(location e.val.1).1 - (location e.val.2).1|
-        |(location e.val.1).2 - (location e.val.2).2| /
+      max |(locP e.val.1).1 - (locP e.val.2).1|
+        |(locP e.val.1).2 - (locP e.val.2).2| /
       max |(a.1 : ℝ) - (b.1 : ℝ)| |(a.2 : ℝ) - (b.2 : ℝ)| := by
   classical
   let f : Fin 2 ≃ {p // p ∈ e.val.1.val ∩ e.val.2.val} :=
-    (Fintype.equivFinOfCardEq (by simpa using e.property.2)).symm
-  change max |(location e.val.1).1 - (location e.val.2).1|
-      |(location e.val.1).2 - (location e.val.2).2| /
+    (FT.equivFinOfCardEq (by simpa using e.property.2)).symm
+  change max |(locP e.val.1).1 - (locP e.val.2).1|
+      |(locP e.val.1).2 - (locP e.val.2).2| /
       max |(((f 0).val).1 : ℝ) - (((f 1).val).1 : ℝ)|
         |(((f 0).val).2 : ℝ) - (((f 1).val).2 : ℝ)| = _
-  have h₀' : (f 0).val ∈ ({a, b} : Finset LatticePoint) :=
+  have h₀' : (f 0).val ∈ ({a, b} : Finset LPt) :=
     (Finset.ext_iff.mp hcommon (f 0).val).mp (f 0).property
-  have h₁' : (f 1).val ∈ ({a, b} : Finset LatticePoint) :=
+  have h₁' : (f 1).val ∈ ({a, b} : Finset LPt) :=
     (Finset.ext_iff.mp hcommon (f 1).val).mp (f 1).property
   have h₀ : (f 0).val = a ∨ (f 0).val = b := by
     simpa only [Finset.mem_insert, Finset.mem_singleton] using h₀'
@@ -2376,16 +2409,16 @@ def edgeDenomZ (e : Fin 20) : ℤ :=
   max |(lattice (commonIndex e 0)).1 - (lattice (commonIndex e 1)).1|
     |(lattice (commonIndex e 0)).2 - (lattice (commonIndex e 1)).2|
 
-def edge_length_integer : ∀ e : Fin 20,
+lemma edge_length_integer : ∀ e : Fin 20,
     0 < edgeDenomZ e ∧ edgeNumerZ e = (edgeLengthN e : ℤ) * edgeDenomZ e := by
   decide +kernel
 
-def edge_length (e : Fin 20) : edgeLength (edgeOf e) = (graph.length e : ℝ) := by
+lemma edge_length (e : Fin 20) : edgeLength (edgeOf e) = (graph.len e : ℝ) := by
   rw [length_from_two (edgeOf e) _ _ (common_distinct e) (edge_common e)]
-  change max |(location (vertexOf (edgePair e).1)).1 -
-      (location (vertexOf (edgePair e).2)).1|
-      |(location (vertexOf (edgePair e).1)).2 -
-      (location (vertexOf (edgePair e).2)).2| / _ = _
+  change max |(locP (vertexOf (edgePair e).1)).1 -
+      (locP (vertexOf (edgePair e).2)).1|
+      |(locP (vertexOf (edgePair e).1)).2 -
+      (locP (vertexOf (edgePair e).2)).2| / _ = _
   simp only [location_vertex]
   change max |((vertexPositionZ (edgePair e).1).1 : ℝ) -
       ((vertexPositionZ (edgePair e).2).1 : ℝ)|
@@ -2403,7 +2436,7 @@ def edge_length (e : Fin 20) : edgeLength (edgeOf e) = (graph.length e : ℝ) :=
         |((lattice (commonIndex e 0)).2 : ℝ) -
         ((lattice (commonIndex e 1)).2 : ℝ)| := by
     exact_mod_cast hz.1
-  apply (div_eq_iff (ne_of_gt hpos)).mpr
+  apply (div_eq_iff (ngt hpos)).mpr
   exact_mod_cast hz.2
 
 end M3Tropical.Example
@@ -2418,8 +2451,8 @@ def segmentOffsets (i : Fin 20) : ℕ :=
   (0x80e9c3664c17284c78d182c5090e1810100 >>> (7 * i.val)) % 128
 
 def nodeNumber : GridNode graph → Fin 62
-  | Sum.inl v => ⟨v.val, by omega⟩
-  | Sum.inr ⟨e, j⟩ => ⟨(nodeOffsets e + j.val) % 62, Nat.mod_lt _ (by norm_num)⟩
+  | inL v => ⟨v.val, by omega⟩
+  | inR ⟨e, j⟩ => ⟨(nodeOffsets e + j.val) % 62, Nat.mod_lt _ (by norm_num)⟩
 
 def segmentNumber (s : GridSegment graph) : Fin 66 :=
   ⟨(segmentOffsets s.1 + s.2.val) % 66, Nat.mod_lt _ (by norm_num)⟩
@@ -2432,7 +2465,7 @@ def potential (i : Fin 8) (v : GridNode graph) : ℤ :=
   potentialTable i (nodeNumber v)
 
 def chips (v : GridNode graph) : ℤ :=
-  if v = Sum.inl 1 then 1 else if v = Sum.inl 8 then 2 else 0
+  if v = inL 1 then 1 else if v = inL 8 then 2 else 0
 
 def nodeWitnessTable (i : Fin 62) : Fin 8 :=
   ⟨(0x93c9c49248000200000005004499249280249048000080 >>> (3 * i.val)) % 8, Nat.mod_lt _ (by decide)⟩
@@ -2444,12 +2477,12 @@ def nodeWitness (v : GridNode graph) : Fin 8 := nodeWitnessTable (nodeNumber v)
 def segmentWitness (s : GridSegment graph) : Fin 8 := segmentWitnessTable (segmentNumber s)
 
 set_option maxHeartbeats 1000000 in
-def chips_nonneg : ∀ v, 0 ≤ chips v := by decide +kernel
+lemma chips_nonneg : ∀ v, 0 ≤ chips v := by decide +kernel
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 8000000 in
-def potential_slopes (i : Fin 8) :
-    ∀ (e : Fin 20) (j : Fin (graph.length e)),
+lemma potential_slopes (i : Fin 8) :
+    ∀ (e : Fin 20) (j : Fin (graph.len e)),
       let δ := potential i (gridSegmentNode graph e j.succ) -
         potential i (gridSegmentNode graph e j.castSucc)
       δ = 0 ∨ δ = 1 ∨ δ = -1 ∨ δ = 2 := by
@@ -2457,7 +2490,7 @@ def potential_slopes (i : Fin 8) :
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 8000000 in
-def potential_effective (i : Fin 8) :
+lemma potential_effective (i : Fin 8) :
     ∀ v : GridNode graph, 0 ≤ chips v +
       (meshClipData graph (potential i)).baseDivisor v := by
   change ∀ v : GridNode graph, 0 ≤ chips v + meshIntegerBase graph (potential i) v
@@ -2465,14 +2498,14 @@ def potential_effective (i : Fin 8) :
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 8000000 in
-def segment_covered (s : GridSegment graph) :
+lemma segment_covered (s : GridSegment graph) :
     gridDelta graph (potential (segmentWitness s)) s ≠ 0 := by
   rcases s with ⟨e, j⟩
   fin_cases e <;> fin_cases j <;> decide +kernel
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
-def node_covered (v : GridNode graph) :
+lemma node_covered (v : GridNode graph) :
     1 ≤ chips v + (meshClipData graph (potential (nodeWitness v))).incoming v := by
   rcases v with v | ⟨e, j⟩
   · fin_cases v <;> decide +kernel
@@ -2487,35 +2520,35 @@ open OMA.S_arxiv_2511_20805
 def pointEquiv : MetricPoint 16 20 ≃ CurvePoint P height :=
   Equiv.sumCongr vertexEquiv (Equiv.prodCongr edgeEquiv (Equiv.refl _))
 
-def pointEquiv_vertex (v : Fin 16) :
-    pointEquiv (Sum.inl v) = Sum.inl (vertexOf v) := rfl
+lemma pointEquiv_vertex (v : Fin 16) :
+    pointEquiv (inL v) = inL (vertexOf v) := rfl
 
-def pointEquiv_interior (e : Fin 20) (t : Set.Ioo (0 : ℝ) 1) :
-    pointEquiv (Sum.inr (e, t)) = Sum.inr (edgeOf e, t) := rfl
+lemma pointEquiv_interior (e : Fin 20) (t : Set.Ioo (0 : ℝ) 1) :
+    pointEquiv (inR (e, t)) = inR (edgeOf e, t) := rfl
 
-def pointEquiv_on (e : Fin 20) (t : Set.Icc (0 : ℝ) 1) :
+lemma pointEquiv_on (e : Fin 20) (t : Set.Icc (0 : ℝ) 1) :
     pointEquiv (metricPointOn graph.realData e t) = pointOn (edgeOf e) t := by
   classical
   unfold metricPointOn pointOn
   split_ifs <;> rfl
 
-def outgoing_slope_transport (f : MetricPoint 16 20 → ℝ)
-    (p : MetricPoint 16 20) (e : Fin 20) (forward : Bool) (slope : ℤ)
-    (h : MetricSlope graph.realData f p e forward slope) :
+lemma outgoing_slope_transport (f : MetricPoint 16 20 → ℝ)
+    (p : MetricPoint 16 20) (e : Fin 20) (fw : Bool) (slope : ℤ)
+    (h : MetricSlope graph.realData f p e fw slope) :
     HasOutgoingSlope (fun q => f (pointEquiv.symm q))
-      (pointEquiv p) (edgeOf e) forward slope := by
+      (pointEquiv p) (edgeOf e) fw slope := by
   have hpoint (t : Set.Icc (0 : ℝ) 1) :
       pointOn (edgeOf e) t = pointEquiv p ↔ metricPointOn graph.realData e t = p := by
     rw [← pointEquiv_on, pointEquiv.injective.eq_iff]
-  rcases h with h | ⟨t, ht, hdir, ε, hε, hlocal⟩
+  rcases h with h | ⟨t, ht, hdir, ε, hε, hl0⟩
   · exact Or.inl ⟨by simpa only [hpoint, HasDirection, directionAvailable] using h.1, h.2⟩
   · refine Or.inr ⟨t, (hpoint t).mpr ht, hdir, ε, hε, ?_⟩
     intro q h₀ h₁
-    have hh := hlocal q h₀ h₁
+    have hh := hl0 q h₀ h₁
     simpa only [← pointEquiv_on, Equiv.symm_apply_apply, edge_length,
       NatMetricData.realData, parameterDistance, paramDistance] using hh
 
-def principal_transport (D : MetricPoint 16 20 →₀ ℤ)
+lemma principal_transport (D : MetricPoint 16 20 →₀ ℤ)
     (h : MetricPrincipal graph.realData D) :
     Principal (Finsupp.equivMapDomain pointEquiv D) := by
   classical
@@ -2543,7 +2576,7 @@ def principal_transport (D : MetricPoint 16 20 →₀ ℤ)
       ∑ x : Fin 20 × Bool, s x at hh
     exact hh
 
-def rank_transport (D : MetricPoint 16 20 →₀ ℤ)
+lemma rank_transport (D : MetricPoint 16 20 →₀ ℤ)
     (h : MetricPositiveRank graph.realData D) :
     HasPositiveRank (Finsupp.equivMapDomain pointEquiv D) := by
   classical
@@ -2554,12 +2587,12 @@ def rank_transport (D : MetricPoint 16 20 →₀ ℤ)
   · intro r
     exact hE (pointEquiv.symm r)
   · have heq : Finsupp.equivMapDomain pointEquiv
-        (D - Finsupp.single q 1 - E) =
-        Finsupp.equivMapDomain pointEquiv D - Finsupp.single (pointEquiv q) 1 -
+        (D - ptFn q 1 - E) =
+        Finsupp.equivMapDomain pointEquiv D - ptFn (pointEquiv q) 1 -
           Finsupp.equivMapDomain pointEquiv E := by
       ext r
       simp only [Finsupp.equivMapDomain_apply, Finsupp.sub_apply,
-        Finsupp.single_apply, Equiv.eq_symm_apply]
+        oneAt, Equiv.eq_symm_apply]
     rw [← heq]
     exact principal_transport _ hprincipal
 
@@ -2571,20 +2604,20 @@ open OMA.S_arxiv_2511_20805
 
 def modelDivisor : MetricPoint 16 20 →₀ ℤ := nodeDivisor (gridNodePoint graph) chips
 
-def model_rank : MetricPositiveRank graph.realData modelDivisor := by
+lemma model_rank : MetricPositiveRank graph.realData modelDivisor := by
   apply mesh_positive_rank graph potential chips chips_nonneg potential_slopes potential_effective
   · intro v
     exact ⟨nodeWitness v, node_covered v⟩
   · intro s
     exact ⟨segmentWitness s, segment_covered s⟩
 
-def model_divisor_eq :
-    modelDivisor = Finsupp.single (Sum.inl (1 : Fin 16)) 1 +
-      Finsupp.single (Sum.inl (8 : Fin 16)) 2 := by
+lemma model_divisor_eq :
+    modelDivisor = ptFn (inL (1 : Fin 16)) 1 +
+      ptFn (inL (8 : Fin 16)) 2 := by
   classical
   have hchips : chips = fun v : GridNode graph =>
-      (if v = Sum.inl 1 then 1 else 0) +
-      (if v = Sum.inl 8 then 2 else 0) := by
+      (if v = inL 1 then 1 else 0) +
+      (if v = inL 8 then 2 else 0) := by
     funext v
     dsimp [chips]
     split_ifs <;> simp_all
@@ -2593,16 +2626,16 @@ def model_divisor_eq :
   by_cases hp : ∃ v, gridNodePoint graph v = p
   · obtain ⟨v, rfl⟩ := hp
     rw [nodeDivisor_apply_node _ (gridNodePoint_injective graph)]
-    have h₁ : (Sum.inl (1 : Fin 16) : MetricPoint 16 20) = gridNodePoint graph v ↔
-        (Sum.inl 1 : GridNode graph) = v := by
+    have h₁ : (inL (1 : Fin 16) : MetricPoint 16 20) = gridNodePoint graph v ↔
+        (inL 1 : GridNode graph) = v := by
       constructor
       · intro h
         apply gridNodePoint_injective graph
         exact h
       · rintro rfl
         rfl
-    have h₈ : (Sum.inl (8 : Fin 16) : MetricPoint 16 20) = gridNodePoint graph v ↔
-        (Sum.inl 8 : GridNode graph) = v := by
+    have h₈ : (inL (8 : Fin 16) : MetricPoint 16 20) = gridNodePoint graph v ↔
+        (inL 8 : GridNode graph) = v := by
       constructor
       · intro h
         apply gridNodePoint_injective graph
@@ -2610,34 +2643,34 @@ def model_divisor_eq :
       · rintro rfl
         rfl
     rw [hchips]
-    simp only [Finsupp.add_apply, Finsupp.single_apply, h₁, h₈]
+    simp only [Finsupp.add_apply, oneAt, h₁, h₈]
     simp only [eq_comm]
   · have hoff : ∀ v, gridNodePoint graph v ≠ p := by
       intro v hv
       exact hp ⟨v, hv⟩
     rw [nodeDivisor_apply_off _ _ _ hoff]
-    have h₁ : (Sum.inl (1 : Fin 16) : MetricPoint 16 20) ≠ p := hoff (Sum.inl 1)
-    have h₈ : (Sum.inl (8 : Fin 16) : MetricPoint 16 20) ≠ p := hoff (Sum.inl 8)
-    simp [Finsupp.single_apply, h₁, h₈]
+    have h₁ : (inL (1 : Fin 16) : MetricPoint 16 20) ≠ p := hoff (inL 1)
+    have h₈ : (inL (8 : Fin 16) : MetricPoint 16 20) ≠ p := hoff (inL 8)
+    simp [h₁, h₈]
 
 def counterDivisor : Divisor P height := Finsupp.equivMapDomain pointEquiv modelDivisor
 
-def counter_divisor_eq :
-    counterDivisor = Finsupp.single (Sum.inl (vertexOf 1)) 1 +
-      Finsupp.single (Sum.inl (vertexOf 8)) 2 := by
+lemma counter_divisor_eq :
+    counterDivisor = ptFn (inL (vertexOf 1)) 1 +
+      ptFn (inL (vertexOf 8)) 2 := by
   classical
   ext p
   rw [counterDivisor, model_divisor_eq]
   simp only [Finsupp.equivMapDomain_apply, Finsupp.add_apply,
-    Finsupp.single_apply, Equiv.eq_symm_apply, pointEquiv_vertex]
+    oneAt, Equiv.eq_symm_apply, pointEquiv_vertex]
 
-def counter_effective (p : CurvePoint P height) : 0 ≤ counterDivisor p := by
+lemma counter_effective (p : CurvePoint P height) : 0 ≤ counterDivisor p := by
   classical
   rw [counter_divisor_eq]
-  simp only [Finsupp.add_apply, Finsupp.single_apply]
+  simp only [Finsupp.add_apply, oneAt]
   split_ifs <;> norm_num
 
-def counter_degree : counterDivisor.sum (fun _ a => a) = (3 : ℤ) := by
+lemma counter_degree : counterDivisor.sum (fun _ a => a) = (3 : ℤ) := by
   classical
   rw [counter_divisor_eq, Finsupp.sum_add_index]
   · simp
@@ -2646,9 +2679,9 @@ def counter_degree : counterDivisor.sum (fun _ a => a) = (3 : ℤ) := by
   · intro p hp a b
     rfl
 
-def counter_rank : HasPositiveRank counterDivisor := rank_transport modelDivisor model_rank
+lemma counter_rank : HasPositiveRank counterDivisor := rank_transport modelDivisor model_rank
 
-def root_false : ¬ (∀ (Q : Finset LatticePoint) (h : LatticePoint → ℝ),
+lemma root_false : ¬ (∀ (Q : Finset LPt) (h : LPt → ℝ),
     FullLatticePolygon Q → Smooth Q h →
       ∃ d : ℕ, ExpectedGonality Q d ∧ IsGonality Q h d) := by
   intro h

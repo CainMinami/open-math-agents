@@ -12,39 +12,34 @@ import Mathlib.Data.Fintype.BigOperators
 open OMA.S_mo_460176
 open scoped BigOperators
 
-private abbrev Good {n b : ℕ} (u : Fin n → Fin (b + 1)) : Prop :=
+variable {n b : ℕ}
+
+private abbrev Good (u : Fin n → Fin (b + 1)) : Prop :=
   ∀ i : Fin n, i.val + 1 ≤ upCount u (i.val + 1)
 
-def Q3 {n b : ℕ} (u : Fin n → Fin (b + 1)) : ℕ :=
+def Q3 (u : Fin n → Fin (b + 1)) : ℕ :=
   ∏ i : Fin n, if (u i).val = 0 then 1 else upCount u (i.val + 1) - i.val
 
-def Q0 {n b : ℕ} (u : Fin n → Fin (b + 1)) (q : ℕ) : ℕ :=
+def Q0 (u : Fin n → Fin (b + 1)) (q : ℕ) : ℕ :=
   if upCount u n = n + q ∧ Good u then Q3 u else 0
 
-abbrev Q1 {n b : ℕ} (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
+abbrev Q1 (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
     Fin (n + 1) → Fin (b + 1) :=
   Fin.snoc (α := fun _ => Fin (b + 1)) u t
 
-lemma Q2 {n b : ℕ} (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) (j : ℕ) :
+lemma Q2 (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) (j : ℕ) :
     upCount (Q1 u t) j = upCount u j + if n < j then t.val else 0 := by
   conv_lhs => rw [upCount, Fin.sum_univ_castSucc]
   simp only [Fin.val_castSucc, Fin.snoc_castSucc, Fin.val_last, Fin.snoc_last]
   rfl
 
-lemma Q6 {n b : ℕ} (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
+lemma Q6 (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
     Good (Q1 u t) ↔ Good u ∧ n + 1 ≤ upCount u (n + 1) + t.val := by
-  constructor
-  · intro h
-    refine ⟨fun i => ?_, ?_⟩
-    · have hi := h i.castSucc
-      simpa [Q2, show ¬ n < i.val + 1 by omega] using hi
-    · simpa [Q2] using h (Fin.last n)
-  · rintro ⟨h, hlast⟩ i
-    refine Fin.lastCases ?_ (fun j => ?_) i
-    · simpa [Q2] using hlast
-    · simpa [Q2, show ¬ n < j.val + 1 by omega] using h j
+  have z (i : Fin n) : ¬ n < i.val+1 := by omega
+  rw [Good,Fin.forall_fin_succ']
+  simp [Good,Q2,z]
 
-lemma Q5 {n b : ℕ} (u : Fin n → Fin (b + 1)) :
+lemma Q5 (u : Fin n → Fin (b + 1)) :
     upCount u (n + 1) = upCount u n := by
   unfold upCount
   apply Finset.sum_congr rfl
@@ -52,7 +47,7 @@ lemma Q5 {n b : ℕ} (u : Fin n → Fin (b + 1)) :
   have hi : i.val < n + 1 := by omega
   simp [hi, i.isLt]
 
-lemma Q8 {n b : ℕ} (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
+lemma Q8 (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
     Q3 (Q1 u t) =
       Q3 u * (if t.val = 0 then 1 else upCount u n + t.val - n) := by
   conv_lhs => rw [Q3, Fin.prod_univ_castSucc]
@@ -63,7 +58,7 @@ lemma Q8 {n b : ℕ} (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
   intro i _
   simp [show ¬ n < i.val + 1 by omega]
 
-lemma Q11 {n b : ℕ} {u : Fin n → Fin (b + 1)} (h : Good u) :
+lemma Q11 {u : Fin n → Fin (b + 1)} (h : Good u) :
     n ≤ upCount u n := by
   cases n with
   | zero => omega
@@ -77,29 +72,15 @@ lemma Q7 {n b q : ℕ} (hb : n + 1 + q ≤ b) (u : Fin n → Fin (b + 1)) :
   · let j := upCount u n - n
     have hu : upCount u n = n + j := by dsimp [j]; have := Q11 hg; omega
     have hprev (k : ℕ) : Q0 u k = if k = j then Q3 u else 0 := by
-      have he : (upCount u n = n + k ∧ Good u) ↔ k = j := by
-        rw [hu]
-        exact ⟨fun h => by have := h.1; omega, fun h => ⟨by omega, hg⟩⟩
-      simp only [Q0, he]
+      simp only [Q0,hu,Nat.add_right_inj,and_iff_left hg,eq_comm]
     have hnext (t : Fin (b + 1)) :
         Q0 (Q1 u t) q =
           if t.val + j = q + 1 then Q3 u * (if t.val = 0 then 1 else q + 1) else 0 := by
-      have hcount : upCount (Q1 u t) (n + 1) = n + j + t.val := by
-        simp [Q2, Q5, hu]
-      have hgood : (upCount (Q1 u t) (n + 1) = n + 1 + q ∧ Good (Q1 u t)) ↔
-          t.val + j = q + 1 := by
-        constructor
-        · rintro ⟨h, _⟩
-          omega
-        · intro h
-          refine ⟨by omega, (Q6 u t).mpr ⟨hg, ?_⟩⟩
-          rw [Q5]
-          omega
-      simp only [Q0, hgood, Q8]
-      by_cases ht : t.val + j = q + 1
-      · have hp : upCount u n + t.val - n = q + 1 := by omega
-        simp [ht, hp]
-      · simp [ht]
+      have e : (upCount (Q1 u t) (n + 1) = n + 1 + q ∧ Good (Q1 u t)) ↔ t.val+j = q+1 := by
+        rw [Q6,Q2,Q5,hu,if_pos (Nat.lt_succ_self n),and_iff_right hg]
+        omega
+      simp only [Q0,e,Q8]
+      split_ifs <;> first | rfl | (congr 1; omega)
     have hsum : (∑ k ∈ Finset.range (q + 1), Q0 u k) =
         if j ≤ q then Q3 u else 0 := by
       simp only [hprev, Finset.sum_ite_eq', Finset.mem_range, Nat.lt_succ_iff]
@@ -140,9 +121,7 @@ lemma Q9 {n b q : ℕ} (hb : n + 1 + q ≤ b) :
       Fintype.sum_prod_type_right _
     _ = ∑ u : Fin n → Fin (b + 1),
         (Q0 u (q + 1) + (q + 1) * ∑ j ∈ Finset.range (q + 1), Q0 u j) := by
-      apply Finset.sum_congr rfl
-      intro u _
-      exact Q7 hb u
+      exact Finset.sum_congr rfl fun u _ => Q7 hb u
     _ = _ := by
       rw [Finset.sum_add_distrib, ← Finset.mul_sum]
       rw [Finset.sum_comm]
@@ -162,4 +141,4 @@ lemma Q10 {n b q : ℕ} (hb : n + q ≤ b) : Q4 n b q = r n q := by
 theorem OMA.solution : type_of% @OMA.S_mo_460176.main := by
   intro n
   rw [← Q10 (n := n) (b := n) (q := 0) (by omega)]
-  simp [Q4, Q0, dyckWeight, Q3]
+  simp [Q4, Q0, dyckWeight, Q3,Good]
