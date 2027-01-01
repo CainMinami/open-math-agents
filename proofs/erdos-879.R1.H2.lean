@@ -11,182 +11,93 @@ import OMAReductions.R_erdos_879_R1
 open Finset in
 theorem OMA.solution : OMA.R_erdos_879_R1.H2 := by
   intro n q hgood hinj
-  set Ps := (Nat.primesLE (Nat.sqrt n)).filter (fun p => p * p < n) with hPs
-  have memPs : ∀ p, p ∈ Ps ↔ p.Prime ∧ p * p < n := by
-    intro p
-    rw [hPs, mem_filter, Nat.mem_primesLE]
-    constructor
-    · rintro ⟨⟨-, hp⟩, h⟩; exact ⟨hp, h⟩
-    · rintro ⟨hp, h⟩; exact ⟨⟨Nat.le_sqrt.2 h.le, hp⟩, h⟩
-  have hPr : ∀ p ∈ Ps, p.Prime ∧ p * p < n := fun p hp => (memPs p).1 hp
-  have hsq : ∀ p ∈ Ps, p ≤ Nat.sqrt n := fun p hp => Nat.le_sqrt.2 (hPr p hp).2.le
+  set Ps := (Nat.primesLE (Nat.sqrt n)).filter (fun p => p * p < n)
+  have hPr : ∀ p ∈ Ps, p.Prime ∧ p * p < n := fun p hp =>
+    ⟨Nat.prime_of_mem_primesLE (mem_filter.1 hp).1, (mem_filter.1 hp).2⟩
   have hg : ∀ p ∈ Ps, (q p).Prime ∧ p * q p ≤ n ∧ (q p = p ∨ Nat.sqrt n < q p) :=
     fun p hp => hgood p (hPr p hp).1 (hPr p hp).2
   have hi : ∀ p ∈ Ps, ∀ p' ∈ Ps, q p = q p' → p = p' :=
-    fun p hp p' hp' h => hinj p p' (hPr p hp).1 (hPr p hp).2 (hPr p' hp').1 (hPr p' hp').2 h
+    fun p hp p' hp' => hinj p p' (hPr p hp).1 (hPr p hp).2 (hPr p' hp').1 (hPr p' hp').2
   -- a small prime is never the partner of another small prime
-  have hne : ∀ p ∈ Ps, ∀ p' ∈ Ps, p ≠ p' → p ≠ q p' := by
-    intro p hp p' hp' h
-    rcases (hg p' hp').2.2 with e | e
-    · rw [e]; exact h
-    · exact (lt_of_le_of_lt (hsq p hp) e).ne
+  have hne : ∀ p ∈ Ps, ∀ p' ∈ Ps, p ≠ p' → p ≠ q p' := fun p hp p' hp' _ => by
+    have := Nat.le_sqrt.2 (hPr p hp).2.le
+    have := (hg p' hp').2.2
+    omega
   have cop : ∀ p ∈ Ps, ∀ p' ∈ Ps, p ≠ p' → Nat.Coprime (p * q p) (p' * q p') := by
     intro p hp p' hp' h
     have a := (hPr p hp).1
     have b := (hg p hp).1
     have c := (hPr p' hp').1
     have d := (hg p' hp').1
-    apply Nat.Coprime.mul_left
-    · exact Nat.Coprime.mul_right ((Nat.coprime_primes a c).2 h)
-        ((Nat.coprime_primes a d).2 (hne p hp p' hp' h))
-    · exact Nat.Coprime.mul_right
-        ((Nat.coprime_primes b c).2 (fun e => hne p' hp' p hp (Ne.symm h) e.symm))
-        ((Nat.coprime_primes b d).2 (fun e => h (hi p hp p' hp' e)))
-  set F := Ps.filter (fun p => q p ≠ p) with hF
-  set Q := F.image q with hQ
-  set T := Ps ∪ Q with hT
-  set Pr := (range n).filter Nat.Prime with hPrs
-  set R := Pr \ T with hR
-  set M := Ps.image (fun p => p * q p) with hM
-  set S := M ∪ R with hS
-  have hFPs : ∀ p ∈ F, p ∈ Ps := fun p hp => (mem_filter.1 hp).1
-  have disPQ : Disjoint Ps Q := by
-    rw [Finset.disjoint_left]
-    intro x hx hxQ
+    exact .mul_left
+      (.mul_right ((Nat.coprime_primes a c).2 h)
+        ((Nat.coprime_primes a d).2 (hne p hp p' hp' h)))
+      (.mul_right ((Nat.coprime_primes b c).2 (hne p' hp' p hp h.symm).symm)
+        ((Nat.coprime_primes b d).2 (mt (hi p hp p' hp') h)))
+  set F := Ps.filter (fun p => q p ≠ p)
+  set Pr := (range n).filter Nat.Prime
+  set R := Pr \ (Ps ∪ F.image q)
+  set M := Ps.image (fun p => p * q p)
+  have disPQ : Disjoint Ps (F.image q) := disjoint_left.2 fun x hx hxQ => by
     obtain ⟨p, hpF, rfl⟩ := mem_image.1 hxQ
-    have hp := hFPs p hpF
-    have hqp : q p ≠ p := (mem_filter.1 hpF).2
-    have h1 : Nat.sqrt n < q p := ((hg p hp).2.2).resolve_left hqp
-    have h2 := Nat.sqrt_lt.1 h1
-    have h3 := (hPr _ hx).2
-    omega
-  have sumQ : ∑ x ∈ Q, x = ∑ p ∈ F, q p :=
-    sum_image (fun p hp p' hp' h => hi p (hFPs p hp) p' (hFPs p' hp') h)
-  have hTPr : T ⊆ Pr := by
-    intro x hx
-    rw [mem_filter, mem_range]
-    rcases mem_union.1 hx with hx | hx
-    · obtain ⟨h1, h2⟩ := hPr x hx
-      refine ⟨?_, h1⟩
-      have := h1.two_le
-      nlinarith
-    · obtain ⟨p, hpF, rfl⟩ := mem_image.1 hx
-      have hp := hFPs p hpF
-      obtain ⟨h1, h2, -⟩ := hg p hp
-      refine ⟨?_, h1⟩
-      have := h1.two_le
-      have := (hPr p hp).1.two_le
-      nlinarith
-  have sumR : ∑ x ∈ R, x + (∑ x ∈ Ps, x + ∑ p ∈ F, q p) = ∑ x ∈ Pr, x := by
-    rw [← sumQ, ← sum_union disPQ]
-    exact sum_sdiff hTPr
-  have injM : ∀ p ∈ Ps, ∀ p' ∈ Ps, p * q p = p' * q p' → p = p' := by
-    intro p hp p' hp' h
-    by_contra hpp
-    have h1 := cop p hp p' hp' hpp
-    rw [← h] at h1
-    have h2 := (Nat.coprime_self _).1 h1
-    have := (hPr p hp).1.two_le
-    have := (hg p hp).1.two_le
-    nlinarith
-  have sumM : ∑ x ∈ M, x = ∑ p ∈ Ps, p * q p := sum_image injM
-  have disMR : Disjoint M R := by
-    rw [Finset.disjoint_left]
-    intro x hx hxR
+    obtain ⟨hp, hqp⟩ := mem_filter.1 hpF
+    exact hne _ hx p hp hqp rfl
+  have hTPr : Ps ∪ F.image q ⊆ Pr := union_subset
+    (fun x hx => mem_filter.2 ⟨mem_range.2 ((Nat.le_mul_self x).trans_lt (hPr x hx).2), (hPr x hx).1⟩)
+    (image_subset_iff.2 fun p hpF => by
+      have hp := (mem_filter.1 hpF).1
+      exact mem_filter.2 ⟨mem_range.2 ((lt_mul_of_one_lt_left (hg p hp).1.pos
+        (hPr p hp).1.one_lt).trans_le (hg p hp).2.1), (hg p hp).1⟩)
+  have sumR := sum_sdiff (f := fun x => x) hTPr
+  rw [sum_union disPQ,
+    sum_image fun p hp p' hp' => hi p (mem_filter.1 hp).1 p' (mem_filter.1 hp').1] at sumR
+  have injM : ∀ p ∈ Ps, ∀ p' ∈ Ps, p * q p = p' * q p' → p = p' := fun p hp p' hp' h =>
+    by_contra fun e => Nat.not_coprime_of_dvd_of_dvd (hPr p hp).1.one_lt (dvd_mul_right p _)
+      (h ▸ dvd_mul_right p _) (cop p hp p' hp' e)
+  have disMR : Disjoint M R := disjoint_left.2 fun x hx hxR => by
     obtain ⟨p, hp, rfl⟩ := mem_image.1 hx
-    have hpr : (p * q p).Prime := (mem_filter.1 (mem_sdiff.1 hxR).1).2
-    rcases Nat.prime_mul_iff.1 hpr with ⟨-, e⟩ | ⟨-, e⟩
-    · exact (hg p hp).1.one_lt.ne' e
-    · exact (hPr p hp).1.one_lt.ne' e
-  have sumS : ∑ x ∈ S, x = ∑ x ∈ M, x + ∑ x ∈ R, x := sum_union disMR
+    exact Nat.not_prime_mul (hPr p hp).1.ne_one (hg p hp).1.ne_one
+      (mem_filter.1 (mem_sdiff.1 hxR).1).2
   -- primes of R avoid every small prime and every partner
   have hRp : ∀ r ∈ R, r.Prime ∧ ∀ p ∈ Ps, r ≠ p ∧ r ≠ q p := by
     intro r hr
     obtain ⟨h1, h2⟩ := mem_sdiff.1 hr
-    refine ⟨(mem_filter.1 h1).2, fun p hp => ⟨?_, ?_⟩⟩
-    · rintro rfl; exact h2 (mem_union_left _ hp)
-    · rintro rfl
-      by_cases e : q p = p
-      · rw [e] at h2; exact h2 (mem_union_left _ hp)
-      · exact h2 (mem_union_right _ (mem_image.2 ⟨p, mem_filter.2 ⟨hp, e⟩, rfl⟩))
-  have copRM : ∀ r ∈ R, ∀ p ∈ Ps, Nat.Coprime r (p * q p) := by
-    intro r hr p hp
-    obtain ⟨h1, h2⟩ := hRp r hr
-    exact Nat.Coprime.mul_right ((Nat.coprime_primes h1 (hPr p hp).1).2 (h2 p hp).1)
-      ((Nat.coprime_primes h1 (hg p hp).1).2 (h2 p hp).2)
-  have hSsub : S ⊆ Icc 1 n := by
-    intro x hx
-    rw [mem_Icc]
-    rcases mem_union.1 hx with hx | hx
-    · obtain ⟨p, hp, rfl⟩ := mem_image.1 hx
-      have := (hPr p hp).1.two_le
-      have := (hg p hp).1.two_le
-      exact ⟨by nlinarith, (hg p hp).2.1⟩
-    · have h1 := (mem_filter.1 (mem_sdiff.1 hx).1)
-      have := h1.2.two_le
-      have := mem_range.1 h1.1
-      omega
-  have hSpw : (S : Set ℕ).Pairwise Nat.Coprime := by
-    intro x hx y hy hxy
-    rw [mem_coe] at hx hy
-    rcases mem_union.1 hx with hx | hx <;> rcases mem_union.1 hy with hy | hy
-    · obtain ⟨p, hp, rfl⟩ := mem_image.1 hx
-      obtain ⟨p', hp', rfl⟩ := mem_image.1 hy
-      exact cop p hp p' hp' (fun e => hxy (by rw [e]))
-    · obtain ⟨p, hp, rfl⟩ := mem_image.1 hx
-      exact (copRM y hy p hp).symm
-    · obtain ⟨p, hp, rfl⟩ := mem_image.1 hy
-      exact copRM x hx p hp
-    · exact (Nat.coprime_primes (hRp x hx).1 (hRp y hy).1).2 hxy
-  have hbdd : BddAbove {s : ℕ | ∃ S : Finset ℕ, S ⊆ Finset.Icc 1 n ∧
-      (S : Set ℕ).Pairwise Nat.Coprime ∧ ∑ a ∈ S, a = s} := by
-    refine ⟨∑ a ∈ Icc 1 n, a, ?_⟩
-    rintro s ⟨S', hS', -, rfl⟩
-    exact sum_le_sum_of_subset hS'
-  have hGS : ∑ x ∈ S, x ≤ OMA.S_erdos_879.G n := le_csSup hbdd ⟨S, hSsub, hSpw, rfl⟩
+    refine ⟨(mem_filter.1 h1).2, fun p hp => ⟨?_, ?_⟩⟩ <;> rintro rfl <;> apply h2
+    · exact mem_union_left _ hp
+    by_cases e : q p = p
+    · exact mem_union_left _ (e.symm ▸ hp)
+    · exact mem_union_right _ (mem_image_of_mem _ (mem_filter.2 ⟨hp, e⟩))
+  have copRM : ∀ r ∈ R, ∀ p ∈ Ps, Nat.Coprime r (p * q p) := fun r hr p hp =>
+    have h := hRp r hr
+    .mul_right ((Nat.coprime_primes h.1 (hPr p hp).1).2 (h.2 p hp).1)
+      ((Nat.coprime_primes h.1 (hg p hp).1).2 (h.2 p hp).2)
+  have hSsub : M ∪ R ⊆ Icc 1 n := union_subset
+    (image_subset_iff.2 fun p hp =>
+      mem_Icc.2 ⟨Nat.mul_pos (hPr p hp).1.pos (hg p hp).1.pos, (hg p hp).2.1⟩)
+    fun x hx => by
+      have h := mem_filter.1 (mem_sdiff.1 hx).1
+      exact mem_Icc.2 ⟨h.2.pos, (mem_range.1 h.1).le⟩
+  have hSpw : (↑(M ∪ R) : Set ℕ).Pairwise Nat.Coprime := by
+    rw [coe_union, coe_image, Set.pairwise_union]
+    refine ⟨Set.Pairwise.image cop,
+      fun x hx y hy => (Nat.coprime_primes (hRp x hx).1 (hRp y hy).1).2, ?_⟩
+    rintro _ ⟨p, hp, rfl⟩ y hy -
+    exact ⟨(copRM y hy p hp).symm, copRM y hy p hp⟩
+  have hGS : ∑ x ∈ M ∪ R, x ≤ OMA.S_erdos_879.G n :=
+    le_csSup ⟨∑ a ∈ Icc 1 n, a, by rintro _ ⟨_, h, -, rfl⟩; exact sum_le_sum_of_subset h⟩
+      ⟨_, hSsub, hSpw, rfl⟩
+  rw [sum_union disMR, sum_image injM] at hGS
   -- the count of primes up to the square root exceeds the count of small primes by at most one
   have hcard : (Nat.primesLE (Nat.sqrt n)).card ≤ Ps.card + 1 := by
-    have e : Ps.card + ((Nat.primesLE (Nat.sqrt n)).filter (fun p => ¬ p * p < n)).card =
-        (Nat.primesLE (Nat.sqrt n)).card :=
-      card_filter_add_card_filter_not (s := Nat.primesLE (Nat.sqrt n)) (fun p => p * p < n)
-    have h1 : ((Nat.primesLE (Nat.sqrt n)).filter (fun p => ¬ p * p < n)).card ≤ 1 := by
-      rw [card_le_one]
-      intro a ha b hb
-      obtain ⟨ha1, ha2⟩ := mem_filter.1 ha
-      obtain ⟨hb1, hb2⟩ := mem_filter.1 hb
-      have a1 := Nat.le_sqrt.1 (Nat.mem_primesLE.1 ha1).1
-      have b1 := Nat.le_sqrt.1 (Nat.mem_primesLE.1 hb1).1
-      have : a * a = b * b := by omega
-      exact Nat.mul_self_inj.1 this
-    omega
+    rw [← card_filter_add_card_filter_not (fun p => p * p < n)]
+    refine Nat.add_le_add_left (card_le_one.2 fun a ha b hb => ?_) _
+    simp [Nat.mem_primesLE, Nat.le_sqrt] at ha hb
+    exact Nat.mul_self_inj.1 (by omega)
   -- assemble in the reals
-  have hH : (OMA.S_erdos_879.H n : ℝ) =
-      (∑ x ∈ Pr, (x : ℝ)) + (n : ℝ) * ((Nat.primesLE (Nat.sqrt n)).card : ℝ) := by
-    rw [OMA.S_erdos_879.H, ← Nat.primesLE_card_eq_primeCounting]
-    push_cast
-    rfl
-  have hD : ∑ p ∈ Ps, (if q p = p then (n : ℝ) + (p : ℝ) - (p : ℝ) * (p : ℝ)
-        else (n : ℝ) + (p : ℝ) + (q p : ℝ) - (p : ℝ) * (q p : ℝ)) =
-      (Ps.card : ℝ) * n + ∑ p ∈ Ps, (p : ℝ) + ∑ p ∈ F, (q p : ℝ) -
-        ∑ p ∈ Ps, (p : ℝ) * (q p : ℝ) := by
-    have e1 : ∀ p ∈ Ps, (if q p = p then (n : ℝ) + (p : ℝ) - (p : ℝ) * (p : ℝ)
-        else (n : ℝ) + (p : ℝ) + (q p : ℝ) - (p : ℝ) * (q p : ℝ)) =
-        (n : ℝ) + (p : ℝ) + (if q p ≠ p then (q p : ℝ) else 0) - (p : ℝ) * (q p : ℝ) := by
-      intro p _
-      by_cases e : q p = p
-      · rw [if_pos e, if_neg (not_not.2 e), e]; ring
-      · rw [if_neg e, if_pos e]
-    rw [sum_congr rfl e1, sum_sub_distrib, sum_add_distrib, sum_add_distrib, sum_const,
-      nsmul_eq_mul, ← sum_filter]
-  have hnat := congrArg (fun m : ℕ => (m : ℝ)) sumR
-  have hS' := congrArg (fun m : ℕ => (m : ℝ)) sumS
-  have hM' := congrArg (fun m : ℕ => (m : ℝ)) sumM
-  simp only [Nat.cast_add, Nat.cast_sum, Nat.cast_mul] at hnat hS' hM'
-  have hGS' : ((∑ x ∈ S, x : ℕ) : ℝ) ≤ (OMA.S_erdos_879.G n : ℝ) := by exact_mod_cast hGS
-  have hcard' : ((Nat.primesLE (Nat.sqrt n)).card : ℝ) ≤ (Ps.card : ℝ) + 1 := by
-    exact_mod_cast hcard
-  have hn0 : (0 : ℝ) ≤ n := Nat.cast_nonneg n
-  push_cast at hGS'
-  have hnB := mul_le_mul_of_nonneg_left hcard' hn0
-  rw [hH, hD]
-  linarith
+  rw [OMA.S_erdos_879.H, ← Nat.primesLE_card_eq_primeCounting,
+    sum_congr rfl (g := fun p => (n : ℝ) + p + (if q p ≠ p then (q p : ℝ) else 0) - p * q p) ?_,
+    sum_sub_distrib, sum_add_distrib, sum_add_distrib, sum_const, nsmul_eq_mul, ← sum_filter]
+  · rify at sumR hGS hcard ⊢
+    linarith [mul_le_mul_of_nonneg_left hcard n.cast_nonneg]
+  intro p _
+  by_cases e : q p = p <;> simp [e]
