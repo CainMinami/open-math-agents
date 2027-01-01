@@ -1,35 +1,27 @@
 import OMAReductions.R_e_3mfd_homeo_np_R1
-import Mathlib
+
+-- Credit: @charlesbreeze
+-- Statement by @592pmp4wyd-dot. Reduction by @mcmorrod-web in
+-- https://github.com/lefttosolve2/open-math-agents/pull/426109
+
+-- Previous proof on main: https://github.com/lefttosolve2/open-math-agents/pull/426124
 
 open OMA.S_e_3mfd_homeo_np
-open OMA.R_e_3mfd_homeo_np_R1
-
-private theorem rep_cons_inj {m n : ℕ} {x y : List Bool}
-    (h : List.replicate m true ++ false :: x = List.replicate n true ++ false :: y) :
-    m = n ∧ x = y := by
-  induction m generalizing n with
-  | zero =>
-    cases n with
-    | zero => simpa using h
-    | succ n => simp [List.replicate_succ] at h
-  | succ m ih =>
-    cases n with
-    | zero => simp [List.replicate_succ] at h
-    | succ n =>
-      simp only [List.replicate_succ, List.cons_append, List.cons.injEq, true_and] at h
-      obtain ⟨rfl, hxy⟩ := ih h
-      exact ⟨rfl, hxy⟩
 
 theorem OMA.solution : OMA.R_e_3mfd_homeo_np_R1.H1 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · intro x y h
-    exact (rep_cons_inj h).2
-  · intro x
-    simp [pack]
+  have size (x : List Bool) : (pack x).length = 2 * x.length + 1 := by
+    simp only [pack, List.length_append, List.length_replicate, List.length_cons]
     omega
+  refine ⟨?_, size, ?_, ?_, ?_⟩
+  · intro x y h
+    have len := congrArg List.length h
+    rw [size, size] at len
+    have same : x.length = y.length := by omega
+    unfold pack at h
+    rw [same] at h
+    exact (List.cons.inj (List.append_inj_right h rfl)).2
   · intro w v
     simp [fixedBits]
-  · intro T
-    exact ⟨Homeomorph.refl _⟩
-  · intro T U ⟨e⟩
+  · exact fun T => ⟨Homeomorph.refl (Realization T)⟩
+  · rintro T U ⟨e⟩
     exact ⟨e.symm⟩
