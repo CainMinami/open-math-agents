@@ -1,50 +1,76 @@
 import OMAReductions.R_oeis_a285786_R2_H2_R1_H2_R1
+import Mathlib
 
-namespace OMA.PrimeOffsets
+-- Credit: @charlesbreeze
+-- Credit: @eoin-or for the R2 equivalence and the trial division approach.
+-- Source: https://oeis.org/A285786
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/2edb8b06bafab159910943b68901942cfd3afa14/reductions/oeis-a285786.R2.lean
+-- Throughout this interval the first 26 odd numbers above the lower
+-- endpoint suffice. Lean finds the offset and checks divisibility itself.
 
--- Seven bits per entry encode the offset from the strict lower endpoint.
-def candidate (i : ℕ) :=
-  2 * (550+i)^2 + (((0x281062408b1e5cd830a54587122cc853644d83323d3850624f833a04a8f022459d122459506753852e0c581120c28506644970a54a8b066c3890a34283223c1851244683220448f022c1870a9c08b12141953a6c4990a0c5970a1c18902245811e5c289062ca853a0cd812a14889122ca8b160ce93362c0b3120459d0a74b85060c0830a147913a2508d160c5971e0448b3a2428d12142853665485166d68112443950a644830e3cea5062459d3a04d8f02b449d0a2cc830a2c18f0254a8d16bc285067c18926247871e0cb892a041830a247851e24389125c4a1020c4873a24583164c48902a4181067498b1e2c5912e442853a540953a1cb85022448b1e2e08b122c18b0a5c78106145851e0578932144810614083121d39d3e2c58512148911e0428902442810a2c08346054a31a3ce81365518b162c18f322448b0a44095062ce8932a4e9136145836674285163c899160cc891264b890274a85226c0832a65d8b020c487122468906142950e2428d2a749954e2c4910a2428106542892a747850244b9d120c2830a053891a7448b12743891e04189025c78d122c68b2a1c489022c58b064468b1614583260c2812e14b85121ce8f022419106142a71204185027418b120c28b4e141891a0c2810a2498f06042970e44581123c0890634589 : ℕ) >>> (7*i)) % 128)
+private def nearbyPrime (n : ℕ) : Bool :=
+  (List.range 26).any fun j =>
+    let p := 2 * (n-1)^2 + (2*j+1)
+    (List.range 777).all fun i =>
+      let d := 2*i+3
+      !Nat.ble (d*d) p || !Nat.beq (p%d) 0
 
-def valid (i : ℕ) : Bool :=
-  let p := candidate i
-  2*(550+i)^2 < p && p ≤ 2*(551+i)^2 && Nat.gcd p (Nat.factorial 1556) == 1
+set_option maxRecDepth 6000 in
+set_option maxHeartbeats 6000000 in
+private theorem coveredBlock (i : Fin 11) : ∀ j : Fin 25,
+    nearbyPrime (551 + 50*i.val + 2*j.val) = true := by
+  fin_cases i <;> decide +kernel
 
-set_option maxRecDepth 4096 in
-lemma table : (List.range 550).all valid = true := by decide +kernel
-
-lemma prime {p : ℕ} (h : 1 < p) (hu : p < 1556^2)
-    (hg : Nat.gcd p (Nat.factorial 1556) = 1) : p.Prime := by
-  by_contra hn
-  have hp := Nat.minFac_prime (by omega : p ≠ 1)
-  have he := Nat.minFac_sq_le_self (by omega : 0 < p) hn
-  have hl : p.minFac ≤ 1556 := by nlinarith
-  have hd := Nat.dvd_gcd (Nat.minFac_dvd p) (hp.dvd_factorial.mpr hl)
-  rw [hg] at hd
-  exact hp.not_dvd_one hd
-
-lemma interval (n : ℕ) (hl : 550 < n) (hu : n ≤ 1100) :
-    ∃ p : ℕ, p.Prime ∧ 2*(n-1)^2 < p ∧ p ∣ Nat.choose (2*n^2) (n^2) := by
-  have h := List.all_eq_true.mp table (n-551) (List.mem_range.mpr (by omega))
-  simp only [valid, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
-    show 550+(n-551)=n-1 by omega, show 551+(n-551)=n by omega] at h
-  obtain ⟨⟨ha,hb⟩,hc⟩ := h
-  let p := candidate (n-551)
-  have big : n^2 < p := by
-    have h1 : n = (n-1)+1 := by omega
-    have h2 : 550 ≤ n-1 := by omega
-    refine lt_of_le_of_lt ?_ ha
-    conv_lhs => rw [h1]
-    nlinarith
-  have hp : p.Prime := prime (by nlinarith) (by
-    change candidate (n-551) < _
-    nlinarith [Nat.pow_le_pow_left hu 2]) hc
-  refine ⟨p,hp,ha,?_⟩
-  rw [two_mul]
-  exact hp.dvd_choose_add big big (by rw [← two_mul]; exact hb)
-
-end OMA.PrimeOffsets
+private theorem intervalPrime (n : ℕ) (lo : 550 < n) (hi : n ≤ 1100) (odd : Odd n) :
+    ∃ p : ℕ, Nat.Prime p ∧ 2 * (n-1)^2 < p ∧ p ≤ 2*n^2 := by
+  obtain ⟨k, hk⟩ := odd
+  let i : Fin 11 := ⟨(k-275)/25, by omega⟩
+  let j : Fin 25 := ⟨(k-275)%25, by omega⟩
+  have h := coveredBlock i j
+  rw [show 551 + 50*i.val + 2*j.val = n by dsimp [i,j]; omega,
+      nearbyPrime, List.any_eq_true] at h
+  obtain ⟨t, ht, test⟩ := h
+  have ht' := List.mem_range.mp ht
+  let p := 2 * (n-1)^2 + (2*t+1)
+  have large : 2 * (n-1)^2 < p := by unfold p; omega
+  have le : p ≤ 2 * n^2 := by
+    have e : (n-1)^2 + 2*n = n^2 + 1 := by
+      cases n with
+      | zero => omega
+      | succ m => simp only [Nat.succ_eq_add_one, Nat.add_sub_cancel]; ring
+    unfold p
+    omega
+  refine ⟨p, ?_, large, le⟩
+  have hp : 2 ≤ p := by
+    have : 1 ≤ (n-1)^2 := Nat.one_le_pow _ _ (by omega)
+    omega
+  by_contra hnp
+  let d := p.minFac
+  have primeD : d.Prime := Nat.minFac_prime (by omega : p ≠ 1)
+  have d2 : 2 ≤ d := primeD.two_le
+  have div : p % d = 0 := Nat.dvd_iff_mod_eq_zero.mp (Nat.minFac_dvd p)
+  have dne : d ≠ 2 := by
+    intro h2
+    rw [h2] at div
+    unfold p at div
+    omega
+  have parity := primeD.mod_two_eq_one_iff_ne_two.mpr dne
+  have sq : d * d ≤ p := by
+    rw [← pow_two]
+    exact Nat.minFac_sq_le_self (by omega) hnp
+  have pmax : p ≤ 2420000 := le.trans (Nat.mul_le_mul_left 2 (Nat.pow_le_pow_left hi 2))
+  have small : d < 1557 := by
+    by_contra! bad
+    have := Nat.mul_le_mul bad bad
+    omega
+  let r := (d-3)/2
+  have idx : 2*r+3 = d := by omega
+  have t0 := List.all_eq_true.mp test r (List.mem_range.mpr (by omega))
+  change (!Nat.ble ((2*r+3)*(2*r+3)) p || !Nat.beq (p%(2*r+3)) 0) = true at t0
+  rw [idx, Nat.ble_eq.mpr sq, Nat.beq_eq.mpr div] at t0
+  exact Bool.false_ne_true t0
 
 theorem OMA.solution : OMA.R_oeis_a285786_R2_H2_R1_H2_R1.H1 := by
-  intro n hl hu _ _ _
-  exact OMA.PrimeOffsets.interval n hl hu
+  intro n lo hi odd _ _
+  exact (OMA.R_oeis_a285786_R2.exists_prime_in_interval_iff_dvd_centralBinom
+    (n := n) (by omega)).mp (intervalPrime n lo hi odd)
