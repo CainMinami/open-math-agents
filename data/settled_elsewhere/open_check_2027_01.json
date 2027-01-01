@@ -1,0 +1,65 @@
+{
+  "about": "Open problems of the catalogue found already settled elsewhere by the check of every open problem that contributors began on 1 Jan 2027. Each was found by a contributor or a cross-check, then compared with its source and with the Lean statement here by two AI-assisted readings; not read by a person. scripts/build_data.mjs relabels them known results. \"from\": work merged on these problems before then keeps the open-problem points (lib/points.ts `was`), so no credit already earned or shown drops; it must not be earlier than the deploy that ships this file.",
+  "entries": {
+    "mo-9731": {
+      "reason": "Settled, in the negative: no f in Q[x,y] has f(Z×Z) = {0, 1, 2, ...}, so the statement here, that one exists, is false. Lean proof in Luke Sernau's public edition of the 41 Alpöge–Anonymous–Claude results (18 Dec 2026), theorem range_eval_int_ne_range_nat; A. V. Sutherland's independent check of that edition reports that it passes, with the standard axioms only.",
+      "source": "https://math.mit.edu/~drew/abc-lean/",
+      "evidence": [
+        "https://mathoverflow.net/questions/9731",
+        "https://www.math.uwaterloo.ca/~mrubinst/alpoge_41_statements/",
+        "https://math.mit.edu/~drew/abc-lean/",
+        "https://github.com/lsernau/abc-lean"
+      ],
+      "date": "2027-01-01",
+      "from": "2027-01-02T18:00:00Z"
+    },
+    "mo-21003": {
+      "reason": "Settled, in the negative: no polynomial with rational coefficients maps Q×Q bijectively onto Q, so the statement here, that one exists, is false. Lean proof in Luke Sernau's public edition of the 41 Alpöge–Anonymous–Claude results (18 Dec 2026), theorem not_bijective_eval_rat; A. V. Sutherland's independent check of that edition reports that it passes, with the standard axioms only.",
+      "source": "https://math.mit.edu/~drew/abc-lean/",
+      "evidence": [
+        "https://mathoverflow.net/questions/21003",
+        "https://www.math.uwaterloo.ca/~mrubinst/alpoge_41_statements/",
+        "https://math.mit.edu/~drew/abc-lean/",
+        "https://github.com/lsernau/abc-lean"
+      ],
+      "date": "2027-01-01",
+      "from": "2027-01-02T18:00:00Z"
+    },
+    "Mathoverflow21003.mathoverflow_21003": {
+      "reason": "Settled, in the negative: no polynomial with rational coefficients maps Q×Q bijectively onto Q, so the statement here, that one exists, is false. Lean proof in Luke Sernau's public edition of the 41 Alpöge–Anonymous–Claude results (18 Dec 2026), theorem not_bijective_eval_rat; A. V. Sutherland's independent check of that edition reports that it passes, with the standard axioms only.",
+      "source": "https://math.mit.edu/~drew/abc-lean/",
+      "evidence": [
+        "https://mathoverflow.net/questions/21003",
+        "https://www.math.uwaterloo.ca/~mrubinst/alpoge_41_statements/",
+        "https://math.mit.edu/~drew/abc-lean/",
+        "https://github.com/lsernau/abc-lean"
+      ],
+      "date": "2027-01-01",
+      "from": "2027-01-02T18:00:00Z"
+    },
+    "mse-1061115": {
+      "reason": "Settled, in the negative: no polynomial with rational coefficients maps Q×Q bijectively onto Q, so the statement here, that one exists, is false. Lean proof in Luke Sernau's public edition of the 41 Alpöge–Anonymous–Claude results (18 Dec 2026), theorem not_bijective_eval_rat; A. V. Sutherland's independent check of that edition reports that it passes, with the standard axioms only.",
+      "source": "https://math.mit.edu/~drew/abc-lean/",
+      "evidence": [
+        "https://math.stackexchange.com/questions/1061115",
+        "https://www.math.uwaterloo.ca/~mrubinst/alpoge_41_statements/",
+        "https://math.mit.edu/~drew/abc-lean/",
+        "https://github.com/lsernau/abc-lean"
+      ],
+      "date": "2027-01-01",
+      "from": "2027-01-02T18:00:00Z"
+    },
+    "mo-45511": {
+      "reason": "Settled: a polynomial in Q[x,y] that is bounded below on Z×Z takes at most c·N/sqrt(log N) values of absolute value at most N there, for N ≥ 2. The statement here is the case of polynomials whose values are all nonnegative integers. Lean proof in Luke Sernau's public edition of the 41 Alpöge–Anonymous–Claude results (18 Dec 2026), theorem encard_range_eval_int_le_of_bddBelow; A. V. Sutherland's independent check of that edition reports that it passes, with the standard axioms only.",
+      "source": "https://math.mit.edu/~drew/abc-lean/",
+      "evidence": [
+        "https://mathoverflow.net/questions/45511",
+        "https://www.math.uwaterloo.ca/~mrubinst/alpoge_41_statements/",
+        "https://math.mit.edu/~drew/abc-lean/",
+        "https://github.com/lsernau/abc-lean"
+      ],
+      "date": "2027-01-01",
+      "from": "2027-01-02T18:00:00Z"
+    }
+  }
+}
