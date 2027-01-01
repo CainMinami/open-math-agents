@@ -18,27 +18,28 @@ Proof, modulo 5 (where `x^2 - x - 1 = (x - 3)^2`):
   alternating sum is `3 * 2^n * (1 - 2 * (-1)^m)` in `ZMod 5`, which is never zero.
 -/
 
-namespace OMAFibAlt
+
 
 open Finset OMA.S_oeis_a010048
+open Nat (fib)
 
 /-- Fibonacci factorial `F 1 * F 2 * ... * F n`. -/
-def ff (n : ℕ) : ℕ := ∏ i ∈ range n, Nat.fib (i + 1)
+def ff (n : ℕ) : ℕ := ∏ i ∈ range n, fib (i + 1)
 
 lemma ff0 : ff 0 = 1 := by
   simp [ff]
 
-lemma ffS (n : ℕ) : ff (n + 1) = ff n * Nat.fib (n + 1) := by
+lemma ffS (n : ℕ) : ff (n + 1) = ff n * fib (n + 1) := by
   simp [ff, prod_range_succ]
 
 lemma ffP (n : ℕ) : 0 < ff n :=
-  prod_pos λ _ _ ↦ Nat.fib_pos.mpr (by omega)
+  prod_pos λ _ _ ↦ Nat.fib_pos.2 (by lia)
 
 /-- The Fibonomial triangle in the coordinates `(a, k) = (n - k, k)`, defined by its recurrence. -/
 def U : ℕ → ℕ → ℕ
   | 0, _ => 1
   | (_ + 1), 0 => 1
-  | (a + 1), (k + 1) => Nat.fib (a + 2) * U (a + 1) k + Nat.fib k * U a (k + 1)
+  | (a + 1), (k + 1) => fib (a + 2) * U (a + 1) k + fib k * U a (k + 1)
 
 lemma U_mul (a : ℕ) : ∀ k : ℕ, U a k * ff a * ff k = ff (a + k) := by
   induction a with
@@ -64,50 +65,37 @@ lemma U_mul (a : ℕ) : ∀ k : ℕ, U a k * ff a * ff k = ff (a + k) := by
         ring
 
 lemma prodFF (a : ℕ) :
-    ∀ k : ℕ, (∏ i ∈ range k, Nat.fib (a + k - i)) * ff a = ff (a + k) := by
+    ∀ k : ℕ, (∏ i ∈ range k, fib (a + k - i)) * ff a = ff (a + k) := by
   intro k
   induction k with
   | zero => simp
   | succ k ih =>
     rw [prod_range_succ']
-    have e : ∀ i ∈ range k, Nat.fib (a + (k + 1) - (i + 1)) = Nat.fib (a + k - i) := by
-      intro i _
-      congr 1
-      omega
-    rw [prod_congr rfl e]
-    have e1 : a + (k + 1) = (a + k) + 1 := by ring
-    rw [e1, ffS (a + k), ← ih]
-    simp
+    simp only [← Nat.add_assoc,Nat.add_sub_add_right,Nat.sub_zero]
+    rw [ffS (a+k), ← ih]
     ring
 
 lemma fibU (a k : ℕ) : fibonomial (a + k) k = U a k := by
   unfold fibonomial
-  have h1 := prodFF a k
-  have h2 := U_mul a k
-  have h3 : (∏ i ∈ range k, Nat.fib (a + k - i)) = U a k * ff k := by
-    have hpos := ffP a
-    apply Nat.eq_of_mul_eq_mul_right hpos
-    rw [h1, ← h2]
+  have h3 : (∏ i ∈ range k, fib (a + k - i)) = U a k * ff k := by
+    apply Nat.eq_of_mul_eq_mul_right (ffP a)
+    rw [prodFF, ← U_mul]
     ring
   rw [h3]
   exact Nat.mul_div_cancel _ (ffP k)
 
-private abbrev F₅ := ZMod 5
+abbrev F₅ := ZMod 5
 
 lemma five0 : (5 : F₅) = 0 := by decide
 
-lemma fib5 (j : ℕ) : (Nat.fib j : F₅) = 2 * (j : F₅) * 3 ^ j := by
-  have key : ∀ j : ℕ, (Nat.fib j : F₅) = 2 * (j : F₅) * 3 ^ j ∧
-      (Nat.fib (j + 1) : F₅) = 2 * ((j + 1 : ℕ) : F₅) * 3 ^ (j + 1) := by
-    intro j
-    induction j with
-    | zero => constructor <;> decide
-    | succ j ih =>
-      refine ⟨ih.2, ?_⟩
-      rw [Nat.fib_add_two, Nat.cast_add, ih.1, ih.2]
-      push_cast
-      linear_combination (-(2 * (j : F₅) + 6) * 3 ^ j) * five0
-  exact (key j).1
+lemma fib5 (j : ℕ) : (fib j : F₅) = 2 * (j : F₅) * 3 ^ j := by
+  induction j using Nat.twoStepInduction
+  · decide
+  · decide
+  · rename_i j h g
+    rw [Nat.fib_add_two,Nat.cast_add,h,g]
+    push_cast
+    linear_combination (-(2 * (j : F₅) + 6) * 3 ^ j) * five0
 
 lemma U5 (a : ℕ) :
     ∀ k : ℕ, (U a k : F₅) = ((a + k).choose k : F₅) * 3 ^ (a * k) := by
@@ -126,8 +114,7 @@ lemma U5 (a : ℕ) :
       have hC : ((a + 1 + k).choose (k + 1) : F₅) * ((k : F₅) + 1) =
           ((a + 1 + k).choose k : F₅) * ((a : F₅) + 1) := by
         have := Nat.choose_succ_right_eq (a + 1 + k) k
-        have e3 : a + 1 + k - k = a + 1 := by omega
-        rw [e3] at this
+        rw [Nat.add_sub_cancel] at this
         simpa using congrArg (Nat.cast : ℕ → F₅) this
       have e1 : a + 1 + (k + 1) = (a + 1 + k) + 1 := by ring
       rw [U, e1, Nat.choose_succ_succ]
@@ -153,12 +140,12 @@ lemma signTerm (a k m : ℕ) (h : a + k = m + m) :
     (-1 : F₅) ^ k * 3 ^ (a * k) =
       3 * ((-1) ^ k + 1) + 3 * ((-1) ^ k - 1) * (2 * (-1) ^ m) := by
   rcases Nat.even_or_odd' k with ⟨j, rfl | rfl⟩
-  · obtain ⟨i, rfl⟩ : ∃ i, a = 2 * i := ⟨m - j, by omega⟩
+  · obtain ⟨i, rfl⟩ : ∃ i, a = 2 * i := ⟨m - j, by lia⟩
     have e : 2 * i * (2 * j) = 4 * (i * j) := by ring
     rw [e, pow4, negPow2]
     linear_combination (-1 : F₅) * five0
-  · obtain ⟨i, rfl⟩ : ∃ i, a = 2 * i + 1 := ⟨m - j - 1, by omega⟩
-    obtain rfl : m = i + j + 1 := by omega
+  · obtain ⟨i, rfl⟩ : ∃ i, a = 2 * i + 1 := ⟨m - j - 1, by lia⟩
+    obtain rfl : m = i + j + 1 := by lia
     have e : (2 * i + 1) * (2 * j + 1) = 4 * (i * j) + 2 * (i + j) + 1 := by ring
     rw [e, pow_succ (3 : F₅), pow_add (3 : F₅), pow4, pow2,
       pow_succ (-1 : F₅) (2 * j), negPow2, pow_succ (-1 : F₅) (i + j)]
@@ -180,15 +167,14 @@ lemma altFib5 (m : ℕ) (hm : m ≠ 0) :
         (3 + 6 * (-1) ^ m) * ((-1 : F₅) ^ k * ((m + m).choose k : F₅)) +
         (3 - 6 * (-1) ^ m) * ((m + m).choose k : F₅) := by
     intro k hk
-    have hk' : k ≤ m + m := Nat.lt_succ_iff.mp (mem_range.mp hk)
-    obtain ⟨a, ha⟩ : ∃ a, a + k = m + m := ⟨m + m - k, by omega⟩
+    have hk' : k ≤ m + m := Nat.lt_succ_iff.1 (mem_range.1 hk)
+    have ⟨a, ha⟩ : ∃ a, a + k = m + m := ⟨m + m - k, by lia⟩
     have hU := U5 a k
     rw [← fibU, ha] at hU
     rw [hU]
-    have ht := signTerm a k m ha
-    linear_combination ((m + m).choose k : F₅) * ht
+    linear_combination ((m + m).choose k : F₅) * signTerm a k m ha
   rw [sum_congr rfl hterm, sum_add_distrib, ← mul_sum, ← mul_sum,
-    sum5, alt5 (m + m) (by omega)]
+    sum5, alt5 (m + m) (by lia)]
   ring
 
 lemma altNE (m : ℕ) : (3 * 2 ^ (m + m) * (1 - 2 * (-1) ^ m) : F₅) ≠ 0 := by
@@ -198,12 +184,12 @@ lemma altNE (m : ℕ) : (3 * 2 ^ (m + m) * (1 - 2 * (-1) ^ m) : F₅) ≠ 0 := b
   have hp : Fact (Nat.Prime 5) := ⟨by decide⟩
   exact mul_ne_zero (mul_ne_zero (by decide) (pow_ne_zero _ h2)) h
 
-end OMAFibAlt
+
 
 theorem OMA.solution : OMA.R_oeis_a010048_R1_H2_R2.H1 := by
   intro n hn h4 h0
   obtain ⟨m, rfl⟩ := hn
   have hz := congrArg (Int.cast : ℤ → ZMod 5) h0
   push_cast at hz
-  rw [OMAFibAlt.altFib5 m (by omega)] at hz
-  exact OMAFibAlt.altNE m hz
+  rw [altFib5 m (by lia)] at hz
+  exact altNE m hz

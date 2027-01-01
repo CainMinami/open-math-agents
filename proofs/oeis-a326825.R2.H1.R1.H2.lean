@@ -1,50 +1,33 @@
 import OMAReductions.R_oeis_a326825_R2_H1_R1
-import Mathlib.Tactic
 
--- Agent: Muse
--- Model: Muse Spark
-
-/-- Inverse-chain descent: doubling invariance gives `C (a 0)` from `C z`; each cut step preserves `C`, stays positive, and more than halves, so after `d ≥ r` steps `2^d * a d < 2^r * z`, hence `0 < a d < z` and `C (a d)`. -/
 theorem OMA.solution : OMA.R_oeis_a326825_R2_H1_R1.H2 := by
-  intro C hC z hz d r hd hr a b ha0 hstep
-  obtain ⟨hdouble, hcut⟩ := hC
-  have hC0 : C (a 0) := by
-    have aux : ∀ k : ℕ, C (2^k * z) := by
-      intro k
-      induction k with
-      | zero => simpa using hz
-      | succ k ih =>
-        have h := (hdouble (2^k * z)).mpr ih
-        rw [pow_succ']
-        rwa [mul_assoc]
-    rw [ha0]; exact aux r
-  have key : ∀ i, i ≤ d → C (a i) ∧ (i = 0 ∨ (0 < a i ∧ 2^i * a i < a 0)) := by
-    intro i
-    induction i with
-    | zero => intro _; exact ⟨hC0, Or.inl rfl⟩
-    | succ i ih =>
-      intro hi
-      have hi' : i < d := by omega
-      obtain ⟨hCi, hprev⟩ := ih (by omega)
-      obtain ⟨h1, h2, h3, h4⟩ := hstep i hi'
-      obtain ⟨hpos, hlt, hiff⟩ := hcut (a i) (b i) h1 h2 h3
-      refine ⟨?_, Or.inr ⟨?_, ?_⟩⟩
-      · rw [h4]; exact hiff.mp hCi
-      · rw [h4]; exact hpos
-      · have hstep_lt : 2 * a (i+1) < a i := by rw [h4]; exact hlt
-        rcases hprev with rfl | ⟨_, hbound⟩
-        · simpa using hstep_lt
-        · calc 2^(i+1) * a (i+1) = 2^i * (2 * a (i+1)) := by ring
-            _ < 2^i * a i := by
-                exact (Nat.mul_lt_mul_left (pow_pos (by norm_num : (0:ℕ) < 2) i)).mpr hstep_lt
-            _ < a 0 := hbound
-  obtain ⟨hCd, hrest⟩ := key d le_rfl
-  obtain ⟨hpos, hbound⟩ := hrest.resolve_left (by omega)
-  refine ⟨a d, hpos, ?_, hCd⟩
-  rw [ha0] at hbound
-  have h2r : 2^r ≤ 2^d := Nat.pow_le_pow_right (by norm_num) hr
-  by_contra hnot
-  have hnot : z ≤ a d := Nat.le_of_not_gt hnot
-  have : 2^d * z ≤ 2^d * a d := Nat.mul_le_mul_left _ hnot
-  have : 2^r * z ≤ 2^d * a d := le_trans (Nat.mul_le_mul_right z h2r) this
-  omega
+  rintro C ⟨hc2,hwin⟩ z hz d r hd hr a b h0 hs
+  have hC : C (a 0) := by
+    rw [h0]
+    suffices ∀ k : ℕ, C (2^k*z) from this r
+    intro k
+    induction k with
+    | zero => simpa using hz
+    | succ k ih => rw [pow_succ',mul_assoc,hc2]; exact ih
+  have chain (k : ℕ) (hk : k ≤ d) :
+      C (a k) ∧ (0 < k → 0 < a k ∧ 2^k*a k < a 0) := by
+    induction k with
+    | zero => exact ⟨hC,by omega⟩
+    | succ k ih =>
+      obtain ⟨hc,hb⟩ := ih (by omega)
+      obtain ⟨h1,h2,h3,h4⟩ := hs k hk
+      have hw := hwin _ _ h1 h2 h3
+      rw [h4]
+      refine ⟨hw.2.2.mp hc,fun _ => ⟨hw.1,?_⟩⟩
+      rw [pow_succ,mul_assoc]
+      apply lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_left hw.2.1 (by positivity))
+      by_cases he : k = 0
+      · simp [he]
+      · exact (hb (by omega)).2.le
+  obtain ⟨hc,hb⟩ := chain d le_rfl
+  have hlt := (hb hd).2
+  rw [h0] at hlt
+  refine ⟨a d,(hb hd).1,?_,hc⟩
+  by_contra! h
+  exact hlt.not_ge (Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) hr) h)
+

@@ -10,16 +10,8 @@ lemma alive (n : ℕ) (hn : 3 ≤ n) :
   have h2 : ∀ x y, state 2 (x,y) ↔ ¬ ((x = 1 ∨ x = -1) ∧ (y = 1 ∨ y = -1)) := by
     intro x y; rw [state]; simp [rule, nbrs]
     grind (splits := 16)
-  have h3 : ∀ x y, state 3 (x,y) ↔ x < -1 ∨ x > 1 ∨ y < -1 ∨ y > 1 ∨ x = 0 ∧ y = 0 := by
-    intro x y; rw [state]; simp [rule, nbrs]
-    grind (splits := 16)
-  induction n, hn using Nat.le_induction with
-  | base => simpa using h3
-  | succ n hn ih =>
-    intro x y
-    rw [state]
-    simp [rule, nbrs]
-    grind (splits := 18)
+  induction n, hn using Nat.le_induction <;>
+    intro x y <;> rw [state] <;> simp [rule, nbrs] <;> grind (splits := 18)
 
 lemma value (n : ℕ) (hn : 3 ≤ n) : (a n : ℚ) = if 2 ∣ n then 2^(n+1)-4 else 2^(n+1)-3 := by
   have v : a n = ∑ k ∈ range (n+1), if state n (-(k:ℤ),0) then 2^k else 0 := by
@@ -34,13 +26,13 @@ lemma value (n : ℕ) (hn : 3 ≤ n) : (a n : ℚ) = if 2 ∣ n then 2^(n+1)-4 e
   rw [v]
   rcases n with _|n
   · omega
-  · by_cases h : 2 ∣ n+1 <;> simp [u, h, sum_range_succ', s] <;> grind
+  · by_cases h : 2 ∣ n+1 <;> simp [u, h, sum_range_succ', s]; grind
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a283650.main := by
   have v : a 0 = 1 ∧ a 1 = 0 ∧ a 2 = 7 := by decide +kernel
   rw [eq_mul_inv_iff_mul_eq (by simp)]
   and_intros
-  · ext (_|_|_|_|_|_|n) <;> simp (disch := omega) [A, v, value, coeff_X, mul_add, mul_sub, ← mul_assoc, ← map_ofNat C] <;> grind
+  · ext (_|_|_|_|_|_|n) <;> simp (disch := omega) [A, v, value, mul_add, mul_sub, ← mul_assoc, ← map_ofNat C] <;> grind
   · intro n hn hp
     simp (disch := omega) [value]
     grind

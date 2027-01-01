@@ -13,7 +13,7 @@ all boundary boards, then reuse the third difference in the series proof.
 
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/58afff8e7c1a4b34aecef17aefbbfba5ddf060a5/proofs/oeis-a186864.lean
 open OMA.S_oeis_a186864 Finset
-namespace Tour
+
 
 def mm (r : ℤ → ℤ → ℤ) (u : Fin 5 → ℤ) :=
   r (r (r (r (u 0) (u 1)) (u 2)) (u 3)) (u 4)
@@ -30,12 +30,6 @@ lemma fit (n : ℕ) (f : Fin 8 → ℤ) (w : Word) :
   rw [e, Int.card_Ico, wd, hu]
   congr 1
   ring
-
-lemma b4 (f : Fin 8 → ℤ) (h : ∀ i, -1 ≤ f i ∧ f i ≤ 1) (w : Word) :
-    wd f w ≤ 4 := by
-  have := h (w 0); have := h (w 1); have := h (w 2); have := h (w 3)
-  simp [wd, mm, coordinate]
-  omega
 
 def t (n : ℕ) (w : Word) : ℤ :=
   (((n : ℤ) - wd dx w).toNat : ℤ) * (((n : ℤ) - wd dy w).toNat : ℤ)
@@ -61,9 +55,11 @@ lemma agg : (∑ w ∈ shapes, ((1 : ℤ), wd dx w + wd dy w,
   simp only [Fintype.sum_prod_type]
   decide +kernel
 
-end Tour
+lemma b4 : ∀ w, wd dx w ≤ 4 ∧ wd dy w ≤ 4 := by
+  simp only [ws.surjective.forall, Prod.forall]
+  decide +kernel
 
-open Tour PowerSeries
+open PowerSeries
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a186864.main := by
   have h := agg
@@ -73,9 +69,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a186864.main := by
       (a n : ℤ) = 2336*(n:ℤ)^2 - 10456*n + 11160 := by
     have e (w : Word) : t n w = (n:ℤ)^2 * 1 - n * (wd dx w + wd dy w) +
         wd dx w * wd dy w := by
-      have := b4 dx (by decide) w
-      have := b4 dy (by decide) w
-      rw [t, Int.toNat_of_nonneg (by omega), Int.toNat_of_nonneg (by omega)]
+      have := b4 w
+      simp (disch := omega) only [t, Int.toNat_of_nonneg]
       ring
     simp only [cnt, e, sum_add_distrib, sum_sub_distrib,
       ← mul_sum, b, c, d]

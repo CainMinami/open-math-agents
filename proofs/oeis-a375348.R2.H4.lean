@@ -1,53 +1,31 @@
 import OMAReductions.R_oeis_a375348_R2
-import Mathlib.Tactic
-import Mathlib.Order.Filter.Finite
-import Mathlib.Data.Nat.Dist
+import Mathlib
 
--- Agent: Muse
--- Model: Muse Spark
+open Finset Filter Topology OMA.S_oeis_a375348
+open OMA.R_oeis_a375348_R2
 
-open Finset Filter
-
-/-- Summing correlation estimates: diagonal terms contribute at most `9*H*N`, off-diagonal terms eventually at most `(1/H)*N` each (`H^2` of them), for a total of `10*H*N`. -/
 theorem OMA.solution : OMA.R_oeis_a375348_R2.H4 := by
-  intro L hdiag hoff H hH
-  have hHR : (0:ℝ) < H := by exact_mod_cast hH
-  have hev : ∀ᶠ N : ℕ in atTop, ∀ h ∈ range H, h ≠ 0 → L N h ≤ (1/(H:ℝ))*N := by
-    rw [Filter.eventually_all_finset]
-    intro h _
-    by_cases hh : h = 0
-    · filter_upwards with N hne; exact absurd hh hne
-    · filter_upwards [hoff h (Nat.pos_of_ne_zero hh) (1/(H:ℝ)) (by positivity)] with N hN _; exact hN
-  filter_upwards [hev] with N hN
-  calc (∑ i ∈ range H, ∑ j ∈ range H, L N (Nat.dist i j))
-      ≤ ∑ i ∈ range H, ∑ j ∈ range H,
-          ((if i = j then 9*(N:ℝ) else 0) + (1/(H:ℝ))*N) := by
-        apply sum_le_sum
-        intro i hi
-        apply sum_le_sum
-        intro j hj
-        rw [mem_range] at hi hj
-        by_cases hij : i = j
-        · subst hij
-          simp only [Nat.dist_self, ↓reduceIte]
-          have hnonneg : (0:ℝ) ≤ (1/(H:ℝ))*N := by positivity
-          have hd := hdiag N
-          linarith
-        · have hpos : 0 < Nat.dist i j := Nat.dist_pos_of_ne hij
-          have hlt : Nat.dist i j < H := by
-            have hle : Nat.dist i j ≤ max i j := by
-              unfold Nat.dist
-              omega
-            omega
-          have hbound := hN (Nat.dist i j) (mem_range.mpr hlt) (ne_of_gt hpos)
-          simp only [if_neg hij, zero_add]
-          exact hbound
-    _ = 10*(H:ℝ)*N := by
-        simp only [sum_add_distrib, sum_const, card_range, nsmul_eq_mul]
-        simp only [Finset.sum_ite_eq, mem_range]
-        have hsum : (∑ x ∈ range H, (if x < H then 9 * (N:ℝ) else 0)) = H * (9 * (N:ℝ)) := by
-          rw [sum_congr rfl (g := fun _ => 9 * (N:ℝ)) (fun x hx => if_pos (mem_range.mp hx))]
-          simp [sum_const, card_range, nsmul_eq_mul]
-        rw [hsum]
-        field_simp
-        ring
+  intro L diag shifts H hH
+  have hp : (0:ℝ) < H := by exact_mod_cast hH
+  have one (i j : ℕ) : ∀ᶠ N : ℕ in atTop,
+      L N (Nat.dist i j) ≤ (if i = j then 9*(N:ℝ) else 0) + (1/(H:ℝ))*N := by
+    by_cases eq : i = j
+    · subst j
+      filter_upwards with N
+      simp only [Nat.dist_eq_zero (rfl : i = i), if_true]
+      exact (diag N).trans (le_add_of_nonneg_right (by positivity))
+    · have pos : 0 < Nat.dist i j := Nat.dist_pos_of_ne eq
+      simpa only [if_neg eq,zero_add] using shifts _ pos (1/H) (by positivity)
+  have all : ∀ᶠ N : ℕ in atTop, ∀ i ∈ range H, ∀ j ∈ range H,
+      L N (Nat.dist i j) ≤ (if i = j then 9*(N:ℝ) else 0) + (1/(H:ℝ))*N := by
+    exact (eventually_all_finset _).mpr fun i _ => (eventually_all_finset _).mpr fun j _ => one i j
+  filter_upwards [all] with N h
+  calc
+    _ ≤ ∑ _i ∈ range H, 10*(N:ℝ) := by
+      apply sum_le_sum
+      intro i hi
+      apply (sum_le_sum (h i hi)).trans
+      rw [sum_add_distrib, sum_ite_eq, if_pos hi, sum_const,card_range,nsmul_eq_mul]
+      field_simp
+      linarith
+    _ = _ := by simp; ring

@@ -1,26 +1,34 @@
 import OMAStatements.S_mo_2897
-import Mathlib
+
+/-!
+Take `a = x` real and `b = (1 + i) / (2 √3 x)` with `x = √((√3 + 1) / (2 √3))`.
+The three quantities are the squared coordinates of the Bloch vector of `(a, b)`,
+here `(1, 1, 1) / √3`, so each equals `1 / 3`, and `|a|² + |b|² = 1`.
+-/
 
 theorem OMA.solution : type_of% @OMA.S_mo_2897.main := by
-  have h3 : Real.sqrt 3 * Real.sqrt 3 = 3 := Real.mul_self_sqrt (by norm_num)
-  have h3n : 0 ≤ Real.sqrt 3 := Real.sqrt_nonneg 3
-  have h3le : Real.sqrt 3 ≤ 3 := by nlinarith
-  have hr : Real.sqrt ((3 + Real.sqrt 3)/6) * Real.sqrt ((3 + Real.sqrt 3)/6)
-      = (3 + Real.sqrt 3)/6 := Real.mul_self_sqrt (by positivity)
-  have ht : Real.sqrt ((3 - Real.sqrt 3)/12) * Real.sqrt ((3 - Real.sqrt 3)/12)
-      = (3 - Real.sqrt 3)/12 := Real.mul_self_sqrt (by linarith)
-  generalize Real.sqrt ((3 + Real.sqrt 3)/6) = r at hr
-  generalize Real.sqrt ((3 - Real.sqrt 3)/12) = t at ht
-  generalize Real.sqrt 3 = s at h3 hr ht
-  refine ⟨⟨r, 0⟩, ⟨t, t⟩, ?_, ?_, ?_, ?_⟩
-  · simp only [Complex.normSq_mk]
-    linarith
-  · simp only [Complex.normSq_apply, Complex.add_re, Complex.add_im, Complex.mul_re,
-      Complex.mul_im, Complex.star_def, Complex.conj_re, Complex.conj_im]
-    linear_combination (4*t*t) * hr + (4*(3+s)/6) * ht - (1/18) * h3
-  · simp only [Complex.normSq_apply, Complex.sub_re, Complex.sub_im, Complex.mul_re,
-      Complex.mul_im, Complex.star_def, Complex.conj_re, Complex.conj_im]
-    linear_combination (r*r - 2*t*t + s/3) * hr - 2*(r*r - 2*t*t + s/3) * ht + (1/9) * h3
-  · simp only [Complex.normSq_apply, Complex.sub_re, Complex.sub_im, Complex.mul_re,
-      Complex.mul_im, Complex.star_def, Complex.conj_re, Complex.conj_im]
-    linear_combination (4*t*t) * hr + (4*(3+s)/6) * ht - (1/18) * h3
+  obtain ⟨s, hspos, hs2⟩ : ∃ s : ℝ, 0 < s ∧ s ^ 2 = 3 :=
+    ⟨Real.sqrt 3, Real.sqrt_pos.mpr (by norm_num), Real.sq_sqrt (by norm_num)⟩
+  obtain ⟨x, hxpos, hx2⟩ : ∃ x : ℝ, 0 < x ∧ x ^ 2 = (s + 1) / (2 * s) :=
+    ⟨Real.sqrt ((s + 1) / (2 * s)), Real.sqrt_pos.mpr (by positivity), Real.sq_sqrt (by positivity)⟩
+  refine ⟨(x : ℂ), ⟨1 / (2 * s * x), 1 / (2 * s * x)⟩, ?_, ?_, ?_, ?_⟩ <;>
+    simp only [Complex.normSq_apply, Complex.star_def, Complex.mul_re, Complex.mul_im,
+      Complex.add_re, Complex.add_im, Complex.sub_re, Complex.sub_im, Complex.conj_re,
+      Complex.conj_im, Complex.ofReal_re, Complex.ofReal_im] <;>
+    field_simp <;> ring_nf
+  all_goals
+    have h3 : s ^ 3 = 3 * s := by rw [pow_succ, hs2]
+    have h4 : s ^ 4 = 9 := by nlinarith [hs2]
+    have h5 : s ^ 5 = 9 * s := by rw [pow_succ, h4]
+    have h6 : s ^ 6 = 27 := by nlinarith [hs2, h4]
+    have h7 : s ^ 7 = 27 * s := by rw [pow_succ, h6]
+    have h8 : s ^ 8 = 81 := by nlinarith [hs2, h4]
+    have hs0 : s ≠ 0 := hspos.ne'
+    try rw [show x ^ 8 = (x ^ 2) ^ 4 by ring]
+    try rw [show x ^ 4 = (x ^ 2) ^ 2 by ring]
+    rw [hx2]
+    field_simp
+    ring_nf
+    try simp only [hs2, h3, h4, h5, h6, h7, h8]
+    try ring_nf
+    try nlinarith [hs2, hspos]
