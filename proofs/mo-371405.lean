@@ -1,46 +1,36 @@
 import OMAStatements.S_mo_371405
 
-/-!
-# Irreducibility of the palindromic polynomial for every positive index
-
-Max Alekseyev observed the squared-geometric-sum presentation on MathOverflow.
-Sil suggested reduction to a trace polynomial by a criterion of Cafure and
-Cesaratto, Irreducibility criteria for reciprocal polynomials and applications,
-Theorem 11. The proof below supplies the irreducibility of that trace polynomial.
-
-For a monic integer polynomial f with distinct real roots, factor f + √(-2)
-over the norm-Euclidean quadratic integers. At every root of f, the product
-of the imaginary coefficients of the two factors has absolute value less
-than one. All its conjugates satisfy the same bound, so the product vanishes.
-The degree bound forces one imaginary coefficient to vanish identically.
-This proves f² + 2 irreducible. The rescaled Chebyshev polynomial of the
-second kind supplies f for the trace of the original palindromic polynomial.
-
+/-
 Credit: @connoranderson
--/
+Max Alekseyev observed the squared-geometric-sum formula,
+and Sil suggested using the trace criterion of Cafure and Cesaratto.
+Here we evaluate directly at u² with u + 1/u = X. Taking norms gives
+(Sₙ² + 2)², and specializing X = 0 excludes a factor of norm Sₙ² + 2.
 
-section
+The Euclidean division for ℤ[√−2] follows the Gaussian integer construction
+in Mathlib.NumberTheory.Zsqrtd.GaussianInt (Chris Hughes, Apache 2.0). -/
 
-namespace OMA.S_mo_371405
-
-open Polynomial
-
-abbrev Q1 := QuadraticAlgebra ℤ[X] (-1) X
-
-noncomputable def Q0 : ℤ[X] →+* Q1 :=
-  eval₂RingHom (Int.castRingHom Q1) QuadraticAlgebra.omega
-
-end OMA.S_mo_371405
-end
-
-section
-
-namespace OMA.S_mo_371405
-open Polynomial
+open Polynomial Finset OMA.S_mo_371405
 open scoped QuadraticAlgebra
+private abbrev A := QuadraticAlgebra ℤ[X] (-1) X
+private noncomputable abbrev w : A := QuadraticAlgebra.omega
+private noncomputable def subP : ℤ[X] →+* A := eval₂RingHom (Int.castRingHom A) (w^2)
 
-noncomputable def Q3 {R : Type*} [CommRing R] (y u : R)
-    (hu : u*u = -1+y*u) : Q1 →+* R := by
+private lemma squareAtZero (g : ℤ[X]) :
+    ((subP g).norm).eval 0 = g.eval (-1) ^ 2 := by
+  have e : (subP g).re.eval 0 = g.eval (-1) ∧ (subP g).im.eval 0 = 0 := by
+    induction g using Polynomial.induction_on with
+    | add p q hp hq => simp [hp,hq]
+    | C a => simp [subP]
+    | monomial n a ih =>
+      rw [pow_succ,← mul_assoc,map_mul,eval_mul]
+      simp only [QuadraticAlgebra.re_mul,QuadraticAlgebra.im_mul,eval_add,eval_mul,show subP X = ⟨-1,X⟩ by simp [subP,w,pow_two,QuadraticAlgebra.omega_mul_omega_eq_mk],
+        ih.1,ih.2]
+      simp
+  simp [QuadraticAlgebra.norm_def,e.1,e.2,pow_two]
+
+private noncomputable def specP {R : Type*} [CommRing R] (y u : R)
+    (hu : u*u = -1+y*u) : A →+* R := by
   let e : ℤ[X] →+* R := eval₂RingHom (Int.castRingHom R) y
   have hex : e X = y := by simp [e]
   exact {
@@ -54,167 +44,68 @@ noncomputable def Q3 {R : Type*} [CommRing R] (y u : R)
         map_one, hex]
       linear_combination -(e a.im * e b.im) * hu }
 
-lemma Q4 {R : Type*} [CommRing R] (y u : R)
-    (hu : u*u = -1+y*u) (g : ℤ[X]) :
-    Q3 y u hu (Q0 g) = g.eval₂ (Int.castRingHom R) u := by
-  change (Q3 y u hu |>.comp Q0) g = (eval₂RingHom _ u) g
-  apply RingHom.congr_fun _ g
-  apply Polynomial.ringHom_ext
-  · intro a
-    simp [Q0,Q3]
-  · simp [Q0,Q3]
-
-lemma Q23 (g : ℤ[X]) :
-    ((Q0 g).norm).eval (-2) = g.eval (-1) ^ 2 := by
-  have h := Q4 (-2 : ℤ) (-1) (by norm_num) g
-  change (Q0 g).re.eval (-2) + (Q0 g).im.eval (-2) * (-1) = _ at h
-  have h' : (Q0 g).re.eval (-2) - (Q0 g).im.eval (-2) = g.eval (-1) := by
-    simpa [sub_eq_add_neg] using h
-  rw [← h', QuadraticAlgebra.norm_def]
-  simp
-  ring
-
-lemma Q28 {g : ℤ[X]} (hg0 : IsUnit (g.coeff 0)) (hn : IsUnit (Q0 g).norm) :
+private lemma toUnit {g : ℤ[X]} (hg0 : IsUnit (g.coeff 0)) (hn : IsUnit (subP g).norm) :
     IsUnit g := by
+  have hm := hn.map (algebraMap ℤ[X] A)
+  rw [QuadraticAlgebra.algebraMap_norm_eq_mul_star] at hm
   by_cases hd : g.natDegree = 0
   · rw [eq_C_of_natDegree_eq_zero hd]
     exact isUnit_C.mpr hg0
-  have hu : IsUnit (Q0 g) := by
-    have hm := hn.map (algebraMap ℤ[X] Q1)
-    rw [QuadraticAlgebra.algebraMap_norm_eq_mul_star] at hm
-    exact isUnit_of_mul_isUnit_left hm
-  let e : ℤ →+* ℂ := Int.castRingHom ℂ
-  have hei : Function.Injective e := Int.cast_injective
-  have hdeg : (g.map e).degree ≠ 0 := by
-    rw [degree_map_eq_of_injective hei]
-    exact (natDegree_pos_iff_degree_pos.mp (Nat.pos_of_ne_zero hd)).ne'
-  obtain ⟨z, hz⟩ := IsAlgClosed.exists_root (g.map e) hdeg
-  have hz0 : z ≠ 0 := by
+  let e := Int.castRingHom ℂ
+  obtain ⟨z,hz⟩ := IsAlgClosed.exists_root (g.map e) (by
+    rw [degree_map_eq_of_injective (show Function.Injective e from Int.cast_injective)]
+    exact (natDegree_pos_iff_degree_pos.mp (Nat.pos_of_ne_zero hd)).ne')
+  obtain ⟨u,rfl⟩ := IsAlgClosed.exists_pow_nat_eq z (by decide : 0 < 2)
+  have hu : u ≠ 0 := by
     rintro rfl
-    have hc : e (g.coeff 0) = 0 := by simpa [Polynomial.IsRoot, coeff_zero_eq_eval_zero] using hz
-    exact hg0.ne_zero (hei (by simpa using hc))
-  have heq : z*z = -1 + (z+z⁻¹)*z := by field_simp; ring
-  have hzero : g.eval₂ e z = 0 := by simpa [Polynomial.IsRoot, eval_map] using hz
-  have hsp := hu.map (Q3 (z+z⁻¹) z heq)
-  rw [Q4] at hsp
-  exact (hsp.ne_zero hzero).elim
+    apply hg0.ne_zero
+    simpa [IsRoot,coeff_zero_eq_eval_zero,e] using hz
+  let f := specP (u+u⁻¹) u (by field_simp; ring)
+  have eq : f.comp subP = eval₂RingHom e (u^2) := by
+    apply Polynomial.ringHom_ext
+    · intro a; simp [e]
+    rw [RingHom.comp_apply,show subP X=w^2 by simp [subP],map_pow]
+    simp [w,specP,f]
+  have h := (isUnit_of_mul_isUnit_left hm).map f
+  change IsUnit ((f.comp subP) g) at h
+  rw [eq] at h
+  exact (h.ne_zero (by simpa [IsRoot,eval_map] using hz)).elim
 
-lemma Q29 {q g v : ℤ[X]} (hv : IsUnit v)
-    (hsq : ¬ IsSquare (q.eval (-2)).natAbs) :
-    (Q0 g).norm ≠ q * v := by
-  intro hz
-  have he := congrArg (fun w : ℤ[X] => (w.eval (-2)).natAbs) hz
-  have hv' := Int.isUnit_iff_natAbs_eq.mp (hv.map (evalRingHom (-2 : ℤ)))
-  simp only [Q23, eval_mul, Int.natAbs_mul, Int.natAbs_pow] at he
-  change (v.eval (-2)).natAbs = 1 at hv'
-  rw [hv', mul_one] at he
-  exact hsq ⟨(g.eval (-1)).natAbs, by rw [← he, pow_two]⟩
-
-lemma Q33 {q g h : ℤ[X]} (hq : Irreducible q)
-    (hsq : ¬ IsSquare (q.eval (-2)).natAbs)
-    (hp : (Q0 g).norm * (Q0 h).norm = q^2)
-    (hg : q ∣ (Q0 g).norm) : IsUnit (Q0 h).norm := by
-  obtain ⟨v, hv⟩ := hg
-  have he : q = v * (Q0 h).norm := by
-    apply mul_left_cancel₀ hq.ne_zero
-    rw [← mul_assoc, ← hv, hp, pow_two]
-  exact (hq.isUnit_or_isUnit he).resolve_left (fun hu => Q29 hu hsq hv)
-
-lemma Q17 {f q : ℤ[X]} {n : ℕ} (hf0 : f.coeff 0 = 1)
-    (hq : Irreducible q) (hsq : ¬ IsSquare (q.eval (-2)).natAbs)
-    (htrace : Q0 f = (QuadraticAlgebra.omega : Q1)^n * algebraMap ℤ[X] Q1 q) :
-    Irreducible f := by
-  have hnorm : (Q0 f).norm = q^2 := by
-    rw [htrace, map_mul, map_pow, QuadraticAlgebra.norm_algebraMap]
-    simp [QuadraticAlgebra.norm_def]
+private lemma normCriterion (p q : ℤ[X]) (hp : p.coeff 0=1)
+    (hq : Irreducible q) (hsq : ¬IsSquare (q.eval 0).natAbs)
+    (h : (subP p).norm = q^2) : Irreducible p := by
+  have step (a b : ℤ[X]) (e : p = a*b) (d : q ∣ (subP a).norm) : IsUnit b := by
+    have u : IsUnit (a.coeff 0 * b.coeff 0) := by rw [← mul_coeff_zero,← e,hp];exact isUnit_one
+    apply toUnit (isUnit_of_mul_isUnit_right u)
+    obtain ⟨v,hv⟩ := d
+    rw [e,map_mul,map_mul,hv,mul_assoc,pow_two] at h
+    apply (hq.isUnit_or_isUnit (mul_left_cancel₀ hq.ne_zero h.symm)).resolve_left
+    intro hu
+    apply hsq
+    have ev : (v.eval 0).natAbs=1 := Int.isUnit_iff_natAbs_eq.mp (hu.map (evalRingHom (0:ℤ)))
+    have t := congrArg (fun r : ℤ[X] => (r.eval 0).natAbs) hv
+    simp only [squareAtZero,eval_mul,Int.natAbs_mul,Int.natAbs_pow,ev,mul_one] at t
+    exact ⟨_,t.symm.trans (pow_two _)⟩
   constructor
-  · intro hf
-    have hu := (hf.map Q0).map QuadraticAlgebra.norm
-    rw [hnorm] at hu
-    rw [pow_two] at hu
-    exact hq.not_isUnit (isUnit_of_mul_isUnit_left hu)
-  · intro g h hgh
-    have hprod : (Q0 g).norm * (Q0 h).norm = q^2 := by
-      simpa only [hgh, map_mul] using hnorm
-    have hc : IsUnit (g.coeff 0 * h.coeff 0) := by
-      rw [← mul_coeff_zero, ← hgh, hf0]
-      exact isUnit_one
-    have hd : q ∣ (Q0 g).norm * (Q0 h).norm := by
-      rw [hprod, pow_two]
-      exact dvd_mul_right _ _
-    rcases hq.prime.dvd_mul.mp hd with hg | hh
-    · exact Or.inr (Q28 (isUnit_of_mul_isUnit_right hc) (Q33 hq hsq hprod hg))
-    · rw [mul_comm] at hprod
-      exact Or.inl (Q28 (isUnit_of_mul_isUnit_left hc) (Q33 hq hsq hprod hh))
+  · intro hu
+    have t := (hu.map subP).map QuadraticAlgebra.norm
+    rw [h,pow_two] at t
+    exact hq.not_isUnit (isUnit_of_mul_isUnit_left t)
+  intro a b e
+  rw [e,map_mul,map_mul,pow_two] at h
+  rcases hq.prime.dvd_mul.mp (h.symm ▸ dvd_mul_right q q : q ∣ (subP a).norm * (subP b).norm) with d|d
+  · exact Or.inr (step a b e d)
+  exact Or.inl (step b a (e.trans (mul_comm _ _)) d)
 
-end OMA.S_mo_371405
-end
-
-section
-
-namespace OMA.S_mo_371405
-open Polynomial
-
-lemma Q18 {f q : ℤ[X]} {n : ℕ}
-    (htrace : Q0 f = (QuadraticAlgebra.omega : Q1)^n * algebraMap ℤ[X] Q1 q) :
-    (q.eval (-2)).natAbs = (f.eval (-1)).natAbs := by
-  let sp := Q3 (-2 : ℤ) (-1) (by norm_num)
-  have he := congrArg sp htrace
-  have hs : sp (Q0 f) = f.eval (-1) := Q4 _ _ _ _
-  have hw : sp QuadraticAlgebra.omega = -1 := by simp [sp, Q3]
-  have hq : sp (algebraMap ℤ[X] Q1 q) = q.eval (-2) := by simp [sp, Q3]
-  rw [hs, map_mul, map_pow, hw, hq] at he
-  simp [he, Int.natAbs_mul]
-
-lemma Q10 {q : ℤ[X]} {n : ℕ}
-    (htrace : Q0 (palindromic n) =
-      (QuadraticAlgebra.omega : Q1)^n * algebraMap ℤ[X] Q1 q) :
-    ¬ IsSquare (q.eval (-2)).natAbs := by
-  rw [Q18 htrace]
-  have hea : (geometric n).eval (-1) = if Even (n+1) then 0 else 1 := by
-    simp [geometric, neg_one_geom_sum]
-  by_cases h : Even n
-  · simp [palindromic, hea, Nat.even_add_one, h, h.neg_one_pow]
-    rintro ⟨k,hk⟩
-    have hk' : k ≤ 1 := by
-      by_contra! hgt
-      nlinarith [Nat.mul_self_le_mul_self (show 2 ≤ k by omega)]
-    interval_cases k <;> norm_num at hk
-  · have ho := Nat.not_even_iff_odd.mp h
-    simp [palindromic, hea, Nat.even_add_one, h, ho.neg_one_pow]
-    rintro ⟨k,hk⟩
-    have hk' : k ≤ 1 := by
-      by_contra! hgt
-      nlinarith [Nat.mul_self_le_mul_self (show 2 ≤ k by omega)]
-    interval_cases k <;> norm_num at hk
-
-lemma Q7 {q : ℤ[X]} {n : ℕ} (hn : 0 < n) (hq : Irreducible q)
-    (htrace : Q0 (palindromic n) =
-      (QuadraticAlgebra.omega : Q1)^n * algebraMap ℤ[X] Q1 q) : Irreducible (palindromic n) := by
-  apply Q17 _ hq (Q10 htrace) htrace
-  simp [coeff_zero_eq_eval_zero,geometric,palindromic,hn.ne']
-
-
-end OMA.S_mo_371405
-end
-
-section
-
-/-! Norm descent for ℤ[√−2]. The Euclidean-domain construction rounds both
-coordinates in the basis (1, √−2), following the construction for Gaussian
-integers in Mathlib.NumberTheory.Zsqrtd.GaussianInt (Chris Hughes, Apache 2.0).
-A real polynomial divisible by f+√−2 is divisible by f²+2, by comparing
-its two integral coordinates. -/
-
-namespace OMA.S_mo_371405.Descent
+namespace Descent
 open Polynomial Zsqrtd
 
-abbrev S := Zsqrtd (-2)
+private abbrev S := Zsqrtd (-2)
 
 private noncomputable def quot (x y : S) : S :=
   ⟨round ((x * star y).re / (y.norm : ℚ)), round ((x * star y).im / (y.norm : ℚ))⟩
 
-lemma Q34 (a d : ℤ) (hd : 0 < d) :
+private lemma roundBound (a d : ℤ) (hd : 0 < d) :
     4 * (a - d * round (a / (d : ℚ))) ^ 2 ≤ d ^ 2 := by
   let q : ℚ := a / (d : ℚ)
   have hr := abs_sub_round q
@@ -233,16 +124,16 @@ lemma Q34 (a d : ℤ) (hd : 0 < d) :
   generalize round q = t at *
   exact_mod_cast (show 4 * ((a : ℚ) - d * t)^2 ≤ (d : ℚ)^2 by linarith)
 
-lemma Q37 {x : S} (hx : x ≠ 0) : 0 < x.norm :=
+private lemma normPositive {x : S} (hx : x ≠ 0) : 0 < x.norm :=
   lt_of_le_of_ne (Zsqrtd.norm_nonneg (by decide) x) (Ne.symm (mt (Zsqrtd.norm_eq_zero_iff (by decide) x).mp hx))
 
 private lemma remainder_lt (x y : S) (hy : y ≠ 0) :
     (x - y * quot x y).norm.natAbs < y.norm.natAbs := by
-  have hy' := Q37 hy
+  have hy' := normPositive hy
   let v := x * star y
   let q := quot x y
-  have h1 := Q34 v.re y.norm hy'
-  have h2 := Q34 v.im y.norm hy'
+  have h1 := roundBound v.re y.norm hy'
+  have h2 := roundBound v.im y.norm hy'
   have hmul : (x - y * q) * star y = v - (y.norm : S) * q := by
     rw [norm_eq_mul_conj]
     dsimp [v]
@@ -267,7 +158,7 @@ private lemma remainder_lt (x y : S) (hy : y ≠ 0) :
     Int.natAbs_of_nonneg (Zsqrtd.norm_nonneg (show (-2:ℤ) ≤ 0 by decide) _)]
   exact hh' 
 
-noncomputable abbrev euclidean : EuclideanDomain S :=
+private noncomputable abbrev euclidean : EuclideanDomain S :=
   { Zsqrtd.commRing, Zsqrtd.nontrivial with
     quotient := quot
     quotient_zero := by intro a; simp [quot]; rfl
@@ -279,53 +170,53 @@ noncomputable abbrev euclidean : EuclideanDomain S :=
     mul_left_not_lt := by
       intro a b hb
       have hh : 1 ≤ b.norm.natAbs := Nat.one_le_iff_ne_zero.mpr
-        (by simpa using (Q37 hb).ne')
+        (by simpa using (normPositive hb).ne')
       simpa [Function.comp_apply, Zsqrtd.norm_mul, Int.natAbs_mul] using
         not_lt_of_ge (Nat.le_mul_of_pos_right a.norm.natAbs hh) }
 
 
-abbrev rad : S := Zsqrtd.sqrtd
+private abbrev rad : S := Zsqrtd.sqrtd
 
-noncomputable def pack (A B : ℤ[X]) : S[X] :=
+private noncomputable def pack (A B : ℤ[X]) : S[X] :=
   A.map (Int.castRingHom S) + C rad * B.map (Int.castRingHom S)
 
-lemma Q26 (A B : ℤ[X]) (k : ℕ) :
+private lemma packCoeff (A B : ℤ[X]) (k : ℕ) :
     (pack A B).coeff k = ⟨A.coeff k, B.coeff k⟩ := by
   ext <;> simp [pack, coeff_C_mul, rad]
 
-lemma Q19 {A B C D : ℤ[X]} (h : pack A B = pack C D) : A = C ∧ B = D := by
+private lemma packInj {A B C D : ℤ[X]} (h : pack A B = pack C D) : A = C ∧ B = D := by
   constructor
   · ext k
-    simpa only [Q26] using congrArg (fun p : S[X] => (p.coeff k).re) h
+    simpa only [packCoeff] using congrArg (fun p : S[X] => (p.coeff k).re) h
   · ext k
-    simpa only [Q26] using congrArg (fun p : S[X] => (p.coeff k).im) h
+    simpa only [packCoeff] using congrArg (fun p : S[X] => (p.coeff k).im) h
 
-lemma Q44 : rad^2 = -2 := by
+private lemma radSquare : rad^2 = -2 := by
   apply Zsqrtd.ext <;> norm_num [rad, pow_two]
 
-lemma Q35 (A B C D : ℤ[X]) :
+private lemma packMul (A B C D : ℤ[X]) :
     pack A B * pack C D = pack (A*C-2*B*D) (A*D+B*C) := by
-  have h : (Polynomial.C rad)^2 = (-2 : S[X]) := by rw [← map_pow, Q44, map_neg, Polynomial.C_ofNat]
+  have h : (Polynomial.C rad)^2 = (-2 : S[X]) := by rw [← map_pow, radSquare, map_neg, Polynomial.C_ofNat]
   simp only [pack, Polynomial.map_sub, Polynomial.map_mul, Polynomial.map_add, Polynomial.map_ofNat]
   linear_combination B.map (Int.castRingHom S) * D.map (Int.castRingHom S) * h
 
-noncomputable def Q11 (p : S[X]) : ℤ[X] :=
+private noncomputable def realP (p : S[X]) : ℤ[X] :=
   ⟨.ofCoeff (p.toFinsupp.coeff.mapRange Zsqrtd.re rfl)⟩
 
-noncomputable def Q9 (p : S[X]) : ℤ[X] :=
+private noncomputable def imagP (p : S[X]) : ℤ[X] :=
   ⟨.ofCoeff (p.toFinsupp.coeff.mapRange Zsqrtd.im rfl)⟩
 
-lemma repack (p : S[X]) : pack (Q11 p) (Q9 p) = p := by
+private lemma repack (p : S[X]) : pack (realP p) (imagP p) = p := by
   apply Polynomial.ext
   intro k
-  rw [Q26]
+  rw [packCoeff]
   rfl
 
-lemma Q20 {p : S[X]} (hp : p.Monic) (hpd : 0 < p.natDegree) :
-    (Q9 p).natDegree < p.natDegree := by
+private lemma imagDegree {p : S[X]} (hp : p.Monic) (hpd : 0 < p.natDegree) :
+    (imagP p).natDegree < p.natDegree := by
   by_contra! h
-  have hz : (Q9 p).coeff (Q9 p).natDegree = 0 := by
-    change (p.coeff (Q9 p).natDegree).im = 0
+  have hz : (imagP p).coeff (imagP p).natDegree = 0 := by
+    change (p.coeff (imagP p).natDegree).im = 0
     rcases h.eq_or_lt with he|hg
     · rw [← he, hp.coeff_natDegree, im_one]
     · rw [coeff_eq_zero_of_natDegree_lt hg, im_zero]
@@ -333,47 +224,37 @@ lemma Q20 {p : S[X]} (hp : p.Monic) (hpd : 0 < p.natDegree) :
   simp [he] at h
   omega
 
-lemma Q21 {p : S[X]} (hp : p.Monic) : (Q11 p).natDegree = p.natDegree := by
-  apply _root_.le_antisymm
-  · by_contra! h
-    have hz : (Q11 p).coeff (Q11 p).natDegree = 0 := by
-      change (p.coeff (Q11 p).natDegree).re = 0
-      rw [coeff_eq_zero_of_natDegree_lt h, re_zero]
-    have he := leadingCoeff_eq_zero.mp hz
-    simp [he] at h
-  · apply le_natDegree_of_ne_zero
-    change (p.coeff p.natDegree).re ≠ 0
-    rw [hp.coeff_natDegree, re_one]
-    decide
 
-lemma Q45 {p : S[X]} (hp : p.Monic) : (Q11 p).Monic := by
-  change (p.coeff (Q11 p).natDegree).re = 1
-  rw [Q21 hp, hp.coeff_natDegree, re_one]
+private lemma realDegree {p : S[X]} (hp : p.Monic) : p.natDegree ≤ (realP p).natDegree := by
+  apply le_natDegree_of_ne_zero
+  change (p.coeff p.natDegree).re ≠ 0
+  rw [hp.coeff_natDegree, re_one]
+  decide
 
-lemma Q32 (a : ℤ[X]) : pack a 0 = a.map (Int.castRingHom S) := by
+private lemma packZero (a : ℤ[X]) : pack a 0 = a.map (Int.castRingHom S) := by
   simp [pack]
 
-lemma Q38 (a : ℤ[X]) : pack a 1 = a.map (Int.castRingHom S) + C rad := by
+private lemma packOne (a : ℤ[X]) : pack a 1 = a.map (Int.castRingHom S) + C rad := by
   simp [pack]
 
-lemma Q30 {f g : ℤ[X]} (h : pack f 1 ∣ pack g 0) :
+private lemma normDivides {f g : ℤ[X]} (h : pack f 1 ∣ pack g 0) :
     f^2 + 2 ∣ g := by
   obtain ⟨t, ht⟩ := h
-  rw [← repack t, Q35] at ht
-  obtain ⟨hre, him⟩ := Q19 ht
-  refine ⟨-Q9 t, ?_⟩
+  rw [← repack t, packMul] at ht
+  obtain ⟨hre, him⟩ := packInj ht
+  refine ⟨-imagP t, ?_⟩
   linear_combination hre - f * him
 
 
-lemma Q24 (f : ℤ[X]) (hf : f.Monic) (hpos : 0 < f.natDegree)
+private lemma irredLift (f : ℤ[X]) (hf : f.Monic) (hpos : 0 < f.natDegree)
     (hvan : ∀ a b c d : ℤ[X], (b*d).natDegree < f.natDegree →
       a*c - 2*b*d = f → a*d+b*c = 1 → b*d = 0) :
     Irreducible (pack f 1) := by
   let _ : EuclideanDomain S := euclidean
   have hdeg : (pack f 1).natDegree = f.natDegree := by
-    rw [Q38, natDegree_add_C, hf.natDegree_map]
+    rw [packOne, natDegree_add_C, hf.natDegree_map]
   have hm : (pack f 1).Monic := by
-    rw [Q38]
+    rw [packOne]
     apply (hf.map _).add_of_left
     exact lt_of_le_of_lt degree_C_le (natDegree_pos_iff_degree_pos.mp (by rwa [hf.natDegree_map]))
   apply hm.irreducible_iff_natDegree.mpr
@@ -386,32 +267,32 @@ lemma Q24 (f : ℤ[X]) (hf : f.Monic) (hpos : 0 < f.natDegree)
     have htpos : 0 < t.natDegree := Nat.pos_of_ne_zero hn.2
     have hds : g.natDegree + t.natDegree = f.natDegree := by
       rw [← hdeg, ← hprod, hg.natDegree_mul ht]
-    have hd : (Q9 g * Q9 t).natDegree < f.natDegree := by
+    have hd : (imagP g * imagP t).natDegree < f.natDegree := by
       apply lt_of_le_of_lt natDegree_mul_le
-      have := Q20 hg hgpos
-      have := Q20 ht htpos
+      have := imagDegree hg hgpos
+      have := imagDegree ht htpos
       omega
     have he := hprod
-    rw [← repack g, ← repack t, Q35] at he
-    obtain ⟨hr, hi⟩ := Q19 he
+    rw [← repack g, ← repack t, packMul] at he
+    obtain ⟨hr, hi⟩ := packInj he
     rcases mul_eq_zero.mp (hvan _ _ _ _ hd hr hi) with hb|hd
     · rw [hb, zero_mul, add_zero] at hi
       have hz := natDegree_eq_zero_of_isUnit (IsUnit.of_mul_eq_one _ hi)
-      rw [Q21 hg] at hz
+      have := realDegree hg
       omega
     · rw [hd, mul_zero, zero_add] at hi
       have hz := natDegree_eq_zero_of_isUnit (IsUnit.of_mul_eq_one _ (mul_comm _ _ |>.trans hi))
-      rw [Q21 ht] at hz
+      have := realDegree ht
       omega
 
-lemma irreducible_sq_add_two (f : ℤ[X]) (hf : f.Monic) (hpos : 0 < f.natDegree)
+private lemma irreducible_sq_add_two (f : ℤ[X]) (hf : f.Monic) (hpos : 0 < f.natDegree)
     (hvan : ∀ a b c d : ℤ[X], (b*d).natDegree < f.natDegree →
       a*c - 2*b*d = f → a*d+b*c = 1 → b*d = 0) :
     Irreducible (f^2 + 2) := by
   let _ : EuclideanDomain S := euclidean
-  have hpr := (Q24 f hf hpos hvan).prime
+  have hpr := (irredLift f hf hpos hvan).prime
   have fact : pack f 1 * pack f (-1) = pack (f^2+2) 0 := by
-    rw [Q35]
+    rw [packMul]
     congr 1 <;> ring
   have hdeg : (f^2+2).natDegree = f.natDegree * 2 := by
     change (f^2 + C (2:ℤ)).natDegree = _
@@ -423,37 +304,28 @@ lemma irreducible_sq_add_two (f : ℤ[X]) (hf : f.Monic) (hpos : 0 < f.natDegree
   refine irreducible_iff.mpr ⟨not_isUnit_of_natDegree_pos _ (by omega), ?_⟩
   intro a b hab
   have hx : pack f 1 ∣ pack a 0 * pack b 0 := by
-    rw [Q32,Q32, ← Polynomial.map_mul, ← hab, ← Q32, ← fact]
+    rw [packZero,packZero, ← Polynomial.map_mul, ← hab, ← packZero, ← fact]
     exact dvd_mul_right .. 
   have hcancel (u v : ℤ[X]) (huv : f^2 + 2 = u*v) (hu : f^2+2 ∣ u) : IsUnit v := by
-    obtain ⟨z,hz⟩ := hu
-    have hh : (f^2 + 2) * 1 = (f^2+2)*(z*v) := by
-      calc
-        _ = f^2+2 := mul_one _
-        _ = u*v := huv
-        _ = _ := by rw [hz]; ring
-    have hv : v*z = 1 := by rw [mul_comm]; exact (mul_left_cancel₀ hN hh).symm
-    exact IsUnit.of_mul_eq_one _ hv
+    apply isUnit_of_dvd_one
+    apply (mul_dvd_mul_iff_left (left_ne_zero_of_mul (huv ▸ hN : u*v ≠ 0))).mp
+    rwa [mul_one, ← huv]
   rcases hpr.dvd_or_dvd hx with ha|hb
-  · exact Or.inr (hcancel a b hab (Q30 ha))
-  · exact Or.inl (hcancel b a (hab.trans (mul_comm _ _)) (Q30 hb))
+  · exact Or.inr (hcancel a b hab (normDivides ha))
+  · exact Or.inl (hcancel b a (hab.trans (mul_comm _ _)) (normDivides hb))
 
-end OMA.S_mo_371405.Descent
-end
+end Descent
 
-section
-
-namespace OMA.S_mo_371405
 open Polynomial Finset NumberField IntermediateField
 open scoped NumberField
 
-lemma Q5 {K L : Type*} [CommRing K] [CommRing L]
+private lemma pushEval {K L : Type*} [CommRing K] [CommRing L]
     (φ : K →+* L) (x : K) (f : ℤ[X]) : aeval (φ x) f = φ (aeval x f) :=
   aeval_algHom_apply φ.toIntAlgHom x f
 
 /-- An integral polynomial value at a real algebraic integer vanishes if every
 complex conjugate has modulus strictly less than one. -/
-lemma Q25 (f g : ℤ[X]) (hf : f.Monic) (r : ℝ) (hr : aeval r f = 0)
+private lemma smallZero (f g : ℤ[X]) (hf : f.Monic) (r : ℝ) (hr : aeval r f = 0)
     (hsmall : ∀ z : ℂ, aeval z f = 0 → ‖aeval z g‖ < 1) : aeval r g = 0 := by
   classical
   let K := ℚ⟮r⟯
@@ -465,22 +337,22 @@ lemma Q25 (f g : ℤ[X]) (hf : f.Monic) (r : ℝ) (hr : aeval r f = 0)
   have hx : ι x = r := rfl
   have hxf : aeval x f = 0 := by
     apply ι.injective
-    rw [map_zero,← Q5,hx,hr]
+    rw [map_zero,← pushEval,hx,hr]
   let u : 𝓞 K := ⟨x,show IsIntegral ℤ x from ⟨f,hf,hxf⟩⟩
   let v : 𝓞 K := aeval u g
   let j : 𝓞 K →+* K := algebraMap (𝓞 K) K
-  have hev : j v = aeval x g := (Q5 j u g).symm
+  have hev : j v = aeval x g := (pushEval j u g).symm
   suffices hv : v = 0 by
-    rw [← hx,Q5,← hev,hv,map_zero,map_zero]
+    rw [← hx,pushEval,← hev,hv,map_zero,map_zero]
   by_contra hne
   obtain ⟨σ,hσ⟩ := NumberField.exists_conjugate_one_le_norm (K := K) hne
-  have hroot : aeval (σ x) f = 0 := by rw [Q5,hxf,map_zero]
+  have hroot : aeval (σ x) f = 0 := by rw [pushEval,hxf,map_zero]
   have h := hsmall (σ x) hroot
   change 1 ≤ ‖σ (j v)‖ at hσ
-  rw [hev,← Q5] at hσ
+  rw [hev,← pushEval] at hσ
   exact h.not_ge hσ
 
-lemma Q14 (f : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
+private lemma allRoots (f : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
     (hinj : Function.Injective r) (hr : ∀ i, aeval (r i) f = 0) :
     ∀ z : ℂ, aeval z f = 0 → ∃ i, (r i : ℂ) = z := by
   classical
@@ -490,7 +362,7 @@ lemma Q14 (f : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
   have hp : p ≠ 0 := (hf.map _).ne_zero
   have he (i) : p.eval (c i) = 0 := by
     rw [show p.eval (c i) = aeval (Complex.ofRealHom (r i)) f from eval_map_algebraMap ..,
-      Q5,hr,map_zero]
+      pushEval,hr,map_zero]
   let s := univ.image c
   have hcard : p.natDegree ≤ s.card := by simp [s,p,hf.natDegree_map,card_image_of_injective _ hci]
   have hs : p.roots = s.val := roots_eq_of_natDegree_le_card_of_ne_zero
@@ -501,28 +373,28 @@ lemma Q14 (f : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
   obtain ⟨i,_,e⟩ := mem_image.mp (show z ∈ s from hz')
   exact ⟨i,e⟩
 
-lemma Q15 (f g : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
+private lemma smallPoly (f g : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
     (hinj : Function.Injective r) (hr : ∀ i, aeval (r i) f = 0) (hdeg : g.natDegree < f.natDegree)
     (hsmall : ∀ i, |aeval (r i) g| < 1) : g = 0 := by
   have hh (z : ℂ) (hz : aeval z f = 0) : ‖aeval z g‖ < 1 := by
-    obtain ⟨i,rfl⟩ := Q14 f hf r hinj hr z hz
+    obtain ⟨i,rfl⟩ := allRoots f hf r hinj hr z hz
     rw [show aeval ((r i : ℝ) : ℂ) g = Complex.ofRealHom (aeval (r i) g) from
-      Q5 Complex.ofRealHom (r i) g]
+      pushEval Complex.ofRealHom (r i) g]
     simpa using hsmall i
   have ha : g.map (algebraMap ℤ ℝ) = 0 :=
     eq_zero_of_natDegree_lt_card_of_eval_eq_zero _ hinj
-      (fun i => (eval_map_algebraMap ..).trans (Q25 f g hf _ (hr i) hh))
+      (fun i => (eval_map_algebraMap ..).trans (smallZero f g hf _ (hr i) hh))
       (by rw [natDegree_map_eq_of_injective (FaithfulSMul.algebraMap_injective ℤ ℝ),Fintype.card_fin]; exact hdeg)
   by_contra h
   exact (Polynomial.map_ne_zero_iff (FaithfulSMul.algebraMap_injective ℤ ℝ)).mpr h ha
 
 /-- Imaginary parts of two monic factors over the integers with √(-2)
 cannot both be nonzero. At each real zero their product has square at most one half. -/
-lemma Q31 (f a b c d : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
+private lemma zeroProduct (f a b c d : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
     (hinj : Function.Injective r) (hr : ∀ i, aeval (r i) f = 0)
     (hd : (b*d).natDegree < f.natDegree)
     (hre : a*c-2*b*d = f) (him : a*d+b*c = 1) : b*d = 0 := by
-  apply Q15 f (b*d) hf r hinj hr hd
+  apply smallPoly f (b*d) hf r hinj hr hd
   intro i
   let v := aeval (r i) (R := ℤ)
   have he := congrArg v hre
@@ -536,58 +408,21 @@ lemma Q31 (f a b c d : ℤ[X]) (hf : f.Monic) (r : Fin f.natDegree → ℝ)
   constructor <;> nlinarith [sq_nonneg (aeval (r i) a * aeval (r i) d - aeval (r i) b * aeval (r i) c),
     sq_nonneg (aeval (r i) b * aeval (r i) d - 1),sq_nonneg (aeval (r i) b * aeval (r i) d + 1)]
 
-end OMA.S_mo_371405
-end
+/-- The square of a monic positive-degree integer polynomial plus two is
+irreducible when the polynomial has as many distinct real zeros as its degree. -/
+private lemma irredReal (f : ℤ[X]) (hf : f.Monic)
+    (hn : 0 < f.natDegree) (r : Fin f.natDegree → ℝ) (hinj : Function.Injective r)
+    (hr : ∀ i, aeval (r i) f = 0) : Irreducible (f^2+2) := by
+  apply Descent.irreducible_sq_add_two f hf hn
+  intro a b c d hd hre him
+  exact zeroProduct f a b c d hf r hinj hr hd hre him
 
-section
-
-namespace OMA.S_mo_371405
-open Polynomial
-
-lemma Q8 {p q : ℤ[X]} (hq : 0 < q.natDegree)
-    (h : Irreducible (p.comp q)) : Irreducible p := by
-  let φ := Polynomial.eval₂RingHom C q
-  have reflect (f : ℤ[X]) (hf : IsUnit (f.comp q)) : IsUnit f := by
-    have hdeg := natDegree_eq_zero_of_isUnit hf
-    rw [natDegree_comp] at hdeg
-    have hz : f.natDegree = 0 := (Nat.mul_eq_zero.mp hdeg).resolve_right hq.ne'
-    have hf' := eq_C_of_natDegree_eq_zero hz
-    rw [hf',C_comp] at hf
-    rw [hf']
-    exact hf
-  refine ⟨fun hu => h.not_isUnit (hu.map φ),?_⟩
-  intro a b he
-  obtain h₁|h₂ := h.isUnit_or_isUnit (show p.comp q=a.comp q*b.comp q by rw [he,mul_comp])
-  · exact Or.inl (reflect a h₁)
-  · exact Or.inr (reflect b h₂)
-
-lemma Q13 {q f : ℤ[X]} (he : q.comp (X^2-2) = f^2+2)
-    (hi : Irreducible (f^2+2)) : Irreducible q := by
-  apply Q8 (q := X^2-2) _ (he ▸ hi)
-  have hd : (X^2-2 : ℤ[X]).natDegree = 2 := by compute_degree; norm_num
-  omega
-
-end OMA.S_mo_371405
-end
-
-section
-
-namespace OMA.S_mo_371405
-open Polynomial Finset
-
-noncomputable def F (n : ℕ) : ℤ[X] := Chebyshev.S ℤ n
-
-noncomputable def Q2 : ℕ → ℤ[X]
-  | 0 => 1
-  | 1 => X+2
-  | n+2 => X*Q2 (n+1)-Q2 n+2
-
-noncomputable def Q (n : ℕ) : ℤ[X] := Q2 n+2
+private noncomputable def F (n : ℕ) : ℤ[X] := Chebyshev.S ℤ n
 
 private lemma f_rec (n : ℕ) : F (n+2) = X*F (n+1)-F n := by
   simpa only [F,Nat.cast_add,Nat.cast_one,Nat.cast_ofNat] using Chebyshev.S_add_two ℤ n
 
-lemma Q12 (n : ℕ) : (F n).Monic ∧ (F n).natDegree=n := by
+private lemma monicF (n : ℕ) : (F n).Monic ∧ (F n).natDegree=n := by
   induction n using Nat.twoStepInduction with
   | zero => simp [F]
   | one => simp [F]
@@ -597,101 +432,19 @@ lemma Q12 (n : ℕ) : (F n).Monic ∧ (F n).natDegree=n := by
     have hlt : (F n).natDegree < (X*F (n+1)).natDegree := by rw [ih.2,hd]; omega
     exact f_rec n ▸ ⟨hh.sub_of_left (degree_lt_degree hlt),(natDegree_sub_eq_left_of_natDegree_lt hlt).trans hd⟩
 
-lemma Q41 (n : ℕ) : (Q n).comp (X^2-2)=(F n)^2+2 := by
-  have hb (k : ℕ) : (Q2 k).comp (X^2-2)=(F k)^2 := by
-    induction k using Nat.twoStepInduction with
-    | zero => simp [Q2,F]
-    | one => simp [Q2,F]
-    | more k h0 h1 =>
-      change (X*Q2 (k+1)-Q2 k+2).comp _=_
-      simp only [add_comp,sub_comp,mul_comp,X_comp,ofNat_comp,h0,h1,f_rec]
-      have hc : (F k)^2+(F (k+1))^2-X*F k*F (k+1)=1 := by
-        simpa only [F,Nat.cast_add,Nat.cast_one] using Chebyshev.S_sq_add_S_sq ℤ k
-      linear_combination -2*hc
-  simp [Q,hb]
-
-lemma Q42 (n : ℕ) : (Q n).natDegree=n ∧ (0<n → (Q n).Monic) := by
-  have hm := (Q12 n).1
-  have hd := (Q12 n).2
-  cases n with
-  | zero => norm_num [Q,Q2]
-  | succ n =>
-    have hq := Q41 (n+1)
-    have hm' : ((F (n+1))^2+2).Monic := (hm.pow 2).add_of_left (by
-      have hh : (2:ℤ[X]).natDegree<((F (n+1))^2).natDegree := by rw [natDegree_pow,hd]; simp
-      exact degree_lt_degree hh)
-    have harg : ((X:ℤ[X])^2-2).Monic := (monic_X.pow 2).sub_of_left (degree_lt_degree (by norm_num))
-    have hargd : ((X:ℤ[X])^2-2).natDegree=2 := by
-      rw [natDegree_sub_eq_left_of_natDegree_lt (by norm_num)]; norm_num
-    have hdeg := congrArg natDegree hq
-    simp only [natDegree_comp,hargd] at hdeg
-    have hsmall : (2:ℤ[X]).natDegree<((F (n+1))^2).natDegree := by rw [natDegree_pow,hd]; simp
-    rw [natDegree_add_eq_left_of_natDegree_lt hsmall,natDegree_pow,hd] at hdeg
-    refine ⟨by omega,fun _ => ?_⟩
-    have hh := congrArg leadingCoeff hq
-    rw [leadingCoeff_comp (by omega : (X^2-2:ℤ[X]).natDegree≠0),harg.leadingCoeff,one_pow,mul_one,hm'.leadingCoeff] at hh
-    exact hh
-
-private def gs {A : Type*} [CommRing A] (x : A) (n : ℕ) := ∑ k ∈ range (n+1),x^k
-
-lemma Q39 {A : Type*} [CommRing A] (x : A) (n : ℕ) :
-    gs x (n+1)=x*gs x n+1 := by simp [gs,sum_range_succ' (fun k => x^k) (n+1),pow_succ',mul_sum]
-
-lemma Q43 {A : Type*} [CommRing A] (x : A) (n : ℕ) :
-    gs x (n+1)=gs x n+x^(n+1) := sum_range_succ _ _
-
-private lemma gs_sq {A : Type*} [CommRing A] (x : A) (n : ℕ) :
-    (gs x (n+2))^2=(x^2+1)*(gs x (n+1))^2-x^2*(gs x n)^2+2*x^(n+2) := by
-  rw [Q39 x (n+1),pow_succ x (n+1)]
-  linear_combination -(gs x (n+1)+x*gs x n+1)*(Q39 x n) + 2*x*(Q43 x n)
-
-lemma Q40 {A : Type*} [CommRing A] (x y : A) (hxy : x*y=x^2+1) (n : ℕ) :
-    x^n * (Q2 n).eval₂ (Int.castRingHom A) y = (gs x n)^2 := by
-  induction n using Nat.twoStepInduction with
-  | zero => simp [Q2,gs]
-  | one => simp [Q2,gs,sum_range_succ]; linear_combination hxy
-  | more n ih ih' =>
-    change x^(n+2) * (X*Q2 (n+1)-Q2 n+2).eval₂ _ y=_
-    rw [gs_sq]; simp only [eval₂_add,eval₂_sub,eval₂_mul,eval₂_X,eval₂_ofNat]
-    rw [← ih,← ih',show x^(n+2)=x^(n+1)*x by ring,show x^(n+1)=x^n*x by ring]
-    linear_combination x^n*x*(Q2 (n+1)).eval₂ (Int.castRingHom A) y * hxy
-
-lemma Q16 (n : ℕ) : Q0 (palindromic n) =
-    (QuadraticAlgebra.omega : Q1)^n * algebraMap ℤ[X] Q1 (Q n) := by
-  let x : Q1 := QuadraticAlgebra.omega
-  let y : Q1 := algebraMap ℤ[X] Q1 X
-  have hxy : x*y = x^2+1 := by
-    rw [pow_two,QuadraticAlgebra.omega_mul_omega_eq_algebraMap]
-    simp [x,y]; ring
-  have he : Q0 (geometric n)=gs x n := by
-    simp [Q0,geometric,gs,x]
-  have hf : (Q2 n).eval₂ (Int.castRingHom Q1) y = algebraMap ℤ[X] Q1 (Q2 n) := by
-    let h1 := eval₂RingHom (Int.castRingHom Q1) y
-    have e : h1=algebraMap ℤ[X] Q1 := by
-      apply Polynomial.ringHom_ext
-      · intro a; simp [h1]
-      · simp [h1,y]
-    exact DFunLike.congr_fun e _
-  have h := Q40 x y hxy n
-  rw [hf] at h
-  simp only [palindromic,map_add,map_pow,map_mul,he,Q,map_ofNat]
-  rw [show Q0 X = x by simp [Q0,x]]
-  change (gs x n)^2 + 2*x^n = x^n*(algebraMap ℤ[X] Q1 (Q2 n)+2)
-  rw [← h]; ring
-
-noncomputable def Q22 (n : ℕ) (i : Fin n) : ℝ :=
+private noncomputable def zeroF (n : ℕ) (i : Fin n) : ℝ :=
   2 * Real.cos (((i:ℝ)+1)*Real.pi/(n+1))
 
-lemma Q27 (n : ℕ) : Function.Injective (Q22 n) := by
+private lemma zerosInj (n : ℕ) : Function.Injective (zeroF n) := by
   intro i j h
   apply Fin.ext
   apply (range n).nodup_map_iff_injOn.mp (Chebyshev.roots_U_real_nodup n)
     (Finset.mem_range.mpr i.isLt) (Finset.mem_range.mpr j.isLt)
-  unfold Q22 at h
+  unfold zeroF at h
   linarith
 
-lemma Q36 (n : ℕ) (i : Fin n) : aeval (Q22 n i) (F n) = 0 := by
-  unfold F Q22
+private lemma evalF (n : ℕ) (i : Fin n) : aeval (zeroF n i) (F n) = 0 := by
+  unfold F zeroF
   rw [Chebyshev.aeval_S]
   have hθ : 0 < ((i:ℝ)+1)*Real.pi/(n+1) := by positivity
   have hθ' : ((i:ℝ)+1)*Real.pi/(n+1) < Real.pi := by
@@ -704,30 +457,48 @@ lemma Q36 (n : ℕ) (i : Fin n) : aeval (Q22 n i) (F n) = 0 := by
   push_cast
   field_simp
 
-end OMA.S_mo_371405
-end
 
-namespace OMA.S_mo_371405
-open Polynomial
+private lemma recurrenceNorm (n : ℕ) : subP (geometric n) = w^n * algebraMap ℤ[X] A (F n) := by
+  have h : w*algebraMap ℤ[X] A X = w^2+1 := by
+    rw [pow_two,QuadraticAlgebra.omega_mul_omega_eq_algebraMap]
+    simp [w];ring
+  have e : subP X=w^2 := by simp [subP]
+  induction n using Nat.twoStepInduction with
+  | zero => simp [geometric,F]
+  | one => simp [geometric,F,e,sum_range_succ,h,add_comm]
+  | more n ih ih' =>
+    have step (i : ℕ) : subP (geometric (i+1))=subP (geometric i)+(w^2)^(i+1) := by
+      rw [geometric,sum_range_succ,map_add,map_pow,e]; rfl
+    have k := step n
+    rw [ih,ih'] at k
+    rw [step,ih',f_rec,map_sub,map_mul]
+    linear_combination -w^(n+1)*algebraMap ℤ[X] A (F (n+1))*h - w^2*k
 
-/-- The square of a monic positive-degree integer polynomial plus two is
-irreducible when the polynomial has as many distinct real zeros as its degree. -/
-lemma Q6 (f : ℤ[X]) (hf : f.Monic)
-    (hn : 0 < f.natDegree) (r : Fin f.natDegree → ℝ) (hinj : Function.Injective r)
-    (hr : ∀ i, aeval (r i) f = 0) : Irreducible (f^2+2) := by
-  apply Descent.irreducible_sq_add_two f hf hn
-  intro a b c d hd hre him
-  exact Q31 f a b c d hf r hinj hr hd hre him
-
-end OMA.S_mo_371405
-
-open OMA.S_mo_371405 in
 theorem OMA.solution : type_of% @OMA.S_mo_371405.main := by
   intro n hn
-  apply Q7 hn _ (Q16 n)
-  apply Q13 (Q41 n)
-  obtain ⟨hmon,hdeg⟩ := Q12 n
-  let e := finCongr hdeg
-  apply Q6 (F n) hmon (by rw [hdeg]; exact hn)
-    (fun i => Q22 n (e i)) ((Q27 n).comp e.injective)
-  exact fun i => Q36 n (e i)
+  apply normCriterion _ (F n^2+2)
+  · simp [coeff_zero_eq_eval_zero,geometric,palindromic,hn.ne']
+  · obtain ⟨hmon,hdeg⟩ := monicF n
+    let e := finCongr hdeg
+    apply irredReal (F n) hmon (by rw [hdeg]; exact hn)
+      (fun i => zeroF n (e i)) ((zerosInj n).comp e.injective)
+    exact fun i => evalF n (e i)
+  · have hb (i : ℕ) : ((F i).eval 0)^2 ≤ 1 := by
+      induction i using Nat.twoStepInduction with
+      | zero | one => simp [F]
+      | more n ih _ => simpa [f_rec] using ih
+    rintro ⟨k,hk⟩
+    simp only [eval_add,eval_pow,eval_ofNat] at hk
+    have he := Int.natAbs_of_nonneg (show 0 ≤ ((F n).eval 0)^2+2 by positivity)
+    rw [hk] at he
+    push_cast at he
+    rcases le_or_gt k 1 with h|h
+    · interval_cases k <;> norm_num at he <;> nlinarith
+    have : 2 ≤ (k:ℤ) := by omega
+    nlinarith [hb n]
+  have t : subP (palindromic n) = (w^2)^n * algebraMap ℤ[X] A (F n^2+2) := by
+    simp only [palindromic,map_add,map_pow,map_mul,recurrenceNorm,map_ofNat]
+    rw [show subP X=w^2 by simp [subP]]
+    ring
+  rw [t,map_mul,map_pow,map_pow,QuadraticAlgebra.norm_algebraMap]
+  simp [w,QuadraticAlgebra.norm_def]

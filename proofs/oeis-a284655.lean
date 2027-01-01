@@ -3,10 +3,6 @@ open Nat Real List Set
 
 namespace OMA.S_oeis_a284655
 
-
-
-
-
 /-- The morphism applied twice. -/
 def tau : ℕ → List ℕ
   | 0 => [0, 1, 1, 0]
@@ -153,119 +149,7 @@ theorem s_hi : Real.sqrt 3 < (4330127019 / 2500000000 : ℝ) := by
 
 theorem E_nil : E [] = 0 := by simp [E]
 
-theorem E_0_1 : E [0] = Real.sqrt 3 * (0 : ℝ) - (1 : ℝ) := by
-  unfold E
-  rw [show ([0] : List ℕ).count 1 = 0 by decide,
-    show ([0] : List ℕ).length = 1 by rfl]
-  push_cast
-  ring
-
-theorem E_0_2 : E [0, 1] = Real.sqrt 3 * (1 : ℝ) - (2 : ℝ) := by
-  unfold E
-  rw [show ([0, 1] : List ℕ).count 1 = 1 by decide,
-    show ([0, 1] : List ℕ).length = 2 by rfl]
-  push_cast
-  ring
-
-theorem E_0_3 : E [0, 1, 1] = Real.sqrt 3 * (2 : ℝ) - (3 : ℝ) := by
-  unfold E
-  rw [show ([0, 1, 1] : List ℕ).count 1 = 2 by decide,
-    show ([0, 1, 1] : List ℕ).length = 3 by rfl]
-  push_cast
-  ring
-
-theorem E_1_1 : E [1] = Real.sqrt 3 * (1 : ℝ) - (1 : ℝ) := by
-  unfold E
-  rw [show ([1] : List ℕ).count 1 = 1 by decide,
-    show ([1] : List ℕ).length = 1 by rfl]
-  push_cast
-  ring
-
-theorem E_1_2 : E [1, 0] = Real.sqrt 3 * (1 : ℝ) - (2 : ℝ) := by
-  unfold E
-  rw [show ([1, 0] : List ℕ).count 1 = 1 by decide,
-    show ([1, 0] : List ℕ).length = 2 by rfl]
-  push_cast
-  ring
-
-theorem E_1_3 : E [1, 0, 1] = Real.sqrt 3 * (2 : ℝ) - (3 : ℝ) := by
-  unfold E
-  rw [show ([1, 0, 1] : List ℕ).count 1 = 2 by decide,
-    show ([1, 0, 1] : List ℕ).length = 3 by rfl]
-  push_cast
-  ring
-
-theorem E_1_4 : E [1, 0, 1, 1] = Real.sqrt 3 * (3 : ℝ) - (4 : ℝ) := by
-  unfold E
-  rw [show ([1, 0, 1, 1] : List ℕ).count 1 = 3 by decide,
-    show ([1, 0, 1, 1] : List ℕ).length = 4 by rfl]
-  push_cast
-  ring
-
-theorem E_1_5 : E [1, 0, 1, 1, 0] = Real.sqrt 3 * (3 : ℝ) - (5 : ℝ) := by
-  unfold E
-  rw [show ([1, 0, 1, 1, 0] : List ℕ).count 1 = 3 by decide,
-    show ([1, 0, 1, 1, 0] : List ℕ).length = 5 by rfl]
-  push_cast
-  ring
-
-theorem E_1_6 : E [1, 0, 1, 1, 0, 0] = Real.sqrt 3 * (3 : ℝ) - (6 : ℝ) := by
-  unfold E
-  rw [show ([1, 0, 1, 1, 0, 0] : List ℕ).count 1 = 3 by decide,
-    show ([1, 0, 1, 1, 0, 0] : List ℕ).length = 6 by rfl]
-  push_cast
-  ring
-
-theorem E_1_7 : E [1, 0, 1, 1, 0, 0, 1] = Real.sqrt 3 * (4 : ℝ) - (7 : ℝ) := by
-  unfold E
-  rw [show ([1, 0, 1, 1, 0, 0, 1] : List ℕ).count 1 = 4 by decide,
-    show ([1, 0, 1, 1, 0, 0, 1] : List ℕ).length = 7 by rfl]
-  push_cast
-  ring
-
-theorem E_1_8 : E [1, 0, 1, 1, 0, 0, 1, 1] = Real.sqrt 3 * (5 : ℝ) - (8 : ℝ) := by
-  unfold E
-  rw [show ([1, 0, 1, 1, 0, 0, 1, 1] : List ℕ).count 1 = 5 by decide,
-    show ([1, 0, 1, 1, 0, 0, 1, 1] : List ℕ).length = 8 by rfl]
-  push_cast
-  ring
-
-theorem E_1_9 : E [1, 0, 1, 1, 0, 0, 1, 1, 0] = Real.sqrt 3 * (5 : ℝ) - (9 : ℝ) := by
-  unfold E
-  rw [show ([1, 0, 1, 1, 0, 0, 1, 1, 0] : List ℕ).count 1 = 5 by decide,
-    show ([1, 0, 1, 1, 0, 0, 1, 1, 0] : List ℕ).length = 9 by rfl]
-  push_cast
-  ring
-
-theorem E_l0 : E [0] = Real.sqrt 3 * (0 : ℝ) - (1 : ℝ) := by
-  unfold E
-  rw [show ([0] : List ℕ).count 1 = 0 by decide,
-    show ([0] : List ℕ).length = 1 by rfl]
-  push_cast
-  ring
-
-theorem E_l1 : E [1] = Real.sqrt 3 * (1 : ℝ) - (1 : ℝ) := by
-  unfold E
-  rw [show ([1] : List ℕ).count 1 = 1 by decide,
-    show ([1] : List ℕ).length = 1 by rfl]
-  push_cast
-  ring
-
-theorem Etau0 : E (tau 0) = ((4 : ℝ) + (-2 : ℝ) * Real.sqrt 3) * E [0] := by
-  rw [show tau 0 = [0, 1, 1, 0] from rfl, E_l0]
-  unfold E
-  rw [show ([0, 1, 1, 0] : List ℕ).count 1 = 2 by decide,
-    show ([0, 1, 1, 0] : List ℕ).length = 4 by rfl]
-  push_cast
-  linear_combination (0 : ℝ) * hs_sq
-
-theorem Etau1 : E (tau 1) = ((4 : ℝ) + (-2 : ℝ) * Real.sqrt 3) * E [1] := by
-  rw [show tau 1 = [1, 0, 1, 1, 0, 0, 1, 1, 0, 1] from rfl, E_l1]
-  unfold E
-  rw [show ([1, 0, 1, 1, 0, 0, 1, 1, 0, 1] : List ℕ).count 1 = 6 by decide,
-    show ([1, 0, 1, 1, 0, 0, 1, 1, 0, 1] : List ℕ).length = 10 by rfl]
-  push_cast
-  linear_combination (2 : ℝ) * hs_sq
+theorem E_l1 : E [1] = Real.sqrt 3 * (1 : ℝ) - (1 : ℝ) := by simp [E]
 
 /-- The substitution multiplies E by its second eigenvalue. -/
 theorem E_flatMap (u : List ℕ) (hu : ∀ y ∈ u, y ≤ 1) :
@@ -278,10 +162,9 @@ theorem E_flatMap (u : List ℕ) (hu : ∀ y ∈ u, y ≤ 1) :
     have h2 : E (x :: u) = E [x] + E u := by rw [← E_append]; rfl
     rw [h2]
     rcases le_one_iff_eq_zero_or_eq_one.1 hx with rfl | rfl
-    · rw [Etau0]
-      ring
-    · rw [Etau1]
-      ring
+    all_goals
+      norm_num [tau, E, List.count_cons]
+      nlinarith [hs_sq]
 
 /-- The bound on E of the letters before a position, by the letter at that position. -/
 def Bd (e : ℝ) (x : ℕ) : Prop :=
@@ -324,83 +207,41 @@ theorem step (u : List ℕ) : ∀ pre : List ℕ, (∀ y ∈ pre, y ≤ 1) → (
     have hlo := s_lo
     have hhi := s_hi
     have hm := hmu
+    have rest := ih (pre ++ [x]) (by simp; grind) hu' (by
+      intro j hj
+      simpa using hb (j+1) (by simp; omega))
+    simp only [List.flatMap_append,List.flatMap_singleton,List.append_assoc] at rest
     rcases le_one_iff_eq_zero_or_eq_one.1 hx with rfl | rfl
     · rw [Bd_zero] at hb0
       obtain ⟨h1, h2⟩ := hb0
       have hm1 := mul_pos hm (sub_pos.2 h1)
       have hm2 := mul_pos hm (sub_pos.2 h2)
       simp only [flatMap_cons, show tau 0 = [0, 1, 1, 0] from rfl, cons_append,
-        nil_append] at hL ⊢
+        nil_append] at hL rest ⊢
       rcases L with _ | _ | _ | _ | L
-      · rw [take_zero, getD_cons_zero, hE, E_nil, Bd_zero]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_zero, getD_cons_succ, getD_cons_zero, hE, E_0_1, Bd_one]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_0_2, Bd_one]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_0_3, Bd_zero]
-        constructor <;> nlinarith [hs_sq]
-      · have hb' : ∀ j, j < u.length → Bd (E ((pre ++ [0]) ++ u.take j)) (u.getD j 0) := by
-          intro j hj
-          have := hb (j + 1) (by simp; omega)
-          rw [take_succ_cons, getD_cons_succ] at this
-          rw [append_assoc, singleton_append]
-          exact this
-        have hpre' : ∀ y ∈ pre ++ [0], y ≤ 1 := by
-          intro y hy
-          rw [List.mem_append, List.mem_singleton] at hy
-          rcases hy with hy | hy
-          · exact hpre y hy
-          · omega
-        have := ih (pre ++ [0]) hpre' hu' hb' L (by simp at hL ⊢; omega)
-        rw [flatMap_append, show [0].flatMap tau = [0, 1, 1, 0] from rfl, append_assoc]
-          at this
-        rw [take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ]
-        exact this
+      rotate_left 4
+      · simp only [List.take_succ_cons,List.getD_cons_succ]
+        exact rest L (by simp at hL ⊢; omega)
+      all_goals
+        simp only [List.take_succ_cons,List.take_zero,List.getD_cons_succ,List.getD_cons_zero]
+        rw [hE]
+        norm_num [Bd, E, List.count_cons] at hm1 hm2 ⊢
+        constructor <;> linarith only [hm1, hm2, hlo, hhi, hs_sq]
     · rw [Bd_one] at hb0
       obtain ⟨h1, h2⟩ := hb0
       have hm1 := mul_pos hm (sub_pos.2 h1)
       have hm2 := mul_pos hm (sub_pos.2 h2)
       simp only [flatMap_cons, show tau 1 = [1, 0, 1, 1, 0, 0, 1, 1, 0, 1] from rfl, cons_append,
-        nil_append] at hL ⊢
+        nil_append] at hL rest ⊢
       rcases L with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | L
-      · rw [take_zero, getD_cons_zero, hE, E_nil, Bd_one]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_zero, getD_cons_succ, getD_cons_zero, hE, E_1_1, Bd_zero]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_1_2, Bd_one]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_1_3, Bd_one]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_1_4, Bd_zero]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_1_5, Bd_zero]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_1_6, Bd_one]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_1_7, Bd_one]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_1_8, Bd_zero]
-        constructor <;> nlinarith [hs_sq]
-      · rw [take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_zero, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_zero, hE, E_1_9, Bd_one]
-        constructor <;> nlinarith [hs_sq]
-      · have hb' : ∀ j, j < u.length → Bd (E ((pre ++ [1]) ++ u.take j)) (u.getD j 0) := by
-          intro j hj
-          have := hb (j + 1) (by simp; omega)
-          rw [take_succ_cons, getD_cons_succ] at this
-          rw [append_assoc, singleton_append]
-          exact this
-        have hpre' : ∀ y ∈ pre ++ [1], y ≤ 1 := by
-          intro y hy
-          rw [List.mem_append, List.mem_singleton] at hy
-          rcases hy with hy | hy
-          · exact hpre y hy
-          · omega
-        have := ih (pre ++ [1]) hpre' hu' hb' L (by simp at hL ⊢; omega)
-        rw [flatMap_append, show [1].flatMap tau = [1, 0, 1, 1, 0, 0, 1, 1, 0, 1] from rfl, append_assoc]
-          at this
-        rw [take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, take_succ_cons, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ, getD_cons_succ]
-        exact this
+      rotate_left 10
+      · simp only [List.take_succ_cons,List.getD_cons_succ]
+        exact rest L (by simp at hL ⊢; omega)
+      all_goals
+        simp only [List.take_succ_cons,List.take_zero,List.getD_cons_succ,List.getD_cons_zero]
+        rw [hE]
+        norm_num [Bd, E, List.count_cons] at hm1 hm2 ⊢
+        constructor <;> linarith only [hm1, hm2, hlo, hhi, hs_sq]
 
 /-- The bound holds before every letter of every iterate. -/
 theorem bound_iter (k : ℕ) :
@@ -488,3 +329,4 @@ end OMA.S_oeis_a284655
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a284655.main :=
   OMA.S_oeis_a284655.conjecture
+

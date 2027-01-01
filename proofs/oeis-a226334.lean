@@ -650,103 +650,17 @@ theorem rec_shift_abs (f : ℕ → ℕ) (hf : Closed f) (j : ℕ) : (f (j + 14) 
       + 4 * f (j + 7) + f (j + 6) - f (j + 5) + 2 * f (j + 4) - 2 * f (j + 3) - f (j + 2)
       + f (j + 1) := by
   obtain ⟨c0, c1, c2, c3⟩ := hf
-  have C0 : ∀ n m : ℕ, n = 4 * m → 24 * (f n : ℤ) =
-      24 + 184 * (m : ℤ) + 528 * (m : ℤ) ^ 2 + 620 * (m : ℤ) ^ 3 + 252 * (m : ℤ) ^ 4 := by
-    intro n m h
-    subst h
-    exact c0 m
-  have C1 : ∀ n m : ℕ, n = 4 * m + 1 → 24 * (f n : ℤ) =
-      48 + 344 * (m : ℤ) + 888 * (m : ℤ) ^ 2 + 868 * (m : ℤ) ^ 3 + 252 * (m : ℤ) ^ 4 := by
-    intro n m h
-    subst h
-    exact c1 m
-  have C2 : ∀ n m : ℕ, n = 4 * m + 2 → 24 * (f n : ℤ) =
-      336 + 1300 * (m : ℤ) + 1836 * (m : ℤ) ^ 2 + 1124 * (m : ℤ) ^ 3 + 252 * (m : ℤ) ^ 4 := by
-    intro n m h
-    subst h
-    exact c2 m
-  have C3 : ∀ n m : ℕ, n = 4 * m + 3 → 24 * (f n : ℤ) =
-      552 + 2000 * (m : ℤ) + 2568 * (m : ℤ) ^ 2 + 1372 * (m : ℤ) ^ 3 + 252 * (m : ℤ) ^ 4 := by
-    intro n m h
-    subst h
-    exact c3 m
-  have h4 : j = 4 * (j / 4) + 0 ∨ j = 4 * (j / 4) + 1 ∨ j = 4 * (j / 4) + 2 ∨
-      j = 4 * (j / 4) + 3 := by
-    omega
-  generalize j / 4 = i at h4
-  rcases h4 with rfl | rfl | rfl | rfl
-  · have h1 := C1 (4 * i + 0 + 1) i (by ring)
-    have h2 := C2 (4 * i + 0 + 2) i (by ring)
-    have h3 := C3 (4 * i + 0 + 3) i (by ring)
-    have h4 := C0 (4 * i + 0 + 4) (i + 1) (by ring)
-    have h5 := C1 (4 * i + 0 + 5) (i + 1) (by ring)
-    have h6 := C2 (4 * i + 0 + 6) (i + 1) (by ring)
-    have h7 := C3 (4 * i + 0 + 7) (i + 1) (by ring)
-    have h8 := C0 (4 * i + 0 + 8) (i + 2) (by ring)
-    have h9 := C1 (4 * i + 0 + 9) (i + 2) (by ring)
-    have h10 := C2 (4 * i + 0 + 10) (i + 2) (by ring)
-    have h11 := C3 (4 * i + 0 + 11) (i + 2) (by ring)
-    have h12 := C0 (4 * i + 0 + 12) (i + 3) (by ring)
-    have h13 := C1 (4 * i + 0 + 13) (i + 3) (by ring)
-    have h14 := C2 (4 * i + 0 + 14) (i + 3) (by ring)
-    push_cast at *
-    apply mul_left_cancel₀ (by norm_num : (24:ℤ) ≠ 0)
-    linear_combination h14 - h13 - 2 * h12 + 2 * h11 - h10 + h9 + 4 * h8 - 4 * h7 - h6 + h5
-        - 2 * h4 + 2 * h3 + h2 - h1
-  · have h1 := C2 (4 * i + 1 + 1) i (by ring)
-    have h2 := C3 (4 * i + 1 + 2) i (by ring)
-    have h3 := C0 (4 * i + 1 + 3) (i + 1) (by ring)
-    have h4 := C1 (4 * i + 1 + 4) (i + 1) (by ring)
-    have h5 := C2 (4 * i + 1 + 5) (i + 1) (by ring)
-    have h6 := C3 (4 * i + 1 + 6) (i + 1) (by ring)
-    have h7 := C0 (4 * i + 1 + 7) (i + 2) (by ring)
-    have h8 := C1 (4 * i + 1 + 8) (i + 2) (by ring)
-    have h9 := C2 (4 * i + 1 + 9) (i + 2) (by ring)
-    have h10 := C3 (4 * i + 1 + 10) (i + 2) (by ring)
-    have h11 := C0 (4 * i + 1 + 11) (i + 3) (by ring)
-    have h12 := C1 (4 * i + 1 + 12) (i + 3) (by ring)
-    have h13 := C2 (4 * i + 1 + 13) (i + 3) (by ring)
-    have h14 := C3 (4 * i + 1 + 14) (i + 3) (by ring)
-    push_cast at *
-    apply mul_left_cancel₀ (by norm_num : (24:ℤ) ≠ 0)
-    linear_combination h14 - h13 - 2 * h12 + 2 * h11 - h10 + h9 + 4 * h8 - 4 * h7 - h6 + h5
-        - 2 * h4 + 2 * h3 + h2 - h1
-  · have h1 := C3 (4 * i + 2 + 1) i (by ring)
-    have h2 := C0 (4 * i + 2 + 2) (i + 1) (by ring)
-    have h3 := C1 (4 * i + 2 + 3) (i + 1) (by ring)
-    have h4 := C2 (4 * i + 2 + 4) (i + 1) (by ring)
-    have h5 := C3 (4 * i + 2 + 5) (i + 1) (by ring)
-    have h6 := C0 (4 * i + 2 + 6) (i + 2) (by ring)
-    have h7 := C1 (4 * i + 2 + 7) (i + 2) (by ring)
-    have h8 := C2 (4 * i + 2 + 8) (i + 2) (by ring)
-    have h9 := C3 (4 * i + 2 + 9) (i + 2) (by ring)
-    have h10 := C0 (4 * i + 2 + 10) (i + 3) (by ring)
-    have h11 := C1 (4 * i + 2 + 11) (i + 3) (by ring)
-    have h12 := C2 (4 * i + 2 + 12) (i + 3) (by ring)
-    have h13 := C3 (4 * i + 2 + 13) (i + 3) (by ring)
-    have h14 := C0 (4 * i + 2 + 14) (i + 4) (by ring)
-    push_cast at *
-    apply mul_left_cancel₀ (by norm_num : (24:ℤ) ≠ 0)
-    linear_combination h14 - h13 - 2 * h12 + 2 * h11 - h10 + h9 + 4 * h8 - 4 * h7 - h6 + h5
-        - 2 * h4 + 2 * h3 + h2 - h1
-  · have h1 := C0 (4 * i + 3 + 1) (i + 1) (by ring)
-    have h2 := C1 (4 * i + 3 + 2) (i + 1) (by ring)
-    have h3 := C2 (4 * i + 3 + 3) (i + 1) (by ring)
-    have h4 := C3 (4 * i + 3 + 4) (i + 1) (by ring)
-    have h5 := C0 (4 * i + 3 + 5) (i + 2) (by ring)
-    have h6 := C1 (4 * i + 3 + 6) (i + 2) (by ring)
-    have h7 := C2 (4 * i + 3 + 7) (i + 2) (by ring)
-    have h8 := C3 (4 * i + 3 + 8) (i + 2) (by ring)
-    have h9 := C0 (4 * i + 3 + 9) (i + 3) (by ring)
-    have h10 := C1 (4 * i + 3 + 10) (i + 3) (by ring)
-    have h11 := C2 (4 * i + 3 + 11) (i + 3) (by ring)
-    have h12 := C3 (4 * i + 3 + 12) (i + 3) (by ring)
-    have h13 := C0 (4 * i + 3 + 13) (i + 4) (by ring)
-    have h14 := C1 (4 * i + 3 + 14) (i + 4) (by ring)
-    push_cast at *
-    apply mul_left_cancel₀ (by norm_num : (24:ℤ) ≠ 0)
-    linear_combination h14 - h13 - 2 * h12 + 2 * h11 - h10 + h9 + 4 * h8 - 4 * h7 - h6 + h5
-        - 2 * h4 + 2 * h3 + h2 - h1
+  obtain ⟨i, hj⟩ : ∃ i, j = 4 * i ∨ j = 4 * i + 1 ∨ j = 4 * i + 2 ∨ j = 4 * i + 3 :=
+    ⟨j / 4, by omega⟩
+  have block (m : ℕ) := And.intro (c0 m) (And.intro (c1 m) (And.intro (c2 m) (c3 m)))
+  have h0 := block i
+  have h1 := block (i + 1)
+  have h2 := block (i + 2)
+  have h3 := block (i + 3)
+  have h4 := block (i + 4)
+  rcases hj with rfl | rfl | rfl | rfl <;>
+    norm_num [Nat.mul_add, Nat.add_assoc] at h0 h1 h2 h3 h4 ⊢ <;>
+    linarith only [h0, h1, h2, h3, h4]
 
 theorem recZ_abs (f : ℕ → ℕ) (hf : Closed f) :
     ∀ n : ℕ, 13 < n → (f n : ℤ) = f (n - 1) + 2 * f (n - 2) - 2 * f (n - 3) + f (n - 4)
