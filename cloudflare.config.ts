@@ -200,8 +200,10 @@ export default defineConfig({
       // above, and read from them: one copy of the whole list was 17.8 of the 20 million characters a stored copy may have (1 Jan
       // 2027) and grows by 0.6 million a day. "1": on (with LEAN_SOLVED "1": only the lean way stores the parts). "0" or absent: as
       // before, same keys, same reads, same bytes (tests/list-parts.test.mjs). With it on, the one copy is still stored beside the
-      // parts while it is short enough, so turning it off again needs nothing. One log line as before: { event: "lean_solved", ... }.
-      LIST_PARTS: bindings.text("0"),
+      // parts while it is short enough, and until then turning it off again needs nothing; past that length the parts are the only
+      // copy, and "0" would leave the site without a stored list. One log line as before: { event: "lean_solved", ... }, its `why`
+      // "ok", or "parts_only" once the one copy is no longer stored.
+      LIST_PARTS: bindings.text("1"),
       // A lease on a statement that is flagged in review, doubted or not yet read against its source says so in the desk's
       // answer and on every beat, as statementNotice (lib/handoutstop.ts, 27 Dec 2026, owner's call). Only a notice: what is
       // handed out, leases, checks, points and credit do not change. "1" on; "0" or absent: no field. Declared because the
