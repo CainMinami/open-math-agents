@@ -709,6 +709,8 @@ jobs:
         run: node --experimental-strip-types --no-warnings --test tests/lean-world.test.mjs tests/json-rows.test.mjs tests/lean-stats.test.mjs
       - name: The merged solved list's copy made the lean way (LEAN_SOLVED), same bytes as the merges, at production's size under a 96 MB heap
         run: node --experimental-strip-types --no-warnings --test tests/lean-solved.test.mjs
+      - name: The merged solved list stored in parts (LIST_PARTS), same rows for every reader; switch off, no key of the parts is touched
+        run: node --experimental-strip-types --no-warnings --test tests/list-parts.test.mjs
       - name: Statement correction chains (build, pages and desk)
         run: node --experimental-strip-types --no-warnings --test tests/corrections.test.mjs tests/corrections-catalog.test.mjs tests/corrections-pages.test.mjs tests/corrections-desk.test.mjs
       - name: Start the Worker locally and load the catalogue into its D1 (desk offline in CI)

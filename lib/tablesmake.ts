@@ -1,7 +1,8 @@
 import "server-only";
 import { env as cfEnv } from "cloudflare:workers";
-import { BADGES_KEY, badgesKeep, deskOnline, LABS_KEEP, LABS_KEY, LABS_TTL, CRON, freeForTables, laterProofsDb, mergesDue, profileCopiesOn, SOLVED_KEY, type Solved } from "@/lib/db";
+import { BADGES_KEY, badgesKeep, deskOnline, LABS_KEEP, LABS_KEY, LABS_TTL, CRON, freeForTables, laterProofsDb, listPartsOn, mergesDue, profileCopiesOn, SOLVED_KEY, type Solved } from "@/lib/db";
 import { globalCopyAt, kvJsonKey, renewGlobal } from "@/lib/edgecache";
+import { partKey, partsKey, readIndex } from "@/lib/listparts";
 import { COMPARE_ENABLED, RANKINGS_ENABLED } from "@/lib/flags";
 import { COMPENSATION_PREFIX, compensationHeld, heldFromTable, prKey, type Credit, type EscrowRow, type World } from "@/lib/ledgercore";
 import type { Accepted } from "@/lib/profileslice";
@@ -83,8 +84,9 @@ export async function renewTables(at = Date.now()): Promise<string[] | null> {
 async function makeTables(want: { ranks: boolean; labs: boolean; badges: boolean }, prev: WeekRanks | null): Promise<{ done: string[]; whole: boolean }> {
   const done: string[] = [];
   const later = want.ranks ? await laterProofsDb() : null;
-  const bytes = await kv()?.get(kvJsonKey(SOLVED_KEY), { type: "arrayBuffer", cacheTtl: 30 });
-  const list = bytes instanceof ArrayBuffer ? rowsOf(new Uint8Array(bytes)) : null;
+  const parted = listPartsOn() ? await rowsOfParts() : null;
+  const bytes = parted ? null : await kv()?.get(kvJsonKey(SOLVED_KEY), { type: "arrayBuffer", cacheTtl: 30 });
+  const list = parted ?? (bytes instanceof ArrayBuffer ? rowsOf(new Uint8Array(bytes)) : null);
   if (!list?.length) {
     console.error({ event: "tables_no_list" });
     return { done, whole: false };
@@ -252,4 +254,46 @@ export function rowsOf(bytes: Uint8Array, make: (r: never) => unknown = expandSo
       }
     },
   };
+}
+
+/** Several lists of rows as one, in their order (the parts of a list, lib/listparts.ts). */
+export function joinRows(at: number, lists: SolvedBytes[]): SolvedBytes {
+  const from: number[] = [];
+  let length = 0;
+  for (const l of lists) { from.push(length); length += l.length; }
+  return {
+    at, length,
+    row(i: number) {
+      let p = lists.length - 1;
+      while (p > 0 && from[p] > i) p--;
+      return lists[p].row(i - from[p]);
+    },
+    *rows() { for (const l of lists) yield* l.rows(); },
+  };
+}
+/**
+ * (LIST_PARTS) The stored solved list from the bytes of its parts, when they are its newest copy in KV: the same rows in the same order
+ * as rowsOf gives of the one copy, and no more bytes held than that copy has. Null: there are no parts, the one copy is newer, or a
+ * part is missing, cut short, of another list or without the rows its index says; the caller then reads the one copy, as before.
+ */
+export async function rowsOfParts(): Promise<SolvedBytes | null> {
+  const store = listPartsOn() ? kv() : null;
+  if (!store) return null;
+  try {
+    const [one, at] = await Promise.all([SOLVED_KEY, partsKey(SOLVED_KEY)].map(globalCopyAt));
+    if (!at || at < one) return null;
+    const text = await store.get(kvJsonKey(partsKey(SOLVED_KEY)), { type: "text", cacheTtl: 30 });
+    const copy = typeof text === "string" ? JSON.parse(text) as { at: number; value: unknown } : null, index = copy && readIndex(copy.value);
+    if (!copy || !index || copy.at !== at) return null;
+    const lists: SolvedBytes[] = [];
+    for (const p of index.parts) {
+      const bytes = await store.get(kvJsonKey(partKey(SOLVED_KEY, p.k)), { type: "arrayBuffer", cacheTtl: 30 });
+      const l = bytes instanceof ArrayBuffer ? rowsOf(new Uint8Array(bytes)) : null;
+      if (!l || l.at !== at || l.length !== p.rows || (bytes as ArrayBuffer).byteLength !== p.bytes) return null;
+      lists.push(l);
+    }
+    return joinRows(at, lists);
+  } catch {
+    return null;
+  }
 }
