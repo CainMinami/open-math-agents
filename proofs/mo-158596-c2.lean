@@ -1,164 +1,18 @@
 import OMAStatements.S_mo_158596_c2
 
-open OMA.S_mo_158596_c2
-open Filter Topology
+noncomputable section
+open OMA.S_mo_158596_c2 Filter Topology MonoidAlgebra
 local instance : Fact (Nat.Prime 5) := ⟨by decide⟩
 
-namespace Counter
-noncomputable section
-
 variable {G V : Type} [Group G] [TopologicalSpace G] [AddCommGroup V] [Module ℂ V]
-
-def Stable (ρ : Representation ℂ G V) (S : Submodule ℂ V) :=
-  ∀ g, S ≤ S.comap (ρ g)
 
 omit [TopologicalSpace G] in
 lemma act (ρ : Representation ℂ G V) (a b : G) (v : V) :
     ρ (a * b) v = ρ a (ρ b v) := by rw [map_mul]; rfl
 
-omit [TopologicalSpace G] in
-lemma orbit (ρ : Representation ℂ G V) (w : V) :
-    Stable ρ (Submodule.span ℂ (Set.range fun g => ρ g w)) := by
-  intro g
-  apply Submodule.span_le.mpr
-  rintro _ ⟨a, rfl⟩
-  change ρ g (ρ a w) ∈ Submodule.span ℂ (Set.range fun b => ρ b w)
-  exact Submodule.subset_span ⟨g*a, act ρ g a w⟩
-
-omit [TopologicalSpace G] in
-lemma simpleQuot (ρ : Representation ℂ G V) (w : V) (hw : w ≠ 0)
-    (cyc : ∀ S : Submodule ℂ V, Stable ρ S → w ∈ S → S = ⊤) :
-    ∃ N : Submodule ℂ V, ∃ hN : Stable ρ N, w ∉ N ∧ (ρ.quotient N hN).IsIrreducible := by
-  let P := {S : Submodule ℂ V | Stable ρ S ∧ w ∉ S}
-  have h0 : (⊥ : Submodule ℂ V) ∈ P := ⟨fun _ => bot_le, by simpa using hw⟩
-  have chain : ∀ c ⊆ P, IsChain (· ≤ ·) c → ∀ y ∈ c, ∃ u ∈ P, ∀ z ∈ c, z ≤ u := by
-    intro c hc hd y hy
-    refine ⟨sSup c, ⟨?_, ?_⟩, fun _ hz => le_sSup hz⟩
-    · intro g v hv
-      obtain ⟨S,hS,hs⟩ := (Submodule.mem_sSup_of_directed ⟨y,hy⟩ hd.directedOn).mp hv
-      exact le_sSup hS (show ρ g v ∈ S from (hc hS).1 g hs)
-    · intro h
-      obtain ⟨S,hS,hs⟩ := (Submodule.mem_sSup_of_directed ⟨y,hy⟩ hd.directedOn).mp h
-      exact (hc hS).2 hs
-  obtain ⟨N, -, ⟨hN,hn⟩, maxN⟩ := zorn_le_nonempty₀ P chain ⊥ h0
-  refine ⟨N,hN,hn, (isSimpleOrder_iff _).mpr ⟨?_, ?_⟩⟩
-  · refine ⟨⊥, ⊤, fun h => hn ((Submodule.Quotient.mk_eq_zero N).mp ?_)⟩
-    have h' := congrArg Subrepresentation.toSubmodule h
-    change (⊥ : Submodule ℂ (V ⧸ N)) = ⊤ at h'
-    change N.mkQ w ∈ (⊥ : Submodule ℂ (V ⧸ N))
-    rw [h']
-    exact Submodule.mem_top
-  · intro T
-    let S := T.toSubmodule.comap N.mkQ
-    have hs : Stable ρ S := fun g _ hv => T.apply_mem_toSubmodule g hv
-    have hle : N ≤ S := by
-      intro x hx
-      change Submodule.Quotient.mk x ∈ T.toSubmodule
-      rw [(Submodule.Quotient.mk_eq_zero N).mpr hx]
-      exact T.toSubmodule.zero_mem
-    by_cases h : w ∈ S
-    · right
-      apply Subrepresentation.toSubmodule_injective
-      apply Submodule.comap_injective_of_surjective N.mkQ_surjective
-      exact (cyc S hs h).trans (Submodule.comap_top N.mkQ).symm
-    · left
-      apply Subrepresentation.toSubmodule_injective
-      apply Submodule.comap_injective_of_surjective N.mkQ_surjective
-      change S = Submodule.comap N.mkQ ⊥
-      rw [Submodule.comap_bot, Submodule.ker_mkQ]
-      exact le_antisymm (maxN (show S ∈ P from ⟨hs,h⟩) hle) hle
-
-lemma fix_normal (ρ : Representation ℂ G V) (K : OpenSubgroup G) {w : V}
-    (hw : ∀ k ∈ K, ρ k w = w) (a : G) (ha : ∀ k ∈ K, a⁻¹*k*a ∈ K) :
-    ∀ k ∈ K, ρ k (ρ a w) = ρ a w := by
-  intro k hk
-  calc
-    _ = ρ (a * (a⁻¹*k*a)) w := by rw [← act]; congr 1; group
-    _ = _ := by rw [act, hw _ (ha k hk)]
-
-/- 由 K 不变向量生成循环表示并取单商。中心作用及有限和关系随商映射下降。 -/
-def TraceZero (ρ : Representation ℂ G V) (a : G) (v : V) :=
-  ρ (a^4) v + ρ (a^3) v + ρ (a^2) v + ρ a v + v = 0
-
-lemma descend [IsTopologicalGroup G] (J : Jacobi G) (ψ : AddChar F ℂ)
-    (ρ : Representation ℂ G V) (w : V) (hw : w ≠ 0)
-    (hk : ∀ k ∈ J.K, ρ k w = w) (hz : ∀ t, ρ (J.h 0 0 t) w = ψ t • w)
-    (he : ρ J.ε w = -w) (ht : TraceZero ρ J.a w) :
-    ∃ (U : Type) (_ : AddCommGroup U) (_ : Module ℂ U) (σ : Representation ℂ G U),
-      Smooth σ ∧ σ.IsIrreducible ∧ (∀ t v, σ (J.h 0 0 t) v = ψ t • v) ∧
-      (∀ v, σ J.ε v = -v) ∧ ∃ v, v ≠ 0 ∧ (∀ k ∈ J.K, σ k v = v) ∧ TraceZero σ J.a v := by
-  let S := Submodule.span ℂ (Set.range fun g => ρ g w)
-  let τ := ρ.subrepresentation S (orbit ρ w)
-  let u : S := ⟨w, Submodule.subset_span ⟨1, by simp⟩⟩
-  have cyc : ∀ T : Submodule ℂ S, Stable τ T → u ∈ T → T = ⊤ := by
-    intro T hT hu
-    have h : S ≤ T.map S.subtype := by
-      apply Submodule.span_le.mpr
-      rintro _ ⟨g,rfl⟩
-      exact ⟨τ g u, hT g hu, rfl⟩
-    apply top_unique
-    intro x _
-    obtain ⟨y,hy,hxy⟩ := h x.property
-    exact (show y = x from Subtype.ext hxy) ▸ hy
-  obtain ⟨N, hN, hn, hirr⟩ := simpleQuot τ u (fun h => hw (congrArg Subtype.val h)) cyc
-  let σ := τ.quotient N hN
-  refine ⟨S ⧸ N, inferInstance, inferInstance, σ, ?_, hirr, ?_, ?_, N.mkQ u,
-    fun h => hn ((Submodule.Quotient.mk_eq_zero N).mp h), ?_, ?_⟩
-  · rintro x
-    obtain ⟨y,rfl⟩ := N.mkQ_surjective x
-    suffices h : ∀ᶠ g in 𝓝 (1:G), ρ g y.val = y.val by
-      filter_upwards [h] with g hg
-      exact congrArg N.mkQ (show τ g y = y from Subtype.ext hg)
-    have hy := y.property
-    generalize y.val = z at hy ⊢
-    induction hy using Submodule.span_induction with
-    | mem x hx =>
-      obtain ⟨a,rfl⟩ := hx
-      have hc : Continuous (fun g : G => a⁻¹*g*a) := by fun_prop
-      have h := (hc.tendsto 1).eventually (J.K.isOpen.eventually_mem
-        (show a⁻¹*(1:G)*a ∈ J.K by simp))
-      filter_upwards [h] with g hg
-      rw [← act, show g*a = a*(a⁻¹*g*a) by group, act, hk _ hg]
-    | zero => simp
-    | add x y _ _ hx hy => filter_upwards [hx,hy] with g h₁ h₂; rw [map_add,h₁,h₂]
-    | smul c x _ hx => filter_upwards [hx] with g hg; rw [map_smul,hg]
-  · intro t x
-    obtain ⟨y,rfl⟩ := N.mkQ_surjective x
-    rw [← map_smul]
-    apply congrArg N.mkQ
-    apply Subtype.ext
-    change ρ (J.h 0 0 t) y.val = ψ t • y.val
-    have hy := y.property
-    generalize y.val = z at hy ⊢
-    induction hy using Submodule.span_induction with
-    | mem x hx =>
-      obtain ⟨g,rfl⟩ := hx
-      rw [← act, J.central, act, hz, map_smul]
-    | zero => simp
-    | add x y _ _ hx hy => rw [map_add,hx,hy,smul_add]
-    | smul c x _ hx => rw [map_smul,hx,smul_comm]
-  · intro x
-    obtain ⟨y,rfl⟩ := N.mkQ_surjective x
-    rw [← map_neg]
-    apply congrArg N.mkQ
-    apply Subtype.ext
-    change ρ J.ε y.val = -y.val
-    have hy := y.property
-    generalize y.val = z at hy ⊢
-    induction hy using Submodule.span_induction with
-    | mem x hx =>
-      obtain ⟨g,rfl⟩ := hx
-      rw [← act, J.eps_comm, act, he, map_neg]
-    | zero => simp
-    | add x y _ _ hx hy => rw [map_add,hx,hy,neg_add]
-    | smul c x _ hx => rw [map_smul,hx,smul_neg]
-  · intro k h
-    exact congrArg N.mkQ (show τ k u = u from Subtype.ext (hk k h))
-  · have h : τ (J.a^4) u + τ (J.a^3) u + τ (J.a^2) u + τ J.a u + u = 0 :=
-      Subtype.ext ht
-    have hh := congrArg N.mkQ h
-    simp only [map_add, map_zero] at hh
-    exact hh
+lemma fix_conj (ρ : Representation ℂ G V) (K : OpenSubgroup G) {w : V}
+    (hw : ∀ k ∈ K, ρ k w = w) (a g : G) (hg : a⁻¹*g*a ∈ K) : ρ g (ρ a w) = ρ a w := by
+  rw [← act, show g*a = a*(a⁻¹*g*a) by group, act, hw _ hg]
 
 /- 格子固定向量的 Heisenberg 平移是格子作用的共同特征向量。
 逐项消去非平凡特征，避免对无限维表示使用有限维 Schur 引理。 -/
@@ -252,13 +106,14 @@ lemma fixed_line (J : Jacobi G) (ψ : AddChar F ℂ)
 lemma reducible (J : Jacobi G) (ψ : AddChar F ℂ)
     (cond : ∀ t, ψ t = 1 ↔ ‖t‖ ≤ 1) (ρ : Representation ℂ G V)
     (hz : ∀ t v, ρ (J.h 0 0 t) v = ψ t • v) (v : V) (hne : v ≠ 0)
-    (hv : ∀ k ∈ J.K, ρ k v = v) (ht : TraceZero ρ J.a v) : ¬ HIrreducible J ρ := by
+    (hv : ∀ k ∈ J.K, ρ k v = v) (ht : ∑ i ∈ Finset.range 5, ρ (J.a^i) v = 0) :
+    ¬ HIrreducible J ρ := by
   intro irr
   have line := fixed_line J ψ cond ρ hz irr v hne hv
   obtain ⟨c,hc⟩ := Submodule.mem_span_singleton.mp
-    (line _ (fix_normal ρ J.K hv J.a J.a_normalizes))
+    (line _ fun k hk => fix_conj ρ J.K hv J.a k (J.a_normalizes k hk))
   obtain ⟨d,hd⟩ := Submodule.mem_span_singleton.mp
-    (line _ (fix_normal ρ J.K hv J.b J.b_normalizes))
+    (line _ fun k hk => fix_conj ρ J.K hv J.b k (J.b_normalizes k hk))
   have dn : d ≠ 0 := by
     intro h
     rw [h,zero_smul] at hd
@@ -269,21 +124,14 @@ lemma reducible (J : Jacobi G) (ψ : AddChar F ℂ)
       _ = ρ (J.a^4 * J.b) v := by rw [act,← hd,map_smul]
       _ = _ := by rw [← J.conjugacy,act,← hc,map_smul,← hd,smul_comm]
   have h2 : ρ J.a (ρ J.a v) = v := by
-    have e := hv _ J.level_pow
-    rw [pow_succ',act,h4] at e
-    exact e
+    rw [← h4, ← act, ← pow_succ']
+    exact hv _ J.level_pow
   have ha : ρ J.a v = v := by
-    rw [← h4, show J.a^4 = J.a*(J.a*(J.a*J.a)) by simp [pow_succ'], act,act,act,h2,h2]
-  have pow (n : ℕ) : ρ (J.a ^ n) v = v := by
-    induction n with
-    | zero => simp
-    | succ n ih => rw [pow_succ',act,ih,ha]
-  unfold TraceZero at ht
-  rw [pow,pow,pow,ha] at ht
-  have h : (5:ℂ) • v = 0 := by
-    convert ht using 1
-    module
-  exact hne ((smul_eq_zero.mp h).resolve_left (by norm_num))
+    rw [← h4]
+    simp [pow_succ', h2]
+  simp [map_pow, Module.End.pow_apply, Function.iterate_fixed ha] at ht
+  rw [← Nat.cast_smul_eq_nsmul ℂ] at ht
+  exact hne ((smul_eq_zero.mp ht).resolve_left (by norm_num))
 
 /- 在右正则表示内，先把 ψ 延至 KZ，再对双覆盖核取负号分量。 -/
 def reg (G : Type) [Group G] : Representation ℂ G (G → ℂ) where
@@ -294,111 +142,58 @@ def reg (G : Type) [Group G] : Representation ℂ G (G → ℂ) where
   map_one' := by ext f x; change f (x*1) = f x; rw [mul_one]
   map_mul' a b := by ext f x; change f (x*(a*b)) = f (x*a*b); rw [mul_assoc]
 
-def coset (J : Jacobi G) (g : G) (t : F) := ∃ k ∈ J.K, g = k * J.h 0 0 t
-
-open Classical in
-def seed (J : Jacobi G) (ψ : AddChar F ℂ) (g : G) : ℂ :=
-  if h : ∃ t, coset J g t then ψ h.choose else 0
+def seed (J : Jacobi G) (ψ : AddChar F ℂ) : G → ℂ :=
+  Function.extend (fun p : J.K × F => p.1 * J.h 0 0 p.2) (fun p => ψ p.2) 0
 
 lemma zadd (J : Jacobi G) (t s : F) :
     J.h 0 0 t * J.h 0 0 s = J.h 0 0 (t+s) := by simp [J.h_mul]
 
 lemma seed_on (J : Jacobi G) (ψ : AddChar F ℂ)
-    (cond : ∀ t, ψ t = 1 ↔ ‖t‖ ≤ 1) {g : G} {t : F} (h : coset J g t) :
-    seed J ψ g = ψ t := by
-  have hx : ∃ s, coset J g s := ⟨_,h⟩
-  rw [seed,dif_pos hx]
-  obtain ⟨k,hk,ek⟩ := hx.choose_spec
-  obtain ⟨l,hl,el⟩ := h
-  have he : J.h 0 0 (hx.choose - t) = k⁻¹*l := by
-    have eq := ek.symm.trans el
-    apply mul_right_cancel (b := J.h 0 0 t)
-    rw [zadd,sub_add_cancel,mul_assoc,← eq,inv_mul_cancel_left]
-  have hψ := (cond (hx.choose - t)).mpr
-    (((J.lattice _ _ _).mp (he.symm ▸ J.K.mul_mem (J.K.inv_mem hk) hl :
-      J.h 0 0 (hx.choose - t) ∈ J.K)).2.2)
-  calc
-    _ = ψ ((hx.choose - t) + t) := by rw [sub_add_cancel]
-    _ = _ := by rw [AddChar.map_add_eq_mul,hψ,one_mul]
+    (cond : ∀ t, ψ t = 1 ↔ ‖t‖ ≤ 1) {k : G} (hk : k ∈ J.K) (t : F) :
+    seed J ψ (k * J.h 0 0 t) = ψ t := by
+  unfold seed
+  refine Function.FactorsThrough.extend_apply (fun p q e => ?_) _ ((⟨k,hk⟩ : J.K), t)
+  have he : J.h 0 0 (p.2 - q.2) = (p.1:G)⁻¹ * q.1 := by
+    rw [eq_inv_mul_iff_mul_eq, sub_eq_add_neg, ← zadd, ← mul_assoc, e, mul_assoc, zadd,
+      add_neg_cancel, J.h_one, mul_one]
+  have h := ((J.lattice _ _ _).mp (he ▸ J.K.mul_mem (J.K.inv_mem p.1.2) q.1.2 :
+    J.h 0 0 (p.2 - q.2) ∈ J.K)).2.2
+  rw [← sub_add_cancel p.2 q.2, AddChar.map_add_eq_mul, (cond _).mpr h, one_mul]
 
-lemma seed_off (J : Jacobi G) (ψ : AddChar F ℂ) {g : G}
-    (h : ∀ t, ¬ coset J g t) : seed J ψ g = 0 := by
-  rw [seed,dif_neg (not_exists.mpr h)]
-
-lemma seed_K (J : Jacobi G) (ψ : AddChar F ℂ)
-    (cond : ∀ t, ψ t = 1 ↔ ‖t‖ ≤ 1) (k : G) (hk : k ∈ J.K) :
-    reg G k (seed J ψ) = seed J ψ := by
+lemma seed_mul (J : Jacobi G) (ψ : AddChar F ℂ)
+    (cond : ∀ t, ψ t = 1 ↔ ‖t‖ ≤ 1) {k : G} (hk : k ∈ J.K) (s : F) :
+    reg G (k * J.h 0 0 s) (seed J ψ) = ψ s • seed J ψ := by
   funext g
-  change seed J ψ (g*k) = seed J ψ g
-  by_cases h : ∃ t, coset J g t
-  · obtain ⟨t,ht⟩ := h
-    rw [seed_on J ψ cond ht]
-    apply seed_on J ψ cond
-    obtain ⟨l,hl,rfl⟩ := ht
-    exact ⟨l*k,J.K.mul_mem hl hk,by rw [mul_assoc,J.central,mul_assoc]⟩
-  · rw [seed_off J ψ (not_exists.mp h)]
-    apply seed_off
-    rintro t ⟨l,hl,eq⟩
-    exact h ⟨t,l*k⁻¹,J.K.mul_mem hl (J.K.inv_mem hk),by
-      rw [mul_assoc,← J.central,← mul_assoc,← eq,mul_inv_cancel_right]⟩
-
-lemma seed_Z (J : Jacobi G) (ψ : AddChar F ℂ)
-    (cond : ∀ t, ψ t = 1 ↔ ‖t‖ ≤ 1) (s : F) :
-    reg G (J.h 0 0 s) (seed J ψ) = ψ s • seed J ψ := by
-  funext g
-  change seed J ψ (g * J.h 0 0 s) = ψ s * seed J ψ g
-  by_cases h : ∃ t, coset J g t
-  · obtain ⟨t,ht⟩ := h
-    rw [seed_on J ψ cond ht, mul_comm, ← AddChar.map_add_eq_mul]
-    apply seed_on J ψ cond
-    obtain ⟨l,hl,rfl⟩ := ht
-    exact ⟨l,hl,by rw [mul_assoc,zadd]⟩
-  · rw [seed_off J ψ (not_exists.mp h),mul_zero]
-    apply seed_off
-    rintro t ⟨l,hl,eq⟩
-    exact h ⟨t-s,l,hl,by
-      apply mul_right_cancel (b := J.h 0 0 s)
-      rw [eq,mul_assoc,zadd,sub_add_cancel]⟩
+  change seed J ψ (g * (k * J.h 0 0 s)) = ψ s * seed J ψ g
+  have on (l t) : l * J.h 0 0 t * (k * J.h 0 0 s) = l * k * J.h 0 0 (t+s) := by
+    rw [mul_assoc l, ← mul_assoc _ k, J.central, mul_assoc k, zadd, mul_assoc]
+  by_cases h : ∃ p : J.K × F, p.1 * J.h 0 0 p.2 = g
+  · obtain ⟨⟨l,t⟩,rfl⟩ := h
+    rw [on, seed_on J ψ cond (mul_mem l.2 hk), seed_on J ψ cond l.2, add_comm, AddChar.map_add_eq_mul]
+  · unfold seed
+    rw [Function.extend_apply' _ _ _ h, Pi.zero_apply, mul_zero, Function.extend_apply']
+    · rfl
+    rintro ⟨⟨l,t⟩,e⟩
+    refine h ⟨(⟨l*k⁻¹, mul_mem l.2 (inv_mem hk)⟩, t-s), mul_right_cancel (b := k * J.h 0 0 s) ?_⟩
+    rw [on, inv_mul_cancel_right, sub_add_cancel, ← e]
 
 lemma seed_at (J : Jacobi G) (ψ : AddChar F ℂ)
     (cond : ∀ t, ψ t = 1 ↔ ‖t‖ ≤ 1) :
     seed J ψ 1 = 1 ∧ seed J ψ J.ε = 0 ∧ seed J ψ J.a = 0 ∧ seed J ψ (J.a*J.ε) = 0 := by
   have off (g : G) (hg : J.π g = J.π J.a) : seed J ψ g = 0 := by
-    apply seed_off
-    rintro t ⟨k,hk,eq⟩
-    rw [eq,map_mul,J.h_proj,mul_one] at hg
-    have h := J.level k hk
-    rw [hg,J.unipotent] at h
-    simp at h
+    apply Function.extend_apply'
+    rintro ⟨⟨k,t⟩,rfl⟩
+    have h := J.level k k.2
+    simp [J.h_proj] at hg
+    simp [hg, J.unipotent] at h
   have he : J.π J.ε = 1 := (J.kernel _ J.eps_mem).mpr (Or.inr rfl)
   refine ⟨?_, ?_, off _ rfl, off _ (by rw [map_mul,he,mul_one])⟩
-  · exact (seed_on J ψ cond (show coset J 1 0 from
-      ⟨1,J.K.one_mem,by rw [J.h_one,mul_one]⟩)).trans ψ.map_zero_eq_one
-  · apply seed_off
-    rintro t ⟨k,hk,eq⟩
+  · simpa [J.h_one] using seed_on J ψ cond J.K.one_mem 0
+  · apply Function.extend_apply'
+    rintro ⟨⟨k,t⟩,e⟩
     apply J.separated (-t)
-    rw [eq,mul_assoc,zadd,add_neg_cancel,J.h_one,mul_one]
-    exact hk
-
-omit [TopologicalSpace G] in
-lemma eigen_translate (ρ : Representation ℂ G V) (z g : G) (h : z*g = g*z)
-    (v : V) (c : ℂ) (hv : ρ z v = c • v) :
-    ρ z (ρ g v) = c • ρ g v := by rw [← act,h,act,hv,map_smul]
-
-omit [TopologicalSpace G] in
-lemma difference (ρ : Representation ℂ G V) (a : G) (v : V)
-    (h : ρ (a^5) v = v) : TraceZero ρ a (v - ρ a v) := by
-  have e (n : ℕ) : ρ (a^n) (v - ρ a v) = ρ (a^n) v - ρ (a^(n+1)) v := by
-    rw [map_sub,← act, pow_succ]
-  unfold TraceZero
-  rw [e,e,e,map_sub,← act ρ a a,← pow_two]
-  simp only [Nat.reduceAdd,h]
-  abel
-
-end
-end Counter
-
-open Counter
+    rw [← e, mul_assoc, zadd, add_neg_cancel, J.h_one, mul_one]
+    exact k.2
 
 theorem OMA.solution : type_of% @OMA.S_mo_158596_c2.main := by
   intro G _ _ _ J ψ _ _ cond
@@ -407,14 +202,14 @@ theorem OMA.solution : type_of% @OMA.S_mo_158596_c2.main := by
   let u := f - ρ J.ε f
   have uk : ∀ k ∈ J.K, ρ k u = u := by
     intro k hk
-    have h : ρ k f = f := seed_K J ψ cond k hk
+    have h : ρ k f = f := by simpa [J.h_one] using seed_mul J ψ cond hk 0
     unfold u
     rw [map_sub,h,← act,← J.eps_comm,act,h]
   have uz : ∀ t, ρ (J.h 0 0 t) u = ψ t • u := by
     intro t
-    have h : ρ (J.h 0 0 t) f = ψ t • f := seed_Z J ψ cond t
+    have h : ρ (J.h 0 0 t) f = ψ t • f := by simpa using seed_mul J ψ cond J.K.one_mem t
     unfold u
-    rw [map_sub,h,eigen_translate ρ _ _ (J.central J.ε t) f _ h,smul_sub]
+    rw [map_sub,h,← act,J.central,act,h,map_smul,smul_sub]
   have ue : ρ J.ε u = -u := by
     unfold u
     rw [map_sub,← act,J.eps_sq,map_one]
@@ -430,16 +225,51 @@ theorem OMA.solution : type_of% @OMA.S_mo_158596_c2.main := by
   have wk : ∀ k ∈ J.K, ρ k w = w := by
     intro k hk
     unfold w
-    rw [map_sub,uk k hk,fix_normal ρ J.K uk J.a J.a_normalizes k hk]
+    rw [map_sub,uk k hk,fix_conj ρ J.K uk J.a k (J.a_normalizes k hk)]
   have wz : ∀ t, ρ (J.h 0 0 t) w = ψ t • w := by
     intro t
     unfold w
-    rw [map_sub,uz t,eigen_translate ρ _ _ (J.central J.a t) u _ (uz t),← smul_sub]
+    rw [map_sub,uz,← act,J.central,act,uz,map_smul,← smul_sub]
   have we : ρ J.ε w = -w := by
     unfold w
     rw [map_sub,ue,← act,J.eps_comm,act,ue,map_neg]
     abel
-  obtain ⟨U, hU, mU, σ, hs, hi, hz, he, v, hne, hv, ht⟩ :=
-    descend J ψ ρ w hw wk wz we (difference ρ J.a u (uk _ J.level_pow))
-  exact ⟨U, hU, mU, σ, hs, hi, hz, he, reducible J ψ cond σ hz v hne hv ht⟩
+  obtain ⟨N, hN, hI⟩ := Ideal.exists_le_maximal (Ideal.torsionOf ℂ[G] ρ.asModule w)
+    (mt (Ideal.torsionOf_eq_top_iff _ _).mp hw)
+  have key (x y : ℂ[G]) (h : ρ.asAlgebraHom x w = ρ.asAlgebraHom y w) : N.mkQ x = N.mkQ y :=
+    (Submodule.Quotient.eq N).mpr (hI (show ρ.asAlgebraHom (x-y) w = 0 by
+      simp [h]))
+  let σ := Representation.ofModule' (k := ℂ) (G := G) (ℂ[G] ⧸ N)
+  have cen (z : G) (hc : ∀ g, z * g = g * z) (c : ℂ) (h : ρ z w = c • w) (x) : σ z x = c • x := by
+    obtain ⟨y, rfl⟩ := N.mkQ_surjective x
+    change N.mkQ (of ℂ G z * y) = N.mkQ (c • y)
+    apply key
+    rw [(of_commute hc y).eq]
+    simp [h]
+  have zc (t) := cen _ (J.central · t) _ (wz t)
+  have : IsSimpleModule ℂ[G] (ℂ[G] ⧸ N) := isSimpleModule_iff_isCoatom.mpr hN.out
+  refine ⟨_, _, _, σ, fun x => ?_, (Representation.irreducible_iff_isSimpleModule_asModule σ).mpr <|
+    IsSimpleModule.congr (show σ.asModule ≃ₗ[ℂ[G]] ℂ[G] ⧸ N from { σ.asModuleEquiv with
+      map_smul' := fun r m => congr($((MonoidAlgebra.lift ℂ _ G).apply_symm_apply
+        (Algebra.lsmul ℂ ℂ _)) r m) }), zc, fun x => ?_,
+    reducible J ψ cond σ zc (N.mkQ 1) (fun h => (Ideal.ne_top_iff_one N).mp hN.ne_top
+      ((Submodule.Quotient.mk_eq_zero N).mp h)) (fun k hk => key (of ℂ G k * 1) 1 (by simp [wk k hk])) ?_⟩
+  · obtain ⟨y, rfl⟩ := N.mkQ_surjective x
+    induction y using MonoidAlgebra.induction_on with
+    | of a =>
+      filter_upwards [(J.K.isOpen.preimage (show Continuous (a⁻¹ * · * a) by fun_prop)).mem_nhds
+        (by simp : (1:G) ∈ _)] with g hg
+      exact key (of ℂ G g * of ℂ G a) _ (by simp [fix_conj ρ J.K wk a g hg])
+    | add x y hx hy =>
+      filter_upwards [hx,hy] with g h₁ h₂
+      rw [map_add, map_add, h₁, h₂]
+    | smul c x hx =>
+      filter_upwards [hx] with g hg
+      rw [N.mkQ.map_smul_of_tower, map_smul, hg]
+  · exact (cen _ J.eps_comm (-1) (by simpa using we) x).trans (neg_one_smul _ _)
+  · show ∑ i ∈ Finset.range 5, N.mkQ (of ℂ G (J.a^i) * 1) = 0
+    rw [← map_sum, ← map_zero N.mkQ]
+    apply key
+    simpa [w, ← map_pow, uk _ J.level_pow] using congr($(geom_sum_mul_neg (ρ J.a) 5) u)
 
+end
