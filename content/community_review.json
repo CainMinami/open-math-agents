@@ -55117,6 +55117,167 @@
     "mradon1337"
    ],
    "issue": 268298
+  },
+  "mo-84305": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/84305",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-84305.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-84305.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268314"
+   ],
+   "reason": "Community review (issue 268314): The source https://mathoverflow.net/questions/84305 asks for an algorithm to partition a directed graph to maximize cohesion and minimize coupling. In the comments the OP (reddoc, 2011-12-28) wrote: \"I deliberately didn't write \\\"number of edges\\\" because as I said I've yet to find the exact metric to optimize for. The number of edges is definitely not a good metric because it would always lead to a trivial partitioning (with a single partition containing all the vertices).\" The Lean `main` uses exactly raw counts `inside E P = (E.filter (fun e = P e.1 e.2)).card` and `outside`, and proves the trivial optimum `partition E = (weakGraph E).reachableSetoid`, with no density/modularity notion and no algorithm. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-84305.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-84305.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268314
+  },
+  "mo-85570": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/85570",
+    "https://mathoverflow.net/questions/85570/-/85708#85708",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-85570.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-85570.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268319"
+   ],
+   "reason": "Community review (issue 268319): MathOverflow question https://mathoverflow.net/questions/85570 asks two concrete questions: \"Is there a finite set of FSM's, by which every other FSM can be build?\" and \"Is there an algorithm to check if a target FSM can be build by any finite amounts of a given finite sets of FSM's?\" However, statements/mo-85570.lean completely omits Question 2, proving no algorithm, decidability, or undecidability result for `Buildable G M` (Parts 3–4 only observe `2 ^ k ≤ M.S` when every `g ∈ G` has `2 ≤ g.S` and unbounded `k` when `M.S = 1`). In addition, Part 1 weakens Question 1 to exact equality of raw product state counts `∀ M : FSM, Buildable G M → M.S ≠ T.S`, which proofs/mo-85570.lean discharges by picking a prime `p` larger than all generator state counts rather than addressing I/O behavioral equivalence (which Benjamin Steinberg already settled negatively in https://mathoverflow.net/questions/85570/-/85708#85708 ). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-85570.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-85570.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268319
+  },
+  "mo-103650": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/103650",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-103650.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-103650.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268322"
+   ],
+   "reason": "Community review (issue 268322): The source https://mathoverflow.net/questions/103650 states as background that $\\bar\\chi_G(x)=\\bar\\chi_{G\\backslash e}(x)-\\bar\\chi_{G/e}(x)+\\bar\\chi_{G\\dagger e}(x)$ and asks: \"Is there is a similar categorification of this polynomial in the literature?\" The Lean `main` proves only `bchi G m + bchi (contract G u v) m = bchi (G.deleteEdges {s(u, v)}) m + bchi (G.induce {w | w ≠ u ∧ w ≠ v}) m` and that `bchi G` is an integer polynomial in `m + 1`. No categorification, homology theory, or exact sequence appears, so the formal statement does not capture the question. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-103650.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-103650.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268322
+  },
+  "mo-106359": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/106359",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-106359.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-106359.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268323"
+   ],
+   "reason": "Community review (issue 268323): The source https://mathoverflow.net/questions/106359 derives formulas for $\\Sigma(\\frac{1}{2},1)$, $\\Sigma(0,\\frac{1}{6})$, $\\Sigma(\\frac{1}{6},\\frac{1}{3})$, $\\Sigma(\\frac{1}{3},\\frac{1}{2})$ and then asks: \"Are there any other value of $a,b$ such that $\\Sigma(a,b)$ is known to equal $m_p h$ where $m_p$ depends only on $p$ modulo (some) $D$?\" The Lean `main` (`∃ m₀ m₁ m₂ m₃, ∀ p, p.Prime → p % 4 = 3 → p ≠ 3 → p 100 → Sig p 1 2 1 1 = m₀ (p % 8) * h p ∧ ...`) only re-verifies those four known intervals for primes below 100, and its docstring says \"This states the source's assertions for the primes p 100 only.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-106359.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-106359.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268323
+  },
+  "mo-117877": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/117877",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-117877.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-117877.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268327"
+   ],
+   "reason": "Community review (issue 268327): The source https://mathoverflow.net/questions/117877 asks: \"My question is, how large can this \\\"same difference\\\" be? Is there serious research somewhere exactly on this?\" and adds \"the inequalities $e_3({\\boldsymbol{Z}_n}) \\leq e_3({N}) \\leq e_3({\\boldsymbol{Z}_{2n}})$ look too elementary.\" The Lean `main` is `∀ n, 1 ≤ n → e3Mod n ≤ e3Nat n ∧ e3Nat n ≤ e3Mod (2 * n)`, i.e. exactly those background inequalities, with no bound on the gap `e3Nat n - e3Mod n`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-117877.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-117877.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268327
+  },
+  "mo-133832": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/133832",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-133832.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-133832.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268339"
+   ],
+   "reason": "Community review (issue 268339): The source https://mathoverflow.net/questions/133832 asks: \"Assuming, $\\mathsf{P \\ne NP}$, Can we prove the existence of NP-complete problems that neither have polynomial time algorithm nor NP-complete when the numerical inputs are presented in unary?\" The Lean statement works over an uninterpreted `structure ComplexityModel` whose `size`, `pair`, `InP`, `InNP`, `IsPolyFn` carry no semantics, includes the bespoke axiom field `poly_unary_dispatch`, and `main` takes `M.InNP (ladnerLang M) →` as a hypothesis instead of proving it. `unaryOf M L numVal u := L (M.unpair u).1 ∧ (M.unpair u).2 = numVal (M.unpair u).1` does not encode unary input size, since nothing relates `M.size` to `k`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-133832.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-133832.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268339
+  },
+  "mo-137144": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/137144",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-137144.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-137144.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268344"
+   ],
+   "reason": "Community review (issue 268344): The source https://mathoverflow.net/questions/137144 asks about the ring $H_*(K(\\mathbb{Z}/2,1) \\times K(\\mathbb{Z}/2,2); \\mathbb{Z}/2)$ with the twisted product: \"Is there a nice description of this ring? Has it been studied in the literature?\" The Lean statement represents homology as `ℕ → ℕ → Bool` with basis `basisH i j` \"dual to x^i y^j\", i.e. dual to $\\mathbb{F}_2[x,y]$, whereas $H^*(K(\\mathbb{Z}/2,2);\\mathbb{F}_2)$ is a polynomial algebra on infinitely many generators $\\iota_2, Sq^1\\iota_2, Sq^2Sq^1\\iota_2, \\dots$ (Serre). Thus `phi : ⨂ F_2[a_r]/(a_r^4) ≃ H_*^{tw}` and the non-isomorphism with `mulUntw` concern only a quotient of the actual ring, despite the docstring's \"Complete characterization of the twisted Pontryagin homology ring\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-137144.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-137144.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268344
+  },
+  "mo-138698": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/138698",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-138698.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-138698.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268349"
+   ],
+   "reason": "Community review (issue 268349): MathOverflow question https://mathoverflow.net/questions/138698 is an open-ended definitional question asking \"what is the accepted version of the strong order property in continuous logic\" and closing with \"Are these definitions for the strong order property good? If not, what is the right definition and why don't the ones above work?\" Instead of addressing continuous-logic SOP or the model-theoretic adequacy of the proposed definitions, statements/mo-138698.lean merely proves a generic countable-saturation equivalence `((∃ a : ℕ → A, (∀ i j, i j → (φ (a i) (a j) : ℝ) = 0) ∧ ¬ ∃ x : Fin n → A, ∀ i, (φ (x i) (x (finRotate n i)) : ℝ) = 0) ↔ (∃ a : ℕ → A, (∀ i j, i j → (φ (a i) (a j) : ℝ) = 0) ∧ 0 sInf (Set.range (cycleMax _ φ))))`, repeating the chain conjunct identically on both sides and reducing solely to the basic saturation fact that finitely approximately zero formulas realize an exact zero. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-138698.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-138698.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268349
+  },
+  "mo-161940": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/161940",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-161940.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-161940.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268354"
+   ],
+   "reason": "Community review (issue 268354): MathOverflow question https://mathoverflow.net/questions/161940 asks the open-ended question \"Is there any way to determine the distance between two vertices in the induced subgraph by using group theory?\" (with the author's comment clarifying they want to know whether any graph can be embedded isometrically or greedily into a Cayley graph). Instead, statements/mo-161940.lean only proves `((cayley S).induce A).edist u v = sInf {n : ℕ∞ | ∃ w : List G, stays S A u w ∧ (u : G) * w.prod = v ∧ (w.length : ℕ∞) = n}`. Because `stays S A u w` literally encodes a walk in `(cayley S).induce A` step by step via generator ratios, the 54-line proof is simply a tautological bijection between walks and step-words restating the definition of shortest-path graph distance. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-161940.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-161940.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 268354
+  },
+  "mo-19486": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/19486",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-19486.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-19486.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268369"
+   ],
+   "reason": "Community review (issue 268369): MathOverflow question https://mathoverflow.net/questions/19486 explicitly asks a literature and algorithmic-feasibility question: \"Question: Are there examples in the literature in which a chromatic polynomial was found by polynomial fitting small data points (which could not be found faster using deletion/contraction)?\" The header of statements/mo-19486.lean explicitly admits omitting this question (\"Not stated here: the open-ended literature request asking for published examples where polynomial fitting outperformed deletion-contraction\"). Instead, `OMA.S_mo_19486.main` only formalizes elementary background facts already stated in the prompt's setup: `(completeBipartiteGraph (Fin n) (Fin m)).lineGraph ≃g rookGraph n m`, the bijection between `n`-colorings of `rookGraph n n` and Latin squares, and basic uniqueness of polynomial interpolation for the chromatic polynomial. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-19486.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-19486.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 268369
   }
  },
  "known": {
@@ -115216,6 +115377,127 @@
     "mradon1337"
    ],
    "issue": 268297
+  },
+  "mo-67673": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/67673",
+    "https://mathweb.ucsd.edu/~ebender/reprints/82.pdf",
+    "https://doi.org/10.1016/j.jctb.2004.09.005",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-67673.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-67673.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268300"
+   ],
+   "reason": "Community review (issue 268300): All four conjuncts of statements/mo-67673.lean (formalizing https://mathoverflow.net/questions/67673 ) are already settled in published random-graph literature. Parts 1–3 directly formalize the trivial `c 1` connectivity threshold and Theorem 1.1 / equations (1.2)–(1.4) of Bender, Canfield, and McKay, Asymptotic Properties of Labeled Connected Graphs (Random Structures & Algorithms 3(2), 1992, https://mathweb.ucsd.edu/~ebender/reprints/82.pdf , restating their 1990 RSA 1:127–169 theorem), which the header of statements/mo-67673.lean cites verbatim. Part 4 (existence of `b 0` with ` b * n` bridges with probability tending to 1 for all `c ≥ 1`) is likewise settled by Rényi's classical unicyclic graph asymptotics at `c = 1` and by Pittel and Wormald, Counting connected graphs inside-out (J. Combin. Theory Ser. B 93(2), 2005, 127–172, https://doi.org/10.1016/j.jctb.2004.09.005 ), which proves that the 2-core size of a random connected graph is asymptotically normal around a strict fraction ` 1` of the `n` vertices, leaving linearly many tree-mantle vertices and hence linearly many bridges w.h.p. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-67673.l…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268300
+  },
+  "mo-68542": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/68542",
+    "https://optimization-online.org/wp-content/uploads/2017/10/6242.pdf",
+    "https://mathoverflow.net/a/68607",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-68542.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-68542.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268305"
+   ],
+   "reason": "Community review (issue 268305): The question https://mathoverflow.net/questions/68542 asks for \"a closed-form solution/structure for $\\mathbf X$\" maximizing $tr(AXBX^H)+tr(CX)+tr(C^HX^H)$ subject to $tr(XX^H)\\le r$. Vectorizing gives a trust-region subproblem, whose global optimality conditions are classical: https://optimization-online.org/wp-content/uploads/2017/10/6242.pdf Theorem 2.4 states \"x̄ is an optimal solution of problem (TRS) if and only if it is a stationary point such that A + λ(x̄) I ⪰ 0\", and Theorem 2.5 gives the multiplier and complementary slackness conditions. The Lean `main` is exactly this criterion (`∀ i j, eigenvalues i * eigenvalues j ≤ μ`, `(μ : ℂ) • X - A * X * B = Cᴴ`, `μ * (frobSq X - r) = 0`), and its docstring cites the same theorems; the MO answer https://mathoverflow.net/a/68607 already proposed the single-multiplier approach. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-68542.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-68542.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268305
+  },
+  "mo-84807": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/84807",
+    "https://mathoverflow.net/questions/84807/-/128770#128770",
+    "https://arxiv.org/abs/math/0606393",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-84807.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-84807.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268318"
+   ],
+   "reason": "Community review (issue 268318): MathOverflow question https://mathoverflow.net/questions/84807 asks whether internal profunctors E^{A^op × B} in a topos E are naturally equivalent to a suitable category of cocontinuous functors E^A → E^B. This exact question was already settled in Mike Shulman's comment and Michal R. Przybylek's answer https://mathoverflow.net/questions/84807/-/128770#128770 , which explains that viewing E^A and E^B as E-indexed/fibred categories gives CoCont(E^{→^A}, E^{→^B}) ≈ hom(A^op, E^{→^B}) ≈ E^{A^op × B} as a special case of Theorem 3.20 of Mark Weber, Yoneda structures from 2-toposes (Applied Categorical Structures, 2007, https://arxiv.org/abs/math/0606393 ) plus the fibred Yoneda lemma. Part 1 of statements/mo-84807.lean is already stated as known background in the question itself, and Part 3 directly formalizes this settled indexed equivalence. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-84807.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-84807.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268318
+  },
+  "mo-126926": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/126926",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-126926.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-126926.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268337"
+   ],
+   "reason": "Community review (issue 268337): The question https://mathoverflow.net/questions/126926 asks why isogenous elliptic curves over a number field have equal conductors and itself notes: \"I know that this is an exercise in Chapter IV of Silverman's Advanced Topics in the Arithmetic of Elliptic Curves\". Matthew Emerton's comments (2013-04-09) give the proof: the conductor is the Artin conductor of $V_{\\ell}(E)$, independent of $\\ell$, and \"if $E \\to E'$ is a non-constant isogeny, it induces an isomorphism $V(E) \\cong V(E')$, and so with the preceding definition, it is clear that the conductors coincide.\" The Lean statement formalizes exactly this classical theorem using \"the Artin conductor convention in Emerton's comments\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-126926.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-126926.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 268337
+  },
+  "mo-158334": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/158334",
+    "https://doi.org/10.1017/S0305004100032692",
+    "https://arxiv.org/abs/1704.05884",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-158334.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-158334.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268356"
+   ],
+   "reason": "Community review (issue 268356): MathOverflow question https://mathoverflow.net/questions/158334 asks whether the connective constant `μ = lim_{n→∞} c_n^{1/n}` makes sense on any periodic tiling of the plane (and in the edit acknowledges that comments confirm it does, then asks for references and simulations). The theorem in statements/mo-158334.lean — proving that for every infinite, connected, locally finite quasi-transitive graph there exists `μ : ℝ` such that `(walkCount G x n : ℝ) ^ ((n : ℝ)⁻¹) → μ` for all vertices `x` — is the classical quasi-transitive connective constant theorem due to J. M. Hammersley, Percolation processes II. The connective constant (Math. Proc. Cambridge Philos. Soc. 53, 1957, 642–645, https://doi.org/10.1017/S0305004100032692 ; surveyed in Grimmett and Li, Self-avoiding walks and connective constants, https://arxiv.org/abs/1704.05884 ). The header of statements/mo-158334.lean itself explicitly states: \"Already answered on MathOverflow: yes, existence asserted in comments. This is the quasi-transitive case of Hammersley's classical theorem on the connective constant\". Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-158334.lean Proof: https://github.…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 268356
+  },
+  "mo-180947": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/180947",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-180947.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-180947.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268358"
+   ],
+   "reason": "Community review (issue 268358): The question https://mathoverflow.net/questions/180947 asks whether a strictly descending subnormal chain of (finite-index) subgroups of a nonabelian f.g. free group can have nontrivial finitely generated intersection. In the comments (2014-09-15) Ashot Minasyan wrote: \"Any subgroup closed in the pro-$p$ topology, for some prime $p$, will be an intersection open pro-$p$ subgroups, each of which is a subnormal subgroup of $p$-power index. For example any free factor (or a retract) is closed in pro-$p$ topology.\" YCor added that this gives chains \"with the subgroups in the chain of finite index\", and the asker replied \"@Ashot: I would gladly accept your comment as an answer.\" The Lean `main` asserts exactly such a chain (`StrictAnti G`, subnormal steps, `(G n).FiniteIndex`, `(⨅ n, G n) ≠ ⊥ ∧ (⨅ n, G n).FG`). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-180947.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-180947.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268358
+  },
+  "mo-187146": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/187146",
+    "https://arxiv.org/abs/1503.04129",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-187146.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-187146.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268359"
+   ],
+   "reason": "Community review (issue 268359): The theorem formalized in statements/mo-187146.lean — that for fixed `α, β : ℕ`, the number of combinatorial types of `d`-polytopes with at most `d + 1 + α` vertices and at most `d + 1 + β` facets is bounded by a constant `C` independent of `d` — was already proved by the question's author (Arnau Padrol) before posting https://mathoverflow.net/questions/187146 . The post explicitly says \"my proof for it, while simple, is not straightforward. It uses Perles' Skeleton Theorem\" and adds \"Edit: I uploaded my proof to the arXiv: http://arxiv.org/abs/1503.04129\" (Theorem 1 of https://arxiv.org/abs/1503.04129 , published in J. Combin. Theory Ser. A, which statements/mo-187146.lean itself cites in its header). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-187146.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-187146.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268359
   }
  },
  "checked": {
