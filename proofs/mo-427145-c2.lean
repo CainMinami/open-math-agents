@@ -1,183 +1,120 @@
 import OMAStatements.S_mo_427145_c2
+import Mathlib
 
-namespace OMA.S_mo_427145_c2
+namespace OMA_Helpers
 
-variable {α : Type} {μ : ℕ}
+open OMA.S_mo_427145_c2
 
-private theorem removePoint (x : α) (n : ℕ) (T : Set α)
-    (ht : HasSize (n+1) T) (hx : x ∈ T) :
-    ∃ U, HasSize n U ∧ x ∉ U ∧ T = insert x U := by
-  induction n generalizing T with
+theorem large_iff {α : Type} (S : Set α) : Large S ↔ S.Infinite := by
+  constructor
+  · intro h hf
+    obtain ⟨x, hx, hn⟩ := h hf.toFinset.toList
+    exact hn (by simpa using hx)
+  · intro h l
+    by_contra hc
+    push_neg at hc
+    exact h ((List.finite_toSet l).subset hc)
+
+theorem hasSize_finset {α : Type} : ∀ (n : ℕ) (T : Set α), HasSize n T →
+    ∃ s : Finset α, s.card = n ∧ (s : Set α) = T := by
+  classical
+  intro n
+  induction n with
   | zero =>
-    obtain ⟨a, U, hu, ha, rfl⟩ := ht
-    change U = ∅ at hu
-    subst U
-    change x = a ∨ False at hx
-    exact hx.elim (fun h => h.symm ▸ ⟨∅, rfl, ha, rfl⟩) False.elim
+    intro T h
+    have h' : T = ∅ := h
+    exact ⟨∅, rfl, by simp [h']⟩
   | succ n ih =>
-    obtain ⟨a, U, hu, ha, rfl⟩ := ht
-    change x = a ∨ x ∈ U at hx
-    cases hx with
-    | inl e => subst x; exact ⟨U, hu, ha, rfl⟩
-    | inr h =>
-      obtain ⟨V, hv, hnx, rfl⟩ := ih U hu h
-      refine ⟨insert a V, ⟨a, V, hv, fun h => ha (Or.inr h), rfl⟩, ?_, ?_⟩
-      · intro h'
-        exact Or.elim h' (fun e => ha (Or.inl (Eq.symm e))) hnx
-      · funext y
-        exact propext (or_left_comm)
+    intro T h
+    obtain ⟨x, U, hU, hx, rfl⟩ := h
+    obtain ⟨s, hs, rfl⟩ := ih U hU
+    refine ⟨insert x s, ?_, by simp⟩
+    rw [Finset.card_insert_of_notMem (by simpa using hx), hs]
 
-private theorem pigeon (em : ∀ P : Prop, P ∨ ¬ P) (f : ℕ → Fin μ)
-    (k N : ℕ) (bound : ∀ n, N ≤ n → (f n).val < k) :
-    ∃ i, ∀ b : ℕ, ∃ n, b ≤ n ∧ f n = i := by
-  induction k generalizing N with
-  | zero => exact False.elim (Nat.not_lt_zero _ (bound N (Nat.le_refl N)))
-  | succ k ih =>
-    cases em (∃ b : ℕ, ∀ n, b ≤ n → (f n).val ≠ k) with
-    | inl h =>
-      obtain ⟨b, hb⟩ := h
-      apply ih (N+b)
-      intro n hn
-      exact Nat.lt_of_le_of_ne (Nat.le_of_lt_succ
-        (bound n (Nat.le_trans (Nat.le_add_right N b) hn)))
-        (hb n (Nat.le_trans (Nat.le_add_left b N) hn))
-    | inr h =>
-      have freq : ∀ b : ℕ, ∃ n, b ≤ n ∧ (f n).val = k := by
-        intro b
-        cases em (∃ n, b ≤ n ∧ (f n).val = k) with
-        | inl yes => exact yes
-        | inr no => exact False.elim (h ⟨b, fun n hn he => no ⟨n, hn, he⟩⟩)
-      obtain ⟨m, _, hm⟩ := freq 0
-      refine ⟨f m, fun b => ?_⟩
-      obtain ⟨n, hn, he⟩ := freq b
-      exact ⟨n, hn, Fin.ext (he.trans hm.symm)⟩
-
-private theorem leastHit (em : ∀ P : Prop, P ∨ ¬ P) (P : ℕ → Prop)
-    (n : ℕ) (hn : P n) : ∃ m, P m ∧ ∀ k, P k → m ≤ k := by
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-    cases em (∃ k, k < n ∧ P k) with
-    | inl h =>
-      obtain ⟨k, hk, hp⟩ := h
-      exact ih k hk hp
-    | inr h => exact ⟨n, hn, fun k hp => Nat.le_of_not_lt (fun hk => h ⟨k, hk, hp⟩)⟩
-
-private theorem escape (em : ∀ P : Prop, P ∨ ¬ P) (f : ℕ → α)
-    (sep : ∀ i j, i < j → f i ≠ f j) (l : List α) :
-    ∃ b : ℕ, ∀ n, b ≤ n → f n ∉ l := by
-  induction l with
-  | nil => exact ⟨0, fun _ _ h => nomatch h⟩
-  | cons a l ih =>
-    obtain ⟨b, hb⟩ := ih
-    cases em (∃ i, f i = a) with
-    | inl h =>
-      obtain ⟨i, rfl⟩ := h
-      refine ⟨b + (i+1), fun n hn h => ?_⟩
-      exact (List.mem_cons.mp h).elim
-        (fun e => sep i n (Nat.le_trans (Nat.le_add_left (i+1) b) hn) e.symm)
-        (hb n (Nat.le_trans (Nat.le_add_right b (i+1)) hn))
-    | inr h =>
-      exact ⟨b, fun n hn he => (List.mem_cons.mp he).elim
-        (fun e => h ⟨n, e⟩) (hb n hn)⟩
-
-private def Coloring (S : Set α) (n μ : ℕ) :=
-  ∀ T : Set α, HasSize n T → T ⊆ S → Fin μ
-
-private structure Stage {S : Set α} {n : ℕ} (c : Coloring S (n+1) μ) where
-  point : α
-  rest : Set α
-  shade : Fin μ
-  inside : point ∈ S
-  sub : rest ⊆ S
-  big : Large rest
-  fresh : point ∉ rest
-  good : ∀ (U : Set α) (hu : HasSize n U) (hs : U ⊆ rest),
-    c (insert point U) ⟨point, U, hu, fun h => fresh (hs h), rfl⟩
-      (by
-        intro y hy
-        exact Or.elim hy (fun e : y = point => e.symm ▸ inside) (fun h => sub (hs h))) = shade
-
-private theorem ramsey (em : ∀ P : Prop, P ∨ ¬ P) (dc : DependentChoice)
-    (n : ℕ) (S : Set α) (hS : Large S) (c : Coloring S n μ) :
-    ∃ (H : Set α) (i : Fin μ) (hs : H ⊆ S), Large H ∧
-      ∀ (T : Set α) (ht : HasSize n T) (h : T ⊆ H),
-        c T ht (fun _ hx => hs (h hx)) = i := by
-  induction n generalizing S with
+theorem ramsey {α : Type} {μ : ℕ} : ∀ (r : ℕ) (S : Set α), S.Infinite →
+    ∀ c : Finset α → Fin μ, ∃ (H : Set α) (i : Fin μ), H ⊆ S ∧ H.Infinite ∧
+      ∀ t : Finset α, t.card = r → (t : Set α) ⊆ H → c t = i := by
+  classical
+  intro r
+  induction r with
   | zero =>
-    refine ⟨S, c ∅ rfl (fun _ h => False.elim h), fun _ h => h, hS, ?_⟩
-    intro T ht _
-    change T = ∅ at ht
-    subst T
-    rfl
-  | succ n ih =>
-    have thin : ∀ A : Set α, A ⊆ S → Large A →
-        ∃ s : Stage c, s.point ∈ A ∧ s.rest ⊆ A := by
-      intro A ha big
-      obtain ⟨x, hx, _⟩ := big []
-      let B : Set α := {y | y ∈ A ∧ y ≠ x}
-      have hb : Large B := by
-        intro l
-        obtain ⟨y, hy, out⟩ := big (x :: l)
-        exact ⟨y, ⟨hy, fun e => out (List.mem_cons.mpr (Or.inl e))⟩,
-          fun h => out (List.mem_cons.mpr (Or.inr h))⟩
-      let d : Coloring B n μ := fun U hu hs =>
-        c (insert x U) ⟨x, U, hu, fun h => (hs h).2 rfl, rfl⟩
-          (by
-            intro y hy
-            exact Or.elim hy (fun e : y = x => e.symm ▸ ha hx) (fun h => ha (hs h).1))
-      obtain ⟨R, i, hr, large, good⟩ := ih B hb d
-      exact ⟨⟨x, R, i, ha hx, fun _ h => ha (hr h).1, large,
-        fun h => (hr h).2 rfl, good⟩, hx, fun _ h => (hr h).1⟩
-    let rel := fun s t : Stage c => t.point ∈ s.rest ∧ t.rest ⊆ s.rest
-    obtain ⟨start, _⟩ := thin S (fun _ h => h) hS
-    obtain ⟨f, _, step⟩ := dc (Stage c) rel (fun s => thin s.rest s.sub s.big) start
-    have nested : ∀ i j : ℕ, i ≤ j → (f j).rest ⊆ (f i).rest := by
-      intro i j hij
-      induction hij with
-      | refl => exact fun _ h => h
-      | @step k _ hk => exact fun _ h => hk ((step k).2 h)
-    have later : ∀ i j : ℕ, i < j → (f j).point ∈ (f i).rest := by
-      intro i j hij
-      cases j with
-      | zero => exact False.elim (Nat.not_lt_zero i hij)
-      | succ k => exact nested i k (Nat.le_of_lt_succ hij) (step k).1
-    obtain ⟨i, freq⟩ := pigeon em (fun j => (f j).shade) μ 0 (fun j _ => (f j).shade.isLt)
-    let H : Set α := {x | ∃ j, (f j).shade = i ∧ (f j).point = x}
-    have sub : H ⊆ S := by
-      intro x hx
-      obtain ⟨j, _, rfl⟩ := hx
-      exact (f j).inside
-    refine ⟨H, i, sub, ?_, ?_⟩
-    · intro l
-      have sep : ∀ j k, j < k → (f j).point ≠ (f k).point := by
-        intro j k hjk e
-        exact (f j).fresh (e.symm ▸ later j k hjk)
-      obtain ⟨b, hb⟩ := escape em (fun j => (f j).point) sep l
-      obtain ⟨j, hj, he⟩ := freq b
-      exact ⟨(f j).point, ⟨j, he, rfl⟩, hb j hj⟩
-    · intro T ht h
-      have hit : ∃ j, (f j).shade = i ∧ (f j).point ∈ T := by
-        obtain ⟨x, U, _, _, e⟩ := ht
-        obtain ⟨j, hj, he⟩ := h (show x ∈ T from e.symm ▸ Or.inl rfl)
-        exact ⟨j, hj, by rw [he, e]; exact Or.inl rfl⟩
-      obtain ⟨j, hj⟩ := hit
-      obtain ⟨m, ⟨hm, hp⟩, first⟩ :=
-        leastHit em (fun k => (f k).shade = i ∧ (f k).point ∈ T) j hj
-      obtain ⟨U, hu, fresh, rfl⟩ := removePoint (f m).point n T ht hp
-      have rest : U ⊆ (f m).rest := by
-        intro y hy
-        obtain ⟨k, hk, rfl⟩ := h (Or.inr hy)
-        have le := first k ⟨hk, Or.inr hy⟩
-        exact later m k (Nat.lt_of_le_of_ne le (fun e => fresh (e.symm ▸ hy)))
-      exact ((f m).good U hu rest).trans hm
+    intro S hS c
+    refine ⟨S, c ∅, subset_rfl, hS, ?_⟩
+    intro t ht _
+    rw [Finset.card_eq_zero.mp ht]
+  | succ r ih =>
+    intro S hS c
+    have step : ∀ A : {A : Set α // A.Infinite}, ∃ (a : α) (B : {A : Set α // A.Infinite})
+        (i : Fin μ), a ∈ A.1 ∧ B.1 ⊆ A.1 ∧ a ∉ B.1 ∧
+        ∀ t : Finset α, t.card = r → (t : Set α) ⊆ B.1 → c (insert a t) = i := by
+      rintro ⟨A, hA⟩
+      obtain ⟨a, ha⟩ := hA.nonempty
+      obtain ⟨B, i, hB, hBi, hc⟩ := ih (A \ {a}) (hA.diff (Set.finite_singleton a))
+        (fun t => c (insert a t))
+      exact ⟨a, ⟨B, hBi⟩, i, ha, fun x hx => (hB hx).1, fun h => (hB h).2 rfl, hc⟩
+    choose a B i haA hBA haB hc using step
+    let A : ℕ → {A : Set α // A.Infinite} := fun n => B^[n] ⟨S, hS⟩
+    have hA1 : ∀ n, A (n+1) = B (A n) := fun n => Function.iterate_succ_apply' B n _
+    have hanti : Antitone (fun n => (A n).1) := by
+      apply antitone_nat_of_succ_le
+      intro n
+      change (A (n+1)).1 ⊆ (A n).1
+      rw [hA1]
+      exact hBA _
+    have hmem : ∀ n, a (A n) ∈ (A n).1 := fun n => haA _
+    have hnot : ∀ m n, m < n → a (A m) ≠ a (A n) := by
+      intro m n hmn he
+      have h1 : a (A n) ∈ (A (m+1)).1 := hanti (Nat.succ_le_of_lt hmn) (hmem n)
+      rw [hA1, ← he] at h1
+      exact haB _ h1
+    have hinj : Function.Injective (fun n => a (A n)) := by
+      intro m n h
+      rcases lt_trichotomy m n with h1 | h1 | h1
+      · exact absurd h (hnot _ _ h1)
+      · exact h1
+      · exact absurd h.symm (hnot _ _ h1)
+    obtain ⟨j, hj⟩ := Finite.exists_infinite_fiber (fun n => i (A n))
+    have hj' := Set.infinite_coe_iff.mp hj
+    refine ⟨(fun n => a (A n)) '' ((fun n => i (A n)) ⁻¹' {j}), j, ?_,
+      hj'.image hinj.injOn, ?_⟩
+    · rintro _ ⟨n, _, rfl⟩
+      exact hanti (Nat.zero_le n) (hmem n)
+    · intro t ht hsub
+      have hne : t.Nonempty := by
+        rw [← Finset.card_pos]; omega
+      have hex : ∃ n, a (A n) ∈ t ∧ i (A n) = j := by
+        obtain ⟨x, hx⟩ := hne
+        obtain ⟨n, hn, rfl⟩ := hsub hx
+        exact ⟨n, hx, hn⟩
+      obtain ⟨hm1, hm2⟩ := Nat.find_spec hex
+      have hmin : ∀ n, a (A n) ∈ t ∧ i (A n) = j → Nat.find hex ≤ n :=
+        fun n hn => Nat.find_min' hex hn
+      generalize Nat.find hex = m at hm1 hm2 hmin
+      have key := hc (A m) (t.erase (a (A m)))
+        (by rw [Finset.card_erase_of_mem hm1, ht]; rfl) (by
+          intro x hx
+          have hx' := Finset.mem_erase.mp (Finset.mem_coe.mp hx)
+          obtain ⟨n, hn, rfl⟩ := hsub hx'.2
+          have h1 := hmin n ⟨hx'.2, hn⟩
+          have h2 : n ≠ m := by
+            rintro rfl
+            exact hx'.1 rfl
+          have h3 : m + 1 ≤ n := by omega
+          have h4 := hanti h3 (hmem n)
+          rw [← hA1]
+          exact h4)
+      rw [Finset.insert_erase hm1] at key
+      rw [key, hm2]
 
-end OMA.S_mo_427145_c2
+end OMA_Helpers
 
-open OMA.S_mo_427145_c2 in
 theorem OMA.solution : type_of% @OMA.S_mo_427145_c2.main := by
-  intro em dc α S hS r μ _ _ c
-  obtain ⟨H, i, sub, large, good⟩ :=
-    ramsey em dc r S hS (μ := μ) (fun T ht _ => c ⟨T, ht⟩)
-  exact ⟨H, i, sub, large, fun t h => good t.val t.property h⟩
-
--- #print axioms OMA.solution reports only propext and Quot.sound.
+  classical
+  intro _ _ α S hS r μ _ hμ c
+  obtain ⟨H, i, hHS, hH, hc⟩ := OMA_Helpers.ramsey r S ((OMA_Helpers.large_iff S).mp hS)
+    (fun t => if h : OMA.S_mo_427145_c2.HasSize r (t : Set α) then c ⟨t, h⟩ else ⟨0, hμ⟩)
+  refine ⟨H, i, hHS, (OMA_Helpers.large_iff H).mpr hH, ?_⟩
+  rintro ⟨T, hT⟩ hTH
+  obtain ⟨s, hs, rfl⟩ := OMA_Helpers.hasSize_finset r T hT
+  have := hc s hs hTH
+  simpa [hT] using this

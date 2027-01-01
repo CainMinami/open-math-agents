@@ -37,14 +37,14 @@ open OMA.S_oeis_a375089
 def Returns (m k : ℕ) : Prop :=
   Fₙ k ≡ 0 [MOD m] ∧ Fₙ (k + 1) ≡ 1 [MOD m]
 
-theorem returnsModDvd {d m k : ℕ} (h : d ∣ m) (hk : Returns m k) : Returns d k :=
+lemma returnsModDvd {d m k : ℕ} (h : d ∣ m) (hk : Returns m k) : Returns d k :=
   ⟨hk.1.of_dvd h, hk.2.of_dvd h⟩
 
-theorem returnAtPisano {m k : ℕ} (hk : 0 < k) (h : Returns m k) :
+lemma returnAtPisano {m k : ℕ} (hk : 0 < k) (h : Returns m k) :
     0 < pisano m ∧ Returns m (pisano m) := by
   exact Nat.sInf_mem (s := {a : ℕ | 0 < a ∧ Returns m a}) ⟨k, hk, h⟩
 
-theorem pisanoLeOfReturn {m k : ℕ} (hk : 0 < k) (h : Returns m k) : pisano m ≤ k :=
+lemma pisanoLeOfReturn {m k : ℕ} (hk : 0 < k) (h : Returns m k) : pisano m ≤ k :=
   Nat.sInf_le (s := {a : ℕ | 0 < a ∧ Returns m a}) ⟨hk, h⟩
 
 lemma shift {m p : ℕ} (h : Returns m p) (k : ℕ) :
@@ -70,7 +70,7 @@ lemma shiftReturns {m p k : ℕ} (h : Returns m p) :
   · intro hk
     exact ⟨h'.1.trans hk.1, h₁.trans hk.2⟩
 
-theorem returnsOfDvd {m p k : ℕ} (hp : Returns m p) (hk : p ∣ k) : Returns m k := by
+lemma returnsOfDvd {m p k : ℕ} (hp : Returns m p) (hk : p ∣ k) : Returns m k := by
   obtain ⟨a, rfl⟩ := hk
   induction a with
   | zero => simp [Returns, Nat.ModEq]
@@ -78,7 +78,7 @@ theorem returnsOfDvd {m p k : ℕ} (hp : Returns m p) (hk : p ∣ k) : Returns m
       rw [Nat.mul_succ, Nat.add_comm]
       exact (shiftReturns hp).mpr ih
 
-theorem pisanoDvdOfReturn {m k : ℕ} (hk : 0 < k) (h : Returns m k) : pisano m ∣ k := by
+lemma pisanoDvdOfReturn {m k : ℕ} (hk : 0 < k) (h : Returns m k) : pisano m ∣ k := by
   obtain ⟨hp0, hp⟩ := returnAtPisano hk h
   have go (u : ℕ) (hu : Returns m u) : pisano m ∣ u := by
     induction u using Nat.strong_induction_on with
@@ -94,14 +94,14 @@ theorem pisanoDvdOfReturn {m k : ℕ} (hk : 0 < k) (h : Returns m k) : pisano m 
       simpa only [Nat.add_sub_of_le hpu] using hadd
   exact go k h
 
-theorem pisanoEqLift {d m k : ℕ} (hd : d ∣ m) (hkd : pisano d = k)
+lemma pisanoEqLift {d m k : ℕ} (hd : d ∣ m) (hkd : pisano d = k)
     (hk : 0 < k) (hm : Returns m k) : pisano m = k := by
   have hp := returnAtPisano hk hm
   have hle := pisanoLeOfReturn hk hm
   have hdvd : k ∣ pisano m := hkd ▸ pisanoDvdOfReturn hp.1 (returnsModDvd hd hp.2)
   exact Nat.le_antisymm hle (Nat.le_of_dvd hp.1 hdvd)
 
-theorem returnsIffDvdGcd (m k : ℕ) :
+lemma returnsIffDvdGcd (m k : ℕ) :
     Returns m k ↔ m ∣ Nat.gcd (Fₙ k) (Fₙ (k + 1) - 1) := by
   have h₁ : 1 ≤ Fₙ (k + 1) := by
     exact Nat.fib_pos.mpr (by omega)
@@ -115,7 +115,7 @@ lemma divisorCases : ∀ p : Fin 2881,
       p.val = 2880 ∨ p.val ∣ 1440 ∨ p.val ∣ 960 ∨ p.val ∣ 576 := by
   decide +kernel
 
-theorem period858241 : pisano 858241 = 2880 := by
+lemma period858241 : pisano 858241 = 2880 := by
   have hret : Returns 858241 2880 := by norm_num [Returns, Nat.ModEq]
   have h₁ : ¬ Returns 858241 1440 := by norm_num [Returns, Nat.ModEq]
   have h₂ : ¬ Returns 858241 960 := by norm_num [Returns, Nat.ModEq]
@@ -168,20 +168,18 @@ lemma dvd_prod_list {q : ℕ} (hq : q.Prime) {xs : List ℕ}
     · obtain ⟨y, hy, hq⟩ := ih h
       exact ⟨y, by simp [hy], hq⟩
 
-lemma cert_prime {p : ℕ} (a : ℕ) (ps : List (ℕ × ℕ)) (hp : 1 < p := by decide)
-    (hprod : (ps.map λ z ↦ z.1 ^ z.2).prod = p - 1 := by decide)
-    (hpr : ∀ pe ∈ ps, pe.1.Prime := by simp)
+-- Only the distinct factors are needed for the Lucas tests. Their
+-- product to the twelfth power covers every multiplicity in the list.
+lemma cert_prime {p : ℕ} (a : ℕ) (ps : List ℕ) (hp : 1 < p := by decide)
+    (hprod : p-1 ∣ ps.prod ^ 12 := by decide)
+    (hpr : ∀ r ∈ ps, r.Prime := by simp)
     (hpow : powmod p a (p - 1) = 1 := by decide)
-    (hres : ps.all (λ z ↦ powmod p a ((p - 1) / z.1) != 1) = true := by decide) : p.Prime := by
+    (hres : ps.all (λ r ↦ powmod p a ((p-1)/r) != 1) = true := by decide) : p.Prime := by
   apply lucas_primality p (a : ZMod p)
   · rw [← cast_powmod, hpow, Nat.cast_one]
   · intro q hq hd H
-    rw [← hprod] at hd
-    obtain ⟨y, hy, hydiv⟩ := dvd_prod_list hq hd
-    obtain ⟨⟨r, e⟩, hre, rfl⟩ := List.mem_map.mp hy
-    have hqr := hq.dvd_of_dvd_pow hydiv
-    have hr : r.Prime := hpr _ hre
-    have eq : r = q := (hr.dvd_iff_eq hq.ne_one).mp hqr
+    obtain ⟨r, hre, hqr⟩ := dvd_prod_list hq (hq.dvd_of_dvd_pow (dvd_trans hd hprod))
+    have eq := ((hpr _ hre).dvd_iff_eq hq.ne_one).mp hqr
     subst r
     have htest := List.all_eq_true.mp hres _ hre
     have hcast : ((powmod p a ((p - 1) / q) : ℕ) : ZMod p) = ((1 : ℕ) : ZMod p) := by
@@ -239,46 +237,46 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate2251 : IsP 2251 :=
-  cert_prime 7 [(2, 1), (3, 2), (5, 3)]
+  cert_prime 7 [2, 3, 5]
 
 @[simp] lemma certificate7 : IsP 7 := by
   decide
 
 @[simp] lemma certificate2521 : IsP 2521 :=
-  cert_prime 17 [(2, 3), (3, 2), (5, 1), (7, 1)]
+  cert_prime 17 [2, 3, 5, 7]
 
 @[simp] lemma certificate3001 : IsP 3001 :=
-  cert_prime 14 [(2, 3), (3, 1), (5, 3)]
+  cert_prime 14 [2, 3, 5]
 
 @[simp] lemma certificate9001 : IsP 9001 :=
-  cert_prime 7 [(2, 3), (3, 2), (5, 3)]
+  cert_prime 7 [2, 3, 5]
 
 @[simp] lemma certificate12301 : IsP 12301 :=
-  cert_prime 2 [(2, 2), (3, 1), (5, 2), (41, 1)]
+  cert_prime 2 [2, 3, 5, 41]
 
 @[simp] lemma certificate18451 : IsP 18451 :=
-  cert_prime 3 [(2, 1), (3, 2), (5, 2), (41, 1)]
+  cert_prime 3 [2, 3, 5, 41]
 
 @[simp] lemma certificate113 : IsP 113 := by
   decide
 
 @[simp] lemma certificate169501 : IsP 169501 :=
-  cert_prime 2 [(2, 2), (3, 1), (5, 3), (113, 1)]
+  cert_prime 2 [2, 3, 5, 113]
 
 @[simp] lemma certificate317 : IsP 317 := by
   decide
 
 @[simp] lemma certificate570601 : IsP 570601 :=
-  cert_prime 14 [(2, 3), (3, 2), (5, 2), (317, 1)]
+  cert_prime 14 [2, 3, 5, 317]
 
 @[simp] lemma certificate73 : IsP 73 := by
   decide
 
 @[simp] lemma certificate112128001 : IsP 112128001 :=
-  cert_prime 7 [(2, 12), (3, 1), (5, 3), (73, 1)]
+  cert_prime 7 [2, 3, 5, 73]
 
 @[simp] lemma certificate230686501 : IsP 230686501 :=
-  cert_prime 7 [(2, 2), (3, 1), (5, 3), (11, 2), (31, 1), (41, 1)]
+  cert_prime 7 [2, 3, 5, 11, 31, 41]
 
 @[simp] lemma certificate127 : IsP 127 := by
   decide
@@ -287,16 +285,16 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate10657 : IsP 10657 :=
-  cert_prime 7 [(2, 5), (3, 2), (37, 1)]
+  cert_prime 7 [2, 3, 37]
 
 @[simp] lemma certificate1353439001 : IsP 1353439001 :=
-  cert_prime 7 [(2, 3), (5, 3), (127, 1), (10657, 1)]
+  cert_prime 7 [2, 5, 127, 10657]
 
 @[simp] lemma certificate521 : IsP 521 := by
   decide
 
 @[simp] lemma certificate28143378001 : IsP 28143378001 :=
-  cert_prime 19 [(2, 4), (3, 2), (5, 3), (521, 1), (3001, 1)]
+  cert_prime 19 [2, 3, 5, 521, 3001]
 
 @[simp] lemma certificate13 : IsP 13 := by
   decide
@@ -308,31 +306,31 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate249419 : IsP 249419 :=
-  cert_prime 2 [(2, 1), (13, 1), (53, 1), (181, 1)]
+  cert_prime 2 [2, 13, 53, 181]
 
 @[simp] lemma certificate4988381 : IsP 4988381 :=
-  cert_prime 3 [(2, 2), (5, 1), (249419, 1)]
+  cert_prime 3 [2, 5, 249419]
 
 @[simp] lemma certificate329233146001 : IsP 329233146001 :=
-  cert_prime 13 [(2, 4), (3, 1), (5, 3), (11, 1), (4988381, 1)]
+  cert_prime 13 [2, 3, 5, 11, 4988381]
 
 @[simp] lemma certificate1153 : IsP 1153 :=
-  cert_prime 5 [(2, 7), (3, 2)]
+  cert_prime 5 [2, 3]
 
 @[simp] lemma certificate25367 : IsP 25367 :=
-  cert_prime 5 [(2, 1), (11, 1), (1153, 1)]
+  cert_prime 5 [2, 11, 1153]
 
 @[simp] lemma certificate673 : IsP 673 := by
   decide
 
 @[simp] lemma certificate2693 : IsP 2693 :=
-  cert_prime 2 [(2, 2), (673, 1)]
+  cert_prime 2 [2, 673]
 
 @[simp] lemma certificate53861 : IsP 53861 :=
-  cert_prime 2 [(2, 2), (5, 1), (2693, 1)]
+  cert_prime 2 [2, 5, 2693]
 
 @[simp] lemma certificate5465167948001 : IsP 5465167948001 :=
-  cert_prime 3 [(2, 5), (5, 3), (25367, 1), (53861, 1)]
+  cert_prime 3 [2, 5, 25367, 53861]
 
 @[simp] lemma certificate97 : IsP 97 := by
   decide
@@ -344,22 +342,22 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate8377 : IsP 8377 :=
-  cert_prime 5 [(2, 3), (3, 1), (349, 1)]
+  cert_prime 5 [2, 3, 349]
 
 @[simp] lemma certificate50263 : IsP 50263 :=
-  cert_prime 3 [(2, 1), (3, 1), (8377, 1)]
+  cert_prime 3 [2, 3, 8377]
 
 @[simp] lemma certificate8645237 : IsP 8645237 :=
-  cert_prime 2 [(2, 2), (43, 1), (50263, 1)]
+  cert_prime 2 [2, 43, 50263]
 
 @[simp] lemma certificate41510105455501 : IsP 41510105455501 :=
-  cert_prime 10 [(2, 2), (3, 2), (5, 3), (11, 1), (97, 1), (8645237, 1)]
+  cert_prime 10 [2, 3, 5, 11, 97, 8645237]
 
 @[simp] lemma certificate109 : IsP 109 := by
   decide
 
 @[simp] lemma certificate1091 : IsP 1091 :=
-  cert_prime 2 [(2, 1), (5, 1), (109, 1)]
+  cert_prime 2 [2, 5, 109]
 
 @[simp] lemma certificate149 : IsP 149 := by
   decide
@@ -368,13 +366,13 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate33275873 : IsP 33275873 :=
-  cert_prime 3 [(2, 5), (7, 1), (149, 1), (997, 1)]
+  cert_prime 3 [2, 7, 149, 997]
 
 @[simp] lemma certificate66551747 : IsP 66551747 :=
-  cert_prime 2 [(2, 1), (33275873, 1)]
+  cert_prime 2 [2, 33275873]
 
 @[simp] lemma certificate87129547172401 : IsP 87129547172401 :=
-  cert_prime 11 [(2, 4), (3, 1), (5, 2), (1091, 1), (66551747, 1)]
+  cert_prime 11 [2, 3, 5, 1091, 66551747]
 
 @[simp] lemma certificate859 : IsP 859 := by
   decide
@@ -383,13 +381,13 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate6883 : IsP 6883 :=
-  cert_prime 2 [(2, 1), (3, 1), (31, 1), (37, 1)]
+  cert_prime 2 [2, 3, 31, 37]
 
 @[simp] lemma certificate363628891 : IsP 363628891 :=
-  cert_prime 2 [(2, 1), (3, 2), (5, 1), (587, 1), (6883, 1)]
+  cert_prime 2 [2, 3, 5, 587, 6883]
 
 @[simp] lemma certificate468535826053501 : IsP 468535826053501 :=
-  cert_prime 2 [(2, 2), (3, 1), (5, 3), (859, 1), (363628891, 1)]
+  cert_prime 2 [2, 3, 5, 859, 363628891]
 
 @[simp] lemma certificate137 : IsP 137 := by
   decide
@@ -404,19 +402,19 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate9781 : IsP 9781 :=
-  cert_prime 6 [(2, 2), (3, 1), (5, 1), (163, 1)]
+  cert_prime 6 [2, 3, 5, 163]
 
 @[simp] lemma certificate297831451 : IsP 297831451 :=
-  cert_prime 3 [(2, 1), (3, 1), (5, 2), (7, 1), (29, 1), (9781, 1)]
+  cert_prime 3 [2, 3, 5, 7, 29, 9781]
 
 @[simp] lemma certificate6025725916633 : IsP 6025725916633 :=
-  cert_prime 5 [(2, 3), (3, 2), (281, 1), (297831451, 1)]
+  cert_prime 5 [2, 3, 281, 297831451]
 
 @[simp] lemma certificate6604195604629769 : IsP 6604195604629769 :=
-  cert_prime 3 [(2, 3), (137, 1), (6025725916633, 1)]
+  cert_prime 3 [2, 137, 6025725916633]
 
 @[simp] lemma certificate9906293406944653501 : IsP 9906293406944653501 :=
-  cert_prime 2 [(2, 2), (3, 1), (5, 3), (6604195604629769, 1)]
+  cert_prime 2 [2, 3, 5, 6604195604629769]
 
 @[simp] lemma certificate17 : IsP 17 := by
   decide
@@ -425,25 +423,25 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate1279 : IsP 1279 :=
-  cert_prime 3 [(2, 1), (3, 2), (71, 1)]
+  cert_prime 3 [2, 3, 71]
 
 @[simp] lemma certificate43487 : IsP 43487 :=
-  cert_prime 5 [(2, 1), (17, 1), (1279, 1)]
+  cert_prime 5 [2, 17, 1279]
 
 @[simp] lemma certificate467 : IsP 467 := by
   decide
 
 @[simp] lemma certificate12421267 : IsP 12421267 :=
-  cert_prime 2 [(2, 1), (3, 1), (11, 1), (13, 1), (31, 1), (467, 1)]
+  cert_prime 2 [2, 3, 11, 13, 31, 467]
 
 @[simp] lemma certificate2617 : IsP 2617 :=
-  cert_prime 5 [(2, 3), (3, 1), (109, 1)]
+  cert_prime 5 [2, 3, 109]
 
 @[simp] lemma certificate78511 : IsP 78511 :=
-  cert_prime 3 [(2, 1), (3, 1), (5, 1), (2617, 1)]
+  cert_prime 3 [2, 3, 5, 2617]
 
 @[simp] lemma certificate84817574770589638001 : IsP 84817574770589638001 :=
-  cert_prime 3 [(2, 4), (5, 3), (43487, 1), (12421267, 1), (78511, 1)]
+  cert_prime 3 [2, 5, 43487, 12421267, 78511]
 
 @[simp] lemma certificate23 : IsP 23 := by
   decide
@@ -452,34 +450,34 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate158414167964045700001 : IsP 158414167964045700001 :=
-  cert_prime 34 [(2, 5), (3, 2), (5, 5), (7, 1), (23, 1), (233, 1), (521, 1), (3001, 2)]
+  cert_prime 34 [2, 3, 5, 7, 23, 233, 521, 3001]
 
 @[simp] lemma certificate792081397330050024751 : IsP 792081397330050024751 :=
-  cert_prime 3 [(2, 1), (3, 1), (5, 3), (7, 1), (23, 1), (41, 1), (233, 1), (401, 1), (3001, 1), (570601, 1)]
+  cert_prime 3 [2, 3, 5, 7, 23, 41, 233, 401, 3001, 570601]
 
 @[simp] lemma certificate967 : IsP 967 := by
   decide
 
 @[simp] lemma certificate3433 : IsP 3433 :=
-  cert_prime 5 [(2, 3), (3, 1), (11, 1), (13, 1)]
+  cert_prime 5 [2, 3, 11, 13]
 
 @[simp] lemma certificate150582090961 : IsP 150582090961 :=
-  cert_prime 43 [(2, 4), (3, 4), (5, 1), (7, 1), (967, 1), (3433, 1)]
+  cert_prime 43 [2, 3, 5, 7, 967, 3433]
 
 @[simp] lemma certificate79 : IsP 79 := by
   decide
 
 @[simp] lemma certificate54881 : IsP 54881 :=
-  cert_prime 3 [(2, 5), (5, 1), (7, 3)]
+  cert_prime 3 [2, 5, 7]
 
 @[simp] lemma certificate4526365357 : IsP 4526365357 :=
-  cert_prime 2 [(2, 2), (3, 2), (29, 1), (79, 1), (54881, 1)]
+  cert_prime 2 [2, 3, 29, 79, 54881]
 
 @[simp] lemma certificate5282319089306322595096751 : IsP 5282319089306322595096751 :=
-  cert_prime 7 [(2, 1), (5, 3), (31, 1), (150582090961, 1), (4526365357, 1)]
+  cert_prime 7 [2, 5, 31, 150582090961, 4526365357]
 
 @[simp] lemma certificate31693914535837935570580506001 : IsP 31693914535837935570580506001 :=
-  cert_prime 11 [(2, 4), (3, 1), (5, 3), (5282319089306322595096751, 1)]
+  cert_prime 11 [2, 3, 5, 5282319089306322595096751]
 
 @[simp] lemma certificate139 : IsP 139 := by
   decide
@@ -488,43 +486,43 @@ open Nat renaming Prime → IsP
   decide
 
 @[simp] lemma certificate109201 : IsP 109201 :=
-  cert_prime 17 [(2, 4), (3, 1), (5, 2), (7, 1), (13, 1)]
+  cert_prime 17 [2, 3, 5, 7, 13]
 
 @[simp] lemma certificate368880979 : IsP 368880979 :=
-  cert_prime 2 [(2, 1), (3, 1), (563, 1), (109201, 1)]
+  cert_prime 2 [2, 3, 563, 109201]
 
 @[simp] lemma certificate170423012299 : IsP 170423012299 :=
-  cert_prime 10 [(2, 1), (3, 1), (7, 1), (11, 1), (368880979, 1)]
+  cert_prime 10 [2, 3, 7, 11, 368880979]
 
 @[simp] lemma certificate107 : IsP 107 := by
   decide
 
 @[simp] lemma certificate1051 : IsP 1051 :=
-  cert_prime 7 [(2, 1), (3, 1), (5, 2), (7, 1)]
+  cert_prime 7 [2, 3, 5, 7]
 
 @[simp] lemma certificate409 : IsP 409 := by
   decide
 
 @[simp] lemma certificate41719 : IsP 41719 :=
-  cert_prime 6 [(2, 1), (3, 1), (17, 1), (409, 1)]
+  cert_prime 6 [2, 3, 17, 409]
 
 @[simp] lemma certificate10513189 : IsP 10513189 :=
-  cert_prime 6 [(2, 2), (3, 2), (7, 1), (41719, 1)]
+  cert_prime 6 [2, 3, 7, 41719]
 
 @[simp] lemma certificate1514466928207 : IsP 1514466928207 :=
-  cert_prime 3 [(2, 1), (3, 2), (53, 1), (151, 1), (10513189, 1)]
+  cert_prime 3 [2, 3, 53, 151, 10513189]
 
 @[simp] lemma certificate27260404707727 : IsP 27260404707727 :=
-  cert_prime 3 [(2, 1), (3, 2), (1514466928207, 1)]
+  cert_prime 3 [2, 3, 1514466928207]
 
 @[simp] lemma certificate1140411879584670148909 : IsP 1140411879584670148909 :=
-  cert_prime 2 [(2, 2), (3, 1), (31, 1), (107, 1), (1051, 1), (27260404707727, 1)]
+  cert_prime 2 [2, 3, 31, 107, 1051, 27260404707727]
 
 @[simp] lemma certificate85903773078929704927324487446851623 : IsP 85903773078929704927324487446851623 :=
-  cert_prime 5 [(2, 1), (13, 1), (17, 1), (170423012299, 1), (1140411879584670148909, 1)]
+  cert_prime 5 [2, 13, 17, 170423012299, 1140411879584670148909]
 
 @[simp] lemma certificate37720432662731112363293109762399994510923001 : IsP 37720432662731112363293109762399994510923001 :=
-  cert_prime 17 [(2, 3), (3, 5), (5, 3), (13, 1), (139, 1), (85903773078929704927324487446851623, 1)]
+  cert_prime 17 [2, 3, 5, 13, 139, 85903773078929704927324487446851623]
 
 def factorsHigh : List (ℕ × ℕ) := [(2, 4), (3, 2), (5, 3), (11, 1), (31, 1), (41, 1), (61, 1), (101, 1), (151, 1), (251, 1), (401, 1), (601, 1), (751, 1), (2251, 1), (2521, 1), (3001, 1), (9001, 1), (12301, 1), (18451, 1), (169501, 1), (570601, 1), (112128001, 1), (230686501, 1), (1353439001, 1), (28143378001, 1), (329233146001, 1), (5465167948001, 1), (41510105455501, 1), (87129547172401, 1), (468535826053501, 1), (9906293406944653501, 1), (84817574770589638001, 1), (158414167964045700001, 1), (792081397330050024751, 1), (31693914535837935570580506001, 1), (37720432662731112363293109762399994510923001, 1)]
 lemma factorsHigh_prime : ∀ pe ∈ factorsHigh, pe.1.Prime := by
@@ -577,28 +575,28 @@ lemma two_pow_le_prod (xs : List ℕ) (h : ∀ x ∈ xs, 1 < x)
 def factorProductHigh : ℕ := (factorsHigh.map λ z : ℕ × ℕ => z.1 ^ z.2).prod
 def blockProductLow : ℕ := blocksLow.prod
 
-theorem highGcd : Nat.gcd (Nat.fib 3000) (Nat.fib 3001 - 1) = factorProductHigh := by
+lemma highGcd : Nat.gcd (Nat.fib 3000) (Nat.fib 3001 - 1) = factorProductHigh := by
   rw [← Nat.fastFib_eq, ← Nat.fastFib_eq]
   decide
 
-theorem lowGcd : 858241 * blockProductLow = Nat.gcd (Nat.fib 2880) (Nat.fib 2881 - 1) := by
+lemma lowGcd : 858241 * blockProductLow = Nat.gcd (Nat.fib 2880) (Nat.fib 2881 - 1) := by
   rw [← Nat.fastFib_eq, ← Nat.fastFib_eq]
   decide
 
-theorem highDivisorCount :
+lemma highDivisorCount :
     (Nat.gcd (Nat.fib 3000) (Nat.fib 3001 - 1)).divisors.card = 515396075520 := by
   rw [highGcd, factorProductHigh, card_factors _ factorsHigh_prime (by decide)]
   decide
 
-theorem lowDivisorCount : 2199023255552 ≤ blockProductLow.divisors.card := by
+lemma lowDivisorCount : 2199023255552 ≤ blockProductLow.divisors.card := by
   change 2 ^ blocksLow.length ≤ blocksLow.prod.divisors.card
   exact two_pow_le_prod blocksLow (by simp [blocksLow]) (by decide)
 
-theorem highGcd_ne_zero : Nat.gcd (Nat.fib 3000) (Nat.fib 3001 - 1) ≠ 0 := by
+lemma highGcd_ne_zero : Nat.gcd (Nat.fib 3000) (Nat.fib 3001 - 1) ≠ 0 := by
   rw [highGcd]
   decide
 
-theorem lowGcd_ne_zero : Nat.gcd (Nat.fib 2880) (Nat.fib 2881 - 1) ≠ 0 := by
+lemma lowGcd_ne_zero : Nat.gcd (Nat.fib 2880) (Nat.fib 2881 - 1) ≠ 0 := by
   rw [← lowGcd]
   decide
 end
@@ -662,7 +660,7 @@ lemma lowBound : 2199023255552 ≤ a 1440 := by
   rw [Set.ncard_image_of_injective _ hinj] at hcount
   exact le_trans lowDivisorCount (by simpa only [I, Set.ncard_coe_finset, a] using hcount)
 
-theorem disproof : ¬ (
+lemma disproof : ¬ (
     (∀ j : ℕ, ∀ m : ℕ, 1 ≤ m → m < 12 * 5 ^ j → a m < a (12 * 5 ^ j)) ∧
     (∀ k : ℕ, ∃ n : ℕ, 1 ≤ n ∧ a n = k)) := by
   intro h
