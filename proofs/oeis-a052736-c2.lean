@@ -1,64 +1,66 @@
 import OMAStatements.S_oeis_a052736_c2
 import Mathlib
 
-namespace REC3A052736
+namespace OMA.OEISA052736C2
 
-open OMA.S_oeis_a052736_c2 PowerSeries
+open OMA.S_oeis_a052736_c2
 
-noncomputable def S : PowerSeries ℚ := PowerSeries.mk (fun n => (largeSchroeder n : ℚ))
+open OMA.S_oeis_a052736_c2
 
-theorem s0 : largeSchroeder 0 = 1 := by first | rfl | simp [largeSchroeder]
+open Finset PowerSeries
 
-theorem ssucc (n : ℕ) : largeSchroeder (n + 1) =
-    largeSchroeder n + ∑ i : Fin (n + 1), largeSchroeder i * largeSchroeder (n - i) := by
-  first | rfl | simp [largeSchroeder]
+noncomputable def S : ℚ⟦X⟧ := PowerSeries.mk fun n => (largeSchroeder n : ℚ)
 
-theorem conv (n : ℕ) :
-    ((∑ i : Fin (n + 1), largeSchroeder i * largeSchroeder (n - i) : ℕ) : ℚ) =
-      coeff n (S * S) := by
-  rw [PowerSeries.coeff_mul]
-  first
-    | rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-    | rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => coeff i S * coeff j S)]
-  simp only [S, PowerSeries.coeff_mk]
-  push_cast
-  first
-    | (rw [Fin.sum_univ_eq_sum_range (fun i => (largeSchroeder i : ℚ) * (largeSchroeder (n - i) : ℚ))
-        (n + 1)]; done)
-    | (rw [Fin.sum_univ_eq_sum_range (fun i => (largeSchroeder i : ℚ) * (largeSchroeder (n - i) : ℚ))
-        (n + 1)]; simp [Nat.succ_eq_add_one])
-    | simp [Finset.sum_range, Nat.succ_eq_add_one]
+theorem cS (n : ℕ) : coeff n S = (largeSchroeder n : ℚ) := coeff_mk _ _
 
-theorem Seq : S = 1 + X * S + X * S ^ 2 := by
+theorem ls_succ (n : ℕ) : largeSchroeder (n + 1) =
+    largeSchroeder n + ∑ i ∈ Finset.range (n + 1), largeSchroeder i * largeSchroeder (n - i) := by
+  rw [largeSchroeder,
+    Fin.sum_univ_eq_sum_range (fun i => largeSchroeder i * largeSchroeder (n - i)) (n + 1)]
+
+theorem hS : S = 1 + X * S + X * (S * S) := by
   ext n
-  rcases n with _ | n
-  · simp [S, s0]
-  · have h1 : coeff (n + 1) (1 : PowerSeries ℚ) = 0 := by simp [PowerSeries.coeff_one]
-    rw [map_add, map_add, h1, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_succ_X_mul, pow_two,
-      ← conv n]
-    simp only [S, PowerSeries.coeff_mk]
-    rw [ssucc n, Nat.cast_add]
+  cases n with
+  | zero =>
+    simp only [map_add, coeff_zero_X_mul, add_zero, coeff_zero_one, cS]
+    rw [largeSchroeder, Nat.cast_one]
+  | succ m =>
+    have h1 : coeff (m + 1) (1 : ℚ⟦X⟧) = 0 := by
+      rw [coeff_one, if_neg (Nat.succ_ne_zero m)]
+    have h2 : coeff m (S * S) = ∑ i ∈ Finset.range (m + 1),
+        (largeSchroeder i : ℚ) * (largeSchroeder (m - i) : ℚ) := by
+      rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+        (fun i j => coeff i S * coeff j S) m]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      rw [cS, cS]
+    rw [map_add, map_add, h1, coeff_succ_X_mul, coeff_succ_X_mul, h2, cS, cS, ls_succ]
+    push_cast
     ring
 
-theorem sol : ∃ root : PowerSeries ℚ,
+theorem main' : 
+    ∃ root : PowerSeries ℚ,
     constantCoeff root = 1 ∧ root ^ 2 = 1 - C 6 * X + X ^ 2 ∧
-      ∀ n : ℕ, 2 ≤ n → coeff n (C 2 * X * royalSeries)
-        = coeff n (1 - C 3 * X - root - X * (1 - X - root)) := by
-  refine ⟨1 - X - 2 * X * S, ?_, ?_, ?_⟩
+      ∀ n : ℕ, 2 ≤ n → coeff n (C 2 * X * royalSeries) =
+        coeff n (1 - C 3 * X - root - X * (1 - X - root))
+    := by
+  have hr : royalSeries = (1 - X) * S := rfl
+  have h := hS
+  refine ⟨1 - X - C 2 * X * S, ?_, ?_, ?_⟩
   · simp
-  · have h := Seq
-    try simp only [map_ofNat]
+  · simp only [map_ofNat]
     linear_combination (-4 * X) * h
   · intro n hn
-    have hid : C 2 * X * royalSeries =
-        (1 - C 3 * X - (1 - X - 2 * X * S) - X * (1 - X - (1 - X - 2 * X * S))) + C 2 * X := by
-      unfold royalSeries
-      try simp only [map_ofNat]
-      simp only [S]
+    have key : C 2 * X * royalSeries =
+        (1 - C 3 * X - (1 - X - C 2 * X * S) - X * (1 - X - (1 - X - C 2 * X * S)))
+          + C 2 * X := by
+      rw [hr]
+      simp only [map_ofNat]
       ring
-    rw [hid, map_add, PowerSeries.coeff_C_mul, PowerSeries.coeff_X, if_neg (by omega), mul_zero,
-      add_zero]
+    have z : coeff n (C (2 : ℚ) * X : ℚ⟦X⟧) = 0 := by
+      rw [coeff_C_mul, coeff_X, if_neg (by omega), mul_zero]
+    rw [key, map_add, z, add_zero]
 
-end REC3A052736
+end OMA.OEISA052736C2
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a052736_c2.main := REC3A052736.sol
+theorem OMA.solution : type_of% @OMA.S_oeis_a052736_c2.main := by
+  exact OMA.OEISA052736C2.main'
