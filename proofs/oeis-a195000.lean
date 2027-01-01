@@ -4,6 +4,9 @@ namespace OMA.S_oeis_a195000
 
 open Finset
 
+
+
+
 /-! ## Arrays whose condition compares neighboring entries by their difference
 
 The cells are 0..N-1 and the arrays are z : Fin N → ℕ. The search places cells N-1, N-2, ..., 0
@@ -25,8 +28,10 @@ def V : (t : ℕ) → (Fin t → ℕ) → Prop
   | 0, _ => True
   | t + 1, z => V t (Fin.tail z) ∧ Cn back R t (z 0) (Fin.tail z)
 
-lemma fin_val_eq {n : ℕ} (z : Fin n → ℕ) (a b : ℕ) (hb : b < n := by omega) (ha : a < n := by omega) (h : a = b := by omega) :
-    z ⟨a, ha⟩ = z ⟨b, hb⟩ := by grind
+lemma fin_val_eq {n : ℕ} (z : Fin n → ℕ) (a b : ℕ) (ha : a < n) (hb : b < n) (h : a = b) :
+    z ⟨a, ha⟩ = z ⟨b, hb⟩ := by
+  subst h
+  rfl
 
 lemma V_all : ∀ (L : ℕ) (z : Fin L → ℕ), V back R L z ↔
     ∀ s (hs : s < L), ∀ j ∈ back s, ∀ h : j < s,
@@ -38,12 +43,26 @@ lemma V_all : ∀ (L : ℕ) (z : Fin L → ℕ), V back R L z ↔
     constructor
     · rintro ⟨h1, h2⟩ s hs j hj hjs
       rcases Nat.lt_or_ge s L with h | h
-      · grind
-      · grind
+      · have := h1 s h j hj hjs
+        rw [fin_val_eq z (L + 1 - 1 - s) (L - 1 - s + 1) (by omega) (by omega) (by omega),
+          fin_val_eq z (L + 1 - 1 - j) (L - 1 - j + 1) (by omega) (by omega) (by omega)]
+        exact this
+      · have hsL : s = L := by omega
+        subst hsL
+        have := h2 j hj hjs
+        rw [fin_val_eq z (s + 1 - 1 - s) 0 (by omega) (by omega) (by omega),
+          fin_val_eq z (s + 1 - 1 - j) (s - 1 - j + 1) (by omega) (by omega) (by omega)]
+        exact this
     · intro H
       refine ⟨fun s hs j hj hjs => ?_, fun j hj hjs => ?_⟩
-      · grind
-      · grind
+      · have := H s (by omega) j hj hjs
+        rw [fin_val_eq z (L + 1 - 1 - s) (L - 1 - s + 1) (by omega) (by omega) (by omega),
+          fin_val_eq z (L + 1 - 1 - j) (L - 1 - j + 1) (by omega) (by omega) (by omega)] at this
+        exact this
+      · have := H L (by omega) j hj hjs
+        rw [fin_val_eq z (L + 1 - 1 - L) 0 (by omega) (by omega) (by omega),
+          fin_val_eq z (L + 1 - 1 - j) (L - 1 - j + 1) (by omega) (by omega) (by omega)] at this
+        exact this
 
 instance (t v : ℕ) (y : Fin t → ℕ) : Decidable (Cn back R t v y) := by
   unfold Cn; infer_instance
@@ -59,7 +78,8 @@ instance decV : ∀ t, DecidablePred (V back R t)
 def cB (t v : ℕ) (L : List ℕ) : Bool :=
   (back t).all (fun j => !(decide (j < t)) || decide (R ((v : ℤ) - L.getD (t - 1 - j) 0)))
 
-lemma getD_ofFn {t : ℕ} (y : Fin t → ℕ) (i : ℕ) (h : i < t := by omega) : (List.ofFn y).getD i 0 = y ⟨i, h⟩ := by grind
+lemma getD_ofFn {t : ℕ} (y : Fin t → ℕ) (i : ℕ) (h : i < t) : (List.ofFn y).getD i 0 = y ⟨i, h⟩ := by
+  simp [List.getD_eq_getElem?_getD, h]
 
 lemma cB_iff (t v : ℕ) (y : Fin t → ℕ) : cB back R t v (List.ofFn y) = true ↔ Cn back R t v y := by
   unfold cB Cn
@@ -71,12 +91,14 @@ lemma cB_iff (t v : ℕ) (y : Fin t → ℕ) : cB back R t v (List.ofFn y) = tru
       not_lt] at this
     rcases this with h | h
     · omega
-    · grind
+    · rwa [getD_ofFn y (t - 1 - j) (by omega)] at h
   · intro H j hj
     simp only [Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq,
       not_lt]
     rcases Nat.lt_or_ge j t with h | h
-    · grind
+    · right
+      rw [getD_ofFn y (t - 1 - j) (by omega)]
+      exact H j hj h
     · left
       exact h
 
@@ -156,8 +178,14 @@ lemma V_edge (N : ℕ) (z : Fin N → ℕ) (hz : V back R N z) (a b : Fin N) (h 
     R ((z a : ℤ) - z b) ∨ R ((z b : ℤ) - z a) := by
   rw [V_all] at hz
   rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · grind
-  · grind
+  · left
+    have := hz (N - 1 - a) (by omega) (N - 1 - b) h1 h2
+    rwa [fin_val_eq z (N - 1 - (N - 1 - a)) a (by omega) a.2 (by omega),
+      fin_val_eq z (N - 1 - (N - 1 - b)) b (by omega) b.2 (by omega)] at this
+  · right
+    have := hz (N - 1 - b) (by omega) (N - 1 - a) h1 h2
+    rwa [fin_val_eq z (N - 1 - (N - 1 - b)) b (by omega) b.2 (by omega),
+      fin_val_eq z (N - 1 - (N - 1 - a)) a (by omega) a.2 (by omega)] at this
 
 /-- Values at distance at most dist a b along neighbors differ by at most d dist a b. -/
 lemma bound (N d : ℕ) (dist : ℕ → ℕ → ℕ) (hR : ∀ δ, R δ → |δ| ≤ d)
@@ -178,7 +206,8 @@ lemma bound (N d : ℕ) (dist : ℕ → ℕ → ℕ) (hR : ∀ δ, R δ → |δ|
     have h2 : |(z a : ℤ) - z c| ≤ d := by
       rcases V_edge back R N z hz a c hc with h | h
       · exact hR _ h
-      · grind
+      · have := hR _ h
+        rwa [abs_sub_comm] at this
     calc |(z a : ℤ) - z b| = |((z a : ℤ) - z c) + ((z c : ℤ) - z b)| := by ring_nf
       _ ≤ |(z a : ℤ) - z c| + |(z c : ℤ) - z b| := abs_add_le _ _
       _ ≤ d + d * k := add_le_add h2 h1
@@ -217,7 +246,8 @@ lemma cnt_succ (N m : ℕ) : cnt back R N (m + 1) = cnt back R N m + cnt0 back R
       rw [← V_add back R N 1]
       convert hV using 2 with i
       rw [← Fin.val_succ, Fin.succ_pred]
-    · grind
+    · funext i
+      exact Fin.succ_pred (z i) (h0 i)
 
 lemma cnt0_stable (N m D : ℕ) (hD : D ≤ m)
     (hb : ∀ z : Fin N → ℕ, V back R N z → ∀ a b : Fin N, (z a : ℤ) - z b ≤ D) :
@@ -225,7 +255,10 @@ lemma cnt0_stable (N m D : ℕ) (hD : D ≤ m)
   unfold cnt0
   symm
   apply Finset.card_bij (fun y _ => fun i => (y i).castSucc)
-  · grind
+  · intro y hy
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy ⊢
+    obtain ⟨hV, i, hi⟩ := hy
+    exact ⟨by simpa using hV, i, by rw [hi]; rfl⟩
   · intro y _ y' _ h
     funext i
     exact Fin.castSucc_injective _ (congrFun h i)
@@ -239,7 +272,10 @@ lemma cnt0_stable (N m D : ℕ) (hD : D ≤ m)
       simp at this
       omega
     refine ⟨fun a => ⟨z a, hle a⟩, ?_, ?_⟩
-    · grind
+    · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      refine ⟨hV, i0, ?_⟩
+      ext
+      simp [hi0]
     · funext a
       ext
       simp
@@ -334,7 +370,10 @@ lemma good_iff {n : ℕ} (x : {p : Fin 4 × Fin 4 // p.2 ≤ p.1} → Fin (n + 1
     simp only [hp, hq, Rel] at this
     rcases this with h | h
     · exact h
-    · grind
+    · have e := Int.natAbs_neg ((x q : ℤ) - x p)
+      rw [neg_sub] at e
+      rw [e]
+      exact h
 
 lemma a_cnt (n : ℕ) : a n = cnt bk Rel 10 n := by
   unfold a cnt
@@ -352,36 +391,15 @@ lemma diff_le (z : Fin 10 → ℕ) (hz : V bk Rel 10 z) (a b : Fin 10) : (z a : 
   push_cast at this
   omega
 
-lemma c0 : cnt bk Rel 10 0 = 0 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
+lemma small : a 0 = 0 ∧ a 1 = 2 ∧ a 2 = 80 ∧ a 3 = 248 ∧ a 4 = 458 ∧ a 5 = 672 ∧ a 6 = 888 := by
+  refine ⟨?_,?_,?_,?_,?_,?_,?_⟩ <;> rw [a_cnt,cnt,card_eq_dfs] <;> decide +kernel
 
-lemma c1 : cnt bk Rel 10 1 = 2 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c2 : cnt bk Rel 10 2 = 80 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c3 : cnt bk Rel 10 3 = 248 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c4 : cnt bk Rel 10 4 = 458 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c5 : cnt bk Rel 10 5 = 672 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c6 : cnt bk Rel 10 6 = 888 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-/-- a(n) for n ≥ 6. -/
-theorem a_lin (p : ℕ) : a (6 + p) = 888 + p * 216 := by
+lemma closed (n : ℕ) (hn : 4 < n) : (a n : ℤ) = 24 * (9*n-17) := by
+  obtain ⟨_,_,_,_,_,c5,c6⟩ := small
+  by_cases e : n = 5
+  · subst n;omega
+  obtain ⟨p,rfl⟩ : ∃ p,n = 6+p := ⟨n-6,by omega⟩
+  rw [a_cnt] at c5 c6
   have h := lin_of (cnt bk Rel 10) (cnt0 bk Rel 10) 6 (cnt_succ bk Rel 10)
     (fun m hm => cnt0_stable bk Rel 10 m 6 hm diff_le) p
   have h0 : cnt0 bk Rel 10 6 = 216 := by
@@ -390,71 +408,18 @@ theorem a_lin (p : ℕ) : a (6 + p) = 888 + p * 216 := by
     omega
   rw [a_cnt, h, h0, c6]
 
-/-- The values a(0..T). -/
-theorem small : a 0 = 0 ∧ a 1 = 2 ∧ a 2 = 80 ∧ a 3 = 248 ∧ a 4 = 458 ∧ a 5 = 672 ∧ a 6 = 888 ∧ a 7 = 1104 ∧ a 8 = 1320 ∧ a 9 = 1536 ∧ a 10 = 1752 ∧ a 11 = 1968 ∧ a 12 = 2184 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [a_cnt]; exact c0
-  · rw [a_cnt]; exact c1
-  · rw [a_cnt]; exact c2
-  · rw [a_cnt]; exact c3
-  · rw [a_cnt]; exact c4
-  · rw [a_cnt]; exact c5
-  · rw [a_cnt]; exact c6
-  · rw [show 7 = 6 + 1 from rfl, a_lin]
-  · rw [show 8 = 6 + 2 from rfl, a_lin]
-  · rw [show 9 = 6 + 3 from rfl, a_lin]
-  · rw [show 10 = 6 + 4 from rfl, a_lin]
-  · rw [show 11 = 6 + 5 from rfl, a_lin]
-  · rw [show 12 = 6 + 6 from rfl, a_lin]
-
-/-- Barker's closed form, for n > 4. -/
-theorem closed (n : ℕ) (hn : 4 < n) : (a n : ℤ) = 24 * (9 * n - 17) := by
-  rcases Nat.lt_or_ge n 6 with h | h
-  · obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-    interval_cases n <;> simp only [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12] <;> norm_num
-  · obtain ⟨p, rfl⟩ : ∃ p, n = 6 + p := ⟨n - 6, by omega⟩
-    rw [a_lin]
-    push_cast
-    ring
-
-/-- Barker's recurrence, for n > 6. -/
-theorem recurrence (n : ℕ) (hn : 6 < n) : (a n : ℤ) = 2 * a (n - 1) - a (n - 2) := by
-  rcases Nat.lt_or_ge n 8 with h | h
-  · obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-    interval_cases n <;> simp only [Nat.reduceSub, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12] <;> norm_num
-  · obtain ⟨p, rfl⟩ : ∃ p, n = 6 + (2 + p) := ⟨n - (6 + 2), by omega⟩
-    rw [show 6 + (2 + p) - 1 = 6 + (1 + p) by omega, show 6 + (2 + p) - 2 = 6 + (0 + p) by omega, a_lin, a_lin, a_lin]
-    push_cast
-    ring
-
-open PowerSeries in
-/-- Barker's g.f., with a(0) = 0. -/
-theorem gf : mk (fun n => (a n : ℤ)) * (1 - X) ^ 2 = 2 * X * (1 + 38 * X + 45 * X ^ 2 + 21 * X ^ 3 + 2 * X ^ 4 + X ^ 5) := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-  set A : PowerSeries ℤ := mk (fun n => (a n : ℤ)) with hA
-  have hD : A * (1 - X) ^ 2 = A - C 2 * (A * X ^ 1) + A * X ^ 2 := by
-    simp only [map_ofNat]; ring
-  have hN : (2 * X * (1 + 38 * X + 45 * X ^ 2 + 21 * X ^ 3 + 2 * X ^ 4 + X ^ 5) : PowerSeries ℤ) =
-      C 2 * X ^ 1 + C 76 * X ^ 2 + C 90 * X ^ 3 + C 42 * X ^ 4 + C 4 * X ^ 5 + C 2 * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, map_neg, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk, coeff_X_pow]
-  rcases Nat.lt_or_ge n 13 with h | h
-  · interval_cases n <;>
-      simp only [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, coeff_C, pow_zero, Nat.zero_le, Nat.sub_zero, Nat.sub_self, if_true, if_false] <;> norm_num
-  · have hq := recurrence n (by omega)
-    simp only [show 1 ≤ n by omega, show 2 ≤ n by omega, show n ≠ 1 by omega, show n - 1 ≠ 0 by omega, show n ≠ 2 by omega, show n - 2 ≠ 0 by omega, show n ≠ 3 by omega, show 3 ≤ n by omega, show n - 3 ≠ 0 by omega, show n ≠ 4 by omega, show 4 ≤ n by omega, show n - 4 ≠ 0 by omega, show n ≠ 5 by omega, show 5 ≤ n by omega, show n - 5 ≠ 0 by omega, show n ≠ 6 by omega, show 6 ≤ n by omega, show n - 6 ≠ 0 by omega, coeff_C, if_true, if_false, ite_self]
-    linear_combination hq
-
-/-- The problem as the site states it. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => (a n : ℤ)) * (1 - PowerSeries.X) ^ 2 = 2 * PowerSeries.X * (1 + 38 * PowerSeries.X + 45 * PowerSeries.X ^ 2 + 21 * PowerSeries.X ^ 3 + 2 * PowerSeries.X ^ 4 + PowerSeries.X ^ 5) ∧
-    (∀ n : ℕ, 4 < n → (a n : ℤ) = 24 * (9 * n - 17)) ∧
-    (∀ n : ℕ, 6 < n → (a n : ℤ) = 2 * a (n - 1) - a (n - 2)) :=
-  ⟨gf, closed, recurrence⟩
+  omega
 
 end OMA.S_oeis_a195000
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a195000.main :=
-  OMA.S_oeis_a195000.conjecture
+open PowerSeries OMA.S_oeis_a195000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a195000.main := by
+  refine ⟨?_,closed,?_⟩
+  · obtain ⟨v0,v1,v2,v3,v4,v5,v6⟩ := small
+    ring_nf
+    ext (_|_|_|_|_|_|_|k) <;>
+      simp (disch := omega) [← map_ofNat C,-eq_intCast,coeff_mul_X_pow',coeff_X_pow,coeff_X,
+        v0,v1,v2,v3,v4,v5,v6,Nat.add_assoc,closed] <;> ring
+  · intro n hn
+    rw [closed n (by omega),closed _ (by omega),closed _ (by omega)]
+    omega
