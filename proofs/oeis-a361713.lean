@@ -35,19 +35,8 @@ lemma choose_p_div_mod (p k : ℕ) (hp : p.Prime) (hk : 1 ≤ k) (hkp : k < p) :
   have hprod :
       ((∏ i ∈ Finset.range m, (p - 1 - i) : ℕ) : ZMod p) =
       (-1 : ZMod p) ^ m * (m.factorial : ZMod p) := by
-    rw [Nat.cast_prod]
-    have hterm : ∀ i ∈ Finset.range m,
-        ((p - 1 - i : ℕ) : ZMod p) = (-1 : ZMod p) * ((i + 1 : ℕ) : ZMod p) := by
-      intro i hi
-      have hi_lt : i < m := Finset.mem_range.mp hi
-      have hsum : (p - 1 - i) + (i + 1) = p := by omega
-      have hz : ((p - 1 - i : ℕ) : ZMod p) + ((i + 1 : ℕ) : ZMod p) = 0 := by
-        exact_mod_cast (by rw [hsum]; exact ZMod.natCast_self p : (((p - 1 - i) + (i + 1) : ℕ) : ZMod p) = 0)
-      linear_combination hz
-    rw [Finset.prod_congr rfl hterm, Finset.prod_mul_distrib, Finset.prod_const,
-      Finset.card_range]
-    congr 1
-    rw [← Nat.cast_prod, Finset.prod_range_add_one_eq_factorial]
+    rw [← Nat.descFactorial_eq_prod_range]
+    exact ZMod.cast_descFactorial (n := m) (p := p) (by omega)
   exact key p m _ _ hp hkp ((-1 : ZMod p) ^ m) (by rw [← pow_mul, mul_comm, pow_mul]; norm_num)
     hdesc hprod
 
