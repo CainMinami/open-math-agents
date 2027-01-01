@@ -1,5 +1,8 @@
 import OMAStatements.S_mo_380103
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/33569
+-- Credit: @connoranderson for the original proof.
+
 namespace OMA.S_mo_380103
 open Matrix Finset Unitary
 variable {ι : Type} [Fintype ι] [DecidableEq ι]
@@ -148,9 +151,11 @@ end OMA.S_mo_380103
 namespace OMA.S_mo_380103
 open Matrix Finset
 variable {ι : Type} [Fintype ι] [DecidableEq ι]
+/-- Include the diagonal in the support budget only when it survives modulo p. -/
 lemma mod_bound (G : SimpleGraph ι) [DecidableRel G.Adj] (K : ι → ℕ)
-    (u p : ℕ) [Fact p.Prime] (hp : ∀ i,0<K i) (hu : ∀ i,K i≤u) (hd : degrees G K) :
-    Fintype.card ι ≤ (mat (ZMod p) G K).rank*(2*u+1) := by
+    (d p : ℕ) [Fact p.Prime] (hp : ∀ i,0<K i) (hd : degrees G K)
+    (budget : ∀ i, 2*K i + (if (K i : ZMod p) = 0 then 0 else 1) ≤ d) :
+    Fintype.card ι ≤ (mat (ZMod p) G K).rank*d := by
   classical
   apply card_le_rank_mul_support
   · intro j
@@ -159,23 +164,20 @@ lemma mod_bound (G : SimpleGraph ι) [DecidableRel G.Adj] (K : ι → ℕ)
     have ha : G.Adj i j := (mem_filter.mp hi).2.symm
     exact ⟨i,by simp [mat,SimpleGraph.adjMatrix_apply,diagonal_apply_ne _ ha.ne,ha]⟩
   · intro i
-    let S := univ.filter (G.Adj i)
-    have h : univ.filter (fun j => mat (ZMod p) G K i j ≠ 0) ⊆ insert i S := by
+    let D : Finset ι := if (K i : ZMod p) = 0 then ∅ else {i}
+    have h : univ.filter (fun j => mat (ZMod p) G K i j ≠ 0) ⊆ univ.filter (G.Adj i) ∪ D := by
       intro j hj
-      by_cases he : i=j
-      · subst j; simp
-      · by_contra hn
-        have hna : ¬G.Adj i j := fun hij => hn (mem_insert_of_mem (mem_filter.mpr ⟨mem_univ _,hij⟩))
-        exact (mem_filter.mp hj).2 (by simp [mat,diagonal_apply_ne _ he,SimpleGraph.adjMatrix_apply,hna])
-    have h₁ := card_le_card h
-    have h₂ := card_insert_le i S
-    have h₃ : S.card=2*K i := hd i
-    have h₄ := hu i
-    omega
-end OMA.S_mo_380103
-
-namespace OMA.S_mo_380103
-open Matrix Finset
+      replace hj := (mem_filter.mp hj).2
+      by_cases a : G.Adj i j
+      · exact mem_union_left _ (mem_filter.mpr ⟨mem_univ _,a⟩)
+      by_cases e : i = j
+      · subst j
+        have hn : (K i : ZMod p) ≠ 0 := by simpa [mat,SimpleGraph.adjMatrix_apply] using hj
+        simp [D,hn]
+      · simp [mat,diagonal_apply_ne _ e,SimpleGraph.adjMatrix_apply,a] at hj
+    refine (card_le_card h).trans ((card_union_le _ _).trans ?_)
+    rw [hd i]
+    simpa [D,apply_ite Finset.card] using budget i
 
 private lemma part_count {h s k : ℕ} (i : Fin h × Fin s × Fin k) :
     (univ.filter ((partGraph h s k).Adj i)).card=(s-1)*k := by
@@ -265,37 +267,19 @@ lemma trip_blocks (h k : ℕ) (hk : 0<k) :
   exact (Nat.add_le_add_left hN M.rank).trans hw
 end OMA.S_mo_380103
 
-namespace OMA.S_mo_380103
-open Matrix Finset
-lemma bip_lower (h p : ℕ) [Fact p.Prime]
-    (hd : degrees (partGraph h 2 (2*p)) (fun _ => p)) :
-    2*h ≤ (mat (ZMod p) (partGraph h 2 (2*p)) (fun _ => p)).rank := by
-  classical
-  let G := partGraph h 2 (2*p)
-  let M := mat (ZMod p) G (fun _ => p)
-  have hM (i j) : M i j=if G.Adj i j then 1 else 0 := by
-    simp [M,mat,SimpleGraph.adjMatrix_apply]
-  have hN := card_le_rank_mul_support M (2*p) (by
-    intro j
-    have hpos : 0 < (univ.filter (G.Adj j)).card := by rw [hd j]; have := Fact.out (p:=p.Prime); exact Nat.mul_pos (by decide) this.pos
-    obtain ⟨i,hi⟩ := card_pos.mp hpos
-    have ha : G.Adj i j := (mem_filter.mp hi).2.symm
-    exact ⟨i,by simp [hM,ha]⟩) (by
-    intro i
-    have hs : univ.filter (fun j => M i j≠0)=univ.filter (G.Adj i) := by
-      ext j; by_cases ha : G.Adj i j <;> simp [hM,ha]
-    rw [hs,hd i])
-  simp only [Fintype.card_prod,Fintype.card_fin] at hN
-  have hp0 : 0<p := (Fact.out (p:=p.Prime)).pos
-  change 2*h ≤ M.rank
-  apply Nat.le_of_mul_le_mul_right (c:=2*p) _ (by omega)
-  calc (2*h)*(2*p) = h*(2*(2*p)) := by ring
-       _ ≤ _ := hN
-end OMA.S_mo_380103
-
 open OMA.S_mo_380103
 theorem OMA.solution : type_of% @OMA.S_mo_380103.main := by
-  refine ⟨fun _ _ _ => real_bound,fun _ _ _ => mod_bound,trip_blocks,?_⟩
-  intro h p hp
-  obtain ⟨hd,hr⟩ := bip_blocks h p
-  exact ⟨hd,le_antisymm hr (bip_lower h p hd)⟩
+  refine ⟨fun _ _ _ => real_bound,?_,trip_blocks,?_⟩
+  · intro V _ _ G _ K u p _ hp hu hd
+    apply mod_bound G K (2*u+1) p hp hd
+    intro i
+    have := hu i
+    split <;> omega
+  · intro h p hp
+    obtain ⟨hd,hr⟩ := bip_blocks h p
+    have pos := hp.out.pos
+    refine ⟨hd,le_antisymm hr (Nat.le_of_mul_le_mul_right (c:=2*p) ?_ (by omega))⟩
+    simpa only [Fintype.card_prod,Fintype.card_fin,Nat.mul_assoc,Nat.mul_left_comm,
+      Nat.mul_comm] using mod_bound _ _ (2*p) p (fun _ => pos) hd (by simp)
+
+
