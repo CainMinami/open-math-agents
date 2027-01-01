@@ -1,137 +1,120 @@
 import OMAReductions.R_OeisA215926_conjecture_2_R3
 
-open OeisA215926 ArithmeticFunction
+/-!
+# Step H2: no `n ≤ 2 ^ m` has `a n = 2 ^ m`
 
-private lemma nondeficient_of_two_mul_le_sigma {N : ℕ} (hN : 0 < N)
-    (h : 2 * N ≤ ∑ d ∈ N.divisors, d) : N.Perfect ∨ N.Abundant := by
-  have hsum : ∑ d ∈ N.properDivisors, d + N = ∑ d ∈ N.divisors, d :=
-    Nat.sum_divisors_eq_sum_properDivisors_add_self.symm
-  rcases eq_or_lt_of_le (show N ≤ ∑ d ∈ N.properDivisors, d by omega) with heq | hlt
-  · exact Or.inl ⟨heq.symm, hN⟩
-  · exact Or.inr hlt
+Write `n = 2 ^ j * u` with `u` odd. If `a n = 2 ^ m`, then the smaller deficient number
+`2 ^ (m - 1)` is not a valid multiplier, so `2 ^ (m - 1 + j) * u` is deficient. Comparing divisor
+sums gives `2 ^ (m + j) * s < s + u`, where `s` is the sum of the proper divisors of `u`.
+For `u > 1` we have `s ≥ 1`, so `u ≥ 2 ^ (m + j)`, which exceeds the bound `n ≤ 2 ^ m` by parity.
+For `u = 1` the product `a n * n` is a power of two, which is deficient.
+-/
 
-private lemma six_mul_nondeficient {t : ℕ} (ht : 0 < t) :
-    (6 * t).Perfect ∨ (6 * t).Abundant := by
-  apply nondeficient_of_two_mul_le_sigma (by omega)
-  let S : Finset ℕ := {t, 2 * t, 3 * t, 6 * t}
-  have hsub : S ⊆ (6 * t).divisors := by
-    intro d hd
-    simp only [S, Finset.mem_insert, Finset.mem_singleton] at hd
-    rw [Nat.mem_divisors]
-    rcases hd with rfl | rfl | rfl | rfl
-    · exact ⟨⟨6, by ring⟩, by omega⟩
-    · exact ⟨⟨3, by ring⟩, by omega⟩
-    · exact ⟨⟨2, by ring⟩, by omega⟩
-    · exact ⟨⟨1, by ring⟩, by omega⟩
-  have hle : ∑ d ∈ S, d ≤ ∑ d ∈ (6 * t).divisors, d :=
-    Finset.sum_le_sum_of_subset hsub
-  have hS : ∑ d ∈ S, d = 12 * t := by
-    simp only [S]
-    rw [Finset.sum_insert (by simp; omega), Finset.sum_insert (by simp; omega),
-      Finset.sum_insert (by simp; omega), Finset.sum_singleton]
-    ring
+/-- If `a n = 2 ^ m` with `m ≥ 1`, then `2 ^ (m - 1) * n` has divisor sum below twice itself. -/
+private theorem below {m n : ℕ} (hm : 1 ≤ m) (hn : 0 < n) (h : OeisA215926.a n = 2 ^ m) :
+    ∑ d ∈ (2 ^ (m - 1) * n).divisors, d < 2 * (2 ^ (m - 1) * n) := by
+  have hlt : 2 ^ (m - 1) < OeisA215926.a n := by
+    rw [h]
+    exact Nat.pow_lt_pow_right (by norm_num) (by omega)
+  have hno := Nat.notMem_of_lt_sInf hlt
+  have hdef : (2 ^ (m - 1)).Deficient := by
+    unfold Nat.Deficient
+    have e := Nat.sum_divisors_eq_sum_properDivisors_add_self (n := 2 ^ (m - 1))
+    have hs : ∑ d ∈ (2 ^ (m - 1)).divisors, d = ∑ i ∈ Finset.range (m - 1 + 1), 2 ^ i := by
+      rw [Nat.sum_divisors_prime_pow Nat.prime_two]
+    have g := Nat.geomSum_eq (le_refl 2) (m - 1 + 1)
+    have p1 : 2 ^ (m - 1 + 1) = 2 * 2 ^ (m - 1) := by ring
+    have p0 : 0 < 2 ^ (m - 1) := by positivity
+    rw [hs, g] at e
+    omega
+  have hN : 0 < 2 ^ (m - 1) * n := by positivity
+  have hnd : ¬ ((2 ^ (m - 1) * n).Perfect ∨ (2 ^ (m - 1) * n).Abundant) :=
+    fun q => hno ⟨hdef, q⟩
+  have e := Nat.sum_divisors_eq_sum_properDivisors_add_self (n := 2 ^ (m - 1) * n)
+  by_contra hge
+  push_neg at hge
+  apply hnd
+  rcases Nat.lt_or_ge (2 ^ (m - 1) * n) (∑ i ∈ (2 ^ (m - 1) * n).properDivisors, i) with q | q
+  · exact Or.inr q
+  · exact Or.inl ⟨by omega, hN⟩
+
+/-- The divisor sum of `2 ^ s * u` for odd `u`. -/
+private theorem split (s u : ℕ) (hu : Odd u) :
+    ∑ d ∈ (2 ^ s * u).divisors, d + ∑ d ∈ u.divisors, d
+      = 2 ^ (s + 1) * ∑ d ∈ u.divisors, d := by
+  have hc : Nat.Coprime (2 ^ s) u := Nat.Coprime.pow_left _ hu.coprime_two_left
+  have e := hc.sum_divisors_mul
+  have hs : ∑ d ∈ (2 ^ s).divisors, d = 2 ^ (s + 1) - 1 := by
+    rw [Nat.sum_divisors_prime_pow Nat.prime_two]
+    have g := Nat.geomSum_eq (le_refl 2) (s + 1)
+    rw [g]
+    norm_num
+  rw [hs] at e
+  rw [e, Nat.sub_mul, one_mul]
+  exact Nat.sub_add_cancel (Nat.le_mul_of_pos_left _ (by positivity))
+
+/-- The proper divisors of `u` have a sum below `2 ^ (1 - m) * u`, roughly. -/
+private theorem key {m j u : ℕ} (hm : 1 ≤ m) (hu : Odd u)
+    (h : OeisA215926.a (2 ^ j * u) = 2 ^ m) :
+    2 ^ (m + j) * ∑ d ∈ u.properDivisors, d < ∑ d ∈ u.properDivisors, d + u := by
+  have hu0 : 0 < u := hu.pos
+  have b := below hm (by positivity) h
+  have e : 2 ^ (m - 1) * (2 ^ j * u) = 2 ^ (m - 1 + j) * u := by rw [pow_add]; ring
+  rw [e] at b
+  have c := split (m - 1 + j) u hu
+  have p : 2 ^ (m - 1 + j + 1) = 2 ^ (m + j) := by congr 1; omega
+  have p' : 2 * (2 ^ (m - 1 + j) * u) = 2 ^ (m + j) * u := by rw [← p]; ring
+  rw [p, Nat.sum_divisors_eq_sum_properDivisors_add_self (n := u), mul_add] at c
+  rw [p'] at b
   omega
 
-private lemma geom_sum_two' (k : ℕ) :
-    (∑ i ∈ Finset.range (k + 1), 2 ^ i) + 1 = 2 ^ (k + 1) := by
-  induction k with
-  | zero => simp
-  | succ j ih =>
-    rw [Finset.sum_range_succ]
-    have : 2 ^ (j + 1 + 1) = 2 ^ (j + 1) + 2 ^ (j + 1) := by ring
+/-- No power of two takes the value `2 ^ m`. -/
+private theorem notPow {m j : ℕ} (h : OeisA215926.a (2 ^ j) = 2 ^ m) : False := by
+  have hne : {k : ℕ | k.Deficient ∧ ((k * 2 ^ j).Perfect ∨ (k * 2 ^ j).Abundant)}.Nonempty := by
+    by_contra hc
+    rw [Set.not_nonempty_iff_eq_empty] at hc
+    unfold OeisA215926.a at h
+    rw [hc, Nat.sInf_empty] at h
+    have : 0 < 2 ^ m := by positivity
+    omega
+  have hmem := (Nat.sInf_mem hne).2
+  change ((OeisA215926.a (2 ^ j)) * 2 ^ j).Perfect ∨ ((OeisA215926.a (2 ^ j)) * 2 ^ j).Abundant
+    at hmem
+  rw [h, ← pow_add] at hmem
+  have e := Nat.sum_divisors_eq_sum_properDivisors_add_self (n := 2 ^ (m + j))
+  rw [Nat.sum_divisors_prime_pow Nat.prime_two, Nat.geomSum_eq (le_refl 2)] at e
+  have p1 : 2 ^ (m + j + 1) = 2 * 2 ^ (m + j) := by ring
+  have p0 : 0 < 2 ^ (m + j) := by positivity
+  rcases hmem with q | q
+  · have := q.1
+    omega
+  · have : 2 ^ (m + j) < ∑ i ∈ (2 ^ (m + j)).properDivisors, i := q
     omega
 
-private lemma sum_divisors_two_pow' (k : ℕ) :
-    ∑ d ∈ (2 ^ k).divisors, d = 2 ^ (k + 1) - 1 := by
-  have hsig : sigma 1 (2 ^ k) = ∑ d ∈ (2 ^ k).divisors, d := by
-    simp [sigma_apply]
-  rw [← hsig, sigma_one_apply_prime_pow Nat.prime_two]
-  have hgeom := geom_sum_two' k
-  omega
-
-private lemma two_pow_deficient' (k : ℕ) : (2 ^ k).Deficient := by
-  have hsum : ∑ d ∈ (2 ^ k).properDivisors, d + 2 ^ k = ∑ d ∈ (2 ^ k).divisors, d :=
-    Nat.sum_divisors_eq_sum_properDivisors_add_self.symm
-  rw [sum_divisors_two_pow'] at hsum
-  have hpos2 : 1 ≤ 2 ^ (k + 1) := Nat.one_le_pow (k + 1) 2 (by decide)
-  have hpow : 2 ^ (k + 1) = 2 * 2 ^ k := by ring
-  unfold Nat.Deficient
-  omega
-
-private lemma one_add_self_le_sum_divisors {n : ℕ} (hn : 2 ≤ n) :
-    n + 1 ≤ ∑ d ∈ n.divisors, d := by
-  have hsub : ({1, n} : Finset ℕ) ⊆ n.divisors := by
-    intro d hd
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hd
-    rw [Nat.mem_divisors]
-    rcases hd with rfl | rfl
-    · exact ⟨one_dvd _, by omega⟩
-    · exact ⟨dvd_refl _, by omega⟩
-  have hle : ∑ d ∈ ({1, n} : Finset ℕ), d ≤ ∑ d ∈ n.divisors, d := Finset.sum_le_sum_of_subset hsub
-  rw [Finset.sum_pair (by omega : (1 : ℕ) ≠ n)] at hle
-  omega
-
 theorem OMA.solution : OMA.R_OeisA215926_conjecture_2_R3.H2 := by
-  intro m n hm hn2 hnm
-  by_cases hm1 : m = 1
-  · subst hm1
-    have hn : n = 2 := by omega
-    subst hn
-    rw [a_2]
-    decide
-  · have hm2 : 2 ≤ m := by omega
-    rcases Nat.even_or_odd n with ⟨t, rfl⟩ | hodd
-    · have ht : 0 < t := by omega
-      have hmem : 3 ∈ {k : ℕ | k.Deficient ∧ ((k * (t + t)).Perfect ∨ (k * (t + t)).Abundant)} := by
-        refine ⟨by decide, ?_⟩
-        rw [show 3 * (t + t) = 6 * t by ring]
-        exact six_mul_nondeficient ht
-      have hle : a (t + t) ≤ 3 := Nat.sInf_le hmem
-      have h4 : 4 ≤ 2 ^ m := by
-        calc 4 = 2 ^ 2 := by norm_num
-          _ ≤ 2 ^ m := Nat.pow_le_pow_right (by decide) hm2
+  unfold OMA.R_OeisA215926_conjecture_2_R3.H2
+  intro m n hm hn2 hle h
+  obtain ⟨j, u, hu, rfl⟩ := Nat.exists_eq_two_pow_mul_odd (show n ≠ 0 by omega)
+  rcases Nat.lt_or_ge u 2 with q | q
+  · have hu1 : u = 1 := by have := hu.pos; omega
+    subst hu1
+    rw [mul_one] at h
+    exact notPow h
+  · have k := key hm hu h
+    have h1 : 1 ≤ ∑ d ∈ u.properDivisors, d :=
+      Finset.single_le_sum (f := fun d => d) (fun _ _ => Nat.zero_le _)
+        (Nat.one_mem_properDivisors_iff_one_lt.mpr (by omega))
+    have p0 : 1 ≤ 2 ^ (m + j) := Nat.one_le_two_pow
+    have hge : 2 ^ (m + j) ≤ u := by
+      obtain ⟨x, hx⟩ : ∃ x, ∑ d ∈ u.properDivisors, d = x + 1 :=
+        ⟨_, (Nat.sub_add_cancel h1).symm⟩
+      rw [hx] at k
+      have : x ≤ 2 ^ (m + j) * x := Nat.le_mul_of_pos_left x (by omega)
+      rw [mul_add, mul_one] at k
       omega
-    · have hne : n ≠ 2 ^ m := by
-        intro heq
-        have heven : Even (2 ^ m) := by
-          rw [show 2 ^ m = 2 * 2 ^ (m - 1) by
-            conv_lhs => rw [← Nat.sub_add_cancel hm, pow_succ']]
-          exact even_two_mul _
-        rw [← heq] at heven
-        exact (Nat.not_even_iff_odd.mpr hodd) heven
-      have hlt : n < 2 ^ m := lt_of_le_of_ne hnm hne
-      have hcop : Nat.Coprime (2 ^ (m - 1)) n :=
-        (Nat.prime_two.coprime_iff_not_dvd.mpr (by
-          intro h2
-          have : Even n := even_iff_two_dvd.mpr h2
-          exact (Nat.not_even_iff_odd.mpr hodd) this)).pow_left (m - 1)
-      have hsig_mul : sigma 1 (2 ^ (m - 1) * n) = sigma 1 (2 ^ (m - 1)) * sigma 1 n :=
-        isMultiplicative_sigma.map_mul_of_coprime hcop
-      have hsig1 : sigma 1 (2 ^ (m - 1)) = 2 ^ m - 1 := by
-        have h1 : sigma 1 (2 ^ (m - 1)) = ∑ d ∈ (2 ^ (m - 1)).divisors, d := by simp [sigma_apply]
-        rw [h1, sum_divisors_two_pow', Nat.sub_add_cancel hm]
-      have hsig2 : n + 1 ≤ sigma 1 n := by
-        simpa [sigma_apply] using one_add_self_le_sum_divisors hn2
-      have h2m_pos : 1 ≤ 2 ^ m := Nat.one_le_pow m 2 (by decide)
-      have hpow_split : 2 * 2 ^ (m - 1) = 2 ^ m := by
-        conv_rhs => rw [← Nat.sub_add_cancel hm, pow_succ']
-      have hineq : 2 * (2 ^ (m - 1) * n) ≤ ∑ d ∈ (2 ^ (m - 1) * n).divisors, d := by
-        have h0 : ∑ d ∈ (2 ^ (m - 1) * n).divisors, d = sigma 1 (2 ^ (m - 1) * n) := by
-          simp [sigma_apply]
-        rw [h0, hsig_mul, hsig1]
-        have hmul : (2 ^ m - 1) * (n + 1) ≤ (2 ^ m - 1) * sigma 1 n :=
-          Nat.mul_le_mul_left _ hsig2
-        have hge : 2 ^ m * n ≤ (2 ^ m - 1) * (n + 1) := by
-          zify [h2m_pos]
-          nlinarith
-        calc 2 * (2 ^ (m - 1) * n) = (2 * 2 ^ (m - 1)) * n := by ring
-          _ = 2 ^ m * n := by rw [hpow_split]
-          _ ≤ (2 ^ m - 1) * (n + 1) := hge
-          _ ≤ (2 ^ m - 1) * sigma 1 n := hmul
-      have hmem : 2 ^ (m - 1) ∈ {k : ℕ | k.Deficient ∧ ((k * n).Perfect ∨ (k * n).Abundant)} :=
-        ⟨two_pow_deficient' (m - 1), nondeficient_of_two_mul_le_sigma (by positivity) hineq⟩
-      have hle : a n ≤ 2 ^ (m - 1) := Nat.sInf_le hmem
-      have hlt2 : 2 ^ (m - 1) < 2 ^ m := by
-        have : 0 < 2 ^ (m - 1) := Nat.pow_pos (by decide)
-        omega
-      omega
+    have h2 : u ≤ 2 ^ j * u := Nat.le_mul_of_pos_left u (by positivity)
+    have h3 : 2 ^ m ≤ 2 ^ (m + j) := Nat.pow_le_pow_right (by norm_num) (by omega)
+    have heq : u = 2 ^ m := by omega
+    rw [heq] at hu
+    have hev : Even (2 ^ m) := (Nat.even_pow.mpr ⟨even_two, by omega⟩)
+    exact (Nat.not_even_iff_odd.mpr hu) hev
