@@ -1,181 +1,111 @@
 import OMAStatements.S_mo_86665_c2
 
-open OMA.S_mo_86665_c2
+section
+open OMA.S_mo_86665_c2 TrivSqZeroExt
 
 namespace KoszulTwo
 
 abbrev R := ZMod 2
 
-def target : DG ℤ where
+abbrev target : DG ℤ where
   Obj := Unit
   H := fun _ _ => R
   P := fun i => if i = 0 then ⊤ else ⊥
   d := fun _ => 0
   one := fun _ => 1
   mul := fun _ _ x y => x * y
-  d_mem := by intros; simp
-  dd := by intros; simp
+  d_mem := by simp
+  dd := by simp
   one_mem := by simp
   closed := by simp
-  mul_mem := by
-    intro X Y Z i j x y hx hy
-    by_cases hi : i = 0
-    · subst i
-      by_cases hj : j = 0
-      · simp [hj]
-      · simp [hj] at hy; simp [hy]
-    · simp [hi] at hx; simp [hx]
-  addL := by intros; exact add_mul _ _ _
-  addR := by intros; exact mul_add _ _ _
-  smulL := by intros; exact smul_mul_assoc _ _ _
-  smulR := by intros; exact mul_smul_comm _ _ _
-  left := by intros; exact one_mul _
-  right := by intros; exact mul_one _
-  assoc := by intros; exact mul_assoc _ _ _
-  deriv := by intros; simp
+  mul_mem := by intros; split_ifs at * <;> simp_all
+  addL := fun _ _ => add_mul
+  addR := fun _ _ => mul_add
+  smulL := fun _ _ => smul_mul_assoc
+  smulR := fun _ _ => mul_smul_comm
+  left := fun _ x _ => one_mul x
+  right := fun _ x _ => mul_one x
+  assoc := fun _ _ _ x y z _ _ _ => mul_assoc x y z
+  deriv := by simp
 
-def part (i : ℤ) : Submodule ℤ ℤ := if i = 0 ∨ i = -1 then ⊤ else ⊥
+def part (i : ℤ) : Submodule ℤ (DualNumber ℤ) :=
+  if i = 0 then LinearMap.ker (sndHom ℤ ℤ) else
+  if i = -1 then LinearMap.ker (fstHom ℤ ℤ ℤ).toLinearMap else ⊥
 
-lemma casesPart {i x : ℤ} (h : x ∈ part i) : i = 0 ∨ i = -1 ∨ x = 0 := by
+lemma casesPart {i x} (h : x ∈ part i) :
+    i = 0 ∧ x.snd = 0 ∨ i = -1 ∧ x.fst = 0 ∨ x = 0 := by
   unfold part at h
-  split at h
-  · tauto
-  · exact Or.inr (Or.inr (by simpa using h))
+  split_ifs at h <;> simp_all
 
-def diff (i : ℤ) : ℤ →ₗ[ℤ] ℤ :=
-  if i = -1 then (2 : ℤ) • LinearMap.id else 0
-
-def prodD (i j x y : ℤ) := if i = -1 ∧ j = -1 then 0 else x*y
-
-@[simp] lemma prod_zero (i j x : ℤ) : prodD i j x 0 = 0 := by simp [prodD]
-@[simp] lemma zero_prod (i j y : ℤ) : prodD i j 0 y = 0 := by simp [prodD]
-
-/-- 单对象 dg 范畴，态射复形为 ℤ（次数 −1）到 ℤ（次数 0），微分为乘 2。-/
-def resolution : DG ℤ where
+abbrev resolution : DG ℤ where
   Obj := Unit
-  H := fun _ _ => ℤ
+  H := fun _ _ => DualNumber ℤ
   P := part
-  d := diff
+  d := fun _ => (sndHom ℤ ℤ).smulRight (inl 2)
   one := fun _ => 1
-  mul := prodD
+  mul := fun _ _ x y => x * y
   d_mem := by
-    intro X Y i x _
-    by_cases h : i = -1
-    · simp [h, part]
-    · simp [diff, h]
-  dd := by
-    intro X Y i x _
-    by_cases h : i = -1
-    · norm_num [h, diff]
-    · simp [diff, h]
-  one_mem := by simp [part]
-  closed := by norm_num [diff]
+    intro _ _ i x h
+    rcases casesPart h with ⟨rfl, h⟩ | ⟨rfl, _⟩ | rfl <;> simp [part, *]
+  dd := by intros; refine TrivSqZeroExt.ext ?_ ?_ <;> simp
+  one_mem := fun _ => rfl
+  closed := fun _ => rfl
   mul_mem := by
-    intro X Y Z i j x y hx hy
-    rcases casesPart hx with rfl | rfl | rfl <;>
-      rcases casesPart hy with rfl | rfl | rfl <;> norm_num [part, prodD]
-  addL := by intros; unfold prodD; split <;> simp [add_mul]
-  addR := by intros; unfold prodD; split <;> simp [mul_add]
-  smulL := by intros; unfold prodD; split <;> simp [mul_assoc]
-  smulR := by intros; unfold prodD; split <;> simp [mul_left_comm]
-  left := by intros; norm_num [prodD]
-  right := by intros; norm_num [prodD]
-  assoc := by
-    intro W X Y Z i j l x y z hx hy hz
-    rcases casesPart hx with rfl | rfl | rfl <;> try simp only [zero_prod]
-    all_goals
-      rcases casesPart hy with rfl | rfl | rfl <;> try simp only [prod_zero, zero_prod]
-    all_goals
-      rcases casesPart hz with rfl | rfl | rfl <;> norm_num [prodD, mul_assoc]
+    intro _ _ _ i j x y hx hy
+    rcases casesPart hx with ⟨rfl, _⟩ | ⟨rfl, _⟩ | rfl <;>
+      rcases casesPart hy with ⟨rfl, _⟩ | ⟨rfl, _⟩ | rfl <;>
+      simp [part, TrivSqZeroExt.ext_iff, *]
+  addL := fun _ _ => add_mul
+  addR := fun _ _ => mul_add
+  smulL := fun _ _ => smul_mul_assoc
+  smulR := fun _ _ => mul_smul_comm
+  left := fun _ x _ => one_mul x
+  right := fun _ x _ => mul_one x
+  assoc := fun _ _ _ x y z _ _ _ => mul_assoc x y z
   deriv := by
-    intro X Y Z i j x y hx hy
-    rcases casesPart hx with rfl | rfl | rfl <;>
-      rcases casesPart hy with rfl | rfl | rfl <;>
-      norm_num [diff, prodD, Int.even_iff] <;> ring
+    intro _ _ _ i j x y h _
+    rcases casesPart h with ⟨rfl, h⟩ | ⟨rfl, h⟩ | rfl <;> ext <;> simp [*] <;> ring
 
-def red : ℤ →ₗ[ℤ] R := (Int.castRingHom R).toAddMonoidHom.toIntLinearMap
-
-@[simp] lemma red_apply (x : ℤ) : red x = (x : R) := rfl
+def ρ : DualNumber ℤ →ₐ[ℤ] R := (Algebra.ofId ℤ R).comp (fstHom ℤ ℤ ℤ)
 
 def projection : FunDG resolution target where
-  obj := fun _ => ()
-  map := fun i => if i = 0 then red else 0
+  obj := id
+  map := fun _ => ρ.toLinearMap
   mem := by
-    intro X Y i x _
-    change ℤ at x
-    change (if i = 0 then red else 0) x ∈ (if i = 0 then ⊤ else ⊥ : Submodule ℤ R)
-    by_cases hi : i = 0 <;> simp [hi]
+    intro _ _ i x h
+    rcases casesPart h with ⟨rfl, _⟩ | ⟨rfl, h⟩ | rfl <;> simp [ρ, *]
   chain := by
-    intro X Y i x _
-    change ℤ at x
-    change (if i+1 = 0 then red else 0) (diff i x) = (0 : R)
-    by_cases h : i = -1
-    · have ht : (2 : R) = 0 := by decide
-      subst i
-      change red (2 * x) = 0
-      rw [red_apply, Int.cast_mul, Int.cast_ofNat, ht, zero_mul]
-    · simp [diff, h]
-  unit := by intro X; change (if (0 : ℤ) = 0 then red else 0) 1 = (1 : R); simp
-  comp := by
-    intro X Y Z i j x y hx hy
-    change ℤ at x y
-    change x ∈ part i at hx
-    change y ∈ part j at hy
-    change (if i+j = 0 then red else 0) (prodD i j x y) =
-      (if i = 0 then red else 0) x * (if j = 0 then red else 0) y
-    rcases casesPart hx with rfl | rfl | rfl <;>
-      rcases casesPart hy with rfl | rfl | rfl <;> norm_num [prodD]
+    intros
+    simp [ρ, show (2 : R) = 0 from rfl]
+  unit := fun _ => map_one ρ
+  comp := fun _ _ x y _ _ => map_mul ρ x y
 
-lemma concentrated : target.Concentrated := by
-  intro X Y i y hi hy
-  change R at y
-  change y ∈ (if i = 0 then ⊤ else ⊥ : Submodule ℤ R) at hy
-  change y = (0 : R)
-  simpa [hi] using hy
+lemma concentrated : target.Concentrated :=
+  fun i y hi hy => by simpa [hi] using hy
 
-lemma liftCycle (X Y : resolution.Obj) (i : ℤ)
-    (y : target.H (projection.obj X) (projection.obj Y)) (hy : y ∈ target.P i) :
-    ∃ x : resolution.H X Y, resolution.Cycle i x ∧ projection.map i x = y := by
-  by_cases hi : i = 0
-  · subst i
-    change R at y
-    refine ⟨(y.val : ℤ), ⟨?_, ?_⟩, ?_⟩
-    · change (y.val : ℤ) ∈ part 0
-      simp [part]
-    · change diff 0 (y.val : ℤ) = 0
-      norm_num [diff]
-    · change red (y.val : ℤ) = y
-      rw [red_apply, Int.cast_natCast, ZMod.natCast_zmod_val]
-  · rw [concentrated i y hi hy]
-    exact ⟨0, ⟨Submodule.zero_mem _, map_zero _⟩, map_zero _⟩
+lemma memPart (i) (y : R) (hy : i ≠ 0 → y = 0) : (y.val : DualNumber ℤ) ∈ part i := by
+  by_cases h : i = 0
+  · subst h; rfl
+  · rw [hy h]
+    exact zero_mem _
+
+lemma proj_val (y : R) : ρ y.val = y := (map_natCast ρ _).trans (ZMod.natCast_zmod_val y)
 
 lemma trivialFib : projection.TrivFib := by
-  refine ⟨fun y => ⟨(), by cases y; rfl⟩, ⟨?_, ?_⟩, ?_⟩
-  · intro X Y i x hx hb
-    obtain ⟨hx, hd⟩ := hx
-    obtain ⟨y, _, hy⟩ := hb
-    change ℤ at x
-    change x ∈ part i at hx
-    change diff i x = 0 at hd
-    change ∃ z : ℤ, z ∈ part (i-1) ∧ diff (i-1) z = x
-    rcases casesPart hx with rfl | rfl | rfl
-    · change (0 : R) = red x at hy
-      rw [red_apply] at hy
-      obtain ⟨z, hz⟩ := (ZMod.intCast_zmod_eq_zero_iff_dvd x 2).mp hy.symm
-      refine ⟨z, by norm_num [part], ?_⟩
-      change 2 * z = x
-      simpa using hz.symm
-    · change 2 * x = 0 at hd
-      have h : x = 0 := by omega
-      exact ⟨0, Submodule.zero_mem _, (map_zero _).trans h.symm⟩
-    · exact ⟨0, Submodule.zero_mem _, map_zero _⟩
-  · intro X Y i y hy
-    obtain ⟨x, hx, he⟩ := liftCycle X Y i y hy.1
-    refine ⟨x, hx, 0, Submodule.zero_mem _, ?_⟩
-    rw [he, sub_self, map_zero]
-  · intro X Y i y hy
-    obtain ⟨x, hx, he⟩ := liftCycle X Y i y hy
-    exact ⟨x, hx.1, he⟩
+  refine ⟨fun _ => ⟨(), rfl⟩, ⟨?_, fun _ _ i y hy => ?_⟩,
+    fun _ _ i y hy => ⟨_, memPart i y (concentrated i y · hy), proj_val y⟩⟩
+  · intro _ _ i x hx ⟨_, _, hy⟩
+    have hs : x.snd * 2 = 0 := congrArg fst hx.2
+    by_cases hi : i = 0
+    · obtain ⟨z, hz⟩ := (ZMod.intCast_zmod_eq_zero_iff_dvd x.fst 2).mp hy.symm
+      refine ⟨(inr z : DualNumber ℤ), by subst hi; rfl, ?_⟩
+      exact TrivSqZeroExt.ext (by simp [hz, mul_comm]) (by simp; omega)
+    · have : x = 0 := TrivSqZeroExt.ext
+        (by rcases casesPart hx.1 with ⟨h, _⟩ | ⟨_, h⟩ | rfl <;> simp_all) (by simp; omega)
+      exact ⟨0, zero_mem _, (map_zero _).trans this.symm⟩
+  · refine ⟨(ZMod.val (n := 2) y : DualNumber ℤ), ⟨memPart i y (concentrated i y · hy.1), rfl⟩, 0, zero_mem _, ?_⟩
+    rw [map_zero]
+    exact (sub_eq_zero.2 (proj_val y)).symm
 
 end KoszulTwo
 
@@ -186,17 +116,14 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_86665_c2.main) := by
   obtain ⟨C, hc, cof, F, hF⟩ := h ℤ target concentrated
   obtain ⟨X, _⟩ := hF.2 ()
   obtain ⟨G, _, _⟩ := cof resolution target projection trivialFib F
-  -- 拟等价在 H⁰ 上忠实，且 C 的次数 0 边界全为零。
   have ht : F.map 0 (C.one X + C.one X) = 0 := by
     rw [map_add, F.unit]
-    change (1 : R) + 1 = 0
-    decide
-  have cyc : C.Cycle 0 (C.one X + C.one X) := by
-    exact ⟨Submodule.add_mem _ (C.one_mem X) (C.one_mem X), by rw [map_add, C.closed, add_zero]⟩
-  obtain ⟨z, hz, he⟩ := hF.1.1 0 _ cyc ⟨0, Submodule.zero_mem _, (map_zero _).trans ht.symm⟩
+    rfl
+  obtain ⟨z, hz, he⟩ := hF.1.1 0 (C.one X + C.one X)
+    ⟨add_mem (C.one_mem X) (C.one_mem X), by rw [map_add, C.closed, add_zero]⟩
+    ⟨0, zero_mem _, (map_zero _).trans ht.symm⟩
   rw [hc _ z (by decide) hz, map_zero] at he
-  -- 提升保持单位元，故把上述等式送到整数中的 0 = 1 + 1。
   have bad := congrArg (G.map (X := X) (Y := X) 0) he
   rw [map_zero, map_add, G.unit] at bad
-  change (0 : ℤ) = 1 + 1 at bad
-  omega
+  cases congrArg fst bad
+end
