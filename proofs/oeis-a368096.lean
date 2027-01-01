@@ -35,9 +35,6 @@ theorem act_trans {n : ℕ} (σ τ : Equiv.Perm (Fin n)) (S : Finset (Finset (Fi
     act τ (act σ S) = act (σ.trans τ) S := by
   simp only [act, image_image, Function.comp_def, map_map, Equiv.trans_toEmbedding]
 
-theorem act_refl {n : ℕ} (S : Finset (Finset (Fin n))) : act (Equiv.refl (Fin n)) S = S := by
-  simp [act]
-
 theorem orb_eq_of_act {n : ℕ} (σ : Equiv.Perm (Fin n)) (S : Finset (Finset (Fin n))) :
     orb n (act σ S) = orb n S := by
   ext X
@@ -53,10 +50,8 @@ theorem orb_eq_iff {n : ℕ} (S S' : Finset (Finset (Fin n))) :
     orb n S = orb n S' ↔ ∃ σ : Equiv.Perm (Fin n), act σ S = S' := by
   constructor
   · intro h
-    have hm : S' ∈ orb n S := by
-      rw [h, mem_orb]
-      exact ⟨Equiv.refl _, act_refl S'⟩
-    exact (mem_orb S S').1 hm
+    rw [← mem_orb,h,mem_orb]
+    exact ⟨Equiv.refl _, by simp [act]⟩
   · rintro ⟨σ, rfl⟩
     exact (orb_eq_of_act σ S).symm
 
@@ -95,55 +90,32 @@ theorem rsz_eq_of_orb {n : ℕ} {p q : Finset (Fin n) × Finset (Fin n)} (hp : p
 /-- The region label of a vertex. -/
 def lab {n : ℕ} (A B : Finset (Fin n)) (x : Fin n) : Bool × Bool := (decide (x ∈ A), decide (x ∈ B))
 
-theorem fib_tt {n : ℕ} (A B : Finset (Fin n)) :
-    Fintype.card {x // lab A B x = (true, true)} = (A ∩ B).card := by
-  rw [Fintype.card_subtype]
-  congr 1
-  ext x
-  simp [lab]
-
-theorem fib_tf {n : ℕ} (A B : Finset (Fin n)) :
-    Fintype.card {x // lab A B x = (true, false)} = (A \ B).card := by
-  rw [Fintype.card_subtype]
-  congr 1
-  ext x
-  simp [lab]
-
-theorem fib_ft {n : ℕ} (A B : Finset (Fin n)) :
-    Fintype.card {x // lab A B x = (false, true)} = (B \ A).card := by
-  rw [Fintype.card_subtype]
-  congr 1
-  ext x
-  simp [lab]
-  tauto
-
-theorem fib_ff {n : ℕ} (A B : Finset (Fin n)) :
-    Fintype.card {x // lab A B x = (false, false)} = ((A ∪ B)ᶜ).card := by
-  rw [Fintype.card_subtype]
-  congr 1
-  ext x
-  simp [lab]
+-- Each label selects a Venn region. Compute its size directly.
+theorem fiber_size {n : ℕ} (A B : Finset (Fin n)) (u v : Bool) :
+    Fintype.card {x // lab A B x = (u,v)} =
+      let k := (A ∩ B).card
+      if u then (if v then k else A.card - k)
+      else (if v then B.card - k else n - (A.card + B.card - k)) := by
+  have region : univ.filter (fun x => lab A B x = (u,v)) =
+      (if u then (if v then A ∩ B else A \ B)
+        else (if v then B \ A else (A ∪ B)ᶜ)) := by
+    ext x
+    cases u <;> cases v <;> simp [lab]
+    tauto
+  rw [Fintype.card_subtype,region]
+  have := card_union_add_card_inter A B
+  cases u <;> cases v <;>
+    simp only [Bool.false_eq_true,if_false,if_true,card_sdiff,card_compl,Fintype.card_fin,inter_comm B A]
+  omega
 
 theorem exists_perm_of_rsz {n : ℕ} {A B A' B' : Finset (Fin n)} (h : rsz (A, B) = rsz (A', B')) :
     ∃ σ : Equiv.Perm (Fin n), A.map σ.toEmbedding = A' ∧ B.map σ.toEmbedding = B' := by
   simp only [rsz, Prod.mk.injEq] at h
   obtain ⟨h1, h2, h3⟩ := h
-  have sizes (A B : Finset (Fin n)) :
-      (A ∪ B).card = A.card + B.card - (A ∩ B).card ∧
-      (A \ B).card = A.card - (A ∩ B).card := by
-    have := card_union_add_card_inter A B
-    have := card_sdiff_add_card_inter A B
-    omega
-  have d := sizes A B
-  have d' := sizes A' B'
-  have e := sizes B A
-  have e' := sizes B' A'
-  rw [inter_comm B A] at e
-  rw [inter_comm B' A'] at e'
   have hf : ∀ c : Bool × Bool,
       Fintype.card {x // lab A B x = c} = Fintype.card {x // lab A' B' x = c} := by
-    rintro ⟨_ | _, _ | _⟩ <;>
-      simp only [fib_ff, fib_ft, fib_tf, fib_tt, card_compl] <;> omega
+    rintro ⟨u,v⟩
+    rw [fiber_size,fiber_size,h1,h2,h3]
   let σ := Equiv.ofFiberEquiv (fun c => Fintype.equivOfCardEq (hf c))
   have key (y : Fin n) : lab A' B' (σ (σ.symm y)) = lab A B (σ.symm y) :=
     Equiv.ofFiberEquiv_map _ _
@@ -265,6 +237,7 @@ theorem main_proof (n : ℕ) (hn : 2 ≤ n) : T n 2 = A101881 (n - 2) := by
 
 end OMA.A368096Proof
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a368096.main := by
-  intro n hn
-  exact OMA.A368096Proof.main_proof n hn
+theorem OMA.solution : type_of% @OMA.S_oeis_a368096.main :=
+  OMA.A368096Proof.main_proof
+
+
