@@ -11,7 +11,6 @@ import OMAStatements.S_arxiv_2404_01508
 -- Erdos-Straus: even m and m = 4k + 3 by the classical identities, and m = 4k + 1 with
 -- d = M - k in [1, N + 1] by 4/m = 1/M + 2d/(mM) + (2d - 1)/(mM), where 2d and 2d - 1 divide M.
 
-namespace OMA.P_arxiv_2404_01508
 open OMA.S_arxiv_2404_01508
 
 theorem thm3 (n : ℕ) (ho : Odd n) (_h5 : 5 ≤ n) (h3 : ¬ 3 ∣ n) : n ^ 2 ≡ 1 [MOD 24] := by
@@ -28,11 +27,6 @@ theorem thm3 (n : ℕ) (ho : Odd n) (_h5 : 5 ≤ n) (h3 : ¬ 3 ∣ n) : n ^ 2 �
 theorem key_eq (p d u v : ℕ) (hp : 0 < p) (hd : 0 < d) (hu : 0 < u) (hv : 0 < v) :
     ((4 : ℚ) / p = 1 / (d * u * v) + 1 / (d * u * p) + 1 / (d * v * p)) ↔
       (4 * d * u * v : ℚ) = p + u + v := by
-  have hp' : (p : ℚ) ≠ 0 := by positivity
-  have hd' : (d : ℚ) ≠ 0 := by positivity
-  have hu' : (u : ℚ) ≠ 0 := by positivity
-  have hv' : (v : ℚ) ≠ 0 := by positivity
-  have hne : (d * u * v * p : ℚ) ≠ 0 := by positivity
   have hR : (4 : ℚ) / p - (1 / (d * u * v) + 1 / (d * u * p) + 1 / (d * v * p)) =
       (d * u * v) * (4 * d * u * v - (p + u + v)) / (d * u * v * (d * u * v * p)) := by
     field_simp
@@ -106,10 +100,6 @@ theorem es_one (k d M a b : ℕ) (hd : 0 < d) (hk : k + d = M) (ha : M = 2 * d *
     rw [Nat.cast_sub (by omega)]; push_cast; ring
   have hbQ : (M : ℚ) = (2 * d - 1) * b := by
     rw [← hd1]; exact_mod_cast hb
-  have hM' : (M : ℚ) ≠ 0 := by positivity
-  have ha' : (a : ℚ) ≠ 0 := by positivity
-  have hb' : (b : ℚ) ≠ 0 := by positivity
-  have hm' : (4 * (k : ℚ) + 1) ≠ 0 := by positivity
   have hR : (4 : ℚ) / (4 * k + 1 : ℕ) - (1 / (M : ℕ) + 1 / ((4 * k + 1) * a : ℕ) + 1 / ((4 * k + 1) * b : ℕ)) =
       (4 * M * a * b - ((4 * k + 1) * a * b + M * b + M * a)) / ((4 * k + 1) * M * a * b) := by
     push_cast
@@ -143,16 +133,5 @@ theorem thm10 (N : ℕ) : ∃ m : ℕ, 0 < m ∧ ∀ i < N, EgyptianOrder3 (m + 
     · have : m = 4 * (m / 4) + 3 := by omega
       rw [this]; exact es_three _
 
-theorem main_proof :
-    (∀ n : ℕ, Odd n → 5 ≤ n → ¬ 3 ∣ n → n ^ 2 ≡ 1 [MOD 24]) ∧
-    (∀ p d : ℕ, 0 < p → 0 < d →
-      (HasTypeBSolution p d ↔
-        ∃ n : ℕ, 0 < n ∧ ((4 * d * n : ℤ) - 1) ∣ ((p : ℤ) + n))) ∧
-    (∀ N : ℕ, ∃ m : ℕ, 0 < m ∧ ∀ i < N, EgyptianOrder3 (m + i)) :=
-  ⟨thm3, thm4, thm10⟩
-
-end OMA.P_arxiv_2404_01508
-
-
 theorem OMA.solution : type_of% @OMA.S_arxiv_2404_01508.main :=
-  OMA.P_arxiv_2404_01508.main_proof
+  ⟨thm3, thm4, thm10⟩

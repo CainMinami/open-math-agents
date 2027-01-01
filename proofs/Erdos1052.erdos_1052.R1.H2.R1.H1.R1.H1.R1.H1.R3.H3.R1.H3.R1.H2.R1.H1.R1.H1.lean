@@ -1,4 +1,8 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H1_R3_H3_R1_H3_R1_H2_R1_H1_R1
+set_option maxHeartbeats 1000000000 in
+section
+set_option maxRecDepth 100000 in
+section
 
 /-!
 The six small primes are forced by checking the product bound when each
@@ -36,8 +40,6 @@ def raw (N k : ℕ) (O : List ℕ) : List ℕ :=
 def avail (X : List ℕ) := X.filter fun q => X.all fun p => (p+1)%q != 0
 def cost (n : ℕ) : ℕ := if n%27=0 then 3 else if n%9=0 then 2 else if n%3=0 then 1 else 0
 def budget (X : List ℕ) : ℕ := 3 - (X.map fun p => cost (p+1)).sum
-def score (X : List ℕ) : ℕ := budget X + ((avail X).filter fun q =>
-  q%3==2 || (q%3==1 && q%8==3 && decide (44≤q))).length
 def num (X : List ℕ) : ℕ := (X.map (·+1)).prod
 def goodUpper (X : List ℕ) (N : ℕ) : Prop :=
   128*(2^64+1)*num X*(N+1)^((avail X).length+budget X+1) <
@@ -390,38 +392,6 @@ theorem ordinary_label {Q : Finset ℕ} {r : ℕ} (pr : r.Prime)
     have lq := positive dq
     split at ledger <;> omega
 
-/-- Bound the full abundance from a processed set X. The open ordinary labels O
-may overapproximate the labels of X not used by any successor in X.
-The global ternary cost is bounded by K and the processed cost is deducted. -/
-theorem prefix_bound {Q X O : Finset ℕ} {N K : ℕ} (hN : 4 ≤ N)
-    (pr : ∀ p ∈ Q, p.Prime) (sub : X ⊆ Q) (floor : ∀ p ∈ Q \ X, N ≤ p)
-    (ternary : (∑ p ∈ Q, (p+1).factorization 3) ≤ K)
-    (ledger : ∀ r : ℕ, r.Prime → 5 ≤ r →
-      (∑ p ∈ Q, (p+1).factorization r) ≤ if r ∈ Q then 1 else 0)
-    (unused : ∀ r ∈ X, (∀ p ∈ X, ¬r ∣ p+1) → r ∈ O) :
-    (∏ p ∈ Q, (1 + 1/(p:ℚ))) ≤ (∏ p ∈ X, (1 + 1/(p:ℚ))) *
-      ((((N:ℚ)+1)/((N:ℚ)-1))^(O.card + (K - ∑ p ∈ X, (p+1).factorization 3)) *
-        (((N:ℚ)+1)/((N:ℚ)-3))) := by
-  classical
-  have budget : (∑ p ∈ Q \ X, (p+1).factorization 3) ≤ K - ∑ p ∈ X, (p+1).factorization 3 := by
-    have split := Finset.sum_sdiff (f := fun p : ℕ => (p+1).factorization 3) sub
-    omega
-  have cap := bound (Q \ X) O N _ hN (fun p hp => pr p (Finset.mem_sdiff.mp hp).1) floor budget
-  have tail := cap (by
-    intro c pc lo p hp dp
-    obtain ⟨pq,px⟩ := Finset.mem_sdiff.mp hp
-    obtain ⟨inside,unique⟩ := ordinary_label pc (ledger c pc lo)
-    constructor
-    · by_cases inX : c ∈ X
-      · right
-        apply unused c inX
-        intro s sx ds
-        exact px ((unique s (sub sx) p pq ds dp) ▸ sx)
-      · exact Or.inl (Finset.mem_sdiff.mpr ⟨inside p pq dp, inX⟩)
-    · intro s hs ds
-      exact unique s (Finset.mem_sdiff.mp hs).1 p pq ds dp)
-  rw [← Finset.prod_sdiff (f := fun p : ℕ => 1 + 1/(p:ℚ)) sub, mul_comm (∏ _ ∈ Q \ X, _)]
-  exact mul_le_mul_of_nonneg_left tail (Finset.prod_nonneg fun _ _ => by positivity)
 
 end OMA.ShiftTreeTail
 
@@ -433,32 +403,7 @@ section
 namespace Search243
 open Finset
 
-/-- The clipped cost in the search equals the true ternary valuation on a
-prefix because the entire residual support has at most three factors of 3. -/
-theorem prefix_cost_sum {Q : Finset ℕ} {X : List ℕ} (hn : X.Nodup) (hX : X.toFinset ⊆ Q)
-    (ternary : ∑ q ∈ Q, (q+1).factorization 3 ≤ 3) :
-    (X.map (fun q => cost (q+1))).sum = ∑ q ∈ X.toFinset, (q+1).factorization 3 := by
-  rw [← List.sum_toFinset _ hn]
-  apply Finset.sum_congr rfl
-  intro q hq
-  have hv : (q+1).factorization 3 ≤ 3 :=
-    (Finset.single_le_sum (f := fun p : ℕ => (p+1).factorization 3)
-      (fun _ _ => Nat.zero_le _) (hX hq)).trans ternary
-  have d (i : ℕ) : (q+1) % (3^i) = 0 ↔ i ≤ (q+1).factorization 3 := by
-    rw [← Nat.dvd_iff_mod_eq_zero,Nat.prime_three.pow_dvd_iff_le_factorization (Nat.succ_ne_zero q)]
-  have d1 := d 1
-  have d2 := d 2
-  have d3 := d 3
-  norm_num at d1 d2 d3
-  unfold cost
-  split_ifs <;> omega
 
-theorem prefix_budget_le {Q : Finset ℕ} {X : List ℕ} (hn : X.Nodup) (hX : X.toFinset ⊆ Q)
-    (ternary : ∑ q ∈ Q, (q+1).factorization 3 ≤ 3) :
-    ∑ q ∈ Q \ X.toFinset, (q+1).factorization 3 ≤ budget X := by
-  have total := Finset.sum_sdiff hX (f := fun q : ℕ => (q+1).factorization 3)
-  rw [budget, prefix_cost_sum hn hX ternary]
-  omega
 
 theorem ledger_avail {X : List ℕ} {c : ℕ} (cx : c ∈ X.toFinset)
     (unused : ∀ r ∈ X.toFinset, ¬ c ∣ r+1) : c ∈ (avail X).toFinset := by
@@ -515,18 +460,6 @@ theorem ledger_shape_factors {N p : ℕ} {Q : Finset ℕ} {X : List ℕ}
   have cap : (∑ q ∈ Q, (q+1).factorization c) ≤ 1 := by split at hbal <;> omega
   exact ⟨ch, le_antisymm (hs.trans cap) hv⟩
 
-theorem ledger_scan {Q : Finset ℕ} (pr : ∀ q ∈ Q, q.Prime)
-    (ternary : ∑ q ∈ Q, (q+1).factorization 3 ≤ 3)
-    (ledger : ∀ c : ℕ, c.Prime → 5 ≤ c →
-      (∑ q ∈ Q, (q+1).factorization c) ≤ if c ∈ Q then 1 else 0) :
-    ∀ X N, 4≤N → Prefix Q X N → ∀ p∈Q, N≤p → p<2*N-1 → p ∈ raw N (budget X) (avail X) := by
-  intro X N hN pref p hp hl hu
-  have sub : X.toFinset ⊆ Q := fun q hq => ((pref.2 q).mp (List.mem_toFinset.mp hq)).1
-  apply shape (pr p hp) hl hN hu
-  · apply le_trans _ (prefix_budget_le pref.1 sub ternary)
-    apply Finset.single_le_sum (f := fun q : ℕ => (q+1).factorization 3) (fun _ _ => Nat.zero_le _)
-    exact mem_sdiff.mpr ⟨hp,fun hh => hl.not_gt ((pref.2 p).mp (List.mem_toFinset.mp hh)).2⟩
-  · exact ledger_shape_factors pr pref.2 ledger hp hl hu hN
 
 end Search243
 
@@ -539,77 +472,6 @@ section
 namespace Search243
 open Finset
 
-/-- When the largest ordinary factor is in the processed prefix, every ordinary
-factor is an available label. Each is used exactly once in this successor. -/
-theorem suffix_root_shape {Q : Finset ℕ} {X : List ℕ} {N p : ℕ}
-    (pr : ∀ q ∈ Q, q.Prime) (n4 : 4 ≤ N) (pref : Prefix Q X N)
-    (hp : p ∈ Q \ X.toFinset)
-    (ternary : (∑ q ∈ Q, (q+1).factorization 3) ≤ 3)
-    (ledger : ∀ r : ℕ, r.Prime → 5 ≤ r →
-      (∑ q ∈ Q, (q+1).factorization r) ≤ if r ∈ Q then 1 else 0)
-    (top : let F := (p+1).primeFactors.filter (fun r => 5 ≤ r)
-      ∀ h : F.Nonempty, F.max' h ∈ (avail X).toFinset) :
-    let n := p+1
-    let F := n.primeFactors.filter (fun r => 5 ≤ r)
-    F ⊆ (avail X).toFinset ∧ (∀ r ∈ F, n.factorization r = 1) ∧
-    0 < n.factorization 2 ∧ n.factorization 3 ≤ budget X ∧
-    n = 2^n.factorization 2 * (3^n.factorization 3 * (∏ r ∈ F, r)) := by
-  classical
-  let n := p+1
-  let F := n.primeFactors.filter (fun r => 5 ≤ r)
-  have sub : X.toFinset ⊆ Q := fun r hr => ((pref.2 r).mp (List.mem_toFinset.mp hr)).1
-  obtain ⟨pq,px⟩ := mem_sdiff.mp hp
-  have members {r : ℕ} (hr : r ∈ F) :
-      r ∈ (avail X).toFinset ∧ n.factorization r = 1 := by
-    obtain ⟨rf,r5⟩ := mem_filter.mp hr
-    have prime := Nat.prime_of_mem_primeFactors rf
-    have divides := Nat.dvd_of_mem_primeFactors rf
-    have ne : F.Nonempty := ⟨r,hr⟩
-    have max_in := (List.mem_filter.mp (List.mem_toFinset.mp (top ne))).1
-    have rlt : r < N := (le_max' F r hr).trans_lt (((pref.2 _).mp max_in).2)
-    have front := (ledger_frontier_child sub ledger prime r5 hp divides).1
-    have available : r ∈ (avail X).toFinset := by
-      rcases front with suffix | done
-      · obtain ⟨rq,rx⟩ := mem_sdiff.mp suffix
-        exact (rx (List.mem_toFinset.mpr ((pref.2 r).mpr ⟨rq,rlt⟩))).elim
-      · exact done
-    have htotal : (∑ q ∈ Q, (q+1).factorization r) ≤ 1 :=
-      (ledger r prime r5).trans (by split <;> omega)
-    have upper : n.factorization r ≤ 1 :=
-      (Finset.single_le_sum (f := fun q : ℕ => (q+1).factorization r)
-        (fun _ _ => Nat.zero_le _) pq).trans htotal
-    exact ⟨available, le_antisymm upper (prime.factorization_pos_of_dvd (Nat.succ_ne_zero p) divides)⟩
-  have pN : N ≤ p := by
-    by_contra! lo
-    exact px (List.mem_toFinset.mpr ((pref.2 p).mpr ⟨pq,lo⟩))
-  have even : 2 ∣ n := by
-    obtain ⟨k,hk⟩ := (pr p pq).odd_of_ne_two (by omega)
-    exact ⟨k+1,by dsimp [n]; omega⟩
-  have positive := Nat.prime_two.factorization_pos_of_dvd (Nat.succ_ne_zero p) even
-  have budget_bound : n.factorization 3 ≤ budget X :=
-    (Finset.single_le_sum (f := fun q : ℕ => (q+1).factorization 3)
-      (fun _ _ => Nat.zero_le _) hp).trans (prefix_budget_le pref.1 sub ternary)
-  refine ⟨fun _ hr => (members hr).1, fun _ hr => (members hr).2, positive, budget_bound, ?_⟩
-  have cover : n.primeFactors ⊆ insert 2 (insert 3 F) := by
-    intro c hc
-    by_cases h2 : c = 2
-    · simp [h2]
-    by_cases h3 : c = 3
-    · simp [h3]
-    have pc := Nat.prime_of_mem_primeFactors hc
-    have four : c ≠ 4 := fun e => (by decide : ¬Nat.Prime 4) (e ▸ pc)
-    have c5 : 5 ≤ c := by have := pc.two_le; omega
-    exact mem_insert_of_mem (mem_insert_of_mem (mem_filter.mpr ⟨hc,c5⟩))
-  have expand := Finset.prod_subset (f := fun c => c^n.factorization c) cover (by
-    intro c _ outside
-    have z : n.factorization c = 0 := by simpa [← Finsupp.notMem_support_iff] using outside
-    simp [z])
-  calc
-    n = _ := (Nat.prod_primeFactors_pow_factorization (Nat.succ_ne_zero p)).trans expand
-    _ = _ := by
-      rw [Finset.prod_insert (by simp [F]), Finset.prod_insert (by simp [F])]
-      congr 2
-      exact Finset.prod_congr rfl fun r hr => by simp [(members hr).2]
 
 end Search243
 
@@ -798,30 +660,6 @@ theorem label_eq {F : Finset ℕ} (pos : ∀ r ∈ F, 0 < r) (j : ℕ) :
   · have he := Finset.not_nonempty_iff_eq_empty.mp h
     by_cases hj : j=0 <;> simp [he,hj,label]
 
-/-- The complete certificate interface for a suffix root whose largest ordinary factor is available. -/
-theorem suffix_floor {Q : Finset ℕ} {X : List ℕ} {N cap fuel p : ℕ} {reject : ℕ → Bool}
-    (pr : ∀ q ∈ Q, q.Prime) (n4 : 4 ≤ N) (pref : Prefix Q X N)
-    (hp : p ∈ Q \ X.toFinset) (ok : reject p = false)
-    (ternary : (∑ q ∈ Q, (q+1).factorization 3) ≤ 3)
-    (ledger : ∀ r : ℕ, r.Prime → 5 ≤ r →
-      (∑ q ∈ Q, (q+1).factorization r) ≤ if r ∈ Q then 1 else 0)
-    (top : let F := (p+1).primeFactors.filter (fun r => 5 ≤ r)
-      ∀ h : F.Nonempty, F.max' h ∈ (avail X).toFinset) :
-    let F := (p+1).primeFactors.filter (fun r => 5 ≤ r)
-    let t := if h : F.Nonempty then F.max' h else if (p+1).factorization 3=0 then 0 else 3
-    lookup cap t (table reject N cap fuel (avail X) (budget X)) ≤ p := by
-  classical
-  let F := (p+1).primeFactors.filter (fun r => 5 ≤ r)
-  have pos : ∀ r ∈ F, 0 < r := fun r hr => Nat.lt_of_lt_of_le (by decide : 0 < 5) (mem_filter.mp hr).2
-  have hpN : N ≤ p := by
-    by_contra! lt
-    obtain ⟨pq,px⟩ := mem_sdiff.mp hp
-    exact px (List.mem_toFinset.mpr ((pref.2 _).mpr ⟨pq,lt⟩))
-  obtain ⟨sub,_,ha,hj,he⟩ := suffix_root_shape pr n4 pref hp ternary ledger top
-  change lookup cap (if h : F.Nonempty then F.max' h else if (p+1).factorization 3=0 then 0 else 3)
-    (table reject N cap fuel (avail X) (budget X)) ≤ p
-  rw [←label_eq pos]
-  exact root_floor F hpN ok (fun r hr => List.mem_toFinset.mp (sub hr)) pos ha hj he
 
 end Search243.RootFloor
 
@@ -831,37 +669,6 @@ section
 
 namespace OMA.TailGap
 
-/-- A necessary integer inequality for the priorWeight numerator A and denominator B. -/
-theorem integer_tail {A B H N c : ℕ} {total : ℚ}
-    (hB : 0 < B) (hH : 1 < H) (hN : 4 ≤ N)
-    (lower : (243 / 128 : ℚ) * (1 - 1 / (H : ℚ)) ≤ total)
-    (upper : total ≤ (A : ℚ) / B * (((N : ℚ) + 1) / (N - 1)) ^ c *
-      (((N : ℚ) + 1) / (N - 3))) :
-    243 * (H-1) * B * (N-1)^c * (N-3) ≤ 128 * H * A * (N+1)^(c+1) := by
-  have Hpos : 0 < (H : ℚ) := by exact_mod_cast (show 0 < H by omega)
-  have Bpos : 0 < (B : ℚ) := by exact_mod_cast hB
-  have Ng : (4 : ℚ) ≤ N := by exact_mod_cast hN
-  have N1pos : 0 < (N : ℚ) - 1 := by linarith
-  have N3pos : 0 < (N : ℚ) - 3 := by linarith
-  have low :
-      (243 / 128 : ℚ) * (1 - 1 / (H : ℚ)) = 243 * (H - 1 : ℚ) / (128 * H) := by
-    field_simp
-  have high :
-      (A : ℚ) / B * (((N : ℚ) + 1) / (N - 1)) ^ c * (((N : ℚ) + 1) / (N - 3)) =
-      ((A : ℚ) * (N + 1 : ℚ) ^ (c+1)) / ((B : ℚ) * (N - 1 : ℚ)^c * (N - 3 : ℚ)) := by
-    simp only [div_pow, div_mul_div_comm, pow_succ, mul_assoc]
-  have bound := lower.trans upper
-  rw [low, high] at bound
-  have cross := (div_le_div_iff₀ (by positivity) (by positivity)).mp bound
-  have Q : 243 * (H - 1 : ℚ) * B * (N - 1 : ℚ)^c * (N - 3 : ℚ) ≤
-      128 * H * (A : ℚ) * (N+1 : ℚ)^(c+1) := by
-    simpa only [mul_assoc, mul_comm, mul_left_comm] using cross
-  have H1 : 1 ≤ H := by omega
-  have N1 : 1 ≤ N := by omega
-  have N3 : 3 ≤ N := by omega
-  exact_mod_cast Q
-
-/-- A priorWeight of weight A/B cannot already reach the strict upper bound. -/
 theorem integer_prefix {A B : ℕ} {total : ℚ} (hB : 0 < B)
     (weight_le : (A : ℚ) / B ≤ total) (upper : total < 243 / 128) :
     128 * A < 243 * B := by
@@ -880,76 +687,8 @@ section
 namespace Search243
 open Finset
 
-private theorem weight_form (X : Finset ℕ) (pos : ∀ p ∈ X, 0 < p) :
-    (∏ p ∈ X, (1 + 1/(p:ℚ))) = ∏ p ∈ X, (((p:ℚ)+1)/p) := by
-  apply prod_congr rfl
-  intro p hp
-  have hp' : (0:ℚ) < p := by exact_mod_cast pos p hp
-  field_simp
 
-private theorem prefix_value {X : List ℕ} (nodup : X.Nodup)
-    (pos : ∀ p ∈ X.toFinset, 0 < p) :
-    (∏ p ∈ X.toFinset, (1+1/(p:ℚ))) = (num X:ℚ)/X.prod := by
-  rw [weight_form _ pos, Finset.prod_div_distrib]
-  have numerator : (∏ p ∈ X.toFinset, (p+1)) = num X := List.prod_toFinset _ nodup
-  have denominator : (∏ p ∈ X.toFinset, p) = X.prod := by
-    simpa using List.prod_toFinset (fun p : ℕ => p) nodup
-  have numQ := congrArg (Nat.cast : ℕ → ℚ) numerator
-  simp only [Nat.cast_prod, Nat.cast_add, Nat.cast_one] at numQ
-  have denQ := congrArg (Nat.cast : ℕ → ℚ) denominator
-  simp only [Nat.cast_prod] at denQ
-  rw [numQ, denQ]
 
-/-- The checker requires only an ordinary-label ledger, at most three ternary
-charges, the allowed-prime restrictions and a two-sided abundance interval. -/
-theorem residual_rules {Q : Finset ℕ}
-    (allowed : ∀ p ∈ Q, p.Prime ∧ 3 < p ∧ p ∉ ({23,137,547} : Finset ℕ))
-    (ternary : (∑ p ∈ Q, (p+1).factorization 3) ≤ 3)
-    (ledger : ∀ r : ℕ, r.Prime → 5 ≤ r →
-      (∑ p ∈ Q, (p+1).factorization r) ≤ if r ∈ Q then 1 else 0)
-    (lower : (243/128 : ℚ)*((2^64:ℚ)/(2^64+1)) ≤ ∏ p ∈ Q, (((p:ℚ)+1)/p))
-    (upper : (∏ p ∈ Q, (((p:ℚ)+1)/p)) < 243/128) : Rules Q := by
-  classical
-  have prime (p) (hp : p ∈ Q) := (allowed p hp).1
-  have locus {X N} (pref : Prefix Q X N) : X.toFinset ⊆ Q :=
-    fun p hp => ((pref.2 p).mp (List.mem_toFinset.mp hp)).1
-  have full := weight_form Q (fun p hp => (prime p hp).pos)
-  have dpos {X N} (pref : Prefix Q X N) : 0 < X.prod := by
-    apply List.prod_pos
-    intro p hp
-    exact (prime _ ((pref.2 p).mp hp).1).pos
-  refine ⟨?_,prime,?_,?_,?_,ledger_scan prime ternary ledger⟩
-  · refine ⟨List.nodup_nil,?_⟩
-    intro p
-    simp only [List.not_mem_nil, false_iff, not_and]
-    intro hp
-    have lo := (allowed p hp).2.1
-    have ne : p ≠ 4 := fun e => by subst p; exact (by decide : ¬Nat.Prime 4) (prime _ hp)
-    omega
-  · intro p hp
-    simpa only [Finset.mem_insert, Finset.mem_singleton, not_or] using (allowed p hp).2.2
-  · intro X N pref
-    apply OMA.TailGap.integer_prefix (dpos pref) _ upper
-    rw [← full, ← prefix_value pref.1 (fun p hp => (prime p (locus pref hp)).pos)]
-    exact Finset.prod_le_prod_of_subset_of_one_le (locus pref)
-      (fun _ _ => by positivity) (fun _ _ _ => le_add_of_nonneg_right (by positivity))
-  · intro X N n4 pref
-    have lo : ∀ p ∈ Q \ X.toFinset, N ≤ p := by
-      intro p hp
-      obtain ⟨pq,px⟩ := mem_sdiff.mp hp
-      by_contra! lt
-      exact px (List.mem_toFinset.mpr ((pref.2 p).mpr ⟨pq,lt⟩))
-    have cap := OMA.ShiftTreeTail.prefix_bound (O := (avail X).toFinset)
-      n4 prime (locus pref) lo ternary ledger (fun _ cx free => ledger_avail cx free)
-    rw [full, prefix_value pref.1 (fun p hp => (prime p (locus pref hp)).pos),
-      List.toFinset_card_of_nodup (avail_nodup pref.1), ← prefix_cost_sum pref.1 (locus pref) ternary] at cap
-    have lo' : (243/128 : ℚ) * (1-1/((2^64+1 : ℕ):ℚ)) ≤ ∏ p ∈ Q, (((p:ℚ)+1)/p) := by
-      norm_num at lower ⊢
-      exact lower
-    have cross := OMA.TailGap.integer_tail (A := num X) (B := X.prod) (H := 2^64+1)
-      (c := (avail X).length+budget X) (dpos pref) (by decide) n4 lo'
-      (by simpa only [budget, mul_assoc] using cap)
-    exact fun h => (Nat.not_lt_of_ge (by simpa using cross)) h
 
 end Search243
 
@@ -968,12 +707,6 @@ def tailNumer (v : List ℕ) (u m k : ℕ) : ℕ :=
 def tailDenom (v : List ℕ) (u m k : ℕ) : ℕ :=
   (v.map (·-1)).prod * (u-1)^k * (m-3)
 
-def floorDeficit (X : List ℕ) (lo : ℕ → ℕ) : Bool :=
-  let v := (avail X).map lo
-  let u := lo 3
-  let m := lo 0
-  decide (128*(2^64+1)*num X*tailNumer v u m (budget X) <
-    243*2^64*X.prod*tailDenom v u m (budget X))
 
 private theorem tailFraction (O : List ℕ) (lo : ℕ → ℕ) (k : ℕ)
     (hn : O.Nodup) (lc : ∀ t, 4 ≤ lo t) :
@@ -1011,48 +744,6 @@ private theorem prefixWeight {X : List ℕ} (hn : X.Nodup) (pos : ∀ p ∈ X.to
   simp only [Nat.cast_prod,Nat.cast_add,Nat.cast_one] at cn cd
   rw [cn,cd]
 
-theorem floorDeficit_false {Q : Finset ℕ} {X : List ℕ} {N : ℕ}
-    (pr : ∀ q ∈ Q, q.Prime) (pref : Prefix Q X N) (lo : ℕ → ℕ) (lc : ∀ t, 4 ≤ lo t)
-    (lower : (243/128 : ℚ)*((2^64:ℚ)/(2^64+1)) ≤ ∏ p ∈ Q, (((p:ℚ)+1)/p))
-    (tail : (∏ p ∈ Q \ X.toFinset, (1+1/(p:ℚ))) ≤
-      (∏ r ∈ (avail X).toFinset, (((lo r:ℕ):ℚ)+1)/(((lo r:ℕ):ℚ)-1)) *
-      ((((lo 3:ℕ):ℚ)+1)/(((lo 3:ℕ):ℚ)-1))^(budget X) * (((lo 0:ℕ):ℚ)+1)/(((lo 0:ℕ):ℚ)-3)) :
-    floorDeficit X lo = false := by
-  classical
-  have sub : X.toFinset ⊆ Q := fun p hp => ((pref.2 p).mp (List.mem_toFinset.mp hp)).1
-  have prodPos : 0 < X.prod := List.prod_pos fun p hp => (pr p ((pref.2 p).mp hp).1).pos
-  have crossQ : (∏ q ∈ Q, (((q:ℚ)+1)/q)) = ∏ q ∈ Q, (1+1/(q:ℚ)) := by
-    apply prod_congr rfl
-    intro q hq
-    have qp : (0:ℚ)<q := by exact_mod_cast (pr q hq).pos
-    field_simp
-  rw [crossQ, ← Finset.prod_sdiff (f:=fun p : ℕ => 1+1/(p:ℚ)) sub,
-    prefixWeight pref.1 (fun p hp => (pr p (sub hp)).pos)] at lower
-  rw [tailFraction (avail X) lo _ (avail_nodup pref.1) lc] at tail
-  let v := (avail X).map lo
-  let A := tailNumer v (lo 3) (lo 0) (budget X)
-  let D := tailDenom v (lo 3) (lo 0) (budget X)
-  have denPos : 0 < D := by
-    have p : 0 < (v.map (·-1)).prod := by
-      apply List.prod_pos
-      intro i hi
-      obtain ⟨r,hr,rfl⟩ := List.mem_map.mp hi
-      obtain ⟨t,_,rfl⟩ := List.mem_map.mp hr
-      have := lc t
-      omega
-    have h3 := lc 3; have h0 := lc 0
-    exact Nat.mul_pos (Nat.mul_pos p (pow_pos (by omega : 0 < lo 3-1) _)) (by omega)
-  have bound : (243/128 : ℚ)*((2^64:ℚ)/(2^64+1)) ≤ ((A:ℚ)/D)*((num X:ℚ)/X.prod) :=
-    lower.trans (mul_le_mul_of_nonneg_right tail (by positivity))
-  have lc' : (243/128 : ℚ)*((2^64:ℚ)/(2^64+1)) = (243*2^64)/(128*(2^64+1)) := by norm_num
-  rw [lc',div_mul_div_comm] at bound
-  have dp : (0:ℚ) < D := by exact_mod_cast denPos
-  have xp : (0:ℚ) < X.prod := by exact_mod_cast prodPos
-  have c := (div_le_div_iff₀ (by positivity) (by positivity)).mp bound
-  have c' : 243*2^64*X.prod*D ≤ 128*(2^64+1)*num X*A := by
-    exact_mod_cast (show 243*2^64*(X.prod:ℚ)*D ≤ 128*(2^64+1)*(num X:ℚ)*A by
-      simpa only [mul_assoc,mul_comm,mul_left_comm] using c)
-  simpa [floorDeficit,A,D,v] using not_lt.mpr c'
 
 end Search243
 
@@ -1070,48 +761,6 @@ namespace Search243
 def metricFloor (X : List ℕ) (N : ℕ) : ℕ :=
   max N (128*num X/(243*X.prod-128*num X)+1)
 
-theorem prefix_metric {Q : Finset ℕ} (R : Rules Q) {X : List ℕ} {N : ℕ}
-    (h : Prefix Q X N) : Prefix Q X (metricFloor X N) := by
-  classical
-  refine ⟨h.1, fun p => ?_⟩
-  rw [h.2 p]
-  constructor
-  · exact fun ⟨hp,lt⟩ => ⟨hp,lt.trans_le (Nat.le_max_left ..)⟩
-  rintro ⟨hp,lt⟩
-  refine ⟨hp,?_⟩
-  by_contra! hn
-  let S := Q.filter (N ≤ ·)
-  have pm : p ∈ S := mem_filter.mpr ⟨hp,hn⟩
-  let m := S.min' ⟨p,pm⟩
-  have hm : m ∈ S := S.min'_mem _
-  have mq := (mem_filter.mp hm).1
-  have nm := (mem_filter.mp hm).2
-  have mp : m ≤ p := S.min'_le p pm
-  have hmin {q} (hq : q ∈ Q) (nq : N ≤ q) : m ≤ q :=
-    S.min'_le q (mem_filter.mpr ⟨hq,nq⟩)
-  have add : Prefix Q (m::X) (m+1) := by
-    refine ⟨List.nodup_cons.mpr ⟨fun hx => (not_lt_of_ge nm) ((h.2 m).mp hx).2,h.1⟩,?_⟩
-    intro q
-    simp only [List.mem_cons,h.2]
-    constructor
-    · rintro (rfl|⟨hq,qn⟩)
-      · exact ⟨mq,by omega⟩
-      · exact ⟨hq,by omega⟩
-    · rintro ⟨hq,qm⟩
-      by_cases qn : q<N
-      · exact Or.inr ⟨hq,qn⟩
-      · exact Or.inl (by have := hmin hq (by omega); omega)
-  have hit := R.excess _ _ add
-  simp only [num,List.map_cons,List.prod_cons] at hit
-  have gap := R.excess _ _ h
-  have le := Nat.sub_add_cancel gap.le
-  have ub : 128*num X < (243*X.prod - 128*num X)*m := by
-    change 128*((m+1)*num X) < 243*(m*X.prod) at hit
-    nlinarith only [hit,congrArg (fun t : ℕ => t*m) le]
-  have div : 128*num X/(243*X.prod - 128*num X) < m :=
-    (Nat.div_lt_iff_lt_mul (Nat.sub_pos_of_lt gap)).mpr (by simpa [Nat.mul_comm] using ub)
-  change p < max N _ at lt
-  omega
 
 end Search243
 
@@ -1171,21 +820,6 @@ theorem firstAllowed_le {reject : ℕ → Bool} {N stop p : ℕ} {ps : List ℕ}
 def nextAllowed (reject : ℕ → Bool) (X : List ℕ) (N : ℕ) : ℕ :=
   firstAllowed reject N (2*N-1) (raw N (budget X) (avail X))
 
-theorem prefix_jump {Q : Finset ℕ} (R : Rules Q) {reject : ℕ → Bool}
-    (hr : ∀ p ∈ Q, reject p = false) {N : ℕ} {X : List ℕ}
-    (hN : 4 ≤ N) (h : Prefix Q X N) : Prefix Q X (nextAllowed reject X N) := by
-  have b := firstAllowed_bounds reject (N := N) (stop := 2*N-1) (by omega)
-    (raw N (budget X) (avail X))
-  change N ≤ nextAllowed reject X N ∧ nextAllowed reject X N ≤ 2*N-1 at b
-  refine ⟨h.1, fun p => ?_⟩
-  rw [h.2]
-  constructor
-  · exact fun ⟨hq, hp⟩ => ⟨hq, hp.trans_le b.1⟩
-  rintro ⟨hq, hp⟩
-  refine ⟨hq, ?_⟩
-  by_contra! hn
-  have hm := R.scan X N hN h p hq hn (hp.trans_le b.2)
-  exact (not_le_of_gt hp) (firstAllowed_le hm hn (hr p hq))
 
 theorem prefix_include {Q : Finset ℕ} {N : ℕ} {X : List ℕ}
     (h : Prefix Q X N) (hn : N ∈ Q) : Prefix Q (N::X) (N+1) := by
@@ -1222,48 +856,10 @@ def autoCheck (reject : ℕ → Bool) : ℕ → List ℕ → ℕ → Bool
     if M=N then autoCheck reject f (N::X) (N+1) && autoCheck reject f X (N+1)
     else autoCheck reject f X M
 
-theorem autoSound {Q : Finset ℕ} (R : Rules Q) {reject : ℕ → Bool}
-    (hr : ∀ p ∈ Q, reject p = false) (fuel : ℕ) (X : List ℕ) (N : ℕ)
-    (hN : 4 ≤ N) (h : Prefix Q X N) (v : autoCheck reject fuel X N = true) : False := by
-  induction fuel generalizing X N with
-  | zero => simp [autoCheck] at v
-  | succ f ih =>
-    simp only [autoCheck] at v
-    split at v
-    · rename_i hh
-      exact (Nat.not_le.mpr (R.excess X N h)) hh
-    split at v
-    · rename_i hh
-      exact R.deficit X N hN h hh
-    split at v
-    · obtain ⟨ha, hb⟩ := (show _ ∧ _ by simpa only [Bool.and_eq_true] using v)
-      by_cases hn : N ∈ Q
-      · exact ih (N::X) (N+1) (by omega) (prefix_include h hn) ha
-      · exact ih X (N+1) (by omega) (prefix_exclude h hn) hb
-    · have b := firstAllowed_bounds reject (N := N) (stop := 2*N-1) (by omega)
-          (raw N (budget X) (avail X))
-      exact ih X _ (hN.trans b.1) (prefix_jump R hr hN h) v
 
-def NoPrefix (reject : ℕ → Bool) (X : List ℕ) (N : ℕ) : Prop :=
-  ∀ (Q : Finset ℕ) (_ : Rules Q), (∀ p ∈ Q, reject p = false) → Prefix Q X N → False
 
-theorem closeAuto {reject : ℕ → Bool} {fuel N : ℕ} {X : List ℕ} (hN : 4 ≤ N)
-    (checked : autoCheck reject fuel X N = true) : NoPrefix reject X N :=
-  fun _ R hr h => autoSound R hr fuel X N hN h checked
 
-theorem closeJump {reject : ℕ → Bool} {N M : ℕ} {X : List ℕ} (hN : 4 ≤ N)
-    (step : nextAllowed reject X N = M) (child : NoPrefix reject X M) : NoPrefix reject X N := by
-  intro Q R hr h
-  apply child Q R hr
-  rw [← step]
-  exact prefix_jump R hr hN h
 
-theorem closeSplit {reject : ℕ → Bool} {N : ℕ} {X : List ℕ}
-    (yes : NoPrefix reject (N::X) (N+1)) (no : NoPrefix reject X (N+1)) : NoPrefix reject X N := by
-  intro Q R hr h
-  by_cases hn : N ∈ Q
-  · exact yes Q R hr (prefix_include h hn)
-  · exact no Q R hr (prefix_exclude h hn)
 
 end Search243
 
@@ -1737,21 +1333,6 @@ theorem pending_eq {D : Finset ℕ} {Z X : List ℕ} (hn : Z.Nodup)
     tauto
   rw [dif, card_sdiff_of_subset (marks ▸ inter_subset_left), List.toFinset_card_of_nodup hn]
 
-/-- Every pending mark pays a ternary unit before ordinary suffix roots are considered. -/
-theorem unmarked_suffix_le {Q D : Finset ℕ} {X : List ℕ} (hn : X.Nodup)
-    (hX : X.toFinset ⊆ Q) (ternary : ∑ q ∈ Q, (q+1).factorization 3 ≤ 4)
-    (sub : D ⊆ Q) (charged : ∀ p ∈ D, 3 ∣ p+1) :
-    (∑ q ∈ (Q \ X.toFinset) \ (D \ X.toFinset), (q+1).factorization 3) ≤
-      remaining X - (D \ X.toFinset).card := by
-  have incl : D \ X.toFinset ⊆ Q \ X.toFinset := fun p hp =>
-    mem_sdiff.mpr ⟨sub (mem_sdiff.mp hp).1, (mem_sdiff.mp hp).2⟩
-  have spent : (D \ X.toFinset).card ≤ ∑ p ∈ D \ X.toFinset, (p+1).factorization 3 := calc
-    _ = ∑ _ ∈ D \ X.toFinset, 1 := by simp
-    _ ≤ _ := sum_le_sum fun p hp => Nat.prime_three.factorization_pos_of_dvd
-      (Nat.succ_ne_zero p) (charged _ (mem_sdiff.mp hp).1)
-  have total := Finset.sum_sdiff incl (f := fun p : ℕ => (p+1).factorization 3)
-  have available := suffix_le hn hX ternary
-  omega
 
 end Search243.MarkedWeights
 
@@ -1992,37 +1573,7 @@ from distinct donor primes, including donors assigned to the same root. -/
 
 namespace OMA.CompositeLocks
 
-theorem prod_primes_dvd (S : Finset ℕ) (b : ℕ)
-    (hprime : ∀ s ∈ S, s.Prime) (hdvd : ∀ s ∈ S, s ∣ b) :
-    (∏ s ∈ S, s) ∣ b := by
-  by_cases hb : b = 0
-  · simp [hb]
-  have hsub : S ⊆ b.primeFactors := fun s hs =>
-    Nat.mem_primeFactors.mpr ⟨hprime s hs, hdvd s hs, hb⟩
-  exact (Finset.prod_dvd_prod_of_subset S b.primeFactors (fun s => s) hsub).trans
-    (Nat.prod_primeFactors_dvd b)
 
-theorem locked_divisibility (P S D : Finset ℕ) (B K : ℕ)
-    (hS : S ⊆ P) (hD : D ⊆ P) (hprime : ∀ p ∈ P, p.Prime)
-    (hroot : ∀ s ∈ S, s ∣ B) (hedge : ∀ d ∈ D, ∃ s ∈ S, d ∣ s+1)
-    (heq : B*(∏ p ∈ P, (p+1)) = K*(∏ p ∈ P, p)) :
-    (∏ d ∈ D, d)*(∏ s ∈ P \ S, (s+1)) ∣ K*(∏ s ∈ P \ S, s) := by
-  obtain ⟨b, hb⟩ := prod_primes_dvd S B (fun s hs => hprime s (hS hs)) hroot
-  have hdonor : ∀ d ∈ D, d ∣ ∏ s ∈ S, (s+1) := by
-    intro d hd
-    obtain ⟨s, hs, hds⟩ := hedge d hd
-    exact hds.trans (Finset.dvd_prod_of_mem (fun t : ℕ => t+1) hs)
-  obtain ⟨c, hc⟩ := prod_primes_dvd D _ (fun d hd => hprime d (hD hd)) hdonor
-  have hpos : 0 < ∏ s ∈ S, s := Finset.prod_pos (fun s hs => (hprime s (hS hs)).pos)
-  refine ⟨b*c, Nat.eq_of_mul_eq_mul_left hpos ?_⟩
-  calc
-    (∏ s ∈ S, s) * (K * ∏ s ∈ P \ S, s) =
-        K * ((∏ s ∈ P \ S, s) * ∏ s ∈ S, s) := by ac_rfl
-    _ = K * ∏ p ∈ P, p := by rw [Finset.prod_sdiff hS]
-    _ = B * ∏ p ∈ P, (p+1) := heq.symm
-    _ = ((∏ s ∈ S, s)*b) * ((∏ s ∈ P \ S, (s+1))*((∏ d ∈ D, d)*c)) := by
-      rw [hb, ← hc, Finset.prod_sdiff hS]
-    _ = (∏ s ∈ S, s) * (((∏ d ∈ D, d)*(∏ s ∈ P \ S, (s+1))) * (b*c)) := by ac_rfl
 
 end OMA.CompositeLocks
 
@@ -2092,76 +1643,6 @@ section
 namespace OMA.CompositeLocks
 open Finset
 
-theorem locked_weight {a H : ℕ} {P S : Finset ℕ} (sub : S ⊆ P) (card : S.card ≤ 3)
-    (large_root : ∀ t ∈ S, 8*(H+1) ≤ t) (large : 7 ≤ a) (hx : 8*(H+1) ≤ 2^a)
-    (hH : 0 < H) (nonzero : ∀ p ∈ P, 0 < p)
-    (balance : (2^a+1)*(∏ p ∈ P, (p+1)) = 2^(a-7)*243*(∏ p ∈ P, p)) :
-    (243/128 : ℚ)*((H:ℚ)/(H+1)) ≤ (∏ p ∈ P \ S, (((p:ℚ)+1)/p)) ∧
-      (∏ p ∈ P \ S, (((p:ℚ)+1)/p)) < (243/128 : ℚ) := by
-  classical
-  let f := fun p : ℕ => ((p:ℚ)+1)/p
-  let g := fun p : ℕ => (p:ℚ)/(p+1)
-  let D : ℚ := ∏ p ∈ P, (p:ℚ)
-  let N : ℚ := ∏ p ∈ P, ((p:ℚ)+1)
-  have dpos : 0 < D := prod_pos fun p hp => (by exact_mod_cast nonzero p hp)
-  have x0 : 0 < (2:ℚ)^a := by positivity
-  have double : (2:ℚ)^a = 128*(2:ℚ)^(a-7) := by
-    conv_lhs => rw [show a=7+(a-7) by omega,pow_add]
-    norm_num
-  have eq : ((2:ℚ)^a+1)*N = (2:ℚ)^(a-7)*243*D := by
-    have cast := congrArg (fun z : ℕ => (z:ℚ)) balance
-    simpa only [Nat.cast_add,Nat.cast_mul,Nat.cast_pow,Nat.cast_prod,Nat.cast_one,
-      Nat.cast_ofNat,N,D] using cast
-  have weight : (∏ p ∈ P, f p) = (243/128 : ℚ)*((2:ℚ)^a/((2:ℚ)^a+1)) := by
-    dsimp [f]
-    rw [prod_div_distrib]
-    change N/D = _
-    field_simp
-    linear_combination 128*eq - 243*D*double
-  have cancel : (∏ p ∈ P, f p)*(∏ p ∈ S, g p) = ∏ p ∈ P \ S, f p := by
-    rw [← prod_sdiff (f := f) sub, mul_assoc, ← prod_mul_distrib]
-    have factors : ∀ p ∈ S, f p*g p=1 := by
-      intro p hp
-      have pp : (0 : ℚ) < p := by exact_mod_cast nonzero p (sub hp)
-      dsimp [f,g]
-      field_simp
-    rw [prod_eq_one factors,mul_one]
-  let B := 8*((H:ℚ)+1)
-  let b := B/(B+1)
-  have Bpos : 0 < B := by dsimp [B]; positivity
-  have bpos : 0 ≤ b := by dsimp [b]; positivity
-  have b1 : b ≤ 1 := (div_le_one (by positivity)).mpr (by linarith)
-  have mono {z : ℚ} (hz : B ≤ z) : b ≤ z/(z+1) := by
-    dsimp [b]
-    rw [div_le_div_iff₀ (by positivity) (by linarith)]
-    nlinarith
-  have base : b ≤ (2:ℚ)^a/((2:ℚ)^a+1) := mono (by dsimp [B]; exact_mod_cast hx)
-  have removed : b^3 ≤ ∏ p ∈ S, g p := calc
-    b^3 ≤ b^S.card := pow_le_pow_of_le_one bpos b1 card
-    _ = ∏ _p ∈ S, b := (prod_const _).symm
-    _ ≤ ∏ p ∈ S, g p := Finset.prod_le_prod (fun _ _ => bpos)
-      (fun p hp => mono (by dsimp [B]; exact_mod_cast large_root p hp))
-  have four : (H:ℚ)/(H+1) ≤ b^4 := by
-    dsimp [b,B]
-    rw [div_pow,div_le_div_iff₀ (by positivity) (by positivity),← sub_nonneg]
-    ring_nf
-    positivity
-  change _ ≤ (∏ p ∈ P \ S, f p) ∧ (∏ p ∈ P \ S, f p) < _
-  constructor
-  · rw [← cancel,weight,mul_assoc]
-    apply mul_le_mul_of_nonneg_left _ (by norm_num)
-    apply four.trans
-    rw [show b^4=b*b^3 by ring]
-    exact mul_le_mul base removed (pow_nonneg bpos _) (by positivity)
-  · have monoP : (∏ p ∈ P \ S, f p) ≤ ∏ p ∈ P, f p := by
-      apply prod_le_prod_of_subset_of_one_le (sdiff_subset (s:=P) (t:=S))
-        (fun p _ => by dsimp [f]; positivity)
-      intro p hp _
-      exact (one_le_div (by exact_mod_cast nonzero p hp)).mpr (by linarith)
-    rw [weight] at monoP
-    apply monoP.trans_lt
-    have frac : (2:ℚ)^a/((2:ℚ)^a+1) < 1 := (div_lt_one (by positivity)).mpr (by linarith)
-    nlinarith
 
 end OMA.CompositeLocks
 
@@ -2189,70 +1670,6 @@ structure LockedResidual (H : ℕ) (Q D : Finset ℕ) : Prop where
   lower : (243/128 : ℚ)*((H:ℚ)/(H+1)) ≤ (∏ p ∈ Q, (((p:ℚ)+1)/p))
   upper : (∏ p ∈ Q, (((p:ℚ)+1)/p)) < (243/128 : ℚ)
 
-theorem locked_support {a H : ℕ} {P : Finset ℕ}
-    (hH : 0 < H) (large : 4*(H+1) ≤ a) (odd : Odd a)
-    (pr : ∀ p ∈ P, p.Prime ∧ 3 < p ∧ p ∉ ({23,137,547}:Finset ℕ))
-    (balance : (2^a+1)*(∏ p ∈ P, (p+1)) = 2^(a-7)*243*(∏ p ∈ P, p))
-    (roots : ∀ s ∈ P, s ∣ (2^a+1)/3 → s%3=1 ∧ 2*a+1 ≤ s)
-    (many : 3 ≤ (P.filter (fun d => d%3=2 ∧
-      ∃ s ∈ P, s.Prime ∧ s ∣ (2^a+1)/3 ∧ d ∣ s+1)).card) :
-    ∃ S ⊆ P, S.card ≤ 3 ∧ ∃ D, LockedResidual H (P \ S) D := by
-  classical
-  obtain ⟨D,inside,count⟩ := Finset.exists_subset_card_eq many
-  have donor (d : ℕ) (hd : d ∈ D) := Finset.mem_filter.mp (inside hd)
-  have charge (d : ℕ) (hd : d ∈ D) : d%3=2 := (donor d hd).2.1
-  have pick (d : ℕ) : ∃ s : ℕ, d ∈ D → s ∈ P ∧ s ∣ (2^a+1)/3 ∧ d ∣ s+1 := by
-    by_cases hd : d ∈ D
-    · obtain ⟨s,hs,_,dv,edge⟩ := (donor d hd).2.2
-      exact ⟨s,fun _ => ⟨hs,dv,edge⟩⟩
-    · exact ⟨0,fun h => (hd h).elim⟩
-  choose f hf using pick
-  let S := D.image f
-  have seed (s : ℕ) (hs : s ∈ S) : s ∈ P ∧ s ∣ (2^a+1)/3 := by
-    obtain ⟨d,hd,rfl⟩ := mem_image.mp hs
-    exact ⟨(hf d hd).1,(hf d hd).2.1⟩
-  have sub : S ⊆ P := fun s hs => (seed s hs).1
-  have nroot : S.card ≤ 3 := (Finset.card_image_le).trans count.le
-  have keep : D ⊆ P \ S := by
-    intro d hd
-    refine mem_sdiff.mpr ⟨(donor d hd).1,?_⟩
-    intro hs
-    have one := (roots d (seed d hs).1 (seed d hs).2).1
-    have two := charge d hd
-    omega
-  have dv3 : 3 ∣ 2^a+1 := by simpa using odd.nat_add_dvd_pow_add_pow 2 1
-  have eq3 : 2^a+1 = 3*((2^a+1)/3) := (Nat.mul_div_cancel' dv3).symm
-  have normal : ((2^a+1)/3)*(∏ p ∈ P, (p+1)) = (2^(a-7)*3^4)*(∏ p ∈ P,p) := by
-    apply Nat.eq_of_mul_eq_mul_left (n:=3) (by decide)
-    rw [eq3] at balance
-    linear_combination balance
-  have divides := locked_divisibility P S D ((2^a+1)/3) (2^(a-7)*3^4) sub
-    (fun d hd => (donor d hd).1) (fun p hp => (pr p hp).1) (fun s hs => (seed s hs).2)
-    (fun d hd => ⟨f d,mem_image_of_mem f hd,(hf d hd).2.2⟩) normal
-  have allowed (p : ℕ) (hp : p ∈ P \ S) := pr p (mem_sdiff.mp hp).1
-  obtain ⟨ternary,ledger⟩ := locked_ledger keep
-    (fun p hp => ⟨(allowed p hp).1,(allowed p hp).2.1⟩) divides
-  have unused (d : ℕ) (hd : d ∈ D) (p : ℕ) (hp : p ∈ P \ S) : ¬ d ∣ p+1 := by
-    intro edge
-    have dp := pr d (donor d hd).1
-    have two := charge d hd
-    have d5 : 5 ≤ d := by omega
-    have val := ledger d dp.1 d5
-    have none : d ∉ (P \ S) \ D := by simp [hd]
-    rw [if_neg none] at val
-    have pos : 0 < (p+1).factorization d := dp.1.factorization_pos_of_dvd (Nat.succ_ne_zero p) edge
-    have le := Finset.single_le_sum (f:=fun p : ℕ => (p+1).factorization d) (fun _ _ => Nat.zero_le _) hp
-    exact (not_lt_of_ge val) (pos.trans_le le)
-  have root_size (s : ℕ) (hs : s ∈ S) : 8*(H+1) ≤ s := by
-    have bs := (roots s (seed s hs).1 (seed s hs).2).2
-    omega
-  have pow_size : 8*(H+1) ≤ 2^a := by
-    have before : a-1 < 2^(a-1) := Nat.lt_two_pow_self
-    have eqpow : 2^a = 2^(a-1)*2 := by conv_lhs => rw [show a=a-1+1 by omega,pow_succ]
-    omega
-  obtain ⟨lo,hi⟩ := locked_weight (H:=H) sub nroot root_size (by omega : 7 ≤ a)
-    pow_size hH (fun p hp => (pr p hp).1.pos) balance
-  exact ⟨S,sub,nroot,D,⟨allowed,keep,count,charge,unused,ternary,ledger,lo,hi⟩⟩
 
 end OMA.CompositeLocks
 
@@ -2370,13 +1787,6 @@ theorem model_of_support {H : ℕ} {Q D : Finset ℕ} {reject : ℕ → Bool}
     exact MarkedShape.scan prime n4 px (ordinary_ledger res) res.unused (fun _ => free_mem pz)
       (MarkedWeights.suffix_le px.1 incl res.ternary) hp low hi
 
-/-- The established three-reservation residual as an instance of the family. -/
-theorem model_of_locked {H : ℕ} {Q D : Finset ℕ} {reject : ℕ → Bool}
-    (res : LockedResidual H Q D) (accepted : ∀ p ∈ Q, reject p = false) :
-    Model Q D reject H 3 := by
-  rw [← res.card]
-  exact model_of_support ⟨res.allowed,res.marked,res.charged,res.unused,res.ternary,
-    res.ledger,res.lower,res.upper⟩ accepted
 
 end Search243.LockCheck.Family
 
@@ -2631,27 +2041,6 @@ structure Valid {A : Type} (ops : Ops A) (d : ℕ) (Q : Finset ℕ) (holds : A �
   ordinary : ∀ s n, holds s n → n≠d → n∈Q → ops.ordinary s n=true ∧ holds (ops.take s n false) (n+1)
   absent : ∀ s n, holds s n → n∉Q → holds s (n+1)
 
-theorem run_sound {A : Type} {ops : Ops A} {d : ℕ} {Q : Finset ℕ} {holds : A → ℕ → Prop}
-    (rules : Valid ops d Q holds) (fuel : ℕ) (s : A) (n : ℕ)
-    (h : holds s n) (check : run ops fuel s n = true) : False := by
-  induction fuel generalizing s n with
-  | zero => simp [run] at check
-  | succ f ih =>
-    let L := ops.floor s n
-    have hl := rules.floor s n h
-    simp only [run,rules.dead s n h,rules.cut s _ hl,Bool.false_eq_true,if_false] at check
-    split at check
-    · exact ih _ _ (rules.jump _ _ hl) check
-    · obtain ⟨locked,ord,excluded⟩ := (show _ ∧ _ ∧ _ by simpa only [Bool.and_eq_true] using check)
-      by_cases eq : L=d
-      · obtain ⟨v,w⟩ := rules.marked s L hl eq
-        dsimp only [L] at v
-        exact ih _ _ w (by simpa [v] using locked)
-      by_cases mem : L∈Q
-      · obtain ⟨v,w⟩ := rules.ordinary s L hl eq mem
-        dsimp only [L] at v
-        exact ih _ _ w (by simpa [v] using ord)
-      · exact ih _ _ (rules.absent _ _ hl mem) excluded
 
 end Search243.OneLock
 
@@ -2687,12 +2076,6 @@ structure Agrees {A : Type} (ops : Ops A) (pack : List ℕ → List ℕ → A)
     Prefix Q X p → Prefix D Z p → p∈Q →
     ops.take (pack X Z) p b = pack (p::X) (if b then p::Z else Z)
 
-theorem base_agrees (reject : ℕ → Bool) (H j : ℕ) :
-    Agrees (baseOps reject H j) (fun X Z => (X,Z)) reject H j := by
-  refine ⟨fun _ _ => rfl,fun _ _ _ => rfl,fun _ _ _ _ _ _ h => h,?_,
-    fun _ _ _ => rfl,fun _ _ _ => rfl,fun {_ _} _ _ _ _ _ _ _ _ _ => rfl⟩
-  intro X Z N n4 _ _
-  exact ⟨(firstAllowed_bounds _ (show N ≤ 2*N-1 by omega) _).1,le_rfl⟩
 
 def Represents {A : Type} (pack : List ℕ → List ℕ → A) (Q : Finset ℕ) (d : ℕ)
     (s : A) (N : ℕ) : Prop :=
@@ -2749,19 +2132,6 @@ theorem validOfAgrees {A : Type} {ops : Ops A} {pack} {Q : Finset ℕ} {H d j : 
   · rintro _ N ⟨n4,X,Z,rfl,px,pz,sorted⟩ nq
     exact ⟨by omega,X,Z,rfl,prefix_exclude px nq,prefix_exclude pz (fun md => nq (res.marked md)),sorted⟩
 
-theorem closeRoot {A : Type} {ops : Ops A} {pack} {H d j : ℕ} {Q : Finset ℕ}
-    {reject : ℕ → Bool} (agreement : Agrees ops pack reject H j)
-    (res : Family.Support H Q {d}) (cd : (d+1).factorization 3=j)
-    (accepted : ∀ p∈Q,reject p=false) (fuel : ℕ) (ok : run ops fuel (pack [] []) 5 = true) : False := by
-  have init (S : Finset ℕ) (sub : S⊆Q) : Prefix S [] 5 := by
-    refine ⟨List.nodup_nil,fun p => ?_⟩
-    simp only [List.not_mem_nil,false_iff,not_and]
-    intro ps lt
-    have pr := res.allowed p (sub ps)
-    have ne : p≠4 := fun hp => (by decide : ¬Nat.Prime 4) (hp ▸ pr.1)
-    omega
-  exact run_sound (validOfAgrees res cd accepted agreement) fuel _ 5
-    ⟨by decide,[],[],rfl,init Q (fun _ h => h),init {d} res.marked,List.Pairwise.nil⟩ ok
 
 end Search243.OneLock
 
@@ -2871,7 +2241,6 @@ def excess (s : State) : Bool := decide (s.den ≤ s.num)
 
 def reservedCost (s : State) (j : ℕ) : ℕ := if s.pending then j else 0
 
-def depleted (s : State) (j : ℕ) : Bool := decide (s.remaining < reservedCost s j)
 
 def under (reject : ℕ → Bool) (H j : ℕ) (s : State) (N : ℕ) : Bool :=
   let k := s.remaining-reservedCost s j
@@ -2883,14 +2252,8 @@ def under (reject : ℕ → Bool) (H j : ℕ) (s : State) (N : ℕ) : Bool :=
 
 theorem metric_eq (X Z : List ℕ) (N : ℕ) : metric (fromPrefix X Z) N = metricFloor X N := rfl
 
-theorem excess_eq (X Z : List ℕ) : excess (fromPrefix X Z) = decide (243*X.prod ≤ 128*num X) := rfl
 
-theorem reservedCost_eq (X Z : List ℕ) (j : ℕ) :
-    reservedCost (fromPrefix X Z) j = OneLock.reserve j Z := by cases Z <;> rfl
 
-theorem depleted_eq (X Z : List ℕ) (j : ℕ) :
-    depleted (fromPrefix X Z) j = decide (LockCheck.rem X < OneLock.reserve j Z) := by
-  cases Z <;> rfl
 
 theorem under_eq (reject : ℕ → Bool) (H j : ℕ) (X Z : List ℕ) (N : ℕ) :
     under reject H j (fromPrefix X Z) N = OneLock.under reject H j X Z N := by
@@ -3007,8 +2370,6 @@ def fastRaw (N k : ℕ) (O : List ℕ) : List ℕ :=
 theorem raw_eq_fastRaw (N k : ℕ) (O : List ℕ) : raw N k O = fastRaw N k O := by
   simp only [raw, fastRaw, firstDouble_fast]
 
-theorem fastRaw_eq {N : ℕ} (_hN : 4 ≤ N) (k : ℕ) (O : List ℕ) : fastRaw N k O = raw N k O :=
-  (raw_eq_fastRaw N k O).symm
 
 end Search243
 
@@ -3027,59 +2388,21 @@ structure Cache where
   num : ℕ
   den : ℕ
 
-def cacheFrom (X : List ℕ) : Cache := ⟨avail X, budget X, 128*num X, 243*X.prod⟩
 
 def cacheInsert (s : Cache) (p : ℕ) : Cache :=
   ⟨p :: s.avail.filter (fun q => (p+1)%q != 0), s.budget - cost (p+1),
    (p+1)*s.num, p*s.den⟩
 
-theorem avail_prefix_cons {Q : Finset ℕ} (R : Rules Q) {X : List ℕ} {N : ℕ}
-    (hN : 4 ≤ N) (h : Prefix Q X N) (hn : N ∈ Q) :
-    avail (N::X) = N :: (avail X).filter (fun q => (N+1)%q != 0) := by
-  have hodd := (R.prime N hn).odd_of_ne_two (by omega)
-  have all : X.all (fun p => (p+1)%N != 0) = true := by
-    apply List.all_eq_true.mpr
-    intro p hp
-    have ⟨hq,lt⟩ := (h.2 p).mp hp
-    have hne : p ≠ N-1 := by
-      have pn := R.prime p hq
-      by_cases hp2 : p = 2
-      · omega
-      obtain ⟨u,hu⟩ := pn.odd_of_ne_two hp2
-      obtain ⟨v,hv⟩ := hodd
-      omega
-    rw [Nat.mod_eq_of_lt (show p+1<N by omega)]
-    simp
-  have one : (N+1)%N = 1 := by
-    rw [Nat.add_mod_left, Nat.mod_eq_of_lt (by omega)]
-  simp [avail, List.all_cons, all, one, List.filter_filter]
 
-theorem cacheInsert_eq {Q : Finset ℕ} (R : Rules Q) {X : List ℕ} {N : ℕ}
-    (hN : 4 ≤ N) (h : Prefix Q X N) (hn : N ∈ Q) :
-    cacheInsert (cacheFrom X) N = cacheFrom (N::X) := by
-  simp only [cacheInsert,cacheFrom,avail_prefix_cons R hN h hn,num,List.map_cons,List.prod_cons,
-    budget,List.sum_cons]
-  congr 1 <;> first | omega | ac_rfl
 
 def upperTest (s : Cache) (N : ℕ) : Bool :=
   let m := s.avail.length+s.budget
   decide (s.num*(2^64+1)*(N+1)^(m+1) < s.den*2^64*(N-1)^m*(N-3))
 
-set_option maxRecDepth 4000 in
-theorem upperTest_eq (X : List ℕ) (N : ℕ) :
-    upperTest (cacheFrom X) N = true ↔ goodUpper X N := by
-  rw [upperTest, decide_eq_true_eq]
-  unfold goodUpper
-  change 128*num X*(2^64+1)*_ < 243*X.prod*2^64*_*(N-3) ↔ _
-  rw [Nat.mul_right_comm 128, Nat.mul_right_comm 243]
-  rfl
 
 def cacheNext (reject : ℕ → Bool) (s : Cache) (N : ℕ) : ℕ :=
   firstAllowed reject N (2*N-1) (fastRaw N s.budget s.avail)
 
-theorem cacheNext_eq (reject : ℕ → Bool) (X : List ℕ) (N : ℕ) :
-    cacheNext reject (cacheFrom X) N = nextAllowed reject X N := by
-  simp only [cacheNext, nextAllowed, cacheFrom, raw_eq_fastRaw]
 
 def cacheCheck (reject : ℕ → Bool) : ℕ → Cache → ℕ → Bool
   | 0, _, _ => false
@@ -3091,42 +2414,7 @@ def cacheCheck (reject : ℕ → Bool) : ℕ → Cache → ℕ → Bool
     if N<M && upperTest s M then true else
     cacheCheck reject f (cacheInsert s M) (M+1) && cacheCheck reject f s (M+1)
 
-theorem cachedSound {Q : Finset ℕ} (R : Rules Q) {reject : ℕ → Bool}
-    (hr : ∀ p ∈ Q, reject p = false) (fuel : ℕ) (X : List ℕ) (N : ℕ) (hN : 4 ≤ N)
-    (h : Prefix Q X N) (checked : cacheCheck reject fuel (cacheFrom X) N = true) : False := by
-  induction fuel generalizing X N with
-  | zero => simp [cacheCheck] at checked
-  | succ f ih =>
-    have b := firstAllowed_bounds reject (N := N) (stop := 2*N-1) (by omega)
-      (raw N (budget X) (avail X))
-    change N ≤ nextAllowed reject X N ∧ nextAllowed reject X N ≤ 2*N-1 at b
-    let M := nextAllowed reject X N
-    have hp : Prefix Q X M := prefix_jump R hr hN h
-    have hl : 4 ≤ M := hN.trans b.1
-    simp only [cacheCheck,cacheNext_eq] at checked
-    split at checked
-    · rename_i hle
-      exact (Nat.not_le.mpr (R.excess X N h)) hle
-    split at checked
-    · rename_i hu
-      exact R.deficit X N hN h ((upperTest_eq X N).mp hu)
-    split at checked
-    · exact ih X M hl hp checked
-    split at checked
-    · rename_i hu
-      have t : upperTest (cacheFrom X) M = true := by
-        exact (show _ ∧ _ by simpa only [Bool.and_eq_true] using hu).2
-      exact R.deficit X M hl hp ((upperTest_eq X M).mp t)
-    · obtain ⟨yes,no⟩ := (show _ ∧ _ by simpa only [Bool.and_eq_true] using checked)
-      by_cases hm : M ∈ Q
-      · change cacheCheck reject f (cacheInsert (cacheFrom X) M) (M+1) = true at yes
-        rw [cacheInsert_eq R hl hp hm] at yes
-        exact ih (M::X) (M+1) (by omega) (prefix_include hp hm) yes
-      · exact ih X (M+1) (by omega) (prefix_exclude hp hm) no
 
-theorem closeCached {reject : ℕ → Bool} {fuel N : ℕ} {X : List ℕ} (hN : 4 ≤ N)
-    (checked : cacheCheck reject fuel (cacheFrom X) N = true) : NoPrefix reject X N :=
-  fun _ R hr h => cachedSound R hr fuel X N hN h checked
 
 end Search243
 
@@ -3152,53 +2440,7 @@ def stateCheck (next floor : Cache → ℕ → ℕ) (upper : Cache → ℕ → B
     stateCheck next floor upper fuel (cacheInsert s M) (M+1) &&
       stateCheck next floor upper fuel s (M+1)
 
-theorem stateSound {Q : Finset ℕ} (R : Rules Q) {reject : ℕ → Bool}
-    (hr : ∀ p ∈ Q, reject p = false) {next : Cache → ℕ → ℕ}
-    (hnxt : ∀ s N, next s N = cacheNext reject s N) {floor : Cache → ℕ → ℕ}
-    (hfloor : ∀ X N, Prefix Q X N → N ≤ floor (cacheFrom X) N ∧ Prefix Q X (floor (cacheFrom X) N))
-    {upper : Cache → ℕ → Bool}
-    (hupper : ∀ X N, 4 ≤ N → Prefix Q X N → upper (cacheFrom X) N = true → False)
-    (fuel : ℕ) (X : List ℕ) (N : ℕ) (hN : 4 ≤ N) (h : Prefix Q X N)
-    (ok : stateCheck next floor upper fuel (cacheFrom X) N = true) : False := by
-  induction fuel generalizing X N with
-  | zero => simp [stateCheck] at ok
-  | succ f ih =>
-    let L := floor (cacheFrom X) N
-    have ⟨nl, hL⟩ := hfloor X N h
-    have l4 : 4 ≤ L := hN.trans nl
-    have b := firstAllowed_bounds reject (N := L) (stop := 2*L-1) (by omega)
-      (raw L (budget X) (avail X))
-    change L ≤ nextAllowed reject X L ∧ nextAllowed reject X L ≤ 2*L-1 at b
-    let M := nextAllowed reject X L
-    have hp : Prefix Q X M := prefix_jump R hr l4 hL
-    have hl : 4 ≤ M := l4.trans b.1
-    simp only [stateCheck,hnxt,cacheNext_eq] at ok
-    split at ok
-    · rename_i hle
-      exact (Nat.not_le.mpr (R.excess X N h)) hle
-    split at ok
-    · rename_i hu
-      exact hupper X L l4 hL hu
-    split at ok
-    · exact ih X M hl hp ok
-    split at ok
-    · rename_i hu
-      exact hupper X M hl hp (show _ ∧ _ by simpa only [Bool.and_eq_true] using hu).2
-    · obtain ⟨yes,no⟩ := (show _ ∧ _ by simpa only [Bool.and_eq_true] using ok)
-      by_cases hm : M ∈ Q
-      · change stateCheck next floor upper f (cacheInsert (cacheFrom X) M) (M+1) = true at yes
-        rw [cacheInsert_eq R hl hp hm] at yes
-        exact ih (M::X) (M+1) (by omega) (prefix_include hp hm) yes
-      · exact ih X (M+1) (by omega) (prefix_exclude hp hm) no
 
-theorem closeStateCheck {reject : ℕ → Bool} {next : Cache → ℕ → ℕ}
-    (hnxt : ∀ s N, next s N = cacheNext reject s N) {fuel N : ℕ} {X : List ℕ} (hN : 4 ≤ N)
-    (ok : stateCheck next (fun _ n => n) upperTest fuel (cacheFrom X) N = true) :
-    NoPrefix reject X N := by
-  intro Q R hr h
-  apply stateSound R hr hnxt (fun _ _ hx => ⟨le_rfl,hx⟩) _ fuel X N hN h ok
-  intro xs n hn hx hu
-  exact R.deficit xs n hn hx ((upperTest_eq xs n).mp hu)
 
 end Search243
 
@@ -3211,54 +2453,7 @@ section
 namespace Search243
 open Finset OMA.HeteroTail
 
-def heteroUpper (reject : ℕ → Bool) (N cap fuel : ℕ) (X : List ℕ) : Bool :=
-  let rows := RootFloor.table reject N cap fuel (avail X) (budget X)
-  floorDeficit X (fun t => RootFloor.lookup cap t rows)
 
-theorem heteroDeficit {Q : Finset ℕ} {reject : ℕ → Bool} {N cap fuel : ℕ} {X : List ℕ}
-    (pr : ∀ q ∈ Q, q.Prime) (ternary : (∑ p ∈ Q, (p+1).factorization 3) ≤ 3)
-    (ledger : ∀ r : ℕ, r.Prime → 5 ≤ r →
-      (∑ p ∈ Q, (p+1).factorization r) ≤ if r ∈ Q then 1 else 0)
-    (lower : (243/128 : ℚ)*((2^64:ℚ)/(2^64+1)) ≤ ∏ p ∈ Q, (((p:ℚ)+1)/p))
-    (ok : ∀ p ∈ Q, reject p = false) (n4 : 4 ≤ N) (capLe : N ≤ cap) (pref : Prefix Q X N) :
-    heteroUpper reject N cap fuel X = false := by
-  classical
-  let lo t := RootFloor.lookup cap t (RootFloor.table reject N cap fuel (avail X) (budget X))
-  have lc t : 4 ≤ lo t := n4.trans (RootFloor.floor_lo (avail X) capLe)
-  have sub : X.toFinset ⊆ Q := fun p hp => ((pref.2 p).mp (List.mem_toFinset.mp hp)).1
-  have ge {p : ℕ} (hp : p ∈ Q \ X.toFinset) : N ≤ p := by
-    obtain ⟨pq,px⟩ := mem_sdiff.mp hp
-    by_contra! h
-    exact px (List.mem_toFinset.mpr ((pref.2 p).mpr ⟨pq,h⟩))
-  apply floorDeficit_false pr pref lo lc lower
-  apply OMA.HeteroTail.bound (Q \ X.toFinset) (avail X).toFinset N (budget X) lo n4
-    (fun r _ => (by omega : 2 ≤ 4).trans (lc r)) ((by omega : 2 ≤ 4).trans (lc 3)) (lc 0)
-    (fun _ hp => pr _ (mem_sdiff.mp hp).1) (fun _ hp => ge hp) (prefix_budget_le pref.1 sub ternary)
-    (fun _ pc lc _ hp dv => ledger_frontier_child sub ledger pc lc hp dv)
-  intro p hp htop
-  let F := ordinary p
-  have ha : ∀ h : F.Nonempty, F.max' h ∈ (avail X).toFinset := by
-    intro ne
-    have ht : top p = F.max' ne := by simp [top,F,ne]
-    obtain ⟨inF,lt⟩ := Finset.mem_filter.mp (Finset.max'_mem F ne)
-    have c := (ledger_frontier_child sub ledger (Nat.prime_of_mem_primeFactors inF) lt hp
-      (Nat.dvd_of_mem_primeFactors inF)).1
-    exact c.resolve_left (ht ▸ htop)
-  have floor := RootFloor.suffix_floor (cap:=cap) (fuel:=fuel) pr n4 pref hp
-    (ok _ (mem_sdiff.mp hp).1) ternary ledger ha
-  change lo (if h : F.Nonempty then F.max' h else if (p+1).factorization 3=0 then 0 else 3) ≤ p at floor
-  by_cases ne : F.Nonempty
-  · have ht : top p = F.max' ne := by simp [top,F,ne]
-    have nz : F.max' ne ≠ 0 := by
-      have hl : 5 ≤ F.max' ne := (mem_filter.mp (Finset.max'_mem F ne)).2
-      omega
-    simpa [ne,ht,nz] using floor
-  · have ht : top p = 0 := by simp [top,F,ne]
-    by_cases dv : 3 ∣ p+1
-    · have pv := Nat.prime_three.factorization_pos_of_dvd (Nat.succ_ne_zero p) dv
-      simpa [ne,ht,dv,pv.ne'] using floor
-    · have z := Nat.factorization_eq_zero_of_not_dvd dv
-      simpa [ne,ht,dv,z] using floor
 
 end Search243
 
@@ -3270,72 +2465,14 @@ section
 
 namespace Search243
 
-def cacheMetric (s : Cache) (N : ℕ) : ℕ := max N (s.num/(s.den-s.num)+1)
 
-def cacheHetero (reject : ℕ → Bool) (s : Cache) (N : ℕ) : Bool :=
-  let cap := 16*N
-  let rows := RootFloor.table reject N cap 6 s.avail s.budget
-  let lo := fun t => RootFloor.lookup cap t rows
-  let values := s.avail.map lo
-  decide (s.num*(2^64+1)*tailNumer values (lo 3) (lo 0) s.budget <
-    s.den*2^64*tailDenom values (lo 3) (lo 0) s.budget)
 
-theorem cacheHetero_eq (reject : ℕ → Bool) (X : List ℕ) (N : ℕ) :
-    cacheHetero reject (cacheFrom X) N = heteroUpper reject N (16*N) 6 X := by
-  unfold cacheHetero heteroUpper floorDeficit
-  apply Bool.eq_iff_iff.mpr
-  change decide (_ < _) = true ↔ decide (_ < _) = true
-  simp only [decide_eq_true_eq]
-  change 128*num X*(2^64+1)*_ < 243*X.prod*2^64*_ ↔ _
-  rw [Nat.mul_right_comm 128,Nat.mul_right_comm 243]
-  rfl
 
-def cacheTight (reject : ℕ → Bool) (s : Cache) (N : ℕ) : Bool :=
-  upperTest s N || cacheHetero reject s N
 
-def TightPrefix (reject : ℕ → Bool) (X : List ℕ) (N : ℕ) : Prop :=
-  ∀ (Q : Finset ℕ) (_ : Rules Q), (∀ p ∈ Q, reject p = false) →
-    (∀ xs n, 4 ≤ n → Prefix Q xs n → heteroUpper reject n (16*n) 6 xs = false) →
-    Prefix Q X N → False
 
-theorem tightClose {reject : ℕ → Bool} {next : Cache → ℕ → ℕ}
-    (hnxt : ∀ s N, next s N = cacheNext reject s N) {fuel N : ℕ} {X : List ℕ} (hN : 4 ≤ N)
-    (ok : stateCheck next cacheMetric (cacheTight reject) fuel (cacheFrom X) N = true) :
-    TightPrefix reject X N := by
-  intro Q R hr ht h
-  apply stateSound R hr hnxt _ _ fuel X N hN h ok
-  · intro xs n hx
-    exact ⟨Nat.le_max_left .., prefix_metric R hx⟩
-  · intro xs n hn hx hu
-    have hh := ht xs n hn hx
-    have hcoarse : upperTest (cacheFrom xs) n = false := by
-      by_contra! hne
-      exact R.deficit xs n hn hx ((upperTest_eq xs n).mp (by simpa using hne))
-    simp [cacheTight,hcoarse,cacheHetero_eq,hh] at hu
 
-theorem tightJump {reject : ℕ → Bool} {N M : ℕ} {X : List ℕ} (hN : 4 ≤ N)
-    (step : cacheNext reject (cacheFrom X) (cacheMetric (cacheFrom X) N) = M)
-    (child : TightPrefix reject X M) : TightPrefix reject X N := by
-  intro Q R hr ht h
-  apply child Q R hr ht
-  rw [← step,cacheNext_eq]
-  exact prefix_jump R hr (hN.trans (Nat.le_max_left ..)) (prefix_metric R h)
 
-theorem tightSplit {reject : ℕ → Bool} {N : ℕ} {X : List ℕ}
-    (yes : TightPrefix reject (N::X) (N+1)) (no : TightPrefix reject X (N+1)) :
-    TightPrefix reject X N := by
-  intro Q R hr ht h
-  by_cases hn : N ∈ Q
-  · exact yes Q R hr ht (prefix_include h hn)
-  · exact no Q R hr ht (prefix_exclude h hn)
 
-theorem tightMetric {reject : ℕ → Bool} {N M : ℕ} {X : List ℕ}
-    (step : cacheMetric (cacheFrom X) N = M) (child : TightPrefix reject X M) :
-    TightPrefix reject X N := by
-  intro Q R hr ht h
-  apply child Q R hr ht
-  rw [← step]
-  exact prefix_metric R h
 
 end Search243
 
@@ -3347,58 +2484,13 @@ section
 
 namespace Search243
 
-def flexHetero (reject : ℕ → Bool) (cap : ℕ) (s : Cache) (N : ℕ) : Bool :=
-  let rows := RootFloor.table reject N cap 6 s.avail s.budget
-  let lo := fun t => RootFloor.lookup cap t rows
-  let values := s.avail.map lo
-  decide (s.num*(2^64+1)*tailNumer values (lo 3) (lo 0) s.budget <
-    s.den*2^64*tailDenom values (lo 3) (lo 0) s.budget)
 
-theorem flexHetero_eq (reject : ℕ → Bool) (cap : ℕ) (X : List ℕ) (N : ℕ) :
-    flexHetero reject cap (cacheFrom X) N = heteroUpper reject N cap 6 X := by
-  unfold flexHetero heteroUpper floorDeficit
-  apply Bool.eq_iff_iff.mpr
-  change decide (_ < _) = true ↔ decide (_ < _) = true
-  simp only [decide_eq_true_eq]
-  change 128*num X*(2^64+1)*_ < 243*X.prod*2^64*_ ↔ _
-  rw [Nat.mul_right_comm 128,Nat.mul_right_comm 243]
-  rfl
 
-def FlexibleOracle (Q : Finset ℕ) (reject : ℕ → Bool) : Prop :=
-  ∀ xs n cap, 4 ≤ n → n ≤ cap → Prefix Q xs n → heteroUpper reject n cap 6 xs = false
 
-def FlexiblePrefix (reject : ℕ → Bool) (X : List ℕ) (N : ℕ) : Prop :=
-  ∀ (Q : Finset ℕ) (_ : Rules Q), (∀ p ∈ Q, reject p = false) →
-    FlexibleOracle Q reject → Prefix Q X N → False
 
-theorem flexHetero_false {Q : Finset ℕ} {reject : ℕ → Bool} (ht : FlexibleOracle Q reject)
-    {X : List ℕ} {N cap : ℕ} (hn : 4 ≤ N) (hl : N ≤ cap) (h : Prefix Q X N) :
-    flexHetero reject cap (cacheFrom X) N = false :=
-  (flexHetero_eq ..).trans (ht X N cap hn hl h)
 
-theorem flexJump {reject : ℕ → Bool} {N M : ℕ} {X : List ℕ} (hN : 4 ≤ N)
-    (step : cacheNext reject (cacheFrom X) (cacheMetric (cacheFrom X) N) = M)
-    (child : FlexiblePrefix reject X M) : FlexiblePrefix reject X N := by
-  intro Q R hr ht h
-  apply child Q R hr ht
-  rw [← step,cacheNext_eq]
-  exact prefix_jump R hr (hN.trans (Nat.le_max_left ..)) (prefix_metric R h)
 
-theorem flexSplit {reject : ℕ → Bool} {N : ℕ} {X : List ℕ}
-    (yes : FlexiblePrefix reject (N::X) (N+1)) (no : FlexiblePrefix reject X (N+1)) :
-    FlexiblePrefix reject X N := by
-  intro Q R hr ht h
-  by_cases hn : N ∈ Q
-  · exact yes Q R hr ht (prefix_include h hn)
-  · exact no Q R hr ht (prefix_exclude h hn)
 
-theorem flexMetric {reject : ℕ → Bool} {N M : ℕ} {X : List ℕ}
-    (step : cacheMetric (cacheFrom X) N = M) (child : FlexiblePrefix reject X M) :
-    FlexiblePrefix reject X N := by
-  intro Q R hr ht h
-  apply child Q R hr ht
-  rw [← step]
-  exact prefix_metric R h
 
 end Search243
 
@@ -3478,12 +2570,7 @@ theorem threes_fold_eq (reject : ℕ → Bool) (N k : ℕ) (zs : List ℕ) (stop
     rw [List.foldl_cons, List.flatMap_cons, firstAllowed_append_scan, ih, scanThrees_eq]
     simp only [Nat.mul_left_comm (3^_) 2]
 
-def foldNext (reject : ℕ → Bool) (s : Cache) (N : ℕ) : ℕ :=
-  (products N s.avail).foldl (fun stop z => scanThrees reject N (s.budget+1) (2*z) stop) (2*N-1)
 
-theorem foldNext_eq (reject : ℕ → Bool) (s : Cache) (N : ℕ) :
-    foldNext reject s N = cacheNext reject s N :=
-  threes_fold_eq reject N s.budget (products N s.avail) (2*N-1)
 
 def subsetScan (f : ℕ → ℕ → ℕ) (N : ℕ) : List ℕ → ℕ → ℕ → ℕ
   | [], a, s => f a s
@@ -3553,21 +2640,7 @@ theorem subsetScan_eq (f : ℕ → ℕ → ℕ) {N : ℕ} (hn : 0<N) (O : List �
   intro t z hz
   simp [(scanProdBounds hn hp z hz).2]
 
-def fusedNext (reject : ℕ → Bool) (s : Cache) (N : ℕ) : ℕ :=
-  if N = 0 ∨ 0 ∈ s.avail then foldNext reject s N else
-    subsetScan (fun z stop => scanThrees reject N (s.budget+1) (2*z) stop) N s.avail 1 (2*N-1)
 
-theorem fusedNext_eq (reject : ℕ → Bool) (s : Cache) (N : ℕ) :
-    fusedNext reject s N = cacheNext reject s N := by
-  rw [← foldNext_eq, fusedNext]
-  split
-  · rfl
-  · rename_i h
-    apply subsetScan_eq
-    · omega
-    · intro q hq
-      by_contra! he
-      exact h (Or.inr (show 0 ∈ s.avail by simpa [show q = 0 by omega] using hq))
 
 end Search243
 
@@ -3868,31 +2941,9 @@ theorem floor_small_label (reject : ℕ → Bool) (N cap fuel k tag : ℕ) (hsma
     rw [RootFloor.lookup_cons_other reject N cap fuel r rs k hr hhead tag (by omega)]
     exact ih htail (fun q hq => hp q (List.mem_cons_of_mem r hq))
 
-def fastFlexHetero (reject : ℕ → Bool) (cap : ℕ) (s : Cache) (N : ℕ) : Bool :=
-  if s.avail.Pairwise (· > ·) ∧ (s.avail.all fun q => decide (3 < q)) = true then
-    let emptyRows := RootFloor.table reject N cap 6 [] s.budget
-    let v := groupedFloors reject N cap 6 s.budget s.avail
-    let u := RootFloor.lookup cap 3 emptyRows
-    let m := RootFloor.lookup cap 0 emptyRows
-    decide (s.num*(2^64+1)*tailNumer v u m s.budget < s.den*2^64*tailDenom v u m s.budget)
-  else flexHetero reject cap s N
 
-theorem fastFlexHetero_eq (reject : ℕ → Bool) (cap : ℕ) (s : Cache) (N : ℕ) :
-    fastFlexHetero reject cap s N = flexHetero reject cap s N := by
-  rw [fastFlexHetero]
-  split
-  · rename_i h
-    have hp : ∀ q ∈ s.avail, 3 < q := by simpa using List.all_eq_true.mp h.2
-    simp only [flexHetero, groupedFloors_eq _ _ _ _ _ _ h.1 hp,
-      floor_small_label reject N cap 6 s.budget 3 (by decide) s.avail h.1 hp,
-      floor_small_label reject N cap 6 s.budget 0 (by decide) s.avail h.1 hp]
-  · rfl
 
-def fastHetero (reject : ℕ → Bool) (s : Cache) (N : ℕ) : Bool :=
-  fastFlexHetero reject (16*N) s N
 
-theorem fastHetero_eq (reject : ℕ → Bool) (s : Cache) (N : ℕ) :
-    fastHetero reject s N = cacheHetero reject s N := fastFlexHetero_eq reject (16*N) s N
 
 end Search243
 
@@ -4000,23 +3051,7 @@ theorem tightGroupedFloors_eq (reject : ℕ → Bool) (N cap fuel k : ℕ) (rs :
     have ht : ∀ y ∈ qs, 0<y := fun y hy => pos y (List.mem_cons_of_mem q hy)
     simp only [tightGroupedFloors, groupedFloors, ih ht, tightOrdinary_eq _ _ _ _ _ _ _ ht]
 
-def tightFlexHetero (reject : ℕ → Bool) (cap : ℕ) (s : Cache) (N : ℕ) : Bool :=
-  if s.avail.Pairwise (· > ·) ∧ (s.avail.all fun q => decide (3 < q)) = true then
-    let specialRows := RootFloor.table reject N cap 6 [] s.budget
-    let v := tightGroupedFloors reject N cap 6 s.budget s.avail
-    let u := RootFloor.lookup cap 3 specialRows
-    let m := RootFloor.lookup cap 0 specialRows
-    decide (s.num*(2^64+1)*tailNumer v u m s.budget < s.den*2^64*tailDenom v u m s.budget)
-  else flexHetero reject cap s N
 
-theorem tightFlexHetero_eq (reject : ℕ → Bool) (cap : ℕ) (s : Cache) (N : ℕ) :
-    tightFlexHetero reject cap s N = flexHetero reject cap s N := by
-  rw [← fastFlexHetero_eq, tightFlexHetero, fastFlexHetero]
-  split
-  · rename_i h
-    have hp : ∀ q ∈ s.avail, 3 < q := by simpa using List.all_eq_true.mp h.2
-    rw [tightGroupedFloors_eq _ _ _ _ _ _ (fun q hq => lt_trans (by decide) (hp q hq))]
-  · rfl
 
 end Search243
 
@@ -4210,1285 +3245,713 @@ abbrev Missing (t : ℕ) := Block (fastOps (reject t) (2^90) 1) (OneCache.fromPr
 
 
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private theorem skip {b : Bool} {P : Prop} (no : b=false) (yes : b=true) : P := by
   rw [no] at yes
   contradiction
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private structure Checked (t : ℕ) (state : OneCache.State) (cutoff : ℕ) : Type where
   exclusion : Block (fastOps (reject t) (2^90) 1) state cutoff
 
 
 namespace T5
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s0 : OneCache.State := ⟨128,243,[],4,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p0 : Checked 5 s0 5 :=
   ⟨blockTape _ _ 10 0x40909099090990909999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem root : Missing 5 := p0.exclusion
 end T5
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem absent_5 : Missing 5 := T5.root
 
 namespace T7
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s0 : OneCache.State := ⟨128,243,[],4,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p0 : Checked 7 s0 5 :=
   ⟨blockTape _ _ 8 0x4090906426424266 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem root : Missing 7 := p0.exclusion
 end T7
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem absent_7 : Missing 7 := T7.root
 
 namespace T11
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s0 : OneCache.State := ⟨128,243,[],4,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s1 : OneCache.State := ⟨768,1215,[],3,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s2 : OneCache.State := ⟨768,1215,[5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s3 : OneCache.State := ⟨6144,8505,[7,5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s4 : OneCache.State := ⟨86016,110565,[13,5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s5 : OneCache.State := ⟨1548288,1879605,[17,13,5],1,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s6 : OneCache.State := ⟨30965760,35712495,[19,17,13],1,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s7 : OneCache.State := ⟨990904320,1107087345,[31,19,17,13],1,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s8 : OneCache.State := ⟨37654364160,40962231765,[37,31,17,13],1,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s9 : OneCache.State := ⟨1807409479680,1925224892955,[37,31,17,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s10 : OneCache.State := ⟨112059387740160,117438718470255,[61,37,17,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s11 : OneCache.State := ⟨7620038366330880,7868394137507085,[67,61,37,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s12 : OneCache.State := ⟨563882839108485120,574392772038017205,[73,67,61,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s13 : OneCache.State := ⟨58643815267282452480,59162455519915772115,[103,73,67,61],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s14 : OneCache.State := ⟨7506408354212153917440,7513631851029303058605,[127,103,73,67,61],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s15 : OneCache.State := ⟨14652509107422124446842880,14659095741358170267338355,[1951,127,103,73,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s16 : OneCache.State := ⟨120033354608002043468536872960,120072653217464772659768465805,[8191,1951,127,103,73,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s17 : OneCache.State := ⟨1121591665457171094170008540938240,1121838799010773370960216776016115,[9343,8191,1951,127,103,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p0 : Checked 11 s1 6 :=
   ⟨blockTape _ _ 10 0x425090909999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p1 : Checked 11 s17 9344 :=
   ⟨blockTape _ _ 40 0x424242664240999092409640965090990099910640909109666664509109025665999999944196666666441964425942509099090999640990166659999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p2 : Checked 11 s16 9344 :=
   ⟨blockTape _ _ 17 0x42409266409909090259999909009999090259999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p3 : Checked 11 s16 9343 :=
   ⟨blockSplit (L:=9343) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p1.exclusion) p2.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p4 : Checked 11 s16 8192 :=
   ⟨blockJump (M:=9343) (by decide +kernel) p3.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p5 : Checked 11 s15 8192 :=
   ⟨blockTape _ _ 8 0x109099099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p6 : Checked 11 s15 8191 :=
   ⟨blockSplit (L:=8191) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p4.exclusion) p5.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p7 : Checked 11 s15 4449 :=
   ⟨blockJump (M:=8191) (by decide +kernel) p6.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p8 : Checked 11 s15 1952 :=
   ⟨blockJump (M:=4449) (by decide +kernel) p7.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p9 : Checked 11 s14 1952 :=
   ⟨blockTape _ _ 17 0x1094099092419264099241906666659 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p10 : Checked 11 s14 1951 :=
   ⟨blockSplit (L:=1951) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p8.exclusion) p9.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p11 : Checked 11 s14 128 :=
   ⟨blockJump (M:=1951) (by decide +kernel) p10.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p12 : Checked 11 s13 128 :=
   ⟨blockTape _ _ 4 0x45 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p13 : Checked 11 s13 127 :=
   ⟨blockSplit (L:=127) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p11.exclusion) p12.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p14 : Checked 11 s13 104 :=
   ⟨blockJump (M:=127) (by decide +kernel) p13.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p15 : Checked 11 s12 104 :=
   ⟨blockTape _ _ 4 0x109 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p16 : Checked 11 s12 103 :=
   ⟨blockSplit (L:=103) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p14.exclusion) p15.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p17 : Checked 11 s12 74 :=
   ⟨blockJump (M:=103) (by decide +kernel) p16.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p18 : Checked 11 s11 74 :=
   ⟨blockTape _ _ 6 0x109099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p19 : Checked 11 s11 73 :=
   ⟨blockSplit (L:=73) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p17.exclusion) p18.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p20 : Checked 11 s11 68 :=
   ⟨blockJump (M:=73) (by decide +kernel) p19.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p21 : Checked 11 s10 68 :=
   ⟨blockTape _ _ 10 0x40990905999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p22 : Checked 11 s10 67 :=
   ⟨blockSplit (L:=67) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p20.exclusion) p21.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p23 : Checked 11 s10 62 :=
   ⟨blockJump (M:=67) (by decide +kernel) p22.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p24 : Checked 11 s9 62 :=
   ⟨blockTape _ _ 10 0x100999090909999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p25 : Checked 11 s9 61 :=
   ⟨blockSplit (L:=61) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p23.exclusion) p24.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p26 : Checked 11 s9 48 :=
   ⟨blockJump (M:=61) (by decide +kernel) p25.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p27 : Checked 11 s8 48 :=
   ⟨blockTape _ _ 14 0x102499106664249109902666409909099999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p28 : Checked 11 s8 47 :=
   ⟨blockSplit (L:=47) (by decide +kernel) (fun _ => p26.exclusion) (skip (by decide +kernel)) p27.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p29 : Checked 11 s8 38 :=
   ⟨blockJump (M:=47) (by decide +kernel) p28.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p30 : Checked 11 s7 38 :=
   ⟨blockTape _ _ 12 0x10906642424099999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p31 : Checked 11 s7 37 :=
   ⟨blockSplit (L:=37) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p29.exclusion) p30.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p32 : Checked 11 s7 32 :=
   ⟨blockJump (M:=37) (by decide +kernel) p31.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p33 : Checked 11 s6 32 :=
   ⟨blockTape _ _ 10 0x102409999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p34 : Checked 11 s6 31 :=
   ⟨blockSplit (L:=31) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p32.exclusion) p33.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p35 : Checked 11 s6 20 :=
   ⟨blockJump (M:=31) (by decide +kernel) p34.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p36 : Checked 11 s5 20 :=
   ⟨blockTape _ _ 7 0x419099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p37 : Checked 11 s5 19 :=
   ⟨blockSplit (L:=19) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p35.exclusion) p36.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p38 : Checked 11 s5 18 :=
   ⟨blockJump (M:=19) (by decide +kernel) p37.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p39 : Checked 11 s4 18 :=
   ⟨blockTape _ _ 14 0x1009909099009909026424264099090999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p40 : Checked 11 s4 17 :=
   ⟨blockSplit (L:=17) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p38.exclusion) p39.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p41 : Checked 11 s4 14 :=
   ⟨blockJump (M:=17) (by decide +kernel) p40.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p42 : Checked 11 s3 14 :=
   ⟨blockTape _ _ 14 0x424240090999901999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p43 : Checked 11 s3 13 :=
   ⟨blockSplit (L:=13) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p41.exclusion) p42.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p44 : Checked 11 s3 8 :=
   ⟨blockJump (M:=13) (by decide +kernel) p43.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p45 : Checked 11 s2 8 :=
   ⟨blockTape _ _ 5 0x425 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p46 : Checked 11 s2 7 :=
   ⟨blockSplit (L:=7) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p44.exclusion) p45.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p47 : Checked 11 s2 6 :=
   ⟨blockJump (M:=7) (by decide +kernel) p46.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p48 : Checked 11 s0 6 :=
   ⟨blockTape _ _ 8 0x4090999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p49 : Checked 11 s0 5 :=
   ⟨blockSplit (L:=5) (by decide +kernel) (fun _ => p0.exclusion) (fun _ => p47.exclusion) p48.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem root : Missing 11 := p49.exclusion
 end T11
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem absent_11 : Missing 11 := T11.root
 
 namespace T13
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s0 : OneCache.State := ⟨128,243,[],4,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s1 : OneCache.State := ⟨768,1215,[],3,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s2 : OneCache.State := ⟨768,1215,[5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s3 : OneCache.State := ⟨6144,8505,[7,5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s4 : OneCache.State := ⟨73728,93555,[7,5],2,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s5 : OneCache.State := ⟨73728,93555,[11,7,5],2,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p0 : Checked 13 s1 6 :=
   ⟨blockTape _ _ 14 0x4242642409264099999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p1 : Checked 13 s4 12 :=
   ⟨blockTape _ _ 20 0x4092642640926424909909099009999090266666642402642409990264240999999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p2 : Checked 13 s5 12 :=
   ⟨blockTape _ _ 22 0x10026409990902499902409026424266409091026664090999090999100999026424099990099024242664240926640990924242666664099026642409990264242666640990266402664240999999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p3 : Checked 13 s3 12 :=
   ⟨blockTape _ _ 14 0x424240090999901999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p4 : Checked 13 s3 11 :=
   ⟨blockSplit (L:=11) (by decide +kernel) (fun _ => p1.exclusion) (fun _ => p2.exclusion) p3.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p5 : Checked 13 s3 8 :=
   ⟨blockJump (M:=11) (by decide +kernel) p4.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p6 : Checked 13 s2 8 :=
   ⟨blockTape _ _ 7 0x42419099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p7 : Checked 13 s2 7 :=
   ⟨blockSplit (L:=7) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p5.exclusion) p6.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p8 : Checked 13 s2 6 :=
   ⟨blockJump (M:=7) (by decide +kernel) p7.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p9 : Checked 13 s0 6 :=
   ⟨blockTape _ _ 8 0x40909090999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p10 : Checked 13 s0 5 :=
   ⟨blockSplit (L:=5) (by decide +kernel) (fun _ => p0.exclusion) (fun _ => p8.exclusion) p9.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem root : Missing 13 := p10.exclusion
 end T13
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem absent_13 : Missing 13 := T13.root
 
 namespace T19
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s0 : OneCache.State := ⟨128,243,[],4,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s1 : OneCache.State := ⟨768,1215,[],3,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s2 : OneCache.State := ⟨6144,8505,[7],3,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s3 : OneCache.State := ⟨73728,93555,[11,7],2,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s4 : OneCache.State := ⟨1032192,1216215,[13,11],2,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s5 : OneCache.State := ⟨18579456,20675655,[17,13,11],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s6 : OneCache.State := ⟨594542592,640945305,[31,17,13,11],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s7 : OneCache.State := ⟨26159874048,27560648115,[43,31,17,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s8 : OneCache.State := ⟨1621912190976,1681199535015,[61,43,17,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s9 : OneCache.State := ⟨110290028986368,112640368846005,[67,61,43,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s10 : OneCache.State := ⟨11470163014582272,11601957991138515,[103,67,61,43],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s11 : OneCache.State := ⟨1468180865866530816,1473448664874591405,[127,103,67,61,43],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s12 : OneCache.State := ⟨716472262542867038208,717569499793926014235,[487,127,103,67,43],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s13 : OneCache.State := ⟨590373144335322439483392,590559698330401109715405,[823,487,127,67,43],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s14 : OneCache.State := ⟨3249413786421614706916589568,3249850019912197306763873715,[5503,823,487,127,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s15 : OneCache.State := ⟨26619197738365867679060701741056,26619521513100808139702889599565,[8191,5503,823,487,127,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s16 : OneCache.State := ⟨2935618364982464619382172309407137792,2935627451986270222454574367929627765,[110281,8191,5503,487,127],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s17 : OneCache.State := ⟨3489031485963091008429844298603692032,3489047304243636023678997442704584115,[131071,8191,5503,823,487,127,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s18 : OneCache.State := ⟨910748866843917572112459116953118938497024,910749506874020554896952381466620296122565,[261031,131071,8191,5503,823,127],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s19 : OneCache.State := ⟨914517020848757710401563348795610925891584,914517677962603681802525698704741246966765,[262111,131071,5503,823,487,127,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s20 : OneCache.State := ⟨950021405249918124503345444378202096009216,950022223330586921979483176681703094921005,[272287,131071,8191,5503,823,487],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s21 : OneCache.State := ⟨1539109481339926410366640355754449458692096,1539112970179082428217445104907945076897605,[441127,131071,8191,5503,487,127],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s22 : OneCache.State := ⟨1829257339712617058627666207626332488073216,1829262143999983199946590532243258291901005,[524287,131071,8191,5503,823,487,127,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s23 : OneCache.State := ⟨1917881199307013929884059380053413044455387168768,1917884407090350386034403003758847426368732989235,[1048447,524287,131071,5503,823,487,127,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s24 : OneCache.State := ⟨2011040360682152824514247680380127529676763145103736832,2011041806395949975335252060860425922409741456721111655,[1048573,1048447,131071,5503,823,487,127,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s25 : OneCache.State := ⟨2810955796627807296298683866223487816136051807226489401769984,2810955806349809433474577255840329797733362628287957748004455,[1397761,1048573,1048447,131071,823,487,67],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s26 : OneCache.State := ⟨768,1215,[5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s27 : OneCache.State := ⟨6144,8505,[7,5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s28 : OneCache.State := ⟨73728,93555,[7,5],2,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s29 : OneCache.State := ⟨73728,93555,[11,7,5],2,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p0 : Checked 19 s16 110282 :=
   ⟨blockTape _ _ 21 0x40190066666642424999100996402659991916499 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p1 : Checked 19 s18 261032 :=
   ⟨blockTape _ _ 6 0x4519 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p2 : Checked 19 s19 262112 :=
   ⟨blockTape _ _ 13 0x1090994426425266424099959 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p3 : Checked 19 s20 272288 :=
   ⟨blockTape _ _ 6 0x11099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p4 : Checked 19 s21 441128 :=
   ⟨blockTape _ _ 26 0x106419090640266402659966466640642566466444166599 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p5 : Checked 19 s25 1397762 :=
   ⟨blockTape _ _ 13 0x1026426409909099994190266424166659 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p6 : Checked 19 s24 1397762 :=
   ⟨blockTape _ _ 31 0x109099424916409910649990902666424266424199090999942426490924249909990909264641924419641999006666664099091424666642442499916665909026659991099094999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p7 : Checked 19 s24 1397761 :=
   ⟨blockSplit (L:=1397761) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p5.exclusion) p6.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p8 : Checked 19 s24 1048574 :=
   ⟨blockJump (M:=1397761) (by decide +kernel) p7.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p9 : Checked 19 s23 1048574 :=
   ⟨blockTape _ _ 24 0x1025911125966419090990942590640999419999909090266506419199990099642510659266599142424415999910664259964249090266424264241999909099665999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p10 : Checked 19 s23 1048573 :=
   ⟨blockSplit (L:=1048573) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p8.exclusion) p9.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p11 : Checked 19 s23 1048448 :=
   ⟨blockJump (M:=1048573) (by decide +kernel) p10.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p12 : Checked 19 s22 1048448 :=
   ⟨blockTape _ _ 29 0x10402666641909026424250666664425106659640992409909940990909990909990909909066642419999909099664099090999599999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p13 : Checked 19 s22 1048447 :=
   ⟨blockSplit (L:=1048447) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p11.exclusion) p12.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p14 : Checked 19 s22 524288 :=
   ⟨blockJump (M:=1048447) (by decide +kernel) p13.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p15 : Checked 19 s17 524288 :=
   ⟨blockTape _ _ 10 0x4009999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p16 : Checked 19 s17 524287 :=
   ⟨blockSplit (L:=524287) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p14.exclusion) p15.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p17 : Checked 19 s17 441128 :=
   ⟨blockJump (M:=524287) (by decide +kernel) p16.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p18 : Checked 19 s17 441127 :=
   ⟨blockSplit (L:=441127) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p4.exclusion) p17.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p19 : Checked 19 s17 272288 :=
   ⟨blockJump (M:=441127) (by decide +kernel) p18.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p20 : Checked 19 s17 272287 :=
   ⟨blockSplit (L:=272287) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p3.exclusion) p19.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p21 : Checked 19 s17 262112 :=
   ⟨blockJump (M:=272287) (by decide +kernel) p20.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p22 : Checked 19 s17 262111 :=
   ⟨blockSplit (L:=262111) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p2.exclusion) p21.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p23 : Checked 19 s17 261032 :=
   ⟨blockJump (M:=262111) (by decide +kernel) p22.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p24 : Checked 19 s17 261031 :=
   ⟨blockSplit (L:=261031) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p1.exclusion) p23.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p25 : Checked 19 s17 131072 :=
   ⟨blockJump (M:=261031) (by decide +kernel) p24.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p26 : Checked 19 s15 131072 :=
   ⟨blockTape _ _ 24 0x424099909909026641066642400999901991999990199019999900999024099109009999999990099090649999026502666409940999099999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p27 : Checked 19 s15 131071 :=
   ⟨blockSplit (L:=131071) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p25.exclusion) p26.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p28 : Checked 19 s15 110282 :=
   ⟨blockJump (M:=131071) (by decide +kernel) p27.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p29 : Checked 19 s15 110281 :=
   ⟨blockSplit (L:=110281) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p0.exclusion) p28.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p30 : Checked 19 s15 8192 :=
   ⟨blockJump (M:=110281) (by decide +kernel) p29.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p31 : Checked 19 s14 8192 :=
   ⟨blockTape _ _ 10 0x4250909659 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p32 : Checked 19 s14 8191 :=
   ⟨blockSplit (L:=8191) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p30.exclusion) p31.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p33 : Checked 19 s14 5504 :=
   ⟨blockJump (M:=8191) (by decide +kernel) p32.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p34 : Checked 19 s13 5504 :=
   ⟨blockTape _ _ 14 0x10096425090965999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p35 : Checked 19 s13 5503 :=
   ⟨blockSplit (L:=5503) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p33.exclusion) p34.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p36 : Checked 19 s13 824 :=
   ⟨blockJump (M:=5503) (by decide +kernel) p35.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p37 : Checked 19 s12 824 :=
   ⟨blockTape _ _ 9 0x101965 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p38 : Checked 19 s12 823 :=
   ⟨blockSplit (L:=823) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p36.exclusion) p37.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p39 : Checked 19 s12 488 :=
   ⟨blockJump (M:=823) (by decide +kernel) p38.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p40 : Checked 19 s11 488 :=
   ⟨blockTape _ _ 9 0x402659 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p41 : Checked 19 s11 487 :=
   ⟨blockSplit (L:=487) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p39.exclusion) p40.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p42 : Checked 19 s11 128 :=
   ⟨blockJump (M:=487) (by decide +kernel) p41.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p43 : Checked 19 s10 128 :=
   ⟨blockTape _ _ 2 0x4 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p44 : Checked 19 s10 127 :=
   ⟨blockSplit (L:=127) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p42.exclusion) p43.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p45 : Checked 19 s10 104 :=
   ⟨blockJump (M:=127) (by decide +kernel) p44.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p46 : Checked 19 s9 104 :=
   ⟨blockTape _ _ 4 0x109 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p47 : Checked 19 s9 103 :=
   ⟨blockSplit (L:=103) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p45.exclusion) p46.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p48 : Checked 19 s9 68 :=
   ⟨blockJump (M:=103) (by decide +kernel) p47.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p49 : Checked 19 s8 68 :=
   ⟨blockTape _ _ 6 0x109099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p50 : Checked 19 s8 67 :=
   ⟨blockSplit (L:=67) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p48.exclusion) p49.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p51 : Checked 19 s8 62 :=
   ⟨blockJump (M:=67) (by decide +kernel) p50.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p52 : Checked 19 s7 62 :=
   ⟨blockTape _ _ 8 0x4099090999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p53 : Checked 19 s7 61 :=
   ⟨blockSplit (L:=61) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p51.exclusion) p52.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p54 : Checked 19 s7 44 :=
   ⟨blockJump (M:=61) (by decide +kernel) p53.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p55 : Checked 19 s6 44 :=
   ⟨blockTape _ _ 10 0x4242409999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p56 : Checked 19 s6 43 :=
   ⟨blockSplit (L:=43) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p54.exclusion) p55.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p57 : Checked 19 s6 32 :=
   ⟨blockJump (M:=43) (by decide +kernel) p56.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p58 : Checked 19 s5 32 :=
   ⟨blockTape _ _ 4 0x109 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p59 : Checked 19 s5 31 :=
   ⟨blockSplit (L:=31) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p57.exclusion) p58.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p60 : Checked 19 s5 18 :=
   ⟨blockJump (M:=31) (by decide +kernel) p59.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p61 : Checked 19 s4 18 :=
   ⟨blockTape _ _ 14 0x102640990990909900999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p62 : Checked 19 s4 17 :=
   ⟨blockSplit (L:=17) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p60.exclusion) p61.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p63 : Checked 19 s4 14 :=
   ⟨blockJump (M:=17) (by decide +kernel) p62.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p64 : Checked 19 s3 14 :=
   ⟨blockTape _ _ 10 0x4092640999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p65 : Checked 19 s3 13 :=
   ⟨blockSplit (L:=13) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p63.exclusion) p64.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p66 : Checked 19 s3 12 :=
   ⟨blockJump (M:=13) (by decide +kernel) p65.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p67 : Checked 19 s2 12 :=
   ⟨blockTape _ _ 8 0x109090999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p68 : Checked 19 s2 11 :=
   ⟨blockSplit (L:=11) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p66.exclusion) p67.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p69 : Checked 19 s2 8 :=
   ⟨blockJump (M:=11) (by decide +kernel) p68.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p70 : Checked 19 s1 8 :=
   ⟨blockTape _ _ 6 0x109099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p71 : Checked 19 s1 7 :=
   ⟨blockSplit (L:=7) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p69.exclusion) p70.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p72 : Checked 19 s1 6 :=
   ⟨blockJump (M:=7) (by decide +kernel) p71.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p73 : Checked 19 s28 12 :=
   ⟨blockTape _ _ 48 0x1024990990990909099240266499902409999900266409099990909019999026424409025909409645009909024096659999665999999999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p74 : Checked 19 s29 12 :=
   ⟨blockTape _ _ 27 0x1002640999090249994090264066424241992400999926419109099990909902644242666409990099902642402666664099999910906644099909090999999090909902426642424266666659 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p75 : Checked 19 s27 12 :=
   ⟨blockTape _ _ 12 0x10909240264242641909999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p76 : Checked 19 s27 11 :=
   ⟨blockSplit (L:=11) (by decide +kernel) (fun _ => p73.exclusion) (fun _ => p74.exclusion) p75.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p77 : Checked 19 s27 8 :=
   ⟨blockJump (M:=11) (by decide +kernel) p76.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p78 : Checked 19 s26 8 :=
   ⟨blockTape _ _ 6 0x424099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p79 : Checked 19 s26 7 :=
   ⟨blockSplit (L:=7) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p77.exclusion) p78.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p80 : Checked 19 s26 6 :=
   ⟨blockJump (M:=7) (by decide +kernel) p79.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p81 : Checked 19 s0 6 :=
   ⟨blockTape _ _ 10 0x40909099090990909999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p82 : Checked 19 s0 5 :=
   ⟨blockSplit (L:=5) (by decide +kernel) (fun _ => p72.exclusion) (fun _ => p80.exclusion) p81.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem root : Missing 19 := p82.exclusion
 end T19
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem absent_19 : Missing 19 := T19.root
 
 namespace T31
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s0 : OneCache.State := ⟨128,243,[],4,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s1 : OneCache.State := ⟨768,1215,[],3,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s2 : OneCache.State := ⟨768,1215,[5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s3 : OneCache.State := ⟨6144,8505,[7,5],3,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s4 : OneCache.State := ⟨73728,93555,[7,5],2,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s5 : OneCache.State := ⟨1032192,1216215,[13,5],2,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s6 : OneCache.State := ⟨18579456,20675655,[17,13,5],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s7 : OneCache.State := ⟨371589120,392837445,[19,17,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s8 : OneCache.State := ⟨14120386560,14534985465,[37,17,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s9 : OneCache.State := ⟨960186286080,973844026155,[67,37,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s10 : OneCache.State := ⟨1044908605440,1061053938945,[73,17,13],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s11 : OneCache.State := ⟨108670494965760,109288555711335,[103,73,17],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s12 : OneCache.State := ⟨29558374630686720,29617198597771785,[271,103,73],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s13 : OneCache.State := ⟨16020639049832202240,16022904441394535685,[541,103,73],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s14 : OneCache.State := ⟨131241075096225400750080,131243610279462641795835,[8191,541,103,73],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s15 : OneCache.State := ⟨9088181968263416551141539840,9088226281021949556436186245,[69247,8191,103,73],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s16 : OneCache.State := ⟨17202030195012455727114485760,17202231242939447922821889285,[131071,8191,541,103,73],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s17 : OneCache.State := ⟨2571772322275142181026524079063040,2571785177513176282805640913775355,[149503,131071,8191,541,103],0,false⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private abbrev s18 : OneCache.State := ⟨73728,93555,[11,7,5],2,true⟩
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p0 : Checked 31 s1 6 :=
   ⟨blockTape _ _ 15 0x42424264240994259999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p1 : Checked 31 s9 68 :=
   ⟨blockTape _ _ 24 0x1091902499099090909002659999994096425099999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p2 : Checked 31 s15 69248 :=
   ⟨blockTape _ _ 23 0x100999090909066664242426642426426499994252640966459 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p3 : Checked 31 s17 149504 :=
   ⟨blockTape _ _ 21 0x40909101996666516402596499 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p4 : Checked 31 s16 149504 :=
   ⟨blockTape _ _ 34 0x1094240099999909404099966466640266502510642514240999596641666416424099909009999902642424266640990919909199990909909099949911266426666645999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p5 : Checked 31 s16 149503 :=
   ⟨blockSplit (L:=149503) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p3.exclusion) p4.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p6 : Checked 31 s16 131072 :=
   ⟨blockJump (M:=149503) (by decide +kernel) p5.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p7 : Checked 31 s14 131072 :=
   ⟨blockTape _ _ 15 0x100999026640266425026411999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p8 : Checked 31 s14 131071 :=
   ⟨blockSplit (L:=131071) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p6.exclusion) p7.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p9 : Checked 31 s14 69248 :=
   ⟨blockJump (M:=131071) (by decide +kernel) p8.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p10 : Checked 31 s14 69247 :=
   ⟨blockSplit (L:=69247) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p2.exclusion) p9.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p11 : Checked 31 s14 8192 :=
   ⟨blockJump (M:=69247) (by decide +kernel) p10.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p12 : Checked 31 s13 8192 :=
   ⟨blockTape _ _ 17 0x40265642402599025906506666659 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p13 : Checked 31 s13 8191 :=
   ⟨blockSplit (L:=8191) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p11.exclusion) p12.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p14 : Checked 31 s13 542 :=
   ⟨blockJump (M:=8191) (by decide +kernel) p13.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p15 : Checked 31 s12 542 :=
   ⟨blockTape _ _ 8 0x40959 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p16 : Checked 31 s12 541 :=
   ⟨blockSplit (L:=541) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p14.exclusion) p15.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p17 : Checked 31 s12 272 :=
   ⟨blockJump (M:=541) (by decide +kernel) p16.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p18 : Checked 31 s11 272 :=
   ⟨blockTape _ _ 2 0x4 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p19 : Checked 31 s11 271 :=
   ⟨blockSplit (L:=271) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p17.exclusion) p18.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p20 : Checked 31 s11 104 :=
   ⟨blockJump (M:=271) (by decide +kernel) p19.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p21 : Checked 31 s10 104 :=
   ⟨blockTape _ _ 12 0x40096659 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p22 : Checked 31 s10 103 :=
   ⟨blockSplit (L:=103) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p20.exclusion) p21.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p23 : Checked 31 s10 74 :=
   ⟨blockJump (M:=103) (by decide +kernel) p22.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p24 : Checked 31 s8 74 :=
   ⟨blockTape _ _ 10 0x42406599 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p25 : Checked 31 s8 73 :=
   ⟨blockSplit (L:=73) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p23.exclusion) p24.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p26 : Checked 31 s8 68 :=
   ⟨blockJump (M:=73) (by decide +kernel) p25.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p27 : Checked 31 s8 67 :=
   ⟨blockSplit (L:=67) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p1.exclusion) p26.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p28 : Checked 31 s8 38 :=
   ⟨blockJump (M:=67) (by decide +kernel) p27.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p29 : Checked 31 s7 38 :=
   ⟨blockTape _ _ 8 0x4099090999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p30 : Checked 31 s7 37 :=
   ⟨blockSplit (L:=37) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p28.exclusion) p29.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p31 : Checked 31 s7 20 :=
   ⟨blockJump (M:=37) (by decide +kernel) p30.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p32 : Checked 31 s6 20 :=
   ⟨blockTape _ _ 2 0x4 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p33 : Checked 31 s6 19 :=
   ⟨blockSplit (L:=19) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p31.exclusion) p32.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p34 : Checked 31 s6 18 :=
   ⟨blockJump (M:=19) (by decide +kernel) p33.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p35 : Checked 31 s5 18 :=
   ⟨blockTape _ _ 14 0x4249092409902664099090999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p36 : Checked 31 s5 17 :=
   ⟨blockSplit (L:=17) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p34.exclusion) p35.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p37 : Checked 31 s5 14 :=
   ⟨blockJump (M:=17) (by decide +kernel) p36.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p38 : Checked 31 s4 14 :=
   ⟨blockTape _ _ 12 0x4024999099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p39 : Checked 31 s4 13 :=
   ⟨blockSplit (L:=13) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p37.exclusion) p38.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p40 : Checked 31 s4 12 :=
   ⟨blockJump (M:=13) (by decide +kernel) p39.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p41 : Checked 31 s18 12 :=
   ⟨blockTape _ _ 24 0x409024090264242666409026442644096419412650924249966424242664240999090990902666642426424199909099090490966664241266409264242491999999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p42 : Checked 31 s3 12 :=
   ⟨blockTape _ _ 16 0x42440266402409999999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p43 : Checked 31 s3 11 :=
   ⟨blockSplit (L:=11) (by decide +kernel) (fun _ => p40.exclusion) (fun _ => p41.exclusion) p42.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p44 : Checked 31 s3 8 :=
   ⟨blockJump (M:=11) (by decide +kernel) p43.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p45 : Checked 31 s2 8 :=
   ⟨blockTape _ _ 6 0x10099 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p46 : Checked 31 s2 7 :=
   ⟨blockSplit (L:=7) (by decide +kernel) (skip (by decide +kernel)) (fun _ => p44.exclusion) p45.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p47 : Checked 31 s2 6 :=
   ⟨blockJump (M:=7) (by decide +kernel) p46.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p48 : Checked 31 s0 6 :=
   ⟨blockTape _ _ 10 0x102409910990909999 (by decide +kernel)⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 private def p49 : Checked 31 s0 5 :=
   ⟨blockSplit (L:=5) (by decide +kernel) (fun _ => p0.exclusion) (fun _ => p47.exclusion) p48.exclusion⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem root : Missing 31 := p49.exclusion
 end T31
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem absent_31 : Missing 31 := T31.root
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem member_of_missing {Q : Finset ℕ} {t d : ℕ}
     (res : Family.Support (2^90) Q {d}) (cost : (d+1).factorization 3=1)
     (block : Missing t) : t ∈ Q := by
@@ -5499,8 +3962,6 @@ theorem member_of_missing {Q : Finset ℕ} {t d : ℕ}
   simp only [mem_insert,mem_singleton,not_or] at ex
   exact reject_false pr (fun e => absent (e ▸ hp)) ex.1 ex.2.1 ex.2.2
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000000 in
 theorem mandatory {Q : Finset ℕ} {d : ℕ} (res : Family.Support (2^90) Q {d})
     (cost : (d+1).factorization 3=1) : ({5,7,11,13,19,31}:Finset ℕ) ⊆ Q := by
   intro t ht
@@ -5728,8 +4189,6 @@ open Finset LockCheck
 private abbrev o := fastOps FermatChargeScreen.reject (2^90) 1
 private abbrev s := OneCache.fromPrefix OneRouting.base []
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 100000000 in
 private theorem tail_absent : Block o s 44 :=
   blockTape _ _ 22 0x424242409990099026409090990909999092424990909901906664266640992409926449092426499099090992424924249905999099999 (by decide +kernel)
 
@@ -5876,16 +4335,6 @@ section
 namespace OMA.CompositeLocks
 open Finset
 
-def OneLockGap (H : ℕ) : Prop :=
-  ∀ (Q D : Finset ℕ) (N : ℕ),
-    (∀ p ∈ Q, p.Prime ∧ 3 < p ∧ p ∉ ({23,137,547} : Finset ℕ)) →
-    D ⊆ Q → D.card = 1 → (∀ d ∈ D, d % 3 = 2) →
-    (∏ d ∈ D, d) * (∏ p ∈ Q, (p+1)) ∣ 2^N * 81 * (∏ p ∈ Q, p) →
-    (243/128 : ℚ) * ((H : ℚ)/(H+1)) ≤ (∏ p ∈ Q, (((p : ℚ)+1)/p)) →
-    (∏ p ∈ Q, (((p : ℚ)+1)/p)) < (243/128 : ℚ) →
-    False
-
-/-- Every reserved label has already spent its only copy in the supplier balance. -/
 theorem locked_labels_unused {D Q : Finset ℕ} (sub : D ⊆ Q)
     (pr : ∀ p ∈ Q, p.Prime ∧ 3 < p)
     (charged : ∀ d ∈ D, d%3 = 2)

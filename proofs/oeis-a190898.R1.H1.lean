@@ -1,612 +1,138 @@
 import OMAReductions.R_oeis_a190898_R1
+import Mathlib
+-- Credit: @prathameshnium. Kernel-checked finite verification (decide +kernel): for every 0 < n ≤ 500 an offset e
+-- (16 bits each, packed into one natural number) gives p = n² + e; the kernel checks n² < p < (n+1)², p odd,
+-- p prime by trial division, and Euler's criterion n^((p-1)/2) ≡ 1 (mod p), which forces (n/p) = 1.
+-- Previous solution by @raysaeed: https://github.com/lefttosolve2/open-math-agents/pull/156527
+-- Credit: @jmillertasirio
+-- Following the Euler criterion approach of @prathameshnium, check seven-bit half-offsets.
+-- Extend the range to 800; p−n² ≤ 151 is optimal at n = 406.
 
--- Step oeis-a190898.R1.H1: for 1 ≤ n ≤ 500 there is an odd prime p with n² < p < (n+1)² and (n / p) = 1.
--- Certificates (p, x) with x² ≡ n (mod p); primality by a trial-division test proved equal to Nat.Prime.
+namespace ResidueWindow
 
-namespace OMA_a190898_H1
+-- For numbers above b, one gcd excludes every candidate divisor ≤ b.
+private def test (b n : ℕ) : Bool :=
+  if n ≤ b then decide n.Prime
+  else decide (2 ≤ n ∧ n < (b+1)*(b+1) ∧ n.gcd b.factorial = 1)
 
-/-- `noDiv n k d`: no `m` with `d ≤ m`, `m * m ≤ n` divides `n` (with fuel `k`). -/
-def noDiv (n : ℕ) : ℕ → ℕ → Bool
-  | 0, _ => true
-  | k + 1, d => if n < d * d then true else if n % d = 0 then false else noDiv n k (d + 1)
+private theorem sound {b n : ℕ} (h : test b n = true) : n.Prime := by
+  unfold test at h
+  split at h
+  · exact of_decide_eq_true h
+  rw [decide_eq_true_eq] at h
+  refine Nat.prime_def_le_sqrt.mpr ⟨h.1, ?_⟩
+  intro d hd hs hdv
+  have hl := Nat.sqrt_lt.mpr h.2.1
+  have hfac : d ∣ b.factorial := Nat.dvd_factorial (by omega) (by omega)
+  have hg := Nat.dvd_gcd hdv hfac
+  rw [h.2.2] at hg
+  have := Nat.eq_one_of_dvd_one hg
+  omega
 
-lemma noDiv_iff (n : ℕ) : ∀ k d : ℕ, n < (d + k) * (d + k) →
-    (noDiv n k d = true ↔ ∀ m, d ≤ m → m * m ≤ n → ¬ m ∣ n) := by
-  intro k
-  induction k with
+private def red (p n : ℕ) : ℕ → ℕ → ℕ
+  | 0, _ => 1
+  | c+1, m => ((red p n c (m/2))^2 * (if m%2 = 1 then n else 1)) % p
+
+private theorem castRed (p n c m : ℕ) (h : m < 2^c) :
+    (red p n c m : ZMod p) = (n : ZMod p)^m := by
+  induction c generalizing m with
   | zero =>
-    intro d hd
-    simp only [noDiv, true_iff]
-    intro m hm hmn
-    have : d * d ≤ m * m := Nat.mul_le_mul hm hm
-    simp at hd
-    omega
-  | succ k ih =>
-    intro d hd
-    simp only [noDiv]
-    by_cases h1 : n < d * d
-    · simp only [h1, if_true, true_iff]
-      intro m hm hmn
-      have : d * d ≤ m * m := Nat.mul_le_mul hm hm
-      omega
-    · simp only [h1, if_false]
-      by_cases h2 : n % d = 0
-      · simp only [h2, if_true, Bool.false_eq_true, false_iff, not_forall, not_not]
-        exact ⟨d, le_rfl, by omega, Nat.dvd_of_mod_eq_zero h2⟩
-      · simp only [h2, if_false]
-        rw [ih (d + 1) (by rw [show d + 1 + k = d + (k + 1) by omega]; exact hd)]
-        constructor
-        · intro h m hm hmn hdvd
-          rcases Nat.eq_or_lt_of_le hm with rfl | hlt
-          · exact h2 (Nat.mod_eq_zero_of_dvd hdvd)
-          · exact h m hlt hmn hdvd
-        · intro h m hm hmn
-          exact h m (by omega) hmn
+    rw [pow_zero] at h
+    rw [show m = 0 by omega, red, Nat.cast_one, pow_zero]
+  | succ c ih =>
+    rw [pow_succ] at h
+    rw [red, ZMod.natCast_mod, Nat.cast_mul, Nat.cast_pow,
+      ih _ ((Nat.div_lt_iff_lt_mul (by decide : 0 < 2)).mpr h), ← pow_mul]
+    split
+    · rw [← pow_succ, show m/2 * 2 + 1 = m by omega]
+    · rw [Nat.cast_one, mul_one, show m/2 * 2 = m by omega]
 
-/-- Fast primality test. -/
-def isPrimeB (n : ℕ) : Bool := decide (2 ≤ n) && noDiv n n 2
-
-lemma isPrimeB_iff (n : ℕ) : isPrimeB n = true ↔ n.Prime := by
-  rw [Nat.prime_def_le_sqrt]
-  simp only [isPrimeB, Bool.and_eq_true, decide_eq_true_eq]
+private theorem criterion {p n : ℕ} [Fact p.Prime] (hp : 2 < p) (hs : p < 2^20) :
+    legendreSym p n = 1 ↔ red p n 20 (p/2) % p = 1 := by
+  have : Fact (2 < p) := ⟨hp⟩
+  have eq := legendreSym.eq_pow p n
+  rw [Int.cast_natCast] at eq
+  have hc := castRed p n 20 (p/2) (by omega)
+  have ht : (n : ZMod p)^(p/2) = 1 ↔ red p n 20 (p/2) % p = 1 := by
+    rw [← hc, ← Nat.cast_one (R := ZMod p), ZMod.natCast_eq_natCast_iff, Nat.ModEq,
+      Nat.mod_eq_of_lt (by omega : 1 < p)]
+  rw [← ht]
   constructor
-  · rintro ⟨h2, h⟩
-    refine ⟨h2, fun m hm hms => ?_⟩
-    exact (noDiv_iff n n 2 (by nlinarith)).mp h m hm (Nat.le_sqrt.mp hms)
-  · rintro ⟨h2, h⟩
-    refine ⟨h2, (noDiv_iff n n 2 (by nlinarith)).mpr fun m hm hmn => h m hm (Nat.le_sqrt.mpr hmn)⟩
+  · intro h; rw [← eq, h, Int.cast_one]
+  · intro h
+    have hn : ((n : ℤ) : ZMod p) ≠ 0 := by
+      rw [Int.cast_natCast]
+      intro he; rw [he, zero_pow (by omega)] at h; exact zero_ne_one h
+    refine (legendreSym.eq_one_or_neg_one p hn).resolve_right ?_
+    intro he; rw [he, h, Int.cast_neg, Int.cast_one] at eq
+    exact ZMod.neg_one_ne_one eq
 
+private def valid (n w : ℕ) :=
+  let p := n^2 + (2*w+(n+1)%2)
+  test 800 p && decide (2 < p ∧ p < 2^20 ∧ p%2 = 1 ∧ n^2 < p ∧ p < (n+1)^2 ∧
+    p-n^2 ≤ 151 ∧ red p n 20 (p/2) % p = 1)
 
-def ok (n : ℕ) (c : ℕ × ℕ) : Bool :=
-  isPrimeB c.1 && (c.1 % 2 == 1) && decide (n ^ 2 < c.1) && decide (c.1 < (n + 1) ^ 2) &&
-    (c.2 * c.2 % c.1 == n % c.1)
+-- The next 7 bits give a candidate, not an assumption.
+private def scan : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => true
+  | k+1, i, a => valid i (a &&& 127) && scan k (i+1) (a >>> 7)
 
-lemma ok_sound {n : ℕ} {c : ℕ × ℕ} (hn : 0 < n) (h : ok n c = true) :
-    ∃ (p : ℕ) (hp : p.Prime), Odd p ∧ n ^ 2 < p ∧ p < (n + 1) ^ 2 ∧
-      @legendreSym p ⟨hp⟩ (n : ℤ) = 1 := by
-  obtain ⟨p, x⟩ := c
-  simp only [ok, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨hp, hodd⟩, h1⟩, h2⟩, hx⟩ := h
-  have hpr : p.Prime := (isPrimeB_iff p).mp hp
-  refine ⟨p, hpr, Nat.odd_iff.mpr hodd, h1, h2, ?_⟩
-  haveI : Fact p.Prime := ⟨hpr⟩
-  have hnp : n < p := by nlinarith
-  have hne : ((n : ℕ) : ZMod p) ≠ 0 := by
-    rw [Ne, ZMod.natCast_eq_zero_iff]
-    intro hd
-    exact absurd (Nat.le_of_dvd hn hd) (by omega)
-  rw [legendreSym.eq_one_iff' p hne]
-  refine ⟨(x : ZMod p), ?_⟩
-  rw [← Nat.cast_mul, ZMod.natCast_eq_natCast_iff']
-  exact hx.symm
+private theorem extract {k i a : ℕ} (h : scan k i a = true) :
+    ∀ j, i ≤ j → j < i + k → ∃ w, valid j w = true := by
+  induction k generalizing i a with
+  | zero => intros; omega
+  | succ k ih =>
+    rw [scan, Bool.and_eq_true] at h
+    intro j lo hi
+    rcases eq_or_ne i j with rfl | hn
+    · exact ⟨_, h.1⟩
+    · exact ih h.2 j (by omega) (by omega)
 
-def allOK : ℕ → List (ℕ × ℕ) → Bool
-  | _, [] => true
-  | n, c :: cs => ok n c && allOK (n + 1) cs
+private def data : ℕ :=
+  0x63c1140c083860620f9c2408302001018e000c981140d2051820088160878d000849d0010e1a04081810e2132908580820608b0800201890210195180c4880ea54880c44b140a183820024a02122009206087880008888000418900487a20e20288070c08218609810068182020450c10201a626082820e086921618384147419e0204c83102cda000381890820086002091008c8488086808b0408188061430902083820c0c78108089022404085165c1942c20b8254416860c24904006c5a10228a820020302082078e0280806062cd810c3818c00040861218c8b0e08a120014086300c816008058202146831018788202cd050621c85040d081060c9230208509040831d1e2041d0008c951218c880e0828302088033038d821808189021008810243040008112124c08e040818206204850808698006c9010020d8500080891648e080608902020880800183011844785082068f060a5872008188001008f002241a18205881a043820018988061458b1a081821018a81061458802046881e549821420d91061009512081810614123002891a0418505082441a12100950a24381084840202210821620917080900e02088080018381062040230146884008507002488800101821e088010e3c2831808302003038a002c10900089021c381810e2d7820204089005438500087820620086062c80100145830804082160891608147851a08192000838b080c10c0e1c1820c1890d087429100086920014382000ca9b02045053408f081808105002808500087840c0c28e0604083063891308681821808094180c7842014902000408600181820008b8b02101880c24901140858b06044820408e0e301428808083820024901140c105021c08218484930c0818202400860615701002028502200852208302242458800400820008181060c28802081830018388002430200080820c0c18106081820004081
 
-lemma allOK_sound : ∀ (L : List (ℕ × ℕ)) (s : ℕ), allOK s L = true →
-    ∀ n, s ≤ n → n < s + L.length → 0 < n → ∃ (p : ℕ) (hp : p.Prime), Odd p ∧ n ^ 2 < p ∧
-      p < (n + 1) ^ 2 ∧ @legendreSym p ⟨hp⟩ (n : ℤ) = 1 := by
-  intro L
-  induction L with
-  | nil => intro s _ n h1 h2; simp at h2; omega
-  | cons c cs ih =>
-    intro s h n h1 h2 hn
-    simp only [allOK, Bool.and_eq_true] at h
-    obtain ⟨h3, h4⟩ := h
-    rcases Nat.eq_or_lt_of_le h1 with rfl | hlt
-    · exact ok_sound hn h3
-    · exact ih (s + 1) h4 n (by omega) (by simp at h2; omega) hn
+set_option maxRecDepth 16000 in
+set_option maxHeartbeats 4000000 in
+private theorem checked : scan 800 1 data = true := by decide +kernel
 
-def tbl : List (ℕ × ℕ) := [
-  (3, 1),
-  (7, 3),
-  (11, 5),
-  (17, 2),
-  (29, 11),
-  (43, 7),
-  (53, 22),
-  (71, 24),
-  (83, 3),
-  (107, 44),
-  (127, 30),
-  (157, 13),
-  (173, 79),
-  (199, 51),
-  (229, 106),
-  (257, 4),
-  (293, 137),
-  (337, 78),
-  (379, 34),
-  (401, 45),
-  (457, 43),
-  (499, 114),
-  (541, 84),
-  (577, 152),
-  (631, 5),
-  (683, 241),
-  (733, 352),
-  (787, 210),
-  (857, 155),
-  (911, 154),
-  (967, 456),
-  (1031, 170),
-  (1091, 332),
-  (1163, 108),
-  (1229, 596),
-  (1297, 6),
-  (1373, 667),
-  (1447, 277),
-  (1553, 732),
-  (1601, 310),
-  (1697, 802),
-  (1787, 371),
-  (1867, 661),
-  (1973, 311),
-  (2029, 991),
-  (2129, 828),
-  (2213, 1082),
-  (2339, 1089),
-  (2411, 7),
-  (2503, 394),
-  (2617, 1216),
-  (2707, 325),
-  (2819, 1013),
-  (2927, 363),
-  (3041, 370),
-  (3137, 1099),
-  (3251, 703),
-  (3457, 909),
-  (3491, 187),
-  (3607, 1465),
-  (3733, 635),
-  (3847, 1444),
-  (4001, 1830),
-  (4099, 8),
-  (4229, 2081),
-  (4363, 162),
-  (4493, 2212),
-  (4637, 1417),
-  (4799, 2152),
-  (4919, 172),
-  (5077, 613),
-  (5209, 382),
-  (5333, 2629),
-  (5479, 1950),
-  (5639, 383),
-  (5779, 741),
-  (5939, 278),
-  (6089, 1338),
-  (6247, 433),
-  (6421, 1497),
-  (6563, 9),
-  (6761, 767),
-  (6907, 633),
-  (7057, 3098),
-  (7229, 3571),
-  (7411, 2816),
-  (7573, 3742),
-  (7753, 2790),
-  (7937, 1039),
-  (8111, 1225),
-  (8291, 158),
-  (8513, 2290),
-  (8677, 493),
-  (8893, 589),
-  (9029, 4466),
-  (9221, 3255),
-  (9413, 4657),
-  (9623, 4004),
-  (9803, 1876),
-  (10007, 10),
-  (10223, 1971),
-  (10427, 771),
-  (10613, 5254),
-  (10837, 233),
-  (11027, 2485),
-  (11273, 1368),
-  (11467, 2351),
-  (11677, 2708),
-  (11897, 4798),
-  (12107, 1325),
-  (12329, 5629),
-  (12547, 3742),
-  (12791, 1061),
-  (13043, 3430),
-  (13229, 6556),
-  (13457, 5828),
-  (13693, 6787),
-  (13931, 3535),
-  (14173, 1315),
-  (14401, 588),
-  (14653, 11),
-  (14887, 5310),
-  (15131, 2010),
-  (15377, 4541),
-  (15629, 7751),
-  (15913, 2676),
-  (16139, 2792),
-  (16417, 2712),
-  (16649, 1892),
-  (16931, 3506),
-  (17167, 6517),
-  (17449, 2933),
-  (17729, 4054),
-  (17959, 4163),
-  (18229, 9046),
-  (18521, 6966),
-  (18773, 9317),
-  (19051, 5654),
-  (19373, 6951),
-  (19609, 3242),
-  (19919, 8954),
-  (20201, 2937),
-  (20477, 2894),
-  (20743, 12),
-  (21031, 8555),
-  (21319, 935),
-  (21611, 7881),
-  (21911, 4925),
-  (22229, 650),
-  (22511, 1602),
-  (22807, 6871),
-  (23117, 2820),
-  (23417, 433),
-  (23747, 9994),
-  (24029, 11936),
-  (24337, 7706),
-  (24659, 3444),
-  (24967, 851),
-  (25301, 7360),
-  (25601, 5833),
-  (25931, 5562),
-  (26249, 6993),
-  (26573, 13204),
-  (26921, 4859),
-  (27241, 8310),
-  (27617, 13331),
-  (27893, 13862),
-  (28277, 5360),
-  (28571, 13),
-  (28921, 5019),
-  (29243, 9666),
-  (29587, 596),
-  (29983, 2840),
-  (30319, 2635),
-  (30631, 5233),
-  (30977, 8879),
-  (31333, 15577),
-  (31699, 13649),
-  (32051, 11700),
-  (32401, 4830),
-  (32797, 9944),
-  (33151, 12663),
-  (33493, 16654),
-  (33857, 5446),
-  (34259, 9365),
-  (34607, 2475),
-  (35027, 10056),
-  (35353, 7381),
-  (35747, 10335),
-  (36137, 11955),
-  (36493, 11374),
-  (36877, 13629),
-  (37253, 18529),
-  (37643, 7388),
-  (38039, 11894),
-  (38431, 14),
-  (38833, 13231),
-  (39209, 1029),
-  (39607, 14950),
-  (40009, 5572),
-  (40423, 12938),
-  (40819, 8697),
-  (41213, 20504),
-  (41617, 16499),
-  (42061, 5639),
-  (42443, 8743),
-  (42853, 21322),
-  (43291, 10451),
-  (43691, 12145),
-  (44131, 5401),
-  (44531, 18774),
-  (44953, 8409),
-  (45413, 7716),
-  (45833, 21953),
-  (46229, 23006),
-  (46679, 11042),
-  (47093, 23437),
-  (47527, 8917),
-  (47963, 12315),
-  (48409, 20194),
-  (48847, 10205),
-  (49307, 23168),
-  (49739, 6363),
-  (50177, 21246),
-  (50627, 15),
-  (51109, 17667),
-  (51551, 3227),
-  (51991, 24932),
-  (52453, 3798),
-  (52903, 21228),
-  (53377, 20553),
-  (53831, 16613),
-  (54293, 27029),
-  (54787, 22114),
-  (55229, 27496),
-  (55697, 14168),
-  (56179, 26984),
-  (56659, 1010),
-  (57163, 5832),
-  (57601, 22495),
-  (58099, 8993),
-  (58567, 17453),
-  (59051, 13261),
-  (59539, 26079),
-  (60029, 29891),
-  (60611, 26122),
-  (61031, 11853),
-  (61519, 23754),
-  (62003, 4084),
-  (62507, 18706),
-  (63029, 4526),
-  (63533, 5709),
-  (64013, 31879),
-  (64553, 8783),
-  (65029, 32386),
-  (65537, 16),
-  (66067, 21713),
-  (66569, 24534),
-  (67103, 16371),
-  (67601, 12053),
-  (68141, 1252),
-  (68659, 34102),
-  (69193, 11265),
-  (69697, 10377),
-  (70229, 34981),
-  (70769, 31126),
-  (71293, 35512),
-  (71849, 2585),
-  (72367, 32837),
-  (72911, 21091),
-  (73471, 26277),
-  (73999, 1865),
-  (74531, 20468),
-  (75109, 26957),
-  (75629, 37676),
-  (76207, 8531),
-  (76733, 38227),
-  (77291, 28375),
-  (77849, 1973),
-  (78401, 26753),
-  (78977, 37598),
-  (79559, 28512),
-  (80107, 36280),
-  (80657, 7647),
-  (81239, 4071),
-  (81817, 2102),
-  (82373, 41042),
-  (83009, 20969),
-  (83537, 17),
-  (84127, 23551),
-  (84691, 19398),
-  (85313, 19491),
-  (85853, 42779),
-  (86453, 17873),
-  (87041, 15415),
-  (87623, 4873),
-  (88211, 22821),
-  (88819, 31139),
-  (89413, 30303),
-  (90001, 24411),
-  (90617, 1166),
-  (91237, 33036),
-  (91813, 45754),
-  (92419, 4739),
-  (93053, 20581),
-  (93701, 18944),
-  (94253, 46972),
-  (94873, 4579),
-  (95527, 33808),
-  (96137, 27389),
-  (96737, 23060),
-  (97367, 27043),
-  (97973, 48829),
-  (98663, 45312),
-  (99241, 35235),
-  (99859, 8977),
-  (100493, 50087),
-  (101141, 17601),
-  (101797, 25270),
-  (102409, 6781),
-  (103043, 40074),
-  (103699, 31218),
-  (104347, 24936),
-  (104987, 18),
-  (105667, 38868),
-  (106279, 48263),
-  (106937, 33504),
-  (107603, 30974),
-  (108293, 25590),
-  (108917, 14321),
-  (109579, 44838),
-  (110233, 33208),
-  (110899, 37554),
-  (111577, 23551),
-  (112237, 47993),
-  (112901, 2328),
-  (113621, 10654),
-  (114281, 55162),
-  (114941, 15992),
-  (115601, 25309),
-  (116351, 4677),
-  (116969, 1744),
-  (117659, 29789),
-  (118343, 7957),
-  (119027, 52564),
-  (119723, 20146),
-  (120413, 60032),
-  (121123, 15218),
-  (121843, 46262),
-  (122503, 2756),
-  (123209, 47272),
-  (123911, 30279),
-  (124643, 20370),
-  (125371, 45380),
-  (126041, 20127),
-  (126757, 62980),
-  (127453, 63547),
-  (128203, 21856),
-  (128923, 54282),
-  (129631, 16945),
-  (130337, 19),
-  (131071, 34983),
-  (131771, 23218),
-  (132499, 38038),
-  (133241, 17086),
-  (133979, 518),
-  (134699, 26481),
-  (135431, 63365),
-  (136163, 58475),
-  (136943, 43330),
-  (137653, 44395),
-  (138401, 47222),
-  (139133, 69379),
-  (139883, 28616),
-  (140629, 70126),
-  (141403, 28067),
-  (142151, 21318),
-  (142907, 37716),
-  (143651, 30889),
-  (144407, 32341),
-  (145177, 62007),
-  (145963, 49546),
-  (146701, 53767),
-  (147457, 56358),
-  (148229, 73921),
-  (149011, 66383),
-  (149771, 69611),
-  (150571, 3802),
-  (151337, 29706),
-  (152123, 27196),
-  (152897, 12172),
-  (153689, 49700),
-  (154501, 39076),
-  (155381, 25320),
-  (156041, 30672),
-  (156817, 34758),
-  (157639, 15176),
-  (158407, 36010),
-  (159209, 57227),
-  (160001, 20),
-  (160817, 67222),
-  (161611, 28432),
-  (162413, 81004),
-  (163249, 74909),
-  (164039, 68020),
-  (164987, 80241),
-  (165653, 82622),
-  (166471, 25766),
-  (167311, 34264),
-  (168127, 79357),
-  (168937, 53900),
-  (169753, 31978),
-  (170579, 9318),
-  (171427, 67863),
-  (172259, 19529),
-  (173081, 62626),
-  (173891, 82865),
-  (174737, 76150),
-  (175573, 67603),
-  (176401, 9769),
-  (177257, 48640),
-  (178117, 17060),
-  (178933, 89254),
-  (179779, 44760),
-  (180629, 90101),
-  (181513, 82603),
-  (182333, 90952),
-  (183191, 35323),
-  (184057, 89273),
-  (184957, 63268),
-  (185797, 78305),
-  (186647, 2444),
-  (187507, 59145),
-  (188359, 18362),
-  (189229, 94396),
-  (190097, 72367),
-  (190979, 24320),
-  (191899, 71865),
-  (192737, 94545),
-  (193601, 69181),
-  (194483, 21),
-  (195401, 46123),
-  (196303, 91689),
-  (197137, 14353),
-  (198073, 28049),
-  (198943, 91372),
-  (199813, 99682),
-  (200713, 16769),
-  (201611, 17689),
-  (202519, 87116),
-  (203417, 11020),
-  (204311, 60346),
-  (205213, 102379),
-  (206123, 92008),
-  (207029, 103286),
-  (207941, 89921),
-  (208877, 67455),
-  (209767, 25738),
-  (210719, 24476),
-  (211619, 5345),
-  (212557, 21447),
-  (213449, 18405),
-  (214373, 106954),
-  (215297, 58670),
-  (216233, 23491),
-  (217169, 77260),
-  (218107, 9918),
-  (219041, 85600),
-  (219977, 68335),
-  (220903, 2859),
-  (221849, 33125),
-  (222787, 30337),
-  (223747, 98020),
-  (224683, 2764),
-  (225629, 112576),
-  (226601, 35380),
-  (227533, 113527),
-  (228539, 93983),
-  (229469, 105223),
-  (230449, 75696),
-  (231367, 61012),
-  (232357, 2458),
-  (233293, 116404),
-  (234259, 22),
-  (235231, 66437),
-  (236207, 89090),
-  (237173, 118342),
-  (238159, 104539),
-  (239137, 76654),
-  (240151, 106675),
-  (241093, 7575),
-  (242083, 46594),
-  (243091, 26951),
-  (244087, 73728),
-  (245029, 122266),
-  (246017, 77771),
-  (247067, 7571),
-  (248021, 63643),
-  (249017, 39498),
-  (250031, 85555)]
+theorem bounded (n : ℕ) (lo : 0 < n) (hi : n ≤ 800) :
+    ∃ (p : ℕ) (hp : p.Prime), Odd p ∧ n^2 < p ∧ p < (n+1)^2 ∧
+      @legendreSym p ⟨hp⟩ n = 1 ∧ p-n^2 ≤ 151 := by
+  obtain ⟨w,h⟩ := extract checked n lo (by omega)
+  simp only [valid, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨t,gt,lt,odd,a,b,c,d⟩ := h
+  have := Fact.mk (sound t)
+  exact ⟨_,sound t,Nat.odd_iff.mpr odd,a,b,(criterion gt lt).mpr d,c⟩
 
-lemma tbl_len : tbl.length = 500 := by decide +kernel
+private theorem complete {n b : ℕ} (hp : n.Prime) (hl : n < (b+1)*(b+1)) :
+    test b n = true := by
+  unfold test
+  split
+  · exact decide_eq_true hp
+  · exact decide_eq_true ⟨hp.two_le, hl, hp.coprime_factorial_of_lt (by omega)⟩
 
-lemma tbl_ok : allOK 1 tbl = true := by decide +kernel
+-- Every offset from 0 through 150 at n = 406 fails primality or Euler's criterion.
+set_option maxRecDepth 8000 in
+private theorem gap : (List.range 151).all (fun i => let q := 164836+i
+      !(test 406 q && decide (red q 406 20 (q/2) % q = 1))) = true := by decide +kernel
 
-end OMA_a190898_H1
+set_option maxRecDepth 16000 in
+theorem sharp (p : ℕ) [hp : Fact p.Prime] (lo : 406^2 < p)
+    (h : legendreSym p 406 = 1) : 151 ≤ p-406^2 := by
+  by_contra! hlt
+  norm_num at lo hlt
+  have mm := List.mem_range.mpr hlt
+  have h1 := complete hp.out (b := 406) (by omega)
+  have h2 := (criterion (p := p) (n := 406) (by omega) (by omega)).mp (by simpa using h)
+  have h3 : 164836+(p-164836) = p := by omega
+  have hh := List.all_eq_true.mp gap (p-164836) mm
+  dsimp only at hh
+  rw [h3, h1, decide_eq_true h2] at hh
+  exact Bool.noConfusion hh
+
+end ResidueWindow
 
 theorem OMA.solution : OMA.R_oeis_a190898_R1.H1 := by
-  intro n hn hle
-  exact OMA_a190898_H1.allOK_sound OMA_a190898_H1.tbl 1 OMA_a190898_H1.tbl_ok n (by omega)
-    (by rw [OMA_a190898_H1.tbl_len]; omega) hn
+  intro n lo hi
+  obtain ⟨p,hp,a,b,c,d,_⟩ := ResidueWindow.bounded n lo (by omega)
+  exact ⟨p,hp,a,b,c,d⟩

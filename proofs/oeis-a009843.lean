@@ -46,150 +46,80 @@ lemma cc_cos : constantCoeff (cos ℚ) = 1 := by
   have := coeff_cos_even 0
   simpa using this
 
-lemma sin_sq_add_cos_sq : sin ℚ * sin ℚ + cos ℚ * cos ℚ = 1 := by
-  apply derivative.ext
-  · simp [Derivation.leibniz, dsin, dcos]
-    ring
-  · simp [cc_sin, cc_cos]
-
 lemma u_mul_cos : (cos ℚ)⁻¹ * cos ℚ = 1 :=
   PowerSeries.inv_mul_cancel _ (by simp [cc_cos])
 
-lemma du : derivative ℚ (cos ℚ)⁻¹ = (cos ℚ)⁻¹ * (sin ℚ * (cos ℚ)⁻¹) := by
-  rw [derivative_inv', dcos]
+noncomputable abbrev U := (cos ℚ)⁻¹
+noncomputable abbrev T := sin ℚ * U
+
+lemma du : derivative ℚ U = U*T := by
+  rw [U,derivative_inv',dcos,T,U]
   ring
 
-lemma dt : derivative ℚ (sin ℚ * (cos ℚ)⁻¹) = (cos ℚ)⁻¹ * (cos ℚ)⁻¹ := by
-  rw [Derivation.leibniz, du, dsin]
-  simp only [smul_eq_mul]
-  linear_combination ((cos ℚ)⁻¹ * (cos ℚ)⁻¹) * sin_sq_add_cos_sq
-    - ((cos ℚ)⁻¹ * cos ℚ) * u_mul_cos
+lemma dt : derivative ℚ T = 1 + T*T := by
+  have h : U*cos ℚ = 1 := PowerSeries.inv_mul_cancel _ (by simp [cc_cos])
+  rw [T,Derivation.leibniz,du,dsin]
+  simp only [smul_eq_mul,T]
+  linear_combination h
 
-lemma step (k : ℕ) (f g h : ℚ⟦X⟧) (hf : ∀ i ≤ k, 0 ≤ coeff i f) (hg : ∀ i ≤ k, 0 ≤ coeff i g)
-    (hd : derivative ℚ h = f * g) : 0 ≤ coeff (k + 1) h := by
-  have h1 : coeff (k + 1) h * (k + 1) = coeff k (f * g) := by rw [← coeff_derivative, hd]
-  have h2 : 0 ≤ coeff k (f * g) := by
-    rw [coeff_mul]
-    apply Finset.sum_nonneg
-    intro p hp
-    have h3 := Finset.HasAntidiagonal.mem_antidiagonal.mp hp
-    exact mul_nonneg (hf _ (by omega)) (hg _ (by omega))
-  have h3 : (0 : ℚ) < k + 1 := by positivity
-  rw [← h1] at h2
-  exact nonneg_of_mul_nonneg_left h2 h3
+noncomputable def b (f : ℚ⟦X⟧) (i : ℕ) := (i.factorial:ℚ)*coeff i f
+def good (f : ℚ⟦X⟧) (i : ℕ) := ∃ z : ℕ, b f i = z
 
-lemma nonneg_aux : ∀ k : ℕ, 0 ≤ coeff k (cos ℚ)⁻¹ ∧ 0 ≤ coeff k (sin ℚ * (cos ℚ)⁻¹) := by
-  intro k
-  induction k using Nat.strong_induction_on with
-  | _ k ih =>
-    cases k with
-    | zero => simp [cc_sin, cc_cos]
-    | succ k =>
-      have hu : ∀ i ≤ k, 0 ≤ coeff i (cos ℚ)⁻¹ := fun i hi => (ih i (by omega)).1
-      have ht : ∀ i ≤ k, 0 ≤ coeff i (sin ℚ * (cos ℚ)⁻¹) := fun i hi => (ih i (by omega)).2
-      exact ⟨step k _ _ _ hu ht du, step k _ _ _ hu hu dt⟩
-
-noncomputable def S (j : ℕ) : ℚ := ((2 * j).factorial : ℚ) * coeff (2 * j) (cos ℚ)⁻¹
-
-lemma S_nonneg (j : ℕ) : 0 ≤ S j :=
-  mul_nonneg (by positivity) (nonneg_aux _).1
-
-lemma sum_even_odd {M : Type*} [AddCommMonoid M] (f : ℕ → M) (j : ℕ) :
-    ∑ k ∈ Finset.range (2 * j), f k = ∑ p ∈ Finset.range j, (f (2 * p) + f (2 * p + 1)) := by
-  induction j with
-  | zero => simp
-  | succ j ih =>
-    rw [show 2 * (j + 1) = 2 * j + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ,
-      ih, Finset.sum_range_succ, add_assoc]
-
-lemma S_rec (i : ℕ) : S (i + 1) = -∑ p ∈ Finset.range (i + 1),
-    ((2 * i + 2).choose (2 * p) : ℚ) * (-1) ^ (i + 1 - p) * S p := by
-  have h := congrArg (coeff (2 * (i + 1))) u_mul_cos
-  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ,
-    sum_even_odd] at h
-  have e : ∑ p ∈ Finset.range (i + 1), (coeff (2 * p) (cos ℚ)⁻¹ * coeff (2 * (i + 1) - 2 * p) (cos ℚ)
-      + coeff (2 * p + 1) (cos ℚ)⁻¹ * coeff (2 * (i + 1) - (2 * p + 1)) (cos ℚ))
-      = ∑ p ∈ Finset.range (i + 1), coeff (2 * p) (cos ℚ)⁻¹ *
-        ((-1) ^ (i + 1 - p) / ((2 * (i + 1 - p)).factorial : ℚ)) := by
-    apply Finset.sum_congr rfl
-    intro p hp
-    have hp' := Finset.mem_range.mp hp
-    rw [show 2 * (i + 1) - 2 * p = 2 * (i + 1 - p) by omega,
-      show 2 * (i + 1) - (2 * p + 1) = 2 * (i - p) + 1 by omega, coeff_cos_even, coeff_cos_odd]
-    ring
-  rw [e] at h
-  simp only [Nat.sub_self, coeff_zero_eq_constantCoeff, cc_cos, mul_one] at h
-  have h0 : coeff (2 * (i + 1)) (1 : ℚ⟦X⟧) = 0 := by
-    rw [coeff_one]; simp
-  rw [h0] at h
-  unfold S
-  rw [eq_neg_of_add_eq_zero_right h, mul_neg, Finset.mul_sum]
-  congr 1
-  apply Finset.sum_congr rfl
-  intro p hp
-  have hp' := Finset.mem_range.mp hp
-  have hc := Nat.choose_mul_factorial_mul_factorial (show 2 * p ≤ 2 * i + 2 by omega)
-  rw [show 2 * i + 2 - 2 * p = 2 * (i + 1 - p) by omega] at hc
-  rw [show 2 * (i + 1) = 2 * i + 2 by ring, ← hc]
+lemma ds (f : ℚ⟦X⟧) (k) : b f (k+1) = b (d⁄dX ℚ f) k := by
+  rw [b,b,coeff_derivative,Nat.factorial_succ]
   push_cast
-  have : ((2 * (i + 1 - p)).factorial : ℚ) ≠ 0 := by positivity
-  field_simp
+  ring
 
-lemma choose_sum_odd (i : ℕ) : Odd (∑ p ∈ Finset.range (i + 1), (2 * i + 2).choose (2 * p)) := by
-  have h1 := Nat.sum_range_choose (2 * i + 1)
-  rw [Finset.sum_range_succ', Finset.sum_range_succ, sum_even_odd] at h1
-  rw [Finset.sum_range_succ']
-  have e : ∑ p ∈ Finset.range i, (2 * i + 2).choose (2 * (p + 1))
-      = ∑ p ∈ Finset.range i, ((2 * i + 1).choose (2 * p + 1) + (2 * i + 1).choose (2 * p + 1 + 1)) := by
-    apply Finset.sum_congr rfl
-    intro p _
-    rw [show 2 * (p + 1) = 2 * p + 1 + 1 by ring, Nat.choose_succ_succ']
-  rw [e]
-  simp only [Nat.choose_self, Nat.choose_zero_right, mul_zero] at h1 ⊢
-  have h2 : 2 ^ (2 * i + 1) = 2 * 2 ^ (2 * i) := by ring
-  have h3 : 1 ≤ 2 ^ (2 * i) := Nat.one_le_two_pow
-  rw [Nat.odd_iff]
-  omega
+lemma prod {f g : ℚ⟦X⟧} (n : ℕ) (hf : ∀ i ≤ n, good f i) (hg : ∀ i ≤ n, good g i) :
+    good (f*g) n := by
+  have e (i) (hi : i ∈ Finset.range (n+1)) :
+      ∃ z : ℕ, (n.factorial:ℚ)*(coeff i f * coeff (n-i) g) = z := by
+    have hi' : i ≤ n := by simpa using hi
+    obtain ⟨x,hx⟩ := hf i hi'
+    obtain ⟨y,hy⟩ := hg (n-i) (by omega)
+    refine ⟨n.choose i*x*y,?_⟩
+    rw [← Nat.choose_mul_factorial_mul_factorial hi']
+    push_cast
+    rw [← hx,← hy,b,b]
+    ring
+  choose! z hz using e
+  refine ⟨∑ i ∈ Finset.range (n+1), z i,?_⟩
+  rw [b,coeff_mul,Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+    (fun i j => coeff i f * coeff j g),Finset.mul_sum,Nat.cast_sum]
+  exact Finset.sum_congr rfl hz
 
-lemma S_floor : ∀ j : ℕ, S j = (⌊S j⌋ : ℚ) ∧ Odd ⌊S j⌋ := by
-  intro j
-  induction j using Nat.strong_induction_on with
-  | _ j ih =>
-    cases j with
-    | zero =>
-      have : S 0 = 1 := by simp [S, cc_cos]
-      rw [this]; simp
-    | succ i =>
-      have e : S (i + 1) = ((-∑ p ∈ Finset.range (i + 1),
-          ((2 * i + 2).choose (2 * p) : ℤ) * (-1) ^ (i + 1 - p) * ⌊S p⌋ : ℤ) : ℚ) := by
-        rw [S_rec]
-        push_cast
-        congr 1
-        apply Finset.sum_congr rfl
-        intro p hp
-        rw [← (ih p (by have := Finset.mem_range.mp hp; omega)).1]
-      have hodd : Odd (∑ p ∈ Finset.range (i + 1),
-          ((2 * i + 2).choose (2 * p) : ℤ) * (-1) ^ (i + 1 - p) * ⌊S p⌋) := by
-        have e2 : ∑ p ∈ Finset.range (i + 1),
-            ((2 * i + 2).choose (2 * p) : ℤ) * (-1) ^ (i + 1 - p) * ⌊S p⌋
-            = ((∑ p ∈ Finset.range (i + 1), (2 * i + 2).choose (2 * p) : ℕ) : ℤ)
-              + ∑ p ∈ Finset.range (i + 1),
-                ((2 * i + 2).choose (2 * p) : ℤ) * ((-1) ^ (i + 1 - p) * ⌊S p⌋ - 1) := by
-          push_cast
-          rw [← Finset.sum_add_distrib]
-          apply Finset.sum_congr rfl
-          intro p _
-          ring
-        rw [e2]
-        apply Odd.add_even
-        · exact_mod_cast choose_sum_odd i
-        · apply Finset.even_sum
-          intro p hp
-          apply Even.mul_left
-          apply Odd.sub_odd _ odd_one
-          exact (Odd.pow odd_neg_one).mul (ih p (by have := Finset.mem_range.mp hp; omega)).2
-      rw [e, Int.floor_intCast]
-      exact ⟨rfl, hodd.neg⟩
+lemma nat (k) : good U k ∧ good T k := by
+  induction k using Nat.strong_induction_on with
+  | h k ih =>
+    cases k with
+    | zero => exact ⟨⟨1,by simp [b,U,cc_cos]⟩,⟨0,by simp [b,T,cc_sin]⟩⟩
+    | succ k =>
+      have ht (i) (h : i ≤ k) := (ih i (by omega)).2
+      simp only [good,ds,du,dt]
+      refine ⟨prod k (fun i h => (ih i (by omega)).1) ht,?_⟩
+      obtain ⟨y,hy⟩ := prod k ht ht
+      refine ⟨(if k = 0 then 1 else 0)+y,?_⟩
+      rw [Nat.cast_add,← hy,b,b,map_add,coeff_one]
+      split <;> simp_all
+
+noncomputable def S (n : ℕ) := b U (2*n)
+
+-- sec'' = sec + 2 sec tan². All three exponential series are integral.
+lemma oddS (n) : ∃ z : ℕ, S n = z ∧ Odd z := by
+  induction n with
+  | zero => exact ⟨1,by simp [S,b,U,cc_cos],by decide⟩
+  | succ n ih =>
+    have e : d⁄dX ℚ (d⁄dX ℚ U) = U + 2*(U*T*T) := by
+      rw [du,Derivation.leibniz,du,dt]
+      simp only [smul_eq_mul]
+      ring
+    obtain ⟨x,hx,ho⟩ := ih
+    obtain ⟨y,hy⟩ := prod (2*n) (fun i _ => prod i (fun k _ => (nat k).1) (fun k _ => (nat k).2))
+      (fun k _ => (nat k).2)
+    refine ⟨x+2*y,?_,by rw [Nat.odd_iff] at *; omega⟩
+    rw [S,show 2*(n+1) = 2*n+1+1 by omega,ds,ds,e,Nat.cast_add,Nat.cast_mul,← hx,← hy,S,
+      b,b,b,map_add,← map_ofNat (C (R := ℚ)),coeff_C_mul,Nat.cast_ofNat]
+    ring
 
 noncomputable def E (c : ℚ) : ℚ⟦X⟧ := rescale c (exp ℚ)
 
@@ -296,7 +226,7 @@ lemma part1 (n : ℕ) : (Polynomial.bernoulli (2 * n + 1)).eval (1 / 4 : ℚ)
     = (-(-1) ^ n) * (((2 * n + 1) * S n) / (4 : ℚ) ^ (2 * n + 1)) := by
   have h := part1Q n
   rw [coeff_H] at h
-  unfold S
+  unfold S b U
   rw [Nat.factorial_succ] at h
   have e : (-4 : ℚ) ^ (2 * n + 1) = -4 ^ (2 * n + 1) := Odd.neg_pow (odd_two_mul_add_one n) 4
   have e' : (-1 : ℚ) ^ (2 * n + 1) = -1 := by rw [pow_succ, pow_mul]; simp
@@ -311,34 +241,24 @@ lemma part1 (n : ℕ) : (Polynomial.bernoulli (2 * n + 1)).eval (1 / 4 : ℚ)
     - ((Polynomial.bernoulli (2 * n + 1)).eval (1 / 4 : ℚ) * 4 ^ (2 * n + 1)) * h1
 
 lemma a_eq (n : ℕ) : OMA.S_oeis_a009843.a n = (2 * n + 1) * S n := by
-  unfold OMA.S_oeis_a009843.a S
+  unfold OMA.S_oeis_a009843.a S b U
   rw [coeff_succ_X_mul, Nat.factorial_succ]
   push_cast
   ring
 
 end Claude009843
 
+open Claude009843 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a009843.main := by
   intro n
-  obtain ⟨hz, hodd⟩ := Claude009843.S_floor n
-  have hz0 : 0 ≤ ⌊Claude009843.S n⌋ := Int.floor_nonneg.mpr (Claude009843.S_nonneg n)
-  rw [Claude009843.part1, Claude009843.a_eq, hz]
-  have hN : 0 ≤ (2 * (n : ℤ) + 1) * ⌊Claude009843.S n⌋ := mul_nonneg (by positivity) hz0
-  have hNodd : Odd ((2 * (n : ℤ) + 1) * ⌊Claude009843.S n⌋) :=
-    Odd.mul (odd_two_mul_add_one _) hodd
-  have e : |(-(-1 : ℚ) ^ n) * (((2 * n + 1) * (⌊Claude009843.S n⌋ : ℚ)) / (4 : ℚ) ^ (2 * n + 1))|
-      = (((2 * (n : ℤ) + 1) * ⌊Claude009843.S n⌋ : ℤ) : ℚ) / (((4 : ℤ) ^ (2 * n + 1) : ℤ) : ℚ) := by
-    rw [abs_mul, abs_neg, abs_pow, abs_neg, abs_one, one_pow, one_mul, abs_of_nonneg]
-    · push_cast
-      ring
-    · apply div_nonneg _ (by positivity)
-      exact_mod_cast hN
-  rw [e, Rat.num_div_eq_of_coprime (by positivity)]
+  obtain ⟨z,hz,ho⟩ := oddS n
+  rw [part1,a_eq,hz,abs_mul,abs_neg,abs_pow,abs_neg,abs_one,one_pow,one_mul,abs_of_nonneg (by positivity)]
+  have e : ((2*(n:ℚ)+1)*z) / 4^(2*n+1) =
+      (((2*(n:ℤ)+1)*z : ℤ) : ℚ)/(((4:ℤ)^(2*n+1):ℤ):ℚ) := by push_cast; rfl
+  rw [e,Rat.num_div_eq_of_coprime (by positivity)]
   · push_cast
-    ring
-  · rw [Int.natAbs_pow]
-    apply Nat.Coprime.pow_right
-    have h4 : Int.natAbs 4 = 2 ^ 2 := by norm_num
-    rw [h4]
-    apply Nat.Coprime.pow_right
-    exact (Int.natAbs_odd.mpr hNodd).coprime_two_right
+    rfl
+  rw [Int.natAbs_pow,show (4:ℤ).natAbs = 2^2 by decide]
+  apply Nat.Coprime.pow_right
+  apply Nat.Coprime.pow_right
+  exact (Int.natAbs_odd.mpr ((odd_two_mul_add_one (n:ℤ)).mul (by exact_mod_cast ho))).coprime_two_right

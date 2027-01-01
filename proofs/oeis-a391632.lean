@@ -150,6 +150,11 @@ def armed (w : ZMod N → Bool) (p : ZMod N) : Prop :=
   ∃ k : ℕ, w (p - ((3 * k + 1 : ℕ) : ZMod N)) = true ∧ w (p - ((3 * k + 2 : ℕ) : ZMod N)) = true ∧
     ∀ j < k, w (p - ((3 * j + 1 : ℕ) : ZMod N)) = true ∧ w (p - ((3 * j + 2 : ℕ) : ZMod N)) = false ∧
       w (p - ((3 * j + 3 : ℕ) : ZMod N)) = false
+theorem sub_succ_offset (p : ZMod N) (j r : ℕ) :
+    p - 2 - ((3 * j + r : ℕ) : ZMod N) = p + 1 - ((3 * (j + 1) + r : ℕ) : ZMod N) := by
+  push_cast
+  ring
+
 
 theorem F1 (w : ZMod N → Bool) (p : ZMod N) : armed w (p + 1) ↔
     w p = true ∧ (w (p - 1) = true ∨ (w (p - 1) = false ∧ w (p - 2) = false ∧ armed w (p - 2))) := by
@@ -166,28 +171,21 @@ theorem F1 (w : ZMod N → Bool) (p : ZMod N) : armed w (p + 1) ↔
       rw [show p + 1 - ((3 * 0 + 2 : ℕ) : ZMod N) = p - 1 by push_cast; ring] at g2
       rw [show p + 1 - ((3 * 0 + 3 : ℕ) : ZMod N) = p - 2 by push_cast; ring] at g3
       refine ⟨g1, Or.inr ⟨g2, g3, k, ?_, ?_, ?_⟩⟩
-      · rw [show p - 2 - ((3 * k + 1 : ℕ) : ZMod N) = p + 1 - ((3 * (k + 1) + 1 : ℕ) : ZMod N) by
-          push_cast; ring]; exact h1
-      · rw [show p - 2 - ((3 * k + 2 : ℕ) : ZMod N) = p + 1 - ((3 * (k + 1) + 2 : ℕ) : ZMod N) by
-          push_cast; ring]; exact h2
+      · rw [sub_succ_offset p k 1]; exact h1
+      · rw [sub_succ_offset p k 2]; exact h2
       · intro j hj
         obtain ⟨e1, e2, e3⟩ := h3 (j + 1) (by omega)
         refine ⟨?_, ?_, ?_⟩
-        · rw [show p - 2 - ((3 * j + 1 : ℕ) : ZMod N) = p + 1 - ((3 * (j + 1) + 1 : ℕ) : ZMod N) by
-            push_cast; ring]; exact e1
-        · rw [show p - 2 - ((3 * j + 2 : ℕ) : ZMod N) = p + 1 - ((3 * (j + 1) + 2 : ℕ) : ZMod N) by
-            push_cast; ring]; exact e2
-        · rw [show p - 2 - ((3 * j + 3 : ℕ) : ZMod N) = p + 1 - ((3 * (j + 1) + 3 : ℕ) : ZMod N) by
-            push_cast; ring]; exact e3
+        · rw [sub_succ_offset p j 1]; exact e1
+        · rw [sub_succ_offset p j 2]; exact e2
+        · rw [sub_succ_offset p j 3]; exact e3
   · rintro ⟨g0, g | ⟨g1, g2, k, h1, h2, h3⟩⟩
     · refine ⟨0, ?_, ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
       · rw [show p + 1 - ((3 * 0 + 1 : ℕ) : ZMod N) = p by push_cast; ring]; exact g0
       · rw [show p + 1 - ((3 * 0 + 2 : ℕ) : ZMod N) = p - 1 by push_cast; ring]; exact g
     · refine ⟨k + 1, ?_, ?_, ?_⟩
-      · rw [show p + 1 - ((3 * (k + 1) + 1 : ℕ) : ZMod N) = p - 2 - ((3 * k + 1 : ℕ) : ZMod N) by
-          push_cast; ring]; exact h1
-      · rw [show p + 1 - ((3 * (k + 1) + 2 : ℕ) : ZMod N) = p - 2 - ((3 * k + 2 : ℕ) : ZMod N) by
-          push_cast; ring]; exact h2
+      · rw [← sub_succ_offset p k 1]; exact h1
+      · rw [← sub_succ_offset p k 2]; exact h2
       · intro j hj
         cases j with
         | zero =>
@@ -198,20 +196,12 @@ theorem F1 (w : ZMod N → Bool) (p : ZMod N) : armed w (p + 1) ↔
         | succ j =>
           obtain ⟨e1, e2, e3⟩ := h3 j (by omega)
           refine ⟨?_, ?_, ?_⟩
-          · rw [show p + 1 - ((3 * (j + 1) + 1 : ℕ) : ZMod N) = p - 2 - ((3 * j + 1 : ℕ) : ZMod N) by
-              push_cast; ring]; exact e1
-          · rw [show p + 1 - ((3 * (j + 1) + 2 : ℕ) : ZMod N) = p - 2 - ((3 * j + 2 : ℕ) : ZMod N) by
-              push_cast; ring]; exact e2
-          · rw [show p + 1 - ((3 * (j + 1) + 3 : ℕ) : ZMod N) = p - 2 - ((3 * j + 3 : ℕ) : ZMod N) by
-              push_cast; ring]; exact e3
+          · rw [← sub_succ_offset p j 1]; exact e1
+          · rw [← sub_succ_offset p j 2]; exact e2
+          · rw [← sub_succ_offset p j 3]; exact e3
 
 theorem F2 (w : ZMod N → Bool) (p : ZMod N) (h : armed w p) : w (p - 1) = true := by
-  obtain ⟨k, h1, h2, h3⟩ := h
-  cases k with
-  | zero => rw [show p - ((3 * 0 + 1 : ℕ) : ZMod N) = p - 1 by push_cast; ring] at h1; exact h1
-  | succ k =>
-    have := (h3 0 (Nat.succ_pos _)).1
-    rw [show p - ((3 * 0 + 1 : ℕ) : ZMod N) = p - 1 by push_cast; ring] at this; exact this
+  exact ((F1 w (p - 1)).1 (by rwa [sub_add_cancel])).1
 
 theorem F3 [NeZero N] (m : ℕ) (hN : N = 3 * m + 2) (hm : 1 ≤ m) (w : ZMod N → Bool) (hQ : Qc w)
     (p : ZMod N) (h : armed w p) : w p = false := by
@@ -335,8 +325,7 @@ theorem dist_two {V : Type*} (G : SimpleGraph V) {u v w : V} (huv : u ≠ v) (hn
     (h1 : G.Adj u w) (h2 : G.Adj w v) : G.dist u v = 2 := by
   let p : G.Walk u v := .cons h1 (.cons h2 .nil)
   have hle := SimpleGraph.dist_le p
-  have h0 : G.dist u v ≠ 0 := fun h => huv ((p.reachable.dist_eq_zero_iff).1 h)
-  have h1' : G.dist u v ≠ 1 := fun h => hn (SimpleGraph.dist_eq_one_iff_adj.1 h)
+  have hgt := p.reachable.one_lt_dist_of_ne_of_not_adj huv hn
   simp [p] at hle
   omega
 
@@ -388,6 +377,14 @@ theorem adj_iff [NeZero N] (m : ℕ) (hN : N = 3 * m + 2) (u v : ZMod N) :
       have := ZMod.val_lt (v - u)
       omega
   · rintro ⟨h, h1⟩; exact ⟨h, Or.inl h1⟩
+theorem adj_of_mod [NeZero N] (m : ℕ) (hN : N = 3 * m + 2) {u v : ZMod N}
+    (h : (v - u).val % 3 = 1) : (Ga N).Adj u v := by
+  apply (adj_iff m hN u v).2
+  refine ⟨?_, h⟩
+  intro huv
+  subst v
+  simp at h
+
 
 theorem val_cast_lt [NeZero N] {x : ℕ} (hx : x < N) : ((x : ℕ) : ZMod N).val = x := by
   rw [ZMod.val_natCast, Nat.mod_eq_of_lt hx]
@@ -401,19 +398,14 @@ theorem case2 [NeZero N] (m : ℕ) (hN : N = 3 * m + 2) (S : Finset (ZMod N))
     rw [← hk, ZMod.natCast_zmod_val]; ring
   obtain ⟨j, hj, hj'⟩ := hQ u k (by omega) (by simpa using hu) (by rw [← hv']; simpa using hv)
   refine ⟨u + ((3 * j + 1 : ℕ) : ZMod N), by simpa using hj', ?_, ?_⟩
-  · rw [adj_iff m hN, add_sub_cancel_left, val_cast_lt (by omega)]
-    refine ⟨fun h => ?_, by omega⟩
-    have : ((3 * j + 1 : ℕ) : ZMod N) = 0 := by
-      have := congrArg (· - u) h; simpa using this.symm
-    have := congrArg ZMod.val this
-    rw [val_cast_lt (by omega), ZMod.val_zero] at this; omega
+  · apply adj_of_mod m hN
+    rw [add_sub_cancel_left, val_cast_lt (by omega)]
+    omega
   · have e : v - (u + ((3 * j + 1 : ℕ) : ZMod N)) = ((3 * (k - j) + 1 : ℕ) : ZMod N) := by
       rw [hv']; rw [show 3 * k + 2 = (3 * (k - j) + 1) + (3 * j + 1) by omega]; push_cast; ring
-    rw [adj_iff m hN, e, val_cast_lt (by omega)]
-    refine ⟨fun h => ?_, by omega⟩
-    have : ((3 * (k - j) + 1 : ℕ) : ZMod N) = 0 := by rw [← e, h, sub_self]
-    have := congrArg ZMod.val this
-    rw [val_cast_lt (by omega), ZMod.val_zero] at this; omega
+    apply adj_of_mod m hN
+    rw [e, val_cast_lt (by omega)]
+    omega
 
 theorem pc_iff [NeZero N] (m : ℕ) (hN : N = 3 * m + 2) (S : Finset (ZMod N)) :
     (∀ u ∈ S, ∀ v ∈ S, u ≠ v → ¬ (Ga N).Adj u v → ∃ w, w ∉ S ∧ (Ga N).Adj u w ∧ (Ga N).Adj w v) ↔
@@ -447,7 +439,7 @@ theorem pc_iff [NeZero N] (m : ℕ) (hN : N = 3 * m + 2) (S : Finset (ZMod N)) :
     have hd0 : (v - u) ≠ 0 := sub_ne_zero.2 (Ne.symm huv)
     have hv0 : (v - u).val ≠ 0 := fun h => hd0 ((ZMod.val_eq_zero _).1 h)
     have hlt := ZMod.val_lt (v - u)
-    have h1 : (v - u).val % 3 ≠ 1 := fun h => hn ((adj_iff m hN u v).2 ⟨huv, h⟩)
+    have h1 : (v - u).val % 3 ≠ 1 := fun h => hn ((adj_of_mod m hN h))
     rcases (by omega : (v - u).val % 3 = 2 ∨ (v - u).val % 3 = 0) with h2 | h0
     · exact case2 m hN S hQ u v hu hv h2
     · have e : (u - v).val = N - (v - u).val := by
@@ -466,26 +458,20 @@ theorem diam2 [NeZero N] (m : ℕ) (hN : N = 3 * m + 2) (u v : ZMod N) (hd : (v 
   set d := (v - u).val with hdd
   have hv : v = u + (d : ZMod N) := by rw [hdd, ZMod.natCast_zmod_val]; ring
   refine ⟨u + ((1 : ℕ) : ZMod N), ?_, ?_⟩
-  · rw [adj_iff m hN, add_sub_cancel_left, val_cast_lt (by omega)]
-    refine ⟨fun h => ?_, by omega⟩
-    have : ((1 : ℕ) : ZMod N) = 0 := by
-      have := congrArg (· - u) h; simpa using this.symm
-    have := congrArg ZMod.val this
-    rw [val_cast_lt (by omega), ZMod.val_zero] at this; omega
+  · apply adj_of_mod m hN
+    rw [add_sub_cancel_left, val_cast_lt (by omega)]
   · have e : v - (u + ((1 : ℕ) : ZMod N)) = ((d - 1 : ℕ) : ZMod N) := by
       rw [hv, Nat.cast_sub (by omega)]; ring
-    rw [adj_iff m hN, e, val_cast_lt (by omega)]
-    refine ⟨fun h => ?_, by omega⟩
-    have : ((d - 1 : ℕ) : ZMod N) = 0 := by rw [← e, h, sub_self]
-    have := congrArg ZMod.val this
-    rw [val_cast_lt (by omega), ZMod.val_zero] at this; omega
+    apply adj_of_mod m hN
+    rw [e, val_cast_lt (by omega)]
+    omega
 
 theorem diam [NeZero N] (m : ℕ) (hN : N = 3 * m + 2) (u v : ZMod N) (huv : u ≠ v)
     (hn : ¬ (Ga N).Adj u v) : ∃ w, (Ga N).Adj u w ∧ (Ga N).Adj w v := by
   have hd0 : (v - u) ≠ 0 := sub_ne_zero.2 (Ne.symm huv)
   have hv0 : (v - u).val ≠ 0 := fun h => hd0 ((ZMod.val_eq_zero _).1 h)
   have hlt := ZMod.val_lt (v - u)
-  have h1 : (v - u).val % 3 ≠ 1 := fun h => hn ((adj_iff m hN u v).2 ⟨huv, h⟩)
+  have h1 : (v - u).val % 3 ≠ 1 := fun h => hn ((adj_of_mod m hN h))
   rcases (by omega : (v - u).val % 3 = 2 ∨ (v - u).val % 3 = 0) with h2 | h0
   · exact diam2 m hN u v h2
   · have e : (u - v).val = N - (v - u).val := by

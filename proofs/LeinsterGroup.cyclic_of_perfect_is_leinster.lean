@@ -1,22 +1,17 @@
 import FormalConjectures.Wikipedia.LeinsterGroup
 
-/-! Match normal subgroups to their orders, with kernels of power maps as the inverse.
-This version simplifies the kernel bijection proof by @savioxavier. -/
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/8df6f28cd623aca72b421b19bb423a7ec48b3e2e/proofs/LeinsterGroup.cyclic_of_perfect_is_leinster.lean (via LTS Wiki)
+-- Based on the kernel bijection of savioxavier and subsequent contributors.
+open Nat IsMulCommutative Subgroup
 
-open Nat
-
-open scoped IsMulCommutative in
 theorem OMA.solution : type_of% @LeinsterGroup.cyclic_of_perfect_is_leinster := by
-  intro G _ _ _ hp
+  intro G _ _ _ h
   change _ = _
-  rw [← (perfect_iff_sum_divisors_eq_two_mul hp.2).1 hp]
-  have c := IsCyclic.card_powMonoidHom_ker G
-  refine Finset.sum_nbij' (fun H => Nat.card H.1) (fun d => ⟨(powMonoidHom (α := G) d).ker, inferInstance⟩)
-    (fun H _ => by simpa [mem_divisors] using H.1.card_subgroup_dvd_card)
-    (by simp) (fun H _ => Subtype.ext ?_)
-    (fun d hd => (c d).trans (gcd_eq_right (by simpa using dvd_of_mem_divisors hd)))
-    (by simp)
-  symm
-  exact Subgroup.eq_of_le_of_card_ge
-    (fun x hx => orderOf_dvd_iff_pow_eq_one.1 (H.1.orderOf_dvd_natCard hx))
-    ((c _).trans_le (gcd_le_right _ card_pos))
+  rw [← (perfect_iff_sum_divisors_eq_two_mul h.2).1 h]
+  -- The order map has inverse d ↦ ker (x ↦ x ^ d). Rewrite its cardinality
+  -- before simp unfolds the kernel, using divisibility in each direction.
+  refine Finset.sum_nbij' (Nat.card ·.1) (fun d ↦ ⟨(powMonoidHom d).ker, inferInstance⟩)
+    ?_ ?_ (fun H _ ↦ Subtype.ext (eq_of_le_of_card_ge
+      (fun _ ↦ orderOf_dvd_iff_pow_eq_one.1 ∘ H.1.orderOf_dvd_natCard) ?_).symm) ?_ ?_ <;>
+    simp_all [mem_divisors, ← card_eq_fintype_card, card_subgroup_dvd_card,
+      ↓IsCyclic.card_powMonoidHom_ker G, gcd_eq_right, NeZero.ne]

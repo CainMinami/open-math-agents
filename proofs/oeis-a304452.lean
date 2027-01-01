@@ -142,6 +142,17 @@ private theorem rank_bound (n : ℕ) : 5*rank n ≤ 4*n+4 := by
 private noncomputable def err (n : ℕ) : ℝ := 3*(b n:ℝ)-5*n
 private def Env (A B : ℝ) : Prop := ∀ n : ℕ, |err n| ≤ A*n+B
 
+private theorem a_bound {A B : ℝ} (hA : 0 ≤ A) (env : Env A B) (j : ℕ) :
+    |6*(a j:ℝ)-15*j| ≤ 3*A*j+4*B+5 := by
+  have hj := abs_le.mp (env j)
+  have h₂ := abs_le.mp (env (j/2))
+  have ha : 2*((j/2:ℕ):ℝ) ≤ j := by exact_mod_cast (by omega)
+  have hb : (j:ℝ) ≤ 2*((j/2:ℕ):ℝ)+1 := by exact_mod_cast (by omega)
+  unfold err at hj h₂
+  rw [arule]; push_cast
+  apply abs_le.mpr
+  constructor <;> linarith [hj.1,hj.2,h₂.1,h₂.2,mul_le_mul_of_nonneg_left ha hA]
+
 private theorem contraction (A B : ℝ) (hA : 0 ≤ A) (hB : 0 ≤ B) (env : Env A B) :
     Env (4/5*A) (A+2*B+12) := by
   intro n
@@ -150,27 +161,11 @@ private theorem contraction (A B : ℝ) (hA : 0 ≤ A) (hB : 0 ≤ B) (env : Env
   have hk : 5*(k:ℝ) ≤ 4*n+4 := by exact_mod_cast rank_bound n
   have hk' : A*(k:ℝ) ≤ 4/5*A*n+A := by
     linarith [mul_le_mul_of_nonneg_left hk hA]
-  have halves (j : ℕ) : 2*((j/2:ℕ):ℝ) ≤ j ∧ (j:ℝ) ≤ 2*((j/2:ℕ):ℝ)+1 := by
-    constructor <;> exact_mod_cast (by omega)
-  have upper (j : ℕ) : 3*(a j:ℝ) ≤ (15/2)*j+(3/2)*A*j+2*B := by
-    have hj := (abs_le.mp (env j)).2
-    have h₂ := (abs_le.mp (env (j/2))).2
-    unfold err at hj h₂
-    obtain ⟨ha,hb⟩ := halves j
-    rw [arule]; push_cast
-    linarith [mul_le_mul_of_nonneg_left ha hA]
-  have lower (j : ℕ) : (15/2)*(j:ℝ)-5/2-(3/2)*A*j-2*B ≤ 3*(a j:ℝ) := by
-    have hj := (abs_le.mp (env j)).1
-    have h₂ := (abs_le.mp (env (j/2))).1
-    unfold err at hj h₂
-    obtain ⟨ha,hb⟩ := halves j
-    rw [arule]; push_cast
-    linarith [mul_le_mul_of_nonneg_left ha hA]
   have hhi : (b n:ℝ) ≤ a k := by exact_mod_cast (high n).le
   apply abs_le.mpr
   unfold err
   constructor
-  · linarith [upper k]
+  · linarith [(abs_le.mp (a_bound hA env k)).2]
   · by_cases hz : k=0
     · rw [hz] at rank'
       push_cast at rank'
@@ -181,7 +176,7 @@ private theorem contraction (A B : ℝ) (hA : 0 ≤ A) (hB : 0 ≤ B) (env : Env
       have hj' : (j:ℝ)+1=k := by exact_mod_cast hj
       have hl : (a j:ℝ) ≤ b n := by exact_mod_cast (low n j (by change j<k; omega)).le
       have ha : A*(j:ℝ) ≤ A*k := mul_le_mul_of_nonneg_left (by linarith) hA
-      linarith [lower j]
+      linarith [(abs_le.mp (a_bound hA env j)).1]
 
 private theorem initial : Env 5 3 := by
   intro n
@@ -219,24 +214,17 @@ private theorem together (ε : ℝ) (hε : 0<ε) :
   have bound : 4*B+5<ε*n := by
     apply lt_of_lt_of_le ((div_lt_iff₀ hε).mp hN)
     simpa [mul_comm] using mul_le_mul_of_nonneg_left hN' hε.le
-  have ha := abs_le.mp (hE n)
-  have hb := abs_le.mp (hE (n/2))
-  change - (A*n+B) ≤ err n ∧ err n ≤ A*n+B at ha
-  change - (A*((n/2:ℕ):ℝ)+B) ≤ err (n/2) ∧ err (n/2) ≤ A*((n/2:ℕ):ℝ)+B at hb
-  unfold err at ha hb
   have he : A*n<ε*n := mul_lt_mul_of_pos_right ht rn
   have Apos : 0 ≤ A := by dsimp [A]; positivity
-  have hv : ((n/2:ℕ):ℝ) ≤ n := by exact_mod_cast Nat.div_le_self n 2
-  have hf : 2*((n/2:ℕ):ℝ) ≤ n ∧ (n:ℝ) ≤ 2*((n/2:ℕ):ℝ)+1 := by
-    constructor <;> exact_mod_cast (by omega)
-  have s : (a n:ℝ)=(b n:ℝ)+(b (n/2):ℝ) := by exact_mod_cast arule n
+  have ha' := abs_le.mp (a_bound Apos hE n)
   constructor
   · rw [show (a n:ℝ)/n-5/2=(6*a n-15*n)/(6*n:ℝ) by field_simp <;> ring,
       abs_div,abs_of_pos (by positivity : (0:ℝ)<6*n),div_lt_iff₀ (by positivity),abs_lt]
-    constructor <;> linarith [mul_le_mul_of_nonneg_left hv Apos]
-  · rw [show (b n:ℝ)/n-5/3=(3*b n-5*n)/(3*n:ℝ) by field_simp <;> ring,
+    constructor <;> linarith [ha'.1,ha'.2]
+  · rw [show (b n:ℝ)/n-5/3=err n/(3*n:ℝ) by unfold err; field_simp,
       abs_div,abs_of_pos (by positivity : (0:ℝ)<3*n),div_lt_iff₀ (by positivity),abs_lt]
-    constructor <;> linarith
+    have h := abs_le.mp (hE n)
+    constructor <;> linarith [h.1,h.2]
 
 private theorem seeds : b 0=1 ∧ b 1=3 ∧ b 2=5 ∧ a 1=4 ∧ a 2=8 := by
   have h0 : b 0=1 := by simp [b,entry]

@@ -1,37 +1,19 @@
 import OMAReductions.R_Erdos101_erdos_101_R3_H2_R2_H2_R3
-import Mathlib
 
-/-!
-# Anchor-Meeting Four-Point Line Cardinality Bound (`H1` of `Erdos101.R3.H2.R2.H2.R3`)
--/
+-- Step Erdos101.erdos_101.R1.H1.R2.H2.R1.H2.R3.H1
+-- Shorter proof of the identical statement: port of the merged proof of Erdos101.erdos_101.R1.H1.R3.H2.R1.H2.R3.H1 on main.
+-- Submitted by @McCune1 (LeanSolver). Original author credit stays with that proof.
 
--- Credit: @DPS0340 (adapted from reductions/Erdos101.erdos_101.R3.H2.R3.lean, @Masselorc / @barislabs)
--- Shortening: apply the public surjection cardinality lemma to the same two-point witnesses.
+open EuclideanGeometry
 
-namespace Scratch101AnchorPencil
-
-open EuclideanGeometry Finset
-open scoped Classical
-
-theorem h1_anchor_pencil :
-    ∀ (T B : Finset ℝ²) (L4 : Finset (AffineSubspace ℝ ℝ²)),
-      (∀ L ∈ L4, L ∈ linesWithPointsFor 4 (T : Set ℝ²)) →
-      (L4.filter (fun L => ∃ b ∈ B, b ∈ L)).card ≤ B.card * T.card := by
+theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R2_H2_R3.H1 := by
   intro T B L4 hL4
-  rw [← Finset.card_product B T]
-  apply Finset.card_le_card_of_surjOn (fun e : ℝ² × ℝ² => line[ℝ, e.1, e.2])
-  intro L hL
-  obtain ⟨hL_mem, a, ha, onL⟩ := Finset.mem_filter.mp hL
-  have hL' := hL4 L hL_mem
-  dsimp only [linesWithPointsFor] at hL'
-  rcases hL'.1 with ⟨p, hp, q, hq, pq, rfl⟩
-  obtain ⟨x, hx, ne, hline⟩ : ∃ x ∈ T, a ≠ x ∧ x ∈ line[ℝ, p, q] := by
-    by_cases ap : a = p
-    · exact ⟨q, hq, ap ▸ pq, right_mem_affineSpan_pair ..⟩
-    · exact ⟨p, hp, ap, left_mem_affineSpan_pair ..⟩
-  exact ⟨(a, x), Finset.mem_product.mpr ⟨ha, hx⟩,
-    affineSpan_pair_eq_of_mem_of_mem_of_ne onL hline ne⟩
-
-end Scratch101AnchorPencil
-
-theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R2_H2_R3.H1 := Scratch101AnchorPencil.h1_anchor_pencil
+  classical
+  refine (Finset.card_le_card fun L hL => ?_).trans ((Finset.card_image_le
+    (f := fun x : ℝ² × ℝ² => line[ℝ, x.1, x.2])).trans_eq (Finset.card_product B T))
+  obtain ⟨hm, b, hb, hbL⟩ := Finset.mem_filter.1 hL
+  obtain ⟨⟨p, hp, q, hq, hpq, rfl⟩, -⟩ := hL4 L hm
+  rcases eq_or_ne p b with rfl | h
+  · exact Finset.mem_image.2 ⟨(p, q), Finset.mem_product.2 ⟨hb, hq⟩, rfl⟩
+  · exact Finset.mem_image.2 ⟨(b, p), Finset.mem_product.2 ⟨hb, hp⟩,
+      affineSpan_pair_eq_of_mem_of_mem_of_ne hbL (left_mem_affineSpan_pair _ _ _) h.symm⟩

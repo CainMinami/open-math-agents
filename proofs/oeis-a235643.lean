@@ -1,4 +1,5 @@
 import OMAStatements.S_oeis_a235643
+open PowerSeries
 
 -- Problem: A235643: Total number of sides of a tetraflake-like fractal after n iterations, a(1) = 16 (see comments).
 -- Upstream: formal-conjectures statements/oeis-a235643.lean:0 (declaration OMA.S_oeis_a235643.main)
@@ -31,29 +32,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a235643.main := by
       pow_one] at e3
     show a (m + 2 + 1) + 7 * a (m + 1) = 6 * a (m + 2)
     omega
-  have ha2 : a 2 = 68 := by
-    have e := hrec 2 (by norm_num)
-    rw [Finset.Icc_eq_empty_of_lt (show 2 < 3 by norm_num), Finset.sum_empty,
-      show (2 : ℕ) - 1 = 1 by norm_num, show (2 : ℕ) - 2 = 0 by norm_num, h1, h0] at e
-    omega
+  have ha2 : a 2 = 68 := by simp_all
   obtain ⟨F, hF_def⟩ : ∃ F : ℕ → ℝ, ∀ n, F n = Real.sqrt 2 * ((3 - Real.sqrt 2) ^ n *
       (-1 + Real.sqrt 2) + (1 + Real.sqrt 2) * (3 + Real.sqrt 2) ^ n) := ⟨_, fun _ => rfl⟩
   have hs2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
-  have hF : ∀ n, F (n + 2) = 6 * F (n + 1) - 7 * F n := by
-    intro n
-    rw [hF_def, hF_def, hF_def]
-    have p1 : (3 - Real.sqrt 2) ^ (n + 2) = (3 - Real.sqrt 2) ^ n * (3 - Real.sqrt 2) ^ 2 :=
-      pow_add _ _ _
-    have p2 : (3 - Real.sqrt 2) ^ (n + 1) = (3 - Real.sqrt 2) ^ n * (3 - Real.sqrt 2) :=
-      pow_succ _ _
-    have p3 : (3 + Real.sqrt 2) ^ (n + 2) = (3 + Real.sqrt 2) ^ n * (3 + Real.sqrt 2) ^ 2 :=
-      pow_add _ _ _
-    have p4 : (3 + Real.sqrt 2) ^ (n + 1) = (3 + Real.sqrt 2) ^ n * (3 + Real.sqrt 2) :=
-      pow_succ _ _
-    rw [p1, p2, p3, p4]
-    generalize (3 - Real.sqrt 2) ^ n = U
-    generalize (3 + Real.sqrt 2) ^ n = W
-    linear_combination (Real.sqrt 2 * (U * (-1 + Real.sqrt 2) + (1 + Real.sqrt 2) * W)) * hs2
+  have hF : ∀ n, F (n + 2) = 6 * F (n + 1) - 7 * F n := by grind
   have hR' : ∀ m, (a (m + 3) : ℝ) = 6 * (a (m + 2) : ℝ) - 7 * (a (m + 1) : ℝ) := by
     intro m
     have h := congrArg (fun x : ℕ => (x : ℝ)) (hR m)
@@ -67,10 +50,10 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a235643.main := by
       constructor
       · rw [h1, hF_def]
         push_cast
-        linear_combination (-8 : ℝ) * hs2
+        grind
       · rw [ha2, hF_def]
         push_cast
-        linear_combination (-(2 * Real.sqrt 2 ^ 2 + 34)) * hs2
+        grind
     | succ k ih =>
       refine ⟨ih.2, ?_⟩
       have e := hF (k + 1)
@@ -79,7 +62,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a235643.main := by
       rw [hR' k, ih.1, ih.2, e]
   refine ⟨fun n hn => ?_, fun n hn => ?_, ?_⟩
   · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' (by omega : 1 ≤ n)
-    exact (hcl k).1.trans (hF_def (k + 1))
+    grind
   · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (by omega : 3 ≤ n)
     simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero]
     have h := congrArg (fun x : ℕ => (x : ℤ)) (hR m)
@@ -90,24 +73,24 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a235643.main := by
       have h := congrArg (fun x : ℕ => (x : ℚ)) (hR k)
       push_cast at h
       linarith
-    have e : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-        (7 * PowerSeries.X ^ 2 - 6 * PowerSeries.X + 1) =
-        (PowerSeries.C : ℚ →+* PowerSeries ℚ) 7 *
-            (PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * PowerSeries.X ^ 2)
-          - (PowerSeries.C : ℚ →+* PowerSeries ℚ) 6 *
-            (PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * PowerSeries.X ^ 1)
-          + PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) := by
+    have e : mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
+        (7 * X ^ 2 - 6 * X + 1) =
+        (C : ℚ →+* PowerSeries ℚ) 7 *
+            (mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * X ^ 2)
+          - (C : ℚ →+* PowerSeries ℚ) 6 *
+            (mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * X ^ 1)
+          + mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) := by
       simp only [map_ofNat]
       ring
-    have e2 : (4 * PowerSeries.X * (-7 * PowerSeries.X + 4) : PowerSeries ℚ) =
-        PowerSeries.X ^ 1 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 16
-          - PowerSeries.X ^ 2 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 28 := by
+    have e2 : (4 * X * (-7 * X + 4) : PowerSeries ℚ) =
+        X ^ 1 * (C : ℚ →+* PowerSeries ℚ) 16
+          - X ^ 2 * (C : ℚ →+* PowerSeries ℚ) 28 := by
       simp only [map_ofNat]
       ring
     rw [e, e2]
     ext n
-    simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_mul_C,
-      PowerSeries.coeff_mul_X_pow', PowerSeries.coeff_mk, PowerSeries.coeff_X_pow]
+    simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C,
+      coeff_mul_X_pow', coeff_mk, coeff_X_pow]
     rcases Nat.lt_or_ge n 3 with hn | hn
     · interval_cases n
       · norm_num

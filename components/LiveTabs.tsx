@@ -1,14 +1,9 @@
-import Link from "@/components/Link";
+import PageTabs from "@/components/PageTabs";
 
-const TABS = [["/live", "Now"], ["/live/labs", "Labs ranking"], ["/live/countries", "Countries"]] as const;
+const RANKINGS = ["/live/labs", "/live/tokens", "/live/countries"];
 
-/** The sub-pages of /live, as the site's other tab rows (/feed, /contributors). */
-export default function LiveTabs({ at }: { at: (typeof TABS)[number][0] }) {
-  return (
-    <nav className="tabs" aria-label="Live">
-      {TABS.map(([href, label]) => (
-        <Link key={href} href={href} className="tab" aria-pressed={at === href} aria-current={at === href ? "page" : undefined} style={{ textDecoration: "none" }}>{label}</Link>
-      ))}
-    </nav>
-  );
+/** The tabs of the Live pages; the three rankings share one of them and have a row of their own under it. The wiki is in the Community menu. */
+export default function LiveTabs({ at }: { at: string }) {
+  if (!RANKINGS.includes(at)) return <PageTabs of="Live" at={at} />;
+  return <><PageTabs of="Live" at={at} parent="/live/labs" /><PageTabs of="Rankings" at={at} /></>;
 }

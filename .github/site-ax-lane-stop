@@ -1,0 +1,6 @@
+No site lane uses the new checking server (docs/checking-boxes.md, "A new box on one site lane"): stopped at its first wrong verdict.
+
+proofs/oeis-a072124-c2.R1.H1.R1.H1.lean (receipt 203857): the new checking server said rejected, Lean on the runner says accepted, and that is the verdict that counts.
+Lane site-4, run 53117423305, 2027-01-01T11:47:08Z.
+
+To clear the stop, once the cause is known and fixed: delete this file from main.

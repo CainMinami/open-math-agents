@@ -390,79 +390,58 @@ private lemma dvd_sum_erase_prod_half {p k : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p)
     rw [sum_image hinj]
     have hsymm : ∑ r ∈ R_half, g (p ^ k - r) = ∑ r ∈ R_half, g r := by
       refine sum_congr rfl fun r hr => ?_
-      have hr_full : p ^ k - r ∈ R_full := by
-        rw [hunion]
-        exact mem_union_right _ (mem_image_of_mem _ hr)
-      simp only [R_half, R_full, mem_filter, mem_Icc] at hr hr_full
-      have hinv1 : (r : ZMod (p ^ k)) * (r : ZMod (p ^ k))⁻¹ = 1 :=
-        hinv_of_mem r (by omega) hr.2
-      have hinv2 : ((p ^ k - r : ℕ) : ZMod (p ^ k)) * ((p ^ k - r : ℕ) : ZMod (p ^ k))⁻¹ = 1 :=
-        hinv_of_mem (p ^ k - r) (by omega) hr_full.2
+      have hr_mem := hr
+      simp only [R_half, mem_filter, mem_Icc] at hr_mem
+      have hinv : (r : ZMod (p ^ k)) * (r : ZMod (p ^ k))⁻¹ = 1 :=
+        hinv_of_mem r (by omega) hr_mem.2
       have hsub_cast : ((p ^ k - r : ℕ) : ZMod (p ^ k)) = - (r : ZMod (p ^ k)) := by
         have hadd : ((p ^ k - r : ℕ) : ZMod (p ^ k)) + (r : ZMod (p ^ k)) = 0 := by
           rw [← Nat.cast_add, Nat.sub_add_cancel (by omega), ZMod.natCast_self]
         linear_combination hadd
-      have hneg_inv : ((p ^ k - r : ℕ) : ZMod (p ^ k))⁻¹ = - (r : ZMod (p ^ k))⁻¹ := by
-        calc ((p ^ k - r : ℕ) : ZMod (p ^ k))⁻¹
-            = ((p ^ k - r : ℕ) : ZMod (p ^ k))⁻¹ *
-                ((r : ZMod (p ^ k)) * (r : ZMod (p ^ k))⁻¹) := by rw [hinv1, mul_one]
-          _ = (((p ^ k - r : ℕ) : ZMod (p ^ k)) * ((p ^ k - r : ℕ) : ZMod (p ^ k))⁻¹) *
-                (- (r : ZMod (p ^ k))⁻¹) := by rw [hsub_cast]; ring
-          _ = - (r : ZMod (p ^ k))⁻¹ := by rw [hinv2, one_mul]
+      have hneg_inv : (-(r : ZMod (p ^ k)))⁻¹ = -(r : ZMod (p ^ k))⁻¹ := by
+        apply ZMod.inv_eq_of_mul_eq_one
+        calc
+          (-(r : ZMod (p ^ k))) * (-(r : ZMod (p ^ k))⁻¹) =
+              (r : ZMod (p ^ k)) * (r : ZMod (p ^ k))⁻¹ := by ring
+          _ = 1 := hinv
       dsimp [g]
-      rw [hneg_inv]
+      rw [hsub_cast, hneg_inv]
       ring
     rw [hsymm, two_mul]
-  have hfull_eq_units :
-      R_full = univ.image (fun v : (ZMod (p ^ k))ˣ => (v : ZMod (p ^ k)).val) := by
-    ext x
-    simp only [R_full, mem_filter, mem_Icc, mem_image, mem_univ,
-      true_and]
-    constructor
-    · rintro ⟨⟨hx1, hx2⟩, hxp⟩
-      have hcop : Nat.Coprime x (p ^ k) := ((hp.coprime_iff_not_dvd.mpr hxp).symm).pow_right k
-      refine ⟨ZMod.unitOfCoprime x hcop, ?_⟩
-      rw [ZMod.coe_unitOfCoprime, ZMod.val_natCast_of_lt (by omega)]
-    · rintro ⟨v, rfl⟩
-      have hcop : Nat.Coprime (v : ZMod (p ^ k)).val (p ^ k) := ZMod.val_coe_unit_coprime v
-      have hnotdvd : ¬ p ∣ (v : ZMod (p ^ k)).val := by
-        intro hpd
-        have h1 : p ∣ 1 := by
-          rw [← hcop.gcd_eq_one]
-          exact Nat.dvd_gcd hpd (dvd_pow_self p (by omega))
-        exact hp.not_dvd_one h1
-      have hpos : 1 ≤ (v : ZMod (p ^ k)).val :=
-        Nat.pos_of_ne_zero fun h0 => hnotdvd (h0 ▸ dvd_zero p)
-      have hlt : (v : ZMod (p ^ k)).val < p ^ k := ZMod.val_lt _
-      exact ⟨⟨hpos, by omega⟩, hnotdvd⟩
   have hsum_units :
       ∑ x ∈ R_full, g x = ∑ v : (ZMod (p ^ k))ˣ, ((v : ZMod (p ^ k))) ^ 2 := by
-    rw [hfull_eq_units]
-    have hinj_val :
-        Set.InjOn (fun v : (ZMod (p ^ k))ˣ => (v : ZMod (p ^ k)).val)
-          ↑(univ : Finset (ZMod (p ^ k))ˣ) := by
-      intro v₁ _ v₂ _ heq
-      exact Units.ext (ZMod.val_injective (p ^ k) heq)
-    rw [sum_image hinj_val]
-    have hcongr :
-        ∑ v : (ZMod (p ^ k))ˣ, g (v : ZMod (p ^ k)).val =
-          ∑ v : (ZMod (p ^ k))ˣ, (((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k))) ^ 2 := by
-      refine sum_congr rfl fun v _ => ?_
-      dsimp [g]
-      rw [ZMod.natCast_zmod_val]
-      have hcop : Nat.Coprime (v : ZMod (p ^ k)).val (p ^ k) := ZMod.val_coe_unit_coprime v
-      have hv_inv : (v : ZMod (p ^ k)) * (v : ZMod (p ^ k))⁻¹ = 1 := by
-        rw [ZMod.mul_inv_eq_gcd, hcop.gcd_eq_one, Nat.cast_one]
-      have hinv_eq : (v : ZMod (p ^ k))⁻¹ = ((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) := by
-        calc (v : ZMod (p ^ k))⁻¹
-            = (((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) * (v : ZMod (p ^ k))) *
-                (v : ZMod (p ^ k))⁻¹ := by rw [Units.inv_mul, one_mul]
-          _ = ((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) *
-                ((v : ZMod (p ^ k)) * (v : ZMod (p ^ k))⁻¹) := by ring
-          _ = ((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) := by rw [hv_inv, mul_one]
-      rw [hinv_eq]
-    rw [hcongr]
-    exact Fintype.sum_equiv (Equiv.inv (ZMod (p ^ k))ˣ) _ _ fun _ => rfl
+    refine Finset.sum_bij'
+      (fun x hx => (ZMod.unitOfCoprime x
+        (((hp.coprime_iff_not_dvd.mpr (by
+          simp only [R_full, mem_filter] at hx
+          exact hx.2)).symm).pow_right k))⁻¹)
+      (fun v _ => ((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)).val)
+      (fun _ _ => mem_univ _)
+      (fun v _ => ?_)
+      (fun x hx => ?_)
+      (fun v _ => ?_)
+      (fun x hx => ?_)
+    · have hu : IsUnit ((((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)).val : ℕ) : ZMod (p ^ k)) := by
+        rw [ZMod.natCast_zmod_val]
+        exact (v⁻¹ : (ZMod (p ^ k))ˣ).isUnit
+      have hnotdvd : ¬ p ∣ ((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)).val :=
+        (ZMod.isUnit_natCast_iff_not_dvd_pow hp (by omega)).mp hu
+      have hpos : 1 ≤ ((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)).val :=
+        Nat.pos_of_ne_zero fun h0 => hnotdvd (h0 ▸ dvd_zero p)
+      have hlt : ((v⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)).val < p ^ k :=
+        ZMod.val_lt _
+      simp only [R_full, mem_filter, mem_Icc]
+      exact ⟨⟨hpos, by omega⟩, hnotdvd⟩
+    · have hxlt : x < p ^ k := by
+        simp only [R_full, mem_filter, mem_Icc] at hx
+        omega
+      simp only [inv_inv, ZMod.coe_unitOfCoprime]
+      exact ZMod.val_natCast_of_lt hxlt
+    · apply Units.ext
+      rw [← ZMod.inv_coe_unit, ZMod.coe_unitOfCoprime,
+        ZMod.natCast_zmod_val, ZMod.inv_coe_unit, inv_inv]
+    · dsimp [g]
+      rw [← ZMod.inv_coe_unit, ZMod.coe_unitOfCoprime]
   let S : ZMod (p ^ k) := ∑ v : (ZMod (p ^ k))ˣ, ((v : ZMod (p ^ k))) ^ 2
   have h2cop : Nat.Coprime 2 (p ^ k) :=
     ((hp.coprime_iff_not_dvd.mpr fun h => by
@@ -471,9 +450,13 @@ private lemma dvd_sum_erase_prod_half {p k : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p)
     ((hp.coprime_iff_not_dvd.mpr fun h => by
       have := Nat.le_of_dvd (by omega) h; omega).symm).pow_right k
   let u2 : (ZMod (p ^ k))ˣ := ZMod.unitOfCoprime 2 h2cop
-  let u3 : (ZMod (p ^ k))ˣ := ZMod.unitOfCoprime 3 h3cop
+  have h2unit : IsUnit (2 : ZMod (p ^ k)) := by
+    have h := (ZMod.isUnit_iff_coprime 2 (p ^ k)).2 h2cop
+    rwa [Nat.cast_ofNat] at h
+  have h3unit : IsUnit (3 : ZMod (p ^ k)) := by
+    have h := (ZMod.isUnit_iff_coprime 3 (p ^ k)).2 h3cop
+    rwa [Nat.cast_ofNat] at h
   have hu2 : (u2 : ZMod (p ^ k)) = 2 := by simp [u2]
-  have hu3 : (u3 : ZMod (p ^ k)) = 3 := by simp [u3]
   have h4S : 4 * S = S := by
     have heq :
         ∑ v : (ZMod (p ^ k))ˣ, (((u2 * v : (ZMod (p ^ k))ˣ) : ZMod (p ^ k))) ^ 2 = S :=
@@ -486,23 +469,13 @@ private lemma dvd_sum_erase_prod_half {p k : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p)
       rw [hu2]
       ring
     rw [← h4, heq]
-  have h3S : (u3 : ZMod (p ^ k)) * S = 0 := by
-    rw [hu3]
+  have h3S : (3 : ZMod (p ^ k)) * S = 0 := by
     linear_combination h4S
-  have hS0 : S = 0 := by
-    calc S = (((u3⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) * (u3 : ZMod (p ^ k))) * S := by
-          rw [Units.inv_mul, one_mul]
-      _ = ((u3⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) * ((u3 : ZMod (p ^ k)) * S) := by ring
-      _ = 0 := by rw [h3S, mul_zero]
-  have h2zero : (u2 : ZMod (p ^ k)) * ∑ r ∈ R_half, g r = 0 := by
-    rw [hu2, ← hdouble, hsum_units]
+  have hS0 : S = 0 := (h3unit.mul_right_eq_zero).1 h3S
+  have h2zero : (2 : ZMod (p ^ k)) * ∑ r ∈ R_half, g r = 0 := by
+    rw [← hdouble, hsum_units]
     exact hS0
-  calc ∑ r ∈ R_half, g r
-      = (((u2⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) * (u2 : ZMod (p ^ k))) *
-          ∑ r ∈ R_half, g r := by rw [Units.inv_mul, one_mul]
-    _ = ((u2⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) *
-          ((u2 : ZMod (p ^ k)) * ∑ r ∈ R_half, g r) := by ring
-    _ = 0 := by rw [h2zero, mul_zero]
+  exact (h2unit.mul_right_eq_zero).1 h2zero
 
 private def block (p k t : ℕ) : ℕ :=
   ∏ r ∈ (J (p ^ k - 1)).filter (fun r => ¬ p ∣ r), (t * p ^ k + r)

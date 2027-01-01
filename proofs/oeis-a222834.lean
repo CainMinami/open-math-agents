@@ -1,5 +1,7 @@
 import OMAStatements.S_oeis_a222834
 
+-- Incumbent credited to @jleguina. The shared transition proof follows A222835.
+
 namespace OMA.S_oeis_a222834
 
 open PowerSeries Finset
@@ -922,16 +924,21 @@ def LS1 : List (List (List (List (List (List (List (List (List ℕ)))))))) :=
   [[[[], [[], [[], [[], [], [[], [], [[0, 0, 1, 1, 1], [], [], [0, 0, 2, 2, 2]], [[0, 0, 1, 1, 1], [], [], [0, 0, 2, 2, 2]]], [[], [], [[0, 0, 0, 1, 1], [], q8], [[0, 0, 0, 1, 1], [], q8]]], [[], [], [[], [], [], [[0, 0, 2, 2, 2], [], [], [0, 0, 4, 4, 4]]], [[], [], [], [[0, 0, 2, 2, 2], [], [0, 0, 4, 4, 4]]]], [[], [], [[], [], [q8, [], [], q9]], [[], [], [q8, [], q9]]]], [[], [[], [], [[], [], [], [q8, [], [], q9]], [[], [], [], [q8, [], q9]]], [[], [], [[], [[0, 0, 0, 1, 1], [], [], q8], [], [[0, 0, 0, 1, 1], [], [], q8]], [[], [[0, 0, 0, 1, 1], [], q8], [], [[0, 0, 0, 1, 1], [], q8]]], [[], [], [[], [q8, [], [], q9]], [[], [q8, [], q9]]]]]], [[], [[[[], [], [[], [], [[0, 0, 1, 1, 1], [], [], [0, 0, 2, 2, 2]], [[0, 0, 1, 1, 1], [], [], [0, 0, 2, 2, 2]]], [[], [], [[0, 0, 0, 1, 1], [], q8], [[0, 0, 0, 1, 1], [], q8]]], [], [[], [], [[], [], [], [[0, 0, 2, 2, 2], [], [], [0, 0, 4, 4, 4]]], [[], [], [], [[0, 0, 2, 2, 2], [], [0, 0, 4, 4, 4]]]], [[], [], [[], [], [q8, [], [], q9]], [[], [], [q8, [], q9]]]], [], [[[], [], [[], [], [], [q8, [], [], q9]], [[], [], [], [q8, [], q9]]], [], [[], [], [[[0, 0, 0, 1, 1], [], [], q8], [], [], [[0, 0, 0, 1, 1], [], [], q8]], [[[0, 0, 0, 1, 1], [], q8], [], [], [[0, 0, 0, 1, 1], [], q8]]], [[], [], [[q8, [], [], q9]], [[q8, [], q9]]]]], [[[[], [[], [], [[0, 0, 0, 1, 1], [], [], q8], [[0, 0, 0, 1, 1], [], [], q8]], [], [[], [], [[0, 0, 0, 1, 1], q8], [[0, 0, 0, 1, 1], q8]]], [], [[], [[], [], [], [q8, [], [], q9]], [], [[], [], [], [q8, q9]]], [[], [[], [], [q8, [], [], q9]], [], [[], [], [q8, q9]]]], [], [[[], [[], [], [], [q8, [], [], q9]], [], [[], [], [], [q8, q9]]], [], [[], [[[0, 0, 0, 1, 1], [], [], q8], [], [], [[0, 0, 0, 1, 1], [], [], q8]], [], [[[0, 0, 0, 1, 1], q8], [], [], [[0, 0, 0, 1, 1], q8]]], [[], [[q8, [], [], q9]], [], [[q8, q9]]]], [[[], [[], [], [[0, 0, 0, 0, 2], [], [], [0, 0, 0, 0, 4]]], [], [[], [], [[0, 0, 0, 0, 2], [0, 0, 0, 0, 4]]]], [], [[], [[[0, 0, 0, 0, 2], [], [], [0, 0, 0, 0, 4]]], [], [[[0, 0, 0, 0, 2], [0, 0, 0, 0, 4]]]], [[], [[[0, 0, 0, 0, 1], [], [], [0, 0, 0, 0, 2]], [], [[0, 0, 0, 0, 1], [], [], [0, 0, 0, 0, 2]]], [], [[[0, 0, 0, 0, 1], [0, 0, 0, 0, 2]], [], [[0, 0, 0, 0, 1], [0, 0, 0, 0, 2]]]]]]]]]
 
 /-- W(1) as a table. -/
+private abbrev TransitionTable := Option (Fin 4 → Fin 4) → (Fin 4 → Fin 4) → ℕ → ℕ
+
+private def renamedTable (next : TransitionTable)
+    (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) : ℕ :=
+  match q with
+  | none => next none r c
+  | some p => next (some (renP c p r).1) (renP c p r).2 c
+
 def tab1 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) : ℕ :=
   match q with
   | none => ((((LN1.getD (r 0).val []).getD (r 1).val []).getD (r 2).val []).getD (r 3).val []).getD c 0
   | some p => ((((((((LS1.getD (p 0).val []).getD (p 1).val []).getD (p 2).val []).getD (p 3).val []).getD (r 0).val []).getD (r 1).val []).getD (r 2).val []).getD (r 3).val []).getD c 0
 
 /-- W(1) read at the renamed pair. -/
-def tabc1 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab1 none r c
-  | some p => tab1 (some (renP c p r).1) (renP c p r).2 c
+def tabc1 : TransitionTable := renamedTable tab1
 
 /-- W(2, none, r, c) for c <= 4, nested by the entries of r and then c. -/
 def LN2 : List (List (List (List (List ℕ)))) :=
@@ -948,10 +955,7 @@ def tab2 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) : ℕ :=
   | some p => ((((((((LS2.getD (p 0).val []).getD (p 1).val []).getD (p 2).val []).getD (p 3).val []).getD (r 0).val []).getD (r 1).val []).getD (r 2).val []).getD (r 3).val []).getD c 0
 
 /-- W(2) read at the renamed pair. -/
-def tabc2 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab2 none r c
-  | some p => tab2 (some (renP c p r).1) (renP c p r).2 c
+def tabc2 : TransitionTable := renamedTable tab2
 
 /-- W(3, none, r, c) for c <= 4, nested by the entries of r and then c. -/
 def LN3 : List (List (List (List (List ℕ)))) :=
@@ -968,53 +972,31 @@ def tab3 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) : ℕ :=
   | some p => ((((((((LS3.getD (p 0).val []).getD (p 1).val []).getD (p 2).val []).getD (p 3).val []).getD (r 0).val []).getD (r 1).val []).getD (r 2).val []).getD (r 3).val []).getD c 0
 
 /-- W(3) read at the renamed pair. -/
-def tabc3 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab3 none r c
-  | some p => tab3 (some (renP c p r).1) (renP c p r).2 c
+def tabc3 : TransitionTable := renamedTable tab3
+
+private abbrev CheckInitial (prev next : TransitionTable) : Prop :=
+  ∀ y1 y2 y3 y4 : Fin 4,
+    Tp prev none ![y1, y2, y3, y4] 0 = next none ![y1, y2, y3, y4] 0
+
+private abbrev CheckCanonical (prev next : TransitionTable) : Prop :=
+  ∀ c : Fin 5, ∀ y1 : Fin 4,
+    ∀ p1 : Fin 4, p1.val < c.val →
+    ∀ p2 : Fin 4, p2.val < c.val →
+    ∀ p3 : Fin 4, p3.val < c.val →
+    ∀ p4 : Fin 4, p4.val < c.val →
+    isCanonP c.val ![p1, p2, p3, p4] = true →
+    ∀ y2 : Fin 4,
+    ∀ y3 : Fin 4,
+    ∀ y4 : Fin 4,
+    belowB ![p1, p2, p3, p4] ![y1, y2, y3, y4] = true →
+    Tp prev (some ![p1, p2, p3, p4]) ![y1, y2, y3, y4] c.val = next (some ![p1, p2, p3, p4]) ![y1, y2, y3, y4] c.val
 
 set_option maxHeartbeats 4000000 in
 set_option synthInstance.maxSize 1024 in
 lemma checks_all :
-    (∀ y1 y2 y3 y4 : Fin 4,
-    Tp W0f none ![y1, y2, y3, y4] 0 = tab1 none ![y1, y2, y3, y4] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val →
-    ∀ p2 : Fin 4, p2.val < c.val →
-    ∀ p3 : Fin 4, p3.val < c.val →
-    ∀ p4 : Fin 4, p4.val < c.val →
-    isCanonP c.val ![p1, p2, p3, p4] = true →
-    ∀ y2 : Fin 4,
-    ∀ y3 : Fin 4,
-    ∀ y4 : Fin 4,
-    belowB ![p1, p2, p3, p4] ![y1, y2, y3, y4] = true →
-    Tp W0f (some ![p1, p2, p3, p4]) ![y1, y2, y3, y4] c.val = tab1 (some ![p1, p2, p3, p4]) ![y1, y2, y3, y4] c.val) ∧
-    (∀ y1 y2 y3 y4 : Fin 4,
-    Tp tabc1 none ![y1, y2, y3, y4] 0 = tab2 none ![y1, y2, y3, y4] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val →
-    ∀ p2 : Fin 4, p2.val < c.val →
-    ∀ p3 : Fin 4, p3.val < c.val →
-    ∀ p4 : Fin 4, p4.val < c.val →
-    isCanonP c.val ![p1, p2, p3, p4] = true →
-    ∀ y2 : Fin 4,
-    ∀ y3 : Fin 4,
-    ∀ y4 : Fin 4,
-    belowB ![p1, p2, p3, p4] ![y1, y2, y3, y4] = true →
-    Tp tabc1 (some ![p1, p2, p3, p4]) ![y1, y2, y3, y4] c.val = tab2 (some ![p1, p2, p3, p4]) ![y1, y2, y3, y4] c.val) ∧
-    (∀ y1 y2 y3 y4 : Fin 4,
-    Tp tabc2 none ![y1, y2, y3, y4] 0 = tab3 none ![y1, y2, y3, y4] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val →
-    ∀ p2 : Fin 4, p2.val < c.val →
-    ∀ p3 : Fin 4, p3.val < c.val →
-    ∀ p4 : Fin 4, p4.val < c.val →
-    isCanonP c.val ![p1, p2, p3, p4] = true →
-    ∀ y2 : Fin 4,
-    ∀ y3 : Fin 4,
-    ∀ y4 : Fin 4,
-    belowB ![p1, p2, p3, p4] ![y1, y2, y3, y4] = true →
-    Tp tabc2 (some ![p1, p2, p3, p4]) ![y1, y2, y3, y4] c.val = tab3 (some ![p1, p2, p3, p4]) ![y1, y2, y3, y4] c.val) ∧
+    CheckInitial W0f tab1 ∧ CheckCanonical W0f tab1 ∧
+    CheckInitial tabc1 tab2 ∧ CheckCanonical tabc1 tab2 ∧
+    CheckInitial tabc2 tab3 ∧ CheckCanonical tabc2 tab3 ∧
     (∀ y1 y2 y3 y4 : Fin 4,
     Tp tabc3 none ![y1, y2, y3, y4] 0 + tabc1 none ![y1, y2, y3, y4] 0 =
       2 * tabc3 none ![y1, y2, y3, y4] 0 + 2 * tabc2 none ![y1, y2, y3, y4] 0) ∧
@@ -1054,69 +1036,53 @@ private lemma belowB_row_eta {p r : Fin 4 → Fin 4} (h : belowB p r = true) :
   rw [← row_eta p, ← row_eta r]
   exact h
 
-lemma W_1 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 1 q r c = tabc1 q r c := by
+private lemma W_table_step (n : ℕ) (prev next : TransitionTable)
+    (initial : CheckInitial prev next) (canonical : CheckCanonical prev next)
+    (ih : ∀ q r c, c ≤ 4 →
+      (∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) →
+      (q = none → c = 0) → W n q r c = prev q r c)
+    (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) (hc : c ≤ 4)
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) :
+    W (n + 1) q r c = renamedTable next q r c := by
+  have step (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) :
+      W (n + 1) q r c = Tp prev q r c := by
+    rw [W_succT n q r c hc, T_congr _ prev q r c
+      (fun s hs => ih _ s _ (newcB_le c hc r) (inv_next c hc q r s hs) (fun h => by cases h)),
+      T_eq_Tp]
   rcases q with _ | p
-  · rw [W_succT _ none r c hc,
-      T_congr _ W0f none r c (fun s _ => W_zero' _ s _ (newcB_le c hc r))]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checks_all.1 (r 0) (r 1) (r 2) (r 3)
+  · change W (n + 1) none r c = next none r c
+    rw [step, hn rfl, row_eta r]
+    exact initial (r 0) (r 1) (r 2) (r 3)
   · have hp := hq p rfl
     obtain ⟨hcan, hlt⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 1 c p r]
-    show W 1 (some (renP c p r).1) (renP c p r).2 c = tab1 (some (renP c p r).1) (renP c p r).2 c
+    have hb := (ren_reach c p r).trans hp.2
+    rw [← W_renP (n + 1) c p r]
+    change W (n + 1) (some (renP c p r).1) (renP c p r).2 c =
+      next (some (renP c p r).1) (renP c p r).2 c
     generalize renP c p r = x at hcan hlt hb ⊢
-    rw [W_succT _ (some x.1) x.2 c hc,
-      T_congr _ W0f (some x.1) x.2 c (fun s _ => W_zero' _ s _ (newcB_le c hc x.2))]
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checks_all.2.1 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) (x.1 1) (hlt 1) (x.1 2) (hlt 2) (x.1 3) (hlt 3) (canonP_row_eta hcan) (x.2 1) (x.2 2) (x.2 3) (belowB_row_eta hb)
+    rw [step, row_eta x.1, row_eta x.2]
+    exact canonical ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) (x.1 1) (hlt 1)
+      (x.1 2) (hlt 2) (x.1 3) (hlt 3) (canonP_row_eta hcan) (x.2 1) (x.2 2) (x.2 3)
+      (belowB_row_eta hb)
+
+lemma W_1 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) (hc : c ≤ 4)
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 1 q r c = tabc1 q r c :=
+  W_table_step 0 W0f tab1 checks_all.1 checks_all.2.1 (fun q r c hc _ _ => W_zero' q r c hc)
+    q r c hc hq hn
 
 lemma W_2 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 2 q r c = tabc2 q r c := by
-  rcases q with _ | p
-  · rw [show W 2 none r c = W (1 + 1) none r c from rfl, W_succT _ none r c hc,
-      T_congr _ tabc1 none r c
-        (fun s hs => W_1 _ s _ (newcB_le c hc r) (inv_next c hc none r s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checks_all.2.2.1 (r 0) (r 1) (r 2) (r 3)
-  · have hp := hq p rfl
-    obtain ⟨hcan, hlt⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 2 c p r]
-    show W 2 (some (renP c p r).1) (renP c p r).2 c = tab2 (some (renP c p r).1) (renP c p r).2 c
-    generalize renP c p r = x at hcan hlt hb ⊢
-    rw [show W 2 (some x.1) x.2 c = W (1 + 1) (some x.1) x.2 c from rfl, W_succT _ (some x.1) x.2 c hc,
-      T_congr _ tabc1 (some x.1) x.2 c
-        (fun s hs => W_1 _ s _ (newcB_le c hc x.2) (inv_next c hc (some x.1) x.2 s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checks_all.2.2.2.1 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) (x.1 1) (hlt 1) (x.1 2) (hlt 2) (x.1 3) (hlt 3) (canonP_row_eta hcan) (x.2 1) (x.2 2) (x.2 3) (belowB_row_eta hb)
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 2 q r c = tabc2 q r c :=
+  W_table_step 1 tabc1 tab2 checks_all.2.2.1 checks_all.2.2.2.1 W_1
+    q r c hc hq hn
 
 lemma W_3 (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 3 q r c = tabc3 q r c := by
-  rcases q with _ | p
-  · rw [show W 3 none r c = W (2 + 1) none r c from rfl, W_succT _ none r c hc,
-      T_congr _ tabc2 none r c
-        (fun s hs => W_2 _ s _ (newcB_le c hc r) (inv_next c hc none r s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checks_all.2.2.2.2.1 (r 0) (r 1) (r 2) (r 3)
-  · have hp := hq p rfl
-    obtain ⟨hcan, hlt⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 3 c p r]
-    show W 3 (some (renP c p r).1) (renP c p r).2 c = tab3 (some (renP c p r).1) (renP c p r).2 c
-    generalize renP c p r = x at hcan hlt hb ⊢
-    rw [show W 3 (some x.1) x.2 c = W (2 + 1) (some x.1) x.2 c from rfl, W_succT _ (some x.1) x.2 c hc,
-      T_congr _ tabc2 (some x.1) x.2 c
-        (fun s hs => W_2 _ s _ (newcB_le c hc x.2) (inv_next c hc (some x.1) x.2 s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checks_all.2.2.2.2.2.1 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) (x.1 1) (hlt 1) (x.1 2) (hlt 2) (x.1 3) (hlt 3) (canonP_row_eta hcan) (x.2 1) (x.2 2) (x.2 3) (belowB_row_eta hb)
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 3 q r c = tabc3 q r c :=
+  W_table_step 2 tabc2 tab3 checks_all.2.2.2.2.1 checks_all.2.2.2.2.2.1 W_2
+    q r c hc hq hn
 
 lemma W_rec (n : ℕ) : ∀ (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4) (c : ℕ), c ≤ 4 →
     (∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) →
@@ -1125,20 +1091,20 @@ lemma W_rec (n : ℕ) : ∀ (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4)
   induction n with
   | zero =>
     intro q r c hc hq hn
+    change W (3 + 1) q r c + W 1 q r c = 2 * W 3 q r c + 2 * W 2 q r c
     rcases q with _ | p
-    · rw [show W (0 + 4) none r c = W (3 + 1) none r c from rfl, W_succT 3 none r c hc,
+    · rw [W_succT 3 none r c hc,
         T_congr _ tabc3 none r c
           (fun s hs => W_3 _ s _ (newcB_le c hc r) (inv_next c hc none r s hs) (fun h => by cases h)),
-        show W (0 + 1) none r c = W 1 none r c from rfl, W_1 none r c hc hq hn,
-        show W (0 + 2) none r c = W 2 none r c from rfl, W_2 none r c hc hq hn,
-        show W (0 + 3) none r c = W 3 none r c from rfl, W_3 none r c hc hq hn]
+        W_1 none r c hc hq hn,
+        W_2 none r c hc hq hn,
+        W_3 none r c hc hq hn]
       rw [T_eq_Tp, row_eta r]
       rw [hn rfl]
       exact checks_all.2.2.2.2.2.2.1 (r 0) (r 1) (r 2) (r 3)
     · have hp := hq p rfl
       obtain ⟨hcan, hlt⟩ := canon_idemP' c hc p r hp.1
       have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-      rw [show W (0 + 4) (some p) r c = W 4 (some p) r c from rfl, show W (0 + 3) (some p) r c = W 3 (some p) r c from rfl, show W (0 + 2) (some p) r c = W 2 (some p) r c from rfl, show W (0 + 1) (some p) r c = W 1 (some p) r c from rfl]
       rw [← W_renP 4 c p r, ← W_renP 3 c p r, ← W_renP 2 c p r, ← W_renP 1 c p r]
       generalize renP c p r = x at hcan hlt hb ⊢
       have hx : ∀ p', some x.1 = some p' → (∀ j, (p' j).val < c) ∧ belowB p' x.2 = true := fun p' h => by
@@ -1158,14 +1124,9 @@ lemma W_rec (n : ℕ) : ∀ (q : Option (Fin 4 → Fin 4)) (r : Fin 4 → Fin 4)
     unfold T
     by_cases h : rgsB c r = true
     · rw [if_pos h, if_pos h, if_pos h, if_pos h]
-      rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl (fun x _ => ?_)
-      rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl (fun y _ => ?_)
-      rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl (fun z _ => ?_)
-      rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl (fun u _ => ?_)
+      iterate 4
+        rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+        refine Finset.sum_congr rfl (fun _ _ => ?_)
       split_ifs with hs
       · exact ih _ _ _ (newcB_le c hc r) (inv_next c hc q r _ hs) (fun h => by cases h)
       · simp
@@ -1210,112 +1171,34 @@ lemma a_four : a 4 = 600 := by
 /-- Barker's g.f.: Sum_{n >= 1} a(n) x^n = x(7 + 82x + 10x^2 - 17x^3) / ((1 + x)(1 - 3x + x^2)). -/
 theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
     ((1 + X) * (1 - 3 * X + X ^ 2)) = X * (7 + 82 * X + 10 * X ^ 2 - 17 * X ^ 3) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * ((1 + X) * (1 - 3 * X + X ^ 2)) = A - A * X ^ 1 * C 2 - A * X ^ 2 * C 2 + A * X ^ 3 * C 1 := by
-    rw [show (C (1 : ℚ) : ℚ⟦X⟧) = 1 from map_one C,
-      show (C (2 : ℚ) : ℚ⟦X⟧) = 2 from map_ofNat C 2]
-    ring
-  have e2 : (X * (7 + 82 * X + 10 * X ^ 2 - 17 * X ^ 3) : ℚ⟦X⟧) = X ^ 1 * C 7 + X ^ 2 * C 82 + X ^ 3 * C 10 - X ^ 4 * C 17 := by
-    rw [show (C (7 : ℚ) : ℚ⟦X⟧) = 7 from map_ofNat C 7,
-      show (C (10 : ℚ) : ℚ⟦X⟧) = 10 from map_ofNat C 10,
-      show (C (17 : ℚ) : ℚ⟦X⟧) = 17 from map_ofNat C 17,
-      show (C (82 : ℚ) : ℚ⟦X⟧) = 82 from map_ofNat C 82]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_mul_C, coeff_mul_X_pow', coeff_X_pow, hA, coeff_mk]
-  rcases n with _ | _ | _ | _ | _ | n
-  · simp
-  · simp [a_one] <;> norm_num
-  · simp [a_one, a_two] <;> norm_num
-  · simp [a_one, a_two, a_three] <;> norm_num
-  · simp [a_one, a_two, a_three, a_four] <;> norm_num
-  · have h := a_rec n
-    
-    have hq : (a (n + 5) : ℚ) + (a (n + 2) : ℚ) = 2 * (a (n + 4) : ℚ) + 2 * (a (n + 3) : ℚ) := by exact_mod_cast h
-    simp only [show ¬ (n + 5 = 0) by omega,
-      if_false,
-      if_true,
-      show 1 ≤ n + 5 by omega,
-      show n + 5 - 1 = n + 4 by omega,
-      show ¬ (n + 4 = 0) by omega,
-      show 2 ≤ n + 5 by omega,
-      show n + 5 - 2 = n + 3 by omega,
-      show ¬ (n + 3 = 0) by omega,
-      show 3 ≤ n + 5 by omega,
-      show n + 5 - 3 = n + 2 by omega,
-      show ¬ (n + 2 = 0) by omega,
-      show ¬ (n + 5 = 1) by omega,
-      show ¬ (n + 5 = 2) by omega,
-      show ¬ (n + 5 = 3) by omega,
-      show ¬ (n + 5 = 4) by omega]
-    linear_combination hq
+  ring_nf
+  ext (_ | _ | _ | _ | _ | n) <;>
+    simp only [← map_ofNat C, map_add, map_sub, map_neg, coeff_mul_C, coeff_C_mul, coeff_X_pow, coeff_mul_X_pow'] <;>
+    simp [coeff_X, coeff_succ_mul_X, a_one, a_two, a_three, a_four] <;> norm_num
+  have h := a_rec n
+  qify at h
+  linear_combination h
 
 theorem cf (b : ℕ → ℕ) (h2 : b 2 = 96) (h3 : b 3 = 216) (h4 : b 4 = 600)
     (hr : ∀ n, b (n + 5) + b (n + 2) = 2 * b (n + 4) + 2 * b (n + 3)) :
     ∀ n : ℕ, 1 < n → (b n : ℝ) =
       3 / 5 * 2 ^ (2 - (n : ℤ)) * ((-1) ^ n * 2 ^ (2 + n) + (3 - Real.sqrt 5) ^ (1 + n) +
         (3 + Real.sqrt 5) ^ (1 + n)) := by
-  have s2 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-  set s := Real.sqrt 5 with hsdef
-  set U : ℕ → ℝ := fun n => (3 - s) ^ (1 + n) + (3 + s) ^ (1 + n) with hU
-  have Urec : ∀ n, U (n + 2) = 6 * U (n + 1) - 4 * U n := by
-    intro n
-    simp only [hU]
-    have e1 : (3 - s) ^ 2 = 6 * (3 - s) - 4 := by linear_combination s2
-    have e2 : (3 + s) ^ 2 = 6 * (3 + s) - 4 := by linear_combination s2
-    rw [show (3 - s) ^ (1 + (n + 2)) = (3 - s) ^ (1 + n) * (3 - s) ^ 2 by ring,
-      show (3 + s) ^ (1 + (n + 2)) = (3 + s) ^ (1 + n) * (3 + s) ^ 2 by ring, e1, e2]
-    ring
-  have U0 : U 0 = 6 := by simp only [hU]; ring
-  have U1 : U 1 = 28 := by simp only [hU]; linear_combination 2 * s2
-  have U2 : U 2 = 144 := by
-    rw [show U 2 = U (0 + 2) from rfl, Urec, show U (0 + 1) = U 1 from rfl, U1, U0]; norm_num
-  have U3 : U 3 = 752 := by
-    rw [show U 3 = U (1 + 2) from rfl, Urec, show U (1 + 1) = U 2 from rfl, U2, U1]; norm_num
-  have U4 : U 4 = 3936 := by
-    rw [show U 4 = U (2 + 2) from rfl, Urec, show U (2 + 1) = U 3 from rfl, U3, U2]; norm_num
-  set G : ℕ → ℝ := fun n => (-1) ^ n * 2 ^ (2 + n) + U n with hG
-  have Grec : ∀ n, G (n + 3) = 4 * G (n + 2) + 8 * G (n + 1) - 8 * G n := by
-    intro n
-    simp only [hG]
-    have r0 := Urec n
-    have r1 := Urec (n + 1)
-    rw [show n + 1 + 2 = n + 3 from rfl, show n + 1 + 1 = n + 2 from rfl] at r1
-    linear_combination r1 + 2 * r0
-  have key : ∀ k, 5 * (b (k + 2) : ℝ) * 2 ^ (k + 2) = 12 * G (k + 2) ∧
-      5 * (b (k + 3) : ℝ) * 2 ^ (k + 3) = 12 * G (k + 3) ∧
-      5 * (b (k + 4) : ℝ) * 2 ^ (k + 4) = 12 * G (k + 4) := by
-    intro k
-    induction k with
-    | zero =>
-      simp only [hG, Nat.zero_add]
-      rw [h2, h3, h4, U2, U3, U4]
-      norm_num
-    | succ k ih =>
-      obtain ⟨i2, i3, i4⟩ := ih
-      refine ⟨i3, i4, ?_⟩
-      have hq : ((b (k + 5) : ℕ) : ℝ) + b (k + 2) = 2 * b (k + 4) + 2 * b (k + 3) := by
-        exact_mod_cast hr k
-      have hg := Grec (k + 2)
-      rw [show k + 2 + 3 = k + 5 from rfl, show k + 2 + 2 = k + 4 from rfl,
-        show k + 2 + 1 = k + 3 from rfl] at hg
-      rw [show k + 1 + 4 = k + 5 from rfl]
-      linear_combination (5 * 2 ^ (k + 5)) * hq - 12 * hg + 4 * i4 + 8 * i3 - 8 * i2
+  have hs : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
   intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
-  have hk := (key k).1
-  have hz : (2 : ℝ) ^ (2 - ((k + 2 : ℕ) : ℤ)) = 4 / 2 ^ (k + 2) := by
-    rw [zpow_sub₀ two_ne_zero, zpow_natCast]
-    norm_num
-  have e : (-1 : ℝ) ^ (k + 2) * 2 ^ (2 + (k + 2)) + (3 - s) ^ (1 + (k + 2)) +
-      (3 + s) ^ (1 + (k + 2)) = G (k + 2) := by simp only [hG, hU]; ring
-  rw [hz, e]
-  have hG' : G (k + 2) = 5 * (b (k + 2) : ℝ) * 2 ^ (k + 2) / 12 := by
-    linear_combination (-1 / 12 : ℝ) * hk
-  rw [hG']
-  field_simp
-  ring
+  rw [zpow_sub₀ (by norm_num), zpow_natCast]
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    rcases Nat.lt_or_ge n 5 with h | h
+    · interval_cases n <;> norm_num [h2, h3, h4] <;> grind
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
+    have e := hr m
+    rify at e
+    rw [ih (m + 2) (by omega) (by omega), ih (m + 3) (by omega) (by omega),
+      ih (m + 4) (by omega) (by omega)] at e
+    simp only [pow_add] at e ⊢
+    field_simp at e ⊢
+    grind
 
 /-- Barker's closed form. -/
 theorem closed_form : ∀ n : ℕ, 1 < n → (a n : ℝ) =

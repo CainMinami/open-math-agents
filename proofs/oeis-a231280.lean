@@ -58,10 +58,7 @@ private theorem upP_rowAt {n : ℕ} (y : Fin n → Row) (k : ℕ) (Q : Fin 4 →
       ∃ j' : Fin 3, j'.val = j.val + 1 ∧ Q (y i' j') := by
   unfold rowAt
   split_ifs with h
-  · simp only [upP]
-    constructor
-    · intro hh; exact ⟨⟨k, h⟩, rfl, hh⟩
-    · rintro ⟨i', rfl, hh⟩; exact hh
+  · exact ⟨fun hh => ⟨⟨k, h⟩, rfl, hh⟩, fun ⟨⟨_, _⟩, rfl, hh⟩ => hh⟩
   · simp only [upP, false_iff, not_exists, not_and]
     intro i' hi; have := i'.isLt; omega
 
@@ -70,10 +67,7 @@ private theorem dnP_rowAt {n : ℕ} (y : Fin n → Row) (k : ℕ) (Q : Fin 4 →
       ∃ j' : Fin 3, j'.val + 1 = j.val ∧ Q (y i' j') := by
   unfold rowAt
   split_ifs with h
-  · simp only [dnP]
-    constructor
-    · intro hh; exact ⟨⟨k, h⟩, rfl, hh⟩
-    · rintro ⟨i', rfl, hh⟩; exact hh
+  · exact ⟨fun hh => ⟨⟨k, h⟩, rfl, hh⟩, fun ⟨⟨_, _⟩, rfl, hh⟩ => hh⟩
   · simp only [dnP, false_iff, not_exists, not_and]
     intro i' hi; have := i'.isLt; omega
 
@@ -86,22 +80,10 @@ private theorem nb_iff {n : ℕ} (A : Fin n → Row) (i : Fin n) (j : Fin 3) (Q 
     · simp only [upP, false_iff, not_exists, not_and]
       intro i' hi; omega
     · rw [upP_rowAt]
-      constructor
-      · rintro ⟨i', h1, h2⟩; exact ⟨i', by omega, h2⟩
-      · rintro ⟨i', h1, h2⟩; exact ⟨i', by omega, h2⟩
+      exact ⟨fun ⟨i', h1, h2⟩ => ⟨i', by omega, h2⟩, fun ⟨i', h1, h2⟩ => ⟨i', by omega, h2⟩⟩
   unfold nb
   rw [hup, dnP_rowAt]
-  unfold hz nextTo
-  constructor
-  · rintro ⟨i', j', (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩), hP⟩
-    · left; have : i' = i := Fin.ext h1
-      subst this; exact ⟨j', h2, hP⟩
-    · right; left; exact ⟨i', h1, j', h2, hP⟩
-    · right; right; exact ⟨i', h1, j', h2, hP⟩
-  · rintro (⟨j', h2, hP⟩ | ⟨i', h1, j', h2, hP⟩ | ⟨i', h1, j', h2, hP⟩)
-    · exact ⟨i, j', Or.inl ⟨rfl, h2⟩, hP⟩
-    · exact ⟨i', j', Or.inr (Or.inl ⟨h1, h2⟩), hP⟩
-    · exact ⟨i', j', Or.inr (Or.inr ⟨h1, h2⟩), hP⟩
+  simp [hz, nextTo, or_and_right, exists_or, ← Fin.ext_iff, and_assoc, exists_and_left]
 
 private theorem valid_iff (n : ℕ) (A : Fin n → Row) :
     valid n A ↔ Good n none A ∧ ∀ i : Fin n, i.val = 0 → A i 0 = 0 := by
@@ -236,7 +218,7 @@ private theorem hT (p : Option Row) (r : Row) (j : Fin 6) :
     (Finset.univ.filter fun c => good p r (some c) ∧ cls (some r) c = j).card = T (cls p r) j := by
   by_cases h0 : sat p r 0
   · have := hTM (decide (sat p r 1)) (decide (sat p r 2)) (finFunctionFinEquiv r) j
-      (by simp only [e, Equiv.symm_apply_apply, decide_eq_true_eq]; intro h; exact Or.inl h)
+      (by simp only [e, Equiv.symm_apply_apply, decide_eq_true_eq]; exact Or.inl)
       (by simp only [e, Equiv.symm_apply_apply, decide_eq_true_eq]; exact sat_two p r)
     simp only [e, Equiv.symm_apply_apply] at this
     rw [cls, if_pos h0, ← this]
@@ -247,8 +229,7 @@ private theorem hT (p : Option Row) (r : Row) (j : Fin 6) :
       and_assoc]
   · have hn : ∀ c, ¬ good p r (some c) := fun c h =>
       h0 (((good_some p r c).1 h) 0 |>.resolve_right (dn_zero _ c))
-    rw [cls, if_neg h0]
-    rw [Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 (fun c _ h => hn c h.1))]
+    rw [cls, if_neg h0, Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 (fun c _ h => hn c h.1))]
     fin_cases j <;> rfl
 
 private theorem lump {β : Type} [Fintype β] (cl : β → Fin 6) (P : β → Prop) [DecidablePred P]
@@ -258,8 +239,7 @@ private theorem lump {β : Type} [Fintype β] (cl : β → Fin 6) (P : β → Pr
   rw [← Finset.sum_fiberwise Finset.univ cl]
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [Finset.sum_congr rfl (g := fun c => if P c then g j else 0)
-    (fun c hc => by rw [(Finset.mem_filter.1 hc).2])]
-  rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, smul_eq_mul,
+    (fun c hc => by rw [(Finset.mem_filter.1 hc).2]), Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, smul_eq_mul,
     Finset.filter_filter]
   congr 2
   ext c
@@ -284,9 +264,7 @@ private theorem G_eq (m : ℕ) : ∀ p r, G m p r = wf m (cls p r) := by
     rw [G_succ]
     simp only [ih]
     rw [lump (cls (some r)) (fun c => good p r (some c)) (wf m)]
-    simp only [wf]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [hT]
+    simp only [wf, hT]
 
 private theorem wf_dead (m : ℕ) : wf m 4 = 0 := by
   cases m with
@@ -310,10 +288,7 @@ private theorem a1 : a 1 = 0 := (a_succ 0).trans (by simp [K, wf, Fin.sum_univ_s
 private theorem a2 : a 2 = 2 := (a_succ 1).trans (by simp [K, wf, T, Fin.sum_univ_succ])
 
 private theorem a_rec (m : ℕ) : a (m + 3) = 4 * a (m + 2) + 17 * a (m + 1) := by
-  have h1 : a (m + 3) = ∑ j, K j * wf (m + 2) j := a_succ (m + 2)
-  have h2 : a (m + 2) = ∑ j, K j * wf (m + 1) j := a_succ (m + 1)
-  have h3 : a (m + 1) = ∑ j, K j * wf m j := a_succ m
-  rw [h1, h2, h3]
+  rw [a_succ, a_succ, a_succ]
   simp only [wf, Fin.sum_univ_succ, Fin.sum_univ_zero, K, T]
   simp [wf_dead]
   ring
@@ -321,57 +296,40 @@ private theorem a_rec (m : ℕ) : a (m + 3) = 4 * a (m + 2) + 17 * a (m + 1) := 
 private theorem gf :
     (1 - 4 * X - 17 * X ^ 2) * mk (fun n => if n = 0 then 0 else (a n : ℤ)) =
       (2 * X ^ 2 : PowerSeries ℤ) := by
-  set s : PowerSeries ℤ := mk (fun n => if n = 0 then 0 else (a n : ℤ)) with hs
-  have hd : (1 - 4 * X - 17 * X ^ 2) * s =
-      s - (s * C (4 : ℤ)) * X ^ 1 - (s * C (17 : ℤ)) * X ^ 2 := by
-    simp only [pow_one, map_ofNat]
-    ring
-  have hn : (2 * X ^ 2 : PowerSeries ℤ) = C (2 : ℤ) * X ^ 2 := by
-    simp only [map_ofNat]
-  rw [hd, hn]
-  ext n
-  simp only [map_sub, coeff_mul_X_pow', coeff_mul_C, coeff_C, hs, coeff_mk]
-  rcases (by omega : n = 0 ∨ n = 1 ∨ n = 2 ∨ 3 ≤ n) with h | h | h | h
-  · subst h; simp
-  · subst h; simp [a1]
-  · subst h; simp [a1, a2]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
-    have := a_rec m
-    simp only [show m + 3 - 1 = m + 2 by omega, show m + 3 - 2 = m + 1 by omega]
-    simp
-    omega
+  rw [mul_comm]
+  ring_nf
+  ext (_ | _ | _ | m) <;>
+    simp only [← map_ofNat C, map_add, map_sub, map_neg, coeff_mul_C, coeff_C_mul, coeff_X_pow, coeff_mul_X_pow'] <;>
+    simp [coeff_X, coeff_succ_mul_X, a1, a2]
+  have h := a_rec m
+  norm_num [Nat.add_assoc]
+  omega
 
 private noncomputable def R (n : ℕ) : ℝ :=
   ((2 - Real.sqrt 21) ^ n * (2 + Real.sqrt 21) + (-2 + Real.sqrt 21) * (2 + Real.sqrt 21) ^ n) /
     (17 * Real.sqrt 21)
 
-private theorem root_step (x : ℝ) (h : x ^ 2 = 4 * x + 17) (j : ℕ) :
-    x ^ (j + 2) = 4 * x ^ (j + 1) + 17 * x ^ j := by
-  linear_combination x ^ j * h
-
 private theorem R_rec (j : ℕ) : R (j + 2) = 4 * R (j + 1) + 17 * R j := by
   have hs : Real.sqrt 21 ^ 2 = 21 := Real.sq_sqrt (by norm_num)
-  have h1 := root_step (2 - Real.sqrt 21) (by linear_combination hs) j
-  have h2 := root_step (2 + Real.sqrt 21) (by linear_combination hs) j
-  unfold R
-  rw [h1, h2]
-  ring
+  simp only [R, pow_add]
+  field_simp
+  grind
 
 private theorem closed (m : ℕ) : (a (m + 1) : ℝ) = R (m + 1) ∧ (a (m + 2) : ℝ) = R (m + 2) := by
-  have hne : Real.sqrt 21 ≠ 0 := Real.sqrt_ne_zero'.2 (by norm_num)
   have hs : Real.sqrt 21 ^ 2 = 21 := Real.sq_sqrt (by norm_num)
   induction m with
   | zero =>
-    simp only [zero_add]
-    refine ⟨?_, ?_⟩
-    · rw [a1, R]; field_simp; ring
-    · rw [a2, R]; field_simp; linear_combination (-2 * Real.sqrt 21) * hs
+    norm_num [a1, a2, R]
+    all_goals field_simp
+    all_goals grind
   | succ m ih =>
-    obtain ⟨h1, h2⟩ := ih
-    refine ⟨h2, ?_⟩
-    have hr : (a (m + 3) : ℝ) = 4 * a (m + 2) + 17 * a (m + 1) := by exact_mod_cast a_rec m
-    have hR := R_rec (m + 1)
-    rw [show m + 1 + 2 = m + 3 from rfl, hr, h1, h2, hR]
+    refine ⟨ih.2, ?_⟩
+    have h := a_rec m
+    rify at h
+    have r := R_rec (m + 1)
+    norm_num [Nat.add_assoc] at r ⊢
+    rcases ih with ⟨h1, h2⟩
+    linarith
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a231280.main := by
   refine ⟨gf, fun n hn => ?_⟩

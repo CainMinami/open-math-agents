@@ -1,6 +1,10 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H3_R1_H1_R1_H2_R1_H2_R2_H3_R1_H3_R1
 import Mathlib
 import Mathlib.NumberTheory.LucasLehmer
+set_option maxHeartbeats 4000000 in
+section
+set_option maxRecDepth 12000 in
+section
 
 /-! Spaced geometric quotients in a fixed prime-power tower. The component
 partition and Mersenne estimates adapt VestigeClub PRs 46557 and 54273
@@ -12,8 +16,6 @@ namespace X2ForestSource
 
 open Finset
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 /-- Group the simple primes descending from one divisor C of the binary source. -/
 theorem component_set {P : Finset ℕ} {C S D : ℕ} (hCS : C ∣ S)
     (unique : ∀ q ∈ P, ∀ r ∈ P, ∀ s ∈ P, q ∣ r+1 → q ∣ s+1 → r=s)
@@ -60,8 +62,6 @@ theorem component_set {P : Finset ℕ} {C S D : ℕ} (hCS : C ∣ S)
     · exact seeds q hq hD (root.trans hCS)
     · exact reserved q hq hD r (hTP hr) hqr
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 /-- After grouping, only two and three can occur outside the simple component. -/
 theorem component_primes {P T : Finset ℕ} {C S : ℕ} (hCS : C ∣ S)
     (hTP : T ⊆ P)
@@ -84,8 +84,6 @@ theorem component_primes {P T : Finset ℕ} {C S : ℕ} (hCS : C ∣ S)
     · exact hc.mul_right _
     · exact (hrd.trans (Finset.dvd_prod_of_mem (fun r : ℕ => r+1) hr)).mul_left _
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 /-- Factor a component product into its powers of two and three and its simple primes. -/
 theorem component_factorization {X : ℕ} {T : Finset ℕ} (hX : X ≠ 0)
     (two : 2 ∣ X) (three : 3 ∣ X)
@@ -128,13 +126,61 @@ theorem component_factorization {X : ℕ} {T : Finset ℕ} (hX : X ≠ 0)
 
 end X2ForestSource
 
+namespace X2Common
+
+open scoped BigOperators
+open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1
+  (exists_child path_bound two_mul_le one_add_le_B B_step two_pow_of_no_odd_prime)
+
+theorem no_zero_forest {b u : ℕ} (hb3 : 3 ≤ b) (hu : 2 ≤ u)
+    (Q : Finset ℕ) (hQ : ∀ q ∈ Q, q.Prime ∧ q ≠ 2)
+    (closed : ∀ p ∈ Q, ∀ q, q.Prime → q ≠ 2 → q ∣ p+1 → q ∈ Q)
+    (unique : ∀ q ∈ Q, ∀ p ∈ Q, ∀ r ∈ Q, q ∣ p+1 → q ∣ r+1 → p=r)
+    (obs : ∀ (L : Finset ℕ) (A : ℚ), A = (1+1/(2:ℚ)^b)/(1+1/((2:ℚ)^b)^u) →
+      (∀ q ∈ L, q.Prime ∧ ∃ e, q+1=2^e) → (∀ q ∈ L, 1+1/(q:ℚ) ≤ A) →
+      A ≤ ∏ q ∈ L, (((q:ℚ)+1)/(q-1:ℚ)) → False) :
+    (∏ p ∈ Q, (1+1/(p:ℚ))) ≠ (1+1/(2:ℚ)^b)/(1+1/((2:ℚ)^b)^u) := by
+  classical
+  intro value
+  obtain ⟨g,hg⟩ := exists_child (∅ : Finset ℕ)
+  let β (p : ℕ) : ℚ := ((p:ℚ)+1)/(p-1:ℚ)
+  let L := Q.filter (fun q => g q ∉ Q)
+  have positive (p : ℕ) (hp : p ∈ Q) : 0 < p := (hQ p hp).1.pos
+  have path := path_bound g β Q.card Q rfl positive
+    (fun p hp hc => by
+      have h := two_mul_le (hQ _ hc).1 (hQ _ hc).2 (hQ p hp).1 (hQ p hp).2 (hg p).1
+      have := (hQ _ hc).1.two_le
+      omega)
+    (fun p hp r hr hc he => unique (g p) hc p hp r hr (hg p).1 (he ▸ (hg r).1))
+    (fun p hp => one_add_le_B (hQ p hp).1.two_le)
+    (fun p hp hc => B_step (hQ _ hc).1.two_le
+      (two_mul_le (hQ _ hc).1 (hQ _ hc).2 (hQ p hp).1 (hQ p hp).2 (hg p).1))
+  have hleaves : ∀ q ∈ L, q.Prime ∧ ∃ e, q+1=2^e := by
+    intro q hq
+    obtain ⟨hQq,hgq⟩ := Finset.mem_filter.mp hq
+    have hg1 : g q=1 := by
+      by_contra hn
+      obtain ⟨hprime,hodd,_⟩ := (hg q).2.2.1 hn
+      exact hgq (closed q hQq (g q) hprime hodd (hg q).1)
+    refine ⟨(hQ _ hQq).1, two_pow_of_no_odd_prime ?_⟩
+    intro c hc hc2 hcd
+    exact Finset.notMem_empty c ((hg q).2.1 hg1 c hc hc2 hcd)
+  exact obs L _ value hleaves (fun q hq => by
+    have hQq := (Finset.mem_filter.mp hq).1
+    have hp : ({q} : Finset ℕ) ⊆ Q := by simpa using hQq
+    have h := Finset.prod_le_prod_of_subset_of_one_le (f := fun i : ℕ => 1+1/(i:ℚ)) hp
+      (fun i _ => by positivity) (fun i _ _ => by
+        have h : 0 ≤ 1/(i:ℚ) := by positivity
+        linarith)
+    simpa using h) path
+
+end X2Common
+
 namespace X2ForestTail
 
 open scoped BigOperators
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (geom_bound)
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 private theorem progression {q b : ℕ} (hq : q.Prime) (hb : Odd b) (hb3 : 3 ≤ b)
     (hsize : 2^b < q) (hm : ∃ e, q+1 = 2^e) :
     ∃ j : ℕ, q+1 = (4*2^b)*4^j := by
@@ -165,8 +211,6 @@ private theorem progression {q b : ℕ} (hq : q.Prime) (hb : Odd b) (hb3 : 3 ≤
   norm_num
   ring
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 /-- The Graham bound on a set of Mersenne leaves strictly above a binary threshold.
 The exponents are odd, so the admissible powers form a progression of ratio four. -/
 theorem leaf_bound {b : ℕ} (hb : Odd b) (hb3 : 3 ≤ b) (L : Finset ℕ)
@@ -198,8 +242,6 @@ theorem leaf_bound {b : ℕ} (hb : Odd b) (hb3 : 3 ≤ b) (L : Finset ℕ)
           simpa using (show 4 ≤ 4*2^b by omega)) (fun _ _ => Nat.zero_le _)
       simpa [f, show (2:ℚ)+1=3 by norm_num] using h
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 private theorem required_exceeds (B : ℚ) (hB : 8 ≤ B) (u : ℕ) (hu : 2 ≤ u) :
     4*B/(4*B-3) < (1+1/B)/(1+1/B^u) := by
   have hBpos : 0 < B := by linarith
@@ -217,16 +259,17 @@ private theorem required_exceeds (B : ℚ) (hB : 8 ≤ B) (u : ℕ) (hu : 2 ≤ 
     (pow_le_pow_right₀ (show 1 ≤ B by linarith) hu)
   linarith
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 /-- A zero-valuation component supported by an odd geometric block cannot
 attain its required abundance using only Mersenne terminal primes. -/
-theorem no_zero_component {b u : ℕ} (hb : Odd b) (hb3 : 3 ≤ b) (hu : 2 ≤ u)
-    (L : Finset ℕ) (A : ℚ)
+theorem no_zero_component {b u : ℕ} (hb3 : 3 ≤ b) (hu : 2 ≤ u)
+    (L : Finset ℕ) (A C : ℚ)
     (value : A=(1+1/(2:ℚ)^b)/(1+1/((2:ℚ)^b)^u))
-    (leaves : ∀ q ∈ L, q.Prime ∧ ∃ e : ℕ, q+1=2^e)
+    (leaves : ∀ q ∈ L, q.Prime ∧ ∃ e, q+1=2^e)
     (factor_le : ∀ q ∈ L, 1+1/(q:ℚ) ≤ A)
-    (graham : A ≤ ∏ q ∈ L, (((q:ℚ)+1)/(q-1:ℚ))) : False := by
+    (graham : A ≤ ∏ q ∈ L, (((q:ℚ)+1)/(q-1:ℚ)))
+    (bound : (∀ q ∈ L, q.Prime ∧ 2^b < q ∧ ∃ e, q+1=2^e) →
+      (∏ q ∈ L, (((q:ℚ)+1)/(q-1:ℚ))) ≤ C)
+    (hC : C ≤ 4*((2:ℚ)^b)/(4*((2:ℚ)^b)-3)) : False := by
   let B : ℚ := (2:ℚ)^b
   have hB : 8 ≤ B := by
     calc (8:ℚ) = (2:ℚ)^3 := by norm_num
@@ -245,58 +288,23 @@ theorem no_zero_component {b u : ℕ} (hb : Odd b) (hb3 : 3 ≤ b) (hu : 2 ≤ u
     have hqB : (q:ℚ) ≤ B := by dsimp [B]; exact_mod_cast hsmall
     have hi := one_div_le_one_div_of_le hqpos hqB
     linarith [factor_le q hq]
-  have ht := leaf_bound hb hb3 L (fun q hq =>
-    ⟨(leaves q hq).1, hlarge q hq, (leaves q hq).2⟩)
-  have hA : A ≤ 4*B/(4*B-3) := graham.trans ht
+  have ht := bound (fun q hq => ⟨(leaves q hq).1, hlarge q hq, (leaves q hq).2⟩)
+  have hA : A ≤ 4*B/(4*B-3) := (graham.trans ht).trans hC
   have hn := required_exceeds B hB u hu
   linarith
 
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1
   (exists_child path_bound two_mul_le one_add_le_B B_step two_pow_of_no_odd_prime)
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 /-- A component closed under all odd successor factors has no available
 geometric block with zero factors of three. -/
 theorem no_zero_forest {b u : ℕ} (hb : Odd b) (hb3 : 3 ≤ b) (hu : 2 ≤ u)
     (Q : Finset ℕ) (hQ : ∀ q ∈ Q, q.Prime ∧ q ≠ 2)
     (closed : ∀ p ∈ Q, ∀ q, q.Prime → q ≠ 2 → q ∣ p+1 → q ∈ Q)
     (unique : ∀ q ∈ Q, ∀ p ∈ Q, ∀ r ∈ Q, q ∣ p+1 → q ∣ r+1 → p=r) :
-    (∏ p ∈ Q, (1+1/(p:ℚ))) ≠ (1+1/(2:ℚ)^b)/(1+1/((2:ℚ)^b)^u) := by
-  classical
-  intro value
-  obtain ⟨g,hg⟩ := exists_child (∅ : Finset ℕ)
-  let β (p : ℕ) : ℚ := ((p:ℚ)+1)/(p-1:ℚ)
-  let L := Q.filter (fun q => g q ∉ Q)
-  have positive (p : ℕ) (hp : p ∈ Q) : 0 < p := (hQ p hp).1.pos
-  have path := path_bound g β Q.card Q rfl positive
-    (fun p hp hc => by
-      have h := two_mul_le (hQ _ hc).1 (hQ _ hc).2 (hQ p hp).1 (hQ p hp).2 (hg p).1
-      have := (hQ _ hc).1.two_le
-      omega)
-    (fun p hp r hr hc he => unique (g p) hc p hp r hr (hg p).1 (he ▸ (hg r).1))
-    (fun p hp => one_add_le_B (hQ p hp).1.two_le)
-    (fun p hp hc => B_step (hQ _ hc).1.two_le
-      (two_mul_le (hQ _ hc).1 (hQ _ hc).2 (hQ p hp).1 (hQ p hp).2 (hg p).1))
-  have hleaves : ∀ q ∈ L, q.Prime ∧ ∃ e, q+1=2^e := by
-    intro q hq
-    obtain ⟨hQq,hgq⟩ := Finset.mem_filter.mp hq
-    have hg1 : g q=1 := by
-      by_contra hn
-      obtain ⟨hprime,hodd,_⟩ := (hg q).2.2.1 hn
-      exact hgq (closed q hQq (g q) hprime hodd (hg q).1)
-    refine ⟨(hQ _ hQq).1, two_pow_of_no_odd_prime ?_⟩
-    intro c hc hc2 hcd
-    exact Finset.notMem_empty c ((hg q).2.1 hg1 c hc hc2 hcd)
-  apply no_zero_component hb hb3 hu L _ value hleaves _ path
-  intro q hq
-  have hQq := (Finset.mem_filter.mp hq).1
-  have hp : ({q} : Finset ℕ) ⊆ Q := by simpa using hQq
-  have h := Finset.prod_le_prod_of_subset_of_one_le (f := fun i : ℕ => 1+1/(i:ℚ)) hp
-    (fun i _ => by positivity) (fun i _ _ => by
-      have h : 0 ≤ 1/(i:ℚ) := by positivity
-      linarith)
-  simpa using h
+    (∏ p ∈ Q, (1+1/(p:ℚ))) ≠ (1+1/(2:ℚ)^b)/(1+1/((2:ℚ)^b)^u) :=
+  X2Common.no_zero_forest hb3 hu Q hQ closed unique fun L A value hl hf hg =>
+    no_zero_component hb3 hu L A _ value hl hf hg (leaf_bound hb hb3 L) le_rfl
 
 end X2ForestTail
 
@@ -307,8 +315,6 @@ namespace X2EvenTail
 open scoped BigOperators
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (geom_bound)
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 private theorem progression {q b : ℕ} (hq : q.Prime) (hb : Even b) (blocked : ¬(2^(b+1)-1).Prime) (hb3 : 3 ≤ b)
     (hsize : 2^b < q) (hm : ∃ e, q+1 = 2^e) :
     ∃ j : ℕ, q+1 = (8*2^b)*4^j := by
@@ -345,8 +351,6 @@ private theorem progression {q b : ℕ} (hq : q.Prime) (hb : Even b) (blocked : 
 
 /- The Graham bound on a set of Mersenne leaves strictly above a binary threshold.
 The exponents are odd, so the admissible powers form a progression of ratio four. -/
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem leaf_bound {b : ℕ} (hb : Even b) (blocked : ¬(2^(b+1)-1).Prime) (hb3 : 3 ≤ b) (L : Finset ℕ)
     (leaves : ∀ q ∈ L, q.Prime ∧ 2^b < q ∧ ∃ e, q+1=2^e) :
     (∏ q ∈ L, (((q:ℚ)+1)/(q-1:ℚ))) ≤
@@ -376,115 +380,28 @@ theorem leaf_bound {b : ℕ} (hb : Even b) (blocked : ¬(2^(b+1)-1).Prime) (hb3 
           simpa using (show 4 ≤ 8*2^b by omega)) (fun _ _ => Nat.zero_le _)
       simpa [f, show (2:ℚ)+1=3 by norm_num] using h
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
-private theorem required_exceeds (B : ℚ) (hB : 8 ≤ B) (u : ℕ) (hu : 2 ≤ u) :
-    4*B/(4*B-3) < (1+1/B)/(1+1/B^u) := by
-  have hBpos : 0 < B := by linarith
-  have hfirst : 4*B/(4*B-3) < (1+1/B)/(1+1/B^2) := by
-    apply (div_lt_div_iff₀ (by linarith) (by positivity)).mpr
-    have he : 4*B*(1+1/B^2)=4*B+4/B := by field_simp
-    have he' : (1+1/B)*(4*B-3)=4*B+1-3/B := by field_simp; ring
-    rw [he,he']
-    have hseven : 7/B < 1 := (div_lt_one hBpos).mpr (by linarith)
-    simp only [div_eq_mul_inv] at hseven ⊢
-    linarith
-  apply hfirst.trans_le
-  apply div_le_div_of_nonneg_left (by positivity) (by positivity)
-  have hi := one_div_le_one_div_of_le (by positivity : 0 < B^2)
-    (pow_le_pow_right₀ (show 1 ≤ B by linarith) hu)
-  linarith
-
-/- A zero-valuation component supported by an odd geometric block cannot
-attain its required abundance using only Mersenne terminal primes. -/
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
-theorem no_zero_component {b u : ℕ} (hb : Even b) (blocked : ¬(2^(b+1)-1).Prime) (hb3 : 3 ≤ b) (hu : 2 ≤ u)
-    (L : Finset ℕ) (A : ℚ)
-    (value : A=(1+1/(2:ℚ)^b)/(1+1/((2:ℚ)^b)^u))
-    (leaves : ∀ q ∈ L, q.Prime ∧ ∃ e : ℕ, q+1=2^e)
-    (factor_le : ∀ q ∈ L, 1+1/(q:ℚ) ≤ A)
-    (graham : A ≤ ∏ q ∈ L, (((q:ℚ)+1)/(q-1:ℚ))) : False := by
-  let B : ℚ := (2:ℚ)^b
-  have hB : 8 ≤ B := by
-    calc (8:ℚ) = (2:ℚ)^3 := by norm_num
-         _ ≤ B := pow_le_pow_right₀ (by norm_num : (1:ℚ) ≤ 2) hb3
-  have hBpos : 0 < B := by linarith
-  change A=(1+1/B)/(1+1/B^u) at value
-  have hrequired : A < 1+1/B := by
-    rw [value]
-    apply div_lt_self (by positivity)
-    have hi : 0 < 1/B^u := by positivity
-    linarith
-  have hlarge : ∀ q ∈ L, 2^b < q := by
-    intro q hq
-    by_contra! hsmall
-    have hqpos : 0 < (q:ℚ) := by exact_mod_cast (leaves q hq).1.pos
-    have hqB : (q:ℚ) ≤ B := by dsimp [B]; exact_mod_cast hsmall
-    have hi := one_div_le_one_div_of_le hqpos hqB
-    linarith [factor_le q hq]
-  have ht := leaf_bound hb blocked hb3 L (fun q hq =>
-    ⟨(leaves q hq).1, hlarge q hq, (leaves q hq).2⟩)
-  have hcmp : 8*B/(8*B-3)≤4*B/(4*B-3) := by
-    apply (div_le_div_iff₀ (by linarith) (by linarith)).2
-    nlinarith only [hB]
-  have hA : A ≤ 4*B/(4*B-3) := (graham.trans ht).trans hcmp
-  have hn := required_exceeds B hB u hu
-  linarith
-
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1
   (exists_child path_bound two_mul_le one_add_le_B B_step two_pow_of_no_odd_prime)
 
 /- A component closed under all odd successor factors has no available
 geometric block with zero factors of three. -/
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem no_zero_forest {b u : ℕ} (hb : Even b) (blocked : ¬(2^(b+1)-1).Prime) (hb3 : 3 ≤ b) (hu : 2 ≤ u)
     (Q : Finset ℕ) (hQ : ∀ q ∈ Q, q.Prime ∧ q ≠ 2)
     (closed : ∀ p ∈ Q, ∀ q, q.Prime → q ≠ 2 → q ∣ p+1 → q ∈ Q)
     (unique : ∀ q ∈ Q, ∀ p ∈ Q, ∀ r ∈ Q, q ∣ p+1 → q ∣ r+1 → p=r) :
-    (∏ p ∈ Q, (1+1/(p:ℚ))) ≠ (1+1/(2:ℚ)^b)/(1+1/((2:ℚ)^b)^u) := by
-  classical
-  intro value
-  obtain ⟨g,hg⟩ := exists_child (∅ : Finset ℕ)
-  let β (p : ℕ) : ℚ := ((p:ℚ)+1)/(p-1:ℚ)
-  let L := Q.filter (fun q => g q ∉ Q)
-  have positive (p : ℕ) (hp : p ∈ Q) : 0 < p := (hQ p hp).1.pos
-  have path := path_bound g β Q.card Q rfl positive
-    (fun p hp hc => by
-      have h := two_mul_le (hQ _ hc).1 (hQ _ hc).2 (hQ p hp).1 (hQ p hp).2 (hg p).1
-      have := (hQ _ hc).1.two_le
-      omega)
-    (fun p hp r hr hc he => unique (g p) hc p hp r hr (hg p).1 (he ▸ (hg r).1))
-    (fun p hp => one_add_le_B (hQ p hp).1.two_le)
-    (fun p hp hc => B_step (hQ _ hc).1.two_le
-      (two_mul_le (hQ _ hc).1 (hQ _ hc).2 (hQ p hp).1 (hQ p hp).2 (hg p).1))
-  have hleaves : ∀ q ∈ L, q.Prime ∧ ∃ e, q+1=2^e := by
-    intro q hq
-    obtain ⟨hQq,hgq⟩ := Finset.mem_filter.mp hq
-    have hg1 : g q=1 := by
-      by_contra hn
-      obtain ⟨hprime,hodd,_⟩ := (hg q).2.2.1 hn
-      exact hgq (closed q hQq (g q) hprime hodd (hg q).1)
-    refine ⟨(hQ _ hQq).1, two_pow_of_no_odd_prime ?_⟩
-    intro c hc hc2 hcd
-    exact Finset.notMem_empty c ((hg q).2.1 hg1 c hc hc2 hcd)
-  apply no_zero_component hb blocked hb3 hu L _ value hleaves _ path
-  intro q hq
-  have hQq := (Finset.mem_filter.mp hq).1
-  have hp : ({q} : Finset ℕ) ⊆ Q := by simpa using hQq
-  have h := Finset.prod_le_prod_of_subset_of_one_le (f := fun i : ℕ => 1+1/(i:ℚ)) hp
-    (fun i _ => by positivity) (fun i _ _ => by
-      have h : 0 ≤ 1/(i:ℚ) := by positivity
-      linarith)
-  simpa using h
+    (∏ p ∈ Q, (1+1/(p:ℚ))) ≠ (1+1/(2:ℚ)^b)/(1+1/((2:ℚ)^b)^u) :=
+  X2Common.no_zero_forest hb3 hu Q hQ closed unique fun L A value hl hf hg =>
+    X2ForestTail.no_zero_component hb3 hu L A _ value hl hf hg (leaf_bound hb blocked hb3 L) (by
+      have hB : (8:ℚ) ≤ (2:ℚ)^b := by
+        calc (8:ℚ) = (2:ℚ)^3 := by norm_num
+             _ ≤ _ := pow_le_pow_right₀ (by norm_num : (1:ℚ) ≤ 2) hb3
+      apply (div_le_div_iff₀ (by linarith) (by linarith)).2
+      nlinarith only [hB])
 
 end X2EvenTail
 
 namespace X2ForestScalar
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 /-- A block of zero charge would have the reciprocal of its correction as its
 abundance. The Mersenne-tail bound excludes precisely that value. -/
 theorem positive_charge {v t d : ℕ} {A F : ℚ} (hA : 1 ≤ A) (hAs : A < 2)
@@ -521,8 +438,6 @@ end X2ForestScalar
 
 namespace X2ForestTower
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem bump_pos :
     let bump (n : ℕ) : ℚ := 1 + 1 / (2 : ℚ)^n
     ∀ (n : ℕ),
@@ -531,8 +446,6 @@ theorem bump_pos :
   unfold bump
   positivity
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem bump_one :
     let bump (n : ℕ) : ℚ := 1 + 1 / (2 : ℚ)^n
     ∀ (n : ℕ),
@@ -542,8 +455,6 @@ theorem bump_one :
   have h : 0 ≤ 1 / (2 : ℚ)^n := by positivity
   linarith
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem bump_spec :
     let bump (n : ℕ) : ℚ := 1 + 1 / (2 : ℚ)^n
     ∀ (n : ℕ),
@@ -552,8 +463,6 @@ theorem bump_spec :
   unfold bump
   field_simp
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem bump_anti :
     let bump (n : ℕ) : ℚ := 1 + 1 / (2 : ℚ)^n
     ∀ {a b : ℕ} (_h : a ≤ b),
@@ -564,13 +473,9 @@ theorem bump_anti :
     (pow_le_pow_right₀ (by norm_num : (1:ℚ) ≤ 2) h)
   linarith
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem le_mul (b : ℕ) {u : ℕ} (hu : 2 ≤ u) : b ≤ b * u := by
   simpa only [Nat.mul_one] using Nat.mul_le_mul_left b (show 1 ≤ u by omega)
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem corr_bounds :
     let bump (n : ℕ) : ℚ := 1 + 1 / (2 : ℚ)^n
     let corr (b u : ℕ) : ℚ := bump (b * u) / bump b
@@ -583,8 +488,6 @@ theorem corr_bounds :
     linarith [bump_one (b*u)]
   · exact (div_le_one (bump_pos b)).2 (bump_anti (le_mul b hu))
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem reciprocal :
     let bump (n : ℕ) : ℚ := 1 + 1 / (2 : ℚ)^n
     let corr (b u : ℕ) : ℚ := bump (b * u) / bump b
@@ -593,18 +496,6 @@ theorem reciprocal :
   intro bump corr b u
   simp [corr, bump, pow_mul]
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
-theorem stage_data :
-    let bump (n : ℕ) : ℚ := 1 + 1 / (2 : ℚ)^n
-    let corr (b u : ℕ) : ℚ := bump (b * u) / bump b
-    ∀ {b u : ℕ} (_hb : 5 ≤ b) (_hu : 2 ≤ u) (_ob : Odd b),
-    corr b u ≤ 1 ∧ ∃ b' u' : ℕ, Odd b' ∧ 3 ≤ b' ∧ 2 ≤ u' ∧
-      1 / corr b u = (1+1/(2:ℚ)^b')/(1+1/((2:ℚ)^b')^u') := by
-  intro bump corr b u hb hu ob
-  exact ⟨(corr_bounds hb hu).2, b, u, ob, by omega, hu, reciprocal b u⟩
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem step_scalar :
     let bump (n : ℕ) : ℚ := 1 + 1 / (2 : ℚ)^n
     let corr (b u : ℕ) : ℚ := bump (b * u) / bump b
@@ -628,8 +519,6 @@ theorem step_scalar :
           (eq_div_iff (bump_pos b).ne').2 vv
     _ = _ := by unfold corr; ring
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 theorem extract_step (b : ℕ) {u : ℕ} (ou : Odd u) :
     ∃ c : ℕ, 2^(b*u)+1 = (2^b+1)*c := by
   have hd : (2^b+1 : ℕ) ∣ 2^(b*u)+1 := by
@@ -649,8 +538,6 @@ private theorem away_six {q : ℕ} (hq : q.Prime) (h2 : q≠2) (h3 : q≠3) : ¬
   · exact h2 ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp h)
   · exact h3 ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_three).mp h)
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 4000000 in
 private theorem component_factor_all {X : ℕ} {T : Finset ℕ} (hX : X≠0)
     (entries : ∀ q∈T, q.Prime ∧ q≠2 ∧ q≠3)
     (support : ∀ q, q.Prime → q≠2 → q≠3 → (q∣X ↔ q∈T))
@@ -672,7 +559,6 @@ private theorem component_factor_all {X : ℕ} {T : Finset ℕ} (hX : X≠0)
   rw [hv 2 (by decide +kernel), hv 3 (by decide +kernel), pow_succ, pow_succ] at h
   nlinarith only [h]
 
-
 private theorem abundance {T : Finset ℕ} (hT : ∀ q∈T, q.Prime) :
     (∏ q∈T,(1+1/(q:ℚ))) =
       ((∏ q∈T,(q+1) : ℕ):ℚ)/((∏ q∈T,q : ℕ):ℚ) := by
@@ -682,7 +568,6 @@ private theorem abundance {T : Finset ℕ} (hT : ∀ q∈T, q.Prime) :
   intro q hq
   have h : (0:ℚ)<q := by exact_mod_cast (hT q hq).pos
   field_simp
-
 
 namespace Generic
 open Finset
@@ -817,7 +702,6 @@ private theorem small_pure (Q : Finset ℕ) (hp : ∀q∈Q,q.Prime ∧ q≠2 ∧
       linarith
   exact lt_of_le_of_lt (path.trans bound) (by norm_num)
 
-
 private theorem geometric_charge {b u c t v : ℕ} {T : Finset ℕ}
     (parity : Odd b ∨ (Even b ∧ ¬(2^(b+1)-1).Prime)) (big : 5≤b) (hu : 2≤u) (shape : 2^(b*u)+1=(2^b+1)*c)
     (entries : ∀ q∈T, q.Prime ∧ q≠2 ∧ q≠3)
@@ -862,7 +746,6 @@ private theorem geometric_charge {b u c t v : ℕ} {T : Finset ℕ}
     rw [mul_assoc,←show (c:ℚ)=F*2^(b*u-b) from step_scalar hu shape,raw]
   exact (not_lt_of_ge zero) (X2ForestScalar.positive_charge lower small (by linarith [cf.1]) cf.2 eq obs)
 
-set_option maxHeartbeats 1200000 in
 theorem tower_budget {a k e extra : ℕ} {Q : Finset ℕ} (hQ : ∀ q∈Q,q.Prime ∧ q≠2 ∧ q≠3)
     (divides : (2^a+1)*extra*(∏ q∈Q,(q+1))∣2^k*3^e*(∏ q∈Q,q))
     {ι : Type*} [DecidableEq ι] (I : Finset ι) (C : ι→ℕ)
@@ -1012,9 +895,6 @@ theorem finite_obstruction (L p e : ℕ) (Lbig : 5≤L) (even : Even L)
   omega
 end X2TowerObstruction
 
-
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 800000 in
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H3_R1_H1_R1_H2_R1_H2_R2_H3_R1_H3_R1.H1 := by
   classical
   intro t p hp h2 _ _ _ _ _

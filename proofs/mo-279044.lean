@@ -3,61 +3,40 @@ import Mathlib
 section
 open scoped BigOperators
 
-theorem trace_layers_finset {ι : Type*} (s : Finset ι) (b w v : ι → ℝ)
-    (hw : ∀ i ∈ s, 0 ≤ w i)
-    (hmono : ∀ i ∈ s, ∀ j ∈ s, b i ≤ b j → w i ≤ w j)
-    (hsums : ∀ i ∈ s, 0 ≤ ∑ j ∈ s.filter (fun j => b i ≤ b j), v j) :
-    0 ≤ ∑ j ∈ s, w j * v j := by
-  classical
-  induction s using Finset.strongInduction generalizing w with
-  | H s ih =>
-    by_cases hs : s.Nonempty
-    · obtain ⟨a, ha, hmin⟩ := s.exists_min_image b hs
-      let t := s.filter (fun j => b a < b j)
-      have hsub : t ⊆ s := Finset.filter_subset _ _
-      have hproper : t ⊂ s := by
-        apply Finset.ssubset_iff_subset_ne.mpr
-        refine ⟨hsub, ?_⟩
-        intro he
-        have h : a ∈ t := he.symm ▸ ha
-        simpa [t] using h
-      have hweight : ∀ i ∈ t, 0 ≤ w i - w a := by
-        intro i hi
-        exact sub_nonneg.mpr (hmono a ha i (hsub hi) (hmin i (hsub hi)))
-      have horder : ∀ i ∈ t, ∀ j ∈ t, b i ≤ b j → w i - w a ≤ w j - w a :=
-        fun i hi j hj h => sub_le_sub_right (hmono i (hsub hi) j (hsub hj) h) _
-      have htail : ∀ i ∈ t, 0 ≤ ∑ j ∈ t.filter (fun j => b i ≤ b j), v j := by
-        intro i hi
-        have he : t.filter (fun j => b i ≤ b j) = s.filter (fun j => b i ≤ b j) := by
-          ext j
-          simp only [t, Finset.mem_filter]
-          exact ⟨fun h => ⟨h.1.1,h.2⟩, fun h => ⟨⟨h.1,
-            (Finset.mem_filter.mp hi).2.trans_le h.2⟩,h.2⟩⟩
-        rw [he]
-        exact hsums i (hsub hi)
-      have hn := ih t hproper (fun i => w i - w a) hweight horder htail
-      have hall : 0 ≤ ∑ j ∈ s, v j := by
-        have he : s.filter (fun j => b a ≤ b j) = s := Finset.filter_true_of_mem hmin
-        simpa [he] using hsums a ha
-      have hzero : ∑ j ∈ t, (w j-w a)*v j = ∑ j ∈ s, (w j-w a)*v j := by
-        apply Finset.sum_subset hsub
-        intro j hj hnot
-        have he : b j ≤ b a := by
-          by_contra! hh
-          exact hnot (Finset.mem_filter.mpr ⟨hj,hh⟩)
-        have hwj := le_antisymm (hmono j hj a ha he) (hmono a ha j hj (hmin j hj))
-        simp [hwj]
-      rw [hzero] at hn
-      simp only [sub_mul, Finset.sum_sub_distrib, ← Finset.mul_sum] at hn
-      linarith [mul_nonneg (hw a ha) hall]
-    · simp [Finset.not_nonempty_iff_eq_empty.mp hs]
-
+-- Credit: @PieLord757 (matrix argument), @sashaMSU (positive support induction).
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/267114709e90df8b1e220afa00eacf74175c9801/proofs/mo-279044.lean
+open Finset in
 theorem trace_layers {ι : Type*} [Fintype ι] (b w v : ι → ℝ)
     (hw : ∀ i, 0 ≤ w i) (hmono : ∀ i j, b i ≤ b j → w i ≤ w j)
     (hsums : ∀ i, 0 ≤ ∑ j ∈ Finset.univ.filter (fun j => b i ≤ b j), v j) :
     0 ≤ ∑ j, w j * v j :=
-  trace_layers_finset Finset.univ b w v (fun i _ => hw i)
-    (fun i _ j _ => hmono i j) (fun i _ => hsums i)
+by
+  classical
+  let supp (f : ι → ℝ) := univ.filter (fun j => 0 < f j)
+  induction w using WellFounded.induction (measure (fun f => (supp f).card)).wf with
+  | h w ih =>
+    by_cases h : (supp w).Nonempty
+    · obtain ⟨i,hi,hmin⟩ := exists_min_image _ b h
+      have pos := (mem_filter.mp hi).2
+      let u j := max 0 (w j - w i)
+      have sub : supp u ⊂ supp w := by
+        refine ⟨fun j hj => ?_, fun he => ?_⟩
+        · have lt := (mem_filter.mp hj).2
+          simp only [u, lt_max_iff, lt_self_iff_false, false_or] at lt
+          exact mem_filter.mpr ⟨mem_univ _, by linarith⟩
+        · simpa [supp,u] using he hi
+      have hu := ih u (card_lt_card sub) (fun _ => le_max_left _ _)
+        (fun j k hjk => max_le_max le_rfl (sub_le_sub_right (hmono j k hjk) _))
+      have hc := add_nonneg hu (mul_nonneg pos.le (hsums i))
+      rw [sum_filter, mul_sum, ← sum_add_distrib] at hc
+      refine hc.trans (le_of_eq (sum_congr rfl fun j _ => ?_))
+      by_cases hj : b i ≤ b j
+      · rw [if_pos hj, show u j = w j - w i from max_eq_right (sub_nonneg.mpr (hmono i j hj))]
+        ring
+      · have hz := le_antisymm (le_of_not_gt fun h => hj (hmin j (mem_filter.mpr ⟨mem_univ _,h⟩))) (hw j)
+        simp [hj,u,hz,pos.le]
+    · have hz (i) := le_antisymm (le_of_not_gt fun hi => h ⟨i,mem_filter.mpr ⟨mem_univ _,hi⟩⟩) (hw i)
+      simp [hz]
 end
 
 section
@@ -185,14 +164,6 @@ theorem traceProj_weight (A : Matrix ι ι ℂ) (w : ι → ℝ) :
   simp [traceProj_top,traceProj_bottom,Matrix.trace,Matrix.diag,Complex.re_sum,
     mul_sub,Finset.sum_sub_distrib]
 
-theorem traceProj_top_star (A : Matrix ι ι ℂ) (i : ι) :
-    traceProj (traceFrame Aᴴ) (.inl i) (.inl i) = (1 - (1 + Aᴴ * A)⁻¹) i i := by
-  simp only [traceProj_top, conjTranspose_conjTranspose]
-
-theorem traceProj_bottom_star (A : Matrix ι ι ℂ) (i : ι) :
-    traceProj (traceFrame Aᴴ) (.inr i) (.inr i) = ((1 + A * Aᴴ)⁻¹) i i := by
-  simp only [traceProj_bottom, conjTranspose_conjTranspose]
-
 end OMA.S_mo_279044
 end
 
@@ -202,7 +173,7 @@ open scoped MatrixOrder ComplexOrder
 
 namespace MO279044
 
-variable {m n : Type*} [Fintype m] [DecidableEq m] [Fintype n] [DecidableEq n]
+variable {m n : Type*} [Fintype m] [DecidableEq m]
 
 noncomputable def weightedGram (Y : Matrix m n ℂ) (w : m → ℝ) :=
   Yᴴ * diagonal (fun i => (w i : ℂ)) * Y
@@ -215,22 +186,6 @@ noncomputable def hiWeight (b : m → ℝ) (τ : ℝ) (i : m) : ℝ :=
 
 noncomputable def loWeight (b : m → ℝ) (τ : ℝ) (i : m) : ℝ :=
   if τ ≤ b i then 0 else 1
-
-lemma weightedGram_mono (Y : Matrix m n ℂ) {v w : m → ℝ} (h : ∀ i, v i ≤ w i) :
-    weightedGram Y v ≤ weightedGram Y w := by
-  rw [Matrix.le_iff, weightedGram, weightedGram, ← Matrix.sub_mul, ← Matrix.mul_sub, diagonal_sub]
-  apply PosSemidef.conjTranspose_mul_mul_same
-  apply PosSemidef.diagonal
-  intro i
-  simpa using sub_nonneg.mpr (h i)
-
-lemma weightedGram_nonneg (Y : Matrix m n ℂ) {v : m → ℝ} (h : ∀ i, 0 ≤ v i) :
-    0 ≤ weightedGram Y v := by
-  apply PosSemidef.nonneg
-  apply PosSemidef.conjTranspose_mul_mul_same
-  apply PosSemidef.diagonal
-  intro i
-  simpa using h i
 
 lemma weightedGram_add (Y : Matrix m n ℂ) (v w : m → ℝ) :
     weightedGram Y v + weightedGram Y w = weightedGram Y (fun i => v i + w i) := by
@@ -250,8 +205,25 @@ lemma weightedGram_scale (Y : Matrix m n ℂ) (b w : m → ℝ) :
     ← Matrix.mul_assoc _ (diagonal _) Y, Matrix.mul_assoc Yᴴ, diagonal_mul_diagonal]
   congr 2
   funext i
-  simp [pow_two]
-  ring
+  simp [pow_two, mul_comm, mul_left_comm]
+
+variable [Fintype n]
+
+lemma weightedGram_mono (Y : Matrix m n ℂ) {v w : m → ℝ} (h : ∀ i, v i ≤ w i) :
+    weightedGram Y v ≤ weightedGram Y w := by
+  rw [Matrix.le_iff, weightedGram, weightedGram, ← Matrix.sub_mul, ← Matrix.mul_sub, diagonal_sub]
+  apply PosSemidef.conjTranspose_mul_mul_same
+  apply PosSemidef.diagonal
+  intro i
+  simpa using sub_nonneg.mpr (h i)
+
+lemma weightedGram_nonneg (Y : Matrix m n ℂ) {v : m → ℝ} (h : ∀ i, 0 ≤ v i) :
+    0 ≤ weightedGram Y v := by
+  apply PosSemidef.nonneg
+  apply PosSemidef.conjTranspose_mul_mul_same
+  apply PosSemidef.diagonal
+  intro i
+  simpa using h i
 
 lemma threshold_hi (Y : Matrix m n ℂ) (b : m → ℝ) {τ : ℝ} (ht : 0 < τ) :
     (τ^2) • weightedGram Y (hiWeight b τ) ≤ weightedGram (rowScale Y b) (hiWeight b τ) := by
@@ -271,6 +243,8 @@ lemma threshold_lo (Y : Matrix m n ℂ) (b : m → ℝ) (hb : ∀ i, 0 < b i) (�
   · simp [loWeight, h]
   · simpa [loWeight, h] using pow_le_pow_left₀ (hb i).le (le_of_not_ge h) 2
 
+variable [DecidableEq n]
+
 lemma weightedGram_posDef (Y : Matrix m n ℂ) (hY : IsUnit (Yᴴ * Y)) {w : m → ℝ}
     (hw : ∀ i, 0 < w i) : (weightedGram Y w).PosDef := by
   apply PosDef.conjTranspose_mul_mul_same
@@ -278,15 +252,6 @@ lemma weightedGram_posDef (Y : Matrix m n ℂ) (hY : IsUnit (Yᴴ * Y)) {w : m �
   · intro x y h
     apply Matrix.mulVec_injective_of_isUnit hY
     simpa only [← Matrix.mulVec_mulVec] using congrArg Yᴴ.mulVec h
-
-lemma threshold_total_posDef (Y : Matrix m n ℂ) (hY : IsUnit (Yᴴ * Y))
-    (b : m → ℝ) (hb : ∀ i, 0 < b i) (τ : ℝ) :
-    (weightedGram (rowScale Y b) (hiWeight b τ) +
-      weightedGram (rowScale Y b) (loWeight b τ)).PosDef := by
-  rw [weightedGram_scale, weightedGram_scale, weightedGram_add]
-  apply weightedGram_posDef Y hY
-  intro i
-  by_cases h : τ ≤ b i <;> simpa [hiWeight, loWeight, h] using sq_pos_of_pos (hb i)
 
 lemma threshold_mixed_posDef (Y : Matrix m n ℂ) (hY : IsUnit (Yᴴ * Y))
     (b : m → ℝ) (hb : ∀ i, 0 < b i) {τ : ℝ} (ht : 0 < τ) :
@@ -458,24 +423,21 @@ private abbrev D {n : ℕ} (b : Fin n → ℝ) : Matrix (Fin n) (Fin n) ℂ :=
 private noncomputable def traceSide {n : ℕ} (W B R : Matrix (Fin n) (Fin n) ℂ) : ℝ :=
   (trace (W * (1 + B * R^2 * B)⁻¹)).re
 
-private lemma traceSideCont {n : ℕ} (W B R : Matrix (Fin n) (Fin n) ℂ)
-    (hB : B.IsHermitian) (hR : R.IsHermitian) :
-    ContinuousAt (fun p : (Matrix (Fin n) (Fin n) ℂ) × (Matrix (Fin n) (Fin n) ℂ) =>
-      traceSide W p.1 p.2) (B,R) := by
-  have gram : (B * R^2 * B).PosSemidef := by
+private lemma along {n : ℕ} (W : Matrix (Fin n) (Fin n) ℂ)
+    {B R : ℝ → Matrix (Fin n) (Fin n) ℂ} (hb : Continuous B) (hr : Continuous R)
+    (hB : (B 0).IsHermitian) (hR : (R 0).IsHermitian) :
+    ContinuousAt (fun x => traceSide W (B x) (R x)) 0 := by
+  have gram : (B 0 * R 0^2 * B 0).PosSemidef := by
     simpa only [conjTranspose_mul, hB.eq, hR.eq, sq, Matrix.mul_assoc]
-      using posSemidef_conjTranspose_mul_self (R * B)
-  have detunit : IsUnit ((1 + B * R ^ 2 * B).det) := (isUnit_iff_isUnit_det _).mp (PosDef.one.add_posSemidef gram).isUnit
-  have invct := continuousAt_matrix_inv (1 + B * R^2 * B) (by
+      using posSemidef_conjTranspose_mul_self (R 0 * B 0)
+  have hu := (isUnit_iff_isUnit_det _).mp (PosDef.one.add_posSemidef gram).isUnit
+  have invct := continuousAt_matrix_inv (1 + B 0 * R 0^2 * B 0) (by
     rw [Ring.inverse_eq_inv']
-    exact continuousAt_inv₀ (isUnit_iff_ne_zero.mp detunit))
-  have inner : Continuous (fun p : (Matrix (Fin n) (Fin n) ℂ) × (Matrix (Fin n) (Fin n) ℂ) =>
-      1 + p.1 * p.2 ^ 2 * p.1) := by fun_prop
-  have h : ContinuousAt (fun p : (Matrix (Fin n) (Fin n) ℂ) × (Matrix (Fin n) (Fin n) ℂ) =>
-      W * (1 + p.1 * p.2^2 * p.1)⁻¹) (B,R) :=
-    continuousAt_const.mul (invct.comp_of_eq inner.continuousAt rfl)
+    exact continuousAt_inv₀ (isUnit_iff_ne_zero.mp hu))
+  have inner : Continuous (fun x => 1 + B x * R x^2 * B x) := by fun_prop
   exact Complex.continuous_re.continuousAt.comp_of_eq
-    (continuous_id.matrix_trace.continuousAt.comp_of_eq h rfl) rfl
+    (continuous_id.matrix_trace.continuousAt.comp_of_eq
+      ((continuousAt_const (y := W)).mul (invct.comp_of_eq inner.continuousAt rfl)) rfl) rfl
 
 private lemma diagHerm {n : ℕ} (b : Fin n → ℝ) : (D b).IsHermitian :=
   isHermitian_diagonal_of_self_adjoint _ (funext fun _ => by simp)
@@ -489,20 +451,12 @@ private lemma diagLimit {n : ℕ} (b w : Fin n → ℝ) (R : Matrix (Fin n) (Fin
   have hd : Continuous d := Continuous.matrix_diagonal (continuous_pi fun i =>
     Complex.continuous_ofReal.comp (continuous_const.add continuous_id))
   have h0 : d 0 = D b := by simp [d]
-  have hL := (traceSideCont (D w) (D b) R (diagHerm b) hR)
-  have hR' := (traceSideCont (D w) R (D b) hR (diagHerm b))
-  have left : ContinuousAt (fun x => traceSide (D w) (d x) R) 0 :=
-    hL.comp_of_eq (f := fun x : ℝ => (d x, R)) (x := (0 : ℝ))
-       (hd.prodMk continuous_const).continuousAt (by rw [h0])
-  have right : ContinuousAt (fun x => traceSide (D w) R (d x)) 0 :=
-    hR'.comp_of_eq (f := fun x : ℝ => (R, d x)) (x := (0 : ℝ))
-       (continuous_const.prodMk hd).continuousAt (by rw [h0])
+  have hD : (d 0).IsHermitian := diagHerm _
   rw [← h0]
-  apply le_of_tendsto_of_tendsto (f := fun x : ℝ => traceSide (D w) (d x) R)
-    (g := fun x : ℝ => traceSide (D w) R (d x)) (b := 𝓝[>] 0)
-  · exact left.continuousWithinAt
-  · exact right.continuousWithinAt
-  · filter_upwards [self_mem_nhdsWithin] with x hx using hpos x hx
+  exact le_of_tendsto_of_tendsto (b := 𝓝[>] (0:ℝ))
+    (along (D w) hd (continuous_const (y := R)) hD hR).continuousWithinAt
+    (along (D w) (continuous_const (y := R)) hd hR hD).continuousWithinAt
+    (by filter_upwards [self_mem_nhdsWithin (s := Set.Ioi (0 : ℝ))] with x hx using hpos x hx)
 
 private lemma traceSideConj {n : ℕ} (u : unitary (Matrix (Fin n) (Fin n) ℂ))
     (W B R : Matrix (Fin n) (Fin n) ℂ) :
@@ -555,3 +509,4 @@ open scoped ComplexOrder
 theorem OMA.solution : type_of% @OMA.S_mo_279044.main := by
   intro n B R hB hR s hs
   exact MO279044Work.traceReduction n Trace279044.diagonal_weighted B R hB hR s hs
+

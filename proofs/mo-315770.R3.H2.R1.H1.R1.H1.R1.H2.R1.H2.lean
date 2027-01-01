@@ -1,0 +1,8 @@
+import OMAReductions.R_mo_315770_R3_H2_R1_H1_R1_H1_R1_H2_R1
+import Mathlib
+
+/-! The strict lower bound and the weak upper bound coincide, so this interval is empty. -/
+
+theorem OMA.solution : OMA.R_mo_315770_R3_H2_R1_H1_R1_H1_R1_H2_R1.H2 := by
+  intro q _ _ hlo hhi
+  exact (Nat.not_lt.mpr hhi hlo).elim

@@ -1,0 +1,10 @@
+import OMAReductions.R_oeis_a002450_R1_H2_R1_H3_R1_H3_R1_H3_R1
+
+-- Source: https://oeis.org/A002450
+-- Credit: @Dugongue (statement)
+-- The input is its own remainder, smaller than every listed residue.
+theorem OMA.solution : OMA.R_oeis_a002450_R1_H2_R1_H3_R1_H3_R1_H3_R1.H1 := by
+  intro n _ hi _ h
+  simp only [Nat.mod_eq_of_lt (show n < 16384 by omega),
+    List.mem_cons, List.not_mem_nil, or_false] at h
+  omega

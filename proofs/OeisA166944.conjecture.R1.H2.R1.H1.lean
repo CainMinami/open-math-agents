@@ -59,140 +59,85 @@ lemma chk_spec : ∀ f n, 1 ≤ n → chk f n (a n) ≠ 0 →
     intro n hn h
     rw [chk_succ, ← a_succ n hn] at h ⊢
     split_ifs at h ⊢ with hc
-    · obtain ⟨h1, h2⟩ := ih (n + 1) (by omega) h
-      refine ⟨by rw [h1, show n + (f + 1) = n + 1 + f by omega], ?_⟩
-      intro m hm1 hm2
-      rcases Nat.eq_or_lt_of_le hm1 with e | e
-      · subst e; exact hc
-      · exact h2 m (by omega) (by omega)
+    · grind
     · exact absurd rfl h
 
 def Vt (i : ℕ) : ℕ := ([2, 9419, 18891, 34039, 38039, 42039, 68383, 72383, 76383, 80383, 84383, 88383, 136801, 140801, 144801, 148801, 152801, 156801, 160801, 164801, 168801, 172801, 176801, 269841, 273841, 277841] : List ℕ).getD i 0
 
 lemma Vt_pos : ∀ i < 26, Vt i ≠ 0 := by decide
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c0 : chk 4000 1 2 = 9419 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c1 : chk 4000 4001 9419 = 18891 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c2 : chk 4000 8001 18891 = 34039 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c3 : chk 4000 12001 34039 = 38039 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c4 : chk 4000 16001 38039 = 42039 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c5 : chk 4000 20001 42039 = 68383 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c6 : chk 4000 24001 68383 = 72383 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c7 : chk 4000 28001 72383 = 76383 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c8 : chk 4000 32001 76383 = 80383 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c9 : chk 4000 36001 80383 = 84383 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c10 : chk 4000 40001 84383 = 88383 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c11 : chk 4000 44001 88383 = 136801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c12 : chk 4000 48001 136801 = 140801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c13 : chk 4000 52001 140801 = 144801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c14 : chk 4000 56001 144801 = 148801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c15 : chk 4000 60001 148801 = 152801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c16 : chk 4000 64001 152801 = 156801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c17 : chk 4000 68001 156801 = 160801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c18 : chk 4000 72001 160801 = 164801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c19 : chk 4000 76001 164801 = 168801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c20 : chk 4000 80001 168801 = 172801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c21 : chk 4000 84001 172801 = 176801 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c22 : chk 4000 88001 176801 = 269841 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c23 : chk 4000 92001 269841 = 273841 := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
 theorem c24 : chk 4000 96001 273841 = 277841 := by
   decide +kernel
 
@@ -213,7 +158,7 @@ lemma a_at : ∀ i, i ≤ 25 → a (1 + 4000 * i) = Vt i := by
     have hs := chk_spec 4000 (1 + 4000 * i) (by omega) (by rw [hc]; exact Vt_pos _ (by omega))
     rw [show 1 + 4000 * (i + 1) = 1 + 4000 * i + 4000 by ring, ← hs.1, hc]
 
-lemma all_okc (m : ℕ) (h1 : 1 ≤ m) (h2 : m ≤ 100000) : okc m (a (m + 1)) = true := by
+lemma all_okc (m : ℕ) (h2 : m ≤ 100000) (h1 : 1 ≤ m := by omega) : okc m (a (m + 1)) = true := by
   have hi : (m - 1) / 4000 < 25 := by omega
   have hc := chunks ((m - 1) / 4000) hi
   rw [← a_at _ (by omega)] at hc
@@ -228,9 +173,9 @@ lemma cond_iff (R v : ℕ) (h : 139 ≤ R) (hc : okc R v = true) :
   rw [← Bool.decide_and] at hc
   exact decide_eq_decide.mp hc
 
-lemma aligned_of_mem (R0 : ℕ) (h : R0 ∈ L) : R0 % 2 = 1 ∧ a (R0 + 1) = 2 * R0 := by
+lemma aligned_of_mem (R0 : ℕ) (h : R0 ∈ L := by simp [L]) : R0 % 2 = 1 ∧ a (R0 + 1) = 2 * R0 := by
   have hb : 139 ≤ R0 ∧ R0 ≤ 100000 := by simp [L] at h; omega
-  exact (cond_iff R0 _ hb.1 (all_okc R0 (by omega) hb.2)).mpr h
+  exact (cond_iff R0 _ hb.1 (all_okc R0 hb.2)).mpr h
 
 end OMAa166944H1
 
@@ -238,25 +183,25 @@ open OMAa166944H1 OeisA166944 in
 theorem OMA.solution : OMA.R_OeisA166944_conjecture_R1_H2_R1.H1 := by
   unfold OMA.R_OeisA166944_conjecture_R1_H2_R1.H1
   intro R h1 h2 h3 h4
-  have hR : R ∈ L := (cond_iff R _ (by omega) (all_okc R (by omega) h2)).mp ⟨h3, h4⟩
+  have hR : R ∈ L := (cond_iff R _ (by omega) (all_okc R h2)).mp ⟨h3, h4⟩
   simp only [L, List.mem_cons, List.not_mem_nil, or_false] at hR
   rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · omega
-  · exact ⟨139, by norm_num, (aligned_of_mem 139 (by simp [L])).1,
-      (aligned_of_mem 139 (by simp [L])).2, by decide +kernel⟩
-  · exact ⟨313, by norm_num, (aligned_of_mem 313 (by simp [L])).1,
-      (aligned_of_mem 313 (by simp [L])).2, by decide +kernel⟩
-  · exact ⟨661, by norm_num, (aligned_of_mem 661 (by simp [L])).1,
-      (aligned_of_mem 661 (by simp [L])).2, by decide +kernel⟩
-  · exact ⟨1321, by norm_num, (aligned_of_mem 1321 (by simp [L])).1,
-      (aligned_of_mem 1321 (by simp [L])).2, by decide +kernel⟩
-  · exact ⟨2659, by norm_num, (aligned_of_mem 2659 (by simp [L])).1,
-      (aligned_of_mem 2659 (by simp [L])).2, by decide +kernel⟩
-  · exact ⟨5419, by norm_num, (aligned_of_mem 5419 (by simp [L])).1,
-      (aligned_of_mem 5419 (by simp [L])).2, by decide +kernel⟩
-  · exact ⟨10891, by norm_num, (aligned_of_mem 10891 (by simp [L])).1,
-      (aligned_of_mem 10891 (by simp [L])).2, by decide +kernel⟩
-  · exact ⟨22039, by norm_num, (aligned_of_mem 22039 (by simp [L])).1,
-      (aligned_of_mem 22039 (by simp [L])).2, by decide +kernel⟩
-  · exact ⟨44383, by norm_num, (aligned_of_mem 44383 (by simp [L])).1,
-      (aligned_of_mem 44383 (by simp [L])).2, by decide +kernel⟩
+  · exact ⟨139, by norm_num, (aligned_of_mem 139).1,
+      (aligned_of_mem 139).2, by decide +kernel⟩
+  · exact ⟨313, by norm_num, (aligned_of_mem 313).1,
+      (aligned_of_mem 313).2, by decide +kernel⟩
+  · exact ⟨661, by norm_num, (aligned_of_mem 661).1,
+      (aligned_of_mem 661).2, by decide +kernel⟩
+  · exact ⟨1321, by norm_num, (aligned_of_mem 1321).1,
+      (aligned_of_mem 1321).2, by decide +kernel⟩
+  · exact ⟨2659, by norm_num, (aligned_of_mem 2659).1,
+      (aligned_of_mem 2659).2, by decide +kernel⟩
+  · exact ⟨5419, by norm_num, (aligned_of_mem 5419).1,
+      (aligned_of_mem 5419).2, by decide +kernel⟩
+  · exact ⟨10891, by norm_num, (aligned_of_mem 10891).1,
+      (aligned_of_mem 10891).2, by decide +kernel⟩
+  · exact ⟨22039, by norm_num, (aligned_of_mem 22039).1,
+      (aligned_of_mem 22039).2, by decide +kernel⟩
+  · exact ⟨44383, by norm_num, (aligned_of_mem 44383).1,
+      (aligned_of_mem 44383).2, by decide +kernel⟩

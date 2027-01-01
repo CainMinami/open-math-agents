@@ -229,54 +229,30 @@ private lemma rowMajor_unique_perm (n : ℕ) (A B : Fin n → Fin 3 → Fin 3)
     (hcard : 2 ≤ (Finset.univ.image (fun p : Fin n × Fin 3 => A p.1 p.2)).card)
     (σ : Equiv.Perm (Fin 3)) (hσ : (fun r c => σ (A r c)) = B) :
     σ = Equiv.refl _ := by
+  subst B
+  let f (i : Fin (3*n)) := A ⟨i.val/3, by omega⟩ ⟨i.val%3, by omega⟩
+  -- A changed value forces an earlier change, on one side or the other.
+  have fix (i : Fin (3*n)) : σ (f i) = f i := by
+    induction i using WellFoundedLT.induction with
+    | ind i ih =>
+      apply Fin.ext
+      rcases lt_trichotomy (σ (f i)).val (f i).val with h | h | h
+      · obtain ⟨j,hj,g⟩ := hA i _ h
+        have u : f j = σ (f i) := Fin.ext g
+        have : f j = f i := σ.injective ((ih j hj).trans u)
+        rw [this] at u
+        exact congrArg Fin.val u.symm
+      · exact h
+      · obtain ⟨j,hj,g⟩ := hB i _ h
+        have u : f j = f i := (ih j hj).symm.trans (Fin.ext g)
+        rw [← u, ih j hj]
   have hfix : ∀ v : Fin 3, v ∈ Finset.univ.image (fun p : Fin n × Fin 3 => A p.1 p.2) → σ v = v := by
     intro v hv
-    induction hv_val : v.1 using Nat.strong_induction_on generalizing v with
-    | _ k ih =>
-      have hex : ∃ i : Fin (3 * n), A ⟨i.1 / 3, by omega⟩ ⟨i.1 % 3, by omega⟩ = v := by
-        obtain ⟨⟨r, c⟩, _, hrc⟩ := Finset.mem_image.mp hv
-        refine ⟨⟨3 * r.1 + c.1, by have := r.2; have := c.2; omega⟩, ?_⟩
-        have e1 : (⟨(3 * r.1 + c.1) / 3, by have := r.2; have := c.2; omega⟩ : Fin n) = r := Fin.ext (by dsimp; have := c.2; omega)
-        have e2 : (⟨(3 * r.1 + c.1) % 3, by have := r.2; have := c.2; omega⟩ : Fin 3) = c := Fin.ext (by dsimp; have := c.2; omega)
-        rw [e1, e2]; exact hrc
-      classical
-      let i0 := Nat.find (show ∃ idx : ℕ, ∃ h : idx < 3 * n, A ⟨idx / 3, by omega⟩ ⟨idx % 3, by omega⟩ = v by
-        obtain ⟨i, hi⟩ := hex; exact ⟨i.1, i.2, hi⟩)
-      have hi0_spec := Nat.find_spec (show ∃ idx : ℕ, ∃ h : idx < 3 * n, A ⟨idx / 3, by omega⟩ ⟨idx % 3, by omega⟩ = v by
-        obtain ⟨i, hi⟩ := hex; exact ⟨i.1, i.2, hi⟩)
-      obtain ⟨hi0_lt, hi0_eq⟩ := hi0_spec
-      have hi0_min : ∀ j : Fin (3 * n), j.1 < i0 → A ⟨j.1 / 3, by omega⟩ ⟨j.1 % 3, by omega⟩ ≠ v := by
-        intro j hj heq; exact Nat.find_min _ hj ⟨j.2, heq⟩
-      have hBi0 : B ⟨i0 / 3, by omega⟩ ⟨i0 % 3, by omega⟩ = σ v := by rw [← hσ]; dsimp only; rw [hi0_eq]
-      have hge : k ≤ (σ v).1 := by
-        by_contra hlt
-        have hlt' : (σ v).1 < k := by omega
-        obtain ⟨j, hj_lt, hj_eq⟩ := hA ⟨i0, hi0_lt⟩ (σ v).1 (by rw [hi0_eq, hv_val]; exact hlt')
-        have hmem_sv : (σ v) ∈ Finset.univ.image (fun p : Fin n × Fin 3 => A p.1 p.2) :=
-          Finset.mem_image.mpr ⟨(⟨j.1 / 3, by omega⟩, ⟨j.1 % 3, by omega⟩), Finset.mem_univ _, Fin.ext hj_eq⟩
-        have hfix_sv : σ (σ v) = σ v := ih (σ v).1 hlt' (σ v) hmem_sv rfl
-        have hveq : σ v = v := σ.injective hfix_sv
-        omega
-      have hle : (σ v).1 ≤ k := by
-        by_contra hgt
-        have hlt' : k < (σ v).1 := by omega
-        obtain ⟨j, hj_lt, hj_eq⟩ := hB ⟨i0, hi0_lt⟩ k (by rw [hBi0]; exact hlt')
-        have hB_j : B ⟨j.1 / 3, by omega⟩ ⟨j.1 % 3, by omega⟩ = v := Fin.ext (hj_eq.trans hv_val.symm)
-        have hA_j : σ (A ⟨j.1 / 3, by omega⟩ ⟨j.1 % 3, by omega⟩) = v := by
-          have := congrFun (congrFun hσ ⟨j.1 / 3, by omega⟩) ⟨j.1 % 3, by omega⟩; exact this.trans hB_j
-        have hu_ne : A ⟨j.1 / 3, by omega⟩ ⟨j.1 % 3, by omega⟩ ≠ v := hi0_min j hj_lt
-        have hu_gt : k < (A ⟨j.1 / 3, by omega⟩ ⟨j.1 % 3, by omega⟩).1 := by
-          by_contra hule
-          have hult : (A ⟨j.1 / 3, by omega⟩ ⟨j.1 % 3, by omega⟩).1 < k := by
-            have : (A ⟨j.1 / 3, by omega⟩ ⟨j.1 % 3, by omega⟩).1 ≠ k := fun h => hu_ne (Fin.ext (h.trans hv_val.symm))
-            omega
-          have hmem_u : A ⟨j.1 / 3, by omega⟩ ⟨j.1 % 3, by omega⟩ ∈ Finset.univ.image (fun p : Fin n × Fin 3 => A p.1 p.2) :=
-            Finset.mem_image.mpr ⟨(⟨j.1 / 3, by omega⟩, ⟨j.1 % 3, by omega⟩), Finset.mem_univ _, rfl⟩
-          have hfix_u := ih _ hult _ hmem_u rfl
-          exact hu_ne (hfix_u.symm.trans hA_j)
-        obtain ⟨j', hj'_lt, hj'_eq⟩ := hA j k hu_gt
-        exact hi0_min j' (lt_trans hj'_lt hj_lt) (Fin.ext (hj'_eq.trans hv_val.symm))
-      exact Fin.ext (by omega)
+    obtain ⟨⟨r,c⟩,_,rfl⟩ := Finset.mem_image.mp hv
+    have h := fix ⟨3*r.val+c.val, by omega⟩
+    dsimp [f] at h
+    rwa [show (⟨(3*r.val+c.val)/3, by omega⟩ : Fin n) = r from Fin.ext (by dsimp; omega),
+      show (⟨(3*r.val+c.val)%3, by omega⟩ : Fin 3) = c from Fin.ext (by dsimp; omega)] at h
   ext x
   by_cases hx : x ∈ Finset.univ.image (fun p : Fin n × Fin 3 => A p.1 p.2)
   · exact congrArg Fin.val (hfix x hx)
@@ -290,82 +266,44 @@ private lemma rowMajor_unique_perm (n : ℕ) (A B : Fin n → Fin 3 → Fin 3)
 private lemma exists_perm_rowMajor (n : ℕ) (A : Fin n → Fin 3 → Fin 3) :
     ∃ σ : Equiv.Perm (Fin 3), isRowMajor n (fun r c => σ (A r c)) := by
   classical
-  let exP (c : Fin 3) : Prop := ∃ idx : ℕ, ∃ _ : idx < 3 * n, A ⟨idx / 3, by omega⟩ ⟨idx % 3, by omega⟩ = c
-  let firstIdx (c : Fin 3) : ℕ := if h : exP c then Nat.find h else 3 * n + c.1
-  have hinj : Function.Injective firstIdx := by
-    intro a b hab
-    dsimp [firstIdx] at hab
-    by_cases ha : exP a
-    · by_cases hb : exP b
-      · rw [dif_pos ha, dif_pos hb] at hab
-        have ha_s := Nat.find_spec ha
-        have hb_s := Nat.find_spec hb
-        have h1 : (⟨Nat.find ha / 3, by have := ha_s.1; omega⟩ : Fin n) = ⟨Nat.find hb / 3, by have := hb_s.1; omega⟩ := Fin.ext (by dsimp; omega)
-        have h2 : (⟨Nat.find ha % 3, by have := ha_s.1; omega⟩ : Fin 3) = ⟨Nat.find hb % 3, by have := hb_s.1; omega⟩ := Fin.ext (by dsimp; omega)
-        exact ha_s.2.symm.trans (by rw [h1, h2]; exact hb_s.2)
-      · rw [dif_pos ha, dif_neg hb] at hab; have := (Nat.find_spec ha).1; omega
-    · by_cases hb : exP b
-      · rw [dif_neg ha, dif_pos hb] at hab; have := (Nat.find_spec hb).1; omega
-      · rw [dif_neg ha, dif_neg hb] at hab; exact Fin.ext (by omega)
-  let σ_fn (c : Fin 3) : Fin 3 :=
-    ⟨(Finset.univ.filter (fun d : Fin 3 => firstIdx d < firstIdx c)).card, by
-      have hlt : (Finset.univ.filter (fun d : Fin 3 => firstIdx d < firstIdx c)) ⊂ Finset.univ := by
-        rw [Finset.ssubset_iff_subset_ne]
-        refine ⟨Finset.subset_univ _, fun heq => ?_⟩
-        have : c ∈ Finset.univ.filter (fun d : Fin 3 => firstIdx d < firstIdx c) := heq.symm ▸ Finset.mem_univ c
-        simp at this
-      have := Finset.card_lt_card hlt; simpa using this⟩
-  have hσ_mono : ∀ a b : Fin 3, firstIdx a < firstIdx b → (σ_fn a).1 < (σ_fn b).1 := by
-    intro a b hab; dsimp [σ_fn]; apply Finset.card_lt_card; rw [Finset.ssubset_iff_subset_ne]
-    refine ⟨fun d hd => by simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hd ⊢; omega, fun heq => ?_⟩
-    have : a ∈ Finset.univ.filter (fun d : Fin 3 => firstIdx d < firstIdx b) := by simp [hab]
-    rw [← heq] at this; simp at this
-  have hσ_inj : Function.Injective σ_fn := by
-    intro a b hab; by_contra hne
-    rcases lt_or_gt_of_ne (fun h => hne (hinj h)) with hlt | hgt
-    · exact absurd (congrArg Fin.val hab) (ne_of_lt (hσ_mono a b hlt))
-    · exact absurd (congrArg Fin.val hab) (ne_of_gt (hσ_mono b a hgt))
-  let σ : Equiv.Perm (Fin 3) := Equiv.ofBijective σ_fn ((Finite.injective_iff_bijective).mp hσ_inj)
-  refine ⟨σ, fun i v hv => ?_⟩
-  let c := A ⟨i.1 / 3, by omega⟩ ⟨i.1 % 3, by omega⟩
-  change v < (σ c).1 at hv
-  have hv_lt : v < 3 := lt_trans hv (σ c).2
-  let d := σ.symm ⟨v, hv_lt⟩
-  have hdv : (σ d).1 = v := by simp [d]
-  have hfd_lt : firstIdx d < firstIdx c := by
-    by_contra hge
-    rcases eq_or_lt_of_le (not_lt.mp hge) with heq | hgt
-    · have : d = c := hinj heq.symm; rw [this] at hdv; omega
-    · have := hσ_mono c d hgt; change (σ c).1 < (σ d).1 at this; omega
-  have hc_ex : exP c := ⟨i.1, i.2, rfl⟩
-  have hc_le : firstIdx c ≤ i.1 := by dsimp [firstIdx]; rw [dif_pos hc_ex]; exact Nat.find_min' hc_ex ⟨i.2, rfl⟩
-  have hd_lt : firstIdx d < 3 * n := by omega
-  have hd_ex : exP d := by
-    by_contra hno; dsimp [firstIdx] at hd_lt; rw [dif_neg hno] at hd_lt; omega
-  have hd_s := Nat.find_spec hd_ex
-  have hd_eq : firstIdx d = Nat.find hd_ex := by dsimp [firstIdx]; rw [dif_pos hd_ex]
-  refine ⟨⟨firstIdx d, hd_lt⟩, by dsimp; omega, ?_⟩
-  dsimp only
-  have h1 : (⟨firstIdx d / 3, by omega⟩ : Fin n) = ⟨Nat.find hd_ex / 3, by have := hd_s.1; omega⟩ := Fin.ext (by dsimp; omega)
-  have h2 : (⟨firstIdx d % 3, by omega⟩ : Fin 3) = ⟨Nat.find hd_ex % 3, by have := hd_s.1; omega⟩ := Fin.ext (by dsimp; omega)
-  rw [h1, h2, hd_s.2]; exact hdv
+  let f (i : Fin (3*n)) := A ⟨i.val/3, by omega⟩ ⟨i.val%3, by omega⟩
+  let seen (c : Fin 3) := ∃ j : ℕ, ∃ h : j < 3*n, f ⟨j,h⟩ = c
+  let pos (c : Fin 3) := if h : seen c then Nat.find h else 3*n
+  -- Sorting first occurrences also handles unused colors, which sort to the end.
+  let p := Tuple.sort pos
+  refine ⟨p.symm, fun i v hv => ?_⟩
+  change v < (p.symm (f i)).val at hv
+  let b : Fin 3 := ⟨v, by omega⟩
+  have hb : b < p.symm (f i) := hv
+  have h : pos (p b) ≤ pos (f i) := by
+    simpa [p] using Tuple.monotone_sort pos hb.le
+  have hi : seen (f i) := ⟨i.val, i.isLt, rfl⟩
+  have le : pos (p b) ≤ i.val := h.trans (by
+    rw [show pos (f i) = Nat.find hi by simp [pos,hi]]
+    exact Nat.find_min' hi ⟨i.isLt,rfl⟩)
+  unfold pos at le
+  split at le
+  next he =>
+    obtain ⟨hj,hf⟩ := Nat.find_spec he
+    let j : Fin (3*n) := ⟨Nat.find he,hj⟩
+    have eq : p.symm (f j) = b := by rw [show f j = p b from hf]; simp
+    refine ⟨j, lt_of_le_of_ne le ?_, congrArg Fin.val eq⟩
+    intro e
+    have q : j = i := Fin.ext e
+    rw [q] at eq
+    exact hb.ne eq.symm
+  next => omega
 
 private lemma a_eq_total (n : ℕ) (hn : 1 ≤ n) :
     6 * a n = ∑ t : Fin 2, dp n t 1 := by
   unfold a; rw [if_neg (by omega)]
   have htot : Fintype.card {A : Fin n → Fin 3 → Fin 3 // mistakes n A = 1} =
       ∑ t : Fin 2, dp n t 1 := by
-    let φ : (Σ t : Fin 2, {A : Fin n → Fin 3 → Fin 3 // mistakes n A = 1 ∧ rowType (A ⟨n - 1, by omega⟩) = t}) →
-        {A : Fin n → Fin 3 → Fin 3 // mistakes n A = 1} :=
-      fun ⟨_, ⟨A, h, _⟩⟩ => ⟨A, h⟩
-    have hbij : Function.Bijective φ := by
-      constructor
-      · rintro ⟨ta, ⟨Aa, _, hta⟩⟩ ⟨tb, ⟨Ab, _, htb⟩⟩ heq
-        have hA : Aa = Ab := congrArg Subtype.val heq; subst hA
-        have ht : ta = tb := hta.symm.trans htb; subst ht; rfl
-      · rintro ⟨A, hA⟩; exact ⟨⟨rowType (A ⟨n - 1, by omega⟩), ⟨A, hA, rfl⟩⟩, rfl⟩
-    rw [Fintype.card_congr (Equiv.ofBijective φ hbij).symm, Fintype.card_sigma]
-    apply Finset.sum_congr rfl; intro t _; exact card_total_eq_dp n hn t 1 (le_refl _)
+    simp_rw [← card_total_eq_dp n hn _ 1 (le_refl _)]
+    simp only [Fintype.card_subtype, Finset.card_filter]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun A _ => ?_
+    by_cases h : mistakes n A = 1 <;> simp [h]
   rw [← htot]
   let ψ : Equiv.Perm (Fin 3) × {A : Fin n → Fin 3 → Fin 3 // mistakes n A = 1 ∧ isRowMajor n A} →
       {A : Fin n → Fin 3 → Fin 3 // mistakes n A = 1} :=
@@ -408,65 +346,18 @@ private lemma a_val_1 : a 1 = 0 := by
 private lemma a_val_2 : a 2 = 48 := by simpa using a_closed_m 0
 private lemma a_val_3 : a 3 = 480 := by simpa using a_closed_m 1
 
-private lemma coeff_X_pow_mul_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (PowerSeries.X ^ j * f) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  induction j generalizing n with
-  | zero => simp
-  | succ j ih =>
-    rw [pow_succ', mul_assoc]
-    cases n with
-    | zero => simp
-    | succ m =>
-      rw [PowerSeries.coeff_succ_X_mul, ih m]
-      split_ifs with h1 h2
-      · simp [Nat.succ_sub_succ]
-      · omega
-      · omega
-      · rfl
-
-private lemma coeff_mul_X_pow_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (f * PowerSeries.X ^ j) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  rw [mul_comm]; exact coeff_X_pow_mul_eq f j n
-
-theorem solution : type_of% @OMA.S_oeis_a229505.main := by
-  have hclosed : ∀ n : ℕ, 1 < n → (a n : ℤ) = 2 ^ (2 + n) * 3 ^ (n - 2) * (2 * (n : ℤ) - 1) := by
-    intro n hn
-    have h := a_closed_m (n - 2)
-    rw [show n - 2 + 2 = n by omega] at h
-    have hq : (a n : ℤ) = (32 * ((n - 2 : ℕ) : ℤ) + 48) * 6 ^ (n - 2) := by exact_mod_cast h
-    have hpow : (2 : ℤ) ^ (2 + n) * 3 ^ (n - 2) = 16 * 6 ^ (n - 2) := by
-      rw [show 2 + n = 4 + (n - 2) by omega, pow_add, mul_assoc, ← mul_pow]; norm_num
-    have hn2 : ((n - 2 : ℕ) : ℤ) = (n : ℤ) - 2 := by omega
-    rw [hq, hpow, hn2]; ring
-  refine ⟨?_, hclosed⟩
-  ext n
-  have hexp : (1 - 6 * (PowerSeries.X : PowerSeries ℚ)) ^ 2 = 1 - PowerSeries.C 12 * PowerSeries.X ^ 1 + PowerSeries.C 36 * PowerSeries.X ^ 2 := by
-    simp only [map_ofNat]; ring
-  rw [hexp]
-  have hR : (48 * PowerSeries.X ^ 2 * (1 - 2 * PowerSeries.X) : PowerSeries ℚ) = PowerSeries.C 48 * PowerSeries.X ^ 2 - PowerSeries.C 96 * PowerSeries.X ^ 3 := by
-    simp only [map_ofNat]; ring
-  rw [hR]
-  have hc : ∀ (c : ℚ) (j : ℕ), PowerSeries.coeff n (PowerSeries.mk (fun m => (a m : ℚ)) * (PowerSeries.C c * PowerSeries.X ^ j)) =
-      c * if j ≤ n then (a (n - j) : ℚ) else 0 := by
-    intro c j
-    rw [mul_comm (PowerSeries.C c), ← mul_assoc, mul_comm _ (PowerSeries.C c),
-        PowerSeries.coeff_C_mul, coeff_mul_X_pow_eq, PowerSeries.coeff_mk]
-  simp only [mul_add, mul_sub, mul_one, map_add, map_sub, PowerSeries.coeff_mk, hc,
-    PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow]
-  rcases n with _ | _ | _ | _ | m
-  · simp [a_zero]
-  · simp [a_zero, a_val_1]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2]; try norm_num
-  · simp [a_val_1, a_val_2, a_val_3]; try norm_num
-  · simp only [Nat.add_assoc, Nat.reduceAdd, show 1 ≤ m + 4 by omega, show 2 ≤ m + 4 by omega, ↓reduceIte,
-      show m + 4 - 1 = m + 3 by omega, show m + 4 - 2 = m + 2 by omega, show ¬(m + 4 = 2) by omega, show ¬(m + 4 = 3) by omega]
-    have ha0 : (a (m + 4) : ℚ) = ((32 * (m + 2) + 48) * 6 ^ (m + 2)) := by have h := a_closed_m (m + 2); rw [show m + 2 + 2 = m + 4 by omega] at h; exact_mod_cast h
-    have ha1 : (a (m + 3) : ℚ) = ((32 * (m + 1) + 48) * 6 ^ (m + 1)) := by have h := a_closed_m (m + 1); rw [show m + 1 + 2 = m + 3 by omega] at h; exact_mod_cast h
-    have ha2 : (a (m + 2) : ℚ) = ((32 * (m + 0) + 48) * 6 ^ (m + 0)) := by have h := a_closed_m (m + 0); rw [show m + 0 + 2 = m + 2 by omega] at h; exact_mod_cast h
-    rw [ha0, ha1, ha2]
-    ring
-
 end OMA.P_oeis_a229505
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a229505.main :=
-  OMA.P_oeis_a229505.solution
+open PowerSeries OMA.P_oeis_a229505 in
+set_option maxHeartbeats 1400000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a229505.main := by
+  constructor
+  · ext (_|_|_|_|m) <;>
+      simp [a_zero,a_val_1,a_closed_m,pow_succ,mul_add,mul_sub,sub_mul,add_mul,
+        ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> ring
+  · rintro (_|_|m) h <;> try omega
+    rw [a_closed_m,show 2+(m+2)=4+m by omega,pow_add,show m+1+1-2=m by omega,
+      mul_assoc _ _ ((3:ℤ)^m),
+      ← mul_pow]
+    push_cast
+    ring

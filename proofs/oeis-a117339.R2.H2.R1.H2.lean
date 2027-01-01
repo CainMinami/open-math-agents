@@ -49,53 +49,26 @@ private def Returns (a : ℕ) : Prop :=
   ∀ b : Fin 64, 0 < a → 0 < b.val → a + b.val < 64 →
     advance 46 (a,b.val) = advance 40 (a,b.val)
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2500000 in
-private lemma rows0 : ∀ i : Fin 8, Returns (0+i.val) := by
-  unfold Returns
-  decide +kernel
+theorem ckm1 (ν1 : _) (h : ∀ i : Fin 8, Returns (ν1+i.val) := by
+    unfold Returns
+    decide +kernel) :
+    ∀ i : Fin 8, Returns (ν1+i.val) := h
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2500000 in
-private lemma rows1 : ∀ i : Fin 8, Returns (8+i.val) := by
-  unfold Returns
-  decide +kernel
+private def rows0 := ckm1 0
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2500000 in
-private lemma rows2 : ∀ i : Fin 8, Returns (16+i.val) := by
-  unfold Returns
-  decide +kernel
+private def rows1 := ckm1 8
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2500000 in
-private lemma rows3 : ∀ i : Fin 8, Returns (24+i.val) := by
-  unfold Returns
-  decide +kernel
+private def rows2 := ckm1 16
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2500000 in
-private lemma rows4 : ∀ i : Fin 8, Returns (32+i.val) := by
-  unfold Returns
-  decide +kernel
+private def rows3 := ckm1 24
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2500000 in
-private lemma rows5 : ∀ i : Fin 8, Returns (40+i.val) := by
-  unfold Returns
-  decide +kernel
+private def rows4 := ckm1 32
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2500000 in
-private lemma rows6 : ∀ i : Fin 8, Returns (48+i.val) := by
-  unfold Returns
-  decide +kernel
+private def rows5 := ckm1 40
 
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2500000 in
-private lemma rows7 : ∀ i : Fin 8, Returns (56+i.val) := by
-  unfold Returns
-  decide +kernel
+private def rows6 := ckm1 48
+
+private def rows7 := ckm1 56
 
 private lemma finite_returns (a : Fin 64) : Returns a.val := by
   let i : Fin 8 := ⟨a.val % 8, Nat.mod_lt _ (by decide)⟩

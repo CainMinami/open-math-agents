@@ -59,9 +59,6 @@ theorem white_pattern (t : ℕ) (ht : 2 ≤ t) : white t = t + 2 + t % 2 := by
     unfold P
     constructor
     · rintro ⟨hk, h⟩
-      have h2 : ((k : ℤ) - t) % 2 = 0 ∧ -((t : ℤ) - 2 - ((t % 2 : ℕ) : ℤ)) ≤ (k : ℤ) - t ∧
-          (k : ℤ) - t ≤ (t : ℤ) - 2 - ((t % 2 : ℕ) : ℤ) := by omega
-      push_cast at h2
       refine ⟨(k - 2 - t % 2) / 2, ?_, ?_⟩
       · rw [Finset.mem_range]; omega
       · omega
@@ -84,62 +81,46 @@ theorem closed_form (n : ℕ) (hn : 0 < n) :
   | succ n hn ih =>
     have hs : a (n + 1) = a n + white (n + 1) := Finset.sum_range_succ _ _
     rw [hs, white_pattern (n + 1) (by omega)]
-    rcases Nat.even_or_odd n with ⟨k, hk⟩ | ⟨k, hk⟩
-    · have e1 : ((-1 : ℤ)) ^ n = 1 := by rw [hk, ← two_mul, pow_mul]; norm_num
-      have e2 : ((-1 : ℤ)) ^ (n + 1) = -1 := by rw [pow_succ, e1]; norm_num
-      have hm : (n + 1) % 2 = 1 := by omega
-      rw [e1] at ih; rw [e2, hm]; push_cast; linear_combination ih
-    · have e1 : ((-1 : ℤ)) ^ n = -1 := by rw [hk, pow_succ, pow_mul]; norm_num
-      have e2 : ((-1 : ℤ)) ^ (n + 1) = 1 := by rw [pow_succ, e1]; norm_num
-      have hm : (n + 1) % 2 = 0 := by omega
-      rw [e1] at ih; rw [e2, hm]; push_cast; linear_combination ih
+    rw [pow_succ (-1 : ℤ) n]
+    rcases Nat.even_or_odd n with h | h
+    · have e : (-1 : ℤ) ^ n = 1 := h.neg_one_pow
+      rw [e] at ih ⊢
+      rw [show (n + 1) % 2 = 1 by obtain ⟨k, hk⟩ := h; omega]
+      push_cast; linear_combination ih
+    · have e : (-1 : ℤ) ^ n = -1 := h.neg_one_pow
+      rw [e] at ih ⊢
+      rw [show (n + 1) % 2 = 0 by obtain ⟨k, hk⟩ := h; omega]
+      push_cast; linear_combination ih
 
-/-- Barker's recurrence. -/
 theorem recurrence (n : ℕ) (hn : 4 < n) :
     (a n : ℤ) = 2 * a (n - 1) - 2 * a (n - 3) + a (n - 4) := by
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-  rw [show k + 5 - 1 = k + 4 by omega, show k + 5 - 3 = k + 2 by omega,
-    show k + 5 - 4 = k + 1 by omega]
+  simp only [Nat.reduceSubDiff]
   have c5 := closed_form (k + 5) (by omega)
   have c4 := closed_form (k + 4) (by omega)
   have c2 := closed_form (k + 2) (by omega)
   have c1 := closed_form (k + 1) (by omega)
-  have p1 : ((-1 : ℤ)) ^ (k + 1) = -(-1) ^ k := by rw [pow_succ]; ring
-  have p2 : ((-1 : ℤ)) ^ (k + 2) = (-1) ^ k := by rw [pow_add]; norm_num
-  have p4 : ((-1 : ℤ)) ^ (k + 4) = (-1) ^ k := by rw [pow_add]; norm_num
-  have p5 : ((-1 : ℤ)) ^ (k + 5) = -(-1) ^ k := by rw [pow_add]; norm_num
-  rw [p5] at c5; rw [p4] at c4; rw [p2] at c2; rw [p1] at c1
-  push_cast at c5 c4 c2 c1 ⊢
-  have h4 : 4 * ((a (k + 5) : ℤ) - (2 * a (k + 4) - 2 * a (k + 2) + a (k + 1))) = 0 := by
-    linear_combination c5 - 2 * c4 + 2 * c2 - c1
-  have := (mul_eq_zero.mp h4).resolve_left (by norm_num)
-  linarith
+  push_cast at c5 c4 c2 c1
+  apply mul_left_cancel₀ (by decide : (4 : ℤ) ≠ 0)
+  linear_combination c5 - 2 * c4 + 2 * c2 - c1
 
-/-- Barker's g.f. with the denominator cleared: `A(x) (1-x)^3 (1+x) = 2x (1 + x - x^3)`. -/
 theorem gf : mk (fun n => (a n : ℤ)) * ((1 - X) ^ 3 * (1 + X)) =
     (2 * X * (1 + X - X ^ 3) : PowerSeries ℤ) := by
-  set A : PowerSeries ℤ := mk (fun n => (a n : ℤ)) with hA
-  have hD : A * ((1 - X) ^ 3 * (1 + X)) =
-      A - A * X ^ 1 - A * X ^ 1 + A * X ^ 3 + A * X ^ 3 - A * X ^ 4 := by ring
-  have hN : (2 * X * (1 + X - X ^ 3) : PowerSeries ℤ) =
-      X ^ 1 + X ^ 1 + X ^ 2 + X ^ 2 - X ^ 4 - X ^ 4 := by ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, coeff_mul_X_pow', hA, coeff_mk, coeff_X_pow]
-  have v : (List.range 5).map a = [0, 2, 6, 12, 18] := by
-    have h : ∀ t, 2 ≤ t → white t = t + 2 + t % 2 := white_pattern
-    simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
-      List.map_append]
-    simp [a, Finset.sum_range_succ, white_zero, white_one, h]
-  simp only [List.map, List.range_succ, List.range_zero, List.nil_append, List.cons_append,
-    List.cons.injEq, List.map_append, List.map_cons, List.map_nil] at v
-  obtain ⟨v0, v1, v2, v3, v4, -⟩ := v
-  rcases Nat.lt_or_ge n 5 with h | h
-  · interval_cases n <;> simp [v0, v1, v2, v3, v4]
-  · have r := recurrence n (by omega)
-    simp only [show 1 ≤ n by omega, show 3 ≤ n by omega, show 4 ≤ n by omega, if_true,
-      show n ≠ 1 by omega, show n ≠ 2 by omega, show n ≠ 4 by omega, if_false]
-    linear_combination r
+  have hr : ∀ m, (a (m + 5) : ℤ) = 2 * a (m + 4) - 2 * a (m + 2) + a (m + 1) := fun m => by
+    simpa using recurrence (m + 5) (by omega)
+  obtain ⟨v0, v1, v2, v3, v4⟩ : a 0 = 0 ∧ a 1 = 2 ∧ a 2 = 6 ∧ a 3 = 12 ∧ a 4 = 18 := by
+    simp [a, Finset.sum_range_succ, white_zero, white_one, white_pattern]
+  have e : ∀ (c : ℕ) [c.AtLeastTwo] k (p : ℤ⟦X⟧), coeff k (OfNat.ofNat c * p) = OfNat.ofNat c * coeff k p :=
+    fun c _ k p => by rw [← map_ofNat C, coeff_C_mul]
+  ext k
+  rw [show ∀ g : ℤ⟦X⟧, g * ((1 - X) ^ 3 * (1 + X)) =
+    g - 2 * (g * X ^ 1) + 2 * (g * X ^ 3) - g * X ^ 4 by intro; ring,
+    show (2 * X * (1 + X - X ^ 3) : ℤ⟦X⟧) = 2 * X ^ 1 + 2 * X ^ 2 - 2 * X ^ 4 by ring]
+  rcases Nat.lt_or_ge k 5 with h | h
+  · interval_cases k <;> simp [e, coeff_mul_X_pow', coeff_X_pow, coeff_X, v0, v1, v2, v3, v4,
+      -coeff_zero_eq_constantCoeff] <;> norm_num
+  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 5 := ⟨k - 5, by omega⟩
+    simp [e, coeff_mul_X_pow', coeff_X_pow, coeff_X, hr, -coeff_zero_eq_constantCoeff] <;> ring
 
 end OMA.S_oeis_a267461
 

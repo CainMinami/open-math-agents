@@ -1,15 +1,8 @@
 import OMAStatements.S_mo_270268
-import Mathlib
+/- References:
+coudy, Ergodicity and dense orbits, MathOverflow, 2017. https://mathoverflow.net/questions/270268
+-/
 
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_270268.main) := by
-  intro h
-  let _ : TopologicalSpace Empty := ⊥
-  have _ : DiscreteTopology Empty := ⟨rfl⟩
-  let _ : MeasurableSpace Empty := borel Empty
-  have _ : BorelSpace Empty := ⟨rfl⟩
-  obtain ⟨x, -⟩ := h Empty (0 : MeasureTheory.Measure Empty) id
-    (fun U _ hU => (Set.Nonempty.some hU).elim) continuous_id
-    { measurable := measurable_id
-      map_eq := by simp
-      aeconst_set := fun s _ _ => by rw [MeasureTheory.ae_zero]; exact Filter.EventuallyConst.bot }
-  exact x.elim
+-- The empty space with the zero measure satisfies every hypothesis, but has no point at all.
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_270268.main) :=
+  (nomatch · Empty 0 id nofun ⟨by simp⟩ (.zero_measure fun _ => id))

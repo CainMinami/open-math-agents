@@ -57,23 +57,24 @@ lemma c : count P 10 = 0 ∧ count Q 10 = 2 := by decide
 lemma C {x} (h : 10 ≤ x) : count Q x = count P x + 2 := by
   obtain ⟨b, rfl⟩ := exists_add_of_le h; rw [count_add, count_add, c.1, c.2]; simp [R, add_comm]
 
-lemma H {p} [DecidablePred p] {k} (h : nth p k ≠ 0) : p (nth p k) ∧ count p (nth p k) = k :=
-  ⟨nth_mem_of_ne_zero h, count_nth (lt_card_toFinset_of_nth_ne_zero h)⟩
-
-lemma S k : nth P k = nth Q (k+2) := by
-  have := c
-  by_cases a : nth P k = 0
-  · by_contra b
-    have ⟨u, v⟩ := H (p := Q) (k := k+2) (by omega)
-    have t : 10 ≤ nth Q (k+2) := by by_contra! s; have := count_strict_mono u s; omega
-    have := nth_count ((R t).2 u)
-    rw [show count P _ = k by have := C t; omega, a] at this
-    exact b (a.trans this)
-  · have ⟨u, v⟩ := H a
-    have t : 10 ≤ nth P k := by by_contra! s; have := count_strict_mono u s; omega
-    have := nth_count ((R t).1 u)
-    rw [C t, v] at this
-    exact this.symm
+-- The sInf formula also handles a finite sequence beyond its last term.
+lemma nthSet (p : ℕ → Prop) [DecidablePred p] (k : ℕ) :
+    nth p k = sInf {x | p x ∧ k ≤ count p x} := by
+  rw [nth_eq_sInf]
+  congr 1
+  ext x
+  exact and_congr_right fun h =>
+    ⟨fun a => le_of_not_gt fun b => by simpa [nth_count h] using a _ b,
+     fun a _ b => nth_lt_of_lt_count (b.trans_le a)⟩
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a257310.main := by
-  intro n h; cases n; omega; exact S _
+  intro n hn
+  rw [nthSet,nthSet]
+  congr 1
+  ext x
+  simp only [Set.mem_ofPred_eq]
+  rcases lt_or_ge x 10 with hx|hx
+  · have := c
+    constructor <;> rintro ⟨u,v⟩ <;> have := count_strict_mono u hx <;> omega
+  · rw [R hx, C hx]
+    exact and_congr_right fun _ => by omega

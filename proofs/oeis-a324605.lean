@@ -242,20 +242,13 @@ lemma G_zero (r y : ℕ) (s : Bool) : G (r + 1) 0 y s = 0 := by
 lemma G_one (r y : ℕ) (s : Bool) : G (r + 1) 1 y s = G r 0 y s := by
   unfold G
   rw [ch_step0, ch_step0]
-  by_cases h : (y + 1 + (r + 1)) % 2 = 0
-  · rw [if_pos h, if_pos (show (y + 0 + r) % 2 = 0 by omega)]
-  · rw [if_neg h, if_neg (show ¬ (y + 0 + r) % 2 = 0 by omega)]
+  split_ifs <;> omega
 
 lemma G_step (r t y : ℕ) (s : Bool) (hy : y < 2) :
     G (r + 1) (t + 2) y s = G r (t + 1) y s + G r t (1 - y) s := by
   unfold G
   rw [ch_step1, ch_step1]
-  by_cases h : (y + (t + 2) + (r + 1)) % 2 = 0
-  · rw [if_pos h, if_pos (show (y + (t + 1) + r) % 2 = 0 by omega),
-      if_pos (show (1 - y + t + r) % 2 = 0 by omega)]
-    cases s <;> simp; omega
-  · rw [if_neg h, if_neg (show ¬ (y + (t + 1) + r) % 2 = 0 by omega),
-      if_neg (show ¬ (1 - y + t + r) % 2 = 0 by omega)]
+  cases s <;> simp only [Bool.false_eq_true, if_false, if_true] <;> split_ifs <;> omega
 
 lemma cnt_column (r : ℕ) : ∀ (n x m y : ℕ) (seen : List Point),
     n = x + r → 0 < x → y < 2 → Past x seen → (0, 0) ∈ seen →
@@ -325,49 +318,21 @@ lemma cnt_top (n t : ℕ) (hn : 2 ≤ n) :
     cnt_column (n - 1) n 1 t 1 [(0, 1), (0, 0)] (by omega) (by omega) (by omega) hp2 (by simp)]
   simp
 
-lemma G_A (r m : ℕ) (hm : m = 2 * r + 1) (hr : r % 2 = 1) : G r m 0 false = 1 := by
-  subst hm
-  unfold G ch
-  rw [if_pos (show (0 + (2 * r + 1) + r) % 2 = 0 by omega),
-    if_pos (show r ≤ 2 * r + 1 by omega), if_pos (show r + 1 ≤ 2 * r + 1 by omega),
-    show 2 * r + 1 - r = r + 1 by omega, show 2 * r + 1 - (r + 1) = r by omega,
-    Nat.choose_succ_self, Nat.choose_self]
-  simp
+lemma cnt_longest (r t : ℕ) (hr : 0 < r) (ht : t = 2 * r) :
+    cnt (r + 1) (t + 2) [] (0, 0) = if r % 2 = 0 then 0 else 2 := by
+  rw [cnt_top _ _ (by omega), Nat.add_sub_cancel]
+  by_cases h : r % 2 = 0
+  · simp (disch := omega) [G, if_neg, h]
+  · simp (disch := omega) [G, ch, if_neg, if_pos, h, show t + 1 - r = r + 1 by omega,
+      show t + 1 - (r + 1) = r by omega, show t - r = r by omega]
 
-lemma G_B (r m : ℕ) (hm : m = 2 * r) (hr : r % 2 = 1) : G r m 1 true = 1 := by
-  subst hm
-  unfold G ch
-  rw [if_pos (show (1 + 2 * r + r) % 2 = 0 by omega), if_pos (show r ≤ 2 * r by omega),
-    show 2 * r - r = r by omega, Nat.choose_self]
-  simp
-
-lemma G_C (r m : ℕ) (hm : m = 2 * r + 1) (hr : r % 2 = 0) : G r m 0 false = 0 := by
-  subst hm
-  unfold G
-  rw [if_neg (by omega)]
-
-lemma G_D (r m : ℕ) (hm : m = 2 * r) (hr : r % 2 = 0) : G r m 1 true = 0 := by
-  subst hm
-  unfold G
-  rw [if_neg (by omega)]
-
-lemma G_E (s m : ℕ) (hm : m = 2 * s + 2) (hr : s % 2 = 1) : G (s + 1) m 0 false = s + 2 := by
-  subst hm
-  unfold G ch
-  rw [if_pos (show (0 + (2 * s + 2) + (s + 1)) % 2 = 0 by omega),
-    if_pos (show s + 1 ≤ 2 * s + 2 by omega), if_pos (show s + 1 + 1 ≤ 2 * s + 2 by omega),
-    show 2 * s + 2 - (s + 1) = s + 1 by omega, show 2 * s + 2 - (s + 1 + 1) = s by omega,
-    Nat.choose_self, Nat.choose_succ_self_right]
-  simp
-  omega
-
-lemma G_F (s m : ℕ) (hm : m = 2 * s + 1) (hr : s % 2 = 1) : G (s + 1) m 1 true = s + 1 := by
-  subst hm
-  unfold G ch
-  rw [if_pos (show (1 + (2 * s + 1) + (s + 1)) % 2 = 0 by omega),
-    if_pos (show s + 1 ≤ 2 * s + 1 by omega), show 2 * s + 1 - (s + 1) = s by omega,
+lemma cnt_second (s t : ℕ) (hs : s % 2 = 1) (ht : t = 2 * s + 1) :
+    cnt (s + 2) (t + 2) [] (0, 0) = 2 * s + 3 := by
+  rw [cnt_top _ _ (by omega), show s + 2 - 1 = s + 1 by omega]
+  simp (disch := omega) [G, ch, if_neg, if_pos, show t + 1 - (s + 1) = s + 1 by omega,
+    show t + 1 - (s + 1 + 1) = s by omega, show t - (s + 1) = s by omega,
     Nat.choose_succ_self_right]
-  simp
+  omega
 
 lemma upto_len (N : ℕ) (w : List Bool) (hw : w ∈ (List.range (N + 1)).flatMap words) :
     w.length ≤ N := by
@@ -467,30 +432,26 @@ theorem result :
     obtain ⟨d, rfl⟩ : ∃ d, n = d + 1 := ⟨n - 1, by omega⟩
     have hc : (loops (2 * (d + 1)) 2).countP (fun w => decide (w.length = 4 * d + 4)) = 2 := by
       rw [countLen _ _ _ (by omega), ← cnt_loops _ _ (by omega),
-        show 4 * d + 4 = (4 * d + 2) + 2 by omega, cnt_top _ _ (by omega),
-        show 2 * (d + 1) - 1 = 2 * d + 1 by omega,
-        G_A (2 * d + 1) (4 * d + 2 + 1) (by omega) (by omega),
-        G_B (2 * d + 1) (4 * d + 2) (by omega) (by omega)]
-      simp
+        show 4 * d + 4 = (4 * d + 2) + 2 by omega,
+        show 2 * (d + 1) = (2 * d + 1) + 1 by omega,
+        cnt_longest _ _ (by omega) (by omega)]
+      split <;> omega
     rw [T_eq _ _ (4 * d + 4) (fun w hw => by have := loops_len _ _ w hw; omega) (by omega), hc]
   · intro n hn
     obtain ⟨d, rfl⟩ : ∃ d, n = d + 1 := ⟨n - 1, by omega⟩
     have hc0 : (loops (2 * (d + 1) + 1) 2).countP
         (fun w => decide (w.length = 4 * d + 6)) = 0 := by
       rw [countLen _ _ _ (by omega), ← cnt_loops _ _ (by omega),
-        show 4 * d + 6 = (4 * d + 4) + 2 by omega, cnt_top _ _ (by omega),
-        show 2 * (d + 1) + 1 - 1 = 2 * d + 2 by omega,
-        G_C (2 * d + 2) (4 * d + 4 + 1) (by omega) (by omega),
-        G_D (2 * d + 2) (4 * d + 4) (by omega) (by omega)]
-      simp
+        show 4 * d + 6 = (4 * d + 4) + 2 by omega,
+        show 2 * (d + 1) + 1 = (2 * d + 2) + 1 by omega,
+        cnt_longest _ _ (by omega) (by omega)]
+      split <;> omega
     have hc : (loops (2 * (d + 1) + 1) 2).countP
         (fun w => decide (w.length = 4 * d + 5)) = 4 * (d + 1) + 1 := by
       rw [countLen _ _ _ (by omega), ← cnt_loops _ _ (by omega),
-        show 4 * d + 5 = (4 * d + 3) + 2 by omega, cnt_top _ _ (by omega),
-        show 2 * (d + 1) + 1 - 1 = (2 * d + 1) + 1 by omega,
-        G_E (2 * d + 1) (4 * d + 3 + 1) (by omega) (by omega),
-        G_F (2 * d + 1) (4 * d + 3) (by omega) (by omega)]
-      simp
+        show 4 * d + 5 = (4 * d + 3) + 2 by omega,
+        show 2 * (d + 1) + 1 = (2 * d + 1) + 2 by omega,
+        cnt_second _ _ (by omega) (by omega)]
       omega
     have hle : ∀ w ∈ loops (2 * (d + 1) + 1) 2, w.length ≤ 4 * d + 5 := by
       intro w hw

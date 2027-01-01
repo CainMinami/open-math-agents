@@ -48,11 +48,8 @@ lemma key (k : ℕ) : ∃ r, iter2 (k + 1) = 0 :: (iter k ++ r) := by
     have h1 : iter2 (k + 1 + 1) = (iter2 (k + 1)).flatMap morph2 := rfl
     have h2 : iter (k + 1) = (iter k).flatMap morph := rfl
     rw [h1, hr, h2, List.flatMap_cons]
-    have h3 := conj (iter k ++ r)
-    rw [List.flatMap_append, List.flatMap_append] at h3
-    rw [List.flatMap_append]
     simp only [morph2, List.cons_append, List.nil_append]
-    rw [← List.append_assoc, h3]
+    rw [← List.append_assoc, ← List.flatMap_append, conj]
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a285358.main := by
   intro n hn
@@ -61,6 +58,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a285358.main := by
   rw [hr]
   have hlen := iter_length n
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  simp only [Nat.add_sub_cancel, List.getD_eq_getElem?_getD, List.getElem?_cons_succ]
+  simp
   rw [List.getElem?_append_left (by omega)]
 

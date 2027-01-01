@@ -1,197 +1,97 @@
 import OMAStatements.S_oeis_a269471
-import Mathlib
 
-open OMA.S_oeis_a269471
-open PowerSeries
 
-namespace P269471
+-- Adapted from the fixed-length repeated-value proofs. Sum over the
+-- current letter before advancing the state of the last repetition.
+open OMA.S_oeis_a269471 PowerSeries Finset
 
-open Finset
+variable (n : ℕ)
+abbrev words (m : ℕ) := Fintype.piFinset fun _ : Fin m => range (n+1)
 
-def cnt (N : ℕ) : ℕ → (List ℕ → Bool) → ℕ
-  | 0, P => if P [] then 1 else 0
-  | L + 1, P => ∑ a ∈ range N, cnt N L (fun t => P (a :: t))
+lemma splitWords (m : ℕ) (f : (Fin (m+1) → ℕ) → ℚ) :
+    (∑ x ∈ words n (m+1), f x) =
+    ∑ b ∈ range (n+1), ∑ t ∈ words n m, f (Fin.cons b t) := by
+  have e := filter_piFinset_eq_map_consEquiv (fun _ : Fin (m+1) => range (n+1)) (fun _ => True)
+  rw [filter_true_of_mem (fun _ _ => trivial), filter_true_of_mem (fun _ _ => trivial)] at e
+  rw [words,e,sum_map,sum_product]
+  rfl
 
-lemma card_cnt (N : ℕ) : ∀ (L : ℕ) (P : List ℕ → Bool),
-    ((Fintype.piFinset fun _ : Fin L => range N).filter (fun v => P (List.ofFn v) = true)).card = cnt N L P
-  | 0, P => by
-    rw [cnt]
-    by_cases h : P [] = true
-    · rw [if_pos h]
-      rw [Finset.filter_true_of_mem (fun v _ => by simpa [List.ofFn_zero] using h)]
-      simp
-    · rw [if_neg h, Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-      intro v _; simpa [List.ofFn_zero] using h
-  | L + 1, P => by
-    rw [cnt, Finset.card_filter]
-    have e := Finset.filter_piFinset_eq_map_consEquiv (fun _ : Fin (L + 1) => range N) (fun _ => True)
-    rw [Finset.filter_true_of_mem (fun _ _ => trivial), Finset.filter_true_of_mem (fun _ _ => trivial)] at e
-    rw [e, Finset.sum_map, Finset.sum_product]
-    apply Finset.sum_congr rfl
-    intro a _
-    rw [← card_cnt N L (fun t => P (a :: t)), Finset.card_filter]
-    apply Finset.sum_congr rfl
-    intro t _
-    simp [List.ofFn_succ, Fin.consEquiv]
+def W (m : ℕ) (p : Option ℕ) (b : ℕ) : ℚ :=
+  ∑ t ∈ words n m, if (p.toList ++ repVals (b :: List.ofFn t)).IsChain (· ≠ ·) then 1 else 0
 
-lemma cnt_congr (N L : ℕ) (P Q : List ℕ → Bool) (h : ∀ l, P l = Q l) : cnt N L P = cnt N L Q := by
-  have : P = Q := funext h
-  rw [this]
+def F (m : ℕ) (p : Option ℕ) := ∑ b ∈ range (n+1), W n m p b
 
-lemma cnt_false (N : ℕ) : ∀ L, cnt N L (fun _ => false) = 0
-  | 0 => by simp [cnt]
-  | L + 1 => by simp [cnt, cnt_false N L]
+lemma count (m : ℕ) (hm : m = 6) : (a n : ℚ) = F n m none := by
+  subst m
+  rw [a,card_filter]
+  push_cast
+  rw [splitWords n 6]
+  simp only [F,W,List.ofFn_succ,Fin.cons_zero,Fin.cons_succ]
+  rfl
 
-lemma cnt_split (N : ℕ) : ∀ (L : ℕ) (P Q : List ℕ → Bool),
-    (cnt N L (fun l => P l && Q l) : ℤ) + cnt N L (fun l => P l && !Q l) = cnt N L P
-  | 0, P, Q => by
-    simp only [cnt]
-    by_cases hP : P [] = true <;> by_cases hQ : Q [] = true <;> simp [hP, hQ]
-  | L + 1, P, Q => by
-    simp only [cnt]
-    push_cast
-    rw [← Finset.sum_add_distrib]
-    apply Finset.sum_congr rfl
-    intro a _
-    exact cnt_split N L (fun t => P (a :: t)) (fun t => Q (a :: t))
+lemma step (m b : ℕ) (p : Option ℕ) (hb : b ≤ n) :
+    W n (m+1) p b = F n m p - W n m p b +
+      if ∀ v ∈ p, v ≠ b then W n m (some b) b else 0 := by
+  have e : b ∈ range (n+1) := mem_range.2 (by omega)
+  conv_lhs => unfold W
+  rw [splitWords, F, ← add_sum_erase _ _ e,← add_sum_erase _ (W n m p) e,add_sub_cancel_left]
+  conv_rhs => rw [add_comm]
+  congr 1
+  · cases p with
+    | none => simp [List.ofFn_succ,repVals,W] <;> (rw [card_filter]; push_cast; rfl)
+    | some v => by_cases h : v ≠ b <;>
+        simp [List.ofFn_succ,repVals,W,h,List.isChain_cons_cons] <;> (rw [card_filter]; push_cast; rfl)
+  · refine sum_congr rfl fun v hv => ?_
+    simp [W,List.ofFn_succ,repVals,ne_of_mem_erase hv]
 
-def good (l : List ℕ) : Prop := (repVals l).IsChain (· ≠ ·)
-instance instGood (l : List ℕ) : Decidable (good l) := by unfold good; infer_instance
-
-def fr (l : List ℕ) : Option ℕ := (repVals l).head?
-
-lemma good1 (b : ℕ) : good [b] := by simp [good, repVals]
-lemma fr1 (b : ℕ) : fr [b] = none := by simp [fr, repVals]
-
-lemma good2 (h b : ℕ) (t : List ℕ) : good (h :: b :: t) ↔ good (b :: t) ∧ ¬ (b = h ∧ fr (b :: t) = some h) := by
-  simp only [good, fr, repVals]
-  split_ifs with hb
-  · subst hb
-    rw [List.singleton_append, List.isChain_cons]
-    constructor
-    · rintro ⟨h1, h2⟩
-      refine ⟨h2, fun ⟨_, h3⟩ => h1 b ?_ rfl⟩
-      simp [h3]
-    · rintro ⟨h2, h3⟩
-      refine ⟨fun y hy => ?_, h2⟩
-      intro hby; subst hby
-      exact h3 ⟨rfl, by simpa using hy⟩
-  · simp [hb]
-
-lemma fr2 (h b : ℕ) (t : List ℕ) : fr (h :: b :: t) = if b = h then some b else fr (b :: t) := by
-  simp only [fr, repVals]
-  split_ifs <;> simp
-
-def T (N L b : ℕ) : ℕ := cnt N L (fun t => decide (good (b :: t)))
-def C (N L b c : ℕ) : ℕ := cnt N L (fun t => decide (good (b :: t) ∧ fr (b :: t) = some c))
-
-def V (N : ℤ) : ℕ → ℤ × ℤ × ℤ
-  | 0 => (1, 0, 0)
-  | L + 1 => ((N * (V N L).1 - (V N L).2.1), (V N L).1 - (V N L).2.1 + (N - 1) * (V N L).2.2,
-      (V N L).2.1 + (N - 2) * (V N L).2.2)
-
-lemma sum2 (N h : ℕ) (hh : h < N) (X Z : ℤ) :
-    ∑ b ∈ range N, (if b = h then X else Z) = X + ((N : ℤ) - 1) * Z := by
-  rw [Finset.sum_congr rfl (fun b _ => show (if b = h then X else Z) = Z + (if b = h then X - Z else 0) by
-    split_ifs <;> ring), Finset.sum_add_distrib, Finset.sum_const, Finset.sum_ite_eq']
-  simp [hh]; ring
-
-lemma sum3 (N h c : ℕ) (hh : h < N) (hc : c < N) (hne : h ≠ c) (X Y Z : ℤ) :
-    ∑ b ∈ range N, (if b = h then X else if b = c then Y else Z) = X + Y + ((N : ℤ) - 2) * Z := by
-  rw [Finset.sum_congr rfl (fun b _ => show (if b = h then X else if b = c then Y else Z) =
-    Z + (if b = h then X - Z else 0) + (if b = c then Y - Z else 0) by
-    split_ifs <;> first | (exfalso; omega) | ring), Finset.sum_add_distrib, Finset.sum_add_distrib,
-    Finset.sum_const, Finset.sum_ite_eq', Finset.sum_ite_eq']
-  simp [hh, hc]; ring
-
-lemma E_eq (N L h : ℕ) : (cnt N L (fun t => decide (good (h :: t)) && !decide (fr (h :: t) = some h)) : ℤ) =
-    T N L h - C N L h h := by
-  have := cnt_split N L (fun t => decide (good (h :: t))) (fun t => decide (fr (h :: t) = some h))
-  have e : cnt N L (fun t => decide (good (h :: t)) && decide (fr (h :: t) = some h)) = C N L h h := by
-    unfold C; apply cnt_congr; intro l; simp [Bool.decide_and]
-  unfold T; rw [e] at this; linarith
-
-lemma closed (N : ℕ) : ∀ L, ∀ b < N, (T N L b : ℤ) = (V N L).1 ∧
-    ∀ c < N, (C N L b c : ℤ) = if c = b then (V N L).2.1 else (V N L).2.2
-  | 0, b, _ => by
-    refine ⟨by simp [T, cnt, good1, V], fun c _ => ?_⟩
-    simp [C, cnt, fr1, V]
-  | L + 1, h, hh => by
-    have IH := closed N L
-    refine ⟨?_, fun c hc => ?_⟩
-    · unfold T; rw [cnt]; push_cast
-      rw [Finset.sum_congr rfl (fun b hb => show (cnt N L (fun t => decide (good (h :: b :: t))) : ℤ) =
-          if b = h then (V N L).1 - (V N L).2.1 else (V N L).1 by
-        simp only [Finset.mem_range] at hb
-        split_ifs with hbh
-        · subst hbh
-          rw [cnt_congr N L _ (fun t => decide (good (b :: t)) && !decide (fr (b :: t) = some b)) (fun t => by
-            simp [good2]), E_eq, (IH b hb).1, (IH b hb).2 b hb, if_pos rfl]
-        · rw [cnt_congr N L _ (fun t => decide (good (b :: t))) (fun t => by simp [good2, hbh])]
-          exact (IH b hb).1)]
-      rw [sum2 N h hh]; simp only [V]; ring
-    · unfold C; rw [cnt]; push_cast
-      rw [Finset.sum_congr rfl (fun b hb => show (cnt N L (fun t => decide (good (h :: b :: t) ∧ fr (h :: b :: t) = some c)) : ℤ) =
-          if b = h then (if c = h then (V N L).1 - (V N L).2.1 else 0) else
-            (if c = b then (V N L).2.1 else (V N L).2.2) by
-        simp only [Finset.mem_range] at hb
-        split_ifs with hbh hch hcb
-        · rw [hbh, hch]
-          rw [cnt_congr N L _ (fun t => decide (good (h :: t)) && !decide (fr (h :: t) = some h)) (fun t => by
-            simp [good2, fr2]), E_eq, (IH h hh).1, (IH h hh).2 h hh, if_pos rfl]
-        · rw [hbh]
-          rw [cnt_congr N L _ (fun _ => false) (fun t => by simp [good2, fr2]; intro _ _ h1; exact hch h1.symm), cnt_false]
-          simp
-        · rw [cnt_congr N L _ (fun t => decide (good (b :: t) ∧ fr (b :: t) = some c)) (fun t => by simp [good2, fr2, hbh])]
-          exact ((IH b hb).2 c hc).trans (if_pos hcb)
-        · rw [cnt_congr N L _ (fun t => decide (good (b :: t) ∧ fr (b :: t) = some c)) (fun t => by simp [good2, fr2, hbh])]
-          exact ((IH b hb).2 c hc).trans (if_neg hcb))]
-      split_ifs with hch
-      · subst hch
-        have e : ∀ x ∈ range N, (if x = c then (V N L).1 - (V N L).2.1 else
-            if c = x then (V N L).2.1 else (V N L).2.2) = (if x = c then (V N L).1 - (V N L).2.1 else (V N L).2.2) := by
-          intro x _; split_ifs <;> first | (exfalso; omega) | rfl
-        rw [Finset.sum_congr rfl e, sum2 N c hh]; simp only [V]; try ring
-      · have e : ∀ x ∈ range N, (if x = h then 0 else if c = x then (V N L).2.1 else (V N L).2.2) =
-            (if x = h then 0 else if x = c then (V N L).2.1 else (V N L).2.2) := by
-          intro x _; split_ifs <;> first | (exfalso; omega) | rfl
-        rw [Finset.sum_congr rfl e, sum3 N h c hh hc (Ne.symm hch)]; simp only [V]; try ring
-
-lemma total (N L : ℕ) : (cnt N (L + 1) (fun l => decide (good l)) : ℤ) = N * (V N L).1 := by
-  rw [cnt]; push_cast
-  rw [Finset.sum_congr rfl (fun b hb => show (cnt N L (fun t => decide (good (b :: t))) : ℤ) = (V N L).1 from
-    (closed N L b (Finset.mem_range.mp hb)).1)]
-  simp
-
-lemma a_eq (n : ℕ) : (a n : ℚ) = (9) * ((n : ℚ) + 1) ^ 1 + (-25) * ((n : ℚ) + 1) ^ 2 + (22) * ((n : ℚ) + 1) ^ 3 + (-2) * ((n : ℚ) + 1) ^ 4 + (-5) * ((n : ℚ) + 1) ^ 5 + (1) * ((n : ℚ) + 1) ^ 7 := by
-  have h1 : a n = cnt (n + 1) 7 (fun l => decide (good l)) := by
-    unfold a
-    rw [← card_cnt]
-    congr 1
-    apply Finset.filter_congr
-    intro v _
-    simp [good]
-  have h2 := total (n + 1) 6
-  rw [← h1] at h2
-  simp only [V] at h2
-  have h3 : (a n : ℚ) = ((a n : ℤ) : ℚ) := by norm_cast
-  rw [h3, h2]
+lemma sumStep (m : ℕ) (p : Option ℕ) :
+    F n (m+1) p = n * F n m p +
+      ∑ b ∈ range (n+1), if ∀ v ∈ p, v ≠ b then W n m (some b) b else 0 := by
+  conv_lhs =>
+    unfold F
+  rw [sum_congr rfl (fun b hb => step n m b p (Nat.le_of_lt_succ (mem_range.1 hb))),
+    sum_add_distrib,sum_sub_distrib,sum_const,card_range,nsmul_eq_mul]
+  unfold F
   push_cast
   ring
 
-end P269471
+def G : ℕ → ℚ
+  | 0 => 1
+  | 1 => n
+  | m+2 => (n:ℚ) * (G (m+1) + G m) - G (m+1) + G m * n
 
-set_option maxRecDepth 20000 in
+def H : ℕ → ℚ
+  | 0 => n+1
+  | m+1 => (n:ℚ) * H m + (n+1:ℚ) * G n m
+
+lemma formula (m : ℕ) :
+    (∀ b ≤ n, W n m (some b) b = G n m ∧ F n m (some b) = G n (m+1)+G n m) ∧
+      F n m none = H n m := by
+  induction m with
+  | zero =>
+    simp [F,W,words,repVals,G,H] <;> ring
+  | succ m ih =>
+    have e (b : ℕ) (hb : b ∈ range (n+1)) :
+        W n m (some b) b = G n m := (ih.1 _ (Nat.le_of_lt_succ (mem_range.1 hb))).1
+    constructor
+    · intro b hb
+      rw [step _ _ _ _ hb,(ih.1 b hb).1,(ih.1 b hb).2,sumStep,(ih.1 b hb).2]
+      simp only [Option.mem_def,Option.some.injEq,forall_eq',ne_eq,not_true_eq_false,if_false]
+      rw [← sum_filter,filter_ne, sum_congr rfl (fun j hj => e _ (mem_of_mem_erase hj))]
+      simp [card_erase_of_mem (show b ∈ range (n+1) by simp; omega),G]
+      ring
+    · rw [sumStep,ih.2]
+      simp only [Option.not_mem_none,IsEmpty.forall_iff,forall_const,if_true]
+      rw [sum_congr rfl e]
+      simp [H] <;> ring
+
+lemma poly : (a n : ℚ) = -(n:ℚ)-(n:ℚ)^3+8*(n:ℚ)^4+16*(n:ℚ)^5+7*(n:ℚ)^6+(n:ℚ)^7 := by
+  rw [count _ _ rfl, (formula _ _).2]
+  simp [H,G]
+  ring
+
+set_option maxHeartbeats 2400000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a269471.main := by
-  have hq : ∀ F : PowerSeries ℚ, F * (1 - X) ^ 8 = F - C (8 : ℚ) * (F * X ^ 1) + C (28 : ℚ) * (F * X ^ 2) - C (56 : ℚ) * (F * X ^ 3) + C (70 : ℚ) * (F * X ^ 4) - C (56 : ℚ) * (F * X ^ 5) + C (28 : ℚ) * (F * X ^ 6) - C (8 : ℚ) * (F * X ^ 7) + (F * X ^ 8) := by
-    intro F; simp only [map_ofNat]; ring
-  have hr : (6 * X * (5 + 161 * X + 498 * X ^ 2 + 190 * X ^ 3 - 23 * X ^ 4 + 9 * X ^ 5) : PowerSeries ℚ) = C (30 : ℚ) * X ^ 1 + C (966 : ℚ) * X ^ 2 + C (2988 : ℚ) * X ^ 3 + C (1140 : ℚ) * X ^ 4 - C (138 : ℚ) * X ^ 5 + C (54 : ℚ) * X ^ 6 := by
-    simp only [map_ofNat, map_one, pow_one]; ring
-  rw [hq, hr]
-  ext n
-  simp only [map_add, map_sub, map_neg, coeff_mul_X_pow', coeff_C_mul, coeff_mk, coeff_C_mul_X_pow, coeff_X_pow, coeff_one, coeff_C]
-  by_cases hn : n < 8
-  · interval_cases n <;> norm_num [P269471.a_eq]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
-    simp only [show m + 8 - 1 = m + 7 by omega, show m + 8 - 2 = m + 6 by omega, show m + 8 - 3 = m + 5 by omega, show m + 8 - 4 = m + 4 by omega, show m + 8 - 5 = m + 3 by omega, show m + 8 - 6 = m + 2 by omega, show m + 8 - 7 = m + 1 by omega, show m + 8 - 8 = m + 0 by omega, show 1 ≤ m + 8 by omega, show 2 ≤ m + 8 by omega, show 3 ≤ m + 8 by omega, show 4 ≤ m + 8 by omega, show 5 ≤ m + 8 by omega, show 6 ≤ m + 8 by omega, show 7 ≤ m + 8 by omega, show 8 ≤ m + 8 by omega, show m + 8 ≠ 0 by omega, show m + 8 ≠ 1 by omega, show m + 8 ≠ 2 by omega, show m + 8 ≠ 3 by omega, show m + 8 ≠ 4 by omega, show m + 8 ≠ 5 by omega, show m + 8 ≠ 6 by omega, if_true, if_false]
-    simp only [P269471.a_eq]; push_cast; ring
+  ring_nf
+  ext (_|_|_|_|_|_|_|_|m) <;>
+    simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,poly] <;> ring

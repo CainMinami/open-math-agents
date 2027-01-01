@@ -40,18 +40,11 @@ lemma o {n : ℕ} [Nonempty (Fin n)] (M : Mat n) {R : ℝ} (hr : 0 ≤ R)
   let G := Mᴴ*M
   have hp : G.PosSemidef := Matrix.posSemidef_conjTranspose_mul_self _
   have hg : ‖G‖ ≤ (2*R)^2 := by
-    calc ‖G‖ = ‖Unitary.conjStarAlgAut ℝ _ hp.1.eigenvectorUnitary (diagonal (RCLike.ofReal ∘ hp.1.eigenvalues))‖ :=
-           congrArg norm hp.1.spectral_theorem
-         _ = ‖hp.1.eigenvalues‖ := by
-           simp only [Unitary.conjStarAlgAut_apply,← Unitary.coe_star,CStarRing.norm_mul_coe_unitary,
-             CStarRing.norm_coe_unitary_mul,l2_opNorm_diagonal]
-           rfl
-         _ ≤ _ := by
-           apply (pi_norm_le_iff_of_nonneg (sq_nonneg _)).mpr
-           intro i
-           rw [Real.norm_eq_abs,abs_of_nonneg (hp.eigenvalues_nonneg i)]
-           apply (hM _ _).2
-           exact hp.1.eigenvalues_mem_spectrum_real i
+    rw [← cfc_id ℝ G (show IsSelfAdjoint G from hp.1)]
+    apply norm_cfc_le (sq_nonneg _)
+    intro z hz
+    obtain ⟨hl,hu⟩ := hM z hz
+    simpa [Real.norm_eq_abs,abs_of_nonneg ((sq_nonneg R).trans hl.le)] using hu
   change ‖Mᴴ*M‖ ≤ _ at hg
   rw [Matrix.l2_opNorm_conjTranspose_mul_self] at hg
   exact le_of_sq_le_sq (by simpa only [sq] using hg) (by positivity)
@@ -105,10 +98,6 @@ lemma k (b : Module.Basis (Fin n) ℤ O) (R : ℝ) (hr : 1 ≤ R) :
   let m : ℕ := ⌈B⌉₊
   let J := Finset.Icc (-(m:ℤ)) (m:ℤ)
   let f (v : Fin n → J) := b.equivFun.symm (fun i => (v i:ℤ))
-  have hf : Function.Injective f := by
-    intro u v h
-    have hh := b.equivFun.symm.injective h
-    exact funext (fun i => Subtype.ext (congrFun hh i))
   have sub : shell b R ⊆ Set.range f := by
     intro x hx
     have hu := o (regular b x) (by linarith : 0 ≤ R) hx
@@ -122,7 +111,9 @@ lemma k (b : Module.Basis (Fin n) ℤ O) (R : ℝ) (hr : 1 ≤ R) :
   have s := Set.finite_range f
   refine ⟨s.subset sub,?_⟩
   have hc := Set.ncard_le_ncard sub s
-  rw [Set.ncard_range_of_injective hf,Nat.card_eq_fintype_card,Fintype.card_fun,Fintype.card_fin,Fintype.card_coe] at hc
+  rw [← Set.image_univ] at hc
+  replace hc := hc.trans Set.ncard_image_le
+  rw [Set.ncard_univ,Nat.card_eq_fintype_card,Fintype.card_fun,Fintype.card_fin,Fintype.card_coe] at hc
   have hj : (J.card:ℝ)=2*(m:ℝ)+1 := by
     have hh := Int.card_Icc_of_le (a:=-(m:ℤ)) (b:=(m:ℤ)) (by omega)
     exact_mod_cast (show (J.card:ℤ)=2*(m:ℤ)+1 by dsimp [J]; omega)
@@ -208,3 +199,4 @@ end OMA.S_mo_339727
 
 open OMA.S_mo_339727 in
 theorem OMA.solution : type_of% @OMA.S_mo_339727.main := D
+

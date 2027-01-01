@@ -34,17 +34,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_57276.main := by
         = ∑ σ : Equiv.Perm (Fin (n + 1)), g (rep k * emb τ * σ⁻¹) * h σ := by
       refine Fintype.sum_equiv ((Equiv.inv _).trans (Equiv.mulRight (rep k * emb τ))) _ _
         (fun ρ => ?_)
-      show g ρ * h (ρ⁻¹ * (rep k * emb τ))
-        = g (rep k * emb τ * (ρ⁻¹ * (rep k * emb τ))⁻¹) * h (ρ⁻¹ * (rep k * emb τ))
-      rw [mul_inv_rev, inv_inv, mul_inv_cancel_left]
+      simp [mul_assoc]
     rw [e1, ← (Equiv.Perm.decomposeFin.symm).sum_comp, Fintype.sum_prod_type]
     refine Finset.sum_congr rfl (fun j _ => ?_)
     refine Fintype.sum_equiv ((Equiv.inv _).trans (Equiv.mulLeft τ)) _ _ (fun β => ?_)
-    show g (rep k * emb τ * (Equiv.Perm.decomposeFin.symm (j, β))⁻¹)
-        * h (Equiv.Perm.decomposeFin.symm (j, β))
-      = g (rep k * emb (τ * β⁻¹) * (rep j)⁻¹) * h (rep j * emb ((τ * β⁻¹)⁻¹ * τ))
-    rw [← hdec, show (τ * β⁻¹)⁻¹ * τ = β by group, hmul, hinv, mul_inv_rev]
-    simp only [mul_assoc]
+    simp [← hdec,hmul,hinv,mul_assoc]
   -- the Fourier transform turns convolution into a product
   have hF : ∀ (n d : ℕ) (r : Equiv.Perm (Fin n) →* Matrix (Fin d) (Fin d) ℂ)
       (a b : Equiv.Perm (Fin n) → ℂ), fourier r (conv a b) = fourier r a * fourier r b := by
@@ -53,28 +47,15 @@ theorem OMA.solution : type_of% @OMA.S_mo_57276.main := by
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl (fun ρ _ => ?_)
     refine Fintype.sum_equiv (Equiv.mulLeft ρ⁻¹) _ _ (fun π => ?_)
-    show (a ρ * b (ρ⁻¹ * π)) • r π = (a ρ • r ρ) * (b (ρ⁻¹ * π) • r (ρ⁻¹ * π))
-    rw [smul_mul_smul_comm, ← map_mul, mul_inv_cancel_left]
-  -- the Fourier transform is additive
-  have hlin : ∀ (n d m : ℕ) (r : Equiv.Perm (Fin n) →* Matrix (Fin d) (Fin d) ℂ)
-      (F : Fin m → Equiv.Perm (Fin n) → ℂ),
-      fourier r (fun τ => ∑ j, F j τ) = ∑ j, fourier r (F j) := by
-    intro n d m r F
-    simp only [OMA.S_mo_57276.fourier, Finset.sum_smul]
-    exact Finset.sum_comm
+    simp [smul_mul_smul_comm,← map_mul]
+    rw [smul_smul, mul_comm]
   refine ⟨?_, hconv, ?_⟩
   · intro n π
     refine ⟨Equiv.Perm.decomposeFin π, ?_, ?_⟩
-    · show rep (Equiv.Perm.decomposeFin π).1 * emb (Equiv.Perm.decomposeFin π).2 = π
-      rw [hdec]
-      simp
+    · simp [hdec]
     · intro q hq
-      have hq' : rep q.1 * emb q.2 = π := hq
-      rw [hdec] at hq'
-      rw [← hq']
-      simp
+      simpa using congrArg Equiv.Perm.decomposeFin ((hdec n q.1 q.2).symm.trans hq)
   · intro n d r g h k
-    have hfun : slice (conv g h) k = fun τ => ∑ j, conv (biSlice g k j) (slice h j) τ :=
-      funext (hconv n g h k)
-    rw [hfun, hlin]
-    exact Finset.sum_congr rfl (fun j _ => hF n d r _ _)
+    simp_rw [← hF,funext (hconv n g h k)]
+    simp only [OMA.S_mo_57276.fourier,Finset.sum_smul]
+    exact Finset.sum_comm

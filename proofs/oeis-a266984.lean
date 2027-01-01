@@ -58,15 +58,9 @@ lemma R (n : ℕ) (hn : 4 < n) : (a n : ℤ) = 17 * a (n - 2) - 16 * a (n - 4) :
 theorem OMA.solution : type_of% @OMA.S_oeis_a266984.main := by
   refine ⟨K, R, ?_⟩
   have v : a 0 = 1 ∧ a 1 = 1 ∧ a 2 = 24 ∧ a 3 = 31 ∧ a 4 = 384 := by decide
-  set F := mk fun n => (a n : ℤ)
-  rw [show F * ((1 - X) * (1 + X) * (1 - 4 * X) * (1 + 4 * X)) = F - (17 : ℤ) • (F * X ^ 2) +
-      (16 : ℤ) • (F * X ^ 4) by simp only [zsmul_eq_mul]; push_cast; ring,
-    show ((1 + 2 * X) * (1 - X + 9 * X ^ 2 - 4 * X ^ 3) : ℤ⟦X⟧) =
-      X ^ 0 + X ^ 1 + (7 : ℤ) • X ^ 2 + (14 : ℤ) • X ^ 3 - (8 : ℤ) • X ^ 4 by
-      simp only [zsmul_eq_mul]; push_cast; ring]
-  ext n
-  simp only [map_add, map_sub, map_zsmul, coeff_mul_X_pow', F, coeff_mk, coeff_X_pow, smul_eq_mul]
-  rcases Nat.lt_or_ge n 5 with h | h
-  · interval_cases n <;> simp [v.1, v.2.1, v.2.2.1, v.2.2.2.1, v.2.2.2.2]
-  · have := R n (by omega)
-    split_ifs <;> first | omega | linarith
+  ring_nf
+  ext (_|_|_|_|_|m) <;>
+    simp [-eq_intCast,←map_ofNat C,coeff_X,coeff_X_pow,coeff_mul_X_pow',Nat.add_assoc,v] <;> try decide
+  have h := R (m+5) (by omega)
+  simp at h
+  omega
