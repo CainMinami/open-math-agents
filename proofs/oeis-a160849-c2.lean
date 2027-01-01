@@ -1,0 +1,204 @@
+import OMAStatements.S_oeis_a160849_c2
+import Mathlib
+
+/- 几何计数沿用 A160848-c2 的末端格点表示。周期与幂级数证明改编自
+@Aijy0264561 的 A160848 证明，九行时使用公周期 840。 -/
+namespace OMA.A160849proof
+
+open OMA.S_oeis_a160849_c2 PowerSeries
+
+def secondDiff (t : ℕ) : ℤ :=
+  2 * ∑ i : Fin 8, (let y := i.val + 1
+    (if Nat.Coprime y (t % y) then ((9-y : ℕ) : ℤ) else 0) -
+    (if t % 2 = 0 ∧ Nat.Coprime y ((t/2) % y) then ((9-2*y : ℕ) : ℤ) else 0))
+
+def DQ (m : ℕ) : ℤ := (1) * secondDiff (m + 21) + (2) * secondDiff (m + 20) + (4) * secondDiff (m + 19) + (6) * secondDiff (m + 18) + (8) * secondDiff (m + 17) + (9) * secondDiff (m + 16) + (9) * secondDiff (m + 15) + (7) * secondDiff (m + 14) + (4) * secondDiff (m + 13) + (0) * secondDiff (m + 12) + (-4) * secondDiff (m + 11) + (-7) * secondDiff (m + 10) + (-9) * secondDiff (m + 9) + (-9) * secondDiff (m + 8) + (-8) * secondDiff (m + 7) + (-6) * secondDiff (m + 6) + (-4) * secondDiff (m + 5) + (-2) * secondDiff (m + 4) + (-1) * secondDiff (m + 3)
+
+lemma sd_per (t : ℕ) : secondDiff (t + 840) = secondDiff t := by
+  unfold secondDiff
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i _
+  have hd : (t + 840) / 2 = t / 2 + 420 := by omega
+  fin_cases i <;> norm_num [hd, show (t + 840) % 2 = t % 2 by omega] <;>
+    simp only [show (t + 840) % 3 = t % 3 by omega, show (t + 840) % 4 = t % 4 by omega, show (t + 840) % 5 = t % 5 by omega, show (t + 840) % 6 = t % 6 by omega, show (t + 840) % 7 = t % 7 by omega, show (t + 840) % 8 = t % 8 by omega, show (t / 2 + 420) % 2 = t / 2 % 2 by omega, show (t / 2 + 420) % 3 = t / 2 % 3 by omega, show (t / 2 + 420) % 4 = t / 2 % 4 by omega]
+
+lemma DQ_per (m : ℕ) : DQ (m + 840) = DQ m := by
+  unfold DQ
+  simp only [show ∀ c : ℕ, m + 840 + c = (m + c) + 840 from fun c => by ring, sd_per]
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 4000000 in
+lemma DQ_small : ∀ m < 840, DQ m = 0 := by unfold DQ; decide
+
+lemma DQ_zero (m : ℕ) : DQ m = 0 := by
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    rcases Nat.lt_or_ge m 840 with h | h
+    · exact DQ_small m h
+    · obtain ⟨k, rfl⟩ : ∃ k, m = k + 840 := ⟨m - 840, by omega⟩
+      rw [DQ_per]; exact ih k (by omega)
+
+open Finset
+
+def w (n x y : ℕ) : ℤ :=
+  if 0 < x ∧ Nat.Coprime y x then
+    ((n-x : ℕ) : ℤ) * (9-y : ℕ) - ((n-2*x : ℕ) : ℤ) * (9-2*y : ℕ)
+  else 0
+
+lemma wc (n x y : ℕ) : ((ends n x y).card : ℤ) = w n x y := by
+  have h : placements n (2*x) (2*y) ⊆ placements n x y := by
+    intro p hp
+    simp only [placements, mem_product, mem_range] at *
+    omega
+  unfold ends w
+  split
+  · rw [card_sdiff_of_subset h, Int.ofNat_sub (card_le_card h)]
+    simp [placements]
+  · simp
+
+def total (n N : ℕ) : ℤ := ∑ i : Fin 8, ∑ x ∈ range N, w n x (i.val+1)
+
+lemma expandA (n N : ℕ) (h : n ≤ N) :
+    a n = (n : ℤ) + (if 2 ≤ n then 9 else 0) + 2 * total n N := by
+  have he : total n N = total n n := by
+    apply sum_congr rfl
+    intro i _
+    symm
+    apply sum_subset (range_mono h)
+    intro x _ hx
+    simp only [mem_range] at hx
+    simp [w, Nat.sub_eq_zero_of_le (show n ≤ x by omega),
+      Nat.sub_eq_zero_of_le (show n ≤ 2*x by omega)]
+  rw [he]
+  simp [a, sloping, card_sigma, Nat.cast_sum, wc, total, apply_ite Nat.cast]
+
+lemma ramp (k d : ℕ) :
+    ((k+2-d : ℕ) : ℤ) - 2 * ((k+1-d : ℕ) : ℤ) + ((k-d : ℕ) : ℤ) =
+      if d = k+1 then 1 else 0 := by split <;> omega
+
+def wt (x y b : ℕ) : ℤ :=
+  if 0 < x ∧ Nat.Coprime y x then (b : ℤ) else 0
+
+lemma diffW (k x y : ℕ) :
+    w (k+2) x y - 2*w (k+1) x y + w k x y =
+      (if x = k+1 then wt x y (9-y) else 0) -
+      (if x = (k+1)/2 then (if (k+1)%2 = 0 then wt x y (9-2*y) else 0) else 0) := by
+  unfold w wt
+  by_cases h : 0 < x ∧ Nat.Coprime y x
+  · simp only [if_pos h]
+    have e : (if 2*x = k+1 then (1:ℤ) else 0) =
+        if x = (k+1)/2 then (if (k+1)%2 = 0 then 1 else 0) else 0 := by
+      split_ifs <;> omega
+    have u := ramp k (2*x)
+    rw [e] at u
+    split_ifs at u ⊢ <;>
+      first | omega | (have v := ramp k x; split_ifs at v <;>
+        first | omega | linear_combination ((9-y : ℕ) : ℤ) * v - ((9-2*y : ℕ) : ℤ) * u)
+  · simp [h]
+
+lemma cm (x y : ℕ) : Nat.Coprime y (x % y) ↔ Nat.Coprime y x := by
+  unfold Nat.Coprime
+  rw [Nat.gcd_comm y (x % y), ← Nat.gcd_rec]
+
+lemma diffT (k : ℕ) :
+    2 * (total (k+2) (k+2) - 2*total (k+1) (k+2) + total k (k+2)) =
+      secondDiff (k+1) := by
+  unfold total secondDiff
+  congr 1
+  simp only [mul_sum, ← sum_sub_distrib, ← sum_add_distrib]
+  apply sum_congr rfl
+  intro i _
+  simp only [diffW, sum_sub_distrib, sum_ite_eq', mem_range,
+    if_pos (show k+1 < k+2 by omega), if_pos (show (k+1)/2 < k+2 by omega), cm]
+  by_cases h : (k+1)%2 = 0
+  · simp [wt, h, show 0 < (k+1)/2 by omega]
+  · simp [wt, h]
+
+lemma rel (k : ℕ) : a (k + 4) = 2 * a (k + 3) - a (k + 2) + secondDiff (k + 3) := by
+  rw [expandA _ (k+4) le_rfl, expandA (k+3) (k+4) (by omega),
+    expandA (k+2) (k+4) (by omega)]
+  simp only [if_pos (show 2 ≤ k+4 by omega), if_pos (show 2 ≤ k+3 by omega),
+    if_pos (show 2 ≤ k+2 by omega)]
+  push_cast
+  linarith [diffT (k+2)]
+
+lemma rec0 (m : ℕ) :
+    a (m + 22) + a (m + 20) - a (m + 17) - a (m + 16) - 2 * a (m + 15) - a (m + 14) - a (m + 13) +
+      a (m + 11) + a (m + 10) + 2 * a (m + 9) + a (m + 8) + a (m + 7) - a (m + 4) - a (m + 2) = 0 := by
+  have r0 : a (m + 22) = 2 * a (m + 21) - a (m + 20) + secondDiff (m + 21) := rel (m + 18)
+  have r1 : a (m + 21) = 2 * a (m + 20) - a (m + 19) + secondDiff (m + 20) := rel (m + 17)
+  have r2 : a (m + 20) = 2 * a (m + 19) - a (m + 18) + secondDiff (m + 19) := rel (m + 16)
+  have r3 : a (m + 19) = 2 * a (m + 18) - a (m + 17) + secondDiff (m + 18) := rel (m + 15)
+  have r4 : a (m + 18) = 2 * a (m + 17) - a (m + 16) + secondDiff (m + 17) := rel (m + 14)
+  have r5 : a (m + 17) = 2 * a (m + 16) - a (m + 15) + secondDiff (m + 16) := rel (m + 13)
+  have r6 : a (m + 16) = 2 * a (m + 15) - a (m + 14) + secondDiff (m + 15) := rel (m + 12)
+  have r7 : a (m + 15) = 2 * a (m + 14) - a (m + 13) + secondDiff (m + 14) := rel (m + 11)
+  have r8 : a (m + 14) = 2 * a (m + 13) - a (m + 12) + secondDiff (m + 13) := rel (m + 10)
+  have r9 : a (m + 13) = 2 * a (m + 12) - a (m + 11) + secondDiff (m + 12) := rel (m + 9)
+  have r10 : a (m + 12) = 2 * a (m + 11) - a (m + 10) + secondDiff (m + 11) := rel (m + 8)
+  have r11 : a (m + 11) = 2 * a (m + 10) - a (m + 9) + secondDiff (m + 10) := rel (m + 7)
+  have r12 : a (m + 10) = 2 * a (m + 9) - a (m + 8) + secondDiff (m + 9) := rel (m + 6)
+  have r13 : a (m + 9) = 2 * a (m + 8) - a (m + 7) + secondDiff (m + 8) := rel (m + 5)
+  have r14 : a (m + 8) = 2 * a (m + 7) - a (m + 6) + secondDiff (m + 7) := rel (m + 4)
+  have r15 : a (m + 7) = 2 * a (m + 6) - a (m + 5) + secondDiff (m + 6) := rel (m + 3)
+  have r16 : a (m + 6) = 2 * a (m + 5) - a (m + 4) + secondDiff (m + 5) := rel (m + 2)
+  have r17 : a (m + 5) = 2 * a (m + 4) - a (m + 3) + secondDiff (m + 4) := rel (m + 1)
+  have r18 : a (m + 4) = 2 * a (m + 3) - a (m + 2) + secondDiff (m + 3) := rel (m + 0)
+  have hq := DQ_zero m
+  unfold DQ at hq
+  linear_combination (1) * r0 + (2) * r1 + (4) * r2 + (6) * r3 + (8) * r4 + (9) * r5 + (9) * r6 + (7) * r7 + (4) * r8 + (0) * r9 + (-4) * r10 + (-7) * r11 + (-9) * r12 + (-9) * r13 + (-8) * r14 + (-6) * r15 + (-4) * r16 + (-2) * r17 + (-1) * r18 + hq
+
+lemma v0 : a 0 = 0 := by rw [expandA _ 0 le_rfl]; decide
+lemma v1 : a 1 = 1 := by rw [expandA _ 1 le_rfl]; decide
+lemma v2 : a 2 = 83 := by rw [expandA _ 2 le_rfl]; decide
+lemma v3 : a 3 = 164 := by rw [expandA _ 3 le_rfl]; decide
+lemma v4 : a 4 = 299 := by have h := rel 0; rw [show 0+3 = 3 by rfl, show 0+2 = 2 by rfl, v3, v2] at h; exact h.trans (by decide)
+lemma v5 : a 5 = 454 := by have h := rel 1; rw [show 1+3 = 4 by rfl, show 1+2 = 3 by rfl, v4, v3] at h; exact h.trans (by decide)
+lemma v6 : a 6 = 673 := by have h := rel 2; rw [show 2+3 = 5 by rfl, show 2+2 = 4 by rfl, v5, v4] at h; exact h.trans (by decide)
+lemma v7 : a 7 = 894 := by have h := rel 3; rw [show 3+3 = 6 by rfl, show 3+2 = 5 by rfl, v6, v5] at h; exact h.trans (by decide)
+lemma v8 : a 8 = 1183 := by have h := rel 4; rw [show 4+3 = 7 by rfl, show 4+2 = 6 by rfl, v7, v6] at h; exact h.trans (by decide)
+lemma v9 : a 9 = 1492 := by have h := rel 5; rw [show 5+3 = 8 by rfl, show 5+2 = 7 by rfl, v8, v7] at h; exact h.trans (by decide)
+lemma v10 : a 10 = 1855 := by have h := rel 6; rw [show 6+3 = 9 by rfl, show 6+2 = 8 by rfl, v9, v8] at h; exact h.trans (by decide)
+lemma v11 : a 11 = 2218 := by have h := rel 7; rw [show 7+3 = 10 by rfl, show 7+2 = 9 by rfl, v10, v9] at h; exact h.trans (by decide)
+lemma v12 : a 12 = 2653 := by have h := rel 8; rw [show 8+3 = 11 by rfl, show 8+2 = 10 by rfl, v11, v10] at h; exact h.trans (by decide)
+lemma v13 : a 13 = 3102 := by have h := rel 9; rw [show 9+3 = 12 by rfl, show 9+2 = 11 by rfl, v12, v11] at h; exact h.trans (by decide)
+lemma v14 : a 14 = 3623 := by have h := rel 10; rw [show 10+3 = 13 by rfl, show 10+2 = 12 by rfl, v13, v12] at h; exact h.trans (by decide)
+lemma v15 : a 15 = 4148 := by have h := rel 11; rw [show 11+3 = 14 by rfl, show 11+2 = 13 by rfl, v14, v13] at h; exact h.trans (by decide)
+lemma v16 : a 16 = 4719 := by have h := rel 12; rw [show 12+3 = 15 by rfl, show 12+2 = 14 by rfl, v15, v14] at h; exact h.trans (by decide)
+lemma v17 : a 17 = 5310 := by have h := rel 13; rw [show 13+3 = 16 by rfl, show 13+2 = 15 by rfl, v16, v15] at h; exact h.trans (by decide)
+lemma v18 : a 18 = 5973 := by have h := rel 14; rw [show 14+3 = 17 by rfl, show 14+2 = 16 by rfl, v17, v16] at h; exact h.trans (by decide)
+lemma v19 : a 19 = 6638 := by have h := rel 15; rw [show 15+3 = 18 by rfl, show 15+2 = 17 by rfl, v18, v17] at h; exact h.trans (by decide)
+lemma v20 : a 20 = 7375 := by have h := rel 16; rw [show 16+3 = 19 by rfl, show 16+2 = 18 by rfl, v19, v18] at h; exact h.trans (by decide)
+lemma v21 : a 21 = 8124 := by have h := rel 17; rw [show 17+3 = 20 by rfl, show 17+2 = 19 by rfl, v20, v19] at h; exact h.trans (by decide)
+
+lemma denom_eq : ((1-X)^3*(1+X)*(1-X+X^2)*(1+X^2)*(1+X+X^2)*(1+X+X^2+X^3+X^4)*
+    (1+X+X^2+X^3+X^4+X^5+X^6) : PowerSeries ℤ) =
+    1 + X^2 - X^5 - X^6 - C 2 * X^7 - X^8 - X^9 + X^11 + X^12 + C 2 * X^13 + X^14 + X^15 - X^18 - X^20 := by
+  simp only [map_ofNat]; ring
+
+lemma numer_eq : (X*(1 + 83*X + 165*X^2 + 382*X^3 + 618*X^4 + 971*X^5 + 1264*X^6 + 1607*X^7 + 1756*X^8 + 1873*X^9 + 1738*X^10 + 1571*X^11 + 1228*X^12 + 935*X^13 + 600*X^14 + 373*X^15 + 174*X^16 + 92*X^17 + 19*X^18 + 9*X^19 + 9*X^20) : PowerSeries ℤ) =
+    X^1 + C 83 * X^2 + C 165 * X^3 + C 382 * X^4 + C 618 * X^5 + C 971 * X^6 + C 1264 * X^7 + C 1607 * X^8 + C 1756 * X^9 + C 1873 * X^10 + C 1738 * X^11 + C 1571 * X^12 + C 1228 * X^13 + C 935 * X^14 + C 600 * X^15 + C 373 * X^16 + C 174 * X^17 + C 92 * X^18 + C 19 * X^19 + C 9 * X^20 + C 9 * X^21 := by
+  simp only [map_ofNat]; ring
+
+theorem a160849 : type_of% @OMA.S_oeis_a160849_c2.main := by
+  have hrec : ∀ n : ℕ, 21 < n → a n = - a (n-2) + a (n-5) + a (n-6) + 2*a (n-7) + a (n-8) + a (n-9) - a (n-11) - a (n-12) - 2*a (n-13) - a (n-14) - a (n-15) + a (n-18) + a (n-20) := by
+    intro n hn
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 22 := ⟨n - 22, by omega⟩
+    have := rec0 m
+    simp
+    linarith
+  refine ⟨?_, hrec⟩
+  rw [denom_eq, numer_eq]
+  ext n
+  simp only [mul_sub, mul_add, mul_one, map_sub, map_add, mul_left_comm (PowerSeries.mk _) (C _),
+    coeff_C_mul, coeff_mul_X_pow', coeff_mk, coeff_X_pow, coeff_C]
+  rcases Nat.lt_or_ge n 22 with h | h
+  · interval_cases n <;> simp [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21]
+  · have := hrec n (by omega)
+    simp only [show 2 ≤ n by omega, show 3 ≤ n by omega, show 4 ≤ n by omega, show 5 ≤ n by omega, show 6 ≤ n by omega, show 7 ≤ n by omega, show 8 ≤ n by omega, show 9 ≤ n by omega, show 10 ≤ n by omega, show 11 ≤ n by omega, show 12 ≤ n by omega, show 13 ≤ n by omega, show 14 ≤ n by omega, show 15 ≤ n by omega, show 16 ≤ n by omega, show 17 ≤ n by omega, show 18 ≤ n by omega, show 19 ≤ n by omega, show 20 ≤ n by omega, if_true, show n ≠ 1 by omega, if_false, Nat.sub_eq_zero_iff_le, show ¬ n ≤ 2 by omega, show ¬ n ≤ 3 by omega, show ¬ n ≤ 4 by omega, show ¬ n ≤ 5 by omega, show ¬ n ≤ 6 by omega, show ¬ n ≤ 7 by omega, show ¬ n ≤ 8 by omega, show ¬ n ≤ 9 by omega, show ¬ n ≤ 10 by omega, show ¬ n ≤ 11 by omega, show ¬ n ≤ 12 by omega, show ¬ n ≤ 13 by omega, show ¬ n ≤ 14 by omega, show ¬ n ≤ 15 by omega, show ¬ n ≤ 16 by omega, show ¬ n ≤ 17 by omega, show ¬ n ≤ 18 by omega, show ¬ n ≤ 19 by omega, show ¬ n ≤ 20 by omega, show ¬ n ≤ 21 by omega, ite_self]
+    linarith
+
+end OMA.A160849proof
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a160849_c2.main := OMA.A160849proof.a160849
