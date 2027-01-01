@@ -23,4 +23,5 @@ theorem OMA.solution : OMA.R_Erdos1044_erdos_1044_variants_fixed_degree_R1.H1 :=
       have h := X_pow_sub_C_eq_prod (R := ℂ) hζ (α := (1 : ℂ)) (a := (1 : ℂ)) hn (one_pow n)
       simpa using h
     rw [hfac, Fin.prod_univ_eq_prod_range (fun i => X - C (ζ ^ i)) n]
-  · simpa using natDegree_X_pow_sub_C (n := n) (1 : ℂ)
+  · rw [← map_one C]
+    exact natDegree_X_pow_sub_C
