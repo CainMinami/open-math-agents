@@ -1,181 +1,175 @@
 import OMAStatements.S_oeis_a298113_c2
 
-open OMA.S_oeis_a298113_c2
+-- ID: oeis-a298113-c2
+-- UTC: 2027-01-01T13:36:02Z
+-- Source: 87de0e044374ad0359200de0dc4978c7a5ea6369
+-- Main: 4f6e96879e667663f90b3e8cb7be1a2e83bf47de
+-- Model: GPT-6
 
-namespace OMA.P_oeis_a298113_c2
-
-lemma bracket {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
-    (ha0 : a 0 = 1) (ha1 : a 1 = 2) (hb0 : b 0 = 3)
-    (hc : ∀ m : ℕ, 1 ≤ m → (m ∈ Set.range b ↔ m ∉ Set.range a)) (n : ℕ) :
-    ∃ k : ℕ, 1 ≤ k ∧ a k < b n ∧ b n < a (k + 1) ∧ b n = n + k + 2 := by
-  classical
-  have bn : 3 ≤ b n := hb0 ▸ hb.monotone (Nat.zero_le n)
-  have hex : ∃ i, b n < a i := ⟨b n + 1, by have := ha.le_apply (x := b n + 1); omega⟩
-  let k := Nat.find hex - 1
-  have hfind : b n < a (Nat.find hex) := Nat.find_spec hex
-  have hf : 1 < Nat.find hex := by
-    by_contra! h
-    have := ha.monotone h
-    omega
-  have hk : k + 1 = Nat.find hex := by dsimp [k]; omega
-  have hlo : a k < b n := by
-    have h := Nat.find_min hex (m := k) (by omega)
-    have hn := (hc (b n) (by omega)).mp ⟨n, rfl⟩
-    by_contra! hh
-    exact hn ⟨k, by omega⟩
-  have hhi : b n < a (k + 1) := hk ▸ hfind
-  have hap (i : ℕ) : 1 ≤ a i := ha0 ▸ ha.monotone (Nat.zero_le i)
-  have hbp (i : ℕ) : 1 ≤ b i := le_trans (by decide : 1 ≤ 3)
-    (hb0 ▸ hb.monotone (Nat.zero_le i))
-  let A := (Finset.range (k + 1)).map ⟨a, ha.injective⟩
-  let B := (Finset.range (n + 1)).map ⟨b, hb.injective⟩
-  have hd : Disjoint A B := by
-    refine Finset.disjoint_left.mpr ?_
-    intro m hA hB
-    obtain ⟨i, _, rfl⟩ := Finset.mem_map.mp hA
-    obtain ⟨j, _, hj⟩ := Finset.mem_map.mp hB
-    exact (hc (a i) (hap i)).mp ⟨j, hj⟩ ⟨i, rfl⟩
-  have hu : A ∪ B = Finset.Icc 1 (b n) := by
-    ext m
-    simp only [A, B, Finset.mem_union, Finset.mem_map, Finset.mem_range,
-      Function.Embedding.coeFn_mk, Finset.mem_Icc]
-    constructor
-    · rintro (⟨i, hi, rfl⟩ | ⟨i, hi, rfl⟩)
-      · exact ⟨hap i, le_trans (ha.monotone (by omega)) hlo.le⟩
-      · exact ⟨hbp i, hb.monotone (by omega)⟩
-    · intro ⟨hm, hmn⟩
-      by_cases hA : m ∈ Set.range a
-      · obtain ⟨i, rfl⟩ := hA
-        exact Or.inl ⟨i, ha.lt_iff_lt.mp (hmn.trans_lt hhi), rfl⟩
-      · obtain ⟨i, rfl⟩ := (hc m hm).mpr hA
-        exact Or.inr ⟨i, by have := hb.le_iff_le.mp hmn; omega, rfl⟩
-  have hcard := Finset.card_union_of_disjoint hd
-  rw [hu] at hcard
-  exact ⟨k, by dsimp [k]; omega, hlo, hhi, by simp [A, B] at hcard; omega⟩
-
-end OMA.P_oeis_a298113_c2
-
-open OMA.P_oeis_a298113_c2
-
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 4000000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a298113_c2.main := by
-  intro a b hs
-  obtain ⟨ha0, ha1, hb0, hb1, hb2, hr, ha, hb, hc⟩ := hs
-  have recZ (j : ℕ) (hj : 2 ≤ j) :
-      (a j : ℤ) = 2 * b j - b (j - 1) + 4 * (j : ℤ) := by
-    simpa [ha0, ha1] using hr j hj
-  have a2 : a 2 = 14 := by have h := recZ 2 (by decide); norm_num [hb1, hb2] at h; omega
-  have sep (j : ℕ) (hj : 1 ≤ j) (hg : b j ≤ b (j - 1) + 2) : a j + 2 ≤ a (j + 1) := by
-    by_cases h : j = 1
-    · subst j; norm_num [ha1, a2]
-    · have h₁ := recZ j (by omega)
-      have h₂ := recZ (j + 1) (by omega)
-      have h₃ := hb (show j < j + 1 by omega)
-      have h₄ := hb (show j - 1 < j by omega)
-      simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one] at h₂
-      omega
-  have missing {m : ℕ} (hm : 3 < m) (hn : m ∉ Set.range b) :
-      ∃ i, 2 ≤ i ∧ a i = m := by
-    have ha' : m ∈ Set.range a := by
-      by_contra h
-      exact hn ((hc m (by omega)).mpr h)
-    obtain ⟨i, hi⟩ := ha'
-    refine ⟨i, ?_, hi⟩
-    by_contra! hh
-    have := ha.monotone (show i ≤ 1 by omega)
+  rintro a b ⟨a0,a1,b0,b1,b2,eqn,ma,mb,cover⟩
+  have formula (i : ℕ) (hi : 2 ≤ i) :
+      a i + b (i-1) = 2*b i + 4*i := by
+    have e := eqn i hi
+    rw [a1,a0] at e
+    push_cast at e
     omega
-  have prev (j : ℕ) (hj : 1 ≤ j) : b (j - 1) < b j := hb (by omega)
-  have skipped {j m : ℕ} (hl : b (j - 1) < m) (hu : m < b j) : m ∉ Set.range b := by
-    rintro ⟨i, rfl⟩
-    have := hb.lt_iff_lt.mp hl
-    have := hb.lt_iff_lt.mp hu
-    omega
-  have gap (j : ℕ) (hj : 1 ≤ j) : b j ≤ b (j - 1) + 2 := by
-    induction j using Nat.strong_induction_on with
-    | h j ih =>
-      by_cases hsmall : j ≤ 2
-      · interval_cases j <;> norm_num [hb0, hb1, hb2]
-      by_contra! h
-      have hp : 3 ≤ b (j - 1) := hb0 ▸ hb.monotone (Nat.zero_le _)
-      obtain ⟨i, hi, hei⟩ := missing (m := b (j - 1) + 1) (by omega) (skipped (j := j) (by omega) (by omega))
-      obtain ⟨l, _, hel⟩ := missing (m := b (j - 1) + 2) (by omega) (skipped (j := j) (by omega) (by omega))
-      have hil : i < l := ha.lt_iff_lt.mp (by omega)
-      have := ha.monotone (show i + 1 ≤ l by omega)
-      have hrec := recZ (j - 1) (by omega)
-      have hm := hb.monotone (show j - 1 - 1 ≤ j - 1 by omega)
-      have hi' : i < j - 1 := ha.lt_iff_lt.mp (show a i < a (j - 1) by omega)
-      have := sep i (by omega) (ih i (by omega) (by omega))
-      omega
-  let s := Real.sqrt 5
-  have hs0 : 0 ≤ s := Real.sqrt_nonneg _
-  have hss : s ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-  have hslo : (11 : ℝ) / 5 < s := by nlinarith
-  have hshi : s < (9 : ℝ) / 4 := by nlinarith
-  have hspos : 0 ≤ s + 2 := by linarith
-  let D (j : ℕ) : ℝ := b j - (j : ℝ) * (s - 1)
-  let G (j : ℕ) : ℝ := (b j : ℝ) - b (j - 1)
-  have hG (j : ℕ) (hj : 1 ≤ j) : 1 ≤ G j ∧ G j ≤ 2 := by
-    have hp : b (j - 1) + 1 ≤ b j := prev j hj
-    have hl : (b (j - 1) : ℝ) + 1 ≤ b j := by exact_mod_cast hp
-    have hu : (b j : ℝ) ≤ b (j - 1) + 2 := by exact_mod_cast gap j hj
-    dsimp [G]; constructor <;> linarith
-  have recR (j : ℕ) (hj : 2 ≤ j) :
-      (a j : ℝ) = (s + 3) * j + D j + G j := by
-    have h : (a j : ℝ) = 2 * b j - b (j - 1) + 4 * (j : ℝ) := by
-      exact_mod_cast recZ j hj
-    dsimp [D, G]; linarith
-  have bounds (n : ℕ) : 1 ≤ n → (1 : ℝ) / 2 < D n ∧ D n < 3 ∧ D n + G n < 4 := by
+  have count (m : ℕ) : ∃ i j : ℕ, m = i+j ∧
+      (∀ t, a t ≤ m ↔ t < i) ∧ (∀ t, b t ≤ m ↔ t < j) := by
+    induction m with
+    | zero =>
+      refine ⟨0,0,rfl,?_,?_⟩
+      · intro t
+        have := ma.monotone (Nat.zero_le t)
+        omega
+      · intro t
+        have := mb.monotone (Nat.zero_le t)
+        omega
+    | succ m ih =>
+      obtain ⟨i,j,h,ha,hb⟩ := ih
+      by_cases hm : m+1 ∈ Set.range a
+      · have hn := mt (cover _ (Nat.succ_pos m)).mp (not_not.mpr hm)
+        obtain ⟨u,hu⟩ := hm
+        have hi : u = i := by
+          have := ha u
+          have hi := ha i
+          by_contra he
+          have := ma (show i < u by omega)
+          omega
+        subst u
+        refine ⟨i+1,j,by omega,?_,?_⟩
+        · intro t
+          rw [← hu, ma.le_iff_le]
+          omega
+        · intro t
+          have ne : b t ≠ m+1 := fun e => hn ⟨t,e⟩
+          have := hb t
+          omega
+      · obtain ⟨u,hu⟩ := (cover _ (Nat.succ_pos m)).mpr hm
+        have hj : u = j := by
+          have := hb u
+          have hj := hb j
+          by_contra he
+          have := mb (show j < u by omega)
+          omega
+        subst u
+        refine ⟨i,j+1,by omega,?_,?_⟩
+        · intro t
+          have ne : a t ≠ m+1 := fun e => hm ⟨t,e⟩
+          have := ha t
+          omega
+        · intro t
+          change b j = m+1 at hu
+          rw [← hu, mb.le_iff_le]
+          omega
+  let r := Real.sqrt 5 - 2
+  have hr : 0 < r ∧ r < 1/4 := by
+    dsimp [r]
+    constructor
+    · linarith [show (2:ℝ) < Real.sqrt 5 by rw [Real.lt_sqrt (by norm_num)]; norm_num]
+    · linarith [show Real.sqrt 5 < (9:ℝ)/4 by rw [Real.sqrt_lt' (by norm_num)]; norm_num]
+  have rid (x : ℝ) : r * ((4+r)*x) = x := by
+    dsimp [r]
+    linear_combination x * Real.sq_sqrt (show (0:ℝ) ≤ 5 by norm_num)
+  have bounds (n : ℕ) (hn : 2 ≤ n) :
+      (1:ℝ)/2 < b n - (1+r)*(n:ℝ) ∧ (b n : ℝ) - (1+r)*n < 3 ∧
+      (5+r)*n + 1 < (a n : ℝ) ∧ (a n : ℝ) < (5+r)*n + 4 := by
     induction n using Nat.strong_induction_on with
     | h n ih =>
-      intro hn
-      by_cases hsmall : n ≤ 2
-      · interval_cases n <;> norm_num [D, G, hb0, hb1, hb2] <;>
-          (repeat' apply And.intro) <;> linarith
-      obtain ⟨k, hk, hlo, hhi, hbn⟩ := bracket ha hb ha0 ha1 hb0 hc n
-      have hklt : k + 1 < n := by
-        have hx := recZ (n - 1) (by omega)
-        have hp := hb.monotone (show n - 1 - 1 ≤ n - 1 by omega)
-        have hgap := gap n hn
-        have hlt : k < n - 1 := ha.lt_iff_lt.mp (show a k < a (n - 1) by omega)
+      have f := formula n hn
+      by_cases small : n = 2
+      · subst n
+        have h2 : a 2 = 14 := by norm_num at f; omega
+        rw [b2,h2]
+        push_cast
+        refine ⟨?_,?_,?_,?_⟩ <;> linarith [hr.1,hr.2]
+      obtain ⟨k,l,he,ha,hb⟩ := count (b n)
+      have hl : l = n+1 := by
+        have := hb n
+        have h := hb (n+1)
+        have := mb (show n < n+1 by omega)
         omega
-      have hkR : (b n : ℝ) = n + k + 2 := by exact_mod_cast hbn
-      have algebra : (b n : ℝ) - (s + 3) * k = 2 * (s + 3) - (s + 2) * D n := by
-        dsimp [D]
-        linear_combination (s + 3) * hkR - (n : ℝ) * hss
-      have hhiR : (b n : ℝ) + 1 ≤ a (k + 1) := by exact_mod_cast hhi
-      have next := recR (k + 1) (by omega)
-      push_cast at next
-      have lower : (1 : ℝ) / 2 < D n := by
-        have h := (ih (k + 1) hklt (by omega)).2.2
-        by_contra! hh
-        have := mul_nonneg hspos (sub_nonneg.mpr hh)
-        linarith
-      by_cases hk1 : k = 1
-      · have hg : b n ≤ b (n - 1) + 1 := by
-          by_contra! h
-          have hp : 3 ≤ b (n - 1) := hb0 ▸ hb.monotone (Nat.zero_le _)
-          obtain ⟨i, hi, hei⟩ := missing (m := b (n - 1) + 1) (by omega)
-            (skipped (j := n) (by omega) (by omega))
-          have := ha.monotone (show 2 ≤ i from hi)
-          have : b n < a 2 := by simpa [hk1] using hhi
+      have hk : 2 ≤ k := by
+        have := ha 1
+        have := mb.monotone (Nat.zero_le n)
+        omega
+      let j := k-1
+      have kj : k = j+1 := by unfold j; omega
+      have low : a j < b n := by
+        have := (ha j).mpr (by omega)
+        have ne : a j ≠ b n := fun e =>
+          (cover (b n) (by have := mb.monotone (Nat.zero_le n); omega)).mp ⟨n,rfl⟩ ⟨j,e⟩
+        omega
+      have kn : k < n := by
+        by_contra h
+        have fj := formula j (by omega)
+        have := mb (show j-1 < j by omega)
+        have := mb.monotone (Nat.zero_le j)
+        omega
+      have bn : (b n : ℝ) = (k:ℝ) + n + 1 := by
+        exact_mod_cast (show b n = k+n+1 by omega)
+      have lo : (1:ℝ)/2 < (b n : ℝ) - (1+r)*n := by
+        have hka := (ih k kn hk).2.2.2
+        have hgt : (b n : ℝ)+1 ≤ a k := by
+          exact_mod_cast (show b n + 1 ≤ a k by have := ha k; omega)
+        have hnk : (n:ℝ) < (4+r)*k + 2 := by linarith only [hgt,hka,bn]
+        have mul := mul_lt_mul_of_pos_left hnk hr.1
+        rw [mul_add, rid] at mul
+        linarith only [bn,mul,hr.2]
+      have prev := mb (show n-1 < n by omega)
+      have base := mb.monotone (show 0 ≤ n-1 by omega)
+      have skipped (m : ℕ) (hm : b (n-1) < m) (hm' : m < b n) :
+          ∃ t, 2 ≤ t ∧ t < k ∧ a t = m := by
+        have mem : m ∈ Set.range a := by
+          by_contra h
+          obtain ⟨i,hi⟩ := (cover m (by omega)).mpr h
+          have := mb.lt_iff_lt.mp (show b (n-1) < b i by omega)
+          have := mb.lt_iff_lt.mp (show b i < b n by omega)
           omega
-        have hgR : (b n : ℝ) ≤ b (n - 1) + 1 := by exact_mod_cast hg
-        have hD : D n < 3 := by
-          have hnpos : (0 : ℝ) < n := by exact_mod_cast hn
-          have hh := mul_pos hnpos (show 0 < s - 2 by linarith)
-          rw [hk1] at hkR
-          norm_num at hkR
-          dsimp [D]
-          linarith
-        exact ⟨lower, hD, by dsimp [G]; linarith⟩
-      · have hloR : (a k : ℝ) + 1 ≤ b n := by exact_mod_cast hlo
-        have earlier := recR k (by omega)
-        have hl := (ih k (by omega) hk).1
-        have hg := (hG k hk).1
-        have upper : D n < 2 := by
-          by_contra! hh
-          have := mul_nonneg hspos (sub_nonneg.mpr hh)
-          linarith
-        exact ⟨lower, by linarith, by linarith [(hG n hn).2]⟩
+        obtain ⟨t,ht⟩ := mem
+        exact ⟨t, ma.lt_iff_lt.mp (show a 1 < a t by omega), (ha t).mp (by omega), ht⟩
+      have gap : b n ≤ b (n-1)+2 := by
+        by_contra h
+        obtain ⟨t,ht,htk,et⟩ := skipped (b (n-1)+1) (by omega) (by omega)
+        obtain ⟨u,hu,huk,eu⟩ := skipped (b (n-1)+2) (by omega) (by omega)
+        have tu := ma.lt_iff_lt.mp (show a t < a u by omega)
+        have ht' := (ih t (by omega) ht).2.2.2
+        have hu' := (ih u (by omega) hu).2.2.1
+        have tu' : (t:ℝ)+1 ≤ u := by exact_mod_cast tu
+        have eau : (a u : ℝ) = a t + 1 := by exact_mod_cast (show a u = a t + 1 by omega)
+        have mm := mul_le_mul_of_nonneg_left tu' (show 0 ≤ 5+r by linarith [hr.1])
+        linarith only [mm,ht',hu',eau,hr.1]
+      have ub : (b n : ℝ) - (1+r)*n < 3 ∧ (a n : ℝ) < (5+r)*n + 4 := by
+        have fr : (a n : ℝ) + b (n-1) = 2*b n + 4*(n:ℝ) := by exact_mod_cast f
+        by_cases hj : 2 ≤ j
+        · have aj := (ih j (by omega) hj).2.2.1
+          have bj : (a j : ℝ)+1 ≤ b n := by exact_mod_cast low
+          have kj' : (k:ℝ) = j+1 := by exact_mod_cast kj
+          have hnj : (4+r)*j < (n:ℝ) := by linarith only [aj,bj,kj',bn]
+          have mul := mul_lt_mul_of_pos_left hnj hr.1
+          rw [rid] at mul
+          have gr : (b n : ℝ) ≤ b (n-1)+2 := by exact_mod_cast gap
+          constructor <;> linarith only [mul,kj',bn,fr,gr]
+        · have hstep : b n = b (n-1)+1 := by
+            by_contra h
+            obtain ⟨t,ht,htk,_⟩ := skipped (b (n-1)+1) (by omega) (by omega)
+            omega
+          have step : (b n : ℝ) = b (n-1)+1 := by exact_mod_cast hstep
+          have hkk : (k:ℝ) = 2 := by exact_mod_cast (show k = 2 by omega)
+          have pos := mul_pos hr.1 (show (0:ℝ) < n by positivity)
+          constructor <;> linarith only [step,fr,hkk,bn,pos]
+      refine ⟨lo,ub.1,?_,ub.2⟩
+      have fa : b n + 1 + 4*(n:ℝ) ≤ (a n : ℝ) := by
+        exact_mod_cast (show b n + 1 + 4*n ≤ a n by omega)
+      linarith only [lo,fa]
   intro n hn
-  exact ⟨(bounds n hn).1, (bounds n hn).2.1⟩
+  by_cases h : n = 1
+  · subst n
+    rw [b1]
+    push_cast
+    dsimp [r] at hr
+    constructor <;> linarith [hr.1,hr.2]
+  obtain ⟨h1,h2,_⟩ := bounds n (by omega)
+  dsimp [r] at *
+  constructor <;> linarith
