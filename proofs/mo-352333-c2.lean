@@ -1,75 +1,25 @@
 import OMAStatements.S_mo_352333_c2
 
-open CategoryTheory AlgebraicGeometry Opposite OMA.S_mo_352333_c2
-
-namespace SchemePoints
-
-variable {D : Type 1} [Category.{0} D] {J : D ⥤ Scheme.{0}}
-  {S R X : Scheme.{0}} {f : S ⟶ R} {p : X ⟶ S}
-  {P : (CostructuredArrow J R)ᵒᵖ ⥤ Type}
-
-noncomputable def extend
-    (α : points J p ⟶ (CostructuredArrow.map (S := J) f).op ⋙ P) :
-    points J (p ≫ f) ⟶ P where
-  app T := ↾fun z => by
-    rcases T with ⟨⟨A, ⟨⟨⟩⟩, a⟩⟩
-    rcases z with ⟨x, hx⟩
-    change J.obj A ⟶ X at x
-    change x ≫ p ≫ f = a at hx
-    rw [← Category.assoc] at hx
-    subst a
-    exact α.app (op (CostructuredArrow.mk (x ≫ p))) ⟨x, rfl⟩
-  naturality T U g := by
-    apply ConcreteCategory.hom_ext
-    intro z
-    rcases T with ⟨⟨A, ⟨⟨⟩⟩, a⟩⟩
-    rcases U with ⟨⟨B, ⟨⟨⟩⟩, b⟩⟩
-    rcases z with ⟨x, hx⟩
-    change J.obj A ⟶ X at x
-    change x ≫ p ≫ f = a at hx
-    rw [← Category.assoc] at hx
-    subst a
-    obtain ⟨k, hk, hg⟩ := CostructuredArrow.homMk_surjective g.unop
-    change B ⟶ A at k
-    change J.map k ≫ (x ≫ p) ≫ f = b at hk
-    rw [← Category.assoc, ← Category.assoc] at hk
-    subst b
-    let l : CostructuredArrow.mk ((J.map k ≫ x) ≫ p) ⟶ CostructuredArrow.mk (x ≫ p) :=
-      CostructuredArrow.homMk k (Category.assoc _ _ _).symm
-    have h : g = (CostructuredArrow.map f).op.map l.op := by
-      apply Quiver.Hom.unop_inj
-      rw [hg]
-      rfl
-    rw [h]
-    exact α.naturality_apply l.op ⟨x, rfl⟩
-
-end SchemePoints
-
+open CategoryTheory AlgebraicGeometry Opposite OMA.S_mo_352333_c2 in
 theorem OMA.solution : type_of% @OMA.S_mo_352333_c2.main := by
-  intro D inst J S R X f p P
-  constructor
-  · intro β γ h
-    apply NatTrans.ext
-    funext T
-    apply ConcreteCategory.hom_ext
-    intro z
-    rcases T with ⟨⟨A, ⟨⟨⟩⟩, a⟩⟩
-    rcases z with ⟨x, hx⟩
-    change J.obj A ⟶ X at x
-    change x ≫ p ≫ f = a at hx
-    rw [← Category.assoc] at hx
-    subst a
-    exact ConcreteCategory.congr_hom
-      (NatTrans.congr_app h (op (CostructuredArrow.mk (x ≫ p)))) ⟨x, rfl⟩
-  · intro α
-    refine ⟨SchemePoints.extend α, ?_⟩
-    apply NatTrans.ext
-    funext T
-    apply ConcreteCategory.hom_ext
-    intro z
-    rcases T with ⟨⟨A, ⟨⟨⟩⟩, a⟩⟩
-    rcases z with ⟨x, hx⟩
-    change J.obj A ⟶ X at x
-    change x ≫ p = a at hx
-    subst a
-    rfl
+  intro D _ J S R X f p P
+  let l (T : (CostructuredArrow J R)ᵒᵖ) (z : (points J (p ≫ f)).obj T) :
+      T.unop ⟶ (CostructuredArrow.map f).obj (.mk (z.1 ≫ p)) :=
+    CostructuredArrow.homMk (𝟙 _) (by simp [z.2])
+  refine Function.bijective_iff_has_inverse.2 ⟨fun α => ⟨fun T => ↾fun z =>
+    P.map (l T z).op (α.app (op (.mk (z.1 ≫ p))) ⟨z.1, rfl⟩), fun T U g => ?_⟩,
+    fun β => ?_, fun α => ?_⟩
+  · ext z
+    let m : CostructuredArrow.mk ((J.map g.unop.left ≫ z.1) ≫ p) ⟶ .mk (z.1 ≫ p) :=
+      CostructuredArrow.homMk g.unop.left (Category.assoc _ _ _).symm
+    refine (congrArg (P.map _) (α.naturality_apply m.op ⟨z.1, rfl⟩)).trans ?_
+    refine (P.map_comp_apply _ _ _).symm.trans ((congrArg (fun q => P.map q _) (Quiver.Hom.unop_inj ?_)).trans
+      (P.map_comp_apply (l T z).op g _))
+    ext
+    exact (Category.id_comp _).trans (Category.comp_id _).symm
+  · ext T z
+    exact (β.naturality_apply (l T z).op _).symm.trans
+      (congrArg (β.app T) (Subtype.ext (show J.map (𝟙 _) ≫ z.1 = z.1 by simp)))
+  · ext ⟨⟨A, ⟨⟨⟩⟩, a⟩⟩ y
+    obtain ⟨x : J.obj A ⟶ X, rfl : x ≫ p = a⟩ := y
+    exact ConcreteCategory.congr_hom (P.map_id _) _
