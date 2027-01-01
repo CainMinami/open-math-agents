@@ -50,31 +50,20 @@ theorem rule_nat {L : ℕ} (w : Fin L → Fin 9) : Rule w ↔ ∀ i, i < L → 2
 
 theorem C_congr (f g : ℕ → ℕ) (i : ℕ) (h : ∀ j, j ≤ i → f j = g j) : C f i ↔ C g i := by
   unfold C
-  constructor
-  · rintro (⟨j, hj, h3, he⟩ | ⟨j, k, hjk, hk, h3, he⟩)
-    · exact Or.inl ⟨j, hj, h3, by rw [← h j (by omega), ← h i le_rfl]; exact he⟩
-    · exact Or.inr ⟨j, k, hjk, hk, h3, by
-        rw [← h j (by omega), ← h k (by omega), ← h i le_rfl]; exact he⟩
-  · rintro (⟨j, hj, h3, he⟩ | ⟨j, k, hjk, hk, h3, he⟩)
-    · exact Or.inl ⟨j, hj, h3, by rw [h j (by omega), h i le_rfl]; exact he⟩
-    · exact Or.inr ⟨j, k, hjk, hk, h3, by
-        rw [h j (by omega), h k (by omega), h i le_rfl]; exact he⟩
+  apply or_congr
+  · exact exists_congr fun j => and_congr_right fun hj => by rw [h j hj.le,h i le_rfl]
+  · exact exists_congr fun j => exists_congr fun k =>
+      and_congr_right fun jk => and_congr_right fun ki => by
+        rw [h j (jk.trans ki).le,h k ki.le,h i le_rfl]
 
 theorem xv_snoc {L : ℕ} (w : Fin L → Fin 9) (y : Fin 9) (i : ℕ) :
     xv (Fin.snoc w y : Fin (L + 1) → Fin 9) i =
       if i < L then xv w i else if i = L then (y : ℕ) else 0 := by
-  unfold xv
-  by_cases h1 : i < L
-  · rw [dif_pos (by omega), if_pos h1, dif_pos h1]
-    simp [Fin.snoc, h1]
-  · rw [if_neg h1]
-    by_cases h2 : i = L
-    · subst h2
-      rw [dif_pos (by omega), if_pos rfl]
-      simp [Fin.snoc]
-    · rw [dif_neg (by omega), if_neg h2]
+  rcases lt_trichotomy i L with h|rfl|h
+  · simp [xv,Fin.snoc,h,show i < L+1 by omega]
+  · simp [xv,Fin.snoc]
+  · simp [xv,h.not_gt,h.ne',show ¬i < L+1 by omega]
 
-/-- The last three terms of a word of length `m + 3`. -/
 def st {m : ℕ} (w : Fin (m + 3) → Fin 9) : ℕ × ℕ × ℕ := (xv w m, xv w (m + 1), xv w (m + 2))
 
 /-- The rule for a new last term `c` after a window `t`. -/
@@ -92,42 +81,30 @@ theorem rule_snoc {m : ℕ} (w : Fin (m + 3) → Fin 9) (y : Fin 9) :
     simp
   have elt : ∀ j, j < m + 3 → xv (Fin.snoc w y : Fin (m + 3 + 1) → Fin 9) j = xv w j :=
     fun j hj => by rw [hx, if_pos hj]
+  have last : C (xv (Fin.snoc w y : Fin (m + 3 + 1) → Fin 9)) (m+3) ↔ okw (st w) y := by
+    simp only [C,e3,okw,st]
+    rw [← elt m (by omega),← elt (m+1) (by omega),← elt (m+2) (by omega)]
+    constructor
+    · rintro (⟨j,hj,h4,he⟩ | ⟨j,k,hjk,hk,h4,he⟩)
+      · have : j = m ∨ j = m+1 ∨ j = m+2 := by omega
+        grind
+      · have : (j = m ∧ k = m+1) ∨ (j = m ∧ k = m+2) ∨ (j = m+1 ∧ k = m+2) := by omega
+        grind
+    · rintro (e|e|e|e|e|e)
+      · exact .inl ⟨m,by omega,by omega,e.symm⟩
+      · exact .inl ⟨m+1,by omega,by omega,e.symm⟩
+      · exact .inl ⟨m+2,by omega,by omega,e.symm⟩
+      · exact .inr ⟨m,m+1,by omega,by omega,by omega,e.symm⟩
+      · exact .inr ⟨m,m+2,by omega,by omega,by omega,e.symm⟩
+      · exact .inr ⟨m+1,m+2,by omega,by omega,by omega,e.symm⟩
+  have old (i) (hi : i < m+3) := C_congr _ (xv w) i (fun j hj => elt j (by omega))
   constructor
   · intro h
-    refine ⟨fun i hi h2 => ?_, ?_⟩
-    · have := h i (by omega) h2
-      rwa [C_congr _ (xv w) i (fun j hj => elt j (by omega))] at this
-    · have h3 := h (m + 3) (by omega) (by omega)
-      unfold C at h3
-      unfold okw st
-      simp only
-      rcases h3 with ⟨j, hj, h4, he⟩ | ⟨j, k, hjk, hk, h4, he⟩
-      · rw [e3, elt j hj] at he
-        have : j = m ∨ j = m + 1 ∨ j = m + 2 := by omega
-        rcases this with rfl | rfl | rfl <;> omega
-      · rw [e3, elt j (by omega), elt k hk] at he
-        have : (j = m ∧ k = m + 1) ∨ (j = m ∧ k = m + 2) ∨ (j = m + 1 ∧ k = m + 2) := by omega
-        rcases this with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> omega
-  · rintro ⟨h, hok⟩ i hi h2
-    by_cases hi3 : i < m + 3
-    · rw [C_congr _ (xv w) i (fun j hj => elt j (by omega))]
-      exact h i hi3 h2
-    · have hi' : i = m + 3 := by omega
-      subst hi'
-      unfold C
-      rw [e3]
-      unfold okw st at hok
-      simp only at hok
-      rcases hok with he | he | he | he | he | he
-      · exact Or.inl ⟨m, by omega, by omega, by rw [elt m (by omega)]; omega⟩
-      · exact Or.inl ⟨m + 1, by omega, by omega, by rw [elt (m + 1) (by omega)]; omega⟩
-      · exact Or.inl ⟨m + 2, by omega, by omega, by rw [elt (m + 2) (by omega)]; omega⟩
-      · exact Or.inr ⟨m, m + 1, by omega, by omega, by omega, by
-          rw [elt m (by omega), elt (m + 1) (by omega)]; omega⟩
-      · exact Or.inr ⟨m, m + 2, by omega, by omega, by omega, by
-          rw [elt m (by omega), elt (m + 2) (by omega)]; omega⟩
-      · exact Or.inr ⟨m + 1, m + 2, by omega, by omega, by omega, by
-          rw [elt (m + 1) (by omega), elt (m + 2) (by omega)]; omega⟩
+    exact ⟨fun i hi => (old i hi).mp ∘ h i (by omega),last.mp (h _ (by omega) (by omega))⟩
+  · rintro ⟨h,e⟩ i hi h2
+    rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hi) with l|rfl
+    · exact (old i l).mpr (h i l h2)
+    · exact last.mpr e
 
 theorem mono_snoc {k : ℕ} (w : Fin (k + 1) → Fin 9) (y : Fin 9) :
     Monotone (Fin.snoc w y : Fin (k + 1 + 1) → Fin 9) ↔ Monotone w ∧ w (Fin.last k) ≤ y := by
@@ -234,29 +211,13 @@ theorem trans (m a b c : ℕ) :
         obtain ⟨s1, s2, s3⟩ := s
         exact if_congr (cond_iff (V v) s1 s2 s3 a b c hc) rfl rfl
       · intro y _ hy
-        rw [if_neg]
-        rintro ⟨-, h⟩
-        apply hy
-        apply Fin.ext
-        simp only [Prod.mk.injEq] at h
-        exact h.2.2
-      · intro h
-        exact absurd (mem_univ _) h
-    · rw [Finset.sum_eq_zero, if_neg]
-      · rintro ⟨⟨h, -⟩, -⟩
-        exact hc h
-      · intro y _
-        rw [if_neg]
-        rintro ⟨-, h⟩
-        simp only [Prod.mk.injEq] at h
-        have := y.isLt
-        omega
+        exact if_neg fun h => hy (Fin.ext (congrArg (fun t : ℕ × ℕ × ℕ => t.2.2) h.2))
+      · simp
+    · have impossible (y : Fin 9) : y.val ≠ c := fun eq => hc (eq ▸ y.isLt)
+      simp [hc, impossible]
   · intro t _ ht
-    rw [if_neg]
-    rintro ⟨-, -, h⟩
-    exact ht (by rw [h])
-  · intro h
-    exact absurd (mem_range.mpr hs.1) h
+    exact if_neg fun h => ht (by rw [h.2.2])
+  · exact fun h => (h (mem_range.mpr hs.1)).elim
 
 theorem st0 (w : Fin 3 → Fin 9) (a b c : ℕ) (ha : a < 9) (hb : b < 9) (hc : c < 9) :
     st (m := 0) w = (a, b, c) ↔ w = ![⟨a, ha⟩, ⟨b, hb⟩, ⟨c, hc⟩] := by
@@ -402,3 +363,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a190040.main := by
   refine sum_eq_zero fun t ht => ?_
   rw [mem_product,mem_range,mem_range] at ht
   exact vanish m hm _ _ _ ht.1 ht.2 (by decide)
+
+
