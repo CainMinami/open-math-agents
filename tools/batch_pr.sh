@@ -187,6 +187,7 @@ case "${1:-}" in
     pass_len=${BATCH_PASS_SECONDS:-$(( ${BATCH_PASS_MINUTES:-45} * 60 ))}
     [[ $pass_len =~ ^[0-9]+$ ]] || pass_len=2700; pass_len=$(( 10#$pass_len ))   # (decimal: 0800 is no octal)
     export BATCH_PUSH_GAP="${BATCH_PUSH_GAP:-150}" BATCH_PUSH_STAMP="$BC.last-push" BATCH_MOVED_DIR="$BC.moved"
+    export BATCH_RMAIN_DIR="$BC.rmain"   # (.github/batch-loop-remote: main's line as the checking server reads it, kept for the run)
     # the sweep (credit still owed, see --sweep) at the start and then every BATCH_SWEEP_MINUTES, in shard 0
     last_sweep=0
     # The site's credit sweep (tools/site_batch.sh --sweep, 200 owed receipts a call) on its own clock:
@@ -943,6 +944,7 @@ SAVED=0; [[ -z $LAND_ONE && $RESUME == 0 && $LANE_ONE == 0 ]] || SAVED=1
 
 # --- who and what ----------------------------------------------------------------------------------------------------
 source "$ROOT/tools/gh_get.sh" || die "cannot load gh_get.sh"
+declare -a RENV=()   # (the files the checking server accepted, and the main it checked each on: .github/batch-loop-remote)
 if (( SAVED )); then
   source "$BC/state.sh" || die "no saved checks for #$PR"
 else
@@ -1153,8 +1155,104 @@ files_ahead() {  # $1 index
     printf '%s\n' "${PATHS[$j]}"
   done
 }
-check_one() {  # $1 index, $2 phase tip, $3 "alone" (the runner runs it alone: CHECK_MEM_ALONE); writes $BC/v.<index>.json
-  local i=$1 tip=$2 tree commit out mem=${CHECK_MEM:-}
+# --- the checking server for the loop's checks (.github/batch-loop-remote on main) ------------------------------------
+# The file, on the main the batch is checked on (read again for every batch, so a change holds from the next batch on):
+#   off                     nothing is sent (as no file, an unreadable one, or anything else than the two forms here)
+#   shards 1 2 3            the loop's shards that send (their numbers, 0 to 99), and optionally on a second line
+#   lanes 8                 how many files one of them has on the server at once (1 to 16; 8 without the line)
+# Comments (#) and empty lines are not counted. A shard it names first gives each file of a phase to the checking server
+# (tools/batch_check.sh commit with BATCH_REMOTE_ONLY=1: the rules and the lint here, then the server), up to that many
+# at once, and keeps ONLY a clear accept (remote_check's own conditions). Every other file is checked here as before,
+# LANES at a time: the server never rejects a file, and never makes one wait more than BATCH_LOOP_REMOTE_WAIT (300 s).
+# Not sent at all: a file replacing a proof on main; a file whose prerequisite (or that one's) is a file of this batch;
+# any file when the server has no room (GET /v1/capacity: its queue longer than BATCH_LOOP_REMOTE_QUEUE, 16 files, or not
+# answered), when the run has no time left for the wait and a check here after it, under .github/publisher-lanes (the
+# publisher does not hold a [batch] row for the land audit's stop), or without the three LEANFAST_* settings. The
+# server takes files by age (the pull request's opening time, as the site's receipts), so these wait behind older site
+# files and go before newer ones. A file it accepted is named in the landing commit on a "Land-audit: leanfast <path>
+# <main>" line (tools/land_audit.py), and is not landed while main holds the land audit's stop (plan_landing).
+loop_remote_lanes() {  # $1 the file's text, $2 this shard: prints how many files it sends at once (0: none)
+  awk -v me="$2" '
+    { sub(/#.*/, ""); sub(/^[ \t]+/, ""); sub(/[ \t\r]+$/, "") }
+    $0 == "" { next }
+    { line[++n] = $0 }
+    END {
+      lanes = 8; on = 0; bad = 0
+      if (n < 1 || n > 2) bad = 1
+      else {
+        k = split(line[1], w, /[ \t]+/)
+        if (w[1] != "shards" || k < 2 || k > 101) bad = 1
+        for (i = 2; i <= k; i++) { if (w[i] !~ /^(0|[1-9][0-9]?)$/) bad = 1; else if (w[i] == me) on = 1 }
+        if (n == 2) { k = split(line[2], w, /[ \t]+/); if (k != 2 || w[1] != "lanes" || w[2] !~ /^([1-9]|1[0-6])$/) bad = 1; else lanes = w[2] + 0 }
+      }
+      print (bad || !on) ? 0 : lanes
+    }' <<< "$1"
+}
+REMOTE_LANES=-1   # (-1: the file not read yet for this batch)
+loop_remote_read() {  # sets REMOTE_LANES for this batch, once the work tree is on its main (no read of GitHub)
+  local text oid plo=0
+  REMOTE_LANES=0
+  [[ ${BATCH_SHARD:-} =~ ^(0|[1-9][0-9]?)$ && -n ${LEANFAST_URL:-} && -n ${LEANFAST_KEY_ID:-} && -n ${LEANFAST_SECRET:-} && -r $ROOT/tools/leanfast.py ]] || return 0
+  oid=$(GIT_NO_LAZY_FETCH=1 "${G[@]}" ls-tree "$START" -- .github/batch-loop-remote 2>/dev/null | awk '$2 == "blob" { print $3; exit }') || return 0
+  [[ $oid =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || return 0
+  # (a blob this blob-less clone does not hold yet is fetched once, 20 s at most; not read: off, and said)
+  text=$(GIT_NO_LAZY_FETCH=1 "${G[@]}" cat-file blob "$oid" 2>/dev/null | head -c 2000) || text=""
+  [[ -n $text ]] || text=$(timeout -k 5 20 "${G[@]}" cat-file blob "$oid" 2>/dev/null | head -c 2000) || text=""
+  [[ -n $text ]] || { log "#$PR: .github/batch-loop-remote could not be read: every file is checked here"; return 0; }
+  REMOTE_LANES=$(loop_remote_lanes "$text" "$BATCH_SHARD"); [[ $REMOTE_LANES =~ ^([1-9]|1[0-6])$ ]] || REMOTE_LANES=0
+  (( REMOTE_LANES )) || return 0
+  publisher_lanes_on "$START" || plo=$?
+  if (( plo != 1 )); then REMOTE_LANES=0; log "#$PR: .github/batch-loop-remote names shard $BATCH_SHARD, but the publisher lands the batches: every file is checked here"; return 0; fi
+  log "#$PR: .github/batch-loop-remote names shard $BATCH_SHARD: the checking server first, $REMOTE_LANES files at once"
+}
+loop_remote_wait() {  # prints the seconds a file may wait for the server (0: no time for it and a check here after it)
+  local w=${BATCH_LOOP_REMOTE_WAIT:-300} left
+  [[ $w =~ ^[0-9]{1,4}$ ]] || w=300; w=$(( 10#$w ))
+  if (( deadline > 0 )); then left=$(( deadline - $(date +%s) - check_max )); (( left < w )) && w=$left; fi
+  (( w >= 30 )) && echo "$w" || echo 0
+}
+loop_remote_room() {  # prints how many files the server can take now without a queue (0: none, or no answer)
+  local out room q limit kr max=${BATCH_LOOP_REMOTE_QUEUE:-16}
+  [[ $max =~ ^[0-9]{1,4}$ ]] || max=16; max=$(( 10#$max ))
+  out=$(timeout -k 5 40 python3 -I "$ROOT/tools/leanfast.py" capacity 2>/dev/null) || out=""
+  [[ $(jq -r '.status // 0' <<< "$out" 2>/dev/null) == 200 ]] || { echo 0; return 0; }
+  room=$(jq -r '.body.room // empty | numbers | floor' <<< "$out" 2>/dev/null); [[ $room =~ ^[0-9]{1,9}$ ]] || { echo 0; return 0; }
+  kr=$(jq -r '.body.key | objects | .room // empty | numbers | floor' <<< "$out" 2>/dev/null)
+  [[ $kr =~ ^[0-9]{1,9}$ ]] && (( kr < room )) && room=$kr
+  q=$(jq -r '.body.queued_all // empty | numbers | floor' <<< "$out" 2>/dev/null)
+  if [[ ! $q =~ ^[0-9]{1,9}$ ]]; then   # (not named: the shared limit less the room, as the site's lanes read it)
+    limit=$(jq -r '.body.limit_queued_all // empty | numbers | floor' <<< "$out" 2>/dev/null)
+    [[ $limit =~ ^[0-9]{1,9}$ ]] && (( limit >= room )) || { echo 0; return 0; }
+    q=$(( limit - room ))
+  fi
+  (( q <= max )) || { echo 0; return 0; }
+  (( max - q < room )) && room=$(( max - q ))
+  echo "$room"
+}
+remote_ready() {  # $1 index: 0 when its check may be asked of the server (a new file, no prerequisite in this batch)
+  local p=${PATHS[$1]} pre j
+  [[ ${STATUS[$1]} == A ]] || return 1
+  while pre=$(prerequisite_of "$p"); do
+    for (( j = 0; j < N; j++ )); do [[ ${PATHS[$j]} != "$pre" ]] || return 1; done
+    p=$pre
+  done
+  return 0
+}
+log_remote() {  # $1 index: the one line of a file given to the server (tools/batch_check.sh commit_check's)
+  local t; t=$(grep -a '^check remote: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
+  case "$t" in
+    "check remote: accept "*) log "${PATHS[$1]}: remote accept (${t#check remote: accept } s)" ;;
+    "check remote: local "*) t=${t#check remote: local }; log "${PATHS[$1]}: sent back to local (${t#* }; ${t%% *} s)" ;;
+  esac
+}
+check_one() {  # $1 index, $2 phase tip, $3 "alone" (the runner runs it alone: CHECK_MEM_ALONE) or "remote" (the checking
+               # server alone, loop_remote_read above: its accept, or {"verdict": "local"}); writes $BC/v.<index>.json
+  local i=$1 tip=$2 tree commit out mem=${CHECK_MEM:-} remote=0 rwait=0 rkey=0
+  if [[ ${3:-} == remote ]]; then
+    remote=1 rwait=$REMOTE_WAIT
+    out=$(jq -r '.created_at // empty' "$BC/pr.json" 2>/dev/null); out=$(date -u -d "$out" +%s 2>/dev/null) || out=0
+    [[ $out =~ ^[1-9][0-9]{9}$ ]] && rkey=$(( out * 1000000 + i % 1000 ))
+  fi
   (( ! NOLOCAL )) || die "#$PR: $nolocal_msg: stopped before a check" 9   # (never reached: refused above)
   [[ ${3:-} == alone ]] && mem=$(alone_mem)
   # (made alone: nothing reused, tools/batch_check.sh reuse_check)
@@ -1164,7 +1262,10 @@ check_one() {  # $1 index, $2 phase tip, $3 "alone" (the runner runs it alone: C
   tree=$(with_files "$tip" "$i") &&
     commit=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$tree" -p "$tip" \
       -m "batch #$PR: ${PATHS[$i]}") || { echo '{"verdict":"fault","reason":"could not build the check commit"}' > "$BC/v.$i.json"; return; }
-  out=$(BC="$BC" WS="$WS" CHECK_MEM="$mem" OMA_PREREQ_REUSE="$reuse" OMA_PREREQ_AHEAD="$BC/ahead.$i" bash "$CHECK" commit "$BC/w.$i" "$PR" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
+  # (BATCH_REMOTE is always said: 1 only for a file given to the server, whatever the job's environment holds)
+  out=$(BC="$BC" WS="$WS" CHECK_MEM="$mem" OMA_PREREQ_REUSE="$reuse" OMA_PREREQ_AHEAD="$BC/ahead.$i" \
+        BATCH_REMOTE=$remote BATCH_REMOTE_ONLY=$remote BATCH_REMOTE_MAIN="${START:-}" BATCH_REMOTE_WAIT="$rwait" BATCH_REMOTE_ORDER_KEY="$rkey" \
+        BATCH_RMAIN_DIR="${BATCH_RMAIN_DIR:-$BC}" bash "$CHECK" commit "$BC/w.$i" "$PR" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"
   rm -rf "$BC/w.$i"
@@ -1214,8 +1315,38 @@ if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
     want=(); for i in "${todo[@]}"; do want+=("${PATHS[$i]}"); done
     lane_checkout "$TIP" "$START" "${want[@]}" || die "cannot check out $TIP in $WS"
     log "$kind: ${#todo[@]} files on $TIP"
+    # The checking server first (.github/batch-loop-remote, above): its clear accepts are this phase's first verdicts.
+    declare -A RDONE=()
+    (( REMOTE_LANES >= 0 )) || loop_remote_read
+    if (( REMOTE_LANES > 0 )); then
+      rsend=(); rhere=0
+      for i in "${todo[@]}"; do if remote_ready "$i"; then rsend+=("$i"); else rhere=$(( rhere + 1 )); fi; done
+      REMOTE_WAIT=0; room=0
+      if (( ${#rsend[@]} )); then
+        REMOTE_WAIT=$(loop_remote_wait)
+        if (( REMOTE_WAIT > 0 )); then room=$(loop_remote_room); [[ $room =~ ^[0-9]+$ ]] || room=0; fi
+      fi
+      (( room <= REMOTE_LANES )) || room=$REMOTE_LANES
+      if (( ${#rsend[@]} > room || rhere )); then
+        log "$kind: $(( ${#rsend[@]} < room ? ${#rsend[@]} : room )) files to the checking server; checked here at once: $rhere for a prerequisite in this batch or a proof replaced, $(( ${#rsend[@]} > room ? ${#rsend[@]} - room : 0 )) for want of room or time there"
+      fi
+      for i in "${rsend[@]:0:room}"; do started_any=1; check_one "$i" "$TIP" remote & done
+      wait
+      for i in "${rsend[@]:0:room}"; do
+        log_remote "$i"
+        v=$(jq -r '.verdict // "local"' "$BC/v.$i.json" 2>/dev/null) || v=local
+        [[ $v != local ]] || continue
+        if [[ $v == accepted ]]; then   # (the server's, with the main it checked on; anything else said here is the rules' or the lint's own)
+          e=$(jq -r 'select(.checker == "remote") | .env_commit // "" | strings' "$BC/v.$i.json" 2>/dev/null)
+          [[ $e =~ ^[0-9a-f]{40}$ ]] || continue
+          RENV[$i]=$e
+        fi
+        RDONE[$i]=1
+      done
+    fi
     running=0
     for i in "${todo[@]}"; do
+      [[ -z ${RDONE[$i]:-} ]] || continue
       if (( LATE )) || ! time_left "$check_max"; then   # it could not end before the deadline: not started
         LATE=1; NOT_STARTED[$i]=1
         echo '{"verdict":"fault","reason":"not checked: the run reached its time limit first; send it again"}' > "$BC/v.$i.json"
@@ -1325,6 +1456,17 @@ plan_landing() {
   # (no renames: a catalogue file renamed away is listed under its old name too; a diff that fails is no "nothing
   # changed": nothing of this batch lands now, it is tried again)
   changed=$("${G[@]}" diff --no-renames --name-only "$START" "$live") || { log "#$PR: what changed on main since the checks could not be read: tried again"; FLAGS_UNKNOWN=1; return 0; }
+  # The land audit's stop (.github/land-audit-stop, tools/land_audit.py) on the main landed onto, or a tree that cannot
+  # be read: no file the checking server accepted lands (as tools/batch_check.sh land_stopped at the check). Nothing
+  # of this batch lands now; left open, it is checked again, here, on a main that holds the stop.
+  for (( i = 0; i < N; i++ )); do
+    [[ ${VERDICT[$i]} == accepted && -n ${RENV[$i]:-} ]] || continue
+    if ! kind=$(GIT_NO_LAZY_FETCH=1 "${G[@]}" ls-tree "$live" -- .github/land-audit-stop 2>/dev/null) || [[ -n $kind ]]; then
+      log "#$PR: the land audit's stop is on main (or main's tree could not be read): its files accepted by the checking server are not landed; left open, checked again"
+      FLAGS_UNKNOWN=1; return 0
+    fi
+    break
+  done
   for kind in statements reductions proofs; do
     for (( i = 0; i < N; i++ )); do
       [[ ${KIND[$i]} == "$kind" && ${VERDICT[$i]} == accepted ]] || continue
@@ -1378,7 +1520,15 @@ batch_took_late() {
 batch_commit() {  # $1 parent: the commit of the landed files on it, the pull request's head as second parent
   local tree msg
   tree=$(LAND_TREE=1 with_files "$1" "${LANDED[@]}") || return 1
-  msg=$(printf '[batch] %d files from @%s (#%s)\n\n' "${#LANDED[@]}" "$AUTHOR" "$PR"; for i in "${LANDED[@]}"; do printf '%s\n' "${PATHS[$i]}"; done)
+  # (the files the checking server accepted, each on its "Land-audit: leanfast <path> <the main it was checked on>" line,
+  # after the list: tools/land_audit.py checks them again with the stock check)
+  msg=$(printf '[batch] %d files from @%s (#%s)\n\n' "${#LANDED[@]}" "$AUTHOR" "$PR"; for i in "${LANDED[@]}"; do printf '%s\n' "${PATHS[$i]}"; done
+        first=1
+        for i in "${LANDED[@]}"; do
+          [[ ${RENV[$i]:-} =~ ^[0-9a-f]{40}$ ]] || continue
+          (( ! first )) || { printf '\n'; first=0; }
+          printf 'Land-audit: leanfast %s %s\n' "${PATHS[$i]}" "${RENV[$i]}"
+        done)
   "${G[@]}" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
     commit-tree "$tree" -p "$1" -p "$HEAD_SHA" -m "$msg"
 }
@@ -1488,7 +1638,7 @@ lane_land() {  # sets MERGED, or HEAD_MOVED / NOTHING_LEFT (the caller sets PUSH
   done
 }
 if (( DEFER && accepted_any && ! DRY_RUN && ! CREDIT_ONLY && ! SAVED )); then
-  declare -p PATHS STATUS KIND VERDICT REASON BLOB N TOO_MANY START START_MAIN HEAD_SHA AUTHOR TITLE MB > "$BC/state.sh" || die "cannot save the checks"
+  declare -p PATHS STATUS KIND VERDICT REASON BLOB N TOO_MANY START START_MAIN HEAD_SHA AUTHOR TITLE MB RENV > "$BC/state.sh" || die "cannot save the checks"
   log "#$PR checked: it lands with the loop's next group"
   exit 10
 fi

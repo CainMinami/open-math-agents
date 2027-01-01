@@ -1178,10 +1178,13 @@ prepare "$BC/prepared" "$PR" "$MERGE"
 echo '{"verdict":"fault","reason":"out of memory after prepare"}' > "$BC/prepared/verdict.json"
 for attempt in 1 2 3; do record "$BC/prepared" "$PR" "$MERGE" "$HEAD"; done
 '''
+        # (run from a file: one argument of a command holds 128 KiB at most)
+        source = self.t / "prepare-fault.sh"
+        source.write_text(script)
         for _, number, head, merge, name in self.rows():
             with self.subTest(name=name):
                 bc = self.t / "faults" / number
-                result = subprocess.run(["bash", "-c", script], env={**ENV, "BC": str(bc), "WS": str(job),
+                result = subprocess.run(["bash", str(source)], env={**ENV, "BC": str(bc), "WS": str(job),
                     "GIT_NO_LAZY_FETCH": "1", "BATCH_ROUND": "enabled", "FILE": name,
                     "PR": number, "MERGE": merge, "HEAD": head},
                     capture_output=True, text=True, timeout=20)

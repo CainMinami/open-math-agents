@@ -857,6 +857,118 @@ if [[ $keep == *=1 ]]; then
 else (( k == 0 )) || fail "kept group: kept with the switch off"; fi
 done
 rm -f "$fx/search.txt" "$fx/blockers.json"
+# (1 Jan) .github/batch-loop-remote: the loop's checks go to the checking server first, in the shards the file names.
+# The switch's lines, as the loop reads them (loop_remote_lanes: the files one shard sends at once, 0 for none)
+eval "$(sed -n '/^loop_remote_lanes() {/,/^}/p' "$here/tools/batch_pr.sh")"; declare -F loop_remote_lanes > /dev/null || fail "loop remote: loop_remote_lanes not found"
+lanes_of() { loop_remote_lanes "$(printf "$1")" "$2"; }
+[[ $(lanes_of 'shards 1 2 3\n' 2) == 8 && $(lanes_of 'shards 1 2 3\n' 4) == 0 && $(lanes_of '# on\n\nshards 1 12  # two\nlanes 4\n' 12) == 4 &&
+   $(lanes_of 'shards 0\nlanes 16\n' 0) == 16 && $(lanes_of 'off\n' 1) == 0 && $(lanes_of '' 1) == 0 && $(lanes_of 'on\n' 1) == 0 &&
+   $(lanes_of 'shards\n' 1) == 0 && $(lanes_of 'shards 1 x\n' 1) == 0 && $(lanes_of 'shards 1\nlanes 17\n' 1) == 0 && $(lanes_of 'shards 1\nlanes 0\n' 1) == 0 &&
+   $(lanes_of 'shards 1\nlanes 4\noff\n' 1) == 0 && $(lanes_of 'lanes 4\nshards 1\n' 1) == 0 && $(lanes_of 'shards 01\n' 1) == 0 && $(lanes_of 'shards 1\r\n' 1) == 8 &&
+   $(lanes_of 'shards 11\n' 1) == 0 && $(lanes_of 'off\nshards 1\n' 1) == 0 ]] || fail "loop remote: the switch's lines: $(lanes_of 'shards 1 2 3\n' 2) $(lanes_of '# on\n\nshards 1 12  # two\nlanes 4\n' 12) $(lanes_of 'shards 1\nlanes 17\n' 1)"
+# A stand-in for tools/batch_check.sh commit with BATCH_REMOTE_ONLY=1: the files of REMOTE_ACCEPTS come back as the
+# server's accepts, on the main the loop said; every other one as "local" (nothing decided). Asked without it: the
+# stub checker above. And a stand-in for tools/leanfast.py capacity.
+cat > "$fx/check_remote.sh" <<'EOF'
+#!/usr/bin/env bash
+c=$4; f=$(git -C "$WS" diff --name-only "$c^" "$c")
+if [[ ${BATCH_REMOTE_ONLY:-0} == 1 ]]; then
+  echo "$f ${BATCH_REMOTE:-} ${BATCH_REMOTE_MAIN:-} ${BATCH_REMOTE_WAIT:-} ${BATCH_REMOTE_ORDER_KEY:-}" >> "$FXR/asked"
+  if [[ " ${REMOTE_ACCEPTS:-} " == *" $f "* ]]; then
+    echo 'check remote: accept 3.20' >&2
+    printf '{"verdict":"accepted","reason":"kernel accepted","checker":"remote","env_commit":"%s"}\n' "${REMOTE_ENV:-$BATCH_REMOTE_MAIN}"; exit 0
+  fi
+  echo 'check remote: local 2.10 no clear accept (rejected)' >&2; echo '{"verdict":"local","reason":"not decided by the checking server: checked here"}'; exit 0
+fi
+echo "$f ${BATCH_REMOTE:-}" >> "$FXR/here"
+exec bash "$FXR/check.sh" "$@"
+EOF
+export FXR="$fx"
+remote_fx() {  # $1 the switch's text on main ('' for no file), $2 'stop' for the land audit's stop on main too
+  setup; git -C "$fx/seed" checkout -q main; mkdir -p "$fx/seed/.github"
+  [[ -z $1 ]] || printf "$1" > "$fx/seed/.github/batch-loop-remote"
+  [[ ${2:-} != stop ]] || echo "stop 1 x y site" > "$fx/seed/.github/land-audit-stop"
+  echo '{ }' > "$fx/seed/data/catalog.json"
+  git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm "the switch" && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+  main0=$(git --git-dir="$fx/origin.git" rev-parse main)
+  printf 'import json, sys\nprint(open(sys.argv[0] + ".json").read() if sys.argv[1:] == ["capacity"] else "{}")\n' > "$fx/repo/tools/leanfast.py"
+  echo '{"status": 200, "retry_after": null, "body": {"room": 40, "queued_all": 0, "limit_queued_all": 40, "key": {"max_open": 12, "room": 12}}}' > "$fx/repo/tools/leanfast.py.json"
+  rm -f "$fx/asked" "$fx/here"; : > "$fx/asked"; : > "$fx/here"
+}
+remote_run() {  # the batch, as the loop's shard 1 runs it, with the three settings of the checking server
+  WS="$fx/ws" BC="$fx/bc" LANES=2 BATCH_SHARD=1 LEANFAST_URL=x LEANFAST_KEY_ID=k LEANFAST_SECRET=s CHECK="$fx/check_remote.sh" \
+    REMOTE_ACCEPTS="statements/new.lean proofs/s2.lean" "$@" bash "$fx/repo/tools/batch_pr.sh" 7 > "$fx/out" 2> "$fx/err"
+}
+asked() { cut -d' ' -f1 "$fx/asked" | sort | tr '\n' ' '; }
+here() { cut -d' ' -f1 "$fx/here" | sort | tr '\n' ' '; }
+marks() { git --git-dir="$fx/origin.git" log -1 --format=%B main | grep '^Land-audit: ' | sort | tr '\n' '|'; }
+# on: each new file whose prerequisite is not a file of the batch is asked of the server, on main, oldest pull requests
+# first; its accepts are kept and named in the landing; the others, and the proof whose statement travels with it, are
+# checked here; what is merged and what is rejected is as without the server
+remote_fx 'shards 1 2\nlanes 4\n'; remote_run env || fail "loop remote: $(tail -5 "$fx/err")"
+[[ $(asked) == "proofs/orphan.lean proofs/s2.lean statements/bad.lean statements/new.lean " ]] || fail "loop remote: asked of the server: $(asked)"
+[[ $(here) == "proofs/new.lean proofs/orphan.lean statements/bad.lean " ]] || fail "loop remote: checked here: $(here)"
+key=$(( $(date -u -d 2026-12-01T00:00:00Z +%s) * 1000000 ))
+while read -r f on m w k; do
+  [[ $on == 1 && $m == "$main0" && $w == 300 && $k -ge $key && $k -lt $(( key + 1000 )) ]] || fail "loop remote: $f asked with [$on $m $w $k], main $main0, key $key"
+done < "$fx/asked"
+grep -q ' 0$' "$fx/here" && ! grep -q ' 1$' "$fx/here" || fail "loop remote: a check here was told BATCH_REMOTE=1: $(tr '\n' ' ' < "$fx/here")"
+grep -q '#7: .github/batch-loop-remote names shard 1: the checking server first, 4 files at once' "$fx/err" || fail "loop remote: not said: $(grep -m2 'loop-remote' "$fx/err")"
+grep -q 'statements/new.lean: remote accept (3.20 s)' "$fx/err" && grep -q 'statements/bad.lean: sent back to local (no clear accept (rejected); 2.10 s)' "$fx/err" ||
+  fail "loop remote: the line per file: $(grep -E 'remote accept|sent back' "$fx/err" | head -4)"
+grep -q 'proofs: 2 files to the checking server; checked here at once: 1 for a prerequisite in this batch' "$fx/err" || fail "loop remote: the files kept here not said: $(grep -m3 'checking server' "$fx/err")"
+[[ $(marks) == "Land-audit: leanfast proofs/s2.lean $main0|Land-audit: leanfast statements/new.lean $main0|" ]] || fail "loop remote: the landing's marks: $(marks)"
+[[ $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" ]] || fail "loop remote: the landing's subject: $(git --git-dir="$fx/origin.git" log -1 --format=%s main)"
+[[ $(git --git-dir="$fx/origin.git" show main:proofs/new.lean main:proofs/s2.lean main:statements/new.lean | tr '\n' '|') == "proof of new|proof of s2|new statement|" ]] || fail "loop remote: the files landed"
+jq -r .body "$fx/comment.json" | grep -qF '`statements/bad.lean` | rejected | uses sorry' && jq -r .body "$fx/comment.json" | grep -qF '`proofs/orphan.lean` | rejected | no statement' ||
+  fail "loop remote: the report: $(jq -r .body "$fx/comment.json" | head -8)"
+# the loop: the batch is checked so, waits for the loop's group with its checks saved, and lands with the same lines
+remote_fx 'shards 1\n'
+WS="$fx/ws" BC="$fx/bc" LANES=2 BATCH_SHARDS=2 BATCH_SHARD=1 LEANFAST_URL=x LEANFAST_KEY_ID=k LEANFAST_SECRET=s CHECK="$fx/check_remote.sh" \
+  REMOTE_ACCEPTS="statements/new.lean proofs/s2.lean" BATCH_LOOP_SECONDS=4 BATCH_IDLE_SLEEP=1 HOLD_HOURS=0 \
+  bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "loop remote, the loop: $(tail -5 "$fx/err")"
+[[ $(marks) == "Land-audit: leanfast proofs/s2.lean $main0|Land-audit: leanfast statements/new.lean $main0|" &&
+   $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" ]] || fail "loop remote, the loop: marks [$(marks)] $(git --git-dir="$fx/origin.git" log -1 --format=%s main)"
+grep -q 'statements/new.lean: remote accept (3.20 s)' "$fx/err" || fail "loop remote, the loop: the line per file: $(grep -m3 -E 'remote|server' "$fx/err")"
+# the same batch with the switch off, naming other shards, damaged, missing, or with no settings for the server: nothing
+# is asked, no mark is written, and the same three files land
+for sw in 'off\n' 'shards 2 3\n' 'shards 1\nlanes 99\n' '' 'nokeys'; do
+  text=$sw; [[ $sw != nokeys ]] || text='shards 1\n'
+  remote_fx "$text"
+  if [[ $sw == nokeys ]]; then remote_run env -u LEANFAST_SECRET LEANFAST_SECRET= || fail "loop remote [$sw]: $(tail -5 "$fx/err")"
+  else remote_run env || fail "loop remote [$sw]: $(tail -5 "$fx/err")"; fi
+  [[ ! -s $fx/asked && $(here) == "proofs/new.lean proofs/orphan.lean proofs/s2.lean statements/bad.lean statements/new.lean " ]] || fail "loop remote [$sw]: asked [$(asked)], here [$(here)]"
+  [[ -z $(marks) && $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" ]] || fail "loop remote [$sw]: marks [$(marks)]"
+  ! grep -qE 'remote accept|sent back to local|checking server first' "$fx/err" || fail "loop remote [$sw]: $(grep -m2 -E 'remote|server' "$fx/err")"
+done
+# the server has no room (its queue is long, or it does not answer): nothing is asked, every file is checked here at once
+for cap in '{"status": 200, "body": {"room": 0, "queued_all": 40, "limit_queued_all": 40}}' '{"status": 200, "body": {"room": 30, "queued_all": 17, "limit_queued_all": 40}}' \
+           '{"status": 503, "body": {"room": 40}}' 'not json' '{"status": 200, "body": {"room": 40, "queued_all": 0, "key": {"room": 0}}}'; do
+  remote_fx 'shards 1\n'; printf '%s\n' "$cap" > "$fx/repo/tools/leanfast.py.json"
+  remote_run env || fail "loop remote, no room [$cap]: $(tail -5 "$fx/err")"
+  [[ ! -s $fx/asked && -z $(marks) && $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" ]] || fail "loop remote, no room [$cap]: asked [$(asked)], marks [$(marks)]"
+  grep -q 'statements: 0 files to the checking server; checked here at once: 0 for a prerequisite in this batch or a proof replaced, 2 for want of room or time' "$fx/err" || fail "loop remote, no room [$cap]: not said: $(grep -m2 'checking server' "$fx/err")"
+done
+# room for one file only (the queue is 15 of the 16 this loop lets it reach): one is asked in each phase, the oldest path first
+remote_fx 'shards 1\n'; echo '{"status": 200, "body": {"room": 25, "queued_all": 15, "limit_queued_all": 40}}' > "$fx/repo/tools/leanfast.py.json"
+remote_run env || fail "loop remote, room for one: $(tail -5 "$fx/err")"
+[[ $(wc -l < "$fx/asked") == 2 ]] || fail "loop remote, room for one: asked [$(asked)]"
+# an accept that names no commit for the main it was checked on: never kept, the file is checked here
+for envs in "REMOTE_ENV=main" "REMOTE_ENV=0123abc"; do
+  remote_fx 'shards 1\n'; remote_run env "$envs" || fail "loop remote [$envs]: $(tail -5 "$fx/err")"
+  [[ -z $(marks) && $(here) == "proofs/new.lean proofs/orphan.lean proofs/s2.lean statements/bad.lean statements/new.lean " ]] || fail "loop remote [$envs]: marks [$(marks)], here [$(here)]"
+done
+# the land audit's stop on main at the landing: the files the server accepted do not land, nothing of the batch does,
+# and it is left open (no report, nothing closed); checked here instead (no server's accept among them), it lands
+remote_fx 'shards 1\n' stop; rm -f "$fx/comment.json"; rc=0
+sleep() { :; }; export -f sleep   # (a landing alone tries again after a pause; the loop's group leaves it for a later pass)
+remote_run env || rc=$?
+unset -f sleep
+[[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" && ! -e $fx/closed ]] || fail "loop remote, stop: main changed or the batch closed (rc $rc)"
+grep -q "the land audit's stop is on main" "$fx/err" || fail "loop remote, stop: not said: $(tail -3 "$fx/err")"
+remote_fx 'off\n' stop; remote_run env || fail "loop remote, stop, checked here: $(tail -5 "$fx/err")"
+[[ $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" && -z $(marks) ]] || fail "loop remote, stop, checked here: not landed"
+rm -f "$fx/check_remote.sh" "$fx/asked" "$fx/here" "$fx/repo/tools/leanfast.py" "$fx/repo/tools/leanfast.py.json"; unset FXR
 git -C "$fx/seed" checkout -q batch
 # 12e. Filing order with single pull requests: an earlier open one from another author keeps its problem's file out of
 # the batch; the same author's, or a later one, does not; without the site's list nothing is checked (tried later).

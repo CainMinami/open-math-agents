@@ -12,7 +12,7 @@ FAILS=0
 fail() { echo "FAIL: $*" >&2; FAILS=$((FAILS + 1)); }
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 # the functions under test, from the script itself (its top level needs a whole worker)
-for f in log secs land_audit_on land_stopped remote_check record refresh_worker_main; do
+for f in log secs land_audit_on land_stopped remote_base remote_check record refresh_worker_main; do
   src=$(awk -v f="$f" '$0 ~ "^" f "\\(\\) \\{" { p = 1 } p { print } p && /^}/ { exit }' "$here/tools/batch_check.sh")
   [[ -n $src ]] || { fail "$f not found in tools/batch_check.sh"; continue; }
   eval "$src"
@@ -388,5 +388,65 @@ w.land_hold_mark(Path(sys.argv[1]), dict(pr=71, head=sys.argv[2]))' "$ROOT" "$h1
   state_load > /dev/null || exit 1
   [[ -e $ROOT/done/landhold.71.$h18 ]] || { echo "the mark did not cross the handover"; exit 1; }
 ) || fail "18: the dedicated writer's hold mark is not durable across runners"
+
+# 19. The loop's checks (tools/batch_pr.sh check_one: `commit`, .github/batch-loop-remote): the server is asked on the
+# main the batch is checked on (BATCH_REMOTE_MAIN), never on the phase's tip, with the pull request's own order; a file
+# whose prerequisite is a file of the batch, a tip that differs from main by anything but submissions, or no main said:
+# not asked at all, checked here. The worker's checks are as before (1-12 above).
+rm -f "$BC/land-stop.logged"; git -C "$WS" checkout -q "$C0"
+tip() {  # $1 parent, $2 path, $3 content: a commit of the batch's own on it
+  local t b; b=$(printf '%s\n' "$3" | git -C "$WS" hash-object -w --stdin)
+  t=$(GIT_INDEX_FILE="$fx/tip.index" bash -c 'git -C "$0" read-tree "$1" && git -C "$0" update-index --add --cacheinfo "100644,$2,$3" && git -C "$0" write-tree' "$WS" "$1" "$b" "$2")
+  git -C "$WS" commit-tree "$t" -p "$1" -m tip
+}
+T1=$(tip "$C0" statements/other.lean "theorem other : True := trivial")
+(
+  export CMD=commit
+  mkwork "$C0"; : > "$fx/lfcalls"
+  BATCH_REMOTE_MAIN=$C0 BATCH_REMOTE_ORDER_KEY=1796083200000007 remote_check "$W" > /dev/null || { echo "19a: the loop's check not kept on the batch's main"; exit 1; }
+  [[ -z $RNOTE && -s $W/remote.accept && $(tail -n 1 "$fx/lfargv") == "batch --commit $C0 --order 1796083200000007 $F" ]] || { echo "19a: note [$RNOTE], asked: $(tail -n 1 "$fx/lfargv")"; exit 1; }
+  jq -e --arg c "$C0" '.verdict == "accepted" and .checker == "remote" and .env_commit == $c' "$W/verdict.json" > /dev/null || { echo "19a: $(cat "$W/verdict.json")"; exit 1; }
+  mkwork "$T1"; : > "$fx/lfcalls"   # (the phase's tip: main and an accepted statement of the batch)
+  BATCH_REMOTE_MAIN=$C0 remote_check "$W" > /dev/null || { echo "19b: not kept on a tip that adds another submission: $RNOTE"; exit 1; }
+  [[ $(tail -n 1 "$fx/lfargv") == "batch --commit $C0 --order 0 $F" ]] || { echo "19b: the server was asked on the tip: $(tail -n 1 "$fx/lfargv")"; exit 1; }
+  jq -e --arg c "$C0" '.env_commit == $c' "$W/verdict.json" > /dev/null || { echo "19b: env_commit $(jq -r .env_commit "$W/verdict.json")"; exit 1; }
+  mkwork "$C0"; : > "$fx/lfcalls"
+  remote_check "$W" > /dev/null && { echo "19c: kept with no main said by the loop"; exit 1; }
+  [[ ! -s $fx/lfcalls && ! -e $W/remote.accept ]] || { echo "19c: the server was asked"; exit 1; }
+  mkwork "$T1"; : > "$fx/lfcalls"
+  BATCH_REMOTE_MAIN=$C2 remote_check "$W" > /dev/null && { echo "19d: kept on a main that is not under the tip"; exit 1; }
+  [[ ! -s $fx/lfcalls ]] || { echo "19d: the server was asked"; exit 1; }
+  T2=$(tip "$C0" tools/x.sh "echo")
+  mkwork "$T2"; BATCH_REMOTE_MAIN=$C0 remote_check "$W" > /dev/null && { echo "19e: kept on a tip that changes more than submissions"; exit 1; }
+  [[ ! -s $fx/lfcalls ]] || { echo "19e: the server was asked"; exit 1; }
+  # its prerequisite is the batch's own: proofs/n1.lean on a tip that adds statements/n1.lean; reductions and their parts too
+  for pair in "proofs/n1.lean statements/n1.lean" "reductions/n1.R1.lean statements/n1.lean" "proofs/n1.R1.H2.lean reductions/n1.R1.lean" \
+              "proofs/n1.R1.H2.lean statements/n1.lean" "reductions/n1.R1.H2.R3.lean reductions/n1.R1.lean"; do
+    F=${pair%% *}; T3=$(tip "$C0" "${pair##* }" "theorem n1 : True := trivial")
+    mkwork "$T3"; : > "$fx/lfcalls"
+    BATCH_REMOTE_MAIN=$C0 remote_check "$W" > /dev/null && { echo "19f: $F kept with ${pair##* } in the batch"; exit 1; }
+    [[ ! -s $fx/lfcalls && $RNOTE == "its prerequisite is in this batch, not on main" ]] || { echo "19f: $F: asked, or note [$RNOTE]"; exit 1; }
+    # (with another file in the batch it is asked: the rule is the prerequisite's, not the tip's)
+    mkwork "$T1"; : > "$fx/lfcalls"; BATCH_REMOTE_MAIN=$C0 remote_check "$W" > /dev/null; [[ -s $fx/lfcalls ]] || { echo "19f: $F not asked with another file in the batch: $RNOTE"; exit 1; }
+  done
+  F=statements/n1.lean
+  # the server's own refusal is never a verdict: checked here, and the note says so without a word of the server's
+  mkwork "$C0"; cat >> "$W/root/tools/leanfast.py" <<'LF'
+print(json.dumps({"verdict": "rejected", "id": f, "path": f, "state": "done", "reason": "see the server's own words"}))
+LF
+  BATCH_REMOTE_MAIN=$C0 remote_check "$W" > /dev/null && { echo "19g: a rejection kept"; exit 1; }
+  [[ $RNOTE == "no clear accept (rejected)" && ! -e $W/remote.accept ]] || { echo "19g: note [$RNOTE]"; exit 1; }
+  # under the land audit's stop on the batch's main: not asked
+  mkwork "$C1"; : > "$fx/lfcalls"; BATCH_REMOTE_MAIN=$C1 remote_check "$W" > /dev/null && { echo "19h: kept under the stop"; exit 1; }
+  [[ ! -s $fx/lfcalls && $RNOTE == "the land audit's stop" ]] || { echo "19h: asked, or note [$RNOTE]"; exit 1; }
+) || fail "19: the loop's checks on the checking server"
+rm -f "$BC/land-stop.logged"
+# `commit` answers for the loop: the server's accept with its checker and main, or "local" (nothing decided), and one
+# line for the loop's log with no word from the server
+grep -qF 'echo "check remote: accept $(secs "$t0" "$t1")" >&2' "$here/tools/batch_check.sh" &&
+  grep -qF '{"verdict":"local","reason":"not decided by the checking server: checked here"}' "$here/tools/batch_check.sh" ||
+  fail "19: commit_check's answers for the loop"
+grep -qF 'if sys.argv[2] != "1" or d.get("verdict") != "accepted": d.pop("checker",None);d.pop("env_commit",None)' "$here/tools/batch_check.sh" ||
+  fail "19: a verdict without remote_check's own mark may name the checking server"
 
 if (( FAILS == 0 )); then echo "land audit lanes: all checks passed"; else echo "land audit lanes: $FAILS FAILED"; exit 1; fi
