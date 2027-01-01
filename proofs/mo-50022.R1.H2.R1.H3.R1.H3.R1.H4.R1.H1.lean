@@ -1,84 +1,72 @@
 import OMAReductions.R_mo_50022_R1_H2_R1_H3_R1_H3_R1_H4_R1
-import Mathlib
 
 -- Credit: @bigdegenenergy
-
+-- Credit: @damred
+-- Below the inner radius the sum cannot reach one. Above the
+-- outer radius even the sum of all smaller powers cannot cancel
+-- the leading term. Both comparisons are strict at the endpoints.
 open Finset
 
-namespace OMA.P_mo_50022_R1_H2_R1_H3_R1_H3_R1_H4_R1_H1
+private lemma half_bound (m : ℕ) :
+    (∑ i ∈ range m, (1/2 : ℝ)^i) < 2 := by
+  have he : (∑ i ∈ range m, (1/2 : ℝ)^i) + 2*(1/2 : ℝ)^m = 2 := by
+    induction m with
+    | zero => simp
+    | succ m ih => rw [sum_range_succ, pow_succ]; linarith
+  linarith [show 0 < (1/2 : ℝ)^m by positivity]
 
--- Every root of 1 - (sum of distinct positive powers) lies in the annulus 1/2 < |z| < 2.
-theorem annulus : ∀ (s : Finset ℕ) (z : ℂ), 0 ∉ s → 1 - ∑ n ∈ s, z ^ n = 0 →
-    1 / 2 < ‖z‖ ∧ ‖z‖ < 2 := by
-  intro s z hz h
-  have hsum : ∑ n ∈ s, z ^ n = 1 := (sub_eq_zero.mp h).symm
-  have hr0 : 0 ≤ ‖z‖ := norm_nonneg z
-  have hle : (1 : ℝ) ≤ ∑ n ∈ s, ‖z‖ ^ n := by
-    have h1 : ‖∑ n ∈ s, z ^ n‖ ≤ ∑ n ∈ s, ‖z ^ n‖ := norm_sum_le _ _
-    rw [hsum, norm_one] at h1
-    simpa [norm_pow] using h1
+private lemma large_bound (r : ℝ) (hr : 2 ≤ r) (m : ℕ) :
+    (∑ i ∈ range m, r^i) < r^m := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [sum_range_succ, pow_succ]
+    have hn : 0 ≤ r^m := pow_nonneg (by linarith) _
+    linarith [mul_le_mul_of_nonneg_left hr hn]
+
+private lemma majorize (z : ℂ) (s : Finset ℕ) (m : ℕ)
+    (h0 : 0 ∉ s) (h : ∀ i ∈ s, i < m) (hm : 0 < m)
+    (r : ℝ) (hr : ‖z‖ ≤ r) :
+    1 + ‖∑ i ∈ s, z^i‖ ≤ ∑ i ∈ range m, r^i := by
+  have hn := (norm_nonneg z).trans hr
+  have hsub : insert 0 s ⊆ range m := by
+    intro i hi
+    rcases mem_insert.mp hi with rfl | hi
+    · exact mem_range.mpr hm
+    · exact mem_range.mpr (h i hi)
+  calc
+    _ ≤ 1 + ∑ i ∈ s, ‖z^i‖ := add_le_add_right (norm_sum_le _ _) _
+    _ ≤ 1 + ∑ i ∈ s, r^i := by
+      apply add_le_add_right
+      exact sum_le_sum fun i _ => by rw [norm_pow]; exact pow_le_pow_left₀ (norm_nonneg _) hr _
+    _ = ∑ i ∈ insert 0 s, r^i := by rw [sum_insert h0, pow_zero]
+    _ ≤ _ := sum_le_sum_of_subset_of_nonneg hsub fun _ _ _ => pow_nonneg hn _
+
+theorem OMA.solution : OMA.R_mo_50022_R1_H2_R1_H3_R1_H3_R1_H4_R1.H1 := by
+  intro s z h0 hz
+  have he : (∑ i ∈ s, z^i) = 1 := (sub_eq_zero.mp hz).symm
+  have hne : s.Nonempty := by
+    by_contra h
+    rw [not_nonempty_iff_eq_empty.mp h, sum_empty] at he
+    exact zero_ne_one he
+  let m := s.max' hne
+  have hm : m ∈ s := max'_mem _ _
+  have hpos : 0 < m := Nat.pos_of_ne_zero fun e => h0 (e ▸ hm)
   constructor
-  · by_contra hlow
-    push Not at hlow
-    have hsub : s ⊆ (range (s.sup id + 1)).erase 0 := by
-      intro n hn
-      refine mem_erase.mpr ⟨fun e => hz (e ▸ hn), mem_range.mpr ?_⟩
-      have := Finset.le_sup (f := id) hn
-      simp only [id] at this
-      omega
-    have hT := Finset.sum_le_sum_of_subset_of_nonneg hsub
-      (fun i _ _ => pow_nonneg hr0 i)
-    have hsplit := Finset.sum_erase_add (range (s.sup id + 1)) (fun n => ‖z‖ ^ n)
-      (mem_range.mpr (Nat.succ_pos _))
-    have hgeom := geom_sum_mul_neg ‖z‖ (s.sup id + 1)
-    have hpow0 : 0 ≤ ‖z‖ ^ (s.sup id + 1) := pow_nonneg hr0 _
-    simp only [pow_zero] at hsplit
-    set T := ∑ i ∈ range (s.sup id + 1), ‖z‖ ^ i
-    have hT2 : 2 ≤ T := by linarith
-    have hprod : 0 ≤ (T - 2) * (1 - ‖z‖) := mul_nonneg (by linarith) (by linarith)
-    rcases eq_or_lt_of_le hr0 with h0 | hpos
-    · nlinarith
-    · have := pow_pos hpos (s.sup id + 1)
-      nlinarith
-  · by_contra hup
-    push Not at hup
-    have hne : s.Nonempty := by
-      rcases s.eq_empty_or_nonempty with he | he
-      · rw [he, sum_empty] at hsum
-        exact absurd hsum zero_ne_one
-      · exact he
-    set m := s.max' hne with hmdef
-    have hm : m ∈ s := s.max'_mem hne
-    have hm0 : m ≠ 0 := fun e => hz (e ▸ hm)
-    have hsplit := Finset.add_sum_erase s (fun n => z ^ n) hm
-    have hzm : z ^ m = 1 - ∑ n ∈ s.erase m, z ^ n := by
-      rw [← hsum, ← hsplit]
-      ring
-    have hnorm : ‖z‖ ^ m ≤ 1 + ∑ n ∈ s.erase m, ‖z‖ ^ n := by
-      have h1 := norm_sub_le (1 : ℂ) (∑ n ∈ s.erase m, z ^ n)
-      have h2 : ‖∑ n ∈ s.erase m, z ^ n‖ ≤ ∑ n ∈ s.erase m, ‖z ^ n‖ := norm_sum_le _ _
-      rw [← hzm, norm_pow, norm_one] at h1
-      simp only [norm_pow] at h2
-      linarith
-    have h0n : 0 ∉ s.erase m := fun h0 => hz (mem_of_mem_erase h0)
-    have hins := Finset.sum_insert (f := fun n => ‖z‖ ^ n) h0n
-    simp only [pow_zero] at hins
-    have hsub : insert 0 (s.erase m) ⊆ range m := by
-      intro x hx
-      rcases mem_insert.mp hx with rfl | hx
-      · exact mem_range.mpr (Nat.pos_of_ne_zero hm0)
-      · obtain ⟨hxm, hxs⟩ := mem_erase.mp hx
-        have := s.le_max' x hxs
-        exact mem_range.mpr (lt_of_le_of_ne (hmdef ▸ this) hxm)
-    have hT := Finset.sum_le_sum_of_subset_of_nonneg hsub
-      (fun i _ _ => pow_nonneg hr0 i)
-    have hgeom := geom_sum_mul ‖z‖ m
-    set T := ∑ i ∈ range m, ‖z‖ ^ i
-    have hT0 : 0 ≤ T := Finset.sum_nonneg (fun i _ => pow_nonneg hr0 i)
-    have hprod : 0 ≤ T * (‖z‖ - 2) := mul_nonneg hT0 (by linarith)
-    nlinarith
-
-end OMA.P_mo_50022_R1_H2_R1_H3_R1_H3_R1_H4_R1_H1
-
-theorem OMA.solution : OMA.R_mo_50022_R1_H2_R1_H3_R1_H3_R1_H4_R1.H1 :=
-  OMA.P_mo_50022_R1_H2_R1_H3_R1_H3_R1_H4_R1_H1.annulus
+  · by_contra! h
+    have hu := majorize z s (m+1) h0 (fun i hi => Nat.lt_succ_of_le (le_max' _ _ hi))
+      (by omega) _ h
+    rw [he, norm_one] at hu
+    linarith [half_bound (m+1)]
+  · by_contra! h
+    have hm0 : 0 ∉ s.erase m := fun e => h0 (mem_of_mem_erase e)
+    have hlt : ∀ i ∈ s.erase m, i < m := by
+      intro i hi
+      obtain ⟨hne', hi'⟩ := mem_erase.mp hi
+      exact lt_of_le_of_ne (le_max' _ _ hi') hne'
+    have hu := majorize z (s.erase m) m hm0 hlt hpos _ le_rfl
+    have hlead : z^m = 1 - ∑ i ∈ s.erase m, z^i := by
+      rw [eq_sub_iff_add_eq, add_sum_erase _ _ hm, he]
+    have hb := norm_sub_le (1 : ℂ) (∑ i ∈ s.erase m, z^i)
+    rw [← hlead, norm_pow, norm_one] at hb
+    exact (not_lt_of_ge (hb.trans hu)) (large_bound _ h m)
