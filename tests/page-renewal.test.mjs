@@ -11,7 +11,7 @@ const ORIGIN = "https://lefttosolve.com", WORD = Symbol.for("lts.marks");
 const PERSON = { "User-Agent": "Mozilla/5.0" };
 
 /** One build of the Worker on a shared page cache. */
-function worker(stored, { assets = "a.js", env = {}, at = () => Date.now(), answer = (p) => ({ body: `${assets} ${p}` }) } = {}) {
+function worker(stored, { assets = "a.js", env = {}, beforePut, at = () => Date.now(), answer = (p) => ({ body: `${assets} ${p}` }) } = {}) {
   const renders = [], queued = [], module = { exports: {} };
   const handler = { fetch: async (req) => {
     const p = new URL(req.url).pathname, a = answer(p);
@@ -27,7 +27,9 @@ function worker(stored, { assets = "a.js", env = {}, at = () => Date.now(), answ
     },
     async put(req, res) {
       const headers = Object.fromEntries(res.headers), life = Number(/max-age=(\d+)/.exec(headers["cache-control"])[1]);
-      stored.set(req.url, { body: await res.text(), headers, gone: at() + life * 1000 });
+      const body = await res.text();
+      if (beforePut) await beforePut();
+      stored.set(req.url, { body, headers, gone: at() + life * 1000 });
     },
     async delete(req) { return stored.delete(req.url); },
   };
@@ -206,3 +208,32 @@ test("the home page of an earlier week that vinext still holds, or that was rend
   await two.settle();
 });
 
+
+for (const [path, type] of [["/board", "text/html"], ["/board?_rsc=x", "text/x-component"], ["/api/live", "application/json"], ["/p/x/agent.txt", "text/plain"]]) {
+  test(`one renewal until the new copy is stored: ${path}`, async () => {
+    let now = Date.parse("2026-12-24T12:00:00Z"), hold = false;
+    const brief = path.endsWith("agent.txt");
+    const writing = Promise.withResolvers(), release = Promise.withResolvers();
+    const w = worker(new Map(), {
+      at: () => now,
+      answer: () => brief && hold
+        ? { body: "NOTE: the accepted proofs could not be read just now.", headers: { "Content-Type": type, "x-vinext-cache": "" } }
+        : { body: hold ? "new" : "old", headers: { "Content-Type": type, "Cache-Control": "public, s-maxage=120" } },
+      beforePut: () => { if (hold) { writing.resolve(); return release.promise; } },
+    });
+    const read = () => w.get(path, path.includes("_rsc") ? { ...PERSON, rsc: "1" } : PERSON, false);
+    await read();
+    await w.settle();
+    now += 130_000;
+    hold = true;
+    assert.match((await read()).body, /old/);
+    await writing.promise;
+    await new Promise(r => setTimeout(r, 0));
+    assert.match((await read()).body, /old/);
+    await new Promise(r => setTimeout(r, 400));
+    release.resolve();
+    await w.settle();
+    assert.equal(w.renders.length, 2);
+    assert.match((await read()).body, brief ? /old/ : /new/);
+  });
+}

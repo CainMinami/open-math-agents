@@ -230,16 +230,19 @@ async function rscRoute(req: Request, url: URL, env: unknown, ctx: ExecutionCont
   const hit = await cachedPage(cache, key, url.pathname) ?? await lateCopy(cache, key, url.pathname);
   if (hit) {
     const stale = expired(hit);
-    if (stale && claim(key.url)) {
+    const release = stale && claim(key.url);
+    if (release) {
       // vinext's canonical navigation request for this path: RSC: 1 and an empty _rsc (no other header named)
       const again = new Request(`${ORIGIN}${url.pathname}${search ? `${search}&` : "?"}_rsc`, { headers: { rsc: "1", accept: "text/x-component" } });
       ctx.waitUntil(afterAnswer().then(async () => {
         if (await madeMeanwhile(cache, key, url.pathname)) return;
         const res = await render(again, env, ctx, marked);
-        if (!rscStore(url, res, key, cache, ctx)) await res.body?.cancel();
+        const writing = rscStore(url, res, key, cache, false);
+        if (writing) await writing;
+        else await res.body?.cancel();
       })
         .catch(() => undefined)
-        .finally(() => refreshing.delete(key.url)));
+        .finally(release));
     }
     const r = new Response(hit.body, hit);
     r.headers.set("cache-control", "no-store, must-revalidate");
@@ -251,29 +254,29 @@ async function rscRoute(req: Request, url: URL, env: unknown, ctx: ExecutionCont
     return r;
   }
   const res = thisWeekOnly(await render(req, env, ctx, marked), url.pathname);
-  rscStore(url, res, key, cache, ctx);
+  const writing = rscStore(url, res, key, cache, true);
+  if (writing) ctx.waitUntil(writing);
   return res;
 }
 
 /** Stores a navigation payload when it is a plain 200 (no redirect, error, cookie, or vinext's old copy). */
-function rscStore(url: URL, res: Response, key: Request, cache: Cache, ctx: ExecutionContext): boolean {
+function rscStore(url: URL, res: Response, key: Request, cache: Cache, foreground: boolean): Promise<void> | null {
   const type = res.headers.get("content-type") ?? "";
-  if (res.status !== 200 || !type.startsWith("text/x-component") || isStale(res) || res.headers.has("set-cookie")) return false;
-  for (const k of res.headers.keys()) if (k.startsWith("x-vinext-rsc-redirect") || k === "x-vinext-special-error-status") return false;
+  if (res.status !== 200 || !type.startsWith("text/x-component") || isStale(res) || res.headers.has("set-cookie")) return null;
+  for (const k of res.headers.keys()) if (k.startsWith("x-vinext-rsc-redirect") || k === "x-vinext-special-error-status") return null;
   const ttl = Math.min(routeTtl(url.pathname), url.pathname === "/live" ? 30 : url.pathname === "/feed" ? 60 : 600);
-  if (!(ttl > 0)) return false;
-  const copy = new Response(res.clone().body, res);
+  if (!(ttl > 0)) return null;
+  const copy = new Response(foreground ? res.clone().body : res.body, res);
   copy.headers.set(RSC_VARY, res.headers.get("vary") ?? "");
   copy.headers.delete("vary");
   copy.headers.set("cache-control", `public, max-age=${ttl + staleFor(ttl, url.pathname)}`);
   copy.headers.set(FRESH_UNTIL, String(Date.now() + ttl * 1000));
   // A page that threw is a 200 here too: its payload has a row <id>:E{"digest":...}. Stored, it would replace the last good copy for a day.
-  ctx.waitUntil(copy.arrayBuffer().then(async (b) => {
+  return copy.arrayBuffer().then(async (b) => {
     const text = await new Response(b).text();
     if (url.pathname === "/" && oldWeek(text)) return undefined;
     return unfinished(text) ? keepLate(cache, key, url.pathname, text, copy) : cache.put(key, new Response(b, copy));
-  }).catch(() => undefined));
-  return true;
+  }).catch(() => undefined);
 }
 const RSC_ERROR = /[0-9a-f]:E\{"digest":/;
 // Nor is a profile whose details are being prepared (components/ProfileView.tsx data-partial): the next visitor asks again, and a complete copy stays.
@@ -622,11 +625,12 @@ const staleFor = (ttl: number, path: string) => {
 const refreshing = new Map<string, number>();
 /** Whether this request makes the page again. A renewal Cloudflare cuts off (30 s after the answer, or out of CPU) never says that
  * it ended: a minute later another may begin, or this isolate would not renew the page for as long as it lives. */
-function claim(k: string): boolean {
+function claim(k: string): (() => void) | undefined {
   const at = refreshing.get(k);
-  if (at !== undefined && Date.now() - at < 60_000) return false;
-  refreshing.set(k, Date.now());
-  return true;
+  const now = Date.now();
+  if (at !== undefined && now - at < 60_000) return;
+  refreshing.set(k, now);
+  return () => { if (refreshing.get(k) === now) refreshing.delete(k); };
 }
 // A page served from its stored copy is made again after it has left, not beside it: rendering keeps the isolate's only thread
 // busy for a second or more (in a new isolate it first loads the page's code), and the copy waited behind it (24 Dec 2026: stored
@@ -727,38 +731,39 @@ async function refreshCopy(url: URL, headers: Headers, bot: boolean, key: Reques
     await vinextRendered();
     res = await render(again(), env, ctx, marked);
   }
-  if (store(again(), url, res, bot, key, cache, ctx)) share(env, url, res, bot || marked, cache, ctx);
-  await res.body?.cancel();
+  // Keep the renewal claim through the write. Headers or a consumed stream do not mean the copy is stored.
+  const writing = store(again(), url, res, bot, key, cache);
+  if (writing) share(env, url, res, bot || marked, cache, ctx);
+  await Promise.all([res.body?.cancel(), writing]);
 }
 
-function store(req: Request, url: URL, res: Response, bot: boolean, key: Request, cache: Cache, ctx: ExecutionContext): boolean {
-  if (isStale(res)) return false;
+function store(req: Request, url: URL, res: Response, bot: boolean, key: Request, cache: Cache): Promise<void> | null {
+  if (isStale(res)) return null;
   const m = /s-maxage=(\d+)/.exec(res.headers.get("cache-control") ?? "")
     ?? ((res.headers.get("x-vinext-cache") === "MISS" || SEARCH_ONLY.test(url.pathname)) && routeTtl(url.pathname) ? ["", String(routeTtl(url.pathname))] : null);
   const type = res.headers.get("content-type") ?? "";
   const vary = (res.headers.get("vary") ?? "").toLowerCase().split(",").map((v) => v.trim()).filter(Boolean);
   const variant = vary.includes("*") || vary.some((v) => v !== "accept-encoding" && req.headers.has(v));
-  if (res.status !== 200 || variant || res.headers.has("set-cookie") || !/^text\/(html|plain)/.test(type)) return false;
+  if (res.status !== 200 || variant || res.headers.has("set-cookie") || !/^text\/(html|plain)/.test(type)) return null;
   if (!m) { // (no-store: an answer that could not read the accepted proofs, among others)
-    if (SCIENCE.test(url.pathname)) ctx.waitUntil(res.clone().text().then((t) => keepLate(cache, key, url.pathname, t, res)).catch(() => undefined));
-    return false;
+    if (SCIENCE.test(url.pathname)) return res.clone().text().then((t) => keepLate(cache, key, url.pathname, t, res)).catch(() => undefined);
+    return null;
   }
   const bound = noStale(url.pathname) ? routeTtl(url.pathname)
     : url.pathname === "/live" ? 30 : url.pathname === "/feed" ? 60 : 600;
   const ttl = bot && bound === 600 ? CRAWLER_TTL : Math.min(Number(m[1]), bound);
-  if (!(ttl > 0)) return false;
+  if (!(ttl > 0)) return null;
   const copy = new Response(res.clone().body, res);
   copy.headers.set("cache-control", `public, max-age=${ttl + staleFor(ttl, url.pathname)}`);
   copy.headers.set(FRESH_UNTIL, String(Date.now() + ttl * 1000));
   copy.headers.delete("vary");
   copy.headers.delete("x-page-cache");
-  if (url.pathname === "/") ctx.waitUntil(copy.arrayBuffer().then(async (b) => (oldWeek(await new Response(b).text()) ? undefined : cache.put(key, new Response(b, copy)))).catch(() => undefined));
-  else if (PROFILE.test(url.pathname) || MAY_BE_UNREAD.test(url.pathname)) ctx.waitUntil(copy.arrayBuffer().then(async (b) => {
+  if (url.pathname === "/") return copy.arrayBuffer().then(async (b) => (oldWeek(await new Response(b).text()) ? undefined : cache.put(key, new Response(b, copy)))).catch(() => undefined);
+  if (PROFILE.test(url.pathname) || MAY_BE_UNREAD.test(url.pathname)) return copy.arrayBuffer().then(async (b) => {
     const text = await new Response(b).text();
     return incomplete(text) ? keepLate(cache, key, url.pathname, text, copy) : cache.put(key, new Response(b, copy));
-  }).catch(() => undefined));
-  else ctx.waitUntil(cache.put(key, copy).catch(() => undefined));
-  return true;
+  }).catch(() => undefined);
+  return cache.put(key, copy).catch(() => undefined);
 }
 
 // GET /api/problems/<id> (agents read it over and over): its answer is kept by the route for 300 s in the data centre
@@ -882,13 +887,16 @@ async function apiLive(env: unknown, ctx: ExecutionContext, cache: Cache): Promi
     copy.headers.set("cache-control", `public, max-age=${LIVE_TTL + LIVE_STALE}`);
     copy.headers.set(FRESH_UNTIL, String(Date.now() + LIVE_TTL * 1000));
     copy.headers.delete("vary");
-    ctx.waitUntil(cache.put(key, copy).catch(() => undefined));
+    const writing = cache.put(key, copy).catch(() => undefined);
+    if (hit) await writing;
+    else ctx.waitUntil(writing);
     return res;
   };
   const hit = await cache.match(key).catch(() => undefined);
   if (!hit) return make();
-  if (expired(hit) && claim(key.url)) {
-    ctx.waitUntil(make().then((r) => r.body?.cancel()).catch(() => undefined).finally(() => refreshing.delete(key.url)));
+  const release = expired(hit) && claim(key.url);
+  if (release) {
+    ctx.waitUntil(make().then((r) => r.body?.cancel()).catch(() => undefined).finally(release));
   }
   const r = new Response(hit.body, hit);
   r.headers.set("cache-control", "public, max-age=30");
@@ -935,11 +943,12 @@ async function route(req: Request, env: unknown, ctx: ExecutionContext): Promise
     const hit = await cachedPage(cache, key, url.pathname) ?? await sharedCopy(env, url, bot || marked, cache) ?? await lateCopy(cache, key, url.pathname);
     if (hit) {
       const stale = expired(hit);
-      if (stale && claim(key.url)) {
+      const release = stale && claim(key.url);
+      if (release) {
         const headers = new Headers(req.headers);
         ctx.waitUntil(afterAnswer().then(async () => { if (!(await madeMeanwhile(cache, key, url.pathname))) await refreshCopy(url, headers, bot, key, cache, env, ctx); })
           .catch(() => undefined)
-          .finally(() => refreshing.delete(key.url)));
+          .finally(release));
       }
       const r = new Response(hit.body, hit);
       r.headers.set("cache-control", "public, max-age=0, must-revalidate");
@@ -948,14 +957,18 @@ async function route(req: Request, env: unknown, ctx: ExecutionContext): Promise
       return r;
     }
     const res = thisWeekOnly(await render(req, env, ctx, marked && !bot), url.pathname);
-    const stored = store(req, url, res, bot, key, cache, ctx);
-    if (stored) share(env, url, res, bot || marked, cache, ctx);
-    if (!stored && isStale(res) && claim(key.url)) {
+    const stored = store(req, url, res, bot, key, cache);
+    if (stored) {
+      ctx.waitUntil(stored);
+      share(env, url, res, bot || marked, cache, ctx);
+    }
+    const release = !stored && isStale(res) && claim(key.url);
+    if (release) {
       // vinext's old copy goes to this visitor only; its fresh render is stored once ready
       ctx.waitUntil(vinextRendered()
         .then(() => refreshCopy(url, new Headers(req.headers), bot, key, cache, env, ctx))
         .catch(() => undefined)
-        .finally(() => refreshing.delete(key.url)));
+        .finally(release));
     }
     return res;
   }
