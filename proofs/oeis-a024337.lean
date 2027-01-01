@@ -40,18 +40,8 @@ private lemma deriv_geomNeg : d⁄dX ℚ geomNeg = -(geomNeg * geomNeg) := by
   have h := congrArg (d⁄dX ℚ) geomNeg_mul_one_add_X
   rw [Derivation.map_one_eq_zero, Derivation.leibniz, map_add, Derivation.map_one_eq_zero,
     derivative_X, zero_add] at h
-  have hmul := congrArg (· * geomNeg) h
-  simp only [zero_mul, add_mul, smul_eq_mul] at hmul
-  have ha : (1 + X : PowerSeries ℚ) * geomNeg = 1 := by
-    rw [mul_comm]; exact geomNeg_mul_one_add_X
-  calc d⁄dX ℚ geomNeg
-      = d⁄dX ℚ geomNeg * ((1 + X) * geomNeg) := by rw [ha, mul_one]
-    _ = (1 + X) * d⁄dX ℚ geomNeg * geomNeg := by ring
-    _ = -(geomNeg * 1 * geomNeg) := by
-        have : (1 + X) * d⁄dX ℚ geomNeg * geomNeg + geomNeg * 1 * geomNeg = 0 := by
-          linear_combination hmul
-        exact eq_neg_of_add_eq_zero_left this
-    _ = -(geomNeg * geomNeg) := by ring
+  simp only [smul_eq_mul] at h
+  linear_combination geomNeg * h - (d⁄dX ℚ geomNeg) * geomNeg_mul_one_add_X
 
 private lemma exp_subst_log : (exp ℚ).subst (log ℚ) = 1 + X := by
   have hlog : HasSubst (log ℚ) := HasSubst.log
@@ -75,38 +65,22 @@ private lemma exp_subst_log : (exp ℚ).subst (log ℚ) = 1 + X := by
 private lemma exp_neg_subst_log :
     subst (log ℚ) (subst (-X : PowerSeries ℚ) (exp ℚ)) = geomNeg := by
   have hnegX : HasSubst (-X : PowerSeries ℚ) := HasSubst.of_constantCoeff_zero' (by simp)
-  have hlog : HasSubst (log ℚ) := HasSubst.log
-  set eNeg : PowerSeries ℚ := subst (-X) (exp ℚ)
-  have hderiv_neg : d⁄dX ℚ eNeg = -eNeg := by
-    change d⁄dX ℚ (subst (-X) (exp ℚ)) = -subst (-X) (exp ℚ)
-    rw [derivative_subst hnegX, derivative_exp, map_neg,
-      derivative_X]
-    ring
-  have hprod : subst (log ℚ) eNeg * (1 + X) = 1 := by
+  have hp : exp ℚ * subst (-X) (exp ℚ) = 1 := by
     apply derivative.ext
-    · have hsubst_neg : subst (log ℚ) (-eNeg) =
-          -(subst (log ℚ) eNeg) := by
-        rw [← coe_substAlgHom hlog, map_neg]
-      rw [Derivation.map_one_eq_zero, Derivation.leibniz, derivative_subst hlog,
-        hderiv_neg, hsubst_neg, deriv_log_eq_geomNeg, map_add,
-        Derivation.map_one_eq_zero, derivative_X, zero_add]
+    · rw [Derivation.map_one_eq_zero, Derivation.leibniz, derivative_subst hnegX,
+        derivative_exp, map_neg, derivative_X]
       simp only [smul_eq_mul]
-      calc subst (log ℚ) eNeg * 1 +
-              (1 + X) * (-(subst (log ℚ) eNeg) * geomNeg)
-          = subst (log ℚ) eNeg * (1 - geomNeg * (1 + X)) := by ring
-        _ = 0 := by rw [geomNeg_mul_one_add_X, sub_self, mul_zero]
-    · rw [map_mul, map_one, constantCoeff_subst_zero_arg constantCoeff_log]
-      have he0 : constantCoeff eNeg = 1 := by
-        change constantCoeff (subst (-X) (exp ℚ)) = 1
-        rw [constantCoeff_subst_zero_arg (by simp : constantCoeff (-X : PowerSeries ℚ) = 0),
-          constantCoeff_exp]
-      rw [he0]
-      simp
-  calc subst (log ℚ) eNeg
-      = (subst (log ℚ) eNeg * (1 + X)) * geomNeg := by
-        rw [mul_assoc, mul_comm (1 + X) geomNeg, geomNeg_mul_one_add_X, mul_one]
-    _ = 1 * geomNeg := by rw [hprod]
-    _ = geomNeg := one_mul _
+      ring
+    · rw [map_mul, map_one, constantCoeff_exp,
+        constantCoeff_subst_zero_arg (by simp : constantCoeff (-X : PowerSeries ℚ) = 0),
+        constantCoeff_exp, mul_one]
+  have hlog : HasSubst (log ℚ) := HasSubst.log
+  have h := congrArg (subst (log ℚ)) hp
+  rw [subst_mul hlog,exp_subst_log] at h
+  have ho : subst (log ℚ) (1 : PowerSeries ℚ) = 1 := by
+    rw [← coe_substAlgHom hlog, map_one]
+  rw [ho] at h
+  exact left_inv_eq_right_inv geomNeg_mul_one_add_X h |>.symm
 
 private lemma egf_eq :
     egf = ((1 + X) * log ℚ - geomNeg * log ℚ) * C (1 / 4 : ℚ) := by
@@ -132,7 +106,7 @@ private lemma coeff_one_add_X_mul_log (n : ℕ) (hn : 2 ≤ n) :
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
   rw [add_mul, one_mul, map_add, mul_comm X, coeff_succ_mul_X,
     coeff_log, coeff_log, if_neg (by omega), if_neg (by omega)]
-  simp only [Algebra.algebraMap_self, RingHom.id_apply, add_sub_cancel]
+  simp only [Algebra.algebraMap_self, RingHom.id_apply]
   have hm0 : (m : ℚ) ≠ 0 := cast_ne_zero.mpr (by omega)
   have hm1 : ((m + 1 : ℕ) : ℚ) ≠ 0 := cast_ne_zero.mpr (by omega)
   have hp1 : (-1 : ℚ) ^ (m + 1 + 1) = -((-1 : ℚ) ^ (m + 1)) := by rw [pow_succ]; ring
@@ -188,7 +162,7 @@ private lemma a_closed_form (n : ℕ) (hn : 2 ≤ n) :
     coeff_one_add_X_mul_log n hn, coeff_geomNeg_mul_log n]
   have hfac : (n.factorial : ℚ) = (n : ℚ) * ((n - 1 : ℕ) : ℚ) * ((n - 2).factorial : ℚ) := by
     obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-    simp only [add_sub_cancel, show m + 2 - 1 = m + 1 by omega, factorial_succ]
+    simp only [show m + 2 - 1 = m + 1 by omega, factorial_succ]
     push_cast; ring
   have hn0 : (n : ℚ) ≠ 0 := cast_ne_zero.mpr (by omega)
   have hn1 : ((n - 1 : ℕ) : ℚ) ≠ 0 := cast_ne_zero.mpr (by omega)
@@ -433,3 +407,5 @@ end OMA.Proof_oeis_a024337
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a024337.main :=
   OMA.Proof_oeis_a024337.main_proof
+
+
