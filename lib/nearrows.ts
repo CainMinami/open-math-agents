@@ -78,8 +78,8 @@ function* places(text: string, want: string, bucket: Int32Array | null, from: nu
   for (let i = text.indexOf(want, from); i >= 0 && i < end; i = text.indexOf(want, i + 1)) yield i;
 }
 
-/** The rows [id, ...] of a list of arrays whose id is near `key`. `empty` when the list has no row at all. */
-export function nearRows(t: SharedText, key: string): { rows: unknown[][]; empty: boolean } | null {
+/** The rows [id, ...] of a list of arrays whose id is near `key` (exact: only `key` itself). `empty` when the list has no row at all. */
+export function nearRows(t: SharedText, key: string, exact = false): { rows: unknown[][]; empty: boolean } | null {
   const { text } = t;
   const start = valueStart(t);
   if (text.startsWith("[]}", start) && text.length === start + 3) return { rows: [], empty: true };
@@ -90,7 +90,7 @@ export function nearRows(t: SharedText, key: string): { rows: unknown[][]; empty
     for (const i of places(text, want, bucketOf(rowIndex(t, start + 1, '["', "],"), key), start + 1)) {
       // a row, not an array inside one (a solution's contributors): the first of the list, or after another row
       if (i !== start + 1 && !(text[i - 1] === "," && text[i - 2] === "]")) continue;
-      if (!ends(text[i + want.length])) continue;
+      if (exact ? text[i + want.length] !== '"' : !ends(text[i + want.length])) continue;
       const next = text.indexOf('],["', i);
       const row = JSON.parse(text.slice(i, next < 0 ? text.length - 2 : next + 1)) as unknown;
       if (!Array.isArray(row) || !isNear(row[0], key)) return null;

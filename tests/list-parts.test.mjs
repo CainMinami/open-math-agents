@@ -689,3 +689,115 @@ test("as shipped: the switch is \"1\" or \"0\", on only with the lean way that s
   if (shipped("LIST_PARTS") === "1") assert.equal(shipped("LEAN_SOLVED"), "1", "LIST_PARTS \"1\" needs LEAN_SOLVED \"1\"");
   assert.equal(shipped("LIST_PART_ROWS"), undefined, "LIST_PART_ROWS is for the tests: production cuts at lib/listparts.ts PART_ROWS");
 });
+
+test("a certificate never rebuilds an expired merged list or treats a missing copy as evidence of absence", async () => {
+  const x = await world(SMALL);
+  assert.equal(await x.lean(), "made");
+  const list = json(x.bytes(LIST)), row = list.value[0], id = row[0];
+  const visit = async (age) => { x.w.state.now = list.at + age; return x.visitor(); };
+  const fresh = await visit(299999);
+  assert.equal((await fresh.getCertificateRows(id))[0].problem_id, id);
+  assert.deepEqual(await fresh.getCertificateRows("not-in-this-list"), []);
+  assert.equal(reads(x, LIST).includes(`kv.get ${LIST}`), false);
+  assert.deepEqual(built(x), []);
+
+  x.w.kv.delete(LISTS[1]);
+  const late = await visit(300000);
+  const missing = await late.getCertificateRows(id);
+  assert.deepEqual(built(x), []);
+  assert.equal(missing, null);
+  const { bucketOf, BUCKETS } = await import("../lib/profileslice.ts");
+  x.w.kv.set(`pslice:v1:b${bucketOf("missingprofile")}`, Buffer.from(JSON.stringify({ n: BUCKETS, at: x.w.state.now, s: "1", h: {} })));
+  const profile = await late.getCertificateProfile("MissingProfile");
+  assert.equal(profile.ok, false);
+  assert.equal(x.ctl.trace.filter((s) => s === "db profile").length, 1);
+  const absent = await late.getCertificateProfile("MissingSlice");
+  assert.equal(absent.ok, false);
+  assert.equal(x.ctl.trace.filter((s) => s === "db profile").length, 2);
+  assert.deepEqual(built(x), []);
+
+  // A positive exact database row is decisive, even when its family has other rows. A miss is not.
+  const source = ["target", "Author", null, null, 0, "g:7", 1, "2026-12-01T10:00:00Z"];
+  const read = async (value, age = 299999) => {
+    const db = await visit(300000);
+    x.w.kv.set(LISTS[1], Buffer.from(JSON.stringify({ at: x.w.state.now - age, value })));
+    const got = await db.getCertificateRows("target");
+    assert.deepEqual(built(x), []);
+    return got;
+  };
+  const child = ["target.R1.H1", ...source.slice(1)];
+  assert.deepEqual((await read([child, source])).map((s) => s.handle), ["Author"]);
+  for (const bad of [[], [child], [source, source], [source.slice(0, 7)]]) assert.equal(await read(bad), null);
+  assert.equal(await read([source], 300000), null);
+  assert.equal(await read([source], -1000), null);
+  x.w.kv.delete(LISTS[1]);
+  const cold = await x.visitor();
+  x.w.kv.delete(LISTS[0]);
+  assert.equal(await cold.getStepTree("target", false, true), null);
+  assert.equal(x.ctl.trace.includes("db steps_compact"), false);
+});
+
+test("a fresh profile cache cannot rule out a later proof from a newer solved list", async () => {
+  const x = await world(SMALL);
+  assert.equal(await x.lean(), "made");
+  const { bucketOf, BUCKETS } = await import("../lib/profileslice.ts");
+  const at = dateOf(x.bytes(INDEX)), handle = "NewProof";
+  const setSlice = (date) => x.w.kv.set(`pslice:v1:b${bucketOf(handle.toLowerCase())}`,
+    Buffer.from(JSON.stringify({ n: BUCKETS, at: date, s: "1", h: {} })));
+  const profile = { handle, solutions: [], events: [], live: [], firstSeen: null, claims: 0 };
+  x.w.db.set("profile?" + JSON.stringify({ handle }), Buffer.from(JSON.stringify(profile)));
+  const visit = await x.visitor();
+  setSlice(at - 180_000);
+  assert.equal((await visit.getProfileRead(handle)).ok, true);
+  await settle();
+  assert.equal((await visit.getCertificateProfile(handle)).ok, false, "profile cache hides the age of its input");
+  // The reader can have a newer index than a subsequent KV read.
+  const id = json(SMALL.db.get("solved_compact?{}"))[0][0];
+  assert.ok((await visit.getCertificateRows(id)).some((s) => s.problem_id === id));
+  const saved = [INDEX, LIST].filter((k) => x.bytes(k)).map((k) => [k, x.bytes(k)]);
+  for (const [k] of saved) redate(x, k, at - 180_000);
+  x.w.state.now += 31_000;
+  assert.equal((await visit.getCertificateProfile(handle)).ok, false, "the newer index already read still counts");
+  for (const [k, v] of saved) x.w.kv.set(k, v);
+  setSlice(at);
+  x.w.state.now += 60_000; // past the per-handle slice memo and the KV read cache
+  assert.equal((await visit.getCertificateProfile(handle)).ok, true, "same generation, complete negative");
+  x.w.state.now = at + 300_000;
+  assert.equal((await visit.getCertificateProfile(handle)).ok, false, "exactly five minutes");
+  assert.deepEqual(built(x), []);
+});
+
+test("a background refresh cannot date a certificate's stale negative profile", async () => {
+  const x = await world(SMALL);
+  assert.equal(await x.lean(), "made");
+  const { bucketOf, BUCKETS } = await import("../lib/profileslice.ts");
+  const at = dateOf(x.bytes(INDEX)), handle = "NewProof";
+  const set = (solutions) => x.w.db.set("profile?" + JSON.stringify({ handle }),
+    Buffer.from(JSON.stringify({ handle, solutions, events: [], live: [], firstSeen: null, claims: 0 })));
+  x.w.state.now = at - 300_000;
+  set([]);
+  await (await x.visitor()).getProfileCopy(handle);
+  await settle();
+  x.w.state.now = at;
+  x.w.kv.set(`pslice:v1:b${bucketOf(handle.toLowerCase())}`,
+    Buffer.from(JSON.stringify({ n: BUCKETS, at, s: "1", h: {} })));
+  set([{ problem_id: "target", pr_url: "https://github.com/example/demo/pull/42", points: 0, created_at: new Date(at).toISOString() }]);
+  const visit = await x.visitor(false);
+  const old = await visit.getCertificateProfile(handle);
+  assert.deepEqual(old.value.solutions, []);
+  assert.equal(old.ok, false, "the newer date belongs to the refreshed object");
+  await settle();
+  assert.equal((await visit.getCertificateProfile(handle)).value.solutions[0].problem_id, "target");
+});
+
+test("an older whole cannot disprove a certificate when a newer part is missing", async () => {
+  const x = await world(SMALL);
+  assert.equal(await x.lean(), "made");
+  const { at, value } = json(x.bytes(LIST)), id = value[0][0];
+  const visit = await x.visitor();
+  for (const k of partKeys(x)) x.w.kv.delete(k);
+  x.w.kv.delete(LISTS[1]);
+  x.w.kv.set(LIST, Buffer.from(JSON.stringify({ at: at - 180_000, value: value.slice(1) })));
+  assert.equal(await visit.getCertificateRows(id), null);
+  assert.deepEqual(built(x), []);
+});

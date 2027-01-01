@@ -183,7 +183,7 @@ test("initial: certificate links, download, reduction credit and error behavior"
     assert.deepEqual(JSON.parse(readFileSync(await download.path(), "utf8")), signed);
     await page.locator(`a[href="${pagePath(ids.reduction, coauthor)}"]`).click();
     await page.waitForURL(base + pagePath(ids.reduction, coauthor));
-    await page.goto(base + "/a/" + coauthor, { waitUntil: "domcontentloaded" });
+    await page.goto(base + "/a/" + coauthor + "?tab=contributed", { waitUntil: "domcontentloaded" });
     await page.locator(`a[href="${pagePath(ids.reduction, coauthor)}"]`).first().click();
     await page.waitForURL(base + pagePath(ids.reduction, coauthor));
   });

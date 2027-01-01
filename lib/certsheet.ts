@@ -2,7 +2,7 @@ import "server-only";
 import { getProblem, META, settledEntry } from "@/lib/catalog";
 import { certificateFor, CertificateUnavailable, isSiteKey, sealOf } from "@/lib/cert";
 import { buildSheet, REDUCTION_STATUSES, SOLUTION_STATUSES, sheetFacts, statusLine, type CertSheet, type SheetInput, type SheetStatus } from "@/lib/certsheet-core";
-import { getContributionsOrNull, getSolved, getStepTree } from "@/lib/db";
+import { getContributionsOrNull, getCertificateRows, getStepTree } from "@/lib/db";
 import { outcomeOf, type Outcome } from "@/lib/outcome";
 import { REPO_URL, SITE } from "@/lib/site";
 import { rootProblem } from "@/lib/stepinfo";
@@ -79,14 +79,14 @@ async function ofSolution(s: Issued): Promise<SheetRead> {
 /** "The records do not credit this person" may be said only when the records were read: a database that does not answer, an
  * empty list or a list that lags behind the credits is "try again", never a no. (Both reads were just made: cached.) */
 async function absent(id: string, handle: string, kind: "solution" | "reduction"): Promise<SheetRead> {
-  const [shares, solved] = await Promise.all([getContributionsOrNull(id), getSolved()]);
+  const [shares, solved] = await Promise.all([getContributionsOrNull(id), getCertificateRows(id)]);
   const lags = kind === "solution" && shares?.some((c) => c.handle.toLowerCase() === handle.toLowerCase());
-  return { state: shares === null || !solved.length || lags ? "unavailable" : "none" };
+  return { state: shares === null || !solved || lags ? "unavailable" : "none" };
 }
 
 async function ofReduction(id: string, handle: string): Promise<SheetRead> {
   const target = REDUCTION_ID.exec(id)![1];
-  const tree = await getStepTree(target);
+  const tree = await getStepTree(target, false, true);
   if (!tree) return { state: "unavailable" };
   const steps = tree.steps.filter((x) => x.reduction === id), first = steps[0];
   if (!first) return absent(target, handle, "reduction");

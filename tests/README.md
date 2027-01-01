@@ -85,6 +85,7 @@ Use the same absolute `CERT_ARTIFACTS` scratch directory throughout.
 
     node scripts/seed_d1.mjs --local http://127.0.0.1:3123
     node scripts/seed_d1.mjs --local http://127.0.0.1:3123 --part mo
+    node tests/certificate-fixture.mjs seed
     node --test --test-name-pattern='^initial:' tests/certificate.test.mjs
 
 To reproduce the original bug, use the original application code with the same

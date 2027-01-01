@@ -932,14 +932,21 @@ export type StepTree = { steps: Step[]; statements: boolean };
  * 2026: 2,069 steps are answered; Erdos1052, over 12,000 and 15 MB on 16 Dec, was not, and showed as "no steps"). */
 export const STATEMENTS_MAX = 3000;
 /** getSteps(parent), or null when neither the list nor the database could be read: never "no steps" for a failed read. */
-export async function getStepTree(parent: string, fresh = false): Promise<StepTree | null> {
+export async function getStepTree(parent: string, fresh = false, copiesOnly = false): Promise<StepTree | null> {
   if (!deskOnline) return { steps: [], statements: true };
   const ttl = fresh ? 60 : 600;
   // The shared list of every step (one KV copy worldwide) says whether anything hangs under this id: most problems
   // have no steps, and their pages then skip the per-problem read. An empty or failed list decides nothing.
   // Only the rows near this id are parsed when the list is at hand as text (lib/nearrows.ts).
   const near = await stepsNear(parent, ttl);
-  const all = near ? near.rows : await getStepRows(ttl);
+  // A certificate request must not load the entire step catalogue on a miss.
+  let all: (StepRow | Step)[];
+  if (near) all = near.rows;
+  else if (copiesOnly && liveCopyOn() && listPartsOn()) {
+    const held = MEM.get(STEPS_COMPACT);
+    if (!held || Date.now() - held.at >= ttl * 1000 || !Array.isArray(held.value)) return null;
+    all = held.value;
+  } else all = await getStepRows(ttl);
   if ((near ? !near.empty : all.length) && !snapshotTouchesStep(all, parent)) return { steps: [], statements: true };
   const listed = rowsUnder(all, parent);
   if (listed.length <= STATEMENTS_MAX) {
@@ -1699,6 +1706,28 @@ async function lastWhole(handle: string): Promise<{ at: number; value: Profile }
   const e = await edgeCache()?.match(jsonCacheRequest(profileKey(handle))).then((r) => (r ? r.json() : null)).catch(() => null) as { at?: unknown; value?: Profile | null } | null | undefined;
   return e && typeof e.at === "number" && e.value && !e.value.partial ? { at: e.at, value: e.value } : null;
 }
+/** The time we cached a whole profile says nothing about the age of its ledger slice, or even
+ * whether the database answered. Reuse a matching proof, but check both sources before saying no. */
+export async function getCertificateProfile(handle: string, matches?: (s: Profile["solutions"][number]) => boolean): Promise<{ value: Profile | null; ok: boolean }> {
+  if (!liveCopyOn() || !listPartsOn()) return getProfileRead(handle);
+  const last = await lastWhole(handle);
+  const fresh = (at: number) => at <= Date.now() && Date.now() - at < MERGE_TTL;
+  if (last && fresh(last.at) && matches && last.value.solutions.some(matches)) return { value: last.value, ok: true };
+  const profile = profileDb(handle);
+  const slice = await profileFromSlice(handle, profile).catch(() => null);
+  if (!slice) return { value: await profile, ok: false };
+  if (matches && slice.value?.solutions.some(matches)) return { value: slice.value, ok: true };
+  // The light publisher covers only some handles each run. Even a recent slice may predate
+  // the latest list. Check its index and the single copy by date only, never rebuild either.
+  const listAt = slice.asked && fresh(slice.at) ? await listCopyAt() : 0;
+  // api() can return an old profile while a background refresh updates the key. Its newer
+  // date belongs only to the refreshed object.
+  const source = await profile, cached = MEM.get(`profile?${JSON.stringify({ handle })}`);
+  // KV may still answer an older date than the one the certificate reader just saw.
+  const newest = Math.max(listAt, heldAt(SOLVED_KEY), heldAt(partsKey(SOLVED_KEY)));
+  const ok = listAt > 0 && slice.at >= newest && fresh(slice.at) && !!cached && cached.value === source && fresh(cached.at);
+  return { value: slice.value, ok };
+}
 /** For /compare, which never builds anything. The profile, from the stored slice the person's own page is made from, and when that was made;
  * null without one, or when the database did not answer (it gives every name a profile, empty or not): the slice alone may show less. The board: its last stored copy, whatever its age (boardMadeAt tells). */
 export const getProfileCopy = (handle: string) => profileFromSlice(handle).then((r) => (r?.asked ? r : null)).catch((e) => { console.error("compare", handle, e); return null; });
@@ -1744,9 +1773,9 @@ function joinProfiles(p: Profile, last: Profile, prKey: (url: string) => string)
     events: join(p.events, last.events, (e) => `${e.kind} ${e.problem_id} ${Date.parse(e.created_at)}`), claims: Math.max(p.claims, last.claims),
     firstSeen: [p.firstSeen, last.firstSeen].filter((x): x is string => !!x).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null, ...(compensation.length ? { compensation } : {}) };
 }
-async function profileFromSlice(handle: string): Promise<{ value: Profile | null; ok: true; at: number; asked: boolean } | null> {
+async function profileFromSlice(handle: string, profile = profileDb(handle)): Promise<{ value: Profile | null; ok: true; at: number; asked: boolean } | null> {
   const K = await import("@/lib/profileslicekv");
-  const [p, s] = await Promise.all([profileDb(handle), K.readProfileSlice(handle)]);
+  const [p, s] = await Promise.all([profile, K.readProfileSlice(handle)]);
   if (!s) return null;
   const { applyProfileSlice } = await import("@/lib/ledgercore");
   const { needsEscrow } = await import("@/lib/profileslice");
@@ -2200,9 +2229,14 @@ export async function getSolvedNearKept(id: string): Promise<{ rows: Solved[]; a
 /** getSolved() for a reader that only looks at the problem, steps and siblings of `id`. old: a page that gives the date (solvedAsOf) takes the
  * last copy, up to KEPT_FOR old, rather than build the ledger; the desk and the certificates do not. */
 export async function getSolvedNear(id: string, old = false): Promise<Solved[]> {
+  return (await solvedNearCopy(id, old, false)) ?? getSolved();
+}
+
+async function solvedNearCopy(id: string, old: boolean, exact: boolean): Promise<Solved[] | null> {
   const key = nearKey(id);
   const pick = (t: SharedText) => {
-    const near = nearRows(t, key);
+    const near = nearRows(t, exact ? id : key, exact);
+    if (exact && near?.empty) return null;
     if (near && !near.empty) shownCopy(t);
     return near?.rows ?? null;
   };
@@ -2212,10 +2246,56 @@ export async function getSolvedNear(id: string, old = false): Promise<Solved[]> 
   if (local) return local;
   const parted = listPartsOn() ? await fromParts(MERGE_TTL, pick, key) : null;
   if (parted) return parted.rows;
+  // If a part is unavailable, an older whole list cannot rule out a more recent proof.
+  const indexAt = () => exact && listPartsOn() ? heldAt(partsKey(SOLVED_KEY)) : 0;
+  const before = indexAt();
   const t = await sharedCopy<Solved[]>(SOLVED_KEY, 300, solvedKeep());
-  if (t && "value" in t) return expandSolvedSnapshot(t.value);
+  const minimum = Math.max(before, indexAt());
+  if (minimum && t) {
+    const at = "value" in t ? heldAt(SOLVED_KEY) : t.at;
+    if (at < minimum || ("value" in t && heldValue(SOLVED_KEY, at) !== t.value)) return null;
+  }
+  if (t && "value" in t) return exact && !t.value.length ? null : expandSolvedSnapshot(t.value);
   const rows = t && pick(t);
-  return rows ? expandSolvedSnapshot(rows) : getSolved();
+  return rows ? expandSolvedSnapshot(rows) : null;
+}
+
+/** A certificate must not rebuild the ledger. [] means the merged list was read and does not have
+ * this id. null means we cannot tell. A database row wins over the ledger (extraCredits, mergeSolved):
+ * only its points can change, and those aren't certified. Never infer absence from the database alone. */
+export async function getCertificateRows(id: string): Promise<Solved[] | null> {
+  const rows = await solvedNearCopy(id, false, true);
+  if (rows) return rows;
+  if (!deskOnline) return []; // catalogue-only installation: keep the offline response
+  if (!liveCopyOn() || !listPartsOn()) {
+    const all = await getSolved();
+    return all.length ? all : null;
+  }
+  const t = await certificateDbCopy();
+  if (!t || t.at > Date.now() || Date.now() - t.at >= MERGE_TTL) return null;
+  const matches = nearRows(t, id, true)?.rows;
+  if (matches?.length !== 1) return null;
+  const [r] = matches;
+  if (r.length < 8 || r.length > 9 || typeof r[1] !== "string" || !r[1] ||
+      ![r[2], r[3]].every((v) => v === null || typeof v === "string") ||
+      ![0, 1, "proof", "disproof"].includes(r[4] as number | string) || typeof r[5] !== "string" || !r[5] ||
+      typeof r[6] !== "number" || typeof r[7] !== "string" || !Number.isFinite(Date.parse(r[7])) ||
+      (r[8] != null && (!Array.isArray(r[8]) || !r[8].every((v) => typeof v === "string")))) return null;
+  return expandSolvedSnapshot(matches);
+}
+
+// Share the text only while it is being read. No full-list RPC, no re-dating and no write to the merged cache.
+const CERTIFICATE_FLIGHT = new Map<string, Flight>();
+async function certificateDbCopy(): Promise<SharedText | null> {
+  const key = `v1:${SOLVED_FN}?{}`;
+  const running = joinFlight(CERTIFICATE_FLIGHT, key, certificateDbCopy);
+  if (running) return running;
+  const store = kv();
+  if (!store) return null;
+  const p = store.get(key, { type: "text", cacheTtl: 30 }).then(sharedText, () => null)
+    .finally(() => { if (CERTIFICATE_FLIGHT.get(key)?.p === p) CERTIFICATE_FLIGHT.delete(key); });
+  CERTIFICATE_FLIGHT.set(key, { p, at: Date.now() });
+  return p;
 }
 /** (LIVE_COPY) What `pick` finds in the text of the last solved list, or the whole list when this isolate has it parsed; null without a copy. */
 async function oldSolved(pick: (t: SharedText) => unknown[] | null, near?: string): Promise<Solved[] | null> {

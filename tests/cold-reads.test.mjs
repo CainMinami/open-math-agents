@@ -9,7 +9,7 @@ test("each page asks for the part it shows", () => {
   const board = read("app/board/page.tsx"), prizes = read("app/prizes/page.tsx"), cert = read("lib/cert.ts"), problem = read("app/p/[id]/page.tsx");
   assert.ok(/getStepRows\(\)/.test(board) && !/getSteps\(\)/.test(board));
   assert.ok(/getSolvedWhere\(/.test(prizes) && !/getSolved\(\)/.test(prizes));
-  assert.ok(/getSolvedNear\(problemId\)/.test(cert) && !/getSolved\(\)/.test(cert));
+  assert.ok(/getCertificateRows\(problemId\)/.test(cert) && !/getSolved\(\)/.test(cert));
   // a problem's history is asked for with its statement
   assert.ok(problem.indexOf("soft(isActive(id), true)") < problem.lastIndexOf("await getFullOnce(id)"));
 });
