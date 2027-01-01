@@ -6,6 +6,8 @@ namespace DigitProof
 
 open OMA.S_oeis_a078671 renaming countSublist → hits, a → seqA
 
+open Nat renaming digitsAppend → digA, ofDigits → ofD
+
 lemma hits_finset (p s : List ℕ) :
     hits p s = ((Finset.range (s.length + 1)).filter (fun i => p <+: s.drop i)).card := by
   unfold hits
@@ -73,12 +75,12 @@ lemma hits_eq_scan (p s : List ℕ) : hits p s = scan p s := by
 
 
 lemma digit_step (w n : ℕ) :
-    Nat.digitsAppend 10 (w+1) n = n % 10 :: Nat.digitsAppend 10 w (n / 10) := by
+    digA 10 (w+1) n = n % 10 :: digA 10 w (n / 10) := by
   by_cases hn : n = 0
   · subst n
-    simp [Nat.digitsAppend, List.replicate_succ]
+    simp [digA, List.replicate_succ]
   · have he := Nat.digits_eq_cons_digits_div (by decide : 1 < 10) hn
-    simp only [Nat.digitsAppend, he, List.cons_append, List.length_cons, Nat.succ_sub_succ_eq_sub]
+    simp only [digA, he, List.cons_append, List.length_cons, Nat.succ_sub_succ_eq_sub]
 
 def positions (m p : ℕ) : ℕ → ℕ → ℕ
   | 0, _ => 0
@@ -91,14 +93,14 @@ lemma step (m p w n : ℕ) :
   rfl
 
 lemma scalar_iff_prefix (p : List ℕ) (hp : ∀ x ∈ p, x < 10)
-    (hpv : 10 ^ (p.length - 1) ≤ Nat.ofDigits 10 p) (w n : ℕ) (hn : n < 10 ^ w) :
-    n % 10 ^ p.length = Nat.ofDigits 10 p ↔ p <+: Nat.digitsAppend 10 w n := by
-  let s := Nat.digitsAppend 10 w n
+    (hpv : 10 ^ (p.length - 1) ≤ ofD 10 p) (w n : ℕ) (hn : n < 10 ^ w) :
+    n % 10 ^ p.length = ofD 10 p ↔ p <+: digA 10 w n := by
+  let s := digA 10 w n
   have hlen : s.length = w := Nat.length_digitsAppend (by decide) w hn
   have hd : ∀ x ∈ s, x < 10 := fun x => Nat.lt_of_mem_digitsAppend (by decide) w x
-  have hs : Nat.ofDigits 10 s = n := by
-    simp only [s, Nat.digitsAppend, Nat.ofDigits_append_replicate_zero, Nat.ofDigits_digits]
-  change n % 10 ^ p.length = Nat.ofDigits 10 p ↔ p <+: s
+  have hs : ofD 10 s = n := by
+    simp only [s, digA, Nat.ofDigits_append_replicate_zero, Nat.ofDigits_digits]
+  change n % 10 ^ p.length = ofD 10 p ↔ p <+: s
   by_cases hw : p.length ≤ w
   · have hl : (s.take p.length).length = p.length := by simp [hlen, min_eq_left hw]
     rw [← hs, Nat.ofDigits_mod_pow_eq_ofDigits_take _ (by decide) _ hd, List.prefix_iff_eq_take]
@@ -114,14 +116,14 @@ lemma scalar_iff_prefix (p : List ℕ) (hp : ∀ x ∈ p, x < 10)
     exact ⟨fun he => by omega, fun h => (hw (h.length_le.trans_eq hlen)).elim⟩
 
 lemma positions_eq_scan (p : List ℕ) (hp : ∀ x ∈ p, x < 10)
-    (hpv : 10 ^ (p.length - 1) ≤ Nat.ofDigits 10 p) (w n : ℕ) (hn : n < 10 ^ w) :
-    positions (10 ^ p.length) (Nat.ofDigits 10 p) w n =
-      scan p (Nat.digitsAppend 10 w n) := by
+    (hpv : 10 ^ (p.length - 1) ≤ ofD 10 p) (w n : ℕ) (hn : n < 10 ^ w) :
+    positions (10 ^ p.length) (ofD 10 p) w n =
+      scan p (digA 10 w n) := by
   induction w generalizing n with
   | zero =>
-    have hne : p ≠ [] := by rintro rfl; simp [Nat.ofDigits] at hpv
+    have hne : p ≠ [] := by rintro rfl; simp [ofD] at hpv
     have hz : n = 0 := by simpa using hn
-    simp [positions, scan, Nat.digitsAppend, hz, hne]
+    simp [positions, scan, digA, hz, hne]
   | succ w ih =>
     have hd : n / 10 < 10 ^ w :=
       (Nat.div_lt_iff_lt_mul (by decide)).2 (by simpa [pow_succ] using hn)
@@ -166,23 +168,23 @@ lemma fermat_eq (n : ℕ) : fermat n = 2 ^ (2 ^ n) + 1 := by
   simp [fermat, Nat.shiftLeft_eq]
 
 
-def chunkPower (i : ℕ) : ℕ := radix 11 ^ i
+def chunkPower (i : ℕ) : ℕ := radix 12 ^ i
 
-lemma chunkPower_eq (i : ℕ) : chunkPower i = 10 ^ (262144 * i) := by
-  rw [chunkPower, radix, ← pow_mul, show (128 : ℕ) * 2 ^ 11 = 262144 from rfl]
+lemma chunkPower_eq (i : ℕ) : chunkPower i = 10 ^ (524288 * i) := by
+  rw [chunkPower, radix, ← pow_mul, show (128 : ℕ) * 2 ^ 12 = 524288 from rfl]
 
-def window (m i n : ℕ) : ℕ := n / chunkPower i % (radix 11 * m)
+def window (m i n : ℕ) : ℕ := n / chunkPower i % (radix 12 * m)
 
 def total (m p n : ℕ) : ℕ → ℕ
   | 0 => 0
-  | i + 1 => total m p n i + blocks m p 11 (window m i n)
+  | i + 1 => total m p n i + blocks m p 12 (window m i n)
 
-lemma total_eq (m p n i : ℕ) : total m p n i = positions m p (262144 * i) n := by
+lemma total_eq (m p n i : ℕ) : total m p n i = positions m p (524288 * i) n := by
   induction i with
   | zero => simp [total, positions]
   | succ i ih =>
     rw [total, ih, blocks_eq, window, chunkPower_eq, radix, positions_mod, Nat.mul_succ,
-      positions_append, show (128 : ℕ) * 2 ^ 11 = 262144 from rfl]
+      positions_append, show (128 : ℕ) * 2 ^ 12 = 524288 from rfl]
 
 lemma less_decimal (a b c : ℕ) (hc : 0 < c)
     (h1 : a+1 ≤ 93 * c) (h2 : 28 * c ≤ b) : (2 : ℕ) ^ a + 1 < 10 ^ b := by
@@ -200,41 +202,29 @@ lemma less_decimal (a b c : ℕ) (hc : 0 < c)
 
 lemma extend {m p k i v : ℕ}
     (old : total m p (fermat k) i = v) (w : ℕ)
-    (h : blocks m p 11 (window m i (fermat k)) = w := by decide +kernel) :
+    (h : blocks m p 12 (window m i (fermat k)) = w := by decide +kernel) :
     total m p (fermat k) (i+1) = v+w := by rw [total,old,h]
 
--- Each group reuses its predecessor and checks the new windows individually.
+-- Check one 524288-digit window per kernel call, reusing the preceding count.
 lemma sum25_0 : total 100 97 (fermat 25) 0 = 0 := rfl
 
 set_option maxHeartbeats 0 in
-lemma sum25_8 : total 100 97 (fermat 25) 8 = 20857 :=
-  extend (extend (extend (extend (extend (extend (extend (extend sum25_0 2581) 2586) 2642) 2596) 2614) 2597) 2702) 2539
+lemma sum25_4 : total 100 97 (fermat 25) 4 = 20857 :=
+  extend (extend (extend (extend sum25_0 5167) 5238) 5211) 5241
 
 lemma sum26_0 : total 1000 101 (fermat 26) 0 = 0 := rfl
 
 set_option maxHeartbeats 0 in
-lemma sum26_13 : total 1000 101 (fermat 26) 13 = 3508 :=
-  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_0 246) 272) 279) 271) 267) 289) 247) 273) 282) 279) 268) 270) 265
+lemma sum26_13 : total 1000 101 (fermat 26) 13 = 6826 :=
+  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_0 518) 550) 556) 520) 561) 538) 529) 530) 515) 479) 516) 512) 502
 
 set_option maxHeartbeats 0 in
-lemma sum26_26 : total 1000 101 (fermat 26) 26 = 6826 :=
-  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_13 264) 257) 273) 262) 253) 248) 231) 261) 255) 251) 261) 262) 240
+lemma sum26_26 : total 1000 101 (fermat 26) 26 = 13762 :=
+  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_13 522) 527) 539) 543) 530) 522) 532) 494) 526) 561) 520) 553) 567
 
 set_option maxHeartbeats 0 in
-lemma sum26_39 : total 1000 101 (fermat 26) 39 = 10272 :=
-  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_26 275) 247) 252) 275) 290) 249) 270) 273) 247) 283) 268) 254) 263
-
-set_option maxHeartbeats 0 in
-lemma sum26_52 : total 1000 101 (fermat 26) 52 = 13762 :=
-  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_39 269) 250) 244) 246) 280) 289) 272) 246) 274) 267) 286) 283) 284
-
-set_option maxHeartbeats 0 in
-lemma sum26_65 : total 1000 101 (fermat 26) 65 = 17182 :=
-  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_52 255) 259) 256) 258) 266) 279) 233) 255) 273) 293) 280) 256) 257
-
-set_option maxHeartbeats 0 in
-lemma sum26_78 : total 1000 101 (fermat 26) 78 = 20382 :=
-  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_65 287) 259) 239) 256) 259) 253) 286) 279) 265) 274) 262) 266) 15
+lemma sum26_39 : total 1000 101 (fermat 26) 39 = 20382 :=
+  extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend (extend sum26_26 514) 514) 545) 488) 566) 536) 544) 498) 515) 539) 544) 536) 281
 
 lemma positions_zero_input (m p width : ℕ) (hp : p ≠ 0) : positions m p width 0 = 0 := by
   induction width with
@@ -242,17 +232,17 @@ lemma positions_zero_input (m p width : ℕ) (hp : p ≠ 0) : positions m p widt
   | succ k ih => simp [step, Ne.symm hp, ih]
 
 lemma positions_standard_digits (p : List ℕ) (hp : ∀ x ∈ p, x < 10)
-    (hpv : 10 ^ (p.length - 1) ≤ Nat.ofDigits 10 p) (w n : ℕ) (hn : n < 10 ^ w) :
-    positions (10 ^ p.length) (Nat.ofDigits 10 p) w n =
+    (hpv : 10 ^ (p.length - 1) ≤ ofD 10 p) (w n : ℕ) (hn : n < 10 ^ w) :
+    positions (10 ^ p.length) (ofD 10 p) w n =
       scan p (Nat.digits 10 n) := by
   let len := (Nat.digits 10 n).length
   have hn' := Nat.lt_base_pow_length_digits (m := n) (by decide : 1 < 10)
   have hlen : len ≤ w := (Nat.digits_length_le_iff (by decide) _).2 hn
   have hq : n / 10 ^ len = 0 := Nat.div_eq_of_lt hn'
-  have hp0 : Nat.ofDigits 10 p ≠ 0 := ne_of_gt ((by positivity : 0 < 10 ^ (p.length - 1)).trans_le hpv)
+  have hp0 : ofD 10 p ≠ 0 := ne_of_gt ((by positivity : 0 < 10 ^ (p.length - 1)).trans_le hpv)
   rw [← Nat.add_sub_of_le hlen, positions_append, hq, positions_zero_input _ _ _ hp0, Nat.add_zero,
     positions_eq_scan p hp hpv len n hn']
-  simp [len, Nat.digitsAppend]
+  simp [len, digA]
 
 lemma term_value (n q w : ℕ) (hq : Nat.nth Nat.Prime (n - 1) = q)
     (hpv : 10 ^ ((Nat.digits 10 q).length - 1) ≤ q) (hn : fermat n < 10 ^ w) :
@@ -260,7 +250,7 @@ lemma term_value (n q w : ℕ) (hq : Nat.nth Nat.Prime (n - 1) = q)
   unfold seqA
   rw [hq, ← fermat_eq]
   rw [hits_reverse, List.reverse_reverse, hits_eq_scan]
-  have hv : 10 ^ ((Nat.digits 10 q).length - 1) ≤ Nat.ofDigits 10 (Nat.digits 10 q) := by
+  have hv : 10 ^ ((Nat.digits 10 q).length - 1) ≤ ofD 10 (Nat.digits 10 q) := by
     simpa only [Nat.ofDigits_digits] using hpv
   have h := positions_standard_digits (Nat.digits 10 q)
     (fun d hd => Nat.digits_lt_base (by decide) hd) hv w (fermat n) hn
@@ -274,24 +264,24 @@ lemma index26 : Nat.nth Nat.Prime (26 - 1) = 101 := by
   have h : Nat.count Nat.Prime 101 = 25 := by decide +kernel
   simpa only [h] using Nat.nth_count (by decide : Nat.Prime 101)
 
-lemma threshold25 : fermat 25 < 10 ^ (262144 * 39) := by
+lemma threshold25 : fermat 25 < 10 ^ (524288 * 20) := by
   rw [fermat_eq]
-  exact less_decimal _ _ 360801 (by norm_num) (by norm_num) (by norm_num)
+  exact less_decimal _ _ 360801 (by decide) (by decide) (by decide)
 
-lemma threshold26 : fermat 26 < 10 ^ (262144 * 78) := by
+lemma threshold26 : fermat 26 < 10 ^ (524288 * 39) := by
   rw [fermat_eq]
-  exact less_decimal _ _ 721601 (by norm_num) (by norm_num) (by norm_num)
+  exact less_decimal _ _ 721601 (by decide) (by decide) (by decide)
 
 lemma from_counts
-    (h25 : total 100 97 (fermat 25) 8 = 20857)
-    (h26 : total 1000 101 (fermat 26) 78 = 20382) :
+    (h25 : total 100 97 (fermat 25) 4 = 20857)
+    (h26 : total 1000 101 (fermat 26) 39 = 20382) :
     seqA 26 < seqA 25 := by
-  have hlow := term_value 25 97 _ index25 (by exact of_decide_eq_true rfl) threshold25
-  have hupp := term_value 26 101 _ index26 (by exact of_decide_eq_true rfl) threshold26
-  change seqA 25 = positions 100 97 (262144 * 39) (fermat 25) at hlow
-  change seqA 26 = positions 1000 101 (262144 * 78) (fermat 26) at hupp
+  have hlow := term_value 25 97 _ index25 (by decide +kernel) threshold25
+  have hupp := term_value 26 101 _ index26 (by decide +kernel) threshold26
+  change seqA 25 = positions 100 97 (524288 * 20) (fermat 25) at hlow
+  change seqA 26 = positions 1000 101 (524288 * 39) (fermat 26) at hupp
   rw [total_eq] at h25 h26
-  rw [hupp, h26, hlow, show 262144 * 39 = 262144 * 8 + 262144 * 31 by rfl, positions_append, h25]
+  rw [hupp, h26, hlow, show 524288 * 20 = 524288 * 4 + 524288 * 16 by rfl, positions_append, h25]
   omega
 
 end DigitProof
@@ -299,4 +289,4 @@ end DigitProof
 open DigitProof in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a078671.main) := by
   intro h
-  exact (not_le_of_gt (from_counts sum25_8 sum26_78)) (h.1 25 (by norm_num))
+  exact (not_le_of_gt (from_counts sum25_4 sum26_39)) (h.1 25 (by norm_num))
