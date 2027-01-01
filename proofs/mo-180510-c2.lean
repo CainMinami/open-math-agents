@@ -1,5 +1,6 @@
 import OMAStatements.S_mo_180510_c2
 
+section
 open CategoryTheory Limits Order OrderDual
 
 /-!
@@ -13,232 +14,101 @@ namespace ChainExample
 
 abbrev A := LowerSet ℕᵒᵈ
 abbrev B := ℕ → LowerSet Bool
-abbrev D := ℕ → Prop
 
 -- Edge n runs from n (true) to n+1 (false), in the dual order.
-def vertex (n : ℕ) (b : Bool) := if b then n else n + 1
-
 def edges : FrameHom A B where
-  toFun U n := ⟨{b | toDual (vertex n b) ∈ U}, by
-    intro b a h hb
-    apply U.lower _ hb
-    change vertex n b ≤ vertex n a
-    cases a <;> cases b <;> simp_all [vertex]
-    exact absurd h (by decide)⟩
-  map_inf' _ _ := by funext n; exact SetLike.ext fun b => Iff.rfl
-  map_top' := by funext n; exact SetLike.ext fun b => Iff.rfl
-  map_sSup' S := by
-    funext n
-    apply SetLike.ext
-    intro b
-    change toDual (vertex n b) ∈ sSup S ↔ _
-    simp [sSup_apply, LowerSet.mem_sSup_iff]
-    rfl
-
-def endpoint (i : ℕ → ℕ) (b : Bool) : FrameHom B D where
-  toFun V n := b ∈ V (i n)
+  toFun U n := ⟨{b | toDual (n+1-b.toNat) ∈ U}, fun b c h =>
+    U.lower (Nat.sub_le_sub_left (by decide +revert) _)⟩
   map_inf' _ _ := rfl
   map_top' := rfl
-  map_sSup' S := by
-    funext n
+  map_sSup' _ := by
+    funext
+    ext
     simp [sSup_apply]
 
-def infinity : FrameHom A Prop where
-  toFun U := ∃ n, n ∈ U
-  map_top' := propext ⟨fun _ => trivial, fun _ => ⟨toDual 0, trivial⟩⟩
-  map_inf' U V := by
-    apply propext
-    constructor
-    · rintro ⟨n, hn⟩
-      exact ⟨⟨n, hn.1⟩, ⟨n, hn.2⟩⟩
-    · rintro ⟨⟨n, hn⟩, ⟨m, hm⟩⟩
-      exact ⟨n ⊓ m, U.lower inf_le_left hn, V.lower inf_le_right hm⟩
-  map_sSup' S := by
-    rw [sSup_Prop_eq]
-    apply propext
-    constructor
-    · rintro ⟨n, hn⟩
-      obtain ⟨U, hU, hn⟩ := LowerSet.mem_sSup_iff.mp hn
-      exact ⟨_, ⟨U, hU, rfl⟩, n, hn⟩
-    · rintro ⟨_, ⟨U, hU, rfl⟩, n, hn⟩
-      exact ⟨n, LowerSet.mem_sSup_iff.mpr ⟨U, hU, hn⟩⟩
+def endpoint (i : ℕ → ℕ) (b : Bool) : Locale.of (ℕ → Prop) ⟶ .of B :=
+  (Frm.ofHom (⟨⟨⟨fun V n => b ∈ V (i n), fun _ _ => rfl⟩, rfl⟩,
+    fun _ => by funext; simp [sSup_apply]⟩ : FrameHom B (ℕ → Prop))).op
 
-abbrev X := Locale.of B
-abbrev Y := Locale.of A
-abbrev Z := Locale.of Prop
-abbrev W := Locale.of D
-def f : X ⟶ Y := (Frm.ofHom edges).op
-def g : Z ⟶ Y := (Frm.ofHom infinity).op
-def l : W ⟶ X := (Frm.ofHom (endpoint id false)).op
-def r : W ⟶ X := (Frm.ofHom (endpoint Nat.succ true)).op
+-- The point at infinity of the quotient, as a constant endomorphism.
+def infinity : FrameHom A A where
+  toFun U := ⟨{_x | ∃ n, n ∈ U}, fun _ _ _ h => h⟩
+  map_top' := top_unique fun _ _ => ⟨toDual 0, trivial⟩
+  map_inf' U V := LowerSet.ext <| Set.ext fun _ => ⟨fun ⟨n, hn⟩ => ⟨⟨n, hn.1⟩, n, hn.2⟩,
+    fun ⟨⟨n, hn⟩, m, hm⟩ => ⟨n ⊓ m, U.lower inf_le_left hn, V.lower inf_le_right hm⟩⟩
+  map_sSup' S := SetLike.ext fun _ => by
+    simp [LowerSet.mem_sSup_iff]
+    aesop
 
-abbrev inv {P Q : Locale.{0}} (u : P ⟶ Q) : FrameHom Q P := u.unop.hom
+def f : Locale.of B ⟶ .of A := (Frm.ofHom edges).op
+def g : Locale.of A ⟶ .of A := (Frm.ofHom infinity).op
 
-lemma arr_ext {P Q : Locale.{0}} {u v : P ⟶ Q}
-    (h : ∀ x : Q, inv u x = inv v x) : u = v :=
+lemma arr_ext {P Q : Locale.{0}} {u v : P ⟶ Q} (h : ∀ x : Q, u.unop x = v.unop x) : u = v :=
   Quiver.Hom.unop_inj (Frm.ext h)
 
-lemma ev {P Q : Locale.{0}} {u v : P ⟶ Q} (h : u = v) (x : Q) :
-    inv u x = inv v x := by rw [h]
+lemma edges_inj : Function.Injective edges := fun _ _ h =>
+  SetLike.ext fun n => iff_of_eq congr(true ∈ $h (ofDual n))
 
-lemma glue : l ≫ f = r ≫ f := by
-  apply arr_ext
-  intro U
-  rfl
-
-
-lemma edges_inj : Function.Injective edges := by
-  intro U V h
-  apply SetLike.ext
-  intro n
-  change true ∈ edges U (ofDual n) ↔ true ∈ edges V (ofDual n)
-  rw [h]
-
-lemma reconstruct (V : B) (h : endpoint id false V = endpoint Nat.succ true V) :
-    ∃ U : A, edges U = V := by
-  have step (n : ℕ) : false ∈ V n ↔ true ∈ V (n+1) :=
-    Iff.of_eq (congrFun h n)
-  let U : A := ⟨{n | true ∈ V (ofDual n)}, by
-    intro b a hab hb
-    change ofDual b ≤ ofDual a at hab
-    change true ∈ V (ofDual a)
-    have aux (i j : ℕ) (hij : i ≤ j) (hi : true ∈ V i) : true ∈ V j := by
-      induction hij with
-      | refl => exact hi
-      | @step k _ ih => exact (step k).mp ((V k).lower (by decide : false ≤ true) ih)
-    exact aux _ _ hab hb⟩
-  refine ⟨U, ?_⟩
-  funext n
-  apply SetLike.ext
-  intro b
-  cases b
-  · exact (step n).symm
-  · rfl
+lemma reconstruct (V : B) (h : ∀ n, false ∈ V n ↔ true ∈ V (n+1)) : ∃ U : A, edges U = V :=
+  ⟨⟨{n | true ∈ V (ofDual n)}, fun _ _ hab hb =>
+      Nat.le_induction hb (fun n _ hn => (h n).1 ((V n).lower bot_le hn)) _ hab⟩,
+    funext fun n => SetLike.ext fun b => by cases b; exacts [(h n).symm, .rfl]⟩
 
 noncomputable def regular : RegularEpi f where
-  W := W
-  left := l
-  right := r
-  w := glue
-  isColimit := by
-    apply Cofork.IsColimit.mk'
-    intro s
-    have H (x : s.pt) : ∃ U : A, edges U = inv s.π x :=
-      reconstruct _ (ev s.condition x)
-    choose d hd using H
-    let k : FrameHom s.pt A := {
-      toFun := d
-      map_top' := edges_inj (by rw [hd, map_top, map_top]; rfl)
-      map_inf' := fun x y => edges_inj (by rw [hd, map_inf, map_inf, hd, hd]; rfl)
-      map_sSup' := fun S => edges_inj (by
-        rw [hd, map_sSup, map_sSup, Set.image_image]
-        simp only [hd]
-        rfl) }
-    refine ⟨(Frm.ofHom k).op, arr_ext hd, ?_⟩
-    intro m hm
-    apply arr_ext
-    intro x
-    apply edges_inj
-    exact (ev hm x).trans (hd x).symm
+  W := .of (ℕ → Prop)
+  left := endpoint id false
+  right := endpoint Nat.succ true
+  w := arr_ext fun _ => rfl
+  isColimit := Cofork.IsColimit.mk' _ fun s => by
+    choose d hd using fun x : s.pt =>
+      reconstruct (s.π.unop x) fun n => iff_of_eq congr($(s.condition).unop x n)
+    let k : FrameHom s.pt A := ⟨⟨⟨d,
+      fun _ _ => edges_inj (by simp only [map_inf, hd]; rfl)⟩,
+      edges_inj (by simp only [map_top, hd]; rfl)⟩,
+      fun _ => edges_inj (by simp only [map_sSup, hd, Set.image_image]; rfl)⟩
+    exact ⟨(Frm.ofHom k).op, arr_ext hd, fun m => arr_ext fun x =>
+      edges_inj (congr($(m).unop x).trans (hd x).symm)⟩
 
--- A neighbourhood of infinity can omit any given edge.
-def tail (n : ℕ) : A := LowerSet.Iic (toDual n)
+def tail (n : ℕ) : A := .Iic (toDual n)
 
-lemma tail_true (n : ℕ) : infinity (tail n) = ⊤ :=
-  propext ⟨fun _ => trivial, fun _ => ⟨toDual n, le_refl (toDual n)⟩⟩
+lemma uniqueMap {P Q : Locale.{0}} [Subsingleton P] (u v : P ⟶ Q) : u = v :=
+  arr_ext fun _ => Subsingleton.elim _ _
 
-def piece (n : ℕ) : B := fun i => if i = n then ⊤ else ⊥
+lemma top_tail n : infinity (tail n) = ⊤ := top_unique fun _ _ => ⟨_, le_refl (toDual n)⟩
 
-lemma cover : (⨆ n, piece n) = ⊤ := by
-  apply top_unique
-  intro n
-  exact le_trans (by simp [piece] : (⊤ : B) n ≤ piece n n)
-    ((le_iSup piece n : piece n ≤ ⨆ i, piece i) n)
-
-lemma miss (n : ℕ) : piece n ⊓ edges (tail (n+2)) = ⊥ := by
-  funext i
-  change piece n i ⊓ edges (tail (n+2)) i = ⊥
-  by_cases h : i = n
-  · subst i
-    simp only [piece, if_true, inf_of_le_right le_top]
-    apply SetLike.ext
-    intro b
-    change n + 2 ≤ vertex n b ↔ False
-    cases b <;> simp [vertex]
-  · simp [piece, h]
-
-lemma collapse {P : Locale.{0}} (u : P ⟶ X) (v : P ⟶ Z)
+lemma collapse {P : Locale.{0}} (u : P ⟶ .of B) (v : P ⟶ .of A)
     (h : u ≫ f = v ≫ g) : Subsingleton P := by
-  let a : FrameHom B P := inv u
-  let b : FrameHom Prop P := inv v
-  have ht (n : ℕ) : a (edges (tail n)) = ⊤ := by
-    have he : a (edges (tail n)) = b (infinity (tail n)) := ev h _
-    rw [he, tail_true, map_top]
-  have hp (n : ℕ) : a (piece n) = ⊥ := by
-    have he := congrArg a (miss n)
-    rw [map_inf, ht, inf_top_eq, map_bot] at he
-    exact he
+  let a : FrameHom B P := u.unop.hom
+  have cover : ⨆ n, (edges (tail (n+2)))ᶜ = ⊤ := top_unique fun i => by
+    have : edges (tail (i+2)) i = ⊥ :=
+      eq_bot_iff.2 fun b (hb : i+2 ≤ i+1-b.toNat) => absurd hb (by omega)
+    rw [iSup_apply]
+    exact le_iSup_of_le i (by simp [this])
+  have hp n : a (edges (tail (n+2)))ᶜ = ⊥ := by
+    have ht : a (edges (tail (n+2))) = ⊤ :=
+      (congr($(h).unop (tail (n+2))).trans (congrArg v.unop (top_tail _))).trans (map_top v.unop.hom)
+    exact disjoint_top.1 (ht ▸ disjoint_compl_left.map a)
   apply subsingleton_of_bot_eq_top
-  have he := congrArg a cover
-  rw [map_iSup, map_top] at he
-  simpa only [hp, iSup_bot] using he
+  simpa [hp] using congr(a $cover)
 
-abbrev E := Locale.of (Set Empty)
-
-def intoTrivial {M N : Type} [Frame M] [Frame N] [Subsingleton N] : FrameHom M N where
-  toFun _ := ⊤
-  map_inf' _ _ := Subsingleton.elim _ _
-  map_top' := rfl
-  map_sSup' _ := Subsingleton.elim _ _
-
-lemma uniqueMap {P Q : Locale.{0}} (h : Subsingleton P) (u v : P ⟶ Q) : u = v :=
-  arr_ext fun _ => h.elim _ _
+def triv {M N : Type} [Frame M] [Frame N] [Subsingleton N] : FrameHom M N :=
+  ⟨⟨⟨fun _ => ⊤, fun _ _ => Subsingleton.elim _ _⟩, rfl⟩, fun _ => Subsingleton.elim _ _⟩
 
 lemma existsPull : HasPullback f g := by
-  let a : E ⟶ X := (Frm.ofHom (intoTrivial (M := B) (N := Set Empty))).op
-  let b : E ⟶ Z := (Frm.ofHom (intoTrivial (M := Prop) (N := Set Empty))).op
-  have he : a ≫ f = b ≫ g := uniqueMap (show Subsingleton (Set Empty) by infer_instance) _ _
-  have hs (s : PullbackCone f g) := collapse s.fst s.snd s.condition
-  refine HasLimit.mk ⟨PullbackCone.mk a b he, PullbackCone.IsLimit.mk he ?_ ?_ ?_ ?_⟩
-  · intro s
-    letI := hs s
-    exact (Frm.ofHom (intoTrivial (M := Set Empty) (N := s.pt))).op
-  · intro s
-    exact uniqueMap (hs s) _ _
-  · intro s
-    exact uniqueMap (hs s) _ _
-  · intro s m _ _
-    exact uniqueMap (hs s) _ _
-
-def zeroPoint : FrameHom A Prop where
-  toFun U := toDual 0 ∈ U
-  map_inf' _ _ := rfl
-  map_top' := rfl
-  map_sSup' S := by
-    rw [sSup_Prop_eq]
-    apply propext
-    rw [LowerSet.mem_sSup_iff]
-    constructor
-    · rintro ⟨U, hU, hn⟩
-      exact ⟨_, ⟨U, hU, rfl⟩, hn⟩
-    · rintro ⟨_, ⟨U, hU, rfl⟩, hn⟩
-      exact ⟨U, hU, hn⟩
-
-def z : Z ⟶ Y := (Frm.ofHom zeroPoint).op
-
-lemma distinct : g ≠ z := by
-  intro h
-  have he : infinity (tail 1) = zeroPoint (tail 1) := ev h _
-  have hx : zeroPoint (tail 1) := he ▸ (show infinity (tail 1) from ⟨toDual 1, le_refl (toDual (1 : ℕ))⟩)
-  exact Nat.not_succ_le_zero 0 hx
+  refine ⟨⟨⟨PullbackCone.mk (W := .of PUnit) (Frm.ofHom triv).op (Frm.ofHom triv).op
+    (arr_ext fun _ => rfl), PullbackCone.isLimitAux' _ fun s => ?_⟩⟩⟩
+  have := collapse _ _ s.condition
+  exact ⟨(Frm.ofHom triv).op, uniqueMap _ _, uniqueMap _ _, fun _ _ => uniqueMap _ _⟩
 
 end ChainExample
 
 open ChainExample in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_180510_c2.main) := by
   intro stable
-  let _ := existsPull
-  let _ := stable f g regular
-  apply distinct
-  apply (cancel_epi (pullback.snd f g)).mp
-  exact uniqueMap (collapse _ _ (pullback.condition (f := f) (g := g))) _ _
+  have := existsPull
+  have := stable f g regular
+  have := collapse _ _ (pullback.condition (f := f) (g := g))
+  have h : 𝟙 _ = g := (cancel_epi (pullback.snd f g)).mp (uniqueMap _ _)
+  exact Nat.not_succ_le_zero 0 <|
+    (congr($(h).unop (tail 1)).trans (top_tail 1)).ge (Set.mem_univ (toDual 0))
+end
