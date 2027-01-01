@@ -6,7 +6,7 @@ The derivative of a Laurent monomial in two normalized units has two terms.
 Tracking its two exponents gives both integer recurrences. Evaluation at zero
 sums each row and recovers the exponential generating function coefficient.
 -/
-namespace OMA.S_mo_475505
+open OMA.S_mo_475505
 open PowerSeries
 noncomputable section
 
@@ -48,9 +48,7 @@ lemma Q7 (U V : PSˣ) (p q s : ℤ) (hU : (derivative ℚ) (U:PS)=(U:PS)*V)
     ((a:PS)*(↑(U^a):PS)*(↑(V^b):PS)*(V:PS))*(Units.inv_mul U : (↑U⁻¹:PS)*U=1)
 
 end
-end OMA.S_mo_475505
 
-namespace OMA.S_mo_475505
 open PowerSeries
 noncomputable section
 
@@ -108,9 +106,7 @@ lemma Q5 (U V : PSˣ) (p q s : ℤ) (hU : (derivative ℚ) (U:PS)=(U:PS)*V)
   simp [mono,Q1 U cU,Q1 V cV]
 
 end
-end OMA.S_mo_475505
 
-namespace OMA.S_mo_475505
 open PowerSeries
 noncomputable section
 
@@ -126,12 +122,8 @@ noncomputable section
 lemma Q0 (f : PS) (h : constantCoeff f=1) : ∃ U : PSˣ, (U:PS)=f :=
   isUnit_iff_constantCoeff.mpr (h ▸ isUnit_one)
 
-lemma solve (p q : ℤ) (A B : PSˣ) (cA : constantCoeff (A:PS)=1) (_cB : constantCoeff (B:PS)=1)
-    (eA : (A:PS)=(exp ℚ).subst (X+(p:PS)*primitive (primitive (↑(A^q):PS))))
-    (eB : (B:PS)=(1+primitive (B:PS))*(1+(p:PS)*primitive (↑(B^q):PS))) (n : ℕ) :
-    (∑ k ∈ Finset.range (n+1), (row p q 0 n k:ℚ))=((n+1).factorial:ℚ)*coeff (n+1) (A:PS) ∧
-    (∑ k ∈ Finset.range (n+1), (row p q q n k:ℚ))=(n.factorial:ℚ)*coeff n (B:PS) := by
-  constructor
+theorem OMA.solution : type_of% @OMA.S_mo_475505.main := by
+  intro p q A B cA _cB eA eB n; constructor
   · obtain ⟨V,hV⟩ := Q0 (1+(p:PS)*primitive (↑(A^q):PS)) (by simp)
     have hd : (derivative ℚ) (A:PS)=(A:PS)*V := by
       have h := congrArg (fun F : PS => (derivative ℚ) F) eA
@@ -153,5 +145,3 @@ lemma solve (p q : ℤ) (A B : PSˣ) (cA : constantCoeff (A:PS)=1) (_cB : consta
     exact constantCoeff_iterate_derivative (B:PS) n
 
 end
-end OMA.S_mo_475505
-theorem OMA.solution : type_of% @OMA.S_mo_475505.main := OMA.S_mo_475505.solve
