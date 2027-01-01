@@ -86,17 +86,9 @@ lemma P_natDegree_and_monic (n : ℕ) :
         C ((P n).coeff k) * X ^ (2 ^ n - k) * (X ^ 2 - 1) ^ k).natDegree ≤ 2 ^ (n + 1) - 1 := by
       refine natDegree_sum_le_of_forall_le _ _ fun k hk => ?_
       rw [Finset.mem_range] at hk
-      have h1 : (C ((P n).coeff k) * X ^ (2 ^ n - k) * (X ^ 2 - 1) ^ k).natDegree ≤
-          (C ((P n).coeff k) * X ^ (2 ^ n - k)).natDegree + ((X ^ 2 - 1 : ℤ[X]) ^ k).natDegree :=
-        natDegree_mul_le
-      have h2 : (C ((P n).coeff k) * X ^ (2 ^ n - k)).natDegree ≤
-          (C ((P n).coeff k)).natDegree + (X ^ (2 ^ n - k) : ℤ[X]).natDegree :=
-        natDegree_mul_le
-      have h3 : ((X ^ 2 - 1 : ℤ[X]) ^ k).natDegree = 2 * k := by
-        rw [monic_X_sq_sub_one.natDegree_pow, natDegree_X_sq_sub_one]
-        ring
-      simp only [natDegree_C, natDegree_X_pow, zero_add] at h2
-      have hpow : 2 ^ (n + 1) = 2 ^ n + 2 ^ n := by ring
+      refine natDegree_mul_le.trans ((Nat.add_le_add_right natDegree_mul_le _).trans ?_)
+      rw [natDegree_C, natDegree_X_pow, monic_X_sq_sub_one.natDegree_pow,
+        natDegree_X_sq_sub_one, pow_succ]
       omega
     have hrest_lt : (∑ k ∈ Finset.range (2 ^ n),
         C ((P n).coeff k) * X ^ (2 ^ n - k) * (X ^ 2 - 1) ^ k).natDegree <
@@ -109,30 +101,35 @@ lemma P_natDegree_and_monic (n : ℕ) :
     · rw [natDegree_add_eq_right_of_natDegree_lt hrest_lt, htop_deg]
     · exact htop_mon.add_of_right (degree_lt_degree hrest_lt)
 
+lemma eval_mod {R : Type*} [CommRing R] (n : ℕ) {u v t : R}
+    (ht : t ∣ u^2 - 1 - u*v) :
+    t ∣ aeval u (P (n+1)) - u^(2^n) * aeval v (P n) := by
+  rw [P, map_sum]
+  rw [aeval_eq_sum_range' (lt_of_eq_of_lt (P_natDegree_and_monic n).1 (Nat.lt_succ_self _))]
+  rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
+  apply Finset.dvd_sum
+  intro k hk
+  rw [Finset.mem_range] at hk
+  have hkle : k ≤ 2 ^ n := by omega
+  simp only [map_mul, map_pow, map_sub, map_one, map_intCast, aeval_X, Algebra.smul_def, eq_intCast]
+  have hpow_eq : u ^ (2 ^ n) * (((P n).coeff k : R) * v ^ k) =
+      ((P n).coeff k : R) * u ^ (2 ^ n - k) * (u * v) ^ k := by
+    rw [mul_pow]
+    calc u ^ (2 ^ n) * (((P n).coeff k : R) * v ^ k)
+        = ((P n).coeff k : R) * (u ^ (2 ^ n - k) * u ^ k) * v ^ k := by
+            rw [← pow_add, Nat.sub_add_cancel hkle]; ring
+      _ = ((P n).coeff k : R) * u ^ (2 ^ n - k) * (u ^ k * v ^ k) := by ring
+  rw [hpow_eq, ← mul_sub]
+  apply dvd_mul_of_dvd_right
+  exact dvd_trans ht (sub_dvd_pow_sub_pow _ _ k)
+
 lemma aeval_P_succ {R : Type*} [CommRing R] (n : ℕ) {u v : R} (huv : u * v = 1) :
     aeval u (P (n + 1)) = u ^ (2 ^ n) * aeval (u - v) (P n) := by
-  rw [P, map_sum]
-  have hterm : ∀ k ∈ Finset.range (2 ^ n + 1),
-      aeval u (C ((P n).coeff k) * X ^ (2 ^ n - k) * (X ^ 2 - 1) ^ k) =
-        u ^ (2 ^ n) * (((P n).coeff k : R) * (u - v) ^ k) := by
-    intro k hk
-    rw [Finset.mem_range] at hk
-    have hkle : k ≤ 2 ^ n := by omega
-    have hsub : u ^ 2 - 1 = u * (u - v) := by
-      calc u ^ 2 - 1 = u ^ 2 - u * v := by rw [huv]
-        _ = u * (u - v) := by ring
-    simp only [map_mul, map_pow, map_sub, map_one, aeval_C, aeval_X, Algebra.algebraMap_eq_smul_one,
-      zsmul_eq_mul, mul_one]
-    rw [hsub, mul_pow]
-    calc ((P n).coeff k : R) * u ^ (2 ^ n - k) * (u ^ k * (u - v) ^ k)
-        = (u ^ (2 ^ n - k) * u ^ k) * (((P n).coeff k : R) * (u - v) ^ k) := by ring
-      _ = u ^ (2 ^ n) * (((P n).coeff k : R) * (u - v) ^ k) := by
-          rw [← pow_add, Nat.sub_add_cancel hkle]
-  rw [Finset.sum_congr rfl hterm, ← Finset.mul_sum]
-  congr 1
-  rw [aeval_eq_sum_range' (lt_of_eq_of_lt (P_natDegree_and_monic n).1 (Nat.lt_succ_self _))]
-  refine Finset.sum_congr rfl fun k _ => ?_
-  simp [Algebra.smul_def]
+  apply sub_eq_zero.mp
+  apply zero_dvd_iff.mp
+  apply eval_mod
+  rw [zero_dvd_iff]
+  linear_combination huv
 
 lemma aeval_P_point (n : ℕ) : aeval (point n).val (P n) = 0 := by
   induction n with
@@ -148,30 +145,6 @@ private def twoI : GaussianInt := ⟨0, 2⟩
 lemma twoI_sq_sub_one_sub :
     twoI ^ 2 - 1 - twoI * (-twoI) = 3 * (-3 : GaussianInt) := by
   decide
-
-lemma three_dvd_aeval_twoI_sub (n : ℕ) :
-    (3 : GaussianInt) ∣
-      aeval twoI (P (n + 1)) - twoI ^ (2 ^ n) * aeval (-twoI) (P n) := by
-  rw [P, map_sum]
-  rw [aeval_eq_sum_range' (lt_of_eq_of_lt (P_natDegree_and_monic n).1 (Nat.lt_succ_self _))]
-  rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
-  apply Finset.dvd_sum
-  intro k hk
-  rw [Finset.mem_range] at hk
-  have hkle : k ≤ 2 ^ n := by omega
-  simp only [map_mul, map_pow, map_sub, map_one, map_intCast, aeval_X, Algebra.smul_def, eq_intCast]
-  have hpow_eq : twoI ^ (2 ^ n) * (((P n).coeff k : GaussianInt) * (-twoI) ^ k) =
-      ((P n).coeff k : GaussianInt) * twoI ^ (2 ^ n - k) * (twoI * (-twoI)) ^ k := by
-    rw [mul_pow]
-    calc twoI ^ (2 ^ n) * (((P n).coeff k : GaussianInt) * (-twoI) ^ k)
-        = ((P n).coeff k : GaussianInt) * (twoI ^ (2 ^ n - k) * twoI ^ k) * (-twoI) ^ k := by
-            rw [← pow_add, Nat.sub_add_cancel hkle]; ring
-      _ = ((P n).coeff k : GaussianInt) * twoI ^ (2 ^ n - k) * (twoI ^ k * (-twoI) ^ k) := by ring
-  rw [hpow_eq, ← mul_sub]
-  apply dvd_mul_of_dvd_right
-  have hdvd : (3 : GaussianInt) ∣ (twoI ^ 2 - 1) - (twoI * (-twoI)) :=
-    ⟨-3, twoI_sq_sub_one_sub⟩
-  exact dvd_trans hdvd (sub_dvd_pow_sub_pow _ _ k)
 
 lemma star_intCast_gaussianInt (a : ℤ) : star (a : GaussianInt) = (a : GaussianInt) := by
   ext <;> simp
@@ -203,7 +176,7 @@ lemma norm_aeval_twoI_mod_three (n : ℕ) :
     rw [h]
     decide
   | succ n ih =>
-    obtain ⟨w, hw⟩ := three_dvd_aeval_twoI_sub n
+    obtain ⟨w, hw⟩ := eval_mod n (show (3 : GaussianInt) ∣ twoI^2-1-twoI*(-twoI) from ⟨-3,twoI_sq_sub_one_sub⟩)
     set z1 := aeval twoI (P (n + 1))
     set z2 := twoI ^ (2 ^ n) * aeval (-twoI) (P n)
     have hz1 : z1 = z2 + 3 * w := eq_add_of_sub_eq' hw
@@ -441,3 +414,5 @@ end OMA.ProofA260843
 theorem OMA.solution : type_of% @OMA.S_oeis_a260843.main := by
   intro n _
   exact OMA.ProofA260843.main_proof n
+
+
