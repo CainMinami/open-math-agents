@@ -94,69 +94,24 @@ lemma ds_succ (n k : ℕ) (hk : 1 ≤ k) :
       (if n % 2 = 1 ∧ 2 * k = n + 1 then D (k - 1) else 0) := by
   unfold ds
   rw [sum_range_succ, if_neg (by omega), add_zero]
-  have key : ∀ r ∈ range (n + 1),
-      (if 2 * r + 3 ≤ n + 2 ∧ r + 1 ≤ k then D r * (n + 2 - 2 * r - 3).choose (k - r - 1) else 0) =
-      (if 2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k - 1 then
-          D r * (n + 1 - 2 * r - 3).choose (k - 1 - r - 1) else 0) +
-        (if 2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k then D r * (n + 1 - 2 * r - 3).choose (k - r - 1)
-          else 0) +
-        (if r = k - 1 ∧ n % 2 = 1 ∧ 2 * k = n + 1 then D r else 0) := by
-    intro r _
-    rcases (show (2 * r + 3 ≤ n + 1 ∧ r + 2 ≤ k) ∨ (2 * r + 3 ≤ n + 1 ∧ k = r + 1) ∨ k ≤ r ∨
-      (2 * r + 3 = n + 2 ∧ k = r + 1) ∨ (2 * r + 3 = n + 2 ∧ r + 2 ≤ k) ∨
-      (n + 2 < 2 * r + 3 ∧ r + 1 ≤ k) by omega) with h | h | h | h | h | h
-    · have c1 : 2 * r + 3 ≤ n + 2 ∧ r + 1 ≤ k := by omega
-      have c2 : 2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k - 1 := by omega
-      have c3 : 2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k := by omega
-      have c4 : ¬ (r = k - 1 ∧ n % 2 = 1 ∧ 2 * k = n + 1) := by omega
-      rw [if_pos c1, if_pos c2, if_pos c3, if_neg c4, add_zero,
-        show n + 2 - 2 * r - 3 = (n + 1 - 2 * r - 3) + 1 by omega,
-        show k - r - 1 = (k - 1 - r - 1) + 1 by omega, Nat.choose_succ_succ',
-        show k - 1 - r - 1 + 1 = k - r - 1 by omega]
-      ring
-    · have c1 : 2 * r + 3 ≤ n + 2 ∧ r + 1 ≤ k := by omega
-      have c2 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k - 1) := by omega
-      have c3 : 2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k := by omega
-      have c4 : ¬ (r = k - 1 ∧ n % 2 = 1 ∧ 2 * k = n + 1) := by omega
-      rw [if_pos c1, if_neg c2, if_pos c3, if_neg c4, show k - r - 1 = 0 by omega,
-        Nat.choose_zero_right, Nat.choose_zero_right]
-      ring
-    · have c1 : ¬ (2 * r + 3 ≤ n + 2 ∧ r + 1 ≤ k) := by omega
-      have c2 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k - 1) := by omega
-      have c3 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k) := by omega
-      have c4 : ¬ (r = k - 1 ∧ n % 2 = 1 ∧ 2 * k = n + 1) := by omega
-      rw [if_neg c1, if_neg c2, if_neg c3, if_neg c4]
-    · have c1 : 2 * r + 3 ≤ n + 2 ∧ r + 1 ≤ k := by omega
-      have c2 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k - 1) := by omega
-      have c3 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k) := by omega
-      have c4 : r = k - 1 ∧ n % 2 = 1 ∧ 2 * k = n + 1 := by omega
-      rw [if_pos c1, if_neg c2, if_neg c3, if_pos c4, show n + 2 - 2 * r - 3 = 0 by omega,
-        show k - r - 1 = 0 by omega, Nat.choose_zero_right]
-      ring
-    · have c1 : 2 * r + 3 ≤ n + 2 ∧ r + 1 ≤ k := by omega
-      have c2 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k - 1) := by omega
-      have c3 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k) := by omega
-      have c4 : ¬ (r = k - 1 ∧ n % 2 = 1 ∧ 2 * k = n + 1) := by omega
-      rw [if_pos c1, if_neg c2, if_neg c3, if_neg c4, show n + 2 - 2 * r - 3 = 0 by omega,
-        Nat.choose_eq_zero_of_lt (by omega)]
-      ring
-    · have c1 : ¬ (2 * r + 3 ≤ n + 2 ∧ r + 1 ≤ k) := by omega
-      have c2 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k - 1) := by omega
-      have c3 : ¬ (2 * r + 3 ≤ n + 1 ∧ r + 1 ≤ k) := by omega
-      have c4 : ¬ (r = k - 1 ∧ n % 2 = 1 ∧ 2 * k = n + 1) := by omega
-      rw [if_neg c1, if_neg c2, if_neg c3, if_neg c4]
-  rw [sum_congr rfl key, sum_add_distrib, sum_add_distrib]
-  congr 1
-  by_cases hP : n % 2 = 1 ∧ 2 * k = n + 1
-  · rw [if_pos hP, sum_eq_single (k - 1)]
-    · rw [if_pos ⟨rfl, hP⟩]
-    · intro r _ hr
-      rw [if_neg (by tauto)]
-    · intro h
-      rw [mem_range] at h
-      omega
-  · rw [if_neg hP]
-    exact sum_eq_zero (fun r _ => if_neg (by tauto))
+  have delta : (if n % 2 = 1 ∧ 2 * k = n + 1 then D (k - 1) else 0) =
+      ∑ r ∈ range (n+1), if r = k-1 ∧ n % 2 = 1 ∧ 2 * k = n + 1 then D r else 0 := by
+    rw [sum_eq_single (k-1)]
+    · simp
+    · intro r _ h
+      simp [h]
+    · simp only [mem_range]
+      intro h
+      exact if_neg (by omega)
+  rw [delta, ← sum_add_distrib, ← sum_add_distrib]
+  refine sum_congr rfl fun r _ => ?_
+  split_ifs <;> first
+    | omega
+    | rw [show k-r-1 = 0 by omega]; simp
+    | rw [show n+2-2*r-3 = 0 by omega, Nat.choose_eq_zero_of_lt (by omega)]; simp
+    | rw [show n+2-2*r-3 = n+1-2*r-3+1 by omega,
+          show k-r-1 = k-1-r-1+1 by omega, Nat.choose_succ_succ',
+          show k-1-r-1+1 = k-r-1 by omega]; ring
 
 /-- The explicit formula: T(n, k) = C(n, k) + sum_r D(r) C(n - 2r - 3, k - r - 1). -/
 theorem expl (n k : ℕ) : T n k = n.choose k + ds n k := by
@@ -453,3 +408,4 @@ end OMA.S_oeis_a026732
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a026732.main :=
   OMA.S_oeis_a026732.conjecture
+
