@@ -1,274 +1,231 @@
 import OMAReductions.R_wp_hodge_conjecture_R3_H2_R1_H3_R1_H1_R1_H3_R2_H2_R1
 
--- Step wp-hodge-conjecture.R3.H2.R1.H3.R1.H1.R1.H3.R2.H2.R1.H2
--- The support fixes finitely many starting forms independent of K
--- and b. In each degree the last k exponents determine the first.
-
--- Use the irrelevant-ideal argument of @vavo, adapted to all degrees.
+-- Credit: @sashaMSU
+-- Credit: @kimihiro64 for the first merged proof and use of Route04.Cap.
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/fff484bd230b6f7114f60644959f3390e18c6371/proofs/wp-hodge-conjecture.R3.H1.lean
-open OMA.S_wp_hodge_conjecture MvPolynomial Module
+-- Source: the irrelevant ideal power argument of @William7743 in wp-hodge-conjecture.R2.H3.R3,
+-- and the support certificate of @vavo and @drdedge in
+-- wp-hodge-conjecture.R3.H2.R1.H3.R2.H1.R1.H2.R1.H3.R1.H4.R1.H3.R1,
+-- and the projective lift lemmas of @William7743 in
+-- wp-hodge-conjecture.R3.H2.R1.H3.R1.H1.R1.
+open Module MvPolynomial OMA.S_wp_hodge_conjecture
+namespace SectionGrowth
 noncomputable section
-namespace RowGrowth
 
-abbrev Pol (n : Nat) := MvPolynomial (Fin (n+1)) Complex
-abbrev Vec (n : Nat) := Fin (n+1) -> Complex
-def form {n : Nat} (c : Vec n) : Pol n :=
-  Finset.univ.sum fun i => C (c i) * X i
+-- In degree b+1 the extra relations are generated modulo the old ones
+-- by the image of the degree b quotient under multiplication by the cut.
+lemma stepDim {U V : Type} [AddCommGroup U] [Module ℂ U] [FiniteDimensional ℂ U]
+    [AddCommGroup V] [Module ℂ V] [FiniteDimensional ℂ V]
+    (M : U →ₗ[ℂ] V) (P : Submodule ℂ U) (Q S : Submodule ℂ V)
+    (keep : ∀ x ∈ P, M x ∈ Q) (lift : ∀ y ∈ S, ∃ x, y - M x ∈ Q) :
+    finrank ℂ V - finrank ℂ Q ≤
+      (finrank ℂ U - finrank ℂ P) + (finrank ℂ V - finrank ℂ S) := by
+  obtain ⟨W,hw⟩ := P.exists_isCompl
+  have sub : S ≤ Q ⊔ W.map M := by
+    intro y hy
+    obtain ⟨x,hx⟩ := lift y hy
+    obtain ⟨p,hp,w,h,eq⟩ := Submodule.mem_sup.mp (show x ∈ P ⊔ W by
+      rw [hw.sup_eq_top]; exact Submodule.mem_top)
+    rw [← eq,map_add] at hx
+    refine Submodule.mem_sup.mpr ⟨y - (M p + M w) + M p,
+      Q.add_mem hx (keep _ hp),M w,⟨w,h,rfl⟩,?_⟩
+    rw [add_assoc,sub_add_cancel]
+  have := Submodule.finrank_mono sub
+  have := Submodule.finrank_add_eq_of_isCompl hw
+  have := Submodule.finrank_map_le M W
+  have := Submodule.finrank_sup_add_finrank_inf_eq Q (W.map M)
+  omega
 
-lemma degreeRange {n : Nat} (J : Ideal (Pol n))
-    (h : forall v, Membership.mem (zeroLocus Complex J) v -> v = 0) :
-    Exists fun d => forall b : Nat, d <= b -> forall p : Pol n,
-      p.IsHomogeneous b -> Membership.mem J p := by
-  classical
-  let A : Ideal (Pol n) := Ideal.span (Set.range X)
-  have inc : A <= J.radical := by
-    rw [<- vanishingIdeal_zeroLocus_eq_radical (K := Complex)]
+variable {ι : Type} [Fintype ι]
+abbrev Poly (ι : Type) := MvPolynomial ι ℂ
+abbrev Forms (ι : Type) (b : ℕ) := homogeneousSubmodule ι ℂ b
+local instance finiteForms (b : ℕ) : Module.Finite ℂ (Forms ι b) :=
+  Module.Finite.iff_fg.mpr (homogeneousSubmodule_fg _ _ _)
+
+def rels (I : Ideal (Poly ι)) (b : ℕ) : Submodule ℂ (Forms ι b) :=
+  (I.restrictScalars ℂ).comap (Forms ι b).subtype
+
+def H (E : Set (Poly ι)) (b : ℕ) :=
+  finrank ℂ (Forms ι b) - finrank ℂ (rels (Ideal.span E) b)
+
+omit [Fintype ι] in
+lemma component {L : Poly ι} (h : L.IsHomogeneous 1) (b : ℕ) (p : Poly ι) :
+    homogeneousComponent (b+1) (p*L) = homogeneousComponent b p * L := by
+  induction p using MvPolynomial.induction_on' with
+  | monomial d c =>
+    have t := isHomogeneous_monomial (d:=d) c rfl
+    rw [homogeneousComponent_of_mem (t.mul h),homogeneousComponent_of_mem t]
+    simp [ite_mul]
+  | add p q hp hq => rw [add_mul,map_add,hp,hq,map_add,add_mul]
+
+lemma step {E : Set (Poly ι)} (hom : ∀ p ∈ E, ∃ d, p.IsHomogeneous d)
+    {L : Poly ι} (hl : L.IsHomogeneous 1) (b : ℕ) :
+    H E (b+1) ≤ H E b + H (insert L E) (b+1) := by
+  let M : Forms ι b →ₗ[ℂ] Forms ι (b+1) :=
+    ((LinearMap.mulRight ℂ L).comp (Forms ι b).subtype).codRestrict _
+      (fun p => IsHomogeneous.mul p.property hl)
+  refine stepDim M (rels (Ideal.span E) b) (rels (Ideal.span E) (b+1))
+    (rels (Ideal.span (insert L E)) (b+1)) ?_ ?_
+  · intro p hp
+    change p.val ∈ Ideal.span E at hp
+    exact Ideal.mul_mem_right L (Ideal.span E) hp
+  intro p hp
+  change p.val ∈ Ideal.span (insert L E) at hp
+  rw [Ideal.span_insert] at hp
+  obtain ⟨t,ht,u,hu,e⟩ := Submodule.mem_sup.mp hp
+  obtain ⟨q,rfl⟩ := Ideal.mem_span_singleton.mp ht
+  let : GradedAlgebra (homogeneousSubmodule ι ℂ) := MvPolynomial.gradedAlgebra
+  have hi : (Ideal.span E).IsHomogeneous (homogeneousSubmodule ι ℂ) :=
+    Ideal.homogeneous_span _ E hom
+  refine ⟨⟨_, homogeneousComponent_mem b q⟩,?_⟩
+  change p.val - homogeneousComponent b q * L ∈ Ideal.span E
+  have eq := congrArg (homogeneousComponent (b+1)) e
+  rw [map_add,mul_comm L,component hl,homogeneousComponent_eq_self p.property] at eq
+  rw [← eq,add_sub_cancel_left]
+  exact homogeneousComponent_mem_of_mem hi hu _
+
+lemma vanishes (E : Set (Poly ι))
+    (noPoint : ∀ z : ι → ℂ, (∀ p ∈ E, eval z p = 0) → z = 0) :
+    ∃ N : ℕ, ∀ b ≥ N, H E b = 0 := by
+  let A : Ideal (Poly ι) := Ideal.span (Set.range X)
+  have le : A ≤ (Ideal.span E).radical := by
+    rw [← vanishingIdeal_zeroLocus_eq_radical (K:=ℂ)]
     apply Ideal.span_le.mpr
-    intro f hf
-    refine Exists.elim hf fun j eq => ?_
-    rw [<- eq]
-    apply mem_vanishingIdeal_iff.mpr
+    rintro _ ⟨i,rfl⟩
     intro z hz
-    simp [h z hz]
-  refine (Ideal.exists_pow_le_of_le_radical_of_fg inc
-    (isNoetherian_def.mp inferInstance A)).elim fun d hd => Exists.intro d ?_
-  intro b db p hp
-  apply hd
-  apply Ideal.pow_le_pow_right db
-  rw [Ideal.mem_span_pow_iff_exists_isHomogeneous]
-  refine Exists.intro (MvPolynomial.map C p) (And.intro (hp.map C) ?_)
-  rw [eval_map]
-  simp
+    rw [zeroLocus_span] at hz
+    have eq := noPoint z (fun p hp => hz p hp)
+    rw [aeval_X,eq]
+    rfl
+  obtain ⟨N,hN⟩ := Ideal.exists_pow_le_of_le_radical_of_fg le
+    (Submodule.fg_span (Set.finite_range _))
+  refine ⟨N,fun b hb => ?_⟩
+  have full : rels (Ideal.span E) b = ⊤ := by
+    apply top_unique
+    intro p _
+    change p.val ∈ Ideal.span E
+    apply hN
+    apply (Ideal.pow_le_pow_right (I:=A) hb)
+    rw [Ideal.mem_span_pow_iff_exists_isHomogeneous]
+    refine ⟨MvPolynomial.map C p.val,(show p.val.IsHomogeneous b from p.property).map C,?_⟩
+    rw [eval_map,eval₂_eta]
+  unfold H
+  rw [full,finrank_top,Nat.sub_self]
 
-lemma projectProduct {n : Nat} (p f : Pol n) (h : f.IsHomogeneous 1) (b : Nat) :
-    homogeneousComponent (b+1) (p * f) = homogeneousComponent b p * f := by
-  conv_lhs => rw [<- sum_homogeneousComponent p, Finset.sum_mul, map_sum]
-  rw [Finset.sum_eq_single b]
-  . exact homogeneousComponent_eq_self
-      ((show (homogeneousComponent b p).IsHomogeneous b from homogeneousComponent_mem _ _).mul h)
-  . intro j _ ne
-    have hj : (homogeneousComponent j p).IsHomogeneous j := homogeneousComponent_mem _ _
-    rw [homogeneousComponent_of_mem (hj.mul h), if_neg (by omega)]
-  . intro miss
-    rw [homogeneousComponent_eq_zero b p (by
-      have no : Not (b < p.totalDegree + 1) := fun lt => miss (Finset.mem_range.mpr lt)
-      omega), zero_mul, map_zero]
+lemma integrate (f : ℕ → ℕ) (D k : ℕ)
+    (stepF : ∀ b, f (b+1) ≤ f b + D*(b+1+1)^k) :
+    ∃ B, ∀ b : ℕ, f b ≤ B*(b+1)^(k+1) := by
+  have aux (b) : f b ≤ f 0 + D*b*(b+1)^k := by
+    induction b with
+    | zero => simp
+    | succ b ih =>
+      have m : D*b*(b+1)^k ≤ D*b*(b+1+1)^k := Nat.mul_le_mul_left (D*b)
+        (Nat.pow_le_pow_left (Nat.le_succ (b+1)) k)
+      have := stepF b
+      rw [Nat.mul_add D b 1,Nat.mul_one,Nat.add_mul]
+      omega
+  refine ⟨f 0+D,fun b => ?_⟩
+  rw [Nat.add_mul]
+  apply (aux b).trans
+  apply Nat.add_le_add (Nat.le_mul_of_pos_right _ (Nat.pow_pos (by omega)))
+  rw [pow_succ,← Nat.mul_assoc,Nat.mul_right_comm]
+  exact Nat.mul_le_mul_left _ (Nat.le_succ b)
 
--- The equation ideal is homogeneous. Split off the row ideal, then
--- project each coefficient down to the single component of degree b.
-set_option maxHeartbeats 800000 in
-lemma decrease {n k : Nat} {Z : Set (HSpace n)} (small : SmallSupport n k Z) :
-    Exists fun l : Fin (k+1) -> Pol n => Exists fun d : Nat =>
-      forall b : Nat, d <= b+1 -> forall p : Pol n, p.IsHomogeneous (b+1) ->
-        Exists fun q : Fin (k+1) -> Pol n =>
-          And (forall i, (q i).IsHomogeneous b)
-            (forall z : Vec n, Not (z = 0) -> Membership.mem Z (projPt z) ->
-              eval z p = Finset.univ.sum (fun i => eval z (q i) * eval z (l i))) := by
+lemma growth (k : ℕ) (E : Set (Poly ι)) (hom : ∀ p ∈ E, ∃ d, p.IsHomogeneous d)
+    (L : Fin (k+1) → Poly ι) (lin : ∀ i, (L i).IsHomogeneous 1)
+    (cut : ∀ z : ι → ℂ, (∀ p ∈ E, eval z p = 0) → (∀ i, eval z (L i) = 0) → z = 0) :
+    ∃ D, ∀ b : ℕ, H E b ≤ D*(b+1)^k := by
   classical
-  refine small.1.elim fun E eq => ?_
-  refine small.2.elim fun L ok => ?_
-  let l (i) := form (L i)
-  let J := Ideal.span E
-  let I := J + Ideal.span (Set.range l)
-  have hz : forall v, Membership.mem (zeroLocus Complex I) v -> v = 0 := by
-    intro z h
-    by_contra nz
-    have v := mem_zeroLocus_iff.mp h
-    have inside : Membership.mem Z (projPt z) := by
-      refine (eq.2 _).mpr (Exists.intro z (And.intro nz (And.intro rfl ?_)))
-      intro f hf
-      rw [<- aeval_eq_eval]
-      exact v f (Ideal.mem_sup_left (Ideal.subset_span hf))
-    refine (ok z nz inside).elim fun i ne => ?_
-    apply ne
-    have w := v (l i) (Ideal.mem_sup_right (Ideal.subset_span (Set.mem_range_self i)))
-    simpa [l, form] using w
-  refine (degreeRange I hz).elim fun d hd => Exists.intro l (Exists.intro d ?_)
-  intro b big p hp
-  let : GradedAlgebra (homogeneousSubmodule (Fin (n+1)) Complex) := MvPolynomial.gradedAlgebra
-  have hJ : J.IsHomogeneous (homogeneousSubmodule (Fin (n+1)) Complex) := by
-    exact Ideal.homogeneous_span _ _ (fun f hf => eq.1 f hf)
-  refine (Submodule.mem_sup.mp (hd (b+1) big p hp)).elim fun u hu => ?_
-  refine hu.2.elim fun w hw => ?_
-  refine (Ideal.mem_span_range_iff_exists_fun.mp hw.1).elim fun q hq => ?_
-  refine Exists.intro (fun i => homogeneousComponent b (q i))
-    (And.intro (fun i => homogeneousComponent_mem _ _) ?_)
-  intro z nz iz
-  have kill : J <= RingHom.ker (eval z) := by
-    apply Ideal.span_le.mpr
-    intro f hf
-    apply RingHom.mem_ker.mpr
-    refine ((eq.2 _).mp iz).elim fun v hv => ?_
-    refine ((Route04.Cap.same_line nz hv.1) hv.2.1.symm).elim fun c hc => ?_
-    have ray : z = HSMul.hSMul c v := funext hc.2
-    rw [ray, Route04.Cap.eval_smul (eq.1 f hf).choose_spec, hv.2.2 f hf, mul_zero]
-  have zero := RingHom.mem_ker.mp (kill (homogeneousComponent_mem_of_mem hJ hu.1 (b+1)))
-  have identity := congrArg (homogeneousComponent (b+1)) hw.2
-  rw [homogeneousComponent_eq_self hp, map_add, <- hq, map_sum] at identity
-  rw [<- identity, map_add, zero, zero_add, map_sum]
-  apply Finset.sum_congr rfl
-  intro i _
-  have deg : (l i).IsHomogeneous 1 := IsHomogeneous.sum _ _ _ (fun j _ =>
-    (isHomogeneous_C _ (L i j)).mul (isHomogeneous_X Complex j))
-  rw [projectProduct _ _ deg, map_mul]
+  induction k generalizing E with
+  | zero =>
+    obtain ⟨N,hN⟩ := vanishes (insert (L 0) E) (by
+      intro z hz
+      apply cut z (fun p hp => hz p (.inr hp))
+      intro i
+      rw [show i = 0 by omega]
+      exact hz _ (.inl rfl))
+    refine ⟨(Finset.range (N+1)).sup (H E),fun b => ?_⟩
+    rw [pow_zero,mul_one]
+    induction b with
+    | zero => exact Finset.le_sup (f:=H E) (Finset.mem_range.mpr (by omega))
+    | succ b ih =>
+      by_cases h : b+1 < N
+      · exact Finset.le_sup (f:=H E) (Finset.mem_range.mpr (by omega))
+      have e := step hom (lin 0) b
+      rw [hN _ (by omega)] at e
+      omega
+  | succ k ih =>
+    have addL : ∀ p ∈ insert (L 0) E, ∃ d, p.IsHomogeneous d := by
+      rintro p (rfl|hp)
+      · exact ⟨1,lin _⟩
+      exact hom p hp
+    obtain ⟨D,hD⟩ := ih _ addL (fun i => L i.succ) (fun i => lin _) (by
+      intro z hz ht
+      apply cut z (fun p hp => hz p (.inr hp))
+      exact Fin.cases (hz _ (.inl rfl)) ht)
+    exact integrate _ D k (fun b => (step hom (lin 0) b).trans
+      (Nat.add_le_add_left (hD _) _))
 
-end RowGrowth
-end
+def sample (K : Finset (ι → ℂ)) (b : ℕ) : Forms ι b →ₗ[ℂ] (↥K → ℂ) where
+  toFun p z := eval z.val p.val
+  map_add' p q := by
+    funext z
+    change eval z.val (p.val + q.val) = eval z.val p.val + eval z.val q.val
+    rw [map_add]
+  map_smul' c p := by
+    funext z
+    exact smul_eval _ p.val c
 
-open Module
-noncomputable section
-namespace RowGrowth
-
-variable {I T : Type} {k : Nat}
-
-def term (r : Fin (k+1) -> T -> Complex) (v : T -> Complex)
-    (u : Fin (k+1) -> Nat) : T -> Complex :=
-  v * Finset.univ.prod (fun j => r j ^ u j)
-
-def words (r : Fin (k+1) -> T -> Complex) (v : I -> T -> Complex)
-    (d : I -> Nat) (b : Nat) : Submodule Complex (T -> Complex) :=
-  Submodule.span Complex {x | Exists fun i => Exists fun u : Fin (k+1) -> Nat =>
-    And (d i + Finset.univ.sum u = b) (term r (v i) u = x)}
-
-lemma initial (r : Fin (k+1) -> T -> Complex) (v : I -> T -> Complex)
-    (d : I -> Nat) (i : I) :
-    Membership.mem (words r v d (d i)) (v i) := by
-  apply Submodule.subset_span
-  refine Exists.intro i (Exists.intro (fun _ => 0) (And.intro ?_ ?_))
-  . simp
-  . simp [term]
-
-lemma extend (r : Fin (k+1) -> T -> Complex) (v : I -> T -> Complex)
-    (d : I -> Nat) (b : Nat) (j : Fin (k+1)) {x : T -> Complex}
-    (hx : Membership.mem (words r v d b) x) :
-    Membership.mem (words r v d (b+1)) (x * r j) := by
-  classical
-  unfold words at hx
-  induction hx using Submodule.span_induction with
-  | mem y hy =>
-    refine Exists.elim hy fun i a => ?_
-    refine Exists.elim a fun u hu => ?_
-    apply Submodule.subset_span
-    let w (l : Fin (k+1)) := u l + if j = l then 1 else 0
-    refine Exists.intro i (Exists.intro w (And.intro ?_ ?_))
-    . simp only [w, Finset.sum_add_distrib]
-      rw [<- add_assoc, hu.1]
-      simp
-    . rw [<- hu.2]
-      simp only [term, w, pow_add, Finset.prod_mul_distrib]
-      rw [<- mul_assoc]
-      congr 1
-      simp
-  | zero => rw [zero_mul]; exact Submodule.zero_mem _
-  | add y z _ _ hy hz => rw [add_mul]; exact Submodule.add_mem _ hy hz
-  | smul a y _ hy => rw [smul_mul_assoc]; exact Submodule.smul_mem _ a hy
-
--- Encode all exponent vectors of prescribed total by their last k
--- coordinates. The unused codes simply give more possible generators.
-lemma count [Fintype I] [Fintype T] (r : Fin (k+1) -> T -> Complex)
-    (v : I -> T -> Complex) (d : I -> Nat) (b : Nat) :
-    finrank Complex (words r v d b) <= Fintype.card I * (b+1)^k := by
-  classical
-  let A := Prod I (Fin k -> Fin (b+1))
-  let tail (a : A) : Fin k -> Nat := fun j => (a.2 j).val
-  let code (a : A) : Fin (k+1) -> Nat :=
-    Fin.cons (b - d a.1 - Finset.univ.sum (tail a)) (tail a)
-  let col (a : A) := term r (v a.1) (code a)
-  let e := Pi.basisFun Complex A
-  let M := e.constr Complex col
-  have sub : words r v d b <= LinearMap.range M := by
+lemma sampleBound (E : Set (Poly ι)) (K : Finset (ι → ℂ))
+    (zero : ∀ z ∈ K, ∀ p ∈ E, eval z p = 0) (b : ℕ) :
+    finrank ℂ (Submodule.span ℂ {f : ↥K → ℂ | ∃ Q : Poly ι,
+      Q.IsHomogeneous b ∧ ∀ z : ↥K, eval z.val Q = f z}) ≤ H E b := by
+  let M := sample K b
+  have sub : rels (Ideal.span E) b ≤ LinearMap.ker M := by
+    intro p hp
+    apply LinearMap.mem_ker.mpr
+    funext z
+    have le : Ideal.span E ≤ RingHom.ker (eval z.val) :=
+      Ideal.span_le.mpr (fun f hf => zero z.val z.property f hf)
+    exact le (show p.val ∈ Ideal.span E from hp)
+  apply le_trans (b:=finrank ℂ (LinearMap.range M))
+  · apply Submodule.finrank_mono
     apply Submodule.span_le.mpr
-    intro x hx
-    refine Exists.elim hx fun i hi => ?_
-    refine Exists.elim hi fun u hu => ?_
-    have total := hu.1
-    have small (j : Fin k) : u j.succ < b+1 := by
-      have le := Finset.single_le_sum (f := u) (fun _ _ => Nat.zero_le _)
-        (Finset.mem_univ j.succ)
-      exact Nat.lt_succ_of_le (le.trans ((Nat.le_add_left _ (d i)).trans (le_of_eq total)))
-    let a : A := (i, fun j => Fin.mk (u j.succ) (small j))
-    have eq : code a = u := by
-      funext j
-      refine Fin.cases ?_ (fun _ => ?_) j
-      . rw [Fin.sum_univ_succ] at total
-        change b - d i - (Finset.univ.sum fun j : Fin k => u j.succ) = u 0
-        omega
-      . simp [code, tail, a]
-    refine Exists.intro (e a) ?_
-    change e.constr Complex col (e a) = x
-    rw [Module.Basis.constr_basis]
-    unfold col
-    rw [eq]
-    exact hu.2
-  apply (Submodule.finrank_mono sub).trans
-  have bound := M.finrank_range_add_finrank_ker
-  rw [Module.finrank_pi] at bound
-  have card : Fintype.card A = Fintype.card I * (b+1)^k := by simp [A]
-  rw [<- card, <- bound]
-  exact Nat.le_add_right _ _
+    rintro f ⟨p,hp,e⟩
+    exact ⟨⟨p,hp⟩,funext e⟩
+  have := M.finrank_range_add_finrank_ker
+  have := Submodule.finrank_mono sub
+  unfold H
+  omega
 
-end RowGrowth
+
 end
+end SectionGrowth
 
-open OMA.S_wp_hodge_conjecture MvPolynomial Module RowGrowth
+open SectionGrowth OMA.R_wp_hodge_conjecture_R3_H2_R1_H3_R1_H1_R1_H3_R2_H2_R1
 
--- For each of the finitely many initial degrees fix a basis before
--- choosing the sample. Its evaluation may be dependent or zero.
-set_option maxHeartbeats 1600000 in
 theorem OMA.solution : OMA.R_wp_hodge_conjecture_R3_H2_R1_H3_R1_H1_R1_H3_R2_H2_R1.H2 := by
-  classical
-  intro n k Z small
-  refine (decrease small).elim fun l hl => ?_
-  refine hl.elim fun d step => ?_
-  let V (a : Nat) := homogeneousSubmodule (Fin (n+1)) Complex a
-  have finite (a : Nat) : Module.Finite Complex (V a) :=
-    Module.Finite.of_fg (homogeneousSubmodule_fg _ _ a)
-  let I := Sigma fun a : Fin (d+1) => Fin (finrank Complex (V a.val))
-  let deg (i : I) := i.1.val
-  let seed (i : I) : Pol n := (finBasis Complex (V i.1.val) i.2).val
-  refine Exists.intro (Fintype.card I) ?_
-  intro b K good
-  let ev := LinearMap.pi fun z : K => (aeval (R := Complex) z.val).toLinearMap
-  let r := fun j => ev (l j)
-  let v := fun i => ev (seed i)
-  have start (a : Nat) (ha : a <= d) (p : Pol n) (hp : p.IsHomogeneous a) :
-      Membership.mem (words r v deg a) (ev p) := by
-    let z : V a := Subtype.mk p hp
-    let B := finBasis Complex (V a)
-    let L := ev.comp (V a).subtype
-    change Membership.mem (words r v deg a) (L z)
-    rw [<- B.sum_repr z, map_sum]
-    apply Submodule.sum_mem
-    intro j _
-    rw [map_smul]
-    apply Submodule.smul_mem
-    exact initial r v deg (Sigma.mk (Fin.mk a (Nat.lt_succ_of_le ha)) j)
-  have generated (a : Nat) (p : Pol n) (hp : p.IsHomogeneous a) :
-      Membership.mem (words r v deg a) (ev p) := by
-    induction a generalizing p with
-    | zero => exact start 0 (Nat.zero_le _) p hp
-    | succ a ih =>
-      by_cases low : a+1 <= d
-      . exact start _ low p hp
-      refine (step a (by omega) p hp).elim fun q hq => ?_
-      have hv : ev p = Finset.univ.sum (fun i => ev (q i) * r i) := by
-        funext z
-        rw [Finset.sum_apply]
-        have h := good z.val z.property
-        have nz : Not (z.val = 0) := by
-          intro zero
-          have u := h.1
-          rw [zero, norm_zero] at u
-          exact zero_ne_one u
-        exact hq.2 z.val nz h.2
-      rw [hv]
-      apply Submodule.sum_mem
-      intro i _
-      exact RowGrowth.extend r v deg a i (ih _ (hq.1 i))
-  refine le_trans (Submodule.finrank_mono ?_) (RowGrowth.count r v deg b)
-  apply Submodule.span_le.mpr
-  intro f hf
-  refine Exists.elim hf fun p h => ?_
-  have eq : ev p = f := funext h.2
-  rw [<- eq]
-  exact generated b p h.1
+  intro n k Z h
+  obtain ⟨⟨E,hom,desc⟩,L,avoid⟩ := h
+  let F : Fin (k+1) → SectionGrowth.Poly (Fin (n+1)) := fun j => ∑ i, C (L j i) * X i
+  have lin (j) : (F j).IsHomogeneous 1 :=
+    IsHomogeneous.sum _ _ _ (fun i _ =>
+      (isHomogeneous_C _ (L j i)).mul (isHomogeneous_X ℂ i))
+  obtain ⟨D,hd⟩ := growth k E hom F lin (by
+    intro z hz hL
+    by_contra ne
+    obtain ⟨j,hj⟩ := avoid z ne ((desc _).mpr ⟨z,ne,rfl,hz⟩)
+    exact hj (by simpa only [F,map_sum,map_mul,eval_C,eval_X] using hL j))
+  refine ⟨D,fun b K hK => le_trans (sampleBound E K ?_ b) (hd b)⟩
+  intro z hz p hp
+  obtain ⟨unit,mem⟩ := hK z hz
+  have ne : z ≠ 0 := by
+    intro bad
+    rw [bad,norm_zero] at unit
+    exact zero_ne_one unit
+  obtain ⟨w,nw,e,hw⟩ := (desc _).mp mem
+  obtain ⟨d,hp'⟩ := hom p hp
+  obtain ⟨c,_,ray⟩ := Route04.Cap.same_line ne nw e.symm
+  rw [show z = c • w from funext ray, Route04.Cap.eval_smul hp', hw p hp, mul_zero]
+
+
