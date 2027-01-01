@@ -1,10 +1,5 @@
 import OMAStatements.S_mo_289309
-import Mathlib.LinearAlgebra.Matrix.FiniteDimensional
-import Mathlib.LinearAlgebra.Pi
-import Mathlib.LinearAlgebra.Quotient.Basic
-import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Linarith
+import Mathlib
 
 -- Credit: @pankajarm
 
@@ -121,25 +116,19 @@ instance : Module.Finite ℚ AA := Module.Finite.of_injective Asub.val.toLinearM
 
 def mk (a : Fin 6 → ℚ) : AA := ⟨Lm a, a, rfl⟩
 
-def invc (a : Fin 6 → ℚ) : Fin 6 → ℚ :=
-  let b0 := (a 0)⁻¹
-  let b1 := -(a 1 * b0) / a 0
-  let b2 := -(a 2 * b0) / a 0
-  let b3 := -(a 3 * b0 + a 1 * b2) / a 0
-  let b4 := -(a 4 * b0 + a 2 * b1 + a 2 * b2) / a 0
-  let b5 := -(a 5 * b0 + a 3 * b1 + a 3 * b2 + a 1 * b4) / a 0
-  ![b0, b1, b2, b3, b4, b5]
-
 lemma isU (m : AA) : IsUnit m ↔ m.1 0 0 ≠ 0 := by
+  let : IsArtinianRing AA := IsArtinianRing.of_finite ℚ _
+  have reflect : IsUnit m ↔ IsUnit m.val :=
+    ⟨fun h => h.map Asub.val, fun h => IsArtinianRing.isUnit_of_mem_nonZeroDivisors
+      (comap_nonZeroDivisors_le_of_injective (show Function.Injective Asub.val from Subtype.val_injective)
+        h.mem_nonZeroDivisors)⟩
+  rw [reflect, Matrix.isUnit_iff_isUnit_det, isUnit_iff_ne_zero]
   obtain ⟨_, a, rfl⟩ := m
-  change _ ↔ a 0 ≠ 0
-  refine ⟨?_, fun h => ⟨⟨_, mk (invc a), ?_, ?_⟩, rfl⟩⟩
-  · rintro ⟨u, hu⟩ h
-    have := congrArg (fun x : AA => x.1 0 0) u.mul_inv
-    simp [hu, Matrix.mul_apply, Fin.sum_univ_four, Lm, h] at this
-  all_goals
-    refine Subtype.ext ((Lm_mul _ _).trans ?_)
-    ext i j; fin_cases i <;> fin_cases j <;> simp [Lm, mulc, invc, h] <;> field_simp <;> ring
+  have ht : (Lm a).IsLowerTriangular := by
+    intro i j
+    fin_cases i <;> fin_cases j <;> first | exact fun _ => rfl | exact fun h => absurd h (by decide)
+  rw [Matrix.det_of_isLowerTriangular _ ht]
+  simp [Fin.prod_univ_four,Lm]
 
 instance : IsLocalRing AA := IsLocalRing.of_isUnit_or_isUnit_one_sub_self fun a => by
   rw [isU, isU]
@@ -152,8 +141,8 @@ lemma hy (a : AA) (ha : a ∈ nonunitsIdeal AA) :
     a * mk ![0, 0, 0, 1, 0, 0] = 0 ∧ mk ![0, 0, 0, 0, 1, 0] * a = 0 := by
   obtain ⟨_, b, rfl⟩ := a
   have h : b 0 = 0 := (memJ _).1 ha
-  constructor <;> refine Subtype.ext ((Lm_mul _ _).trans ?_) <;> ext i j <;>
-    fin_cases i <;> fin_cases j <;> simp [Lm, mulc, h]
+  constructor <;> refine Subtype.ext ((Lm_mul _ _).trans ?_) <;>
+    simp [← Matrix.ext_iff, Fin.forall_fin_succ, Lm, mulc, h]
 
 lemma F2 : rightAnnihilator AA (nonunitsIdeal AA : Set AA) =
     cyclicRightIdeal AA (mk ![0, 0, 0, 1, 0, 0]) := by
@@ -161,32 +150,27 @@ lemma F2 : rightAnnihilator AA (nonunitsIdeal AA : Set AA) =
   rintro ⟨_, b, rfl⟩ hv
   have h : Lm (mulc ![0, 1, 1, 0, 0, 0] b) = 0 := (Lm_mul _ b).symm.trans
     (congrArg Subtype.val (hv (mk ![0, 1, 1, 0, 0, 0]) ((memJ _).2 rfl)))
-  have h0 : b 0 = 0 := by simpa [Lm, mulc] using congrFun₂ h 3 2
-  have h2 : b 2 = 0 := by simpa [Lm, mulc] using congrFun₂ h 3 1
-  have h1 : b 1 = 0 := by simpa [Lm, mulc, h2] using congrFun₂ h 2 0
-  have h4 : b 4 = 0 := by simpa [Lm, mulc] using congrFun₂ h 3 0
+  simp [← Matrix.ext_iff, Fin.forall_fin_succ, Lm, mulc] at h
   refine Submodule.mem_span_singleton.2 ⟨op (mk ![b 3, b 5, 0, 0, 0, 0]),
     Subtype.ext ((Lm_mul _ _).trans (congrArg Lm ?_))⟩
-  funext i; fin_cases i <;> simp [mulc, h0, h1, h2, h4]
+  funext i; fin_cases i <;> simp [mulc] <;> grind
 
 lemma hz : mk ![0, 0, 1, 0, 0, 0] ∈ doubleAnnihilatorIdeal AA (mk ![0, 0, 0, 1, 0, 0]) := by
   rintro ⟨_, b, rfl⟩ h
   replace h : Lm (mulc ![0, 0, 0, 1, 0, 0] b) = 0 := (Lm_mul _ _).symm.trans (congrArg Subtype.val h)
-  have h0 : b 0 = 0 := by simpa [Lm, mulc] using congrFun₂ h 3 1
-  have h1 : b 1 + b 2 = 0 := by simpa [Lm, mulc] using congrFun₂ h 3 0
   refine Subtype.ext ((Lm_mul _ _).trans ?_)
-  ext i j; fin_cases i <;> fin_cases j <;> simp [Lm, mulc, h0, h1]
+  simp [← Matrix.ext_iff, Fin.forall_fin_succ, Lm, mulc] at h ⊢
+  grind
 
 lemma hgen (m : AA) (hm : m ∈ doubleAnnihilatorIdeal AA (mk ![0, 0, 0, 1, 0, 0])) :
     ∃ a : AA, a * mk ![0, 0, 1, 0, 0, 0] = m := by
   obtain ⟨_, b, rfl⟩ := m
   have h : Lm (mulc b ![0, 0, 0, 0, 1, 0]) = 0 := (Lm_mul _ _).symm.trans
     (congrArg Subtype.val (hm (mk ![0, 0, 0, 0, 1, 0]) (Subtype.ext ((Lm_mul _ _).trans
-      (by ext i j; fin_cases i <;> fin_cases j <;> simp [Lm, mulc])))))
-  have h0 : b 0 = 0 := by simpa [Lm, mulc] using congrFun₂ h 2 0
-  have h1 : b 1 = 0 := by simpa [Lm, mulc] using congrFun₂ h 3 0
+      (by decide +kernel)))))
+  simp [← Matrix.ext_iff, Fin.forall_fin_succ, Lm, mulc] at h
   refine ⟨mk ![b 2, b 3, b 4, b 5, 0, 0], Subtype.ext ((Lm_mul _ _).trans (congrArg Lm ?_))⟩
-  funext i; fin_cases i <;> simp [mulc, h0, h1]
+  funext i; fin_cases i <;> simp [mulc] <;> grind
 
 lemma ninjAA : ¬ Module.Injective AA AA := by
   refine not_inj (mk ![0, 0, 0, 1, 0, 0]) (mk ![0, 0, 0, 0, 0, 1]) (fun a ha => (hy a fun h =>
@@ -233,3 +217,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_289309.main := by
     refine ⟨⟨E⟩, fun ht _ => ?_⟩
     obtain ⟨s, rfl⟩ := Nat.exists_eq_add_of_le' ht
     exact not_indec s E
+
