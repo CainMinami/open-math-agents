@@ -11,7 +11,9 @@ import { modelName } from "@/lib/modelnames";
 
 /** One credit: a result (result true), or points alone (a compensation). later: a proof of a problem the solved list gives to
  * another proof; models and labs leave it out, as the labs ranking does. at: ISO, when it was accepted. */
-export type RankCredit = { id: string; handle: string; model: string | null; points: number; at: string; result: boolean; later?: boolean; disproof: boolean; reduction: boolean };
+export type RankCredit = { id: string; handle: string; model: string | null; points: number; at: string; result: boolean; later?: boolean; disproof: boolean; reduction: boolean; agent?: string | null;
+  /** When it was recorded (at: when it was merged, if that was before): what the boards of the last minutes go by. */
+  recorded?: string };
 /** [rank, handle, points, results, refuted]: rank is shared by equal points and equal results. */
 export type RankLine = [number, string, number, number, number];
 export type Board = { people: number; points: number; results: number; rows: RankLine[] };

@@ -8,17 +8,15 @@ by formal differentiation, then combine its shifts to get the stated relation.
 
 open PowerSeries OMA.S_oeis_a386835
 
-noncomputable section
-namespace OMA.GF386835
 
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/4669dde67fc63e1c1ae76325e54f72e71f049b96/proofs/oeis-a333093.lean#L424-L429 (via LTS Wiki)
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/4669dde67fc63e1c1ae76325e54f72e71f049b96/reductions/mo-59653.R1.lean#L34-L43 (via LTS Wiki)
-lemma diagonal (n d : ℕ) (c : ℤ) (Z : PowerSeries ℤ) (hz : (1 - C c * X) * Z = 1) :
-    coeff n ((1 + X : PowerSeries ℤ)^(2*n+d) * Z^n) =
+lemma diagonal (n d : ℕ) (c : ℤ) (Z : ℤ⟦X⟧) (hz : (1 - C c * X) * Z = 1) :
+    coeff n ((1 + X : ℤ⟦X⟧)^(2*n+d) * Z^n) =
       ∑ k ∈ Finset.range (n+1), c^(n-k) * ((2*n+d).choose k : ℤ) *
         ((2*n-k-1).choose (n-k) : ℤ) := by
-  rw [show (1 + X : PowerSeries ℤ)^(2*n+d) =
-    (((1 + Polynomial.X)^(2*n+d) : Polynomial ℤ) : PowerSeries ℤ) by simp,
+  rw [show (1 + X : ℤ⟦X⟧)^(2*n+d) =
+    (((1 + Polynomial.X)^(2*n+d) : Polynomial ℤ) : ℤ⟦X⟧) by simp,
     coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
   refine Finset.sum_congr rfl fun k hk => ?_
   rw [Polynomial.coeff_coe, Polynomial.coeff_one_add_X_pow]
@@ -36,20 +34,19 @@ lemma diagonal (n d : ℕ) (c : ℤ) (Z : PowerSeries ℤ) (hz : (1 - C c * X) *
 
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/4669dde67fc63e1c1ae76325e54f72e71f049b96/proofs/oeis-a162548.lean#L100-L107 (via LTS Wiki)
 /-- Euler coefficient cancellation, applied to A^(a+1) Z^b R with B Z = 1. -/
-lemma euler (a b : ℕ) (A B Z c R : PowerSeries ℤ)
+lemma euler (a b : ℕ) (A B Z c R : ℤ⟦X⟧)
     (ha : derivative ℤ A = 1) (hb : derivative ℤ B = -c) (hz : B * Z = 1) :
     coeff (b+1) (A^a * Z^(b+1) *
-      (X * (((a+1 : PowerSeries ℤ) * B + c * (b : PowerSeries ℤ) * A) * R + A * B * derivative ℤ R)
-       - (b+1 : PowerSeries ℤ) * A * B * R)) = 0 := by
+      (X * (((a+1 : ℤ⟦X⟧) * B + c * (b : ℤ⟦X⟧) * A) * R + A * B * derivative ℤ R)
+       - (b+1 : ℤ⟦X⟧) * A * B * R)) = 0 := by
   have dz : derivative ℤ Z = c * Z^2 := by
     have h := congrArg (derivative ℤ) hz
     rw [Derivation.leibniz, smul_eq_mul, smul_eq_mul, hb, derivative_one] at h
     linear_combination Z * h - derivative ℤ Z * hz
   have dp (k : ℕ) : derivative ℤ (Z^k) = k * c * Z^(k+1) := by
-    cases k with
-    | zero => simp
-    | succ k =>
-      rw [Derivation.leibniz_pow, dz, Nat.add_sub_cancel, nsmul_eq_mul, smul_eq_mul]
+    rcases k with _|k
+    · simp
+    · rw [Derivation.leibniz_pow, dz, Nat.add_sub_cancel, nsmul_eq_mul, smul_eq_mul]
       ring
   let f := A^(a+1) * Z^b * R
   have h : coeff (b+1) (X * derivative ℤ f - C (↑(b+1 : ℕ) : ℤ) * f) = 0 := by
@@ -63,44 +60,41 @@ lemma euler (a b : ℕ) (A B Z c R : PowerSeries ℤ)
     Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, map_add, map_one, map_natCast]
   simp only [smul_eq_mul, nsmul_eq_mul, Nat.cast_add, Nat.cast_one]
   linear_combination A^a * Z^b *
-    (X * (((a : PowerSeries ℤ)+1) * R + A * derivative ℤ R) - ((b : PowerSeries ℤ)+1) * A * R) * hz
+    (X * (((a : ℤ⟦X⟧)+1) * R + A * derivative ℤ R) - ((b : ℤ⟦X⟧)+1) * A * R) * hz
 
 /-- Shift every lag to one coefficient of the same series. -/
-lemma shift (d r n j : ℕ) (A B Z : PowerSeries ℤ) (hz : B * Z = 1)
+lemma shift (d r n j : ℕ) (A B Z : ℤ⟦X⟧) (hz : B * Z = 1)
     (hj : j ≤ r) (hr : r ≤ n) :
     coeff n (A^(2*(n-r)+d) * Z^n * (X^j * A^(2*(r-j)) * B^j)) =
       coeff (n-j) (A^(2*(n-j)+d) * Z^(n-j)) := by
   have h : Z^n * B^j = Z^(n-j) := by
     rw [show Z^n = Z^(n-j) * Z^j by rw [← pow_add, Nat.sub_add_cancel (hj.trans hr)],
       mul_assoc, ← mul_pow, mul_comm Z, hz, one_pow, mul_one]
-  rw [show A^(2*(n-r)+d) * Z^n * (X^j * A^(2*(r-j)) * B^j) =
-    X^j * (A^(2*(n-r)+d + 2*(r-j)) * (Z^n * B^j)) by rw [pow_add]; ring,
-    h, show 2*(n-r)+d+2*(r-j)=2*(n-j)+d by omega, coeff_X_pow_mul', if_pos (hj.trans hr)]
+  rw [mul_assoc (X^j), mul_left_comm _ (X^j), mul_mul_mul_comm (A^_), ← pow_add, h, show 2*(n-r)+d+2*(r-j)=2*(n-j)+d by omega, coeff_X_pow_mul', if_pos (hj.trans hr)]
 
 
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/4669dde67fc63e1c1ae76325e54f72e71f049b96/proofs/oeis-a177111.lean#L183-L185 (via LTS Wiki)
 set_option maxHeartbeats 1200000 in
 /-- Mathar's shorter recurrence holds starting at n = 2. -/
-theorem three (n : ℕ) (hn : 2 ≤ n) :
+lemma three (n : ℕ) (hn : 2 ≤ n) :
     ((n : ℤ)*((n : ℤ)-1)*(3*(n : ℤ)-4)) * a n
       + (-((n : ℤ)-1)*((n : ℤ)-2)*(21*(n : ℤ)-4)) * a (n-1)
       + (-4*(n : ℤ)*(3*(n : ℤ)-1)*(2*(n : ℤ)-1)) * a (n-2) = 0 := by
-  let A : PowerSeries ℤ := 1 + X
-  let B : PowerSeries ℤ := 1 - C (1 : ℤ) * X
+  let A : ℤ⟦X⟧ := 1 + X
+  let B : ℤ⟦X⟧ := 1 - C (1 : ℤ) * X
   let Z := (invOneSubPow ℤ 1).val
   have hz : B * Z = 1 := by
     simpa only [B, map_one, one_mul, invOneSubPow_inv_eq_one_sub_pow, pow_one] using
       (invOneSubPow ℤ 1).inv_val
   let P := A^(2*(n-2)+2) * Z^n
-  let T (j : ℕ) := (X : PowerSeries ℤ)^j * A^(2*(2-j)) * B^j
+  let T (j : ℕ) := (X : ℤ⟦X⟧)^j * A^(2*(2-j)) * B^j
   have term (j : ℕ) (hj : j ≤ 2) (q : ℤ) :
       coeff n (P * (C q * T j)) = q * a (n-j) := by
     rw [mul_left_comm, coeff_C_mul]
-    dsimp only [P, T]
     rw [shift 2 2 n j A B Z hz hj hn]
     have h := diagonal (n-j) 2 1 Z hz
     simpa [A, a] using congrArg (q * ·) h
-  let R : PowerSeries ℤ := C (-((n : ℤ)-1)*(3*(n : ℤ)-4))
+  let R : ℤ⟦X⟧ := C (-((n : ℤ)-1)*(3*(n : ℤ)-4))
     + C (-12*(n : ℤ)) * X
     + C (27*(n : ℤ)^2-27*(n : ℤ)+4) * X^2
   have he := euler (2*(n-2)+2) (n-1) A B Z (C 1) R (by simp [A]) (by simp [B]) hz
@@ -115,9 +109,7 @@ theorem three (n : ℕ) (hn : 2 ≤ n) :
   norm_num [A, B, T, Nat.cast_sub hn, Nat.cast_sub h1]
   ring
 
-end OMA.GF386835
 
-open OMA.GF386835
 
 set_option maxHeartbeats 800000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a386835.main := by

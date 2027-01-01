@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a227265
 
+-- Credit: @Ixionnyu (#402268), @hafidh561 and @Volkopat for prior proofs.
 namespace OMA.P_oeis_a227265
 
 open OMA.S_oeis_a227265
@@ -476,57 +477,10 @@ private def dp : ℕ → Fin 21 → ℕ
 private lemma dp_succ_eq (n : ℕ) (s' : Fin 21) :
     dp (n + 1) s' = ∑ s : Fin 21, ∑ sym : Fin 4, if dfaTrans s sym = s' then dp n s else 0 := rfl
 
-private def tbl_0 (s : Fin 21) : ℕ :=
-  ([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD s.1 0
-private def tbl_1 (s : Fin 21) : ℕ :=
-  ([0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD s.1 0
-private def tbl_2 (s : Fin 21) : ℕ :=
-  ([0, 1, 1, 8, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD s.1 0
-private def tbl_3 (s : Fin 21) : ℕ :=
-  ([0, 1, 1, 48, 0, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0] : List ℕ).getD s.1 0
-private def tbl_4 (s : Fin 21) : ℕ :=
-  ([0, 1, 1, 226, 0, 3, 1, 1, 3, 1, 1, 2, 4, 2, 2, 2, 2, 2, 1, 1, 0] : List ℕ).getD s.1 0
-private def tbl_5 (s : Fin 21) : ℕ :=
-  ([0, 1, 1, 970, 0, 4, 1, 1, 4, 1, 1, 3, 10, 3, 3, 3, 3, 7, 3, 3, 2] : List ℕ).getD s.1 0
-private def tbl_6 (s : Fin 21) : ℕ :=
-  ([0, 1, 1, 4003, 0, 5, 1, 1, 5, 1, 1, 4, 20, 4, 4, 4, 4, 16, 6, 6, 9] : List ℕ).getD s.1 0
-private def tbl_7 (s : Fin 21) : ℕ :=
-  ([0, 1, 1, 16231, 0, 6, 1, 1, 6, 1, 1, 5, 35, 5, 5, 5, 5, 30, 10, 10, 25] : List ℕ).getD s.1 0
-
-private lemma dp_eq_tbl_0 (s : Fin 21) : dp 0 s = tbl_0 s := by revert s; decide
-private lemma dp_step_ok_1 : ∀ s' : Fin 21,
-    (∑ s : Fin 21, ∑ sym : Fin 4, if dfaTrans s sym = s' then tbl_0 s else 0) = tbl_1 s' := by decide
-private lemma dp_eq_tbl_1 (s' : Fin 21) : dp 1 s' = tbl_1 s' := by
-  rw [dp_succ_eq]; simp only [dp_eq_tbl_0]; exact dp_step_ok_1 s'
-private lemma dp_step_ok_2 : ∀ s' : Fin 21,
-    (∑ s : Fin 21, ∑ sym : Fin 4, if dfaTrans s sym = s' then tbl_1 s else 0) = tbl_2 s' := by decide
-private lemma dp_eq_tbl_2 (s' : Fin 21) : dp 2 s' = tbl_2 s' := by
-  rw [dp_succ_eq]; simp only [dp_eq_tbl_1]; exact dp_step_ok_2 s'
-private lemma dp_step_ok_3 : ∀ s' : Fin 21,
-    (∑ s : Fin 21, ∑ sym : Fin 4, if dfaTrans s sym = s' then tbl_2 s else 0) = tbl_3 s' := by decide
-private lemma dp_eq_tbl_3 (s' : Fin 21) : dp 3 s' = tbl_3 s' := by
-  rw [dp_succ_eq]; simp only [dp_eq_tbl_2]; exact dp_step_ok_3 s'
-private lemma dp_step_ok_4 : ∀ s' : Fin 21,
-    (∑ s : Fin 21, ∑ sym : Fin 4, if dfaTrans s sym = s' then tbl_3 s else 0) = tbl_4 s' := by decide
-private lemma dp_eq_tbl_4 (s' : Fin 21) : dp 4 s' = tbl_4 s' := by
-  rw [dp_succ_eq]; simp only [dp_eq_tbl_3]; exact dp_step_ok_4 s'
-private lemma dp_step_ok_5 : ∀ s' : Fin 21,
-    (∑ s : Fin 21, ∑ sym : Fin 4, if dfaTrans s sym = s' then tbl_4 s else 0) = tbl_5 s' := by decide
-private lemma dp_eq_tbl_5 (s' : Fin 21) : dp 5 s' = tbl_5 s' := by
-  rw [dp_succ_eq]; simp only [dp_eq_tbl_4]; exact dp_step_ok_5 s'
-private lemma dp_step_ok_6 : ∀ s' : Fin 21,
-    (∑ s : Fin 21, ∑ sym : Fin 4, if dfaTrans s sym = s' then tbl_5 s else 0) = tbl_6 s' := by decide
-private lemma dp_eq_tbl_6 (s' : Fin 21) : dp 6 s' = tbl_6 s' := by
-  rw [dp_succ_eq]; simp only [dp_eq_tbl_5]; exact dp_step_ok_6 s'
-private lemma dp_step_ok_7 : ∀ s' : Fin 21,
-    (∑ s : Fin 21, ∑ sym : Fin 4, if dfaTrans s sym = s' then tbl_6 s else 0) = tbl_7 s' := by decide
-private lemma dp_eq_tbl_7 (s' : Fin 21) : dp 7 s' = tbl_7 s' := by
-  rw [dp_succ_eq]; simp only [dp_eq_tbl_6]; exact dp_step_ok_7 s'
-
-private lemma dp_rec_tbl_ok : ∀ s : Fin 21, s.1 ≠ 3 → tbl_7 s + 10 * tbl_5 s + 5 * tbl_3 s = 5 * tbl_6 s + 10 * tbl_4 s + tbl_2 s := by decide
-
+-- Evaluate the fixed seven-step recurrence directly on the 21 DFA states.
+set_option maxHeartbeats 6000000 in
 private lemma dp_rec_base : ∀ s : Fin 21, s.1 ≠ 3 → dp 7 s + 10 * dp 5 s + 5 * dp 3 s = 5 * dp 6 s + 10 * dp 4 s + dp 2 s := by
-  intro s hs; rw [dp_eq_tbl_2, dp_eq_tbl_3, dp_eq_tbl_4, dp_eq_tbl_5, dp_eq_tbl_6, dp_eq_tbl_7]; exact dp_rec_tbl_ok s hs
+  decide +kernel
 
 private lemma sum_lin (f0 f1 f2 f3 f4 f5 : Fin 21 → ℕ) (s' : Fin 21) (hs' : s'.1 ≠ 3)
     (h : ∀ s : Fin 21, s.1 ≠ 3 → f5 s + 10 * f3 s + 5 * f1 s = 5 * f4 s + 10 * f2 s + f0 s) :
@@ -645,48 +599,36 @@ private lemma a_rec_m (m : ℕ) : a (m + 7) + 10 * a (m + 5) + 5 * a (m + 3) = 5
   · simp only [if_neg hs, mul_zero, add_zero]
 
 private lemma a_zero : a 0 = 0 := by unfold a; simp
-private lemma a_sum_ok_1 : (∑ s : Fin 21, if s.1 ≠ 3 then tbl_1 s else 0) = 3 := by decide
+set_option maxHeartbeats 6000000 in
 private lemma a_val_1 : a 1 = 3 := by
   rw [a_eq_sum_dp 1 (by omega)]
-  have h : (∑ s : Fin 21, if s.1 ≠ 3 then dp 1 s else 0) =
-      ∑ s : Fin 21, if s.1 ≠ 3 then tbl_1 s else 0 := by
-    apply Finset.sum_congr rfl; intro s _; split_ifs <;> simp [dp_eq_tbl_1]
-  rw [h]; exact a_sum_ok_1
-private lemma a_sum_ok_2 : (∑ s : Fin 21, if s.1 ≠ 3 then tbl_2 s else 0) = 8 := by decide
+  decide +kernel
+
+set_option maxHeartbeats 6000000 in
 private lemma a_val_2 : a 2 = 8 := by
   rw [a_eq_sum_dp 2 (by omega)]
-  have h : (∑ s : Fin 21, if s.1 ≠ 3 then dp 2 s else 0) =
-      ∑ s : Fin 21, if s.1 ≠ 3 then tbl_2 s else 0 := by
-    apply Finset.sum_congr rfl; intro s _; split_ifs <;> simp [dp_eq_tbl_2]
-  rw [h]; exact a_sum_ok_2
-private lemma a_sum_ok_3 : (∑ s : Fin 21, if s.1 ≠ 3 then tbl_3 s else 0) = 16 := by decide
+  decide +kernel
+
+set_option maxHeartbeats 6000000 in
 private lemma a_val_3 : a 3 = 16 := by
   rw [a_eq_sum_dp 3 (by omega)]
-  have h : (∑ s : Fin 21, if s.1 ≠ 3 then dp 3 s else 0) =
-      ∑ s : Fin 21, if s.1 ≠ 3 then tbl_3 s else 0 := by
-    apply Finset.sum_congr rfl; intro s _; split_ifs <;> simp [dp_eq_tbl_3]
-  rw [h]; exact a_sum_ok_3
-private lemma a_sum_ok_4 : (∑ s : Fin 21, if s.1 ≠ 3 then tbl_4 s else 0) = 30 := by decide
+  decide +kernel
+
+set_option maxHeartbeats 6000000 in
 private lemma a_val_4 : a 4 = 30 := by
   rw [a_eq_sum_dp 4 (by omega)]
-  have h : (∑ s : Fin 21, if s.1 ≠ 3 then dp 4 s else 0) =
-      ∑ s : Fin 21, if s.1 ≠ 3 then tbl_4 s else 0 := by
-    apply Finset.sum_congr rfl; intro s _; split_ifs <;> simp [dp_eq_tbl_4]
-  rw [h]; exact a_sum_ok_4
-private lemma a_sum_ok_5 : (∑ s : Fin 21, if s.1 ≠ 3 then tbl_5 s else 0) = 54 := by decide
+  decide +kernel
+
+set_option maxHeartbeats 6000000 in
 private lemma a_val_5 : a 5 = 54 := by
   rw [a_eq_sum_dp 5 (by omega)]
-  have h : (∑ s : Fin 21, if s.1 ≠ 3 then dp 5 s else 0) =
-      ∑ s : Fin 21, if s.1 ≠ 3 then tbl_5 s else 0 := by
-    apply Finset.sum_congr rfl; intro s _; split_ifs <;> simp [dp_eq_tbl_5]
-  rw [h]; exact a_sum_ok_5
-private lemma a_sum_ok_6 : (∑ s : Fin 21, if s.1 ≠ 3 then tbl_6 s else 0) = 93 := by decide
+  decide +kernel
+
+set_option maxHeartbeats 6000000 in
 private lemma a_val_6 : a 6 = 93 := by
   rw [a_eq_sum_dp 6 (by omega)]
-  have h : (∑ s : Fin 21, if s.1 ≠ 3 then dp 6 s else 0) =
-      ∑ s : Fin 21, if s.1 ≠ 3 then tbl_6 s else 0 := by
-    apply Finset.sum_congr rfl; intro s _; split_ifs <;> simp [dp_eq_tbl_6]
-  rw [h]; exact a_sum_ok_6
+  decide +kernel
+
 private lemma coeff_X_pow_mul_eq (f : PowerSeries ℚ) (j n : ℕ) :
     PowerSeries.coeff n (PowerSeries.X ^ j * f) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
   induction j generalizing n with
@@ -751,3 +693,4 @@ end OMA.P_oeis_a227265
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a227265.main :=
   OMA.P_oeis_a227265.solution
+

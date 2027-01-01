@@ -108,8 +108,11 @@ for (const [name, [read, want]] of Object.entries(READS)) {
       const { value, built } = await cold(read);
       assert.deepEqual([built, value.shown, value.at, value.unread ?? false], [false, want, min < 5 ? null : made, false], `${min} minutes`);
     }
-    now = made + 7 * HOUR; // without any copy: built, as before; a board is not, and comes empty (tests/no-rebuild.test.mjs)
-    const late = await cold(read), board = /leaderboard|contributors/.test(name);
+    const board = /leaderboard|contributors/.test(name);
+    // a board's copy is kept 30 days (1 Jan 2027: kept six hours, the home page lost its leaderboard)
+    if (board) for (const h of [7, 24, 29 * 24]) { now = made + h * HOUR; assert.deepEqual((({ built, value }) => [built, value.shown, value.at])(await cold(read)), [false, want, made], `${h} hours`); }
+    now = made + (board ? 31 * 24 : 7) * HOUR; // without any copy: built, as before; a board is not, and comes empty (tests/no-rebuild.test.mjs)
+    const late = await cold(read);
     assert.deepEqual([late.built, board ? late.value.shown : null], board ? [false, []] : [true, null]);
   });
 }
