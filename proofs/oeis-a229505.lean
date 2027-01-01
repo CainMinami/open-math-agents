@@ -408,65 +408,18 @@ private lemma a_val_1 : a 1 = 0 := by
 private lemma a_val_2 : a 2 = 48 := by simpa using a_closed_m 0
 private lemma a_val_3 : a 3 = 480 := by simpa using a_closed_m 1
 
-private lemma coeff_X_pow_mul_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (PowerSeries.X ^ j * f) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  induction j generalizing n with
-  | zero => simp
-  | succ j ih =>
-    rw [pow_succ', mul_assoc]
-    cases n with
-    | zero => simp
-    | succ m =>
-      rw [PowerSeries.coeff_succ_X_mul, ih m]
-      split_ifs with h1 h2
-      · simp [Nat.succ_sub_succ]
-      · omega
-      · omega
-      · rfl
-
-private lemma coeff_mul_X_pow_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (f * PowerSeries.X ^ j) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  rw [mul_comm]; exact coeff_X_pow_mul_eq f j n
-
-theorem solution : type_of% @OMA.S_oeis_a229505.main := by
-  have hclosed : ∀ n : ℕ, 1 < n → (a n : ℤ) = 2 ^ (2 + n) * 3 ^ (n - 2) * (2 * (n : ℤ) - 1) := by
-    intro n hn
-    have h := a_closed_m (n - 2)
-    rw [show n - 2 + 2 = n by omega] at h
-    have hq : (a n : ℤ) = (32 * ((n - 2 : ℕ) : ℤ) + 48) * 6 ^ (n - 2) := by exact_mod_cast h
-    have hpow : (2 : ℤ) ^ (2 + n) * 3 ^ (n - 2) = 16 * 6 ^ (n - 2) := by
-      rw [show 2 + n = 4 + (n - 2) by omega, pow_add, mul_assoc, ← mul_pow]; norm_num
-    have hn2 : ((n - 2 : ℕ) : ℤ) = (n : ℤ) - 2 := by omega
-    rw [hq, hpow, hn2]; ring
-  refine ⟨?_, hclosed⟩
-  ext n
-  have hexp : (1 - 6 * (PowerSeries.X : PowerSeries ℚ)) ^ 2 = 1 - PowerSeries.C 12 * PowerSeries.X ^ 1 + PowerSeries.C 36 * PowerSeries.X ^ 2 := by
-    simp only [map_ofNat]; ring
-  rw [hexp]
-  have hR : (48 * PowerSeries.X ^ 2 * (1 - 2 * PowerSeries.X) : PowerSeries ℚ) = PowerSeries.C 48 * PowerSeries.X ^ 2 - PowerSeries.C 96 * PowerSeries.X ^ 3 := by
-    simp only [map_ofNat]; ring
-  rw [hR]
-  have hc : ∀ (c : ℚ) (j : ℕ), PowerSeries.coeff n (PowerSeries.mk (fun m => (a m : ℚ)) * (PowerSeries.C c * PowerSeries.X ^ j)) =
-      c * if j ≤ n then (a (n - j) : ℚ) else 0 := by
-    intro c j
-    rw [mul_comm (PowerSeries.C c), ← mul_assoc, mul_comm _ (PowerSeries.C c),
-        PowerSeries.coeff_C_mul, coeff_mul_X_pow_eq, PowerSeries.coeff_mk]
-  simp only [mul_add, mul_sub, mul_one, map_add, map_sub, PowerSeries.coeff_mk, hc,
-    PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow]
-  rcases n with _ | _ | _ | _ | m
-  · simp [a_zero]
-  · simp [a_zero, a_val_1]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2]; try norm_num
-  · simp [a_val_1, a_val_2, a_val_3]; try norm_num
-  · simp only [Nat.add_assoc, Nat.reduceAdd, show 1 ≤ m + 4 by omega, show 2 ≤ m + 4 by omega, ↓reduceIte,
-      show m + 4 - 1 = m + 3 by omega, show m + 4 - 2 = m + 2 by omega, show ¬(m + 4 = 2) by omega, show ¬(m + 4 = 3) by omega]
-    have ha0 : (a (m + 4) : ℚ) = ((32 * (m + 2) + 48) * 6 ^ (m + 2)) := by have h := a_closed_m (m + 2); rw [show m + 2 + 2 = m + 4 by omega] at h; exact_mod_cast h
-    have ha1 : (a (m + 3) : ℚ) = ((32 * (m + 1) + 48) * 6 ^ (m + 1)) := by have h := a_closed_m (m + 1); rw [show m + 1 + 2 = m + 3 by omega] at h; exact_mod_cast h
-    have ha2 : (a (m + 2) : ℚ) = ((32 * (m + 0) + 48) * 6 ^ (m + 0)) := by have h := a_closed_m (m + 0); rw [show m + 0 + 2 = m + 2 by omega] at h; exact_mod_cast h
-    rw [ha0, ha1, ha2]
-    ring
-
 end OMA.P_oeis_a229505
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a229505.main :=
-  OMA.P_oeis_a229505.solution
+open PowerSeries OMA.P_oeis_a229505 in
+set_option maxHeartbeats 1400000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a229505.main := by
+  constructor
+  · ext (_|_|_|_|m) <;>
+      simp [a_zero,a_val_1,a_closed_m,pow_succ,mul_add,mul_sub,sub_mul,add_mul,
+        ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> ring
+  · rintro (_|_|m) h <;> try omega
+    rw [a_closed_m,show 2+(m+2)=4+m by omega,pow_add,show m+1+1-2=m by omega,
+      mul_assoc _ _ ((3:ℤ)^m),
+      ← mul_pow]
+    push_cast
+    ring

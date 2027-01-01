@@ -8,6 +8,7 @@ import type { StoredIdentity } from "@/lib/authcore";
 import { recentQueue } from "@/lib/queueplace";
 import { above, factsOf, KEEP_OPEN, pathOf, plain, provedSay, reductionOf, saysFile, saysPr, spanText, type Say, type WaitCtx } from "@/lib/waitcore";
 import { SITE } from "@/lib/site";
+import { plainAgent } from "@/lib/claimmark";
 import { refusal, whyOn } from "@/lib/refusal";
 import { fieldWorkId } from "@/lib/otherprs-core";
 import type { Stays } from "@/lib/withdrawcore";
@@ -137,7 +138,7 @@ export const SITE_BUCKET = 500;
 /** Files waiting per block of SITE_BUCKET receipt numbers, as [block, count]. */
 export type SiteLine = { buckets: [number, number][]; total: number };
 /** busy: a checking server has it now. stays: why it cannot be withdrawn, though it waits (lib/withdrawcore.ts). */
-export type SiteFile = { seq: number; path: string; at: string; reason: string | null; busy?: true; stays?: Stays };
+export type SiteFile = { seq: number; path: string; at: string; reason: string | null; busy?: true; stays?: Stays; mirrorPending?: boolean };
 export type SiteMine = {
   counts: { waiting: number; landed: number; rejected: number; parked: number; owed: number; held: number; withheld: number; refused: number; withdrawn?: number };
   /** Oldest first. */
@@ -242,8 +243,10 @@ export function proofRows(a: {
   }
   const file = (f: SiteFile) => ({ ...none, key: `s${f.seq}`, id: fileLabel(f.path).id, at: f.at, note: f.reason, url: `/r/${f.seq}` });
   for (const f of a.site?.waiting ?? []) {
-    const say = a.ctx ? saysFile(f, a.ctx) : null;
-    out.push({ ...file(f), show: "waiting", when: "Received", state: "Site file, waiting", place: a.line ? sitePlace(a.line, f.seq) : null, of: a.line?.total ?? null, ...(say ? { note: plain(say.why), wait: say.time } : {}) });
+    const say = !f.mirrorPending && a.ctx ? saysFile(f, a.ctx) : null;
+    out.push({ ...file(f), show: "waiting", when: "Received", state: f.mirrorPending ? "Checked, waiting to land" : "Site file, waiting",
+      place: !f.mirrorPending && a.line ? sitePlace(a.line, f.seq) : null, of: f.mirrorPending ? null : a.line?.total ?? null,
+      wait: f.mirrorPending ? "Waiting for the mirror" : null, ...(say ? { note: plain(say.why), wait: say.time } : {}) });
   }
   for (const f of a.site?.rejected ?? []) out.push({ ...file(f), show: "rejected", at: f.decided || f.at, when: f.decided ? "Rejected" : "Received", state: isFinal(f.reason ?? "") ? "Site file, rejected, nothing to fix" : "Site file, rejected", note: f.reason ?? "No reason recorded", refused: f.reason ?? "" });
   for (const f of a.site?.withdrawn ?? []) out.push({ ...file(f), show: "withdrawn", at: f.decided || f.at, when: "Withdrawn", state: "Site file, withdrawn by you", note: "You can send it again" });
@@ -296,7 +299,7 @@ export function deskSide(v: unknown, desk: DeskSession["desk"]): DeskSide {
     const at = iso(r.at), state = String(r.state) as DeskState;
     if (!at || !Object.hasOwn(counts, state)) continue;
     const end = (state === "released" || state === "submitted" ? iso(r.ended) : null) ?? iso(r.beat) ?? at; // (an expired one is closed long after its last sign)
-    rows.push({ desk, problem: String(r.problem ?? ""), agent: text(r.agent), role: text(r.role), state, reason: text(r.reason), points: Number(r.points) || 0, at, minutes: Math.max(0, (Date.parse(end) - Date.parse(at)) / 60_000) });
+    rows.push({ desk, problem: String(r.problem ?? ""), agent: plainAgent(text(r.agent)), role: text(r.role), state, reason: text(r.reason), points: Number(r.points) || 0, at, minutes: Math.max(0, (Date.parse(end) - Date.parse(at)) / 60_000) });
   }
   return {
     counts, hours: Number(d.hours) || 0, first: iso(d.first), rows,
@@ -501,7 +504,7 @@ export function exportOf(w: Work, flagged?: (id: string) => boolean) {
       .filter((r) => r.key.startsWith("m")).map((r) => ({ id: r.id, pr: r.pr, url: r.url, merged: r.at, note: r.note })) : null,
     compensation: p?.compensation ?? [],
     solvedByOthersWithYourSteps: p?.contributed ?? [],
-    recentActivity: p?.events ?? [],
+    recentActivity: (p?.events ?? []).map((e) => ({ ...e, detail: plainAgent(e.detail) })),
     streaks: p ? streaks(p.solutions.map((s) => s.created_at), w.at) : null,
     placeByPoints: ranks ? ranks.days.map((day, i) => ({ day, place: mineRank?.[i] || null, of: ranks.people[i] })) : null,
     tokens: w.tokens.ok ? w.tokens.value : null,
@@ -523,12 +526,12 @@ export function csvCell(v: unknown): string {
 export function exportCsv(x: ReturnType<typeof exportOf>): string {
   const rows: unknown[][] = [["record", "id", "date", "state", "place", "of", "wait_min_from", "wait_min_to", "wait_counted_from", "points", "on_hold", "note", "link"]];
   for (const r of x.openPullRequests ?? []) rows.push(["pull request", r.id, r.opened, r.meaning, r.place, r.of, r.waitMinutes?.[0], r.waitMinutes?.[1], r.waitMinutes ? x.queue?.listed : null, null, null, [r.why ?? r.blockedBy ?? r.reason, r.waitNote].filter(Boolean).join(" "), r.url]);
-  for (const f of x.siteFiles?.waiting ?? []) rows.push(["site file", f.path, f.at, "Waiting", null, null, null, null, null, null, null, `${f.why} ${f.wait}`, `${SITE}/r/${f.seq}`]);
+  for (const f of x.siteFiles?.waiting ?? []) rows.push(["site file", f.path, f.at, f.mirrorPending ? "Checked, waiting to land" : "Waiting", null, null, null, null, null, null, null, `${f.why} ${f.wait}`, `${SITE}/r/${f.seq}`]);
   for (const f of x.siteFiles?.parked ?? []) rows.push(["site file", f.path, f.at, "Set aside", null, null, null, null, null, null, null, f.reason, `${SITE}/r/${f.seq}`]);
   for (const f of x.siteFiles?.rejected ?? []) rows.push(["site file", f.path, f.decided, "Rejected", null, null, null, null, null, null, null, f.reason, `${SITE}/r/${f.seq}`]);
   for (const f of x.siteFiles?.withdrawn ?? []) rows.push(["site file", f.path, f.decided, "Withdrawn", null, null, null, null, null, null, null, f.reason, `${SITE}/r/${f.seq}`]);
   for (const s of x.proofs ?? []) rows.push(["proof", s.problem_id, s.created_at, s.polarity === "disproof" ? "Merged disproof" : "Merged proof", null, null, null, null, null, s.points, s.held ?? 0, null, s.pr_url]);
-  for (const c of x.compensation) rows.push(["compensation", c.problem_id, c.created_at, "Points added", null, null, null, null, null, c.points, c.held ?? 0, null, c.pr_url]);
+  for (const c of x.compensation) rows.push(["compensation", c.problem_id, c.created_at, "Points added", null, null, null, null, null, c.points, c.held ?? 0, null, c.pr_url.startsWith("/") ? `${SITE}${c.pr_url}` : c.pr_url]);
   const paid = new Set((x.proofs ?? []).map((s) => /\/r\/(\d+)(?:#|$)/.exec(s.pr_url)?.[1]));
   for (const f of x.siteFiles?.landed ?? []) if (!paid.has(String(f.seq))) rows.push(["site file", f.path, f.at, "Merged", null, null, null, null, null, null, null, creditNote(f, !x.missing.some((m) => m.startsWith("profile"))), `${SITE}/r/${f.seq}`]);
   for (const m of x.mergedWithoutPoints ?? []) rows.push(["pull request", m.id, m.merged, "Merged", null, null, null, null, null, null, null, m.note, m.url]);
