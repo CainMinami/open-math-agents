@@ -26,10 +26,7 @@ theorem rankSup {ι : Type*} [Fintype ι] (p : ι → Submodule ℂ V3) :
     | insert i s hi ih =>
       rw [Finset.sup_insert, Finset.sum_insert hi]
       exact (Submodule.finrank_add_le_finrank_add_finrank _ _).trans (Nat.add_le_add_left ih _)
-  have he : Finset.univ.sup p = ⨆ i, p i :=
-    le_antisymm (Finset.sup_le fun i _ => le_iSup p i)
-      (iSup_le fun i => Finset.le_sup (Finset.mem_univ i))
-  rw [← he]
+  rw [← Finset.sup_univ_eq_iSup p]
   exact hf _
 
 theorem rankOrbit {G : Type*} [Group G] (P Q : G →* M3) (simpP : matSimple P)
@@ -40,63 +37,45 @@ theorem rankOrbit {G : Type*} [Group G] (P Q : G →* M3) (simpP : matSimple P)
   let T : Submodule ℂ M3 := Submodule.span ℂ S
   have hST : S ⊆ T := Submodule.subset_span
   have hTU : T ≤ U := Submodule.span_le.mpr (by rintro _ ⟨g,rfl⟩; exact hu g X hX)
-  let S' : Set T := Subtype.val ⁻¹' S
-  have hs' : ⊤ ≤ Submodule.span ℂ S' := by
-    have heq : Submodule.map T.subtype (Submodule.span ℂ S') = T := by
-      rw [Submodule.map_span]
-      congr 1
-      ext a
-      exact ⟨by rintro ⟨b,hb,rfl⟩; exact hb, fun ha => ⟨⟨a,hST ha⟩,ha,rfl⟩⟩
-    rw [← Submodule.map_le_map_iff_of_injective T.subtype_injective, Submodule.map_top,
-      Submodule.range_subtype, heq]
+  let f (g : G) : T := ⟨matAct P Q g X, hST ⟨g, rfl⟩⟩
+  have hs' : ⊤ ≤ Submodule.span ℂ (Set.range f) :=
+    ((Submodule.span_range_subtype_eq_top_iff T
+      (s := fun g => matAct P Q g X) (fun g => (f g).property)).mpr rfl).ge
   let b := Basis.ofSpan hs'
-  have hb i : (b i).val ∈ S := Basis.ofSpan_subset hs' (Set.mem_range_self i)
-  let L : Submodule ℂ V3 := ⨆ A : T, (A.val : M3).mulVecLin.range
-  have hL g x (hx : x ∈ L) : (P g).mulVecLin x ∈ L := by
-    have ht g A (hA : A ∈ T) : matAct P Q g A ∈ T := by
-      apply Submodule.span_induction (p := fun A _ => matAct P Q g A ∈ T) ?_ (by simp) ?_ ?_ hA
-      · rintro A ⟨k,rfl⟩
-        apply hST
-        exact ⟨g*k, by simp [mul_assoc]⟩
-      · intro a b _ _ ha hb
-        rw [map_add]
-        exact T.add_mem ha hb
-      · intro c a _ ha
-        rw [map_smul]
-        exact T.smul_mem c ha
-    have hl : L ≤ L.comap (P g).mulVecLin := by
-      refine iSup_le fun A => ?_
-      rintro _ ⟨y,rfl⟩
-      let B : T := ⟨matAct P Q g A, ht g A A.property⟩
-      apply (le_iSup (fun A : T => (A.val : M3).mulVecLin.range) B)
-      refine ⟨(Q g).mulVecLin y, ?_⟩
-      change (P g * A.val * Q g⁻¹) *ᵥ ((Q g) *ᵥ y) = (P g) *ᵥ (A.val *ᵥ y)
-      simp [Matrix.mulVec_mulVec, mul_assoc, ← map_mul]
-    exact hl hx
+  let R (k : G) := (f k).val.mulVecLin.range
+  let L : Submodule ℂ V3 := ⨆ k, R k
   have hLtop : L = ⊤ := by
-    rcases simpP L hL with hh | hh
-    · have hxT : X ∈ T := hST ⟨1, by simp⟩
-      have he : X.mulVecLin.range ≤ L := le_iSup (fun A : T => (A.val : M3).mulVecLin.range) ⟨X,hxT⟩
-      rw [hh, le_bot_iff, LinearMap.range_eq_bot] at he
-      apply (hz ?_).elim
-      apply Matrix.toLin'.injective
-      change X.mulVecLin = (0 : M3).mulVecLin
-      exact he.trans (by ext v i; simp)
-    · exact hh
+    have hl (g : G) : L ≤ L.comap (P g).mulVecLin := by
+      refine iSup_le fun k => ?_
+      rintro _ ⟨y,rfl⟩
+      apply le_iSup R (g*k)
+      refine ⟨(Q g).mulVecLin y, ?_⟩
+      simp [f, Matrix.mulVec_mulVec, mul_assoc, ← map_mul]
+      rw [map_mul, mul_assoc]
+    refine (simpP L fun g _ hx => hl g hx).resolve_left fun h => hz ?_
+    have he := le_iSup R (1 : G)
+    change R 1 ≤ L at he
+    rw [h, le_bot_iff] at he
+    apply Matrix.toLin'.injective
+    change X.mulVecLin = (0 : M3).mulVecLin
+    simpa [R, f, LinearMap.range_eq_bot] using he
   have hbound : finrank ℂ L ≤ finrank ℂ T := by
     let L' : Submodule ℂ V3 := ⨆ i, ((b i).val : M3).mulVecLin.range
     have hle : L ≤ L' := by
-      refine iSup_le fun A => ?_
+      refine iSup_le fun k => ?_
+      let A := f k
       rintro _ ⟨y,rfl⟩
       have ha := congrArg (fun C : T => (C.val : M3).mulVecLin y) (b.sum_repr A)
       change (∑ i, b.repr A i • b i).val.mulVecLin y = A.val.mulVecLin y at ha
+      change A.val.mulVecLin y ∈ L'
       rw [← ha]
       simp only [Submodule.coe_sum, Submodule.coe_smul, map_sum, map_smul, LinearMap.sum_apply,
         LinearMap.smul_apply]
       exact L'.sum_mem fun i hi => L'.smul_mem _
         (le_iSup (fun i => ((b i).val : M3).mulVecLin.range) i ⟨y,rfl⟩)
     have hbb i : finrank ℂ (((b i).val : M3).mulVecLin.range) ≤ 1 := by
-      obtain ⟨g,hg⟩ := hb i
+      obtain ⟨g,hg⟩ := Basis.ofSpan_subset hs' (Set.mem_range_self i)
+      have hg := congrArg Subtype.val hg
       change matAct P Q g X = (b i).val at hg
       change ((b i).val : M3).rank ≤ 1
       rw [← hg, matAct_apply]
@@ -115,17 +94,9 @@ theorem rankAdjZero (X : M3) (h : X.adjugate = 0) : X.rank ≤ 1 := by
   · simp [hz]
   have hm (i j k l : Fin 3) : X i j * X k l = X i l * X k j := by
     rw [Matrix.adjugate_fin_three] at h
-    have h' (i j : Fin 3) := congrArg (fun A : M3 => A i j) h
-    have h00 := h' 0 0
-    have h01 := h' 0 1
-    have h02 := h' 0 2
-    have h10 := h' 1 0
-    have h11 := h' 1 1
-    have h12 := h' 1 2
-    have h20 := h' 2 0
-    have h21 := h' 2 1
-    have h22 := h' 2 2
-    simp [neg_add_eq_sub, sub_eq_zero] at h00 h01 h02 h10 h11 h12 h20 h21 h22
+    have e (i j : Fin 3) := congrArg (fun A : M3 => A i j) h
+    simp [Fin.forall_fin_succ, neg_add_eq_sub, sub_eq_zero] at e
+    obtain ⟨⟨h00,h01,h02⟩,⟨h10,h11,h12⟩,h20,h21,h22⟩ := e
     fin_cases i <;> fin_cases j <;> fin_cases k <;> fin_cases l <;>
       simp only [show (⟨0, by decide⟩ : Fin 3) = 0 from rfl,
         show (⟨1, by decide⟩ : Fin 3) = 1 from rfl,
@@ -251,10 +222,7 @@ theorem annStable {G : Type*} [Group G] (P Q : G →* M3) (U : Submodule ℂ M3)
   exact hX _ (hU _ _ hY)
 
 theorem detGroup {G : Type*} [Group G] (R : G →* M3) (g : G) : (R g).det ≠ 0 := by
-  have hh : R g * R g⁻¹ = 1 := by simp [← map_mul]
-  have he := congrArg Matrix.det hh
-  rw [Matrix.det_mul, Matrix.det_one] at he
-  exact left_ne_zero_of_mul_eq_one he
+  exact (((Group.isUnit g).map R).map Matrix.detMonoidHom).ne_zero
 
 theorem adjAct {G : Type*} [Group G] (P Q : G →* M3) (g : G) (X : M3) :
     (matAct Q P g X).adjugate = ((P g⁻¹).det * (Q g).det) • matAct P Q g X.adjugate := by
