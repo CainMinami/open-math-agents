@@ -3,8 +3,7 @@ import OMAStatements.S_mo_357953
 /-!
 Complete disproof by @connoranderson, linked from statement PR #25446 and desk DONE #116799.
 Pinned companion: https://github.com/connoranderson/open-math-agents/blob/f73ccf2e456e6a71a9f6a0e741291cd6c533a8cf/proofs/mo-357953.lean
-All mathematical code and the original three-bo counterexample are retained unchanged.
-This port adds attribution and current-checker validation; no new counterexample is claimed.
+This shorter proof applies 19-term log bounds directly to the original three-atom example.
 Source: D_809, https://mathoverflow.net/questions/357953 (CC BY-SA 4.0).
 There are three independent variables: registered k=1 corresponds to arity k+2=3.
 Port and validation: @rodolfoquint.
@@ -64,52 +63,25 @@ namespace OMA.S_mo_357953
 open Finset
 
 /-- Logarithms rounded to ten decimal places at all arguments of the finite expectations. -/
-private def az : List (ℚ × ℤ) := [
-  (51/100, -6733445533), (29/50, -5447271754), (16/25, -4462871026), (13/20, -4307829161),
-  (7/10, -3566749439), (3/4, -2876820725), (51/50, 198026273), (26/25, 392207132),
-  (53/50, 582689081), (11/10, 953101798), (5/4, 2231435513), (63/50, 2311117210),
-  (32/25, 2468600779), (13/10, 2623642645), (27/20, 3001045925), (34/25, 3074846997),
-  (71/50, 3506568716), (149/100, 3987761200), (3/2, 4054651081), (38/25, 4187103349),
-  (77/50, 4317824164), (79/50, 4574248470), (7/2, 12527629685), (37/10, 13083328197),
-  (39/10, 13609765531), (98/25, 13660916538), (207/50, 14206957878), (104/25, 14255150743),
-  (219/50, 14770487244), (22/5, 14816045409), (233/50, 15390154481), (247/50, 15973653312)]
-
-private def bf : List ℚ := az.map Prod.fst
-private def bj (q : ℚ) : ℚ := ((az.lookup q).getD 0 : ℤ)/ (10^10 : ℚ)
-private def bk : ℚ := 1/10^9
-
-private def ax (q : ℚ) : Bool := decide
-    (0 < q ∧ bj q - bk ≤ ao 28 q - ay 28 q ∧
-     ao 28 q + ay 28 q ≤ bj q + bk)
-
-private lemma ad : bf.all ax = true := by decide +kernel
-
-private lemma aw {q : ℚ} (hq : q ∈ bf) :
-    0 < q ∧ ((bj q-bk : ℚ):ℝ) ≤ Real.log (q:ℝ) ∧
-      Real.log (q:ℝ) ≤ ((bj q+bk : ℚ):ℝ) := by
-  have h := List.all_eq_true.mp ad q hq
-  obtain ⟨hp,hl,hu⟩ := of_decide_eq_true h
-  obtain ⟨h₁,h₂⟩ := ai 28 hp
-  exact ⟨hp,le_trans (by exact_mod_cast hl) h₁, le_trans h₂ (by exact_mod_cast hu)⟩
-
 private def bc (x y z : ℚ) := (1+x)*(1+y)*(1+z)+(1-x)*(1-y)*(1-z)
 private def bd (x y : ℚ) := 1-x*y
 
 private def bb (x y z : ℚ) :=
   let A := bc x y z
   let B := bd x y
-  A*(bj A-bk) - 3*B*(bj B+bk)
+  A*(ao 19 A-ay 19 A) - 3*B*(ao 19 B+ay 19 B)
 
 private def ba (x y z : ℚ) :=
   let A := bc x y z
   let B := bd x y
-  A*(bj A+bk) - 3*B*(bj B-bk)
+  A*(ao 19 A+ay 19 A) - 3*B*(ao 19 B-ay 19 B)
 
-private lemma af (x y z : ℚ) (hA : bc x y z ∈ bf) (hB : bd x y ∈ bf) :
+private lemma af (x y z : ℚ) (hA : 0 < bc x y z) (hB : 0 < bd x y) :
     (bb x y z : ℝ) ≤ bm x y z ∧ bm x y z ≤ (ba x y z:ℝ) := by
-  obtain ⟨ha,al,au⟩ := aw hA
-  obtain ⟨hb,bl,bu⟩ := aw hB
-  have ha' : 0 ≤ (bc x y z : ℝ) := by exact_mod_cast ha.le
+  obtain ⟨al,au⟩ := ai 19 hA
+  obtain ⟨bl,bu⟩ := ai 19 hB
+  have ha' : 0 ≤ (bc x y z : ℝ) := by exact_mod_cast hA.le
+  have hb := hB
   have hb' : 0 ≤ 3*(bd x y : ℝ) := by positivity
   change _ ≤ (bc x y z : ℝ)*Real.log (bc x y z) -
     3*(bd x y:ℝ)*Real.log (bd x y) ∧ _ ≤ _
@@ -122,8 +94,8 @@ private lemma af (x y z : ℚ) (hA : bc x y z ∈ bf) (hB : bd x y ∈ bf) :
 private def ak (s : Fin 2) (i : Fin 3) := bh s * bo i
 
 private lemma be : ∀ (a b c : Fin 2) (i j k : Fin 3),
-    bc (ak a i) (ak b j) (ak c k) ∈ bf ∧
-      bd (ak a i) (ak b j) ∈ bf := by decide +kernel
+    0 < bc (ak a i) (ak b j) (ak c k) ∧
+      0 < bd (ak a i) (ak b j) := by decide +kernel
 
 private def am (F : ℚ → ℚ → ℚ → ℚ) (a b c : Fin 2) : ℚ :=
   ∑ i, ∑ j, ∑ k, bn i * bn j * bn k * F (ak a i) (ak b j) (ak c k)
@@ -252,3 +224,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_357953.main) := by
       (Filter.Eventually.of_forall (fun i => by fin_cases i <;> norm_num [bo])) an
   rw [aj, ar] at hh
   exact (not_lt_of_ge hh) ah
+
