@@ -55396,6 +55396,186 @@
     "eltociear"
    ],
    "issue": 268986
+  },
+  "mo-124660": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/124660",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-124660.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-124660.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269016"
+   ],
+   "reason": "Community review (issue 269016): The formal statement in `statements/mo-124660.lean` omits the second major claim of the MathOverflow question at https://mathoverflow.net/questions/124660 and only states a set bijection and reducedness for the first part. In https://mathoverflow.net/questions/124660 the author asks to prove Exercise 1.11 (p. 21) of Mazza-Voevodsky-Weibel (*Lecture Notes on Motivic Cohomology*), which asks for both the canonical isomorphism `Cor_k(T, T) ≈ Z[G]` identifying `T - S - T` with `∑_{g ∈ G} g` and: \"Moreover, for all smooth scheme Y over k, Cor_k(S, Y) ≈ Cor_k(T, Y)^G.\" The author explicitly states they are stuck on the second part: \"For the second part, to each Z ⊂ S ×_k Y ≈ Y we can assign by base change Z_L ∈ T ×_k Y... I don't know how to prove surjectivity.\" However, `OMA.S_mo_124660.main` only proves `∃ e : (L ≃ₐ[k] L) ≃ TopologicalSpace.IrreducibleCloseds (PrimeSpectrum (L ⊗[k] L))` matching `PrimeSpectrum.zeroLocus (RingHom.ker (graphMap k L g))` together with `IsReduced (L ⊗[k] L)` — explicitly noting in its docstring \"This covers the first two claims of the exercise\" and omitting the smooth-scheme Galois descent claim `Cor_k(S, Y) ≈ Cor_k(T, Y)^G` entirely. Statement: https://gi…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269016
+  },
+  "mo-119009": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/119009",
+    "https://mathoverflow.net/posts/119009/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-119009.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-119009.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269019"
+   ],
+   "reason": "Community review (issue 269019): The MathOverflow question gives a power series solution of r'^2 + r^2 = (kt)^2 with r(0) = 0 via an explicit coefficient recurrence, and asks for an analytical proof that its radius of convergence is about 7/2. The formal statement only proves that the given recurrence yields a formal power series satisfying the equation in R[[X]]. The radius of convergence, which is the actual question, is not stated. https://mathoverflow.net/questions/119009 https://mathoverflow.net/posts/119009/comments - Docstring: 'The post's actual question, the radius of convergence of this series, is not what is stated.' - Question text: 'I am looking for an analytical proof that the radius of convergence of the power series is near 7/2.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-119009.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-119009.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269019
+  },
+  "mo-119210": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/119210",
+    "https://math.stackexchange.com/a/285413",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-119210.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-119210.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269021"
+   ],
+   "reason": "Community review (issue 269021): The MathOverflow question asks whether log zeta(ns) equals the limit, as x goes to infinity, of a signed sum over the pole and all zeros of zeta of logarithmic-integral differences. The formal statement keeps only one background remark: when ns equals the pole or a zero z, that single summand is ±log(log x / log 2) and diverges. The hypothesis that z is the pole or a zero is never used, so the result is just the integral of 1/u. https://mathoverflow.net/questions/119210 https://math.stackexchange.com/a/285413 - Docstring: 'Not stated here: the full zero-sum identity, including its values at the pole and zeros, requires control of the remaining summands.' - Under (n : C) * s = z the exponent (z - n s)/n is 0, so logarithmicIntegralDifference reduces to the integral of 1/u from log 2 to log x. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-119210.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-119210.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 269021
+  },
+  "mo-135393": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/135393",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-135393.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-135393.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269060"
+   ],
+   "reason": "Community review (issue 269060): The source https://mathoverflow.net/questions/135393 asks for spaces such that 'whenever the space embeds into the Hilbert cube, the image of the embedding has a path-connected complement. ... Are there other examples?' The Lean `main` only proves that a subset `S` with two constant coordinates `i ≠ j` has path-connected complement in `[0,1]^ℕ`, which is the asker's background remark about deficiency ≥ 2. It does not quantify over embeddings of a space, which is what the question asks about. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-135393.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-135393.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269060
+  },
+  "mo-136813": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/136813",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-136813.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-136813.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269069"
+   ],
+   "reason": "Community review (issue 269069): The formal statement in `statements/mo-136813.lean` fails to specify either the Wallman topology or the topological ultraproduct topology asked about at https://mathoverflow.net/questions/136813 making its main topological existence claims trivially satisfied by discrete spaces. In https://mathoverflow.net/questions/136813 the author asks whether the Wallman-Frink ultracoproduct generalizes without the separating-base condition, whether recovering spaces from the Banach ultraproduct `∏_U C_b(X_i)` makes sense, and whether an ultracoproduct can be viewed as a Kolmogorov quotient of a topological ultraproduct. However, Conjunct 1 of `OMA.S_mo_136813.main` only asks for `∃ (W : TopSpace) (e : W.X ≃ MaxFilter X U), IsT1 W ∧ (∀ F, W.IsClosed (fun p = (e p).mem F))`, and Conjunct 3 only asks for `∃ (P W : TopSpace) ... (Φ : ContMap P W), IsT1 P ∧ Nonempty (KolmQuot P ≃ P.X) ∧ ...`, without fixing the closed sets of `W` or `P` to be generated by the Wallman or ultraproduct basis. Consequently, `proofs/mo-136813.lean` trivially witnesses both `W` and `P` with `def discrete (A : Type) : TopSpace where X := A; IsClosed _ := True`, rendering `IsT1`, closedness of basic sets, continuity of `Φ`…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269069
+  },
+  "mo-140747": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/140747",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-140747.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-140747.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269078"
+   ],
+   "reason": "Community review (issue 269078): The formal statement in `statements/mo-140747.lean` omits (∞,1)-categories, (∞,1)-topoi, and internal groupoid objects entirely, replacing the higher-categorical question at https://mathoverflow.net/questions/140747 with elementary 1-categorical statements. At https://mathoverflow.net/questions/140747 Ronnie Brown asks: \"If C is an (∞,1) topos, is the functor from groupoid objects internal to C to C given by the objects in some sense both a fibration and a cofibration?\" and cites the 1-categorical `Set` case as already-known background (\"see Higgins' book Categories and Groupoids\"). Importing only `Mathlib.Logic.Equiv.Defs`, `OMA.S_mo_140747.main` never defines an (∞,1)-category, an (∞,1)-topos, simplicial groupoid objects, or the equivalence `Gpd(C) ≃ EffEpi(C)`. Instead, Clauses 1–2 prove a strict 1-categorical lemma for `dom : Arr_E(C) → C` on a `SmallCat` equipped with a strict orthogonal factorization system `OFS C` (where `(EffEpi, Mono)` does not even correspond to 1-groupoids in `Set`), while Clauses 3–5 merely reprove the known 1-categorical `Ob : SmallGpd → Type` case via `pullbackGpd` and `higginsGpd`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269078
+  },
+  "mo-13364": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/13364",
+    "https://cstheory.stackexchange.com/a/12142",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-13364.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-13364.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269086"
+   ],
+   "reason": "Community review (issue 269086): The source https://mathoverflow.net/questions/13364 asks: '1) Is there a polynomial time algorithm to solve this problem, or is it NP-hard to do so? ... 2) If the problem is indeed solvable in polynomial time, does it remain true for any number k ≥ 4 of partitions?' The Lean `main` instead proves seven claims about an invented anchor-alignment heuristic, for example `∃ r, 6 * unionCost P (chosen r) ≤ 7 * unionCost P reference`. No conjunct states polynomial-time solvability or hardness. The statement's own docstring concedes that the exact problem's NP-hardness was already given on the CSTheory crosspost https://cstheory.stackexchange.com/a/12142 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-13364.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-13364.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269086
+  },
+  "mo-141895": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/141895",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-141895.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-141895.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269094"
+   ],
+   "reason": "Community review (issue 269094): The proof in `proofs/mo-141895.lean` exploits missing non-degeneracy and rescaling-inequivalence guards in `statements/mo-141895.lean`, failing to construct any genuinely new example for https://mathoverflow.net/questions/141895 At https://mathoverflow.net/questions/141895 the author quotes Kihara's (1996) triple `(a, b, c) = (3t^3 - 49, 3t^3 + 16, 39)` with `m = 14/3` and asks how to construct further triples for a different `m` giving a different quasi-self-reciprocal `k(t) = k(m/t) t^12 / m^6` and six distinct sections on `y^2 = x^3 + k(t)`. In `proofs/mo-141895.lean`, `part1` exploits the lack of non-degeneracy in `IsNewExample` by using the degenerate triple `(Q m, 0, C s * Q m)` with `Q m = X^2 + m` (`b = 0`, `c = s * a`), yielding the trivial isotrivial sixth power `k(t) = ((s^3 - 1)^2 / 4) (t^2 + m)^6` fixed pointwise by the inversion. In `part2`, it exploits that `IsNewExample` checks only syntactic inequality `k ≠ kihara` and `m ≠ 14/3` by setting `m = 7/6` and `(ka, kb, kc) = (24 X^3 - 49, 24 X^3 + 16, 39)` — literally Kihara's own triple under the trivial substitution `t ↦ 2t` (`3(2t)^3 = 24 t^3`, `(14/3)/4 = 7/6`). Statement: https://github.com/lefttosolve2/open-math-a…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269094
+  },
+  "mo-143909": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/143909",
+    "https://en.wikipedia.org/wiki/Locally_cyclic_group",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-143909.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-143909.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269101"
+   ],
+   "reason": "Community review (issue 269101): The source https://mathoverflow.net/questions/143909 asks for a name for the property and then: 'As a generalization, has anyone studied groups G in which for any three elements a, b, c ∈ G, there are two other elements x and y such that a, b and c all lie in the subgroup generated by x and y?' The Lean `main` only proves the asker's background remarks ('Such a group has to be abelian, and it's not hard to prove that this is equivalent to the property that every finitely generated subgroup is cyclic'). Those are standard locally cyclic facts (https://en.wikipedia.org/wiki/Locally_cyclic_group), and the generalization is not stated. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-143909.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-143909.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269101
+  },
+  "mo-144535": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/144535",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-144535.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-144535.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269110"
+   ],
+   "reason": "Community review (issue 269110): The source https://mathoverflow.net/questions/144535 asks for 'an explicit matrix (or matrices) in SL_n(O,α) which projects to an element (or elements) which generates Q_n(O,α)' over totally imaginary number rings. The Lean `main` only proves that commutators of level-`I` matrices have level `I ^ 2`, a routine remark from a comment, and its docstring concedes 'Not stated: the question's main problem'. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-144535.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-144535.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269110
+  },
+  "mo-164347": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/164347",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-164347.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-164347.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269172"
+   ],
+   "reason": "Community review (issue 269172): The formal statement in `statements/mo-164347.lean` replaces the MathOverflow question's core objects—Peano Arithmetic (PA), Primitive Recursive Arithmetic (PRA) as metatheory, the proof-theoretic ordinal `epsilon_0`, and how reflection scales with `Pi_k`/`Sigma_k` quantifier complexity—with an abstract rank-lowering record `GentzenSys` and two tiny toy inductive types (`ToyProof` and `BadProof`). As a result, `theorem main` neither formalizes nor addresses what was asked at https://mathoverflow.net/questions/164347 . **Source question:** https://mathoverflow.net/questions/164347 asks: (1) whether ordinal proof theory establishes within Primitive Recursive Arithmetic that `If epsilon_0 is well-founded and PA proves phi, then phi holds` for fixed `Sigma_k`/`Pi_k` arithmetical sentences (such as `Pi_2` sentences), and (2) whether the required ordinal increases with `k` or `epsilon_0` always suffices. (In the thread comments, Emil Jerabek also notes that the ordinal stays `epsilon_0` while the induction formula complexity grows to `Pi_{k-2}`, and no primitive recursive transfinite induction up to any computable ordinal can prove `Sigma_3`-soundness of PA by Godel's theorem.) **Defects…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ],
+   "issue": 269172
   }
  },
  "known": {
@@ -116054,6 +116234,245 @@
     "eltociear"
    ],
    "issue": 268987
+  },
+  "mo-310039": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/310039",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-310039.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-310039.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/264617"
+   ],
+   "reason": "Community review (issue 264617): MathOverflow question https://mathoverflow.net/questions/310039 asks whether every torus-equivariant proper modification of C^n is an iterated point blowup over the origin. Sasha already answered this negatively in the September 2018 comments on https://mathoverflow.net/questions/310039 ('You can also blowup at a torus invariant line, or plane, or other torus-invariant subvariety of P^{n-1} at the second step'; 'the line x_3 = x_4 = ... = x_n = 0 is invariant with respect to the whole torus'). This is the exact counterexample Bl_L(Bl_0(C^3)) formalized in proofs/mo-310039.lean. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-310039.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-310039.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "Qwert-ly"
+   ],
+   "issue": 264617
+  },
+  "mo-105722": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/105722",
+    "https://arxiv.org/abs/2609.20306",
+    "https://arxiv.org/abs/1306.6786",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-105722.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-105722.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269007"
+   ],
+   "reason": "Community review (issue 269007): The MathOverflow question asks for the status of the Sloane-Harwit S-matrix conjecture: every nonsingular n x n matrix with entries in [0, 1] satisfies ||A^{-1}||_F = 2n/(n+1), with equality exactly for S-matrices. The formal statement is this conjecture, but it had already been proved in all dimensions before the submission, and the proof file says it adapts earlier papers and an existing Lean development. https://mathoverflow.net/questions/105722 https://arxiv.org/abs/2609.20306 https://arxiv.org/abs/1306.6786 - Teng Zhang, The A-optimal design problem and the S-matrix conjecture, proves the conjecture for all n, odd and even. - Answer by Wolfgang on the thread: Drnovsek's paper 're-proves for the case of n odd the conjecture'. - Proof header: 'Odd order follows the variational argument of Roman Drnovsek, arXiv:1306.6786 ... The even-order contradiction and supporting Lean code adapt Yinjie Li, arXiv:2608.29750v2, SMatrixLean.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-105722.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-105722.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ],
+   "issue": 269007
+  },
+  "mo-118374": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/118374",
+    "https://mathoverflow.net/posts/118374/comments",
+    "https://arxiv.org/abs/2605.04810",
+    "https://arxiv.org/html/2605.04810",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-118374.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-118374.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269035"
+   ],
+   "reason": "Community review (issue 269035): The MathOverflow post by Brian Street asks whether boundedness of `|λ ∫_0^1 exp(λ ∫_s^1 H(r, 1/λ) dr) a(s) ds|` for `λ 1` with smooth `a` and smooth strictly positive `H` forces `a(1) = 0` or `a ≡ 0`. Both questions were already answered negatively by the question's own author in May 2026 in `arXiv:2605.04810` (to appear in Proc. AMS), which is explicitly linked in the MathOverflow thread comments. Source: https://mathoverflow.net/questions/118374 Comments: https://mathoverflow.net/posts/118374/comments Paper: https://arxiv.org/abs/2605.04810 HTML text: https://arxiv.org/html/2605.04810 Verbatim evidence: - Comment 1 by Mark Lewko (7 May 2026): 'It appears the question is answered here: arxiv.org/pdf/2605.04810' - Brian Street, 'Non-uniqueness for a differential equation with a difference quotient' (v1 submitted 6 May 2026, v2 8 Oct 2026, to appear in Proc. of AMS), Remark 1.4 explicitly cites MathOverflow 118374 (`[Str13]`), and Section 2.2 proves smooth non-injectivity (Theorem 1.3(1)) using the phase perturbation `H(s, x) = 1 - x ∂_s log q(s, x)`. - Appendix A presents the full counterexample to MathOverflow 118374 with `a(1) = 1 ≠ 0` and vanishing integral for all sufficiently…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269035
+  },
+  "mo-131700": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/131700",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-131700.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-131700.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269045"
+   ],
+   "reason": "Community review (issue 269045): The theorem formalized in `statements/mo-131700.lean` (`Q(ζ_n) ⊆ Q(E[n])` for every elliptic curve `E/Q` and all `n 0`) is a standard textbook corollary explicitly cited in the comments on https://mathoverflow.net/questions/131700 In the first comment on https://mathoverflow.net/questions/131700 Dror Speiser answered directly: \"You can use the Weil pairing to show that same for all integers n. This is corollary 8.1.1 in Silverman's The Arithmetic of Elliptic Curves, in the section titled The Weil Pairing\" (and Sungjin Kim confirmed \"Yes. Weil pairing applies to n-torsion too.\"). Joseph H. Silverman, *The Arithmetic of Elliptic Curves*, Chapter III, Section 8, Corollary 8.1.1 states verbatim: \"There exist points S, T ∈ E[m] such that e_m(S, T) is a primitive m-th root of unity. In particular, if E[m] ⊂ E(K), then μ_m ⊂ K^*.\" Taking `K = Q(E[n])` in characteristic zero directly yields `Q(ζ_n) ⊆ Q(E[n])` for all positive integers `n`, matching `OMA.S_mo_131700.main` completely. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-131700.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-131700.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269045
+  },
+  "mo-130836": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/130836",
+    "https://mathoverflow.net/questions/40499",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-130836.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-130836.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269047"
+   ],
+   "reason": "Community review (issue 269047): The computation of `Ext^1_Z(Z^N, Z)` formalized in `statements/mo-130836.lean` is a classical 1961 theorem of R. J. Nunke that was already answered in the duplicate MathOverflow thread linked from the sole comment on https://mathoverflow.net/questions/130836 In the only comment on https://mathoverflow.net/questions/130836 Paul VanKoughnett wrote: \"This should answer your question\" linking directly to https://mathoverflow.net/questions/40499 where the answer cites Theorem 5 of R. J. Nunke, *Slender groups*, Bull. Amer. Math. Soc. 67 (1961), 274–275: `Ext^1_Z(Z^N, Z)` is isomorphic to the direct sum of `2^c` copies of `Q` and `2^c` copies of `Q/Z`, where `c` is the cardinality of the continuum (also in Fuchs, *Infinite Abelian Groups*, Vol. II, §99). That exact additive isomorphism (`DirectSum (Set (Set ℕ)) (fun _ = ℚ) × DirectSum (Set (Set ℕ)) (fun _ = AddCircle (1 : ℚ))`) is what `OMA.S_mo_130836.main` formalizes. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-130836.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-130836.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269047
+  },
+  "mo-129277": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/129277",
+    "https://doi.org/10.1137/0907058",
+    "https://nvlpubs.nist.gov/nistpubs/jres/049/jresv49n6p409_A1b.pdf",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-129277.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-129277.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269057"
+   ],
+   "reason": "Community review (issue 269057): The statement formalizes the last subquestion of https://mathoverflow.net/questions/129277 ('would GMRES have always lower residual norm than CG in that case?') together with Krylov membership and energy-norm optimality of CG. These are textbook facts. GMRES is by definition the method 'minimizing at every step the norm of the residual vector over a Krylov subspace' (Saad-Schultz 1986, https://doi.org/10.1137/0907058), and CG's iterate lies in the same space x0 + K_k(A, r0) and minimizes the A-norm error there (Hestenes-Stiefel 1952, https://nvlpubs.nist.gov/nistpubs/jres/049/jresv49n6p409_A1b.pdf). So GMRES residual ≤ CG residual follows directly from the definitions. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-129277.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-129277.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269057
+  },
+  "mo-136770": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/136770",
+    "https://arxiv.org/abs/0911.2483",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-136770.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-136770.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269067"
+   ],
+   "reason": "Community review (issue 269067): The positive answer formalized in `statements/mo-136770.lean` (every continuous circle action on `M_n(C)` is inner) is a classical result already completely resolved in the comments on https://mathoverflow.net/questions/136770 with an explicit published reference. In the comments on https://mathoverflow.net/questions/136770 Branimir Ćaćić notes that innerness of `α : S^1 → Aut(M_n(C)) ≅ PU(n)` is equivalent to lifting to a continuous homomorphism `S^1 → U(n)`, obstructed by a `U(1)`-valued 2-cocycle on `S^1`. André Henriques then settles the question verbatim: \"If G is a compact Lie group, the U(1)-valued 2-cocycles (for so-called Segal cohomology) are the same as classes for H^3(BG, Z). For G = U(1), that group vanishes. So yes: all actions of U(1) are 'inner'.\" In his follow-up comment he explains that `H^3(BU(1), Z) = H^3(CP^∞, Z) = 0` (since `CP^∞` has only even-dimensional cells) and cites Corollary 97 of Christopher J. Schommer-Pries, *Central Extensions of Smooth 2-Groups and a Finite-Dimensional String 2-Group* at https://arxiv.org/abs/0911.2483 (which proves `H^i_{SM}(G; S^1) ≅ H^{i+1}(BG; Z)` for compact Lie groups `G`). Statement: https://github.com/lefttosolve2/open-mat…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269067
+  },
+  "mo-137738": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/137738",
+    "https://doi.org/10.1090/S0002-9939-1979-0521865-8",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-137738.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-137738.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269077"
+   ],
+   "reason": "Community review (issue 269077): The theorem formalized in `statements/mo-137738.lean` (stabilization of `associatedPrimes (R / I^n)` for a monomial ideal `I` in `K[x_1, ..., x_r]`) is a direct special case of Markus Brodmann's classical 1979 theorem, which is explicitly cited as already known in https://mathoverflow.net/questions/137738 In https://mathoverflow.net/questions/137738 the author does not ask whether `Ass(R / I^n)` stabilizes; they explicitly cite Brodmann's paper (*Asymptotic stability of Ass(M / I^n M)*, Proc. Amer. Math. Soc. 74(1), 1979, 16–18, https://doi.org/10.1090/S0002-9939-1979-0521865-8 ) and Ratliff's paper as proving it, asking only for an elementary proof avoiding graded rings for a bachelor thesis (and later closing the thread in the comments after finding an accessible proof via superficial elements in Swanson and Huneke's *Integral Closure of Ideals, Rings and Modules*). Because `OMA.S_mo_137738.main` simply states the already-settled stabilization theorem, `proofs/mo-137738.lean` literally reproves Brodmann's general Noetherian-ring theorem (`OMAPf.brodmann`) using `reesAlgebra I` without even using the monomial-ideal structure. Statement: https://github.com/lefttosolve2/open-math-ag…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269077
+  },
+  "mo-133908": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/133908",
+    "https://stacks.math.columbia.edu/tag/06CS",
+    "https://arxiv.org/abs/math/9812034",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-133908.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-133908.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269088"
+   ],
+   "reason": "Community review (issue 269088): The question https://mathoverflow.net/questions/133908 asks whether formal smoothness of f descends from an fpqc base change. The Stacks Project states this exactly in Lemma 76.19.11: 'The property P(f) = \"f is formally smooth\" is fpqc local on the base' (https://stacks.math.columbia.edu/tag/06CS), using the same affine-thickening lifting definition as the Lean `FormallySmooth`. A thread comment also notes that Section 1.7 of https://arxiv.org/abs/math/9812034 records formal smoothness as fpqc-local. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-133908.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-133908.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269088
+  },
+  "mo-160132": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/160132",
+    "https://mathoverflow.net/questions/164937",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-160132.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-160132.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269150"
+   ],
+   "reason": "Community review (issue 269150): The negative counterexample formalized in `statements/mo-160132.lean` and constructed in `proofs/mo-160132.lean` was already given verbatim in the very first comment on https://mathoverflow.net/questions/160132 At https://mathoverflow.net/questions/160132 the author asks whether a morphism of `k`-schemes inducing a bijection on closed points and isomorphisms on Zariski tangent spaces must be an isomorphism. In the first comment (13 minutes after posting), Lev Borisov settled this verbatim: \"Certainly not always iso. You can have Spec k[x]/x^2 - Spec k[x]/x^3.\" `proofs/mo-160132.lean` literally formalizes Lev Borisov's exact counterexample over `ℂ` (`A := AdjoinRoot (X ^ 3)`, `B := A ⧸ Ideal.span {t ^ 2}`), and the remaining comments on https://mathoverflow.net/questions/160132 also supply smooth counterexamples, sufficiency criteria, textbook references, and a link to the answered duplicate at https://mathoverflow.net/questions/164937 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-160132.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-160132.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269150
+  },
+  "mo-152119": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/152119",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-152119.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-152119.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269155"
+   ],
+   "reason": "Community review (issue 269155): The smooth orthogonal-complement frame problem formalized in `statements/mo-152119.lean` was already completely solved in the comments on https://mathoverflow.net/questions/152119 by Robert Bryant and confirmed by the author. In the comments on https://mathoverflow.net/questions/152119 Robert Bryant explained the standard elementary solution: given an orthogonal splitting of a Riemannian vector bundle along a curve, define the orthogonally projected connection `∇̄_X V = π(∇_X V)`, which is a metric connection preserving the subbundle so its parallel transport yields a smooth orthonormal trivialization. On 2013-12-20 the author (Tina) confirmed verbatim: \"The new connection ∇̄ is a metric connection on N_φ, so parallel transport gives me isometries and everything is fine. As you mentioned, this solves my second problem immediately, since I can now split N_φ in vectors tangent and vectors orthogonal to my global section and do the same trick again. Thanks a lot, Robert Bryant!\" `proofs/mo-152119.lean` directly formalizes the linear parallel-transport ODE `HasDerivAt ψ (-∑ i, inner ℝ (deriv (η i) t) (ψ t) • η i t) t` corresponding to Bryant's projected metric connection. Statement: ht…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269155
+  },
+  "mo-167745": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/167745",
+    "https://github.com/haraldschilly/math-nonsmooth-optimality",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-167745.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-167745.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269184"
+   ],
+   "reason": "Community review (issue 269184): The constrained nonsmooth convex optimality criterion formalized in `statements/mo-167745.lean`—that for convex `f : R^n - R` and convex `D = R^n`, a point `x in D` minimizes `f` over `D` iff there exists `v in df(x)` with `v, y - x = 0` for all `y in D`—was both self-answered by the original poster on MathOverflow and is a classical textbook theorem. **Verbatim self-answer in https://mathoverflow.net/questions/167745 :** - The post begins `(EDIT: see proof at the end)` and concludes: `EDIT: Oh ok. We know that x is optimal iff 0 in d(f(x) + I_D(x)), where I_D(x) in {0, infty} is the indicator of D. Now, 0 in d(f(x) + I_D(x)) iff exists v in df(x) such that -v in dI_D(x). The condition -v in dI_D(x) is identical to I_D(y) = I_D(x) - v^T(y-x) for all y. The latter, in turn, is trivial for y notin D, and for y in D is equivalent to v^T(y-x) = 0, with the obvious extra addendum that x in D. Almost trivial, as I suspected.` - The OP confirmed in comment `c-424760`: `Found proof along those lines (edited main post).` **Textbook & public prior art (also disclosed in `statements/mo-167745.lean`, lines 15–17):** - R. Tyrrell Rockafellar, *Convex Analysis* (Princeton University Press, 1970)…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269184
+  },
+  "mo-169260": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/169260",
+    "https://arxiv.org/abs/1311.0088",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-169260.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-169260.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269187"
+   ],
+   "reason": "Community review (issue 269187): Every conjunct of `theorem main` in `statements/mo-169260.lean` formalizes a theorem that was already proved in prior published work cited directly by the MathOverflow post itself (https://mathoverflow.net/questions/169260 ). The post is an announcement of the authors' own paper asking only for related references and potential applications, not an open mathematical conjecture. **Verbatim MathOverflow post (Dmitry Kerner, June 6, 2014) at https://mathoverflow.net/questions/169260 :** - Opens with `(this can be considered as some ad)` and states: `In arxiv:1311.0088 we have obtained a necessary and sufficient condition for an equation to possess a \"good\" solution. (Well, actually an order-by-order solution. Once one has it, one gets a solution in the completion...)` followed by the `H(x,y) + y_1 x_1^m + y_2 x_2^m + p(x) = 0` example over `Z[[x]]`, and closes solely with `Is anything of this style known? (References?)` and `What are the potential applications?` **Published prior art (explicitly cited in `statements/mo-169260.lean`, lines 6–9 & 29):** - G. Belitskii and D. Kerner, *A strong version of implicit function theorem*, https://arxiv.org/abs/1311.0088 , *European Journal of Ma…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 269187
+  },
+  "mo-172173": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/172173",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-172173.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-172173.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269192"
+   ],
+   "reason": "Community review (issue 269192): The first question of https://mathoverflow.net/questions/172173 asks whether Hom_C(lim p, c) = Hom_{Pro-C}(p, c). Zhen Lin answered in the comments: 'although there is a natural map colim Hom_C(p, c) → Hom_C(lim p, c), it is not a bijection in general. (You need c to be finitely presentable as an object in C^op.)' The Lean `main` states exactly that this comparison map fails to be surjective for some `p : ℕᵒᵖ ⥤ Type` and `c`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-172173.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-172173.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 269192
   }
  },
  "checked": {
