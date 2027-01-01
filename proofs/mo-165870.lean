@@ -7,6 +7,8 @@ radius `2k` contains `0, 1, …, k² - 1`, so `B ≥ k / 2`. Hence `A / B ≤ 10
 although the group, the number of generators and the degree `d = 1` are fixed.
 -/
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/286f7cc5c19c2280a8482ed846adfb94192e91c6/proofs/mo-165870.lean
+-- Source: Michał Kotowski, https://mathoverflow.net/questions/165870
 namespace OMA.S_mo_165870.Disproof
 
 open Pointwise
@@ -24,17 +26,14 @@ lemma one_mem_T (k : ℕ) : (1 : Z) ∈ T k := Set.mem_insert _ _
 
 lemma abs_le_of_mem_T (k : ℕ) (hk : 1 ≤ k) (b : Z) (hb : b ∈ T k) :
     |Multiplicative.toAdd b| ≤ (k : ℤ) := by
-  simp only [T, gens, Set.mem_insert_iff, Set.mem_union, Finset.coe_insert,
-    Finset.coe_singleton, Set.mem_inv] at hb
-  rcases hb with rfl | (rfl | rfl) | (h | h)
+  have gen (x : Z) (hx : x ∈ gens k) : |Multiplicative.toAdd x| ≤ (k : ℤ) := by
+    simp only [gens, Finset.mem_insert, Finset.mem_singleton] at hx
+    rcases hx with rfl | rfl <;> simp <;> omega
+  simp only [T, Set.mem_insert_iff, Set.mem_union, Set.mem_inv] at hb
+  rcases hb with rfl | h | h
   · simp
-  · simp; omega
-  · simp
-  · have : b = (Multiplicative.ofAdd (1 : ℤ))⁻¹ := by rw [← h, inv_inv]
-    subst this; simp; omega
-  · have : b = (Multiplicative.ofAdd (k : ℤ))⁻¹ := by
-      rw [Set.mem_singleton_iff] at h; rw [← h, inv_inv]
-    subst this; simp
+  · exact gen b h
+  · simpa using gen b⁻¹ h
 
 lemma abs_le_of_mem_ball (k : ℕ) (hk : 1 ≤ k) :
     ∀ n : ℕ, ∀ x ∈ T k ^ n, |Multiplicative.toAdd x| ≤ (n : ℤ) * k := by
@@ -48,41 +47,24 @@ lemma abs_le_of_mem_ball (k : ℕ) (hk : 1 ≤ k) :
     intro x hx
     rw [pow_succ, Set.mem_mul] at hx
     obtain ⟨a, ha, b, hb, rfl⟩ := hx
-    have h1 := ih a ha
-    have h2 := abs_le_of_mem_T k hk b hb
     rw [toAdd_mul]
     push_cast
-    calc |Multiplicative.toAdd a + Multiplicative.toAdd b|
-        ≤ |Multiplicative.toAdd a| + |Multiplicative.toAdd b| := abs_add_le _ _
-      _ ≤ (n : ℤ) * k + k := add_le_add h1 h2
-      _ = ((n : ℤ) + 1) * k := by ring
+    rw [add_mul, one_mul]
+    exact (abs_add_le _ _).trans (add_le_add (ih a ha) (abs_le_of_mem_T k hk b hb))
 
-lemma ball_subset (k : ℕ) (hk : 1 ≤ k) (n : ℕ) :
-    T k ^ n ⊆ (((Finset.range (2 * n * k + 1)).image
-      (fun i : ℕ => Multiplicative.ofAdd ((i : ℤ) - n * k)) : Finset Z) : Set Z) := by
-  intro x hx
-  have h := abs_le_of_mem_ball k hk n x hx
-  rw [abs_le] at h
-  simp only [Finset.coe_image, Finset.coe_range, Set.mem_image, Set.mem_Iio]
-  refine ⟨(Multiplicative.toAdd x + n * k).toNat, ?_, ?_⟩
-  · have : (n : ℤ) * k = ((n * k : ℕ) : ℤ) := by push_cast; ring
-    rw [this] at h ⊢
-    have h2 : (2 * n * k : ℕ) = 2 * (n * k) := by ring
-    rw [h2]
-    omega
-  · apply Multiplicative.toAdd.injective
-    simp only [toAdd_ofAdd]
-    rw [Int.toNat_of_nonneg (by linarith)]
-    ring
-
-lemma ball_finite (k : ℕ) (hk : 1 ≤ k) (n : ℕ) : (T k ^ n).Finite :=
-  (Finset.finite_toSet _).subset (ball_subset k hk n)
-
-lemma ncard_ball_le (k : ℕ) (hk : 1 ≤ k) (n : ℕ) : (T k ^ n).ncard ≤ 2 * n * k + 1 := by
-  calc (T k ^ n).ncard ≤ _ := Set.ncard_le_ncard (ball_subset k hk n) (Finset.finite_toSet _)
-    _ = _ := Set.ncard_coe_finset _
-    _ ≤ (Finset.range (2 * n * k + 1)).card := Finset.card_image_le
-    _ = _ := Finset.card_range _
+/-- The same injection into the integer interval gives finiteness and the upper bound. -/
+lemma ball_bounds (k : ℕ) (hk : 1 ≤ k) (n : ℕ) :
+    (T k ^ n).Finite ∧ (T k ^ n).ncard ≤ 2 * n * k + 1 := by
+  let r : ℤ := (n : ℤ) * k
+  have hm : Set.MapsTo Multiplicative.toAdd (T k ^ n) (↑(Finset.Icc (-r) r) : Set ℤ) := by
+    intro x hx
+    exact Finset.mem_Icc.mpr (abs_le.mp (abs_le_of_mem_ball k hk n x hx))
+  have hi : Set.InjOn Multiplicative.toAdd (T k ^ n) := Multiplicative.toAdd.injective.injOn
+  refine ⟨Set.Finite.of_injOn hm hi (Finset.finite_toSet _), ?_⟩
+  apply (Set.ncard_le_ncard_of_injOn _ hm hi (Finset.finite_toSet _)).trans
+  rw [Set.ncard_coe_finset, Int.card_Icc, sub_neg_eq_add,
+    show r = ((n * k : ℕ) : ℤ) by simp [r], Nat.mul_assoc]
+  omega
 
 lemma mem_ball (k : ℕ) (a b n : ℕ) (h : a + b ≤ n) :
     Multiplicative.ofAdd (((a * k + b : ℕ)) : ℤ) ∈ T k ^ n := by
@@ -104,17 +86,11 @@ lemma mem_ball (k : ℕ) (a b n : ℕ) (h : a + b ≤ n) :
 
 lemma le_ncard_ball (k : ℕ) (hk : 1 ≤ k) (m n : ℕ)
     (hsub : ∀ i < m, Multiplicative.ofAdd (i : ℤ) ∈ T k ^ n) : m ≤ (T k ^ n).ncard := by
-  have hs : (((Finset.range m).image (fun i : ℕ => Multiplicative.ofAdd (i : ℤ)) : Finset Z)
-      : Set Z) ⊆ T k ^ n := by
-    intro x hx
-    simp only [Finset.coe_image, Finset.coe_range, Set.mem_image, Set.mem_Iio] at hx
-    obtain ⟨i, hi, rfl⟩ := hx
-    exact hsub i hi
-  have := Set.ncard_le_ncard hs (ball_finite k hk n)
-  rw [Set.ncard_coe_finset, Finset.card_image_of_injective] at this
-  · simpa using this
-  · intro i j hij
-    simpa using hij
+  rw [← Set.ncard_Iio_nat m]
+  refine Set.ncard_le_ncard_of_injOn (fun i : ℕ => Multiplicative.ofAdd (i : ℤ))
+    hsub ?_ (ball_bounds k hk n).1
+  intro i _ j _ hij
+  simpa using hij
 
 lemma le_ncard_ball_n (k : ℕ) (hk : 1 ≤ k) (n : ℕ) : n + 1 ≤ (T k ^ n).ncard := by
   apply le_ncard_ball k hk
@@ -125,23 +101,18 @@ lemma le_ncard_ball_n (k : ℕ) (hk : 1 ≤ k) (n : ℕ) : n + 1 ≤ (T k ^ n).n
 lemma le_ncard_ball_sq (k : ℕ) (hk : 1 ≤ k) : k * k ≤ (T k ^ (2 * k)).ncard := by
   apply le_ncard_ball k hk
   intro i hi
-  have hkpos : 0 < k := hk
   have h1 : i / k < k := Nat.div_lt_of_lt_mul hi
-  have h2 : i % k < k := Nat.mod_lt _ hkpos
+  have h2 : i % k < k := Nat.mod_lt _ hk
   have := mem_ball k (i / k) (i % k) (2 * k) (by omega)
-  have he : i / k * k + i % k = i := Nat.div_add_mod' i k
-  rw [he] at this
-  exact this
+  rwa [Nat.div_add_mod'] at this
 
 lemma ncard_T_le (k : ℕ) : (T k ^ 1).ncard ≤ 5 := by
   rw [pow_one]
-  calc (T k).ncard ≤ (((gens k : Finset Z) : Set Z) ∪ ((gens k : Finset Z) : Set Z)⁻¹).ncard + 1 :=
-        Set.ncard_insert_le _ _
-    _ ≤ (((gens k : Finset Z) : Set Z).ncard + (((gens k : Finset Z) : Set Z)⁻¹).ncard) + 1 := by
-        gcongr; exact Set.ncard_union_le _ _
-    _ = 2 * (gens k).card + 1 := by rw [Set.ncard_inv, Set.ncard_coe_finset]; ring
-    _ ≤ 2 * 2 + 1 := by gcongr; exact Finset.card_le_two
-    _ = 5 := by norm_num
+  refine (Set.ncard_insert_le _ _).trans ?_
+  apply (Nat.add_le_add_right (Set.ncard_union_le _ _) 1).trans
+  rw [Set.ncard_inv, Set.ncard_coe_finset]
+  have : (gens k).card ≤ 2 := Finset.card_le_two
+  omega
 
 lemma closure_gens (k : ℕ) : Subgroup.closure ((gens k : Finset Z) : Set Z) = ⊤ := by
   rw [eq_top_iff]
@@ -175,20 +146,17 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_165870.main) := by
   have hK1 : 1 ≤ K := by omega
   have hKpos : (0 : ℝ) < K := by positivity
   have hKgt : 10 / ε < (K : ℝ) := by
-    have : (k : ℝ) ≤ K := by rw [hK]; push_cast; linarith
-    linarith
+    rw [hK]; push_cast; linarith
   have hgrowth : GrowthBounds ((gens K : Finset Z) : Set Z) 1 1 (3 * K) := by
     intro n hn
     simp only [Real.rpow_one, one_mul]
     rw [ball_eq]
     have hl := le_ncard_ball_n K hK1 n
-    have hu := ncard_ball_le K hK1 n
+    have hu := (ball_bounds K hK1 n).2
     have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
     have hK' : (1 : ℝ) ≤ K := by exact_mod_cast hK1
     constructor
-    · have : ((n + 1 : ℕ) : ℝ) ≤ (T K ^ n).ncard := by exact_mod_cast hl
-      push_cast at this
-      linarith
+    · exact_mod_cast (Nat.le_succ n).trans hl
     · have : ((T K ^ n).ncard : ℝ) ≤ ((2 * n * K + 1 : ℕ) : ℝ) := by exact_mod_cast hu
       push_cast at this
       nlinarith
@@ -204,8 +172,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_165870.main) := by
     linarith
   -- K ≤ 2 B
   have hBK : (K : ℝ) ≤ 2 * B := by
-    have hpos : 1 ≤ 2 * K := by omega
-    have := (hbd (2 * K) hpos).2
+    have := (hbd (2 * K) (by omega)).2
     simp only [Real.rpow_one] at this
     rw [ball_eq] at this
     have hl : ((K * K : ℕ) : ℝ) ≤ (T K ^ (2 * K)).ncard := by

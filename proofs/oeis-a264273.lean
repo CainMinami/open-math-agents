@@ -505,6 +505,43 @@ private lemma g_col_lt {m : ℕ} {g : Cell1 (m + 1) → Cell1 (m + 2)}
   simp only [Fin.val_castSucc] at h
   omega
 
+-- An image in the penultimate column comes from the old domain or one of its three new cells.
+private lemma hits_column {m : ℕ} {g : Cell1 (m + 1) → Cell1 (m + 2)}
+    {i0 : Fin 3} {i1 : Fin 5} {i2 : Fin 3}
+    (hi0 : absCell m (target0 i0) = g (0, Fin.last m))
+    (hi1 : absCell m (target1 i1) = g (1, Fin.last m))
+    (hi2 : absCell m (target2 i2) = g (2, Fin.last m))
+    (hi1_pos : target1 i1 = (0, 0) → 0 < m)
+    (hi2_pos : target2 i2 = (1, 0) → 0 < m) : ∀ r : Fin 3,
+      (∃ w : Cell1 (m + 1), g w = (r, (Fin.last m).castSucc)) ↔
+      (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (r, (Fin.last m).castSucc)) ∨
+        target0 i0 = (r, 1) ∨ target1 i1 = (r, 1) ∨ target2 i2 = (r, 1) := by
+    intro r
+    constructor
+    · rintro ⟨⟨wr, wc⟩, hw⟩
+      by_cases hwm : wc.val < m
+      · left
+        exact ⟨(wr, ⟨wc.val, hwm⟩), hw⟩
+      · right
+        have hwc : wc = Fin.last m := Fin.ext (by simp only [Fin.val_last]; omega)
+        subst hwc
+        fin_cases wr <;> dsimp only at hw
+        · left
+          exact absCell_inj (fun hr => False.elim ((target_col0_iff (i0, i1, i2)).1 hr))
+            (by simp) ((hi0.trans hw).trans (absCell_one m r).symm)
+        · right; left
+          exact absCell_inj (fun hr => hi1_pos ((target_col0_iff (i0, i1, i2)).2.1 hr))
+            (by simp) ((hi1.trans hw).trans (absCell_one m r).symm)
+        · right; right
+          exact absCell_inj (fun hr => hi2_pos ((target_col0_iff (i0, i1, i2)).2.2 hr))
+            (by simp) ((hi2.trans hw).trans (absCell_one m r).symm)
+    · intro h
+      rcases h with ⟨u, hu⟩ | h0 | h1 | h2
+      · exact ⟨(u.1, u.2.castSucc), hu⟩
+      · exact ⟨(0, Fin.last m), by rw [← hi0, h0, absCell_one]⟩
+      · exact ⟨(1, Fin.last m), by rw [← hi1, h1, absCell_one]⟩
+      · exact ⟨(2, Fin.last m), by rw [← hi2, h2, absCell_one]⟩
+
 private lemma combine_valid {m : ℕ} {s ns : State} {f : Cell1 m → Cell1 (m + 1)}
     (hf : ValidPred m s f) {x : Fin 3 × Fin 5 × Fin 3} (hst : stepValid s ns x = true) :
     ValidPred (m + 1) ns (combineFun m f x) := by
@@ -537,11 +574,7 @@ private lemma combine_valid {m : ℕ} {s ns : State} {f : Cell1 m → Cell1 (m +
     rcases Prod.mk.inj heq with ⟨hr, hc'⟩
     have hc : (f u).2.val = m + (d r).2.val - 1 := by simpa [absCell] using congrArg Fin.val hc'
     have hlt : (f u).2.val < m + 1 := (f u).2.isLt
-    have hcases : (d r).2.val = 0 ∨ (d r).2.val = 1 ∨ (d r).2.val = 2 := by
-      fin_cases r
-      · fin_cases i0 <;> simp [d, targetOf, target0]
-      · fin_cases i1 <;> simp [d, targetOf, target1]
-      · fin_cases i2 <;> simp [d, targetOf, target2]
+    have hcases : (d r).2.val = 0 ∨ (d r).2.val = 1 ∨ (d r).2.val = 2 := by omega
     rcases hcases with h0 | h1 | h2
     · have hm : 0 < m := hd_pos r h0
       have hfm : (f u).2.val + 1 = m := by omega
@@ -696,68 +729,26 @@ private lemma combine_valid {m : ℕ} {s ns : State} {f : Cell1 m → Cell1 (m +
           omega
     · have hcm : c = Fin.last m := Fin.ext (by simp only [Fin.val_last]; omega)
       subst hcm
-      have hr_cases : r = 0 ∨ r = 1 ∨ r = 2 := by fin_cases r <;> simp
-      rcases hr_cases with rfl | rfl | rfl
-      · have hhit0 : (∃ u : Cell1 (m + 1), combineFun m f (i0, i1, i2) u = (0, (Fin.last m).castSucc)) ↔
-            (target0 i0 = (0, 1) ∨ target1 i1 = (0, 1) ∨ target2 i2 = (0, 1)) := by
-          constructor
-          · rintro ⟨⟨ru, cu⟩, hu⟩
-            by_cases h : cu.val < m
-            · simp only [combineFun, h, ↓reduceDIte] at hu
-              rcases Prod.mk.inj hu with ⟨hr', hc'⟩
-              have hfu : f (ru, ⟨cu.val, h⟩) = (0, Fin.last m) :=
-                Prod.ext hr' (Fin.castSucc_inj.mp hc')
-              exact False.elim (allowed1_not_zero_last _ (hfu ▸ hfall _))
-            · simp only [combineFun, h, ↓reduceDIte] at hu
-              have hdu : d ru = (0, 1) := absCell_inj (hd_pos ru) (by simp)
-                (hu.trans (absCell_one m 0).symm)
-              fin_cases ru
-              · left; exact hdu
-              · right; left; exact hdu
-              · right; right; exact hdu
-          · intro h
-            rcases h with h0 | h1 | h2
-            · exact ⟨(0, Fin.last m), by rw [combineFun_last, targetOf, h0, absCell_one]⟩
-            · exact ⟨(1, Fin.last m), by rw [combineFun_last, targetOf, h1, absCell_one]⟩
-            · exact ⟨(2, Fin.last m), by rw [combineFun_last, targetOf, h2, absCell_one]⟩
-        rw [hhit0, h_nin0]
+      have hits := hits_column (m := m) (g := combineFun m f (i0, i1, i2))
+        (i0 := i0) (i1 := i1) (i2 := i2)
+        (by rw [combineFun_last, targetOf]) (by rw [combineFun_last, targetOf])
+        (by rw [combineFun_last, targetOf]) ht1_pos ht2_pos r
+      have he (u : Cell1 m) : combineFun m f (i0, i1, i2) (u.1, u.2.castSucc) =
+          (r, (Fin.last m).castSucc) ↔ f u = (r, Fin.last m) := by
+        rw [combineFun_old, Prod.mk.injEq, Fin.castSucc_inj, Prod.ext_iff]
+      simp only [hits, he]
+      have hno : ¬ ∃ u, f u = (0, Fin.last m) :=
+        fun ⟨u, hu⟩ => allowed1_not_zero_last u (hu ▸ hfall u)
+      rcases (show r = 0 ∨ r = 1 ∨ r = 2 by fin_cases r <;> simp) with rfl | rfl | rfl
+      · rw [iff_false_intro hno, h_nin0]
         by_cases h0 : target0 i0 = (0, 1) <;> by_cases h1 : target1 i1 = (0, 1) <;>
           by_cases h2 : target2 i2 = (0, 1) <;> simp [h0, h1, h2]
-      · have hhit1 : (∃ u : Cell1 (m + 1), combineFun m f (i0, i1, i2) u = (1, (Fin.last m).castSucc)) ↔
-            (out0 = true ∨ target0 i0 = (1, 1) ∨ target1 i1 = (1, 1) ∨ target2 i2 = (1, 1)) := by
-          constructor
-          · rintro ⟨⟨ru, cu⟩, hu⟩
-            by_cases h : cu.val < m
-            · simp only [combineFun, h, ↓reduceDIte] at hu
-              rcases Prod.mk.inj hu with ⟨hr', hc'⟩
-              exact Or.inl (hfout0.mpr ⟨(ru, ⟨cu.val, h⟩), Prod.ext hr' (Fin.castSucc_inj.mp hc')⟩)
-            · simp only [combineFun, h, ↓reduceDIte] at hu
-              have hdu : d ru = (1, 1) := absCell_inj (hd_pos ru) (by simp)
-                (hu.trans (absCell_one m 1).symm)
-              fin_cases ru
-              · right; left; exact hdu
-              · right; right; left; exact hdu
-              · right; right; right; exact hdu
-          · intro h
-            rcases h with hout | h0 | h1 | h2
-            · obtain ⟨u, hu⟩ := hfout0.mp hout
-              exact ⟨(u.1, u.2.castSucc), by rw [combineFun_old, hu]⟩
-            · exact ⟨(0, Fin.last m), by rw [combineFun_last, targetOf, h0, absCell_one]⟩
-            · exact ⟨(1, Fin.last m), by rw [combineFun_last, targetOf, h1, absCell_one]⟩
-            · exact ⟨(2, Fin.last m), by rw [combineFun_last, targetOf, h2, absCell_one]⟩
-        rw [hhit1, h_nin1]
+      · rw [← hfout0, h_nin1]
         cases out0 <;> by_cases h0 : target0 i0 = (1, 1) <;> by_cases h1 : target1 i1 = (1, 1) <;>
           by_cases h2 : target2 i2 = (1, 1) <;> simp [h0, h1, h2]
-      · have hnot2 : ¬ ((nin0 = true ∧ (2 : Fin 3) = 0 ∧ (Fin.last m).val + 1 = m + 1) ∨
-            (nin1 = true ∧ (2 : Fin 3) = 1 ∧ (Fin.last m).val + 1 = m + 1)) := by
-          rintro (⟨_, h, _⟩ | ⟨_, h, _⟩) <;> exact absurd h (by decide)
-        rw [iff_true_intro hnot2, iff_true]
-        rcases h_hit2 with ((hout | h0) | h1) | h2
-        · obtain ⟨u, hu⟩ := hfout1.mp hout
-          exact ⟨(u.1, u.2.castSucc), by rw [combineFun_old, hu]⟩
-        · exact ⟨(0, Fin.last m), by rw [combineFun_last, targetOf, h0, absCell_one]⟩
-        · exact ⟨(1, Fin.last m), by rw [combineFun_last, targetOf, h1, absCell_one]⟩
-        · exact ⟨(2, Fin.last m), by rw [combineFun_last, targetOf, h2, absCell_one]⟩
+      · rw [← hfout1]
+        simp [or_assoc] at h_hit2 ⊢
+        exact h_hit2
 
 def splitState (m : ℕ) (g : Cell1 (m + 1) → Cell1 (m + 2)) : State :=
   (decide (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (1, (Fin.last m).castSucc)),
@@ -953,35 +944,7 @@ private lemma split_valid_step {m : ℕ} {ns : State} {g : Cell1 (m + 1) → Cel
             (by simp) ((hi2.trans hw).trans (absCell_two m 2).symm)) (target2_ne_22 i2)
     · intro h
       exact ⟨(1, Fin.last m), by rw [← hi1, h, absCell_two]⟩
-  have hhit_last : ∀ r : Fin 3,
-      (∃ w : Cell1 (m + 1), g w = (r, (Fin.last m).castSucc)) ↔
-      (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (r, (Fin.last m).castSucc)) ∨
-        target0 i0 = (r, 1) ∨ target1 i1 = (r, 1) ∨ target2 i2 = (r, 1) := by
-    intro r
-    constructor
-    · rintro ⟨⟨wr, wc⟩, hw⟩
-      by_cases hwm : wc.val < m
-      · left
-        exact ⟨(wr, ⟨wc.val, hwm⟩), hw⟩
-      · right
-        have hwc : wc = Fin.last m := Fin.ext (by simp only [Fin.val_last]; omega)
-        subst hwc
-        fin_cases wr <;> dsimp only at hw
-        · left
-          exact absCell_inj (fun hr => False.elim ((target_col0_iff (i0, i1, i2)).1 hr))
-            (by simp) ((hi0.trans hw).trans (absCell_one m r).symm)
-        · right; left
-          exact absCell_inj (fun hr => hi1_pos ((target_col0_iff (i0, i1, i2)).2.1 hr))
-            (by simp) ((hi1.trans hw).trans (absCell_one m r).symm)
-        · right; right
-          exact absCell_inj (fun hr => hi2_pos ((target_col0_iff (i0, i1, i2)).2.2 hr))
-            (by simp) ((hi2.trans hw).trans (absCell_one m r).symm)
-    · intro h
-      rcases h with ⟨u, hu⟩ | h0 | h1 | h2
-      · exact ⟨(u.1, u.2.castSucc), hu⟩
-      · exact ⟨(0, Fin.last m), by rw [← hi0, h0, absCell_one]⟩
-      · exact ⟨(1, Fin.last m), by rw [← hi1, h1, absCell_one]⟩
-      · exact ⟨(2, Fin.last m), by rw [← hi2, h2, absCell_one]⟩
+  have hhit_last := hits_column hi0 hi1 hi2 hi1_pos hi2_pos
   have h_hit2 : (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (2, (Fin.last m).castSucc)) ∨
       target0 i0 = (2, 1) ∨ target1 i1 = (2, 1) ∨ target2 i2 = (2, 1) := by
     have h2 := (hgcov (2, Fin.last m)).mpr (by simp)
@@ -998,15 +961,7 @@ private lemma split_valid_step {m : ℕ} {ns : State} {g : Cell1 (m + 1) → Cel
     have h0' : (target0 i0 = (0, 1) ∨ target1 i1 = (0, 1) ∨ target2 i2 = (0, 1)) ↔ ¬ (nin0 = true) := by
       simpa [hno0] using h0
     simp only [Bool.not_eq_true', Bool.or_eq_false_iff, beq_eq_false_iff_ne]
-    constructor
-    · intro hnin
-      have hnot : ¬ (target0 i0 = (0, 1) ∨ target1 i1 = (0, 1) ∨ target2 i2 = (0, 1)) :=
-        fun h => h0'.mp h hnin
-      exact ⟨⟨fun h => hnot (Or.inl h), fun h => hnot (Or.inr (Or.inl h))⟩,
-        fun h => hnot (Or.inr (Or.inr h))⟩
-    · intro ⟨⟨ha, hb⟩, hc⟩
-      by_contra hnin
-      rcases h0'.mpr hnin with h | h | h <;> contradiction
+    simpa only [not_or, not_not, and_assoc] using (not_congr h0').symm
   have h_nin1 : nin1 = !(decide (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (1, (Fin.last m).castSucc)) ||
       (target0 i0 == (1, 1)) || (target1 i1 == (1, 1)) || (target2 i2 == (1, 1))) := by
     apply Bool.eq_iff_iff.mpr
@@ -1017,16 +972,7 @@ private lemma split_valid_step {m : ℕ} {ns : State} {g : Cell1 (m + 1) → Cel
       simpa using h1
     simp only [Bool.not_eq_true', Bool.or_eq_false_iff, decide_eq_false_iff_not,
       beq_eq_false_iff_ne]
-    constructor
-    · intro hnin
-      have hnot : ¬ ((∃ u : Cell1 m, g (u.1, u.2.castSucc) = (1, (Fin.last m).castSucc)) ∨
-          target0 i0 = (1, 1) ∨ target1 i1 = (1, 1) ∨ target2 i2 = (1, 1)) :=
-        fun h => h1'.mp h hnin
-      exact ⟨⟨⟨fun h => hnot (Or.inl h), fun h => hnot (Or.inr (Or.inl h))⟩,
-        fun h => hnot (Or.inr (Or.inr (Or.inl h)))⟩, fun h => hnot (Or.inr (Or.inr (Or.inr h)))⟩
-    · intro ⟨⟨⟨ho, ha⟩, hb⟩, hc⟩
-      by_contra hnin
-      rcases h1'.mpr hnin with h | h | h | h <;> contradiction
+    simpa only [not_or, not_not, and_assoc] using (not_congr h1').symm
   simp only [stepValid, splitState, splitTriple, Bool.and_eq_true, Bool.or_eq_true,
     Bool.not_eq_true', bne_iff_ne, beq_iff_eq]
   refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hd01, hd02⟩, hd12⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
@@ -1040,12 +986,7 @@ private lemma split_valid_step {m : ℕ} {ns : State} {g : Cell1 (m + 1) → Cel
     · left; simp [ho]
   · exact h_nout0
   · exact h_nout1
-  · simp only [decide_eq_true_eq]
-    rcases h_hit2 with h | h | h | h
-    · exact Or.inl (Or.inl (Or.inl h))
-    · exact Or.inl (Or.inl (Or.inr h))
-    · exact Or.inl (Or.inr h)
-    · exact Or.inr h
+  · simpa only [decide_eq_true_eq, or_assoc] using h_hit2
   · exact h_nin0
   · exact h_nin1
 

@@ -22,6 +22,8 @@ propositions, not external solver assumptions. This proves the structural leaf,
 not the full Erdős problem; Reznikov's separate Clebsch sparse-half theorem and
 the Andrásfai/H9 numerical theorems are not needed for this proof. -/
 -- Proof of Erdos128.erdos_128.R8.H2.R1.H1
+-- Credit: @prodypanda
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/Erdos128.erdos_128.R8.H2.R1.lean
 -- Credit: @damred
 namespace OMA.R_Erdos128_erdos_128_R8_H2_R1_H1
 section

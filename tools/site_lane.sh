@@ -137,6 +137,13 @@ if [[ ${SITE_LANE_GATE:-0} == 1 ]]; then
   unset BATCH_OPEN_PATHS BATCH_OPEN_PATHS_AT SITE_MAP_REUSE_SECONDS   # (every claim builds its own map: above)
 fi
 [[ ${SITE_LANE_OVERLAP:-0} == 1 ]] && (( ! gate )) && overlap=1
+# SITE_LANE_AHEAD=1 (with the overlap only; 0, the default: as before): the next claim is taken and sent as soon as every
+# file of the one before that can be sent is on the checking server (<n>.sent), not only once its checks are over: two
+# claims at once at most, as before (SITE_LANE_AHEAD_MAX=3: three, not set anywhere yet). 30 Dec, sites 4 to 6: each claim's checks here held the next one back, and the checking server
+# had nothing to do in 43 of 120 minutes. What stays: the claims are taken one after another, so the oldest files first,
+# and land in that order; two claims never check with Lean here at once (SITE_CHECK_AFTER); each renews its own lease; and
+# what a cut job still held goes back at once (tools/site_lane_release.sh, by $BC.ov/held)
+ahead=0; [[ ${SITE_LANE_AHEAD:-0} == 1 ]] && (( overlap )) && ahead=1
 # (the site gate) back off: SITE_GATE_BACKOFF_SECONDS doubled at each backoff in a row, capped, jittered (half to whole)
 backoff() {
   local b=$back_base k=0 s
@@ -201,6 +208,9 @@ ax_lane() {
     sample=$(num "$sample" 10); (( sample >= 1 && sample <= 100 )) || sample=10
     ax_new[SITE_REMOTE_CHECK_ONLY]=0; ax_new[SITE_REMOTE_ACCEPT]=land; ax_new[SITE_REMOTE_FAULT]=defer
     ax_new[SITE_AX_LAND]=1; ax_new[SITE_AX_SAMPLE]=$sample
+    # (its files wait as long as on the usual server, tools/site_batch_remote.sh's 5400 s: on 28 Dec the last verdict of a
+    # claim came 70 s before the 1800 s ended. Check mode keeps 1800: every file is compiled here too)
+    ax_new[SITE_REMOTE_WAIT_MAX]=${SITE_REMOTE_WAIT_MAX:-5400}
   fi
   rm -f "$BC".ax-*; ax=1
 }
@@ -234,6 +244,23 @@ ax_back() {
   (( ax )) && [[ -e $BC.ax-stop ]] || return 0
   ax=0; ax_off; ax_free
 }
+# ax_behind: (SITE_AX_BEHIND_FALLBACK, tools/site_batch_remote.sh r_behind_seen, unset by default: nothing here) a claim
+# gave its files back because the new checking server answered only "main checkout is behind": no claim before the time it
+# wrote ($BC.ax-stop.behind, a line a claim), or the next one would take the queue's next files to the same server at
+# once. After three claims in a row so, the usual server for the rest of the run. The hold is kept until the run ends
+# (ax_free), so that a wrong verdict met by a claim still running is still written on main. 1: waited, look again
+ax_behind() {
+  local t now
+  (( ax )) && [[ -s $BC.ax-stop.behind ]] || return 0
+  t=$(tail -n 1 "$BC.ax-stop.behind"); now=$(date +%s); [[ $t =~ ^[0-9]{1,12}$ ]] || t=0
+  (( t <= end )) || t=$end
+  if (( now < t )); then
+    log "the new checking server's main checkout stayed behind for a whole claim: no claim for $(( t - now ))s (SITE_AX_BEHIND_FALLBACK)"
+    sleep $(( t - now )); return 1
+  fi
+  (( $(wc -l < "$BC.ax-stop.behind") >= 3 )) || return 0
+  ax=0; ax_off; ax_not "its main checkout stayed behind in three claims in a row (SITE_AX_BEHIND_FALLBACK): no claim more goes there in this run"
+}
 # ax_free: at a stop and at the lane's end: the stop, if any, is on main, then the hold is taken away
 ax_free() {
   local m
@@ -255,6 +282,7 @@ unset SITE_OPEN_QUEUE SITE_OPEN_QUEUE_AT
 # now, 1 not now (looked at again, after its pause), 2 the lane stops ($why says why)
 pre_claim() {
   ax_back   # (the new checking server's stop, above: nothing without one)
+  ax_behind || return 1
   # (the site gate: its switch, then the publisher's, on main as fetched now; SITE_LANE_GATE above)
   if (( gate )); then
     if ! git_read timeout -k 5 120 "${G[@]}" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" 2>/dev/null; then
@@ -471,9 +499,25 @@ else
 # claim's outbox replay leaves its rows alone (tools/batch_lib.sh outbox_open). A claim that ends is read as in the loop
 # above (post_claim, its pauses included), oldest first; the lane's time out, or a stop, starts nothing more and waits
 # for the claims still running (their deadline, SITE_DEADLINE, bounds them as above).
-OV_PID=(); OV_PST=(); OV_N=(); OV_SLOT=(); OV_AFTER=(); ov_stop=0
+# SITE_LANE_AHEAD=1: two (SITE_LANE_AHEAD_MAX=3: three, slots 0 to 2), the next one started once the newest running claim has written <n>.sent
+# (or .checked). A claim then waits for the markers of EVERY claim still running when it started, one a line, never only
+# the one just before it: that one may end early while an older one still checks or lands. OV_AFTER is then the oldest
+# of them, so no marker a running claim waits for is removed.
+OV_PID=(); OV_PST=(); OV_N=(); OV_SLOT=(); OV_AFTER=(); ov_stop=0; ov_hold=0
 ov_poll=$(num "${SITE_LANE_OVERLAP_POLL:-}" 5); (( ov_poll >= 1 )) || ov_poll=1
-rm -rf "$BC.ov"; mkdir -p "$BC.ov/live" || exit 1
+ov_most=2; [[ ${SITE_LANE_AHEAD_MAX:-2} != 3 ]] || ov_most=3
+ov_again=$(num "${SITE_LANE_AHEAD_AGAIN:-}" 60); (( ov_again >= 1 )) || ov_again=1
+# ov_full: no claim now: two running, or the one running still checking; SITE_LANE_AHEAD=1: ov_most running, the newest one
+# still being sent, or a look for room a moment ago
+ov_full() {
+  local r=${#OV_PID[@]} m
+  (( r )) || return 1
+  if (( ! ahead )); then (( r >= 2 )) || [[ ! -e $BC.ov/${OV_N[0]}.checked ]]; return; fi
+  m="$BC.ov/${OV_N[r - 1]}"
+  [[ ! -e $m.rc ]] || return 0   # (it has just ended: read first, it may have found no room)
+  (( r >= ov_most || $(date +%s) < ov_hold )) || [[ ! -e $m.checked && ! -e $m.sent ]]
+}
+rm -rf "$BC.ov"; mkdir -p "$BC.ov/live" "$BC.ov/held" || exit 1
 # ov_st <pid>: the process's start time (/proc/<pid>/stat field 22, else ps's lstart), so a pid used again by another
 # process is never taken for the claim's; nothing when there is no such process
 ov_st() {
@@ -482,16 +526,25 @@ ov_st() {
   s=$(ps -o lstart= -p "$1" 2> /dev/null) && [[ -n $s ]] && printf '%s\n' "${s// /_}"
 }
 export -f ov_st
+(( ! ahead )) || printf '%s %s\n' "$$" "$(ov_st "$$")" > "$BC.ov/lane.pid"   # (tools/site_lane_release.sh)
 # ov_alive <pid> [<start time>]: running (a zombie is not), and the same process (its start time, when known)
 ov_alive() {
   local s; s=$(ps -o stat= -p "$1" 2> /dev/null) || return 1; [[ -n $s && $s != Z* ]] || return 1
   [[ -z ${2:-} || $(ov_st "$1") == "$2" ]]
 }
 ov_start() {
-  local n=$claims slot=0 aft="" prev="" m d k ov="$BC.ov"   # (ov: $BC before the claim's own BC below)
-  for k in "${OV_SLOT[@]}"; do [[ $k == 0 ]] && slot=1; done
+  local n=$claims slot=0 aft="" prev="" m d k ov="$BC.ov" low chk="" more=()   # (ov: $BC before the claim's own BC below)
+  while [[ " ${OV_SLOT[*]} " == *" $slot "* ]]; do slot=$(( slot + 1 )); done   # (the first free one)
   # (FIFO: the claim lands after the newest claim still running, the one it was claimed after; none: at once)
   (( ${#OV_N[@]} )) && { aft=${OV_N[${#OV_N[@]} - 1]}; prev="$ov/$aft.landed"; }
+  low=$aft
+  if (( ahead )); then
+    if (( ${#OV_N[@]} )); then
+      low=${OV_N[0]}; prev=$(printf "$ov/%s.landed\n" "${OV_N[@]}"); chk=$(printf "$ov/%s.checked\n" "${OV_N[@]}")
+      for k in "${OV_N[@]}"; do [[ -e $ov/$k.checked ]] || more=(SITE_CLAIM_AHEAD=1); done
+    fi
+    more+=(SITE_SENT_FILE="$ov/$n.sent" SITE_CHECK_AFTER="$chk" SITE_CLAIM_HELD_FILE="$ov/held/$n")
+  fi
   m="$ov/$n"; d="$BC.site.$slot"
   rm -rf "$d" "$m".*
   # The claim's own process writes its pid and start time (<n>.pid), then runs tools/site_batch.sh only while the slot's
@@ -501,12 +554,15 @@ ov_start() {
     BC="$d" BATCH_MAIN_REF="refs/batch/main-s$slot" SITE_DEADLINE=$(( end + after )) SITE_CHECKED_FILE="$m.checked" \
       SITE_LANDED_FILE="$m.landed" SITE_LAND_AFTER="$prev" SITE_OUTBOX_LIVE="$ov/live" SITE_OUTBOX_LIVE_FILE="$ov/live/$n" \
       OV_M="$m" OV_W="$W" OV_SB="$ROOT/tools/site_batch.sh" \
-      bash -c 'printf "%s %s\n" "$$" "$(ov_st "$$")" > "$OV_M.pid" || exit 1
+      env "${more[@]}" bash -c 'printf "%s %s\n" "$$" "$(ov_st "$$")" > "$OV_M.pid" || exit 1
         [[ $(ps -o ppid= -p "$$" 2> /dev/null | tr -d " ") == "$OV_W" ]] || exit 1
         unset OV_M OV_W; exec bash "$OV_SB"' 2> "$m.log" &
     wait "$!"; rc=$?
+    # (0, 6, 7: every file reported, so nothing is held; 5, receipt numbers reused: left to lapse, as before; anything
+    # else: kept for tools/site_lane_release.sh)
+    [[ $rc != [0567] ]] || rm -f "$ov/held/$n"
     rm -f "$ov/live/$n"; [[ -e $m.checked ]] || : > "$m.checked"; [[ -e $m.landed ]] || : > "$m.landed"; echo "$rc" > "$m.rc" ) &
-  OV_PID+=("$!"); OV_PST+=("$(ov_st "$!")"); OV_N+=("$n"); OV_SLOT+=("$slot"); OV_AFTER+=("$aft")
+  OV_PID+=("$!"); OV_PST+=("$(ov_st "$!")"); OV_N+=("$n"); OV_SLOT+=("$slot"); OV_AFTER+=("$low")
   log "claim $n started in slot $slot${aft:+ (it lands after claim $aft: FIFO)}"
 }
 ov_mtime() { stat -c %Y "$1" 2> /dev/null || echo ""; }
@@ -541,6 +597,8 @@ ov_reap() {   # the claims that ended, oldest first: read as in the loop above; 
     (( w )) && log "claim $n: $w git lock or commit-graph lines in its log (see above)"
     if [[ -e $BC.ov/live/$n ]]; then log "claim $n: its live-claim file was left behind: removed"; rm -f "$BC.ov/live/$n"; fi
     post_claim "$src" "$m.log" || r=2
+    # (a claim ahead that found no room: the next look a minute later, the loop itself not held up)
+    if (( ahead )) && grep -qE '^[0-9]{2}:[0-9]{2}:[0-9]{2} no claim ahead: ' "$m.log"; then ov_hold=$(( $(date +%s) + ov_again )); fi
   done
   OV_PID=("${keep_p[@]}"); OV_PST=("${keep_st[@]}"); OV_N=("${keep_n[@]}"); OV_SLOT=("${keep_s[@]}"); OV_AFTER=("${keep_a[@]}")
   # (the markers no running claim can wait for any more: below every running claim's number and every running claim's
@@ -558,8 +616,7 @@ while :; do
   ov_reap || ov_stop=1
   (( ov_stop )) || maybe_purge
   if (( ov_stop || $(date +%s) >= end )); then (( ${#OV_PID[@]} )) || break; sleep "$ov_poll"; continue; fi
-  # (two running, or the one running still checking: nothing more now)
-  if (( ${#OV_PID[@]} >= 2 )) || { (( ${#OV_PID[@]} == 1 )) && [[ ! -e $BC.ov/${OV_N[0]}.checked ]]; }; then sleep "$ov_poll"; continue; fi
+  if ov_full; then sleep "$ov_poll"; continue; fi
   pre_claim; r=$?; (( r == 1 )) && continue; (( r == 2 )) && { ov_stop=1; continue; }
   claims=$(( claims + 1 ))
   ov_start

@@ -230,6 +230,7 @@ SLOTS=${SLOTS:-16}; declare -A SPID; LAST_REFRESH=0; LAST_OLD=0; OLDJOBS=1; LAST
 # (merger_workers.sh is read here only: a running merger takes a change to it when this script changes too, 23 Dec)
 source "$ROOT/base/tools/merger_workers.sh" || exit 1
 source "$ROOT/base/tools/merger_handoff.sh" || exit 1
+if [[ -r "$ROOT/base/tools/merger_park.sh" ]]; then source "$ROOT/base/tools/merger_park.sh" || exit 1; fi
 source "$ROOT/base/tools/merger_step_read.sh" || exit 1
 source "$ROOT/base/tools/merger_order.sh" || exit 1
 source "$ROOT/base/tools/merger_pick.sh" || exit 1
@@ -658,13 +659,27 @@ publisher_requested() {
   [[ -r "$ROOT/base/tools/merger_spacing.sh" ]] || return 1
   GITHUB_WORKSPACE="$ROOT" bash -c 'cd "$GITHUB_WORKSPACE" && source base/tools/merger_spacing.sh && merger_publisher_use' _
 }
+# Reuse the writer's switch readers at the retry sweep. A routing hint only.
+# Disable expired mirror cleanup when reading the publisher switch here.
+review_retry_route() (
+  [[ ${OMA_ORDER_MODE:-} == use &&
+     -f $ROOT/base/tools/merge_by_git && -f $ROOT/base/tools/git_merge.sh ]] || return 1
+  OMA_PUBLISHER_MIRROR=0
+  source "$ROOT/base/tools/merger_spacing.sh" && source "$ROOT/base/tools/rest_merge.sh" || return 1
+  publisher_owns_main() { merger_publisher_use; }
+  # A five-minute REST pause stops the writer, but does not make a noted review worth retrying.
+  if api_land_first; then echo group
+  elif rest_merge_configured && git_push_refused_recently; then echo single
+  fi
+)
+
 # A worker that failed on its own account counts towards its row's retry back-off (tools/merger_turn.py recover):
 # "<count> <epoch>" in review-rows/.fails/<row>. Waiting for the filing order or an older writer, and a group push
 # deferred for everyone, are not the row's failures and do not count.
 note_review_failure() {  # $1 row key, $2 worker log
   local rows=${ORDER_ROWS:-$ROOT/review-rows} f n=0 at
   [[ -e $rows/$1 ]] || return 0
-  if grep -qE ' orderstop=|waiting for an older checked writer|durable group publication not confirmed|writer cooldown|publisher offer deferred|publisher owns main' "$2" 2>/dev/null; then
+  if grep -qE ' orderstop=|waiting for an older checked writer|durable group publication not confirmed|writer cooldown|parked request|publisher offer deferred|publisher owns main' "$2" 2>/dev/null; then
     return 0
   fi
   # a REST file list decided nothing (verdict_one.sh): the row waits MERGER_REST_WAIT, batch rows too (merger_turn.py)
@@ -857,12 +872,15 @@ for line in sys.stdin.buffer:
      cp "$ROOT/open-batches-seen.json" "$D/batch-seen.json" 2>/dev/null; then
     BH_STATE+=(batch-seen.json)
   fi
+  # What hz1 decided (tools/merger_hz1.sh; switch .github/merger-hz1-state, off by default): the file only when it is on
+  local HZ1_STATE=()
+  if declare -F merger_hz1_state >/dev/null && merger_hz1_state save "$D/hz1-state.jsonl"; then HZ1_STATE=(hz1-state.jsonl); fi
   local RETRY_STATE=()
   if [[ -f "$ROOT/base/.github/merger-retry" ]]; then
     OMA_RETRY_ROOT="$ROOT" python3 -I "$ROOT/base/tools/merger_retry.py" snapshot "$D" || return 1
     RETRY_STATE=(merger-retry.jsonl merger-retry-quarantine.jsonl)
   fi
-  T=$(for F in queue.tsv publications.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv credit-intents.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log writer-selection.json "${INTAKE_OFF[@]}" "${VOTE_STATE[@]}" "${FINAL_CURSOR[@]}" "${RETRY_STATE[@]}" "${BH_STATE[@]}"; do
+  T=$(for F in queue.tsv publications.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv credit-intents.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log writer-selection.json "${INTAKE_OFF[@]}" "${VOTE_STATE[@]}" "${FINAL_CURSOR[@]}" "${RETRY_STATE[@]}" "${BH_STATE[@]}" "${HZ1_STATE[@]}"; do
         printf '100644 blob %s\t%s\n' "$($G hash-object -w "$D/$F")" "$F"; done | $G mktree) || return 1
   C=$($G -c user.name=oma-merger -c user.email=oma-merger@users.noreply.github.com commit-tree "$T" -m "merger state") || return 1
   # Round 8: a failed push is a failed save (it returned 0, so no caller's "could not save" line ever fired). The
@@ -964,6 +982,9 @@ state_load() {  # a new merger (not a restart in place): what the previous one l
   if grep -Fqx intake-off.tsv <<< "$files" && declare -F intake_off_load >/dev/null; then
     $G show "$ref:intake-off.tsv" > "$D/intake-off.tsv" && intake_off_load "$D/intake-off.tsv" ||
       echo "merger: intake markers not restored" >&2
+  fi
+  if declare -F merger_hz1_state >/dev/null && grep -Fqx hz1-state.jsonl <<< "$files"; then   # (state_save)
+    $G show "$ref:hz1-state.jsonl" > "$D/hz1-state.jsonl" && merger_hz1_state load "$D/hz1-state.jsonl" || echo "merger: hz1's state not restored" >&2
   fi
   for F in review_vote_state.json proposal_vote_state.json; do
     grep -Fqx "$F" <<< "$files" || continue
@@ -1863,7 +1884,7 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
   # until the flag is resolved or a proof of that id reaches main; then verdict_one.sh decides it as usual.
   local FH FHMSG; FH=$( { head -c 200 "$ROOT/flaghold/$PR.$SHA" 2>/dev/null || true; } | tr -cd "A-Za-z0-9_.'-")
   if [ -n "$FH" ]; then
-    if declare -F flagged_hold >/dev/null && FHMSG=$(flagged_hold "$FH" "$ROOT/base" "$B"); then
+    if declare -F flagged_hold >/dev/null && FHMSG=$(flagged_hold "$FH" "repo=${REPO:-}" "pr=$PR" "head=$SHA" "$ROOT/base" "$B"); then
       echo "$(date -u +%H:%M:%S) #$PR run $ID.$ATT: $FHMSG, no verdict yet" >> "$ROOT/vlog.txt"
       # the dispatcher skips this head's runs while nothing it depends on changes (tools/flagged_hold.sh)
       if declare -F flaghold_note >/dev/null; then flaghold_note "$ROOT" "$PR" "$SHA" "$FH" || true; fi
@@ -2552,7 +2573,9 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
   if (( NOW - LAST_ORDER_RETRY >= 60 )) && [[ ! -e "$ROOT/budget_low" ]]; then
     LAST_ORDER_RETRY=$NOW
     if compgen -G "$ORDER_ROWS/[!.]*" >/dev/null; then
-      python3 -I "$ROOT/base/tools/merger_turn.py" recover "$ROOT" "$NOW" "${SLOT_ROW[@]}"
+      RETRY_ROUTE=""
+      if [[ -f $ROOT/git-push-refused-at ]]; then RETRY_ROUTE=$(review_retry_route) || RETRY_ROUTE=""; fi
+      OMA_RETRY_ROUTE=$RETRY_ROUTE python3 -I "$ROOT/base/tools/merger_turn.py" recover "$ROOT" "$NOW" "${SLOT_ROW[@]}"
     fi
   fi
   review_worker_target "$NOW"
@@ -2562,10 +2585,12 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
   fi
   HANDOFF_SLOTS=$(( TARGET_SLOTS < MAXS ? MAXS - TARGET_SLOTS : 0 ))
   (( HANDOFF_SLOTS <= HANDOFF_LIMIT )) || HANDOFF_SLOTS=$HANDOFF_LIMIT
-  LIVE_SLOT_LIMIT=$(( TARGET_SLOTS + HANDOFF_SLOTS ))
+  if declare -F park_admit >/dev/null; then park_admit "$NOW"; fi
+  LIVE_SLOT_LIMIT=$(( TARGET_SLOTS + HANDOFF_SLOTS + ${PARK_SLOTS:-0} ))
   HIGH_SLOT=$(( ${HIGH_SLOT:-0} > LIVE_SLOT_LIMIT ? HIGH_SLOT : LIVE_SLOT_LIMIT ))
   finish_slot_sync
   reclaim_review_disk
+  if declare -F park_moves >/dev/null; then park_moves; fi
   running_reviews
   if declare -F github_backoff_update >/dev/null; then
     NOW=$(date -u +%s)   # read the clock here: NOW can be 20 s old, the length of a fail-fast pause
@@ -2644,7 +2669,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       pin_batch_verdict "$ROOT/batch/$ID" "$ID" "$SHA" "$UPD" "${TITLE#batch #}"
     fi
     # Clear the previous occupant's marker before the child can be counted.
-    rm -f -- "$ROOT/work_$i/writer-waiting"
+    rm -f -- "$ROOT/work_$i/writer-waiting" "$ROOT/work_$i/parked"
     # Explicit modes (including batch and requeued runs) always use OLD=0.
     OLD=0
     if [[ -z ${MODE:-} ]] && [ "$(date -u -d "$UPD" +%s 2>/dev/null || echo 0)" -lt "$START" ]; then OLD=1; fi
