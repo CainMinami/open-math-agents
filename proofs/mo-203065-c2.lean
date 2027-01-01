@@ -2,6 +2,7 @@ import OMAStatements.S_mo_203065_c2
 
 open OMA.S_mo_203065_c2
 namespace OddLine
+open Submodule
 
 variable {A : Type} [Ring A] [Algebra ℂ A]
 
@@ -10,128 +11,60 @@ lemma obstruction (G : Grading A) (x y : G.odd)
   rintro ⟨s, hs, h⟩
   have entry (u v : G.odd) :
       s u * s v * (1 + u.val * v.val) = s (u + v) := by
-    have e := congrArg (fun m : Matrix (Fin 2) (Fin 2) A => m 0 0) (h u v)
-    simp [Matrix.mul_apply, Fin.sum_univ_two, R, smul_eq_mul] at e
-    rw [mul_add, mul_one, mul_assoc (s u) (s v), ← mul_assoc (s v),
-      G.commEO _ (hs v).1 _ u.property, mul_assoc u.val, ← mul_assoc (s u) u.val]
-    exact e
+    simpa [Matrix.mul_apply, R, mul_add, mul_assoc,
+      Commute.left_comm (G.commEO _ (hs v).1 _ u.2)] using congr_fun₂ (h u v) 0 0
   have e := entry y x
   rw [add_comm y x, G.commEE _ (hs y).1 _ (hs x).1, ← entry x y] at e
-  have hu (z : G.odd) : IsUnit (s z) := by
-    obtain ⟨_, d, _, hd, hd'⟩ := hs z
-    exact ⟨⟨s z, d, hd, hd'⟩, rfl⟩
+  have hu (z : G.odd) : IsUnit (s z) :=
+    let ⟨_, d, _, h⟩ := hs z
+    isUnit_iff_exists.2 ⟨d, h⟩
   exact hne (add_left_cancel (((hu x).mul (hu y)).mul_left_cancel e.symm))
 
 lemma projective (G : Grading A) (x y : A) (hx : x ∈ G.odd) (hy : y ∈ G.odd) :
     evenUnit G (1 + x * y) ∧ R x * R y = (1 + x * y) • R (x + y) := by
-  have a : x * y * x = 0 := by
-    rw [mul_assoc, G.anti y hy x hx, mul_neg, ← mul_assoc, G.sq x hx, zero_mul, neg_zero]
-  have b : x * y * y = 0 := by rw [mul_assoc, G.sq y hy, mul_zero]
-  have c : x * y * (x * y) = 0 := by rw [← mul_assoc, a, zero_mul]
+  have a : x * y * x = 0 := by simp [G.anti x hx y hy, mul_assoc, G.sq x hx]
+  have b : x * y * y = 0 := by simp [mul_assoc, G.sq y hy]
   have d := G.oo x hx y hy
-  constructor
-  · refine ⟨G.even.add_mem G.unit_mem d, 1 - x * y, G.even.sub_mem G.unit_mem d, ?_, ?_⟩
-    · rw [add_mul, one_mul, mul_sub, mul_one, c, sub_zero, sub_add_cancel]
-    · rw [sub_mul, one_mul, mul_add, mul_one, c, add_zero, add_sub_cancel_right]
-  · ext i j
-    fin_cases i <;> fin_cases j <;>
-      simp [R, Matrix.mul_apply, Fin.sum_univ_two, smul_eq_mul, add_mul, mul_add, a, b, add_comm]
+  refine ⟨⟨add_mem G.unit_mem d, 1 - x * y, sub_mem G.unit_mem d, ?_⟩, ?_⟩
+  · simp [add_mul, mul_sub, sub_mul, mul_add, ← mul_assoc, a]
+  · simp [R, add_mul, mul_add, a, b, add_comm]
 
-/- Left multiplication in the exterior algebra on two generators,
+/- Left multiplication by e₁, e₂ and e₁e₂ in the exterior algebra on two generators,
    in the ordered basis 1, e₁, e₂, e₁e₂. -/
 abbrev T := Matrix (Fin 4) (Fin 4) ℂ
-def E (a b : ℂ) : T := !![a,0,0,0; 0,a,0,0; 0,0,a,0; b,0,0,a]
-def O (a b : ℂ) : T := !![0,0,0,0; a,0,0,0; b,0,0,0; 0,-b,a,0]
+def X : T := .single 1 0 1 + .single 3 2 1
+def Y : T := .single 2 0 1 - .single 3 1 1
+def Z : T := .single 3 0 1
 
-
-def ev : Submodule ℂ T where
-  carrier := {m | ∃ a b, m = E a b}
-  zero_mem' := by
-    refine ⟨0, 0, ?_⟩
-    ext i j; fin_cases i <;> fin_cases j <;> simp [E]
-  add_mem' := by
-    rintro _ _ ⟨a,b,rfl⟩ ⟨c,d,rfl⟩
-    refine ⟨a+c, b+d, ?_⟩
-    ext i j; fin_cases i <;> fin_cases j <;> simp [E]
-  smul_mem' := by
-    rintro t _ ⟨a,b,rfl⟩
-    refine ⟨t*a, t*b, ?_⟩
-    ext i j; fin_cases i <;> fin_cases j <;> simp [E]
-
-def od : Submodule ℂ T where
-  carrier := {m | ∃ a b, m = O a b}
-  zero_mem' := by
-    refine ⟨0, 0, ?_⟩
-    ext i j; fin_cases i <;> fin_cases j <;> simp [O]
-  add_mem' := by
-    rintro _ _ ⟨a,b,rfl⟩ ⟨c,d,rfl⟩
-    refine ⟨a+c, b+d, ?_⟩
-    ext i j; fin_cases i <;> fin_cases j <;> simp [O, add_comm]
-  smul_mem' := by
-    rintro t _ ⟨a,b,rfl⟩
-    refine ⟨t*a, t*b, ?_⟩
-    ext i j; fin_cases i <;> fin_cases j <;> simp [O]
-
-lemma ee (a b c d : ℂ) : E a b * E c d = E (a*c) (a*d+b*c) := by
-  ext i j; fin_cases i <;> fin_cases j <;>
-    simp [E, Matrix.mul_apply, Fin.sum_univ_succ]; ring
-
-lemma eo (a b c d : ℂ) : E a b * O c d = O (a*c) (a*d) := by
-  ext i j; fin_cases i <;> fin_cases j <;>
-    simp [E, O, Matrix.mul_apply, Fin.sum_univ_succ]
-
-lemma oe (a b c d : ℂ) : O c d * E a b = O (a*c) (a*d) := by
-  ext i j; fin_cases i <;> fin_cases j <;>
-    simp [E, O, Matrix.mul_apply, Fin.sum_univ_succ] <;> ring
-
-lemma oo (a b c d : ℂ) : O a b * O c d = E 0 (a*d-b*c) := by
-  ext i j; fin_cases i <;> fin_cases j <;>
-    simp [E, O, Matrix.mul_apply, Fin.sum_univ_succ]; ring
-
-lemma eZero : E 0 0 = 0 := by
-  ext i j; fin_cases i <;> fin_cases j <;> simp [E]
+lemma bil (f : T →ₗ[ℂ] T →ₗ[ℂ] T) {S U : Set T} {P : Submodule ℂ T} (h : ∀ s ∈ S, ∀ t ∈ U, f s t ∈ P) :
+    ∀ x ∈ span ℂ S, ∀ y ∈ span ℂ U, f x y ∈ P := by
+  rwa [← map₂_le, map₂_span_span, span_le, Set.image2_subset_iff]
 
 def exterior : Grading T where
-  even := ev
-  odd := od
-  separate := by
-    rintro _ ⟨a,b,rfl⟩ ⟨c,d,h⟩
-    have ha : a = 0 := congrArg (fun m : T => m 0 0) h
-    have hb : b = 0 := congrArg (fun m : T => m 3 0) h
-    rw [ha,hb,eZero]
-  unit_mem := by
-    refine ⟨1,0,?_⟩
-    ext i j; fin_cases i <;> fin_cases j <;> simp [E]
-  ee := by
-    rintro _ ⟨a,b,rfl⟩ _ ⟨c,d,rfl⟩
-    exact ⟨_,_,ee a b c d⟩
-  eo := by
-    rintro _ ⟨a,b,rfl⟩ _ ⟨c,d,rfl⟩
-    exact ⟨_,_,eo a b c d⟩
-  oo := by
-    rintro _ ⟨a,b,rfl⟩ _ ⟨c,d,rfl⟩
-    exact ⟨_,_,oo a b c d⟩
-  commEE := by
-    rintro _ ⟨a,b,rfl⟩ _ ⟨c,d,rfl⟩
-    rw [ee,ee]; congr 1 <;> ring
-  commEO := by
-    rintro _ ⟨a,b,rfl⟩ _ ⟨c,d,rfl⟩
-    rw [eo,oe]
-  anti := by
-    rintro _ ⟨a,b,rfl⟩ _ ⟨c,d,rfl⟩
-    rw [oo,oo]
-    ext i j; fin_cases i <;> fin_cases j <;> simp [E]; ring
-  sq := by
-    rintro _ ⟨a,b,rfl⟩
-    rw [oo, mul_comm a b, sub_self, eZero]
+  even := .span ℂ {1, Z}
+  odd := .span ℂ {X, Y}
+  separate x h k := by
+    obtain ⟨a, b, rfl⟩ := mem_span_pair.1 h
+    obtain ⟨c, d, h⟩ := mem_span_pair.1 k
+    have ha := congr_fun₂ h 0 0
+    have hb := congr_fun₂ h 3 0
+    simp [X, Y, Z] at ha hb
+    simp [← ha, ← hb]
+  unit_mem := subset_span (.inl rfl)
+  ee := bil (.mul ℂ T) (by simp [Z, mem_span_of_mem])
+  eo := bil (.mul ℂ T) (by simp [X, Y, Z, mul_add, mul_sub, mem_span_of_mem])
+  oo := bil (.mul ℂ T) (by simp [X, Y, Z, mul_add, add_mul, mul_sub, sub_mul, mem_span_of_mem])
+  commEE x hx y hy := sub_eq_zero.1 <| bil (.mul ℂ T - .flip (.mul ℂ T)) (P := ⊥) (by simp [Z]) x hx y hy
+  commEO x hx y hy := sub_eq_zero.1 <| bil (.mul ℂ T - .flip (.mul ℂ T)) (P := ⊥) (by simp [X, Y, Z, mul_add, add_mul, mul_sub, sub_mul]) x hx y hy
+  anti x hx y hy := eq_neg_of_add_eq_zero_left <| bil (.mul ℂ T + .flip (.mul ℂ T)) (P := ⊥) (by simp [X, Y, mul_add, add_mul, mul_sub, sub_mul]) x hx y hy
+  sq x hx := by
+    obtain ⟨a, b, rfl⟩ := mem_span_pair.1 hx
+    simp [X, Y, mul_add, add_mul, mul_sub, sub_mul]
 
 lemma witness : ¬ lifts exterior := by
-  apply obstruction exterior ⟨O 1 0, 1, 0, rfl⟩ ⟨O 0 1, 0, 1, rfl⟩
-  change O 1 0 * O 0 1 ≠ O 0 1 * O 1 0
-  rw [oo,oo]
-  intro h
-  have e := congrArg (fun m : T => m 3 0) h
-  change (1 : ℂ) * 1 - 0 * 0 = 0 * 0 - 1 * 1 at e
+  refine obstruction exterior ⟨X, subset_span (.inl rfl)⟩ ⟨Y, subset_span (.inr rfl)⟩ fun h => ?_
+  simp [X, Y, mul_add, add_mul, mul_sub, sub_mul] at h
+  have e := congr_fun₂ h 3 0
   norm_num at e
 
 end OddLine
@@ -142,12 +75,9 @@ theorem OMA.solution : type_of% @OMA.S_mo_203065_c2.main := by
   · intro B _ _ f x
     ext i j; fin_cases i <;> fin_cases j <;> simp [R]
   · intro G
-    have h0 : R (0 : A) = 1 := by
-      ext i j; fin_cases i <;> fin_cases j <;> simp [R]
-    refine ⟨h0, ?_, fun x y => OddLine.projective G _ _ x.property y.property⟩
+    have h0 : R (0 : A) = 1 := Matrix.one_fin_two.symm
+    refine ⟨h0, ?_, fun x y => OddLine.projective G _ _ x.2 y.2⟩
     intro x
-    constructor
-    · rw [(OddLine.projective G _ _ x.property (G.odd.neg_mem x.property)).2,
-        mul_neg, G.sq _ x.property, neg_zero, add_zero, one_smul, add_neg_cancel, h0]
-    · rw [(OddLine.projective G _ _ (G.odd.neg_mem x.property) x.property).2,
-        neg_mul, G.sq _ x.property, neg_zero, add_zero, one_smul, neg_add_cancel, h0]
+    have n := neg_mem x.2
+    constructor <;> simp [(OddLine.projective G _ _ x.2 n).2, (OddLine.projective G _ _ n x.2).2,
+      G.sq _ x.2, h0]
