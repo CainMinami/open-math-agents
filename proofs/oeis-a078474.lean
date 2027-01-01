@@ -267,41 +267,20 @@ lemma key (q : ℕ) (hq : 3 ≤ q) :
     intro s hs
     obtain ⟨j, rfl, hj⟩ := (longStart_iff s).mp hs
     exact X_long j hj
-  have hone : ∀ s, longStart s → X s = 1 := fun s hs => hs.1
-  by_cases h1 : X q = 1
-  · grind
-  · have h0 : X q = 0 := by have := X_le q; omega
-    rw [if_neg h1]
-    obtain ⟨j, t, hj, ht1, ht3, rfl⟩ := zero_long _ h0
-    have hs : longStart (L j) := (longStart_iff _).mpr ⟨j, rfl, hj⟩
-    obtain ⟨e1, e2, e3⟩ := X_long j hj
-    have hLj := X_L j
-    -- a long start s' at distance 1 or 2 before L j would put a 0 on L j
-    have hbefore : ∀ d, 1 ≤ d → d ≤ 2 → d ≤ L j → ¬longStart (L j - d) := by
-      intro d hd1 hd2 hdl h
-      obtain ⟨f1, f2, -⟩ := hnot _ h
-      rcases (show d = 1 ∨ d = 2 by omega) with rfl | rfl
-      · grind
-      · grind
-    have hinside : ∀ e, 1 ≤ e → e ≤ 2 → ¬longStart (L j + e) := by
-      intro e he1 he2 h
-      have := hone _ h
-      rcases (show e = 1 ∨ e = 2 by omega) with rfl | rfl
-      · rw [e1] at this; omega
-      · rw [e2] at this; omega
-    have hLj3 : 3 ≤ L j + t := hq
-    rcases (show t = 1 ∨ t = 2 ∨ t = 3 by omega) with rfl | rfl | rfl
-    · grind
-    · have n1 : ¬longStart (L j + 2 - 1) := by
-        rw [show L j + 2 - 1 = L j + 1 by omega]; exact hinside 1 le_rfl (by norm_num)
-      have p2 : longStart (L j + 2 - 2) := by grind
-      have n3 : ¬longStart (L j + 2 - 3) := by grind
-      rw [if_neg n1, if_pos p2, if_neg n3]
-    · have n1 : ¬longStart (L j + 3 - 1) := by
-        rw [show L j + 3 - 1 = L j + 2 by omega]; exact hinside 2 (by norm_num) le_rfl
-      have n2 : ¬longStart (L j + 3 - 2) := by grind
-      have p3 : longStart (L j + 3 - 3) := by grind
-      rw [if_neg n1, if_neg n2, if_pos p3]
+  -- The four events cover q, and the zeros following a long start
+  -- exclude all later events in this window.
+  have cases : X q = 1 ∨ longStart (q-1) ∨ longStart (q-2) ∨ longStart (q-3) := by
+    by_cases h : X q = 1
+    · exact .inl h
+    obtain ⟨j,t,hj,lo,hi,eq⟩ := zero_long q (by have := X_le q; omega)
+    have start := (longStart_iff (L j)).mpr ⟨j,rfl,hj⟩
+    have : q-1 = L j ∨ q-2 = L j ∨ q-3 = L j := by omega
+    grind
+  have window (s) (h : longStart s) := And.intro h.1 (hnot s h)
+  have w1 := window (q-1)
+  have w2 := window (q-2)
+  have w3 := window (q-3)
+  grind
 
 lemma C_small : C 1 = 1 ∧ C 2 = 1 ∧ C 3 = 1 ∧ C 4 = 1 := by tauto
 
@@ -369,3 +348,5 @@ end OMA.S_oeis_a078474
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a078474.main :=
   OMA.S_oeis_a078474.conjecture
+
+
