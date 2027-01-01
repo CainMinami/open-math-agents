@@ -1,138 +1,129 @@
 import OMAStatements.S_mo_437250_c2
+import Mathlib
+-- ID: mo-437250-c2
+-- UTC: 2027-01-01T15:10:04Z
+-- SHA: e85bf6e20beca3cde8a30b2060475114e577fdac
+-- Model: GPT-6
 
-open Filter
-namespace Moore
-variable {s : ℕ} (F : Type) [Field F] [Fintype F]
-    {C : Type} [Field C] [Algebra F C] [IsAlgClosure F C]
-
-omit [Fintype F] in
-private theorem small (x : Fin s → C) :
-    ∃ E : IntermediateField F C, FiniteDimensional F E ∧
-      ∃ y : Fin s → E, ∀ i, (y i : C) = x i := by
-  let E := IntermediateField.adjoin F (Set.range x)
-  refine ⟨E, IntermediateField.finiteDimensional_adjoin fun z _ =>
-    (Algebra.IsAlgebraic.isAlgebraic (R := F) z).isIntegral,
-    fun i => ⟨x i, IntermediateField.subset_adjoin F _ (Set.mem_range_self i)⟩, fun _ => rfl⟩
-
-private theorem point (A : Type) [CommRing A] [Nontrivial A] [Algebra C A]
-    [Algebra.FiniteType C A] [IsAlgClosed C] : Nonempty (A →ₐ[C] C) := by
-  obtain ⟨m, hm⟩ := Ideal.exists_maximal A
-  let := Ideal.Quotient.field m
-  have := finite_of_finite_type_of_isJacobsonRing C (A ⧸ m)
-  exact ⟨(IsAlgClosed.lift : (A ⧸ m) →ₐ[C] C).comp (Ideal.Quotient.mkₐ C m)⟩
-
-variable (p f : ℕ) [Fact p.Prime] [CharP C p]
-
-private theorem repeatValue {D : Type} [Finite D] {P : ℕ → Prop}
-    (h : ∃ᶠ n in atTop, P n) (g : ℕ → D) :
-    ∃ d, ∃ᶠ n in atTop, P n ∧ g n = d := by
-  have t : ∃ᶠ n in atTop, ∃ d ∈ (Set.univ : Set D), P n ∧ g n = d :=
-    h.mono fun n hn => ⟨g n, Set.mem_univ _, hn, rfl⟩
-  obtain ⟨d, _, hd⟩ := (frequently_exists_finite (Set.finite_univ)).mp t
-  exact ⟨d, hd⟩
-
-include F in
-private theorem specialize {A : Type} [CommRing A] [IsDomain A] [Algebra C A]
-    [IsNoetherianRing A] [CharP A p] (hf : 0 < f)
-    (φ : A →ₐ[C] C) (w b : Fin s → A) (a : Fin s → C) (L : A →ₗ[C] C)
-    (h : ∃ᶠ n in atTop, (∑ i, b i * w i ^ (p ^ (f*n))) = 0 ∧
-      ∀ i, a i ^ (p ^ (f*n)) = L (b i)) :
-    ∑ i, a i * φ (w i) = 0 := by
-  obtain ⟨E, hE, x, hx⟩ := small F (fun i => φ (w i))
+set_option maxHeartbeats 2400000 in
+theorem OMA.solution : type_of% @OMA.S_mo_437250_c2.main := by
+  classical
+  intro p f hp hf F C K _ _ _ _ _ _ _ _ _ _ _ s w b hb hin
+  have fiber : ∀ {T : Type} [Finite T] (g : ℕ → T) {S : Set ℕ}, S.Infinite →
+      ∃ y, {n | n ∈ S ∧ g n = y}.Infinite := by
+    intro T _ g S h
+    let := Set.infinite_coe_iff.mpr h
+    obtain ⟨y, hy⟩ := Finite.exists_infinite_fiber (fun n : S => g n)
+    refine ⟨y, ((Set.infinite_coe_iff.mp hy).image
+      (Set.injOn_of_injective Subtype.val_injective)).mono ?_⟩
+    rintro _ ⟨n, hn, rfl⟩
+    exact ⟨n.property, hn⟩
+  obtain ⟨j,hj⟩ : ∃ j, b j ≠ 0 := by
+    by_contra! h
+    exact hb (funext h)
+  obtain ⟨L,hL⟩ := Module.Projective.exists_dual_ne_zero C hj
+  let c := fun i => L (b i)
+  let E := IntermediateField.adjoin F (Set.range c)
+  have : FiniteDimensional F E := IntermediateField.finiteDimensional_adjoin
+    (fun x _ => (Algebra.IsAlgebraic.isAlgebraic (R := F) x).isIntegral)
   have : Finite E := Module.finite_of_finite F
-  obtain ⟨y, hy⟩ := repeatValue h (fun n i => x i ^ (p ^ (f*n)))
-  have eqn (n : ℕ) (hn : (fun i => x i ^ (p ^ (f*n))) = y) (i : Fin s) :
-      (y i : C) = φ (w i) ^ (p ^ (f*n)) := by
-    rw [← hn]
-    simp [hx]
-  -- 特化后的幂向量在无穷多个指数上恒为 y，故同一个和落在核的每次幂中。
-  let I := RingHom.ker φ
-  have hz : ∑ i, algebraMap C A (y i : C) * b i = 0 := by
+  let d : Fin s → E := fun i => ⟨c i, IntermediateField.subset_adjoin F _ (Set.mem_range_self i)⟩
+  have roots (n : ℕ) (i : Fin s) : ∃ z : E, z ^ ((p ^ f)^n) = d i := by
+    obtain ⟨z,hz⟩ := (Finite.injective_iff_surjective.mp
+      (iterateFrobenius E p (f*n)).injective) (d i)
+    exact ⟨z, by rwa [← pow_mul, ← iterateFrobenius_def]⟩
+  choose r hr using roots
+  obtain ⟨a,ha⟩ := fiber r hin
+  have rel (n : ℕ) (hn : r n = a) (i : Fin s) :
+      (a i : C) ^ ((p ^ f)^n) = L (b i) := by
+    subst a
+    exact congrArg (fun z : E => (z : C)) (hr n i)
+  refine ⟨E, inferInstance, a, ?_, ?_⟩
+  · obtain ⟨n,_,hn⟩ := ha.nonempty
+    intro h
+    apply hL
+    rw [← rel n hn j, h]
+    simp [zero_pow, hp.out.ne_zero]
+  let u := ∑ i, algebraMap C K (a i : C) * w i
+  change u = 0
+  by_contra hu
+  let t := Set.range w ∪ Set.range b ∪ {u⁻¹}
+  let A := Algebra.adjoin C t
+  have : Algebra.FiniteType C A := Algebra.FiniteType.adjoin_of_finite
+    (((Set.finite_range w).union (Set.finite_range b)).insert u⁻¹ |>.subset (by
+      intro x hx
+      rcases hx with h|h
+      · exact Or.inr h
+      · exact Or.inl h))
+  have : IsNoetherianRing A := Algebra.FiniteType.isNoetherianRing C A
+  let W : Fin s → A := fun i => ⟨w i, Algebra.subset_adjoin (Or.inl (Or.inl ⟨i,rfl⟩))⟩
+  let B : Fin s → A := fun i => ⟨b i, Algebra.subset_adjoin (Or.inl (Or.inr ⟨i,rfl⟩))⟩
+  let v : A := ⟨u⁻¹, Algebra.subset_adjoin (Or.inr rfl)⟩
+  obtain ⟨M,hM⟩ := Ideal.exists_maximal A
+  let := Ideal.Quotient.field M
+  have := finite_of_finite_type_of_isJacobsonRing C (A ⧸ M)
+  let π := Ideal.Quotient.mkₐ C M
+  have : IsAlgClosed C := IsAlgClosure.isAlgClosed (R := F)
+  choose x hx using fun i => (IsAlgClosed.algebraMap_bijective_of_isIntegral
+    (k := C) (K := A ⧸ M)).surjective (π (W i))
+  let D := IntermediateField.adjoin F (Set.range x)
+  have : FiniteDimensional F D := IntermediateField.finiteDimensional_adjoin
+    (fun z _ => (Algebra.IsAlgebraic.isAlgebraic (R := F) z).isIntegral)
+  have : Finite D := Module.finite_of_finite F
+  let X : Fin s → D := fun i => ⟨x i, IntermediateField.subset_adjoin F _ ⟨i,rfl⟩⟩
+  obtain ⟨y,hy⟩ := fiber (fun n i => X i ^ ((p ^ f)^n)) ha
+  have ey (n : ℕ) (h : (fun i => X i ^ ((p ^ f)^n)) = y) (i : Fin s) :
+      (y i : C) = x i ^ ((p ^ f)^n) := by
+    rw [← h]
+    rfl
+  have : CharP A p := by
+    constructor
+    intro n
+    rw [← CharP.cast_eq_zero_iff K p, ← map_natCast A.val, ← map_zero A.val]
+    exact (show Function.Injective A.val from Subtype.val_injective).eq_iff.symm
+  have hz : ∑ i, algebraMap C A (y i : C) * B i = 0 := by
     apply Ideal.mem_bot.mp
-    rw [← Ideal.iInf_pow_eq_bot_of_isDomain I (RingHom.ker_ne_top φ), Ideal.mem_iInf]
+    rw [← Ideal.iInf_pow_eq_bot_of_isDomain M hM.ne_top, Ideal.mem_iInf]
     intro k
-    obtain ⟨n, ⟨⟨hb, _⟩, hn⟩, hk⟩ := (hy.and_eventually (eventually_ge_atTop k)).exists
-    rw [← sub_zero (∑ i, _), ← hb, ← Finset.sum_sub_distrib]
+    obtain ⟨n,⟨⟨hn,_⟩,he⟩,hk⟩ := hy.exists_gt k
+    have H : ∑ i, W i ^ ((p ^ f)^n) * B i = 0 := by
+      refine (show Function.Injective A.val from Subtype.val_injective) ?_
+      rw [map_sum, map_zero]
+      change ∑ i, w i ^ ((p ^ f)^n) * b i = 0
+      simpa only [mul_comm] using (show ∑ i, b i * w i ^ ((p ^ f)^n) = 0 from hn)
+    rw [← sub_zero (∑ i, _), ← H, ← Finset.sum_sub_distrib]
     apply Ideal.sum_mem
     intro i _
-    rw [eqn n hn i, map_pow, mul_comm (b i), ← sub_mul, ← sub_pow_char_pow]
+    rw [← sub_mul, ey n he, map_pow, ← pow_mul, ← sub_pow_expChar_pow]
     apply Ideal.mul_mem_right
     apply Ideal.pow_le_pow_right (show k ≤ p ^ (f*n) from
-      (hk.trans (Nat.le_mul_of_pos_left n hf)).trans (Nat.lt_pow_self
-        (Fact.out : p.Prime).one_lt).le)
+      hk.le.trans (Nat.lt_two_pow_self.le.trans
+        ((Nat.pow_le_pow_left hp.out.two_le n).trans
+          (Nat.pow_le_pow_right hp.out.pos (by nlinarith)))))
     apply Ideal.pow_mem_pow
-    rw [RingHom.mem_ker, map_sub, φ.commutes, Algebra.algebraMap_self_apply, sub_self]
-  obtain ⟨n, ⟨_, ha⟩, hn⟩ := hy.exists
-  apply (iterateFrobenius C p (f*n)).injective
-  rw [map_zero, map_sum]
-  have ht := congrArg L hz
-  rw [map_zero, map_sum] at ht
-  refine Eq.trans (Finset.sum_congr rfl fun i _ => ?_) ht
-  rw [map_mul, iterateFrobenius_def, iterateFrobenius_def, ha, ← eqn n hn i,
-    ← Algebra.smul_def, map_smul, smul_eq_mul, mul_comm]
-
-include F in
-private theorem descend {K : Type} [Field K] [Algebra C K] [CharP K p]
-    (hf : 0 < f) (w b : Fin s → K) (a : Fin s → C) (L : K →ₗ[C] C)
-    (h : ∃ᶠ n in atTop, (∑ i, b i * w i ^ (p ^ (f*n))) = 0 ∧
-      ∀ i, a i ^ (p ^ (f*n)) = L (b i)) :
-    ∑ i, algebraMap C K (a i) * w i = 0 := by
-  classical
-  by_contra hne
-  let z := ∑ i, algebraMap C K (a i) * w i
-  -- 加入 z 的逆元，保证特化不会把非零的 z 送到零。
-  let S := insert z⁻¹ (Set.range w ∪ Set.range b)
-  let A := Algebra.adjoin C S
-  have : Algebra.FiniteType C A := A.fg_iff_finiteType.mp
-    (Subalgebra.fg_def.mpr ⟨S, ((Set.finite_range w).union (Set.finite_range b)).insert _, rfl⟩)
-  have : IsNoetherianRing A := Algebra.FiniteType.isNoetherianRing C A
-  have : CharP A p := charP_of_injective_ringHom (algebraMap C A).injective p
-  let W : Fin s → A := fun i => ⟨w i, Algebra.subset_adjoin
-    (Set.mem_insert_of_mem _ (Or.inl (Set.mem_range_self i)))⟩
-  let B : Fin s → A := fun i => ⟨b i, Algebra.subset_adjoin
-    (Set.mem_insert_of_mem _ (Or.inr (Set.mem_range_self i)))⟩
-  let u : A := ⟨z⁻¹, Algebra.subset_adjoin (Set.mem_insert _ _)⟩
-  have : IsAlgClosed C := IsAlgClosure.isAlgClosed F
-  obtain ⟨φ⟩ := point (C := C) A
-  have inj : Function.Injective A.val := fun _ _ hxy => Subtype.ext hxy
-  have hv := specialize F p f hf φ W B a (L.comp A.val.toLinearMap) (h.mono fun n hn => by
-    refine ⟨inj ?_, hn.2⟩
-    simpa only [map_sum, map_mul, map_pow, map_zero] using
-      (show ∑ i, A.val (B i) * A.val (W i) ^ (p ^ (f*n)) = 0 from hn.1))
-  have hu : (∑ i, algebraMap C A (a i) * W i) * u = 1 := by
-    apply inj
-    simp only [map_mul, map_sum, AlgHom.commutes, map_one]
-    exact mul_inv_cancel₀ (show z ≠ 0 from hne)
-  apply zero_ne_one (α := C)
-  simpa only [map_mul, map_sum, AlgHom.commutes, Algebra.algebraMap_self_apply, hv, zero_mul, map_one] using congrArg φ hu
-
-end Moore
-
-open Moore in
-theorem OMA.solution : type_of% @OMA.S_mo_437250_c2.main := by
-  intro p f hp hf F C K _ _ _ _ _ _ _ _ _ _ _ s w b hb h
-  obtain ⟨j, hj⟩ : ∃ j, b j ≠ 0 := by
-    by_contra! hz
-    exact hb (funext hz)
-  obtain ⟨L, hL⟩ := Module.Projective.exists_dual_ne_zero C hj
-  obtain ⟨E, hE, x, hx⟩ := small F (fun i => L (b i))
-  have : Finite E := Module.finite_of_finite F
-  have : CharP E p := charP_of_injective_ringHom (algebraMap F E).injective p
-  -- 在有限域 E 中逐项取 Frobenius 逆像，再固定一个反复出现的向量。
-  choose g hg using fun (n : ℕ) (i : Fin s) =>
-    Finite.surjective_of_injective (iterateFrobenius E p (f*n)).injective (x i)
-  have ht : ∃ᶠ n in atTop, ∑ i, b i * w i ^ (p ^ (f*n)) = 0 := by
-    simp only [pow_mul]
-    exact Nat.frequently_atTop_iff_infinite.mpr h
-  obtain ⟨a, ha⟩ := repeatValue ht g
-  have he (n : ℕ) (hn : g n = a) (i : Fin s) :
-      (a i : C) ^ (p ^ (f*n)) = L (b i) := by
-    rw [← hn, ← hx i]
-    exact_mod_cast (show g n i ^ (p ^ (f*n)) = x i from hg n i)
-  refine ⟨E, hE, a, ?_, descend F p f hf w b (fun i => (a i : C)) L
-    (ha.mono fun n hn => ⟨hn.1, he n hn.2⟩)⟩
-  obtain ⟨n, _, hn⟩ := ha.exists
-  intro hz
-  apply hL
-  rw [← he n hn j, hz]
-  simp [Nat.ne_of_gt (Fact.out : p.Prime).pos]
+    apply (Ideal.Quotient.eq_zero_iff_mem).mp
+    change π (algebraMap C A (x i) - W i) = 0
+    rw [map_sub, π.commutes, hx, sub_self]
+  obtain ⟨n,⟨_,hrn⟩,he⟩ := hy.nonempty
+  have H := congrArg (fun z => L (A.val z)) hz
+  change L (A.val _) = L (A.val 0) at H
+  rw [map_zero, map_zero, map_sum, map_sum] at H
+  have hzero : ∑ i, (a i : C) * x i = 0 := by
+    apply (iterateFrobenius C p (f*n)).injective
+    rw [map_sum, map_zero]
+    refine Eq.trans (Finset.sum_congr rfl ?_) H
+    intro i _
+    rw [map_mul, iterateFrobenius_def, iterateFrobenius_def, pow_mul, rel n hrn,
+      ← ey n he, mul_comm]
+    change (y i : C) * L (b i) = L (algebraMap C K (y i : C) * b i)
+    rw [← Algebra.smul_def, map_smul, smul_eq_mul]
+  have hv : (∑ i, algebraMap C A (a i : C) * W i) * v = 1 := by
+    refine (show Function.Injective A.val from Subtype.val_injective) ?_
+    rw [map_mul, map_one, map_sum]
+    exact mul_inv_cancel₀ hu
+  have hh := congrArg π hv
+  rw [map_mul, map_one, map_sum] at hh
+  simp only [map_mul, π.commutes, ← hx] at hh
+  rw [← Finset.sum_congr rfl (fun i _ => map_mul (algebraMap C (A ⧸ M)) (a i : C) (x i)),
+    ← map_sum, hzero, map_zero, zero_mul] at hh
+  exact zero_ne_one hh
