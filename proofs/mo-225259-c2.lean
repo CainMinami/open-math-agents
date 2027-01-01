@@ -2,6 +2,7 @@ import OMAStatements.S_mo_225259_c2
 
 -- Upstream: lefttosolve statements/mo-225259-c2.lean (declaration OMA.S_mo_225259_c2.main)
 -- Credit: @TataSatyaPratheek
+-- Source: https://mathoverflow.net/questions/225259
 -- Proof: Taylor's theorem with little-o remainder (`taylor_isLittleO_univ`) applied to `f` and `g`
 -- at order `m + 1` (if the derivatives agree through `m`, then `f - g = O(t^(m+1)) = o(|t|^r)`), and
 -- by strong induction at each order `j ≤ m` (a lone monomial `(t^j / j!) • (f^(j)(0) - g^(j)(0))`
@@ -23,14 +24,17 @@ lemma tay {f : ℝ → E} {n : ℕ} (hf : ContDiff ℝ n f) :
   have h := taylor_isLittleO_univ (x₀ := 0) hf
   simpa [taylor_within_apply, iteratedDerivWithin_univ, T] using h
 
-lemma tay2 {f g : ℝ → E} {n : ℕ} (hf : ContDiff ℝ n f) (hg : ContDiff ℝ n g) :
-    (fun t => (f t - g t) - ∑ k ∈ Finset.range (n + 1),
-        (((k.factorial : ℝ))⁻¹ * t ^ k) • (iteratedDeriv k f 0 - iteratedDeriv k g 0))
-      =o[𝓝 0] fun t : ℝ => t ^ n := by
-  have h := (tay hf).sub (tay hg)
-  refine h.congr_left (fun t => ?_)
-  simp only [T, smul_sub, Finset.sum_sub_distrib]
-  abel
+lemma tay2 {f g : ℝ → E} {n : ℕ} (hf : ContDiff ℝ n f) (hg : ContDiff ℝ n g)
+    (h : ∀ k < n, iteratedDeriv k f 0 = iteratedDeriv k g 0) :
+    (fun t => (f t - g t) - (((n.factorial : ℝ))⁻¹ * t ^ n) •
+      (iteratedDeriv n f 0 - iteratedDeriv n g 0)) =o[𝓝 0] fun t : ℝ => t ^ n := by
+  refine ((tay hf).sub (tay hg)).congr_left fun t => ?_
+  rw [sub_sub_sub_comm]
+  unfold T
+  rw [← Finset.sum_sub_distrib, Finset.sum_range_succ, Finset.sum_eq_zero,
+    zero_add, smul_sub]
+  intro k hk
+  rw [h k (Finset.mem_range.mp hk), sub_self]
 
 /-- A monomial `(c t^j) • v` with `c ≠ 0` that is `o(t^j)` has `v = 0`. -/
 lemma mono_zero {j : ℕ} {c : ℝ} (hc : c ≠ 0) {v : E}
@@ -49,7 +53,6 @@ lemma core {f g : ℝ → E} (hf : ∀ n : ℕ, ContDiff ℝ n f) (hg : ∀ n : 
     (m : ℕ) (r : ℝ) (hmr : (m : ℝ) ≤ r) (hr : r < (m : ℝ) + 1) :
     (((fun t => f t - g t) =o[𝓝 0] (fun t : ℝ => |t| ^ r)) ↔
       ∀ j ≤ m, iteratedDeriv j f 0 = iteratedDeriv j g 0) := by
-  have hr0 : (0 : ℝ) ≤ r := le_trans (Nat.cast_nonneg m) hmr
   constructor
   · intro H
     -- `|t|^r = O(t^j)` for `j ≤ m`
@@ -68,17 +71,7 @@ lemma core {f g : ℝ → E} (hf : ∀ n : ℕ, ContDiff ℝ n f) (hg : ∀ n : 
     intro j hj
     induction j using Nat.strong_induction_on with
     | _ j IH =>
-      have hlow : ∀ k < j, iteratedDeriv k f 0 - iteratedDeriv k g 0 = 0 := fun k hk =>
-        sub_eq_zero.2 (IH k hk (le_trans hk.le hj))
-      have hsum : ∀ t : ℝ, ∑ k ∈ Finset.range (j + 1),
-          (((k.factorial : ℝ))⁻¹ * t ^ k) • (iteratedDeriv k f 0 - iteratedDeriv k g 0) =
-          (((j.factorial : ℝ))⁻¹ * t ^ j) • (iteratedDeriv j f 0 - iteratedDeriv j g 0) := by
-        intro t
-        rw [Finset.sum_range_succ, Finset.sum_eq_zero, zero_add]
-        intro k hk
-        rw [hlow k (Finset.mem_range.1 hk), smul_zero]
-      have h2 := tay2 (hf j) (hg j)
-      simp only [hsum] at h2
+      have h2 := tay2 (hf j) (hg j) fun k hk => IH k hk (hk.le.trans hj)
       have h3 : (fun t : ℝ => (((j.factorial : ℝ))⁻¹ * t ^ j) •
           (iteratedDeriv j f 0 - iteratedDeriv j g 0)) =o[𝓝 0] fun t : ℝ => t ^ j := by
         have := (H.trans_isBigO (hO j hj)).sub h2
@@ -87,16 +80,7 @@ lemma core {f g : ℝ → E} (hf : ∀ n : ℕ, ContDiff ℝ n f) (hg : ∀ n : 
       exact sub_eq_zero.1 (mono_zero (inv_ne_zero (by exact_mod_cast (Nat.factorial_pos j).ne'))
         h3)
   · intro H
-    have hsum : ∀ t : ℝ, ∑ k ∈ Finset.range (m + 1 + 1),
-        (((k.factorial : ℝ))⁻¹ * t ^ k) • (iteratedDeriv k f 0 - iteratedDeriv k g 0) =
-        (((m + 1).factorial : ℝ)⁻¹ * t ^ (m + 1)) •
-          (iteratedDeriv (m + 1) f 0 - iteratedDeriv (m + 1) g 0) := by
-      intro t
-      rw [Finset.sum_range_succ, Finset.sum_eq_zero, zero_add]
-      intro k hk
-      rw [sub_eq_zero.2 (H k (Nat.lt_succ_iff.1 (Finset.mem_range.1 hk))), smul_zero]
-    have h2 := tay2 (hf (m + 1)) (hg (m + 1))
-    simp only [hsum] at h2
+    have h2 := tay2 (hf (m + 1)) (hg (m + 1)) fun k hk => H k (Nat.lt_succ_iff.mp hk)
     have hP : (fun t : ℝ => (((m + 1).factorial : ℝ)⁻¹ * t ^ (m + 1)) •
         (iteratedDeriv (m + 1) f 0 - iteratedDeriv (m + 1) g 0)) =O[𝓝 0]
         fun t : ℝ => t ^ (m + 1) := by
