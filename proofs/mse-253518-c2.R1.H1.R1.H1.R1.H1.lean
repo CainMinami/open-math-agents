@@ -9,9 +9,9 @@ import OMAReductions.R_mse_253518_c2_R1_H1_R1_H1_R1
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/mse-253518-c2.R1.H1.R1.H1.R1.lean
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/1cabc5ee196895d1d138b4a06500f3131a277bb1/reductions/mse-253518-c2.R1.H1.R1.H1.R1.lean
 
-open OMA.S_mse_253518_c2 Filter Topology
-
 namespace CornerSeparation
+
+open OMA.S_mse_253518_c2 Filter Topology
 
 /-!
 A potential on lattice vertices encodes an occupied walk from p to q.
@@ -30,86 +30,58 @@ private def Walk (A : Finset Cell) (p q : Cell) (f : ℤ → ℤ → ℤ) : Prop
 
 variable {A : Finset Cell} {p q r : Cell} {f g : ℤ → ℤ → ℤ}
 
-private lemma Walk.reverse (h : Walk A p q f) : Walk A q p (fun x y => -f x y) := by
-  constructor
-  · intro x y he
-    dsimp only
-    have := h.1 x y he
-    omega
-  · intro x y he
-    exact congrArg Neg.neg (h.2 x y he)
+private lemma Walk.reverse (h : Walk A p q f) : Walk A q p (fun x y => -f x y) :=
+  ⟨fun x y he => by dsimp only; have := h.1 x y he; omega,
+    fun x y he => congrArg Neg.neg (h.2 x y he)⟩
 
 private lemma Walk.join (h : Walk A p q f) (k : Walk A q r g) :
-    Walk A p r (fun x y => f x y + g x y) := by
-  constructor
-  · intro x y he
-    dsimp only
-    have := h.1 x y he
-    have := k.1 x y he
-    omega
-  · intro x y he
-    dsimp only
-    rw [h.2 x y he, k.2 x y he]
+    Walk A p r (fun x y => f x y + g x y) :=
+  ⟨fun x y he => by dsimp only; have := h.1 x y he; have := k.1 x y he; omega,
+    fun x y he => congr_arg₂ (·+·) (h.2 x y he) (k.2 x y he)⟩
 
 private lemma rightStep {a b : ℤ} (hp : (a,b) ∈ A) (hq : (a+1,b) ∈ A) :
     Walk A (a,b) (a+1,b) (fun x y => -ray (a+1,b) x y) := by
-  constructor
-  · intro x y _
-    have e : ray (a+1,b) (x+1) y = ray (a,b) x y := by simp [ray]
-    dsimp only
-    rw [e]
-    omega
-  · intro x y he
-    by_cases h : x = a+1 ∧ y = b
-    · obtain ⟨rfl, rfl⟩ := h
+  refine ⟨fun x y _ => ?_, fun x y he => ?_⟩
+  · simp [ray]
+    split_ifs <;> omega
+  · have : ¬(x = a+1 ∧ y = b) := by
+      rintro ⟨rfl,rfl⟩
       simp [hp, hq] at he
-    · simp only [ray]
-      split_ifs <;> omega
+    simp only [ray]
+    split_ifs <;> omega
 
 private lemma upStep {a b : ℤ} (hp : (a,b) ∈ A) (hq : (a,b+1) ∈ A) :
     Walk A (a,b) (a,b+1) (fun _ _ => 0) := by
-  constructor
-  · intro x y he
-    by_cases h : x = a ∧ y = b+1
-    · obtain ⟨rfl, rfl⟩ := h
-      simp [hp, hq] at he
-    · simp only [ray]
-      split_ifs <;> omega
-  · intro _ _ _
-    rfl
+  refine ⟨fun x y he => ?_, fun _ _ _ => rfl⟩
+  have : ¬(x = a ∧ y = b+1) := by
+    rintro ⟨rfl,rfl⟩
+    simp [hp, hq] at he
+  simp only [ray]
+  split_ifs <;> omega
 
 private lemma oneStep (hp : p ∈ A) (hq : q ∈ A)
     (ha : |p.1-q.1| + |p.2-q.2| = 1) : ∃ g, Walk A p q g := by
   obtain ⟨a,b⟩ := p
   obtain ⟨c,d⟩ := q
-  change |a-c| + |b-d| = 1 at ha
-  have cases : (c = a+1 ∧ d = b) ∨ (a = c+1 ∧ b = d) ∨
-      (c = a ∧ d = b+1) ∨ (a = c ∧ b = d+1) := by
-    rw [abs_eq_max_neg, abs_eq_max_neg] at ha
-    omega
-  rcases cases with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-  · exact ⟨_, rightStep hp hq⟩
-  · exact ⟨_, (rightStep hq hp).reverse⟩
-  · exact ⟨_, upStep hp hq⟩
-  · exact ⟨_, (upStep hq hp).reverse⟩
+  simp only [abs_eq_max_neg] at ha
+  rcases (show (c = a+1 ∧ d = b) ∨ (a = c+1 ∧ b = d) ∨ (c = a ∧ d = b+1) ∨ (a = c ∧ b = d+1)
+    by omega) with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+  exacts [⟨_, rightStep hp hq⟩, ⟨_, (rightStep hq hp).reverse⟩, ⟨_, upStep hp hq⟩,
+    ⟨_, (upStep hq hp).reverse⟩]
 
 private lemma walkExists (hc : edgeConnected A) (hp : p ∈ A) (ht : q ∈ A) :
     ∃ f, Walk A p q f := by
   classical
-  let B := A.filter fun w => ∃ f, Walk A p w f
-  have hb : B ⊆ A := Finset.filter_subset _ _
-  have pb : p ∈ B := by
-    refine Finset.mem_filter.mpr ⟨hp, fun _ _ => 0, ?_⟩
-    simp [Walk]
-  have h : B = A := by
+  have h : A.filter (fun w => ∃ f, Walk A p w f) = A := by
     by_contra h
-    obtain ⟨s, hs, t, ht', he⟩ := hc B hb ⟨p,pb⟩ h
+    obtain ⟨s, hs, t, ht', he⟩ := hc _ (Finset.filter_subset _ _)
+      ⟨p, Finset.mem_filter.mpr ⟨hp, fun _ _ => 0, by simp [Walk]⟩⟩ h
     obtain ⟨ta,tb⟩ := Finset.mem_sdiff.mp ht'
-    obtain ⟨f,hf⟩ := (Finset.mem_filter.mp hs).2
-    obtain ⟨g,hg⟩ := oneStep (hb hs) ta he
+    obtain ⟨sa,f,hf⟩ := Finset.mem_filter.mp hs
+    obtain ⟨g,hg⟩ := oneStep sa ta he
     exact tb (Finset.mem_filter.mpr ⟨ta, _, hf.join hg⟩)
-  have qb : q ∈ B := h.symm ▸ ht
-  exact (Finset.mem_filter.mp qb).2
+  rw [← h] at ht
+  exact (Finset.mem_filter.mp ht).2
 
 /-!
 A colouring constant on edge-neighbouring vacant squares is constant
@@ -117,90 +89,52 @@ throughout a connected complement. At a grid vertex outside the shape
 all four incident squares are vacant, so the same argument applies there.
 -/
 
-private def Flat (A : Finset Cell) (c : ℤ → ℤ → ℤ) : Prop :=
-  (∀ x y, (x,y) ∉ A → (x+1,y) ∉ A → c x y = c (x+1) y) ∧
-  (∀ x y, (x,y) ∉ A → (x,y+1) ∉ A → c x y = c x (y+1))
-
 private lemma nearFloor (a : ℝ) :
-    ∀ᶠ w in 𝓝 a, (⌊w⌋ : ℝ) ≤ a ∧ a ≤ (⌊w⌋ : ℝ) + 1 := by
-  have ev : Set.Ioo ((⌈a⌉ : ℝ)-1) ((⌊a⌋ : ℝ)+1) ∈ 𝓝 a :=
-    Ioo_mem_nhds (by linarith [Int.ceil_lt_add_one a]) (Int.lt_floor_add_one a)
-  filter_upwards [ev] with w hw
-  have h1 : ⌊w⌋ < ⌊a⌋ + 1 := Int.floor_lt.mpr (by push_cast; exact hw.2)
-  have h2 : ⌈a⌉ - 1 ≤ ⌊w⌋ := Int.le_floor.mpr (by push_cast; exact hw.1.le)
-  have h3 : (⌊w⌋ : ℝ) ≤ (⌊a⌋ : ℝ) := Int.cast_le.mpr (by omega)
-  have h4 : (⌈a⌉ : ℝ) ≤ (⌊w⌋ : ℝ)+1 := by
-    exact_mod_cast (show ⌈a⌉ ≤ ⌊w⌋ + 1 by omega)
-  exact ⟨h3.trans (Int.floor_le a), (Int.le_ceil a).trans h4⟩
-
-private lemma onSide (a : ℝ) (j : ℤ) (hl : (j : ℝ) ≤ a) (hu : a ≤ (j : ℝ)+1) :
-    ⌊a⌋ = j ∨ ⌊a⌋ = j+1 := by
-  have h := Int.le_floor.mpr hl
-  have k : ⌊a⌋ ≤ j+1 := by
-    exact_mod_cast (Int.floor_le a).trans hu
-  omega
-
-private lemma nearColour {c : ℤ → ℤ → ℤ} (hc : Flat A c)
-    (z : ℂ) (hz : z ∈ (shape A)ᶜ) :
-    ∀ᶠ w : ℂ in 𝓝 z, c ⌊w.re⌋ ⌊w.im⌋ = c ⌊z.re⌋ ⌊z.im⌋ := by
-  have vacant (x y : ℤ) (hx : (x : ℝ) ≤ z.re ∧ z.re ≤ (x : ℝ)+1)
-      (hy : (y : ℝ) ≤ z.im ∧ z.im ≤ (y : ℝ)+1) : (x,y) ∉ A :=
-    fun h => hz ⟨_,h,hx.1,hx.2,hy⟩
-  have xr := And.intro (Int.floor_le z.re) (Int.lt_floor_add_one z.re).le
-  have yi := And.intro (Int.floor_le z.im) (Int.lt_floor_add_one z.im).le
-  filter_upwards [(Complex.continuous_re.tendsto z).eventually (nearFloor z.re),
-    (Complex.continuous_im.tendsto z).eventually (nearFloor z.im)] with w hx hy
-  apply Eq.trans (b := c ⌊z.re⌋ ⌊w.im⌋)
-  · rcases onSide z.re ⌊w.re⌋ hx.1 hx.2 with h|h
-    · rw [h]
-    · rw [h]
-      exact hc.1 _ _ (vacant _ _ hx hy) (h ▸ vacant _ _ xr hy)
-  · rcases onSide z.im ⌊w.im⌋ hy.1 hy.2 with h|h
-    · rw [h]
-    · rw [h]
-      exact hc.2 _ _ (vacant _ _ xr hy) (h ▸ vacant _ _ xr yi)
+    ∀ᶠ w in 𝓝 a, (⌊a⌋ = ⌊w⌋ ∨ ⌊a⌋ = ⌊w⌋+1) ∧ (⌊w⌋ : ℝ) ≤ a ∧ a ≤ ⌊w⌋ + 1 := by
+  filter_upwards [eventually_gt_nhds (show (⌈a⌉ : ℝ)-1 < a by linarith [Int.ceil_lt_add_one a]),
+    eventually_lt_nhds (Int.lt_floor_add_one a)] with w h1 h2
+  have h3 : ⌊w⌋ < ⌊a⌋ + 1 := Int.floor_lt.mpr (mod_cast h2)
+  have h4 : ⌈a⌉ - 1 ≤ ⌊w⌋ := Int.le_floor.mpr (by push_cast; exact h1.le)
+  have := Int.floor_le_ceil a
+  exact ⟨by omega, Int.le_floor.mp (by omega),
+    mod_cast Int.ceil_le.mp (show ⌈a⌉ ≤ ⌊w⌋+1 by omega)⟩
 
 private lemma centreIndex {j k : ℤ}
-    (hl : (j : ℝ) ≤ (k : ℝ) + 1/2) (hu : (k : ℝ)+1/2 ≤ (j : ℝ)+1) : j = k := by
-  have lo : k < j+1 := by
-    exact_mod_cast (show (k : ℝ) < (j : ℝ)+1 by linarith)
-  have hi : j < k+1 := by
-    exact_mod_cast (show (j : ℝ) < (k : ℝ)+1 by linarith)
+    (hl : (j : ℝ) ≤ k + 1/2) (hu : (k : ℝ)+1/2 ≤ j+1) : j = k := by
+  have : (j:ℝ) < k+1 := by linarith
+  have : (k:ℝ) < j+1 := by linarith
+  norm_cast at *
   omega
 
 private lemma vacantCentre {x y : ℤ} (he : (x,y) ∉ A) :
     ∃ z ∈ (shape A)ᶜ, ⌊z.re⌋ = x ∧ ⌊z.im⌋ = y := by
-  let z : ℂ := ⟨(x : ℝ)+1/2, (y : ℝ)+1/2⟩
-  refine ⟨z, ?_, centreIndex (Int.floor_le z.re) (Int.lt_floor_add_one z.re).le,
-    centreIndex (Int.floor_le z.im) (Int.lt_floor_add_one z.im).le⟩
+  refine ⟨⟨x+1/2, y+1/2⟩, ?_, by norm_num [Int.floor_eq_iff], by norm_num [Int.floor_eq_iff]⟩
   rintro ⟨⟨j,k⟩, h, l, r, b, t⟩
-  have : j = x := centreIndex l r
-  have : k = y := centreIndex b t
-  subst j k
+  obtain rfl := centreIndex l r
+  obtain rfl := centreIndex b t
   exact he h
 
-private lemma sameColour {c : ℤ → ℤ → ℤ} (hc : Flat A c) (hs : IsConnected (shape A)ᶜ)
+private lemma sameColour {c : ℤ → ℤ → ℤ}
+    (h1 : ∀ x y, (x,y) ∉ A → (x+1,y) ∉ A → c x y = c (x+1) y)
+    (h2 : ∀ x y, (x,y) ∉ A → (x,y+1) ∉ A → c x y = c x (y+1))
+    (hs : IsConnected (shape A)ᶜ)
     {a b d e : ℤ} (hu : (a,b) ∉ A) (hv : (d,e) ∉ A) : c a b = c d e := by
-  by_contra h
-  let U := {z : ℂ | c ⌊z.re⌋ ⌊z.im⌋ = c a b}
-  have cover : (shape A)ᶜ ⊆ interior U ∪ interior Uᶜ := by
-    intro z hz
-    by_cases hz' : c ⌊z.re⌋ ⌊z.im⌋ = c a b
-    · left
-      exact mem_interior_iff_mem_nhds.mpr ((nearColour hc z hz).mono fun _ hh => hh.trans hz')
-    · right
-      exact mem_interior_iff_mem_nhds.mpr ((nearColour hc z hz).mono
-        fun _ hh h' => hz' (hh.symm.trans h'))
-  have meet : ((shape A)ᶜ ∩ interior U).Nonempty := by
-    obtain ⟨z,hz,hx,hy⟩ := vacantCentre hu
-    have hm : z ∈ U := by simp [U,hx,hy]
-    exact ⟨z,hz,(cover hz).resolve_right fun ht => interior_subset ht hm⟩
-  have other : ((shape A)ᶜ ∩ interior Uᶜ).Nonempty := by
-    obtain ⟨z,hz,hx,hy⟩ := vacantCentre hv
-    have hm : z ∉ U := by simp [U,hx,hy,Ne.symm h]
-    exact ⟨z,hz,(cover hz).resolve_left fun ht => hm (interior_subset ht)⟩
-  obtain ⟨_,_,hi,hj⟩ := hs.isPreconnected _ _ isOpen_interior isOpen_interior cover meet other
-  exact (interior_subset hj) (interior_subset hi)
+  obtain ⟨u,hu',rfl,rfl⟩ := vacantCentre hu
+  obtain ⟨v,hv',rfl,rfl⟩ := vacantCentre hv
+  refine hs.isPreconnected.constant (f := fun z : ℂ => c ⌊z.re⌋ ⌊z.im⌋)
+    (fun z hz => ContinuousAt.continuousWithinAt (tendsto_nhds_of_eventually_eq ?_)) hu' hv'
+  have vacant (x y : ℤ) (hx : (x : ℝ) ≤ z.re ∧ z.re ≤ x+1)
+      (hy : (y : ℝ) ≤ z.im ∧ z.im ≤ y+1) : (x,y) ∉ A :=
+    fun h => hz ⟨_,h,hx.1,hx.2,hy⟩
+  have xr := (nearFloor z.re).self_of_nhds.2
+  have yi := (nearFloor z.im).self_of_nhds.2
+  filter_upwards [(Complex.continuous_re.tendsto z).eventually (nearFloor z.re),
+    (Complex.continuous_im.tendsto z).eventually (nearFloor z.im)] with w ⟨h,hx⟩ ⟨k,hy⟩
+  trans c ⌊z.re⌋ ⌊w.im⌋
+  · rcases h with h|h <;> rw [h]
+    exact h1 _ _ (vacant _ _ hx hy) (h ▸ vacant _ _ xr hy)
+  · rcases k with h|h <;> rw [h]
+    exact h2 _ _ (vacant _ _ xr hy) (h ▸ vacant _ _ xr yi)
 
 /-!
 Order the occupied diagonal so that the left cell is (a,b) and the
@@ -218,64 +152,43 @@ private lemma ordered {a b d : ℤ} (hc : edgeConnected A) (hs : IsConnected (sh
   by_contra h
   obtain ⟨hu,hv⟩ := not_or.mp h
   obtain ⟨f,hf⟩ := walkExists hc hp ht
-  let s : ℤ := if b < d then 0 else 1
-  have hs' : (s = 0 ∧ d = b+1) ∨ (s = 1 ∧ b = d+1) := by
-    dsimp [s]
-    split <;> omega
+  obtain ⟨s,hs'⟩ : ∃ s : ℤ, s = 0 ∧ d = b+1 ∨ s = 1 ∧ b = d+1 :=
+    hd.elim (fun h => ⟨0, .inl ⟨rfl,h⟩⟩) fun h => ⟨1, .inr ⟨rfl,h⟩⟩
   let c : ℤ → ℤ → ℤ := fun x y => f x (y+s) + ray (a+1,d) x (y+s)
   have row (x y : ℤ) (hxy : (x,y) ∉ A) :
       c (x+1) y - c x y = ray (a,d) x (y+s) - ray (a,b) x (y+s) := by
-    have he : (x,y+s) ∉ A ∨ (x,y+s-1) ∉ A := by
-      rcases hs' with ⟨e,_⟩ | ⟨e,_⟩ <;> simp [e,hxy]
-    have hrow := hf.1 x (y+s) he
-    have e : ray (a+1,d) (x+1) (y+s) = ray (a,d) x (y+s) := by simp [ray]
+    have := hf.1 x (y+s) (by rcases hs' with ⟨rfl,_⟩ | ⟨rfl,_⟩ <;> simp [hxy])
+    have : ray (a+1,d) (x+1) (y+s) = ray (a,d) x (y+s) := by simp [ray]
     dsimp only [c]
-    rw [e]
     omega
   have col (x y : ℤ) (hxy : (x,y+s) ∉ A) : c x y = c x (y+1) := by
-    have hn : ¬(x = a+1 ∧ y+s = d) := by
-      rintro ⟨rfl,he⟩
-      exact hxy (he.symm ▸ ht)
-    dsimp only [c]
-    rw [show y+1+s = y+s+1 by omega, hf.2 x (y+s) (Or.inl hxy)]
-    simp only [ray]
+    have : ¬(x = a+1 ∧ y+s = d) := by
+      rintro ⟨rfl,rfl⟩
+      exact hxy ht
+    simp only [c, add_right_comm y 1, hf.2 _ _ (.inl hxy), ray]
     split_ifs <;> omega
-  have flat : Flat A c := by
-    constructor
-    · intro x y hxy hx'
-      have hn : ¬(x = a ∧ y = d) := by
+  have same : c a d = c (a+1) b := by
+    refine sameColour (c := c) (fun x y hxy hx' => ?_) (fun x y hxy hy' => col _ _ ?_) hs hu hv
+    · have : ¬(x = a ∧ y = d) := by
         rintro ⟨rfl,rfl⟩
         exact hx' ht
-      have e : ray (a,d) x (y+s) = ray (a,b) x (y+s) := by
-        simp only [ray]
-        split_ifs <;> omega
-      exact (sub_eq_zero.mp ((row x y hxy).trans (sub_eq_zero.mpr e))).symm
-    · intro x y hxy hy'
-      apply col
-      rcases hs' with ⟨e,_⟩ | ⟨e,_⟩
-      · simpa [e] using hxy
-      · rw [e]
-        exact hy'
-  have vt : c (a+1) b = c (a+1) d := by
-    rcases hs' with ⟨e,hd'⟩ | ⟨e,hb'⟩
-    · rw [hd']
-      exact col _ _ (by simpa [e] using hv)
-    · rw [hb']
-      exact (col _ _ (by rw [e, ← hb']; exact hv)).symm
-  have same := (sameColour flat hs hu hv).trans vt
+      have := row x y hxy
+      simp only [ray] at this
+      split_ifs at this <;> omega
+    · rcases hs' with ⟨rfl,_⟩ | ⟨rfl,_⟩ <;> simpa
   have jump := row a d hu
-  rw [same, sub_self] at jump
-  rcases hs' with ⟨e,hd'⟩ | ⟨e,hb'⟩
-  · simp [ray, e, hd'] at jump
-  · simp [ray, e, hb'] at jump
+  rw [same] at jump
+  rcases hs' with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+  · rw [col (a+1) b (by simpa)] at jump
+    simp [ray] at jump
+  · rw [← col (a+1) d (by simpa)] at jump
+    simp [ray] at jump
 
 end CornerSeparation
 
 theorem OMA.solution : OMA.R_mse_253518_c2_R1_H1_R1_H1_R1.H1 := by
   rintro A hc hs ⟨a,b⟩ hp ⟨c,d⟩ ht hx hy
-  change |a-c| = 1 at hx
-  change |b-d| = 1 at hy
-  rw [abs_eq (by decide : (0 : ℤ) ≤ 1)] at hx hy
+  simp only [abs_eq zero_le_one] at hx hy
   rcases (show c = a+1 ∨ a = c+1 by omega) with rfl|rfl
   · exact CornerSeparation.ordered hc hs hp ht (by omega)
   · exact (CornerSeparation.ordered hc hs ht hp (by omega)).symm
