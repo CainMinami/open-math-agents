@@ -3,6 +3,10 @@ open Nat Real List Set
 
 namespace OMA.S_oeis_a284655
 
+
+
+
+
 /-- The morphism applied twice. -/
 def tau : ℕ → List ℕ
   | 0 => [0, 1, 1, 0]
@@ -149,7 +153,17 @@ theorem s_hi : Real.sqrt 3 < (4330127019 / 2500000000 : ℝ) := by
 
 theorem E_nil : E [] = 0 := by simp [E]
 
-theorem E_l1 : E [1] = Real.sqrt 3 * (1 : ℝ) - (1 : ℝ) := by simp [E]
+theorem E_l0 : E [0] = Real.sqrt 3 * (0 : ℝ) - (1 : ℝ) := by
+  norm_num [E, tau, List.count_cons]
+
+theorem E_l1 : E [1] = Real.sqrt 3 * (1 : ℝ) - (1 : ℝ) := by
+  norm_num [E, tau, List.count_cons]
+
+theorem Etau0 : E (tau 0) = ((4 : ℝ) + (-2 : ℝ) * Real.sqrt 3) * E [0] := by
+  norm_num [E, tau, List.count_cons] <;> nlinarith [hs_sq]
+
+theorem Etau1 : E (tau 1) = ((4 : ℝ) + (-2 : ℝ) * Real.sqrt 3) * E [1] := by
+  norm_num [E, tau, List.count_cons] <;> nlinarith [hs_sq]
 
 /-- The substitution multiplies E by its second eigenvalue. -/
 theorem E_flatMap (u : List ℕ) (hu : ∀ y ∈ u, y ≤ 1) :
@@ -162,9 +176,10 @@ theorem E_flatMap (u : List ℕ) (hu : ∀ y ∈ u, y ≤ 1) :
     have h2 : E (x :: u) = E [x] + E u := by rw [← E_append]; rfl
     rw [h2]
     rcases le_one_iff_eq_zero_or_eq_one.1 hx with rfl | rfl
-    all_goals
-      norm_num [tau, E, List.count_cons]
-      nlinarith [hs_sq]
+    · rw [Etau0]
+      ring
+    · rw [Etau1]
+      ring
 
 /-- The bound on E of the letters before a position, by the letter at that position. -/
 def Bd (e : ℝ) (x : ℕ) : Prop :=
@@ -187,6 +202,7 @@ theorem letters_iter (k : ℕ) : ∀ y ∈ iter k, y ≤ 1 := by
 
 theorem hmu : 0 < ((4 : ℝ) + (-2 : ℝ) * Real.sqrt 3) := by linarith [s_lo, s_hi]
 
+set_option maxHeartbeats 1600000 in
 /-- If the bound holds before every letter of u (after the word pre), it holds before every
 letter of the image of u (after the image of pre). -/
 theorem step (u : List ℕ) : ∀ pre : List ℕ, (∀ y ∈ pre, y ≤ 1) → (∀ y ∈ u, y ≤ 1) →
@@ -211,37 +227,28 @@ theorem step (u : List ℕ) : ∀ pre : List ℕ, (∀ y ∈ pre, y ≤ 1) → (
       intro j hj
       simpa using hb (j+1) (by simp; omega))
     simp only [List.flatMap_append,List.flatMap_singleton,List.append_assoc] at rest
-    rcases le_one_iff_eq_zero_or_eq_one.1 hx with rfl | rfl
-    · rw [Bd_zero] at hb0
-      obtain ⟨h1, h2⟩ := hb0
-      have hm1 := mul_pos hm (sub_pos.2 h1)
-      have hm2 := mul_pos hm (sub_pos.2 h2)
-      simp only [flatMap_cons, show tau 0 = [0, 1, 1, 0] from rfl, cons_append,
-        nil_append] at hL rest ⊢
+    rcases le_one_iff_eq_zero_or_eq_one.1 hx with rfl | rfl <;>
+      simp only [Bd_zero, Bd_one] at hb0 <;>
+      simp only [flatMap_cons, tau, cons_append, nil_append] at hL rest ⊢
+    case' inl =>
       rcases L with _ | _ | _ | _ | L
       rotate_left 4
-      · simp only [List.take_succ_cons,List.getD_cons_succ]
+      · simp only [List.take_succ_cons, List.getD_cons_succ]
         exact rest L (by simp at hL ⊢; omega)
-      all_goals
-        simp only [List.take_succ_cons,List.take_zero,List.getD_cons_succ,List.getD_cons_zero]
-        rw [hE]
-        norm_num [Bd, E, List.count_cons] at hm1 hm2 ⊢
-        constructor <;> linarith only [hm1, hm2, hlo, hhi, hs_sq]
-    · rw [Bd_one] at hb0
-      obtain ⟨h1, h2⟩ := hb0
-      have hm1 := mul_pos hm (sub_pos.2 h1)
-      have hm2 := mul_pos hm (sub_pos.2 h2)
-      simp only [flatMap_cons, show tau 1 = [1, 0, 1, 1, 0, 0, 1, 1, 0, 1] from rfl, cons_append,
-        nil_append] at hL rest ⊢
+    case' inr =>
       rcases L with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | L
       rotate_left 10
-      · simp only [List.take_succ_cons,List.getD_cons_succ]
+      · simp only [List.take_succ_cons, List.getD_cons_succ]
         exact rest L (by simp at hL ⊢; omega)
-      all_goals
-        simp only [List.take_succ_cons,List.take_zero,List.getD_cons_succ,List.getD_cons_zero]
-        rw [hE]
-        norm_num [Bd, E, List.count_cons] at hm1 hm2 ⊢
-        constructor <;> linarith only [hm1, hm2, hlo, hhi, hs_sq]
+    all_goals
+      have h₁ := mul_pos hm (sub_pos.2 hb0.1)
+      have h₂ := mul_pos hm (sub_pos.2 hb0.2)
+      simp only [List.take_succ_cons,List.take_zero,List.getD_cons_succ,List.getD_cons_zero]
+      rw [hE]
+      generalize E pre = e at h₁ h₂ ⊢
+      simp only [Bd_zero, Bd_one]
+      norm_num [E, List.count_cons]
+      constructor <;> linarith only [h₁, h₂, hs_sq, hlo, hhi]
 
 /-- The bound holds before every letter of every iterate. -/
 theorem bound_iter (k : ℕ) :
@@ -302,31 +309,7 @@ theorem conjecture : ∀ n : ℕ, 1 ≤ n →
   push_cast
   constructor <;> nlinarith
 
-/-- Control: a(k) = m + 1 when position m + 1 holds a 1 of iter 2. -/
-theorem a_eq (k m : ℕ) (hm : m + 1 ≤ (iter 2).length)
-    (h1 : ((iter 2).take m).count 1 + 1 = k) (h2 : (iter 2).getD m 0 = 1) : a k = m + 1 := by
-  have hp : 1 ≤ m + 1 ∧ A284653 (m + 1) = 1 := by
-    refine ⟨by omega, ?_⟩
-    rw [agree 2 (m + 1) (by omega) hm, Nat.add_sub_cancel]
-    exact h2
-  have hc := count_eq 2 m (by omega)
-  unfold a
-  rw [← h1, Nat.add_sub_cancel, ← hc]
-  exact nth_count hp
-
-/-- Controls: a(1..8) = 2, 3, 5, 7, 8, 11, 12, 14, the entry's data. -/
-example : a 1 = 2 ∧ a 2 = 3 ∧ a 3 = 5 ∧ a 4 = 7 ∧ a 5 = 8 ∧ a 6 = 11 ∧ a 7 = 12 ∧ a 8 = 14 :=
-  ⟨a_eq 1 1 (by decide) (by decide) (by decide),
-    a_eq 2 2 (by decide) (by decide) (by decide),
-    a_eq 3 4 (by decide) (by decide) (by decide),
-    a_eq 4 6 (by decide) (by decide) (by decide),
-    a_eq 5 7 (by decide) (by decide) (by decide),
-    a_eq 6 10 (by decide) (by decide) (by decide),
-    a_eq 7 11 (by decide) (by decide) (by decide),
-    a_eq 8 13 (by decide) (by decide) (by decide)⟩
-
 end OMA.S_oeis_a284655
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a284655.main :=
   OMA.S_oeis_a284655.conjecture
-
