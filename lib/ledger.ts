@@ -129,8 +129,11 @@ async function listedShard(store: KV, shardKey: string, want: string): Promise<S
 }
 
 /** Every entry, a few shards at a time and none kept: for a run that needs a part of the ledger only (lib/slicesmake.ts). The union is
- * readLedger's: both families have a pull request in the shard of the same number. Throws when a listed shard cannot be read. */
-export async function* ledgerInParts(): AsyncGenerator<LedgerEntry[]> {
+ * readLedger's: both families have a pull request in the shard of the same number. Throws when a listed shard cannot be read.
+ * strict (lib/leanstats.ts): also throws, as an input it does not handle (name "Unfit"), at an unlisted shard that holds a list
+ * without a text version: readLedger keeps such a list and gives the ledger no version (":-", nothing is published) or reads it
+ * under a version of another type, and this drops it. */
+export async function* ledgerInParts(strict = false): AsyncGenerator<LedgerEntry[]> {
   const store = kv();
   if (!store) throw new Error("no store");
   const families = await Promise.all(([[LEDGER_BACKFILL_META, backfillShardKey], [LEDGER_META, ledgerShardKey]] as const).map(async ([metaKey, key]) => {
@@ -140,7 +143,11 @@ export async function* ledgerInParts(): AsyncGenerator<LedgerEntry[]> {
   const numbers = [...new Set(families.flatMap((f) => [...f.all]))].sort((a, b) => a - b), AT_ONCE = 6;
   const read = async (f: (typeof families)[number], k: number): Promise<LedgerEntry[]> => {
     if (!f.all.has(k)) return [];
-    if (!f.listed.has(k)) return asShard(await store.get(f.key(k), { type: "json", cacheTtl: 60 }))?.list ?? [];
+    if (!f.listed.has(k)) {
+      const got = (await store.get(f.key(k), { type: "json", cacheTtl: 60 })) as Shard | null, sh = asShard(got);
+      if (strict && !sh && got && Array.isArray(got.list)) throw Object.assign(new Error("lean fold: shard_form"), { name: "Unfit", why: "shard_form" });
+      return sh?.list ?? [];
+    }
     const got = await listedShard(store, f.key(k), String(f.meta?.shards?.[k]?.v));
     if (!got) throw new Error(`ledger shard ${f.key(k)}`);
     return got.list;

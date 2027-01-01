@@ -300,38 +300,6 @@ section ofn
 
 end ofn
 
-open PowerSeries in
-theorem gf_gen (b : ℕ → ℚ) (m q : ℕ) (d p : ℕ → ℚ) (D N : PowerSeries ℚ)
-    (hD : D = ∑ j ∈ Finset.range (m + 1), C (d j) * X ^ j)
-    (hN : N = ∑ j ∈ Finset.range (q + 1), C (p j) * X ^ j) (hD0 : d 0 ≠ 0) (hp : ∀ n, q < n → p n = 0)
-    (hb : ∀ n, ∑ j ∈ Finset.range (m + 1), d j * (if j ≤ n then b (n - j) else 0) =
-      if n ≤ q then p n else 0) :
-    mk b = N * D⁻¹ := by
-  have hc : constantCoeff D ≠ 0 := by
-    rw [hD]
-    simp only [map_sum, map_mul, map_pow, constantCoeff_C, constantCoeff_X]
-    rw [Finset.sum_eq_single 0]
-    · simpa using hD0
-    · intro j _ hj; simp [hj]
-    · intro h; exfalso; exact h (by simp)
-  rw [eq_mul_inv_iff_mul_eq hc, hD, hN]
-  ext n
-  simp only [Finset.mul_sum, map_sum]
-  have : ∀ j ∈ Finset.range (m + 1), coeff n (mk b * (C (d j) * X ^ j)) =
-      d j * (if j ≤ n then b (n - j) else 0) := by
-    intro j _
-    rw [mul_left_comm, coeff_C_mul, coeff_mul_X_pow']
-    simp
-  rw [Finset.sum_congr rfl this, hb n]
-  simp only [coeff_C_mul, coeff_X_pow]
-  rw [Finset.sum_eq_single n]
-  · by_cases h : n ≤ q
-    · simp [h]
-    · simp [h, hp n (by omega)]
-  · intro j _ hj; simp [Ne.symm hj]
-  · intro h; simp at h; simp [hp n (by omega)]
-
-
 section win2
 
 variable {A : Type}
@@ -627,96 +595,28 @@ theorem closed (n : ℕ) (hn : 3 ≤ n) : (a n : ℚ) = Pq (n : ℚ) := by
       push_cast
       simp only [Pq]
       ring
-noncomputable def bq (n : ℕ) : ℚ := (a (n + 1) : ℚ)
-theorem bq_closed (n : ℕ) (hn : 2 ≤ n) : bq n = Pq ((n : ℚ) + 1) := by
-  unfold bq
-  have := closed (n + 1) (by omega)
-  push_cast at this
-  first | (simp only [show n ≠ 0 by omega, if_false]; exact this) | exact this
-theorem hb_all : ∀ n, ∑ j ∈ Finset.range (12), ([(1 : ℚ), (-11 : ℚ), (55 : ℚ), (-165 : ℚ), (330 : ℚ), (-462 : ℚ), (462 : ℚ), (-330 : ℚ), (165 : ℚ), (-55 : ℚ), (11 : ℚ), (-1 : ℚ)] : List ℚ).getD j 0 * (if j ≤ n then bq (n - j) else 0) = if n ≤ 12 then ([(16 : ℚ), (-75 : ℚ), (140 : ℚ), (-126 : ℚ), (96 : ℚ), (-180 : ℚ), (272 : ℚ), (-200 : ℚ), (65 : ℚ), (-20 : ℚ), (27 : ℚ), (-18 : ℚ), (4 : ℚ)] : List ℚ).getD n 0 else 0 := by
-  intro n
-  by_cases hn : n ≤ 13
-  · interval_cases n <;> simp [Finset.sum_range_succ, bq, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16] <;> norm_num
-  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 14 := ⟨n - 14, by omega⟩
-    rw [if_neg (by omega)]
-    simp only [Finset.sum_range_succ, Finset.sum_range_zero]
-    have t0 : bq (k + 14 - 0) = Pq ((k : ℚ) + 15) := by
-      rw [bq_closed _ (by omega), show k + 14 - 0 = k + 14 by omega]; push_cast; ring_nf
-    have t1 : bq (k + 14 - 1) = Pq ((k : ℚ) + 14) := by
-      rw [bq_closed _ (by omega), show k + 14 - 1 = k + 13 by omega]; push_cast; ring_nf
-    have t2 : bq (k + 14 - 2) = Pq ((k : ℚ) + 13) := by
-      rw [bq_closed _ (by omega), show k + 14 - 2 = k + 12 by omega]; push_cast; ring_nf
-    have t3 : bq (k + 14 - 3) = Pq ((k : ℚ) + 12) := by
-      rw [bq_closed _ (by omega), show k + 14 - 3 = k + 11 by omega]; push_cast; ring_nf
-    have t4 : bq (k + 14 - 4) = Pq ((k : ℚ) + 11) := by
-      rw [bq_closed _ (by omega), show k + 14 - 4 = k + 10 by omega]; push_cast; ring_nf
-    have t5 : bq (k + 14 - 5) = Pq ((k : ℚ) + 10) := by
-      rw [bq_closed _ (by omega), show k + 14 - 5 = k + 9 by omega]; push_cast; ring_nf
-    have t6 : bq (k + 14 - 6) = Pq ((k : ℚ) + 9) := by
-      rw [bq_closed _ (by omega), show k + 14 - 6 = k + 8 by omega]; push_cast; ring_nf
-    have t7 : bq (k + 14 - 7) = Pq ((k : ℚ) + 8) := by
-      rw [bq_closed _ (by omega), show k + 14 - 7 = k + 7 by omega]; push_cast; ring_nf
-    have t8 : bq (k + 14 - 8) = Pq ((k : ℚ) + 7) := by
-      rw [bq_closed _ (by omega), show k + 14 - 8 = k + 6 by omega]; push_cast; ring_nf
-    have t9 : bq (k + 14 - 9) = Pq ((k : ℚ) + 6) := by
-      rw [bq_closed _ (by omega), show k + 14 - 9 = k + 5 by omega]; push_cast; ring_nf
-    have t10 : bq (k + 14 - 10) = Pq ((k : ℚ) + 5) := by
-      rw [bq_closed _ (by omega), show k + 14 - 10 = k + 4 by omega]; push_cast; ring_nf
-    have t11 : bq (k + 14 - 11) = Pq ((k : ℚ) + 4) := by
-      rw [bq_closed _ (by omega), show k + 14 - 11 = k + 3 by omega]; push_cast; ring_nf
-    rw [if_pos (show 0 ≤ k + 14 by omega), t0, if_pos (show 1 ≤ k + 14 by omega), t1, if_pos (show 2 ≤ k + 14 by omega), t2, if_pos (show 3 ≤ k + 14 by omega), t3, if_pos (show 4 ≤ k + 14 by omega), t4, if_pos (show 5 ≤ k + 14 by omega), t5, if_pos (show 6 ≤ k + 14 by omega), t6, if_pos (show 7 ≤ k + 14 by omega), t7, if_pos (show 8 ≤ k + 14 by omega), t8, if_pos (show 9 ≤ k + 14 by omega), t9, if_pos (show 10 ≤ k + 14 by omega), t10, if_pos (show 11 ≤ k + 14 by omega), t11]
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some, Pq]
-    ring
+
 theorem recS (n : ℕ) (hn : 13 < n) : (a n : ℤ) = (11 : ℤ) * (a (n - 1) : ℤ) + (-55 : ℤ) * (a (n - 2) : ℤ) + (165 : ℤ) * (a (n - 3) : ℤ) + (-330 : ℤ) * (a (n - 4) : ℤ) + (462 : ℤ) * (a (n - 5) : ℤ) + (-462 : ℤ) * (a (n - 6) : ℤ) + (330 : ℤ) * (a (n - 7) : ℤ) + (-165 : ℤ) * (a (n - 8) : ℤ) + (55 : ℤ) * (a (n - 9) : ℤ) + (-11 : ℤ) * (a (n - 10) : ℤ) + (1 : ℤ) * (a (n - 11) : ℤ) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 14 := ⟨n - 14, by omega⟩
-  have h0 := closed (k + 14) (by omega)
-  have e1 : k + 14 - 1 = k + 13 := by omega
-  have h1 := closed (k + 13) (by omega)
-  have e2 : k + 14 - 2 = k + 12 := by omega
-  have h2 := closed (k + 12) (by omega)
-  have e3 : k + 14 - 3 = k + 11 := by omega
-  have h3 := closed (k + 11) (by omega)
-  have e4 : k + 14 - 4 = k + 10 := by omega
-  have h4 := closed (k + 10) (by omega)
-  have e5 : k + 14 - 5 = k + 9 := by omega
-  have h5 := closed (k + 9) (by omega)
-  have e6 : k + 14 - 6 = k + 8 := by omega
-  have h6 := closed (k + 8) (by omega)
-  have e7 : k + 14 - 7 = k + 7 := by omega
-  have h7 := closed (k + 7) (by omega)
-  have e8 : k + 14 - 8 = k + 6 := by omega
-  have h8 := closed (k + 6) (by omega)
-  have e9 : k + 14 - 9 = k + 5 := by omega
-  have h9 := closed (k + 5) (by omega)
-  have e10 : k + 14 - 10 = k + 4 := by omega
-  have h10 := closed (k + 4) (by omega)
-  have e11 : k + 14 - 11 = k + 3 := by omega
-  have h11 := closed (k + 3) (by omega)
-  rw [e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11]
-  have key : (a (k + 14) : ℚ) = (11 : ℚ) * (a (k + 13) : ℚ) + (-55 : ℚ) * (a (k + 12) : ℚ) + (165 : ℚ) * (a (k + 11) : ℚ) + (-330 : ℚ) * (a (k + 10) : ℚ) + (462 : ℚ) * (a (k + 9) : ℚ) + (-462 : ℚ) * (a (k + 8) : ℚ) + (330 : ℚ) * (a (k + 7) : ℚ) + (-165 : ℚ) * (a (k + 6) : ℚ) + (55 : ℚ) * (a (k + 5) : ℚ) + (-11 : ℚ) * (a (k + 4) : ℚ) + (1 : ℚ) * (a (k + 3) : ℚ) := by
-    rw [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11]
-    simp only [Pq]
-    push_cast
-    ring
-  exact_mod_cast key
+  qify
+  simp (disch := omega) [closed, Pq, Nat.cast_sub]
+  ring
 
-
+open PowerSeries in
 theorem gf_main : PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * (1 - PowerSeries.X) ^ 11 =
     16 - 75 * PowerSeries.X + 140 * PowerSeries.X ^ 2 - 126 * PowerSeries.X ^ 3 + 96 * PowerSeries.X ^ 4 - 180 * PowerSeries.X ^ 5 + 272 * PowerSeries.X ^ 6 - 200 * PowerSeries.X ^ 7 + 65 * PowerSeries.X ^ 8 - 20 * PowerSeries.X ^ 9 + 27 * PowerSeries.X ^ 10 - 18 * PowerSeries.X ^ 11 + 4 * PowerSeries.X ^ 12 := by
-  have h : PowerSeries.mk bq = (16 - 75 * PowerSeries.X + 140 * PowerSeries.X ^ 2 - 126 * PowerSeries.X ^ 3 + 96 * PowerSeries.X ^ 4 - 180 * PowerSeries.X ^ 5 + 272 * PowerSeries.X ^ 6 - 200 * PowerSeries.X ^ 7 + 65 * PowerSeries.X ^ 8 - 20 * PowerSeries.X ^ 9 + 27 * PowerSeries.X ^ 10 - 18 * PowerSeries.X ^ 11 + 4 * PowerSeries.X ^ 12) * ((1 - PowerSeries.X) ^ 11)⁻¹ := by
-    apply gf_gen bq 11 12 (fun j => [(1 : ℚ), (-11 : ℚ), (55 : ℚ), (-165 : ℚ), (330 : ℚ), (-462 : ℚ), (462 : ℚ), (-330 : ℚ), (165 : ℚ), (-55 : ℚ), (11 : ℚ), (-1 : ℚ)].getD j 0) (fun j => [(16 : ℚ), (-75 : ℚ), (140 : ℚ), (-126 : ℚ), (96 : ℚ), (-180 : ℚ), (272 : ℚ), (-200 : ℚ), (65 : ℚ), (-20 : ℚ), (27 : ℚ), (-18 : ℚ), (4 : ℚ)].getD j 0)
-    · simp [Finset.sum_range_succ, map_ofNat PowerSeries.C]
-      ring
-    · simp [Finset.sum_range_succ, map_ofNat PowerSeries.C]
-      ring
-    · norm_num
-    · intro n hn
-      simp only [List.getD_eq_getElem?_getD]
-      rw [List.getElem?_eq_none (by simp; omega)]
-      rfl
-    · exact hb_all
-  rw [PowerSeries.eq_mul_inv_iff_mul_eq (by simp)] at h
-  exact h
+  set A := PowerSeries.mk (fun n => (a (n + 1) : ℚ))
+  ring_nf
+  ext n
+  simp only [← map_ofNat C, map_add, map_sub, map_neg, coeff_mul_C, coeff_C_mul,
+    coeff_X_pow, coeff_mul_X_pow', coeff_C, A]
+  rcases Nat.lt_or_ge n 13 with hn | hn
+  · interval_cases n <;> simp [coeff_X, coeff_succ_mul_X, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13] <;> norm_num
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 13 := ⟨n - 13, by omega⟩
+    have h := recS (m + 14) (by omega)
+    qify at h
+    simp [coeff_X, coeff_succ_mul_X, Nat.add_assoc] at h ⊢
+    rw [h]
+    ring
 
 end OMA.S_oeis_a223774
 
