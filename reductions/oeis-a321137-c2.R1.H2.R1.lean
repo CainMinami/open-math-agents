@@ -108,6 +108,7 @@ theorem main : H1 → H2 → OMA.R_oeis_a321137_c2_R1.H2 := by
       apply back (10 - (k+1)) (by omega)
       rw [show 10 - (k+1) + 1 = 10-k by omega]
       exact ih (by omega)
+  change S.Finite
   simpa only [Nat.sub_self, Function.iterate_zero, Set.image_id] using go 10 le_rfl
 
 end OMA.R_oeis_a321137_c2_R1_H2_R1
