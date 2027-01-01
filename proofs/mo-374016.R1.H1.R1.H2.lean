@@ -20,7 +20,7 @@ mean-width one-bit prices remains a hypothesis.
 open Finset
 open Real renaming sqrt → sQ, logb_rpow_eq_mul_logb_of_pos → lP, rpow_pos_of_pos → rP, logb_self_eq_one → lbI, logb_mul → lM
 open Quotient renaming inductionOn₂ → q2, inductionOn₃ → q3, inductionOn → qI, sound → qS
-open Equiv renaming prodSumDistrib → psD, arrowProdEquivProdArrow → aP, symm_apply_apply → iA
+open Equiv renaming arrowProdEquivProdArrow → aP, symm_apply_apply → iA
 open Classical renaming choice → pC
 open Subsingleton renaming elim → uE
 open Fin renaming cases → fC, sum_univ_succ → sS
@@ -33,7 +33,6 @@ open Equiv renaming refl → eR
 noncomputable section
 open scoped BigOperators Classical
 
-
 private abbrev FT (α : Type*) := Fintype α
 private abbrev FS (α : Type*) := Finset α
 
@@ -42,7 +41,6 @@ private abbrev CS (α : Type*) := CommSemiring α
 private abbrev InhP (α : Sort*) := Nonempty α
 private abbrev DEq (α : Sort*) := DecidableEq α
 private abbrev Fn (n : ℕ) := Fin n
-
 
 alias mA := mul_assoc
 alias aA := add_assoc
@@ -218,39 +216,6 @@ end Raw
 
 end SiteTensor
 
--- Source module: OAI.LinearAlgebra.SpectralBooks.SiteTensor.Product
-
-/-
-# Products preserve tensor restriction
-
-The site matrices for two restrictions act on paired basis indices by their
-Kronecker products.
--/
-
-namespace SiteTensor
-
-variable {I F : Type*} [FT I] [CS F]
-  {A B C D : I → Type*} [∀ i, FT (A i)] [∀ i, FT (B i)]
-
-/-- The tensor product of two local restrictions is a local restriction. -/
-lemma restrict_product
-    {X : (∀ i, A i) → F} {Y : (∀ i, B i) → F}
-    {X' : (∀ i, C i) → F} {Y' : (∀ i, D i) → F}
-    (hX : Crossing.IsRestriction X' X) (hY : Crossing.IsRestriction Y' Y) :
-    Crossing.IsRestriction
-      (λ a : ∀ i, C i × D i => X' (λ i ↦ (a i).1) * Y' (λ i ↦ (a i).2))
-      (λ a : ∀ i, A i × B i => X (λ i ↦ (a i).1) * Y (λ i ↦ (a i).2)) := by
-  obtain ⟨M, hM⟩ := hX
-  obtain ⟨N, hN⟩ := hY
-  refine ⟨λ i x a ↦ M i x.1 a.1 * N i x.2 a.2, λ x ↦ ?_⟩
-  dsimp
-  rw [hM, hN, sum_mul_sum, ← Fintype.sum_prod_type']
-  refine sE (aP I A B).symm _ _ λ a ↦ ?_
-  simp only [prod_mul_distrib]
-  ac_rfl
-
-end SiteTensor
-
 -- Source module: OAI.LinearAlgebra.SpectralBooks.SiteTensor.SumDef
 
 /- # Direct sums in coordinates
@@ -285,20 +250,6 @@ lemma pushCoeff_comp [AddCommMonoid K] [FT Y]
   · intro y _ hy
     simp [Ne.symm hy]
   · simp
-
-/-- Fiberwise summation preserves addition. -/
-lemma pushCoeff_add [AddCommMonoid K] (f : X → Y) (T U : X → K) :
-    pushCoeff f (T + U) = pushCoeff f T + pushCoeff f U := by
-  funext y
-  simp only [pushCoeff, Pi.add_apply, ← sum_add_distrib]
-  apply sC rfl
-  intro x _
-  split <;> simp
-
-/-- A bijection transports each coefficient to its new index. -/
-lemma pushCoeff_equiv [AddCommMonoid K] (e : X ≃ Y) (T : X → K) (y : Y) :
-    pushCoeff e T y = T (e.symm y) := by
-  simp [pushCoeff, ← e.eq_symm_apply]
 
 /-- Contracting a pushed tensor pulls the test coefficients back. -/
 lemma sum_pushCoeff_mul [Semiring K] [FT Y] (f : X → Y) (T : X → K) (g : Y → K) :
@@ -362,11 +313,6 @@ variable {I : Type u} {K : Type w} [FT I]
 def add [AddCommMonoid K] (X Y : Raw.{v} I K) : Raw.{v} I K :=
   ⟨λ i ↦ X.Leg i ⊕ Y.Leg i, λ _ ↦ inferInstance, sumCoeff X.cf Y.cf⟩
 
-/-- Tensoring the local restricting maps restricts a product. -/
-lemma mul_restricts [CS K] {X Y U V : Raw.{v} I K}
-    (h : X.Restricts Y) (h' : U.Restricts V) : (X.mul U).Restricts (Y.mul V) :=
-  restrict_product h h'
-
 end SiteTensor.Raw
 
 -- Source module: OAI.LinearAlgebra.SpectralBooks.SiteTensor.Quotient
@@ -406,286 +352,18 @@ instance : PartialOrder (TensorClass.{v} I K) where
 
 end SiteTensor
 
--- Source module: OAI.LinearAlgebra.SpectralBooks.SiteTensor.Sum
-
-/- # Direct sums preserve tensor restrictions -/
-
-namespace SiteTensor
-
-open Crossing
-
-variable {I : Type*} [FT I] {K : Type*} [CS K]
-  {A B C D : I → Type*} [∀ i, FT (A i)] [∀ i, FT (B i)]
-    [∀ i, FT (C i)] [∀ i, FT (D i)]
-
-omit [∀ i, FT (C i)] in
-/-- Pushing output indices after a restriction sums the rows of each local matrix
-over the corresponding fibers. -/
-lemma pushCoeff_restriction {X : (∀ i, B i) → K} {T : (∀ i, A i) → K}
-    (M : ∀ i, B i → A i → K)
-    (hM : ∀ x, X x = ∑ a, T a * ∏ i, M i (x i) (a i))
-    (f : ∀ i, B i → C i) (y : ∀ i, C i) :
-    pushCoeff (λ x i ↦ f i (x i)) X y =
-      ∑ a, T a * ∏ i, ∑ b, if f i b = y i then M i b (a i) else 0 := by
-  simp only [Fintype.prod_sum, mul_sum, Fintype.prod_ite_zero, mul_ite, m0]
-  rw [sum_comm]
-  unfold pushCoeff
-  refine sC rfl λ x _ ↦ ?_
-  rw [hM x, funext_iff]
-  split <;> simp [*]
-
-/-- Apply the two given restrictions on their respective diagonal blocks. -/
-lemma restrict_sum {X : (∀ i, B i) → K} {Y : (∀ i, D i) → K}
-    {T : (∀ i, A i) → K} {U : (∀ i, C i) → K}
-    (h : IsRestriction X T) (h' : IsRestriction Y U) :
-    IsRestriction (sumCoeff X Y) (sumCoeff T U) := by
-  obtain ⟨M, hM⟩ := h
-  obtain ⟨N, hN⟩ := h'
-  let L (i : I) : B i ⊕ D i → A i ⊕ C i → K
-    | .inl b, .inl a => M i b a
-    | .inr d, .inr c => N i d c
-    | _, _ => 0
-  refine ⟨L, λ y ↦ ?_⟩
-  simp only [sumCoeff, add_mul, sum_add_distrib, sum_pushCoeff_mul]
-  rw [pushCoeff_restriction M hM, pushCoeff_restriction N hN]
-  congr 1
-  · refine sC rfl λ a _ ↦ gA (T a * ·) ?_
-    refine prod_congr rfl λ i _ ↦ ?_
-    cases y i <;> simp [L]
-  · refine sC rfl λ c _ ↦ gA (U c * ·) ?_
-    refine prod_congr rfl λ i _ ↦ ?_
-    cases y i <;> simp [L]
-
-end SiteTensor
-
--- Source module: OAI.LinearAlgebra.SpectralBooks.SiteTensor.AddLaws
-
-/-
-# Relabeling laws for direct sums of site tensors
--/
-
-namespace SiteTensor
-
-variable {I K : Type*} [FT I] [AddCommMonoid K]
-  {A B C : I → Type*} [∀ i, FT (A i)] [∀ i, FT (B i)] [∀ i, FT (C i)]
-
-lemma pushCoeff_relabel {X Y Z : Type*} [FT X]
-    (e : Y ≃ Z) (f : X → Y) (g : X → Z) (h : ∀ x, e (f x) = g x)
-    (T : X → K) (y : Y) : pushCoeff f T y = pushCoeff g T (e y) := by
-  unfold pushCoeff
-  refine sC rfl λ x _ ↦ ?_
-  rw [← h, e.injective.eq_iff]
-
-lemma pushCoeff_add_apply {X Y : Type*} [FT X]
-    (f : X → Y) (T U : X → K) (y : Y) :
-    pushCoeff f (λ x ↦ T x + U x) y = pushCoeff f T y + pushCoeff f U y :=
-  gF (pushCoeff_add f T U) y
-
-/-- Interchanging the two summands interchanges their tags at every site. -/
-lemma sumCoeff_comm (T : (∀ i, A i) → K) (U : (∀ i, B i) → K)
-    (x : ∀ i, A i ⊕ B i) :
-    sumCoeff T U x = sumCoeff U T (λ i ↦ Equiv.sumComm _ _ (x i)) := by
-  let e := Equiv.piCongrRight λ i ↦ Equiv.sumComm (A i) (B i)
-  unfold sumCoeff
-  rw [aC]
-  exact congrArg₂ (· + ·) (pushCoeff_relabel e _ _ (λ _ ↦ rfl) U x)
-    (pushCoeff_relabel e _ _ (λ _ ↦ rfl) T x)
-
-/-- Reassociating three direct summands reassociates their tags site by site. -/
-lemma sumCoeff_assoc (T : (∀ i, A i) → K) (U : (∀ i, B i) → K) (V : (∀ i, C i) → K)
-    (x : ∀ i, (A i ⊕ B i) ⊕ C i) :
-    sumCoeff (sumCoeff T U) V x =
-      sumCoeff T (sumCoeff U V) (λ i ↦ Equiv.sumAssoc _ _ _ (x i)) := by
-  let e := Equiv.piCongrRight λ i ↦ Equiv.sumAssoc (A i) (B i) (C i)
-  unfold sumCoeff
-  simp_rw [pushCoeff_add_apply, pushCoeff_comp, aA]
-  exact congrArg₂ (· + ·) (pushCoeff_relabel e _ _ (λ _ ↦ rfl) T x)
-    (congrArg₂ (· + ·) (pushCoeff_relabel e _ _ (λ _ ↦ rfl) U x)
-      (pushCoeff_relabel e _ _ (λ _ ↦ rfl) V x))
-
-/-- Adding the tensor with empty local bases on the right preserves coefficients. -/
-lemma sumCoeff_zero [∀ i, IsEmpty (B i)] (T : (∀ i, A i) → K) (x : ∀ i, A i ⊕ B i) :
-    sumCoeff T (0 : (∀ i, B i) → K) x = T (λ i ↦ Equiv.sumEmpty _ _ (x i)) := by
-  let e := Equiv.piCongrRight λ i ↦ Equiv.sumEmpty (A i) (B i)
-  unfold sumCoeff
-  rw [pushCoeff_relabel e _ (eR _) (λ _ ↦ rfl) T, pushCoeff_equiv]
-  simp only [pushCoeff, Pi.zero_apply, ite_self, sum_const_zero, add_zero]
-  rfl
-
-/-- Adding the tensor with empty local bases on the left preserves coefficients. -/
-lemma zero_sumCoeff [∀ i, IsEmpty (A i)] (U : (∀ i, B i) → K) (x : ∀ i, A i ⊕ B i) :
-    sumCoeff (0 : (∀ i, A i) → K) U x = U (λ i ↦ Equiv.emptySum _ _ (x i)) := by
-  rw [sumCoeff_comm, sumCoeff_zero]
-  rfl
-
-end SiteTensor
-
--- Source module: OAI.LinearAlgebra.SpectralBooks.SiteTensor.MulLaws
-
-/- # Multiplication laws for finite tensors up to mutual restriction -/
-
-namespace SiteTensor.Raw
-
-variable {I K : Type*} [FT I] [CS K]
-
-/-- The tensor product is associative after relabeling the paired bases. -/
-lemma mul_assoc_equivalent (X Y Z : Raw I K) :
-    ((X.mul Y).mul Z).Equivalent (X.mul (Y.mul Z)) := by
-  apply reindex_equivalent (λ _ ↦ Equiv.prodAssoc _ _ _)
-  intro x
-  apply mA
-
-/-- Swapping the local product factors commutes the tensor product. -/
-lemma mul_comm_equivalent (X Y : Raw I K) :
-    (X.mul Y).Equivalent (Y.mul X) := by
-  apply reindex_equivalent (λ _ ↦ Equiv.prodComm _ _)
-  intro x
-  apply mC
-
-/-- Dropping the singleton basis index identifies a unit product with its other factor. -/
-lemma one_mul_equivalent (X : Raw I K) : ((one I K).mul X).Equivalent X := by
-  apply reindex_equivalent (λ _ ↦ Equiv.punitProd _)
-  intro x
-  apply iM
-
-/-- Tensoring with the empty tensor gives an empty basis at each site. -/
-lemma zero_mul_equivalent [InhP I] (X : Raw I K) :
-    ((zero I K).mul X).Equivalent (zero I K) := by
-  apply reindex_equivalent (λ _ ↦ Equiv.pemptyProd _)
-  intro x
-  exact (x (Classical.arbitrary I)).1.elim
-
-end SiteTensor.Raw
-
--- Source module: OAI.LinearAlgebra.SpectralBooks.SiteTensor.Distrib
-
-/- # Tensor product distributes over the direct sum
-
-The relabeling at each site sends a paired index with a left (respectively,
-right) tag to a left (respectively, right) tagged pair. All sites must choose
-the same tag for a coefficient of the direct sum to contribute.
--/
-
-namespace SiteTensor
-
-variable {I K : Type*} [FT I] [InhP I] [CS K]
-  {A B C : I → Type*} [∀ i, FT (A i)] [∀ i, FT (B i)] [∀ i, FT (C i)]
-
-/-- Left distributivity of the coefficient tensor product over the direct
-sum, up to the canonical relabeling at each site. -/
-lemma sumCoeff_product_distrib (T : (∀ i, A i) → K) (U : (∀ i, B i) → K)
-    (V : (∀ i, C i) → K) (x : ∀ i, A i × (B i ⊕ C i)) :
-    T (λ i ↦ (x i).1) * sumCoeff U V (λ i ↦ (x i).2) =
-      sumCoeff (λ y : ∀ i, A i × B i => T (λ i ↦ (y i).1) * U (λ i ↦ (y i).2))
-        (λ y : ∀ i, A i × C i => T (λ i ↦ (y i).1) * V (λ i ↦ (y i).2))
-        (λ i ↦ psD _ _ _ (x i)) := by
-  let u (i : I) := (x i).1
-  let v (i : I) := (x i).2
-  change T u * sumCoeff U V v = sumCoeff _ _ (λ i ↦ psD _ _ _ (u i, v i))
-  generalize v = w
-  by_cases hl : ∃ y : ∀ i, B i, (λ i ↦ sL (y i)) = w
-  · obtain ⟨y, rfl⟩ := hl
-    simp only [Equiv.prodSumDistrib_apply_left, sumCoeff_inl]
-  by_cases hr : ∃ y : ∀ i, C i, (λ i ↦ sR (y i)) = w
-  · obtain ⟨y, rfl⟩ := hr
-    simp only [Equiv.prodSumDistrib_apply_right, sumCoeff_inr]
-  have hleft (z : ∀ i, A i × B i) :
-      (λ i ↦ sL (z i)) ≠ (λ i ↦ psD _ _ _ (u i, w i)) := by
-    intro eq
-    refine hl ⟨λ i ↦ (z i).2, funext λ i ↦ ?_⟩
-    have h := gA (λ t ↦ ((psD (A i) (B i) (C i)).symm t).2)
-      (gF eq i)
-    simpa using h
-  have hright (z : ∀ i, A i × C i) :
-      (λ i ↦ sR (z i)) ≠ (λ i ↦ psD _ _ _ (u i, w i)) := by
-    intro eq
-    refine hr ⟨λ i ↦ (z i).2, funext λ i ↦ ?_⟩
-    have h := gA (λ t ↦ ((psD (A i) (B i) (C i)).symm t).2)
-      (gF eq i)
-    simpa using h
-  rw [sumCoeff_mixed _ _ _ (not_exists.mp hl) (not_exists.mp hr),
-    sumCoeff_mixed _ _ _ hleft hright, m0]
-
-end SiteTensor
-
--- Source module: OAI.LinearAlgebra.SpectralBooks.TensorSemiring
-
-/- # The semiring of tensors up to mutual restriction
-
-The sites, coefficient semiring, and finite coordinate spaces at each site
-are arbitrary. Addition is the block direct sum and multiplication is the
-tensor product grouped at each site. Both operations preserve local restriction.
--/
-
 namespace SiteTensor
 
 universe v u w
 
 variable {I : Type u} {K : Type w} [FT I] [CS K]
 
-instance : Add (TensorClass.{v} I K) where
-  add := Quotient.map₂ Raw.add λ _ _ h _ _ g ↦
-    ⟨restrict_sum h.1 g.1, restrict_sum h.2 g.2⟩
-
-instance : Mul (TensorClass.{v} I K) where
-  mul := Quotient.map₂ Raw.mul λ _ _ h _ _ g ↦
-    ⟨Raw.mul_restricts h.1 g.1, Raw.mul_restricts h.2 g.2⟩
-
 instance : Zero (TensorClass.{v} I K) := ⟨ofRaw (Raw.zero I K)⟩
 instance : One (TensorClass.{v} I K) := ⟨ofRaw (Raw.one I K)⟩
-
-lemma ofRaw_add (X Y : Raw.{v} I K) : ofRaw (X.add Y) = ofRaw X + ofRaw Y := rfl
-
-lemma ofRaw_mul (X Y : Raw.{v} I K) : ofRaw (X.mul Y) = ofRaw X * ofRaw Y := rfl
 
 lemma ofRaw_zero : ofRaw (Raw.zero.{v} I K) = 0 := rfl
 
 lemma ofRaw_one : ofRaw (Raw.one.{v} I K) = 1 := rfl
-
-lemma class_add_comm (X Y : TensorClass.{v} I K) : X + Y = Y + X :=
-  q2 X Y λ x y ↦ qS <|
-    Raw.reindex_equivalent (λ _ ↦ Equiv.sumComm _ _) (sumCoeff_comm x.cf y.cf)
-
-lemma class_zero_add (X : TensorClass.{v} I K) : 0 + X = X := by
-  let (i : I) : IsEmpty ((Raw.zero.{v} I K).Leg i) := inferInstanceAs (IsEmpty PEmpty)
-  exact
-  qI X λ x ↦ qS <|
-    Raw.reindex_equivalent (λ _ ↦ Equiv.emptySum _ _) (zero_sumCoeff x.cf)
-
-lemma class_mul_comm (X Y : TensorClass.{v} I K) : X * Y = Y * X :=
-  q2 X Y λ x y ↦ qS (x.mul_comm_equivalent y)
-
-lemma class_one_mul (X : TensorClass.{v} I K) : 1 * X = X :=
-  qI X λ x ↦ qS (x.one_mul_equivalent)
-
-variable [InhP I]
-
-lemma class_zero_mul (X : TensorClass.{v} I K) : 0 * X = 0 :=
-  qI X λ x ↦ qS (x.zero_mul_equivalent)
-
-lemma class_left_distrib (X Y Z : TensorClass.{v} I K) :
-    X * (Y + Z) = X * Y + X * Z :=
-  q3 X Y Z λ x y z ↦ qS <|
-    Raw.reindex_equivalent (λ _ ↦ psD _ _ _)
-      (sumCoeff_product_distrib x.cf y.cf z.cf)
-
-/-- The restriction classes form the tensor semiring of the manuscript. -/
-instance : CS (TensorClass.{v} I K) where
-  add_assoc X Y Z := q3 X Y Z λ x y z ↦ qS <|
-    Raw.reindex_equivalent (λ _ ↦ Equiv.sumAssoc _ _ _) (sumCoeff_assoc x.cf y.cf z.cf)
-  add_comm := class_add_comm
-  zero_add := class_zero_add
-  add_zero X := (class_add_comm X 0).trans (class_zero_add X)
-  nsmul := nsmulRec
-  mul_assoc X Y Z := q3 X Y Z λ x y z ↦
-    qS (x.mul_assoc_equivalent y z)
-  mul_comm := class_mul_comm
-  one_mul := class_one_mul
-  mul_one X := (class_mul_comm X 1).trans (class_one_mul X)
-  zero_mul := class_zero_mul
-  mul_zero X := (class_mul_comm X 0).trans (class_zero_mul X)
-  left_distrib := class_left_distrib
-  right_distrib X Y Z := by rw [class_mul_comm, class_left_distrib, class_mul_comm Z X, class_mul_comm Z Y]
 
 end SiteTensor
 
@@ -717,9 +395,9 @@ lemma basisTensor_paired_eq_mul {K : Type*} [Fld K]
     (c : J × L → ∀ i, C i) (e : ∀ i, C i ≃ A i × B i)
     (h : ∀ s t i, e i (c (s,t) i) = (a s i, b t i)) :
     ofRaw (I := I) (K := K) ⟨C, inferInstance, Crossing.basisTensor c⟩ =
-      ofRaw (I := I) (K := K) ⟨A, inferInstance, Crossing.basisTensor a⟩ *
-        ofRaw (I := I) (K := K) ⟨B, inferInstance, Crossing.basisTensor b⟩ := by
-  rw [← ofRaw_mul]
+      ofRaw (Raw.mul (I := I) (K := K)
+        ⟨A, inferInstance, Crossing.basisTensor a⟩ ⟨B, inferInstance, Crossing.basisTensor b⟩) := by
+
   apply ofRaw_eq_iff.mpr
   apply Raw.reindex_equivalent e
   intro x
@@ -850,54 +528,18 @@ end
 -- Source module: OAI.LinearAlgebra.SpectralBooks.Spectrum
 section
 
-/-
-# Compactness of the normalized spectrum
+open SiteTensor NNReal
+universe v
 
-The direct sum and tensor product of restriction classes give a semiring. It suffices here that
-each class is a restriction of a natural number, represented by a diagonal tensor. We view a
-point as a function into the nonnegative reals with the topology of pointwise convergence.
--/
-
-open Set NNReal
-
-variable {S : Type*} [Semiring S]
-
-/-- Normalized restriction-monotone semiring homomorphisms, as their pointwise evaluations. -/
-def normalizedSpectrum (restricts : S → S → Prop) : Set (S → ℝ≥0) :=
-  {f | f 0 = 0 ∧ f 1 = 1 ∧ (∀ x y, f (x + y) = f x + f y) ∧
-    (∀ x y, f (x * y) = f x * f y) ∧ ∀ x y, restricts x y → f x ≤ f y}
-
-/-- A spectral point preserves the semiring operations. -/
-def normalizedSpectrum.toRingHom {restricts : S → S → Prop}
-    (f : normalizedSpectrum restricts) : S →+* ℝ≥0 where
-  toFun := f.1
-  map_zero' := f.2.1
-  map_one' := f.2.2.1
-  map_add' := f.2.2.2.1
-  map_mul' := f.2.2.2.2.1
-
-end
-
--- Source module: OAI.LinearAlgebra.SpectralBooks.PriceSelection
-section
-
-/-
-# Doubling via the normalized spectrum
-
-The rank bound makes the space of normalized spectral points compact. On the
-multiplicative monoid of nonzero tensors, taking logarithms gives additive
-real-valued maps. The subsequent selection argument uses the restriction
-expansion from strict comparison and the permutation-stretch estimate.
--/
-
-open scoped NNReal
-
-variable {A : Type*} [CS A] {res : A → A → Prop}
-
-/-- The log price is nonnegative because every nonzero tensor restricts to the unit. -/
-lemma one_le_spectral_value (f : normalizedSpectrum res) {t : A} (ht : res 1 t) :
-    1 ≤ f.val t := by
-  simpa only [f.property.2.1] using f.property.2.2.2.2 1 t ht
+/-- A normalized point on a nonempty set of sites assigns the same value
+to equivalent tensors. We impose additivity and multiplicativity on the
+representatives and monotonicity on the classes. -/
+def normalizedSpectrum {I K : Type*} [FT I] [InhP I] [CS K]
+    (restricts : TensorClass.{v} I K → TensorClass.{v} I K → Prop) : Set (TensorClass.{v} I K → ℝ≥0) :=
+  {f | f 0 = 0 ∧ f 1 = 1 ∧
+    (∀ x y : Raw.{v} I K, f (ofRaw (x.add y)) = f (ofRaw x) + f (ofRaw y)) ∧
+    (∀ x y : Raw.{v} I K, f (ofRaw (x.mul y)) = f (ofRaw x) * f (ofRaw y)) ∧
+    ∀ x y, restricts x y → f x ≤ f y}
 
 end
 
@@ -979,27 +621,6 @@ lemma ofRaw_eq_zero_iff (X : Raw.{v} I K) : ofRaw X = 0 ↔ X.cf = 0 := by
     · refine ⟨λ _ _ _ ↦ 0, λ y ↦ ?_⟩
       simp [Raw.zero, h]
 
-instance [InhP I] [Nontrivial K] : Nontrivial (TensorClass.{v} I K) := by
-  refine ⟨⟨1, 0, λ h ↦ ?_⟩⟩
-  have h' := (ofRaw_eq_zero_iff (Raw.one.{v} I K)).mp h
-  exact one_ne_zero (gF h' (λ _ ↦ PUnit.unit))
-
-instance [InhP I] [NoZeroDivisors K] : NoZeroDivisors (TensorClass.{v} I K) where
-  eq_zero_or_eq_zero_of_mul_eq_zero {a b} := by
-    induction a using qI with | h X =>
-    induction b using qI with | h Y =>
-    change ofRaw (X.mul Y) = 0 → ofRaw X = 0 ∨ ofRaw Y = 0
-    simp only [ofRaw_eq_zero_iff]
-    intro h
-    by_cases hX : X.cf = 0
-    · exact Or.inl hX
-    · apply Or.inr
-      obtain ⟨x, hx⟩ : ∃ x, X.cf x ≠ 0 := by
-        by_contra! h0
-        exact hX (funext h0)
-      funext y
-      exact (mul_eq_zero.1 (gF h (λ i ↦ (x i, y i)))).resolve_left hx
-
 end SiteTensor
 
 -- Source module: OAI.LinearAlgebra.SpectralBooks.RawLogPrice
@@ -1028,7 +649,7 @@ def rawLogPrice (c : ℝ) (X : Raw.{v} I K) : ℝ :=
 /-- The positivity needed when taking the logarithm of a nonzero tensor. -/
 lemma one_le_raw_spectralValue (X : Raw.{v} I K) (h : X.cf ≠ 0) :
     1 ≤ φ.val (ofRaw X) :=
-  one_le_spectral_value φ (X.one_restricts_of_nonzero h)
+  (φ.property.2.1.ge).trans (φ.property.2.2.2.2 1 (ofRaw X) (X.one_restricts_of_nonzero h))
 
 /-- The zero tensor has price zero. -/
 lemma rawLogPrice_zero (c : ℝ) (X : Raw.{v} I K) (h : X.cf = 0) :
@@ -1062,7 +683,7 @@ lemma rawLogPrice_mul (c : ℝ) (X Y : Raw.{v} I K)
     rawLogPrice φ c (X.mul Y) = rawLogPrice φ c X + rawLogPrice φ c Y := by
   have pos (T : Raw.{v} I K) (h : T.cf ≠ 0) : (φ.val (ofRaw T) : ℝ) ≠ 0 := by
     exact_mod_cast (zero_lt_one.trans_le (one_le_raw_spectralValue φ T h)).ne'
-  simp only [rawLogPrice, ofRaw_mul, φ.property.2.2.2.1, NNReal.coe_mul,
+  simp only [rawLogPrice, φ.property.2.2.2.1, NNReal.coe_mul,
     lM (pos X hX) (pos Y hY), mul_add]
 
 end SiteTensor
@@ -1131,7 +752,7 @@ omit [DEq I] in
 /-- Multiplicativity in the dimension, using independent pairs of labels. -/
 lemma ofRaw_maskDiagonal_prod (S : FS I) (α β : Type) [FT α] [FT β] :
     ofRaw (Raw.maskDiagonal K S (α × β)) =
-      ofRaw (Raw.maskDiagonal K S α) * ofRaw (Raw.maskDiagonal K S β) := by
+      ofRaw ((Raw.maskDiagonal K S α).mul (Raw.maskDiagonal K S β)) := by
   let a (x : α) (i : I) (_ : i ∈ S) := x
   let b (x : β) (i : I) (_ : i ∈ S) := x
   let c (x : α × β) (i : I) (_ : i ∈ S) := x
@@ -1148,11 +769,13 @@ lemma ofRaw_maskDiagonal_prod (S : FS I) (α β : Type) [FT α] [FT β] :
 
 variable [InhP I]
 
-/-- The natural label dimensions as a monoid homomorphism into tensor classes. -/
-def maskDiagonalHom (K : Type*) [Fld K] (S : FS I) (hS : S.Nonempty) :
-    ℕ →* TensorClass.{0} I K where
-  toFun n := ofRaw (Raw.maskDiagonal K S (Fn n))
+/-- The value of a masked diagonal is multiplicative in the label size. -/
+def maskValues (φ : normalizedSpectrum ((· ≤ ·) : TensorClass.{0} I K → _ → Prop))
+    (S : FS I) (hS : S.Nonempty) : ℕ →* NNReal where
+  toFun n := φ.val (ofRaw (Raw.maskDiagonal K S (Fn n)))
   map_one' := by
+    refine Eq.trans (gA φ.val ?_) φ.property.2.1
+
     obtain ⟨i, hi⟩ := hS
     apply ofRaw_eq_iff.mpr
     apply Raw.reindex_equivalent (X := Raw.maskDiagonal K S (Fn 1)) (Y := Raw.one I K)
@@ -1161,12 +784,9 @@ def maskDiagonalHom (K : Type*) [Fld K] (S : FS I) (hS : S.Nonempty) :
     calc
       _ = _ := Raw.maskDiagonal_coeff_at (K := K) S hi x
       _ = _ := if_pos (λ _ _ ↦ uE (α := Fn 1) _ _)
-  map_mul' n m := (ofRaw_maskDiagonal_equiv S hS finProdFinEquiv.symm).trans
-    (ofRaw_maskDiagonal_prod S (Fn n) (Fn m))
-
-/-- Increasing dimension gives a restriction comparison inside the fixed ambient format. -/
-lemma maskDiagonalHom_mono (S : FS I) (hS : S.Nonempty) : Monotone (maskDiagonalHom K S hS) :=
-  λ _ _ h ↦ Raw.maskDiagonal_restricts_of_embedding S hS (Fin.castLEEmb h)
+  map_mul' n m := by
+    refine Eq.trans (gA φ.val ?_) (φ.property.2.2.2.1 (Raw.maskDiagonal K S (Fn n)) (Raw.maskDiagonal K S (Fn m)))
+    exact (ofRaw_maskDiagonal_equiv S hS finProdFinEquiv.symm).trans (ofRaw_maskDiagonal_prod S (Fn n) (Fn m))
 
 /-- Exact base-two price of a common label on a nonempty support. -/
 lemma maskDiagonal_log_price
@@ -1174,10 +794,9 @@ lemma maskDiagonal_log_price
     (S : FS I) (hS : S.Nonempty) {q : ℕ} (hq : 0 < q) :
     lb 2 (φ.val (ofRaw (Raw.maskDiagonal K S (Fn q))) : ℝ) =
       lb 2 (φ.val (ofRaw (Raw.maskDiagonal K S (Fn 2))) : ℝ) * lb 2 q := by
-  let v := (normalizedSpectrum.toRingHom φ).toMonoidHom.comp (maskDiagonalHom K S hS)
-  apply spectral_natCast_logb (A := ℕ) (v := v) _ q hq
+  apply spectral_natCast_logb (A := ℕ) (v := maskValues φ S hS) _ q hq
   intro a b _ hab
-  exact φ.property.2.2.2.2 _ _ (maskDiagonalHom_mono S hS hab)
+  exact φ.property.2.2.2.2 _ _ (Raw.maskDiagonal_restricts_of_embedding S hS (Fin.castLEEmb hab))
 
 omit [InhP I] in
 /-- A partial diagonal on a nonempty support with at least one label is nonzero. -/
@@ -1299,27 +918,23 @@ namespace SiteTensor
 universe v
 variable (I K : Type*) [FT I] [InhP I] [CS K]
 
-/-- A natural number in the tensor semiring is the class of the common-label
-diagonal of that size. -/
-lemma ofRaw_diagonal_eq_natCast (α : Type v) [FT α] :
-    ofRaw (Raw.diagonal I K α) = (fc α : TensorClass.{v} I K) := by
+/-- Additivity fixes the value of every common-label diagonal. -/
+lemma diagonal_value
+    (φ : normalizedSpectrum ((· ≤ ·) : TensorClass.{v} I K → _ → Prop)) (α : Type v) [FT α] :
+    φ.val (ofRaw (Raw.diagonal I K α)) = (fc α : NNReal) := by
   refine Fintype.induction_empty_option (P := λ β _ ↦
-    ofRaw (Raw.diagonal I K β) = (fc β : TensorClass.{v} I K)) ?_ ?_ ?_ α
+    φ.val (ofRaw (Raw.diagonal I K β)) = (fc β : NNReal)) ?_ ?_ ?_ α
   · intro β γ _ e ih
     let := Fintype.ofEquiv γ e.symm
-    rw [← Fintype.card_congr e, ← ih]
-    exact ofRaw_eq_iff.mpr (Raw.diagonal_equiv I K e.symm)
-  · rw [Fintype.card_pempty, Nat.cast_zero, ← ofRaw_zero]
-    exact ofRaw_eq_iff.mpr (Raw.diagonal_empty_equivalent I K)
+    rw [← Fintype.card_congr e, ← ih, ofRaw_eq_iff.mpr (Raw.diagonal_equiv I K e.symm)]
+  · rw [Fintype.card_pempty, Nat.cast_zero, ofRaw_eq_iff.mpr (Raw.diagonal_empty_equivalent I K),
+      ofRaw_zero, φ.property.1]
   · intro β _ ih
-    rw [Fintype.card_option, nA, nO, ← ih, ← ofRaw_one]
+    rw [Fintype.card_option, nA, nO, ← ih]
     have h := Raw.diagonal_equiv I K (Equiv.optionEquivSumPUnit.{v} β)
     rw [ofRaw_eq_iff.mpr h, ← ofRaw_eq_iff.mpr (Raw.diagonal_sum_equivalent I K β PUnit.{v + 1}),
-      ofRaw_add, ofRaw_eq_iff.mpr (Raw.diagonal_unit_equivalent I K)]
-
-lemma ofRaw_diagonal_fin_eq_natCast (n : ℕ) :
-    ofRaw (Raw.diagonal I K (Fn n)) = (n : TensorClass.{0} I K) := by
-  simpa only [cfN] using ofRaw_diagonal_eq_natCast I K (Fn n)
+      φ.property.2.2.1, ofRaw_eq_iff.mpr (Raw.diagonal_unit_equivalent I K), ofRaw_one,
+      φ.property.2.1]
 
 end SiteTensor
 
@@ -1915,9 +1530,8 @@ lemma diagonal_price_bound [FT G] [DEq S] [DEq G]
   rw [rawLogPrice_mul φ 1 _ _ dne D.Q_ne, rawLogPrice_mul φ 1 _ _
     (groupTensor_ne_zero group univ L) D.R_ne] at h
   have hdf : rawLogPrice φ 1 (Raw.diagonal S ℂ L) = lb 2 (fc L) := by
-    have hv := map_natCast (normalizedSpectrum.toRingHom φ) (fc L)
-    change φ.val (fc L : TensorClass.{0} S ℂ) = (fc L : NNReal) at hv
-    simp [rawLogPrice, ofRaw_diagonal_eq_natCast, hv]
+    simp [rawLogPrice, diagonal_value S ℂ φ]
+
   rw [hdf] at h
   have hm := groupTensor_price_le φ group hsur univ L
   have prc (j : G) : rawLogPrice φ 1 (Raw.maskDiagonal ℂ (fiber group j) L) =
@@ -3279,9 +2893,7 @@ lemma spectralValue_maskDiagonal_card (S : FS I) (hS : S.Nonempty)
 /-- The full support costs one unit per shared bit at every normalized point. -/
 lemma maskDiagonalPrice_univ (c : ℝ) :
     maskDiagonalPrice φ c (univ : FS I) = c := by
-  have hv := map_natCast (normalizedSpectrum.toRingHom φ) 2
-  change φ.val (2 : TensorClass.{0} I F) = 2 at hv
-  simp [maskDiagonalPrice, rawLogPrice, ofRaw_maskDiagonal_univ, ofRaw_diagonal_fin_eq_natCast, hv]
+  simp [maskDiagonalPrice, rawLogPrice, ofRaw_maskDiagonal_univ, diagonal_value I F φ]
 
 lemma maskDiagonalPrice_le_one (S : FS I) : maskDiagonalPrice φ 1 S ≤ 1 := by
   simpa only [maskDiagonalPrice_univ] using
@@ -3295,11 +2907,11 @@ lemma spectralValue_pos {X : Raw.{0} I F} (h : X.cf ≠ 0) : 0 < spectralValue �
 
 lemma spectralValue_mul (X Y : Raw.{0} I F) :
     spectralValue φ (X.mul Y) = spectralValue φ X * spectralValue φ Y := by
-  simp only [spectralValue, ofRaw_mul, φ.property.2.2.2.1, NNReal.coe_mul]
+  simp only [spectralValue, φ.property.2.2.2.1, NNReal.coe_mul]
 
 lemma spectralValue_add (X Y : Raw.{0} I F) :
     spectralValue φ (X.add Y) = spectralValue φ X + spectralValue φ Y := by
-  simp only [spectralValue, ofRaw_add, φ.property.2.2.1, NNReal.coe_add]
+  simp only [spectralValue, φ.property.2.2.1, NNReal.coe_add]
 
 /-- The exact ratio recurrence for one equality-filter step, with `D` the
 diagonal bearing the nonzero matching index. The direct sum is taken on the
@@ -4225,11 +3837,11 @@ lemma correction_maps {J : Type} [FT J] [DEq J] {b : ℕ}
     rename_i h₁ h₂
     first | exact False.elim (h₂ h₁) | exact False.elim (h₁ h₂)
 
-lemma nonzero_product {J : Type} [FT J] [InhP J] (X Y : Raw.{0} J ℂ)
+lemma nonzero_product {J : Type} (X Y : Raw.{0} J ℂ)
     (hX : X.cf ≠ 0) (hY : Y.cf ≠ 0) : (X.mul Y).cf ≠ 0 := by
-  apply (ofRaw_eq_zero_iff _).not.mp
-  rw [ofRaw_mul]
-  exact mul_ne_zero ((ofRaw_eq_zero_iff _).not.mpr hX) ((ofRaw_eq_zero_iff _).not.mpr hY)
+  obtain ⟨x,hx⟩ := Function.ne_iff.mp hX
+  obtain ⟨y,hy⟩ := Function.ne_iff.mp hY
+  exact λ h ↦ mul_ne_zero hx hy (gF h (λ i ↦ (x i, y i)))
 
 /-- The positive gap reduces the cost slope of the two broadcasts below the
 price of the shared correction index once the fixed parameter is large enough. -/
@@ -4585,11 +4197,13 @@ lemma addEquiv_inr (X Y : Raw.{0} I ℂ) (i : I) (b : Y.Leg i) :
   rw [addEquiv, Equiv.trans_apply, Equiv.sumCongr_apply, Sum.map_inr,
     finSumFinEquiv_apply_right, Fin.val_natAdd]
 
+omit [FT I] [DEq I] in
 lemma mul_coeff (X Y : Raw.{0} I ℂ) (x : ∀ i, X.Leg i × Y.Leg i) :
     (X.mul Y).cf x = (sigMul (toSig X) (toSig Y)).2 (λ i ↦ mulEquiv X Y i (x i)) := by
   dsimp only [sigMul, toSig, Raw.mul]
   simp only [mulEquiv_symm, iA]
 
+omit [DEq I] in
 lemma add_coeff [InhP I] (X Y : Raw.{0} I ℂ) (x : ∀ i, X.Leg i ⊕ Y.Leg i) :
     (X.add Y).cf x = (sigAdd (toSig X) (toSig Y)).2 (λ i ↦ addEquiv X Y i (x i)) := by
   classical
@@ -4664,6 +4278,7 @@ def maskTo (S : FS I) (i : I) (f : MaskLeg S (Fn 2) i) : Fn (if i ∈ S then 2 e
 def maskFrom (S : FS I) (i : I) (z : Fn (if i ∈ S then 2 else 1)) : MaskLeg S (Fn 2) i :=
   λ h ↦ ⟨z, by have := z.isLt; simp only [h, if_true] at this; exact this⟩
 
+omit [FT I] in
 lemma maskTo_val (S : FS I) (i : I) (hi : i ∈ S) (f : MaskLeg S (Fn 2) i) :
     ((maskTo S i f : Fn _) : ℕ) = (f hi : ℕ) := by
   simp [maskTo, hi]
@@ -4737,16 +4352,14 @@ lemma phiClass_mem [InhP I] (Φ : T I → ℝ) (h0 : ∀ X, 0 ≤ Φ X)
         λ _ ↦ uE _ _⟩)
       (λ _ ↦ rfl)]
     exact h1
-  · intro x y
-    refine q2 (s₁ := Raw.setoid.{0} I ℂ) (s₂ := Raw.setoid.{0} I ℂ) x y
-      λ X Y ↦ ?_
+  · intro X Y
+
     apply Subtype.ext
     show Φ (toSig (X.add Y)) = Φ (toSig X) + Φ (toSig Y)
     rw [raw_eq Φ hmn (S := sigAdd (toSig X) (toSig Y)) (addEquiv X Y) (add_coeff X Y)]
     exact hadd _ _
-  · intro x y
-    refine q2 (s₁ := Raw.setoid.{0} I ℂ) (s₂ := Raw.setoid.{0} I ℂ) x y
-      λ X Y ↦ ?_
+  · intro X Y
+
     apply Subtype.ext
     show Φ (toSig (X.mul Y)) = Φ (toSig X) * Φ (toSig Y)
     rw [raw_eq Φ hmn (S := sigMul (toSig X) (toSig Y)) (mulEquiv X Y) (mul_coeff X Y)]
