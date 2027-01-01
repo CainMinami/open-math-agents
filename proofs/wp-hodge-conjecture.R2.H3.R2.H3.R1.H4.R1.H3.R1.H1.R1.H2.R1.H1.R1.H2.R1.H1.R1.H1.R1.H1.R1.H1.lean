@@ -1734,6 +1734,13 @@ def overPlane (Q : MvPolynomial Bool L) :=
 def tests : Set (MvPolynomial ι (MvPolynomial Bool L)) :=
   MvPolynomial.map C '' T ∪ {X i₀ - 1, X i - C (X true), X j - C (X false)}
 
+private lemma unionTests {α : Type*} {s t : Set α} {p : α → Prop} :
+    (∀ x ∈ s ∪ t, p x) ↔ (∀ x ∈ s, p x) ∧ (∀ x ∈ t, p x) := by
+  simp_rw [mem_union, or_imp, forall_and]
+
+private lemma singletonTest {α : Type*} {P : α → Prop} {a : α} :
+    (∀ x ∈ ({a} : Set α), P x) ↔ P a := by simp
+
 lemma sample_set :
     samples (tests i₀ i j T) t a = fib i₀ i j T t a := by
   ext z
@@ -1745,7 +1752,7 @@ lemma sample_set :
       RingHom.ext fun c => by simp [plane]
     rw [eq]
   change (∀ p ∈ tests i₀ i j T, eval₂Hom (plane t a) z p = 0) ↔ _
-  simp only [tests,forall_mem_union,forall_mem_image,e,forall_mem_insert,forall_mem_singleton,
+  simp only [tests,unionTests,forall_mem_image,e,forall_mem_insert,singletonTest,
     map_sub,eval₂Hom_X',map_one,eval₂Hom_C,sub_eq_zero,fib,mem_ofPred_eq]
   simp only [plane,eval₂Hom_X',↓reduceIte,Bool.false_eq_true]
   tauto
