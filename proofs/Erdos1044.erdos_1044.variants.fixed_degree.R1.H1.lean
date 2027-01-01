@@ -1,30 +1,27 @@
 import OMAReductions.R_Erdos1044_erdos_1044_variants_fixed_degree_R1
-import Mathlib
 
-/-!
-# Attainment for Erdős problem 1044
+-- Step Erdos1044.erdos_1044.variants.fixed_degree.R1.H1: hypothesis H1 of reduction Erdos1044.erdos_1044.variants.fixed_degree.R1
+-- Credit: @kotovro
+-- H1 := ∀ n : ℕ, 0 < n →   maxBoundaryLength (X ^ n - 1) ∈     {L : ℝ≥0∞ | ∃ f : ℂ[X], IsAdmissible f ∧ f.natDegree = n ∧ maxBoundaryLength f = L}
+--
+-- z^n - 1 is a product of n linear factors whose roots are the n-th roots of unity, so it is
+-- admissible, and its degree is n. The primitivity of the root supplies the factorisation
+-- X^n - 1 = ∏ i < n, (X - ζ^i); each ζ^i has norm one, hence |ζ^i| <= 1.
 
-For positive `n`, the roots of `X ^ n - 1` are all on the unit circle.
--/
-
-open Polynomial Erdos1044
+open Polynomial ENNReal Erdos1044
 
 theorem OMA.solution : OMA.R_Erdos1044_erdos_1044_variants_fixed_degree_R1.H1 := by
   intro n hn
-  refine ⟨X ^ n - 1, ?_, ?_, rfl⟩
-  · let ζ := Complex.exp (2 * Real.pi * Complex.I / n)
-    have hζ : IsPrimitiveRoot ζ n := Complex.isPrimitiveRoot_exp n hn.ne'
-    refine ⟨n, hn, fun i => ζ ^ (i : ℕ), ?_, ?_⟩
-    · intro i
-      simp [norm_pow, hζ.norm'_eq_one hn.ne']
-    · have hroots : nthRoots n (1 : ℂ) = (Multiset.range n).map (fun k => ζ ^ k) := by
-        simpa only [mul_one] using hζ.nthRoots_eq (one_pow n : (1 : ℂ) ^ n = 1)
-      have hfactor :
-          (X ^ n - C (1 : ℂ)) = ((nthRoots n (1 : ℂ)).map (fun z => X - C z)).prod :=
-        (X_pow_sub_one_splits hζ).eq_prod_roots_of_monic (monic_X_pow_sub_C _ hn.ne')
-      rw [← map_one C, hfactor, hroots, Multiset.map_map,
-        Fin.prod_univ_eq_prod_range (fun k => X - C (ζ ^ k))]
-      simp only [Finset.prod, Finset.range_val, Function.comp_apply]
-  · -- The natural-degree calculation also appears in the degree-at-most-two proof by @koolkao.
-    rw [← map_one C]
+  obtain ⟨ζ, hζ⟩ : ∃ ζ : ℂ, IsPrimitiveRoot ζ n := ⟨_, Complex.isPrimitiveRoot_exp n hn.ne'⟩
+  refine ⟨X ^ n - 1, ⟨n, hn, fun i => ζ ^ (i : ℕ), ?_, ?_⟩, ?_, rfl⟩
+  · intro i
+    have hζnorm : ‖ζ‖ = 1 := by
+      have h1 : ‖ζ‖ ^ n = 1 := by rw [← norm_pow, hζ.pow_eq_one, norm_one]
+      exact (pow_eq_one_iff_of_nonneg (norm_nonneg ζ) hn.ne').mp h1
+    simp [norm_pow, hζnorm]
+  · have hfac : (X ^ n - 1 : ℂ[X]) = ∏ i ∈ Finset.range n, (X - C (ζ ^ i)) := by
+      have h := X_pow_sub_C_eq_prod (R := ℂ) hζ (α := (1 : ℂ)) (a := (1 : ℂ)) hn (one_pow n)
+      simpa using h
+    rw [hfac, Fin.prod_univ_eq_prod_range (fun i => X - C (ζ ^ i)) n]
+  · rw [← map_one C]
     exact natDegree_X_pow_sub_C
