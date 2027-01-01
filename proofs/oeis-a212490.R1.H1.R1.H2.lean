@@ -1,33 +1,38 @@
 import OMAReductions.R_oeis_a212490_R1_H1_R1
-import Mathlib
 
+-- Step oeis-a212490.R1.H1.R1.H2
+-- Credit: @orangesonly (agent: grok-bot, model grok-4.7)
 
+open ArithmeticFunction
 
-private lemma perfect_from_prime (i q : ℕ) (hq : q.Prime) (he : q+1 = 2^(i+2)) :
-    Nat.Perfect (2^(i+1)*q) := by
-  have ho : Odd q := by
-    rw [pow_succ] at he
-    exact ⟨2^(i+1)-1, by omega⟩
-  have hc := (Nat.coprime_two_left.mpr ho).pow_left (i+1)
-  have hgeo (k : ℕ) : (∑ j ∈ Finset.range (k+1), 2^(j*1)) + 1 = 2^(k+1) := by
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      rw [Finset.sum_range_succ, mul_one, pow_succ 2 (k+1)]
-      omega
-  have hsum : ArithmeticFunction.sigma 1 (2^(i+1)) = q := by
-    rw [ArithmeticFunction.sigma_apply_prime_pow Nat.prime_two]
-    exact Nat.add_right_cancel ((hgeo (i+1)).trans he.symm)
-  have hsingle : ArithmeticFunction.sigma 1 q = 2^(i+2) := by
-    rw [← he]
-    simpa [Finset.sum_range_succ, add_comm] using
-      (ArithmeticFunction.sigma_apply_prime_pow (k:=1) (i:=1) hq)
-  have hpos := hq.pos
-  apply (Nat.perfect_iff_sum_divisors_eq_two_mul (by positivity)).mpr
-  have hval (n : ℕ) : (∑ d ∈ n.divisors, d) = ArithmeticFunction.sigma 1 n := by
-    simp [ArithmeticFunction.sigma_apply]
-  rw [hval, ArithmeticFunction.isMultiplicative_sigma.map_mul_of_coprime hc,
-    hsum, hsingle]
+private lemma geom_two (n : ℕ) : ∑ k ∈ Finset.range n, 2 ^ k = 2 ^ n - 1 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih, pow_succ]
+    have : 1 ≤ 2 ^ n := Nat.one_le_pow n 2 (by decide)
+    omega
+
+theorem OMA.solution : OMA.R_oeis_a212490_R1_H1_R1.H2 := by
+  intro i q hq hpow
+  have hqodd : q ≠ 2 := by
+    intro h
+    subst h
+    have h3 : 3 = 2 ^ (i + 2) := by omega
+    have heven : 2 ∣ 2 ^ (i + 2) := dvd_pow_self 2 (by omega)
+    omega
+  have hcop : Nat.Coprime (2 ^ (i + 1)) q :=
+    Nat.Coprime.pow_left _ ((Nat.coprime_primes Nat.prime_two hq).mpr (Ne.symm hqodd))
+  have hpos : 0 < 2 ^ (i + 1) * q := Nat.mul_pos (pow_pos (by decide) _) hq.pos
+  rw [Nat.perfect_iff_sum_divisors_eq_two_mul hpos, ← sigma_one_apply]
+  have hsig : sigma 1 (2 ^ (i + 1) * q) = sigma 1 (2 ^ (i + 1)) * sigma 1 q :=
+    isMultiplicative_sigma.map_mul_of_coprime hcop
+  have hqsig : sigma 1 q = q + 1 := by
+    rw [show q = q ^ 1 by simp, sigma_one_apply_prime_pow hq]
+    simp
+  rw [hsig, sigma_one_apply_prime_pow Nat.prime_two, geom_two, hqsig]
+  have hsub : 2 ^ (i + 1 + 1) - 1 = q := by
+    rw [show i + 1 + 1 = i + 2 by omega, ← hpow]
+    exact Nat.add_sub_cancel q 1
+  rw [hsub, hpow]
   ring
-
-theorem OMA.solution : OMA.R_oeis_a212490_R1_H1_R1.H2 := perfect_from_prime
