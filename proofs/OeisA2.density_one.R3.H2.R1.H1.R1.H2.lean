@@ -1048,49 +1048,160 @@ set_option maxRecDepth 8192 in
 def u18B : Rows := eval% bits (flags 18 u18) u18.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofAPart0 : (u18A).take 4 = (bits (flags 18 u18) u18.1).take 4 := by decide +kernel
+def u18F : Rows := eval% flags 18 u18
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofAPart1 : ((u18A).drop 4).take 4 = ((bits (flags 18 u18) u18.1).drop 4).take 4 := by decide +kernel
+theorem u18Fck : u18F = flags 18 u18 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofAPart2 : (((u18A).drop 4).drop 4).take 4 = (((bits (flags 18 u18) u18.1).drop 4).drop 4).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofAPart3 : ((((u18A).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 18 u18) u18.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u18ProofAPart0 : ((u18A).drop 0).take 1 = ((bits u18F u18.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofAPart4 : (((((u18A).drop 4).drop 4).drop 4).drop 4) = (((((bits (flags 18 u18) u18.1).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u18ProofAPart1 : ((u18A).drop 1).take 1 = ((bits u18F u18.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofA : u18A = bits (flags 18 u18) u18.1 :=
-  joinRows 4 u18ProofAPart0 (joinRows 4 u18ProofAPart1 (joinRows 4 u18ProofAPart2 (joinRows 4 u18ProofAPart3 (u18ProofAPart4))))
+theorem u18ProofAPart2 : ((u18A).drop 2).take 1 = ((bits u18F u18.1).drop 2).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart3 : ((u18A).drop 3).take 1 = ((bits u18F u18.1).drop 3).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart4 : ((u18A).drop 4).take 1 = ((bits u18F u18.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart5 : ((u18A).drop 5).take 1 = ((bits u18F u18.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart6 : ((u18A).drop 6).take 1 = ((bits u18F u18.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart7 : ((u18A).drop 7).take 1 = ((bits u18F u18.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart8 : ((u18A).drop 8).take 1 = ((bits u18F u18.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart9 : ((u18A).drop 9).take 1 = ((bits u18F u18.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart10 : ((u18A).drop 10).take 1 = ((bits u18F u18.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart11 : ((u18A).drop 11).take 1 = ((bits u18F u18.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart12 : ((u18A).drop 12).take 1 = ((bits u18F u18.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart13 : ((u18A).drop 13).take 1 = ((bits u18F u18.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart14 : ((u18A).drop 14).take 1 = ((bits u18F u18.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart15 : ((u18A).drop 15).take 1 = ((bits u18F u18.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart16 : ((u18A).drop 16).take 1 = ((bits u18F u18.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart17 : ((u18A).drop 17).take 1 = ((bits u18F u18.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofAPart18 : (u18A).drop 18 = (bits u18F u18.1).drop 18 := by decide +kernel
+theorem u18ProofA : u18A = bits (flags 18 u18) u18.1 := by
+  rw [← u18Fck]; exact joinAt 0 1 u18ProofAPart0 (joinAt 1 1 u18ProofAPart1 (joinAt 2 1 u18ProofAPart2 (joinAt 3 1 u18ProofAPart3 (joinAt 4 1 u18ProofAPart4 (joinAt 5 1 u18ProofAPart5 (joinAt 6 1 u18ProofAPart6 (joinAt 7 1 u18ProofAPart7 (joinAt 8 1 u18ProofAPart8 (joinAt 9 1 u18ProofAPart9 (joinAt 10 1 u18ProofAPart10 (joinAt 11 1 u18ProofAPart11 (joinAt 12 1 u18ProofAPart12 (joinAt 13 1 u18ProofAPart13 (joinAt 14 1 u18ProofAPart14 (joinAt 15 1 u18ProofAPart15 (joinAt 16 1 u18ProofAPart16 (joinAt 17 1 u18ProofAPart17 (u18ProofAPart18))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofBPart0 : (u18B).take 4 = (bits (flags 18 u18) u18.2).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofBPart1 : ((u18B).drop 4).take 4 = ((bits (flags 18 u18) u18.2).drop 4).take 4 := by decide +kernel
+theorem u18ProofBPart0 : ((u18B).drop 0).take 1 = ((bits u18F u18.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofBPart2 : (((u18B).drop 4).drop 4).take 4 = (((bits (flags 18 u18) u18.2).drop 4).drop 4).take 4 := by decide +kernel
+theorem u18ProofBPart1 : ((u18B).drop 1).take 1 = ((bits u18F u18.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofBPart3 : ((((u18B).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 18 u18) u18.2).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u18ProofBPart2 : ((u18B).drop 2).take 1 = ((bits u18F u18.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofBPart4 : (((((u18B).drop 4).drop 4).drop 4).drop 4).take 4 = (((((bits (flags 18 u18) u18.2).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u18ProofBPart3 : ((u18B).drop 3).take 1 = ((bits u18F u18.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofBPart5 : ((((((u18B).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = ((((((bits (flags 18 u18) u18.2).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u18ProofBPart4 : ((u18B).drop 4).take 1 = ((bits u18F u18.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofBPart6 : (((((((u18B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) = (((((((bits (flags 18 u18) u18.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u18ProofBPart5 : ((u18B).drop 5).take 1 = ((bits u18F u18.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18ProofB : u18B = bits (flags 18 u18) u18.2 :=
-  joinRows 4 u18ProofBPart0 (joinRows 4 u18ProofBPart1 (joinRows 4 u18ProofBPart2 (joinRows 4 u18ProofBPart3 (joinRows 4 u18ProofBPart4 (joinRows 4 u18ProofBPart5 (u18ProofBPart6))))))
+theorem u18ProofBPart6 : ((u18B).drop 6).take 1 = ((bits u18F u18.2).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart7 : ((u18B).drop 7).take 1 = ((bits u18F u18.2).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart8 : ((u18B).drop 8).take 1 = ((bits u18F u18.2).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart9 : ((u18B).drop 9).take 1 = ((bits u18F u18.2).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart10 : ((u18B).drop 10).take 1 = ((bits u18F u18.2).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart11 : ((u18B).drop 11).take 1 = ((bits u18F u18.2).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart12 : ((u18B).drop 12).take 1 = ((bits u18F u18.2).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart13 : ((u18B).drop 13).take 1 = ((bits u18F u18.2).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart14 : ((u18B).drop 14).take 1 = ((bits u18F u18.2).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart15 : ((u18B).drop 15).take 1 = ((bits u18F u18.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart16 : ((u18B).drop 16).take 1 = ((bits u18F u18.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart17 : ((u18B).drop 17).take 1 = ((bits u18F u18.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart18 : ((u18B).drop 18).take 1 = ((bits u18F u18.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart19 : ((u18B).drop 19).take 1 = ((bits u18F u18.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart20 : ((u18B).drop 20).take 1 = ((bits u18F u18.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart21 : ((u18B).drop 21).take 1 = ((bits u18F u18.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart22 : ((u18B).drop 22).take 1 = ((bits u18F u18.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart23 : ((u18B).drop 23).take 1 = ((bits u18F u18.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart24 : ((u18B).drop 24).take 1 = ((bits u18F u18.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart25 : ((u18B).drop 25).take 1 = ((bits u18F u18.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart26 : ((u18B).drop 26).take 1 = ((bits u18F u18.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18ProofBPart27 : (u18B).drop 27 = (bits u18F u18.2).drop 27 := by decide +kernel
+theorem u18ProofB : u18B = bits (flags 18 u18) u18.2 := by
+  rw [← u18Fck]; exact joinAt 0 1 u18ProofBPart0 (joinAt 1 1 u18ProofBPart1 (joinAt 2 1 u18ProofBPart2 (joinAt 3 1 u18ProofBPart3 (joinAt 4 1 u18ProofBPart4 (joinAt 5 1 u18ProofBPart5 (joinAt 6 1 u18ProofBPart6 (joinAt 7 1 u18ProofBPart7 (joinAt 8 1 u18ProofBPart8 (joinAt 9 1 u18ProofBPart9 (joinAt 10 1 u18ProofBPart10 (joinAt 11 1 u18ProofBPart11 (joinAt 12 1 u18ProofBPart12 (joinAt 13 1 u18ProofBPart13 (joinAt 14 1 u18ProofBPart14 (joinAt 15 1 u18ProofBPart15 (joinAt 16 1 u18ProofBPart16 (joinAt 17 1 u18ProofBPart17 (joinAt 18 1 u18ProofBPart18 (joinAt 19 1 u18ProofBPart19 (joinAt 20 1 u18ProofBPart20 (joinAt 21 1 u18ProofBPart21 (joinAt 22 1 u18ProofBPart22 (joinAt 23 1 u18ProofBPart23 (joinAt 24 1 u18ProofBPart24 (joinAt 25 1 u18ProofBPart25 (joinAt 26 1 u18ProofBPart26 (u18ProofBPart27)))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1101,23 +1212,65 @@ theorem u18pair : u18t = (u18A, plus u18.2 u18B 0) := by decide +kernel
 theorem u18tok : u18t = twice 18 u18 := makeDouble u18ProofA u18ProofB u18pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18IndexPart0 : (bits (flags 18 u18) (basis (18+1))).take 4 = (u18.1).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18IndexPart1 : ((bits (flags 18 u18) (basis (18+1))).drop 4).take 4 = ((u18.1).drop 4).take 4 := by decide +kernel
+theorem u18IndexPart0 : ((bits u18F (basis (18+1))).drop 0).take 1 = ((u18.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18IndexPart2 : (((bits (flags 18 u18) (basis (18+1))).drop 4).drop 4).take 4 = (((u18.1).drop 4).drop 4).take 4 := by decide +kernel
+theorem u18IndexPart1 : ((bits u18F (basis (18+1))).drop 1).take 1 = ((u18.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18IndexPart3 : ((((bits (flags 18 u18) (basis (18+1))).drop 4).drop 4).drop 4).take 4 = ((((u18.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u18IndexPart2 : ((bits u18F (basis (18+1))).drop 2).take 1 = ((u18.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18IndexPart4 : (((((bits (flags 18 u18) (basis (18+1))).drop 4).drop 4).drop 4).drop 4) = (((((u18.1).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u18IndexPart3 : ((bits u18F (basis (18+1))).drop 3).take 1 = ((u18.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u18Index : bits (flags 18 u18) (basis (18+1)) = u18.1 :=
-  joinRows 4 u18IndexPart0 (joinRows 4 u18IndexPart1 (joinRows 4 u18IndexPart2 (joinRows 4 u18IndexPart3 (u18IndexPart4))))
+theorem u18IndexPart4 : ((bits u18F (basis (18+1))).drop 4).take 1 = ((u18.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart5 : ((bits u18F (basis (18+1))).drop 5).take 1 = ((u18.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart6 : ((bits u18F (basis (18+1))).drop 6).take 1 = ((u18.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart7 : ((bits u18F (basis (18+1))).drop 7).take 1 = ((u18.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart8 : ((bits u18F (basis (18+1))).drop 8).take 1 = ((u18.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart9 : ((bits u18F (basis (18+1))).drop 9).take 1 = ((u18.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart10 : ((bits u18F (basis (18+1))).drop 10).take 1 = ((u18.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart11 : ((bits u18F (basis (18+1))).drop 11).take 1 = ((u18.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart12 : ((bits u18F (basis (18+1))).drop 12).take 1 = ((u18.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart13 : ((bits u18F (basis (18+1))).drop 13).take 1 = ((u18.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart14 : ((bits u18F (basis (18+1))).drop 14).take 1 = ((u18.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart15 : ((bits u18F (basis (18+1))).drop 15).take 1 = ((u18.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart16 : ((bits u18F (basis (18+1))).drop 16).take 1 = ((u18.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart17 : ((bits u18F (basis (18+1))).drop 17).take 1 = ((u18.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u18IndexPart18 : (bits u18F (basis (18+1))).drop 18 = (u18.1).drop 18 := by decide +kernel
+theorem u18Index : bits (flags 18 u18) (basis (18+1)) = u18.1 := by
+  rw [← u18Fck]; exact joinAt 0 1 u18IndexPart0 (joinAt 1 1 u18IndexPart1 (joinAt 2 1 u18IndexPart2 (joinAt 3 1 u18IndexPart3 (joinAt 4 1 u18IndexPart4 (joinAt 5 1 u18IndexPart5 (joinAt 6 1 u18IndexPart6 (joinAt 7 1 u18IndexPart7 (joinAt 8 1 u18IndexPart8 (joinAt 9 1 u18IndexPart9 (joinAt 10 1 u18IndexPart10 (joinAt 11 1 u18IndexPart11 (joinAt 12 1 u18IndexPart12 (joinAt 13 1 u18IndexPart13 (joinAt 14 1 u18IndexPart14 (joinAt 15 1 u18IndexPart15 (joinAt 16 1 u18IndexPart16 (joinAt 17 1 u18IndexPart17 (u18IndexPart18))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem u18ok : accurate 18 u18 := ⟨by decide +kernel, u18Index⟩
@@ -1129,49 +1282,160 @@ set_option maxRecDepth 8192 in
 def v18B : Rows := eval% bits (flags 18 v18) v18.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofAPart0 : (v18A).take 4 = (bits (flags 18 v18) v18.1).take 4 := by decide +kernel
+def v18F : Rows := eval% flags 18 v18
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofAPart1 : ((v18A).drop 4).take 4 = ((bits (flags 18 v18) v18.1).drop 4).take 4 := by decide +kernel
+theorem v18Fck : v18F = flags 18 v18 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofAPart2 : (((v18A).drop 4).drop 4).take 4 = (((bits (flags 18 v18) v18.1).drop 4).drop 4).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofAPart3 : ((((v18A).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 18 v18) v18.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v18ProofAPart0 : ((v18A).drop 0).take 1 = ((bits v18F v18.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofAPart4 : (((((v18A).drop 4).drop 4).drop 4).drop 4) = (((((bits (flags 18 v18) v18.1).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v18ProofAPart1 : ((v18A).drop 1).take 1 = ((bits v18F v18.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofA : v18A = bits (flags 18 v18) v18.1 :=
-  joinRows 4 v18ProofAPart0 (joinRows 4 v18ProofAPart1 (joinRows 4 v18ProofAPart2 (joinRows 4 v18ProofAPart3 (v18ProofAPart4))))
+theorem v18ProofAPart2 : ((v18A).drop 2).take 1 = ((bits v18F v18.1).drop 2).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart3 : ((v18A).drop 3).take 1 = ((bits v18F v18.1).drop 3).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart4 : ((v18A).drop 4).take 1 = ((bits v18F v18.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart5 : ((v18A).drop 5).take 1 = ((bits v18F v18.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart6 : ((v18A).drop 6).take 1 = ((bits v18F v18.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart7 : ((v18A).drop 7).take 1 = ((bits v18F v18.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart8 : ((v18A).drop 8).take 1 = ((bits v18F v18.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart9 : ((v18A).drop 9).take 1 = ((bits v18F v18.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart10 : ((v18A).drop 10).take 1 = ((bits v18F v18.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart11 : ((v18A).drop 11).take 1 = ((bits v18F v18.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart12 : ((v18A).drop 12).take 1 = ((bits v18F v18.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart13 : ((v18A).drop 13).take 1 = ((bits v18F v18.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart14 : ((v18A).drop 14).take 1 = ((bits v18F v18.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart15 : ((v18A).drop 15).take 1 = ((bits v18F v18.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart16 : ((v18A).drop 16).take 1 = ((bits v18F v18.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart17 : ((v18A).drop 17).take 1 = ((bits v18F v18.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofAPart18 : (v18A).drop 18 = (bits v18F v18.1).drop 18 := by decide +kernel
+theorem v18ProofA : v18A = bits (flags 18 v18) v18.1 := by
+  rw [← v18Fck]; exact joinAt 0 1 v18ProofAPart0 (joinAt 1 1 v18ProofAPart1 (joinAt 2 1 v18ProofAPart2 (joinAt 3 1 v18ProofAPart3 (joinAt 4 1 v18ProofAPart4 (joinAt 5 1 v18ProofAPart5 (joinAt 6 1 v18ProofAPart6 (joinAt 7 1 v18ProofAPart7 (joinAt 8 1 v18ProofAPart8 (joinAt 9 1 v18ProofAPart9 (joinAt 10 1 v18ProofAPart10 (joinAt 11 1 v18ProofAPart11 (joinAt 12 1 v18ProofAPart12 (joinAt 13 1 v18ProofAPart13 (joinAt 14 1 v18ProofAPart14 (joinAt 15 1 v18ProofAPart15 (joinAt 16 1 v18ProofAPart16 (joinAt 17 1 v18ProofAPart17 (v18ProofAPart18))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofBPart0 : (v18B).take 4 = (bits (flags 18 v18) v18.2).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofBPart1 : ((v18B).drop 4).take 4 = ((bits (flags 18 v18) v18.2).drop 4).take 4 := by decide +kernel
+theorem v18ProofBPart0 : ((v18B).drop 0).take 1 = ((bits v18F v18.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofBPart2 : (((v18B).drop 4).drop 4).take 4 = (((bits (flags 18 v18) v18.2).drop 4).drop 4).take 4 := by decide +kernel
+theorem v18ProofBPart1 : ((v18B).drop 1).take 1 = ((bits v18F v18.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofBPart3 : ((((v18B).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 18 v18) v18.2).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v18ProofBPart2 : ((v18B).drop 2).take 1 = ((bits v18F v18.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofBPart4 : (((((v18B).drop 4).drop 4).drop 4).drop 4).take 4 = (((((bits (flags 18 v18) v18.2).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v18ProofBPart3 : ((v18B).drop 3).take 1 = ((bits v18F v18.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofBPart5 : ((((((v18B).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = ((((((bits (flags 18 v18) v18.2).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v18ProofBPart4 : ((v18B).drop 4).take 1 = ((bits v18F v18.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofBPart6 : (((((((v18B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) = (((((((bits (flags 18 v18) v18.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v18ProofBPart5 : ((v18B).drop 5).take 1 = ((bits v18F v18.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18ProofB : v18B = bits (flags 18 v18) v18.2 :=
-  joinRows 4 v18ProofBPart0 (joinRows 4 v18ProofBPart1 (joinRows 4 v18ProofBPart2 (joinRows 4 v18ProofBPart3 (joinRows 4 v18ProofBPart4 (joinRows 4 v18ProofBPart5 (v18ProofBPart6))))))
+theorem v18ProofBPart6 : ((v18B).drop 6).take 1 = ((bits v18F v18.2).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart7 : ((v18B).drop 7).take 1 = ((bits v18F v18.2).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart8 : ((v18B).drop 8).take 1 = ((bits v18F v18.2).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart9 : ((v18B).drop 9).take 1 = ((bits v18F v18.2).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart10 : ((v18B).drop 10).take 1 = ((bits v18F v18.2).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart11 : ((v18B).drop 11).take 1 = ((bits v18F v18.2).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart12 : ((v18B).drop 12).take 1 = ((bits v18F v18.2).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart13 : ((v18B).drop 13).take 1 = ((bits v18F v18.2).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart14 : ((v18B).drop 14).take 1 = ((bits v18F v18.2).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart15 : ((v18B).drop 15).take 1 = ((bits v18F v18.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart16 : ((v18B).drop 16).take 1 = ((bits v18F v18.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart17 : ((v18B).drop 17).take 1 = ((bits v18F v18.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart18 : ((v18B).drop 18).take 1 = ((bits v18F v18.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart19 : ((v18B).drop 19).take 1 = ((bits v18F v18.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart20 : ((v18B).drop 20).take 1 = ((bits v18F v18.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart21 : ((v18B).drop 21).take 1 = ((bits v18F v18.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart22 : ((v18B).drop 22).take 1 = ((bits v18F v18.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart23 : ((v18B).drop 23).take 1 = ((bits v18F v18.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart24 : ((v18B).drop 24).take 1 = ((bits v18F v18.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart25 : ((v18B).drop 25).take 1 = ((bits v18F v18.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart26 : ((v18B).drop 26).take 1 = ((bits v18F v18.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18ProofBPart27 : (v18B).drop 27 = (bits v18F v18.2).drop 27 := by decide +kernel
+theorem v18ProofB : v18B = bits (flags 18 v18) v18.2 := by
+  rw [← v18Fck]; exact joinAt 0 1 v18ProofBPart0 (joinAt 1 1 v18ProofBPart1 (joinAt 2 1 v18ProofBPart2 (joinAt 3 1 v18ProofBPart3 (joinAt 4 1 v18ProofBPart4 (joinAt 5 1 v18ProofBPart5 (joinAt 6 1 v18ProofBPart6 (joinAt 7 1 v18ProofBPart7 (joinAt 8 1 v18ProofBPart8 (joinAt 9 1 v18ProofBPart9 (joinAt 10 1 v18ProofBPart10 (joinAt 11 1 v18ProofBPart11 (joinAt 12 1 v18ProofBPart12 (joinAt 13 1 v18ProofBPart13 (joinAt 14 1 v18ProofBPart14 (joinAt 15 1 v18ProofBPart15 (joinAt 16 1 v18ProofBPart16 (joinAt 17 1 v18ProofBPart17 (joinAt 18 1 v18ProofBPart18 (joinAt 19 1 v18ProofBPart19 (joinAt 20 1 v18ProofBPart20 (joinAt 21 1 v18ProofBPart21 (joinAt 22 1 v18ProofBPart22 (joinAt 23 1 v18ProofBPart23 (joinAt 24 1 v18ProofBPart24 (joinAt 25 1 v18ProofBPart25 (joinAt 26 1 v18ProofBPart26 (v18ProofBPart27)))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1182,23 +1446,65 @@ theorem v18pair : v18t = (v18A, plus v18.2 v18B 0) := by decide +kernel
 theorem v18tok : v18t = twice 18 v18 := makeDouble v18ProofA v18ProofB v18pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18IndexPart0 : (bits (flags 18 v18) (basis (18+1))).take 4 = (v18.1).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18IndexPart1 : ((bits (flags 18 v18) (basis (18+1))).drop 4).take 4 = ((v18.1).drop 4).take 4 := by decide +kernel
+theorem v18IndexPart0 : ((bits v18F (basis (18+1))).drop 0).take 1 = ((v18.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18IndexPart2 : (((bits (flags 18 v18) (basis (18+1))).drop 4).drop 4).take 4 = (((v18.1).drop 4).drop 4).take 4 := by decide +kernel
+theorem v18IndexPart1 : ((bits v18F (basis (18+1))).drop 1).take 1 = ((v18.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18IndexPart3 : ((((bits (flags 18 v18) (basis (18+1))).drop 4).drop 4).drop 4).take 4 = ((((v18.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v18IndexPart2 : ((bits v18F (basis (18+1))).drop 2).take 1 = ((v18.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18IndexPart4 : (((((bits (flags 18 v18) (basis (18+1))).drop 4).drop 4).drop 4).drop 4) = (((((v18.1).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v18IndexPart3 : ((bits v18F (basis (18+1))).drop 3).take 1 = ((v18.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v18Index : bits (flags 18 v18) (basis (18+1)) = v18.1 :=
-  joinRows 4 v18IndexPart0 (joinRows 4 v18IndexPart1 (joinRows 4 v18IndexPart2 (joinRows 4 v18IndexPart3 (v18IndexPart4))))
+theorem v18IndexPart4 : ((bits v18F (basis (18+1))).drop 4).take 1 = ((v18.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart5 : ((bits v18F (basis (18+1))).drop 5).take 1 = ((v18.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart6 : ((bits v18F (basis (18+1))).drop 6).take 1 = ((v18.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart7 : ((bits v18F (basis (18+1))).drop 7).take 1 = ((v18.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart8 : ((bits v18F (basis (18+1))).drop 8).take 1 = ((v18.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart9 : ((bits v18F (basis (18+1))).drop 9).take 1 = ((v18.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart10 : ((bits v18F (basis (18+1))).drop 10).take 1 = ((v18.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart11 : ((bits v18F (basis (18+1))).drop 11).take 1 = ((v18.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart12 : ((bits v18F (basis (18+1))).drop 12).take 1 = ((v18.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart13 : ((bits v18F (basis (18+1))).drop 13).take 1 = ((v18.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart14 : ((bits v18F (basis (18+1))).drop 14).take 1 = ((v18.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart15 : ((bits v18F (basis (18+1))).drop 15).take 1 = ((v18.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart16 : ((bits v18F (basis (18+1))).drop 16).take 1 = ((v18.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart17 : ((bits v18F (basis (18+1))).drop 17).take 1 = ((v18.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v18IndexPart18 : (bits v18F (basis (18+1))).drop 18 = (v18.1).drop 18 := by decide +kernel
+theorem v18Index : bits (flags 18 v18) (basis (18+1)) = v18.1 := by
+  rw [← v18Fck]; exact joinAt 0 1 v18IndexPart0 (joinAt 1 1 v18IndexPart1 (joinAt 2 1 v18IndexPart2 (joinAt 3 1 v18IndexPart3 (joinAt 4 1 v18IndexPart4 (joinAt 5 1 v18IndexPart5 (joinAt 6 1 v18IndexPart6 (joinAt 7 1 v18IndexPart7 (joinAt 8 1 v18IndexPart8 (joinAt 9 1 v18IndexPart9 (joinAt 10 1 v18IndexPart10 (joinAt 11 1 v18IndexPart11 (joinAt 12 1 v18IndexPart12 (joinAt 13 1 v18IndexPart13 (joinAt 14 1 v18IndexPart14 (joinAt 15 1 v18IndexPart15 (joinAt 16 1 v18IndexPart16 (joinAt 17 1 v18IndexPart17 (v18IndexPart18))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem v18ok : accurate 18 v18 := ⟨by decide +kernel, v18Index⟩
@@ -1222,52 +1528,166 @@ set_option maxRecDepth 8192 in
 def u19B : Rows := eval% bits (flags 19 u19) u19.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofAPart0 : (u19A).take 4 = (bits (flags 19 u19) u19.1).take 4 := by decide +kernel
+def u19F : Rows := eval% flags 19 u19
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofAPart1 : ((u19A).drop 4).take 4 = ((bits (flags 19 u19) u19.1).drop 4).take 4 := by decide +kernel
+theorem u19Fck : u19F = flags 19 u19 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofAPart2 : (((u19A).drop 4).drop 4).take 4 = (((bits (flags 19 u19) u19.1).drop 4).drop 4).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofAPart3 : ((((u19A).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 19 u19) u19.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u19ProofAPart0 : ((u19A).drop 0).take 1 = ((bits u19F u19.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofAPart4 : (((((u19A).drop 4).drop 4).drop 4).drop 4) = (((((bits (flags 19 u19) u19.1).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u19ProofAPart1 : ((u19A).drop 1).take 1 = ((bits u19F u19.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofA : u19A = bits (flags 19 u19) u19.1 :=
-  joinRows 4 u19ProofAPart0 (joinRows 4 u19ProofAPart1 (joinRows 4 u19ProofAPart2 (joinRows 4 u19ProofAPart3 (u19ProofAPart4))))
+theorem u19ProofAPart2 : ((u19A).drop 2).take 1 = ((bits u19F u19.1).drop 2).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart3 : ((u19A).drop 3).take 1 = ((bits u19F u19.1).drop 3).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart4 : ((u19A).drop 4).take 1 = ((bits u19F u19.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart5 : ((u19A).drop 5).take 1 = ((bits u19F u19.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart6 : ((u19A).drop 6).take 1 = ((bits u19F u19.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart7 : ((u19A).drop 7).take 1 = ((bits u19F u19.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart8 : ((u19A).drop 8).take 1 = ((bits u19F u19.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart9 : ((u19A).drop 9).take 1 = ((bits u19F u19.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart10 : ((u19A).drop 10).take 1 = ((bits u19F u19.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart11 : ((u19A).drop 11).take 1 = ((bits u19F u19.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart12 : ((u19A).drop 12).take 1 = ((bits u19F u19.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart13 : ((u19A).drop 13).take 1 = ((bits u19F u19.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart14 : ((u19A).drop 14).take 1 = ((bits u19F u19.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart15 : ((u19A).drop 15).take 1 = ((bits u19F u19.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart16 : ((u19A).drop 16).take 1 = ((bits u19F u19.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart17 : ((u19A).drop 17).take 1 = ((bits u19F u19.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart18 : ((u19A).drop 18).take 1 = ((bits u19F u19.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofAPart19 : (u19A).drop 19 = (bits u19F u19.1).drop 19 := by decide +kernel
+theorem u19ProofA : u19A = bits (flags 19 u19) u19.1 := by
+  rw [← u19Fck]; exact joinAt 0 1 u19ProofAPart0 (joinAt 1 1 u19ProofAPart1 (joinAt 2 1 u19ProofAPart2 (joinAt 3 1 u19ProofAPart3 (joinAt 4 1 u19ProofAPart4 (joinAt 5 1 u19ProofAPart5 (joinAt 6 1 u19ProofAPart6 (joinAt 7 1 u19ProofAPart7 (joinAt 8 1 u19ProofAPart8 (joinAt 9 1 u19ProofAPart9 (joinAt 10 1 u19ProofAPart10 (joinAt 11 1 u19ProofAPart11 (joinAt 12 1 u19ProofAPart12 (joinAt 13 1 u19ProofAPart13 (joinAt 14 1 u19ProofAPart14 (joinAt 15 1 u19ProofAPart15 (joinAt 16 1 u19ProofAPart16 (joinAt 17 1 u19ProofAPart17 (joinAt 18 1 u19ProofAPart18 (u19ProofAPart19)))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofBPart0 : (u19B).take 4 = (bits (flags 19 u19) u19.2).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofBPart1 : ((u19B).drop 4).take 4 = ((bits (flags 19 u19) u19.2).drop 4).take 4 := by decide +kernel
+theorem u19ProofBPart0 : ((u19B).drop 0).take 1 = ((bits u19F u19.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofBPart2 : (((u19B).drop 4).drop 4).take 4 = (((bits (flags 19 u19) u19.2).drop 4).drop 4).take 4 := by decide +kernel
+theorem u19ProofBPart1 : ((u19B).drop 1).take 1 = ((bits u19F u19.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofBPart3 : ((((u19B).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 19 u19) u19.2).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u19ProofBPart2 : ((u19B).drop 2).take 1 = ((bits u19F u19.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofBPart4 : (((((u19B).drop 4).drop 4).drop 4).drop 4).take 4 = (((((bits (flags 19 u19) u19.2).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u19ProofBPart3 : ((u19B).drop 3).take 1 = ((bits u19F u19.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofBPart5 : ((((((u19B).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = ((((((bits (flags 19 u19) u19.2).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u19ProofBPart4 : ((u19B).drop 4).take 1 = ((bits u19F u19.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofBPart6 : (((((((u19B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = (((((((bits (flags 19 u19) u19.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u19ProofBPart5 : ((u19B).drop 5).take 1 = ((bits u19F u19.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofBPart7 : ((((((((u19B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) = ((((((((bits (flags 19 u19) u19.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u19ProofBPart6 : ((u19B).drop 6).take 1 = ((bits u19F u19.2).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19ProofB : u19B = bits (flags 19 u19) u19.2 :=
-  joinRows 4 u19ProofBPart0 (joinRows 4 u19ProofBPart1 (joinRows 4 u19ProofBPart2 (joinRows 4 u19ProofBPart3 (joinRows 4 u19ProofBPart4 (joinRows 4 u19ProofBPart5 (joinRows 4 u19ProofBPart6 (u19ProofBPart7)))))))
+theorem u19ProofBPart7 : ((u19B).drop 7).take 1 = ((bits u19F u19.2).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart8 : ((u19B).drop 8).take 1 = ((bits u19F u19.2).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart9 : ((u19B).drop 9).take 1 = ((bits u19F u19.2).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart10 : ((u19B).drop 10).take 1 = ((bits u19F u19.2).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart11 : ((u19B).drop 11).take 1 = ((bits u19F u19.2).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart12 : ((u19B).drop 12).take 1 = ((bits u19F u19.2).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart13 : ((u19B).drop 13).take 1 = ((bits u19F u19.2).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart14 : ((u19B).drop 14).take 1 = ((bits u19F u19.2).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart15 : ((u19B).drop 15).take 1 = ((bits u19F u19.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart16 : ((u19B).drop 16).take 1 = ((bits u19F u19.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart17 : ((u19B).drop 17).take 1 = ((bits u19F u19.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart18 : ((u19B).drop 18).take 1 = ((bits u19F u19.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart19 : ((u19B).drop 19).take 1 = ((bits u19F u19.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart20 : ((u19B).drop 20).take 1 = ((bits u19F u19.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart21 : ((u19B).drop 21).take 1 = ((bits u19F u19.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart22 : ((u19B).drop 22).take 1 = ((bits u19F u19.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart23 : ((u19B).drop 23).take 1 = ((bits u19F u19.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart24 : ((u19B).drop 24).take 1 = ((bits u19F u19.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart25 : ((u19B).drop 25).take 1 = ((bits u19F u19.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart26 : ((u19B).drop 26).take 1 = ((bits u19F u19.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart27 : ((u19B).drop 27).take 1 = ((bits u19F u19.2).drop 27).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19ProofBPart28 : (u19B).drop 28 = (bits u19F u19.2).drop 28 := by decide +kernel
+theorem u19ProofB : u19B = bits (flags 19 u19) u19.2 := by
+  rw [← u19Fck]; exact joinAt 0 1 u19ProofBPart0 (joinAt 1 1 u19ProofBPart1 (joinAt 2 1 u19ProofBPart2 (joinAt 3 1 u19ProofBPart3 (joinAt 4 1 u19ProofBPart4 (joinAt 5 1 u19ProofBPart5 (joinAt 6 1 u19ProofBPart6 (joinAt 7 1 u19ProofBPart7 (joinAt 8 1 u19ProofBPart8 (joinAt 9 1 u19ProofBPart9 (joinAt 10 1 u19ProofBPart10 (joinAt 11 1 u19ProofBPart11 (joinAt 12 1 u19ProofBPart12 (joinAt 13 1 u19ProofBPart13 (joinAt 14 1 u19ProofBPart14 (joinAt 15 1 u19ProofBPart15 (joinAt 16 1 u19ProofBPart16 (joinAt 17 1 u19ProofBPart17 (joinAt 18 1 u19ProofBPart18 (joinAt 19 1 u19ProofBPart19 (joinAt 20 1 u19ProofBPart20 (joinAt 21 1 u19ProofBPart21 (joinAt 22 1 u19ProofBPart22 (joinAt 23 1 u19ProofBPart23 (joinAt 24 1 u19ProofBPart24 (joinAt 25 1 u19ProofBPart25 (joinAt 26 1 u19ProofBPart26 (joinAt 27 1 u19ProofBPart27 (u19ProofBPart28))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1278,23 +1698,68 @@ theorem u19pair : u19t = (u19A, plus u19.2 u19B 0) := by decide +kernel
 theorem u19tok : u19t = twice 19 u19 := makeDouble u19ProofA u19ProofB u19pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19IndexPart0 : (bits (flags 19 u19) (basis (19+1))).take 4 = (u19.1).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19IndexPart1 : ((bits (flags 19 u19) (basis (19+1))).drop 4).take 4 = ((u19.1).drop 4).take 4 := by decide +kernel
+theorem u19IndexPart0 : ((bits u19F (basis (19+1))).drop 0).take 1 = ((u19.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19IndexPart2 : (((bits (flags 19 u19) (basis (19+1))).drop 4).drop 4).take 4 = (((u19.1).drop 4).drop 4).take 4 := by decide +kernel
+theorem u19IndexPart1 : ((bits u19F (basis (19+1))).drop 1).take 1 = ((u19.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19IndexPart3 : ((((bits (flags 19 u19) (basis (19+1))).drop 4).drop 4).drop 4).take 4 = ((((u19.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u19IndexPart2 : ((bits u19F (basis (19+1))).drop 2).take 1 = ((u19.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19IndexPart4 : (((((bits (flags 19 u19) (basis (19+1))).drop 4).drop 4).drop 4).drop 4) = (((((u19.1).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u19IndexPart3 : ((bits u19F (basis (19+1))).drop 3).take 1 = ((u19.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u19Index : bits (flags 19 u19) (basis (19+1)) = u19.1 :=
-  joinRows 4 u19IndexPart0 (joinRows 4 u19IndexPart1 (joinRows 4 u19IndexPart2 (joinRows 4 u19IndexPart3 (u19IndexPart4))))
+theorem u19IndexPart4 : ((bits u19F (basis (19+1))).drop 4).take 1 = ((u19.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart5 : ((bits u19F (basis (19+1))).drop 5).take 1 = ((u19.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart6 : ((bits u19F (basis (19+1))).drop 6).take 1 = ((u19.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart7 : ((bits u19F (basis (19+1))).drop 7).take 1 = ((u19.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart8 : ((bits u19F (basis (19+1))).drop 8).take 1 = ((u19.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart9 : ((bits u19F (basis (19+1))).drop 9).take 1 = ((u19.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart10 : ((bits u19F (basis (19+1))).drop 10).take 1 = ((u19.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart11 : ((bits u19F (basis (19+1))).drop 11).take 1 = ((u19.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart12 : ((bits u19F (basis (19+1))).drop 12).take 1 = ((u19.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart13 : ((bits u19F (basis (19+1))).drop 13).take 1 = ((u19.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart14 : ((bits u19F (basis (19+1))).drop 14).take 1 = ((u19.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart15 : ((bits u19F (basis (19+1))).drop 15).take 1 = ((u19.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart16 : ((bits u19F (basis (19+1))).drop 16).take 1 = ((u19.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart17 : ((bits u19F (basis (19+1))).drop 17).take 1 = ((u19.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart18 : ((bits u19F (basis (19+1))).drop 18).take 1 = ((u19.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u19IndexPart19 : (bits u19F (basis (19+1))).drop 19 = (u19.1).drop 19 := by decide +kernel
+theorem u19Index : bits (flags 19 u19) (basis (19+1)) = u19.1 := by
+  rw [← u19Fck]; exact joinAt 0 1 u19IndexPart0 (joinAt 1 1 u19IndexPart1 (joinAt 2 1 u19IndexPart2 (joinAt 3 1 u19IndexPart3 (joinAt 4 1 u19IndexPart4 (joinAt 5 1 u19IndexPart5 (joinAt 6 1 u19IndexPart6 (joinAt 7 1 u19IndexPart7 (joinAt 8 1 u19IndexPart8 (joinAt 9 1 u19IndexPart9 (joinAt 10 1 u19IndexPart10 (joinAt 11 1 u19IndexPart11 (joinAt 12 1 u19IndexPart12 (joinAt 13 1 u19IndexPart13 (joinAt 14 1 u19IndexPart14 (joinAt 15 1 u19IndexPart15 (joinAt 16 1 u19IndexPart16 (joinAt 17 1 u19IndexPart17 (joinAt 18 1 u19IndexPart18 (u19IndexPart19)))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem u19ok : accurate 19 u19 := ⟨by decide +kernel, u19Index⟩
@@ -1306,52 +1771,166 @@ set_option maxRecDepth 8192 in
 def v19B : Rows := eval% bits (flags 19 v19) v19.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofAPart0 : (v19A).take 4 = (bits (flags 19 v19) v19.1).take 4 := by decide +kernel
+def v19F : Rows := eval% flags 19 v19
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofAPart1 : ((v19A).drop 4).take 4 = ((bits (flags 19 v19) v19.1).drop 4).take 4 := by decide +kernel
+theorem v19Fck : v19F = flags 19 v19 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofAPart2 : (((v19A).drop 4).drop 4).take 4 = (((bits (flags 19 v19) v19.1).drop 4).drop 4).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofAPart3 : ((((v19A).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 19 v19) v19.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v19ProofAPart0 : ((v19A).drop 0).take 1 = ((bits v19F v19.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofAPart4 : (((((v19A).drop 4).drop 4).drop 4).drop 4) = (((((bits (flags 19 v19) v19.1).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v19ProofAPart1 : ((v19A).drop 1).take 1 = ((bits v19F v19.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofA : v19A = bits (flags 19 v19) v19.1 :=
-  joinRows 4 v19ProofAPart0 (joinRows 4 v19ProofAPart1 (joinRows 4 v19ProofAPart2 (joinRows 4 v19ProofAPart3 (v19ProofAPart4))))
+theorem v19ProofAPart2 : ((v19A).drop 2).take 1 = ((bits v19F v19.1).drop 2).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart3 : ((v19A).drop 3).take 1 = ((bits v19F v19.1).drop 3).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart4 : ((v19A).drop 4).take 1 = ((bits v19F v19.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart5 : ((v19A).drop 5).take 1 = ((bits v19F v19.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart6 : ((v19A).drop 6).take 1 = ((bits v19F v19.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart7 : ((v19A).drop 7).take 1 = ((bits v19F v19.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart8 : ((v19A).drop 8).take 1 = ((bits v19F v19.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart9 : ((v19A).drop 9).take 1 = ((bits v19F v19.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart10 : ((v19A).drop 10).take 1 = ((bits v19F v19.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart11 : ((v19A).drop 11).take 1 = ((bits v19F v19.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart12 : ((v19A).drop 12).take 1 = ((bits v19F v19.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart13 : ((v19A).drop 13).take 1 = ((bits v19F v19.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart14 : ((v19A).drop 14).take 1 = ((bits v19F v19.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart15 : ((v19A).drop 15).take 1 = ((bits v19F v19.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart16 : ((v19A).drop 16).take 1 = ((bits v19F v19.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart17 : ((v19A).drop 17).take 1 = ((bits v19F v19.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart18 : ((v19A).drop 18).take 1 = ((bits v19F v19.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofAPart19 : (v19A).drop 19 = (bits v19F v19.1).drop 19 := by decide +kernel
+theorem v19ProofA : v19A = bits (flags 19 v19) v19.1 := by
+  rw [← v19Fck]; exact joinAt 0 1 v19ProofAPart0 (joinAt 1 1 v19ProofAPart1 (joinAt 2 1 v19ProofAPart2 (joinAt 3 1 v19ProofAPart3 (joinAt 4 1 v19ProofAPart4 (joinAt 5 1 v19ProofAPart5 (joinAt 6 1 v19ProofAPart6 (joinAt 7 1 v19ProofAPart7 (joinAt 8 1 v19ProofAPart8 (joinAt 9 1 v19ProofAPart9 (joinAt 10 1 v19ProofAPart10 (joinAt 11 1 v19ProofAPart11 (joinAt 12 1 v19ProofAPart12 (joinAt 13 1 v19ProofAPart13 (joinAt 14 1 v19ProofAPart14 (joinAt 15 1 v19ProofAPart15 (joinAt 16 1 v19ProofAPart16 (joinAt 17 1 v19ProofAPart17 (joinAt 18 1 v19ProofAPart18 (v19ProofAPart19)))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofBPart0 : (v19B).take 4 = (bits (flags 19 v19) v19.2).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofBPart1 : ((v19B).drop 4).take 4 = ((bits (flags 19 v19) v19.2).drop 4).take 4 := by decide +kernel
+theorem v19ProofBPart0 : ((v19B).drop 0).take 1 = ((bits v19F v19.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofBPart2 : (((v19B).drop 4).drop 4).take 4 = (((bits (flags 19 v19) v19.2).drop 4).drop 4).take 4 := by decide +kernel
+theorem v19ProofBPart1 : ((v19B).drop 1).take 1 = ((bits v19F v19.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofBPart3 : ((((v19B).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 19 v19) v19.2).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v19ProofBPart2 : ((v19B).drop 2).take 1 = ((bits v19F v19.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofBPart4 : (((((v19B).drop 4).drop 4).drop 4).drop 4).take 4 = (((((bits (flags 19 v19) v19.2).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v19ProofBPart3 : ((v19B).drop 3).take 1 = ((bits v19F v19.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofBPart5 : ((((((v19B).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = ((((((bits (flags 19 v19) v19.2).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v19ProofBPart4 : ((v19B).drop 4).take 1 = ((bits v19F v19.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofBPart6 : (((((((v19B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = (((((((bits (flags 19 v19) v19.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v19ProofBPart5 : ((v19B).drop 5).take 1 = ((bits v19F v19.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofBPart7 : ((((((((v19B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) = ((((((((bits (flags 19 v19) v19.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v19ProofBPart6 : ((v19B).drop 6).take 1 = ((bits v19F v19.2).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19ProofB : v19B = bits (flags 19 v19) v19.2 :=
-  joinRows 4 v19ProofBPart0 (joinRows 4 v19ProofBPart1 (joinRows 4 v19ProofBPart2 (joinRows 4 v19ProofBPart3 (joinRows 4 v19ProofBPart4 (joinRows 4 v19ProofBPart5 (joinRows 4 v19ProofBPart6 (v19ProofBPart7)))))))
+theorem v19ProofBPart7 : ((v19B).drop 7).take 1 = ((bits v19F v19.2).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart8 : ((v19B).drop 8).take 1 = ((bits v19F v19.2).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart9 : ((v19B).drop 9).take 1 = ((bits v19F v19.2).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart10 : ((v19B).drop 10).take 1 = ((bits v19F v19.2).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart11 : ((v19B).drop 11).take 1 = ((bits v19F v19.2).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart12 : ((v19B).drop 12).take 1 = ((bits v19F v19.2).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart13 : ((v19B).drop 13).take 1 = ((bits v19F v19.2).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart14 : ((v19B).drop 14).take 1 = ((bits v19F v19.2).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart15 : ((v19B).drop 15).take 1 = ((bits v19F v19.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart16 : ((v19B).drop 16).take 1 = ((bits v19F v19.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart17 : ((v19B).drop 17).take 1 = ((bits v19F v19.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart18 : ((v19B).drop 18).take 1 = ((bits v19F v19.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart19 : ((v19B).drop 19).take 1 = ((bits v19F v19.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart20 : ((v19B).drop 20).take 1 = ((bits v19F v19.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart21 : ((v19B).drop 21).take 1 = ((bits v19F v19.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart22 : ((v19B).drop 22).take 1 = ((bits v19F v19.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart23 : ((v19B).drop 23).take 1 = ((bits v19F v19.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart24 : ((v19B).drop 24).take 1 = ((bits v19F v19.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart25 : ((v19B).drop 25).take 1 = ((bits v19F v19.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart26 : ((v19B).drop 26).take 1 = ((bits v19F v19.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart27 : ((v19B).drop 27).take 1 = ((bits v19F v19.2).drop 27).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19ProofBPart28 : (v19B).drop 28 = (bits v19F v19.2).drop 28 := by decide +kernel
+theorem v19ProofB : v19B = bits (flags 19 v19) v19.2 := by
+  rw [← v19Fck]; exact joinAt 0 1 v19ProofBPart0 (joinAt 1 1 v19ProofBPart1 (joinAt 2 1 v19ProofBPart2 (joinAt 3 1 v19ProofBPart3 (joinAt 4 1 v19ProofBPart4 (joinAt 5 1 v19ProofBPart5 (joinAt 6 1 v19ProofBPart6 (joinAt 7 1 v19ProofBPart7 (joinAt 8 1 v19ProofBPart8 (joinAt 9 1 v19ProofBPart9 (joinAt 10 1 v19ProofBPart10 (joinAt 11 1 v19ProofBPart11 (joinAt 12 1 v19ProofBPart12 (joinAt 13 1 v19ProofBPart13 (joinAt 14 1 v19ProofBPart14 (joinAt 15 1 v19ProofBPart15 (joinAt 16 1 v19ProofBPart16 (joinAt 17 1 v19ProofBPart17 (joinAt 18 1 v19ProofBPart18 (joinAt 19 1 v19ProofBPart19 (joinAt 20 1 v19ProofBPart20 (joinAt 21 1 v19ProofBPart21 (joinAt 22 1 v19ProofBPart22 (joinAt 23 1 v19ProofBPart23 (joinAt 24 1 v19ProofBPart24 (joinAt 25 1 v19ProofBPart25 (joinAt 26 1 v19ProofBPart26 (joinAt 27 1 v19ProofBPart27 (v19ProofBPart28))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1362,23 +1941,68 @@ theorem v19pair : v19t = (v19A, plus v19.2 v19B 0) := by decide +kernel
 theorem v19tok : v19t = twice 19 v19 := makeDouble v19ProofA v19ProofB v19pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19IndexPart0 : (bits (flags 19 v19) (basis (19+1))).take 4 = (v19.1).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19IndexPart1 : ((bits (flags 19 v19) (basis (19+1))).drop 4).take 4 = ((v19.1).drop 4).take 4 := by decide +kernel
+theorem v19IndexPart0 : ((bits v19F (basis (19+1))).drop 0).take 1 = ((v19.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19IndexPart2 : (((bits (flags 19 v19) (basis (19+1))).drop 4).drop 4).take 4 = (((v19.1).drop 4).drop 4).take 4 := by decide +kernel
+theorem v19IndexPart1 : ((bits v19F (basis (19+1))).drop 1).take 1 = ((v19.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19IndexPart3 : ((((bits (flags 19 v19) (basis (19+1))).drop 4).drop 4).drop 4).take 4 = ((((v19.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v19IndexPart2 : ((bits v19F (basis (19+1))).drop 2).take 1 = ((v19.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19IndexPart4 : (((((bits (flags 19 v19) (basis (19+1))).drop 4).drop 4).drop 4).drop 4) = (((((v19.1).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v19IndexPart3 : ((bits v19F (basis (19+1))).drop 3).take 1 = ((v19.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v19Index : bits (flags 19 v19) (basis (19+1)) = v19.1 :=
-  joinRows 4 v19IndexPart0 (joinRows 4 v19IndexPart1 (joinRows 4 v19IndexPart2 (joinRows 4 v19IndexPart3 (v19IndexPart4))))
+theorem v19IndexPart4 : ((bits v19F (basis (19+1))).drop 4).take 1 = ((v19.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart5 : ((bits v19F (basis (19+1))).drop 5).take 1 = ((v19.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart6 : ((bits v19F (basis (19+1))).drop 6).take 1 = ((v19.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart7 : ((bits v19F (basis (19+1))).drop 7).take 1 = ((v19.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart8 : ((bits v19F (basis (19+1))).drop 8).take 1 = ((v19.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart9 : ((bits v19F (basis (19+1))).drop 9).take 1 = ((v19.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart10 : ((bits v19F (basis (19+1))).drop 10).take 1 = ((v19.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart11 : ((bits v19F (basis (19+1))).drop 11).take 1 = ((v19.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart12 : ((bits v19F (basis (19+1))).drop 12).take 1 = ((v19.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart13 : ((bits v19F (basis (19+1))).drop 13).take 1 = ((v19.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart14 : ((bits v19F (basis (19+1))).drop 14).take 1 = ((v19.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart15 : ((bits v19F (basis (19+1))).drop 15).take 1 = ((v19.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart16 : ((bits v19F (basis (19+1))).drop 16).take 1 = ((v19.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart17 : ((bits v19F (basis (19+1))).drop 17).take 1 = ((v19.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart18 : ((bits v19F (basis (19+1))).drop 18).take 1 = ((v19.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v19IndexPart19 : (bits v19F (basis (19+1))).drop 19 = (v19.1).drop 19 := by decide +kernel
+theorem v19Index : bits (flags 19 v19) (basis (19+1)) = v19.1 := by
+  rw [← v19Fck]; exact joinAt 0 1 v19IndexPart0 (joinAt 1 1 v19IndexPart1 (joinAt 2 1 v19IndexPart2 (joinAt 3 1 v19IndexPart3 (joinAt 4 1 v19IndexPart4 (joinAt 5 1 v19IndexPart5 (joinAt 6 1 v19IndexPart6 (joinAt 7 1 v19IndexPart7 (joinAt 8 1 v19IndexPart8 (joinAt 9 1 v19IndexPart9 (joinAt 10 1 v19IndexPart10 (joinAt 11 1 v19IndexPart11 (joinAt 12 1 v19IndexPart12 (joinAt 13 1 v19IndexPart13 (joinAt 14 1 v19IndexPart14 (joinAt 15 1 v19IndexPart15 (joinAt 16 1 v19IndexPart16 (joinAt 17 1 v19IndexPart17 (joinAt 18 1 v19IndexPart18 (v19IndexPart19)))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem v19ok : accurate 19 v19 := ⟨by decide +kernel, v19Index⟩
@@ -1402,55 +2026,172 @@ set_option maxRecDepth 8192 in
 def u20B : Rows := eval% bits (flags 20 u20) u20.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofAPart0 : (u20A).take 4 = (bits (flags 20 u20) u20.1).take 4 := by decide +kernel
+def u20F : Rows := eval% flags 20 u20
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofAPart1 : ((u20A).drop 4).take 4 = ((bits (flags 20 u20) u20.1).drop 4).take 4 := by decide +kernel
+theorem u20Fck : u20F = flags 20 u20 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofAPart2 : (((u20A).drop 4).drop 4).take 4 = (((bits (flags 20 u20) u20.1).drop 4).drop 4).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofAPart3 : ((((u20A).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 20 u20) u20.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20ProofAPart0 : ((u20A).drop 0).take 1 = ((bits u20F u20.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofAPart4 : (((((u20A).drop 4).drop 4).drop 4).drop 4).take 4 = (((((bits (flags 20 u20) u20.1).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20ProofAPart1 : ((u20A).drop 1).take 1 = ((bits u20F u20.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofAPart5 : ((((((u20A).drop 4).drop 4).drop 4).drop 4).drop 4) = ((((((bits (flags 20 u20) u20.1).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u20ProofAPart2 : ((u20A).drop 2).take 1 = ((bits u20F u20.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofA : u20A = bits (flags 20 u20) u20.1 :=
-  joinRows 4 u20ProofAPart0 (joinRows 4 u20ProofAPart1 (joinRows 4 u20ProofAPart2 (joinRows 4 u20ProofAPart3 (joinRows 4 u20ProofAPart4 (u20ProofAPart5)))))
+theorem u20ProofAPart3 : ((u20A).drop 3).take 1 = ((bits u20F u20.1).drop 3).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart4 : ((u20A).drop 4).take 1 = ((bits u20F u20.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart5 : ((u20A).drop 5).take 1 = ((bits u20F u20.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart6 : ((u20A).drop 6).take 1 = ((bits u20F u20.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart7 : ((u20A).drop 7).take 1 = ((bits u20F u20.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart8 : ((u20A).drop 8).take 1 = ((bits u20F u20.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart9 : ((u20A).drop 9).take 1 = ((bits u20F u20.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart10 : ((u20A).drop 10).take 1 = ((bits u20F u20.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart11 : ((u20A).drop 11).take 1 = ((bits u20F u20.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart12 : ((u20A).drop 12).take 1 = ((bits u20F u20.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart13 : ((u20A).drop 13).take 1 = ((bits u20F u20.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart14 : ((u20A).drop 14).take 1 = ((bits u20F u20.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart15 : ((u20A).drop 15).take 1 = ((bits u20F u20.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart16 : ((u20A).drop 16).take 1 = ((bits u20F u20.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart17 : ((u20A).drop 17).take 1 = ((bits u20F u20.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart18 : ((u20A).drop 18).take 1 = ((bits u20F u20.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart19 : ((u20A).drop 19).take 1 = ((bits u20F u20.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofAPart20 : (u20A).drop 20 = (bits u20F u20.1).drop 20 := by decide +kernel
+theorem u20ProofA : u20A = bits (flags 20 u20) u20.1 := by
+  rw [← u20Fck]; exact joinAt 0 1 u20ProofAPart0 (joinAt 1 1 u20ProofAPart1 (joinAt 2 1 u20ProofAPart2 (joinAt 3 1 u20ProofAPart3 (joinAt 4 1 u20ProofAPart4 (joinAt 5 1 u20ProofAPart5 (joinAt 6 1 u20ProofAPart6 (joinAt 7 1 u20ProofAPart7 (joinAt 8 1 u20ProofAPart8 (joinAt 9 1 u20ProofAPart9 (joinAt 10 1 u20ProofAPart10 (joinAt 11 1 u20ProofAPart11 (joinAt 12 1 u20ProofAPart12 (joinAt 13 1 u20ProofAPart13 (joinAt 14 1 u20ProofAPart14 (joinAt 15 1 u20ProofAPart15 (joinAt 16 1 u20ProofAPart16 (joinAt 17 1 u20ProofAPart17 (joinAt 18 1 u20ProofAPart18 (joinAt 19 1 u20ProofAPart19 (u20ProofAPart20))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofBPart0 : (u20B).take 4 = (bits (flags 20 u20) u20.2).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofBPart1 : ((u20B).drop 4).take 4 = ((bits (flags 20 u20) u20.2).drop 4).take 4 := by decide +kernel
+theorem u20ProofBPart0 : ((u20B).drop 0).take 1 = ((bits u20F u20.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofBPart2 : (((u20B).drop 4).drop 4).take 4 = (((bits (flags 20 u20) u20.2).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20ProofBPart1 : ((u20B).drop 1).take 1 = ((bits u20F u20.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofBPart3 : ((((u20B).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 20 u20) u20.2).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20ProofBPart2 : ((u20B).drop 2).take 1 = ((bits u20F u20.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofBPart4 : (((((u20B).drop 4).drop 4).drop 4).drop 4).take 4 = (((((bits (flags 20 u20) u20.2).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20ProofBPart3 : ((u20B).drop 3).take 1 = ((bits u20F u20.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofBPart5 : ((((((u20B).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = ((((((bits (flags 20 u20) u20.2).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20ProofBPart4 : ((u20B).drop 4).take 1 = ((bits u20F u20.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofBPart6 : (((((((u20B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = (((((((bits (flags 20 u20) u20.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20ProofBPart5 : ((u20B).drop 5).take 1 = ((bits u20F u20.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofBPart7 : ((((((((u20B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) = ((((((((bits (flags 20 u20) u20.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u20ProofBPart6 : ((u20B).drop 6).take 1 = ((bits u20F u20.2).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20ProofB : u20B = bits (flags 20 u20) u20.2 :=
-  joinRows 4 u20ProofBPart0 (joinRows 4 u20ProofBPart1 (joinRows 4 u20ProofBPart2 (joinRows 4 u20ProofBPart3 (joinRows 4 u20ProofBPart4 (joinRows 4 u20ProofBPart5 (joinRows 4 u20ProofBPart6 (u20ProofBPart7)))))))
+theorem u20ProofBPart7 : ((u20B).drop 7).take 1 = ((bits u20F u20.2).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart8 : ((u20B).drop 8).take 1 = ((bits u20F u20.2).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart9 : ((u20B).drop 9).take 1 = ((bits u20F u20.2).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart10 : ((u20B).drop 10).take 1 = ((bits u20F u20.2).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart11 : ((u20B).drop 11).take 1 = ((bits u20F u20.2).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart12 : ((u20B).drop 12).take 1 = ((bits u20F u20.2).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart13 : ((u20B).drop 13).take 1 = ((bits u20F u20.2).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart14 : ((u20B).drop 14).take 1 = ((bits u20F u20.2).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart15 : ((u20B).drop 15).take 1 = ((bits u20F u20.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart16 : ((u20B).drop 16).take 1 = ((bits u20F u20.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart17 : ((u20B).drop 17).take 1 = ((bits u20F u20.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart18 : ((u20B).drop 18).take 1 = ((bits u20F u20.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart19 : ((u20B).drop 19).take 1 = ((bits u20F u20.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart20 : ((u20B).drop 20).take 1 = ((bits u20F u20.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart21 : ((u20B).drop 21).take 1 = ((bits u20F u20.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart22 : ((u20B).drop 22).take 1 = ((bits u20F u20.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart23 : ((u20B).drop 23).take 1 = ((bits u20F u20.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart24 : ((u20B).drop 24).take 1 = ((bits u20F u20.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart25 : ((u20B).drop 25).take 1 = ((bits u20F u20.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart26 : ((u20B).drop 26).take 1 = ((bits u20F u20.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart27 : ((u20B).drop 27).take 1 = ((bits u20F u20.2).drop 27).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart28 : ((u20B).drop 28).take 1 = ((bits u20F u20.2).drop 28).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20ProofBPart29 : (u20B).drop 29 = (bits u20F u20.2).drop 29 := by decide +kernel
+theorem u20ProofB : u20B = bits (flags 20 u20) u20.2 := by
+  rw [← u20Fck]; exact joinAt 0 1 u20ProofBPart0 (joinAt 1 1 u20ProofBPart1 (joinAt 2 1 u20ProofBPart2 (joinAt 3 1 u20ProofBPart3 (joinAt 4 1 u20ProofBPart4 (joinAt 5 1 u20ProofBPart5 (joinAt 6 1 u20ProofBPart6 (joinAt 7 1 u20ProofBPart7 (joinAt 8 1 u20ProofBPart8 (joinAt 9 1 u20ProofBPart9 (joinAt 10 1 u20ProofBPart10 (joinAt 11 1 u20ProofBPart11 (joinAt 12 1 u20ProofBPart12 (joinAt 13 1 u20ProofBPart13 (joinAt 14 1 u20ProofBPart14 (joinAt 15 1 u20ProofBPart15 (joinAt 16 1 u20ProofBPart16 (joinAt 17 1 u20ProofBPart17 (joinAt 18 1 u20ProofBPart18 (joinAt 19 1 u20ProofBPart19 (joinAt 20 1 u20ProofBPart20 (joinAt 21 1 u20ProofBPart21 (joinAt 22 1 u20ProofBPart22 (joinAt 23 1 u20ProofBPart23 (joinAt 24 1 u20ProofBPart24 (joinAt 25 1 u20ProofBPart25 (joinAt 26 1 u20ProofBPart26 (joinAt 27 1 u20ProofBPart27 (joinAt 28 1 u20ProofBPart28 (u20ProofBPart29)))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1461,26 +2202,71 @@ theorem u20pair : u20t = (u20A, plus u20.2 u20B 0) := by decide +kernel
 theorem u20tok : u20t = twice 20 u20 := makeDouble u20ProofA u20ProofB u20pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20IndexPart0 : (bits (flags 20 u20) (basis (20+1))).take 4 = (u20.1).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20IndexPart1 : ((bits (flags 20 u20) (basis (20+1))).drop 4).take 4 = ((u20.1).drop 4).take 4 := by decide +kernel
+theorem u20IndexPart0 : ((bits u20F (basis (20+1))).drop 0).take 1 = ((u20.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20IndexPart2 : (((bits (flags 20 u20) (basis (20+1))).drop 4).drop 4).take 4 = (((u20.1).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20IndexPart1 : ((bits u20F (basis (20+1))).drop 1).take 1 = ((u20.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20IndexPart3 : ((((bits (flags 20 u20) (basis (20+1))).drop 4).drop 4).drop 4).take 4 = ((((u20.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20IndexPart2 : ((bits u20F (basis (20+1))).drop 2).take 1 = ((u20.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20IndexPart4 : (((((bits (flags 20 u20) (basis (20+1))).drop 4).drop 4).drop 4).drop 4).take 4 = (((((u20.1).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem u20IndexPart3 : ((bits u20F (basis (20+1))).drop 3).take 1 = ((u20.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20IndexPart5 : ((((((bits (flags 20 u20) (basis (20+1))).drop 4).drop 4).drop 4).drop 4).drop 4) = ((((((u20.1).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem u20IndexPart4 : ((bits u20F (basis (20+1))).drop 4).take 1 = ((u20.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u20Index : bits (flags 20 u20) (basis (20+1)) = u20.1 :=
-  joinRows 4 u20IndexPart0 (joinRows 4 u20IndexPart1 (joinRows 4 u20IndexPart2 (joinRows 4 u20IndexPart3 (joinRows 4 u20IndexPart4 (u20IndexPart5)))))
+theorem u20IndexPart5 : ((bits u20F (basis (20+1))).drop 5).take 1 = ((u20.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart6 : ((bits u20F (basis (20+1))).drop 6).take 1 = ((u20.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart7 : ((bits u20F (basis (20+1))).drop 7).take 1 = ((u20.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart8 : ((bits u20F (basis (20+1))).drop 8).take 1 = ((u20.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart9 : ((bits u20F (basis (20+1))).drop 9).take 1 = ((u20.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart10 : ((bits u20F (basis (20+1))).drop 10).take 1 = ((u20.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart11 : ((bits u20F (basis (20+1))).drop 11).take 1 = ((u20.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart12 : ((bits u20F (basis (20+1))).drop 12).take 1 = ((u20.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart13 : ((bits u20F (basis (20+1))).drop 13).take 1 = ((u20.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart14 : ((bits u20F (basis (20+1))).drop 14).take 1 = ((u20.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart15 : ((bits u20F (basis (20+1))).drop 15).take 1 = ((u20.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart16 : ((bits u20F (basis (20+1))).drop 16).take 1 = ((u20.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart17 : ((bits u20F (basis (20+1))).drop 17).take 1 = ((u20.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart18 : ((bits u20F (basis (20+1))).drop 18).take 1 = ((u20.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart19 : ((bits u20F (basis (20+1))).drop 19).take 1 = ((u20.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u20IndexPart20 : (bits u20F (basis (20+1))).drop 20 = (u20.1).drop 20 := by decide +kernel
+theorem u20Index : bits (flags 20 u20) (basis (20+1)) = u20.1 := by
+  rw [← u20Fck]; exact joinAt 0 1 u20IndexPart0 (joinAt 1 1 u20IndexPart1 (joinAt 2 1 u20IndexPart2 (joinAt 3 1 u20IndexPart3 (joinAt 4 1 u20IndexPart4 (joinAt 5 1 u20IndexPart5 (joinAt 6 1 u20IndexPart6 (joinAt 7 1 u20IndexPart7 (joinAt 8 1 u20IndexPart8 (joinAt 9 1 u20IndexPart9 (joinAt 10 1 u20IndexPart10 (joinAt 11 1 u20IndexPart11 (joinAt 12 1 u20IndexPart12 (joinAt 13 1 u20IndexPart13 (joinAt 14 1 u20IndexPart14 (joinAt 15 1 u20IndexPart15 (joinAt 16 1 u20IndexPart16 (joinAt 17 1 u20IndexPart17 (joinAt 18 1 u20IndexPart18 (joinAt 19 1 u20IndexPart19 (u20IndexPart20))))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem u20ok : accurate 20 u20 := ⟨by decide +kernel, u20Index⟩
@@ -1492,55 +2278,172 @@ set_option maxRecDepth 8192 in
 def v20B : Rows := eval% bits (flags 20 v20) v20.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofAPart0 : (v20A).take 4 = (bits (flags 20 v20) v20.1).take 4 := by decide +kernel
+def v20F : Rows := eval% flags 20 v20
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofAPart1 : ((v20A).drop 4).take 4 = ((bits (flags 20 v20) v20.1).drop 4).take 4 := by decide +kernel
+theorem v20Fck : v20F = flags 20 v20 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofAPart2 : (((v20A).drop 4).drop 4).take 4 = (((bits (flags 20 v20) v20.1).drop 4).drop 4).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofAPart3 : ((((v20A).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 20 v20) v20.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20ProofAPart0 : ((v20A).drop 0).take 1 = ((bits v20F v20.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofAPart4 : (((((v20A).drop 4).drop 4).drop 4).drop 4).take 4 = (((((bits (flags 20 v20) v20.1).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20ProofAPart1 : ((v20A).drop 1).take 1 = ((bits v20F v20.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofAPart5 : ((((((v20A).drop 4).drop 4).drop 4).drop 4).drop 4) = ((((((bits (flags 20 v20) v20.1).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v20ProofAPart2 : ((v20A).drop 2).take 1 = ((bits v20F v20.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofA : v20A = bits (flags 20 v20) v20.1 :=
-  joinRows 4 v20ProofAPart0 (joinRows 4 v20ProofAPart1 (joinRows 4 v20ProofAPart2 (joinRows 4 v20ProofAPart3 (joinRows 4 v20ProofAPart4 (v20ProofAPart5)))))
+theorem v20ProofAPart3 : ((v20A).drop 3).take 1 = ((bits v20F v20.1).drop 3).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart4 : ((v20A).drop 4).take 1 = ((bits v20F v20.1).drop 4).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart5 : ((v20A).drop 5).take 1 = ((bits v20F v20.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart6 : ((v20A).drop 6).take 1 = ((bits v20F v20.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart7 : ((v20A).drop 7).take 1 = ((bits v20F v20.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart8 : ((v20A).drop 8).take 1 = ((bits v20F v20.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart9 : ((v20A).drop 9).take 1 = ((bits v20F v20.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart10 : ((v20A).drop 10).take 1 = ((bits v20F v20.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart11 : ((v20A).drop 11).take 1 = ((bits v20F v20.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart12 : ((v20A).drop 12).take 1 = ((bits v20F v20.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart13 : ((v20A).drop 13).take 1 = ((bits v20F v20.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart14 : ((v20A).drop 14).take 1 = ((bits v20F v20.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart15 : ((v20A).drop 15).take 1 = ((bits v20F v20.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart16 : ((v20A).drop 16).take 1 = ((bits v20F v20.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart17 : ((v20A).drop 17).take 1 = ((bits v20F v20.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart18 : ((v20A).drop 18).take 1 = ((bits v20F v20.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart19 : ((v20A).drop 19).take 1 = ((bits v20F v20.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofAPart20 : (v20A).drop 20 = (bits v20F v20.1).drop 20 := by decide +kernel
+theorem v20ProofA : v20A = bits (flags 20 v20) v20.1 := by
+  rw [← v20Fck]; exact joinAt 0 1 v20ProofAPart0 (joinAt 1 1 v20ProofAPart1 (joinAt 2 1 v20ProofAPart2 (joinAt 3 1 v20ProofAPart3 (joinAt 4 1 v20ProofAPart4 (joinAt 5 1 v20ProofAPart5 (joinAt 6 1 v20ProofAPart6 (joinAt 7 1 v20ProofAPart7 (joinAt 8 1 v20ProofAPart8 (joinAt 9 1 v20ProofAPart9 (joinAt 10 1 v20ProofAPart10 (joinAt 11 1 v20ProofAPart11 (joinAt 12 1 v20ProofAPart12 (joinAt 13 1 v20ProofAPart13 (joinAt 14 1 v20ProofAPart14 (joinAt 15 1 v20ProofAPart15 (joinAt 16 1 v20ProofAPart16 (joinAt 17 1 v20ProofAPart17 (joinAt 18 1 v20ProofAPart18 (joinAt 19 1 v20ProofAPart19 (v20ProofAPart20))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofBPart0 : (v20B).take 4 = (bits (flags 20 v20) v20.2).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofBPart1 : ((v20B).drop 4).take 4 = ((bits (flags 20 v20) v20.2).drop 4).take 4 := by decide +kernel
+theorem v20ProofBPart0 : ((v20B).drop 0).take 1 = ((bits v20F v20.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofBPart2 : (((v20B).drop 4).drop 4).take 4 = (((bits (flags 20 v20) v20.2).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20ProofBPart1 : ((v20B).drop 1).take 1 = ((bits v20F v20.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofBPart3 : ((((v20B).drop 4).drop 4).drop 4).take 4 = ((((bits (flags 20 v20) v20.2).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20ProofBPart2 : ((v20B).drop 2).take 1 = ((bits v20F v20.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofBPart4 : (((((v20B).drop 4).drop 4).drop 4).drop 4).take 4 = (((((bits (flags 20 v20) v20.2).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20ProofBPart3 : ((v20B).drop 3).take 1 = ((bits v20F v20.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofBPart5 : ((((((v20B).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = ((((((bits (flags 20 v20) v20.2).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20ProofBPart4 : ((v20B).drop 4).take 1 = ((bits v20F v20.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofBPart6 : (((((((v20B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 = (((((((bits (flags 20 v20) v20.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20ProofBPart5 : ((v20B).drop 5).take 1 = ((bits v20F v20.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofBPart7 : ((((((((v20B).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) = ((((((((bits (flags 20 v20) v20.2).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v20ProofBPart6 : ((v20B).drop 6).take 1 = ((bits v20F v20.2).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20ProofB : v20B = bits (flags 20 v20) v20.2 :=
-  joinRows 4 v20ProofBPart0 (joinRows 4 v20ProofBPart1 (joinRows 4 v20ProofBPart2 (joinRows 4 v20ProofBPart3 (joinRows 4 v20ProofBPart4 (joinRows 4 v20ProofBPart5 (joinRows 4 v20ProofBPart6 (v20ProofBPart7)))))))
+theorem v20ProofBPart7 : ((v20B).drop 7).take 1 = ((bits v20F v20.2).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart8 : ((v20B).drop 8).take 1 = ((bits v20F v20.2).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart9 : ((v20B).drop 9).take 1 = ((bits v20F v20.2).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart10 : ((v20B).drop 10).take 1 = ((bits v20F v20.2).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart11 : ((v20B).drop 11).take 1 = ((bits v20F v20.2).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart12 : ((v20B).drop 12).take 1 = ((bits v20F v20.2).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart13 : ((v20B).drop 13).take 1 = ((bits v20F v20.2).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart14 : ((v20B).drop 14).take 1 = ((bits v20F v20.2).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart15 : ((v20B).drop 15).take 1 = ((bits v20F v20.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart16 : ((v20B).drop 16).take 1 = ((bits v20F v20.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart17 : ((v20B).drop 17).take 1 = ((bits v20F v20.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart18 : ((v20B).drop 18).take 1 = ((bits v20F v20.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart19 : ((v20B).drop 19).take 1 = ((bits v20F v20.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart20 : ((v20B).drop 20).take 1 = ((bits v20F v20.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart21 : ((v20B).drop 21).take 1 = ((bits v20F v20.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart22 : ((v20B).drop 22).take 1 = ((bits v20F v20.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart23 : ((v20B).drop 23).take 1 = ((bits v20F v20.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart24 : ((v20B).drop 24).take 1 = ((bits v20F v20.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart25 : ((v20B).drop 25).take 1 = ((bits v20F v20.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart26 : ((v20B).drop 26).take 1 = ((bits v20F v20.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart27 : ((v20B).drop 27).take 1 = ((bits v20F v20.2).drop 27).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart28 : ((v20B).drop 28).take 1 = ((bits v20F v20.2).drop 28).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20ProofBPart29 : (v20B).drop 29 = (bits v20F v20.2).drop 29 := by decide +kernel
+theorem v20ProofB : v20B = bits (flags 20 v20) v20.2 := by
+  rw [← v20Fck]; exact joinAt 0 1 v20ProofBPart0 (joinAt 1 1 v20ProofBPart1 (joinAt 2 1 v20ProofBPart2 (joinAt 3 1 v20ProofBPart3 (joinAt 4 1 v20ProofBPart4 (joinAt 5 1 v20ProofBPart5 (joinAt 6 1 v20ProofBPart6 (joinAt 7 1 v20ProofBPart7 (joinAt 8 1 v20ProofBPart8 (joinAt 9 1 v20ProofBPart9 (joinAt 10 1 v20ProofBPart10 (joinAt 11 1 v20ProofBPart11 (joinAt 12 1 v20ProofBPart12 (joinAt 13 1 v20ProofBPart13 (joinAt 14 1 v20ProofBPart14 (joinAt 15 1 v20ProofBPart15 (joinAt 16 1 v20ProofBPart16 (joinAt 17 1 v20ProofBPart17 (joinAt 18 1 v20ProofBPart18 (joinAt 19 1 v20ProofBPart19 (joinAt 20 1 v20ProofBPart20 (joinAt 21 1 v20ProofBPart21 (joinAt 22 1 v20ProofBPart22 (joinAt 23 1 v20ProofBPart23 (joinAt 24 1 v20ProofBPart24 (joinAt 25 1 v20ProofBPart25 (joinAt 26 1 v20ProofBPart26 (joinAt 27 1 v20ProofBPart27 (joinAt 28 1 v20ProofBPart28 (v20ProofBPart29)))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1551,26 +2454,71 @@ theorem v20pair : v20t = (v20A, plus v20.2 v20B 0) := by decide +kernel
 theorem v20tok : v20t = twice 20 v20 := makeDouble v20ProofA v20ProofB v20pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20IndexPart0 : (bits (flags 20 v20) (basis (20+1))).take 4 = (v20.1).take 4 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20IndexPart1 : ((bits (flags 20 v20) (basis (20+1))).drop 4).take 4 = ((v20.1).drop 4).take 4 := by decide +kernel
+theorem v20IndexPart0 : ((bits v20F (basis (20+1))).drop 0).take 1 = ((v20.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20IndexPart2 : (((bits (flags 20 v20) (basis (20+1))).drop 4).drop 4).take 4 = (((v20.1).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20IndexPart1 : ((bits v20F (basis (20+1))).drop 1).take 1 = ((v20.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20IndexPart3 : ((((bits (flags 20 v20) (basis (20+1))).drop 4).drop 4).drop 4).take 4 = ((((v20.1).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20IndexPart2 : ((bits v20F (basis (20+1))).drop 2).take 1 = ((v20.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20IndexPart4 : (((((bits (flags 20 v20) (basis (20+1))).drop 4).drop 4).drop 4).drop 4).take 4 = (((((v20.1).drop 4).drop 4).drop 4).drop 4).take 4 := by decide +kernel
+theorem v20IndexPart3 : ((bits v20F (basis (20+1))).drop 3).take 1 = ((v20.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20IndexPart5 : ((((((bits (flags 20 v20) (basis (20+1))).drop 4).drop 4).drop 4).drop 4).drop 4) = ((((((v20.1).drop 4).drop 4).drop 4).drop 4).drop 4) := by decide +kernel
+theorem v20IndexPart4 : ((bits v20F (basis (20+1))).drop 4).take 1 = ((v20.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v20Index : bits (flags 20 v20) (basis (20+1)) = v20.1 :=
-  joinRows 4 v20IndexPart0 (joinRows 4 v20IndexPart1 (joinRows 4 v20IndexPart2 (joinRows 4 v20IndexPart3 (joinRows 4 v20IndexPart4 (v20IndexPart5)))))
+theorem v20IndexPart5 : ((bits v20F (basis (20+1))).drop 5).take 1 = ((v20.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart6 : ((bits v20F (basis (20+1))).drop 6).take 1 = ((v20.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart7 : ((bits v20F (basis (20+1))).drop 7).take 1 = ((v20.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart8 : ((bits v20F (basis (20+1))).drop 8).take 1 = ((v20.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart9 : ((bits v20F (basis (20+1))).drop 9).take 1 = ((v20.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart10 : ((bits v20F (basis (20+1))).drop 10).take 1 = ((v20.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart11 : ((bits v20F (basis (20+1))).drop 11).take 1 = ((v20.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart12 : ((bits v20F (basis (20+1))).drop 12).take 1 = ((v20.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart13 : ((bits v20F (basis (20+1))).drop 13).take 1 = ((v20.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart14 : ((bits v20F (basis (20+1))).drop 14).take 1 = ((v20.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart15 : ((bits v20F (basis (20+1))).drop 15).take 1 = ((v20.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart16 : ((bits v20F (basis (20+1))).drop 16).take 1 = ((v20.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart17 : ((bits v20F (basis (20+1))).drop 17).take 1 = ((v20.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart18 : ((bits v20F (basis (20+1))).drop 18).take 1 = ((v20.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart19 : ((bits v20F (basis (20+1))).drop 19).take 1 = ((v20.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v20IndexPart20 : (bits v20F (basis (20+1))).drop 20 = (v20.1).drop 20 := by decide +kernel
+theorem v20Index : bits (flags 20 v20) (basis (20+1)) = v20.1 := by
+  rw [← v20Fck]; exact joinAt 0 1 v20IndexPart0 (joinAt 1 1 v20IndexPart1 (joinAt 2 1 v20IndexPart2 (joinAt 3 1 v20IndexPart3 (joinAt 4 1 v20IndexPart4 (joinAt 5 1 v20IndexPart5 (joinAt 6 1 v20IndexPart6 (joinAt 7 1 v20IndexPart7 (joinAt 8 1 v20IndexPart8 (joinAt 9 1 v20IndexPart9 (joinAt 10 1 v20IndexPart10 (joinAt 11 1 v20IndexPart11 (joinAt 12 1 v20IndexPart12 (joinAt 13 1 v20IndexPart13 (joinAt 14 1 v20IndexPart14 (joinAt 15 1 v20IndexPart15 (joinAt 16 1 v20IndexPart16 (joinAt 17 1 v20IndexPart17 (joinAt 18 1 v20IndexPart18 (joinAt 19 1 v20IndexPart19 (v20IndexPart20))))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem v20ok : accurate 20 v20 := ⟨by decide +kernel, v20Index⟩
@@ -1594,70 +2542,178 @@ set_option maxRecDepth 8192 in
 def u21B : Rows := eval% bits (flags 21 u21) u21.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofAPart0 : ((u21A).drop 0).take 3 = ((bits (flags 21 u21) u21.1).drop 0).take 3 := by decide +kernel
+def u21F : Rows := eval% flags 21 u21
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofAPart1 : ((u21A).drop 3).take 3 = ((bits (flags 21 u21) u21.1).drop 3).take 3 := by decide +kernel
+theorem u21Fck : u21F = flags 21 u21 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofAPart2 : ((u21A).drop 6).take 3 = ((bits (flags 21 u21) u21.1).drop 6).take 3 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofAPart3 : ((u21A).drop 9).take 3 = ((bits (flags 21 u21) u21.1).drop 9).take 3 := by decide +kernel
+theorem u21ProofAPart0 : ((u21A).drop 0).take 1 = ((bits u21F u21.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofAPart4 : ((u21A).drop 12).take 3 = ((bits (flags 21 u21) u21.1).drop 12).take 3 := by decide +kernel
+theorem u21ProofAPart1 : ((u21A).drop 1).take 1 = ((bits u21F u21.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofAPart5 : ((u21A).drop 15).take 3 = ((bits (flags 21 u21) u21.1).drop 15).take 3 := by decide +kernel
+theorem u21ProofAPart2 : ((u21A).drop 2).take 1 = ((bits u21F u21.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofAPart6 : ((u21A).drop 18).take 3 = ((bits (flags 21 u21) u21.1).drop 18).take 3 := by decide +kernel
+theorem u21ProofAPart3 : ((u21A).drop 3).take 1 = ((bits u21F u21.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofAPart7 : ((u21A).drop 21) = ((bits (flags 21 u21) u21.1).drop 21) := by decide +kernel
+theorem u21ProofAPart4 : ((u21A).drop 4).take 1 = ((bits u21F u21.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofA : u21A = bits (flags 21 u21) u21.1 :=
-  joinAt 0 3 u21ProofAPart0 (joinAt 3 3 u21ProofAPart1 (joinAt 6 3 u21ProofAPart2 (joinAt 9 3 u21ProofAPart3 (joinAt 12 3 u21ProofAPart4 (joinAt 15 3 u21ProofAPart5 (joinAt 18 3 u21ProofAPart6 (u21ProofAPart7)))))))
+theorem u21ProofAPart5 : ((u21A).drop 5).take 1 = ((bits u21F u21.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart6 : ((u21A).drop 6).take 1 = ((bits u21F u21.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart7 : ((u21A).drop 7).take 1 = ((bits u21F u21.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart8 : ((u21A).drop 8).take 1 = ((bits u21F u21.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart9 : ((u21A).drop 9).take 1 = ((bits u21F u21.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart10 : ((u21A).drop 10).take 1 = ((bits u21F u21.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart11 : ((u21A).drop 11).take 1 = ((bits u21F u21.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart12 : ((u21A).drop 12).take 1 = ((bits u21F u21.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart13 : ((u21A).drop 13).take 1 = ((bits u21F u21.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart14 : ((u21A).drop 14).take 1 = ((bits u21F u21.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart15 : ((u21A).drop 15).take 1 = ((bits u21F u21.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart16 : ((u21A).drop 16).take 1 = ((bits u21F u21.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart17 : ((u21A).drop 17).take 1 = ((bits u21F u21.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart18 : ((u21A).drop 18).take 1 = ((bits u21F u21.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart19 : ((u21A).drop 19).take 1 = ((bits u21F u21.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart20 : ((u21A).drop 20).take 1 = ((bits u21F u21.1).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofAPart21 : (u21A).drop 21 = (bits u21F u21.1).drop 21 := by decide +kernel
+theorem u21ProofA : u21A = bits (flags 21 u21) u21.1 := by
+  rw [← u21Fck]; exact joinAt 0 1 u21ProofAPart0 (joinAt 1 1 u21ProofAPart1 (joinAt 2 1 u21ProofAPart2 (joinAt 3 1 u21ProofAPart3 (joinAt 4 1 u21ProofAPart4 (joinAt 5 1 u21ProofAPart5 (joinAt 6 1 u21ProofAPart6 (joinAt 7 1 u21ProofAPart7 (joinAt 8 1 u21ProofAPart8 (joinAt 9 1 u21ProofAPart9 (joinAt 10 1 u21ProofAPart10 (joinAt 11 1 u21ProofAPart11 (joinAt 12 1 u21ProofAPart12 (joinAt 13 1 u21ProofAPart13 (joinAt 14 1 u21ProofAPart14 (joinAt 15 1 u21ProofAPart15 (joinAt 16 1 u21ProofAPart16 (joinAt 17 1 u21ProofAPart17 (joinAt 18 1 u21ProofAPart18 (joinAt 19 1 u21ProofAPart19 (joinAt 20 1 u21ProofAPart20 (u21ProofAPart21)))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart0 : ((u21B).drop 0).take 3 = ((bits (flags 21 u21) u21.2).drop 0).take 3 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart1 : ((u21B).drop 3).take 3 = ((bits (flags 21 u21) u21.2).drop 3).take 3 := by decide +kernel
+theorem u21ProofBPart0 : ((u21B).drop 0).take 1 = ((bits u21F u21.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart2 : ((u21B).drop 6).take 3 = ((bits (flags 21 u21) u21.2).drop 6).take 3 := by decide +kernel
+theorem u21ProofBPart1 : ((u21B).drop 1).take 1 = ((bits u21F u21.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart3 : ((u21B).drop 9).take 3 = ((bits (flags 21 u21) u21.2).drop 9).take 3 := by decide +kernel
+theorem u21ProofBPart2 : ((u21B).drop 2).take 1 = ((bits u21F u21.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart4 : ((u21B).drop 12).take 3 = ((bits (flags 21 u21) u21.2).drop 12).take 3 := by decide +kernel
+theorem u21ProofBPart3 : ((u21B).drop 3).take 1 = ((bits u21F u21.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart5 : ((u21B).drop 15).take 3 = ((bits (flags 21 u21) u21.2).drop 15).take 3 := by decide +kernel
+theorem u21ProofBPart4 : ((u21B).drop 4).take 1 = ((bits u21F u21.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart6 : ((u21B).drop 18).take 3 = ((bits (flags 21 u21) u21.2).drop 18).take 3 := by decide +kernel
+theorem u21ProofBPart5 : ((u21B).drop 5).take 1 = ((bits u21F u21.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart7 : ((u21B).drop 21).take 3 = ((bits (flags 21 u21) u21.2).drop 21).take 3 := by decide +kernel
+theorem u21ProofBPart6 : ((u21B).drop 6).take 1 = ((bits u21F u21.2).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart8 : ((u21B).drop 24).take 3 = ((bits (flags 21 u21) u21.2).drop 24).take 3 := by decide +kernel
+theorem u21ProofBPart7 : ((u21B).drop 7).take 1 = ((bits u21F u21.2).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart9 : ((u21B).drop 27).take 3 = ((bits (flags 21 u21) u21.2).drop 27).take 3 := by decide +kernel
+theorem u21ProofBPart8 : ((u21B).drop 8).take 1 = ((bits u21F u21.2).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofBPart10 : ((u21B).drop 30) = ((bits (flags 21 u21) u21.2).drop 30) := by decide +kernel
+theorem u21ProofBPart9 : ((u21B).drop 9).take 1 = ((bits u21F u21.2).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21ProofB : u21B = bits (flags 21 u21) u21.2 :=
-  joinAt 0 3 u21ProofBPart0 (joinAt 3 3 u21ProofBPart1 (joinAt 6 3 u21ProofBPart2 (joinAt 9 3 u21ProofBPart3 (joinAt 12 3 u21ProofBPart4 (joinAt 15 3 u21ProofBPart5 (joinAt 18 3 u21ProofBPart6 (joinAt 21 3 u21ProofBPart7 (joinAt 24 3 u21ProofBPart8 (joinAt 27 3 u21ProofBPart9 (u21ProofBPart10))))))))))
+theorem u21ProofBPart10 : ((u21B).drop 10).take 1 = ((bits u21F u21.2).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart11 : ((u21B).drop 11).take 1 = ((bits u21F u21.2).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart12 : ((u21B).drop 12).take 1 = ((bits u21F u21.2).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart13 : ((u21B).drop 13).take 1 = ((bits u21F u21.2).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart14 : ((u21B).drop 14).take 1 = ((bits u21F u21.2).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart15 : ((u21B).drop 15).take 1 = ((bits u21F u21.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart16 : ((u21B).drop 16).take 1 = ((bits u21F u21.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart17 : ((u21B).drop 17).take 1 = ((bits u21F u21.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart18 : ((u21B).drop 18).take 1 = ((bits u21F u21.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart19 : ((u21B).drop 19).take 1 = ((bits u21F u21.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart20 : ((u21B).drop 20).take 1 = ((bits u21F u21.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart21 : ((u21B).drop 21).take 1 = ((bits u21F u21.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart22 : ((u21B).drop 22).take 1 = ((bits u21F u21.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart23 : ((u21B).drop 23).take 1 = ((bits u21F u21.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart24 : ((u21B).drop 24).take 1 = ((bits u21F u21.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart25 : ((u21B).drop 25).take 1 = ((bits u21F u21.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart26 : ((u21B).drop 26).take 1 = ((bits u21F u21.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart27 : ((u21B).drop 27).take 1 = ((bits u21F u21.2).drop 27).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart28 : ((u21B).drop 28).take 1 = ((bits u21F u21.2).drop 28).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart29 : ((u21B).drop 29).take 1 = ((bits u21F u21.2).drop 29).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21ProofBPart30 : (u21B).drop 30 = (bits u21F u21.2).drop 30 := by decide +kernel
+theorem u21ProofB : u21B = bits (flags 21 u21) u21.2 := by
+  rw [← u21Fck]; exact joinAt 0 1 u21ProofBPart0 (joinAt 1 1 u21ProofBPart1 (joinAt 2 1 u21ProofBPart2 (joinAt 3 1 u21ProofBPart3 (joinAt 4 1 u21ProofBPart4 (joinAt 5 1 u21ProofBPart5 (joinAt 6 1 u21ProofBPart6 (joinAt 7 1 u21ProofBPart7 (joinAt 8 1 u21ProofBPart8 (joinAt 9 1 u21ProofBPart9 (joinAt 10 1 u21ProofBPart10 (joinAt 11 1 u21ProofBPart11 (joinAt 12 1 u21ProofBPart12 (joinAt 13 1 u21ProofBPart13 (joinAt 14 1 u21ProofBPart14 (joinAt 15 1 u21ProofBPart15 (joinAt 16 1 u21ProofBPart16 (joinAt 17 1 u21ProofBPart17 (joinAt 18 1 u21ProofBPart18 (joinAt 19 1 u21ProofBPart19 (joinAt 20 1 u21ProofBPart20 (joinAt 21 1 u21ProofBPart21 (joinAt 22 1 u21ProofBPart22 (joinAt 23 1 u21ProofBPart23 (joinAt 24 1 u21ProofBPart24 (joinAt 25 1 u21ProofBPart25 (joinAt 26 1 u21ProofBPart26 (joinAt 27 1 u21ProofBPart27 (joinAt 28 1 u21ProofBPart28 (joinAt 29 1 u21ProofBPart29 (u21ProofBPart30))))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1668,32 +2724,74 @@ theorem u21pair : u21t = (u21A, plus u21.2 u21B 0) := by decide +kernel
 theorem u21tok : u21t = twice 21 u21 := makeDouble u21ProofA u21ProofB u21pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21IndexPart0 : ((bits (flags 21 u21) (basis (21+1))).drop 0).take 3 = ((u21.1).drop 0).take 3 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21IndexPart1 : ((bits (flags 21 u21) (basis (21+1))).drop 3).take 3 = ((u21.1).drop 3).take 3 := by decide +kernel
+theorem u21IndexPart0 : ((bits u21F (basis (21+1))).drop 0).take 1 = ((u21.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21IndexPart2 : ((bits (flags 21 u21) (basis (21+1))).drop 6).take 3 = ((u21.1).drop 6).take 3 := by decide +kernel
+theorem u21IndexPart1 : ((bits u21F (basis (21+1))).drop 1).take 1 = ((u21.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21IndexPart3 : ((bits (flags 21 u21) (basis (21+1))).drop 9).take 3 = ((u21.1).drop 9).take 3 := by decide +kernel
+theorem u21IndexPart2 : ((bits u21F (basis (21+1))).drop 2).take 1 = ((u21.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21IndexPart4 : ((bits (flags 21 u21) (basis (21+1))).drop 12).take 3 = ((u21.1).drop 12).take 3 := by decide +kernel
+theorem u21IndexPart3 : ((bits u21F (basis (21+1))).drop 3).take 1 = ((u21.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21IndexPart5 : ((bits (flags 21 u21) (basis (21+1))).drop 15).take 3 = ((u21.1).drop 15).take 3 := by decide +kernel
+theorem u21IndexPart4 : ((bits u21F (basis (21+1))).drop 4).take 1 = ((u21.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21IndexPart6 : ((bits (flags 21 u21) (basis (21+1))).drop 18).take 3 = ((u21.1).drop 18).take 3 := by decide +kernel
+theorem u21IndexPart5 : ((bits u21F (basis (21+1))).drop 5).take 1 = ((u21.1).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21IndexPart7 : ((bits (flags 21 u21) (basis (21+1))).drop 21) = ((u21.1).drop 21) := by decide +kernel
+theorem u21IndexPart6 : ((bits u21F (basis (21+1))).drop 6).take 1 = ((u21.1).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u21Index : bits (flags 21 u21) (basis (21+1)) = u21.1 :=
-  joinAt 0 3 u21IndexPart0 (joinAt 3 3 u21IndexPart1 (joinAt 6 3 u21IndexPart2 (joinAt 9 3 u21IndexPart3 (joinAt 12 3 u21IndexPart4 (joinAt 15 3 u21IndexPart5 (joinAt 18 3 u21IndexPart6 (u21IndexPart7)))))))
+theorem u21IndexPart7 : ((bits u21F (basis (21+1))).drop 7).take 1 = ((u21.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart8 : ((bits u21F (basis (21+1))).drop 8).take 1 = ((u21.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart9 : ((bits u21F (basis (21+1))).drop 9).take 1 = ((u21.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart10 : ((bits u21F (basis (21+1))).drop 10).take 1 = ((u21.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart11 : ((bits u21F (basis (21+1))).drop 11).take 1 = ((u21.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart12 : ((bits u21F (basis (21+1))).drop 12).take 1 = ((u21.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart13 : ((bits u21F (basis (21+1))).drop 13).take 1 = ((u21.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart14 : ((bits u21F (basis (21+1))).drop 14).take 1 = ((u21.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart15 : ((bits u21F (basis (21+1))).drop 15).take 1 = ((u21.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart16 : ((bits u21F (basis (21+1))).drop 16).take 1 = ((u21.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart17 : ((bits u21F (basis (21+1))).drop 17).take 1 = ((u21.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart18 : ((bits u21F (basis (21+1))).drop 18).take 1 = ((u21.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart19 : ((bits u21F (basis (21+1))).drop 19).take 1 = ((u21.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart20 : ((bits u21F (basis (21+1))).drop 20).take 1 = ((u21.1).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u21IndexPart21 : (bits u21F (basis (21+1))).drop 21 = (u21.1).drop 21 := by decide +kernel
+theorem u21Index : bits (flags 21 u21) (basis (21+1)) = u21.1 := by
+  rw [← u21Fck]; exact joinAt 0 1 u21IndexPart0 (joinAt 1 1 u21IndexPart1 (joinAt 2 1 u21IndexPart2 (joinAt 3 1 u21IndexPart3 (joinAt 4 1 u21IndexPart4 (joinAt 5 1 u21IndexPart5 (joinAt 6 1 u21IndexPart6 (joinAt 7 1 u21IndexPart7 (joinAt 8 1 u21IndexPart8 (joinAt 9 1 u21IndexPart9 (joinAt 10 1 u21IndexPart10 (joinAt 11 1 u21IndexPart11 (joinAt 12 1 u21IndexPart12 (joinAt 13 1 u21IndexPart13 (joinAt 14 1 u21IndexPart14 (joinAt 15 1 u21IndexPart15 (joinAt 16 1 u21IndexPart16 (joinAt 17 1 u21IndexPart17 (joinAt 18 1 u21IndexPart18 (joinAt 19 1 u21IndexPart19 (joinAt 20 1 u21IndexPart20 (u21IndexPart21)))))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem u21ok : accurate 21 u21 := ⟨by decide +kernel, u21Index⟩
@@ -1705,70 +2803,178 @@ set_option maxRecDepth 8192 in
 def v21B : Rows := eval% bits (flags 21 v21) v21.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofAPart0 : ((v21A).drop 0).take 3 = ((bits (flags 21 v21) v21.1).drop 0).take 3 := by decide +kernel
+def v21F : Rows := eval% flags 21 v21
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofAPart1 : ((v21A).drop 3).take 3 = ((bits (flags 21 v21) v21.1).drop 3).take 3 := by decide +kernel
+theorem v21Fck : v21F = flags 21 v21 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofAPart2 : ((v21A).drop 6).take 3 = ((bits (flags 21 v21) v21.1).drop 6).take 3 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofAPart3 : ((v21A).drop 9).take 3 = ((bits (flags 21 v21) v21.1).drop 9).take 3 := by decide +kernel
+theorem v21ProofAPart0 : ((v21A).drop 0).take 1 = ((bits v21F v21.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofAPart4 : ((v21A).drop 12).take 3 = ((bits (flags 21 v21) v21.1).drop 12).take 3 := by decide +kernel
+theorem v21ProofAPart1 : ((v21A).drop 1).take 1 = ((bits v21F v21.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofAPart5 : ((v21A).drop 15).take 3 = ((bits (flags 21 v21) v21.1).drop 15).take 3 := by decide +kernel
+theorem v21ProofAPart2 : ((v21A).drop 2).take 1 = ((bits v21F v21.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofAPart6 : ((v21A).drop 18).take 3 = ((bits (flags 21 v21) v21.1).drop 18).take 3 := by decide +kernel
+theorem v21ProofAPart3 : ((v21A).drop 3).take 1 = ((bits v21F v21.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofAPart7 : ((v21A).drop 21) = ((bits (flags 21 v21) v21.1).drop 21) := by decide +kernel
+theorem v21ProofAPart4 : ((v21A).drop 4).take 1 = ((bits v21F v21.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofA : v21A = bits (flags 21 v21) v21.1 :=
-  joinAt 0 3 v21ProofAPart0 (joinAt 3 3 v21ProofAPart1 (joinAt 6 3 v21ProofAPart2 (joinAt 9 3 v21ProofAPart3 (joinAt 12 3 v21ProofAPart4 (joinAt 15 3 v21ProofAPart5 (joinAt 18 3 v21ProofAPart6 (v21ProofAPart7)))))))
+theorem v21ProofAPart5 : ((v21A).drop 5).take 1 = ((bits v21F v21.1).drop 5).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart6 : ((v21A).drop 6).take 1 = ((bits v21F v21.1).drop 6).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart7 : ((v21A).drop 7).take 1 = ((bits v21F v21.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart8 : ((v21A).drop 8).take 1 = ((bits v21F v21.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart9 : ((v21A).drop 9).take 1 = ((bits v21F v21.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart10 : ((v21A).drop 10).take 1 = ((bits v21F v21.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart11 : ((v21A).drop 11).take 1 = ((bits v21F v21.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart12 : ((v21A).drop 12).take 1 = ((bits v21F v21.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart13 : ((v21A).drop 13).take 1 = ((bits v21F v21.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart14 : ((v21A).drop 14).take 1 = ((bits v21F v21.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart15 : ((v21A).drop 15).take 1 = ((bits v21F v21.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart16 : ((v21A).drop 16).take 1 = ((bits v21F v21.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart17 : ((v21A).drop 17).take 1 = ((bits v21F v21.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart18 : ((v21A).drop 18).take 1 = ((bits v21F v21.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart19 : ((v21A).drop 19).take 1 = ((bits v21F v21.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart20 : ((v21A).drop 20).take 1 = ((bits v21F v21.1).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofAPart21 : (v21A).drop 21 = (bits v21F v21.1).drop 21 := by decide +kernel
+theorem v21ProofA : v21A = bits (flags 21 v21) v21.1 := by
+  rw [← v21Fck]; exact joinAt 0 1 v21ProofAPart0 (joinAt 1 1 v21ProofAPart1 (joinAt 2 1 v21ProofAPart2 (joinAt 3 1 v21ProofAPart3 (joinAt 4 1 v21ProofAPart4 (joinAt 5 1 v21ProofAPart5 (joinAt 6 1 v21ProofAPart6 (joinAt 7 1 v21ProofAPart7 (joinAt 8 1 v21ProofAPart8 (joinAt 9 1 v21ProofAPart9 (joinAt 10 1 v21ProofAPart10 (joinAt 11 1 v21ProofAPart11 (joinAt 12 1 v21ProofAPart12 (joinAt 13 1 v21ProofAPart13 (joinAt 14 1 v21ProofAPart14 (joinAt 15 1 v21ProofAPart15 (joinAt 16 1 v21ProofAPart16 (joinAt 17 1 v21ProofAPart17 (joinAt 18 1 v21ProofAPart18 (joinAt 19 1 v21ProofAPart19 (joinAt 20 1 v21ProofAPart20 (v21ProofAPart21)))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart0 : ((v21B).drop 0).take 3 = ((bits (flags 21 v21) v21.2).drop 0).take 3 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart1 : ((v21B).drop 3).take 3 = ((bits (flags 21 v21) v21.2).drop 3).take 3 := by decide +kernel
+theorem v21ProofBPart0 : ((v21B).drop 0).take 1 = ((bits v21F v21.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart2 : ((v21B).drop 6).take 3 = ((bits (flags 21 v21) v21.2).drop 6).take 3 := by decide +kernel
+theorem v21ProofBPart1 : ((v21B).drop 1).take 1 = ((bits v21F v21.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart3 : ((v21B).drop 9).take 3 = ((bits (flags 21 v21) v21.2).drop 9).take 3 := by decide +kernel
+theorem v21ProofBPart2 : ((v21B).drop 2).take 1 = ((bits v21F v21.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart4 : ((v21B).drop 12).take 3 = ((bits (flags 21 v21) v21.2).drop 12).take 3 := by decide +kernel
+theorem v21ProofBPart3 : ((v21B).drop 3).take 1 = ((bits v21F v21.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart5 : ((v21B).drop 15).take 3 = ((bits (flags 21 v21) v21.2).drop 15).take 3 := by decide +kernel
+theorem v21ProofBPart4 : ((v21B).drop 4).take 1 = ((bits v21F v21.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart6 : ((v21B).drop 18).take 3 = ((bits (flags 21 v21) v21.2).drop 18).take 3 := by decide +kernel
+theorem v21ProofBPart5 : ((v21B).drop 5).take 1 = ((bits v21F v21.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart7 : ((v21B).drop 21).take 3 = ((bits (flags 21 v21) v21.2).drop 21).take 3 := by decide +kernel
+theorem v21ProofBPart6 : ((v21B).drop 6).take 1 = ((bits v21F v21.2).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart8 : ((v21B).drop 24).take 3 = ((bits (flags 21 v21) v21.2).drop 24).take 3 := by decide +kernel
+theorem v21ProofBPart7 : ((v21B).drop 7).take 1 = ((bits v21F v21.2).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart9 : ((v21B).drop 27).take 3 = ((bits (flags 21 v21) v21.2).drop 27).take 3 := by decide +kernel
+theorem v21ProofBPart8 : ((v21B).drop 8).take 1 = ((bits v21F v21.2).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofBPart10 : ((v21B).drop 30) = ((bits (flags 21 v21) v21.2).drop 30) := by decide +kernel
+theorem v21ProofBPart9 : ((v21B).drop 9).take 1 = ((bits v21F v21.2).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21ProofB : v21B = bits (flags 21 v21) v21.2 :=
-  joinAt 0 3 v21ProofBPart0 (joinAt 3 3 v21ProofBPart1 (joinAt 6 3 v21ProofBPart2 (joinAt 9 3 v21ProofBPart3 (joinAt 12 3 v21ProofBPart4 (joinAt 15 3 v21ProofBPart5 (joinAt 18 3 v21ProofBPart6 (joinAt 21 3 v21ProofBPart7 (joinAt 24 3 v21ProofBPart8 (joinAt 27 3 v21ProofBPart9 (v21ProofBPart10))))))))))
+theorem v21ProofBPart10 : ((v21B).drop 10).take 1 = ((bits v21F v21.2).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart11 : ((v21B).drop 11).take 1 = ((bits v21F v21.2).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart12 : ((v21B).drop 12).take 1 = ((bits v21F v21.2).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart13 : ((v21B).drop 13).take 1 = ((bits v21F v21.2).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart14 : ((v21B).drop 14).take 1 = ((bits v21F v21.2).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart15 : ((v21B).drop 15).take 1 = ((bits v21F v21.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart16 : ((v21B).drop 16).take 1 = ((bits v21F v21.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart17 : ((v21B).drop 17).take 1 = ((bits v21F v21.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart18 : ((v21B).drop 18).take 1 = ((bits v21F v21.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart19 : ((v21B).drop 19).take 1 = ((bits v21F v21.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart20 : ((v21B).drop 20).take 1 = ((bits v21F v21.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart21 : ((v21B).drop 21).take 1 = ((bits v21F v21.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart22 : ((v21B).drop 22).take 1 = ((bits v21F v21.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart23 : ((v21B).drop 23).take 1 = ((bits v21F v21.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart24 : ((v21B).drop 24).take 1 = ((bits v21F v21.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart25 : ((v21B).drop 25).take 1 = ((bits v21F v21.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart26 : ((v21B).drop 26).take 1 = ((bits v21F v21.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart27 : ((v21B).drop 27).take 1 = ((bits v21F v21.2).drop 27).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart28 : ((v21B).drop 28).take 1 = ((bits v21F v21.2).drop 28).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart29 : ((v21B).drop 29).take 1 = ((bits v21F v21.2).drop 29).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21ProofBPart30 : (v21B).drop 30 = (bits v21F v21.2).drop 30 := by decide +kernel
+theorem v21ProofB : v21B = bits (flags 21 v21) v21.2 := by
+  rw [← v21Fck]; exact joinAt 0 1 v21ProofBPart0 (joinAt 1 1 v21ProofBPart1 (joinAt 2 1 v21ProofBPart2 (joinAt 3 1 v21ProofBPart3 (joinAt 4 1 v21ProofBPart4 (joinAt 5 1 v21ProofBPart5 (joinAt 6 1 v21ProofBPart6 (joinAt 7 1 v21ProofBPart7 (joinAt 8 1 v21ProofBPart8 (joinAt 9 1 v21ProofBPart9 (joinAt 10 1 v21ProofBPart10 (joinAt 11 1 v21ProofBPart11 (joinAt 12 1 v21ProofBPart12 (joinAt 13 1 v21ProofBPart13 (joinAt 14 1 v21ProofBPart14 (joinAt 15 1 v21ProofBPart15 (joinAt 16 1 v21ProofBPart16 (joinAt 17 1 v21ProofBPart17 (joinAt 18 1 v21ProofBPart18 (joinAt 19 1 v21ProofBPart19 (joinAt 20 1 v21ProofBPart20 (joinAt 21 1 v21ProofBPart21 (joinAt 22 1 v21ProofBPart22 (joinAt 23 1 v21ProofBPart23 (joinAt 24 1 v21ProofBPart24 (joinAt 25 1 v21ProofBPart25 (joinAt 26 1 v21ProofBPart26 (joinAt 27 1 v21ProofBPart27 (joinAt 28 1 v21ProofBPart28 (joinAt 29 1 v21ProofBPart29 (v21ProofBPart30))))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1779,32 +2985,74 @@ theorem v21pair : v21t = (v21A, plus v21.2 v21B 0) := by decide +kernel
 theorem v21tok : v21t = twice 21 v21 := makeDouble v21ProofA v21ProofB v21pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21IndexPart0 : ((bits (flags 21 v21) (basis (21+1))).drop 0).take 3 = ((v21.1).drop 0).take 3 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21IndexPart1 : ((bits (flags 21 v21) (basis (21+1))).drop 3).take 3 = ((v21.1).drop 3).take 3 := by decide +kernel
+theorem v21IndexPart0 : ((bits v21F (basis (21+1))).drop 0).take 1 = ((v21.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21IndexPart2 : ((bits (flags 21 v21) (basis (21+1))).drop 6).take 3 = ((v21.1).drop 6).take 3 := by decide +kernel
+theorem v21IndexPart1 : ((bits v21F (basis (21+1))).drop 1).take 1 = ((v21.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21IndexPart3 : ((bits (flags 21 v21) (basis (21+1))).drop 9).take 3 = ((v21.1).drop 9).take 3 := by decide +kernel
+theorem v21IndexPart2 : ((bits v21F (basis (21+1))).drop 2).take 1 = ((v21.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21IndexPart4 : ((bits (flags 21 v21) (basis (21+1))).drop 12).take 3 = ((v21.1).drop 12).take 3 := by decide +kernel
+theorem v21IndexPart3 : ((bits v21F (basis (21+1))).drop 3).take 1 = ((v21.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21IndexPart5 : ((bits (flags 21 v21) (basis (21+1))).drop 15).take 3 = ((v21.1).drop 15).take 3 := by decide +kernel
+theorem v21IndexPart4 : ((bits v21F (basis (21+1))).drop 4).take 1 = ((v21.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21IndexPart6 : ((bits (flags 21 v21) (basis (21+1))).drop 18).take 3 = ((v21.1).drop 18).take 3 := by decide +kernel
+theorem v21IndexPart5 : ((bits v21F (basis (21+1))).drop 5).take 1 = ((v21.1).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21IndexPart7 : ((bits (flags 21 v21) (basis (21+1))).drop 21) = ((v21.1).drop 21) := by decide +kernel
+theorem v21IndexPart6 : ((bits v21F (basis (21+1))).drop 6).take 1 = ((v21.1).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v21Index : bits (flags 21 v21) (basis (21+1)) = v21.1 :=
-  joinAt 0 3 v21IndexPart0 (joinAt 3 3 v21IndexPart1 (joinAt 6 3 v21IndexPart2 (joinAt 9 3 v21IndexPart3 (joinAt 12 3 v21IndexPart4 (joinAt 15 3 v21IndexPart5 (joinAt 18 3 v21IndexPart6 (v21IndexPart7)))))))
+theorem v21IndexPart7 : ((bits v21F (basis (21+1))).drop 7).take 1 = ((v21.1).drop 7).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart8 : ((bits v21F (basis (21+1))).drop 8).take 1 = ((v21.1).drop 8).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart9 : ((bits v21F (basis (21+1))).drop 9).take 1 = ((v21.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart10 : ((bits v21F (basis (21+1))).drop 10).take 1 = ((v21.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart11 : ((bits v21F (basis (21+1))).drop 11).take 1 = ((v21.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart12 : ((bits v21F (basis (21+1))).drop 12).take 1 = ((v21.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart13 : ((bits v21F (basis (21+1))).drop 13).take 1 = ((v21.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart14 : ((bits v21F (basis (21+1))).drop 14).take 1 = ((v21.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart15 : ((bits v21F (basis (21+1))).drop 15).take 1 = ((v21.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart16 : ((bits v21F (basis (21+1))).drop 16).take 1 = ((v21.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart17 : ((bits v21F (basis (21+1))).drop 17).take 1 = ((v21.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart18 : ((bits v21F (basis (21+1))).drop 18).take 1 = ((v21.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart19 : ((bits v21F (basis (21+1))).drop 19).take 1 = ((v21.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart20 : ((bits v21F (basis (21+1))).drop 20).take 1 = ((v21.1).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v21IndexPart21 : (bits v21F (basis (21+1))).drop 21 = (v21.1).drop 21 := by decide +kernel
+theorem v21Index : bits (flags 21 v21) (basis (21+1)) = v21.1 := by
+  rw [← v21Fck]; exact joinAt 0 1 v21IndexPart0 (joinAt 1 1 v21IndexPart1 (joinAt 2 1 v21IndexPart2 (joinAt 3 1 v21IndexPart3 (joinAt 4 1 v21IndexPart4 (joinAt 5 1 v21IndexPart5 (joinAt 6 1 v21IndexPart6 (joinAt 7 1 v21IndexPart7 (joinAt 8 1 v21IndexPart8 (joinAt 9 1 v21IndexPart9 (joinAt 10 1 v21IndexPart10 (joinAt 11 1 v21IndexPart11 (joinAt 12 1 v21IndexPart12 (joinAt 13 1 v21IndexPart13 (joinAt 14 1 v21IndexPart14 (joinAt 15 1 v21IndexPart15 (joinAt 16 1 v21IndexPart16 (joinAt 17 1 v21IndexPart17 (joinAt 18 1 v21IndexPart18 (joinAt 19 1 v21IndexPart19 (joinAt 20 1 v21IndexPart20 (v21IndexPart21)))))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem v21ok : accurate 21 v21 := ⟨by decide +kernel, v21Index⟩
@@ -1828,97 +3076,184 @@ set_option maxRecDepth 8192 in
 def u22B : Rows := eval% bits (flags 22 u22) u22.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart0 : ((u22A).drop 0).take 2 = ((bits (flags 22 u22) u22.1).drop 0).take 2 := by decide +kernel
+def u22F : Rows := eval% flags 22 u22
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart1 : ((u22A).drop 2).take 2 = ((bits (flags 22 u22) u22.1).drop 2).take 2 := by decide +kernel
+theorem u22Fck : u22F = flags 22 u22 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart2 : ((u22A).drop 4).take 2 = ((bits (flags 22 u22) u22.1).drop 4).take 2 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart3 : ((u22A).drop 6).take 2 = ((bits (flags 22 u22) u22.1).drop 6).take 2 := by decide +kernel
+theorem u22ProofAPart0 : ((u22A).drop 0).take 1 = ((bits u22F u22.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart4 : ((u22A).drop 8).take 2 = ((bits (flags 22 u22) u22.1).drop 8).take 2 := by decide +kernel
+theorem u22ProofAPart1 : ((u22A).drop 1).take 1 = ((bits u22F u22.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart5 : ((u22A).drop 10).take 2 = ((bits (flags 22 u22) u22.1).drop 10).take 2 := by decide +kernel
+theorem u22ProofAPart2 : ((u22A).drop 2).take 1 = ((bits u22F u22.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart6 : ((u22A).drop 12).take 2 = ((bits (flags 22 u22) u22.1).drop 12).take 2 := by decide +kernel
+theorem u22ProofAPart3 : ((u22A).drop 3).take 1 = ((bits u22F u22.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart7 : ((u22A).drop 14).take 2 = ((bits (flags 22 u22) u22.1).drop 14).take 2 := by decide +kernel
+theorem u22ProofAPart4 : ((u22A).drop 4).take 1 = ((bits u22F u22.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart8 : ((u22A).drop 16).take 2 = ((bits (flags 22 u22) u22.1).drop 16).take 2 := by decide +kernel
+theorem u22ProofAPart5 : ((u22A).drop 5).take 1 = ((bits u22F u22.1).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart9 : ((u22A).drop 18).take 2 = ((bits (flags 22 u22) u22.1).drop 18).take 2 := by decide +kernel
+theorem u22ProofAPart6 : ((u22A).drop 6).take 1 = ((bits u22F u22.1).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart10 : ((u22A).drop 20).take 2 = ((bits (flags 22 u22) u22.1).drop 20).take 2 := by decide +kernel
+theorem u22ProofAPart7 : ((u22A).drop 7).take 1 = ((bits u22F u22.1).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofAPart11 : ((u22A).drop 22) = ((bits (flags 22 u22) u22.1).drop 22) := by decide +kernel
+theorem u22ProofAPart8 : ((u22A).drop 8).take 1 = ((bits u22F u22.1).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofA : u22A = bits (flags 22 u22) u22.1 :=
-  joinAt 0 2 u22ProofAPart0 (joinAt 2 2 u22ProofAPart1 (joinAt 4 2 u22ProofAPart2 (joinAt 6 2 u22ProofAPart3 (joinAt 8 2 u22ProofAPart4 (joinAt 10 2 u22ProofAPart5 (joinAt 12 2 u22ProofAPart6 (joinAt 14 2 u22ProofAPart7 (joinAt 16 2 u22ProofAPart8 (joinAt 18 2 u22ProofAPart9 (joinAt 20 2 u22ProofAPart10 (u22ProofAPart11)))))))))))
+theorem u22ProofAPart9 : ((u22A).drop 9).take 1 = ((bits u22F u22.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart10 : ((u22A).drop 10).take 1 = ((bits u22F u22.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart11 : ((u22A).drop 11).take 1 = ((bits u22F u22.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart12 : ((u22A).drop 12).take 1 = ((bits u22F u22.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart13 : ((u22A).drop 13).take 1 = ((bits u22F u22.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart14 : ((u22A).drop 14).take 1 = ((bits u22F u22.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart15 : ((u22A).drop 15).take 1 = ((bits u22F u22.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart16 : ((u22A).drop 16).take 1 = ((bits u22F u22.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart17 : ((u22A).drop 17).take 1 = ((bits u22F u22.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart18 : ((u22A).drop 18).take 1 = ((bits u22F u22.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart19 : ((u22A).drop 19).take 1 = ((bits u22F u22.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart20 : ((u22A).drop 20).take 1 = ((bits u22F u22.1).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart21 : ((u22A).drop 21).take 1 = ((bits u22F u22.1).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofAPart22 : (u22A).drop 22 = (bits u22F u22.1).drop 22 := by decide +kernel
+theorem u22ProofA : u22A = bits (flags 22 u22) u22.1 := by
+  rw [← u22Fck]; exact joinAt 0 1 u22ProofAPart0 (joinAt 1 1 u22ProofAPart1 (joinAt 2 1 u22ProofAPart2 (joinAt 3 1 u22ProofAPart3 (joinAt 4 1 u22ProofAPart4 (joinAt 5 1 u22ProofAPart5 (joinAt 6 1 u22ProofAPart6 (joinAt 7 1 u22ProofAPart7 (joinAt 8 1 u22ProofAPart8 (joinAt 9 1 u22ProofAPart9 (joinAt 10 1 u22ProofAPart10 (joinAt 11 1 u22ProofAPart11 (joinAt 12 1 u22ProofAPart12 (joinAt 13 1 u22ProofAPart13 (joinAt 14 1 u22ProofAPart14 (joinAt 15 1 u22ProofAPart15 (joinAt 16 1 u22ProofAPart16 (joinAt 17 1 u22ProofAPart17 (joinAt 18 1 u22ProofAPart18 (joinAt 19 1 u22ProofAPart19 (joinAt 20 1 u22ProofAPart20 (joinAt 21 1 u22ProofAPart21 (u22ProofAPart22))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart0 : ((u22B).drop 0).take 2 = ((bits (flags 22 u22) u22.2).drop 0).take 2 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart1 : ((u22B).drop 2).take 2 = ((bits (flags 22 u22) u22.2).drop 2).take 2 := by decide +kernel
+theorem u22ProofBPart0 : ((u22B).drop 0).take 1 = ((bits u22F u22.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart2 : ((u22B).drop 4).take 2 = ((bits (flags 22 u22) u22.2).drop 4).take 2 := by decide +kernel
+theorem u22ProofBPart1 : ((u22B).drop 1).take 1 = ((bits u22F u22.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart3 : ((u22B).drop 6).take 2 = ((bits (flags 22 u22) u22.2).drop 6).take 2 := by decide +kernel
+theorem u22ProofBPart2 : ((u22B).drop 2).take 1 = ((bits u22F u22.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart4 : ((u22B).drop 8).take 2 = ((bits (flags 22 u22) u22.2).drop 8).take 2 := by decide +kernel
+theorem u22ProofBPart3 : ((u22B).drop 3).take 1 = ((bits u22F u22.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart5 : ((u22B).drop 10).take 2 = ((bits (flags 22 u22) u22.2).drop 10).take 2 := by decide +kernel
+theorem u22ProofBPart4 : ((u22B).drop 4).take 1 = ((bits u22F u22.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart6 : ((u22B).drop 12).take 2 = ((bits (flags 22 u22) u22.2).drop 12).take 2 := by decide +kernel
+theorem u22ProofBPart5 : ((u22B).drop 5).take 1 = ((bits u22F u22.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart7 : ((u22B).drop 14).take 2 = ((bits (flags 22 u22) u22.2).drop 14).take 2 := by decide +kernel
+theorem u22ProofBPart6 : ((u22B).drop 6).take 1 = ((bits u22F u22.2).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart8 : ((u22B).drop 16).take 2 = ((bits (flags 22 u22) u22.2).drop 16).take 2 := by decide +kernel
+theorem u22ProofBPart7 : ((u22B).drop 7).take 1 = ((bits u22F u22.2).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart9 : ((u22B).drop 18).take 2 = ((bits (flags 22 u22) u22.2).drop 18).take 2 := by decide +kernel
+theorem u22ProofBPart8 : ((u22B).drop 8).take 1 = ((bits u22F u22.2).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart10 : ((u22B).drop 20).take 2 = ((bits (flags 22 u22) u22.2).drop 20).take 2 := by decide +kernel
+theorem u22ProofBPart9 : ((u22B).drop 9).take 1 = ((bits u22F u22.2).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart11 : ((u22B).drop 22).take 2 = ((bits (flags 22 u22) u22.2).drop 22).take 2 := by decide +kernel
+theorem u22ProofBPart10 : ((u22B).drop 10).take 1 = ((bits u22F u22.2).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart12 : ((u22B).drop 24).take 2 = ((bits (flags 22 u22) u22.2).drop 24).take 2 := by decide +kernel
+theorem u22ProofBPart11 : ((u22B).drop 11).take 1 = ((bits u22F u22.2).drop 11).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart13 : ((u22B).drop 26).take 2 = ((bits (flags 22 u22) u22.2).drop 26).take 2 := by decide +kernel
+theorem u22ProofBPart12 : ((u22B).drop 12).take 1 = ((bits u22F u22.2).drop 12).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart14 : ((u22B).drop 28).take 2 = ((bits (flags 22 u22) u22.2).drop 28).take 2 := by decide +kernel
+theorem u22ProofBPart13 : ((u22B).drop 13).take 1 = ((bits u22F u22.2).drop 13).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofBPart15 : ((u22B).drop 30) = ((bits (flags 22 u22) u22.2).drop 30) := by decide +kernel
+theorem u22ProofBPart14 : ((u22B).drop 14).take 1 = ((bits u22F u22.2).drop 14).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22ProofB : u22B = bits (flags 22 u22) u22.2 :=
-  joinAt 0 2 u22ProofBPart0 (joinAt 2 2 u22ProofBPart1 (joinAt 4 2 u22ProofBPart2 (joinAt 6 2 u22ProofBPart3 (joinAt 8 2 u22ProofBPart4 (joinAt 10 2 u22ProofBPart5 (joinAt 12 2 u22ProofBPart6 (joinAt 14 2 u22ProofBPart7 (joinAt 16 2 u22ProofBPart8 (joinAt 18 2 u22ProofBPart9 (joinAt 20 2 u22ProofBPart10 (joinAt 22 2 u22ProofBPart11 (joinAt 24 2 u22ProofBPart12 (joinAt 26 2 u22ProofBPart13 (joinAt 28 2 u22ProofBPart14 (u22ProofBPart15)))))))))))))))
+theorem u22ProofBPart15 : ((u22B).drop 15).take 1 = ((bits u22F u22.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart16 : ((u22B).drop 16).take 1 = ((bits u22F u22.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart17 : ((u22B).drop 17).take 1 = ((bits u22F u22.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart18 : ((u22B).drop 18).take 1 = ((bits u22F u22.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart19 : ((u22B).drop 19).take 1 = ((bits u22F u22.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart20 : ((u22B).drop 20).take 1 = ((bits u22F u22.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart21 : ((u22B).drop 21).take 1 = ((bits u22F u22.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart22 : ((u22B).drop 22).take 1 = ((bits u22F u22.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart23 : ((u22B).drop 23).take 1 = ((bits u22F u22.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart24 : ((u22B).drop 24).take 1 = ((bits u22F u22.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart25 : ((u22B).drop 25).take 1 = ((bits u22F u22.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart26 : ((u22B).drop 26).take 1 = ((bits u22F u22.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart27 : ((u22B).drop 27).take 1 = ((bits u22F u22.2).drop 27).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart28 : ((u22B).drop 28).take 1 = ((bits u22F u22.2).drop 28).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart29 : ((u22B).drop 29).take 1 = ((bits u22F u22.2).drop 29).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart30 : ((u22B).drop 30).take 1 = ((bits u22F u22.2).drop 30).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22ProofBPart31 : (u22B).drop 31 = (bits u22F u22.2).drop 31 := by decide +kernel
+theorem u22ProofB : u22B = bits (flags 22 u22) u22.2 := by
+  rw [← u22Fck]; exact joinAt 0 1 u22ProofBPart0 (joinAt 1 1 u22ProofBPart1 (joinAt 2 1 u22ProofBPart2 (joinAt 3 1 u22ProofBPart3 (joinAt 4 1 u22ProofBPart4 (joinAt 5 1 u22ProofBPart5 (joinAt 6 1 u22ProofBPart6 (joinAt 7 1 u22ProofBPart7 (joinAt 8 1 u22ProofBPart8 (joinAt 9 1 u22ProofBPart9 (joinAt 10 1 u22ProofBPart10 (joinAt 11 1 u22ProofBPart11 (joinAt 12 1 u22ProofBPart12 (joinAt 13 1 u22ProofBPart13 (joinAt 14 1 u22ProofBPart14 (joinAt 15 1 u22ProofBPart15 (joinAt 16 1 u22ProofBPart16 (joinAt 17 1 u22ProofBPart17 (joinAt 18 1 u22ProofBPart18 (joinAt 19 1 u22ProofBPart19 (joinAt 20 1 u22ProofBPart20 (joinAt 21 1 u22ProofBPart21 (joinAt 22 1 u22ProofBPart22 (joinAt 23 1 u22ProofBPart23 (joinAt 24 1 u22ProofBPart24 (joinAt 25 1 u22ProofBPart25 (joinAt 26 1 u22ProofBPart26 (joinAt 27 1 u22ProofBPart27 (joinAt 28 1 u22ProofBPart28 (joinAt 29 1 u22ProofBPart29 (joinAt 30 1 u22ProofBPart30 (u22ProofBPart31)))))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -1929,44 +3264,77 @@ theorem u22pair : u22t = (u22A, plus u22.2 u22B 0) := by decide +kernel
 theorem u22tok : u22t = twice 22 u22 := makeDouble u22ProofA u22ProofB u22pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart0 : ((bits (flags 22 u22) (basis (22+1))).drop 0).take 2 = ((u22.1).drop 0).take 2 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart1 : ((bits (flags 22 u22) (basis (22+1))).drop 2).take 2 = ((u22.1).drop 2).take 2 := by decide +kernel
+theorem u22IndexPart0 : ((bits u22F (basis (22+1))).drop 0).take 1 = ((u22.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart2 : ((bits (flags 22 u22) (basis (22+1))).drop 4).take 2 = ((u22.1).drop 4).take 2 := by decide +kernel
+theorem u22IndexPart1 : ((bits u22F (basis (22+1))).drop 1).take 1 = ((u22.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart3 : ((bits (flags 22 u22) (basis (22+1))).drop 6).take 2 = ((u22.1).drop 6).take 2 := by decide +kernel
+theorem u22IndexPart2 : ((bits u22F (basis (22+1))).drop 2).take 1 = ((u22.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart4 : ((bits (flags 22 u22) (basis (22+1))).drop 8).take 2 = ((u22.1).drop 8).take 2 := by decide +kernel
+theorem u22IndexPart3 : ((bits u22F (basis (22+1))).drop 3).take 1 = ((u22.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart5 : ((bits (flags 22 u22) (basis (22+1))).drop 10).take 2 = ((u22.1).drop 10).take 2 := by decide +kernel
+theorem u22IndexPart4 : ((bits u22F (basis (22+1))).drop 4).take 1 = ((u22.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart6 : ((bits (flags 22 u22) (basis (22+1))).drop 12).take 2 = ((u22.1).drop 12).take 2 := by decide +kernel
+theorem u22IndexPart5 : ((bits u22F (basis (22+1))).drop 5).take 1 = ((u22.1).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart7 : ((bits (flags 22 u22) (basis (22+1))).drop 14).take 2 = ((u22.1).drop 14).take 2 := by decide +kernel
+theorem u22IndexPart6 : ((bits u22F (basis (22+1))).drop 6).take 1 = ((u22.1).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart8 : ((bits (flags 22 u22) (basis (22+1))).drop 16).take 2 = ((u22.1).drop 16).take 2 := by decide +kernel
+theorem u22IndexPart7 : ((bits u22F (basis (22+1))).drop 7).take 1 = ((u22.1).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart9 : ((bits (flags 22 u22) (basis (22+1))).drop 18).take 2 = ((u22.1).drop 18).take 2 := by decide +kernel
+theorem u22IndexPart8 : ((bits u22F (basis (22+1))).drop 8).take 1 = ((u22.1).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart10 : ((bits (flags 22 u22) (basis (22+1))).drop 20).take 2 = ((u22.1).drop 20).take 2 := by decide +kernel
+theorem u22IndexPart9 : ((bits u22F (basis (22+1))).drop 9).take 1 = ((u22.1).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22IndexPart11 : ((bits (flags 22 u22) (basis (22+1))).drop 22) = ((u22.1).drop 22) := by decide +kernel
+theorem u22IndexPart10 : ((bits u22F (basis (22+1))).drop 10).take 1 = ((u22.1).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u22Index : bits (flags 22 u22) (basis (22+1)) = u22.1 :=
-  joinAt 0 2 u22IndexPart0 (joinAt 2 2 u22IndexPart1 (joinAt 4 2 u22IndexPart2 (joinAt 6 2 u22IndexPart3 (joinAt 8 2 u22IndexPart4 (joinAt 10 2 u22IndexPart5 (joinAt 12 2 u22IndexPart6 (joinAt 14 2 u22IndexPart7 (joinAt 16 2 u22IndexPart8 (joinAt 18 2 u22IndexPart9 (joinAt 20 2 u22IndexPart10 (u22IndexPart11)))))))))))
+theorem u22IndexPart11 : ((bits u22F (basis (22+1))).drop 11).take 1 = ((u22.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart12 : ((bits u22F (basis (22+1))).drop 12).take 1 = ((u22.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart13 : ((bits u22F (basis (22+1))).drop 13).take 1 = ((u22.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart14 : ((bits u22F (basis (22+1))).drop 14).take 1 = ((u22.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart15 : ((bits u22F (basis (22+1))).drop 15).take 1 = ((u22.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart16 : ((bits u22F (basis (22+1))).drop 16).take 1 = ((u22.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart17 : ((bits u22F (basis (22+1))).drop 17).take 1 = ((u22.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart18 : ((bits u22F (basis (22+1))).drop 18).take 1 = ((u22.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart19 : ((bits u22F (basis (22+1))).drop 19).take 1 = ((u22.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart20 : ((bits u22F (basis (22+1))).drop 20).take 1 = ((u22.1).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart21 : ((bits u22F (basis (22+1))).drop 21).take 1 = ((u22.1).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u22IndexPart22 : (bits u22F (basis (22+1))).drop 22 = (u22.1).drop 22 := by decide +kernel
+theorem u22Index : bits (flags 22 u22) (basis (22+1)) = u22.1 := by
+  rw [← u22Fck]; exact joinAt 0 1 u22IndexPart0 (joinAt 1 1 u22IndexPart1 (joinAt 2 1 u22IndexPart2 (joinAt 3 1 u22IndexPart3 (joinAt 4 1 u22IndexPart4 (joinAt 5 1 u22IndexPart5 (joinAt 6 1 u22IndexPart6 (joinAt 7 1 u22IndexPart7 (joinAt 8 1 u22IndexPart8 (joinAt 9 1 u22IndexPart9 (joinAt 10 1 u22IndexPart10 (joinAt 11 1 u22IndexPart11 (joinAt 12 1 u22IndexPart12 (joinAt 13 1 u22IndexPart13 (joinAt 14 1 u22IndexPart14 (joinAt 15 1 u22IndexPart15 (joinAt 16 1 u22IndexPart16 (joinAt 17 1 u22IndexPart17 (joinAt 18 1 u22IndexPart18 (joinAt 19 1 u22IndexPart19 (joinAt 20 1 u22IndexPart20 (joinAt 21 1 u22IndexPart21 (u22IndexPart22))))))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem u22ok : accurate 22 u22 := ⟨by decide +kernel, u22Index⟩
@@ -1978,97 +3346,184 @@ set_option maxRecDepth 8192 in
 def v22B : Rows := eval% bits (flags 22 v22) v22.2
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart0 : ((v22A).drop 0).take 2 = ((bits (flags 22 v22) v22.1).drop 0).take 2 := by decide +kernel
+def v22F : Rows := eval% flags 22 v22
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart1 : ((v22A).drop 2).take 2 = ((bits (flags 22 v22) v22.1).drop 2).take 2 := by decide +kernel
+theorem v22Fck : v22F = flags 22 v22 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart2 : ((v22A).drop 4).take 2 = ((bits (flags 22 v22) v22.1).drop 4).take 2 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart3 : ((v22A).drop 6).take 2 = ((bits (flags 22 v22) v22.1).drop 6).take 2 := by decide +kernel
+theorem v22ProofAPart0 : ((v22A).drop 0).take 1 = ((bits v22F v22.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart4 : ((v22A).drop 8).take 2 = ((bits (flags 22 v22) v22.1).drop 8).take 2 := by decide +kernel
+theorem v22ProofAPart1 : ((v22A).drop 1).take 1 = ((bits v22F v22.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart5 : ((v22A).drop 10).take 2 = ((bits (flags 22 v22) v22.1).drop 10).take 2 := by decide +kernel
+theorem v22ProofAPart2 : ((v22A).drop 2).take 1 = ((bits v22F v22.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart6 : ((v22A).drop 12).take 2 = ((bits (flags 22 v22) v22.1).drop 12).take 2 := by decide +kernel
+theorem v22ProofAPart3 : ((v22A).drop 3).take 1 = ((bits v22F v22.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart7 : ((v22A).drop 14).take 2 = ((bits (flags 22 v22) v22.1).drop 14).take 2 := by decide +kernel
+theorem v22ProofAPart4 : ((v22A).drop 4).take 1 = ((bits v22F v22.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart8 : ((v22A).drop 16).take 2 = ((bits (flags 22 v22) v22.1).drop 16).take 2 := by decide +kernel
+theorem v22ProofAPart5 : ((v22A).drop 5).take 1 = ((bits v22F v22.1).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart9 : ((v22A).drop 18).take 2 = ((bits (flags 22 v22) v22.1).drop 18).take 2 := by decide +kernel
+theorem v22ProofAPart6 : ((v22A).drop 6).take 1 = ((bits v22F v22.1).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart10 : ((v22A).drop 20).take 2 = ((bits (flags 22 v22) v22.1).drop 20).take 2 := by decide +kernel
+theorem v22ProofAPart7 : ((v22A).drop 7).take 1 = ((bits v22F v22.1).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofAPart11 : ((v22A).drop 22) = ((bits (flags 22 v22) v22.1).drop 22) := by decide +kernel
+theorem v22ProofAPart8 : ((v22A).drop 8).take 1 = ((bits v22F v22.1).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofA : v22A = bits (flags 22 v22) v22.1 :=
-  joinAt 0 2 v22ProofAPart0 (joinAt 2 2 v22ProofAPart1 (joinAt 4 2 v22ProofAPart2 (joinAt 6 2 v22ProofAPart3 (joinAt 8 2 v22ProofAPart4 (joinAt 10 2 v22ProofAPart5 (joinAt 12 2 v22ProofAPart6 (joinAt 14 2 v22ProofAPart7 (joinAt 16 2 v22ProofAPart8 (joinAt 18 2 v22ProofAPart9 (joinAt 20 2 v22ProofAPart10 (v22ProofAPart11)))))))))))
+theorem v22ProofAPart9 : ((v22A).drop 9).take 1 = ((bits v22F v22.1).drop 9).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart10 : ((v22A).drop 10).take 1 = ((bits v22F v22.1).drop 10).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart11 : ((v22A).drop 11).take 1 = ((bits v22F v22.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart12 : ((v22A).drop 12).take 1 = ((bits v22F v22.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart13 : ((v22A).drop 13).take 1 = ((bits v22F v22.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart14 : ((v22A).drop 14).take 1 = ((bits v22F v22.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart15 : ((v22A).drop 15).take 1 = ((bits v22F v22.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart16 : ((v22A).drop 16).take 1 = ((bits v22F v22.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart17 : ((v22A).drop 17).take 1 = ((bits v22F v22.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart18 : ((v22A).drop 18).take 1 = ((bits v22F v22.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart19 : ((v22A).drop 19).take 1 = ((bits v22F v22.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart20 : ((v22A).drop 20).take 1 = ((bits v22F v22.1).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart21 : ((v22A).drop 21).take 1 = ((bits v22F v22.1).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofAPart22 : (v22A).drop 22 = (bits v22F v22.1).drop 22 := by decide +kernel
+theorem v22ProofA : v22A = bits (flags 22 v22) v22.1 := by
+  rw [← v22Fck]; exact joinAt 0 1 v22ProofAPart0 (joinAt 1 1 v22ProofAPart1 (joinAt 2 1 v22ProofAPart2 (joinAt 3 1 v22ProofAPart3 (joinAt 4 1 v22ProofAPart4 (joinAt 5 1 v22ProofAPart5 (joinAt 6 1 v22ProofAPart6 (joinAt 7 1 v22ProofAPart7 (joinAt 8 1 v22ProofAPart8 (joinAt 9 1 v22ProofAPart9 (joinAt 10 1 v22ProofAPart10 (joinAt 11 1 v22ProofAPart11 (joinAt 12 1 v22ProofAPart12 (joinAt 13 1 v22ProofAPart13 (joinAt 14 1 v22ProofAPart14 (joinAt 15 1 v22ProofAPart15 (joinAt 16 1 v22ProofAPart16 (joinAt 17 1 v22ProofAPart17 (joinAt 18 1 v22ProofAPart18 (joinAt 19 1 v22ProofAPart19 (joinAt 20 1 v22ProofAPart20 (joinAt 21 1 v22ProofAPart21 (v22ProofAPart22))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart0 : ((v22B).drop 0).take 2 = ((bits (flags 22 v22) v22.2).drop 0).take 2 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart1 : ((v22B).drop 2).take 2 = ((bits (flags 22 v22) v22.2).drop 2).take 2 := by decide +kernel
+theorem v22ProofBPart0 : ((v22B).drop 0).take 1 = ((bits v22F v22.2).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart2 : ((v22B).drop 4).take 2 = ((bits (flags 22 v22) v22.2).drop 4).take 2 := by decide +kernel
+theorem v22ProofBPart1 : ((v22B).drop 1).take 1 = ((bits v22F v22.2).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart3 : ((v22B).drop 6).take 2 = ((bits (flags 22 v22) v22.2).drop 6).take 2 := by decide +kernel
+theorem v22ProofBPart2 : ((v22B).drop 2).take 1 = ((bits v22F v22.2).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart4 : ((v22B).drop 8).take 2 = ((bits (flags 22 v22) v22.2).drop 8).take 2 := by decide +kernel
+theorem v22ProofBPart3 : ((v22B).drop 3).take 1 = ((bits v22F v22.2).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart5 : ((v22B).drop 10).take 2 = ((bits (flags 22 v22) v22.2).drop 10).take 2 := by decide +kernel
+theorem v22ProofBPart4 : ((v22B).drop 4).take 1 = ((bits v22F v22.2).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart6 : ((v22B).drop 12).take 2 = ((bits (flags 22 v22) v22.2).drop 12).take 2 := by decide +kernel
+theorem v22ProofBPart5 : ((v22B).drop 5).take 1 = ((bits v22F v22.2).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart7 : ((v22B).drop 14).take 2 = ((bits (flags 22 v22) v22.2).drop 14).take 2 := by decide +kernel
+theorem v22ProofBPart6 : ((v22B).drop 6).take 1 = ((bits v22F v22.2).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart8 : ((v22B).drop 16).take 2 = ((bits (flags 22 v22) v22.2).drop 16).take 2 := by decide +kernel
+theorem v22ProofBPart7 : ((v22B).drop 7).take 1 = ((bits v22F v22.2).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart9 : ((v22B).drop 18).take 2 = ((bits (flags 22 v22) v22.2).drop 18).take 2 := by decide +kernel
+theorem v22ProofBPart8 : ((v22B).drop 8).take 1 = ((bits v22F v22.2).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart10 : ((v22B).drop 20).take 2 = ((bits (flags 22 v22) v22.2).drop 20).take 2 := by decide +kernel
+theorem v22ProofBPart9 : ((v22B).drop 9).take 1 = ((bits v22F v22.2).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart11 : ((v22B).drop 22).take 2 = ((bits (flags 22 v22) v22.2).drop 22).take 2 := by decide +kernel
+theorem v22ProofBPart10 : ((v22B).drop 10).take 1 = ((bits v22F v22.2).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart12 : ((v22B).drop 24).take 2 = ((bits (flags 22 v22) v22.2).drop 24).take 2 := by decide +kernel
+theorem v22ProofBPart11 : ((v22B).drop 11).take 1 = ((bits v22F v22.2).drop 11).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart13 : ((v22B).drop 26).take 2 = ((bits (flags 22 v22) v22.2).drop 26).take 2 := by decide +kernel
+theorem v22ProofBPart12 : ((v22B).drop 12).take 1 = ((bits v22F v22.2).drop 12).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart14 : ((v22B).drop 28).take 2 = ((bits (flags 22 v22) v22.2).drop 28).take 2 := by decide +kernel
+theorem v22ProofBPart13 : ((v22B).drop 13).take 1 = ((bits v22F v22.2).drop 13).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofBPart15 : ((v22B).drop 30) = ((bits (flags 22 v22) v22.2).drop 30) := by decide +kernel
+theorem v22ProofBPart14 : ((v22B).drop 14).take 1 = ((bits v22F v22.2).drop 14).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22ProofB : v22B = bits (flags 22 v22) v22.2 :=
-  joinAt 0 2 v22ProofBPart0 (joinAt 2 2 v22ProofBPart1 (joinAt 4 2 v22ProofBPart2 (joinAt 6 2 v22ProofBPart3 (joinAt 8 2 v22ProofBPart4 (joinAt 10 2 v22ProofBPart5 (joinAt 12 2 v22ProofBPart6 (joinAt 14 2 v22ProofBPart7 (joinAt 16 2 v22ProofBPart8 (joinAt 18 2 v22ProofBPart9 (joinAt 20 2 v22ProofBPart10 (joinAt 22 2 v22ProofBPart11 (joinAt 24 2 v22ProofBPart12 (joinAt 26 2 v22ProofBPart13 (joinAt 28 2 v22ProofBPart14 (v22ProofBPart15)))))))))))))))
+theorem v22ProofBPart15 : ((v22B).drop 15).take 1 = ((bits v22F v22.2).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart16 : ((v22B).drop 16).take 1 = ((bits v22F v22.2).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart17 : ((v22B).drop 17).take 1 = ((bits v22F v22.2).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart18 : ((v22B).drop 18).take 1 = ((bits v22F v22.2).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart19 : ((v22B).drop 19).take 1 = ((bits v22F v22.2).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart20 : ((v22B).drop 20).take 1 = ((bits v22F v22.2).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart21 : ((v22B).drop 21).take 1 = ((bits v22F v22.2).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart22 : ((v22B).drop 22).take 1 = ((bits v22F v22.2).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart23 : ((v22B).drop 23).take 1 = ((bits v22F v22.2).drop 23).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart24 : ((v22B).drop 24).take 1 = ((bits v22F v22.2).drop 24).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart25 : ((v22B).drop 25).take 1 = ((bits v22F v22.2).drop 25).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart26 : ((v22B).drop 26).take 1 = ((bits v22F v22.2).drop 26).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart27 : ((v22B).drop 27).take 1 = ((bits v22F v22.2).drop 27).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart28 : ((v22B).drop 28).take 1 = ((bits v22F v22.2).drop 28).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart29 : ((v22B).drop 29).take 1 = ((bits v22F v22.2).drop 29).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart30 : ((v22B).drop 30).take 1 = ((bits v22F v22.2).drop 30).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22ProofBPart31 : (v22B).drop 31 = (bits v22F v22.2).drop 31 := by decide +kernel
+theorem v22ProofB : v22B = bits (flags 22 v22) v22.2 := by
+  rw [← v22Fck]; exact joinAt 0 1 v22ProofBPart0 (joinAt 1 1 v22ProofBPart1 (joinAt 2 1 v22ProofBPart2 (joinAt 3 1 v22ProofBPart3 (joinAt 4 1 v22ProofBPart4 (joinAt 5 1 v22ProofBPart5 (joinAt 6 1 v22ProofBPart6 (joinAt 7 1 v22ProofBPart7 (joinAt 8 1 v22ProofBPart8 (joinAt 9 1 v22ProofBPart9 (joinAt 10 1 v22ProofBPart10 (joinAt 11 1 v22ProofBPart11 (joinAt 12 1 v22ProofBPart12 (joinAt 13 1 v22ProofBPart13 (joinAt 14 1 v22ProofBPart14 (joinAt 15 1 v22ProofBPart15 (joinAt 16 1 v22ProofBPart16 (joinAt 17 1 v22ProofBPart17 (joinAt 18 1 v22ProofBPart18 (joinAt 19 1 v22ProofBPart19 (joinAt 20 1 v22ProofBPart20 (joinAt 21 1 v22ProofBPart21 (joinAt 22 1 v22ProofBPart22 (joinAt 23 1 v22ProofBPart23 (joinAt 24 1 v22ProofBPart24 (joinAt 25 1 v22ProofBPart25 (joinAt 26 1 v22ProofBPart26 (joinAt 27 1 v22ProofBPart27 (joinAt 28 1 v22ProofBPart28 (joinAt 29 1 v22ProofBPart29 (joinAt 30 1 v22ProofBPart30 (v22ProofBPart31)))))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -2079,44 +3534,77 @@ theorem v22pair : v22t = (v22A, plus v22.2 v22B 0) := by decide +kernel
 theorem v22tok : v22t = twice 22 v22 := makeDouble v22ProofA v22ProofB v22pair
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart0 : ((bits (flags 22 v22) (basis (22+1))).drop 0).take 2 = ((v22.1).drop 0).take 2 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart1 : ((bits (flags 22 v22) (basis (22+1))).drop 2).take 2 = ((v22.1).drop 2).take 2 := by decide +kernel
+theorem v22IndexPart0 : ((bits v22F (basis (22+1))).drop 0).take 1 = ((v22.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart2 : ((bits (flags 22 v22) (basis (22+1))).drop 4).take 2 = ((v22.1).drop 4).take 2 := by decide +kernel
+theorem v22IndexPart1 : ((bits v22F (basis (22+1))).drop 1).take 1 = ((v22.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart3 : ((bits (flags 22 v22) (basis (22+1))).drop 6).take 2 = ((v22.1).drop 6).take 2 := by decide +kernel
+theorem v22IndexPart2 : ((bits v22F (basis (22+1))).drop 2).take 1 = ((v22.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart4 : ((bits (flags 22 v22) (basis (22+1))).drop 8).take 2 = ((v22.1).drop 8).take 2 := by decide +kernel
+theorem v22IndexPart3 : ((bits v22F (basis (22+1))).drop 3).take 1 = ((v22.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart5 : ((bits (flags 22 v22) (basis (22+1))).drop 10).take 2 = ((v22.1).drop 10).take 2 := by decide +kernel
+theorem v22IndexPart4 : ((bits v22F (basis (22+1))).drop 4).take 1 = ((v22.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart6 : ((bits (flags 22 v22) (basis (22+1))).drop 12).take 2 = ((v22.1).drop 12).take 2 := by decide +kernel
+theorem v22IndexPart5 : ((bits v22F (basis (22+1))).drop 5).take 1 = ((v22.1).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart7 : ((bits (flags 22 v22) (basis (22+1))).drop 14).take 2 = ((v22.1).drop 14).take 2 := by decide +kernel
+theorem v22IndexPart6 : ((bits v22F (basis (22+1))).drop 6).take 1 = ((v22.1).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart8 : ((bits (flags 22 v22) (basis (22+1))).drop 16).take 2 = ((v22.1).drop 16).take 2 := by decide +kernel
+theorem v22IndexPart7 : ((bits v22F (basis (22+1))).drop 7).take 1 = ((v22.1).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart9 : ((bits (flags 22 v22) (basis (22+1))).drop 18).take 2 = ((v22.1).drop 18).take 2 := by decide +kernel
+theorem v22IndexPart8 : ((bits v22F (basis (22+1))).drop 8).take 1 = ((v22.1).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart10 : ((bits (flags 22 v22) (basis (22+1))).drop 20).take 2 = ((v22.1).drop 20).take 2 := by decide +kernel
+theorem v22IndexPart9 : ((bits v22F (basis (22+1))).drop 9).take 1 = ((v22.1).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22IndexPart11 : ((bits (flags 22 v22) (basis (22+1))).drop 22) = ((v22.1).drop 22) := by decide +kernel
+theorem v22IndexPart10 : ((bits v22F (basis (22+1))).drop 10).take 1 = ((v22.1).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v22Index : bits (flags 22 v22) (basis (22+1)) = v22.1 :=
-  joinAt 0 2 v22IndexPart0 (joinAt 2 2 v22IndexPart1 (joinAt 4 2 v22IndexPart2 (joinAt 6 2 v22IndexPart3 (joinAt 8 2 v22IndexPart4 (joinAt 10 2 v22IndexPart5 (joinAt 12 2 v22IndexPart6 (joinAt 14 2 v22IndexPart7 (joinAt 16 2 v22IndexPart8 (joinAt 18 2 v22IndexPart9 (joinAt 20 2 v22IndexPart10 (v22IndexPart11)))))))))))
+theorem v22IndexPart11 : ((bits v22F (basis (22+1))).drop 11).take 1 = ((v22.1).drop 11).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart12 : ((bits v22F (basis (22+1))).drop 12).take 1 = ((v22.1).drop 12).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart13 : ((bits v22F (basis (22+1))).drop 13).take 1 = ((v22.1).drop 13).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart14 : ((bits v22F (basis (22+1))).drop 14).take 1 = ((v22.1).drop 14).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart15 : ((bits v22F (basis (22+1))).drop 15).take 1 = ((v22.1).drop 15).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart16 : ((bits v22F (basis (22+1))).drop 16).take 1 = ((v22.1).drop 16).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart17 : ((bits v22F (basis (22+1))).drop 17).take 1 = ((v22.1).drop 17).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart18 : ((bits v22F (basis (22+1))).drop 18).take 1 = ((v22.1).drop 18).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart19 : ((bits v22F (basis (22+1))).drop 19).take 1 = ((v22.1).drop 19).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart20 : ((bits v22F (basis (22+1))).drop 20).take 1 = ((v22.1).drop 20).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart21 : ((bits v22F (basis (22+1))).drop 21).take 1 = ((v22.1).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v22IndexPart22 : (bits v22F (basis (22+1))).drop 22 = (v22.1).drop 22 := by decide +kernel
+theorem v22Index : bits (flags 22 v22) (basis (22+1)) = v22.1 := by
+  rw [← v22Fck]; exact joinAt 0 1 v22IndexPart0 (joinAt 1 1 v22IndexPart1 (joinAt 2 1 v22IndexPart2 (joinAt 3 1 v22IndexPart3 (joinAt 4 1 v22IndexPart4 (joinAt 5 1 v22IndexPart5 (joinAt 6 1 v22IndexPart6 (joinAt 7 1 v22IndexPart7 (joinAt 8 1 v22IndexPart8 (joinAt 9 1 v22IndexPart9 (joinAt 10 1 v22IndexPart10 (joinAt 11 1 v22IndexPart11 (joinAt 12 1 v22IndexPart12 (joinAt 13 1 v22IndexPart13 (joinAt 14 1 v22IndexPart14 (joinAt 15 1 v22IndexPart15 (joinAt 16 1 v22IndexPart16 (joinAt 17 1 v22IndexPart17 (joinAt 18 1 v22IndexPart18 (joinAt 19 1 v22IndexPart19 (joinAt 20 1 v22IndexPart20 (joinAt 21 1 v22IndexPart21 (v22IndexPart22))))))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem v22ok : accurate 22 v22 := ⟨by decide +kernel, v22Index⟩
@@ -2251,159 +3739,171 @@ theorem hv23 : validCell 23 1 v23 := by
   exact joinPiece (twoPiece hu22 u22ok) (twoPiece hv22 v22ok)
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart0 : ((bits (flags 23 u23) (basis (23+1))).drop 0).take 1 = ((u23.1).drop 0).take 1 := by decide +kernel
+def u23F : Rows := eval% flags 23 u23
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart1 : ((bits (flags 23 u23) (basis (23+1))).drop 1).take 1 = ((u23.1).drop 1).take 1 := by decide +kernel
+theorem u23Fck : u23F = flags 23 u23 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart2 : ((bits (flags 23 u23) (basis (23+1))).drop 2).take 1 = ((u23.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart3 : ((bits (flags 23 u23) (basis (23+1))).drop 3).take 1 = ((u23.1).drop 3).take 1 := by decide +kernel
+theorem u23IndexPart0 : ((bits u23F (basis (23+1))).drop 0).take 1 = ((u23.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart4 : ((bits (flags 23 u23) (basis (23+1))).drop 4).take 1 = ((u23.1).drop 4).take 1 := by decide +kernel
+theorem u23IndexPart1 : ((bits u23F (basis (23+1))).drop 1).take 1 = ((u23.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart5 : ((bits (flags 23 u23) (basis (23+1))).drop 5).take 1 = ((u23.1).drop 5).take 1 := by decide +kernel
+theorem u23IndexPart2 : ((bits u23F (basis (23+1))).drop 2).take 1 = ((u23.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart6 : ((bits (flags 23 u23) (basis (23+1))).drop 6).take 1 = ((u23.1).drop 6).take 1 := by decide +kernel
+theorem u23IndexPart3 : ((bits u23F (basis (23+1))).drop 3).take 1 = ((u23.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart7 : ((bits (flags 23 u23) (basis (23+1))).drop 7).take 1 = ((u23.1).drop 7).take 1 := by decide +kernel
+theorem u23IndexPart4 : ((bits u23F (basis (23+1))).drop 4).take 1 = ((u23.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart8 : ((bits (flags 23 u23) (basis (23+1))).drop 8).take 1 = ((u23.1).drop 8).take 1 := by decide +kernel
+theorem u23IndexPart5 : ((bits u23F (basis (23+1))).drop 5).take 1 = ((u23.1).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart9 : ((bits (flags 23 u23) (basis (23+1))).drop 9).take 1 = ((u23.1).drop 9).take 1 := by decide +kernel
+theorem u23IndexPart6 : ((bits u23F (basis (23+1))).drop 6).take 1 = ((u23.1).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart10 : ((bits (flags 23 u23) (basis (23+1))).drop 10).take 1 = ((u23.1).drop 10).take 1 := by decide +kernel
+theorem u23IndexPart7 : ((bits u23F (basis (23+1))).drop 7).take 1 = ((u23.1).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart11 : ((bits (flags 23 u23) (basis (23+1))).drop 11).take 1 = ((u23.1).drop 11).take 1 := by decide +kernel
+theorem u23IndexPart8 : ((bits u23F (basis (23+1))).drop 8).take 1 = ((u23.1).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart12 : ((bits (flags 23 u23) (basis (23+1))).drop 12).take 1 = ((u23.1).drop 12).take 1 := by decide +kernel
+theorem u23IndexPart9 : ((bits u23F (basis (23+1))).drop 9).take 1 = ((u23.1).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart13 : ((bits (flags 23 u23) (basis (23+1))).drop 13).take 1 = ((u23.1).drop 13).take 1 := by decide +kernel
+theorem u23IndexPart10 : ((bits u23F (basis (23+1))).drop 10).take 1 = ((u23.1).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart14 : ((bits (flags 23 u23) (basis (23+1))).drop 14).take 1 = ((u23.1).drop 14).take 1 := by decide +kernel
+theorem u23IndexPart11 : ((bits u23F (basis (23+1))).drop 11).take 1 = ((u23.1).drop 11).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart15 : ((bits (flags 23 u23) (basis (23+1))).drop 15).take 1 = ((u23.1).drop 15).take 1 := by decide +kernel
+theorem u23IndexPart12 : ((bits u23F (basis (23+1))).drop 12).take 1 = ((u23.1).drop 12).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart16 : ((bits (flags 23 u23) (basis (23+1))).drop 16).take 1 = ((u23.1).drop 16).take 1 := by decide +kernel
+theorem u23IndexPart13 : ((bits u23F (basis (23+1))).drop 13).take 1 = ((u23.1).drop 13).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart17 : ((bits (flags 23 u23) (basis (23+1))).drop 17).take 1 = ((u23.1).drop 17).take 1 := by decide +kernel
+theorem u23IndexPart14 : ((bits u23F (basis (23+1))).drop 14).take 1 = ((u23.1).drop 14).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart18 : ((bits (flags 23 u23) (basis (23+1))).drop 18).take 1 = ((u23.1).drop 18).take 1 := by decide +kernel
+theorem u23IndexPart15 : ((bits u23F (basis (23+1))).drop 15).take 1 = ((u23.1).drop 15).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart19 : ((bits (flags 23 u23) (basis (23+1))).drop 19).take 1 = ((u23.1).drop 19).take 1 := by decide +kernel
+theorem u23IndexPart16 : ((bits u23F (basis (23+1))).drop 16).take 1 = ((u23.1).drop 16).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart20 : ((bits (flags 23 u23) (basis (23+1))).drop 20).take 1 = ((u23.1).drop 20).take 1 := by decide +kernel
+theorem u23IndexPart17 : ((bits u23F (basis (23+1))).drop 17).take 1 = ((u23.1).drop 17).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart21 : ((bits (flags 23 u23) (basis (23+1))).drop 21).take 1 = ((u23.1).drop 21).take 1 := by decide +kernel
+theorem u23IndexPart18 : ((bits u23F (basis (23+1))).drop 18).take 1 = ((u23.1).drop 18).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart22 : ((bits (flags 23 u23) (basis (23+1))).drop 22).take 1 = ((u23.1).drop 22).take 1 := by decide +kernel
+theorem u23IndexPart19 : ((bits u23F (basis (23+1))).drop 19).take 1 = ((u23.1).drop 19).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23IndexPart23 : ((bits (flags 23 u23) (basis (23+1))).drop 23) = ((u23.1).drop 23) := by decide +kernel
+theorem u23IndexPart20 : ((bits u23F (basis (23+1))).drop 20).take 1 = ((u23.1).drop 20).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem u23Index : bits (flags 23 u23) (basis (23+1)) = u23.1 :=
-  joinAt 0 1 u23IndexPart0 (joinAt 1 1 u23IndexPart1 (joinAt 2 1 u23IndexPart2 (joinAt 3 1 u23IndexPart3 (joinAt 4 1 u23IndexPart4 (joinAt 5 1 u23IndexPart5 (joinAt 6 1 u23IndexPart6 (joinAt 7 1 u23IndexPart7 (joinAt 8 1 u23IndexPart8 (joinAt 9 1 u23IndexPart9 (joinAt 10 1 u23IndexPart10 (joinAt 11 1 u23IndexPart11 (joinAt 12 1 u23IndexPart12 (joinAt 13 1 u23IndexPart13 (joinAt 14 1 u23IndexPart14 (joinAt 15 1 u23IndexPart15 (joinAt 16 1 u23IndexPart16 (joinAt 17 1 u23IndexPart17 (joinAt 18 1 u23IndexPart18 (joinAt 19 1 u23IndexPart19 (joinAt 20 1 u23IndexPart20 (joinAt 21 1 u23IndexPart21 (joinAt 22 1 u23IndexPart22 (u23IndexPart23)))))))))))))))))))))))
+theorem u23IndexPart21 : ((bits u23F (basis (23+1))).drop 21).take 1 = ((u23.1).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u23IndexPart22 : ((bits u23F (basis (23+1))).drop 22).take 1 = ((u23.1).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem u23IndexPart23 : (bits u23F (basis (23+1))).drop 23 = (u23.1).drop 23 := by decide +kernel
+theorem u23Index : bits (flags 23 u23) (basis (23+1)) = u23.1 := by
+  rw [← u23Fck]; exact joinAt 0 1 u23IndexPart0 (joinAt 1 1 u23IndexPart1 (joinAt 2 1 u23IndexPart2 (joinAt 3 1 u23IndexPart3 (joinAt 4 1 u23IndexPart4 (joinAt 5 1 u23IndexPart5 (joinAt 6 1 u23IndexPart6 (joinAt 7 1 u23IndexPart7 (joinAt 8 1 u23IndexPart8 (joinAt 9 1 u23IndexPart9 (joinAt 10 1 u23IndexPart10 (joinAt 11 1 u23IndexPart11 (joinAt 12 1 u23IndexPart12 (joinAt 13 1 u23IndexPart13 (joinAt 14 1 u23IndexPart14 (joinAt 15 1 u23IndexPart15 (joinAt 16 1 u23IndexPart16 (joinAt 17 1 u23IndexPart17 (joinAt 18 1 u23IndexPart18 (joinAt 19 1 u23IndexPart19 (joinAt 20 1 u23IndexPart20 (joinAt 21 1 u23IndexPart21 (joinAt 22 1 u23IndexPart22 (u23IndexPart23)))))))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem u23ok : accurate 23 u23 := ⟨by decide +kernel, u23Index⟩
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart0 : ((bits (flags 23 v23) (basis (23+1))).drop 0).take 1 = ((v23.1).drop 0).take 1 := by decide +kernel
+def v23F : Rows := eval% flags 23 v23
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart1 : ((bits (flags 23 v23) (basis (23+1))).drop 1).take 1 = ((v23.1).drop 1).take 1 := by decide +kernel
+theorem v23Fck : v23F = flags 23 v23 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart2 : ((bits (flags 23 v23) (basis (23+1))).drop 2).take 1 = ((v23.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart3 : ((bits (flags 23 v23) (basis (23+1))).drop 3).take 1 = ((v23.1).drop 3).take 1 := by decide +kernel
+theorem v23IndexPart0 : ((bits v23F (basis (23+1))).drop 0).take 1 = ((v23.1).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart4 : ((bits (flags 23 v23) (basis (23+1))).drop 4).take 1 = ((v23.1).drop 4).take 1 := by decide +kernel
+theorem v23IndexPart1 : ((bits v23F (basis (23+1))).drop 1).take 1 = ((v23.1).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart5 : ((bits (flags 23 v23) (basis (23+1))).drop 5).take 1 = ((v23.1).drop 5).take 1 := by decide +kernel
+theorem v23IndexPart2 : ((bits v23F (basis (23+1))).drop 2).take 1 = ((v23.1).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart6 : ((bits (flags 23 v23) (basis (23+1))).drop 6).take 1 = ((v23.1).drop 6).take 1 := by decide +kernel
+theorem v23IndexPart3 : ((bits v23F (basis (23+1))).drop 3).take 1 = ((v23.1).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart7 : ((bits (flags 23 v23) (basis (23+1))).drop 7).take 1 = ((v23.1).drop 7).take 1 := by decide +kernel
+theorem v23IndexPart4 : ((bits v23F (basis (23+1))).drop 4).take 1 = ((v23.1).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart8 : ((bits (flags 23 v23) (basis (23+1))).drop 8).take 1 = ((v23.1).drop 8).take 1 := by decide +kernel
+theorem v23IndexPart5 : ((bits v23F (basis (23+1))).drop 5).take 1 = ((v23.1).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart9 : ((bits (flags 23 v23) (basis (23+1))).drop 9).take 1 = ((v23.1).drop 9).take 1 := by decide +kernel
+theorem v23IndexPart6 : ((bits v23F (basis (23+1))).drop 6).take 1 = ((v23.1).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart10 : ((bits (flags 23 v23) (basis (23+1))).drop 10).take 1 = ((v23.1).drop 10).take 1 := by decide +kernel
+theorem v23IndexPart7 : ((bits v23F (basis (23+1))).drop 7).take 1 = ((v23.1).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart11 : ((bits (flags 23 v23) (basis (23+1))).drop 11).take 1 = ((v23.1).drop 11).take 1 := by decide +kernel
+theorem v23IndexPart8 : ((bits v23F (basis (23+1))).drop 8).take 1 = ((v23.1).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart12 : ((bits (flags 23 v23) (basis (23+1))).drop 12).take 1 = ((v23.1).drop 12).take 1 := by decide +kernel
+theorem v23IndexPart9 : ((bits v23F (basis (23+1))).drop 9).take 1 = ((v23.1).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart13 : ((bits (flags 23 v23) (basis (23+1))).drop 13).take 1 = ((v23.1).drop 13).take 1 := by decide +kernel
+theorem v23IndexPart10 : ((bits v23F (basis (23+1))).drop 10).take 1 = ((v23.1).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart14 : ((bits (flags 23 v23) (basis (23+1))).drop 14).take 1 = ((v23.1).drop 14).take 1 := by decide +kernel
+theorem v23IndexPart11 : ((bits v23F (basis (23+1))).drop 11).take 1 = ((v23.1).drop 11).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart15 : ((bits (flags 23 v23) (basis (23+1))).drop 15).take 1 = ((v23.1).drop 15).take 1 := by decide +kernel
+theorem v23IndexPart12 : ((bits v23F (basis (23+1))).drop 12).take 1 = ((v23.1).drop 12).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart16 : ((bits (flags 23 v23) (basis (23+1))).drop 16).take 1 = ((v23.1).drop 16).take 1 := by decide +kernel
+theorem v23IndexPart13 : ((bits v23F (basis (23+1))).drop 13).take 1 = ((v23.1).drop 13).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart17 : ((bits (flags 23 v23) (basis (23+1))).drop 17).take 1 = ((v23.1).drop 17).take 1 := by decide +kernel
+theorem v23IndexPart14 : ((bits v23F (basis (23+1))).drop 14).take 1 = ((v23.1).drop 14).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart18 : ((bits (flags 23 v23) (basis (23+1))).drop 18).take 1 = ((v23.1).drop 18).take 1 := by decide +kernel
+theorem v23IndexPart15 : ((bits v23F (basis (23+1))).drop 15).take 1 = ((v23.1).drop 15).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart19 : ((bits (flags 23 v23) (basis (23+1))).drop 19).take 1 = ((v23.1).drop 19).take 1 := by decide +kernel
+theorem v23IndexPart16 : ((bits v23F (basis (23+1))).drop 16).take 1 = ((v23.1).drop 16).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart20 : ((bits (flags 23 v23) (basis (23+1))).drop 20).take 1 = ((v23.1).drop 20).take 1 := by decide +kernel
+theorem v23IndexPart17 : ((bits v23F (basis (23+1))).drop 17).take 1 = ((v23.1).drop 17).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart21 : ((bits (flags 23 v23) (basis (23+1))).drop 21).take 1 = ((v23.1).drop 21).take 1 := by decide +kernel
+theorem v23IndexPart18 : ((bits v23F (basis (23+1))).drop 18).take 1 = ((v23.1).drop 18).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart22 : ((bits (flags 23 v23) (basis (23+1))).drop 22).take 1 = ((v23.1).drop 22).take 1 := by decide +kernel
+theorem v23IndexPart19 : ((bits v23F (basis (23+1))).drop 19).take 1 = ((v23.1).drop 19).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23IndexPart23 : ((bits (flags 23 v23) (basis (23+1))).drop 23) = ((v23.1).drop 23) := by decide +kernel
+theorem v23IndexPart20 : ((bits v23F (basis (23+1))).drop 20).take 1 = ((v23.1).drop 20).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem v23Index : bits (flags 23 v23) (basis (23+1)) = v23.1 :=
-  joinAt 0 1 v23IndexPart0 (joinAt 1 1 v23IndexPart1 (joinAt 2 1 v23IndexPart2 (joinAt 3 1 v23IndexPart3 (joinAt 4 1 v23IndexPart4 (joinAt 5 1 v23IndexPart5 (joinAt 6 1 v23IndexPart6 (joinAt 7 1 v23IndexPart7 (joinAt 8 1 v23IndexPart8 (joinAt 9 1 v23IndexPart9 (joinAt 10 1 v23IndexPart10 (joinAt 11 1 v23IndexPart11 (joinAt 12 1 v23IndexPart12 (joinAt 13 1 v23IndexPart13 (joinAt 14 1 v23IndexPart14 (joinAt 15 1 v23IndexPart15 (joinAt 16 1 v23IndexPart16 (joinAt 17 1 v23IndexPart17 (joinAt 18 1 v23IndexPart18 (joinAt 19 1 v23IndexPart19 (joinAt 20 1 v23IndexPart20 (joinAt 21 1 v23IndexPart21 (joinAt 22 1 v23IndexPart22 (v23IndexPart23)))))))))))))))))))))))
+theorem v23IndexPart21 : ((bits v23F (basis (23+1))).drop 21).take 1 = ((v23.1).drop 21).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v23IndexPart22 : ((bits v23F (basis (23+1))).drop 22).take 1 = ((v23.1).drop 22).take 1 := by decide +kernel
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 8192 in
+theorem v23IndexPart23 : (bits v23F (basis (23+1))).drop 23 = (v23.1).drop 23 := by decide +kernel
+theorem v23Index : bits (flags 23 v23) (basis (23+1)) = v23.1 := by
+  rw [← v23Fck]; exact joinAt 0 1 v23IndexPart0 (joinAt 1 1 v23IndexPart1 (joinAt 2 1 v23IndexPart2 (joinAt 3 1 v23IndexPart3 (joinAt 4 1 v23IndexPart4 (joinAt 5 1 v23IndexPart5 (joinAt 6 1 v23IndexPart6 (joinAt 7 1 v23IndexPart7 (joinAt 8 1 v23IndexPart8 (joinAt 9 1 v23IndexPart9 (joinAt 10 1 v23IndexPart10 (joinAt 11 1 v23IndexPart11 (joinAt 12 1 v23IndexPart12 (joinAt 13 1 v23IndexPart13 (joinAt 14 1 v23IndexPart14 (joinAt 15 1 v23IndexPart15 (joinAt 16 1 v23IndexPart16 (joinAt 17 1 v23IndexPart17 (joinAt 18 1 v23IndexPart18 (joinAt 19 1 v23IndexPart19 (joinAt 20 1 v23IndexPart20 (joinAt 21 1 v23IndexPart21 (joinAt 22 1 v23IndexPart22 (v23IndexPart23)))))))))))))))))))))))
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
 theorem v23ok : accurate 23 v23 := ⟨by decide +kernel, v23Index⟩
@@ -3475,107 +4975,107 @@ set_option maxRecDepth 8192 in
 def valA : Rows := eval% bits (flags 23 u23) qLeft
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart0 : ((valA).drop 0).take 1 = ((bits (flags 23 u23) qLeft).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart1 : ((valA).drop 1).take 1 = ((bits (flags 23 u23) qLeft).drop 1).take 1 := by decide +kernel
+theorem checkAPart0 : ((valA).drop 0).take 1 = ((bits u23F qLeft).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart2 : ((valA).drop 2).take 1 = ((bits (flags 23 u23) qLeft).drop 2).take 1 := by decide +kernel
+theorem checkAPart1 : ((valA).drop 1).take 1 = ((bits u23F qLeft).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart3 : ((valA).drop 3).take 1 = ((bits (flags 23 u23) qLeft).drop 3).take 1 := by decide +kernel
+theorem checkAPart2 : ((valA).drop 2).take 1 = ((bits u23F qLeft).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart4 : ((valA).drop 4).take 1 = ((bits (flags 23 u23) qLeft).drop 4).take 1 := by decide +kernel
+theorem checkAPart3 : ((valA).drop 3).take 1 = ((bits u23F qLeft).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart5 : ((valA).drop 5).take 1 = ((bits (flags 23 u23) qLeft).drop 5).take 1 := by decide +kernel
+theorem checkAPart4 : ((valA).drop 4).take 1 = ((bits u23F qLeft).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart6 : ((valA).drop 6).take 1 = ((bits (flags 23 u23) qLeft).drop 6).take 1 := by decide +kernel
+theorem checkAPart5 : ((valA).drop 5).take 1 = ((bits u23F qLeft).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart7 : ((valA).drop 7).take 1 = ((bits (flags 23 u23) qLeft).drop 7).take 1 := by decide +kernel
+theorem checkAPart6 : ((valA).drop 6).take 1 = ((bits u23F qLeft).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart8 : ((valA).drop 8).take 1 = ((bits (flags 23 u23) qLeft).drop 8).take 1 := by decide +kernel
+theorem checkAPart7 : ((valA).drop 7).take 1 = ((bits u23F qLeft).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart9 : ((valA).drop 9).take 1 = ((bits (flags 23 u23) qLeft).drop 9).take 1 := by decide +kernel
+theorem checkAPart8 : ((valA).drop 8).take 1 = ((bits u23F qLeft).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart10 : ((valA).drop 10).take 1 = ((bits (flags 23 u23) qLeft).drop 10).take 1 := by decide +kernel
+theorem checkAPart9 : ((valA).drop 9).take 1 = ((bits u23F qLeft).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart11 : ((valA).drop 11).take 1 = ((bits (flags 23 u23) qLeft).drop 11).take 1 := by decide +kernel
+theorem checkAPart10 : ((valA).drop 10).take 1 = ((bits u23F qLeft).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart12 : ((valA).drop 12).take 1 = ((bits (flags 23 u23) qLeft).drop 12).take 1 := by decide +kernel
+theorem checkAPart11 : ((valA).drop 11).take 1 = ((bits u23F qLeft).drop 11).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart13 : ((valA).drop 13).take 1 = ((bits (flags 23 u23) qLeft).drop 13).take 1 := by decide +kernel
+theorem checkAPart12 : ((valA).drop 12).take 1 = ((bits u23F qLeft).drop 12).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart14 : ((valA).drop 14).take 1 = ((bits (flags 23 u23) qLeft).drop 14).take 1 := by decide +kernel
+theorem checkAPart13 : ((valA).drop 13).take 1 = ((bits u23F qLeft).drop 13).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart15 : ((valA).drop 15).take 1 = ((bits (flags 23 u23) qLeft).drop 15).take 1 := by decide +kernel
+theorem checkAPart14 : ((valA).drop 14).take 1 = ((bits u23F qLeft).drop 14).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart16 : ((valA).drop 16).take 1 = ((bits (flags 23 u23) qLeft).drop 16).take 1 := by decide +kernel
+theorem checkAPart15 : ((valA).drop 15).take 1 = ((bits u23F qLeft).drop 15).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart17 : ((valA).drop 17).take 1 = ((bits (flags 23 u23) qLeft).drop 17).take 1 := by decide +kernel
+theorem checkAPart16 : ((valA).drop 16).take 1 = ((bits u23F qLeft).drop 16).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart18 : ((valA).drop 18).take 1 = ((bits (flags 23 u23) qLeft).drop 18).take 1 := by decide +kernel
+theorem checkAPart17 : ((valA).drop 17).take 1 = ((bits u23F qLeft).drop 17).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart19 : ((valA).drop 19).take 1 = ((bits (flags 23 u23) qLeft).drop 19).take 1 := by decide +kernel
+theorem checkAPart18 : ((valA).drop 18).take 1 = ((bits u23F qLeft).drop 18).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart20 : ((valA).drop 20).take 1 = ((bits (flags 23 u23) qLeft).drop 20).take 1 := by decide +kernel
+theorem checkAPart19 : ((valA).drop 19).take 1 = ((bits u23F qLeft).drop 19).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart21 : ((valA).drop 21).take 1 = ((bits (flags 23 u23) qLeft).drop 21).take 1 := by decide +kernel
+theorem checkAPart20 : ((valA).drop 20).take 1 = ((bits u23F qLeft).drop 20).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart22 : ((valA).drop 22).take 1 = ((bits (flags 23 u23) qLeft).drop 22).take 1 := by decide +kernel
+theorem checkAPart21 : ((valA).drop 21).take 1 = ((bits u23F qLeft).drop 21).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart23 : ((valA).drop 23).take 1 = ((bits (flags 23 u23) qLeft).drop 23).take 1 := by decide +kernel
+theorem checkAPart22 : ((valA).drop 22).take 1 = ((bits u23F qLeft).drop 22).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart24 : ((valA).drop 24).take 1 = ((bits (flags 23 u23) qLeft).drop 24).take 1 := by decide +kernel
+theorem checkAPart23 : ((valA).drop 23).take 1 = ((bits u23F qLeft).drop 23).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart25 : ((valA).drop 25).take 1 = ((bits (flags 23 u23) qLeft).drop 25).take 1 := by decide +kernel
+theorem checkAPart24 : ((valA).drop 24).take 1 = ((bits u23F qLeft).drop 24).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart26 : ((valA).drop 26).take 1 = ((bits (flags 23 u23) qLeft).drop 26).take 1 := by decide +kernel
+theorem checkAPart25 : ((valA).drop 25).take 1 = ((bits u23F qLeft).drop 25).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart27 : ((valA).drop 27).take 1 = ((bits (flags 23 u23) qLeft).drop 27).take 1 := by decide +kernel
+theorem checkAPart26 : ((valA).drop 26).take 1 = ((bits u23F qLeft).drop 26).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart28 : ((valA).drop 28).take 1 = ((bits (flags 23 u23) qLeft).drop 28).take 1 := by decide +kernel
+theorem checkAPart27 : ((valA).drop 27).take 1 = ((bits u23F qLeft).drop 27).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart29 : ((valA).drop 29).take 1 = ((bits (flags 23 u23) qLeft).drop 29).take 1 := by decide +kernel
+theorem checkAPart28 : ((valA).drop 28).take 1 = ((bits u23F qLeft).drop 28).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart30 : ((valA).drop 30).take 1 = ((bits (flags 23 u23) qLeft).drop 30).take 1 := by decide +kernel
+theorem checkAPart29 : ((valA).drop 29).take 1 = ((bits u23F qLeft).drop 29).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart31 : ((valA).drop 31).take 1 = ((bits (flags 23 u23) qLeft).drop 31).take 1 := by decide +kernel
+theorem checkAPart30 : ((valA).drop 30).take 1 = ((bits u23F qLeft).drop 30).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkAPart32 : ((valA).drop 32) = ((bits (flags 23 u23) qLeft).drop 32) := by decide +kernel
+theorem checkAPart31 : ((valA).drop 31).take 1 = ((bits u23F qLeft).drop 31).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkA : valA = bits (flags 23 u23) qLeft :=
-  joinAt 0 1 checkAPart0 (joinAt 1 1 checkAPart1 (joinAt 2 1 checkAPart2 (joinAt 3 1 checkAPart3 (joinAt 4 1 checkAPart4 (joinAt 5 1 checkAPart5 (joinAt 6 1 checkAPart6 (joinAt 7 1 checkAPart7 (joinAt 8 1 checkAPart8 (joinAt 9 1 checkAPart9 (joinAt 10 1 checkAPart10 (joinAt 11 1 checkAPart11 (joinAt 12 1 checkAPart12 (joinAt 13 1 checkAPart13 (joinAt 14 1 checkAPart14 (joinAt 15 1 checkAPart15 (joinAt 16 1 checkAPart16 (joinAt 17 1 checkAPart17 (joinAt 18 1 checkAPart18 (joinAt 19 1 checkAPart19 (joinAt 20 1 checkAPart20 (joinAt 21 1 checkAPart21 (joinAt 22 1 checkAPart22 (joinAt 23 1 checkAPart23 (joinAt 24 1 checkAPart24 (joinAt 25 1 checkAPart25 (joinAt 26 1 checkAPart26 (joinAt 27 1 checkAPart27 (joinAt 28 1 checkAPart28 (joinAt 29 1 checkAPart29 (joinAt 30 1 checkAPart30 (joinAt 31 1 checkAPart31 (checkAPart32))))))))))))))))))))))))))))))))
+theorem checkAPart32 : (valA).drop 32 = (bits u23F qLeft).drop 32 := by decide +kernel
+theorem checkA : valA = bits (flags 23 u23) qLeft := by
+  rw [← u23Fck]; exact joinAt 0 1 checkAPart0 (joinAt 1 1 checkAPart1 (joinAt 2 1 checkAPart2 (joinAt 3 1 checkAPart3 (joinAt 4 1 checkAPart4 (joinAt 5 1 checkAPart5 (joinAt 6 1 checkAPart6 (joinAt 7 1 checkAPart7 (joinAt 8 1 checkAPart8 (joinAt 9 1 checkAPart9 (joinAt 10 1 checkAPart10 (joinAt 11 1 checkAPart11 (joinAt 12 1 checkAPart12 (joinAt 13 1 checkAPart13 (joinAt 14 1 checkAPart14 (joinAt 15 1 checkAPart15 (joinAt 16 1 checkAPart16 (joinAt 17 1 checkAPart17 (joinAt 18 1 checkAPart18 (joinAt 19 1 checkAPart19 (joinAt 20 1 checkAPart20 (joinAt 21 1 checkAPart21 (joinAt 22 1 checkAPart22 (joinAt 23 1 checkAPart23 (joinAt 24 1 checkAPart24 (joinAt 25 1 checkAPart25 (joinAt 26 1 checkAPart26 (joinAt 27 1 checkAPart27 (joinAt 28 1 checkAPart28 (joinAt 29 1 checkAPart29 (joinAt 30 1 checkAPart30 (joinAt 31 1 checkAPart31 (checkAPart32))))))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -3585,107 +5085,107 @@ set_option maxRecDepth 8192 in
 def valB : Rows := eval% bits (flags 23 u23) pRight
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart0 : ((valB).drop 0).take 1 = ((bits (flags 23 u23) pRight).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart1 : ((valB).drop 1).take 1 = ((bits (flags 23 u23) pRight).drop 1).take 1 := by decide +kernel
+theorem checkBPart0 : ((valB).drop 0).take 1 = ((bits u23F pRight).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart2 : ((valB).drop 2).take 1 = ((bits (flags 23 u23) pRight).drop 2).take 1 := by decide +kernel
+theorem checkBPart1 : ((valB).drop 1).take 1 = ((bits u23F pRight).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart3 : ((valB).drop 3).take 1 = ((bits (flags 23 u23) pRight).drop 3).take 1 := by decide +kernel
+theorem checkBPart2 : ((valB).drop 2).take 1 = ((bits u23F pRight).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart4 : ((valB).drop 4).take 1 = ((bits (flags 23 u23) pRight).drop 4).take 1 := by decide +kernel
+theorem checkBPart3 : ((valB).drop 3).take 1 = ((bits u23F pRight).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart5 : ((valB).drop 5).take 1 = ((bits (flags 23 u23) pRight).drop 5).take 1 := by decide +kernel
+theorem checkBPart4 : ((valB).drop 4).take 1 = ((bits u23F pRight).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart6 : ((valB).drop 6).take 1 = ((bits (flags 23 u23) pRight).drop 6).take 1 := by decide +kernel
+theorem checkBPart5 : ((valB).drop 5).take 1 = ((bits u23F pRight).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart7 : ((valB).drop 7).take 1 = ((bits (flags 23 u23) pRight).drop 7).take 1 := by decide +kernel
+theorem checkBPart6 : ((valB).drop 6).take 1 = ((bits u23F pRight).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart8 : ((valB).drop 8).take 1 = ((bits (flags 23 u23) pRight).drop 8).take 1 := by decide +kernel
+theorem checkBPart7 : ((valB).drop 7).take 1 = ((bits u23F pRight).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart9 : ((valB).drop 9).take 1 = ((bits (flags 23 u23) pRight).drop 9).take 1 := by decide +kernel
+theorem checkBPart8 : ((valB).drop 8).take 1 = ((bits u23F pRight).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart10 : ((valB).drop 10).take 1 = ((bits (flags 23 u23) pRight).drop 10).take 1 := by decide +kernel
+theorem checkBPart9 : ((valB).drop 9).take 1 = ((bits u23F pRight).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart11 : ((valB).drop 11).take 1 = ((bits (flags 23 u23) pRight).drop 11).take 1 := by decide +kernel
+theorem checkBPart10 : ((valB).drop 10).take 1 = ((bits u23F pRight).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart12 : ((valB).drop 12).take 1 = ((bits (flags 23 u23) pRight).drop 12).take 1 := by decide +kernel
+theorem checkBPart11 : ((valB).drop 11).take 1 = ((bits u23F pRight).drop 11).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart13 : ((valB).drop 13).take 1 = ((bits (flags 23 u23) pRight).drop 13).take 1 := by decide +kernel
+theorem checkBPart12 : ((valB).drop 12).take 1 = ((bits u23F pRight).drop 12).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart14 : ((valB).drop 14).take 1 = ((bits (flags 23 u23) pRight).drop 14).take 1 := by decide +kernel
+theorem checkBPart13 : ((valB).drop 13).take 1 = ((bits u23F pRight).drop 13).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart15 : ((valB).drop 15).take 1 = ((bits (flags 23 u23) pRight).drop 15).take 1 := by decide +kernel
+theorem checkBPart14 : ((valB).drop 14).take 1 = ((bits u23F pRight).drop 14).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart16 : ((valB).drop 16).take 1 = ((bits (flags 23 u23) pRight).drop 16).take 1 := by decide +kernel
+theorem checkBPart15 : ((valB).drop 15).take 1 = ((bits u23F pRight).drop 15).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart17 : ((valB).drop 17).take 1 = ((bits (flags 23 u23) pRight).drop 17).take 1 := by decide +kernel
+theorem checkBPart16 : ((valB).drop 16).take 1 = ((bits u23F pRight).drop 16).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart18 : ((valB).drop 18).take 1 = ((bits (flags 23 u23) pRight).drop 18).take 1 := by decide +kernel
+theorem checkBPart17 : ((valB).drop 17).take 1 = ((bits u23F pRight).drop 17).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart19 : ((valB).drop 19).take 1 = ((bits (flags 23 u23) pRight).drop 19).take 1 := by decide +kernel
+theorem checkBPart18 : ((valB).drop 18).take 1 = ((bits u23F pRight).drop 18).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart20 : ((valB).drop 20).take 1 = ((bits (flags 23 u23) pRight).drop 20).take 1 := by decide +kernel
+theorem checkBPart19 : ((valB).drop 19).take 1 = ((bits u23F pRight).drop 19).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart21 : ((valB).drop 21).take 1 = ((bits (flags 23 u23) pRight).drop 21).take 1 := by decide +kernel
+theorem checkBPart20 : ((valB).drop 20).take 1 = ((bits u23F pRight).drop 20).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart22 : ((valB).drop 22).take 1 = ((bits (flags 23 u23) pRight).drop 22).take 1 := by decide +kernel
+theorem checkBPart21 : ((valB).drop 21).take 1 = ((bits u23F pRight).drop 21).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart23 : ((valB).drop 23).take 1 = ((bits (flags 23 u23) pRight).drop 23).take 1 := by decide +kernel
+theorem checkBPart22 : ((valB).drop 22).take 1 = ((bits u23F pRight).drop 22).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart24 : ((valB).drop 24).take 1 = ((bits (flags 23 u23) pRight).drop 24).take 1 := by decide +kernel
+theorem checkBPart23 : ((valB).drop 23).take 1 = ((bits u23F pRight).drop 23).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart25 : ((valB).drop 25).take 1 = ((bits (flags 23 u23) pRight).drop 25).take 1 := by decide +kernel
+theorem checkBPart24 : ((valB).drop 24).take 1 = ((bits u23F pRight).drop 24).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart26 : ((valB).drop 26).take 1 = ((bits (flags 23 u23) pRight).drop 26).take 1 := by decide +kernel
+theorem checkBPart25 : ((valB).drop 25).take 1 = ((bits u23F pRight).drop 25).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart27 : ((valB).drop 27).take 1 = ((bits (flags 23 u23) pRight).drop 27).take 1 := by decide +kernel
+theorem checkBPart26 : ((valB).drop 26).take 1 = ((bits u23F pRight).drop 26).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart28 : ((valB).drop 28).take 1 = ((bits (flags 23 u23) pRight).drop 28).take 1 := by decide +kernel
+theorem checkBPart27 : ((valB).drop 27).take 1 = ((bits u23F pRight).drop 27).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart29 : ((valB).drop 29).take 1 = ((bits (flags 23 u23) pRight).drop 29).take 1 := by decide +kernel
+theorem checkBPart28 : ((valB).drop 28).take 1 = ((bits u23F pRight).drop 28).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart30 : ((valB).drop 30).take 1 = ((bits (flags 23 u23) pRight).drop 30).take 1 := by decide +kernel
+theorem checkBPart29 : ((valB).drop 29).take 1 = ((bits u23F pRight).drop 29).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart31 : ((valB).drop 31).take 1 = ((bits (flags 23 u23) pRight).drop 31).take 1 := by decide +kernel
+theorem checkBPart30 : ((valB).drop 30).take 1 = ((bits u23F pRight).drop 30).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkBPart32 : ((valB).drop 32) = ((bits (flags 23 u23) pRight).drop 32) := by decide +kernel
+theorem checkBPart31 : ((valB).drop 31).take 1 = ((bits u23F pRight).drop 31).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkB : valB = bits (flags 23 u23) pRight :=
-  joinAt 0 1 checkBPart0 (joinAt 1 1 checkBPart1 (joinAt 2 1 checkBPart2 (joinAt 3 1 checkBPart3 (joinAt 4 1 checkBPart4 (joinAt 5 1 checkBPart5 (joinAt 6 1 checkBPart6 (joinAt 7 1 checkBPart7 (joinAt 8 1 checkBPart8 (joinAt 9 1 checkBPart9 (joinAt 10 1 checkBPart10 (joinAt 11 1 checkBPart11 (joinAt 12 1 checkBPart12 (joinAt 13 1 checkBPart13 (joinAt 14 1 checkBPart14 (joinAt 15 1 checkBPart15 (joinAt 16 1 checkBPart16 (joinAt 17 1 checkBPart17 (joinAt 18 1 checkBPart18 (joinAt 19 1 checkBPart19 (joinAt 20 1 checkBPart20 (joinAt 21 1 checkBPart21 (joinAt 22 1 checkBPart22 (joinAt 23 1 checkBPart23 (joinAt 24 1 checkBPart24 (joinAt 25 1 checkBPart25 (joinAt 26 1 checkBPart26 (joinAt 27 1 checkBPart27 (joinAt 28 1 checkBPart28 (joinAt 29 1 checkBPart29 (joinAt 30 1 checkBPart30 (joinAt 31 1 checkBPart31 (checkBPart32))))))))))))))))))))))))))))))))
+theorem checkBPart32 : (valB).drop 32 = (bits u23F pRight).drop 32 := by decide +kernel
+theorem checkB : valB = bits (flags 23 u23) pRight := by
+  rw [← u23Fck]; exact joinAt 0 1 checkBPart0 (joinAt 1 1 checkBPart1 (joinAt 2 1 checkBPart2 (joinAt 3 1 checkBPart3 (joinAt 4 1 checkBPart4 (joinAt 5 1 checkBPart5 (joinAt 6 1 checkBPart6 (joinAt 7 1 checkBPart7 (joinAt 8 1 checkBPart8 (joinAt 9 1 checkBPart9 (joinAt 10 1 checkBPart10 (joinAt 11 1 checkBPart11 (joinAt 12 1 checkBPart12 (joinAt 13 1 checkBPart13 (joinAt 14 1 checkBPart14 (joinAt 15 1 checkBPart15 (joinAt 16 1 checkBPart16 (joinAt 17 1 checkBPart17 (joinAt 18 1 checkBPart18 (joinAt 19 1 checkBPart19 (joinAt 20 1 checkBPart20 (joinAt 21 1 checkBPart21 (joinAt 22 1 checkBPart22 (joinAt 23 1 checkBPart23 (joinAt 24 1 checkBPart24 (joinAt 25 1 checkBPart25 (joinAt 26 1 checkBPart26 (joinAt 27 1 checkBPart27 (joinAt 28 1 checkBPart28 (joinAt 29 1 checkBPart29 (joinAt 30 1 checkBPart30 (joinAt 31 1 checkBPart31 (checkBPart32))))))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -3695,107 +5195,107 @@ set_option maxRecDepth 8192 in
 def valC : Rows := eval% bits (flags 23 v23) qRight
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart0 : ((valC).drop 0).take 1 = ((bits (flags 23 v23) qRight).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart1 : ((valC).drop 1).take 1 = ((bits (flags 23 v23) qRight).drop 1).take 1 := by decide +kernel
+theorem checkCPart0 : ((valC).drop 0).take 1 = ((bits v23F qRight).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart2 : ((valC).drop 2).take 1 = ((bits (flags 23 v23) qRight).drop 2).take 1 := by decide +kernel
+theorem checkCPart1 : ((valC).drop 1).take 1 = ((bits v23F qRight).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart3 : ((valC).drop 3).take 1 = ((bits (flags 23 v23) qRight).drop 3).take 1 := by decide +kernel
+theorem checkCPart2 : ((valC).drop 2).take 1 = ((bits v23F qRight).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart4 : ((valC).drop 4).take 1 = ((bits (flags 23 v23) qRight).drop 4).take 1 := by decide +kernel
+theorem checkCPart3 : ((valC).drop 3).take 1 = ((bits v23F qRight).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart5 : ((valC).drop 5).take 1 = ((bits (flags 23 v23) qRight).drop 5).take 1 := by decide +kernel
+theorem checkCPart4 : ((valC).drop 4).take 1 = ((bits v23F qRight).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart6 : ((valC).drop 6).take 1 = ((bits (flags 23 v23) qRight).drop 6).take 1 := by decide +kernel
+theorem checkCPart5 : ((valC).drop 5).take 1 = ((bits v23F qRight).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart7 : ((valC).drop 7).take 1 = ((bits (flags 23 v23) qRight).drop 7).take 1 := by decide +kernel
+theorem checkCPart6 : ((valC).drop 6).take 1 = ((bits v23F qRight).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart8 : ((valC).drop 8).take 1 = ((bits (flags 23 v23) qRight).drop 8).take 1 := by decide +kernel
+theorem checkCPart7 : ((valC).drop 7).take 1 = ((bits v23F qRight).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart9 : ((valC).drop 9).take 1 = ((bits (flags 23 v23) qRight).drop 9).take 1 := by decide +kernel
+theorem checkCPart8 : ((valC).drop 8).take 1 = ((bits v23F qRight).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart10 : ((valC).drop 10).take 1 = ((bits (flags 23 v23) qRight).drop 10).take 1 := by decide +kernel
+theorem checkCPart9 : ((valC).drop 9).take 1 = ((bits v23F qRight).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart11 : ((valC).drop 11).take 1 = ((bits (flags 23 v23) qRight).drop 11).take 1 := by decide +kernel
+theorem checkCPart10 : ((valC).drop 10).take 1 = ((bits v23F qRight).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart12 : ((valC).drop 12).take 1 = ((bits (flags 23 v23) qRight).drop 12).take 1 := by decide +kernel
+theorem checkCPart11 : ((valC).drop 11).take 1 = ((bits v23F qRight).drop 11).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart13 : ((valC).drop 13).take 1 = ((bits (flags 23 v23) qRight).drop 13).take 1 := by decide +kernel
+theorem checkCPart12 : ((valC).drop 12).take 1 = ((bits v23F qRight).drop 12).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart14 : ((valC).drop 14).take 1 = ((bits (flags 23 v23) qRight).drop 14).take 1 := by decide +kernel
+theorem checkCPart13 : ((valC).drop 13).take 1 = ((bits v23F qRight).drop 13).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart15 : ((valC).drop 15).take 1 = ((bits (flags 23 v23) qRight).drop 15).take 1 := by decide +kernel
+theorem checkCPart14 : ((valC).drop 14).take 1 = ((bits v23F qRight).drop 14).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart16 : ((valC).drop 16).take 1 = ((bits (flags 23 v23) qRight).drop 16).take 1 := by decide +kernel
+theorem checkCPart15 : ((valC).drop 15).take 1 = ((bits v23F qRight).drop 15).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart17 : ((valC).drop 17).take 1 = ((bits (flags 23 v23) qRight).drop 17).take 1 := by decide +kernel
+theorem checkCPart16 : ((valC).drop 16).take 1 = ((bits v23F qRight).drop 16).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart18 : ((valC).drop 18).take 1 = ((bits (flags 23 v23) qRight).drop 18).take 1 := by decide +kernel
+theorem checkCPart17 : ((valC).drop 17).take 1 = ((bits v23F qRight).drop 17).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart19 : ((valC).drop 19).take 1 = ((bits (flags 23 v23) qRight).drop 19).take 1 := by decide +kernel
+theorem checkCPart18 : ((valC).drop 18).take 1 = ((bits v23F qRight).drop 18).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart20 : ((valC).drop 20).take 1 = ((bits (flags 23 v23) qRight).drop 20).take 1 := by decide +kernel
+theorem checkCPart19 : ((valC).drop 19).take 1 = ((bits v23F qRight).drop 19).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart21 : ((valC).drop 21).take 1 = ((bits (flags 23 v23) qRight).drop 21).take 1 := by decide +kernel
+theorem checkCPart20 : ((valC).drop 20).take 1 = ((bits v23F qRight).drop 20).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart22 : ((valC).drop 22).take 1 = ((bits (flags 23 v23) qRight).drop 22).take 1 := by decide +kernel
+theorem checkCPart21 : ((valC).drop 21).take 1 = ((bits v23F qRight).drop 21).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart23 : ((valC).drop 23).take 1 = ((bits (flags 23 v23) qRight).drop 23).take 1 := by decide +kernel
+theorem checkCPart22 : ((valC).drop 22).take 1 = ((bits v23F qRight).drop 22).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart24 : ((valC).drop 24).take 1 = ((bits (flags 23 v23) qRight).drop 24).take 1 := by decide +kernel
+theorem checkCPart23 : ((valC).drop 23).take 1 = ((bits v23F qRight).drop 23).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart25 : ((valC).drop 25).take 1 = ((bits (flags 23 v23) qRight).drop 25).take 1 := by decide +kernel
+theorem checkCPart24 : ((valC).drop 24).take 1 = ((bits v23F qRight).drop 24).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart26 : ((valC).drop 26).take 1 = ((bits (flags 23 v23) qRight).drop 26).take 1 := by decide +kernel
+theorem checkCPart25 : ((valC).drop 25).take 1 = ((bits v23F qRight).drop 25).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart27 : ((valC).drop 27).take 1 = ((bits (flags 23 v23) qRight).drop 27).take 1 := by decide +kernel
+theorem checkCPart26 : ((valC).drop 26).take 1 = ((bits v23F qRight).drop 26).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart28 : ((valC).drop 28).take 1 = ((bits (flags 23 v23) qRight).drop 28).take 1 := by decide +kernel
+theorem checkCPart27 : ((valC).drop 27).take 1 = ((bits v23F qRight).drop 27).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart29 : ((valC).drop 29).take 1 = ((bits (flags 23 v23) qRight).drop 29).take 1 := by decide +kernel
+theorem checkCPart28 : ((valC).drop 28).take 1 = ((bits v23F qRight).drop 28).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart30 : ((valC).drop 30).take 1 = ((bits (flags 23 v23) qRight).drop 30).take 1 := by decide +kernel
+theorem checkCPart29 : ((valC).drop 29).take 1 = ((bits v23F qRight).drop 29).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart31 : ((valC).drop 31).take 1 = ((bits (flags 23 v23) qRight).drop 31).take 1 := by decide +kernel
+theorem checkCPart30 : ((valC).drop 30).take 1 = ((bits v23F qRight).drop 30).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkCPart32 : ((valC).drop 32) = ((bits (flags 23 v23) qRight).drop 32) := by decide +kernel
+theorem checkCPart31 : ((valC).drop 31).take 1 = ((bits v23F qRight).drop 31).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkC : valC = bits (flags 23 v23) qRight :=
-  joinAt 0 1 checkCPart0 (joinAt 1 1 checkCPart1 (joinAt 2 1 checkCPart2 (joinAt 3 1 checkCPart3 (joinAt 4 1 checkCPart4 (joinAt 5 1 checkCPart5 (joinAt 6 1 checkCPart6 (joinAt 7 1 checkCPart7 (joinAt 8 1 checkCPart8 (joinAt 9 1 checkCPart9 (joinAt 10 1 checkCPart10 (joinAt 11 1 checkCPart11 (joinAt 12 1 checkCPart12 (joinAt 13 1 checkCPart13 (joinAt 14 1 checkCPart14 (joinAt 15 1 checkCPart15 (joinAt 16 1 checkCPart16 (joinAt 17 1 checkCPart17 (joinAt 18 1 checkCPart18 (joinAt 19 1 checkCPart19 (joinAt 20 1 checkCPart20 (joinAt 21 1 checkCPart21 (joinAt 22 1 checkCPart22 (joinAt 23 1 checkCPart23 (joinAt 24 1 checkCPart24 (joinAt 25 1 checkCPart25 (joinAt 26 1 checkCPart26 (joinAt 27 1 checkCPart27 (joinAt 28 1 checkCPart28 (joinAt 29 1 checkCPart29 (joinAt 30 1 checkCPart30 (joinAt 31 1 checkCPart31 (checkCPart32))))))))))))))))))))))))))))))))
+theorem checkCPart32 : (valC).drop 32 = (bits v23F qRight).drop 32 := by decide +kernel
+theorem checkC : valC = bits (flags 23 v23) qRight := by
+  rw [← v23Fck]; exact joinAt 0 1 checkCPart0 (joinAt 1 1 checkCPart1 (joinAt 2 1 checkCPart2 (joinAt 3 1 checkCPart3 (joinAt 4 1 checkCPart4 (joinAt 5 1 checkCPart5 (joinAt 6 1 checkCPart6 (joinAt 7 1 checkCPart7 (joinAt 8 1 checkCPart8 (joinAt 9 1 checkCPart9 (joinAt 10 1 checkCPart10 (joinAt 11 1 checkCPart11 (joinAt 12 1 checkCPart12 (joinAt 13 1 checkCPart13 (joinAt 14 1 checkCPart14 (joinAt 15 1 checkCPart15 (joinAt 16 1 checkCPart16 (joinAt 17 1 checkCPart17 (joinAt 18 1 checkCPart18 (joinAt 19 1 checkCPart19 (joinAt 20 1 checkCPart20 (joinAt 21 1 checkCPart21 (joinAt 22 1 checkCPart22 (joinAt 23 1 checkCPart23 (joinAt 24 1 checkCPart24 (joinAt 25 1 checkCPart25 (joinAt 26 1 checkCPart26 (joinAt 27 1 checkCPart27 (joinAt 28 1 checkCPart28 (joinAt 29 1 checkCPart29 (joinAt 30 1 checkCPart30 (joinAt 31 1 checkCPart31 (checkCPart32))))))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
@@ -3805,107 +5305,107 @@ set_option maxRecDepth 8192 in
 def valD : Rows := eval% bits (flags 23 v23) pLeft
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart0 : ((valD).drop 0).take 1 = ((bits (flags 23 v23) pLeft).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart1 : ((valD).drop 1).take 1 = ((bits (flags 23 v23) pLeft).drop 1).take 1 := by decide +kernel
+theorem checkDPart0 : ((valD).drop 0).take 1 = ((bits v23F pLeft).drop 0).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart2 : ((valD).drop 2).take 1 = ((bits (flags 23 v23) pLeft).drop 2).take 1 := by decide +kernel
+theorem checkDPart1 : ((valD).drop 1).take 1 = ((bits v23F pLeft).drop 1).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart3 : ((valD).drop 3).take 1 = ((bits (flags 23 v23) pLeft).drop 3).take 1 := by decide +kernel
+theorem checkDPart2 : ((valD).drop 2).take 1 = ((bits v23F pLeft).drop 2).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart4 : ((valD).drop 4).take 1 = ((bits (flags 23 v23) pLeft).drop 4).take 1 := by decide +kernel
+theorem checkDPart3 : ((valD).drop 3).take 1 = ((bits v23F pLeft).drop 3).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart5 : ((valD).drop 5).take 1 = ((bits (flags 23 v23) pLeft).drop 5).take 1 := by decide +kernel
+theorem checkDPart4 : ((valD).drop 4).take 1 = ((bits v23F pLeft).drop 4).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart6 : ((valD).drop 6).take 1 = ((bits (flags 23 v23) pLeft).drop 6).take 1 := by decide +kernel
+theorem checkDPart5 : ((valD).drop 5).take 1 = ((bits v23F pLeft).drop 5).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart7 : ((valD).drop 7).take 1 = ((bits (flags 23 v23) pLeft).drop 7).take 1 := by decide +kernel
+theorem checkDPart6 : ((valD).drop 6).take 1 = ((bits v23F pLeft).drop 6).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart8 : ((valD).drop 8).take 1 = ((bits (flags 23 v23) pLeft).drop 8).take 1 := by decide +kernel
+theorem checkDPart7 : ((valD).drop 7).take 1 = ((bits v23F pLeft).drop 7).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart9 : ((valD).drop 9).take 1 = ((bits (flags 23 v23) pLeft).drop 9).take 1 := by decide +kernel
+theorem checkDPart8 : ((valD).drop 8).take 1 = ((bits v23F pLeft).drop 8).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart10 : ((valD).drop 10).take 1 = ((bits (flags 23 v23) pLeft).drop 10).take 1 := by decide +kernel
+theorem checkDPart9 : ((valD).drop 9).take 1 = ((bits v23F pLeft).drop 9).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart11 : ((valD).drop 11).take 1 = ((bits (flags 23 v23) pLeft).drop 11).take 1 := by decide +kernel
+theorem checkDPart10 : ((valD).drop 10).take 1 = ((bits v23F pLeft).drop 10).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart12 : ((valD).drop 12).take 1 = ((bits (flags 23 v23) pLeft).drop 12).take 1 := by decide +kernel
+theorem checkDPart11 : ((valD).drop 11).take 1 = ((bits v23F pLeft).drop 11).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart13 : ((valD).drop 13).take 1 = ((bits (flags 23 v23) pLeft).drop 13).take 1 := by decide +kernel
+theorem checkDPart12 : ((valD).drop 12).take 1 = ((bits v23F pLeft).drop 12).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart14 : ((valD).drop 14).take 1 = ((bits (flags 23 v23) pLeft).drop 14).take 1 := by decide +kernel
+theorem checkDPart13 : ((valD).drop 13).take 1 = ((bits v23F pLeft).drop 13).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart15 : ((valD).drop 15).take 1 = ((bits (flags 23 v23) pLeft).drop 15).take 1 := by decide +kernel
+theorem checkDPart14 : ((valD).drop 14).take 1 = ((bits v23F pLeft).drop 14).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart16 : ((valD).drop 16).take 1 = ((bits (flags 23 v23) pLeft).drop 16).take 1 := by decide +kernel
+theorem checkDPart15 : ((valD).drop 15).take 1 = ((bits v23F pLeft).drop 15).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart17 : ((valD).drop 17).take 1 = ((bits (flags 23 v23) pLeft).drop 17).take 1 := by decide +kernel
+theorem checkDPart16 : ((valD).drop 16).take 1 = ((bits v23F pLeft).drop 16).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart18 : ((valD).drop 18).take 1 = ((bits (flags 23 v23) pLeft).drop 18).take 1 := by decide +kernel
+theorem checkDPart17 : ((valD).drop 17).take 1 = ((bits v23F pLeft).drop 17).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart19 : ((valD).drop 19).take 1 = ((bits (flags 23 v23) pLeft).drop 19).take 1 := by decide +kernel
+theorem checkDPart18 : ((valD).drop 18).take 1 = ((bits v23F pLeft).drop 18).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart20 : ((valD).drop 20).take 1 = ((bits (flags 23 v23) pLeft).drop 20).take 1 := by decide +kernel
+theorem checkDPart19 : ((valD).drop 19).take 1 = ((bits v23F pLeft).drop 19).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart21 : ((valD).drop 21).take 1 = ((bits (flags 23 v23) pLeft).drop 21).take 1 := by decide +kernel
+theorem checkDPart20 : ((valD).drop 20).take 1 = ((bits v23F pLeft).drop 20).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart22 : ((valD).drop 22).take 1 = ((bits (flags 23 v23) pLeft).drop 22).take 1 := by decide +kernel
+theorem checkDPart21 : ((valD).drop 21).take 1 = ((bits v23F pLeft).drop 21).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart23 : ((valD).drop 23).take 1 = ((bits (flags 23 v23) pLeft).drop 23).take 1 := by decide +kernel
+theorem checkDPart22 : ((valD).drop 22).take 1 = ((bits v23F pLeft).drop 22).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart24 : ((valD).drop 24).take 1 = ((bits (flags 23 v23) pLeft).drop 24).take 1 := by decide +kernel
+theorem checkDPart23 : ((valD).drop 23).take 1 = ((bits v23F pLeft).drop 23).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart25 : ((valD).drop 25).take 1 = ((bits (flags 23 v23) pLeft).drop 25).take 1 := by decide +kernel
+theorem checkDPart24 : ((valD).drop 24).take 1 = ((bits v23F pLeft).drop 24).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart26 : ((valD).drop 26).take 1 = ((bits (flags 23 v23) pLeft).drop 26).take 1 := by decide +kernel
+theorem checkDPart25 : ((valD).drop 25).take 1 = ((bits v23F pLeft).drop 25).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart27 : ((valD).drop 27).take 1 = ((bits (flags 23 v23) pLeft).drop 27).take 1 := by decide +kernel
+theorem checkDPart26 : ((valD).drop 26).take 1 = ((bits v23F pLeft).drop 26).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart28 : ((valD).drop 28).take 1 = ((bits (flags 23 v23) pLeft).drop 28).take 1 := by decide +kernel
+theorem checkDPart27 : ((valD).drop 27).take 1 = ((bits v23F pLeft).drop 27).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart29 : ((valD).drop 29).take 1 = ((bits (flags 23 v23) pLeft).drop 29).take 1 := by decide +kernel
+theorem checkDPart28 : ((valD).drop 28).take 1 = ((bits v23F pLeft).drop 28).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart30 : ((valD).drop 30).take 1 = ((bits (flags 23 v23) pLeft).drop 30).take 1 := by decide +kernel
+theorem checkDPart29 : ((valD).drop 29).take 1 = ((bits v23F pLeft).drop 29).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart31 : ((valD).drop 31).take 1 = ((bits (flags 23 v23) pLeft).drop 31).take 1 := by decide +kernel
+theorem checkDPart30 : ((valD).drop 30).take 1 = ((bits v23F pLeft).drop 30).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkDPart32 : ((valD).drop 32) = ((bits (flags 23 v23) pLeft).drop 32) := by decide +kernel
+theorem checkDPart31 : ((valD).drop 31).take 1 = ((bits v23F pLeft).drop 31).take 1 := by decide +kernel
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
-theorem checkD : valD = bits (flags 23 v23) pLeft :=
-  joinAt 0 1 checkDPart0 (joinAt 1 1 checkDPart1 (joinAt 2 1 checkDPart2 (joinAt 3 1 checkDPart3 (joinAt 4 1 checkDPart4 (joinAt 5 1 checkDPart5 (joinAt 6 1 checkDPart6 (joinAt 7 1 checkDPart7 (joinAt 8 1 checkDPart8 (joinAt 9 1 checkDPart9 (joinAt 10 1 checkDPart10 (joinAt 11 1 checkDPart11 (joinAt 12 1 checkDPart12 (joinAt 13 1 checkDPart13 (joinAt 14 1 checkDPart14 (joinAt 15 1 checkDPart15 (joinAt 16 1 checkDPart16 (joinAt 17 1 checkDPart17 (joinAt 18 1 checkDPart18 (joinAt 19 1 checkDPart19 (joinAt 20 1 checkDPart20 (joinAt 21 1 checkDPart21 (joinAt 22 1 checkDPart22 (joinAt 23 1 checkDPart23 (joinAt 24 1 checkDPart24 (joinAt 25 1 checkDPart25 (joinAt 26 1 checkDPart26 (joinAt 27 1 checkDPart27 (joinAt 28 1 checkDPart28 (joinAt 29 1 checkDPart29 (joinAt 30 1 checkDPart30 (joinAt 31 1 checkDPart31 (checkDPart32))))))))))))))))))))))))))))))))
+theorem checkDPart32 : (valD).drop 32 = (bits v23F pLeft).drop 32 := by decide +kernel
+theorem checkD : valD = bits (flags 23 v23) pLeft := by
+  rw [← v23Fck]; exact joinAt 0 1 checkDPart0 (joinAt 1 1 checkDPart1 (joinAt 2 1 checkDPart2 (joinAt 3 1 checkDPart3 (joinAt 4 1 checkDPart4 (joinAt 5 1 checkDPart5 (joinAt 6 1 checkDPart6 (joinAt 7 1 checkDPart7 (joinAt 8 1 checkDPart8 (joinAt 9 1 checkDPart9 (joinAt 10 1 checkDPart10 (joinAt 11 1 checkDPart11 (joinAt 12 1 checkDPart12 (joinAt 13 1 checkDPart13 (joinAt 14 1 checkDPart14 (joinAt 15 1 checkDPart15 (joinAt 16 1 checkDPart16 (joinAt 17 1 checkDPart17 (joinAt 18 1 checkDPart18 (joinAt 19 1 checkDPart19 (joinAt 20 1 checkDPart20 (joinAt 21 1 checkDPart21 (joinAt 22 1 checkDPart22 (joinAt 23 1 checkDPart23 (joinAt 24 1 checkDPart24 (joinAt 25 1 checkDPart25 (joinAt 26 1 checkDPart26 (joinAt 27 1 checkDPart27 (joinAt 28 1 checkDPart28 (joinAt 29 1 checkDPart29 (joinAt 30 1 checkDPart30 (joinAt 31 1 checkDPart31 (checkDPart32))))))))))))))))))))))))))))))))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 8192 in
