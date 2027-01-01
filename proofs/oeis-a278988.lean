@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a278988
-import Mathlib
 
 /-!
 Credit: @ivillar
@@ -206,280 +205,68 @@ theorem a_eq (n : ℕ) : a n = ∑ t ∈ T, if good t then N n t else 0 := by
     exact h (h2 ▸ h1)
 
 
-theorem tr {s : ℕ × ℕ × ℕ} {r : ℕ} (n : ℕ) (h : N (n + 1) s = r := by
-    rw [trans]
-    simp only [T, sum_product, sum_range_succ, sum_range_zero]
-    norm_num [okc, step]
-    try ring) : N (n + 1) s = r := h
+-- Twelve times the state counts in the basis 1, n, n², 2ⁿ, n 2ⁿ, 3ⁿ.
+abbrev S := ℕ × ℕ × ℕ
+def B : S → ℕ → ℤ
+  | (1,1,2) | (1,2,0) | (2,0,0) => fun i => ([12,0,0,0,0,0] : List ℤ).getD i 0
+  | (1,2,1) => fun i => ([-24,12,0,0,0,0] : List ℤ).getD i 0
+  | (1,2,2) => fun i => ([0,-12,0,3,0,0] : List ℤ).getD i 0
+  | (2,1,0) => fun i => ([-12,12,0,0,0,0] : List ℤ).getD i 0
+  | (2,1,1) => fun i => ([12,-18,6,0,0,0] : List ℤ).getD i 0
+  | (2,1,2) => fun i => ([-24,6,-6,6,0,0] : List ℤ).getD i 0
+  | (2,2,0) => fun i => ([-12,-12,0,6,0,0] : List ℤ).getD i 0
+  | (2,2,1) => fun i => ([24,6,-6,-9,3,0] : List ℤ).getD i 0
+  | (2,2,2) => fun i => ([6,6,6,-6,-3,2] : List ℤ).getD i 0
+  | _ => 0
 
-theorem tr_s000 (n : ℕ) : N (n + 1) (0, 0, 0) = 0 := tr n
+def M (s : S) (i : ℕ) := ∑ x ∈ range 3, ∑ t ∈ T,
+  if okc t x ∧ step t x = s then B t i else 0
 
-theorem tr_s001 (n : ℕ) : N (n + 1) (0, 0, 1) = 0 := tr n
+lemma cert : ∀ s ∈ T,
+    M s 0 = B s 0+B s 1+B s 2 ∧ M s 1 = B s 1+2*B s 2 ∧ M s 2 = B s 2 ∧
+    M s 3 = 2*(B s 3+B s 4) ∧ M s 4 = 2*B s 4 ∧ M s 5 = 3*B s 5 := by
+  decide +kernel
 
-theorem tr_s002 (n : ℕ) : N (n + 1) (0, 0, 2) = 0 := tr n
-
-theorem tr_s010 (n : ℕ) : N (n + 1) (0, 1, 0) = 0 := tr n
-
-theorem tr_s011 (n : ℕ) : N (n + 1) (0, 1, 1) = N n (0, 1, 0) := tr n
-
-theorem tr_s012 (n : ℕ) : N (n + 1) (0, 1, 2) = N n (0, 1, 1) + N n (0, 1, 2) := tr n
-
-theorem tr_s020 (n : ℕ) : N (n + 1) (0, 2, 0) = 0 := tr n
-
-theorem tr_s021 (n : ℕ) : N (n + 1) (0, 2, 1) = N n (0, 2, 0) := tr n
-
-theorem tr_s022 (n : ℕ) : N (n + 1) (0, 2, 2) = N n (0, 2, 1) + N n (0, 2, 2) := tr n
-
-theorem tr_s100 (n : ℕ) : N (n + 1) (1, 0, 0) = N n (0, 0, 0) := tr n
-
-theorem tr_s101 (n : ℕ) : N (n + 1) (1, 0, 1) = N n (0, 0, 1) := tr n
-
-theorem tr_s102 (n : ℕ) : N (n + 1) (1, 0, 2) = N n (0, 0, 2) := tr n
-
-theorem tr_s110 (n : ℕ) : N (n + 1) (1, 1, 0) = N n (0, 1, 0) + N n (1, 0, 0) := tr n
-
-theorem tr_s111 (n : ℕ) : N (n + 1) (1, 1, 1) = N n (0, 1, 1) + N n (1, 0, 1) + N n (1, 1, 0) := tr n
-
-theorem tr_s112 (n : ℕ) : N (n + 1) (1, 1, 2) = N n (0, 1, 2) + N n (1, 0, 2) + N n (1, 1, 1) + N n (1, 1, 2) := tr n
-
-theorem tr_s120 (n : ℕ) : N (n + 1) (1, 2, 0) = N n (0, 2, 0) + N n (1, 1, 0) + N n (1, 2, 0) := tr n
-
-theorem tr_s121 (n : ℕ) : N (n + 1) (1, 2, 1) = N n (0, 2, 1) + N n (1, 1, 1) + N n (1, 2, 0) + N n (1, 2, 1) := tr n
-
-theorem tr_s122 (n : ℕ) : N (n + 1) (1, 2, 2) = N n (0, 2, 2) + N n (1, 1, 2) + N n (1, 2, 1) + N n (1, 2, 2) + N n (1, 2, 2) := tr n
-
-theorem tr_s200 (n : ℕ) : N (n + 1) (2, 0, 0) = N n (1, 0, 0) + N n (2, 0, 0) := tr n
-
-theorem tr_s201 (n : ℕ) : N (n + 1) (2, 0, 1) = N n (1, 0, 1) + N n (2, 0, 1) := tr n
-
-theorem tr_s202 (n : ℕ) : N (n + 1) (2, 0, 2) = N n (1, 0, 2) + N n (2, 0, 2) := tr n
-
-theorem tr_s210 (n : ℕ) : N (n + 1) (2, 1, 0) = N n (1, 1, 0) + N n (2, 0, 0) + N n (2, 1, 0) := tr n
-
-theorem tr_s211 (n : ℕ) : N (n + 1) (2, 1, 1) = N n (1, 1, 1) + N n (2, 0, 1) + N n (2, 1, 0) + N n (2, 1, 1) := tr n
-
-theorem tr_s212 (n : ℕ) : N (n + 1) (2, 1, 2) = N n (1, 1, 2) + N n (2, 0, 2) + N n (2, 1, 1) + N n (2, 1, 2) + N n (2, 1, 2) := tr n
-
-theorem tr_s220 (n : ℕ) : N (n + 1) (2, 2, 0) = N n (1, 2, 0) + N n (2, 1, 0) + N n (2, 2, 0) + N n (2, 2, 0) := tr n
-
-theorem tr_s221 (n : ℕ) : N (n + 1) (2, 2, 1) = N n (1, 2, 1) + N n (2, 1, 1) + N n (2, 2, 0) + N n (2, 2, 1) + N n (2, 2, 1) := tr n
-
-theorem tr_s222 (n : ℕ) : N (n + 1) (2, 2, 2) = N n (1, 2, 2) + N n (2, 1, 2) + N n (2, 2, 1) + N n (2, 2, 2) + N n (2, 2, 2) + N n (2, 2, 2) := tr n
-
-theorem b_s000 : N 4 (0, 0, 0) = 0 := by decide
-
-theorem b_s001 : N 4 (0, 0, 1) = 0 := by decide
-
-theorem b_s002 : N 4 (0, 0, 2) = 0 := by decide
-
-theorem b_s010 : N 4 (0, 1, 0) = 0 := by decide
-
-theorem b_s011 : N 4 (0, 1, 1) = 0 := by decide
-
-theorem b_s012 : N 4 (0, 1, 2) = 0 := by decide
-
-theorem b_s020 : N 4 (0, 2, 0) = 0 := by decide
-
-theorem b_s021 : N 4 (0, 2, 1) = 0 := by decide
-
-theorem b_s022 : N 4 (0, 2, 2) = 0 := by decide
-
-theorem b_s100 : N 4 (1, 0, 0) = 0 := by decide
-
-theorem b_s101 : N 4 (1, 0, 1) = 0 := by decide
-
-theorem b_s102 : N 4 (1, 0, 2) = 0 := by decide
-
-theorem b_s110 : N 4 (1, 1, 0) = 0 := by decide
-
-theorem b_s111 : N 4 (1, 1, 1) = 0 := by decide
-
-theorem b_s112 : N 4 (1, 1, 2) = 1 := by decide
-
-theorem b_s120 : N 4 (1, 2, 0) = 1 := by decide
-
-theorem b_s121 : N 4 (1, 2, 1) = 2 := by decide
-
-theorem b_s122 : N 4 (1, 2, 2) = 0 := by decide
-
-theorem b_s200 : N 4 (2, 0, 0) = 1 := by decide
-
-theorem b_s201 : N 4 (2, 0, 1) = 0 := by decide
-
-theorem b_s202 : N 4 (2, 0, 2) = 0 := by decide
-
-theorem b_s210 : N 4 (2, 1, 0) = 3 := by decide
-
-theorem b_s211 : N 4 (2, 1, 1) = 3 := by decide
-
-theorem b_s212 : N 4 (2, 1, 2) = 0 := by decide
-
-theorem b_s220 : N 4 (2, 2, 0) = 3 := by decide
-
-theorem b_s221 : N 4 (2, 2, 1) = 0 := by decide
-
-theorem b_s222 : N 4 (2, 2, 2) = 0 := by decide
-
-theorem closed_all (n : ℕ) (hn : 4 ≤ n) :
-    (N n (0, 0, 0) : ℚ) = 0 ∧
-    (N n (0, 0, 1) : ℚ) = 0 ∧
-    (N n (0, 0, 2) : ℚ) = 0 ∧
-    (N n (0, 1, 0) : ℚ) = 0 ∧
-    (N n (0, 1, 1) : ℚ) = 0 ∧
-    (N n (0, 1, 2) : ℚ) = 0 ∧
-    (N n (0, 2, 0) : ℚ) = 0 ∧
-    (N n (0, 2, 1) : ℚ) = 0 ∧
-    (N n (0, 2, 2) : ℚ) = 0 ∧
-    (N n (1, 0, 0) : ℚ) = 0 ∧
-    (N n (1, 0, 1) : ℚ) = 0 ∧
-    (N n (1, 0, 2) : ℚ) = 0 ∧
-    (N n (1, 1, 0) : ℚ) = 0 ∧
-    (N n (1, 1, 1) : ℚ) = 0 ∧
-    (N n (1, 1, 2) : ℚ) = (1 : ℚ) * (1) ∧
-    (N n (1, 2, 0) : ℚ) = (1 : ℚ) * (1) ∧
-    (N n (1, 2, 1) : ℚ) = (-2 : ℚ) * (1) + (1 : ℚ) * ((n : ℚ)) ∧
-    (N n (1, 2, 2) : ℚ) = (-1 : ℚ) * ((n : ℚ)) + ((1 : ℚ) / 4) * (2 ^ n) ∧
-    (N n (2, 0, 0) : ℚ) = (1 : ℚ) * (1) ∧
-    (N n (2, 0, 1) : ℚ) = 0 ∧
-    (N n (2, 0, 2) : ℚ) = 0 ∧
-    (N n (2, 1, 0) : ℚ) = (-1 : ℚ) * (1) + (1 : ℚ) * ((n : ℚ)) ∧
-    (N n (2, 1, 1) : ℚ) = (1 : ℚ) * (1) + ((-3 : ℚ) / 2) * ((n : ℚ)) + ((1 : ℚ) / 2) * ((n : ℚ) ^ 2) ∧
-    (N n (2, 1, 2) : ℚ) = (-2 : ℚ) * (1) + ((1 : ℚ) / 2) * ((n : ℚ)) + ((-1 : ℚ) / 2) * ((n : ℚ) ^ 2) + ((1 : ℚ) / 2) * (2 ^ n) ∧
-    (N n (2, 2, 0) : ℚ) = (-1 : ℚ) * (1) + (-1 : ℚ) * ((n : ℚ)) + ((1 : ℚ) / 2) * (2 ^ n) ∧
-    (N n (2, 2, 1) : ℚ) = (2 : ℚ) * (1) + ((1 : ℚ) / 2) * ((n : ℚ)) + ((-1 : ℚ) / 2) * ((n : ℚ) ^ 2) + ((-3 : ℚ) / 4) * (2 ^ n) + ((1 : ℚ) / 4) * ((n : ℚ) * 2 ^ n) ∧
-    (N n (2, 2, 2) : ℚ) = ((1 : ℚ) / 2) * (1) + ((1 : ℚ) / 2) * ((n : ℚ)) + ((1 : ℚ) / 2) * ((n : ℚ) ^ 2) + ((-1 : ℚ) / 2) * (2 ^ n) + ((-1 : ℚ) / 4) * ((n : ℚ) * 2 ^ n) + ((1 : ℚ) / 6) * (3 ^ n) := by
-  induction n, hn using Nat.le_induction with
-  | base =>
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp only [b_s000, b_s001, b_s002, b_s010, b_s011, b_s012, b_s020, b_s021, b_s022, b_s100, b_s101, b_s102, b_s110, b_s111, b_s112, b_s120, b_s121, b_s122, b_s200, b_s201, b_s202, b_s210, b_s211, b_s212, b_s220, b_s221, b_s222] <;> norm_num
+lemma counts (n) (hn : 4 ≤ n) : ∀ s ∈ T, 12*(N n s:ℤ) =
+    B s 0+B s 1*n+B s 2*n^2+B s 3*2^n+B s 4*n*2^n+B s 5*3^n := by
+  induction n,hn using Nat.le_induction with
+  | base => decide +kernel
   | succ n hn ih =>
-    obtain ⟨hs000, hs001, hs002, hs010, hs011, hs012, hs020, hs021, hs022, hs100, hs101, hs102, hs110, hs111, hs112, hs120, hs121, hs122, hs200, hs201, hs202, hs210, hs211, hs212, hs220, hs221, hs222⟩ := ih
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [tr_s000]
-      push_cast
-      all_goals simp
-    · rw [tr_s001]
-      push_cast
-      all_goals simp
-    · rw [tr_s002]
-      push_cast
-      all_goals simp
-    · rw [tr_s010]
-      push_cast
-      all_goals simp
-    · rw [tr_s011]
-      all_goals (rw [hs010])
-    · rw [tr_s012]
-      push_cast
-      all_goals (rw [hs011, hs012]; ring)
-    · rw [tr_s020]
-      push_cast
-      all_goals simp
-    · rw [tr_s021]
-      all_goals (rw [hs020])
-    · rw [tr_s022]
-      push_cast
-      all_goals (rw [hs021, hs022]; ring)
-    · rw [tr_s100]
-      all_goals (rw [hs000])
-    · rw [tr_s101]
-      all_goals (rw [hs001])
-    · rw [tr_s102]
-      all_goals (rw [hs002])
-    · rw [tr_s110]
-      push_cast
-      all_goals (rw [hs010, hs100]; ring)
-    · rw [tr_s111]
-      push_cast
-      all_goals (rw [hs011, hs101, hs110]; ring)
-    · rw [tr_s112]
-      push_cast
-      all_goals (rw [hs012, hs102, hs111, hs112]; ring)
-    · rw [tr_s120]
-      push_cast
-      all_goals (rw [hs020, hs110, hs120]; ring)
-    · rw [tr_s121]
-      push_cast
-      all_goals (rw [hs021, hs111, hs120, hs121]; ring)
-    · rw [tr_s122]
-      push_cast
-      all_goals (rw [hs022, hs112, hs121, hs122]; ring)
-    · rw [tr_s200]
-      push_cast
-      all_goals (rw [hs100, hs200]; ring)
-    · rw [tr_s201]
-      push_cast
-      all_goals (rw [hs101, hs201]; ring)
-    · rw [tr_s202]
-      push_cast
-      all_goals (rw [hs102, hs202]; ring)
-    · rw [tr_s210]
-      push_cast
-      all_goals (rw [hs110, hs200, hs210]; ring)
-    · rw [tr_s211]
-      push_cast
-      all_goals (rw [hs111, hs201, hs210, hs211]; ring)
-    · rw [tr_s212]
-      push_cast
-      all_goals (rw [hs112, hs202, hs211, hs212]; ring)
-    · rw [tr_s220]
-      push_cast
-      all_goals (rw [hs120, hs210, hs220]; ring)
-    · rw [tr_s221]
-      push_cast
-      all_goals (rw [hs121, hs211, hs220, hs221]; ring)
-    · rw [tr_s222]
-      push_cast
-      all_goals (rw [hs122, hs212, hs221, hs222]; ring)
+    intro s hs
+    have e : 12*(N (n+1) s:ℤ) =
+        M s 0+M s 1*n+M s 2*n^2+M s 3*2^n+M s 4*n*2^n+M s 5*3^n := by
+      rw [trans]
+      simp only [M,Nat.cast_sum,mul_sum,sum_mul,← sum_add_distrib]
+      refine sum_congr rfl fun x _ => sum_congr rfl fun t ht => ?_
+      split_ifs
+      · exact ih t ht
+      · simp
+    obtain ⟨h0,h1,h2,h3,h4,h5⟩ := cert s hs
+    rw [e,h0,h1,h2,h3,h4,h5]
+    push_cast
+    ring
 
-theorem a_closed (n : ℕ) (hn : 4 ≤ n) : (a n : ℚ) =
-    (2 * (3 + 3 ^ n) - 3 * (2 + 2 ^ n) * n + 6 * n ^ 2) / 12 := by
-  rw [a_eq]
-  simp only [T, sum_product, sum_range_succ, sum_range_zero]
+lemma formula (n : ℕ) (hn : 4 ≤ n) : 12*(a n:ℤ) =
+    2 * (3 + 3 ^ n) - 3 * (2 + 2 ^ n) * n + 6 * n ^ 2 := by
+  rw [a_eq,Nat.cast_sum,mul_sum]
+  simp only [T,sum_product,sum_range_succ,sum_range_zero]
   norm_num [good]
-  obtain ⟨h000, -, h002, -, -, -, h020, -, h022, -, -, -, -, -, -, -, -, -, h200, -, h202, -, -, -, h220, -, h222⟩ :=
-    closed_all n hn
-  rw [h000, h002, h020, h022, h200, h202, h220, h222]
+  simp (disch := decide) only [counts n hn]
+  norm_num [B,List.getD]
   ring
 
 end OMAA278988Helpers
 
 open OMAA278988Helpers in
 theorem OMA.solution : type_of% @OMA.S_oeis_a278988.main := by
-  have hz : ∀ n : ℕ, 4 ≤ n → (OMA.S_oeis_a278988.a n : ℤ) * 12 =
-      2 * (3 + 3 ^ n) - 3 * (2 + 2 ^ n) * n + 6 * n ^ 2 := by
-    intro n hn
-    have h := a_closed n hn
-    have h' : ((OMA.S_oeis_a278988.a n : ℤ) * 12 : ℚ) =
-        ((2 * (3 + 3 ^ n) - 3 * (2 + 2 ^ n) * n + 6 * n ^ 2 : ℤ) : ℚ) := by
-      push_cast
-      rw [h]
-      ring
-    exact_mod_cast h'
-  refine ⟨fun n hn => ?_, fun n hn => ?_⟩
-  · rw [← hz n hn, Int.mul_ediv_cancel _ (by norm_num)]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 10 := ⟨n - 10, by omega⟩
-    rw [show m + 10 - 1 = m + 9 by omega, show m + 10 - 2 = m + 8 by omega,
-      show m + 10 - 3 = m + 7 by omega, show m + 10 - 4 = m + 6 by omega,
-      show m + 10 - 5 = m + 5 by omega, show m + 10 - 6 = m + 4 by omega]
-    have q0 := hz (m + 10) (by omega)
-    have q1 := hz (m + 9) (by omega)
-    have q2 := hz (m + 8) (by omega)
-    have q3 := hz (m + 7) (by omega)
-    have q4 := hz (m + 6) (by omega)
-    have q5 := hz (m + 5) (by omega)
-    have q6 := hz (m + 4) (by omega)
-    push_cast at q0 q1 q2 q3 q4 q5 q6
-    have : ((OMA.S_oeis_a278988.a (m + 10) : ℤ) -
-        (10 * OMA.S_oeis_a278988.a (m + 9) - 40 * OMA.S_oeis_a278988.a (m + 8) +
-          82 * OMA.S_oeis_a278988.a (m + 7) - 91 * OMA.S_oeis_a278988.a (m + 6) +
-          52 * OMA.S_oeis_a278988.a (m + 5) - 12 * OMA.S_oeis_a278988.a (m + 4))) * 12 = 0 := by
-      linear_combination q0 - 10 * q1 + 40 * q2 - 82 * q3 + 91 * q4 - 52 * q5 + 12 * q6
-    have h12 : ((OMA.S_oeis_a278988.a (m + 10) : ℤ) -
-        (10 * OMA.S_oeis_a278988.a (m + 9) - 40 * OMA.S_oeis_a278988.a (m + 8) +
-          82 * OMA.S_oeis_a278988.a (m + 7) - 91 * OMA.S_oeis_a278988.a (m + 6) +
-          52 * OMA.S_oeis_a278988.a (m + 5) - 12 * OMA.S_oeis_a278988.a (m + 4))) = 0 := by
-      rcases mul_eq_zero.mp this with h | h
-      · exact h
-      · norm_num at h
-    linarith
+  constructor
+  · intro n hn
+    rw [← formula n hn,Int.mul_ediv_cancel_left _ (by decide)]
+  · intro n hn
+    obtain ⟨m,rfl⟩ : ∃ m,n=m+10 := ⟨n-10,by omega⟩
+    simp only [Nat.reduceSubDiff]
+    apply mul_left_cancel₀ (show (12:ℤ) ≠ 0 by decide)
+    linear_combination (norm := (push_cast; ring))
+      formula (m+10) (by omega) - 10*formula (m+9) (by omega) + 40*formula (m+8) (by omega)
+      - 82*formula (m+7) (by omega) + 91*formula (m+6) (by omega)
+      - 52*formula (m+5) (by omega) + 12*formula (m+4) (by omega)

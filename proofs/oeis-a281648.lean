@@ -4,7 +4,6 @@ namespace OMA.S_oeis_a281648
 
 open Finset
 
-
 /-- The conjecture as stated (a(n) is already reduced mod n). -/
 def Conjecture : Prop :=
   ∀ n : ℕ, 1 ≤ n → (a n = (n : ℤ) - 1 ↔ (n = 6 ∨ n = 10 ∨ ∃ k : ℕ, n = 2 ^ k))
@@ -19,7 +18,7 @@ lemma pn_one_div_prime {q : ℕ} (hq : q.Prime) : padicNorm 3 (1 / (q : ℚ)) �
   · subst h
     rw [padicNorm.padicNorm_p_of_prime]
     norm_num
-  · haveI := Fact.mk hq
+  · have := Fact.mk hq
     rw [padicNorm.padicNorm_of_prime_of_ne (Ne.symm h)]
     norm_num
 
@@ -55,7 +54,7 @@ noncomputable def E : ℚ := ∑ i ∈ range 6659, f i
 
 lemma pn_pow (x : ℚ) (n : ℕ) : padicNorm 3 (x ^ n) = padicNorm 3 x ^ n := by
   induction n with
-  | zero => simp [padicNorm.one]
+  | zero => simp
   | succ n ih => rw [pow_succ, padicNorm.mul, ih, pow_succ]
 
 lemma pn_nine : padicNorm 3 ((9 : ℕ) : ℚ) = (1 / 9 : ℚ) := by
@@ -166,35 +165,17 @@ lemma B_eq (I : ℤ) (hI : (I : ℚ) = bernoulli 6660 + ∑ q ∈ Q, (1 : ℚ) /
     hI]
   ring
 
-lemma M_add_dvd (I : ℤ) {q : ℕ} (hq : q ∈ Q) : (q : ℤ) ∣ M I + ((D / q : ℕ) : ℤ) := by
-  have key : ∀ q ∈ Q, (∑ q' ∈ Q.erase q, D / q') % q = 0 := by decide +kernel
-  have h1 : (q : ℤ) ∣ (D : ℤ) * I := Dvd.dvd.mul_right (Int.natCast_dvd_natCast.mpr (q_dvd_D hq)) I
-  have h2 : (q : ℤ) ∣ ∑ q' ∈ Q.erase q, ((D / q' : ℕ) : ℤ) := by
-    have := Nat.dvd_of_mod_eq_zero (key q hq)
-    have h' : (q : ℤ) ∣ ((∑ q' ∈ Q.erase q, D / q' : ℕ) : ℤ) := Int.natCast_dvd_natCast.mpr this
-    push_cast at h'
-    exact h'
-  have e : M I + ((D / q : ℕ) : ℤ) = (D : ℤ) * I - ∑ q' ∈ Q.erase q, ((D / q' : ℕ) : ℤ) := by
-    rw [M, ← Finset.add_sum_erase Q _ hq]
-    ring
-  rw [e]
-  exact dvd_sub h1 h2
-
-lemma not_dvd_M (I : ℤ) {q : ℕ} (hq : q ∈ Q) : ¬ (q : ℤ) ∣ M I := by
-  intro h
-  have key : ∀ q ∈ Q, (D / q) % q ≠ 0 := by decide +kernel
-  have h2 : (q : ℤ) ∣ ((D / q : ℕ) : ℤ) := (dvd_add_right h).mp (M_add_dvd I hq)
-  exact key q hq (Nat.mod_eq_zero_of_dvd (Int.natCast_dvd_natCast.mp h2))
+-- The correction sum is independent of the integer in von Staudt-Clausen.
+lemma M_formula (I : ℤ) :
+    M I = -17628175033791564201888914341 + (D : ℤ) * I := by
+  have hc : (∑ q ∈ Q, ((D / q : ℕ) : ℤ)) = 17628175033791564201888914341 := by
+    decide +kernel
+  rw [M, hc, sub_eq_neg_add]
 
 lemma coprime_M (I : ℤ) : Nat.Coprime (M I).natAbs D := by
-  rw [D]
-  apply Nat.Coprime.prod_right
-  intro q hq
-  have hp := mem_Q_prime hq
-  apply Nat.coprime_comm.mp
-  apply (Nat.Prime.coprime_iff_not_dvd hp).mpr
-  intro h
-  exact not_dvd_M I hq (Int.natCast_dvd.mpr h)
+  change Int.gcd (M I) (D : ℤ) = 1
+  rw [M_formula, Int.gcd_add_mul_left_left, D_val]
+  decide +kernel
 
 lemma num_eq (I : ℤ) (hI : (I : ℚ) = bernoulli 6660 + ∑ q ∈ Q, (1 : ℚ) / q) :
     (bernoulli 6660).num = M I := by
@@ -203,19 +184,6 @@ lemma num_eq (I : ℤ) (hI : (I : ℚ) = bernoulli 6660 + ∑ q ∈ Q, (1 : ℚ)
   exact Rat.num_div_eq_of_coprime hD0 (by simpa using coprime_M I)
 
 /-! ### Residues of the numerator -/
-
-lemma dvd_M_add_one (I : ℤ) {q : ℕ} (hq : q ∈ Q) (h1 : (D / q) % q = 1) :
-    (q : ℤ) ∣ M I + 1 := by
-  have h := M_add_dvd I hq
-  have hd : (q : ℤ) ∣ ((D / q : ℕ) : ℤ) - 1 := by
-    have e := Nat.div_add_mod (D / q) q
-    rw [h1] at e
-    refine ⟨((D / q / q : ℕ) : ℤ), ?_⟩
-    have e' : ((D / q : ℕ) : ℤ) = (q : ℤ) * ((D / q / q : ℕ) : ℤ) + 1 := by exact_mod_cast e.symm
-    rw [e']; ring
-  have e : M I + 1 = (M I + ((D / q : ℕ) : ℤ)) - (((D / q : ℕ) : ℤ) - 1) := by ring
-  rw [e]
-  exact dvd_sub h hd
 
 /-- S = sum_{k < 9} k^6660. -/
 def S : ℕ := ∑ k ∈ range 9, k ^ 6660
@@ -273,26 +241,15 @@ lemma nine_dvd (I : ℤ) (hI : (I : ℚ) = bernoulli 6660 + ∑ q ∈ Q, (1 : �
 
 /-! ### The value a(3330) and the disproof -/
 
-lemma res2 : (D / 2) % 2 = 1 := by rw [D_val]
-
-lemma res5 : (D / 5) % 5 = 1 := by rw [D_val]
-
-lemma res37 : (D / 37) % 37 = 1 := by rw [D_val]
-
-lemma mem2 : 2 ∈ Q := by simp [Q]
-
-lemma mem5 : 5 ∈ Q := by simp [Q]
-
-lemma mem37 : 37 ∈ Q := by simp [Q]
-
 lemma M_mod (I : ℤ) (hI : (I : ℚ) = bernoulli 6660 + ∑ q ∈ Q, (1 : ℚ) / q) :
     M I % 3330 = 3329 := by
-  have h2 := dvd_M_add_one I mem2 res2
-  have h5 := dvd_M_add_one I mem5 res5
-  have h37 := dvd_M_add_one I mem37 res37
   have h9 := nine_dvd I hI
-  push_cast at h2 h5 h37
-  generalize M I = m at h2 h5 h37 h9 ⊢
+  have h370 : (370 : ℤ) ∣ M I + 1 := by
+    rw [M_formula, D_val]
+    refine ⟨31976637470770628288011359 * I - 47643716307544768113213282, ?_⟩
+    push_cast
+    ring
+  generalize M I = m at h9 h370 ⊢
   omega
 
 lemma num_mod : (bernoulli 6660).num % 3330 = 3329 := by
@@ -321,3 +278,4 @@ end OMA.S_oeis_a281648
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a281648.main) :=
   OMA.S_oeis_a281648.disproof
+

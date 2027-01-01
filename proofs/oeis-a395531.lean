@@ -76,6 +76,19 @@ structure EventLaws (E : EventSequence) : Prop where
       (higherRenewals E (E.bin f) (E.pred f)).card =
     E.height f + (higherRenewals E (E.bin f) f).card
 
+theorem birth_le_of_le_height (E : EventSequence)
+    (birth_cut : ∀ h, 0 < h → ∀ t, E.height t < h ↔ t < E.birth h) {h t : ℕ}
+    (hh : 0 < h) (ht : h ≤ E.height t) : E.birth h ≤ t := by
+  by_contra hn
+  have hlt := (birth_cut h hh t).mpr (by omega)
+  omega
+
+theorem eq_of_bin_eq_of_nonrenewal (E : EventSequence) {a b : ℕ}
+    (ha : ¬ E.Renewal a) (hb : ¬ E.Renewal b) (hab : E.bin a = E.bin b) : a = b := by
+  have ba : a = E.birth (E.bin a) := by simpa [EventSequence.Renewal] using ha
+  have bb : b = E.birth (E.bin b) := by simpa [EventSequence.Renewal] using hb
+  exact ba.trans ((congrArg E.birth hab).trans bb.symm)
+
 theorem successor_band (E : EventSequence) (L : EventLaws E)
     (f : ℕ) (hf : E.Renewal f) :
     E.endpoint (E.birth (E.height (E.pred f))) ≤ E.height f ∧
@@ -85,11 +98,8 @@ theorem successor_band (E : EventSequence) (L : EventLaws E)
     monotone_nat_of_le_succ fun t => by rw [L.endpoint_step]; omega
   have height_pos (t : ℕ) : 0 < E.height t :=
     lt_of_lt_of_le (L.bin_pos t) (L.bin_le_height t)
-  have birth_before (t : ℕ) : E.birth (E.height t) ≤ t := by
-    by_contra hh
-    have ht : t < E.birth (E.height t) := by omega
-    have := (L.birth_cut (E.height t) (height_pos t) t).mpr ht
-    omega
+  have birth_before (t : ℕ) : E.birth (E.height t) ≤ t :=
+    birth_le_of_le_height E L.birth_cut (height_pos t) (le_refl _)
   have pred_injective : ∀ a, E.Renewal a → ∀ b, E.Renewal b →
       E.pred a = E.pred b → a = b := by
     intro a ha b hb hab
@@ -135,12 +145,8 @@ theorem successor_band (E : EventSequence) (L : EventLaws E)
           have hp_lt : E.height (E.pred g) < h := by
             by_contra hn
             have hle : h ≤ E.height (E.pred g) := by omega
-            have hbirth : E.birth h ≤ E.birth (E.height (E.pred g)) := by
-              by_contra hb
-              have hb' : E.birth (E.height (E.pred g)) < E.birth h := by omega
-              have hx := (L.birth_cut h hh _).mpr hb'
-              rw [L.birth_height _ hp] at hx
-              omega
+            have hbirth : E.birth h ≤ E.birth (E.height (E.pred g)) :=
+              birth_le_of_le_height E L.birth_cut hh (by rw [L.birth_height _ hp]; exact hle)
             have hm := endpoint_mono hbirth
             omega
           apply Finset.mem_filter.mpr
@@ -168,11 +174,8 @@ theorem successor_band (E : EventSequence) (L : EventLaws E)
             apply Finset.mem_Ico.mpr
             omega
           · intro a ha b hb hab
-            have ba : a = E.birth (E.bin a) := by
-              simpa [EventSequence.Renewal] using (Finset.mem_filter.mp ha).2
-            have bb : b = E.birth (E.bin b) := by
-              simpa [EventSequence.Renewal] using (Finset.mem_filter.mp hb).2
-            exact ba.trans ((congrArg E.birth hab).trans bb.symm)
+            exact eq_of_bin_eq_of_nonrenewal E (Finset.mem_filter.mp ha).2
+              (Finset.mem_filter.mp hb).2 hab
         rw [Nat.card_Ico] at hcard
         omega
       have renewals_bound : renewals.card ≤ (higherRenewals E i e).card := by
@@ -361,65 +364,6 @@ theorem reachable_invariants (N : ℕ) :
   obtain ⟨hl, hu, _, _⟩ := step_invariants (N + 1) (by omega) (trajectory N) hc
   exact ⟨hb, ha, hl, hu⟩
 
-theorem reachable_rows (N : ℕ) (hN : 0 < N) :
-    (widths (trajectory N)).length = (trajectory N).length ∧
-    (widths (trajectory N)).Pairwise (· ≤ ·) ∧
-    (widths (trajectory N)).sum = area (trajectory N) ∧
-    capacities (widths (trajectory N)) = trajectory N ∧
-    (∀ w ∈ widths (trajectory N), 0 < w) := by
-  have reconstruction : ∀ cs : List ℕ,
-      (widths cs).length = cs.length ∧
-      (widths cs).Pairwise (· ≤ ·) ∧ (widths cs).sum = area cs := by
-    intro cs
-    induction cs with
-    | nil => simp [widths, area]
-    | cons c cs ih =>
-      obtain ⟨hl, hp, ha⟩ := ih
-      refine ⟨by simp [widths, hl], ?_, ?_⟩
-      · rw [widths, List.pairwise_cons]
-        constructor
-        · intro w hw
-          obtain ⟨v, _, rfl⟩ := List.mem_map.mp hw
-          omega
-        · exact hp.map (fun w => c + w) (fun a b hab => by omega)
-      · simp only [widths, List.sum_cons]
-        rw [List.sum_map_add (l := widths cs) (f := fun _ => c) (g := fun w => w)]
-        simp only [List.map_const', List.sum_replicate, List.map_id',
-          nsmul_eq_mul, Nat.cast_id, hl, ha, area, Nat.add_mul, Nat.one_mul]
-        omega
-  have top_positive : ∀ K, 0 < K →
-      ∃ c cs, trajectory K = c :: cs ∧ 0 < c := by
-    intro K
-    induction K with
-    | zero => omega
-    | succ K ih =>
-      intro _
-      by_cases hK : K = 0
-      · subst K
-        exact ⟨1, [], by simp [trajectory, step, transfer], by omega⟩
-      · obtain ⟨c, cs, heq, hc⟩ := ih (by omega)
-        rw [trajectory, heq]
-        by_cases he : K + 1 ≤ c
-        · exact ⟨K + 1, (c - (K + 1)) :: cs, by simp [step, transfer, he], by omega⟩
-        · cases ht : (transfer (K + 1) cs).2
-          · exact ⟨c, (transfer (K + 1) cs).1, by simp [step, transfer, he, ht], hc⟩
-          · exact ⟨c + (K + 1), (transfer (K + 1) cs).1,
-              by simp [step, transfer, he, ht], by omega⟩
-  obtain ⟨hl, hp, ha⟩ := reconstruction (trajectory N)
-  have inverse : ∀ cs : List ℕ, capacities (widths cs) = cs := by
-    intro cs
-    induction cs with
-    | nil => simp [widths, capacities]
-    | cons c cs ih => simp [widths, capacities, List.map_map, Function.comp_def, ih]
-  refine ⟨hl, hp, ha, inverse _, ?_⟩
-  obtain ⟨c, cs, heq, hc⟩ := top_positive N hN
-  rw [heq, widths]
-  intro w hw
-  rcases List.mem_cons.mp hw with rfl | hw
-  · exact hc
-  · obtain ⟨v, _, rfl⟩ := List.mem_map.mp hw
-    omega
-
 theorem birth_totality (m : ℕ) (hm : 1 ≤ m) :
     ∃ B : ℕ, 0 < B ∧ (trajectory B).length = m ∧
       (∀ K < B, (trajectory K).length < m) ∧
@@ -580,243 +524,7 @@ def BrickAddition (ws vs : List ℕ) (n x y : ℕ) : Prop :=
   (y = 0 ∨ ∀ u, x ≤ u → u < x + n → occupied ws u (y - 1)) ∧
   (x = 0 ∨ occupied ws (x - 1) y)
 
-set_option maxHeartbeats 1000000 in
 -- The nested interval and selector inductions share one elaboration budget.
-theorem source_row_geometry (n : ℕ) (hn : 0 < n) (ws : List ℕ)
-    (hp : ws.Pairwise (· ≤ ·)) :
-    ∃ x y, PlacementSite n ws x y ∧
-      (∀ x' y', LegalBrick n ws x' y' → x ≤ x' ∧ y' ≤ y) ∧
-      BrickAddition ws (sourceRowStep n ws) n x y := by
-  have above : ∀ (vs : List ℕ) u y, vs.length ≤ y → ¬ occupied vs u y := by
-    intro vs
-    induction vs with
-    | nil => simp [occupied]
-    | cons v vs ih =>
-      intro u y hy
-      simp only [occupied, not_or]
-      exact ⟨by simp only [List.length_cons] at hy; omega,
-        ih u y (by simp only [List.length_cons] at hy; omega)⟩
-  have top : ∀ w vs u, occupied (w :: vs) u vs.length ↔ u < w := by
-    intro w vs u
-    simp [occupied, above vs u vs.length (by omega)]
-  have complete : ∀ vs x y, LegalBrick n vs x y → PlacementSite n vs x y := by
-    intro vs
-    induction vs with
-    | nil =>
-      intro x y hs
-      rcases hs with ⟨_, hb, hc⟩
-      have hx : x = 0 := by simpa [occupied] using hc
-      have hy : y = 0 := by
-        rcases hb with hb | hb
-        · exact hb
-        · have ho := hb x (by omega) (by omega)
-          simp [occupied] at ho
-      exact Or.inl ⟨hx, hy, Or.inl rfl⟩
-    | cons w vs ih =>
-      intro x y hs
-      rcases hs with ⟨hd, hb, hc⟩
-      by_cases hy : y < vs.length
-      · have htail : LegalBrick n vs x y := by
-          refine ⟨?_, ?_, ?_⟩
-          · intro u hu hn' ho; exact hd u hu hn' (Or.inr ho)
-          · rcases hb with hb | hb
-            · exact Or.inl hb
-            · refine Or.inr ?_
-              intro u hu hn'
-              rcases hb u hu hn' with ⟨hy', _⟩ | ho
-              · omega
-              · exact ho
-          · rcases hc with hc | ⟨hy', _⟩ | ho
-            · exact Or.inl hc
-            · omega
-            · exact Or.inr ho
-        rcases ih x y htail with ⟨_, hy', _⟩ | hs'
-        · omega
-        · cases vs with
-          | nil => simp at hy
-          | cons v vs => exact Or.inr (Or.inr hs')
-      · by_cases heq : y = vs.length
-        · subst y
-          have hxlow : w ≤ x := by
-            have hd' := hd x (by omega) (by omega)
-            rw [top] at hd'
-            omega
-          have hx : x = w := by
-            rcases hc with hc | hc
-            · omega
-            · rw [top] at hc
-              omega
-          subst x
-          cases vs with
-          | nil => exact Or.inr ⟨rfl, rfl⟩
-          | cons v vs =>
-            have hb' : ∀ u, w ≤ u → u < w + n →
-                occupied (w :: v :: vs) u ((v :: vs).length - 1) := by
-              rcases hb with hb | hb
-              · simp at hb
-              · exact hb
-            have ho := hb' (w + n - 1) (by omega) (by omega)
-            have hy' : (v :: vs).length - 1 = vs.length := by simp
-            rw [hy'] at ho
-            rcases ho with ⟨hy'', _⟩ | ho
-            · simp at hy''
-            · have hov := (top v vs _).mp ho
-              exact Or.inr (Or.inl ⟨rfl, rfl, by omega⟩)
-        · have hygt : vs.length < y := by omega
-          have hx : x = 0 := by
-            rcases hc with hc | hc
-            · exact hc
-            · exact (above (w :: vs) (x - 1) y (by simp; omega) hc).elim
-          subst x
-          have hb' : ∀ u, 0 ≤ u → u < n → occupied (w :: vs) u (y - 1) := by
-            rcases hb with hb | hb
-            · omega
-            · simpa using hb
-          have ho := hb' (n - 1) (by omega) (by omega)
-          have hyl : y - 1 < (w :: vs).length := by
-            by_contra h
-            exact above _ _ _ (by omega) ho
-          have hy' : y = (w :: vs).length := by simp only [List.length_cons] at *; omega
-          have hsub : y - 1 = vs.length := by simp only [List.length_cons] at hy'; omega
-          rw [hsub, top] at ho
-          exact Or.inl ⟨rfl, hy', Or.inr ⟨w, vs, rfl, by omega⟩⟩
-  have site_bounds : ∀ vs x y, AppendSite n vs x y → x ∈ vs ∧ y < vs.length := by
-    intro vs
-    induction vs with
-    | nil => simp [AppendSite]
-    | cons v vs ih =>
-      intro x y hs
-      cases vs with
-      | nil => simpa [AppendSite] using hs
-      | cons w vs =>
-        rcases hs with ⟨rfl, rfl, _⟩ | hs
-        · simp
-        · obtain ⟨hx, hy⟩ := ih x y hs
-          exact ⟨List.mem_cons_of_mem v hx, by simpa using Nat.lt_succ_of_lt hy⟩
-  have scan_geometry : ∀ vs : List ℕ, vs ≠ [] → vs.Pairwise (· ≤ ·) →
-      ∃ x y, AppendSite n vs x y ∧
-        (∀ x' y', AppendSite n vs x' y' → x ≤ x' ∧ y' ≤ y) ∧
-        (extendRow n vs).length = vs.length ∧
-        BrickAddition vs (extendRow n vs) n x y := by
-    intro vs
-    induction vs with
-    | nil => simp
-    | cons w vs ih =>
-      intro _ hp
-      cases vs with
-      | nil =>
-        refine ⟨w, 0, by simp [AppendSite], ?_, by simp [extendRow], ?_⟩
-        · intro x y hs
-          rcases hs with ⟨rfl, rfl⟩
-          exact ⟨le_rfl, le_rfl⟩
-        · simp only [BrickAddition, extendRow, occupied, List.length_nil,
-            or_false]
-          refine ⟨?_, ?_, Or.inl True.intro, ?_⟩
-          · intro u z; omega
-          · intro u hu _; omega
-          · by_cases hw : w = 0
-            · exact Or.inl hw
-            · exact Or.inr ⟨True.intro, by omega⟩
-      | cons v vs =>
-        obtain ⟨hw, htail⟩ := List.pairwise_cons.mp hp
-        by_cases he : w + n ≤ v
-        · refine ⟨w, vs.length + 1, Or.inl ⟨rfl, rfl, he⟩, ?_, ?_, ?_⟩
-          · intro x y hs
-            rcases hs with ⟨rfl, rfl, _⟩ | hs
-            · exact ⟨le_rfl, le_rfl⟩
-            · obtain ⟨hx, hy⟩ := site_bounds _ _ _ hs
-              exact ⟨hw x hx, by simpa using Nat.le_of_lt hy⟩
-          · simp [extendRow, he]
-          · simp only [BrickAddition, extendRow, if_pos he]
-            refine ⟨?_, ?_, Or.inr ?_, ?_⟩
-            · intro u z
-              change ((z = (v :: vs).length ∧ u < w + n) ∨ occupied (v :: vs) u z) ↔
-                ((z = (v :: vs).length ∧ u < w) ∨ occupied (v :: vs) u z) ∨
-                (z = vs.length + 1 ∧ w ≤ u ∧ u < w + n)
-              simp only [List.length_cons]
-              by_cases hz : z = vs.length + 1
-              · subst z
-                have ht := above (v :: vs) u (vs.length + 1) (by simp)
-                simp only [ht, or_false, true_and]
-                omega
-              · simp [hz]
-            · intro u hu _
-              have ht := top w (v :: vs) u
-              simp only [List.length_cons] at ht
-              rw [ht]
-              omega
-            · intro u _ hu
-              have hu' : u < v := by omega
-              have ho : occupied (v :: vs) u vs.length := (top v vs u).mpr hu'
-              have hy : vs.length + 1 - 1 = vs.length := by omega
-              rw [hy]
-              exact Or.inr ho
-            · by_cases hw0 : w = 0
-              · exact Or.inl hw0
-              · exact Or.inr ((top w (v :: vs) (w - 1)).mpr (by omega))
-        · obtain ⟨x, y, hs, hm, hl, hadd⟩ := ih (by simp) htail
-          obtain ⟨hx, hy⟩ := site_bounds _ _ _ hs
-          refine ⟨x, y, Or.inr hs, ?_, ?_, ?_⟩
-          · intro x' y' hs'
-            rcases hs' with ⟨_, _, he'⟩ | hs'
-            · exact (he he').elim
-            · exact hm x' y' hs'
-          · simp [extendRow, he, hl]
-          · rcases hadd with ⟨hu, hd, hb, hc⟩
-            simp only [BrickAddition, extendRow, if_neg he]
-            refine ⟨?_, ?_, ?_, ?_⟩
-            · intro u z
-              change ((z = (extendRow n (v :: vs)).length ∧ u < w) ∨
-                  occupied (extendRow n (v :: vs)) u z) ↔
-                ((z = (v :: vs).length ∧ u < w) ∨ occupied (v :: vs) u z) ∨
-                (z = y ∧ x ≤ u ∧ u < x + n)
-              rw [hl, hu]
-              tauto
-            · intro u hu' hn'
-              change ¬ ((y = (v :: vs).length ∧ u < w) ∨ occupied (v :: vs) u y)
-              exact not_or.mpr ⟨by omega, hd u hu' hn'⟩
-            · rcases hb with hb | hb
-              · exact Or.inl hb
-              · exact Or.inr (fun u hu' hn' => Or.inr (hb u hu' hn'))
-            · rcases hc with hc | hc
-              · exact Or.inl hc
-              · exact Or.inr (Or.inr hc)
-  cases ws with
-  | nil =>
-    refine ⟨0, 0, Or.inl ⟨rfl, rfl, Or.inl rfl⟩, ?_, ?_⟩
-    · intro x y hs
-      have hs := complete [] x y hs
-      rcases (show x = 0 ∧ y = 0 from by simpa [PlacementSite, AppendSite] using hs)
-        with ⟨rfl, rfl⟩
-      exact ⟨le_rfl, le_rfl⟩
-    · simp [BrickAddition, sourceRowStep, occupied]
-  | cons w ws =>
-    by_cases he : n ≤ w
-    · refine ⟨0, ws.length + 1, Or.inl ⟨rfl, rfl, Or.inr ⟨w, ws, rfl, he⟩⟩,
-        ?_, ?_⟩
-      · intro x y hs
-        have hs := complete (w :: ws) x y hs
-        rcases hs with ⟨_, rfl, _⟩ | hs
-        · exact ⟨Nat.zero_le _, le_rfl⟩
-        · obtain ⟨_, hy⟩ := site_bounds _ _ _ hs
-          exact ⟨Nat.zero_le _, by simpa using Nat.le_of_lt hy⟩
-      · simp only [BrickAddition, sourceRowStep, if_pos he, occupied,
-          List.length_cons, Nat.zero_add, Nat.zero_le, true_and]
-        refine ⟨?_, ?_, Or.inr ?_, Or.inl True.intro⟩
-        · intro u z; tauto
-        · intro u _ _; exact above (w :: ws) u (ws.length + 1) (by simp)
-        · intro u _ hu
-          exact Or.inl ⟨by omega, by omega⟩
-    · obtain ⟨x, y, hs, hm, _, hadd⟩ := scan_geometry (w :: ws) (by simp) hp
-      refine ⟨x, y, Or.inr hs, ?_, ?_⟩
-      · intro x' y' hs'
-        have hs' := complete (w :: ws) x' y' hs'
-        rcases hs' with ⟨_, _, hempty | ⟨v, vs, hvs, hv⟩⟩ | hs'
-        · simp at hempty
-        · cases hvs
-          exact (he hv).elim
-        · exact hm x' y' hs'
-      · simpa [sourceRowStep, he] using hadd
 
 end D5.S3.ArithSums.GreedyBrickCapacityTotality
 
@@ -841,10 +549,9 @@ def restCapacity (N : ℕ) : List ℕ → List ℕ
   | [] => [N + 1]
   | c :: cs => if c = 0 then (N + 1) :: cs else (c - 1) :: restCapacity (N + 1) cs
 
-theorem literal_rest_block (s : RestState) :
-    ∃ t : RestState, RestEventStep s t (firstZeroBin s.capacity) ∧
-      placeBricks s.endpoint s.capacity.reverse (firstZeroBin s.capacity) =
-        t.capacity.reverse := by
+theorem restCapacity_spec (N : ℕ) (cs : List ℕ) (hb : ∀ c ∈ cs, c ≤ N) :
+    placeBricks N cs.reverse (firstZeroBin cs) = (restCapacity N cs).reverse ∧
+    ∀ d < firstZeroBin cs, (placeBricks N cs.reverse d).length = cs.length := by
   have pass (n : ℕ) (us ds : List ℕ)
       (hu : ∀ c ∈ us, c < n) (hf : (transfer n ds).2 = false) :
       transfer n (us ++ ds) = (us ++ (transfer n ds).1, false) := by
@@ -856,15 +563,23 @@ theorem literal_rest_block (s : RestState) :
       simp [transfer, hc, ht]
   have relay : ∀ (cs : List ℕ) (N a : ℕ) (lower : List ℕ),
       0 < a → (∀ c ∈ cs, c ≤ N) →
-      placeBricks N (cs.reverse ++ (N + a) :: lower) (firstZeroBin cs) =
-        (restCapacity N cs).reverse ++ (a - 1) :: lower := by
+      (placeBricks N (cs.reverse ++ (N + a) :: lower) (firstZeroBin cs) =
+        (restCapacity N cs).reverse ++ (a - 1) :: lower) ∧
+      (∀ d < firstZeroBin cs,
+        (placeBricks N (cs.reverse ++ (N + a) :: lower) d).length =
+          cs.length + 1 + lower.length) := by
     intro cs
     induction cs with
     | nil =>
       intro N a lower ha _
       have he : N + 1 ≤ N + a := by omega
       have hd : N + a - (N + 1) = a - 1 := by omega
-      simp [firstZeroBin, restCapacity, placeBricks, step, transfer, he, hd]
+      constructor
+      · simp [firstZeroBin, restCapacity, placeBricks, step, transfer, he, hd]
+      · intro d hd'
+        have : d = 0 := by simp [firstZeroBin] at hd'; omega
+        subst d
+        simp [placeBricks, Nat.add_comm]
     | cons c cs ih =>
       intro N a lower ha hb
       have hc := hb c (by simp)
@@ -884,42 +599,78 @@ theorem literal_rest_block (s : RestState) :
         simp
       by_cases hz : c = 0
       · subst c
-        simpa [firstZeroBin, restCapacity, placeBricks, List.reverse_cons,
-          List.append_assoc] using hs
+        constructor
+        · simpa [firstZeroBin, restCapacity, placeBricks, List.reverse_cons,
+            List.append_assoc] using hs
+        · intro d hd'
+          have : d = 0 := by simp [firstZeroBin] at hd'; omega
+          subst d
+          simp [placeBricks, Nat.add_comm, Nat.add_left_comm]
       · have hi := ih (N + 1) c ((a - 1) :: lower) (by omega)
           (by intro d hd'; have := hb d (by simp [hd']); omega)
-        simp only [firstZeroBin, if_neg hz, restCapacity, placeBricks,
-          List.reverse_cons, List.append_assoc, List.singleton_append]
-        rw [hs]
-        simpa [Nat.add_comm] using hi
-  have realization : ∀ (cs : List ℕ) (N : ℕ),
-      (∀ c ∈ cs, c ≤ N) →
-      placeBricks N cs.reverse (firstZeroBin cs) = (restCapacity N cs).reverse := by
-    intro cs N hb
-    cases cs with
-    | nil => simp [firstZeroBin, restCapacity, placeBricks, step, transfer]
-    | cons c cs =>
-      have hc := hb c (by simp)
-      have hn : ¬ N + 1 ≤ c := by omega
-      have hbase : transfer (N + 1) [c] = ([c + (N + 1)], false) := by
-        simp [transfer, hn]
-      have hp := pass (N + 1) cs.reverse [c]
-        (by intro d hd; have := hb d (by simp only [List.mem_reverse] at hd; simp [hd]); omega)
-        (by rw [hbase])
-      have hs : step (N + 1) (cs.reverse ++ [c]) =
-          cs.reverse ++ [c + (N + 1)] := by
-        unfold step
-        rw [hp, hbase]
-        simp
-      by_cases hz : c = 0
-      · subst c
-        simpa [firstZeroBin, restCapacity, placeBricks] using hs
-      · have hi := relay cs (N + 1) c [] (by omega)
-          (by intro d hd; have := hb d (by simp [hd]); omega)
-        simp only [firstZeroBin, if_neg hz, restCapacity, placeBricks,
+        constructor
+        · simp only [firstZeroBin, if_neg hz, restCapacity, placeBricks,
+            List.reverse_cons, List.append_assoc, List.singleton_append]
+          rw [hs]
+          simpa [Nat.add_comm] using hi.1
+        · intro d hd'
+          cases d with
+          | zero => simp [placeBricks, Nat.add_comm, Nat.add_left_comm]
+          | succ d =>
+            have hds : d < firstZeroBin cs := by simpa [firstZeroBin, hz] using hd'
+            simp only [placeBricks, List.reverse_cons, List.append_assoc,
+              List.singleton_append, List.length_cons]
+            rw [hs]
+            simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hi.2 d hds
+  cases cs with
+  | nil =>
+    constructor
+    · simp [firstZeroBin, restCapacity, placeBricks, step, transfer]
+    · intro d hd
+      have : d = 0 := by simp [firstZeroBin] at hd; omega
+      subst d
+      simp [placeBricks]
+  | cons c cs =>
+    have hc := hb c (by simp)
+    have hn : ¬ N + 1 ≤ c := by omega
+    have hbase : transfer (N + 1) [c] = ([c + (N + 1)], false) := by
+      simp [transfer, hn]
+    have hp := pass (N + 1) cs.reverse [c]
+      (by intro d hd; have := hb d (by simp only [List.mem_reverse] at hd; simp [hd]); omega)
+      (by rw [hbase])
+    have hs : step (N + 1) (cs.reverse ++ [c]) =
+        cs.reverse ++ [c + (N + 1)] := by
+      unfold step
+      rw [hp, hbase]
+      simp
+    by_cases hz : c = 0
+    · subst c
+      constructor
+      · simpa [firstZeroBin, restCapacity, placeBricks] using hs
+      · intro d hd
+        have : d = 0 := by simp [firstZeroBin] at hd; omega
+        subst d
+        simp [placeBricks]
+    · have hi := relay cs (N + 1) c [] (by omega)
+        (by intro d hd; have := hb d (by simp [hd]); omega)
+      constructor
+      · simp only [firstZeroBin, if_neg hz, restCapacity, placeBricks,
           List.reverse_cons]
         rw [hs]
-        simpa [Nat.add_comm] using hi
+        simpa [Nat.add_comm] using hi.1
+      · intro d hd
+        cases d with
+        | zero => simp [placeBricks]
+        | succ d =>
+          have hds : d < firstZeroBin cs := by simpa [firstZeroBin, hz] using hd
+          simp only [placeBricks, List.reverse_cons, List.length_cons]
+          rw [hs]
+          simpa [Nat.add_comm] using hi.2 d hds
+
+theorem literal_rest_block (s : RestState) :
+    ∃ t : RestState, RestEventStep s t (firstZeroBin s.capacity) ∧
+      placeBricks s.endpoint s.capacity.reverse (firstZeroBin s.capacity) =
+        t.capacity.reverse := by
   have facts : ∀ (cs : List ℕ) (N : ℕ), (∀ c ∈ cs, c ≤ N) →
       0 < firstZeroBin cs ∧ firstZeroBin cs ≤ cs.length + 1 ∧
       (∀ c ∈ restCapacity N cs, c ≤ N + firstZeroBin cs) ∧
@@ -989,7 +740,7 @@ theorem literal_rest_block (s : RestState) :
     facts s.capacity s.endpoint s.bounded
   let t : RestState := ⟨s.endpoint + firstZeroBin s.capacity,
     restCapacity s.endpoint s.capacity, hbound⟩
-  refine ⟨t, ?_, realization s.capacity s.endpoint s.bounded⟩
+  refine ⟨t, ?_, (restCapacity_spec s.endpoint s.capacity s.bounded).1⟩
   refine ⟨hpos, hle, rfl, hlength, ?_, hzero, ?_, hreset, ?_⟩
   · intro j hj
     exact hprefix j.val j.isLt hj
@@ -1020,8 +771,35 @@ structure RestTrace extends RestHistory where
 
 instance : Coe RestTrace RestHistory := ⟨RestTrace.toRestHistory⟩
 
+theorem trace_bin_pos (T : RestTrace) : ∀ t, 0 < T.bin t := by
+  intro t
+  cases t with
+  | zero => rw [T.initial_bin]; omega
+  | succ t => exact (T.step t).label_pos
+
+theorem trace_bin_le_length (T : RestTrace) : ∀ t, T.bin t ≤ (T.state t).capacity.length := by
+  intro t
+  cases t with
+  | zero => simp [T.initial_bin, T.initial_capacity]
+  | succ t =>
+    rw [(T.step t).height_eq]
+    exact Nat.le_max_right _ _
+
+theorem trace_length_mono (T : RestTrace) : Monotone (fun t => (T.state t).capacity.length) :=
+  monotone_nat_of_le_succ fun t => by
+    rw [(T.step t).height_eq]
+    exact Nat.le_max_left _ _
+
 def higherSteps (T : RestHistory) (i e d : ℕ) : Finset ℕ :=
   (Finset.range d).filter fun q => i < T.bin (e + q + 1)
+
+theorem card_filter_range_succ (p : ℕ → Prop) [DecidablePred p] (t : ℕ) :
+    ((Finset.range (t + 1)).filter p).card =
+    ((Finset.range t).filter p).card + (if p t then 1 else 0) := by
+  rw [Finset.range_add_one, Finset.filter_insert]
+  by_cases h : p t
+  · rw [if_pos h, if_pos h, Finset.card_insert_of_notMem (by simp)]
+  · rw [if_neg h, if_neg h, Nat.add_zero]
 
 theorem no_reset_budget (T : RestHistory) (i e d c : ℕ)
     (hi : 0 < i)
@@ -1048,13 +826,7 @@ theorem no_reset_budget (T : RestHistory) (i e d c : ℕ)
     have hik : k ≠ i := hn _ (by omega) (by omega)
     have hcard : (higherSteps T i e (d + 1)).card =
         (higherSteps T i e d).card + (if i < k then 1 else 0) := by
-      simp only [higherSteps, Finset.range_add_one, Finset.filter_insert]
-      by_cases h : i < k
-      · rw [if_pos h, Finset.card_insert_of_notMem]
-        · rw [if_pos h]
-        · simp
-      · rw [if_neg h, if_neg h]
-        omega
+      simpa [higherSteps, k] using card_filter_range_succ (fun q => i < T.bin (e + q + 1)) d
     let j : Fin s.capacity.length := ⟨i - 1, by omega⟩
     have hget : s.capacity.get j = r := by
       have hj : s.capacity[j.val]? = some (s.capacity.get j) := by simp
@@ -1091,25 +863,9 @@ theorem no_reset_budget (T : RestHistory) (i e d c : ℕ)
 
 theorem future_same_bin (T : RestTrace) (e : ℕ) :
     ∃ f, e < f ∧ T.bin f = T.bin e := by
-  have hpos : ∀ t, 0 < T.bin t := by
-    intro t
-    cases t with
-    | zero => rw [T.initial_bin]; omega
-    | succ t => exact (T.step t).label_pos
-  have hbin : ∀ t, T.bin t ≤ (T.state t).capacity.length := by
-    intro t
-    cases t with
-    | zero => simp [T.initial_bin, T.initial_capacity]
-    | succ t =>
-      rw [(T.step t).height_eq]
-      exact Nat.le_max_right _ _
-  have hmono : Monotone (fun t => (T.state t).capacity.length) :=
-    monotone_nat_of_le_succ fun t => by
-      rw [(T.step t).height_eq]
-      exact Nat.le_max_left _ _
   obtain ⟨c, hc⟩ : ∃ c, (T.state e).capacity[T.bin e - 1]? = some c := by
     have hb : T.bin e - 1 < (T.state e).capacity.length := by
-      have := hpos e; have := hbin e; omega
+      have := trace_bin_pos T e; have := trace_bin_le_length T e; omega
     exact ⟨(T.state e).capacity[T.bin e - 1], List.getElem?_eq_getElem hb⟩
   by_contra hn
   have hn' : ∀ g, e < g → T.bin g ≠ T.bin e := by
@@ -1119,11 +875,11 @@ theorem future_same_bin (T : RestTrace) (e : ℕ) :
   have hen : e ≤ n := by
     by_contra bad
     have hm : (T.state n).capacity.length ≤ (T.state e).capacity.length :=
-      hmono (show n ≤ e by omega)
+      trace_length_mono T (show n ≤ e by omega)
     omega
   have hadd : e + (n - e) = n := by omega
   obtain ⟨r, _, hb, hh⟩ := no_reset_budget T (T.bin e) e (n - e) c
-    (hpos e) hc (fun g hg _ => hn' g hg)
+    (trace_bin_pos T e) hc (fun g hg _ => hn' g hg)
   rw [hadd] at hh
   omega
 
@@ -1154,23 +910,9 @@ theorem event_laws_realization (T : RestTrace) : EventLaws (events T) := by
   classical
   let E := events T
   have C : Chronology E := by
-    have hp : ∀ t, 0 < E.bin t := by
-      intro t
-      cases t with
-      | zero => simpa only [E, events, T.initial_bin] using (show 0 < 1 by decide)
-      | succ t => exact (T.step t).label_pos
-    have hb : ∀ t, E.bin t ≤ E.height t := by
-      intro t
-      cases t with
-      | zero => simp [E, events, T.initial_bin, T.initial_capacity]
-      | succ t =>
-        change T.bin (t + 1) ≤ (T.state (t + 1)).capacity.length
-        rw [(T.step t).height_eq]
-        exact Nat.le_max_right _ _
-    have hm : Monotone E.height := monotone_nat_of_le_succ fun t => by
-      change (T.state t).capacity.length ≤ (T.state (t + 1)).capacity.length
-      rw [(T.step t).height_eq]
-      exact Nat.le_max_left _ _
+    have hp : ∀ t, 0 < E.bin t := trace_bin_pos T
+    have hb : ∀ t, E.bin t ≤ E.height t := trace_bin_le_length T
+    have hm : Monotone E.height := trace_length_mono T
     have cut : ∀ h, 0 < h → ∀ t, E.height t < h ↔ t < E.birth h := by
       intro h _ t
       constructor
@@ -1203,11 +945,8 @@ theorem event_laws_realization (T : RestTrace) : EventLaws (events T) := by
     have earlier : ∀ f, E.Renewal f → ∃ e, e < f ∧ E.bin e = E.bin f := by
       intro f hf
       let b := E.birth (E.bin f)
-      have hbl : b ≤ f := by
-        by_contra hn
-        have hc := (cut (E.bin f) (hp f) f).mpr (show f < b by omega)
-        have := hb f
-        omega
+      have hbl : b ≤ f :=
+        birth_le_of_le_height E cut (hp f) (hb f)
       have hne : f ≠ b := hf
       exact ⟨b, by omega, (birth _ (hp f)).2⟩
     refine ⟨hp, hb, hm, (fun h hh => (birth h hh).1),
@@ -1227,12 +966,7 @@ theorem event_laws_realization (T : RestTrace) : EventLaws (events T) := by
         (k := f - 1) (m := E.pred f) |>.mp rfl).2.2 hg (by omega)
   let A (i t : ℕ) := ((Finset.range t).filter fun g => i < T.bin g).card
   have update (i t : ℕ) : A i (t + 1) = A i t + (if i < T.bin t then 1 else 0) := by
-    dsimp [A]
-    rw [Finset.range_add_one, Finset.filter_insert]
-    by_cases h : i < T.bin t
-    · rw [if_pos h, if_pos h, Finset.card_insert_of_notMem (by simp)]
-    · rw [if_neg h, if_neg h]
-      omega
+    simpa [A] using card_filter_range_succ (fun g => i < T.bin g) t
   have cumulative (i e d : ℕ) : A i (e + d + 1) =
       A i (e + 1) + (higherSteps T i e d).card := by
     induction d with
@@ -1240,11 +974,7 @@ theorem event_laws_realization (T : RestTrace) : EventLaws (events T) := by
     | succ d ih =>
       have hc : (higherSteps T i e (d + 1)).card =
           (higherSteps T i e d).card + (if i < T.bin (e + d + 1) then 1 else 0) := by
-        simp only [higherSteps, Finset.range_add_one, Finset.filter_insert]
-        by_cases h : i < T.bin (e + d + 1)
-        · rw [if_pos h, if_pos h, Finset.card_insert_of_notMem (by simp)]
-        · rw [if_neg h, if_neg h]
-          omega
+        simpa [higherSteps] using card_filter_range_succ (fun q => i < T.bin (e + q + 1)) d
       rw [show e + (d + 1) + 1 = (e + d + 1) + 1 by omega, update, ih, hc]
       omega
   have split (i t : ℕ) (ht : E.bin t = i) :
@@ -1265,18 +995,13 @@ theorem event_laws_realization (T : RestTrace) : EventLaws (events T) := by
         apply Finset.mem_Ico.mpr
         omega
       · intro a ha b hb hab
-        have hba : a = E.birth (E.bin a) := by
-          simpa [EventSequence.Renewal] using (Finset.mem_filter.mp ha).2
-        have hbb : b = E.birth (E.bin b) := by
-          simpa [EventSequence.Renewal] using (Finset.mem_filter.mp hb).2
-        exact hba.trans ((congrArg E.birth hab).trans hbb.symm)
+        exact eq_of_bin_eq_of_nonrenewal E (Finset.mem_filter.mp ha).2
+          (Finset.mem_filter.mp hb).2 hab
       · intro h hh
         obtain ⟨hlo, hhi⟩ := Finset.mem_Ico.mp hh
         have hp : 0 < h := by omega
-        have hb : E.birth h ≤ t := by
-          by_contra bad
-          have hh' := (C.birth_cut h hp t).mpr (by omega)
-          omega
+        have hb : E.birth h ≤ t :=
+          birth_le_of_le_height E C.birth_cut hp (by omega)
         have hbin := C.birth_bin h hp
         have hbt : E.birth h < t := by
           by_contra bad
@@ -1374,11 +1099,8 @@ theorem successor_inverse_laws (T : RestTrace) :
     exact Nat.find_min (future_same_bin T e) hgs ⟨heg, heq⟩
   have sr (e : ℕ) : E.Renewal (successor T e) := by
     have hs := spec e
-    have hb : E.birth (E.bin e) ≤ e := by
-      by_contra hn
-      have hc := (C.birth_cut (E.bin e) (C.bin_pos e) e).mpr (by omega)
-      have hh := C.bin_le_height e
-      omega
+    have hb : E.birth (E.bin e) ≤ e :=
+      birth_le_of_le_height E C.birth_cut (C.bin_pos e) (C.bin_le_height e)
     change successor T e ≠ E.birth (E.bin (successor T e))
     rw [hs.2]
     omega
@@ -1527,86 +1249,8 @@ noncomputable def a (m : ℕ) : ℕ := if hm : 1 ≤ m then birth m hm else 0
 
 theorem result (m : ℕ) (hm : 1 ≤ m) : a (a m) = a m * (a m + 3) / 2 - m := by
   have restPrefix (s : RestState) (d : ℕ) (hd : d < firstZeroBin s.capacity) :
-      (placeBricks s.endpoint s.capacity.reverse d).length = s.capacity.length := by
-    have pass (n : ℕ) (us ds : List ℕ)
-        (hu : ∀ c ∈ us, c < n) (hf : (transfer n ds).2 = false) :
-        transfer n (us ++ ds) = (us ++ (transfer n ds).1, false) := by
-      induction us with
-      | nil => apply Prod.ext <;> simp [hf]
-      | cons c us ih =>
-        have hc : ¬ n ≤ c := by have := hu c (by simp); omega
-        have ht := ih (fun d hd => hu d (by simp [hd]))
-        simp [transfer, hc, ht]
-    have relay : ∀ (cs : List ℕ) (N a : ℕ) (lower : List ℕ) (d : ℕ),
-        0 < a → (∀ c ∈ cs, c ≤ N) → d < firstZeroBin cs →
-        (placeBricks N (cs.reverse ++ (N + a) :: lower) d).length =
-          cs.length + 1 + lower.length := by
-      intro cs
-      induction cs with
-      | nil =>
-        intro N a lower d ha hb hd
-        have : d = 0 := by simp [firstZeroBin] at hd; omega
-        subst d
-        simp [placeBricks, Nat.add_comm]
-      | cons c cs ih =>
-        intro N a lower d ha hb hd
-        cases d with
-        | zero => simp [placeBricks, Nat.add_comm, Nat.add_left_comm]
-        | succ d =>
-          have hc := hb c (by simp)
-          have hz : c ≠ 0 := by
-            intro hz
-            simp [firstZeroBin, hz] at hd
-          have hds : d < firstZeroBin cs := by simpa [firstZeroBin, hz] using hd
-          have hn : ¬ N + 1 ≤ c := by omega
-          have he : N + 1 ≤ N + a := by omega
-          have hsub : N + a - (N + 1) = a - 1 := by omega
-          have hbase : transfer (N + 1) (c :: (N + a) :: lower) =
-              ((c + (N + 1)) :: (a - 1) :: lower, false) := by
-            simp [transfer, hn, he, hsub]
-          have hp := pass (N + 1) cs.reverse (c :: (N + a) :: lower)
-            (by intro x hx; have := hb x (by simp only [List.mem_reverse] at hx; simp [hx]); omega)
-            (by rw [hbase])
-          have hs : step (N + 1) (cs.reverse ++ c :: (N + a) :: lower) =
-              cs.reverse ++ (c + (N + 1)) :: (a - 1) :: lower := by
-            unfold step
-            rw [hp, hbase]
-            simp
-          have hi := ih (N + 1) c ((a - 1) :: lower) d (by omega)
-            (by intro x hx; have := hb x (by simp [hx]); omega) hds
-          simp only [placeBricks, List.reverse_cons, List.append_assoc,
-            List.singleton_append, List.length_cons]
-          rw [hs]
-          simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hi
-    cases hcs : s.capacity with
-    | nil =>
-      have : d = 0 := by simp [hcs, firstZeroBin] at hd; omega
-      subst d
-      simp [placeBricks]
-    | cons c cs =>
-      cases d with
-      | zero => simp [placeBricks]
-      | succ d =>
-        have hb : ∀ x ∈ c :: cs, x ≤ s.endpoint := by simpa [hcs] using s.bounded
-        have hc := hb c (by simp)
-        have hz : c ≠ 0 := by intro hz; simp [hcs, firstZeroBin, hz] at hd
-        have hds : d < firstZeroBin cs := by simpa [hcs, firstZeroBin, hz] using hd
-        have hn : ¬ s.endpoint + 1 ≤ c := by omega
-        have hbase : transfer (s.endpoint + 1) [c] =
-            ([c + (s.endpoint + 1)], false) := by simp [transfer, hn]
-        have hp := pass (s.endpoint + 1) cs.reverse [c]
-          (by intro x hx; have := hb x (by simp only [List.mem_reverse] at hx; simp [hx]); omega)
-          (by rw [hbase])
-        have hs : step (s.endpoint + 1) (cs.reverse ++ [c]) =
-            cs.reverse ++ [c + (s.endpoint + 1)] := by
-          unfold step
-          rw [hp, hbase]
-          simp
-        have hi := relay cs (s.endpoint + 1) c [] d (by omega)
-          (by intro x hx; have := hb x (by simp [hx]); omega) hds
-        simp only [placeBricks, List.reverse_cons, List.length_cons]
-        rw [hs]
-        simpa [Nat.add_comm] using hi
+      (placeBricks s.endpoint s.capacity.reverse d).length = s.capacity.length :=
+    (restCapacity_spec s.endpoint s.capacity s.bounded).2 d hd
   have eventIdentity (T : RestTrace) (m : ℕ) (hm : 0 < m) :
       (events T).endpoint ((events T).birth ((events T).endpoint ((events T).birth m))) =
         (events T).endpoint ((events T).birth m) *
@@ -1707,21 +1351,16 @@ theorem result (m : ℕ) (hm : 1 ≤ m) : a (a m) = a m * (a m + 3) / 2 - m := b
         apply Finset.mem_range.mpr
         omega
       · intro f hf g hg heq
-        have hbf : f = E.birth (E.bin f) := by
-          simpa [EventSequence.Renewal] using (Finset.mem_filter.mp hf).2
-        have hbg : g = E.birth (E.bin g) := by
-          simpa [EventSequence.Renewal] using (Finset.mem_filter.mp hg).2
         have hfp := L.bin_pos f
         have hgp := L.bin_pos g
         have hb : E.bin f = E.bin g := by omega
-        exact hbf.trans ((congrArg E.birth hb).trans hbg.symm)
+        exact eq_of_bin_eq_of_nonrenewal E (Finset.mem_filter.mp hf).2
+          (Finset.mem_filter.mp hg).2 hb
       · intro h hh
         have hh' := Finset.mem_range.mp hh
-        have hc : E.birth (h + 1) ≤ q := by
-          by_contra hn
-          have hx := (L.birth_cut (h + 1) (by omega) q).mpr (by omega)
-          rw [L.birth_height (b m) (bp m hm)] at hx
-          omega
+        have hc : E.birth (h + 1) ≤ q :=
+          birth_le_of_le_height E L.birth_cut (by omega)
+            (by rw [L.birth_height (b m) (bp m hm)]; omega)
         have hi := L.birth_bin (h + 1) (by omega)
         refine ⟨E.birth (h + 1), ?_, ?_⟩
         · apply Finset.mem_filter.mpr
@@ -1795,7 +1434,6 @@ theorem result (m : ℕ) (hm : 1 ≤ m) : a (a m) = a m * (a m + 3) / 2 - m := b
 end D5.S3.Combinatorics.GreedyBrick.OriginalIdentity
 
 end
-
 
 namespace OMA.P_oeis_a395531
 

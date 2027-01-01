@@ -64,17 +64,9 @@ lemma a_succ (n : ℕ) : a (n + 1) = ∑ r : Fin 12 × Fin 12 × Fin 12, if r.1 
     ext f
     simp only [Finset.mem_filter, Finset.mem_univ, true_and]
     constructor
-    · rintro ⟨⟨h1, h2, _⟩, h4⟩
-      exact ⟨⟨h1, h2⟩, h4⟩
-    · rintro ⟨⟨h1, h2⟩, h4⟩
-      refine ⟨⟨h1, h2, fun i hi => ?_⟩, h4⟩
-      have : i = 0 := Fin.ext hi
-      rw [this, h4, hr]
-  · rw [Finset.card_eq_zero]
-    ext f
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    rintro ⟨⟨_, _, h3⟩, h4⟩
-    exact hr (h4 ▸ h3 0 rfl)
+    · tauto
+    · aesop
+  · aesop
 
 lemma W_zero (r : Fin 12 × Fin 12 × Fin 12) : W 0 r = if hrow r then 1 else 0 := by
   unfold W
@@ -102,10 +94,7 @@ lemma W_zero (r : Fin 12 × Fin 12 × Fin 12) : W 0 r = if hrow r then 1 else 0 
 def consEmb (n : ℕ) (r : Fin 12 × Fin 12 × Fin 12) :
     (Fin (n + 1) → Fin 12 × Fin 12 × Fin 12) ↪ (Fin (n + 2) → Fin 12 × Fin 12 × Fin 12) where
   toFun g := Fin.cons r g
-  inj' g g' h := by
-    funext i
-    have := congrFun h i.succ
-    simpa using this
+  inj' g g' h := by simp_all
 
 lemma consEmb_apply (n : ℕ) (r : Fin 12 × Fin 12 × Fin 12) (g : Fin (n + 1) → Fin 12 × Fin 12 × Fin 12) :
     consEmb n r g = Fin.cons r g := rfl
@@ -125,7 +114,7 @@ lemma W_succ (n : ℕ) (r : Fin 12 × Fin 12 × Fin 12) :
           rw [← h0]; exact (Fin.cons_self_tail f).symm
         rw [hf, valid_cons] at hv
         exact ⟨⟨hv.1, hv.2.1⟩, hv.2.2⟩
-      · rw [← h0]; exact Fin.cons_self_tail f
+      · aesop
     · rintro ⟨g, ⟨⟨h1, h2⟩, hg⟩, rfl⟩
       exact ⟨(valid_cons r g).2 ⟨h1, h2, hg⟩, by simp⟩
   unfold W
@@ -139,13 +128,8 @@ lemma W_succ (n : ℕ) (r : Fin 12 × Fin 12 × Fin 12) :
     constructor
     · rintro ⟨⟨_, hg⟩, h0⟩
       exact ⟨hg, h0⟩
-    · rintro ⟨hg, h0⟩
-      exact ⟨⟨⟨hrs.1, h0 ▸ hrs.2⟩, hg⟩, h0⟩
-  · rw [Finset.card_eq_zero]
-    ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    rintro ⟨⟨⟨h1, h2⟩, _⟩, h0⟩
-    exact hrs ⟨h1, h0 ▸ h2⟩
+    · grind
+  · aesop
 
 /-- The adjacency as one bit mask: y is adjacent to x when bit 12 x + y of `MASK` is set. -/
 def MASK : ℕ := 10805457639340616869195767250808501889814590
@@ -177,7 +161,7 @@ lemma W_invalid (n : ℕ) (r : Fin 12 × Fin 12 × Fin 12) (h : hrowB r = false)
   rintro ⟨⟨h1, _⟩, h0⟩
   have h2 := (hrow_iff r).1 (h0 ▸ h1 0)
   rw [h] at h2
-  exact Bool.false_ne_true h2
+  grind
 
 lemma W_zeroB (r : Fin 12 × Fin 12 × Fin 12) : W 0 r = if hrowB r = true then 1 else 0 := by
   rw [W_zero]
@@ -202,14 +186,7 @@ def succSum (r : Fin 12 × Fin 12 × Fin 12) (g : Fin 12 × Fin 12 × Fin 12 →
 
 lemma cond_split (r : Fin 12 × Fin 12 × Fin 12) (x y z : Fin 12) :
     (okB r (x, y, z) && hrowB (x, y, z)) = (gA r x && (gB r x y && gC r y z)) := by
-  simp only [okB, hrowB, gA, gB, gC]
-  generalize adjB r.1 x = b0
-  generalize adjB r.2.1 y = b1
-  generalize adjB r.2.2 z = b2
-  generalize adjB x y = b3
-  generalize adjB y z = b4
-  revert b0 b1 b2 b3 b4
-  decide
+  simp [okB, hrowB, gA, gB, gC, Bool.and_assoc, Bool.and_left_comm, Bool.and_comm]
 
 lemma succ_eq (r : Fin 12 × Fin 12 × Fin 12) (hr : hrowB r = true) (g : Fin 12 × Fin 12 × Fin 12 → ℕ)
     (hg : ∀ s, hrowB s = false → g s = 0) :
@@ -219,25 +196,10 @@ lemma succ_eq (r : Fin 12 × Fin 12 × Fin 12) (hr : hrowB r = true) (g : Fin 12
     intro s
     by_cases hs : hrowB s = true
     · simp [hrow_iff, ok_iff, hr, hs]
-    · have h0 : g s = 0 := hg s (by simpa using hs)
-      simp [h0]
-  rw [Finset.sum_congr rfl (fun s _ => e1 s), Fintype.sum_prod_type]
-  unfold succSum
-  refine Finset.sum_congr rfl (fun x _ => ?_)
-  rw [Fintype.sum_prod_type]
-  by_cases hA : gA r x = true
-  · rw [if_pos hA]
-    refine Finset.sum_congr rfl (fun y _ => ?_)
-    by_cases hB : gB r x y = true
-    · rw [if_pos hB]
-      refine Finset.sum_congr rfl (fun z _ => ?_)
-      simp [cond_split, hA, hB]
-    · rw [if_neg hB]
-      refine Finset.sum_eq_zero (fun z _ => ?_)
-      simp [cond_split, hA, hB]
-  · rw [if_neg hA]
-    refine Finset.sum_eq_zero (fun y _ => Finset.sum_eq_zero (fun z _ => ?_))
-    simp [cond_split, hA]
+    · grind
+  rw [Finset.sum_congr rfl (fun s _ => e1 s)]
+  simp only [Fintype.sum_prod_type, succSum, cond_split]
+  simp only [Bool.and_eq_true, ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero]
 
 /-- The number of rows allowed below a row: 0 for an invalid row, otherwise 41 when
 x(i,0) = x(i,2) and 32 otherwise. -/
@@ -312,13 +274,10 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) 
     (1 - 38 * X + 129 * X ^ 2) = 5 * X * (5 - 21 * X) := by
   set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
   have e1 : A * (1 - 38 * X + 129 * X ^ 2) = A - A * X ^ 1 * C 38 + A * X ^ 2 * C 129 := by
-    rw [show (38 : ℚ⟦X⟧) = C 38 from (map_ofNat C 38).symm,
-      show (129 : ℚ⟦X⟧) = C 129 from (map_ofNat C 129).symm]
+    simp only [map_ofNat]
     ring
   have e2 : (5 : ℚ⟦X⟧) * X * (5 - 21 * X) = X ^ 1 * C 25 - X ^ 2 * C 105 := by
-    rw [show (5 : ℚ⟦X⟧) = C 5 from (map_ofNat C 5).symm,
-      show (21 : ℚ⟦X⟧) = C 21 from (map_ofNat C 21).symm, show (25 : ℚ) = 5 * 5 by norm_num,
-      show (105 : ℚ) = 5 * 21 by norm_num, map_mul, map_mul]
+    simp only [map_ofNat]
     ring
   rw [e1, e2]
   ext n
@@ -347,20 +306,20 @@ lemma Gf_rec (n : ℕ) : Gf (n + 2) = 38 * Gf (n + 1) - 129 * Gf n := by
     linear_combination 4 * s2
   have h2 : (19 + 2 * Real.sqrt 58) ^ 2 = 38 * (19 + 2 * Real.sqrt 58) - 129 := by
     linear_combination 4 * s2
-  rw [show (19 - 2 * Real.sqrt 58) ^ (n + 2) = (19 - 2 * Real.sqrt 58) ^ n * (19 - 2 * Real.sqrt 58) ^ 2 by ring,
-    show (19 + 2 * Real.sqrt 58) ^ (n + 2) = (19 + 2 * Real.sqrt 58) ^ n * (19 + 2 * Real.sqrt 58) ^ 2 by ring]
-  rw [h1, h2]
+  have step (v : ℝ) (hv : v ^ 2 = 38 * v - 129) :
+      v ^ (n + 2) = 38 * v ^ (n + 1) - 129 * v ^ n := by
+    rw [pow_add v n 2, pow_succ v n, hv]
+    ring
+  rw [step _ h1, step _ h2]
   ring
 
 lemma Gf_zero : Gf 0 = 14 * Real.sqrt 58 := by
-  have s2 : Real.sqrt 58 ^ 2 = 58 := Real.sq_sqrt (by norm_num)
-  unfold Gf
-  linear_combination (0) * s2
+  simp only [Gf, pow_zero]
+  ring
 
 lemma Gf_one : Gf 1 = 430 * Real.sqrt 58 := by
-  have s2 : Real.sqrt 58 ^ 2 = 58 := Real.sq_sqrt (by norm_num)
-  unfold Gf
-  linear_combination (0) * s2
+  simp only [Gf, pow_one]
+  ring
 
 lemma Gf_two : Gf 2 = 14534 * Real.sqrt 58 := by
   rw [show (2 : ℕ) = 0 + 2 from rfl, Gf_rec, Gf_one, Gf_zero]
@@ -390,8 +349,7 @@ theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
   have hk := (key k).1
   show (a (k + 1) : ℝ) = (5 * Gf (k + 1)) / (86 * Real.sqrt 58)
-  rw [eq_div_iff (by positivity)]
-  linear_combination hk
+  exact (eq_div_iff (by positivity)).2 hk
 
 /-- Both of Barker's conjectures. -/
 theorem conjecture :
@@ -402,18 +360,6 @@ theorem conjecture :
       (5 * ((19 - 2 * Real.sqrt 58) ^ n * (-41 + 7 * Real.sqrt 58) +
         (19 + 2 * Real.sqrt 58) ^ n * (41 + 7 * Real.sqrt 58))) / (86 * Real.sqrt 58) :=
   ⟨gf, closed_form⟩
-
-/-- Controls: the entry's terms a(1..10), from the recurrence and a(1), a(2). -/
-theorem controls : a 1 = 25 ∧ a 2 = 845 ∧ a 3 = 28885 ∧ a 4 = 988625 ∧ a 5 = 33841585 ∧ a 6 = 1158447605 ∧ a 7 = 39655444525 ∧ a 8 = 1357467150905 ∧ a 9 = 46468199390665 ∧ a 10 = 1590678314378525 := by
-  have r0 := a_rec 0; have r1 := a_rec 1; have r2 := a_rec 2; have r3 := a_rec 3; have r4 := a_rec 4; have r5 := a_rec 5; have r6 := a_rec 6; have r7 := a_rec 7
-  have h1 := a_one; have h2 := a_two
-  norm_num at r0 r1 r2 r3 r4 r5 r6 r7
-  omega
-
-/-- Controls on the graph: 30 edges, every vertex has 5 neighbors. -/
-theorem graph_controls : edges.length = 30 ∧
-    ∀ x : Fin 12, ((univ : Finset (Fin 12)).filter (adj x)).card = 5 := by
-  decide +kernel
 
 end OMA.S_oeis_a223258
 

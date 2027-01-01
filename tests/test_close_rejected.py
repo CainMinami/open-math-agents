@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """tools/close_rejected.py: the reason classifier, the decision for each close and keep class, the switch, the hourly
 ledger and the breaker; then whole runs against a local git origin (refs/pull/<n>/head), a stubbed GitHub and a stubbed
-site: dry run, apply, idempotence, --limit, the hourly cap, 2 s between writes, stops on 403/429 and repeated 5xx."""
+site: dry run, apply, idempotence, --limit, the hourly cap, 2 s between writes, stops on 403/429 and repeated 5xx; reads
+that GitHub refuses (429, 5xx, GraphQL rate errors) pause the run with no doubt written, the cursor and its resume, the
+time bound, batched metadata reads, and the workflow's time limits."""
 import contextlib
 import io
 import json
@@ -135,6 +137,33 @@ class DecideTest(unittest.TestCase):
         self.assertEqual(self.d(file={"path": "statements/S.lean"})[:2], ("close", "A"))
         self.assertEqual(self.d(file={"path": "statements/S.lean", "status": "modified"})[0], "keep")
 
+    def test_historical_upstream_declaration(self):
+        # The recorded reason cannot tell a reference to main from a reference to main'.
+        msg = "the file must not use the upstream declaration OMA.S_X.main itself"
+        for reason in ("lint: " + msg, "lint (trusted re-check): " + msg):
+            self.assertEqual(self.d(row={"reason": reason}, file={"on_main": False})[0], "keep")
+
+    def test_historical_size_refusal(self):
+        for path in ("proofs/X.lean", "proofs/X.R1.H2.lean"):
+            for reason in ("lint: file larger than 512 KiB", "lint (trusted re-check): file larger than 1024 KiB",
+                           "lint: file larger than 512 KiB ; forbidden: x",
+                           " LINT: file   larger than 512 KiB", "lint: forbidden: 'sorry'; file larger than 1024 KiB"):
+                self.assertEqual(self.d(row={"reason": reason}, file={"path": path, "on_main": False})[0], "keep")
+        row = {"reason": "lint: file larger than 512 KiB"}
+        self.assertEqual(self.d(row=row)[:2], ("close", "A"))
+        self.assertEqual(self.d(row=row, file={"not_shorter": False})[0], "keep")
+        for path in ("statements/X.lean", "reductions/X.R1.lean"):
+            self.assertEqual(self.d(row=row, file={"path": path, "on_main": False})[:2], ("close", "B"))
+        compiler = {"reason": "compiler reported errors: file larger than expected"}
+        self.assertEqual(self.d(row=compiler, file={"on_main": False})[:2], ("close", "B"))
+
+    def test_size_text_in_quoted_import(self):
+        for text in ("import Bad file larger than 512 KiB", "import Bad; file larger than 512 KiB",
+                     "import Bad; file larger than 512 KiB; forbidden: x",
+                     "import Bad'; file larger than 512 KiB; forbidden: x"):
+            row = {"reason": f"lint: only Mathlib imports may follow the first import: {text!r}"}
+            self.assertEqual(self.d(row=row, file={"on_main": False})[:2], ("close", "B"))
+
     def test_close_b(self):
         row = {"reason": "compiler reported errors"}
         self.assertEqual(self.d(row=row, file={"on_main": False})[:2], ("close", "B"))
@@ -145,6 +174,7 @@ class DecideTest(unittest.TestCase):
                  dict(meta={"head": {"sha": H2}}), dict(meta={"draft": True}), dict(meta={"title": "[batch] 40 proofs"}),
                  dict(meta={"title": " [INFRA] fix"}), dict(meta={"labels": [{"name": "needs-human-review"}]}),
                  dict(meta={"labels": [{"name": "problem-proposal"}]}), dict(meta={"labels": None}),
+                 dict(meta={"labels": [{"name": "filed-early-reopened"}]}),   # reopened by the owner: never closed
                  dict(meta={"author_association": "OWNER"}), dict(meta={"base": {"ref": "dev"}}),
                  dict(meta={"marker": None}), dict(meta="unreadable"), dict(row="unavailable")]
         for kw in cases:
@@ -163,6 +193,23 @@ class DecideTest(unittest.TestCase):
                                 file={"on_main": False})[0], "keep")
         self.assertEqual(self.d(row={"reason": "compiler reported errors", "head": H1}, receipts={H1, H2},
                                 file={"on_main": False})[:2], ("close", "B"))
+
+    def test_site_reason_heads(self):
+        # Dropping an explicit stale SHA would allow the single-receipt fallback.
+        def decision(fields, receipts, on_main=False):
+            row = {"pr": 100, "state": "rejected", "reason": "compiler reported errors", **fields}
+            page = {"submissions": [row]}
+            with mock.patch.object(cr, "SITE_CACHE", {}), mock.patch.object(cr, "site_get", return_value=page):
+                return self.d(row=cr.site_rows("agent")[100], receipts=receipts, file={"on_main": on_main})[0]
+
+        for fields in ({"reasonHead": H1}, {"head": H1}, {"reasonHead": H1, "head": H1}):
+            self.assertEqual(decision(fields, {H1, H2}), "close", fields)
+        self.assertEqual(decision({}, {H1}), "close")
+        self.assertEqual(decision({}, {H1, H2}), "keep")
+        for fields in ({"reasonHead": H2}, {"head": H2}, {"reasonHead": H2, "head": H1}, {"reasonHead": H1, "head": H2},
+                       {"reasonHead": None}, {"reasonHead": ""}, {"reasonHead": [H1]}, {"reasonHead": H1, "reason": ""}):
+            for on_main in (False, True):
+                self.assertEqual(decision(fields, {H1}, on_main), "keep", fields)
 
     def test_keep_file_classes(self):
         cases = [dict(file={"landed": 200}), dict(file={"landed": None}), dict(file={"self_on_main": True}),
@@ -262,9 +309,12 @@ class RunTest(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", "file://" + self.origin, self.base], check=True, capture_output=True)
         os.makedirs(self.state)
         self.meta, self.site, self.rejected, self.receipts = {}, {}, set(), []
-        self.writes, self.errors, self.clock = [], {}, Clock()
-        for p in (mock.patch.object(sd, "_run", self.api), mock.patch.object(sd.time, "sleep", self.clock.sleep),
-                  mock.patch.object(sd.time, "monotonic", self.clock.monotonic), mock.patch.object(sd, "REPO", "o/r"),
+        self.writes, self.errors, self.clock, self.gql = [], {}, Clock(), []
+        # Keep the fake clock local. A global sleep mock makes subprocess.wait(timeout=...)
+        # advance the simulated deadline while waiting for a real Git child to exit.
+        self.clock.time = time.time
+        for p in (mock.patch.object(sd, "_run", self.api), mock.patch.object(sd, "time", self.clock),
+                  mock.patch.object(cr, "time", self.clock), mock.patch.object(sd, "REPO", "o/r"),
                   mock.patch.object(cr, "site_get", self.site_get),
                   mock.patch.object(sd, "protected_pr", sd.protected_pr)):
             p.start()
@@ -313,12 +363,25 @@ class RunTest(unittest.TestCase):
         method, path = cmd[3], cmd[4]
         for key, errs in self.errors.items():
             if key == (method, path.split("/")[-1]) and errs:
-                if method != "GET":
+                e = errs.pop(0)
+                if path == "graphql":
+                    self.gql.append(None)
+                if e is None:          # this call goes through
+                    break
+                if isinstance(e, tuple):   # (exit code, stdout, stderr): e.g. a GraphQL error answered with 200
+                    return e
+                if method != "GET" and path != "graphql":
                     self.writes.append((self.clock.t, method, path, "failed"))
-                return 1, "", errs.pop(0)
+                return 1, "", e
         if path == "graphql":
             query = json.loads(inp)["query"]
-            nodes = {f"p{n}": self.meta.get(int(n)) for n in re.findall(r"p(\d+): pullRequest", query)}
+            self.assertNotIn("changedFiles", query)
+            numbers = re.findall(r"p(\d+): pullRequest", query)
+            if self.gql and self.gql[-1] is None:
+                self.gql.pop()
+            self.gql.append(len(numbers))
+            nodes = {f"p{n}": {k: v for k, v in self.meta[int(n)].items() if k != "changedFiles"}
+                     for n in numbers if int(n) in self.meta}
             return 0, json.dumps({"data": {"repository": nodes}}), ""
         q = path.split("/")
         if q[3] == "pulls" and len(q) == 5:
@@ -449,6 +512,136 @@ class RunTest(unittest.TestCase):
         self.assertEqual(counts.get("stopped: repeated failures"), 1)
         self.assertTrue(cr.failed(counts))
 
+    # ---- reads GitHub refuses: pause, cursor, resume, time bound -------------------------------------------------------
+    def cursor(self):
+        return os.path.join(self.tmp.name, "cursor.tsv")
+
+    def kept_cache(self):
+        return os.path.join(self.tmp.name, "kept.tsv")
+
+    def settled_order(self):
+        """Report order of the pull requests settled one by one (35 and 36 are decided from metadata alone, first)."""
+        return [n for n in (int(r.split("\t")[0]) for r in self.report.splitlines()[1:]) if n not in (35, 36)]
+
+    def no_doubts(self):
+        for n, r in self.rows.items():
+            self.assertNotIn("doubt", r[2], r)
+            self.assertNotIn("unreadable", r[2], r)
+
+    def test_read_429_pauses_saves_cursor_and_writes_no_doubt(self):
+        """The first dry run (46841009443): every metadata read got "haproxy queue timeout (HTTP 429)" and each pull
+        request became a doubt. Now: 3 tries with backoff, then the run pauses; what was read is decided, the rest is
+        neither reported nor cached, and the cursor stays after the last decided pull request."""
+        self.populate()
+        q = "gh: haproxy queue timeout (HTTP 429)"
+        self.errors[("POST", "graphql")] = [None, q, q, q]
+        t0 = self.clock.t
+        with mock.patch.object(cr, "META_BATCH", 3):   # batches [10 30 31] [32 33 35] [36 37 38]
+            counts = self.run_tool("dry 10", extra=["--cursor", self.cursor(), "--kept-cache", self.kept_cache()])
+        self.assertFalse(cr.failed(counts), counts)
+        self.assertTrue(any(k.startswith("paused: GitHub metadata reads failing (3 tries)") for k in counts), counts)
+        self.assertEqual(set(self.rows), {10, 30, 31}, self.report)
+        self.no_doubts()
+        self.assertEqual(self.gql, [3, None, None, None])                 # one batch read, then 3 tries of the next
+        self.assertGreaterEqual(self.clock.t - t0, cr.READ_BACKOFF * 3)   # 15 s, then 30 s
+        self.assertEqual(Path(self.cursor()).read_text().strip(), "31")
+        kept = cr.read_kept(self.kept_cache())
+        self.assertEqual(set(kept), {10})                                 # nothing unread is cached as kept
+        self.assertIn("paused", self.err)
+        self.assertIn("the next run starts after #31", self.err)
+        self.assertEqual(self.writes, [])
+
+    def test_every_read_refused_reports_nothing(self):
+        self.populate()
+        self.errors[("POST", "graphql")] = ["gh: haproxy queue timeout (HTTP 429)"] * 10
+        summary = os.path.join(self.tmp.name, "summary.md")
+        counts = self.run_tool("dry 10", extra=["--cursor", self.cursor(), "--summary", summary])
+        self.assertFalse(cr.failed(counts))
+        self.assertEqual(self.rows, {})
+        self.assertEqual(len(self.gql), cr.READ_TRIES)
+        self.assertEqual(Path(self.cursor()).read_text().strip(), "0")
+        text = Path(summary).read_text()
+        self.assertIn("**paused: GitHub metadata reads failing", text)
+        self.assertIn("cursor #0", text)
+
+    def test_server_errors_and_graphql_rate_errors_pause(self):
+        self.populate()
+        rate = (0, json.dumps({"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]}), "")
+        for errs in (["gh: Service Unavailable (HTTP 503)"] * 3, [rate] * 3, ["GitHub request timed out"] * 3,
+                     ["gh: You have exceeded a secondary rate limit (HTTP 403)"] * 3):
+            self.errors[("POST", "graphql")] = list(errs)
+            counts = self.run_tool("dry 10")
+            self.assertFalse(cr.failed(counts), (errs, counts))
+            self.assertTrue(any(k.startswith("paused") for k in counts), counts)
+            self.assertEqual(self.rows, {}, errs)
+
+    def test_other_refusal_stops_without_doubts(self):
+        self.populate()
+        self.errors[("POST", "graphql")] = ["gh: Resource not accessible by integration (HTTP 403)"]
+        counts = self.run_tool("dry 10", extra=["--cursor", self.cursor()])
+        self.assertTrue(cr.failed(counts))
+        self.assertTrue(any(k.startswith("stopped: metadata reads refused") for k in counts), counts)
+        self.assertEqual(self.rows, {})
+        self.assertEqual(len(self.gql), 1)   # not retried
+
+    def test_resume_from_cursor_and_wrap_around(self):
+        self.populate()
+        Path(self.cursor()).write_text("31\n")
+        self.run_tool("dry 10", extra=["--cursor", self.cursor()])
+        order = self.settled_order()
+        self.assertEqual(order[:2], [32, 33])                     # after the cursor first
+        self.assertEqual(order[-3:], [10, 30, 31])                # then from the start
+        self.assertEqual(Path(self.cursor()).read_text().strip(), "31")   # a full lap: the same start next time
+        Path(self.cursor()).write_text("38\n")                   # past the last one: from the start
+        self.run_tool("dry 10", extra=["--cursor", self.cursor()])
+        order = self.settled_order()
+        self.assertEqual(order[0], 10)
+        self.assertEqual(Path(self.cursor()).read_text().strip(), "38")
+
+    def test_pause_then_resume(self):
+        self.populate()
+        self.errors[("POST", "graphql")] = [None] + ["gh: Bad Gateway (HTTP 502)"] * 3
+        with mock.patch.object(cr, "META_BATCH", 3):
+            self.run_tool("dry 10", extra=["--cursor", self.cursor()])
+            self.assertEqual(set(self.rows), {10, 30, 31})
+            self.gql.clear()
+            counts = self.run_tool("dry 10", extra=["--cursor", self.cursor()])
+        self.assertFalse(any(k.startswith(("paused", "stopped")) for k in counts), counts)
+        order = self.settled_order()
+        self.assertEqual(order[0], 32)
+        self.assertEqual(self.gql, [3, 3, 3])                     # 9 candidates, 3 a query
+        self.assertEqual({n for n, r in self.rows.items() if r[3] == "would close"}, {30, 31, 37})   # rules unchanged
+
+    def test_metadata_read_in_one_query(self):
+        self.populate()
+        self.run_tool("dry 10")
+        self.assertEqual(self.gql, [9])                           # 9 candidates past the merger's state: one query
+
+    def test_clock_is_local(self):
+        self.assertIsNot(sd.time, time)
+        self.assertIsNot(cr.time, time)
+        start = cr.time.monotonic()
+        sd.time.sleep(1)
+        self.assertEqual(cr.time.monotonic(), start + 1)
+
+    def test_time_bound(self):
+        self.populate()
+        real = cr.file_facts
+
+        def slow(*args):
+            self.clock.t += 50
+            return real(*args)
+        summary = os.path.join(self.tmp.name, "summary.md")
+        with mock.patch.object(cr, "file_facts", slow):
+            counts = self.run_tool("dry 10", extra=["--cursor", self.cursor(), "--run-seconds", "120",
+                                                    "--summary", summary])
+        self.assertIn("paused: time bound reached (120 s)", counts)
+        self.assertFalse(cr.failed(counts))
+        settled = {n for n, r in self.rows.items() if r[3] in ("keep", "would close") and n not in (36,)}
+        self.assertEqual(settled, {10, 30, 31})                   # 3 x 50 s, then no new pull request
+        self.assertEqual(Path(self.cursor()).read_text().strip(), "31")
+        self.assertIn("time bound", Path(summary).read_text())
+
     def test_unconfirmed_close_stops(self):
         self.add(31, "proofs/Z.lean", BROKEN, reason="compiler reported errors")
         self.add(39, "proofs/Z7.lean", BROKEN, reason="compiler reported errors")
@@ -456,6 +649,61 @@ class RunTest(unittest.TestCase):
         counts = self.run_tool("apply 10")
         self.assertEqual(self.closes(), [])
         self.assertTrue(cr.failed(counts))
+
+
+class CursorUnitTest(unittest.TestCase):
+    def test_order_and_file(self):
+        self.assertEqual(cr.resume_order([3, 5, 9, 12], 0), [3, 5, 9, 12])
+        self.assertEqual(cr.resume_order([3, 5, 9, 12], 5), [9, 12, 3, 5])
+        self.assertEqual(cr.resume_order([3, 5, 9, 12], 99), [3, 5, 9, 12])
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "c")
+            self.assertEqual(cr.read_cursor(path), 0)
+            cr.write_cursor(path, 4711)
+            self.assertEqual(cr.read_cursor(path), 4711)
+            Path(path).write_text("junk")
+            self.assertEqual(cr.read_cursor(path), 0)
+
+    def test_transient(self):
+        self.assertTrue(cr.transient(sd.RateLimited("x")))
+        self.assertTrue(cr.transient(sd.Doubt("x", 502)))
+        self.assertTrue(cr.transient(sd.Doubt("x", None)))
+        self.assertFalse(cr.transient(sd.Doubt("x", 404)))
+        self.assertFalse(cr.transient(sd.Doubt("cannot read the files from git")))
+
+
+class WorkflowTest(unittest.TestCase):
+    def test_time_limits_and_cache(self):
+        text = (ROOT / ".github" / "workflows" / "close-rejected.yml").read_text()
+        job = int(re.search(r"^    timeout-minutes: (\d+)", text, re.M).group(1))
+        step = int(re.search(r"^        timeout-minutes: (\d+)", text, re.M).group(1))
+        run = int(re.search(r'RUN_SECONDS: "(\d+)"', text).group(1))
+        self.assertEqual(run, cr.RUN_SECONDS)
+        self.assertLess(run / 60 + 5, step)       # the pull request in hand after the time bound
+        self.assertLess(step + 8, job)            # clone before, cache save and artifact after
+        self.assertEqual(text.count("close-cursor.tsv"), 4)   # restored, passed, saved (and in the save condition)
+        self.assertIn("--cursor close-cursor.tsv", text)
+
+    def test_a_slow_clone_shortens_the_run(self):
+        text = (ROOT / ".github" / "workflows" / "close-rejected.yml").read_text()
+        job = int(re.search(r"^    timeout-minutes: (\d+)", text, re.M).group(1))
+        script = re.search(r"^ +left=.*?(?=^ +python3 -I base/tools/close_rejected)", text, re.M | re.S).group(0)
+
+        def budget(elapsed):
+            out = subprocess.run(["bash", "-e", "-c", "JOB_START=$(( $(date +%s) - " + str(elapsed) + " ))\n" + script
+                                  + 'env | grep "^RUN_SECONDS="'], env={**os.environ, "RUN_SECONDS": "2400"},
+                                 capture_output=True, text=True)
+            if out.returncode:
+                self.assertIn("budget exhausted", out.stderr)
+                return None
+            return int(out.stdout.split("=")[1])
+        self.assertEqual(budget(300), 2400)              # a normal clone: the whole 40 minutes
+        self.assertAlmostEqual(budget(1500), 1500, delta=5)
+        self.assertIsNone(budget(3000))
+        self.assertIsNone(budget(3300))
+        self.assertAlmostEqual(budget(2970), 30, delta=5)
+        for elapsed in (300, 1500, 2700):                # what is left holds the cache save and the report
+            self.assertLessEqual(elapsed + budget(elapsed) + 600, job * 60 + 5)
 
 
 if __name__ == "__main__":

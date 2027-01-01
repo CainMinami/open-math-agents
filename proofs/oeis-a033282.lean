@@ -29,21 +29,14 @@ private lemma sum_count_eq_card (s : Multiset ℕ) :
       rw [her, Multiset.count_cons_self, Multiset.card_cons]
       have hsplit := Finset.add_sum_erase s.toFinset (fun y => s.count y) ham
       omega
-    · have ham : a ∉ s.toFinset := fun h => ha (Multiset.mem_toFinset.mp h)
-      rw [Multiset.toFinset_cons, Finset.sum_insert ham]
-      have her : ∑ y ∈ s.toFinset, (a ::ₘ s).count y = ∑ y ∈ s.toFinset, s.count y := by
-        refine Finset.sum_congr rfl fun y hy => ?_
-        have hne : y ≠ a := fun h => ha (h ▸ Multiset.mem_toFinset.mp hy)
-        exact Multiset.count_cons_of_ne hne s
-      rw [her, ih, Multiset.count_cons_self, Multiset.count_eq_zero.mpr ha, Multiset.card_cons]
-      omega
+    · simp
 
 private def multFact (s : Multiset ℕ) : ℕ :=
   ∏ y ∈ s.toFinset, (s.count y).factorial
 
 private lemma multFact_ne_zero (s : Multiset ℕ) : multFact s ≠ 0 := by
   unfold multFact
-  exact Finset.prod_ne_zero_iff.mpr fun y _ => Nat.factorial_ne_zero _
+  positivity
 
 private lemma multFact_eq_count_mul_erase (s : Multiset ℕ) {x : ℕ} (hx : x ∈ s) :
     multFact s = s.count x * multFact (s.erase x) := by
@@ -53,7 +46,7 @@ private lemma multFact_eq_count_mul_erase (s : Multiset ℕ) {x : ℕ} (hx : x �
     unfold multFact
     refine Finset.prod_subset hsub fun y _ hy => ?_
     have hnot : y ∉ s.erase x := fun h => hy (Multiset.mem_toFinset.mpr h)
-    rw [Multiset.count_eq_zero.mpr hnot, Nat.factorial_zero]
+    simp_all
   have hxm : x ∈ s.toFinset := Multiset.mem_toFinset.mpr hx
   have hs_split :
       multFact s = (s.count x).factorial * ∏ y ∈ s.toFinset.erase x, (s.count y).factorial := by
@@ -92,8 +85,7 @@ private lemma permsOf_ne_zero {s : Multiset ℕ} (hs : s ≠ 0) :
   rw [permsOf]
   split_ifs with h
   · exact absurd h hs
-  · ext l
-    simp only [Finset.mem_biUnion, Finset.mem_attach, true_and, Subtype.exists, exists_prop]
+  · aesop
 
 private lemma mem_permsOf (s : Multiset ℕ) (l : List ℕ) :
     l ∈ permsOf s ↔ (l : Multiset ℕ) = s := by
@@ -110,7 +102,7 @@ private lemma mem_permsOf (s : Multiset ℕ) (l : List ℕ) :
         have hlt : (s.erase x).card < m := hn ▸ card_erase_lt hx
         have hteq : (t : Multiset ℕ) = s.erase x := (ih _ hlt (s.erase x) t rfl).mp ht
         change x ::ₘ (t : Multiset ℕ) = s
-        rw [hteq, Multiset.cons_erase hx]
+        simp_all
       · intro h
         cases l with
         | nil =>
@@ -119,8 +111,7 @@ private lemma mem_permsOf (s : Multiset ℕ) (l : List ℕ) :
         | cons x t =>
           have hxt : x ::ₘ (t : Multiset ℕ) = s := h
           have hx : x ∈ s := hxt ▸ Multiset.mem_cons_self x _
-          have ht_eq : (t : Multiset ℕ) = s.erase x := by
-            rw [← hxt, Multiset.erase_cons_head]
+          have ht_eq : (t : Multiset ℕ) = s.erase x := by aesop
           have hlt : (s.erase x).card < m := hn ▸ card_erase_lt hx
           exact ⟨x, hx, t, (ih _ hlt (s.erase x) t rfl).mpr ht_eq, rfl⟩
 
@@ -159,10 +150,7 @@ private lemma card_permsOf_mul (s : Multiset ℕ) :
         have hxm : x ∈ s := Multiset.mem_toFinset.mp hx
         have hlt : (s.erase x).card < m := hn ▸ card_erase_lt hxm
         have hih := ih _ hlt (s.erase x) rfl
-        have hcard_er : (s.erase x).card = r := by
-          have h := congrArg Multiset.card (Multiset.cons_erase hxm)
-          rw [Multiset.card_cons] at h
-          omega
+        have hcard_er : (s.erase x).card = r := by aesop
         rw [hcard_er] at hih
         rw [multFact_eq_count_mul_erase s hxm]
         calc
@@ -213,13 +201,7 @@ private lemma mem_compList (n k : ℕ) (l : List ℕ) :
       simp only [compList, Finset.mem_union, Finset.mem_image]
       constructor
       · rintro (⟨t, ht, rfl⟩ | ⟨u, hu, rfl⟩)
-        · rcases (ih k t).mp ht with ⟨hlen, hpos, hsum⟩
-          refine ⟨by simp [hlen], ?_, by simp [hsum]; omega⟩
-          intro x hx
-          simp only [List.mem_cons] at hx
-          rcases hx with rfl | hx
-          · omega
-          · exact hpos x hx
+        · grind
         · rcases (ih (k + 1) u).mp hu with ⟨hlen, hpos, hsum⟩
           cases u with
           | nil => simp at hlen
@@ -237,20 +219,11 @@ private lemma mem_compList (n k : ℕ) (l : List ℕ) :
         | cons a t =>
           have ha : 1 ≤ a := hpos a (by simp)
           by_cases ha1 : a = 1
-          · subst ha1
-            left
-            refine ⟨t, (ih k t).mpr ⟨by simpa using hlen, fun x hx => hpos x (by simp [hx]), ?_⟩, rfl⟩
-            simp only [List.sum_cons] at hsum
-            omega
+          · grind
           · right
             refine ⟨(a - 1) :: t, (ih (k + 1) ((a - 1) :: t)).mpr ⟨by simpa using hlen, ?_, ?_⟩, ?_⟩
-            · intro x hx
-              simp only [List.mem_cons] at hx
-              rcases hx with rfl | hx
-              · omega
-              · exact hpos x (by simp [hx])
-            · simp only [List.sum_cons] at hsum ⊢
-              omega
+            · grind
+            · grind
             · simp only [incHead, List.cons.injEq, and_true]
               omega
 
@@ -317,7 +290,7 @@ private lemma card_compList_eq_sum_permsOf (n k : ℕ) :
       refine ⟨⟨(l : Multiset ℕ), ?_, by simpa using hsum⟩, by simpa using hlen, rfl⟩
       intro i hi
       have him : i ∈ l := Multiset.mem_coe.mp hi
-      exact Nat.pos_of_ne_zero (by have := hpos i him; omega)
+      grind
     · rintro ⟨p, hcard, heq⟩
       refine ⟨?_, ?_, ?_⟩
       · have h := congrArg Multiset.card heq
@@ -342,27 +315,14 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a033282.main := by
   intro n k hn hk hkn
   obtain ⟨n', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : n ≠ 0)
   obtain ⟨k', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : k ≠ 0)
-  have hchoose_nat :
-      (n' + k' + 2).choose k' * k'.factorial * (n' + 2).factorial =
-        (n' + k' + 2).factorial := by
-    have h := Nat.choose_mul_factorial_mul_factorial (show k' ≤ n' + k' + 2 by omega)
-    rwa [show n' + k' + 2 - k' = n' + 2 by omega] at h
-  have hne1 : ((k' + 1 : ℕ) : ℚ) ≠ 0 := by positivity
-  have hne2 : ((n' + 2).factorial : ℚ) ≠ 0 := by
-    exact_mod_cast Nat.factorial_ne_zero (n' + 2)
-  have hne3 : ((k' + 1).factorial : ℚ) ≠ 0 := by
-    exact_mod_cast Nat.factorial_ne_zero (k' + 1)
   have hchoose_q :
       ((n' + k' + 2).choose k' : ℚ) / ((k' + 1 : ℕ) : ℚ) =
         ((n' + k' + 2).factorial : ℚ) /
           (((n' + 2).factorial : ℚ) * ((k' + 1).factorial : ℚ)) := by
-    have h1 :
-        ((n' + k' + 2).choose k' : ℚ) * (k'.factorial : ℚ) * ((n' + 2).factorial : ℚ) =
-          ((n' + k' + 2).factorial : ℚ) := by exact_mod_cast hchoose_nat
-    have h2 : ((k' + 1).factorial : ℚ) = ((k' + 1 : ℕ) : ℚ) * (k'.factorial : ℚ) := by
-      exact_mod_cast Nat.factorial_succ k'
-    rw [div_eq_div_iff hne1 (mul_ne_zero hne2 hne3), h2]
-    linear_combination ((k' + 1 : ℕ) : ℚ) * h1
+    rw [Nat.cast_choose ℚ (show k' ≤ n' + k' + 2 by omega),
+      show n' + k' + 2 - k' = n' + 2 by omega, Nat.factorial_succ k']
+    push_cast
+    field_simp <;> ring
   let C : ℚ :=
     (-1 : ℚ) ^ (k' + 1) * ((n' + k' + 2).factorial : ℚ) /
       (((n' + 2).factorial : ℚ) * ((k' + 1).factorial : ℚ))
@@ -388,25 +348,12 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a033282.main := by
         (∏ i ∈ p.parts.toFinset, ((p.parts.count i).factorial : ℚ)) =
           (OMA.S_oeis_a033282_proof.multFact p.parts : ℚ) := by
       simp [OMA.S_oeis_a033282_proof.multFact]
-    have hdiv :
-        (1 : ℚ) / (OMA.S_oeis_a033282_proof.multFact p.parts : ℚ) =
-          ((OMA.S_oeis_a033282_proof.permsOf p.parts).card : ℚ) / ((k' + 1).factorial : ℚ) := by
-      rw [div_eq_div_iff hmf_ne hne3]
-      linarith [hperm_q]
     simp only [OMA.S_oeis_a033282.rev, hcard, hmf_cast,
       show n' + 1 + (k' + 1) = n' + k' + 2 by omega,
       show n' + 1 + 1 = n' + 2 by omega]
-    calc
-      (-1 : ℚ) ^ (k' + 1) * ((n' + k' + 2).factorial : ℚ) /
-          (((n' + 2).factorial : ℚ) * (OMA.S_oeis_a033282_proof.multFact p.parts : ℚ))
-        = ((-1 : ℚ) ^ (k' + 1) * ((n' + k' + 2).factorial : ℚ) / ((n' + 2).factorial : ℚ)) *
-            (1 / (OMA.S_oeis_a033282_proof.multFact p.parts : ℚ)) := by ring
-      _ = ((-1 : ℚ) ^ (k' + 1) * ((n' + k' + 2).factorial : ℚ) / ((n' + 2).factorial : ℚ)) *
-            (((OMA.S_oeis_a033282_proof.permsOf p.parts).card : ℚ) /
-              ((k' + 1).factorial : ℚ)) := by rw [hdiv]
-      _ = C * ((OMA.S_oeis_a033282_proof.permsOf p.parts).card : ℚ) := by
-            dsimp only [C]
-            ring
+    dsimp only [C]
+    field_simp
+    linear_combination -hperm_q
   rw [Finset.sum_congr rfl hrev_eq, ← Finset.mul_sum, ← Nat.cast_sum,
     ← OMA.S_oeis_a033282_proof.card_compList_eq_sum_permsOf,
     OMA.S_oeis_a033282_proof.card_compList_succ]
@@ -416,14 +363,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a033282.main := by
     show n' + 1 + 2 + k' - 1 = n' + k' + 2 by omega]
   have hk_cast : (k' : ℚ) + 1 = ((k' + 1 : ℕ) : ℚ) := by push_cast; ring
   rw [hk_cast]
-  calc
-    (-1 : ℚ) ^ (k' + 1) * (((n'.choose k' : ℚ) * ((n' + k' + 2).choose k' : ℚ)) /
-        ((k' + 1 : ℕ) : ℚ))
-      = (-1 : ℚ) ^ (k' + 1) * (n'.choose k' : ℚ) *
-          (((n' + k' + 2).choose k' : ℚ) / ((k' + 1 : ℕ) : ℚ)) := by ring
-    _ = (-1 : ℚ) ^ (k' + 1) * (n'.choose k' : ℚ) *
-          (((n' + k' + 2).factorial : ℚ) /
-            (((n' + 2).factorial : ℚ) * ((k' + 1).factorial : ℚ))) := by rw [hchoose_q]
-    _ = C * (n'.choose k' : ℚ) := by
-          dsimp only [C]
-          ring
+  grind

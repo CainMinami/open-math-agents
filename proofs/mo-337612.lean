@@ -7,14 +7,7 @@ namespace Gemini3Mo337612
 
 abbrev Plane := EuclideanSpace ℝ (Fin 2)
 
-theorem main :
-    ∀ (L : ℝ), 0 ≤ L → L ≤ 2 * Real.pi →
-    ∀ (γ v : ℝ → Plane),
-      ContinuousOn v (Set.Icc 0 L) →
-      (∀ t ∈ Set.Icc 0 L, HasDerivWithinAt γ (v t) (Set.Icc 0 L) t ∧ ‖v t‖ = 1) →
-      (∀ t ∈ Set.Icc 0 L, ∀ s ∈ Set.Icc 0 L, t < s → s < t + Real.pi →
-        InnerProductGeometry.angle (v t) (v s) ≤ s - t) →
-      2 * Real.sin (L / 2) ≤ dist (γ L) (γ 0) := by
+theorem main : type_of% @OMA.S_mo_337612.main := by
   intro L hL0 hL2pi γ v _hvc hderiv hangle
   rcases eq_or_lt_of_le hL0 with rfl | hLpos
   · simp
@@ -47,18 +40,12 @@ theorem main :
       exact hc.symm
     have hangle_le : InnerProductGeometry.angle (v t) (v m) ≤ |t - m| := by
       rcases lt_trichotomy t m with htm | rfl | hmt
-      · have hpi : m < t + Real.pi := by dsimp [m] at *; linarith [ht.1, hm_pi]
-        rw [abs_of_neg (sub_neg.mpr htm), neg_sub]
-        exact hangle t ht_mem m hm_mem htm hpi
-      · rw [InnerProductGeometry.angle_self hvm_ne]
-        exact abs_nonneg _
+      · grind
+      · simp_all
       · have hpi : t < m + Real.pi := by dsimp [m] at *; linarith [ht.2, hm_pi]
         rw [abs_of_pos (sub_pos.mpr hmt), InnerProductGeometry.angle_comm]
-        exact hangle m hm_mem t ht_mem hmt hpi
-    have habs_pi : |t - m| ≤ Real.pi := by
-      rw [abs_le]
-      dsimp [m] at *
-      constructor <;> linarith [ht.1, ht.2, hm_pi]
+        grind
+    have habs_pi : |t - m| ≤ Real.pi := by grind
     have hcos_le : Real.cos |t - m| ≤ Real.cos (InnerProductGeometry.angle (v t) (v m)) :=
       Real.antitoneOn_cos
         ⟨InnerProductGeometry.angle_nonneg (v t) (v m), InnerProductGeometry.angle_le_pi (v t) (v m)⟩
@@ -84,7 +71,7 @@ theorem main :
   have hcs : inner ℝ (γ L - γ 0) (v m) ≤ dist (γ L) (γ 0) := by
     calc inner ℝ (γ L - γ 0) (v m)
         ≤ ‖γ L - γ 0‖ * ‖v m‖ := real_inner_le_norm _ _
-      _ = dist (γ L) (γ 0) * 1 := by rw [dist_eq_norm, hvm_norm]
+      _ = dist (γ L) (γ 0) * 1 := by tauto
       _ = dist (γ L) (γ 0) := mul_one _
   exact hinner_diff.trans hcs
 

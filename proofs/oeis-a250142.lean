@@ -38,15 +38,14 @@ theorem fiber_card (hP : ∀ (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin k �
       exact ⟨i, hi⟩
     · intro hg
       rw [image_univ_of_surjective hg]
-      exact image_orderEmbOfFin_univ S rfl
+      aesop
   have pat (g : Fin k → Fin S.card) :
       P (fun i => ((e (g i)) : ℕ)) ↔ P (fun i => (g i : ℕ)) :=
     hP _ (e.trans (Fin.valOrderEmb _)) (Fin.valOrderEmb _) g
   symm
   unfold pc
   refine card_bij (fun g _ => e ∘ g) ?_ ?_ ?_
-  · simpa only [mem_filter, mem_univ, true_and, image_iff, comp_apply, pat] using
-      fun _ h => h.symm
+  · simp_all
   · intro g _ g' _ h
     exact funext fun i => e.injective (congrFun h i)
   · intro x hx
@@ -106,20 +105,14 @@ theorem card_by_head {j : ℕ} (Q : (Fin (k + 1) → Fin j) → Prop) [Decidable
   refine Finset.sum_congr rfl (fun v _ => ?_)
   symm
   apply Finset.card_bij (fun h _ => (Fin.cons v h : Fin (k + 1) → Fin j))
-  · intro h hh
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hh ⊢
-    exact ⟨hh, by simp⟩
-  · intro h₁ _ h₂ _ e
-    simpa using congrArg Fin.tail e
+  · simp
+  · simp
   · intro g hg
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hg
     obtain ⟨hq, h0⟩ := hg
     refine ⟨Fin.tail g, ?_, ?_⟩
-    · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-      rw [← h0, Fin.cons_self_tail]
-      exact hq
-    · show Fin.cons v (Fin.tail g) = g
-      rw [← h0, Fin.cons_self_tail]
+    · aesop
+    · aesop
 
 /-- The number of surjective patterns g : Fin (k + 1) → Fin j with the property and g 0 = v. -/
 def pcs (j : ℕ) (v : Fin j) : ℕ :=
@@ -237,9 +230,7 @@ lemma values : a 1 = 24 ∧ a 2 = 162 ∧ a 3 = 632 ∧ a 4 = 1827 ∧ a 5 = 436
 theorem recurrence (n : ℕ) (hn : 6 < n) :
     (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
   obtain ⟨q, rfl⟩ : ∃ q, n = q + 7 := ⟨n - 7, by omega⟩
-  simp only [show q + 7 - 1 = q + 6 by omega, show q + 7 - 2 = q + 5 by omega, show q + 7 - 3 = q +
-    4 by omega, show q + 7 - 4 = q + 3 by omega, show q + 7 - 5 = q + 2 by omega, show q + 7 - 6 =
-    q + 1 by omega]
+  simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero]
   have h : (a (q + 7) : ℚ) = 6 * a (q + 6) - 15 * a (q + 5) + 20 * a (q + 4) - 15 * a (q + 3) + 6 * a (q + 2) - a (q + 1) := by
     rw [a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq]
     push_cast
@@ -266,17 +257,8 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X
   · interval_cases n <;> simp_all
   · obtain ⟨q, rfl⟩ : ∃ q, n = q + 7 := ⟨n - 7, by omega⟩
     have h := recurrence (q + 7) (by omega)
-    simp only [show q + 7 - 1 = q + 6 by omega, show q + 7 - 2 = q + 5 by omega, show q + 7 - 3 =
-      q + 4 by omega, show q + 7 - 4 = q + 3 by omega, show q + 7 - 5 = q + 2 by omega, show q + 7 -
-      6 = q + 1 by omega] at h ⊢
-    simp only [show ¬ q + 7 = 0 by omega, show ¬ q + 6 = 0 by omega, show ¬ q + 5 = 0 by omega, show
-      ¬ q + 4 = 0 by omega, show ¬ q + 3 = 0 by omega, show ¬ q + 2 = 0 by omega, show ¬ q + 1 = 0
-      by omega, show 1 ≤ q + 7 by omega, show 2 ≤ q + 7 by omega, show 3 ≤ q + 7 by omega, show 4 ≤
-      q + 7 by omega, show 5 ≤ q + 7 by omega, show 6 ≤ q + 7 by omega, show ¬ q + 7 = 1 by omega,
-      show ¬ q + 7 = 2 by omega, show ¬ q + 7 = 3 by omega, show ¬ q + 7 = 4 by omega, show ¬ q +
-      7 = 5 by omega, show ¬ q + 7 = 6 by omega, if_true, if_false]
-    rw [h]
-    ring
+    simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub] at h ⊢
+    omega
 
 /-- Both of Barker's conjectures. -/
 theorem conjecture :

@@ -66,30 +66,15 @@ lemma L_harm {m k : ℕ} (hk1 : 1 ≤ k) (hkm : k ≤ m) :
   rw [harmonic_sub (by omega : m - k ≤ m + k)]
   have hmem : m ∈ Finset.Ico (m - k) (m + k) := Finset.mem_Ico.mpr ⟨by omega, by omega⟩
   rw [← Finset.add_sum_erase _ _ hmem]
-  have hterm : ∀ i ∈ (Finset.Ico (m - k) (m + k)).erase m,
-      (L m : ℚ) * ((i : ℚ) + 1)⁻¹ = (Lq m i : ℚ) := by
-    intro i hi
-    rw [Finset.mem_erase, Finset.mem_Ico] at hi
-    have hiJ : i ∈ J m := by
-      unfold J
-      rw [Finset.mem_erase, Finset.mem_range]
-      exact ⟨hi.1, by omega⟩
-    have h := Finset.mul_prod_erase (J m) (fun j => j + 1) hiJ
-    have h' : ((i : ℚ) + 1) * (Lq m i : ℚ) = (L m : ℚ) := by
-      have h2 := congrArg (Nat.cast : ℕ → ℚ) h
-      unfold Lq L
-      push_cast at h2 ⊢
-      exact h2
-    have hne : ((i : ℚ) + 1) ≠ 0 := by positivity
-    rw [← h']
-    field_simp
-  have hsum : (L m : ℚ) * ∑ i ∈ (Finset.Ico (m - k) (m + k)).erase m, ((i : ℚ) + 1)⁻¹
+  have hsum : (L m : ℚ) * ∑ i ∈ (Finset.Ico (m-k) (m+k)).erase m, ((i : ℚ)+1)⁻¹
       = (LR m k : ℚ) := by
-    rw [Finset.mul_sum, Finset.sum_congr rfl hterm]
     unfold LR
-    push_cast
-    rfl
-  have hne : ((m : ℚ) + 1) ≠ 0 := by positivity
+    rw [Finset.mul_sum, Nat.cast_sum]
+    refine Finset.sum_congr rfl fun i hi => ?_
+    simp only [Finset.mem_erase, Finset.mem_Ico] at hi
+    have mem : i ∈ J m := by simp [J, hi.1]; omega
+    rw [← div_eq_mul_inv, div_eq_iff (by positivity), mul_comm]
+    exact_mod_cast (Finset.mul_prod_erase (J m) (fun j => j+1) mem).symm
   rw [← hsum]
   field_simp
 
@@ -147,26 +132,19 @@ lemma choose_pred_sq {p m : ℕ} [Fact p.Prime] (hpm : p = m + 1) (k : ℕ) (hk 
 /-- L7: `Sum_{k=1..p-1} k^(p-3) = 0` in `ZMod p` for a prime `p >= 5`. -/
 lemma sum_pow {p m : ℕ} [Fact p.Prime] (hp5 : 5 ≤ p) (hpm : p = m + 1) :
     ∑ k ∈ Finset.Icc 1 m, ((k : ℕ) : ZMod p) ^ (p - 3) = 0 := by
-  have hbij : ∑ k ∈ Finset.Icc 1 m, ((k : ℕ) : ZMod p) ^ (p - 3) = ∑ x : ZMod p, x ^ (p - 3) := by
-    symm
-    rw [← Finset.add_sum_erase _ _ (Finset.mem_univ (0 : ZMod p))]
-    rw [zero_pow (by omega : p - 3 ≠ 0), zero_add]
-    refine Finset.sum_nbij (fun x => x.val) ?_ ?_ ?_ ?_
-    · intro x hx
-      simp only [Finset.mem_erase, Finset.mem_univ, and_true] at hx
-      simp only [Finset.mem_Icc]
-      have hpos : 0 < x.val := Nat.pos_of_ne_zero fun h => hx ((ZMod.val_eq_zero x).mp h)
-      have hlt : x.val < p := x.val_lt
-      omega
-    · intro a _ b _ h; exact ZMod.val_injective p h
-    · intro k hk
-      simp only [Finset.mem_coe, Finset.mem_Icc] at hk
-      refine ⟨(k : ZMod p), ?_, ZMod.val_natCast_of_lt (by omega)⟩
-      simp only [Finset.mem_coe, Finset.mem_erase, Finset.mem_univ, and_true]
-      intro h0
-      exact Nat.not_dvd_of_pos_of_lt hk.1 (by omega) ((ZMod.natCast_eq_zero_iff k p).mp h0)
-    · intro x _; rw [ZMod.natCast_zmod_val]
-  rw [hbij]
+  have hrange : Finset.range p = insert 0 (Finset.Icc 1 m) := by
+    ext i; simp; omega
+  have hs : ∑ k ∈ Finset.range p, (k : ZMod p) ^ (p - 3) =
+      ∑ x : ZMod p, x ^ (p - 3) := by
+    subst p
+    rw [← Fin.sum_univ_eq_sum_range]
+    apply Finset.sum_congr rfl
+    intro i _
+    congr 1
+    exact Fin.ext (Nat.mod_eq_of_lt i.isLt)
+  rw [hrange, Finset.sum_insert (by simp),
+    Nat.cast_zero, zero_pow (by omega : p - 3 ≠ 0), zero_add] at hs
+  rw [hs]
   apply FiniteField.sum_pow_lt_card_sub_one
   rw [ZMod.card]
   omega
@@ -201,29 +179,8 @@ lemma W_zero {p m : ℕ} [Fact p.Prime] (hp5 : 5 ≤ p) (hpm : p = m + 1) :
   rw [hsplit, pow_add] at hfer
   push_cast
   rw [choose_pred_sq hpm k hk.2, one_mul]
-  calc ((e m k : ℕ) : ZMod p) ^ 2
-      = ((e m k : ℕ) : ZMod p) ^ 2 * (((k : ℕ) : ZMod p) ^ 2 * ((k : ℕ) : ZMod p) ^ (p - 3)) := by
-        rw [hfer, mul_one]
-    _ = (((e m k : ℕ) : ZMod p) * ((k : ℕ) : ZMod p)) ^ 2 * ((k : ℕ) : ZMod p) ^ (p - 3) := by
-        ring
-    _ = ((k : ℕ) : ZMod p) ^ (p - 3) := by rw [hek, one_pow, one_mul]
-
-/-- L9: the `k`-th term of `L * S / 2`. -/
-lemma term {m k : ℕ} (hp : (m + 1).Prime) (hk1 : 1 ≤ k) (hkm : k ≤ m) :
-    (L m : ℚ) *
-        ((m.choose k : ℚ) ^ 2 * ((m + k).choose k : ℚ) ^ 2 * (harmonic (m + k) - harmonic (m - k))) =
-      ((m : ℚ) + 1) *
-        ((((m.choose k) ^ 2 * (e m k) ^ 2 : ℕ) : ℚ) * (L m : ℚ) +
-          ((m : ℚ) + 1) * (((m.choose k) ^ 2 * (e m k) ^ 2 * LR m k : ℕ) : ℚ)) := by
-  have hspec := (e_spec hp hk1 hkm).1
-  have hC : (((m + k).choose k : ℕ) : ℚ) = ((m : ℚ) + 1) * (e m k : ℚ) := by
-    rw [← hspec]
-    push_cast
-    ring
-  have hH := L_harm hk1 hkm
-  rw [hC]
-  push_cast
-  linear_combination ((m.choose k : ℚ) ^ 2 * (e m k : ℚ) ^ 2 * ((m : ℚ) + 1)) * hH
+  rw [← mul_one ((e m k : ZMod p)^2), ← hfer, ← mul_assoc, ← mul_pow, hek,
+    one_pow, one_mul]
 
 /-- L10: `L * S = 2 p (L W + p V)`. -/
 lemma sum_identity {m : ℕ} (hp : (m + 1).Prime) :
@@ -233,31 +190,19 @@ lemma sum_identity {m : ℕ} (hp : (m + 1).Prime) :
             (harmonic (m + k) - harmonic (m - k)))) =
       2 * ((m : ℚ) + 1) *
         ((W m : ℚ) * (L m : ℚ) + ((m : ℚ) + 1) * (V m : ℚ)) := by
-  have hsub : ∑ k ∈ Finset.range (m + 1),
-        ((m.choose k : ℚ) ^ 2 * ((m + k).choose k : ℚ) ^ 2 *
-          (harmonic (m + k) - harmonic (m - k))) =
-      ∑ k ∈ Finset.Icc 1 m,
-        ((m.choose k : ℚ) ^ 2 * ((m + k).choose k : ℚ) ^ 2 *
-          (harmonic (m + k) - harmonic (m - k))) := by
-    symm
-    apply Finset.sum_subset
-    · intro k hk
-      rw [Finset.mem_Icc] at hk
-      rw [Finset.mem_range]
-      omega
-    · intro k hk hk'
-      rw [Finset.mem_range] at hk
-      rw [Finset.mem_Icc] at hk'
-      have hk0 : k = 0 := by omega
-      subst hk0
-      simp
-  rw [hsub, mul_left_comm, Finset.mul_sum]
-  rw [Finset.sum_congr rfl fun k hk =>
-    term hp (Finset.mem_Icc.mp hk).1 (Finset.mem_Icc.mp hk).2]
-  rw [← Finset.mul_sum, Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.mul_sum]
+  have hr : Finset.range (m+1) = insert 0 (Finset.Icc 1 m) := by ext; simp; omega
+  rw [hr, Finset.sum_insert (by simp)]
+  simp only [Nat.add_zero, Nat.sub_zero, sub_self, mul_zero, zero_add]
+  rw [mul_left_comm, mul_assoc (2 : ℚ)]
+  congr 1
   unfold W V
+  rw [Nat.cast_sum, Nat.cast_sum, Finset.sum_mul, Finset.mul_sum, Finset.mul_sum,
+    ← Finset.sum_add_distrib, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun k hk => ?_
+  obtain ⟨hl,hu⟩ := Finset.mem_Icc.mp hk
+  rw [← (e_spec hp hl hu).1]
   push_cast
-  ring
+  linear_combination ((m.choose k : ℚ)^2 * (e m k : ℚ)^2 * ((m : ℚ)+1)) * L_harm hl hu
 
 /-- `p ∤ L`. -/
 lemma L_not_dvd {m : ℕ} (hp : (m + 1).Prime) : ¬ (m + 1) ∣ L m := by
@@ -292,3 +237,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a334886.main := by
     rw [hpm]
     push_cast
     rw [h]
+

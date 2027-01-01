@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_121243
-import Mathlib
 
 /-!
 # Determinant of a loopless Fibonacci-sum graph
@@ -22,46 +21,44 @@ namespace OMA.S_mo_121243
 open Matrix
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-private abbrev Others (x y : V) := {z : V // z ≠ x ∧ z ≠ y}
+abbrev Rest (x y : V) := {z : V // z ≠ x ∧ z ≠ y}
 
-private def pairAt (x y : V) (i : Fin 2) : V := if i=0 then x else y
+def pair (x y : V) (i : Fin 2) : V := if i=0 then x else y
 
-private noncomputable def partition (x y : V) (hxy : x ≠ y) : Fin 2 ⊕ Others x y ≃ V :=
-  Equiv.ofBijective (Sum.elim (pairAt x y) Subtype.val) (by
+noncomputable def splitPair (x y : V) (hxy : x ≠ y) : Fin 2 ⊕ Rest x y ≃ V :=
+  Equiv.ofBijective (Sum.elim (pair x y) Subtype.val) (by
     constructor
     · rintro (i|u) (j|v)
-      · fin_cases i <;> fin_cases j <;> simp [pairAt, hxy, Ne.symm hxy]
-      · fin_cases i <;> simp [pairAt, Ne.symm v.2.1, Ne.symm v.2.2]
-      · fin_cases j <;> simp [pairAt, u.2.1, u.2.2]
+      · fin_cases i <;> fin_cases j <;> simp [pair, hxy, Ne.symm hxy]
+      · fin_cases i <;> simp [pair, Ne.symm v.2.1, Ne.symm v.2.2]
+      · fin_cases j <;> simp [pair, u.2.1, u.2.2]
       · simp [Subtype.ext_iff]
     · intro z
       by_cases hx : z=x
-      · exact ⟨.inl 0, by simp [pairAt,hx]⟩
+      · exact ⟨.inl 0, by simp [pair,hx]⟩
       by_cases hy : z=y
-      · exact ⟨.inl 1, by simp [pairAt,hy]⟩
+      · exact ⟨.inl 1, by simp [pair,hy]⟩
       exact ⟨.inr ⟨z,hx,hy⟩,rfl⟩)
 
-private def pivot {x y : V} (M : Matrix V V ℤ) : Matrix (Others x y) (Others x y) ℤ :=
+def pivot {x y : V} (M : Matrix V V ℤ) : Matrix (Rest x y) (Rest x y) ℤ :=
   Matrix.of fun a b => M a b - (M a x * M y b + M a y * M x b)
 
-private lemma det_pivot (x y : V) (hxy : x ≠ y) (M : Matrix V V ℤ) (hxx : M x x = 0)
+lemma det_pivot (x y : V) (hxy : x ≠ y) (M : Matrix V V ℤ) (hxx : M x x = 0)
     (hyy : M y y = 0) (h₁ : M x y = 1) (h₂ : M y x = 1) :
     M.det = -(pivot (x:=x) (y:=y) M).det := by
   classical
-  let e := partition x y hxy
+  let e := splitPair x y hxy
   let A : Matrix (Fin 2) (Fin 2) ℤ := !![0,1;1,0]
-  let B : Matrix (Fin 2) (Others x y) ℤ := fun i j => M (pairAt x y i) j
-  let C : Matrix (Others x y) (Fin 2) ℤ := fun i j => M i (pairAt x y j)
-  let D : Matrix (Others x y) (Others x y) ℤ := M.submatrix Subtype.val Subtype.val
-  have ha : A * A = 1 := by
-    ext i j
-    fin_cases i <;> fin_cases j <;> norm_num [A, Matrix.mul_apply, Fin.sum_univ_two, Matrix.one_apply]
+  let B : Matrix (Fin 2) (Rest x y) ℤ := fun i j => M (pair x y i) j
+  let C : Matrix (Rest x y) (Fin 2) ℤ := fun i j => M i (pair x y j)
+  let D : Matrix (Rest x y) (Rest x y) ℤ := M.submatrix Subtype.val Subtype.val
+  have ha : A * A = 1 := by decide +kernel
   let _ : Invertible A := ⟨A, ha, ha⟩
   have he : M.submatrix e e = Matrix.fromBlocks A B C D := by
     ext i j
     rcases i with i|i <;> rcases j with j|j
-    · change M (pairAt x y i) (pairAt x y j) = A i j
-      fin_cases i <;> fin_cases j <;> simp [pairAt,A,hxx,hyy,h₁,h₂]
+    · change M (pair x y i) (pair x y j) = A i j
+      fin_cases i <;> fin_cases j <;> simp [pair,A,hxx,hyy,h₁,h₂]
     all_goals rfl
   rw [← Matrix.det_submatrix_equiv_self e M, he, Matrix.det_fromBlocks₁₁,
     show A.det = -1 by norm_num [A, Matrix.det_fin_two], neg_one_mul]
@@ -71,38 +68,7 @@ private lemma det_pivot (x y : V) (hxy : x ≠ y) (M : Matrix V V ℤ) (hxx : M 
   ext i j
   rw [Matrix.sub_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.mul_apply, Matrix.mul_apply,
     Fin.sum_univ_two, Fin.sum_univ_two]
-  simp [pivot, D, C, A, B, pairAt]
-  ring
-
-
-private lemma fib_window (v : ℕ) (h : 2 ≤ v) :
-    ∃ k, Nat.fib (k+3) ≤ v ∧ v < Nat.fib (k+4) := by
-  induction v, h using Nat.le_induction with
-  | base => exact ⟨0, by decide, by decide⟩
-  | succ v hv ih =>
-    obtain ⟨k,hlo,hhi⟩ := ih
-    by_cases h : v+1 < Nat.fib (k+4)
-    · exact ⟨k, by omega, h⟩
-    · refine ⟨k+1, ?_, ?_⟩
-      · change Nat.fib (k+4) ≤ _; omega
-      change v+1 < Nat.fib (k+5)
-      have hh : Nat.fib (k+4) < Nat.fib (k+5) := Nat.fib_lt_fib_succ (n:=k+4) (by omega)
-      omega
-
-private lemma neighbor_options {k u v t : ℕ} (hu : 0 < u) (hub : u < Nat.fib (k+4))
-    (hv : Nat.fib (k+3) ≤ v) (hvb : v < Nat.fib (k+4)) (h : u+v = Nat.fib t) :
-    u+v = Nat.fib (k+4) ∨ u+v = Nat.fib (k+5) := by
-  have ha : k+3 < t := by
-    by_contra! hn
-    have := Nat.fib_mono hn
-    omega
-  have hb : t < k+6 := by
-    by_contra! hn
-    have h₁ := Nat.fib_mono hn
-    have h₂ := Nat.fib_mono (show k+4 ≤ k+5 by omega)
-    have he : Nat.fib (k+6) = Nat.fib (k+4) + Nat.fib (k+5) := Nat.fib_add_two
-    omega
-  rcases (show t=k+4 ∨ t=k+5 by omega) with rfl|rfl <;> simp [h]
+  simp [pivot, D, C, A, B, pair, add_comm]
 
 private structure Good (z : V → ℕ) (M : Matrix V V ℤ) : Prop where
   symm : ∀ i j, M i j = M j i
@@ -113,12 +79,12 @@ private structure Good (z : V → ℕ) (M : Matrix V V ℤ) : Prop where
     z i + z u = Nat.fib (k+4) → z j + z v = Nat.fib (k+4) → M i j = 1
 
 omit [Fintype V] [DecidableEq V] in
-private lemma pivot_good {z : V → ℕ} (hz : Function.Injective z) {M : Matrix V V ℤ}
+lemma preserve {z : V → ℕ} (hz : Function.Injective z) {M : Matrix V V ℤ}
     (H : Good z M) {x y : V}
-    (changeEdge : ∀ a b : Others x y, pivot M a b = M a b ∨
+    (changeEdge : ∀ a b : Rest x y, pivot M a b = M a b ∨
       (pivot M a b = 0 ∧ ∃ k, z a + z b = Nat.fib (k+2) ∧
         (z a + z x = Nat.fib (k+4) ∨ z a + z y = Nat.fib (k+4)))) :
-    Good (fun a : Others x y => z a) (pivot M) := by
+    Good (fun a : Rest x y => z a) (pivot M) := by
   constructor
   · intro a b
     change M a b - _ = M b a - _
@@ -126,17 +92,13 @@ private lemma pivot_good {z : V → ℕ} (hz : Function.Injective z) {M : Matrix
         H.symm y (b:V),H.symm x (b:V)]
     ring
   · intro a
-    rcases changeEdge a a with h|h
-    · exact h.trans (H.diag _)
-    · exact h.1
+    have := H.diag a
+    grind
   · intro a b
-    rcases changeEdge a b with h|h
-    · rw [h]; exact H.bit _ _
-    · exact Or.inl h.1
+    have := H.bit a b
+    grind
   · intro a b h
-    rcases changeEdge a b with he|he
-    · exact H.support _ _ (he ▸ h)
-    · exact (h he.1).elim
+    exact H.support _ _ (by grind)
   · intro a b u v k hab hab' hau hbv
     rcases changeEdge a b with he|⟨_,l,hl,hx|hy⟩
     · exact he.trans (H.base _ _ _ _ k (Subtype.val_injective.ne hab) hab' hau hbv)
@@ -145,18 +107,19 @@ private lemma pivot_good {z : V → ℕ} (hz : Function.Injective z) {M : Matrix
 
 
 omit [Fintype V] [DecidableEq V] in
-private lemma find_pivot {z : V → ℕ} (hz : Function.Injective z) (hpos : ∀ i, 0 < z i)
+lemma step {z : V → ℕ} (hz : Function.Injective z) (hpos : ∀ i, 0 < z i)
     {M : Matrix V V ℤ} (H : Good z M) (x : V) (hm : ∀ i, z i ≤ z x)
     (w : V) (hw : M x w ≠ 0) :
-    ∃ y : V, x ≠ y ∧ M x y = 1 ∧ Good (fun a : Others x y => z a) (pivot M) := by
+    ∃ y : V, x ≠ y ∧ M x y = 1 ∧ Good (fun a : Rest x y => z a) (pivot M) := by
   classical
   have hwx : w ≠ x := fun h => hw (h ▸ H.diag _)
-  have hz₂ : 2 ≤ z x := by
-    have h₁ := hpos w
-    have h₂ := hm w
-    have h₃ := hz.ne hwx
-    omega
-  obtain ⟨k, hlo,hhi⟩ := fib_window _ hz₂
+  have hz₂ : Nat.fib 3 ≤ z x := by
+    change 2 ≤ z x
+    have := hpos w; have := hm w; have := hz.ne hwx; omega
+  obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le' (Nat.le_greatestFib.mpr hz₂)
+  have hlo := Nat.fib_greatestFib_le (z x)
+  have hhi := Nat.lt_fib_greatestFib_add_one (z x)
+  rw [hk] at hlo hhi
   let b := Nat.fib (k+3)
   let c := Nat.fib (k+4)
   let d := Nat.fib (k+5)
@@ -166,13 +129,24 @@ private lemma find_pivot {z : V → ℕ} (hz : Function.Injective z) (hpos : ∀
   have opts {i j : V} (hi : b ≤ z i) (he : M j i ≠ 0) :
       z j + z i = c ∨ z j + z i = d := by
     obtain ⟨t,ht⟩ := H.support _ _ he
-    exact neighbor_options (hpos j) (hin j) hi (hin i) ht
+    have lo := hpos j
+    have up := hin j
+    have lt := hin i
+    have h₁ : k+3 < t := by
+      by_contra! h
+      have hh : Nat.fib t ≤ b := Nat.fib_mono h
+      omega
+    have h₂ : t < k+6 := by
+      by_contra! h
+      have hh : c+d ≤ Nat.fib t := Nat.fib_add_two.symm.trans_le (Nat.fib_mono h)
+      omega
+    rcases (show t=k+4 ∨ t=k+5 by omega) with rfl|rfl <;> simp [ht,c,d]
   have hone {i j : V} (h : M i j ≠ 0) := (H.bit i j).resolve_left h
   by_cases high : ∃ y, M x y ≠ 0 ∧ z y + z x = d
   · obtain ⟨y, hxy, hs⟩ := high
     have hne : x ≠ y := fun h => hxy (h ▸ H.diag _)
     have hy : b ≤ z y := by have := hin x; omega
-    refine ⟨y,hne,hone hxy,pivot_good hz H ?_⟩
+    refine ⟨y,hne,hone hxy,preserve hz H ?_⟩
     intro a b'
     have onlyLow {p q t : V} (hp : b ≤ z p) (hpq : z p + z q=d)
         (ht : t ≠ q) (he : M t p ≠ 0) : z t + z p = c := by
@@ -205,15 +179,15 @@ private lemma find_pivot {z : V → ℕ} (hz : Function.Injective z) (hpos : ∀
       · exact Or.inl (by simp [pivot, not_ne_iff.mp hc, not_ne_iff.mp hc'])
   · have hl {i : V} (he : M x i ≠ 0) : z i + z x = c :=
       (opts hlo (show M i x ≠ 0 by rwa [H.symm])).resolve_right (fun h => high ⟨i,he,h⟩)
-    refine ⟨w, Ne.symm hwx, hone hw, pivot_good hz H ?_⟩
+    refine ⟨w, Ne.symm hwx, hone hw, preserve hz H ?_⟩
     intro a b'
-    have leaf (t : Others x w) : M x t = 0 := by
+    have leaf (t : Rest x w) : M x t = 0 := by
       by_contra he
       exact t.2.2 (hz (Nat.add_right_cancel ((hl he).trans (hl hw).symm)))
     exact Or.inl (by simp [pivot, H.symm (a:V) x, leaf])
 
 
-private theorem determinant_bound (m : ℕ) :
+lemma bound (m : ℕ) :
     ∀ (V : Type) [Fintype V] [DecidableEq V], Fintype.card V = m →
     ∀ (z : V → ℕ), Function.Injective z → (∀ i, 0 < z i) →
     ∀ M : Matrix V V ℤ, Good z M →
@@ -233,11 +207,11 @@ private theorem determinant_bound (m : ℕ) :
       by_cases hr : ∀ y, M x y = 0
       · exact Or.inl (Matrix.det_eq_zero_of_row_eq_zero x hr)
       · obtain ⟨w,hw⟩ := not_forall.mp hr
-        obtain ⟨y,hxy,he,hG⟩ := find_pivot hz hpos H x (fun i => hx i (Finset.mem_univ _)) w hw
-        have hc := (Fintype.card_congr (partition x y hxy)).trans hv
+        obtain ⟨y,hxy,he,hG⟩ := step hz hpos H x (fun i => hx i (Finset.mem_univ _)) w hw
+        have hc := (Fintype.card_congr (splitPair x y hxy)).trans hv
         simp at hc
         rw [det_pivot x y hxy M (H.diag _) (H.diag _) he ((H.symm y x).trans he)]
-        obtain he' | ⟨⟨t, ht⟩, h₁ | h₂⟩ := ih _ (by omega) (Others x y) rfl
+        obtain he' | ⟨⟨t, ht⟩, h₁ | h₂⟩ := ih _ (by omega) (Rest x y) rfl
           (fun a => z a.val) (hz.comp Subtype.val_injective) (fun a => hpos a.val) _ hG
         · exact Or.inl (by rw [he', neg_zero])
         · exact Or.inr ⟨⟨t+1, by omega⟩, Or.inr (by rw [h₁])⟩
@@ -248,7 +222,7 @@ end OMA.S_mo_121243
 theorem OMA.solution : type_of% @OMA.S_mo_121243.main := by
   intro n _
   open OMA.S_mo_121243 in
-  rcases determinant_bound n (Fin n) (Fintype.card_fin n) (fun i => i.val + 1)
+  rcases bound n (Fin n) (Fintype.card_fin n) (fun i => i.val + 1)
     (fun i j h => Fin.ext (Nat.add_right_cancel h)) (fun _ => Nat.zero_lt_succ _) (adjacency n) (by
   constructor
   · intro i j
@@ -261,3 +235,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_121243.main := by
   · intro i j u v k hij he _ _
     simp [adjacency,hij, show ∃ l, i.val+1+(j.val+1)=Nat.fib l from ⟨k+2,he⟩]) with
     h|⟨he,h|h⟩ <;> simp_all [← Nat.not_even_iff_odd]
+

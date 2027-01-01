@@ -11,7 +11,7 @@ import OMAStatements.S_oeis_a028359
 -- and t(n+3) = t(n). This gives a(n+6) = 101 a(n+3) - 100 a(n); the g.f. follows by
 -- comparing coefficients (the first seven by evaluation).
 
-open OMA.S_oeis_a028359 in
+open OMA.S_oeis_a028359 PowerSeries in
 theorem OMA.solution : type_of% @OMA.S_oeis_a028359.main := by
   have hS : ∀ j, S j = j + j / 2 := by
     intro j
@@ -24,13 +24,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a028359.main := by
       split_ifs with hk
       · omega
       · omega
-  have key : ∀ N j : ℕ, N % 2 = 0 → N % 3 ≠ 1 → (j + j / 2 = N / 2 ↔ j = (N + 1) / 3) := by
-    intro N j h2 h3
-    constructor
-    · intro h
-      omega
-    · intro h
-      omega
+  have key : ∀ N j : ℕ, N % 2 = 0 → N % 3 ≠ 1 → (j + j / 2 = N / 2 ↔ j = (N + 1) / 3) := by omega
   have hc : ∀ n, c n = (n * (n + 1) + 1) / 3 := by
     intro n
     have h2 : n * (n + 1) % 2 = 0 := Nat.even_iff.mp (Nat.even_mul_succ_self n)
@@ -44,32 +38,19 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a028359.main := by
         decide
       · rw [h]
         decide
-    have hset : {j : ℕ | S j = n * (n + 1) / 2} = {(n * (n + 1) + 1) / 3} := by
-      ext j
-      show S j = n * (n + 1) / 2 ↔ j = (n * (n + 1) + 1) / 3
-      rw [hS j]
-      exact key (n * (n + 1)) j h2 h3
+    have hset : {j : ℕ | S j = n * (n + 1) / 2} = {(n * (n + 1) + 1) / 3} := by grind
     rw [c, hset, csInf_singleton]
-  have hc3 : ∀ n, c (n + 3) = c n + 2 * n + 4 := by
-    intro n
-    rw [hc (n + 3), hc n, show (n + 3) * (n + 3 + 1) = n * (n + 1) + 6 * n + 12 by ring]
-    omega
-  have hmono : ∀ q, c q ≤ c (q + 1) := by
-    intro q
-    rw [hc q, hc (q + 1), show (q + 1) * (q + 1 + 1) = q * (q + 1) + 2 * q + 2 by ring]
-    omega
+  have hc3 : ∀ n, c (n + 3) = c n + 2 * n + 4 := by grind
+  have hmono : ∀ q, c q ≤ c (q + 1) := by grind
   have hd : ∀ x t, d (x + 2 * t) = d x := by
     intro x t
     unfold d
-    rw [show (x + 2 * t) % 2 = x % 2 by omega]
+    simp
   have hT : ∀ n, 1 ≤ n → a (n + 3) = 100 * a n + (10 * d (c (n + 3) - 2) + d (c (n + 3) - 1)) := by
     intro n hn
     obtain ⟨p, rfl⟩ := Nat.exists_eq_add_of_le' (by omega : 1 ≤ n)
     have h1 : c (p + 1 + 3) = c (p + 1) + 2 * (p + 1) + 4 := hc3 (p + 1)
-    have hlen : c (p + 1 + 3) - c (p + 1 + 3 - 1) = c (p + 1) - c (p + 1 - 1) + 1 + 1 := by
-      rw [show p + 1 + 3 - 1 = p + 3 by omega, show p + 1 - 1 = p by omega, hc3 (p + 1), hc3 p]
-      have := hmono p
-      omega
+    have hlen : c (p + 1 + 3) - c (p + 1 + 3 - 1) = c (p + 1) - c (p + 1 - 1) + 1 + 1 := by grind
     have hsum : ∑ i ∈ Finset.range (c (p + 1) - c (p + 1 - 1)),
           d (c (p + 1 + 3) - 1 - (i + 1 + 1)) * 10 ^ (i + 1 + 1) =
         100 * ∑ i ∈ Finset.range (c (p + 1) - c (p + 1 - 1)), d (c (p + 1) - 1 - i) * 10 ^ i := by
@@ -99,55 +80,29 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a028359.main := by
     rw [show m + 6 = m + 3 + 3 by omega, e1, e2]
     ring
   refine ⟨fun n hn => ?_, ?_⟩
-  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (by omega : 6 ≤ n)
-    simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero]
-    have h := congrArg (fun x : ℕ => (x : ℤ)) (hrecN m (by omega))
-    push_cast at h
-    linarith
-  · have a0 : a 0 = 0 := by norm_num [a, hc]
-    have a1 : a 1 = 1 := by norm_num [a, hc, Finset.sum_range_succ, d]
-    have a2 : a 2 = 2 := by norm_num [a, hc, Finset.sum_range_succ, d]
-    have a3 : a 3 = 12 := by norm_num [a, hc, Finset.sum_range_succ, d]
-    have a4 : a 4 = 121 := by norm_num [a, hc, Finset.sum_range_succ, d]
-    have a5 : a 5 = 212 := by norm_num [a, hc, Finset.sum_range_succ, d]
-    have a6 : a 6 = 1212 := by norm_num [a, hc, Finset.sum_range_succ, d]
+  · grind
+  · obtain ⟨a0, a1, a2, a3, a4, a5, a6⟩ : a 0 = 0 ∧ a 1 = 1 ∧ a 2 = 2 ∧ a 3 = 12 ∧ a 4 = 121 ∧ a 5 = 212 ∧ a 6 = 1212 := by
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> norm_num [a, hc, Finset.sum_range_succ, d]
     have hq : ∀ k : ℕ, (a (k + 7) : ℚ) = 101 * (a (k + 4) : ℚ) - 100 * (a (k + 1) : ℚ) := by
       intro k
       have h := congrArg (fun x : ℕ => (x : ℚ)) (hrecN (k + 1) (by omega))
       rw [show k + 1 + 6 = k + 7 by omega, show k + 1 + 3 = k + 4 by omega] at h
       push_cast at h
       linarith
-    have e : PowerSeries.mk (fun n => (a n : ℚ)) *
-        (100 * PowerSeries.X ^ 6 - 101 * PowerSeries.X ^ 3 + 1) =
-        (PowerSeries.C : ℚ →+* PowerSeries ℚ) 100 *
-            (PowerSeries.mk (fun n => (a n : ℚ)) * PowerSeries.X ^ 6)
-          - (PowerSeries.C : ℚ →+* PowerSeries ℚ) 101 *
-            (PowerSeries.mk (fun n => (a n : ℚ)) * PowerSeries.X ^ 3)
-          + PowerSeries.mk (fun n => (a n : ℚ)) := by
+    have e : mk (fun n => (a n : ℚ)) * (100 * X ^ 6 - 101 * X ^ 3 + 1) =
+        C 100 * (mk (fun n => (a n : ℚ)) * X ^ 6) - C 101 * (mk (fun n => (a n : ℚ)) * X ^ 3)
+          + mk (fun n => (a n : ℚ)) := by
       simp only [map_ofNat]
       ring
-    have e2 : (PowerSeries.X * (10 * PowerSeries.X ^ 4 + 20 * PowerSeries.X ^ 3 +
-        12 * PowerSeries.X ^ 2 + 2 * PowerSeries.X + 1) : PowerSeries ℚ) =
-        PowerSeries.X ^ 5 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 10
-          + PowerSeries.X ^ 4 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 20
-          + PowerSeries.X ^ 3 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 12
-          + PowerSeries.X ^ 2 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 2
-          + PowerSeries.X ^ 1 := by
+    have e2 : (X * (10 * X ^ 4 + 20 * X ^ 3 + 12 * X ^ 2 + 2 * X + 1) : PowerSeries ℚ) =
+        X ^ 5 * C 10 + X ^ 4 * C 20 + X ^ 3 * C 12 + X ^ 2 * C 2 + X ^ 1 := by
       simp only [map_ofNat]
       ring
     rw [e, e2]
     ext n
-    simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_mul_C,
-      PowerSeries.coeff_mul_X_pow', PowerSeries.coeff_mk, PowerSeries.coeff_X_pow]
+    simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_mul_X_pow', coeff_mk, coeff_X_pow]
     rcases Nat.lt_or_ge n 7 with hn | hn
-    · interval_cases n
-      · norm_num [a0]
-      · norm_num [a1]
-      · norm_num [a2]
-      · norm_num [a3, a0]
-      · norm_num [a4, a1]
-      · norm_num [a5, a2]
-      · norm_num [a6, a3, a0]
+    · interval_cases n <;> norm_num [a0, a1, a2, a3, a4, a5, a6]
     · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' (by omega : 7 ≤ n)
       simp (disch := omega) only [if_pos, if_neg, hq k, Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero]
       ring

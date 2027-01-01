@@ -1,218 +1,73 @@
 import OMAStatements.S_oeis_a005908
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
-/-!
-# Proof of OEIS A005908
+open OMA.S_oeis_a005908 PowerSeries Real
+noncomputable section
 
-We prove that the sequence `a 0 = 0`, `a 1 = 1`, `a (n + 2) = ⌊φ * a (n + 1)⌋ + ⌊φ * a n⌋`
-satisfies the five-term linear recurrence `a n = 2 * a (n - 1) + a (n - 2) - a (n - 4) - a (n - 5)`
-for all `n > 4` and the corresponding rational generating function identity.
+def b (n) := ⌊goldenRatio * (a n : ℝ)⌋
+def e (n : ℕ) : ℝ := goldenRatio * a n - b n
+lemma gen (n) : a (n+2) = b (n+1)+b n := by rw [a] <;> rfl
 
-We introduce two integer linear-recurrence sequences `A` and `B`, establish
-`A (n + 2) = B (n + 1) + B n` and `B (n + 3) = B (n + 2) + B (n + 1) + A (n + 2) + A (n + 1) - 1`,
-deduce that `d n = φ * A n - B n - 1 / √5` satisfies `d (n + 3) = φ' * (d (n + 2) + d (n + 1))`,
-and bound `|d n| < 1 / √5` using the quadratic Lyapunov function
-`Q x y = x ^ 2 + (3 / 2) * y ^ 2 + x * y`.
--/
+lemma start : b 1 = 1 := by
+  simp only [b,a,Int.cast_one,mul_one,Int.floor_eq_iff]
+  constructor <;> linarith [one_lt_goldenRatio,goldenRatio_lt_two]
 
-namespace OMA.Proof_oeis_a005908
-
-open OMA.S_oeis_a005908 PowerSeries
-
-private def A : ℕ → ℤ
-  | 0 => 0
-  | 1 => 1
-  | 2 => 1
-  | 3 => 2
-  | 4 => 4
-  | n + 5 => 2 * A (n + 4) + A (n + 3) - A (n + 1) - A n
-
-private def B : ℕ → ℤ
-  | 0 => 0
-  | 1 => 1
-  | 2 => 1
-  | 3 => 3
-  | 4 => 6
-  | n + 5 => 2 * B (n + 4) + B (n + 3) - B (n + 1) - B n
-
-private lemma A_rec (n : ℕ) :
-    A (n + 5) = 2 * A (n + 4) + A (n + 3) - A (n + 1) - A n := rfl
-
-private lemma B_rec (n : ℕ) :
-    B (n + 5) = 2 * B (n + 4) + B (n + 3) - B (n + 1) - B n := rfl
-
-private lemma A_eq_B_add (n : ℕ) : A (n + 2) = B (n + 1) + B n := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 | 1 | 2 | 3 | 4 => rfl
-    | k + 5 =>
-      have h4 := ih (k + 4) (by omega)
-      have h3 := ih (k + 3) (by omega)
-      have h1 := ih (k + 1) (by omega)
-      have h0 := ih k (by omega)
-      have hA := A_rec (k + 2)
-      have hB1 := B_rec (k + 1)
-      have hB0 := B_rec k
-      simp only [Nat.add_assoc] at h4 h3 h1 h0 hA hB1 hB0 ⊢
-      linarith
-
-private lemma B_rel (n : ℕ) :
-    B (n + 3) = B (n + 2) + B (n + 1) + A (n + 2) + A (n + 1) - 1 := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 | 1 | 2 | 3 | 4 => rfl
-    | k + 5 =>
-      have h4 := ih (k + 4) (by omega)
-      have h3 := ih (k + 3) (by omega)
-      have h1 := ih (k + 1) (by omega)
-      have h0 := ih k (by omega)
-      have hB3 := B_rec (k + 3)
-      have hB2 := B_rec (k + 2)
-      have hB1 := B_rec (k + 1)
-      have hA2 := A_rec (k + 2)
-      have hA1 := A_rec (k + 1)
-      simp only [Nat.add_assoc] at h4 h3 h1 h0 hB3 hB2 hB1 hA2 hA1 ⊢
-      linarith
-
-private noncomputable def d (n : ℕ) : ℝ :=
-  Real.goldenRatio * (A n : ℝ) - (B n : ℝ) - 1 / Real.sqrt 5
-
-private lemma d_rec (n : ℕ) :
-    d (n + 3) = Real.goldenConj * (d (n + 2) + d (n + 1)) := by
-  have hA : (A (n + 3) : ℝ) = (B (n + 2) : ℝ) + (B (n + 1) : ℝ) := by
-    exact_mod_cast A_eq_B_add (n + 1)
-  have hB : (B (n + 3) : ℝ) =
-      (B (n + 2) : ℝ) + (B (n + 1) : ℝ) + (A (n + 2) : ℝ) + (A (n + 1) : ℝ) - 1 := by
-    exact_mod_cast B_rel n
-  have hs5 : Real.sqrt 5 ≠ 0 := by positivity
-  have hsq : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-  have hsq3 : Real.sqrt 5 ^ 3 = 5 * Real.sqrt 5 := by rw [pow_succ, hsq]
-  unfold d
-  rw [hA, hB, Real.goldenRatio, Real.goldenConj]
-  field_simp [hs5]
-  ring_nf
-  rw [hsq, hsq3]
-  ring
-
-private noncomputable def Q (x y : ℝ) : ℝ := x ^ 2 + 3 / 2 * y ^ 2 + x * y
-
-private lemma sqrt5_bounds : (21 / 10 : ℝ) < Real.sqrt 5 ∧ Real.sqrt 5 < 3 := by
-  constructor
-  · rw [Real.lt_sqrt (by norm_num)]
-    norm_num
-  · rw [Real.sqrt_lt' (by norm_num)]
-    norm_num
-
-private lemma Q_step (x y : ℝ) : Q y (Real.goldenConj * (x + y)) ≤ Q x y := by
-  have hc2 : Real.goldenConj ^ 2 = Real.goldenConj + 1 := Real.goldenConj_sq
-  have ⟨hs1, hs2⟩ := sqrt5_bounds
-  have hc_lt : Real.goldenConj < -1 / 2 := by rw [Real.goldenConj]; linarith
-  have hc_gt : -1 < Real.goldenConj := by rw [Real.goldenConj]; linarith
-  have hid : Q x y - Q y (Real.goldenConj * (x + y)) =
-      (1 / 2 + Real.goldenConj / 2) * x ^ 2 +
-      (-Real.goldenConj / 2) * y ^ 2 +
-      (-1 - 2 * Real.goldenConj) * (x + y) ^ 2 := by
-    unfold Q
-    rw [mul_pow, hc2]
-    ring
-  have h1 : 0 ≤ (1 / 2 + Real.goldenConj / 2) * x ^ 2 := mul_nonneg (by linarith) (sq_nonneg x)
-  have h2 : 0 ≤ (-Real.goldenConj / 2) * y ^ 2 := mul_nonneg (by linarith) (sq_nonneg y)
-  have h3 : 0 ≤ (-1 - 2 * Real.goldenConj) * (x + y) ^ 2 :=
-    mul_nonneg (by linarith) (sq_nonneg (x + y))
-  linarith
-
-private lemma Q_d_le (n : ℕ) : Q (d (n + 1)) (d (n + 2)) ≤ Q (d 1) (d 2) := by
+-- A pair of adjacent fractional parts has sum in (0,3/2). This
+-- determines the carry in the next floor without a closed form.
+lemma carry (n : ℕ) : b (n+2) = a (n+2)+a (n+1)+a n-1 := by
+  have step (j : ℕ) (l : 0 < e j+e (j+1)) (h : e j+e (j+1) < 3/2) :
+      b (j+2) = a (j+2)+a (j+1)+a j-1 ∧
+      0 < e (j+1)+e (j+2) ∧ e (j+1)+e (j+2) < 3/2 := by
+    let m := a (j+2)+a (j+1)+a j-1
+    have eq : goldenRatio * a (j+2) - (m:ℝ) = 1-(goldenRatio-1)*(e j+e (j+1)) := by
+      unfold e m
+      rw [gen j]
+      push_cast
+      linear_combination ((a j : ℝ)+a (j+1))*goldenRatio_sq
+    have lo : 3/2 < goldenRatio := by nlinarith [goldenRatio_sq,one_lt_goldenRatio]
+    have hi : goldenRatio < 5/3 := by nlinarith [goldenRatio_sq,one_lt_goldenRatio]
+    have u : 0 < (goldenRatio-1)*(e j+e (j+1)) := mul_pos (by linarith) l
+    have v : (goldenRatio-1)*(e j+e (j+1)) < 1 := by nlinarith
+    have t : b (j+2) = m := Int.floor_eq_iff.mpr ⟨by linarith,by linarith⟩
+    have w (i) : 0 ≤ e i ∧ e i < 1 := by
+      unfold e b
+      constructor <;> linarith [Int.floor_le (goldenRatio*(a i:ℝ)),Int.lt_floor_add_one (goldenRatio*(a i:ℝ))]
+    refine ⟨t,?_⟩
+    rw [show e (j+2) = 1-(goldenRatio-1)*(e j+e (j+1)) by unfold e; rw [t];exact eq]
+    have r := mul_lt_mul_of_pos_right (show 1/2 < goldenRatio-1 by linarith) l
+    constructor <;> linarith [w j,w (j+1)]
+  suffices 0 < e n+e (n+1) ∧ e n+e (n+1) < 3/2 from (step n this.1 this.2).1
   induction n with
-  | zero => exact le_rfl
-  | succ k ih =>
-    rw [show k + 1 + 2 = k + 3 from rfl, d_rec k, add_comm (d (k + 2)) (d (k + 1))]
-    exact (Q_step (d (k + 1)) (d (k + 2))).trans ih
+  | zero =>
+    simp only [zero_add,e,start,show b 0 = 0 by simp [b,a],a,Int.cast_zero,Int.cast_one]
+    constructor <;> linarith [one_lt_goldenRatio,goldenRatio_lt_two]
+  | succ n ih => exact (step n ih.1 ih.2).2
 
-private lemma floor_A (n : ℕ) : ⌊Real.goldenRatio * (A n : ℝ)⌋ = B n := by
-  cases n with
-  | zero => simp [A, B]
-  | succ k =>
-    have ⟨hs1, hs2⟩ := sqrt5_bounds
-    have hs_pos : (0 : ℝ) < Real.sqrt 5 := by linarith
-    have hsq : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-    have hd1 : d 1 = (3 - Real.sqrt 5) / (2 * Real.sqrt 5) := by
-      unfold d
-      simp only [A, B, Int.cast_one, mul_one, Real.goldenRatio]
-      field_simp [hs_pos.ne']
-      ring_nf
-      rw [hsq]
-      ring
-    have hd2 : d 2 = d 1 := by simp [d, A, B]
-    have hQ1 : Q (d 1) (d 2) = 7 / 2 * d 1 ^ 2 := by rw [hd2]; unfold Q; ring
-    have hQ_lb : 5 / 6 * d (k + 1) ^ 2 ≤ Q (d (k + 1)) (d (k + 2)) := by
-      unfold Q
-      nlinarith [sq_nonneg (d (k + 1) + 3 * d (k + 2))]
-    have hQ_ub : Q (d (k + 1)) (d (k + 2)) ≤ 7 / 2 * d 1 ^ 2 := by
-      rw [← hQ1]; exact Q_d_le k
-    have hd1_sq : d 1 ^ 2 = (3 - Real.sqrt 5) ^ 2 / 20 := by
-      rw [hd1, div_pow, mul_pow, hsq]; ring
-    have hd_sq_lt : d (k + 1) ^ 2 < (1 / Real.sqrt 5) ^ 2 := by
-      have h1 : (1 / Real.sqrt 5) ^ 2 = 1 / 5 := by rw [div_pow, one_pow, hsq]
-      rw [h1]
-      have h3s : (3 - Real.sqrt 5) ^ 2 < (9 / 10 : ℝ) ^ 2 := by nlinarith
-      nlinarith
-    have hinv_pos : (0 : ℝ) < 1 / Real.sqrt 5 := by positivity
-    have hd_bounds : -(1 / Real.sqrt 5) < d (k + 1) ∧ d (k + 1) < 1 / Real.sqrt 5 := by
-      constructor <;> nlinarith
-    rw [Int.floor_eq_iff]
-    have hdiff : Real.goldenRatio * (A (k + 1) : ℝ) - (B (k + 1) : ℝ) =
-        d (k + 1) + 1 / Real.sqrt 5 := by unfold d; ring
-    have h2inv : 1 / Real.sqrt 5 + 1 / Real.sqrt 5 < 1 := by
-      rw [← add_div, div_lt_one hs_pos]; linarith
-    constructor <;> linarith
+lemma rec5 (n) : a (n+5) = 2*a (n+4)+a (n+3)-a (n+1)-a n := by
+  have h (j) : a (j+4) = a (j+3)+2*a (j+2)+2*a (j+1)+a j-2 := by
+    rw [gen (j+2),carry (j+1),carry j]
+    simp only [Nat.add_assoc,Nat.reduceAdd]; omega
+  have u := h n
+  have v := h (n+1)
+  simp only [Nat.add_assoc,Nat.reduceAdd] at v
+  omega
 
-private lemma a_eq_A (n : ℕ) : a n = A n := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 => rfl
-    | 1 => rfl
-    | k + 2 =>
-      rw [a, ih (k + 1) (by omega), ih k (by omega), floor_A (k + 1), floor_A k, A_eq_B_add k]
-
-private lemma a_rec (n : ℕ) (hn : 4 < n) :
-    a n = 2 * a (n - 1) + a (n - 2) - a (n - 4) - a (n - 5) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-  simp only [a_eq_A, Nat.add_sub_cancel]
-  have h1 : k + 5 - 1 = k + 4 := by omega
-  have h2 : k + 5 - 2 = k + 3 := by omega
-  have h4 : k + 5 - 4 = k + 1 := by omega
-  rw [h1, h2, h4, A_rec]
-
-private lemma a_gf :
-    (X ^ 5 + X ^ 4 - X ^ 2 - 2 * X + 1) * PowerSeries.mk a =
-      (X * (-X ^ 3 - X ^ 2 - X + 1) : PowerSeries ℤ) := by
-  have hlhs : (X ^ 5 + X ^ 4 - X ^ 2 - 2 * X + 1) * PowerSeries.mk a =
-      X ^ 5 * PowerSeries.mk a + X ^ 4 * PowerSeries.mk a - X ^ 2 * PowerSeries.mk a -
-      X ^ 1 * PowerSeries.mk a - X ^ 1 * PowerSeries.mk a + PowerSeries.mk a := by ring
-  have hrhs : (X * (-X ^ 3 - X ^ 2 - X + 1) : PowerSeries ℤ) =
-      -(X ^ 4) - X ^ 3 - X ^ 2 + X := by ring
-  rw [hlhs, hrhs]
+theorem OMA.solution : type_of% @OMA.S_oeis_a005908.main := by
+  refine ⟨fun n hn => ?_,?_⟩
+  · obtain ⟨j,rfl⟩ : ∃ j, n = j+5 := ⟨n-5,by omega⟩
+    simpa using rec5 j
+  have z : a 0 = 0 := by rw [a]
+  have o : a 1 = 1 := by rw [a]
+  have t : a 2 = 1 := by rw [gen 0];simp [start,show b 0 = 0 by simp [b,z]]
+  have u : a 3 = 2 := by rw [gen 1,carry 0];simp [start,t,o,z]
+  have v : a 4 = 4 := by rw [gen 2,carry 1,carry 0];simp [u,t,o,z]
+  rw [show (X^5+X^4-X^2-2*X+1)*mk a =
+        X^5*mk a+X^4*mk a-X^2*mk a-X^1*mk a-X^1*mk a+mk a by ring,
+    show (X*(-X^3-X^2-X+1) : PowerSeries ℤ) = -X^4-X^3-X^2+X by ring]
   ext n
-  simp only [map_add, map_sub, map_neg, coeff_X_pow_mul', coeff_X_pow, coeff_X, coeff_mk, a_eq_A]
-  match n with
-  | 0 | 1 | 2 | 3 | 4 => decide
-  | k + 5 =>
-    have hrec := A_rec k
-    simp only [show ¬(k + 5 = 4) by omega, show ¬(k + 5 = 3) by omega,
-      show ¬(k + 5 = 2) by omega, show ¬(k + 5 = 1) by omega,
-      show 5 ≤ k + 5 by omega, show 4 ≤ k + 5 by omega, show 2 ≤ k + 5 by omega,
-      show 1 ≤ k + 5 by omega, ite_true, ite_false]
-    have h1 : k + 5 - 5 = k := by omega
-    have h2 : k + 5 - 4 = k + 1 := by omega
-    have h3 : k + 5 - 2 = k + 3 := by omega
-    have h4 : k + 5 - 1 = k + 4 := by omega
-    rw [h1, h2, h3, h4]
-    linarith
-
-end OMA.Proof_oeis_a005908
-
-open OMA.Proof_oeis_a005908 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a005908.main :=
-  ⟨a_rec, a_gf⟩
+  simp only [map_add,map_sub,map_neg,coeff_X_pow_mul',coeff_X_pow,coeff_X,coeff_mk]
+  obtain _|_|_|_|_|j := n
+  all_goals first | norm_num [z,o,t,u,v]; done | have := rec5 j; simp [Nat.add_assoc] <;> omega

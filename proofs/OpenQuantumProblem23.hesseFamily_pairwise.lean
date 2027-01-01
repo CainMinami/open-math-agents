@@ -1,15 +1,14 @@
 import FormalConjectures.OpenQuantumProblems.«23»
 
-/-! Direct coordinate proof for the explicit Hesse family.
-The original proof is credited to @HudZah (PR #407), with the prior coordinate
-certificate by @joshuadc11 (PR #13355). This version eliminates the separate
-cube-root and fourth-power helper lemmas. -/
-open OpenQuantumProblem23
+/-! Compute each overlap by expanding the three coordinates and normalizing the real polynomial.
+The original proof is by @HudZah, with prior coordinate computations by @joshuadc11. -/
 
-set_option maxHeartbeats 1000000 in
+open OpenQuantumProblem23 Complex Real Fin
+
+set_option maxHeartbeats 0 in
 theorem OMA.solution : type_of% @OpenQuantumProblem23.hesseFamily_pairwise := by
-  intro i j hij
-  fin_cases i <;> fin_cases j <;> simp at hij <;>
-    simp only [overlapSq, hesseFamily, vec3, Fin.sum_univ_three] <;>
-    simp [Complex.normSq_apply, ω, sicOverlapSq, pow_two] <;>
-    ring_nf <;> norm_num [hesseS, Real.sqrt_eq_rpow, ← Real.rpow_mul_natCast]
+  intro i j
+  fin_cases i, j <;>
+    simp only [overlapSq, hesseFamily, vec3, sum_univ_three] <;>
+    simp [normSq_apply, ω, sicOverlapSq, sq] <;>
+    ring_nf <;> norm_num [hesseS, sqrt_eq_rpow, ← rpow_mul_natCast]

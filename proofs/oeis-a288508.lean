@@ -435,186 +435,7 @@ theorem len_w (n : ℕ) : (w (n + 6)).length = Ls (st n) := by
   rw [w_rep n]
   exact len_word (st n)
 
--- The recurrence of A288511 for the lengths, from phase 0, for every body and m.
 set_option maxHeartbeats 4000000 in
-theorem E0 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p0, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p0, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p0, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p0, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p0, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p0, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p0, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p0, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p0, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p0, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p0, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p0, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p0, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p0, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 1, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E1 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p1, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p1, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p1, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p1, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p1, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p1, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p1, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p1, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p1, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p1, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p1, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p1, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p1, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p1, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 2, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E2 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p2, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p2, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p2, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p2, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p2, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p2, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p2, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p2, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p2, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p2, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p2, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p2, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p2, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p2, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 3, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E3 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p3, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p3, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p3, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p3, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p3, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p3, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p3, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p3, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p3, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p3, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p3, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p3, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p3, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p3, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 4, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E4 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p4, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p4, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p4, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p4, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p4, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p4, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p4, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p4, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p4, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p4, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p4, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p4, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p4, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p4, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 5, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E5 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p5, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p5, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p5, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p5, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p5, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p5, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p5, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p5, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p5, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p5, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p5, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p5, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p5, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p5, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 6, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E6 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p6, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p6, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p6, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p6, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p6, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p6, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p6, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p6, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p6, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p6, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p6, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p6, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p6, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p6, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 7, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E7 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p7, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p7, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p7, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p7, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p7, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p7, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p7, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p7, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p7, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p7, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p7, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p7, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p7, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p7, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 8, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E8 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p8, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p8, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p8, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p8, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p8, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p8, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p8, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p8, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p8, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p8, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p8, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p8, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p8, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p8, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
--- The recurrence of A288511 for the lengths, from phase 9, for every body and m.
-set_option maxHeartbeats 4000000 in
-theorem E9 (Y : List Rn) (m : ℕ) :
-    (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx ((Ph.p9, Y, m))))))))))))))) : ℤ) =
-      2 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p9, Y, m))))))))))))) : ℤ) -
-      (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p9, Y, m)))))))))))) : ℤ) + 2 * (Ls (nx
-      (nx (nx (nx (nx (nx (nx (nx (nx (nx (Ph.p9, Y, m))))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx
-      (nx (nx (nx (nx (nx (Ph.p9, Y, m)))))))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (nx
-      (Ph.p9, Y, m))))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx (nx (nx (Ph.p9, Y, m)))))))) : ℤ)
-      + 4 * (Ls (nx (nx (nx (nx (nx (nx (Ph.p9, Y, m))))))) : ℤ) - 4 * (Ls (nx (nx (nx (nx (nx
-      (Ph.p9, Y, m)))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx (Ph.p9, Y, m))))) : ℤ) - 3 * (Ls (nx (nx
-      (nx (Ph.p9, Y, m)))) : ℤ) + 2 * (Ls (nx (nx (Ph.p9, Y, m))) : ℤ) - 3 * (Ls (nx (Ph.p9, Y,
-      m)) : ℤ) + 2 * (Ls (Ph.p9, Y, m) : ℤ) := by
-  simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
-    cR_mu, cP, cQ, cR]
-  push_cast
-  ring
-
 /-- In every phase the lengths satisfy the recurrence of A288511, for every body and m. -/
 theorem E (s : Ph × List Rn × ℕ) :
     (Ls (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (nx (s)))))))))))))) : ℤ) =
@@ -626,47 +447,27 @@ theorem E (s : Ph × List Rn × ℕ) :
       (nx s))))) : ℤ) + 4 * (Ls (nx (nx (nx (nx s)))) : ℤ) - 3 * (Ls (nx (nx (nx s))) : ℤ) + 2 *
       (Ls (nx (nx s)) : ℤ) - 3 * (Ls (nx s) : ℤ) + 2 * (Ls s : ℤ) := by
   obtain ⟨p, Y, m⟩ := s
-  cases p with
-  | p0 => exact E0 Y m
-  | p1 => exact E1 Y m
-  | p2 => exact E2 Y m
-  | p3 => exact E3 Y m
-  | p4 => exact E4 Y m
-  | p5 => exact E5 Y m
-  | p6 => exact E6 Y m
-  | p7 => exact E7 Y m
-  | p8 => exact E8 Y m
-  | p9 => exact E9 Y m
-
-theorem len_eq : ∀ n : ℕ,
-    (Ls (st n) : ℤ) = A288511 (n + 6) ∧ (Ls (st (n + 1)) : ℤ) = A288511 (n + 7) ∧
-    (Ls (st (n + 2)) : ℤ) = A288511 (n + 8) ∧ (Ls (st (n + 3)) : ℤ) = A288511 (n + 9) ∧
-    (Ls (st (n + 4)) : ℤ) = A288511 (n + 10) ∧ (Ls (st (n + 5)) : ℤ) = A288511 (n + 11) ∧
-    (Ls (st (n + 6)) : ℤ) = A288511 (n + 12) ∧ (Ls (st (n + 7)) : ℤ) = A288511 (n + 13) ∧
-    (Ls (st (n + 8)) : ℤ) = A288511 (n + 14) ∧ (Ls (st (n + 9)) : ℤ) = A288511 (n + 15) ∧
-    (Ls (st (n + 10)) : ℤ) = A288511 (n + 16) ∧ (Ls (st (n + 11)) : ℤ) = A288511 (n + 17) ∧
-    (Ls (st (n + 12)) : ℤ) = A288511 (n + 18)
-  | 0 => ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel⟩
-  | n + 1 => by
-    obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := len_eq n
-    refine ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, ?_⟩
-    show (Ls (st (n + 13)) : ℤ) = A288511 (n + 19)
-    have hA : A288511 (n + 19) =
-        2 * A288511 (n + 18) - A288511 (n + 17) + 2 * A288511 (n + 16) - 4 * A288511 (n + 15) + 4
-        * A288511 (n + 14) - 4 * A288511 (n + 13) + 4 * A288511 (n + 12) - 4 * A288511 (n + 11) +
-        4 * A288511 (n + 10) - 3 * A288511 (n + 9) + 2 * A288511 (n + 8) - 3 * A288511 (n + 7) +
-        2 * A288511 (n + 6) := rfl
-    have hE : (Ls (st (n + 13)) : ℤ) =
-        2 * (Ls (st (n + 12)) : ℤ) - (Ls (st (n + 11)) : ℤ) + 2 * (Ls (st (n + 10)) : ℤ) - 4 *
-        (Ls (st (n + 9)) : ℤ) + 4 * (Ls (st (n + 8)) : ℤ) - 4 * (Ls (st (n + 7)) : ℤ) + 4 * (Ls
-        (st (n + 6)) : ℤ) - 4 * (Ls (st (n + 5)) : ℤ) + 4 * (Ls (st (n + 4)) : ℤ) - 3 * (Ls (st
-        (n + 3)) : ℤ) + 2 * (Ls (st (n + 2)) : ℤ) - 3 * (Ls (st (n + 1)) : ℤ) + 2 * (Ls (st n) :
-        ℤ) := E (st n)
-    rw [hA, ← h12, ← h11, ← h10, ← h9, ← h8, ← h7, ← h6, ← h5, ← h4, ← h3, ← h2, ← h1, ← h0]
-    exact hE
+  cases p <;>
+    simp only [nx, Ls, np, par, Hh, hzl, sl, Z, dl, cP_app, cQ_app, cR_app, cP_mu, cQ_mu,
+      cR_mu, cP, cQ, cR] <;>
+    push_cast <;> ring
+theorem len_eq : ∀ n : ℕ, (Ls (st n) : ℤ) = A288511 (n + 6) := by
+  intro n
+  refine Nat.strong_induction_on n ?_
+  intro n ih
+  by_cases h : n < 13
+  · interval_cases n <;> exact by decide +kernel
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 13 := ⟨n - 13, by omega⟩
+    have hA : A288511 (m + 13 + 6) =
+        2 * A288511 (m + 12 + 6) - A288511 (m + 11 + 6) + 2 * A288511 (m + 10 + 6) - 4 * A288511 (m + 9 + 6) + 4
+        * A288511 (m + 8 + 6) - 4 * A288511 (m + 7 + 6) + 4 * A288511 (m + 6 + 6) - 4 * A288511 (m + 5 + 6) +
+        4 * A288511 (m + 4 + 6) - 3 * A288511 (m + 3 + 6) + 2 * A288511 (m + 2 + 6) - 3 * A288511 (m + 1 + 6) +
+        2 * A288511 (m + 6) := rfl
+    rw [hA, ← ih (m + 12) (by omega), ← ih (m + 11) (by omega), ← ih (m + 10) (by omega),
+      ← ih (m + 9) (by omega), ← ih (m + 8) (by omega), ← ih (m + 7) (by omega), ← ih (m + 6) (by omega),
+      ← ih (m + 5) (by omega), ← ih (m + 4) (by omega), ← ih (m + 3) (by omega), ← ih (m + 2) (by omega),
+      ← ih (m + 1) (by omega), ← ih m (by omega)]
+    exact E (st m)
 
 end W1A288508
 
@@ -677,4 +478,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a288508.main := by
   · interval_cases n <;> decide
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
     rw [len_w m]
-    exact (len_eq m).1
+    exact len_eq m

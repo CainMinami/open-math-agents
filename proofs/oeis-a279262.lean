@@ -869,41 +869,10 @@ theorem v5 : a 5 = 38 := by
 
 /-- Barker's g.f., as A(x) ((1 - X) * (1 - X - X ^ 2) ^ 2) = 2 * X ^ 2 * (1 + X) * (2 - 3 * X) in Z[[x]], with A(x) = Sum_{n >= 1} a(n) x^n. -/
 theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * ((1 - X) * (1 - X - X ^ 2) ^ 2) = 2 * X ^ 2 * (1 + X) * (2 - 3 * X) := by
-  set A : ℤ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) with hA
-  have e1 : A * ((1 - X) * (1 - X - X ^ 2) ^ 2) = A - C 3 * (A * X ^ 1) + A * X ^ 2 + C 3 * (A * X ^ 3) - A * X ^ 4 - A * X ^ 5 := by
-    simp only [map_ofNat]; ring
-  have e2 : (2 * X ^ 2 * (1 + X) * (2 - 3 * X) : ℤ⟦X⟧) = X ^ 2 * C 4 - X ^ 3 * C 2 - X ^ 4 * C 6 := by
-    simp only [map_ofNat]; ring
-  rw [e1, e2]
-  ext n
-  have hc : ∀ k, coeff k A = if k = 0 then (0 : ℤ) else a k := fun k => by rw [hA, coeff_mk]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
-  rcases Nat.lt_or_ge n 6 with hn | hn
-  · interval_cases n <;> simp [v1, v2, v3, v4, v5]
-  · obtain ⟨q, rfl⟩ : ∃ q, n = q + 6 := ⟨n - 6, by omega⟩
-    have h := a_rec q
-    simp only [show q + 6 - 1 = q + 5 by omega, 
-      show 1 ≤ q + 6 by omega, 
-      show ¬ q + 5 = 0 by omega, 
-      show q + 6 - 2 = q + 4 by omega, 
-      show 2 ≤ q + 6 by omega, 
-      show ¬ q + 4 = 0 by omega, 
-      show q + 6 - 3 = q + 3 by omega, 
-      show 3 ≤ q + 6 by omega, 
-      show ¬ q + 3 = 0 by omega, 
-      show q + 6 - 4 = q + 2 by omega, 
-      show 4 ≤ q + 6 by omega, 
-      show ¬ q + 2 = 0 by omega, 
-      show q + 6 - 5 = q + 1 by omega, 
-      show 5 ≤ q + 6 by omega, 
-      show ¬ q + 1 = 0 by omega, 
-      show ¬ q + 6 = 0 by omega, 
-      show ¬ q + 6 = 2 by omega, 
-      show ¬ q + 6 = 3 by omega, 
-      show ¬ q + 6 = 4 by omega,
-      if_true, if_false]
-    rw [h]
-    ring
+  ring_nf
+  ext (_ | _ | _ | _ | _ | _ | n) <;>
+    simp only [← map_ofNat C, map_add, map_sub, map_neg, coeff_mul_C, coeff_C_mul, coeff_X_pow, coeff_mul_X_pow'] <;>
+    simp [coeff_succ_mul_X, v1, v2, v3, v4, v5, a_rec] <;> ring
 
 lemma zp (n : ℕ) : (2 : ℝ) ^ (-(n : ℤ)) = (1 / 2) ^ n := by
   rw [zpow_neg, zpow_natCast, one_div_pow, one_div]
@@ -919,79 +888,14 @@ theorem closed (n : ℕ) (hn : 1 ≤ n) : (a n : ℝ) = 1 / 25 * (2 ^ (-(n : ℤ
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     rcases Nat.lt_or_ge n 6 with hlt | hge
-    · interval_cases n
-      · rw [v1]
-        push_cast
-        linear_combination ((-11 / 25 : ℝ)) * hs
-      · rw [v2]
-        push_cast
-        linear_combination ((-36 / 25 : ℝ)) * hs
-      · rw [v3]
-        push_cast
-        linear_combination ((-21 / 100 : ℝ) * Real.sqrt 5 ^ 2 + (-273 / 100 : ℝ)) * hs
-      · rw [v4]
-        push_cast
-        linear_combination ((-67 / 100 : ℝ) * Real.sqrt 5 ^ 2 + (-477 / 100 : ℝ)) * hs
-      · rw [v5]
-        push_cast
-        linear_combination ((-31 / 400 : ℝ) * Real.sqrt 5 ^ 4 + (-59 / 40 : ℝ) * Real.sqrt 5 ^ 2 + (-671 / 80 : ℝ)) * hs
+    · interval_cases n <;> norm_num [v1, v2, v3, v4, v5] <;> grind
     · obtain ⟨k, rfl⟩ : ∃ k, n = k + 6 := ⟨n - 6, by omega⟩
-      have hR : (a (k + 6) : ℝ) = (3 : ℝ) * (a (k + 5) : ℝ) + (-1 : ℝ) * (a (k + 4) : ℝ) + (-3 : ℝ) * (a (k + 3) : ℝ) + (1 : ℝ) * (a (k + 2) : ℝ) + (1 : ℝ) * (a (k + 1) : ℝ) := by exact_mod_cast a_rec k
+      have hR := a_rec k
+      rify at hR
       rw [hR, ih (k + 5) (by omega) (by omega), ih (k + 4) (by omega) (by omega), ih (k + 3) (by omega) (by omega), ih (k + 2) (by omega) (by omega), ih (k + 1) (by omega) (by omega)]
       push_cast
-      linear_combination ((1 / 320 : ℝ) * Real.sqrt 5 ^ 5 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (9 / 400 : ℝ) * Real.sqrt 5 ^ 5 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (-1 / 320 : ℝ) * Real.sqrt 5 ^ 5 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (-9 / 400 : ℝ) * Real.sqrt 5 ^ 5 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (1 / 320 : ℝ) * Real.sqrt 5 ^ 4 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (-1 / 32 : ℝ) * Real.sqrt 5 ^ 4 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (1 / 320 : ℝ) * Real.sqrt 5 ^ 4 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (-1 / 32 : ℝ) * Real.sqrt 5 ^ 4 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (-3 / 160 : ℝ) * Real.sqrt 5 ^ 3 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (-17 / 200 : ℝ) * Real.sqrt 5 ^ 3 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (3 / 160 : ℝ) * Real.sqrt 5 ^ 3 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (17 / 200 : ℝ) * Real.sqrt 5 ^ 3 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (-3 / 160 : ℝ) * Real.sqrt 5 ^ 2 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (3 / 16 : ℝ) * Real.sqrt 5 ^ 2 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (-3 / 160 : ℝ) * Real.sqrt 5 ^ 2 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (3 / 16 : ℝ) * Real.sqrt 5 ^ 2 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (1 / 64 : ℝ) * Real.sqrt 5 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (1 / 16 : ℝ) * Real.sqrt 5 * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (-1 / 64 : ℝ) * Real.sqrt 5 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (-1 / 16 : ℝ) * Real.sqrt 5 * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (1 / 64 : ℝ) * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (-5 / 32 : ℝ) * (1 - Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k + (1 / 64 : ℝ) * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k * (k : ℝ) + (-5 / 32 : ℝ) * (1 + Real.sqrt 5) ^ k * (1 / 2 : ℝ) ^ k) * hs
-
-/-- Controls: the entry's data a(1..17). -/
-theorem controls : a 1 = 0 ∧ a 2 = 4 ∧ a 3 = 10 ∧ a 4 = 20 ∧ a 5 = 38 ∧ a 6 = 68 ∧ a 7 = 120 ∧ a 8 = 208 ∧ a 9 = 358 ∧ a 10 = 612 ∧ a 11 = 1042 ∧ a 12 = 1768 ∧ a 13 = 2992 ∧ a 14 = 5052 ∧ a 15 = 8514 ∧ a 16 = 14324 ∧ a 17 = 24062 := by
-  have v6 : a 6 = 68 := by
-    have h : (a 6 : ℤ) = (3 : ℤ) * (a 5 : ℤ) + (-1 : ℤ) * (a 4 : ℤ) + (-3 : ℤ) * (a 3 : ℤ) + (1 : ℤ) * (a 2 : ℤ) + (1 : ℤ) * (a 1 : ℤ) := a_rec 0
-    rw [v5, v4, v3, v2, v1] at h
-    omega
-  have v7 : a 7 = 120 := by
-    have h : (a 7 : ℤ) = (3 : ℤ) * (a 6 : ℤ) + (-1 : ℤ) * (a 5 : ℤ) + (-3 : ℤ) * (a 4 : ℤ) + (1 : ℤ) * (a 3 : ℤ) + (1 : ℤ) * (a 2 : ℤ) := a_rec 1
-    rw [v6, v5, v4, v3, v2] at h
-    omega
-  have v8 : a 8 = 208 := by
-    have h : (a 8 : ℤ) = (3 : ℤ) * (a 7 : ℤ) + (-1 : ℤ) * (a 6 : ℤ) + (-3 : ℤ) * (a 5 : ℤ) + (1 : ℤ) * (a 4 : ℤ) + (1 : ℤ) * (a 3 : ℤ) := a_rec 2
-    rw [v7, v6, v5, v4, v3] at h
-    omega
-  have v9 : a 9 = 358 := by
-    have h : (a 9 : ℤ) = (3 : ℤ) * (a 8 : ℤ) + (-1 : ℤ) * (a 7 : ℤ) + (-3 : ℤ) * (a 6 : ℤ) + (1 : ℤ) * (a 5 : ℤ) + (1 : ℤ) * (a 4 : ℤ) := a_rec 3
-    rw [v8, v7, v6, v5, v4] at h
-    omega
-  have v10 : a 10 = 612 := by
-    have h : (a 10 : ℤ) = (3 : ℤ) * (a 9 : ℤ) + (-1 : ℤ) * (a 8 : ℤ) + (-3 : ℤ) * (a 7 : ℤ) + (1 : ℤ) * (a 6 : ℤ) + (1 : ℤ) * (a 5 : ℤ) := a_rec 4
-    rw [v9, v8, v7, v6, v5] at h
-    omega
-  have v11 : a 11 = 1042 := by
-    have h : (a 11 : ℤ) = (3 : ℤ) * (a 10 : ℤ) + (-1 : ℤ) * (a 9 : ℤ) + (-3 : ℤ) * (a 8 : ℤ) + (1 : ℤ) * (a 7 : ℤ) + (1 : ℤ) * (a 6 : ℤ) := a_rec 5
-    rw [v10, v9, v8, v7, v6] at h
-    omega
-  have v12 : a 12 = 1768 := by
-    have h : (a 12 : ℤ) = (3 : ℤ) * (a 11 : ℤ) + (-1 : ℤ) * (a 10 : ℤ) + (-3 : ℤ) * (a 9 : ℤ) + (1 : ℤ) * (a 8 : ℤ) + (1 : ℤ) * (a 7 : ℤ) := a_rec 6
-    rw [v11, v10, v9, v8, v7] at h
-    omega
-  have v13 : a 13 = 2992 := by
-    have h : (a 13 : ℤ) = (3 : ℤ) * (a 12 : ℤ) + (-1 : ℤ) * (a 11 : ℤ) + (-3 : ℤ) * (a 10 : ℤ) + (1 : ℤ) * (a 9 : ℤ) + (1 : ℤ) * (a 8 : ℤ) := a_rec 7
-    rw [v12, v11, v10, v9, v8] at h
-    omega
-  have v14 : a 14 = 5052 := by
-    have h : (a 14 : ℤ) = (3 : ℤ) * (a 13 : ℤ) + (-1 : ℤ) * (a 12 : ℤ) + (-3 : ℤ) * (a 11 : ℤ) + (1 : ℤ) * (a 10 : ℤ) + (1 : ℤ) * (a 9 : ℤ) := a_rec 8
-    rw [v13, v12, v11, v10, v9] at h
-    omega
-  have v15 : a 15 = 8514 := by
-    have h : (a 15 : ℤ) = (3 : ℤ) * (a 14 : ℤ) + (-1 : ℤ) * (a 13 : ℤ) + (-3 : ℤ) * (a 12 : ℤ) + (1 : ℤ) * (a 11 : ℤ) + (1 : ℤ) * (a 10 : ℤ) := a_rec 9
-    rw [v14, v13, v12, v11, v10] at h
-    omega
-  have v16 : a 16 = 14324 := by
-    have h : (a 16 : ℤ) = (3 : ℤ) * (a 15 : ℤ) + (-1 : ℤ) * (a 14 : ℤ) + (-3 : ℤ) * (a 13 : ℤ) + (1 : ℤ) * (a 12 : ℤ) + (1 : ℤ) * (a 11 : ℤ) := a_rec 10
-    rw [v15, v14, v13, v12, v11] at h
-    omega
-  have v17 : a 17 = 24062 := by
-    have h : (a 17 : ℤ) = (3 : ℤ) * (a 16 : ℤ) + (-1 : ℤ) * (a 15 : ℤ) + (-3 : ℤ) * (a 14 : ℤ) + (1 : ℤ) * (a 13 : ℤ) + (1 : ℤ) * (a 12 : ℤ) := a_rec 11
-    rw [v16, v15, v14, v13, v12] at h
-    omega
-  exact ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17⟩
+      simp only [pow_add]
+      grind
 
 /-- Both of Barker's conjectures. -/
 theorem conjecture :

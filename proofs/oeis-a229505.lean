@@ -1,6 +1,6 @@
 import OMAStatements.S_oeis_a229505
 
--- Original proof by @Volkopat.
+-- Original proof by @Volkopat. Builds on the revision in PR 87356 by @MMexicann.
 
 namespace OMA.P_oeis_a229505
 
@@ -74,20 +74,14 @@ private lemma dp_closed (m : ℕ) :
 private lemma mistakes_succ (n : ℕ) (hn : 1 ≤ n) (A : Fin (n + 1) → Fin 3 → Fin 3) :
     mistakes (n + 1) A = mistakes n (fun r => A r.castSucc) +
       stepErr (A ⟨n - 1, by omega⟩) (A (Fin.last n)) := by
-  unfold mistakes stepErr
-  
-  have h2 : (∑ r : Fin (n + 1 - 1), ((∑ c : Fin 2, if A ⟨r.1, by omega⟩ ⟨c.1, by omega⟩ = A ⟨r.1 + 1, by omega⟩ ⟨c.1 + 1, by omega⟩ then 1 else 0) + (∑ c : Fin 2, if A ⟨r.1, by omega⟩ ⟨c.1 + 1, by omega⟩ = A ⟨r.1 + 1, by omega⟩ ⟨c.1, by omega⟩ then 1 else 0))) =
-      (∑ r : Fin (n - 1), ((∑ c : Fin 2, if A (⟨r.1, by omega⟩ : Fin n).castSucc ⟨c.1, by omega⟩ = A (⟨r.1 + 1, by omega⟩ : Fin n).castSucc ⟨c.1 + 1, by omega⟩ then 1 else 0) + (∑ c : Fin 2, if A (⟨r.1, by omega⟩ : Fin n).castSucc ⟨c.1 + 1, by omega⟩ = A (⟨r.1 + 1, by omega⟩ : Fin n).castSucc ⟨c.1, by omega⟩ then 1 else 0))) +
-      (((∑ c : Fin 2, if A ⟨n - 1, by omega⟩ ⟨c.1, by omega⟩ = A (Fin.last n) ⟨c.1 + 1, by omega⟩ then 1 else 0) + (∑ c : Fin 2, if A ⟨n - 1, by omega⟩ ⟨c.1 + 1, by omega⟩ = A (Fin.last n) ⟨c.1, by omega⟩ then 1 else 0))) := by
-    have heq_n : n + 1 - 1 = (n - 1) + 1 := by omega
-    rw [show (∑ r : Fin (n + 1 - 1), ((∑ c : Fin 2, if A ⟨r.1, by omega⟩ ⟨c.1, by omega⟩ = A ⟨r.1 + 1, by omega⟩ ⟨c.1 + 1, by omega⟩ then 1 else 0) + (∑ c : Fin 2, if A ⟨r.1, by omega⟩ ⟨c.1 + 1, by omega⟩ = A ⟨r.1 + 1, by omega⟩ ⟨c.1, by omega⟩ then 1 else 0))) = ∑ r : Fin ((n - 1) + 1), ((∑ c : Fin 2, if A ⟨r.1, by omega⟩ ⟨c.1, by omega⟩ = A ⟨r.1 + 1, by omega⟩ ⟨c.1 + 1, by omega⟩ then 1 else 0) + (∑ c : Fin 2, if A ⟨r.1, by omega⟩ ⟨c.1 + 1, by omega⟩ = A ⟨r.1 + 1, by omega⟩ ⟨c.1, by omega⟩ then 1 else 0)) by
-      refine Fintype.sum_equiv (finCongr heq_n) _ _ fun r => rfl]
+  cases n with
+  | zero => omega
+  | succ k =>
+    change (∑ r : Fin (k + 1), stepErr (A ⟨r.val, by omega⟩) (A ⟨r.val + 1, by omega⟩)) =
+      (∑ r : Fin k, stepErr (A ⟨r.val, by omega⟩) (A ⟨r.val + 1, by omega⟩)) +
+        stepErr (A ⟨k, by omega⟩) (A (Fin.last (k + 1)))
     rw [Fin.sum_univ_castSucc]
-    congr 1
-    have e1 : (⟨(Fin.last (n - 1)).1, by omega⟩ : Fin (n + 1)) = ⟨n - 1, by omega⟩ := Fin.ext (by simp [Fin.last])
-    have e2 : (⟨(Fin.last (n - 1)).1 + 1, by omega⟩ : Fin (n + 1)) = Fin.last n := Fin.ext (by simp [Fin.last]; omega)
-    simp only [e1, e2]
-  dsimp only; exact h2
+    rfl
 
 private lemma step_card_0 : ∀ i : Fin 9, ∀ nt : Fin 2, ∀ de : Fin 2,
     (∑ c : Fin 27, if rowType (decW c) = nt ∧ stepErr (decW ⟨0 + i.1, by omega⟩) (decW c) = de.1 then 1 else 0) =
@@ -216,29 +210,14 @@ private lemma card_total_eq_dp (n : ℕ) (hn : 1 ≤ n) :
         Finset.sum_congr rfl fun A0 _ => hconst A0
       rw [hsum_eq, Finset.sum_const, Finset.card_univ, smul_eq_mul, ih hn' pt pe.1 (by omega)]
 
-private lemma uses_ge_2 (n : ℕ) (hn : 1 ≤ n) (A : Fin n → Fin 3 → Fin 3) (hm : mistakes n A = 1) :
+private lemma uses_ge_2 (n : ℕ) (_hn : 1 ≤ n) (A : Fin n → Fin 3 → Fin 3) (hm : mistakes n A = 1) :
     2 ≤ (Finset.univ.image (fun p : Fin n × Fin 3 => A p.1 p.2)).card := by
-  by_contra hlt
+  by_contra! hlt
   have hle1 : (Finset.univ.image (fun p : Fin n × Fin 3 => A p.1 p.2)).card ≤ 1 := by omega
-  have hconst : ∀ r1 r2 : Fin n, ∀ c1 c2 : Fin 3, A r1 c1 = A r2 c2 := by
-    intro r1 r2 c1 c2
-    exact Finset.card_le_one.mp hle1 _ (Finset.mem_image.mpr ⟨(r1, c1), Finset.mem_univ _, rfl⟩)
-      _ (Finset.mem_image.mpr ⟨(r2, c2), Finset.mem_univ _, rfl⟩)
-  -- For n = 1, mistakes = 0 != 1. For n >= 2, monochromatic array has mistakes >= 4 > 1
-  by_cases hn1 : n = 1
-  · subst hn1; unfold mistakes at hm; rw [Fin.sum_univ_zero] at hm; omega
-  · have hn2 : 2 ≤ n := by omega
-    have h1 : 4 ≤ mistakes n A := by
-      unfold mistakes
-      have h0 : 4 ≤ (∑ c : Fin 2, if A ⟨0, by omega⟩ ⟨c.1, by omega⟩ = A ⟨1, by omega⟩ ⟨c.1 + 1, by omega⟩ then 1 else 0) +
-          (∑ c : Fin 2, if A ⟨0, by omega⟩ ⟨c.1 + 1, by omega⟩ = A ⟨1, by omega⟩ ⟨c.1, by omega⟩ then 1 else 0) := by
-        have hD : ∀ c : Fin 2, A ⟨0, by omega⟩ ⟨c.1, by omega⟩ = A ⟨1, by omega⟩ ⟨c.1 + 1, by omega⟩ := fun c => hconst _ _ _ _
-        have hA : ∀ c : Fin 2, A ⟨0, by omega⟩ ⟨c.1 + 1, by omega⟩ = A ⟨1, by omega⟩ ⟨c.1, by omega⟩ := fun c => hconst _ _ _ _
-        simp [hD, hA]
-      have hmem : (⟨0, by omega⟩ : Fin (n - 1)) ∈ Finset.univ := Finset.mem_univ _
-      have hle := Finset.single_le_sum (f := fun r : Fin (n - 1) => ((∑ c : Fin 2, if A ⟨r.1, by omega⟩ ⟨c.1, by omega⟩ = A ⟨r.1 + 1, by omega⟩ ⟨c.1 + 1, by omega⟩ then 1 else 0) + (∑ c : Fin 2, if A ⟨r.1, by omega⟩ ⟨c.1 + 1, by omega⟩ = A ⟨r.1 + 1, by omega⟩ ⟨c.1, by omega⟩ then 1 else 0))) (fun _ _ => Nat.zero_le _) hmem
-      dsimp at hle; omega
-    omega
+  have hsame (r s : Fin n) (c d : Fin 3) : (if A r c = A s d then 1 else 0 : ℕ) = 1 :=
+    if_pos (Finset.card_le_one.mp hle1 _ (Finset.mem_image.mpr ⟨(r, c), Finset.mem_univ _, rfl⟩)
+      _ (Finset.mem_image.mpr ⟨(s, d), Finset.mem_univ _, rfl⟩))
+  simp [mistakes, hsame] at hm
 
 private lemma mistakes_comp_perm (n : ℕ) (σ : Equiv.Perm (Fin 3)) (A : Fin n → Fin 3 → Fin 3) :
     mistakes n (fun r c => σ (A r c)) = mistakes n A := by
@@ -429,65 +408,18 @@ private lemma a_val_1 : a 1 = 0 := by
 private lemma a_val_2 : a 2 = 48 := by simpa using a_closed_m 0
 private lemma a_val_3 : a 3 = 480 := by simpa using a_closed_m 1
 
-private lemma coeff_X_pow_mul_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (PowerSeries.X ^ j * f) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  induction j generalizing n with
-  | zero => simp
-  | succ j ih =>
-    rw [pow_succ', mul_assoc]
-    cases n with
-    | zero => simp
-    | succ m =>
-      rw [PowerSeries.coeff_succ_X_mul, ih m]
-      split_ifs with h1 h2
-      · simp [Nat.succ_sub_succ]
-      · omega
-      · omega
-      · rfl
-
-private lemma coeff_mul_X_pow_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (f * PowerSeries.X ^ j) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  rw [mul_comm]; exact coeff_X_pow_mul_eq f j n
-
-theorem solution : type_of% @OMA.S_oeis_a229505.main := by
-  have hclosed : ∀ n : ℕ, 1 < n → (a n : ℤ) = 2 ^ (2 + n) * 3 ^ (n - 2) * (2 * (n : ℤ) - 1) := by
-    intro n hn
-    have h := a_closed_m (n - 2)
-    rw [show n - 2 + 2 = n by omega] at h
-    have hq : (a n : ℤ) = (32 * ((n - 2 : ℕ) : ℤ) + 48) * 6 ^ (n - 2) := by exact_mod_cast h
-    have hpow : (2 : ℤ) ^ (2 + n) * 3 ^ (n - 2) = 16 * 6 ^ (n - 2) := by
-      rw [show 2 + n = 4 + (n - 2) by omega, pow_add, mul_assoc, ← mul_pow]; norm_num
-    have hn2 : ((n - 2 : ℕ) : ℤ) = (n : ℤ) - 2 := by omega
-    rw [hq, hpow, hn2]; ring
-  refine ⟨?_, hclosed⟩
-  ext n
-  have hexp : (1 - 6 * (PowerSeries.X : PowerSeries ℚ)) ^ 2 = 1 - PowerSeries.C 12 * PowerSeries.X ^ 1 + PowerSeries.C 36 * PowerSeries.X ^ 2 := by
-    simp only [map_ofNat]; ring
-  rw [hexp]
-  have hR : (48 * PowerSeries.X ^ 2 * (1 - 2 * PowerSeries.X) : PowerSeries ℚ) = PowerSeries.C 48 * PowerSeries.X ^ 2 - PowerSeries.C 96 * PowerSeries.X ^ 3 := by
-    simp only [map_ofNat]; ring
-  rw [hR]
-  have hc : ∀ (c : ℚ) (j : ℕ), PowerSeries.coeff n (PowerSeries.mk (fun m => (a m : ℚ)) * (PowerSeries.C c * PowerSeries.X ^ j)) =
-      c * if j ≤ n then (a (n - j) : ℚ) else 0 := by
-    intro c j
-    rw [mul_comm (PowerSeries.C c), ← mul_assoc, mul_comm _ (PowerSeries.C c),
-        PowerSeries.coeff_C_mul, coeff_mul_X_pow_eq, PowerSeries.coeff_mk]
-  simp only [mul_add, mul_sub, mul_one, map_add, map_sub, PowerSeries.coeff_mk, hc,
-    PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow]
-  rcases n with _ | _ | _ | _ | m
-  · simp [a_zero]
-  · simp [a_zero, a_val_1]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2]; try norm_num
-  · simp [a_val_1, a_val_2, a_val_3]; try norm_num
-  · simp only [Nat.add_assoc, Nat.reduceAdd, show 1 ≤ m + 4 by omega, show 2 ≤ m + 4 by omega, ↓reduceIte,
-      show m + 4 - 1 = m + 3 by omega, show m + 4 - 2 = m + 2 by omega, show ¬(m + 4 = 2) by omega, show ¬(m + 4 = 3) by omega]
-    have ha0 : (a (m + 4) : ℚ) = ((32 * (m + 2) + 48) * 6 ^ (m + 2)) := by have h := a_closed_m (m + 2); rw [show m + 2 + 2 = m + 4 by omega] at h; exact_mod_cast h
-    have ha1 : (a (m + 3) : ℚ) = ((32 * (m + 1) + 48) * 6 ^ (m + 1)) := by have h := a_closed_m (m + 1); rw [show m + 1 + 2 = m + 3 by omega] at h; exact_mod_cast h
-    have ha2 : (a (m + 2) : ℚ) = ((32 * (m + 0) + 48) * 6 ^ (m + 0)) := by have h := a_closed_m (m + 0); rw [show m + 0 + 2 = m + 2 by omega] at h; exact_mod_cast h
-    rw [ha0, ha1, ha2]
-    ring
-
 end OMA.P_oeis_a229505
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a229505.main :=
-  OMA.P_oeis_a229505.solution
+open PowerSeries OMA.P_oeis_a229505 in
+set_option maxHeartbeats 1400000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a229505.main := by
+  constructor
+  · ext (_|_|_|_|m) <;>
+      simp [a_zero,a_val_1,a_closed_m,pow_succ,mul_add,mul_sub,sub_mul,add_mul,
+        ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> ring
+  · rintro (_|_|m) h <;> try omega
+    rw [a_closed_m,show 2+(m+2)=4+m by omega,pow_add,show m+1+1-2=m by omega,
+      mul_assoc _ _ ((3:ℤ)^m),
+      ← mul_pow]
+    push_cast
+    ring

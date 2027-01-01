@@ -4,7 +4,6 @@ import Mathlib
 /-!
 # Proof of OEIS A233164
 
-Credit: @VestigeClub
 -/
 
 namespace OMA.P_oeis_a233164
@@ -363,144 +362,9 @@ def transCount (s t : Fin 4) : ℕ :=
 
 lemma fiber_card (s t : Fin 4) (x : Fin 8) (hx : (pairOf x).val ≤ s.val) :
     ((Finset.univ : Finset (Fin 8)).filter
-      (fun v => ¬ clash x v ∧ okNext s v ∧ nextState s v = t)).card = transCount s t := by
-  have hcl : ∀ v : Fin 8, ¬ clash x v ↔ pairOf v ≠ pairOf x := fun v => by
-    rw [clash_iff_pairOf, ne_comm]
-  have hpx : pairOf x = 0 ∨ pairOf x = 1 ∨ pairOf x = 2 ∨ pairOf x = 3 := by
-    have := (pairOf x).isLt; omega
-  have hfin8 : ∀ (P : Fin 8 → Prop) [DecidablePred P] (S : Finset (Fin 8)),
-      (∀ v : Fin 8, P v ↔ v ∈ S) → ((Finset.univ : Finset (Fin 8)).filter P).card = S.card := by
-    intro P _ S hS
-    congr 1; ext v; simp [hS]
-  have hval : ∀ v : Fin 8, v = 0 ∨ v = 1 ∨ v = 2 ∨ v = 3 ∨ v = 4 ∨ v = 5 ∨ v = 6 ∨ v = 7 := by
-    intro v; fin_cases v <;> simp
-  match s with
-  | ⟨0, _⟩ =>
-    have hpx0 : pairOf x = 0 := by ext; simp at hx ⊢; omega
-    match t with
-    | ⟨1, _⟩ =>
-      rw [hfin8 _ {1} (fun v => by
-        rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-          simp [pairOf, okNext, nextState])]
-      rfl
-    | ⟨0, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ =>
-      rw [hfin8 _ ∅ (fun v => by
-        rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-          simp [pairOf, okNext, nextState])]
-      rfl
-  | ⟨1, _⟩ =>
-    have hpx01 : pairOf x = 0 ∨ pairOf x = 1 := by
-      rcases hpx with h | h | h | h
-      · exact Or.inl h
-      · exact Or.inr h
-      · rw [h] at hx; simp at hx
-      · rw [h] at hx; simp at hx
-    match t with
-    | ⟨1, _⟩ =>
-      rcases hpx01 with hpx0 | hpx1
-      · rw [hfin8 _ {1, 6} (fun v => by
-          rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-      · rw [hfin8 _ {0, 7} (fun v => by
-          rw [hcl, hpx1]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-    | ⟨2, _⟩ =>
-      rcases hpx01 with hpx0 | hpx1
-      · rw [hfin8 _ {2} (fun v => by
-          rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-      · rw [hfin8 _ {2} (fun v => by
-          rw [hcl, hpx1]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-    | ⟨0, _⟩ | ⟨3, _⟩ =>
-      rcases hpx01 with hpx0 | hpx1
-      · rw [hfin8 _ ∅ (fun v => by
-          rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-      · rw [hfin8 _ ∅ (fun v => by
-          rw [hcl, hpx1]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-  | ⟨2, _⟩ =>
-    have hpx012 : pairOf x = 0 ∨ pairOf x = 1 ∨ pairOf x = 2 := by
-      rcases hpx with h | h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr h)
-      · rw [h] at hx; simp at hx
-    match t with
-    | ⟨2, _⟩ =>
-      rcases hpx012 with hpx0 | hpx1 | hpx2
-      · rw [hfin8 _ {1, 2, 5, 6} (fun v => by
-          rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-      · rw [hfin8 _ {0, 2, 5, 7} (fun v => by
-          rw [hcl, hpx1]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-      · rw [hfin8 _ {0, 1, 6, 7} (fun v => by
-          rw [hcl, hpx2]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-    | ⟨3, _⟩ =>
-      rcases hpx012 with hpx0 | hpx1 | hpx2
-      · rw [hfin8 _ {3} (fun v => by
-          rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-      · rw [hfin8 _ {3} (fun v => by
-          rw [hcl, hpx1]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-      · rw [hfin8 _ {3} (fun v => by
-          rw [hcl, hpx2]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-    | ⟨0, _⟩ | ⟨1, _⟩ =>
-      rcases hpx012 with hpx0 | hpx1 | hpx2
-      · rw [hfin8 _ ∅ (fun v => by
-          rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-      · rw [hfin8 _ ∅ (fun v => by
-          rw [hcl, hpx1]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-      · rw [hfin8 _ ∅ (fun v => by
-          rw [hcl, hpx2]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        rfl
-  | ⟨3, _⟩ =>
-    match t with
-    | ⟨3, _⟩ =>
-      rcases hpx with hpx0 | hpx1 | hpx2 | hpx3
-      · rw [hfin8 _ {1, 2, 3, 4, 5, 6} (fun v => by
-          rw [hcl, hpx0]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-      · rw [hfin8 _ {0, 2, 3, 4, 5, 7} (fun v => by
-          rw [hcl, hpx1]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-      · rw [hfin8 _ {0, 1, 3, 4, 6, 7} (fun v => by
-          rw [hcl, hpx2]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-      · rw [hfin8 _ {0, 1, 2, 5, 6, 7} (fun v => by
-          rw [hcl, hpx3]; rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [pairOf, okNext, nextState])]
-        simp [transCount]
-    | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ =>
-      rw [hfin8 _ ∅ (fun v => by
-        rcases hval v with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-          simp [okNext, nextState])]
-      rfl
+      (fun v => ¬ clash x v ∧ okNext s v ∧ nextState s v = t)).card = transCount s t  := by
+  revert hx
+  fin_cases s <;> fin_cases t <;> fin_cases x <;> decide
 
 lemma card_S1D_succ (m : ℕ) (t : Fin 4) :
     (S1D (m + 2) t).card =
@@ -549,28 +413,10 @@ lemma card_S1D_succ (m : ℕ) (t : Fin 4) :
     exact fiber_card s t (u (Fin.last m)) hle
   rw [hsum, Finset.sum_const, smul_eq_mul]
 
+-- shorter proof of `S1D_one_cards` adapted from merged proofs/oeis-a233167.lean
 lemma S1D_one_cards :
     (S1D 1 0).card = 1 ∧ (S1D 1 1).card = 0 ∧ (S1D 1 2).card = 0 ∧ (S1D 1 3).card = 0 := by
-  have hvalid : ∀ w : Fin 1 → Fin 8, valid1D w ↔ w = fun _ => 0 := by
-    intro w
-    constructor
-    · intro hw
-      funext i
-      exact hw.2.1 i (by omega)
-    · rintro rfl
-      refine ⟨?_, fun _ _ => rfl, ?_, ?_, ?_⟩
-      · intro i₁ i₂ h; omega
-      · intro _ h; simp at h
-      · intro _ h; simp at h
-      · intro _ h; simp at h
-  have hst0 : stateOf (fun _ : Fin 1 => (0 : Fin 8)) = 0 := by unfold stateOf; simp
-  have hs0 : S1D 1 0 = {fun _ => 0} := by
-    ext w; simp only [S1D, mem_filter, mem_univ, true_and, mem_singleton, hvalid]
-    exact ⟨fun h => h.1, fun h => ⟨h, by rw [h]; exact hst0⟩⟩
-  have hs1 : S1D 1 1 = ∅ := by ext w; simp [S1D, hvalid]; rintro rfl; simp [hst0]
-  have hs2 : S1D 1 2 = ∅ := by ext w; simp [S1D, hvalid]; rintro rfl; simp [hst0]
-  have hs3 : S1D 1 3 = ∅ := by ext w; simp [S1D, hvalid]; rintro rfl; simp [hst0]
-  simp [hs0, hs1, hs2, hs3]
+  decide
 
 lemma S1D_step (m : ℕ) :
     (S1D (m + 2) 0).card = 0 ∧
@@ -842,193 +688,69 @@ noncomputable def topLeftPerm {n k : ℕ} (hn : 2 ≤ n) (hk : 2 ≤ k) (p : Fin
       exact absurd hxy.symm h12 | exact absurd hxy.symm h13 | exact absurd hxy.symm h23
   exact Equiv.ofBijective f (Finite.injective_iff_bijective.mp hinj)
 
+-- shorter proof of `card_pairNoClash_rowPer` adapted from merged proofs/oeis-a233167.lean
 lemma card_pairNoClash_rowPer (n k : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
     ((Finset.univ : Finset (Fin n → Fin k → Fin 4)).filter
       (fun p => pairNoClash p ∧ RowPer p)).card = 24 * 2 ^ (n - 2) := by
+  let sh : (Fin (n - 2) → Bool) → Fin n → ℕ := fun sw i =>
+    if h : 2 ≤ i.val then (sw ⟨i.val - 2, by omega⟩).toNat else 0
   let build : Equiv.Perm (Fin 4) × (Fin (n - 2) → Bool) → (Fin n → Fin k → Fin 4) :=
-    fun ⟨π, sw⟩ i j =>
-      let swapped : Bool := if h : 2 ≤ i.val then sw ⟨i.val - 2, by omega⟩ else false
-      let colBit : Bool := xor (decide (j.val % 2 = 1)) swapped
-      if i.val % 2 = 0 then
-        if colBit then π 1 else π 0
-      else
-        if colBit then π 3 else π 2
-  have hbuild_ok : ∀ q, pairNoClash (build q) ∧ RowPer (build q) := by
-    rintro ⟨π, sw⟩
-    refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩
-    · intro i j₁ j₂ hj
-      dsimp [build]
-      have hmod : j₂.val % 2 ≠ j₁.val % 2 := by omega
-      by_cases he : i.val % 2 = 0 <;> simp only [he, ↓reduceIte]
-      · cases h1 : (xor (decide (j₁.val % 2 = 1))
-          (if h : 2 ≤ i.val then sw ⟨i.val - 2, by omega⟩ else false)) <;>
-        cases h2 : (xor (decide (j₂.val % 2 = 1))
-          (if h : 2 ≤ i.val then sw ⟨i.val - 2, by omega⟩ else false))
-        all_goals simp_all [π.injective.ne_iff]
-        all_goals (by_cases hs : (if h : 2 ≤ i.val then sw ⟨i.val - 2, by omega⟩ else false) = true <;>
-          simp_all <;> omega)
-      · cases h1 : (xor (decide (j₁.val % 2 = 1))
-          (if h : 2 ≤ i.val then sw ⟨i.val - 2, by omega⟩ else false)) <;>
-        cases h2 : (xor (decide (j₂.val % 2 = 1))
-          (if h : 2 ≤ i.val then sw ⟨i.val - 2, by omega⟩ else false))
-        all_goals simp_all [π.injective.ne_iff]
-        all_goals (by_cases hs : (if h : 2 ≤ i.val then sw ⟨i.val - 2, by omega⟩ else false) = true <;>
-          simp_all <;> omega)
-    · intro i₁ i₂ j hi
-      dsimp [build]
-      have hmod : (i₁.val % 2 = 0 ∧ i₂.val % 2 ≠ 0) ∨ (i₁.val % 2 ≠ 0 ∧ i₂.val % 2 = 0) := by omega
-      rcases hmod with ⟨h1, h2⟩ | ⟨h1, h2⟩
-      · simp only [h1, h2, ↓reduceIte]
-        split_ifs <;> exact π.injective.ne (by decide)
-      · simp only [h1, h2, ↓reduceIte]
-        split_ifs <;> exact π.injective.ne (by decide)
-    · intro i₁ i₂ j₁ j₂ hi _
-      dsimp [build]
-      have hmod : (i₁.val % 2 = 0 ∧ i₂.val % 2 ≠ 0) ∨ (i₁.val % 2 ≠ 0 ∧ i₂.val % 2 = 0) := by omega
-      rcases hmod with ⟨h1, h2⟩ | ⟨h1, h2⟩
-      · simp only [h1, h2, ↓reduceIte]
-        split_ifs <;> exact π.injective.ne (by decide)
-      · simp only [h1, h2, ↓reduceIte]
-        split_ifs <;> exact π.injective.ne (by decide)
-    · intro i₁ i₂ j₁ j₂ hi _
-      dsimp [build]
-      have hmod : (i₁.val % 2 = 0 ∧ i₂.val % 2 ≠ 0) ∨ (i₁.val % 2 ≠ 0 ∧ i₂.val % 2 = 0) := by omega
-      rcases hmod with ⟨h1, h2⟩ | ⟨h1, h2⟩
-      · simp only [h1, h2, ↓reduceIte]
-        split_ifs <;> exact π.injective.ne (by decide)
-      · simp only [h1, h2, ↓reduceIte]
-        split_ifs <;> exact π.injective.ne (by decide)
-    · intro i j hj
-      dsimp [build]
-      have : (j.val + 2) % 2 = j.val % 2 := by omega
-      simp [this]
+    fun q i j => q.1 ⟨2 * (i.val % 2) + (j.val + sh q.2 i) % 2, by omega⟩
   have hcard : ((Finset.univ : Finset (Fin n → Fin k → Fin 4)).filter
       (fun p => pairNoClash p ∧ RowPer p)).card =
       (Finset.univ : Finset (Equiv.Perm (Fin 4) × (Fin (n - 2) → Bool))).card := by
     symm
     refine Finset.card_bij (fun q _ => build q) ?_ ?_ ?_
-    · intro q _; simp [hbuild_ok q]
-    · intro ⟨π₁, sw₁⟩ _ ⟨π₂, sw₂⟩ _ h
-      have hπ : π₁ = π₂ := by
-        apply Equiv.ext; intro c
-        fin_cases c
-        · have := congrFun (congrFun h ⟨0, by omega⟩) ⟨0, by omega⟩; simpa [build] using this
-        · have := congrFun (congrFun h ⟨0, by omega⟩) ⟨1, by omega⟩; simpa [build] using this
-        · have := congrFun (congrFun h ⟨1, by omega⟩) ⟨0, by omega⟩; simpa [build] using this
-        · have := congrFun (congrFun h ⟨1, by omega⟩) ⟨1, by omega⟩; simpa [build] using this
-      subst hπ
+    · intro q _
+      simp only [mem_filter, mem_univ, true_and]
+      refine ⟨⟨?_, ?_, ?_, ?_⟩, fun i j hj => ?_⟩ <;> intros <;>
+        simp only [build, q.1.injective.ne_iff, q.1.injective.eq_iff, ne_eq, Fin.mk.injEq] <;> omega
+    · rintro ⟨π₁, sw₁⟩ - ⟨π₂, sw₂⟩ - h
+      have e := fun i j => congrFun (congrFun h i) j
+      obtain rfl : π₁ = π₂ := Equiv.ext fun c => by
+        have := e ⟨c.val / 2, by omega⟩ ⟨c.val % 2, by omega⟩
+        fin_cases c <;> simpa [build, sh] using this
       congr 1
       funext m
-      have hm := congrFun (congrFun h ⟨m.val + 2, by omega⟩) ⟨0, by omega⟩
-      dsimp [build] at hm
-      simp only [show 2 ≤ m.val + 2 by omega, ↓reduceDIte,
-        show m.val + 2 - 2 = m.val by omega, show (0 : ℕ) % 2 = 1 ↔ False by decide,
-        decide_false, Bool.false_xor] at hm
-      by_cases he : (m.val + 2) % 2 = 0
-      · simp only [he, ↓reduceIte] at hm
-        cases h1 : sw₁ m <;> cases h2 : sw₂ m <;> simp_all [π₁.injective.eq_iff]
-      · simp only [he, ↓reduceIte] at hm
-        cases h1 : sw₁ m <;> cases h2 : sw₂ m <;> simp_all [π₁.injective.eq_iff]
+      have := e ⟨m.val + 2, by omega⟩ ⟨0, by omega⟩
+      simp only [build, sh, π₁.injective.eq_iff, Fin.mk.injEq, show 2 ≤ m.val + 2 by omega,
+        ↓reduceDIte, Nat.add_sub_cancel, Fin.eta] at this
+      revert this; cases sw₁ m <;> cases sw₂ m <;> simp
     · intro p hp
       simp only [mem_filter, mem_univ, true_and] at hp
       rcases hp with ⟨hnc, hr⟩
       let π := topLeftPerm hn hk p hnc
-      have hπ0 : π 0 = p ⟨0, by omega⟩ ⟨0, by omega⟩ := rfl
-      have hπ1 : π 1 = p ⟨0, by omega⟩ ⟨1, by omega⟩ := rfl
-      have hπ2 : π 2 = p ⟨1, by omega⟩ ⟨0, by omega⟩ := rfl
-      have hπ3 : π 3 = p ⟨1, by omega⟩ ⟨1, by omega⟩ := rfl
-      -- By induction on `i.val`, each row `(p i 0, p i 1)` is either `(π 0, π 1)` / `(π 1, π 0)` (even)
-      -- or `(π 2, π 3)` / `(π 3, π 2)` (odd).
-      have hrow_pair : ∀ m (hm : m < n),
-          if m % 2 = 0 then
-            (p ⟨m, hm⟩ ⟨0, by omega⟩ = π 0 ∧ p ⟨m, hm⟩ ⟨1, by omega⟩ = π 1) ∨
-            (p ⟨m, hm⟩ ⟨0, by omega⟩ = π 1 ∧ p ⟨m, hm⟩ ⟨1, by omega⟩ = π 0)
-          else
-            (p ⟨m, hm⟩ ⟨0, by omega⟩ = π 2 ∧ p ⟨m, hm⟩ ⟨1, by omega⟩ = π 3) ∨
-            (p ⟨m, hm⟩ ⟨0, by omega⟩ = π 3 ∧ p ⟨m, hm⟩ ⟨1, by omega⟩ = π 2) := by
+      have hrow : ∀ m (hm : m < n), ∃ b : Bool, (m < 2 → b = false) ∧
+          p ⟨m, hm⟩ ⟨0, by omega⟩ = π ⟨2 * (m % 2) + b.toNat, by cases b <;> simp <;> omega⟩ ∧
+          p ⟨m, hm⟩ ⟨1, by omega⟩ = π ⟨2 * (m % 2) + (1 + b.toNat) % 2, by omega⟩ := by
         intro m
         induction m using Nat.strongRecOn with
         | ind m ih =>
           intro hm
           match m with
-          | 0 => simp [hπ0, hπ1]
-          | 1 => simp [hπ2, hπ3]
+          | 0 => exact ⟨false, fun _ => rfl, rfl, rfl⟩
+          | 1 => exact ⟨false, fun _ => rfl, rfl, rfl⟩
           | m' + 2 =>
-            have hprev := ih m' (by omega) (by omega)
-            have hstep := pairNoClash_vert_step hnc ⟨m', by omega⟩ ⟨m' + 1, by omega⟩
-              ⟨m' + 2, hm⟩ rfl rfl ⟨0, by omega⟩ ⟨1, by omega⟩ rfl
-            have hmod : (m' + 2) % 2 = m' % 2 := by omega
-            simp only [hmod]
-            by_cases he : m' % 2 = 0 <;> simp only [he, ↓reduceIte] at hprev ⊢
-            · rcases hprev with ⟨ha, hb⟩ | ⟨ha, hb⟩ <;> rcases hstep with ⟨h1, h2⟩ | ⟨h1, h2⟩
-              · exact Or.inl ⟨h1.trans ha, h2.trans hb⟩
-              · exact Or.inr ⟨h1.trans hb, h2.trans ha⟩
-              · exact Or.inr ⟨h1.trans ha, h2.trans hb⟩
-              · exact Or.inl ⟨h1.trans hb, h2.trans ha⟩
-            · rcases hprev with ⟨ha, hb⟩ | ⟨ha, hb⟩ <;> rcases hstep with ⟨h1, h2⟩ | ⟨h1, h2⟩
-              · exact Or.inl ⟨h1.trans ha, h2.trans hb⟩
-              · exact Or.inr ⟨h1.trans hb, h2.trans ha⟩
-              · exact Or.inr ⟨h1.trans ha, h2.trans hb⟩
-              · exact Or.inl ⟨h1.trans hb, h2.trans ha⟩
-      let sw : Fin (n - 2) → Bool := fun m =>
-        if (m.val + 2) % 2 = 0 then
-          decide (p ⟨m.val + 2, by omega⟩ ⟨0, by omega⟩ = π 1)
-        else
-          decide (p ⟨m.val + 2, by omega⟩ ⟨0, by omega⟩ = π 3)
-      refine ⟨(π, sw), mem_univ _, ?_⟩
+            obtain ⟨b, -, h0, h1⟩ := ih m' (by omega) (by omega)
+            rcases pairNoClash_vert_step hnc ⟨m', by omega⟩ ⟨m' + 1, by omega⟩ ⟨m' + 2, hm⟩ rfl rfl
+              ⟨0, by omega⟩ ⟨1, by omega⟩ rfl with ⟨e0, e1⟩ | ⟨e0, e1⟩
+            · exact ⟨b, fun h => absurd h (by omega), by rw [e0, h0]; simp, by rw [e1, h1]; simp⟩
+            · exact ⟨!b, fun h => absurd h (by omega), by rw [e0, h1]; cases b <;> simp,
+                by rw [e1, h0]; cases b <;> simp⟩
+      choose B hB0 hB using hrow
+      refine ⟨(π, fun m => B (m.val + 2) (by omega)), mem_univ _, ?_⟩
       funext i j
+      have hsh : sh (fun m => B (m.val + 2) (by omega)) i = (B i.val i.isLt).toNat := by
+        obtain ⟨_ | _ | m, hi⟩ := i <;> simp [sh, hB0]
+      have := Bool.toNat_le (B i.val i.isLt)
+      obtain ⟨h0, h1⟩ := hB i.val i.isLt
+      simp only [build, hsh]
       rw [rowPer_mod2 hk hr i j]
-      dsimp [build]
-      have hp_i := hrow_pair i.val i.isLt
-      have h01 : π 0 ≠ π 1 := π.injective.ne (by decide)
-      have h23 : π 2 ≠ π 3 := π.injective.ne (by decide)
-      by_cases hi2 : 2 ≤ i.val
-      · simp only [hi2, ↓reduceDIte]
-        have hidx : (⟨i.val - 2 + 2, by omega⟩ : Fin n) = i := by ext; dsimp; omega
-        dsimp [sw]
-        simp only [show i.val - 2 + 2 = i.val by omega, hidx]
-        by_cases he : i.val % 2 = 0
-        · simp only [he, ↓reduceIte] at hp_i ⊢
-          rcases hp_i with ⟨ha, hb⟩ | ⟨ha, hb⟩
-          · have hne : p i ⟨0, by omega⟩ ≠ π 1 := by rw [ha]; exact h01
-            simp only [hne, decide_false, Bool.xor_false]
-            by_cases hj : j.val % 2 = 1
-            · simp [hj, hb]
-            · have hj0 : j.val % 2 = 0 := by omega
-              simp [hj, hj0, ha]
-          · simp only [ha, decide_true, Bool.xor_true]
-            by_cases hj : j.val % 2 = 1
-            · simp [hj, hb]
-            · have hj0 : j.val % 2 = 0 := by omega
-              simp [hj, hj0, ha]
-        · simp only [he, ↓reduceIte] at hp_i ⊢
-          rcases hp_i with ⟨ha, hb⟩ | ⟨ha, hb⟩
-          · have hne : p i ⟨0, by omega⟩ ≠ π 3 := by rw [ha]; exact h23
-            simp only [hne, decide_false, Bool.xor_false]
-            by_cases hj : j.val % 2 = 1
-            · simp [hj, hb]
-            · have hj0 : j.val % 2 = 0 := by omega
-              simp [hj, hj0, ha]
-          · simp only [ha, decide_true, Bool.xor_true]
-            by_cases hj : j.val % 2 = 1
-            · simp [hj, hb]
-            · have hj0 : j.val % 2 = 0 := by omega
-              simp [hj, hj0, ha]
-      · simp only [hi2, ↓reduceDIte, Bool.xor_false]
-        have hi01 : i.val = 0 ∨ i.val = 1 := by omega
-        rcases hi01 with hi0 | hi1
-        · have heq : i = ⟨0, by omega⟩ := Fin.ext hi0
-          rw [heq]
-          by_cases hj : j.val % 2 = 1
-          · simp [hj, hπ1]
-          · have hj0 : j.val % 2 = 0 := by omega
-            simp [hj0, hπ0]
-        · have heq : i = ⟨1, by omega⟩ := Fin.ext hi1
-          rw [heq]
-          by_cases hj : j.val % 2 = 1
-          · simp [hj, hπ3]
-          · have hj0 : j.val % 2 = 0 := by omega
-            simp [hj0, hπ2]
+      rcases Nat.mod_two_eq_zero_or_one j.val with hj | hj
+      · rw [show (⟨j.val % 2, by omega⟩ : Fin k) = ⟨0, by omega⟩ from Fin.ext hj, h0]
+        congr 1; simp only [Fin.mk.injEq]; omega
+      · rw [show (⟨j.val % 2, by omega⟩ : Fin k) = ⟨1, by omega⟩ from Fin.ext hj, h1]
+        congr 1; simp only [Fin.mk.injEq]; omega
   rw [hcard]
   simp [Fintype.card_perm]
   decide
@@ -1063,63 +785,34 @@ lemma card_pairNoClash_colPer (n k : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
         fun i j hi => hr j i hi⟩
   rw [htr, card_pairNoClash_rowPer k n hk hn]
 
+-- shorter proof of `card_pairNoClash_bothPer` adapted from merged proofs/oeis-a233167.lean
 lemma card_pairNoClash_bothPer (n k : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
     ((Finset.univ : Finset (Fin n → Fin k → Fin 4)).filter
       (fun p => pairNoClash p ∧ RowPer p ∧ ColPer p)).card = 24 := by
   let build : Equiv.Perm (Fin 4) → (Fin n → Fin k → Fin 4) := fun π i j =>
-    if i.val % 2 = 0 then
-      if j.val % 2 = 0 then π 0 else π 1
-    else
-      if j.val % 2 = 0 then π 2 else π 3
-  have hbuild_ok : ∀ π, pairNoClash (build π) ∧ RowPer (build π) ∧ ColPer (build π) := by
-    intro π
-    refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-    · intro i j₁ j₂ hj
-      dsimp [build]
-      have hmod : (j₁.val % 2 = 0 ∧ j₂.val % 2 ≠ 0) ∨ (j₁.val % 2 ≠ 0 ∧ j₂.val % 2 = 0) := by omega
-      by_cases he : i.val % 2 = 0 <;> rcases hmod with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;>
-        simp [he, h1, h2, π.injective.ne_iff]
-    · intro i₁ i₂ j hi
-      dsimp [build]
-      have hmod : (i₁.val % 2 = 0 ∧ i₂.val % 2 ≠ 0) ∨ (i₁.val % 2 ≠ 0 ∧ i₂.val % 2 = 0) := by omega
-      by_cases he : j.val % 2 = 0 <;> rcases hmod with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;>
-        simp [he, h1, h2, π.injective.ne_iff]
-    · intro i₁ i₂ j₁ j₂ hi _
-      dsimp [build]
-      have hmod : (i₁.val % 2 = 0 ∧ i₂.val % 2 ≠ 0) ∨ (i₁.val % 2 ≠ 0 ∧ i₂.val % 2 = 0) := by omega
-      rcases hmod with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> simp only [h1, h2, ↓reduceIte] <;>
-        split_ifs <;> exact π.injective.ne (by decide)
-    · intro i₁ i₂ j₁ j₂ hi _
-      dsimp [build]
-      have hmod : (i₁.val % 2 = 0 ∧ i₂.val % 2 ≠ 0) ∨ (i₁.val % 2 ≠ 0 ∧ i₂.val % 2 = 0) := by omega
-      rcases hmod with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> simp only [h1, h2, ↓reduceIte] <;>
-        split_ifs <;> exact π.injective.ne (by decide)
-    · intro i j hj; dsimp [build]; simp [show (j.val + 2) % 2 = j.val % 2 by omega]
-    · intro i j hi; dsimp [build]; simp [show (i.val + 2) % 2 = i.val % 2 by omega]
+    π ⟨2 * (i.val % 2) + j.val % 2, by omega⟩
   have hcard : ((Finset.univ : Finset (Fin n → Fin k → Fin 4)).filter
       (fun p => pairNoClash p ∧ RowPer p ∧ ColPer p)).card =
       (Finset.univ : Finset (Equiv.Perm (Fin 4))).card := by
     symm
     refine Finset.card_bij (fun π _ => build π) ?_ ?_ ?_
-    · intro π _; simp [hbuild_ok π]
+    · intro π _
+      simp only [mem_filter, mem_univ, true_and]
+      refine ⟨⟨?_, ?_, ?_, ?_⟩, fun i j hj => ?_, fun i j hi => ?_⟩ <;> intros <;>
+        simp only [build, π.injective.ne_iff, π.injective.eq_iff, ne_eq, Fin.mk.injEq] <;> omega
     · intro π₁ _ π₂ _ h
-      apply Equiv.ext; intro c
-      fin_cases c
-      · have := congrFun (congrFun h ⟨0, by omega⟩) ⟨0, by omega⟩; simpa [build] using this
-      · have := congrFun (congrFun h ⟨0, by omega⟩) ⟨1, by omega⟩; simpa [build] using this
-      · have := congrFun (congrFun h ⟨1, by omega⟩) ⟨0, by omega⟩; simpa [build] using this
-      · have := congrFun (congrFun h ⟨1, by omega⟩) ⟨1, by omega⟩; simpa [build] using this
+      refine Equiv.ext fun c => ?_
+      have := congrFun (congrFun h ⟨c.val / 2, by omega⟩) ⟨c.val % 2, by omega⟩
+      fin_cases c <;> simpa [build] using this
     · intro p hp
       simp only [mem_filter, mem_univ, true_and] at hp
       rcases hp with ⟨hnc, hr, hc⟩
-      let π := topLeftPerm hn hk p hnc
-      refine ⟨π, mem_univ _, ?_⟩
+      refine ⟨topLeftPerm hn hk p hnc, mem_univ _, ?_⟩
       funext i j
       rw [colPer_mod2 hn hc i j, rowPer_mod2 hk hr ⟨i.val % 2, by omega⟩ j]
-      dsimp [build]
       have hi : i.val % 2 = 0 ∨ i.val % 2 = 1 := by omega
       have hj : j.val % 2 = 0 ∨ j.val % 2 = 1 := by omega
-      rcases hi with hi | hi <;> rcases hj with hj | hj <;> simp [hi, hj, π, topLeftPerm]
+      rcases hi with hi | hi <;> rcases hj with hj | hj <;> simp [build, hi, hj, topLeftPerm]
   rw [hcard]
   simp [Fintype.card_perm]
   decide

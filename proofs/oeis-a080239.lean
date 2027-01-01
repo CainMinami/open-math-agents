@@ -1,38 +1,37 @@
 import OMAStatements.S_oeis_a080239
-import Mathlib
 
-open OMA.S_oeis_a080239 in
+-- Credit: @YevhenDiachenko0 (original proof), @hb6026-blip (product shift).
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/1766c459142ecfafaaf2ca916ca61a74f65544d1/proofs/oeis-a080239.lean
+-- Gary Detlefs's formula, OEIS A080239. Moving both Fibonacci indices
+-- forward by two adds F(n+4) to the product in every residue class.
+open Nat Finset OMA.S_oeis_a080239
+
+set_option maxHeartbeats 800000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a080239.main := by
-  have st (N : ℕ) : a (N+4) = a N + Nat.fib (N+4) := by
-    unfold a
-    rw [show (N+4)/4+1 = N/4+1+1 by omega, Finset.sum_range_succ']
-    congr 1
-    exact Finset.sum_congr rfl fun j _ => by congr 1; omega
-  have K (m : ℕ) : a (4*m) = Nat.fib (2*m+2) * Nat.fib (2*m) ∧
-      a (4*m+1) = Nat.fib (2*m+2) * Nat.fib (2*m+1) ∧ a (4*m+2) = Nat.fib (2*m+2) ^ 2 ∧
-      a (4*m+3) + 1 = Nat.fib (2*m+4) * Nat.fib (2*m+1) := by
-    induction m with
-    | zero => decide
-    | succ m ih =>
-      have t0 : a (4*m+4) = a (4*m) +
-          Nat.fib (2*m+1+1) * (2*Nat.fib (2*m+1) + Nat.fib (2*m+1+1)) := by
-        rw [st, show 4*m+4 = 2*(2*m+1)+2 by ring, Nat.fib_two_mul_add_two]
-      have t1 : a (4*m+1+4) = a (4*m+1) + (Nat.fib (2*m+2+1)^2 + Nat.fib (2*m+2)^2) := by
-        rw [st, show 4*m+1+4 = 2*(2*m+2)+1 by ring, Nat.fib_two_mul_add_one]
-      have t2 : a (4*m+2+4) = a (4*m+2) +
-          Nat.fib (2*m+2+1) * (2*Nat.fib (2*m+2) + Nat.fib (2*m+2+1)) := by
-        rw [st, show 4*m+2+4 = 2*(2*m+2)+2 by ring, Nat.fib_two_mul_add_two]
-      have t3 : a (4*m+3+4) = a (4*m+3) + (Nat.fib (2*m+3+1)^2 + Nat.fib (2*m+3)^2) := by
-        rw [st, show 4*m+3+4 = 2*(2*m+3)+1 by ring, Nat.fib_two_mul_add_one]
-      simp only [mul_add, mul_one, add_assoc, Nat.reduceAdd, Nat.fib_add_two]
-        at t0 t1 t2 t3 ih ⊢
-      obtain ⟨h0, h1, h2, h3⟩ := ih
-      refine ⟨by linarith, by linarith, by linarith, by linarith⟩
-  have P (m r : ℕ) (h : r < 4) : p (4*m+r) = 2*m+2+2*(r/3) := by
-    unfold p
-    omega
-  intro n _
-  obtain ⟨m, r, hr, rfl⟩ : ∃ m r, r < 4 ∧ n = 4*m+r := ⟨n/4, n%4, by omega⟩
-  obtain ⟨h0, h1, h2, h3⟩ := K m
-  rw [P m r hr]
-  interval_cases r <;> simp [q, pow_two, add_assoc, *] <;> omega
+  intro n hn
+  clear hn
+  suffices a n + (if n%4=3 then 1 else 0) = fib (p n) * fib (p n-q n) by
+    rw [← this, Nat.add_sub_cancel]
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    by_cases b : n < 4
+    · interval_cases n <;> decide
+    obtain ⟨n, rfl⟩ : ∃ m, n = m + 4 := ⟨n-4, by omega⟩
+    have s : a (n+4) = a n + fib (n+4) := by
+      unfold a
+      rw [show (n+4)/4 = n/4+1 by omega, sum_range_succ']
+      congr 1
+      apply sum_congr rfl
+      intros
+      congr 1
+      omega
+    have e : p n+1+(p n-q n)+1 = n+4 ∧ q n ≤ p n := by
+      have h : n%4=0 ∨ n%4=1 ∨ n%4=2 ∨ n%4=3 := by omega
+      rcases h with h|h|h|h <;> simp [q,h,p] <;> omega
+    have r : (n+4)%4 = n%4 := by omega
+    rw [s, add_right_comm, r, ih n (by omega),
+      show p (n+4) = p n + 2 by unfold p; omega,
+      show q (n+4) = q n by unfold q; rw [r],
+      show p n+2-q n = p n-q n+2 by omega, ← e.1, fib_add]
+    simp only [add_assoc, reduceAdd, fib_add_two]
+    ring

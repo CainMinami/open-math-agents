@@ -1,5 +1,6 @@
 import OMAStatements.S_mo_263218
 import Mathlib
+open Finset
 
 open OMA.S_mo_263218
 
@@ -13,7 +14,7 @@ lemma sd_empty {α : Type*} [DecidableEq α] (X : Finset α) : sd X ∅ = X.card
 
 lemma sd_sub {α : Type*} [DecidableEq α] {Y S : Finset α} (h : Y ⊆ S) :
     sd Y S = S.card - Y.card := by
-  simp [sd, Finset.sdiff_eq_empty_iff_subset.mpr h, Finset.card_sdiff_of_subset h]
+  simp [sd, sdiff_eq_empty_iff_subset.2 h, card_sdiff_of_subset h]
 
 /-- Key lemma: in a perfect radius-2 family containing ∅, the codeword near a 3-set T
 has size 5 and contains T. -/
@@ -34,15 +35,15 @@ lemma key {α : Type*} [DecidableEq α] (C : Set (Finset α))
     by_contra hlt
     by_cases h2 : S.card ≤ 2
     · exact nb S h2 (by simp [sd])
-    · obtain ⟨Y, hYS, hYc⟩ := Finset.exists_subset_card_eq (s := S) (n := 2) (by omega)
+    · obtain ⟨Y, hYS, hYc⟩ := exists_subset_card_eq (s := S) (n := 2) (by omega)
       exact nb Y (by omega) (by rw [sd_sub hYS]; omega)
-  have a1 := Finset.card_sdiff_add_card_inter S T
-  have a2 := Finset.card_sdiff_add_card_inter T S
-  rw [Finset.inter_comm] at a2
+  have a1 := card_sdiff_add_card_inter S T
+  have a2 := card_sdiff_add_card_inter T S
+  rw [inter_comm] at a2
   unfold sd at hd
   have hTS : (T \ S).card = 0 := by omega
   refine ⟨?_, by omega⟩
-  rw [Finset.card_eq_zero, Finset.sdiff_eq_empty_iff_subset] at hTS
+  rw [card_eq_zero, sdiff_eq_empty_iff_subset] at hTS
   exact hTS
 
 /-- No perfect radius-2 family of subsets of a 90-element type. -/
@@ -50,33 +51,27 @@ lemma noFam (C : Set (Finset (Fin 90)))
     (hC : ∀ X : Finset (Fin 90), ∃! S, S ∈ C ∧ sd X S ≤ 2) (h0 : (∅ : Finset (Fin 90)) ∈ C) :
     False := by
   classical
-  let a : Fin 90 := 0
-  let b : Fin 90 := 1
-  let T : Fin 90 → Finset (Fin 90) := fun j => {a, b, j}
-  let f : Fin 90 → Finset (Fin 90) := fun j => Classical.choose (hC (T j))
+  let A : Finset (Fin 90) := {0, 1}
+  let J := univ \ A
+  let T := fun j => insert j A
+  let f := fun j => Classical.choose (hC (T j))
   have hf : ∀ j, f j ∈ C ∧ sd (T j) (f j) ≤ 2 := fun j => (Classical.choose_spec (hC (T j))).1
   have hfu : ∀ j S, S ∈ C ∧ sd (T j) S ≤ 2 → S = f j :=
     fun j => (Classical.choose_spec (hC (T j))).2
-  let J : Finset (Fin 90) := (Finset.univ \ {a, b})
+  have hA : A.card = 2 := by decide
   have hJ : J.card = 88 := by decide
-  have hTc : ∀ j ∈ J, (T j).card = 3 := by
-    intro j hj
-    have : j ≠ a ∧ j ≠ b := by simpa [J] using hj
-    simp [T, Finset.card_insert_of_notMem, a, b, this.1.symm, this.2.symm]
+  have hTc ⦃j⦄ (hj : j ∈ J) : (T j).card = 3 := by
+    rw [card_insert_of_notMem (mem_sdiff.1 hj).2, hA]
   have hk : ∀ j ∈ J, T j ⊆ f j ∧ (f j).card = 5 := fun j hj =>
-    key C hC h0 (T j) (f j) (hTc j hj) (hf j).1 (hf j).2
+    key C hC h0 (T j) (f j) (hTc hj) (hf j).1 (hf j).2
   have fib : ∀ S ∈ J.image f, (J.filter (fun j => f j = S)).card = 3 := by
     intro S hS
-    obtain ⟨j0, hj0, rfl⟩ := Finset.mem_image.mp hS
+    obtain ⟨j0, hj0, rfl⟩ := mem_image.1 hS
     obtain ⟨hsub, hcard⟩ := hk j0 hj0
-    have hab : {a, b} ⊆ f j0 := by
-      intro x hx
-      apply hsub
-      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-      rcases hx with rfl | rfl <;> simp [T]
-    have : J.filter (fun j => f j = f j0) = f j0 \ {a, b} := by
+    have hab : A ⊆ f j0 := (subset_insert _ _).trans hsub
+    have : J.filter (fun j => f j = f j0) = f j0 \ A := by
       ext j
-      simp only [Finset.mem_filter, Finset.mem_sdiff]
+      simp only [mem_filter, mem_sdiff]
       constructor
       · rintro ⟨hj, hfj⟩
         refine ⟨?_, by simpa [J] using hj⟩
@@ -87,18 +82,10 @@ lemma noFam (C : Set (Finset (Fin 90)))
         symm
         apply hfu j
         refine ⟨(hf j0).1, ?_⟩
-        have hsub' : T j ⊆ f j0 := by
-          intro x hx
-          simp only [T, Finset.mem_insert, Finset.mem_singleton] at hx
-          rcases hx with rfl | rfl | rfl
-          · exact hab (by simp)
-          · exact hab (by simp)
-          · exact hj
-        rw [sd_sub hsub', hcard, hTc j hjJ]
-    rw [this, Finset.card_sdiff_of_subset hab, hcard]
-    decide
-  have hsum := Finset.card_eq_sum_card_image f J
-  rw [Finset.sum_congr rfl fib, Finset.sum_const, hJ, smul_eq_mul] at hsum
+        rw [sd_sub (insert_subset_iff.2 ⟨hj, hab⟩), hcard, hTc hjJ]
+    rw [this, card_sdiff_of_subset hab, hcard, hA]
+  have hsum := card_eq_sum_card_image f J
+  rw [sum_congr rfl fib, sum_const, hJ, smul_eq_mul] at hsum
   omega
 
 end MO263218
@@ -112,11 +99,11 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_263218.main) := by
   have hφd : ∀ X S, hammingDist (φ X) (φ S) = sd X S := by
     intro X S
     unfold hammingDist sd
-    rw [← Finset.card_union_of_disjoint (Finset.disjoint_left.mpr (fun i h1 h2 => by simp_all))]
+    rw [← card_union_of_disjoint (disjoint_left.2 (fun i h1 h2 => by simp_all))]
     congr 1
     ext i
     by_cases hX : i ∈ X <;> by_cases hS : i ∈ S <;> simp [φ, hX, hS]
-  have hφs : ∀ x, φ (Finset.univ.filter (fun i => x i ≠ c0 i)) = x := by
+  have hφs : ∀ x, φ (univ.filter (fun i => x i ≠ c0 i)) = x := by
     intro x; funext i
     cases h1 : x i <;> cases h2 : c0 i <;> simp [φ, h1, h2]
   have hφi : Function.Injective φ := by
@@ -127,7 +114,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_263218.main) := by
   apply noFam {S | φ S ∈ C}
   · intro X
     obtain ⟨c, ⟨hc, hcd⟩, hcu⟩ := hC (φ X)
-    refine ⟨Finset.univ.filter (fun i => c i ≠ c0 i), ⟨?_, ?_⟩, ?_⟩
+    refine ⟨univ.filter (fun i => c i ≠ c0 i), ⟨?_, ?_⟩, ?_⟩
     · show φ _ ∈ C; rw [hφs]; exact hc
     · rw [← hφd, hφs]; exact hcd
     · rintro S ⟨hS, hSd⟩

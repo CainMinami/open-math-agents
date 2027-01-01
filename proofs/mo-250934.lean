@@ -1,4 +1,7 @@
 import OMAStatements.S_mo_250934
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/870db7f363118210079d79f4c1e8d6580bbbb956/proofs/mo-250934.lean
+-- Source: emcozzo, https://mathoverflow.net/questions/250934
+open OMA.S_mo_250934
 
 open Matrix Polynomial
 open scoped Matrix
@@ -9,19 +12,19 @@ namespace OMA_mo_250934
 
 private lemma blockWt_pos {N m : ℕ} {π : Fin N → Fin m} (hπ : Function.Surjective π)
     {w : Fin N → ℝ} (hw : ∀ v, 0 < w v) (i : Fin m) :
-    0 < OMA.S_mo_250934.blockWt π w i := by
+    0 < blockWt π w i := by
   obtain ⟨v₀, hv₀⟩ := hπ i
-  unfold OMA.S_mo_250934.blockWt
+  unfold blockWt
   exact Finset.sum_pos' (fun v _ => (hw v).le)
     ⟨v₀, Finset.mem_filter.mpr ⟨Finset.mem_univ v₀, hv₀⟩, hw v₀⟩
 
 private lemma charMat_transpose_mul_diag_mul_charMat {N m : ℕ} (π : Fin N → Fin m)
     (w : Fin N → ℝ) :
-    (OMA.S_mo_250934.charMat π)ᵀ * Matrix.diagonal w * OMA.S_mo_250934.charMat π =
-      Matrix.diagonal (OMA.S_mo_250934.blockWt π w) := by
+    (charMat π)ᵀ * Matrix.diagonal w * charMat π =
+      Matrix.diagonal (blockWt π w) := by
   ext i j
   simp only [Matrix.mul_apply, Matrix.transpose_apply, Matrix.diagonal_apply,
-    OMA.S_mo_250934.charMat, Matrix.of_apply, OMA.S_mo_250934.blockWt]
+    charMat, Matrix.of_apply, blockWt]
   by_cases hij : i = j
   · subst hij
     rw [if_pos rfl, Finset.sum_filter]
@@ -33,104 +36,94 @@ private lemma charMat_transpose_mul_diag_mul_charMat {N m : ℕ} (π : Fin N →
     · simp [hv, hij]
     · simp [hv]
 
+private lemma sqrt_diag_sq {n : ℕ} {w : Fin n → ℝ} (hw : ∀ i, 0 < w i) :
+    Matrix.diagonal (fun i => Real.sqrt (w i)) *
+      Matrix.diagonal (fun i => Real.sqrt (w i)) = Matrix.diagonal w := by
+  rw [Matrix.diagonal_mul_diagonal]
+  congr 1
+  ext i
+  exact Real.mul_self_sqrt (hw i).le
+
+private lemma sqrt_diag_cancel {n : ℕ} {w : Fin n → ℝ} (hw : ∀ i, 0 < w i) :
+    Matrix.diagonal (fun i => (Real.sqrt (w i))⁻¹) *
+      Matrix.diagonal (fun i => Real.sqrt (w i)) = 1 := by
+  rw [Matrix.diagonal_mul_diagonal]
+  ext i j
+  by_cases hij : i = j
+  · subst hij
+    simp [inv_mul_cancel₀ (Real.sqrt_ne_zero'.mpr (hw i))]
+  · simp [hij]
+
 private lemma P_W_transpose_mul_P_W {N m : ℕ} {π : Fin N → Fin m} (hπ : Function.Surjective π)
     {w : Fin N → ℝ} (hw : ∀ v, 0 < w v) :
-    (OMA.S_mo_250934.P_W π w)ᵀ * OMA.S_mo_250934.P_W π w = 1 := by
-  unfold OMA.S_mo_250934.P_W
+    (P_W π w)ᵀ * P_W π w = 1 := by
+  unfold P_W
   rw [Matrix.transpose_mul, Matrix.transpose_mul, Matrix.diagonal_transpose,
     Matrix.diagonal_transpose, ← Matrix.mul_assoc]
-  have hW : Matrix.diagonal (fun v => Real.sqrt (w v)) *
-      Matrix.diagonal (fun v => Real.sqrt (w v)) = Matrix.diagonal w := by
-    rw [Matrix.diagonal_mul_diagonal]
-    congr 1
-    ext v
-    exact Real.mul_self_sqrt (hw v).le
+  have hW := sqrt_diag_sq hw
   calc
-    _ = Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) *
-            ((OMA.S_mo_250934.charMat π)ᵀ *
+    _ = Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) *
+            ((charMat π)ᵀ *
               (Matrix.diagonal (fun v => Real.sqrt (w v)) *
                 Matrix.diagonal (fun v => Real.sqrt (w v))) *
-              OMA.S_mo_250934.charMat π) *
-            Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
+              charMat π) *
+            Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) := by
           simp only [Matrix.mul_assoc]
-    _ = Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) *
-          Matrix.diagonal (OMA.S_mo_250934.blockWt π w) *
-          Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
+    _ = Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) *
+          Matrix.diagonal (blockWt π w) *
+          Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) := by
           rw [hW, charMat_transpose_mul_diag_mul_charMat]
     _ = 1 := by
-          rw [Matrix.diagonal_mul_diagonal, Matrix.diagonal_mul_diagonal]
-          ext i j
-          by_cases hij : i = j
-          · subst hij
-            have hpos := blockWt_pos hπ hw i
-            have hsq : Real.sqrt (OMA.S_mo_250934.blockWt π w i) ≠ 0 :=
-              Real.sqrt_ne_zero'.mpr hpos
-            simp only [Matrix.diagonal_apply_eq, Matrix.one_apply_eq]
-            calc
-              (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹ * OMA.S_mo_250934.blockWt π w i *
-                  (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹
-                  = (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹ *
-                      (Real.sqrt (OMA.S_mo_250934.blockWt π w i) *
-                        Real.sqrt (OMA.S_mo_250934.blockWt π w i)) *
-                      (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹ := by
-                    rw [Real.mul_self_sqrt hpos.le]
-              _ = 1 := by field_simp [hsq]
-          · simp [hij]
+          have hb := blockWt_pos hπ hw
+          rw [← sqrt_diag_sq hb, ← Matrix.mul_assoc, sqrt_diag_cancel hb, Matrix.one_mul]
+          simpa only [Matrix.transpose_mul, Matrix.diagonal_transpose, Matrix.transpose_one]
+            using congrArg Matrix.transpose (sqrt_diag_cancel hb)
 
 private lemma symQuotMat_eq_conj_quotMat {N m : ℕ} {π : Fin N → Fin m}
     (hπ : Function.Surjective π) {w : Fin N → ℝ} (hw : ∀ v, 0 < w v)
     (M : Matrix (Fin N) (Fin N) ℝ) :
-    OMA.S_mo_250934.symQuotMat π w M =
-      Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i)) *
-        OMA.S_mo_250934.quotMat π w M *
-        Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
-  unfold OMA.S_mo_250934.symQuotMat OMA.S_mo_250934.P_W OMA.S_mo_250934.quotMat
+    symQuotMat π w M =
+      Matrix.diagonal (fun i => Real.sqrt (blockWt π w i)) *
+        quotMat π w M *
+        Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) := by
+  unfold symQuotMat P_W quotMat
   rw [Matrix.transpose_mul, Matrix.transpose_mul, Matrix.diagonal_transpose,
     Matrix.diagonal_transpose, ← Matrix.mul_assoc]
-  have hW1 : Matrix.diagonal (fun v => Real.sqrt (w v)) *
-      Matrix.diagonal (fun v => Real.sqrt (w v)) = Matrix.diagonal w := by
-    rw [Matrix.diagonal_mul_diagonal]
-    congr 1; ext v; exact Real.mul_self_sqrt (hw v).le
-  have hW2 : Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) *
-      Matrix.diagonal (fun v => Real.sqrt (w v)) = 1 := by
-    rw [Matrix.diagonal_mul_diagonal]
-    ext v u
-    by_cases hvu : v = u
-    · subst hvu; simp [inv_mul_cancel₀ (Real.sqrt_ne_zero'.mpr (hw v))]
-    · simp [hvu]
-  have hD : Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i)) *
-      Matrix.diagonal (fun i => (OMA.S_mo_250934.blockWt π w i)⁻¹) =
-      Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
+  have hW1 := sqrt_diag_sq hw
+  have hW2 := sqrt_diag_cancel hw
+  have hD : Matrix.diagonal (fun i => Real.sqrt (blockWt π w i)) *
+      Matrix.diagonal (fun i => (blockWt π w i)⁻¹) =
+      Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) := by
     rw [Matrix.diagonal_mul_diagonal]
     congr 1
     ext i
     have hpos := blockWt_pos hπ hw i
-    have hsq : Real.sqrt (OMA.S_mo_250934.blockWt π w i) ≠ 0 := Real.sqrt_ne_zero'.mpr hpos
+    have hsq : Real.sqrt (blockWt π w i) ≠ 0 := Real.sqrt_ne_zero'.mpr hpos
     calc
-      Real.sqrt (OMA.S_mo_250934.blockWt π w i) * (OMA.S_mo_250934.blockWt π w i)⁻¹
-          = Real.sqrt (OMA.S_mo_250934.blockWt π w i) *
-              (Real.sqrt (OMA.S_mo_250934.blockWt π w i) *
-                Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹ := by
+      Real.sqrt (blockWt π w i) * (blockWt π w i)⁻¹
+          = Real.sqrt (blockWt π w i) *
+              (Real.sqrt (blockWt π w i) *
+                Real.sqrt (blockWt π w i))⁻¹ := by
             rw [Real.mul_self_sqrt hpos.le]
-      _ = (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹ := by field_simp [hsq]
+      _ = (Real.sqrt (blockWt π w i))⁻¹ := by field_simp [hsq]
   calc
-    _ = Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) *
-            (OMA.S_mo_250934.charMat π)ᵀ *
+    _ = Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) *
+            (charMat π)ᵀ *
             (Matrix.diagonal (fun v => Real.sqrt (w v)) *
               Matrix.diagonal (fun v => Real.sqrt (w v))) * M *
             (Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) *
               Matrix.diagonal (fun v => Real.sqrt (w v))) *
-            OMA.S_mo_250934.charMat π *
-            Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
+            charMat π *
+            Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) := by
           simp only [Matrix.mul_assoc]
-    _ = Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) *
-          (OMA.S_mo_250934.charMat π)ᵀ * Matrix.diagonal w * M * OMA.S_mo_250934.charMat π *
-          Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
+    _ = Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) *
+          (charMat π)ᵀ * Matrix.diagonal w * M * charMat π *
+          Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) := by
           rw [hW1, hW2, Matrix.mul_one]
-    _ = Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i)) *
-          (Matrix.diagonal (fun i => (OMA.S_mo_250934.blockWt π w i)⁻¹) *
-            (OMA.S_mo_250934.charMat π)ᵀ * Matrix.diagonal w * M * OMA.S_mo_250934.charMat π) *
-          Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
+    _ = Matrix.diagonal (fun i => Real.sqrt (blockWt π w i)) *
+          (Matrix.diagonal (fun i => (blockWt π w i)⁻¹) *
+            (charMat π)ᵀ * Matrix.diagonal w * M * charMat π) *
+          Matrix.diagonal (fun i => (Real.sqrt (blockWt π w i))⁻¹) := by
           rw [← hD]; simp only [Matrix.mul_assoc]
 
 private lemma charpoly_conj_of_inv {n : ℕ} {A P Q : Matrix (Fin n) (Fin n) ℝ}
@@ -160,18 +153,18 @@ private lemma eval₂_charpoly_eq_det {n : ℕ} {K : Type*} [Field K] (f : ℝ �
 
 private lemma charMat_mulVec_injective {N m : ℕ} {π : Fin N → Fin m}
     (hπ : Function.Surjective π) :
-    Function.Injective (OMA.S_mo_250934.charMat π).mulVec := by
+    Function.Injective (charMat π).mulVec := by
   intro x y hxy
   ext i
   obtain ⟨v, hv⟩ := hπ i
   have h1 := congrFun hxy v
-  simp only [Matrix.mulVec, dotProduct, OMA.S_mo_250934.charMat, Matrix.of_apply, hv] at h1
+  simp only [Matrix.mulVec, dotProduct, charMat, Matrix.of_apply, hv] at h1
   simpa using h1
 
 private lemma part1_equitable (N m : ℕ) (π : Fin N → Fin m) (hπ : Function.Surjective π)
     (M : Matrix (Fin N) (Fin N) ℝ) (Q : Matrix (Fin m) (Fin m) ℝ)
-    (heq : M * OMA.S_mo_250934.charMat π = OMA.S_mo_250934.charMat π * Q) :
-    Q = OMA.S_mo_250934.quotMat π (fun _ => 1) M ∧
+    (heq : M * charMat π = charMat π * Q) :
+    Q = quotMat π (fun _ => 1) M ∧
     Q.charpoly ∣ M.charpoly ∧
     (∀ lam : ℝ, (Q - lam • (1 : Matrix (Fin m) (Fin m) ℝ)).det = 0 →
       (M - lam • (1 : Matrix (Fin N) (Fin N) ℝ)).det = 0) ∧
@@ -179,41 +172,29 @@ private lemma part1_equitable (N m : ℕ) (π : Fin N → Fin m) (hπ : Function
       (Q.map Complex.ofReal - lam • (1 : Matrix (Fin m) (Fin m) ℂ)).det = 0 →
       (M.map Complex.ofReal - lam • (1 : Matrix (Fin N) (Fin N) ℂ)).det = 0) ∧
     (∀ (lam : ℝ) (x : Fin m → ℝ), x ≠ 0 → Q *ᵥ x = lam • x →
-      OMA.S_mo_250934.charMat π *ᵥ x ≠ 0 ∧
-      M *ᵥ (OMA.S_mo_250934.charMat π *ᵥ x) = lam • (OMA.S_mo_250934.charMat π *ᵥ x)) := by
-  let S := OMA.S_mo_250934.charMat π
-  have hQ_eq : Q = OMA.S_mo_250934.quotMat π (fun _ => 1) M := by
-    unfold OMA.S_mo_250934.quotMat
-    have h1 : (Sᵀ * Matrix.diagonal (fun _ : Fin N => (1 : ℝ)) * M * S) =
-        Matrix.diagonal (OMA.S_mo_250934.blockWt π (fun _ => 1)) * Q := by
-      calc
-        Sᵀ * Matrix.diagonal (fun _ : Fin N => (1 : ℝ)) * M * S
-            = Sᵀ * Matrix.diagonal (fun _ : Fin N => (1 : ℝ)) * (M * S) := by
-              simp only [Matrix.mul_assoc]
-        _ = Sᵀ * Matrix.diagonal (fun _ : Fin N => (1 : ℝ)) * (S * Q) := by rw [heq]
-        _ = (Sᵀ * Matrix.diagonal (fun _ : Fin N => (1 : ℝ)) * S) * Q := by
-              simp only [Matrix.mul_assoc]
-        _ = Matrix.diagonal (OMA.S_mo_250934.blockWt π (fun _ => 1)) * Q := by
-              rw [charMat_transpose_mul_diag_mul_charMat]
+      charMat π *ᵥ x ≠ 0 ∧
+      M *ᵥ (charMat π *ᵥ x) = lam • (charMat π *ᵥ x)) := by
+  let S := charMat π
+  have hQ_eq : Q = quotMat π (fun _ => 1) M := by
+    let w : Fin N → ℝ := fun _ => 1
+    let D := Matrix.diagonal (fun i => (blockWt π w i)⁻¹)
+    have hw : ∀ v, 0 < w v := fun _ => zero_lt_one
+    have hinv : D * Matrix.diagonal (blockWt π w) = 1 := by
+      unfold D
+      rw [Matrix.diagonal_mul_diagonal]
+      ext i j
+      by_cases hij : i = j
+      · subst hij
+        simp [inv_mul_cancel₀ (blockWt_pos hπ hw i).ne']
+      · simp [hij]
+    symm
     calc
-      Q = 1 * Q := (Matrix.one_mul Q).symm
-      _ = (Matrix.diagonal (fun i => (OMA.S_mo_250934.blockWt π (fun _ => 1) i)⁻¹) *
-            Matrix.diagonal (OMA.S_mo_250934.blockWt π (fun _ => 1))) * Q := by
-            congr 1
-            rw [Matrix.diagonal_mul_diagonal]
-            ext i j
-            by_cases hij : i = j
-            · subst hij
-              have hpos := blockWt_pos hπ (fun _ => zero_lt_one) i
-              simp [inv_mul_cancel₀ hpos.ne']
-            · simp [hij]
-      _ = Matrix.diagonal (fun i => (OMA.S_mo_250934.blockWt π (fun _ => 1) i)⁻¹) *
-            (Matrix.diagonal (OMA.S_mo_250934.blockWt π (fun _ => 1)) * Q) := Matrix.mul_assoc _ _ _
-      _ = Matrix.diagonal (fun i => (OMA.S_mo_250934.blockWt π (fun _ => 1) i)⁻¹) *
-            (Sᵀ * Matrix.diagonal (fun _ : Fin N => (1 : ℝ)) * M * S) := by rw [← h1]
-      _ = Matrix.diagonal (fun i => (OMA.S_mo_250934.blockWt π (fun _ => 1) i)⁻¹) *
-            Sᵀ * Matrix.diagonal (fun _ : Fin N => (1 : ℝ)) * M * S := by
+      _ = D * ((charMat π)ᵀ * Matrix.diagonal w * (M * charMat π)) := by
+            simp only [quotMat, D, w, Matrix.mul_assoc]
+      _ = D * ((charMat π)ᵀ * Matrix.diagonal w * charMat π) * Q := by
+            rw [heq]
             simp only [Matrix.mul_assoc]
+      _ = Q := by rw [charMat_transpose_mul_diag_mul_charMat, hinv, Matrix.one_mul]
   have hdvd : Q.charpoly ∣ M.charpoly := by
     let W_sub : Submodule ℝ (Fin N → ℝ) := LinearMap.range (Matrix.toLin' S)
     obtain ⟨W_comp, hcompl⟩ := Submodule.exists_isCompl W_sub
@@ -436,9 +417,9 @@ private lemma linearIndependent_of_orthonormal_dot {n : ℕ} {ι : Type*} [Finty
 private lemma haemer_interlacing {N m : ℕ} {H : Matrix (Fin N) (Fin N) ℝ}
     (hH : H.IsHermitian) {P : Matrix (Fin N) (Fin m) ℝ} (hP : Pᵀ * P = 1)
     (hB : (Pᵀ * H * P).IsHermitian) (k : Fin m) (hk₁ : k.1 < N) (hk₂ : N - m + k.1 < N) :
-    OMA.S_mo_250934.sortedEigenvalues hH ⟨k.1, hk₁⟩ ≤ OMA.S_mo_250934.sortedEigenvalues hB k ∧
-    OMA.S_mo_250934.sortedEigenvalues hB k ≤
-      OMA.S_mo_250934.sortedEigenvalues hH ⟨N - m + k.1, hk₂⟩ := by
+    sortedEigenvalues hH ⟨k.1, hk₁⟩ ≤ sortedEigenvalues hB k ∧
+    sortedEigenvalues hB k ≤
+      sortedEigenvalues hH ⟨N - m + k.1, hk₂⟩ := by
   let B := Pᵀ * H * P
   let U : Matrix (Fin N) (Fin N) ℝ := hH.eigenvectorUnitary
   let V : Matrix (Fin m) (Fin m) ℝ := hB.eigenvectorUnitary
@@ -446,8 +427,8 @@ private lemma haemer_interlacing {N m : ℕ} {H : Matrix (Fin N) (Fin N) ℝ}
   obtain ⟨_, hV2, hB_eq⟩ := real_spectral_orth hB
   let σH := Tuple.sort hH.eigenvalues
   let σB := Tuple.sort hB.eigenvalues
-  let lam := OMA.S_mo_250934.sortedEigenvalues hH
-  let mu := OMA.S_mo_250934.sortedEigenvalues hB
+  let lam := sortedEigenvalues hH
+  let mu := sortedEigenvalues hB
   have hlam_mono : Monotone lam := Tuple.monotone_sort hH.eigenvalues
   have hmu_mono : Monotone mu := Tuple.monotone_sort hB.eigenvalues
   let v : Fin N → (Fin N → ℝ) := fun r => U *ᵥ Pi.single (σH r) 1
@@ -480,7 +461,7 @@ private lemma haemer_interlacing {N m : ℕ} {H : Matrix (Fin N) (Fin N) ℝ}
     exact hu_orth i j
   have hHv : ∀ r : Fin N, H *ᵥ v r = lam r • v r := by
     intro r
-    dsimp only [v, lam, OMA.S_mo_250934.sortedEigenvalues, Function.comp_apply]
+    dsimp only [v, lam, sortedEigenvalues, Function.comp_apply]
     have hH_mul : H *ᵥ (U *ᵥ Pi.single (σH r) 1) =
         (U * Matrix.diagonal hH.eigenvalues * Uᵀ) *ᵥ (U *ᵥ Pi.single (σH r) 1) :=
       congrArg (fun X => X *ᵥ (U *ᵥ Pi.single (σH r) 1)) hH_eq
@@ -496,7 +477,7 @@ private lemma haemer_interlacing {N m : ℕ} {H : Matrix (Fin N) (Fin N) ℝ}
       _ = hH.eigenvalues (σH r) • (U *ᵥ Pi.single (σH r) 1) := Matrix.mulVec_smul U _ _
   have hBu : ∀ j : Fin m, B *ᵥ u j = mu j • u j := by
     intro j
-    dsimp only [u, mu, OMA.S_mo_250934.sortedEigenvalues, Function.comp_apply]
+    dsimp only [u, mu, sortedEigenvalues, Function.comp_apply]
     have hB_mul : B *ᵥ (V *ᵥ Pi.single (σB j) 1) =
         (V * Matrix.diagonal hB.eigenvalues * Vᵀ) *ᵥ (V *ᵥ Pi.single (σB j) 1) :=
       congrArg (fun X => X *ᵥ (V *ᵥ Pi.single (σB j) 1)) hB_eq
@@ -733,25 +714,13 @@ private lemma symmetrized_isHermitian {N : ℕ} {w : Fin N → ℝ} (hw : ∀ v,
     Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹))ᵀ = _
   rw [Matrix.transpose_mul, Matrix.transpose_mul, Matrix.diagonal_transpose,
     Matrix.diagonal_transpose, ← Matrix.mul_assoc]
-  have h1 : Matrix.diagonal (fun v => Real.sqrt (w v)) =
-      Matrix.diagonal w * Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) := by
-    rw [Matrix.diagonal_mul_diagonal]
-    congr 1; ext v
-    have hsq : Real.sqrt (w v) ≠ 0 := Real.sqrt_ne_zero'.mpr (hw v)
-    symm
-    calc
-      w v * (Real.sqrt (w v))⁻¹ = (Real.sqrt (w v) * Real.sqrt (w v)) * (Real.sqrt (w v))⁻¹ := by
-        rw [Real.mul_self_sqrt (hw v).le]
-      _ = Real.sqrt (w v) := by field_simp [hsq]
   have h2 : Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) * Matrix.diagonal w =
       Matrix.diagonal (fun v => Real.sqrt (w v)) := by
-    rw [Matrix.diagonal_mul_diagonal]
-    congr 1; ext v
-    have hsq : Real.sqrt (w v) ≠ 0 := Real.sqrt_ne_zero'.mpr (hw v)
-    calc
-      (Real.sqrt (w v))⁻¹ * w v = (Real.sqrt (w v))⁻¹ * (Real.sqrt (w v) * Real.sqrt (w v)) := by
-        rw [Real.mul_self_sqrt (hw v).le]
-      _ = Real.sqrt (w v) := by field_simp [hsq]
+    rw [← sqrt_diag_sq hw, ← Matrix.mul_assoc, sqrt_diag_cancel hw, Matrix.one_mul]
+  have h1 : Matrix.diagonal (fun v => Real.sqrt (w v)) =
+      Matrix.diagonal w * Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) := by
+    simpa only [Matrix.transpose_mul, Matrix.diagonal_transpose] using
+      congrArg Matrix.transpose h2.symm
   calc
     Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) * Mᵀ *
         Matrix.diagonal (fun v => Real.sqrt (w v))
@@ -797,47 +766,34 @@ private lemma part2_interlacing (N m : ℕ) (π : Fin N → Fin m) (hπ : Functi
     (hrev : Matrix.diagonal w * M = Mᵀ * Matrix.diagonal w) :
     let H := Matrix.diagonal (fun v => Real.sqrt (w v)) * M *
       Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹)
-    let B := OMA.S_mo_250934.symQuotMat π w M
+    let B := symQuotMat π w M
     m ≤ N ∧
-    (OMA.S_mo_250934.P_W π w)ᵀ * OMA.S_mo_250934.P_W π w = 1 ∧
+    (P_W π w)ᵀ * P_W π w = 1 ∧
     H.IsHermitian ∧
     B.IsHermitian ∧
     H.charpoly = M.charpoly ∧
-    B.charpoly = (OMA.S_mo_250934.quotMat π w M).charpoly ∧
+    B.charpoly = (quotMat π w M).charpoly ∧
     (∀ (hH : H.IsHermitian) (hB : B.IsHermitian) (k : Fin m)
       (hk₁ : k.1 < N) (hk₂ : N - m + k.1 < N),
-      OMA.S_mo_250934.sortedEigenvalues hH ⟨k.1, hk₁⟩ ≤ OMA.S_mo_250934.sortedEigenvalues hB k ∧
-      OMA.S_mo_250934.sortedEigenvalues hB k ≤
-        OMA.S_mo_250934.sortedEigenvalues hH ⟨N - m + k.1, hk₂⟩) := by
+      sortedEigenvalues hH ⟨k.1, hk₁⟩ ≤ sortedEigenvalues hB k ∧
+      sortedEigenvalues hB k ≤
+        sortedEigenvalues hH ⟨N - m + k.1, hk₂⟩) := by
   dsimp only
   have hmN : m ≤ N := by simpa using Fintype.card_le_of_surjective π hπ
-  have hP : (OMA.S_mo_250934.P_W π w)ᵀ * OMA.S_mo_250934.P_W π w = 1 :=
+  have hP : (P_W π w)ᵀ * P_W π w = 1 :=
     P_W_transpose_mul_P_W hπ hw
   have hH : (Matrix.diagonal (fun v => Real.sqrt (w v)) * M *
       Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹)).IsHermitian :=
     symmetrized_isHermitian hw hrev
-  have hB : (OMA.S_mo_250934.symQuotMat π w M).IsHermitian :=
-    symQuotMat_isHermitian hH (OMA.S_mo_250934.P_W π w)
-  have hW_inv : Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) *
-      Matrix.diagonal (fun v => Real.sqrt (w v)) = 1 := by
-    rw [Matrix.diagonal_mul_diagonal]
-    ext v u
-    by_cases hvu : v = u
-    · subst hvu; simp [inv_mul_cancel₀ (Real.sqrt_ne_zero'.mpr (hw v))]
-    · simp [hvu]
+  have hB : (symQuotMat π w M).IsHermitian :=
+    symQuotMat_isHermitian hH (P_W π w)
+  have hW_inv := sqrt_diag_cancel hw
   have hH_char : (Matrix.diagonal (fun v => Real.sqrt (w v)) * M *
       Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹)).charpoly = M.charpoly :=
     charpoly_conj_of_inv hW_inv
-  have hD_inv : Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) *
-      Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i)) = 1 := by
-    rw [Matrix.diagonal_mul_diagonal]
-    ext i j
-    by_cases hij : i = j
-    · subst hij
-      simp [inv_mul_cancel₀ (Real.sqrt_ne_zero'.mpr (blockWt_pos hπ hw i))]
-    · simp [hij]
-  have hB_char : (OMA.S_mo_250934.symQuotMat π w M).charpoly =
-      (OMA.S_mo_250934.quotMat π w M).charpoly := by
+  have hD_inv := sqrt_diag_cancel (blockWt_pos hπ hw)
+  have hB_char : (symQuotMat π w M).charpoly =
+      (quotMat π w M).charpoly := by
     rw [symQuotMat_eq_conj_quotMat hπ hw M]
     exact charpoly_conj_of_inv hD_inv
   refine ⟨hmN, hP, hH, hB, hH_char, hB_char, fun hH' hB' k hk₁ hk₂ =>
@@ -845,22 +801,49 @@ private lemma part2_interlacing (N m : ℕ) (π : Fin N → Fin m) (hπ : Functi
 
 /-! ### Part 3: Exact Equitability Criterion (Frobenius-Norm / Trace-Square Equality) -/
 
+-- Multiplication in rescaled coordinates cancels the middle change of scale.
+private lemma scaled_mul {a b c : ℕ} {L R : Matrix (Fin b) (Fin b) ℝ} (h : R * L = 1)
+    (U : Matrix (Fin a) (Fin a) ℝ) (A : Matrix (Fin a) (Fin b) ℝ)
+    (B : Matrix (Fin b) (Fin c) ℝ) (V : Matrix (Fin c) (Fin c) ℝ) :
+    U * A * R * (L * B * V) = U * (A * B) * V := by
+  calc
+    _ = U * A * (R * L) * B * V := by simp only [Matrix.mul_assoc]
+    _ = _ := by rw [h, Matrix.mul_one]; simp only [Matrix.mul_assoc]
+
+-- Both sides of the intertwining equation acquire the same outer factors.
+private lemma scaled_intertwining {N m : ℕ}
+    {U U' : Matrix (Fin N) (Fin N) ℝ} {V V' : Matrix (Fin m) (Fin m) ℝ}
+    (hU : U' * U = 1) (hV : V' * V = 1)
+    (M : Matrix (Fin N) (Fin N) ℝ) (S : Matrix (Fin N) (Fin m) ℝ)
+    (Q : Matrix (Fin m) (Fin m) ℝ) :
+    U * M * U' * (U * S * V') = U * S * V' * (V * Q * V') ↔ M * S = S * Q := by
+  rw [scaled_mul hU, scaled_mul hV]
+  have undo (X : Matrix (Fin N) (Fin m) ℝ) : U' * (U * X * V') * V = X := by
+    calc
+      _ = (U' * U) * X * (V' * V) := by simp only [Matrix.mul_assoc]
+      _ = X := by rw [hU, hV, Matrix.one_mul, Matrix.mul_one]
+  constructor
+  · intro h
+    simpa only [undo] using congrArg (fun X => U' * X * V) h
+  · intro h
+    rw [h]
+
 private lemma part3_equitability_criterion (N m : ℕ) (π : Fin N → Fin m)
     (hπ : Function.Surjective π) (w : Fin N → ℝ) (hw : ∀ v, 0 < w v)
     (M : Matrix (Fin N) (Fin N) ℝ)
     (hrev : Matrix.diagonal w * M = Mᵀ * Matrix.diagonal w) :
     let H := Matrix.diagonal (fun v => Real.sqrt (w v)) * M *
       Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹)
-    let P := OMA.S_mo_250934.P_W π w
-    let B := OMA.S_mo_250934.symQuotMat π w M
+    let P := P_W π w
+    let B := symQuotMat π w M
     (B * B).trace ≤ (Pᵀ * H * H * P).trace ∧
     ((B * B).trace = (Pᵀ * H * H * P).trace ↔
-      M * OMA.S_mo_250934.charMat π = OMA.S_mo_250934.charMat π * OMA.S_mo_250934.quotMat π w M) := by
+      M * charMat π = charMat π * quotMat π w M) := by
   dsimp only
   let H := Matrix.diagonal (fun v => Real.sqrt (w v)) * M *
     Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹)
-  let P := OMA.S_mo_250934.P_W π w
-  let B := OMA.S_mo_250934.symQuotMat π w M
+  let P := P_W π w
+  let B := symQuotMat π w M
   let E := H * P - P * B
   have hP : Pᵀ * P = 1 := P_W_transpose_mul_P_W hπ hw
   have hH_sym : Hᵀ = H := symmetrized_isHermitian hw hrev
@@ -890,148 +873,70 @@ private lemma part3_equitability_criterion (N m : ℕ) (π : Fin N → Fin m)
         simp [hE0]
       linarith
   rw [hiff1]
-  have hW_lr : Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) *
-      Matrix.diagonal (fun v => Real.sqrt (w v)) = 1 := by
-    rw [Matrix.diagonal_mul_diagonal]
-    ext v u
-    by_cases hvu : v = u
-    · subst hvu; simp [inv_mul_cancel₀ (Real.sqrt_ne_zero'.mpr (hw v))]
-    · simp [hvu]
-  have hD_lr : Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) *
-      Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i)) = 1 := by
-    rw [Matrix.diagonal_mul_diagonal]
-    ext i j
-    by_cases hij : i = j
-    · subst hij; simp [inv_mul_cancel₀ (Real.sqrt_ne_zero'.mpr (blockWt_pos hπ hw i))]
-    · simp [hij]
-  have hHP : H * P = Matrix.diagonal (fun v => Real.sqrt (w v)) *
-      (M * OMA.S_mo_250934.charMat π) *
-      Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
-    dsimp only [H, P, OMA.S_mo_250934.P_W]
-    calc
-      (Matrix.diagonal (fun v => Real.sqrt (w v)) * M *
-          Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹)) *
-        (Matrix.diagonal (fun v => Real.sqrt (w v)) * OMA.S_mo_250934.charMat π *
-          Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹))
-          = Matrix.diagonal (fun v => Real.sqrt (w v)) * M *
-              (Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) *
-                Matrix.diagonal (fun v => Real.sqrt (w v))) *
-              OMA.S_mo_250934.charMat π *
-              Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
-            simp only [Matrix.mul_assoc]
-      _ = Matrix.diagonal (fun v => Real.sqrt (w v)) *
-            (M * OMA.S_mo_250934.charMat π) *
-            Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
-            rw [hW_lr, Matrix.mul_one]; simp only [Matrix.mul_assoc]
-  have hPB : P * B = Matrix.diagonal (fun v => Real.sqrt (w v)) *
-      (OMA.S_mo_250934.charMat π * OMA.S_mo_250934.quotMat π w M) *
-      Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
-    dsimp only [P, B]
-    rw [symQuotMat_eq_conj_quotMat hπ hw M]
-    unfold OMA.S_mo_250934.P_W
-    calc
-      (Matrix.diagonal (fun v => Real.sqrt (w v)) * OMA.S_mo_250934.charMat π *
-          Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹)) *
-        (Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i)) *
-          OMA.S_mo_250934.quotMat π w M *
-          Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹))
-          = Matrix.diagonal (fun v => Real.sqrt (w v)) * OMA.S_mo_250934.charMat π *
-              (Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) *
-                Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i))) *
-              OMA.S_mo_250934.quotMat π w M *
-              Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
-            simp only [Matrix.mul_assoc]
-      _ = Matrix.diagonal (fun v => Real.sqrt (w v)) *
-            (OMA.S_mo_250934.charMat π * OMA.S_mo_250934.quotMat π w M) *
-            Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) := by
-            rw [hD_lr, Matrix.mul_one]; simp only [Matrix.mul_assoc]
-  constructor
-  · intro hE0
-    have hHPePB : H * P = P * B := sub_eq_zero.mp hE0
-    rw [hHP, hPB] at hHPePB
-    have hmul := congrArg (fun X => Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) * X *
-      Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i))) hHPePB
-    have hsim : ∀ Y : Matrix (Fin N) (Fin m) ℝ,
-        Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) *
-          (Matrix.diagonal (fun v => Real.sqrt (w v)) * Y *
-            Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹)) *
-          Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i)) = Y := by
-      intro Y
-      calc
-        Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) *
-            (Matrix.diagonal (fun v => Real.sqrt (w v)) * Y *
-              Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹)) *
-            Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i))
-            = (Matrix.diagonal (fun v => (Real.sqrt (w v))⁻¹) *
-                Matrix.diagonal (fun v => Real.sqrt (w v))) * Y *
-              (Matrix.diagonal (fun i => (Real.sqrt (OMA.S_mo_250934.blockWt π w i))⁻¹) *
-                Matrix.diagonal (fun i => Real.sqrt (OMA.S_mo_250934.blockWt π w i))) := by
-              simp only [Matrix.mul_assoc]
-        _ = Y := by rw [hW_lr, hD_lr, Matrix.one_mul, Matrix.mul_one]
-    simpa [hsim] using hmul
-  · intro heq_eq
-    dsimp only [E]
-    rw [hHP, hPB, heq_eq, sub_self]
+  dsimp only [E, H, P, B]
+  rw [sub_eq_zero, symQuotMat_eq_conj_quotMat hπ hw M]
+  exact scaled_intertwining (sqrt_diag_cancel hw) (sqrt_diag_cancel (blockWt_pos hπ hw))
+    M (charMat π) (quotMat π w M)
 
 /-! ### Part 4: Explicit 3-Vertex Directed Counterexample -/
 
 private lemma part4_counterexample :
-    Function.Surjective OMA.S_mo_250934.π₃ ∧
-    OMA.S_mo_250934.A₃.charpoly = Polynomial.X ^ 3 ∧
-    ((OMA.S_mo_250934.charMat OMA.S_mo_250934.π₃)ᵀ * OMA.S_mo_250934.A₃ *
-      OMA.S_mo_250934.charMat OMA.S_mo_250934.π₃)ᵀ =
-      (OMA.S_mo_250934.charMat OMA.S_mo_250934.π₃)ᵀ * OMA.S_mo_250934.A₃ *
-        OMA.S_mo_250934.charMat OMA.S_mo_250934.π₃ ∧
-    (OMA.S_mo_250934.quotMat OMA.S_mo_250934.π₃ (fun _ => 1) OMA.S_mo_250934.A₃).charpoly =
+    Function.Surjective π₃ ∧
+    A₃.charpoly = Polynomial.X ^ 3 ∧
+    ((charMat π₃)ᵀ * A₃ *
+      charMat π₃)ᵀ =
+      (charMat π₃)ᵀ * A₃ *
+        charMat π₃ ∧
+    (quotMat π₃ (fun _ => 1) A₃).charpoly =
       (Polynomial.X - Polynomial.C (1 : ℝ)) * (Polynomial.X + Polynomial.C (1 / 2 : ℝ)) ∧
-    (∀ r : ℝ, OMA.S_mo_250934.A₃.charpoly.eval r = 0 → r = 0) ∧
-    (OMA.S_mo_250934.quotMat OMA.S_mo_250934.π₃ (fun _ => 1) OMA.S_mo_250934.A₃).charpoly.eval
+    (∀ r : ℝ, A₃.charpoly.eval r = 0 → r = 0) ∧
+    (quotMat π₃ (fun _ => 1) A₃).charpoly.eval
       (-(1 / 2 : ℝ)) = 0 ∧
-    (OMA.S_mo_250934.quotMat OMA.S_mo_250934.π₃ (fun _ => 1) OMA.S_mo_250934.A₃).charpoly.eval
+    (quotMat π₃ (fun _ => 1) A₃).charpoly.eval
       (1 : ℝ) = 0 := by
-  have hsurj : Function.Surjective OMA.S_mo_250934.π₃ := by
+  have hsurj : Function.Surjective π₃ := by
     intro i
     fin_cases i
     · exact ⟨0, rfl⟩
     · exact ⟨1, rfl⟩
-  have hcharA : OMA.S_mo_250934.A₃.charpoly = Polynomial.X ^ 3 := by
+  have hcharA : A₃.charpoly = Polynomial.X ^ 3 := by
     rw [Matrix.charpoly, Matrix.det_fin_three]
-    simp [Matrix.charmatrix, OMA.S_mo_250934.A₃]
+    simp [Matrix.charmatrix, A₃]
     ring
-  have hsymQ : ((OMA.S_mo_250934.charMat OMA.S_mo_250934.π₃)ᵀ * OMA.S_mo_250934.A₃ *
-      OMA.S_mo_250934.charMat OMA.S_mo_250934.π₃)ᵀ =
-      (OMA.S_mo_250934.charMat OMA.S_mo_250934.π₃)ᵀ * OMA.S_mo_250934.A₃ *
-        OMA.S_mo_250934.charMat OMA.S_mo_250934.π₃ := by
+  have hsymQ : ((charMat π₃)ᵀ * A₃ *
+      charMat π₃)ᵀ =
+      (charMat π₃)ᵀ * A₃ *
+        charMat π₃ := by
     ext i j
     fin_cases i <;> fin_cases j <;>
-      simp [Matrix.mul_apply, OMA.S_mo_250934.charMat, OMA.S_mo_250934.π₃, OMA.S_mo_250934.A₃,
+      simp [Matrix.mul_apply, charMat, π₃, A₃,
         Fin.sum_univ_three]
-  have hQ3_eq : OMA.S_mo_250934.quotMat OMA.S_mo_250934.π₃ (fun _ => 1) OMA.S_mo_250934.A₃ =
+  have hQ3_eq : quotMat π₃ (fun _ => 1) A₃ =
       !![(1 / 2 : ℝ), 1 / 2; 1, 0] := by
     ext i j
     fin_cases i <;> fin_cases j <;>
-      simp [OMA.S_mo_250934.quotMat, OMA.S_mo_250934.blockWt,
-        OMA.S_mo_250934.charMat, OMA.S_mo_250934.π₃, OMA.S_mo_250934.A₃,
+      simp [quotMat, blockWt,
+        charMat, π₃, A₃,
         Matrix.mul_apply, Fin.sum_univ_two, Fin.sum_univ_three] <;>
       norm_cast
-  have hcharQ : (OMA.S_mo_250934.quotMat OMA.S_mo_250934.π₃ (fun _ => 1)
-      OMA.S_mo_250934.A₃).charpoly =
+  have hcharQ : (quotMat π₃ (fun _ => 1)
+      A₃).charpoly =
       (Polynomial.X - Polynomial.C (1 : ℝ)) * (Polynomial.X + Polynomial.C (1 / 2 : ℝ)) := by
     rw [hQ3_eq, Matrix.charpoly, Matrix.det_fin_two]
     simp [Matrix.charmatrix]
     have h2 : Polynomial.C (2⁻¹ : ℝ) + Polynomial.C (2⁻¹ : ℝ) = 1 := by
       rw [← map_add]; norm_num
     linear_combination -Polynomial.X * h2
-  have hrootsA : ∀ r : ℝ, OMA.S_mo_250934.A₃.charpoly.eval r = 0 → r = 0 := by
+  have hrootsA : ∀ r : ℝ, A₃.charpoly.eval r = 0 → r = 0 := by
     intro r hr
     rw [hcharA, Polynomial.eval_pow, Polynomial.eval_X] at hr
     exact eq_zero_of_pow_eq_zero hr
-  have hrootQ1 : (OMA.S_mo_250934.quotMat OMA.S_mo_250934.π₃ (fun _ => 1)
-      OMA.S_mo_250934.A₃).charpoly.eval (-(1 / 2 : ℝ)) = 0 := by
+  have hrootQ1 : (quotMat π₃ (fun _ => 1)
+      A₃).charpoly.eval (-(1 / 2 : ℝ)) = 0 := by
     rw [hcharQ]
     simp
-  have hrootQ2 : (OMA.S_mo_250934.quotMat OMA.S_mo_250934.π₃ (fun _ => 1)
-      OMA.S_mo_250934.A₃).charpoly.eval (1 : ℝ) = 0 := by
+  have hrootQ2 : (quotMat π₃ (fun _ => 1)
+      A₃).charpoly.eval (1 : ℝ) = 0 := by
     rw [hcharQ]
     simp
   exact ⟨hsurj, hcharA, hsymQ, hcharQ, hrootsA, hrootQ1, hrootQ2⟩

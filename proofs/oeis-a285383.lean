@@ -1,5 +1,8 @@
 import OMAStatements.S_oeis_a285383
 
+-- Credit: @rickmanelius
+-- Source: https://oeis.org/A285383
+
 open OMA.S_oeis_a285383
 
 namespace P
@@ -11,19 +14,13 @@ lemma fl : ∀ w : List ℕ, (w.flatMap morph).length = 2 * w.length
   | [] => rfl
   | c :: w => by rw [List.flatMap_cons, List.length_append, ml, fl w, List.length_cons]; ring
 
-lemma fe : ∀ (w : List ℕ) j, (w.flatMap morph)[2 * j]? = w[j]?.map ng
+lemma pair : ∀ (w : List ℕ) j,
+    (w.flatMap morph)[2 * j]? = w[j]?.map ng ∧
+    (w.flatMap morph)[2 * j + 1]? = w[j]?.map (fun _ => 1)
   | [], _ => by simp
   | c :: w, 0 => by cases c <;> simp [morph, ng]
   | c :: w, j + 1 => by
-    rw [List.flatMap_cons, List.getElem?_append_right (by rw [ml]; omega), ml,
-      show 2 * (j + 1) - 2 = 2 * j by omega, fe w]; simp
-
-lemma fo : ∀ (w : List ℕ) j, (w.flatMap morph)[2 * j + 1]? = w[j]?.map (fun _ => 1)
-  | [], _ => by simp
-  | c :: w, 0 => by cases c <;> simp [morph]
-  | c :: w, j + 1 => by
-    rw [List.flatMap_cons, List.getElem?_append_right (by rw [ml]; omega), ml,
-      show 2 * (j + 1) + 1 - 2 = 2 * j + 1 by omega, fo w]; simp
+    cases c <;> simpa [morph, Nat.mul_succ] using pair w j
 
 lemma il : ∀ k, (iter k).length = 2 ^ k
   | 0 => rfl
@@ -35,12 +32,11 @@ lemma itl : ∀ k i, 1 ≤ i → i < 2 ^ k → (iter k)[i]? = some (A035263 i)
     change ((iter k).flatMap morph)[i]? = _
     rw [pow_succ] at h2
     obtain ⟨j, rfl | rfl⟩ := Nat.even_or_odd' i
-    · rw [fe, itl k j (by omega) (by omega)]; simp only [Option.map_some, Option.some.injEq]
+    · rw [(pair _ j).1, itl k j (by omega) (by omega)]; simp only [Option.map_some, Option.some.injEq]
       unfold A035263 ng
-      have h : padicValNat 2 (2 * (2 * j)) = 1 + padicValNat 2 (2 * j) := by
-        rw [padicValNat.mul (by norm_num) (by omega), padicValNat.self (by norm_num)]
-      rw [h]; split_ifs <;> omega
-    · rw [fo, List.getElem?_eq_getElem (by rw [il]; omega)]
+      rw [padicValNat.mul (by norm_num) (show 2 * j ≠ 0 by omega), padicValNat.self (by norm_num)]
+      split_ifs <;> omega
+    · rw [(pair _ j).2, List.getElem?_eq_getElem (by rw [il]; omega)]
       simp only [Option.map_some, Option.some.injEq]
       unfold A035263
       rw [padicValNat.mul (by norm_num) (by omega), padicValNat.self (by norm_num),
