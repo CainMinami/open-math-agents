@@ -92,26 +92,10 @@ export const STATUS_REVIEWED = OVERRIDES.reduce(
 );
 const OV = new Map(OVERRIDES.map((o) => [o.id, o]));
 
-type CardRow = [string, string, number, number, number, number, number, number, number, (string | null)?, (number | null)?, (string | null)?];
-// data/gen/cards.txt (scripts/build_data.mjs) is cards.json column by column, one JSON value per line: the header
-// (everything but rows), the ids, the titles, the 7 numbers of every row, and the optional tails by row index. It is
-// imported as a Workers Text module, so a fresh isolate gets a string and parses five flat JSON values instead of
-// compiling a 19 MB JavaScript literal: about 40% less CPU and half the memory each time an isolate loads the catalogue.
-function readCards(text: string): unknown {
-  const [head, ids, titles, nums, tails] = text.split("\n", 5).map((l) => JSON.parse(l)) as [Record<string, unknown>, string[], string[], number[], Record<string, unknown[]>];
-  const rows: unknown[][] = new Array(ids.length);
-  for (let i = 0; i < ids.length; i++) {
-    const b = i * 7;
-    const r: unknown[] = [ids[i], titles[i], nums[b], nums[b + 1], nums[b + 2], nums[b + 3], nums[b + 4], nums[b + 5], nums[b + 6]];
-    const t = tails[i];
-    if (t) r.push(...t);
-    rows[i] = r;
-  }
-  return { ...head, rows };
-}
-const cards = readCards(cardsText) as {
+type CardTail = [(string | null)?, (number | null)?, (string | null)?];
+type CardHeader = {
   meta: { upstream: string; upstreamCommit: string; license: string; counts: Record<"open" | "known" | "warmup", number>; total: number; extra: unknown; extra2: unknown; extra3: unknown; moBuckets: number };
-  sources: string[]; kinds: Kind[]; fieldLists: string[][]; rows: CardRow[];
+  sources: string[]; kinds: Kind[]; fieldLists: string[][];
   /** id → [former kind index, until] for reclassified problems (scripts/build_data.mjs). */
   was?: Record<string, [number, string]>;
   corrections?: string[];
@@ -119,28 +103,40 @@ const cards = readCards(cardsText) as {
   unread?: string;
   readingReports?: boolean;
 };
-const correctionIds = new Set(cards.corrections ?? []);
 
-// The build interns fields and drops empty tails, avoiding two transient arrays per card.
-const NO_TAGS: string[] = [];
-const ALL: Problem[] = cards.rows.map(([id, title, si, ki, fi, difficulty, fame, forumPosts, shard, prize = null, erdos = null, decl = ""]) => {
-  const f = cards.fieldLists[fi];
-  // "$10000" → "$10,000" (prizeOf strips the commas again to read the amount)
-  const pz = prize ? prize.replace(/\d{4,}/g, (d: string) => Number(d).toLocaleString("en-US")) : prize;
-  const p: Problem = { id, title, source: cards.sources[si], kind: cards.kinds[ki], fields: f, tags: NO_TAGS, difficulty, level: 0, fame, prize: pz, forumPosts, erdos, decl: decl ?? id, shard };
-  if (correctionIds.has(id)) p.corrects = correctionId(id)!.parent;
-  const was = cards.was?.[id];
-  if (was) p.was = { kind: cards.kinds[was[0]], until: was[1] };
-  return p;
-});
+// data/gen/cards.txt (scripts/build_data.mjs) is cards.json column by column, one JSON value per line: the header
+// (everything but rows), the ids, the titles, the 7 numbers of every row, and the optional tails by row index. It is
+// imported as a Workers Text module, so a fresh isolate gets a string and parses five flat JSON values instead of
+// compiling a 19 MB JavaScript literal: about 40% less CPU and half the memory each time an isolate loads the catalogue.
+// Build the final problems directly so the column arrays and a second table of rows never coexist.
+function readCards(text: string) {
+  const [cards, ids, titles, nums, tails] = text.split("\n", 5).map((l) => JSON.parse(l)) as [CardHeader, string[], string[], number[], Record<number, CardTail>];
+  const correctionIds = new Set(cards.corrections ?? []);
+  const tags: string[] = [];
+  const all = ids.map((id, i) => {
+    const b = i * 7;
+    const tail = tails[i];
+    const prize = tail?.[0] ?? null, decl = tail?.[2];
+    const p: Problem = {
+      id, title: titles[i], source: cards.sources[nums[b]], kind: cards.kinds[nums[b + 1]], fields: cards.fieldLists[nums[b + 2]], tags,
+      difficulty: nums[b + 3], level: 0, fame: nums[b + 4],
+      prize: prize ? prize.replace(/\d{4,}/g, (d) => Number(d).toLocaleString("en-US")) : prize,
+      forumPosts: nums[b + 5], erdos: tail?.[1] ?? null, decl: decl === undefined ? "" : decl ?? id, shard: nums[b + 6],
+    };
+    if (correctionIds.has(id)) p.corrects = correctionId(id)!.parent;
+    const was = cards.was?.[id];
+    if (was) p.was = { kind: cards.kinds[was[0]], until: was[1] };
+    return p;
+  });
+  return { cards, correctionIds, all };
+}
+const { cards, correctionIds, all: ALL } = readCards(cardsText);
 setUnread(cards.unread, (i) => ALL[i].id, cards.readingReports);
 {
   const lv = levels(ALL);
   for (let i = 0; i < ALL.length; i++) ALL[i].level = lv[i];
 }
 export const MO_BUCKETS = cards.meta.moBuckets;
-// The parsed rows are not needed any more: let them be garbage-collected (only ALL is used from here on).
-(cards as { rows: CardRow[] | null }).rows = null;
 
 /** Problems settled recently (verified), removed from the open list and shown on /status. */
 export const SETTLED: (Override & { problem?: Problem })[] = OVERRIDES.filter((o) => o.status === "solved" && !o.silent).map((o) => ({ ...o, problem: ALL.find((p) => p.id === o.id) }));
