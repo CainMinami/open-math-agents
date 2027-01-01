@@ -174,43 +174,35 @@ lemma poly (n : ℕ) (hn : 1 ≤ n) :
   push_cast
   ring
 
-set_option maxRecDepth 8000 in
+
+-- The seventh finite difference of the degree-six polynomial vanishes.
+private theorem diff (n : ℕ) (hn : 7 < n) :
+    (a n : ℚ) = 7*a (n-1) - 21*a (n-2) + 35*a (n-3) - 35*a (n-4) +
+      21*a (n-5) - 7*a (n-6) + a (n-7) := by
+  simp (disch := omega) [poly, Nat.cast_sub]
+  ring
+
 open PowerSeries in
-theorem gf :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 7 =
-      X * (15 - 54 * X + 129 * X ^ 2 - 139 * X ^ 3 + 92 * X ^ 4 - 33 * X ^ 5 + 5 * X ^ 6) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have hl : A * (1 - X) ^ 7 =
-      A - C 7 * (A * X ^ 1) + C 21 * (A * X ^ 2) - C 35 * (A * X ^ 3) + C 35 * (A * X ^ 4) - C 21 * (A * X ^ 5) + C 7 * (A * X ^ 6) - (A * X ^ 7) := by
-    simp only [map_ofNat]; ring
-  have hr : (X : ℚ⟦X⟧) * (15 - 54 * X + 129 * X ^ 2 - 139 * X ^ 3 + 92 * X ^ 4 - 33 * X ^ 5 + 5 * X ^ 6) =
-      C 15 * X ^ 1 - C 54 * X ^ 2 + C 129 * X ^ 3 - C 139 * X ^ 4 + C 92 * X ^ 5 - C 33 * X ^ 6 + C 5 * X ^ 7 := by
-    simp only [map_ofNat]; ring
-  have hq : A = PowerSeries.mk (fun k => if k = 0 then (0 : ℚ) else
-      (k ^ 6 + 7 * k ^ 5 + 23 * k ^ 4 + 61 * k ^ 3 + 144 * k ^ 2 + 244 * k + 240) / 48) := by
-    rw [hA]; congr 1; funext k; split_ifs with h
-    · rfl
-    · exact poly k (by omega)
-  rw [hl, hr, hq]
-  ext n
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-  by_cases hn : n < 8
-  · interval_cases n <;> norm_num
-  · obtain ⟨n, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
-    simp only [if_true,
-      Nat.add_eq_zero_iff, OfNat.ofNat_ne_zero, one_ne_zero, and_false, if_false, coeff_C, Nat.reduceSubDiff, Nat.reduceLeDiff]
-    push_cast
-    ring
+theorem answer : type_of% @OMA.S_oeis_a211563.main := by
+  constructor
+  · rw [show (1-X : ℚ⟦X⟧)^7 = 1-X^1*7+X^2*21-X^3*35+X^4*35-X^5*21+X^6*7-X^7 by ring,
+      show (54*X : ℚ⟦X⟧) = X^1*54 by ring]
+    ext n
+    simp only [mul_add,mul_sub,← mul_assoc,← map_ofNat C,mul_one,map_add,map_sub,
+      coeff_mul_C,coeff_mul_X_pow',coeff_X,coeff_mk]
+    by_cases hn : n ≤ 7
+    · have off (j : ℕ) : (if j=0 then (0 : ℚ) else a j) = if j=0 then 0 else
+          (j^6+7*j^5+23*j^4+61*j^3+144*j^2+244*j+240 : ℚ)/48 := by
+        split_ifs with h
+        · rfl
+        · exact poly j (by omega)
+      simp only [off]
+      interval_cases n <;> norm_num [coeff_X]
+    · simp (disch := omega) [if_neg, if_pos]
+      linear_combination diff n (by omega)
+  · intro n hn
+    exact_mod_cast diff n hn
 
 end OMA.P_oeis_a211563
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a211563.main := by
-  refine ⟨OMA.P_oeis_a211563.gf, fun n hn => ?_⟩
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
-  have h : (OMA.S_oeis_a211563.a (m + 8) : ℚ) =
-      7 * (OMA.S_oeis_a211563.a (m + 7) : ℚ) - 21 * (OMA.S_oeis_a211563.a (m + 6) : ℚ) + 35 * (OMA.S_oeis_a211563.a (m + 5) : ℚ) - 35 * (OMA.S_oeis_a211563.a (m + 4) : ℚ) + 21 * (OMA.S_oeis_a211563.a (m + 3) : ℚ) - 7 * (OMA.S_oeis_a211563.a (m + 2) : ℚ) + (OMA.S_oeis_a211563.a (m + 1) : ℚ) := by
-    rw [OMA.P_oeis_a211563.poly (m + 8) (by omega), OMA.P_oeis_a211563.poly (m + 7) (by omega), OMA.P_oeis_a211563.poly (m + 6) (by omega), OMA.P_oeis_a211563.poly (m + 5) (by omega), OMA.P_oeis_a211563.poly (m + 4) (by omega), OMA.P_oeis_a211563.poly (m + 3) (by omega), OMA.P_oeis_a211563.poly (m + 2) (by omega), OMA.P_oeis_a211563.poly (m + 1) (by omega)]
-    push_cast
-    ring
-  simp only [Nat.reduceSubDiff]
-  exact_mod_cast h
+theorem OMA.solution : type_of% @OMA.S_oeis_a211563.main := OMA.P_oeis_a211563.answer

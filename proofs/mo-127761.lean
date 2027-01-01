@@ -1,83 +1,59 @@
 import OMAStatements.S_mo_127761
-import Mathlib.Algebra.BigOperators.Fin
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Ring
-
-open scoped BigOperators
-
-namespace OMA.WilkinsonProof
-
-private theorem sum_cutoff (n a : ℕ) (ha : a ≤ n) :
-    (∑ k : Fin n, if k.val < a then (2 : ℝ) ^ k.val else 0) = (2 : ℝ) ^ a - 1 := by
-  induction n generalizing a with
-  | zero =>
-    have h : a = 0 := by omega
-    subst a
-    simp
-  | succ n ih =>
-    rw [Fin.sum_univ_castSucc]
-    change (∑ k : Fin n, if k.val < a then (2 : ℝ) ^ k.val else 0) +
-      (if n < a then (2 : ℝ) ^ n else 0) = (2 : ℝ) ^ a - 1
-    by_cases h : a ≤ n
-    · rw [ih a h, if_neg (Nat.not_lt_of_ge h), add_zero]
-    · have he : a = n + 1 := by omega
-      subst a
-      rw [if_pos (Nat.lt_succ_self n)]
-      have hs : (∑ k : Fin n, if k.val < n + 1 then (2 : ℝ) ^ k.val else 0) =
-          ∑ k : Fin n, if k.val < n then (2 : ℝ) ^ k.val else 0 := by
-        apply Finset.sum_congr rfl
-        intro k _
-        rw [if_pos (Nat.lt_succ_of_lt k.isLt), if_pos k.isLt]
-      rw [hs, ih n le_rfl, pow_succ]
-      ring
-
-end OMA.WilkinsonProof
+import Mathlib.Tactic
 
 open OMA.S_mo_127761
+
+lemma oma127761_sum (i : ℕ) : ∀ m : ℕ,
+    ∑ k ∈ Finset.range m, (if k = i then (1:ℝ) else if k < i then -1 else 0) * 2 ^ k
+      = if m ≤ i then -((2:ℝ) ^ m - 1) else 1 := by
+  intro m
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, ih]
+    split_ifs <;> first | omega | ring
 
 theorem OMA.solution : type_of% @OMA.S_mo_127761.main := by
   intro n hn
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro i j
     unfold wilkinsonMatrix
-    split
-    · simp
-    · split <;> norm_num
+    split_ifs <;> norm_num
   · intro i
     simp [wilkinsonL]
-  · intro i j hij
-    have hne : i ≠ j := by
-      intro h
-      subst j
-      exact (Nat.lt_irrefl _) hij
-    simp [wilkinsonL, hne, Nat.not_lt_of_ge hij.le]
-  · intro i j hji
-    have hi := i.isLt
-    have hj : j.val ≠ n - 1 := by omega
-    have hne : i ≠ j := by
-      intro h
-      subst j
-      exact (Nat.lt_irrefl _) hji
-    simp [wilkinsonU, hj, hne]
+  · intro i j h
+    unfold wilkinsonL
+    rw [if_neg (fun e => by subst e; omega), if_neg (show ¬ (j.val < i.val) by omega)]
+  · intro i j h
+    unfold wilkinsonU
+    have := i.isLt
+    rw [if_neg (show ¬ (j.val = n - 1) by omega), if_neg (fun e => by subst e; omega)]
   · ext i j
     rw [Matrix.mul_apply]
+    show ∑ k, wilkinsonL n i k * wilkinsonU n k j
+      = (if i = j ∨ j.val = n - 1 then (1:ℝ) else if j.val < i.val then -1 else 0)
     by_cases hj : j.val = n - 1
-    · have hsum : (∑ k : Fin n, wilkinsonL n i k * wilkinsonU n k j) =
-          (∑ k : Fin n, if k = i then (2 : ℝ) ^ i.val else 0) -
-            (∑ k : Fin n, if k.val < i.val then (2 : ℝ) ^ k.val else 0) := by
-        rw [← Finset.sum_sub_distrib]
-        apply Finset.sum_congr rfl
-        intro k _
-        by_cases hk : k = i
-        · subst k
-          simp [wilkinsonL, wilkinsonU, hj]
-        · by_cases hki : k.val < i.val <;>
-            simp [wilkinsonL, wilkinsonU, hj, hk, Ne.symm hk, hki]
-      rw [hsum, OMA.WilkinsonProof.sum_cutoff n i.val i.isLt.le]
-      simp [wilkinsonMatrix, hj]
-    · rw [Finset.sum_eq_single j]
-      · simp [wilkinsonU, wilkinsonMatrix, wilkinsonL, hj]
-      · intro k _ hkj
-        simp [wilkinsonU, hj, hkj]
-      · simp
+    · have h1 : ∀ k : Fin n, wilkinsonL n i k * wilkinsonU n k j
+          = (fun k : ℕ => (if k = i.val then (1:ℝ) else if k < i.val then -1 else 0) * 2 ^ k)
+              k.val := by
+        intro k
+        simp only [wilkinsonL, wilkinsonU, if_pos hj]
+        by_cases h : i = k
+        · subst h; simp
+        · have h' : k.val ≠ i.val := fun e => h (Fin.ext e.symm)
+          simp [h, h']
+      rw [Finset.sum_congr rfl (fun k _ => h1 k)]
+      have hi := i.isLt
+      rw [Fin.sum_univ_eq_sum_range
+        (fun k : ℕ => (if k = i.val then (1:ℝ) else if k < i.val then -1 else 0) * 2 ^ k) n,
+        oma127761_sum, if_neg (show ¬ (n ≤ i.val) by omega), if_pos (Or.inr hj)]
+    · have h1 : ∀ k : Fin n, wilkinsonL n i k * wilkinsonU n k j
+          = if k = j then wilkinsonL n i j else 0 := by
+        intro k
+        simp only [wilkinsonU, if_neg hj]
+        by_cases h : k = j
+        · subst h; simp
+        · simp [h]
+      rw [Finset.sum_congr rfl (fun k _ => h1 k), Finset.sum_ite_eq']
+      simp [wilkinsonL, hj]
   · simp [wilkinsonU]
