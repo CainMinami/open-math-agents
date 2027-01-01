@@ -1,21 +1,14 @@
 import OMAReductions.R_oeis_a351579_R1
-import Mathlib
 
+-- Credit: @charlesbreeze
+-- Source: https://oeis.org/A351579 and @thatoneguy006's R1.
+-- The only possible intervening odd prime in the length-four gap is a multiple of three.
 theorem OMA.solution : OMA.R_oeis_a351579_R1.H2 := by
-  intro p d hp hprime hpd hgap
-  unfold OMA.S_oeis_a351579.IsNextPrime
-  refine ⟨hpd, by omega, ?_⟩
-  intro c hlt hgt
-  have hodd : p % 2 = 1 := (Nat.Prime.eq_two_or_odd hprime).resolve_left (by omega)
-  rcases hgap with rfl | ⟨rfl, hmod⟩
-  · have hc : c = p + 1 := by omega
-    have hd : 2 ∣ c := by rw [hc, Nat.dvd_iff_mod_eq_zero]; omega
-    exact Nat.not_prime_of_dvd_of_lt hd (by decide) (by omega)
-  · have hc : c = p + 1 ∨ c = p + 2 ∨ c = p + 3 := by omega
-    rcases hc with rfl | rfl | rfl
-    · have hd : 2 ∣ p + 1 := by rw [Nat.dvd_iff_mod_eq_zero]; omega
-      exact Nat.not_prime_of_dvd_of_lt hd (by decide) (by omega)
-    · have hd : 3 ∣ p + 2 := by rw [Nat.dvd_iff_mod_eq_zero]; omega
-      exact Nat.not_prime_of_dvd_of_lt hd (by decide) (by omega)
-    · have hd : 2 ∣ p + 3 := by rw [Nat.dvd_iff_mod_eq_zero]; omega
-      exact Nat.not_prime_of_dvd_of_lt hd (by decide) (by omega)
+  intro p d hp h h' gap
+  refine ⟨h', by omega, ?_⟩
+  intro c lo hi hc
+  have oddp := h.eq_two_or_odd
+  have oddc := hc.eq_two_or_odd
+  have hd : 3 ∣ c := by omega
+  have := (Nat.dvd_prime hc).mp hd
+  omega
