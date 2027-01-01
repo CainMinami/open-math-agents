@@ -25,33 +25,6 @@ theorem branch_identity {x : ℝ} (hx : x ∈ Set.Ioo (0 : ℝ) 1) :
     ring
   rw [h, Complex.log_ofReal_mul hr (by norm_num), Complex.log_neg_one]
 
-/-- This rewrite applies to every moment, including those where the endpoints are singular. -/
-theorem integral_branch (n : ℕ) :
-    (∫ x in (0 : ℝ)..1, Complex.log (1 - 1 / (x : ℂ)) ^ n) =
-      ∫ x in (0 : ℝ)..1, ((Real.log ((1 - x) / x) : ℂ) + Real.pi * Complex.I) ^ n := by
-  apply intervalIntegral.integral_congr_Ioo_of_le (by norm_num)
-  intro x hx
-  exact congrArg (· ^ n) (branch_identity hx)
-
-/-- No odd prime minus one can divide an odd exponent. -/
-theorem denominator_odd {n : ℕ} (hn : Odd n) : A141459 n = 1 := by
-  unfold A141459
-  have h : (Finset.range (n + 2)).filter (fun p => Nat.Prime p ∧ Odd p ∧ (p - 1) ∣ n) = ∅ := by
-    apply Finset.eq_empty_iff_forall_notMem.mpr
-    intro p hp
-    obtain ⟨_, _, ⟨k, hk⟩, hd⟩ := Finset.mem_filter.mp hp
-    have he : 2 ∣ p - 1 := ⟨k, by omega⟩
-    have hd' := he.trans hd
-    obtain ⟨j, hj⟩ := hn
-    omega
-  simp [h]
-
-/-- For odd exponents greater than one, the predicted Bernoulli expression has the required denominator. -/
-theorem odd_bernoulli_denominator {n : ℕ} (hn : Odd n) (h : 1 < n) :
-    ((2 : ℚ) ^ n * |bernoulli n|).den = A141459 n := by
-  simp [bernoulli_eq_zero_of_odd hn h, denominator_odd hn]
-
-
 private theorem den_add_coprime (a b : ℚ) (h : a.den.Coprime b.den) :
     (a+b).den = a.den * b.den := by
   apply Nat.dvd_antisymm (Rat.add_den_dvd _ _)
@@ -118,23 +91,6 @@ private theorem bernoulli_den_twice (k : ℕ) (hk : 0 < k) :
       · exact ⟨h1,h2,h3⟩
   rw [even_bernoulli_denominator, he, Finset.prod_insert hn]
   rfl
-
-/-- The rational proposed by the moment calculation has exactly the OEIS denominator. -/
-theorem bernoulli_denominator {n : ℕ} (hn : 2 ≤ n) :
-    ((2 : ℚ)^n * |bernoulli n|).den = A141459 n := by
-  rcases Nat.even_or_odd n with he | ho
-  · obtain ⟨k,hk⟩ := he
-    have he' : n = 2*k := by omega
-    have hb : (bernoulli n).den = 2 * A141459 n := he' ▸ bernoulli_den_twice k (by omega)
-    have hd : (|bernoulli n|).den = (bernoulli n).den := by rcases le_total 0 (bernoulli n) with h|h <;> simp [abs_of_nonneg, abs_of_nonpos, h]
-    have hodd : Odd (A141459 n) := by
-      apply Nat.coprime_two_left.mp
-      apply Nat.Coprime.prod_right
-      intro p hp
-      exact (Finset.mem_filter.mp hp).2.2.1.coprime_two_left
-    obtain ⟨m,hm⟩ : ∃ m, n = m+1 := ⟨n-1, by omega⟩
-    simpa only [← hm] using cancel_two_pow |bernoulli n| (A141459 n) m (hd.trans hb) hodd
-  · exact odd_bernoulli_denominator ho hn
 
 /-- The bilateral Laplace transform of the principal logarithm on the unit interval. -/
 theorem laplace_moment {z : ℂ} (hlo : -1 < z.re) (hhi : z.re < 1) (hz : z ≠ 0) :
@@ -388,37 +344,39 @@ theorem logarithmic_moment {n : ℕ} (hn : 2 ≤ n) :
   field_simp [hc, Nat.factorial_ne_zero] at he
   exact he
 
-end OMA.A211163Steps
-namespace OMA.A211163Steps
-
-/-- The moment identity implies both rationality and the exact reduced denominator.
-For even indices the power of i is a sign. Odd Bernoulli numbers vanish here. -/
-theorem finish_of_moments
-    (hm : ∀ n : ℕ, 2 ≤ n →
-      (∫ x in (0 : ℝ)..1, Complex.log (1 - 1 / (x : ℂ)) ^ n) =
-        (2 * (Real.pi : ℂ) * Complex.I) ^ n * (bernoulli n : ℂ)) :
-    type_of% @OMA.S_oeis_a211163.main := by
+/-- Split by parity only after evaluating the integral. The sign of an
+even power of i has no effect on the reduced denominator. -/
+theorem finish : type_of% @OMA.S_oeis_a211163.main := by
   intro n hn
-  rw [hm n hn]
-  have hpi : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
-  have hcancel : (-1 / (Real.pi : ℂ)^n) *
-      ((2 * (Real.pi : ℂ) * Complex.I)^n * (bernoulli n : ℂ)) =
-      -((2 : ℂ)^n * Complex.I^n * (bernoulli n : ℂ)) := by
-    simp only [mul_pow]
-    field_simp
-  have hd := bernoulli_denominator hn
-  rw [hcancel]
+  rw [logarithmic_moment hn]
   rcases Nat.even_or_odd n with ⟨k, hk⟩ | ho
   · have he : n = 2*k := by omega
-    have hi : Complex.I^n = (-1:ℂ)^k := by rw [he, pow_mul, Complex.I_sq]
-    rw [hi]
-    refine ⟨-((2:ℚ)^n * (-1:ℚ)^k * bernoulli n), by push_cast; ring, ?_⟩
-    rw [← Rat.den_abs_eq_den]
-    simpa [abs_mul, abs_pow] using hd
-  · have hb := bernoulli_eq_zero_of_odd ho (by omega : 1 < n)
-    refine ⟨0, by simp [hb], ?_⟩
-    simpa [hb] using hd
+    refine ⟨-((2:ℚ)^n * (-1:ℚ)^k * bernoulli n), ?_, ?_⟩
+    · have hpi : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
+      have hi : Complex.I^n = (-1:ℂ)^k := by rw [he, pow_mul, Complex.I_sq]
+      push_cast
+      simp only [mul_pow, hi]
+      field_simp
+    · have hd : (bernoulli n).den = 2 * A141459 n := he ▸ bernoulli_den_twice k (by omega)
+      have hodd : Odd (A141459 n) := by
+        apply Nat.coprime_two_left.mp
+        apply Nat.Coprime.prod_right
+        exact fun p hp => (Finset.mem_filter.mp hp).2.2.1.coprime_two_left
+      rw [← Rat.den_abs_eq_den]
+      have h := cancel_two_pow |bernoulli n| (A141459 n) (n-1)
+        ((Rat.den_abs_eq_den _).trans hd) hodd
+      simpa [abs_mul, abs_pow, Nat.sub_add_cancel (by omega : 1 ≤ n)] using h
+  · refine ⟨0, by simp [bernoulli_eq_zero_of_odd ho (by omega : 1 < n)], ?_⟩
+    rw [Rat.den_zero]
+    symm
+    apply Finset.prod_eq_one
+    intro p hp
+    obtain ⟨_, _, ⟨k, hk⟩, hd⟩ := Finset.mem_filter.mp hp
+    have := (show 2 ∣ p - 1 from ⟨k, by omega⟩).trans hd
+    obtain ⟨j,hj⟩ := ho
+    omega
 
 end OMA.A211163Steps
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a211163.main := OMA.A211163Steps.finish_of_moments (fun _ hn => OMA.A211163Steps.logarithmic_moment hn)
+theorem OMA.solution : type_of% @OMA.S_oeis_a211163.main := OMA.A211163Steps.finish
+
