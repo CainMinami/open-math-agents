@@ -28,11 +28,9 @@ lemma R (N k : ℕ) : B N (k + 1) = B N k * ((N : ℚ) - k) / ((k : ℚ) + 1) :=
 
 lemma U (N k M : ℕ) (h : M = N + 1) : B M (k + 1) = B N k * (M : ℚ) / ((k : ℚ) + 1) := by
   subst h
-  simp only [B]
-  have h1 := congrArg (Nat.cast : ℕ → ℚ) (add_one_mul_choose_eq N k)
-  push_cast at h1 ⊢
-  rw [eq_div_iff (by positivity)]
-  linarith
+  rw [R (N + 1) k, D N k (N + 1) rfl]
+  push_cast
+  field_simp
 
 def c0 (m : ℚ) : ℚ := -4 * (m + 1) * (2 * m + 1) ^ 2 * (17 * m + 28)
 def c1 (m : ℚ) : ℚ := 2 * (2 * m + 1) * (1207 * m ^ 3 + 4402 * m ^ 2 + 5021 * m + 1730)
@@ -87,8 +85,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a268543.main := by
   have h2 : ((m : ℚ) + 2) * centralBinom (m + 2) = 2 * (2 * m + 3) * centralBinom (m + 1) := by
     exact_mod_cast succ_mul_centralBinom_succ (m + 1)
   rw [a_eq (m + 2) (m + 3) (by omega), a_eq (m + 1) (m + 3) (by omega), a_eq m (m + 3) (by omega)]
-  refine mul_right_cancel₀ (show ((m : ℚ) + 1) * ((m : ℚ) + 2) ≠ 0 by positivity) ?_
-  linear_combination ((m : ℚ) + 1) * (2 * ((m : ℚ) + 2) ^ 2 * (17 * ((m : ℚ) + 2) - 23)) * SS (m + 2) (m + 3) * h2
-    + (2 * (2 * (m : ℚ) + 3) * (2 * ((m : ℚ) + 2) ^ 2 * (17 * ((m : ℚ) + 2) - 23)) * SS (m + 2) (m + 3)
-      + ((m : ℚ) + 2) * (-1207 * ((m : ℚ) + 2) ^ 3 + 2840 * ((m : ℚ) + 2) ^ 2 - 1897 * ((m : ℚ) + 2) + 360) * SS (m + 1) (m + 3)) * h1
-    + (-(centralBinom m : ℚ) * ((m : ℚ) + 2)) * hrec
+  refine mul_right_cancel₀ (show 2 * (2 * (m : ℚ) + 1) ≠ 0 by positivity) ?_
+  linear_combination (-4 * (2 * (m : ℚ) + 1) ^ 2 * (17 * ((m : ℚ) + 2) - 6) * SS m (m + 3)) * h1
+    + (4 * (2 * (m : ℚ) + 1) * ((m : ℚ) + 2) * (17 * ((m : ℚ) + 2) - 23) * SS (m + 2) (m + 3)) * h2
+    + (-(centralBinom (m + 1) : ℚ)) * hrec
