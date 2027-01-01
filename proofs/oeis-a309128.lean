@@ -297,16 +297,11 @@ lemma short_sum (n : ℕ) :
       rw [he]
       exact Nat.dvd_sub ⟨s.card, rfl⟩ (mem_shortSubsets.mp hs).2
   have inv (s : Finset ℕ) (hs : s ∈ P) : R (R s) = s := by
-    ext i
-    simp only [R, Finset.mem_image]
-    constructor
-    · rintro ⟨j, ⟨k, hk, rfl⟩, rfl⟩
-      have h := bound s hs k hk
-      have he : n-(n-k)=k := by omega
-      rwa [he]
-    · intro hi
-      have h := bound s hs i hi
-      exact ⟨n-i, ⟨i, hi, rfl⟩, by omega⟩
+    unfold R
+    rw [Finset.image_image]
+    refine (Finset.image_congr ?_).trans Finset.image_id'
+    intro i hi
+    exact Nat.sub_sub_self (bound s hs i hi).2.le
   have swap : (∑ s ∈ P, ∑ i ∈ R s, i) = ∑ s ∈ P, ∑ i ∈ s, i := by
     apply Finset.sum_bij' (fun s _ => R s) (fun s _ => R s)
     · exact stable
@@ -325,68 +320,19 @@ lemma split_short (n : ℕ) (hn : 0 < n) (f : Finset ℕ → ℕ) :
     (∑ s ∈ subsetsDvd n, f s) =
       (∑ s ∈ shortSubsets n, f s) + ∑ s ∈ shortSubsets n, f (insert n s) := by
   classical
-  let P := shortSubsets n
-  have hB (s : Finset ℕ) : s ∈ subsetsDvd n ↔ s ⊆ Finset.Icc 1 n ∧ n ∣ ∑ i ∈ s, i := by
-    simp [subsetsDvd]
-  have hsame : subsetsDvd n = P ∪ P.image (insert n) := by
-    ext s
-    rw [Finset.mem_union]
-    constructor
-    · intro hs
-      obtain ⟨hsub, hsum⟩ := (hB s).mp hs
-      by_cases hi : n ∈ s
-      · right
-        refine Finset.mem_image.mpr ⟨s.erase n, ?_, Finset.insert_erase hi⟩
-        apply mem_shortSubsets.mpr
-        constructor
-        · intro i h
-          obtain ⟨he, hm⟩ := Finset.mem_erase.mp h
-          have hb := Finset.mem_Icc.mp (hsub hm)
-          apply Finset.mem_Ico.mpr
-          omega
-        · have he : n + (∑ i ∈ s.erase n, i) = ∑ i ∈ s, i := by
-            rw [← Finset.sum_insert (f := fun i : ℕ => i) (Finset.notMem_erase n s), Finset.insert_erase hi]
-          have hdiff : (∑ i ∈ s.erase n, i) = (∑ i ∈ s, i) - n := by omega
-          rw [hdiff]
-          exact Nat.dvd_sub hsum (dvd_refl n)
-      · left
-        apply mem_shortSubsets.mpr
-        refine ⟨?_, hsum⟩
-        intro i h
-        have hb := Finset.mem_Icc.mp (hsub h)
-        have he : i ≠ n := by rintro rfl; exact hi h
-        apply Finset.mem_Ico.mpr
-        omega
-    · intro hs
-      rcases hs with hs | hs
-      · obtain ⟨hsub, hsum⟩ := mem_shortSubsets.mp hs
-        apply (hB s).mpr
-        refine ⟨?_, hsum⟩
-        intro i hi
-        have hb := Finset.mem_Ico.mp (hsub hi)
-        exact Finset.mem_Icc.mpr ⟨hb.1, hb.2.le⟩
-      · obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
-        obtain ⟨hsub, hsum⟩ := mem_shortSubsets.mp ht
-        apply (hB _).mpr
-        constructor
-        · intro i hi
-          obtain he | hm := Finset.mem_insert.mp hi
-          · subst i
-            exact Finset.mem_Icc.mpr ⟨hn, le_rfl⟩
-          · have hb := Finset.mem_Ico.mp (hsub hm)
-            exact Finset.mem_Icc.mpr ⟨hb.1, hb.2.le⟩
-        · rw [Finset.sum_insert (short_notMem ht)]
-          exact dvd_add (dvd_refl n) hsum
-  have hdis : Disjoint P (P.image (insert n)) := by
-    apply Finset.disjoint_left.mpr
-    intro s hs hsi
-    obtain ⟨t, _, rfl⟩ := Finset.mem_image.mp hsi
-    exact short_notMem hs (Finset.mem_insert_self n t)
-  have hinj : Set.InjOn (insert n) (↑P : Set (Finset ℕ)) := by
-    intro s hs t ht he
-    have hh := congrArg (fun u : Finset ℕ => u.erase n) he
-    simpa [short_notMem hs, short_notMem ht] using hh
-  rw [hsame, Finset.sum_union hdis, Finset.sum_image hinj]
+  have hi : Finset.Icc 1 n = insert n (Finset.Ico 1 n) := by
+    ext i
+    simp only [Finset.mem_Icc,Finset.mem_insert,Finset.mem_Ico]
+    omega
+  have hn' : n ∉ Finset.Ico 1 n := by simp
+  unfold subsetsDvd shortSubsets
+  rw [hi, Finset.sum_filter, Finset.sum_powerset_insert hn',
+    Finset.sum_filter, Finset.sum_filter]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro s hs
+  simp only [Finset.sum_insert (Finset.notMem_mono (Finset.mem_powerset.mp hs) hn'),
+    Nat.dvd_add_self_left]
 
 lemma massReflection (n : ℕ) (hn : 0 < n) :
     4 * (∑ S ∈ subsetsDvd n, ∑ i ∈ S, i) =
@@ -466,3 +412,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a309128.main := by
     A309128Proof.generating n hn t fun d hd q hq =>
       A309128Proof.charProduct n d hn hd q hq t
   exact A309128Proof.finish n hn hcount hcard (A309128Proof.massReflection n hn)
+
+
