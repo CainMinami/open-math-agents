@@ -9228,6 +9228,94 @@
     "Cameron-Lyons",
     "eltociear"
    ]
+  },
+  "arxiv-2608.04760": {
+   "reason": "Community review (issue 267312): The formal statement in statements/arxiv-2608.04760.lean encodes the Freiman-Lev conjecture for restricted sumsets of normalized sets of size k 7. The source preprint https://arxiv.org/abs/2608.04760 ('A proof of the Freiman-Lev conjecture' by Yujie Wang and Min Tang) is active on arXiv and explicitly states that it completes the proof of the full conjecture by resolving the final remaining case a_{k-2} = 2k - 4 and a_{k-1} = 2k - 2. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2608.04760.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2608.04760.lean",
+   "source": "https://arxiv.org/abs/2608.04760",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267312",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ]
+  },
+  "erdos-634": {
+   "reason": "Community review (issue 267338): statements/erdos-634.lean formalizes only the sub-question that no prime `p 3` with `p ≡ 3 (mod 4)` cuts a triangle into `p` congruent triangles. This exact claim is already proved and Lean-formalized by Michael Beeson and Grigore Roşu in https://arxiv.org/abs/2607.23453 (cited in the statement header itself), whose abstract states verbatim: 'In particular, if N 3 then N is not a prime congruent to 3 modulo 4. All the proofs in this paper have been formalized in Lean.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-634.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-634.lean",
+   "source": "https://arxiv.org/abs/2607.23453",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267338",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ]
+  },
+  "arxiv-2402.01471": {
+   "reason": "Community review (issue 267365): The full Freiman–Lev conjecture formalized in `statements/arxiv-2402.01471.lean` (from https://arxiv.org/abs/2402.01471 ) was already proved by Wang and Tang in https://arxiv.org/abs/2608.04760 (Aug 2026). The abstract states verbatim: \"In this paper, we complete the proof of the Freiman-Lev conjecture by resolving this final and most challenging case.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2402.01471.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2402.01471.lean",
+   "source": "https://arxiv.org/abs/2402.01471",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267365",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "arxiv-2611.12862": {
+   "reason": "Community review (issue 267375): The formal statement in statements/arxiv-2611.12862.lean directly formalizes Theorems 1.1-1.3 (UniformThreshold, FixedForceBound, LargeForceBound, UnforcedBall, and ForcedRectangles) proved in the source paper https://arxiv.org/abs/2611.12862 . The paper's abstract explicitly distinguishes these proved sufficient-threshold results from the open problem of determining the sharp viscosity threshold. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2611.12862.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2611.12862.lean",
+   "source": "https://arxiv.org/abs/2611.12862",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267375",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "arxiv-2611.16672": {
+   "reason": "Community review (issue 267384): The formal statement in statements/arxiv-2611.16672.lean formalizes Theorem 1.10 of https://arxiv.org/abs/2611.16672 , explicitly restricted to dimensions n = 3 (without an auxiliary map) and n = 2 (with an auxiliary map). Those low-dimensional cases are proved directly in the source paper, whereas the open conjecture stated in the paper is for arbitrary dimension. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2611.16672.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2611.16672.lean",
+   "source": "https://arxiv.org/abs/2611.16672",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267384",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "arxiv-2611.22003": {
+   "reason": "Community review (issue 267387): The three conjuncts in statements/arxiv-2611.22003.lean formalize Theorem 1.1 (`thm:strong`, finite-time blow-up for strong radial solutions with $1/2 s 1$), Corollary 1.2 (`cor:energy-space`, $H^s$ energy-space solutions with $s \\ge N/(2N-1)$), and Corollary 1.3 (`cor:instability`, strong instability of positive radial ground states), all proved in the source paper https://arxiv.org/abs/2611.22003 (Blowup_Mass_Critical_FNLS_Final.tex) rather than open problems. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2611.22003.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2611.22003.lean",
+   "source": "https://arxiv.org/abs/2611.22003",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267387",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "oeis-a007030": {
+   "reason": "Community review (issue 267447): The OEIS entry https://oeis.org/A007030 explicitly records: 'a(18) = 1879665 was conjectured by Dillencourt and verified by direct computation by Sean A. Irvine, Sep 26 2017.' So the finite claim formalized in statements/oeis-a007030.lean was already settled prior to formalization. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a007030.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a007030.lean",
+   "source": "https://oeis.org/A007030",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267447",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "oeis-a101365": {
+   "reason": "Community review (issue 267463): The exact conjecture formalized for https://oeis.org/A101365 (identical theorem to oeis-a101364) was already proved in Poonen and Rubinstein (1998, https://arxiv.org/abs/math/9508209), page 19: a_k(n) = 0 for all k = 8, a_6(n)/n = 4*delta_30(n) - 4*delta_60(n), and a_7(n)/n = delta_30(n) + 4*delta_60(n). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a101365.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a101365.lean",
+   "source": "https://oeis.org/A101365",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267463",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
   }
  }
 }
