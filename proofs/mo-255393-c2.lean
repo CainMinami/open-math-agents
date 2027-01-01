@@ -1,178 +1,84 @@
 import OMAStatements.S_mo_255393_c2
-open Filter Topology MeasureTheory
-open OMA.S_mo_255393_c2
-noncomputable section
-namespace Fourier
-def density (Y L t : ℝ) : ℝ :=
-  1 / t^2 * (2 * Real.cos (t^3/3 + Y*t + L^2/(4*t)))
+section
+open Filter Topology MeasureTheory OMA.S_mo_255393_c2
 
-lemma paired (Y L t : ℝ) :
-    integrand Y L (-t) + integrand Y L t = (density Y L t : ℂ) := by
-  have he : (-t)^3/3 + Y*(-t) + L^2/(4*(-t)) =
-      -(t^3/3 + Y*t + L^2/(4*t)) := by
-    rw [mul_neg, mul_neg, div_neg_eq_neg_div]
-    ring
-  unfold integrand density
-  rw [he, Complex.ofReal_neg, Complex.ofReal_neg, neg_sq, mul_neg, ← mul_add]
-  generalize t^3/3 + Y*t + L^2/(4*t) = p
-  rw [Complex.ofReal_mul, Complex.ofReal_div, Complex.ofReal_pow, Complex.ofReal_one,
-    Complex.ofReal_mul, Complex.ofReal_cos, Complex.cos, Complex.ofReal_ofNat]
-  rw [mul_comm Complex.I]
-  ring_nf
+lemma ii (Y L : ℝ) {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
+    IntervalIntegrable (integrand Y L) volume a b := by
+  refine ContinuousOn.intervalIntegrable fun t ht => ContinuousAt.continuousWithinAt ?_
+  have : t ≠ 0 := (lt_of_lt_of_le (lt_min ha hb) ht.1).ne'
+  unfold integrand
+  fun_prop (disch := simp [this])
 
-lemma dint (Y L : ℝ) {a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
-    IntervalIntegrable (density Y L) volume a b := by
-  apply ContinuousOn.intervalIntegrable
-  rw [Set.uIcc_of_le hab]
-  intro t ht
-  have ht' := ha.trans_le ht.1
-  apply ContinuousAt.continuousWithinAt
-  unfold density
-  fun_prop (disch := positivity)
-
-lemma periods (c M : ℝ) (hc : 0 ≤ c) :
-    ∃ (x : ℝ) (n : ℕ), M < x ∧ c*x = n*(2*Real.pi) := by
-  rcases hc.eq_or_lt with h | h
-  · exact ⟨M+1, 0, by linarith, by simp [← h]⟩
-  obtain ⟨n, hn⟩ := exists_nat_gt (M*c/(2*Real.pi))
-  exact ⟨n*(2*Real.pi)/c, n, (lt_div_iff₀ h).2
-    ((div_lt_iff₀ (by positivity : 0 < 2*Real.pi)).1 hn), by field_simp⟩
-
-lemma cut_re (Y L : ℝ) {a R : ℝ} (ha : 0 < a) (har : a ≤ R) :
-    (cutoff Y L R a).re = ∫ t in a..R, density Y L t := by
-  have hi : IntervalIntegrable (integrand Y L) volume a R := by
-    apply ContinuousOn.intervalIntegrable
-    rw [Set.uIcc_of_le har]
-    intro t ht
-    have ht' := ha.trans_le ht.1
-    apply ContinuousAt.continuousWithinAt
-    unfold integrand
-    fun_prop (disch := first | positivity | exact_mod_cast pow_ne_zero 2 ht'.ne')
-  have hj : IntervalIntegrable (fun t => integrand Y L (-t)) volume a R := by
-    apply ContinuousOn.intervalIntegrable
-    rw [Set.uIcc_of_le har]
-    intro t ht
-    have ht' := ha.trans_le ht.1
-    have hn : (-t : ℝ) ≠ 0 := neg_ne_zero.mpr ht'.ne'
-    apply ContinuousAt.continuousWithinAt
-    unfold integrand
-    fun_prop (disch := first | positivity | exact_mod_cast pow_ne_zero 2 hn)
-  unfold cutoff
-  rw [← intervalIntegral.integral_comp_neg, ← intervalIntegral.integral_add hj hi]
-  simp_rw [paired]
-  rw [intervalIntegral.integral_ofReal, Complex.ofReal_re]
-
-lemma mass {x d : ℝ} (hx : 0 < x) (hd : 0 < d) :
-    (∫ t in (x+d)⁻¹..x⁻¹, 1 / t^2) = d := by
-  have hab : (x+d)⁻¹ ≤ x⁻¹ := inv_anti₀ hx (by linarith)
-  have hpos : ∀ t ∈ Set.uIcc (x+d)⁻¹ x⁻¹, 0 < t := by
-    rw [Set.uIcc_of_le hab]
-    exact fun t ht => lt_of_lt_of_le (by positivity) ht.1
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (f := fun t : ℝ => -t⁻¹)]
-  · simp
-  · intro t ht
-    simpa [neg_div] using! ((hasDerivAt_id' t).inv (hpos t ht).ne').neg
-  · apply ContinuousOn.intervalIntegrable
-    intro t ht
-    have := hpos t ht
-    apply ContinuousAt.continuousWithinAt
-    fun_prop (disch := positivity)
-
-lemma lower (Y L x d t : ℝ) (n : ℕ) (hx : 0 < x) (hd : 0 < d)
-    (hp : L^2/4*x = n*(2*Real.pi)) (hsmall : L^2/4*d ≤ 1/2)
-    (ht : t ∈ Set.Icc (x+d)⁻¹ x⁻¹) (hs : |t^3/3 + Y*t| < 1/2) :
-    1/t^2 ≤ density Y L t := by
-  have ht0 : 0 < t := lt_of_lt_of_le (by positivity) ht.1
-  have h1 : x ≤ t⁻¹ := by
-    simpa using (inv_anti₀ ht0 ht.2)
-  have h2 : t⁻¹ ≤ x+d := by
-    simpa using (inv_anti₀ (by positivity : 0 < (x+d)⁻¹) ht.1)
-  have hc : 0 ≤ L^2/4 := by positivity
-  let p := t^3/3 + Y*t + L^2/(4*t)
-  have he : p = t^3/3 + Y*t + L^2/4*t⁻¹ := by
-    unfold p
-    simp only [div_eq_mul_inv, mul_inv_rev]
-    ring
-  have hb : |p - n*(2*Real.pi)| ≤ Real.pi/3 := by
-    rw [he, ← hp]
-    obtain ⟨hl, hu⟩ := abs_lt.mp hs
-    apply abs_le.mpr
-    constructor
-    · linarith [mul_le_mul_of_nonneg_left h1 hc, Real.pi_gt_three]
-    · linarith [mul_le_mul_of_nonneg_left h2 hc, Real.pi_gt_three]
-  have hcos := Real.cos_le_cos_of_nonneg_of_le_pi (abs_nonneg _)
-    (by linarith [Real.pi_gt_three] : Real.pi/3 ≤ Real.pi) hb
-  rw [Real.cos_pi_div_three, Real.cos_abs, ← Real.cos_add_nat_mul_two_pi (p - n*(2*Real.pi)) n,
-    sub_add_cancel] at hcos
-  change 1/t^2 ≤ 1/t^2 * (2 * Real.cos p)
-  exact le_mul_of_one_le_right (by positivity) (by linarith)
-
-
-end Fourier
-open Fourier
+lemma cut_re (Y L R a : ℝ) : (cutoff Y L R a).re = 2 * (∫ t in a..R, integrand Y L t).re := by
+  have h : ∀ t, integrand Y L (-t) = starRingEnd ℂ (integrand Y L t) := fun t => by
+    simp [integrand, ← Complex.exp_conj, map_ofNat]
+    left
+    ring_nf
+  rw [cutoff, ← intervalIntegral.integral_comp_neg]
+  simp_rw [h, intervalIntegral.intervalIntegral_conj]
+  simp [two_mul]
 
 theorem OMA.solution : type_of% @OMA.S_mo_255393_c2.main := by
   intro Y L z
-  let d := 1 / (2 * (L^2/4 + 1))
-  have hd : 0 < d := by unfold d; positivity
-  have hsmall : L^2/4*d ≤ 1/2 := by
-    unfold d
-    rw [← mul_div_assoc, div_le_div_iff₀ (by positivity) (by norm_num)]
-    linarith
-  have hp : Tendsto (fun t : ℝ => t^3/3 + Y*t) (𝓝[>] 0) (𝓝 0) := by
-    have hc : Continuous (fun t : ℝ => t^3/3 + Y*t) := by fun_prop
-    simpa using (hc.continuousAt (x := 0)).tendsto.mono_left
-      (nhdsWithin_le_nhds (s := Set.Ioi 0))
-  suffices bad : ∀ R : ℝ, 0 < R →
-      (∀ᶠ t in 𝓝[>] (0 : ℝ), |(cutoff Y L R t).re - z.re| < d/2) → False by
-    constructor
-    · intro R hR hz
-      apply bad R hR
-      simpa [Real.dist_eq, Function.comp_def] using
-        Metric.tendsto_nhds.mp (Complex.continuous_re.continuousAt.tendsto.comp hz)
-          (d/2) (by positivity)
-    · intro hz
-      have hclose := Metric.tendsto_nhds.mp
-        (Complex.continuous_re.continuousAt.tendsto.comp hz) (d/2) (by positivity)
-      obtain ⟨S, hS, T, hT, hsub⟩ := Filter.mem_prod_iff.mp hclose
-      obtain ⟨R, hRS, hR⟩ := (show ∀ᶠ R : ℝ in atTop, R ∈ S ∧ 0 < R from
-        Eventually.and hS (eventually_gt_atTop 0)).exists
-      apply bad R hR
-      filter_upwards [hT] with t ht
-      have h := hsub (show (R,t) ∈ S ×ˢ T from ⟨hRS, ht⟩)
-      change dist (cutoff Y L R t).re z.re < d/2 at h
-      rwa [Real.dist_eq] at h
-  intro R hR hclose
-  have he : ∀ᶠ t in 𝓝[>] (0 : ℝ), t < R ∧ |t^3/3 + Y*t| < 1/2 ∧
-      |(cutoff Y L R t).re - z.re| < d/2 := by
-    filter_upwards [mem_nhdsWithin_of_mem_nhds (gt_mem_nhds hR),
-      Metric.tendsto_nhds.mp hp (1/2) (by norm_num), hclose] with t ht h1 h2
-    exact ⟨ht, by simpa [Real.dist_eq] using h1, h2⟩
-  obtain ⟨δ, hδ, hall⟩ := mem_nhdsGT_iff_exists_Ioo_subset.mp he
-  change 0 < δ at hδ
-  obtain ⟨x, n, hxl, hphase⟩ := periods (L^2/4) δ⁻¹ (by positivity)
-  have hx : 0 < x := lt_trans (by positivity) hxl
-  let a := (x+d)⁻¹
-  let b := x⁻¹
-  have ha : 0 < a := by unfold a; positivity
-  have hab : a ≤ b := inv_anti₀ hx (by linarith : x ≤ x+d)
-  have hb : b < δ := (inv_lt_comm₀ hx hδ).2 hxl
-  obtain ⟨_, _, ha'⟩ := hall (show a ∈ Set.Ioo 0 δ from ⟨ha, hab.trans_lt hb⟩)
-  obtain ⟨hbR, _, hb'⟩ := hall (show b ∈ Set.Ioo 0 δ from ⟨ha.trans_le hab, hb⟩)
-  have hbound : d ≤ ∫ t in a..b, density Y L t := by
-    refine (mass hx hd).ge.trans (intervalIntegral.integral_mono_on hab ?_ (dint Y L ha hab) ?_)
-    · apply ContinuousOn.intervalIntegrable
-      rw [Set.uIcc_of_le hab]
+  obtain ⟨d, hd, hsmall⟩ := exists_pos_mul_lt one_half_pos (L^2/4)
+  have bad : ∀ R : ℝ, 0 < R → (∀ᶠ t in 𝓝[>] (0 : ℝ), dist (cutoff Y L R t) z < d/2) → False := by
+    intro R hR hclose
+    have hp : Tendsto (fun t : ℝ => t^3/3 + Y*t) (𝓝[>] 0) (𝓝 0) :=
+      tendsto_nhdsWithin_of_tendsto_nhds (Continuous.tendsto' (by fun_prop) 0 0 (by norm_num))
+    obtain ⟨N, hN⟩ := eventually_atTop.mp ((tendsto_inv_atTop_nhdsGT_zero.eventually
+      (((Metric.tendsto_nhds.mp hp _ one_half_pos).and (nhdsWithin_le_nhds (gt_mem_nhds hR))).and
+        hclose)).and (eventually_gt_atTop 0))
+    obtain ⟨x, hx, n, hn⟩ : ∃ x ≥ N, ∃ n : ℕ, L^2/4*x = n*(2*Real.pi) := by
+      let n := ⌈L^2/4*N/(2*Real.pi)⌉₊
+      refine ⟨N + (n*(2*Real.pi) - L^2/4*N)/(L^2/4), le_add_of_nonneg_right (div_nonneg
+        (sub_nonneg.2 ((div_le_iff₀ Real.two_pi_pos).1 (Nat.le_ceil _))) (by positivity)), n, ?_⟩
+      rw [mul_add, mul_div_cancel_of_imp' (fun h => by simp [n, h]), add_sub_cancel]
+    have hx0 := (hN x hx).2
+    have hb : 0 < x⁻¹ := inv_pos.2 hx0
+    have ha : 0 < (x+d)⁻¹ := by positivity
+    have hab : (x+d)⁻¹ ≤ x⁻¹ := inv_anti₀ hx0 (by linarith)
+    have key : ∀ t ∈ Set.Icc (x+d)⁻¹ x⁻¹, x ≤ t⁻¹ ∧ t⁻¹ ≤ x+d ∧
+        (dist (t^3/3 + Y*t) 0 < 1/2 ∧ t < R) ∧ dist (cutoff Y L R t) z < d/2 := by
       intro t ht
-      have := ha.trans_le ht.1
-      apply ContinuousAt.continuousWithinAt
-      fun_prop (disch := positivity)
-    · intro t ht
-      exact lower Y L x d t n hx hd hphase hsmall ht
-        (hall (show t ∈ Set.Ioo 0 δ from ⟨ha.trans_le ht.1, ht.2.trans_lt hb⟩)).2.1
-  rw [cut_re Y L ha (hab.trans hbR.le)] at ha'
-  rw [cut_re Y L (ha.trans_le hab) hbR.le] at hb'
-  have hi := intervalIntegral.integral_add_adjacent_intervals
-    (dint Y L ha hab) (dint Y L (ha.trans_le hab) hbR.le)
-  linarith [(abs_lt.mp ha').2, (abs_lt.mp hb').1]
-
+      have ht0 := ha.trans_le ht.1
+      have h1 := (le_inv_comm₀ hx0 ht0).2 ht.2
+      have h := (hN _ (hx.trans h1)).1
+      rw [inv_inv] at h
+      exact ⟨h1, (inv_le_comm₀ ht0 (by positivity)).2 ht.1, h⟩
+    have hm : ∫ t in (x+d)⁻¹..x⁻¹, t^(-2:ℤ) * (1/2) = d/2 := by
+      rw [intervalIntegral.integral_mul_const,
+        integral_zpow (Or.inr ⟨by decide, Set.notMem_uIcc_of_lt ha hb⟩)]
+      norm_num
+      ring
+    have hi := ii Y L ha hb
+    have hlow := hm.ge.trans ((intervalIntegral.integral_mono_on hab
+      (intervalIntegral.intervalIntegrable_of_integral_ne_zero (by rw [hm]; positivity))
+      ⟨hi.1.re, hi.2.re⟩ fun t ht => by
+        obtain ⟨h1, h2, ⟨hpt, -⟩, -⟩ := key t ht
+        have hcos : 1/2 ≤ Real.cos (t^3/3 + Y*t + L^2/(4*t)) := by
+          rw [show t^3/3 + Y*t + L^2/(4*t) = t^3/3 + Y*t + L^2/4*(t⁻¹-x) + n*(2*Real.pi) by
+            rw [← hn]; ring, Real.cos_add_nat_mul_two_pi]
+          have h3 : L^2/4*(t⁻¹-x) ≤ L^2/4*d := mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+          have h4 : 0 ≤ L^2/4*(t⁻¹-x) := mul_nonneg (by positivity) (by linarith)
+          rw [Real.dist_eq, sub_zero, abs_lt] at hpt
+          nlinarith [Real.one_sub_sq_div_two_le_cos (x := t^3/3 + Y*t + L^2/4*(t⁻¹-x))]
+        change _ ≤ (integrand Y L t).re
+        rw [integrand, mul_comm Complex.I, ← Complex.ofReal_pow, ← Complex.ofReal_one,
+          ← Complex.ofReal_div, Complex.re_ofReal_mul, Complex.exp_ofReal_mul_I_re]
+        simpa [zpow_neg] using mul_le_mul_of_nonneg_left hcos (by positivity : 0 ≤ 1/t^2)).trans_eq
+      (intervalIntegral.intervalIntegral_re hi))
+    have hb' := (key _ (Set.right_mem_Icc.2 hab)).2.2
+    have hbR := hb'.1.2
+    have h := (dist_triangle_right _ _ z).trans_lt
+      (add_lt_add (key _ (Set.left_mem_Icc.2 hab)).2.2.2 hb'.2)
+    rw [add_halves, dist_eq_norm] at h
+    have := (Complex.re_le_norm _).trans_lt h
+    rw [Complex.sub_re, cut_re, cut_re,
+      ← intervalIntegral.integral_add_adjacent_intervals hi (ii Y L hb hR), Complex.add_re] at this
+    change d/2 ≤ (∫ t in (x+d)⁻¹..x⁻¹, integrand Y L t).re at hlow
+    linarith
+  refine ⟨fun R hR hz => bad R hR (Metric.tendsto_nhds.mp hz _ (half_pos hd)), fun hz => ?_⟩
+  obtain ⟨R, h, hR⟩ := ((Metric.tendsto_nhds.mp hz _ (half_pos hd)).curry.and
+    (eventually_gt_atTop 0)).exists
+  exact bad R hR h
+end
