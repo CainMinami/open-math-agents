@@ -1,51 +1,32 @@
 import OMAStatements.S_oeis_a288742_c2
 
-namespace OMA.S_oeis_a288742_c2
+open OMA.S_oeis_a288742_c2
 
-private theorem splitScan (u v : List Bool) :
-    scan (u ++ true :: v) = scan u ++ scan (true :: v) := by
-  induction u using scan.induct <;> simp_all [scan]
+private def u5 : List Bool := [false, true, false, true, true]
 
-private theorem extend (m : ℕ) :
-    ∃ u v : List Bool, word (m+3) = u ++ [true,false,false,false] ∧
-      word (m+3+4) = word (m+3) ++ v := by
-  induction m with
-  | zero =>
-    exact ⟨[false,true,false,true], (word 7).drop 8, by decide, by decide⟩
-  | succ m ih =>
-    obtain ⟨u,v,hu,hv⟩ := ih
-    change ∃ a b : List Bool, scan (word (m+3)) = a ++ [true,false,false,false] ∧
-      scan (word (m+3+4)) = scan (word (m+3)) ++ b
-    refine ⟨scan u ++ [false,true], scan v, ?_, ?_⟩
-    · rw [hu, splitScan, List.append_assoc]
+private lemma scan4_p6 (t : List Bool) :
+    ∃ v, scan (scan (scan (scan (u5 ++ false :: t)))) = u5 ++ false :: v := by
+  simp only [u5, List.cons_append, List.nil_append, scan]
+  exact ⟨_, rfl⟩
+
+private lemma word_4k3_prefix (k : ℕ) :
+    ∃ v, word (4 * k + 3) = u5 ++ false :: v := by
+  induction k with
+  | zero => exact ⟨[false, false], rfl⟩
+  | succ k ih =>
+    rcases ih with ⟨v, hv⟩
+    have hstep : word (4 * (k + 1) + 3) =
+        scan (scan (scan (scan (word (4 * k + 3))))) := by
+      have : 4 * (k + 1) + 3 = 4 * k + 3 + 4 := by omega
+      rw [this]
       rfl
-    · rw [hv, hu, List.append_assoc, splitScan]
-      simp only [List.cons_append, List.nil_append]
-      rw [splitScan, List.append_assoc]
-      rfl
+    rw [hstep, hv]
+    exact scan4_p6 v
 
-private theorem stable (k : ℕ) (hk : 2 ≤ k) :
-    ∃ t, word (4*k+3) = word 11 ++ t := by
-  induction k, hk using Nat.le_induction with
-  | base => exact ⟨[], by rw [List.append_nil]⟩
-  | succ k _ ih =>
-    obtain ⟨t,ht⟩ := ih
-    obtain ⟨_,v,_,hv⟩ := extend (4*k)
-    exact ⟨t ++ v, by rw [show 4*(k+1)+3 = 4*k+3+4 by omega, hv, ht, List.append_assoc]⟩
-
-private theorem witness : occurrence 24 48 := by
-  refine ⟨2, fun k hk => ?_⟩
-  obtain ⟨t,ht⟩ := stable k hk
-  refine ⟨(word 11).take 47, (word 11).drop 48 ++ t, ?_, by decide, by decide⟩
-  rw [ht]
-  conv => lhs; lhs; rw [show word 11 = (word 11).take 47 ++ false :: (word 11).drop 48 by decide]
-  rw [
-    List.append_assoc, List.cons_append]
-
-end OMA.S_oeis_a288742_c2
-
-open OMA.S_oeis_a288742_c2 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a288742_c2.main) := by
-  intro h
-  have bad := (h.2.2.2 24 48 (by decide) witness).1
-  norm_num at bad
+  rintro ⟨_, _, _, h4⟩
+  have hocc : occurrence 3 6 :=
+    ⟨0, fun k _ => ⟨u5, (word_4k3_prefix k).choose, (word_4k3_prefix k).choose_spec,
+      by decide, by decide⟩⟩
+  have hb := (h4 3 6 (by omega) hocc).1
+  norm_num at hb
