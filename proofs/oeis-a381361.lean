@@ -2,6 +2,7 @@ import OMAStatements.S_oeis_a381361
 
 -- Credit: @romechenko (previous proof), @sashaMSU (shortening)
 -- Source: https://github.com/lefttosolve2/open-math-agents/pull/59567
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/426429
 
 open OMA.S_oeis_a381361 Finset
 
@@ -26,17 +27,16 @@ private lemma twice (m : ℕ) : (2 : ℤ) ∣ ∑ j : Fin (m+1),
     _ = _ := by rw [sum_add_distrib, Equiv.sum_comp]
 
 -- Two indices below five with sum at least five force a carry in base five.
-private lemma term (n i j : ℕ) (e : n = i+j) (hn : 4 < n)
-    (x y : ℤ) (hx : 4 < i → 5 ∣ x) (hy : 4 < j → 5 ∣ y) :
+private lemma term {n i : ℕ} (hn : 4 < n)
+    {x y : ℤ} (hx : 4 < i → 5 ∣ x) (hy : 4 < n-i → 5 ∣ y) :
     5 ∣ (n.choose i : ℤ) * x * y := by
-  by_cases hi : 4 < i
-  · exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_right (hx hi) _) _
-  by_cases hj : 4 < j
-  · exact dvd_mul_of_dvd_right (hy hj) _
-  apply dvd_mul_of_dvd_left
-  apply dvd_mul_of_dvd_left
-  subst n
-  interval_cases i <;> interval_cases j <;> first | omega | decide
+  by_cases h : 4 < i
+  · exact ((hx h).mul_left _).mul_right _
+  by_cases hj : 4 < n-i
+  · exact (hy hj).mul_left _
+  have hd : 5 ∣ n.choose i :=
+    Nat.Prime.dvd_choose (by decide) (by omega) (by omega) (by omega)
+  exact ((Int.natCast_dvd_natCast.mpr hd).mul_right _).mul_right _
 
 private def conv (n : ℕ) : ℤ :=
   ∑ i : Fin (n+1), (n.choose i.val : ℤ) * a i.val * a (n-i.val)
@@ -51,20 +51,17 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a381361.main := by
     | 5 | 6 => decide +kernel
     | m+7 =>
       have hc (j : ℕ) (hj : j ≤ m+5) (lo : 4 < j) : 5 ∣ conv j := by
-        apply dvd_sum
-        intro i _
-        exact term j i.val (j-i.val) (by omega) lo _ _ (ih _ (by omega)) (ih _ (by omega))
+        exact dvd_sum fun i _ => term lo (ih _ (by omega)) (ih _ (by omega))
       have h : (5:ℤ) ∣ 2 * a (m+7) := by
-        rw [a, Int.mul_ediv_cancel' (dvd_sub (dvd_mul_of_dvd_left (by decide : (2:ℤ) ∣ 8) _)
+        rw [a, Int.mul_ediv_cancel' (dvd_sub ((by decide : (2:ℤ) ∣ 8).mul_right _)
           (twice (m+5)))]
         apply dvd_sub
-        · apply dvd_mul_of_dvd_right
-          apply dvd_sum
+        · refine (dvd_sum ?_).mul_left _
           intro i _
-          exact term (m+5) i.val (m+5-i.val) (by omega) (by omega) (conv _) (conv _)
+          exact term (by omega)
             (hc _ (by omega)) (hc _ (by omega))
         · apply dvd_sum
           intro i _
-          exact term (m+7) (i.val+1) (m+6-i.val) (by omega) (by omega) _ _
-            (ih _ (by omega)) (ih _ (by omega))
+          rw [← Nat.succ_sub_succ_eq_sub (m+6) i.val]
+          exact term (by omega) (ih _ (by omega)) (ih _ (by omega))
       omega
