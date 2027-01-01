@@ -126,20 +126,20 @@ lemma enc {x : ℝ} (hx : seed.fits x) (cs : List ℚ) (q : ℚ)
     (box q).fits (ev x cs) :=
   BI.widen (evFits hx _) bound
 
-def coeffD : List ℚ := [-49653021601 / 21182509536, 0, 1715306040289 / 254190114432, 0, -16721776391671 / 3050281373184, 0, 262655783951147 / 36603376478208, 0, -160535504104693 / 36603376478208, 0, 11554838552749 / 4575422059776, 0, -388732755701 / 381285171648, 0, 12346410485 / 31773764304, 0, 2558034395 / 63547528608]
+def coeffD : List ℚ := ([-85800421326528, 0, 247004069801616, 0, -200661316700052, 0, 262655783951147, 0, -160535504104693, 0, 92438708421992, 0, -37318344547296, 0, 14223064878720, 0, 1473427811520] : List ℚ).map (· / 36603376478208)
 
 def coeffS : List ℚ := [0, 1]
 
-def coeffT : List ℚ := [0, -145313807718482837 / 16022534943068544, 0, 4640344609411726613 / 192270419316822528, 0, -37368875926716855971 / 2307245031801870336, 0, 528755393736698509255 / 27686940381622444032, 0, -302103413916708665177 / 27686940381622444032, 0, 20250643662681716081 / 3460867547702805504, 0, -551185806606572377 / 288405628975233792, 0, 21179152498456729 / 24033802414602816, 0, 4264818022750135 / 48067604829205632]
+def coeffT : List ℚ := ([0, -251102259737538342336, 0, 668209623755288632272, 0, -448426511120602271652, 0, 528755393736698509255, 0, -302103413916708665177, 0, 162005149301453728648, 0, -52913837434230948192, 0, 24398383678222151808, 0, 2456535181104077760] : List ℚ).map (· / 27686940381622444032)
 
-def restU : List ℚ := [0, -2851599675079886579 / 1153622515900935168, 0, 25983428996615685209 / 13843470190811222016, 0, -297157047383940991561 / 166121642289734664192, 0, 122269845100646608391 / 166121642289734664192, 0, -5289592635239910575 / 20765205286216833024, 0, 156993448079087431 / 1730433773851402752, 0, -6349974445036735 / 144202814487616896, 0, -1266956299291753 / 288405628975233792]
+def restU : List ℚ := ([0, -410630353211503667376, 0, 311801147959388222508, 0, -297157047383940991561, 0, 122269845100646608391, 0, -42316741081919284600, 0, 15071371015592393376, 0, -7315170560682318720, 0, -729766828392049728] : List ℚ).map (· / 166121642289734664192)
 def coeffU : List ℚ := 86341289837323031 / 96135209658411264 :: restU
 
-def coeffV : List ℚ := [0, -185528250917084893 / 128180279544548352, 0, 1328803623798822661 / 1538163354534580224, 0, -36147072265107540811 / 18457960254414962688, 0, 326163377374928814695 / 221495523052979552256, 0, -141202670508225337177 / 221495523052979552256, 0, 8250277602068423665 / 27686940381622444032, 0, -428409615512933081 / 2307245031801870336, 0, 5756764405760873 / 192270419316822528, 0, 1497270506912951 / 384540838633645056]
+def coeffV : List ℚ := ([0, -320592817584722695104, 0, 191347721827030463184, 0, -433764867181290489732, 0, 326163377374928814695, 0, -141202670508225337177, 0, 66002220816547389320, 0, -41127323089241575776, 0, 6631792595436525696, 0, 862427811981859776] : List ℚ).map (· / 221495523052979552256)
 
-def coeffR : List ℚ := [-407822964402231119 / 96135209658411264, 0, 10636385775672451115 / 1153622515900935168, 0, -101873940295208751713 / 13843470190811222016, 0, 1489200361006641363889 / 166121642289734664192, 0, -850848029781483832223 / 166121642289734664192, 0, 57730349239161238151 / 20765205286216833024, 0, -1921227516138642655 / 1730433773851402752, 0, 62383220104012375 / 144202814487616896, 0, 12876400990385233 / 288405628975233792]
+def coeffR : List ℚ := ([-704718082487055373632, 0, 1531639551696832960560, 0, -1222487283542505020556, 0, 1489200361006641363889, 0, -850848029781483832223, 0, 461842793913289905208, 0, -184437841549309694880, 0, 71865469559822256000, 0, 7416806970461894208] : List ℚ).map (· / 166121642289734664192)
 
-def restJ : List ℚ := [0, 3495596409008421415 / 139833032230416384, 0, -30463461788985671689 / 1677996386764996608, 0, 414200593388046989885 / 20135956641179959296, 0, -232548180167444968963 / 20135956641179959296, 0, 15477766082138377483 / 2516994580147494912, 0, -439808733487773827 / 209749548345624576, 0, 15926362217583155 / 17479129028802048, 0, 3237801335355821 / 34958258057604096]
+def restJ : List ℚ := ([0, 503365882897212683760, 0, -365561541467828060268, 0, 414200593388046989885, 0, -232548180167444968963, 0, 123822128657107019864, 0, -42221638414826287392, 0, 18347169274655794560, 0, 1864973569164952896] : List ℚ).map (· / 20135956641179959296)
 def coeffJ : List ℚ := 0 :: -122548973878631599 / 11652752685868032 :: restJ
 
 def coeffW : List ℚ := 278611709154145559 / 96135209658411264 :: restU
@@ -177,15 +177,15 @@ lemma crc (x : ℝ) (hx : polyR x = 0) : Crc (realF x) := by
   unfold polyR at hx
   constructor <;>
     simp only [realF, coeffD, coeffS, coeffT, coeffU, coeffV, coeffR, coeffJ, coeffW,
-      coeffK, restJ, restU, ev, Rat.cast_ofNat, Rat.cast_intCast, Rat.cast_div, Rat.cast_neg,
-      Rat.cast_natCast, Rat.cast_one, Rat.cast_zero] <;> ring_nf <;> grind only
+      coeffK, restJ, restU, List.map_cons, List.map_nil, ev, Rat.cast_ofNat, Rat.cast_div, Rat.cast_neg,
+      Rat.cast_one, Rat.cast_zero] <;> ring_nf <;> grind only
 
 open Polynomial (C X) in
 lemma degreeSeed {x : ℝ} (hx : polyR x = 0) :
     IsIntegral ℚ x ∧ (minpoly ℚ x).natDegree ≤ 18 := by
   let p : Polynomial ℚ := C ((-6912) : ℚ)+ C ((-59904) : ℚ) * X ^ 2 + C (147552 : ℚ) * X ^ 4 + C ((-98704) : ℚ) * X ^ 6 + C (117981 : ℚ) * X ^ 8 + C ((-67023) : ℚ) * X ^ 10 + C (35128 : ℚ) * X ^ 12 + C ((-12192) : ℚ) * X ^ 14 + C (5760 : ℚ) * X ^ 16 + C (576 : ℚ) * X ^ 18
   have hd : p.natDegree = 18 := by dsimp [p]; compute_degree <;> norm_num
-  have hn : p ≠ 0 := by intro h; simpa [h] using hd
+  have hn : p ≠ 0 := by intro h; simp [h] at hd
   have he : Polynomial.aeval x p = 0 := by
     norm_num [p, polyR, map_add, map_mul, map_pow, Polynomial.aeval_C] at hx ⊢
     exact hx
@@ -195,7 +195,7 @@ lemma degreeSeed {x : ℝ} (hx : polyR x = 0) :
 lemma degreeOfMem {x y : ℝ} (hx : polyR x = 0) (hy : y ∈ ℚ⟮x⟯) :
     IsAlgebraic ℚ y ∧ (minpoly ℚ y).natDegree ≤ 18 := by
   have ⟨hint,hdeg⟩ := degreeSeed hx
-  letI := IntermediateField.adjoin.finiteDimensional hint
+  let := IntermediateField.adjoin.finiteDimensional hint
   let a : ℚ⟮x⟯ := ⟨y,hy⟩
   have heq : minpoly ℚ y = minpoly ℚ a := minpoly.algHom_eq _ (ℚ⟮x⟯).val.injective a
   have halg := (Algebra.IsIntegral.isIntegral (R := ℚ) a).isAlgebraic
@@ -365,21 +365,22 @@ lemma realizedBoxes {x : ℝ} (hx : seed.fits x) : FitB (realF x) := by
   have nW := negB hW
   have hK := enc hx coeffK (19653 / 125000)
   intro i
-  fin_cases i
-  · exact ⟨by norm_num [bx, FR.xx, BI.fits], hS⟩
-  · exact ⟨BI.widen nU (by decide +kernel), hV⟩
-  · exact ⟨hW, hK⟩
-  · exact ⟨BI.widen nR (by decide +kernel), hJ⟩
-  · exact ⟨by norm_num [bx, FR.xx, BI.fits], BI.widen nS (by decide +kernel)⟩
-  · exact ⟨BI.widen nD (by decide +kernel), by norm_num [byy, FR.yy, BI.fits]⟩
-  · exact ⟨by norm_num [bx, FR.xx, BI.fits], hT⟩
-  · exact ⟨by norm_num [bx, FR.xx, BI.fits], hT⟩
-  · exact ⟨hD, by norm_num [byy, FR.yy, BI.fits]⟩
-  · exact ⟨by norm_num [bx, FR.xx, BI.fits], BI.widen nS (by decide +kernel)⟩
-  · exact ⟨hR, hJ⟩
-  · exact ⟨BI.widen nW (by decide +kernel), hK⟩
-  · exact ⟨hU, hV⟩
-  · exact ⟨by norm_num [bx, FR.xx, BI.fits], hS⟩
+  fin_cases i <;> constructor <;> first
+    | exact hS
+    | exact hD
+    | exact hT
+    | exact hU
+    | exact hV
+    | exact hR
+    | exact hJ
+    | exact hW
+    | exact hK
+    | exact BI.widen nU (by decide +kernel)
+    | exact BI.widen nR (by decide +kernel)
+    | exact BI.widen nS (by decide +kernel)
+    | exact BI.widen nD (by decide +kernel)
+    | exact BI.widen nW (by decide +kernel)
+    | norm_num [bx,byy,FR.xx,FR.yy,BI.fits]
 
 lemma coordsIn (x : ℝ) (i : Fin 14) (j : Fin 2) : ptF (realF x) i j ∈ ℚ⟮x⟯ := by
   have two : (2:ℝ) ∈ ℚ⟮x⟯ := natCast_mem _ 2

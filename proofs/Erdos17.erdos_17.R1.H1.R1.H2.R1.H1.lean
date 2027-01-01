@@ -1,51 +1,46 @@
 import OMAReductions.R_Erdos17_erdos_17_R1_H1_R1_H2_R1
 
-namespace OMA.Sol_Erdos17_erdos_17_R1_H1_R1_H2_R1_H1
+-- Step Erdos17.erdos_17.R1.H1.R1.H2.R1.H1: hypothesis H1 of reduction Erdos17.erdos_17.R1.H1.R1.H2.R1
+-- H1 := ∀ i : ℕ, 3000 < i → i ≤ 6000 → ∃ r : ℕ, r.Prime ∧ (2 * i + r).Prime
+namespace OMA.Erdos17v47
+/-- `n` is below `(K + 1) ^ 2` and coprime to `K !`. -/
+def g (K n : ℕ) : Bool :=
+  Nat.blt n ((K + 1) ^ 2) && Nat.beq (n.gcd K.factorial) 1
+lemma G {K n : ℕ} (h1 : 1 < n) (h : g K n = true) : n.Prime := by
+  simp only [g, Bool.and_eq_true, Nat.blt_eq] at h
+  refine Nat.prime_def_le_sqrt.2 ⟨h1, fun m a b d => ?_⟩
+  have hb := Nat.le_sqrt.1 b
+  have h3 := Nat.dvd_gcd d (Nat.dvd_factorial (by omega) (by nlinarith [h.1] : m ≤ K))
+  rw [Nat.eq_of_beq_eq_true h.2, Nat.dvd_one] at h3
+  omega
+/-- A sound primality test; it finds the primes below 390625. -/
+def pb (n : ℕ) : Bool :=
+  Nat.blt 1 n && (g 624 n || g 24 n || g 4 n || g 1 n)
+lemma L {n : ℕ} (h : pb n = true) : n.Prime := by
+  simp only [pb, Bool.and_eq_true, Bool.or_eq_true, Nat.blt_eq] at h
+  obtain ⟨h1, h⟩ := h
+  rcases h with ((h | h) | h) | h <;> exact G h1 h
+/-- Row test: a bounded search for the witness. -/
+def r (i : ℕ) : Bool :=
+  (List.range 156).any fun d =>
+    pb (d + 2) && pb (2 * i + (d + 2))
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C3001 : ∀ n : ℕ, 3001 ≤ n → n ≤ 3500 → ∃ r : ℕ, r.Prime ∧ (2 * n + r).Prime := by
-  intro n h1 h2
-  interval_cases n <;> first | (refine ⟨3, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨7, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨13, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨19, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨23, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨31, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨29, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨37, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨43, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨61, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨67, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨47, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨73, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨79, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨59, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨127, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨71, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨97, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨83, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨89, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨109, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨137, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨157, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨107, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C3501 : ∀ n : ℕ, 3501 ≤ n → n ≤ 4000 → ∃ r : ℕ, r.Prime ∧ (2 * n + r).Prime := by
-  intro n h1 h2
-  interval_cases n <;> first | (refine ⟨3, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨7, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨13, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨19, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨23, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨31, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨29, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨37, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨43, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨61, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨67, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨47, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨73, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨79, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨59, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨127, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨71, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨97, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨83, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨89, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨109, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨137, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨157, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨107, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C4001 : ∀ n : ℕ, 4001 ≤ n → n ≤ 4500 → ∃ r : ℕ, r.Prime ∧ (2 * n + r).Prime := by
-  intro n h1 h2
-  interval_cases n <;> first | (refine ⟨3, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨7, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨13, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨19, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨23, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨31, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨29, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨37, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨43, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨61, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨67, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨47, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨73, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨79, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨59, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨127, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨71, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨97, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨83, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨89, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨109, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨137, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨157, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨107, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C4501 : ∀ n : ℕ, 4501 ≤ n → n ≤ 5000 → ∃ r : ℕ, r.Prime ∧ (2 * n + r).Prime := by
-  intro n h1 h2
-  interval_cases n <;> first | (refine ⟨3, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨7, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨13, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨19, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨23, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨31, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨29, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨37, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨43, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨61, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨67, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨47, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨73, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨79, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨59, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨127, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨71, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨97, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨83, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨89, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨109, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨137, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨157, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨107, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C5001 : ∀ n : ℕ, 5001 ≤ n → n ≤ 5500 → ∃ r : ℕ, r.Prime ∧ (2 * n + r).Prime := by
-  intro n h1 h2
-  interval_cases n <;> first | (refine ⟨3, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨7, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨13, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨19, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨23, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨31, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨29, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨37, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨43, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨61, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨67, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨47, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨73, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨79, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨59, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨127, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨71, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨97, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨83, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨89, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨109, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨137, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨157, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨107, ?_, ?_⟩ <;> norm_num; done)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem C5501 : ∀ n : ℕ, 5501 ≤ n → n ≤ 6000 → ∃ r : ℕ, r.Prime ∧ (2 * n + r).Prime := by
-  intro n h1 h2
-  interval_cases n <;> first | (refine ⟨3, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨5, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨7, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨11, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨13, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨17, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨19, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨23, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨31, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨29, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨37, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨41, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨43, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨61, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨67, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨47, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨53, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨73, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨79, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨59, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨127, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨71, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨97, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨83, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨89, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨109, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨137, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨157, ?_, ?_⟩ <;> norm_num; done) | (refine ⟨107, ?_, ?_⟩ <;> norm_num; done)
+lemma T0 : ((List.range 3000).all fun k => r (3001 + k)) = true := by
+  decide +kernel
+lemma T (n : ℕ) (h1 : 3001 ≤ n) (h2 : n < 6001) : r n = true := by
+  have key : ∀ a c : ℕ, ((List.range c).all fun k => r (a + k)) = true → a ≤ n → n < a + c →
+      r n = true := by
+    intro a c h ha hc
+    have := List.all_eq_true.1 h (n - a) (List.mem_range.2 (by omega))
+    rwa [show a + (n - a) = n by omega] at this
+  exact key _ _ T0 (by omega) (by omega)
 
-end OMA.Sol_Erdos17_erdos_17_R1_H1_R1_H2_R1_H1
+end OMA.Erdos17v47
 
-open OMA.Sol_Erdos17_erdos_17_R1_H1_R1_H2_R1_H1 in
+open OMA.Erdos17v47 in
 theorem OMA.solution : OMA.R_Erdos17_erdos_17_R1_H1_R1_H2_R1.H1 := by
-  intro n h1 h2
-  by_cases c3001 : n ≤ 3500
-  · exact C3001 n (by omega) c3001
-  by_cases c3501 : n ≤ 4000
-  · exact C3501 n (by omega) c3501
-  by_cases c4001 : n ≤ 4500
-  · exact C4001 n (by omega) c4001
-  by_cases c4501 : n ≤ 5000
-  · exact C4501 n (by omega) c4501
-  by_cases c5001 : n ≤ 5500
-  · exact C5001 n (by omega) c5001
-  exact C5501 n (by omega) h2
+  intro i h1 h2
+  have hr := T i (by omega) (by omega)
+  simp only [r, List.any_eq_true, Bool.and_eq_true] at hr
+  obtain ⟨d, -, ⟨c0, c1⟩⟩ := hr
+  exact ⟨d + 2, L c0, L c1⟩

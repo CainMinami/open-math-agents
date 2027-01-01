@@ -1,31 +1,30 @@
 import OMAReductions.R_mo_257886_R1
-import Mathlib.Algebra.Order.Archimedean.Real.Basic
+import Mathlib
 
+-- Credit: @charlesbreeze
+-- Credit: @neoKMS0 and @Dugongue for the definitions, @derek1403 for the reduction
+-- and original proof in https://github.com/lefttosolve2/open-math-agents/pull/415130
+-- Source: https://mathoverflow.net/questions/257886
+-- Use coefficient zero as a witness and bound the index set by a finite initial interval.
 open PowerSeries OMA.S_mo_257886
 
 theorem OMA.solution : OMA.R_mo_257886_R1.H2 := by
   intro p hp x hx
-  have hc0 : coeff 0 shiftedJ = 1 := by
-    unfold shiftedJ
-    rw [coeff_zero_eq_constantCoeff, map_mul, map_pow, constantCoeff_invOfUnit]
-    have he : constantCoeff eisenstein4 = 1 := by
-      rw [← coeff_zero_eq_constantCoeff]
-      simp [eisenstein4, coeff_mk]
-    rw [he]
-    norm_num
-  have hmem : 0 ∈ {i : ℕ | (i : ℝ) - 1 ≤ x ∧ ¬ (p : ℤ) ∣ coeff i shiftedJ} := by
-    refine ⟨by norm_num; linarith, ?_⟩
-    rw [hc0]
-    intro hdvd
-    have h1 : (p : ℕ) ∣ 1 := by exact_mod_cast hdvd
-    have := Nat.le_of_dvd (by norm_num) h1
-    have := hp.two_le
-    omega
-  have hfin : {i : ℕ | (i : ℝ) - 1 ≤ x ∧ ¬ (p : ℤ) ∣ coeff i shiftedJ}.Finite := by
-    obtain ⟨N, hN⟩ := exists_nat_gt (x + 1)
-    refine (Set.finite_Iic N).subset ?_
-    intro i ⟨hle, _⟩
-    have hlt : (i : ℝ) < (N : ℝ) := by linarith
-    exact (by exact_mod_cast hlt : i < N).le
+  have hE : constantCoeff eisenstein4 = 1 := by
+    rw [← coeff_zero_eq_constantCoeff_apply]
+    simp [eisenstein4]
+  have hJ : coeff 0 shiftedJ = 1 := by
+    rw [coeff_zero_eq_constantCoeff_apply]
+    simp [shiftedJ, hE, constantCoeff_invOfUnit]
   unfold coefficientCount
-  exact Set.ncard_pos hfin |>.mpr ⟨0, hmem⟩
+  refine (Set.ncard_pos (s := {i : ℕ | (i : ℝ) - 1 ≤ x ∧ ¬ (p : ℤ) ∣ coeff i shiftedJ}) ?fin).mpr ?pos
+  case pos =>
+    refine ⟨0, ⟨by push_cast; linarith, ?_⟩⟩
+    rw [hJ]
+    exact fun h => hp.ne_one (Nat.eq_one_of_dvd_one (by exact_mod_cast h))
+  case fin =>
+    obtain ⟨N,hN⟩ := exists_nat_gt (x+1)
+    refine (Set.finite_Iic N).subset fun i hi => ?_
+    have h : (i : ℝ) ≤ N := by linarith [hi.1]
+    change i ≤ N
+    exact_mod_cast h

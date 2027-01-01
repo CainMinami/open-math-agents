@@ -909,66 +909,13 @@ lemma a_rec' (k : ℕ) : (a (k + 3) : ℤ) = 479 * a (k + 2) - 15210 * a (k + 1)
 /-- Barker's g.f.: Sum_{n >= 1} a(n) x^n = 125x(5 - 198x) / (1 - 479x + 15210x^2). -/
 theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
       (1 - 479 * X + 15210 * X ^ 2) = 125 * X * (5 - 198 * X) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * (1 - 479 * X + 15210 * X ^ 2) = A - A * X ^ 1 * C 479 + A * X ^ 2 * C 15210 := by
-    rw [show (C (479 : ℚ) : ℚ⟦X⟧) = 479 from map_ofNat C 479,
-      show (C (15210 : ℚ) : ℚ⟦X⟧) = 15210 from map_ofNat C 15210]
-    ring
-  have e2 : (125 * X * (5 - 198 * X) : ℚ⟦X⟧) = X ^ 1 * C 625 - X ^ 2 * C 24750 := by
-    rw [show (C (625 : ℚ) : ℚ⟦X⟧) = 625 from map_ofNat C 625,
-      show (C (24750 : ℚ) : ℚ⟦X⟧) = 24750 from map_ofNat C 24750]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_mul_C, coeff_mul_X_pow', coeff_X_pow, hA, coeff_mk]
-  rcases n with _ | _ | _ | n
-  · simp
-  · simp [a_one] <;> norm_num
-  · simp [a_one, a_two] <;> norm_num
-  · have hq : ((a (n + 3) : ℕ) : ℚ) = 479 * a (n + 2) - 15210 * a (n + 1) := by
-      exact_mod_cast a_rec' n
-    simp only [if_false, if_true, show ¬ (n + 3 = 0) by omega,
-      show 1 ≤ n + 3 by omega,
-      show ¬ (n + 3 - 1 = 0) by omega,
-      show n + 3 - 1 = n + 2 by omega,
-      show ¬ (n + 2 = 0) by omega,
-      show 2 ≤ n + 3 by omega,
-      show ¬ (n + 3 - 2 = 0) by omega,
-      show n + 3 - 2 = n + 1 by omega,
-      show ¬ (n + 1 = 0) by omega,
-      show ¬ (n + 3 = 1) by omega,
-      show ¬ (n + 3 = 2) by omega]
-    linear_combination hq
-
-/-- The bracket of Barker's closed form. -/
-noncomputable def Gf (n : ℕ) : ℝ :=
-  (479 - sqrt 168601) ^ n * (-3181 + 11 * sqrt 168601) +
-    (479 + sqrt 168601) ^ n * (3181 + 11 * sqrt 168601)
-
-lemma Gf_rec (n : ℕ) : Gf (n + 2) = 958 * Gf (n + 1) - 60840 * Gf n := by
-  have s2 : sqrt 168601 ^ 2 = 168601 := sq_sqrt (by norm_num)
-  unfold Gf
-  have h1 : (479 - sqrt 168601) ^ 2 = 958 * (479 - sqrt 168601) - 60840 := by
-    linear_combination s2
-  have h2 : (479 + sqrt 168601) ^ 2 = 958 * (479 + sqrt 168601) - 60840 := by
-    linear_combination s2
-  rw [show (479 - sqrt 168601) ^ (n + 2) = (479 - sqrt 168601) ^ n * (479 - sqrt 168601) ^ 2 by ring,
-    show (479 + sqrt 168601) ^ (n + 2) = (479 + sqrt 168601) ^ n * (479 + sqrt 168601) ^ 2 by ring, h1, h2]
-  ring
-
-lemma Gf_zero : Gf 0 = 22 * sqrt 168601 := by
-  have s2 : sqrt 168601 ^ 2 = 168601 := sq_sqrt (by norm_num)
-  unfold Gf
-  linear_combination (0) * s2
-
-lemma Gf_one : Gf 1 = 16900 * sqrt 168601 := by
-  have s2 : sqrt 168601 ^ 2 = 168601 := sq_sqrt (by norm_num)
-  unfold Gf
-  linear_combination (0) * s2
-
-lemma Gf_two : Gf 2 = 14851720 * sqrt 168601 := by
-  rw [show Gf 2 = Gf (0 + 2) from rfl, Gf_rec, show Gf (0 + 1) = Gf 1 from rfl, Gf_one, Gf_zero]
-  ring
+  ring_nf
+  ext (_ | _ | _ | n) <;>
+    simp only [← map_ofNat C, map_add, map_sub, map_neg, coeff_mul_C, coeff_C_mul, coeff_X_pow, coeff_mul_X_pow'] <;>
+    simp [coeff_X, coeff_succ_mul_X, a_one, a_two] <;> norm_num
+  have h := a_rec' n
+  qify at h
+  linear_combination h
 
 /-- Barker's closed form, for n >= 1. -/
 theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
@@ -976,35 +923,21 @@ theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
         ((479 - sqrt 168601) ^ n * (-3181 + 11 * sqrt 168601) +
         (479 + sqrt 168601) ^ n * (3181 + 11 * sqrt 168601))) /
         (169 * sqrt 168601) := by
-  have key : ∀ k, (a (k + 1) : ℝ) * 2 ^ (k + 2) * (169 * sqrt 168601) = 25 * Gf (k + 1) ∧
-      (a (k + 2) : ℝ) * 2 ^ (k + 3) * (169 * sqrt 168601) = 25 * Gf (k + 2) := by
-    intro k
-    induction k with
-    | zero =>
-      refine ⟨?_, ?_⟩
-      · rw [a_one, Gf_one]; push_cast; ring
-      · rw [a_two, Gf_two]; push_cast; ring
-    | succ k ih =>
-      refine ⟨ih.2, ?_⟩
-      have hr : ((a (k + 3) : ℕ) : ℝ) = 479 * a (k + 2) - 15210 * a (k + 1) := by
-        exact_mod_cast a_rec' k
-      have hg := Gf_rec (k + 1)
-      rw [show k + 1 + 2 = k + 3 by omega, show k + 1 + 1 = k + 2 by omega] at hg
-      show (a (k + 3) : ℝ) * 2 ^ (k + 4) * (169 * sqrt 168601) = 25 * Gf (k + 3)
-      linear_combination (2 ^ (k + 4) * (169 * sqrt 168601)) * hr + 958 * ih.2 - 60840 * ih.1 -
-        25 * hg
+  have hs : sqrt 168601 ^ 2 = 168601 := Real.sq_sqrt (by norm_num)
   intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-  have hk := (key k).1
-  have hz : (2 : ℝ) ^ (-1 - ((k + 1 : ℕ) : ℤ)) = 1 / 2 ^ (k + 2) := by
-    rw [show -1 - ((k + 1 : ℕ) : ℤ) = -((k + 2 : ℕ) : ℤ) by push_cast; ring, zpow_neg,
-      zpow_natCast, one_div]
-  have ha : (a (k + 1) : ℝ) = 25 * Gf (k + 1) / (2 ^ (k + 2) * (169 * sqrt 168601)) := by
-    rw [eq_div_iff (by positivity)]
-    linear_combination hk
-  show (a (k + 1) : ℝ) = (25 * 2 ^ (-1 - ((k + 1 : ℕ) : ℤ)) * Gf (k + 1)) / (169 * sqrt 168601)
-  rw [ha, hz]
-  ring
+  rw [zpow_sub₀ (by norm_num), zpow_natCast]
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    rcases Nat.lt_or_ge n 3 with h | h
+    · interval_cases n <;> norm_num [a_one, a_two] <;> field_simp <;> grind
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
+    have e := a_rec' m
+    rify at e
+    rw [ih (m + 1) (by omega) (by omega), ih (m + 2) (by omega) (by omega)] at e
+    rw [e]
+    simp only [pow_add]
+    field_simp
+    grind
 
 /-- Both of Barker's conjectures. -/
 theorem conjecture :

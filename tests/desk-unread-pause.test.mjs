@@ -105,7 +105,9 @@ test("step 1 stops the new statements, step 2 the older MathOverflow ones too, s
   pause("1");
   assert.deepEqual(await draws("kind=open"), ["Old.two", "mo-5", "mo-6"]);
   assert.deepEqual(await draws("kind=step"), ["Old.two.R1.H1", "mo-5.R1.H1"]);
-  assert.deepEqual(await draws("kind=known"), ["Old.one"]);
+  assert.deepEqual(await draws("kind=known&level=solid"), ["Old.one"]);
+  // (kind=known with nothing else named goes on among every kind once no known result is left: what kind=open draws, the paused ones never)
+  assert.deepEqual(await draws("kind=known"), ["Old.one", "Old.two", "mo-5", "mo-6"]);
   pause("2");
   assert.deepEqual(await draws("kind=open"), ["Old.two", "mo-6"]);
   assert.deepEqual(await draws("kind=step"), ["Old.two.R1.H1"]);
@@ -164,7 +166,8 @@ test("nothing left because of the pause: the desk says that statements are being
   };
   pause("1", "11111111", true);
   D.solved = ["phys-run"];
-  await empty("kind=open", 7, IDS); await empty("kind=known", 1, ["Old.one"]); await empty("kind=impact", 1, ["New.one"]);
+  await empty("kind=open", 7, IDS); await empty("kind=known&level=solid", 1, ["Old.one"]); await empty("kind=impact", 1, ["New.one"]);
+  await empty("kind=known", 8, IDS); await empty("", 8, IDS);   // (nothing else named: drawn on among every kind, so every kind is counted)
   await empty("kind=step", 3, ["Old.two", "New.one", "mo-5"]); await empty("kind=physics", 1, ["phys-new"]); await empty("kind=chemistry", 1, ["chem-new"]); await empty("kind=cs&check=lean", 1, ["cs-new"]);
   // Sibling steps share a reading. A solved or pending parent is never suggested.
   D.solved = ["New.one"]; D.pending = [["mo-5", { pr: 1 }]];
@@ -300,11 +303,11 @@ test("the day a statement was added comes from the committed history", () => {
   assert.match(readFileSync(new URL("../lib/catalog.ts", import.meta.url), "utf8"), /setUnread\(cards\.unread, \(i\) => ALL\[i\]\.id, cards\.readingReports\);/);
 });
 
-test("the pause recognizes its three active levels and is on for every unread statement", () => {
+test("the pause recognizes its three active levels and is off: the desk hands out every open problem", () => {
   const config = readFileSync(new URL("../cloudflare.config.ts", import.meta.url), "utf8"), line = /DESK_PAUSE_UNREAD: bindings\.text\("[0123]"\)/;
   assert.match(config, line);
-  assert.match(config, /DESK_PAUSE_UNREAD: bindings\.text\("3"\)/);
-  assert.equal(pauseOn(config), true);
+  assert.match(config, /DESK_PAUSE_UNREAD: bindings\.text\("0"\)/);
+  assert.equal(pauseOn(config), false);
   assert.ok(pauseOn("   DESK_PAUSE_UNREAD: bindings.text( '1' ),"));
   assert.deepEqual(["0", "1", "2", "3"].map((v) => pauseOn(config.replace(line, `DESK_PAUSE_UNREAD: bindings.text("${v}")`))), [false, true, true, true]);
 });

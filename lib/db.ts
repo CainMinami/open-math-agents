@@ -16,7 +16,9 @@ import { bioLeaseId, d1Api, d1CreditBatch, D1Refused, isBioLease, type D1Like } 
 import { stageCredit, type CreditWrite, type CreditResult } from "@/lib/creditbatch";
 import { biologyProblem } from "@/lib/biology";
 import { LIST_KEY as ELSEWHERE_KEY, addReport, saveReport, type Cleared, type ElsewhereReport, type Report, type ReportKV } from "@/lib/elsewherestore";
-import { globalCopyAt, renewGlobal } from "@/lib/edgecache";
+import { globalCopyAt, renewGlobal, renewGlobalBytes } from "@/lib/edgecache";
+import { heldAt, heldText, heldValue, KV_MAX_CHARS, listPart, listPartsValue, renewListParts } from "@/lib/edgecache";
+import { partsKey, partsNear, readIndex, type PartsIndex } from "@/lib/listparts";
 import { solvedIds } from "@/lib/solved-index";
 import type { SolvedVersion } from "@/lib/solvedview";
 import { idSet, NOREPEAT_DAYS, NOREPEAT_OFF_KEY, noRepeatOn, RELEASED_MAX, STALE, type NoRepeat } from "@/lib/norepeat";
@@ -143,7 +145,7 @@ async function tripColo(b: Breaker): Promise<void> {
     .catch(() => undefined);
 }
 
-async function rpc<T>(fn: string, args: Record<string, unknown>, timeoutMs = 4000, kind: "read" | "write" = "write", explicit?: DeskScope): Promise<T> {
+async function rpc<T>(fn: string, args: Record<string, unknown>, timeoutMs = 4000, kind: "read" | "write" = "write", explicit?: DeskScope, unparsed = false): Promise<T> {
   if (kind === "write" && stageCredit(fn, args)) return { ok: true } as T;
   const scope = deskScopeOf(args, explicit);
   const b = BREAKERS[scope];
@@ -157,7 +159,9 @@ async function rpc<T>(fn: string, args: Record<string, unknown>, timeoutMs = 400
   // (LIVE_COPY) The boards of the last day, hour and 10 minutes stay out of the breaker both ways, as deskAside: the minute job asks for the three
   // in a row at every run, and three slow answers to this one question would pause everyone's claims. Only their own pages need them.
   // (28 Dec) So do the reads of ASIDE_READS: heavy, for their own pages alone, and often cut by the database's own time limit.
-  const aside = (kind === "read" && ASIDE_READS.has(fn)) || (fn === "leaderboard2" && "minutes" in args && liveCopyOn());
+  // (LEAN_STATS) So do the lean step's reads of the two lists (unparsed): nobody waits for them, they have 8 s, and they are not to pause the
+  // desk when they fail nor to hold everyone else as its probe.
+  const aside = unparsed || (kind === "read" && ASIDE_READS.has(fn)) || (fn === "leaderboard2" && "minutes" in args && liveCopyOn());
   if (aside && b.streak > 0) throw new DeskUnavailable(undefined, scope);
   const probing = b.streak > 0;
   if (probing) {
@@ -172,7 +176,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>, timeoutMs = 400
     await edgeCache()?.delete(breakerReq(b)).catch(() => undefined);
   };
   try {
-    const value = await rpcOnce<T>(fn, args, timeoutMs, scope);
+    const value = await rpcOnce<T>(fn, args, timeoutMs, scope, unparsed);
     if (probing) await reset();
     return value;
   } catch (e) {
@@ -202,10 +206,12 @@ function within<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, no) => { t = setTimeout(() => no(new Error(`d1 timeout after ${ms} ms`)), ms); })]).finally(() => clearTimeout(t));
 }
 
-async function rpcOnce<T>(fn: string, args: Record<string, unknown>, timeoutMs: number, scope: DeskScope = "main"): Promise<T> {
+/** unparsed: the answer itself, its body not read, for a reader that never holds it whole (lib/leanstats.ts); not for a D1 desk. */
+async function rpcOnce<T>(fn: string, args: Record<string, unknown>, timeoutMs: number, scope: DeskScope = "main", unparsed = false): Promise<T> {
   const bio = scope === "bio" ? bioDb() : null;
   const d1 = bio ?? deskDb();
   if (d1) {
+    if (unparsed) throw new Error("no unparsed read from D1");
     try {
       if (fn === "verdict_batch") return await within(d1CreditBatch(d1, args.items as CreditWrite[]), timeoutMs) as T;
       return (await within(d1Api(d1, fn, args, bio ? { leaseId: bioLeaseId } : {}), Math.max(timeoutMs, 3000))) as T;
@@ -231,7 +237,7 @@ async function rpcOnce<T>(fn: string, args: Record<string, unknown>, timeoutMs: 
     const msg = `oma_api ${fn} ${res.status}: ${(await res.text()).slice(0, 200)}`;
     throw res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429 ? new DeskRefused(msg) : new Error(msg);
   }
-  return (await res.json()) as T;
+  return (unparsed ? res : await res.json()) as T;
 }
 
 /**
@@ -1248,9 +1254,74 @@ export const SOLVED_KEY = "ledger-merged-solved:c1";
  * instead: the same merge of the same reads, sharing the objects of its solved read, where reading the shared copy
  * would hold a second copy of the whole list (11 Dec: profiles of crawled handles exceeded the memory limit).
  */
+/**
+ * LIST_PARTS ("1": on; anything else: as before), 1 Jan 2027: the list is also stored in parts (lib/listparts.ts), by the lean way
+ * (LEAN_SOLVED, lib/leansolved.ts) only, and read from them. The one copy under SOLVED_KEY is still written beside them while its text
+ * is short enough to be stored (lib/edgecache.ts KV_MAX_CHARS), so a reader without the switch, and the site on the day the switch is
+ * turned off, find what they find today; past that length the parts are the only copy.
+ */
+export const listPartsOn = () => {
+  try { return (cfEnv as unknown as { LIST_PARTS?: unknown }).LIST_PARTS === "1"; } catch { return false; }
+};
+/** (LIST_PART_ROWS) How many rows a part has: lib/listparts.ts PART_ROWS unless this names a whole number from 100 to 200,000 (the
+ * tests use small parts). Readers go by the index, whatever the number was when it was written. */
+const partRows = (): number | undefined => {
+  try {
+    const v = (cfEnv as unknown as { LIST_PART_ROWS?: unknown }).LIST_PART_ROWS;
+    return typeof v === "string" && /^[1-9]\d{2,5}$/.test(v) && Number(v) <= 200_000 ? Number(v) : undefined;
+  } catch { return undefined; }
+};
+/** When the newest stored copy of the list was made (0: none), from its first bytes: (LIST_PARTS) the index of its parts counts too. */
+const listCopyAt = (): Promise<number> =>
+  (listPartsOn() ? Promise.all([SOLVED_KEY, partsKey(SOLVED_KEY)].map(globalCopyAt)).then((at) => Math.max(...at)) : globalCopyAt(SOLVED_KEY));
+/** When the one copy was made, as last looked at (its first bytes; at most every 30 seconds in an isolate). */
+let ONE_SEEN = { at: 0, read: 0 };
+async function oneCopyAt(): Promise<number> {
+  if (Date.now() - ONE_SEEN.read >= 30_000) ONE_SEEN = { at: await keptCopyAt(SOLVED_KEY, KEPT_FOR * 1000), read: Date.now() };
+  return ONE_SEEN.at;
+}
+/**
+ * (LIST_PARTS) The list's parts, when they are what a reader is to be given: their index is under maxMs old and no one copy is newer.
+ * Under 5 minutes old the index is taken as it is, as every copy is; past that the one copy's date is looked at too (a list that
+ * only the merges could store, or one stored while the switch was off), and the newer of the two is read. Null: the one copy is
+ * read, exactly as without the switch. Nothing is ever computed here.
+ */
+async function solvedParts(maxMs: number): Promise<{ at: number; index: PartsIndex } | null> {
+  if (!listPartsOn()) return null;
+  const c = await keptCopy<unknown>(partsKey(SOLVED_KEY), maxMs, "value").catch(() => null), index = c && readIndex(c.value);
+  if (!c || !index || heldAt(SOLVED_KEY) > c.at) return null;
+  if (Date.now() - c.at >= MERGE_TTL && await oneCopyAt() > c.at) return null;
+  return { at: c.at, index };
+}
+/** (LIST_PARTS) What `pick` finds in each part, in the list's order (near: only the parts that have rows of that id's family), or
+ * the whole list when this isolate has it parsed (whole). Null: no parts to read, or one of them cannot be read: the one copy then. */
+async function fromParts(maxMs: number, pick: (t: SharedText) => unknown[] | null, near?: string): Promise<{ rows: Solved[]; at: number; whole: boolean } | null> {
+  const p = await solvedParts(maxMs);
+  if (!p) return null;
+  const held = heldValue<SolvedRow[]>(SOLVED_KEY, p.at);
+  if (Array.isArray(held)) return held.length ? { rows: expandSolvedSnapshot(held), at: p.at, whole: true } : null;
+  // (the one copy of the same list as text, when this isolate had to read it: the same rows, and no part is read beside it)
+  const one = heldText(SOLVED_KEY, p.at), inOne = one && pick(one);
+  if (inOne) return { rows: expandSolvedSnapshot(inOne), at: p.at, whole: false };
+  const rows: unknown[] = [];
+  for (const i of near === undefined ? p.index.parts.keys() : partsNear(p.index, near)) {
+    const t = await listPart(SOLVED_KEY, p.at, p.index.parts[i]), found = t && pick(t);
+    if (!found) return null;
+    for (const r of found) rows.push(r);
+  }
+  return { rows: expandSolvedSnapshot(rows), at: p.at, whole: false };
+}
+/** (LIST_PARTS) The whole list as one value from its parts (kept in this isolate as the one copy's value is), with its date. */
+async function wholeFromParts(maxMs: number): Promise<{ rows: Solved[]; at: number } | null> {
+  const p = await solvedParts(maxMs), rows = p && await listPartsValue<SolvedRow>(SOLVED_KEY, p.at, p.index);
+  return p && rows?.length ? { rows: expandSolvedSnapshot(rows), at: p.at } : null;
+}
 const solvedRead = async (opts: { staleFor?: number; keepFor?: number }): Promise<{ value: Solved[]; ok: boolean }> => {
   const local = solvedFromBase();
   if (local) return { value: local, ok: true };
+  // (LIST_PARTS) the parts within the same 5 minutes, before anything is computed
+  const parted = listPartsOn() ? await wholeFromParts(MERGE_TTL) : null;
+  if (parted) return { value: parted.rows, ok: true };
   const r = await ledgerCached(SOLVED_KEY, 300, solvedDb,
     (_v, b) => solvedOf(b), { ...opts, ...(liveCopyOn() ? { keepFor: KEPT_FOR } : {}), out: compactSolvedList });
   return { value: expandSolvedSnapshot(r.value), ok: r.ok };
@@ -1284,6 +1355,8 @@ export const getSolvedForPage = async (): Promise<Solved[]> => await lastSolvedL
  * and never this isolate's own ledger while there is a copy: it may hold a proof that the shared copy lacks, which the next page, made
  * in another isolate, would take back. Null without a copy. */
 async function lastSolvedList(): Promise<Solved[] | null> {
+  const parted = listPartsOn() && liveCopyOn() ? await wholeFromParts(KEPT_FOR * 1000) : null;
+  if (parted) return datedRows(parted.rows, parted.at);
   const old = liveCopyOn() ? await keptCopy<SolvedRow[]>(SOLVED_KEY, KEPT_FOR * 1000, "value").catch(() => null) : null;
   return old?.value.length ? datedRows(expandSolvedSnapshot(old.value), old.at) : null;
 }
@@ -1309,8 +1382,14 @@ export async function solvedVersion(made?: { rows: Solved[]; steps: (StepRow | S
     const solved = ROWS_AT.get(made.rows), steps = MEM.get(STEPS_COMPACT);
     return solved && steps && steps.value === made.steps ? { solved, steps: steps.at, dated: asOf(solved) !== null } : null;
   }
-  const [solved, steps] = await Promise.all([keptCopyAt(SOLVED_KEY, KEPT_FOR * 1000), stepsCopyAt()]);
+  const [solved, steps] = await Promise.all([listPartsOn() ? shownCopyAt() : keptCopyAt(SOLVED_KEY, KEPT_FOR * 1000), stepsCopyAt()]);
   return solved && steps ? { solved, steps, dated: asOf(solved) !== null } : null;
+}
+/** (LIST_PARTS) When the list a reader would be given now was made (solvedParts): the parts' index under 5 minutes old (or a newer
+ * list this isolate holds), else the newer of it and the one copy. From their first bytes. */
+async function shownCopyAt(): Promise<number> {
+  const parts = await keptCopyAt(partsKey(SOLVED_KEY), KEPT_FOR * 1000);
+  return parts && Date.now() - parts < MERGE_TTL ? Math.max(parts, heldAt(SOLVED_KEY)) : Math.max(parts, heldAt(SOLVED_KEY), await oneCopyAt());
 }
 /** When the list of steps getStepRows() would give was made (this isolate's, the data centre's or the network's), if under its 10 minutes; else 0. */
 async function stepsCopyAt(): Promise<number> {
@@ -1449,11 +1528,12 @@ function liveFromSolved(after: number): Promise<LiveCopy | null> {
   const running = joinFlight(LIVE_FLIGHT, "live", () => liveFromSolved(after));
   if (running) return running;
   const p = (async () => {
-    if (await globalCopyAt(SOLVED_KEY) <= after) return null; // (its first bytes only)
+    if (await listCopyAt() <= after) return null; // (its first bytes only)
     // (its rows a few at a time, as the tables' run reads them: the whole list parsed is about 90 MB in a visitor's request)
-    const bytes: unknown = await (cfEnv as unknown as { DESK_KV?: { get(k: string, o: { type: "arrayBuffer"; cacheTtl: number }): Promise<unknown> } }).DESK_KV
+    const parted = listPartsOn() ? await (await import("@/lib/tablesmake")).rowsOfParts() : null;
+    const bytes: unknown = parted ? null : await (cfEnv as unknown as { DESK_KV?: { get(k: string, o: { type: "arrayBuffer"; cacheTtl: number }): Promise<unknown> } }).DESK_KV
       ?.get(kvJsonKey(SOLVED_KEY), { type: "arrayBuffer", cacheTtl: 30 });
-    const t = bytes instanceof ArrayBuffer ? (await import("@/lib/tablesmake")).rowsOf(new Uint8Array(bytes)) : null;
+    const t = parted ?? (bytes instanceof ArrayBuffer ? (await import("@/lib/tablesmake")).rowsOf(new Uint8Array(bytes)) : null);
     if (!t?.length || t.at <= after) return null;
     const list = { [Symbol.iterator]: () => t.rows() };
     const [M, K] = await Promise.all([import("@/lib/livecopy"), import("@/lib/weekranksmake")]);
@@ -1470,6 +1550,8 @@ function liveFromSolved(after: number): Promise<LiveCopy | null> {
 /** The rows of the solved list that `keep` wants, from the shared copy at any age it is kept (35 minutes); null without one.
  * Never builds the list, and parses only the rows wanted. */
 export async function getSolvedKept(keep: (id: string, handle: string) => boolean): Promise<Solved[] | null> {
+  const parted = listPartsOn() ? await fromParts((300 + SOLVED_PAGE_STALE) * 1000, (c) => pickRows(c, keep)) : null;
+  if (parted) return parted.whole ? parted.rows.filter((s) => keep(s.problem_id, s.handle)) : parted.rows;
   const t = await sharedCopy<Solved[]>(SOLVED_KEY, 300, solvedKeep()) ?? await sharedCopy<Solved[]>(SOLVED_KEY, 300 + SOLVED_PAGE_STALE);
   if (!t) return null;
   if ("value" in t) return expandSolvedSnapshot(t.value).filter((s) => keep(s.problem_id, s.handle));
@@ -1661,14 +1743,42 @@ export async function renewLedgerMerges(): Promise<string[]> {
   // took every third minute from the list and the statistics. Off until the boards can be made without the whole ledger.)
   const boardsOnly = boardsAloneOn() && liveCopyOn() && profileCopiesOn() && Math.floor(Date.now() / 60_000) % 3 === 0 && Date.now() - listAt < BOARD_LIST_MS
     && Date.now() - await globalCopyAt(LB_KEY) >= BOARD_LATE_MS;
-  if (!due && !boardsOnly) return [];
+  // (LEAN_STATS "1") The statistics' copy first, made without holding the ledger (lib/leanstats.ts): its date is what the desk's 5 minutes are
+  // counted from, and it is stored before the merges below begin, so a run that they cut off (memory) no longer costs it. The merges then
+  // go on as before for the other copies, and leave the statistics alone while the last copy is under LEAN_NET_MS old: after a copy just
+  // made, after one that the lean way kept back (a read that failed or was cut), and in the minute between two of its runs. Past that
+  // age, or when the lean way does not apply ("fallback"), they make the statistics too, as without it.
+  let lean: "made" | "kept" | "fallback" | null = null;
+  if (leanStatsOn() && Date.now() - statsAt >= RENEW_AFTER_MS) {
+    CRON.merges = Date.now();
+    try {
+      lean = await leanStatsCopy();
+    } finally {
+      CRON.merges = 0;
+    }
+  }
+  const made = lean === "made" ? [STATS_KEY] : [];
+  // (LEAN_SOLVED "1") The solved list's copy the same way (lib/leansolved.ts), also before the merges, in a run in which the statistics
+  // were not just made (one of the two at most holds this isolate in a run). The merges then go on as before: when they get as far as
+  // the list they store theirs only if it is newer by its inputs (renewMerges), and the boards, the badges and the rest are theirs.
+  if (leanSolvedOn() && lean !== "made" && Date.now() - listAt >= RENEW_AFTER_MS) {
+    CRON.merges = Date.now();
+    try {
+      if (await leanSolvedCopy() === "made") made.push(SOLVED_KEY);
+    } finally {
+      CRON.merges = 0;
+    }
+  }
+  if (!due && !boardsOnly) return made;
   CRON.merges = Date.now();
   try {
-    if (boardsOnly) return await renewMerges(true);
+    if (boardsOnly) return [...made, ...await renewMerges(true)];
     // (every other minute only, so that a run cut off in it never costs the merges all of theirs)
-    if (liveCopyOn() && listAt > statsAt && Date.now() - statsAt >= STATS_LATE_MS && Math.floor(Date.now() / 60_000) % 2 === 0
-      && await statsFromList(statsAt).catch((e) => { console.error("stats from list", e); return false; })) return [STATS_KEY];
-    return await renewMerges();
+    // (LEAN_SOLVED "1" with the statistics made the lean way: not from the list, which is now renewed more often than they are; their
+    // date stays that of their own inputs, lib/leanstats.ts)
+    if (lean !== "made" && !(leanSolvedOn() && leanStatsOn() && lean !== "fallback") && liveCopyOn() && listAt > statsAt && Date.now() - statsAt >= STATS_LATE_MS && Math.floor(Date.now() / 60_000) % 2 === 0
+      && await statsFromList(statsAt).catch((e) => { console.error("stats from list", e); return false; })) return [...made, STATS_KEY];
+    return [...made, ...await renewMerges(false, lean === "made" || (leanStatsOn() && lean !== "fallback" && Date.now() - statsAt < LEAN_NET_MS))];
   } finally {
     CRON.merges = 0;
   }
@@ -1677,6 +1787,154 @@ export async function renewLedgerMerges(): Promise<string[]> {
 // and no problem that has steps. At 240 s the copy was 5 to 9 minutes old for a part of every round: 30 Dec 2026, 55 to 80 % of the desk's
 // answers were 503 steps_paused with the list itself renewed in time.)
 const STATS_LATE_MS = 60_000, BOARD_LATE_MS = 600_000, BOARD_LIST_MS = 300_000;
+const leanStatsOn = () => {
+  try { return (cfEnv as unknown as { LEAN_STATS?: unknown }).LEAN_STATS === "1"; } catch { return false; }
+};
+const LEAN_NET_MS = 600_000;
+/** When this isolate last met an input the lean fold does not handle (0: never): it is not tried again for 10 minutes. */
+let LEAN_UNFIT = 0;
+/**
+ * (LEAN_STATS) Makes and stores the statistics' copy the lean way, with one line in the log saying what happened and why. "made": stored.
+ * "kept": nothing may be published (a read that failed or was cut, an empty list, a newer copy), and the last copy stays. "fallback": the
+ * lean way does not apply (a setting, seen before anything is read; or an input of a form it was not written for, seen while it is read a
+ * part at a time), nothing of it is held any more, and the merges make the statistics as before (renewMerges). The line never carries
+ * data: fixed words and counts only.
+ */
+export async function leanStatsCopy(): Promise<"made" | "kept" | "fallback"> {
+  const say = <O extends "made" | "kept" | "fallback">(outcome: O, why: string, more: Record<string, number> = {}): O => { console.log({ event: "lean_stats", outcome, why, ...more }); return outcome; };
+  // Before anything is read or built: what the lean way was not written for.
+  const store = kv() as unknown as import("@/lib/leanstats").LeanStore | null;
+  const not = !liveCopyOn() ? "live_copy_off" : splitCloseMode() !== "off" ? "split_close" : !SUPABASE || deskDb() ? "not_the_database" : !store ? "no_store"
+    : Date.now() - LEAN_UNFIT < 600_000 ? "unfit_lately" : null;
+  if (not || !store) return say("fallback", not ?? "no_store");
+  const began = Date.now();
+  try {
+    // What this isolate may hold from its own requests and is not needed here: the ledger, and the two large lists parsed (read again by the
+    // next request that wants them, from the data centre's copy).
+    await dropBase();
+    for (const key of [STEPS_COMPACT, `${SOLVED_FN}?{}`]) MEM.delete(key);
+    STEPS_TEXT = null;
+    const { leanStats } = await import("@/lib/leanstats");
+    const deps: import("@/lib/leanstats").LeanDeps = {
+      store,
+      // (8 s, a write's limit: the limit also runs while the answer's body is read, a part at a time, and nobody waits for this read)
+      answer: (fn) => rpc<Response>(fn, {}, 8000, "read", "main", true),
+      // The read today's path uses (a copy up to its minute old, at times three), with the date of what it gave: the copy is dated by it.
+      // fresh (those statistics are the ones the stored copy was dated by): asked of the database, and stored where api() stores them; when
+      // it does not answer, the last ones.
+      stats: async (fresh) => ({ value: fresh ? await refresh<Stats>("stats", {}, "stats?{}", 60, 3000, kv(), "main").catch(() => statsDb()) : await statsDb(), at: readAt("stats", {}) }),
+      copyAt: () => globalCopyAt(STATS_KEY),
+    };
+    // (a stored copy of a list that cannot be read to its end: once more, from the database)
+    const answer = await leanStats(deps).catch((e) => { if (e instanceof Error && e.name === "CopyCut") return leanStats(deps, false); throw e; });
+    if ("kept" in answer) return say("kept", answer.kept);
+    const { value, at } = answer.made;
+    // Never over a copy as new or newer that another run stored meanwhile: its date is read at the last moment before the write, as
+    // far as KV shows it here (KV answers from a copy up to 30 s old at each place, and takes up to a minute to reach every place).
+    const writes: Promise<boolean>[] = [];
+    let newer = false;
+    const stored = await renewGlobal(STATS_KEY, 300, KEPT_FOR, async () => ({ value, ok: !(newer = await globalCopyAt(STATS_KEY) >= at) }), writes, at)
+      && (await Promise.all(writes)).every(Boolean);
+    return stored ? say("made", "ok", { ...answer.rows, solved_ids: value.solved.length, ms: Date.now() - began }) : say("kept", newer ? "newer_copy" : "not_stored");
+  } catch (e) {
+    // (lib/leanworld.ts Unfit: its word is one of a fixed few)
+    const unfit = e instanceof Error && e.name === "Unfit" ? (e as Error & { why?: unknown }).why : null;
+    if (typeof unfit === "string") {
+      LEAN_UNFIT = Date.now();
+      return say("fallback", unfit);
+    }
+    // (the error's kind and its text up to the first quotation mark, 40 characters at most: a parser's message goes on to quote what it read)
+    console.error({ event: "lean_stats_error", error: `${e instanceof Error ? e.name : "error"}: ${String(e instanceof Error ? e.message : e).split(/["'`]/)[0].slice(0, 40)}` });
+    return say("kept", "read_failed");
+  }
+}
+const leanSolvedOn = () => {
+  try { return (cfEnv as unknown as { LEAN_SOLVED?: unknown }).LEAN_SOLVED === "1"; } catch { return false; }
+};
+/** As LEAN_UNFIT, for what only the list's lean way looks at (a row of the solved list, the escrow). */
+let LEAN_LIST_UNFIT = 0;
+/** The moment the last attempt at the lean list began, in the store: one attempt every five minutes at most (lib/leansolved.ts). */
+const LEAN_LIST_MARK = "lean-solved:tried";
+/**
+ * (LEAN_SOLVED) Makes and stores the merged solved list's copy the lean way (lib/leansolved.ts), with one line in the log:
+ * { event: "lean_solved", outcome, why }, as leanStatsCopy's. "made": stored. "kept": nothing may be published (a read that failed or was
+ * cut, an empty list, a list with fewer rows than the copy stored, a newer copy, a text too long for the store, an attempt less than five
+ * minutes ago), and the last copy stays.
+ * "fallback": the lean way does not apply (a setting; an input of a form it was not written for). In every case the merges go on after it
+ * as before. The line never carries data: fixed words and counts only.
+ */
+export async function leanSolvedCopy(): Promise<"made" | "kept" | "fallback"> {
+  const say = <O extends "made" | "kept" | "fallback">(outcome: O, why: string, more: Record<string, number> = {}): O => { console.log({ event: "lean_solved", outcome, why, ...more }); return outcome; };
+  const mark = kv(), store = mark as unknown as import("@/lib/leanstats").LeanStore | null;
+  const not = !liveCopyOn() ? "live_copy_off" : splitCloseMode() !== "off" ? "split_close" : !SUPABASE || deskDb() ? "not_the_database" : !store ? "no_store"
+    : Date.now() - Math.max(LEAN_UNFIT, LEAN_LIST_UNFIT) < 600_000 ? "unfit_lately" : null;
+  if (not || !store || !mark) return say("fallback", not ?? "no_store");
+  const began = Date.now(), parted = listPartsOn();
+  try {
+    // (as leanStatsCopy: what this isolate may hold from its own requests and is not needed here)
+    await dropBase();
+    for (const key of [STEPS_COMPACT, `${SOLVED_FN}?{}`]) MEM.delete(key);
+    STEPS_TEXT = null;
+    const { leanSolved } = await import("@/lib/leansolved");
+    const deps: import("@/lib/leansolved").SolvedDeps = {
+      store,
+      answer: (fn) => rpc<Response>(fn, {}, 8000, "read", "main", true),
+      copyAt: listCopyAt,
+      copyKey: kvJsonKey(SOLVED_KEY),
+      tried: {
+        at: () => mark.get(LEAN_LIST_MARK, { type: "text", cacheTtl: 30 }).then((t) => Number(t) || 0, () => null),
+        mark: (at) => mark.put(LEAN_LIST_MARK, String(at), { expirationTtl: 3600 }).then(() => true, () => false),
+      },
+      // (LIST_PARTS) The parts are stored from inside the step, before the one text is made: never over a list as new or newer (its
+      // date is read at the last moment before the first part is written, and once more after the last part, just before the index
+      // that names them: an attempt that stalled between the two writes nothing over what a later attempt stored meanwhile).
+      ...(parted ? {
+        partsRows: async () => {
+          const [one, at] = await Promise.all([SOLVED_KEY, partsKey(SOLVED_KEY)].map(globalCopyAt));
+          if (!at || at < one) return undefined;
+          try {
+            const t = sharedText(await mark.get(kvJsonKey(partsKey(SOLVED_KEY)), { type: "text", cacheTtl: 30 }));
+            return (t && t.at === at && readIndex((JSON.parse(t.text) as { value: unknown }).value)?.rows) || null;
+          } catch { return null; }
+        },
+        parts: async (list, at) => {
+          if (await listCopyAt() >= at) return "newer_copy";
+          let newer = false;
+          const stored = await renewListParts(SOLVED_KEY, 300, solvedKeep(), at, list.rows, list.sizes, list.make,
+            async () => !(newer = await listCopyAt() >= at));
+          return stored ? null : newer ? "newer_copy" : "parts_not_stored";
+        },
+        oneMax: KV_MAX_CHARS, partRows: partRows(),
+      } : {}),
+    };
+    // (a stored copy of a list that cannot be read to its end: once more, from the database)
+    const answer = await leanSolved(deps).catch((e) => { if (e instanceof Error && e.name === "CopyCut") return leanSolved(deps, false); throw e; });
+    if ("kept" in answer) return say("kept", answer.kept);
+    const { body, chars, at } = answer.made;
+    if (parted) {
+      // (LIST_PARTS) The list is stored, in parts. The one copy beside it, with the same date and the same rows, while its text can be
+      // stored and no newer one is there: a failure of that write costs nothing (the parts are read).
+      const writes: Promise<boolean>[] = [];
+      const one = !answer.made.partsOnly && await globalCopyAt(SOLVED_KEY) < at && await renewGlobalBytes(SOLVED_KEY, 300, solvedKeep(), body, chars, writes)
+        && (await Promise.all(writes)).every(Boolean);
+      return say("made", one ? "ok" : "parts_only", { ...answer.rows, chars, ms: Date.now() - began });
+    }
+    // Never over a copy as new or newer that another run stored meanwhile (its date is read at the last moment before the write, as far
+    // as KV shows it here), and stored only when the network's copy is: a text too long for KV is not written anywhere.
+    if (await globalCopyAt(SOLVED_KEY) >= at) return say("kept", "newer_copy");
+    const writes: Promise<boolean>[] = [];
+    if (!await renewGlobalBytes(SOLVED_KEY, 300, solvedKeep(), body, chars, writes)) return say("kept", "too_long");
+    return (await Promise.all(writes)).every(Boolean) ? say("made", "ok", { ...answer.rows, chars, ms: Date.now() - began }) : say("kept", "not_stored");
+  } catch (e) {
+    const unfit = e instanceof Error && e.name === "Unfit" ? (e as Error & { why?: unknown }).why : null;
+    if (typeof unfit === "string") {
+      LEAN_LIST_UNFIT = Date.now();
+      return say("fallback", unfit);
+    }
+    console.error({ event: "lean_solved_error", error: `${e instanceof Error ? e.name : "error"}: ${String(e instanceof Error ? e.message : e).split(/["'`]/)[0].slice(0, 40)}` });
+    return say("kept", "read_failed");
+  }
+}
 const boardsAloneOn = () => {
   try { return (cfEnv as unknown as { BOARDS_ALONE?: unknown }).BOARDS_ALONE === "1"; } catch { return false; }
 };
@@ -1697,7 +1955,8 @@ async function statsFromList(after: number): Promise<boolean> {
   if (!s.solved.length) return false;
   // (in a function of its own: the list's bytes, 15 MB, are let go before the copy is written)
   const extra = await (async () => {
-    const bytes = await read(SOLVED_KEY), list = bytes && (await import("@/lib/tablesmake")).rowsOf(bytes);
+    const parted = listPartsOn() ? await (await import("@/lib/tablesmake")).rowsOfParts() : null;
+    const bytes = parted ? null : await read(SOLVED_KEY), list = parted ?? (bytes && (await import("@/lib/tablesmake")).rowsOf(bytes));
     if (!list?.length || list.at <= after) return null;
     const have = new Set(s.solved.map((x) => x.problem_id)), day = Date.now() - 86_400_000, add: Stats["solved"] = [];
     let today = 0;
@@ -1737,14 +1996,17 @@ export async function dropBase(): Promise<void> {
 /** Whether the merges are to be made again, and when the solved list's copy was made (0: none). */
 export async function mergesDue(): Promise<{ due: boolean; listAt: number; statsAt: number }> {
   const at = await Promise.all([SOLVED_KEY, STATS_KEY, ACTIVE_KEY].map(globalCopyAt));
+  if (listPartsOn()) at[0] = Math.max(at[0], await globalCopyAt(partsKey(SOLVED_KEY))); // (the list's newest copy may be its parts)
   return { due: Date.now() - Math.min(...at) >= RENEW_AFTER_MS, listAt: at[0], statsAt: at[1] };
 }
 /** boardsOnly: the board of all time and those of the windows, nothing else (renewLedgerMerges). */
-async function renewMerges(boardsOnly = false): Promise<string[]> {
+/** statsApart: the statistics' copy is not made here (LEAN_STATS: lib/leanstats.ts made it in this run, or kept the last one). */
+async function renewMerges(boardsOnly = false, statsApart = false): Promise<string[]> {
+  const began = Date.now();
   // The database's reads first, with their background refreshes: their 1 to 3 s limits also count the seconds the ledger
   // keeps this isolate busy, and a few reads cut off that way would pause the desk (TRIP_FAILS).
   const profiles = profileCopiesOn();
-  for (const read of boardsOnly ? [solvedDb, getStepRows] : [activeIdsDb, solvedDb, getStepRows, statsDb]) await read();
+  for (const read of boardsOnly ? [solvedDb, getStepRows] : statsApart ? [activeIdsDb, solvedDb, getStepRows] : [activeIdsDb, solvedDb, getStepRows, statsDb]) await read();
   // (PROFILE_COPIES) its work is kept apart: whatever fails in it is logged, and the three merges go on as without it
   const apart = async (what: string, run: () => unknown) => {
     try { await run(); } catch (e) { console.error("profile copies", what, e); }
@@ -1768,7 +2030,7 @@ async function renewMerges(boardsOnly = false): Promise<string[]> {
   let used: LedgerBase | undefined;
   // The same merges as getStats, getSolved and getActiveIds (tests/ledger-renew.test.mjs compares them), one after the
   // other: the copies' texts (5 to 10 MB each) are not all held at once.
-  const renew = async <T, R>(key: string, keep: number, raw: () => Promise<T>, rows: (v: T) => number, merge: (v: T, b: LedgerBase) => T, out: (v: T) => R) => {
+  const renew = async <T, R>(key: string, keep: number, raw: () => Promise<T>, rows: (v: T) => number, merge: (v: T, b: LedgerBase) => T, out: (v: T) => R, madeAt?: number) => {
     const ok = await renewGlobal(key, 300, keep, async () => {
       let read = 0;
       const r = await withLedger(key, async () => { const v = await raw(); read = rows(v); return v; }, (v, b) => {
@@ -1776,8 +2038,9 @@ async function renewMerges(boardsOnly = false): Promise<string[]> {
         used = b;
         return merge(v, b);
       });
-      return { value: out(r.value), ok: r.ok && read > 0 };
-    });
+      // (madeAt, LEAN_STATS: never over a copy as new or newer than what this was made from)
+      return { value: out(r.value), ok: r.ok && read > 0 && (madeAt === undefined || await (key === SOLVED_KEY ? listCopyAt() : globalCopyAt(key)) < madeAt) };
+    }, undefined, madeAt);
     if (ok) done.push(key);
   };
   if (!boardsOnly) await renew(ACTIVE_KEY, 0, activeIdsDb, (s) => s.size, (s, b) => new Set([...s, ...b.world.ids]), (s) => [...s]);
@@ -1790,17 +2053,26 @@ async function renewMerges(boardsOnly = false): Promise<string[]> {
     return list;
   };
   const list = async () => {
-    await renew(SOLVED_KEY, solvedKeep(), solvedDb, (l) => l.length, (_v, b) => liveFrom(solvedOf(b)), compactSolvedList);
+    // (LEAN_SOLVED "1") Dated as the lean way dates it: the moment before this run's first read, or the own date of a list when that is
+    // older; and never stored over a copy as new or newer. Otherwise as before: dated when it is stored, whatever copy there is.
+    const at = leanSolvedOn() ? Math.min(began, ...[READ_AT.get(STEPS_COMPACT), READ_AT.get(`${SOLVED_FN}?{}`)].filter((t): t is number => typeof t === "number")) : undefined;
+    await renew(SOLVED_KEY, solvedKeep(), solvedDb, (l) => l.length, (_v, b) => liveFrom(solvedOf(b)), compactSolvedList, at);
     if (!live || !done.includes(SOLVED_KEY)) return;
     const value: LiveCopy = live;
     try { if (await renewGlobal(liveKey(), LIVE_TTL, LIVE_KEEP, async () => ({ value, ok: true }))) done.push(liveKey()); } catch (e) { console.error("live copy", e); }
   };
-  const stats = () => renew(STATS_KEY, liveCopyOn() ? KEPT_FOR : STATS_PAGE_STALE, statsDb, (s) => s.solved.length, statsOf, statsOut);
+  const stats = () => {
+    if (!leanStatsOn()) return renew(STATS_KEY, liveCopyOn() ? KEPT_FOR : STATS_PAGE_STALE, statsDb, (s) => s.solved.length, statsOf, statsOut);
+    // (LEAN_STATS "1": the lean way did not apply, or its copy is over 10 minutes old) Dated as the lean way dates it: the moment before
+    // this run's first read, or the own date of an input when that is older; and never stored over a copy as new or newer.
+    const at = Math.min(began, ...[readAt("stats", {}), READ_AT.get(STEPS_COMPACT), READ_AT.get(`${SOLVED_FN}?{}`)].filter((t): t is number => typeof t === "number"));
+    return renew(STATS_KEY, liveCopyOn() ? KEPT_FOR : STATS_PAGE_STALE, statsDb, (s) => s.solved.length, statsOf, (s) => (liveCopyOn() ? { ...s, countedAt: at } : s), at);
+  };
   // The older of the two copies first: a run that is cut off after one of them (memory) leaves the other to the next run. 30 Dec 2026: the
   // list, always first, was a minute old, and the statistics, always second, over an hour.
-  const [listAt, statsAt] = await Promise.all([SOLVED_KEY, STATS_KEY].map(globalCopyAt));
+  const [listAt, statsAt] = await Promise.all([listCopyAt(), globalCopyAt(STATS_KEY)]);
   // (every other minute only: if the statistics are what cuts the run off, the list is still renewed in the other one)
-  if (!boardsOnly) for (const step of statsAt < listAt && Math.floor(Date.now() / 60_000) % 2 === 0 ? [stats, list] : [list, stats]) await step();
+  if (!boardsOnly) for (const step of statsApart ? [list] : statsAt < listAt && Math.floor(Date.now() / 60_000) % 2 === 0 ? [stats, list] : [list, stats]) await step();
   if (profiles) {
     // the same merge as getLeaderboardRead's
     await apart("board", () => renew<Leader2[], Leader2[]>(LB_KEY, liveCopyOn() ? KEPT_FOR : LB_STALE_ALL, async () => (await leaderboard2Db()) ?? [], (l) => l.length,
@@ -1853,17 +2125,22 @@ export async function getSolvedNearKept(id: string): Promise<{ rows: Solved[]; a
 /** getSolved() for a reader that only looks at the problem, steps and siblings of `id`. old: a page that gives the date (solvedAsOf) takes the
  * last copy, up to KEPT_FOR old, rather than build the ledger; the desk and the certificates do not. */
 export async function getSolvedNear(id: string, old = false): Promise<Solved[]> {
-  const last = old ? await oldSolved((c) => nearRows(c, nearKey(id))?.rows ?? null) : null;
+  const last = old ? await oldSolved((c) => nearRows(c, nearKey(id))?.rows ?? null, nearKey(id)) : null;
   if (last) return last; // (before this isolate's own ledger: see getSolvedForPage)
   const local = solvedFromBase();
   if (local) return local;
+  const parted = listPartsOn() ? await fromParts(MERGE_TTL, (c) => nearRows(c, nearKey(id))?.rows ?? null, nearKey(id)) : null;
+  if (parted) return parted.rows;
   const t = await sharedCopy<Solved[]>(SOLVED_KEY, 300, solvedKeep());
   if (t && "value" in t) return expandSolvedSnapshot(t.value);
   const near = t && nearRows(t, nearKey(id));
   return near ? expandSolvedSnapshot(near.rows) : getSolved();
 }
 /** (LIVE_COPY) What `pick` finds in the text of the last solved list, or the whole list when this isolate has it parsed; null without a copy. */
-async function oldSolved(pick: (t: SharedText) => unknown[] | null): Promise<Solved[] | null> {
+async function oldSolved(pick: (t: SharedText) => unknown[] | null, near?: string): Promise<Solved[] | null> {
+  // (LIST_PARTS) from the parts: all of them, or for one problem's rows (near) those that have them
+  const parted = listPartsOn() && liveCopyOn() ? await fromParts(KEPT_FOR * 1000, pick, near) : null;
+  if (parted) return datedRows(parted.rows, parted.at);
   const t = liveCopyOn() ? await keptCopy<SolvedRow[]>(SOLVED_KEY, KEPT_FOR * 1000, "text").catch(() => null) : null;
   if (!t) return null;
   if ("value" in t) return t.value.length ? datedRows(expandSolvedSnapshot(t.value), t.at) : null;
@@ -1875,6 +2152,8 @@ async function oldSolved(pick: (t: SharedText) => unknown[] | null): Promise<Sol
 export async function getSolvedWhere(keep: (id: string, handle: string) => boolean, old = false): Promise<Solved[] | null> {
   const last = old ? await oldSolved((c) => pickRows(c, keep)) : null;
   if (last) return datedRows(last.filter((s) => keep(s.problem_id, s.handle)), ROWS_AT.get(last));
+  const parted = !listPartsOn() || solvedFromBase() ? null : await fromParts(MERGE_TTL, (c) => pickRows(c, keep));
+  if (parted) return parted.whole ? parted.rows.filter((s) => keep(s.problem_id, s.handle)) : parted.rows;
   const t = solvedFromBase() ? null : await sharedCopy<Solved[]>(SOLVED_KEY, 300, solvedKeep());
   const rows = t && !("value" in t) ? pickRows(t, keep) : null;
   if (rows) return expandSolvedSnapshot(rows);

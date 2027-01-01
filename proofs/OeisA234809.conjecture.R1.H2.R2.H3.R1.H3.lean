@@ -1,238 +1,31 @@
 import OMAReductions.R_OeisA234809_conjecture_R1_H2_R2_H3_R1
 import Mathlib
 
-namespace OMA.Sol_OeisA234809_conjecture_R1_H2_R2_H3_R1_H3
+def t (B m : ℕ) : Bool :=
+  decide (1 < m) && decide (m < (B + 1) ^ 2) && Nat.gcd m (min (m - 1) B).factorial == 1
 
+theorem tp (B m : ℕ) (h : t B m = true) : m.Prime := by
+  simp only [t, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+  obtain ⟨⟨h1, h2⟩, g⟩ := h
+  exact Nat.prime_def_le_sqrt.2 ⟨h1, fun d d2 hd hdv => by
+    have := Nat.sqrt_lt'.2 h2
+    have := Nat.sqrt_lt_self h1
+    have := Nat.dvd_gcd hdv (Nat.dvd_factorial (by omega) (by omega : d ≤ min (m - 1) B))
+    rw [g, Nat.dvd_one] at this
+    omega⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C12001 : ∀ n : ℕ, 12001 ≤ n → n ≤ 12500 → Odd n → 
-    ∃ d : ℕ, 2 * d < n ∧ (n - d).Prime ∧ (2 * d + 1).Prime ∧ ((∃ j : ℕ, d = 2 ^ j) ∨ (3 ≤ d - 1 ∧ (d - 1).Prime)) := by
-  intro n h1 h2 x0
-  interval_cases n <;> first
-    | (absurd x0; decide)
-    | (refine ⟨2, ?_, ?_, ?_, Or.inl ⟨1, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨6, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨8, ?_, ?_, ?_, Or.inl ⟨3, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨18, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨14, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨20, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨30, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨48, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨44, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨54, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨74, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨114, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨98, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨90, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨140, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨68, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨138, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨270, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C12501 : ∀ n : ℕ, 12501 ≤ n → n ≤ 13000 → Odd n → 
-    ∃ d : ℕ, 2 * d < n ∧ (n - d).Prime ∧ (2 * d + 1).Prime ∧ ((∃ j : ℕ, d = 2 ^ j) ∨ (3 ≤ d - 1 ∧ (d - 1).Prime)) := by
-  intro n h1 h2 x0
-  interval_cases n <;> first
-    | (absurd x0; decide)
-    | (refine ⟨2, ?_, ?_, ?_, Or.inl ⟨1, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨6, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨8, ?_, ?_, ?_, Or.inl ⟨3, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨18, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨14, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨30, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨54, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨20, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨48, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨44, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨90, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨114, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨68, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨74, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨138, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨98, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨174, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨354, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨224, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C13001 : ∀ n : ℕ, 13001 ≤ n → n ≤ 13500 → Odd n → 
-    ∃ d : ℕ, 2 * d < n ∧ (n - d).Prime ∧ (2 * d + 1).Prime ∧ ((∃ j : ℕ, d = 2 ^ j) ∨ (3 ≤ d - 1 ∧ (d - 1).Prime)) := by
-  intro n h1 h2 x0
-  interval_cases n <;> first
-    | (absurd x0; decide)
-    | (refine ⟨2, ?_, ?_, ?_, Or.inl ⟨1, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨6, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨8, ?_, ?_, ?_, Or.inl ⟨3, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨18, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨14, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨30, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨20, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨54, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨48, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨68, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨44, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨200, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨138, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨74, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨140, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨158, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨228, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨90, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨114, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨168, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨174, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C13501 : ∀ n : ℕ, 13501 ≤ n → n ≤ 14000 → Odd n → 
-    ∃ d : ℕ, 2 * d < n ∧ (n - d).Prime ∧ (2 * d + 1).Prime ∧ ((∃ j : ℕ, d = 2 ^ j) ∨ (3 ≤ d - 1 ∧ (d - 1).Prime)) := by
-  intro n h1 h2 x0
-  interval_cases n <;> first
-    | (absurd x0; decide)
-    | (refine ⟨2, ?_, ?_, ?_, Or.inl ⟨1, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨6, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨8, ?_, ?_, ?_, Or.inl ⟨3, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨18, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨14, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨30, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨20, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨48, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨54, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨68, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨90, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨114, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨74, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨224, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨44, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨194, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨98, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨140, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨128, ?_, ?_, ?_, Or.inl ⟨7, ?_⟩⟩ <;> norm_num)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C14001 : ∀ n : ℕ, 14001 ≤ n → n ≤ 14500 → Odd n → 
-    ∃ d : ℕ, 2 * d < n ∧ (n - d).Prime ∧ (2 * d + 1).Prime ∧ ((∃ j : ℕ, d = 2 ^ j) ∨ (3 ≤ d - 1 ∧ (d - 1).Prime)) := by
-  intro n h1 h2 x0
-  interval_cases n <;> first
-    | (absurd x0; decide)
-    | (refine ⟨2, ?_, ?_, ?_, Or.inl ⟨1, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨6, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨8, ?_, ?_, ?_, Or.inl ⟨3, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨14, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨18, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨30, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨20, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨48, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨54, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨44, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨90, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨68, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨114, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨168, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨98, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨200, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨138, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨74, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨198, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨174, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨270, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨128, ?_, ?_, ?_, Or.inl ⟨7, ?_⟩⟩ <;> norm_num)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C14501 : ∀ n : ℕ, 14501 ≤ n → n ≤ 15000 → Odd n → 
-    ∃ d : ℕ, 2 * d < n ∧ (n - d).Prime ∧ (2 * d + 1).Prime ∧ ((∃ j : ℕ, d = 2 ^ j) ∨ (3 ≤ d - 1 ∧ (d - 1).Prime)) := by
-  intro n h1 h2 x0
-  interval_cases n <;> first
-    | (absurd x0; decide)
-    | (refine ⟨2, ?_, ?_, ?_, Or.inl ⟨1, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨6, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨8, ?_, ?_, ?_, Or.inl ⟨3, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨14, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨18, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨30, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨20, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨54, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨48, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨68, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨44, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨128, ?_, ?_, ?_, Or.inl ⟨7, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨90, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨228, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨158, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨200, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨114, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C15001 : ∀ n : ℕ, 15001 ≤ n → n ≤ 15500 → Odd n → 
-    ∃ d : ℕ, 2 * d < n ∧ (n - d).Prime ∧ (2 * d + 1).Prime ∧ ((∃ j : ℕ, d = 2 ^ j) ∨ (3 ≤ d - 1 ∧ (d - 1).Prime)) := by
-  intro n h1 h2 x0
-  interval_cases n <;> first
-    | (absurd x0; decide)
-    | (refine ⟨2, ?_, ?_, ?_, Or.inl ⟨1, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨6, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨8, ?_, ?_, ?_, Or.inl ⟨3, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨18, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨14, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨30, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨20, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨48, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨54, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨44, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨90, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨138, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨98, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨68, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨140, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨114, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨194, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨74, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨128, ?_, ?_, ?_, Or.inl ⟨7, ?_⟩⟩ <;> norm_num)
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 8000000 in
-theorem C15501 : ∀ n : ℕ, 15501 ≤ n → n ≤ 16000 → Odd n → 
-    ∃ d : ℕ, 2 * d < n ∧ (n - d).Prime ∧ (2 * d + 1).Prime ∧ ((∃ j : ℕ, d = 2 ^ j) ∨ (3 ≤ d - 1 ∧ (d - 1).Prime)) := by
-  intro n h1 h2 x0
-  interval_cases n <;> first
-    | (absurd x0; decide)
-    | (refine ⟨2, ?_, ?_, ?_, Or.inl ⟨1, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨6, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨8, ?_, ?_, ?_, Or.inl ⟨3, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨14, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨18, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨30, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨48, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨44, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨20, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨54, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨138, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨68, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨90, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨114, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨510, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨98, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨74, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨200, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨168, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num; done)
-    | (refine ⟨174, ?_, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩ <;> norm_num)
-
-end OMA.Sol_OeisA234809_conjecture_R1_H2_R2_H3_R1_H3
-
-open OMA.Sol_OeisA234809_conjecture_R1_H2_R2_H3_R1_H3 in
-theorem OMA.solution : OMA.R_OeisA234809_conjecture_R1_H2_R2_H3_R1.H3 := by
-  intro n h1 h2 x0
-  by_cases c12001 : n ≤ 12500
-  · exact C12001 n (by omega) c12001 x0
-  by_cases c12501 : n ≤ 13000
-  · exact C12501 n (by omega) c12501 x0
-  by_cases c13001 : n ≤ 13500
-  · exact C13001 n (by omega) c13001 x0
-  by_cases c13501 : n ≤ 14000
-  · exact C13501 n (by omega) c13501 x0
-  by_cases c14001 : n ≤ 14500
-  · exact C14001 n (by omega) c14001 x0
-  by_cases c14501 : n ≤ 15000
-  · exact C14501 n (by omega) c14501 x0
-  by_cases c15001 : n ≤ 15500
-  · exact C15001 n (by omega) c15001 x0
-  exact C15501 n (by omega) h2 x0
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : OMA.R_OeisA234809_conjecture_R1_H2_R2_H3_R1.H3 := fun n h1 h2 h => by
+  have T : ∀ b < 8, (List.range' (12001 + 500 * b) 500).all (fun n =>
+      n % 2 == 0 || (List.range 511).any fun d =>
+        decide (2 * d < n) && t 127 (n - d) && t 127 (2 * d + 1) &&
+          ((List.range 14).any (fun j => d == 2 ^ j) || decide (3 ≤ d - 1) && t 127 (d - 1))) = true := by
+    intro b hb
+    interval_cases b <;> decide +kernel
+  have T := List.all_eq_true.1 (T ((n - 12001) / 500) (by omega)) n
+    (List.mem_range'_1.2 ⟨by omega, by omega⟩)
+  simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.mem_range] at T
+  rcases T with T | ⟨d, -, ⟨⟨h3, h4⟩, h5⟩, h6⟩
+  · exact absurd (Nat.odd_iff.1 h) (by omega)
+  · exact ⟨d, h3, tp _ _ h4, tp _ _ h5,
+      h6.imp (fun ⟨j, _, e⟩ => ⟨j, e⟩) fun ⟨a, b⟩ => ⟨a, tp _ _ b⟩⟩

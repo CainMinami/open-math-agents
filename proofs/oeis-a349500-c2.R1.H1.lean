@@ -1,26 +1,17 @@
 import OMAReductions.R_oeis_a349500_c2_R1
 
-/-!
-# No prime is an Ore harmonic number (`R1.H1`)
+-- Credit: @charlesbreeze, using the earlier local draft with Gemini Neon.
+-- Credit: @trnorga for the corrected statement.
+-- Source: https://oeis.org/A349500
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/401027
+-- Original proof: https://github.com/lefttosolve2/open-math-agents/pull/403520
 
-For a prime `p`, `p.divisors = {1, p}`, so `σ(p) = p + 1` and `τ(p) = 2`.
-Since `gcd(p + 1, p) = 1`, `p + 1 ∣ 2 * p` forces `p + 1 ∣ 2`, impossible since `p >= 2`.
--/
-
-open OMA.S_oeis_a349500_c2
-
+-- The divisor sum divides both 2p and 2(p+1), hence divides 2.
 theorem OMA.solution : OMA.R_oeis_a349500_c2_R1.H1 := by
   intro p hp hh
-  have hdiv : p.divisors = {1, p} := hp.divisors
-  have hdvd := hh.2
-  rw [hdiv] at hdvd
-  have hne : (1 : ℕ) ≠ p := hp.ne_one.symm
-  simp only [Finset.sum_pair hne, Finset.card_pair hne] at hdvd
-  have hcop : Nat.Coprime (1 + p) p := by
-    simpa [add_comm] using (Nat.coprime_self_add_left (m := p) (n := 1)).mpr (Nat.coprime_one_left p)
-  have hdvd2 : 1 + p ∣ 2 := by
-    rw [mul_comm] at hdvd
-    exact hcop.dvd_of_dvd_mul_right hdvd
-  have hle : 1 + p ≤ 2 := Nat.le_of_dvd (by omega) hdvd2
+  have hd := hh.2
+  rw [hp.divisors, Finset.sum_pair hp.ne_one.symm, Finset.card_pair hp.ne_one.symm] at hd
+  have htwo : 1 + p ∣ 2 := (Nat.dvd_add_right hd).mp ⟨2, by omega⟩
+  have hle := Nat.le_of_dvd (by decide : 0 < 2) htwo
   have := hp.two_le
   omega
