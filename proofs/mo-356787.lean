@@ -1,0 +1,85 @@
+import OMAStatements.S_mo_356787
+open OMA.S_mo_356787
+
+open MeasureTheory ProbabilityTheory Set
+
+open Matrix renaming mul_apply → mulA, transpose_apply → trA, mulVec → mv, mul_assoc → ma
+
+def counterA : Matrix (Fin 4) (Fin 2) ℝ :=
+  ![![0, 1], ![-5, -2], ![-2, 3], ![-1, 4]]
+
+def counterEps : Fin 4 → ℝ := ![-1, 1, 1, -1]
+
+def counterEta : Fin 4 → ℝ := ![-1, -1, 1, 1]
+
+lemma counterA_tA :
+    counterA.transpose * counterA = (30 : ℝ) • (1 : Matrix (Fin 2) (Fin 2) ℝ) := by
+  ext i j
+  simp only [mulA, trA, Matrix.smul_apply, Matrix.one_apply,
+    Fin.sum_univ_four]
+  fin_cases i <;> fin_cases j <;> simp [counterA] <;> norm_num
+
+lemma counterA_hasTwoEigenvalues :
+    hasTwoEigenvalues (gram counterA) 30 0 := by
+  refine ⟨le_refl 0, by norm_num, ?_, ?_, ?_⟩
+  · simp only [gram, zero_smul, sub_zero, sub_mul, smul_mul_assoc, one_mul]
+    rw [← ma, ma counterA counterA.transpose counterA, counterA_tA]
+    simp [Matrix.mul_smul, Matrix.smul_mul]
+  all_goals
+    intro h
+    have g := congr_fun (congr_fun h 0) 0
+    simp only [gram, mulA, trA, Fin.sum_univ_two] at g
+    simp [counterA] at g
+
+lemma counter_score_lt :
+    eigScore (gram counterA) counterEps <
+    eigScore (gram counterA) counterEta := by
+  simp only [eigScore, gram, mulA,
+    trA, Fin.sum_univ_four, Fin.sum_univ_two]
+  simp [counterA, counterEps, counterEta]
+  norm_num
+
+lemma gaussianReal_Ioo_pos {a b : ℝ} (hab : a < b) :
+    0 < gaussianReal 0 1 (Ioo a b) := by
+  apply pos_iff_ne_zero.mpr
+  intro h
+  have e := gaussianReal_absolutelyContinuous' 0 one_ne_zero h
+  rw [Real.volume_Ioo] at e
+  exact (ENNReal.ofReal_pos.mpr (sub_pos.mpr hab)).ne' e
+
+lemma counterEta_prob_zero :
+    orthantProbability counterA counterEta = 0 := by
+  unfold orthantProbability normalProduct
+  have := nullSingletonClass_gaussianReal (μ:=0) one_ne_zero
+  refine measure_mono_null (t := univ.pi (λ _ : Fin 2 ↦ ({0} : Set ℝ))) ?_
+    (by rw [Measure.pi_pi]; simp)
+  intro z hz j _
+  have h0 := hz 0
+  have h1 := hz 1
+  have h2 := hz 2
+  simp [counterEta, counterA, mv, dotProduct, Fin.sum_univ_succ] at h0 h1 h2
+  fin_cases j <;> simp <;> linarith
+
+lemma counterEps_prob_pos :
+    0 < orthantProbability counterA counterEps := by
+  unfold orthantProbability normalProduct
+  let box : Set (Fin 2 → ℝ) :=
+    univ.pi ![Ioo (-5 / 2 : ℝ) (-2), Ioo (-1 : ℝ) (-3 / 4)]
+  refine lt_of_lt_of_le ?_ (measure_mono (s := box) ?_)
+  · rw [Measure.pi_pi]
+    simp [Fin.prod_univ_succ]
+    exact ⟨gaussianReal_Ioo_pos (by norm_num), gaussianReal_Ioo_pos (by norm_num)⟩
+  · intro z hz i
+    have hx : z 0 ∈ Ioo (-5 / 2 : ℝ) (-2) := hz 0 trivial
+    have hy : z 1 ∈ Ioo (-1 : ℝ) (-3 / 4) := hz 1 trivial
+    fin_cases i <;>
+      simp [counterEps, counterA, mv, dotProduct, Fin.sum_univ_succ] <;>
+      linarith [hx.1, hx.2, hy.1, hy.2]
+
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_356787.main) := by
+  intro hmain
+  have hle := hmain 4 2 counterA 30 0 counterA_hasTwoEigenvalues
+    counterEps counterEta (by intro i; fin_cases i <;> simp [counterEps])
+    (by intro i; fin_cases i <;> simp [counterEta]) counter_score_lt
+  rw [counterEta_prob_zero] at hle
+  exact not_lt_of_ge hle counterEps_prob_pos

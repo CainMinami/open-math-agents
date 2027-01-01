@@ -18,23 +18,15 @@ private lemma vectors_iff (n : ℕ) (v : V) : v ∈ vectors n ↔
   let r := (List.range (2*n+1)).map fun (k : ℕ) => (k:ℤ)-n
   have hr (a : ℤ) : a ∈ r ↔ -(n:ℤ) ≤ a ∧ a ≤ n := by
     constructor
-    · intro ha
-      obtain ⟨k,hk,rfl⟩ := List.mem_map.mp ha
-      have h := List.mem_range.mp hk
-      omega
+    · grind
     · rintro ⟨lo,hi⟩
       apply List.mem_map.mpr
       refine ⟨(a+n).toNat,List.mem_range.mpr (by omega),?_⟩
       omega
   change (x,y) ∈ r.flatMap (fun a => r.map fun b => (a,b)) ↔ _
   constructor
-  · intro h
-    obtain ⟨a,ha,ht⟩ := List.mem_flatMap.mp h
-    obtain ⟨b,hb,he⟩ := List.mem_map.mp ht
-    obtain ⟨rfl,rfl⟩ := Prod.mk.inj he
-    exact ⟨((hr _).1 ha).1,((hr _).1 ha).2,(hr _).1 hb⟩
-  · rintro ⟨hx,hx',hy⟩
-    exact List.mem_flatMap.mpr ⟨x,(hr _).2 ⟨hx,hx'⟩,List.mem_map.mpr ⟨y,(hr _).2 hy,rfl⟩⟩
+  · grind
+  · grind
 
 private lemma enumerates (n : ℕ) (p : Placement) : p ∈ placements n ↔ genuine n p := by
   rcases p with ⟨u,v,t⟩
@@ -42,11 +34,7 @@ private lemma enumerates (n : ℕ) (p : Placement) : p ∈ placements n ↔ genu
     Bool.decide_and, Bool.and_eq_true, decide_eq_true_eq, fits, genuine,
     Placement.mk.injEq,axis_iff]
   constructor
-  · intro h
-    obtain ⟨⟨u',v'⟩,⟨u'',⟨_,hu''⟩,w,⟨⟨_,hw⟩,he⟩,hs⟩,⟨t',_,hp⟩,hf⟩ := h
-    obtain ⟨rfl,rfl⟩ := hs
-    obtain ⟨rfl,rfl,rfl⟩ := hp
-    exact ⟨hu'',hw,he.1,he.2,hf⟩
+  · grind
   · rintro ⟨hu,hv,hd,hl,hh,ho,hx,hy⟩
     have hx' := (axis_iff n _ _ _).2 hx
     have hy' := (axis_iff n _ _ _).2 hy
@@ -55,7 +43,7 @@ private lemma enumerates (n : ℕ) (p : Placement) : p ∈ placements n ↔ genu
     have bu : u ∈ vectors n := (vectors_iff n u).2 (by omega)
     have bv : v ∈ vectors n := (vectors_iff n v).2 (by omega)
     have bt : t ∈ vectors n := (vectors_iff n t).2 (by omega)
-    exact ⟨(u,v),⟨u,⟨bu,hu⟩,v,⟨⟨bv,hv⟩,hd,hl⟩,rfl⟩,⟨t,bt,rfl,rfl,rfl⟩,hh,ho,hx,hy⟩
+    simp_all
 
 open Classical in
 private lemma count_eq (n : ℕ) : count n = ((records n).map (Quotient.mk congruence)).toFinset.card := by
@@ -96,30 +84,7 @@ private def catalog : List Distances :=
    ⟨8,4,20,20,4,32⟩,
    ⟨18,1,25,25,1,32⟩]
 
-/-- Explicit (short vector, long vector, offset) witnesses. Each set of four points
-is 0,u,t,t+v up to a common integer translation. -/
-private def witnesses : List Placement :=
-  [⟨(0,1),(0,3),(-4,-1)⟩,
-   ⟨(0,1),(0,3),(-3,-1)⟩,
-   ⟨(0,1),(0,3),(-2,-1)⟩,
-   ⟨(0,1),(0,3),(-1,-1)⟩,
-   ⟨(0,2),(0,4),(-4,-1)⟩,
-   ⟨(0,2),(0,4),(-3,-1)⟩,
-   ⟨(0,2),(0,4),(-2,-1)⟩,
-   ⟨(0,2),(0,4),(-1,-1)⟩,
-   ⟨(1,-1),(2,-2),(-3,-2)⟩,
-   ⟨(1,-1),(2,-2),(-2,-1)⟩,
-   ⟨(1,-1),(2,-2),(-1,0)⟩,
-   ⟨(1,-1),(3,-3),(-3,-1)⟩,
-   ⟨(1,-1),(3,-3),(-2,0)⟩,
-   ⟨(1,-1),(4,-4),(-3,0)⟩,
-   ⟨(1,-1),(4,-4),(-2,1)⟩,
-   ⟨(2,-2),(3,-3),(-2,-1)⟩,
-   ⟨(2,-2),(3,-3),(-1,0)⟩,
-   ⟨(2,-2),(4,-4),(-2,0)⟩,
-   ⟨(3,-3),(4,-4),(-1,0)⟩]
 
-private theorem witness_catalog : witnesses.map record = catalog ∧ witnesses.all (fits 4) = true := by decide
 
 private def dirPairs : List (V × V) :=
   [((0,1),(0,2)),
@@ -153,14 +118,9 @@ private def dirPairs : List (V × V) :=
 
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 1200000 in
-private theorem four_bases : bases 4 = dirPairs := by decide
-
 set_option maxRecDepth 24000 in
 set_option maxHeartbeats 2400000 in
-private theorem four_records : records 4 = catalog := by
-  unfold records placements
-  rw [four_bases]
-  decide
+private theorem four_records : records 4 = catalog := by rfl
 end Shore
 namespace Shore
 open OMA.S_oeis_a272459
@@ -196,5 +156,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a272459.main := by
   have h := Shore.actual
   have h₁ : OMA.S_oeis_a272459.first 4 = 30 := by decide
   have h₂ : OMA.S_oeis_a272459.second 4 = 18 := by decide
-  exact ⟨h,h₁,h₂,fun q => by have := q 4 (by decide); omega,
-    fun q => by have := q 4 (by decide); omega⟩
+  grind

@@ -1,0 +1,8 @@
+# Pull requests whose physics check runs in the LARGE class (tools/physics_run.sh, PHYSICS_CLASS=large): 4 CPUs, 12 GB of
+# memory, 40 minutes, a run.py of up to 500 KB, and one data file named by certificate.json (an asset of a public GitHub
+# release, at most 512 MB, downloaded by the check itself and accepted only with the SHA-256 written in the pull request).
+# One pull request number per line; '#' starts a comment. Read from main by physics-check.yml and tools/physics_merge.py.
+# Maintainers only: add a number after reading the pull request (what the program computes, why the default class
+# cannot hold it, where the data file comes from), and remove it once the pull request is merged or closed. A pull
+# request already open gets its large run from a new push, or from being closed and reopened.
+# No number below: every physics check runs in the default class (1 CPU, 2 GB, 10 minutes, run.py alone).

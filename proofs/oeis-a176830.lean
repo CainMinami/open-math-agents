@@ -1,87 +1,69 @@
 import OMAStatements.S_oeis_a176830
-import Mathlib
 
-/-!
-Proof. `cv`: a (k + 2) = (sum over j of a j * a (k + 1 - j)) + (1 k + (1)), read off from the
-list definition (`ll`, `lc`: the list `aList n` has length n + 1 and entries a 0, ..., a n). So the
-generating function F satisfies (1 - X)^2 (F - 1 - X F^2) = X (3 - 5 * X + 3 * X ^ 2), that is
-S^2 = 1 - 6 * X - 3 * X ^ 2 + 16 * X ^ 3 - 12 * X ^ 4 for S = (1 - X) (1 - 2 X F). Differentiating and
-eliminating S^2 gives a first order linear equation for S (S is not a zero divisor), hence one for
-F with polynomial coefficients; the recurrence is its coefficient of X^(m+5).
--/
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/c73ac2880df97f53198524ada47b44565d33a98e/proofs/oeis-a176830.lean (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/c73ac2880df97f53198524ada47b44565d33a98e/proofs/oeis-a176967.lean (via LTS Wiki)
 
+/-! The original formalization in PR #15989 uses the square of the series obtained from
+the quadratic convolution. Differentiating that square and eliminating it
+gives a linear equation whose coefficients yield Mathar's recurrence. -/
 open PowerSeries OMA.S_oeis_a176830
 
-theorem ll : ∀ n, (aList n).length = n + 1
-  | 0 => rfl
-  | 1 => rfl
-  | n + 2 => by simp [aList, ll (n + 1)]
-
-theorem lc (n i : ℕ) (h : i ≤ n) : (aList n).getD i 0 = a i := by
-  induction n with
-  | zero =>
-    obtain rfl : i = 0 := by omega
-    rfl
-  | succ n ih =>
-    rcases h.eq_or_lt with rfl | h'
-    · rfl
-    rcases n with _ | n
-    · obtain rfl : i = 0 := by omega
-      rfl
-    · rw [aList, List.getD_append _ _ _ _ (by rw [ll]; omega)]
-      exact ih (by omega)
-
-theorem cv (k : ℕ) : a (k + 1 + 1) - ∑ j ∈ Finset.range (k + 1 + 1), a j * a (k + 1 - j) =
-    1 * (k : ℤ) + (1) := by
-  have e : ∀ p ∈ Finset.range (k + 2), (aList (k + 1)).getD p 0 * (aList (k + 1)).getD (k + 1 - p) 0
-      = a p * a (k + 1 - p) := fun p hp => by
-    rw [Finset.mem_range] at hp
-    rw [lc _ _ (by omega), lc _ _ (by omega)]
-  change (aList (k + 2)).getD (k + 2) 0 - _ = _
-  rw [aList, List.getD_append_right _ _ _ _ (by rw [ll])]
-  simp only [ll, Nat.sub_self, List.getD_cons_zero]
-  rw [Finset.sum_congr rfl e]
-  ring
+-- Describe the whole prefix in one induction so each convolution index is a list lookup.
+private theorem conv (k : ℕ) :
+    a (k+1+1) - ∑ j ∈ Finset.range (k+1+1), a j * a (k+1-j) = (k : ℤ) + 1 := by
+  have L : ∀ n, aList n = (List.range (n + 1)).map a := by
+    intro n
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [List.range_succ, List.map_append, ← ih]
+      rcases n with _ | n
+      · rfl
+      simp [aList, ih]
+      conv_rhs => unfold a; simp [aList, ih]
+  rw [sub_eq_iff_eq_add']
+  show (aList (k + 2)).getD (k + 2) 0 = _
+  simp [aList, L]
+  exact Finset.sum_congr rfl fun p hp => by simp_all
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a176830.main := by
   intro n hn
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  have z (k : ℕ) [k.AtLeastTwo] : derivative ℤ (OfNat.ofNat k : ℤ⟦X⟧) = 0 :=
+  obtain ⟨m, rfl⟩ := le_iff_exists_add'.1 hn
+  let D := PowerSeries.derivative (R := ℤ)
+  have z (k : ℕ) [k.AtLeastTwo] : D (OfNat.ofNat k : ℤ⟦X⟧) = 0 :=
     Derivation.map_natCast _ k
-  set F : ℤ⟦X⟧ := mk a with hF
-  set B : ℤ⟦X⟧ := mk fun n => a (n + 1) - ∑ j ∈ Finset.range (n + 1), a j * a (n - j) with hB
-  have e1 : F = 1 + X * (F * F + B) := by
+  set F : ℤ⟦X⟧ := mk a
+  set B : ℤ⟦X⟧ := mk fun n => a (n+1) - ∑ j ∈ Finset.range (n+1), a j * a (n-j)
+  have e1 : F = 1 + X * (F*F + B) := by
     ext (_ | n)
-    · simp [hF, a, aList]
+    · simp [F, a, aList]
     · rw [map_add, coeff_succ_X_mul, map_add, coeff_mul,
         Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-      simp [hF, hB]
-  have e2 : (1 - X) * ((1 - X) * B) = 3 - 5 * X + 3 * X ^ 2 := by
-    try simp only [← map_ofNat (C (R := ℤ))]
-    ext (_ | _ | _ | n)
-    · simp [sub_mul, hB, -eq_intCast]; decide
-    · simp [sub_mul, mul_sub, coeff_succ_X_mul, hB, -eq_intCast]; decide
-    · simp [sub_mul, mul_sub, coeff_succ_X_mul, hB, -eq_intCast]; decide
-    · simp [sub_mul, mul_sub, coeff_succ_X_mul, hB, cv, -eq_intCast]
-  have hs : ((1 - X) * (1 - 2 * X * F)) ^ 2 = 1 - 6 * X - 3 * X ^ 2 + 16 * X ^ 3 - 12 * X ^ 4 := by
-    linear_combination (-4 * X) * ((1 - X) ^ 2 * e1 + X * e2)
-  have f (i : ℕ) : coeff i F = a i := by simp [hF]
-  have t (i : ℕ) : coeff i (X * derivative ℤ F) = i * a i := by
-    cases i <;> simp [coeff_derivative, hF, mul_comm]
-  generalize hS : ((1 - X) * (1 - 2 * X * F) : ℤ⟦X⟧) = S at hs
-  have dS : derivative ℤ S = -(1 - 2 * X * F) + (1 - X) * (-2 * F - 2 * (X * derivative ℤ F)) := by
-    rw [← hS]
-    simp [Derivation.leibniz, z]
+      simp [F, B]
+  have e2 : (1-X) * ((1-X) * B) = 3 - 5*X + 3*X^2 := by
+    simp only [← map_ofNat (C (R := ℤ))]
+    ext (_ | _ | _ | n) <;>
+      simp [sub_mul, mul_sub, coeff_succ_X_mul, B, conv, -eq_intCast]
+    all_goals decide
+  let P : ℤ⟦X⟧ := 1 - 6*X - 3*X^2 + 16*X^3 - 12*X^4
+  set S : ℤ⟦X⟧ := (1-X) * (1-2*X*F)
+  have hs : S^2 = P := by
+    dsimp [S, P]
+    linear_combination (-4*X) * ((1-X)^2*e1 + X*e2)
+  -- Differentiate the discriminant without inverting S.
+  have E : 2 * P * D S - D P * S = 0 := by
+    rw [← hs]
+    simp [D]
     ring
-  have hd := congrArg (derivative ℤ) hs
-  simp [Derivation.leibniz, Derivation.leibniz_pow, z] at hd
-  have E : 2 * (1 - 6 * X - 3 * X ^ 2 + 16 * X ^ 3 - 12 * X ^ 4) * derivative ℤ S
-      - (-6 - 6 * X + 48 * X ^ 2 - 48 * X ^ 3) * S = 0 :=
-    (mul_eq_zero.1 (by
-      linear_combination (1 - 6 * X - 3 * X ^ 2 + 16 * X ^ 3 - 12 * X ^ 4) * hd - (-6 - 6 * X + 48 * X ^ 2 - 48 * X ^ 3) * hs : S * _ = 0)).resolve_left
-      (by rw [← hS]; exact fun e => by simpa using congrArg constantCoeff e)
-  rw [dS, ← hS] at E
+  have dS : D S = -(1-2*X*F) + (1-X)*(-2*F - 2*(X*D F)) := by
+    simp [D, S, z]
+    ring
+  rw [dS] at E
+  simp [D, S, P, z] at E
   simp only [← map_ofNat (C (R := ℤ))] at E
-  have c := congrArg (coeff (m + 5)) E
-  simp [mul_add, mul_sub, add_mul, sub_mul, mul_assoc, pow_succ, t, f, coeff_X, -eq_intCast] at c ⊢
+  have f (i : ℕ) : coeff i F = a i := by simp [F]
+  have t (i : ℕ) : coeff i (X*PowerSeries.derivative (R := ℤ) F) = i*a i := by
+    cases i <;> simp [coeff_derivative, F, mul_comm]
+  have h := congrArg (coeff (m+5)) E
+  simp [mul_add, mul_sub, add_mul, sub_mul, mul_assoc, pow_succ, t, f, coeff_X, -eq_intCast] at h ⊢
   linarith

@@ -5,30 +5,6 @@ namespace A267458Aux
 
 open OMA.S_oeis_a267458
 
-lemma cntAP (t : ℕ) (r lo hi : ℤ) (hr : r = 0 ∨ r = 1) (hlo : -(t : ℤ) ≤ lo) (hhi : hi ≤ t) :
-    ((Finset.range (2 * t + 1)).filter (fun j : ℕ =>
-      ((j : ℤ) - t) % 2 = r ∧ lo ≤ (j : ℤ) - t ∧ (j : ℤ) - t ≤ hi)).card =
-      ((hi - r) / 2 + 1 - (lo - r + 1) / 2).toNat := by
-  rw [← Int.card_Icc ((lo - r + 1) / 2) ((hi - r) / 2)]
-  refine Finset.card_bij' (fun (j : ℕ) _ => ((j : ℤ) - t - r) / 2)
-    (fun (k : ℤ) _ => (2 * k + r + t).toNat) ?_ ?_ ?_ ?_
-  · intro j hj
-    rw [Finset.mem_filter, Finset.mem_range] at hj
-    rw [Finset.mem_Icc]
-    omega
-  · intro k hk
-    rw [Finset.mem_Icc] at hk
-    rw [Finset.mem_filter, Finset.mem_range]
-    omega
-  · intro j hj
-    rw [Finset.mem_filter, Finset.mem_range] at hj
-    show (2 * (((j : ℤ) - t - r) / 2) + r + t).toNat = j
-    omega
-  · intro k hk
-    rw [Finset.mem_Icc] at hk
-    show ((((2 * k + r + t).toNat : ℕ) : ℤ) - t - r) / 2 = k
-    omega
-
 /-- Closed form of the rows of Rule 133. -/
 def Fb (t : ℕ) (i : ℤ) : Bool :=
   decide ((t = 0 ∧ i = 0) ∨ (t = 1 ∧ i ≠ -1 ∧ i ≠ 1) ∨
@@ -54,40 +30,60 @@ lemma cellF (t : ℕ) : ∀ i : ℤ, cell 133 t i = Fb t i := by
     simp only [Fb, decide_eq_true_eq, decide_eq_false_iff_not]
     omega
 
-lemma on_card (t : ℕ) : onCount 133 t =
-    ((Finset.range (2 * t + 1)).filter (fun j : ℕ => Fb t ((j : ℤ) - t) = true)).card := by
+lemma on_trunc (t : ℕ) (h : 2 ≤ t) :
+    onCount 133 t = ∑ j ∈ Finset.range (2 * t - 1),
+      if 2 ≤ j ∧ j % 2 = t % 2 then 1 else 0 := by
   unfold onCount
-  rw [Finset.card_filter]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [cellF]
+  symm
+  refine Finset.sum_subset_zero_on_sdiff
+    (s₁ := Finset.range (2 * t - 1)) (s₂ := Finset.range (2 * t + 1))
+    (Finset.range_mono (by omega)) ?_ ?_
+  · intro j hj
+    rcases Finset.mem_sdiff.mp hj with ⟨hj, hjs⟩
+    rw [Finset.mem_range] at hj hjs
+    rw [cellF]
+    simp only [Fb, decide_eq_true_eq]
+    split_ifs <;> omega
+  · intro j hj
+    rw [Finset.mem_range] at hj
+    rw [cellF]
+    simp only [Fb, decide_eq_true_eq]
+    split_ifs <;> omega
 
-lemma on_ge2 (t : ℕ) (h : 2 ≤ t) :
-    onCount 133 t = (((t : ℤ) - 2 - 0) / 2 + 1 - (2 - (t : ℤ) - 0 + 1) / 2).toNat := by
-  rw [on_card, ← cntAP t 0 (2 - (t : ℤ)) ((t : ℤ) - 2) (Or.inl rfl) (by omega) (by omega)]
-  congr 1
-  apply Finset.filter_congr
-  intro j hj
-  rw [Finset.mem_range] at hj
-  simp only [Fb, decide_eq_true_eq]
-  omega
+lemma on_rec (t : ℕ) (h : 2 ≤ t) :
+    onCount 133 (t + 2) = onCount 133 t + 2 := by
+  rw [on_trunc (t + 2) (by omega), on_trunc t h]
+  rw [show (t + 2) % 2 = t % 2 by omega]
+  rw [show 2 * (t + 2) - 1 = (2 * t - 1) + 4 by omega,
+    Finset.sum_range_add]
+  norm_num only [Finset.sum_range_succ, Finset.sum_range_zero]
+  split_ifs <;> omega
+
+lemma on_mod : ∀ t : ℕ, 2 ≤ t →
+    (onCount 133 t : ℤ) = (t : ℤ) - 1 - ((t % 2 : ℕ) : ℤ) := by
+  intro t
+  induction t using Nat.twoStepInduction with
+  | zero => intro h; omega
+  | one => intro h; omega
+  | more t ih _ =>
+    intro h
+    by_cases ht : 2 ≤ t
+    · rw [on_rec t ht]
+      push_cast
+      have := ih ht
+      omega
+    · have : t = 0 ∨ t = 1 := by omega
+      rcases this with rfl | rfl <;> decide
 
 lemma onQ0 (t : ℕ) (h0 : 2 ≤ t) (hp : t % 2 = 0) :
     ((onCount 133 t : ℤ) : ℚ) = (t : ℚ) - 1 := by
-  obtain ⟨m, rfl⟩ : ∃ m, t = 2 * m := ⟨t / 2, by omega⟩
-  have h : (onCount 133 (2 * m) : ℤ) = 2 * (m : ℤ) - 1 := by
-    rw [on_ge2 (2 * m) h0]
-    omega
-  rw [h]
+  rw [on_mod t h0, hp]
   push_cast
   ring
 
 lemma onQ1 (t : ℕ) (h0 : 3 ≤ t) (hp : t % 2 = 1) :
     ((onCount 133 t : ℤ) : ℚ) = (t : ℚ) - 2 := by
-  obtain ⟨m, rfl⟩ : ∃ m, t = 2 * m + 1 := ⟨t / 2, by omega⟩
-  have h : (onCount 133 (2 * m + 1) : ℤ) = 2 * (m : ℤ) - 1 := by
-    rw [on_ge2 (2 * m + 1) (by omega)]
-    omega
-  rw [h]
+  rw [on_mod t (by omega), hp]
   push_cast
   ring
 
@@ -177,27 +173,13 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a267458.main := by
       · rw [aC0 (j + 3) (by omega) (by omega), aC1 (j + 2) (by omega) (by omega), aC0 (j + 1) (by omega) (by omega), aC1 (j) (by omega) (by omega)]
         push_cast
         ring
-  · have hD : (((1 - X) ^ 2 * (1 + X) : PowerSeries ℚ)) = C (1 : ℚ) * X ^ 0 + C (-1 : ℚ) * X ^ 1 + C (-1 : ℚ) * X ^ 2 + C (1 : ℚ) * X ^ 3 := by
-      simp only [map_one, map_ofNat, map_neg]
-      ring
-    have hN : (1 - X ^ 2 + 2 * X ^ 4 : PowerSeries ℚ) = C (1 : ℚ) * X ^ 0 + C (-1 : ℚ) * X ^ 2 + C (2 : ℚ) * X ^ 4 := by
-      simp only [map_one, map_ofNat, map_neg]
-      ring
-    rw [hD, hN]
+  · have e : ∀ (c : ℕ) [c.AtLeastTwo] k (p : PowerSeries ℚ), coeff k (OfNat.ofNat c * p) = OfNat.ofNat c * coeff k p :=
+      fun c _ k p => by rw [← map_ofNat C, coeff_C_mul]
     ext n
-    simp only [mul_add, map_add, coeff_term, PowerSeries.coeff_C_mul_X_pow]
-    rcases Nat.lt_or_ge n 6 with hs | hs
-    · interval_cases n <;> norm_num [av0, av1, av2, av3, av4, av5]
+    rw [show ∀ g : PowerSeries ℚ, g * (((1 - X) ^ 2 * (1 + X) : PowerSeries ℚ)) = g - g * X - g * X ^ 2 + g * X ^ 3 by intro; ring]
+    rcases Nat.lt_or_ge n 6 with h | h
+    · interval_cases n <;> simp [e, coeff_mul_X_pow', coeff_X_pow, coeff_X, coeff_zero_mul_X, av0, av1, av2, av3, av4, av5] <;> norm_num
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
-      rw [if_pos (show 0 ≤ m + 6 by omega),
-        if_pos (show 1 ≤ m + 6 by omega),
-        if_pos (show 2 ≤ m + 6 by omega),
-        if_pos (show 3 ≤ m + 6 by omega),
-        if_neg (show ¬ (m + 6 = 0) by omega),
-        if_neg (show ¬ (m + 6 = 2) by omega),
-        if_neg (show ¬ (m + 6 = 4) by omega)]
-      rw [show m + 6 - 1 = m + 5 from by omega,
-        show m + 6 - 2 = m + 4 from by omega,
-        show m + 6 - 3 = m + 3 from by omega, show m + 6 - 0 = m + 6 from by omega]
+      simp [e, coeff_mul_X_pow', coeff_X_pow, coeff_X, coeff_zero_mul_X]
       have hrec := rec_gen m
       linarith

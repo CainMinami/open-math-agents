@@ -17,19 +17,8 @@ open PowerSeries Finset
 
 theorem cons_le_cons_iff' {α : Type*} [LinearOrder α] (x y : α) (l l' : List α) :
     x :: l ≤ y :: l' ↔ x < y ∨ (x = y ∧ l ≤ l') := by
-  rw [le_iff_lt_or_eq, le_iff_lt_or_eq]
-  constructor
-  · rintro (h | h)
-    · have h' : List.Lex (· < ·) (x :: l) (y :: l') := h
-      cases h' with
-      | cons h => exact Or.inr ⟨rfl, Or.inl h⟩
-      | rel h => exact Or.inl h
-    · obtain ⟨rfl, rfl⟩ := List.cons_eq_cons.mp h
-      exact Or.inr ⟨rfl, Or.inr rfl⟩
-  · rintro (h | ⟨rfl, h | rfl⟩)
-    · exact Or.inl (List.Lex.rel h)
-    · exact Or.inl (List.Lex.cons h)
-    · exact Or.inr rfl
+  rw [le_iff_lt_or_eq, le_iff_lt_or_eq, List.cons_lt_cons_iff, List.cons.injEq]
+  tauto
 
 theorem ofFn_le_iff {α : Type*} [LinearOrder α] : ∀ {m : ℕ} (f g : Fin m → α),
     List.ofFn f ≤ List.ofFn g ↔ ∀ k : Fin m, (∀ k' : Fin m, k' < k → f k' = g k') → f k ≤ g k
@@ -91,91 +80,43 @@ theorem lexOK_iff {k : ℕ} (r r' : Fin k → Fin 2) : List.ofFn r ≤ List.ofFn
 theorem image_iff {n : ℕ} (B : Fin n → Fin w → Fin 2) :
     B ∈ (univ.filter (fun A : Fin (n + 1) → Fin (w + 1) → Fin 2 => IsSorted A)).image (indG w pN) ↔
       ∃ q : Fin (n + 1) → Q w, Init w (q 0) ∧ ∀ i : Fin n, T w pN (q i.castSucc) (B i) (q i.succ) := by
-  constructor
-  · simp only [mem_image, mem_filter, mem_univ, true_and]
-    rintro ⟨A, ⟨hrow, hcol⟩, rfl⟩
-    rw [Fin.monotone_iff_le_succ] at hrow hcol
-    have hc : ∀ (j : Fin w) (k : Fin (n + 1)), (∀ k' : Fin (n + 1), k' < k →
-        A k' j.castSucc = A k' j.succ) → A k j.castSucc ≤ A k j.succ := fun j =>
-      (ofFn_le_iff _ _).mp (hcol j)
-    let E : Fin (n + 1) → Fin w → Fin 2 := fun i j =>
-      if ∀ i' : Fin (n + 1), i' ≤ i → A i' j.castSucc = A i' j.succ then 1 else 0
-    refine ⟨fun i => (finFunctionFinEquiv (A i), finFunctionFinEquiv (E i)), ?_, ?_⟩
-    · simp only [Init, dR, Equiv.symm_apply_apply]
-      refine ⟨fun j _ => hc j 0 (fun k' hk' => absurd hk' (Fin.not_lt_zero k')), ?_⟩
-      congr 1
-      funext j
-      simp only [nfF, E, true_and]
-      congr 1
-      apply propext
+  let E (A : Fin (n + 1) → Fin (w + 1) → Fin 2) (i : Fin (n + 1)) (j : Fin w) : Fin 2 :=
+    if ∀ k ≤ i, A k j.castSucc = A k j.succ then 1 else 0
+  have first (A) : E A 0 = nfF w (fun _ => 1) (A 0) := by
+    funext j
+    simp [nfF, E, nonpos_iff_eq_zero]
+  have step (A) (i : Fin n) : E A i.succ = nfF w (E A i.castSucc) (A i.succ) := by
+    funext j
+    have key (P : Fin (n + 1) → Prop) :
+        (∀ k ≤ i.succ, P k) ↔ (∀ k ≤ i.castSucc, P k) ∧ P i.succ := by
       constructor
-      · intro h; exact h 0 le_rfl
-      · intro h i' hi'
-        rw [nonpos_iff_eq_zero.mp hi'] at *; exact h
+      · exact fun h => ⟨fun k hk => h k (hk.trans Fin.castSucc_lt_succ.le), h _ le_rfl⟩
+      · rintro ⟨h, e⟩ k hk
+        rcases lt_or_eq_of_le hk with hl | rfl
+        · exact h k (Fin.le_castSucc_iff.mpr hl)
+        · exact e
+    simp [nfF, E, key]
+  simp only [mem_image, mem_filter, mem_univ, true_and]
+  constructor
+  · rintro ⟨A, ⟨hrow, hcol⟩, rfl⟩
+    rw [Fin.monotone_iff_le_succ] at hrow hcol
+    refine ⟨fun i => (finFunctionFinEquiv (A i), finFunctionFinEquiv (E A i)), ?_, ?_⟩
+    · simp only [Init, dR, Equiv.symm_apply_apply, first, and_true]
+      exact fun j _ => (ofFn_le_iff _ _).mp (hcol j) 0 (by simp)
     · intro i
-      simp only [T, dR, dF, Equiv.symm_apply_apply]
-      refine ⟨(lexOK_iff _ _).mp (hrow i), ?_, ?_, rfl⟩
-      · intro j hj
-        apply hc j i.succ
-        intro k' hk'
-        simp only [E] at hj
-        split_ifs at hj with h
-        · exact h k' (Fin.le_castSucc_iff.mpr hk')
-        · exact absurd hj (by decide)
-      · congr 1
-        funext j
-        simp only [nfF, E]
-        have key : (∀ i' : Fin (n + 1), i' ≤ i.succ → A i' j.castSucc = A i' j.succ) ↔
-            (∀ i' : Fin (n + 1), i' ≤ i.castSucc → A i' j.castSucc = A i' j.succ) ∧
-              A i.succ j.castSucc = A i.succ j.succ := by
-          constructor
-          · intro h
-            exact ⟨fun i' hi' => h i' (hi'.trans Fin.castSucc_lt_succ.le), h _ le_rfl⟩
-          · rintro ⟨h1, h2⟩ i' hi'
-            rcases lt_or_eq_of_le hi' with h3 | h3
-            · exact h1 i' (Fin.le_castSucc_iff.mpr h3)
-            · rw [h3]; exact h2
-        by_cases h1 : ∀ i' : Fin (n + 1), i' ≤ i.castSucc → A i' j.castSucc = A i' j.succ <;>
-          by_cases h2 : A i.succ j.castSucc = A i.succ j.succ <;> simp [h1, h2, key]
+      simp only [T, dR, dF, Equiv.symm_apply_apply, step]
+      refine ⟨(lexOK_iff _ _).mp (hrow i), ?_, trivial, rfl⟩
+      intro j hj
+      simp [E] at hj
+      exact (ofFn_le_iff _ _).mp (hcol j) i.succ fun k hk => hj k (Fin.le_castSucc_iff.mpr hk)
   · rintro ⟨q, h0, hT⟩
-    simp only [mem_image, mem_filter, mem_univ, true_and]
-    let A : Fin (n + 1) → Fin (w + 1) → Fin 2 := fun i => dR w (q i).1
-    have hE : ∀ (i : Fin (n + 1)) (j : Fin w), dF w (q i).2 j =
-        if ∀ i' : Fin (n + 1), i' ≤ i → A i' j.castSucc = A i' j.succ then 1 else 0 := by
-      intro i
+    let A := fun i => dR w (q i).1
+    have hE (i) : dF w (q i).2 = E A i := by
       induction i using Fin.induction with
-      | zero =>
-        intro j
-        rw [h0.2]
-        simp only [dF, Equiv.symm_apply_apply, nfF, true_and]
-        congr 1
-        apply propext
-        constructor
-        · intro h i' hi'; rw [nonpos_iff_eq_zero.mp hi']; exact h
-        · intro h; exact h 0 le_rfl
-      | succ i ih =>
-        intro j
-        rw [(hT i).2.2.1]
-        simp only [dF, Equiv.symm_apply_apply, nfF]
-        have key : (∀ i' : Fin (n + 1), i' ≤ i.succ → A i' j.castSucc = A i' j.succ) ↔
-            (∀ i' : Fin (n + 1), i' ≤ i.castSucc → A i' j.castSucc = A i' j.succ) ∧
-              A i.succ j.castSucc = A i.succ j.succ := by
-          constructor
-          · intro h
-            exact ⟨fun i' hi' => h i' (hi'.trans Fin.castSucc_lt_succ.le), h _ le_rfl⟩
-          · rintro ⟨h1, h2⟩ i' hi'
-            rcases lt_or_eq_of_le hi' with h3 | h3
-            · exact h1 i' (Fin.le_castSucc_iff.mpr h3)
-            · rw [h3]; exact h2
-        have ih' := ih j
-        simp only [dF] at ih'
-        rw [ih']
-        by_cases h1 : ∀ i' : Fin (n + 1), i' ≤ i.castSucc → A i' j.castSucc = A i' j.succ <;>
-          by_cases h2 : A i.succ j.castSucc = A i.succ j.succ <;> simp [h1, h2, key, A]
+      | zero => rw [first, h0.2]; exact Equiv.symm_apply_apply _ _
+      | succ i ih => rw [step, ← ih, (hT i).2.2.1]; exact Equiv.symm_apply_apply _ _
     refine ⟨A, ⟨?_, ?_⟩, ?_⟩
-    · rw [Fin.monotone_iff_le_succ]
-      intro i
-      exact (lexOK_iff _ _).mpr (hT i).1
+    · exact Fin.monotone_iff_le_succ.mpr fun i => (lexOK_iff _ _).mpr (hT i).1
     · rw [Fin.monotone_iff_le_succ]
       intro j
       rw [ofFn_le_iff]
@@ -185,12 +126,9 @@ theorem image_iff {n : ℕ} (B : Fin n → Fin w → Fin 2) :
       | succ i =>
         apply (hT i).2.1 j
         rw [hE]
-        rw [if_pos]
-        intro i' hi'
-        exact hk i' (lt_of_le_of_lt hi' Fin.castSucc_lt_succ)
-    · funext i j
-      rw [(hT i).2.2.2]
-      rfl
+        exact if_pos fun k h => hk k (Fin.le_castSucc_iff.mp h)
+    · funext i
+      exact (hT i).2.2.2.symm
 
 /-! ### Subset construction and counting -/
 
@@ -608,135 +546,8 @@ theorem ind_eq (n : ℕ) (A : Fin (n + 1) → Fin 4 → Fin 2) : ind A = indG 3 
   simp only [ind, indG, hblk]
 
 def SMT : List (List ℕ) :=
-  [[65535, 0, 0, 0, 0, 0, 0, 0],
-  [8738, 34952, 0, 0, 0, 0, 0, 0],
-  [3598, 0, 57568, 0, 0, 0, 0, 0],
-  [2056, 0, 32896, 0, 0, 0, 0, 0],
-  [254, 0, 0, 0, 65024, 0, 0, 0],
-  [32, 136, 0, 0, 8192, 34816, 0, 0],
-  [202, 0, 32, 0, 51712, 0, 8192, 0],
-  [128, 0, 0, 0, 32768, 0, 0, 0],
-  [65534, 0, 0, 0, 0, 0, 0, 0],
-  [8736, 34952, 0, 0, 0, 0, 0, 0],
-  [3594, 0, 57568, 0, 0, 0, 0, 0],
-  [2048, 0, 32896, 0, 0, 0, 0, 0],
-  [61678, 0, 0, 0, 3584, 0, 0, 0],
-  [8192, 32904, 0, 0, 0, 2048, 0, 0],
-  [49290, 0, 8224, 0, 2560, 0, 0, 0],
-  [32768, 0, 0, 0, 0, 0, 0, 0],
-  [2576958532, 0, 0, 0, 0, 0, 0, 0],
-  [0, 2290614272, 0, 0, 0, 0, 0, 0],
-  [134743044, 0, 2155888704, 0, 0, 0, 0, 0],
-  [134742016, 0, 2155872256, 0, 0, 0, 0, 0],
-  [9961540, 0, 0, 0, 2550154240, 0, 0, 0],
-  [0, 8912896, 0, 0, 0, 2281701376, 0, 0],
-  [8912960, 0, 0, 0, 2281717760, 0, 0, 0],
-  [8388608, 0, 0, 0, 2147483648, 0, 0, 0],
-  [2576892996, 0, 0, 0, 0, 0, 0, 0],
-  [0, 2290614272, 0, 0, 0, 0, 0, 0],
-  [134743040, 0, 2155888704, 0, 0, 0, 0, 0],
-  [134217728, 0, 2155872256, 0, 0, 0, 0, 0],
-  [2424848452, 0, 0, 0, 134218752, 0, 0, 0],
-  [0, 2156396544, 0, 0, 0, 134217728, 0, 0],
-  [2156412928, 0, 0, 0, 134217728, 0, 0, 0],
-  [2147483648, 0, 0, 0, 0, 0, 0, 0],
-  [215242286051376, 0, 0, 0, 0, 0, 0, 0],
-  [2207613198368, 141287244169216, 0, 0, 0, 0, 0, 0],
-  [2207613190144, 0, 211930866262048, 0, 0, 0, 0, 0],
-  [0, 0, 141287244169216, 0, 0, 0, 0, 0],
-  [833223655472, 0, 0, 0, 213305255800832, 0, 0, 0],
-  [32, 549755813888, 0, 0, 8192, 140737488355328, 0, 0],
-  [833223655424, 0, 32, 0, 213305255788544, 0, 8192, 0],
-  [549755813888, 0, 0, 0, 140737488355328, 0, 0, 0],
-  [215237991084080, 0, 0, 0, 0, 0, 0, 0],
-  [2199023263776, 141287244169216, 0, 0, 0, 0, 0, 0],
-  [2207613190144, 0, 211930866262048, 0, 0, 0, 0, 0],
-  [0, 0, 141287244169216, 0, 0, 0, 0, 0],
-  [211939456200736, 0, 0, 0, 2199023255552, 0, 0, 0],
-  [8192, 141287244169216, 0, 0, 0, 0, 0, 0],
-  [211664578281472, 0, 8224, 0, 2199023255552, 0, 0, 0],
-  [140737488355328, 0, 0, 0, 0, 0, 0, 0],
-  [9331810546779947008, 0, 0, 0, 0, 0, 0, 0],
-  [0, 9259400833873739776, 0, 0, 0, 0, 0, 0],
-  [0, 0, 9259471477495824384, 0, 0, 0, 0, 0],
-  [0, 0, 9259400833873739776, 0, 0, 0, 0, 0],
-  [36029071897919488, 0, 0, 0, 9223442405867388928, 0, 0, 0],
-  [0, 36028797018963968, 0, 0, 0, 9223372036854775808, 0, 0],
-  [36029071896870912, 0, 0, 0, 9223442405598953472, 0, 0, 0],
-  [36028797018963968, 0, 0, 0, 9223372036854775808, 0, 0, 0],
-  [9331529071803236352, 0, 0, 0, 0, 0, 0, 0],
-  [0, 9259400833873739776, 0, 0, 0, 0, 0, 0],
-  [0, 0, 9259471477495824384, 0, 0, 0, 0, 0],
-  [0, 0, 9259400833873739776, 0, 0, 0, 0, 0],
-  [9259471477764259840, 0, 0, 0, 0, 0, 0, 0],
-  [0, 9259400833873739776, 0, 0, 0, 0, 0, 0],
-  [9259471202617917440, 0, 0, 0, 0, 0, 0, 0],
-  [9223372036854775808, 0, 0, 0, 0, 0, 0, 0],
-  [1133644657049820494565120, 0, 0, 0, 0, 0, 0, 0],
-  [151152620939976065942016, 604610483759904263768064, 0, 0, 0, 0, 0, 0],
-  [258254417031933726208, 0, 1057810092162800527867904, 0, 0, 0, 0, 0],
-  [147573952589676414976, 0, 604462909807314587353088, 0, 0, 0, 0, 0],
-  [258254417031933722624, 0, 0, 0, 1133367955888714851290624, 0, 0, 0],
-  [0, 147573952589676412928, 0, 0, 151115727451828646838272, 604462909807314587355136, 0, 0],
-  [184467440737095516160, 0, 0, 0, 906694364710971881032192, 0, 151115727451828646838272, 0],
-  [0, 0, 0, 0, 604462909807314587353088, 0, 0, 0],
-  [1133626210305746785013504, 0, 0, 0, 0, 0, 0, 0],
-  [151115727451828646838784, 604610483759904263768064, 0, 0, 0, 0, 0, 0],
-  [184467440737095519744, 0, 1057810092162800527867904, 0, 0, 0, 0, 0],
-  [2048, 0, 604462909807314587353088, 0, 0, 0, 0, 0],
-  [1133626210305746785009664, 0, 0, 0, 3584, 0, 0, 0],
-  [151115727451828646838272, 604610483759904263766016, 0, 0, 0, 2048, 0, 0],
-  [906878832151708976545792, 0, 151115727451828646838272, 0, 2560, 0, 0, 0],
-  [604462909807314587353088, 0, 0, 0, 0, 0, 0, 0],
-  [44577024051892101511223706624, 0, 0, 0, 0, 0, 0, 0],
-  [0, 39623752663689085830303842304, 0, 0, 0, 0, 0, 0],
-  [9671480343893328370074624, 0, 39614383488587072454065651712, 0, 0, 0, 0, 0],
-  [9671406556917033531867136, 0, 39614081257132168796771975168, 0, 0, 0, 0, 0],
-  [9671480343893328235855872, 0, 0, 0, 44566143645728593553796367360, 0, 0, 0],
-  [0, 9671406556917033397649408, 0, 0, 0, 39614081257132168796906192896, 0, 0],
-  [9671406556917033397649408, 0, 0, 0, 39614383488587072454199869440, 0, 0, 0],
-  [0, 0, 0, 0, 39614081257132168796771975168, 0, 0, 0],
-  [44575815126072486882049000448, 0, 0, 0, 0, 0, 0, 0],
-  [0, 39623752663689085830303842304, 0, 0, 0, 0, 0, 0],
-  [9671406556917033531868160, 0, 39614383488587072454065651712, 0, 0, 0, 0, 0],
-  [134217728, 0, 39614081257132168796771975168, 0, 0, 0, 0, 0],
-  [44575815126072486881898004480, 0, 0, 0, 134218752, 0, 0, 0],
-  [0, 39623752663689085830169624576, 0, 0, 0, 134217728, 0, 0],
-  [39624054895143989487463301120, 0, 0, 0, 134217728, 0, 0, 0],
-  [39614081257132168796771975168, 0, 0, 0, 0, 0, 0, 0],
-  [3894460328615337105591694383906816, 0, 0, 0, 0, 0, 0, 0],
-  [158456476144256129214757994496, 2596148429267413814265248164610048, 0, 0, 0, 0, 0, 0],
-  [158456325028528677386111156224, 0, 3894222644052236448849700893753344, 0, 0, 0, 0, 0],
-  [0, 0, 2596148429267413814265248164610048, 0, 0, 0, 0, 0],
-  [158456325028528675187087900672, 0, 0, 0, 3894222644127794312577814240428032, 0, 0, 0],
-  [0, 0, 0, 0, 151115727451828646838272, 2596148429267413814265248164610048, 0, 0],
-  [158456325028528675187087900672, 0, 0, 0, 3894222643901120721400071270170624, 0, 151115727451828646838272, 0],
-  [0, 0, 0, 0, 2596148429267413814265248164610048, 0, 0, 0],
-  [3894381100452822841254100839956480, 0, 0, 0, 0, 0, 0, 0],
-  [151115727454027670093824, 2596148429267413814265248164610048, 0, 0, 0, 0, 0, 0],
-  [158456325028528677386111156224, 0, 3894222644052236448849700893753344, 0, 0, 0, 0, 0],
-  [0, 0, 2596148429267413814265248164610048, 0, 0, 0, 0, 0],
-  [3894381100452822841250802305073152, 0, 0, 0, 2199023255552, 0, 0, 0],
-  [151115727451828646838272, 2596148429267413814265248164610048, 0, 0, 0, 0, 0, 0],
-  [3894381100226149250073059334815744, 0, 151115727451828646838272, 0, 2199023255552, 0, 0, 0],
-  [2596148429267413814265248164610048, 0, 0, 0, 0, 0, 0, 0],
-  [170147673836494160423436545529930055680, 0, 0, 0, 0, 0, 0, 0],
-  [0, 170141183460469231731687303715884105728, 0, 0, 0, 0, 0, 0],
-  [0, 0, 170142481534683865438594436339966410752, 0, 0, 0, 0, 0],
-  [0, 0, 170141183460469231731687303715884105728, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 170142481539635625595735957439562907648, 0, 0, 0],
-  [0, 0, 0, 0, 0, 170141183460469231731687303715884105728, 0, 0],
-  [0, 0, 0, 0, 170142481534683865438594436339966410752, 0, 0, 0],
-  [0, 0, 0, 0, 170141183460469231731687303715884105728, 0, 0, 0],
-  [170142481539635625595808015033600835584, 0, 0, 0, 0, 0, 0, 0],
-  [0, 170141183460469231731687303715884105728, 0, 0, 0, 0, 0, 0],
-  [0, 0, 170142481534683865438594436339966410752, 0, 0, 0, 0, 0],
-  [0, 0, 170141183460469231731687303715884105728, 0, 0, 0, 0, 0],
-  [170142481539635625595735957439562907648, 0, 0, 0, 0, 0, 0, 0],
-  [0, 170141183460469231731687303715884105728, 0, 0, 0, 0, 0, 0],
-  [170142481534683865438594436339966410752, 0, 0, 0, 0, 0, 0, 0],
-  [170141183460469231731687303715884105728, 0, 0, 0, 0, 0, 0, 0]]
-
+  (List.range (2 ^ (3 + 1) * 2 ^ 3)).map fun c =>
+    (List.range (2 ^ 3)).map fun β => SM 3 pB c β
 def Rm : List ℕ :=
   [170147673836494160423436545529930055680, 170150270183003807843969923225249382400, 0, 151115727451828646838272, 2199157474304, 170150270183004563607074766602727083588, 2596148429267413814265248164610048, 39615139067224331597299851296, 9223585344660721152, 8192, 604610483759904263766016, 2048, 2199157485098, 141287244169216, 2155929824, 170150270183004563607074766602727124718, 2596148429872024298166439672580232, 39615139067224331599455772896, 9223585344660753920, 39615139251691772334395367456, 604610483759904263798920, 10752, 34816, 9223585903015423726, 141287244204168, 2199157476864, 32904, 604610483759904263768064, 604462909807314587353088, 32896, 140737488355328, 2155929834, 8224, 2147543552, 9223585344660762112, 604462909807314587385984, 140737488388096, 39615139251691772336551289066, 151115727451828646846496, 39615139251691772334395370016, 604610483759904263800968, 755578637259143234191360, 32768, 10784, 34952, 142938793373184, 2155932394, 41120, 2147543722, 2560, 39615139251691772336551291626, 755578637259143234232480, 755578637259143234224256, 142938793373354, 40960, 43520, 43552]
 
@@ -904,26 +715,18 @@ theorem gf :
       X * (3 - 19 * X + 64 * X ^ 2 - 128 * X ^ 3 + 172 * X ^ 4 - 167 * X ^ 5 + 151 * X ^ 6 - 154 * X ^ 7 + 151 * X ^ 8 - 107 * X ^ 9 + 49 * X ^ 10 - 13 * X ^ 11 + 2 * X ^ 12) := by
   apply gf_of_rec _ ce nm 10 13 (by decide)
   · intro n hn
-    have h := rec_all n hn
-    have h' : ∀ j ∈ range (10 + 1), (ce.getD j 0 : ℚ) *
-        (if j ≤ n then (if n - j = 0 then (0 : ℚ) else (a (n - j) : ℚ)) else 0) =
-        ((ce.getD j 0 * (a (n - j) : ℤ) : ℤ) : ℚ) := by
-      intro j hj
-      have := mem_range.mp hj
-      rw [if_pos (by omega), if_neg (by omega)]
-      push_cast; ring
-    rw [Finset.sum_congr rfl h', ← Int.cast_sum, h, Int.cast_zero]
+    conv_rhs => rw [← Int.cast_zero (R := ℚ), ← rec_all n hn, Int.cast_sum]
+    refine Finset.sum_congr rfl fun j hj => ?_
+    have := mem_range.mp hj
+    rw [if_pos (by omega), if_neg (by omega)]
+    push_cast <;> rfl
   · intro n hn
-    have h := hsm n hn
-    have h' : ∀ j ∈ range (10 + 1), (ce.getD j 0 : ℚ) *
-        (if j ≤ n then (if n - j = 0 then (0 : ℚ) else (a (n - j) : ℚ)) else 0) =
-        ((ce.getD j 0 * (if j ≤ n then (if n - j = 0 then 0 else (aT (n - j) : ℤ)) else 0) : ℤ) : ℚ) := by
-      intro j hj
-      split_ifs with h1 h2
-      · simp
-      · rw [a_VT _ (by omega)]; push_cast; ring
-      · simp
-    rw [Finset.sum_congr rfl h', ← Int.cast_sum, h]
+    rw [← hsm n hn, Int.cast_sum]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    split_ifs
+    · simp
+    · rw [a_VT _ (by omega)]; push_cast <;> rfl
+    · simp
   · simp only [Finset.sum_range_succ, Finset.sum_range_zero, ce, List.getD_cons_zero,
       List.getD_cons_succ]
     simp only [map_neg, map_one, map_ofNat, Int.cast_neg, Int.cast_one, Int.cast_ofNat]

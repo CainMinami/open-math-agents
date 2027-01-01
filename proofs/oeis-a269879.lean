@@ -10,6 +10,7 @@ The ON cells of the square are then counted row by row in closed form, and every
 reduces to a polynomial identity in n and (-1)^n.
 -/
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/bf1c457a5b6837bce32b83c4a75d8d85e6d395b1/proofs/oeis-a269879.lean
 namespace OMA.CA_a269879
 
 open OMA.S_oeis_a269879 PowerSeries
@@ -32,24 +33,10 @@ def F (t : ℕ) (x y : ℤ) : Bool := decide ((t % 2 = 0 ∧ Q t x y) ∨ (t % 2
 
 
 theorem F_even (t : ℕ) (ht : t % 2 = 0) (x y : ℤ) : F t x y = decide (Q t x y) := by
-  simp only [F]
-  apply decide_eq_decide.mpr
-  constructor
-  · rintro (⟨_, h⟩ | ⟨h, _⟩)
-    · exact h
-    · omega
-  · intro h
-    exact Or.inl ⟨ht, h⟩
+  simp [F, ht]
 
 theorem F_odd (t : ℕ) (ht : t % 2 = 1) (x y : ℤ) : F t x y = decide (¬ Q t x y) := by
-  simp only [F]
-  apply decide_eq_decide.mpr
-  constructor
-  · rintro (⟨h, _⟩ | ⟨_, h⟩)
-    · omega
-    · exact h
-  · intro h
-    exact Or.inr ⟨ht, h⟩
+  simp [F, ht]
 
 set_option maxHeartbeats 4000000 in
 theorem stepF (t : ℕ) (x y : ℤ) : nxt 43 (F t) x y = F (t + 1) x y := by
@@ -99,17 +86,8 @@ theorem outer (lo hi N : ℕ) (g : ℕ → ℕ) :
       g 0 * (if lo ≤ i ∧ i ≤ hi ∧ i % 2 = 0 then 1 else 0) +
       g 1 * (if lo ≤ i ∧ i ≤ hi ∧ i % 2 = 1 then 1 else 0) := by
     intro i
-    rcases Nat.mod_two_eq_zero_or_one i with h | h
-    · by_cases hb : lo ≤ i ∧ i ≤ hi
-      · rw [if_pos hb, if_pos ⟨hb.1, hb.2, h⟩, if_neg (by omega), h]
-        ring
-      · rw [if_neg hb, if_neg (by omega), if_neg (by omega)]
-        ring
-    · by_cases hb : lo ≤ i ∧ i ≤ hi
-      · rw [if_pos hb, if_neg (by omega), if_pos ⟨hb.1, hb.2, h⟩, h]
-        ring
-      · rw [if_neg hb, if_neg (by omega), if_neg (by omega)]
-        ring
+    rcases Nat.mod_two_eq_zero_or_one i with h | h <;>
+      by_cases hb : lo ≤ i ∧ i ≤ hi <;> simp [hb, h]
   simp only [e, Finset.sum_add_distrib, ← Finset.mul_sum]
   rw [cnt lo hi 0 N (by norm_num), cnt lo hi 1 N (by norm_num)]
 
@@ -138,242 +116,90 @@ theorem countQ (t : ℕ) :
   rw [outer _ _ _ (fun p => cntc (t - (t + 1) / 2) (t + (t + 1) / 2) ((p + t) % 2) (2 * t + 1))]
   simp only [zero_add]
 
-theorem cE (m : ℕ) (hm : 0 ≤ m) : (onCount 43 (2 * m) : ℚ) = 2 * (m : ℚ) ^ 2 + 2 * m + 1 := by
-  have h : onCount 43 (2 * m) = 2 * m ^ 2 + 2 * m + 1 := by
-    simp only [onCount, cellF, F_even (2 * m) (by omega), decide_eq_true_eq]
-    rw [countQ]
-    have h1 : (2 * m + 1) / 2 = m := by omega
-    simp only [h1, show (2 * m) % 2 = 0 by omega, show (1 + 2 * m) % 2 = 1 by omega, cntc]
-    rcases Nat.even_or_odd' m with ⟨k, rfl | rfl⟩
-    · have a1 : (max (min (2 * (2 * (2 * k)) + 1) (2 * (2 * k) + 2 * k + 1)) (2 * (2 * k) - 2 * k) + 1 - 0) / 2 -
-          (2 * (2 * k) - 2 * k + 1 - 0) / 2 = 2 * k + 1 := by omega
-      have a2 : (max (min (2 * (2 * (2 * k)) + 1) (2 * (2 * k) + 2 * k + 1)) (2 * (2 * k) - 2 * k) + 1 - 1) / 2 -
-          (2 * (2 * k) - 2 * k + 1 - 1) / 2 = 2 * k := by omega
-      rw [a1, a2]
-      ring
-    · have a1 : (max (min (2 * (2 * (2 * k + 1)) + 1) (2 * (2 * k + 1) + (2 * k + 1) + 1)) (2 * (2 * k + 1) - (2 * k + 1)) + 1 - 0) / 2 -
-          (2 * (2 * k + 1) - (2 * k + 1) + 1 - 0) / 2 = 2 * k + 1 := by omega
-      have a2 : (max (min (2 * (2 * (2 * k + 1)) + 1) (2 * (2 * k + 1) + (2 * k + 1) + 1)) (2 * (2 * k + 1) - (2 * k + 1)) + 1 - 1) / 2 -
-          (2 * (2 * k + 1) - (2 * k + 1) + 1 - 1) / 2 = 2 * k + 2 := by omega
-      rw [a1, a2]
-      ring
-  rw [h]
+theorem countQ_value (t : ℕ) :
+    ∑ i ∈ Finset.range (2 * t + 1), ∑ j ∈ Finset.range (2 * t + 1),
+      (if Q t ((i : ℤ) - t) ((j : ℤ) - t) then 1 else 0) =
+      2 * ((t + 1) / 2) ^ 2 + 2 * ((t + 1) / 2) + (1 - t % 2) := by
+  rw [countQ]
+  set r := (t + 1) / 2 with hr
+  set e := cntc (t - r) (t + r) 0 (2 * t + 1) with he
+  set o := cntc (t - r) (t + r) 1 (2 * t + 1) with ho
+  have hcounts : (e = r ∧ o = r + 1) ∨ (o = r ∧ e = r + 1) := by
+    simp only [he, ho, hr, cntc]
+    omega
+  rcases Nat.mod_two_eq_zero_or_one t with h | h
+  · have h' : (1 + t) % 2 = 1 := by omega
+    rw [h, h', ← he, ← ho]
+    rcases hcounts with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [h1, h2] <;> ring
+  · have h' : (1 + t) % 2 = 0 := by omega
+    rw [h, h', ← he, ← ho]
+    rcases hcounts with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [h1, h2] <;> ring
+
+theorem cE (m : ℕ) : (onCount 43 (2 * m) : ℚ) = 2 * (m : ℚ) ^ 2 + 2 * m + 1 := by
+  simp only [onCount, cellF, F_even (2 * m) (by omega), decide_eq_true_eq]
+  rw [countQ_value, show (2 * m + 1) / 2 = m by omega, show (2 * m) % 2 = 0 by omega]
   push_cast
   ring
 
-theorem ind_not (P : Prop) [Decidable P] :
-    ((if decide (¬P) = true then 1 else 0 : ℕ) : ℤ) = 1 - (if P then 1 else 0) := by
-  by_cases h : P <;> simp [h]
-
-theorem cO (m : ℕ) (hm : 0 ≤ m) :
+theorem cO (m : ℕ) :
     (onCount 43 (2 * m + 1) : ℚ) = (2 * (2 * (m : ℚ) + 1) + 1) ^ 2 - (2 * (m : ℚ) ^ 2 + 6 * m + 4) := by
-  have hQ : ∑ i ∈ Finset.range (2 * (2 * m + 1) + 1), ∑ j ∈ Finset.range (2 * (2 * m + 1) + 1),
-      (if Q (2 * m + 1) ((i : ℤ) - (2 * m + 1 : ℕ)) ((j : ℤ) - (2 * m + 1 : ℕ)) then 1 else 0) =
-      2 * m ^ 2 + 6 * m + 4 := by
-    rw [countQ]
-    have h1 : (2 * m + 1 + 1) / 2 = m + 1 := by omega
-    simp only [h1, show (2 * m + 1) % 2 = 1 by omega, show (1 + (2 * m + 1)) % 2 = 0 by omega]
-    have key : (cntc (2 * m + 1 - (m + 1)) (2 * m + 1 + (m + 1)) 0 (2 * (2 * m + 1) + 1) = m + 2 ∧
-        cntc (2 * m + 1 - (m + 1)) (2 * m + 1 + (m + 1)) 1 (2 * (2 * m + 1) + 1) = m + 1) ∨
-        (cntc (2 * m + 1 - (m + 1)) (2 * m + 1 + (m + 1)) 0 (2 * (2 * m + 1) + 1) = m + 1 ∧
-        cntc (2 * m + 1 - (m + 1)) (2 * m + 1 + (m + 1)) 1 (2 * (2 * m + 1) + 1) = m + 2) := by
-      simp only [cntc]
-      omega
-    rcases key with ⟨k0, k1⟩ | ⟨k0, k1⟩ <;> rw [k0, k1] <;> ring
-  have hs : (onCount 43 (2 * m + 1) : ℤ) = ∑ i ∈ Finset.range (2 * (2 * m + 1) + 1),
-      ∑ j ∈ Finset.range (2 * (2 * m + 1) + 1),
-      ((1 : ℤ) - (if Q (2 * m + 1) ((i : ℤ) - (2 * m + 1 : ℕ)) ((j : ℤ) - (2 * m + 1 : ℕ)) then 1 else 0)) := by
-    simp only [onCount, cellF, F_odd (2 * m + 1) (by omega), Nat.cast_sum]
-    refine Finset.sum_congr rfl (fun i _ => Finset.sum_congr rfl (fun j _ => ?_))
-    exact ind_not _
-  have hQ' : ∑ i ∈ Finset.range (2 * (2 * m + 1) + 1), ∑ j ∈ Finset.range (2 * (2 * m + 1) + 1),
-      (if Q (2 * m + 1) ((i : ℤ) - (2 * m + 1 : ℕ)) ((j : ℤ) - (2 * m + 1 : ℕ)) then (1 : ℤ) else 0) =
-      2 * (m : ℤ) ^ 2 + 6 * m + 4 := by
-    have := congrArg (fun z : ℕ => (z : ℤ)) hQ
-    push_cast at this
-    exact this
-  have hz : (onCount 43 (2 * m + 1) : ℤ) = (2 * (2 * (m : ℤ) + 1) + 1) ^ 2 - (2 * (m : ℤ) ^ 2 + 6 * m + 4) := by
-    rw [hs]
-    simp only [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range]
-    rw [hQ']
-    push_cast
-    ring
-  have hq := congrArg (fun z : ℤ => (z : ℚ)) hz
-  push_cast at hq
-  exact hq
+  let t := 2 * m + 1
+  have hQ := countQ_value t
+  conv at hQ =>
+    rhs
+    rw [show (t + 1) / 2 = m + 1 by dsimp [t]; omega, show t % 2 = 1 by dsimp [t]; omega]
+  have hQ' := congrArg (fun n : ℕ => (n : ℚ)) hQ
+  push_cast at hQ'
+  change (onCount 43 t : ℚ) = _
+  simp only [onCount, cellF, F_odd t (by dsimp [t]; omega), decide_eq_true_eq, Nat.cast_sum]
+  conv_lhs =>
+    enter [2, i, 2, j]
+    rw [show ((if ¬Q t ((i : ℤ) - t) ((j : ℤ) - t) then 1 else 0 : ℕ) : ℚ) =
+        1 - (if Q t ((i : ℤ) - t) ((j : ℤ) - t) then 1 else 0) by split_ifs <;> norm_num at *]
+  simp only [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range]
+  rw [hQ']
+  simp [t]
+  ring
 
-theorem cV0 : (onCount 43 0 : ℚ) = 1 := by
-  rw [show (0 : ℕ) = 2 * 0 by norm_num, cE 0 (by norm_num)]
-  try norm_num
+def G (n : ℕ) : ℚ := 7/2+4*n + (-1 : ℚ)^n * (1/2+4*n+3*n^2)
 
-theorem cV1 : (onCount 43 1 : ℚ) = 5 := by
-  rw [show (1 : ℕ) = 2 * 0 + 1 by norm_num, cO 0 (by norm_num)]
-  try norm_num
-
-theorem cV2 : (onCount 43 2 : ℚ) = 5 := by
-  rw [show (2 : ℕ) = 2 * 1 by norm_num, cE 1 (by norm_num)]
-  try norm_num
-
-theorem cV3 : (onCount 43 3 : ℚ) = 37 := by
-  rw [show (3 : ℕ) = 2 * 1 + 1 by norm_num, cO 1 (by norm_num)]
-  try norm_num
-
-
-
-
-
-
-
-
-
-
-def G (n : ℕ) : ℚ := (((7 : ℚ) / 2) * (n : ℚ) ^ 0 + (4 : ℚ) * (n : ℚ) ^ 1) + (-1 : ℚ) ^ n * (((1 : ℚ) / 2) * (n : ℚ) ^ 0 + (4 : ℚ) * (n : ℚ) ^ 1 + (3 : ℚ) * (n : ℚ) ^ 2)
-
-theorem aG (n : ℕ) (hn : 0 ≤ n) : (a n : ℚ) = G n := by
+theorem aG (n : ℕ) : (a n : ℚ) = G n := by
   rcases Nat.even_or_odd' n with ⟨m, rfl | rfl⟩
-  · have h := cE m (by omega)
-    have h' := cO m (by omega)
-    have h1 : (-1 : ℚ) ^ (2 * m) = 1 := by rw [pow_mul]; norm_num
+  · have h1 : (-1 : ℚ) ^ (2 * m) = 1 := by rw [pow_mul]; norm_num
     simp only [a, G, h1]
     push_cast
-    rw [h, h']
+    rw [cE, cO]
     ring
-  · have h := cO m (by omega)
-    have h' := cE (m + 1) (by omega)
+  · have h' := cE (m + 1)
     rw [show 2 * (m + 1) = 2 * m + 1 + 1 by ring] at h'
     push_cast at h'
     have h1 : (-1 : ℚ) ^ (2 * m + 1) = -1 := by rw [pow_succ, pow_mul]; norm_num
     simp only [a, G, h1]
     push_cast
-    rw [h, h']
+    rw [cO, h']
     ring
-
-theorem aV0 : (a 0 : ℚ) = 4 := by
-  simp only [a]
-  push_cast
-  rw [cV1, cV0]
-  norm_num
-
-theorem aV1 : (a 1 : ℚ) = 0 := by
-  simp only [a]
-  push_cast
-  rw [cV2, cV1]
-  norm_num
-
-theorem aV2 : (a 2 : ℚ) = 32 := by
-  simp only [a]
-  push_cast
-  rw [cV3, cV2]
-  norm_num
-
-theorem aV3 : (a 3 : ℚ) = -24 := by
-  rw [aG 3 (by norm_num)]
-  norm_num [G]
-
-theorem aV4 : (a 4 : ℚ) = 84 := by
-  rw [aG 4 (by norm_num)]
-  norm_num [G]
-
-theorem aV5 : (a 5 : ℚ) = -72 := by
-  rw [aG 5 (by norm_num)]
-  norm_num [G]
-
-theorem aV6 : (a 6 : ℚ) = 160 := by
-  rw [aG 6 (by norm_num)]
-  norm_num [G]
-
-theorem aV7 : (a 7 : ℚ) = -144 := by
-  rw [aG 7 (by norm_num)]
-  norm_num [G]
-
-theorem aV8 : (a 8 : ℚ) = 260 := by
-  rw [aG 8 (by norm_num)]
-  norm_num [G]
-
-theorem aV9 : (a 9 : ℚ) = -240 := by
-  rw [aG 9 (by norm_num)]
-  norm_num [G]
-
-theorem aV10 : (a 10 : ℚ) = 384 := by
-  rw [aG 10 (by norm_num)]
-  norm_num [G]
 
 end OMA.CA_a269879
 
 open OMA.CA_a269879 OMA.S_oeis_a269879 PowerSeries in
+set_option maxHeartbeats 2400000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a269879.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · intro n
-    rcases Nat.lt_or_ge n 0 with h | h
-    · interval_cases n
-      all_goals first
-        | (norm_num [aV0, aV1, aV2, aV3, aV4, aV5, aV6, aV7, aV8, aV9, aV10]; done)
-        | (exfalso; revert hp; decide)
-    · rw [aG n h]
-      simp only [G]
-      push_cast
-      ring
-  · intro n hp
-    rcases Nat.lt_or_ge n 0 with h | h
-    · interval_cases n
-      all_goals first
-        | (norm_num [aV0, aV1, aV2, aV3, aV4, aV5, aV6, aV7, aV8, aV9, aV10]; done)
-        | (exfalso; revert hp; decide)
-    · rw [aG n h]
-      simp only [G]
-      rw [Even.neg_one_pow hp]
-      push_cast
-      ring
-  · intro n hp
-    rcases Nat.lt_or_ge n 0 with h | h
-    · interval_cases n
-      all_goals first
-        | (norm_num [aV0, aV1, aV2, aV3, aV4, aV5, aV6, aV7, aV8, aV9, aV10]; done)
-        | (exfalso; revert hp; decide)
-    · rw [aG n h]
-      simp only [G]
-      rw [Odd.neg_one_pow hp]
-      push_cast
-      ring
-  · intro n hn0
-    rcases Nat.lt_or_ge n 5 with h | h
-    · interval_cases n <;> norm_num [aV0, aV1, aV2, aV3, aV4, aV5, aV6, aV7, aV8, aV9, aV10]
-    · obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-      rw [show k + 5 - 1 = k + 4 by omega]
-      rw [show k + 5 - 2 = k + 3 by omega]
-      rw [show k + 5 - 3 = k + 2 by omega]
-      rw [show k + 5 - 4 = k + 1 by omega]
-      rw [show k + 5 - 5 = k + 0 by omega]
-      rw [aG (k + 5) (by omega), aG (k + 4) (by omega), aG (k + 3) (by omega), aG (k + 2) (by omega), aG (k + 1) (by omega), aG (k + 0) (by omega)]
-      simp only [G]
-      push_cast
-      ring
-  · have hL : mk (fun n => (a n : ℚ)) * ((1 - X) ^ 2 * (1 + X) ^ 3 : PowerSeries ℚ) = mk (fun n => (a n : ℚ)) + X ^ 1 * mk (fun n => (a n : ℚ)) - C 2 * (X ^ 2 * mk (fun n => (a n : ℚ))) - C 2 * (X ^ 3 * mk (fun n => (a n : ℚ))) + X ^ 4 * mk (fun n => (a n : ℚ)) + X ^ 5 * mk (fun n => (a n : ℚ)) := by
-      try simp only [map_ofNat]
-      ring
-    have hR : (4 * (1 + X + 6 * X ^ 2) : PowerSeries ℚ) = C 4 + C 4 * X ^ 1 + C 24 * X ^ 2 := by
-      try simp only [map_ofNat]
-      ring
-    rw [hL, hR]
-    ext k
-    simp only [map_add, map_sub, map_neg, coeff_C_mul, coeff_X_pow_mul', coeff_mk, coeff_X_pow, coeff_one, coeff_C]
-    rcases Nat.lt_or_ge k 9 with h | h
-    · interval_cases k <;> norm_num [aV0, aV1, aV2, aV3, aV4, aV5, aV6, aV7, aV8, aV9, aV10]
-    · obtain ⟨j, rfl⟩ : ∃ j, k = j + 9 := ⟨k - 9, by omega⟩
-      rw [if_pos (show 1 ≤ j + 9 by omega)]
-      rw [if_pos (show 2 ≤ j + 9 by omega)]
-      rw [if_pos (show 3 ≤ j + 9 by omega)]
-      rw [if_pos (show 4 ≤ j + 9 by omega)]
-      rw [if_pos (show 5 ≤ j + 9 by omega)]
-      rw [if_neg (show j + 9 ≠ 0 by omega)]
-      rw [if_neg (show j + 9 ≠ 1 by omega)]
-      rw [if_neg (show j + 9 ≠ 2 by omega)]
-      rw [show j + 9 - 1 = j + 8 by omega]
-      rw [show j + 9 - 2 = j + 7 by omega]
-      rw [show j + 9 - 3 = j + 6 by omega]
-      rw [show j + 9 - 4 = j + 5 by omega]
-      rw [show j + 9 - 5 = j + 4 by omega]
-      rw [aG (j + 9) (by omega), aG (j + 8) (by omega), aG (j + 7) (by omega), aG (j + 6) (by omega), aG (j + 5) (by omega), aG (j + 4) (by omega)]
-      simp only [G]
-      push_cast
-      ring
+  refine ⟨fun n => ?_, fun n hp => ?_, fun n hp => ?_, fun n hn => ?_, ?_⟩
+  · simp only [aG, G]
+    push_cast
+    ring
+  · simp only [aG, G]
+    rw [Even.neg_one_pow hp]
+    push_cast
+    ring
+  · simp only [aG, G]
+    rw [Odd.neg_one_pow hp]
+    push_cast
+    ring
+  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
+    simp only [Nat.reduceSubDiff, aG, G]
+    push_cast
+    ring
+  · ring_nf
+    ext (_|_|_|_|_|m) <;>
+      simp [←map_ofNat C,coeff_X,coeff_X_pow,coeff_mul_X_pow',aG,G,Nat.add_assoc] <;> norm_num <;> ring

@@ -57,18 +57,8 @@ private lemma mem_U_iff (n x : ℕ) :
   | succ n ih =>
     rw [U_succ, Finset.mem_insert, Finset.mem_insert, ih]
     constructor
-    · rintro (rfl | rfl | ⟨k, hk, rfl⟩ | ⟨k, hk, rfl⟩)
-      · right; exact ⟨n, by omega, rfl⟩
-      · left; exact ⟨n + 1, le_refl _, rfl⟩
-      · left; exact ⟨k, by omega, rfl⟩
-      · right; exact ⟨k, by omega, rfl⟩
-    · rintro (⟨k, hk, rfl⟩ | ⟨k, hk, rfl⟩)
-      · by_cases hkn : k = n + 1
-        · subst hkn; right; left; rfl
-        · right; right; left; exact ⟨k, by omega, rfl⟩
-      · by_cases hkn : k = n
-        · subst hkn; left; rfl
-        · right; right; right; exact ⟨k, by omega, rfl⟩
+    · grind
+    · grind
 
 private lemma b_zero : b 0 = 1 := rfl
 
@@ -111,9 +101,7 @@ private lemma main_inv (n : ℕ) :
       | succ j ihj =>
         by_cases heq : i = j + 1
         · subst heq; exact le_refl _
-        · have h1 := ihj (by omega) (by omega)
-          have h2 := (hb_step j (by omega)).1
-          omega
+        · grind
     -- All positive integers <= b (n + 1) are in U (n + 1)
     have hcov : ∀ x, 0 < x → x ≤ b (n + 1) → x ∈ U (n + 1) := by
       intro x hx0 hxle
@@ -143,11 +131,11 @@ private lemma main_inv (n : ℕ) :
       rw [mem_U_iff] at h1_mem h2_mem
       have ha1 : ∃ i < n + 1, a i = b (n + 1) + 1 := by
         rcases h1_mem with ⟨k, hk, hbk⟩ | h
-        · exfalso; have := hb_mono k (n + 1) hk (le_refl _); omega
+        · grind
         · exact h
       have ha2 : ∃ j < n + 1, a j = b (n + 1) + 2 := by
         rcases h2_mem with ⟨k, hk, hbk⟩ | h
-        · exfalso; have := hb_mono k (n + 1) hk (le_refl _); omega
+        · grind
         · exact h
       obtain ⟨i, hi, hai⟩ := ha1
       obtain ⟨j, hj, haj⟩ := ha2
@@ -159,16 +147,12 @@ private lemma main_inv (n : ℕ) :
         | succ q ihq =>
           by_cases hp : p = q
           · rw [hp]; exact ha_step q (by omega)
-          · have h1 := ihq (by omega) (by omega)
-            have h2 := ha_step q (by omega)
-            omega
+          · grind
       by_cases hij : i < j
       · have := ha_gap i j hij (by omega); omega
       · by_cases hji : j < i
-        · have := ha_gap j i hji (by omega); omega
-        · have heq : i = j := by omega
-          rw [heq] at hai
-          omega
+        · grind
+        · grind
     -- Show a n + 2 <= a (n + 1)
     have ha_next : a n + 2 ≤ a (n + 1) := by
       have han := a_eq n
@@ -176,15 +160,11 @@ private lemma main_inv (n : ℕ) :
       have hbn := hb_step n (le_refl _)
       have hbn0 : 1 ≤ b n := by
         have := hb_mono 0 n (Nat.zero_le _) (by omega)
-        rw [b_zero] at this; exact this
+        tauto
       omega
     refine ⟨fun k hk => ?_, fun k hk => ?_⟩
-    · by_cases hkn : k = n + 1
-      · subst hkn; exact ⟨hb_ge, hb_le⟩
-      · exact hb_step k (by omega)
-    · by_cases hkn : k = n
-      · subst hkn; exact ha_next
-      · exact ha_step k (by omega)
+    · grind
+    · grind
 
 private lemma b_step (n : ℕ) : b n + 1 ≤ b (n + 1) ∧ b (n + 1) ≤ b n + 2 :=
   (main_inv n).1 n (le_refl _)
@@ -200,7 +180,7 @@ private lemma a_strictMono : StrictMono a :=
 
 private lemma b_pos (n : ℕ) : 1 ≤ b n := by
   have := b_strictMono.monotone (Nat.zero_le n)
-  rw [b_zero] at this; exact this
+  tauto
 
 private lemma a_gt_b (n : ℕ) : b (n + 1) < a n := by
   have := a_eq n
@@ -218,7 +198,7 @@ private lemma a_disjoint_b (i j : ℕ) : a i ≠ b j := by
     by_cases hik : i < k
     · have hmem : a i ∈ U k := (mem_U_iff k (a i)).2 (Or.inr ⟨i, hik, rfl⟩)
       have hnot : b (k + 1) ∉ U k := by rw [b_succ k]; exact leastNew_not_mem (U k)
-      rw [heq] at hmem; exact hnot hmem
+      grind
     · have h1 := a_strictMono.monotone (show k ≤ i by omega)
       have h2 := a_gt_b k
       omega
@@ -267,9 +247,7 @@ private lemma b_around_a (m : ℕ) :
       · have h1 := a_strictMono.monotone (show m + 1 ≤ i by omega)
         have h2 := a_step m
         omega
-      · have heq : i = m := by omega
-        rw [heq] at hi
-        omega
+      · grind
   have hnot_a_plus : ∀ i, a i ≠ a m + 1 := by
     intro i hi
     by_cases him : i ≤ m
@@ -419,8 +397,8 @@ private lemma e_not_bounded (L U : ℤ) (hL : ∀ n, L ≤ e n) (hU : ∀ n, e n
   have hmMin_ne : mMin ≠ 0 := by
     intro h0
     subst h0
-    have he0 : e 0 = (4 : ℤ) := by unfold e; rw [b_zero]; norm_num
-    have he1 : e 1 = (5 : ℤ) - 2 := by unfold e; rw [b_one]; norm_num
+    have he0 : e 0 = (4 : ℤ) := by rfl
+    have he1 : e 1 = (5 : ℤ) - 2 := by grind
     have hle := hmin 1
     omega
   obtain ⟨k, rfl⟩ : ∃ k, mMin = k + 1 := ⟨mMin - 1, by omega⟩
@@ -465,32 +443,6 @@ private lemma e_unbounded_above : ∀ M : ℤ, ∃ n : ℕ, M < e n := by
     have hle := h (a k - k - 2 + 1)
     rcases d_bounds k with h1 | h2 <;> omega
   exact e_not_bounded (-M - 1) M hL h
-
--- Control checks matching OEIS A329387: 7, 10, 13, 16, 19, 26, 28
-private lemma state_step (n bPrev aPrev : ℕ) (U' : Finset ℕ) (bNext : ℕ)
-    (hs : state n = (bPrev, aPrev, U')) (hl : leastNew U' = bNext) :
-    state (n + 1) = (bNext, 5 * bNext - bPrev, insert (5 * bNext - bPrev) (insert bNext U')) := by
-  simp only [state, hs, hl]
-
-private lemma a_controls :
-    a 0 = 9 ∧ a 1 = 13 ∧ a 2 = 17 ∧ a 3 = 21 ∧ a 4 = 25 ∧ a 5 = 29 ∧ a 6 = 33 ∧ a 7 = 42 := by
-  have l0 : leastNew {1} = 2 := leastNew_eq _ 2 (by omega) (by decide) (fun j h1 h2 => by interval_cases j; decide)
-  have s0 : state 0 = (2, 9, {9, 2, 1}) := by simp only [state, l0]
-  have s1 : state 1 = (3, 13, {13, 3, 9, 2, 1}) :=
-    state_step 0 2 9 _ 3 s0 (leastNew_eq _ 3 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s2 : state 2 = (4, 17, {17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 1 3 13 _ 4 s1 (leastNew_eq _ 4 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s3 : state 3 = (5, 21, {21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 2 4 17 _ 5 s2 (leastNew_eq _ 5 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s4 : state 4 = (6, 25, {25, 6, 21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 3 5 21 _ 6 s3 (leastNew_eq _ 6 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s5 : state 5 = (7, 29, {29, 7, 25, 6, 21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 4 6 25 _ 7 s4 (leastNew_eq _ 7 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s6 : state 6 = (8, 33, {33, 8, 29, 7, 25, 6, 21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 5 7 29 _ 8 s5 (leastNew_eq _ 8 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s7 : state 7 = (10, 42, {42, 10, 33, 8, 29, 7, 25, 6, 21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 6 8 33 _ 10 s6 (leastNew_eq _ 10 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  simp only [a, s0, s1, s2, s3, s4, s5, s6, s7, and_self]
 
 private lemma main_proof :
     (∀ M : ℤ, ∃ n : ℕ, (a n : ℤ) - 5 * (n : ℤ) < M) ∧

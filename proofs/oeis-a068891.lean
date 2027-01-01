@@ -18,17 +18,10 @@ lemma no_alt (L : List ℕ) (b : ℕ) (hb : 1 < b) :
   have hv1 : 1000 ≤ v := by
     have : 2 ^ 10 ≤ b ^ 10 := Nat.pow_le_pow_left hb 10
     omega
-  have e1 : Nat.digits 10 v = v % 10 :: Nat.digits 10 (v / 10) :=
-    Nat.digits_def' (by norm_num) (by omega)
-  have e2 : Nat.digits 10 (v / 10) = v / 10 % 10 :: Nat.digits 10 (v / 10 / 10) :=
-    Nat.digits_def' (by norm_num) (by omega)
-  have e3 : Nat.digits 10 (v / 10 / 10) = v / 10 / 10 % 10 :: Nat.digits 10 (v / 10 / 10 / 10) :=
-    Nat.digits_def' (by norm_num) (by omega)
   unfold decimalDigits at h2
-  rw [e1, e2, e3] at h2
-  simp only [List.reverse_cons, List.append_assoc, List.cons_append, List.nil_append] at h2
-  have h3 := h2.right_of_append
-  simp only [List.isChain_cons_cons, List.isChain_singleton, and_true] at h3
+  rw [List.isChain_reverse] at h2
+  rw [(Nat.digits_def' (by norm_num) (by omega)), (Nat.digits_def' (by norm_num) (by omega)), (Nat.digits_def' (by norm_num) (by omega))] at h2
+  simp only [List.isChain_cons_cons] at h2
   have key := mod_fact (b % 1000) (Nat.mod_lt _ (by norm_num))
   rw [← Nat.pow_mod] at key
   apply key
@@ -37,7 +30,7 @@ lemma no_alt (L : List ℕ) (b : ℕ) (hb : 1 < b) :
   have a2 : v % 1000 / 10 % 10 = v / 10 % 10 := by omega
   have a3 : v % 1000 % 10 = v % 10 := by omega
   rw [a1, a2, a3]
-  exact h3
+  exact ⟨h2.2.1, h2.1⟩
 
 lemma next_none (previous : List ℕ) : nextTerm 10 previous = none := by
   unfold nextTerm

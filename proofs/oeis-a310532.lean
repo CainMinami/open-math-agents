@@ -288,22 +288,12 @@ theorem scl_eq (d : ℤ) (hd : 0 ≤ d) (h1 : (scl d).val ≤ 1) : d = (scl d).v
 next and the previous facet: kind 0 names an edge by its position in E; kind 1 is a corner point
 within F ≤ 2 (multipliers mu1, mu2, mu0); kinds 2 and 3 are a line of the next or the previous
 facet without lattice points (modulus g). -/
-def ruleT (s : ℕ) : ℕ :=
-  match s with
-  | 0 => 27441409769286496413787773648033720171501229151328040985688449710932092120332547134783410581888669957790190892620596500443245498715862021474358704122001386093281822191631049449589860511522889336287113359380056185997124335082952193849636423851752262382382920093090046440984934848784406570759004447067683207965790440569612891172393041970409803556555304756786122309796270048883282834116810250640100448036928936423334230576647676382921615094178254974213819292444768827727970463879832183645674529625495234854683738214079065466922191361555113132150058719270196703201409357918025918324940013273762976331760566970426910752702422331190786628304809008966995832679716260725088001407596608299073
-  | 1 => 27441409777210603245536771562752699058124196940991082554396796380152469739447904533411019966371520402845692891710890185199169392975658897915627876174784555478442438035644317283230018441691744248694587889042658578071942536857259986296154353287805193589441548483012795917427605165148925064182229178852937133739165131790362425984348697422794985464153257232197912144143947047698209467194880042279183143135307631059273157833873212865361430485482667631074306688175417904760336842881763311315453920477608053576845016288182371759066894224354350670912617068963148160843085539666393206480187069079591663635991123305880649401766255047560054361990657108881684267148503697979806731933823379120193
-  | 2 => 27441409781965067344586170311584086177071282466667159311969547338805591160659386440701890377301811844445157538601625893528584360890843951185413545342039156582851952734259344099972719559941582849829925091906118041789502436059626821530817515880939867948909402745086752961796873515129847858856571372531836478158151977089875109371839263310414015191381572473548140966051971841977227011992211455758843961579743670115575149454561397213865585480878067005698855564102549647241419670057677415922669200770600012881089895174886861892447121284643537255346884121291062268905386035450799233914528434780897303351539904221775136124840244555471313396579842272434367785006041450536565295060184032550977
-  | 3 => 27441409794643638275384566975134452428441368645192152566779752121101441820451082502371269447806191165362849346763010819794192367863446737409232691808641689331985502106129411394055583631359415677487666599404867334406808210934845944583946204525438077415969415044412805260947281485810000773577025963670504804667435520610663176501632287994023110766149009425538502433857328135321973144805750125221229299623318986663498478605420026170811165930087056089985206564341076676563049636737230191566384978128124696951148898786798487575319575003667244313818693113709854154442729327138624194677914040334049278620982835089648308756852299515947775705114865469083360597404237365959527016102081032560705
-  | 4 => 27441409800982923740783765306909635308326378871212885808759547907455976181357183302344815017933663717163616180988657017482449022109878826316414371339163953136971950591986431560797289425084958909294494049924835527023711502127021504600861025269772066975126451740124682339011855087268440404798702706027152897742548306276663174311893846560408510518158628615919162840785323388074927533389461314254590789027696764718281538021867151429325288795973865941844465181315121269071450675563318812636823800494082932066714160482762458561393746153193817048027216790362369607584558644144661532770302783094947529714040685042747885509281730384692759879375698181750965196588423808307568464975173428387905
-  | 5 => 27441409813661494671582161970460001559696465049775138034833885656682138636090913013964268882098559269927020025001687875716035613195578925947710672500122198990396117455749514060410745656451420872534661556163640523135752582655848808170628224057401223408545269475030997272059655653803901547462258819835124082043730490232809449793214386798999247459235284552955320181088442179672900392125511539183018453757274914735062315961837479768716211159132920476326454976720348760602510829425259428732287498933117991104090537412275636061143881510562475886239142042379861599462829537073161881247991250016023676536835012457753691554587170836746366817463409772360001464952911988791504368432926441021505
-  | 6 => 27441409820000780136981360302235184439581475275795871276813681443036672996997013813937814452226031821727786859227334073404292267442011014854892352030644462795382565941606534227152451450176964104341489006683608715752655873848024368187543044801735212967702306170742874350124229255262341178683935562191772175118843275898809447603475945365384647211244903743335980588016437432425854780709222728216379943161652692789845375378284605027230334025019730328185713593694393353110911868251348049802726321299076226219655799108239607047218052660089048620447665719032377052604658854079199219340379992776921927629892862410853268307016601705491350991724242485027606064137098431139545817306018836848705
-  | 7 => 27441409832679351067779756965785550690951561454358123502888019192262835451730743525557268316390927374491190703240364931637878858527711114486188653191602708648806732805369616726765907681543426067581656512922413711864696954376851671757310243589364369401121123905649189283172029821797802321347491675999743359420025459854955723084796485603975384152321559680372137928319556224023827639445272953144807607891230842806626153318254933366621256388178784862667703389099620844641972022113288665898190019738111285257032176037752784546968188017457707458659590971049869044482929747007699567818068459697998074452687189825859074352322042157544957929811954075636642332501586611623481720763771849482305
-  | 8 => 27441409839018636533178955297560733570836571680378856744867814978617369812636844325530813886518399926291957537466011129326135512774143203393370332722124972453793181291226636893507613475268969299388483963442381904481600245569027231774225064333698358960278160601361066361236603423256241952569168418356391452495138245520955720895058044170360783904331178870752798335247551476776782028028984142178169097295608620861409212734702058625135379254065594714526962006073665437150373060939377286968628842104069520372597437733716755533042359166984280192868114647702384497624759064013736905910457202458896325545745039778958651104751473026289942104072786788304246931685773053971523169636864245309505
-  | 9 => 27441409851697207463977351961111099658339969283434180390237237335671167689730064666592813509379978662668071322958462499940697676328897995752355653183111978892733591524306705337744388158663639429419813934614897363634229826716362474165346410688340456288662063555106527701978186201918842468492656989132804304079334891935719903089446110040344875033055362261864706252407733694219054294289299426788169253611573885632070938994573069896348043990898576837102497544417965450507786174983959029100891998320941680988326930693995161317222894725350197086699223893504533843542643206986760791012157945180183658945093664209305398301011769362738722903915275750171276367421858684914922486768272057507905
-  | _ => 0
+def ruleT : ℕ := 1863112852001324215482811799465669848230209031351605039816300477626799906689126013811898864444675961627082919267610746805370828720758119127155423920752262888132320322826420516725869545081681410654848208202434267417881426271353099684686332112879156513318906332956356995371439588619524723554126933915367755876431420415376083799541058216595135783665414169297775210437449207768115157182333749558003641214531522436480619181250751221235659655080959248975387879397704736072369063499972774302167426621154090548120932977003290946288595582601881947339122394088566546346740295143255404799189384198729228630443641282426333226123430682507751215950742793471275451683276774446031590180047397158066675016161100909883435778330333076531533449629866122257845104510996436766765426402746036487103934034942002354432658643099355296152040812439208646304025476046552709907941303531646355375219877957253271770265261464017225463308460892683192988541258011199153746925512850390647954912944579206850301626
+def ruleV : ℕ := 198884541109742893132157024111346798426592034081980544096896909268874018440813268462858446450821786832233901110834018489363630121362983367305655448930570251112576528767928565405107390873049865604680547071039910061529840683057471620114111741515835800078093698629918750246034589342252457508674106396627648893667538627555950805453352333210802200147748197187675532091481977658018023232748127559912837547695219466774411646846947535566182572544208351440137174984023597041441174087281246876455780959496277609827575659385505590451135840982916218416965741510404929421922963138556148139366371483420146562112398398012494110689294715996305748934894260322313069753005915638876463734337493224864566835499112806222127514366278085665941508171857046491578119444275165803839488
+def ruleW (s k : ℕ) : ℕ := ruleV >>> (42 * (ruleT >>> (6 * (s * 54 + k)) % 2 ^ 6)) % 2 ^ 42
 
 def rd (s : Fin 10) (i : Fin 6) (c1 c2 : Fin 3) (f : ℕ) : ℤ :=
-  tget (ruleT s.val) 7 64 (((i.val * 3 + c1.val) * 3 + c2.val) * 6 + f)
+  tget (ruleW s.val (((i.val * 3 + c1.val) * 3 + c2.val))) 7 64 f
 
 def rk (s : Fin 10) (i : Fin 6) (c1 c2 : Fin 3) : ℕ := (rd s i c1 c2 0).toNat
 
@@ -1916,63 +1906,9 @@ theorem b_recur (q : ℕ) : (b (q + 11) : ℤ) = 2 * b (q + 10) - 2 * b (q + 9) 
     · obtain ⟨v, rfl⟩ : ∃ v, q = v + 10 := ⟨q - 10, by omega⟩
       have h0 : (b (v + 11) : ℤ) = 2 * b (v + 10) - 2 * b (v + 9) + 2 * b (v + 8) - 2 * b (v + 7) + 2 * b (v + 6) - 2 * b (v + 5) + 2 * b (v + 4) - 2 * b (v + 3) + 2 * b (v + 2) - b (v + 1) := ih (v + 0) (by omega)
       have hd := drec v
-      have s1 : (b (v + 11) : ℤ) = b (v + 1) + dv (v + 0) := by
-        have h := b_step (v + 1) (le_trans (by decide : 1 ≤ 1) (Nat.le_add_left _ v))
-        rw [show v + 1 + 10 = v + 11 from Nat.add_assoc _ _ _,
-          show v + 1 - 1 = v + 0 from Nat.add_sub_assoc (by decide : 1 ≤ 1) v] at h
-        exact_mod_cast h
-      have s2 : (b (v + 12) : ℤ) = b (v + 2) + dv (v + 1) := by
-        have h := b_step (v + 2) (le_trans (by decide : 1 ≤ 2) (Nat.le_add_left _ v))
-        rw [show v + 2 + 10 = v + 12 from Nat.add_assoc _ _ _,
-          show v + 2 - 1 = v + 1 from Nat.add_sub_assoc (by decide : 1 ≤ 2) v] at h
-        exact_mod_cast h
-      have s3 : (b (v + 13) : ℤ) = b (v + 3) + dv (v + 2) := by
-        have h := b_step (v + 3) (le_trans (by decide : 1 ≤ 3) (Nat.le_add_left _ v))
-        rw [show v + 3 + 10 = v + 13 from Nat.add_assoc _ _ _,
-          show v + 3 - 1 = v + 2 from Nat.add_sub_assoc (by decide : 1 ≤ 3) v] at h
-        exact_mod_cast h
-      have s4 : (b (v + 14) : ℤ) = b (v + 4) + dv (v + 3) := by
-        have h := b_step (v + 4) (le_trans (by decide : 1 ≤ 4) (Nat.le_add_left _ v))
-        rw [show v + 4 + 10 = v + 14 from Nat.add_assoc _ _ _,
-          show v + 4 - 1 = v + 3 from Nat.add_sub_assoc (by decide : 1 ≤ 4) v] at h
-        exact_mod_cast h
-      have s5 : (b (v + 15) : ℤ) = b (v + 5) + dv (v + 4) := by
-        have h := b_step (v + 5) (le_trans (by decide : 1 ≤ 5) (Nat.le_add_left _ v))
-        rw [show v + 5 + 10 = v + 15 from Nat.add_assoc _ _ _,
-          show v + 5 - 1 = v + 4 from Nat.add_sub_assoc (by decide : 1 ≤ 5) v] at h
-        exact_mod_cast h
-      have s6 : (b (v + 16) : ℤ) = b (v + 6) + dv (v + 5) := by
-        have h := b_step (v + 6) (le_trans (by decide : 1 ≤ 6) (Nat.le_add_left _ v))
-        rw [show v + 6 + 10 = v + 16 from Nat.add_assoc _ _ _,
-          show v + 6 - 1 = v + 5 from Nat.add_sub_assoc (by decide : 1 ≤ 6) v] at h
-        exact_mod_cast h
-      have s7 : (b (v + 17) : ℤ) = b (v + 7) + dv (v + 6) := by
-        have h := b_step (v + 7) (le_trans (by decide : 1 ≤ 7) (Nat.le_add_left _ v))
-        rw [show v + 7 + 10 = v + 17 from Nat.add_assoc _ _ _,
-          show v + 7 - 1 = v + 6 from Nat.add_sub_assoc (by decide : 1 ≤ 7) v] at h
-        exact_mod_cast h
-      have s8 : (b (v + 18) : ℤ) = b (v + 8) + dv (v + 7) := by
-        have h := b_step (v + 8) (le_trans (by decide : 1 ≤ 8) (Nat.le_add_left _ v))
-        rw [show v + 8 + 10 = v + 18 from Nat.add_assoc _ _ _,
-          show v + 8 - 1 = v + 7 from Nat.add_sub_assoc (by decide : 1 ≤ 8) v] at h
-        exact_mod_cast h
-      have s9 : (b (v + 19) : ℤ) = b (v + 9) + dv (v + 8) := by
-        have h := b_step (v + 9) (le_trans (by decide : 1 ≤ 9) (Nat.le_add_left _ v))
-        rw [show v + 9 + 10 = v + 19 from Nat.add_assoc _ _ _,
-          show v + 9 - 1 = v + 8 from Nat.add_sub_assoc (by decide : 1 ≤ 9) v] at h
-        exact_mod_cast h
-      have s10 : (b (v + 20) : ℤ) = b (v + 10) + dv (v + 9) := by
-        have h := b_step (v + 10) (le_trans (by decide : 1 ≤ 10) (Nat.le_add_left _ v))
-        rw [show v + 10 + 10 = v + 20 from Nat.add_assoc _ _ _,
-          show v + 10 - 1 = v + 9 from Nat.add_sub_assoc (by decide : 1 ≤ 10) v] at h
-        exact_mod_cast h
-      have s11 : (b (v + 21) : ℤ) = b (v + 11) + dv (v + 10) := by
-        have h := b_step (v + 11) (le_trans (by decide : 1 ≤ 11) (Nat.le_add_left _ v))
-        rw [show v + 11 + 10 = v + 21 from Nat.add_assoc _ _ _,
-          show v + 11 - 1 = v + 10 from Nat.add_sub_assoc (by decide : 1 ≤ 11) v] at h
-        exact_mod_cast h
-      show (b (v + 21) : ℤ) = 2 * b (v + 20) - 2 * b (v + 19) + 2 * b (v + 18) - 2 * b (v + 17) + 2 * b (v + 16) - 2 * b (v + 15) + 2 * b (v + 14) - 2 * b (v + 13) + 2 * b (v + 12) - b (v + 11)
-      linear_combination s11 - (2) * s10 - (-2) * s9 - (2) * s8 - (-2) * s7 - (2) * s6 - (-2) * s5 - (2) * s4 - (-2) * s3 - (2) * s2 - (-1) * s1 + h0 + hd
+      have s : ∀ k, (b (v + k + 1 + 10) : ℤ) = b (v + k + 1) + dv (v + k) := fun k => by
+        rw [b_step (v + k + 1) (by omega)]; simp
+      linear_combination (norm := ring_nf) s 10 - 2 * s 9 + 2 * s 8 - 2 * s 7 + 2 * s 6 - 2 * s 5 + 2 * s 4 - 2 * s 3 + 2 * s 2 - 2 * s 1 + s 0 + h0 + hd
 
 /-- The recurrence. -/
 theorem recur : ∀ n : ℕ, 10 < n → (a n : ℤ) = 2 * a (n - 1) - 2 * a (n - 2) + 2 * a (n - 3) - 2 * a (n - 4) + 2 * a (n - 5) - 2 * a (n - 6) + 2 * a (n - 7) - 2 * a (n - 8) + 2 * a (n - 9) - a (n - 10) := by
@@ -1982,125 +1918,22 @@ theorem recur : ∀ n : ℕ, 10 < n → (a n : ℤ) = 2 * a (n - 1) - 2 * a (n -
   simp only [a_eq_b]
   exact b_recur q
 
-/-- b (n - k) for k ≤ n, and [n = j]: the shapes of the coefficients of the g.f. -/
-def bk (n k : ℕ) : ℕ := cond (Nat.ble k n) (b (Nat.sub n k)) 0
-
-def ind (n j : ℕ) : ℕ := cond (Nat.beq n j) 1 0
-
-theorem cast_bk (n k : ℕ) : ((bk n k : ℕ) : ℚ) = if k ≤ n then ((b (n - k) : ℕ) : ℚ) else 0 := by
-  rw [bk]
-  by_cases h : k ≤ n
-  · rw [if_pos h, Nat.ble_eq_true_of_le h]
-    rfl
-  · rw [if_neg h]
-    cases hb : Nat.ble k n
-    · simp
-    · exact absurd (Nat.le_of_ble_eq_true hb) h
-
-theorem cast_ind (n j : ℕ) : ((ind n j : ℕ) : ℚ) = if n = j then 1 else 0 := by
-  rw [ind]
-  by_cases h : n = j
-  · subst h
-    rw [Nat.beq_refl, if_pos rfl]
-    simp
-  · rw [if_neg h, beq_ff _ _ h]
-    simp
-
-/-- The coefficients of A * DEN and NUM agree below 11, in natural numbers (negative terms moved
-across). -/
-def gfL (n : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (b n) (Nat.mul 2 (bk n 2))) (Nat.mul 2 (bk n 4))) (Nat.mul 2 (bk n 6))) (Nat.mul 2 (bk n 8))) (bk n 10)
-
-def gfR (n : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.mul 2 (bk n 1)) (Nat.mul 2 (bk n 3))) (Nat.mul 2 (bk n 5))) (Nat.mul 2 (bk n 7))) (Nat.mul 2 (bk n 9))) (ind n 0)) (Nat.mul 2 (ind n 1))) (Nat.mul 4 (ind n 2))) (Nat.mul 2 (ind n 3))) (Nat.mul 4 (ind n 4))) (Nat.mul 2 (ind n 5))) (Nat.mul 4 (ind n 6))) (Nat.mul 2 (ind n 7))) (Nat.mul 4 (ind n 8))) (Nat.mul 2 (ind n 9))) (ind n 10)
-
-def gfK : PLift ((allR 11 fun n => Nat.beq (gfL n) (gfR n)) = true) :=
-  ⟨by decide +kernel⟩
-
-/-- The coefficient identity of the g.f. below 11, from the kernel check. -/
-theorem gf_low (n : ℕ) (hn : n < 11) :
-    1 * (b (n) : ℚ) - 2 * (if 1 ≤ n then (b (n - 1) : ℚ) else 0) + 2 * (if 2 ≤ n then (b (n - 2) : ℚ) else 0) - 2 * (if 3 ≤ n then (b (n - 3) : ℚ) else 0) + 2 * (if 4 ≤ n then (b (n - 4) : ℚ) else 0) - 2 * (if 5 ≤ n then (b (n - 5) : ℚ) else 0) + 2 * (if 6 ≤ n then (b (n - 6) : ℚ) else 0) - 2 * (if 7 ≤ n then (b (n - 7) : ℚ) else 0) + 2 * (if 8 ≤ n then (b (n - 8) : ℚ) else 0) - 2 * (if 9 ≤ n then (b (n - 9) : ℚ) else 0) + 1 * (if 10 ≤ n then (b (n - 10) : ℚ) else 0) =
-      (if n = 0 then (1 : ℚ) else 0) * 1 + (if n = 1 then (1 : ℚ) else 0) * 2 + (if n = 2 then (1 : ℚ) else 0) * 4 + (if n = 3 then (1 : ℚ) else 0) * 2 + (if n = 4 then (1 : ℚ) else 0) * 4 + (if n = 5 then (1 : ℚ) else 0) * 2 + (if n = 6 then (1 : ℚ) else 0) * 4 + (if n = 7 then (1 : ℚ) else 0) * 2 + (if n = 8 then (1 : ℚ) else 0) * 4 + (if n = 9 then (1 : ℚ) else 0) * 2 + (if n = 10 then (1 : ℚ) else 0) * 1 := by
-  have h := (allR_iff _ _).1 gfK.down n hn
-  rw [Nat.beq_eq] at h
-  have hq := congrArg (Nat.cast : ℕ → ℚ) h
-  simp only [gfL, gfR, Nat.add_eq, Nat.mul_eq, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one,
-    Nat.cast_zero, cast_bk, cast_ind] at hq
-  linarith
-
-/-- The coefficient identity of the g.f. from 11 on, from the recurrence. -/
-theorem gf_high (q : ℕ) :
-    1 * (b (q + 11) : ℚ) - 2 * (if 1 ≤ q + 11 then (b (q + 11 - 1) : ℚ) else 0) + 2 * (if 2 ≤ q + 11 then (b (q + 11 - 2) : ℚ) else 0) - 2 * (if 3 ≤ q + 11 then (b (q + 11 - 3) : ℚ) else 0) + 2 * (if 4 ≤ q + 11 then (b (q + 11 - 4) : ℚ) else 0) - 2 * (if 5 ≤ q + 11 then (b (q + 11 - 5) : ℚ) else 0) + 2 * (if 6 ≤ q + 11 then (b (q + 11 - 6) : ℚ) else 0) - 2 * (if 7 ≤ q + 11 then (b (q + 11 - 7) : ℚ) else 0) + 2 * (if 8 ≤ q + 11 then (b (q + 11 - 8) : ℚ) else 0) - 2 * (if 9 ≤ q + 11 then (b (q + 11 - 9) : ℚ) else 0) + 1 * (if 10 ≤ q + 11 then (b (q + 11 - 10) : ℚ) else 0) =
-      (if q + 11 = 0 then (1 : ℚ) else 0) * 1 + (if q + 11 = 1 then (1 : ℚ) else 0) * 2 + (if q + 11 = 2 then (1 : ℚ) else 0) * 4 + (if q + 11 = 3 then (1 : ℚ) else 0) * 2 + (if q + 11 = 4 then (1 : ℚ) else 0) * 4 + (if q + 11 = 5 then (1 : ℚ) else 0) * 2 + (if q + 11 = 6 then (1 : ℚ) else 0) * 4 + (if q + 11 = 7 then (1 : ℚ) else 0) * 2 + (if q + 11 = 8 then (1 : ℚ) else 0) * 4 + (if q + 11 = 9 then (1 : ℚ) else 0) * 2 + (if q + 11 = 10 then (1 : ℚ) else 0) * 1 := by
-  have h : (b (q + 11) : ℤ) = 2 * b (q + 10) - 2 * b (q + 9) + 2 * b (q + 8) - 2 * b (q + 7) + 2 * b (q + 6) - 2 * b (q + 5) + 2 * b (q + 4) - 2 * b (q + 3) + 2 * b (q + 2) - b (q + 1) := b_recur (q + 0)
-  have hq := congrArg (fun z : ℤ => (z : ℚ)) h
-  push_cast at hq
-  simp only [show q + 11 - 1 = q + 10 from Nat.add_sub_assoc (by decide : 1 ≤ 11) q, show q + 11 - 2 = q + 9 from Nat.add_sub_assoc (by decide : 2 ≤ 11) q, show q + 11 - 3 = q + 8 from Nat.add_sub_assoc (by decide : 3 ≤ 11) q, show q + 11 - 4 = q + 7 from Nat.add_sub_assoc (by decide : 4 ≤ 11) q, show q + 11 - 5 = q + 6 from Nat.add_sub_assoc (by decide : 5 ≤ 11) q, show q + 11 - 6 = q + 5 from Nat.add_sub_assoc (by decide : 6 ≤ 11) q, show q + 11 - 7 = q + 4 from Nat.add_sub_assoc (by decide : 7 ≤ 11) q, show q + 11 - 8 = q + 3 from Nat.add_sub_assoc (by decide : 8 ≤ 11) q, show q + 11 - 9 = q + 2 from Nat.add_sub_assoc (by decide : 9 ≤ 11) q, show q + 11 - 10 = q + 1 from Nat.add_sub_assoc (by decide : 10 ≤ 11) q, show 1 ≤ q + 11 from le_trans (by decide : 1 ≤ 11) (Nat.le_add_left 11 q), show 2 ≤ q + 11 from le_trans (by decide : 2 ≤ 11) (Nat.le_add_left 11 q), show 3 ≤ q + 11 from le_trans (by decide : 3 ≤ 11) (Nat.le_add_left 11 q), show 4 ≤ q + 11 from le_trans (by decide : 4 ≤ 11) (Nat.le_add_left 11 q), show 5 ≤ q + 11 from le_trans (by decide : 5 ≤ 11) (Nat.le_add_left 11 q), show 6 ≤ q + 11 from le_trans (by decide : 6 ≤ 11) (Nat.le_add_left 11 q), show 7 ≤ q + 11 from le_trans (by decide : 7 ≤ 11) (Nat.le_add_left 11 q), show 8 ≤ q + 11 from le_trans (by decide : 8 ≤ 11) (Nat.le_add_left 11 q), show 9 ≤ q + 11 from le_trans (by decide : 9 ≤ 11) (Nat.le_add_left 11 q), show 10 ≤ q + 11 from le_trans (by decide : 10 ≤ 11) (Nat.le_add_left 11 q), show ¬ q + 11 = 0 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 0 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 1 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 1 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 2 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 2 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 3 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 3 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 4 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 4 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 5 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 5 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 6 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 6 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 7 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 7 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 8 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 8 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 9 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 9 < 11) (Nat.le_add_left 11 q)), show ¬ q + 11 = 10 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 10 < 11) (Nat.le_add_left 11 q)), if_true, if_false]
-  linear_combination (1) * hq
-
-open PowerSeries in
-/-- The denominator times A, as a sum of monomials. -/
-theorem gf_den (A : ℚ⟦X⟧) : A * ((X - 1) ^ 2 * (X ^ 4 - X ^ 3 + X ^ 2 - X + 1) * (X ^ 4 + X ^ 3 + X ^ 2 + X + 1)) = C 1 * A - C 2 * (A * X ^ 1) + C 2 * (A * X ^ 2) - C 2 * (A * X ^ 3) + C 2 * (A * X ^ 4) - C 2 * (A * X ^ 5) + C 2 * (A * X ^ 6) - C 2 * (A * X ^ 7) + C 2 * (A * X ^ 8) - C 2 * (A * X ^ 9) + C 1 * (A * X ^ 10) := by
-  simp only [map_ofNat, map_one]
-  ring
-
-open PowerSeries in
-/-- The numerator as a sum of monomials. -/
-theorem gf_num : (X ^ 10 + 2 * X ^ 9 + 4 * X ^ 8 + 2 * X ^ 7 + 4 * X ^ 6 + 2 * X ^ 5 + 4 * X ^ 4 + 2 * X ^ 3 + 4 * X ^ 2 + 2 * X + 1 : ℚ⟦X⟧) = X ^ 0 * C 1 + X ^ 1 * C 2 + X ^ 2 * C 4 + X ^ 3 * C 2 + X ^ 4 * C 4 + X ^ 5 * C 2 + X ^ 6 * C 4 + X ^ 7 * C 2 + X ^ 8 * C 4 + X ^ 9 * C 2 + X ^ 10 * C 1 := by
-  simp only [map_ofNat, map_one]
-  ring
-
-open PowerSeries in
-/-- The generating function. -/
-theorem gf : PowerSeries.mk (fun n => (a n : ℚ)) * ((X - 1) ^ 2 * (X ^ 4 - X ^ 3 + X ^ 2 - X + 1) * (X ^ 4 + X ^ 3 + X ^ 2 + X + 1)) =
-      X ^ 10 + 2 * X ^ 9 + 4 * X ^ 8 + 2 * X ^ 7 + 4 * X ^ 6 + 2 * X ^ 5 + 4 * X ^ 4 + 2 * X ^ 3 + 4 * X ^ 2 + 2 * X + 1 := by
-  set A : ℚ⟦X⟧ := PowerSeries.mk (fun n => (a n : ℚ)) with hA
-  rw [gf_den A, gf_num]
-  ext n
-  have hc : ∀ k, coeff k A = (b k : ℚ) := fun k => by rw [hA, coeff_mk, a_eq_b]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
-  rcases Nat.lt_or_ge n 11 with hn | hn
-  · linarith [gf_low n hn]
-  · obtain ⟨q, rfl⟩ : ∃ q, n = q + 11 := ⟨n - 11, by omega⟩
-    linarith [gf_high q]
-
 end Count
-
-open PowerSeries in
-/-- The generating function. -/
-theorem gf : PowerSeries.mk (fun n => (a n : ℚ)) * ((X - 1) ^ 2 * (X ^ 4 - X ^ 3 + X ^ 2 - X + 1) * (X ^ 4 + X ^ 3 + X ^ 2 + X + 1)) =
-      X ^ 10 + 2 * X ^ 9 + 4 * X ^ 8 + 2 * X ^ 7 + 4 * X ^ 6 + 2 * X ^ 5 + 4 * X ^ 4 + 2 * X ^ 3 + 4 * X ^ 2 + 2 * X + 1 := Count.gf
-
-/-- The recurrence. -/
-theorem recur : ∀ n : ℕ, 10 < n → (a n : ℤ) = 2 * a (n - 1) - 2 * a (n - 2) + 2 * a (n - 3) - 2 * a (n - 4) + 2 * a (n - 5) - 2 * a (n - 6) + 2 * a (n - 7) - 2 * a (n - 8) + 2 * a (n - 9) - a (n - 10) := Count.recur
-
-/-- Controls: the entry's data a(0..49). -/
-theorem controls : (List.range 50).map a =
-    [1, 4, 10, 16, 22, 28, 34, 40, 46, 52, 56, 60, 66, 72, 78, 84, 90, 96, 102, 108, 112, 116, 122, 128, 134, 140, 146, 152, 158, 164, 168, 172, 178, 184, 190, 196, 202, 208, 214, 220, 224, 228, 234, 240, 246, 252, 258, 264, 270, 276] := Count.controls
-
-/-- The step a(n + 10) = a(n) + 56 for n ≥ 1. -/
-theorem a_step (n : ℕ) (hn : 1 ≤ n) : a (n + 10) = a n + 56 := Count.a_step n hn
-
-/-- The closed form per residue of n mod 10, for n ≥ 1. -/
-theorem a_closed (k : ℕ) :
-    a (10 * k + 1) = 56 * k + 4 ∧
-    a (10 * k + 2) = 56 * k + 10 ∧
-    a (10 * k + 3) = 56 * k + 16 ∧
-    a (10 * k + 4) = 56 * k + 22 ∧
-    a (10 * k + 5) = 56 * k + 28 ∧
-    a (10 * k + 6) = 56 * k + 34 ∧
-    a (10 * k + 7) = 56 * k + 40 ∧
-    a (10 * k + 8) = 56 * k + 46 ∧
-    a (10 * k + 9) = 56 * k + 52 ∧
-    a (10 * k + 10) = 56 * k + 56 := Count.a_closed k
-
-open PowerSeries in
-/-- main of the statement, word for word. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => (a n : ℚ)) * ((X - 1) ^ 2 * (X ^ 4 - X ^ 3 + X ^ 2 - X + 1) * (X ^ 4 + X ^ 3 + X ^ 2 + X + 1)) =
-      X ^ 10 + 2 * X ^ 9 + 4 * X ^ 8 + 2 * X ^ 7 + 4 * X ^ 6 + 2 * X ^ 5 + 4 * X ^ 4 + 2 * X ^ 3 + 4 * X ^ 2 + 2 * X + 1 ∧
-    ∀ n : ℕ, 10 < n → (a n : ℤ) = 2 * a (n - 1) - 2 * a (n - 2) + 2 * a (n - 3) - 2 * a (n - 4) + 2 * a (n - 5) - 2 * a (n - 6) + 2 * a (n - 7) - 2 * a (n - 8) + 2 * a (n - 9) - a (n - 10) :=
-  ⟨gf, recur⟩
 
 end OMA.S_oeis_a310532
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a310532.main :=
-  OMA.S_oeis_a310532.conjecture
+open PowerSeries OMA.S_oeis_a310532 Count in
+theorem OMA.solution : type_of% @OMA.S_oeis_a310532.main := by
+  refine ⟨?_, recur⟩
+  rw [show (((X - 1) ^ 2 * (X ^ 4 - X ^ 3 + X ^ 2 - X + 1) * (X ^ 4 + X ^ 3 + X ^ 2 + X + 1)) : ℚ⟦X⟧) = 1 - 2 * X ^ 1 + 2 * X ^ 2 - 2 * X ^ 3 + 2 * X ^ 4 - 2 * X ^ 5 + 2 * X ^ 6 - 2 * X ^ 7 + 2 * X ^ 8 - 2 * X ^ 9 + X ^ 10 by ring,
+    show (X ^ 10 + 2 * X ^ 9 + 4 * X ^ 8 + 2 * X ^ 7 + 4 * X ^ 6 + 2 * X ^ 5 + 4 * X ^ 4 + 2 * X ^ 3 + 4 * X ^ 2 + 2 * X + 1 : ℚ⟦X⟧) = 1 + 2 * X ^ 1 + 4 * X ^ 2 + 2 * X ^ 3 + 4 * X ^ 4 + 2 * X ^ 5 + 4 * X ^ 6 + 2 * X ^ 7 + 4 * X ^ 8 + 2 * X ^ 9 + X ^ 10 by ring]
+  ext n
+  simp only [mul_sub, mul_add, mul_one, ← map_ofNat (C (R := ℚ)), map_add, map_sub, coeff_C_mul,
+    mul_left_comm _ (C _), coeff_mul_X_pow', coeff_X_pow, coeff_C, coeff_one, coeff_mk]
+  rcases Nat.lt_or_ge n 11 with hn | hn
+  · interval_cases n <;> norm_num [a_eq_b, b, initV, dv, dtabV, tblV, ctabN, nmod, Nat.shiftRight_eq_div_pow]
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 11 := ⟨n - 11, by omega⟩
+    have h := recur (m + 11) (by omega)
+    simp (disch := omega) only [Nat.reduceSubDiff, if_pos, if_neg] at h ⊢
+    qify at h
+    linear_combination h

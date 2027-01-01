@@ -1,18 +1,16 @@
 import OMAStatements.S_oeis_a093387
-import Mathlib
 
+/-! Split at the recurrence threshold. For the remaining indices, expand the shifted terms and normalize the resulting identity.
+Based on the earlier proof in the Left to Solve repository. -/
 open OMA.S_oeis_a093387 in
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a093387.main := by
-  have e (m : ℕ) : ((2 * m).choose m : ℤ) = m.centralBinom := by rw [Nat.centralBinom_eq_two_mul_choose]
-  have o (m : ℕ) : 2 * ((2 * m + 1).choose m : ℤ) = (m + 1).centralBinom := by
-    rw [Nat.centralBinom_eq_two_mul_choose, mul_add, Nat.choose_succ_succ, Nat.choose_symm_half]
-    push_cast; ring
-  have r (m : ℕ) : ((m : ℤ) + 1) * (m + 1).centralBinom = 2 * (2 * m + 1) * m.centralBinom :=
-    mod_cast Nat.succ_mul_centralBinom_succ m
-  intro n hn
-  obtain ⟨m, rfl | rfl⟩ : ∃ m, n = 2 * m + 4 ∨ n = 2 * m + 5 := ⟨(n - 4) / 2, by omega⟩ <;>
-    simp [a, show ∀ k j, (2 * k + j) / 2 = k + j / 2 by omega, pow_succ]
-  · linear_combination (norm := ring_nf) (-(2 * (m : ℤ) + 5)) * e (m + 2) + (2 * (m : ℤ) + 5) * o (m + 1) +
-      (4 * (2 * (m : ℤ) + 2)) * e (m + 1) - (4 * (2 * (m : ℤ) + 2)) * o m
-  · linear_combination (norm := (ring_nf; push_cast; ring)) (-((m : ℤ) + 3)) * o (m + 2) + (2 * (2 * (m : ℤ) + 6)) * e (m + 2) +
-      (2 * (2 * (m : ℤ) + 3)) * o (m + 1) - (8 * (2 * (m : ℤ) + 3)) * e (m + 1) - r (m + 2) + 4 * r (m + 1)
+  rintro (_|_|_|_|k) _
+  repeat omega
+  qify
+  obtain ⟨i, rfl | rfl⟩ := Nat.even_or_odd' k <;>
+  simp (disch := omega) [a, mul_add, add_assoc, pow_succ, show ∀ c, (2*i+c)/2 = i+c/2 by omega,
+    show ∀ c, (2*i+c)%2 = c%2 by omega, Nat.cast_choose ℚ,
+    show ∀ m c, m ≤ c → 2*i+c-(i+m) = i+(c-m) by omega, show ∀ c, 2*i+c-i = i+c by omega,
+    Nat.factorial_succ] <;>
+  field_simp <;> ring

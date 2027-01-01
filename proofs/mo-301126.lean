@@ -1,75 +1,53 @@
 import OMAStatements.S_mo_301126
 
 /-!
+This proof builds on Connor Anderson’s accepted solution. The multiplicity
+calculation below partitions all nonexceptional coordinates with one indicator.
+
 Sihuang Hu posed the problem in https://mathoverflow.net/questions/301126.
 River Li's partial answer (https://mathoverflow.net/a/333885, CC BY-SA 4.0)
 reduced it to maximizing the cubic and bounded the number of distinct values
-of an optimizer by four. The cubic-root perturbation below also applies to
+of an optimizer by four. The quadratic perturbation below also applies to
 a repeated upper value and to a lower endpoint. It yields an exact finite test.
 -/
 
+-- Credit: @mohui666 for #219488. Quadratic perturbation by @sashaMSU.
+open Filter Topology
 namespace OMA.S_mo_301126
 
 private lemma triple {a b c u : ℝ} (hab : a < b) (hbc : b ≤ c) (hcu : c < u) :
     ∃ x y z : ℝ, a < x ∧ x < y ∧ y < z ∧ z < u ∧
       x+y+z = a+b+c ∧ x^2+y^2+z^2 = a^2+b^2+c^2 ∧
       a^3+b^3+c^3 < x^3+y^3+z^3 := by
-  let h := (a+b)/2
-  have hah : a < h := by dsimp [h]; linarith
-  have hhb : h < b := by dsimp [h]; linarith
-  let f := fun t : ℝ => (t-a)*(t-b)*(t-c)
-  have hf : Continuous f := by dsimp [f]; fun_prop
-  have ha : f a = 0 := by simp [f]
-  have hc : f c = 0 := by simp [f]
-  have hfh : 0 < f h := by
-    dsimp [f]
-    exact mul_pos_of_neg_of_neg (mul_neg_of_pos_of_neg (sub_pos.mpr hah) (sub_neg.mpr hhb))
-      (sub_neg.mpr (hhb.trans_le hbc))
-  have hfu : 0 < f u := by
-    dsimp [f]
-    exact mul_pos (mul_pos (sub_pos.mpr ((hab.trans_le hbc).trans hcu))
-      (sub_pos.mpr (hbc.trans_lt hcu))) (sub_pos.mpr hcu)
-  obtain ⟨e,he,he'⟩ := exists_between (lt_min hfh hfu)
-  obtain ⟨x,⟨hax,hxh⟩,hx⟩ := intermediate_value_Ioo hah.le hf.continuousOn
-    (show e ∈ Set.Ioo (f a) (f h) from ⟨ha ▸ he, he'.trans_le (min_le_left ..)⟩)
-  obtain ⟨y,⟨hhy,hyc⟩,hy⟩ := intermediate_value_Ioo' (hhb.trans_le hbc).le hf.continuousOn
-    (show e ∈ Set.Ioo (f c) (f h) from ⟨hc ▸ he, he'.trans_le (min_le_left ..)⟩)
-  obtain ⟨z,⟨hcz,hzu⟩,hz⟩ := intermediate_value_Ioo hcu.le hf.continuousOn
-    (show e ∈ Set.Ioo (f c) (f u) from ⟨hc ▸ he, he'.trans_le (min_le_right ..)⟩)
-  let S := a+b+c
-  let Q := a*b+a*c+b*c
-  let T := a*b*c+e
-  have root (t : ℝ) (ht : f t = e) : t^3-S*t^2+Q*t-T=0 := by
-    dsimp [f] at ht
-    dsimp [S,Q,T]
-    linear_combination ht
-  have diff (v w : ℝ) (hv : f v = e) (hw : f w = e) (hvw : v < w) :
-      v^2+v*w+w^2-S*(v+w)+Q=0 := by
-    apply (mul_eq_zero.mp (show (v-w)*(v^2+v*w+w^2-S*(v+w)+Q)=0 by
-      linear_combination root v hv - root w hw)).resolve_left (sub_ne_zero.mpr hvw.ne)
-  have hxy := hxh.trans hhy
-  have hyz := hyc.trans hcz
-  have dxy := diff x y hx hy hxy
-  have dxz := diff x z hx hz (hxy.trans hyz)
-  have hS : x+y+z=S := sub_eq_zero.mp <| (mul_eq_zero.mp
-    (show (y-z)*(x+y+z-S)=0 by linear_combination dxy-dxz)).resolve_left (sub_ne_zero.mpr hyz.ne)
-  have hQ : x*y+x*z+y*z=Q := by
-    rw [← hS] at dxy
-    linear_combination -dxy
-  have hT : x*y*z=T := by
-    have g := root x hx
-    rw [← hS,← hQ] at g
-    linear_combination g
-  refine ⟨x,y,z,hax,hxy,hyz,hzu,hS,?_,?_⟩
-  · dsimp [S,Q] at hS hQ
-    linear_combination (x+y+z+(a+b+c))*hS - 2*hQ
-  · have hcube : x^3+y^3+z^3 - (a^3+b^3+c^3)=3*e := by
-      dsimp [S,Q,T] at hS hQ hT
-      linear_combination ((x+y+z)^2+(x+y+z)*(a+b+c)+(a+b+c)^2-3*(x*y+x*z+y*z))*hS - 3*(a+b+c)*hQ + 3*hT
-    linarith
-
-end OMA.S_mo_301126
-namespace OMA.S_mo_301126
+  let D := fun z : ℝ => (b-a-(z-c))^2 - 4*(z-c)*(z-b)
+  have hc : 0 < D c := by simpa [D] using sq_pos_of_pos (sub_pos.mpr hab)
+  have hd : Continuous D := by unfold D; fun_prop
+  obtain ⟨z,hzc,hzu,hza,hD⟩ : ∃ z, c < z ∧ z < u ∧ z < c+(b-a) ∧ 0 < D z := by
+    have H : ∀ᶠ z in nhds c, z < u ∧ z < c+(b-a) ∧ 0 < D z :=
+      (gt_mem_nhds hcu).and ((gt_mem_nhds (by linarith : c < c+(b-a))).and
+        (hd.continuousAt.eventually (lt_mem_nhds hc)))
+    exact (Filter.Eventually.and self_mem_nhdsWithin (H.filter_mono nhdsWithin_le_nhds) :
+      ∀ᶠ z in nhdsWithin c (Set.Ioi c), c < z ∧ _).exists
+  let t := Real.sqrt (D z)
+  have ht : 0 < t := Real.sqrt_pos.2 hD
+  have he : t^2 = (b-a-(z-c))^2 - 4*(z-c)*(z-b) := Real.sq_sqrt hD.le
+  have hb : b < z := hbc.trans_lt hzc
+  have hl : t < b-a-(z-c) := by
+    nlinarith [mul_pos (sub_pos.mpr hzc) (sub_pos.mpr hb)]
+  let x := (a+b+c-z-t)/2
+  let y := (a+b+c-z+t)/2
+  have gain : x^3+y^3+z^3 - (a^3+b^3+c^3) = 3*(z-a)*(z-b)*(z-c) := by
+    unfold x y
+    linear_combination 3/4*(a+b+c-z)*he
+  refine ⟨x,y,z,?_,?_,?_,hzu,?_,?_,?_⟩
+  · unfold x; linarith
+  · unfold x y; linarith
+  · unfold y; linarith
+  · unfold x y; ring
+  · unfold x y; linear_combination he/2
+  · have ha := hab.trans hb
+    rw [← sub_pos, gain]
+    exact mul_pos (mul_pos (mul_pos (by norm_num) (sub_pos.mpr ha)) (sub_pos.mpr hb)) (sub_pos.mpr hzc)
 
 private lemma sum_replace {m : ℕ} (f : ℝ → ℝ) (x : Fin m → ℝ) (i : Fin m) (v : ℝ) :
     (∑ j, f (Function.update x i v j)) = (∑ j, f (x j))-f (x i)+f v := by
@@ -100,19 +78,10 @@ private lemma improved {m : ℕ} (x : Fin m → ℝ) (u : ℝ)
     ring
   refine ⟨w,?_,?_,?_,?_⟩
   · intro t
-    by_cases htk : t=k
-    · subst t
-      simpa [w] using (show c ∈ Set.Icc 0 u from
-        ⟨(hx i).1.trans (ha.trans (hab.trans hbc)).le,hcu.le⟩)
-    by_cases htj : t=j
-    · subst t
-      simpa [w,htk] using (show b ∈ Set.Icc 0 u from
-        ⟨(hx i).1.trans (ha.trans hab).le,(hbc.trans hcu).le⟩)
-    by_cases hti : t=i
-    · subst t
-      simpa [w,htk,htj] using (show a ∈ Set.Icc 0 u from
-        ⟨(hx i).1.trans ha.le,(hab.trans (hbc.trans hcu)).le⟩)
-    simpa [w,htk,htj,hti] using hx t
+    have := (hx i).1
+    obtain ⟨ht₀, htu⟩ := hx t
+    simp only [w, Function.update_apply]
+    split_ifs <;> constructor <;> linarith
   · have h := sums id
     simp only [id_eq] at h
     linarith
@@ -162,8 +131,6 @@ private lemma max_shape {m : ℕ} (hm : 0 < m) {u : ℝ} (input : Fin m → ℝ)
     by_contra! h
     exact ex ⟨t,(hmi t).lt_of_ne h.1.symm,(hbox t).2.lt_of_ne h.2⟩
 
-end OMA.S_mo_301126
-namespace OMA.S_mo_301126
 
 private lemma canonical {m r : ℕ} {s v u a₁ a₂ a₃ : ℝ} (hu : u = 1/4)
     (hs : 0 ≤ s) (hsv : s ≤ v) (hv : v ≤ u)
@@ -187,12 +154,8 @@ private lemma canonical {m r : ℕ} {s v u a₁ a₂ a₃ : ℝ} (hu : u = 1/4)
     field_simp; ring
   have el : (r*s+v-(v-s))/(r+1)=s := (div_eq_iff hp).mpr (by ring)
   have ev : (r*s+v+r*(v-s))/(r+1)=v := (div_eq_iff hp).mpr (by ring)
-  change (let w := a₁-z*(1/4); let q := a₂-z*(1/4)^2
-          let d := Real.sqrt (((r+1:ℝ)*q-w^2)/r)
-          let l := (w-d)/(r+1); let t := (w+r*d)/(r+1)
-          0 ≤ l ∧ l ≤ t ∧ t ≤ 1/4 ∧ r*l+t+z*(1/4)=a₁ ∧
-          r*l^2+t^2+z*(1/4)^2=a₂ ∧ a₃ ≤ r*l^3+t^3+z*(1/4)^3)
-  simp only [ea,eb,ed,Real.sqrt_sq (sub_nonneg.mpr hsv),el,ev]
+  dsimp [z] at ea eb
+  simp only [candidate, ea, eb, ed, Real.sqrt_sq (sub_nonneg.mpr hsv), el, ev]
   exact ⟨hs,hsv,hv,h1,h2,h3⟩
 
 private lemma count_shape {m : ℕ} {u s : ℝ} (x : Fin m → ℝ) (j : Fin m)
@@ -201,30 +164,25 @@ private lemma count_shape {m : ℕ} {u s : ℝ} (x : Fin m → ℝ) (j : Fin m)
       r.val*f s+f (x j)+(m-1-r.val : ℕ)*f u := by
   classical
   let A := Finset.univ.erase j
-  let B := A.filter (fun i => x i=s)
-  let D := A.filter (fun i => ¬x i=s)
-  have hcard : B.card+D.card = m-1 := by
-    calc
-      _ = A.card := Finset.card_filter_add_card_filter_not .. 
-      _ = _ := by simp [A]
+  let lower := fun i => x i = s
+  have hc := Finset.card_filter_add_card_filter_not (s := A) lower
+  have hsize : A.card = m - 1 := by simp [A]
   have hm := j.isLt
-  have hz : D.card = m-1-B.card := by omega
-  refine ⟨⟨B.card,by omega⟩,fun f => ?_⟩
-  have Bval (i) (hi : i ∈ B) : f (x i) = f s := congrArg f (Finset.mem_filter.mp hi).2
-  have Dval (i) (hi : i ∈ D) : f (x i) = f u := by
-    have e := Finset.mem_filter.mp hi
-    exact congrArg f ((h i (Finset.mem_erase.mp e.1).1).resolve_left e.2)
-  have eq1 : ∑ i ∈ B, f (x i) = B.card*f s := by
-    rw [Finset.sum_congr rfl Bval,Finset.sum_const,nsmul_eq_mul]
-  have eq2 : ∑ i ∈ D, f (x i) = D.card*f u := by
-    rw [Finset.sum_congr rfl Dval,Finset.sum_const,nsmul_eq_mul]
-  have e := Finset.sum_filter_add_sum_filter_not A (fun i => x i=s) (fun i => f (x i))
-  change (∑ i ∈ B, f (x i)) + (∑ i ∈ D, f (x i)) = ∑ i ∈ A, f (x i) at e
-  rw [eq1,eq2,hz] at e
-  have g := Finset.sum_erase_add Finset.univ (fun i => f (x i)) (Finset.mem_univ j)
-  change (∑ i ∈ A, f (x i))+f (x j) = _ at g
-  rw [← e] at g
-  linarith
+  let r := (A.filter lower).card
+  have hupper : (A.filter (fun i => ¬ lower i)).card = m - 1 - r := by
+    dsimp [r]
+    omega
+  refine ⟨⟨r, by dsimp [r]; omega⟩, fun f => ?_⟩
+  rw [← Finset.sum_erase_add Finset.univ (fun i => f (x i)) (Finset.mem_univ j)]
+  have values (i) (hi : i ∈ A) : f (x i) = if lower i then f s else f u := by
+    split_ifs with e
+    · exact congrArg f e
+    · exact congrArg f ((h i (Finset.mem_erase.mp hi).1).resolve_left e)
+  change (∑ i ∈ A, f (x i)) + f (x j) = _
+  rw [Finset.sum_congr rfl values, Finset.sum_ite]
+  simp only [Finset.sum_const, nsmul_eq_mul, hupper]
+  dsimp [r]
+  ring
 
 private lemma realize {m : ℕ} (r : Fin m) {l v u : ℝ}
     (hl : 0 ≤ l) (hlv : l ≤ v) (hvu : v ≤ u) :
@@ -271,3 +229,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_301126.main := by
     obtain ⟨x,hx,he⟩ := realize r hl hlv hvu
     exact ⟨x,hx,(he id).trans h1,(he (fun t => t^2)).trans h2,
       h3.trans_eq (he (fun t => t^3)).symm⟩
+

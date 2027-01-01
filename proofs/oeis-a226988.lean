@@ -36,115 +36,40 @@ private def nfaStep (q : Fin 32) (sym : Fin 25) (r2 : Fin 8) : Option (Fin 32) :
 
 private def nfaPre (sym : Fin 25) (q : Fin 32) : ℕ :=
   match sym.1 with
-  | 0 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 1 else 2) else (if q.1 < 3 then 4 else 8)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 1 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 2) else (if q.1 < 7 then 0 else 8))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 2 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 32) else (if q.1 < 7 then 0 else 128))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 3 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 4 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 5 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 5 else 10)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 6 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 131072) else (if q.1 < 7 then 0 else 524288))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 12)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 10))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 7 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 512) else (if q.1 < 7 then 0 else 2048))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 4 else 8)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 160))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 8 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 64 else 128)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 9 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 10 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 327680 else 655360)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 11 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 786432)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 655360))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 3) else (if q.1 < 27 then 0 else 12)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 12 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 33554432) else (if q.1 < 7 then 0 else 134217728))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 3072)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 262144 else 524288)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 10488320))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 1 else 2) else (if q.1 < 31 then 4 else 8)))))
-  | 13 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 4195328 else 8390656)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 16 else 32) else (if q.1 < 31 then 64 else 128)))))
-  | 14 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 16384 else 32768)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 15 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 16 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 196608) else (if q.1 < 27 then 0 else 786432)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 17 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 167772160))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 768) else (if q.1 < 27 then 0 else 3072)) else (if q.1 < 30 then (if q.1 < 29 then 65536 else 131072) else (if q.1 < 31 then 262144 else 524288)))))
-  | 18 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 67108864 else 134217728)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 1048832 else 2097664) else (if q.1 < 31 then 4195328 else 8390656)))))
-  | 19 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 4096 else 8192) else (if q.1 < 31 then 16384 else 32768)))))
-  | 20 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 21 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 22 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 50331648) else (if q.1 < 27 then 0 else 201326592)) else (if q.1 < 30 then (if q.1 < 29 then 0 else 0) else (if q.1 < 31 then 0 else 0)))))
-  | 23 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 16777216 else 33554432) else (if q.1 < 31 then 67108864 else 134217728)))))
-  | 24 => (if q.1 < 16 then (if q.1 < 8 then (if q.1 < 4 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else 0)) else (if q.1 < 6 then (if q.1 < 5 then 0 else 0) else (if q.1 < 7 then 0 else 0))) else (if q.1 < 12 then (if q.1 < 10 then (if q.1 < 9 then 0 else 0) else (if q.1 < 11 then 0 else 0)) else (if q.1 < 14 then (if q.1 < 13 then 0 else 0) else (if q.1 < 15 then 0 else 0)))) else (if q.1 < 24 then (if q.1 < 20 then (if q.1 < 18 then (if q.1 < 17 then 0 else 0) else (if q.1 < 19 then 0 else 0)) else (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else 0))) else (if q.1 < 28 then (if q.1 < 26 then (if q.1 < 25 then 0 else 0) else (if q.1 < 27 then 0 else 0)) else (if q.1 < 30 then (if q.1 < 29 then 268435456 else 536870912) else (if q.1 < 31 then 1073741824 else 2147483648)))))
+  | 0 => ([1, 2, 4, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 1 => ([0, 0, 0, 0, 0, 2, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 2 => ([0, 0, 0, 0, 0, 32, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 3 => 0
+  | 4 => 0
+  | 5 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 6 => ([0, 0, 0, 0, 0, 131072, 0, 524288, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 7 => ([0, 0, 0, 0, 0, 512, 0, 2048, 0, 0, 0, 0, 0, 0, 4, 8, 0, 0, 0, 0, 0, 0, 0, 160, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 8 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 9 => 0
+  | 10 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 327680, 655360, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 11 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 786432, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 655360, 0, 3, 0, 12, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 12 => ([0, 0, 0, 0, 0, 33554432, 0, 134217728, 0, 0, 0, 3072, 0, 0, 262144, 524288, 0, 0, 0, 0, 0, 0, 0, 10488320, 0, 0, 0, 0, 1, 2, 4, 8] : List ℕ).getD q.1 0
+  | 13 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4195328, 8390656, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 32, 64, 128] : List ℕ).getD q.1 0
+  | 14 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16384, 32768, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 15 => 0
+  | 16 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 196608, 0, 786432, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 17 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 167772160, 0, 768, 0, 3072, 65536, 131072, 262144, 524288] : List ℕ).getD q.1 0
+  | 18 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 67108864, 134217728, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1048832, 2097664, 4195328, 8390656] : List ℕ).getD q.1 0
+  | 19 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4096, 8192, 16384, 32768] : List ℕ).getD q.1 0
+  | 20 => 0
+  | 21 => 0
+  | 22 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50331648, 0, 201326592, 0, 0, 0, 0] : List ℕ).getD q.1 0
+  | 23 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16777216, 33554432, 67108864, 134217728] : List ℕ).getD q.1 0
+  | 24 => ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 268435456, 536870912, 1073741824, 2147483648] : List ℕ).getD q.1 0
   | _ => 0
 
-private lemma nfaPre_testBit_0 : ∀ q' q : Fin 32,
-    (nfaPre ⟨0, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨0, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_1 : ∀ q' q : Fin 32,
-    (nfaPre ⟨1, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨1, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_2 : ∀ q' q : Fin 32,
-    (nfaPre ⟨2, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨2, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_3 : ∀ q' q : Fin 32,
-    (nfaPre ⟨3, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨3, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_4 : ∀ q' q : Fin 32,
-    (nfaPre ⟨4, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨4, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_5 : ∀ q' q : Fin 32,
-    (nfaPre ⟨5, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨5, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_6 : ∀ q' q : Fin 32,
-    (nfaPre ⟨6, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨6, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_7 : ∀ q' q : Fin 32,
-    (nfaPre ⟨7, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨7, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_8 : ∀ q' q : Fin 32,
-    (nfaPre ⟨8, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨8, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_9 : ∀ q' q : Fin 32,
-    (nfaPre ⟨9, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨9, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_10 : ∀ q' q : Fin 32,
-    (nfaPre ⟨10, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨10, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_11 : ∀ q' q : Fin 32,
-    (nfaPre ⟨11, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨11, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_12 : ∀ q' q : Fin 32,
-    (nfaPre ⟨12, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨12, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_13 : ∀ q' q : Fin 32,
-    (nfaPre ⟨13, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨13, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_14 : ∀ q' q : Fin 32,
-    (nfaPre ⟨14, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨14, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_15 : ∀ q' q : Fin 32,
-    (nfaPre ⟨15, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨15, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_16 : ∀ q' q : Fin 32,
-    (nfaPre ⟨16, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨16, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_17 : ∀ q' q : Fin 32,
-    (nfaPre ⟨17, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨17, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_18 : ∀ q' q : Fin 32,
-    (nfaPre ⟨18, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨18, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_19 : ∀ q' q : Fin 32,
-    (nfaPre ⟨19, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨19, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_20 : ∀ q' q : Fin 32,
-    (nfaPre ⟨20, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨20, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_21 : ∀ q' q : Fin 32,
-    (nfaPre ⟨21, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨21, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_22 : ∀ q' q : Fin 32,
-    (nfaPre ⟨22, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨22, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_23 : ∀ q' q : Fin 32,
-    (nfaPre ⟨23, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨23, by omega⟩ r2 = some q') := by decide
-private lemma nfaPre_testBit_24 : ∀ q' q : Fin 32,
-    (nfaPre ⟨24, by omega⟩ q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q ⟨24, by omega⟩ r2 = some q') := by decide
-
+set_option maxHeartbeats 0 in
 private lemma nfaPre_testBit (sym : Fin 25) (q' q : Fin 32) :
     (nfaPre sym q').testBit q.1 = decide (∃ r2 : Fin 8, nfaStep q sym r2 = some q') := by
-  fin_cases sym
-  · exact nfaPre_testBit_0 q' q
-  · exact nfaPre_testBit_1 q' q
-  · exact nfaPre_testBit_2 q' q
-  · exact nfaPre_testBit_3 q' q
-  · exact nfaPre_testBit_4 q' q
-  · exact nfaPre_testBit_5 q' q
-  · exact nfaPre_testBit_6 q' q
-  · exact nfaPre_testBit_7 q' q
-  · exact nfaPre_testBit_8 q' q
-  · exact nfaPre_testBit_9 q' q
-  · exact nfaPre_testBit_10 q' q
-  · exact nfaPre_testBit_11 q' q
-  · exact nfaPre_testBit_12 q' q
-  · exact nfaPre_testBit_13 q' q
-  · exact nfaPre_testBit_14 q' q
-  · exact nfaPre_testBit_15 q' q
-  · exact nfaPre_testBit_16 q' q
-  · exact nfaPre_testBit_17 q' q
-  · exact nfaPre_testBit_18 q' q
-  · exact nfaPre_testBit_19 q' q
-  · exact nfaPre_testBit_20 q' q
-  · exact nfaPre_testBit_21 q' q
-  · exact nfaPre_testBit_22 q' q
-  · exact nfaPre_testBit_23 q' q
-  · exact nfaPre_testBit_24 q' q
+  fin_cases sym <;> decide +revert
 
 private def dfaMask (s : Fin 25) : ℕ :=
-  (if s.1 < 12 then (if s.1 < 6 then (if s.1 < 3 then (if s.1 < 1 then 302252033 else (if s.1 < 2 then 1 else 0)) else (if s.1 < 4 then 262144 else (if s.1 < 5 then 33556480 else 268451872))) else (if s.1 < 9 then (if s.1 < 7 then 134217728 else (if s.1 < 8 then 1082130432 else 33554432)) else (if s.1 < 10 then 536870912 else (if s.1 < 11 then 268435456 else 2048)))) else (if s.1 < 18 then (if s.1 < 15 then (if s.1 < 13 then 16384 else (if s.1 < 14 then 1073741824 else 128)) else (if s.1 < 16 then 8390688 else (if s.1 < 17 then 32768 else 142606336))) else (if s.1 < 21 then (if s.1 < 19 then 2147483648 else (if s.1 < 20 then 32 else 8388608)) else (if s.1 < 23 then (if s.1 < 22 then 8390656 else 8388736) else (if s.1 < 24 then 536903680 else 2147516416)))))
+  ([302252033, 1, 0, 262144, 33556480, 268451872, 134217728, 1082130432, 33554432, 536870912, 268435456, 2048, 16384, 1073741824, 128, 8390688, 32768, 142606336, 2147483648, 32, 8388608, 8390656, 8388736, 536903680, 2147516416] : List ℕ).getD s.1 0
 
 private def dfaTransVal (s : Fin 25) (sym : Fin 25) : ℕ :=
   match s.1 with
@@ -188,85 +113,10 @@ private lemma dfaMask_empty_iff : ∀ s : Fin 25,
 private lemma dfaMask_init : ∀ q : Fin 32,
     (dfaMask ⟨0, by omega⟩).testBit q.1 = true ↔ colUpd 0 ⟨q.1 / 4, by have := q.2; omega⟩ = some (q.1 % 4) := by decide
 
-private lemma dfaTrans_spec_bit_0 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨0, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨0, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_1 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨1, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨1, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_2 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨2, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨2, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_3 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨3, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨3, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_4 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨4, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨4, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_5 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨5, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨5, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_6 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨6, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨6, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_7 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨7, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨7, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_8 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨8, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨8, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_9 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨9, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨9, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_10 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨10, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨10, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_11 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨11, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨11, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_12 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨12, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨12, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_13 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨13, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨13, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_14 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨14, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨14, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_15 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨15, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨15, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_16 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨16, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨16, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_17 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨17, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨17, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_18 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨18, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨18, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_19 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨19, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨19, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_20 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨20, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨20, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_21 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨21, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨21, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_22 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨22, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨22, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_23 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨23, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨23, by omega⟩ q') != 0) := by decide
-private lemma dfaTrans_spec_bit_24 : ∀ s : Fin 25, ∀ q' : Fin 32,
-    (dfaMask (dfaTrans s ⟨24, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨24, by omega⟩ q') != 0) := by decide
-
+set_option maxHeartbeats 0 in
 private lemma dfaTrans_spec_bit (s : Fin 25) (sym : Fin 25) (q' : Fin 32) :
     (dfaMask (dfaTrans s sym)).testBit q'.1 = ((dfaMask s &&& nfaPre sym q') != 0) := by
-  fin_cases sym
-  · exact dfaTrans_spec_bit_0 s q'
-  · exact dfaTrans_spec_bit_1 s q'
-  · exact dfaTrans_spec_bit_2 s q'
-  · exact dfaTrans_spec_bit_3 s q'
-  · exact dfaTrans_spec_bit_4 s q'
-  · exact dfaTrans_spec_bit_5 s q'
-  · exact dfaTrans_spec_bit_6 s q'
-  · exact dfaTrans_spec_bit_7 s q'
-  · exact dfaTrans_spec_bit_8 s q'
-  · exact dfaTrans_spec_bit_9 s q'
-  · exact dfaTrans_spec_bit_10 s q'
-  · exact dfaTrans_spec_bit_11 s q'
-  · exact dfaTrans_spec_bit_12 s q'
-  · exact dfaTrans_spec_bit_13 s q'
-  · exact dfaTrans_spec_bit_14 s q'
-  · exact dfaTrans_spec_bit_15 s q'
-  · exact dfaTrans_spec_bit_16 s q'
-  · exact dfaTrans_spec_bit_17 s q'
-  · exact dfaTrans_spec_bit_18 s q'
-  · exact dfaTrans_spec_bit_19 s q'
-  · exact dfaTrans_spec_bit_20 s q'
-  · exact dfaTrans_spec_bit_21 s q'
-  · exact dfaTrans_spec_bit_22 s q'
-  · exact dfaTrans_spec_bit_23 s q'
-  · exact dfaTrans_spec_bit_24 s q'
+  fin_cases sym <;> decide +revert
 
 private lemma dfaMask_lt : ∀ s : Fin 25, dfaMask s < 2 ^ 32 := by decide
 

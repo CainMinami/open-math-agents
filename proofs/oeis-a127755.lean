@@ -1,23 +1,18 @@
 import OMAStatements.S_oeis_a127755
 import Mathlib
 
-open Matrix in
-theorem OMA.solution : type_of% @OMA.S_oeis_a127755.main := by
-  intro N i j
-  let L : Matrix (Fin (N + 1)) (Fin (N + 1)) ℤ := fun i j => if j.val ≤ i.val ∧ i.val ≤ 2 * j.val then 1 else 0
-  have e : OMA.S_oeis_a127755.triangle N =
-      diagonal (fun i => (i.val.factorial : ℚ)⁻¹) * L.map (Int.castRingHom ℚ) := by
-    ext a b
-    simp [OMA.S_oeis_a127755.triangle, L, Matrix.map]
-  rw [inv_eq_left_inv (B := (L⁻¹).map (Int.castRingHom ℚ) * diagonal fun i => (i.val.factorial : ℚ))]
+open Matrix Nat OMA.S_oeis_a127755
+
+-- triangle = D⁻¹ * U with U a unit lower-triangular integer matrix and D the diagonal denominator matrix, so its inverse is U⁻¹ * D.
+theorem OMA.solution : type_of% @OMA.S_oeis_a127755.main := fun N i j => by
+  let f := algebraMap ℤ ℚ
+  let U := of fun r c : Fin (N + 1) => if c.1 ≤ r ∧ r.1 ≤ 2 * c then (1 : ℤ) else 0
+  have h : IsUnit U.det := by
+    rw [U.det_of_isLowerTriangular fun r c h => if_neg (by simp_all)]
+    simp [U, two_mul]
+  use U⁻¹ i j * factorial j.1
+  rw [inv_eq_left_inv (B := f.mapMatrix U⁻¹ * .diagonal (factorial ·))]
   · simp [mul_diagonal]
-    norm_cast
-    exact ⟨_, rfl⟩
-  rw [e, Matrix.mul_assoc, ← Matrix.mul_assoc (diagonal _), diagonal_mul_diagonal]
-  have h : (L⁻¹ * L).map (Int.castRingHom ℚ) = 1 := by
-    rw [nonsing_inv_mul L]
-    · simp
-    rw [det_of_isLowerTriangular L fun a b h => if_neg (by simp at h; omega)]
-    simp [L, two_mul]
-  rw [Matrix.map_mul] at h
-  simpa [Nat.factorial_ne_zero] using h
+  rw [mul_assoc, show diagonal _ * triangle N = f.mapMatrix U by
+    ext
+    simp [triangle, U, factorial_ne_zero], ← map_mul, U.nonsing_inv_mul h, map_one]

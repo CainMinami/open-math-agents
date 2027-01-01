@@ -1,46 +1,13 @@
 import OMAStatements.S_oeis_a145110
-import Mathlib
 
-/-!
-# A145110: Granvik's conjectured value a(20) = 30 is wrong (a(20) = 31)
+/-! A145110: Granvik's conjectured value a(20) = 30 is wrong (a(20) = 31).
+A closed form for the support of the nonzero determinant terms gives
+a(n) = n - 1 + Σ_{d | n} (τ(d) - 1) for n ≥ 2, which is 31 at n = 20.
+This version works directly with the statement's definitions. It shortens the earlier proof, which was
+adapted from the-omega-institute/trureturing (D5/S3/Arith/GranvikRedhefferSupport.lean,
+Apache License 2.0). -/
 
-Source of the Lean proof: the-omega-institute/trureturing, file(s)
-D5/S3/Arith/GranvikRedhefferSupport.lean at commit
-2f6852af52bff80c0ef75470fe248a9cc2b8e2b6.
-Copyright the trureturing contributors. Used and adapted under the Apache License, Version 2.0
-(http://www.apache.org/licenses/LICENSE-2.0). Changes: imports, options and metadata comments removed, and a final bridge to the statement added.
--/
-
-section
-/-! # Divisor-chain support of the modified Redheffer matrix -/
-
-open Finset
-open scoped BigOperators
-
-namespace D5.S3.Arith.GranvikRedhefferSupport
-
-/-- One-based row and column indices. -/
-abbrev Index (n : ℕ) := ↥(Icc 1 n)
-
-/-- The Möbius variant of the Redheffer matrix, with its last diagonal entry removed. -/
-def B (n : ℕ) : Matrix (Index n) (Index n) ℕ := fun i j =>
-  if (j.1 = 1 ∨ i.1 ∣ j.1) ∧ ¬(i.1 = n ∧ j.1 = n) then 1 else 0
-
-/-- Positions occurring in a nonzero permutation term of the determinant. -/
-noncomputable def contributingPositions (n : ℕ) : Finset (Index n × Index n) := by
-  classical
-  exact univ.filter fun p => ∃ σ : Equiv.Perm (Index n),
-    σ p.1 = p.2 ∧ ∀ k, B n k (σ k) = 1
-
-/-- The size of the union of supports of all nonzero determinant terms. -/
-noncomputable def a (n : ℕ) : ℕ := (contributingPositions n).card
-
-/-- Granvik's twenty conjectured values, in their published order. -/
-def claim : Prop :=
-  a 11 = 11 ∧ a 12 = 23 ∧ a 13 = 13 ∧ a 14 = 18 ∧ a 15 = 19 ∧
-  a 16 = 25 ∧ a 17 = 17 ∧ a 18 = 29 ∧ a 19 = 19 ∧ a 20 = 30 ∧
-  a 21 = 26 ∧ a 22 = 26 ∧ a 23 = 23 ∧ a 24 = 45 ∧ a 25 = 27 ∧
-  a 26 = 30 ∧ a 27 = 32 ∧ a 28 = 39 ∧ a 29 = 29 ∧ a 30 = 48
+open Finset OMA.S_oeis_a145110
 
 private lemma entry_one {n : ℕ} (i j : Index n) :
     B n i j = 1 ↔ (j.1 = 1 ∨ i.1 ∣ j.1) ∧ ¬(i.1 = n ∧ j.1 = n) := by
@@ -57,7 +24,7 @@ private lemma first_column {n : ℕ} (σ : Equiv.Perm (Index n))
     · have heq : (σ last).1 = n :=
         le_antisymm (mem_Icc.mp (σ last).2).2
           (Nat.le_of_dvd (by have := (mem_Icc.mp (σ last).2).1; omega) hd)
-      exact False.elim (hentry.2 ⟨rfl, heq⟩)
+      grind
   exact congrArg Subtype.val (σ.injective (Subtype.ext (hi.trans himage.symm)))
 
 private lemma divisor_invariant {n : ℕ} (σ : Equiv.Perm (Index n))
@@ -82,7 +49,7 @@ private lemma nondivisor_fixed {n : ℕ} (σ : Equiv.Perm (Index n))
     · have hout := mt (divisor_invariant σ hσ j).mpr hj
       have he := (entry_one j (σ j)).mp (hσ j)
       rcases he.1 with h1 | hd
-      · exact False.elim (hout (by rw [h1]; exact one_dvd n))
+      · simp_all
       · simpa [w, hj, hout] using
           Nat.le_of_dvd (by have := (mem_Icc.mp (σ j).2).1; omega) hd
   have heq := (Finset.sum_eq_sum_iff_of_le (fun j _ => hle j)).mp
@@ -100,26 +67,18 @@ private lemma chain_witness {n : ℕ} (hn : 2 ≤ n) (i j : Index n)
   let σ := Equiv.swap first i * Equiv.swap i j * Equiv.swap j last
   have hi := mem_Icc.mp i.2
   have hj := mem_Icc.mp j.2
-  have hij' : i ≠ j := fun h => by have := congrArg Subtype.val h; omega
-  have hilast : i ≠ last := fun h => by have := congrArg Subtype.val h; dsimp [last] at this; omega
-  have hjfirst : j ≠ first := fun h => by have := congrArg Subtype.val h; dsimp [first] at this; omega
-  have hfl : first ≠ last := fun h => by
-    have := congrArg Subtype.val h; dsimp [first, last] at this; omega
-  have hsi : σ i = j := by
-    simp [σ, Equiv.Perm.mul_apply, Equiv.swap_apply_def, hij', hilast,
-      hjfirst, Ne.symm hij']
-  have hsl : σ last = first := by
-    by_cases hjl : j = last
-    · simp [σ, Equiv.Perm.mul_apply, hjl, Equiv.swap_apply_def, Ne.symm hilast]
-    · simp [σ, Equiv.Perm.mul_apply, Equiv.swap_apply_def, Ne.symm hjl, hij',
-        Ne.symm hij', hilast]
+  have hij' : i ≠ j := fun h => by grind
+  have hilast : i ≠ last := fun h => by grind
+  have hjfirst : j ≠ first := fun h => by grind
+  have hfl : first ≠ last := fun h => by grind
+  have hsi : σ i = j := by aesop
+  have hsl : σ last = first := by aesop
   refine ⟨σ, hsi, ?_⟩
   intro k
   have hk := mem_Icc.mp k.2
   apply (entry_one k (σ k)).mpr
   by_cases hkl : k = last
-  · rw [hkl, hsl]
-    exact ⟨Or.inl rfl, by change ¬(n = n ∧ 1 = n); omega⟩
+  · grind
   · have hkn : k.1 ≠ n := fun h => hkl (Subtype.ext h)
     refine ⟨?_, fun h => hkn h.1⟩
     by_cases hki : k = i
@@ -131,13 +90,7 @@ private lemma chain_witness {n : ℕ} (hn : 2 ≤ n) (i j : Index n)
       rw [hkf]
       exact one_dvd _
     by_cases hkj : k = j
-    · have hjl : j ≠ last := by simpa [hkj] using hkl
-      have hs : σ j = last := by
-        rw [show σ j = Equiv.swap first i (Equiv.swap i j last) by
-          simp [σ, Equiv.Perm.mul_apply, Equiv.swap_apply_def, hjl]]
-        simp [Equiv.swap_apply_def, Ne.symm hilast, Ne.symm hfl, hjl.symm]
-      rw [hkj, hs]
-      exact Or.inr hjn
+    · aesop
     · have hs : σ k = k := by
         simp [σ, Equiv.Perm.mul_apply, Equiv.swap_apply_def, hkf, hki, hkj, hkl]
       rw [hs]
@@ -159,8 +112,7 @@ private lemma support_iff {n : ℕ} (hn : 2 ≤ n) (i j : Index n) :
         have hh : (σ i).1 = 1 := by rw [hσij, ← hji]; exact hi
         have := first_column σ hσ i hh
         omega
-      · intro hi
-        exact he.2 ⟨hi, (congrArg Subtype.val hji).symm.trans hi⟩
+      · grind
     · by_cases hj1 : j.1 = 1
       · exact Or.inr (Or.inl ⟨first_column σ hσ i (by simpa [hσij] using hj1), hj1⟩)
       · have hd : i.1 ∣ j.1 := he.1.resolve_left hj1
@@ -181,18 +133,16 @@ private lemma support_iff {n : ℕ} (hn : 2 ≤ n) (i j : Index n) :
       have hk := mem_Icc.mp k.2
       apply (entry_one k _).mpr
       by_cases hkf : k = first
-      · rw [hkf, Equiv.swap_apply_left]
-        exact ⟨Or.inr (one_dvd n), by change ¬(1 = n ∧ n = n); omega⟩
+      · aesop
       by_cases hkl : k = last
-      · rw [hkl, Equiv.swap_apply_right]
-        exact ⟨Or.inl rfl, by change ¬(n = n ∧ 1 = n); omega⟩
+      · grind
       rw [Equiv.swap_apply_of_ne_of_ne hkf hkl]
-      exact ⟨Or.inr (dvd_refl _), fun h => hkl (Subtype.ext h.1)⟩
+      aesop
     rcases h with h | h | h
     · refine ⟨Equiv.swap first last, ?_, hswap⟩
       have hif : i ≠ first := fun e => h.2.1 (congrArg Subtype.val e)
       have hil : i ≠ last := fun e => h.2.2 (congrArg Subtype.val e)
-      simpa [Equiv.swap_apply_of_ne_of_ne hif hil] using (Subtype.ext h.1 : i = j)
+      grind
     · refine ⟨Equiv.swap first last, ?_, hswap⟩
       have hi : i = last := Subtype.ext h.1
       have hj : j = first := Subtype.ext h.2
@@ -207,24 +157,12 @@ private lemma closed_form (n : ℕ) (hn : 2 ≤ n) :
   let edges : Finset (ℕ × ℕ) := n.divisors.biUnion fun d =>
     d.properDivisors.image fun c => (c, d)
   let S : Finset (ℕ × ℕ) := (diag ∪ {(n, 1)}) ∪ edges
-  have mem_diag (x y : ℕ) : (x, y) ∈ diag ↔ x = y ∧ 1 < x ∧ x < n := by
-    simp only [diag, Finset.mem_diag, mem_Ioo]
-    tauto
+  have mem_diag (x y : ℕ) : (x, y) ∈ diag ↔ x = y ∧ 1 < x ∧ x < n := by grind
   have mem_edges (x y : ℕ) :
       (x, y) ∈ edges ↔ x < y ∧ x ∣ y ∧ y ∣ n := by
     constructor
-    · intro h
-      obtain ⟨d, hd, h⟩ := mem_biUnion.mp h
-      obtain ⟨c, hc, h⟩ := mem_image.mp h
-      have hcx : c = x := congrArg Prod.fst h
-      have hdy : d = y := congrArg Prod.snd h
-      subst x
-      subst y
-      exact ⟨(Nat.mem_properDivisors.mp hc).2,
-        (Nat.mem_properDivisors.mp hc).1, (Nat.mem_divisors.mp hd).1⟩
-    · rintro ⟨hxy, hcd, hdn⟩
-      exact mem_biUnion.mpr ⟨y, Nat.mem_divisors.mpr ⟨hdn, hn0⟩,
-        mem_image.mpr ⟨x, Nat.mem_properDivisors.mpr ⟨hcd, hxy⟩, rfl⟩⟩
+    · aesop
+    · aesop
   have mem_S (x y : ℕ) : (x, y) ∈ S ↔
       (x = y ∧ 1 < x ∧ x < n) ∨ (x = n ∧ y = 1) ∨
       (x < y ∧ x ∣ y ∧ y ∣ n) := by
@@ -238,12 +176,10 @@ private lemma closed_form (n : ℕ) (hn : 2 ≤ n) :
       have hi := mem_Icc.mp p.1.2
       have hj := mem_Icc.mp p.2.2
       rcases (support_iff hn p.1 p.2).mp hp with h | h | h
-      · exact Or.inl ⟨h.1, by omega, by omega⟩
+      · omega
       · exact Or.inr (Or.inl h)
       · exact Or.inr (Or.inr h)
-    · intro p hp q hq h
-      exact Prod.ext (Subtype.ext (congrArg Prod.fst h))
-        (Subtype.ext (congrArg Prod.snd h))
+    · grind
     · rintro ⟨x, y⟩ hp
       have hbounds : 1 ≤ x ∧ x ≤ n ∧ 1 ≤ y ∧ y ≤ n := by
         rcases (mem_S x y).mp hp with h | h | h
@@ -260,13 +196,10 @@ private lemma closed_form (n : ℕ) (hn : 2 ≤ n) :
       change (x = y ∧ x ≠ 1 ∧ x ≠ n) ∨
         (x = n ∧ y = 1) ∨ (x < y ∧ x ∣ y ∧ y ∣ n)
       rcases (mem_S x y).mp hp with h | h | h
-      · exact Or.inl ⟨h.1, by omega, by omega⟩
+      · omega
       · exact Or.inr (Or.inl h)
       · exact Or.inr (Or.inr h)
-  have hdiagcard : diag.card = n - 2 := by
-    dsimp only [diag]
-    rw [Finset.diag_card, Nat.card_Ioo]
-    omega
+  have hdiagcard : diag.card = n - 2 := by aesop
   have hedgecard : edges.card = ∑ d ∈ n.divisors, (d.divisors.card - 1) := by
     dsimp only [edges]
     rw [card_biUnion]
@@ -282,13 +215,8 @@ private lemma closed_form (n : ℕ) (hn : 2 ≤ n) :
       intro p hp hq
       obtain ⟨c, hc, hcp⟩ := mem_image.mp hp
       obtain ⟨c', hc', hc'p⟩ := mem_image.mp hq
-      exact hde (congrArg Prod.snd (hcp.trans hc'p.symm))
-  have hdisdiag : Disjoint diag {(n, 1)} := by
-    apply disjoint_left.mpr
-    rintro ⟨x, y⟩ hp hq
-    have h := (mem_diag x y).mp hp
-    have h' := Prod.mk.inj (mem_singleton.mp hq)
-    omega
+      grind
+  have hdisdiag : Disjoint diag {(n, 1)} := by simp_all
   have hdisedges : Disjoint (diag ∪ {(n, 1)}) edges := by
     apply disjoint_left.mpr
     rintro ⟨x, y⟩ hp hq
@@ -305,7 +233,7 @@ private lemma closed_form (n : ℕ) (hn : 2 ≤ n) :
   omega
 
 /-- The published twenty-value list is false: the value at index twenty is 31, not 30. -/
-theorem result : ¬ claim := by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a145110.main) := by
   intro h
   have h20 : a 20 = 30 := h.2.2.2.2.2.2.2.2.2.1
   have hc := closed_form 20 (by norm_num)
@@ -313,11 +241,3 @@ theorem result : ¬ claim := by
     decide
   rw [hcalc] at hc
   omega
-
-end D5.S3.Arith.GranvikRedhefferSupport
-
-end
-
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a145110.main) :=
-  D5.S3.Arith.GranvikRedhefferSupport.result

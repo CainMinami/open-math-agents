@@ -34,6 +34,10 @@ import Mathlib.Tactic.Ring
 import Mathlib.Topology.Algebra.Order.Field
 import Mathlib.Topology.Homeomorph.Lemmas
 import Mathlib.Topology.Instances.Real.Lemmas
+set_option maxHeartbeats 4000000 in
+section
+set_option maxRecDepth 6000 in
+section
 
 /-!
 A counterexample in dimension 30. Start with the simplex with vertices
@@ -49,15 +53,10 @@ namespace ReflexiveCount
 open scoped BigOperators
 open Finset
 
-
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 /-- Row multiplication and transpose multiplication for a matrix of functions. -/
 def dot {K : Type*} [Semiring K] {n : ℕ} (x y : Fin n → K) : K :=
   ∑ i, x i * y i
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 /-- The equations impose equality of the two unknown entries, since all other factors agree. -/
 lemma component_eq {K : Type*} [Field K] {n : ℕ} (a : Fin n)
     (x y c : Fin n → K) (hc : c a ≠ 0)
@@ -75,22 +74,16 @@ lemma component_eq {K : Type*} [Field K] {n : ℕ} (a : Fin n)
   rw [hs] at hdiff
   exact sub_eq_zero.mp ((mul_eq_zero.mp hdiff).resolve_right hc)
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 noncomputable def badRows {K : Type*} [Semiring K] [Fintype K] {n r : ℕ}
     (x : Fin n → K) : Finset (Fin r → Fin n → K) := by
   classical
   exact univ.filter fun M => ∀ j, dot (M j) x = 0
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 noncomputable def badTranspose {K : Type*} [Semiring K] [Fintype K] {n r : ℕ}
     (u : Fin r → K) (y : Fin n → K) : Finset (Fin r → Fin n → K) := by
   classical
   exact univ.filter fun M => ∀ j, dot (fun i => M i j) u = y j
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 lemma mem_badRows {K : Type*} [Semiring K] [Fintype K] {n r : ℕ}
     (x : Fin n → K) (M : Fin r → Fin n → K)
     (h : ∀ j, dot (M j) x = 0) : M ∈ badRows x := by
@@ -99,8 +92,6 @@ lemma mem_badRows {K : Type*} [Semiring K] [Fintype K] {n r : ℕ}
   apply mem_filter.mpr
   exact ⟨mem_univ M, h⟩
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 lemma mem_badTranspose {K : Type*} [Semiring K] [Fintype K] {n r : ℕ}
     (y : Fin n → K) (u : Fin r → K) (M : Fin r → Fin n → K)
     (h : ∀ j, dot (fun i => M i j) u = y j) : M ∈ badTranspose u y := by
@@ -109,8 +100,6 @@ lemma mem_badTranspose {K : Type*} [Semiring K] [Fintype K] {n r : ℕ}
   apply mem_filter.mpr
   exact ⟨mem_univ M, h⟩
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 /-- Matrices vanishing on a fixed nonzero vector inject into matrices with one column removed. -/
 lemma rows_bound {K : Type*} [Field K] [Fintype K] {n r : ℕ}
     (x : Fin (n+1) → K) (hx : x ≠ 0) :
@@ -137,8 +126,6 @@ lemma rows_bound {K : Type*} [Field K] [Fintype K] {n r : ℕ}
       exact component_eq a (A j) (B j) x ha ((h₁ j).trans (h₂ j).symm) (oth j)
     · exact oth j i hi
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 /-- A fixed nonzero multiplier in a transpose equation determines one entire row. -/
 lemma transpose_bound {K : Type*} [Field K] [Fintype K] {n r : ℕ}
     (u : Fin (r+1) → K) (hu : u ≠ 0) (y : Fin n → K) :
@@ -166,30 +153,11 @@ lemma transpose_bound {K : Type*} [Field K] [Fintype K] {n r : ℕ}
         ((h₁ j).trans (h₂ j).symm) (oth j)
     · exact oth j i hi
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 instance : Fact (Nat.Prime 31) := ⟨by decide⟩
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 abbrev K := ZMod 31
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 abbrev Vec := Fin 29 → K
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 abbrev Mat := Fin 14 → Vec
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 abbrev Multipliers := Fin 14 → K
-
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
-lemma card_matrix (r n : ℕ) : Fintype.card (Fin r → Fin n → K) = 31^(r*n) := by
-  simp only [Fintype.card_fun, Fintype.card_fin, ZMod.card, ← pow_mul]
-  rw [Nat.mul_comm]
-
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 /-- A matrix avoids both finite sets in its kernel and transposed range, respectively. -/
 theorem matrix_avoid_general {F : Type*} [Field F] [Fintype F] {r n : ℕ}
     (D E : Finset (Fin (n+1) → F)) (hD : 0 ∉ D) (hE : 0 ∉ E)
@@ -250,8 +218,6 @@ theorem matrix_avoid_general {F : Type*} [Field F] [Fintype F] {r n : ℕ}
         exact mem_biUnion.mpr ⟨(y,u), mem_product.mpr ⟨hy, mem_erase.mpr ⟨hu0, mem_univ _⟩⟩, hB⟩
       exact hM (mem_union_right S1 hU)
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 4000000 in
 theorem matrix_avoid (D E : Finset Vec) (hD : 0 ∉ D) (hE : 0 ∉ E)
     (dCard : D.card ≤ 4^31) (eCard : E.card ≤ 4^31) :
     ∃ M : Mat,
@@ -269,43 +235,22 @@ namespace ReflexiveGrid
 open scoped BigOperators
 open Finset ReflexiveCount
 
-
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 abbrev Index := Fin 31
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 abbrev Small := Fin 29
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 abbrev ZVec := Index → K
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 def incl (i : Small) : Index := i.castSucc.castSucc
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 def q29 : Index := (Fin.last 29).castSucc
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 def q30 : Index := Fin.last 30
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 def primal (z : ZVec) : Vec := fun i => z (incl i) - z q30
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 def dual (z : ZVec) : Vec := fun i => z (incl i) - z q29
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma sum_split {G : Type*} [AddCommMonoid G] (z : Index → G) :
     ∑ i, z i = (∑ i : Small, z (incl i)) + z q29 + z q30 := by
   rw [Fin.sum_univ_castSucc, Fin.sum_univ_castSucc]
   rfl
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma extend_coords (a : ZVec) (b : K) (h : ∀ i : Small, a (incl i) = b)
     (h29 : a q29 = b) (h30 : a q30 = b) : ∀ i : Index, a i = b := by
   intro i
@@ -313,8 +258,6 @@ lemma extend_coords (a : ZVec) (b : K) (h : ∀ i : Small, a (incl i) = b)
   refine Fin.lastCases h29 (fun k => ?_) j
   exact h k
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma equal_residues_primal (z : ZVec) (h : ∑ i, z i = 0) (h0 : primal z = 0) :
     ∀ i, z i = z q30 := by
   have hcoord (i : Small) : z (incl i) = z q30 := by
@@ -333,8 +276,6 @@ lemma equal_residues_primal (z : ZVec) (h : ∑ i, z i = 0) (h0 : primal z = 0) 
     exact add_left_cancel (add_right_cancel (h.trans e.symm))
   exact extend_coords z _ hcoord h29 rfl
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma equal_residues_dual (z : ZVec) (h : ∑ i, z i = 0) (h0 : dual z = 0) :
     ∀ i, z i = z q29 := by
   have hcoord (i : Small) : z (incl i) = z q29 := by
@@ -347,38 +288,11 @@ lemma equal_residues_dual (z : ZVec) (h : ∑ i, z i = 0) (h0 : dual z = 0) :
   have e := congrArg (fun x : K => x * z q29) eq
   rw [zero_mul, add_mul, add_mul, one_mul] at e
   exact extend_coords z _ hcoord rfl (add_left_cancel (h.trans e.symm))
-
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
-lemma pairing (x y : ZVec) (hx : ∑ i, x i = 0) (hy : ∑ i, y i = 0) :
-    dot (primal x) (dual y) = ∑ i, x i * y i := by
-  rw [sum_split] at hx hy ⊢
-  have hx' : ∑ i : Small, x (incl i) = -x q29 - x q30 := by
-    calc
-      _ = ((∑ i : Small, x (incl i)) + x q29 + x q30) - x q29 - x q30 := by ring
-      _ = _ := by rw [hx]; ring
-  have hy' : ∑ i : Small, y (incl i) = -y q29 - y q30 := by
-    calc
-      _ = ((∑ i : Small, y (incl i)) + y q29 + y q30) - y q29 - y q30 := by ring
-      _ = _ := by rw [hy]; ring
-  simp only [dot, primal, dual, mul_sub, sub_mul, sum_sub_distrib,
-    ← sum_mul, ← mul_sum, hx', hy', sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
-  have c : (31 : K) * x q30 * y q29 = 0 := by
-    have h : (31 : K) = 0 := by decide
-    rw [h, zero_mul, zero_mul]
-  linear_combination c
-
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 /-- Composition with total 31, before reduction modulo 31. -/
 abbrev Composition := { a : Index → ℕ // ∑ i, a i = 31 }
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 noncomputable def bag (a : Index → ℕ) : Multiset Index := ∑ i, Multiset.replicate (a i) i
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma bag_card (a : Index → ℕ) : (bag a).card = ∑ i, a i := by
   classical
   unfold bag
@@ -389,8 +303,6 @@ lemma bag_card (a : Index → ℕ) : (bag a).card = ∑ i, a i := by
   | empty => simp
   | insert i s hi ih => simp [sum_insert, hi, Multiset.card_add, ih]
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma bag_count (a : Index → ℕ) (j : Index) : (bag a).count j = a j := by
   classical
   unfold bag
@@ -402,67 +314,47 @@ lemma bag_count (a : Index → ℕ) (j : Index) : (bag a).count j = a j := by
   | empty => simp
   | insert i s hi ih => simp only [sum_insert hi, Multiset.count_add, Multiset.count_replicate, ih]
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 noncomputable def nonzeroImage {A Y : Type*} [Fintype A] [Zero Y] (f : A → Y) :
     Finset Y := by
   classical
   exact (univ.image f).erase 0
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma mem_nonzeroImage {A Y : Type*} [Fintype A] [Zero Y] (f : A → Y) (a : A)
     (h : f a ≠ 0) : f a ∈ nonzeroImage f := by
   classical
   unfold nonzeroImage
   exact mem_erase.mpr ⟨h, mem_image.mpr ⟨a, mem_univ a, rfl⟩⟩
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma card_nonzeroImage {A Y : Type*} [Fintype A] [Zero Y] (f : A → Y) :
     (nonzeroImage f).card ≤ Fintype.card A := by
   classical
   unfold nonzeroImage
   exact card_erase_le.trans (card_image_le.trans_eq card_univ)
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 noncomputable def getVec (f : ZVec → Vec) (s : Sym Index 31) : Vec :=
   f (fun i => ((s.val.count i : ℕ) : K))
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 noncomputable def bad (f : ZVec → Vec) : Finset Vec := nonzeroImage (getVec f)
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma notMem_bad_zero (f : ZVec → Vec) : 0 ∉ bad f := by
   classical
   simp [bad, nonzeroImage]
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma card_bad (f : ZVec → Vec) : (bad f).card ≤ 4^31 := by
   have hn : Fintype.card (Sym Index 31) ≤ 4^31 := by
     rw [Sym.card_sym_eq_choose]
     decide
   exact (card_nonzeroImage (getVec f)).trans hn
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 noncomputable def enc (a : Composition) : Sym Index 31 :=
   ⟨bag a.val, (bag_card _).trans a.prop⟩
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma counts_enc (a : Composition) : (fun i => ((enc a).val.count i : K)) =
     (fun i => (a.val i : K)) := by
   funext i
   change ((bag a.val).count i : K) = (a.val i : K)
   rw [bag_count]
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma mem_bad {f : ZVec → Vec} (a : Composition)
     (h : f (fun i => (a.val i : K)) ≠ 0) :
     f (fun i => (a.val i : K)) ∈ bad f := by
@@ -472,8 +364,6 @@ lemma mem_bad {f : ZVec → Vec} (a : Composition)
   have hp : getVec f (enc a) ∈ bad f := mem_nonzeroImage (getVec f) (enc a) hneq
   exact hh ▸ hp
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma composition_terminal (a : Composition) (c : K)
     (hc : ∀ i, (a.val i : K) = c) :
     (∀ i, a.val i = 1) ∨ ∃ j, ∀ i, a.val i = if i = j then 31 else 0 := by
@@ -513,8 +403,6 @@ lemma composition_terminal (a : Composition) (c : K)
     have hh : 31*c.val = 31 := by simpa [ha] using hsum
     exact fun i => (ha i).trans (by omega)
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma primal_terminal (a : Composition) (h : primal (fun i => (a.val i : K)) = 0) :
     (∀ i, a.val i = 1) ∨ ∃ j, ∀ i, a.val i = if i = j then 31 else 0 := by
   have hsum : ∑ i, (a.val i : K) = 0 := by
@@ -522,8 +410,6 @@ lemma primal_terminal (a : Composition) (h : primal (fun i => (a.val i : K)) = 0
     decide
   exact composition_terminal a _ (equal_residues_primal _ hsum h)
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 lemma dual_terminal (a : Composition) (h : dual (fun i => (a.val i : K)) = 0) :
     (∀ i, a.val i = 1) ∨ ∃ j, ∀ i, a.val i = if i = j then 31 else 0 := by
   have hsum : ∑ i, (a.val i : K) = 0 := by
@@ -531,8 +417,6 @@ lemma dual_terminal (a : Composition) (h : dual (fun i => (a.val i : K)) = 0) :
     decide
   exact composition_terminal a _ (equal_residues_dual _ hsum h)
 
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 3000000 in
 theorem choose_matrix :
     ∃ M : Mat,
       (∀ a : Composition, (∀ j, dot (M j) (primal (fun i => (a.val i : K))) = 0) →
@@ -747,7 +631,6 @@ theorem mem_toLattice {d : ℕ} (L : Submodule ℤ (Fin d → ℤ)) (p : ℤ) (h
   · rintro ⟨z, rfl⟩
     exact ⟨_, toLattice_int L p hp hL z⟩
 
-
 /-- Pull a pairing back from the primal lattice basis and use its standard dual coordinates. -/
 noncomputable def dualLinear {d : ℕ}
     (e : (Fin d → ℝ) ≃ₗ[ℝ] (Fin d → ℝ))
@@ -836,7 +719,6 @@ theorem polar_transport {d : ℕ}
     have h := hw (e.symm x) ⟨x, hx, rfl⟩
     rwa [← hy, primal_dual_pair e B hB] at h
 
-
 /-- Standard coordinate bilinear form. -/
 def stdDot {d : ℕ} : LinearMap.BilinForm ℝ (Fin d → ℝ) where
   toFun x :=
@@ -915,33 +797,6 @@ theorem stdPolar_transport {d : ℕ}
 end ReflexiveLattice
 
 namespace ReflexiveLattice
-
-theorem convexHull_integerPt {d : ℕ} {P : Set (Fin d → ℝ)}
-    (hPf : P.Finite) (hP : ∀ x ∈ P, integerPt x) :
-    ∃ S : Finset (Fin d → ℤ), convexHull ℝ P = convexHull ℝ (castVec d '' (S : Set _)) := by
-  classical
-  have hh : ∀ x : P, ∃ z : Fin d → ℤ, castVec d z = (x : Fin d → ℝ) := fun x => hP x x.property
-  choose z hz using hh
-  let _ : Fintype P := hPf.fintype
-  let S := Finset.univ.image z
-  refine ⟨S, congrArg (convexHull ℝ) ?_⟩
-  ext y
-  constructor
-  · intro hy
-    exact ⟨z ⟨y, hy⟩, Finset.mem_image.mpr ⟨⟨y, hy⟩, Finset.mem_univ _, rfl⟩, hz _⟩
-  · rintro ⟨w, hw, rfl⟩
-    obtain ⟨x, -, rfl⟩ := Finset.mem_image.mp (show w ∈ Finset.univ.image z from hw)
-    rw [hz]
-    exact x.property
-
-theorem image_convexHull_integerPt {d : ℕ} (e : (Fin d → ℝ) ≃ₗ[ℝ] (Fin d → ℝ))
-    {P : Set (Fin d → ℝ)} (hPf : P.Finite) (hP : ∀ x ∈ P, integerPt (e x)) :
-    ∃ S : Finset (Fin d → ℤ), e '' convexHull ℝ P = convexHull ℝ (castVec d '' (S : Set _)) := by
-  change ∃ S : Finset (Fin d → ℤ),
-    e.toLinearMap '' convexHull ℝ P = convexHull ℝ (castVec d '' (S : Set _))
-  rw [LinearMap.image_convexHull]
-  exact convexHull_integerPt (hPf.image _) (fun _ ⟨x, hx, h⟩ => h ▸ hP x hx)
-
 theorem continuous_fin_linear {d : ℕ} (f : (Fin d → ℝ) →ₗ[ℝ] (Fin d → ℝ)) :
     Continuous f := by
   refine continuous_pi fun i => ?_
@@ -965,79 +820,6 @@ theorem zero_mem_interior_image_iff {d : ℕ} (e : (Fin d → ℝ) ≃ₗ[ℝ] (
     exact he ▸ hx
   · intro h
     exact ⟨0, h, e.map_zero⟩
-
-
-/-- If a finite hull's vertices lie in a chosen scaled lattice, its image in the chosen lattice
-basis is the convex hull of finitely many integer points. -/
-theorem primal_hull {d : ℕ} (L : Submodule ℤ (Fin d → ℤ)) (p : ℤ) (hp : p ≠ 0)
-    (hL : ∀ z : Fin d → ℤ, p • z ∈ L) {V : Set (Fin d → ℝ)}
-    (hV : V.Finite)
-    (hI : ∀ x ∈ V, ∃ z : L, (fun i => (z.val i : ℝ) / (p : ℝ)) = x) :
-    ∃ S : Finset (Fin d → ℤ),
-      (toLattice L p hp hL).symm '' convexHull ℝ V = convexHull ℝ (castVec d '' (S : Set _)) :=
-  image_convexHull_integerPt _ hV (fun x hx => (mem_scaledLattice_iff_coord L p hp hL x).mp (hI x hx))
-
-/-- If a polar's finitely many generating points lie in the dual lattice, the polar in standard
-primal coordinates is the convex hull of finitely many integer points. -/
-theorem polar_hull {d : ℕ} (L : Submodule ℤ (Fin d → ℤ)) (p : ℤ) (hp : p ≠ 0)
-    (hL : ∀ z : Fin d → ℤ, p • z ∈ L) (P V : Set (Fin d → ℝ))
-    (hV : V.Finite)
-    (hHull : {y | ∀ x ∈ P, (∑ i, x i * y i) ≤ 1} = convexHull ℝ V)
-    (hI : ∀ y ∈ V, ∀ z : L, ∃ m : ℤ, (m : ℝ) = ∑ i, ((z.val i : ℝ) / (p : ℝ)) * y i) :
-    ∃ S : Finset (Fin d → ℤ),
-      {w | ∀ u ∈ (toLattice L p hp hL).symm '' P, (∑ i, u i * w i) ≤ 1} =
-        convexHull ℝ (castVec d '' (S : Set _)) := by
-  rw [← stdPolar_transport, hHull]
-  exact image_convexHull_integerPt _ hV (fun y hy => (dual_scaledLattice_iff_coord L p hp hL y).mp (hI y hy))
-
-theorem primal_terminal_transport {d : ℕ} (L : Submodule ℤ (Fin d → ℤ)) (p : ℤ) (hp : p ≠ 0)
-    (hL : ∀ z : Fin d → ℤ, p • z ∈ L) (P V : Set (Fin d → ℝ))
-    (hV : ∀ x ∈ P, (∃ z : L, (fun i => (z.val i : ℝ) / (p : ℝ)) = x) → x = 0 ∨ x ∈ V) :
-    ∀ x ∈ (toLattice L p hp hL).symm '' P, integerPt x →
-      x = 0 ∨ x ∈ (toLattice L p hp hL).symm '' V := by
-  rintro _ ⟨x, hx, rfl⟩ hI
-  rcases hV x hx ((mem_scaledLattice_iff_coord L p hp hL x).mpr hI) with rfl | hv
-  · simp
-  · exact Or.inr ⟨x, hv, rfl⟩
-
-theorem dual_terminal_transport {d : ℕ} (L : Submodule ℤ (Fin d → ℤ)) (p : ℤ) (hp : p ≠ 0)
-    (hL : ∀ z : Fin d → ℤ, p • z ∈ L) (P V : Set (Fin d → ℝ))
-    (hV : ∀ y, (∀ x ∈ P, (∑ i, x i * y i) ≤ 1) →
-      (∀ z : L, ∃ m : ℤ, (m : ℝ) = ∑ i, ((z.val i : ℝ) / (p : ℝ)) * y i) → y = 0 ∨ y ∈ V) :
-    ∀ y ∈ {w | ∀ u ∈ (toLattice L p hp hL).symm '' P, (∑ i, u i * w i) ≤ 1}, integerPt y →
-      y = 0 ∨ y ∈ dualEquiv (toLattice L p hp hL) stdDot stdDot_sep '' V := by
-  rw [← stdPolar_transport]
-  rintro _ ⟨y, hy, rfl⟩ hI
-  rcases hV y hy ((dual_scaledLattice_iff_coord L p hp hL y).mpr hI) with rfl | hv
-  · simp
-  · exact Or.inr ⟨y, hv, rfl⟩
-
-
-def stdPolar {d : ℕ} (P : Set (Fin d → ℝ)) : Set (Fin d → ℝ) :=
-  {y | ∀ x ∈ P, (∑ i, x i * y i) ≤ 1}
-
-theorem bipolar_transport {d : ℕ}
-    (e : (Fin d → ℝ) ≃ₗ[ℝ] (Fin d → ℝ)) (P : Set (Fin d → ℝ)) :
-    stdPolar (stdPolar (e.symm '' P)) = e.symm '' stdPolar (stdPolar P) := by
-  have he : dualEquiv e stdDot stdDot_sep '' stdPolar P = stdPolar (e.symm '' P) :=
-    stdPolar_transport e P
-  have hpair (x y : Fin d → ℝ) :
-      (∑ i, dualEquiv e stdDot stdDot_sep y i * e.symm x i) = ∑ i, y i * x i := by
-    simpa only [stdDot_apply, mul_comm] using primal_dual_pair e stdDot stdDot_sep x y
-  ext z
-  rw [← he]
-  constructor
-  · intro hz
-    refine ⟨e z, ?_, e.symm_apply_apply z⟩
-    intro y hy
-    have h := hz (dualEquiv e stdDot stdDot_sep y) ⟨y, hy, rfl⟩
-    change (∑ i, dualEquiv e stdDot stdDot_sep y i * z i) ≤ 1 at h
-    rw [← e.symm_apply_apply z, hpair] at h
-    exact h
-  · rintro ⟨x, hx, rfl⟩ _ ⟨y, hy, rfl⟩
-    rw [hpair]
-    exact hx y hy
-
 end ReflexiveLattice
 
 namespace ReflexiveLattice
@@ -1156,28 +938,20 @@ end ReflexiveLattice
 namespace ReflexiveLattice
 open scoped BigOperators
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 def primalVertex (j : Fin 31) (i : I) : ℝ :=
   (if j = i.castSucc then 1 else 0) - (if j = Fin.last 30 then 1 else 0)
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 @[simp] theorem primalVertex_last (i : I) : primalVertex (Fin.last 30) i = -1 := by
   unfold primalVertex
   rw [if_neg (Fin.castSucc_ne_last i).symm, if_pos rfl]
   norm_num
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 @[simp] theorem primalVertex_castSucc (i j : I) :
     primalVertex i.castSucc j = if i = j then 1 else 0 := by
   unfold primalVertex
   rw [if_neg (Fin.castSucc_ne_last i), sub_zero]
   simp only [Fin.castSucc_inj]
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem primalVertex_range :
     Set.range primalVertex = Set.range (fun s : Option I =>
       s.elim (fun _ : I => (-1 : ℝ)) (fun i j => if i = j then 1 else 0)) := by
@@ -1201,23 +975,9 @@ theorem primalVertex_range :
       refine ⟨k.castSucc, ?_⟩
       ext i
       simp only [Option.elim_some, primalVertex_castSucc]
-
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
-theorem primalVertex_integerPt (j : Fin 31) : integerPt (primalVertex j) := by
-  refine ⟨fun i => (if j = i.castSucc then 1 else 0) - (if j = Fin.last 30 then 1 else 0), ?_⟩
-  ext i
-  unfold primalVertex
-  simp only [castVec_apply, Int.cast_sub]
-  split <;> split <;> norm_num
-
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 def primalRegion : Set (I → ℝ) :=
   {x | (∀ i, 0 ≤ 31 * x i + 1 - ∑ j, x j) ∧ 0 ≤ 1 - ∑ j, x j}
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem vertex_in_primalRegion (j : Fin 31) : primalVertex j ∈ primalRegion := by
   refine Fin.lastCases ?_ (fun q => ?_) j
   · have hs (i : I) : primalVertex (Fin.last 30) i = -1 := primalVertex_last i
@@ -1237,8 +997,6 @@ theorem vertex_in_primalRegion (j : Fin 31) : primalVertex j ∈ primalRegion :=
       by_cases h : q = i <;> norm_num [hs, h]
     · norm_num
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem convex_primalRegion : Convex ℝ primalRegion := by
   intro x hx y hy a b ha hb hab
   rcases hx with ⟨hxi, hxs⟩
@@ -1254,29 +1012,19 @@ theorem convex_primalRegion : Convex ℝ primalRegion := by
     have h2 := mul_nonneg hb hys
     nlinarith
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem hull_subset_primalRegion :
     convexHull ℝ (Set.range primalVertex) ⊆ primalRegion :=
   convexHull_min (fun _ ⟨j, hj⟩ => hj ▸ vertex_in_primalRegion j) convex_primalRegion
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 def gridAlpha (b : I → ℤ) (t : ℤ) : Fin 31 → ℤ :=
   Fin.lastCases (1 - t) (fun i => b i + 1 - t)
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 @[simp] theorem gridAlpha_castSucc (b : I → ℤ) (t : ℤ) (i : I) :
     gridAlpha b t i.castSucc = b i + 1 - t := Fin.lastCases_castSucc _
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 @[simp] theorem gridAlpha_last (b : I → ℤ) (t : ℤ) :
     gridAlpha b t (Fin.last 30) = 1 - t := Fin.lastCases_last
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem gridAlpha_sum (b : I → ℤ) (t : ℤ) (ht : ∑ i, b i = 31 * t) :
     ∑ i, gridAlpha b t i = 31 := by
   rw [Fin.sum_univ_castSucc]
@@ -1285,8 +1033,6 @@ theorem gridAlpha_sum (b : I → ℤ) (t : ℤ) (ht : ∑ i, b i = 31 * t) :
   rw [ht]
   ring
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem gridAlpha_nonneg (b : I → ℤ) (t : ℤ) (ht : ∑ i, b i = 31 * t)
     (h : (fun i => (b i : ℝ) / 31) ∈ primalRegion) (i : Fin 31) :
     0 ≤ gridAlpha b t i := by
@@ -1306,18 +1052,12 @@ theorem gridAlpha_nonneg (b : I → ℤ) (t : ℤ) (ht : ∑ i, b i = 31 * t)
     have hreal : 0 ≤ (b j : ℝ) + 1 - (t : ℝ) := by linarith
     exact_mod_cast hreal
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 def composition (b : I → ℤ) (t : ℤ) : Fin 31 → ℕ := fun i => (gridAlpha b t i).toNat
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem composition_cast (b : I → ℤ) (t : ℤ) (ht : ∑ i, b i = 31 * t)
     (h : (fun i => (b i : ℝ) / 31) ∈ primalRegion) (i : Fin 31) :
     (composition b t i : ℤ) = gridAlpha b t i := Int.toNat_of_nonneg (gridAlpha_nonneg b t ht h i)
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem composition_sum (b : I → ℤ) (t : ℤ) (ht : ∑ i, b i = 31 * t)
     (h : (fun i => (b i : ℝ) / 31) ∈ primalRegion) : ∑ i, composition b t i = 31 := by
   have h' : (↑(∑ i, composition b t i) : ℤ) = (31 : ℤ) := by
@@ -1326,16 +1066,12 @@ theorem composition_sum (b : I → ℤ) (t : ℤ) (ht : ∑ i, b i = 31 * t)
     exact gridAlpha_sum b t ht
   exact_mod_cast h'
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 theorem composition_diff (b : I → ℤ) (t : ℤ) (ht : ∑ i, b i = 31 * t)
     (h : (fun i => (b i : ℝ) / 31) ∈ primalRegion) (i : I) :
     (composition b t i.castSucc : ℤ) - (composition b t (Fin.last 30) : ℤ) = b i := by
   simp only [composition_cast b t ht h, gridAlpha_castSucc, gridAlpha_last]
   ring
 
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
 /-- Extract a composition from the b/31 point, apply the modular certificate, and classify it
 as zero or a standard simplex vertex. The certificate hypothesis is exactly the primal clause
 of `ReflexiveGrid.choose_matrix` with its subtype expanded. -/
@@ -1383,17 +1119,6 @@ theorem primal_terminal_raw {r : ℕ} (M : Fin r → J → K)
       norm_num
     · simp only [if_neg hki, if_neg (Ne.symm hki), if_neg hk0, if_neg (Ne.symm hk0)]
       norm_num
-
-set_option maxHeartbeats 2400000 in
-set_option maxRecDepth 4000 in
-theorem primal_terminal_on_hull {r : ℕ} (M : Fin r → J → K)
-    (hM : ∀ a : Fin 31 → ℕ, (∑ i, a i) = 31 →
-      (∀ j, ∑ i : J, M j i * ((a i.castSucc.castSucc : K) - (a (Fin.last 30) : K)) = 0) →
-      (∀ i, a i = 1) ∨ ∃ k, ∀ i, a i = if i = k then 31 else 0)
-    (x : I → ℝ) (hR : x ∈ convexHull ℝ (Set.range primalVertex)) (hx : scaled M x) :
-    x = 0 ∨ x ∈ Set.range primalVertex :=
-  primal_terminal_raw M hM x (hull_subset_primalRegion hR) hx
-
 end ReflexiveLattice
 
 namespace ReflexiveSimplex
@@ -1641,7 +1366,6 @@ theorem extra_polar_point {d : ℕ} (i j : Fin d) (hij : i ≠ j) :
         simp [dualVert, basis, hik] at hh
         exact (Nat.ne_of_gt hdim) hh
 
-
 def basisInt {d : ℕ} (i : Fin d) : Fin d → ℤ := fun j => if i = j then 1 else 0
 
 def primalInt {d : ℕ} (i : Option (Fin d)) : Fin d → ℤ :=
@@ -1671,7 +1395,6 @@ def realCast {d : ℕ} (x : Fin d → ℤ) : Pt d := fun i => (x i : ℝ)
     rw [← cast_basisInt i]
     rfl
 
-
 theorem simplex_int_hull (d : ℕ) :
     simplex d = convexHull ℝ (realCast '' (Set.range (primalInt (d := d)))) := by
   rw [simplex, ← Set.range_comp]
@@ -1685,7 +1408,6 @@ theorem polar_int_hull (d : ℕ) :
   congr 1
   ext y
   simp [Function.comp_def]
-
 
 end ReflexiveSimplex
 
@@ -1839,10 +1561,6 @@ theorem dual_isLatticePolytope (d : ℕ) : IsLatticePolytope (polar (simplex d))
   refine ⟨Finset.univ.image dualInt, ?_⟩
   rw [polar_int_hull, Finset.coe_image, Finset.coe_univ, Set.image_univ]
   rfl
-
-def standardReflexive (d : ℕ) : Reflexive d :=
-  ⟨simplex d, standard_isLatticePolytope d, zero_interior d, dual_isLatticePolytope d⟩
-
 def dualReflexive (d : ℕ) : Reflexive d :=
   ⟨polar (simplex d), dual_isLatticePolytope d, dual_zero_interior d,
     show IsLatticePolytope (polar (polar (simplex d))) from
@@ -1884,33 +1602,19 @@ namespace ReflexiveDualGrid
 open scoped BigOperators
 open Finset
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 abbrev K := ZMod 31
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 abbrev IntPoint := Fin 30 → ℤ
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 abbrev RealPoint := Fin 30 → ℝ
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 def dot {n : ℕ} {R : Type*} [CommSemiring R] (a b : Fin n → R) : R := ∑ i, a i * b i
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 def admissible {r : ℕ} (M : Fin r → Fin 29 → K) (b : IntPoint) : Prop :=
   ((∑ i, b i : ℤ) : K) = 0 ∧ ∀ j, dot (M j) (fun i => ((b i.castSucc : ℤ) : K)) = 0
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 def pairsIntegral {r : ℕ} (M : Fin r → Fin 29 → K) (y : RealPoint) : Prop :=
   ∀ b : IntPoint, admissible M b →
     ∃ c : ℤ, (∑ i, ((b i : ℤ) : ℝ) / 31 * y i) = (c : ℝ)
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 lemma pairsIntegral_integer {r : ℕ} (M : Fin r → Fin 29 → K) (y : RealPoint)
     (hy : pairsIntegral M y) : ∃ a : IntPoint, ∀ i, y i = (a i : ℝ) := by
   classical
@@ -1933,23 +1637,15 @@ lemma pairsIntegral_integer {r : ℕ} (M : Fin r → Fin 29 → K) (y : RealPoin
   refine ⟨a, ?_⟩
   simpa [b, ite_div, ite_mul] using ha
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 def liftVec (x : Fin 29 → K) : IntPoint :=
   Fin.lastCases (-(∑ i, (x i).val : ℤ)) (fun i => ((x i).val : ℤ))
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 @[simp] lemma liftVec_castSucc (x : Fin 29 → K) (i : Fin 29) :
     liftVec x i.castSucc = ((x i).val : ℤ) := Fin.lastCases_castSucc _
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 @[simp] lemma liftVec_last (x : Fin 29 → K) :
     liftVec x (Fin.last 29) = -(∑ i, (x i).val : ℤ) := Fin.lastCases_last
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 lemma liftVec_admissible {r : ℕ} (M : Fin r → Fin 29 → K)
     (x : Fin 29 → K) (hx : ∀ j, dot (M j) x = 0) : admissible M (liftVec x) := by
   constructor
@@ -1958,8 +1654,6 @@ lemma liftVec_admissible {r : ℕ} (M : Fin r → Fin 29 → K)
   · intro j
     simpa only [dot, liftVec_castSucc, Int.cast_natCast, ZMod.natCast_zmod_val] using hx j
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 lemma vanishes_on_kernel {r : ℕ} (M : Fin r → Fin 29 → K)
     (y : RealPoint) (hy : pairsIntegral M y) (a : IntPoint)
     (ha : ∀ i, y i = (a i : ℝ)) (x : Fin 29 → K)
@@ -1997,23 +1691,15 @@ end ReflexiveDualGrid
 namespace ReflexiveDualGrid
 open Finset
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 def compositionInt (a : IntPoint) : Fin 31 → ℤ :=
   Fin.lastCases (1 + ∑ i, a i) (fun i => 1 - a i)
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 @[simp] lemma compositionInt_castSucc (a : IntPoint) (i : Fin 30) :
     compositionInt a i.castSucc = 1 - a i := Fin.lastCases_castSucc _
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 @[simp] lemma compositionInt_last (a : IntPoint) :
     compositionInt a (Fin.last 30) = 1 + ∑ i, a i := Fin.lastCases_last
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 lemma compositionInt_nonneg (a : IntPoint) (ha : ∀ i, a i ≤ 1)
     (hs : -1 ≤ ∑ i, a i) (j : Fin 31) : 0 ≤ compositionInt a j := by
   refine Fin.lastCases ?_ (fun i => ?_) j
@@ -2023,16 +1709,12 @@ lemma compositionInt_nonneg (a : IntPoint) (ha : ∀ i, a i ≤ 1)
     rw [compositionInt_castSucc]
     omega
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 lemma compositionInt_sum (a : IntPoint) : (∑ i, compositionInt a i) = 31 := by
   rw [Fin.sum_univ_castSucc]
   simp only [compositionInt_castSucc, compositionInt_last, sum_sub_distrib,
     sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one]
   omega
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 def compositionNat (a : IntPoint) (ha : ∀ i, a i ≤ 1)
     (hs : -1 ≤ ∑ i, a i) :
     { z : Fin 31 → ℕ // ∑ i, z i = 31 } :=
@@ -2043,15 +1725,11 @@ def compositionNat (a : IntPoint) (ha : ∀ i, a i ≤ 1)
       Int.toNat_of_nonneg (compositionInt_nonneg a ha hs i)
     exact_mod_cast (show (∑ i, ((compositionInt a i).toNat : ℤ)) = 31 by simpa [hc] using h)⟩
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 lemma compositionNat_cast (a : IntPoint) (ha : ∀ i, a i ≤ 1)
     (hs : -1 ≤ ∑ i, a i) (j : Fin 31) :
     ((compositionNat a ha hs).val j : ℤ) = compositionInt a j :=
   Int.toNat_of_nonneg (compositionInt_nonneg a ha hs j)
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 lemma compositionNat_reduction (a : IntPoint) (ha : ∀ i, a i ≤ 1)
     (hs : -1 ≤ ∑ i, a i) (i : Fin 29) :
       ((compositionNat a ha hs).val i.castSucc.castSucc : K) -
@@ -2063,8 +1741,6 @@ lemma compositionNat_reduction (a : IntPoint) (ha : ∀ i, a i ≤ 1)
   rw [h1, h2]
   ring
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 lemma compositionNat_back (a : IntPoint) (ha : ∀ i, a i ≤ 1)
     (hs : -1 ≤ ∑ i, a i) (y : RealPoint) (hy : ∀ i, y i = (a i : ℝ))
     (ht : (∀ i, (compositionNat a ha hs).val i = 1) ∨
@@ -2108,8 +1784,6 @@ end ReflexiveDualGrid
 
 namespace ReflexiveDualGrid
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
 theorem dual_terminal_of_forbidden {r : ℕ} (M : Fin r → Fin 29 → K)
     (hterm : ∀ z : {a : Fin 31 → ℕ // ∑ i, a i = 31},
       (∀ x : Fin 29 → K, (∀ j, dot (M j) x = 0) →
@@ -2133,46 +1807,8 @@ theorem dual_terminal_of_forbidden {r : ℕ} (M : Fin r → Fin 29 → K)
 
 end ReflexiveDualGrid
 
-
 namespace ReflexiveDualGrid
 open Finset
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
-lemma sum_admissible_dvd {r : ℕ} {M : Fin r → Fin 29 → K} {b : IntPoint}
-    (hb : admissible M b) : (31 : ℤ) ∣ ∑ i, b i :=
-  (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp hb.1
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
-lemma sum_scaled_admissible {r : ℕ} {M : Fin r → Fin 29 → K} {b : IntPoint}
-    (hb : admissible M b) : ∃ c : ℤ, (∑ i, (b i : ℝ) / 31) = (c : ℝ) := by
-  obtain ⟨c, hc⟩ := sum_admissible_dvd hb
-  refine ⟨c, ?_⟩
-  have hcr : (∑ i, (b i : ℝ)) = 31 * (c : ℝ) := by exact_mod_cast hc
-  simp only [div_eq_mul_inv, ← sum_mul, hcr]
-  ring
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
-lemma pairsIntegral_ones {r : ℕ} (M : Fin r → Fin 29 → K) :
-    pairsIntegral M (fun _ => 1) := by
-  intro b hb
-  simpa only [mul_one] using sum_scaled_admissible hb
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4000 in
-lemma pairsIntegral_corner {r : ℕ} (M : Fin r → Fin 29 → K) (j : Fin 30) :
-    pairsIntegral M (fun i => if i = j then -30 else 1) := by
-  classical
-  intro b hb
-  obtain ⟨c,hc⟩ := sum_scaled_admissible hb
-  refine ⟨c-b j, ?_⟩
-  have he (i : Fin 30) : (b i : ℝ) / 31 * (if i = j then -30 else 1) =
-      (b i : ℝ) / 31 - if i = j then (b i : ℝ) else 0 := by
-    split_ifs <;> ring
-  simp [he, sum_sub_distrib, hc]
-
 end ReflexiveDualGrid
 
 namespace ReflexiveDualGrid

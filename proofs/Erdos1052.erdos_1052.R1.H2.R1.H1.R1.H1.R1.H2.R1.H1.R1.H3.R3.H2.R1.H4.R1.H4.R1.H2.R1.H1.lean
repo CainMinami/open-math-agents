@@ -1,4 +1,9 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R1_H3_R3_H2_R1_H4_R1_H4_R1_H2_R1
+set_option maxRecDepth 32768 in
+section
+set_option maxHeartbeats 6000000 in
+section
+
 
 /-! Eight prime indices are incompatible with the exact 61,71,127 residual equation.
 The proof follows divisors of the whole cyclotomic quotient. At 739 and 2029
@@ -78,262 +83,144 @@ end OMA.Eleven47Pratt
 namespace OMA.Eleven47Certs
 open OMA.Eleven47Pratt
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c2 : Nat.Prime 2 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a114784.R1.H2.R1.H1.lean (proof of this lemma)
+theorem c2 : Nat.Prime 2 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c3 : Nat.Prime 3 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/arxiv-2609.01367.lean (proof of this lemma)
+theorem c3 : Nat.Prime 3 := by decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c5 : Nat.Prime 5 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos64.erdos_64.R1.H1.R1.H1.R1.H2.R3.H1.R2.H1.R1.H1.lean (proof of this lemma)
+theorem c5 : Nat.Prime 5 := by decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c7 : Nat.Prime 7 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a068206.lean (proof of this lemma)
+theorem c7 : Nat.Prime 7 := by decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c11 : Nat.Prime 11 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a114784.R1.H2.R1.H1.lean (proof of this lemma)
+theorem c11 : Nat.Prime 11 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c13 : Nat.Prime 13 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a114784.R1.H2.R1.H1.lean (proof of this lemma)
+theorem c13 : Nat.Prime 13 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c17 : Nat.Prime 17 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c17 : Nat.Prime 17 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c19 : Nat.Prime 19 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c23 : Nat.Prime 23 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c23 : Nat.Prime 23 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c29 : Nat.Prime 29 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a114784.R1.H2.R1.H1.lean (proof of this lemma)
+theorem c29 : Nat.Prime 29 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c31 : Nat.Prime 31 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a289740.lean (proof of this lemma)
+theorem c31 : Nat.Prime 31 := by decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c37 : Nat.Prime 37 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/mo-264072.lean (proof of this lemma)
+theorem c37 : Nat.Prime 37 := by decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c41 : Nat.Prime 41 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c41 : Nat.Prime 41 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c43 : Nat.Prime 43 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c43 : Nat.Prime 43 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c47 : Nat.Prime 47 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c53 : Nat.Prime 53 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c53 : Nat.Prime 53 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c61 : Nat.Prime 61 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c61 : Nat.Prime 61 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c67 : Nat.Prime 67 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c97 : Nat.Prime 97 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c97 : Nat.Prime 97 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c103 : Nat.Prime 103 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c113 : Nat.Prime 113 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c113 : Nat.Prime 113 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c127 : Nat.Prime 127 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c127 : Nat.Prime 127 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c197 : Nat.Prime 197 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c281 : Nat.Prime 281 := by norm_num
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/oeis-a375089.lean (proof of this lemma)
+theorem c281 : Nat.Prime 281 := by
+  decide
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c421 : Nat.Prime 421 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c431 : Nat.Prime 431 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c659 : Nat.Prime 659 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c773 : Nat.Prime 773 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c887 : Nat.Prime 887 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c1049 : Nat.Prime 1049 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c1129 : Nat.Prime 1129 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c2437 : Nat.Prime 2437 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c2711 : Nat.Prime 2711 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c3373 : Nat.Prime 3373 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c3919 : Nat.Prime 3919 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c5527 : Nat.Prime 5527 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c12437 : Nat.Prime 12437 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c14303 : Nat.Prime 14303 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c15809 : Nat.Prime 15809 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c19267 : Nat.Prime 19267 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c21397 : Nat.Prime 21397 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c28607 : Nat.Prime 28607 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c77069 : Nat.Prime 77069 := by
-  apply certify 77069 2 17 [2,2,19267] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q mem
-    have h : ∀q∈([2,2,19267]:List ℕ), q=2 ∨ q=19267 := by decide +kernel
-    rcases h q mem with rfl|rfl
-    · exact c2
-    · exact c19267
-  · decide +kernel
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H1.R1.H2.R1.H1.R1.H3.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.lean (proof of this lemma)
+theorem c77069 : Nat.Prime 77069 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c85819 : Nat.Prime 85819 := by
-  apply certify 85819 2 17 [2,3,14303] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q mem
-    have h : ∀q∈([2,3,14303]:List ℕ), q=2 ∨ q=3 ∨ q=14303 := by decide +kernel
-    rcases h q mem with rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c14303
-  · decide +kernel
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H1.R1.H2.R1.H1.R1.H3.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.lean (proof of this lemma)
+theorem c85819 : Nat.Prime 85819 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c214457 : Nat.Prime 214457 := by
-  apply certify 214457 6 18 [2,2,2,11,2437] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q mem
-    have h : ∀q∈([2,2,2,11,2437]:List ℕ), q=2 ∨ q=11 ∨ q=2437 := by decide +kernel
-    rcases h q mem with rfl|rfl|rfl
-    · exact c2
-    · exact c11
-    · exact c2437
-  · decide +kernel
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H1.R1.H2.R1.H1.R1.H3.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.lean (proof of this lemma)
+theorem c214457 : Nat.Prime 214457 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c647617 : Nat.Prime 647617 := by
-  apply certify 647617 15 20 [2,2,2,2,2,2,3,3373] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q mem
-    have h : ∀q∈([2,2,2,2,2,2,3,3373]:List ℕ), q=2 ∨ q=3 ∨ q=3373 := by decide +kernel
-    rcases h q mem with rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c3373
-  · decide +kernel
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H1.R1.H2.R1.H1.R1.H3.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.lean (proof of this lemma)
+theorem c647617 : Nat.Prime 647617 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c2054113 : Nat.Prime 2054113 := by
-  apply certify 2054113 5 21 [2,2,2,2,2,3,21397] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q mem
-    have h : ∀q∈([2,2,2,2,2,3,21397]:List ℕ), q=2 ∨ q=3 ∨ q=21397 := by decide +kernel
-    rcases h q mem with rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c21397
-  · decide +kernel
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H1.R1.H2.R1.H1.R1.H3.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.lean (proof of this lemma)
+theorem c2054113 : Nat.Prime 2054113 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c2371351 : Nat.Prime 2371351 := by
-  apply certify 2371351 3 22 [2,3,5,5,15809] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q mem
-    have h : ∀q∈([2,3,5,5,15809]:List ℕ), q=2 ∨ q=3 ∨ q=5 ∨ q=15809 := by decide +kernel
-    rcases h q mem with rfl|rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c5
-    · exact c15809
-  · decide +kernel
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H1.R1.H2.R1.H1.R1.H3.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.lean (proof of this lemma)
+theorem c2371351 : Nat.Prime 2371351 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
-theorem c2690041 : Nat.Prime 2690041 := by
-  apply certify 2690041 11 22 [2,2,2,3,5,29,773] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q mem
-    have h : ∀q∈([2,2,2,3,5,29,773]:List ℕ), q=2 ∨ q=3 ∨ q=5 ∨ q=29 ∨ q=773 := by decide +kernel
-    rcases h q mem with rfl|rfl|rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c5
-    · exact c29
-    · exact c773
-  · decide +kernel
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H1.R1.H2.R1.H1.R1.H3.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1.lean (proof of this lemma)
+theorem c2690041 : Nat.Prime 2690041 := by norm_num
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c20597041 : Nat.Prime 20597041 := by
   apply certify 20597041 7 25 [2,2,2,2,3,3,5,28607] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -345,8 +232,6 @@ theorem c20597041 : Nat.Prime 20597041 := by
     · exact c28607
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c24649357 : Nat.Prime 24649357 := by
   apply certify 24649357 2 25 [2,2,3,2054113] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -357,8 +242,6 @@ theorem c24649357 : Nat.Prime 24649357 := by
     · exact c2054113
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c30237091 : Nat.Prime 30237091 := by
   apply certify 30237091 2 25 [2,3,5,13,31,41,61] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -373,8 +256,6 @@ theorem c30237091 : Nat.Prime 30237091 := by
     · exact c61
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c59593691 : Nat.Prime 59593691 := by
   apply certify 59593691 2 26 [2,5,13,19,23,1049] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -388,8 +269,6 @@ theorem c59593691 : Nat.Prime 59593691 := by
     · exact c1049
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c212312431 : Nat.Prime 212312431 := by
   apply certify 212312431 3 28 [2,3,3,5,11,214457] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -402,8 +281,6 @@ theorem c212312431 : Nat.Prime 212312431 := by
     · exact c214457
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c205719441953 : Nat.Prime 205719441953 := by
   apply certify 205719441953 3 38 [2,2,2,2,2,2711,2371351] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -414,8 +291,6 @@ theorem c205719441953 : Nat.Prime 205719441953 := by
     · exact c2371351
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c7070469846317 : Nat.Prime 7070469846317 := by
   apply certify 7070469846317 2 43 [2,2,85819,20597041] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -426,8 +301,6 @@ theorem c7070469846317 : Nat.Prime 7070469846317 := by
     · exact c20597041
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c195748758767437 : Nat.Prime 195748758767437 := by
   apply certify 195748758767437 5 48 [2,2,3,7,30237091,77069] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -440,8 +313,6 @@ theorem c195748758767437 : Nat.Prime 195748758767437 := by
     · exact c30237091
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c4382485688481880477 : Nat.Prime 4382485688481880477 := by
   apply certify 4382485688481880477 5 62 [2,2,3,7,7,7,47,97,3919,59593691] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -456,8 +327,6 @@ theorem c4382485688481880477 : Nat.Prime 4382485688481880477 := by
     · exact c59593691
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c601209015715120237651 : Nat.Prime 601209015715120237651 := by
   apply certify 601209015715120237651 3 70 [2,3,3,5,5,127,659,647617,24649357] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -472,8 +341,6 @@ theorem c601209015715120237651 : Nat.Prime 601209015715120237651 := by
     · exact c24649357
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c4664179543917902803696459 : Nat.Prime 4664179543917902803696459 := by
   apply certify 4664179543917902803696459 3 82 [2,3,3,431,601209015715120237651] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -485,8 +352,6 @@ theorem c4664179543917902803696459 : Nat.Prime 4664179543917902803696459 := by
     · exact c601209015715120237651
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c6542463879821190980177083 : Nat.Prime 6542463879821190980177083 := by
   apply certify 6542463879821190980177083 2 83 [2,3,3,197,421,4382485688481880477] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -499,8 +364,6 @@ theorem c6542463879821190980177083 : Nat.Prime 6542463879821190980177083 := by
     · exact c4382485688481880477
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c143934205356066201563895827 : Nat.Prime 143934205356066201563895827 := by
   apply certify 143934205356066201563895827 2 87 [2,11,6542463879821190980177083] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -511,8 +374,6 @@ theorem c143934205356066201563895827 : Nat.Prime 143934205356066201563895827 := 
     · exact c6542463879821190980177083
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c248411481702484405280107514962673 : Nat.Prime 248411481702484405280107514962673 := by
   apply certify 248411481702484405280107514962673 3 108 [2,2,2,2,31,12437,205719441953,195748758767437] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -525,8 +386,6 @@ theorem c248411481702484405280107514962673 : Nat.Prime 2484114817024844052801075
     · exact c195748758767437
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 : Nat.Prime 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 := by
   apply certify 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 338 [2,2,2,7,5527,7070469846317,4664179543917902803696459,143934205356066201563895827,248411481702484405280107514962673] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -541,8 +400,6 @@ theorem c36495280476235078965205638833570608590686653773060580437820039890534350
     · exact c248411481702484405280107514962673
   · decide +kernel
 
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 6000000 in
 theorem c99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 : Nat.Prime 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 := by
   apply certify 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 406 [2,2,2,2,2,53,281,2690041,212312431,364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057] (by decide) (by decide +kernel) (by decide +kernel)
   · intro q mem
@@ -748,14 +605,8 @@ private theorem prime_248021228059841 : Nat.Prime 248021228059841 := by
 
 private theorem prime_739 : Nat.Prime 739 := by norm_num
 
-private theorem prime_47297 : Nat.Prime 47297 := by
-  apply OMA.Eleven47Pratt.certify 47297 3 16 [2,2,2,2,2,2,739] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro v vm
-    have h : ∀v∈([2,2,2,2,2,2,739]:List ℕ),v=2 ∨ v=739 := by decide +kernel
-    rcases h v vm with rfl|rfl
-    · exact OMA.Eleven47Certs.c2
-    · exact prime_739
-  · decide +kernel
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/540b56d263879f0d36e4b47139ab5560847580f3/proofs/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H2.R1.H4.R2.H1.R2.H2.R1.H1.lean (proof of this lemma)
+private theorem prime_47297 : Nat.Prime 47297 := by norm_num
 
 private theorem prime_7883 : Nat.Prime 7883 := by norm_num
 
@@ -854,3 +705,6 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_
   rintro ⟨_,_,_,pr,bal,_,budget,_⟩
   exact OMA.FortySevenAllSeeds.index_excluded (p:=p) (D:=8608629087) (a:=42) (S:=S)
     ⟨by decide,fun r hr => (pr r hr).1,fun r hr => (pr r hr).2.1,bal,budget⟩
+
+end
+end

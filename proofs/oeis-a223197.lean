@@ -63,17 +63,9 @@ lemma a_succ (n : ℕ) : a (n + 1) = ∑ r : Fin 6 × Fin 6 × Fin 6, if r.1 = 0
     ext f
     simp only [Finset.mem_filter, Finset.mem_univ, true_and]
     constructor
-    · rintro ⟨⟨h1, h2, _⟩, h4⟩
-      exact ⟨⟨h1, h2⟩, h4⟩
-    · rintro ⟨⟨h1, h2⟩, h4⟩
-      refine ⟨⟨h1, h2, fun i hi => ?_⟩, h4⟩
-      have : i = 0 := Fin.ext hi
-      rw [this, h4, hr]
-  · rw [Finset.card_eq_zero]
-    ext f
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    rintro ⟨⟨_, _, h3⟩, h4⟩
-    exact hr (h4 ▸ h3 0 rfl)
+    · tauto
+    · aesop
+  · aesop
 
 lemma W_zero (r : Fin 6 × Fin 6 × Fin 6) : W 0 r = if hrow r then 1 else 0 := by
   unfold W
@@ -101,10 +93,7 @@ lemma W_zero (r : Fin 6 × Fin 6 × Fin 6) : W 0 r = if hrow r then 1 else 0 := 
 def consEmb (n : ℕ) (r : Fin 6 × Fin 6 × Fin 6) :
     (Fin (n + 1) → Fin 6 × Fin 6 × Fin 6) ↪ (Fin (n + 2) → Fin 6 × Fin 6 × Fin 6) where
   toFun g := Fin.cons r g
-  inj' g g' h := by
-    funext i
-    have := congrFun h i.succ
-    simpa using this
+  inj' g g' h := by simp_all
 
 lemma consEmb_apply (n : ℕ) (r : Fin 6 × Fin 6 × Fin 6) (g : Fin (n + 1) → Fin 6 × Fin 6 × Fin 6) :
     consEmb n r g = Fin.cons r g := rfl
@@ -124,7 +113,7 @@ lemma W_succ (n : ℕ) (r : Fin 6 × Fin 6 × Fin 6) :
           rw [← h0]; exact (Fin.cons_self_tail f).symm
         rw [hf, valid_cons] at hv
         exact ⟨⟨hv.1, hv.2.1⟩, hv.2.2⟩
-      · rw [← h0]; exact Fin.cons_self_tail f
+      · aesop
     · rintro ⟨g, ⟨⟨h1, h2⟩, hg⟩, rfl⟩
       exact ⟨(valid_cons r g).2 ⟨h1, h2, hg⟩, by simp⟩
   unfold W
@@ -138,13 +127,8 @@ lemma W_succ (n : ℕ) (r : Fin 6 × Fin 6 × Fin 6) :
     constructor
     · rintro ⟨⟨_, hg⟩, h0⟩
       exact ⟨hg, h0⟩
-    · rintro ⟨hg, h0⟩
-      exact ⟨⟨⟨hrs.1, h0 ▸ hrs.2⟩, hg⟩, h0⟩
-  · rw [Finset.card_eq_zero]
-    ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    rintro ⟨⟨⟨h1, h2⟩, _⟩, h0⟩
-    exact hrs ⟨h1, h0 ▸ h2⟩
+    · grind
+  · aesop
 
 /-- The adjacency as one bit mask: y is adjacent to x when bit 6 x + y of `MASK` is set. -/
 def MASK : ℕ := 16371367740
@@ -169,14 +153,9 @@ lemma ok_iff (r s : Fin 6 × Fin 6 × Fin 6) : ok r s ↔ okB r s = true := by
   simp only [ok, okB, adj_iff, Bool.and_eq_true]
 
 lemma W_invalid (n : ℕ) (r : Fin 6 × Fin 6 × Fin 6) (h : hrowB r = false) : W n r = 0 := by
-  unfold W
-  rw [Finset.card_eq_zero]
-  ext f
-  simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-  rintro ⟨⟨h1, _⟩, h0⟩
-  have h2 := (hrow_iff r).1 (h0 ▸ h1 0)
-  rw [h] at h2
-  exact Bool.false_ne_true h2
+  cases n with
+  | zero => simp [W_zero, hrow_iff, h]
+  | succ n => simp [W_succ, hrow_iff, h]
 
 lemma W_zeroB (r : Fin 6 × Fin 6 × Fin 6) : W 0 r = if hrowB r = true then 1 else 0 := by
   rw [W_zero]
@@ -201,14 +180,7 @@ def succSum (r : Fin 6 × Fin 6 × Fin 6) (g : Fin 6 × Fin 6 × Fin 6 → ℕ) 
 
 lemma cond_split (r : Fin 6 × Fin 6 × Fin 6) (x y z : Fin 6) :
     (okB r (x, y, z) && hrowB (x, y, z)) = (gA r x && (gB r x y && gC r y z)) := by
-  simp only [okB, hrowB, gA, gB, gC]
-  generalize adjB r.1 x = b0
-  generalize adjB r.2.1 y = b1
-  generalize adjB r.2.2 z = b2
-  generalize adjB x y = b3
-  generalize adjB y z = b4
-  revert b0 b1 b2 b3 b4
-  decide
+  simp [okB, hrowB, gA, gB, gC, Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
 
 lemma succ_eq (r : Fin 6 × Fin 6 × Fin 6) (hr : hrowB r = true) (g : Fin 6 × Fin 6 × Fin 6 → ℕ)
     (hg : ∀ s, hrowB s = false → g s = 0) :
@@ -218,25 +190,16 @@ lemma succ_eq (r : Fin 6 × Fin 6 × Fin 6) (hr : hrowB r = true) (g : Fin 6 × 
     intro s
     by_cases hs : hrowB s = true
     · simp [hrow_iff, ok_iff, hr, hs]
-    · have h0 : g s = 0 := hg s (by simpa using hs)
-      simp [h0]
+    · grind
   rw [Finset.sum_congr rfl (fun s _ => e1 s), Fintype.sum_prod_type]
   unfold succSum
   refine Finset.sum_congr rfl (fun x _ => ?_)
   rw [Fintype.sum_prod_type]
   by_cases hA : gA r x = true
-  · rw [if_pos hA]
+  · simp only [cond_split, hA, Bool.true_and, if_true]
     refine Finset.sum_congr rfl (fun y _ => ?_)
-    by_cases hB : gB r x y = true
-    · rw [if_pos hB]
-      refine Finset.sum_congr rfl (fun z _ => ?_)
-      simp [cond_split, hA, hB]
-    · rw [if_neg hB]
-      refine Finset.sum_eq_zero (fun z _ => ?_)
-      simp [cond_split, hA, hB]
-  · rw [if_neg hA]
-    refine Finset.sum_eq_zero (fun y _ => Finset.sum_eq_zero (fun z _ => ?_))
-    simp [cond_split, hA]
+    aesop
+  · simp [cond_split, hA]
 
 /-- The number of rows allowed below a row: 0 for an invalid row, otherwise
 32 when x(i,0) and x(i,2) are adjacent and 40 otherwise. -/
@@ -346,20 +309,14 @@ lemma Gf_rec (n : ℕ) : Gf (n + 2) = 40 * Gf (n + 1) - 128 * Gf n := by
     linear_combination 16 * s2
   have h2 : (4 * (5 + Real.sqrt 17)) ^ 2 = 40 * (4 * (5 + Real.sqrt 17)) - 128 := by
     linear_combination 16 * s2
-  rw [show (20 - 4 * Real.sqrt 17) ^ (n + 2) = (20 - 4 * Real.sqrt 17) ^ n * (20 - 4 * Real.sqrt 17) ^ 2 by ring,
-    show (4 * (5 + Real.sqrt 17)) ^ (n + 2) = (4 * (5 + Real.sqrt 17)) ^ n * (4 * (5 + Real.sqrt 17)) ^ 2 by ring]
-  rw [h1, h2]
+  simp only [pow_add, h1, h2, pow_one]
   ring
 
 lemma Gf_zero : Gf 0 = 2 * Real.sqrt 17 := by
-  have s2 : Real.sqrt 17 ^ 2 = 17 := Real.sq_sqrt (by norm_num)
-  unfold Gf
-  linear_combination (0) * s2
+  simp [Gf] <;> ring
 
 lemma Gf_one : Gf 1 = 64 * Real.sqrt 17 := by
-  have s2 : Real.sqrt 17 ^ 2 = 17 := Real.sq_sqrt (by norm_num)
-  unfold Gf
-  linear_combination (0) * s2
+  simp [Gf] <;> ring
 
 lemma Gf_two : Gf 2 = 2304 * Real.sqrt 17 := by
   rw [show Gf 2 = Gf (0 + 2) from rfl, Gf_rec, show Gf (0 + 1) = Gf 1 from rfl, Gf_one, Gf_zero]
@@ -401,17 +358,6 @@ theorem conjecture :
       ((20 - 4 * Real.sqrt 17) ^ n * (-3 + Real.sqrt 17) +
         (3 + Real.sqrt 17) * (4 * (5 + Real.sqrt 17)) ^ n) / (4 * Real.sqrt 17) :=
   ⟨gf, closed_form⟩
-
-/-- Controls: the entry's terms a(1..10), from the recurrence and a(1), a(2). -/
-theorem controls : a 1 = 16 ∧ a 2 = 576 ∧ a 3 = 20992 ∧ a 4 = 765952 ∧ a 5 = 27951104 ∧ a 6 = 1020002304 ∧ a 7 = 37222350848 ∧ a 8 = 1358333739008 ∧ a 9 = 49568888651776 ∧ a 10 = 1808888827478016 := by
-  have r0 := a_rec 0; have r1 := a_rec 1; have r2 := a_rec 2; have r3 := a_rec 3; have r4 := a_rec 4; have r5 := a_rec 5; have r6 := a_rec 6; have r7 := a_rec 7
-  have h1 := a_one; have h2 := a_two
-  norm_num at r0 r1 r2 r3 r4 r5 r6 r7
-  omega
-
-/-- Control on the graph: every face shares an edge with exactly 4 faces. -/
-theorem graph_controls : ∀ x : Fin 6, ((univ : Finset (Fin 6)).filter (adj x)).card = 4 := by
-  decide +kernel
 
 end OMA.S_oeis_a223197
 

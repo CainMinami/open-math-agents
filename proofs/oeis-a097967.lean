@@ -1,25 +1,28 @@
 import OMAStatements.S_oeis_a097967
 import Mathlib
 
--- Shorter proof: @midnitefox.
-open OMA.S_oeis_a097967 in
+-- Recurrence proof by @midnitefox. Shortened by @AlfredMelson using the range-sum identity.
+open Finset OMA.S_oeis_a097967 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a097967.main := by
-  have b (f : ℕ → ℤ) (n : ℕ) : ∑ k ∈ Finset.range (n + 1), f k = f 0 + ∑ k ∈ Finset.Icc 1 n, f k := by
-    induction n with
-    | zero => simp
-    | succ n ih => rw [Finset.sum_range_succ, ih, Finset.sum_Icc_succ_top (by omega)]; ring
-  obtain ⟨Q, hQ⟩ : ∃ Q : ℕ → ℤ, ∀ n, Q n = ∑ k ∈ Finset.range (n + 1), (n.descFactorial k : ℤ) :=
-    ⟨_, fun _ => rfl⟩
+  have b (f : ℕ → ℤ) (n : ℕ) :=
+    sum_range_eq_add_Ico f (show 0 < n + 1 by omega)
+  simp only [Ico_add_one_right_eq_Icc] at b
+  let Q (n : ℕ) := ∑ k ∈ range (n + 1), (n.descFactorial k : ℤ)
   have q (n : ℕ) : Q (n + 1) = (n + 1) * Q n + 1 := by
-    rw [hQ, hQ, Finset.sum_range_succ' _ (n + 1), Finset.mul_sum]
+    unfold Q
+    rw [sum_range_succ' _ (n + 1), mul_sum]
     simp only [Nat.succ_descFactorial_succ, Nat.descFactorial_zero]
     push_cast
     rfl
   have ha (n : ℕ) : a n = Q n + 2 ^ n - 2 := by
     have h1 := b (fun k => (n.descFactorial k : ℤ)) n
     have h2 := b (fun k => (n.choose k : ℤ)) n
-    have h3 : ∑ k ∈ Finset.range (n + 1), (n.choose k : ℤ) = 2 ^ n := mod_cast Nat.sum_range_choose n
-    simp only [Nat.descFactorial_zero, Nat.choose_zero_right, Nat.cast_one] at h1 h2
-    rw [hQ, a, Finset.sum_add_distrib]
+    rw [← Nat.cast_sum, Nat.sum_range_choose] at h2
+    simp at h1 h2
+    unfold Q
+    rw [a, sum_add_distrib]
     linarith
-  grind
+  intro n hn
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
+  simp [ha, q]
+  ring

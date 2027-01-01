@@ -1,6 +1,14 @@
 import OMAStatements.S_oeis_a078122
 import Mathlib
 
+/-!
+The partition-series construction, convolution argument, and matrix uniqueness proof
+are retained from @Volkopat's accepted proof:
+https://github.com/lefttosolve2/open-math-agents/blob/6f4a389866d3124ea241bbf55d8fd46367cb2fec/proofs/oeis-a078122.lean
+The geometric factor is now treated uniformly for every nonzero stride using
+Mathlib's power-series expansion homomorphism and its geometric-series identity.
+-/
+
 namespace OMA.P_oeis_a078122
 
 open OMA.S_oeis_a078122
@@ -32,44 +40,20 @@ private lemma b_at_zero (d : ℕ) : b d 0 = 1 := by
 private lemma c_zero_right (d : ℕ) : c d 0 = 1 := by
   simp [c, b_at_zero]
 
+private lemma geometric_stride (s : ℕ) (hs : s ≠ 0) :
+    (1 - PowerSeries.X ^ s) *
+      PowerSeries.mk (fun r => if s ∣ r then (1 : ℤ) else 0) = 1 := by
+  have expand_eq : PowerSeries.expand s hs (PowerSeries.mk 1 : PowerSeries ℤ) =
+      PowerSeries.mk (fun r => if s ∣ r then (1 : ℤ) else 0) := by
+    ext r
+    simp [PowerSeries.coeff_expand]
+  have h := congrArg (PowerSeries.expand s hs)
+    (PowerSeries.mk_one_mul_one_sub_eq_one ℤ)
+  simpa [map_mul, map_sub, PowerSeries.expand_X, expand_eq, mul_comm] using h
+
 private lemma invPow3_mul_one_sub (j : ℕ) :
-    (1 - PowerSeries.X ^ (3 ^ j)) * invPow3 j = 1 := by
-  ext r
-  rw [sub_mul, one_mul, map_sub, PowerSeries.coeff_X_pow_mul']
-  have h1 : PowerSeries.coeff r (1 : PowerSeries ℤ) = if r = 0 then 1 else 0 := by
-    cases r with
-    | zero => simp
-    | succ r => simp
-  rw [h1]
-  simp only [invPow3, PowerSeries.coeff_mk]
-  by_cases hr0 : r = 0
-  · subst hr0
-    have h3 : 0 < 3 ^ j := by positivity
-    simp [show ¬(3 ^ j ≤ 0) by omega]
-  · simp only [hr0, ↓reduceIte]
-    by_cases hle : 3 ^ j ≤ r
-    · simp only [hle, ↓reduceIte]
-      have hiff : 3 ^ j ∣ r ↔ 3 ^ j ∣ r - 3 ^ j := by
-        constructor
-        · rintro ⟨q, hq⟩
-          exact ⟨q - 1, by
-            have hq1 : 1 ≤ q := by
-              by_contra h0; push Not at h0
-              have : q = 0 := by omega
-              subst this; simp at hq; omega
-            rw [Nat.mul_sub_left_distrib, mul_one, ← hq]⟩
-        · rintro ⟨q, hq⟩
-          exact ⟨q + 1, by rw [Nat.mul_add, mul_one, ← hq, Nat.sub_add_cancel hle]⟩
-      by_cases hd : 3 ^ j ∣ r
-      · rw [if_pos hd, if_pos (hiff.mp hd), sub_self]
-      · rw [if_neg hd, if_neg (mt hiff.mpr hd), sub_self]
-    · simp only [hle, ↓reduceIte, sub_zero]
-      have hnd : ¬(3 ^ j ∣ r) := fun ⟨q, hq⟩ => by
-        rcases q with _ | q
-        · simp at hq; omega
-        · have : 3 ^ j ≤ 3 ^ j * (q + 1) := Nat.le_mul_of_pos_right _ (Nat.succ_pos q)
-          omega
-      rw [if_neg hnd]
+    (1 - PowerSeries.X ^ (3 ^ j)) * invPow3 j = 1 :=
+  geometric_stride (3 ^ j) (by positivity)
 
 private lemma b_sub_step (d N : ℕ) (hN : 3 ^ (d + 1) ≤ N) :
     b (d + 1) N - b (d + 1) (N - 3 ^ (d + 1)) = b d N := by
@@ -85,8 +69,7 @@ private lemma c_step (d q : ℕ) :
   have hle : 3 ^ (d + 1) ≤ 3 ^ (d + 1) * (q + 1) :=
     Nat.le_mul_of_pos_right _ (Nat.succ_pos q)
   have h := b_sub_step d (3 ^ (d + 1) * (q + 1)) hle
-  have hsub : 3 ^ (d + 1) * (q + 1) - 3 ^ (d + 1) = 3 ^ (d + 1) * q := by
-    rw [Nat.mul_add, mul_one, Nat.add_sub_cancel]
+  have hsub : 3 ^ (d + 1) * (q + 1) - 3 ^ (d + 1) = 3 ^ (d + 1) * q := by grind
   have h3 : 3 ^ (d + 1) * (q + 1) = 3 ^ d * (3 * (q + 1)) := by
     rw [pow_succ]; ring
   rw [hsub] at h
@@ -95,7 +78,7 @@ private lemma c_step (d q : ℕ) :
   linarith
 
 -- Key 2-variable convolution identity:
--- ∑_{r=0}^d c(d - r, u * 4^r - 1) * c(r, v - 1) = c(d, u + v - 1) for all d >= 0, u >= 1, v >= 1!
+-- ∑_{r=0}^d c(d - r, u * 3^r - 1) * c(r, v - 1) = c(d, u + v - 1) for all d >= 0, u >= 1, v >= 1!
 private lemma c_conv : ∀ (d : ℕ) (u v : ℕ), 1 ≤ u → 1 ≤ v →
     ∑ r ∈ Finset.range (d + 1), c (d - r) (u * 3 ^ r - 1) * c r (v - 1) = c d (u + v - 1) := by
   intro d
@@ -170,13 +153,9 @@ private lemma T_pow (m : ℕ) (hm : 1 ≤ m) (i j : ℕ) :
     · rw [if_pos hji]
       rw [Finset.sum_eq_single i]
       · simp [T, hji]
-      · intro k _ hki; simp [show i ≠ k by omega]
-      · intro h; exact absurd (Finset.mem_range.mpr (Nat.lt_succ_self i)) h
-    · rw [if_neg hji]
-      rw [Finset.sum_eq_single i]
-      · simp [T, hji]
-      · intro k _ hki; simp [show i ≠ k by omega]
-      · intro h; exact absurd (Finset.mem_range.mpr (Nat.lt_succ_self i)) h
+      · grind
+      · simp
+    · aesop
   | succ m' ih =>
     change ltMatMul (ltMatPow T (m' + 1)) T i j = _
     simp only [ltMatMul]
@@ -194,15 +173,15 @@ private lemma T_pow (m : ℕ) (hm : 1 ≤ m) (i j : ℕ) :
           simp [T, show ¬(j ≤ k) by omega]
         rw [hfilt]
         refine Finset.sum_nbij' (fun k => k - j) (fun r => j + r) ?_ ?_ ?_ ?_ ?_
-        · intro k hk; simp only [Finset.mem_filter, Finset.mem_range] at hk ⊢; omega
-        · intro r hr; simp only [Finset.mem_range, Finset.mem_filter] at hr ⊢; omega
-        · intro k hk; simp only [Finset.mem_filter] at hk; omega
+        · grind
+        · grind
+        · grind
         · intro r _; omega
         · intro k hk
           simp only [Finset.mem_filter, Finset.mem_range] at hk
           rw [ih i k (Nat.succ_pos m'), if_pos (by omega)]
           simp only [T, if_pos hk.2]
-          rw [show i - k = i - j - (k - j) by omega, show j + (k - j) = k by omega]
+          grind
       rw [hsum]
       have hconv := c_conv (i - j) ((m' + 1) * 3 ^ j) (3 ^ j)
         (Nat.one_le_iff_ne_zero.mpr (by positivity)) (Nat.one_le_iff_ne_zero.mpr (by positivity))
@@ -223,9 +202,8 @@ private lemma T_shift (i j : ℕ) : ltMatPow T 3 i j = T (i + 1) (j + 1) := by
   simp only [T]
   have hiff : j ≤ i ↔ j + 1 ≤ i + 1 := by omega
   by_cases h : j ≤ i
-  · rw [if_pos h, if_pos (hiff.mp h), show i + 1 - (j + 1) = i - j by omega,
-      show 3 ^ (j + 1) = 3 * 3 ^ j by rw [pow_succ']]
-  · rw [if_neg h, if_neg (mt hiff.mpr h)]
+  · grind
+  · omega
 
 private lemma ltMatPow_agree (M N : ℕ → ℕ → ℤ) (n : ℕ)
     (hMN : ∀ i j, i ≤ n → j ≤ n → M i j = N i j) :

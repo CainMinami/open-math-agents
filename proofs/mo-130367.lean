@@ -1,7 +1,6 @@
 import OMAStatements.S_mo_130367
-import Mathlib
+open Subgroup
 
-namespace OMA.P_mo_130367
 
 open OMA.S_mo_130367
 
@@ -18,22 +17,21 @@ private theorem finiteAmenable (G : Type) [Group G] [Finite G] : Amenable G := b
     rw [Set.ncard_preimage_of_injective_subset_range hg.injective
       (by simp [hg.surjective.range_eq])]
 
-private theorem centerTop {G : Type} [Group G] (hz : Subgroup.center G = ⊥) :
-    Subgroup.center (⊤ : Subgroup G) = ⊥ := by
+private theorem centerTop {G : Type} [Group G] (hz : center G = ⊥) :
+    center (⊤ : Subgroup G) = ⊥ := by
   apply le_antisymm ?_ bot_le
   intro z h
-  let e : (⊤ : Subgroup G) ≃* G := Subgroup.topEquiv
-  have hz' : e z ∈ Subgroup.center G := by
-    rw [Subgroup.mem_center_iff]
+  let e : (⊤ : Subgroup G) ≃* G := topEquiv
+  have hz' : e z ∈ center G := by
+    rw [mem_center_iff]
     intro g
     obtain ⟨u, rfl⟩ := e.surjective g
-    simpa only [map_mul] using congrArg e ((Subgroup.mem_center_iff.mp h) u)
-  rw [hz, Subgroup.mem_bot] at hz'
-  rw [Subgroup.mem_bot]
+    simpa only [map_mul] using congrArg e ((mem_center_iff.mp h) u)
+  rw [hz, mem_bot] at hz'
+  rw [mem_bot]
   exact e.injective (by simpa using hz')
 
-theorem main : ¬ (∀ (G : Type) [Group G] [Group.FG G], Amenable G →
-    ∃ N : ℕ, ∀ n ≥ N, Subgroup.center (derivedSeries G n) ≠ ⊥) := by
+theorem OMA.solution : type_of% @OMA.S_mo_130367.main := by
   intro h
   let G := alternatingGroup (Fin 5)
   let : Group.IsPerfect G :=
@@ -42,7 +40,3 @@ theorem main : ¬ (∀ (G : Type) [Group G] [Group.FG G], Amenable G →
   apply hN N le_rfl
   rw [Group.IsPerfect.derivedSeries_eq_top]
   exact centerTop (alternatingGroup.center_eq_bot (by simp))
-
-end OMA.P_mo_130367
-
-theorem OMA.solution : type_of% @OMA.S_mo_130367.main := OMA.P_mo_130367.main

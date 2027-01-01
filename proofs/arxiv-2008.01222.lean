@@ -1,5 +1,4 @@
 import OMAStatements.S_arxiv_2008_01222
-import Mathlib
 
 -- Problem: over a field of characteristic not 2, a quadratic with a newly reducible second
 -- iterate exists iff the field has a non-square (arXiv 2008.01222, Theorem 1.3 (1)).
@@ -10,7 +9,6 @@ import Mathlib
 -- f = (X - (3a - 2))^2 + 4a - 4 (the family of Proposition 3.2): f has no root since
 -- 4 - 4a = 4k is not a square, and f(f(X)) is an explicit product of two quadratics.
 
-namespace OMA.P_arxiv_2008_01222
 
 open Polynomial OMA.S_arxiv_2008_01222
 
@@ -35,8 +33,7 @@ lemma exists_root {K : Type} [Field K] (h2 : (2 : K) ≠ 0) (hsq : ∀ k : K, Is
   simp only [Finset.sum_range_succ, Finset.range_zero, Finset.sum_empty]
   linear_combination key
 
-theorem main_proof : ∀ (K : Type) [Field K], ringChar K ≠ 2 →
-    ((∃ f : K[X], f.natDegree = 2 ∧ HasNewlyReducibleIterate f 2) ↔ ∃ k : K, ¬ IsSquare k) := by
+theorem OMA.solution : type_of% @OMA.S_arxiv_2008_01222.main := by
   intro K _ hK
   have h2 : (2 : K) ≠ 0 := Ring.two_ne_zero hK
   constructor
@@ -47,7 +44,7 @@ theorem main_proof : ∀ (K : Type) [Field K], ringChar K ≠ 2 →
     obtain ⟨x, hx⟩ := exists_root h2 hall f hf
     have := degree_eq_one_of_irreducible_of_root hirr hx
     rw [degree_eq_natDegree (by rintro rfl; simp at hf), hf] at this
-    exact absurd this (by decide)
+    tauto
   · rintro ⟨k, hk⟩
     set a : K := 1 - k with ha
     set f : K[X] := (X - C (3 * a - 2)) ^ 2 + C (4 * a - 4) with hfdef
@@ -60,7 +57,7 @@ theorem main_proof : ∀ (K : Type) [Field K], ringChar K ≠ 2 →
       have e : (r - (3 * a - 2)) ^ 2 + (4 * a - 4) = 0 := by
         simpa [hfdef, IsRoot] using hr
       field_simp
-      linear_combination (-1 : K) * e
+      grind
     · rw [iter_two]
       intro hirr
       have hfac : f.comp f = (X ^ 2 + C (-6 * a + 2) * X + C (9 * a ^ 2 - 5 * a)) *
@@ -74,11 +71,6 @@ theorem main_proof : ∀ (K : Type) [Field K], ringChar K ≠ 2 →
         exact natDegree_quadratic one_ne_zero
       rcases hirr.isUnit_or_isUnit hfac with hu | hu
       · have := natDegree_eq_zero_of_isUnit hu
-        rw [hq] at this; exact absurd this (by decide)
+        grind
       · have := natDegree_eq_zero_of_isUnit hu
-        rw [hq] at this; exact absurd this (by decide)
-
-end OMA.P_arxiv_2008_01222
-
-theorem OMA.solution : type_of% @OMA.S_arxiv_2008_01222.main := by
-  exact OMA.P_arxiv_2008_01222.main_proof
+        grind
