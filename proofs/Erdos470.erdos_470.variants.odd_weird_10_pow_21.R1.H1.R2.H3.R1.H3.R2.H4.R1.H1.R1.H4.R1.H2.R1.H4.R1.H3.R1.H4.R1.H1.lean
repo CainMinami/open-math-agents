@@ -898,301 +898,122 @@ lemma scI {f : ℕ → Bool} {n : ℕ} (h : ∀ i, i < n → f i = true) :
     rw [scan, aT]
     exact ⟨h n (by omega), ih (λ i hi ↦ h i (by omega))⟩
 
--- Separate kernel declarations keep the interval computations independent.
+set_option maxRecDepth 26000 in
+set_option maxHeartbeats 240000000 in
+lemma largeSeeds :
+    seedsFor 13 1 = true ∧
+    seedsFor 17 1 = true ∧
+    seedsFor 19 1 = true ∧
+    seedsFor 23 1 = true ∧
+    seedsFor 29 1 = true := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  all_goals
+    apply scI
+    intro j hj
+    change j < 12 at hj
+    interval_cases j <;> decide +kernel
 
 set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedsFor13_1 : seedsFor 13 1 = true := by
-  apply scI
-  intro j hj
-  change j < 12 at hj
-  interval_cases j <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedBlock13 : sB 13 = true := by
-  unfold sB
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · exact seedsFor13_1
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedsFor17_1 : seedsFor 17 1 = true := by
-  apply scI
-  intro j hj
-  change j < 12 at hj
-  interval_cases j <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedBlock17 : sB 17 = true := by
-  unfold sB
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · exact seedsFor17_1
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedsFor19_1 : seedsFor 19 1 = true := by
-  apply scI
-  intro j hj
-  change j < 12 at hj
-  interval_cases j <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedBlock19 : sB 19 = true := by
-  unfold sB
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · exact seedsFor19_1
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedsFor23_1 : seedsFor 23 1 = true := by
-  apply scI
-  intro j hj
-  change j < 12 at hj
-  interval_cases j <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedBlock23 : sB 23 = true := by
-  unfold sB
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · exact seedsFor23_1
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedsFor29_1 : seedsFor 29 1 = true := by
-  apply scI
-  intro j hj
-  change j < 12 at hj
-  interval_cases j <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma seedBlock29 : sB 29 = true := by
-  unfold sB
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · exact seedsFor29_1
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 160000000 in
+set_option maxHeartbeats 240000000 in
 lemma seedBlock_ok (hm : w ∈ K) : sB w = true := by
   simp only [K, iC, nnL, orF] at hm
   rcases hm with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-  rotate_left 1
-  · exact seedBlock13
-  · exact seedBlock17
-  · exact seedBlock19
-  · exact seedBlock23
-  · exact seedBlock29
   all_goals
     unfold sB
     apply scI
     intro i hi
     change i < 17 at hi
-    interval_cases i <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor11_2 : rF 11 2 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 32 at hr
-  interval_cases r <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor11_4 : rF 11 4 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 6 at hr
-  interval_cases r <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma searchBlock11 : sbK 11 = true := by
-  unfold sbK
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · decide +kernel
-  · exact rowsFor11_2
-  · decide +kernel
-  · exact rowsFor11_4
+    interval_cases i
+  -- The interval cases are ordered by w, then by i + 1.
+  -- w = 13, i + 1 = 1
+  rotate_left 17
+  · exact largeSeeds.1
+  -- w = 17, i + 1 = 1
+  rotate_left 16
+  · exact largeSeeds.2.1
+  -- w = 19, i + 1 = 1
+  rotate_left 16
+  · exact largeSeeds.2.2.1
+  -- w = 23, i + 1 = 1
+  rotate_left 16
+  · exact largeSeeds.2.2.2.1
+  -- w = 29, i + 1 = 1
+  rotate_left 16
+  · exact largeSeeds.2.2.2.2
   all_goals decide +kernel
 
+-- Each concrete length below reduces to parts w i in its corresponding row.
 set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor17_2 : rF 17 2 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 6 at hr
-  interval_cases r <;> decide +kernel
+set_option maxHeartbeats 240000000 in
+lemma earlyRows :
+    scan (sectionRow 11 2) 32 = true ∧
+    scan (sectionRow 11 4) 6 = true ∧
+    scan (sectionRow 17 2) 6 = true ∧
+    scan (sectionRow 17 4) 5 = true ∧
+    scan (sectionRow 23 2) 4 = true := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  all_goals
+    apply scI
+    intro r hr
+    interval_cases r <;> decide +kernel
 
 set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor17_4 : rF 17 4 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 5 at hr
-  interval_cases r <;> decide +kernel
+set_option maxHeartbeats 240000000 in
+lemma lateRows :
+    scan (sectionRow 23 4) 4 = true ∧
+    scan (sectionRow 29 2) 4 = true ∧
+    scan (sectionRow 29 4) 4 = true ∧
+    scan (sectionRow 31 4) 4 = true ∧
+    scan (sectionRow 31 6) 2 = true := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  all_goals
+    apply scI
+    intro r hr
+    interval_cases r <;> decide +kernel
 
 set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma searchBlock17 : sbK 17 = true := by
-  unfold sbK
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · decide +kernel
-  · exact rowsFor17_2
-  · decide +kernel
-  · exact rowsFor17_4
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor23_2 : rF 23 2 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 4 at hr
-  interval_cases r <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor23_4 : rF 23 4 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 4 at hr
-  interval_cases r <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma searchBlock23 : sbK 23 = true := by
-  unfold sbK
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · decide +kernel
-  · exact rowsFor23_2
-  · decide +kernel
-  · exact rowsFor23_4
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor29_2 : rF 29 2 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 4 at hr
-  interval_cases r <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor29_4 : rF 29 4 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 4 at hr
-  interval_cases r <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma searchBlock29 : sbK 29 = true := by
-  unfold sbK
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · decide +kernel
-  · exact rowsFor29_2
-  · decide +kernel
-  · exact rowsFor29_4
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor31_4 : rF 31 4 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 4 at hr
-  interval_cases r <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 48000000 in
-lemma rowsFor31_6 : rF 31 6 = true := by
-  unfold rF
-  apply scI
-  intro r hr
-  change r < 2 at hr
-  interval_cases r <;> decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 44000000 in
-lemma searchBlock31 : sbK 31 = true := by
-  unfold sbK
-  apply scI
-  intro i hi
-  change i < 17 at hi
-  interval_cases i
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · exact rowsFor31_4
-  · decide +kernel
-  · exact rowsFor31_6
-  all_goals decide +kernel
-
-set_option maxRecDepth 26000 in
-set_option maxHeartbeats 160000000 in
+set_option maxHeartbeats 240000000 in
 lemma searchBlock_ok (hm : w ∈ K) : sbK w = true := by
   simp only [K, iC, nnL, orF] at hm
   rcases hm with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-  · exact searchBlock11
-  rotate_left 1
-  · exact searchBlock17
-  rotate_left 1
-  · exact searchBlock23
-  · exact searchBlock29
-  · exact searchBlock31
   all_goals
     unfold sbK
     apply scI
     intro i hi
     change i < 17 at hi
-    interval_cases i <;> decide +kernel
+    interval_cases i
+  -- The interval cases are ordered by w, then by i + 1.
+  -- w = 11, i + 1 = 2
+  rotate_left 1
+  · exact earlyRows.1
+  -- w = 11, i + 1 = 4
+  rotate_left 1
+  · exact earlyRows.2.1
+  -- w = 17, i + 1 = 2
+  rotate_left 31
+  · exact earlyRows.2.2.1
+  -- w = 17, i + 1 = 4
+  rotate_left 1
+  · exact earlyRows.2.2.2.1
+  -- w = 23, i + 1 = 2
+  rotate_left 31
+  · exact earlyRows.2.2.2.2
+  -- w = 23, i + 1 = 4
+  rotate_left 1
+  · exact lateRows.1
+  -- w = 29, i + 1 = 2
+  rotate_left 14
+  · exact lateRows.2.1
+  -- w = 29, i + 1 = 4
+  rotate_left 1
+  · exact lateRows.2.2.1
+  -- w = 31, i + 1 = 4
+  rotate_left 16
+  · exact lateRows.2.2.2.1
+  -- w = 31, i + 1 = 6
+  rotate_left 1
+  · exact lateRows.2.2.2.2
+  all_goals decide +kernel
 
 lemma dfp (hp : 0 < A) (hR : 1 < R)
     (h : σ A = S)
@@ -2112,7 +1933,9 @@ lemma ruled_out
     (cut_false h1 ht0 ((pL hq1 3).trans L₃) ?_ wqrs ?_ ?_ (by simp [extra]))
     (cut_false h2 ht0 ((pL hr1 2).trans L₂) ?_ wrs ?_ ?_
       (extra_two_false (lo := max 23 (q+2)) hr hs (le_max_left _ _) hr1 (by omega) hf hfMax hg))
-  all_goals simp only [A,mulA] at heq ⊢ <;> assumption
+  all_goals
+    simp only [A,mulA] at heq ⊢
+    assumption
 
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/f46fed9db745b9f864875e3b2d62891df00ba66d/proofs/Erdos470.erdos_470.variants.odd_weird_10_pow_21.R1.H1.R2.H3.R1.H4.R2.H4.R1.H2.R1.H4.R1.H1.lean (via LTS Wiki)
 def PC (n : ℕ) : List (ℕ × ℕ) :=
