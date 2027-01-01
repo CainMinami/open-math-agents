@@ -1,5 +1,7 @@
 import OMAStatements.S_oeis_a221517
 
+-- Credit: @jleguina (#27495, #23686), @wezn (#66926), @scsa007316 (#326541)
+-- for the original count, polynomial formula and simplifications.
 namespace OMA.S_oeis_a221517
 
 open PowerSeries Finset
@@ -320,40 +322,15 @@ theorem a_big (m : ℕ) : (a (m + 6) : ℤ) = ((m + 6 : ℕ) : ℤ) ^ 5 - 20 * (
   push_cast
   ring
 
-theorem small1 : (a 1 : ℤ) = 0 := by
-  rw [a_sum]
-  simp only [sum_range_succ, sum_range_zero]
-  simp (disch := omega) only [P_val, Q_val, D_val, f_val, F_val, gz_val, G_val, E_val, if_pos, if_neg]
-  norm_num
-
-theorem small2 : (a 2 : ℤ) = 5 := by
-  rw [a_sum]
-  simp only [sum_range_succ, sum_range_zero]
-  simp (disch := omega) only [P_val, Q_val, D_val, f_val, F_val, gz_val, G_val, E_val, if_pos, if_neg]
-  norm_num
-
-theorem small3 : (a 3 : ℤ) = 89 := by
-  rw [a_sum]
-  simp only [sum_range_succ, sum_range_zero]
-  simp (disch := omega) only [P_val, Q_val, D_val, f_val, F_val, gz_val, G_val, E_val, if_pos, if_neg]
-  norm_num
-
-theorem small4 : (a 4 : ℤ) = 532 := by
-  rw [a_sum]
-  simp only [sum_range_succ, sum_range_zero]
-  simp (disch := omega) only [P_val, Q_val, D_val, f_val, F_val, gz_val, G_val, E_val, if_pos, if_neg]
-  norm_num
-
-theorem small5 : (a 5 : ℤ) = 1970 := by
-  rw [a_sum]
-  simp only [sum_range_succ, sum_range_zero]
-  simp (disch := omega) only [P_val, Q_val, D_val, f_val, F_val, gz_val, G_val, E_val, if_pos, if_neg]
-  norm_num
+theorem small : (a 1 : ℤ) = 0 ∧ (a 2 : ℤ) = 5 ∧ (a 3 : ℤ) = 89 ∧
+    (a 4 : ℤ) = 532 ∧ (a 5 : ℤ) = 1970 := by
+  simp only [a_sum]
+  decide +kernel
 
 /-- The closed form for n >= 5 (Hardin's empirical polynomial). -/
 theorem a_poly (n : ℕ) (hn : 5 ≤ n) : (a n : ℤ) = (n : ℤ) ^ 5 - 20 * (n : ℤ) ^ 3 + 78 * (n : ℤ) ^ 2 - 146 * (n : ℤ) + 125 := by
   rcases (show n = 5 ∨ 6 ≤ n by omega) with rfl | h
-  · rw [small5]; norm_num
+  · rw [small.2.2.2.2]; norm_num
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
     exact a_big m
 
@@ -366,21 +343,18 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a221517.main := by
     simp (disch := omega) only [a_poly,Nat.cast_sub,Nat.cast_ofNat]
     ring
   refine ⟨?_, recn⟩
-  set A : ℤ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) with hA
-  have e1 : A * (1 - X) ^ 6 = A - C 6 * (A * X ^ 1) + C 15 * (A * X ^ 2) - C 20 * (A * X ^ 3)
-      + C 15 * (A * X ^ 4) - C 6 * (A * X ^ 5) + A * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  have e2 : (X ^ 2 * (5 + 59 * X + 73 * X ^ 2 + 13 * X ^ 3 - 32 * X ^ 4 + 9 * X ^ 5 - 9 * X ^ 6 +
-      3 * X ^ 7 - X ^ 8) : ℤ⟦X⟧) =
-      X ^ 2 * C 5 + X ^ 3 * C 59 + X ^ 4 * C 73 + X ^ 5 * C 13 - X ^ 6 * C 32 + X ^ 7 * C 9 -
-      X ^ 8 * C 9 + X ^ 9 * C 3 - X ^ 10 := by
-    simp only [map_ofNat]; ring
-  rw [e1, e2]
+  ring_nf
   ext n
-  have hc : ∀ k, coeff k A = if k = 0 then (0 : ℤ) else a k := fun k => by rw [hA, coeff_mk]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
+  simp only [map_add, map_sub, ← map_ofNat C, coeff_mul_C,
+    coeff_mul_X_pow', coeff_X_pow, coeff_mk]
   rcases Nat.lt_or_ge n 11 with hn | hn
-  · interval_cases n <;> simp (disch := decide) only [Nat.reduceSub,Nat.reduceLeDiff,Nat.reduceEqDiff,if_true,if_false,small1,small2,small3,small4,a_poly] <;> norm_num
-  · simp (disch := omega) only [if_pos,if_neg]
-    rw [recn n (by omega)]
-    ring
+  · obtain ⟨h1,h2,h3,h4,_⟩ := small
+    interval_cases n <;> simp (disch := decide) only [Nat.reduceSub,Nat.reduceLeDiff,
+      Nat.reduceEqDiff,coeff_succ_mul_X,coeff_mk,if_true,if_false,h1,h2,h3,h4,a_poly] <;> norm_num
+  · obtain ⟨j,rfl⟩ := Nat.exists_eq_add_of_le' hn
+    simp (disch := omega) only [coeff_succ_mul_X, coeff_mk, if_neg, if_pos]
+    have h := recn (j+11) (by omega)
+    rw [show j+11-1=j+10 by rfl] at h
+    linear_combination h
+
+
