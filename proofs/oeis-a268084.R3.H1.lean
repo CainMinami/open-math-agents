@@ -15,51 +15,36 @@ so every abelian-square factor `u` of `w` has none and is `0^(2l)`. Writing `w =
 `{0^(2l) : 1 ≤ l ≤ n / 4}`, and both counts are at most `n / 4`.
 -/
 
-namespace OMA.SqWord
+open OMA.S_oeis_a268084 List Finset
 
-open OMA.S_oeis_a268084 List
-
-/-- The witness word `0^a 1 0^b`. -/
-def wit (a b : ℕ) : List Bool := replicate a false ++ true :: replicate b false
-
-lemma abSq_wit {a b : ℕ} {u : List Bool} (hu : u ∈ abSq (wit a b)) :
-    ∃ l, 1 ≤ l ∧ (2 * l ≤ a ∨ 2 * l ≤ b) ∧ u = replicate (2 * l) false := by
-  obtain ⟨⟨s, t, hst⟩, l, hl, hlen, hp⟩ := hu
-  have hnot : true ∉ u := by
-    have c := congrArg (count true) hst
-    have d := congrArg (count true) (take_append_drop l u)
-    have := hp.count_eq true
-    simp [wit, count_replicate] at c
-    rw [count_append] at d
-    exact count_eq_zero.mp (by omega)
-  refine ⟨l, hl, ?_, eq_replicate_iff.mpr ⟨hlen, λ x hx ↦ ?_⟩⟩
-  rotate_left
-  · cases x <;> grind
-  have hwl : s.length + u.length + t.length = a + (b + 1) := by
-    simpa [wit, add_assoc] using congrArg length hst
-  by_contra hcon
-  have h1 : s.length ≤ a := by omega
-  have h2 : a - s.length < u.length := by omega
-  have e := congrArg (λ v : List Bool ↦ v[a]?) hst
-  rw [append_assoc, getElem?_append_right h1, getElem?_append_left h2, wit,
-    getElem?_append_right (by simp)] at e
-  simp at e
-  exact hnot (mem_of_getElem? e)
-
-end OMA.SqWord
-
-open OMA.SqWord OMA.S_oeis_a268084 List Finset in
 theorem OMA.solution : OMA.R_oeis_a268084_R3.H1 := by
   intro n hn
-  let w := wit (n - 1 - n / 2) (n / 2)
-  have hlen : w.length = n := by
-    simp [w,wit]
-    omega
-  have hsub : abSq w ⊆
-      ↑((Icc 1 (n / 4)).image (λ l ↦ replicate (2 * l) false)) := by
+  let b := n / 2
+  let a := n - 1 - b
+  let w := replicate a false ++ true :: replicate b false
+  have hw : w.length = n := by simp [w];omega
+  have hsub : abSq w ⊆ ↑((Finset.Icc 1 (n / 4)).image (λ l ↦ replicate (2*l) false)) := by
     intro u hu
-    obtain ⟨l, hl, hb, rfl⟩ := abSq_wit hu
-    exact mem_image.2 ⟨l, mem_Icc.2 ⟨hl, by omega⟩, rfl⟩
+    have ⟨⟨s, t, hst⟩, l, hl, hlen, hp⟩ := hu
+    have hnot : true ∉ u := by
+      have c := congrArg (count true) hst
+      have d := congrArg (count true) (take_append_drop l u)
+      have := hp.count_eq true
+      simp [w,count_replicate] at c
+      rw [count_append] at d
+      exact count_eq_zero.mp (by omega)
+    refine mem_image.2 ⟨l,mem_Icc.2 ⟨hl,?_⟩,Eq.symm (eq_replicate_iff.mpr ⟨hlen,?_⟩)⟩
+    · have e := congrArg length hst
+      rw [hw,length_append,length_append] at e
+      by_contra! bad
+      have q := congrArg (λ v : List Bool ↦ v[a]?) hst
+      dsimp only [w] at q
+      rw [append_assoc,getElem?_append_right (by omega),getElem?_append_left (by omega),
+        getElem?_append_right (by simp)] at q
+      simp at q
+      exact hnot (mem_of_getElem? q)
+    · intro x hx
+      cases x <;> grind
   have hfin : (abSq w).Finite := (Finset.finite_toSet _).subset hsub
   have hD : numDistinct w ≤ n / 4 := by
     unfold numDistinct
@@ -68,4 +53,4 @@ theorem OMA.solution : OMA.R_oeis_a268084_R3.H1 := by
     exact card_image_le.trans (by simp)
   have hN : numNonequiv w ≤ n / 4 :=
     (Set.ncard_image_le hfin).trans hD
-  exact ⟨le_trans (Nat.sInf_le ⟨w, hlen, rfl⟩) hD, le_trans (Nat.sInf_le ⟨w, hlen, rfl⟩) hN⟩
+  exact ⟨le_trans (Nat.sInf_le ⟨w, hw, rfl⟩) hD, le_trans (Nat.sInf_le ⟨w, hw, rfl⟩) hN⟩
