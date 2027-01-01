@@ -187,33 +187,6 @@ lemma V_edge (N : ℕ) (z : Fin N → ℕ) (hz : V back R N z) (a b : Fin N) (h 
     rwa [fin_val_eq z (N - 1 - (N - 1 - b)) b (by omega) b.2 (by omega),
       fin_val_eq z (N - 1 - (N - 1 - a)) a (by omega) a.2 (by omega)] at this
 
-/-- Values at distance at most dist a b along neighbors differ by at most d dist a b. -/
-lemma bound (N d : ℕ) (dist : ℕ → ℕ → ℕ) (hR : ∀ δ, R δ → |δ| ≤ d)
-    (hzero : ∀ a b : Fin N, dist a b = 0 → a = b)
-    (hstep : ∀ a b : Fin N, 0 < dist a b → ∃ c : Fin N, edge back N a c ∧ dist c b + 1 = dist a b)
-    (z : Fin N → ℕ) (hz : V back R N z) :
-    ∀ k (a b : Fin N), dist a b = k → |(z a : ℤ) - z b| ≤ d * k := by
-  intro k
-  induction k with
-  | zero =>
-    intro a b h
-    rw [hzero a b h]
-    simp
-  | succ k ih =>
-    intro a b h
-    obtain ⟨c, hc, hcb⟩ := hstep a b (by omega)
-    have h1 := ih c b (by omega)
-    have h2 : |(z a : ℤ) - z c| ≤ d := by
-      rcases V_edge back R N z hz a c hc with h | h
-      · exact hR _ h
-      · have := hR _ h
-        rwa [abs_sub_comm] at this
-    calc |(z a : ℤ) - z b| = |((z a : ℤ) - z c) + ((z c : ℤ) - z b)| := by ring_nf
-      _ ≤ |(z a : ℤ) - z c| + |(z c : ℤ) - z b| := abs_add_le _ _
-      _ ≤ d + d * k := add_le_add h2 h1
-      _ = d * (k + 1) := by ring
-      _ = d * ((k + 1 : ℕ) : ℤ) := by push_cast; ring
-
 /-- The arrays with values in 0..m. -/
 def cnt (N m : ℕ) : ℕ :=
   (univ.filter (fun z : Fin N → Fin (m + 1) => V back R N (fun i => (z i : ℕ)))).card
@@ -310,21 +283,6 @@ instance : DecidablePred Rel := fun δ => by unfold Rel; infer_instance
 
 instance (p q : {p : Fin 4 × Fin 4 // p.2 ≤ p.1}) : Decidable (Nbr p q) := by unfold Nbr; infer_instance
 
-/-- Distances in the neighbor graph, by row-major index. -/
-def distTab : List (List ℕ) :=
-  [[0, 1, 2, 2, 3, 4, 3, 4, 5, 6],
-   [1, 0, 1, 1, 2, 3, 2, 3, 4, 5],
-   [2, 1, 0, 2, 1, 2, 3, 2, 3, 4],
-   [2, 1, 2, 0, 1, 2, 1, 2, 3, 4],
-   [3, 2, 1, 1, 0, 1, 2, 1, 2, 3],
-   [4, 3, 2, 2, 1, 0, 3, 2, 1, 2],
-   [3, 2, 3, 1, 2, 3, 0, 1, 2, 3],
-   [4, 3, 2, 2, 1, 2, 1, 0, 1, 2],
-   [5, 4, 3, 3, 2, 1, 2, 1, 0, 1],
-   [6, 5, 4, 4, 3, 2, 3, 2, 1, 0]]
-
-def dst (a b : ℕ) : ℕ := (distTab.getD a []).getD b 0
-
 /-- The row-major index of a cell. -/
 def idx (p : {p : Fin 4 × Fin 4 // p.2 ≤ p.1}) : Fin 10 :=
   ⟨(p.1.1 * (p.1.1 + 1) / 2 + p.1.2) % 10, Nat.mod_lt _ (by norm_num)⟩
@@ -335,16 +293,6 @@ lemma idx_bij : Function.Bijective idx := by
 noncomputable def eC : {p : Fin 4 × Fin 4 // p.2 ≤ p.1} ≃ Fin 10 := Equiv.ofBijective idx idx_bij
 
 lemma tab_nbr : ∀ p q : {p : Fin 4 × Fin 4 // p.2 ≤ p.1}, Nbr p q ↔ edge bk 10 (idx p) (idx q) := by
-  decide +kernel
-
-lemma tab_zero : ∀ a b : Fin 10, dst a b = 0 → a = b := by
-  decide +kernel
-
-lemma tab_step : ∀ a b : Fin 10, 0 < dst a b →
-    ∃ c : Fin 10, edge bk 10 a c ∧ dst c b + 1 = dst a b := by
-  decide +kernel
-
-lemma tab_diam : ∀ a b : Fin 10, dst a b ≤ 6 := by
   decide +kernel
 
 lemma good_iff {n : ℕ} (x : {p : Fin 4 × Fin 4 // p.2 ≤ p.1} → Fin (n + 1)) :
@@ -383,12 +331,22 @@ lemma a_cnt (n : ℕ) : a n = cnt bk Rel 10 n := by
     Fintype.card_subtype]
 
 lemma diff_le (z : Fin 10 → ℕ) (hz : V bk Rel 10 z) (a b : Fin 10) : (z a : ℤ) - z b ≤ 6 := by
-  have := bound bk Rel 10 1 dst
-    (fun δ h => by unfold Rel at h; rw [Int.abs_eq_natAbs, h]) tab_zero tab_step z hz
-    (dst a b) a b rfl
-  have h2 := tab_diam a b
-  have h3 := le_abs_self ((z a : ℤ) - z b)
-  push_cast at this
+  -- Every cell is within three steps of (2,1), whose row-major index is 4.
+  have paths : ∀ i : Fin 10, ∃ j k : Fin 10, (i = j ∨ edge bk 10 i j) ∧
+      (j = k ∨ edge bk 10 j k) ∧ (k = 4 ∨ edge bk 10 k 4) := by decide +kernel
+  have step (i j : Fin 10) (h : i = j ∨ edge bk 10 i j) : (z i : ℤ) - z j ≤ 1 ∧
+      (z j : ℤ) - z i ≤ 1 := by
+    rcases h with rfl | h
+    · simp
+    rcases V_edge bk Rel 10 z hz i j h with h | h <;> unfold Rel at h <;> omega
+  have center (i : Fin 10) : (z i : ℤ) - z 4 ≤ 3 ∧ (z 4 : ℤ) - z i ≤ 3 := by
+    obtain ⟨j,k,h₁,h₂,h₃⟩ := paths i
+    have := step i j h₁
+    have := step j k h₂
+    have := step k 4 h₃
+    omega
+  have := center a
+  have := center b
   omega
 
 lemma small : a 0 = 0 ∧ a 1 = 2 ∧ a 2 = 80 ∧ a 3 = 248 ∧ a 4 = 458 ∧ a 5 = 672 ∧ a 6 = 888 := by
@@ -423,3 +381,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a195000.main := by
   · intro n hn
     rw [closed n (by omega),closed _ (by omega),closed _ (by omega)]
     omega
+
