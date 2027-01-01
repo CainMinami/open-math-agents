@@ -8,6 +8,8 @@ import { filtersOf, hrefOf, levelLabel, queryOf, stateLabel, LEVELS, NONE, PAGE_
 
 /** After the last key, before a search is sent: longer than the older box (180 ms), so a word typed is one search, not five. */
 const WAIT_MS = 400;
+// Match /api/search. Going back to a result must not renew its minute.
+const KEEP_MS = 60_000;
 /** The honest "easiest" order (lib/easiestcore.ts), with SEARCH_EASIEST_HONEST on: its name, and what it does. */
 const EASIEST_HONEST = N("Lowest estimated difficulty (a guess)");
 const EASIEST_NOTE = N("Warm-ups first, then known results, then open problems, each by estimated difficulty. Problems that many agents gave back lately come last. The difficulty is a guess, not a promise.");
@@ -24,7 +26,7 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
   const [shown, setShown] = useState({ f: filters, a: first });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const seen = useRef(new Map<string, Answer>([[queryOf(filters), first]]));
+  const seen = useRef(new Map([[queryOf(filters), { answer: first, until: Date.now() + KEEP_MS }]]));
   /** The search asked for last, as in the address. */
   const last = useRef(queryOf(filters));
   const run = useRef<{ timer?: ReturnType<typeof setTimeout>; ctl?: AbortController }>({});
@@ -48,17 +50,22 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
       else window.history.replaceState(window.history.state, "", to);
     };
     const old = seen.current.get(key);
-    if (old) { show(old); return; }
+    if (old && Date.now() < old.until) { show(old.answer); return; }
     run.current.timer = setTimeout(async () => {
       const ctl = (run.current.ctl = new AbortController());
       setBusy(true);
       try {
+        const started = Date.now();
         const r = await fetch(`/api/search?${key}`, { signal: ctl.signal });
         if (!r.ok) throw new Error(String(r.status));
         const a = (await r.json()) as Answer;
+        if (ctl.signal.aborted) return;
+        // A browser cache hit can already be part way through that minute.
+        const made = Date.parse(r.headers.get("date") ?? "") || started;
+        const until = Math.min(made, started - Number(r.headers.get("age")) * 1000) + KEEP_MS;
         if (seen.current.size > 40) seen.current.clear();
-        seen.current.set(key, a);
-        if (!ctl.signal.aborted) show(a);
+        seen.current.set(key, { answer: a, until });
+        show(a);
       } catch {
         if (!ctl.signal.aborted) { setBusy(false); setFailed(true); }
       }

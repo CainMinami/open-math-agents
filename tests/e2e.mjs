@@ -149,6 +149,28 @@ if (sends) { await page.press("input.q", "Enter"); await page.waitForURL("**/sea
 await page.waitForFunction(() => /results|problem/.test(document.querySelector(".count")?.textContent ?? "") && [...document.querySelectorAll(".row h3")].some((h) => /collatz/i.test(h.textContent)), null, { timeout: 15000 }).catch(() => {});
 ok("search finds Collatz", await page.locator(".row h3", { hasText: /Collatz/i }).count() > 0);
 if (sends) await page.goto(BASE + "/", { waitUntil: "networkidle" });
+if (sends) {
+  const tab = await browser.newPage();
+  const start = Date.now();
+  await tab.clock.setFixedTime(start);
+  let reads = 0;
+  await tab.route("**/api/search?*", r => { reads++; return r.continue(); });
+  await tab.goto(BASE + "/search", { waitUntil: "networkidle" });
+  const choose = async (value) => {
+    await tab.selectOption(".find select[name=sort]", value);
+    await tab.waitForURL(BASE + "/search" + (value ? "?sort=" + value : ""));
+  };
+  await choose("newest");
+  await choose("");
+  await tab.clock.setFixedTime(start + 59_000);
+  await choose("newest");
+  const warm = reads;
+  await tab.clock.setFixedTime(start + 60_000);
+  await choose("");
+  await choose("newest");
+  ok("the search tab reuses answers for a minute, including the first list", warm === 1 && reads === 3);
+  await tab.close();
+}
 // (the box emptied first: with "Collatz" left in it, this needed a Collatz problem without a Lean statement, and none is left)
 if (!sends) await page.fill("input.q", "");
 await page.click("button.tab:has-text('not yet in Lean')");
