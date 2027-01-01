@@ -1,41 +1,27 @@
 import OMAStatements.S_mo_336103
-import Mathlib
 
-open Pointwise
+namespace MO336103
 
-theorem OMA.upper : ∀ X : Finset (Equiv.Perm (Fin 3)), 3 < X.card → X * X * X = Finset.univ := by
-  decide +kernel
+/-- The three transpositions of `Fin 3`. -/
+def T : Finset (Equiv.Perm (Fin 3)) := {Equiv.swap 0 1, Equiv.swap 0 2, Equiv.swap 1 2}
 
-theorem OMA.swaps_mem : ∀ x y : Fin 3, x ≠ y →
-    Equiv.swap x y ∈ ({Equiv.swap 0 1, Equiv.swap 0 2, Equiv.swap 1 2} : Finset (Equiv.Perm (Fin 3))) := by
-  decide
+end MO336103
 
-theorem OMA.card3 :
-    ({Equiv.swap 0 1, Equiv.swap 0 2, Equiv.swap 1 2} : Finset (Equiv.Perm (Fin 3))).card = 3 := by
-  decide
-
-theorem OMA.ne_univ :
-    ({Equiv.swap 0 1, Equiv.swap 0 2, Equiv.swap 1 2} : Finset (Equiv.Perm (Fin 3))) *
-      {Equiv.swap 0 1, Equiv.swap 0 2, Equiv.swap 1 2} *
-      {Equiv.swap 0 1, Equiv.swap 0 2, Equiv.swap 1 2} ≠ Finset.univ := by
-  decide
-
-theorem OMA.closure_top :
-    Subgroup.closure
-      ((({Equiv.swap 0 1, Equiv.swap 0 2, Equiv.swap 1 2} : Finset (Equiv.Perm (Fin 3))) :
-        Set (Equiv.Perm (Fin 3)))) = ⊤ := by
-  rw [eq_top_iff, ← Equiv.Perm.closure_isSwap]
-  apply Subgroup.closure_mono
-  rintro σ ⟨x, y, hxy, rfl⟩
-  exact Finset.mem_coe.mpr (OMA.swaps_mem x y hxy)
-
+open Pointwise in
 theorem OMA.solution : type_of% @OMA.S_mo_336103.main := by
   constructor
   · intro X hX _
-    exact OMA.upper X hX
+    have key : ∀ X : Finset (Equiv.Perm (Fin 3)), 3 < X.card → X * X * X = Finset.univ := by
+      decide +kernel
+    exact key X hX
   · intro t ht
     by_contra hlt
-    have hlt' : t < 3 := not_le.mp hlt
-    have h := ht {Equiv.swap 0 1, Equiv.swap 0 2, Equiv.swap 1 2}
-      (by rw [OMA.card3]; exact hlt') OMA.closure_top
-    exact OMA.ne_univ h
+    have hcard : MO336103.T.card = 3 := by decide +kernel
+    have hne : MO336103.T * MO336103.T * MO336103.T ≠ Finset.univ := by decide +kernel
+    have hsw : ∀ x y : Fin 3, x ≠ y → Equiv.swap x y ∈ MO336103.T := by decide +kernel
+    have hcl : Subgroup.closure (MO336103.T : Set (Equiv.Perm (Fin 3))) = ⊤ := by
+      rw [eq_top_iff, ← Equiv.Perm.closure_isSwap]
+      apply Subgroup.closure_mono
+      rintro σ ⟨x, y, hxy, rfl⟩
+      exact Finset.mem_coe.mpr (hsw x y hxy)
+    exact hne (ht MO336103.T (by rw [hcard]; exact not_le.mp hlt) hcl)

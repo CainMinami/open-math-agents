@@ -759,6 +759,103 @@ if [[ $ready == "BATCH_READY_FIRST=1" ]]; then (( l8 < l7 )) && grep -q 'ready f
 else (( l7 < l8 )) || fail "ready ($ready): #8 first"; fi
 (( $(grep -c '#8 checked' "$fx/err") == 1 )) || fail "ready ($ready): #8 checked twice"
 done
+# (1 Jan) the job has not fetched main yet (GitHub refused it: no refs/batch/main) and the map is read on the main its
+# setup left: the ready batches are still known, by that main's file names (run 53105731708: "not known" in the first
+# pass of every checking shard). Every fetch of main is refused until the pass has made its order
+setup; git -C "$fx/seed" checkout -q -B batch8d main
+echo "eight" > "$fx/seed/statements/eight.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8d && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"
+cp "$here/.github/batch_ready.py" "$fx/repo/.github/"
+# (main as the job's setup left it is one commit past the main both batches were opened on: the map reads them on it)
+git -C "$fx/seed" checkout -q main; echo '{ }' > "$fx/seed/data/catalog.json"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm "main moves" && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+git -C "$fx/ws" fetch -q origin main && [[ $(git -C "$fx/ws" rev-parse refs/remotes/origin/main) == "$(git -C "$fx/seed" rev-parse main)" ]] || fail "ready, main not fetched: the fixture's setup main"
+mkdir -p "$fx/shim"; rm -f "$fx/main-refused"
+cat > "$fx/shim/git" <<EOF
+#!/bin/bash
+case " \$* " in *" fetch "*"+refs/heads/main:refs/batch/main "*)
+  if ! grep -q 'ready first' "$fx/err" 2>/dev/null; then : > "$fx/main-refused"; echo "fatal: unable to access main" >&2; exit 128; fi ;;
+esac
+exec "$(command -v git)" "\$@"
+EOF
+chmod +x "$fx/shim/git"
+! git -C "$fx/ws" rev-parse -q --verify refs/batch/main > /dev/null || fail "ready, main not fetched: the fixture has refs/batch/main"
+PATH="$fx/shim:$PATH" WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=8 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FIRST=0 \
+  BATCH_MAP_MAIN_TRIES=1 BATCH_MAP_RETRY_SLEEP=0 BATCH_READY_FIRST=1 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "ready loop, main not fetched: $(tail -5 "$fx/err")"
+[[ -e $fx/main-refused ]] && grep -q "read on main as the job's setup left it" "$fx/err" || fail "ready, main not fetched: the map's fetch of main was not refused: $(grep -m3 'open batches map' "$fx/err")"
+grep -q 'ready first: 1 batches of at most 2 files' "$fx/err" && grep -q "ready first: by main as the job's setup left it" "$fx/err" ||
+  fail "ready, main not fetched: $(grep -m2 'ready first' "$fx/err")"
+l7=$(grep -n '#7 checked' "$fx/err" | head -1 | cut -d: -f1 || :); l8=$(grep -n '#8 checked' "$fx/err" | head -1 | cut -d: -f1 || :)
+[[ -n $l7 && -n $l8 ]] && (( l8 < l7 )) || fail "ready, main not fetched: #8 ${l8:-none}, #7 ${l7:-none}"
+rm -rf "$fx/shim" "$fx/main-refused" "$fx/repo/.github/batch_ready.py"
+# (1 Jan) .github/batch-loop-order on main, read at every pass: its values replace the job's (BATCH_READY_FIRST=0 here),
+# other lines are counted and ignored. BATCH_NOTHING_LAST 1: #7, whose only file is on main already, goes after #8 (three
+# new statements: too large to be put first), and is still taken and reported; without that line, and with no file at
+# all: the order as before (#7, then #8)
+for order in "BATCH_NOTHING_LAST 1" "BATCH_NOTHING_LAST 0" none; do
+setup
+git -C "$fx/seed" checkout -q -B batch7n main; echo "again" > "$fx/seed/statements/old.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch7n && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/7/head"
+jq --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '.head.sha = $h' "$fx/pr.json" > "$fx/pr.json.t" && mv "$fx/pr.json.t" "$fx/pr.json"
+git -C "$fx/seed" checkout -q -B batch8n main
+for x in e1 e2 e3; do echo "$x" > "$fx/seed/statements/$x.lean"; done
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8n && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+if [[ $order != none ]]; then
+  git -C "$fx/seed" checkout -q main; mkdir -p "$fx/seed/.github"
+  printf '# the loop order\nBATCH_READY_FIRST 1   # on\n%s\nBATCH_READY_FILES twelve\nLANES 9\n' "$order" > "$fx/seed/.github/batch-loop-order"
+  git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm "loop order" && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+fi
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"; rm -f "$fx/comment.8.json"
+cp "$here/.github/batch_ready.py" "$fx/repo/.github/"
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=8 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FIRST=0 \
+  BATCH_READY_FIRST=0 LANES=2 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/err" 2>&1 || fail "loop order ($order): $(tail -5 "$fx/err")"   # (one stream: #7's report, on stdout, in its place)
+rm -f "$fx/repo/.github/batch_ready.py"
+l7=$(grep -n 'Batch #7\*\*' "$fx/err" | head -1 | cut -d: -f1 || :); l8=$(grep -n '#8 checked' "$fx/err" | head -1 | cut -d: -f1 || :)
+[[ -n $l7 && -n $l8 ]] || fail "loop order ($order): #7 reported ${l7:-never}, #8 checked ${l8:-never}: $(tail -5 "$fx/err")"
+case $order in
+  "BATCH_NOTHING_LAST 1")
+    grep -q 'loop order (.github/batch-loop-order): BATCH_READY_FIRST=1 BATCH_NOTHING_LAST=1; 2 lines ignored' "$fx/err" || fail "loop order: not read: $(grep -m2 'loop order' "$fx/err")"
+    grep -q '1 batches of this shard hold nothing main can still take by its name: last in this pass' "$fx/err" || fail "nothing last: not said: $(grep -m3 -E 'ready first|nothing' "$fx/err")"
+    (( l8 < l7 )) || fail "nothing last: #7 (line $l7) before #8 (line $l8)" ;;
+  "BATCH_NOTHING_LAST 0")
+    grep -q 'loop order (.github/batch-loop-order): BATCH_READY_FIRST=1 BATCH_NOTHING_LAST=0; 2 lines ignored' "$fx/err" || fail "loop order (0): $(grep -m2 'loop order' "$fx/err")"
+    grep -q 'ready first: 0 batches' "$fx/err" && ! grep -q 'last in this pass' "$fx/err" && (( l7 < l8 )) || fail "loop order (0): #7 $l7, #8 $l8" ;;
+  none)
+    ! grep -qE 'loop order|ready first|last in this pass' "$fx/err" && (( l7 < l8 )) || fail "no loop order file: #7 $l7, #8 $l8: $(grep -m2 -E 'loop order|ready first' "$fx/err")" ;;
+esac
+done
+# (1 Jan) BATCH_LAND_KEEP_REFUSED=1 with BATCH_LAND_KEEP: a group whose pushes GitHub refuses (main read every time) is
+# kept, checked, for its next tries: nothing is reported meanwhile and neither batch is checked again; once the kept
+# tries are used up it is reported as before ("refused the push"), main untouched, nothing closed. Without the switch:
+# reported at its first landing, as before
+for keep in "BATCH_LAND_KEEP_REFUSED=1" "BATCH_LAND_KEEP_REFUSED=0"; do
+setup; main0=$(git --git-dir="$fx/origin.git" rev-parse main); rm -f "$fx/comment.8.json" "$fx/comment.json"
+git -C "$fx/seed" checkout -q -B batch8k main
+echo "eight" > "$fx/seed/statements/eight.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8k && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"
+printf '#!/bin/sh\necho "remote: internal error" >&2; exit 1\n' > "$fx/origin.git/hooks/pre-receive"; chmod +x "$fx/origin.git/hooks/pre-receive"
+sleep() { [[ ${1:-} != 1 ]] || command sleep 1; }; export -f sleep
+secs=30; [[ $keep == *=1 ]] || secs=12   # (three landings of 20 refused pushes each before the loop's end: a kept try needs time left)
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=$secs BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_GROUP_WAIT=0 BATCH_LAND_KEEP=2 BATCH_LAND_TRY_MINUTES=5 \
+  env "$keep" bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "kept group loop ($keep): $(tail -5 "$fx/err")"
+unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive" "$fx/search.txt"
+[[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" && ! -e $fx/closed ]] || fail "kept group ($keep): main changed, or a pull request closed"
+(( $(grep -c '#7 checked' "$fx/err") == 1 && $(grep -c '#8 checked' "$fx/err") == 1 )) || fail "kept group ($keep): checked $(grep -c '#7 checked' "$fx/err") and $(grep -c '#8 checked' "$fx/err") times"
+want=1; [[ $keep == *=1 ]] || want=2   # (off: #7's group of one, then #8's, each reported at its first landing)
+(( $(grep -c 'landed in one push (merged=0)' "$fx/err") == want )) || fail "kept group ($keep): reported $(grep -c 'landed in one push (merged=0)' "$fx/err") times, not $want"
+jq -r .body "$fx/comment.json" | grep -qF 'refused the push' && jq -r .body "$fx/comment.8.json" | grep -qF 'refused the push' || fail "kept group ($keep): the last try's report"
+k=$(grep -c 'group of [12]: not landed (main refused, or moved before every push); kept for the next try' "$fx/err" || :)   # (of 1, then of 2: BATCH_GROUP_WAIT=0)
+if [[ $keep == *=1 ]]; then
+  (( k == 2 )) && (( $(grep -c 'did not land (main not read, or its pushes refused): kept, checked, for its next try' "$fx/err") == 2 )) || fail "kept group: kept $k times, not 2: $(grep -m4 -E 'kept|landed in one' "$fx/err")"
+  lk=$(grep -n 'kept for the next try' "$fx/err" | tail -1 | cut -d: -f1); lr=$(grep -n 'landed in one push (merged=0)' "$fx/err" | cut -d: -f1)
+  (( lk < lr )) || fail "kept group: reported (line $lr) before its last kept try (line $lk)"
+else (( k == 0 )) || fail "kept group: kept with the switch off"; fi
+done
 rm -f "$fx/search.txt" "$fx/blockers.json"
 git -C "$fx/seed" checkout -q batch
 # 12e. Filing order with single pull requests: an earlier open one from another author keeps its problem's file out of

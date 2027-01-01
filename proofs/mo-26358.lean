@@ -436,33 +436,28 @@ def sh : List B → T → Bool
               | none => false
               | some next => sh rest next
 
+-- Rebuild each row from its cofactor and exponent. The saved rows are
+-- exactly a prefix of the linear ones. Larger primes need no higher powers.
+def groupRows (p m : ℕ) (cs : List ℕ) (xs rs : List (ℕ × ℕ)) : B :=
+  let l : List E := cs.map λ i ↦ ⟨p*i,i,1⟩
+  ⟨p,l,xs.map (λ x ↦ ⟨p^x.2*x.1,x.1,x.2⟩),rs,l.take m⟩
+
+def large (p : ℕ) := groupRows p 0 (List.range' 1 (211/p)) []
+
 def batches : List B := [
-  ⟨2, [⟨2, 1, 1⟩],
-    [⟨4, 1, 2⟩, ⟨8, 1, 3⟩, ⟨16, 1, 4⟩, ⟨32, 1, 5⟩, ⟨64, 1, 6⟩, ⟨128, 1, 7⟩], [(1, 1)], [⟨2, 1, 1⟩]⟩,
-  ⟨3, [⟨3, 1, 1⟩, ⟨6, 2, 1⟩, ⟨12, 4, 1⟩, ⟨24, 8, 1⟩, ⟨48, 16, 1⟩, ⟨96, 32, 1⟩, ⟨192, 64, 1⟩],
-    [⟨9, 1, 2⟩, ⟨27, 1, 3⟩, ⟨81, 1, 4⟩, ⟨18, 2, 2⟩, ⟨54, 2, 3⟩, ⟨162, 2, 4⟩, ⟨36, 4, 2⟩, ⟨108, 4, 3⟩, ⟨72, 8, 2⟩, ⟨144, 16, 2⟩], [(1, 7)], [⟨3, 1, 1⟩, ⟨6, 2, 1⟩, ⟨12, 4, 1⟩, ⟨24, 8, 1⟩]⟩,
-  ⟨5, [⟨5, 1, 1⟩, ⟨10, 2, 1⟩, ⟨15, 3, 1⟩, ⟨20, 4, 1⟩, ⟨30, 6, 1⟩, ⟨40, 8, 1⟩, ⟨45, 9, 1⟩, ⟨60, 12, 1⟩, ⟨80, 16, 1⟩, ⟨90, 18, 1⟩, ⟨120, 24, 1⟩, ⟨135, 27, 1⟩, ⟨160, 32, 1⟩, ⟨180, 36, 1⟩],
-    [⟨25, 1, 2⟩, ⟨125, 1, 3⟩, ⟨50, 2, 2⟩, ⟨75, 3, 2⟩, ⟨100, 4, 2⟩, ⟨150, 6, 2⟩, ⟨200, 8, 2⟩], [(1, 6), (3, 4), (9, 3), (27, 1)], [⟨5, 1, 1⟩, ⟨10, 2, 1⟩, ⟨15, 3, 1⟩, ⟨20, 4, 1⟩, ⟨30, 6, 1⟩]⟩,
-  ⟨7, [⟨7, 1, 1⟩, ⟨14, 2, 1⟩, ⟨21, 3, 1⟩, ⟨28, 4, 1⟩, ⟨35, 5, 1⟩, ⟨42, 6, 1⟩, ⟨56, 8, 1⟩, ⟨63, 9, 1⟩, ⟨70, 10, 1⟩, ⟨84, 12, 1⟩, ⟨105, 15, 1⟩, ⟨112, 16, 1⟩, ⟨126, 18, 1⟩, ⟨140, 20, 1⟩, ⟨168, 24, 1⟩, ⟨175, 25, 1⟩, ⟨189, 27, 1⟩, ⟨210, 30, 1⟩],
-    [⟨49, 1, 2⟩, ⟨98, 2, 2⟩, ⟨147, 3, 2⟩, ⟨196, 4, 2⟩], [(1, 5), (3, 4), (5, 3), (9, 2), (15, 2), (25, 1), (27, 1)], [⟨7, 1, 1⟩, ⟨14, 2, 1⟩]⟩,
-  ⟨11, [⟨11, 1, 1⟩, ⟨22, 2, 1⟩, ⟨33, 3, 1⟩, ⟨44, 4, 1⟩, ⟨55, 5, 1⟩, ⟨66, 6, 1⟩, ⟨77, 7, 1⟩, ⟨88, 8, 1⟩, ⟨99, 9, 1⟩, ⟨110, 10, 1⟩, ⟨132, 12, 1⟩, ⟨154, 14, 1⟩, ⟨165, 15, 1⟩, ⟨176, 16, 1⟩, ⟨198, 18, 1⟩],
-    [⟨121, 1, 2⟩], [(1, 5), (3, 3), (5, 2), (7, 2), (9, 2), (15, 1)], [⟨11, 1, 1⟩]⟩,
-  ⟨13, [⟨13, 1, 1⟩, ⟨26, 2, 1⟩, ⟨39, 3, 1⟩, ⟨52, 4, 1⟩, ⟨65, 5, 1⟩, ⟨78, 6, 1⟩, ⟨91, 7, 1⟩, ⟨104, 8, 1⟩, ⟨117, 9, 1⟩, ⟨130, 10, 1⟩, ⟨143, 11, 1⟩, ⟨156, 12, 1⟩, ⟨182, 14, 1⟩, ⟨195, 15, 1⟩, ⟨208, 16, 1⟩],
-    [⟨169, 1, 2⟩], [(1, 5), (3, 3), (5, 2), (7, 2), (9, 1), (11, 1), (15, 1)], []⟩,
-  ⟨17, [⟨17, 1, 1⟩, ⟨34, 2, 1⟩, ⟨51, 3, 1⟩, ⟨68, 4, 1⟩, ⟨85, 5, 1⟩, ⟨102, 6, 1⟩, ⟨119, 7, 1⟩, ⟨136, 8, 1⟩, ⟨153, 9, 1⟩, ⟨170, 10, 1⟩, ⟨187, 11, 1⟩, ⟨204, 12, 1⟩],
-    [], [(1, 4), (3, 3), (5, 2), (7, 1), (9, 1), (11, 1)], []⟩,
-  ⟨19, [⟨19, 1, 1⟩, ⟨38, 2, 1⟩, ⟨57, 3, 1⟩, ⟨76, 4, 1⟩, ⟨95, 5, 1⟩, ⟨114, 6, 1⟩, ⟨133, 7, 1⟩, ⟨152, 8, 1⟩, ⟨171, 9, 1⟩, ⟨190, 10, 1⟩, ⟨209, 11, 1⟩],
-    [], [(1, 4), (3, 2), (5, 2), (7, 1), (9, 1), (11, 1)], []⟩,
-  ⟨23, [⟨23, 1, 1⟩, ⟨46, 2, 1⟩, ⟨69, 3, 1⟩, ⟨92, 4, 1⟩, ⟨115, 5, 1⟩, ⟨138, 6, 1⟩, ⟨161, 7, 1⟩, ⟨184, 8, 1⟩, ⟨207, 9, 1⟩],
-    [], [(1, 4), (3, 2), (5, 1), (7, 1), (9, 1)], []⟩,
-  ⟨29, [⟨29, 1, 1⟩, ⟨58, 2, 1⟩, ⟨87, 3, 1⟩, ⟨116, 4, 1⟩, ⟨145, 5, 1⟩, ⟨174, 6, 1⟩, ⟨203, 7, 1⟩],
-    [], [(1, 3), (3, 2), (5, 1), (7, 1)], []⟩,
-  ⟨31, [⟨31, 1, 1⟩, ⟨62, 2, 1⟩, ⟨93, 3, 1⟩, ⟨124, 4, 1⟩, ⟨155, 5, 1⟩, ⟨186, 6, 1⟩],
-    [], [(1, 3), (3, 2), (5, 1)], []⟩,
-  ⟨37, [⟨37, 1, 1⟩, ⟨74, 2, 1⟩, ⟨111, 3, 1⟩, ⟨148, 4, 1⟩, ⟨185, 5, 1⟩],
-    [], [(1, 3), (3, 1), (5, 1)], []⟩,
-  ⟨41, [⟨41, 1, 1⟩, ⟨82, 2, 1⟩, ⟨123, 3, 1⟩, ⟨164, 4, 1⟩, ⟨205, 5, 1⟩],
-    [], [(1, 3), (3, 1), (5, 1)], []⟩]
+  groupRows 2 1 [1] [(1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7)] [(1, 1)],
+  groupRows 3 4 [1, 2, 4, 8, 16, 32, 64] [(1, 2), (1, 3), (1, 4), (2, 2), (2, 3), (2, 4), (4, 2), (4, 3), (8, 2), (16, 2)] [(1, 7)],
+  groupRows 5 5 [1, 2, 3, 4, 6, 8, 9, 12, 16, 18, 24, 27, 32, 36] [(1, 2), (1, 3), (2, 2), (3, 2), (4, 2), (6, 2), (8, 2)] [(1, 6), (3, 4), (9, 3), (27, 1)],
+  groupRows 7 2 [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 20, 24, 25, 27, 30] [(1, 2), (2, 2), (3, 2), (4, 2)] [(1, 5), (3, 4), (5, 3), (9, 2), (15, 2), (25, 1), (27, 1)],
+  groupRows 11 1 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 18] [(1, 2)] [(1, 5), (3, 3), (5, 2), (7, 2), (9, 2), (15, 1)],
+  groupRows 13 0 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16] [(1, 2)] [(1, 5), (3, 3), (5, 2), (7, 2), (9, 1), (11, 1), (15, 1)],
+  large 17 [(1, 4), (3, 3), (5, 2), (7, 1), (9, 1), (11, 1)],
+  large 19 [(1, 4), (3, 2), (5, 2), (7, 1), (9, 1), (11, 1)],
+  large 23 [(1, 4), (3, 2), (5, 1), (7, 1), (9, 1)],
+  large 29 [(1, 3), (3, 2), (5, 1), (7, 1)],
+  large 31 [(1, 3), (3, 2), (5, 1)],
+  large 37 [(1, 3), (3, 1), (5, 1)],
+  large 41 [(1, 3), (3, 1), (5, 1)]]
 
 def fs : Option T := pl 1 batches.head!.entries ini
 
@@ -663,7 +658,7 @@ def ER (p : ℕ) : List E → List ℕ → Prop
     0 < row.label ∧ row.label ≤ 211 ∧ p ^ row.exponent * row.cofactor = row.label ∧
     ER p rows (row.label :: ks)
 
-private instance decidableEntriesReady (p : ℕ) (rows : List E) (ks : List ℕ) :
+instance decidableEntriesReady (p : ℕ) (rows : List E) (ks : List ℕ) :
     Decidable (ER p rows ks) := by
   induction rows generalizing ks with
   | nil => simp only [ER]; infer_instance
@@ -677,7 +672,7 @@ def BR (b : B) (ks : List ℕ) : Prop :=
     ∀ row ∈ b.linear, row.exponent = 1 ∧ row.cofactor ∈ ks ∧ store row.cofactor = true ∧ row.label ∉ ks ∧
       0 < row.label ∧ row.label ≤ 211 ∧ b.prime * row.cofactor = row.label
 
-private instance decidableBatchReady (b : B) (ks : List ℕ) : Decidable (BR b ks) := by
+instance decidableBatchReady (b : B) (ks : List ℕ) : Decidable (BR b ks) := by
   unfold BR
   infer_instance
 
@@ -685,7 +680,7 @@ def BsR : List B → List ℕ → Prop
   | [], _ => True
   | b :: rest, ks => BR b ks ∧ BsR rest (XL ks b.entries)
 
-private instance decidableBatchesReady (bs : List B) (ks : List ℕ) :
+instance decidableBatchesReady (bs : List B) (ks : List ℕ) :
     Decidable (BsR bs ks) := by
   induction bs generalizing ks with
   | nil => simp only [BsR]; infer_instance
@@ -710,8 +705,10 @@ lemma noC (h : ℕ → ZMod 211) (hinj : Inj h (ic 1 211))
     have eq := hinj ⟨by omega, hmq⟩ ⟨by omega, hnq⟩ (ZMod.val_injective 211 hmval)
     exact (hnfresh (eq ▸ hm)).elim
 
+abbrev AdditiveOn (h : ℕ → ZMod 211) := ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b
+
 lemma lp {h : ℕ → ZMod 211}
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a * b ≤ 211 → h (a * b) = h a + h b)
+    (hmul : AdditiveOn h)
     {p c e : ℕ} (hp : 0 < p) (hc : 0 < c) (hpc : p ^ e * c ≤ 211) :
     h (p ^ e * c) = (e : ZMod 211) * h p + h c := by
   induction e with
@@ -723,7 +720,7 @@ lemma lp {h : ℕ → ZMod 211}
     ring
 
 lemma ev {h : ℕ → ZMod 211}
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a * b ≤ 211 → h (a * b) = h a + h b)
+    (hmul : AdditiveOn h)
     {s : T} {ks : List ℕ} (hst : TR h ks s) (row : E)
     {p : ℕ} (hp : 0 < p) (hc : row.cofactor ∈ ks) (hcsmall : store row.cofactor = true)
     (he : p ^ row.exponent * row.cofactor = row.label) (hr : row.label ≤ 211) :
@@ -744,7 +741,7 @@ lemma iR {h : ℕ → ZMod 211} (h1 : h 1 = 0) : TR h [1] ini := by
     exact ⟨1, by simp, by simp [h1, eq]⟩
 
 lemma plC {h : ℕ → ZMod 211} (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a * b ≤ 211 → h (a * b) = h a + h b)
+    (hmul : AdditiveOn h)
     {p : ℕ} (hp : 0 < p) (rows : List E) (ks : List ℕ) (s : T)
     (hready : ER p rows ks) (hst : TR h ks s) :
     ∃ out, pl (h p).val rows s = some out ∧ TR h (XL ks rows) out := by
@@ -846,7 +843,7 @@ def RR (b : B) : Prop :=
     ∃ row ∈ b.linear, row.cofactor = 2 ^ i.val * r.1) ∧
   b.saved = b.linear.filter (λ row ↦ store row.label)
 
-private instance (b : B) : Decidable (RR b) := by
+instance (b : B) : Decidable (RR b) := by
   unfold RR
   infer_instance
 
@@ -893,10 +890,13 @@ lemma wb {u len p : ℕ} (hlen : 0 < len) (hl : len ≤ 7)
     repeat' apply And.intro
     all_goals first | exact firstBit | apply h0; omega
 
-lemma rcF {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    {b : B} (hb : BR b ks) (hr : RR b)
+section
+variable {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
+    (hst : TR h ks s) (h2 : h 2 = 1) (hz : G s 1 = 0)
+    (hinj : Inj h (ic 1 211)) (hmul : AdditiveOn h) {b : B} (hb : BR b ks) (hr : RR b)
+
+include hst h2 hmul hb hr in
+lemma rcF
     {r : ℕ × ℕ} (hm : r ∈ b.runs) (i : Fin r.2) :
     ∃ row ∈ b.linear, (G s r.1 + i.val) % 211 = G s row.cofactor ∧
       G s r.1 < 211 := by
@@ -917,11 +917,8 @@ lemma rcF {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
   · rw [hstored hsmall0]
     exact vl _
 
-lemma rfF {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    {b : B} (hb : BR b ks) (hr : RR b)
+include hst h2 hinj hmul hb hr in
+lemma rfF
     {r : ℕ × ℕ} (hm : r ∈ b.runs) :
     ((rwM (pf s.used) r.2) >>> G s r.1).testBit (h b.prime).val = true := by
   rw [bR]
@@ -943,11 +940,8 @@ lemma rfF {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
   rw [hv', noC h hinj hst hpos hbound hfresh]
   rfl
 
-lemma foC {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    {b : B} (hb : BR b ks) (hr : RR b) :
+include hst h2 hinj hmul hb hr in
+lemma foC :
     (fo s b.runs).testBit (h b.prime).val = true := by
   let w := (h b.prime).val
   let free := pf s.used
@@ -970,10 +964,8 @@ lemma foC {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
   rw [fo, fE]
   exact loop _ _ (λ _ e ↦ e) fullBit
 
-lemma lmO {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    {b : B} (hb : BR b ks) (hr : RR b)
+include hst h2 hmul hb hr in
+lemma lmO
     {v : ℕ} (hv : (LM s b.runs).testBit v = true) :
     ∃ row ∈ b.linear, G s row.cofactor = v := by
   let step (a : ℕ) (r : ℕ × ℕ) := a ||| ((2 ^ r.2 - 1) <<< G s r.1)
@@ -1049,10 +1041,8 @@ lemma smC {mask w : ℕ} (hm : mask < 2^211) (hw : w < 211) :
     have hs : lo+hi < fu := by rw [hbase] at hsum; omega
     rw [hfast, ml hs, hclassic, hor]
 
-lemma smO {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    {b : B} (hb : BR b ks) (hr : RR b)
+include hst h2 hmul hb hr in
+lemma smO
     {w v : ℕ} (hw : w < 211) (hv : (SM (LM s b.runs) w).testBit v = true) :
     ∃ row ∈ b.linear, (G s row.cofactor + w) % 211 = v := by
   have hm : LM s b.runs < 2^211 := by
@@ -1086,10 +1076,8 @@ lemma smO {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
 def al (s : T) (b : B) (w : ℕ) : T :=
   ⟨s.used ||| SM (LM s b.runs) w, wl s b.saved w⟩
 
-lemma alC {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a * b ≤ 211 → h (a * b) = h a + h b)
-    {b : B} (hb : BR b ks) (hruns : RR b) :
+include hst h2 hmul hb hr in
+lemma alC :
     TR h (XL ks b.linear) (al s b (h b.prime).val) := by
   let w := (h b.prime).val
   have hw : w < 211 := vl _
@@ -1135,7 +1123,7 @@ lemma alC {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
           · exact (he heq.symm).elim
           · exact Or.inr ⟨r, hr, heq⟩
     change G ⟨0, b.saved.foldl write s.packed⟩ n = (h n).val
-    rw [hruns.2]
+    rw [hr.2]
     apply fold filtered s.packed (λ _ h ↦ h)
     rcases hknown with ho | ⟨r, hr, hEq⟩
     · exact Or.inl ((hst.1 _ ho).2.2 hnsmall)
@@ -1146,12 +1134,12 @@ lemma alC {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
     rcases hv with ht | ht
     · obtain ⟨n, hn, hval⟩ := hst.2 v ht
       exact ⟨n, (mX ks b.linear).mpr (.inl hn), hval⟩
-    · obtain ⟨r, hr, hval⟩ := smO hst h2 hmul hb hruns hw ht
+    · obtain ⟨r, hr, hval⟩ := smO hst h2 hmul hb hr hw ht
       exact ⟨r.label, (mX ks b.linear).mpr (.inr ⟨r, hr, rfl⟩),
         (good r hr).2.2.2.symm.trans hval⟩
 
 lemma bC {h : ℕ → ZMod 211} (h2 : h 2 = 1) (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a * b ≤ 211 → h (a * b) = h a + h b)
+    (hmul : AdditiveOn h)
     {b : B} {ks : List ℕ} {s : T} (hb : BR b ks)
     (hruns : RR b) (hst : TR h ks s) :
     ∃ next, pl (h b.prime).val b.higher
@@ -1163,7 +1151,7 @@ lemma bC {h : ℕ → ZMod 211} (h2 : h 2 = 1) (hinj : Inj h (ic 1 211))
   exact ⟨out, hout, by simpa only [B.entries, xA] using htrack⟩
 
 lemma shC {h : ℕ → ZMod 211} (h2 : h 2 = 1) (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a * b ≤ 211 → h (a * b) = h a + h b)
+    (hmul : AdditiveOn h)
     (bs : List B) (ks : List ℕ) (s : T) (hReady : BsR bs ks)
     (hruns : ∀ b ∈ bs, RR b) (hst : TR h ks s) : sh bs s = true := by
   induction bs generalizing ks s with
@@ -1193,11 +1181,8 @@ lemma bat {a b w : ℕ} (ha : a.testBit w = true) (hb : b.testBit w = true) :
   rw [Nat.land_eq, ba, ha, hb]
   rfl
 
-lemma cbS {s : T} {b : B} {h : ℕ → ZMod 211} {ks : List ℕ}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    (hb : BR b ks) (hr : RR b)
+include hst h2 hinj hmul hb hr in
+lemma cbS
     (hm1 : (1,5) ∈ b.runs) (hm3 : (3,3) ∈ b.runs)
     (hm5 : (5,2) ∈ b.runs) (hm7 : (7,2) ∈ b.runs) (hm15 : (15,1) ∈ b.runs) :
     (caS (pf s.used) (G s 1) (G s 3)
@@ -1212,11 +1197,8 @@ lemma cbS {s : T} {b : B} {h : ℕ → ZMod 211} {ks : List ℕ}
 lemma caE (free x3 x5 x7 x15 : ℕ) :
     ca free (w2 free) x3 x5 x7 x15 = caS free 0 x3 x5 x7 x15 := rfl
 
-lemma cb {s : T} {b : B} {h : ℕ → ZMod 211} {ks : List ℕ}
-    (hst : TR h ks s) (h2 : h 2 = 1) (hz : G s 1 = 0)
-    (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    (hb : BR b ks) (hr : RR b)
+include hst h2 hz hinj hmul hb hr in
+lemma cb
     (hm1 : (1,5) ∈ b.runs) (hm3 : (3,3) ∈ b.runs)
     (hm5 : (5,2) ∈ b.runs) (hm7 : (7,2) ∈ b.runs) (hm15 : (15,1) ∈ b.runs) :
     (ca (pf s.used) (w2 (pf s.used)) (G s 3)
@@ -1274,12 +1256,9 @@ lemma f13 (s : T) (hz : G s 1 = 0) (w : ℕ) :
   have nv : store 169 = false := by decide +kernel
   simp only [hval, nv, iN, pl, eB, Nat.lor_eq, se]
 
-lemma swC {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    {b : B} {next : T → Bool}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    (hb : BR b ks) (hr : RR b)
+include hst h2 hinj hmul hb hr in
+lemma swC
+     {next : T → Bool}
     (hnext : ∀ out, TR h (XL ks b.entries) out → next out = true) :
     sw b s next = true := by
   obtain ⟨out, hstep, hout⟩ := bC h2 hinj hmul hb hr hst
@@ -1296,11 +1275,8 @@ lemma swC {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
   rw [hstep]
   exact hnext out hout
 
-lemma nSq {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
-    {b : B} (hb : BR b ks) (hr : RR b)
+include hst h2 hinj hmul hb hr in
+lemma nSq
     (hn : ∀ row ∈ b.linear, row.cofactor ≠ b.prime) :
     (LM s b.runs).testBit (h b.prime).val = false := by
   cases he : (LM s b.runs).testBit (h b.prime).val with
@@ -1334,7 +1310,7 @@ lemma r2 (u : ℕ) : rwM u 2 = w2 u := rfl
 lemma c11 {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
     (hst : TR h ks s) (hz : G s 1 = 0) (h2 : h 2 = 1)
     (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
+    (hmul : AdditiveOn h)
     (hb : BR p13 ks)
     (hbTail : BsR (batches.drop 6) (XL ks p13.entries))
     (hrTail : ∀ b ∈ batches.drop 6, RR b) :
@@ -1373,7 +1349,7 @@ lemma c11 {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
 lemma cs7 {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
     (hst : TR h ks s) (h1 : h 1 = 0) (h2 : h 2 = 1) (hmem1 : 1 ∈ ks)
     (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
+    (hmul : AdditiveOn h)
     (hb11 : BR p11 ks)
     (hb13 : BR p13 (XL ks p11.entries))
     (hbTail : BsR (batches.drop 6)
@@ -1420,10 +1396,8 @@ lemma cs7 {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
     readOld 9 (by decide), readOld 15 (by decide), new11] at hnext
   exact hnext
 
-lemma cs5 {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
-    (hst : TR h ks s) (h2 : h 2 = 1)
-    (hinj : Inj h (ic 1 211))
-    (hmul : ∀ a b : ℕ, 0 < a → 0 < b → a*b ≤ 211 → h (a*b) = h a + h b)
+include hst h2 hinj hmul in
+lemma cs5
     (hknown1 : 1 ∈ ks) (hknown3 : 3 ∈ ks)
     (hb : BR p7 ks)
     (hbHigh : BR hi7 (XL ks p7.linear))
@@ -1484,6 +1458,8 @@ lemma cs5 {h : ℕ → ZMod 211} {ks : List ℕ} {s : T}
         linear.packed⟩ else false) = true
   rw [high_eq, ← hsq, hdisjoint, Nat.beq_refl, iT]
   exact hnext _ hstOut
+
+end
 
 lemma vb : BsR batches [1] := by decide +kernel
 

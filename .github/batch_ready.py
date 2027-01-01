@@ -13,7 +13,14 @@ This is an order and nothing else: every check, the filing order file by file in
 At most PER_PROBLEM of one problem's tree are put first in a pass (628 open batches are of one problem, minutes each).
 
 Usage: batch_ready.py <order> <map> <dead> <main's file names> <blockers> <shards> <shard> <sweep alone> <most files>
+                      [<nothing>]
 Prints the rows of <order>, after its first <blockers>, that are this shard's and ready, oldest first, one per author.
+
+1 Jan, <nothing> (a file to write; tools/batch_pr.sh BATCH_NOTHING_LAST=1): the numbers of this shard's batches, of any
+size, after the blockers, whose every file is one main cannot take by its name: on main already, or a reduction whose
+target or an ancestor of it is proved on main. 147 of 240 open batches sampled held nothing that main lacked, and the
+loop took them in filing order like the others. They go last in the pass, still taken when it comes to them: a shorter
+proof of a file on main is only seen by its own check.
 """
 import json
 import re
@@ -79,6 +86,21 @@ def ready(number, author, files, holders, main):
     return lands
 
 
+def nothing(files, main):
+    """No file of the batch is one main can take by its name."""
+    for path in files:
+        match = FILE.fullmatch(path)
+        if not match:
+            return False
+        if path in main:
+            continue
+        kind, name = match.groups()
+        problem = target(kind, name)
+        if not (kind == "reductions" and problem and any(f"proofs/{above}.lean" in main for above in ancestors(problem))):
+            return False
+    return True
+
+
 def root(path):
     """The problem at the top of a file's tree: proofs/X.R1.H2.lean, reductions/X.R3.lean and statements/X.lean: X."""
     match = FILE.fullmatch(path)
@@ -108,7 +130,7 @@ def overtakes(number, author, roots, first):
     return False
 
 
-def pick(rows, held, dead, main, blockers, shards, shard, sweep, most):
+def pick(rows, held, dead, main, blockers, shards, shard, sweep, most, last=None):
     if sweep and shards > 1:        # (shard 0 only sweeps: tools/batch_pr.sh takes)
         if shard == 0:
             return []
@@ -127,6 +149,8 @@ def pick(rows, held, dead, main, blockers, shards, shard, sweep, most):
             continue
         number, author = int(fields[0]), fields[1].lower()
         mine = files.get(number, ())
+        if last is not None and number % shards == shard and number not in dead and mine and nothing(mine, main):
+            last.append(number)
         if number % shards == shard and number not in dead and 0 < len(mine) <= most:
             found[number] = author, mine, row
     chosen, authors, problems = [], set(), {}
@@ -151,12 +175,18 @@ def lines(path):
 
 
 def main(order, held, dead, names, *numbers):
-    blockers, shards, shard, sweep, most = map(int, numbers)
+    out = numbers[5] if len(numbers) == 6 else None
+    blockers, shards, shard, sweep, most = map(int, numbers[:5])
     there = {line.rstrip("\n") for line in lines(names)}
     if not there or not 0 <= shard < shards:
         return 1        # (main's names not read: nothing is put first)
     gone = {int(line.split()[0]) for line in lines(dead) if line.split() and line.split()[0].isdigit()}
-    sys.stdout.writelines(pick(lines(order), lines(held), gone, there, blockers, shards, shard, sweep, most))
+    last = [] if out else None
+    rows = pick(lines(order), lines(held), gone, there, blockers, shards, shard, sweep, most, last)
+    if out:
+        with open(out, "w", encoding="utf-8") as sink:
+            sink.writelines(f"{number}\n" for number in sorted(set(last)))
+    sys.stdout.writelines(rows)
     return 0
 
 

@@ -247,12 +247,15 @@ case "${1:-}" in
       # and the members' reports) before batch-pr.yml's 280-minute step ends. A refusal past it gives up at once
       local after=${BATCH_DEADLINE_AFTER_LOOP:-4200}; [[ $after =~ ^[0-9]{1,6}$ ]] || after=4200
       local by=0; (( ${end:-0} > 0 )) && by=$(( end + 10#$after - 3000 ))
-      local rc=0 keep_ok=0
+      local rc=0 keep_ok=0 try_by=0 tm=${BATCH_LAND_TRY_MINUTES:-0}
       if [[ ${1:-} != last ]] && (( $(date +%s) < ${end:-0} )) && land_keep_ok "$keep_tries" "$keep_first"; then keep_ok=1; fi
-      BATCH_LAND_KEEP_OK=$keep_ok BATCH_LAND_DEADLINE=$by bash "$0" --land-group "${group[@]}" || rc=$?
+      # (1 Jan, BATCH_LAND_KEEP_REFUSED=1 with BATCH_LAND_KEEP: a landing that may be kept ends its try after
+      # BATCH_LAND_TRY_MINUTES (0: no such end), --land-group below)
+      if (( keep_ok )) && [[ ${BATCH_LAND_KEEP_REFUSED:-0} == 1 && $tm =~ ^[0-9]{1,4}$ ]] && (( 10#$tm > 0 )); then try_by=$(( $(date +%s) + 10#$tm * 60 )); fi
+      BATCH_LAND_KEEP_OK=$keep_ok BATCH_LAND_TRY_BY=$try_by BATCH_LAND_DEADLINE=$by bash "$0" --land-group "${group[@]}" || rc=$?
       if (( rc == 11 && keep_ok )); then
         keep_tries=$(( keep_tries + 1 )); (( keep_first )) || keep_first=$(date +%s); group_since=$(date +%s)
-        echo "$(date -u +%H:%M:%S) main could not be read to land the group of ${#group[@]}: kept, checked, for its next try ($keep_tries)" >&2
+        echo "$(date -u +%H:%M:%S) the group of ${#group[@]} did not land (main not read, or its pushes refused): kept, checked, for its next try ($keep_tries)" >&2
         return 0
       fi
       group=(); group_since=0; keep_tries=0; keep_first=0
@@ -476,6 +479,40 @@ case "${1:-}" in
       rm -f "$BC.open-paths.tagged" "$BC.open-paths.recheck" "$BC.open-paths.recheck.ls" "$BC.open-paths.expired" "$BC.open-paths.main"
       rm -f "$BC.open-paths.recheck.rest."*
     }
+    # (1 Jan) .github/batch-loop-order: the loop's order settings, read on main at every pass (main as this clone has it:
+    # refs/batch/main, else the main the job's setup left; a blob not here is fetched, 20 s at most; not read: the last
+    # one read, else the job's checkout). So a merge changes them from the next pass of a running job, with no workflow
+    # file and no repository variable to change (run 53105731708: the values below were the workflow's defaults, and a
+    # run already waiting keeps the workflow file it was created with). Lines "NAME value", the names below only, 1-4
+    # digits; '#' starts a comment; any other line is ignored and counted. A value there replaces the job's for that
+    # name; a name not there, or no such file on main: the job's own value, as before. Settings of the order and of the
+    # landing's tries only: no check, no filing order and no credit rule is read from it.
+    unset lo_job; declare -A lo_job=()
+    for x in BATCH_READY_FIRST BATCH_READY_FILES BATCH_READY_SHARE BATCH_BLOCKERS_PER_PASS BATCH_PASS_MINUTES BATCH_NOTHING_LAST \
+             BATCH_LAND_KEEP BATCH_LAND_KEEP_MINUTES BATCH_LAND_KEEP_REFUSED BATCH_LAND_TRY_MINUTES; do lo_job[$x]=${!x-}; done
+    pass_len_job=$pass_len
+    loop_order() {
+      local f="$BC.loop-order" r x v rest on="" said="" bad=0 ls
+      for r in refs/batch/main refs/remotes/origin/main; do
+        GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-parse -q --verify "$r^{commit}" > /dev/null 2>&1 && { on=$r; break; }
+      done
+      if [[ -n $on ]] && ls=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" ls-tree --name-only "$on" -- .github/batch-loop-order 2>/dev/null); then
+        if [[ -z $ls ]]; then : > "$f"   # (not on main: the job's own values)
+        elif timeout -k 5 20 git -C "$WS" cat-file blob "$on:.github/batch-loop-order" > "$f.t" 2>/dev/null; then mv -f "$f.t" "$f"
+        else rm -f "$f.t"; fi
+      fi
+      [[ -f $f ]] || cp -f "$ROOT/.github/batch-loop-order" "$f" 2>/dev/null || : > "$f"
+      for x in "${!lo_job[@]}"; do if [[ -n ${lo_job[$x]} ]]; then export "$x=${lo_job[$x]}"; else unset "$x"; fi; done
+      pass_len=$pass_len_job
+      while read -r x v rest || [[ -n $x ]]; do
+        [[ -n $x && $x != \#* ]] || continue
+        if [[ $x =~ ^BATCH_[A-Z_]{1,40}$ && -n ${lo_job[$x]+set} && $v =~ ^[0-9]{1,4}$ ]] && [[ -z $rest || $rest == \#* ]]; then
+          export "$x=$v"; said+=" $x=$v"
+        else bad=$(( bad + 1 )); fi
+      done < "$f"
+      if [[ $said == *" BATCH_PASS_MINUTES="* ]] && (( 10#$BATCH_PASS_MINUTES > 0 )); then pass_len=$(( 10#$BATCH_PASS_MINUTES * 60 )); fi
+      [[ -z $said ]] && (( bad == 0 )) || echo "$(date -u +%H:%M:%S) loop order (.github/batch-loop-order):${said:- nothing set}; $bad lines ignored" >&2
+    }
     while (( $(date +%s) < end )); do
       if (( ! first_pass && end - $(date +%s) < pass_min_left )); then
         echo "$(date -u +%H:%M:%S) under ${pass_min_left}s of the loop left: no new pass" >&2; break
@@ -516,6 +553,7 @@ case "${1:-}" in
       # the batches opened after one that was not read, by another author, wait: not taken in this pass, and not counted as
       # tried, so the next pass, with its own map, takes them (tools/batch_lib.sh open_unread_firsts: what ends the wait).
       # Looked at again by each batch's own check, which reads the same map
+      loop_order   # (.github/batch-loop-order on main as this pass's map fetched it)
       unread=""; held_n=0; held_by=""
       if [[ $BATCH_OPEN_PATHS != unavailable ]]; then unread=$(open_unread_firsts "$BC.open-paths" "$BC.queue") || unread="1 - 0"; fi
       if (( sweep_only )); then cp -f "$BC.queue" "$BC.order"; BLOCKERS=0   # (it takes no batch: no blockers asked for)
@@ -548,20 +586,38 @@ case "${1:-}" in
       # first, one per author; then the order as before. They start only in the first BATCH_READY_SHARE percent (70) of a
       # pass, and one batch of the order as before is always taken before a pass ends. An order only: every batch's own
       # checks, the filing order of each file included, are the same. Anything that fails here: the order as before
+      # (1 Jan) main's file names are read on refs/batch/main, or, when this job has not fetched main yet, on the main the
+      # job's setup left (refs/remotes/origin/main), as the map itself is (tools/batch_lib.sh build_open_paths). Run
+      # 53105731708: GitHub refused the first fetch of main in every shard, refs/batch/main did not exist, and the first
+      # pass of all 9 checking shards (10 of 10 first maps; 0 of 12 later ones) ended "not known": 45 to 129 minutes each
+      # in the order as before. Names some commits old only change the order.
+      # BATCH_NOTHING_LAST=1 (off by default): this shard's batches with no file that main can still take by its name (each
+      # file on main, or a reduction whose target is proved on main; .github/batch_ready.py) go to the end of the pass's
+      # order, after every other batch, blockers apart. An order only: such a batch is still taken, checked and reported
+      # as before when the pass comes to it (a shorter proof of a file on main lands as before)
       READY=0
       if [[ ${BATCH_READY_FIRST:-0} == 1 && $BATCH_OPEN_PATHS != unavailable && -s $BC.open-paths && -f $ROOT/.github/batch_ready.py ]] &&
          (( ! NOLOCAL && ! sweep_only )); then
         ready_most=${BATCH_READY_FILES:-2}; [[ $ready_most =~ ^[1-9][0-9]{0,2}$ ]] || ready_most=2
-        if GIT_NO_LAZY_FETCH=1 timeout -k 5 120 git -C "$WS" -c core.quotePath=false ls-tree -r --name-only refs/batch/main -- \
+        ready_main=refs/batch/main
+        GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-parse -q --verify "$ready_main^{commit}" > /dev/null 2>&1 || ready_main=refs/remotes/origin/main
+        ready_last=(); [[ ${BATCH_NOTHING_LAST:-0} != 1 ]] || ready_last=("$BC.ready.nothing")
+        : > "$BC.ready.nothing"
+        if GIT_NO_LAZY_FETCH=1 timeout -k 5 120 git -C "$WS" -c core.quotePath=false ls-tree -r --name-only "$ready_main" -- \
              proofs reductions statements > "$BC.ready.main" 2>/dev/null &&
            timeout -k 5 120 python3 -IB "$ROOT/.github/batch_ready.py" "$BC.order" "$BC.open-paths" "$BC.open-paths.nohead" "$BC.ready.main" \
-             "$BLOCKERS" "$shards" "$shard" "${BATCH_SWEEP_ALONE:-0}" "$ready_most" > "$BC.ready" 2>/dev/null &&
-           { head -n "$BLOCKERS" "$BC.order"; cat "$BC.ready"; tail -n "+$(( BLOCKERS + 1 ))" "$BC.order"; } > "$BC.ready.order" &&
+             "$BLOCKERS" "$shards" "$shard" "${BATCH_SWEEP_ALONE:-0}" "$ready_most" "${ready_last[@]}" > "$BC.ready" 2>/dev/null &&
+           tail -n "+$(( BLOCKERS + 1 ))" "$BC.order" > "$BC.ready.rest" &&
+           { head -n "$BLOCKERS" "$BC.order"; cat "$BC.ready"
+             awk 'FILENAME == ARGV[1] { last[$1] = 1; next } !($1 in last)' "$BC.ready.nothing" "$BC.ready.rest"
+             awk 'FILENAME == ARGV[1] { last[$1] = 1; next } ($1 in last)' "$BC.ready.nothing" "$BC.ready.rest"; } > "$BC.ready.order" &&
            (( $(wc -l < "$BC.ready.order") == $(wc -l < "$BC.order") + $(wc -l < "$BC.ready") )) && mv -f "$BC.ready.order" "$BC.order"; then
           READY=$(wc -l < "$BC.ready")
           echo "$(date -u +%H:%M:%S) ready first: $READY batches of at most $ready_most files can land something now, after the blockers (BATCH_READY_FIRST=1)" >&2
+          [[ $ready_main == refs/batch/main ]] || echo "$(date -u +%H:%M:%S) ready first: by main as the job's setup left it (main not fetched here yet)" >&2
+          [[ ! -s $BC.ready.nothing ]] || echo "$(date -u +%H:%M:%S) $(wc -l < "$BC.ready.nothing") batches of this shard hold nothing main can still take by its name: last in this pass (BATCH_NOTHING_LAST=1)" >&2
         else echo "$(date -u +%H:%M:%S) ready first: not known this pass, the order as before" >&2; fi
-        rm -f "$BC.ready" "$BC.ready.main" "$BC.ready.order"
+        rm -f "$BC.ready" "$BC.ready.main" "$BC.ready.order" "$BC.ready.rest" "$BC.ready.nothing"
       fi
       ready_share=${BATCH_READY_SHARE:-70}; [[ $ready_share =~ ^[0-9]{1,2}$|^100$ ]] || ready_share=70; ready_share=$(( 10#$ready_share ))
       blk_cap=${BATCH_BLOCKERS_PER_PASS:-4}; [[ $blk_cap =~ ^[0-9]{1,4}$ ]] || blk_cap=4; blk_cap=$(( 10#$blk_cap ))
@@ -631,8 +687,22 @@ case "${1:-}" in
     fi
     LAND_WAITED_ALL=0
     export LAND_DEADLINE; LAND_DEADLINE=$(_land_epoch "${BATCH_LAND_DEADLINE:-}")
+    # (1 Jan) BATCH_LAND_KEEP_REFUSED=1 (.github/batch-loop-order; off by default), for a landing the loop may keep
+    # (BATCH_LAND_KEEP_OK): a group that did not land because main was refused, or moved before each of its pushes, is
+    # kept as the one that never read main is (exit 11): nothing of it is reported or left open, its members keep their
+    # checked state and are planned again, on main as it is then, at the loop's next try. Run 53105731708, shard 7: a
+    # group of 5 lost 20 pushes in 91 minutes ("cannot lock ref", "fetch first", HTTP 429 on main), was reported "GitHub
+    # refused the push" and its 5 batches were left to be checked again from scratch; nothing else was checked
+    # meanwhile. BATCH_LAND_TRY_BY (the loop's, from BATCH_LAND_TRY_MINUTES): such a try ends then, no wait for a
+    # refused main passes it, and the loop goes back to its batches until the next try. The job's last landing, and a
+    # loop that allows no kept try: as before.
+    try_by=$(_land_epoch "${BATCH_LAND_TRY_BY:-}"); land_deadline_all=$LAND_DEADLINE
+    if (( try_by > 0 )) && [[ ${BATCH_LAND_KEEP_OK:-0} == 1 && ${BATCH_LAND_KEEP_REFUSED:-0} == 1 ]]; then
+      (( LAND_DEADLINE > 0 && LAND_DEADLINE < try_by )) || LAND_DEADLINE=$try_by
+    else try_by=0; fi
     members=(); merged=0; attempts=0; gap_waits=0; yield_waits=0; land_yield_t0=0; nothing=0; plan_base=""; tip=""; plans=0; lost=0; lanes=0
     main_read=0   # (main read at least once in this landing: then it is never kept, BATCH_LAND_KEEP below)
+    push_unsure=0   # (a push that failed with no clear rejection from GitHub: it may have landed; never kept then, below)
     held=" "   # (members whose path the site reserved for a receipt checked and waiting to land: not in this push, left open)
     tried=()   # (each push tried: its tip; its members and records kept in $BC.tried.<k>: a push whose answer was lost is
                # found on main later, and what it pushed is what is credited, whatever was planned since)
@@ -645,6 +715,7 @@ case "${1:-}" in
     # the new main in seconds (group_rebase) when main's change since the plan touches none of what the plan read (the
     # landed files and their prerequisites, and the review files); else it is planned again.
     while (( attempts < 20 )); do
+      if (( try_by > 0 && $(date +%s) >= try_by )); then echo "$(date -u +%H:%M:%S) group of ${#@}: this try's time is over (BATCH_LAND_TRY_MINUTES)" >&2; break; fi
       attempts=$(( attempts + 1 ))
       # (.github/lanes-main-rest, tools/batch_lib.sh gmr_*: main through REST while Git refuses it, for a plan that is made. The
       # chain made on such a main is in its store alone: the plan is again the one made in the clone, kp_*, at every look)
@@ -731,6 +802,7 @@ case "${1:-}" in
         merged=1; break
       fi
       echo "$(date -u +%H:%M:%S) group push $attempts refused: $(printf '%s' "$out" | grep -E 'rejected|error|remote:' | head -2 | tr '\n' ' ' | cut -c1-200)" >&2
+      printf '%s' "$out" | grep -qE '\[(remote )?rejected\]' || push_unsure=1   # (cut off, timed out: GitHub did not say no)
       if printf '%s' "$out" | grep -qiE 'fetch first|non-fast-forward|cannot lock ref|incorrect old value|failed to update ref'; then
         sleep $(( 1 + RANDOM % 3 ))   # another push landed first: again at once on the new main
       else
@@ -770,6 +842,15 @@ case "${1:-}" in
       echo "$(date -u +%H:%M:%S) group of ${#@}: main could not be read (refused); kept for the next try" >&2
       exit 11
     fi
+    # (1 Jan, BATCH_LAND_KEEP_REFUSED=1: main was read, and nothing landed, was lost or went to the publisher; when nothing
+    # of the group can land, every member has its own reason and is reported now, as before. And only when GitHub
+    # clearly rejected every push it was sent ("[rejected]", "[remote rejected]"): a push cut off or timed out may have
+    # landed, and the records that find it on main later (group_tried) are this landing's own: as before then)
+    if (( main_read && ! merged && ! lost && ! lanes && ! nothing && ! push_unsure )) && [[ ${BATCH_LAND_KEEP_OK:-0} == 1 && ${BATCH_LAND_KEEP_REFUSED:-0} == 1 ]]; then
+      echo "$(date -u +%H:%M:%S) group of ${#@}: not landed (main refused, or moved before every push); kept for the next try" >&2
+      exit 11
+    fi
+    LAND_DEADLINE=$land_deadline_all   # (the members' reports: the landing's own deadline, as before)
     (( merged )) && [[ -n ${BATCH_PUSH_STAMP:-} ]] && date +%s > "$BATCH_PUSH_STAMP"
     echo "$(date -u +%H:%M:%S) group of ${#@}: ${#members[@]} landed in one push (merged=$merged)" >&2
     brought=1; [[ -z $on_rest ]] || (( ! merged )) || gmr_bring "$tip" || brought=0
