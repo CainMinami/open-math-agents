@@ -11,50 +11,45 @@ section Calculus
 variable [Fintype E]
 
 /- mass 给出每个单项式在权重 W 下的和。Acts 表示乘以指定函数。 -/
-private def mass (W : Finset E → ℤ) (s : Finset E) : ℤ :=
-  ∑ a : Finset E, if s ⊆ a then W a else 0
+private def mass : (Finset E → ℤ) →ₗ[ℤ] Finset E → ℤ :=
+  Fintype.linearCombination ℤ fun a s => if s ⊆ a then 1 else 0
 
 private def Acts (x : Op E) (F : Finset E → ℤ) : Prop :=
-  ∀ W, x (mass W) = mass (fun a => F a * W a)
+  ∀ W, x (mass W) = mass (F * W)
 
 private def Models (x : Op E) (P : Finset E → Prop) : Prop :=
   Acts x (fun a => if P a then 1 else 0)
 
 variable {x y : Op E} {P Q : Finset E → Prop}
 
+private lemma mass_apply (W : Finset E → ℤ) (s) : mass W s = ∑ a, if s ⊆ a then W a else 0 := by
+  simp [mass, Fintype.linearCombination_apply]
+
 private lemma Models.change (h : Models x P) (e : ∀ a, P a ↔ Q a) : Models x Q :=
-  (show P = Q from funext fun a => propext (e a)) ▸ h
+  (funext fun a => propext (e a)) ▸ h
 
-private lemma mbit (e : E) : Models (bit e) (fun a => e ∈ a) := by
-  intro W
-  funext s
-  unfold bit mass
-  apply Finset.sum_congr rfl
-  intro a _
-  by_cases he : e ∈ a <;> simp [Finset.insert_subset_iff, he]
+private lemma mbit (e : E) : Models (bit e) (fun a => e ∈ a) := fun W => by
+  ext s
+  simp only [bit, mass_apply]
+  exact Finset.sum_congr rfl fun a _ => by by_cases h : e ∈ a <;> simp [h, Finset.insert_subset_iff]
 
-private lemma mtest (p : Prop) : Models (test p : Op E) (fun _ => p) := by
-  intro W
-  funext s
-  by_cases h : p <;> simp [test, h, mass]
+private lemma mtest (p : Prop) : Models (test p : Op E) (fun _ => p) := fun W => by
+  ext s
+  by_cases h : p <;> simp [test, h, mass_apply]
 
-private lemma Models.negate (h : Models x P) : Models (neg x) (fun a => ¬ P a) := by
-  intro W
-  funext s
-  unfold neg
-  rw [h W]
-  unfold mass
-  rw [← Finset.sum_sub_distrib]
-  apply Finset.sum_congr rfl
-  intro a _
+private lemma Models.negate (h : Models x P) : Models (neg x) (fun a => ¬ P a) := fun W => by
+  change mass W - x (mass W) = _
+  rw [h, ← map_sub]
+  congr 1
+  ext a
   by_cases hp : P a <;> simp [hp]
 
 private lemma Models.conj (h : Models x P) (g : Models y Q) :
-    Models (both x y) (fun a => P a ∧ Q a) := by
-  intro W
-  simp only [both, Function.comp_apply, g W, h _]
-  apply congrArg mass
-  funext a
+    Models (both x y) (fun a => P a ∧ Q a) := fun W => by
+  change x (y (mass W)) = _
+  rw [g, h]
+  congr 1
+  ext a
   by_cases hp : P a <;> simp [hp]
 
 private lemma Models.disj (h : Models x P) (g : Models y Q) :
@@ -63,115 +58,71 @@ private lemma Models.disj (h : Models x P) (g : Models y Q) :
 
 variable {f : I → Op E} {R : I → Finset E → Prop}
 
+private lemma actsFold {F : I → Finset E → ℤ} (h : ∀ i, Acts (f i) (F i)) (l : List I) :
+    Acts (l.foldr (fun i => both (f i)) id) (l.map F).prod := by
+  induction l with
+  | nil => intro W; simp
+  | cons i l ih => intro W; simp [both, ih W, h i _, mul_assoc]
+
 private lemma mall [Fintype I] (h : ∀ i, Models (f i) (R i)) :
     Models (every f) (fun a => ∀ i, R i a) := by
-  have aux (l : List I) : Models (l.foldr (fun i t => both (f i) t) id)
-      (fun a => ∀ i ∈ l, R i a) := by
-    induction l with
-    | nil => intro W; simp
-    | cons i l ih => exact ((h i).conj ih).change fun a => by simp
-  exact (aux Finset.univ.toList).change fun a => by simp
+  unfold Models
+  convert actsFold h Finset.univ.toList using 2
+  · rfl
+  simp [Finset.prod_map_toList, Finset.prod_boole]
 
 private lemma many [Fintype I] (h : ∀ i, Models (f i) (R i)) :
     Models (someOf f) (fun a => ∃ i, R i a) :=
   (mall fun i => (h i).negate).negate.change fun _ => by simp
 
 private lemma actsSum {F : I → Finset E → ℤ} (s : Finset I)
-    (h : ∀ i, Acts (f i) (F i)) : Acts (addOps s f) (fun a => ∑ i ∈ s, F i a) := by
-  intro W
-  funext t
-  simp only [addOps, h _ W]
-  unfold mass
-  rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro a _
-  by_cases ha : t ⊆ a <;> simp [ha, Finset.sum_mul]
-
-private lemma actsPoly {L : Op E} {F : Finset E → ℤ} (h : Acts L F) (l : List ℕ) :
-    Acts (l.foldr (fun (j : ℕ) (t : Op E) w s => L (t w) s - (j : ℤ) * t w s) id)
-      (fun a => (l.map fun j : ℕ => F a - (j : ℤ)).prod) := by
-  induction l with
-  | nil => intro W; simp
-  | cons j l ih =>
-    intro W
-    funext s
-    simp only [List.foldr_cons, ih W, h _, List.map_cons, List.prod_cons]
-    unfold mass
-    rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
-    apply Finset.sum_congr rfl
-    intro a _
-    by_cases ha : s ⊆ a <;> simp [ha, sub_mul, mul_assoc]
+    (h : ∀ i, Acts (f i) (F i)) : Acts (addOps s f) (∑ i ∈ s, F i) := fun W => by
+  ext t
+  simp [addOps, h _ W, Finset.sum_mul]
 
 private lemma select_ok {L : Op E} {F : Finset E → ℕ} {m : ℕ}
     (h : Acts L (fun a => (F a : ℤ))) (bound : ∀ a, F a ≤ m) (n : ℕ) :
-    Models (selectCount L m n) (fun a => F a = n) := by
+    Acts (selectCount L m n) (fun a => if F a = n then 1 else 0) := fun W => by
+  ext s
   let js := (Finset.range (m+1)).erase n
-  let den := ∏ j ∈ js, ((n : ℤ) - j)
-  have hn : den ≠ 0 := by
-    apply Finset.prod_ne_zero_iff.mpr
-    intro j hj
-    exact sub_ne_zero.mpr (by exact_mod_cast (Finset.mem_erase.mp hj).1.symm)
-  have poly (a : Finset E) : (∏ j ∈ js, ((F a : ℤ) - j)) =
-      den * (if F a = n then 1 else 0) := by
+  have hn : (∏ j ∈ js, ((n : ℤ) - j)) ≠ 0 := Finset.prod_ne_zero_iff.2 fun j hj =>
+    sub_ne_zero.2 <| mod_cast (Finset.ne_of_mem_erase hj).symm
+  have hs (j : ℕ) : Acts (fun w s => L w s - j * w s) (fun a => (F a : ℤ) - j) := fun W => by
+    change L (mass W) - (j : ℤ) • mass W = _
+    rw [h, ← map_smul, ← map_sub]
+    congr 1
+    ext
+    simp [sub_mul]
+  have poly : (∏ j ∈ js, fun a => (F a : ℤ) - j) =
+      (∏ j ∈ js, ((n : ℤ) - j)) • fun a => if F a = n then 1 else 0 := by
+    ext a
     by_cases he : F a = n
-    · simp [he, den]
-    · rw [if_neg he, mul_zero]
-      exact Finset.prod_eq_zero (Finset.mem_erase.mpr ⟨he,
-        Finset.mem_range.mpr (Nat.lt_succ_of_le (bound a))⟩) (sub_self _)
-  intro W
-  funext s
-  have hw := actsPoly h js.toList W
-  simp only [Finset.prod_map_toList, poly] at hw
-  unfold selectCount
-  dsimp only
-  rw [hw]
-  refine Eq.trans ?_ (Int.mul_ediv_cancel_left _ hn)
-  congr 1
-  unfold mass
-  rw [Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro a _
-  by_cases ha : s ⊆ a <;> simp [ha]
+    · simp [he]
+    · simpa [he] using Finset.prod_eq_zero (f := fun j : ℕ => (F a : ℤ) - j)
+        (show F a ∈ js by simp [js, he, bound]) (sub_self _)
+  refine (congrArg (· / _) (congrFun (actsFold hs js.toList W) s)).trans ?_
+  rw [Finset.prod_map_toList, poly, smul_mul_assoc, map_smul, Pi.smul_apply, smul_eq_mul]
+  exact Int.mul_ediv_cancel_left _ hn
 
 private lemma mnumber [Fintype I] (h : ∀ i, Models (f i) (R i)) (B : ℕ → Prop) :
     Models (number f B) (fun a => B {i | R i a}.ncard) := by
-  let F := fun a => {i | R i a}.ncard
-  have hb (a) : F a ≤ Fintype.card I := by
-    rw [← Nat.card_eq_fintype_card]
-    exact Set.ncard_le_card _
-  have hs : Acts (addOps Finset.univ f) (fun a => (F a : ℤ)) := by
-    have he := actsSum (f := f) (F := fun i a => if R i a then 1 else 0) Finset.univ h
-    have eqn (a : Finset E) : (∑ i, if R i a then (1 : ℤ) else 0) = F a := by
-      simp [F, ← Set.fintypeCard_eq_ncard, Set.coe_ofPred, Fintype.card_subtype, Finset.sum_boole]
-    simp_rw [eqn] at he
-    exact he
-  have ht := actsSum (f := selectCount (addOps Finset.univ f) (Fintype.card I))
-    (F := fun n a => @ite ℤ (F a = n) (Classical.propDecidable _) 1 0)
-    ((Finset.range (Fintype.card I + 1)).filter B) (select_ok hs hb)
-  have eqn (a : Finset E) : (∑ n ∈ (Finset.range (Fintype.card I + 1)).filter B,
-      if F a = n then (1 : ℤ) else 0) = if B (F a) then 1 else 0 := by
-    rw [Finset.sum_ite_eq]
-    simp [Nat.lt_succ_of_le (hb a)]
-  have he (a : Finset E) (n : ℕ) :
-      @ite ℤ (F a = n) (Classical.propDecidable _) 1 0 = if F a = n then 1 else 0 := by
-    by_cases hh : F a = n <;> simp [hh]
-  simp_rw [he, eqn] at ht
-  exact ht
+  have hb (a : Finset E) : {i | R i a}.ncard ≤ Fintype.card I :=
+    Nat.card_eq_fintype_card (α := I) ▸ Set.ncard_le_card _
+  have hs : Acts (addOps Finset.univ f) (fun a => ({i | R i a}.ncard : ℤ)) := by
+    convert actsSum Finset.univ h
+    simp [Set.ncard_eq_toFinset_card', Finset.sum_boole]
+  unfold Models
+  convert actsSum ((Finset.range (Fintype.card I + 1)).filter B) (select_ok hs hb) using 2
+  · rfl
+  simp [hb]
 
-private lemma countModels (h : Models x P) :
-    x moment ∅ = (Nat.card {a // P a} : ℤ) := by
-  have hm : (moment : Finset E → ℤ) = mass (fun _ => 1) := by
-    funext s
-    unfold mass
-    simp only [Finset.sum_boole]
-    have he : Finset.univ.filter (fun a : Finset E => s ⊆ a) =
-        Finset.Icc s Finset.univ := by
-      ext a
-      simp
-    rw [he, Finset.card_Icc_finset (Finset.subset_univ s)]
-    simp [moment, Nat.card_eq_fintype_card]
-  rw [hm, h _, Nat.card_eq_fintype_card, Fintype.card_subtype]
-  simp [mass, Finset.sum_boole]
+private lemma countModels (h : Models x P) : x moment ∅ = (Nat.card {a // P a} : ℤ) := by
+  have hm : (moment : Finset E → ℤ) = mass 1 := by
+    ext s
+    have he : Finset.univ.filter (s ⊆ ·) = Finset.Icc s Finset.univ := by ext; simp
+    simp [mass_apply, moment, Finset.sum_boole, he, Finset.card_Icc_finset]
+  rw [hm, h]
+  simp [mass_apply, Fintype.card_subtype]
 
 end Calculus
 
@@ -180,101 +131,42 @@ private def near (G : SimpleGraph V) (n : ℕ) (u v : V) : Prop :=
   ∃ w : G.Walk u v, w.length ≤ n
 
 private lemma near_iff {G : SimpleGraph V} (hc : G.Connected) (n : ℕ) (u v : V) :
-    near G n u v ↔ G.dist u v ≤ n := by
-  constructor
-  · rintro ⟨w, hw⟩
-    exact (dist_le w).trans hw
-  · intro h
-    obtain ⟨w, hw⟩ := hc.exists_walk_length_eq_dist u v
-    exact ⟨w, hw.le.trans h⟩
-
-private lemma near_zero (G : SimpleGraph V) (u v : V) : u = v ↔ near G 0 u v := by
-  constructor
-  · rintro rfl
-    exact ⟨.nil, le_rfl⟩
-  · rintro ⟨w, hw⟩
-    cases w with
-    | nil => rfl
-    | cons _ _ => simp at hw
-
-private lemma near_step (G : SimpleGraph V) (n : ℕ) (u v : V) :
-    (u = v ∨ ∃ z, G.Adj u z ∧ near G n z v) ↔ near G (n+1) u v := by
-  constructor
-  · rintro (rfl | ⟨z, h, w, hw⟩)
-    · exact ⟨.nil, Nat.zero_le _⟩
-    · exact ⟨.cons h w, Nat.succ_le_succ hw⟩
-  · rintro ⟨w, hw⟩
-    cases w with
-    | nil => exact Or.inl rfl
-    | cons h w => exact Or.inr ⟨_, h, w, Nat.le_of_succ_le_succ hw⟩
+    near G n u v ↔ G.dist u v ≤ n :=
+  ⟨fun ⟨w, hw⟩ => (dist_le w).trans hw, fun h =>
+    let ⟨w, hw⟩ := hc.exists_walk_length_eq_dist u v
+    ⟨w, hw.le.trans h⟩⟩
 
 variable [Fintype V]
 
 private lemma span_iff [Nonempty V] (G : SimpleGraph V) (n : ℕ) :
     ((∀ u v, near G n u v) ∧ (n = 0 ∨ ∃ u v, ¬ near G (n-1) u v)) ↔
       G.Connected ∧ G.diam = n := by
+  obtain ⟨u,v,huv⟩ := G.exists_dist_eq_diam
   constructor
   · rintro ⟨all, tight⟩
-    have hc : G.Connected := G.connected_iff.mpr
-      ⟨fun u v => ⟨(all u v).choose⟩, inferInstance⟩
-    refine ⟨hc, le_antisymm ?_ ?_⟩
-    · obtain ⟨u,v,h⟩ := G.exists_dist_eq_diam
-      exact h ▸ (near_iff hc n u v).mp (all u v)
-    · rcases tight with h | ⟨u,v,h⟩
-      · omega
-      rw [near_iff hc] at h
-      have hd : G.dist u v ≤ G.diam := dist_le_diam (connected_iff_ediam_ne_top.mp hc)
-      omega
+    have hc : G.Connected := ⟨fun u v => (all u v).nonempty⟩
+    refine ⟨hc, le_antisymm (huv ▸ (near_iff hc _ _ _).1 (all u v)) ?_⟩
+    rcases tight with h | ⟨x,y,h⟩
+    · omega
+    rw [near_iff hc] at h
+    have : G.dist x y ≤ G.diam := dist_le_diam (connected_iff_ediam_ne_top.1 hc)
+    omega
   · rintro ⟨hc, rfl⟩
-    refine ⟨fun u v => (near_iff hc _ u v).mpr (dist_le_diam
-      (connected_iff_ediam_ne_top.mp hc)), ?_⟩
-    by_cases h : G.diam = 0
-    · exact Or.inl h
-    obtain ⟨u,v,hv⟩ := G.exists_dist_eq_diam
-    refine Or.inr ⟨u,v,?_⟩
-    rw [near_iff hc, hv]
+    have hd (x y) : G.dist x y ≤ G.diam := dist_le_diam (connected_iff_ediam_ne_top.1 hc)
+    refine ⟨fun x y => (near_iff hc _ _ _).2 (hd x y), (em _).imp_right fun h => ⟨u, v, ?_⟩⟩
+    rw [near_iff hc, huv]
     omega
 
-section Metric
-variable [Fintype E] {a : V → V → Op E} {D : Finset E → SimpleGraph V}
-    (ha : ∀ u v, Models (a u v) (fun A => (D A).Adj u v))
-include ha
-
-private lemma mwithin (n : ℕ) (u v : V) :
-    Models (within a n u v) (fun A => near (D A) n u v) := by
-  induction n generalizing u with
-  | zero => exact (mtest _).change fun A => near_zero (D A) u v
-  | succ n ih =>
-    rw [within]
-    exact ((mtest _).disj (many fun z => (ha u z).conj (ih z))).change
-      fun A => near_step (D A) n u v
-
-private lemma mspan [Nonempty V] (n : ℕ) :
-    Models (spanRule a n) (fun A => (D A).Connected ∧ (D A).diam = n) :=
-  ((mall fun u => mall fun v => mwithin ha n u v).conj
-    ((mtest (n = 0)).disj (many fun u => many fun v =>
-      (mwithin ha (n-1) u v).negate))).change fun A => span_iff (D A) n
-
-private lemma mbounds (c : Option ℕ) :
-    Models (bounds a c) (fun A => ∀ t, c = some t → ∀ v, ((D A).neighborSet v).ncard ≤ t) := by
-  apply (mall fun v => mnumber (ha v) (fun n => ∀ t, c = some t → n ≤ t)).change
-  intro A
-  exact ⟨fun h t ht v => h v t ht, fun h v t ht => h t ht v⟩
-
-private lemma mlayers (d : Fin k → ℕ) (o : V) (b : Bool) :
-    Models (layers a d o b) (fun A => ∃ r, (b = true → r = o) ∧
-      ∀ i : Fin k, {v | near (D A) (i.val+1) r v ∧ ¬near (D A) i.val r v}.ncard = d i) :=
-  many fun r => (mtest _).conj (mall fun i : Fin k =>
-    mnumber (fun v => (mwithin ha (i.val+1) r v).conj (mwithin ha i.val r v).negate) _)
-
-end Metric
-
-omit [Fintype V] in
-private lemma shell_eq {G : SimpleGraph V} (hc : G.Connected) (i : ℕ) (r : V) :
-    {v | near G (i+1) r v ∧ ¬near G i r v} = {v | G.dist r v = i+1} := by
-  ext v
-  simp only [Set.mem_ofPred_eq, near_iff hc]
-  omega
+private lemma mwithin [Fintype E] {a : V → V → Op E} {D : Finset E → SimpleGraph V}
+    (ha : ∀ u v, Models (a u v) (fun A => (D A).Adj u v)) (v : V) :
+    ∀ n u, Models (within a n u v) (fun A => near (D A) n u v)
+  | 0, _ => (mtest _).change fun _ => by simp [near]
+  | n+1, u => ((mtest _).disj (many fun z => (ha u z).conj (mwithin ha v n z))).change
+      fun _ => ⟨fun h => h.elim (fun h => h ▸ ⟨.nil, bot_le⟩)
+          fun ⟨_, h, w, hw⟩ => ⟨.cons h w, Nat.succ_le_succ hw⟩,
+        fun ⟨w, hw⟩ => match w with
+        | .nil => .inl rfl
+        | .cons h w => .inr ⟨_, h, w, Nat.le_of_succ_le_succ hw⟩⟩
 
 section Variables
 
@@ -288,67 +180,8 @@ omit [Fintype V] in
 private lemma decoded_edges (p : Equiv.Perm V) {A : Finset (CycleVar p)} (h : clean p A) :
     (decode p A).edgeSet = {e | varOf p e ∈ A} := by
   ext e
-  induction e using Sym2.inductionOn with
-  | _ u v =>
-    change (decode p A).Adj u v ↔ varOf p s(u, v) ∈ A
-    rw [decode, fromEdgeSet_adj]
-    exact and_iff_left_of_imp fun hv he => h v (he ▸ hv)
-
-private lemma rule_count (p : Equiv.Perm V) (d : Fin k → ℕ) (o : V)
-    (b : Bool) (c : Option ℕ) :
-    rules p d o b c moment ∅ =
-      (Nat.card {A // clean p A ∧ valid d o b c (decode p A)} : ℤ) := by
-  let : Nonempty V := ⟨o⟩
-  let : Fintype (CycleVar p) := Fintype.ofFinite _
-  have ha (u v : V) : Models (both (bit (varOf p s(u,v))) (test (u ≠ v)))
-      (fun A => (decode p A).Adj u v) :=
-    (mbit _).conj (mtest _)
-  apply countModels
-  apply ((mall fun v => (mbit (varOf p s(v,v))).negate).conj
-    ((mspan ha k).conj (((mtest (b ≠ true)).disj
-      (mnumber (fun e => mbit (varOf p e)) (fun n => n + 1 = Nat.card V))).conj
-      ((mbounds ha c).conj (mlayers ha d o b))))).change
-  intro A
-  refine and_congr_right fun hclean => ?_
-  rw [← decoded_edges p (A := A) hclean, ← Nat.card_coe_set_eq]
-  unfold valid profile
-  by_cases hc : (decode p A).Connected
-  · simp only [shell_eq hc, isTree_iff_connected_and_card, hc, true_and]
-    cases b <;> simp
-  · simp only [hc, false_and]
-
-omit [Fintype V] in
-private lemma invariant_decode (p : Equiv.Perm V) (A : Finset (CycleVar p)) (u v : V) :
-    (decode p A).Adj (p u) (p v) ↔ (decode p A).Adj u v := by
-  have he : varOf p s(u,v) = varOf p s(p u, p v) := Quot.sound rfl
-  simp only [decode, fromEdgeSet_adj, Set.mem_ofPred_eq, he, ne_eq, p.injective.eq_iff]
-
-omit [Fintype V] in
-private lemma decode_inj (p : Equiv.Perm V) {A B : Finset (CycleVar p)}
-    (ha : clean p A) (hb : clean p B) (e : decode p A = decode p B) : A = B := by
-  have h := congrArg SimpleGraph.edgeSet e
-  rw [decoded_edges p ha, decoded_edges p hb] at h
-  ext t
-  induction t using Quot.inductionOn with
-  | _ x => exact Set.ext_iff.mp h x
-
-private lemma decode_surj (p : Equiv.Perm V) (G : SimpleGraph V)
-    (h : ∀ u v, G.Adj (p u) (p v) ↔ G.Adj u v) :
-    ∃ A, clean p A ∧ decode p A = G := by
-  let : Fintype (CycleVar p) := Fintype.ofFinite _
-  have compat : ∀ x y : Sym2 V, Sym2.map p x = y →
-      (x ∈ G.edgeSet) = (y ∈ G.edgeSet) := by
-    rintro x _ rfl
-    induction x using Sym2.inductionOn with
-    | _ u v => exact propext (h u v).symm
-  let P : CycleVar p → Prop := Quot.lift (fun e => e ∈ G.edgeSet) (fun {x y} => compat x y)
-  let A := Finset.univ.filter P
-  have ha (e : Sym2 V) : varOf p e ∈ A ↔ e ∈ G.edgeSet := by
-    exact (Finset.mem_filter.trans (and_iff_right (Finset.mem_univ _)))
-  have hc : clean p A := fun v hv => G.loopless.irrefl v ((ha _).mp hv)
-  refine ⟨A, hc, edgeSet_inj.mp ?_⟩
-  rw [decoded_edges p hc]
-  exact Set.ext ha
+  induction e with
+  | _ u v => exact (fromEdgeSet_adj _).trans (and_iff_left_of_imp fun hv (he : u = v) => h v (he ▸ hv))
 
 end Variables
 
@@ -360,38 +193,32 @@ omit [Fintype V] in
 private lemma dist_map_le (e : G ≃g J) (hc : G.Connected) (u v : V) :
     J.dist (e u) (e v) ≤ G.dist u v := by
   obtain ⟨w, hw⟩ := hc.exists_walk_length_eq_dist u v
-  exact (dist_le (w.map e.toHom)).trans ((w.length_map e.toHom).trans hw).le
+  exact (dist_le (w.map e.toHom)).trans_eq (by simpa)
 
 omit [Fintype V] in
 private lemma dist_map_eq (e : G ≃g J) (hc : G.Connected) (u v : V) :
-    J.dist (e u) (e v) = G.dist u v := by
-  apply le_antisymm (dist_map_le e hc u v)
-  simpa using dist_map_le e.symm (e.connected_iff.mp hc) (e u) (e v)
+    J.dist (e u) (e v) = G.dist u v :=
+  le_antisymm (dist_map_le e hc u v)
+    (by simpa using dist_map_le e.symm (e.connected_iff.1 hc) (e u) (e v))
 
 private lemma diam_map_le [Nonempty V] (e : G ≃g J) (hc : G.Connected) :
     G.diam ≤ J.diam := by
   obtain ⟨u,v,h⟩ := G.exists_dist_eq_diam
   rw [← h, ← dist_map_eq e hc]
-  exact dist_le_diam (connected_iff_ediam_ne_top.mp (e.connected_iff.mp hc))
+  exact dist_le_diam (connected_iff_ediam_ne_top.1 (e.connected_iff.1 hc))
 
 private lemma transport {d : Fin k → ℕ} {o : V} {b : Bool} {c : Option ℕ}
     (e : G ≃g J) (ho : b = true → e o = o) (h : valid d o b c G) : valid d o b c J := by
-  let : Nonempty V := ⟨o⟩
+  have : Nonempty V := ⟨o⟩
   obtain ⟨hc, hd, ht, hb, r, hr, hp⟩ := h
-  have hj := e.connected_iff.mp hc
-  refine ⟨hj, (le_antisymm (diam_map_le e.symm hj) (diam_map_le e hc)).trans hd,
-    fun h => e.isTree_iff.mp (ht h), ?_, e r, fun h => (congrArg e (hr h)).trans (ho h), ?_⟩
-  · intro n hn v
-    obtain ⟨w, rfl⟩ := e.surjective v
-    rw [← Set.ncard_congr' (e.mapNeighborSet w)]
-    exact hb n hn w
-  · intro i
-    refine Eq.trans ?_ (hp i)
-    symm
-    apply Set.ncard_congr'
-    apply Equiv.subtypeEquiv e.toEquiv
-    intro v
-    exact (congrArg (· = i.val + 1) (dist_map_eq e hc r v)).symm.to_iff
+  have hj := e.connected_iff.1 hc
+  exact ⟨hj, (le_antisymm (diam_map_le e.symm hj) (diam_map_le e hc)).trans hd,
+    fun h => e.isTree_iff.1 (ht h),
+    fun n hn => e.surjective.forall.2 fun w =>
+      (Set.ncard_congr' (e.mapNeighborSet w)).symm.trans_le (hb n hn w),
+    e r, fun h => (congrArg e (hr h)).trans (ho h),
+    fun i => (Set.ncard_congr' (e.toEquiv.subtypeEquiv fun v => by
+      simp [dist_map_eq e hc])).symm.trans (hp i)⟩
 
 end Transport
 
@@ -403,17 +230,10 @@ variable {d : Fin k → ℕ} {o : V} {b : Bool} {c : Option ℕ}
 
 omit [Fintype V] in
 private lemma perm_iff (p : Equiv.Perm V) : p ∈ perms o b ↔ (b = true → p o = o) := by
-  cases b
-  · simp [perms]
-  · simp only [perms, if_true, true_implies]
-    exact MulAction.mem_stabilizer_iff
+  cases b <;> simp [perms]
 
 private def relabel (p : perms o b) (G : Good d o b c) : Good d o b c :=
-  let J := G.val.comap p.val.symm
-  let e : G.val ≃g J :=
-    { toEquiv := p.val
-      map_rel_iff' := by intro u v; simp [J] }
-  ⟨J, transport e ((perm_iff _).mp p.property) G.property⟩
+  ⟨G.1.comap p.1.symm, transport (Iso.comap p.1.symm G.1).symm ((perm_iff _).1 p.2) G.2⟩
 
 local instance action : MulAction (perms o b) (Good d o b c) where
   smul := relabel
@@ -421,69 +241,70 @@ local instance action : MulAction (perms o b) (Good d o b c) where
   mul_smul _ _ _ := Subtype.ext rfl
 
 private lemma act_iff (p : perms o b) (G J : Good d o b c) :
-    p • G = J ↔ ∀ u v, J.val.Adj (p.val u) (p.val v) ↔ G.val.Adj u v := by
-  constructor
+    p • G = J ↔ ∀ u v, J.1.Adj (p.1 u) (p.1 v) ↔ G.1.Adj u v := by
+  refine ⟨?_, fun h => Subtype.ext ?_⟩
   · rintro rfl u v
-    change G.val.Adj (p.val.symm (p.val u)) (p.val.symm (p.val v)) ↔ _
+    change G.1.Adj (p.1.symm (p.1 u)) (p.1.symm (p.1 v)) ↔ _
     simp
-  · intro h
-    apply Subtype.ext
-    change G.val.comap p.val.symm = J.val
+  · change G.1.comap p.1.symm = J.1
     ext u v
-    simpa using (h (p.val.symm u) (p.val.symm v)).symm
-
-private lemma rel_eq (d : Fin k → ℕ) (o : V) (b : Bool) (c : Option ℕ) :
-    isoRel d o b c = (MulAction.orbitRel (perms o b) (Good d o b c)).r := by
-  funext G J
-  apply propext
-  have hs : MulAction.orbitRel (perms o b) (Good d o b c) G J ↔
-      MulAction.orbitRel (perms o b) (Good d o b c) J G :=
-    ⟨fun h => (MulAction.orbitRel _ _).symm h, fun h => (MulAction.orbitRel _ _).symm h⟩
-  rw [hs, MulAction.orbitRel_apply, MulAction.mem_orbit_iff]
-  constructor
-  · rintro ⟨e, he⟩
-    let p : perms o b := ⟨e.toEquiv, (perm_iff _).mpr he⟩
-    exact ⟨p, (act_iff p G J).mpr fun _ _ => e.map_rel_iff⟩
-  · rintro ⟨p,hp⟩
-    exact ⟨{ toEquiv := p.val, map_rel_iff' := fun {u v} => (act_iff p G J).mp hp u v },
-      (perm_iff _).mp p.property⟩
+    simpa using (h (p.1.symm u) (p.1.symm v)).symm
 
 private lemma fixed_count (d : Fin k → ℕ) (c : Option ℕ) (p : perms o b) :
-    rules p.val d o b c moment ∅ =
+    rules p.1 d o b c moment ∅ =
       (Nat.card (MulAction.fixedBy (Good d o b c) p) : ℤ) := by
-  rw [rule_count]
-  congr 1
-  let f : {A // clean p.val A ∧ valid d o b c (decode p.val A)} →
-      MulAction.fixedBy (Good d o b c) p := fun A =>
-    ⟨⟨decode p.val A.val, A.property.2⟩, MulAction.mem_fixedBy.mpr
-      ((act_iff p _ _).mpr (invariant_decode p.val A.val))⟩
-  apply Nat.card_congr
-  refine Equiv.ofBijective f ⟨?_, ?_⟩
+  have : Nonempty V := ⟨o⟩
+  let : Fintype (CycleVar p.1) := Fintype.ofFinite _
+  have ha (u v : V) : Models (both (bit (varOf p.1 s(u,v))) (test (u ≠ v)))
+      (fun A => (decode p.1 A).Adj u v) :=
+    (mbit _).conj (mtest _)
+  refine (countModels (P := fun A => clean p.1 A ∧ valid d o b c (decode p.1 A)) ?_).trans
+    (congrArg _ (Nat.card_congr (Equiv.ofBijective
+      (fun A => ⟨⟨decode p.1 A.1, A.2.2⟩, (act_iff p _ _).2 fun u v => ?_⟩) ⟨?_, fun X => ?_⟩)))
+  · apply ((mall fun v => (mbit (varOf p.1 s(v,v))).negate).conj
+      ((((mall fun u => mall fun v => mwithin ha v k u).conj
+        ((mtest (k = 0)).disj (many fun u => many fun v => (mwithin ha v (k-1) u).negate))).change
+          fun A => span_iff (decode p.1 A) k).conj
+      (((mtest (b ≠ true)).disj
+        (mnumber (fun e => mbit (varOf p.1 e)) (fun n => n + 1 = Nat.card V))).conj
+      ((mall fun v => mnumber (ha v) (fun n => ∀ t, c = some t → n ≤ t)).conj
+      (many fun r => (mtest (b = true → r = o)).conj (mall fun i : Fin k =>
+        mnumber (fun v => (mwithin ha v (i.1+1) r).conj (mwithin ha v i.1 r).negate)
+          (· = d i))))))).change
+    intro A
+    refine and_congr_right fun hclean => ?_
+    rw [← decoded_edges p.1 hclean, ← Nat.card_coe_set_eq, and_assoc]
+    refine and_congr_right fun hc => ?_
+    simp only [profile, near_iff hc, Nat.not_le, Nat.lt_iff_add_one_le, ← le_antisymm_iff,
+      isTree_iff_connected_and_card, hc, true_and]
+    cases b <;> simp [forall_comm (α := V), neighborSet]
+  · simp [decode, show varOf p.1 s(p.1 u, p.1 v) = varOf p.1 s(u,v) from .symm (Quot.sound rfl)]
   · intro A B h
-    exact Subtype.ext (decode_inj p.val A.property.1 B.property.1
-      (congrArg (fun X => X.val.val) h))
-  · intro X
-    obtain ⟨A, ha, he⟩ := decode_surj p.val X.val.val
-      ((act_iff p X.val X.val).mp (MulAction.mem_fixedBy.mp X.property))
-    have hv : valid d o b c (decode p.val A) := he.symm ▸ X.val.property
-    exact ⟨⟨A, ha, hv⟩, Subtype.ext (Subtype.ext he)⟩
+    have e : decode p.1 A.1 = decode p.1 B.1 := congrArg (·.1.1) h
+    rw [← edgeSet_inj, decoded_edges p.1 A.2.1, decoded_edges p.1 B.2.1] at e
+    exact Subtype.ext <| Finset.ext <| Quot.ind <| Set.ext_iff.1 e
+  · let A : Finset (CycleVar p.1) := Finset.univ.filter (Quot.lift (· ∈ X.1.1.edgeSet)
+      fun _ _ h => (propext (Iso.map_mem_edgeSet_iff
+        (⟨p.1, (act_iff p _ _).1 X.2 _ _⟩ : X.1.1 ≃g X.1.1))).symm.trans
+        (congrArg (· ∈ X.1.1.edgeSet) h))
+    have ha (e) : varOf p.1 e ∈ A ↔ e ∈ X.1.1.edgeSet := Finset.mem_filter_univ _
+    have hc : clean p.1 A := fun _ hv => X.1.1.irrefl ((ha _).1 hv)
+    have he : decode p.1 A = X.1.1 := edgeSet_inj.1 <| (decoded_edges p.1 hc).trans (Set.ext ha)
+    exact ⟨⟨A, hc, he.symm ▸ X.1.2⟩, Subtype.ext (Subtype.ext he)⟩
 
-private lemma enumeration (d : Fin k → ℕ) (o : V) (b : Bool) (c : Option ℕ) :
+private lemma enumeration {d : Fin k → ℕ} {o : V} {b : Bool} {c : Option ℕ} :
     classCount d o b c = formula d o b c := by
-  unfold classCount formula
-  rw [rel_eq]
-  change Nat.card (Quotient (MulAction.orbitRel (perms o b) (Good d o b c))) = _
-  let X := Good d o b c
-  let H := ↥(perms o b)
-  let : Fintype (Quotient (MulAction.orbitRel H X)) := Fintype.ofFinite _
-  have he : (∑ p : perms o b, rules p.val d o b c moment ∅) =
-      ((∑ p : perms o b, Fintype.card (MulAction.fixedBy X p) : ℕ) : ℤ) := by
-    rw [Nat.cast_sum]
-    apply Finset.sum_congr rfl
-    intro p _
-    rw [fixed_count, Nat.card_eq_fintype_card]
-  rw [he, Int.toNat_natCast, MulAction.sum_card_fixedBy_eq_card_orbits_mul_card_group,
-    Nat.card_eq_fintype_card, Nat.card_eq_fintype_card, Nat.mul_div_cancel _ Fintype.card_pos]
+  unfold formula
+  simp only [fixed_count, Nat.card_eq_fintype_card]
+  rw [← Nat.cast_sum, Int.toNat_natCast, MulAction.sum_card_fixedBy_eq_card_orbits_mul_card_group,
+    Nat.mul_div_cancel _ Fintype.card_pos, ← Nat.card_eq_fintype_card]
+  refine Nat.card_congr (Quot.congrRight fun G J => ?_)
+  rw [Setoid.comm', MulAction.orbitRel_apply, MulAction.mem_orbit_iff]
+  constructor
+  · rintro ⟨e, he⟩
+    exact ⟨⟨e.toEquiv, (perm_iff _).2 he⟩, (act_iff _ _ _).2 fun _ _ => e.map_rel_iff⟩
+  · rintro ⟨p, hp⟩
+    exact ⟨⟨p.1, (act_iff _ _ _).1 hp _ _⟩, (perm_iff _).1 p.2⟩
 
 end Action
 end
@@ -491,5 +312,5 @@ end OMA.S_mo_136648_c2
 
 open OMA.S_mo_136648_c2 in
 theorem OMA.solution : type_of% @OMA.S_mo_136648_c2.main := by
-  intro k d c o
-  exact ⟨enumeration d o true none, enumeration d o true (some c), enumeration d o false none⟩
+  intros
+  exact ⟨enumeration, enumeration, enumeration⟩
