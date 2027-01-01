@@ -1,451 +1,248 @@
 import OMAStatements.S_mo_217995
 
-/-!
-A nonconstant period-five orbit refutes Question 1 of MathOverflow 217995.
-Source: Iosif Pinelis, https://mathoverflow.net/questions/217995.
-Credit: @rgoldman73-dev.
+open Filter Set Topology
+open scoped BigOperators
 
-The center is (0.81996211, 0.48293366, 1.41965699, 1.46312971, 1.21577297).
-An exact rational Newton correction is a contraction on the sup-norm ball
-of radius 0.000001. Banach's theorem supplies an actual orbit there.
-All certificate identities and bounds below use exact kernel-checked arithmetic.
-The separate period-four question is not addressed.
--/
+private abbrev I := ZMod 6
+private abbrev V := I → ℝ
 
+private noncomputable def cost (a : V) : ℝ := ∑ i, a i ^ 2 / a (i + 1)
+private noncomputable def mass (a : V) : ℝ := ∑ i, a i ^ 4
+/-- Scale-invariant objective whose critical points give periodic recurrence orbits. -/
+private noncomputable def ratio (a : V) : ℝ := cost a ^ 4 / mass a
 
+private theorem term_le_cost {a : V} (ha : ∀ i, 0 ≤ a i) (i : I) :
+    a i ^ 2 / a (i + 1) ≤ cost a :=
+  Finset.single_le_sum (f := fun j => a j ^ 2 / a (j + 1))
+    (fun j _ => div_nonneg (sq_nonneg (a j)) (ha (j + 1))) (Finset.mem_univ i)
 
-namespace PeriodicCertificate
+private theorem term_le_mass (a : V) (i : I) : a i ^ 4 ≤ mass a :=
+  Finset.single_le_sum (f := fun j => a j ^ 4)
+    (fun j _ => by positivity) (Finset.mem_univ i)
 
-abbrev E := Fin 5 → ℝ
+private theorem mass_pos {a : V} (ha : ∀ i, 0 < a i) : 0 < mass a :=
+  (pow_pos (ha 0) 4).trans_le (term_le_mass a 0)
 
-def monomial (l : List (Fin 5)) (x : E) : ℝ := (l.map x).prod
+private theorem cost_pos {a : V} (ha : ∀ i, 0 < a i) : 0 < cost a :=
+  (div_pos (sq_pos_of_pos (ha 0)) (ha (0 + 1))).trans_le
+    (term_le_cost (fun i => (ha i).le) 0)
 
-def evaluate (p : List (ℝ × List (Fin 5))) (x : E) : ℝ :=
-  (p.map fun t => t.1 * monomial t.2 x).sum
+/-- A compact section of the sublevel set. A zero coordinate would force all coordinates to vanish. -/
+private def feasible : Set V :=
+  {a | (∀ i, 0 ≤ a i) ∧ mass a = 1 ∧ ∀ i, a i ^ 2 ≤ 4 * a (i + 1)}
 
-def weight (ρ : ℝ) (p : List (ℝ × List (Fin 5))) : ℝ :=
-  (p.map fun t => |t.1| * t.2.length * ρ ^ (t.2.length - 1)).sum
+private theorem feasible_pos {a : V} (ha : a ∈ feasible) (i : I) : 0 < a i := by
+  refine lt_of_le_of_ne (ha.1 _) (fun hz => ?_)
+  have zeros (n : ℕ) : a (i - n) = 0 := by
+    induction n with
+    | zero => simpa using hz.symm
+    | succ n ih =>
+      have h := ha.2.2 (i - (↑(n + 1) : I))
+      rw [show i - (↑(n + 1) : I) + 1 = i - (n : I) by push_cast; ring, ih] at h
+      nlinarith [sq_nonneg (a (i - (↑(n + 1) : I)))]
+  have allZero (j : I) : a j = 0 := by
+    simpa using zeros (i - j).val
+  have hm := ha.2.1
+  simp [mass, allZero] at hm
 
-theorem monomial_bound (l : List (Fin 5)) {x : E} {ρ : ℝ}
-    (hρ : 0 ≤ ρ) (hx : ∀ i, |x i| ≤ ρ) : |monomial l x| ≤ ρ ^ l.length := by
-  induction l with
-  | nil => simp [monomial]
-  | cons i l ih =>
-    simp only [monomial, List.map_cons, List.prod_cons, List.length_cons, abs_mul] at *
-    simpa [pow_succ, mul_comm] using mul_le_mul (hx i) ih (abs_nonneg _) hρ
+private theorem feasible_compact : IsCompact feasible := by
+  apply IsCompact.of_isClosed_subset
+    (isCompact_univ_pi fun _ : I => isCompact_Icc (a := (0 : ℝ)) (b := 1))
+  · have hf : feasible = (⋂ i : I, {a : V | 0 ≤ a i}) ∩
+        ({a : V | mass a = 1} ∩ (⋂ i : I, {a : V | a i ^ 2 ≤ 4 * a (i + 1)})) := by
+      ext a
+      simp [feasible]
+    rw [hf]
+    exact (isClosed_iInter (fun i => isClosed_le continuous_const (continuous_apply i))).inter
+      ((isClosed_eq (by unfold mass; fun_prop) continuous_const).inter
+        (isClosed_iInter fun i => isClosed_le (by fun_prop) (by fun_prop)))
+  · intro a ha
+    simp only [Set.mem_pi, Set.mem_univ, Set.mem_Icc, forall_const]
+    intro i
+    refine ⟨ha.1 i, le_of_pow_le_pow_left₀ (by decide : (4 : ℕ) ≠ 0) zero_le_one ?_⟩
+    simpa only [one_pow, ha.2.1] using term_le_mass a i
 
-theorem monomial_difference (l : List (Fin 5)) {x y : E} {ρ : ℝ}
-    (hρ : 0 < ρ) (hx : ∀ i, |x i| ≤ ρ) (hy : ∀ i, |y i| ≤ ρ) :
-    |monomial l x - monomial l y| ≤ l.length * ρ ^ (l.length - 1) * dist x y := by
-  have hd (i : Fin 5) : |x i - y i| ≤ dist x y := by
-    simpa [dist_eq_norm, Real.norm_eq_abs] using norm_le_pi_norm (x-y) i
-  induction l with
-  | nil => simp [monomial]
-  | cons i l ih =>
-    cases l with
-    | nil => simpa [monomial] using hd i
-    | cons j l =>
-      have hb := monomial_bound (j::l) hρ.le hy
-      have hpow : ρ * ρ ^ ((j::l).length - 1) = ρ ^ (j::l).length := by
-        simp [pow_succ, mul_comm]
-      have he : monomial (i::j::l) x - monomial (i::j::l) y =
-          x i * (monomial (j::l) x - monomial (j::l) y) +
-            (x i-y i) * monomial (j::l) y := by
-        simp only [monomial, List.map_cons, List.prod_cons]; ring
-      rw [he]
-      calc
-        _ ≤ |x i| * |monomial (j::l) x - monomial (j::l) y| +
-            |x i-y i| * |monomial (j::l) y| := by
-          simpa only [abs_mul] using abs_add_le
-            (x i * (monomial (j::l) x - monomial (j::l) y))
-            ((x i-y i) * monomial (j::l) y)
-        _ ≤ ρ * ((j::l).length * ρ ^ ((j::l).length-1) * dist x y) +
-            dist x y * ρ ^ (j::l).length := by
-          exact add_le_add (mul_le_mul (hx i) ih (abs_nonneg _) hρ.le)
-            (mul_le_mul (hd i) hb (abs_nonneg _) (dist_nonneg))
-        _ = _ := by
-          simp only [List.length_cons, Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one]
-          rw [pow_succ]
-          ring
-
-theorem evaluate_difference (p : List (ℝ × List (Fin 5))) {x y : E} {ρ : ℝ}
-    (hρ : 0 < ρ) (hx : ∀ i, |x i| ≤ ρ) (hy : ∀ i, |y i| ≤ ρ) :
-    |evaluate p x - evaluate p y| ≤ weight ρ p * dist x y := by
-  induction p with
-  | nil => simp [evaluate, weight]
-  | cons t p ih =>
-    simp only [evaluate, List.map_cons, List.sum_cons] at *
-    have ht := monomial_difference t.2 hρ hx hy
-    have hm := mul_le_mul_of_nonneg_left ht (abs_nonneg t.1)
+private theorem normalized_witness {a : V} (ha : ∀ i, 0 < a i) (hr : ratio a < 216) :
+    ∃ b ∈ feasible, ratio b = ratio a := by
+  let t := Real.sqrt (Real.sqrt (mass a))
+  have ht : 0 < t := Real.sqrt_pos.2 (Real.sqrt_pos.2 (mass_pos ha))
+  have ht4 : t ^ 4 = mass a := by
+    dsimp [t]
+    rw [show (4 : ℕ) = 2 * 2 by decide, pow_mul, Real.sq_sqrt (Real.sqrt_nonneg _),
+      Real.sq_sqrt (mass_pos ha).le]
+  let b : V := fun i => a i / t
+  have hb (i : I) : 0 < b i := div_pos (ha i) ht
+  have hcost : cost b = cost a / t := by
+    unfold cost
+    rw [Finset.sum_div]
+    apply Finset.sum_congr rfl
+    intro i _
+    dsimp [b]
+    field_simp [(ha (i + 1)).ne', ht.ne']
+  have hmass : mass b = 1 := by
+    unfold mass b
+    simp only [div_pow, ← Finset.sum_div]
+    rw [ht4]
+    exact div_self (mass_pos ha).ne'
+  have hratio : ratio b = ratio a := by
+    rw [ratio, hmass, div_one, hcost, div_pow, ht4]
+    rfl
+  have hc : cost b < 4 := by
+    apply (pow_lt_pow_iff_left₀ (cost_pos hb).le (by norm_num) (by decide : (4 : ℕ) ≠ 0)).mp
     calc
-      _ = |t.1 * (monomial t.2 x - monomial t.2 y) +
-          ((p.map fun t => t.1 * monomial t.2 x).sum -
-           (p.map fun t => t.1 * monomial t.2 y).sum)| := by congr 1; ring
-      _ ≤ |t.1| * |monomial t.2 x - monomial t.2 y| +
-          |(p.map fun t => t.1 * monomial t.2 x).sum -
-           (p.map fun t => t.1 * monomial t.2 y).sum| := by
-        simpa only [abs_mul] using abs_add_le
-          (t.1 * (monomial t.2 x - monomial t.2 y))
-          ((p.map fun t => t.1 * monomial t.2 x).sum -
-           (p.map fun t => t.1 * monomial t.2 y).sum)
-      _ ≤ _ := by
-        have hh := add_le_add hm ih
-        simpa [weight, add_mul, mul_assoc] using hh
+      cost b ^ 4 = ratio a := by simpa only [ratio, hmass, div_one] using hratio
+      _ < (4 : ℝ) ^ 4 := hr.trans (by norm_num)
+  refine ⟨b, ⟨fun i => (hb i).le, hmass, fun i => ?_⟩, hratio⟩
+  exact (div_le_iff₀ (hb (i + 1))).mp
+    ((term_le_cost (fun j => (hb j).le) i).trans hc.le)
 
-theorem polynomial_fixed_point (p : Fin 5 → List (ℝ × List (Fin 5)))
-    (ρ : ℝ) (hρ : 0 < ρ)
-    (hw : ∀ i, weight ρ (p i) ≤ 1/2)
-    (hc : ∀ i, |evaluate (p i) 0| ≤ ρ/2) :
-    ∃ x : E, (∀ i, |x i| ≤ ρ) ∧ ∀ i, evaluate (p i) x = x i := by
-  let f : E → E := fun x i => evaluate (p i) x
-  let s : Set E := Metric.closedBall 0 ρ
-  have coord {x : E} (hx : x ∈ s) (i : Fin 5) : |x i| ≤ ρ := by
-    have h := norm_le_pi_norm x i
-    have hh : ‖x‖ ≤ ρ := by simpa [s, Metric.mem_closedBall, dist_eq_norm] using hx
-    have h' : |x i| ≤ ‖x‖ := by simpa [Real.norm_eq_abs] using h
-    exact h'.trans hh
-  have zero_mem : (0:E) ∈ s := by simp [s, hρ.le]
-  have lip {x y : E} (hx : x ∈ s) (hy : y ∈ s) :
-      dist (f x) (f y) ≤ (1/2:ℝ) * dist x y := by
-    rw [dist_eq_norm]
-    apply (pi_norm_le_iff_of_nonneg (by positivity)).mpr
-    intro i
-    have h := (evaluate_difference (p i) hρ (coord hx) (coord hy)).trans
-      (mul_le_mul_of_nonneg_right (hw i) dist_nonneg)
-    simpa [f, Real.norm_eq_abs] using h
-  have hc' : dist (f 0) 0 ≤ ρ/2 := by
-    rw [dist_eq_norm, sub_zero]
-    exact (pi_norm_le_iff_of_nonneg (by positivity)).mpr fun i => by
-      simpa [f, Real.norm_eq_abs] using hc i
-  have maps : Set.MapsTo f s s := by
+/-- A positive test vector with objective strictly below the constant-vector value. -/
+private def sample : V := fun i =>
+  if i = 0 ∨ i = 1 then 6 else if i = 2 ∨ i = 5 then 5 else 4
+
+private theorem sample_good : (∀ i, 0 < sample i) ∧ ratio sample < 216 := by
+  constructor
+  · intro i
+    unfold sample
+    split_ifs <;> norm_num
+  · have hF : cost sample = 1849 / 60 := by
+      unfold cost
+      rw [← (ZMod.finEquiv 6).toEquiv.sum_comp]
+      simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, add_zero]
+      change (6 : ℝ) ^ 2 / 6 + (6 ^ 2 / 5 + (5 ^ 2 / 4 + (4 ^ 2 / 4 +
+        (4 ^ 2 / 5 + 5 ^ 2 / 6)))) = _
+      norm_num
+    have hG : mass sample = 4354 := by
+      unfold mass
+      rw [← (ZMod.finEquiv 6).toEquiv.sum_comp]
+      simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, add_zero]
+      change (6 : ℝ) ^ 4 + (6 ^ 4 + (5 ^ 4 + (4 ^ 4 + (4 ^ 4 + 5 ^ 4)))) = _
+      norm_num
+    norm_num [ratio, hF, hG]
+
+private theorem exists_minimizer :
+    ∃ a : V, (∀ i, 0 < a i) ∧ ratio a < 216 ∧
+      ∀ b : V, (∀ i, 0 < b i) → ratio a ≤ ratio b := by
+  obtain ⟨b, hb, heq⟩ := normalized_witness sample_good.1 sample_good.2
+  have hcont : ContinuousOn ratio feasible := by
     intro x hx
-    change dist (f x) 0 ≤ ρ
-    have h := dist_triangle (f x) (f 0) 0
-    have hh := lip hx zero_mem
-    have hx' : dist x 0 ≤ ρ := hx
-    linarith
-  have contract : ContractingWith (1/2) (maps.restrict f s s) := by
-    refine ⟨by norm_num, LipschitzWith.of_dist_le_mul ?_⟩
-    intro x y
-    change dist (f x.val) (f y.val) ≤ ((1/2:NNReal):ℝ) * dist x.val y.val
-    norm_num only [NNReal.coe_div, NNReal.coe_one, NNReal.coe_ofNat]
-    exact lip x.property y.property
-  obtain ⟨x,hx,he,_,_⟩ := contract.exists_fixedPoint'
-    (Metric.isClosed_closedBall.isComplete) maps zero_mem (by finiteness)
-  exact ⟨x,coord hx,fun i => congrFun he i⟩
+    apply ContinuousAt.continuousWithinAt
+    have hF : ContinuousAt cost x := by
+      unfold cost
+      fun_prop (disch := exact (feasible_pos hx _).ne')
+    have hG : Continuous mass := by unfold mass; fun_prop
+    exact (hF.pow 4).div hG.continuousAt (mass_pos (feasible_pos hx)).ne'
+  obtain ⟨a, ha, hmin⟩ := feasible_compact.exists_isMinOn ⟨b, hb⟩ hcont
+  have hlt : ratio a < 216 := (hmin hb).trans_lt (heq ▸ sample_good.2)
+  refine ⟨a, feasible_pos ha, hlt, fun y hy => ?_⟩
+  by_cases hy' : ratio y < 216
+  · obtain ⟨z, hz, he⟩ := normalized_witness hy hy'
+    exact (hmin hz).trans_eq he
+  · exact hlt.le.trans (le_of_not_gt hy')
 
-end PeriodicCertificate
-
-namespace PeriodFive
-open PeriodicCertificate
-
-noncomputable def center : E := ![(81996211/100000000), (24146683/50000000), (141965699/100000000), (146312971/100000000), (121577297/100000000)]
-
-noncomputable def inverse : Fin 5 → Fin 5 → ℝ := ![![(112183/250000), (69233/1000000), (76971/1000000), (1706/15625), (27747/500000)], ![(-389187/1000000), (158459/1000000), (288533/1000000), (606923/1000000), (33371/50000)], ![(679427/1000000), (-303271/1000000), (-97413/500000), (-2599/100000), (220759/500000)], ![(613837/1000000), (-24167/250000), (-102941/500000), (-7713/62500), (60889/250000)], ![(603151/1000000), (-753/125000), (-57647/1000000), (-171391/1000000), (80693/500000)]]
-
-set_option maxHeartbeats 2400000 in
-noncomputable def correction : Fin 5 → List (ℝ × List (Fin 5)) := ![[
-  ((21911856091109713195934275830166370351/5000000000000000000000000000000000000000000000), []),
-  ((11911357581941952939153580817427/10000000000000000000000000000000000000), [0]),
-  ((-202787559707398025461221390857/312500000000000000000000000000000000), [1]),
-  ((40465299120677102673336131856833/20000000000000000000000000000000000000), [2]),
-  ((-46907745524637343988849462062149/20000000000000000000000000000000000000), [3]),
-  ((-313822570577634548734856448607/156250000000000000000000000000000000), [4]),
-  ((-13732388571810387624938840543/50000000000000000000000000000), [0, 0]),
-  ((-559660759570615164561/2500000000000000000000), [0, 1]),
-  ((-37824679174169268831/39062500000000000000), [0, 4]),
-  ((-4405377454902286472837156379/3125000000000000000000000000), [1, 1]),
-  ((-196229033969882770461/312500000000000000000), [1, 2]),
-  ((104109222203711603144286345067/100000000000000000000000000000), [2, 2]),
-  ((-4186019583884728869099/5000000000000000000000), [2, 3]),
-  ((148018453765803802798829483281/100000000000000000000000000000), [3, 3]),
-  ((-4943266695300612595833/5000000000000000000000), [3, 4]),
-  ((979312236564953724586443269/781250000000000000000000000), [4, 4]),
-  ((159753665995498388187/500000000000000000000), [0, 0, 0]),
-  ((-6825446599851/25000000000000), [0, 0, 1]),
-  ((-311116303023/390625000000), [0, 4, 4]),
-  ((-14221012064624076513/62500000000000000000), [1, 1, 1]),
-  ((-8126542016967/6250000000000), [1, 1, 2]),
-  ((1192746142870049623033/1000000000000000000000), [2, 2, 2]),
-  ((-29486133716601/50000000000000), [2, 2, 3]),
-  ((1460597042552464198611/1000000000000000000000), [3, 3, 3]),
-  ((-33785567072523/50000000000000), [3, 3, 4]),
-  ((11209371031729756277/7812500000000000000), [4, 4, 4]),
-  ((2275148866617/10000000000000), [0, 0, 0, 0]),
-  ((-27747/250000), [0, 0, 0, 1]),
-  ((-3412/15625), [0, 4, 4, 4]),
-  ((2708847338989/2500000000000), [1, 1, 1, 1]),
-  ((-112183/125000), [1, 1, 1, 2]),
-  ((9828711238867/20000000000000), [2, 2, 2, 2]),
-  ((-69233/500000), [2, 2, 2, 3]),
-  ((11261855690841/20000000000000), [3, 3, 3, 3]),
-  ((-76971/500000), [3, 3, 3, 4]),
-  ((103705434341/156250000000), [4, 4, 4, 4]),
-  ((27747/500000), [0, 0, 0, 0, 0]),
-  ((112183/250000), [1, 1, 1, 1, 1]),
-  ((69233/1000000), [2, 2, 2, 2, 2]),
-  ((76971/1000000), [3, 3, 3, 3, 3]),
-  ((1706/15625), [4, 4, 4, 4, 4])
-], [
-  ((-19144113894004310989162198165312474457/10000000000000000000000000000000000000000000000), []),
-  ((-433330798942431610450648550389/1000000000000000000000000000000000000), [0]),
-  ((163792376131390312248088043373/1250000000000000000000000000000000000), [1]),
-  ((-63499768953123718791471445806741/20000000000000000000000000000000000000), [2]),
-  ((122266649792099340324138413984773/20000000000000000000000000000000000000), [3]),
-  ((-60271466848291373775768380632437/20000000000000000000000000000000000000), [4]),
-  ((12414390673410298575275379401/5000000000000000000000000000), [0, 0]),
-  ((-673097603619526386873/250000000000000000000), [0, 1]),
-  ((-26912857864506840734721/5000000000000000000000), [0, 4]),
-  ((12551890544192802523591581431/12500000000000000000000000000), [1, 1]),
-  ((680760801936449959329/1250000000000000000000), [1, 2]),
-  ((227046603370906026355068680441/100000000000000000000000000000), [2, 2]),
-  ((-9580871509869430067577/5000000000000000000000), [2, 3]),
-  ((535097376990147830130239535663/100000000000000000000000000000), [3, 3]),
-  ((-18530298026466742722759/5000000000000000000000), [3, 4]),
-  ((660901701704893211473831076379/100000000000000000000000000000), [4, 4]),
-  ((192133909537455462291/50000000000000000000), [0, 0, 0]),
-  ((-8208886671843/2500000000000), [0, 0, 1]),
-  ((-221364173481393/50000000000000), [0, 4, 4]),
-  ((49335755171415013557/250000000000000000000), [1, 1, 1]),
-  ((28192725350163/25000000000000), [1, 1, 2]),
-  ((2729931695189363355859/1000000000000000000000), [2, 2, 2]),
-  ((-67487228093523/50000000000000), [2, 2, 3]),
-  ((5475184764116227574253/1000000000000000000000), [3, 3, 3]),
-  ((-126648361384629/50000000000000), [3, 3, 4]),
-  ((7975644894127220244907/1000000000000000000000), [4, 4, 4]),
-  ((2736295557281/1000000000000), [0, 0, 0, 0]),
-  ((-33371/25000), [0, 0, 0, 1]),
-  ((-606923/500000), [0, 4, 4, 4]),
-  ((-9397575116721/10000000000000), [1, 1, 1, 1]),
-  ((389187/500000), [1, 1, 1, 2]),
-  ((22495742697841/20000000000000), [2, 2, 2, 2]),
-  ((-158459/500000), [2, 2, 2, 3]),
-  ((42216120461543/20000000000000), [3, 3, 3, 3]),
-  ((-288533/500000), [3, 3, 3, 4]),
-  ((73788057827131/20000000000000), [4, 4, 4, 4]),
-  ((33371/50000), [0, 0, 0, 0, 0]),
-  ((-389187/1000000), [1, 1, 1, 1, 1]),
-  ((158459/1000000), [2, 2, 2, 2, 2]),
-  ((288533/1000000), [3, 3, 3, 3, 3]),
-  ((606923/1000000), [4, 4, 4, 4, 4])
-], [
-  ((-4428274483248599100845154719257203843/2000000000000000000000000000000000000000000000), []),
-  ((12730144350174246006718663611719/10000000000000000000000000000000000000), [0]),
-  ((-803044613696397496512883124333/1250000000000000000000000000000000000), [1]),
-  ((14772037266474050599099878175529/20000000000000000000000000000000000000), [2]),
-  ((4386130917049677701218110199947/10000000000000000000000000000000000000), [3]),
-  ((-4255959565346325391369315058919/2000000000000000000000000000000000000), [4]),
-  ((35280569511143930453963545629/50000000000000000000000000000), [0, 0]),
-  ((-4452739021229301658317/2500000000000000000000), [0, 1]),
-  ((115247762220006951573/500000000000000000000), [0, 4]),
-  ((-21579589607873035944664794551/12500000000000000000000000000), [1, 1]),
-  ((-1188444807707545181409/1250000000000000000000), [1, 2]),
-  ((-470278281964407458829905740829/100000000000000000000000000000), [2, 2]),
-  ((18336607473665818451613/5000000000000000000000), [2, 3]),
-  ((-199847889742737470502427881343/50000000000000000000000000000), [3, 3]),
-  ((6256102150021677966999/2500000000000000000000), [3, 4]),
-  ((-7531137017168598745838412727/10000000000000000000000000000), [4, 4]),
-  ((1271022436713887219439/500000000000000000000), [0, 0, 0]),
-  ((-54304204632447/25000000000000), [0, 0, 1]),
-  ((947938184709/5000000000000), [0, 4, 4]),
-  ((-86128375636516606197/250000000000000000000), [1, 1, 1]),
-  ((-49217725171923/25000000000000), [1, 1, 2]),
-  ((-5224752870659119483871/1000000000000000000000), [2, 2, 2]),
-  ((129162238504287/50000000000000), [2, 2, 3]),
-  ((-1848503198687339322333/500000000000000000000), [3, 3, 3]),
-  ((42758356332069/25000000000000), [3, 3, 4]),
-  ((-34153757692222317191/100000000000000000000), [4, 4, 4]),
-  ((18101401544149/10000000000000), [0, 0, 0, 0]),
-  ((-220759/250000), [0, 0, 0, 1]),
-  ((2599/50000), [0, 4, 4, 4]),
-  ((16405908390641/10000000000000), [1, 1, 1, 1]),
-  ((-679427/500000), [1, 1, 1, 2]),
-  ((-43054079501429/20000000000000), [2, 2, 2, 2]),
-  ((303271/500000), [2, 2, 2, 3]),
-  ((-14252785444023/10000000000000), [3, 3, 3, 3]),
-  ((97413/250000), [3, 3, 3, 4]),
-  ((-315979394903/2000000000000), [4, 4, 4, 4]),
-  ((220759/500000), [0, 0, 0, 0, 0]),
-  ((679427/1000000), [1, 1, 1, 1, 1]),
-  ((-303271/1000000), [2, 2, 2, 2, 2]),
-  ((-97413/500000), [3, 3, 3, 3, 3]),
-  ((-2599/100000), [4, 4, 4, 4, 4])
-], [
-  ((23474947695487154121326505848188669349/5000000000000000000000000000000000000000000000), []),
-  ((-5218864511364391821398027900951/5000000000000000000000000000000000000), [0]),
-  ((276958942679474030451735889277/1250000000000000000000000000000000000), [1]),
-  ((-10698854125956363929612318716567/5000000000000000000000000000000000000), [2]),
-  ((10758521370020392164612471134579/10000000000000000000000000000000000000), [3]),
-  ((2582075322410142099036088004447/1250000000000000000000000000000000000), [4]),
-  ((3754904987063008898443036659/25000000000000000000000000000), [0, 0]),
-  ((-1228139402079330621507/1250000000000000000000), [0, 1]),
-  ((342018464795272650051/312500000000000000000), [0, 4]),
-  ((-21712931545280745047172401881/12500000000000000000000000000), [1, 1]),
-  ((-1073715638955732420879/1250000000000000000000), [1, 2]),
-  ((-33880919157729671012204701533/25000000000000000000000000000), [2, 2]),
-  ((1461203981970191131101/1250000000000000000000), [2, 3]),
-  ((-206391716427038875211629130951/50000000000000000000000000000), [3, 3]),
-  ((6611123889269209978143/2500000000000000000000), [3, 4]),
-  ((-10769387937060947336149164049/6250000000000000000000000000), [4, 4]),
-  ((350569105445630207169/250000000000000000000), [0, 0, 0]),
-  ((-14978001874737/12500000000000), [0, 0, 1]),
-  ((2813177075283/3125000000000), [0, 4, 4]),
-  ((-77813780900070859707/250000000000000000000), [1, 1, 1]),
-  ((-44466382358013/25000000000000), [1, 1, 2]),
-  ((-416349082586923710367/250000000000000000000), [2, 2, 2]),
-  ((10292655143199/12500000000000), [2, 2, 3]),
-  ((-1953402192480196659381/500000000000000000000), [3, 3, 3]),
-  ((45184810643133/25000000000000), [3, 3, 4]),
-  ((-101357419422897550017/62500000000000000000), [4, 4, 4]),
-  ((4992667291579/5000000000000), [0, 0, 0, 0]),
-  ((-60889/125000), [0, 0, 0, 1]),
-  ((7713/31250), [0, 4, 4, 4]),
-  ((14822127452671/10000000000000), [1, 1, 1, 1]),
-  ((-613837/500000), [1, 1, 1, 2]),
-  ((-3430885047733/5000000000000), [2, 2, 2, 2]),
-  ((24167/125000), [2, 2, 2, 3]),
-  ((-15061603547711/10000000000000), [3, 3, 3, 3]),
-  ((102941/250000), [3, 3, 3, 4]),
-  ((-937725691761/1250000000000), [4, 4, 4, 4]),
-  ((60889/250000), [0, 0, 0, 0, 0]),
-  ((613837/1000000), [1, 1, 1, 1, 1]),
-  ((-24167/250000), [2, 2, 2, 2, 2]),
-  ((-102941/500000), [3, 3, 3, 3, 3]),
-  ((-7713/62500), [4, 4, 4, 4, 4])
-], [
-  ((2657300994470023147241211944835326801/5000000000000000000000000000000000000000000000), []),
-  ((-11600719928378493386956210875387/10000000000000000000000000000000000000), [0]),
-  ((-118295893393766016837319373729/1250000000000000000000000000000000000), [1]),
-  ((-4156287662875625264411685132353/2500000000000000000000000000000000000), [2]),
-  ((50485446227739992415385800488193/20000000000000000000000000000000000000), [3]),
-  ((1737528561129317626238019681729/20000000000000000000000000000000000000), [4]),
-  ((-4844221251850492255710161817/50000000000000000000000000000), [0, 0]),
-  ((-1627588772553128247159/2500000000000000000000), [0, 1]),
-  ((7600011240726899360157/5000000000000000000000), [0, 4]),
-  ((-22446955721498747478478946963/12500000000000000000000000000), [1, 1]),
-  ((-1055023827745458428517/1250000000000000000000), [1, 2]),
-  ((-495453414295131471518605547/12500000000000000000000000000), [2, 2]),
-  ((45528472645489879659/625000000000000000000), [2, 3]),
-  ((-101895767794848602979617300317/100000000000000000000000000000), [3, 3]),
-  ((3702231946889015529381/5000000000000000000000), [3, 4]),
-  ((-221620319557346405405152518543/100000000000000000000000000000), [4, 4]),
-  ((464590859198282749053/500000000000000000000), [0, 0, 0]),
-  ((-19849560762669/25000000000000), [0, 0, 1]),
-  ((62511763530381/50000000000000), [0, 4, 4]),
-  ((-76459157339258857161/250000000000000000000), [1, 1, 1]),
-  ((-43692287994399/25000000000000), [1, 1, 2]),
-  ((-12972684205236626553/125000000000000000000), [2, 2, 2]),
-  ((320700514041/6250000000000), [2, 2, 3]),
-  ((-1093905986826491843127/1000000000000000000000), [3, 3, 3]),
-  ((25303511517711/50000000000000), [3, 3, 4]),
-  ((-2252268828252279786719/1000000000000000000000), [4, 4, 4]),
-  ((6616520254223/10000000000000), [0, 0, 0, 0]),
-  ((-80693/250000), [0, 0, 0, 1]),
-  ((171391/500000), [0, 4, 4, 4]),
-  ((14564095998133/10000000000000), [1, 1, 1, 1]),
-  ((-603151/500000), [1, 1, 1, 2]),
-  ((-106900171347/2500000000000), [2, 2, 2, 2]),
-  ((753/62500), [2, 2, 2, 3]),
-  ((-8434503839237/20000000000000), [3, 3, 3, 3]),
-  ((57647/500000), [3, 3, 3, 4]),
-  ((-20837254510127/20000000000000), [4, 4, 4, 4]),
-  ((80693/500000), [0, 0, 0, 0, 0]),
-  ((603151/1000000), [1, 1, 1, 1, 1]),
-  ((-753/125000), [2, 2, 2, 2, 2]),
-  ((-57647/1000000), [3, 3, 3, 3, 3]),
-  ((-171391/1000000), [4, 4, 4, 4, 4])
-]]
-
-def residual (x : E) (i : Fin 5) : ℝ :=
-  x i ^ 2 + 2 * x (i+1) ^ 3 * x (i+2) - x (i+1) ^ 5 - 2*x (i+1)
-
-set_option maxRecDepth 2000 in
-set_option maxHeartbeats 2400000 in
-theorem certificate_weight : ∀ i, weight (1/1000000) (correction i) ≤ 1/2 := by
-  intro i; fin_cases i <;> norm_num [weight, correction]
-
-set_option maxRecDepth 2000 in
-set_option maxHeartbeats 2400000 in
-theorem certificate_center : ∀ i, |evaluate (correction i) 0| ≤ (1/1000000:ℝ)/2 := by
-  intro i; fin_cases i <;> norm_num [evaluate, monomial, correction]
-
-set_option maxRecDepth 2000 in
-set_option maxHeartbeats 2400000 in
-theorem correction_eq (x : E) (i : Fin 5) :
-    evaluate (correction i) x = x i - ∑ j : Fin 5, inverse i j * residual (center+x) j := by
-  fin_cases i <;>
-    norm_num [evaluate, monomial, correction, inverse, center, residual, Fin.sum_univ_succ, Fin.succ, Fin.add_def] <;> ring!
-
-set_option maxHeartbeats 2400000 in
-theorem inverse_injective (v : E) (h : ∀ i, (∑ j : Fin 5, inverse i j*v j) = 0) :
-    ∀ j, v j = 0 := by
-  have h0 := h 0
-  have h1 := h 1
-  have h2 := h 2
-  have h3 := h 3
-  have h4 := h 4
-  simp [inverse, Fin.sum_univ_succ] at h0 h1 h2 h3 h4
-  intro j; fin_cases j
-  · change v 0 = 0
-    linear_combination (180888100316665254430000000/110302559944934562177708287)*h0 + (-346252595972911196255000000/1213328159394280183954791157)*h1 + (273324880031180023699000000/1213328159394280183954791157)*h2 + (-35634591460862000000/6488385879113797775159311)*h3 + (-3534566809219033000000/1213328159394280183954791157)*h4
-  · change v 1 = 0
-    linear_combination (-1353268225558602000000/110302559944934562177708287)*h0 + (1171919308236124058338500000/1213328159394280183954791157)*h1 + (-5601633053542011641778500000/1213328159394280183954791157)*h2 + (37129380504995593203500000/6488385879113797775159311)*h3 + (22730809201697181500000/1213328159394280183954791157)*h4
-  · change v 2 = 0
-    linear_combination (667598856370627000000/110302559944934562177708287)*h0 + (-5432149072525642000000/1213328159394280183954791157)*h1 + (3445033653470368451705000000/1213328159394280183954791157)*h2 + (-60329202380401017615000000/6488385879113797775159311)*h3 + (7600725481669173616692000000/1213328159394280183954791157)*h4
-  · change v 3 = 0
-    linear_combination (396436815414358928219000000/110302559944934562177708287)*h0 + (-1394155217182869500000/1213328159394280183954791157)*h1 + (12626970120761101500000/1213328159394280183954791157)*h2 + (18986573460708098946500000/6488385879113797775159311)*h3 + (-6857757873496220060533500000/1213328159394280183954791157)*h4
-  · change v 4 = 0
-    linear_combination (-255022777876836227280000000/110302559944934562177708287)*h0 + (1337796892752266988369250000/1213328159394280183954791157)*h1 + (-14828173330047852750000/1213328159394280183954791157)*h2 + (118743774627216250000/6488385879113797775159311)*h3 + (2950265018945711284337750000/1213328159394280183954791157)*h4
-
-theorem exists_cycle : ∃ x : E, (∀ i, |x i-center i| ≤ 1/1000000) ∧
-    ∀ i, residual x i = 0 := by
-  obtain ⟨h,hh,he⟩ := polynomial_fixed_point correction (1/1000000) (by norm_num)
-    certificate_weight certificate_center
-  refine ⟨center+h, ?_, ?_⟩
-  · intro i; simpa using hh i
-  · apply inverse_injective
-    intro i
-    have hi := he i
-    rw [correction_eq] at hi
-    linarith
-
-end PeriodFive
-
-open PeriodicCertificate PeriodFive
+private theorem stationarity {a : V} (ha : ∀ i, 0 < a i)
+    (hmin : ∀ b : V, (∀ i, 0 < b i) → ratio a ≤ ratio b) (i : I) :
+    2 * (a i / a (i + 1)) - (a (i - 1) / a i) ^ 2 =
+      (cost a / mass a) * a i ^ 3 := by
+  classical
+  let ε (j : I) : ℝ := if j = i then 1 else 0
+  let path (t : ℝ) (j : I) : ℝ := a j + t * ε j
+  have hp0 (j : I) : path 0 j = a j := by simp [path]
+  have hp (j : I) : HasDerivAt (fun t => path t j) (ε j) 0 := by
+    simpa only [path, zero_add, id_eq, one_mul] using
+      (hasDerivAt_const 0 (a j)).fun_add ((hasDerivAt_id (0 : ℝ)).mul_const (ε j))
+  have hn : ∀ᶠ t : ℝ in 𝓝 0, ∀ j, 0 < path t j := by
+    rw [Filter.eventually_all]
+    intro j
+    exact (hp j).continuousAt.eventually (lt_mem_nhds (show 0 < path 0 j by rw [hp0]; exact ha j))
+  have hlocal : IsLocalMin (fun t => ratio (path t)) 0 := by
+    have h0 : path 0 = a := funext hp0
+    change ∀ᶠ t in 𝓝 0, ratio (path 0) ≤ ratio (path t)
+    filter_upwards [hn] with t ht
+    simpa only [h0] using hmin _ ht
+  have hF : HasDerivAt (fun t => cost (path t))
+      (∑ j, (2 * (a j / a (j + 1)) * ε j -
+        (a j / a (j + 1)) ^ 2 * ε (j + 1))) 0 := by
+    apply HasDerivAt.fun_sum
+    intro j _
+    have hj : (2 * a j * ε j * a (j + 1) - a j ^ 2 * ε (j + 1)) / a (j + 1) ^ 2 =
+        2 * (a j / a (j + 1)) * ε j - (a j / a (j + 1)) ^ 2 * ε (j + 1) := by
+      field_simp [(ha (j + 1)).ne']
+    simpa only [hp0, Nat.reduceSubDiff, Nat.cast_ofNat, pow_one, hj] using
+      ((hp j).fun_pow 2).fun_div (hp (j + 1))
+        (by simpa only [hp0] using (ha (j + 1)).ne')
+  have hG : HasDerivAt (fun t => mass (path t)) (∑ j, 4 * a j ^ 3 * ε j) 0 := by
+    apply HasDerivAt.fun_sum
+    intro j _
+    simpa only [hp0, Nat.reduceSubDiff, Nat.cast_ofNat] using (hp j).fun_pow 4
+  have hsum1 : (∑ j, 2 * (a j / a (j + 1)) * ε j) = 2 * (a i / a (i + 1)) := by
+    simp [ε, mul_ite]
+  have hsum2 : (∑ j, (a j / a (j + 1)) ^ 2 * ε (j + 1)) =
+      (a (i - 1) / a i) ^ 2 := by
+    rw [Finset.sum_eq_single (i - 1)]
+    · simp [ε]
+    · intro j _ hj
+      rw [show ε (j + 1) = 0 from if_neg (fun h => hj (eq_sub_of_add_eq h)), mul_zero]
+    · simp
+  have hsum3 : (∑ j, 4 * a j ^ 3 * ε j) = 4 * a i ^ 3 := by
+    simp [ε, mul_ite]
+  rw [Finset.sum_sub_distrib, hsum1, hsum2] at hF
+  rw [hsum3] at hG
+  have hh := (hF.fun_pow 4).fun_div hG (by
+    rw [show path 0 = a from funext hp0]
+    exact (mass_pos ha).ne')
+  have hh0 := hh.deriv.symm.trans hlocal.deriv_eq_zero
+  rw [show path 0 = a from funext hp0] at hh0
+  norm_num at hh0
+  have hmp := (mass_pos ha).ne'
+  have hnum := hh0.resolve_right hmp
+  rw [div_mul_eq_mul_div]
+  apply (eq_div_iff hmp).mpr
+  apply mul_left_cancel₀ (mul_ne_zero (by norm_num : (4 : ℝ) ≠ 0)
+    (pow_ne_zero 3 (cost_pos ha).ne'))
+  linear_combination hnum
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_217995.main) := by
-  intro conjecture
-  obtain ⟨x,hx,he⟩ := exists_cycle
-  have pos (i : Fin 5) : 0 < x i := by
-    have h := (abs_le.mp (hx i)).1
-    fin_cases i <;> norm_num [center] at h ⊢ <;> linarith
-  have recurrence (i : Fin 5) :
-      x (i+2) = x (i+1)^2/2 + (x (i+1)-x i^2/2)/x (i+1)^3 := by
-    have h := he i
-    unfold PeriodFive.residual at h
-    have hn : x (i+1) ≠ 0 := ne_of_gt (pos _)
-    field_simp [hn]
-    nlinarith [h]
-  have h0 := abs_le.mp (hx 0)
-  have h1 := abs_le.mp (hx 1)
-  norm_num [center] at h0 h1
-  have domain : x 0 ^ 2/2 < x 1 := by
-    have hh : x 0 < 83/100 := by linarith [h0.2]
-    have hp := pos 0
-    nlinarith [h1.1]
-  let r : ℕ → ℝ := fun n => x (Fin.ofNat 5 n)
-  have per : ∀ i, r (i+5) = r i := by
-    intro i
-    apply congrArg x
-    apply Fin.ext
-    simp [Fin.ofNat, Nat.add_mod]
-  have hrec : ∀ i, r (i+2) = r (i+1)^2/2 + (r (i+1)-r i^2/2)/r (i+1)^3 := by
-    intro i
-    have h1 : Fin.ofNat 5 (i+1) = Fin.ofNat 5 i + 1 :=
-      (Fin.ofNat_add i (1 : Fin 5)).symm
-    have h2 : Fin.ofNat 5 (i+2) = Fin.ofNat 5 i + 2 :=
-      (Fin.ofNat_add i (2 : Fin 5)).symm
-    simpa only [r, h1, h2] using recurrence (Fin.ofNat 5 i)
-  have bad := conjecture r (pos 0) domain hrec ⟨5,by norm_num,per⟩ 0
-  change x 0 = 1 at bad
-  linarith [h0.2]
+  intro h
+  obtain ⟨a, ha, hlt, hmin⟩ := exists_minimizer
+  let s : I → ℝ := fun j => a j / a (j + 1)
+  let r : ℕ → ℝ := fun i => s i
+  have hs (j : I) : 0 < s j := div_pos (ha j) (ha (j + 1))
+  have he (j : I) : s (j + 1) - s j ^ 2 / 2 =
+      (cost a / mass a) * a (j + 1) ^ 3 / 2 := by
+    have hj := stationarity ha hmin (j + 1)
+    simp only [add_sub_cancel_right] at hj
+    change 2 * s (j + 1) - s j ^ 2 = _ at hj
+    linarith
+  have hd : r 0 ^ 2 / 2 < r 1 := by
+    have hj := he 0
+    change r 1 - r 0 ^ 2 / 2 = _ at hj
+    have hp : 0 < (cost a / mass a) * a (0 + 1) ^ 3 / 2 := by
+      exact div_pos (mul_pos (div_pos (cost_pos ha) (mass_pos ha)) (pow_pos (ha _) _))
+        (by norm_num)
+    linarith
+  have hrec (i : ℕ) : r (i + 2) =
+      r (i + 1) ^ 2 / 2 + (r (i + 1) - r i ^ 2 / 2) / r (i + 1) ^ 3 := by
+    have hz (j : I) : (s (j + 1)) ^ 3 =
+        a (j + 1) ^ 3 / a (j + 1 + 1) ^ 3 := by simp [s, div_pow]
+    simp only [r, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat]
+    rw [show (i : I) + 2 = (i : I) + 1 + 1 by ring,
+      ← sub_eq_iff_eq_add', he ((i : I) + 1), he (i : I), hz]
+    field_simp [(ha ((i : I) + 1)).ne', (ha ((i : I) + 1 + 1)).ne']
+  have hall := h r (hs 0) hd hrec ⟨6, by decide, fun i => by
+    simp only [r, Nat.cast_add, ZMod.natCast_self, add_zero]⟩
+  have hs1 (i : I) : s i = 1 := by simpa only [r, ZMod.natCast_zmod_val] using hall i.val
+  have hae (i : I) : a i = a (i + 1) := by
+    simpa only [s, div_eq_one_iff_eq (ha (i + 1)).ne'] using hs1 i
+  have hconst (n : ℕ) : a (n : I) = a 0 := by
+    induction n with
+    | zero => rfl
+    | succ n ih => simpa [Nat.cast_succ, ← hae (n : I)] using ih
+  have hcon (i : I) : a i = a 0 := by simpa only [ZMod.natCast_zmod_val] using hconst i.val
+  have hflat : ratio a = 216 := by
+    rw [ratio, cost, mass]
+    simp only [hcon, Finset.sum_const, Finset.card_univ, ZMod.card,
+      nsmul_eq_mul, Nat.cast_ofNat]
+    field_simp [(ha 0).ne']
+    ring
+  linarith

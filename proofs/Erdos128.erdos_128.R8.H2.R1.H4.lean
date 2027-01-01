@@ -2,6 +2,8 @@ import OMAReductions.R_Erdos128_erdos_128_R8_H2_R1
 import Mathlib.Analysis.Matrix.PosDef
 import Mathlib.Combinatorics.SimpleGraph.LapMatrix
 
+-- Credit: @prodypanda, @damred
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/Erdos128.erdos_128.R2.H3.R5.lean
 /-! Signed matching contacts follow from saturation of the negative eigenspace and the zero diagonal of the positive-semidefinite Schur remainder. -/
 namespace OMA.R_Erdos128_erdos_128_R8_H2_R1_H4
 section

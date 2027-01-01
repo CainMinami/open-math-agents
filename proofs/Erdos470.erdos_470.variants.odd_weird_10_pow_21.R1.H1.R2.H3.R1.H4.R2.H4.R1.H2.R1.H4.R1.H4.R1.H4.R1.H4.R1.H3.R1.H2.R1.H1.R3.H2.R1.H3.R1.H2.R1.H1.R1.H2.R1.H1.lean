@@ -1,2021 +1,1874 @@
 import OMAReductions.R_Erdos470_erdos_470_variants_odd_weird_10_pow_21_R1_H1_R2_H3_R1_H4_R2_H4_R1_H2_R1_H4_R1_H4_R1_H4_R1_H4_R1_H3_R1_H2_R1_H1_R3_H2_R1_H3_R1_H2_R1_H1_R1_H2_R1
+import Mathlib.NumberTheory.ArithmeticFunction.Misc
+import Mathlib.NumberTheory.FactorisationProperties
+import Mathlib.Data.Nat.Factorization.Induction
+import Mathlib.Data.Finset.Sort
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Tauto
 
-/- The 17²,19,43 branch of @AndrewRegnier's reduction.
+-- Credit: @ordinarybob
+-- Ordered factorisation and divisor-coverage engine adapted from the merged Erdos470 R1.H3.R1.H3 proof by @zianyan233.
 
-Write n = B*p*q*r*s*m with four distinct tail primes. Deficiency of
-proper divisors bounds m by AM–GM. To close gaps in a subset-sum
-interval we sieve by the prefix divisor sum, then use the congruences
-from one repeated prime power or from the two smallest primes of a simple tail.
+/-!
+Closes the `(3,4),(7,1),(17,2),(19,1),(43,1)` branch from cutoff 45 with 4 remaining prime factors
+under `10 ^ 21` using a `C = 24` divisor-coverage certificate and `checkTail` elimination.
 -/
 
-open ArithmeticFunction Finset
-open scoped ArithmeticFunction.sigma
-
-private def Reaches (D : Finset ℕ) (t : ℕ) : Prop :=
-  ∃ S ⊆ D, ∑ d ∈ S, d = t
-
-private lemma Reaches.mono {D E : Finset ℕ} {t : ℕ} (h : Reaches D t) (sub : D ⊆ E) :
-    Reaches E t := by
-  obtain ⟨S,hS,e⟩ := h
-  exact ⟨S,hS.trans sub,e⟩
-
-private lemma Reaches.add {D : Finset ℕ} {t : ℕ} (h : Reaches D t) {d : ℕ} (fresh : d ∉ D) :
-    Reaches (insert d D) (d+t) := by
-  obtain ⟨S,hS,e⟩ := h
-  exact ⟨insert d S,insert_subset_insert d hS,by rw [sum_insert (fun hd => fresh (hS hd)),e]⟩
-
--- Bit t records whether a subset has sum t.
-private def mask : List ℕ → ℕ
-  | [] => 1
-  | d::ds => let n := mask ds; n ||| (n <<< d)
-
-private lemma mask_sound (ds : List ℕ) (nd : ds.Nodup) (t : ℕ)
-    (bit : (mask ds).testBit t = true) : Reaches ds.toFinset t := by
-  induction ds generalizing t with
-  | nil =>
-    change ((2:ℕ)^0).testBit t = true at bit
-    rw [Nat.testBit_two_pow,decide_eq_true_eq] at bit
-    exact ⟨∅,empty_subset _,by simpa using bit⟩
-  | cons d ds ih =>
-    obtain ⟨fresh,nd⟩ := List.nodup_cons.mp nd
-    rw [List.toFinset_cons]
-    simp only [mask,Nat.testBit_or,Nat.testBit_shiftLeft,Bool.or_eq_true,
-      Bool.and_eq_true,decide_eq_true_eq] at bit
-    rcases bit with h | ⟨le,h⟩
-    · exact (ih nd t h).mono (subset_insert _ _)
-    · simpa only [Nat.add_sub_of_le le] using (ih nd (t-d) h).add
-        (d := d) (by simpa using fresh)
-
-private def chain (lo : ℕ) : ℕ → List ℕ → ℕ
-  | hi, [] => hi
-  | hi, d::ds => if d+lo ≤ hi+1 then chain lo (hi+d) ds else 0
-
-private def Covers (D : Finset ℕ) (lo hi : ℕ) :=
-  ∀ t : ℕ, lo ≤ t → t ≤ hi → Reaches D t
-
-private lemma grow (lo hi : ℕ) (xs ds : List ℕ) (nd : (ds ++ xs).Nodup)
-    (h : Covers xs.toFinset lo hi) (pos : 0 < lo) :
-    Covers (ds ++ xs).toFinset lo (chain lo hi ds) := by
-  induction ds generalizing xs hi with
-  | nil => simpa [chain] using h
-  | cons d ds ih =>
-    change (d :: (ds ++ xs)).Nodup at nd
-    obtain ⟨fresh,nd⟩ := List.nodup_cons.mp nd
-    simp only [List.mem_append,not_or] at fresh
-    rw [chain]
-    split
-    · rename_i hb
-      have nd' : (ds ++ d :: xs).Nodup := by
-        obtain ⟨nd₁,nd₂,disj⟩ := List.nodup_append.mp nd
-        refine List.nodup_append.mpr ⟨nd₁,List.nodup_cons.mpr ⟨fresh.2,nd₂⟩,?_⟩
-        intro a ha b hb
-        rcases List.mem_cons.mp hb with rfl | hb
-        · exact fun e => fresh.1 (e ▸ ha)
-        · exact disj a ha b hb
-      have sub : (ds ++ d :: xs).toFinset ⊆ (d :: ds ++ xs).toFinset := by
-        intro a hmem
-        simp at hmem ⊢
-        tauto
-      have step : Covers (d :: xs).toFinset lo (hi+d) := by
-        rw [List.toFinset_cons]
-        intro t hl hu
-        by_cases ht : t ≤ hi
-        · exact (h t hl ht).mono (subset_insert _ _)
-        · have eq : d + (t-d) = t := by omega
-          simpa only [eq] using (h (t-d) (by omega) (by omega)).add
-            (d := d) (by simpa using fresh.2)
-      exact fun t l u => (ih _ _ nd' step _ l u).mono sub
-    · intro t ht hu
-      omega
-
-private lemma dilate {b p H : ℕ} (bp : 0 < b) (pp : p.Prime) (np : ¬ p ∣ b)
-    (room : 16*p + 16 ≤ H) (cov : Covers b.divisors 16 H) :
-    Covers (b*p).divisors 16 (H*p) := by
-  intro t low high
-  have pos := pp.pos
-  have sb : b.divisors ⊆ (b*p).divisors :=
-    Nat.divisors_subset_of_dvd (Nat.mul_pos bp pos).ne' (dvd_mul_right _ _)
-  by_cases h : t ≤ H
-  · exact (cov t low h).mono sb
-  let j := (t-16)/p
-  have jlo : 16 ≤ j := (Nat.le_div_iff_mul_le pos).mpr (by omega)
-  have jhi : j ≤ H := by
-    apply le_of_mul_le_mul_right _ pos
-    exact (Nat.div_mul_le_self _ _).trans ((Nat.sub_le t 16).trans high)
-  let i := 16 + (t-16)%p
-  have ihi : i ≤ H := by
-    have := Nat.mod_lt (t-16) pos
-    unfold i
-    omega
-  have eq : i + p*j = t := by
-    have := Nat.div_add_mod (t-16) p
-    unfold i j
-    omega
-  obtain ⟨U,hU,eU⟩ := cov i (by unfold i; omega) ihi
-  obtain ⟨V,hV,eV⟩ := cov j jlo jhi
-  have disj : Disjoint U (V.image (p * ·)) := by
-    apply disjoint_left.mpr
-    intro d h₁ h₂
-    obtain ⟨r,_,rfl⟩ := mem_image.mp h₂
-    exact np (dvd_trans (dvd_mul_right p r) (Nat.mem_divisors.mp (hU h₁)).1)
-  refine ⟨U ∪ V.image (p * ·),union_subset (hU.trans sb) ?_,?_⟩
-  · intro d hd
-    obtain ⟨r,hr,rfl⟩ := mem_image.mp hd
-    rw [mul_comm p r]
-    exact Nat.mem_divisors.mpr ⟨Nat.mul_dvd_mul (Nat.mem_divisors.mp (hV hr)).1
-      (dvd_refl p),(Nat.mul_pos bp pos).ne'⟩
-  · rw [sum_union disj,sum_image (by exact fun _ _ _ _ e => Nat.mul_left_cancel pos e),
-      eU,← mul_sum,eV,eq]
-
--- Separate multiples of p from the divisors prime to p. The latter divide
--- n / p^e, which sharpens the excess estimate whenever an exponent repeats.
-private lemma excess_bound {n p e : ℕ} (hn : 0 < n) (hp : p.Prime)
-    (pe : 0 < e) (dvd : p^e ∣ n)
-    (prim : ∀ d ∈ n.properDivisors, d.Deficient) :
-    σ 1 n < 2*n + 2*(n / p^e) := by
-  have def_lt {d : ℕ} (hd : d ∣ n) (big : 1 < d) : σ 1 (n/d) < 2*(n/d) := by
-    have bad := prim (n/d) (Nat.mem_properDivisors.mpr
-      ⟨Nat.div_dvd_of_dvd hd, Nat.div_lt_self hn big⟩)
-    rw [sigma_one_apply,Nat.sum_divisors_eq_sum_properDivisors_add_self]
-    unfold Nat.Deficient at bad
-    omega
-  have pd : p ∣ n := dvd_trans (dvd_pow_self p pe.ne') dvd
-  have hl := Nat.mul_lt_mul_of_pos_left (def_lt pd hp.one_lt) hp.pos
-  rw [show p*(2*(n/p)) = 2*n by rw [mul_left_comm,Nat.mul_div_cancel' pd]] at hl
-  have hr := def_lt dvd (one_lt_pow₀ hp.one_lt pe.ne')
-  refine lt_of_le_of_lt ?_ (Nat.add_lt_add hl hr)
-  simp only [sigma_one_apply]
-  let S := (n/p).divisors.image (p * ·)
-  have sub : n.divisors ⊆ S ∪ (n / p^e).divisors := by
-    intro d hd
-    have div := (Nat.mem_divisors.mp hd).1
-    rw [mem_union]
-    by_cases hit : p ∣ d
-    · obtain ⟨q,rfl⟩ := hit
-      exact .inl (mem_image.mpr ⟨q,Nat.mem_divisors.mpr
-        ⟨(Nat.dvd_div_iff_mul_dvd pd).mpr div,(Nat.div_pos (Nat.le_of_dvd hn pd) hp.pos).ne'⟩,rfl⟩)
-    · have co := (hp.coprime_iff_not_dvd.mpr hit).symm.pow_right e
-      have div' : d ∣ (n / p^e) * p^e := by rwa [Nat.div_mul_cancel dvd]
-      exact .inr (Nat.mem_divisors.mpr ⟨co.dvd_of_dvd_mul_right div',
-        (Nat.div_pos (Nat.le_of_dvd hn dvd) (pow_pos hp.pos _)).ne'⟩)
-  have total : ∑ i ∈ S, i = p * ∑ i ∈ (n/p).divisors, i := by
-    unfold S
-    rw [sum_image (by exact fun _ _ _ _ eq => Nat.mul_left_cancel hp.pos eq),mul_sum]
-  rw [← total]
-  refine (sum_le_sum_of_subset sub).trans ?_
-  rw [← sum_union_inter]
-  exact Nat.le_add_right _ _
-
-private lemma sigma_prime {p : ℕ} (hp : p.Prime) : σ 1 p = p+1 := by
-  simpa [sum_range_succ,add_comm] using sigma_one_apply_prime_pow (i := 1) hp
-
-private lemma extend {p q b : ℕ} (pp : p.Prime) (qq : q.Prime) (q_lt : q < p)
-    (n : ¬ p ∣ b) : ¬ p ∣ b*q := by
-  rw [pp.dvd_mul]
-  exact not_or.mpr ⟨n,fun d => q_lt.not_ge (Nat.le_of_dvd qq.pos d)⟩
-
-private lemma proper {m n : ℕ} (prim : ∀ d ∈ n.properDivisors, d.Deficient)
-    (d : m ∣ n) (h : m < n) : σ 1 m < 2*m := by
-  have v := prim _ (Nat.mem_properDivisors.mpr ⟨d,h⟩)
-  rw [sigma_one_apply,Nat.sum_divisors_eq_sum_properDivisors_add_self,two_mul]
-  exact Nat.add_lt_add_right v _
-private lemma quad (a b c d : ℕ) : 256*(a*b*c*d) ≤ (a+b+c+d)^4 := by
-  have pair (x y : ℕ) : 4*x*y ≤ (x+y)^2 := by
-    have v : (4:ℤ)*x*y ≤ ((x:ℤ)+y)^2 := by nlinarith [sq_nonneg ((x : ℤ)-y)]
-    exact_mod_cast v
-  calc
-    256*(a*b*c*d) = 16*((4*a*b)*(4*c*d)) := by ring
-    _ ≤ 16*((a+b)^2*(c+d)^2) := Nat.mul_le_mul_left _ (Nat.mul_le_mul (pair a b) (pair c d))
-    _ = (4*(a+b)*(c+d))^2 := by ring
-    _ ≤ ((a+b+(c+d))^2)^2 := Nat.pow_le_pow_left (pair (a+b) (c+d)) _
-    _ = (a+b+c+d)^4 := by ring
-
-private def trial : ℕ := 13082761331670030
-
-private lemma hits {p : ℕ} (hp : p.Prime) {xs : List ℕ} (d : p ∣ xs.prod) :
-    ∃ x ∈ xs, p ∣ x := by
-  induction xs with
-  | nil => exact False.elim (hp.not_dvd_one d)
-  | cons a xs ih =>
-    rw [List.prod_cons,hp.dvd_mul] at d
-    rcases d with h|h
-    · exact ⟨a,.head _,h⟩
-    obtain ⟨x,hx,dx⟩ := ih h
-    exact ⟨x,.tail _ hx,dx⟩
-
-private lemma no_small {p : ℕ} (pp : p.Prime) (hp : 45 ≤ p) : p.gcd trial = 1 := by
-  have h : ∀ x ∈ [2,3,5,7,11,13,17,19,23,29,31,37,41,43],
-      ¬ p ∣ x := by
-    intro x hx h
-    have s : ∀ y ∈ [2,3,5,7,11,13,17,19,23,29,31,37,41,43],
-        0 < (y : ℕ) ∧ y < 45 := by decide
-    have := Nat.le_of_dvd (s x hx).1 h
-    have := (s x hx).2
-    omega
-  apply pp.coprime_iff_not_dvd.mpr
-  rw [show trial = [2,3,5,7,11,13,17,19,23,29,31,37,41,43].prod by decide]
-  intro d
-  obtain ⟨x,hx,dx⟩ := hits pp d
-  exact h x hx dx
-
-private lemma parameter {P W C M v A w e K : ℕ}
-    (eq : A*P+e = M*W) (lt : C*P < 10^21)
-    (cm : Nat.gcd M A = 1) (mp : 0 < M) (cong : A*v+e=M*w) (vr : v < M)
-    (limit : 10^21 ≤ C*(M*K+v)) : ∃ i < K, P = M*i+v ∧ W = A*i+w := by
-  have d : A*P+e ≡ 0 [MOD M] := Nat.modEq_zero_iff_dvd.mpr ⟨W,eq⟩
-  have g : A*v+e ≡ 0 [MOD M] := Nat.modEq_zero_iff_dvd.mpr ⟨w,cong⟩
-  have j : P%M = v%M := Nat.ModEq.cancel_left_of_coprime cm
-    (Nat.ModEq.add_right_cancel (Nat.ModEq.refl e) (d.trans g.symm))
-  rw [Nat.mod_eq_of_lt vr] at j
-  have h := Nat.mod_add_div P M
-  rw [j,add_comm] at h
-  refine ⟨P/M,?_,h.symm,?_⟩
-  · by_contra! l
-    have low := (Nat.add_le_add_right (Nat.mul_le_mul_left M l) v).trans h.le
-    exact limit.not_gt ((Nat.mul_le_mul_left C low).trans_lt lt)
-  · apply Nat.eq_of_mul_eq_mul_left mp
-    rw [← eq]
-    calc
-      A*P+e = A*(M*(P/M)+v)+e := by rw [h]
-      _ = M*(A*(P/M))+(A*v+e) := by ring
-      _ = M*(A*(P/M)+w) := by rw [cong]; ring
-
-private lemma plus_two {p : ℕ} (pp : p.Prime) (hp : 45 ≤ p) : ∃ a, p+1 = 2*a := by
-  obtain ⟨k,h⟩ := pp.odd_of_ne_two (by omega)
-  exact ⟨k+1,by omega⟩
-
-
--- The multiplier p need not be coprime to b. The remainder i is below
--- 2p, so only p itself can collide with a scaled divisor. If it was
--- used, move it into the quotient before choosing the scaled subset.
-private lemma rescale {b p H : ℕ} (bp : 0 < b) (lp : 16 ≤ p)
-    (room : 16*p + 16 ≤ H) (cov : Covers b.divisors 16 H) :
-    Covers (b*p).divisors 16 (H*p) := by
-  intro t low high
-  have pos : 0 < p := by omega
-  have sb : b.divisors ⊆ (b*p).divisors :=
-    Nat.divisors_subset_of_dvd (Nat.mul_pos bp pos).ne' (dvd_mul_right _ _)
-  by_cases h : t ≤ H
-  · exact (cov t low h).mono sb
-  let j := (t-16)/p
-  have jlo : 16 ≤ j := (Nat.le_div_iff_mul_le pos).mpr (by omega)
-  have jhi : j ≤ H := by
-    apply le_of_mul_le_mul_right _ pos
-    exact (Nat.div_mul_le_self _ _).trans ((Nat.sub_le t 16).trans high)
-  let i := 16 + (t-16)%p
-  have ihi : i ≤ H := by
-    have := Nat.mod_lt (t-16) pos
-    unfold i
-    omega
-  have eq : i + p*j = t := by
-    have := Nat.div_add_mod (t-16) p
-    unfold i j
-    omega
-  obtain ⟨U,hU,eU⟩ := cov i (by unfold i; omega) ihi
-  have lt : i < 2*p := by
-    have := Nat.mod_lt (t-16) pos
-    unfold i
-    omega
-  obtain ⟨T,hT,small,miss,k,kl,ku,eqk⟩ : ∃ T ⊆ b.divisors, (∑ d ∈ T, d) < 2*p ∧ p ∉ T ∧
-      ∃ k, 16 ≤ k ∧ k ≤ H ∧ (∑ d ∈ T, d) + p*k = t := by
-    by_cases used : p ∈ U
-    · have e := sum_erase_add _ (fun d : ℕ => d) used
-      have bound : j+1 ≤ H := by
-        apply Nat.le_of_mul_le_mul_left _ pos
-        rw [Nat.mul_succ,mul_comm p H]
-        omega
-      exact ⟨U.erase p,(erase_subset p U).trans hU,by omega,notMem_erase _ _,
-        j+1,by omega,bound,by rw [Nat.mul_succ]; omega⟩
-    · exact ⟨U,hU,by omega,used,j,jlo,jhi,by rw [eU]; exact eq⟩
-  obtain ⟨V,hV,eV⟩ := cov k kl ku
-  have disj : Disjoint T (V.image (p * ·)) := by
-    apply disjoint_left.mpr
-    intro d h₁ h₂
-    obtain ⟨r,hr,rfl⟩ := mem_image.mp h₂
-    have h := (single_le_sum (f := fun i : ℕ => i) (fun _ _ => Nat.zero_le _) h₁).trans_lt small
-    rw [mul_comm 2] at h
-    have rpos := Nat.pos_of_dvd_of_pos (Nat.mem_divisors.mp (hV hr)).1 bp
-    have := Nat.lt_of_mul_lt_mul_left h
-    rw [show r = 1 by omega,mul_one] at h₁
-    exact miss h₁
-  refine ⟨T ∪ V.image (p * ·),union_subset (hT.trans sb) ?_,?_⟩
-  · intro d hd
-    obtain ⟨r,hr,rfl⟩ := mem_image.mp hd
-    rw [mul_comm p r]
-    exact Nat.mem_divisors.mpr ⟨Nat.mul_dvd_mul (Nat.mem_divisors.mp (hV hr)).1
-      (dvd_refl p),(Nat.mul_pos bp pos).ne'⟩
-  · rw [sum_union disj,sum_image (by exact fun _ _ _ _ e => Nat.mul_left_cancel pos e),
-      ← mul_sum,eV,eqk]
-
-private def geom (p : ℕ) : ℕ → ℕ
-  | 0 => 1
-  | n+1 => geom p n + p^(n+1)
-
-private lemma geom_eq (p n : ℕ) : geom p n = ∑ i ∈ range (n+1), p^i := by
-  induction n with
-  | zero => simp [geom]
-  | succ n ih => rw [geom,ih,← sum_range_succ]
-
-private def B : ℕ := 81*7*289*19*43
-
-private def seed : List ℕ := [1,3,7,9,17,19,21,27,43,51,57,63]
-private def more : List ℕ :=
-  [81,119,129,133,153,171,189,289,301,323,
-   357,387,399,459,513,567,731,817,867,903,
-   969,1071,1161,1197,1377,1539,2023,2193,2261,2451,
-   2601,2709,2907,3213,3483,3591,5117,5491,5719,6069,
-   6579,6783,7353,7803,8127,8721,9639,10773,12427,13889,
-   15351,16473,17157,18207,19737,20349,22059,23409,24381,26163,
-   37281,38437,41667,46053,49419,51471,54621,59211,61047,66177,
-   86989,97223,111843,115311,125001,138159,148257,154413,163863,183141,
-   236113,260967,291669,335529,345933,375003,414477,444771,463239,708339,
-   782901,875007,1006587,1037799,1125009,1652791,2125017,2348703,2625021,3113397,
-   4958373,6375051,7046109,7875063,14875119,19125153,44625357]
-
-private lemma base_interval (t : ℕ) (ht : t ≤ 100000000) (low : 16 ≤ t ∨ (t ≠ 2 ∧ t ≠ 5 ∧ t ≠ 6 ∧ t ≠ 14 ∧ t ≠ 15)) :
-    Reaches B.divisors t := by
-  have hd : (more ++ seed).Nodup := by decide +kernel
-  have dvd : ∀ d ∈ more ++ seed, d ∣ B := by decide +kernel
-  have long : 100000000 ≤ chain 16 302 more := by decide +kernel
-  have cert : ((mask seed ||| 2^2 ||| 2^5 ||| 2^6 ||| 2^14 ||| 2^15) &&& (2^303-1)) = 2^303-1 := by
-    decide +kernel
-  have sub : (more ++ seed).toFinset ⊆ B.divisors := by
-    exact fun d h => Nat.mem_divisors.mpr ⟨dvd d (List.mem_toFinset.mp h),by decide⟩
-  have hseed (u : ℕ) (hu : u ≤ 302) (hl : 16 ≤ u ∨ (u ≠ 2 ∧ u ≠ 5 ∧ u ≠ 6 ∧ u ≠ 14 ∧ u ≠ 15)) :
-      Reaches seed.toFinset u := by
-    apply mask_sound _ (List.nodup_append.mp hd).2.1
-    have bit := congrArg (fun n : ℕ => n.testBit u) cert
-    have h : u < 303 := by omega
-    simp only [Nat.testBit_and,Nat.testBit_or,Nat.testBit_two_pow,Nat.testBit_two_pow_sub_one,
-      decide_eq_true h,Bool.and_true,Bool.or_eq_true,decide_eq_true_eq] at bit
-    rcases bit with ((((yes|e)|e)|e)|e)|e <;> first | exact yes | omega
-  by_cases small : t ≤ 302
-  · exact (hseed t small low).mono (fun _ h => sub (List.mem_toFinset.mpr
-      (List.mem_append_right _ (List.mem_toFinset.mp h))))
-  have h : Covers seed.toFinset 16 302 := fun u l r => hseed u r (.inl l)
-  exact (grow 16 302 seed more hd h (by decide) t (by omega) (ht.trans long)).mono sub
-
-private def factor (b c d : ℕ) := 7^b*19^c*43^d
-
-private def total (b c d : ℕ) :=
-  121*geom 7 (1+b)*geom 17 (2)*geom 19 (1+c)*geom 43 (1+d)
-
-private lemma prefix_sigma (b c d : ℕ) : σ 1 (B*factor b c d) = total b c d := by
-  have h₁ := (show Nat.Coprime 81 7 by decide).pow_right (1+b)
-  have h₂ := ((show Nat.Coprime 81 17 by decide).mul_left
-    ((show Nat.Coprime 7 17 by decide).pow_left (1+b))).pow_right (2)
-  have h₃ := (((show Nat.Coprime 81 19 by decide).mul_left
-    ((show Nat.Coprime 7 19 by decide).pow_left (1+b))).mul_left
-    ((show Nat.Coprime 17 19 by decide).pow_left (2))).pow_right (1+c)
-  have h₄ := ((((show Nat.Coprime 81 43 by decide).mul_left
-    ((show Nat.Coprime 7 43 by decide).pow_left (1+b))).mul_left
-    ((show Nat.Coprime 17 43 by decide).pow_left (2))).mul_left
-    ((show Nat.Coprime 19 43 by decide).pow_left (1+c))).pow_right (1+d)
-  rw [show B*factor b c d = 81*7^(1+b)*17^(2)*19^(1+c)*43^(1+d) by unfold B factor; ring,
-    isMultiplicative_sigma.map_mul_of_coprime h₄,isMultiplicative_sigma.map_mul_of_coprime h₃,
-    isMultiplicative_sigma.map_mul_of_coprime h₂,isMultiplicative_sigma.map_mul_of_coprime h₁,
-    sigma_one_apply_prime_pow (by decide : Nat.Prime 7),
-    sigma_one_apply_prime_pow (by decide : Nat.Prime 17),
-    sigma_one_apply_prime_pow (by decide : Nat.Prime 19),
-    sigma_one_apply_prime_pow (by decide : Nat.Prime 43),show 81 = 3^4 by rfl,
-    sigma_one_apply_prime_pow (by decide : Nat.Prime 3)]
-  unfold total
-  simp only [geom_eq]
-  rw [show (∑ i ∈ range (4+1), 3^i : ℕ) = 121 by decide]
-
-private lemma coprime_B {p : ℕ} (hp : p.Prime) (lp : 45 ≤ p) : ¬p ∣ B := by
-  rw [show B = 3^4*7*17^2*19*43 by rfl]
-  simp only [hp.dvd_mul]
-  rintro ((((h|h)|h)|h)|h)
-  · have := Nat.le_of_dvd (by decide : 0 < 3) (hp.dvd_of_dvd_pow h); omega
-  · have := Nat.le_of_dvd (by decide) h; omega
-  · have := Nat.le_of_dvd (by decide : 0 < 17) (hp.dvd_of_dvd_pow h); omega
-  · have := Nat.le_of_dvd (by decide) h; omega
-  · have := Nat.le_of_dvd (by decide) h; omega
-
-private lemma amgm {p q r s a : ℕ}
-    (h : a*(p*q*r+p*q*s+p*r*s+q*r*s) < p*q*r*s) :
-    (4*a)^4 < p*q*r*s := by
-  let t := p*q*r*s
-  let u := p*q*r+p*q*s+p*r*s+q*r*s
-  have ag : 256*t^3 ≤ u^4 := by
-    unfold u t
-    convert quad (p*q*r) (p*q*s) (p*r*s) (q*r*s) using 1
-    ring
-  have lt : (4*a)^4*t^3 < t*t^3 := by
-    calc
-      (4*a)^4*t^3 = a^4*(256*t^3) := by ring
-      _ ≤ a^4*u^4 := Nat.mul_le_mul_left _ ag
-      _ = (a*u)^4 := by rw [mul_pow]
-      _ < t^4 := Nat.pow_lt_pow_left h (by decide)
-      _ = t*t^3 := by ring
-  exact Nat.lt_of_mul_lt_mul_right lt
-
--- For a deficient product C*p*q*r*s the reciprocal sum is less than
--- the relative shortfall of the prefix divisor sum from 2*C.
-private lemma low {C a p q r s n m : ℕ} (pp : p.Prime) (pq : q.Prime) (pr : r.Prime)
-    (ps : s.Prime) (hp : 45 ≤ p) (hpq : p < q) (hqr : q < r) (hrs : r < s)
-    (bp : 0 < C) (cp : ∀ {x : ℕ}, x.Prime → 45 ≤ x → ¬x ∣ C)
-    (weight : 2*C*a ≤ σ 1 C*(a+1))
-    (hm : 1 < m) (eq : n = C*p*q*r*s*m)
-    (prim : ∀ d ∈ n.properDivisors, d.Deficient) : a*(p*q*r+p*q*s+p*r*s+q*r*s) < p*q*r*s := by
-  have pp' := pp.pos
-  have pq' := pq.pos
-  have pr' := pr.pos
-  have ps' := ps.pos
-  have d := proper prim (show C*p*q*r*s ∣ n from ⟨m,eq⟩)
-    (by rw [eq]; exact lt_mul_of_one_lt_right (by positivity) (by omega))
-  have c₁ := (pp.coprime_iff_not_dvd.mpr (cp pp hp)).symm
-  have c₂ := (pq.coprime_iff_not_dvd.mpr (extend pq pp hpq (cp pq (by omega)))).symm
-  have c₃ := (pr.coprime_iff_not_dvd.mpr (extend pr pq hqr
-    (extend pr pp (by omega) (cp pr (by omega))))).symm
-  have c₄ := (ps.coprime_iff_not_dvd.mpr (extend ps pr hrs (extend ps pq (by omega)
-    (extend ps pp (by omega) (cp ps (by omega)))))).symm
-  rw [isMultiplicative_sigma.map_mul_of_coprime c₄,sigma_prime ps,
-    isMultiplicative_sigma.map_mul_of_coprime c₃,sigma_prime pr,
-    isMultiplicative_sigma.map_mul_of_coprime c₂,sigma_prime pq,
-    isMultiplicative_sigma.map_mul_of_coprime c₁,sigma_prime pp] at d
-  suffices 2*C*(a*(p*q*r+p*q*s+p*r*s+q*r*s)) < 2*C*(p*q*r*s) from
-    Nat.lt_of_mul_lt_mul_left this
-  have ex : p*q*r*s+(p*q*r+p*q*s+p*r*s+q*r*s) ≤ (p+1)*(q+1)*(r+1)*(s+1) := by
-    clear * - p q r s
-    ring_nf
-    omega
-  have h := Nat.mul_le_mul weight ex
-  have v := Nat.mul_lt_mul_of_pos_right d (Nat.succ_pos a)
-  linarith only [h,v]
-
-private lemma mass {C a L p q r s n m : ℕ} (pp : p.Prime) (pq : q.Prime) (pr : r.Prime)
-    (ps : s.Prime) (hp : 45 ≤ p) (hpq : p < q) (hqr : q < r) (hrs : r < s)
-    (bp : 0 < C) (cp : ∀ {x : ℕ}, x.Prime → 45 ≤ x → ¬x ∣ C)
-    (weight : 2*C*a ≤ σ 1 C*(a+1)) (limit : 10^21 ≤ C*(4*a)^4*(L+1))
-    (lp : 0 < L) (eq : n = C*p*q*r*s*m) (lt : n < 10^21)
-    (prim : ∀ d ∈ n.properDivisors, d.Deficient) : m ≤ L := by
-  by_contra! bad
-  have lower := low pp pq pr ps hp hpq hqr hrs bp cp weight (by omega) eq prim
-  have aux := Nat.mul_le_mul (Nat.mul_le_mul_left C (amgm lower).le) bad
-  rw [eq,show C*p*q*r*s = C*(p*q*r*s) by ring] at lt
-  exact lt.not_ge (limit.trans aux)
-
-private lemma reach {C H p q r s : ℕ} (pp : p.Prime) (pq : q.Prime) (pr : r.Prime)
-    (ps : s.Prime) (hp : 45 ≤ p) (hpq : p < q) (hqr : q < r) (hrs : r < s)
-    (bp : 0 < C) (cp : ∀ {x : ℕ}, x.Prime → 45 ≤ x → ¬x ∣ C)
-    (a : Covers C.divisors 16 H) (hl : 100000000 ≤ H)
-    (lp : p ≤ 150000) (lqq : q ≤ 10000000) (size : r ≤ 500000000) (small : s ≤ 900000000) : Covers (C*p*q*r*s).divisors 16 (H*p*q*r*s) := by
-  have poq := pq.pos
-  have por := pr.pos
-  have np := cp pp (by omega)
-  have nq := extend pq pp hpq (cp pq (by omega))
-  have nr := extend pr pq hqr (extend pr pp (by omega) (cp pr (by omega)))
-  have ns := extend ps pr hrs (extend ps pq (by omega) (extend ps pp
-    (by omega) (cp ps (by omega))))
-  have b := dilate bp pp np (by omega) a
-  have h₀ := Nat.mul_le_mul hl hp
-  have c := dilate (by positivity) pq nq (by omega) b
-  have lq := Nat.mul_le_mul h₀ (hp.trans hpq.le)
-  have d := dilate (by positivity) pr nr (by omega) c
-  have lr := Nat.mul_le_mul lq ((hp.trans hpq.le).trans hqr.le)
-  exact dilate (by positivity) ps ns (by omega) d
-
-private lemma bound_by_power {n t m p q r s k e H : ℕ} (pos : 0 < n)
-    (prim : ∀ d ∈ n.properDivisors, d.Deficient) (eq : σ 1 n = 2*n+t)
-    (eqm : n = B*p*q*r*s*m) (pk : k.Prime) (ep : 0 < e) (dvd : k^e ∣ n)
-    (cost : 2*B*m ≤ H*k^e) : t ≤ H*p*q*r*s := by
-  have lt := excess_bound pos pk ep dvd prim
-  rw [eq] at lt
-  have h : t ≤ 2*(n/k^e) := by clear * - lt; omega
-  apply Nat.le_of_mul_le_mul_right _ (pow_pos pk.pos e)
-  calc
-    t*k^e ≤ (2*(n/k^e))*k^e := Nat.mul_le_mul_right _ h
-    _ = 2*B*m*(p*q*r*s) := by rw [mul_assoc,Nat.div_mul_cancel dvd,eqm]; ring
-    _ ≤ H*k^e*(p*q*r*s) := Nat.mul_le_mul_right _ cost
-    _ = H*p*q*r*s*k^e := by ring
-
-private lemma product_sigma {p q r s : ℕ} (pp : p.Prime) (pq : q.Prime) (pr : r.Prime)
-    (ps : s.Prime) (hpq : p < q) (hqr : q < r) (hrs : r < s) :
-    σ 1 (p*q*r*s) = (p+1)*(q+1)*(r+1)*(s+1) := by
-  have c₁ := (Nat.coprime_primes pp pq).mpr hpq.ne
-  have c₂ := ((Nat.coprime_primes pp pr).mpr (hpq.trans hqr).ne).mul_left
-    ((Nat.coprime_primes pq pr).mpr hqr.ne)
-  have c₃ := (((Nat.coprime_primes pp ps).mpr ((hpq.trans hqr).trans hrs).ne).mul_left
-    ((Nat.coprime_primes pq ps).mpr (hqr.trans hrs).ne)).mul_left
-    ((Nat.coprime_primes pr ps).mpr hrs.ne)
-  rw [isMultiplicative_sigma.map_mul_of_coprime c₃,sigma_prime ps,
-    isMultiplicative_sigma.map_mul_of_coprime c₂,sigma_prime pr,
-    isMultiplicative_sigma.map_mul_of_coprime c₁,sigma_prime pp,sigma_prime pq]
-
-private lemma product_pow_sigma {p q r s : ℕ} (pp : p.Prime) (pq : q.Prime) (pr : r.Prime)
-    (ps : s.Prime) (hpq : p < q) (hqr : q < r) (hrs : r < s) (i j k l : ℕ) :
-    σ 1 (p^i*q^j*r^k*s^l) = σ 1 (p^i) * σ 1 (q^j) * σ 1 (r^k) * σ 1 (s^l) := by
-  have c₁ := ((Nat.coprime_primes pp pq).mpr hpq.ne).pow_left i |>.pow_right j
-  have c₂ := (((Nat.coprime_primes pp pr).mpr (hpq.trans hqr).ne).pow_left i |>.pow_right k).mul_left
-    (((Nat.coprime_primes pq pr).mpr hqr.ne).pow_left j |>.pow_right k)
-  have c₃ := ((((Nat.coprime_primes pp ps).mpr ((hpq.trans hqr).trans hrs).ne).pow_left i |>.pow_right l).mul_left
-    (((Nat.coprime_primes pq ps).mpr (hqr.trans hrs).ne).pow_left j |>.pow_right l)).mul_left
-    (((Nat.coprime_primes pr ps).mpr hrs.ne).pow_left k |>.pow_right l)
-  rw [isMultiplicative_sigma.map_mul_of_coprime c₃,
-    isMultiplicative_sigma.map_mul_of_coprime c₂,isMultiplicative_sigma.map_mul_of_coprime c₁]
-
-private lemma parts (a b c d : ℕ) :
-    a ∣ a*b*c*d ∧ b ∣ a*b*c*d ∧ c ∣ a*b*c*d ∧ d ∣ a*b*c*d :=
-  ⟨⟨b*c*d,by ring⟩,⟨a*c*d,by ring⟩,⟨a*b*d,by ring⟩,dvd_mul_left _ _⟩
-
-private def Exceptional (C S t : ℕ) : Prop :=
-    (t = 2 ∧ C = 133876071 ∧ S = 261514880) ∨
-    (t = 6 ∧ C = 133876071 ∧ S = 261514880) ∨
-    (t = 14 ∧ C = 133876071 ∧ S = 261514880) ∨
-    (t = 6 ∧ C = 5756671053 ∧ S = 11251083360) ∨
-    (t = 2 ∧ C = 247536855279 ∧ S = 483802528000) ∨
-    (t = 6 ∧ C = 247536855279 ∧ S = 483802528000) ∨
-    (t = 14 ∧ C = 247536855279 ∧ S = 483802528000) ∨
-    (t = 6 ∧ C = 2543645349 ∧ S = 4981858464) ∨
-    (t = 2 ∧ C = 48329261631 ∧ S = 94668386560) ∨
-    (t = 6 ∧ C = 48329261631 ∧ S = 94668386560) ∨
-    (t = 14 ∧ C = 48329261631 ∧ S = 94668386560) ∨
-    (t = 2 ∧ C = 918255970989 ∧ S = 1798712420384) ∨
-    (t = 6 ∧ C = 918255970989 ∧ S = 1798712420384) ∨
-    (t = 14 ∧ C = 918255970989 ∧ S = 1798712420384) ∨
-    (t = 2 ∧ C = 6559927479 ∧ S = 13075744000) ∨
-    (t = 6 ∧ C = 6559927479 ∧ S = 13075744000) ∨
-    (t = 14 ∧ C = 6559927479 ∧ S = 13075744000) ∨
-    (t = 6 ∧ C = 282076881597 ∧ S = 562554168000) ∨
-    (t = 6 ∧ C = 124638622101 ∧ S = 249092923200) ∨
-    (t = 2 ∧ C = 45919492353 ∧ S = 91562897360) ∨
-    (t = 6 ∧ C = 45919492353 ∧ S = 91562897360) ∨
-    (t = 14 ∧ C = 45919492353 ∧ S = 91562897360) ∨
-    (t = 6 ∧ C = 872470354707 ∧ S = 1744273194708)
-
-set_option synthInstance.maxSize 600 in
-private instance (C S t : ℕ) : Decidable (Exceptional C S t) := by
-  unfold Exceptional; infer_instance
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 1000000 in
-private lemma exceptions {b c d t : ℕ} (m : factor b c d ≤ 10325)
-    (g : Nat.gcd (2*(B*factor b c d)) (total b c d) ∣ t) (gap : t ∈ [2,5,6,14,15]) :
-    Exceptional (B*factor b c d) (total b c d) t := by
-  have cert : ∀ y ∈ List.range 5, ∀ z ∈ List.range 4, ∀ w ∈ List.range 4,
-      factor y z w ≤ 10325 → ∀ v ∈ [2,5,6,14,15], Nat.gcd (2*(B*factor y z w)) (total y z w) ∣ v →
-      Exceptional (B*factor y z w) (total y z w) v := by decide +kernel
-  obtain ⟨_,b₁,c₁,d₁⟩ := parts 1 (7^b) (19^c) (43^d)
-  have pos : 0 < factor b c d := by unfold factor; positivity
-  simp only [one_mul] at b₁ c₁ d₁
-  have mb : b < 5 := by
-    by_contra! e
-    exact (show ¬7^5 ≤ (10325 : ℕ) by decide) ((Nat.pow_le_pow_right (by decide) e).trans
-      ((Nat.le_of_dvd pos b₁).trans m))
-  have mc : c < 4 := by
-    by_contra! e
-    exact (show ¬19^4 ≤ (10325 : ℕ) by decide) ((Nat.pow_le_pow_right (by decide) e).trans
-      ((Nat.le_of_dvd pos c₁).trans m))
-  have md : d < 4 := by
-    by_contra! e
-    exact (show ¬43^4 ≤ (10325 : ℕ) by decide) ((Nat.pow_le_pow_right (by decide) e).trans
-      ((Nat.le_of_dvd pos d₁).trans m))
-  exact cert b (List.mem_range.mpr mb)
-    c (List.mem_range.mpr mc) d (List.mem_range.mpr md) m t gap g
-
-private def qs : List ℕ :=
-  [47,53,59,61,67,71,73,79,83,89,97,
-   101,103,107,109,113,127,131,137,139,149,151,
-   157,163,167,173,179,181,191,193,197,199,211,
-   223,227,229,233,239,241,251,257,263,269,271,
-   277,281,283,293,307,311,313,317,331,337,347,
-   349,353,359,367,373,379,383,389,397,401,409,
-   419,421,431,433,439,443,449,457,461,463,467,
-   479,487,491,499,503,509,521,523,541,547,557,
-   563,569,571,577,587,593,599,601,607,613,617,
-   619,631,641,643,647,653,659,661,673,677,683,
-   691,701,709,719,727,733,739,743,751,757,761,
-   769,773,787,797,809,811,821,823,827,829,839,
-   853,857,859,863,877,881,883,887,907,911,919,
-   929,937,941,947,953,967,971,977,983,991,997,
-   1009,1013,1019,1021,1031,1033,1039,1049,1051,1061,1063,
-   1069,1087,1091,1093,1097,1103,1109,1117,1123,1129,1151,
-   1153,1163,1171,1181,1187,1193,1201,1213,1217,1223,1229,
-   1231,1237,1249,1259,1277,1279,1283,1289,1291,1297,1301,
-   1303,1307,1319,1321,1327,1361,1367,1373,1381,1399,1409,
-   1423,1427,1429,1433,1439,1447,1451,1453,1459,1471,1481,
-   1483,1487,1489,1493,1499,1511,1523,1531,1543,1549,1553,
-   1559,1567,1571,1579,1583,1597,1601,1607,1609,1613,1619,
-   1621,1627,1637,1657,1663,1667,1669,1693,1697,1699,1709,
-   1721,1723,1733,1741,1747,1753,1759,1777,1783,1787,1789,
-   1801,1811,1823,1831,1847,1861,1867,1871,1873,1877,1879,
-   1889,1901,1907,1913,1931,1933,1949,1951,1973,1979,1987,
-   1993,1997,1999,2003,2011,2017,2027,2029,2039,2053,2063,
-   2069,2081,2083,2087,2089,2099,2111,2113,2129,2131,2137,
-   2141,2143,2153,2161,2179]
-
-private def allQ : ℕ := 1053762081126755068759877974002975260936557286291890640202427248881684205384545218923172218630045478675501602919754646814035750409198555066489310183258752817799384056559960666780960094755651944428761386437136204242523727099055907619541889396068244980726598498676534155508595571246165457782398380865263583573691712962492316507322305885510922323149064368455652244053709015926582496814464493678176972193888925195868923624404862121829446802419444550940528214396838599542029001225611637475807776499738131478629024225149871949961082235435064450918651994783432927821723237788783208561380470457493332910417170402772951138340772771617755684019778571456250747115976433842515143595557507318576878905771549197444202215039111971631039586330175414325218022074087572185400793187111470315413110348594885076867760229712413056125462968505134057723043414342695104713437873692911580461190321301226794627214547475158034969477837
-
-private lemma second_list {q : ℕ} (hq : q.Prime) (m : 45 ≤ q) (v : q ≤ 2200) :
-    q ∈ qs ∧ q ∣ allQ := by
-  have cert : ∀ i ∈ List.range 2201, 45 ≤ i → Nat.gcd i trial = 1 → i ∣ allQ := by
-    decide +kernel
-  have d := cert q (List.mem_range.mpr (by omega)) m (no_small hq m)
-  refine ⟨?_,d⟩
-  rw [show allQ = qs.prod by decide +kernel] at d
-  obtain ⟨x,hx,dx⟩ := hits hq d
-  have h : ∀ y ∈ qs, y ≤ 2200 ∧ Nat.gcd y trial = 1 := by decide +kernel
-  obtain ⟨a,da⟩ := dx
-  have mq : 47 ≤ q := by
-    by_contra! bad
-    interval_cases q <;> revert hq <;> decide
-  have ma : a < 47 := by
-    have := Nat.mul_le_mul_right a mq
-    have := (h x hx).1
-    omega
-  have sa : a = 1 := by
-    have cd : Nat.gcd a trial = 1 := Nat.Coprime.of_dvd_left ⟨q,da.trans (Nat.mul_comm _ _)⟩ (h x hx).2
-    have c : ∀ u ∈ List.range 47, Nat.gcd u trial = 1 → u = 1 := by decide +kernel
-    exact c a (List.mem_range.mpr ma) cd
-  simpa only [da,sa,mul_one] using hx
-
--- For a fixed excess and prefix, P = M*i+v is the product of the tail
--- primes, and W = A*i+w is the product of their successors divided by the appropriate power of two.
--- Combine p ∣ P and p+1 ∣ 2W modulo p(p+1) before testing q.
-private def safe (M v A w K p i : ℕ) : Prop :=
-  let P := M*i+v
-  let W := A*i+w
-  i < K → ¬3 ∣ P → p*p ≤ Nat.gcd P allQ →
-    ∀ q ∈ qs, p < q → q ∣ P → ¬ (p+1)*(q+1) ∣ 4*W
-
-private instance (M v A w K p i : ℕ) : Decidable (safe M v A w K p i) := by
-  unfold safe; infer_instance
-
-private def valid (M v A w K J p r : ℕ) : Prop :=
-  let L := p*(p+1)
-  let a := (p+1)*M + 2*p*A
-  let b := (p+1)*v + 2*p*w
-  let D := L / L.gcd a
-  L.gcd a ∣ b → K ≤ J*D ∧ r < D ∧ L ∣ a*r+b ∧
-    ∀ j ∈ List.range J, safe M v A w K p (r+D*j)
-
-private instance (M v A w K J p r : ℕ) : Decidable (valid M v A w K J p r) := by
-  unfold valid; infer_instance
-
-private def checked (M v A w K J : ℕ) (rows : List (ℕ × ℕ)) :=
-  (∀ i ∈ List.range 901, 45 ≤ i → Nat.gcd i trial = 1 → i ∈ rows.map Prod.fst) ∧
-  ∀ r ∈ rows, valid M v A w K J r.1 r.2
-
-private instance (M v A w K J : ℕ) (rows : List (ℕ × ℕ)) : Decidable (checked M v A w K J rows) := by
-  unfold checked; infer_instance
-
-private lemma linear {a b L r i K J : ℕ} (hl : 0 < L) (h : L ∣ a*i+b)
-    (hi : i < K) (d : K ≤ J*(L / L.gcd a)) (hr : r < L / L.gcd a)
-    (s : L ∣ a*r+b) : ∃ j ∈ List.range J, i = r + L / L.gcd a * j := by
-  let D := L / L.gcd a
-  have c : a*i+b ≡ a*r+b [MOD L] := (Nat.modEq_zero_iff_dvd.mpr h).trans
-    (Nat.modEq_zero_iff_dvd.mpr s).symm
-  have v : i % D = r % D := Nat.ModEq.cancel_left_div_gcd hl
-    (Nat.ModEq.add_right_cancel (Nat.ModEq.refl b) c)
-  rw [Nat.mod_eq_of_lt hr] at v
-  refine ⟨i/D,List.mem_range.mpr ((Nat.div_lt_iff_lt_mul (by unfold D; omega)).mpr ?_),?_⟩
-  · unfold D; omega
-  · simpa only [v] using (Nat.mod_add_div i D).symm
-
-private lemma no_pair {p q i M v A w K J : ℕ} (pp : p.Prime) (pq : q.Prime) (hp : 45 ≤ p)
-    (mp : p ≤ 900) (hpq : p < q) (mq : q ≤ 2200)
-    {rows : List (ℕ × ℕ)} (hc : checked M v A w K J rows) (hi : i < K)
-    (avoid : ¬3 ∣ M*i+v) (dp : p ∣ M*i+v) (dq : q ∣ M*i+v)
-    (sp : p+1 ∣ 2*(A*i+w))
-    (sq : (p+1)*(q+1) ∣ 4*(A*i+w)) : False := by
-  let L := p*(p+1)
-  let a := (p+1)*M + 2*p*A
-  let b := ((p+1)*v + 2*p*w)
-  have hl : 0 < L := Nat.mul_pos pp.pos (Nat.succ_pos _)
-  have s : L ∣ a*i+b := by
-    rw [show a*i+b = (M*i+v)*(p+1) + p*(2*(A*i+w)) by
-      unfold a b; ring]
-    exact dvd_add (Nat.mul_dvd_mul dp (dvd_refl _)) (Nat.mul_dvd_mul (dvd_refl _) sp)
-  have t : L.gcd a ∣ b := (Nat.dvd_add_iff_right
-    (dvd_mul_of_dvd_left (Nat.gcd_dvd_right L a) i)).mpr ((Nat.gcd_dvd_left _ _).trans s)
-  obtain ⟨r,hr,e⟩ := List.mem_map.mp (hc.1 p (List.mem_range.mpr (by omega)) hp (no_small pp hp))
-  have hx := hc.2 r hr
-  rw [e] at hx
-  obtain ⟨d,u,h,hv⟩ := hx t
-  obtain ⟨j,hj,hw⟩ := linear hl s hi d u h
-  have ok : safe M v A w K p i := by rw [hw]; exact hv j hj
-  obtain ⟨iq,aq⟩ := second_list pq (hp.trans hpq.le) mq
-  have ap := (second_list pp hp (hpq.le.trans mq)).2
-  have cp := (pq.coprime_iff_not_dvd.mpr (fun d => hpq.not_ge (Nat.le_of_dvd pp.pos d))).symm
-  have g := Nat.dvd_gcd (cp.mul_dvd_of_dvd_of_dvd dp dq) (cp.mul_dvd_of_dvd_of_dvd ap aq)
-  have pos : 0 < allQ := by decide
-  exact ok hi avoid ((Nat.mul_le_mul_left p hpq.le).trans (Nat.le_of_dvd (Nat.gcd_pos_of_pos_right _ pos) g))
-    q iq hpq dq sq
-
-private def rows1_2 : List (ℕ × ℕ) :=
-  [(47,0),(53,0),(59,0),(61,229),(67,0),(71,0),(73,1341),(79,106),
-   (83,0),(89,0),(97,0),(101,0),(103,330),(107,0),(109,3501),(113,0),
-   (127,2138),(131,0),(137,0),(139,0),(149,0),(151,0),(157,4256),(163,3340),
-   (167,0),(173,0),(179,0),(181,0),(191,0),(193,14887),(197,0),(199,2506),
-   (211,21922),(223,0),(227,0),(229,16666),(233,0),(239,0),(241,10695),(251,0),
-   (257,0),(263,0),(269,0),(271,0),(277,7199),(281,0),(283,3734),(293,0),
-   (307,0),(311,0),(313,40711),(317,0),(331,8984),(337,7948),(347,0),(349,0),
-   (353,0),(359,0),(367,3234),(373,0),(379,0),(383,0),(389,0),(397,6141),
-   (401,0),(409,39051),(419,0),(421,49950),(431,0),(433,0),(439,87266),(443,0),
-   (449,0),(457,72429),(461,0),(463,63258),(467,0),(479,0),(487,64118),(491,0),
-   (499,23056),(503,0),(509,0),(521,0),(523,109364),(541,21419),(547,106410),(557,0),
-   (563,0),(569,0),(571,18868),(577,0),(587,0),(593,0),(599,0),(601,0),
-   (607,0),(613,59272),(617,0),(619,58416),(631,148826),(641,0),(643,0),(647,0),
-   (653,0),(659,0),(661,62363),(673,67092),(677,0),(683,0),(691,45790),(701,0),
-   (709,158301),(719,0),(727,0),(733,176945),(739,226486),(743,0),(751,232650),(757,144796),
-   (761,0),(769,0),(773,0),(787,85138),(797,0),(809,0),(811,0),(821,0),
-   (823,281506),(827,0),(829,281556),(839,0),(853,0),(857,0),(859,0),(863,0),
-   (877,193703),(881,0),(883,0),(887,0)]
-
-set_option maxHeartbeats 1500000 in
-set_option maxRecDepth 15000 in
-private lemma sieve1_2 : checked 2092119040 1176597929 133876071 75291274 3570 2 rows1_2 := by decide +kernel
-
-private def rows1_6 : List (ℕ × ℕ) :=
-  [(47,119),(53,0),(59,199),(61,688),(67,0),(71,0),(73,1323),(79,319),
-   (83,0),(89,0),(97,0),(101,0),(103,991),(107,0),(109,4509),(113,0),
-   (127,6415),(131,1363),(137,756),(139,0),(149,3519),(151,0),(157,366),(163,10021),
-   (167,0),(173,1623),(179,0),(181,0),(191,1487),(193,7220),(197,0),(199,7519),
-   (211,21035),(223,0),(227,0),(229,23664),(233,0),(239,5799),(241,2925),(251,0),
-   (257,0),(263,3035),(269,0),(271,0),(277,21598),(281,7004),(283,11203),(293,0),
-   (307,0),(311,367),(313,23852),(317,3704),(331,26953),(337,23845),(347,14151),(349,0),
-   (353,10225),(359,0),(367,9703),(373,0),(379,0),(383,2575),(389,5814),(397,18424),
-   (401,24912),(409,33309),(419,0),(421,61020),(431,0),(433,0),(439,68639),(443,5985),
-   (449,0),(457,7982),(461,0),(463,82359),(467,0),(479,3599),(487,73527),(491,4937),
-   (499,69169),(503,0),(509,0),(521,0),(523,54041),(541,64258),(547,19475),(557,0),
-   (563,38917),(569,0),(571,56605),(577,0),(587,0),(593,0),(599,37719),(601,0),
-   (607,0),(613,177817),(617,27729),(619,175249),(631,47687),(641,30927),(643,0),(647,0),
-   (653,3446),(659,49499),(661,187090),(673,201277),(677,51459),(683,0),(691,137371),(701,0),
-   (709,223209),(719,0),(727,0),(733,261825),(739,132599),(743,13243),(751,133199),(757,147486),
-   (761,46325),(769,0),(773,0),(787,255415),(797,0),(809,0),(811,0),(821,89482),
-   (823,166367),(827,0),(829,156599),(839,0),(853,0),(857,53173),(859,0),(863,0),
-   (877,196107),(881,0),(883,0),(887,42171)]
-
-set_option maxHeartbeats 1500000 in
-set_option maxRecDepth 15000 in
-private lemma sieve1_6 : checked 2092119040 1437674747 133876071 91997751 3570 10 rows1_6 := by decide +kernel
-
-private def rows1_14 : List (ℕ × ℕ) :=
-  [(47,0),(53,0),(59,0),(61,1606),(67,0),(71,0),(73,1287),(79,745),
-   (83,0),(89,0),(97,298),(101,0),(103,2313),(107,0),(109,530),(113,0),
-   (127,6841),(131,0),(137,0),(139,975),(149,0),(151,0),(157,4989),(163,10017),
-   (167,0),(173,0),(179,0),(181,935),(191,0),(193,10607),(197,0),(199,17545),
-   (211,19261),(223,1513),(227,0),(229,11325),(233,0),(239,0),(241,16546),(251,0),
-   (257,0),(263,0),(269,0),(271,0),(277,11893),(281,0),(283,26141),(293,0),
-   (307,0),(311,0),(313,39275),(317,0),(331,7945),(337,55639),(347,0),(349,3520),
-   (353,0),(359,0),(367,22641),(373,0),(379,0),(383,0),(389,0),(397,42990),
-   (401,0),(409,21825),(419,0),(421,83160),(431,0),(433,11309),(439,31385),(443,0),
-   (449,0),(457,88394),(461,0),(463,13145),(467,0),(479,0),(487,92345),(491,0),
-   (499,36645),(503,0),(509,0),(521,0),(523,80421),(541,3325),(547,145361),(557,0),
-   (563,0),(569,0),(571,132079),(577,0),(587,0),(593,0),(599,0),(601,0),
-   (607,0),(613,38525),(617,0),(619,25135),(631,44805),(641,0),(643,29173),(647,0),
-   (653,0),(659,0),(661,217753),(673,16045),(677,0),(683,0),(691,81447),(701,0),
-   (709,101330),(719,0),(727,14065),(733,162574),(739,218255),(743,0),(751,216673),(757,152866),
-   (761,0),(769,20000),(773,0),(787,285891),(797,0),(809,0),(811,46669),(821,0),
-   (823,275165),(827,0),(829,250720),(839,0),(853,37811),(857,0),(859,0),(863,0),
-   (877,200915),(881,0),(883,0),(887,0)]
-
-set_option maxHeartbeats 1500000 in
-set_option maxRecDepth 15000 in
-private lemma sieve1_14 : checked 2092119040 1959828383 133876071 125410705 3570 6 rows1_14 := by decide +kernel
-
-private def rows43_6 : List (ℕ × ℕ) :=
-  [(47,0),(53,0),(59,0),(61,313),(67,0),(71,0),(73,751),(79,2932),
-   (83,0),(89,0),(97,0),(101,0),(103,4308),(107,0),(109,4562),(113,0),
-   (127,2244),(131,0),(137,0),(139,0),(149,0),(151,0),(157,1980),(163,410),
-   (167,0),(173,0),(179,0),(181,0),(191,0),(193,5768),(197,0),(199,2472),
-   (211,18314),(223,0),(227,0),(229,14147),(233,0),(239,0),(241,21689),(251,0),
-   (257,0),(263,0),(269,0),(271,0),(277,4639),(281,0),(283,24030),(293,0),
-   (307,0),(311,0),(313,38841),(317,0),(331,9830),(337,31517),(347,0),(349,0),
-   (353,0),(359,0),(367,25164),(373,0),(379,0),(383,0),(389,0),(397,29871),
-   (401,0),(409,63222),(419,0),(421,50847),(431,0),(433,0),(439,70012),(443,0),
-   (449,0),(457,66924),(461,0),(463,49868),(467,0),(479,0),(487,31852),(491,0),
-   (499,69422),(503,0),(509,0),(521,0),(523,113372),(541,142651),(547,63726),(557,0),
-   (563,0),(569,0),(571,49288),(577,0),(587,0),(593,0),(599,0),(601,0),
-   (607,0),(613,116179),(617,0),(619,29732),(631,0),(641,0),(643,0),(647,0),
-   (653,0),(659,0),(661,57748),(673,32992),(677,0),(683,0),(691,199964),(701,0),
-   (709,210192),(719,0),(727,0),(733,180432),(739,104092),(743,0),(751,147892),(757,211453),
-   (761,0),(769,0),(773,0),(787,249534),(797,0),(809,0),(811,0),(821,0),
-   (823,100056),(827,0),(829,199817),(839,0),(853,0),(857,0),(859,0),(863,0),
-   (877,207895),(881,0),(883,0),(887,0)]
-
-set_option maxHeartbeats 1500000 in
-set_option maxRecDepth 15000 in
-private lemma sieve43_6 : checked 30002888960 24979631729 1918890351 1597618628 5 1 rows43_6 := by decide +kernel
-
-private def rows19_6 : List (ℕ × ℕ) :=
-  [(47,0),(53,0),(59,0),(61,539),(67,0),(71,0),(73,1712),(79,2552),
-   (83,0),(89,0),(97,0),(101,0),(103,3688),(107,0),(109,4032),(113,0),
-   (127,0),(131,0),(137,0),(139,0),(149,0),(151,0),(157,7538),(163,2038),
-   (167,0),(173,0),(179,0),(181,0),(191,0),(193,9804),(197,0),(199,8812),
-   (211,9480),(223,0),(227,0),(229,6242),(233,0),(239,0),(241,19674),(251,0),
-   (257,0),(263,0),(269,0),(271,0),(277,9944),(281,0),(283,4206),(293,0),
-   (307,0),(311,0),(313,16021),(317,0),(331,40664),(337,7042),(347,0),(349,0),
-   (353,0),(359,0),(367,22664),(373,0),(379,0),(383,0),(389,0),(397,12561),
-   (401,0),(409,33772),(419,0),(421,80133),(431,0),(433,0),(439,38352),(443,0),
-   (449,0),(457,53238),(461,0),(463,14304),(467,0),(479,0),(487,39808),(491,0),
-   (499,1762),(503,0),(509,0),(521,0),(523,64446),(541,76663),(547,123020),(557,0),
-   (563,0),(569,0),(571,105166),(577,0),(587,0),(593,0),(599,0),(601,0),
-   (607,0),(613,136007),(617,0),(619,33182),(631,139468),(641,0),(643,0),(647,0),
-   (653,0),(659,0),(661,19866),(673,140869),(677,0),(683,0),(691,44140),(701,0),
-   (709,227572),(719,0),(727,0),(733,108637),(739,22062),(743,0),(751,95424),(757,271717),
-   (761,0),(769,0),(773,0),(787,18308),(797,0),(809,0),(811,0),(821,0),
-   (823,192908),(827,0),(829,141592),(839,0),(853,0),(857,0),(859,0),(863,0),
-   (877,324083),(881,0),(883,0),(887,0)]
-
-set_option maxHeartbeats 1500000 in
-set_option maxRecDepth 15000 in
-private lemma sieve19_6 : checked 13284955904 5162819705 847881783 329505104 30 1 rows19_6 := by decide +kernel
-
-private def rows49_2 : List (ℕ × ℕ) :=
-  [(47,0),(53,0),(59,0),(61,1039),(67,0),(71,0),(73,1670),(79,541),
-   (83,0),(89,0),(97,0),(101,0),(103,1193),(107,0),(109,2176),(113,0),
-   (127,2757),(131,0),(137,0),(139,0),(149,0),(151,0),(157,10379),(163,7371),
-   (167,0),(173,0),(179,0),(181,0),(191,0),(193,4506),(197,0),(199,17561),
-   (211,16203),(223,0),(227,0),(229,5746),(233,0),(239,0),(241,2396),(251,0),
-   (257,0),(263,0),(269,0),(271,0),(277,38018),(281,0),(283,22997),(293,0),
-   (307,0),(311,0),(313,20976),(317,0),(331,36043),(337,29897),(347,0),(349,0),
-   (353,0),(359,0),(367,67501),(373,0),(379,0),(383,0),(389,0),(397,58206),
-   (401,0),(409,6141),(419,0),(421,35407),(431,0),(433,0),(439,17301),(443,0),
-   (449,0),(457,21771),(461,0),(463,5637),(467,0),(479,0),(487,3469),(491,0),
-   (499,27861),(503,0),(509,0),(521,0),(523,65313),(541,84803),(547,5059),(557,0),
-   (563,0),(569,0),(571,31535),(577,0),(587,0),(593,0),(599,0),(601,0),
-   (607,0),(613,32592),(617,0),(619,51011),(631,87957),(641,0),(643,0),(647,0),
-   (653,0),(659,0),(661,51195),(673,19837),(677,0),(683,0),(691,200655),(701,0),
-   (709,119131),(719,0),(727,0),(733,197822),(739,25091),(743,0),(751,173669),(757,131214),
-   (761,0),(769,0),(773,0),(787,291887),(797,0),(809,0),(811,0),(821,0),
-   (823,96993),(827,0),(829,105431),(839,0),(853,0),(857,0),(859,0),(863,0),
-   (877,290952),(881,0),(883,0),(887,0)]
-
-set_option maxHeartbeats 1500000 in
-set_option maxRecDepth 15000 in
-private lemma sieve49_2 : checked 104605952000 79268357881 6559927479 4970985581 1 1 rows49_2 := by decide +kernel
-
-private def rows49_6 : List (ℕ × ℕ) :=
-  [(47,65),(53,0),(59,375),(61,1228),(67,0),(71,0),(73,2311),(79,1625),
-   (83,0),(89,0),(97,0),(101,0),(103,3581),(107,0),(109,535),(113,0),
-   (127,145),(131,1833),(137,2589),(139,0),(149,585),(151,0),(157,6333),(163,8749),
-   (167,0),(173,3457),(179,0),(181,0),(191,5329),(193,13520),(197,0),(199,12885),
-   (211,3879),(223,0),(227,0),(229,17240),(233,0),(239,4985),(241,7190),(251,0),
-   (257,0),(263,8961),(269,0),(271,0),(277,37050),(281,3210),(283,28807),(293,0),
-   (307,0),(311,12317),(313,13789),(317,3190),(331,53185),(337,32740),(347,10011),(349,0),
-   (353,1041),(359,0),(367,67449),(373,0),(379,0),(383,20881),(389,23770),(397,16614),
-   (401,10658),(409,18425),(419,0),(421,17392),(431,0),(433,0),(439,51905),(443,25251),
-   (449,0),(457,65315),(461,0),(463,16913),(467,0),(479,22305),(487,10409),(491,19081),
-   (499,83585),(503,0),(509,0),(521,0),(523,58915),(541,107800),(547,15179),(557,0),
-   (563,47343),(569,0),(571,94607),(577,0),(587,0),(593,0),(599,41285),(601,0),
-   (607,0),(613,97778),(617,20503),(619,153035),(631,64477),(641,1860),(643,0),(647,0),
-   (653,14498),(659,28365),(661,153587),(673,59513),(677,70589),(683,0),(691,123795),(701,0),
-   (709,105700),(719,0),(727,0),(733,55446),(739,75275),(743,54269),(751,238633),(757,106741),
-   (761,53352),(769,0),(773,0),(787,255507),(797,0),(809,0),(811,0),(821,65732),
-   (823,290981),(827,0),(829,316295),(839,0),(853,0),(857,39838),(859,0),(863,0),
-   (877,102852),(881,0),(883,0),(887,97697)]
-
-set_option maxHeartbeats 1500000 in
-set_option maxRecDepth 15000 in
-private lemma sieve49_6 : checked 104605952000 28593169643 6559927479 1793101785 2 1 rows49_6 := by decide +kernel
-
-private def rows49_14 : List (ℕ × ℕ) :=
-  [(47,0),(53,0),(59,0),(61,1605),(67,0),(71,0),(73,891),(79,632),
-   (83,0),(89,0),(97,0),(101,0),(103,3000),(107,0),(109,3247),(113,0),
-   (127,3048),(131,0),(137,0),(139,172),(149,0),(151,0),(157,10643),(163,11504),
-   (167,0),(173,0),(179,0),(181,1700),(191,0),(193,12826),(197,0),(199,3532),
-   (211,1596),(223,1528),(227,0),(229,13892),(233,0),(239,0),(241,16777),(251,0),
-   (257,0),(263,0),(269,0),(271,0),(277,35113),(281,0),(283,240),(293,0),
-   (307,0),(311,0),(313,48555),(317,0),(331,32522),(337,38425),(347,0),(349,5432),
-   (353,0),(359,0),(367,67344),(373,0),(379,0),(383,0),(389,0),(397,12432),
-   (401,0),(409,42992),(419,0),(421,70192),(431,0),(433,11959),(439,24532),(443,0),
-   (449,0),(457,47749),(461,0),(463,39464),(467,0),(479,0),(487,24288),(491,0),
-   (499,70282),(503,0),(509,0),(521,0),(523,46118),(541,7182),(547,35418),(557,0),
-   (563,0),(569,0),(571,57444),(577,0),(587,0),(593,0),(599,0),(601,0),
-   (607,0),(613,39958),(617,0),(619,165192),(631,17516),(641,0),(643,12374),(647,0),
-   (653,0),(659,0),(661,139579),(673,138864),(677,0),(683,0),(691,209160),(701,0),
-   (709,78837),(719,0),(727,35032),(733,39704),(739,175642),(743,0),(751,86184),(757,57794),
-   (761,0),(769,5722),(773,0),(787,182746),(797,0),(809,0),(811,26936),(821,0),
-   (823,804),(827,0),(829,49952),(839,0),(853,27582),(857,0),(859,0),(863,0),
-   (877,111654),(881,0),(883,0),(887,0)]
-
-set_option maxHeartbeats 1500000 in
-set_option maxRecDepth 15000 in
-private lemma sieve49_14 : checked 104605952000 31848745167 6559927479 1997261672 2 1 rows49_14 := by decide +kernel
-
-private lemma obstruct {p q r s C S t M v A w e K J : ℕ} {rows : List (ℕ × ℕ)}
-    (pp : p.Prime) (pq : q.Prime) (pr : r.Prime) (ps : s.Prime) (hp : 45 ≤ p)
-    (hpq : p < q) (hqr : q < r) (hrs : r < s) (ht : 0 < t)
-    (eq : S*((p+1)*(q+1)*(r+1)*(s+1)) = 2*C*(p*q*r*s)+t) (lt : C*(p*q*r*s) < 10^21)
-    (a : S*901^4 ≤ 2*C*900^4 ∨ 2200000000 ≤ C) (b : S*(46*2201^3) ≤ 2*C*(45*2200^3) ∨ 2200000000 ≤ C)
-    (cm : Nat.gcd M A = 1) (mp : 0 < M) (cong : A*v+e=M*w) (vr : v < M)
-    (limit : 10^21 ≤ C*(M*K+v)) (cert : K = 0 ∨ checked M v A w K J rows)
-    {g : ℕ} (hg : 0 < g) (te : t = g*e) (ca : 2*C = g*A) (sm : 16*S = g*M) : False := by
-  have aux (x m : ℕ) (hx : m ≤ x) : m*(x+1) ≤ (m+1)*x := by nlinarith
-  have up : p ≤ 900 := by
-    by_contra! bad
-    rcases a with a|a
-    · have v := Nat.mul_le_mul (Nat.mul_le_mul (aux p 900 bad.le) (aux q 900 (by omega)))
-        (Nat.mul_le_mul (aux r 900 (by omega)) (aux s 900 (by omega)))
-      linarith only [Nat.mul_le_mul_left S v,Nat.mul_le_mul_right (p*q*r*s) a,eq,ht]
-    have h := bad.le
-    have l := h.trans hpq.le
-    have e := l.trans hqr.le
-    have low := Nat.mul_le_mul a (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul h l) e) (e.trans hrs.le))
-    exact (show ¬(2200000000 : ℕ)*(900*900*900*900) < 10^21 by decide) (low.trans_lt lt)
-  have uq : q ≤ 2200 := by
-    by_contra! bad
-    rcases b with b|b
-    · have v := Nat.mul_le_mul (Nat.mul_le_mul (aux p 45 hp) (aux q 2200 bad.le))
-        (Nat.mul_le_mul (aux r 2200 (by omega)) (aux s 2200 (by omega)))
-      linarith only [Nat.mul_le_mul_left S v,Nat.mul_le_mul_right (p*q*r*s) b,eq,ht]
-    · have h : 2201 ≤ q := bad
-      have lr := h.trans hqr.le
-      have ls := lr.trans hrs.le
-      have low := Nat.mul_le_mul b (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul hp h) lr) ls)
-      exact (show ¬(2200000000 : ℕ)*(45*2201*2201*2201) < 10^21 by decide) (low.trans_lt lt)
-  obtain ⟨x,hx⟩ := plus_two pp (by omega)
-  obtain ⟨y,hy⟩ := plus_two pq (by omega)
-  obtain ⟨z,hz⟩ := plus_two pr (by omega)
-  obtain ⟨u,hu⟩ := plus_two ps (by omega)
-  rw [hx,hy,hz,hu,ca,te] at eq
-  have norm : A*(p*q*r*s)+e = M*(x*y*z*u) := by
-    apply Nat.eq_of_mul_eq_mul_left hg
-    linarith only [eq,congrArg (· * (x*y*z*u)) sm]
-  obtain ⟨i,hi,hP,hW⟩ := parameter norm lt cm mp cong vr limit
-  have avoid : ¬3 ∣ p*q*r*s := by
-    have c (x : ℕ) (px : x.Prime) (hx : 45 ≤ x) : ¬3 ∣ x := by
-      intro d
-      rcases (Nat.dvd_prime px).mp d with h|h <;> omega
-    simp only [(by decide : Nat.Prime 3).dvd_mul]
-    exact fun bad => by
-      rcases bad with ((b|b)|b)|b
-      · exact c p pp hp b
-      · exact c q pq (by omega) b
-      · exact c r pr (by omega) b
-      · exact c s ps (by omega) b
-  rw [hP] at avoid
-  apply no_pair pp pq hp up hpq uq (cert.resolve_left (by omega)) hi avoid
-  · rw [← hP,mul_assoc,mul_assoc]; exact dvd_mul_right _ _
-  · rw [← hP,mul_assoc,mul_assoc]; exact dvd_mul_of_dvd_right (dvd_mul_right _ _) _
-  · rw [hx,← hW]; exact ⟨y*z*u,by ring⟩
-  · rw [hx,hy,← hW]; exact ⟨z*u,by ring⟩
-
-set_option maxHeartbeats 1000000 in
-private lemma plain {p q r s C S t : ℕ} (pp : p.Prime) (pq : q.Prime)
-    (pr : r.Prime) (ps : s.Prime) (hp : 45 ≤ p) (hpq : p < q) (hqr : q < r) (hrs : r < s)
-    (h : Exceptional C S t)
-    (eq : S*((p+1)*(q+1)*(r+1)*(s+1)) = 2*C*(p*q*r*s)+t) (lt : C*(p*q*r*s) < 10^21) : False := by
-  rcases h with ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 2092119040) (A := 133876071) (v := 1176597929) (w := 75291274) (K := 3570) (e := 1)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr sieve1_2)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 2092119040) (A := 133876071) (v := 1437674747) (w := 91997751) (K := 3570) (e := 3)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr sieve1_6)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 2092119040) (A := 133876071) (v := 1959828383) (w := 125410705) (K := 3570) (e := 7)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr sieve1_14)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 30002888960) (A := 1918890351) (v := 24979631729) (w := 1597618628) (K := 5) (e := 1)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr sieve43_6)
-      (g := 6) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 3870420224000) (A := 247536855279) (v := 480663005681) (w := 30741315410) (K := 0) (e := 1) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 3870420224000) (A := 247536855279) (v := 1441989017043) (w := 92223946230) (K := 0) (e := 3) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 3870420224000) (A := 247536855279) (v := 3364641039767) (w := 215189207870) (K := 0) (e := 7) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 13284955904) (A := 847881783) (v := 5162819705) (w := 329505104) (K := 30) (e := 1)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr sieve19_6)
-      (g := 6) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 757347092480) (A := 48329261631) (v := 90793112129) (w := 5793861380) (K := 0) (e := 1) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 757347092480) (A := 48329261631) (v := 272379336387) (w := 17381584140) (K := 0) (e := 3) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 757347092480) (A := 48329261631) (v := 635551784903) (w := 40557029660) (K := 0) (e := 7) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 14389699363072) (A := 918255970989) (v := 12641309720283) (w := 806685243304) (K := 0) (e := 1) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 14389699363072) (A := 918255970989) (v := 9144530434705) (w := 583543787934) (K := 0) (e := 3) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 14389699363072) (A := 918255970989) (v := 2150971863549) (w := 137260877194) (K := 0) (e := 7) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 104605952000) (A := 6559927479) (v := 79268357881) (w := 4970985581) (K := 1) (e := 1)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr sieve49_2)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 104605952000) (A := 6559927479) (v := 28593169643) (w := 1793101785) (K := 2) (e := 3)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr sieve49_6)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 104605952000) (A := 6559927479) (v := 31848745167) (w := 1997261672) (K := 2) (e := 7)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr sieve49_14)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 1500144448000) (A := 94025627199) (v := 687514715201) (w := 43091851849) (K := 0) (e := 1) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 6) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 664247795200) (A := 41546207367) (v := 626938385097) (w := 39212643748) (K := 0) (e := 1) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 6) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 732503178880) (A := 45919492353) (v := 590131199103) (w := 36994412947) (K := 0) (e := 1) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 732503178880) (A := 45919492353) (v := 305387239549) (w := 19144254135) (K := 0) (e := 3) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 732503178880) (A := 45919492353) (v := 468402499321) (w := 29363428864) (K := 0) (e := 7) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 2) (by decide) rfl (by decide) (by decide)
-  · exact obstruct pp pq pr ps hp hpq hqr hrs (by decide) eq lt
-      (M := 4651395185888) (A := 290823451569) (v := 964471865263) (w := 60302559896) (K := 0) (e := 1) (J := 0) (rows := [])
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl)
-      (g := 6) (by decide) rfl (by decide) (by decide)
-
-private def good (C S t e x v : ℕ) :=
-  let A := 2*C*x^e
-  let M := S*geom x e
-  Nat.gcd M A ∣ t → v < M / M.gcd A ∧ M ∣ A*v+t ∧ 10^21 ≤ C*(x^e*v)
-
-private instance (C S t e x v : ℕ) : Decidable (good C S t e x v) := by
-  unfold good; infer_instance
-
-private def checks (C S t e a : ℕ) : ℕ → List ℕ → Bool
-  | 0, _ => true
-  | n+1, rs =>
-    let x := a+n
-    if x.gcd trial = 1 then
-      match rs with
-      | [] => false
-      | r::rs => decide (good C S t e x r) && checks C S t e a n rs
-    else checks C S t e a n rs
-
-private lemma checks_good {C S t e a n x : ℕ} {rs : List ℕ} (h : checks C S t e a n rs = true)
-    (left : a ≤ x) (right : x < a+n) (prime : x.gcd trial = 1) : ∃ r, good C S t e x r := by
-  induction n generalizing rs with
-  | zero => omega
-  | succ n ih =>
-    rw [checks.eq_def] at h
-    dsimp only at h
-    by_cases v : (a+n).gcd trial = 1
-    · rw [if_pos v] at h
-      cases rs with
-      | nil => contradiction
-      | cons r rs =>
-        change (decide (good C S t e (a+n) r) && checks C S t e a n rs) = true at h
-        obtain ⟨gg,more⟩ := Bool.and_eq_true_iff.mp h
-        by_cases e : x = a+n
-        · exact ⟨r,e.symm ▸ of_decide_eq_true gg⟩
-        · exact ih more (by omega)
-    · rw [if_neg v] at h
-      have ne : x ≠ a+n := fun e => v (e ▸ prime)
-      exact ih h (by omega)
-
-private lemma force {x e T C S t : ℕ} {n : ℕ} {rs : List ℕ}
-    (px : x.Prime) (lx : 45 ≤ x) (ux : x < 45+n) (ps : 0 < S)
-    (dt : x^e ∣ T) (ds : σ 1 (x^e) ∣ σ 1 T)
-    (eq : S*σ 1 T = 2*(C*T)+t) (lt : C*T < 10^21)
-    (cert : checks C S t e 45 n rs = true) : False := by
-  obtain ⟨v,ok⟩ := checks_good cert lx ux (no_small px lx)
-  rw [sigma_one_apply_prime_pow px,← geom_eq] at ds
-  obtain ⟨Y,hY⟩ := dt
-  obtain ⟨W,hW⟩ := ds
-  let A := 2*C*x^e
-  let M := S*geom x e
-  have hm : 0 < M := by
-    have g : 0 < geom x e := by
-      cases e with
-      | zero => rw [geom]; decide
-      | succ k => rw [geom]; have := px.pos; positivity
-    exact Nat.mul_pos ps g
-  have norm : A*Y+t = M*W := by
-    unfold A M
-    rw [hW,hY] at eq
-    linarith only [eq]
-  have cg : Nat.gcd M A ∣ t := by
-    apply (Nat.dvd_add_iff_right (dvd_mul_of_dvd_left (Nat.gcd_dvd_right M A) Y)).mpr
-    rw [norm]
-    exact dvd_mul_of_dvd_left (Nat.gcd_dvd_left _ _) _
-  obtain ⟨vr,d,hb⟩ : v < M / M.gcd A ∧ M ∣ A*v+t ∧ 10^21 ≤ C*(x^e*v) := ok cg
-  have n₁ : A*Y+t ≡ 0 [MOD M] := Nat.modEq_zero_iff_dvd.mpr ⟨W,norm⟩
-  have n₂ : A*v+t ≡ 0 [MOD M] := Nat.modEq_zero_iff_dvd.mpr d
-  have j : Y%(M / M.gcd A) = v%(M / M.gcd A) := Nat.ModEq.cancel_left_div_gcd hm
-    (Nat.ModEq.add_right_cancel (Nat.ModEq.refl t) (n₁.trans n₂.symm))
-  rw [Nat.mod_eq_of_lt vr] at j
-  have h := Nat.mod_le Y (M / M.gcd A)
-  rw [j] at h
-  rw [hY] at lt
-  exact lt.not_ge (hb.trans (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ h)))
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test1_2_2 : checks 133876071 261514880 2 2 45 10281
-  [0,0,0,0,10613507694725769,0,0,0,
-   0,2365624692791361,10992917093545721,0,0,10810864164547401,11884269929038369,0,
-   0,5937519340162441,0,6113921320219409,0,351527969822649,13378244637285441,0,
-   3223289407327289,0,0,13229910645028049,0,0,0,0,
-   0,0,0,0,10820249218764969,0,6499111611608641,0,
-   0,0,8808613390911921,0,0,0,0,0,
-   1242977846671081,0,0,0,0,2359667637240369,0,0,
-   0,6944687892217761,0,0,0,0,0,11067710769641089,
-   0,7808472030643241,0,0,0,1324571512628761,0,0,
-   0,10661734452886641,0,9526430476097129,0,0,0,0,
-   11283740997094769,172020048978761,0,0,0,0,6545622301392409,0,
-   0,3359851280190969,0,4859628742191041,0,0,0,0,
-   0,10726831290154521,0,11557475456423561,0,0,9432948526485881,0,
-   0,1092024850732561,1388659493769289,0,0,6549922889657761,0,7720245925869129,
-   0,3451785620933241,1205907910513089,0,3785447351191929,0,8780566095172881,0,
-   0,0,6829995895259681,0,0,0,0,3141849285802001,
-   0,0,0,0,0,0,5708550747567889,66261903713241,
-   0,0,7091900366411809,0,2367561628500721,0,0,10264288096085929,
-   0,0,0,0,0,0,0,0,
-   11119646287287641,0,2384528138125849,3232053008350961,0,0,0,0,
-   0,0,0,0,3290420164262001,0,0,7457774374290969,
-   0,0,0,0,0,0,0,0,
-   0,6179124995574089,0,2755823306199649,0,7612119783793881,0,0,
-   1151153955368849,0,0,0,0,0,0,0,
-   0,0,0,5521297735710881,4726816744698009,0,7941709606884241,0,
-   0,0,5537045418429889,0,0,0,4258899985040801,0,
-   0,0,7249407848279689,0,9324412510876241,0,0,1751521188488769,
-   1805025344411001,0,0,7157044625048201,0,3077840223929241,0,2130542311523081,
-   0,5636833661014609,0,0,0,0,0,8102241034892689,
-   3996469457617521,0,4209737265402969,0,1092697103829409,0,0,0,
-   9395690719562409,0,0,6383942427890241,0,0,2131808252905769,0,
-   9651217620244721,0,3333720930679841,0,0,6940330106241321,0,0,
-   0,0,3910639139888361,0,0,31544175688369,0,0,
-   0,0,0,0,0,3908287195942849,0,0,
-   0,0,167820097772001,0,0,0,539192500871601,1543300526676881,
-   0,0,5790344866778729,0,0,0,0,0,
-   0,5645745991814281,0,0,0,0,184359562535041,0,
-   216448899036089,0,0,0,0,0,0,0,
-   0,0,2279434899243841,0,0,3979459373296081,0,3459947547429129,
-   0,1910481963635041,0,0,0,233508829255689,8166498994147729,0,
-   0,4483498422372289,3797493895637049,0,0,0,7190085030800409,0,
-   0,0,2142248575386929,0,0,0,0,8080164625810281,
-   0,0,0,0,0,5017003794792929,0,690275788945521,
-   0,0,0,0,4010431928293121,0,5944927120186409,2439415653998449,
-   0,762520927218521,325194103604129,0,0,0,6878144974688001,0,
-   0,0,0,0,4818971488014281,0,0,0,
-   0,2921697917764849,0,0,4493228656109241,0,0,317835267445249,
-   0,6274926673477201,0,0,0,0,0,0,
-   90559045502289,0,4690991219313721,0,0,0,3596840587460409,0,
-   2174474808122321,0,0,0,5982110343512161,0,3427302736243681,0,
-   0,0,0,0,4840822239913529,0,0,0,
-   4880760498112849,5576756205278681,0,0,0,0,0,0,
-   0,4598689215980601,0,6007821707731889,0,0,0,5701592910685961,
-   0,0,0,0,4991660879117441,0,141969190475121,0,
-   0,0,4836671153730529,0,0,1030229205659889,0,0,
-   0,0,0,6348984463374569,0,0,0,4088848408975001,
-   0,0,58356610142121,2425069988955001,0,0,0,0,
-   4807510288837921,0,2792132967012249,0,3212424579955889,5631353530369681,0,2420791657425849,
-   0,0,0,983008825109481,3048059538830289,0,0,0,
-   0,1978776692670881,0,3595307654195601,0,0,0,0,
-   3923499992884481,0,1489348542338361,0,0,0,4887618222132361,0,
-   0,4414341298132681,0,0,0,977413855525441,0,2681799881176249,
-   0,534677039193489,650171817954761,0,2310055864789209,0,0,0,
-   5183859526721769,0,0,0,0,0,0,0,
-   0,0,0,837755922670241,0,0,0,0,
-   5415369537411769,0,0,0,4301843443794009,0,2135603387003681,0,
-   3390257656970969,0,0,0,950058908096681,0,0,997705912681641,
-   0,0,3044501704097561,0,0,0,0,4136714244796329,
-   0,0,0,2773668915039729,0,0,0,0,
-   1005214592652249,0,0,0,2653831778055929,0,0,1022676819184641,
-   0,0,0,1998628772950929,3177524535659401,0,0,0,
-   0,2439073556305241,1408071826107081,0,0,0,3694124320288769,0,
-   0,4331870295060881,0,0,1018863441843041,0,796781838822729,0,
-   0,0,0,1506753300874369,0,0,0,0,
-   2522480574476889,0,3912618060847841,0,0,0,0,4261347312343401,
-   0,0,0,0,0,0,0,4538290715633889,
-   4164391298175689,4509043477876081,0,0,0,0,0,0,
-   0,0,0,0,1607068227565849,0,3843010677932721,0,
-   0,0,0,2939120370888001,0,0,0,2668337880058481,
-   0,2954096310456729,0,0,0,0,0,0,
-   0,1263047843409089,0,0,412316416612721,0,0,0,
-   0,0,0,0,0,2302093842419321,0,0,
-   0,0,0,0,0,1627353015373849,0,2307797195571921,
-   0,0,1162473652830329,0,2667664791863569,0,0,3167856195742089,
-   2706546621867361,0,2680369491901729,0,0,3302430452399761,0,3417942120844289,
-   0,0,0,0,0,0,0,828789051685401,
-   0,0,0,2033651487321481,0,0,0,3329725970316409,
-   0,99985776395761,0,0,0,2831874007595169,0,674371347654921,
-   0,0,2051948241582889,0,0,0,721946814910641,0,
-   0,0,0,0,0,2017626498886441,0,3133044619937409,
-   0,0,0,0,0,0,0,0,
-   0,0,1635237451980521,1864294725404409,0,0,0,0,
-   0,383753844285769,0,0,0,0,0,3137160720303921,
-   0,0,0,2920058686205761,0,0,0,0,
-   1218613136229641,0,0,2907150904684449,578383497705049,0,0,0,
-   0,352565475351929,2811647966929921,0,0,0,0,0,
-   1868478087076041,0,0,0,2458694285993401,0,412702951165761,0,
-   0,0,2226865539674249,0,2243560507907361,0,0,2556809334761289,
-   0,1684527932854441,1601407144605569,311707347790969,0,0,604458153200049,0,
-   0,45848132710169,0,0,0,0,0,0,
-   0,911594421006201,0,0,0,0,0,2132939611677361,
-   0,0,0,0,2188261752340481,0,0,569830757360489,
-   0,0,0,2352830692796769,0,0,0,0,
-   2431384297121849,0,2126825858489601,0,3621474512561,0,0,0,
-   0,0,1718641210862449,0,0,0,27075308722089,1218877414988561,
-   0,2178321016905929,0,197104337425889,0,0,2049208935866569,0,
-   0,0,307133971766521,0,0,0,0,0,
-   0,0,443552679660641,0,0,892790027881361,0,0,
-   0,0,0,0,0,713623489914569,0,0,
-   0,1514248547804169,0,0,2033787374608449,0,1432663819479161,0,
-   0,1477557071370609,0,563353841045961,1150844240249201,0,0,0,
-   804124619906881,0,0,284664310609529,0,0,0,140608578081689,
-   0,117563166361569,0,0,1349480689837809,0,0,0,
-   721929942927169,0,1467811521885041,0,1706027419733729,0,36085882289241,0,
-   0,0,0,0,0,0,1377976978381161,0,
-   1337608472460209,0,0,0,0,1471862670458009,0,0,
-   0,0,0,0,0,0,1128077862931209,0,
-   0,0,0,0,229614689214161,0,0,0,
-   0,478013022816321,0,631702488193401,0,0,0,57190184021089,
-   0,0,0,0,185160383882769,0,1314095419436089,0,
-   0,0,1021814543493001,0,0,0,0,0,
-   60993986002409,0,0,0,0,0,1048437503540241,0,
-   0,0,0,0,0,0,0,0,
-   605235509287809,541058929880041,0,794954816648369,0,1035268358253849,0,172412233217049,
-   0,0,0,1108650624549161,0,1278946302940289,487528909449321,0,
-   0,0,0,0,956144796990641,0,0,0,
-   0,453476101886889,0,984044665884041,0,1120286066585889,0,640017763586969,
-   0,974673237882169,0,506621262984961,0,833345996951889,103795729730441,0,
-   0,419388998813401,57855442827081,0,0,0,0,0,
-   0,676900700058961,0,0,0,0,0,0,
-   0,0,276870853059409,989374724459961,0,0,0,0,
-   0,0,649596565995609,0,0,0,0,0,
-   869893091119121,0,14398068304361,0,0,0,65126303979001,0,
-   0,0,0,34588648259489,0,477883335633289,0,0,
-   696467646774849,0,0,392270126997809,0,0,0,0,
-   0,0,0,0,0,0,0,507399929315929,
-   0,563539577582041,0,357119568290609,394486473084969,234971921431801,0,0,
-   264857958360769,0,0,403453723209201,113411181356489,0,0,708596221103329,
-   0,0,232822337081489,665640667564601,0,0,0,23208891517161,
-   0,538366287190161,0,403177899201441,0,0,0,10276944588881,
-   0,0,0,0,0,0,0,155553922989089,
-   0,0,285829282032969,0,0,192119607801729,0,411536246505081,
-   0,0,0,0,0,0,0,0,
-   0,0,400455692750081,0,0,0,0,483763061679569,
-   402536382536561,0,0,0,231991214047729,0,0,0,
-   201112875160169,0,255999211543601,0,0,0,0,378266349963481,
-   0,15872048947881,95185486743169,0,0,0,0,0,
-   0,0,0,0,0,0,0,360296026056129,
-   0,262796704705001,0,0,14004080723681,0,0,15879711105041,
-   0,0,0,241149590407361,0,0,99449959988009,0,
-   31556514851401,0,20310524069729,0,185177219055449,28106499136521,0,0,
-   0,0,0,72356465056529,0,0,116358988690761,0,
-   0,0,0,0,0,0,0,220316612688441,
-   0,52800445429121,0,0,0,0,213633606632801,0,
-   104725856909129,0,0,68611846830649,34148562021841,0,200165212920689,0,
-   0,121526539197209,0,0,167366681857761,93154083682609,0,0,
-   0,0,0,125673374471401,0,0,129452042867481,0,
-   68643852702049,0,115905367637361,0,0,0,0,0,
-   0,0,52379252513241,0,46202477717729,0,0,0,
-   0,0,114266716760249,0,0,0,0,0,
-   125656244863601,0,0,0,37238215014361,0,17450282048369,0,
-   9294192881081,0,48874239556289,0,14766439705769,0,30743977469769,0,
-   101397518254041,0,0,0,0,0,72449570297721,0,
-   60369479649209,0,82533299453201,0,0,0,0,26298331948321,
-   0,72233749590161,0,4415575826489,0,0,6433563827321,0,
-   0,0,52602875473289,0,9221825635489,0,0,41750067990481,
-   0,0,44202527777409,0,21546973452601,0,0,0,
-   0,16117367909721,0,0,0,0,23357146302601,38057055685361,
-   0,0,0,6719101967361,0,0,0,0,
-   14254238552409,0,25500529834521,0,4868716252849,0,0,0,
-   0,23752762001409,0,6967686327209,0,0,0,0,
-   0,17061218838049,0,0,0,0,8941407078761,0,
-   0,0,0,0,0,0,0,0,
-   0,0,0,0,8315207061841,0,1209916870969,0,
-   0,4496701371969,0,3775938929321,0,0,0,0,
-   0,373041191521,0,0,0,0,0,0,
-   0,0,3276383673601,1665984035961,0,0,0,0,
-   0,0,1910846825889,0,546982804681,0,0,0,
-   1080976678609,0,899302245689,0,0,0,503858737529,0,
-   0,225443669009,0,229890817161] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test1_2_3 : checks 133876071 261514880 2 3 45 57
-  [0,0,0,0,44436360797671,21863378458257,0,0,
-   18578939447989,0,0,0] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test1_6_2 : checks 133876071 261514880 6 2 45 10281
-  [2353798912255707,0,588724015898683,0,4152946105369627,0,0,0,
-   0,7096874078374083,5516745007633003,0,0,5099069527241563,8383415499588067,2347541822571003,
-   0,4225886776861403,0,4787062911112307,3485303084287803,1054583909467947,13121101176969283,0,
-   9669868221981867,0,0,12803528078804467,0,1665156246595923,0,0,
-   0,4019323211197187,1497151910481283,0,5891797961538427,2795024935398547,6244472429171843,0,
-   1580712417141323,0,77848061299603,0,4261745181184747,0,0,0,
-   3728933540013243,3979938141727443,0,0,1165403026483083,7079002911721107,1910386312512467,0,
-   0,7973179386759203,0,2650973003673987,0,0,831680757279707,7729744285801987,
-   1728698241704867,10719675504595643,0,0,0,3973714537886283,2685961709538867,3414705115807723,
-   0,6851370962998483,0,3506951641513147,872841286248243,0,0,0,
-   8993514219849427,516060146936283,0,1426984705547443,0,2815593367089067,7284384016440587,0,
-   0,10079553840572907,2236917723560347,2332928025511043,3763116846522147,931256340056667,0,341646547046267,
-   0,7961142398078923,1974447832952387,10483265743722523,0,0,4230260050541803,0,
-   1215801892972683,3276074552197683,4165978481307867,2524469181350163,0,7765535757808163,2784112112763843,11306403862672667,
-   0,10355356862799723,3617723731539267,0,11356342053575787,0,2901189382690483,2667369893270603,
-   0,3719825777607547,8843892316460963,0,0,2287706447143107,0,9425547857406003,
-   178761759772667,0,0,0,3269576758158947,0,5641878374856947,198785711139723,
-   0,2067939871012603,9865333150630307,0,7102684885502163,0,2700065286713723,8118469502746747,
-   835340093268627,0,0,0,0,1137623540988427,0,3556033176882707,
-   10946771845914763,0,7153584414377547,9696159025052883,0,3053991452721907,0,0,
-   1473746311290587,2605251743117923,0,0,9871260492786003,0,0,423572994097867,
-   1751721400126963,0,0,270788032609923,0,0,14133239825563,1899737453213667,
-   0,7777068958651547,0,8267469918598947,2599560454447467,1429468609897483,23767829704963,0,
-   3453461866106547,0,0,0,1446623397785883,3225033145879307,0,54402805702947,
-   839751113655963,0,0,6058273905545123,3702941166957707,0,2954300171698483,0,
-   0,2716603133727283,6231716450858627,1333208895526883,0,3177726956173467,2494908101148323,389381267053563,
-   0,0,1268038501212187,1291426135226987,7548557453192563,0,0,5254563565466307,
-   5415076033233003,0,2633405543291147,1295294095534363,1890639500393427,9233520671787723,0,6391626934569243,
-   0,6918825106950707,1949108471763963,0,0,0,33545321892963,4514936755419187,
-   2107160783146643,0,2774227132742987,0,3278091311488227,0,0,20621751181307,
-   8667350199687547,0,425276572254227,9419059768768643,3114514760521563,2783869749824227,6395424758717307,0,
-   9623255645170003,482020643045747,389849848311203,0,0,1732654937296123,1856868892568947,0,
-   1005140478721883,0,2254659618573563,0,0,94632527065107,0,0,
-   960597263048707,0,0,0,2192522233716827,2433699344434307,0,1747745284594787,
-   1037197153055523,364712100708147,503460293316003,0,401011516400683,0,1617577502614803,4629901580030643,
-   0,0,8316426687705467,2074956280455523,0,0,644692102092723,0,
-   332571759675963,7986786209218523,0,83196123658283,0,0,553078687605123,452148398464203,
-   649346697108267,891072798601507,0,1997110328459547,0,334009249032827,2414542068294467,0,
-   872796283818603,1639736263750907,6838304697731523,2142885749107723,0,3309530815215923,0,1776469502075867,
-   0,5731445890905123,0,0,2739189927659843,700526487767067,7470476737497907,0,
-   2504543824213203,4973928077068547,2941162712467307,605905985720843,0,350610007911827,4793528712787147,0,
-   370213940119083,0,6426745726160787,0,32529806749203,2617487227391067,0,7764034698794683,
-   0,1150002664282763,0,0,0,6887340210378467,713563748132843,2070827366836563,
-   0,0,0,2563055044365363,3966508617304643,0,1754460737908987,7318246961995347,
-   0,2287562781655563,975582310812387,0,0,0,4896781432915843,0,
-   2566933522618403,2049156241946147,0,2174081731863387,6648831087220763,0,1522190953261683,0,
-   2068621778436227,1029591739297427,0,0,5780347539511403,0,1884848417907163,953505802335747,
-   0,3546271865307763,0,2174421440245107,0,1775959071425603,0,2085979053148587,
-   271677136506867,0,6565076673999083,0,0,0,3318251735086187,2004280306711907,
-   6523424424366963,0,235283694399323,0,3143790417607843,385958010008187,2892438238196963,45922221990723,
-   0,0,1268733101489467,0,7203601059538667,1518069940871763,0,0,
-   121706225025907,2279761028321803,0,2356765615291267,2204141855830203,0,0,0,
-   957597347991947,6698546351567723,1423958446884747,3897699391248787,0,0,1909732539772267,3117058336786843,
-   749119740497987,0,0,701611083118203,1101782223182083,0,425907571425363,0,
-   1163581158588883,1783869003224883,841762781507107,0,252071134054403,3090687616979667,0,0,
-   0,0,1299395631929827,5604635875866427,1802601987153867,0,1650580857487147,5623902912822923,
-   0,0,175069830426363,688368390282923,0,0,149255633798947,2018876794332443,
-   1448544136925923,0,1911490467858827,95655482357763,3194412580163027,4030357301566003,0,852514113765227,
-   0,1313944442411547,0,2949026475328443,2789129969252147,0,0,0,
-   943634210941107,5936330078012643,28148450350843,4528943179892723,0,120501728262963,1527210855276947,0,
-   5556861580051523,0,4468045627015083,0,0,0,2343507675318043,0,
-   0,1031135982659803,0,0,1687839319800363,2932241566576323,1878869787399243,2014281632699627,
-   418464446035747,1604031117580467,1950515453864283,1077926105137363,952214251068107,0,0,0,
-   3743742141652027,19365622478227,0,0,175662420988707,0,552254214179787,0,
-   256111868671123,0,0,2513267768010723,1052218410835307,140023140823043,0,922883324819483,
-   4856246176128427,0,0,33692199612307,1618984578916747,0,784134719756963,1728391847936043,
-   4558382125344587,0,0,0,2850176724290043,0,0,2993117738044923,
-   0,1675837854501787,3653957287892363,551673760557747,0,0,714823522644907,1592790765697147,
-   1047162743912883,0,1373619144238243,2982741288579347,0,40235018765683,0,151713218826987,
-   3015643777956747,0,1407248481864043,0,2723016110389547,0,0,3068030457553923,
-   639602089828683,0,1177950814963107,806947166367347,4363384581260123,0,0,0,
-   0,2187418922304203,4224215478321243,1173839467170923,0,1230638912082067,959900025268867,100804660804043,
-   0,2931625752497203,0,0,3056590325529123,0,2390345516468187,0,
-   154846413758507,0,1287958315781523,4520259902623107,610825987893067,0,0,0,
-   2718692895018827,479390429297147,2078538744259363,0,169789305075523,0,0,3219852536346043,
-   0,678759930517843,0,0,637355550282443,0,0,4258303070657827,
-   3174109190253787,4226789671733203,0,1341754811579323,0,0,1246306209003043,0,
-   0,0,1194700565521203,837434033130667,301113372151307,999688713478467,2525713596250003,0,
-   1099967264256763,271023246885427,0,4352453103006083,137030632042907,610824785104483,0,3585832814859923,
-   0,60377224713547,0,0,0,0,1439349659205803,0,
-   218099362348123,3789143530227267,0,0,1236949249838163,0,935087856516147,0,
-   580246730466027,209684051928323,1038733673466347,0,881173961396147,2721088002643883,0,0,
-   693718272772123,553382784214027,0,0,0,793944290716427,0,2861555154027443,
-   0,110916840469043,3487420958490987,326192324069203,1294665394867,0,0,1536548888296987,
-   187224861653923,552716560722363,125967575640547,0,0,2061058581955123,0,2459076975654787,
-   850640049541067,0,0,66858702970723,1196521036653067,0,1141048312550547,2486367155056203,
-   0,0,0,2297241061282523,0,0,969198828463563,2499770159780587,
-   462713641236003,299957329187283,0,983857564306323,430253425757307,1123310697315427,0,2023114042964763,
-   0,1138705185693947,2511226777978427,0,0,0,2165840444731923,0,
-   0,948892975934803,0,368877367421443,0,2539600598982203,0,2405071903446787,
-   913143754965083,0,0,0,0,0,700924456597803,0,
-   914394677198787,0,1521362386223483,2216512240939307,0,0,213227849900387,0,
-   511450702132187,1151261532857307,92391407352627,0,0,241515982642947,0,2864453740418323,
-   1032617063246187,0,284070210766963,2291421656856643,60537152227787,0,467916623802083,0,
-   460363853783003,0,540748646447923,2361491117521507,1735150493115147,0,19204243567403,0,
-   96120630600307,1057696426055787,2213503074985603,0,855751931325987,0,21773576707067,830765742499267,
-   2570775451174043,0,66037353219707,0,1367087306152363,939265042052947,1238108853497283,0,
-   864707045633227,0,776439767438107,806887688525843,871173107599843,0,0,1840591066446427,
-   563938812808963,2160848329340603,1926227558379587,935122043372907,0,785909030437963,1813374459600147,0,
-   704657484785747,137544398130507,0,433561249645627,0,414142240639427,0,229544945990803,
-   844829716505307,2734783263018603,0,0,0,82170121187507,0,1047687500183443,
-   0,0,217750755591483,483633953307443,1284396312361603,0,293151266190883,1709492272081467,
-   0,0,0,1876351658997667,0,805668708946347,247735460144043,0,
-   2209338372743467,2524850883547,1323300995424643,0,10864423537683,0,653687895791923,0,
-   0,0,249409436119507,267163387147563,0,153490975915403,81225926166267,1257445963320563,
-   767866605244443,1763437605008347,490236134497587,591313012277667,0,88802157263043,1442889647093467,773451079335467,
-   0,412392781793587,921401915299563,0,426639294224267,555458375772067,0,0,
-   0,358508636616507,1330658038981923,0,0,444271607870963,730129974669947,0,
-   0,0,25104273231843,0,527141485459403,2140870469743707,0,0,
-   78998921753987,254306697961627,0,261384899620307,1876228085376067,0,98047579289323,196686527260963,
-   0,270371355880147,468214237819003,1690061523137883,1414971307285523,0,0,0,
-   399513049704323,0,0,853992931828587,344442154256803,0,0,421825734245067,
-   38675686125363,352689499084707,0,159585399023043,169116479304787,0,0,490618601406363,
-   256226088790787,0,632126650570963,200597803683803,1382441312540707,0,108257646867723,0,
-   0,476852969466547,0,461056067856283,0,0,527619034208443,585902798399587,
-   429783110467987,0,0,0,430789324660203,890390180768587,0,188123473545203,
-   0,443144771952347,0,0,136586750911843,0,1690087762420187,0,
-   0,0,258255825873347,415673069072427,688844067642483,0,280491081404403,0,
-   0,1434039068448963,170271763733707,268059033998123,345386506437603,0,280048036294227,171570552063267,
-   0,0,0,497311860752683,555481151648307,367395720067963,830507363929387,0,
-   0,0,28979452450843,36360620684667,0,315366080945283,0,477282850979067,
-   182981958007227,0,0,43433472618123,424559416037667,0,256709891804083,36455086518987,
-   0,466767694754003,0,0,0,0,0,355033131421203,
-   433305790551107,256039368299003,0,1027855499906387,0,411968801003467,0,517236699651147,
-   0,357992530560707,336639550108667,702158176259323,251803532612083,1242781022377987,175422649429883,0,
-   105601641118747,0,417591318160307,0,381957972833683,186977340086507,222705642860083,0,
-   0,150827448031547,114528159051683,561481861843483,0,989144971558627,303043158215147,743628472323467,
-   0,617999546333227,0,376153697460803,236197387323723,240376566319987,311387189191323,0,
-   0,155840850161483,173566328481243,0,0,0,0,0,
-   0,973463734358963,0,78512653941723,0,0,138306581035203,0,
-   0,251371986137067,830612559178227,950665801015723,53163968720723,0,0,281519698971107,
-   0,2529757968467,459122942347,223917902693307,0,0,145092046637123,0,
-   712403725305523,256750291600507,43194204913083,0,39770177726163,0,195378911937003,0,
-   0,81706461587723,0,103765944778467,3983272002603,543258396036827,188270710081403,0,
-   349329739968067,0,241841079212747,326893428107987,0,237761789230227,0,260138130412587,
-   0,29958485579507,0,0,236278129819043,0,0,742764756430667,
-   181213927671283,154649527753483,0,310960649044307,430610251953467,704915764295403,0,166108044952283,
-   52977431552387,0,0,483636554293523,340233544069467,0,5827978435827,694449469686307,
-   0,47068068250987,1034154589427,616513878009643,0,0,109669806467787,69626674551483,
-   200964650623587,270505199702323,0,551393190154403,156213681775867,0,0,30830833766643,
-   0,0,107118111145203,0,25655595992027,0,0,466661768967267,
-   0,174552300025987,264532799152667,0,0,576358823405187,168376268713227,95016592079083,
-   0,0,0,0,0,0,116052990637827,0,
-   63101782787323,0,151642950236803,0,0,112495557875083,0,426563787434227,
-   189086359929043,79892472061627,0,105501851382723,208157776037267,0,0,0,
-   136506974860667,120149327234187,307076743328723,0,0,7826065223123,69090710856627,242181555126283,
-   0,47616146843643,285556460229507,0,0,0,104084277351563,1938628945243,
-   0,36823969207723,0,48303016616067,0,33744486158003,0,316639346490307,
-   17740482064867,34833156790843,67090933847523,53234359170227,42012242171043,0,107526777042283,47639133315123,
-   0,0,0,42625378383043,65179915543307,0,298349879964027,0,
-   94669544554203,0,60931572209187,92330630525563,237524202031307,84319497409563,0,43525126875883,
-   0,0,0,217069395169587,0,0,59755601154203,4209238015123,
-   0,54844383244347,78388670125507,0,0,18576719431403,0,123556896311083,
-   65522811981267,158401336287363,0,0,43465684844107,0,147552214233763,0,
-   71794727075867,0,49786684580427,205835540491947,102445686065523,0,157514798985427,0,
-   49200781812627,147154708027787,0,43313707671227,75305930809123,72036362920787,28384447960507,13787315546643,
-   13284393248987,0,0,183197454800123,0,0,15843088390603,0,
-   23401625040227,0,170705441388563,30872748050043,0,0,9827274165283,0,
-   0,0,157137757539723,9484872606643,138607433153187,0,27353193115587,42773649450603,
-   0,45709141069747,54754324189867,31377142049947,0,0,37392543095587,0,
-   108345095607763,8293985771867,3054984382323,0,111714645043083,0,52350846145107,36228122653803,
-   27882578643243,0,30716316431747,5939386711883,44299319117307,0,92231932409307,0,
-   98208528925963,10698352942083,0,0,0,27206997595187,25054989025003,0,
-   88955694775787,14968045392547,68525753675443,0,0,15599118656147,0,78894995844963,
-   12826436032323,60236111521843,11652769720507,13246727479467,12121043215763,0,19300691481963,0,
-   0,2206635185483,22427341826587,0,27665476906467,0,0,5213043447283,
-   1031286300603,10951732541907,18864039910147,0,9819948335723,8884660570083,0,15402046961867,
-   0,48352103729163,0,10001779623163,6703689758507,0,24013045969883,23907475619923,
-   0,0,0,20157305902083,0,10757855308963,0,9756900481043,
-   7201530002507,0,10204167730123,0,14606148758547,0,0,0,
-   0,15560062317187,0,20903058981627,0,7893545084747,477300883163,0,
-   5393585713267,5162006416867,2581604263467,0,812060536323,0,7593332263163,6161435023987,
-   0,3602875555163,0,0,0,0,0,0,
-   0,717168341803,0,0,2417944877683,1233885154803,3629750612907,0,
-   1340090850587,3993060491267,0,2657683213883,0,110063711387,0,0,
-   354466534387,1119123574563,36015077883,1940369839747,447696126507,0,0,0,
-   651689529107,0,1956768588163,1329290613803,0,1025366005283,0,0,
-   770512473747,0,1210163657827,618392371323,1640948414043,0,0,59280153003,
-   548542227187,45025029883,602911033387,0,0,150915800843,174450631147,0,
-   133358954147,213318911987,0,99433367323] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test1_6_3 : checks 133876071 261514880 6 3 45 57
-  [0,0,0,0,2719011916213,14016785889971,0,0,
-   25562708459807,2442660697833,0,0] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test1_14_2 : checks 133876071 261514880 14 2 45 10281
-  [0,0,0,1393066144170663,5075611416061183,0,0,0,
-   1925411563788743,2812285763372807,8295403972309647,0,0,7342241735830207,1381706640687463,0,
-   0,802621650259327,1837672326306967,2133346092898103,0,2460695788758543,12606814256336967,0,
-   9088085532570703,0,0,11950762946357303,1451343454559767,0,0,0,
-   208397371604527,0,0,700977171483223,9319370294463583,0,5735194064298247,515686251857543,
-   0,0,8964309513511127,0,0,30032249564847,0,0,
-   8700844926697567,0,0,0,0,3594468082765463,0,0,
-   641546239229287,10030162375842087,0,0,0,0,0,1053811318123783,
-   0,3836341865166367,0,840015431988343,281821727555583,9272000588401327,0,0,
-   0,11797560181052887,0,4004163865734303,0,0,0,0,
-   4413060665358743,1204140342851327,0,0,0,0,8761907446536943,0,
-   0,11242612208188943,0,9525484793213127,0,0,0,0,
-   1549228081390503,2429764613927727,0,8334846318320447,0,0,5859175863111567,0,
-   0,7644173955127927,9720616456385023,0,0,10196761494108967,0,6624385821345023,
-   0,573201552728527,8441355373591623,0,2998163486339023,0,2862690409139767,0,
-   1278770277796183,0,1225589789545447,0,0,0,470021083590423,10406007435330487,
-   0,0,0,0,0,439513415322207,5508533629435063,463833325992687,
-   0,0,4001830770462183,0,5206494028016727,0,0,3826832316068383,
-   0,979650245426247,0,0,0,0,338702243130687,0,
-   10601022963169007,0,5529148625525103,357227119212567,440997259090423,0,1048222172475983,0,
-   0,0,0,45609574239543,1025652517161367,0,818310286457727,8304920362486703,
-   0,0,1265604606489407,0,0,0,0,0,
-   0,212650856735743,0,8558906273062503,0,10471057003588847,0,1169869062718143,
-   8058077687581943,0,0,1497745567658823,0,0,896388502435983,0,
-   0,0,953388740927983,7132226245213607,1655190011477103,0,3414895625804087,0,
-   573921461465567,0,7621058515716103,0,0,0,9248716187337447,0,
-   0,0,9785484850704063,0,3996847337825207,421017342914783,0,2089866393828743,
-   2492053822022927,0,0,9747632816116927,0,1396596564740527,0,4894669087614847,
-   0,9482807998822903,0,0,0,0,0,7236221371101623,
-   8210791023910807,0,9758191530888943,0,7648879726805863,1140083007484207,0,0,
-   7210669159937823,0,0,5756526935623367,0,0,5230459843317343,0,
-   9567331695020567,0,4113420627302247,0,24935050090103,861472290119647,0,1033225347823247,
-   0,0,8419958377035487,0,0,220809229818583,0,0,
-   0,1036165680444087,0,0,0,8775685884811463,778278561922127,0,
-   0,0,1174740684404007,0,0,245383280282623,3774347506101207,1669983253804087,
-   0,0,4313982416928223,0,0,436835824951407,0,0,
-   0,3718414877802687,0,0,0,60021135455047,1290516937745287,0,
-   1515142293252623,0,0,0,736383043186863,0,0,1139682848532183,
-   0,0,7276135686684807,0,0,1969673699055607,591783102327127,7012886551580863,
-   0,4808141242907367,0,67271131208687,0,1634561804789823,6078432224198263,0,
-   0,5954787386461063,1228500346127823,0,0,0,416076760623,1170266671036007,
-   0,0,6670097259146263,0,0,0,0,7131774844763487,
-   0,0,0,939864512297663,154579455538727,2464341867549223,0,4831930522618647,
-   0,0,0,0,3878661995327687,0,1413688284679263,1044767351552663,
-   29163278691007,5337646490529647,2276358725228903,719746611464447,0,0,934054349371527,0,
-   0,0,491302263281143,0,2500466908811647,0,0,0,
-   0,4980881396359703,0,0,655246877499407,0,0,2224846872116743,
-   0,5728216326530807,0,0,0,0,0,0,
-   633913318516023,849977422461087,2805350599427727,0,101451198042823,0,2761074030337743,0,
-   324192065772087,4811270423383,0,283391077172143,4868420872263527,0,1822709242103527,0,
-   599883261824343,0,0,29270138609247,4610293038587023,0,0,931354497278047,
-   5124172948164663,2911024468165167,0,0,0,0,0,882805703143047,
-   0,3800739326367887,0,6740337624256023,0,384024391791783,0,4941849386624127,
-   0,0,0,0,258625118396487,0,993784333325847,361911462779327,
-   0,0,6520196716744743,0,0,411467927215703,0,0,
-   0,0,0,4115938700850143,0,0,0,2051369606416687,
-   184750203179583,823909066726583,408496270994847,3801806769520847,0,0,0,0,
-   1217605197895847,0,150205469551983,0,3158388580577303,828364843958647,0,4125819884956303,
-   0,0,351712567402767,515069515344287,2271270830095863,0,0,0,
-   0,1228700168972007,0,139234448592887,461543482632223,0,0,11985391714823,
-   2609946355783687,0,4222613207450447,0,0,438543993667863,3414960077228927,825048349961327,
-   0,370669307583167,0,705368957958167,0,789447209087367,0,679245135746383,
-   0,3742739274354423,4551202725683327,0,4214484366925423,0,0,418253663479703,
-   863507371512543,0,0,0,0,472840785786783,0,0,
-   0,0,95912102085863,75782109612967,0,0,0,0,
-   3737999453561743,0,0,0,1896539725394863,405524754453607,3703872826517607,0,
-   1282240216523503,0,665066192793207,0,1079065748494687,494283328302543,0,1463688250269407,
-   610703099054583,0,4872868455481967,0,0,8431732835583,0,1913619791844703,
-   0,0,0,3400886035658583,0,0,0,0,
-   1748247490102703,0,0,0,2861384775056783,534417746175367,0,1940102782638407,
-   0,339375173389903,0,3612523105685623,1565915646743487,0,0,0,
-   640721394745703,1684109654302127,4736524319575487,0,0,0,552687903027783,0,
-   0,131136667369847,0,132904729868567,2148603071604967,0,613386566731583,0,
-   0,669228847828767,0,715544568660743,0,5225581578527,162795429694103,0,
-   3111117536102703,0,3240037830224487,0,0,408957079287063,0,1136862984351327,
-   0,0,133815038796743,0,0,0,626373929906727,3698327780705703,
-   1193544974409983,3662282059447447,0,0,0,0,0,0,
-   353047939130367,0,0,0,2209294971868463,0,4392778651658647,1737660113463,
-   0,0,246297475709903,2714210557584327,0,0,0,1001641859147287,
-   587177617706687,3074850759883823,0,0,0,260062091683327,0,0,
-   0,220543172797383,0,285832663905527,2886214916289047,0,0,456644577144487,
-   0,0,0,0,0,3559076323093007,0,259846533500743,
-   0,0,0,0,122708566066863,3215241596806703,0,3969071070938487,
-   0,0,48586322701263,0,2670254122653303,0,0,2257444122871423,
-   3080996345175207,0,2932304643182823,0,0,3501431228687927,543156478914783,541346685275783,
-   0,0,0,0,0,72836753170583,0,1963883112703727,
-   0,0,522014230648943,2824420209204607,106070162673367,0,0,839858538708943,
-   0,699900434770327,0,0,0,1392339739490983,416969077519727,1051087100842367,
-   0,0,3429783850769503,354896347435407,211276603543623,0,1466767149456407,0,
-   373200722645823,0,0,0,18310593655543,70269901496607,0,949126470465543,
-   0,0,125328042847927,0,0,0,0,0,
-   0,0,1293612254709407,2920947272009103,0,210175614786447,0,142561799006263,
-   0,2686276910000383,0,0,76549885745383,0,219059265649023,2319039780647127,
-   0,0,0,1034147598158407,0,246480061522767,0,0,
-   2139340843795647,144000369130287,0,1270171543195623,884160784166703,0,0,0,
-   0,2467958327463503,1017213291096967,0,0,316310101853423,0,0,
-   940711369315967,0,0,0,2188371122384207,0,2888920658160327,0,
-   0,0,827666648758143,0,1056152515045927,0,0,408154529816703,
-   0,220753653090207,2575868385927623,2181951434536783,133534750820767,0,1389902427052823,0,
-   0,320936928971183,0,0,0,0,0,0,
-   0,887132651465167,0,0,387136203931263,0,149313177828647,1552748944619927,
-   0,303779971923447,0,0,2116859904733767,0,0,1362703405481503,
-   254883765564287,0,0,923393591399463,0,0,0,40953874002103,
-   1765246523986703,0,2244839559316807,137678744860623,25350321587927,0,0,0,
-   0,76404746907007,2217460083101463,0,5074286183687,0,189527161054623,1334583059984567,
-   0,933670781213183,0,1379730361981223,35537844121447,0,230251069547263,0,
-   0,0,2149937802365647,70399216666503,0,0,0,0,
-   0,0,844751643410407,0,209344464493463,1781333243623287,0,112665673077407,
-   0,0,0,0,0,643149850165503,0,0,
-   0,2022861943727423,0,0,1561109506911303,174918846485767,1628758978057807,0,
-   0,2018299783130903,0,1899716786659007,1943225441358167,0,0,115481355193423,
-   1603150719315527,0,255672162743367,1992650174266703,0,0,0,984260046571823,
-   0,822942164530983,0,0,1687713648447383,0,0,0,
-   1234382120508743,40855329295607,846410865484887,0,735269098154663,0,252601176024687,0,
-   160391792510143,0,0,0,0,17999776737103,630059096330527,0,
-   405653539939863,0,0,119516602765287,0,1490044116692463,0,0,
-   0,0,158352791027087,0,0,0,1119961735024703,38865580693167,
-   0,43907450351463,0,0,1607302824499127,7136145592223,0,0,
-   104211706643783,80914959144007,0,1167820556189647,0,0,0,400331288147623,
-   0,0,76810356360407,0,1296122687179383,0,1419220700105423,0,
-   0,194667101968407,1079773448394687,0,0,0,199044141519383,0,
-   426957902016863,0,0,0,0,133834236587103,117555977740087,0,
-   0,0,0,137400253919463,0,0,155123768250447,0,
-   89446353077703,1053137666478047,0,136647916383703,0,512287823381743,0,1206885632519343,
-   0,0,0,1201070128373727,0,1170450461253383,838374208309087,0,
-   0,131843681136063,0,0,476822533588887,0,0,0,
-   0,755130997949983,0,911682321666687,0,726862781504103,0,950849889796463,
-   0,1057662246891983,46890594390087,115218566412487,0,184268417324023,726570108113087,0,
-   87444164657383,731070699136367,404988099789567,0,118583524336543,13536921767047,0,0,
-   0,509351437141047,15081139352407,0,0,0,0,0,
-   0,0,920631665212023,873247954127247,0,0,81756450871647,0,
-   116851206833943,0,650514811880303,0,0,1829877093743,0,31612457943063,
-   397424993678327,0,100786478130527,0,0,0,455884127853007,0,
-   99892239707167,0,0,242120537816423,0,674008516843903,0,0,
-   525090526532743,0,0,196140030328343,0,0,54010486774823,0,
-   0,0,0,0,0,42166806837623,37916709519167,434059379143023,
-   0,104854030592687,102976072192127,218642810551703,502857809690463,146625760338767,0,0,
-   370812821465543,0,0,644002216462167,70848074871103,0,0,666155966852263,
-   89384151086567,0,234890646260343,518260298899727,0,0,0,162462240620127,
-   0,407079855660727,0,189683264610407,0,50861413192807,0,71938612122167,
-   0,57149198647967,0,0,0,41001102668847,0,489220833662503,
-   0,0,221939833392063,0,23188874971423,192105553545223,0,31773356945167,
-   0,24581037647583,42496661699543,0,0,52530598356783,0,0,
-   0,0,178879529216967,0,21895925965447,0,0,312165238943543,
-   271447708554327,0,0,0,160490900016343,47091227014927,0,46241031520903,
-   7295174261663,0,409231806898967,0,25046981280383,0,0,416320712833967,
-   0,111104342635167,237213552846663,0,0,29321953464887,0,0,
-   0,0,0,0,17511605735927,0,0,229325987358663,
-   0,332463018286687,0,0,98028565065767,0,0,111157977735287,
-   0,0,43731615157383,326400347173447,0,0,25415571147423,0,
-   220895603959807,0,142173668488103,0,24210712847983,196745493955647,0,0,
-   0,15451265325447,0,212487020798263,0,0,235870190999167,0,
-   34272514704623,0,0,0,0,0,36387811316383,198733934433487,
-   0,103151229341767,0,2651493114783,0,0,15389429435687,22883405237167,
-   5932467409343,0,0,24964339029263,15502637298807,0,72213971114903,0,
-   0,198411045688943,0,0,104581486093927,29800921397143,0,0,
-   0,24407938210823,0,104422946843487,0,0,161138219648687,14965462668647,
-   115447102782503,0,103294927367447,0,0,0,0,0,
-   0,15949504618687,51658264028527,0,11855576893863,0,0,0,
-   19666936414263,0,79752452094543,0,0,15236227206543,0,7702998202743,
-   73722797096087,0,0,0,7711222578287,4664256531967,122151974338583,0,
-   65059350167567,8035350818887,110306872419783,0,103365077940383,0,106570246140863,0,
-   91830550269807,0,0,0,2024644788447,0,26412687413647,0,
-   53975380857103,0,40510662119927,0,4188712030423,0,0,17763029354087,
-   0,36240835385207,0,30909030785423,0,0,45034946791247,0,
-   0,0,29766916829823,0,206650952103,0,5465511186967,52176154885047,
-   0,0,25058835886663,0,41186870124047,0,6219748117343,0,
-   0,13104121019887,0,0,0,5217521918703,25324845304447,40740161207127,
-   0,0,1468478820943,5513911576007,3882785551367,0,0,0,
-   28657298557423,0,12760154408047,0,2493546716823,0,0,0,
-   0,27023774792263,0,22354132781023,1446311911607,0,0,953895589503,
-   0,4374406623143,0,2565927608063,0,2072863651383,4897182631967,0,
-   0,0,1732189742863,0,0,940193183287,0,0,
-   527971994087,0,0,0,1887258663287,0,8469418096783,0,
-   0,2985778729863,236323566607,421171783007,0,0,0,751392169967,
-   0,2611288340647,0,0,0,0,0,273198926943,
-   0,428435903623,3253729633607,655903769487,0,0,0,123687373783,
-   0,4425584367,2069985731623,0,459783433727,0,58429491287,0,
-   830867228663,0,10128608783,0,0,0,184197209103,0,
-   0,189069397943,35517285847,133638009727] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test1_14_3 : checks 133876071 261514880 14 3 45 57
-  [0,4506992097471,0,0,49874384630097,49896950238199,0,0,
-   9356136599283,0,0,0] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test43_6_2 : checks 5756671053 11251083360 6 2 45 196
-  [0,0,0,85851661464201,0,0,0,0,
-   0,0,0,0,28329078966041,11669024880801,0,0,
-   0,0,0,0,13859397816569,0,6117492681681,0,
-   0,0,6493101258569,0,4331351127969,0,0,0,
-   8793254821009,0,0,1414553752409,0,4652146561] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test19_6_2 : checks 2543645349 4981858464 6 2 45 499
-  [0,0,106220346251417,0,67794051179641,0,85389906408545,0,
-   0,0,0,109430486838001,0,150371305027369,0,0,
-   0,0,0,142817690244305,0,0,0,0,
-   63304899049609,0,0,0,0,0,0,0,
-   0,0,0,0,0,0,17645492754001,0,
-   13742937067801,0,0,28026502010657,0,30074655035449,0,0,
-   0,0,0,6505942929169,0,0,0,0,
-   0,0,0,0,21772756306065,17457487271353,0,0,
-   0,0,0,0,10340199097601,0,4253405741657,0,
-   0,0,7959588443441,0,1437584539753,0,0,0,
-   3130314219369,0,0,1339340952193,0,88332785129] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test49_2_2 : checks 6559927479 13075744000 2 2 45 166
-  [0,0,0,0,0,0,307856271889,131581718961929,
-   0,0,0,0,0,0,20435839265521,0,
-   63473934173849,0,0,0,25261326139681,0,26526462010761,0,
-   0,0,22168363895241,0,0,10549937586401,0,5220477842009] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test49_6_2 : checks 6559927479 13075744000 6 2 45 166
-  [26030521002843,0,0,0,20584012213763,0,923568815667,27879007477787,
-   0,23322606133907,0,0,20684681374083,0,61307517796563,7763558377067,
-   21966992569547,0,0,19040715244827,8424283203043,5404646208427,27204493440283,0,
-   0,3203877945467,33076952149723,0,7718672780883,8499208007203,0,905456422027] = true := by decide +kernel
-
-set_option maxRecDepth 35000 in
-set_option maxHeartbeats 2300000 in
-private lemma test49_14_2 : checks 6559927479 13075744000 14 2 45 166
-  [0,0,0,23562502313807,0,21160403317687,2154993903223,3906659213503,
-   0,0,0,982391133767,0,3863401606943,29991454362647,0,
-   23180514336943,0,9019711866183,0,42109892545767,0,28560556299327,0,
-   0,0,21465989122687,0,0,4397748848807,452574521863,7031390686063] = true := by decide +kernel
-
-private lemma no_repeat {C S t u x i T : ℕ} (px : x.Prime) (lx : 45 ≤ x) (ub : x^i ≤ u)
-    (dt : x^(1+i) ∣ T) (ds : σ 1 (x^(1+i)) ∣ σ 1 T)
-    (eq : S*σ 1 T = 2*(C*T)+t) (lt : C*T < 10^21)
-    (cs : (C = 133876071 ∧ S = 261514880 ∧ (t = 2 ∨ t = 6 ∨ t = 14) ∧ u ≤ 10325) ∨
-        (C = 5756671053 ∧ S = 11251083360 ∧ t = 6 ∧ u ≤ 240) ∨
-        (C = 2543645349 ∧ S = 4981858464 ∧ t = 6 ∧ u ≤ 543) ∨
-        (C = 6559927479 ∧ S = 13075744000 ∧ (t = 2 ∨ t = 6 ∨ t = 14) ∧ u ≤ 210) ∨ u < 45) : i = 0 := by
-  by_contra h
-  have ux := (Nat.le_self_pow h x).trans ub
-  have small (u' : u ≤ 543) : i = 1 := by
-    have hi : i ≤ 1 := by
-      by_contra! bad
-      exact (show ¬45^2 ≤ 543 by decide) (((Nat.pow_le_pow_left lx 2).trans
-        (Nat.pow_le_pow_right px.pos bad)).trans (ub.trans u'))
-    omega
-  rcases cs with ⟨rfl,rfl,et,b⟩|⟨rfl,rfl,rfl,b⟩|⟨rfl,rfl,rfl,b⟩|⟨rfl,rfl,et,b⟩|b
-  · have hi : i ≤ 2 := by
-      by_contra! bad
-      exact (show ¬45^3 ≤ 10325 by decide) (((Nat.pow_le_pow_left lx 3).trans
-        (Nat.pow_le_pow_right px.pos bad)).trans (ub.trans b))
-    have choices : i = 1 ∨ i = 2 := by omega
-    rcases choices with rfl|rfl
-    · rcases et with rfl|rfl|rfl
-      · exact force px lx (by omega) (by decide) dt ds eq lt test1_2_2
-      · exact force px lx (by omega) (by decide) dt ds eq lt test1_6_2
-      · exact force px lx (by omega) (by decide) dt ds eq lt test1_14_2
-    have xu : x ≤ 101 := by
-      by_contra! h
-      exact (show ¬102^2 ≤ 10325 by decide) ((Nat.pow_le_pow_left h 2).trans (ub.trans b))
-    rcases et with rfl|rfl|rfl
-    · exact force px lx (by omega) (by decide) dt ds eq lt test1_2_3
-    · exact force px lx (by omega) (by decide) dt ds eq lt test1_6_3
-    · exact force px lx (by omega) (by decide) dt ds eq lt test1_14_3
-  · have := small (by omega)
-    subst i
-    exact force px lx (by omega) (by decide) dt ds eq lt test43_6_2
-  · have := small b
-    subst i
-    exact force px lx (by omega) (by decide) dt ds eq lt test19_6_2
-  · have := small (by omega)
-    subst i
-    rcases et with rfl|rfl|rfl
-    · exact force px lx (by omega) (by decide) dt ds eq lt test49_2_2
-    · exact force px lx (by omega) (by decide) dt ds eq lt test49_6_2
-    · exact force px lx (by omega) (by decide) dt ds eq lt test49_14_2
-  · omega
-
-private lemma gap {p q r s b c d i j k l t T u : ℕ} (pp : p.Prime) (pq : q.Prime)
-    (pr : r.Prime) (ps : s.Prime) (hp : 45 ≤ p) (hpq : p < q) (hqr : q < r) (hrs : r < s)
-    (pu : 0 < u) (ms : factor b c d*u ≤ 10325) (eu : u = p^i*q^j*r^k*s^l)
-    (e : T = p^(1+i)*q^(1+j)*r^(1+k)*s^(1+l)) (cop : Nat.Coprime (B*factor b c d) T)
-    (lt : B*factor b c d*T < 10^21) (eq : σ 1 (B*factor b c d*T) = 2*(B*factor b c d*T)+t) :
-    t ≠ 2 ∧ t ≠ 5 ∧ t ≠ 6 ∧ t ≠ 14 ∧ t ≠ 15 := by
-  by_contra! bad
-  rw [isMultiplicative_sigma.map_mul_of_coprime cop,prefix_sigma] at eq
-  have dg : Nat.gcd (2*(B*factor b c d)) (total b c d) ∣ t := by
-    apply (Nat.dvd_add_iff_right (dvd_mul_of_dvd_left
-      (Nat.gcd_dvd_left (2*(B*factor b c d)) (total b c d)) T)).mpr
-    rw [mul_assoc 2,← eq]
-    exact dvd_mul_of_dvd_left (Nat.gcd_dvd_right _ _) _
-  have h := (Nat.le_mul_of_pos_right _ pu).trans ms
-  have cases := exceptions h dg (by simp only [List.mem_cons,List.not_mem_nil,or_false]; omega)
-  have cs : (B*factor b c d = 133876071 ∧ total b c d = 261514880 ∧ (t = 2 ∨ t = 6 ∨ t = 14) ∧ u ≤ 10325) ∨
-        (B*factor b c d = 5756671053 ∧ total b c d = 11251083360 ∧ t = 6 ∧ u ≤ 240) ∨
-        (B*factor b c d = 2543645349 ∧ total b c d = 4981858464 ∧ t = 6 ∧ u ≤ 543) ∨
-        (B*factor b c d = 6559927479 ∧ total b c d = 13075744000 ∧ (t = 2 ∨ t = 6 ∨ t = 14) ∧ u ≤ 210) ∨ u < 45 := by
-    clear * - cases ms
-    unfold B at *
-    rcases cases with ⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩|⟨et,f,g⟩
-    · rw [show factor b c d = 1 by omega] at ms; omega
-    · rw [show factor b c d = 1 by omega] at ms; omega
-    · rw [show factor b c d = 1 by omega] at ms; omega
-    · rw [show factor b c d = 43 by omega] at ms; omega
-    · rw [show factor b c d = 1849 by omega] at ms; omega
-    · rw [show factor b c d = 1849 by omega] at ms; omega
-    · rw [show factor b c d = 1849 by omega] at ms; omega
-    · rw [show factor b c d = 19 by omega] at ms; omega
-    · rw [show factor b c d = 361 by omega] at ms; omega
-    · rw [show factor b c d = 361 by omega] at ms; omega
-    · rw [show factor b c d = 361 by omega] at ms; omega
-    · rw [show factor b c d = 6859 by omega] at ms; omega
-    · rw [show factor b c d = 6859 by omega] at ms; omega
-    · rw [show factor b c d = 6859 by omega] at ms; omega
-    · rw [show factor b c d = 49 by omega] at ms; omega
-    · rw [show factor b c d = 49 by omega] at ms; omega
-    · rw [show factor b c d = 49 by omega] at ms; omega
-    · rw [show factor b c d = 2107 by omega] at ms; omega
-    · rw [show factor b c d = 931 by omega] at ms; omega
-    · rw [show factor b c d = 343 by omega] at ms; omega
-    · rw [show factor b c d = 343 by omega] at ms; omega
-    · rw [show factor b c d = 343 by omega] at ms; omega
-    · rw [show factor b c d = 6517 by omega] at ms; omega
-  obtain ⟨u₁,u₂,u₃,u₄⟩ := parts (p^i) (q^j) (r^k) (s^l)
-  rw [← eu] at u₁ u₂ u₃ u₄
-  obtain ⟨d₁,d₂,d₃,d₄⟩ := parts (p^(1+i)) (q^(1+j)) (r^(1+k)) (s^(1+l))
-  rw [← e] at d₁ d₂ d₃ d₄
-  obtain ⟨w₁,w₂,w₃,w₄⟩ := parts (σ 1 (p^(1+i))) (σ 1 (q^(1+j))) (σ 1 (r^(1+k))) (σ 1 (s^(1+l)))
-  rw [← product_pow_sigma pp pq pr ps hpq hqr hrs,← e] at w₁ w₂ w₃ w₄
-  have zero0 := no_repeat pp (by omega) (Nat.le_of_dvd pu u₁) d₁ w₁ eq lt cs
-  have zero1 := no_repeat pq (by omega) (Nat.le_of_dvd pu u₂) d₂ w₂ eq lt cs
-  have zero2 := no_repeat pr (by omega) (Nat.le_of_dvd pu u₃) d₃ w₃ eq lt cs
-  have zero3 := no_repeat ps (by omega) (Nat.le_of_dvd pu u₄) d₄ w₄ eq lt cs
-  rw [zero0,zero1,zero2,zero3,add_zero,pow_one,pow_one,pow_one,pow_one] at e
-  rw [e,product_sigma pp pq pr ps hpq hqr hrs,← mul_assoc 2] at eq
-  rw [e] at lt
-  exact plain pp pq pr ps hp hpq hqr hrs cases eq lt
-
-private lemma tail_coprime {p : ℕ} (pp : p.Prime) (hp : 45 ≤ p) (b c d : ℕ) :
-    Nat.Coprime (B*factor b c d) p := by
-  apply (pp.coprime_iff_not_dvd.mpr ?_).symm
-  unfold factor
-  simp only [pp.dvd_mul]
-  rintro (h|(h|h)|h)
-  · exact coprime_B pp hp h
-  · have := Nat.le_of_dvd (by decide : 0 < 7) (pp.dvd_of_dvd_pow h); omega
-  · have := Nat.le_of_dvd (by decide : 0 < 19) (pp.dvd_of_dvd_pow h); omega
-  · have := Nat.le_of_dvd (by decide : 0 < 43) (pp.dvd_of_dvd_pow h); omega
-
-private lemma fill {n p q r s m t : ℕ} (pp : p.Prime) (pq : q.Prime) (pr : r.Prime) (ps : s.Prime)
-    (hp : 45 ≤ p) (hpq : p < q) (hqr : q < r) (hrs : r < s)
-    (ms : m ≤ 10325) (pos : 0 < n) (eq : σ 1 n = 2*n+t) (eqm : n = B*p*q*r*s*m)
-    (prim : ∀ d ∈ n.properDivisors, d.Deficient) (lp : p ≤ 150000) (lqq : q ≤ 10000000)
-    (size : r ≤ 500000000) (bound : s ≤ 900000000) (gapfree : t ≠ 2 ∧ t ≠ 5 ∧ t ≠ 6 ∧ t ≠ 14 ∧ t ≠ 15) :
-    Reaches n.divisors t := by
-  have div : B*p*q*r*s ∣ n := ⟨m,eqm⟩
-  have ds : s^1 ∣ n := by rw [pow_one,eqm]; exact dvd_mul_of_dvd_left (dvd_mul_left _ _) _
-  have bp : 0 < B := by decide
-  have ls := ((hp.trans hpq.le).trans hqr.le).trans hrs.le
-  by_cases h : t ≤ 100000000
-  · apply (base_interval t h (.inr gapfree)).mono
-    apply Nat.divisors_subset_of_dvd pos.ne'
-    exact dvd_trans (by simp only [mul_assoc]; exact dvd_mul_right _ _) div
-  have base : Covers B.divisors 16 100000000 := fun v l e => base_interval v e (.inl l)
-  have cov := reach pp pq pr ps hp hpq hqr hrs bp coprime_B base le_rfl lp lqq size bound
-  by_cases short : t ≤ 100000000*p*q*r*s
-  · exact (cov t (by omega) short).mono (Nat.divisors_subset_of_dvd pos.ne' div)
-  have lm : 16 ≤ m := by
-    by_contra! l
-    apply short
-    apply bound_by_power pos prim eq eqm ps (by decide) ds
-    rw [pow_one]
-    clear * - l ls
-    unfold B
-    omega
-  have pp' := pp.pos
-  have pq' := pq.pos
-  have pr' := pr.pos
-  have ps' := ps.pos
-  have room : 16*(m)+16 ≤ 100000000*p*q*r*s := by
-    have low : 100000000*45 ≤ 100000000*p*q*r*s := by
-      have qrs := Nat.le_mul_of_pos_right (100000000*p) (Nat.mul_pos (Nat.mul_pos pq' pr') ps')
-      rw [← mul_assoc,← mul_assoc] at qrs
-      exact (Nat.mul_le_mul_left _ hp).trans qrs
-    omega
-  have high := bound_by_power (H := 100000000*(m)) pos prim eq eqm ps (by decide) ds (by
-    rw [pow_one,mul_assoc 100000000,mul_comm (m) s,← mul_assoc 100000000 s (m)]
-    exact Nat.mul_le_mul_right (m) (show 2*B ≤ 100000000*s by clear * - ls; unfold B; omega))
-  rw [eqm]
-  exact rescale (by positivity) lm room cov t (by omega) (by linarith only [high])
-
-set_option maxHeartbeats 1100000 in
-private lemma no_weird {n p q r s b c f i j k l : ℕ} (pp : p.Prime) (pq : q.Prime)
-    (pr : r.Prime) (ps : s.Prime) (hp : 45 ≤ p) (hpq : p < q) (hqr : q < r) (hrs : r < s)
-    (hb : 1 ≤ b) (hc : 1 ≤ c) (hf : 1 ≤ f) (hi : 0 < i) (hj : 0 < j) (hk : 0 < k) (hl : 0 < l)
-    (e : n = 3^4*(7^b*(17^2*(19^c*(43^f*(p^i*(q^j*(r^k*s^l))))))))
-    (lt : n < 10^21) (weird : n.Weird)
-    (prim : ∀ d ∈ n.properDivisors, d.Deficient) : False := by
-  have pos : 0 < n := weird.1.pos
-  obtain ⟨x,rfl⟩ := Nat.exists_eq_add_of_le hb
-  obtain ⟨y,rfl⟩ := Nat.exists_eq_add_of_le hc
-  obtain ⟨z,rfl⟩ := Nat.exists_eq_add_of_le hf
-  obtain ⟨i,rfl⟩ := Nat.exists_eq_add_of_le (show 1 ≤ i from hi)
-  obtain ⟨j,rfl⟩ := Nat.exists_eq_add_of_le (show 1 ≤ j from hj)
-  obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le (show 1 ≤ k from hk)
-  obtain ⟨l,rfl⟩ := Nat.exists_eq_add_of_le (show 1 ≤ l from hl)
-  let d := factor x y z
-  let u := p^i*q^j*r^k*s^l
-  let T := p^(1+i)*q^(1+j)*r^(1+k)*s^(1+l)
-  have eqT : n = B*d*T := by rw [e]; unfold B d T factor; ring
-  have eT : T = p*q*r*s*u := by unfold T u; simp only [pow_add,pow_one]; ring
-  have eqm : n = B*p*q*r*s*(d*u) := by rw [eqT,eT]; ring
-  have pu : 0 < u := by
-    have := pp.pos; have := pq.pos; have := pr.pos; have := ps.pos; unfold u; positivity
-  have ms : d*u ≤ 10325 := mass (a := 41) pp pq pr ps hp hpq hqr hrs (by decide) coprime_B
-    (by have hs : σ 1 B = 261514880 := by exact (prefix_sigma 0 0 0).trans (by decide)
-        rw [hs]; decide) (by decide) (by decide) eqm lt prim
-  have cop : Nat.Coprime (B*d) T := by
-    have c₁ := tail_coprime pp hp x y z
-    have c₂ := tail_coprime pq (hp.trans hpq.le) x y z
-    have c₃ := tail_coprime pr ((hp.trans hpq.le).trans hqr.le) x y z
-    have c₄ := tail_coprime ps (((hp.trans hpq.le).trans hqr.le).trans hrs.le) x y z
-    exact (((c₁.pow_right (1+i)).mul_right (c₂.pow_right (1+j))).mul_right
-      (c₃.pow_right (1+k))).mul_right (c₄.pow_right (1+l))
-  have div : B*p*q*r*s ∣ n := ⟨d*u,eqm⟩
-  have le := Nat.le_of_dvd pos div
-  have bot := Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left B hp)
-    (hp.trans hpq.le)) ((hp.trans hpq.le).trans hqr.le)
-  have bound : s ≤ 900000000 := by
-    have h := (Nat.mul_le_mul_right s bot).trans_lt (le.trans_lt lt)
-    clear * - h; unfold B at h; omega
-  have lp : p ≤ 150000 := by
-    by_contra! h
-    have v := Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left B h.le)
-      (h.le.trans hpq.le)) (h.le.trans (hpq.le.trans hqr.le)))
-      (h.le.trans (hpq.le.trans (hqr.le.trans hrs.le)))
-    exact (show 10^21 ≤ B*150000*150000*150000*150000 by decide).not_gt (v.trans_lt (le.trans_lt lt))
-  have lqq : q ≤ 10000000 := by
-    by_contra! h
-    have v := Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left B hp) h.le)
-      (h.le.trans hqr.le)) (h.le.trans (hqr.le.trans hrs.le))
-    exact (show 10^21 ≤ B*45*10000000*10000000*10000000 by decide).not_gt (v.trans_lt (le.trans_lt lt))
-  have size : r ≤ 500000000 := by
-    by_contra! h
-    have v := Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left B hp)
-      (hp.trans hpq.le)) h.le) (h.le.trans hrs.le)
-    exact (show 10^21 ≤ B*45*45*500000000*500000000 by decide).not_gt (v.trans_lt (le.trans_lt lt))
-  let t := (∑ i ∈ n.properDivisors, i) - n
-  have ab := weird.1
-  unfold Nat.Abundant at ab
-  have eq : σ 1 n = 2*n+t := by
-    rw [sigma_one_apply,Nat.sum_divisors_eq_sum_properDivisors_add_self]
-    clear * - ab t; unfold t; omega
-  have gapfree : t ≠ 2 ∧ t ≠ 5 ∧ t ≠ 6 ∧ t ≠ 14 ∧ t ≠ 15 := by
-    rw [eqT] at eq lt
-    exact gap pp pq pr ps hp hpq hqr hrs (i := i) (j := j) (k := k) (l := l) (b := x) (c := y) (d := z) (u := u) (T := T) pu ms rfl rfl cop lt eq
-  have ds : s^1 ∣ n := by
-    rw [pow_one,eqm]
-    exact dvd_mul_of_dvd_left (dvd_mul_left _ _) _
-  have strict : t < n := by
-    have v := excess_bound pos ps (by decide : 0 < 1) ds prim
-    rw [eq,pow_one] at v
-    have low := Nat.mul_le_mul_left (n/s) (show 3 ≤ s by clear * - hp hpq hqr hrs; omega)
-    have g : n/s*s ≤ n := Nat.div_mul_le_self n s
-    clear * - v low g pos
-    omega
-  have reached := fill pp pq pr ps hp hpq hqr hrs ms pos eq eqm prim lp lqq size bound gapfree
-  obtain ⟨S,hS,hs⟩ := reached
-  have sub : S ⊆ n.properDivisors := by
-    intro d hd
-    have d₀ := (Nat.mem_divisors.mp (hS hd)).1
-    have d₁ := single_le_sum (f := fun i : ℕ => i) (fun _ _ => Nat.zero_le _) hd
-    rw [hs] at d₁
-    exact Nat.mem_properDivisors.mpr ⟨d₀,d₁.trans_lt strict⟩
-  apply weird.2
-  refine ⟨pos,n.properDivisors \ S,sdiff_subset,?_⟩
-  have add := sum_sdiff sub (f := fun i : ℕ => i)
-  rw [hs] at add
-  clear * - add ab
-  unfold t at add
+set_option maxHeartbeats 400000000 in
+section
+set_option maxRecDepth 2048 in
+section
+
+namespace OMA.OddWeirdD_T17_3p4_7_17s_19_43
+
+open Finset ArithmeticFunction
+open scoped BigOperators
+
+def LIMIT : ℕ := 10 ^ 21
+
+lemma sigma_prime_pow_succ {p : ℕ} (hp : p.Prime) (e : ℕ) :
+    sigma 1 (p ^ (e + 1)) = sigma 1 (p ^ e) * p + 1 := by
+  rw [sigma_one_apply_prime_pow hp, sigma_one_apply_prime_pow hp,
+    Finset.sum_range_succ', pow_zero, Finset.sum_mul]
+  simp_rw [pow_succ]
+
+lemma sigma_prime_pow_mul_pred_add_one {p : ℕ} (hp : p.Prime) (e : ℕ) :
+    sigma 1 (p ^ e) * (p - 1) + 1 = p ^ (e + 1) := by
+  induction e with
+  | zero =>
+    simp only [pow_zero, zero_add, pow_one, sigma_one_apply, Nat.divisors_one, sum_singleton,
+      one_mul]
+    have := hp.two_le; omega
+  | succ e ih =>
+    rw [sigma_prime_pow_succ hp, add_mul, one_mul, mul_right_comm, pow_succ]
+    have h1 : sigma 1 (p ^ e) * (p - 1) * p + p = p ^ (e + 1) * p := by
+      have : (sigma 1 (p ^ e) * (p - 1) + 1) * p = p ^ (e + 1) * p := congrArg (· * p) ih
+      linarith
+    have := hp.two_le; omega
+
+lemma sigma_prime_pow_mul_pred_lt {p : ℕ} (hp : p.Prime) (e : ℕ) :
+    sigma 1 (p ^ e) * (p - 1) < p ^ e * p := by
+  have h := sigma_prime_pow_mul_pred_add_one hp e
+  rw [pow_succ] at h
   omega
 
+lemma sigma_prod_coprime {s : Finset ℕ} {f : ℕ → ℕ}
+    (hcop : ∀ a ∈ s, ∀ b ∈ s, a ≠ b → Nat.Coprime (f a) (f b)) :
+    sigma 1 (∏ a ∈ s, f a) = ∏ a ∈ s, sigma 1 (f a) := by
+  classical
+  revert hcop
+  induction s using Finset.induction_on with
+  | empty => intro _; simp [isMultiplicative_sigma.map_one]
+  | @insert a s ha ih =>
+    intro hcop
+    rw [Finset.prod_insert ha, Finset.prod_insert ha]
+    have hc : Nat.Coprime (f a) (∏ b ∈ s, f b) := by
+      apply Nat.Coprime.prod_right
+      intro b hb
+      exact hcop a (Finset.mem_insert_self a s) b (Finset.mem_insert_of_mem hb)
+        (fun h => ha (h ▸ hb))
+    rw [isMultiplicative_sigma.map_mul_of_coprime hc, ih]
+    intro x hx y hy hxy
+    exact hcop x (Finset.mem_insert_of_mem hx) y (Finset.mem_insert_of_mem hy) hxy
+
+lemma pseudoperfect_of_excess_subset {n : ℕ} {t : Finset ℕ}
+    (ha : n.Abundant) (ht : t ⊆ n.properDivisors)
+    (hsum : ∑ d ∈ t, d = sigma 1 n - 2 * n) : n.Pseudoperfect := by
+  have hsig : 2 * n < ∑ d ∈ n.divisors, d := Nat.abundant_iff_sum_divisors.mp ha
+  have hn_pos : 0 < n := by
+    by_contra h0
+    have hn0 : n = 0 := by omega
+    subst hn0; simp at hsig
+  refine ⟨hn_pos, n.properDivisors \ t, Finset.sdiff_subset, ?_⟩
+  have hdiff := Finset.sum_sdiff (f := fun d : ℕ => d) ht
+  have htot := Nat.sum_divisors_eq_sum_properDivisors_add_self (n := n)
+  rw [sigma_one_apply] at hsum
+  omega
+
+def powSum (p : ℕ) : ℕ → ℕ
+  | 0 => 1
+  | e + 1 => powSum p e * p + 1
+
+lemma powSum_eq_sigma {p : ℕ} (hp : p.Prime) (e : ℕ) : powSum p e = sigma 1 (p ^ e) := by
+  induction e with
+  | zero => simp [powSum]
+  | succ e ih => rw [powSum, ih, sigma_prime_pow_succ hp]
+
+lemma powSum_mono_ratio {p : ℕ} (_hp : 2 ≤ p) {a b : ℕ} (hab : a ≤ b) :
+    powSum p a * p ^ b ≤ powSum p b * p ^ a := by
+  induction hab with
+  | refl => exact le_refl _
+  | @step m hm ih =>
+    rw [powSum, pow_succ]
+    have h1 := Nat.mul_le_mul_right p ih
+    have h2 : powSum p a * (p ^ m * p) = powSum p a * p ^ m * p := by ring
+    have h3 : (powSum p m * p + 1) * p ^ a = powSum p m * p ^ a * p + p ^ a := by ring
+    omega
+
+lemma sigma_deficient {n d : ℕ} (hprim : ∀ d ∈ n.properDivisors, d.Deficient)
+    (hd : d ∣ n) (hlt : d < n) : sigma 1 d < 2 * d := by
+  have hdef := hprim d (Nat.mem_properDivisors.mpr ⟨hd, hlt⟩)
+  unfold Nat.Deficient at hdef
+  rw [sigma_one_apply, Nat.sum_divisors_eq_sum_properDivisors_add_self]
+  omega
+
+lemma excess_lt_sigma_ordCompl3 {n : ℕ} (hn0 : n ≠ 0) (hk : 1 ≤ n.factorization 3)
+    (hprim : ∀ d ∈ n.properDivisors, d.Deficient) :
+    sigma 1 n - 2 * n < sigma 1 (ordCompl[3] n) := by
+  set k := n.factorization 3
+  set u := ordCompl[3] n
+  have h3 : Nat.Prime 3 := Nat.prime_three
+  have hn_eq : n = 3 ^ k * u := (Nat.ordProj_mul_ordCompl_eq_self n 3).symm
+  have hu0 : u ≠ 0 := by intro h; rw [h, mul_zero] at hn_eq; exact hn0 hn_eq
+  have hcop : Nat.Coprime (3 ^ k) u := (Nat.coprime_ordCompl h3 hn0).pow_left k
+  have hcop1 : Nat.Coprime (3 ^ (k - 1)) u := (Nat.coprime_ordCompl h3 hn0).pow_left (k - 1)
+  set m := 3 ^ (k - 1) * u
+  have hm_mul : 3 * m = n := by
+    rw [hn_eq]
+    have hpow : 3 * 3 ^ (k - 1) = 3 ^ k := by rw [← pow_succ', Nat.sub_add_cancel hk]
+    calc 3 * (3 ^ (k - 1) * u) = (3 * 3 ^ (k - 1)) * u := by ring
+      _ = 3 ^ k * u := by rw [hpow]
+  have hm_pdiv : m ∈ n.properDivisors := by
+    have hn_pos : 0 < n := Nat.pos_of_ne_zero hn0
+    exact Nat.mem_properDivisors.mpr ⟨⟨3, by omega⟩, by omega⟩
+  have hm_def : sigma 1 m < 2 * m := by
+    have hd := hprim m hm_pdiv
+    unfold Nat.Deficient at hd
+    rw [sigma_one_apply, Nat.sum_divisors_eq_sum_properDivisors_add_self]
+    omega
+  have hsig3 : sigma 1 (3 ^ k) = 1 + 3 * sigma 1 (3 ^ (k - 1)) := by
+    have hk1 : k = (k - 1) + 1 := (Nat.sub_add_cancel hk).symm
+    conv_lhs => rw [hk1]
+    rw [sigma_prime_pow_succ h3]; ring
+  have hsn : sigma 1 n = sigma 1 (3 ^ k) * sigma 1 u := by
+    rw [hn_eq, isMultiplicative_sigma.map_mul_of_coprime hcop]
+  have hsm : sigma 1 m = sigma 1 (3 ^ (k - 1)) * sigma 1 u :=
+    isMultiplicative_sigma.map_mul_of_coprime hcop1
+  have hsplit : sigma 1 n = sigma 1 u + 3 * sigma 1 m := by
+    rw [hsn, hsm, hsig3]; ring
+  have hsu : 1 ≤ sigma 1 u := by
+    rw [sigma_one_apply]
+    exact Finset.single_le_sum (f := fun d => d) (fun _ _ => Nat.zero_le _) (Nat.one_mem_divisors.mpr hu0)
+  omega
+
+-- Subset-sum coverage parameterized by C.
+
+def Covered (D : Finset ℕ) (a b : ℕ) : Prop :=
+  ∀ x, a ≤ x → x ≤ b → ∃ t ⊆ D, ∑ d ∈ t, d = x
+
+lemma subsetSumIntervalInsert {D : Finset ℕ} {v a b : ℕ}
+    (hv : v ∉ D) (hcover : Covered D a b) (hstep : a + v ≤ b + 1) :
+    Covered (insert v D) a (b + v) := by
+  intro x hlo hhi
+  by_cases hxb : x ≤ b
+  · obtain ⟨t, ht, hs⟩ := hcover x hlo hxb
+    exact ⟨t, ht.trans (Finset.subset_insert v D), hs⟩
+  · obtain ⟨t, ht, hs⟩ := hcover (x - v) (by omega) (by omega)
+    have hvt : v ∉ t := fun hmem => hv (ht hmem)
+    refine ⟨insert v t, Finset.insert_subset_insert v ht, ?_⟩
+    rw [Finset.sum_insert hvt, hs]
+    omega
+
+lemma covered_mul_add {D E : Finset ℕ} {p C S T : ℕ}
+    (hp : 2 ≤ p) (hC : 1 ≤ C)
+    (hdisj : Disjoint D (E.image (p * ·)))
+    (hS : ∑ d ∈ D, d = S) (hT : ∑ d ∈ E, d = T)
+    (hcovD : Covered D C (S - C))
+    (hcovE : Covered E C (T - C))
+    (hstep : (p + 2) * C ≤ S + 1)
+    (hT_ge : 2 * C ≤ T) :
+    Covered (D ∪ E.image (p * ·)) C (S + p * T - C) := by
+  have hp_pos : 0 < p := by omega
+  have hstep' : p * C + 2 * C ≤ S + 1 := by linarith
+  have hS_ge : 2 * C ≤ S := by nlinarith
+  have hmul_inj : Function.Injective (p * ·) := fun a b h => Nat.eq_of_mul_eq_mul_left hp_pos h
+  have hsum_img : ∀ t : Finset ℕ, ∑ d ∈ t.image (p * ·), d = p * ∑ d ∈ t, d := fun t => by
+    rw [Finset.sum_image (fun a _ b _ h => hmul_inj h), Finset.mul_sum]
+  intro x hxlo hxhi
+  by_cases h1 : x ≤ S - C
+  · obtain ⟨t, ht, hts⟩ := hcovD x hxlo h1
+    exact ⟨t, ht.trans Finset.subset_union_left, hts⟩
+  by_cases h2 : p * T + C ≤ x
+  · obtain ⟨t, ht, hts⟩ := hcovD (x - p * T) (by omega) (by omega)
+    have hdisj' : Disjoint t (E.image (p * ·)) := Disjoint.mono_left ht hdisj
+    refine ⟨t ∪ E.image (p * ·), Finset.union_subset_union_left ht, ?_⟩
+    rw [Finset.sum_union hdisj', hts, hsum_img, hT]
+    omega
+  · have hx_ge : p * C + C ≤ x := by omega
+    have hx_le : x ≤ p * (T - C) + (S - C) := by
+      have h1' : p * T + C ≤ p * (T - C) + (S - C) + 1 := by
+        zify [show C ≤ T by omega, show C ≤ S by omega]
+        nlinarith
+      omega
+    set y := min (T - C) ((x - C) / p)
+    have hy_lo : C ≤ y := by
+      apply le_min (by omega)
+      have hcp : C * p ≤ x - C := by rw [mul_comm]; omega
+      exact (Nat.le_div_iff_mul_le hp_pos).mpr hcp
+    have hy_hi : y ≤ T - C := min_le_left _ _
+    have hpy_le : p * y ≤ x - C :=
+      (Nat.mul_le_mul_left p (min_le_right _ _)).trans (Nat.mul_div_le (x - C) p)
+    set z := x - p * y
+    have hz_hi : z ≤ S - C := by
+      by_cases hmin : (x - C) / p ≤ T - C
+      · have hy_eq : y = (x - C) / p := min_eq_right hmin
+        have hmod : (x - C) - p * ((x - C) / p) < p := by
+          have := Nat.div_add_mod (x - C) p
+          have := Nat.mod_lt (x - C) hp_pos
+          omega
+        have hp_le : p ≤ S - 2 * C + 1 := by
+          have : p ≤ p * C := Nat.le_mul_of_pos_right p hC
+          omega
+        change x - p * y ≤ S - C
+        rw [hy_eq]; omega
+      · have hy_eq : y = T - C := min_eq_left (by omega)
+        change x - p * y ≤ S - C
+        rw [hy_eq]; omega
+    obtain ⟨t1, ht1, hts1⟩ := hcovD z (by omega) hz_hi
+    obtain ⟨t2, ht2, hts2⟩ := hcovE y hy_lo hy_hi
+    have hdisj' : Disjoint t1 (t2.image (p * ·)) :=
+      Disjoint.mono ht1 (Finset.image_subset_image ht2) hdisj
+    refine ⟨t1 ∪ t2.image (p * ·),
+      Finset.union_subset_union ht1 (Finset.image_subset_image ht2), ?_⟩
+    rw [Finset.sum_union hdisj', hts1, hsum_img, hts2]
+    omega
+
+lemma covered_mul_extend {D A : Finset ℕ} {m p C S SA : ℕ}
+    (hp : p.Prime) (hC : 1 ≤ C)
+    (hD_dvd : ∀ d ∈ D, d ∣ m ∧ d < m) (hS : ∑ d ∈ D, d = S)
+    (hcovD : Covered D C (S - C)) (hS_ge : 2 * C ≤ S)
+    (hA_dvd : ∀ a ∈ A, a ∣ m ∧ a < m ∧ ¬ p ∣ a) (hSA : ∑ a ∈ A, a = SA)
+    (hcovA : Covered A C (SA - C)) (hstepA : (p + 2) * C ≤ SA + 1) :
+    ∀ k : ℕ, ∃ E : Finset ℕ, ∃ SE : ℕ,
+      (∀ d ∈ E, d ∣ m * p ^ k ∧ d < m * p ^ k) ∧
+      ∑ d ∈ E, d = SE ∧
+      p ^ k * S ≤ SE ∧
+      Covered E C (SE - C) := by
+  intro k
+  induction k with
+  | zero => exact ⟨D, S, by simpa using hD_dvd, hS, by simp, hcovD⟩
+  | succ k ih =>
+    obtain ⟨E, SE, hE_dvd, hSE, hSE_ge, hcovE⟩ := ih
+    have hdisj : Disjoint A (E.image (p * ·)) := by
+      rw [Finset.disjoint_left]
+      intro x hx hxi
+      obtain ⟨d, _, rfl⟩ := Finset.mem_image.mp hxi
+      exact (hA_dvd _ hx).2.2 (dvd_mul_right p d)
+    have hmul_inj : Function.Injective (p * ·) :=
+      fun a b h => Nat.eq_of_mul_eq_mul_left hp.pos h
+    have hsum : ∑ d ∈ A ∪ E.image (p * ·), d = SA + p * SE := by
+      rw [Finset.sum_union hdisj, Finset.sum_image (fun a _ b _ h => hmul_inj h),
+        ← Finset.mul_sum, hSA, hSE]
+    have hSE_ge2C : 2 * C ≤ SE := by
+      have hp1 : 1 ≤ p ^ k := Nat.one_le_pow k p hp.pos
+      nlinarith
+    refine ⟨A ∪ E.image (p * ·), SA + p * SE, ?_, hsum, ?_, ?_⟩
+    · intro x hx
+      rcases Finset.mem_union.mp hx with hx | hx
+      · obtain ⟨hd1, hd2, _⟩ := hA_dvd x hx
+        exact ⟨dvd_mul_of_dvd_left hd1 _, lt_of_lt_of_le hd2 (Nat.le_mul_of_pos_right m (pow_pos hp.pos _))⟩
+      · obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hx
+        obtain ⟨hd1, hd2⟩ := hE_dvd d hd
+        rw [pow_succ, ← mul_assoc, mul_comm p d]
+        exact ⟨mul_dvd_mul hd1 dvd_rfl, Nat.mul_lt_mul_of_pos_right hd2 hp.pos⟩
+    · rw [pow_succ']
+      calc p * p ^ k * S = p * (p ^ k * S) := by ring
+        _ ≤ p * SE := Nat.mul_le_mul_left p hSE_ge
+        _ ≤ SA + p * SE := Nat.le_add_left _ _
+    · exact covered_mul_add hp.two_le hC hdisj hSA hSE hcovA hcovE hstepA hSE_ge2C
+
+def subsetMask : List ℕ → ℕ
+  | [] => 1
+  | d :: ds =>
+    let b := subsetMask ds
+    b ||| (b <<< d)
+
+lemma subsetSum_of_testBit : ∀ {l : List ℕ} {x : ℕ},
+    l.Nodup → (subsetMask l).testBit x = true →
+    ∃ t ⊆ l.toFinset, ∑ d ∈ t, d = x
+  | [], x, _, htb => by
+    simp only [subsetMask] at htb
+    have hx0 : x = 0 := by
+      cases x with
+      | zero => rfl
+      | succ k => simp [Nat.testBit_one_eq_true_iff_self_eq_zero] at htb
+    subst hx0
+    exact ⟨∅, Finset.empty_subset _, by simp⟩
+  | d :: ds, x, hnd, htb => by
+    obtain ⟨hnot, hnd'⟩ := List.nodup_cons.mp hnd
+    simp only [subsetMask, Nat.testBit_or, Bool.or_eq_true] at htb
+    rcases htb with h1 | h2
+    · obtain ⟨t, ht, hts⟩ := subsetSum_of_testBit hnd' h1
+      exact ⟨t, ht.trans (by rw [List.toFinset_cons]; exact Finset.subset_insert d _), hts⟩
+    · rw [Nat.testBit_shiftLeft] at h2
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h2
+      obtain ⟨hdx, htb'⟩ := h2
+      obtain ⟨t, ht, hts⟩ := subsetSum_of_testBit hnd' htb'
+      have hdt : d ∉ t := fun hm => hnot (List.mem_toFinset.mp (ht hm))
+      refine ⟨insert d t, ?_, ?_⟩
+      · rw [List.toFinset_cons]; exact Finset.insert_subset_insert d ht
+      · rw [Finset.sum_insert hdt, hts]; omega
+
+def strictlyInc : List ℕ → Bool
+  | [] => true
+  | [_] => true
+  | a :: b :: rest => decide (a < b) && strictlyInc (b :: rest)
+
+lemma strictlyInc_pairwise : ∀ {l : List ℕ}, strictlyInc l = true → l.Pairwise (· < ·)
+  | [], _ => .nil
+  | [_], _ => .cons (by simp) .nil
+  | a :: b :: rest, h => by
+    simp only [strictlyInc, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hpw := strictlyInc_pairwise h.2
+    refine .cons ?_ hpw
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact h.1
+    · exact h.1.trans ((List.pairwise_cons.mp hpw).1 c hc)
+
+lemma strictlyInc_nodup {l : List ℕ} (h : strictlyInc l = true) : l.Nodup :=
+  (strictlyInc_pairwise h).imp Nat.ne_of_lt
+
+def checkGreedy (C : ℕ) : ℕ → List ℕ → Bool
+  | _, [] => true
+  | S, d :: rest => decide (2 * C + d ≤ S + 1) && checkGreedy C (S + d) rest
+
+def checkBitsRange (bits C B : ℕ) : Bool :=
+  let len := B - C + 1
+  let mask := (1 <<< len) - 1
+  ((bits >>> C) &&& mask) == mask
+
+lemma testBit_of_checkBitsRange {bits C B x : ℕ}
+    (hchk : checkBitsRange bits C B = true) (hlo : C ≤ x) (hhi : x ≤ B) :
+    bits.testBit x = true := by
+  simp only [checkBitsRange, beq_iff_eq] at hchk
+  have h1 := congrArg (fun n => n.testBit (x - C)) hchk
+  simp only [Nat.testBit_and, Nat.testBit_shiftRight, Nat.shiftLeft_eq, one_mul,
+    Nat.testBit_two_pow_sub_one] at h1
+  have hlt : x - C < B - C + 1 := by omega
+  simp only [hlt, decide_true, Bool.and_true] at h1
+  rwa [show C + (x - C) = x by omega] at h1
+
+def insNat (x : ℕ) : List ℕ → List ℕ
+  | [] => [x]
+  | a :: as => if x ≤ a then x :: a :: as else a :: insNat x as
+
+def insSort : List ℕ → List ℕ
+  | [] => []
+  | a :: as => insNat a (insSort as)
+
+inductive Grow (C : ℕ) (P : Finset ℕ) : Finset ℕ → Prop
+  | start : Grow C P P
+  | step {D : Finset ℕ} {d : ℕ} : Grow C P D → d ∉ D →
+      2 * C + d ≤ (∑ x ∈ D, x) + 1 → Grow C P (insert d D)
+
+lemma Grow.covered {C : ℕ} {P D : Finset ℕ} (h : Grow C P D)
+    (hP : Covered P C ((∑ x ∈ P, x) - C)) (hCP : C ≤ ∑ x ∈ P, x) :
+    Covered D C ((∑ x ∈ D, x) - C) ∧ C ≤ ∑ x ∈ D, x := by
+  induction h with
+  | start => exact ⟨hP, hCP⟩
+  | @step D d hD hd hb ih =>
+    have hge : C ≤ ∑ x ∈ insert d D, x := by rw [Finset.sum_insert hd]; omega
+    refine ⟨?_, hge⟩
+    rw [Finset.sum_insert hd, show d + (∑ x ∈ D, x) - C = (∑ x ∈ D, x) - C + d by omega]
+    exact subsetSumIntervalInsert hd ih.1 (by omega)
+
+lemma checkGreedy_grow {C : ℕ} {P : Finset ℕ} :
+    ∀ {rest : List ℕ} {D : Finset ℕ},
+      checkGreedy C (∑ x ∈ D, x) rest = true →
+      rest.Nodup → (∀ d ∈ rest, d ∉ D) → Grow C P D → Grow C P (D ∪ rest.toFinset)
+  | [], _, _, _, _, h => by simpa using h
+  | d :: rest, D, hchk, hnd, hdisj, h => by
+    simp only [checkGreedy, Bool.and_eq_true, decide_eq_true_eq] at hchk
+    obtain ⟨hnot, hnd'⟩ := List.nodup_cons.mp hnd
+    have hd : d ∉ D := hdisj d (by simp)
+    have hnext : checkGreedy C (∑ x ∈ insert d D, x) rest = true := by
+      simpa [Finset.sum_insert hd, Nat.add_comm] using hchk.2
+    have hdisj' : ∀ x ∈ rest, x ∉ insert d D := by
+      intro x hx hm
+      rcases Finset.mem_insert.mp hm with rfl | hm
+      · exact hnot hx
+      · exact hdisj x (by simp [hx]) hm
+    have hg := checkGreedy_grow hnext hnd' hdisj' (h.step hd hchk.1)
+    have heq : insert d D ∪ rest.toFinset = D ∪ (d :: rest).toFinset := by
+      ext x; simp only [List.toFinset_cons, Finset.mem_union, Finset.mem_insert]; tauto
+    rwa [heq] at hg
+
+def baseNumberB : ℕ := 3 ^ 4 * 7 ^ 1 * 17 ^ 2
+
+def baseDivsB : List ℕ :=
+  let ds : List ℕ := [1]
+  let ds := ds.flatMap fun x => [1, 3, 9, 27, 81].map (x * ·)
+  let ds := ds.flatMap fun x => [1, 7].map (x * ·)
+  let ds := ds.flatMap fun x => [1, 17, 289].map (x * ·)
+  insSort (ds.filter (· < baseNumberB))
+
+def checkBaseB (C pmax k : ℕ) : Bool :=
+  let M := baseNumberB
+  let ds := baseDivsB
+  let pref := ds.take k
+  let S := ds.sum
+  strictlyInc ds &&
+  ds.all (fun d => M % d == 0 && decide (d < M)) &&
+  pref.all (fun d => decide (2 * C + pmax * d ≤ S + 1)) &&
+  decide (2 * M + 3 * C ≤ 3 * S) &&
+  decide (2 * C ≤ pref.sum) &&
+  checkBitsRange (subsetMask pref) C (pref.sum - C) &&
+  checkGreedy C pref.sum (ds.drop k)
+
+def Extendable (C pmax : ℕ) (P : Finset ℕ) (m : ℕ) : Prop :=
+  ∃ D : Finset ℕ, D ⊆ m.properDivisors ∧ Grow C P D ∧
+    (∀ d ∈ P, 2 * C + pmax * d ≤ (∑ x ∈ D, x) + 1) ∧
+    2 * m + 3 * C ≤ 3 * ∑ d ∈ D, d
+
+lemma baseSeedB {C pmax k : ℕ} (hchk : checkBaseB C pmax k = true) :
+    ∃ P : Finset ℕ, C ≤ ∑ d ∈ P, d ∧
+      Covered P C ((∑ d ∈ P, d) - C) ∧ Extendable C pmax P baseNumberB := by
+  set M := baseNumberB with hM
+  set ds := baseDivsB with hds
+  set pref := ds.take k with hpref
+  set rest := ds.drop k with hrest
+  simp only [checkBaseB, ← hM, ← hds, ← hpref, ← hrest, Bool.and_eq_true, List.all_eq_true,
+    beq_iff_eq, decide_eq_true_eq] at hchk
+  obtain ⟨⟨⟨⟨⟨⟨hinc, hdvd⟩, hsmall⟩, hratio⟩, h2C⟩, hbits⟩, hgreedy⟩ := hchk
+  have hnd : ds.Nodup := strictlyInc_nodup hinc
+  have hsplit : pref ++ rest = ds := List.take_append_drop k ds
+  have hnd_split : (pref ++ rest).Nodup := hsplit.symm ▸ hnd
+  have hpnd := (List.nodup_append.mp hnd_split).1
+  have hrnd := (List.nodup_append.mp hnd_split).2.1
+  have hdisj : ∀ d ∈ rest, d ∉ pref.toFinset := by
+    intro d hd hm
+    exact (List.nodup_append.mp hnd_split).2.2 d (List.mem_toFinset.mp hm) d hd rfl
+  have hsumP : ∑ d ∈ pref.toFinset, d = pref.sum := by simpa using List.sum_toFinset id hpnd
+  have hsumD : ∑ d ∈ ds.toFinset, d = ds.sum := by simpa using List.sum_toFinset id hnd
+  refine ⟨pref.toFinset, by omega, ?_, ds.toFinset, ?_, ?_, ?_, hsumD.symm ▸ hratio⟩
+  · rw [hsumP]
+    intro x hlo hhi
+    exact subsetSum_of_testBit hpnd (testBit_of_checkBitsRange hbits hlo hhi)
+  · intro d hd
+    have h := hdvd d (List.mem_toFinset.mp hd)
+    exact Nat.mem_properDivisors.mpr ⟨Nat.dvd_of_mod_eq_zero h.1, h.2⟩
+  · rw [← hsplit, List.toFinset_append]
+    exact checkGreedy_grow (by rwa [hsumP]) hrnd hdisj .start
+  · intro d hd
+    rw [hsumD]
+    exact hsmall d (List.mem_toFinset.mp hd)
+
+lemma scale_sum {D : Finset ℕ} {p : ℕ} (hp : 0 < p) :
+    ∑ d ∈ D.image (p * ·), d = p * ∑ d ∈ D, d := by
+  rw [Finset.sum_image (fun a _ b _ h => Nat.eq_of_mul_eq_mul_left hp h), Finset.mul_sum]
+
+lemma grow_union_of_small {C : ℕ} {P D E : Finset ℕ} (hD : Grow C P D)
+    (hsmall : ∀ d ∈ E, 2 * C + d ≤ (∑ x ∈ D, x) + 1) :
+    Grow C P (D ∪ E) := by
+  induction E using Finset.induction_on with
+  | empty => simpa using hD
+  | @insert d E _ ih =>
+    have hg := ih (fun x hx => hsmall x (Finset.mem_insert_of_mem hx))
+    have hd := hsmall d (Finset.mem_insert_self d E)
+    have hsum := Finset.sum_le_sum_of_subset (f := id) (Finset.subset_union_left (s₁ := D) (s₂ := E))
+    change (∑ x ∈ D, x) ≤ ∑ x ∈ D ∪ E, x at hsum
+    rw [Finset.union_insert]
+    by_cases hm : d ∈ D ∪ E
+    · simpa [Finset.insert_eq_of_mem hm] using hg
+    · exact hg.step hm (by omega)
+
+lemma grow_union_image {C : ℕ} {P D E : Finset ℕ} {p : ℕ} (hC : 1 ≤ C) (hp : 0 < p) (hD : Grow C P D)
+    (hE : Grow C P E) (hsmall : ∀ d ∈ P, 2 * C + p * d ≤ (∑ x ∈ D, x) + 1) :
+    Grow C P (D ∪ E.image (p * ·)) := by
+  induction hE with
+  | start =>
+    apply grow_union_of_small hD
+    intro d hd
+    obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hd
+    exact hsmall x hx
+  | @step E d _ _ hstep ih =>
+    rw [Finset.image_insert, Finset.union_insert]
+    by_cases hd : p * d ∈ D ∪ E.image (p * ·)
+    · simpa [Finset.insert_eq_of_mem hd] using ih
+    · apply ih.step hd
+      have hsum := Finset.sum_le_sum_of_subset (f := id)
+        (Finset.subset_union_right (s₁ := D) (s₂ := E.image (p * ·)))
+      change (∑ x ∈ E.image (p * ·), x) ≤ ∑ x ∈ D ∪ E.image (p * ·), x at hsum
+      rw [scale_sum hp] at hsum
+      have hb := Nat.mul_le_mul_left p hstep
+      nlinarith only [hb, hsum, hp, hC]
+
+lemma extend_once {C pmax : ℕ} {P : Finset ℕ} {m p : ℕ} (hC : 1 ≤ C) (hp : 0 < p) (hple : p ≤ pmax)
+    (hm : Extendable C pmax P m) : Extendable C pmax P (m * p) := by
+  obtain ⟨D, hD, hg, hsmall, hmass⟩ := hm
+  have hs : ∀ d ∈ P, 2 * C + p * d ≤ (∑ x ∈ D, x) + 1 := by
+    intro d hd
+    have h1 := hsmall d hd
+    have h2 := Nat.mul_le_mul_right d hple
+    omega
+  let E := D ∪ D.image (p * ·)
+  have hSE0 := Finset.sum_le_sum_of_subset (f := id) (show D ⊆ E from Finset.subset_union_left)
+  have hSE := Finset.sum_le_sum_of_subset (f := id)
+    (show D.image (p * ·) ⊆ E from Finset.subset_union_right)
+  change (∑ x ∈ D, x) ≤ ∑ x ∈ E, x at hSE0
+  change (∑ x ∈ D.image (p * ·), x) ≤ ∑ x ∈ E, x at hSE
+  rw [scale_sum hp] at hSE
+  refine ⟨E, ?_, grow_union_image hC hp hg hg hs, ?_, ?_⟩
+  · intro d hd
+    rcases Finset.mem_union.mp hd with hd | hd
+    · obtain ⟨h1, h2⟩ := Nat.mem_properDivisors.mp (hD hd)
+      exact Nat.mem_properDivisors.mpr
+        ⟨dvd_mul_of_dvd_left h1 _, h2.trans_le (Nat.le_mul_of_pos_right m hp)⟩
+    · obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hd
+      obtain ⟨h1, h2⟩ := Nat.mem_properDivisors.mp (hD hx)
+      rw [mul_comm p x]
+      exact Nat.mem_properDivisors.mpr
+        ⟨mul_dvd_mul h1 dvd_rfl, Nat.mul_lt_mul_of_pos_right h2 hp⟩
+  · intro d hd
+    have := hsmall d hd
+    omega
+  · have hpm := Nat.mul_le_mul_left p hmass
+    nlinarith only [hpm, hSE, hp]
+
+lemma extend_pow {C pmax : ℕ} {P : Finset ℕ} {m p : ℕ} (hC : 1 ≤ C) (hp : 0 < p) (hple : p ≤ pmax)
+    (hm : Extendable C pmax P m) (k : ℕ) : Extendable C pmax P (m * p ^ k) := by
+  induction k with
+  | zero => simpa using hm
+  | succ k ih =>
+    rw [pow_succ, ← mul_assoc]
+    exact extend_once hC hp hple ih
+
+structure TailData (n m s a : ℕ) : Prop where
+  prime : s.Prime
+  exp : 1 ≤ a
+  free : ¬ s ∣ m
+  eq_mul : n = m * s ^ a
+  abundant : n.Abundant
+  primitive : ∀ d ∈ n.properDivisors, d.Deficient
+
+lemma TailData.m_pos {n m s a : ℕ} (h : TailData n m s a) : 0 < m := by
+  have hp := h.abundant.pos
+  rw [h.eq_mul] at hp
+  exact Nat.pos_of_mul_pos_right hp
+
+lemma TailData.sigma_mul {n m s a d b : ℕ} (h : TailData n m s a) (hd : d ∣ m) :
+    sigma 1 (d * s ^ b) = sigma 1 d * powSum s b := by
+  have hc := h.prime.coprime_iff_not_dvd.mpr (fun hs => h.free (hs.trans hd))
+  rw [isMultiplicative_sigma.map_mul_of_coprime (hc.symm.pow_right b), powSum_eq_sigma h.prime]
+
+lemma TailData.sigma_eq {n m s a : ℕ} (h : TailData n m s a) :
+    sigma 1 n = sigma 1 m * powSum s a := by
+  conv_lhs => rw [h.eq_mul]
+  exact h.sigma_mul dvd_rfl
+
+lemma TailData.eq_of_nondef {n m s a d : ℕ} (h : TailData n m s a)
+    (hd : d ∣ n) (hnd : 2 * d ≤ sigma 1 d) : d = n := by
+  have hle := Nat.le_of_dvd h.abundant.pos hd
+  by_contra hne
+  exact (not_le_of_gt (sigma_deficient h.primitive hd (lt_of_le_of_ne hle hne))) hnd
+
+lemma TailData.prefix_deficient {n m s a d : ℕ} (h : TailData n m s a)
+    (hd : d ∣ m) : sigma 1 d < 2 * d := by
+  have hpow : s ≤ s ^ a := by simpa using Nat.pow_le_pow_right h.prime.pos h.exp
+  have hp := h.prime.two_le
+  have hlt : m < n := by
+    rw [h.eq_mul]
+    have := Nat.mul_lt_mul_of_pos_left (show 1 < s ^ a by omega) h.m_pos
+    simpa using this
+  exact sigma_deficient h.primitive ((dvd_mul_of_dvd_left hd _).trans h.eq_mul.symm.dvd)
+    ((Nat.le_of_dvd h.m_pos hd).trans_lt hlt)
+
+lemma TailData.tail_ratio {n m s a : ℕ} (h : TailData n m s a) :
+    2 * m * (s - 1) < sigma 1 m * s := by
+  have hab := Nat.abundant_iff_sum_divisors.mp h.abundant
+  rw [← sigma_one_apply, h.sigma_eq] at hab
+  rw [h.eq_mul] at hab
+  have hpos : 0 < s - 1 := by have := h.prime.two_le; omega
+  have hx := Nat.mul_lt_mul_of_pos_right hab hpos
+  have hy := Nat.mul_le_mul_left (sigma 1 m) (sigma_prime_pow_mul_pred_lt h.prime a).le
+  rw [← powSum_eq_sigma h.prime] at hy
+  apply Nat.lt_of_mul_lt_mul_right (a := s ^ a)
+  linarith only [hx, hy]
+
+lemma TailData.tail_gap_lt {n m s a : ℕ} (h : TailData n m s a) :
+    s * (2 * m - sigma 1 m) < 2 * m := by
+  have hm := h.prefix_deficient (d := m) dvd_rfl
+  have hs := h.prime.two_le
+  have hh := h.tail_ratio
+  zify [hm.le, show 1 ≤ s by omega] at hh ⊢
+  linarith only [hh]
+
+lemma sigma_list_prod {ps : List ℕ} (hnd : ps.Nodup) (hpr : ∀ p ∈ ps, Nat.Prime p) (f : ℕ → ℕ) :
+    sigma 1 ((ps.map fun p => p ^ f p).prod) = (ps.map fun p => sigma 1 (p ^ f p)).prod := by
+  rw [← List.prod_toFinset _ hnd, ← List.prod_toFinset _ hnd]
+  apply sigma_prod_coprime
+  intro p hp q hq hne
+  exact ((Nat.coprime_primes (hpr p (List.mem_toFinset.mp hp))
+    (hpr q (List.mem_toFinset.mp hq))).mpr hne).pow _ _
+
+lemma pow_eq_one_mul {p e : ℕ} (h : 1 ≤ e) : p ^ e = p * p ^ (e - 1) := by
+  conv_lhs => rw [show e = (e - 1) + 1 by omega]
+  rw [pow_succ']
+
+-- Primality test & prime-stepped tail bounds.
+
+def oddAtLeast (p : ℕ) : ℕ := if p % 2 = 0 then p + 1 else p
+
+def trial (p : ℕ) : ℕ → ℕ → Bool
+  | 0, _ => true
+  | fuel + 1, d =>
+    if p < d * d then true
+    else if p % d = 0 then false
+    else trial p fuel (d + 2)
+
+def sieveProduct : ℕ := 749417494676758388331264226535081599786496989276363517363454269937199368732678212673604332988336116135490825788665595769374375572699465130
+
+def isPrimeB (p : ℕ) : Bool :=
+  if p < 2 then false
+  else if p = 2 then true
+  else if p % 2 = 0 then false
+  else if p < 349 then trial p 10 3
+  else if p.gcd sieveProduct ≠ 1 then false
+  else if p < 349 * 349 then true
+  else trial p 10000 349
+
+def sieveFactors : List ℕ :=
+  [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317, 331, 337, 347]
+
+lemma sieveProduct_eq : sieveProduct = sieveFactors.prod := by decide +kernel
+
+lemma sieveFactors_small : ∀ x ∈ sieveFactors, 0 < x ∧ x < 349 := by
+  have h : sieveFactors.all (fun x => decide (0 < x ∧ x < 349)) = true := by decide +kernel
+  simpa only [List.all_eq_true, decide_eq_true_eq] using h
+
+lemma prime_not_dvd_prod_of_lt {p : ℕ} (hp : p.Prime) (ps : List ℕ)
+    (hsmall : ∀ x ∈ ps, 0 < x ∧ x < p) : ¬ p ∣ ps.prod := by
+  induction ps with
+  | nil => simpa using hp.not_dvd_one
+  | cons q qs ih =>
+    intro h
+    rw [List.prod_cons] at h
+    rcases hp.dvd_mul.mp h with hd | hd
+    · exact (not_le_of_gt (hsmall q (by simp)).2) (Nat.le_of_dvd (hsmall q (by simp)).1 hd)
+    · exact ih (fun x hx => hsmall x (by simp [hx])) hd
+
+lemma trial_of_prime {p : ℕ} (hp : p.Prime) (fuel d : ℕ) (hd : 2 ≤ d) :
+    trial p fuel d = true := by
+  induction fuel generalizing d with
+  | zero => rfl
+  | succ k ih =>
+    rw [trial]
+    split
+    · rfl
+    · rename_i h
+      rw [if_neg]
+      · exact ih (d + 2) (by omega)
+      · intro hmod
+        rcases hp.eq_one_or_self_of_dvd d (Nat.dvd_of_mod_eq_zero hmod) with h1 | h1
+        · omega
+        · subst d; have := hp.two_le; nlinarith
+
+lemma isPrimeB_of_prime {p : ℕ} (hp : p.Prime) : isPrimeB p = true := by
+  unfold isPrimeB
+  have hp2 : 2 ≤ p := hp.two_le
+  rw [if_neg (by omega)]
+  by_cases h2 : p = 2
+  · rw [if_pos h2]
+  · rw [if_neg h2]
+    have hodd : p % 2 ≠ 0 := by
+      intro hmod
+      exact h2 ((Nat.prime_dvd_prime_iff_eq Nat.prime_two hp).mp (Nat.dvd_of_mod_eq_zero hmod)).symm
+    rw [if_neg hodd]
+    split
+    · exact trial_of_prime hp _ _ (by decide)
+    · rename_i hlo
+      have hnd : ¬ p ∣ sieveProduct := by
+        rw [sieveProduct_eq]
+        exact prime_not_dvd_prod_of_lt hp _ (fun x hx =>
+          ⟨(sieveFactors_small x hx).1, (sieveFactors_small x hx).2.trans_le (by omega)⟩)
+      rw [if_neg (not_not.mpr (hp.coprime_iff_not_dvd.mpr hnd))]
+      split
+      · rfl
+      · exact trial_of_prime hp _ _ (by decide)
+
+lemma oddGap {p q : ℕ} (hp : Odd p) (hq : Odd q) (hlt : p < q) : p + 2 ≤ q := by
+  obtain ⟨a, ha⟩ := hp; obtain ⟨b, hb⟩ := hq; omega
+
+lemma oddAtLeast_ge (x : ℕ) : x ≤ oddAtLeast x := by unfold oddAtLeast; split <;> omega
+lemma oddAtLeast_le {x p : ℕ} (hle : x ≤ p) (hp : Odd p) : oddAtLeast x ≤ p := by
+  obtain ⟨a, ha⟩ := hp; unfold oddAtLeast; split <;> omega
+lemma oddAtLeast_odd (x : ℕ) : Odd (oddAtLeast x) := by
+  refine ⟨x / 2, ?_⟩; unfold oddAtLeast; split <;> omega
+
+def oddNum : ℕ → ℕ → ℕ
+  | 0, _ => 1
+  | k + 1, p => p * oddNum k (p + 2)
+
+def oddDen : ℕ → ℕ → ℕ
+  | 0, _ => 1
+  | k + 1, p => (p - 1) * oddDen k (p + 2)
+
+def dead (k lo m T : ℕ) : Bool :=
+  let N := oddNum k lo
+  decide (LIMIT ≤ m * N) || decide (T * N ≤ 2 * m * oddDen k lo)
+
+def modCoeff (hmax Q T : ℕ) : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+  | 0, _, _, _, _ => 0
+  | fuel + 1, a, b, u, v =>
+    if b = 0 || hmax * v ≥ T then 0
+    else if b * Q + hmax * v < T then v
+    else
+      let q := a / b
+      let r := a % b
+      if r = 0 then 0
+      else modCoeff hmax Q T fuel r (b % r) (u + q * v) (v + (b / r) * (u + q * v))
+
+def skipExcess (holes : List ℕ) (hmax m T : ℕ) : Bool :=
+  let g := (2 * m).gcd T
+  if hmax < g || holes.all (fun e => decide (e % g ≠ 0)) then true
+  else if 1000000000 ≤ m then
+    let Q := (LIMIT - 1) / m
+    let v := modCoeff hmax Q T 40 T (2 * m - T) 0 1
+    decide (0 < v) && decide ((v * (2 * m) % T) * Q + hmax * v < T)
+  else false
+
+def checkPowers (holes : List ℕ) (hmax m T p : ℕ) : ℕ → ℕ → Bool
+  | 0, _ => false
+  | fuel + 1, e =>
+    let N := m * p ^ e
+    let S := T * powSum p e
+    if LIMIT ≤ N then true
+    else if 2 * N ≤ S then
+      let ex := S - 2 * N
+      decide (hmax < ex) || holes.all (· != ex)
+    else checkPowers holes hmax m T p fuel (e + 1)
+
+def checkLast (C : ℕ) (holes : List ℕ) (hmax : ℕ) (done : Bool) (lo m T : ℕ) : Bool :=
+  let g := 2 * m - T
+  let hi := min ((2 * m - 1) / g) ((LIMIT - 1) / m)
+  if hi < lo then true
+  else decide ((hi + 1) * (3 * C) ≤ 2 * m) &&
+    (if done then true else
+      let p := (T - 1) / g
+      let q := T / g + 1
+      decide (hmax < g) &&
+      (if p < lo || LIMIT ≤ m * p || hmax < T - p * g || holes.all (· != (T - p * g)) then true else !isPrimeB p) &&
+      (if q < lo || 2 * m ≤ q * g || LIMIT ≤ m * q * q then true
+        else if !isPrimeB q then true else checkPowers holes hmax m T q 20 2))
+
+def scanPow (test : ℕ → ℕ → Bool) (p m T reserve : ℕ) : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => false
+  | k + 1, P, S =>
+    let M := m * P
+    let R := T * S
+    if LIMIT ≤ M * reserve || 2 * M ≤ R then true
+    else test M R && scanPow test p m T reserve k (P * p) (S * p + 1)
+
+def walkOdd (prune test : ℕ → Bool) : ℕ → ℕ → Bool
+  | 0, _ => true
+  | cnt + 1, lo =>
+    if test lo then walkOdd prune test cnt (lo + 2) else prune lo
+
+def scanOdd (prune test : ℕ → Bool) : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => false
+  | fuel + 1, lo, cnt =>
+    if prune lo then true
+    else if cnt ≤ 24 then walkOdd prune test cnt lo
+    else
+      let mid := cnt / 2
+      scanOdd prune test fuel lo mid && scanOdd prune test fuel (lo + 2 * mid) (cnt - mid)
+
+def sizeCovered (C : ℕ) : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => true
+  | k + 1, lo, m =>
+    let b := (2 * m) / (3 * C)
+    decide (2 ≤ b) && decide (LIMIT ≤ m * oddNum (k + 1) b) &&
+      sizeCovered C k (lo + 2) (m * lo)
+
+def coverAhead (C k lo m T : ℕ) : Bool :=
+  let b := (2 * m) / (3 * C)
+  decide (2 ≤ b) && dead k b m T && sizeCovered C (k - 1) (lo + 2) (m * lo)
+
+def scanCap (k m T : ℕ) : ℕ :=
+  let b := 2 * m * k / (2 * m - T) + 2
+  if dead k b m T then b else (LIMIT - 1) / m
+
+def checkTail (C bigM : ℕ) (holes : List ℕ) (hmax : ℕ) : ℕ → Bool → ℕ → ℕ → ℕ → Bool
+  | 0, done, _, _, _ => done
+  | 1, done, lo, m, T =>
+    if 2 * m ≤ T || dead 1 lo m T then true
+    else if done && (decide (bigM ≤ m) || (decide (3 * C + 1 ≤ 2 * m - T) && decide ((3 * C) * (3 * C) ≤ 2 * m))) then true
+    else checkLast C holes hmax done lo m T
+  | k + 2, done, lo, m, T =>
+    if 2 * m ≤ T then true
+    else
+      let first := oddAtLeast (max lo (T / (2 * m - T) + 1))
+      if dead (k + 2) first m T then true
+      else
+        let enough := done || skipExcess holes hmax m T
+        if enough && (decide (bigM ≤ m) || coverAhead C (k + 2) first m T) then true
+        else
+          let bDense := (2 * m) / (3 * C)
+          let k2Short := decide (k = 0) && enough && decide (2 ≤ bDense) && dead 2 bDense m T && decide ((3 * C) * (3 * C) ≤ 2 * m)
+          if k2Short then
+            let cut := (2 * m + 3 * C) / (2 * m - T)
+            if cut < first then true
+            else
+              scanOdd (fun p => dead 2 p m T)
+                (fun p => if !isPrimeB p then true else
+                  decide ((p + 1) * (3 * C) ≤ 2 * m) &&
+                  scanPow (checkTail C bigM holes hmax 1 enough (p + 2)) p m T
+                    (oddNum 1 (p + 2)) 20 p (p + 1))
+                64 first ((cut - first) / 2 + 1)
+          else
+            let upper := scanCap (k + 2) m T
+            scanOdd (fun p => dead (k + 2) p m T)
+              (fun p => if !isPrimeB p then true else
+                decide ((p + 1) * (3 * C) ≤ 2 * m) &&
+                scanPow (checkTail C bigM holes hmax (k + 1) enough (p + 2)) p m T
+                  (oddNum (k + 1) (p + 2)) 20 p (p + 1))
+              64 first ((upper - first) / 2 + 1)
+
+-- Soundness proofs.
+
+def Dense (C m : ℕ) : Prop :=
+  ∃ D : Finset ℕ, D ⊆ m.properDivisors ∧
+    2 * m + 3 * C ≤ 3 * ∑ d ∈ D, d ∧
+    Covered D C ((∑ d ∈ D, d) - C)
+
+lemma Extendable.dense {C pmax : ℕ} {P : Finset ℕ} {m : ℕ} (h : Extendable C pmax P m)
+    (hCP : C ≤ ∑ d ∈ P, d) (hP : Covered P C ((∑ d ∈ P, d) - C)) : Dense C m := by
+  obtain ⟨D, hD, hGrow, _, hmass⟩ := h
+  exact ⟨D, hD, hmass, (hGrow.covered hP hCP).1⟩
+
+private lemma dense_arith {C m p S : ℕ} (hstep : (p + 1) * (3 * C) ≤ 2 * m)
+    (hmass : 2 * m + 3 * C ≤ 3 * S) :
+    (p + 2) * C ≤ S + 1 ∧ 2 * C ≤ S := by
+  have h : 3 * ((p + 2) * C) ≤ 3 * S := calc
+    3 * ((p + 2) * C) = (p + 1) * (3 * C) + 3 * C := by ring
+    _ ≤ 2 * m + 3 * C := Nat.add_le_add_right hstep _
+    _ ≤ _ := hmass
+  have hS := Nat.le_of_mul_le_mul_left h (by decide : 0 < 3)
+  exact ⟨hS.trans (Nat.le_succ _), (Nat.mul_le_mul_right C (Nat.le_add_left 2 p)).trans hS⟩
+
+lemma Dense.liftPow {C m p e : ℕ} (hC : 1 ≤ C) (hm : Dense C m) (hp : p.Prime)
+    (hfree : ¬ p ∣ m) (hstep : (p + 1) * (3 * C) ≤ 2 * m) : Dense C (m * p ^ e) := by
+  obtain ⟨D, hD, hmass, hcov⟩ := hm
+  let S := ∑ d ∈ D, d
+  change 2 * m + 3 * C ≤ 3 * S at hmass
+  obtain ⟨hstep', hS⟩ := dense_arith hstep hmass
+  have hdvd : ∀ d ∈ D, d ∣ m ∧ d < m := fun _ hd => Nat.mem_properDivisors.mp (hD hd)
+  have haux : ∀ d ∈ D, d ∣ m ∧ d < m ∧ ¬ p ∣ d := by
+    intro d hd; obtain ⟨h1, h2⟩ := hdvd d hd
+    exact ⟨h1, h2, fun hh => hfree (hh.trans h1)⟩
+  obtain ⟨E, T, hE, hsum, hT, hcover⟩ := covered_mul_extend
+    (D := D) (A := D) (S := S) (SA := S) hp hC
+    hdvd rfl hcov hS haux rfl hcov hstep' e
+  refine ⟨E, fun d hd => Nat.mem_properDivisors.mpr (hE d hd), ?_, by rwa [hsum]⟩
+  rw [hsum]
+  have hmul := Nat.mul_le_mul_left (p ^ e) (show 2 * m + 3 * C ≤ 3 * S from hmass)
+  have hpos := Nat.one_le_pow e p hp.pos
+  nlinarith only [hmul, hT, hpos]
+
+structure Problem (n : ℕ) : Prop where
+  size : n < LIMIT
+  abundant : n.Abundant
+  primitive : ∀ d ∈ n.properDivisors, d.Deficient
+
+lemma Problem.abund {n : ℕ} (h : Problem n) : 2 * n < sigma 1 n := by
+  rw [sigma_one_apply]
+  exact Nat.abundant_iff_sum_divisors.mp h.abundant
+
+lemma Dense.toPseudo {C n : ℕ} (hd : Dense C n) (h : Problem n) (h3 : 1 ≤ n.factorization 3)
+    (hex : C ≤ sigma 1 n - 2 * n) : n.Pseudoperfect := by
+  obtain ⟨D, hD, hmass, hcov⟩ := hd
+  let u := ordCompl[3] n
+  have heq : n = 3 ^ n.factorization 3 * u := (Nat.ordProj_mul_ordCompl_eq_self n 3).symm
+  have hu : 0 < u := by
+    have hn := h.abundant.pos; rw [heq] at hn; exact Nat.pos_of_mul_pos_left hn
+  have hup : 3 ≤ 3 ^ n.factorization 3 := Nat.le_self_pow (by omega) 3
+  have hge : 3 * u ≤ n := heq ▸ Nat.mul_le_mul_right u hup
+  have hdef := sigma_deficient h.primitive (heq ▸ dvd_mul_left u (3 ^ n.factorization 3)) (show u < n by omega)
+  have hlt := excess_lt_sigma_ordCompl3 h.abundant.pos.ne' h3 h.primitive
+  change sigma 1 n - 2 * n < sigma 1 u at hlt
+  obtain ⟨E, hE, hsum⟩ := hcov _ hex (by omega)
+  exact pseudoperfect_of_excess_subset h.abundant (hE.trans hD) hsum
+
+abbrev numProd (n : ℕ) (ps : List ℕ) : ℕ := (ps.map fun p => p ^ n.factorization p).prod
+abbrev sigProd (n : ℕ) (ps : List ℕ) : ℕ := (ps.map fun p => sigma 1 (p ^ n.factorization p)).prod
+
+structure Rest (n m : ℕ) (ps : List ℕ) : Prop where
+  sorted : ps.Pairwise (· < ·)
+  prime : ∀ p ∈ ps, p.Prime
+  odd : ∀ p ∈ ps, Odd p
+  exp : ∀ p ∈ ps, 1 ≤ n.factorization p
+  free : ∀ p ∈ ps, ¬ p ∣ m
+  eq_mul : n = m * numProd n ps
+
+lemma numProd_pos {n : ℕ} {ps : List ℕ} (hprime : ∀ p ∈ ps, Nat.Prime p) :
+    0 < numProd n ps := by
+  induction ps with
+  | nil => simp [numProd]
+  | cons p ps ih =>
+    simp only [numProd, List.map_cons, List.prod_cons]
+    exact Nat.mul_pos (pow_pos (hprime p (by simp)).pos _)
+      (ih fun q hq => hprime q (by simp [hq]))
+
+lemma Rest.m_pos {n m : ℕ} {ps : List ℕ} (h : Rest n m ps) (P : Problem n) : 0 < m := by
+  have hh := P.abundant.pos; rw [h.eq_mul] at hh; exact Nat.pos_of_mul_pos_right hh
+
+lemma Rest.m_dvd {n m : ℕ} {ps : List ℕ} (h : Rest n m ps) : m ∣ n :=
+  h.eq_mul ▸ dvd_mul_right m (numProd n ps)
+
+lemma Rest.m_lt {n m : ℕ} {ps : List ℕ} (h : Rest n m ps) (P : Problem n)
+    (hne : ps ≠ []) : m < n := by
+  cases ps with
+  | nil => exact (hne rfl).elim
+  | cons p ps =>
+    have hp := h.prime p (by simp)
+    have he := h.exp p (by simp)
+    have hpos : 0 < numProd n ps := numProd_pos (fun q hq => h.prime q (by simp [hq]))
+    have htwo : 2 ≤ p ^ n.factorization p * numProd n ps :=
+      (hp.two_le.trans (Nat.le_self_pow (by omega) p)).trans (Nat.le_mul_of_pos_right _ hpos)
+    calc m < m * (p ^ n.factorization p * numProd n ps) := by
+           simpa using Nat.mul_lt_mul_of_pos_left (show 1 < _ by omega) (h.m_pos P)
+         _ = n := h.eq_mul.symm
+
+lemma Rest.deficient {n m : ℕ} {ps : List ℕ} (h : Rest n m ps) (P : Problem n)
+    (hne : ps ≠ []) : sigma 1 m < 2 * m :=
+  sigma_deficient P.primitive h.m_dvd (h.m_lt P hne)
+
+lemma Rest.sigma_mul_head {n m p : ℕ} {ps : List ℕ} (h : Rest n m (p :: ps)) (e : ℕ) :
+    sigma 1 (m * p ^ e) = sigma 1 m * powSum p e := by
+  have hp := h.prime p (by simp)
+  have hcop := (hp.coprime_iff_not_dvd.mpr (h.free p (by simp))).symm.pow_right e
+  rw [isMultiplicative_sigma.map_mul_of_coprime hcop, powSum_eq_sigma hp]
+
+lemma Rest.push {n m p : ℕ} {ps : List ℕ} (h : Rest n m (p :: ps)) :
+    Rest n (m * p ^ n.factorization p) ps := by
+  have hpair := List.pairwise_cons.mp h.sorted
+  refine ⟨hpair.2, fun q hq => h.prime q (by simp [hq]), fun q hq => h.odd q (by simp [hq]),
+    fun q hq => h.exp q (by simp [hq]), ?_, ?_⟩
+  · intro q hq hd
+    have hqP := h.prime q (by simp [hq])
+    rcases hqP.dvd_mul.mp hd with hqm | hqp
+    · exact h.free q (by simp [hq]) hqm
+    · have he := (Nat.prime_dvd_prime_iff_eq hqP (h.prime p (by simp))).mp
+        (hqP.dvd_of_dvd_pow hqp)
+      exact (hpair.1 q hq).ne he.symm
+  · simpa only [numProd, List.map_cons, List.prod_cons, mul_assoc] using h.eq_mul
+
+lemma Rest.sigma_eq {n m : ℕ} {ps : List ℕ} (h : Rest n m ps) :
+    sigma 1 n = sigma 1 m * sigProd n ps := by
+  have hnd := h.sorted.imp Nat.ne_of_lt
+  have hc : m.Coprime (numProd n ps) := by
+    change m.Coprime ((ps.map fun p => p ^ n.factorization p).prod)
+    rw [← List.prod_toFinset _ hnd]
+    apply Nat.Coprime.prod_right
+    intro p hp
+    have hmem := List.mem_toFinset.mp hp
+    exact (((h.prime p hmem).coprime_iff_not_dvd.mpr (h.free p hmem)).symm).pow_right _
+  conv_lhs => rw [h.eq_mul]
+  rw [isMultiplicative_sigma.map_mul_of_coprime hc]
+  exact congrArg (sigma 1 m * ·) (sigma_list_prod hnd h.prime _)
+
+lemma Rest.lower_next {n m p lo : ℕ} {ps : List ℕ}
+    (h : Rest n m (p :: ps)) (hlo : lo ≤ p) : ∀ q ∈ ps, lo + 2 ≤ q := by
+  intro q hq
+  have hpq := (List.pairwise_cons.mp h.sorted).1 q hq
+  exact (Nat.add_le_add_right hlo _).trans (oddGap (h.odd p (by simp)) (h.odd q (by simp [hq])) hpq)
+
+lemma Rest.tailOddNum {n m lo : ℕ} {ps : List ℕ} (h : Rest n m ps)
+    (hlo : ∀ p ∈ ps, lo ≤ p) : oddNum ps.length lo ≤ numProd n ps := by
+  induction ps generalizing lo m with
+  | nil => simp [oddNum, numProd]
+  | cons p ps ih =>
+    have hp := h.prime p (by simp)
+    have hle : lo ≤ p := hlo p (by simp)
+    have hpow := Nat.le_self_pow (show n.factorization p ≠ 0 by have := h.exp p (by simp); omega) p
+    exact Nat.mul_le_mul (hle.trans hpow) (ih h.push (h.lower_next hle))
+
+lemma Rest.tailOddBounds {n m lo : ℕ} {ps : List ℕ} (h : Rest n m ps)
+    (hlo0 : 1 ≤ lo) (hlo : ∀ p ∈ ps, lo ≤ p) :
+    oddNum ps.length lo ≤ numProd n ps ∧
+      sigProd n ps * oddDen ps.length lo ≤ numProd n ps * oddNum ps.length lo := by
+  induction ps generalizing lo m with
+  | nil => simp [oddNum, oddDen, numProd, sigProd]
+  | cons p ps ih =>
+    have hp := h.prime p (by simp)
+    have hle : lo ≤ p := hlo p (by simp)
+    obtain ⟨hN, hR⟩ := ih h.push (by omega : 1 ≤ lo + 2) (h.lower_next hle)
+    have hpow := Nat.le_self_pow (show n.factorization p ≠ 0 by have := h.exp p (by simp); omega) p
+    have hratio := (sigma_prime_pow_mul_pred_lt hp (n.factorization p)).le
+    have hpos : 0 < p - 1 := by have := hp.two_le; omega
+    have hcross : p * (lo - 1) ≤ lo * (p - 1) := by
+      zify [hlo0, show 1 ≤ p by omega]
+      nlinarith only [show (lo : ℤ) ≤ p by exact_mod_cast hle]
+    have hs : sigma 1 (p ^ n.factorization p) * (lo - 1) ≤ p ^ n.factorization p * lo := by
+      apply Nat.le_of_mul_le_mul_right _ hpos
+      calc sigma 1 (p ^ n.factorization p) * (lo - 1) * (p - 1) =
+          (sigma 1 (p ^ n.factorization p) * (p - 1)) * (lo - 1) := by ring
+        _ ≤ (p ^ n.factorization p * p) * (lo - 1) := Nat.mul_le_mul_right _ hratio
+        _ ≤ p ^ n.factorization p * lo * (p - 1) := by
+          simpa only [mul_assoc] using Nat.mul_le_mul_left (p ^ n.factorization p) hcross
+    refine ⟨Nat.mul_le_mul (hle.trans hpow) hN, ?_⟩
+    simp only [List.length_cons, oddNum, oddDen]
+    change sigma 1 (p ^ n.factorization p) * sigProd n ps * ((lo - 1) * oddDen ps.length (lo + 2)) ≤
+      p ^ n.factorization p * numProd n ps * (lo * oddNum ps.length (lo + 2))
+    calc sigma 1 (p ^ n.factorization p) * sigProd n ps * ((lo - 1) * oddDen ps.length (lo + 2)) =
+        (sigma 1 (p ^ n.factorization p) * (lo - 1)) * (sigProd n ps * oddDen ps.length (lo + 2)) := by ring
+      _ ≤ (p ^ n.factorization p * lo) * (numProd n ps * oddNum ps.length (lo + 2)) :=
+        Nat.mul_le_mul hs hR
+      _ = p ^ n.factorization p * numProd n ps * (lo * oddNum ps.length (lo + 2)) := by ring
+
+lemma oddDen_pos (k : ℕ) {lo : ℕ} (hlo : 2 ≤ lo) : 0 < oddDen k lo := by
+  induction k generalizing lo with
+  | zero => simp [oddDen]
+  | succ k ih =>
+    simp only [oddDen]
+    exact Nat.mul_pos (by omega) (ih (by omega : 2 ≤ lo + 2))
+
+lemma dead_sound {n m lo : ℕ} {ps : List ℕ} (P : Problem n) (h : Rest n m ps)
+    (hlo0 : 2 ≤ lo) (hlo : ∀ p ∈ ps, lo ≤ p)
+    (htest : dead ps.length lo m (sigma 1 m) = true) : False := by
+  obtain ⟨hn, hr⟩ := h.tailOddBounds (by omega) hlo
+  simp only [dead, Bool.or_eq_true, decide_eq_true_eq] at htest
+  rcases htest with hsz | hratio
+  · have hl := hsz.trans (Nat.mul_le_mul_left m hn)
+    exact (not_le_of_gt P.size) (h.eq_mul ▸ hl)
+  · have hab := P.abund
+    rw [h.sigma_eq] at hab
+    nth_rw 1 [h.eq_mul] at hab
+    have hx := Nat.mul_lt_mul_of_pos_right hab (oddDen_pos ps.length hlo0)
+    have hy := Nat.mul_le_mul_left (sigma 1 m) hr
+    have hz := Nat.mul_le_mul_right (numProd n ps) hratio
+    linarith only [hx, hy, hz]
+
+lemma Rest.cut_le {n m p : ℕ} {ps : List ℕ} (P : Problem n)
+    (h : Rest n m (p :: ps)) (hne : ps ≠ []) :
+    sigma 1 m / (2 * m - sigma 1 m) + 1 ≤ p := by
+  have hdef := h.deficient P (by simp)
+  have hd : m * p ∣ m * p ^ n.factorization p := by
+    simpa using mul_dvd_mul_left m (pow_dvd_pow p (h.exp p (by simp)))
+  have hdef' := sigma_deficient P.primitive (hd.trans h.push.m_dvd)
+    ((Nat.le_of_dvd (h.push.m_pos P) hd).trans_lt (h.push.m_lt P hne))
+  have hsig : sigma 1 (m * p) = sigma 1 m * (p + 1) := by
+    simpa [powSum] using h.sigma_mul_head 1
+  rw [hsig] at hdef'
+  have h := congrArg (p * ·) (Nat.sub_add_cancel hdef.le)
+  have hlt : sigma 1 m < p * (2 * m - sigma 1 m) := by linarith only [h, hdef']
+  exact (Nat.div_lt_iff_lt_mul (by omega)).mpr hlt
+
+lemma Rest.head_mul_le {n m p : ℕ} {ps : List ℕ}
+    (P : Problem n) (h : Rest n m (p :: ps)) : m * p ≤ n := by
+  have hd : m * p ∣ m * p ^ n.factorization p := by
+    simpa using mul_dvd_mul_left m (pow_dvd_pow p (h.exp p (by simp)))
+  exact Nat.le_of_dvd P.abundant.pos (hd.trans h.push.m_dvd)
+
+lemma Rest.head_upper {n m p : ℕ} {ps : List ℕ}
+    (P : Problem n) (h : Rest n m (p :: ps)) :
+    p ≤ scanCap (p :: ps).length m (sigma 1 m) := by
+  unfold scanCap; dsimp only
+  split
+  · rename_i ht
+    by_contra! hh
+    apply dead_sound P h (Nat.le_add_left 2 _) _ ht
+    intro q hq
+    rcases List.mem_cons.mp hq with rfl | hq
+    · exact hh.le
+    · exact hh.le.trans ((List.pairwise_cons.mp h.sorted).1 q hq).le
+  · apply (Nat.le_div_iff_mul_le (h.m_pos P)).mpr
+    rw [mul_comm]
+    exact (h.head_mul_le P).trans (Nat.le_sub_one_of_lt P.size)
+
+lemma Rest.dense_of_large {C bigM n m : ℕ} {ps : List ℕ} (hC : 1 ≤ C)
+    (hbigOk : LIMIT * (3 * C) + bigM * (3 * C) ≤ 2 * bigM * bigM)
+    (h : Rest n m ps) (P : Problem n) (hm : Dense C m) (hbig : bigM ≤ m) : Dense C n := by
+  induction ps generalizing m with
+  | nil =>
+    have he : n = m := by simpa [numProd] using h.eq_mul
+    exact he ▸ hm
+  | cons p ps ih =>
+    have hp := h.prime p (by simp)
+    have hle := h.head_mul_le P
+    have hmp : m * p < LIMIT := hle.trans_lt P.size
+    have hstep : (p + 1) * (3 * C) ≤ 2 * m := by
+      have hm_pos : 0 < m := h.m_pos P
+      have h1 : m * ((p + 1) * (3 * C)) ≤ (LIMIT + m) * (3 * C) := by
+        have : m * (p + 1) ≤ LIMIT + m := by nlinarith only [hmp]
+        nlinarith only [this]
+      have h2 : (LIMIT + m) * (3 * C) ≤ m * (2 * m) := by
+        have hlim : 0 < LIMIT := by decide
+        have hbm_pos : 0 < bigM := by nlinarith only [hbigOk, hC, hlim]
+        have h3C : 3 * C ≤ 2 * bigM := by nlinarith only [hbigOk, hbm_pos]
+        nlinarith only [hbigOk, hbig, h3C]
+      exact Nat.le_of_mul_le_mul_left (h1.trans h2) hm_pos
+    exact ih h.push (hm.liftPow hC hp (h.free _ (by simp)) hstep)
+      (hbig.trans (Nat.le_mul_of_pos_right _ (pow_pos hp.pos _)))
+
+def ExcessAdmissible (C : ℕ) (holes : List ℕ) (n : ℕ) : Prop :=
+  C ≤ sigma 1 n - 2 * n ∨ sigma 1 n - 2 * n ∉ holes
+
+lemma excess_of_gt_hmax {C hmax n : ℕ} {holes : List ℕ}
+    (hhm : ∀ e ∈ holes, e ≤ hmax) (hgt : hmax < sigma 1 n - 2 * n) :
+    ExcessAdmissible C holes n :=
+  Or.inr (fun hm => by have := hhm _ hm; omega)
+
+lemma checkPowers_sound {C hmax n m s a b fuel : ℕ} {holes : List ℕ}
+    (hhm : ∀ e ∈ holes, e ≤ hmax) (h : TailData n m s a)
+    (hn : n < LIMIT) (hba : b ≤ a) (hc : checkPowers holes hmax m (sigma 1 m) s fuel b = true) :
+    ExcessAdmissible C holes n := by
+  induction fuel generalizing b with
+  | zero => simp [checkPowers] at hc
+  | succ fuel ih =>
+    have hdiv : m * s ^ b ∣ n := by rw [h.eq_mul]; exact mul_dvd_mul_left _ (pow_dvd_pow s hba)
+    have hN := Nat.le_of_dvd h.abundant.pos hdiv
+    have hS : sigma 1 (m * s ^ b) = sigma 1 m * powSum s b := h.sigma_mul dvd_rfl
+    rw [checkPowers, if_neg (show ¬ LIMIT ≤ m * s ^ b by omega)] at hc
+    by_cases hnd : 2 * (m * s ^ b) ≤ sigma 1 m * powSum s b
+    · rw [if_pos hnd] at hc
+      have hsame := h.eq_of_nondef hdiv (by rwa [hS])
+      simp only [Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true, bne_iff_ne] at hc
+      rw [← hsame]
+      rcases hc with hgt | hnot
+      · exact excess_of_gt_hmax hhm (by rwa [hS])
+      · exact Or.inr (fun hmem => hnot _ hmem (by rw [hS]))
+    · rw [if_neg hnd] at hc
+      apply ih _ hc
+      by_contra! hlt
+      have he : b = a := by omega
+      subst b
+      have hab := Nat.abundant_iff_sum_divisors.mp h.abundant
+      rw [← sigma_one_apply, h.sigma_eq, h.eq_mul] at hab
+      omega
+
+lemma skipExcess_sound {C hmax : ℕ} {holes : List ℕ} {n m : ℕ} {ps : List ℕ}
+    (hhm : ∀ e ∈ holes, e ≤ hmax) (P : Problem n) (h : Rest n m ps)
+    (ht : skipExcess holes hmax m (sigma 1 m) = true) : ExcessAdmissible C holes n := by
+  let T := sigma 1 m
+  let E := sigma 1 n - 2 * n
+  let Q := numProd n ps
+  have he : 0 < E := by have := P.abund; omega
+  have hEQ : E + (2 * m) * Q = T * sigProd n ps := by
+    have hsum := Nat.sub_add_cancel P.abund.le
+    change E + 2 * n = sigma 1 n at hsum
+    rw [h.sigma_eq] at hsum
+    convert hsum using 1
+    rw [h.eq_mul, mul_assoc]
+  change skipExcess holes hmax m T = true at ht
+  unfold skipExcess at ht; dsimp only at ht
+  split at ht
+  · rename_i hg
+    set g := (2 * m).gcd T with hg'
+    have h1 : g ∣ (2 * m) * Q := (Nat.gcd_dvd_left _ _).trans (dvd_mul_right _ _)
+    have h2 : g ∣ T * sigProd n ps := (Nat.gcd_dvd_right _ _).trans (dvd_mul_right _ _)
+    have hE : g ∣ E := by
+      have hh := Nat.dvd_sub h2 h1
+      rwa [← hEQ, Nat.add_sub_cancel] at hh
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at hg
+    rcases hg with hh | hh
+    · exact excess_of_gt_hmax hhm (hh.trans_le (Nat.le_of_dvd he hE))
+    · right; intro hmem
+      have hneq := List.all_eq_true.mp hh E hmem
+      simp [Nat.mod_eq_zero_of_dvd hE] at hneq
+  · split at ht
+    · simp only [Bool.and_eq_true, decide_eq_true_eq] at ht
+      let v := modCoeff hmax ((LIMIT - 1) / m) T 40 T (2 * m - T) 0 1
+      change 0 < v ∧ (v * (2 * m) % T) * ((LIMIT - 1) / m) + hmax * v < T at ht
+      have hQ : Q ≤ (LIMIT - 1) / m := by
+        apply (Nat.le_div_iff_mul_le (h.m_pos P)).mpr
+        rw [Nat.mul_comm, ← h.eq_mul]
+        exact Nat.le_sub_one_of_lt P.size
+      apply excess_of_gt_hmax hhm
+      by_contra! hE
+      have hh : v * E + (v * (2 * m) % T) * Q < T := calc
+        _ ≤ hmax * v + (v * (2 * m) % T) * ((LIMIT - 1) / m) := by
+          rw [mul_comm hmax v]
+          exact Nat.add_le_add (Nat.mul_le_mul_left _ hE) (Nat.mul_le_mul_left _ hQ)
+        _ < T := by simpa [add_comm] using ht.2
+      let A := v * (2 * m)
+      have hmod : (v * E + A % T * Q) % T = 0 := by
+        have hsum : v * E + A * Q = T * (v * sigProd n ps) := by
+          have h := congrArg (v * ·) hEQ
+          simp only [Nat.mul_add, A] at h ⊢
+          linarith only [h]
+        have h0 : (v * E + A * Q) % T = 0 := by rw [hsum, Nat.mul_mod_right]
+        have hcong : A % T ≡ A [MOD T] := by simp [Nat.ModEq]
+        have h0' : v * E + A * Q ≡ 0 [MOD T] := by simpa [Nat.ModEq] using h0
+        simpa [Nat.ModEq] using ((Nat.ModEq.refl (v * E)).add (hcong.mul_right Q)).trans h0'
+      have hpos := Nat.mul_pos ht.1 he
+      change (v * E + (v * (2 * m) % T) * Q) % T = 0 at hmod
+      rw [Nat.mod_eq_of_lt hh] at hmod
+      omega
+    · simp at ht
+
+lemma Rest.all_ge_head {n m p b : ℕ} {ps : List ℕ}
+    (h : Rest n m (p :: ps)) (hb : b ≤ p) : ∀ q ∈ p :: ps, b ≤ q := by
+  intro q hq
+  rcases List.mem_cons.mp hq with rfl | hq
+  · exact hb
+  · exact hb.trans ((List.pairwise_cons.mp h.sorted).1 q hq).le
+
+lemma Rest.floor_push {n m m₀ p lo : ℕ} {ps : List ℕ} (h : Rest n m (p :: ps))
+    (hm : m₀ ≤ m) (hlo : lo ≤ p) : m₀ * lo ≤ m * p ^ n.factorization p := by
+  have hpow := Nat.le_self_pow (show n.factorization p ≠ 0 by
+    have := h.exp p (by simp); omega) p
+  exact Nat.mul_le_mul hm (hlo.trans hpow)
+
+lemma cap_lift {C b m p : ℕ} (hb : b = 2 * m / (3 * C)) (hp : p < b) :
+    (p + 1) * (3 * C) ≤ 2 * m := by
+  have hdiv := Nat.mul_div_le (2 * m) (3 * C)
+  have hp1 : p + 1 ≤ b := hp
+  have hmul := Nat.mul_le_mul_right (3 * C) hp1
+  rw [hb] at hmul
+  rw [Nat.mul_comm] at hdiv
+  exact hmul.trans hdiv
+
+lemma sizeCovered_sound {C n m m₀ lo : ℕ} {ps : List ℕ} (hC : 1 ≤ C) (P : Problem n) (h : Rest n m ps)
+    (hm : Dense C m) (hm₀ : m₀ ≤ m) (hlo : ∀ p ∈ ps, lo ≤ p)
+    (hc : sizeCovered C ps.length lo m₀ = true) : Dense C n := by
+  induction ps generalizing m m₀ lo with
+  | nil =>
+    have he : n = m := by simpa [numProd] using h.eq_mul
+    rwa [he]
+  | cons p ps ih =>
+    simp only [List.length_cons, sizeCovered, Bool.and_eq_true, decide_eq_true_eq] at hc
+    set b := 2 * m₀ / (3 * C) with hb
+    have hplo := hlo p (by simp)
+    have hpb : p < b := by
+      by_contra! hle
+      have hN := h.tailOddNum (h.all_ge_head hle)
+      exact (not_le_of_gt P.size) (hc.1.2.trans (h.eq_mul ▸ Nat.mul_le_mul hm₀ hN))
+    have hstep := (cap_lift hb hpb).trans (Nat.mul_le_mul_left 2 hm₀)
+    exact ih h.push (hm.liftPow hC (h.prime p (by simp)) (h.free p (by simp)) hstep)
+      (h.floor_push hm₀ hplo) (h.lower_next hplo) hc.2
+
+lemma coverAhead_sound {C n m p lo : ℕ} {ps : List ℕ} (hC : 1 ≤ C) (P : Problem n)
+    (h : Rest n m (p :: ps)) (hm : Dense C m) (hlo : lo ≤ p)
+    (hc : coverAhead C (p :: ps).length lo m (sigma 1 m) = true) : Dense C n := by
+  simp only [coverAhead, Bool.and_eq_true, decide_eq_true_eq, List.length_cons,
+    Nat.add_sub_cancel] at hc
+  let b := 2 * m / (3 * C)
+  have hpb : p < b := by
+    by_contra! hle
+    exact dead_sound P h hc.1.1 (h.all_ge_head hle) hc.1.2
+  have hstep := cap_lift (rfl : b = 2 * m / (3 * C)) hpb
+  exact sizeCovered_sound hC P h.push (hm.liftPow hC (h.prime p (by simp)) (h.free p (by simp)) hstep)
+    (h.floor_push le_rfl hlo) (h.lower_next hlo) hc.2
+
+lemma scanPow_sound {n m p : ℕ} {ps : List ℕ} (P : Problem n) (h : Rest n m (p :: ps))
+    (hne : ps ≠ []) {reserve : ℕ} (hres : reserve ≤ numProd n ps)
+    {test : ℕ → ℕ → Bool} {fuel e : ℕ} (he : e ≤ n.factorization p)
+    (hc : scanPow test p m (sigma 1 m) reserve fuel (p ^ e) (powSum p e) = true) :
+    test (m * p ^ n.factorization p) (sigma 1 (m * p ^ n.factorization p)) = true := by
+  induction fuel generalizing e with
+  | zero => simp [scanPow] at hc
+  | succ fuel ih =>
+    have hp := h.prime p (by simp)
+    have hdiv := mul_dvd_mul_left m (pow_dvd_pow p he)
+    have hlt := (Nat.le_of_dvd (h.push.m_pos P) hdiv).trans_lt (h.push.m_lt P hne)
+    have hdef := sigma_deficient P.primitive (hdiv.trans h.push.m_dvd) hlt
+    rw [h.sigma_mul_head e] at hdef
+    have hpm := Nat.pow_le_pow_right hp.pos he
+    have hsize : m * p ^ e * reserve < LIMIT :=
+      (Nat.mul_le_mul (Nat.mul_le_mul_left m hpm) hres).trans_lt (h.push.eq_mul ▸ P.size)
+    simp only [scanPow, not_le.mpr hsize, not_le.mpr hdef, decide_false, Bool.or_self,
+      Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true] at hc
+    by_cases hh : e = n.factorization p
+    · rw [← hh, h.sigma_mul_head e]; exact hc.1
+    · apply ih (e := e + 1) (by omega)
+      simpa only [pow_succ, powSum] using hc.2
+
+lemma walkOdd_sound {prune test : ℕ → Bool} {lo i cnt : ℕ} (hi : i < cnt)
+    (hp : ∀ q, lo ≤ q → q ≤ lo + 2 * i → prune q = true → False)
+    (hc : walkOdd prune test cnt lo = true) : test (lo + 2 * i) = true := by
+  induction cnt generalizing lo i with
+  | zero => omega
+  | succ cnt ih =>
+    rw [walkOdd] at hc
+    by_cases hh : test lo = true
+    · rw [if_pos hh] at hc
+      cases i with
+      | zero => simpa using hh
+      | succ i =>
+        rw [show lo + 2 * (i + 1) = lo + 2 + 2 * i by omega] at hp ⊢
+        exact ih (by omega) (fun z hz => hp z (by omega)) hc
+    · rw [if_neg hh] at hc
+      exact (hp lo le_rfl (by omega) hc).elim
+
+lemma scanOdd_sound {prune test : ℕ → Bool} {fuel lo i cnt : ℕ} (hi : i < cnt)
+    (hp : ∀ q, lo ≤ q → q ≤ lo + 2 * i → prune q = true → False)
+    (hc : scanOdd prune test fuel lo cnt = true) : test (lo + 2 * i) = true := by
+  induction fuel generalizing lo i cnt with
+  | zero => simp [scanOdd] at hc
+  | succ fuel ih =>
+    rw [scanOdd, if_neg (fun h => hp lo le_rfl (by omega) h)] at hc
+    split at hc
+    · exact walkOdd_sound hi hp hc
+    · simp only [Bool.and_eq_true] at hc
+      by_cases hleft : i < cnt / 2
+      · exact ih hleft hp hc.1
+      · have heq : lo + 2 * i = (lo + 2 * (cnt / 2)) + 2 * (i - cnt / 2) := by omega
+        rw [heq] at hp ⊢
+        exact ih (by omega) (fun z hz => hp z (by omega)) hc.2
+
+lemma Rest.tailData_one {n m p : ℕ} (P : Problem n) (h : Rest n m [p]) :
+    TailData n m p (n.factorization p) :=
+  ⟨h.prime p (by simp), h.exp p (by simp), h.free p (by simp), by simpa [numProd] using h.eq_mul,
+    P.abundant, P.primitive⟩
+
+lemma dense_k1_fast {C n m q : ℕ} (hC : 1 ≤ C) (P : Problem n) (h : Rest n m [q])
+    (hm : Dense C m) (hgap : 3 * C + 1 ≤ 2 * m - sigma 1 m)
+    (h2m : (3 * C) * (3 * C) ≤ 2 * m) : Dense C n := by
+  have ht := h.tailData_one P
+  have htail : q * (2 * m - sigma 1 m) < 2 * m := ht.tail_gap_lt
+  have hq : q * (3 * C + 1) < 2 * m := (Nat.mul_le_mul_left q hgap).trans_lt htail
+  have hstep : (q + 1) * (3 * C) ≤ 2 * m := by
+    by_cases h3 : 3 * C ≤ q
+    · nlinarith only [hq, h3]
+    · nlinarith only [h2m, h3]
+  exact ht.eq_mul ▸ hm.liftPow hC ht.prime ht.free hstep
+
+lemma dense_k2_fast {C n m p q : ℕ} (hC : 1 ≤ C) (P : Problem n) (h : Rest n m [p, q])
+    (hm : Dense C m) (hstep : (p + 1) * (3 * C) ≤ 2 * m)
+    (hcut : 2 * m + (3 * C + 1) ≤ p * (2 * m - sigma 1 m))
+    (h2m : (3 * C) * (3 * C) ≤ 2 * m) : Dense C n := by
+  have hp := h.prime p (by simp)
+  have ha : 1 ≤ n.factorization p := h.exp p (by simp)
+  set M := m * p ^ n.factorization p
+  set R := sigma 1 M
+  have hM : Dense C M := hm.liftPow hC hp (h.free p (by simp)) hstep
+  have h2M : (3 * C) * (3 * C) ≤ 2 * M :=
+    h2m.trans (Nat.mul_le_mul_left 2 (Nat.le_mul_of_pos_right m (pow_pos hp.pos _)))
+  have hdef : sigma 1 m < 2 * m := h.deficient P (by simp)
+  have hR_eq : R = sigma 1 m * sigma 1 (p ^ n.factorization p) := by
+    rw [show R = sigma 1 (m * p ^ n.factorization p) from rfl, h.sigma_mul_head, powSum_eq_sigma hp]
+  have hratio : sigma 1 (p ^ n.factorization p) * (p - 1) ≤ p ^ n.factorization p * p :=
+    (sigma_prime_pow_mul_pred_lt hp (n.factorization p)).le
+  have hRmul : R * (p - 1) ≤ sigma 1 m * p ^ n.factorization p * p := by
+    rw [hR_eq, mul_assoc]
+    calc sigma 1 m * (sigma 1 (p ^ n.factorization p) * (p - 1))
+        ≤ sigma 1 m * (p ^ n.factorization p * p) := Nat.mul_le_mul_left _ hratio
+      _ = sigma 1 m * p ^ n.factorization p * p := by ring
+  have hpa : p ≤ p ^ n.factorization p := Nat.le_self_pow (by omega) p
+  have hp2 : 2 ≤ p := hp.two_le
+  have hgap : 3 * C + 1 ≤ 2 * M - R := by
+    have hMdef : R < 2 * M := h.push.deficient P (by simp)
+    have hmul : (3 * C + 1) * (p - 1) < (2 * M - R) * (p - 1) := by
+      have h1 : (p : ℤ) * (3 * C + 1) ≤ (p ^ n.factorization p : ℤ) * (3 * C + 1) := by
+        exact_mod_cast Nat.mul_le_mul_right _ hpa
+      have h2 : (p ^ n.factorization p : ℤ) * (2 * m + (3 * C + 1)) ≤
+          (p ^ n.factorization p : ℤ) * (p * (2 * m - sigma 1 m)) := by
+        have := Nat.mul_le_mul_left (p ^ n.factorization p) hcut
+        zify [hdef.le] at this
+        exact this
+      have hR' : (R : ℤ) * (p - 1) ≤ (sigma 1 m : ℤ) * p ^ n.factorization p * p := by
+        zify [show 1 ≤ p by omega] at hRmul
+        exact hRmul
+      have hM_eq : (M : ℤ) = (m : ℤ) * (p ^ n.factorization p : ℤ) := by push_cast [M]; rfl
+      zify [hMdef.le, show 1 ≤ p by omega]
+      rw [hM_eq]
+      nlinarith only [h1, h2, hR']
+    have hpos : 0 < p - 1 := by omega
+    exact le_of_lt (Nat.lt_of_mul_lt_mul_right hmul)
+  exact dense_k1_fast hC P h.push hM hgap h2M
+
+lemma checkLast_sound {C hmax : ℕ} {holes : List ℕ} {n m p lo : ℕ} {done : Bool}
+    (hC : 1 ≤ C) (hhm : ∀ e ∈ holes, e ≤ hmax) (P : Problem n)
+    (h : Rest n m [p]) (hlo : lo ≤ p) (hm : Dense C m)
+    (hdone : done = true → ExcessAdmissible C holes n)
+    (hc : checkLast C holes hmax done lo m (sigma 1 m) = true) :
+    Dense C n ∧ ExcessAdmissible C holes n := by
+  let a := n.factorization p
+  have ht : TailData n m p a := h.tailData_one P
+  let T := sigma 1 m
+  let g := 2 * m - T
+  have hdef : T < 2 * m := h.deficient P (by simp)
+  have hg : 0 < g := by omega
+  have hge : g + T = 2 * m := by omega
+  have htail : p * g < 2 * m := ht.tail_gap_lt
+  have hmul := h.head_mul_le P
+  set hi := min ((2 * m - 1) / g) ((LIMIT - 1) / m) with hhi
+  have hpHi : p ≤ hi := by
+    apply le_min
+    · exact (Nat.le_div_iff_mul_le hg).mpr (by omega)
+    · exact (Nat.le_div_iff_mul_le (h.m_pos P)).mpr (by
+        rw [mul_comm]; exact hmul.trans (Nat.le_sub_one_of_lt P.size))
+  change (if hi < lo then true else _) = true at hc
+  rw [if_neg (not_lt.mpr (hlo.trans hpHi))] at hc
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+  have hstep := (Nat.mul_le_mul_right (3 * C) (Nat.add_le_add_right hpHi 1)).trans hc.1
+  have hd : Dense C n := ht.eq_mul ▸ hm.liftPow hC ht.prime ht.free (by simpa using hstep)
+  refine ⟨hd, ?_⟩
+  cases done with
+  | true => exact hdone rfl
+  | false =>
+    have hh := hc.2
+    simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at hh
+    have hgap : hmax < g := hh.1.1
+    by_cases ha : a = 1
+    · have hn : n = m * p := by rw [ht.eq_mul, ha, pow_one]
+      have hs : sigma 1 n = T * (p + 1) := by
+        have := ht.sigma_eq; rwa [ha, powSum, powSum, one_mul] at this
+      have hab := P.abund; rw [hs, hn] at hab
+      have heq := congrArg (p * ·) hge
+      have hsg : p * g < T := by linarith only [hab, heq]
+      have he : sigma 1 n - 2 * n = T - p * g := by
+        have hident : T * (p + 1) = 2 * (m * p) + (T - p * g) := by
+          linarith only [heq, Nat.sub_add_cancel hsg.le]
+        rw [hs, hn, hident, Nat.add_sub_cancel_left]
+      by_cases hgt : hmax < sigma 1 n - 2 * n
+      · exact excess_of_gt_hmax hhm hgt
+      · right; intro hmem
+        have hpEq : (T - 1) / g = p := by
+          apply le_antisymm
+          · apply Nat.lt_succ_iff.mp
+            apply (Nat.div_lt_iff_lt_mul hg).mpr
+            change T - 1 < (p + 1) * g
+            rw [add_mul, one_mul]; omega
+          · exact (Nat.le_div_iff_mul_le hg).mpr (by omega)
+        have hsz : m * p < LIMIT := hmul.trans_lt P.size
+        have hlin := hh.1.2
+        change (if ((T - 1) / g < lo || LIMIT ≤ m * ((T - 1) / g) ||
+            hmax < T - ((T - 1) / g) * g || holes.all (· != (T - ((T - 1) / g) * g))) then true
+          else !isPrimeB ((T - 1) / g)) = true at hlin
+        rw [hpEq, ← he] at hlin
+        have hall : holes.all (· != (sigma 1 n - 2 * n)) = false := by
+          rw [Bool.eq_false_iff]
+          intro h; exact absurd rfl (bne_iff_ne.mp (List.all_eq_true.mp h _ hmem))
+        simp [not_lt.mpr hlo, not_le.mpr hsz, hgt, hall, isPrimeB_of_prime ht.prime] at hlin
+    · have h2 : 2 ≤ a := by have := ht.exp; omega
+      have hp2 : p ^ 2 ≤ p ^ a := Nat.pow_le_pow_right ht.prime.pos h2
+      have hp_lt : p < p ^ a := by
+        calc p = p * 1 := by simp
+          _ < p * p := Nat.mul_lt_mul_of_pos_left ht.prime.one_lt ht.prime.pos
+          _ = p ^ 2 := (pow_two p).symm
+          _ ≤ p ^ a := hp2
+      have hdvd : m * p ∣ n := by
+        rw [ht.eq_mul]; simpa using mul_dvd_mul_left m (pow_dvd_pow p ht.exp)
+      have hdef' := sigma_deficient P.primitive hdvd (by
+        rw [ht.eq_mul]; exact Nat.mul_lt_mul_of_pos_left hp_lt (h.m_pos P))
+      have hs : sigma 1 (m * p) = T * (p + 1) := by simpa [powSum] using h.sigma_mul_head 1
+      rw [hs] at hdef'
+      have heq := congrArg (p * ·) hge
+      have hsg : T < p * g := by linarith only [hdef', heq]
+      have hpEq : T / g + 1 = p := by
+        apply le_antisymm ((Nat.div_lt_iff_lt_mul hg).mpr hsg)
+        have hh : (p - 1) * g ≤ T := by
+          have : (p - 1) * g + g = p * g := by rw [← Nat.add_one_mul, Nat.sub_add_cancel ht.prime.pos]
+          omega
+        have := (Nat.le_div_iff_mul_le hg).mpr hh; omega
+      have hsz : m * p * p < LIMIT := by
+        have hle : m * p ^ 2 ≤ n := ht.eq_mul ▸ Nat.mul_le_mul_left _ hp2
+        simpa [pow_two, mul_assoc] using hle.trans_lt P.size
+      have hpow := hh.2
+      change (if (T / g + 1 < lo || 2 * m ≤ (T / g + 1) * g || LIMIT ≤ m * (T / g + 1) * (T / g + 1)) then true
+        else if !isPrimeB (T / g + 1) then true else checkPowers holes hmax m T (T / g + 1) 20 2) = true at hpow
+      rw [hpEq] at hpow
+      simp [not_lt.mpr hlo, not_le.mpr htail, not_le.mpr hsz, isPrimeB_of_prime ht.prime] at hpow
+      exact checkPowers_sound hhm ht P.size h2 hpow
+
+lemma checkTail_sound {C bigM hmax : ℕ} {holes : List ℕ} {n : ℕ}
+    (hC : 1 ≤ C) (hbigOk : LIMIT * (3 * C) + bigM * (3 * C) ≤ 2 * bigM * bigM)
+    (hhm : ∀ e ∈ holes, e ≤ hmax) (P : Problem n) :
+    ∀ {ps m lo done}, Rest n m ps → 2 ≤ lo → (∀ p ∈ ps, lo ≤ p) → Dense C m →
+      (done = true → ExcessAdmissible C holes n) →
+      checkTail C bigM holes hmax ps.length done lo m (sigma 1 m) = true →
+      Dense C n ∧ ExcessAdmissible C holes n
+  | [], m, _, done, h, _, _, hm, hd, hc => by
+    have he : n = m := by simpa [numProd] using h.eq_mul
+    simp only [List.length_nil, checkTail] at hc
+    exact ⟨he ▸ hm, hd hc⟩
+  | [p], m, lo, done, h, hlo0, hlo, hm, hd, hc => by
+    have hdef := h.deficient P (by simp)
+    have hdead : ¬ dead 1 lo m (sigma 1 m) = true := fun hh => dead_sound P h hlo0 hlo hh
+    rw [List.length_cons, List.length_nil, checkTail] at hc
+    have hb : ¬ (decide (2 * m ≤ sigma 1 m) || dead 1 lo m (sigma 1 m)) = true := by
+      simp [not_le.mpr hdef, hdead]
+    rw [if_neg hb] at hc
+    by_cases hw : done = true ∧ (bigM ≤ m ∨ (3 * C + 1 ≤ 2 * m - sigma 1 m ∧ (3 * C) * (3 * C) ≤ 2 * m))
+    · rcases hw with ⟨hd1, hbig | ⟨hgap, h2m⟩⟩
+      · exact ⟨h.dense_of_large hC hbigOk P hm hbig, hd hd1⟩
+      · exact ⟨dense_k1_fast hC P h hm hgap h2m, hd hd1⟩
+    · have hwf : (done && (decide (bigM ≤ m) || (decide (3 * C + 1 ≤ 2 * m - sigma 1 m) && decide ((3 * C) * (3 * C) ≤ 2 * m)))) = false := by
+        cases done <;> simp_all
+      simp only [hwf, Bool.false_eq_true, ↓reduceIte] at hc
+      exact checkLast_sound hC hhm P h (hlo p (by simp)) hm hd hc
+  | p :: q :: ps, m, lo, done, h, hlo0, hlo, hm, hd, hc => by
+    let k := (p :: q :: ps).length
+    let T := sigma 1 m
+    let first := oddAtLeast (max lo (T / (2 * m - T) + 1))
+    have hl₁ : lo ≤ first := (le_max_left _ _).trans (oddAtLeast_ge _)
+    have hl₂ : first ≤ p := oddAtLeast_le
+      (max_le (hlo p (by simp)) (h.cut_le P (by simp))) (h.odd p (by simp))
+    have hdef := h.deficient P (by simp)
+    have hdead : ¬ dead k first m T = true :=
+      fun hh => dead_sound P h (hlo0.trans hl₁) (h.all_ge_head hl₂) hh
+    let enough := done || skipExcess holes hmax m T
+    have hEnough : enough = true → ExcessAdmissible C holes n := by
+      intro he; simp only [enough, Bool.or_eq_true] at he
+      rcases he with h1 | h2
+      · exact hd h1
+      · exact skipExcess_sound hhm P h h2
+    rw [List.length_cons, List.length_cons, checkTail, if_neg (not_le.mpr hdef)] at hc
+    change (if dead k first m T then true else _) = true at hc
+    rw [if_neg hdead] at hc
+    change (if enough && (decide (bigM ≤ m) || coverAhead C k first m T) then true else _) = true at hc
+    split at hc
+    · rename_i htest
+      simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at htest
+      obtain ⟨he, hw | hw⟩ := htest
+      · exact ⟨h.dense_of_large hC hbigOk P hm hw, hEnough he⟩
+      · exact ⟨coverAhead_sound hC P h hm hl₂ hw, hEnough he⟩
+    · dsimp only at hc
+      split at hc
+      · rename_i hk2
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hk2
+        obtain ⟨⟨⟨⟨hps0, hen⟩, hb2⟩, hdead2⟩, h2m⟩ := hk2
+        have hpsnil : ps = [] := List.eq_nil_of_length_eq_zero hps0
+        subst hpsnil
+        let bDense := 2 * m / (3 * C)
+        have hpb : p < bDense := by
+          by_contra! hle
+          exact dead_sound P h hb2 (h.all_ge_head hle) hdead2
+        have hstepP : (p + 1) * (3 * C) ≤ 2 * m := cap_lift (rfl : bDense = 2 * m / (3 * C)) hpb
+        let cut := (2 * m + 3 * C) / (2 * m - T)
+        by_cases hpcut : cut < p
+        · have hcutIneq : 2 * m + (3 * C + 1) ≤ p * (2 * m - T) := by
+            have := (Nat.div_lt_iff_lt_mul (by omega : 0 < 2 * m - T)).mp hpcut
+            omega
+          exact ⟨dense_k2_fast hC P h hm hstepP hcutIneq h2m, hEnough hen⟩
+        · have hp_le_cut : p ≤ cut := not_lt.mp hpcut
+          have hcut_ge_first : ¬ cut < first := not_lt.mpr (hl₂.trans hp_le_cut)
+          change (if cut < first then true else _) = true at hc
+          rw [if_neg hcut_ge_first] at hc
+          have hpI : ∃ i, p = first + 2 * i := by
+            obtain ⟨a, ha⟩ := h.odd p (by simp)
+            obtain ⟨b, hb⟩ := oddAtLeast_odd (max lo (T / (2 * m - T) + 1))
+            exact ⟨a - b, by change first = 2 * b + 1 at hb; omega⟩
+          obtain ⟨i, hi⟩ := hpI
+          have hi' : i < (cut - first) / 2 + 1 := by omega
+          have hpDead (z : ℕ) (hz₀ : first ≤ z) (hz : z ≤ first + 2 * i)
+              (ht : dead 2 z m T = true) : False :=
+            dead_sound P h ((hlo0.trans hl₁).trans hz₀) (h.all_ge_head (hi ▸ hz)) ht
+          have ht := scanOdd_sound hi' hpDead hc
+          rw [← hi] at ht
+          have hp := h.prime p (by simp)
+          simp only [isPrimeB_of_prime hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+            Bool.and_eq_true, decide_eq_true_eq] at ht
+          have hnext := h.lower_next (lo := p) le_rfl
+          have hres := h.push.tailOddNum hnext
+          have hpw := scanPow_sound P h (by simp) hres (e := 1) (h.exp p (by simp))
+            (by simpa [powSum] using ht.2)
+          exact checkTail_sound hC hbigOk hhm P h.push (by omega) hnext
+            (hm.liftPow hC hp (h.free p (by simp)) ht.1) hEnough hpw
+      · let test := fun z =>
+          if !isPrimeB z then true else
+            decide ((z + 1) * (3 * C) ≤ 2 * m) &&
+              scanPow (checkTail C bigM holes hmax (q :: ps).length enough (z + 2)) z m T
+                (oddNum (q :: ps).length (z + 2)) 20 z (z + 1)
+        change scanOdd (fun z => dead k z m T) test 64 first ((scanCap k m T - first) / 2 + 1) = true at hc
+        have hpI : ∃ i, p = first + 2 * i := by
+          obtain ⟨a, ha⟩ := h.odd p (by simp)
+          obtain ⟨b, hb⟩ := oddAtLeast_odd (max lo (T / (2 * m - T) + 1))
+          exact ⟨a - b, by change first = 2 * b + 1 at hb; omega⟩
+        obtain ⟨i, hi⟩ := hpI
+        have hupper := h.head_upper P
+        have hi' : i < (scanCap k m T - first) / 2 + 1 := by
+          change p ≤ scanCap k m T at hupper; omega
+        have hpDead (z : ℕ) (hz₀ : first ≤ z) (hz : z ≤ first + 2 * i)
+            (ht : dead k z m T = true) : False :=
+          dead_sound P h ((hlo0.trans hl₁).trans hz₀) (h.all_ge_head (hi ▸ hz)) ht
+        have ht := scanOdd_sound hi' hpDead hc
+        rw [← hi] at ht
+        have hp := h.prime p (by simp)
+        simp only [test, isPrimeB_of_prime hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+          Bool.and_eq_true, decide_eq_true_eq] at ht
+        have hnext := h.lower_next (lo := p) le_rfl
+        have hres := h.push.tailOddNum hnext
+        have hpw := scanPow_sound P h (by simp) hres (e := 1) (h.exp p (by simp))
+          (by simpa [powSum] using ht.2)
+        exact checkTail_sound hC hbigOk hhm P h.push (by omega) hnext
+          (hm.liftPow hC hp (h.free p (by simp)) ht.1) hEnough hpw
+
+-- Pair-list factorization bridge and branch certificate.
+
+def holesB : List ℕ := [2, 5, 6, 14, 15, 23]
+def bigMB : ℕ := 189737659610
+
+def checkHolesB (C hmax : ℕ) (holes : List ℕ) : Bool :=
+  let M := baseNumberB
+  let ds := baseDivsB.filter (· < C)
+  strictlyInc ds &&
+    ds.all (fun x => M % x == 0 && decide (x < M)) &&
+    holes.all (fun e => decide (e ≤ hmax)) &&
+    (List.range' 1 (C - 1)).all (fun x => decide (x ∈ holes) || (subsetMask ds).testBit x)
+
+lemma checkHolesB_hmax {C hmax : ℕ} {holes : List ℕ}
+    (hc : checkHolesB C hmax holes = true) : ∀ e ∈ holes, e ≤ hmax := by
+  simp only [checkHolesB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hc
+  exact hc.1.2
+
+lemma smallPseudoB {C hmax n : ℕ} {holes : List ℕ} (P : Problem n)
+    (hc : checkHolesB C hmax holes = true)
+    (hd : baseNumberB ∣ n)
+    (he : sigma 1 n - 2 * n < C) (hmem : sigma 1 n - 2 * n ∉ holes) : n.Pseudoperfect := by
+  set M := baseNumberB with hM
+  set ds := baseDivsB.filter (· < C) with hds
+  let e := sigma 1 n - 2 * n
+  have he₀ : 1 ≤ e := by have := P.abund; omega
+  have her : e ∈ List.range' 1 (C - 1) := List.mem_range'_1.mpr ⟨he₀, by omega⟩
+  simp only [checkHolesB, ← hM, ← hds, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
+    decide_eq_true_eq, beq_iff_eq] at hc
+  have hbits := (hc.2 e her).resolve_left hmem
+  obtain ⟨A, hA, hsum⟩ := subsetSum_of_testBit (strictlyInc_nodup hc.1.1.1) hbits
+  refine pseudoperfect_of_excess_subset P.abundant (t := A) ?_ hsum
+  intro x hx
+  have hxx := hc.1.1.2 x (List.mem_toFinset.mp (hA hx))
+  exact Nat.mem_properDivisors.mpr ⟨(Nat.dvd_of_mod_eq_zero hxx.1).trans hd,
+    hxx.2.trans_le (Nat.le_of_dvd P.abundant.pos hd)⟩
+
+lemma prod_pairs_pos {L : List (ℕ × ℕ)} (hp : ∀ x ∈ L, x.1.Prime) :
+    0 < (L.map (fun (p, e) => p ^ e : ℕ × ℕ → ℕ)).prod := by
+  induction L with
+  | nil => simp
+  | cons a L ih =>
+    simp only [List.map_cons, List.prod_cons]
+    exact Nat.mul_pos (pow_pos (hp a (by simp)).pos _) (ih fun x hx => hp x (by simp [hx]))
+
+lemma not_dvd_prod_pairs {p : ℕ} (hp : p.Prime) {L : List (ℕ × ℕ)}
+    (hpr : ∀ x ∈ L, x.1.Prime) (hlt : ∀ x ∈ L, p < x.1) :
+    ¬ p ∣ (L.map fun (q, e) => q ^ e).prod := by
+  induction L with
+  | nil => simpa using hp.not_dvd_one
+  | cons a L ih =>
+    intro h
+    simp only [List.map_cons, List.prod_cons] at h
+    rcases hp.dvd_mul.mp h with hd | hd
+    · have heq := (Nat.prime_dvd_prime_iff_eq hp (hpr a (by simp))).mp (hp.dvd_of_dvd_pow hd)
+      exact (hlt a (by simp)).ne heq
+    · exact ih (fun x hx => hpr x (by simp [hx])) (fun x hx => hlt x (by simp [hx])) hd
+
+lemma factorization_prod_pairs {L : List (ℕ × ℕ)}
+    (hpr : ∀ x ∈ L, x.1.Prime) (hpair : L.Pairwise (fun x y => x.1 < y.1))
+    {p e : ℕ} (hmem : (p, e) ∈ L) :
+    ((L.map (fun (q, f) => q ^ f : ℕ × ℕ → ℕ)).prod).factorization p = e := by
+  induction L with
+  | nil => simp at hmem
+  | cons a L ih =>
+    rcases a with ⟨q, f⟩
+    have ha := hpr (q, f) (by simp)
+    have hLpr : ∀ x ∈ L, x.1.Prime := fun x hx => hpr x (by simp [hx])
+    have hp_cons := List.pairwise_cons.mp hpair
+    have hpos1 : q ^ f ≠ 0 := (pow_pos ha.pos _).ne'
+    have hpos2 : (L.map (fun (q, f) => q ^ f : ℕ × ℕ → ℕ)).prod ≠ 0 := (prod_pairs_pos hLpr).ne'
+    rw [List.map_cons, List.prod_cons, Nat.factorization_mul hpos1 hpos2, Finsupp.add_apply,
+      ha.factorization_pow, Finsupp.single_apply]
+    rcases List.mem_cons.mp hmem with hEq | hmem'
+    · simp only [Prod.mk.injEq] at hEq
+      obtain ⟨rfl, rfl⟩ := hEq
+      have hnd : ¬ p ∣ (L.map (fun (q, f) => q ^ f : ℕ × ℕ → ℕ)).prod :=
+        not_dvd_prod_pairs ha hLpr hp_cons.1
+      rw [if_pos rfl, Nat.factorization_eq_zero_of_not_dvd hnd, add_zero]
+    · have hne : q ≠ p := (hp_cons.1 (p, e) hmem').ne
+      rw [if_neg hne, zero_add]
+      exact ih hLpr hp_cons.2 hmem'
+
+lemma rest_of_pairs {e0 : ℕ} {rest : List (ℕ × ℕ)}
+    (hall : ∀ x ∈ (3, e0) :: rest, x.1.Prime ∧ Odd x.1 ∧ 1 ≤ x.2)
+    (hpair : ((3, e0) :: rest).Pairwise (fun x y => x.1 < y.1)) :
+    let n := (((3, e0) :: rest).map fun (p, e) => p ^ e).prod
+    n.factorization 3 = e0 ∧ Rest n (3 ^ e0) (rest.map Prod.fst) := by
+  intro n
+  have hpr : ∀ x ∈ (3, e0) :: rest, x.1.Prime := fun x hx => (hall x hx).1
+  have hfac : ∀ x ∈ (3, e0) :: rest, n.factorization x.1 = x.2 := fun x hx =>
+    factorization_prod_pairs hpr hpair hx
+  have h3 : n.factorization 3 = e0 := hfac (3, e0) (by simp)
+  have hpc := List.pairwise_cons.mp hpair
+  refine ⟨h3, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact List.pairwise_map.mpr hpc.2
+  · intro p hp
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+    exact (hall x (by simp [hx])).1
+  · intro p hp
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+    exact (hall x (by simp [hx])).2.1
+  · intro p hp
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+    rw [hfac x (by simp [hx])]
+    exact (hall x (by simp [hx])).2.2
+  · intro p hp hd
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+    have hpx := (hall x (by simp [hx])).1
+    have heq := (Nat.prime_dvd_prime_iff_eq hpx Nat.prime_three).mp (hpx.dvd_of_dvd_pow hd)
+    exact (hpc.1 x hx).ne heq.symm
+  · have hmap : (rest.map Prod.fst).map (fun p => p ^ n.factorization p) =
+        rest.map (fun (p, e) => p ^ e) := by
+      rw [List.map_map]
+      apply List.map_congr_left
+      intro x hx
+      simp only [Function.comp_apply, hfac x (by simp [hx])]
+    change n = 3 ^ e0 * numProd n (rest.map Prod.fst)
+    rw [numProd, hmap]
+    simp [n]
+
+private lemma rest_of_pairs_one {L : List (ℕ × ℕ)}
+    (hall : ∀ x ∈ L, x.1.Prime ∧ Odd x.1 ∧ 1 ≤ x.2)
+    (hpair : L.Pairwise (fun x y => x.1 < y.1)) :
+    let n := (L.map fun (p, e) => p ^ e).prod
+    (∀ x ∈ L, n.factorization x.1 = x.2) ∧ Rest n 1 (L.map Prod.fst) := by
+  intro n
+  have hpr : ∀ x ∈ L, x.1.Prime := fun x hx => (hall x hx).1
+  have hfac : ∀ x ∈ L, n.factorization x.1 = x.2 := fun x hx =>
+    factorization_prod_pairs hpr hpair hx
+  refine ⟨hfac, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact List.pairwise_map.mpr hpair
+  · intro p hp
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+    exact (hall x hx).1
+  · intro p hp
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+    exact (hall x hx).2.1
+  · intro p hp
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+    rw [hfac x hx]
+    exact (hall x hx).2.2
+  · intro p hp hd
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+    exact (hall x hx).1.not_dvd_one hd
+  · have hmap : (L.map Prod.fst).map (fun p => p ^ n.factorization p) =
+        L.map (fun (p, e) => p ^ e) := by
+      rw [List.map_map]
+      apply List.map_congr_left
+      intro x hx
+      simp only [Function.comp_apply, hfac x hx]
+    change n = 1 * numProd n (L.map Prod.fst)
+    rw [one_mul, numProd, hmap]
+
+private lemma baseB_ok : checkBaseB 24 43 8 = true := by decide +kernel
+private lemma holesB_ok : checkHolesB 24 23 holesB = true := by decide +kernel
+private lemma bigMB_ok : LIMIT * (3 * 24) + bigMB * (3 * 24) ≤ 2 * bigMB * bigMB := by decide +kernel
+
+def checkMain : Bool :=
+  let resv := oddNum 4 45
+  ((fun m T => ((fun m T => scanPow ((fun m T => ((fun m T => scanPow ((fun m T => scanPow (checkTail 24 bigMB holesB 23 4 false 45) 43 m T (resv) 20 43 44)) 19 m T (43 * resv) 20 19 20)) (m * 289) (T * 307))) 7 m T (289 * (19 * (43 * resv))) 20 7 8)) (m * 81) (T * 121))) 1 1
+
+private lemma certMain : checkMain = true := by decide +kernel
+
+private lemma exact_step {n m p e pe ps : ℕ} {qs : List ℕ} {test : ℕ → ℕ → Bool}
+    (h : Rest n m (p :: qs)) (he : n.factorization p = e)
+    (hpe : p ^ e = pe) (hps : powSum p e = ps)
+    (hc : test (m * pe) (sigma 1 m * ps) = true) :
+    test (m * p ^ n.factorization p) (sigma 1 (m * p ^ n.factorization p)) = true := by
+  rw [h.sigma_mul_head, he, hpe, hps]
+  exact hc
+
+private lemma pow_eq_pow_mul {p a e : ℕ} (h : a ≤ e) : p ^ e = p ^ a * p ^ (e - a) := by
+  rw [← pow_add, Nat.add_sub_of_le h]
+
+private lemma dense_main {e0 e1 e2 e3 e4 : ℕ} (he0 : 4 ≤ e0) (he1 : 1 ≤ e1) (he2 : 2 ≤ e2) :
+    Dense 24 (1 * 3 ^ e0 * 7 ^ e1 * 17 ^ e2 * 19 ^ e3 * 43 ^ e4) := by
+  obtain ⟨A, hCP, hcover, hbase⟩ := baseSeedB baseB_ok
+  have hx0 := extend_pow (by decide : 1 ≤ 24) (p := 3) (by decide) (by decide) hbase (e0 - 4)
+  have hx1 := extend_pow (by decide : 1 ≤ 24) (p := 7) (by decide) (by decide) hx0 (e1 - 1)
+  have hx2 := extend_pow (by decide : 1 ≤ 24) (p := 17) (by decide) (by decide) hx1 (e2 - 2)
+  have hx3 := extend_pow (by decide : 1 ≤ 24) (p := 19) (by decide) (by decide) hx2 e3
+  have hx4 := extend_pow (by decide : 1 ≤ 24) (p := 43) (by decide) (by decide) hx3 e4
+  have heq : baseNumberB * 3 ^ (e0 - 4) * 7 ^ (e1 - 1) * 17 ^ (e2 - 2) * 19 ^ e3 * 43 ^ e4 = 1 * 3 ^ e0 * 7 ^ e1 * 17 ^ e2 * 19 ^ e3 * 43 ^ e4 := by
+    calc _ = (3 ^ 4 * 3 ^ (e0 - 4)) * (7 ^ 1 * 7 ^ (e1 - 1)) * (17 ^ 2 * 17 ^ (e2 - 2)) * 19 ^ e3 * 43 ^ e4 := by unfold baseNumberB; ring
+      _ = _ := by rw [← pow_eq_pow_mul (a := 4) (by omega : 4 ≤ e0), ← pow_eq_pow_mul (a := 1) (by omega : 1 ≤ e1), ← pow_eq_pow_mul (a := 2) (by omega : 2 ≤ e2)]; ring
+  exact heq ▸ hx4.dense hCP hcover
+
+private lemma solve_main {n q1 q2 q3 q4 : ℕ} (P : Problem n)
+    (he0 : n.factorization 3 = 4) (he1 : 1 ≤ n.factorization 7) (he2 : n.factorization 17 = 2) (he3 : 1 ≤ n.factorization 19) (he4 : 1 ≤ n.factorization 43)
+    (h : Rest n 1 [3, 7, 17, 19, 43, q1, q2, q3, q4])
+    (hlo : ∀ q ∈ [q1, q2, q3, q4], 45 ≤ q) : n.Pseudoperfect := by
+  have h0 := h
+  have h1 := h0.push
+  have h2 := h1.push
+  have h3 := h2.push
+  have h4 := h3.push
+  have h5 := h4.push
+  have hB5 : oddNum 4 45 ≤ numProd n [q1, q2, q3, q4] := h5.tailOddNum hlo
+  have hB4 : 43 * oddNum 4 45 ≤ numProd n [43, q1, q2, q3, q4] :=
+    Nat.mul_le_mul (by calc (43 : ℕ) = 43 ^ 1 := by decide
+      _ ≤ 43 ^ n.factorization 43 := Nat.pow_le_pow_right (by decide : 0 < 43) (by omega : 1 ≤ n.factorization 43)) hB5
+  have hB3 : 19 * (43 * oddNum 4 45) ≤ numProd n [19, 43, q1, q2, q3, q4] :=
+    Nat.mul_le_mul (by calc (19 : ℕ) = 19 ^ 1 := by decide
+      _ ≤ 19 ^ n.factorization 19 := Nat.pow_le_pow_right (by decide : 0 < 19) (by omega : 1 ≤ n.factorization 19)) hB4
+  have hB2 : 289 * (19 * (43 * oddNum 4 45)) ≤ numProd n [17, 19, 43, q1, q2, q3, q4] :=
+    Nat.mul_le_mul (by calc (289 : ℕ) = 17 ^ 2 := by decide
+      _ ≤ 17 ^ n.factorization 17 := Nat.pow_le_pow_right (by decide : 0 < 17) (by omega : 2 ≤ n.factorization 17)) hB3
+  have hc0 : checkMain = true := certMain
+  unfold checkMain at hc0; dsimp only at hc0
+  have hsig1 : sigma 1 1 = 1 := by decide
+  have hc1 := exact_step (test := (fun m T => scanPow ((fun m T => ((fun m T => scanPow ((fun m T => scanPow (checkTail 24 bigMB holesB 23 4 false 45) 43 m T (oddNum 4 45) 20 43 44)) 19 m T (43 * oddNum 4 45) 20 19 20)) (m * 289) (T * 307))) 7 m T (289 * (19 * (43 * oddNum 4 45))) 20 7 8)) h0 he0 (by decide : 3 ^ 4 = 81) (by decide : powSum 3 4 = 121) (by rw [hsig1]; exact hc0)
+  have hc2 := scanPow_sound P h1 (by simp) hB2 (e := 1) (by omega : 1 ≤ n.factorization 7) (by
+    have hpe : 7 ^ 1 = 7 := by decide
+    have hps : powSum 7 1 = 8 := by decide
+    rw [hpe, hps]; exact hc1)
+  have hc3 := exact_step (test := (fun m T => scanPow ((fun m T => scanPow (checkTail 24 bigMB holesB 23 4 false 45) 43 m T (oddNum 4 45) 20 43 44)) 19 m T (43 * oddNum 4 45) 20 19 20)) h2 he2 (by decide : 17 ^ 2 = 289) (by decide : powSum 17 2 = 307) (by exact hc2)
+  have hc4 := scanPow_sound P h3 (by simp) hB4 (e := 1) (by omega : 1 ≤ n.factorization 19) (by
+    have hpe : 19 ^ 1 = 19 := by decide
+    have hps : powSum 19 1 = 20 := by decide
+    rw [hpe, hps]; exact hc3)
+  have hc5 := scanPow_sound P h4 (by simp) hB5 (e := 1) (by omega : 1 ≤ n.factorization 43) (by
+    have hpe : 43 ^ 1 = 43 := by decide
+    have hps : powSum 43 1 = 44 := by decide
+    rw [hpe, hps]; exact hc4)
+  have hden : Dense 24 (1 * 3 ^ n.factorization 3 * 7 ^ n.factorization 7 * 17 ^ n.factorization 17 * 19 ^ n.factorization 19 * 43 ^ n.factorization 43) := dense_main (by omega : 4 ≤ n.factorization 3) (by omega : 1 ≤ n.factorization 7) (by omega : 2 ≤ n.factorization 17)
+  obtain ⟨hD, hE⟩ := checkTail_sound (done := false) (by decide : 1 ≤ 24) bigMB_ok (checkHolesB_hmax holesB_ok)
+    P h5 (by decide) hlo hden (by simp) (by simpa only [List.length_cons, List.length_nil] using hc5)
+  rcases hE with he | he
+  · exact hD.toPseudo P (by omega) he
+  · by_cases hlarge : 24 ≤ sigma 1 n - 2 * n
+    · exact hD.toPseudo P (by omega) hlarge
+    · have hdiv : baseNumberB ∣ 1 * 3 ^ n.factorization 3 * 7 ^ n.factorization 7 * 17 ^ n.factorization 17 * 19 ^ n.factorization 19 * 43 ^ n.factorization 43 := by
+        unfold baseNumberB
+        exact (dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (Nat.mul_dvd_mul (Nat.mul_dvd_mul (by rw [one_mul]; exact pow_dvd_pow 3 (by omega : 4 ≤ n.factorization 3)) (pow_dvd_pow 7 (by omega : 1 ≤ n.factorization 7))) (pow_dvd_pow 17 (by omega : 2 ≤ n.factorization 17))) _) _)
+      exact smallPseudoB P holesB_ok (hdiv.trans h5.m_dvd) (not_le.mp hlarge) he
+
+end OMA.OddWeirdD_T17_3p4_7_17s_19_43
+
+open OMA.OddWeirdD_T17_3p4_7_17s_19_43 in
 theorem OMA.solution : OMA.R_Erdos470_erdos_470_variants_odd_weird_10_pow_21_R1_H1_R2_H3_R1_H4_R2_H4_R1_H2_R1_H4_R1_H4_R1_H4_R1_H4_R1_H3_R1_H2_R1_H1_R3_H2_R1_H3_R1_H2_R1_H1_R1_H2_R1.H1 := by
-  intro xs ys h
-  obtain ⟨slots,tail,len⟩ := h
-  obtain ⟨⟨p,i⟩,⟨q,j⟩,⟨r,k⟩,⟨s,l⟩,rfl⟩ := List.length_eq_four.mp len
-  rcases tail with ⟨hp,_,pp,_,hi,hq,_,pq,_,hj,hr,_,pr,_,hk,hs,_,ps,_,hl,_⟩
-  cases slots
-  rename_i h₁ slots
-  cases slots
-  rename_i h₂ slots
-  cases slots
-  rename_i h₃ slots
-  cases slots
-  rename_i h₄ slots
-  cases slots
-  rename_i h₅ slots
-  cases slots
-  intro _
-  simp only [List.cons_append,List.nil_append,List.map_cons,List.map_nil,List.prod_cons,
-    List.prod_nil,mul_one,← h₁.2.1,← h₂.2.1,← h₃.2.1,← h₄.2.1,← h₅.2.1,
-    ← h₁.2.2.2 rfl,← h₃.2.2.2 rfl]
-  exact no_weird pp pq pr ps hp (by omega) (by omega) (by omega)
-    h₂.2.2.1 h₄.2.2.1 h₅.2.2.1 hi hj hk hl rfl
+  unfold OMA.R_Erdos470_erdos_470_variants_odd_weird_10_pow_21_R1_H1_R2_H3_R1_H4_R2_H4_R1_H2_R1_H4_R1_H4_R1_H4_R1_H4_R1_H3_R1_H2_R1_H1_R3_H2_R1_H3_R1_H2_R1_H1_R1_H2_R1.H1
+  dsimp only
+  intro xs ys ⟨hslots, hfold, hlen⟩ ⟨hpr, hpair⟩ hnlt hweird hprim
+  rcases xs with _ | ⟨⟨a0, e0⟩, _ | ⟨⟨a1, e1⟩, _ | ⟨⟨a2, e2⟩, _ | ⟨⟨a3, e3⟩, _ | ⟨⟨a4, e4⟩, _ | ⟨xx, xs⟩⟩⟩⟩⟩⟩ <;>
+    simp at hslots
+  obtain ⟨⟨_, rfl, _, he0⟩, ⟨_, rfl, he1⟩, ⟨_, rfl, _, he2⟩, ⟨_, rfl, he3⟩, ⟨_, rfl, he4⟩⟩ := hslots
+  have he0' : e0 = 4 := he0.symm
+  have he2' : e2 = 2 := he2.symm
+  rcases ys with _ | ⟨⟨q1, f1⟩, _ | ⟨⟨q2, f2⟩, _ | ⟨⟨q3, f3⟩, _ | ⟨⟨q4, f4⟩, _ | ⟨yx, ys⟩⟩⟩⟩⟩ <;>
+    simp at hlen
+  simp only [List.foldr_cons, List.foldr_nil] at hfold
+  obtain ⟨hq1_ge, hq1_gt2, hq1_pr, hq1_odd, hf1, hq2_ge, hq2_gt2, hq2_pr, hq2_odd, hf2, hq3_ge, hq3_gt2, hq3_pr, hq3_odd, hf3, hq4_ge, hq4_gt2, hq4_pr, hq4_odd, hf4, _⟩ := hfold
+  let L : List (ℕ × ℕ) := [(3, e0), (7, e1), (17, e2), (19, e3), (43, e4), (q1, f1), (q2, f2), (q3, f3), (q4, f4)]
+  have hall : ∀ x ∈ L, x.1.Prime ∧ Odd x.1 ∧ 1 ≤ x.2 := by
+    intro x hx
+    simp only [L, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact ⟨Nat.prime_three, ⟨1, rfl⟩, by omega⟩
+    · exact ⟨show Nat.Prime 7 by decide, ⟨3, rfl⟩, by omega⟩
+    · exact ⟨show Nat.Prime 17 by decide, ⟨8, rfl⟩, by omega⟩
+    · exact ⟨show Nat.Prime 19 by decide, ⟨9, rfl⟩, by omega⟩
+    · exact ⟨show Nat.Prime 43 by decide, ⟨21, rfl⟩, by omega⟩
+    · exact ⟨hq1_pr, hq1_odd, by omega⟩
+    · exact ⟨hq2_pr, hq2_odd, by omega⟩
+    · exact ⟨hq3_pr, hq3_odd, by omega⟩
+    · exact ⟨hq4_pr, hq4_odd, by omega⟩
+  have hpairL : L.Pairwise (fun x y => x.1 < y.1) := by simpa [L] using hpair
+  obtain ⟨hfac, hrest⟩ := rest_of_pairs_one hall hpairL
+  have hfac0 : ((L.map (fun (p, e) => p ^ e : ℕ × ℕ → ℕ)).prod).factorization 3 = e0 := hfac (3, e0) (by simp [L])
+  have hfac1 : ((L.map (fun (p, e) => p ^ e : ℕ × ℕ → ℕ)).prod).factorization 7 = e1 := hfac (7, e1) (by simp [L])
+  have hfac2 : ((L.map (fun (p, e) => p ^ e : ℕ × ℕ → ℕ)).prod).factorization 17 = e2 := hfac (17, e2) (by simp [L])
+  have hfac3 : ((L.map (fun (p, e) => p ^ e : ℕ × ℕ → ℕ)).prod).factorization 19 = e3 := hfac (19, e3) (by simp [L])
+  have hfac4 : ((L.map (fun (p, e) => p ^ e : ℕ × ℕ → ℕ)).prod).factorization 43 = e4 := hfac (43, e4) (by simp [L])
+  have hP : Problem ((L.map (fun (p, e) => p ^ e : ℕ × ℕ → ℕ)).prod) := ⟨hnlt, hweird.1, hprim⟩
+  have hlo : ∀ q ∈ [q1, q2, q3, q4], 45 ≤ q := by
+    intro q hq; simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl <;> omega
+  exact hweird.2 (show ((L.map (fun (p, e) => p ^ e : ℕ × ℕ → ℕ)).prod).Pseudoperfect from
+    solve_main hP (by rw [hfac0]; exact he0') (by rw [hfac1]; exact he1) (by rw [hfac2]; exact he2') (by rw [hfac3]; exact he3) (by rw [hfac4]; exact he4) (by simpa [L] using hrest) hlo)
+
+end
+end

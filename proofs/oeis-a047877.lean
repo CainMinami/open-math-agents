@@ -18,27 +18,10 @@ private lemma km_swap {i j i' j' : ℕ} (h : KnightMove (i', j') (i, j)) :
   simp only [KnightMove] at h ⊢
   exact h.symm.imp And.symm And.symm
 
-private lemma lip1 (i j : ℕ) : f (i + 1) (j + 2) ≤ f i j + 1 := by dsimp [f]; split_ifs <;> omega
-private lemma lip2 (i j : ℕ) : f i j ≤ f (i + 1) (j + 2) + 1 := by dsimp [f]; split_ifs <;> omega
-private lemma lip3 (i j : ℕ) : f (i + 1) j ≤ f i (j + 2) + 1 := by dsimp [f]; split_ifs <;> omega
-private lemma lip4 (i j : ℕ) : f i (j + 2) ≤ f (i + 1) j + 1 := by dsimp [f]; split_ifs <;> omega
-
+set_option maxHeartbeats 2000000 in
 private lemma f_lip {i j i' j' : ℕ} (h : KnightMove (i, j) (i', j')) : f i' j' ≤ f i j + 1 := by
   simp only [KnightMove] at h
-  have hc : ((i' = i + 1 ∨ i = i' + 1) ∧ (j' = j + 2 ∨ j = j' + 2)) ∨
-            ((i' = i + 2 ∨ i = i' + 2) ∧ (j' = j + 1 ∨ j = j' + 1)) := by
-    rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · left; constructor <;> omega
-    · right; constructor <;> omega
-  rcases hc with ⟨h1 | h1, h2 | h2⟩ | ⟨h1 | h1, h2 | h2⟩ <;> subst h1 <;> subst h2
-  · exact lip1 _ _
-  · exact lip3 _ _
-  · exact lip4 _ _
-  · exact lip2 _ _
-  · rw [f_symm (i + 2), f_symm i]; exact lip1 j i
-  · rw [f_symm (i + 2), f_symm i]; exact lip4 j' i
-  · rw [f_symm i', f_symm (i' + 2)]; exact lip3 j i'
-  · rw [f_symm i', f_symm (i' + 2)]; exact lip2 j' i'
+  dsimp [f]; split_ifs <;> omega
 
 private lemma lower : ∀ (k : ℕ) (p : ℕ × ℕ), Reachable k p → f p.1 p.2 ≤ k
   | 0, _, h => by subst h; decide
@@ -147,64 +130,34 @@ private lemma F_step (n : ℕ) (hn : 5 ≤ n) :
     show (c + 1) * (c + 2) = c * (c + 1) + 2 * (c + 1) by ring]
   generalize c * (c + 1) = P; omega
 
-private lemma recurrence (n : ℕ) (hn : 14 < n) :
-    a n = 2 * a (n - 3) + a (n - 4) - a (n - 6) - 2 * a (n - 7) + a (n - 10) := by
-  have hF : (F n : ℤ) = 2 * F (n - 3) + F (n - 4) - F (n - 6) - 2 * F (n - 7) + F (n - 10) := by
-    obtain ⟨k, rfl⟩ : ∃ k, n = k + 10 := ⟨n - 10, by omega⟩
-    have h1 := F_step k (by omega)
-    have h2 : F (k + 6) = F (k + 3) + (4 * (k + 3) + 8 - 2 * ((k + 3) / 3) - 4 * ((k + 6) / 4)) := by
-      simpa [show k + 3 + 3 = k + 6 by omega] using F_step (k + 3) (by omega)
-    have h3 : F (k + 7) = F (k + 4) + (4 * (k + 4) + 8 - 2 * ((k + 4) / 3) - 4 * ((k + 7) / 4)) := by
-      simpa [show k + 4 + 3 = k + 7 by omega] using F_step (k + 4) (by omega)
-    have h4 : F (k + 10) = F (k + 7) + (4 * (k + 7) + 8 - 2 * ((k + 7) / 3) - 4 * ((k + 10) / 4)) := by
-      simpa [show k + 7 + 3 = k + 10 by omega] using F_step (k + 7) (by omega)
-    rw [show k + 10 - 3 = k + 7 by omega, show k + 10 - 4 = k + 6 by omega,
-      show k + 10 - 6 = k + 4 by omega, show k + 10 - 7 = k + 3 by omega,
-      show k + 10 - 10 = k by omega]
-    omega
-  have hq : (F n : ℚ) = 2 * F (n - 3) + F (n - 4) - F (n - 6) - 2 * F (n - 7) + F (n - 10) := by
-    exact_mod_cast hF
-  simp only [a_eq_F, hq]; ring
-
-private def nc (n : ℕ) : ℤ :=
-  match n with
-  | 1 => -3 | 2 => -4 | 3 => -4 | 5 => 2 | 6 => 1 | 7 => -1
-  | 8 => -4 | 9 => -2 | 10 => -1 | 12 => 1 | 14 => 1 | _ => 0
-
-private def lhsF (n : ℕ) : ℤ :=
-  (if 10 ≤ n then F (n - 10) else 0) - 2 * (if 7 ≤ n then F (n - 7) else 0) -
-  (if 6 ≤ n then F (n - 6) else 0) + (if 4 ≤ n then F (n - 4) else 0) +
-  2 * (if 3 ≤ n then F (n - 3) else 0) - F n
-
-private lemma init_check : ∀ n : Fin 15, lhsF n.1 = 2 * nc n.1 := by decide +kernel
-
-open PowerSeries in
-private lemma gf :
-    PowerSeries.mk a * (X ^ 10 - 2 * X ^ 7 - X ^ 6 + X ^ 4 + 2 * X ^ 3 - 1) =
-      X * (X ^ 13 + X ^ 11 - X ^ 9 - 2 * X ^ 8 - 4 * X ^ 7 - X ^ 6 + X ^ 5 + 2 * X ^ 4
-        - 4 * X ^ 2 - 4 * X - 3) := by
-  have el : PowerSeries.mk a * (X ^ 10 - 2 * X ^ 7 - X ^ 6 + X ^ 4 + 2 * X ^ 3 - 1) =
-      PowerSeries.mk a * X ^ 10 - C (2 : ℚ) * (PowerSeries.mk a * X ^ 7) - PowerSeries.mk a * X ^ 6
-        + PowerSeries.mk a * X ^ 4 + C (2 : ℚ) * (PowerSeries.mk a * X ^ 3) - PowerSeries.mk a := by
-    simp only [map_ofNat]; ring
-  have er : (X * (X ^ 13 + X ^ 11 - X ^ 9 - 2 * X ^ 8 - 4 * X ^ 7 - X ^ 6 + X ^ 5 + 2 * X ^ 4
-        - 4 * X ^ 2 - 4 * X - 3) : PowerSeries ℚ) =
-      X ^ 14 + X ^ 12 - X ^ 10 - C (2 : ℚ) * X ^ 9 - C (4 : ℚ) * X ^ 8 - X ^ 7 + X ^ 6
-        + C (2 : ℚ) * X ^ 5 - C (4 : ℚ) * X ^ 3 - C (4 : ℚ) * X ^ 2 - C (3 : ℚ) * X ^ 1 := by
-    simp only [map_ofNat]; ring
-  rw [el, er]
-  apply PowerSeries.ext; intro n
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_X_pow', coeff_X_pow, coeff_C, coeff_mk]
-  by_cases hn : n < 15
-  · have hc : (lhsF n : ℚ) = 2 * nc n := by exact_mod_cast init_check ⟨n, hn⟩
-    refine Eq.trans ?_ (show (nc n : ℚ) = _ by interval_cases n <;> norm_num [nc])
-    simp only [lhsF, a_eq_F] at hc ⊢
-    have hite (k : ℕ) : (if k ≤ n then (1 / 2 : ℚ) * F (n - k) else 0) =
-        (1 / 2) * (if k ≤ n then (F (n - k) : ℚ) else 0) := by split_ifs <;> ring
-    push_cast at hc; rw [hite 10, hite 7, hite 6, hite 4, hite 3]; linarith
-  · have := recurrence n (by omega); simp (disch := omega) only [if_pos, if_neg]; linarith
+private lemma recF (n : ℕ) (hn : 14 < n) :
+    (F n : ℤ) = 2 * F (n - 3) + F (n - 4) - F (n - 6) - 2 * F (n - 7) + F (n - 10) := by
+  obtain ⟨k,rfl⟩ : ∃ k, n = k + 10 := ⟨n - 10, by omega⟩
+  simp only [Nat.reduceSubDiff,Nat.add_sub_cancel]
+  have := F_step k (by omega)
+  have := F_step (k+3) (by omega)
+  have := F_step (k+4) (by omega)
+  have := F_step (k+7) (by omega)
+  simp only [Nat.add_assoc,Nat.reduceAdd] at *
+  omega
 
 end OMA.S_oeis_a047877
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a047877.main :=
-  ⟨OMA.S_oeis_a047877.recurrence, OMA.S_oeis_a047877.gf⟩
+open PowerSeries OMA.S_oeis_a047877 in
+set_option maxHeartbeats 2000000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a047877.main := by
+  have h (n : ℕ) (hn : 14 < n) :
+    a n = 2*a (n-3)+a (n-4)-a (n-6)-2*a (n-7)+a (n-10) := by
+    simp only [a_eq_F]
+    have e := recF n hn
+    qify at e
+    linear_combination e/2
+  refine ⟨h,?_⟩
+  ring_nf
+  ext n
+  simp only [← map_ofNat C,map_add,map_sub,map_neg,coeff_mk,coeff_mul_X_pow',
+    coeff_X_pow,coeff_mul_C,coeff_C_mul,coeff_X]
+  by_cases hn : n < 15
+  · interval_cases n <;> simp only [a_eq_F] <;> decide +kernel
+  · simp (disch := omega) only [if_neg,if_pos]
+    linarith only [h n (by omega)]
