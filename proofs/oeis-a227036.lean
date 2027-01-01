@@ -2,7 +2,7 @@ import OMAStatements.S_oeis_a227036
 
 /-!
 The alternating diagonal subdivision gives the two child edges of every
-parent edge. The even endpoint and its incidence ray recover the parent.
+parent edge. The even endpoint and its incidence u recover the parent.
 Missing ports around a parent square lift dual paths to the new grid.
 The same local subdivision gives a finite recurrence for enclosed squares.
 -/
@@ -11,28 +11,33 @@ namespace OMA.S_oeis_a227036
 
 open OMA.S_oeis_a227036 renaming dragonEdges → DE, dragonTurns → DT, stepEdge → SE, traceEdges → TE, GridEdge → GE, IsExterior → EX, DualAdj → DA, dragonPerimeter → DP, side1 → s₁, side2 → s₂
 open Relation renaming ReflTransGen → RT
-open Prod renaming ext → pairEq
-open Bool renaming eq_false_of_not_eq_true → eqF
+open Prod renaming ext → pE
+open Bool renaming eq_false_of_not_eq_true → eqF, true → tt, false → ff
+open Finset renaming mem_image → imF, mem_product → mpF, mem_univ → muF
 open Function renaming Injective → Inj
-open List renaming length_cons → lenCons, length_reverse → lenRev, length_append → lenApp
-open Nat renaming strong_induction_on → strong
+open List renaming length_cons → lC, length_reverse → lR, length_append → lA
+open Nat renaming strong_induction_on → sI
 
-alias subNeg := sub_eq_add_neg
+alias sN := sub_eq_add_neg
 
+abbrev Bit := Bool
 abbrev Dir := Fin 4
-abbrev WordB := List Bool
+abbrev WordB := List Bit
 abbrev Pt := ℤ × ℤ
 abbrev Dart := Pt × Pt
+abbrev Ray := Pt × Pt × Bit
 
-def ccw (d : Pt) : Pt := (-d.2, d.1)
-def turn (b : Bool) (d : Pt) : Pt := if b then ccw d else (d.2, -d.1)
-def diagonal (p : Pt) : Pt := (p.1 - p.2, p.1 + p.2)
-def black (p : Pt) : Bool := decide ((p.1 + p.2) % 2 = 0)
-def cardDir (d : Pt) : Prop :=
+variable (n : ℕ) (p q : Pt) (b t : Bit) (d : Pt) (i : Dir) (ts l : WordB)
+
+def ccw : Pt := (-d.2, d.1)
+def turn : Pt := if b then ccw d else (d.2, -d.1)
+def diagonal : Pt := (p.1 - p.2, p.1 + p.2)
+def black : Bit := decide ((p.1 + p.2) % 2 = 0)
+def cardDir : Prop :=
   d = (1, 0) ∨ d = (-1, 0) ∨ d = (0, 1) ∨ d = (0, -1)
 
-def near (b : Bool) (d : Pt) : Pt := if b then d else ccw d
-def far (b : Bool) (d : Pt) : Pt := if b then ccw d else d
+def near : Pt := if b then d else ccw d
+def far : Pt := if b then ccw d else d
 
 def walk (p d : Pt) : WordB → List Dart
   | [] => [(p, d)]
@@ -40,7 +45,7 @@ def walk (p d : Pt) : WordB → List Dart
 
 def parents (l : List Dart) : List GE := l.map λ x ↦ SE x.1 x.2
 
-lemma walk_edges (p d : Pt) (ts : WordB) :
+lemma walk_edges :
     parents (walk p d ts) = TE p d ts := by
   induction ts generalizing p d with
   | nil => rfl
@@ -49,13 +54,13 @@ lemma walk_edges (p d : Pt) (ts : WordB) :
       SE p d :: TE (p + d) (turn t d) ts
     rw [ih]
 
-lemma turn_unit {d : Pt} (h : cardDir d) (t : Bool) : cardDir (turn t d) := by
+lemma turn_unit {d : Pt} (h : cardDir d) (t : Bit) : cardDir (turn t d) := by
   rcases h with rfl | rfl | rfl | rfl <;> cases t <;> unfold cardDir <;> decide
 
-lemma far_unit {d : Pt} (h : cardDir d) (t : Bool) : cardDir (far t d) := by
+lemma far_unit {d : Pt} (h : cardDir d) (t : Bit) : cardDir (far t d) := by
   rcases h with rfl | rfl | rfl | rfl <;> cases t <;> unfold cardDir <;> decide
 
-lemma near_unit {d : Pt} (h : cardDir d) (t : Bool) : cardDir (near t d) := by
+lemma near_unit {d : Pt} (h : cardDir d) (t : Bit) : cardDir (near t d) := by
   rcases h with rfl | rfl | rfl | rfl <;> cases t <;> unfold cardDir <;> decide
 
 lemma neg_unit {d : Pt} (h : cardDir d) : cardDir (-d) := by
@@ -71,7 +76,7 @@ lemma walk_unit {p d : Pt} (h : cardDir d) (ts : WordB) :
     · exact h
     · exact ih (turn_unit h t) x hx
 
-lemma diagonal_black (p : Pt) : black (diagonal p) = true := by
+lemma diagonal_black : black (diagonal p) = tt := by
   unfold black
   apply decide_eq_true
   show ((p.1 - p.2) + (p.1 + p.2)) % 2 = 0
@@ -81,46 +86,46 @@ lemma diagonal_inj : Inj diagonal := by
   rintro ⟨x, y⟩ ⟨z, w⟩ h
   change (x-y,x+y) = (z-w,z+w) at h
   obtain ⟨h₁, h₂⟩ := Prod.mk.inj h
-  exact pairEq (by omega) (by omega)
+  exact pE (by omega) (by omega)
 
-lemma diagonal_step (p d : Pt) (b : Bool) :
+lemma diagonal_step (p d : Pt) (b : Bit) :
     diagonal p + near b d + far b d = diagonal (p + d) := by
-  cases b <;> apply pairEq <;> simp [near, far, diagonal, ccw] <;> ring
+  cases b <;> apply pE <;> simp [near, far, diagonal, ccw] <;> ring
 
-lemma black_step (p : Pt) {d : Pt} (h : cardDir d) :
+lemma black_step {d : Pt} (h : cardDir d) :
     black (p + d) = !black p := by
   by_cases h₀ : (p.1 + p.2) % 2 = 0
   all_goals
     rcases h with rfl | rfl | rfl | rfl <;>
       simp [black, h₀] <;> omega
 
-lemma near_inj (b : Bool) : Inj (near b) := by
+lemma near_inj : Inj (near b) := by
   cases b
   · rintro ⟨x,y⟩ ⟨z,w⟩ h
     change (-y,x) = (-w,z) at h
     obtain ⟨h₁,h₂⟩ := Prod.mk.inj h
-    exact pairEq h₂ (by omega)
+    exact pE h₂ (by omega)
   · exact λ _ _ h ↦ h
 
-lemma reverse_near (b : Bool) (d : Pt) : near (!b) (-d) = -far b d := by
-  cases b <;> apply pairEq <;> simp [near, far, ccw]
+lemma reverse_near : near (!b) (-d) = -far b d := by
+  cases b <;> apply pE <;> simp [near, far, ccw]
 
-lemma middle_dir (b : Bool) (d : Pt) : turn b (near b d) = far b d := by
-  cases b <;> apply pairEq <;> simp [turn, near, far, ccw]
+lemma middle_dir : turn b (near b d) = far b d := by
+  cases b <;> apply pE <;> simp [turn, near, far, ccw]
 
-lemma connecting_dir (b t : Bool) (d : Pt) :
+lemma connecting_dir :
     turn t (far b d) = near (!b) (turn t d) := by
-  cases b <;> cases t <;> apply pairEq <;> simp [turn, near, far, ccw]
+  cases b <;> cases t <;> apply pE <;> simp [turn, near, far, ccw]
 
 def refineEdge (x : Dart) : List GE :=
   [SE (diagonal x.1) (near (black x.1) x.2),
    SE (diagonal x.1 + near (black x.1) x.2) (far (black x.1) x.2)]
 
-def expand (b : Bool) : WordB → WordB
+def expand (b : Bit) : WordB → WordB
   | [] => [b]
   | t :: ts => b :: t :: expand (!b) ts
 
-lemma trace_expand (p d : Pt) (ts : WordB) (h : cardDir d) :
+lemma trace_expand (h : cardDir d) :
     (walk p d ts).flatMap refineEdge =
       TE (diagonal p) (near (black p) d) (expand (black p) ts) := by
   induction ts generalizing p d with
@@ -144,28 +149,28 @@ lemma trace_expand (p d : Pt) (ts : WordB) (h : cardDir d) :
     rw [diagonal_step, connecting_dir, black_step p h]
     rfl
 
-def endFlag (b : Bool) (l : WordB) : Bool :=
+def endFlag (b : Bit) (l : WordB) : Bit :=
   if l.length % 2 = 0 then b else !b
 
-lemma endFlag_cons (b u : Bool) (l : WordB) :
+lemma endFlag_cons (b u : Bit) (l : WordB) :
     endFlag b (u :: l) = endFlag (!b) l := by
   unfold endFlag
-  simp only [lenCons]
+  simp only [lC]
   by_cases h : l.length % 2 = 0
   · rw [if_pos h, if_neg (by omega)]
   · rw [if_neg h, if_pos (by omega)]
     simp
 
-lemma expand_append_single (b t : Bool) (l : WordB) :
+lemma expand_append_single :
     expand b (l ++ [t]) = expand b l ++ [t, !endFlag b l] := by
   induction l generalizing b with
   | nil => simp [expand, endFlag]
   | cons u l ih =>
     simp only [List.cons_append, expand, endFlag_cons, ih]
 
-def mirror (l : WordB) : WordB := l.reverse.map (! ·)
+def mirror : WordB := l.reverse.map (! ·)
 
-lemma expand_mirror (b t : Bool) (l : WordB) :
+lemma expand_mirror :
     expand b (l ++ t :: mirror l) = expand b l ++ t :: mirror (expand b l) := by
   induction l generalizing b with
   | nil => simp [expand, mirror]
@@ -175,7 +180,7 @@ lemma expand_mirror (b t : Bool) (l : WordB) :
       simp [mirror, expand]
     have hef : endFlag (!b) (l ++ t :: mirror l) = b := by
       have hh : (l ++ t :: mirror l).length % 2 ≠ 0 := by
-        simp only [lenApp, lenCons, mirror, List.length_map, lenRev]
+        simp only [lA, lC, mirror, List.length_map, lR]
         omega
       rw [endFlag, if_neg hh]
       simp
@@ -186,18 +191,18 @@ lemma expand_mirror (b t : Bool) (l : WordB) :
     rw [hsplit, expand_append_single, ih, hef]
     simp
 
-lemma dragon_unfold (n : ℕ) : DT (n + 1) =
-    DT n ++ true :: mirror (DT n) := by
+lemma dragon_unfold : DT (n + 1) =
+    DT n ++ tt :: mirror (DT n) := by
   simp [DT, mirror]
 
-lemma dragon_expand (n : ℕ) : expand true (DT n) = DT (n + 1) := by
+lemma dragon_expand : expand tt (DT n) = DT (n + 1) := by
   induction n with
   | zero => rfl
   | succ n ih =>
     calc
-      expand true (DT (n + 1)) = expand true (DT n ++ true :: mirror (DT n)) := by
+      expand tt (DT (n + 1)) = expand tt (DT n ++ tt :: mirror (DT n)) := by
         rw [dragon_unfold n]
-      _ = expand true (DT n) ++ true :: mirror (expand true (DT n)) := expand_mirror _ _ _
+      _ = expand tt (DT n) ++ tt :: mirror (expand tt (DT n)) := expand_mirror _ _ _
       _ = DT (n + 1 + 1) := by rw [ih, dragon_unfold (n+1)]
 
 def ends : GE → Pt × Pt
@@ -208,25 +213,25 @@ def rootRay (e : GE) : Pt × Pt :=
   if black (ends e).1 then ((ends e).1, (ends e).2 - (ends e).1)
   else ((ends e).2, (ends e).1 - (ends e).2)
 
-lemma reverse_edge (p : Pt) {d : Pt} (h : cardDir d) :
+lemma reverse_edge {d : Pt} (h : cardDir d) :
     SE p d = SE (p+d) (-d) := by
   rcases p with ⟨x, y⟩
   rcases h with rfl | rfl | rfl | rfl <;>
-    simp [SE, subNeg]
+    simp [SE, sN]
 
-lemma ray_of_step {p d : Pt} (hp : black p = true) (hd : cardDir d) :
+lemma ray_of_step {p d : Pt} (hp : black p = tt) (hd : cardDir d) :
     rootRay (SE p d) = (p,d) := by
-  have hp0 : black (p+d) = false := by rw [black_step p hd, hp]; rfl
-  rcases p with ⟨x,y⟩
+  have hp0 : black (p+d) = ff := by rw [black_step p hd, hp]; rfl
+  obtain ⟨x,y⟩ := p
   rcases hd with rfl | rfl | rfl | rfl
   · simp [rootRay, SE, ends, hp]
-  · have hb : black (x-1,y) = false := by simpa [subNeg] using hp0
+  · have hb : black (x-1,y) = ff := by simpa [sN] using hp0
     simp [rootRay, SE, ends, hb]
   · simp [rootRay, SE, ends, hp]
-  · have hb : black (x,y-1) = false := by simpa [subNeg] using hp0
+  · have hb : black (x,y-1) = ff := by simpa [sN] using hp0
     simp [rootRay, SE, ends, hb]
 
-lemma second_child (p : Pt) {d : Pt} (h : cardDir d) :
+lemma second_child {d : Pt} (h : cardDir d) :
     SE (diagonal p + near (black p) d) (far (black p) d) =
       SE (diagonal (p+d)) (near (black (p+d)) (-d)) := by
   rw [reverse_edge (diagonal p + near (black p) d) (far_unit h _), diagonal_step,
@@ -242,7 +247,7 @@ lemma parent_of_child {p d : Pt} {e : GE} (hd : cardDir d)
     rw [second_child p hd]
     exact ray_of_step (diagonal_black _) (near_unit (neg_unit hd) _)
 
-lemma refineEdge_nodup (p : Pt) {d : Pt} (hd : cardDir d) :
+lemma refineEdge_nodup {d : Pt} (hd : cardDir d) :
     (refineEdge (p,d)).Nodup := by
   rw [refineEdge]
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, not_false_eq_true, or_false,
@@ -252,7 +257,7 @@ lemma refineEdge_nodup (p : Pt) {d : Pt} (hd : cardDir d) :
   rw [ray_of_step (diagonal_black p) (near_unit hd _), second_child p hd,
     ray_of_step (diagonal_black _) (near_unit (neg_unit hd) _)] at hr
   have hp := diagonal_inj (congrArg Prod.fst hr)
-  rcases p with ⟨x,y⟩
+  obtain ⟨x,y⟩ := p
   rcases hd with rfl | rfl | rfl | rfl
   all_goals simp at hp
 
@@ -281,29 +286,29 @@ theorem edge_nodup (n : ℕ) : (TE (0, 0) (1, 0) (DT n)).Nodup := by
     have hp : (parents (walk (0,0) (1,0) (DT n))).Nodup := by rwa [walk_edges]
     have hr := refine_nodup hu hp
     rw [trace_expand _ _ _ h] at hr
-    change (TE (0,0) (1,0) (expand true (DT n))).Nodup at hr
+    change (TE (0,0) (1,0) (expand tt (DT n))).Nodup at hr
     rwa [dragon_expand] at hr
 
 lemma step_eq_cases {p q d r : Pt} (hd : cardDir d) (hr : cardDir r)
     (he : SE p d = SE q r) :
     (q = p ∧ r = d) ∨ (q = p+d ∧ r = -d) := by
-  rcases p with ⟨x,y⟩
+  obtain ⟨x,y⟩ := p
   rcases q with ⟨u,v⟩
   rcases hd with rfl | rfl | rfl | rfl <;> rcases hr with rfl | rfl | rfl | rfl <;>
-    simp [SE, subNeg] at he ⊢ <;> omega
+    simp [SE, sN] at he ⊢ <;> omega
 
-lemma children_of_dragon (n : ℕ) (e : GE) :
+lemma children_of_dragon (e : GE) :
     e ∈ DE (n+1) ↔
       ∃ x ∈ walk (0,0) (1,0) (DT n), e ∈ refineEdge x := by
   rw [← List.mem_flatMap]
   have h := trace_expand (0,0) (1,0) (DT n) (Or.inl rfl)
   change (walk (0,0) (1,0) (DT n)).flatMap refineEdge =
-    TE (0,0) (1,0) (expand true (DT n)) at h
+    TE (0,0) (1,0) (expand tt (DT n)) at h
   rw [h, dragon_expand]
   exact List.mem_toFinset
 
-/-- The ray leaving the image of an old vertex is present exactly when its old edge is present. -/
-lemma refine_mem (n : ℕ) (p : Pt) {d : Pt} (hd : cardDir d) :
+/-- The u leaving the image of an old vertex is present exactly when its old edge is present. -/
+lemma refine_mem {d : Pt} (hd : cardDir d) :
     SE (diagonal p) (near (black p) d) ∈ DE (n+1) ↔
       SE p d ∈ DE n := by
   have htrace : ∀ e : GE, e ∈ DE n ↔
@@ -330,37 +335,37 @@ lemma refine_mem (n : ℕ) (p : Pt) {d : Pt} (hd : cardDir d) :
       rw [← second_child q hr]
       simp [refineEdge]
 
-def sqEdge (p : Pt) (i : Dir) : GE :=
+def sqEdge : GE :=
   ![.horiz p.1 p.2, .horiz p.1 (p.2+1), .vert p.1 p.2, .vert (p.1+1) p.2] i
 
-def around (p : Pt) (i : Dir) : Pt :=
+def around : Pt :=
   let z := diagonal p
   ![z, (z.1-1,z.2+1), (z.1-1,z.2), (z.1,z.2+1)] i
 
-def tileIndex (b t : Bool) : Dir :=
+def tileIndex : Dir :=
   if b then (if t then 1 else 0) else (if t then 3 else 2)
 
-def tile (p : Pt) (t : Bool) : Pt := around p (tileIndex (black p) t)
+def tile : Pt := around p (tileIndex (black p) t)
 
-lemma black_around (p : Pt) (i : Dir) :
+lemma black_around :
     black (around p i) = decide (i = 0 ∨ i = 1) := by
   fin_cases i <;> unfold around black <;> simp [diagonal] <;> omega
 
-def untile (q : Pt) : Pt × Bool :=
+def untile : Pt × Bit :=
   if black q then
     let p := ((q.1 + q.2) / 2, (q.2 - q.1) / 2)
-    if black p then (p, false) else (p - (0,1), true)
+    if black p then (p, ff) else (p - (0,1), tt)
   else
     let p := ((q.1 + 1 + q.2) / 2, (q.2 - q.1 - 1) / 2)
-    if black p then (p - (1,0), true) else (p, false)
+    if black p then (p - (1,0), tt) else (p, ff)
 
-lemma tile_right (q : Pt) : tile (untile q).1 (untile q).2 = q := by
+lemma tile_right : tile (untile q).1 (untile q).2 = q := by
   rcases q with ⟨x,y⟩
-  have phase (p : Pt) : (black p = true ↔ (p.1 + p.2) % 2 = 0) := by simp [black]
+  have phase (p : Pt) : (black p = tt ↔ (p.1 + p.2) % 2 = 0) := by simp [black]
   have flipX (p : Pt) : black (p-(1,0)) = !black p := by
-    simpa [subNeg] using (black_step p (show cardDir (-1,0) from Or.inr (Or.inl rfl)))
+    simpa [sN] using (black_step p (show cardDir (-1,0) from Or.inr (Or.inl rfl)))
   have flipY (p : Pt) : black (p-(0,1)) = !black p := by
-    simpa [subNeg] using (black_step p (show cardDir (0,-1) from Or.inr (Or.inr (Or.inr rfl))))
+    simpa [sN] using (black_step p (show cardDir (0,-1) from Or.inr (Or.inr (Or.inr rfl))))
   unfold untile
   split
   · rename_i hq
@@ -368,118 +373,108 @@ lemma tile_right (q : Pt) : tile (untile q).1 (untile q).2 = q := by
     dsimp only
     split
     · rename_i hp
-      apply pairEq <;> simp [tile, hp, tileIndex, around, diagonal] <;> omega
+      apply pE <;> simp [tile, hp, tileIndex, around, diagonal] <;> omega
     · rename_i hp
-      have hf : black (((x + y) / 2, (y - x) / 2) - (0,1)) = true := by
+      have hf : black (((x + y) / 2, (y - x) / 2) - (0,1)) = tt := by
         rw [flipY, eqF hp]; rfl
       rw [tile, hf]
-      apply pairEq <;> simp [tileIndex, around, diagonal] <;> omega
+      apply pE <;> simp [tileIndex, around, diagonal] <;> omega
   · rename_i hq
     have hq' : (x+y)%2 ≠ 0 := λ h ↦ hq ((phase _).mpr h)
     dsimp only
     split
     · rename_i hp
-      have hf : black (((x + 1 + y) / 2, (y - x - 1) / 2) - (1,0)) = false := by
+      have hf : black (((x + 1 + y) / 2, (y - x - 1) / 2) - (1,0)) = ff := by
         rw [flipX, hp]; rfl
       rw [tile, hf]
-      apply pairEq <;> simp [tileIndex, around, diagonal] <;> omega
+      apply pE <;> simp [tileIndex, around, diagonal] <;> omega
     · rename_i hp
-      have hf : black ((x + 1 + y) / 2, (y - x - 1) / 2) = false := eqF hp
+      have hf : black ((x + 1 + y) / 2, (y - x - 1) / 2) = ff := eqF hp
       rw [tile, hf]
-      apply pairEq <;> simp [tileIndex, around, diagonal] <;> omega
-lemma black_shift (p q : Pt) : black (p+q) = (black p == black q) := by
+      apply pE <;> simp [tileIndex, around, diagonal] <;> omega
+lemma black_shift : black (p+q) = (black p == black q) := by
   cases hp : black p <;> cases hq : black q <;>
     simp [black, Prod.fst_add, Prod.snd_add] at hp hq ⊢ <;> omega
 
-def sourceSide (b t : Bool) : Dir → Dir :=
+def sourceSide : Dir → Dir :=
   if b then (if t then ![2,1,1,3] else ![0,3,2,0])
   else (if t then ![0,3,1,3] else ![2,1,2,0])
 
-lemma tile_edges (n : ℕ) (p : Pt) (t : Bool) (i : Dir) :
+lemma tile_edges :
     sqEdge (tile p t) i ∈ DE (n+1) ↔ sqEdge p (sourceSide (black p) t i) ∈ DE n := by
-  have go {P : Prop}
+  have g {P : Prop}
       (h : P := by
-        have hr := refine_mem n (p + q) (d := d) (by dsimp [d]; unfold cardDir; decide)
-        have hc : black (p + q) = color := by dsimp [q, color]; rw [black_shift, hb]; rfl
-        simpa [q, d, color, sourceSide, sqEdge, tile, tileIndex, around, hb, diagonal, near, ccw, hc,
-          SE, subNeg, add_assoc, add_comm, add_left_comm] using hr) : P := h
+        let q := u.1
+        let d := u.2.1
+        have hr := refine_mem n (p + q) (d := d) (by dsimp [d, u]; unfold cardDir; decide)
+        have hc : black (p + q) = u.2.2 := by dsimp [q, u]; rw [black_shift, hb]; rfl
+        simpa [q, d, u, sourceSide, sqEdge, tile, tileIndex, around, hb, diagonal, near, ccw, hc,
+          SE, sN, add_assoc, add_comm, add_left_comm] using hr) : P := h
   cases hb : black p <;> cases t <;> fin_cases i
-  · let q : Pt := (0, 0); let d : Pt := (0, 1); let color : Bool := false; exact go
-  · let q : Pt := (0, 1); let d : Pt := (1, 0); let color : Bool := true; exact go
-  · let q : Pt := (0, 1); let d : Pt := (0, -1); let color : Bool := true; exact go
-  · let q : Pt := (0, 0); let d : Pt := (1, 0); let color : Bool := false; exact go
-  · let q : Pt := (1, 0); let d : Pt := (-1, 0); let color : Bool := true; exact go
-  · let q : Pt := (1, 1); let d : Pt := (0, -1); let color : Bool := false; exact go
-  · let q : Pt := (1, 1); let d : Pt := (-1, 0); let color : Bool := false; exact go
-  · let q : Pt := (1, 0); let d : Pt := (0, 1); let color : Bool := true; exact go
-  · let q : Pt := (0, 0); let d : Pt := (1, 0); let color : Bool := true; exact go
-  · let q : Pt := (1, 0); let d : Pt := (0, 1); let color : Bool := false; exact go
-  · let q : Pt := (0, 0); let d : Pt := (0, 1); let color : Bool := true; exact go
-  · let q : Pt := (1, 0); let d : Pt := (-1, 0); let color : Bool := false; exact go
-  · let q : Pt := (0, 1); let d : Pt := (0, -1); let color : Bool := false; exact go
-  · let q : Pt := (1, 1); let d : Pt := (-1, 0); let color : Bool := true; exact go
-  · let q : Pt := (0, 1); let d : Pt := (1, 0); let color : Bool := false; exact go
-  · let q : Pt := (1, 1); let d : Pt := (0, -1); let color : Bool := true; exact go
+  · let u : Ray := ((0, 0), (0, 1), ff); exact g
+  · let u : Ray := ((0, 1), (1, 0), tt); exact g
+  · let u : Ray := ((0, 1), (0, -1), tt); exact g
+  · let u : Ray := ((0, 0), (1, 0), ff); exact g
+  · let u : Ray := ((1, 0), (-1, 0), tt); exact g
+  · let u : Ray := ((1, 1), (0, -1), ff); exact g
+  · let u : Ray := ((1, 1), (-1, 0), ff); exact g
+  · let u : Ray := ((1, 0), (0, 1), tt); exact g
+  · let u : Ray := ((0, 0), (1, 0), tt); exact g
+  · let u : Ray := ((1, 0), (0, 1), ff); exact g
+  · let u : Ray := ((0, 0), (0, 1), tt); exact g
+  · let u : Ray := ((1, 0), (-1, 0), ff); exact g
+  · let u : Ray := ((0, 1), (0, -1), ff); exact g
+  · let u : Ray := ((1, 1), (-1, 0), tt); exact g
+  · let u : Ray := ((0, 1), (1, 0), ff); exact g
+  · let u : Ray := ((1, 1), (0, -1), tt); exact g
 
-def port (p : Pt) (i : Dir) : GE :=
+def port : GE :=
   let z := diagonal p
   ![.vert z.1 z.2, .horiz z.1 (z.2+1), .horiz (z.1-1) (z.2+1), .vert z.1 (z.2+1)] i
 
-def portSide (b : Bool) : Dir → Dir := if b then ![2,3,2,3] else ![0,0,1,1]
+def portSide (b : Bit) : Dir → Dir := if b then ![2,3,2,3] else ![0,0,1,1]
 
-lemma port_edges (n : ℕ) (p : Pt) (i : Dir) :
+lemma port_edges :
     port p i ∈ DE (n+1) ↔ sqEdge p (portSide (black p) i) ∈ DE n := by
-  have lift (u d : Pt) (h : cardDir d := by unfold cardDir; decide) :=
-    refine_mem n (p+u) h
+  have g {P : Prop}
+      (h : P := by
+        let q := u.1
+        let d := u.2.1
+        have hr := refine_mem n (p + q) (d := d) (by dsimp [d, u]; unfold cardDir; decide)
+        have hq : black (p + q) = u.2.2 := by dsimp [q, u]; rw [black_shift,hb]; rfl
+        simpa [q, d, u, port, portSide, sqEdge, hb, diagonal, near, ccw, hq,
+          SE, sN, add_assoc, add_comm, add_left_comm] using hr) : P := h
   cases hb : black p <;> fin_cases i
-  have hr := lift (0, 0) (1, 0)
-  have hq : black (p + (0, 0)) = false := by rw [black_shift,hb]; rfl
-  rotate_left
-  have hr := lift (1, 0) (-1, 0)
-  have hq : black (p + (1, 0)) = true := by rw [black_shift,hb]; rfl
-  rotate_left
-  have hr := lift (0, 1) (1, 0)
-  have hq : black (p + (0, 1)) = true := by rw [black_shift,hb]; rfl
-  rotate_left
-  have hr := lift (1, 1) (-1, 0)
-  have hq : black (p + (1, 1)) = false := by rw [black_shift,hb]; rfl
-  rotate_left
-  have hr := lift (0, 0) (0, 1)
-  have hq : black (p + (0, 0)) = true := by rw [black_shift,hb]; rfl
-  rotate_left
-  have hr := lift (1, 0) (0, 1)
-  have hq : black (p + (1, 0)) = false := by rw [black_shift,hb]; rfl
-  rotate_left
-  have hr := lift (0, 1) (0, -1)
-  have hq : black (p + (0, 1)) = false := by rw [black_shift,hb]; rfl
-  rotate_left
-  have hr := lift (1, 1) (0, -1)
-  have hq : black (p + (1, 1)) = true := by rw [black_shift,hb]; rfl
-  all_goals
-    simpa [port, portSide, sqEdge, hb, diagonal, near, ccw, hq,
-      SE, subNeg, add_assoc, add_comm, add_left_comm] using hr
+  · let u : Ray := ((0, 0), (1, 0), ff); exact g
+  · let u : Ray := ((1, 0), (-1, 0), tt); exact g
+  · let u : Ray := ((0, 1), (1, 0), tt); exact g
+  · let u : Ray := ((1, 1), (-1, 0), ff); exact g
+  · let u : Ray := ((0, 0), (0, 1), tt); exact g
+  · let u : Ray := ((1, 0), (0, 1), ff); exact g
+  · let u : Ray := ((0, 1), (0, -1), ff); exact g
+  · let u : Ray := ((1, 1), (0, -1), tt); exact g
 
-def flags (n : ℕ) (p : Pt) (i : Dir) : Bool := decide (sqEdge p i ∈ DE n)
+def flags : Bit := decide (sqEdge p i ∈ DE n)
 
-lemma flag_absent (n : ℕ) (p : Pt) (i : Dir) :
-    flags n p i = false ↔ sqEdge p i ∉ DE n := by simp [flags]
+lemma flag_absent :
+    flags n p i = ff ↔ sqEdge p i ∉ DE n := by simp [flags]
 
-lemma tile_flags (n : ℕ) (p : Pt) (t : Bool) (i : Dir) :
+lemma tile_flags :
     flags (n+1) (tile p t) i = flags n p (sourceSide (black p) t i) := by
   simp [flags, tile_edges]
 
-abbrev noOppositeOnly (f : Dir → Bool) : Prop :=
-  ¬ (f 0 = true ∧ f 1 = true ∧ f 2 = false ∧ f 3 = false) ∧
-  ¬ (f 0 = false ∧ f 1 = false ∧ f 2 = true ∧ f 3 = true)
+abbrev noOppositeOnly (f : Dir → Bit) : Prop :=
+  ¬ (f 0 = tt ∧ f 1 = tt ∧ f 2 = ff ∧ f 3 = ff) ∧
+  ¬ (f 0 = ff ∧ f 1 = ff ∧ f 2 = tt ∧ f 3 = tt)
 
 lemma noOpposite_table :
-    ∀ (b t : Bool) (f : Dir → Bool), noOppositeOnly (f ∘ sourceSide b t) := by
+    ∀ (b t : Bit) (f : Dir → Bit), noOppositeOnly (f ∘ sourceSide b t) := by
   decide +kernel
 
-lemma noOpposite (n : ℕ) (p : Pt) : noOppositeOnly (flags n p) := by
+lemma noOpposite : noOppositeOnly (flags n p) := by
   cases n with
   | zero =>
-    rcases p with ⟨x,y⟩
+    obtain ⟨x,y⟩ := p
     simp [noOppositeOnly, flags, sqEdge, DE, DT, TE, SE]
     omega
   | succ n =>
@@ -494,31 +489,31 @@ lemma noOpposite (n : ℕ) (p : Pt) : noOppositeOnly (flags n p) := by
 def linkA : Dir → Dir := ![0,0,1,1]
 def linkB : Dir → Dir := ![2,3,2,3]
 
-abbrev portMove (b : Bool) (f : Dir → Bool) (i j : Dir) : Prop :=
-  ∃ k : Dir, f (portSide b k) = false ∧
+abbrev portMove (b : Bit) (f : Dir → Bit) (i j : Dir) : Prop :=
+  ∃ k : Dir, f (portSide b k) = ff ∧
     ((i = linkA k ∧ j = linkB k) ∨ (i = linkB k ∧ j = linkA k))
 
-abbrev shortPath (b : Bool) (f : Dir → Bool) (i j : Dir) : Prop :=
+abbrev shortPath (b : Bit) (f : Dir → Bit) (i j : Dir) : Prop :=
   i = j ∨ portMove b f i j ∨
     (∃ k : Dir, portMove b f i k ∧ portMove b f k j) ∨
     (∃ k l : Dir, portMove b f i k ∧ portMove b f k l ∧ portMove b f l j)
 
-private instance portMoveDec (b : Bool) (f : Dir → Bool) (i j : Dir) :
+private instance portMoveDec (b : Bit) (f : Dir → Bit) (i j : Dir) :
     Decidable (portMove b f i j) := inferInstance
 
-private instance shortPathDec (b : Bool) (f : Dir → Bool) (i j : Dir) :
+private instance shortPathDec (b : Bit) (f : Dir → Bit) (i j : Dir) :
     Decidable (shortPath b f i j) := inferInstance
 
-lemma join_table : ∀ (b : Bool) (f : Dir → Bool) (i j : Dir),
-    noOppositeOnly f → f i = false → f j = false → shortPath b f i j := by
+lemma join_table : ∀ (b : Bit) (f : Dir → Bit) (i j : Dir),
+    noOppositeOnly f → f i = ff → f j = ff → shortPath b f i j := by
   decide +kernel
 
-lemma start_table : ∀ (b t : Bool) (f : Dir → Bool) (i : Dir),
-    f (sourceSide b t i) = false →
-    ∃ j : Dir, f j = false ∧ shortPath b f (tileIndex b t) j := by
+lemma start_table : ∀ (b t : Bit) (f : Dir → Bit) (i : Dir),
+    f (sourceSide b t i) = ff →
+    ∃ j : Dir, f j = ff ∧ shortPath b f (tileIndex b t) j := by
   decide +kernel
 
-lemma port_adj (n : ℕ) (p : Pt) (k : Dir) (h : port p k ∉ DE (n+1)) :
+lemma port_adj (k : Dir) (h : port p k ∉ DE (n+1)) :
     DA (n+1) (around p (linkA k)) (around p (linkB k)) := by
   refine ⟨port p k, h, ?_⟩
   fin_cases k <;> simp [linkA,linkB,port,around,s₁,s₂,Prod.ext_iff]
@@ -579,24 +574,24 @@ lemma lift_path {n : ℕ} {p q : Pt} {i : Dir}
       ((flag_absent n q j).mpr hj) ((flag_absent n q s).mpr hs))
     exact ⟨t,ht,he ▸ h.trans hop⟩
 
-lemma radius_around (p : Pt) (i : Dir) :
+lemma radius_around :
     p.1.natAbs + p.2.natAbs ≤ (around p i).1.natAbs + (around p i).2.natAbs + 2 := by
-  rcases p with ⟨x,y⟩
+  obtain ⟨x,y⟩ := p
   fin_cases i <;> simp [around, diagonal] <;> omega
 
-lemma move_right_zero (p : Pt) (k : ℕ) :
+lemma move_right_zero (k : ℕ) :
     RT (DA 0) p (p + ((k : ℤ),0)) := by
   induction k with
   | zero =>
-    have hz : p + ((0 : ℤ), 0) = p := pairEq (by simp) (by simp)
+    have hz : p + ((0 : ℤ), 0) = p := pE (by simp) (by simp)
     rw [Nat.cast_zero, hz]
   | succ k ih =>
     refine ih.tail ⟨.vert (p.1+(k+1)) p.2, ?_, Or.inr ⟨?_,?_⟩⟩
     · simp [DE, DT, TE, SE]
-    · apply pairEq <;> simp [s₁, Nat.cast_succ]
-    · apply pairEq <;> simp [s₂] <;> omega
+    · apply pE <;> simp [s₁, Nat.cast_succ]
+    · apply pE <;> simp [s₂]; omega
 
-lemma exterior_zero (p : Pt) : EX 0 p := by
+lemma exterior_zero : EX 0 p := by
   intro R
   let k := R+p.1.natAbs
   refine ⟨p + ((k : ℤ),0), ?_, move_right_zero p k⟩
@@ -614,7 +609,7 @@ lemma exterior_zero (p : Pt) : EX 0 p := by
   omega
 
 /-- Every nonclosed square reaches arbitrarily far through missing sides. -/
-lemma edge_exterior (n : ℕ) (p : Pt) (i : Dir)
+lemma edge_exterior
     (hi : sqEdge p i ∉ DE n) : EX n p := by
   induction n generalizing p i with
   | zero => exact exterior_zero p
@@ -635,15 +630,15 @@ lemma edge_exterior (n : ℕ) (p : Pt) (i : Dir)
     change RT (DA (n+1)) (tile q t) (around q j) at hfirst
     exact ⟨around r s, by omega, hp ▸ hfirst.trans hend⟩
 
-lemma bounded_complete (n : ℕ) (p : Pt) (hp : ¬ EX n p) :
+lemma bounded_complete (hp : ¬ EX n p) :
     ∀ i : Dir, sqEdge p i ∈ DE n := by
   intro i
   by_contra h
   exact hp (edge_exterior n p i h)
-lemma tile_black (p : Pt) (t : Bool) : black (tile p t) = black p := by
+lemma tile_black : black (tile p t) = black p := by
   cases hp : black p <;> cases t <;> simp [tile, tileIndex, hp, black_around]
 
-lemma tile_inj : Inj (λ q : Pt × Bool => tile q.1 q.2) := by
+lemma tile_inj : Inj (λ q : Pt × Bit => tile q.1 q.2) := by
   rintro ⟨⟨x,y⟩,s⟩ ⟨⟨u,v⟩,t⟩ he
   change tile (x,y) s = tile (u,v) t at he
   have hb := congrArg black he
@@ -655,22 +650,22 @@ lemma tile_inj : Inj (λ q : Pt × Bool => tile q.1 q.2) := by
   all_goals
     simp [tile, tileIndex, around, diagonal, hp, hq] at hx hy
     simp [black] at hp hq
-    simp <;> omega
+    simp; omega
 
-def squareSupport (n : ℕ) : Finset Pt :=
+def squareSupport : Finset Pt :=
   (DE n).image s₁ ∪ (DE n).image s₂
 
-lemma squareSupport_iff (n : ℕ) (p : Pt) :
+lemma squareSupport_iff :
     p ∈ squareSupport n ↔ ∃ i : Dir, sqEdge p i ∈ DE n := by
   constructor
   · intro hp
     unfold squareSupport at hp
     rcases Finset.mem_union.mp hp with hp | hp
-    · obtain ⟨e, he, rfl⟩ := Finset.mem_image.mp hp
+    · obtain ⟨e, he, rfl⟩ := imF.mp hp
       cases e with
       | horiz x y => exact ⟨0, he⟩
       | vert x y => exact ⟨2, he⟩
-    · obtain ⟨e, he, rfl⟩ := Finset.mem_image.mp hp
+    · obtain ⟨e, he, rfl⟩ := imF.mp hp
       cases e with
       | horiz x y => exact ⟨1, by simpa [sqEdge,s₂] using he⟩
       | vert x y => exact ⟨3, by simpa [sqEdge,s₂] using he⟩
@@ -678,25 +673,25 @@ lemma squareSupport_iff (n : ℕ) (p : Pt) :
     unfold squareSupport
     rw [Finset.mem_union]
     fin_cases i
-    · exact Or.inl (Finset.mem_image.mpr ⟨_, hi, rfl⟩)
-    · exact Or.inr (Finset.mem_image.mpr ⟨_, hi, by simp [sqEdge,s₂]⟩)
-    · exact Or.inl (Finset.mem_image.mpr ⟨_, hi, rfl⟩)
-    · exact Or.inr (Finset.mem_image.mpr ⟨_, hi, by simp [sqEdge,s₂]⟩)
+    · exact Or.inl (imF.mpr ⟨_, hi, rfl⟩)
+    · exact Or.inr (imF.mpr ⟨_, hi, by simp [sqEdge,s₂]⟩)
+    · exact Or.inl (imF.mpr ⟨_, hi, rfl⟩)
+    · exact Or.inr (imF.mpr ⟨_, hi, by simp [sqEdge,s₂]⟩)
 
-abbrev Weight := Bool → (Dir → Bool) → ℤ
+abbrev Weight := Bit → (Dir → Bit) → ℤ
 
-def completeWeight : Weight := λ _ f ↦ if ∀ i, f i = true then 1 else 0
+def completeWeight : Weight := λ _ f ↦ if ∀ i, f i = tt then 1 else 0
 
 def shiftWeight (w : Weight) : Weight := λ b f ↦
-  w b (f ∘ sourceSide b false) + w b (f ∘ sourceSide b true)
+  w b (f ∘ sourceSide b ff) + w b (f ∘ sourceSide b tt)
 
-def moment (n : ℕ) (w : Weight) : ℤ :=
+def moment (w : Weight) : ℤ :=
   ∑ p ∈ squareSupport n, w (black p) (flags n p)
 
-lemma moment_shift (n : ℕ) (w : Weight) (hzero : ∀ b, w b (λ _ ↦ false) = 0) :
+lemma moment_shift (w : Weight) (hzero : ∀ b, w b (λ _ ↦ ff) = 0) :
     moment (n+1) w = moment n (shiftWeight w) := by
-  let source := squareSupport n ×ˢ (Finset.univ : Finset Bool)
-  let target := source.image (λ q : Pt × Bool => tile q.1 q.2)
+  let source := squareSupport n ×ˢ (Finset.univ : Finset Bit)
+  let target := source.image (λ q : Pt × Bit => tile q.1 q.2)
   have hsub : squareSupport (n+1) ⊆ target := by
     intro p hp
     rcases ht : untile p with ⟨q,t⟩
@@ -704,9 +699,9 @@ lemma moment_shift (n : ℕ) (w : Weight) (hzero : ∀ b, w b (λ _ ↦ false) =
     obtain ⟨i,hi⟩ := (squareSupport_iff _ _).mp hp
     rw [← he, tile_edges] at hi
     have hq : q ∈ squareSupport n := (squareSupport_iff n q).mpr ⟨_,hi⟩
-    exact Finset.mem_image.mpr ⟨(q,t), Finset.mem_product.mpr ⟨hq,Finset.mem_univ _⟩, he⟩
+    exact imF.mpr ⟨(q,t), mpF.mpr ⟨hq,muF _⟩, he⟩
   have hzero' (p : Pt) (hp : p ∉ squareSupport (n+1)) : w (black p) (flags (n+1) p) = 0 := by
-    have hf : flags (n+1) p = λ _ ↦ false := by
+    have hf : flags (n+1) p = λ _ ↦ ff := by
       funext i
       exact (flag_absent _ _ _).mpr λ hi ↦ hp ((squareSupport_iff _ _).mpr ⟨i,hi⟩)
     rw [hf, hzero]
@@ -717,7 +712,7 @@ lemma moment_shift (n : ℕ) (w : Weight) (hzero : ∀ b, w b (λ _ ↦ false) =
   apply Finset.sum_congr rfl
   intro p _
   rw [Fintype.sum_bool]
-  have hf (t : Bool) : flags (n+1) (tile p t) = flags n p ∘ sourceSide (black p) t := by
+  have hf (t : Bit) : flags (n+1) (tile p t) = flags n p ∘ sourceSide (black p) t := by
     funext i; exact tile_flags _ _ _ _
   rw [tile_black, tile_black, hf, hf]
   exact add_comm _ _
@@ -726,7 +721,7 @@ def iterWeight : ℕ → Weight
   | 0 => completeWeight
   | k + 1 => shiftWeight (iterWeight k)
 
-lemma weight_zero (k : ℕ) (b : Bool) : iterWeight k b (λ _ ↦ false) = 0 := by
+lemma weight_zero (k : ℕ) (b : Bit) : iterWeight k b (λ _ ↦ ff) = 0 := by
   induction k with
   | zero => simp [iterWeight, completeWeight]
   | succ k ih => simp [iterWeight, shiftWeight, Function.comp_def, ih]
@@ -738,12 +733,12 @@ lemma moment_iter (n k : ℕ) : moment (n+k) completeWeight = moment n (iterWeig
     rw [show n+(k+1) = (n+1)+k by omega, ih, moment_shift _ _ (weight_zero k)]
     rfl
 
-def completeSquares (n : ℕ) : Finset Pt :=
+def completeSquares : Finset Pt :=
   ((DE n).image s₁).filter λ s ↦ ∀ i : Dir, sqEdge s i ∈ DE n
 
-def squareCount (n : ℕ) : ℤ := (completeSquares n).card
+def squareCount : ℤ := (completeSquares n).card
 
-lemma square_moment (n : ℕ) : squareCount n = moment n completeWeight := by
+lemma square_moment : squareCount n = moment n completeWeight := by
   have hSquares : completeSquares n =
       (squareSupport n).filter (λ s ↦ ∀ i : Dir, sqEdge s i ∈ DE n) := by
     ext p
@@ -752,20 +747,20 @@ lemma square_moment (n : ℕ) : squareCount n = moment n completeWeight := by
     · rintro ⟨_, hp⟩
       exact ⟨(squareSupport_iff n p).mpr ⟨0,hp 0⟩, hp⟩
     · rintro ⟨_, hp⟩
-      exact ⟨Finset.mem_image.mpr ⟨sqEdge p 0, hp 0, rfl⟩, hp⟩
+      exact ⟨imF.mpr ⟨sqEdge p 0, hp 0, rfl⟩, hp⟩
   unfold squareCount moment completeWeight
-  have hm (p : Pt) : ((if ∀ i, flags n p i = true then 1 else 0) : ℤ) =
+  have hm (p : Pt) : ((if ∀ i, flags n p i = tt then 1 else 0) : ℤ) =
       if ∀ i, sqEdge p i ∈ DE n then 1 else 0 := by simp [flags]
   simp only [hm, ← Finset.sum_filter, hSquares]
   simp
 
 /-- The six-step weight identity is a finite check over the four edge flags and two parities. -/
-lemma weight_cert : ∀ (b : Bool) (f : Dir → Bool),
+lemma weight_cert : ∀ (b : Bit) (f : Dir → Bit),
     iterWeight 6 b f = 4 * iterWeight 5 b f - 5 * iterWeight 4 b f + 4 * iterWeight 3 b f
       - 6 * iterWeight 2 b f + 4 * iterWeight 1 b f := by
   decide +kernel
 
-lemma square_six (n : ℕ) :
+lemma square_six :
     squareCount (n+6) = 4*squareCount (n+5)-5*squareCount (n+4)+4*squareCount (n+3)
       -6*squareCount (n+2)+4*squareCount (n+1) := by
   simp only [square_moment]
@@ -774,10 +769,10 @@ lemma square_six (n : ℕ) :
   simp only [moment, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
   exact Finset.sum_congr rfl λ p _ ↦ weight_cert _ _
 
-def residual (n : ℕ) : ℤ :=
+def residual : ℤ :=
   squareCount (n+3) - squareCount (n+2) - 2*squareCount n
 
-lemma residual_step (n : ℕ) :
+lemma residual_step :
     residual (n+3) = 3*residual (n+2)-2*residual (n+1) := by
   dsimp only [residual]
   change squareCount (n+6) - squareCount (n+5) - 2*squareCount (n+3) =
@@ -785,8 +780,8 @@ lemma residual_step (n : ℕ) :
       -2*(squareCount (n+4)-squareCount (n+3)-2*squareCount (n+1))
   linear_combination square_six n
 
-lemma residual_eq (n : ℕ) : residual n = 2^n-1 := by
-  induction n using strong with
+lemma residual_eq : residual n = 2^n-1 := by
+  induction n using sI with
   | h n ih =>
     by_cases hs : n < 3
     · interval_cases n <;> decide +kernel
@@ -795,23 +790,23 @@ lemma residual_eq (n : ℕ) : residual n = 2^n-1 := by
       simp only [pow_succ]
       ring
 
-lemma square_recurrence (n : ℕ) :
+lemma square_recurrence :
     squareCount (n+3) = squareCount (n+2)+2*squareCount n+2^n-1 := by
   have h := residual_eq n
   dsimp only [residual] at h
   linarith
 open Finset
 
-def incidentSquare : GE × Bool → (ℤ × ℤ) × Dir
-  | (.horiz x y, false) => ((x, y), 0)
-  | (.horiz x y, true) => ((x, y - 1), 1)
-  | (.vert x y, false) => ((x, y), 2)
-  | (.vert x y, true) => ((x - 1, y), 3)
+def incidentSquare : GE × Bit → (ℤ × ℤ) × Dir
+  | (.horiz x y, ff) => ((x, y), 0)
+  | (.horiz x y, tt) => ((x, y - 1), 1)
+  | (.vert x y, ff) => ((x, y), 2)
+  | (.vert x y, tt) => ((x - 1, y), 3)
 
-def orientedEdge (q : (ℤ × ℤ) × Dir) : GE × Bool :=
+def orientedEdge (q : (ℤ × ℤ) × Dir) : GE × Bit :=
   (sqEdge q.1 q.2, q.2 == 1 || q.2 == 3)
 
-lemma oriented_incident (e : GE × Bool) :
+lemma oriented_incident (e : GE × Bit) :
     orientedEdge (incidentSquare e) = e := by
   rcases e with ⟨e, b⟩
   cases e <;> cases b <;> simp [orientedEdge, incidentSquare, sqEdge]
@@ -822,12 +817,12 @@ lemma incident_oriented (q : (ℤ × ℤ) × Dir) :
   obtain ⟨x, y⟩ := s
   fin_cases i <;> simp [orientedEdge, incidentSquare, sqEdge]
 
-lemma incident_square (e : GE × Bool) :
+lemma incident_square (e : GE × Bit) :
     (incidentSquare e).1 = if e.2 then s₂ e.1 else s₁ e.1 := by
   rcases e with ⟨e, b⟩
   cases e <;> cases b <;> rfl
 
-lemma complete_square_bounded (n : ℕ) (s : ℤ × ℤ)
+lemma complete_square_bounded (s : ℤ × ℤ)
     (h : ∀ i : Dir, sqEdge s i ∈ DE n) : ¬ EX n s := by
   have noStep (t : ℤ × ℤ) : ¬ DA n s t := by
     rintro ⟨e, he, sides⟩
@@ -851,12 +846,12 @@ lemma complete_square_bounded (n : ℕ) (s : ℤ × ℤ)
   rw [onlySelf path] at ht
   omega
 
-lemma sides_count (n : ℕ) (h : ∀ s, ¬ EX n s →
+lemma sides_count (h : ∀ s, ¬ EX n s →
     ∀ i : Dir, sqEdge s i ∈ DE n) :
     DP n + 4 * (completeSquares n).card = 2 * (DE n).card := by
   classical
-  let edges := DE n ×ˢ (univ : Finset Bool)
-  let isOutside (e : GE × Bool) := EX n (incidentSquare e).1
+  let edges := DE n ×ˢ (univ : Finset Bit)
+  let isOutside (e : GE × Bit) := EX n (incidentSquare e).1
   have hs (s : ℤ × ℤ) : s ∈ completeSquares n ↔ ¬ EX n s := by
     constructor
     · intro hm
@@ -895,20 +890,20 @@ lemma trace_length (p d : ℤ × ℤ) (ts : WordB) :
   | nil => rfl
   | cons t ts ih => simp [TE, ih, Nat.add_comm]
 
-lemma turn_length (n : ℕ) : (DT n).length + 1 = 2 ^ n := by
+lemma turn_length : (DT n).length + 1 = 2 ^ n := by
   induction n with
   | zero => rfl
   | succ n ih =>
-    simp only [DT, lenApp, lenCons, List.length_nil,
-      List.length_map, lenRev, pow_succ]
+    simp only [DT, lA, lC, List.length_nil,
+      List.length_map, lR, pow_succ]
     omega
 
-def candidate (n : ℕ) : ℤ := 2 * 2 ^ n - 4 * (completeSquares n).card
+def candidate : ℤ := 2 * 2 ^ n - 4 * (completeSquares n).card
 
 lemma candidate_eq (h : ∀ n : ℕ, ((completeSquares (n + 3)).card : ℤ) =
     (completeSquares (n + 2)).card + 2 * (completeSquares n).card + 2 ^ n - 1)
     (n : ℕ) : candidate n = a227036 n := by
-  induction n using strong with
+  induction n using sI with
   | h n ih =>
     by_cases hsmall : n < 4
     · interval_cases n <;> decide +kernel
@@ -922,7 +917,7 @@ lemma candidate_eq (h : ∀ n : ℕ, ((completeSquares (n + 3)).card : ℤ) =
       simp only [pow_succ] at hc hc' ⊢
       linarith
 
-lemma perimeter_exact (n : ℕ) : (DP n : ℤ) = a227036 n := by
+lemma perimeter_exact : (DP n : ℤ) = a227036 n := by
   have he : (DE n).card = 2 ^ n := by
     unfold DE
     rw [List.toFinset_card_of_nodup (edge_nodup n), trace_length, turn_length]
