@@ -175,7 +175,8 @@ share_read() { # <dir>: one try, in a new repository
 }
 
 no_lean() { # the ids of the contents of $sha, in the current repository, outside the three folders of Lean files
-  git -c core.quotePath=false ls-tree -r "$sha" | grep -vE $'\t(proofs|statements|reductions)/' | awk '$2 == "blob" { print $3 }'
+  # Git quotes the entire path when any component needs escaping. Keep the output ASCII.
+  git -c core.quotePath=true ls-tree -r "$sha" | awk '$2 == "blob" && !/\t"?(proofs|statements|reductions)\// { print $3 }'
 }
 from_github() { # the current, new repository: a partial clone of GitHub's, nothing read yet
   git remote add origin "${GITHUB_SERVER_URL%/}/$GITHUB_REPOSITORY" && git config remote.origin.promisor true && git config remote.origin.partialclonefilter blob:none

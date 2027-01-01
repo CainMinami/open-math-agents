@@ -13,7 +13,10 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_A
 "$real" init -q -b main "$T/seed"; cd "$T/seed"
 mkdir -p proofs/a statements reductions tools .github content/proposals
 echo p > proofs/a/p.lean; echo s > statements/s.lean; echo r > reductions/r.lean; echo x > proofs/x.py
+echo unique > 'proofs/a"b.txt'
 mkdir -p content/physics/problems evidence/physics/p/a-1 evidence/other lib; echo c > content/physics/problems/p.json; echo o > content/o.json
+# A required path can contain a byte that is invalid UTF-8. Compare file lists as bytes.
+if [[ $(uname -s) == Linux ]]; then echo retained > $'lib/raw-\xff'; fi  # APFS rejects this name
 ln -s t.sh tools/link; echo q > 'tools/a "b\c'; echo e > evidence/physics/p/a-1/run.py; echo n > evidence/other/n; echo l > lib/l.ts; echo t > tools/t.sh; chmod +x tools/t.sh; echo env > .env.example; echo w > .github/w.yml; echo é > "tools/é.txt"
 "$real" add -A; "$real" commit -qm main; base=$("$real" rev-parse HEAD)
 export GIT_AUTHOR_DATE="1797900000 +0530"   # (the REST API gives no time zone)
@@ -178,10 +181,15 @@ same() { # <case>: the archive opens with the exact files
   rm -rf "${T:?}/tree"; opened "$T/tree" || fail "$1: not opened"
   [[ ! -s $T/out ]] || fail "$1: opens with a message"
   exact "$1" "$T/tree" ' (proofs|statements|reductions)/'
+  # Sparse checkout can hide an unwanted blob in the shared pack.
+  local omitted result
+  omitted=$("$real" -C "$T/seed" rev-parse "$merge:"'proofs/a"b.txt')
+  result=$("$real" -C "$T/tree" --no-lazy-fetch cat-file --batch-check <<< "$omitted")
+  [[ $result == "$omitted missing" ]] || fail "$1: quoted proof blob in the archive"
   [[ $(fetches) == 0 ]] || fail "$1: a Git read"
 }
 exact() { # <case> <dir> <pattern of the files left out>: these files, contents, modes and links, and a clean repository
-  diff <(list "$T/seed" | grep -vE "$3") <(list "$2") > "$T/out" || fail "$1: not the files"
+  diff <(list "$T/seed" | LC_ALL=C grep -vE "$3") <(list "$2") > "$T/out" || fail "$1: not the files"
   [[ $("$real" -C "$2" rev-parse HEAD) == "$merge" && -z $("$real" -C "$2" status --porcelain) ]] || fail "$1: the repository's state"
 }
 whole() { # <what the archive has> <fetches refused> <fetches expected> <waits expected>: the site job's own read
@@ -363,7 +371,7 @@ for refuse in 0 1 3; do
   rm -rf "${T:?}/w4"
   REFUSE=$refuse PATTERNS=$'/*\n!/proofs/**/*.lean\n!/statements/**/*.lean\n!/reductions/**/*.lean\n' run "$T/w4" sparse || fail "4: refused $refuse times"
   [[ $(fetches) == $((refuse + 2)) ]] || fail "4: $(fetches) fetches"
-  diff <(list "$T/seed" | grep -v '\.lean$') <(list "$T/w4") > "$T/out" || fail "4: the files"
+  diff <(list "$T/seed" | LC_ALL=C grep -v '\.lean$') <(list "$T/w4") > "$T/out" || fail "4: the files"
   only "$T/w4" "grep -v '\.lean$'" || fail "4: contents received that are not selected, or the reverse"
 done
 ! grep -rqF "$basic" "$T/w4/.git" || fail "4: the token is in the repository"
