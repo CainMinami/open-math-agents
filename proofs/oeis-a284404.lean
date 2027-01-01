@@ -13,14 +13,8 @@ lemma alive (n : ℕ) (hn : 4 ≤ n) : ∀ x y, state n (x,y) := by
   have h3 : ∀ x y, state 3 (x,y) ↔ ¬ (x = 0 ∧ y = 0) := by
     intro x y; rw [state]; simp [rule, nbrs]
     grind (splits := 16)
-  have h4 : ∀ x y, state 4 (x,y) := by
-    intro x y; rw [state]; simp [rule, nbrs]
-    grind (splits := 16)
-  induction n, hn using Nat.le_induction with
-  | base => exact h4
-  | succ n _ ih =>
-    intro x y; rw [state]; simp [rule, nbrs]
-    grind (splits := 16)
+  induction n, hn using Nat.le_induction <;>
+    intro x y <;> rw [state] <;> simp [rule, nbrs] <;> grind (splits := 16)
 
 lemma value (n : ℕ) (hn : 4 ≤ n) : (a n : ℚ) = (10^(n+1)-1)/9 := by
   have s m : ∑ k∈range (m+1), (10:ℚ)^(m-k) = (10^(m+1)-1)/9 := by
@@ -36,6 +30,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a284404.main := by
   have v : a 0 = 1 ∧ a 1 = 0 ∧ a 2 = 101 ∧ a 3 = 111 := by decide +kernel
   rw [eq_mul_inv_iff_mul_eq (by simp)]
   and_intros
-  · ext (_|_|_|_|_|_|n) <;> simp (disch := omega) [A, v, value, coeff_X, mul_add, mul_sub, ← mul_assoc, ← map_ofNat C] <;> grind
-  · rintro (_|_|_|_|n) <;> simp (disch := omega) [value] <;> grind
+  · ext (_|_|_|_|_|_|n) <;> simp (disch := omega) [A, v, value, mul_sub, ← mul_assoc, ← map_ofNat C] <;> grind
+  · rintro (_|_|_|_|n) <;> simp (disch := omega) [value]; grind
   · rintro (_|_|_|_|_|_|n) <;> (try qify) <;> simp (disch := omega) [value] <;> grind

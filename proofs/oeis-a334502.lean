@@ -3,6 +3,15 @@ import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
 namespace A334502Proof
+
+open Bool renaming true → Y, false → N
+
+abbrev Patch := List (ℕ × Bool)
+
+lemma remLt {i n : ℕ} (h : 0 < n := by decide) : i % n < n := Nat.mod_lt i h
+
+lemma modStay {i n : ℕ} (h : i < n := by omega) : i % n = i := Nat.mod_eq_of_lt h
+
 theorem ifYes {α : Sort _} {p : Prop} [Decidable p] {a b : α}
     (h : p := by omega) : ite p a b = a := if_pos h
 
@@ -80,13 +89,13 @@ lemma step_getLsbD {n : ℕ} (hn : 0 < n) (w : BitVec n) (i : ℕ) (hi : i < n) 
       have hi0 : i = 0 := by omega
       subst hi0
       simp
-    · have hmod : 1 % n = 1 := Nat.mod_eq_of_lt (by omega)
+    · have hmod : 1 % n = 1 := modStay
       rw [hmod]
       by_cases hi0 : i = 0
       · subst hi0
         have heq : (0 + n - 1) % n = n - 1 := by
           rw [Nat.zero_add]
-          exact Nat.mod_eq_of_lt (by omega)
+          exact modStay
         simp
       · have heq : (i + n - 1) % n = i - 1 := modBack
         have hnot : ¬ (i < 1) := by omega
@@ -98,7 +107,7 @@ lemma step_getLsbD {n : ℕ} (hn : 0 < n) (w : BitVec n) (i : ℕ) (hi : i < n) 
       have hi0 : i = 0 := by omega
       subst hi0
       simp
-    · have hmod : 1 % n = 1 := Nat.mod_eq_of_lt (by omega)
+    · have hmod : 1 % n = 1 := modStay
       rw [hmod]
       by_cases hil : i + 1 = n
       · have heq : (i + 1) % n = 0 := by rw [hil, Nat.mod_self]
@@ -107,7 +116,7 @@ lemma step_getLsbD {n : ℕ} (hn : 0 < n) (w : BitVec n) (i : ℕ) (hi : i < n) 
         simp [hnot, hsub, heq]
       · have hlt : i < n - 1 := by omega
         have heq : (i + 1) % n = 1 + i := by
-          rw [Nat.mod_eq_of_lt (by omega)]
+          rw [modStay]
           omega
         simp [hlt, heq]
   rw [hL, hR]
@@ -120,18 +129,19 @@ lemma matches_eq {n : ℕ} {w1 w2 : BitVec n} {f : ℕ → Bool}
   BitVec.eq_of_getLsbD_eq (fun i hi => (h1 i hi).trans (h2 i hi).symm)
 
 lemma matches_ne_of_bit {n : ℕ} {w1 w2 : BitVec n} {f1 f2 : ℕ → Bool}
-    (h1 : Matches n w1 f1) (h2 : Matches n w2 f2) (i : ℕ) (hi : i < n)
-    (hne : f1 i ≠ f2 i) : w1 ≠ w2 := by
+    (h1 : Matches n w1 f1) (h2 : Matches n w2 f2) (i : ℕ)
+    (hne : f1 i ≠ f2 i) (hi : i < n := by omega) : w1 ≠ w2 := by
   intro heq
   apply hne
   rw [← h1 i hi, ← h2 i hi, heq]
 
-lemma matches_step {n : ℕ} (hn : 0 < n) {w : BitVec n} {f g : ℕ → Bool}
+lemma matches_step {n : ℕ} {w : BitVec n} {f g : ℕ → Bool}
     (hw : Matches n w f)
     (hstep : ∀ i : ℕ, i < n →
       rule62 (f ((i + n - 1) % n)) (f i) (f ((i + 1) % n)) = g i) :
     Matches n (step w) g := by
   intro i hi
+  have hn : 0 < n := by omega
   rw [step_getLsbD hn w i hi,
     hw ((i + n - 1) % n) (Nat.mod_lt _ hn),
     hw i hi,
@@ -143,12 +153,12 @@ lemma matches_congr {n : ℕ} {w : BitVec n} {f g : ℕ → Bool}
     Matches n w g :=
   fun i hi => (hw i hi).trans (hfg i hi)
 
-def initList (n : ℕ) : List Bool := true :: List.replicate (n - 1) false
+def initList (n : ℕ) : List Bool := Y :: List.replicate (n - 1) N
 
 def stepList (L : List Bool) : List Bool :=
   let n := L.length
   (List.range n).map fun i =>
-    rule62 (L.getD ((i + n - 1) % n) false) (L.getD i false) (L.getD ((i + 1) % n) false)
+    rule62 (L.getD ((i + n - 1) % n) N) (L.getD i N) (L.getD ((i + 1) % n) N)
 
 lemma initList_length {n : ℕ} (hn : 0 < n) : (initList n).length = n := by
   simp [initList]
@@ -165,9 +175,9 @@ lemma stepList_iter_length (n t : ℕ) (hn : 0 < n) :
     rw [Function.iterate_succ_apply', stepList_length, ih]
 
 lemma matches_initList {n : ℕ} (hn : 0 < n) :
-    Matches n (row n 0) (fun i => (initList n).getD i false) := by
+    Matches n (row n 0) (fun i => (initList n).getD i N) := by
   intro i hi
-  change (1#n).getLsbD i = (initList n).getD i false
+  change (1#n).getLsbD i = (initList n).getD i N
   rw [BitVec.getLsbD_one]
   simp only [hn, decide_true, Bool.true_and, initList]
   cases i with
@@ -179,21 +189,21 @@ lemma matches_initList {n : ℕ} (hn : 0 < n) :
     rw [List.getElem?_replicate]
     simp [hk]
 
-lemma matches_stepList {n : ℕ} (hn : 0 < n) {w : BitVec n} {L : List Bool}
-    (hlen : L.length = n) (hw : Matches n w (fun i => L.getD i false)) :
-    Matches n (step w) (fun i => (stepList L).getD i false) := by
-  apply matches_step hn hw
+lemma matches_stepList {n : ℕ} {w : BitVec n} {L : List Bool}
+    (hlen : L.length = n) (hw : Matches n w (fun i => L.getD i N)) :
+    Matches n (step w) (fun i => (stepList L).getD i N) := by
+  apply matches_step hw
   intro i hi
   simp only [stepList, hlen, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hi, Option.map_some, Option.getD_some]
 
 lemma matches_row_list {n : ℕ} (hn : 0 < n) (t : ℕ) :
-    Matches n (row n t) (fun i => (stepList^[t] (initList n)).getD i false) := by
+    Matches n (row n t) (fun i => (stepList^[t] (initList n)).getD i N) := by
   induction t with
   | zero => exact matches_initList hn
   | succ t ih =>
     rw [row_succ, Function.iterate_succ_apply']
-    exact matches_stepList hn (stepList_iter_length n t hn) ih
+    exact matches_stepList (stepList_iter_length n t hn) ih
 
 lemma row_eq_iff_list {n : ℕ} (hn : 0 < n) (t1 t2 : ℕ) :
     row n t1 = row n t2 ↔ stepList^[t1] (initList n) = stepList^[t2] (initList n) := by
@@ -220,10 +230,10 @@ lemma row_eq_iff_list {n : ℕ} (hn : 0 < n) (t1 t2 : ℕ) :
 
 def checkCycleAux (target cur : List Bool) : ℕ → Bool
   | 0 => cur == target
-  | k + 1 => if cur == target then false else checkCycleAux target (stepList cur) k
+  | k + 1 => if cur == target then N else checkCycleAux target (stepList cur) k
 
 lemma checkCycleAux_spec (target : List Bool) :
-    ∀ (k : ℕ) (cur : List Bool), checkCycleAux target cur k = true →
+    ∀ (k : ℕ) (cur : List Bool), checkCycleAux target cur k = Y →
       stepList^[k] cur = target ∧ ∀ j : ℕ, j < k → stepList^[j] cur ≠ target := by
   intro k
   induction k with
@@ -236,7 +246,7 @@ lemma checkCycleAux_spec (target : List Bool) :
     unfold checkCycleAux at h
     by_cases hEq : cur = target
     · simp [hEq] at h
-    · have hbeq : (cur == target) = false := beq_false_of_ne hEq
+    · have hbeq : (cur == target) = N := beq_false_of_ne hEq
       rw [hbeq] at h
       simp only [Bool.false_eq_true, ↓reduceIte] at h
       obtain ⟨hfin, hne⟩ := ih (stepList cur) h
@@ -255,7 +265,7 @@ def checkCycle (n T p : ℕ) : Bool :=
   checkCycleAux L0 (stepList L0) (p - 1)
 
 lemma cycleAt {n p : ℕ} (T : ℕ) (hn : 0 < n := by decide) (hp : 0 < p := by decide)
-    (h : checkCycle n T p = true := by decide) : a n = p := by
+    (h : checkCycle n T p = Y := by decide) : a n = p := by
   unfold checkCycle at h
   obtain ⟨hfin, hne⟩ := checkCycleAux_spec (stepList^[T] (initList n)) (p - 1)
     (stepList (stepList^[T] (initList n))) h
@@ -288,21 +298,21 @@ lemma a_13 : a 13 = 26 := cycleAt 24
 
 def leftBlock (t i : ℕ) : Bool :=
   match (t + 2 * (i / 4)) % 3 with
-  | 0 => true
+  | 0 => Y
   | 1 => decide (i % 4 = 0)
   | _ => decide (i % 4 = 1 ∨ i % 4 = 3)
 
 def bg110 (p i : ℕ) : Bool := decide ((i + p) % 3 ≠ 2)
 
-lemma bg110_eq_true {p i : ℕ} (h : (i + p) % 3 ≠ 2) : bg110 p i = true := by
+lemma bg110_eq_true {p i : ℕ} (h : (i + p) % 3 ≠ 2 := by omega) : bg110 p i = Y := by
   unfold bg110
   simp [h]
 
-lemma bg110_eq_false {p i : ℕ} (h : (i + p) % 3 = 2) : bg110 p i = false := by
+lemma bg110_eq_false {p i : ℕ} (h : (i + p) % 3 = 2) : bg110 p i = N := by
   unfold bg110
   simp [h]
 
-lemma leftBlock_eq_zero {t i : ℕ} (h : (t + 2 * (i / 4)) % 3 = 0) : leftBlock t i = true := by
+lemma leftBlock_eq_zero {t i : ℕ} (h : (t + 2 * (i / 4)) % 3 = 0) : leftBlock t i = Y := by
   unfold leftBlock
   rw [h]
   rfl
@@ -341,7 +351,7 @@ lemma rule62_leftBlock (t i : ℕ) (hi : 0 < i) :
   have hp1 : (i + 1) % 12 = (i % 12 + 1) % 12 := by omega
   have ht1 : (t + 1) % 3 = (t % 3 + 1) % 3 := by omega
   rw [hm1, hp1, ht1]
-  exact hcheck ⟨t % 3, Nat.mod_lt _ (by decide)⟩ ⟨i % 12, Nat.mod_lt _ (by decide)⟩
+  exact hcheck ⟨t % 3, remLt⟩ ⟨i % 12, remLt⟩
 
 lemma rule62_bg110 (p i : ℕ) (hi : 0 < i) :
     rule62 (bg110 p (i - 1)) (bg110 p i) (bg110 p (i + 1)) = bg110 (p + 1) i := by
@@ -354,7 +364,7 @@ lemma rule62_bg110 (p i : ℕ) (hi : 0 < i) :
   have hp1 : (i + 1) % 3 = (i % 3 + 1) % 3 := by omega
   have hp2 : (p + 1) % 3 = (p % 3 + 1) % 3 := by omega
   rw [hm1, hp1, hp2]
-  exact hcheck ⟨p % 3, Nat.mod_lt _ (by decide)⟩ ⟨i % 3, Nat.mod_lt _ (by decide)⟩
+  exact hcheck ⟨p % 3, remLt⟩ ⟨i % 3, remLt⟩
 
 lemma rule62_wrap_zero (n t p : ℕ) (hn : 1 < n) (hp : p % 3 = (t + 2 * n) % 3) :
     rule62 (bg110 p (n - 1)) (leftBlock t 0) (leftBlock t 1) = leftBlock (t + 1) 0 := by
@@ -369,7 +379,7 @@ lemma rule62_wrap_zero (n t p : ℕ) (hn : 1 < n) (hp : p % 3 = (t + 2 * n) % 3)
   rw [hbg, leftBlock_mod t 0, leftBlock_mod t 1, leftBlock_mod (t + 1) 0]
   have ht1 : (t + 1) % 3 = (t % 3 + 1) % 3 := by omega
   rw [ht1]
-  exact hcheck ⟨t % 3, Nat.mod_lt _ (by decide)⟩
+  exact hcheck ⟨t % 3, remLt⟩
 
 lemma rule62_wrap_last (n t p : ℕ) (hn : 1 < n) (hp : p % 3 = (t + 2 * n) % 3) :
     rule62 (bg110 p (n - 2)) (bg110 p (n - 1)) (leftBlock t 0) = bg110 (p + 1) (n - 1) := by
@@ -390,7 +400,7 @@ lemma rule62_wrap_last (n t p : ℕ) (hn : 1 < n) (hp : p % 3 = (t + 2 * n) % 3)
     have : (n - 1 + (p + 1)) % 3 = (t % 3 + 3) % 3 := by omega
     rw [this]
   rw [h1, h2, h3, leftBlock_mod t 0]
-  exact hcheck ⟨t % 3, Nat.mod_lt _ (by decide)⟩
+  exact hcheck ⟨t % 3, remLt⟩
 
 lemma rule62_seam_left (B t p : ℕ) (hB : 0 < B) (hrel : (p + 2 * t + 2 * B) % 3 = 0) :
     rule62 (leftBlock t (4 * B - 2)) (leftBlock t (4 * B - 1)) (bg110 p (4 * B)) =
@@ -400,7 +410,7 @@ lemma rule62_seam_left (B t p : ℕ) (hB : 0 < B) (hrel : (p + 2 * t + 2 * B) % 
         leftBlock ((a.val + 1) % 3) 3 := by
     decide
   let a := (t + 2 * (B - 1)) % 3
-  have ha : a < 3 := Nat.mod_lt _ (by decide)
+  have ha : a < 3 := remLt
   have h1 : leftBlock t (4 * B - 2) = leftBlock a 2 := by
     unfold leftBlock
     have : (t + 2 * ((4 * B - 2) / 4)) % 3 = (a + 2 * (2 / 4)) % 3 := by omega
@@ -431,7 +441,7 @@ lemma rule62_seam_right (B t p : ℕ) (hB : 0 < B) (hrel : (p + 2 * t + 2 * B) %
         decide ((a.val + 3) % 3 ≠ 2) := by
     decide
   let a := (t + 2 * (B - 1)) % 3
-  have ha : a < 3 := Nat.mod_lt _ (by decide)
+  have ha : a < 3 := remLt
   have h1 : leftBlock t (4 * B - 1) = leftBlock a 3 := by
     unfold leftBlock
     have : (t + 2 * ((4 * B - 1) / 4)) % 3 = (a + 2 * (3 / 4)) % 3 := by omega
@@ -463,26 +473,26 @@ def leftCone (t i : ℕ) : Bool :=
 def preBit (n t i : ℕ) : Bool :=
   if i ≤ t then leftCone t i
   else if n ≤ i + t then bg110 (t + 2 * n) i
-  else false
+  else N
 
 def frontierVal (s d : ℕ) : Bool :=
   if d ≤ s then
-    if s = 3 then true
+    if s = 3 then Y
     else match s with
       | 0 => decide (d = 0)
       | 1 => decide (d ≤ 1)
       | _ => decide (d = 2)
-  else false
+  else N
 
 def frontierNext (s d : ℕ) : Bool :=
   if d ≤ s + 1 then
-    if s = 2 then true
+    if s = 2 then Y
     else if s = 3 then
-      if d < 4 then leftBlock 4 d else true
+      if d < 4 then leftBlock 4 d else Y
     else match s + 1 with
       | 1 => decide (d ≤ 1)
       | _ => decide (d = 2)
-  else false
+  else N
 
 lemma leftCone_zero (t : ℕ) : leftCone t 0 = leftBlock t 0 := by
   unfold leftCone leftBlock
@@ -561,11 +571,7 @@ lemma preBit_step {n t : ℕ} (hgap : 2 * t + 4 ≤ n) :
   intro i hi
   by_cases hi0 : i = 0
   · subst hi0
-    have hm : (0 + n - 1) % n = n - 1 := by
-      rw [Nat.zero_add]
-      exact Nat.mod_eq_of_lt (by omega)
-    have hp : (0 + 1) % n = 1 := Nat.mod_eq_of_lt (by omega)
-    rw [hm, hp]
+    rw [Nat.zero_add, modStay, modStay]
     by_cases ht3 : 3 ≤ t
     · have hl : preBit n t (n - 1) = bg110 (t + 2 * n) (n - 1) := by
         unfold preBit; rw [ifNo, ifYes]
@@ -578,31 +584,29 @@ lemma preBit_step {n t : ℕ} (hgap : 2 * t + 4 ≤ n) :
       rw [hl, hc, hr, hg]
       exact rule62_wrap_zero n t (t + 2 * n) (by omega) rfl
     · interval_cases t
-      · have p1 : preBit n 0 (n - 1) = false := by unfold preBit; rw [ifNo, ifNo]
-        have p2 : preBit n 0 0 = true := by unfold preBit leftCone; simp
-        have p3 : preBit n 0 1 = false := by unfold preBit; rw [ifNo, ifNo]
-        have p4 : preBit n 1 0 = true := by unfold preBit leftCone; simp
+      · have p1 : preBit n 0 (n - 1) = N := by unfold preBit; rw [ifNo, ifNo]
+        have p2 : preBit n 0 0 = Y := by unfold preBit leftCone; simp
+        have p3 : preBit n 0 1 = N := by unfold preBit; rw [ifNo, ifNo]
+        have p4 : preBit n 1 0 = Y := by unfold preBit leftCone; simp
         rw [p1, p2, p3, p4]; rfl
-      · have p1 : preBit n 1 (n - 1) = true := by
+      · have p1 : preBit n 1 (n - 1) = Y := by
           unfold preBit; rw [ifNo, ifYes]
-          exact bg110_eq_true (by omega)
-        have p2 : preBit n 1 0 = true := by unfold preBit leftCone; simp
-        have p3 : preBit n 1 1 = true := by unfold preBit leftCone; simp
-        have p4 : preBit n 2 0 = false := by unfold preBit leftCone; simp
+          exact bg110_eq_true
+        have p2 : preBit n 1 0 = Y := by unfold preBit leftCone; simp
+        have p3 : preBit n 1 1 = Y := by unfold preBit leftCone; simp
+        have p4 : preBit n 2 0 = N := by unfold preBit leftCone; simp
         rw [p1, p2, p3, p4]; rfl
-      · have p1 : preBit n 2 (n - 1) = true := by
+      · have p1 : preBit n 2 (n - 1) = Y := by
           unfold preBit; rw [ifNo, ifYes]
-          exact bg110_eq_true (by omega)
-        have p2 : preBit n 2 0 = false := by unfold preBit leftCone; simp
-        have p3 : preBit n 2 1 = false := by unfold preBit leftCone; simp
-        have p4 : preBit n 3 0 = true := by
+          exact bg110_eq_true
+        have p2 : preBit n 2 0 = N := by unfold preBit leftCone; simp
+        have p3 : preBit n 2 1 = N := by unfold preBit leftCone; simp
+        have p4 : preBit n 3 0 = Y := by
           unfold preBit leftCone; simp [leftBlock]
         rw [p1, p2, p3, p4]; rfl
   · by_cases hil : i = n - 1
     · subst hil
-      have hL : (n - 1 + n - 1) % n = n - 2 := modBack
-      have hR : (n - 1 + 1) % n = 0 := by rw [Nat.sub_add_cancel (by omega), Nat.mod_self]
-      rw [hL, hR]
+      rw [modBack (b := n-2), modBack (b := 0)]
       by_cases ht2 : 2 ≤ t
       · have h1 : preBit n t (n - 2) = bg110 (t + 2 * n) (n - 2) := by
           unfold preBit; rw [ifNo, ifYes]
@@ -617,27 +621,25 @@ lemma preBit_step {n t : ℕ} (hgap : 2 * t + 4 ≤ n) :
         rw [hadd]
         exact rule62_wrap_last n t (t + 2 * n) (by omega) rfl
       · interval_cases t
-        · have p1 : preBit n 0 (n - 2) = false := by unfold preBit; rw [ifNo, ifNo]
-          have p2 : preBit n 0 (n - 1) = false := by unfold preBit; rw [ifNo, ifNo]
-          have p3 : preBit n 0 0 = true := by unfold preBit leftCone; simp
-          have p4 : preBit n 1 (n - 1) = true := by
+        · have p1 : preBit n 0 (n - 2) = N := by unfold preBit; rw [ifNo, ifNo]
+          have p2 : preBit n 0 (n - 1) = N := by unfold preBit; rw [ifNo, ifNo]
+          have p3 : preBit n 0 0 = Y := by unfold preBit leftCone; simp
+          have p4 : preBit n 1 (n - 1) = Y := by
             unfold preBit; rw [ifNo, ifYes]
-            exact bg110_eq_true (by omega)
+            exact bg110_eq_true
           rw [p1, p2, p3, p4]; rfl
-        · have p1 : preBit n 1 (n - 2) = false := by unfold preBit; rw [ifNo, ifNo]
-          have p2 : preBit n 1 (n - 1) = true := by
+        · have p1 : preBit n 1 (n - 2) = N := by unfold preBit; rw [ifNo, ifNo]
+          have p2 : preBit n 1 (n - 1) = Y := by
             unfold preBit; rw [ifNo, ifYes]
-            exact bg110_eq_true (by omega)
-          have p3 : preBit n 1 0 = true := by unfold preBit leftCone; simp
-          have p4 : preBit n 2 (n - 1) = true := by
+            exact bg110_eq_true
+          have p3 : preBit n 1 0 = Y := by unfold preBit leftCone; simp
+          have p4 : preBit n 2 (n - 1) = Y := by
             unfold preBit; rw [ifNo, ifYes]
-            exact bg110_eq_true (by omega)
+            exact bg110_eq_true
           rw [p1, p2, p3, p4]; rfl
-    · have hL : (i + n - 1) % n = i - 1 := modBack
-      have hR : (i + 1) % n = i + 1 := Nat.mod_eq_of_lt (by omega)
-      rw [hL, hR]
+    · rw [modBack (b := i-1), modStay]
       obtain ⟨q, s, hs, htqs⟩ : ∃ q s, s < 4 ∧ t = 4 * q + s :=
-        ⟨t / 4, t % 4, Nat.mod_lt _ (by decide), by omega⟩
+        ⟨t / 4, t % 4, remLt, by omega⟩
       by_cases h1 : i + 1 < 4 * q
       · have hle_l : preBit n t (i - 1) = leftBlock t (i - 1) := by
           unfold preBit leftCone; rw [ifYes, ifYes]
@@ -688,38 +690,38 @@ lemma preBit_step {n t : ℕ} (hgap : 2 * t + 4 ≤ n) :
               rw [hsub, hrl]
               interval_cases s <;> interval_cases d <;> decide
         · by_cases h3 : i + t + 1 < n
-          · have h1' : preBit n t (i - 1) = false := by
+          · have h1' : preBit n t (i - 1) = N := by
               unfold preBit; rw [ifNo, ifNo]
-            have h2' : preBit n t i = false := by
+            have h2' : preBit n t i = N := by
               unfold preBit; rw [ifNo, ifNo]
-            have h3' : preBit n t (i + 1) = false := by
+            have h3' : preBit n t (i + 1) = N := by
               unfold preBit; rw [ifNo, ifNo]
-            have h4' : preBit n (t + 1) i = false := by
+            have h4' : preBit n (t + 1) i = N := by
               unfold preBit; rw [ifNo, ifNo]
             rw [h1', h2', h3', h4']
             rfl
           · by_cases h4 : i + t + 1 = n
-            · have h1' : preBit n t (i - 1) = false := by
+            · have h1' : preBit n t (i - 1) = N := by
                 unfold preBit; rw [ifNo, ifNo]
-              have h2' : preBit n t i = false := by
+              have h2' : preBit n t i = N := by
                 unfold preBit; rw [ifNo, ifNo]
-              have h3' : preBit n t (i + 1) = true := by
+              have h3' : preBit n t (i + 1) = Y := by
                 unfold preBit; rw [ifNo, ifYes]
-                exact bg110_eq_true (by omega)
-              have h4' : preBit n (t + 1) i = true := by
+                exact bg110_eq_true
+              have h4' : preBit n (t + 1) i = Y := by
                 unfold preBit; rw [ifNo, ifYes]
-                exact bg110_eq_true (by omega)
+                exact bg110_eq_true
               rw [h1', h2', h3', h4']
               rfl
             · by_cases h5 : i + t = n
-              · have h1' : preBit n t (i - 1) = false := by
+              · have h1' : preBit n t (i - 1) = N := by
                   unfold preBit; rw [ifNo, ifNo]
-                have h2' : preBit n t i = true := by
+                have h2' : preBit n t i = Y := by
                   unfold preBit; rw [ifNo, ifYes]
-                  exact bg110_eq_true (by omega)
-                have h4' : preBit n (t + 1) i = true := by
+                  exact bg110_eq_true
+                have h4' : preBit n (t + 1) i = Y := by
                   unfold preBit; rw [ifNo, ifYes]
-                  exact bg110_eq_true (by omega)
+                  exact bg110_eq_true
                 rw [h1', h2', h4']
                 cases preBit n t (i + 1) <;> rfl
               · have h1' : preBit n t (i - 1) = bg110 (t + 2 * n) (i - 1) := by
@@ -751,7 +753,7 @@ lemma matches_preBit {n t : ℕ} (hgap : 2 * t + 2 ≤ n) :
       simp [hi0]
   | succ t ih =>
     rw [row_succ]
-    exact matches_step (by omega) (ih (by omega)) (preBit_step (by omega))
+    exact matches_step (ih (by omega)) (preBit_step (by omega))
 
 def baseBit (B t p i : ℕ) : Bool :=
   if i < 4 * B then leftBlock t i else bg110 p i
@@ -767,11 +769,11 @@ def wall2Bit (B m1 m2 t p i : ℕ) : Bool :=
   else if i < m2 then bg110 (p + 1) i
   else bg110 p i
 
-def patchAt (base : ℕ → Bool) (anchor : ℕ) : List (ℕ × Bool) → ℕ → Bool
+def patchAt (base : ℕ → Bool) (anchor : ℕ) : Patch → ℕ → Bool
   | [], i => base i
   | (d, b) :: rest, i => if i = anchor + d then b else patchAt base anchor rest i
 
-def patchWrap (base : ℕ → Bool) (n : ℕ) (ovL ovR : List (ℕ × Bool)) (i : ℕ) : Bool :=
+def patchWrap (base : ℕ → Bool) (n : ℕ) (ovL ovR : Patch) (i : ℕ) : Bool :=
   match ovL.find? (fun p => p.1 == i) with
   | some (_, b) => b
   | none =>
@@ -779,7 +781,7 @@ def patchWrap (base : ℕ → Bool) (n : ℕ) (ovL ovR : List (ℕ × Bool)) (i 
     | some (_, b) => b
     | none => base i
 
-lemma patchAt_outside (base : ℕ → Bool) (anchor : ℕ) (ov : List (ℕ × Bool)) (i : ℕ)
+lemma patchAt_outside (base : ℕ → Bool) (anchor : ℕ) (ov : Patch) (i : ℕ)
     (h : ∀ p ∈ ov, i ≠ anchor + p.1) : patchAt base anchor ov i = base i := by
   induction ov with
   | nil => rfl
@@ -788,7 +790,7 @@ lemma patchAt_outside (base : ℕ → Bool) (anchor : ℕ) (ov : List (ℕ × Bo
     rw [if_neg (h hd (by simp))]
     exact ih (fun p hp => h p (by simp [hp]))
 
-lemma patchWrap_outside (base : ℕ → Bool) (n : ℕ) (ovL ovR : List (ℕ × Bool)) (i : ℕ)
+lemma patchWrap_outside (base : ℕ → Bool) (n : ℕ) (ovL ovR : Patch) (i : ℕ)
     (hL : ∀ p ∈ ovL, p.1 ≠ i) (hR : ∀ p ∈ ovR, n - p.1 ≠ i) :
     patchWrap base n ovL ovR i = base i := by
   unfold patchWrap
@@ -802,10 +804,10 @@ lemma patchWrap_outside (base : ℕ → Bool) (n : ℕ) (ovL ovR : List (ℕ × 
     simp [hR p hp]
   rw [h1, h2]
 
-def seamModel (tb pb : ℕ) (ov : List (ℕ × Bool)) (d : ℕ) : Bool :=
+def seamModel (tb pb : ℕ) (ov : Patch) (d : ℕ) : Bool :=
   patchAt (fun x => if x < 4 then leftBlock tb x else bg110 pb x) 0 ov d
 
-def checkSeamWindow (lo hi tb pb : ℕ) (ov1 ov2 : List (ℕ × Bool)) : Bool :=
+def checkSeamWindow (lo hi tb pb : ℕ) (ov1 ov2 : Patch) : Bool :=
   (List.range (hi + 1 - lo)).all fun k =>
     let d := lo + k
     let l := if d = 0 then leftBlock ((tb + 1) % 3) 3 else seamModel tb pb ov1 (d - 1)
@@ -814,7 +816,7 @@ def checkSeamWindow (lo hi tb pb : ℕ) (ov1 ov2 : List (ℕ × Bool)) : Bool :=
     let g := seamModel ((tb + 1) % 3) ((pb + 1) % 3) ov2 d
     rule62 l c r == g
 
-lemma seamModel_eq {B t p : ℕ} (hB : 0 < B) (ov : List (ℕ × Bool)) (d : ℕ) (hd : d < 12) :
+lemma seamModel_eq {B t p : ℕ} (hB : 0 < B) (ov : Patch) (d : ℕ) (hd : d < 12) :
     patchAt (baseBit B t p) (4 * B - 4) ov (4 * B - 4 + d) =
       seamModel ((t + 2 * (B - 1)) % 3) ((p + (4 * B - 4)) % 3) ov d := by
   induction ov with
@@ -842,14 +844,14 @@ lemma seamModel_eq {B t p : ℕ} (hB : 0 < B) (ov : List (ℕ × Bool)) (d : ℕ
     · rw [if_neg (fun h => he (hiff.mp h)), if_neg he]
       exact ih
 
-lemma step_seam {n B t p lo hi : ℕ} {ov1 ov2 : List (ℕ × Bool)}
+lemma step_seam {n B t p lo hi : ℕ} {ov1 ov2 : Patch}
     (hB : 0 < B) (hlo_B : lo = 0 → 2 ≤ B)
     (hlo_ov1 : ∀ q ∈ ov1, lo + 1 ≤ q.1 ∧ q.1 + 1 ≤ hi)
     (hlo_ov2 : ∀ q ∈ ov2, lo ≤ q.1 ∧ q.1 ≤ hi)
     (hhi : hi < 11) (hn : 4 * B - 4 + hi + 2 < n)
     (hseam_left : lo ≤ 3) (hseam_right : 4 ≤ hi)
     (hp : p % 3 = (t + 2 * n) % 3)
-    (hcheck : checkSeamWindow lo hi ((t + 2 * (B - 1)) % 3) ((p + (4 * B - 4)) % 3) ov1 ov2 = true) :
+    (hcheck : checkSeamWindow lo hi ((t + 2 * (B - 1)) % 3) ((p + (4 * B - 4)) % 3) ov1 ov2 = Y) :
     ∀ i : ℕ, i < n →
       rule62 (patchAt (baseBit B t p) (4 * B - 4) ov1 ((i + n - 1) % n))
         (patchAt (baseBit B t p) (4 * B - 4) ov1 i)
@@ -860,11 +862,7 @@ lemma step_seam {n B t p lo hi : ℕ} {ov1 ov2 : List (ℕ × Bool)}
   have ha_pos : lo = 0 → 4 ≤ a := fun h0 => by have := hlo_B h0; omega
   by_cases hi0 : i = 0
   · subst hi0
-    have hm : (0 + n - 1) % n = n - 1 := by
-      rw [Nat.zero_add]
-      exact Nat.mod_eq_of_lt (by omega)
-    have hpl : (0 + 1) % n = 1 := Nat.mod_eq_of_lt (by omega)
-    rw [hm, hpl]
+    rw [Nat.zero_add, modStay, modStay]
     have h_out1 : ∀ q ∈ ov1, n - 1 ≠ a + q.1 := fun q hq => by have := hlo_ov1 q hq; omega
     have h_out2 : ∀ q ∈ ov1, 0 ≠ a + q.1 := fun q hq => by
       have := hlo_ov1 q hq
@@ -888,9 +886,7 @@ lemma step_seam {n B t p lo hi : ℕ} {ov1 ov2 : List (ℕ × Bool)}
     exact rule62_wrap_zero n t p (by omega) hp
   · by_cases hil : i = n - 1
     · subst hil
-      have hL : (n - 1 + n - 1) % n = n - 2 := modBack
-      have hR : (n - 1 + 1) % n = 0 := by rw [Nat.sub_add_cancel (by omega), Nat.mod_self]
-      rw [hL, hR]
+      rw [modBack (b := n-2), modBack (b := 0)]
       have h_o1 : ∀ q ∈ ov1, n - 2 ≠ a + q.1 := fun q hq => by have := hlo_ov1 q hq; omega
       have h_o2 : ∀ q ∈ ov1, n - 1 ≠ a + q.1 := fun q hq => by have := hlo_ov1 q hq; omega
       have h_o3 : ∀ q ∈ ov1, 0 ≠ a + q.1 := fun q hq => by
@@ -904,9 +900,7 @@ lemma step_seam {n B t p lo hi : ℕ} {ov1 ov2 : List (ℕ × Bool)}
       unfold baseBit
       rw [ifNo, ifNo, ifYes, ifNo]
       exact rule62_wrap_last n t p (by omega) hp
-    · have hL : (i + n - 1) % n = i - 1 := modBack
-      have hR : (i + 1) % n = i + 1 := Nat.mod_eq_of_lt (by omega)
-      rw [hL, hR]
+    · rw [modBack (b := i-1), modStay]
       by_cases hwin : a + lo ≤ i ∧ i ≤ a + hi
       · obtain ⟨k, hk_eq⟩ : ∃ k, i = a + (lo + k) := ⟨i - a - lo, by omega⟩
         have hk_lt : k < hi + 1 - lo := by omega
@@ -962,17 +956,17 @@ lemma step_seam {n B t p lo hi : ℕ} {ov1 ov2 : List (ℕ × Bool)}
           rw [ifNo, ifNo, ifNo, ifNo]
           exact rule62_bg110 p i (by omega)
 
-def wrapModelL (tm : ℕ) (ovL : List (ℕ × Bool)) (i : ℕ) : Bool :=
+def wrapModelL (tm : ℕ) (ovL : Patch) (i : ℕ) : Bool :=
   match ovL.find? (fun p => p.1 == i) with
   | some (_, b) => b
   | none => leftBlock tm i
 
-def wrapModelR (pn : ℕ) (ovR : List (ℕ × Bool)) (d : ℕ) : Bool :=
+def wrapModelR (pn : ℕ) (ovR : Patch) (d : ℕ) : Bool :=
   match ovR.find? (fun p => p.1 == d) with
   | some (_, b) => b
   | none => decide ((pn + 3 - d % 3) % 3 ≠ 2)
 
-def checkWrapWindow (W tm pn : ℕ) (ovL1 ovR1 ovL2 ovR2 : List (ℕ × Bool)) : Bool :=
+def checkWrapWindow (W tm pn : ℕ) (ovL1 ovR1 ovL2 ovR2 : Patch) : Bool :=
   let okL := (List.range W).all fun i =>
     let l := if i = 0 then wrapModelR pn ovR1 1 else wrapModelL tm ovL1 (i - 1)
     let c := wrapModelL tm ovL1 i
@@ -987,7 +981,7 @@ def checkWrapWindow (W tm pn : ℕ) (ovL1 ovR1 ovL2 ovR2 : List (ℕ × Bool)) :
     rule62 l c r == g
   okL && okR
 
-lemma patchWrap_eq_L {n B t p W : ℕ} {ovL ovR : List (ℕ × Bool)}
+lemma patchWrap_eq_L {n B t p W : ℕ} {ovL ovR : Patch}
     (hW : W < 4 * B) (hBn : 4 * B + 4 ≤ n)
     (hovR : ∀ q ∈ ovR, 1 ≤ q.1 ∧ q.1 ≤ 2)
     (i : ℕ) (hi : i ≤ W) :
@@ -1007,7 +1001,7 @@ lemma patchWrap_eq_L {n B t p W : ℕ} {ovL ovR : List (ℕ × Bool)}
     rw [ifYes]
     rw [leftBlock_mod t i, leftBlock_mod (t % 3) i, Nat.mod_mod]
 
-lemma patchWrap_eq_R {n B t p W : ℕ} {ovL ovR : List (ℕ × Bool)}
+lemma patchWrap_eq_R {n B t p W : ℕ} {ovL ovR : Patch}
     (hW : W < 4 * B) (hBn : 4 * B + 4 ≤ n)
     (hovL : ∀ q ∈ ovL, q.1 < W)
     (hovR : ∀ q ∈ ovR, 1 ≤ q.1 ∧ q.1 ≤ 2)
@@ -1045,12 +1039,12 @@ lemma patchWrap_eq_R {n B t p W : ℕ} {ovL ovR : List (ℕ × Bool)}
     have : (n - d + p) % 3 = ((p + n) % 3 + 3 - d % 3) % 3 := by omega
     rw [this]
 
-lemma step_wrap {n B t p W : ℕ} {ovL1 ovR1 ovL2 ovR2 : List (ℕ × Bool)}
+lemma step_wrap {n B t p W : ℕ} {ovL1 ovR1 ovL2 ovR2 : Patch}
     (hB : 0 < B) (hW0 : 0 < W) (hW : W < 4 * B) (hBn : 4 * B + 4 ≤ n)
     (hrel : (p + 2 * t + 2 * B) % 3 = 0)
     (hovL1 : ∀ q ∈ ovL1, q.1 + 1 < W) (hovL2 : ∀ q ∈ ovL2, q.1 < W)
     (hovR1 : ∀ q ∈ ovR1, 1 ≤ q.1 ∧ q.1 ≤ 2) (hovR2 : ∀ q ∈ ovR2, 1 ≤ q.1 ∧ q.1 ≤ 2)
-    (hcheck : checkWrapWindow W (t % 3) ((p + n) % 3) ovL1 ovR1 ovL2 ovR2 = true) :
+    (hcheck : checkWrapWindow W (t % 3) ((p + n) % 3) ovL1 ovR1 ovL2 ovR2 = Y) :
     ∀ i : ℕ, i < n →
       rule62 (patchWrap (baseBit B t p) n ovL1 ovR1 ((i + n - 1) % n))
         (patchWrap (baseBit B t p) n ovL1 ovR1 i)
@@ -1063,7 +1057,7 @@ lemma step_wrap {n B t p W : ℕ} {ovL1 ovR1 ovL2 ovR2 : List (ℕ × Bool)}
   · have hmem : i ∈ List.range W := List.mem_range.mpr hltW
     have hstep := List.all_eq_true.mp hchk.1 i hmem
     simp only [beq_iff_eq] at hstep
-    have hR : (i + 1) % n = i + 1 := Nat.mod_eq_of_lt (by omega)
+    have hR : (i + 1) % n = i + 1 := modStay
     rw [hR,
       patchWrap_eq_L hW hBn hovR1 i (by omega),
       patchWrap_eq_L hW hBn hovR1 (i + 1) (by omega),
@@ -1074,7 +1068,7 @@ lemma step_wrap {n B t p W : ℕ} {ovL1 ovR1 ovL2 ovR2 : List (ℕ × Bool)}
     · subst hi0
       have hL : (0 + n - 1) % n = n - 1 := by
         rw [Nat.zero_add]
-        exact Nat.mod_eq_of_lt (by omega)
+        exact modStay
       rw [hL, patchWrap_eq_R hW hBn hovL1' hovR1 1 (by decide) (by decide)]
       simpa using hstep
     · have hL : (i + n - 1) % n = i - 1 := modBack
@@ -1105,11 +1099,11 @@ lemma step_wrap {n B t p W : ℕ} {ovL1 ovR1 ovL2 ovR2 : List (ℕ × Bool)}
         simpa [hd_1] using hstep
       · have hR : (n - d + 1) % n = n - (d - 1) := by
           have : n - d + 1 = n - (d - 1) := by omega
-          rw [this, Nat.mod_eq_of_lt (by omega)]
+          rw [this, modStay]
         rw [hR, patchWrap_eq_R hW hBn hovL1' hovR1 (d - 1) (by omega) (by omega)]
         simpa [hd_1] using hstep
     · have hL : (i + n - 1) % n = i - 1 := modBack
-      have hR : (i + 1) % n = i + 1 := Nat.mod_eq_of_lt (by omega)
+      have hR : (i + 1) % n = i + 1 := modStay
       rw [hL, hR,
         patchWrap_outside _ _ _ _ _ (fun q hq => by have := hovL1 q hq; omega) (fun q hq => by have := hovR1 q hq; omega),
         patchWrap_outside _ _ _ _ _ (fun q hq => by have := hovL1 q hq; omega) (fun q hq => by have := hovR1 q hq; omega),
@@ -1158,25 +1152,19 @@ lemma wallBit_step {n B m t p : ℕ}
   intro i hi_n
   by_cases hi0 : i = 0
   · subst hi0
-    have hL : (0 + n - 1) % n = n - 1 := by
-      rw [Nat.zero_add]
-      exact Nat.mod_eq_of_lt (by omega)
-    have hR : (0 + 1) % n = 1 := Nat.mod_eq_of_lt (by omega)
-    rw [hL, hR]
+    rw [Nat.zero_add, modStay, modStay]
     unfold wallBit
     rw [ifNo, ifNo, ifYes, ifYes, ifYes]
     exact rule62_wrap_zero n t p (by omega) hp
   · by_cases hil : i = n - 1
     · subst hil
-      have hL : (n - 1 + n - 1) % n = n - 2 := modBack
-      have hR : (n - 1 + 1) % n = 0 := by rw [Nat.sub_add_cancel (by omega), Nat.mod_self]
-      rw [hL, hR]
+      rw [modBack (b := n-2), modBack (b := 0)]
       by_cases hmn1 : m = n - 1
       · subst hmn1
         rcases hmp with h0 | h2
-        · exact cell true true true
+        · exact cell Y Y Y
         · have hne0 : (n - 1 + p) % 3 ≠ 0 := by omega
-          exact cell false false true
+          exact cell N N Y
       · have vL : wallBit B m t p (n - 2) = bg110 p (n - 2) := by
           unfold wallBit; rw [ifNo, ifNo]
         have vC : wallBit B m t p (n - 1) = bg110 p (n - 1) := by
@@ -1189,9 +1177,7 @@ lemma wallBit_step {n B m t p : ℕ}
           rw [ifNo, if_neg hnot]
         rw [vL, vC, vR, vG]
         exact rule62_wrap_last n t p (by omega) hp
-    · have hL : (i + n - 1) % n = i - 1 := modBack
-      have hR : (i + 1) % n = i + 1 := Nat.mod_eq_of_lt (by omega)
-      rw [hL, hR]
+    · rw [modBack (b := i-1), modStay]
       by_cases h1 : i + 1 < 4 * B
       · unfold wallBit
         rw [ifYes, ifYes, ifYes, ifYes]
@@ -1222,13 +1208,13 @@ lemma wallBit_step {n B m t p : ℕ}
             by_cases hmeq : 4 * B = m
             · subst hmeq
               have h0 := hm_edge rfl
-              exact cell true true true
+              exact cell Y Y Y
             · by_cases hm1 : 4 * B + 1 = m
               · subst hm1
                 have hlt_n : 4 * B < if (4 * B + 1 + p) % 3 = 0 then 4 * B + 1 + 1 else 4 * B + 1 := by split <;> omega
                 rcases hmp with h0 | h2'
-                · exact cell false true true
-                · exact cell true false false
+                · exact cell N Y Y
+                · exact cell Y N N
               · have hlt_n : 4 * B < if (m + p) % 3 = 0 then m + 1 else m := by split <;> omega
                 unfold wallBit
                 rw [ifYes, ifNo, ifYes, ifNo,
@@ -1244,14 +1230,14 @@ lemma wallBit_step {n B m t p : ℕ}
               · subst h5
                 have hlt_n : i < if (i + 1 + p) % 3 = 0 then i + 1 + 1 else i + 1 := by split <;> omega
                 rcases hmp with h0 | h2'
-                · exact cell false true true
-                · exact cell true false false
+                · exact cell N Y Y
+                · exact cell Y N N
               · by_cases h6 : i = m
                 · subst h6
                   rcases hmp with h0 | h2'
-                  · exact cell true true true
+                  · exact cell Y Y Y
                   · have hne0 : (i + p) % 3 ≠ 0 := by omega
-                    exact cell false false true
+                    exact cell N N Y
                 · have hnot : ¬ (i < if (m + p) % 3 = 0 then m + 1 else m) := by split <;> omega
                   unfold wallBit
                   rw [ifNo, ifNo, ifNo, ifNo,
@@ -1270,7 +1256,7 @@ lemma wallBit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 2 ≤ n)
     intro m t _ hmd hBm hmp hmatch
     by_cases hd0 : d = 0
     · subst hd0
-      have h1 := matches_step (by omega) hmatch
+      have h1 := matches_step hmatch
         (wallBit_step hB hBn hBm (by omega) (fun _ => by omega) (hrel t) rfl (Or.inl (by omega)))
       rw [← row_succ, ifYes] at h1
       refine ⟨t + 1, by omega, matches_congr h1 ?_⟩
@@ -1281,7 +1267,7 @@ lemma wallBit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 2 ≤ n)
       · rw [if_neg hlt, if_neg hlt, ifYes]
         have : t + 2 * n + 1 + 1 = t + 1 + 2 * n + 1 := by omega
         rw [this]
-    · have h1 := matches_step (by omega) hmatch
+    · have h1 := matches_step hmatch
         (wallBit_step hB hBn hBm (by omega) (fun _ => by omega) (hrel t) rfl (Or.inl (by omega)))
       rw [← row_succ, ifYes] at h1
       have h1' : Matches n (row n (t + 1)) (wallBit B (m + 1) (t + 1) (t + 1 + 2 * n)) := by
@@ -1289,7 +1275,7 @@ lemma wallBit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 2 ≤ n)
         intro i _
         have : t + 2 * n + 1 = t + 1 + 2 * n := by omega
         rw [this]
-      have h2 := matches_step (by omega) h1'
+      have h2 := matches_step h1'
         (wallBit_step hB hBn (by omega) (by omega) (fun _ => by omega) (hrel (t + 1)) rfl (Or.inr (by omega)))
       rw [← row_succ, ifNo] at h2
       have h2' : Matches n (row n (t + 2)) (wallBit B (m + 1) (t + 2) (t + 2 + 2 * n)) := by
@@ -1315,27 +1301,21 @@ lemma wall2Bit_step {n B m1 m2 t p : ℕ}
   intro i hi_n
   by_cases hi0 : i = 0
   · subst hi0
-    have hL : (0 + n - 1) % n = n - 1 := by
-      rw [Nat.zero_add]
-      exact Nat.mod_eq_of_lt (by omega)
-    have hR : (0 + 1) % n = 1 := Nat.mod_eq_of_lt (by omega)
-    rw [hL, hR]
+    rw [Nat.zero_add, modStay, modStay]
     unfold wall2Bit
     rw [ifNo, ifNo, ifNo, ifYes,
       ifYes, ifYes]
     exact rule62_wrap_zero n t p (by omega) hp
   · by_cases hil : i = n - 1
     · subst hil
-      have hL : (n - 1 + n - 1) % n = n - 2 := modBack
-      have hR : (n - 1 + 1) % n = 0 := by rw [Nat.sub_add_cancel (by omega), Nat.mod_self]
-      rw [hL, hR]
+      rw [modBack (b := n-2), modBack (b := 0)]
       by_cases hmn1 : m2 = n - 1
       · subst hmn1
         have hnot1 : ¬ (n - 1 < if (m1 + p + 1) % 3 = 0 then m1 + 1 else m1) := by split <;> omega
         rcases h2p with h0 | h2
-        · exact cell true true true
+        · exact cell Y Y Y
         · have hne0 : (n - 1 + p) % 3 ≠ 0 := by omega
-          exact cell false false true
+          exact cell N N Y
       · have hnot1 : ¬ (n - 1 < if (m1 + p + 1) % 3 = 0 then m1 + 1 else m1) := by split <;> omega
         have hnot2 : ¬ (n - 1 < if (m2 + p) % 3 = 0 then m2 + 1 else m2) := by split <;> omega
         have vL : wall2Bit B m1 m2 t p (n - 2) = bg110 p (n - 2) := by
@@ -1349,9 +1329,7 @@ lemma wall2Bit_step {n B m1 m2 t p : ℕ}
           unfold wall2Bit; rw [ifNo, if_neg hnot1, if_neg hnot2]
         rw [vL, vC, vR, vG]
         exact rule62_wrap_last n t p (by omega) hp
-    · have hL : (i + n - 1) % n = i - 1 := modBack
-      have hR : (i + 1) % n = i + 1 := Nat.mod_eq_of_lt (by omega)
-      rw [hL, hR]
+    · rw [modBack (b := i-1), modStay]
       by_cases h1 : i + 1 < 4 * B
       · unfold wall2Bit
         rw [ifYes, ifYes, ifYes, ifYes]
@@ -1371,8 +1349,8 @@ lemma wall2Bit_step {n B m1 m2 t p : ℕ}
             · subst hm1eq
               have hlt1 : 4 * B < if (4 * B + 1 + p + 1) % 3 = 0 then 4 * B + 1 + 1 else 4 * B + 1 := by split <;> omega
               rcases h1p with h0 | h2'
-              · exact cell false true true
-              · exact cell true false false
+              · exact cell N Y Y
+              · exact cell Y N N
             · have hlt1 : 4 * B < if (m1 + p + 1) % 3 = 0 then m1 + 1 else m1 := by split <;> omega
               unfold wall2Bit
               rw [ifYes, ifNo, ifYes,
@@ -1392,15 +1370,15 @@ lemma wall2Bit_step {n B m1 m2 t p : ℕ}
               · subst h5
                 have hlt1 : i < if (i + 1 + p + 1) % 3 = 0 then i + 1 + 1 else i + 1 := by split <;> omega
                 rcases h1p with h0 | h2'
-                · exact cell false true true
-                · exact cell true false false
+                · exact cell N Y Y
+                · exact cell Y N N
               · by_cases h6 : i = m1
                 · subst h6
                   rcases h1p with h0 | h2'
-                  · exact cell true true true
+                  · exact cell Y Y Y
                   · have hne0 : (i + p + 1) % 3 ≠ 0 := by omega
                     have hlt2 : i < if (m2 + p) % 3 = 0 then m2 + 1 else m2 := by split <;> omega
-                    exact cell false false true
+                    exact cell N N Y
                 · by_cases h7 : i + 1 < m2
                   · have hnot1 : ¬ (i < if (m1 + p + 1) % 3 = 0 then m1 + 1 else m1) := by split <;> omega
                     have hlt2 : i < if (m2 + p) % 3 = 0 then m2 + 1 else m2 := by split <;> omega
@@ -1423,15 +1401,15 @@ lemma wall2Bit_step {n B m1 m2 t p : ℕ}
                         · split <;> omega
                       have hlt2 : i < if (i + 1 + p) % 3 = 0 then i + 1 + 1 else i + 1 := by split <;> omega
                       rcases h2p with h0 | h2'
-                      · exact cell false true true
-                      · exact cell true false false
+                      · exact cell N Y Y
+                      · exact cell Y N N
                     · by_cases h9 : i = m2
                       · subst h9
                         have hnot1 : ¬ (i < if (m1 + p + 1) % 3 = 0 then m1 + 1 else m1) := by split <;> omega
                         rcases h2p with h0 | h2'
-                        · exact cell true true true
+                        · exact cell Y Y Y
                         · have hne0 : (i + p) % 3 ≠ 0 := by omega
-                          exact cell false false true
+                          exact cell N N Y
                       · have hnot1 : ¬ (i < if (m1 + p + 1) % 3 = 0 then m1 + 1 else m1) := by split <;> omega
                         have hnot2 : ¬ (i < if (m2 + p) % 3 = 0 then m2 + 1 else m2) := by split <;> omega
                         unfold wall2Bit
@@ -1447,7 +1425,7 @@ lemma wall2Bit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 4 ≤ n)
       (m1 + t + 2 * n + 1) % 3 = 2 → (m1 + 2 + t + 2 * n) % 3 = 0 →
       Matches n (row n t) (wall2Bit B m1 (m1 + 2) t (t + 2 * n)) →
       ∃ T : ℕ, T % 3 = 2 ∧
-        Matches n (row n T) (patchWrap (baseBit B T (T + 2 * n + 2)) n [] [(2, true), (1, false)]) := by
+        Matches n (row n T) (patchWrap (baseBit B T (T + 2 * n + 2)) n [] [(2, Y), (1, N)]) := by
   intro d
   induction d with
   | zero => intro _ _ h; omega
@@ -1455,7 +1433,7 @@ lemma wall2Bit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 4 ≤ n)
     intro m1 t _ hmd hBm1 h1p h2p hmatch
     by_cases hd0 : d = 0
     · subst hd0
-      have h1 := matches_step (by omega) hmatch
+      have h1 := matches_step hmatch
         (wall2Bit_step hB hBn hBm1 (by omega) (by omega) (hrel t) rfl (Or.inr (by omega)) (Or.inl (by omega)))
       rw [← row_succ, ifNo, ifYes] at h1
       refine ⟨t + 1, by omega, matches_congr h1 ?_⟩
@@ -1464,14 +1442,14 @@ lemma wall2Bit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 4 ≤ n)
       simp only [List.find?_nil, List.find?_cons]
       by_cases hlt : i < 4 * B
       · rw [if_pos hlt]
-        have hne2 : (n - 2 == i) = false := beq_false_of_ne (by omega)
-        have hne1 : (n - 1 == i) = false := beq_false_of_ne (by omega)
+        have hne2 : (n - 2 == i) = N := beq_false_of_ne (by omega)
+        have hne1 : (n - 1 == i) = N := beq_false_of_ne (by omega)
         simp [hne2, hne1, hlt]
       · rw [if_neg hlt]
         by_cases hlt1 : i < m1
         · rw [if_pos hlt1]
-          have hne2 : (n - 2 == i) = false := beq_false_of_ne (by omega)
-          have hne1 : (n - 1 == i) = false := beq_false_of_ne (by omega)
+          have hne2 : (n - 2 == i) = N := beq_false_of_ne (by omega)
+          have hne1 : (n - 1 == i) = N := beq_false_of_ne (by omega)
           simp only [hne2, hne1, if_neg hlt]
           unfold bg110
           have : (i + (t + 2 * n + 1 + 2)) % 3 = (i + (t + 1 + 2 * n + 2)) % 3 := by omega
@@ -1480,19 +1458,19 @@ lemma wall2Bit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 4 ≤ n)
           by_cases hi2 : i = n - 2
           · subst hi2
             simp only [beq_self_eq_true]
-            exact bg110_eq_true (by omega)
+            exact bg110_eq_true
           · by_cases hi1 : i = n - 1
             · subst hi1
-              have hne2 : (n - 2 == n - 1) = false := beq_false_of_ne (by omega)
+              have hne2 : (n - 2 == n - 1) = N := beq_false_of_ne (by omega)
               simp only [hne2, beq_self_eq_true]
               exact bg110_eq_false (by omega)
             · have hi3 : i = n - 3 := by omega
               subst hi3
-              have hne2 : (n - 2 == n - 3) = false := beq_false_of_ne (by omega)
-              have hne1 : (n - 1 == n - 3) = false := beq_false_of_ne (by omega)
+              have hne2 : (n - 2 == n - 3) = N := beq_false_of_ne (by omega)
+              have hne1 : (n - 1 == n - 3) = N := beq_false_of_ne (by omega)
               simp only [hne2, hne1, if_neg hlt]
               rw [bg110_eq_true (by omega), bg110_eq_true (by omega)]
-    · have h1 := matches_step (by omega) hmatch
+    · have h1 := matches_step hmatch
         (wall2Bit_step hB hBn hBm1 (by omega) (by omega) (hrel t) rfl (Or.inr (by omega)) (Or.inl (by omega)))
       rw [← row_succ, ifNo, ifYes] at h1
       have h1' : Matches n (row n (t + 1)) (wall2Bit B m1 (m1 + 3) (t + 1) (t + 1 + 2 * n)) := by
@@ -1501,7 +1479,7 @@ lemma wall2Bit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 4 ≤ n)
         have hm3 : m1 + 2 + 1 = m1 + 3 := by omega
         have hp1 : t + 2 * n + 1 = t + 1 + 2 * n := by omega
         rw [hm3, hp1]
-      have h2 := matches_step (by omega) h1'
+      have h2 := matches_step h1'
         (wall2Bit_step hB hBn hBm1 (by omega) (by omega) (hrel (t + 1)) rfl (Or.inl (by omega)) (Or.inr (by omega)))
       rw [← row_succ, ifYes, ifNo] at h2
       have h2' : Matches n (row n (t + 2)) (wall2Bit B (m1 + 1) (m1 + 1 + 2) (t + 2) (t + 2 + 2 * n)) := by
@@ -1512,14 +1490,14 @@ lemma wall2Bit_reach_end {n B : ℕ} (hB : 0 < B) (hBn : 4 * B + 4 ≤ n)
         rw [hm3, hp2]
       exact ih (m1 + 1) (t + 2) (by omega) (by omega) (by omega) (by omega) (by omega) h2'
 
-def preWant (d : ℕ) : Bool := if d ≤ 2 then decide (d = 2) else false
+def preWant (d : ℕ) : Bool := if d ≤ 2 then decide (d = 2) else N
 
 def preBase (r d : ℕ) : Bool := if d < 4 then leftBlock 2 d else bg110 ((2 * r + 2) % 3) d
 
 def prePatchItem (r j : ℕ) : Option (ℕ × Bool) :=
   if preWant (j + 1) == preBase r (j + 1) then none else some (j + 1, preWant (j + 1))
 
-def prePatchList (r : ℕ) : List (ℕ × Bool) :=
+def prePatchList (r : ℕ) : Patch :=
   (List.range (r - 3)).filterMap (prePatchItem r)
 
 lemma patchAt_filterMap_prePatchItem (base : ℕ → Bool) (anchor r j i : ℕ)
@@ -1575,7 +1553,7 @@ lemma preBit_as_patch_B_succ {k r : ℕ} (hk : 1 ≤ k) (hr1 : 6 ≤ r) (hr2 : r
     simp only [prePatchList, List.mem_filterMap, List.mem_range] at hq
     obtain ⟨j, hj, hres⟩ := hq
     unfold prePatchItem at hres
-    by_cases heq : (preWant (j + 1) == preBase r (j + 1)) = true
+    by_cases heq : (preWant (j + 1) == preBase r (j + 1)) = Y
     · rw [if_pos heq] at hres; simp at hres
     · rw [if_neg heq] at hres
       injection hres with hq_eq
@@ -1586,13 +1564,13 @@ lemma preBit_as_patch_B_succ {k r : ℕ} (hk : 1 ≤ k) (hr1 : 6 ≤ r) (hr2 : r
     rw [patchAt_outside _ _ _ _ hout]
     by_cases hi4k : i = 4 * k
     · subst hi4k
-      have hL : preBit n t (4 * k) = false := by
+      have hL : preBit n t (4 * k) = N := by
         unfold preBit leftCone
         rw [ifYes, ifNo]
         have ht4 : (4 * k + 2) % 4 = 2 := by omega
         have hi4 : (4 * k) % 4 = 0 := by omega
         rw [ht4, hi4]; rfl
-      have hR : baseBit B t (t + 2 * n) (4 * k) = false := by
+      have hR : baseBit B t (t + 2 * n) (4 * k) = N := by
         unfold baseBit
         rw [ifYes, leftBlock_eq_two (by omega)]
         have hi4 : (4 * k) % 4 = 0 := by omega
@@ -1635,8 +1613,8 @@ lemma preBit_as_patch_B_succ {k r : ℕ} (hk : 1 ≤ k) (hr1 : 6 ≤ r) (hr2 : r
       rw [patchAt_filterMap_prePatchItem (baseBit B t (t + 2 * n)) (4 * B - 4) r j i (by omega) hbase
         (List.range (r - 3)) List.nodup_range, if_pos (List.mem_range.mpr hj_lt), hpre]
 
-lemma nextWrap {n B t c : ℕ} {ovL1 ovR1 : List (ℕ × Bool)}
-    (W tm pn : ℕ) (ovL2 ovR2 : List (ℕ × Bool))
+lemma nextWrap {n B t c : ℕ} {ovL1 ovR1 : Patch}
+    (W tm pn : ℕ) (ovL2 ovR2 : Patch)
     (hm : Matches n (row n t) (patchWrap (baseBit B t (t + 2 * n + c)) n ovL1 ovR1))
     (hB : 0 < B := by omega)
     (hW0 : 0 < W := by decide)
@@ -1649,12 +1627,12 @@ lemma nextWrap {n B t c : ℕ} {ovL1 ovR1 : List (ℕ × Bool)}
     (hovR2 : ∀ q ∈ ovR2, 1 ≤ q.1 ∧ q.1 ≤ 2 := by simp)
     (htm : t % 3 = tm := by omega)
     (hpn : (t + 2 * n + c + n) % 3 = pn := by omega)
-    (hcheck : checkWrapWindow W tm pn ovL1 ovR1 ovL2 ovR2 = true := by decide) :
+    (hcheck : checkWrapWindow W tm pn ovL1 ovR1 ovL2 ovR2 = Y := by decide) :
     Matches n (row n (t + 1)) (patchWrap (baseBit B (t + 1) ((t + 1) + 2 * n + c)) n ovL2 ovR2) := by
   rw [row_succ]
-  have hchk' : checkWrapWindow W (t % 3) ((t + 2 * n + c + n) % 3) ovL1 ovR1 ovL2 ovR2 = true := by
+  have hchk' : checkWrapWindow W (t % 3) ((t + 2 * n + c + n) % 3) ovL1 ovR1 ovL2 ovR2 = Y := by
     rw [htm, hpn]; exact hcheck
-  have hs := matches_step (by omega) hm (step_wrap hB hW0 hW hBn hrel hovL1 hovL2 hovR1 hovR2 hchk')
+  have hs := matches_step hm (step_wrap hB hW0 hW hBn hrel hovL1 hovL2 hovR1 hovR2 hchk')
   refine matches_congr hs ?_
   intro i _
   have : t + 2 * n + c + 1 = t + 1 + 2 * n + c := by omega
@@ -1666,8 +1644,8 @@ lemma absorb_cycle_r7_9_12 {n B T : ℕ} (hB : 0 < B) (hBn : 4 * B + 4 ≤ n)
     a n = 3 := by
   have h1 : Matches n (row n T) (patchWrap (baseBit B T (T + 2 * n + 1)) n [] []) := hmatch
   have h2 := nextWrap 2 2 0 [] [] h1 (hrel := hrel T) (htm := hT)
-  have h3 := nextWrap 2 0 1 [(0, false)] [] h2 (hrel := hrel (T + 1))
-  have h4 := nextWrap 3 1 2 [(0, true), (1, false)] [] h3 (hrel := hrel (T + 2))
+  have h3 := nextWrap 2 0 1 [(0, N)] [] h2 (hrel := hrel (T + 1))
+  have h4 := nextWrap 3 1 2 [(0, Y), (1, N)] [] h3 (hrel := hrel (T + 2))
   have h5 := nextWrap 3 2 0 [] [] h4 (hrel := hrel (T + 3))
   have h5' : Matches n (row n (T + 1 + 3)) (patchWrap (baseBit B (T + 1) (T + 1 + 2 * n + 1)) n [] []) := by
     have ht4 : T + 1 + 3 = T + 4 := by omega
@@ -1687,23 +1665,23 @@ lemma absorb_cycle_r7_9_12 {n B T : ℕ} (hB : 0 < B) (hBn : 4 * B + 4 ≤ n)
   · exact matches_eq h5' h2
   · intro q hq1 hq2
     interval_cases q
-    · exact matches_ne_of_bit h3 h2 0 (by omega) (by
-        have v1 : patchWrap (baseBit B (T + 2) (T + 2 + 2 * n + 1)) n [(0, false)] [] 0 = false := rfl
-        have v2 : patchWrap (baseBit B (T + 1) (T + 1 + 2 * n + 1)) n [] [] 0 = true := by
+    · exact matches_ne_of_bit h3 h2 0 (by
+        have v1 : patchWrap (baseBit B (T + 2) (T + 2 + 2 * n + 1)) n [(0, N)] [] 0 = N := rfl
+        have v2 : patchWrap (baseBit B (T + 1) (T + 1 + 2 * n + 1)) n [] [] 0 = Y := by
           unfold patchWrap baseBit
           simp only [List.find?_nil, if_pos (by omega : 0 < 4 * B)]
           exact leftBlock_eq_zero (by omega)
         rw [v1, v2]; decide)
-    · exact matches_ne_of_bit h4 h2 1 (by omega) (by
-        have v1 : patchWrap (baseBit B (T + 3) (T + 3 + 2 * n + 1)) n [(0, true), (1, false)] [] 1 = false := rfl
-        have v2 : patchWrap (baseBit B (T + 1) (T + 1 + 2 * n + 1)) n [] [] 1 = true := by
+    · exact matches_ne_of_bit h4 h2 1 (by
+        have v1 : patchWrap (baseBit B (T + 3) (T + 3 + 2 * n + 1)) n [(0, Y), (1, N)] [] 1 = N := rfl
+        have v2 : patchWrap (baseBit B (T + 1) (T + 1 + 2 * n + 1)) n [] [] 1 = Y := by
           unfold patchWrap baseBit
           simp only [List.find?_nil, if_pos (by omega : 1 < 4 * B)]
           exact leftBlock_eq_zero (by omega)
         rw [v1, v2]; decide)
 
-lemma nextSeam {n B t : ℕ} {ov1 : List (ℕ × Bool)}
-    (lo hi tb pb : ℕ) (ov2 : List (ℕ × Bool))
+lemma nextSeam {n B t : ℕ} {ov1 : Patch}
+    (lo hi tb pb : ℕ) (ov2 : Patch)
     (hm : Matches n (row n t) (patchAt (baseBit B t (t + 2 * n)) (4 * B - 4) ov1))
     (hB : 0 < B := by omega)
     (hlo_B : lo = 0 → 2 ≤ B := by intro; omega)
@@ -1715,12 +1693,12 @@ lemma nextSeam {n B t : ℕ} {ov1 : List (ℕ × Bool)}
     (hsr : 4 ≤ hi := by decide)
     (htb : (t + 2 * (B - 1)) % 3 = tb := by omega)
     (hpb : (t + 2 * n + (4 * B - 4)) % 3 = pb := by omega)
-    (hchk : checkSeamWindow lo hi tb pb ov1 ov2 = true := by decide) :
+    (hchk : checkSeamWindow lo hi tb pb ov1 ov2 = Y := by decide) :
     Matches n (row n (t + 1)) (patchAt (baseBit B (t + 1) ((t + 1) + 2 * n)) (4 * B - 4) ov2) := by
   rw [row_succ]
-  have hchk' : checkSeamWindow lo hi ((t + 2 * (B - 1)) % 3) ((t + 2 * n + (4 * B - 4)) % 3) ov1 ov2 = true := by
+  have hchk' : checkSeamWindow lo hi ((t + 2 * (B - 1)) % 3) ((t + 2 * n + (4 * B - 4)) % 3) ov1 ov2 = Y := by
     rw [htb, hpb]; exact hchk
-  have hs := matches_step (by omega) hm (step_seam hB hlo_B h1 h2 hhi hn hsl hsr rfl hchk')
+  have hs := matches_step hm (step_seam hB hlo_B h1 h2 hhi hn hsl hsr rfl hchk')
   refine matches_congr hs ?_
   intro i _
   have : t + 2 * n + 1 = t + 1 + 2 * n := by omega
@@ -1741,7 +1719,7 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
     unfold baseBit leftBlock bg110
     rw [show (t + 3 + 2 * (i / 4)) % 3 = (t + 2 * (i / 4)) % 3 by omega,
         show (i + (t + 3 + 2 * n + c)) % 3 = (i + (t + 2 * n + c)) % 3 by omega]
-  have hcyc_seam_ne : ∀ (B T : ℕ) (ov0 ov1 ov2 : List (ℕ × Bool)),
+  have hcyc_seam_ne : ∀ (B T : ℕ) (ov0 ov1 ov2 : Patch),
       2 ≤ B → 4 * B + 4 ≤ n →
       (∀ q ∈ ov0, 1 ≤ q.1) → (∀ q ∈ ov1, 1 ≤ q.1) → (∀ q ∈ ov2, 1 ≤ q.1) →
       Matches n (row n T) (patchAt (baseBit B T (T + 2 * n)) (4 * B - 4) ov0) →
@@ -1753,16 +1731,12 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
     apply a_eq_of_cycle (T := T) (by omega) (by decide)
     · exact matches_eq hm3 (matches_congr hm0 (fun i _ => congrArg (λ f ↦ patchAt f (4 * B - 4) ov0 i) (period B T 0).symm))
     · intro q hq1 hq2
-      have h0 : ∀ (t : ℕ) (ov : List (ℕ × Bool)), (∀ q ∈ ov, 1 ≤ q.1) →
-          patchAt (baseBit B t (t + 2 * n)) (4 * B - 4) ov 0 = leftBlock t 0 := by
-        intro t ov hov
+      have edge (i : ℕ) (hi : i ≤ 1) (t : ℕ) (ov : Patch) (hov : ∀ q ∈ ov, 1 ≤ q.1) :
+          patchAt (baseBit B t (t + 2 * n)) (4 * B - 4) ov i = leftBlock t i := by
         rw [patchAt_outside _ _ _ _ (fun p hp => by have := hov p hp; omega)]
         unfold baseBit; rw [ifYes]
-      have h1 : ∀ (t : ℕ) (ov : List (ℕ × Bool)), (∀ q ∈ ov, 1 ≤ q.1) →
-          patchAt (baseBit B t (t + 2 * n)) (4 * B - 4) ov 1 = leftBlock t 1 := by
-        intro t ov hov
-        rw [patchAt_outside _ _ _ _ (fun p hp => by have := hov p hp; omega)]
-        unfold baseBit; rw [ifYes]
+      have h0 := edge 0 (by decide)
+      have h1 := edge 1 (by decide)
       have hdist : ∀ (t : ℕ), (leftBlock (t + 1) 0 ≠ leftBlock t 0 ∨ leftBlock (t + 1) 1 ≠ leftBlock t 1) ∧
           (leftBlock (t + 2) 0 ≠ leftBlock t 0 ∨ leftBlock (t + 2) 1 ≠ leftBlock t 1) := by
         intro t
@@ -1775,15 +1749,15 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
         have ha1 : (t + 1) % 3 = (t % 3 + 1) % 3 := by omega
         have ha2 : (t + 2) % 3 = (t % 3 + 2) % 3 := by omega
         rw [ha1, ha2]
-        exact hc ⟨t % 3, Nat.mod_lt _ (by decide)⟩
+        exact hc ⟨t % 3, remLt⟩
       interval_cases q
       · rcases (hdist T).1 with hne | hne
-        · exact matches_ne_of_bit hm1 hm0 0 (by omega) (by rw [h0 _ _ ho1, h0 _ _ ho0]; exact hne)
-        · exact matches_ne_of_bit hm1 hm0 1 (by omega) (by rw [h1 _ _ ho1, h1 _ _ ho0]; exact hne)
+        · exact matches_ne_of_bit hm1 hm0 0 (by rw [h0 _ _ ho1, h0 _ _ ho0]; exact hne)
+        · exact matches_ne_of_bit hm1 hm0 1 (by rw [h1 _ _ ho1, h1 _ _ ho0]; exact hne)
       · rcases (hdist T).2 with hne | hne
-        · exact matches_ne_of_bit hm2 hm0 0 (by omega) (by rw [h0 _ _ ho2, h0 _ _ ho0]; exact hne)
-        · exact matches_ne_of_bit hm2 hm0 1 (by omega) (by rw [h1 _ _ ho2, h1 _ _ ho0]; exact hne)
-  have hpre_init : ∀ (r0 : ℕ) (ov : List (ℕ × Bool)), r = r0 → prePatchList r0 = ov →
+        · exact matches_ne_of_bit hm2 hm0 0 (by rw [h0 _ _ ho2, h0 _ _ ho0]; exact hne)
+        · exact matches_ne_of_bit hm2 hm0 1 (by rw [h1 _ _ ho2, h1 _ _ ho0]; exact hne)
+  have hpre_init : ∀ (r0 : ℕ) (ov : Patch), r = r0 → prePatchList r0 = ov →
       Matches n (row n (4 * k + 2))
         (patchAt (baseBit (k + 1) (4 * k + 2) (4 * k + 2 + 2 * n)) (4 * (k + 1) - 4) ov) := by
     intro r0 ov hreq hov
@@ -1795,29 +1769,30 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
     exact h
   have : r = 6 ∨ r = 7 ∨ r = 8 ∨ r = 9 ∨ r = 10 ∨ r = 11 ∨ r = 12 ∨ r = 13 := by omega
   rcases this with hr | hr | hr | hr | hr | hr | hr | hr
-  · have h0 := hpre_init 6 [(1, false), (2, true), (3, false)] hr (by decide)
+  · have h0 := hpre_init 6 [(1, N), (2, Y), (3, N)] hr (by decide)
     have h1 := nextSeam 0 4 2 2 [] h0
     have h2 := nextSeam 0 4 0 0 [] h1
-    have h3 := nextSeam 0 4 1 1 [(3, false)] h2
+    have h3 := nextSeam 0 4 1 1 [(3, N)] h2
     have h4 := nextSeam 0 4 2 2 [] h3
-    exact hcyc_seam_ne (k + 1) (4 * k + 3) [] [] [(3, false)] (by omega) (by omega)
+    exact hcyc_seam_ne (k + 1) (4 * k + 3) [] [] [(3, N)] (by omega) (by omega)
       (by simp) (by simp) (by simp) h1 h2 h3 h4
   · have h0 : Matches n (row n (4 * k + 2))
-        (patchAt (baseBit k (4 * k + 2) (4 * k + 2 + 2 * n)) (4 * k - 4) [(4, false), (7, false)]) := by
-      refine matches_congr (hpre_init 7 [(1, false), (2, true), (3, false)] hr (by decide)) ?_
+        (patchAt (baseBit k (4 * k + 2) (4 * k + 2 + 2 * n)) (4 * k - 4) [(4, N), (7, N)]) := by
+      refine matches_congr (hpre_init 7 [(1, N), (2, Y), (3, N)] hr (by decide)) ?_
       intro i _
       by_cases h : i < 4 * k
       · simp (disch := omega) only [patchAt, baseBit, if_pos, if_neg]
       by_cases g : 4 * k + 4 ≤ i
-      · simp (disch := omega) only [patchAt, baseBit, if_pos, if_neg]
+      · simp (disch := omega) only [patchAt, baseBit, if_neg]
       have hi : i = 4*k ∨ i = 4*k+1 ∨ i = 4*k+2 ∨ i = 4*k+3 := by omega
       rcases hi with hi | hi | hi | hi <;>
         simp (disch := omega) [patchAt, baseBit, if_pos, if_neg, leftBlock_eq_two,
-          bg110_eq_true, bg110_eq_false] <;> omega
-    have h1 := nextSeam 3 9 0 0 [(4, true), (7, true)] h0
-    have h2 := nextSeam 3 9 1 1 [(5, false), (7, false), (8, false)] h1
-    have h3 := nextSeam 3 9 2 2 [(4, false), (5, true), (6, false), (7, false)] h2
-    have h4 := nextSeam 3 9 0 0 [(4, true)] h3
+          bg110_eq_true, bg110_eq_false]
+      all_goals omega
+    have h1 := nextSeam 3 9 0 0 [(4, Y), (7, Y)] h0
+    have h2 := nextSeam 3 9 1 1 [(5, N), (7, N), (8, N)] h1
+    have h3 := nextSeam 3 9 2 2 [(4, N), (5, Y), (6, N), (7, N)] h2
+    have h4 := nextSeam 3 9 0 0 [(4, Y)] h3
     have hw : Matches n (row n (4 * k + 6)) (wallBit k (4 * k + 1) (4 * k + 6) (4 * k + 6 + 2 * n)) := by
       refine matches_congr h4 ?_
       intro i hi
@@ -1833,15 +1808,15 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
     obtain ⟨T, hT, hTm⟩ := wallBit_reach_end (n := n) (B := k) (by omega) (by omega) (fun t => by omega)
       (4 * k + 6) (4 * k + 1) (4 * k + 6) (by omega) (by omega) (by omega) (by omega) hw
     exact absorb_cycle_r7_9_12 (by omega) (by omega) hT (fun t => by omega) hTm
-  · have h0 := hpre_init 8 [(1, false), (2, true), (3, false), (4, false)] hr (by decide)
+  · have h0 := hpre_init 8 [(1, N), (2, Y), (3, N), (4, N)] hr (by decide)
     have h1 := nextSeam 0 6 2 0 [] h0
     have h2 := nextSeam 0 6 0 1 [] h1
     have h3 := nextSeam 0 6 1 2 [] h2
     have h4 := nextSeam 0 6 2 0 [] h3
     exact hcyc_seam_ne (k + 1) (4 * k + 3) [] [] [] (by omega) (by omega)
       (by simp) (by simp) (by simp) h1 h2 h3 h4
-  · have h0 := hpre_init 9 [(1, false), (2, true), (3, false), (4, false), (5, false)] hr (by decide)
-    have h1 := nextSeam 0 6 2 2 [(4, false)] h0
+  · have h0 := hpre_init 9 [(1, N), (2, Y), (3, N), (4, N), (5, N)] hr (by decide)
+    have h1 := nextSeam 0 6 2 2 [(4, N)] h0
     have hw0 : Matches n (row n (4 * k + 3)) (wallBit (k + 1) (4 * (k + 1) + 1) (4 * k + 3) (4 * k + 3 + 2 * n)) := by
       refine matches_congr h1 ?_
       intro i hi
@@ -1854,7 +1829,7 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
         by_cases hlt : i < 4 * (k + 1)
         · rw [if_pos hlt, if_pos hlt]
         · rw [if_neg hlt, if_neg hlt, ifNo]
-    have hw1 := matches_step (by omega) hw0
+    have hw1 := matches_step hw0
       (wallBit_step (by omega) (by omega) (by omega) (by omega) (fun _ => by omega) (by omega) rfl (Or.inr (by omega)))
     rw [← row_succ, ifNo] at hw1
     have hw1' : Matches n (row n (4 * k + 4)) (wallBit (k + 1) (4 * (k + 1) + 1) (4 * k + 4) (4 * k + 4 + 2 * n)) := by
@@ -1864,23 +1839,23 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
     obtain ⟨T, hT, hTm⟩ := wallBit_reach_end (n := n) (B := k + 1) (by omega) (by omega) (fun t => by omega)
       (4 * k + 4) (4 * (k + 1) + 1) (4 * k + 4) (by omega) (by omega) (by omega) (by omega) hw1'
     exact absorb_cycle_r7_9_12 (by omega) (by omega) hT (fun t => by omega) hTm
-  · have h0 := hpre_init 10 [(1, false), (2, true), (3, false), (5, false), (6, false)] hr (by decide)
-    have h1 := nextSeam 0 8 2 1 [(4, false), (5, false)] h0
+  · have h0 := hpre_init 10 [(1, N), (2, Y), (3, N), (5, N), (6, N)] hr (by decide)
+    have h1 := nextSeam 0 8 2 1 [(4, N), (5, N)] h0
     have h2 := nextSeam 0 8 0 2 [] h1
-    have h3 := nextSeam 0 8 1 0 [(4, true)] h2
-    have h4 := nextSeam 0 8 2 1 [(4, false), (5, false)] h3
-    exact hcyc_seam_ne (k + 1) (4 * k + 3) [(4, false), (5, false)] [] [(4, true)] (by omega) (by omega)
+    have h3 := nextSeam 0 8 1 0 [(4, Y)] h2
+    have h4 := nextSeam 0 8 2 1 [(4, N), (5, N)] h3
+    exact hcyc_seam_ne (k + 1) (4 * k + 3) [(4, N), (5, N)] [] [(4, Y)] (by omega) (by omega)
       (by simp) (by simp) (by simp) h1 h2 h3 h4
-  · have h0 := hpre_init 11 [(1, false), (2, true), (3, false), (4, false), (6, false), (7, false)] hr (by decide)
-    have h1 := nextSeam 0 8 2 0 [(5, false), (6, false)] h0
-    have h2 := nextSeam 0 8 0 1 [(5, false)] h1
-    have h3 := nextSeam 0 8 1 2 [(5, true)] h2
-    have h4 := nextSeam 0 8 2 0 [(5, false), (6, false)] h3
-    exact hcyc_seam_ne (k + 1) (4 * k + 3) [(5, false), (6, false)] [(5, false)] [(5, true)] (by omega) (by omega)
+  · have h0 := hpre_init 11 [(1, N), (2, Y), (3, N), (4, N), (6, N), (7, N)] hr (by decide)
+    have h1 := nextSeam 0 8 2 0 [(5, N), (6, N)] h0
+    have h2 := nextSeam 0 8 0 1 [(5, N)] h1
+    have h3 := nextSeam 0 8 1 2 [(5, Y)] h2
+    have h4 := nextSeam 0 8 2 0 [(5, N), (6, N)] h3
+    exact hcyc_seam_ne (k + 1) (4 * k + 3) [(5, N), (6, N)] [(5, N)] [(5, Y)] (by omega) (by omega)
       (by simp) (by simp) (by simp) h1 h2 h3 h4
-  · have h0 := hpre_init 12 [(1, false), (2, true), (3, false), (4, false), (5, false), (7, false), (8, false)] hr (by decide)
-    have h1 := nextSeam 0 9 2 2 [(4, false), (6, false), (7, false)] h0
-    have h2 := nextSeam 0 9 0 0 [(4, true), (5, false), (6, false)] h1
+  · have h0 := hpre_init 12 [(1, N), (2, Y), (3, N), (4, N), (5, N), (7, N), (8, N)] hr (by decide)
+    have h1 := nextSeam 0 9 2 2 [(4, N), (6, N), (7, N)] h0
+    have h2 := nextSeam 0 9 0 0 [(4, Y), (5, N), (6, N)] h1
     have h3 := nextSeam 0 9 1 1 [] h2
     have hw : Matches n (row n (4 * k + 5)) (wallBit (k + 1) (4 * (k + 1)) (4 * k + 5) (4 * k + 5 + 2 * n)) := by
       refine matches_congr h3 ?_
@@ -1892,11 +1867,11 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
     obtain ⟨T, hT, hTm⟩ := wallBit_reach_end (n := n) (B := k + 1) (by omega) (by omega) (fun t => by omega)
       (4 * k + 8) (4 * (k + 1)) (4 * k + 5) (by omega) (by omega) (by omega) (by omega) hw
     exact absorb_cycle_r7_9_12 (by omega) (by omega) hT (fun t => by omega) hTm
-  · have h0 := hpre_init 13 [(1, false), (2, true), (3, false), (5, false), (6, false), (8, false), (9, false)] hr (by decide)
-    have h1 := nextSeam 0 10 2 1 [(4, false), (5, false), (7, false), (8, false)] h0
-    have h2 := nextSeam 0 10 0 2 [(6, false), (7, false)] h1
-    have h3 := nextSeam 0 10 1 0 [(4, true), (6, false)] h2
-    have h4 := nextSeam 0 10 2 1 [(4, false), (5, false), (6, true)] h3
+  · have h0 := hpre_init 13 [(1, N), (2, Y), (3, N), (5, N), (6, N), (8, N), (9, N)] hr (by decide)
+    have h1 := nextSeam 0 10 2 1 [(4, N), (5, N), (7, N), (8, N)] h0
+    have h2 := nextSeam 0 10 0 2 [(6, N), (7, N)] h1
+    have h3 := nextSeam 0 10 1 0 [(4, Y), (6, N)] h2
+    have h4 := nextSeam 0 10 2 1 [(4, N), (5, N), (6, Y)] h3
     have hw : Matches n (row n (4 * k + 6))
         (wall2Bit (k + 1) (4 * (k + 1) + 1) (4 * (k + 1) + 3) (4 * k + 6) (4 * k + 6 + 2 * n)) := by
       refine matches_congr h4 ?_
@@ -1917,42 +1892,42 @@ lemma a_eq_3_of_ge_14 {n : ℕ} (hn : 14 ≤ n) : a n = 3 := by
             · rw [if_neg hlt, if_neg hlt, ifNo, ifNo]
     obtain ⟨T, hT, hm0⟩ := wall2Bit_reach_end (n := n) (B := k + 1) (by omega) (by omega) (fun t => by omega)
       (4 * k + 6) (4 * (k + 1) + 1) (4 * k + 6) (by omega) (by omega) (by omega) (by omega) (by omega) hw
-    have s1 := nextWrap 7 2 1 [] [(2, false)] hm0 (htm := hT)
-    have s2 := nextWrap 7 0 2 [(0, false)] [(1, true)] s1
-    have s3 := nextWrap 7 1 0 [(0, true), (1, false)] [(1, false)] s2
+    have s1 := nextWrap 7 2 1 [] [(2, N)] hm0 (htm := hT)
+    have s2 := nextWrap 7 0 2 [(0, N)] [(1, Y)] s1
+    have s3 := nextWrap 7 1 0 [(0, Y), (1, N)] [(1, N)] s2
     have s4 := nextWrap 7 2 1 [] [] s3
-    have s5 := nextWrap 7 0 2 [(0, false)] [] s4
-    have s6 := nextWrap 7 1 0 [(1, false)] [] s5
-    have s7 := nextWrap 7 2 1 [(1, false)] [] s6
-    have s8 := nextWrap 7 0 2 [(0, false), (1, true), (2, true)] [] s7
-    have s9 := nextWrap 7 1 0 [(0, true)] [] s8
-    have s10 := nextWrap 7 2 1 [(0, false), (1, false)] [] s9
-    have s11 := nextWrap 7 0 2 [(1, true), (2, true)] [] s10
-    have s12 := nextWrap 7 1 0 [(0, true), (1, false)] [] s11
-    have s13 := nextWrap 7 2 1 [(0, false)] [] s12
-    have s14 := nextWrap 7 0 2 [(1, true)] [] s13
-    have s15 := nextWrap 7 1 0 [(0, true), (1, false), (2, true)] [] s14
-    have s16 := nextWrap 7 2 1 [(0, false), (3, false)] [] s15
-    have s17 := nextWrap 7 0 2 [(1, true), (3, true)] [] s16
-    have s18 := nextWrap 7 1 0 [(0, true), (1, false), (2, true), (4, false)] [] s17
-    have s19 := nextWrap 7 2 1 [(0, false), (3, false), (4, true), (5, false)] [] s18
-    have s20 := nextWrap 7 0 2 [(1, true), (3, true)] [] s19
+    have s5 := nextWrap 7 0 2 [(0, N)] [] s4
+    have s6 := nextWrap 7 1 0 [(1, N)] [] s5
+    have s7 := nextWrap 7 2 1 [(1, N)] [] s6
+    have s8 := nextWrap 7 0 2 [(0, N), (1, Y), (2, Y)] [] s7
+    have s9 := nextWrap 7 1 0 [(0, Y)] [] s8
+    have s10 := nextWrap 7 2 1 [(0, N), (1, N)] [] s9
+    have s11 := nextWrap 7 0 2 [(1, Y), (2, Y)] [] s10
+    have s12 := nextWrap 7 1 0 [(0, Y), (1, N)] [] s11
+    have s13 := nextWrap 7 2 1 [(0, N)] [] s12
+    have s14 := nextWrap 7 0 2 [(1, Y)] [] s13
+    have s15 := nextWrap 7 1 0 [(0, Y), (1, N), (2, Y)] [] s14
+    have s16 := nextWrap 7 2 1 [(0, N), (3, N)] [] s15
+    have s17 := nextWrap 7 0 2 [(1, Y), (3, Y)] [] s16
+    have s18 := nextWrap 7 1 0 [(0, Y), (1, N), (2, Y), (4, N)] [] s17
+    have s19 := nextWrap 7 2 1 [(0, N), (3, N), (4, Y), (5, N)] [] s18
+    have s20 := nextWrap 7 0 2 [(1, Y), (3, Y)] [] s19
     apply a_eq_of_cycle (T := T + 17) (by omega) (by decide)
     · exact matches_eq (show Matches n (row n (T + 17 + 3)) _ from s20)
-        (matches_congr s17 (fun i _ => congrArg (λ f ↦ patchWrap f n [(1, true), (3, true)] [] i) (period (k + 1) (T + 17) 2).symm))
+        (matches_congr s17 (fun i _ => congrArg (λ f ↦ patchWrap f n [(1, Y), (3, Y)] [] i) (period (k + 1) (T + 17) 2).symm))
     · intro q hq1 hq2
       interval_cases q
-      · exact matches_ne_of_bit s18 s17 1 (by omega) (by
-          have v1 : patchWrap (baseBit (k + 1) (T + 18) (T + 18 + 2 * n + 2)) n [(0, true), (1, false), (2, true), (4, false)] [] 1 = false := rfl
-          have v2 : patchWrap (baseBit (k + 1) (T + 17) (T + 17 + 2 * n + 2)) n [(1, true), (3, true)] [] 1 = true := rfl
+      · exact matches_ne_of_bit s18 s17 1 (by
+          have v1 : patchWrap (baseBit (k + 1) (T + 18) (T + 18 + 2 * n + 2)) n [(0, Y), (1, N), (2, Y), (4, N)] [] 1 = N := rfl
+          have v2 : patchWrap (baseBit (k + 1) (T + 17) (T + 17 + 2 * n + 2)) n [(1, Y), (3, Y)] [] 1 = Y := rfl
           rw [v1, v2]; decide)
-      · exact matches_ne_of_bit s19 s17 0 (by omega) (by
-          have v1 : patchWrap (baseBit (k + 1) (T + 19) (T + 19 + 2 * n + 2)) n [(0, false), (3, false), (4, true), (5, false)] [] 0 = false := rfl
-          have v2 : patchWrap (baseBit (k + 1) (T + 17) (T + 17 + 2 * n + 2)) n [(1, true), (3, true)] [] 0 = true := by
+      · exact matches_ne_of_bit s19 s17 0 (by
+          have v1 : patchWrap (baseBit (k + 1) (T + 19) (T + 19 + 2 * n + 2)) n [(0, N), (3, N), (4, Y), (5, N)] [] 0 = N := rfl
+          have v2 : patchWrap (baseBit (k + 1) (T + 17) (T + 17 + 2 * n + 2)) n [(1, Y), (3, Y)] [] 0 = Y := by
             unfold patchWrap baseBit
             simp only [List.find?_cons, List.find?_nil, if_pos (by omega : 0 < 4 * (k + 1))]
-            have h1 : (1 == 0) = false := rfl
-            have h3 : (3 == 0) = false := rfl
+            have h1 : (1 == 0) = N := rfl
+            have h3 : (3 == 0) = N := rfl
             rw [h1, h3]
             simp only
             rw [leftBlock_eq_one (by omega)]
@@ -1964,28 +1939,28 @@ lemma recurrence : ∀ n : ℕ, 14 < n → a n = a (n - 1) := by
   rw [a_eq_3_of_ge_14 (by omega), a_eq_3_of_ge_14 (by omega)]
 
 lemma gf_identity :
-    let X : PowerSeries ℤ := PowerSeries.X
-    PowerSeries.mk (fun n => (a n : ℤ)) * (1 - X) =
+    let X : PowerSeries ℤ := X
+    mk (fun n => (a n : ℤ)) * (1 - X) =
       X * (1 + 7 * X ^ 3 - 3 * X ^ 4 - 2 * X ^ 5 + 11 * X ^ 6 - 11 * X ^ 7 +
         23 * X ^ 12 - 23 * X ^ 13) := by
   dsimp only
-  let F : PowerSeries ℤ := PowerSeries.mk (fun n => (a n : ℤ))
-  have hlhs : F * (1 - (PowerSeries.X : PowerSeries ℤ)) = F - (PowerSeries.X : PowerSeries ℤ) ^ 1 * F := by ring
-  have hrhs : (PowerSeries.X : PowerSeries ℤ) * (1 + 7 * (PowerSeries.X : PowerSeries ℤ) ^ 3 -
-      3 * (PowerSeries.X : PowerSeries ℤ) ^ 4 - 2 * (PowerSeries.X : PowerSeries ℤ) ^ 5 +
-      11 * (PowerSeries.X : PowerSeries ℤ) ^ 6 - 11 * (PowerSeries.X : PowerSeries ℤ) ^ 7 +
-      23 * (PowerSeries.X : PowerSeries ℤ) ^ 12 - 23 * (PowerSeries.X : PowerSeries ℤ) ^ 13) =
-      (PowerSeries.X : PowerSeries ℤ) ^ 1 + (7 : ℕ) • (PowerSeries.X : PowerSeries ℤ) ^ 4 -
-        (3 : ℕ) • (PowerSeries.X : PowerSeries ℤ) ^ 5 - (2 : ℕ) • (PowerSeries.X : PowerSeries ℤ) ^ 6 +
-        (11 : ℕ) • (PowerSeries.X : PowerSeries ℤ) ^ 7 - (11 : ℕ) • (PowerSeries.X : PowerSeries ℤ) ^ 8 +
-        (23 : ℕ) • (PowerSeries.X : PowerSeries ℤ) ^ 13 - (23 : ℕ) • (PowerSeries.X : PowerSeries ℤ) ^ 14 := by
+  let F : PowerSeries ℤ := mk (fun n => (a n : ℤ))
+  have hlhs : F * (1 - (X : PowerSeries ℤ)) = F - (X : PowerSeries ℤ) ^ 1 * F := by ring
+  have hrhs : (X : PowerSeries ℤ) * (1 + 7 * (X : PowerSeries ℤ) ^ 3 -
+      3 * (X : PowerSeries ℤ) ^ 4 - 2 * (X : PowerSeries ℤ) ^ 5 +
+      11 * (X : PowerSeries ℤ) ^ 6 - 11 * (X : PowerSeries ℤ) ^ 7 +
+      23 * (X : PowerSeries ℤ) ^ 12 - 23 * (X : PowerSeries ℤ) ^ 13) =
+      (X : PowerSeries ℤ) ^ 1 + (7 : ℕ) • (X : PowerSeries ℤ) ^ 4 -
+        (3 : ℕ) • (X : PowerSeries ℤ) ^ 5 - (2 : ℕ) • (X : PowerSeries ℤ) ^ 6 +
+        (11 : ℕ) • (X : PowerSeries ℤ) ^ 7 - (11 : ℕ) • (X : PowerSeries ℤ) ^ 8 +
+        (23 : ℕ) • (X : PowerSeries ℤ) ^ 13 - (23 : ℕ) • (X : PowerSeries ℤ) ^ 14 := by
     simp only [nsmul_eq_mul, Nat.cast_ofNat]
     ring
-  change F * (1 - PowerSeries.X) = _
+  change F * (1 - X) = _
   rw [hlhs, hrhs]
   ext n
-  simp only [map_add, map_sub, map_nsmul, PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_X_pow,
-    PowerSeries.coeff_mk, F]
+  simp only [map_add, map_sub, map_nsmul, coeff_X_pow_mul', coeff_X_pow,
+    coeff_mk, F]
   by_cases hn : n ≤ 14
   · interval_cases n <;>
       simp [a_0, a_1, a_2, a_3, a_4, a_5, a_6, a_7, a_8, a_9, a_10, a_11, a_12, a_13,
