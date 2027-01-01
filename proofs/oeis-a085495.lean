@@ -19,11 +19,10 @@ at least twice the order of each determinant-one group. Odd dimensions
 and proper finite overgroups are immediate. A reducible maximal group
 splits into two smaller factors to which induction applies.
 
-LowRank.direct_low deals with even dimensions below 32 by lattice and
-character arguments and explicit comparison groups. In all remaining
-even dimensions, signed permutation matrices suffice. The main new bound
-is DirectOrder.signed_bound for irreducible maximal groups of determinant
-one. It uses no assumption on the simple composition factors.
+In every positive even dimension the signed permutation group suffices
+in the irreducible maximal case. DirectOrder.signed_bound gives the
+uniform bound 2 |G| <= 2^n n! for such groups of determinant one. It
+uses no assumption on the simple composition factors.
 The Minkowski bound also proves that both suprema in the formal
 statement are attained by finite subgroups.
 
@@ -40,8 +39,8 @@ satisfy DirectOrder.excess_step. At each level the intervals of integers
 assigned to different primes are disjoint. This gives a uniform product
 bound for primes above 126 (DirectOrder.bucket_bound). For the smaller
 primes, use interval comparisons up to rank 8192 and an exponential
-estimate thereafter. Five exceptional ranks require additional square
-class obstructions, handled in DirectOrder.short_range.
+estimate thereafter. Ranks 4, 12, 48, 60, 72, 84 and 180 require extra
+square class obstructions, handled in DirectOrder.short_range.
 
 ## Provenance
 
@@ -50,9 +49,9 @@ under the Apache License 2.0. The odd-dimensional construction and
 determinant kernel use @notswizz's reduction oeis-a085495.R1, with the
 odd/even split suggested by @MartinFoxy. The comparison and block
 arguments are from PR 403065, with source credits retained below.
-The low-dimensional argument incorporates my proofs from PRs 405581
-and 421841. The new high-dimensional proof bypasses the Jordan index
-hypothesis of PR 403065.
+Some auxiliary lemmas are from my proofs in PRs 405581 and 421841.
+The uniform comparison bypasses the Jordan index hypothesis of PR
+403065 and the separate factor-four comparison in low ranks.
 -/
 
 section
@@ -159,16 +158,6 @@ end
 namespace SongBlocks
 open Matrix OMA.S_oeis_a085495
 open SongDeterminant
-
-/-- The low-rank irreducible comparison. -/
-def H1 : Prop :=
-  ∀ V : Type, ∀ [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V],
-    Even (Module.finrank ℚ V) → 2 ≤ Module.finrank ℚ V → Module.finrank ℚ V ≤ 31 →
-    ∀ G : Subgroup (V ≃ₗ[ℚ] V), Finite G →
-    (∀ g ∈ G, LinearEquiv.det g = 1) →
-    (∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K) →
-    (∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) →
-    ∃ K : Subgroup (V ≃ₗ[ℚ] V), Finite K ∧ 4 * Nat.card G ≤ Nat.card K
 
 lemma signed (n : ℕ) : ∃ K : Subgroup (GL (Fin n) ℚ), Finite K ∧
     Nat.card K = 2 ^ n * n.factorial := by
@@ -432,57 +421,6 @@ theorem wreath {t : ℕ} [Nontrivial U] (e : V ≃ₗ[ℚ] (Fin t → U))
     intro x i
     rw [act,he]
 
-theorem normalized {t : ℕ} (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G]
-    (e : V ≃ₗ[ℚ] (Fin t → U)) (j : Fin t)
-    (move : ∀ g ∈ G, ∃ σ : Equiv.Perm (Fin t), ∀ i, ∃ a : U ≃ₗ[ℚ] U,
-      ∀ x : V, e (g x) i = a (e x (σ i)))
-    (tr : ∀ i, ∃ g ∈ G, ∃ a : U ≃ₗ[ℚ] U, ∀ x : V, e (g x) j = a (e x i)) :
-    ∃ (d : V ≃ₗ[ℚ] (Fin t → U)) (A : Subgroup (U ≃ₗ[ℚ] U)), Finite A ∧
-      ∀ g ∈ G, ∃ σ : Equiv.Perm (Fin t), ∀ i, ∃ a ∈ A, ∀ x : V, d (g x) i = a (d x (σ i)) := by
-  classical
-  let A : Subgroup (U ≃ₗ[ℚ] U) :=
-    { carrier := {a | ∃ g ∈ G, ∀ x : V, e (g x) j = a (e x j)}
-      one_mem' := ⟨1,G.one_mem,fun _ => rfl⟩
-      mul_mem' := by
-        rintro a b ⟨g,hg,h⟩ ⟨k,hk,h'⟩
-        exact ⟨g*k,G.mul_mem hg hk,fun x => by rw [LinearEquiv.mul_apply,h,h',LinearEquiv.mul_apply]⟩
-      inv_mem' := by
-        rintro a ⟨g,hg,h⟩
-        refine ⟨g⁻¹,G.inv_mem hg,fun x => ?_⟩
-        change e (g.symm x) j = a.symm (e x j)
-        rw [LinearEquiv.eq_symm_apply,← h,LinearEquiv.apply_symm_apply] }
-  have fa : Finite A := by
-    have ex (a : A) : ∃ g : G, ∀ x, e (g.val x) j = a.val (e x j) := by
-      obtain ⟨g,hg,h⟩ := a.property
-      exact ⟨⟨g,hg⟩,h⟩
-    choose g hg using ex
-    apply Finite.of_injective g
-    intro a b he
-    apply Subtype.ext
-    apply LinearEquiv.ext
-    intro x
-    have h := hg a (e.symm fun _ => x)
-    rw [he,hg b,e.apply_symm_apply] at h
-    exact h.symm
-  choose r hr b hb using tr
-  let d := e.trans (LinearEquiv.piCongrRight b)
-  have hd (x) (i) : d x i = e (r i x) j := (hb i x).symm
-  refine ⟨d,A,fa,?_⟩
-  intro g hg
-  obtain ⟨σ,hσ⟩ := move g hg
-  refine ⟨σ,fun i => ?_⟩
-  obtain ⟨a,ha⟩ := hσ i
-  let c := (b (σ i)).symm.trans (a.trans (b i))
-  have hc (x : V) : d (g x) i = c (d x (σ i)) := by
-    change b i (e (g x) i) = b i (a ((b (σ i)).symm (b (σ i) (e x (σ i)))))
-    rw [ha,LinearEquiv.symm_apply_apply]
-  refine ⟨c,?_,hc⟩
-  refine ⟨r i * (g * (r (σ i))⁻¹),G.mul_mem (hr i) (G.mul_mem hg (G.inv_mem (hr _))),?_⟩
-  intro x
-  have h := hc ((r (σ i)).symm x)
-  rw [hd,hd,LinearEquiv.apply_symm_apply] at h
-  exact h
-
 theorem transitive_blocks [Nontrivial U] {t : ℕ}
     (G : Subgroup (V ≃ₗ[ℚ] V))
     (ir : ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤)
@@ -521,57 +459,6 @@ theorem transitive_blocks [Nontrivial U] {t : ℕ}
   obtain ⟨a,ha⟩ := hσ j
   have neq : σ j ≠ i := fun he => h ⟨g,hg,a,by rw [← he];exact ha⟩
   rw [ha,hx,Pi.single_eq_of_ne neq,map_zero]
-
-theorem imprimitive [FiniteDimensional ℚ V] [FiniteDimensional ℚ U]
-    {t : ℕ} (ht : 2 ≤ t) (hu : 1 ≤ Module.finrank ℚ U)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (hmax : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (e : V ≃ₗ[ℚ] (Fin t → U)) (j : Fin t)
-    (move : ∀ g ∈ G, ∃ σ : Equiv.Perm (Fin t), ∀ i, ∃ a : U ≃ₗ[ℚ] U,
-      ∀ x : V, e (g x) i = a (e x (σ i)))
-    (tr : ∀ i, ∃ g ∈ G, ∃ a : U ≃ₗ[ℚ] U, ∀ x : V, e (g x) j = a (e x i))
-    (replaceG : ∀ A : Subgroup (U ≃ₗ[ℚ] U), Finite A → (∀ a ∈ A, LinearEquiv.det a = 1) →
-      ∃ C : Subgroup (U ≃ₗ[ℚ] U), Finite C ∧ 2*Nat.card A ≤ Nat.card C) :
-    ∃ K : Subgroup (V ≃ₗ[ℚ] V), Finite K ∧ 4*Nat.card G ≤ Nat.card K := by
-  classical
-  have inst : Nontrivial U := Module.finrank_pos_iff.mp hu
-  obtain ⟨d,A,hA,hc⟩ := normalized G e j move tr
-  obtain ⟨K,hK,card,mem⟩ := wreath d A
-  have eq : G = K := hmax K hK (fun g hg => mem g (hc g hg))
-  have da (a) (ha : a ∈ A) : LinearEquiv.det a = 1 := by
-    let f := fun i : Fin t => if i = j then a else (1 : U ≃ₗ[ℚ] U)
-    let R : (Fin t → U) ≃ₗ[ℚ] (Fin t → U) := LinearEquiv.piCongrRight f
-    let g := (d.trans R).trans d.symm
-    have hg : g ∈ G := by
-      rw [eq]
-      apply mem
-      refine ⟨1,fun i => ⟨f i,?_,?_⟩⟩
-      · unfold f;split
-        · exact ha
-        · exact A.one_mem
-      · intro x
-        change d (d.symm (R (d x))) i = f i (d x i)
-        rw [LinearEquiv.apply_symm_apply];rfl
-    have hd : LinearEquiv.det R = 1 := (LinearEquiv.det_conj R d.symm).symm.trans (det g hg)
-    have hdet : LinearMap.det R.toLinearMap = 1 := (LinearEquiv.coe_det R).symm.trans
-      (congrArg Units.val hd)
-    have hp : ∏ i, LinearMap.det (f i).toLinearMap = 1 :=
-      (LinearMap.det_pi (fun i => (f i).toLinearMap)).symm.trans hdet
-    have hv (i : Fin t) : LinearMap.det (f i).toLinearMap =
-        if i = j then LinearMap.det a.toLinearMap else 1 := by
-      unfold f;split
-      · rfl
-      · exact map_one (LinearMap.det : Module.End ℚ U →* ℚ)
-    simp only [hv,Finset.prod_ite_eq',Finset.mem_univ,if_true] at hp
-    exact Units.ext ((LinearEquiv.coe_det a).trans hp)
-  obtain ⟨C,hC,le⟩ := replaceG A hA da
-  obtain ⟨D,hD,eqD,_⟩ := wreath d C
-  refine ⟨D,hD,?_⟩
-  rw [eq,card,eqD,mul_left_comm]
-  apply Nat.mul_le_mul_left
-  have hp : 2^2 ≤ 2^t := by
-    simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) (show 2 ≤ t by omega))
-  exact (Nat.mul_le_mul_right _ hp).trans (by rw [← mul_pow];exact Nat.pow_le_pow_left le _)
 
 theorem coordinates [FiniteDimensional ℚ V] (hn : Module.finrank ℚ V = n) :
     ∃ E : GL (Fin n) ℚ ≃* (V ≃ₗ[ℚ] V), ∀ g, LinearEquiv.det (E g) = GeneralLinearGroup.det g := by
@@ -1179,26 +1066,6 @@ def Doubles (d : ℕ) : Prop :=
     Module.finrank ℚ V = d → 1 ≤ d →
     ∀ G : Subgroup (V ≃ₗ[ℚ] V), Finite G → (∀ g ∈ G, LinearEquiv.det g = 1) →
     ∃ K : Subgroup (V ≃ₗ[ℚ] V), Finite K ∧ 2 * Nat.card G ≤ Nat.card K
-
-theorem block_gap {d : ℕ} (ih : ∀ u, u < d → Doubles u)
-    {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-    (hd : Module.finrank ℚ V = d) (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G]
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (hmax : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (im : HasBlocks G) :
-    ∃ K : Subgroup (V ≃ₗ[ℚ] V), Finite K ∧ 4 * Nat.card G ≤ Nat.card K := by
-  obtain ⟨t,u,ht,hu,e,move⟩ := im
-  have ueq : Module.finrank ℚ (Fin u → ℚ) = u := by simp
-  have htu : d = t*u := by
-    rw [← hd,e.finrank_eq,Module.finrank_pi_fintype]
-    simp
-  have hu' : 1 ≤ Module.finrank ℚ (Fin u → ℚ) := by omega
-  have inst : Nontrivial (Fin u → ℚ) := Module.finrank_pos_iff.mp hu'
-  have hlt : u < d := by nlinarith
-  let j : Fin t := ⟨0,by omega⟩
-  exact imprimitive ht hu' G det hmax e j move (transitive_blocks G ir e j move)
-    (ih u hlt (Fin u → ℚ) ueq hu)
 
 theorem proper_double {G : Type*} [Group G] {H K : Subgroup G}
     [Finite K] (h : H < K) : 2 * Nat.card H ≤ Nat.card K := by
@@ -2059,15 +1926,6 @@ theorem order_dvd (hn : finrank ℚ V = n) (pos : 1 ≤ n)
 end FreeJordan
 end
 
-/- LargeComparison -/
-section
-namespace FreeJordan
-
-def w (n p : ℕ) : ℕ := n/(p-1) + (n/(p-1)-1)/(p-1)
-
-end FreeJordan
-end
-
 /- PrimeParts -/
 section
 namespace FreeJordan
@@ -2088,32 +1946,6 @@ theorem legendreSteps_eq {p : ℕ} (hp : p.Prime) (i k : ℕ) (lt : k < p^i) :
     rw [pow_succ] at lt
     rw [legendreSteps, ih (k/p) ((Nat.div_lt_iff_lt_mul hp.pos).mpr lt),
       ← padicValNat_factorial_mul (p:=p) (k/p), padicValNat_mul_div_factorial]
-
-def upperExp (n p : ℕ) :=
-  if n < 128 then n/(p-1) + legendreSteps 7 (n/(p-1)) p else w n p
-
-theorem mu_le_w (n : ℕ) {p : ℕ} (hp : p.Prime) : mu n p ≤ w n p := by
-  let : Fact p.Prime := ⟨hp⟩
-  have ge := hp.two_le
-  apply Nat.add_le_add_left
-  by_cases z : n/(p-1) = 0
-  · simp [z]
-  apply (Nat.le_div_iff_mul_le (by omega : 0 < p-1)).mpr
-  rw [Nat.mul_comm]
-  have h := sub_one_mul_padicValNat_factorial_lt_of_ne_zero p z
-  omega
-
-theorem exponent_choice (n : ℕ) {p : ℕ} (hp : p.Prime) :
-    mu n p ≤ upperExp n p ∧ upperExp n p ≤ w n p := by
-  have h := mu_le_w n hp
-  unfold upperExp
-  split
-  next hn =>
-    have lt := lt_of_le_of_lt (Nat.div_le_self n (p-1)) (hn.trans_le
-      (show 128 ≤ p^7 from Nat.pow_le_pow_left hp.two_le 7))
-    rw [legendreSteps_eq hp 7 _ lt]
-    exact ⟨le_rfl,h⟩
-  exact ⟨h,le_rfl⟩
 
 end FreeJordan
 end
@@ -2156,208 +1988,6 @@ theorem two_primitive_square {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteD
       show 2-1=1 by decide,mul_one] at h
     rw [pow_succ]
     omega
-
-end FreeJordan
-end
-
-/- SLBase -/
-section
-namespace FreeJordan
-open Module
-
-def SLInd (m : ℕ) : Prop :=
-  ∀ V : Type, ∀ [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V],
-    finrank ℚ V = m → 1 ≤ m → ∀ G : Subgroup (V ≃ₗ[ℚ] V), Finite G →
-      IsPGroup 2 G → (∀ g ∈ G, LinearEquiv.det g = 1) →
-        Nat.card G < 2^(m + padicValNat 2 m.factorial)
-
-end FreeJordan
-end
-
-/- SLSplit -/
-section
-namespace FreeJordan
-open Module SongBlocks
-
-private theorem sl_split_arithmetic (r s : ℕ) :
-    2^(r + padicValNat 2 r.factorial) * 2^(s + padicValNat 2 s.factorial) ≤
-      2^(r+s + padicValNat 2 (r+s).factorial) := by
-  have h : padicValNat 2 r.factorial + padicValNat 2 s.factorial ≤
-      padicValNat 2 (r+s).factorial := by
-    apply (padicValNat_dvd_iff_le (Nat.factorial_ne_zero (r+s))).mp
-    rw [pow_add]
-    exact (mul_dvd_mul pow_padicValNat_dvd pow_padicValNat_dvd).trans
-      (Nat.factorial_mul_factorial_dvd_factorial_add r s)
-  rw [← pow_add]
-  exact Nat.pow_le_pow_right (by decide) (by omega)
-
-theorem sl_split {n : ℕ} (ih : ∀ m : ℕ, m < n → SLInd m)
-    {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-    (hn : finrank ℚ V = n) (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (pg : IsPGroup 2 G)
-    (red : ¬ ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1) :
-    Nat.card G < 2^(n + padicValNat 2 n.factorial) := by
-  push Not at red
-  obtain ⟨P,hP,ne,nt⟩ := red
-  obtain ⟨Q,hq,hQ⟩ := invariant_complement G P hP
-  obtain ⟨f,hf⟩ := restrict_group G P hP
-  obtain ⟨g,hg⟩ := restrict_group G Q hQ
-  have fa : Finite f.range := (Set.finite_range f).to_subtype
-  have fb : Finite g.range := (Set.finite_range g).to_subtype
-  let e := P.prodEquivOfIsCompl Q hq
-  obtain ⟨K,fK,card,mem⟩ := blocks e f.range g.range
-  have sub : G ≤ K := by
-    intro x hx
-    let t : G := ⟨x,hx⟩
-    have eq : e.symm.trans (((f t).prodCongr (g t)).trans e) = x := by
-      ext y
-      obtain ⟨⟨u,v⟩,rfl⟩ := e.surjective y
-      simp only [LinearEquiv.trans_apply,LinearEquiv.symm_apply_apply,LinearEquiv.prodCongr_apply]
-      change (f t u : V) + (g t v : V) = x (u.val+v.val)
-      rw [hf,hg,map_add]
-    exact eq ▸ mem _ ⟨t,rfl⟩ _ ⟨t,rfl⟩
-  have pl := Submodule.one_le_finrank_iff.mpr ne
-  have pu := Submodule.finrank_lt nt
-  have hd := (Submodule.finrank_add_eq_of_isCompl hq).trans hn
-  have pa := pg.of_surjective f.rangeRestrict f.rangeRestrict_surjective
-  have pb := pg.of_surjective g.rangeRestrict g.rangeRestrict_surjective
-  have a := two_induction (finrank ℚ P) P rfl pl f.range fa pa
-  have b := two_induction (finrank ℚ Q) Q rfl (by omega) g.range fb pb
-  have split := sl_split_arithmetic (finrank ℚ P) (finrank ℚ Q)
-  rw [hd] at split
-  by_contra! big
-  have eq : G = K := by
-    apply Subgroup.eq_of_le_of_card_ge sub
-    rw [card]
-    exact (Nat.mul_le_mul a b).trans (split.trans big)
-  have detA (x) (hx : x ∈ f.range) : LinearEquiv.det x = 1 := by
-    rw [← block_det e x]
-    apply det
-    rw [eq]
-    exact mem _ hx _ g.range.one_mem
-  have strict := ih (finrank ℚ P) (by omega) P rfl pl f.range fa pa detA
-  have lt := Nat.mul_lt_mul_of_pos_right strict (Nat.card_pos (α := g.range))
-  rw [eq,card] at big
-  exact big.not_gt (lt.trans_le ((Nat.mul_le_mul_left _ b).trans split))
-
-end FreeJordan
-end
-
-/- SLBlocks -/
-section
-namespace FreeJordan
-open Module SongBlocks
-
-theorem sl_card_iff {n : ℕ} {X : Type} [Group X] [Finite X] (pg : IsPGroup 2 X) :
-    Nat.card X < 2^(n + padicValNat 2 n.factorial) ↔ 2 * Nat.card X ∣ 2^n * n.factorial := by
-  obtain ⟨k,hk⟩ := IsPGroup.iff_card.mp pg
-  have hp := Nat.factorial_pos n
-  rw [hk, ← pow_succ', Nat.pow_lt_pow_iff_right (by decide : 1 < 2),
-    padicValNat_dvd_iff_le (by positivity),padicValNat.mul (by positivity) hp.ne',
-    padicValNat.prime_pow]
-  omega
-
-variable {V U : Type} [AddCommGroup V] [Module ℚ V]
-  [AddCommGroup U] [Module ℚ U] [FiniteDimensional ℚ U]
-
-private theorem block_det_image {t : ℕ} (d : V ≃ₗ[ℚ] (Fin t → U)) (j : Fin t)
-    (A : Subgroup (U ≃ₗ[ℚ] U)) (K : Subgroup (V ≃ₗ[ℚ] V))
-    (mem : ∀ g : V ≃ₗ[ℚ] V, (∃ σ : Equiv.Perm (Fin t), ∀ i, ∃ a ∈ A,
-      ∀ x : V, d (g x) i = a (d x (σ i))) → g ∈ K) :
-    (LinearEquiv.det.comp A.subtype).range ≤ (LinearEquiv.det.comp K.subtype).range := by
-  classical
-  rintro _ ⟨⟨a,ha⟩,rfl⟩
-  let f := fun i : Fin t => if i = j then a else (1 : U ≃ₗ[ℚ] U)
-  let R : (Fin t → U) ≃ₗ[ℚ] (Fin t → U) := LinearEquiv.piCongrRight f
-  let g := (d.trans R).trans d.symm
-  have hg : g ∈ K := by
-    apply mem
-    refine ⟨1,fun i => ⟨f i,?_,?_⟩⟩
-    · unfold f; split
-      · exact ha
-      · exact A.one_mem
-    · intro x
-      change d (d.symm (R (d x))) i = f i (d x i)
-      rw [LinearEquiv.apply_symm_apply]; rfl
-  refine ⟨⟨g,hg⟩,?_⟩
-  change LinearEquiv.det g = LinearEquiv.det a
-  apply (LinearEquiv.det_conj R d.symm).trans
-  apply Units.ext
-  rw [LinearEquiv.coe_det,LinearEquiv.coe_det]
-  have hv (i : Fin t) : LinearMap.det (f i).toLinearMap =
-      if i = j then LinearMap.det a.toLinearMap else 1 := by
-    unfold f; split
-    · rfl
-    · exact map_one (LinearMap.det : Module.End ℚ U →* ℚ)
-  apply (LinearMap.det_pi (fun i => (f i).toLinearMap)).trans
-  simp only [hv,Finset.prod_ite_eq',Finset.mem_univ,if_true]
-
-private theorem even_det_index (G K : Subgroup (V ≃ₗ[ℚ] V)) [Finite K]
-    (sub : G ≤ K) (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (dv : 2 ∣ Nat.card (LinearEquiv.det.comp K.subtype).range) :
-    2 * Nat.card G ∣ Nat.card K := by
-  let D := LinearEquiv.det.comp K.subtype
-  let e := Subgroup.inclusion sub
-  have inc : e.range ≤ D.ker := by
-    rintro _ ⟨x,rfl⟩
-    exact MonoidHom.mem_ker.mpr (det x.val x.property)
-  have h : Nat.card G ∣ Nat.card D.ker := by
-    rw [Nat.card_congr (MonoidHom.ofInjective (Subgroup.inclusion_injective sub)).toEquiv]
-    exact Subgroup.card_dvd_of_le inc
-  rw [← D.ker.index_mul_card,Subgroup.index_ker]
-  exact Nat.mul_dvd_mul dv h
-
-theorem sl_blocks {n : ℕ} (ih : ∀ m : ℕ, m < n → SLInd m)
-    [FiniteDimensional ℚ V] (hn : finrank ℚ V = n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (pg : IsPGroup 2 G)
-    (ir : ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤)
-    (im : LowRank.HasBlocks G) (det : ∀ g ∈ G, LinearEquiv.det g = 1) :
-    Nat.card G < 2^(n + padicValNat 2 n.factorial) := by
-  obtain ⟨t,u,ht,hu,e,move⟩ := im
-  have dim : n = t*u := by
-    rw [← hn,e.finrank_eq,Module.finrank_pi_fintype]
-    simp
-  have : Nontrivial (Fin u → ℚ) := Module.finrank_pos_iff.mp
-    (show 0 < finrank ℚ (Fin u → ℚ) by simpa)
-  let j : Fin t := ⟨0,by omega⟩
-  obtain ⟨d,A,fa,lifts,act⟩ := rational_lifts G e j move (transitive_blocks G ir e j move)
-  have pa := block_two G pg e j A lifts
-  obtain ⟨K,fK,size,mem⟩ := wreath d A
-  have sub : G ≤ K := fun g hg => mem g (act g hg)
-  have step : 2 * Nat.card G ∣ t.factorial * (2^u * u.factorial)^t := by
-    by_cases detA : ∀ a ∈ A, LinearEquiv.det a = 1
-    · have small := ih u (by nlinarith) (Fin u → ℚ) (by simp) hu A fa pa detA
-      have dv := (sl_card_iff pa).mp small
-      apply (Nat.mul_dvd_mul (dvd_refl 2) (Subgroup.card_dvd_of_le sub)).trans
-      rw [size,Nat.mul_left_comm]
-      apply Nat.mul_dvd_mul (dvd_refl _)
-      apply dvd_trans _ (pow_dvd_pow_of_dvd dv t)
-      rw [mul_pow]
-      have two : 2 ∣ 2^t := by simpa using Nat.pow_dvd_pow 2 (show 1 ≤ t by omega)
-      exact Nat.mul_dvd_mul two (dvd_refl _)
-    let δ := LinearEquiv.det.comp A.subtype
-    have ne : δ.range ≠ ⊥ := by
-      intro h
-      apply detA
-      intro a ha
-      have mem' : δ ⟨a,ha⟩ ∈ δ.range := ⟨_,rfl⟩
-      rw [h] at mem'
-      exact Subgroup.mem_bot.mp mem'
-    have : Finite δ.range := (Set.finite_range δ).to_subtype
-    have pa' := pa.of_surjective δ.rangeRestrict δ.rangeRestrict_surjective
-    obtain ⟨k,hk,eq⟩ := pa'.nontrivial_iff_card.mp (δ.range.nontrivial_iff_ne_bot.mpr ne)
-    have even : 2 ∣ Nat.card δ.range := by
-      rw [eq]
-      simpa using Nat.pow_dvd_pow 2 (show 1 ≤ k by omega)
-    have dk := even.trans (Subgroup.card_dvd_of_le (block_det_image d j A K mem))
-    apply (even_det_index G K sub det dk).trans
-    rw [size]
-    have dv := (two_card_iff pa).mp (two_induction u _ (by simp) hu A fa pa)
-    exact Nat.mul_dvd_mul (dvd_refl _) (pow_dvd_pow_of_dvd dv t)
-  apply (sl_card_iff pg).mpr
-  apply step.trans
-  rw [dim,mul_pow,← pow_mul,Nat.mul_comm u t,Nat.mul_left_comm t.factorial]
-  exact Nat.mul_dvd_mul (dvd_refl _) (block_factorial_dvd t u hu)
 
 end FreeJordan
 end
@@ -2417,96 +2047,6 @@ theorem sl_odd_or_two (hn : finrank ℚ V = n) (pos : 1 ≤ n)
   apply Nat.pow_lt_pow_right (by decide)
   exact ((Nat.Prime.pow_dvd_iff_le_factorization (by decide : Nat.Prime 2)
     (Nat.card_pos (α := K)).ne').mp dv).trans (minkowski_two hn pos K)
-
-private theorem quadratic_lt (lo : 4 ≤ n) :
-    2*n*n < 2^(n + padicValNat 2 n.factorial) := by
-  have square : n*n ≤ 2^n := by
-    induction n,lo using Nat.le_induction with
-    | base => decide
-    | succ m hm ih =>
-      rw [pow_succ]
-      nlinarith
-  have v := (padicValNat_dvd_iff_le (p := 2) (n := 2) (Nat.factorial_ne_zero n)).mp
-    (Nat.dvd_factorial (by decide) lo)
-  apply lt_of_le_of_lt (b := 2^(n+1))
-  · rw [pow_succ]; nlinarith
-  exact Nat.pow_lt_pow_right (by decide) (by omega)
-
-theorem sl_primitive (hn : finrank ℚ V = n) (pos : 1 ≤ n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (pg : IsPGroup 2 G)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (pr : ¬ LowRank.HasBlocks G) (det : ∀ g ∈ G, LinearEquiv.det g = 1) :
-    Nat.card G < 2^(n + padicValNat 2 n.factorial) := by
-  by_cases lo : 4 ≤ n
-  · exact lt_of_le_of_lt (two_primitive_square hn pos G pg ir pr) (quadratic_lt lo)
-  apply sl_odd_or_two hn pos G pg det
-  rcases Nat.even_or_odd n with ⟨k,h⟩|od
-  · right; omega
-  exact Or.inl od
-
-end FreeJordan
-end
-
-/- SpecialBound -/
-section
-namespace FreeJordan
-open Module
-
-theorem sl_induction (n : ℕ) : SLInd n := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    intro V _ _ _ hn pos G fg pg det
-    by_cases ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤
-    · by_cases im : LowRank.HasBlocks G
-      · exact sl_blocks ih hn G pg ir im det
-      exact sl_primitive hn pos G pg ir im det
-    exact sl_split ih hn G pg ir det
-
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V] {n : ℕ}
-
-theorem special_two (hn : finrank ℚ V = n) (pos : 1 ≤ n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1) :
-    (Nat.card G).factorization 2 < n + padicValNat 2 n.factorial := by
-  let P : Sylow 2 G := Classical.arbitrary _
-  let S := P.toSubgroup
-  let H := S.map G.subtype
-  have fs : Finite H := Finite.of_equiv S (S.equivMapOfInjective G.subtype G.subtype_injective).toEquiv
-  have hdet : ∀ g ∈ H, LinearEquiv.det g = 1 := by
-    rintro _ ⟨a,_,rfl⟩
-    exact det a.val a.property
-  have b := sl_induction n V hn pos H fs (P.isPGroup'.map G.subtype) hdet
-  rw [show Nat.card H = Nat.card S from Subgroup.card_map_of_injective G.subtype_injective,
-    show Nat.card S = 2^(Nat.card G).factorization 2 from P.card_eq_multiplicity] at b
-  exact (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp b
-
-theorem special_dvd (hn : finrank ℚ V = n) (pos : 1 ≤ n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1) :
-    2 * Nat.card G ∣ minkowskiNumber n := by
-  let a := 2 * Nat.card G
-  have ha : 0 < a := Nat.mul_pos (by decide) Nat.card_pos
-  refine (Nat.prod_primeFactors_pow_factorization ha.ne').dvd.trans ?_
-  unfold minkowskiNumber
-  refine dvd_trans (Finset.prod_dvd_prod_of_dvd _ (fun p => p ^ mu n p) ?_)
-    (Finset.prod_dvd_prod_of_subset _ _ _ ?_)
-  · intro p hp
-    apply Nat.pow_dvd_pow
-    have pr := Nat.prime_of_mem_primeFactors hp
-    unfold a
-    rw [Nat.factorization_mul (by decide) Nat.card_pos.ne',Finsupp.add_apply]
-    by_cases e : p = 2
-    · subst p
-      rw [Nat.prime_two.factorization_self,add_comm]
-      simpa [mu] using Nat.succ_le_of_lt (special_two hn pos G det)
-    have nd : ¬ p ∣ 2 := fun h => e ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_two).mp h)
-    rw [Nat.factorization_eq_zero_of_not_dvd nd,zero_add]
-    exact minkowski hn pos G pr
-  · intro p hp
-    have pr := Nat.prime_of_mem_primeFactors hp
-    refine Finset.mem_filter.mpr ⟨Finset.mem_range.mpr ?_,pr⟩
-    rcases pr.dvd_mul.mp (Nat.dvd_of_mem_primeFactors hp) with d|d
-    · have := Nat.le_of_dvd (by decide : 0 < 2) d
-      omega
-    exact Nat.lt_succ_of_le (prime_support hn pos G p pr d)
 
 end FreeJordan
 end
@@ -2596,16 +2136,6 @@ variable [FiniteDimensional ℂ V]
 end Ternary
 end
 
-/- MeanPower -/
-section
-namespace Ternary
-open Subgroup
-
-def residues (m : ℕ) : Finset ℕ := (Finset.range m).filter (fun k => m.gcd k = 1)
-
-end Ternary
-end
-
 /- Simultaneous -/
 section
 namespace Arc
@@ -2682,12 +2212,6 @@ theorem eigen_order {g : G} {v : V} {a : ℂ} (ne : v ≠ 0) (eig : g.val v = a 
   rw [pow_card_eq_one'] at h
   exact smul_left_injective ℂ ne (h.symm.trans (one_smul ℂ _).symm)
 
-theorem eigen_norm {g : G} {v : V} {a : ℂ} (ne : v ≠ 0) (eig : g.val v = a • v) :
-    ‖a‖ = 1 := by
-  have h := congrArg Norm.norm (eigen_order ne eig)
-  rw [norm_pow,norm_one] at h
-  exact (pow_left_inj₀ (norm_nonneg a) zero_le_one (Nat.card_pos (α:=G)).ne').mp (by rwa [one_pow])
-
 end Arc
 end
 
@@ -2751,17 +2275,6 @@ theorem preserve {m k : ℕ} (hm : 0 < m) (hk : m.Coprime k) (P : ℚ[X])
   rw [map_mul,minpoly.aeval,zero_mul]
 
 variable [Fintype G]
-end TraceOrbit
-end
-
-/- RamGeneral -/
-section
-namespace TraceOrbit
-open Ternary ArithmeticFunction
-
-theorem card_residues (m : ℕ) : (residues m).card = m.totient :=
-  (Nat.totient_eq_card_coprime m).symm
-
 end TraceOrbit
 end
 
@@ -2839,28 +2352,6 @@ theorem integral_trace (g : G) : IsIntegral ℤ (tr g) := by
   rw [Arc.eigen_order (b.ne_zero i) (e () i)]
   exact isIntegral_one
 
-theorem upper (g : G) : (tr g).re ≤ finrank ℂ V := by
-  obtain ⟨b,a,e⟩ := Arc.simultaneous rfl (fun _ : Unit => g) fun _ _ => rfl
-  rw [trace_eigen g b (e ()),Complex.re_sum]
-  apply le_trans (Finset.sum_le_card_nsmul _ _ (1 : ℝ) ?_)
-  · simp
-  exact fun i _ => (Complex.re_le_norm _).trans_eq (Arc.eigen_norm (b.ne_zero i) (e () i))
-
-theorem power_total (g : G) : 0 ≤ ∑ k ∈ Finset.range (Nat.card G), (tr (g^k)).re := by
-  obtain ⟨b,a,e⟩ := Arc.simultaneous rfl (fun _ : Unit => g) fun _ _ => rfl
-  have pow (k : ℕ) : tr (g^k) = ∑ i, a () i ^ k :=
-    trace_eigen _ b (fun i => Arc.eigen_pow (e () i) k)
-  simp_rw [pow,Complex.re_sum]
-  rw [Finset.sum_comm]
-  refine Finset.sum_nonneg fun i _ => ?_
-  rw [← Complex.re_sum]
-  by_cases h : a () i = 1
-  · simp [h]
-  have eq : ∑ k ∈ Finset.range (Nat.card G), (a () i)^k = 0 := by
-    apply mul_right_cancel₀ (sub_ne_zero.mpr h)
-    rw [geom_sum_mul,Arc.eigen_order (b.ne_zero _) (e () _),sub_self,zero_mul]
-  rw [eq,Complex.zero_re]
-
 theorem same_trace {g : G} {u : ℚ} (h : tr g = (algebraMap ℚ ℂ) u)
     {k : ℕ} (hk : (Nat.card G).Coprime k) : tr (g^k) = tr g := by
   obtain ⟨P,hp⟩ := trace_power g
@@ -2869,73 +2360,6 @@ theorem same_trace {g : G} {u : ℚ} (h : tr g = (algebraMap ℚ ℂ) u)
     simpa using hp 1
   have z' := preserve Nat.card_pos hk _ z
   rwa [map_sub,hp,aeval_C,← h,sub_eq_zero] at z'
-
-end TraceGap
-end
-
-/- TracePrime -/
-section
-namespace TraceGap
-open Module Ternary TraceOrbit
-variable {V : Type} [AddCommGroup V] [Module ℂ V] [FiniteDimensional ℂ V]
-  {G : Subgroup (V ≃ₗ[ℂ] V)} [Finite G]
-
-theorem lower {p a : ℕ} (hp : p.Prime) (order : Nat.card G = p^(a+1))
-    {g : G} {u : ℚ} (h : tr g = (algebraMap ℚ ℂ) u) :
-    0 ≤ ((p-1 : ℕ) : ℝ) * (tr g).re + (finrank ℂ V : ℝ) := by
-  let N := Nat.card G
-  let I := Finset.range N
-  let test := fun k => N.gcd k = 1
-  let B := I.filter (fun k => ¬ test k)
-  let f := fun k : ℕ => (tr (g^k)).re
-  have c : (residues N).card = p^a * (p-1) := by
-    rw [card_residues,show N = p^(a+1) from order,Nat.totient_prime_pow_succ hp]
-  have cb : B.card = p^a := by
-    have d : (residues N).card + B.card = I.card :=
-      Finset.card_filter_add_card_filter_not test
-    have e : p^a*(p-1) + p^a = N := by
-      rw [← Nat.mul_succ,show (p-1).succ = p by have := hp.pos;omega,← pow_succ,← order]
-    rw [c,show I.card = N from Finset.card_range N] at d
-    exact Nat.add_left_cancel (d.trans e.symm)
-  have f1 : ∑ k ∈ residues N, f k = (↑(p^a*(p-1) : ℕ)) * (tr g).re := by
-    rw [← c,← nsmul_eq_mul,← Finset.sum_const]
-    refine Finset.sum_congr rfl fun k hk => ?_
-    unfold f
-    rw [same_trace h (Finset.mem_filter.mp hk).2]
-  have f2 : ∑ k ∈ B, f k ≤ (↑(p^a : ℕ)) * finrank ℂ V := by
-    rw [← cb,← nsmul_eq_mul]
-    exact Finset.sum_le_card_nsmul _ _ _ fun k _ => upper _
-  have sum : ∑ k ∈ residues N, f k + ∑ k ∈ B, f k = ∑ k ∈ I, f k :=
-    Finset.sum_filter_add_sum_filter_not I test f
-  have t := (power_total g).trans (sum.ge.trans (add_le_add (le_of_eq f1) f2))
-  rw [Nat.cast_mul,mul_assoc,← mul_add] at t
-  exact nonneg_of_mul_nonneg_right t (by exact_mod_cast pow_pos hp.pos a)
-
-theorem deficit (n p : ℕ) (hp : p.Prime) (z : ℤ)
-    (h : 0 ≤ ((p-1 : ℕ) : ℤ) * z + (n : ℤ)) :
-    ((n : ℤ)-z).toNat ≤ n + n/(p-1) := by
-  by_cases hz : 0 ≤ z
-  · exact le_trans (show ((n:ℤ)-z).toNat ≤ n by omega) (Nat.le_add_right _ _)
-  have d : (-z).toNat ≤ n/(p-1) := by
-    apply (Nat.le_div_iff_mul_le (Nat.sub_pos_of_lt hp.one_lt)).mpr
-    rw [← Int.ofNat_le,Int.natCast_mul,Int.toNat_of_nonneg (by omega)]
-    linarith
-  omega
-
-theorem p_bound {p a n s : ℕ} (hp : p.Prime) (order : Nat.card G = p^(a+1))
-    (dim : finrank ℂ V = n) (le : s ≤ n)
-    (gap : ∀ g : G, g ≠ 1 → ∃ z : ℤ, tr g = (z : ℂ) ∧ z + s < n) :
-    Nat.card G * s.factorial ∣ (n+n/(p-1)).factorial := by
-  refine factorial_dvd (n:=n) (le.trans (Nat.le_add_right _ _)) (Virtual.ofRep (naturalRep G))
-    (by rw [Representation.char_one,dim]) ?_
-  intro g hg
-  obtain ⟨z,e,lt⟩ := gap g hg
-  have l := lower hp order (g:=g) (u:=(z:ℚ)) (by rw [e];simp)
-  rw [e,Complex.intCast_re,dim] at l
-  refine ⟨((n:ℤ)-z).toNat,by omega,deficit n p hp z (by exact_mod_cast l),?_⟩
-  change tr g + _ = _
-  rw [e]
-  exact_mod_cast (show z + (((n:ℤ)-z).toNat : ℤ) = (n:ℤ) by omega)
 
 end TraceGap
 end
@@ -2995,27 +2419,9 @@ variable [FiniteDimensional ℚ V] {G} {n s p a : ℕ}
 
 noncomputable def trQ (g : G) := LinearMap.trace ℚ V g.val.toLinearMap
 
-def Gap (G : Subgroup (V ≃ₗ[ℚ] V)) (s : ℕ) : Prop :=
-  ∀ g : G, g ≠ 1 → trQ g + s < (finrank ℚ V : ℚ)
-
 theorem trace_ext (g : G) :
     tr ((extend G).rangeRestrict g) = algebraMap ℚ ℂ (trQ g) :=
   LinearMap.trace_baseChange g.val.toLinearMap ℂ
-
-theorem injective (h : Gap G s) : Function.Injective (extend G) := by
-  apply (injective_iff_map_eq_one _).mpr
-  intro g he
-  by_contra hg
-  have he' : (extend G).rangeRestrict g = 1 := Subtype.ext he
-  have e := trace_ext g
-  rw [he',show tr (1 : (extend G).range) = _ from
-    LinearMap.trace_id ℂ (TensorProduct ℚ ℂ V), Module.finrank_baseChange] at e
-  have z : trQ g = finrank ℚ V := by
-    apply FaithfulSMul.algebraMap_injective ℚ ℂ
-    rw [← e,map_natCast]
-  have l := h g hg
-  rw [z] at l
-  linarith [Nat.cast_nonneg (α:=ℚ) s]
 
 theorem int_value [Finite G] (g : G) : ∃ z : ℤ, trQ g = (z : ℚ) := by
   have : Finite (extend G).range :=
@@ -3025,30 +2431,6 @@ theorem int_value [Finite G] (g : G) : ∃ z : ℤ, trQ g = (z : ℚ) := by
   obtain ⟨z,hz⟩ := IsIntegrallyClosed.isIntegral_iff.mp
     (IsIntegral.tower_bot (FaithfulSMul.algebraMap_injective ℚ ℂ) a)
   exact ⟨z,by simpa using hz.symm⟩
-
-theorem rational_p [Finite G] (dim : finrank ℚ V = n) (hp : p.Prime)
-    (order : Nat.card G = p^a) (le : s ≤ n) (gap : Gap G s) :
-    Nat.card G * s.factorial ∣ (n+n/(p-1)).factorial := by
-  cases a with
-  | zero =>
-    rw [order,pow_zero,one_mul]
-    exact Nat.factorial_dvd_factorial (le.trans (Nat.le_add_right _ _))
-  | succ a =>
-    have eq : Nat.card G = Nat.card (extend G).range :=
-      Nat.card_congr (MonoidHom.ofInjective (injective gap)).toEquiv
-    have : Finite (extend G).range :=
-      Finite.of_equiv G (MonoidHom.ofInjective (injective gap)).toEquiv
-    rw [eq]
-    apply p_bound hp (eq.symm.trans order) (Module.finrank_baseChange.trans dim) le
-    intro x hx
-    obtain ⟨g,hg⟩ := x.property
-    have he : (extend G).rangeRestrict g = x := Subtype.ext hg
-    have ne : g ≠ 1 := fun e => hx (he.symm.trans (by rw [e,map_one]))
-    obtain ⟨z,hz⟩ := int_value g
-    refine ⟨z,by rw [← he,trace_ext,hz,map_intCast],?_⟩
-    have lt := gap g ne
-    rw [hz,dim] at lt
-    exact_mod_cast lt
 
 end TraceGap
 end
@@ -3062,38 +2444,6 @@ variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
 
 def PrimeGap (G : Subgroup (V ≃ₗ[ℚ] V)) (p s : ℕ) : Prop :=
   ∀ g : G, g ≠ 1 → (∃ a : ℕ, g^(p^a) = 1) → trQ g + s < (finrank ℚ V : ℚ)
-
-omit [FiniteDimensional ℚ V] [Finite G] in
-theorem sylow_gap (gap : PrimeGap G p s) (P : Sylow p G) :
-    Gap (P.toSubgroup.map G.subtype) s := by
-  intro y hy
-  obtain ⟨g,hg,e⟩ := Subgroup.mem_map.mp y.property
-  have h : g ≠ 1 := by
-    intro eq
-    exact hy (Subtype.ext (e.symm.trans (by rw [eq,map_one];rfl)))
-  have hpow : ∃ a : ℕ, g^(p^a) = 1 := by
-    obtain ⟨a,ha⟩ := P.isPGroup' ⟨g,hg⟩
-    exact ⟨a,congrArg P.toSubgroup.subtype ha⟩
-  have eq : trQ y = trQ g := by unfold trQ;rw [← e];rfl
-  rw [eq]
-  exact gap g h hpow
-
-theorem prime_bound (dim : finrank ℚ V = n) (hp : p.Prime) (le : s ≤ n)
-    (gap : PrimeGap G p s) :
-    (Nat.card G).factorization p + s.factorial.factorization p ≤ mu n p := by
-  have : Fact p.Prime := ⟨hp⟩
-  let P := Classical.arbitrary (Sylow p G)
-  let S := P.toSubgroup
-  let H := S.map G.subtype
-  have fs : Finite H := Finite.of_equiv S (S.equivMapOfInjective G.subtype G.subtype_injective).toEquiv
-  have card : Nat.card H = p ^ (Nat.card G).factorization p :=
-    (Subgroup.card_map_of_injective G.subtype_injective).trans P.card_eq_multiplicity
-  have dv := rational_p dim hp card le (sylow_gap gap P)
-  have l := (Nat.factorization_le_iff_dvd (Nat.mul_pos (Nat.card_pos (α:=H)) (Nat.factorial_pos s)).ne' (Nat.factorial_pos _).ne').mpr dv
-  have v := l p
-  rw [Nat.factorization_mul (Nat.card_pos (α:=H)).ne' (Nat.factorial_pos _).ne',
-    Finsupp.add_apply,card,Nat.factorization_pow_self hp,cutoff n hp] at v
-  exact v
 
 theorem assembly {N : ℕ} (pos : 0 < N) (bound : ∀ p : ℕ, p.Prime → N.factorization p ≤ mu n p) :
     N ∣ minkowskiNumber n := by
@@ -3507,39 +2857,33 @@ theorem fixed_complement (ρ : X →* V ≃ₗ[ℚ] V) (faith : Function.Injecti
   · have hc : Nat.card f.range = Nat.card G := Nat.card_range_of_injective inj
     exact (Nat.card_range_of_injective faith).symm.trans hc.symm
 
-theorem tiny {n : ℕ} (hn : finrank ℚ V = n) (pos : 0 < n) (small : n ≤ 4)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1) :
-    2 * Nat.card G ∣ (([2,3,5] : List ℕ).map (fun p => p^upperExp n p)).prod := by
-  rw [← List.prod_toFinset _ (by decide : ([2,3,5] : List ℕ).Nodup)]
-  apply (special_dvd hn pos G det).trans
-  unfold minkowskiNumber
-  refine dvd_trans (Finset.prod_dvd_prod_of_dvd _ (fun p => p^upperExp n p) ?_)
-    (Finset.prod_dvd_prod_of_subset _ _ _ ?_)
-  · exact fun p hp => Nat.pow_dvd_pow _ (exponent_choice n (Finset.mem_filter.mp hp).2).1
-  · intro p hp
-    obtain ⟨a,b⟩ := Finset.mem_filter.mp hp
-    have h := Finset.mem_range.mp a
-    have l := b.two_le
-    have r : p ≠ 4 := fun e => (by decide : ¬ Nat.Prime 4) (e ▸ b)
-    simp
-    omega
-
-theorem one_dim (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1)
+theorem one_dim (G : Subgroup (V ≃ₗ[ℚ] V)) (det : ∀ g ∈ G, LinearEquiv.det g = 1)
     (hn : finrank ℚ V ≤ 1) : Nat.card G = 1 := by
-  rw [show finrank ℚ V ≤ 1 ↔ finrank ℚ V = 0 ∨ finrank ℚ V = 1 by omega] at hn
-  rcases hn with h|h
-  · have he : (⊤ : Submodule ℚ V) = ⊥ :=
-      Submodule.finrank_eq_zero.mp (by rw [finrank_top]; exact h)
-    have z (x : V) : x = 0 := (Submodule.mem_bot ℚ).mp
-      (by rw [← he]; exact Submodule.mem_top)
-    have : Subsingleton G := ⟨fun g k => Subtype.ext (LinearEquiv.ext
-      (fun x => (z _).trans (z _).symm))⟩
-    exact Nat.card_unique
-  have a := tiny h (by decide) (by decide) G det
-  have b := Nat.le_of_dvd (by decide : 0 < 2) (show 2 * Nat.card G ∣ 2 from
-    a.trans (by decide +kernel))
-  have := Nat.card_pos (α:=G)
-  omega
+  have triv (g : G) : g = 1 := by
+    apply Subtype.ext
+    ext x
+    change g.val x = x
+    by_cases nx : x = 0
+    · rw [nx,map_zero]
+    have sp : ℚ ∙ x = ⊤ := by
+      apply Submodule.eq_of_le_of_finrank_le le_top
+      rw [finrank_span_singleton nx,finrank_top]
+      exact hn
+    have d : finrank ℚ V = 1 := by
+      rw [← finrank_span_singleton (K:=ℚ) nx,sp,finrank_top]
+    obtain ⟨r,hr⟩ := Submodule.mem_span_singleton.mp
+      (show g.val x ∈ ℚ ∙ x by rw [sp];exact Submodule.mem_top)
+    have act : g.val.toLinearMap = r • LinearMap.id := by
+      apply LinearMap.ext_on sp
+      rintro _ (rfl : _ = x)
+      exact hr.symm
+    have hdet : LinearMap.det g.val.toLinearMap = 1 := by
+      rw [← LinearEquiv.coe_det,det _ g.property]
+      rfl
+    rw [act,LinearMap.det_smul,LinearMap.det_id,d,pow_one,mul_one] at hdet
+    rw [← hr,hdet,one_smul]
+  have : Subsingleton G := ⟨fun g k => (triv g).trans (triv k).symm⟩
+  exact Nat.card_unique
 
 theorem fixed_hyperplane (ρ : X →* V ≃ₗ[ℚ] V) (faith : Function.Injective ρ)
     (det : ∀ g, LinearEquiv.det (ρ g) = 1) (P : Submodule ℚ V)
@@ -3547,12 +2891,6 @@ theorem fixed_hyperplane (ρ : X →* V ≃ₗ[ℚ] V) (faith : Function.Injecti
     Nat.card X = 1 := by
   obtain ⟨Q,e,A,f,da,c⟩ := fixed_complement ρ faith det P fix
   exact c.trans (one_dim A da (by omega))
-
-omit [Finite X] in
-theorem orbit_order {Y : Type} [MulAction X Y] (x : Y) :
-    (MulAction.orbit X x).ncard * Nat.card (MulAction.stabilizer X x) = Nat.card X := by
-  rw [← Nat.card_coe_set_eq, Nat.card_congr (MulAction.orbitEquivQuotientStabilizer X x),
-    ← Subgroup.index_eq_card,mul_comm,card_mul_index]
 
 end Shortest
 namespace Shortest
@@ -3665,238 +3003,6 @@ theorem no_reflection (det : ∀ g ∈ G, LinearEquiv.det g = 1) (ne : -x ≠ x)
   have e : Module.reflection hf x = x :=
     congrArg (fun k : H => k.val.val x) (sub.allEq ⟨g,m⟩ 1)
   exact ne ((Module.reflection_apply_self hf).symm.trans e)
-
-end Shortest
-end
-
-/- CellComparison -/
-section
-namespace Shortest.Cell
-open Module
-noncomputable section
-
-abbrev I := Fin 4
-
-abbrev E := I → ℚ
-
-def sign (a : Bool) : ℚ := if a then -1 else 1
-
-def axis (i : I) (a : Bool) : E := fun j => if j=i then 2 * sign a else 0
-
-def corner (b : I → Bool) : E := fun j => sign (b j)
-
-def roots : Set E :=
-  (Set.range (fun p : I × Bool => axis p.1 p.2)) ∪ Set.range corner
-
-theorem axial (i : I) (a : Bool) : axis i a ∈ roots :=
-  .inl ⟨(i,a),rfl⟩
-
-theorem vertex (b : I → Bool) : corner b ∈ roots := .inr ⟨b,rfl⟩
-
-theorem finite_roots : roots.Finite := (Set.finite_range _).union (Set.finite_range _)
-
-theorem full : Submodule.span ℚ roots = ⊤ := by
-  let b := Pi.basisFun ℚ I
-  apply top_unique
-  rw [← b.span_eq]
-  apply Submodule.span_le.mpr
-  rintro _ ⟨i,rfl⟩
-  have e : b i = (2:ℚ)⁻¹ • axis i false := by
-    funext j
-    by_cases h : j = i <;> simp [b,Pi.basisFun_apply,axis,sign,h,eq_comm]
-  rw [e]
-  exact Submodule.smul_mem _ _ (Submodule.subset_span (axial i false))
-
-def K := symmetries roots
-
-instance : Finite K := finite_symmetries finite_roots full
-
-def signed (b : I → Bool) (p : Equiv.Perm I) : E ≃ₗ[ℚ] E where
-  toFun x i := sign (b i) * x (p i)
-  invFun x i := sign (b (p.symm i)) * x (p.symm i)
-  left_inv x := by
-    funext i
-    cases e : b (p.symm i) <;> simp [sign,e]
-  right_inv x := by
-    funext i
-    cases e : b i <;> simp [sign,e]
-  map_add' x y := by funext i; simp only [Pi.add_apply,mul_add]
-  map_smul' c x := by funext i; simp only [RingHom.id_apply,Pi.smul_apply,smul_eq_mul,mul_left_comm]
-
-theorem act (b : I → Bool) (p : Equiv.Perm I) (x : E) (i : I) :
-    signed b p x i = sign (b i) * x (p i) := rfl
-
-theorem mul_sign (a b : Bool) : sign a * sign b = sign (xor a b) := by
-  cases a <;> cases b <;> norm_num [sign]
-
-theorem act_axis (b : I → Bool) (p : Equiv.Perm I) (i : I) (a : Bool) :
-    signed b p (axis i a) = axis (p.symm i) (xor (b (p.symm i)) a) := by
-  funext j
-  rw [act]
-  by_cases h : j = p.symm i
-  · subst j
-    simp only [axis,Equiv.apply_symm_apply,if_true,← mul_sign]
-    ring
-  have hn : p j ≠ i := fun e => h (p.eq_symm_apply.mpr e)
-  simp [axis,h,hn]
-
-theorem signed_mem (b : I → Bool) (p : Equiv.Perm I) : signed b p ∈ K := by
-  apply symmetry finite_roots
-  rintro _ (⟨⟨i,a⟩,rfl⟩|⟨c,rfl⟩)
-  · rw [act_axis]; exact axial _ _
-  have e : signed b p (corner c) = corner (fun i => xor (b i) (c (p i))) :=
-    funext (fun i => mul_sign _ _)
-  rw [e]
-  exact vertex _
-
-abbrev W := (I → Bool) × Equiv.Perm I
-
-def signedElt (w : W) : K := ⟨_,signed_mem w.1 w.2⟩
-
-theorem signed_inj : Function.Injective signedElt := by
-  rintro ⟨b,p⟩ ⟨c,q⟩ e
-  have eq (x : E) (i : I) : sign (b i) * x (p i) = sign (c i) * x (q i) :=
-    congrArg (fun g : K => g.val x i) e
-  have same (i : I) : b i = c i := by
-    have h := eq (fun _ => 1) i
-    rw [mul_one,mul_one] at h
-    exact (by decide +kernel : ∀ a c : Bool, sign a = sign c → a = c) _ _ h
-  have pp : p = q := by
-    apply Equiv.ext
-    intro i
-    have h := eq (fun j => if j = p i then 1 else 0) i
-    by_contra bad
-    cases a : b i <;> norm_num [a,Ne.symm bad,sign] at h
-  rw [funext same,pp]
-
-end
-end Shortest.Cell
-namespace Shortest.Cell
-open Module
-noncomputable section
-
-def normal : E := fun _ => 1
-
-def evaluation : Module.Dual ℚ E where
-  toFun x := (x 0 + x 1 + x 2 + x 3) / 2
-  map_add' x y := by simp only [Pi.add_apply]; ring
-  map_smul' c x := by simp only [RingHom.id_apply,Pi.smul_apply,smul_eq_mul]; ring
-
-theorem eval_normal : evaluation normal = 2 := by
-  change ((1+1+1+1)/2 : ℚ) = 2
-  norm_num
-
-def turn := Module.reflection eval_normal
-
-def shift (x : E) (i : I) : ℚ := x i - (x 0 + x 1 + x 2 + x 3)/2
-
-theorem turn_apply (x : E) (i : I) : turn x i = shift x i := by
-  rw [turn,Module.reflection_apply,Pi.sub_apply,Pi.smul_apply,smul_eq_mul,
-    show normal i = 1 from rfl,mul_one]
-  rfl
-
-private def hit (x : E) : Prop :=
-  (∃ i : I, ∃ a : Bool, ∀ j : I, x j = axis i a j) ∨ (∀ j : I, x j = -1 ∨ x j = 1)
-
-private instance (x : E) : Decidable (hit x) := by unfold hit; infer_instance
-
-private theorem to_roots {x : E} (h : hit x) : x ∈ roots := by
-  rcases h with ⟨i,a,e⟩|h
-  · rw [funext e]; exact axial i a
-  let b := fun j => decide (x j = -1)
-  have e : x = corner b := by
-    funext j
-    rcases h j with e|e <;> norm_num [corner,b,e,sign]
-  rw [e]
-  exact vertex b
-
-private theorem turn_corner (b : I → Bool) : hit (shift (corner b)) := by
-  have tab : ∀ a b c d : Bool, hit (shift (corner ![a,b,c,d])) := by
-    decide +kernel
-  have e : b = ![b 0,b 1,b 2,b 3] := by funext i; fin_cases i <;> rfl
-  rw [e]
-  exact tab _ _ _ _
-
-theorem turn_mem : turn ∈ K := by
-  apply symmetry finite_roots
-  intro x hx
-  rw [show turn x = shift x from funext (turn_apply x)]
-  apply to_roots
-  rcases hx with ⟨⟨i,a⟩,rfl⟩|⟨b,rfl⟩
-  · exact (by decide +kernel : ∀ i : I, ∀ a : Bool, hit (shift (axis i a))) i a
-  exact turn_corner b
-
-def product (x : E) := x 0 * x 1 * x 2 * x 3
-
-def minus : K := signedElt (fun i => decide (i=0),Equiv.refl _)
-
-def half : K := ⟨turn,turn_mem⟩
-
-theorem flip (x : E) : product (minus.val x) = -product x := by
-  change product (signed (fun i => decide (i=0)) (Equiv.refl _) x) = _
-  change (-1*x 0)*(1*x 1)*(1*x 2)*(1*x 3) = -(x 0 * x 1 * x 2 * x 3)
-  ring
-
-def move : Fin 3 → K := ![1,half,minus * half]
-
-def label : Fin 3 → ℚ := ![0,-1,1]
-
-theorem detect (t : Fin 3) (i : I) (a : Bool) :
-    product ((move t).val (axis i a)) = label t := by
-  have h : product (turn (axis i a)) = -1 := by
-    rw [show turn (axis i a) = shift (axis i a) from funext (turn_apply _)]
-    exact (by decide +kernel : ∀ j : I, ∀ b : Bool, product (shift (axis j b)) = -1) i a
-  fin_cases t
-  · exact (by decide +kernel : ∀ j : I, ∀ b : Bool, product (axis j b) = 0) i a
-  · exact h
-  change product (minus.val (turn (axis i a))) = 1
-  rw [flip,h,neg_neg]
-
-theorem order : 1152 ≤ Nat.card K := by
-  let F : Fin 3 × W → K := fun z => move z.1 * signedElt z.2
-  have code (t : Fin 3) (w : W) : product ((F (t,w)).val (axis 0 false)) = label t := by
-    change product ((move t).val (signed w.1 w.2 (axis 0 false))) = label t
-    rw [act_axis,detect]
-  have inj : Function.Injective F := by
-    rintro ⟨t,w⟩ ⟨u,z⟩ e
-    have eq : label t = label u := by rw [← code t w,e,code]
-    have te := (by decide +kernel : ∀ a b : Fin 3, label a = label b → a = b) t u eq
-    subst u
-    have we : w = z := signed_inj (mul_left_cancel (show
-      move t * signedElt w = move t * signedElt z from e))
-    rw [we]
-  have c : Nat.card (Fin 3 × W) = 1152 := by
-    rw [Nat.card_prod,Nat.card_fin,Nat.card_prod,Nat.card_fun,Nat.card_perm,
-      show Nat.card I = 4 from Nat.card_fin _,show Nat.card Bool = 2 by simp]
-    decide
-  exact c.symm.le.trans (Nat.card_le_card_of_injective _ inj)
-
-end
-end Shortest.Cell
-namespace Shortest
-open Module
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-
-theorem comparison_group (dim : finrank ℚ V = 4) :
-    ∃ K : Subgroup (V ≃ₗ[ℚ] V), Finite K ∧ 1152 ≤ Nat.card K := by
-  let e : V ≃ₗ[ℚ] Cell.E := (finBasisOfFinrankEq ℚ V dim).equivFun
-  let ρ : Cell.K →* V ≃ₗ[ℚ] V :=
-    { toFun := fun g => e.trans (g.val.trans e.symm)
-      map_one' := by ext v; exact e.symm_apply_apply v
-      map_mul' := by
-        intro g h
-        ext v
-        change e.symm (g.val (h.val (e v))) = e.symm (g.val (e (e.symm (h.val (e v)))))
-        rw [e.apply_symm_apply] }
-  have inj : Function.Injective ρ := by
-    intro g h eq
-    apply Subtype.ext
-    apply LinearEquiv.ext
-    intro x
-    obtain ⟨v,rfl⟩ := e.surjective x
-    exact e.symm.injective (congrArg (fun k : V ≃ₗ[ℚ] V => k v) eq)
-  refine ⟨ρ.range,(Set.finite_range ρ).to_subtype,?_⟩
-  exact Cell.order.trans (Nat.card_range_of_injective inj).symm.le
 
 end Shortest
 end
@@ -4142,203 +3248,8 @@ theorem no_third_plane (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G]
 end Shortest
 end
 
-/- OrthogonalPacking -/
-section
-namespace BinaryPlane
-open Module Subgroup
-
-theorem two (x : (ZMod 2)) : x = 0 ∨ x = 1 :=
-  (by decide : ∀ x : (ZMod 2), x = 0 ∨ x = 1) x
-
-theorem twice (x : (ZMod 2)) : x + x = 0 :=
-  (by decide : ∀ x : (ZMod 2), x + x = 0) x
-
-variable {V : Type} [AddCommGroup V] [Module (ZMod 2) V]
-
-theorem twiceV (x : V) : x + x = 0 := by
-  have e := congrArg (fun c : (ZMod 2) => c • x) (twice 1)
-  simpa only [add_smul,one_smul,zero_smul] using e
-
-variable [FiniteDimensional (ZMod 2) V]
-end BinaryPlane
-end
-
 /- ModTwo -/
 section
-namespace BinaryPlane
-open Module Subgroup Shortest
-variable {V : Type} [AddCommGroup V] [Module ℚ V] {n : ℕ}
-  {G : Subgroup (V ≃ₗ[ℚ] V)}
-
-structure Model (G : Subgroup (V ≃ₗ[ℚ] V)) (n : ℕ) where
-  L : Submodule ℤ V
-  base : Basis (Fin n) ℤ L
-  stable : ∀ g : G, ∀ v ∈ L, g.val v ∈ L
-  col : L →+ (Fin n → (ZMod 2))
-  onto : Function.Surjective col
-  half : ∀ v : L, col v = 0 → ∃ w : L, v = w + w
-  action : G →* ((Fin n → (ZMod 2)) ≃ₗ[(ZMod 2)] (Fin n → (ZMod 2)))
-  equiv : ∀ (g : G) (v : L), action g (col v) = col ⟨g.val v.val,stable g _ v.property⟩
-  commute : ∀ x y : action.ker, x*y = y*x
-
-omit [Module ℚ V] in
-theorem colors_of_basis {L : Submodule ℤ V} (b : Basis (Fin n) ℤ L) :
-    ∃ c : L →+ (Fin n → (ZMod 2)), Function.Surjective c ∧
-      ∀ v, c v = 0 → ∃ w, v = w + w := by
-  let c : L →+ (Fin n → (ZMod 2)) :=
-    { toFun := fun v i => (b.equivFun v i : (ZMod 2))
-      map_zero' := by ext i; simp
-      map_add' := by intros;ext i;simp }
-  refine ⟨c,?_,?_⟩
-  · intro u
-    refine ⟨b.equivFun.symm (fun i => (u i).val),?_⟩
-    funext i
-    change (b.equivFun (b.equivFun.symm _) i : (ZMod 2)) = u i
-    rw [LinearEquiv.apply_symm_apply]
-    simp
-  intro v e
-  have dv (i : Fin n) : (2 : ℤ) ∣ b.equivFun v i := by
-    have h : ((0 : ℤ) : (ZMod 2)) = (b.equivFun v i : (ZMod 2)) := by
-      rw [Int.cast_zero]
-      exact (congrFun e i).symm
-    simpa using (ZMod.intCast_eq_intCast_iff_dvd_sub _ _ 2).mp h
-  choose z hz using dv
-  refine ⟨b.equivFun.symm z,?_⟩
-  apply b.equivFun.injective
-  funext i
-  rw [map_add,Pi.add_apply,hz,two_mul,LinearEquiv.apply_symm_apply]
-
-theorem descend {L : Submodule ℤ V} (stab : ∀ g : G, ∀ v ∈ L, g.val v ∈ L)
-    (c : L →+ (Fin n → (ZMod 2))) (onto : Function.Surjective c)
-    (half : ∀ v, c v = 0 → ∃ w, v = w + w) :
-    ∃ f : G →* ((Fin n → (ZMod 2)) ≃ₗ[(ZMod 2)] (Fin n → (ZMod 2))),
-      ∀ (g : G) (v : L), f g (c v) = c ⟨g.val v.val,stab g _ v.property⟩ := by
-  classical
-  let A := Fin n → (ZMod 2)
-  let r (g : G) := (g.val.toLinearMap.restrictScalars ℤ).restrict (stab g)
-  have same (g : G) (u v : L) (e : c u = c v) : c (r g u) = c (r g v) := by
-    obtain ⟨w,hw⟩ := half (u-v) (by rw [map_sub,e,sub_self])
-    rw [← sub_eq_zero,← map_sub,← map_sub,hw,map_add,map_add,twiceV]
-  choose s hs using (show ∀ y, ∃ x, c x = y from onto)
-  let t (g : G) (y : A) := c (r g (s y))
-  have conv (g : G) (v : L) : t g (c v) = c (r g v) := same g _ _ (hs _)
-  have unit (g : G) : t g 0 = 0 := by
-    have e := conv g 0
-    rwa [map_zero,map_zero,map_zero] at e
-  let f (g : G) : A ≃ₗ[(ZMod 2)] A :=
-    { toFun := t g
-      invFun := t g⁻¹
-      map_add' := by
-        intro x y
-        obtain ⟨a,rfl⟩ := onto x
-        obtain ⟨b,rfl⟩ := onto y
-        rw [← map_add,conv,map_add,map_add,conv,conv]
-      map_smul' := by
-        intro a y
-        rcases two a with rfl|rfl <;> simp [unit]
-      left_inv := by
-        intro x
-        obtain ⟨v,rfl⟩ := onto x
-        rw [conv g v,conv g⁻¹ (r g v),show r g⁻¹ (r g v) = v from Subtype.ext (g.val.symm_apply_apply v.val)]
-      right_inv := by
-        intro x
-        obtain ⟨v,rfl⟩ := onto x
-        rw [conv g⁻¹ v,conv g (r g⁻¹ v),show r g (r g⁻¹ v) = v from Subtype.ext (g.val.apply_symm_apply v.val)] }
-  have app (g : G) (v : L) : f g (c v) = c (r g v) := conv g v
-  refine ⟨{ toFun := f, map_one' := ?_, map_mul' := ?_ },app⟩
-  · apply LinearEquiv.ext
-    intro y
-    obtain ⟨u,rfl⟩ := onto y
-    rw [app]
-    rfl
-  intro g h
-  apply LinearEquiv.ext
-  intro y
-  obtain ⟨u,rfl⟩ := onto y
-  change f (g*h) (c u) = f g (f h (c u))
-  rw [app (g*h),app h u,app g]
-  rfl
-
-end BinaryPlane
-namespace BinaryPlane
-open Module Subgroup Shortest
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {n : ℕ} {G : Subgroup (V ≃ₗ[ℚ] V)}
-
-omit [FiniteDimensional ℚ V] in
-theorem rank_span {L : Submodule ℤ V} [Module.Finite ℤ L] [Module.Free ℤ L]
-    (s : Set V) (sub : s ⊆ L) (sp : Submodule.span ℚ s = ⊤) :
-    finrank ℤ L = finrank ℚ V := by
-  let b := Module.finBasis ℤ L
-  have li : LinearIndependent ℚ (L.subtype ∘ b) :=
-    (LinearIndependent.iff_fractionRing ℤ ℚ).mp
-      (b.linearIndependent.map' L.subtype L.ker_subtype)
-  have top : Submodule.span ℚ (Set.range (L.subtype ∘ b)) = ⊤ := by
-    apply top_unique
-    rw [← sp]
-    apply Submodule.span_le.mpr
-    have e : Submodule.span ℤ (Set.range (L.subtype ∘ b)) = L := by
-      rw [Set.range_comp,← Submodule.map_span,b.span_eq,Submodule.map_top,Submodule.range_subtype]
-    intro x hx
-    exact Submodule.span_le_restrictScalars ℤ ℚ _ (e.symm ▸ sub hx)
-  have d := finrank_span_eq_card li
-  rw [top,finrank_top,Fintype.card_fin] at d
-  exact d.symm
-
-omit [FiniteDimensional ℚ V] in
-theorem shell_model (Q : Shell G n) (dim : finrank ℚ V = n)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    Nonempty (Model G n) := by
-  classical
-  have sp : Submodule.span ℚ Q.S = ⊤ := by
-    have le : G ≤ symmetries Q.S := fun g hg => symmetry Q.finite (fun _ => Q.act ⟨g,hg⟩)
-    rcases ir _ (span_stable G le) with h|h
-    · obtain ⟨x,hx⟩ := Q.nonempty
-      have e : x ∈ Submodule.span ℚ Q.S := Submodule.subset_span hx
-      rw [h,Submodule.mem_bot] at e
-      exact (Q.ne hx e).elim
-    exact h
-  let L := Submodule.span ℤ Q.S
-  have sub : L ≤ Q.L := Submodule.span_le.mpr fun _ hx => hx.1
-  have stab (g : G) : ∀ x ∈ L, g.val x ∈ L := by
-    have h : L ≤ L.comap (g.val.toLinearMap.restrictScalars ℤ) := by
-      apply Submodule.span_le.mpr
-      exact fun _ hx => Submodule.subset_span (Q.act g hx)
-    exact fun _ hx => h hx
-  have : Module.Finite ℤ L := Module.Finite.span_of_finite ℤ Q.finite
-  have : Module.IsTorsionFree ℤ V := Module.IsTorsionFree.trans ℚ
-  have : Module.Free ℤ L := Module.free_of_finite_type_torsion_free'
-  have d : finrank ℤ L = n :=
-    (rank_span (L:=L) _ Submodule.subset_span sp).trans dim
-  let b := Module.finBasisOfFinrankEq ℤ L d
-  obtain ⟨c,onto,half⟩ := colors_of_basis b
-  obtain ⟨f,hf⟩ := descend stab c onto half
-  have line (g : f.ker) (x : V) (hx : x ∈ Q.S) :
-      g.val.val x = x ∨ g.val.val x = -x := by
-    let u : L := ⟨x,Submodule.subset_span hx⟩
-    let v : L := ⟨g.val.val x,stab g.val _ u.property⟩
-    have eq : c v = c u := by
-      have e := hf g.val u
-      rw [show f g.val = 1 from g.property] at e
-      exact e.symm
-    obtain ⟨w,hw⟩ := half (v-u) (by rw [map_sub,eq,sub_self])
-    have e : g.val.val x = w.val+w.val+x := sub_eq_iff_eq_add.mp (congrArg Subtype.val hw)
-    have hc : Q.col (g.val.val x) = Q.col x := by
-      have mem := sub w.property
-      rw [e,Q.add _ (Q.L.add_mem mem mem) x hx.1,Q.add _ mem _ mem,twiceV,zero_add]
-    exact Q.same_class (Q.act g.val hx) hx hc
-  refine ⟨⟨L,b,stab,c,onto,half,f,hf,?_⟩⟩
-  intro g h
-  apply Subtype.ext
-  apply Subtype.ext
-  apply LinearEquiv.toLinearMap_injective
-  apply LinearMap.ext_on sp
-  intro x hx
-  change g.val.val (h.val.val x) = h.val.val (g.val.val x)
-  rcases line g x hx with a|a <;> rcases line h x hx with b|b <;>
-    simp only [a,b,map_neg]
-
-end BinaryPlane
 namespace BinaryPlane
 open Module Subgroup Shortest
 variable {V : Type} [AddCommGroup V] [Module ℚ V]
@@ -4352,562 +3263,7 @@ theorem fixed_iff {K W : Type} [Field K] [AddCommGroup W] [Module K W] {g : W �
   change x - g x = 0 ↔ _
   rw [sub_eq_zero,eq_comm]
 
-namespace Model
-variable (M : Model G n)
-
-def onL (g : G) : M.L →ₗ[ℤ] M.L :=
-  (g.val.toLinearMap.restrictScalars ℤ).restrict (M.stable g)
-
-theorem act (g : G) (x : M.L) : M.col (M.onL g x) = M.action g (M.col x) :=
-  (M.equiv g x).symm
-
-variable [FiniteDimensional ℚ V]
-end Model
 end BinaryPlane
-end
-
-/- OctaveLattice -/
-section
-namespace Shortest.Octave
-open Module
-noncomputable section
-
-abbrev I := Fin 8
-
-abbrev E := I → ℚ
-
-def sphere : Set E :=
-  {x | (∃ (c : ℤ) (a : I → ℤ), ∀ i, x i = c + 2*(a i : ℚ)) ∧
-    (∃ k : ℤ, ∑ i, x i = 4*(k : ℚ)) ∧ (∑ i, x i ^ 2) = 16}
-
-theorem finite_sphere : sphere.Finite := by
-  let R := Set.Icc (-4 : ℤ) 4
-  have : Finite R := (Set.finite_Icc _ _).to_subtype
-  let f (z : I → R) : E := fun i => (z i).val
-  apply (Set.finite_range f).subset
-  rintro x ⟨⟨c,a,h⟩,_,norm⟩
-  let z (i : I) := c + 2*a i
-  have e (i : I) : x i = (z i : ℚ) := by rw [h]; simp [z]
-  have b (i : I) : z i ∈ R := by
-    have le : x i ^ 2 ≤ 16 := by
-      rw [← norm]
-      exact Finset.single_le_sum (f:=fun j => x j ^ 2) (fun _ _ => sq_nonneg _)
-        (Finset.mem_univ i)
-    rw [e] at le
-    have p : (-4 : ℚ) ≤ z i ∧ (z i : ℚ) ≤ 4 := by constructor <;> nlinarith
-    change (-4:ℤ) ≤ z i ∧ z i ≤ 4
-    exact_mod_cast p
-  exact ⟨fun i => ⟨z i,b i⟩,funext fun i => (e i).symm⟩
-
-def axis (i : I) : E := fun j => if j = i then 4 else 0
-
-theorem axial (i : I) : axis i ∈ sphere := by
-  refine ⟨⟨0,fun j => if j = i then 2 else 0,?_⟩,⟨1,?_⟩,?_⟩
-  · intro j
-    by_cases e : j = i <;> norm_num [axis,e]
-  · simp [axis]
-  norm_num [axis,ite_pow]
-
-theorem full : Submodule.span ℚ sphere = ⊤ := by
-  let b := Pi.basisFun ℚ I
-  apply top_unique
-  rw [← b.span_eq]
-  apply Submodule.span_le.mpr
-  rintro _ ⟨i,rfl⟩
-  have e : b i = (4:ℚ)⁻¹ • axis i := by
-    funext j
-    by_cases h : j = i <;> simp [b,Pi.basisFun_apply,axis,h,eq_comm]
-  rw [e]
-  exact Submodule.smul_mem _ _ (Submodule.subset_span (axial i))
-
-def K := symmetries sphere
-
-instance : Finite K := finite_symmetries finite_sphere full
-
-def normal : E := fun _ => 1
-
-def evaluation : Module.Dual ℚ E where
-  toFun x := (∑ i, x i) / 4
-  map_add' x y := by simp only [Pi.add_apply,Finset.sum_add_distrib]; ring
-  map_smul' c x := by
-    simp only [RingHom.id_apply,Pi.smul_apply,smul_eq_mul,← Finset.mul_sum]
-    ring
-
-theorem eval_normal : evaluation normal = 2 := by
-  change (∑ _i : I, (1:ℚ))/4 = 2
-  norm_num [I]
-
-def turn := Module.reflection eval_normal
-
-theorem turn_apply (x : E) (i : I) : turn x i = x i - (∑ j, x j)/4 := by
-  rw [turn,Module.reflection_apply,Pi.sub_apply,Pi.smul_apply,smul_eq_mul,
-    show normal i = 1 from rfl,mul_one]
-  rfl
-
-theorem turn_mem : turn ∈ K := by
-  apply symmetry finite_sphere
-  rintro x ⟨⟨c,a,h⟩,⟨k,e⟩,norm⟩
-  have act (i : I) : turn x i = x i - k := by rw [turn_apply,e];ring
-  refine ⟨⟨c-k,a,?_⟩,⟨-k,?_⟩,?_⟩
-  · intro i
-    rw [act,h,Int.cast_sub]
-    ring
-  · simp only [act,Finset.sum_sub_distrib,e,Finset.sum_const,Finset.card_univ,
-      Fintype.card_fin,nsmul_eq_mul,Int.cast_neg]
-    norm_num
-    ring
-  simp only [act,sub_sq,Finset.sum_sub_distrib,Finset.sum_add_distrib,
-    ← Finset.sum_mul,← Finset.mul_sum,Finset.sum_const,Finset.card_univ,
-    Fintype.card_fin,nsmul_eq_mul,norm,e]
-  norm_num
-  ring
-
-end
-end Shortest.Octave
-namespace Shortest.Octave
-open Module
-noncomputable section
-
-def sig (B : Finset I) (i : I) : ℚ := if i ∈ B then -1 else 1
-
-theorem sig_sq (B : Finset I) (i : I) : sig B i ^ 2 = 1 := by
-  by_cases h : i ∈ B <;> norm_num [sig,h]
-
-def signed (B : Finset I) (p : Equiv.Perm I) : E ≃ₗ[ℚ] E where
-  toFun x i := sig B i * x (p i)
-  invFun x i := sig B (p.symm i) * x (p.symm i)
-  left_inv x := by
-    funext i
-    simp only [Equiv.apply_symm_apply,← mul_assoc,← sq,sig_sq,one_mul]
-  right_inv x := by
-    funext i
-    simp only [Equiv.symm_apply_apply,← mul_assoc,← sq,sig_sq,one_mul]
-  map_add' x y := by funext i; simp only [Pi.add_apply,mul_add]
-  map_smul' c x := by funext i; simp only [RingHom.id_apply,Pi.smul_apply,smul_eq_mul,mul_left_comm]
-
-theorem act (B : Finset I) (p : Equiv.Perm I) (x : E) (i : I) :
-    signed B p x i = sig B i * x (p i) := rfl
-
-theorem signed_mem (B : Finset I) (even : Even B.card) (p : Equiv.Perm I) :
-    signed B p ∈ K := by
-  apply symmetry finite_sphere
-  rintro x ⟨⟨c,a,h⟩,⟨k,e⟩,norm⟩
-  obtain ⟨u,hu⟩ := even
-  let t := ∑ i ∈ B, a (p i)
-  refine ⟨⟨c,fun i => if i ∈ B then -c-a (p i) else a (p i),?_⟩,
-    ⟨k-((u:ℤ)*c+t),?_⟩,?_⟩
-  · intro i
-    rw [act,h]
-    by_cases hi : i ∈ B <;> simp [sig,hi]; ring
-  · have step (i : I) : signed B p x i = x (p i) - 2*(if i ∈ B then x (p i) else 0) := by
-      by_cases hi : i ∈ B <;> simp [act,sig,hi]; ring
-    have sub : ∑ i ∈ B, x (p i) = ((u:ℚ)+u)*c + 2*(t:ℚ) := by
-      simp only [h,Finset.sum_add_distrib,Finset.sum_const,hu,nsmul_eq_mul,
-        Nat.cast_add,← Finset.mul_sum,t,Int.cast_sum]
-    simp only [step,Finset.sum_sub_distrib,← Finset.mul_sum,Finset.sum_ite_mem,
-      Finset.univ_inter,sub,Equiv.sum_comp p x,e]
-    push_cast
-    ring
-  simp only [act,mul_pow,sig_sq,one_mul]
-  exact (Equiv.sum_comp p (fun i => x i ^ 2)).trans norm
-
-theorem signed_inj {B C : Finset I} {p q : Equiv.Perm I}
-    (e : signed B p = signed C q) : B = C ∧ p = q := by
-  have eq (x : E) (i : I) : sig B i * x (p i) = sig C i * x (q i) :=
-    congrArg (fun g : E ≃ₗ[ℚ] E => g x i) e
-  constructor
-  · ext i
-    have h := eq (fun _ => 1) i
-    by_cases a : i ∈ B <;> by_cases b : i ∈ C <;> norm_num [sig,a,b] at h <;> simp [a,b]
-  apply Equiv.ext
-  intro i
-  have h := eq (fun j => if j = p i then 1 else 0) i
-  by_contra bad
-  by_cases a : i ∈ B <;> norm_num [a,Ne.symm bad,sig] at h
-
-theorem correct_signs (B : Finset I) (i : I) :
-    ∃ C : Finset I, Even C.card ∧ ∀ j, j ≠ i → (j ∈ C ↔ j ∈ B) := by
-  let S := B.erase i
-  by_cases e : Even S.card
-  · exact ⟨S,e,fun j h => by simp [S,h]⟩
-  refine ⟨insert i S,?_,fun j h => by simp [S,h]⟩
-  rw [Finset.card_insert_of_notMem (by simp [S]),Nat.even_add_one]
-  exact e
-
-end
-end Shortest.Octave
-namespace Shortest.Octave
-open Module MulAction
-noncomputable section
-
-abbrev J := {i : I // i ≠ 0}
-
-abbrev H := stabilizer K (axis 0)
-
-def sites := ((Finset.univ : Finset I).erase 0).erase 1
-
-abbrev Mask := ↥sites.powerset
-
-theorem lower_stab : 322560 ≤ Nat.card H := by
-  classical
-  let f : J ≃ {i : I // i ≠ 0} := Equiv.refl J
-  let perm (g : Equiv.Perm J) := g.extendDomain (p:=fun i : I => i ≠ 0) f
-  have fix (g : Equiv.Perm J) : perm g 0 = 0 :=
-    Equiv.Perm.extendDomain_apply_not_subtype g f (not_not.mpr rfl)
-  have inj : Function.Injective perm := by
-    intro g h e
-    apply Equiv.ext
-    intro j
-    have t : perm g (f j).val = perm h (f j).val := congrArg (fun p : Equiv.Perm I => p (f j).val) e
-    unfold perm at t
-    rw [Equiv.Perm.extendDomain_apply_image,Equiv.Perm.extendDomain_apply_image] at t
-    exact f.injective (Subtype.ext t)
-  choose B even same using (fun b : Mask => correct_signs b.val 1)
-  have incl (b : Mask) : b.val ⊆ sites := Finset.mem_powerset.mp b.property
-  have zero (b : Mask) : 0 ∉ B b := by
-    rw [same b 0 (by decide)]
-    intro h
-    exact (show 0 ∉ sites by decide) (incl b h)
-  have faithful : Function.Injective B := by
-    intro b c h
-    apply Subtype.ext
-    ext j
-    by_cases ne : j = 1
-    · subst j
-      have n (x : Mask) : 1 ∉ x.val := fun t => (show 1 ∉ sites by decide) (incl x t)
-      simp [n]
-    rw [← same b j ne,h,same c j ne]
-  let elt (w : Mask × Equiv.Perm J) : K := ⟨_,signed_mem (B w.1) (even w.1) (perm w.2)⟩
-  have mem (w : Mask × Equiv.Perm J) : elt w ∈ H := by
-    change signed (B w.1) (perm w.2) (axis 0) = axis 0
-    funext j
-    have e : perm w.2 j = 0 ↔ j = 0 := by
-      rw [← fix w.2,Equiv.apply_eq_iff_eq]
-      rw [fix]
-    by_cases z : j = 0
-    · subst j
-      simp [act,axis,fix,sig,zero]
-    simp [act,axis,e,z]
-  let d (w : Mask × Equiv.Perm J) : H := ⟨elt w,mem w⟩
-  have di : Function.Injective d := by
-    intro x y eq
-    have h : signed (B x.1) (perm x.2) = signed (B y.1) (perm y.2) :=
-      congrArg (fun u : H => u.val.val) eq
-    exact Prod.ext (faithful (signed_inj h).1) (inj (signed_inj h).2)
-  have sz := Nat.card_le_card_of_injective d di
-  have sj : Nat.card J = 7 := by rw [Nat.card_eq_fintype_card];decide +kernel
-  have sm : Nat.card Mask = 64 := by
-    rw [Nat.card_eq_fintype_card,Fintype.card_coe,Finset.card_powerset]
-    decide +kernel
-  rw [Nat.card_prod,Nat.card_perm,sj,sm] at sz
-  exact sz
-
-end
-end Shortest.Octave
-end
-
-/- OctaveComparison -/
-section
-namespace Shortest.Octave
-open Module MulAction
-noncomputable section
-
-def O := orbit K (axis 0)
-
-theorem signed_point {x : E} (h : x ∈ O) (B : Finset I) (even : Even B.card)
-    (p : Equiv.Perm I) : signed B p x ∈ O :=
-  mem_orbit_of_mem_orbit (⟨_,signed_mem B even p⟩ : K) h
-
-theorem turned {x : E} (h : x ∈ O) : turn x ∈ O :=
-  mem_orbit_of_mem_orbit (⟨_,turn_mem⟩ : K) h
-
-theorem axis_mem (i : I) : axis i ∈ O := by
-  let p := Equiv.swap i 0
-  have e : signed ∅ p (axis 0) = axis i := by
-    funext j
-    have eq : p j = 0 ↔ j = i := by
-      have h : p i = 0 := Equiv.swap_apply_left _ _
-      exact ⟨fun z => p.injective (z.trans h.symm),fun z => (congrArg p z).trans h⟩
-    simp [act,sig,axis,eq]
-  rw [← e]
-  exact signed_point (mem_orbit_self _) _ (by simp) _
-
-def pole (p : I × Bool) : E := if p.2 then -axis p.1 else axis p.1
-
-theorem pole_mem (p : I × Bool) : pole p ∈ O := by
-  unfold pole
-  split
-  · have e : signed Finset.univ 1 (axis p.1) = -axis p.1 := by
-      funext j
-      simp [act,sig]
-    rw [← e]
-    exact signed_point (axis_mem _) _ (by decide) _
-  exact axis_mem _
-
-theorem pole_sq (p : I × Bool) (j : I) :
-    pole p j ^ 2 = if j = p.1 then 16 else 0 := by
-  unfold pole
-  split <;> by_cases h : j = p.1 <;> norm_num [axis,h]
-
-theorem pole_inj : Function.Injective pole := by
-  rintro ⟨i,b⟩ ⟨j,c⟩ h
-  have e : i = j := by
-    by_contra bad
-    have t := congrArg (fun x : E => x i ^ 2) h
-    simp [pole_sq,bad] at t
-  subst j
-  have t := congrFun h i
-  cases b <;> cases c <;> norm_num [pole,axis] at t <;> rfl
-
-def tip (i : I) := turn (axis i)
-
-theorem tip_apply (i j : I) : tip i j = if j = i then 3 else -1 := by
-  rw [tip,turn_apply]
-  by_cases a : j = i <;> norm_num [axis,a]
-
-theorem signs_one : ∃ B : Fin 128 → Finset I, Function.Injective B ∧ ∀ i, Even (B i).card := by
-  let S := (Finset.univ : Finset I).erase 0
-  have sz : Fintype.card ↥S.powerset = 128 := by
-    rw [Fintype.card_coe,Finset.card_powerset]
-    decide +kernel
-  let e := (Fintype.equivFinOfCardEq sz).symm
-  choose B ev eq using (fun i => correct_signs (e i).val 0)
-  refine ⟨B,?_,ev⟩
-  intro i j h
-  apply e.injective
-  apply Subtype.ext
-  ext k
-  by_cases ne : k = 0
-  · subst k
-    have n (x : Fin 128) : 0 ∉ (e x).val := fun a =>
-      (Finset.notMem_erase _ _) ((Finset.mem_powerset.mp (e x).property) a)
-    simp [n]
-  rw [← eq i k ne,h,eq j k ne]
-
-def oddPoint (B : Fin 128 → Finset I) (p : I × Fin 128) :=
-  signed (B p.2) 1 (tip p.1)
-
-theorem odd_sq (B : Fin 128 → Finset I) (p : I × Fin 128) (j : I) :
-    oddPoint B p j ^ 2 = if j = p.1 then 9 else 1 := by
-  rw [oddPoint,act,mul_pow,sig_sq,one_mul]
-  change tip p.1 j ^ 2 = _
-  rw [tip_apply]
-  split <;> norm_num
-
-theorem odd_inj {B : Fin 128 → Finset I} (inj : Function.Injective B) :
-    Function.Injective (oddPoint B) := by
-  rintro ⟨i,b⟩ ⟨j,c⟩ h
-  have e : i = j := by
-    by_contra bad
-    have t := congrArg (fun x : E => x i ^ 2) h
-    simp [odd_sq,bad] at t
-  subst j
-  refine Prod.ext rfl (inj ?_)
-  change B b = B c
-  ext k
-  have nz : tip i k ≠ 0 := by rw [tip_apply];split <;> norm_num
-  have t : sig (B b) k * tip i k = sig (B c) k * tip i k := congrFun h k
-  have v := mul_right_cancel₀ nz t
-  by_cases a : k ∈ B b <;> by_cases d : k ∈ B c <;> norm_num [sig,a,d] at v <;> simp [a,d]
-
-end
-end Shortest.Octave
-namespace Shortest.Octave
-open Module MulAction
-noncomputable section
-
-abbrev Four := ↥(Finset.powersetCard 4 (Finset.univ : Finset I))
-
-abbrev SignedFour := (S : Four) × ↥S.val.powerset
-
-theorem four (S : Four) : S.val.card = 4 := (Finset.mem_powersetCard.mp S.property).2
-
-theorem other_four (S : Four) : S.valᶜ.card = 4 := by
-  rw [Finset.card_compl,four]
-  rfl
-
-theorem marked (S : Four) : S.val.Nonempty := Finset.card_pos.mp (by rw [four];decide)
-
-def tag (S : Four) : I := (marked S).choose
-
-theorem marked_mem (S : Four) : tag S ∈ S.val := (marked S).choose_spec
-
-def ready (S : Four) := signed S.valᶜ 1 (tip (tag S))
-
-theorem ready_apply (S : Four) (j : I) :
-    ready S j = 1 + (if j = tag S then 4 else 0) - 2*(if j ∈ S.val then 1 else 0) := by
-  rw [ready,act]
-  change sig S.valᶜ j * tip (tag S) j = _
-  rw [tip_apply]
-  by_cases e : j = tag S
-  · subst j
-    norm_num [sig,marked_mem]
-  by_cases t : j ∈ S.val <;> norm_num [sig,t,e]
-
-theorem sum_ready (S : Four) : ∑ j, ready S j = 4 := by
-  simp only [ready_apply,Finset.sum_sub_distrib,Finset.sum_add_distrib,
-    ← Finset.mul_sum,Finset.sum_ite_mem,Finset.univ_inter,Finset.sum_ite_eq',
-    Finset.mem_univ,if_true,Finset.sum_const,Finset.card_univ,four]
-  norm_num [I]
-
-def base (S : Four) := turn (ready S)
-
-theorem base_mem (S : Four) : base S ∈ O := by
-  apply turned
-  exact signed_point (turned (axis_mem _)) _ (by rw [other_four];decide) _
-
-theorem base_sq (S : Four) (j : I) : base S j ^ 2 = if j ∈ S.val then 4 else 0 := by
-  rw [base,turn_apply,sum_ready,ready_apply]
-  by_cases e : j = tag S
-  · subst j
-    norm_num [marked_mem]
-  by_cases t : j ∈ S.val <;> norm_num [t,e]
-
-def cross (w : SignedFour) : E := signed w.2.val 1 (base w.1)
-
-theorem cross_sq (w : SignedFour) (j : I) :
-    cross w j ^ 2 = if j ∈ w.1.val then 4 else 0 := by
-  rw [cross,act,mul_pow,sig_sq,one_mul]
-  exact base_sq _ _
-
-theorem cross_mem (w : SignedFour) : cross w ∈ O := by
-  obtain ⟨i,hi⟩ := Finset.card_pos.mp (show 0 < w.1.valᶜ.card by rw [other_four];decide)
-  obtain ⟨B,ev,same⟩ := correct_signs w.2.val i
-  have e : cross w = signed B 1 (base w.1) := by
-    funext j
-    change sig w.2.val j * base w.1 j = sig B j * base w.1 j
-    by_cases z : j = i
-    · subst j
-      have b := base_sq w.1 i
-      rw [if_neg (Finset.mem_compl.mp hi)] at b
-      rw [sq_eq_zero_iff.mp b,mul_zero,mul_zero]
-    simp [sig,same j z]
-  rw [e]
-  exact signed_point (base_mem _) B ev _
-
-theorem cross_inj : Function.Injective cross := by
-  rintro ⟨S,T⟩ ⟨A,B⟩ h
-  have e : (S : Four) = A := by
-    apply Subtype.ext
-    ext i
-    have u := congrArg (fun x : E => x i ^ 2) h
-    rw [cross_sq,cross_sq] at u
-    change (if i ∈ S.val then (4:ℚ) else 0) = (if i ∈ A.val then 4 else 0) at u
-    by_cases s : i ∈ S.val <;> by_cases a : i ∈ A.val <;>
-      norm_num [s,a] at u <;> simp [s,a]
-  subst A
-  suffices t : T = B by rw [t]
-  apply Subtype.ext
-  ext i
-  by_cases hi : i ∈ S.val
-  · have sq := base_sq S i
-    rw [if_pos hi] at sq
-    have nz : base S i ≠ 0 := by intro z;norm_num [z] at sq
-    have v : sig T.val i * base S i = sig B.val i * base S i := congrFun h i
-    have u := mul_right_cancel₀ nz v
-    by_cases t : i ∈ T.val <;> by_cases b : i ∈ B.val <;>
-      norm_num [sig,t,b] at u <;> simp [t,b]
-  have n (C : ↥S.val.powerset) : i ∉ C.val :=
-    fun z => hi (Finset.mem_powerset.mp C.property z)
-  simp [n]
-
-theorem signed_count : Nat.card SignedFour = 1120 := by
-  have card : Fintype.card Four = 70 := by
-    rw [Fintype.card_coe,Finset.card_powersetCard]
-    decide +kernel
-  have sub (S : Four) : Nat.card ↥S.val.powerset = 16 := by
-    rw [Nat.card_eq_fintype_card,Fintype.card_coe,Finset.card_powerset,four]
-    rfl
-  rw [Nat.card_sigma]
-  simp only [sub,Finset.sum_const,Finset.card_univ,card,smul_eq_mul]
-
-end
-end Shortest.Octave
-namespace Shortest.Octave
-open Module MulAction
-noncomputable section
-
-abbrev Labels := (I × Bool) ⊕ (I × Fin 128) ⊕ SignedFour
-
-theorem orbit_lower : 2160 ≤ O.ncard := by
-  obtain ⟨B,inj,ev⟩ := signs_one
-  have ab (p : I × Bool) (q : I × Fin 128) : pole p ≠ oddPoint B q := by
-    intro e
-    have t := congrArg (fun x : E => x 0 ^ 2) e
-    change pole p 0 ^ 2 = oddPoint B q 0 ^ 2 at t
-    rw [pole_sq,odd_sq] at t
-    split at t <;> split at t <;> norm_num at t
-  have ac (p : I × Bool) (q : SignedFour) : pole p ≠ cross q := by
-    intro e
-    have t := congrArg (fun x : E => x p.1 ^ 2) e
-    change pole p p.1 ^ 2 = cross q p.1 ^ 2 at t
-    rw [pole_sq,if_pos rfl,cross_sq] at t
-    split at t <;> norm_num at t
-  have bc (p : I × Fin 128) (q : SignedFour) : oddPoint B p ≠ cross q := by
-    intro e
-    have t := congrArg (fun x : E => x p.1 ^ 2) e
-    change oddPoint B p p.1 ^ 2 = cross q p.1 ^ 2 at t
-    rw [odd_sq,if_pos rfl,cross_sq] at t
-    split at t <;> norm_num at t
-  let f : Labels → E := Sum.elim pole (Sum.elim (oddPoint B) cross)
-  have mem : ∀ x : Labels, f x ∈ O := by
-    rintro (p|p|p)
-    · exact pole_mem p
-    · exact signed_point (turned (axis_mem _)) _ (ev _) _
-    exact cross_mem p
-  have fi : Function.Injective f := by
-    rintro (p|p|p) (q|q|q) e
-    · rw [pole_inj e]
-    · exact (ab _ _ e).elim
-    · exact (ac _ _ e).elim
-    · exact (ab _ _ e.symm).elim
-    · rw [odd_inj inj e]
-    · exact (bc _ _ e).elim
-    · exact (ac _ _ e.symm).elim
-    · exact (bc _ _ e.symm).elim
-    rw [cross_inj e]
-  have : Finite O := (Set.finite_range (fun k : K => k.val (axis 0))).to_subtype
-  have le := Nat.card_le_card_of_injective (fun x : Labels => (⟨f x,mem x⟩ : O))
-    (fun _ _ h => fi (congrArg Subtype.val h))
-  rw [Nat.card_coe_set_eq] at le
-  have sz : Nat.card Labels = 2160 := by
-    rw [Nat.card_sum,Nat.card_sum,Nat.card_prod,Nat.card_prod,signed_count,
-      Nat.card_fin,Nat.card_fin,Nat.card_eq_fintype_card (α:=Bool)]
-    decide +kernel
-  rwa [sz] at le
-
-theorem order : 696729600 ≤ Nat.card K := by
-  have h := Nat.mul_le_mul orbit_lower lower_stab
-  exact h.trans_eq (orbit_order (X:=K) (axis 0))
-
-end
-end Shortest.Octave
-namespace Shortest
-open Module
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-
-theorem comparison_eight (dim : finrank ℚ V = 8) :
-    ∃ K : Subgroup (V ≃ₗ[ℚ] V), Finite K ∧ 696729600 ≤ Nat.card K := by
-  let e : V ≃ₗ[ℚ] Octave.E := (finBasisOfFinrankEq ℚ V dim).equivFun
-  let ρ : Octave.K →* V ≃ₗ[ℚ] V :=
-    { toFun := fun g => e.trans (g.val.trans e.symm)
-      map_one' := by ext v; exact e.symm_apply_apply v
-      map_mul' := by
-        intro g h
-        ext v
-        change e.symm (g.val (h.val (e v))) = e.symm (g.val (e (e.symm (h.val (e v)))))
-        rw [e.apply_symm_apply] }
-  have inj : Function.Injective ρ := by
-    intro g h eq
-    apply Subtype.ext
-    apply LinearEquiv.ext
-    intro x
-    obtain ⟨v,rfl⟩ := e.surjective x
-    exact e.symm.injective (congrArg (fun k : V ≃ₗ[ℚ] V => k v) eq)
-  refine ⟨ρ.range,(Set.finite_range ρ).to_subtype,?_⟩
-  exact Octave.order.trans (Nat.card_range_of_injective inj).symm.le
-
-end Shortest
 end
 
 /- CyclotomicPID -/
@@ -5879,89 +4235,8 @@ theorem square_geometry {g : G} {x : V} (sq : g.val (g.val x) = -x) :
   linarith [eq w]
 
 variable [FiniteDimensional ℚ V]
-
-theorem square_span {g : G} {x : V} (hx : x ∈ moved g.val) (nx : x ≠ 0)
-    (ang : Q.B x (g.val x) = 0)
-    (dim : finrank ℚ (moved g.val) ≤ 2) :
-    moved g.val = Submodule.span ℚ ({x,g.val x} : Set V) := by
-  have off : g.val x ∉ ℚ ∙ x := by
-    intro bad
-    obtain ⟨a,ha⟩ := Submodule.mem_span_singleton.mp bad
-    have pos := Q.positive x nx
-    rw [← ha,map_smul,smul_eq_mul] at ang
-    have half : a = 0 := (mul_eq_zero.mp ang).resolve_right pos.ne'
-    have sy := Q.inv g x x
-    rw [← ha,half] at sy
-    simp at sy
-    exact pos.ne sy
-  have le : Submodule.span ℚ ({x,g.val x} : Set V) ≤ moved g.val := by
-    apply Submodule.span_le.mpr
-    rintro y (rfl|h)
-    · exact hx
-    rw [Set.mem_singleton_iff] at h
-    exact h.symm ▸ moved_stable hx
-  have lt : ℚ ∙ x < Submodule.span ℚ ({x,g.val x} : Set V) := by
-    constructor
-    · apply Submodule.span_mono
-      exact Set.singleton_subset_iff.mpr (Set.mem_insert _ _)
-    intro l
-    exact off (l (Submodule.subset_span (by simp)))
-  have d := Submodule.finrank_lt_finrank_of_lt lt
-  rw [finrank_span_singleton nx] at d
-  exact (Submodule.eq_of_le_of_finrank_le le (by omega)).symm
-
-theorem quarter_integral {g : G} (sq : ∀ y ∈ moved g.val, g.val (g.val y) = -y)
-    (dim : finrank ℚ (moved g.val) ≤ 2)
-    (ne : ∃ v ∈ moved g.val, v ∈ Q.L ∧ v ≠ 0) :
-    ∃ x ∈ Q.L, x ≠ 0 ∧ ∀ w ∈ Q.L, ∃ m : ℤ, 2 * Q.B x w = m * Q.B x x := by
-  obtain ⟨x,hx,lx,nx,sh⟩ := Q.plane_minimum _ ne
-  obtain ⟨ang,pair⟩ := Q.square_geometry (sq _ hx)
-  have span := Q.square_span hx nx ang dim
-  refine ⟨x,lx,nx,?_⟩
-  intro w hw
-  have l := Q.L.sub_mem hw (Q.stable g _ hw)
-  obtain ⟨a,b,e⟩ := Q.square_pair lx (Q.stable g _ lx) sh span (Q.inv g x x) ang
-    (moved_mem _ w) l
-  refine ⟨a-b,?_⟩
-  have h := pair w
-  rw [← e] at h
-  simp only [map_sub,LinearMap.sub_apply,map_add,map_smul,smul_eq_mul,
-    Q.inv g,Q.symm (g.val x) x,ang] at h
-  rw [Int.cast_sub]
-  linarith only [h]
-
 end Shell
 variable [FiniteDimensional ℚ V]
-
-theorem no_quarter (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G]
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤)
-    (g : G) (sq : ∀ y ∈ moved g.val, g.val (g.val y) = -y) (ng : g ≠ 1) : 2 < finrank ℚ (moved g.val) := by
-  have : Nontrivial V := by
-    by_contra! h
-    exact ng (Subtype.ext (LinearEquiv.ext fun x => Subsingleton.elim _ _))
-  obtain ⟨Q⟩ := exists_shell rfl (finrank_pos_iff.mpr this) G
-  obtain ⟨v,hv⟩ := Q.nonempty
-  have eq := full_symmetries G mx ir Q.finite ⟨v,hv,Q.ne hv⟩ (fun h _ => Q.act h)
-  have top : Submodule.span ℚ Q.S = ⊤ := by
-    rcases ir _ (span_stable G eq.le) with b|t
-    · have h : v ∈ Submodule.span ℚ Q.S := Submodule.subset_span hv
-      rw [b,Submodule.mem_bot] at h
-      exact (Q.ne hv h).elim
-    exact t
-  have mov : ∃ y ∈ Q.S, y ≠ g.val y := by
-    by_contra! bad
-    apply ng
-    apply Subtype.ext
-    apply LinearEquiv.toLinearMap_injective
-    exact LinearMap.ext_on top (fun x h => (bad x h).symm)
-  obtain ⟨y,hy,ny⟩ := mov
-  by_contra! dim
-  obtain ⟨x,lx,nx,hx⟩ := Q.quarter_integral sq dim
-    ⟨_,moved_mem _ y,Q.L.sub_mem hy.1 (Q.stable g y hy.1),sub_ne_zero.mpr ny⟩
-  exact Q.no_root det eq lx nx hx
-
 end Shortest
 end
 
@@ -5971,9 +4246,6 @@ namespace Quarter
 open Module Shortest FreeJordan SongBlocks
 variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
   {G : Subgroup (V ≃ₗ[ℚ] V)}
-
-def Avoid (G : Subgroup (V ≃ₗ[ℚ] V)) : Prop :=
-  ∀ g ∈ G, (∀ y ∈ moved g, g (g y) = -y) → finrank ℚ (moved g) ≤ 2 → g = 1
 
 omit [FiniteDimensional ℚ V] in
 theorem supported {P Q : Submodule ℚ V} (compl : IsCompl P Q)
@@ -6002,128 +4274,6 @@ theorem supported {P Q : Submodule ℚ V} (compl : IsCompl P Q)
   change u.val - (a u).val ∈ moved h
   rw [act]
   exact moved_mem _ _
-
-theorem avoid_on {P Q : Submodule ℚ V} (compl : IsCompl P Q)
-    (avoid : Avoid G) (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    {a : P ≃ₗ[ℚ] P} {h : V ≃ₗ[ℚ] V} (mem : h ∈ G)
-    (act : ∀ u : P, (a u).val = h u.val)
-    (fix : ∀ w : Q, h w.val = w.val) :
-    LinearEquiv.det a = 1 ∧
-    ((∀ y ∈ moved a, a (a y) = -y) → finrank ℚ (moved a) ≤ 2 → a = 1) := by
-  obtain ⟨eq,range⟩ := supported compl act fix
-  constructor
-  · rw [← block_det (P.prodEquivOfIsCompl Q compl) a,← eq]
-    exact det _ mem
-  intro sq small
-  have he : h = 1 := by
-    refine avoid h mem ?_ ?_
-    · rw [range]
-      rintro _ ⟨u,hu,rfl⟩
-      change h (h u.val) = -u.val
-      rw [← act,← act,sq _ hu]
-      rfl
-    rw [range]
-    exact (Submodule.finrank_map_le _ _).trans small
-  ext u
-  rw [act,he]
-  rfl
-
-end Quarter
-namespace Quarter
-open Module Shortest FreeJordan SongBlocks
-
-def Bound (n : ℕ) : Prop :=
-  ∀ V : Type, ∀ [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V],
-    finrank ℚ V = n → 2 ≤ n →
-    ∀ G : Subgroup (V ≃ₗ[ℚ] V), Finite G → IsPGroup 2 G →
-    (∀ g ∈ G, LinearEquiv.det g = 1) → Avoid G → 4 * Nat.card G ∣ 2^n * n.factorial
-
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-theorem split_part {P Q : Submodule ℚ V} (compl : IsCompl P Q)
-    (p : 2 ≤ finrank ℚ P) (q : 1 ≤ finrank ℚ Q)
-    (ind : Bound (finrank ℚ P)) (pg : IsPGroup 2 G)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1) (avoid : Avoid G)
-    (hP : ∀ g ∈ G, ∀ x ∈ P, g x ∈ P)
-    (hQ : ∀ g ∈ G, ∀ x ∈ Q, g x ∈ Q) :
-    4 * Nat.card G ∣ (2^finrank ℚ P * (finrank ℚ P).factorial) *
-      (2^finrank ℚ Q * (finrank ℚ Q).factorial) := by
-  obtain ⟨f,hf⟩ := restrict_group G P hP
-  obtain ⟨g,hg⟩ := restrict_group G Q hQ
-  have fix (t : g.ker) (x : Q) : t.val.val x.val = x.val := by
-    rw [← hg,MonoidHom.mem_ker.mp t.property]
-    rfl
-  let a := f.comp g.ker.subtype
-  have inj : Function.Injective a := by
-    intro t u eq
-    apply Subtype.ext
-    apply Subtype.ext
-    have e : f t.val = f u.val := eq
-    ext x
-    obtain ⟨⟨v,w⟩,rfl⟩ := (P.prodEquivOfIsCompl Q compl).surjective x
-    change t.val.val (v.val+w.val) = u.val.val (v.val+w.val)
-    rw [map_add,map_add,fix,fix,← hf,← hf,e]
-  have fa : Finite a.range := (Set.finite_range a).to_subtype
-  have fb : Finite g.range := (Set.finite_range g).to_subtype
-  have pa := (pg.of_injective _ g.ker.subtype_injective).of_surjective
-    a.rangeRestrict a.rangeRestrict_surjective
-  have pb := pg.of_surjective g.rangeRestrict g.rangeRestrict_surjective
-  have det' : ∀ h ∈ a.range, LinearEquiv.det h = 1 := by
-    rintro _ ⟨t,rfl⟩
-    exact (avoid_on compl avoid det t.val.property (hf _) (fix t)).1
-  have no : Avoid a.range := by
-    rintro _ ⟨t,rfl⟩
-    exact (avoid_on compl avoid det t.val.property (hf _) (fix t)).2
-  have u := ind P rfl p a.range fa pa det' no
-  have v := (two_card_iff pb).mp (two_induction _ Q rfl q g.range fb pb)
-  have eq : Nat.card a.range = Nat.card g.ker := Nat.card_range_of_injective inj
-  rw [eq] at u
-  rw [← g.ker.card_mul_index,Subgroup.index_ker,← mul_assoc]
-  exact Nat.mul_dvd_mul u v
-
-end Quarter
-namespace Quarter
-open Module Shortest FreeJordan Subgroup
-
-theorem rank_two : Bound 2 := by
-  classical
-  intro V _ _ _ dim _ G fG pg det avoid
-  have flip (g : G) (ne : g ≠ 1) (sq : g^2 = 1) (x : V) : g.val x = -x := by
-    suffices g.val x + x = 0 by exact eq_neg_of_add_eq_zero_left this
-    by_contra nz
-    obtain ⟨W,d,A,f,hD,c⟩ := fixed_point G det _ nz
-    rw [one_dim A hD (by omega)] at c
-    have mem : g ∈ MulAction.stabilizer G (g.val x + x) := by
-      change g.val (g.val x + x) = g.val x + x
-      have e : g.val (g.val x) = x := congrArg (fun u : G => u.val x) sq
-      rw [map_add,e,add_comm]
-    rw [Subgroup.eq_bot_of_card_eq _ c] at mem
-    exact ne mem
-  have invol (g : G) : g^2 = 1 := by
-    obtain ⟨n,h⟩ := pg g
-    induction n generalizing g with
-    | zero => simp at h; simp [h]
-    | succ n ih =>
-      by_contra ne
-      rw [pow_succ',pow_mul] at h
-      have e := ih (g^2) h
-      have eq := avoid g.val g.property (fun y _ => flip (g^2) ne e y)
-        ((moved g.val).finrank_le.trans_eq dim)
-      exact ne (by rw [show g = 1 from Subtype.ext eq,one_pow])
-  let i : G → Bool := fun g => decide (g = 1)
-  have inj : Function.Injective i := by
-    intro g h he
-    have iff : g = 1 ↔ h = 1 := by simpa [i] using he
-    by_cases ng : g = 1
-    · exact ng.trans (iff.mp ng).symm
-    apply Subtype.ext
-    ext x
-    rw [flip g ng (invol g),flip h (mt iff.mpr ng) (invol h)]
-  have sz := Nat.card_le_card_of_injective i inj
-  rw [show Nat.card Bool = 2 by simp] at sz
-  have pos : 0 < Nat.card G := Nat.card_pos
-  rcases (show Nat.card G = 1 ∨ Nat.card G = 2 by omega) with e|e <;> rw [e] <;> decide
 
 end Quarter
 namespace Quarter
@@ -6334,142 +4484,6 @@ theorem primitive_three {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimens
     · rw [t];decide
     have even : 2 ∣ 2^k := by simpa using Nat.pow_dvd_pow 2 (show 1 ≤ k by omega)
     exact ((by decide : ¬ 2 ∣ 3) (even.trans div)).elim
-
-theorem primitive_part {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-    {n : ℕ} (hn : finrank ℚ V = n) (lo : 3 ≤ n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (pg : IsPGroup 2 G)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (pr : ¬ LowRank.HasBlocks G) :
-    4 * Nat.card G ∣ 2^n * n.factorial := by
-  obtain ⟨k,hk⟩ := pg.exists_card_eq
-  by_cases e : n = 3
-  · subst e
-    have b := primitive_three hn G pg ir pr
-    rw [hk] at b ⊢
-    have lt : k < 3 := by
-      by_contra! h
-      exact (by decide : ¬ 2^3 ≤ 6) ((Nat.pow_le_pow_right (by decide) h).trans b)
-    interval_cases k <;> decide
-  have large : 4 ≤ n := by omega
-  have b := two_primitive_square hn (by omega) G pg ir pr
-  have square : n*n ≤ 2^n := by
-    clear hn b lo e
-    induction n,large using Nat.le_induction with
-    | base => decide
-    | succ m hm ih =>
-      rw [pow_succ]; nlinarith
-  have h : 2^(k+2) ≤ 2^(n+3) := by
-    rw [pow_add,pow_add,← hk]
-    nlinarith
-  have d : 2^(k+2) ∣ 2^(n+3) :=
-    Nat.pow_dvd_pow 2 ((Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp h)
-  rw [hk,show 4 * 2^k = 2^(k+2) by rw [pow_add,mul_comm];rfl]
-  apply d.trans
-  rw [pow_add]
-  exact Nat.mul_dvd_mul_left _ ((by decide : 2^3 ∣ Nat.factorial 4).trans
-    (Nat.factorial_dvd_factorial large))
-
-end Quarter
-namespace Quarter
-open Module Shortest FreeJordan SongBlocks
-
-theorem half_arith {t g : ℕ} (pos : 1 ≤ t)
-    (div : 4*g ∣ (2^t * t.factorial)*(2^t * t.factorial)) :
-    4*(2*g) ∣ 2^(t+t)*(t+t).factorial := by
-  rw [mul_left_comm]
-  apply (Nat.mul_dvd_mul_left 2 div).trans
-  have b : 2 * (t.factorial * t.factorial) ∣ (t+t).factorial := by
-    have h := block_factorial_dvd 2 t pos
-    simpa [two_mul,pow_two] using h
-  rw [pow_add]
-  convert Nat.mul_dvd_mul_left (2^t * 2^t) b using 1
-  all_goals ac_rfl
-
-theorem sum_arith {r s g : ℕ}
-    (div : 4*g ∣ (2^r * r.factorial)*(2^s * s.factorial)) :
-    4*g ∣ 2^(r+s)*(r+s).factorial := by
-  apply div.trans
-  rw [pow_add,mul_mul_mul_comm]
-  exact Nat.mul_dvd_mul_left _ (Nat.factorial_mul_factorial_dvd_factorial_add r s)
-
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-theorem half_step {n : ℕ} (hi : 3 ≤ n) (dim : finrank ℚ V = n)
-    (ih : ∀ m, m < n → Bound m) (pg : IsPGroup 2 G)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1) (avoid : Avoid G)
-    (ir : ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤)
-    (im : LowRank.HasBlocks G) : 4 * Nat.card G ∣ 2^n * n.factorial := by
-  obtain ⟨K,idx,U,nb,nt,st⟩ := reducible_half pg ir im
-  obtain ⟨W,comp,same,sw⟩ := split_half K idx ir U nb nt st
-  have eq := (Submodule.finrank_add_eq_of_isCompl comp).trans dim
-  let H := K.map G.subtype
-  have f : Finite H := Finite.of_equiv K (K.equivMapOfInjective _ G.subtype_injective).toEquiv
-  have sub : H ≤ G := Subgroup.map_subtype_le K
-  have ph := (pg.to_subgroup K).map G.subtype
-  have div := split_part comp (by omega) (by omega)
-    (ih _ (by omega)) ph (fun h hh => det _ (sub hh))
-    (fun h hh => avoid _ (sub hh)) (by rintro _ ⟨g,hg,rfl⟩;exact st g hg)
-    (by rintro _ ⟨g,hg,rfl⟩;exact sw g hg)
-  rw [Subgroup.card_map_of_injective G.subtype_injective,same] at div
-  rw [same] at eq
-  rw [← eq,← K.index_mul_card,idx]
-  exact half_arith (by omega) div
-
-theorem sum_step {n : ℕ} (hi : 3 ≤ n) (dim : finrank ℚ V = n)
-    (ih : ∀ m, m < n → Bound m) (pg : IsPGroup 2 G)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1) (avoid : Avoid G)
-    (red : ¬ ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤) :
-    4 * Nat.card G ∣ 2^n * n.factorial := by
-  push Not at red
-  obtain ⟨P,hP,ne,nt⟩ := red
-  obtain ⟨Q,hq,hQ⟩ := invariant_complement G P hP
-  have lo := Submodule.one_le_finrank_iff.mpr ne
-  have lt := Submodule.finrank_lt nt
-  have eq := (Submodule.finrank_add_eq_of_isCompl hq).trans dim
-  by_cases h : 2 ≤ finrank ℚ P
-  · rw [← eq]
-    exact sum_arith (split_part hq h (by omega) (ih _ (by omega)) pg det avoid hP hQ)
-  rw [← eq,add_comm]
-  exact sum_arith (split_part hq.symm (by omega) lo (ih _ (by omega)) pg det avoid hQ hP)
-
-theorem induction (n : ℕ) : Bound n := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    by_cases e : n = 2
-    · rw [e];exact rank_two
-    intro V _ _ _ dim pos G fg pg det avoid
-    by_cases ir : ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤
-    · by_cases im : LowRank.HasBlocks G
-      · exact half_step (by omega) dim ih pg det avoid ir im
-      exact primitive_part dim (by omega) G pg ir im
-    exact sum_step (by omega) dim ih pg det avoid ir
-
-end Quarter
-namespace Quarter
-open Shortest FreeJordan Module
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V] {n : ℕ}
-
-theorem tight_two (hn : finrank ℚ V = n) (pos : 2 ≤ n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (avoid : Avoid G) :
-    2 + (Nat.card G).factorization 2 ≤ n + padicValNat 2 n.factorial := by
-  let P : Sylow 2 G := Classical.arbitrary _
-  let S := P.toSubgroup
-  let H := S.map G.subtype
-  have fs : Finite H := Finite.of_equiv S (S.equivMapOfInjective G.subtype G.subtype_injective).toEquiv
-  have hdet : ∀ g ∈ H, LinearEquiv.det g = 1 := by
-    rintro _ ⟨a,_,rfl⟩
-    exact det a.val a.property
-  have no : Avoid H := fun g hg => avoid _ (Subgroup.map_subtype_le S hg)
-  have b := Quarter.induction n V hn pos H fs (P.isPGroup'.map G.subtype) hdet no
-  rw [show Nat.card H = Nat.card S from Subgroup.card_map_of_injective G.subtype_injective,
-    show Nat.card S = 2^(Nat.card G).factorization 2 from P.card_eq_multiplicity] at b
-  rw [show 4 = 2^2 by decide,← pow_add,
-    padicValNat_dvd_iff_le (Nat.mul_pos (by positivity) (Nat.factorial_pos n)).ne',
-    padicValNat.mul (by positivity) (Nat.factorial_pos _).ne',
-    padicValNat.prime_pow] at b
-  exact b
 
 end Quarter
 end
@@ -6719,310 +4733,7 @@ theorem free_iff {K V : Type} [Field K] [AddCommGroup V] [Module K V]
 
 variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
   {G : Subgroup (V ≃ₗ[ℚ] V)} {n : ℕ}
-
-theorem free_of_moved (dim : finrank ℚ V = n) {g : V ≃ₗ[ℚ] V}
-    (full : n ≤ finrank ℚ (moved g)) : ∀ v, g v = v → v = 0 := by
-  have a : finrank ℚ (moved g) + finrank ℚ (fixed g) = n :=
-    (LinearMap.finrank_range_add_finrank_ker _).trans dim
-  exact free_iff.mp (Submodule.finrank_eq_zero.mp (by omega))
-
 end BinaryPlane
-end
-
-/- TwelveComparison -/
-section
-namespace BinaryPlane
-open FreeJordan
-
-theorem remove_prime {p x y : ℕ} (pr : p.Prime) (ne : ¬ p ∣ x) (div : x ∣ p*y) :
-    x ∣ y := (pr.coprime_iff_not_dvd.mpr ne).symm.dvd_of_dvd_mul_left div
-
-end BinaryPlane
-end
-
-/- PrimeNormalizer -/
-section
-namespace LocalOrder
-open Module Shortest FreeJordan SongBlocks
-variable {W : Type} [AddCommGroup W] [Module ℚ W] [FiniteDimensional ℚ W]
-
-theorem rigid {p : ℕ} (prime : p.Prime) (dim : finrank ℚ W = p-1)
-    {H : Subgroup (W ≃ₗ[ℚ] W)} [Finite H] (g : H) (pow : g^p = 1)
-    (free : ∀ x, g.val x = x → x = 0) :
-    ∀ U : Submodule ℚ W, (∀ x ∈ U, g.val x ∈ U) → U = ⊥ ∨ U = ⊤ := by
-  intro U stable
-  by_cases nt : U = ⊤
-  · exact Or.inr nt
-  left
-  by_contra nb
-  have lo := Submodule.one_le_finrank_iff.mpr nb
-  have hi := U.finrank_lt nt
-  let S := (Subgroup.zpowers g).map H.subtype
-  have fS : Finite S := Finite.of_equiv _ ((Subgroup.zpowers g).equivMapOfInjective
-    H.subtype H.subtype_injective).toEquiv
-  have inv : ∀ h ∈ S, ∀ x ∈ U, h x ∈ U := by
-    rintro _ ⟨h,hh,rfl⟩ x hx
-    obtain ⟨k,hk⟩ : ∃ k : ℕ, g^k = h := mem_powers_iff_mem_zpowers.mpr hh
-    rw [← hk,map_pow]
-    clear hk
-    induction k with
-    | zero => exact hx
-    | succ k ih =>
-      rw [pow_succ']
-      exact stable _ ih
-  obtain ⟨f,hf⟩ := restrict_group S U inv
-  have fs : Finite f.range := (Set.finite_range f).to_subtype
-  let a : S := ⟨g.val,⟨g,Subgroup.mem_zpowers _,rfl⟩⟩
-  have pg : a^p = 1 := Subtype.ext (congrArg H.subtype pow)
-  let b := f.rangeRestrict a
-  have pb : b^p = 1 := by unfold b;rw [← map_pow,pg,map_one]
-  have nz : b ≠ 1 := by
-    intro e
-    have : Nontrivial U := finrank_pos_iff.mp lo
-    obtain ⟨x,nx⟩ := exists_ne (0 : U)
-    apply nx
-    apply Subtype.ext
-    apply free
-    have eq : f a = 1 := congrArg Subtype.val e
-    change a.val x.val = x.val
-    rw [← hf,eq];rfl
-  have : Fact p.Prime := ⟨prime⟩
-  have ord := orderOf_eq_prime pb nz
-  have dv := orderOf_dvd_natCard b
-  rw [ord] at dv
-  have h := prime_support rfl lo f.range p prime dv
-  omega
-
-omit [FiniteDimensional ℚ W] in
-theorem commuting {H : Subgroup (W ≃ₗ[ℚ] W)} {g : W ≃ₗ[ℚ] W} (mem : g ∈ H)
-    (comm : ∀ x ∈ H, x*g = g*x)
-    (ir : ∀ U : Submodule ℚ W, (∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    ∀ a b : H, a*b = b*a := by
-  intro a b
-  apply Subtype.ext
-  ext v
-  change a.val (b.val v) = b.val (a.val v)
-  by_cases z : v = 0
-  · simp [z]
-  have eq (h : H) (y : W) : h.val (g y) = g (h.val y) :=
-    congrArg (fun u : W ≃ₗ[ℚ] W => u y) (comm h.val h.property)
-  let U : Submodule ℚ W :=
-    { carrier := {w | ∃ f : W →ₗ[ℚ] W, f v = w ∧ ∀ h : H, ∀ y, f (h.val y) = h.val (f y)}
-      add_mem' := by
-        rintro _ _ ⟨f,rfl,hf⟩ ⟨k,rfl,hk⟩
-        exact ⟨f+k,rfl,fun h y => by simp [hf,hk]⟩
-      zero_mem' := ⟨0,rfl,fun _ _ => (map_zero _).symm⟩
-      smul_mem' := by
-        rintro c _ ⟨f,rfl,hf⟩
-        exact ⟨c • f,rfl,fun h y => by simp [hf]⟩ }
-  have big : U = ⊤ := by
-    apply Or.resolve_left (ir _ ?_)
-    · intro e
-      have m : v ∈ U := ⟨LinearMap.id,rfl,fun _ _ => rfl⟩
-      rw [e,Submodule.mem_bot] at m
-      exact z m
-    rintro _ ⟨f,rfl,hf⟩
-    refine ⟨g.toLinearMap.comp f,rfl,?_⟩
-    intro h y
-    change g (f (h.val y)) = h.val (g (f y))
-    rw [hf,eq]
-  have m : a.val v ∈ U := big.symm ▸ Submodule.mem_top
-  obtain ⟨f,hv,hf⟩ := m
-  let K := LinearMap.ker (f - a.val.toLinearMap)
-  have iff (x) : x ∈ K ↔ f x = a.val x := sub_eq_zero
-  have top : K = ⊤ := by
-    apply Or.resolve_left (ir _ ?_)
-    · intro h
-      have q := (iff v).mpr hv
-      rw [h,Submodule.mem_bot] at q
-      exact z q
-    intro x hx
-    apply (iff _).mpr
-    have z' : f (g x) = g (f x) := hf ⟨g,mem⟩ x
-    rw [z',eq a,(iff x).mp hx]
-  have t := (iff (b.val v)).mp (top.symm ▸ Submodule.mem_top)
-  rw [← t,hf,hv]
-
-end LocalOrder
-namespace LocalOrder
-open Module
-
-theorem totient_bound {p d : ℕ} (pr : p.Prime) (pos : 0 < d)
-    (div : p ∣ d) (low : d.totient ∣ p-1) : d ∣ p*2 := by
-  have a := Nat.le_of_dvd (Nat.sub_pos_of_lt pr.one_lt) low
-  obtain ⟨k,rfl⟩ := div
-  have co : Nat.Coprime p k := by
-    apply pr.coprime_iff_not_dvd.mpr
-    intro kp
-    have h := Nat.totient_dvd_of_dvd (show p^(1+1) ∣ p*k by
-      rw [pow_succ',pow_one]
-      exact Nat.mul_dvd_mul_left p kp)
-    rw [Nat.totient_prime_pow_succ pr,pow_one] at h
-    have t := Nat.le_of_dvd ((Nat.totient_pos).mpr pos) h
-    exact (lt_mul_of_one_lt_left (Nat.sub_pos_of_lt pr.one_lt) pr.one_lt).not_ge (t.trans a)
-  rw [Nat.totient_mul co,Nat.totient_prime pr] at a
-  have e : k.totient = 1 := by
-    have v : 0 < k.totient := Nat.totient_pos.mpr (Nat.pos_of_ne_zero (fun e => by rw [e,mul_zero] at pos;omega))
-    have b : k.totient ≤ 1 := Nat.le_of_mul_le_mul_left (a.trans (mul_one _).symm.le)
-      (Nat.sub_pos_of_lt pr.one_lt)
-    omega
-  exact Nat.mul_dvd_mul_left p (by rcases Nat.totient_eq_one_iff.mp e with r|r <;> simp [r])
-
-theorem image_order {W : Type} [AddCommGroup W] [Module ℚ W] [FiniteDimensional ℚ W]
-    {p : ℕ} [pr : Fact p.Prime] (dim : finrank ℚ W = p-1)
-    (H : Subgroup (W ≃ₗ[ℚ] W)) [Finite H] (g : H) (pow : g^p = 1)
-    (free : ∀ x, g.val x = x → x = 0) (comm : ∀ x ∈ H, x*g.val = g.val*x) :
-    Nat.card H ∣ p*2 := by
-  have pos : 0 < finrank ℚ W := by rw [dim];exact Nat.sub_pos_of_lt pr.out.one_lt
-  have ir := rigid pr.out dim g pow free
-  have ab := commuting g.property comm ir
-  obtain ⟨_,h⟩ := Short.abelian_irreducible pos H ab
-    (fun U st => ir U (st g.val g.property))
-  rw [dim] at h
-  have ne : g ≠ 1 := by
-    intro e
-    have : Nontrivial W := finrank_pos_iff.mp pos
-    obtain ⟨x,nx⟩ := exists_ne (0 : W)
-    exact nx (free x (by rw [e];rfl))
-  have ord := orderOf_eq_prime pow ne
-  apply totient_bound pr.out Nat.card_pos _ h
-  rw [← ord]
-  exact orderOf_dvd_natCard _
-
-end LocalOrder
-namespace LocalOrder
-open Module Subgroup Shortest BinaryPlane PrimeMotion
-open SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G] {p : ℕ} [pr : Fact p.Prime]
-
-theorem prime_rank {a : V ≃ₗ[ℚ] V} (pow : a^p = 1) (ne : a ≠ 1)
-    (small : finrank ℚ V < 2*(p-1)) : finrank ℚ (moved a) = p-1 := by
-  let j : ℕ+ := ⟨p,pr.out.pos⟩
-  let K := CyclotomicField j ℚ
-  have : IsCyclotomicExtension {p} ℚ K := CyclotomicField.isCyclotomicExtension j ℚ
-  have : NumberField K := IsCyclotomicExtension.numberField {p} ℚ K
-  have : Nontrivial (moved a) := by
-    by_contra! s
-    apply ne
-    ext x
-    have h : (⟨x-a x,moved_mem a x⟩ : moved a) = 0 := Subsingleton.elim _ _
-    exact (sub_eq_zero.mp (congrArg Subtype.val h)).symm
-  obtain ⟨ρ,_⟩ := field_representation pow (IsCyclotomicExtension.zeta_spec p ℚ K)
-  have d : finrank ℚ K = p-1 := (IsCyclotomicExtension.Rat.finrank p K).trans
-    (Nat.totient_prime pr.out)
-  rw [← d]
-  symm
-  apply single_copy ρ
-  rw [d]
-  exact (moved a).finrank_le.trans_lt small
-
-def Pointwise (G : Subgroup (V ≃ₗ[ℚ] V)) (r d : ℕ) : Prop :=
-  ∀ U : Submodule ℚ V, finrank ℚ U + r = finrank ℚ V →
-    ∀ A : Subgroup G, (∀ x ∈ A, ∀ u ∈ U, x.val u = u) → Nat.card A ∣ d
-
-end LocalOrder
-namespace LocalOrder
-open Module Shortest FreeJordan Quarter SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V] {n : ℕ}
-
-theorem stable_dvd (hn : finrank ℚ V = n) (pos : 2 ≤ n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (avoid : Avoid G) :
-    4 * Nat.card G ∣ minkowskiNumber n := by
-  let a := 4 * Nat.card G
-  have ha : 0 < a := Nat.mul_pos (by decide) Nat.card_pos
-  refine (Nat.prod_primeFactors_pow_factorization ha.ne').dvd.trans ?_
-  unfold minkowskiNumber
-  refine dvd_trans (Finset.prod_dvd_prod_of_dvd _ (fun p => p ^ mu n p) ?_)
-    (Finset.prod_dvd_prod_of_subset _ _ _ ?_)
-  · intro p hp
-    apply Nat.pow_dvd_pow
-    have pr := Nat.prime_of_mem_primeFactors hp
-    unfold a
-    rw [Nat.factorization_mul (by decide) Nat.card_pos.ne',Finsupp.add_apply]
-    by_cases e : p = 2
-    · subst p
-      rw [show (Nat.factorization 4) 2 = 2 by decide +kernel]
-      simpa [mu] using Quarter.tight_two hn pos G det avoid
-    have nd : ¬ p ∣ 4 := fun h => e ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_two).mp
-      (pr.dvd_of_dvd_pow (show p ∣ 2^2 from h)))
-    rw [Nat.factorization_eq_zero_of_not_dvd nd,zero_add]
-    exact minkowski hn (by omega) G pr
-  · intro p hp
-    have pr := Nat.prime_of_mem_primeFactors hp
-    refine Finset.mem_filter.mpr ⟨Finset.mem_range.mpr ?_,pr⟩
-    rcases pr.dvd_mul.mp (Nat.dvd_of_mem_primeFactors hp) with d|d
-    · have e := (Nat.prime_dvd_prime_iff_eq pr Nat.prime_two).mp
-        (pr.dvd_of_dvd_pow (show p ∣ 2^2 from d))
-      omega
-    exact Nat.lt_succ_of_le (prime_support hn (by omega) G p pr d)
-
-variable {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-theorem pointwise_dvd {r : ℕ} (pos : 2 ≤ r)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1) (avoid : Avoid G)
-    (U : Submodule ℚ V) (dim : finrank ℚ U + r = finrank ℚ V)
-    (A : Subgroup G) (fix : ∀ x ∈ A, ∀ u ∈ U, x.val u = u) :
-    4 * Nat.card A ∣ minkowskiNumber r := by
-  let H := A.map G.subtype
-  have : Finite H := Finite.of_equiv A (A.equivMapOfInjective _ G.subtype_injective).toEquiv
-  have sub : H ≤ G := Subgroup.map_subtype_le A
-  have fx : ∀ g ∈ H, ∀ y ∈ U, g y = y := by
-    rintro _ ⟨a,ha,rfl⟩
-    exact fix a ha
-  have st : ∀ g ∈ H, ∀ y ∈ U, g y ∈ U := fun g hg y hy => (fx g hg y hy).symm ▸ hy
-  obtain ⟨P,c,hP⟩ := invariant_complement H U st
-  have sum := Submodule.finrank_add_eq_of_isCompl c
-  obtain ⟨f,hf⟩ := restrict_group H P hP
-  have ff : Finite f.range := (Set.finite_range f).to_subtype
-  have inj : Function.Injective f := by
-    intro x y e
-    apply Subtype.ext
-    ext v
-    obtain ⟨⟨u,w⟩,rfl⟩ := (U.prodEquivOfIsCompl P c).surjective v
-    change x.val (u.val+w.val) = y.val (u.val+w.val)
-    rw [map_add,map_add,fx _ x.property _ u.property,fx _ y.property _ u.property,← hf,← hf,e]
-  have act (g : H) := avoid_on c.symm avoid det (sub g.property) (hf g)
-    (fun u => fx g.val g.property _ u.property)
-  have det' : ∀ z ∈ f.range, LinearEquiv.det z = 1 := by
-    rintro _ ⟨g,rfl⟩;exact (act g).1
-  have no : Avoid f.range := by rintro _ ⟨g,rfl⟩;exact (act g).2
-  have d := stable_dvd (V:=P) (by omega : finrank ℚ P = r) pos f.range det' no
-  rw [show Nat.card f.range = Nat.card H from Nat.card_range_of_injective inj,
-    show Nat.card H = Nat.card A from Subgroup.card_map_of_injective G.subtype_injective] at d
-  exact d
-
-theorem pointwise_two
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    Pointwise G 2 2 := by
-  intro U dim A fix
-  have no : Avoid G := by
-    intro g mem sq sm
-    by_contra ne
-    exact (no_quarter G det mx ir ⟨g,mem⟩ sq
-      (fun e => ne (congrArg Subtype.val e))).not_ge sm
-  have d := pointwise_dvd (by decide) det no U dim A fix
-  have e : Nat.card A ∣ 3 * 2 := (Nat.dvd_div_of_mul_dvd d).trans (by decide +kernel)
-  apply BinaryPlane.remove_prime Nat.prime_three _ e
-  intro a
-  obtain ⟨x,ord⟩ := exists_prime_orderOf_dvd_card' 3 a
-  have ne : x.val ≠ 1 := by
-    intro h
-    rw [show x = 1 from Subtype.ext h,orderOf_one] at ord
-    omega
-  have p : x.val^3 = 1 := by rw [← Subgroup.coe_pow,← ord,pow_orderOf_eq_one,Subgroup.coe_one]
-  have big := no_third_plane G det mx ir x.val p ne
-  have le : U ≤ BinaryPlane.fixed x.val.val := fun u hu =>
-    BinaryPlane.fixed_iff.mpr (fix _ x.property u hu)
-  have size : finrank ℚ (moved x.val.val) + finrank ℚ (BinaryPlane.fixed x.val.val) =
-      finrank ℚ V := LinearMap.finrank_range_add_finrank_ker _
-  have h := Submodule.finrank_mono le
-  omega
-
-end LocalOrder
 end
 
 /- CoupledTurn -/
@@ -7301,11 +5012,6 @@ theorem motion_gap (pr : p.Prime)
   rw [add_comm]
   exact lt_of_le_of_lt (add_le_add_right high _) (by exact_mod_cast prime_motion lo g ng h)
 
-theorem motion_bound (dim : finrank ℚ V = n) (pr : p.Prime) (le : s ≤ n)
-    (lo : ∀ g : G, g^p = 1 → g ≠ 1 → s < finrank ℚ (moved g.val)) :
-    (Nat.card G).factorization p + s.factorial.factorization p ≤ mu n p :=
-  prime_bound dim pr le (motion_gap pr lo)
-
 end TraceGap
 end
 
@@ -7500,7 +5206,7 @@ theorem plane_comm (dim : finrank ℚ V = 2) (sz : Nat.card G = 8) (pg : IsPGrou
   have fr : Finite f.range := (Set.finite_range f).to_subtype
   have um := Coupled.units_card f.range (pg.of_surjective f.rangeRestrict f.rangeRestrict_surjective)
   have hi : Nat.card J < 8 := by
-    have le := sl_induction 2 V dim (by decide) J fj pj dj
+    have le := sl_odd_or_two dim (by decide) J pj dj (Or.inr rfl)
     rw [show 2^(2+padicValNat 2 (Nat.factorial 2)) = 8 by decide +kernel] at le
     exact le
   have cj : Nat.card J = 4 := by
@@ -7869,48 +5575,6 @@ theorem extra_two (n : ℕ) : n/2 + boundExp n = mu n 2 := by
   simp only [boundExp,mu,show 2-1 = 1 by rfl,Nat.div_one]
   omega
 
-theorem uniform_dvd (dim : finrank ℚ V = n) (lo : 11 ≤ n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    2^(n/2) * (231 * Nat.card G) ∣ minkowskiNumber n := by
-  apply TraceGap.assembly (Nat.mul_pos (by positivity) (Nat.mul_pos (by decide) Nat.card_pos))
-  intro p pr
-  rw [Nat.factorization_mul (by positivity) (Nat.mul_pos (by decide) Nat.card_pos).ne',
-    Finsupp.add_apply,Nat.factorization_mul (by decide) Nat.card_pos.ne',Finsupp.add_apply]
-  by_cases even : p = 2
-  · subst p
-    rw [Nat.factorization_pow_self Nat.prime_two,show (Nat.factorization 231) 2 = 0 by decide +kernel,
-      zero_add,← extra_two]
-    exact Nat.add_le_add_left (two_part dim (by omega) (Coupled.avoid det mx ir)) _
-  have ne : ¬ p ∣ 2^(n/2) := fun d => even ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_two).mp
-    (pr.dvd_of_dvd_pow d))
-  rw [Nat.factorization_eq_zero_of_not_dvd ne,zero_add,add_comm]
-  by_cases a : p = 3
-  · subst p
-    rw [show (Nat.factorization 231) 3 = (Nat.factorial 3).factorization 3 by decide +kernel]
-    exact TraceGap.motion_bound dim pr (by omega) (fun g pg ng =>
-      third_gap g pg (no_third_plane G det mx ir g pg ng))
-  by_cases b : p = 7
-  · subst p
-    rw [show (Nat.factorization 231) 7 = (Nat.factorial 7).factorization 7 by decide +kernel]
-    exact TraceGap.motion_bound dim pr (by omega) (fun g pg ng =>
-      lt_of_lt_of_le (by decide : 7 < 12) (seven_motion det mx ir g pg ng))
-  by_cases c : p = 11
-  · subst p
-    rw [show (Nat.factorization 231) 11 = (Nat.factorial 11).factorization 11 by decide +kernel]
-    exact TraceGap.motion_bound dim pr (by omega) (fun g pg ng =>
-      lt_of_lt_of_le (by decide : 11 < 20) (eleven_motion det mx ir g pg ng))
-  have nd : ¬ p ∣ 231 := by
-    intro d
-    rcases pr.dvd_mul.mp (show p ∣ 3*(7*11) from d) with h|h
-    · exact a ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_three).mp h)
-    rcases pr.dvd_mul.mp h with e|e
-    · exact b ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_seven).mp e)
-    exact c ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_eleven).mp e)
-  rw [Nat.factorization_eq_zero_of_not_dvd nd,add_zero]
-  exact minkowski dim (by omega) G pr
-
 end Paired
 end
 
@@ -8008,409 +5672,8 @@ theorem force_free (dim : finrank ℚ V = n) (pr : p.Prime)
 end TraceGap
 end
 
-/- UniqueInvolution -/
-section
-namespace LocalOrder
-open Module Shortest FreeJordan Subgroup BinaryPlane SongBlocks
-
-theorem sole_two {X : Type} [Group X] [Finite X] [IsCyclic X] {x y : X}
-    (hx : x^2 = 1) (hy : y^2 = 1) (nx : x ≠ 1) (ny : y ≠ 1) : x = y := by
-  classical
-  let := Fintype.ofFinite X
-  by_contra ne
-  have sub : ({1,x,y} : Finset X) ⊆ Finset.univ.filter (fun a => a^2 = 1) := by
-    intro a ha
-    simp only [Finset.mem_insert,Finset.mem_singleton] at ha
-    rcases ha with rfl|rfl|rfl <;> simp [hx,hy]
-  have b := (Finset.card_le_card sub).trans (IsCyclic.card_pow_eq_one_le (by decide : 0 < 2))
-  simp [Ne.symm nx,Ne.symm ny,ne] at b
-
-theorem central_two {X : Type} [Group X] [Finite X] (A : Subgroup X) [A.Normal]
-    [IsCyclic A] {x : X} (mem : x ∈ A) (sq : x^2 = 1) (ne : x ≠ 1) : x ∈ center X := by
-  apply mem_center_iff.mpr
-  intro y
-  apply mul_inv_eq_iff_eq_mul.mp
-  let h : A := ⟨x,mem⟩
-  let f := MulAut.conjNormal (H:=A) y
-  have q : h^2 = 1 := Subtype.ext sq
-  have n : h ≠ 1 := fun e => ne (congrArg Subtype.val e)
-  have m : f h ≠ 1 := fun e => n (f.injective (e.trans (map_one f).symm))
-  have e := sole_two (x:=f h) (by rw [← map_pow,q,map_one]) q m n
-  exact congrArg A.subtype e
-
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G] {n : ℕ}
-
-theorem kernel_fix (pos : 0 < finrank ℚ V)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (prim : ¬ LowRank.HasBlocks G) (M : Model G n)
-    (k : G) (ker : M.action k = 1) (sq : k^2 = 1) (ne : k ≠ 1) :
-    fixed k.val = ⊥ := by
-  have : IsCyclic M.action.ker :=
-    (CyclotomicGap.normal_abelian pos G ir prim M.action.ker inferInstance M.commute).1
-  have ce := central_two M.action.ker (MonoidHom.mem_ker.mpr ker) sq ne
-  have inv : ∀ h ∈ G, ∀ x ∈ fixed k.val, h x ∈ fixed k.val := by
-    intro h hh x hx
-    rw [fixed_iff] at hx ⊢
-    let u : G := ⟨h,hh⟩
-    change (k*u).val x = _
-    rw [← mem_center_iff.mp ce u]
-    change h (k.val x) = _
-    rw [hx]
-  exact (ir _ inv).resolve_right (fun t => by
-    apply ne
-    exact Subtype.ext (LinearEquiv.ext fun x => fixed_iff.mp (by rw [t];exact Submodule.mem_top)))
-
-end LocalOrder
-end
-
-/- ColorInvolution -/
-section
-namespace LocalOrder
-open Module Shortest FreeJordan Subgroup BinaryPlane PrimeMotion SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} {n m : ℕ}
-
-theorem even_color (M : Model G n) (g k : G) (odd : Odd m) (pow : g^m = 1)
-    (fix : ∀ v ∈ moved g.val, k.val v = v)
-    (neg : ∀ v ∈ fixed g.val, k.val v = -v) :
-    M.action k = 1 := by
-  apply LinearEquiv.ext
-  intro v
-  obtain ⟨x,rfl⟩ := M.onto v
-  change M.action k (M.col x) = M.col x
-  rw [← M.act,← sub_eq_zero,← map_sub]
-  let D := M.onL k - LinearMap.id
-  let a : ℕ → M.L := fun i => M.onL (g^i) x
-  have step (i : ℕ) : M.onL g (a i) = a (i+1) := by
-    unfold a
-    rw [pow_succ']
-    rfl
-  have terminal : a m = a 0 := by unfold a;rw [pow,pow_zero]
-  have c (i : ℕ) : D (a i) = D x := by
-    induction i with
-    | zero => unfold a;rw [pow_zero];rfl
-    | succ i ih =>
-      rw [← step,← ih,eq_comm,← sub_eq_zero,← map_sub]
-      apply Subtype.ext
-      change k.val ((a i).val - g.val (a i).val) - ((a i).val - g.val (a i).val) = 0
-      rw [fix _ (moved_mem _ _),sub_self]
-  let y := ∑ i ∈ Finset.range m, a i
-  have fy : y.val ∈ fixed g.val := by
-    have e : M.onL g y = y := by
-      unfold y
-      rw [map_sum]
-      simp only [step]
-      have h := Finset.sum_range_succ' a m
-      rw [Finset.sum_range_succ,terminal] at h
-      exact (add_right_cancel h).symm
-    exact fixed_iff.mpr (congrArg Subtype.val e)
-  have u : M.col (D y) = 0 := by
-    have e : M.onL k y = -y := Subtype.ext (neg _ fy)
-    change M.col (M.onL k y - y) = 0
-    rw [e,sub_eq_add_neg,map_add,twiceV]
-  unfold y at u
-  rw [map_sum] at u
-  simp only [c,Finset.sum_const,Finset.card_range,map_nsmul] at u
-  obtain ⟨j,hj⟩ := odd
-  rw [hj,add_smul,one_smul,mul_smul,two_smul,twiceV,zero_add] at u
-  exact u
-
-end LocalOrder
-end
-
-/- PlaneKernel -/
-section
-namespace LocalOrder
-open Module Shortest FreeJordan Subgroup BinaryPlane PrimeMotion Quarter SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G] {m : ℕ}
-
-theorem plane_kernel
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (prim : ¬ LowRank.HasBlocks G)
-    (g : G) (ne : g.val ≠ 1) (odd : Odd m) (pow : g^m = 1)
-    (dim : finrank ℚ (moved g.val) + 2 = finrank ℚ V)
-    (A : Subgroup G) (cg : ∀ x ∈ A, x*g = g*x)
-    (fix : ∀ x ∈ A, ∀ v ∈ moved g.val, x.val v = v) : Nat.card A ∣ 1 := by
-  have pos : 0 < finrank ℚ V := by omega
-  obtain ⟨Q⟩ := exists_shell rfl pos G
-  obtain ⟨M⟩ := shell_model Q rfl ir
-  let U := fixed g.val
-  let W := moved g.val
-  have compl : IsCompl U W := complementary Q g
-  have sum := Submodule.finrank_add_eq_of_isCompl compl
-  have size : finrank ℚ U = 2 := by change finrank ℚ W + 2 = _ at dim;omega
-  have card := pointwise_two det mx ir W dim A fix
-  have : Subsingleton A := by
-    suffices h : ∀ a : A, a = 1 from ⟨fun x y => (h x).trans (h y).symm⟩
-    intro a
-    by_contra an
-    let k := a.val
-    have kn : k ≠ 1 := fun e => an (Subtype.ext e)
-    have sq : k^2 = 1 := congrArg A.subtype
-      (orderOf_dvd_iff_pow_eq_one.mp ((orderOf_dvd_natCard a).trans card))
-    let H := A.map G.subtype
-    have sub : H ≤ G := Subgroup.map_subtype_le A
-    have inv : ∀ h ∈ H, ∀ v ∈ U, h v ∈ U := by
-      rintro _ ⟨x,hx,rfl⟩ v hv
-      have e : x.val (g.val v) = g.val (x.val v) :=
-        congrArg (fun t : G => t.val v) (cg x hx)
-      rw [fixed_iff.mp hv] at e
-      exact fixed_iff.mpr e.symm
-    obtain ⟨f,hf⟩ := restrict_group H U inv
-    have : Finite H := Finite.of_equiv A (A.equivMapOfInjective _ G.subtype_injective).toEquiv
-    have : Finite f.range := (Set.finite_range f).to_subtype
-    have det' : ∀ h ∈ f.range, LinearEquiv.det h = 1 := by
-      rintro _ ⟨x,rfl⟩
-      have fx (w : W) : x.val w.val = w.val := by
-        obtain ⟨u,hu,e⟩ := x.property
-        rw [← e]
-        exact fix u hu _ w.property
-      have eq := (supported compl (hf x) fx).1
-      rw [← block_det (U.prodEquivOfIsCompl W compl) (f x),← eq]
-      exact det _ (sub x.property)
-    let y : H := ⟨k.val,⟨k,a.property,rfl⟩⟩
-    let b := f.rangeRestrict y
-    have bs : b^2 = 1 := by
-      have ys : y^2 = 1 := Subtype.ext (congrArg G.subtype sq)
-      unfold b
-      rw [← map_pow,ys,map_one]
-    have bn : b ≠ 1 := by
-      intro e
-      apply kn
-      apply Subtype.ext
-      ext v
-      obtain ⟨⟨u,w⟩,rfl⟩ := (U.prodEquivOfIsCompl W compl).surjective v
-      have h : k.val u.val = u.val := (hf y u).symm.trans
-        (congrArg (fun t : f.range => (t.val u).val) e)
-      change k.val (u.val+w.val) = u.val+w.val
-      rw [map_add,h,fix _ a.property _ w.property]
-    have neg (v : V) (hv : v ∈ U) : k.val v = -v := by
-      let u : U := ⟨v,hv⟩
-      exact (hf y u).symm.trans (congrArg Subtype.val (Paired.flip size det' b bn bs u))
-    have ker := even_color M g k odd pow (fix _ a.property) neg
-    have z := kernel_fix pos ir prim M k ker sq kn
-    apply ne
-    ext v
-    have h : v - g.val v ∈ fixed k.val := fixed_iff.mpr (fix _ a.property _ (moved_mem _ _))
-    rw [z,Submodule.mem_bot,sub_eq_zero] at h
-    exact h.symm
-  rw [Nat.card_unique]
-
-end LocalOrder
-end
-
 /- TwentyThreeNormalizer -/
 section
-namespace LocalOrder
-open Subgroup
-
-theorem inverting {G : Type} [Group G] [Finite G] {p : ℕ} [pr : Fact p.Prime]
-    (size : Nat.card G = p) (a : MulAut G) (sq : a^2 = 1) (ne : a ≠ 1)
-    (x : G) : a x = x⁻¹ := by
-  have : IsCyclic G := isCyclic_of_prime_card size
-  let y := a x * x
-  have fix : a y = y := by
-    have e : a (a x) = x := congrArg (fun z : MulAut G => z x) sq
-    unfold y
-    rw [map_mul,e,(IsCyclic.isMulCommutative (α:=G)).is_comm.comm]
-  apply eq_inv_of_mul_eq_one_left
-  by_contra ny
-  have top : zpowers y = ⊤ := zpowers_eq_top_of_prime_card size (g:=y) ny
-  apply ne
-  apply MulEquiv.ext
-  intro t
-  obtain ⟨i,rfl⟩ := Subgroup.mem_zpowers_iff.mp (show t ∈ zpowers y from top.symm ▸ Subgroup.mem_top _)
-  rw [map_zpow,fix]
-  rfl
-
-theorem no_inverse_test {G : Type} [Group G] [Finite G] {p d : ℕ} [pr : Fact p.Prime]
-    (eq : p = 23) (no : ∀ g : G, orderOf g = p → ∀ h : G, h*g*h⁻¹ ≠ g⁻¹)
-    (dv : p ∣ Nat.card G) (simple : ¬ p^2 ∣ Nat.card G)
-    (control : ∀ g : G, orderOf g = p → ∀ C : Subgroup G, g ∈ C →
-      (∀ x ∈ C, x * g = g * x) → Nat.card C ∣ p * d) :
-    ∃ t : ℕ, t ∣ d*11 ∧ Nat.card G/p ≡ t [MOD p] := by
-  obtain ⟨P⟩ := Sylow.nonempty (p:=p) (G:=G)
-  have e : (Nat.card G).factorization p = 1 := by
-    have iff (k : ℕ) : p^k ∣ Nat.card G ↔ k ≤ (Nat.card G).factorization p := (Nat.Prime.pow_dvd_iff_le_factorization pr.out
-      (Nat.card_pos (α:=G)).ne')
-    have one := (iff 1).mp (by rw [pow_one];exact dv)
-    have two := mt (iff 2).mpr simple
-    omega
-  let S : Subgroup G := P.toSubgroup
-  have sz : Nat.card S = p := by rw [show Nat.card S = _ from P.card_eq_multiplicity,e,pow_one]
-  let N := normalizer (S : Set G)
-  let U := S.subgroupOf N
-  have le : S ≤ N := le_normalizer
-  have usz : Nat.card U = p := (Nat.card_congr (subgroupOfEquivOfLe le).toEquiv).trans sz
-  have : U.Normal := normal_subgroupOf_of_le_normalizer le_rfl
-  have : IsCyclic U := isCyclic_of_prime_card usz
-  let f := MulAut.conjNormal (H:=U)
-  let C := f.ker.map N.subtype
-  obtain ⟨g,ord⟩ := exists_prime_orderOf_dvd_card' p (show p ∣ Nat.card U by rw [usz])
-  have og : orderOf g.val.val = p := by rw [Subgroup.orderOf_coe,Subgroup.orderOf_coe,ord]
-  have mem : g.val.val ∈ C := by
-    refine ⟨g.val,MonoidHom.mem_ker.mpr ?_,rfl⟩
-    ext h
-    have t : g*h = h*g := (IsCyclic.isMulCommutative (α:=U)).is_comm.comm g h
-    have m := congrArg U.subtype t
-    change g.val * h.val = h.val * g.val at m
-    apply congrArg Subtype.val
-    change g.val * h.val * g.val⁻¹ = h.val
-    rw [m,mul_inv_cancel_right]
-  have comm : ∀ x ∈ C, x * g.val.val = g.val.val * x := by
-    rintro _ ⟨x,hx,rfl⟩
-    have h : f x = 1 := MonoidHom.mem_ker.mp hx
-    have i : x*g.val*x⁻¹ = g.val := congrArg (fun t : MulAut U => (t g).val) h
-    exact congrArg N.subtype (mul_inv_eq_iff_eq_mul.mp i)
-  have cd := control _ og C mem comm
-  rw [show Nat.card C = Nat.card f.ker from Subgroup.card_map_of_injective N.subtype_injective] at cd
-  have nd : Nat.card N ∣ p * (d * 11) := by
-    rw [← f.ker.card_mul_index,index_ker,← mul_assoc]
-    apply Nat.mul_dvd_mul cd
-    have z := Subgroup.card_subgroup_dvd_card f.range
-    have q : Nat.card (MulAut U) = 22 := by
-      rw [IsCyclic.card_mulAut,usz,Nat.totient_prime pr.out,eq]
-    rw [q] at z
-    have ndv : ¬ 2 ∣ Nat.card f.range := by
-      intro dv2
-      obtain ⟨a,ha⟩ := exists_prime_orderOf_dvd_card' 2 dv2
-      obtain ⟨sq,ne⟩ := orderOf_eq_prime_iff.mp ha
-      have i := inverting usz a.val (congrArg f.range.subtype sq)
-        (fun e => ne (Subtype.ext e)) g
-      obtain ⟨h,hh⟩ := a.property
-      rw [← hh] at i
-      exact no _ og h.val (congrArg (fun v : U => v.val.val) i)
-    exact (Nat.coprime_comm.mp (Nat.prime_two.coprime_iff_not_dvd.mpr ndv)).dvd_of_dvd_mul_left
-      (show Nat.card f.range ∣ 2 * 11 from z)
-  have pn : p ∣ Nat.card N := usz ▸ Subgroup.card_subgroup_dvd_card U
-  obtain ⟨t,ht⟩ := pn
-  refine ⟨t,(Nat.mul_dvd_mul_iff_left pr.out.pos).mp (ht ▸ nd),?_⟩
-  have count : N.index ≡ 1 [MOD p] := by
-    rw [show N.index = _ from P.card_eq_index_normalizer.symm]
-    exact card_sylow_modEq_one p G
-  rw [← N.card_mul_index,ht,mul_assoc,Nat.mul_div_cancel_left _ pr.out.pos]
-  simpa using count.mul_left t
-
-end LocalOrder
-namespace LocalOrder
-open Module Subgroup Shortest BinaryPlane PrimeMotion SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-theorem plane_central {p : ℕ} [pr : Fact p.Prime]
-    (small : finrank ℚ V < 2*(p-1)) (eq : p-1+2 = finrank ℚ V) (odd : Odd p)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (prim : ¬ LowRank.HasBlocks G)
-    (g : G) (ord : orderOf g = p) (C : Subgroup G) (mem : g ∈ C)
-    (comm : ∀ x ∈ C, x*g = g*x) :
-    Nat.card C ∣ p*2 := by
-  have pg : g^p = 1 := by rw [← ord,pow_orderOf_eq_one]
-  have ne : g.val ≠ 1 := by
-    intro e
-    rw [show g = 1 from Subtype.ext e,orderOf_one] at ord
-    exact pr.out.ne_one ord.symm
-  let W := moved g.val
-  have sz : finrank ℚ W = p-1 := prime_rank (show g.val^p = 1 from congrArg G.subtype pg) ne small
-  obtain ⟨Q⟩ := exists_shell rfl (show 0 < finrank ℚ V by
-    have := pr.out.two_le;omega) G
-  have inv : ∀ h ∈ C.map G.subtype, ∀ v ∈ W, h v ∈ W := by
-    rintro _ ⟨x,hx,rfl⟩ _ ⟨y,rfl⟩
-    have e : x.val (g.val y) = g.val (x.val y) := congrArg
-      (fun z : G => z.val y) (comm _ hx)
-    change x.val (y - g.val y) ∈ W
-    rw [map_sub,e]
-    exact moved_mem _ _
-  obtain ⟨a,ha⟩ := restrict_group _ W inv
-  let f := a.comp (C.equivMapOfInjective G.subtype G.subtype_injective).toMonoidHom
-  have hf (x : C) (w : W) : (f x w).val = x.val.val w.val := ha _ _
-  have ffin : Finite f.range := (Set.finite_range f).to_subtype
-  let u : C := ⟨g,mem⟩
-  let v := f.rangeRestrict u
-  have pv : v^p = 1 := by
-    unfold v
-    rw [← map_pow,show u^p = 1 from Subtype.ext pg,map_one]
-  have free (x : W) (fix : v.val x = x) : x = 0 := by
-    have h : g.val x.val = x.val := (hf u x).symm.trans (congrArg Subtype.val fix)
-    exact Subtype.ext (Submodule.disjoint_def.mp (perp_disjoint Q g) x.val
-      (fixed_iff.mpr h) x.property)
-  have cm : ∀ x ∈ f.range, x*v.val = v.val*x := by
-    rintro _ ⟨h,rfl⟩
-    change f h * f u = f u * f h
-    rw [← map_mul,← map_mul,show h*u = u*h from Subtype.ext (comm _ h.property)]
-  have left := image_order sz f.range v pv free cm
-  have right : Nat.card f.ker ∣ 1 := by
-    rw [← Subgroup.card_map_of_injective (K:=f.ker) C.subtype_injective]
-    apply plane_kernel det mx ir prim g ne odd pg (show finrank ℚ W + 2 = _ by omega)
-    · rintro _ ⟨x,_,rfl⟩
-      exact comm x.val x.property
-    rintro _ ⟨x,hx,rfl⟩ y hy
-    have t := hf x ⟨y,hy⟩
-    rw [MonoidHom.mem_ker.mp hx] at t
-    exact t.symm
-  rw [← f.ker.index_mul_card,index_ker]
-  simpa using Nat.mul_dvd_mul left right
-
-theorem twenty_three_test (dim : finrank ℚ V = 24)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (prim : ¬ LowRank.HasBlocks G)
-    (no : ∀ g : G, orderOf g = 23 → ∀ h : G, h*g*h⁻¹ ≠ g⁻¹)
-    (dv : 23 ∣ Nat.card G) (simple : ¬ 23^2 ∣ Nat.card G) :
-    ∃ t : ℕ, t ∣ 22 ∧ Nat.card G/23 ≡ t [MOD 23] := by
-  have : Fact (Nat.Prime 23) := ⟨by decide⟩
-  exact no_inverse_test (d:=2) rfl no dv simple
-    (plane_central (by omega) (by omega) (by decide) det mx ir prim)
-
-end LocalOrder
-namespace LocalOrder
-open FreeJordan BinaryPlane
-
-set_option maxRecDepth 22000 in
-set_option maxHeartbeats 2200000 in
-theorem rank24_arithmetic {x : ℕ} (full : 2^(24/2) * (231*x) ∣ minkowskiNumber 24)
-    (nineteen : ¬ 19 ∣ x)
-    (norm : 23 ∣ x → ¬ 23^2 ∣ x → ∃ t : ℕ, t ∣ 22 ∧ x/23 ≡ t [MOD 23]) :
-    x ≤ 2400761264475012763484160000000 := by
-  have f : x ∣ 19 * 14404567586850076580904960000000 :=
-    (Nat.dvd_div_of_mul_dvd (Nat.dvd_div_of_mul_dvd full)).trans (by decide +kernel)
-  have a : x ∣ 14404567586850076580904960000000 := remove_prime (by decide : Nat.Prime 19) nineteen f
-  by_contra! big
-  obtain ⟨k,e⟩ := a
-  have l : k < 6 := by
-    by_contra! h
-    have r := Nat.mul_le_mul_left x h
-    omega
-  have c : x = 14404567586850076580904960000000 ∨
-      x = 7202283793425038290452480000000 ∨
-      x = 4801522528950025526968320000000 ∨
-      x = 3601141896712519145226240000000 ∨
-      x = 2880913517370015316180992000000 := by
-    interval_cases k <;> omega
-  have test : ∀ i : Fin 23, i.val ∣ 22 →
-      ¬ 14404567586850076580904960000000/23 ≡ i.val [MOD 23] ∧
-      ¬ 7202283793425038290452480000000/23 ≡ i.val [MOD 23] ∧
-      ¬ 4801522528950025526968320000000/23 ≡ i.val [MOD 23] ∧
-      ¬ 3601141896712519145226240000000/23 ≡ i.val [MOD 23] ∧
-      ¬ 2880913517370015316180992000000/23 ≡ i.val [MOD 23] := by decide +kernel
-  obtain ⟨t,ht,r⟩ := norm (by rcases c with h|h|h|h|h <;> rw [h] <;> decide)
-    (by rcases c with h|h|h|h|h <;> rw [h] <;> decide)
-  have le := Nat.le_of_dvd (by decide : 0 < 22) ht
-  obtain ⟨a,b,d,e,f⟩ := test ⟨t,by omega⟩ ht
-  rcases c with h|h|h|h|h <;> rw [h] at r
-  · exact a r
-  · exact b r
-  · exact d r
-  · exact e r
-  exact f r
-
-end LocalOrder
 namespace PrimeMotion
 open Module
 variable {W : Type} [AddCommGroup W] [Module ℚ W]
@@ -8594,26 +5857,6 @@ theorem rev_18 : Perm.sign (Fin.revPerm (n:=18)) = -1 := by
     Perm.sign_swap (by decide : (8:Fin 18) ≠ 9)]
   simp
 
-theorem rev_22 : Perm.sign (Fin.revPerm (n:=22)) = -1 := by
-  have h : (Fin.revPerm (n:=22)) =
-      swap 0 21 * swap 1 20 * swap 2 19 * swap 3 18 * swap 4 17 * swap 5 16 * swap 6 15 * swap 7 14 * swap 8 13 * swap 9 12 * swap 10 11 := by
-    apply Equiv.ext
-    intro i
-    fin_cases i <;> rfl
-  rw [h,map_mul,map_mul,map_mul,map_mul,map_mul,map_mul,map_mul,map_mul,map_mul,map_mul,
-    Perm.sign_swap (by decide : (0:Fin 22) ≠ 21),
-    Perm.sign_swap (by decide : (1:Fin 22) ≠ 20),
-    Perm.sign_swap (by decide : (2:Fin 22) ≠ 19),
-    Perm.sign_swap (by decide : (3:Fin 22) ≠ 18),
-    Perm.sign_swap (by decide : (4:Fin 22) ≠ 17),
-    Perm.sign_swap (by decide : (5:Fin 22) ≠ 16),
-    Perm.sign_swap (by decide : (6:Fin 22) ≠ 15),
-    Perm.sign_swap (by decide : (7:Fin 22) ≠ 14),
-    Perm.sign_swap (by decide : (8:Fin 22) ≠ 13),
-    Perm.sign_swap (by decide : (9:Fin 22) ≠ 12),
-    Perm.sign_swap (by decide : (10:Fin 22) ≠ 11)]
-  simp
-
 variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
   {p : ℕ} [pr : Fact p.Prime]
 
@@ -8773,98 +6016,6 @@ theorem no_reversing (Q : Shell G n) (g : G) (odd : p ≠ 2) (pow : g.val^p = 1)
     exact Q.L.add_mem (lift z hz) hx.1
   have mem := onto_symmetry Q H form ok mx ir
   exact mirror_det b (neg d eq) (da.symm.trans (det _ mem))
-
-end PrimeMotion
-namespace PrimeMotion
-open Module Shortest BinaryPlane
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} {n p : ℕ} [pr : Fact p.Prime]
-
-theorem inversion_square (Q : Shell G n) (g h : G)
-    (pow : g.val^p = 1) (dim : finrank ℚ (moved g.val) = p-1)
-    (stable : ∀ w ∈ moved g.val, h.val w ∈ moved g.val)
-    (rev : ∀ x, g.val (h.val (g.val x)) = h.val x)
-    (w : moved g.val) : h.val (h.val w.val) = w.val := by
-  have act (k : ℕ) (x : V) : (g.val^k) (h.val ((g.val^k) x)) = h.val x := by
-    induction k with
-    | zero => rfl
-    | succ k ih =>
-      rw [pow_succ]
-      change (g.val^k) (g.val (h.val ((g.val^k) (g.val x)))) = h.val x
-      rw [show (g.val^k) (g.val x) = g.val ((g.val^k) x) by
-        change (g.val^k * g.val) x = (g.val * g.val^k) x
-        rw [← pow_succ,← pow_succ'],rev,ih]
-  have self (y z : moved g.val) : Q.B (h.val y.val) z.val = Q.B y.val (h.val z.val) := by
-    by_cases ny : y = 0
-    · simp [ny]
-    obtain ⟨d,b,_,label⟩ := orbit_basis pow dim y ny
-    have a (i : Fin d) : Q.B (h.val y.val) (b i).val = Q.B y.val (h.val (b i).val) := by
-      have e := Q.inv (g^(i.val+1)) (h.val (b i).val) y.val
-      rw [Subgroup.coe_pow,label,act] at e
-      rw [label,e,Q.symm]
-    rw [← b.sum_repr z]
-    simp only [map_sum,map_smul,Submodule.coe_sum,Submodule.coe_smul_of_tower,a]
-  let y : moved g.val := ⟨h.val w.val,stable _ w.property⟩
-  let d : moved g.val := ⟨h.val y.val,stable _ y.property⟩ - w
-  have e : Q.B (h.val y.val) d.val = Q.B w.val d.val := (self y d).trans (Q.inv h _ _)
-  have z : Q.B d.val d.val = 0 := by
-    change Q.B (h.val y.val - w.val) d.val = 0
-    rw [map_sub,LinearMap.sub_apply,e,sub_self]
-  by_contra ne
-  exact (Q.positive d.val (sub_ne_zero.mpr ne)).ne' z
-
-omit [FiniteDimensional ℚ V] in
-theorem inversion_invariant (g h : G) (inv : h*g*h⁻¹ = g⁻¹) :
-    (∀ x, g.val (h.val (g.val x)) = h.val x) ∧
-    (∀ w ∈ moved g.val, h.val w ∈ moved g.val) ∧
-    (∀ u ∈ fixed g.val, h.val u ∈ fixed g.val) := by
-  have e := mul_inv_eq_iff_eq_mul.mp inv
-  have b : g * (h*g) = h := by rw [e,mul_inv_cancel_left]
-  have rev (x : V) : g.val (h.val (g.val x)) = h.val x :=
-    congrArg (fun t : G => t.val x) b
-  refine ⟨rev,?_,?_⟩
-  · rintro _ ⟨x,rfl⟩
-    change h.val (x - g.val x) ∈ _
-    rw [map_sub]
-    have t := moved_mem g.val (-(h.val (g.val x)))
-    rwa [map_neg,rev,neg_sub_neg] at t
-  intro u hu
-  exact fixed_iff.mpr (by simpa only [fixed_iff.mp hu] using rev u)
-
-end PrimeMotion
-namespace PrimeMotion
-open Module Shortest BinaryPlane LocalOrder
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-theorem no_inversion_23 (dim : finrank ℚ V = 24)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (g : G) (ord : orderOf g = 23) (h : G) : h*g*h⁻¹ ≠ g⁻¹ := by
-  have : Fact (Nat.Prime 23) := ⟨by decide⟩
-  intro inv
-  obtain ⟨pg,ng⟩ := orderOf_eq_prime_iff.mp ord
-  have pow : g.val^23 = 1 := congrArg G.subtype pg
-  have size := prime_rank pow (fun e => ng (Subtype.ext e)) (by omega)
-  obtain ⟨Q⟩ := exists_shell dim (by decide) G
-  obtain ⟨rev,mv,fx⟩ := inversion_invariant g h inv
-  obtain ⟨J,fin,full,stable,proj,lift,pres⟩ := projected Q ir g
-  let T := h.val.toLinearMap.restrict mv
-  exact no_reversing Q g (by decide : 23 ≠ 2) pow size
-    (fun d u => by rw [show d = 22 by omega];exact rev_22)
-    det mx ir J full stable proj lift T
-    (fun w => Subtype.ext (inversion_square Q g h pow size mv rev w))
-    (fun v hv => pres h fx _ hv _ rfl) (fun v => Subtype.ext (rev v.val))
-
-theorem rank24_without_19 (dim : finrank ℚ V = 24)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (prim : ¬ LowRank.HasBlocks G)
-    (nineteen : ¬ 19 ∣ Nat.card G) : Nat.card G ≤ 2400761264475012763484160000000 :=
-  rank24_arithmetic (Paired.uniform_dvd dim (by decide) G det mx ir) nineteen
-    (twenty_three_test dim det mx ir prim (no_inversion_23 dim det mx ir))
 
 end PrimeMotion
 end
@@ -9933,489 +7084,6 @@ theorem automatic_reversal {K : Type} [Field K] [NumberField K]
     _ = _ := by rw [one,one_mul]
 
 end PrimeMotion
-namespace Shortest
-open Module LowRank FreeJordan PrimeMotion LocalOrder
-open SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-theorem no_nineteen (dim : finrank ℚ V < 36) (pos : 0 < finrank ℚ V)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    ¬ 19 ∣ Nat.card G := by
-  have : Fact (Nat.Prime 19) := ⟨by decide⟩
-  intro dv
-  obtain ⟨g,ord⟩ := exists_prime_orderOf_dvd_card' 19 dv
-  obtain ⟨pg,ng⟩ := orderOf_eq_prime_iff.mp ord
-  have pow : g.val^19 = 1 := congrArg G.subtype pg
-  have size := prime_rank pow (fun e => ng (Subtype.ext e)) (by omega)
-  obtain ⟨Q⟩ := exists_shell rfl pos G
-  obtain ⟨L,fin,full,stable,proj,lift,_⟩ := projected Q ir g
-  let K := CyclotomicField 19 ℚ
-  have : IsCyclotomicExtension {19} ℚ K := CyclotomicField.isCyclotomicExtension 19 ℚ
-  have : NumberField K := IsCyclotomicExtension.numberField {19} ℚ K
-  obtain ⟨T,sq,act,anti⟩ := automatic_reversal (K:=K) g.val pow size L stable
-  exact no_reversing Q g (by decide : 19 ≠ 2) pow size
-    (fun d u => by rw [show d = 18 by omega];exact rev_18)
-    det mx ir L full stable proj lift T sq act anti
-
-theorem rank_twenty_four_bound (dim : finrank ℚ V = 24)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (prim : ¬ HasBlocks G) :
-    Nat.card G ≤ 2400761264475012763484160000000 :=
-  rank24_without_19 dim det mx ir prim (no_nineteen (by omega) (by omega) det mx ir)
-
-end Shortest
-end
-
-/- DirectFour -/
-section
-namespace Paired
-open Shortest PrimeMotion Module FreeJordan SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V] {n : ℕ}
-
-theorem short_dvd (dim : finrank ℚ V = n) (lo : 3 ≤ n)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) [Finite G] (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    2^(n/2) * (3 * Nat.card G) ∣ minkowskiNumber n := by
-  apply TraceGap.assembly (Nat.mul_pos (by positivity) (Nat.mul_pos (by decide) Nat.card_pos))
-  intro p pr
-  rw [Nat.factorization_mul (by positivity) (Nat.mul_pos (by decide) Nat.card_pos).ne',
-    Finsupp.add_apply,Nat.factorization_mul (by decide) Nat.card_pos.ne',Finsupp.add_apply]
-  by_cases even : p = 2
-  · subst p
-    rw [Nat.factorization_pow_self Nat.prime_two,show (Nat.factorization 3) 2 = 0 by decide +kernel,
-      zero_add,← extra_two]
-    exact Nat.add_le_add_left (two_part dim (by omega) (Coupled.avoid det mx ir)) _
-  have ne : ¬ p ∣ 2^(n/2) := fun d => even ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_two).mp
-    (pr.dvd_of_dvd_pow d))
-  rw [Nat.factorization_eq_zero_of_not_dvd ne,zero_add,add_comm]
-  by_cases a : p = 3
-  · subst p
-    rw [show (Nat.factorization 3) 3 = (Nat.factorial 3).factorization 3 by decide +kernel]
-    exact TraceGap.motion_bound dim pr (by omega) (fun g pg ng =>
-      third_gap g pg (no_third_plane G det mx ir g pg ng))
-  rw [Nat.factorization_eq_zero_of_not_dvd (fun d => a ((Nat.prime_dvd_prime_iff_eq
-    pr Nat.prime_three).mp d)),add_zero]
-  exact minkowski dim (by omega) G pr
-
-end Paired
-namespace Shortest
-open Module LowRank FreeJordan PrimeMotion LocalOrder BinaryPlane
-open SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-theorem lack_seven (sm : finrank ℚ V < 12)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    ¬ 7 ∣ Nat.card G := by
-  have : Fact (Nat.Prime 7) := ⟨Nat.prime_seven⟩
-  intro dv
-  obtain ⟨g,ord⟩ := exists_prime_orderOf_dvd_card' 7 dv
-  obtain ⟨pg,ng⟩ := orderOf_eq_prime_iff.mp ord
-  exact sm.not_ge ((seven_motion det mx ir g pg ng).trans (moved g.val).finrank_le)
-
-theorem direct_four (dim : finrank ℚ V = 4)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    Nat.card G ≤ 240 := by
-  have a := Paired.short_dvd dim (by decide) G det mx ir
-  have d : Nat.card G ∣ 480 :=
-    (Nat.dvd_div_of_mul_dvd (Nat.dvd_div_of_mul_dvd a)).trans (by decide +kernel)
-  by_contra! big
-  obtain ⟨k,e⟩ := d
-  have lt : k < 2 := by
-    by_contra! u
-    have := Nat.mul_le_mul_left (Nat.card G) u
-    omega
-  have sz : Nat.card G = 480 := by interval_cases k <;> omega
-  have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
-  have : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
-  obtain ⟨u,ord⟩ := exists_prime_orderOf_dvd_card' 3 (show 3 ∣ Nat.card G by rw [sz];decide)
-  obtain ⟨p,n⟩ := orderOf_eq_prime_iff.mp ord
-  have free := free_of_moved dim (show 4 ≤ finrank ℚ (moved u.val) from
-    Paired.third_gap u p (no_third_plane G det mx ir u p n))
-  obtain ⟨v,q,f⟩ := TraceGap.force_free dim Nat.prime_five (k:=1) rfl (by decide)
-    (TraceGap.zero_gap Nat.prime_five) (a:=1) (by decide +kernel) (by rw [sz];decide)
-  obtain ⟨i,j,l,r,s⟩ := SquareClass.compatible dim (by decide) (by decide) (by decide)
-    u v p q free f
-  rw [show i = 2 by omega,show j = 1 by omega] at s
-  exact (by decide +kernel : ¬ IsSquare (3^2 * 5^1 : ℕ)) s
-
-end Shortest
-end
-
-/- DirectSix -/
-section
-namespace LocalOrder
-open Subgroup
-
-theorem normalizer_even_test {G : Type} [Group G] [Finite G] {p d : ℕ} [pr : Fact p.Prime]
-    (even : ∃ z ∈ center G, orderOf z = 2) (odd : Odd p)
-    (dv : p ∣ Nat.card G) (simple : ¬ p^2 ∣ Nat.card G)
-    (control : ∀ g : G, orderOf g = p → ∀ C : Subgroup G, g ∈ C →
-      (∀ x ∈ C, x * g = g * x) → Nat.card C ∣ p * d) :
-    ∃ t : ℕ, t ∣ d*(p-1) ∧ 2 ∣ t ∧ Nat.card G/p ≡ t [MOD p] := by
-  obtain ⟨P⟩ := Sylow.nonempty (p:=p) (G:=G)
-  have e : (Nat.card G).factorization p = 1 := by
-    have iff (k : ℕ) : p^k ∣ Nat.card G ↔ k ≤ (Nat.card G).factorization p := (Nat.Prime.pow_dvd_iff_le_factorization pr.out
-      (Nat.card_pos (α:=G)).ne')
-    have one := (iff 1).mp (by rw [pow_one];exact dv)
-    have two := mt (iff 2).mpr simple
-    omega
-  let S : Subgroup G := P.toSubgroup
-  have sz : Nat.card S = p := by rw [show Nat.card S = _ from P.card_eq_multiplicity,e,pow_one]
-  let N := normalizer (S : Set G)
-  let U := S.subgroupOf N
-  have le : S ≤ N := le_normalizer
-  have usz : Nat.card U = p := (Nat.card_congr (subgroupOfEquivOfLe le).toEquiv).trans sz
-  have : U.Normal := normal_subgroupOf_of_le_normalizer le_rfl
-  have : IsCyclic U := isCyclic_of_prime_card usz
-  let f := MulAut.conjNormal (H:=U)
-  let C := f.ker.map N.subtype
-  obtain ⟨g,ord⟩ := exists_prime_orderOf_dvd_card' p (show p ∣ Nat.card U by rw [usz])
-  have og : orderOf g.val.val = p := by rw [Subgroup.orderOf_coe,Subgroup.orderOf_coe,ord]
-  have mem : g.val.val ∈ C := by
-    refine ⟨g.val,MonoidHom.mem_ker.mpr ?_,rfl⟩
-    ext h
-    have t : g*h = h*g := (IsCyclic.isMulCommutative (α:=U)).is_comm.comm g h
-    have m := congrArg U.subtype t
-    change g.val * h.val = h.val * g.val at m
-    apply congrArg Subtype.val
-    change g.val * h.val * g.val⁻¹ = h.val
-    rw [m,mul_inv_cancel_right]
-  have comm : ∀ x ∈ C, x * g.val.val = g.val.val * x := by
-    rintro _ ⟨x,hx,rfl⟩
-    have h : f x = 1 := MonoidHom.mem_ker.mp hx
-    have i : x*g.val*x⁻¹ = g.val := congrArg (fun t : MulAut U => (t g).val) h
-    exact congrArg N.subtype (mul_inv_eq_iff_eq_mul.mp i)
-  have cd := control _ og C mem comm
-  rw [show Nat.card C = Nat.card f.ker from Subgroup.card_map_of_injective N.subtype_injective] at cd
-  have nd : Nat.card N ∣ p * (d * (p-1)) := by
-    rw [← f.ker.card_mul_index,index_ker,← mul_assoc]
-    apply Nat.mul_dvd_mul cd
-    have z := Subgroup.card_subgroup_dvd_card f.range
-    rwa [IsCyclic.card_mulAut,usz,Nat.totient_prime pr.out] at z
-  have pn : p ∣ Nat.card N := usz ▸ Subgroup.card_subgroup_dvd_card U
-  obtain ⟨t,ht⟩ := pn
-  refine ⟨t,(Nat.mul_dvd_mul_iff_left pr.out.pos).mp (ht ▸ nd),?_⟩
-  have nt : 2 ∣ t := by
-    obtain ⟨z,memz,order⟩ := even
-    have zn : z ∈ N := by
-      apply mem_normalizer_iff.mpr
-      intro x
-      rw [← mem_center_iff.mp memz x,mul_inv_cancel_right]
-    have nz := N.orderOf_dvd_natCard zn
-    rw [order,ht] at nz
-    exact (Nat.prime_two.dvd_mul.mp nz).resolve_left (by
-      rintro ⟨i,h⟩
-      obtain ⟨k,hk⟩ := odd
-      omega)
-  refine ⟨nt,?_⟩
-  have count : N.index ≡ 1 [MOD p] := by
-    rw [show N.index = _ from P.card_eq_index_normalizer.symm]
-    exact card_sylow_modEq_one p G
-  rw [← N.card_mul_index,ht,mul_assoc,Nat.mul_div_cancel_left _ pr.out.pos]
-  simpa using count.mul_left t
-
-end LocalOrder
-namespace Shortest
-open Module LowRank FreeJordan PrimeMotion LocalOrder BinaryPlane Subgroup
-open SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-theorem central_negative (pos : 0 < finrank ℚ V)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    ∃ z ∈ center G, orderOf z = 2 := by
-  obtain ⟨Q⟩ := exists_shell rfl pos G
-  obtain ⟨v,hv⟩ := Q.nonempty
-  let t : V ≃ₗ[ℚ] V :=
-    { toFun := fun x => -x
-      invFun := fun x => -x
-      left_inv := neg_neg
-      right_inv := neg_neg
-      map_add' := fun _ _ => neg_add _ _
-      map_smul' := by intros;simp }
-  have mem : t ∈ G := by
-    have e := full_symmetries G mx ir Q.finite ⟨v,hv,Q.ne hv⟩ (fun k _ => Q.act k)
-    rw [e]
-    exact symmetry Q.finite fun _ h => Q.neg_mem h
-  let z : G := ⟨t,mem⟩
-  refine ⟨z,mem_center_iff.mpr ?_,orderOf_eq_prime ?_ ?_⟩
-  · intro g
-    exact Subtype.ext (LinearEquiv.ext fun x => map_neg g.val x)
-  · exact Subtype.ext (LinearEquiv.ext fun x => neg_neg x)
-  intro h
-  have e : -v = v := congrArg (fun a : G => a.val v) h
-  have f : (2:ℚ) • v = 0 := by rw [two_smul,← neg_eq_iff_add_eq_zero];exact e
-  exact Q.ne hv ((smul_eq_zero.mp f).resolve_left (by norm_num))
-
-theorem direct_six (dim : finrank ℚ V = 6)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (prim : ¬ HasBlocks G) : Nat.card G ≤ 8640 := by
-  have a := Paired.short_dvd dim (by decide) G det mx ir
-  have d : Nat.card G ∣ 17280 := remove_prime Nat.prime_seven
-    (lack_seven (by omega) det mx ir)
-    ((Nat.dvd_div_of_mul_dvd (Nat.dvd_div_of_mul_dvd a)).trans (by decide +kernel))
-  by_contra! big
-  obtain ⟨k,e⟩ := d
-  have lt : k < 2 := by
-    by_contra! u
-    have := Nat.mul_le_mul_left (Nat.card G) u
-    omega
-  have sz : Nat.card G = 17280 := by interval_cases k <;> omega
-  have : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
-  obtain ⟨t,ht,ev,r⟩ := normalizer_even_test (p:=5) (d:=2)
-    (central_negative (by omega) mx ir) (by decide)
-    (by rw [sz];decide) (by rw [sz];decide)
-    (plane_central (by omega) (by omega) (by decide) det mx ir prim)
-  rw [sz] at r
-  have lo := Nat.le_of_dvd (by decide : 0 < 2*(5-1)) ht
-  have test : ∀ i : Fin 9, i.val ∣ 8 → 2 ∣ i.val → ¬ 17280/5 ≡ i.val [MOD 5] :=
-    by decide +kernel
-  exact test ⟨t,by omega⟩ ht ev r
-
-end Shortest
-end
-
-/- DirectTwelve -/
-section
-namespace Shortest
-open Module LowRank FreeJordan PrimeMotion LocalOrder BinaryPlane
-open SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 2000000 in
-theorem direct_twelve (dim : finrank ℚ V = 12)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    Nat.card G ≤ 407586816000 := by
-  have d : Nat.card G ∣ 1630347264000 := (Nat.dvd_div_of_mul_dvd
-    (Nat.dvd_div_of_mul_dvd (Paired.uniform_dvd dim (by decide) G det mx ir))).trans
-      (by decide +kernel)
-  by_contra! big
-  obtain ⟨k,e⟩ := d
-  have lt : k < 4 := by
-    by_contra! u
-    have := Nat.mul_le_mul_left (Nat.card G) u
-    omega
-  have a : 3^6 ∣ Nat.card G ∧ 13^1 ∣ Nat.card G := by
-    interval_cases k <;> omega
-  have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
-  have : Fact (Nat.Prime 13) := ⟨(by decide : Nat.Prime 13)⟩
-  have gap : TraceGap.PrimeGap G 3 3 := TraceGap.motion_gap Nat.prime_three (fun g pg ng =>
-    Paired.third_gap g pg (no_third_plane G det mx ir g pg ng))
-  obtain ⟨g,pg,fg⟩ := TraceGap.force_free dim Nat.prime_three (k:=6) rfl (by decide) gap
-    (by decide +kernel) a.1
-  obtain ⟨h,ph,fh⟩ := TraceGap.force_free dim (by decide : Nat.Prime 13) (k:=1) rfl (by decide)
-    (TraceGap.zero_gap (by decide : Nat.Prime 13)) (by decide +kernel) a.2
-  obtain ⟨i,j,ei,ej,s⟩ := SquareClass.compatible dim (by decide) (by decide) (by decide)
-    g h pg ph fg fh
-  rw [show i = 6 by omega,show j = 1 by omega] at s
-  exact (by decide +kernel : ¬ IsSquare (3^6 * 13^1 : ℕ)) s
-
-end Shortest
-end
-
-/- DirectTwenty -/
-section
-namespace Shortest
-open Module LowRank FreeJordan PrimeMotion LocalOrder BinaryPlane
-open SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 2000000 in
-theorem direct_twenty (dim : finrank ℚ V = 20)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤) :
-    Nat.card G ≤ 398278863485927424000000 := by
-  have a := Paired.uniform_dvd dim (by decide) G det mx ir
-  have dv : Nat.card G ∣ 796557726971854848000000 := remove_prime
-    (by decide : Nat.Prime 19) (no_nineteen (by omega) (by omega) det mx ir)
-    ((Nat.dvd_div_of_mul_dvd (Nat.dvd_div_of_mul_dvd a)).trans (by decide +kernel))
-  by_contra! big
-  obtain ⟨k,e⟩ := dv
-  have lt : k < 2 := by
-    by_contra! u
-    have := Nat.mul_le_mul_left (Nat.card G) u
-    omega
-  have sz : Nat.card G = 796557726971854848000000 := by interval_cases k <;> omega
-  have d : 5^5 ∣ Nat.card G := by rw [sz];decide +kernel
-  have z : 11 ∣ Nat.card G := by rw [sz];decide +kernel
-  have : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
-  have : Fact (Nat.Prime 11) := ⟨Nat.prime_eleven⟩
-  obtain ⟨h,pow,free⟩ := TraceGap.force_free dim Nat.prime_five (k:=5) rfl (by decide)
-    (TraceGap.zero_gap Nat.prime_five) (by decide +kernel) d
-  obtain ⟨g,ord⟩ := exists_prime_orderOf_dvd_card' 11 z
-  have pg : g^11 = 1 := by rw [← ord,pow_orderOf_eq_one]
-  have ne : g ≠ 1 := by intro e;rw [e,orderOf_one] at ord;omega
-  have fg := free_of_moved dim (eleven_motion det mx ir g pg ne)
-  obtain ⟨a,b,ea,eb,s⟩ := SquareClass.compatible dim (by decide) (by decide) (by decide)
-    g h pg pow fg free
-  rw [show a = 2 by omega,show b = 5 by omega] at s
-  exact (by decide +kernel : ¬ IsSquare (11^2 * 5^5 : ℕ)) s
-
-end Shortest
-end
-
-/- DirectPrimitive -/
-section
-namespace Shortest
-open Module LowRank FreeJordan PrimeMotion LocalOrder BinaryPlane
-open SongBlocks
-variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 4000000 in
-theorem regular_case {n x : ℕ} (ev : Even n) (lo : 14 ≤ n) (hi : n ≤ 30)
-    (twenty : n ≠ 20) (special : n ≠ 24)
-    (a : 2^(n/2) * (231 * x) ∣ minkowskiNumber n)
-    (b : ¬ 19 ∣ x) : 4 * x ≤ 2^n * n.factorial := by
-  have c := Nat.dvd_div_of_mul_dvd (Nat.dvd_div_of_mul_dvd a)
-  have rem (t : ℕ) (d : minkowskiNumber n / 2^(n/2) / 231 ∣ 19*t) : x ∣ t :=
-    remove_prime (by decide : Nat.Prime 19) b (c.trans d)
-  have cases : n=14 ∨ n=16 ∨ n=18 ∨ n=22 ∨ n=26 ∨ n=28 ∨ n=30 := by
-    obtain ⟨k,h⟩ := ev
-    omega
-  rcases cases with rfl|rfl|rfl|rfl|rfl|rfl|rfl
-  · have d : x ∣ 19564167168000 := c.trans (by decide +kernel)
-    exact (Nat.mul_le_mul_left 4 (Nat.le_of_dvd (by decide) d)).trans (by decide +kernel)
-  · have d : x ∣ 159643604090880000 := c.trans (by decide +kernel)
-    exact (Nat.mul_le_mul_left 4 (Nat.le_of_dvd (by decide) d)).trans (by decide +kernel)
-  · have d : x ∣ 120690564692705280000 := rem _ (by decide +kernel)
-    exact (Nat.mul_le_mul_left 4 (Nat.le_of_dvd (by decide) d)).trans (by decide +kernel)
-  · have d : x ∣ 219849932644231938048000000 := rem _ (by decide +kernel)
-    exact (Nat.mul_le_mul_left 4 (Nat.le_of_dvd (by decide) d)).trans (by decide +kernel)
-  · have d : x ∣ 172854811042200918970859520000000 := rem _ (by decide +kernel)
-    exact (Nat.mul_le_mul_left 4 (Nat.le_of_dvd (by decide) d)).trans (by decide +kernel)
-  · have d : x ∣ 601534742426859198018591129600000000 := rem _ (by decide +kernel)
-    exact (Nat.mul_le_mul_left 4 (Nat.le_of_dvd (by decide) d)).trans (by decide +kernel)
-  · have d : x ∣ 51691083486224864604133572948787200000000 := rem _ (by decide +kernel)
-    exact (Nat.mul_le_mul_left 4 (Nat.le_of_dvd (by decide) d)).trans (by decide +kernel)
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 2000000 in
-theorem direct_primitive (ev : Even (finrank ℚ V)) (lo : 4 ≤ finrank ℚ V)
-    (hi : finrank ℚ V ≤ 31)
-    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K)
-    (ir : ∀ U : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ U, g x ∈ U) → U = ⊥ ∨ U = ⊤)
-    (prim : ¬ HasBlocks G) :
-    ∃ K : Subgroup (V ≃ₗ[ℚ] V), Finite K ∧ 4 * Nat.card G ≤ Nat.card K := by
-  by_cases four : finrank ℚ V = 4
-  · obtain ⟨K,f,lb⟩ := comparison_group four
-    have u := direct_four four det mx ir
-    exact ⟨K,f,by omega⟩
-  by_cases eight : finrank ℚ V = 8
-  · obtain ⟨K,f,lb⟩ := comparison_eight eight
-    have a := Paired.short_dvd eight (by decide) G det mx ir
-    have d : Nat.card G ∣ 4147200 := remove_prime Nat.prime_seven
-      (lack_seven (by omega) det mx ir)
-      ((Nat.dvd_div_of_mul_dvd (Nat.dvd_div_of_mul_dvd a)).trans (by decide +kernel))
-    have u := Nat.le_of_dvd (by decide) d
-    exact ⟨K,f,by omega⟩
-  obtain ⟨K,hK,sz⟩ := signed (finrank ℚ V)
-  obtain ⟨E,_⟩ := coordinates (rfl : finrank ℚ V = finrank ℚ V)
-  let iso := K.equivMapOfInjective E.toMonoidHom E.injective
-  refine ⟨_,Finite.of_equiv _ iso.toEquiv,?_⟩
-  rw [← Nat.card_congr iso.toEquiv,sz]
-  by_cases six : finrank ℚ V = 6
-  · rw [six]
-    exact (Nat.mul_le_mul_left 4 (direct_six six det mx ir prim)).trans (by decide +kernel)
-  by_cases ten : finrank ℚ V = 10
-  · have a := Paired.short_dvd ten (by decide) G det mx ir
-    have d : Nat.card G ∣ 547430400 := remove_prime Nat.prime_seven
-      (lack_seven (by omega) det mx ir)
-      ((Nat.dvd_div_of_mul_dvd (Nat.dvd_div_of_mul_dvd a)).trans (by decide +kernel))
-    rw [ten]
-    exact (Nat.mul_le_mul_left 4 (Nat.le_of_dvd (by decide) d)).trans (by decide +kernel)
-  by_cases twelve : finrank ℚ V = 12
-  · rw [twelve]
-    exact (Nat.mul_le_mul_left 4 (direct_twelve twelve det mx ir)).trans (by decide +kernel)
-  by_cases twenty : finrank ℚ V = 20
-  · rw [twenty]
-    exact (Nat.mul_le_mul_left 4 (direct_twenty twenty det mx ir)).trans (by decide +kernel)
-  by_cases special : finrank ℚ V = 24
-  · rw [special]
-    exact (Nat.mul_le_mul_left 4 (rank_twenty_four_bound special det mx ir prim)).trans
-      (by decide +kernel)
-  have h : 14 ≤ finrank ℚ V ∧ finrank ℚ V ≤ 30 := by obtain ⟨k,h⟩ := ev; omega
-  exact regular_case ev h.1 h.2 twenty special (Paired.uniform_dvd rfl (by omega) G det mx ir)
-    (no_nineteen (by omega) (by omega) det mx ir)
-
-end Shortest
-end
-
-/- DirectEnd — Finish the comparison below rank 32. -/
-section
-namespace LowRank
-open SongBlocks
-
-theorem direct_low_gap (d : ℕ) (hi : d ≤ 31)
-    (ih : ∀ u, u < d → Doubles u)
-    (V : Type) [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
-    (hd : Module.finrank ℚ V = d) (ev : Even d) (lo : 2 ≤ d)
-    (G : Subgroup (V ≃ₗ[ℚ] V)) (fG : Finite G) (det : ∀ g ∈ G, LinearEquiv.det g = 1)
-    (hmax : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K) :
-    ∃ K : Subgroup (V ≃ₗ[ℚ] V), Finite K ∧ 4 * Nat.card G ≤ Nat.card K := by
-  by_cases two : d = 2
-  · exact (rankTwo (hd.trans two) G det hmax).elim
-  by_cases ir : ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤
-  · by_cases im : HasBlocks G
-    · exact block_gap ih hd G det hmax ir im
-    exact Shortest.direct_primitive (hd.symm ▸ ev) (by obtain ⟨k,hk⟩ := ev; omega)
-      (by omega) det hmax ir im
-  push Not at ir
-  obtain ⟨P,hP,ne,nt⟩ := ir
-  have hp := Submodule.finrank_lt nt
-  refine split_case G det hmax P hP
-    (ih (Module.finrank ℚ P) (by omega) P rfl (Submodule.one_le_finrank_iff.mpr ne)) ?_
-  intro Q hQ
-  have hdim := Submodule.finrank_add_eq_of_isCompl hQ
-  have hne := Submodule.one_le_finrank_iff.mpr ne
-  exact ih (Module.finrank ℚ Q) (by omega) Q rfl (by omega)
-
-theorem direct_low_doubles (d : ℕ) (hi : d ≤ 31) : Doubles d := by
-  induction d using Nat.strong_induction_on with
-  | h d ih =>
-    intro V _ _ _ hd lo G fG det
-    rcases Nat.even_or_odd d with ev|od
-    · have hlo : 2 ≤ d := by obtain ⟨k,hk⟩ := ev; omega
-      by_cases hmax : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K
-      · obtain ⟨K,hK,hc⟩ := direct_low_gap d hi (fun u h => ih u h (by omega))
-          V hd ev hlo G fG det hmax
-        exact ⟨K,hK,by omega⟩
-      · push Not at hmax
-        obtain ⟨K,hK,hsub,hne⟩ := hmax
-        exact ⟨K,hK,proper_double (lt_of_le_of_ne hsub hne)⟩
-    · apply from_matrix hd _ G det
-      intro A hA
-      obtain ⟨K,hK,e⟩ := SongDeterminant.double od A
-      exact ⟨K,hK,e.ge⟩
-
-theorem direct_low : H1 := by
-  intro V _ _ _ ev lo hi G fG det mx _
-  exact direct_low_gap _ hi (fun u _ => direct_low_doubles u (by omega)) V rfl ev lo G fG det mx
-
-end LowRank
 end
 
 /- RootBlocks -/
@@ -11402,7 +8070,7 @@ end
 /- SquareRank -/
 section
 namespace RootGeometry
-open Module Shortest PrimeMotion RationalJordan LocalOrder FreeJordan BinaryPlane Subgroup
+open Module Shortest PrimeMotion RationalJordan FreeJordan BinaryPlane Subgroup
 open SongBlocks
 variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
   {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G] {n : ℕ}
@@ -11936,7 +8604,7 @@ end
 /- MotionNineteen -/
 section
 namespace MaskEstimate
-open Module Shortest PrimeMotion LocalOrder RationalJordan
+open Module Shortest PrimeMotion RationalJordan
 variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
     {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
 
@@ -12234,31 +8902,77 @@ theorem bound72 (dim : finrank ℚ V = 72) (h : Fits 72 (gain 72 * Nat.card G)) 
 end DirectOrder
 end
 
-/- SignedTable -/
+/- UniformSmall — The discriminants in dimensions four and twelve. -/
+section
+namespace DirectOrder
+open Module FreeJordan TraceGap Shortest
+variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
+  {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
+
+theorem bound4 (dim : finrank ℚ V = 4) (h : Fits 4 (gain 4 * Nat.card G))
+    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
+    (mx : RationalJordan.Full G) (ir : RootGeometry.Irred G) :
+    2 * Nat.card G ≤ 2^4 * Nat.factorial 4 := by
+  have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
+  have : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
+  by_cases t : 3^1 ∣ Nat.card G
+  · have e : ¬ 5^1 ∣ Nat.card G := by
+      intro f
+      have gap : PrimeGap G 3 3 := motion_gap Nat.prime_three (fun g pg ng =>
+        Paired.third_gap g pg (no_third_plane G det mx ir g pg ng))
+      obtain ⟨g,pg,fg⟩ := force_free dim Nat.prime_three (k:=2) rfl (by decide)
+        gap (by decide +kernel) t
+      obtain ⟨u,pu,fu⟩ := force_free dim Nat.prime_five (k:=1) rfl (by decide)
+        (zero_gap Nat.prime_five) (by decide +kernel) f
+      obtain ⟨i,j,ei,ej,s⟩ := SquareClass.compatible dim (by decide) (by decide) (by decide)
+        g u pg pu fg fu
+      rw [show i = 2 by omega,show j = 1 by omega] at s
+      exact (by decide +kernel : ¬ IsSquare (3^2 * 5^1 : ℕ)) s
+    exact (h.fall (p:=5) (k:=1) Nat.card_pos (gain_pos _) rfl (by decide +kernel) e).finish
+      (by decide) Nat.card_pos (by decide) (by decide +kernel)
+  exact (h.absorb Nat.card_pos (gain_pos _) Nat.prime_three t
+    (by decide +kernel)).finish (by decide) Nat.card_pos (by decide) (by decide +kernel)
+
+theorem bound12 (dim : finrank ℚ V = 12) (h : Fits 12 (gain 12 * Nat.card G)) :
+    2 * Nat.card G ≤ 2^12 * Nat.factorial 12 := by
+  have : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
+  have : Fact (Nat.Prime 13) := ⟨by decide⟩
+  exact pair_test (p:=5) (q:=13) (k:=3) (j:=1) dim (by decide) (by decide) h
+    (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+end DirectOrder
+end
+
+/- UniformTable -/
 section
 namespace DirectOrder
 open Module FreeJordan TraceGap
 variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
   {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G]
 
-def check_pair (m : ℕ) : Bool :=
-  decide (m < 16 ∨ 2*m = 48 ∨ 2*m = 60 ∨ 2*m = 72 ∨ 2*m = 84 ∨ 2*m = 180 ∨
+def test_degree (m : ℕ) : Bool :=
+  decide (m = 0 ∨ 2*m = 4 ∨ 2*m = 12 ∨ 2*m = 48 ∨ 2*m = 60 ∨ 2*m = 72 ∨ 2*m = 84 ∨ 2*m = 180 ∨
     2 * fast (2*m) ≤ gain (2*m) * (2^(2*m) * (2*m).factorial))
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 24000 in
-theorem pair_table : (List.range 144).all check_pair = true := by decide +kernel
+theorem uniform_table : (List.range 144).all test_degree = true := by decide +kernel
 
-theorem short_range {n : ℕ} (dim : finrank ℚ V = n) (ev : Even n) (lo : 32 ≤ n)
-    (hi : n ≤ 286) (h : Fits n (gain n * Nat.card G)) :
+theorem short_range {n : ℕ} (dim : finrank ℚ V = n) (ev : Even n) (lo : 0 < n)
+    (hi : n ≤ 286) (h : Fits n (gain n * Nat.card G))
+    (det : ∀ g ∈ G, LinearEquiv.det g = 1)
+    (mx : RationalJordan.Full G) (ir : RootGeometry.Irred G) :
     2 * Nat.card G ≤ 2^n * n.factorial := by
   obtain ⟨m,hm⟩ := ev
   rw [←two_mul] at hm
-  have t := List.all_eq_true.mp pair_table m (List.mem_range.mpr (by omega))
-  unfold check_pair at t
+  have t := List.all_eq_true.mp uniform_table m (List.mem_range.mpr (by omega))
+  unfold test_degree at t
   rw [←hm,decide_eq_true_eq] at t
-  rcases t with l|rfl|rfl|rfl|rfl|rfl|t
+  rcases t with l|rfl|rfl|rfl|rfl|rfl|rfl|rfl|t
   · omega
+  · exact bound4 dim h det mx ir
+  · exact bound12 dim h
   · exact bound48 dim h
   · exact bound60 dim h
   · exact bound72 dim h
@@ -12796,20 +9510,20 @@ theorem middle_range {n : ℕ} (even : Even n) (lo : 286 < n) (hi : n < 8192) :
 end DirectOrder
 end
 
-/- AllSigned -/
+/- UniformAll -/
 section
 namespace DirectOrder
 open Module Shortest
 variable {V : Type} [AddCommGroup V] [Module ℚ V] [FiniteDimensional ℚ V]
   {G : Subgroup (V ≃ₗ[ℚ] V)} [Finite G] {n : ℕ}
 
-theorem signed_bound (dim : finrank ℚ V = n) (ev : Even n) (lo : 32 ≤ n)
+theorem signed_bound (dim : finrank ℚ V = n) (ev : Even n) (lo : 0 < n)
     (det : ∀ g ∈ G, LinearEquiv.det g = 1)
     (mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K) (ir : RootGeometry.Irred G) :
     2 * Nat.card G ≤ 2^n * n.factorial := by
   have h : Fits n (gain n * Nat.card G) := prime_bounds dim (by omega) det mx ir
   by_cases small : n ≤ 286
-  · exact short_range dim ev lo small h
+  · exact short_range dim ev lo small h det mx ir
   apply h.signed Nat.card_pos
   by_cases middle : n < 8192
   · exact middle_range ev (by omega) middle
@@ -12818,7 +9532,7 @@ theorem signed_bound (dim : finrank ℚ V = n) (ev : Even n) (lo : 32 ≤ n)
 end DirectOrder
 end
 
-/- DirectSong — Induction on the full dimension and the final equality. -/
+/- UniformSong — Induction on the full dimension and the final equality. -/
 section
 namespace DirectOrder
 open Matrix OMA.S_oeis_a085495 SongBlocks
@@ -12828,14 +9542,9 @@ theorem doubling (d : ℕ) : LowRank.Doubles d := by
   | h d ih =>
     intro V _ _ _ hd lo G fG det
     rcases Nat.even_or_odd d with ev|od
-    · have hlo : 2 ≤ d := by obtain ⟨k,hk⟩ := ev;omega
-      by_cases mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K
+    · by_cases mx : ∀ K : Subgroup (V ≃ₗ[ℚ] V), Finite K → G ≤ K → G = K
       · by_cases ir : ∀ P : Submodule ℚ V, (∀ g ∈ G, ∀ x ∈ P, g x ∈ P) → P = ⊥ ∨ P = ⊤
-        · by_cases hi : d ≤ 31
-          · obtain ⟨K,hK,hc⟩ := LowRank.direct_low V (hd.symm ▸ ev) (by omega)
-              (by omega) G fG det mx ir
-            exact ⟨K,hK,by omega⟩
-          have bound := signed_bound hd ev (by omega) det mx ir
+        · have bound := signed_bound hd ev lo det mx ir
           obtain ⟨K,hK,sz⟩ := signed d
           obtain ⟨E,_⟩ := coordinates hd
           let iso := K.equivMapOfInjective E.toMonoidHom E.injective
