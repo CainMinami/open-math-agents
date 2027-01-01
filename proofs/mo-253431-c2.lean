@@ -1,66 +1,46 @@
 import OMAStatements.S_mo_253431_c2
+import Mathlib
 
-namespace OMA.S_mo_253431_c2
-
-variable {n : ℕ}
-
-/-- The cover property supplied by KP at a representable stage. -/
-private def PrimeCover (D : Sieve n) : Prop :=
-  ∀ B C : Sieve n, (∀ s, D.mem s → B.mem s ∨ C.mem s) →
-    (∀ s, D.mem s → B.mem s) ∨ (∀ s, D.mem s → C.mem s)
-
-private theorem kp (A : Sieve n) : PrimeCover (neg A) := by
-  classical
-  intro B C cover
-  let r := Finset.univ.filter (fun i : Fin (n + 1) =>
-    ¬ A.mem ⟨{i}, Finset.singleton_nonempty i⟩)
-  have sub (s : Face n) (hs : (neg A).mem s) : s.val ⊆ r := by
-    intro i hi
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ i,
-      hs ⟨{i}, Finset.singleton_nonempty i⟩ (Finset.singleton_subset_iff.mpr hi)⟩
-  by_cases hr : r.Nonempty
-  · have topFace : (neg A).mem ⟨r, hr⟩ := by
-      intro t ht ha
-      obtain ⟨i, hi⟩ := t.property
-      exact (Finset.mem_filter.mp (ht hi)).2
-        (A.down (Finset.singleton_subset_iff.mpr hi) ha)
-    rcases cover _ topFace with hb | hc
-    · exact Or.inl fun s hs => B.down (sub s hs) hb
-    · exact Or.inr fun s hs => C.down (sub s hs) hc
-  · exact Or.inl fun s hs => (hr (s.property.mono (sub s hs))).elim
-
-private def missing (s : Face n) : Sieve n where
-  mem u := ¬ s.val ⊆ u.val
-  down h hu hs := hu (hs.trans h)
-
-/-- If no face contains both s and t, the two subcomplexes missing
-s and missing t form a cover. Neither can cover D alone. -/
-private theorem commonFace {D : Sieve n} (kpD : PrimeCover D)
-    (s t : Face n) (hs : D.mem s) (ht : D.mem t) :
-    ∃ u : Face n, D.mem u ∧ s.val ⊆ u.val ∧ t.val ⊆ u.val := by
-  by_contra H
-  have cover : ∀ u, D.mem u → (missing s).mem u ∨ (missing t).mem u := by
-    intro u hu
-    by_cases h : s.val ⊆ u.val
-    · exact Or.inr fun h' => H ⟨u, hu, h, h'⟩
-    · exact Or.inl h
-  rcases kpD _ _ cover with h | h
-  · exact h s hs (Finset.Subset.refl _)
-  · exact h t ht (Finset.Subset.refl _)
-
-private theorem convex_of_cover {D : Sieve n} (kpD : PrimeCover D) :
-    Convex ℝ (realization D) := by
-  rintro x ⟨hx, s, hs, xs⟩ y ⟨hy, t, ht, yt⟩ a b ha hb hab
-  obtain ⟨u, hu, su, tu⟩ := commonFace kpD s t hs ht
-  refine ⟨convex_stdSimplex ℝ _ hx hy ha hb hab, u, hu, ?_⟩
-  intro i hi
-  simp [xs i (fun h => hi (su h)), yt i (fun h => hi (tu h))]
-
-end OMA.S_mo_253431_c2
-
+namespace OMA_Helpers
 open OMA.S_mo_253431_c2
+
+/-- The realization of a negation is the face spanned by the vertices outside `A`. -/
+theorem realization_neg {n : ℕ} (A : Sieve n) :
+    realization (neg A) = {x | x ∈ stdSimplex ℝ (Fin (n + 1)) ∧
+      ∀ i, A.mem ⟨{i}, Finset.singleton_nonempty i⟩ → x i = 0} := by
+  ext x
+  constructor
+  · rintro ⟨hx, s, hs, h⟩
+    refine ⟨hx, fun i hi => h i fun his => ?_⟩
+    exact hs ⟨{i}, Finset.singleton_nonempty i⟩ (Finset.singleton_subset_iff.mpr his) hi
+  · rintro ⟨hx, h⟩
+    have hne : (Finset.univ.filter fun i => x i ≠ 0).Nonempty := by
+      by_contra hc
+      rw [Finset.not_nonempty_iff_eq_empty, Finset.filter_eq_empty_iff] at hc
+      have h0 : ∑ i, x i = 0 :=
+        Finset.sum_eq_zero fun i hi => not_not.mp (hc hi)
+      have h1 : ∑ i, x i = 1 := hx.2
+      rw [h0] at h1
+      exact zero_ne_one h1
+    refine ⟨hx, ⟨_, hne⟩, ?_, ?_⟩
+    · intro t ht hA
+      obtain ⟨i, hi⟩ := t.2
+      have h2 := h i (A.down (Finset.singleton_subset_iff.mpr hi) hA)
+      exact (Finset.mem_filter.mp (ht hi)).2 h2
+    · intro i hi
+      by_contra hc
+      exact hi (Finset.mem_filter.mpr ⟨Finset.mem_univ i, hc⟩)
+
+theorem convex_realization_neg {n : ℕ} (A : Sieve n) :
+    Convex ℝ (realization (neg A)) := by
+  rw [realization_neg]
+  intro x hx y hy a b ha hb hab
+  refine ⟨convex_stdSimplex ℝ _ hx.1 hy.1 ha hb hab, fun i hi => ?_⟩
+  simp [hx.2 i hi, hy.2 i hi]
+
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_253431_c2.main := by
   intro n A
-  have h := convex_of_cover (kp A)
-  exact ⟨h, fun hne => h.contractibleSpace hne⟩
+  exact ⟨OMA_Helpers.convex_realization_neg A,
+    fun h => (OMA_Helpers.convex_realization_neg A).contractibleSpace h⟩

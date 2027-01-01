@@ -1,317 +1,265 @@
 import OMAStatements.S_oeis_a098301_c2
 
+namespace OMA.P_oeis_a098301_c2
+
 open OMA.S_oeis_a098301_c2
 
-private def pell : ℕ → ℤ × ℤ
+/-- x + y√3 = (2 + √3)^n. -/
+private def u : ℕ → ℕ × ℕ
   | 0 => (1, 0)
-  | n + 1 => (2 * (pell n).1 + 3 * (pell n).2, (pell n).1 + 2 * (pell n).2)
+  | n + 1 => (2 * (u n).1 + 3 * (u n).2, (u n).1 + 2 * (u n).2)
 
-private abbrev X (n : ℕ) := (pell n).1
-private abbrev Y (n : ℕ) := (pell n).2
+private abbrev x (n : ℕ) : ℕ := (u n).1
+private abbrev y (n : ℕ) : ℕ := (u n).2
 
-private theorem step (n : ℕ) :
-    X (n + 1) = 2 * X n + 3 * Y n ∧ Y (n + 1) = X n + 2 * Y n :=
-  ⟨rfl, rfl⟩
+private lemma xs (n : ℕ) : x (n + 1) = 2 * x n + 3 * y n := rfl
+private lemma ys (n : ℕ) : y (n + 1) = x n + 2 * y n := rfl
 
-private theorem step2 (n : ℕ) :
-    X (n + 2) = 7 * X n + 12 * Y n ∧ Y (n + 2) = 4 * X n + 7 * Y n := by
-  obtain ⟨h, g⟩ := step n
-  obtain ⟨h', g'⟩ : X (n + 2) = 2 * X (n + 1) + 3 * Y (n + 1) ∧
-      Y (n + 2) = X (n + 1) + 2 * Y (n + 1) := step (n + 1)
-  constructor <;> omega
-
-private theorem pos (n : ℕ) : 1 ≤ X n ∧ 0 ≤ Y n := by
+private lemma pell (n : ℕ) : x n * x n = 3 * (y n * y n) + 1 := by
   induction n with
-  | zero => decide
-  | succ n ih =>
-    obtain ⟨hx, hy⟩ := ih
-    obtain ⟨h, g⟩ := step n
-    constructor <;> omega
+  | zero => rfl
+  | succ n ih => rw [xs, ys]; nlinarith
 
-private theorem norm (n : ℕ) : X n ^ 2 - 3 * Y n ^ 2 = 1 := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    obtain ⟨h, g⟩ := step n
-    change X (n + 1) ^ 2 - 3 * Y (n + 1) ^ 2 = 1
-    rw [h, g]
-    linear_combination ih
+private lemma x_pos (n : ℕ) : 0 < x n := by
+  have := pell n
+  by_contra h
+  have h0 : x n = 0 := by omega
+  rw [h0] at this
+  omega
 
-private theorem complete (x y : ℤ) (hx : 1 ≤ x) (hy : 0 ≤ y)
-    (h : x ^ 2 - 3 * y ^ 2 = 1) : ∃ n, X n = x ∧ Y n = y := by
-  by_cases hy0 : y = 0
-  · have hx0 : x = 1 := by nlinarith
-    exact ⟨0, hx0.symm, hy0.symm⟩
-  · have hxy : y < x := by
-      by_contra! hn
-      have hh := mul_nonneg (sub_nonneg.mpr hn) (show 0 ≤ y + x by omega)
-      nlinarith [sq_nonneg y]
-    have hxy' : x ≤ 2 * y := by
-      by_contra! hn
-      have hh := mul_pos (show 0 < x - 2 * y by omega)
-        (show 0 < x + 2 * y by omega)
-      have hg := mul_nonneg (show 0 ≤ y - 1 by omega) (show 0 ≤ y + 1 by omega)
+private lemma y_mono : StrictMono y := strictMono_nat_of_lt_succ fun n => by
+  rw [ys]; have := x_pos n; omega
+
+private lemma x_mono : StrictMono x := strictMono_nat_of_lt_succ fun n => by
+  rw [xs]; have := x_pos n; omega
+
+/-- Every solution of x² = 3y² + 1 is one of these. -/
+private lemma solve : ∀ b a : ℕ, a * a = 3 * (b * b) + 1 → ∃ n, a = x n ∧ b = y n := by
+  intro b
+  induction b using Nat.strong_induction_on with
+  | _ b ih =>
+    intro a h
+    rcases Nat.eq_zero_or_pos b with rfl | hb
+    · refine ⟨0, ?_, rfl⟩
+      change a = 1
       nlinarith
-    have hp : 1 ≤ 2 * x - 3 * y := by
-      by_contra! hn
-      have hh := mul_nonneg (show 0 ≤ 3 * y - 2 * x by omega)
-        (show 0 ≤ 3 * y + 2 * x by omega)
-      nlinarith [sq_nonneg y]
-    have hq : 0 ≤ 2 * y - x := by omega
-    have hn : (2 * x - 3 * y) ^ 2 - 3 * (2 * y - x) ^ 2 = 1 := by
-      linear_combination h
-    have hd : (2 * y - x).toNat < y.toNat := by omega
-    obtain ⟨n, hn1, hn2⟩ := complete (2 * x - 3 * y) (2 * y - x) hp hq hn
-    obtain ⟨h1, h2⟩ := step n
-    exact ⟨n + 1, by omega, by omega⟩
-termination_by y.toNat
+    · have h1 : b < a := by nlinarith
+      have h2 : a ≤ 2 * b := by nlinarith
+      have h3 : 3 * b ≤ 2 * a := by nlinarith
+      obtain ⟨c, hc⟩ := Nat.exists_eq_add_of_le h2
+      obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le h3
+      have e : d * d = 3 * (c * c) + 1 := by
+        zify at h hc hd ⊢
+        have hc' : (c : ℤ) = 2 * b - a := by linarith
+        have hd' : (d : ℤ) = 2 * a - 3 * b := by linarith
+        rw [hc', hd']
+        linear_combination h
+      obtain ⟨n, hn1, hn2⟩ := ih c (by omega) d e
+      refine ⟨n + 1, ?_, ?_⟩
+      · rw [xs, ← hn1, ← hn2]; omega
+      · rw [ys, ← hn1, ← hn2]; omega
 
-private theorem xmono : StrictMono X := by
-  apply strictMono_nat_of_lt_succ
-  intro n
-  obtain ⟨hx, hy⟩ := pos n
-  obtain ⟨h, _⟩ := step n
-  omega
-
-private theorem xmod (n : ℕ) : X n % 3 = if n % 2 = 0 then 1 else 2 := by
+private lemma double (n : ℕ) :
+    x (2 * n) = x n * x n + 3 * (y n * y n) ∧ y (2 * n) = 2 * (x n * y n) := by
   induction n with
-  | zero => decide
+  | zero => exact ⟨rfl, rfl⟩
   | succ n ih =>
-    obtain ⟨h, _⟩ := step n
-    change X (n + 1) % 3 = _
-    split at ih <;> split <;> omega
+    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by ring]
+    constructor
+    · rw [xs (2 * n + 1), xs (2 * n), ys (2 * n), ih.1, ih.2, xs n, ys n]; ring
+    · rw [ys (2 * n + 1), xs (2 * n), ys (2 * n), ih.1, ih.2, xs n, ys n]; ring
 
-private theorem parity (n : ℕ) :
-    X (2 * n) % 2 = 1 ∧ Y (2 * n) % 4 = 0 ∧ Y (2 * n + 1) % 2 = 1 := by
+private lemma parity (n : ℕ) : y n % 2 = n % 2 ∧ x n % 2 = (n + 1) % 2 := by
   induction n with
-  | zero => decide
+  | zero => exact ⟨rfl, rfl⟩
+  | succ n ih => rw [xs, ys]; omega
+
+private lemma xy_even (n : ℕ) : 2 ∣ x n * y n := by
+  have := parity n
+  rcases Nat.even_or_odd' n with ⟨k, h | h⟩
+  · exact Dvd.dvd.mul_left (by omega) _
+  · exact Dvd.dvd.mul_right (by omega) _
+
+private lemma x_mod (n : ℕ) : x n % 3 = if n % 2 = 0 then 1 else 2 := by
+  induction n with
+  | zero => rfl
   | succ n ih =>
-    obtain ⟨h, g⟩ := step2 (2 * n)
-    have ho : Y (2 * n + 3) = 4 * X (2 * n + 1) + 7 * Y (2 * n + 1) :=
-      (step2 (2 * n + 1)).2
-    rw [show 2 * (n + 1) + 1 = 2 * n + 3 by omega,
-      show 2 * (n + 1) = 2 * n + 2 by omega]
-    obtain ⟨hx, hy, hz⟩ := ih
+    rw [xs]
+    split_ifs at ih ⊢ <;> omega
+
+/-- A strictly increasing enumeration of a set is the one given by `Nat.nth`. -/
+private lemma nth_eq {P : ℕ → Prop} {f : ℕ → ℕ} (hf : StrictMono f)
+    (h : ∀ k, P k ↔ ∃ n, f n = k) (n : ℕ) : Nat.nth P n = f n := by
+  have hs : {k | P k} = Set.range f := by ext k; exact h k
+  have hi : ({k | P k}).Infinite := by
+    rw [hs]; exact Set.infinite_range_of_injective hf.injective
+  have := (StrictMono.range_inj (Nat.nth_strictMono hi) hf).mp
+    ((Nat.range_nth_of_infinite hi).trans hs)
+  rw [this]
+
+private lemma termA (k : ℕ) : IsA007654 k ↔ ∃ n, 3 * (y n * y n) = k := by
+  constructor
+  · rintro ⟨⟨c, hc⟩, s, hs⟩
+    rw [hc, Nat.mul_div_cancel_left _ (by norm_num)] at hs
+    subst hs
+    obtain ⟨j, h1, h2⟩ := solve (4 * s) (2 * k + 1) (by nlinarith)
+    have hp := (parity j).1
+    obtain ⟨i, rfl⟩ : ∃ i, j = 2 * i := ⟨j / 2, by omega⟩
+    refine ⟨i, ?_⟩
+    have := (double i).1
+    have := pell i
     omega
+  · rintro ⟨n, rfl⟩
+    obtain ⟨c, hc⟩ := xy_even n
+    have e : 3 * (y n * y n) * (3 * (y n * y n) + 1) = 12 * (c * c) := by
+      rw [← pell n]
+      calc 3 * (y n * y n) * (x n * x n) = 3 * ((x n * y n) * (x n * y n)) := by ring
+        _ = 12 * (c * c) := by rw [hc]; ring
+    refine ⟨⟨_, e⟩, c, ?_⟩
+    rw [e, Nat.mul_div_cancel_left _ (by norm_num)]
 
-private theorem add (n m : ℕ) :
-    X (n + m) = X n * X m + 3 * Y n * Y m ∧
-    Y (n + m) = X n * Y m + Y n * X m := by
-  induction m with
-  | zero =>
-    change X n = X n * 1 + 3 * Y n * 0 ∧ Y n = X n * 0 + Y n * 1
-    constructor <;> ring
-  | succ m ih =>
-    obtain ⟨h, g⟩ := step m
-    obtain ⟨h', g'⟩ := step (n + m)
-    change X (n + m + 1) = _ ∧ Y (n + m + 1) = _
-    rw [h', g', ih.1, ih.2, h, g]
-    constructor <;> ring
+private lemma valA (n : ℕ) : 2 * A007655 (n + 1) = x n * y n := by
+  have h : A007654 (n + 1) = 3 * (y n * y n) := by
+    refine nth_eq (f := fun n => 3 * (y n * y n)) ?_ termA n
+    intro i j hij
+    have := y_mono hij
+    exact Nat.mul_lt_mul_of_pos_left (Nat.mul_self_lt_mul_self this) (by norm_num)
+  obtain ⟨c, hc⟩ := xy_even n
+  have e : 3 * (y n * y n) * (3 * (y n * y n) + 1) = 12 * (c * c) := by
+    rw [← pell n]
+    calc 3 * (y n * y n) * (x n * x n) = 3 * ((x n * y n) * (x n * y n)) := by ring
+      _ = 12 * (c * c) := by rw [hc]; ring
+  rw [A007655, h, e, Nat.mul_div_cancel_left _ (by norm_num), Nat.sqrt_eq, hc]
 
-private theorem twice (n : ℕ) : X (2 * n) = 2 * X n ^ 2 - 1 := by
-  have ha := (add n n).1
-  rw [show n + n = 2 * n by omega] at ha
-  nlinarith [norm n]
+private lemma odd_index (i : ℕ) :
+    x (2 * i + 1) + 1 = 3 * ((x i + y i) * (x i + y i)) := by
+  rw [xs, (double i).1, (double i).2]
+  have := pell i
+  nlinarith
 
-private theorem cheb (n : ℕ) :
-    (Polynomial.Chebyshev.T ℤ (n : ℤ)).eval 7 = X (2 * n) := by
-  induction n using Nat.twoStepInduction with
-  | zero => change _ = (1 : ℤ); norm_num
-  | one => change _ = (7 : ℤ); norm_num
-  | more n ih0 ih1 =>
-    push_cast at *
-    rw [Polynomial.Chebyshev.T_add_two]
-    simp only [Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_ofNat,
-      Polynomial.eval_X, ih0, ih1]
-    obtain ⟨h0, g0⟩ := step2 (2 * n)
-    obtain ⟨h1, g1⟩ : X (2 * n + 4) = 7 * X (2 * n + 2) + 12 * Y (2 * n + 2) ∧
-        Y (2 * n + 4) = 4 * X (2 * n + 2) + 7 * Y (2 * n + 2) := step2 (2 * n + 2)
-    rw [show 2 * (n + 2) = 2 * n + 4 by omega]
-    rw [show 2 * (n + 1) = 2 * n + 2 by omega]
-    omega
-
-private theorem nth_of_enum {p : ℕ → Prop} {f : ℕ → ℕ} (hf : StrictMono f)
-    (hr : ∀ k, p k ↔ ∃ i, f i = k) (n : ℕ) : Nat.nth p n = f n := by
-  have h : Set.ofPred p = Set.range f := Set.ext hr
-  have hi : (Set.ofPred p).Infinite := h ▸ Set.infinite_range_of_injective hf.injective
-  exact (Nat.eq_nth_of_strictMonoOn_of_mapsTo_of_surjOn f
-    (fun k hk => by
-      obtain ⟨i, rfl⟩ := (hr k).1 hk
-      exact ⟨i, fun hh => (hi hh).elim, rfl⟩)
-    (fun k _ => (hr _).2 ⟨k, rfl⟩)
-    (hf.strictMonoOn _) (fun hh => (hi hh).elim)).symm
-
-private def stdIndex (i : ℕ) : ℕ := ((X (2 * i) - 1) / 2).toNat
-private def stdValue (i : ℕ) : ℕ := (Y (2 * i) / 4).toNat
-
-private theorem stdScale (i : ℕ) :
-    X (2 * i) = 2 * (stdIndex i : ℤ) + 1 ∧ Y (2 * i) = 4 * (stdValue i : ℤ) := by
-  obtain ⟨hx, hy⟩ := pos (2 * i)
-  obtain ⟨px, py, _⟩ := parity i
-  unfold stdIndex stdValue
-  omega
-
-private theorem stdProd (i : ℕ) : stdIndex i * (stdIndex i + 1) = 12 * (stdValue i * stdValue i) := by
-  have h := norm (2 * i)
-  rw [(stdScale i).1, (stdScale i).2] at h
-  have he : (stdIndex i : ℤ) * (stdIndex i + 1) = 12 * ((stdValue i : ℤ) * stdValue i) := by
+private lemma termB (m : ℕ) : IsA046184 m ↔ ∃ n, (x n + y n) * (x n + y n) = m := by
+  constructor
+  · rintro ⟨h1, s, hs⟩
+    obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le' h1
+    rw [show 3 * (t + 1) - 2 = 3 * t + 1 by omega] at hs
+    obtain ⟨j, h2, _⟩ := solve s (3 * t + 2) (by nlinarith)
+    have hm := x_mod j
+    have hj : j % 2 = 1 := by
+      by_contra hc
+      rw [if_pos (by omega)] at hm
+      omega
+    obtain ⟨i, rfl⟩ : ∃ i, j = 2 * i + 1 := ⟨j / 2, by omega⟩
+    have := odd_index i
+    exact ⟨i, by omega⟩
+  · rintro ⟨n, rfl⟩
+    have hx := x_pos n
+    have h1 : 1 ≤ (x n + y n) * (x n + y n) := Nat.mul_pos (by omega) (by omega)
+    refine ⟨h1, y (2 * n + 1), ?_⟩
+    have ho := odd_index n
+    have hp := pell (2 * n + 1)
+    generalize (x n + y n) * (x n + y n) = m at *
+    obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le' h1
+    have hx2 : x (2 * n + 1) = 3 * t + 2 := by omega
+    rw [hx2] at hp
+    rw [show 3 * (t + 1) - 2 = 3 * t + 1 by omega]
     nlinarith
-  exact_mod_cast he
 
-private theorem stdNth (i : ℕ) : Nat.nth IsA007654 i = stdIndex i := by
-  refine nth_of_enum (fun j k hjk => ?_) (fun k => ?_) i
-  · have hm := xmono (show 2 * j < 2 * k by omega)
-    have h := (stdScale j).1
-    have g := (stdScale k).1
+private lemma valB (n : ℕ) : A046184 (n + 1) = (x n + y n) * (x n + y n) := by
+  refine nth_eq (f := fun n => (x n + y n) * (x n + y n)) ?_ termB n
+  intro i j hij
+  have h1 := y_mono hij
+  have h2 := x_mono hij
+  exact Nat.mul_self_lt_mul_self (by omega)
+
+/-- There is no nonzero solution of s² = 3t². -/
+private lemma no_root : ∀ t s : ℕ, s * s = 3 * (t * t) → t = 0 := by
+  intro t
+  induction t using Nat.strong_induction_on with
+  | _ t ih =>
+    intro s h
+    have h1 : 3 ∣ s := (Nat.prime_three.dvd_mul.mp ⟨_, h⟩).elim id id
+    obtain ⟨p, rfl⟩ := h1
+    have h2 : t * t = 3 * (p * p) := by nlinarith
+    have h3 : 3 ∣ t := (Nat.prime_three.dvd_mul.mp ⟨_, h2⟩).elim id id
+    obtain ⟨q, rfl⟩ := h3
+    by_contra hc
+    have := ih q (by omega) p (by nlinarith)
     omega
-  · constructor
-    · rintro ⟨hd, s, hs⟩
-      have hp : k * (k + 1) = 12 * (s * s) := by omega
-      have hpz : (k : ℤ) * (k + 1) = 12 * ((s : ℤ) * s) := by exact_mod_cast hp
-      obtain ⟨j, h, g⟩ := complete (2 * (k : ℤ) + 1) (4 * (s : ℤ)) (by omega)
-        (by omega) (by nlinarith)
-      have je : j % 2 = 0 := by
-        by_contra! hj
-        obtain ⟨m, rfl⟩ : ∃ m, j = 2 * m + 1 := ⟨j / 2, by omega⟩
-        have ho := (parity m).2.2
-        omega
-      obtain ⟨m, rfl⟩ : ∃ m, j = 2 * m := ⟨j / 2, by omega⟩
-      exact ⟨m, by have he := (stdScale m).1; omega⟩
-    · rintro ⟨j, rfl⟩
-      rw [IsA007654, stdProd]
-      constructor
-      · exact ⟨_, rfl⟩
-      · exact ⟨stdValue j, by omega⟩
 
-private def octIndex (i : ℕ) : ℕ := ((X (2 * i + 1) + 1) / 3).toNat
-
-private theorem octScale (i : ℕ) : X (2 * i + 1) = 3 * (octIndex i : ℤ) - 1 := by
-  have hx := (pos (2 * i + 1)).1
-  have hm := xmod (2 * i + 1)
-  have he : (2 * i + 1) % 2 ≠ 0 := by omega
-  rw [if_neg he] at hm
-  unfold octIndex
-  omega
-
-private theorem octNth (i : ℕ) : Nat.nth IsA046184 i = octIndex i := by
-  refine nth_of_enum (fun j k hjk => ?_) (fun k => ?_) i
-  · have hm := xmono (show 2 * j + 1 < 2 * k + 1 by omega)
-    have h := octScale j
-    have g := octScale k
-    omega
-  · constructor
-    · rintro ⟨hk, s, hs⟩
-      have hsub : 2 ≤ 3 * k := by omega
-      have hz : (k : ℤ) * (3 * k - 2) = (s : ℤ) * s := by
-        exact_mod_cast hs
-      obtain ⟨j, h, g⟩ := complete (3 * (k : ℤ) - 1) s (by omega) (by omega)
-        (by nlinarith)
-      have hm := xmod j
-      have hj : j % 2 ≠ 0 := by
-        intro he
-        rw [if_pos he] at hm
-        omega
-      obtain ⟨m, rfl⟩ : ∃ m, j = 2 * m + 1 := ⟨j / 2, by omega⟩
-      exact ⟨m, by have he := octScale m; omega⟩
-    · rintro ⟨j, rfl⟩
-      have hx := (pos (2 * j + 1)).1
-      have hy := (pos (2 * j + 1)).2
-      have h := octScale j
-      have hk : 1 ≤ octIndex j := by omega
-      refine ⟨hk, (Y (2 * j + 1)).toNat, ?_⟩
-      have hsub : 2 ≤ 3 * octIndex j := by omega
-      have hz : (octIndex j : ℤ) * (3 * octIndex j - 2) =
-          ((Y (2 * j + 1)).toNat : ℤ) * (Y (2 * j + 1)).toNat := by
-        rw [Int.toNat_of_nonneg hy]
-        have hn := norm (2 * j + 1)
-        rw [h] at hn
-        nlinarith
-      exact_mod_cast hz
-
-private def squareIndex : ℕ → ℕ
+private def f : ℕ → ℕ
   | 0 => 0
-  | j + 1 => (X j).toNat * (X j).toNat
+  | n + 1 => x n * x n
 
-private theorem squareCast (j : ℕ) : (squareIndex (j + 1) : ℤ) = X j ^ 2 := by
-  simp [squareIndex, Int.toNat_of_nonneg (show 0 ≤ X j by have := (pos j).1; omega), pow_two]
+private lemma termC (k : ℕ) : IsA055793 k ↔ ∃ n, f n = k := by
+  constructor
+  · rintro ⟨⟨s, rfl⟩, t, ht⟩
+    have hd := Nat.div_add_mod (s * s) 3
+    rw [ht] at hd
+    have hm : s * s % 3 = 0 ∨ s * s % 3 = 1 := by
+      rw [Nat.mul_mod]
+      rcases (by omega : s % 3 = 0 ∨ s % 3 = 1 ∨ s % 3 = 2) with h | h | h <;> simp [h]
+    rcases hm with h | h
+    · rw [h, add_zero] at hd
+      have := no_root t s hd.symm
+      subst this
+      have h0 : s = 0 := by simpa using hd
+      subst h0
+      exact ⟨0, rfl⟩
+    · rw [h] at hd
+      obtain ⟨n, h1, _⟩ := solve t s hd.symm
+      exact ⟨n + 1, by rw [f, h1]⟩
+  · rintro ⟨n, rfl⟩
+    cases n with
+    | zero => exact ⟨⟨0, rfl⟩, 0, rfl⟩
+    | succ n =>
+      refine ⟨⟨x n, rfl⟩, y n, ?_⟩
+      rw [f, pell n]
+      omega
 
-private theorem squareNth (i : ℕ) : Nat.nth IsA055793 i = squareIndex i := by
-  refine nth_of_enum (strictMono_nat_of_lt_succ (fun j => ?_)) (fun k => ?_) i
-  · cases j with
-    | zero => decide
-    | succ j =>
-      have h : X j < X (j + 1) := xmono (Nat.lt_succ_self j)
-      have hp := (pos j).1
-      have hh := mul_pos (show 0 < X (j + 1) - X j by omega)
-        (show 0 < X (j + 1) + X j by omega)
-      have hh' : (squareIndex (j + 1) : ℤ) < (squareIndex (j + 1 + 1) : ℤ) := by
-        rw [squareCast, squareCast]
-        nlinarith
-      exact_mod_cast hh'
-  · constructor
-    · rintro ⟨⟨x, rfl⟩, y, hy⟩
-      by_cases hx : x = 0
-      · exact ⟨0, by simp [hx, squareIndex]⟩
-      have hrem : (x * x) % 3 = 1 := by
-        have ha : x % 3 < 3 := Nat.mod_lt _ (by decide)
-        have hb : (x * x) % 3 < 3 := Nat.mod_lt _ (by decide)
-        have hc : (x * x) % 3 ≠ 2 := by
-          rw [Nat.mul_mod x x 3]
-          interval_cases (x % 3) <;> decide
-        have hd : (x * x) % 3 ≠ 0 := by
-          intro hh
-          have he : x * x = 3 * (y * y) := by omega
-          have hy0 : y ≠ 0 := by
-            intro hy0
-            rw [hy0] at he
-            simp [hx] at he
-          have hz : (x : ℚ) * x = 3 * ((y : ℚ) * y) := by exact_mod_cast he
-          have hs : IsSquare ((3 : ℕ) : ℚ) := by
-            refine ⟨(x : ℚ) / y, ?_⟩
-            have hn : (y : ℚ) ≠ 0 := by exact_mod_cast hy0
-            field_simp [hn]
-            norm_num [pow_two]
-            linear_combination -hz
-          exact (show Nat.Prime 3 by decide).not_isSquare (Rat.isSquare_natCast_iff.mp hs)
-        omega
-      have hp : x * x = 3 * (y * y) + 1 := by omega
-      have hz : (x : ℤ) * x = 3 * ((y : ℤ) * y) + 1 := by exact_mod_cast hp
-      obtain ⟨j, h, g⟩ := complete x y (by omega) (by omega) (by nlinarith)
-      refine ⟨j + 1, ?_⟩
-      have hc := squareCast j
-      rw [h, pow_two] at hc
-      exact_mod_cast hc
-    · rintro ⟨j, rfl⟩
-      cases j with
-      | zero => exact ⟨⟨0, rfl⟩, ⟨0, rfl⟩⟩
-      | succ j =>
-        have hy := (pos j).2
-        have h := norm j
-        have hh : squareIndex (j + 1) = 3 * ((Y j).toNat * (Y j).toNat) + 1 := by
-          have hz : (squareIndex (j + 1) : ℤ) =
-              3 * (((Y j).toNat : ℤ) * (Y j).toNat) + 1 := by
-            rw [squareCast, Int.toNat_of_nonneg hy]
-            nlinarith
-          exact_mod_cast hz
-        exact ⟨⟨(X j).toNat, rfl⟩, ⟨(Y j).toNat, by omega⟩⟩
+private lemma valC (n : ℕ) : A055793 (n + 2) = x n * x n := by
+  refine nth_eq (f := f) ?_ termC (n + 1)
+  refine strictMono_nat_of_lt_succ fun n => ?_
+  cases n with
+  | zero => exact Nat.mul_pos (x_pos 0) (x_pos 0)
+  | succ n => exact Nat.mul_self_lt_mul_self (x_mono (Nat.lt_succ_self n))
 
+private lemma cheb (n : ℕ) : (Polynomial.Chebyshev.T ℤ (n : ℤ)).eval 7 = 6 * (y n * y n : ℤ) + 1 ∧
+    (Polynomial.Chebyshev.T ℤ ((n + 1 : ℕ) : ℤ)).eval 7 = 6 * (y (n + 1) * y (n + 1) : ℤ) + 1 := by
+  induction n with
+  | zero =>
+    have h0 : y 0 = 0 := rfl
+    have h1 : y (0 + 1) = 1 := rfl
+    constructor
+    · rw [h0]; simp
+    · rw [h1]; norm_num
+  | succ n ih =>
+    refine ⟨ih.2, ?_⟩
+    have h : ((n + 1 + 1 : ℕ) : ℤ) = (n : ℤ) + 2 := by push_cast; ring
+    have h1 : ((n + 1 : ℕ) : ℤ) = (n : ℤ) + 1 := by push_cast; ring
+    have i2 := ih.2
+    rw [h1] at i2
+    rw [h, Polynomial.Chebyshev.T_add_two]
+    simp only [Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_X, Polynomial.eval_ofNat]
+    rw [ih.1, i2]
+    have hp : (x n * x n : ℤ) = 3 * (y n * y n) + 1 := by exact_mod_cast pell n
+    have e1 : (y (n + 1) : ℤ) = x n + 2 * y n := by exact_mod_cast ys n
+    have e2 : (y (n + 1 + 1) : ℤ) = 2 * x n + 3 * y n + 2 * (x n + 2 * y n) := by
+      rw [ys, xs, ys]; push_cast; ring
+    rw [e1, e2]
+    linear_combination (-12 : ℤ) * hp
+
+private lemma valD (n : ℕ) : a n = y n * y n := by
+  rw [a, (cheb n).1, add_sub_cancel_right, Int.mul_ediv_cancel_left _ (by norm_num)]
+
+end OMA.P_oeis_a098301_c2
+
+open OMA.P_oeis_a098301_c2 OMA.S_oeis_a098301_c2 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a098301_c2.main := by
   intro n hn
-  obtain ⟨j, rfl⟩ : ∃ j, n = j + 1 := ⟨n - 1, by omega⟩
-  unfold A007655 A007654 A046184 A055793 a
-  rw [show j + 1 + 1 - 1 = j + 1 by omega, show j + 1 - 1 = j by omega,
-    show j + 1 + 2 - 1 = j + 1 + 1 by omega, stdNth, octNth, squareNth, stdProd]
-  have hd : (12 * (stdValue (j + 1) * stdValue (j + 1))) / 12 =
-      stdValue (j + 1) * stdValue (j + 1) := by omega
-  rw [hd, Nat.sqrt_eq, squareCast, cheb]
-  have h := (stdScale (j + 1)).2
-  have g := octScale j
-  have d := twice (j + 1)
-  have hp := (stdScale (j + 1)).1
-  have hm := xmod (2 * (j + 1))
-  rw [if_pos (by omega : (2 * (j + 1)) % 2 = 0)] at hm
-  have e := step (2 * j + 1)
-  have hi : 2 * j + 1 + 1 = 2 * (j + 1) := by omega
-  rw [hi] at e
-  obtain ⟨e1, e2⟩ := e
-  omega
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
+  have h1 := valA (k + 1)
+  rw [valB, valC, valD]
+  zify at h1
+  rw [xs, ys] at *
+  push_cast at h1 ⊢
+  linear_combination 2 * h1
