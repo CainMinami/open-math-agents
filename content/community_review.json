@@ -55312,6 +55312,90 @@
     "eltociear"
    ],
    "issue": 268508
+  },
+  "mo-470825": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/470825",
+    "https://mathoverflow.net/posts/470825/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-470825.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-470825.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268939"
+   ],
+   "reason": "Community review (issue 268939): The MathOverflow post asks two questions about the fixed-point functor `X^G` of a `G`-scheme, noting in an edit that Question 1 was already resolved by Alex Youcis's comment while Question 2 (simplifying the construction of `X^G` given a `G`-fixed `k`-rational point) remains. Instead of addressing Question 2 or formalizing schemes and functors, statements/mo-470825.lean formalizes only Alex Youcis's comment example. Source: https://mathoverflow.net/questions/470825 Comments: https://mathoverflow.net/posts/470825/comments Specific defects: - The post contains the edit: '#EDIT: Meanwhile Q1 got resolved thanks to Alex Youcis; see comments. The issue is that with the \"naive\" definition as I proposed above it as Alex' example shows would not even be a subfunctor.' - `statements/mo-470825.lean` explicitly states in its docstring: 'Source: https://mathoverflow.net/questions/470825 , comment on the question by Alex Youcis ... Not stated here: the correct (stable) fixed-point functor and its representability.' - `OMA.S_mo_470825.main` omits Question 2 and scheme-theoretic fixed-point functors entirely, proving only that `g^p = 1` implies `g = 1` in `ZMod p` whereas `AdjoinRoot (X^p - 1)` h…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268939
+  },
+  "mo-471145": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/471145",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-471145.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-471145.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268941"
+   ],
+   "reason": "Community review (issue 268941): The MathOverflow post asks for a criterion determining when an unbounded shift-averaging operator `A` on `L^2(R)` (with `(a_n) ∉ ℓ^1`) is a closed operator or has a closed kernel. As acknowledged in its own docstring, statements/mo-471145.lean omits the actual question completely and proves only the elementary background remark about `(a_n) ∈ ℓ^1`. Source: https://mathoverflow.net/questions/471145 Specific defects: - The post states as background 'If {a_n} is in L^1, this is a bounded L^2 - L^2 operator. Assume from now on that {a_n} is not in L^1 or even in L^2' and asks: 'Is there a simple criterion (sufficient, necessary or (preferably) both) for when f is a closed operator? Or for when ker f is closed?' - `statements/mo-471145.lean` explicitly admits: 'Not stated: the question's other remark (unboundedness when (a_n) ∉ ℓ^2) and its main question (when A is closed, or has closed kernel).' - `OMA.S_mo_471145.main` proves only the elementary triangle-inequality estimate `‖∑' n, term a f n‖ ≤ 2 * (∑' n, |a (n + 1)|) * ‖f‖` for summable `|a (n + 1)|`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-471145.lean Proof: https://github.com/lefttosolve…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268941
+  },
+  "mo-486335": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/486335",
+    "https://mathoverflow.net/posts/486335/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-486335.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-486335.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268949"
+   ],
+   "reason": "Community review (issue 268949): The MathOverflow question asks whether Diaconescu's theorem (choice implies excluded middle) is provable in the calculus of inductive constructions without propositional extensionality. That is a question about provability in a weaker type theory. The formal statement instead states implications such as TypeAC - PropExt - LEM inside Lean, whose logic already includes propext and Classical.choice, so LEM holds outright and the hypotheses are irrelevant. https://mathoverflow.net/questions/486335 https://mathoverflow.net/posts/486335/comments - The proof discharges the first two conjuncts with 'fun _ _ P = Classical.em P' and finite choice with Classical.choice, ignoring all hypotheses. - The 'intensional model' conjunct is a structure on Bool x Bool with a hand-picked function, not a model of CIC in which propositional extensionality fails. - The comments record that the question remained open, with later pointers to claimed countermodels in the literature. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-486335.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-486335.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268949
+  },
+  "mo-504582": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/504582",
+    "https://mathoverflow.net/posts/504582/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-504582.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-504582.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268953"
+   ],
+   "reason": "Community review (issue 268953): The MathOverflow question asks whether primes of the form u^2 + 71v^2 are exactly those for which a given septic polynomial splits completely mod q (as Cox's Theorem 9.2 predicts), having checked this up to 12345. It also asks whether the method allows non-squarefree n. The formal statement only verifies the correspondence for primes q = 1000 by exhaustive computation. That is weaker than the asker's own check and is not the general statement being asked about. https://mathoverflow.net/questions/504582 https://mathoverflow.net/posts/504582/comments - theorem main: for all q = 1000, q prime, q != 71, (exists u v, q = u^2 + 71v^2) iff rootCount q = 7; proved by decide. - Comment by Noam D. Elkies: the relevant form is m^2 + mn + 18n^2 of discriminant -71, and 'Yes, this works also for negative discriminants that are not squarefree', with an explicit polynomial for -343. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-504582.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-504582.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268953
+  },
+  "mo-100146": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/100146",
+    "https://mathoverflow.net/posts/100146/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-100146.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-100146.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268986"
+   ],
+   "reason": "Community review (issue 268986): The MathOverflow post asks when the cohomology cross product square `x × x ∈ H^{2k}(X × X; A ⊗ A)` of a nonzero class `x ∈ H^k(X; A)` on a finite CW complex `X` is nonzero. As admitted in its own docstring, statements/mo-100146.lean omits CW complexes, singular cohomology, cross products, and Kunneth/Tor obstructions completely, formalizing only an algebraic side comment. Source: https://mathoverflow.net/questions/100146 Comments: https://mathoverflow.net/posts/100146/comments Specific defects: - `statements/mo-100146.lean` explicitly acknowledges in its docstring: 'Source: https://mathoverflow.net/questions/100146 , comments under the question ... Not stated: the Künneth reduction and the topological question about cross products.' - In comment 4, the question author explicitly noted that comment 3's algebraic question about `g ⊗ g = 0` is insufficient for the topological problem when `Tor(A, A)` is nontrivial ('it might also happen that the cross product fails to be injective (if Tor(A,A) is non-trivial)'). - `OMA.S_mo_100146.main` proves only that `addOrderOf g = 0 → g ⊗ₜ[ℤ] g ≠ 0` in an abelian group `G` and `(2 : ZMod 4) ⊗ₜ[ℤ] (2 : ZMod 4) = 0`. Statement: https://github.com/l…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268986
   }
  },
  "known": {
@@ -115919,6 +116003,57 @@
     "eltociear"
    ],
    "issue": 268854
+  },
+  "mo-390798": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/390798",
+    "https://mathoverflow.net/posts/390798/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-390798.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-390798.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268889"
+   ],
+   "reason": "Community review (issue 268889): The MathOverflow post asks why the pushout and coproduct step in Lurie's Higher Topos Theory 2.1.4.6 (and nLab Proposition 4.1) preserves covariant equivalences. This standard model-category step was already completely resolved in the live comments in April 2021, and both conjuncts in statements/mo-390798.lean are directly proved from existing Mathlib lemmas. Source: https://mathoverflow.net/questions/390798 Comments: https://mathoverflow.net/posts/390798/comments Verbatim evidence: - Comment 2 by Tim Campion (21 Apr 2021): 'in any model category, the pushout of an acyclic cofibration along any morphism is an acyclic cofibration (and that pushouts in slice categories are computed as in the underlying category).' - Comment 3 by the question author (21 Apr 2021): 'But I quite agree with your second comment and this fully resolve my question. Thanks.' - `proofs/mo-390798.lean` proves `OMA.S_mo_390798.main` in 6 lines directly from Mathlib's `MorphismProperty.of_isPushout` and `isStableUnderCoproductsOfShape_trivialCofibrations`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-390798.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/m…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268889
+  },
+  "mo-413182": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/413182",
+    "https://mathoverflow.net/posts/413182/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-413182.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-413182.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268905"
+   ],
+   "reason": "Community review (issue 268905): The MathOverflow question asks whether symmetric products SP^n, and infinite symmetric products, can be defined in any category with products, and how the formula for SP^n of a coproduct generalizes. The formal statement proves that in a category with finite products and colimits, the canonical coordinate permutations of X^n act and have a coequalizer quotient with the expected universal property. Gregory Arone already gave this answer in the comments, and it is a routine colimit construction. https://mathoverflow.net/questions/413182 https://mathoverflow.net/posts/413182/comments - Comment by Gregory Arone: 'there always is a canonical isomorphism X x Y - Y x X. So you can define the (infinite) symmetric product in any category with products and colimits.' - Follow-up by Gregory Arone: 'Division by a group action is a colimit. You can make sense of it in any category with direct limits.' - The proof only builds coequalizer (Sigma.desc perm) (Sigma.desc id) and checks its universal property. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-413182.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-413182.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268905
+  },
+  "mo-101284": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/101284",
+    "https://arxiv.org/abs/1606.02506",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-101284.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-101284.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268987"
+   ],
+   "reason": "Community review (issue 268987): The MathOverflow question asks whether every one-ended finitely generated group has 'connected spheres', i.e. a uniform thickness C making the unbounded part of each annulus connected. The formal statement proves that the lamplighter group Z/2 wr Z with switch-walk-switch generators is one-ended but fails this for every C. That negative answer is already published, as the statement's own docstring acknowledges. https://mathoverflow.net/questions/101284 https://arxiv.org/abs/1606.02506 - Brieussel and Gournay, Connectedness of spheres in Cayley graphs, compute the connection thickness of spheres in lamplighter groups over Z as linear, so it is unbounded. - Statement docstring: 'The failure of connected spheres for this group is already known: Brieussel and Gournay, Connectedness of spheres in Cayley graphs, Theorem 1.3 ... This file is a formal proof of that known negative answer.' - Comment by Ashot Minasyan on the question already proposed the lamplighter group as the counterexample to try. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-101284.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-101284.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268987
   }
  },
  "checked": {
