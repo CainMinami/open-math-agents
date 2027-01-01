@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a199837
 
+-- Earlier proofs by @jleguina, @wezn and @scsa007316.
 namespace OMA.S_oeis_a199837
 
 open PowerSeries
@@ -124,27 +125,6 @@ lemma coeff_Pn_pow (d n S : ℕ) :
         (X ^ (t * n) * mk fun k => ((d + k).choose d : ℤ)) by ring,
     coeff_C_mul, coeff_X_pow_mul', coeff_mk]
 
-lemma choose_mul_factorial (N : ℕ) : ∀ k : ℕ,
-    (N.choose k : ℚ) * k.factorial = ∏ i ∈ Finset.range k, ((N : ℚ) - i)
-  | 0 => by simp
-  | k + 1 => by
-    rw [Finset.prod_range_succ, ← choose_mul_factorial N k, Nat.factorial_succ]
-    rcases Nat.lt_or_ge N k with hk | hk
-    · rw [Nat.choose_eq_zero_of_lt hk, Nat.choose_eq_zero_of_lt (by omega)]
-      simp
-    · have h := Nat.choose_succ_right_eq N k
-      have h' : (N.choose (k + 1) : ℚ) * (k + 1) = (N.choose k : ℚ) * ((N : ℚ) - k) := by
-        rw [← Nat.cast_sub hk]
-        exact_mod_cast h
-      push_cast
-      linear_combination (k.factorial : ℚ) * h'
-
-lemma choose_div (N k : ℕ) :
-    (N.choose k : ℚ) = (∏ i ∈ Finset.range k, ((N : ℚ) - i)) / k.factorial := by
-  rw [eq_div_iff (by positivity), choose_mul_factorial]
-
-/-! ### Conditions on the whole class pattern -/
-
 /-! ### No two neighbors summing to zero -/
 
 /-- The constant part of the continuations of length L: alf 0 = 1, alf 1 = S, and
@@ -251,20 +231,7 @@ theorem count_ns (K n : ℕ) :
 lemma coeff_ns_mono (a b K n : ℕ) (h : a + 2 * b = K) :
     coeff (K * n) (Pn (2 * n + 1) ^ a * (X ^ (2 * n)) ^ b) = coeff (a * n) (Pn (2 * n + 1) ^ a) := by
   rw [← pow_mul, mul_comm (Pn (2 * n + 1) ^ a), coeff_X_pow_mul', if_pos (by rw [← h]; nlinarith)]
-  rw [show K * n - 2 * n * b = a * n by
-    rw [← h]
-    obtain ⟨A, hA⟩ : ∃ A, a * n = A := ⟨_, rfl⟩
-    obtain ⟨B, hB⟩ : ∃ B, 2 * n * b = B := ⟨_, rfl⟩
-    rw [show (a + 2 * b) * n = A + B by rw [← hA, ← hB]; ring, hA, hB]
-    omega]
-
-lemma coeff_intCast_mul (k : ℕ) (c : ℤ) (F : ℤ⟦X⟧) :
-    coeff k ((c : ℤ⟦X⟧) * F) = c * coeff k F := by
-  rw [← map_intCast (C (R := ℤ)) c, coeff_C_mul, Int.cast_id]
-
-lemma coeff_natCast_pow_mul (k N j : ℕ) (F : ℤ⟦X⟧) :
-    coeff k ((N : ℤ⟦X⟧) ^ j * F) = (N : ℤ) ^ j * coeff k F := by
-  rw [← map_natCast (C (R := ℤ)) N, ← map_pow, coeff_C_mul]
+  rw [show K * n = a*n + 2*n*b by rw [← h]; ring, Nat.add_sub_cancel]
 
 /-- The zero-sum a-tuples in -n..n, by inclusion-exclusion. -/
 lemma Nz_closed (a n : ℕ) (ha : 1 ≤ a) (hn : 1 ≤ n) :
@@ -318,31 +285,27 @@ theorem a_coeff (n : ℕ) :
     exact ⟨hx, (zsum_iff x hx).2 hs, hc⟩
 
 /-- The generating function as a polynomial in S, Y and m. -/
-lemma pattern {M : Type*} [CommRing M] (S Y m : M) : alf S Y m 7 * S
-    + bet S Y m 7 * m * Y = ((-1 : ℤ) : M) * (m ^ 1 * (S ^ 0 * Y ^ 4))
-    + ((3 : ℤ) : M) * (m ^ 2 * (S ^ 0 * Y ^ 4)) + ((-3 : ℤ) : M) * (m ^ 3 * (S ^ 0 * Y ^ 4))
-    + ((1 : ℤ) : M) * (m ^ 4 * (S ^ 0 * Y ^ 4)) + ((4 : ℤ) : M) * (m ^ 0 * (S ^ 2 * Y ^ 3))
-    + ((-18 : ℤ) : M) * (m ^ 1 * (S ^ 2 * Y ^ 3)) + ((24 : ℤ) : M) * (m ^ 2 * (S ^ 2 * Y ^ 3))
-    + ((-10 : ℤ) : M) * (m ^ 3 * (S ^ 2 * Y ^ 3)) + ((10 : ℤ) : M) * (m ^ 0 * (S ^ 4 * Y ^ 2))
-    + ((-25 : ℤ) : M) * (m ^ 1 * (S ^ 4 * Y ^ 2)) + ((15 : ℤ) : M) * (m ^ 2 * (S ^ 4 * Y ^ 2))
-    + ((6 : ℤ) : M) * (m ^ 0 * (S ^ 6 * Y ^ 1)) + ((-7 : ℤ) : M) * (m ^ 1 * (S ^ 6 * Y ^ 1))
-    + ((1 : ℤ) : M) * (m ^ 0 * (S ^ 8 * Y ^ 0)) := by
-  simp only [alf, bet]
+lemma pattern (S Y : ℤ⟦X⟧) (m : ℤ) : alf S Y (C m) 7 * S + bet S Y (C m) 7 * C m * Y =
+    C (m*(m-1)^3) * (S^0 * Y^4) +
+    C (4-18*m+24*m^2-10*m^3) * (S^2 * Y^3) +
+    C (10+15*m^2-25*m) * (S^4 * Y^2) +
+    C (6-7*m) * (S^6 * Y^1) + S^8 * Y^0 := by
+  simp only [alf, bet, map_mul, map_add, map_sub, map_pow, map_one, map_ofNat]
   ring
 
 theorem poly (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = 19328 / 315 * (n : ℚ) ^ 7
     - 1424 / 45 * (n : ℚ) ^ 6 + 704 / 45 * (n : ℚ) ^ 5 - 112 / 9 * (n : ℚ) ^ 4
     - 124 / 45 * (n : ℚ) ^ 3 + 229 / 45 * (n : ℚ) ^ 2 - 131 / 105 * (n : ℚ) := by
   have h := a_coeff n
-  rw [pattern] at h
-  simp only [map_add, coeff_intCast_mul, coeff_natCast_pow_mul] at h
+  rw [← map_natCast (C (R := ℤ)) (2*n+1), pattern] at h
+  simp only [map_add, coeff_C_mul] at h
   simp (disch := omega) only [coeff_ns_mono] at h
   simp only [zero_mul, pow_zero, coeff_one, if_true] at h
   have hq : (a n : ℚ) = ((a n : ℤ) : ℚ) := by norm_cast
   rw [hq, h]
   push_cast
   simp (disch := omega) only [Nz_closed, Finset.sum_range_succ, Finset.sum_range_zero,
-    zero_add, choose_div, Finset.prod_range_succ, Finset.prod_range_zero, Nat.factorial]
+    zero_add, Nat.cast_choose_eq_descPochhammer_div, descPochhammer_eval_eq_prod_range, Finset.prod_range_succ, Finset.prod_range_zero, Nat.factorial]
   push_cast
   ring
 
@@ -372,3 +335,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a199837.main := by
     have h := hr (m+9) (by omega)
     rw [show m+9-1=m+8 by omega] at h
     linear_combination h
+
+
