@@ -48,35 +48,8 @@ lemma coeff_mul_low (A B : PS) (K : ℕ) (h : ∀ j ≤ K, coeff j B = 0) : coef
   rw [HasAntidiagonal.mem_antidiagonal] at hp
   rw [h p.2 (by omega), mul_zero]
 
-lemma coeff_X_pow_mul_low (W : PS) (K : ℕ) : coeff K (X ^ (K + 1) * W) = 0 := by
-  rw [coeff_X_pow_mul', if_neg (by omega)]
-
-lemma ne_zero_of_constantCoeff {G : PS} (h : constantCoeff G ≠ 0) : G ≠ 0 := by
-  intro hG
-  rw [hG, map_zero] at h
-  exact h rfl
-
-lemma cc_ofNat (c : ℕ) [c.AtLeastTwo] :
-    constantCoeff (no_index (OfNat.ofNat c : PS)) = OfNat.ofNat c := by
-  rw [← map_ofNat C c, constantCoeff_C]
-
 /-- The polynomial sum_i cs_i X^i. -/
 def pl (cs : List ℚ) : PS := ∑ i ∈ range cs.length, C (cs.getD i 0) * X ^ i
-
-lemma coeff_pl_mul (cs : List ℚ) (G : PS) (n : ℕ) (h : cs.length ≤ n + 1) :
-    coeff n (pl cs * G) = ∑ i ∈ range cs.length, cs.getD i 0 * coeff (n - i) G := by
-  unfold pl
-  rw [sum_mul, map_sum]
-  refine sum_congr rfl (fun i hi => ?_)
-  rw [mem_range] at hi
-  rw [mul_assoc, coeff_C_mul, coeff_X_pow_mul', if_pos (by omega)]
-
-lemma coeff_pl_big (cs : List ℚ) (n : ℕ) (h : cs.length ≤ n) : coeff n (pl cs) = 0 := by
-  unfold pl
-  rw [map_sum]
-  refine sum_eq_zero (fun i hi => ?_)
-  rw [mem_range] at hi
-  rw [coeff_C_mul, coeff_X_pow, if_neg (by omega), mul_zero]
 
 /-! ### The kernel root -/
 
@@ -301,7 +274,7 @@ lemma trunc_F (s N j : ℕ) (hj : j < N) :
 lemma kernel : (W - 1) - X ^ 2 * W * F 0 + X * (W - 1) * F 1 = 0 := by
   ext K
   have h := congrArg (coeff K) (ker_partial (K + 1))
-  rw [coeff_X_pow_mul_low] at h
+  rw [coeff_X_pow_mul', if_neg (by omega)] at h
   have d0 : coeff K (X ^ 2 * W * (∑ n ∈ range (K + 1), X ^ n * ((v n 0 : ℕ) : PS)) -
       X ^ 2 * W * F 0) = 0 := by
     rw [← mul_sub]
@@ -435,8 +408,11 @@ lemma ode : pl [1, 1, -17, -5, 68, 16, -64] * θ (G) + pl [0, -1, -6, 5, 58, 0, 
   have o1 := ode0
   simp only [map_add,map_sub,θ.leibniz, smul_eq_mul,θ.leibniz_pow,θ_X,θ_ofNat,θ.map_one_eq_zero] at e2
   simp [pl, sum_range_succ, map_ofNat C]
-  have hK : ((4) : PS) ≠ 0 := ne_zero_of_constantCoeff (by simp [cc_ofNat])
-  apply mul_left_cancel₀ hK
+  apply mul_left_cancel₀ (show (4 : PS) ≠ 0 by
+    intro h
+    have := congrArg constantCoeff h
+    rw [← map_ofNat C 4, constantCoeff_C, map_zero] at this
+    norm_num at this)
   linear_combination (8 * X ^ 2 + 28 * X ^ 3 - 16 * X ^ 4) * e1
     + (2 + 4 * X - 22 * X ^ 2 - 16 * X ^ 3 + 32 * X ^ 4) * e2
     + (1 + 3 * X - 8 * X ^ 2 - 16 * X ^ 3) * o1
@@ -450,9 +426,11 @@ open PowerSeries Finset OMA.S_oeis_a026580 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a026580.main := by
   intro n hn
   have h := congrArg (coeff n) ode
-  rw [map_add, coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_big _ _ (by norm_num; omega)] at h
-  simp only [coeff_θ, G, coeff_mk, sum_range_succ, sum_range_zero, zero_add, List.getD_cons_zero,
-    List.getD_cons_succ, List.length_cons, List.length_nil, Nat.sub_zero] at h
-  simp (disch := omega) [Nat.cast_sub] at h
+  simp only [pl, add_mul, zero_mul, map_zero, map_add, mul_assoc, coeff_C_mul, coeff_X_pow_mul',
+    coeff_X_pow, List.length_cons, List.length_nil, sum_range_succ, sum_range_zero,
+    List.getD_cons_zero, List.getD_cons_succ] at h
+  simp (disch := omega) only [if_pos, if_neg, coeff_θ, G, coeff_mk, Nat.cast_sub] at h
+  norm_num at h
   qify
   linear_combination h
+
