@@ -9558,6 +9558,17 @@
     "Cameron-Lyons",
     "mradon1337"
    ]
+  },
+  "oeis-a396869": {
+   "reason": "Community review (issue 267886): The Lean statement `OMA.S_oeis_a396869.main` asserts that for every `d : ℕ` with `d % 8 ∈ {0, 3, 4}`, there are only finitely many triples `(x, p, n)` with `x : ℤ`, `p ≥ 3` prime, `n ≥ 3` odd, and `x^2 + d = 4 * p^n`. This is already proved unconditionally: - For `d = 0`, no solution exists because `p ≥ 3` implies `v_p(x^2)` is even while `v_p(4 * p^n) = n` is odd. - For `d ≥ 1`, `f(x) = x^2 + d` has two distinct roots in `ℂ`, `b = 4 ≠ 0`, and `y = p ≥ 3` is neither `0` nor a root of unity. By Schinzel-Tijdeman (1976) and effective superelliptic finiteness (generalized in https://arxiv.org/abs/1301.7175), `n` is effectively bounded by `C(d)`, and for each odd `3 ≤ n ≤ C(d)` the equation `x^2 + d = 4 y^n` has only finitely many integer solutions `(x, y)`. Source: https://oeis.org/A396869 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a396869.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a396869.lean",
+   "source": "https://arxiv.org/abs/1301.7175",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267886",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
   }
  }
 }

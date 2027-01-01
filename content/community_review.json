@@ -54622,6 +54622,207 @@
     "eltociear"
    ],
    "issue": 267868
+  },
+  "mo-429566": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/429566",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-429566.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-429566.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/232242"
+   ],
+   "reason": "Community review (issue 232242): The MathOverflow post asks how to incorporate KKT inequality constraints into variational Lagrangian mechanics and obtain a matrix iteration for n colliding rigid bodies without checking constraint signs (https://mathoverflow.net/questions/429566). The formal statement omits general rigid-body systems, variational inequality formulations, and matrix methods, checking only elementary algebraic properties of an explicit closed-form two-scalar projection formula. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-429566.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-429566.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 232242
+  },
+  "mo-479885": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/479885",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-479885.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-479885.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/234136"
+   ],
+   "reason": "Community review (issue 234136): The MathOverflow question already knows that deciding whether a finitely presented group is abelian is undecidable and asks for literature references and theoretical context (which in standard group theory comes from the Adian-Rabin theorem for Markov properties). The formalization omits all notions of computability, decidability, and undecidability, stating only the algebraic equivalence that the free product of a finitely presented group with the integers is abelian if and only if the group is trivial at https://mathoverflow.net/questions/479885 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-479885.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-479885.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 234136
+  },
+  "mo-314057": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/314057",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-314057.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-314057.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267895"
+   ],
+   "reason": "Community review (issue 267895): The MathOverflow post https://mathoverflow.net/questions/314057 asks a practical speed question ('In practice, what's the fastest method to find a least square solution rather than using SVD decompostion?' for real-time Lucas-Kanade optical flow) without stating a mathematical theorem. Instead, statements/mo-314057.lean (lines 6-17) invents the elementary calculus fact that a 2x2 normal-equations formula minimizes quadratic loss over R^2, omitting computational complexity, execution speed, and numerical stability. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-314057.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-314057.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267895
+  },
+  "mo-317717": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/317717",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-317717.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-317717.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267901"
+   ],
+   "reason": "Community review (issue 267901): The MathOverflow question https://mathoverflow.net/questions/317717 asks how to derive the expected minimum Euclidean bipartite matching distance E(Z) for N i.i.d. uniform vehicle and rider points in [0, 1]^2 without statistical mechanics. Instead of computing E(Z) or proving its asymptotic behavior in N, statements/mo-317717.lean (lines 14-15) defines the midpoint Riemann sum avg n k over k^{4n} cells and proves only the generic Lipschitz quadrature bound |(integral best) - avg n k| = sqrt(2) * n / k. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-317717.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-317717.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ],
+   "issue": 267901
+  },
+  "mo-353251": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/353251",
+    "https://mathoverflow.net/a/385083",
+    "https://mathoverflow.net/a/353359",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-353251.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-353251.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267913"
+   ],
+   "reason": "Community review (issue 267913): The MathOverflow post https://mathoverflow.net/questions/353251 notes that for integer `alpha 1` the series `sum_{k=0} z^k / (k!)^alpha` has integral expressions in terms of elementary functions, and asks whether such an integral representation or literature exists for non-integral `alpha 1` (already answered in https://mathoverflow.net/a/385083 identifying it as the Le Roy function, and https://mathoverflow.net/a/353359 citing Olver). Instead, `statements/mo-353251.lean` (`main`, lines 21-26) proves only summability for `alpha = 1`, `besselLike 1 z = Real.exp z`, and the self-referential termwise Gamma/Borel identity `∫ t in Ioi 0, Real.exp (-t) * besselLike (alpha + 1) (z * t) = besselLike alpha z`, which does not express `besselLike alpha z` in terms of elementary functions. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-353251.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-353251.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267913
+  },
+  "mo-356351": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/356351",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-356351.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-356351.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267924"
+   ],
+   "reason": "Community review (issue 267924): The MathOverflow post https://mathoverflow.net/q/356351 asks about Siegel's genus character chi on the ring class group Cl_f of an imaginary quadratic field and whether it can be trivial given norm-1 ideals in each class. Instead of formalizing ring class groups or Siegel's character, statements/mo-356351.lean L24-27 proves only that an arbitrary finite abelian group A admits a nontrivial homomorphism A -* Z^x iff 2 divides |A| (matching the docstring admission at L6-17). That generic finite-group lemma says nothing about whether Siegel's specific character is nontrivial. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-356351.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-356351.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267924
+  },
+  "mo-357594": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/357594",
+    "https://mathoverflow.net/a/357666",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-357594.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-357594.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267927"
+   ],
+   "reason": "Community review (issue 267927): The MathOverflow question https://mathoverflow.net/q/357594 asks whether vertex attacks against a connected 3-kernel 'in general position' (a random graph matching degree statistics) require cost (1/4 - o(1))|G| or a nontrivial lower bound. In statements/mo-357594.lean L106-132, the formalization drops the 'in general position' hypothesis altogether: Clauses 1-2 only formalize deterministic Cheeger/spectral bounds modeled on https://mathoverflow.net/a/357666 , Clause 3 only exhibits the 4-vertex graph K_4, and Clause 4 refutes an unconditional 1/4 bound via deterministic gadget cycles (ringGraph r) rather than random instances. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-357594.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-357594.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267927
+  },
+  "mo-360089": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/360089",
+    "https://mathoverflow.net/a/360781",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-360089.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-360089.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267936"
+   ],
+   "reason": "Community review (issue 267936): The MathOverflow question https://mathoverflow.net/q/360089 asks how short and how symmetric a six-pants decomposition of the genus-4 Bring sextic can be, and whether other decompositions compete with the K_{3,3} construction. In statements/mo-360089.lean L164-207, the formalization never defines the Bring sextic, hyperbolic surfaces, closed geodesics, twists, or Aut(Bring) = S_5. Instead, main proves only divisibility arithmetic (9 not dividing 120), elementary inequalities on hardcoded arccosh numbers, a cosh hexagon identity, and 6-vertex graph symmetry on Fin 3 x Bool modeled on https://mathoverflow.net/a/360781 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-360089.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-360089.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267936
+  },
+  "mo-360554": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/360554",
+    "https://mathoverflow.net/a/361072",
+    "https://mathoverflow.net/a/360989",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-360554.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-360554.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267942"
+   ],
+   "reason": "Community review (issue 267942): The MathOverflow question https://mathoverflow.net/q/360554 asks for the probability that a homogeneous Poisson process counts n points in at least one subinterval [t, t+tau] of [0, T]. Instead of deriving an inclusion-exclusion or iterated-integral characterization (as in https://mathoverflow.net/a/361072), statements/mo-360554.lean L45-49 defines scanMeasure directly as a Poisson-weighted Measure.sum over k uniform points (following a comment on https://mathoverflow.net/a/360989) and states only scanMeasure r T (scanEvent T tau n) = tsum k, weight r T k * sampleLaw T k {x | window T tau n k x}. In proofs/mo-360554.lean L98-105, this reduces to unfolding Measure.sum_apply without evaluating the window probability. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-360554.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-360554.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267942
+  },
+  "mo-361190": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/361190",
+    "https://mathoverflow.net/a/361223",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-361190.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-361190.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267948"
+   ],
+   "reason": "Community review (issue 267948): In the Further Edit of https://mathoverflow.net/q/361190 (and comment 910486 on https://mathoverflow.net/a/361223), the author already ruled out non-Levi upper-triangular GL(3, C) counterexamples and refined the question to require that h lies in some Levi subgroup. Ignoring that refinement, statements/mo-361190.lean L27-32 omits the Levi hypothesis completely and merely exhibits g = I + E_12 and h = I + E_13 in upper-triangular 3x3 matrices (neither of which lies in any diagonal torus Levi subgroup of the Borel). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-361190.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-361190.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267948
+  },
+  "mo-361197": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/361197",
+    "https://mathoverflow.net/a/409004",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-361197.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-361197.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267956"
+   ],
+   "reason": "Community review (issue 267956): The MathOverflow post https://mathoverflow.net/q/361197 asks for practical algorithms, freely available implementations, and speed-up graph modifications for finding minimum-weight perfect matchings in large sparse bipartite graphs (later self-answered with pyMCFSimplex and scipy in https://mathoverflow.net/a/409004). Instead of addressing any algorithm, sparsity, or speedup, statements/mo-361197.lean L27-33 invents a generic algebraic identity for subtracting vertex potentials and textbook complementary slackness given a pre-existing optimal matching M_0. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-361197.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-361197.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267956
+  },
+  "mo-362426": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/362426",
+    "https://arxiv.org/abs/1912.07462",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-362426.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-362426.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267962"
+   ],
+   "reason": "Community review (issue 267962): The MathOverflow post https://mathoverflow.net/q/362426 asks whether anyone has studied linear logic or *-autonomous/linearly distributive categories with a distributive law !? - ?! interacting with the (co)monoidal structure of ! and ? (a literature question answered by https://arxiv.org/abs/1912.07462 in the comments). However, statements/mo-362426.lean L409-473 omits all monoidal, linearly distributive, *-autonomous, and (co)monoidal structure, formalizing only generic comonad-monad distributive laws on SmallCat and InvolutiveCat plus the mixed Kleisli construction already stated in the prompt. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-362426.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-362426.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267962
   }
  },
  "known": {
@@ -114076,6 +114277,76 @@
     "mradon1337"
    ],
    "issue": 267851
+  },
+  "mo-90225": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/90225",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-90225.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-90225.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/233864"
+   ],
+   "reason": "Community review (issue 233864): The MathOverflow post is a reference request asking for the classification of maximal subgroups of GL_2(Z/p^k Z) for k 1. Thread discussion cites Serre's 1972 work and small-prime lifting behavior at p = 2 and p = 3, and the formalization explicitly uses Serre's lifting lemma for p = 5 together with standard congruence-level stabilization at p^2 for odd primes and 8 for p = 2. https://mathoverflow.net/questions/90225 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-90225.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-90225.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 233864
+  },
+  "mo-313766": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/313766",
+    "https://mathoverflow.net/a/313923",
+    "https://www.math.uvic.ca/faculty/aquas/papers/paper05.pdf",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-313766.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-313766.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267890"
+   ],
+   "reason": "Community review (issue 267890): The continuity of metric entropy for Bernoulli Gibbs measures with respect to uniform convergence of potentials in https://mathoverflow.net/questions/313766 is directly proved in https://mathoverflow.net/a/313923 via continuity of topological pressure and weak convergence. Thread comments by Anthony Quas also cite Coelho and Quas (1998, https://www.math.uvic.ca/faculty/aquas/papers/paper05.pdf) for d-bar continuity of Gibbs measures and entropy in the potential. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-313766.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-313766.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267890
+  },
+  "mo-35585": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/35585",
+    "https://mathoverflow.net/a/35651",
+    "https://mathoverflow.net/a/35642",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-35585.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-35585.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267919"
+   ],
+   "reason": "Community review (issue 267919): The MathOverflow question https://mathoverflow.net/q/35585 asks whether a closed connected nontrivial subset C of an infinite-dimensional separable Hilbert space H can be a countable union of closed totally disconnected subsets. BS. answered affirmatively in https://mathoverflow.net/a/35651 (August 2010, with metric details in comments on https://mathoverflow.net/a/35642) via the one-point Polish connectification of complete Erdos space E_c embedded in H. The statement main (statements/mo-35585.lean L24-35) captures this exact existential question, and proofs/mo-35585.lean L535-636 and L835-850 formalizes the same E_c connectification construction. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-35585.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-35585.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge",
+    "mradon1337"
+   ],
+   "issue": 267919
+  },
+  "mo-361586": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/q/361586",
+    "https://mathoverflow.net/a/361599",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-361586.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-361586.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267959"
+   ],
+   "reason": "Community review (issue 267959): The MathOverflow question https://mathoverflow.net/q/361586 asks why HOMFLY-PT differences of same-component links are always divisible by l^4 + 2l^2 + 1 - l^2 m^2. William Ballinger proved this in https://mathoverflow.net/a/361599 (May 2020) by evaluating at m = l + l^{-1} (giving (-1)^(c(L)-1)) and m = -l - l^{-1} (giving 1), then taking the gcd m^2 - (l + l^{-1})^2. Theorem main (statements/mo-361586.lean L121-157) formalizes this exact specialization and divisibility proof. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-361586.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-361586.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267959
   }
  },
  "checked": {
