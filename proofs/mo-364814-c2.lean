@@ -46,7 +46,7 @@ private lemma action (a b p : RX 2) :
       a * (tt * dd 0 p) + b * (xx * dd 0 p + tt * dd 1 p) := by
   simp [row0, row1, mul_add]
 
-private def ff (p : RX 2) : ℂ := ee (dd 0 p)
+private def ff : RX 2 →+ ℂ := ee.toAddMonoidHom.comp (dd 0).toLinearMap.toAddMonoidHom
 
 private lemma step (a b p : RX 2) :
     ff ((a • rowDer mm 0 + b • rowDer mm 1) p) = ee b * ff p := by
@@ -66,35 +66,26 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_364814_c2.main) := by
     refine ⟨Polynomial.X * Polynomial.X, mul_ne_zero Polynomial.X_ne_zero Polynomial.X_ne_zero, ?_⟩
     simp [Matrix.det_fin_two, mm, tt]
   obtain ⟨C, hC, hs⟩ := h 2 mm hdet
-  have hgen : ∀ D ∈ ((C : Set (Der 2)) ∩ (rowModule mm : Set (Der 2))),
-      ee (D xx) = 0 ∧ ff (D xx) = 0 := by
-    intro D hD
-    have hn := hC D hD.1
-    obtain ⟨a, b, rfl⟩ := row_repr D hD.2
-    obtain ⟨k, hk⟩ := hn xx
-    have hz := iterate_step a b k
-    rw [hk] at hz
-    have hb : ee b = 0 := by
-      by_contra hnz
-      exact (pow_ne_zero k hnz) (by simpa [ff] using hz.symm)
-    exact ⟨by simp [action, et, exx], by rw [step, hb, zero_mul]⟩
-  have hz : ∀ D ∈ Submodule.span (RX 2)
-      ((C : Set (Der 2)) ∩ (rowModule mm : Set (Der 2))),
+  -- Both the value and the first x-derivative of D(x) vanish at the origin.
+  have vanish : ∀ D ∈ Submodule.span (RX 2) ((C : Set (Der 2)) ∩ (rowModule mm : Set (Der 2))),
       ee (D xx) = 0 ∧ ff (D xx) = 0 := by
     intro D hD
     induction hD using Submodule.span_induction with
-    | mem D h => exact hgen D h
-    | zero => simp [ff]
-    | add D E _ _ hD hE => simp [ff, ← show ee (dd 0 (D xx)) = 0 from hD.2,
-        hD.1, hE.1, show ee (dd 0 (E xx)) = 0 from hE.2]
+    | mem D hD =>
+      have hn := hC D hD.1
+      obtain ⟨a, b, rfl⟩ := row_repr D hD.2
+      obtain ⟨k, hk⟩ := hn xx
+      have hz := iterate_step a b k
+      rw [hk, map_zero] at hz
+      exact ⟨by simp [action, et, exx], by rw [step, eq_zero_of_pow_eq_zero hz.symm, zero_mul]⟩
+    | zero => simp
+    | add D E _ _ hD hE => simp [hD.1, hD.2, hE.1, hE.2]
     | smul a D _ hD =>
       have hf : ee (dd 0 (D xx)) = 0 := hD.2
       simp [ff, Derivation.leibniz, hD.1, hf]
-  rw [hs] at hz
-  have hf := (hz (rowDer mm 1) (Submodule.subset_span ⟨1, rfl⟩)).2
-  have hh := step 0 1 xx
-  simp [ff, dx] at hh
-  change ee (dd 0 (rowDer mm 1 xx)) = 0 at hf
-  exact one_ne_zero (hh.symm.trans hf)
+  rw [hs] at vanish
+  have hone : ff (rowDer mm 1 xx) = 1 := by
+    simpa [ff, dx] using step 0 1 xx
+  exact one_ne_zero (hone.symm.trans (vanish _ (Submodule.subset_span ⟨1, rfl⟩)).2)
 
 end
