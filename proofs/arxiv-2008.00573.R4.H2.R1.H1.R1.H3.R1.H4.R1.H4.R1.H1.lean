@@ -67,7 +67,6 @@ def P (x y : ℕ) (I J : Multiset ℕ) : Prop :=
 variable {V F : Type} (L : List (Rect V F))
 abbrev Side := Fin L.length × Bool × Bool
 def cell (a : Side L) : V × F := ((L.get a.1).1 a.2.1,(L.get a.1).2 a.2.2)
-def present (x : V) (y : F) := ∃ a, cell L a = (x,y)
 theorem splitList {α : Type} (l : List α) (f : α → ℕ) :
     (l.map f).sum = ∑ i, f (l.get i) := by
   have h : univ.val.map (f ∘ l.get) = (l.map f : Multiset ℕ) := by
@@ -997,25 +996,6 @@ end localMoves
 namespace Band
 section
 omit [Fintype V] [Fintype F] [DecidableEq V] [DecidableEq F]
-structure Gate (V F : Type) where
-  x : V
-  y : F
-  s : ℕ
-  t : ℕ
-def Gate.cut (a : Gate V F) : Boundary V F :=
-  ⟨{⟨a.x,2,side a.x a.y a.t false,side a.x a.y a.s true⟩},
-    {⟨a.y,2,side a.x a.y a.s true,side a.x a.y a.t false⟩},
-    {((a.x,a.y),a.s)} + {((a.x,a.y),a.t)}⟩
-def Gate.swap (a : Gate V F) : Gate V F := ⟨a.x,a.y,a.t,a.s⟩
-theorem Gate.swap_cut (a : Gate V F) : a.swap.cut.reflect = a.cut := by
-  simp [Boundary.reflect,Gate.swap,Gate.cut,Live.mirror,Edge.flip,side]
-  exact Multiset.cons_swap _ _ 0
-theorem Gate.rim (a : Gate V F) (h : a.s ≠ a.t) : Rim a.swap.cut.row a.swap.cut.col := by
-  refine ⟨by simp [Separate,Gate.swap,Gate.cut,side,h],by simp [Separate,Gate.swap,Gate.cut,side,Ne.symm h],
-    by simp [Gate.swap,Gate.cut],?_⟩
-  intro w hx _
-  have e := hx _ (Multiset.mem_singleton_self _)
-  exact ⟨_,fun x h => by obtain rfl := Multiset.mem_singleton.mp h; exact ⟨rfl,e.symm⟩⟩
 def anchor (d : A → ℕ) (r : A → E) (i : A) : Birth A E := ⟨i,d i,r i⟩
 abbrev Demand := Set (ℕ × ℕ)
 def Covers (T : List (Tile V F)) (d : V → ℕ) (t : F → ℕ) (Q : Demand) :=
@@ -1030,15 +1010,6 @@ theorem Covers.append {T U : List (Tile V F)} {d : V → ℕ} {t : F → ℕ} {Q
   · obtain ⟨i,j,e,f,q,hq,a,b,r,s⟩ := k p hp
     exact ⟨i,j,e,f,q,List.mem_append_right _ hq,a,b,r,s⟩
 
-def Chunk (I J : Multiset ℕ) (Q : Demand) :=
-  ∀ {V F : Type} [DecidableEq V] [DecidableEq F]
-    (d : V → ℕ) (t : F → ℕ) (M : Multiset V) (N : Multiset F),
-    M.Nodup → N.Nodup → M.map d = I → N.map t = J →
-    ∀ lo : ℕ, ∃ hi : ℕ, lo ≤ hi ∧ ∃ y : Gate V F, y.s ≠ y.t ∧
-    ∀ x : Gate V F, ∃ (T : List (Tile V F)) (R : Multiset (Key V F)) (r : V → Edge V F) (s : F → Edge V F),
-      Run T x.cut y.cut (M.map (anchor d r)) (N.map (anchor t s)) R ∧
-      R.Nodup ∧ (∀ k ∈ R, lo ≤ k.2 ∧ k.2 < hi) ∧
-      (∀ i ∈ M, (r i).1.1.1 = i) ∧ (∀ j ∈ N, (s j).1.1.2 = j) ∧ Covers T d t Q
 end
 theorem splitMap (d : A → ℕ) {m : Multiset A} {I J : Multiset ℕ} (eq : m.map d = I+J) :
     ∃ u w : Multiset A, m = u+w ∧ u.map d = I ∧ w.map d = J := by
@@ -1068,55 +1039,11 @@ theorem splice {m n : Multiset A} (h : Disjoint m n)
     · simpa [w,aux a hn] using hs a hn
 
 namespace Chunk
-variable {I J K L : Multiset ℕ} {Q W : Demand}
-theorem append (h : Chunk I J Q) (k : Chunk K L W) :
-    Chunk (I+K) (J+L) (Q ∪ W) := by
-  intro V F _ _ d t M N hm hn ex ey lo
-  obtain ⟨a,c,rfl,ea,ec⟩ := splitMap d ex
-  obtain ⟨b,e,rfl,eb,ee⟩ := splitMap t ey
-  obtain ⟨ha,hc,hac⟩ := Multiset.nodup_add.mp hm
-  obtain ⟨hb,he,hbe⟩ := Multiset.nodup_add.mp hn
-  obtain ⟨mid,lm,y,_,p⟩ := h d t a b ha hb ea eb lo
-  obtain ⟨hi,mh,z,hz,q⟩ := k d t c e hc he ec ee mid
-  refine ⟨hi,lm.trans mh,z,hz,?_⟩
-  intro x
-  obtain ⟨T,R,r,s,u,nd,bR,hr,hs,hT⟩ := p x
-  obtain ⟨U,S,r',s',u',nd',bS,hr',hs',hU⟩ := q y
-  obtain ⟨v,ev,hv⟩ := splice hac d r r' (fun i x => x.1.1.1 = i) hr hr'
-  obtain ⟨f,ef,hf⟩ := splice hbe t s s' (fun j x => x.1.1.2 = j) hs hs'
-  refine ⟨T++U,R+S,v,f,?_,?_,?_,hv,hf,hT.append hU⟩
-  · rw [ev,ef]
-    exact u.append u'
-  · rw [Multiset.nodup_add]
-    refine ⟨nd,nd',Multiset.disjoint_left.mpr ?_⟩
-    intro i hr0 hs0
-    exact (Nat.not_lt.mpr (bS i hs0).1) (bR i hr0).2
-  · intro i hi
-    rcases Multiset.mem_add.mp hi with hi|hi
-    · exact ⟨(bR i hi).1,lt_of_lt_of_le (bR i hi).2 mh⟩
-    · exact ⟨lm.trans (bS i hi).1,(bS i hi).2⟩
-
 theorem map_list (l : List ℕ) : univ.val.map l.get = (l : Multiset ℕ) := by
   rw [← List.toFinset_finRange,List.toFinset_val,List.dedup_eq_self.mpr (List.nodup_finRange _)]
   change ((List.map l.get (List.finRange l.length) : List ℕ) : Multiset ℕ) = _
   rw [← List.ofFn_eq_map,List.ofFn_get]
 
-theorem close {x y : ℕ} (h : Chunk (x ::ₘ I) (y ::ₘ J) Q) (hq : (x,y) ∈ Q) : P x y I J := by
-  let d := (x ::ₘ I).toList.get
-  let t := (y ::ₘ J).toList.get
-  have ed : univ.val.map d = x ::ₘ I := (map_list _).trans (Multiset.coe_toList _)
-  have et : univ.val.map t = y ::ₘ J := (map_list _).trans (Multiset.coe_toList _)
-  obtain ⟨_,_,a,ha,g⟩ := h d t univ.val univ.val univ.nodup univ.nodup ed et 0
-  obtain ⟨T,R,r,s,run,nd,_,hr,hs,c⟩ := g a.swap
-  rw [← a.swap_cut] at run
-  have web : Web T d t := Run.web (r:=r) (s:=s) run nd (a.rim ha)
-    (fun i => hr i (mem_univ i)) (fun j => hs j (mem_univ j))
-  obtain ⟨i,j,ei,ej,touch⟩ := c _ hq
-  change d i = x at ei
-  change t j = y at ej
-  have ex : univ.val.map d = d i ::ₘ I := ed.trans (by rw [ei])
-  have ey : univ.val.map t = t j ::ₘ J := et.trans (by rw [ej])
-  exact ei ▸ ej ▸ web.marked touch ex ey
 end Chunk
 end Band
 namespace Tape
@@ -1480,13 +1407,7 @@ omit [DecidableEq V] [DecidableEq F]
 def blacks (B : List New) := B.filter fun b => !b.white
 def whites (B : List New) := B.filter New.white
 def numbers (R : List Ticket) := R.map fun e => e.2.2
-def cc (x y s t : ℕ) : List Slot :=
-  [⟨false,x,2,(y,t),(y,s)⟩,⟨true,y,2,(x,s),(x,t)⟩]
 variable (v : ℕ → V) (f : ℕ → F) (σ : ℕ → ℕ)
-theorem read_cc (x y s t : ℕ) :
-    read v f ((cc x y s t).map (Slot.rekey σ)) =
-      (Gate.mk (v x) (f y) (σ s) (σ t)).cut := by
-  simp [read,cc,Slot.rekey,atom,Boundary.plus,Gate.cut]
 def stampV (a : New) : Birth V (Edge V F) :=
   ⟨v a.name,a.deg,side (v a.name) (f a.p.1) (σ a.p.2) false⟩
 def stampF (a : New) : Birth F (Edge V F) :=
@@ -1528,89 +1449,12 @@ theorem lookup {l : List New} {M : Multiset A} {g : A → New} {u : ℕ → A}
   have h : a ∈ M.map g := hg.symm ▸ (show a ∈ (l : Multiset New) from ha)
   obtain ⟨i,hi,rfl⟩ := Multiset.mem_map.mp h
   rw [(he i hi).2,(he i hi).1]
-omit [DecidableEq A] in
-theorem refill {M : Multiset A} {g : A → New} {u : ℕ → A}
-    {d : A → ℕ} (he : ∀ i ∈ M, (g i).deg = d i ∧ (g i).name ≠ 0 ∧ u (g i).name = i)
-    (a : A) :
-    ∀ i ∈ M, (g i).deg = d i ∧ (fun n => if n = 0 then a else u n) (g i).name = i :=
-  fun i hi => ⟨(he i hi).1,by simp [(he i hi).2.1,(he i hi).2.2]⟩
 section
 omit [DecidableEq V] [DecidableEq F]
-def rebase (lo s t i : ℕ) := if i = 0 then s else if i = 1 then t else lo + i
-
-theorem issues (v : ℕ → V) (f : ℕ → F)
-    (lo s t : ℕ) {R : List Ticket} (nd : (numbers R).Nodup) (nz : ∀ i ∈ numbers R, 2 ≤ i) :
-    let S := (((R.map (reissue (rebase lo s t))).map (entry v f)) : Multiset (Key V F))
-    S.Nodup ∧ ∀ k ∈ S, lo ≤ k.2 ∧ k.2 < lo + (numbers R).sum + 1 := by
-  intro S
-  have eq : S.map Prod.snd = ((numbers R).map (fun i => lo+i) : Multiset ℕ) := by
-    change ((R.map (reissue (rebase lo s t))).map (entry v f) |>.map Prod.snd : Multiset ℕ) = _
-    simp only [numbers,List.map_map]
-    apply congrArg (fun l : List ℕ => (l : Multiset ℕ))
-    apply List.map_congr_left
-    intro k hk
-    have n := nz k.2.2 (List.mem_map.mpr ⟨k,hk,rfl⟩)
-    simp [entry,reissue,rebase,show k.2.2 ≠ 0 by omega,show k.2.2 ≠ 1 by omega]
-  constructor
-  · apply Multiset.Nodup.of_map Prod.snd
-    rw [eq]
-    exact Multiset.coe_nodup.mpr (nd.map (fun _ _ h => Nat.add_left_cancel h))
-  · intro k hk
-    have := Multiset.mem_map.mpr (show ∃ a ∈ S, Prod.snd a = k.2 from ⟨k,hk,rfl⟩)
-    rw [eq] at this
-    obtain ⟨i,hi,e⟩ := List.mem_map.mp this
-    have h : i ≤ (numbers R).sum := Multiset.le_sum_of_mem (show i ∈ (numbers R : Multiset ℕ) from hi)
-    omega
-
 def evidence (B : List New) (R : List Ticket) (p : ℕ × ℕ) :=
   ∃ a ∈ blacks B, ∃ b ∈ whites B, a.deg = p.1 ∧ b.deg = p.2 ∧
     ∃ e ∈ R, e.1 = a.name ∧ e.2.1 = b.name
 end
-def ready (B : List New) (R : List Ticket) :=
-  blacks B ≠ [] ∧ whites B ≠ [] ∧
-  ((blacks B).map New.name).Nodup ∧ 0 ∉ (blacks B).map New.name ∧
-  ((whites B).map New.name).Nodup ∧ 0 ∉ (whites B).map New.name ∧
-  (numbers R).Nodup ∧ ∀ i ∈ numbers R, 2 ≤ i
-
-theorem realizeCC {B : List New} {R : List Ticket} {x y s t : ℕ} {Q : Demand}
-    (h : Sound (cc 0 0 0 1) (cc x y s t) B R)
-    (hx : x ≠ 0) (hy : y ≠ 0) (hs : 2 ≤ s) (ht : 2 ≤ t) (st : s ≠ t)
-    (valid : ready B R) (marks : ∀ p ∈ Q, evidence B R p) :
-    Chunk ((blacks B).map New.deg : Multiset ℕ) ((whites B).map New.deg : Multiset ℕ) Q := by
-  intro V F _ _ d u M N nm nn em en lo
-  obtain ⟨b,w,bn,bp,wn,wp,rn,rp⟩ := valid
-  obtain ⟨g,v,hg,eg⟩ := choose_names d nm em b bn bp
-  obtain ⟨j,f,hj,ej⟩ := choose_names u nn en w wn wp
-  let out : Gate V F := ⟨v x,f y,lo+s,lo+t⟩
-  refine ⟨lo + (numbers R).sum + 1,by omega,out,fun eq => st (Nat.add_left_cancel eq),?_⟩
-  intro a
-  let V' := fun i => if i = 0 then a.x else v i
-  let F' := fun i => if i = 0 then a.y else f i
-  let σ := rebase lo a.s a.t
-  obtain ⟨T,run⟩ := h V F V' F' σ
-  rw [read_cc,read_cc,hereV,hereF] at run
-  have ein : Gate.mk (V' 0) (F' 0) (σ 0) (σ 1) = a := rfl
-  have eout : Gate.mk (V' x) (F' y) (σ s) (σ t) = out := by
-    simp [V',F',hx,hy,σ,rebase,out,show s ≠ 0 by omega,show t ≠ 0 by omega,
-      show s ≠ 1 by omega,show t ≠ 1 by omega]
-  rw [ein,eout] at run
-  have rv := refill eg a.x
-  have sf := refill ej a.y
-  obtain ⟨r,er,hr⟩ := dispatch (u:=V') hg rv (fun b => (stampV V' F' σ b).root)
-    (fun e => e.1.1.1) (fun _ => rfl)
-  obtain ⟨z,ez,hz⟩ := dispatch (u:=F') hj sf (fun b => (stampF V' F' σ b).root)
-    (fun e => e.1.1.2) (fun _ => rfl)
-  change (blacks B : Multiset New).map (stampV V' F' σ) = _ at er
-  change (whites B : Multiset New).map (stampF V' F' σ) = _ at ez
-  rw [er,ez] at run
-  obtain ⟨nd,limit⟩ := issues V' F' lo a.s a.t rn rp
-  refine ⟨T,_,r,z,run,nd,limit,hr,hz,?_⟩
-  intro p hp
-  obtain ⟨l,hl,m,hm,el,em',k,hk,kl,km⟩ := marks p hp
-  refine ⟨V' l.name,F' m.name,(lookup (u:=V') hg rv l hl).trans el,(lookup (u:=F') hj sf m hm).trans em',?_⟩
-  rw [← kl,← km]
-  exact run.open_touch (k := entry V' F' (reissue σ k))
-    (List.mem_map.mpr ⟨_,List.mem_map.mpr ⟨k,hk,rfl⟩,rfl⟩)
 def guess (n x y : ℕ) (a b : Slot) (rest : List Slot) : Option Act :=
   let s := 3*n
   let t := s+1
@@ -1693,40 +1537,10 @@ theorem replay_sound {n : ℕ} {l : List Slot} {p : List ℕ} {a : Result}
 
 def hits (Q : List (ℕ × ℕ)) (B : List New) (R : List Ticket) :=
   ∀ p ∈ Q, evidence B R p
-instance (B : List New) (R : List Ticket) : Decidable (ready B R) := by unfold ready; infer_instance
 instance (B : List New) (R : List Ticket) (p : ℕ × ℕ) : Decidable (evidence B R p) := by
   unfold evidence; infer_instance
 instance (Q : List (ℕ × ℕ)) (B : List New) (R : List Ticket) : Decidable (hits Q B R) := by
   unfold hits; infer_instance
-def accepts (I J : List ℕ) (Q : List (ℕ × ℕ)) (a : Result) :=
-  match a.dst with
-  | [b,c] =>
-    let s := b.r.2
-    let t := b.l.2
-    decide (b.name ≠ 0 ∧ c.name ≠ 0 ∧ 2 ≤ s ∧ 2 ≤ t ∧ s ≠ t ∧
-      [b,c] = cc b.name c.name s t ∧ ready a.add a.emit ∧
-      (blacks a.add).map New.deg = I ∧ (whites a.add).map New.deg = J ∧ hits Q a.add a.emit)
-  | _ => false
-def check (I J : List ℕ) (Q : List (ℕ × ℕ)) (p : List ℕ) :=
-  (replay 1 (cc 0 0 0 1) p).any (accepts I J Q)
-theorem check_sound {I J : List ℕ} {Q : List (ℕ × ℕ)} (p : List ℕ)
-    (h : check I J Q p = true) : Chunk I J {q | q ∈ Q} := by
-  unfold check at h
-  cases e : replay 1 (cc 0 0 0 1) p with
-  | none => simp [e] at h
-  | some a =>
-    have run := replay_sound e
-    rw [e] at h
-    change accepts I J Q a = true at h
-    unfold accepts at h
-    split at h
-    · rename_i b c l
-      obtain ⟨hb,hc,hs,ht,st,eq,hv,hi,hj,hm⟩ := of_decide_eq_true h
-      rw [l,eq] at run
-      rw [← hi,← hj]
-      intro V F _ _ d t
-      exact realizeCC (Q:={q | q ∈ Q}) run hb hc hs ht st hv hm d t
-    · contradiction
 theorem boost {n : ℕ} {l : List Slot} {p : List ℕ} {a : Result}
     (h : replay n l p = some a) : CanRaise l a.dst a.add a.emit a.done := by
   induction p generalizing n l a with
@@ -1947,7 +1761,6 @@ def Env.fill (a b : Env V F) : Env V F :=
     fun i => if i < 32 then a.tag i else b.tag i⟩
 
 abbrev Below (x : Slot) := x.name < 32 ∧ x.l.1 < 32 ∧ x.l.2 < 32 ∧ x.r.1 < 32 ∧ x.r.2 < 32
-abbrev Above (x : Slot) := 32 ≤ x.name ∧ 32 ≤ x.l.1 ∧ 32 ≤ x.l.2 ∧ 32 ≤ x.r.1 ∧ 32 ≤ x.r.2
 
 theorem Env.below (a b : Env V F) {l : List Slot} (h : ∀ x ∈ l, Below x) :
     (a.fill b).cut l = a.cut l := by
@@ -1961,24 +1774,9 @@ theorem Env.below (a b : Env V F) {l : List Slot} (h : ∀ x ∈ l, Below x) :
     congr 1
     cases e : x.white <;> simp [atom,Slot.rekey,fill,e,hn,hl,hl',hr,hr']
 
-theorem Env.above (a b : Env V F) {l : List Slot} (h : ∀ x ∈ l, Above x) :
-    (a.fill b).cut l = b.cut l := by
-  induction l with
-  | nil => rfl
-  | cons x xs ih =>
-    obtain ⟨hn,hl,hl',hr,hr'⟩ := h _ List.mem_cons_self
-    have e := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
-    unfold cut at *
-    simp only [List.map_cons,read,e]
-    congr 1
-    cases e : x.white <;> simp [atom,Slot.rekey,fill,e,not_lt_of_ge hn,not_lt_of_ge hl,not_lt_of_ge hl',
-      not_lt_of_ge hr,not_lt_of_ge hr']
 end
 def ring2 (a b : ℕ) : List Slot :=
   [⟨false,0,a,(1,1),(1,0)⟩,⟨true,1,b,(0,0),(0,1)⟩]
-def ring4 (a b c d : ℕ) : List Slot :=
-  [⟨false,0,a,(3,3),(1,0)⟩,⟨true,1,b,(0,0),(2,1)⟩,
-   ⟨false,2,c,(1,1),(3,2)⟩,⟨true,3,d,(2,2),(0,3)⟩]
 theorem close2 (a b : ℕ) : Span.Closing (ring2 a b) (ring2 a b) := by
   intro V F z h
   let w : Env V F := ⟨z.v,z.f,fun i => z.tag (1-i)⟩
@@ -1992,33 +1790,6 @@ theorem close2 (a b : ℕ) : Span.Closing (ring2 a b) (ring2 a b) := by
     intro k hx _
     have e := hx _ (Multiset.mem_singleton_self _)
     exact ⟨_,fun x h => by obtain rfl := Multiset.mem_singleton.mp h; exact ⟨rfl,e.symm⟩⟩
-theorem close4 (a b c d : ℕ) : Span.Closing (ring4 a b c d) (ring4 a d c b) := by
-  intro V F z h
-  let w : Env V F := ⟨z.v,fun i => z.f (4-i),fun i => z.tag (3-i)⟩
-  have p : z.tag 0 ≠ z.tag 1 := fun e => Nat.zero_ne_one (h 0 (by decide) 1 (by decide) e)
-  have q : z.tag 0 ≠ z.tag 3 := fun e => (by decide : (0:ℕ) ≠ 3) (h 0 (by decide) 3 (by decide) e)
-  have r : z.tag 2 ≠ z.tag 1 := fun e => (by decide : (2:ℕ) ≠ 1) (h 2 (by decide) 1 (by decide) e)
-  have s : z.tag 2 ≠ z.tag 3 := fun e => (by decide : (2:ℕ) ≠ 3) (h 2 (by decide) 3 (by decide) e)
-  refine ⟨w,?_,?_⟩
-  · simp only [ring4,w,Env.cut,read,atom,Slot.rekey,Boundary.plus,Boundary.reflect,Live.mirror,
-      Edge.flip,side,List.map_cons,List.map_nil,if_true,Bool.false_eq_true,if_false,
-      zero_add,add_zero,Nat.reduceSub,Multiset.map_add,Multiset.map_singleton,Bool.not_true,Bool.not_false]
-    congr 1 <;> ac_rfl
-  · simp only [ring4,w,Env.cut,read,atom,Slot.rekey,Boundary.plus,List.map_cons,List.map_nil,
-      if_true,Bool.false_eq_true,if_false,zero_add,add_zero,Nat.reduceSub]
-    refine ⟨?_,?_,by simp,?_⟩
-    · simp [Separate,side,p,q,r,s]
-    · simp [Separate,side,Ne.symm p,Ne.symm q,Ne.symm r,Ne.symm s]
-    · intro k hx hy
-      simp [Agree] at hx hy
-      obtain ⟨h₁,_⟩ := hx
-      obtain ⟨h₃,h₄⟩ := hy
-      refine ⟨k (side (z.v 0) (z.f 1) (z.tag 0) false),?_⟩
-      simp only [EvenTone,Multiset.mem_add,Multiset.mem_singleton]
-      intro x e
-      rcases e with rfl|rfl
-      · exact ⟨rfl,h₁.symm⟩
-      · exact ⟨h₃.symm.trans h₁.symm,h₄⟩
 abbrev Mask := List ℕ
 def Fixed (p : Mask) (a b : Env V F) := ∀ i ∈ p,
   a.v i = b.v i ∧ a.f i = b.f i ∧ a.tag i = b.tag i
@@ -4836,15 +4607,6 @@ theorem usecy4040 {N : ℕ}
   · exact provide x I (by omega) (by simp) (by simp) (by intro h; omega)
   exact provide N J (by omega) (by simp) (by simp) (by intro h; omega)
 
-theorem usecy4041 {N z : ℕ}
-    (hm : 6≤x) (hn : 5≤N) (hz : 3≤z) (d : Ready x 4 (2 ::ₘ 2 ::ₘ 2 ::ₘ I) (N ::ₘ z ::ₘ J)) :
-    P x 4 (2 ::ₘ 2 ::ₘ 2 ::ₘ I) (N ::ₘ z ::ₘ J) := by
-  refine d.use (l:=4) (r:=1)
-    (More.cy404 @wt (by intros; rfl) @W (by intros; rfl) T (by intros; rfl))
-    (by decide) ?_ ?_ (by decide +kernel)
-  · exact provide x I (by omega) (by simp) (by simp) (by intro h; omega)
-  exact provide N (z ::ₘ J) (by omega) (by simp) (by simp) (fun _ => ⟨z,by simp,by omega⟩)
-
 theorem usecy4200 {M : ℕ}
     (hm : 4≤M) (hn : 6≤y) (d : Ready 2 y (2 ::ₘ 2 ::ₘ M ::ₘ I) (4 ::ₘ J)) :
     P 2 y (2 ::ₘ 2 ::ₘ M ::ₘ I) (4 ::ₘ J) := by
@@ -4871,15 +4633,6 @@ theorem usecy4240 {M N : ℕ}
     (by decide) ?_ ?_ (by decide +kernel)
   · exact provide M I (by omega) (by simp) (by simp [Multiset.cons_swap]) (by intro h; omega)
   exact provide N J (by omega) (by simp) (by simp) (by intro h; omega)
-
-theorem usecy4241 {M N z : ℕ}
-    (hm : 6≤M) (hn : 5≤N) (hz : 3≤z) (d : Ready 2 4 (2 ::ₘ 2 ::ₘ M ::ₘ I) (N ::ₘ z ::ₘ J)) :
-    P 2 4 (2 ::ₘ 2 ::ₘ M ::ₘ I) (N ::ₘ z ::ₘ J) := by
-  refine d.use (l:=4) (r:=1)
-    (More.cy424 @wt (by intros; rfl) @W (by intros; rfl) T (by intros; rfl))
-    (by decide) ?_ ?_ (by decide +kernel)
-  · exact provide M I (by omega) (by simp) (by simp [Multiset.cons_swap]) (by intro h; omega)
-  exact provide N (z ::ₘ J) (by omega) (by simp) (by simp) (fun _ => ⟨z,by simp,by omega⟩)
 
 theorem usecy5000
     (hm : 4≤x) (hn : 7≤y) (d : Ready x y (2 ::ₘ 2 ::ₘ 2 ::ₘ 2 ::ₘ I) (5 ::ₘ J)) :
@@ -5015,11 +4768,6 @@ theorem oddMember (h : I.sum%2=1) : ∃ a K, I=a ::ₘ K ∧ a%2=1 := by
     obtain ⟨j,K,rfl,v⟩ := ih (by omega)
     exact ⟨j,i ::ₘ K,Multiset.cons_swap _ _ _,v⟩
 
-theorem lowTail (h : Ready x y I J) (b : ∀ j∈J,4≤j)
-    (v : ∀ i∈I, i=2 ∨ i=4) (u : x=2 ∨ x=4) (q : y=6 ∨ y=5 ∧ x=2)
-    (un : Uniform) : P x y I J :=
-  un (fun _ m => (Multiset.mem_cons.mp m).elim (fun f => f.symm ▸ u) (v _)) b h.sx h.sy q
-
 theorem firstException {N : ℕ} (un : Uniform) (hn : 8≤N)
     (hi : Bound 4 I) (hj : Bound 5 J)
     (d : Ready 4 6 (2 ::ₘ 2 ::ₘ 2 ::ₘ 2 ::ₘ I) (5 ::ₘ N ::ₘ J)) :
@@ -5115,15 +4863,6 @@ theorem run401 {z : ℕ} (r : Carry x M I) (m : 6≤M)
       (show Done x N (2 ::ₘ 2 ::ₘ 2 ::ₘ (2 ::ₘ I)) (4 ::ₘ z ::ₘ J) from usecy4001 m t l)
   · subst x; simpa only [stock,if_true,Multiset.cons_swap] using
       (show Done 2 N (2 ::ₘ 2 ::ₘ M ::ₘ (2 ::ₘ I)) (4 ::ₘ z ::ₘ J) from usecy4201 m t l)
-
-theorem run441 {z : ℕ} (r : Carry x M I) (m : 6≤M)
-    (t : 5≤N) (l : 3≤z) :
-    Done x 4 (stock x M I) (N ::ₘ z ::ₘ J) := by
-  rcases r.2 with e|⟨e,_⟩
-  · subst M; simpa only [stock,if_neg (show x≠2 by omega),Multiset.cons_swap] using
-      (show Done x 4 (2 ::ₘ 2 ::ₘ 2 ::ₘ (2 ::ₘ I)) (N ::ₘ z ::ₘ J) from usecy4041 m t l)
-  · subst x; simpa only [stock,if_true,Multiset.cons_swap] using
-      (show Done 2 4 (2 ::ₘ 2 ::ₘ M ::ₘ (2 ::ₘ I)) (N ::ₘ z ::ₘ J) from usecy4241 m t l)
 
 theorem run500  (r : Carry x M I) (m : 4≤M)
     (t : 7≤N) :
