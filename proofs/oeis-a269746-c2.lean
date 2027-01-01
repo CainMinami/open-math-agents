@@ -1,104 +1,70 @@
 import OMAStatements.S_oeis_a269746_c2
 
+namespace OEISA269746Disproof
+
 open OMA.S_oeis_a269746_c2
 
-set_option synthInstance.maxSize 4096 in
-set_option maxHeartbeats 4000000 in
-private theorem bound (T : Finset ℕ) (h : admissible 6 T) :
-    score (fun m => (m+1)/2) 6 T ≤ 10 := by
-  have check : ∀ x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 : Bool,
-      ¬ (x1 = true ∧ x2 = true ∧ x3 = true) →
-      ¬ (x1 = true ∧ x3 = true ∧ x5 = true) →
-      ¬ (x1 = true ∧ x4 = true ∧ x7 = true) →
-      ¬ (x1 = true ∧ x5 = true ∧ x9 = true) →
-      ¬ (x1 = true ∧ x6 = true ∧ x11 = true) →
-      ¬ (x2 = true ∧ x3 = true ∧ x4 = true) →
-      ¬ (x2 = true ∧ x4 = true ∧ x6 = true) →
-      ¬ (x2 = true ∧ x5 = true ∧ x8 = true) →
-      ¬ (x2 = true ∧ x6 = true ∧ x10 = true) →
-      ¬ (x3 = true ∧ x4 = true ∧ x5 = true) →
-      ¬ (x3 = true ∧ x5 = true ∧ x7 = true) →
-      ¬ (x3 = true ∧ x6 = true ∧ x9 = true) →
-      ¬ (x3 = true ∧ x7 = true ∧ x11 = true) →
-      ¬ (x4 = true ∧ x5 = true ∧ x6 = true) →
-      ¬ (x4 = true ∧ x6 = true ∧ x8 = true) →
-      ¬ (x4 = true ∧ x7 = true ∧ x10 = true) →
-      ¬ (x5 = true ∧ x6 = true ∧ x7 = true) →
-      ¬ (x5 = true ∧ x7 = true ∧ x9 = true) →
-      ¬ (x5 = true ∧ x8 = true ∧ x11 = true) →
-      ¬ (x6 = true ∧ x7 = true ∧ x8 = true) →
-      ¬ (x6 = true ∧ x8 = true ∧ x10 = true) →
-      ¬ (x7 = true ∧ x8 = true ∧ x9 = true) →
-      ¬ (x7 = true ∧ x9 = true ∧ x11 = true) →
-      ¬ (x8 = true ∧ x9 = true ∧ x10 = true) →
-      ¬ (x9 = true ∧ x10 = true ∧ x11 = true) →
-      (if x1 then 1 else 0) +
-      (if x2 then 1 else 0) +
-      (if x3 then 2 else 0) +
-      (if x4 then 2 else 0) +
-      (if x5 then 3 else 0) +
-      (if x6 then 3 else 0) +
-      (if x7 then 3 else 0) +
-      (if x8 then 2 else 0) +
-      (if x9 then 2 else 0) +
-      (if x10 then 1 else 0) +
-      (if x11 then 1 else 0) ≤ 10 := by
-    decide +kernel
-  specialize check
-    (decide (1 ∈ T))
-    (decide (2 ∈ T))
-    (decide (3 ∈ T))
-    (decide (4 ∈ T))
-    (decide (5 ∈ T))
-    (decide (6 ∈ T))
-    (decide (7 ∈ T))
-    (decide (8 ∈ T))
-    (decide (9 ∈ T))
-    (decide (10 ∈ T))
-    (decide (11 ∈ T))
-  simp only [decide_eq_true_eq] at check
-  specialize check (fun e => h.2 1 e.1 2 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 1 e.1 3 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 1 e.1 4 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 1 e.1 5 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 1 e.1 6 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 2 e.1 3 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 2 e.1 4 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 2 e.1 5 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 2 e.1 6 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 3 e.1 4 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 3 e.1 5 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 3 e.1 6 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 3 e.1 7 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 4 e.1 5 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 4 e.1 6 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 4 e.1 7 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 5 e.1 6 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 5 e.1 7 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 5 e.1 8 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 6 e.1 7 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 6 e.1 8 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 7 e.1 8 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 7 e.1 9 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 8 e.1 9 e.2.1 (by decide) e.2.2)
-  specialize check (fun e => h.2 9 e.1 10 e.2.1 (by decide) e.2.2)
-  simpa only [score, show 2*6-1 = (11 : ℕ) by decide, List.range_succ,
-    List.range_zero, List.map_append, List.map_nil, List.map_cons,
-    List.sum_append, List.sum_cons, List.sum_nil, Nat.add_zero, Nat.zero_add] using! check
+private lemma admissible_card_le_two {T : Finset ℕ} (hT : admissible 2 T) : T.card ≤ 2 := by
+  by_contra hlt
+  have h3 : 3 ≤ T.card := by omega
+  have hsub : T ⊆ Finset.Icc 1 3 := by simpa using hT.1
+  have hcard3 : (Finset.Icc 1 3).card = 3 := by decide
+  have hle : T.card ≤ (Finset.Icc 1 3).card := Finset.card_le_card hsub
+  have heq : T = Finset.Icc 1 3 := Finset.eq_of_subset_of_card_le hsub (by omega)
+  have h1 : 1 ∈ T := by rw [heq]; decide
+  have h2 : 2 ∈ T := by rw [heq]; decide
+  have h3mem : 3 ∈ T := by rw [heq]; decide
+  exact hT.2 1 h1 2 h2 (by omega) h3mem
 
-theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a269746_c2.main) := by
-  intro conjecture
-  let S : Finset ℕ := {3, 5, 6, 10, 11}
-  let U : Finset ℕ := {3, 4, 6, 7}
-  have hs : admissible 6 S := by
-    unfold admissible
-    decide +revert
-  have hu : admissible 6 U := by
-    unfold admissible
-    decide +revert
-  have ht : optimal (fun m => (m+1)/2) 6 S := by
-    refine ⟨hs, fun T h => ?_⟩
-    rw [show score (fun m => (m+1)/2) 6 S = 10 by unfold S; decide]
-    exact bound T h
-  have better : score id 6 S < score id 6 U := by unfold S U; decide
-  exact (Nat.not_le_of_lt better) (((conjecture 6 (by decide) S).mp ht).2 U hu)
+private lemma score_half_le_two {T : Finset ℕ} (hT : admissible 2 T) :
+    score (fun m => (m + 1) / 2) 2 T ≤ 2 := by
+  have hcard := admissible_card_le_two hT
+  have h1 : score (fun m => (m + 1) / 2) 2 T =
+      (if 1 ∈ T then 1 else 0) + (if 2 ∈ T then 1 else 0) + (if 3 ∈ T then 1 else 0) := by
+    simp [score, List.range_succ]
+    omega
+  rw [h1]
+  by_cases h123 : 1 ∈ T ∧ 2 ∈ T ∧ 3 ∈ T
+  · exfalso
+    have hsub3 : ({1, 2, 3} : Finset ℕ) ⊆ T := by
+      intro x hx
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+      rcases hx with rfl | rfl | rfl
+      · exact h123.1
+      · exact h123.2.1
+      · exact h123.2.2
+    have := Finset.card_le_card hsub3
+    simp at this
+    omega
+  · split_ifs with m1 m2 m3
+    · exact False.elim (h123 ⟨m1, m2, m3⟩)
+    all_goals omega
+
+theorem disproof : ¬ (∀ n : ℕ, 1 ≤ n → ∀ S : Finset ℕ,
+    optimal (fun m => (m + 1) / 2) n S ↔ optimal id n S) := by
+  intro h
+  have hS_adm : admissible 2 ({1, 3} : Finset ℕ) := by
+    refine ⟨by decide, ?_⟩
+    intro a ha b hb hab
+    simp only [Finset.mem_insert, Finset.mem_singleton] at ha hb ⊢
+    rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> omega
+  have hS_opt1 : optimal (fun m => (m + 1) / 2) 2 ({1, 3} : Finset ℕ) := by
+    refine ⟨hS_adm, fun T hT => ?_⟩
+    have hs : score (fun m => (m + 1) / 2) 2 ({1, 3} : Finset ℕ) = 2 := by decide
+    rw [hs]
+    exact score_half_le_two hT
+  have hS_opt2 : optimal id 2 ({1, 3} : Finset ℕ) := (h 2 (by omega) {1, 3}).mp hS_opt1
+  have hT_adm : admissible 2 ({1, 2} : Finset ℕ) := by
+    refine ⟨by decide, ?_⟩
+    intro a ha b hb hab
+    simp only [Finset.mem_insert, Finset.mem_singleton] at ha hb ⊢
+    rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> omega
+  have hle := hS_opt2.2 {1, 2} hT_adm
+  have hval : score id 2 ({1, 2} : Finset ℕ) = 3 ∧
+      score id 2 ({1, 3} : Finset ℕ) = 2 := by decide
+  omega
+
+end OEISA269746Disproof
+
+theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a269746_c2.main) :=
+  OEISA269746Disproof.disproof
