@@ -60,10 +60,6 @@ lemma spec_herm (U : unitary (M n)) (v : Fin n → ℝ) :
   ext i j
   by_cases h : i = j <;> simp [star_apply, h, Ne.symm]
 
-lemma spec_trace (U : unitary (M n)) (v : Fin n → ℝ) :
-    (spec U v).trace.re = ∑ i, v i := by
-  simp [spec, conjStarAlgAut_apply, trace_mul_cycle, trace_diagonal]
-
 lemma product_trace_nonneg {A B : M n} (hA : A.PosSemidef) (hB : B.PosSemidef) :
     0 ≤ (A * B).trace.re := by
   let Y := CFC.sqrt A
@@ -74,57 +70,33 @@ lemma product_trace_nonneg {A B : M n} (hA : A.PosSemidef) (hB : B.PosSemidef) :
   rw [hY] at hp
   simpa only [mul_assoc] using (Complex.nonneg_iff.mp hp).1
 
-lemma spec_add (U : unitary (M n)) (v w : Fin n → ℝ) :
-    spec U v + spec U w = spec U (fun i => v i + w i) := by
-  unfold spec
-  rw [← map_add, diagonal_add]
-  simp only [Complex.ofReal_add]
-
-/-- Compute the trace of the positive square root of the Gram matrix in its eigenbasis. -/
 lemma sqrt_trace (H : M n) :
     (CFC.sqrt (Hᴴ * H)).trace.re = traceNorm H := by
-  let G := Hᴴ * H
-  let hG := isHermitian_conjTranspose_mul_self H
-  let U := hG.eigenvectorUnitary
-  let e := hG.eigenvalues
-  let R := spec U (fun i => Real.sqrt (e i))
-  have hR : R.PosSemidef := spec_psd U fun _ => Real.sqrt_nonneg _
-  have hsq : R * R = G := by
-    calc
-      R * R = spec U (fun i => Real.sqrt (e i) * Real.sqrt (e i)) := spec_mul _ _ _
-      _ = spec U e := by
-        congr 1
-        funext i
-        exact Real.mul_self_sqrt (eigenvalues_conjTranspose_mul_self_nonneg H i)
-      _ = G := hG.spectral_theorem.symm
-  rw [show CFC.sqrt (Hᴴ * H) = R from CFC.sqrt_unique hsq hR.nonneg]
-  exact spec_trace _ _
+  rw [CFC.sqrt_eq_cfc, cfc_nnreal_eq_real _ _ (posSemidef_conjTranspose_mul_self H).nonneg,
+    (isHermitian_conjTranspose_mul_self H).cfc_eq]
+  simp [traceNorm, IsHermitian.cfc, conjStarAlgAut_apply, trace_mul_cycle, trace_diagonal,
+    Real.coe_sqrt, Real.coe_toNNReal', max_eq_left (eigenvalues_conjTranspose_mul_self_nonneg H _)]
 
 /-- Trace duality against a Hermitian contraction in the specified trace norm. -/
 lemma trace_dual {K H : M n} (hH : H.IsHermitian)
     (hm : (1 - K).PosSemidef) (hp : (1 + K).PosSemidef) :
     (K * H).trace.re ≤ traceNorm H := by
-  let U := hH.eigenvectorUnitary
-  let e := hH.eigenvalues
-  let Z := spec U (fun i => |e i|)
-  have he : H = spec U e := hH.spectral_theorem
-  have hz : Z.PosSemidef := spec_psd U fun _ => abs_nonneg _
-  have hzh : Z * Z = Hᴴ * H := by
-    rw [hH.eq, he, spec_mul, spec_mul]
-    congr 1
-    funext i
-    exact abs_mul_abs_self _
-  have zm : (Z - H).PosSemidef := by
-    change (spec U (fun i => |e i|) - H).PosSemidef
-    rw [he, spec_sub]
-    exact spec_psd _ fun i => sub_nonneg.mpr (le_abs_self _)
-  have zp : (Z + H).PosSemidef := by
-    change (spec U (fun i => |e i|) + H).PosSemidef
-    rw [he, spec_add]
-    exact spec_psd _ fun i => by linarith [neg_abs_le (e i)]
+  have hs : IsSelfAdjoint H := hH
+  have e := cfc_id (R := ℝ) H hs
+  have zm : (CFC.abs H - H).PosSemidef := by
+    apply nonneg_iff_posSemidef.mp
+    rw [CFC.abs_eq_cfc_norm H hs, sub_nonneg]
+    simpa only [e] using (cfc_mono (a := H) (f := id) (g := fun x : ℝ => ‖x‖)
+      (fun x _ => le_abs_self x))
+  have zp : (CFC.abs H + H).PosSemidef := by
+    apply nonneg_iff_posSemidef.mp
+    rw [CFC.abs_eq_cfc_norm H hs, ← sub_neg_eq_add, sub_nonneg]
+    simpa only [cfc_neg, e] using (cfc_mono (a := H) (f := fun x : ℝ => -id x) (g := fun x : ℝ => ‖x‖)
+      (fun x _ => neg_le_abs x))
   have hb := product_trace_nonneg hp zm
   have hc := product_trace_nonneg hm zp
-  rw [← sqrt_trace, CFC.sqrt_unique hzh hz.nonneg]
+  rw [← sqrt_trace]
+  change _ ≤ (CFC.abs H).trace.re
   simp only [add_mul, sub_mul, mul_add, mul_sub, one_mul, trace_add,
     trace_sub, Complex.add_re, Complex.sub_re] at hb hc
   linarith
@@ -235,3 +207,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_198610.main := by
   rw [one_mul, ← sub_mul, ← mul_sub]
   exact (hS.symm ▸ quadratic_bound hA hB).trans
     (sandwich_bound hA.isHermitian hB.isHermitian hX.isHermitian hS)
+
