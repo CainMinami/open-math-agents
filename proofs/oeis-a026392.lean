@@ -170,6 +170,20 @@ theorem a_even (l : ℕ) : a (2 * l + 2) = 2 * U l 0 + 2 * U l 1 := by
     show ((l + 1 : ℕ) : ℤ) - l - 1 = 0 by push_cast; ring, UU l]
   ring
 
+theorem U_rec (m : ℕ) :
+    ((m : ℤ) + 3) * (U (m + 2) 0 + U (m + 2) 1) -
+      (6 * (m : ℤ) + 14) * (U (m + 1) 0 + U (m + 1) 1) +
+      5 * ((m : ℤ) + 1) * (U m 0 + U m 1) = 0 := by
+  have uu0 := UU m
+  have uv0 := UV m
+  have uu1 := UU (m + 1)
+  have uv1 := UV (m + 1)
+  have r0 := U_relZ m (m : ℤ) rfl 1 2 0 (by norm_num) (by norm_num)
+  have r1 := U_relZ (m + 1) ((m + 1 : ℕ) : ℤ) rfl 1 2 0 (by norm_num) (by norm_num)
+  push_cast at *
+  linear_combination -((m : ℤ) + 1) * uu0 - ((m : ℤ) + 2) * uv0 +
+    ((m : ℤ) + 3) * uu1 + ((m : ℤ) + 3) * uv1 - r0 + r1
+
 end OMA.A026392Proof
 
 open OMA.S_oeis_a026392 OMA.A026392Proof
@@ -191,16 +205,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a026392.main := by
     have h5 : a (2 * m + 6 - 5) = U m 0 + U m 1 := by
       rw [show 2 * m + 6 - 5 = 2 * (m) + 1 by omega]; exact a_odd (m)
     rw [h0, h1, h2, h3, h4, h5]
-    have r0_2 := U_relZ (m) (m : ℤ) (by omega) 1 2 0 (by norm_num) (by norm_num)
-    have u1 : U (m + 1) 0 = 3 * U m 0 + 2 * U m 1 := UU (m)
-    have v1 : U (m + 1) 1 = U m 0 + 3 * U m 1 + U m 2 := UV (m)
-    have r1_2 := U_relZ (m + 1) ((m : ℤ) + 1) (by omega) 1 2 0 (by norm_num) (by norm_num)
-    have u2 : U (m + 2) 0 = 3 * U (m + 1) 0 + 2 * U (m + 1) 1 := UU (m + 1)
-    have v2 : U (m + 2) 1 = U (m + 1) 0 + 3 * U (m + 1) 1 + U (m + 1) 2 := UV (m + 1)
-    push_cast
-    have hD : (1 : ℤ) ≠ 0 := by positivity
-    refine (mul_eq_zero.mp ?_).resolve_left hD
-    grind
+    have e := U_rec m
+    push_cast at e ⊢
+    linear_combination 8 * e
   · subst hm
     have h0 : a (2 * m + 7) = U (m + 3) 0 + U (m + 3) 1 := by
       rw [show 2 * m + 7 = 2 * (m + 3) + 1 by omega]; exact a_odd (m + 3)
@@ -215,16 +222,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a026392.main := by
     have h5 : a (2 * m + 7 - 5) = 2 * U m 0 + 2 * U m 1 := by
       rw [show 2 * m + 7 - 5 = 2 * (m) + 2 by omega]; exact a_even (m)
     rw [h0, h1, h2, h3, h4, h5]
-    have r0_2 := U_relZ (m) (m : ℤ) (by omega) 1 2 0 (by norm_num) (by norm_num)
-    have u1 : U (m + 1) 0 = 3 * U m 0 + 2 * U m 1 := UU (m)
-    have v1 : U (m + 1) 1 = U m 0 + 3 * U m 1 + U m 2 := UV (m)
-    have r1_2 := U_relZ (m + 1) ((m : ℤ) + 1) (by omega) 1 2 0 (by norm_num) (by norm_num)
-    have u2 : U (m + 2) 0 = 3 * U (m + 1) 0 + 2 * U (m + 1) 1 := UU (m + 1)
-    have v2 : U (m + 2) 1 = U (m + 1) 0 + 3 * U (m + 1) 1 + U (m + 1) 2 := UV (m + 1)
-    have r2_2 := U_relZ (m + 2) ((m : ℤ) + 2) (by omega) 1 2 0 (by norm_num) (by norm_num)
-    have u3 : U (m + 3) 0 = 3 * U (m + 2) 0 + 2 * U (m + 2) 1 := UU (m + 2)
-    have v3 : U (m + 3) 1 = U (m + 2) 0 + 3 * U (m + 2) 1 + U (m + 2) 2 := UV (m + 2)
-    push_cast
-    have hD : (1 : ℤ) ≠ 0 := by positivity
-    refine (mul_eq_zero.mp ?_).resolve_left hD
-    grind
+    have e0 := U_rec m
+    have e1 := U_rec (m + 1)
+    push_cast at e0 e1 ⊢
+    linear_combination 2 * e1 + 8 * e0
