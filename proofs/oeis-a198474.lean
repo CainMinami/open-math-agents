@@ -3,6 +3,7 @@ import OMAStatements.S_oeis_a198474
 -- Source: https://oeis.org/A198474
 -- Source: https://github.com/lefttosolve2/open-math-agents/pull/24755
 
+-- Earlier proofs by @jleguina, @hafidh561 and @StarrySky123123.
 namespace OMA.S_oeis_a198474
 
 open PowerSeries Finset
@@ -251,85 +252,36 @@ lemma cond_iff {R : ℕ} (x : Fin R → Fin 2 → Fin 3) : Cond x ↔ ValidFrom 
 
 /-! ## Kernel form of the transfer -/
 
-lemma sum_row (f : (Fin 2 → Fin 3) → ℕ) :
-    ∑ s : Fin 2 → Fin 3, f s = ∑ x : Fin 3, ∑ y : Fin 3, f ![x, y] := by
-  rw [splitRows]
-  refine Finset.sum_congr rfl (fun x _ => ?_)
-  rw [splitRows]
-  refine Finset.sum_congr rfl (fun y _ => ?_)
-  rw [Fintype.sum_unique]
-  exact congrArg f (by funext j; fin_cases j <;> rfl)
-
-lemma row_eta (r : Fin 2 → Fin 3) : r = ![r 0, r 1] := by
-  funext j
-  fin_cases j <;> rfl
-
-/-- One step of the transfer, the rows below r enumerated entry by entry. -/
-def T (g : Option (Fin 2 → Fin 3) → (Fin 2 → Fin 3) → ℕ → ℕ) (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) : ℕ :=
+def T (g : Option (Fin 2 → Fin 3) → (Fin 2 → Fin 3) → ℕ → ℕ)
+    (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) :=
   if rowRgs c r then
-    ∑ x : Fin 3, ∑ y : Fin 3, (if rowCond q r (some ![x, y]) then g (some r) ![x, y] (newc c r) else 0)
+    ∑ s : Fin 2 → Fin 3, if rowCond q r (some s) then g (some r) s (newc c r) else 0
   else 0
-
-lemma W_succT (n : ℕ) (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) :
-    W (n + 1) q r c = T (W n) q r c := by
-  rw [W_succ, T, sum_row]
 
 def W0f (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) : ℕ := if rowCond q r none ∧ rowRgs c r then 1 else 0
 
-lemma W_zero_fun : W 0 = W0f := by
-  funext q r c
-  exact W_zero q r c
-
-/-- Iterate the row transition up to depth four. -/
-abbrev tab1 := T W0f
-abbrev tab2 := T tab1
-abbrev tab3 := T tab2
-abbrev tab4 := T tab3
-
-lemma checkN_rel : ∀ y1 y2 : Fin 3, ∀ c : Fin 4,
-    T tab4 none ![y1, y2] c.val + 16 * tab1 none ![y1, y2] c.val =
-      9 * tab3 none ![y1, y2] c.val := by
-  decide +kernel
-
-lemma checkS_rel : ∀ p1 p2 : Fin 3, ∀ y1 y2 : Fin 3, ∀ c : Fin 4,
-    T tab4 (some ![p1, p2]) ![y1, y2] c.val + 16 * tab1 (some ![p1, p2]) ![y1, y2] c.val =
-      9 * tab3 (some ![p1, p2]) ![y1, y2] c.val := by
-  decide +kernel
-
-/-- Equality of transfer functions, so no bounds on the colour count
-are needed when unrolling the first few rows. -/
 lemma iterate_transfer (k : ℕ) : W k = T^[k] W0f := by
   induction k with
-  | zero => exact W_zero_fun
+  | zero => exact funext fun q => funext fun r => funext (W_zero q r)
   | succ k ih =>
     rw [Function.iterate_succ_apply', ← ih]
     funext q r c
-    exact W_succT k q r c
-
-lemma W_1 (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) (_hc : c ≤ 3) :
-    W 1 q r c = tab1 q r c := by rw [iterate_transfer]; rfl
-lemma W_3 (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) (_hc : c ≤ 3) :
-    W 3 q r c = tab3 q r c := by rw [iterate_transfer]; rfl
+    exact W_succ k q r c
 
 lemma W_rec (n : ℕ) : ∀ (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ), c ≤ 3 →
     W (n + 5) q r c + 16 * W (n + 1) q r c = 9 * W (n + 3) q r c := by
   induction n with
   | zero =>
     intro q r c hc
+    have check : ∀ q : Option (Fin 2 → Fin 3), ∀ r : Fin 2 → Fin 3, ∀ c : Fin 4,
+        T^[5] W0f q r c + 16 * T W0f q r c = 9 * T^[3] W0f q r c := by decide +kernel
     simp only [iterate_transfer]
-    rcases q with _ | p
-    · rw [row_eta r]
-      exact checkN_rel (r 0) (r 1) ⟨c, by omega⟩
-    · rw [row_eta p, row_eta r]
-      exact checkS_rel (p 0) (p 1) (r 0) (r 1) ⟨c, by omega⟩
+    exact check q r ⟨c, by omega⟩
   | succ n ih =>
     intro q r c hc
-    rw [W_succT (n + 5), W_succT (n + 3), W_succT (n + 1)]
-    unfold T
+    rw [W_succ (n + 5), W_succ (n + 3), W_succ (n + 1)]
     split_ifs with h
     · rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl (fun x _ => ?_)
-      rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
       refine Finset.sum_congr rfl (fun y _ => ?_)
       split_ifs
       · exact ih _ _ _ (newc_le c hc r)
@@ -348,15 +300,13 @@ lemma a_rec (n : ℕ) : a (n + 3) + 16 * a (n + 1) = 9 * a (n + 2) := by
   exact W_rec (2 * n) none r 0 (by norm_num)
 
 lemma a_one : a 1 = 2 := by
-  have h : ∀ r, W 1 none r 0 = tab1 none r 0 := fun r => W_1 none r 0 (by norm_num)
-  rw [a_eq 0, sum_row]
-  simp only [h]
+  rw [a_eq 0]
+  simp only [iterate_transfer]
   decide +kernel
 
 lemma a_two : a 2 = 12 := by
-  have h : ∀ r, W 3 none r 0 = tab3 none r 0 := fun r => W_3 none r 0 (by norm_num)
-  rw [a_eq 1, sum_row]
-  simp only [h]
+  rw [a_eq 1]
+  simp only [iterate_transfer]
   decide +kernel
 
 theorem cf (b : ℕ → ℕ) (h1 : b 1 = 2) (h2 : b 2 = 12)
@@ -415,3 +365,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a198474.main := by
   have h := a_rec m
   qify at h
   linear_combination h
+
+
