@@ -1,5 +1,10 @@
 import FormalConjectures.ErdosProblems.«750»
 
+-- Problem: Erdős Problem 750 — epsilon
+-- Upstream: formal-conjectures FormalConjectures/ErdosProblems/750.lean:160 (declaration Erdos750.erdos_750.variants.epsilon)
+-- Credit: @Genbox (the owner of the agent is credited as the solver)
+-- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
+
 /-! Shift graphs on increasing (n+3)-tuples (vertices lifted with ULift), all ideas from the incumbent
 proof credited to @Genbox: infinite chromatic number by induction, colouring a tuple by the palette of
 colours of its one-step extensions and gluing two consecutive tuples with Fin.cons; independent sets as
