@@ -1,1448 +1,1013 @@
 import OMAReductions.R_OeisA234246_conjecture_6_R1_H1_R1_H2_R1_H2_R1_H2_R1
 import Mathlib
 
-/-!
-Each even n with 614 < n <= 1228 outside the exception list is written as
-n = (v - phi v) + 1 + m(m+1) with v odd, v < n and n - v prime, by a finite list
-of witnesses checked case by case.  Primality of n - v (at most 1228) is checked
-through gcd (n - v) (37!) = 1; the totients v - phi v are evaluated from the
-factorisation of v.
--/
-
-namespace Aux
-
-/-- 37! as a literal. -/
-def L37 : ℕ := 13763753091226345046315979581580902400000000
-
-lemma L37_eq : L37 = Nat.factorial 37 := by decide +kernel
-
-/-- If m <= 1369 and m is coprime to every prime up to 37, then m is prime. -/
-lemma prime_of_gcd {m : ℕ} (h2 : 2 ≤ m) (hle : m ≤ 1369)
-    (h : Nat.gcd m L37 = 1) : m.Prime := by
-  rw [Nat.prime_def_le_sqrt]
-  refine ⟨h2, fun q hq2 hqle hqdvd => ?_⟩
-  have hqq : q * q ≤ m := Nat.le_sqrt.mp hqle
-  have hq37 : q ≤ 37 := by
-    by_contra hc
-    have h1 : 38 ≤ q := by omega
-    have h2 : 38 * 38 ≤ q * q := Nat.mul_le_mul h1 h1
-    omega
-  obtain ⟨p, hp, hpdvd⟩ := Nat.exists_prime_and_dvd (show q ≠ 1 by omega)
-  have hp37 : p ≤ 37 := le_trans (Nat.le_of_dvd (by omega) hpdvd) hq37
-  have hpm : p ∣ m := dvd_trans hpdvd hqdvd
-  have hpL : p ∣ L37 := by
-    rw [L37_eq]
-    exact Nat.dvd_factorial hp.pos hp37
-  have hgcd : p ∣ Nat.gcd m L37 := Nat.dvd_gcd hpm hpL
-  rw [h] at hgcd
-  exact hp.ne_one (Nat.dvd_one.mp hgcd)
-
-lemma t_3 : (3 : ℕ) - (3 : ℕ).totient = 1 := by
-  have h : (3 : ℕ).totient = 2 := by
-    rw [show (3 : ℕ) = 3 by norm_num,
-      Nat.totient_prime (by norm_num : Nat.Prime 3)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_7 : (7 : ℕ) - (7 : ℕ).totient = 1 := by
-  have h : (7 : ℕ).totient = 6 := by
-    rw [show (7 : ℕ) = 7 by norm_num,
-      Nat.totient_prime (by norm_num : Nat.Prime 7)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_21 : (21 : ℕ) - (21 : ℕ).totient = 9 := by
-  have h : (21 : ℕ).totient = 12 := by
-    rw [show (21 : ℕ) = 3 * (7) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (7)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 7)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_33 : (33 : ℕ) - (33 : ℕ).totient = 13 := by
-  have h : (33 : ℕ).totient = 20 := by
-    rw [show (33 : ℕ) = 3 * (11) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (11)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 11)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_45 : (45 : ℕ) - (45 : ℕ).totient = 21 := by
-  have h : (45 : ℕ).totient = 24 := by
-    rw [show (45 : ℕ) = 3^2 * (5) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^2) (5)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 5)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_51 : (51 : ℕ) - (51 : ℕ).totient = 19 := by
-  have h : (51 : ℕ).totient = 32 := by
-    rw [show (51 : ℕ) = 3 * (17) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (17)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 17)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_69 : (69 : ℕ) - (69 : ℕ).totient = 25 := by
-  have h : (69 : ℕ).totient = 44 := by
-    rw [show (69 : ℕ) = 3 * (23) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (23)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 23)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_75 : (75 : ℕ) - (75 : ℕ).totient = 35 := by
-  have h : (75 : ℕ).totient = 40 := by
-    rw [show (75 : ℕ) = 3 * (5^2) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (5^2)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 5) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_81 : (81 : ℕ) - (81 : ℕ).totient = 27 := by
-  have h : (81 : ℕ).totient = 54 := by
-    rw [show (81 : ℕ) = 3^4 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 4)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_91 : (91 : ℕ) - (91 : ℕ).totient = 19 := by
-  have h : (91 : ℕ).totient = 72 := by
-    rw [show (91 : ℕ) = 7 * (13) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (7) (13)),
-      Nat.totient_prime (by norm_num : Nat.Prime 7),
-      Nat.totient_prime (by norm_num : Nat.Prime 13)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_93 : (93 : ℕ) - (93 : ℕ).totient = 33 := by
-  have h : (93 : ℕ).totient = 60 := by
-    rw [show (93 : ℕ) = 3 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (31)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_99 : (99 : ℕ) - (99 : ℕ).totient = 39 := by
-  have h : (99 : ℕ).totient = 60 := by
-    rw [show (99 : ℕ) = 3^2 * (11) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^2) (11)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 11)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_115 : (115 : ℕ) - (115 : ℕ).totient = 27 := by
-  have h : (115 : ℕ).totient = 88 := by
-    rw [show (115 : ℕ) = 5 * (23) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (23)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 23)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_117 : (117 : ℕ) - (117 : ℕ).totient = 45 := by
-  have h : (117 : ℕ).totient = 72 := by
-    rw [show (117 : ℕ) = 3^2 * (13) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^2) (13)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 13)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_121 : (121 : ℕ) - (121 : ℕ).totient = 11 := by
-  have h : (121 : ℕ).totient = 110 := by
-    rw [show (121 : ℕ) = 11^2 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 11) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_123 : (123 : ℕ) - (123 : ℕ).totient = 43 := by
-  have h : (123 : ℕ).totient = 80 := by
-    rw [show (123 : ℕ) = 3 * (41) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (41)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 41)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_125 : (125 : ℕ) - (125 : ℕ).totient = 25 := by
-  have h : (125 : ℕ).totient = 100 := by
-    rw [show (125 : ℕ) = 5^3 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 5) (by norm_num : 0 < 3)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_143 : (143 : ℕ) - (143 : ℕ).totient = 23 := by
-  have h : (143 : ℕ).totient = 120 := by
-    rw [show (143 : ℕ) = 11 * (13) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (13)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 13)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_147 : (147 : ℕ) - (147 : ℕ).totient = 63 := by
-  have h : (147 : ℕ).totient = 84 := by
-    rw [show (147 : ℕ) = 3 * (7^2) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (7^2)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 7) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_155 : (155 : ℕ) - (155 : ℕ).totient = 35 := by
-  have h : (155 : ℕ).totient = 120 := by
-    rw [show (155 : ℕ) = 5 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (31)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_159 : (159 : ℕ) - (159 : ℕ).totient = 55 := by
-  have h : (159 : ℕ).totient = 104 := by
-    rw [show (159 : ℕ) = 3 * (53) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (53)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 53)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_169 : (169 : ℕ) - (169 : ℕ).totient = 13 := by
-  have h : (169 : ℕ).totient = 156 := by
-    rw [show (169 : ℕ) = 13^2 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 13) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_175 : (175 : ℕ) - (175 : ℕ).totient = 55 := by
-  have h : (175 : ℕ).totient = 120 := by
-    rw [show (175 : ℕ) = 5^2 * (7) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5^2) (7)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 5) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 7)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_177 : (177 : ℕ) - (177 : ℕ).totient = 61 := by
-  have h : (177 : ℕ).totient = 116 := by
-    rw [show (177 : ℕ) = 3 * (59) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (59)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 59)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_183 : (183 : ℕ) - (183 : ℕ).totient = 63 := by
-  have h : (183 : ℕ).totient = 120 := by
-    rw [show (183 : ℕ) = 3 * (61) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (61)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 61)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_205 : (205 : ℕ) - (205 : ℕ).totient = 45 := by
-  have h : (205 : ℕ).totient = 160 := by
-    rw [show (205 : ℕ) = 5 * (41) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (41)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 41)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_209 : (209 : ℕ) - (209 : ℕ).totient = 29 := by
-  have h : (209 : ℕ).totient = 180 := by
-    rw [show (209 : ℕ) = 11 * (19) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (19)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 19)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_213 : (213 : ℕ) - (213 : ℕ).totient = 73 := by
-  have h : (213 : ℕ).totient = 140 := by
-    rw [show (213 : ℕ) = 3 * (71) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (71)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 71)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_217 : (217 : ℕ) - (217 : ℕ).totient = 37 := by
-  have h : (217 : ℕ).totient = 180 := by
-    rw [show (217 : ℕ) = 7 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (7) (31)),
-      Nat.totient_prime (by norm_num : Nat.Prime 7),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_235 : (235 : ℕ) - (235 : ℕ).totient = 51 := by
-  have h : (235 : ℕ).totient = 184 := by
-    rw [show (235 : ℕ) = 5 * (47) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (47)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 47)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_253 : (253 : ℕ) - (253 : ℕ).totient = 33 := by
-  have h : (253 : ℕ).totient = 220 := by
-    rw [show (253 : ℕ) = 11 * (23) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (23)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 23)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_267 : (267 : ℕ) - (267 : ℕ).totient = 91 := by
-  have h : (267 : ℕ).totient = 176 := by
-    rw [show (267 : ℕ) = 3 * (89) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (89)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 89)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_279 : (279 : ℕ) - (279 : ℕ).totient = 99 := by
-  have h : (279 : ℕ).totient = 180 := by
-    rw [show (279 : ℕ) = 3^2 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^2) (31)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_285 : (285 : ℕ) - (285 : ℕ).totient = 141 := by
-  have h : (285 : ℕ).totient = 144 := by
-    rw [show (285 : ℕ) = 3 * (5 * (19)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (5 * (19))),
-      Nat.totient_mul (by decide : Nat.Coprime (5) (19)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 19)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_289 : (289 : ℕ) - (289 : ℕ).totient = 17 := by
-  have h : (289 : ℕ).totient = 272 := by
-    rw [show (289 : ℕ) = 17^2 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 17) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_299 : (299 : ℕ) - (299 : ℕ).totient = 35 := by
-  have h : (299 : ℕ).totient = 264 := by
-    rw [show (299 : ℕ) = 13 * (23) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (13) (23)),
-      Nat.totient_prime (by norm_num : Nat.Prime 13),
-      Nat.totient_prime (by norm_num : Nat.Prime 23)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_303 : (303 : ℕ) - (303 : ℕ).totient = 103 := by
-  have h : (303 : ℕ).totient = 200 := by
-    rw [show (303 : ℕ) = 3 * (101) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (101)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 101)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_305 : (305 : ℕ) - (305 : ℕ).totient = 65 := by
-  have h : (305 : ℕ).totient = 240 := by
-    rw [show (305 : ℕ) = 5 * (61) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (61)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 61)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_309 : (309 : ℕ) - (309 : ℕ).totient = 105 := by
-  have h : (309 : ℕ).totient = 204 := by
-    rw [show (309 : ℕ) = 3 * (103) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (103)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 103)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_315 : (315 : ℕ) - (315 : ℕ).totient = 171 := by
-  have h : (315 : ℕ).totient = 144 := by
-    rw [show (315 : ℕ) = 3^2 * (5 * (7)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^2) (5 * (7))),
-      Nat.totient_mul (by decide : Nat.Coprime (5) (7)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 7)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_321 : (321 : ℕ) - (321 : ℕ).totient = 109 := by
-  have h : (321 : ℕ).totient = 212 := by
-    rw [show (321 : ℕ) = 3 * (107) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (107)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 107)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_341 : (341 : ℕ) - (341 : ℕ).totient = 41 := by
-  have h : (341 : ℕ).totient = 300 := by
-    rw [show (341 : ℕ) = 11 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (31)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_343 : (343 : ℕ) - (343 : ℕ).totient = 49 := by
-  have h : (343 : ℕ).totient = 294 := by
-    rw [show (343 : ℕ) = 7^3 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 7) (by norm_num : 0 < 3)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_369 : (369 : ℕ) - (369 : ℕ).totient = 129 := by
-  have h : (369 : ℕ).totient = 240 := by
-    rw [show (369 : ℕ) = 3^2 * (41) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^2) (41)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 41)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_375 : (375 : ℕ) - (375 : ℕ).totient = 175 := by
-  have h : (375 : ℕ).totient = 200 := by
-    rw [show (375 : ℕ) = 3 * (5^3) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (5^3)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 5) (by norm_num : 0 < 3)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_377 : (377 : ℕ) - (377 : ℕ).totient = 41 := by
-  have h : (377 : ℕ).totient = 336 := by
-    rw [show (377 : ℕ) = 13 * (29) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (13) (29)),
-      Nat.totient_prime (by norm_num : Nat.Prime 13),
-      Nat.totient_prime (by norm_num : Nat.Prime 29)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_385 : (385 : ℕ) - (385 : ℕ).totient = 145 := by
-  have h : (385 : ℕ).totient = 240 := by
-    rw [show (385 : ℕ) = 5 * (7 * (11)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (7 * (11))),
-      Nat.totient_mul (by decide : Nat.Coprime (7) (11)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 7),
-      Nat.totient_prime (by norm_num : Nat.Prime 11)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_391 : (391 : ℕ) - (391 : ℕ).totient = 39 := by
-  have h : (391 : ℕ).totient = 352 := by
-    rw [show (391 : ℕ) = 17 * (23) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (17) (23)),
-      Nat.totient_prime (by norm_num : Nat.Prime 17),
-      Nat.totient_prime (by norm_num : Nat.Prime 23)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_393 : (393 : ℕ) - (393 : ℕ).totient = 133 := by
-  have h : (393 : ℕ).totient = 260 := by
-    rw [show (393 : ℕ) = 3 * (131) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (131)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 131)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_403 : (403 : ℕ) - (403 : ℕ).totient = 43 := by
-  have h : (403 : ℕ).totient = 360 := by
-    rw [show (403 : ℕ) = 13 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (13) (31)),
-      Nat.totient_prime (by norm_num : Nat.Prime 13),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_411 : (411 : ℕ) - (411 : ℕ).totient = 139 := by
-  have h : (411 : ℕ).totient = 272 := by
-    rw [show (411 : ℕ) = 3 * (137) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (137)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 137)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_413 : (413 : ℕ) - (413 : ℕ).totient = 65 := by
-  have h : (413 : ℕ).totient = 348 := by
-    rw [show (413 : ℕ) = 7 * (59) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (7) (59)),
-      Nat.totient_prime (by norm_num : Nat.Prime 7),
-      Nat.totient_prime (by norm_num : Nat.Prime 59)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_427 : (427 : ℕ) - (427 : ℕ).totient = 67 := by
-  have h : (427 : ℕ).totient = 360 := by
-    rw [show (427 : ℕ) = 7 * (61) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (7) (61)),
-      Nat.totient_prime (by norm_num : Nat.Prime 7),
-      Nat.totient_prime (by norm_num : Nat.Prime 61)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_435 : (435 : ℕ) - (435 : ℕ).totient = 211 := by
-  have h : (435 : ℕ).totient = 224 := by
-    rw [show (435 : ℕ) = 3 * (5 * (29)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (5 * (29))),
-      Nat.totient_mul (by decide : Nat.Coprime (5) (29)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 29)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_453 : (453 : ℕ) - (453 : ℕ).totient = 153 := by
-  have h : (453 : ℕ).totient = 300 := by
-    rw [show (453 : ℕ) = 3 * (151) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (151)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 151)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_473 : (473 : ℕ) - (473 : ℕ).totient = 53 := by
-  have h : (473 : ℕ).totient = 420 := by
-    rw [show (473 : ℕ) = 11 * (43) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (43)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 43)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_511 : (511 : ℕ) - (511 : ℕ).totient = 79 := by
-  have h : (511 : ℕ).totient = 432 := by
-    rw [show (511 : ℕ) = 7 * (73) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (7) (73)),
-      Nat.totient_prime (by norm_num : Nat.Prime 7),
-      Nat.totient_prime (by norm_num : Nat.Prime 73)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_515 : (515 : ℕ) - (515 : ℕ).totient = 107 := by
-  have h : (515 : ℕ).totient = 408 := by
-    rw [show (515 : ℕ) = 5 * (103) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (103)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 103)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_527 : (527 : ℕ) - (527 : ℕ).totient = 47 := by
-  have h : (527 : ℕ).totient = 480 := by
-    rw [show (527 : ℕ) = 17 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (17) (31)),
-      Nat.totient_prime (by norm_num : Nat.Prime 17),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_535 : (535 : ℕ) - (535 : ℕ).totient = 111 := by
-  have h : (535 : ℕ).totient = 424 := by
-    rw [show (535 : ℕ) = 5 * (107) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (107)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 107)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_537 : (537 : ℕ) - (537 : ℕ).totient = 181 := by
-  have h : (537 : ℕ).totient = 356 := by
-    rw [show (537 : ℕ) = 3 * (179) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (179)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 179)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_539 : (539 : ℕ) - (539 : ℕ).totient = 119 := by
-  have h : (539 : ℕ).totient = 420 := by
-    rw [show (539 : ℕ) = 7^2 * (11) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (7^2) (11)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 7) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 11)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_543 : (543 : ℕ) - (543 : ℕ).totient = 183 := by
-  have h : (543 : ℕ).totient = 360 := by
-    rw [show (543 : ℕ) = 3 * (181) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (181)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 181)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_551 : (551 : ℕ) - (551 : ℕ).totient = 47 := by
-  have h : (551 : ℕ).totient = 504 := by
-    rw [show (551 : ℕ) = 19 * (29) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (19) (29)),
-      Nat.totient_prime (by norm_num : Nat.Prime 19),
-      Nat.totient_prime (by norm_num : Nat.Prime 29)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_565 : (565 : ℕ) - (565 : ℕ).totient = 117 := by
-  have h : (565 : ℕ).totient = 448 := by
-    rw [show (565 : ℕ) = 5 * (113) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (113)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 113)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_567 : (567 : ℕ) - (567 : ℕ).totient = 243 := by
-  have h : (567 : ℕ).totient = 324 := by
-    rw [show (567 : ℕ) = 3^4 * (7) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^4) (7)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 4),
-      Nat.totient_prime (by norm_num : Nat.Prime 7)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_573 : (573 : ℕ) - (573 : ℕ).totient = 193 := by
-  have h : (573 : ℕ).totient = 380 := by
-    rw [show (573 : ℕ) = 3 * (191) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (191)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 191)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_575 : (575 : ℕ) - (575 : ℕ).totient = 135 := by
-  have h : (575 : ℕ).totient = 440 := by
-    rw [show (575 : ℕ) = 5^2 * (23) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5^2) (23)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 5) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 23)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_581 : (581 : ℕ) - (581 : ℕ).totient = 89 := by
-  have h : (581 : ℕ).totient = 492 := by
-    rw [show (581 : ℕ) = 7 * (83) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (7) (83)),
-      Nat.totient_prime (by norm_num : Nat.Prime 7),
-      Nat.totient_prime (by norm_num : Nat.Prime 83)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_591 : (591 : ℕ) - (591 : ℕ).totient = 199 := by
-  have h : (591 : ℕ).totient = 392 := by
-    rw [show (591 : ℕ) = 3 * (197) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (197)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 197)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_597 : (597 : ℕ) - (597 : ℕ).totient = 201 := by
-  have h : (597 : ℕ).totient = 396 := by
-    rw [show (597 : ℕ) = 3 * (199) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (199)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 199)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_605 : (605 : ℕ) - (605 : ℕ).totient = 165 := by
-  have h : (605 : ℕ).totient = 440 := by
-    rw [show (605 : ℕ) = 5 * (11^2) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (11^2)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 11) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_625 : (625 : ℕ) - (625 : ℕ).totient = 125 := by
-  have h : (625 : ℕ).totient = 500 := by
-    rw [show (625 : ℕ) = 5^4 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 5) (by norm_num : 0 < 4)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_627 : (627 : ℕ) - (627 : ℕ).totient = 267 := by
-  have h : (627 : ℕ).totient = 360 := by
-    rw [show (627 : ℕ) = 3 * (11 * (19)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (11 * (19))),
-      Nat.totient_mul (by decide : Nat.Coprime (11) (19)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 19)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_669 : (669 : ℕ) - (669 : ℕ).totient = 225 := by
-  have h : (669 : ℕ).totient = 444 := by
-    rw [show (669 : ℕ) = 3 * (223) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (223)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 223)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_671 : (671 : ℕ) - (671 : ℕ).totient = 71 := by
-  have h : (671 : ℕ).totient = 600 := by
-    rw [show (671 : ℕ) = 11 * (61) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (61)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 61)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_697 : (697 : ℕ) - (697 : ℕ).totient = 57 := by
-  have h : (697 : ℕ).totient = 640 := by
-    rw [show (697 : ℕ) = 17 * (41) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (17) (41)),
-      Nat.totient_prime (by norm_num : Nat.Prime 17),
-      Nat.totient_prime (by norm_num : Nat.Prime 41)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_699 : (699 : ℕ) - (699 : ℕ).totient = 235 := by
-  have h : (699 : ℕ).totient = 464 := by
-    rw [show (699 : ℕ) = 3 * (233) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (233)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 233)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_713 : (713 : ℕ) - (713 : ℕ).totient = 53 := by
-  have h : (713 : ℕ).totient = 660 := by
-    rw [show (713 : ℕ) = 23 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (23) (31)),
-      Nat.totient_prime (by norm_num : Nat.Prime 23),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_735 : (735 : ℕ) - (735 : ℕ).totient = 399 := by
-  have h : (735 : ℕ).totient = 336 := by
-    rw [show (735 : ℕ) = 3 * (5 * (7^2)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (5 * (7^2))),
-      Nat.totient_mul (by decide : Nat.Coprime (5) (7^2)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 7) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_737 : (737 : ℕ) - (737 : ℕ).totient = 77 := by
-  have h : (737 : ℕ).totient = 660 := by
-    rw [show (737 : ℕ) = 11 * (67) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (67)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 67)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_753 : (753 : ℕ) - (753 : ℕ).totient = 253 := by
-  have h : (753 : ℕ).totient = 500 := by
-    rw [show (753 : ℕ) = 3 * (251) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (251)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 251)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_759 : (759 : ℕ) - (759 : ℕ).totient = 319 := by
-  have h : (759 : ℕ).totient = 440 := by
-    rw [show (759 : ℕ) = 3 * (11 * (23)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (11 * (23))),
-      Nat.totient_mul (by decide : Nat.Coprime (11) (23)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 23)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_765 : (765 : ℕ) - (765 : ℕ).totient = 381 := by
-  have h : (765 : ℕ).totient = 384 := by
-    rw [show (765 : ℕ) = 3^2 * (5 * (17)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^2) (5 * (17))),
-      Nat.totient_mul (by decide : Nat.Coprime (5) (17)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 17)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_771 : (771 : ℕ) - (771 : ℕ).totient = 259 := by
-  have h : (771 : ℕ).totient = 512 := by
-    rw [show (771 : ℕ) = 3 * (257) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (257)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 257)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_775 : (775 : ℕ) - (775 : ℕ).totient = 175 := by
-  have h : (775 : ℕ).totient = 600 := by
-    rw [show (775 : ℕ) = 5^2 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5^2) (31)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 5) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_779 : (779 : ℕ) - (779 : ℕ).totient = 59 := by
-  have h : (779 : ℕ).totient = 720 := by
-    rw [show (779 : ℕ) = 19 * (41) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (19) (41)),
-      Nat.totient_prime (by norm_num : Nat.Prime 19),
-      Nat.totient_prime (by norm_num : Nat.Prime 41)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_781 : (781 : ℕ) - (781 : ℕ).totient = 81 := by
-  have h : (781 : ℕ).totient = 700 := by
-    rw [show (781 : ℕ) = 11 * (71) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (71)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 71)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_803 : (803 : ℕ) - (803 : ℕ).totient = 83 := by
-  have h : (803 : ℕ).totient = 720 := by
-    rw [show (803 : ℕ) = 11 * (73) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (11) (73)),
-      Nat.totient_prime (by norm_num : Nat.Prime 11),
-      Nat.totient_prime (by norm_num : Nat.Prime 73)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_805 : (805 : ℕ) - (805 : ℕ).totient = 277 := by
-  have h : (805 : ℕ).totient = 528 := by
-    rw [show (805 : ℕ) = 5 * (7 * (23)) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5) (7 * (23))),
-      Nat.totient_mul (by decide : Nat.Coprime (7) (23)),
-      Nat.totient_prime (by norm_num : Nat.Prime 5),
-      Nat.totient_prime (by norm_num : Nat.Prime 7),
-      Nat.totient_prime (by norm_num : Nat.Prime 23)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_813 : (813 : ℕ) - (813 : ℕ).totient = 273 := by
-  have h : (813 : ℕ).totient = 540 := by
-    rw [show (813 : ℕ) = 3 * (271) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (271)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 271)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_837 : (837 : ℕ) - (837 : ℕ).totient = 297 := by
-  have h : (837 : ℕ).totient = 540 := by
-    rw [show (837 : ℕ) = 3^3 * (31) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^3) (31)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 31)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_841 : (841 : ℕ) - (841 : ℕ).totient = 29 := by
-  have h : (841 : ℕ).totient = 812 := by
-    rw [show (841 : ℕ) = 29^2 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 29) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_875 : (875 : ℕ) - (875 : ℕ).totient = 275 := by
-  have h : (875 : ℕ).totient = 600 := by
-    rw [show (875 : ℕ) = 5^3 * (7) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (5^3) (7)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 5) (by norm_num : 0 < 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 7)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_879 : (879 : ℕ) - (879 : ℕ).totient = 295 := by
-  have h : (879 : ℕ).totient = 584 := by
-    rw [show (879 : ℕ) = 3 * (293) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (293)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 293)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_909 : (909 : ℕ) - (909 : ℕ).totient = 309 := by
-  have h : (909 : ℕ).totient = 600 := by
-    rw [show (909 : ℕ) = 3^2 * (101) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3^2) (101)),
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 3) (by norm_num : 0 < 2),
-      Nat.totient_prime (by norm_num : Nat.Prime 101)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_933 : (933 : ℕ) - (933 : ℕ).totient = 313 := by
-  have h : (933 : ℕ).totient = 620 := by
-    rw [show (933 : ℕ) = 3 * (311) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (311)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 311)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_939 : (939 : ℕ) - (939 : ℕ).totient = 315 := by
-  have h : (939 : ℕ).totient = 624 := by
-    rw [show (939 : ℕ) = 3 * (313) by norm_num,
-      Nat.totient_mul (by decide : Nat.Coprime (3) (313)),
-      Nat.totient_prime (by norm_num : Nat.Prime 3),
-      Nat.totient_prime (by norm_num : Nat.Prime 313)] <;> norm_num
-  rw [h] <;> norm_num
-
-lemma t_961 : (961 : ℕ) - (961 : ℕ).totient = 31 := by
-  have h : (961 : ℕ).totient = 930 := by
-    rw [show (961 : ℕ) = 31^2 by norm_num,
-      Nat.totient_prime_pow (by norm_num : Nat.Prime 31) (by norm_num : 0 < 2)] <;> norm_num
-  rw [h] <;> norm_num
-
-end Aux
-
-set_option maxHeartbeats 4000000 in
-theorem OMA.solution :
-    OMA.R_OeisA234246_conjecture_6_R1_H1_R1_H2_R1_H2_R1_H2_R1.H1 := by
-  intro n hlo hhi heven hnot
-  interval_cases n
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨183, 23, ⟨91, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_183] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨305, 23, ⟨152, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_305] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨51, 24, ⟨25, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_51] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨45, 24, ⟨22, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_45] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨565, 22, ⟨282, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_565] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨69, 24, ⟨34, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_69] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨81, 24, ⟨40, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_81] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨209, 24, ⟨104, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_209] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨435, 20, ⟨217, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_435] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨93, 24, ⟨46, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_93] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨299, 24, ⟨149, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_299] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨217, 24, ⟨108, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_217] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨99, 24, ⟨49, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_99] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨575, 22, ⟨287, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_575] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨123, 24, ⟨61, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_123] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨543, 21, ⟨271, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_543] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨551, 24, ⟨275, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_551] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨343, 24, ⟨171, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_343] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨279, 23, ⟨139, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_279] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨473, 24, ⟨236, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_473] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨303, 23, ⟨151, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_303] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨309, 23, ⟨154, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_309] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exfalso; exact hnot (by decide)
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨121, 25, ⟨60, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_121] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨33, 25, ⟨16, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_33] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exfalso; exact hnot (by decide)
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨289, 25, ⟨144, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_289] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨51, 25, ⟨25, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_51] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨605, 22, ⟨302, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_605] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨213, 24, ⟨106, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_213] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨69, 25, ⟨34, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_69] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨115, 25, ⟨57, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_115] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exfalso; exact hnot (by decide)
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨369, 23, ⟨184, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_369] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨253, 25, ⟨126, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_253] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨393, 23, ⟨196, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_393] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨537, 22, ⟨268, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_537] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨581, 24, ⟨290, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_581] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨411, 23, ⟨205, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_411] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨123, 25, ⟨61, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_123] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨205, 25, ⟨102, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_205] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨385, 23, ⟨192, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_385] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨279, 24, ⟨139, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_279] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨235, 25, ⟨117, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_235] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨3, 26, ⟨1, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_3] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨159, 25, ⟨79, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_159] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨515, 24, ⟨257, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_515] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨321, 24, ⟨160, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_321] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨21, 26, ⟨10, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_21] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨121, 26, ⟨60, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_121] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨33, 26, ⟨16, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_33] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨435, 22, ⟨217, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_435] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨289, 26, ⟨144, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_289] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨91, 26, ⟨45, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_91] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨315, 23, ⟨157, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_315] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨625, 24, ⟨312, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_625] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨69, 26, ⟨34, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_69] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨627, 21, ⟨313, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_627] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨209, 26, ⟨104, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_209] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨537, 23, ⟨268, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_537] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨93, 26, ⟨46, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_93] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨299, 26, ⟨149, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_299] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨217, 26, ⟨108, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_217] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨99, 26, ⟨49, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_99] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨377, 26, ⟨188, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_377] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨573, 23, ⟨286, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_573] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨117, 26, ⟨58, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_117] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨527, 26, ⟨263, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_527] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨343, 26, ⟨171, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_343] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨597, 23, ⟨298, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_597] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨473, 26, ⟨236, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_473] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨7, 27, ⟨3, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_7] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨321, 25, ⟨160, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_321] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨535, 25, ⟨267, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_535] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨177, 26, ⟨88, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_177] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨147, 26, ⟨73, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_147] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨121, 27, ⟨60, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_121] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨169, 27, ⟨84, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_169] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨315, 24, ⟨157, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_315] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨671, 26, ⟨335, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_671] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨213, 26, ⟨106, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_213] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨45, 27, ⟨22, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_45] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨737, 26, ⟨368, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_737] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨511, 26, ⟨255, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_511] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨543, 24, ⟨271, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_543] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨209, 27, ⟨104, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_209] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨699, 23, ⟨349, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_699] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨411, 25, ⟨205, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_411] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨581, 26, ⟨290, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_581] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨217, 27, ⟨108, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_217] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨567, 23, ⟨283, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_567] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨341, 27, ⟨170, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_341] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨123, 27, ⟨61, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_123] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨279, 26, ⟨139, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_279] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨527, 27, ⟨263, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_527] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨303, 26, ⟨151, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_303] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨309, 26, ⟨154, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_309] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨473, 27, ⟨236, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_473] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨159, 27, ⟨79, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_159] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨3, 28, ⟨1, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_3] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨605, 25, ⟨302, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_605] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨177, 27, ⟨88, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_177] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨147, 27, ⟨73, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_147] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨413, 27, ⟨206, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_413] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨427, 27, ⟨213, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_427] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨669, 24, ⟨334, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_669] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨671, 27, ⟨335, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_671] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨213, 27, ⟨106, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_213] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨369, 26, ⟨184, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_369] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨737, 27, ⟨368, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_737] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨393, 26, ⟨196, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_393] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨69, 28, ⟨34, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_69] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨803, 27, ⟨401, by norm_num⟩, by omega, by decide, by rw [Aux.t_803] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨411, 26, ⟨205, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_411] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨567, 24, ⟨283, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_567] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨253, 28, ⟨126, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_253] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨75, 28, ⟨37, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_75] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨837, 23, ⟨418, by norm_num⟩, by omega, by decide, by rw [Aux.t_837] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨391, 28, ⟨195, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_391] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨753, 24, ⟨376, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_753] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨123, 28, ⟨61, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_123] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨205, 28, ⟨102, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_205] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨303, 27, ⟨151, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_303] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨735, 21, ⟨367, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_735] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨515, 27, ⟨257, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_515] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exfalso; exact hnot (by decide)
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨159, 28, ⟨79, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_159] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨697, 28, ⟨348, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_697] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨759, 23, ⟨379, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_759] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨813, 24, ⟨406, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_813] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨539, 27, ⟨269, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_539] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨375, 26, ⟨187, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_375] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨21, 29, ⟨10, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_21] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨121, 29, ⟨60, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_121] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨537, 26, ⟨268, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_537] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨213, 28, ⟨106, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_213] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨289, 29, ⟨144, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_289] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨51, 29, ⟨25, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_51] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨575, 27, ⟨287, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_575] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨143, 29, ⟨71, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_143] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨69, 29, ⟨34, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_69] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨285, 27, ⟨142, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_285] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨209, 29, ⟨104, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_209] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨591, 26, ⟨295, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_591] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨93, 29, ⟨46, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_93] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨155, 29, ⟨77, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_155] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨217, 29, ⟨108, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_217] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨99, 29, ⟨49, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_99] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨341, 29, ⟨170, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_341] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨435, 26, ⟨217, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_435] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨303, 28, ⟨151, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_303] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨551, 29, ⟨275, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_551] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨343, 29, ⟨171, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_343] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨321, 28, ⟨160, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_321] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨535, 28, ⟨267, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_535] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨175, 29, ⟨87, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_175] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨315, 27, ⟨157, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_315] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨779, 29, ⟨389, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_779] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨3, 30, ⟨1, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_3] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨147, 29, ⟨73, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_147] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨305, 29, ⟨152, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_305] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨537, 27, ⟨268, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_537] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨21, 30, ⟨10, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_21] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨121, 30, ⟨60, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_121] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨33, 30, ⟨16, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_33] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨567, 26, ⟨283, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_567] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨289, 30, ⟨144, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_289] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨91, 30, ⟨45, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_91] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨45, 30, ⟨22, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_45] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨143, 30, ⟨71, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_143] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨69, 30, ⟨34, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_69] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨81, 30, ⟨40, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_81] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨209, 30, ⟨104, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_209] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨771, 26, ⟨385, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_771] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨933, 25, ⟨466, by norm_num⟩, by omega, by decide, by rw [Aux.t_933] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨155, 30, ⟨77, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_155] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨217, 30, ⟨108, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_217] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨279, 29, ⟨139, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_279] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨341, 30, ⟨170, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_341] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨403, 30, ⟨201, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_403] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨117, 30, ⟨58, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_117] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨515, 29, ⟨257, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_515] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨321, 29, ⟨160, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_321] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨669, 27, ⟨334, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_669] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨713, 30, ⟨356, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_713] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨159, 30, ⟨79, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_159] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨375, 28, ⟨187, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_375] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨779, 30, ⟨389, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_779] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨699, 27, ⟨349, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_699] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨3, 31, ⟨1, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_3] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨305, 30, ⟨152, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_305] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨427, 30, ⟨213, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_427] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨369, 29, ⟨184, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_369] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨671, 30, ⟨335, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_671] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨121, 31, ⟨60, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_121] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨573, 28, ⟨286, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_573] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨737, 30, ⟨368, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_737] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨411, 29, ⟨205, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_411] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨285, 29, ⟨142, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_285] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨803, 30, ⟨401, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_803] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨385, 29, ⟨192, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_385] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨939, 26, ⟨469, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_939] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨581, 30, ⟨290, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_581] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨759, 26, ⟨379, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_759] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨453, 29, ⟨226, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_453] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨253, 31, ⟨126, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_253] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨75, 31, ⟨37, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_75] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨279, 30, ⟨139, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_279] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨391, 31, ⟨195, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_391] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨805, 27, ⟨402, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_805] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨309, 30, ⟨154, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_309] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨515, 30, ⟨257, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_515] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨321, 30, ⟨160, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_321] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨315, 29, ⟨157, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_315] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨235, 31, ⟨117, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_235] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨775, 29, ⟨387, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_775] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨699, 28, ⟨349, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_699] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨697, 31, ⟨348, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_697] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨879, 27, ⟨439, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_879] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨177, 31, ⟨88, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_177] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨625, 30, ⟨312, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_625] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨7, 32, ⟨3, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_7] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨369, 30, ⟨184, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_369] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exfalso; exact hnot (by decide)
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨573, 29, ⟨286, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_573] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨213, 31, ⟨106, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_213] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨121, 32, ⟨60, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_121] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨411, 30, ⟨205, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_411] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨285, 30, ⟨142, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_285] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨781, 31, ⟨390, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_781] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨385, 30, ⟨192, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_385] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨45, 32, ⟨22, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_45] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨143, 32, ⟨71, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_143] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨69, 32, ⟨34, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_69] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨453, 30, ⟨226, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_453] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨209, 32, ⟨104, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_209] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨961, 32, ⟨480, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_961] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨93, 32, ⟨46, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_93] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨155, 32, ⟨77, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_155] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨217, 32, ⟨108, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_217] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨99, 32, ⟨49, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_99] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨341, 32, ⟨170, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_341] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨123, 32, ⟨61, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_123] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨315, 30, ⟨157, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_315] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨527, 32, ⟨263, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_527] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨775, 30, ⟨387, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_775] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨879, 28, ⟨439, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_879] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨713, 32, ⟨356, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_713] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨159, 32, ⟨79, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_159] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨543, 30, ⟨271, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_543] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨779, 32, ⟨389, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_779] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨177, 32, ⟨88, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_177] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨183, 32, ⟨91, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_183] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨413, 32, ⟨206, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_413] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨7, 33, ⟨3, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_7] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨393, 31, ⟨196, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_393] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨671, 32, ⟨335, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_671] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨771, 29, ⟨385, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_771] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨759, 28, ⟨379, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_759] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨121, 33, ⟨60, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_121] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨33, 33, ⟨16, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_33] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨765, 27, ⟨382, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_765] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨803, 32, ⟨401, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_803] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨51, 33, ⟨25, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_51] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨813, 29, ⟨406, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_813] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨875, 29, ⟨437, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_875] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨267, 32, ⟨133, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_267] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨81, 33, ⟨40, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_81] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨841, 33, ⟨420, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_841] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨961, 33, ⟨480, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_961] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨93, 33, ⟨46, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_93] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨299, 33, ⟨149, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_299] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨303, 32, ⟨151, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_303] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨99, 33, ⟨49, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_99] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨341, 33, ⟨170, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_341] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨699, 30, ⟨349, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_699] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨117, 33, ⟨58, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_117] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨527, 33, ⟨263, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_527] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨343, 33, ⟨171, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_343] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨567, 30, ⟨283, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_567] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨713, 33, ⟨356, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_713] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨159, 33, ⟨79, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_159] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨909, 29, ⟨454, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_909] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨625, 32, ⟨312, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_625] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨753, 30, ⟨376, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_753] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨147, 33, ⟨73, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_147] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨305, 33, ⟨152, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_305] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨393, 32, ⟨196, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_393] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨575, 32, ⟨287, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_575] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨671, 33, ⟨335, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_671] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨213, 33, ⟨106, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_213] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨627, 30, ⟨313, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_627] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨737, 33, ⟨368, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_737] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨511, 33, ⟨255, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_511] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨33, 34, ⟨16, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_33] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨875, 30, ⟨437, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_875] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨289, 34, ⟨144, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_289] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨453, 32, ⟨226, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_453] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨581, 33, ⟨290, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_581] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨267, 33, ⟨133, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_267] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨125, 34, ⟨62, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_125] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨115, 34, ⟨57, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_115] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨841, 34, ⟨420, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_841] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨605, 32, ⟨302, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_605] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨253, 34, ⟨126, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_253] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨75, 34, ⟨37, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_75] <;> omega⟩
-  · exfalso; obtain ⟨k, hk⟩ := heven; omega
-  · exact ⟨309, 33, ⟨154, by norm_num⟩, by omega, Aux.prime_of_gcd (by omega) (by omega) (by decide +kernel), by rw [Aux.t_309] <;> omega⟩
+/-! Totient factorizations and witnesses for all even inputs from 616 through 1228. -/
+
+namespace EvenCototient
+
+private def Good (n : ℕ) : Prop :=
+  n ∉ (([10, 12, 24, 26, 34, 50, 60, 68, 128, 142, 186, 312] : List ℕ) ++
+    [18, 66, 88, 120, 122, 140, 200, 204, 206, 264, 272, 294, 302,
+    326, 394, 660, 666, 680, 866, 1062, 1322, 1622, 1748, 2222]) →
+    ∃ v m : ℕ, Odd v ∧ v < n ∧ (n - v).Prime ∧
+      (v - v.totient) + 1 + m * (m + 1) = n
+
+private def Cover (a k : ℕ) : Prop :=
+  ∀ i : ℕ, i < k → Good (a + 2*i)
+
+private theorem single (n : ℕ) (hn : Good n) : Cover n 1 := by
+  intro i hi
+  rw [show i = 0 by omega, Nat.mul_zero, Nat.add_zero]
+  exact hn
+
+private theorem join (a k l : ℕ) (h₁ : Cover a k) (h₂ : Cover (a+2*k) l) :
+    Cover a (k+l) := by
+  intro i hi
+  by_cases h : i < k
+  · exact h₁ i h
+  · rw [show a+2*i = a+2*k+2*(i-k) by omega]
+    exact h₂ (i-k) (by omega)
+
+private theorem factor (p a b : ℕ) (hp : p.Prime) (ha : a.totient = b) :
+    (p*a).totient = (if p ∣ a then p else p-1) * b := by
+  by_cases h : p ∣ a
+  · rw [if_pos h, Nat.totient_mul_of_prime_of_dvd hp h, ha]
+  · rw [if_neg h, Nat.totient_mul_of_prime_of_not_dvd hp h, ha]
+
+private theorem hit (n v m t : ℕ) (ht : v.totient = t)
+    (h : v % 2 = 1 ∧ v < n ∧ (n-v).Prime ∧ v-t+1 + m*(m+1) = n) : Good n := by
+  intro _
+  exact ⟨v, m, Nat.odd_iff.mpr h.1, h.2.1, h.2.2.1, by rw [ht]; exact h.2.2.2⟩
+
+private theorem p3 : Nat.Prime 3 := by norm_num
+private theorem p13 : Nat.Prime 13 := by norm_num
+private theorem t13 : Nat.totient 13 = 12 := Nat.totient_prime p13
+private theorem t39 : Nat.totient 39 = 24 := factor 3 13 12 p3 t13
+private theorem p7 : Nat.Prime 7 := by norm_num
+private theorem p11 : Nat.Prime 11 := by norm_num
+private theorem t11 : Nat.totient 11 = 10 := Nat.totient_prime p11
+private theorem t77 : Nat.totient 77 = 60 := factor 7 11 10 p7 t11
+private theorem p17 : Nat.Prime 17 := by norm_num
+private theorem t17 : Nat.totient 17 = 16 := Nat.totient_prime p17
+private theorem t51 : Nat.totient 51 = 32 := factor 3 17 16 p3 t17
+private theorem p5 : Nat.Prime 5 := by norm_num
+private theorem t5 : Nat.totient 5 = 4 := Nat.totient_prime p5
+private theorem t15 : Nat.totient 15 = 8 := factor 3 5 4 p3 t5
+private theorem t45 : Nat.totient 45 = 24 := factor 3 15 8 p3 t15
+private theorem p113 : Nat.Prime 113 := by norm_num
+private theorem t113 : Nat.totient 113 = 112 := Nat.totient_prime p113
+private theorem t565 : Nat.totient 565 = 448 := factor 5 113 112 p5 t113
+private theorem p23 : Nat.Prime 23 := by norm_num
+private theorem t23 : Nat.totient 23 = 22 := Nat.totient_prime p23
+private theorem t69 : Nat.totient 69 = 44 := factor 3 23 22 p3 t23
+private theorem t3 : Nat.totient 3 = 2 := Nat.totient_prime p3
+private theorem t9 : Nat.totient 9 = 6 := factor 3 3 2 p3 t3
+private theorem t27 : Nat.totient 27 = 18 := factor 3 9 6 p3 t9
+private theorem t81 : Nat.totient 81 = 54 := factor 3 27 18 p3 t27
+private theorem p19 : Nat.Prime 19 := by norm_num
+private theorem t19 : Nat.totient 19 = 18 := Nat.totient_prime p19
+private theorem t209 : Nat.totient 209 = 180 := factor 11 19 18 p11 t19
+private theorem t25 : Nat.totient 25 = 20 := factor 5 5 4 p5 t5
+private theorem t125 : Nat.totient 125 = 100 := factor 5 25 20 p5 t25
+private theorem t625 : Nat.totient 625 = 500 := factor 5 125 100 p5 t125
+private theorem p31 : Nat.Prime 31 := by norm_num
+private theorem t31 : Nat.totient 31 = 30 := Nat.totient_prime p31
+private theorem t93 : Nat.totient 93 = 60 := factor 3 31 30 p3 t31
+private theorem p29 : Nat.Prime 29 := by norm_num
+private theorem t29 : Nat.totient 29 = 28 := Nat.totient_prime p29
+private theorem t203 : Nat.totient 203 = 168 := factor 7 29 28 p7 t29
+private theorem t217 : Nat.totient 217 = 180 := factor 7 31 30 p7 t31
+private theorem t33 : Nat.totient 33 = 20 := factor 3 11 10 p3 t11
+private theorem t99 : Nat.totient 99 = 60 := factor 3 33 20 p3 t33
+private theorem p37 : Nat.Prime 37 := by norm_num
+private theorem t37 : Nat.totient 37 = 36 := Nat.totient_prime p37
+private theorem t185 : Nat.totient 185 = 144 := factor 5 37 36 p5 t37
+private theorem p41 : Nat.Prime 41 := by norm_num
+private theorem t41 : Nat.totient 41 = 40 := Nat.totient_prime p41
+private theorem t123 : Nat.totient 123 = 80 := factor 3 41 40 p3 t41
+private theorem p181 : Nat.Prime 181 := by norm_num
+private theorem t181 : Nat.totient 181 = 180 := Nat.totient_prime p181
+private theorem t543 : Nat.totient 543 = 360 := factor 3 181 180 p3 t181
+private theorem p43 : Nat.Prime 43 := by norm_num
+private theorem t43 : Nat.totient 43 = 42 := Nat.totient_prime p43
+private theorem t215 : Nat.totient 215 = 168 := factor 5 43 42 p5 t43
+private theorem t7 : Nat.totient 7 = 6 := Nat.totient_prime p7
+private theorem t49 : Nat.totient 49 = 42 := factor 7 7 6 p7 t7
+private theorem t343 : Nat.totient 343 = 294 := factor 7 49 42 p7 t49
+private theorem t473 : Nat.totient 473 = 420 := factor 11 43 42 p11 t43
+private theorem t121 : Nat.totient 121 = 110 := factor 11 11 10 p11 t11
+private theorem t289 : Nat.totient 289 = 272 := factor 17 17 16 p17 t17
+private theorem t85 : Nat.totient 85 = 64 := factor 5 17 16 p5 t17
+private theorem p71 : Nat.Prime 71 := by norm_num
+private theorem t71 : Nat.totient 71 = 70 := Nat.totient_prime p71
+private theorem t213 : Nat.totient 213 = 140 := factor 3 71 70 p3 t71
+private theorem t243 : Nat.totient 243 = 162 := factor 3 81 54 p3 t81
+private theorem t253 : Nat.totient 253 = 220 := factor 11 23 22 p11 t23
+private theorem p131 : Nat.Prime 131 := by norm_num
+private theorem t131 : Nat.totient 131 = 130 := Nat.totient_prime p131
+private theorem t393 : Nat.totient 393 = 260 := factor 3 131 130 p3 t131
+private theorem t117 : Nat.totient 117 = 72 := factor 3 39 24 p3 t39
+private theorem t351 : Nat.totient 351 = 216 := factor 3 117 72 p3 t117
+private theorem p83 : Nat.Prime 83 := by norm_num
+private theorem t83 : Nat.totient 83 = 82 := Nat.totient_prime p83
+private theorem t581 : Nat.totient 581 = 492 := factor 7 83 82 p7 t83
+private theorem p137 : Nat.Prime 137 := by norm_num
+private theorem t137 : Nat.totient 137 = 136 := Nat.totient_prime p137
+private theorem t411 : Nat.totient 411 = 272 := factor 3 137 136 p3 t137
+private theorem t205 : Nat.totient 205 = 160 := factor 5 41 40 p5 t41
+private theorem t385 : Nat.totient 385 = 240 := factor 5 77 60 p5 t77
+private theorem t279 : Nat.totient 279 = 180 := factor 3 93 60 p3 t93
+private theorem p47 : Nat.Prime 47 := by norm_num
+private theorem t47 : Nat.totient 47 = 46 := Nat.totient_prime p47
+private theorem t235 : Nat.totient 235 = 184 := factor 5 47 46 p5 t47
+private theorem p53 : Nat.Prime 53 := by norm_num
+private theorem t53 : Nat.totient 53 = 52 := Nat.totient_prime p53
+private theorem t159 : Nat.totient 159 = 104 := factor 3 53 52 p3 t53
+private theorem t21 : Nat.totient 21 = 12 := factor 3 7 6 p3 t7
+private theorem t169 : Nat.totient 169 = 156 := factor 13 13 12 p13 t13
+private theorem t297 : Nat.totient 297 = 180 := factor 3 99 60 p3 t99
+private theorem t91 : Nat.totient 91 = 72 := factor 7 13 12 p7 t13
+private theorem t35 : Nat.totient 35 = 24 := factor 5 7 6 p5 t7
+private theorem t105 : Nat.totient 105 = 48 := factor 3 35 24 p3 t35
+private theorem t315 : Nat.totient 315 = 144 := factor 3 105 48 p3 t105
+private theorem t529 : Nat.totient 529 = 506 := factor 23 23 22 p23 t23
+private theorem p127 : Nat.Prime 127 := by norm_num
+private theorem t127 : Nat.totient 127 = 126 := Nat.totient_prime p127
+private theorem t381 : Nat.totient 381 = 252 := factor 3 127 126 p3 t127
+private theorem t161 : Nat.totient 161 = 132 := factor 7 23 22 p7 t23
+private theorem t87 : Nat.totient 87 = 56 := factor 3 29 28 p3 t29
+private theorem t299 : Nat.totient 299 = 264 := factor 13 23 22 p13 t23
+private theorem t377 : Nat.totient 377 = 336 := factor 13 29 28 p13 t29
+private theorem t259 : Nat.totient 259 = 216 := factor 7 37 36 p7 t37
+private theorem t287 : Nat.totient 287 = 240 := factor 7 41 40 p7 t41
+private theorem p199 : Nat.Prime 199 := by norm_num
+private theorem t199 : Nat.totient 199 = 198 := Nat.totient_prime p199
+private theorem t597 : Nat.totient 597 = 396 := factor 3 199 198 p3 t199
+private theorem t425 : Nat.totient 425 = 320 := factor 5 85 64 p5 t85
+private theorem p107 : Nat.Prime 107 := by norm_num
+private theorem t107 : Nat.totient 107 = 106 := Nat.totient_prime p107
+private theorem t535 : Nat.totient 535 = 424 := factor 5 107 106 p5 t107
+private theorem p59 : Nat.Prime 59 := by norm_num
+private theorem t59 : Nat.totient 59 = 58 := Nat.totient_prime p59
+private theorem t177 : Nat.totient 177 = 116 := factor 3 59 58 p3 t59
+private theorem t65 : Nat.totient 65 = 48 := factor 5 13 12 p5 t13
+private theorem p73 : Nat.Prime 73 := by norm_num
+private theorem t73 : Nat.totient 73 = 72 := Nat.totient_prime p73
+private theorem t511 : Nat.totient 511 = 432 := factor 7 73 72 p7 t73
+private theorem t729 : Nat.totient 729 = 486 := factor 3 243 162 p3 t243
+private theorem t129 : Nat.totient 129 = 84 := factor 3 43 42 p3 t43
+private theorem t407 : Nat.totient 407 = 360 := factor 11 37 36 p11 t37
+private theorem p103 : Nat.Prime 103 := by norm_num
+private theorem t103 : Nat.totient 103 = 102 := Nat.totient_prime p103
+private theorem t309 : Nat.totient 309 = 204 := factor 3 103 102 p3 t103
+private theorem p109 : Nat.Prime 109 := by norm_num
+private theorem t109 : Nat.totient 109 = 108 := Nat.totient_prime p109
+private theorem t545 : Nat.totient 545 = 432 := factor 5 109 108 p5 t109
+private theorem t147 : Nat.totient 147 = 84 := factor 3 49 42 p3 t49
+private theorem t413 : Nat.totient 413 = 348 := factor 7 59 58 p7 t59
+private theorem p61 : Nat.Prime 61 := by norm_num
+private theorem t61 : Nat.totient 61 = 60 := Nat.totient_prime p61
+private theorem t427 : Nat.totient 427 = 360 := factor 7 61 60 p7 t61
+private theorem p173 : Nat.Prime 173 := by norm_num
+private theorem t173 : Nat.totient 173 = 172 := Nat.totient_prime p173
+private theorem t519 : Nat.totient 519 = 344 := factor 3 173 172 p3 t173
+private theorem t55 : Nat.totient 55 = 40 := factor 5 11 10 p5 t11
+private theorem t219 : Nat.totient 219 = 144 := factor 3 73 72 p3 t73
+private theorem t497 : Nat.totient 497 = 420 := factor 7 71 70 p7 t71
+private theorem t187 : Nat.totient 187 = 160 := factor 11 17 16 p11 t17
+private theorem t249 : Nat.totient 249 = 164 := factor 3 83 82 p3 t83
+private theorem t145 : Nat.totient 145 = 112 := factor 5 29 28 p5 t29
+private theorem t75 : Nat.totient 75 = 40 := factor 3 25 20 p3 t25
+private theorem t837 : Nat.totient 837 = 540 := factor 3 279 180 p3 t279
+private theorem t391 : Nat.totient 391 = 352 := factor 17 23 22 p17 t23
+private theorem p251 : Nat.Prime 251 := by norm_num
+private theorem t251 : Nat.totient 251 = 250 := Nat.totient_prime p251
+private theorem t753 : Nat.totient 753 = 500 := factor 3 251 250 p3 t251
+private theorem p101 : Nat.Prime 101 := by norm_num
+private theorem t101 : Nat.totient 101 = 100 := Nat.totient_prime p101
+private theorem t303 : Nat.totient 303 = 200 := factor 3 101 100 p3 t101
+private theorem t245 : Nat.totient 245 = 168 := factor 5 49 42 p5 t49
+private theorem t735 : Nat.totient 735 = 336 := factor 3 245 168 p3 t245
+private theorem t515 : Nat.totient 515 = 408 := factor 5 103 102 p5 t103
+private theorem t517 : Nat.totient 517 = 460 := factor 11 47 46 p11 t47
+private theorem t539 : Nat.totient 539 = 420 := factor 7 77 60 p7 t77
+private theorem p179 : Nat.Prime 179 := by norm_num
+private theorem t179 : Nat.totient 179 = 178 := Nat.totient_prime p179
+private theorem t537 : Nat.totient 537 = 356 := factor 3 179 178 p3 t179
+private theorem t143 : Nat.totient 143 = 120 := factor 11 13 12 p11 t13
+private theorem t841 : Nat.totient 841 = 812 := factor 29 29 28 p29 t29
+private theorem p197 : Nat.Prime 197 := by norm_num
+private theorem t197 : Nat.totient 197 = 196 := Nat.totient_prime p197
+private theorem t591 : Nat.totient 591 = 392 := factor 3 197 196 p3 t197
+private theorem t155 : Nat.totient 155 = 120 := factor 5 31 30 p5 t31
+private theorem t435 : Nat.totient 435 = 224 := factor 3 145 112 p3 t145
+private theorem t321 : Nat.totient 321 = 212 := factor 3 107 106 p3 t107
+private theorem t175 : Nat.totient 175 = 120 := factor 5 35 24 p5 t35
+private theorem t207 : Nat.totient 207 = 132 := factor 3 69 44 p3 t69
+private theorem t621 : Nat.totient 621 = 396 := factor 3 207 132 p3 t207
+private theorem t731 : Nat.totient 731 = 672 := factor 17 43 42 p17 t43
+private theorem t95 : Nat.totient 95 = 72 := factor 5 19 18 p5 t19
+private theorem p257 : Nat.Prime 257 := by norm_num
+private theorem t257 : Nat.totient 257 = 256 := Nat.totient_prime p257
+private theorem t771 : Nat.totient 771 = 512 := factor 3 257 256 p3 t257
+private theorem p311 : Nat.Prime 311 := by norm_num
+private theorem t311 : Nat.totient 311 = 310 := Nat.totient_prime p311
+private theorem t933 : Nat.totient 933 = 620 := factor 3 311 310 p3 t311
+private theorem t111 : Nat.totient 111 = 72 := factor 3 37 36 p3 t37
+private theorem t403 : Nat.totient 403 = 360 := factor 13 31 30 p13 t31
+private theorem t141 : Nat.totient 141 = 92 := factor 3 47 46 p3 t47
+private theorem p223 : Nat.Prime 223 := by norm_num
+private theorem t223 : Nat.totient 223 = 222 := Nat.totient_prime p223
+private theorem t669 : Nat.totient 669 = 444 := factor 3 223 222 p3 t223
+private theorem t371 : Nat.totient 371 = 312 := factor 7 53 52 p7 t53
+private theorem p233 : Nat.Prime 233 := by norm_num
+private theorem t233 : Nat.totient 233 = 232 := Nat.totient_prime p233
+private theorem t699 : Nat.totient 699 = 464 := factor 3 233 232 p3 t233
+private theorem t305 : Nat.totient 305 = 240 := factor 5 61 60 p5 t61
+private theorem t635 : Nat.totient 635 = 504 := factor 5 127 126 p5 t127
+private theorem p313 : Nat.Prime 313 := by norm_num
+private theorem t313 : Nat.totient 313 = 312 := Nat.totient_prime p313
+private theorem t939 : Nat.totient 939 = 624 := factor 3 313 312 p3 t313
+private theorem t805 : Nat.totient 805 = 528 := factor 5 161 132 p5 t161
+private theorem t225 : Nat.totient 225 = 120 := factor 3 75 40 p3 t75
+private theorem p283 : Nat.Prime 283 := by norm_num
+private theorem t283 : Nat.totient 283 = 282 := Nat.totient_prime p283
+private theorem t849 : Nat.totient 849 = 564 := factor 3 283 282 p3 t283
+private theorem t475 : Nat.totient 475 = 360 := factor 5 95 72 p5 t95
+private theorem t697 : Nat.totient 697 = 640 := factor 17 41 40 p17 t41
+private theorem p293 : Nat.Prime 293 := by norm_num
+private theorem t293 : Nat.totient 293 = 292 := Nat.totient_prime p293
+private theorem t879 : Nat.totient 879 = 584 := factor 3 293 292 p3 t293
+private theorem t925 : Nat.totient 925 = 720 := factor 5 185 144 p5 t185
+private theorem t63 : Nat.totient 63 = 36 := factor 3 21 12 p3 t21
+private theorem t961 : Nat.totient 961 = 930 := factor 31 31 30 p31 t31
+private theorem t341 : Nat.totient 341 = 300 := factor 11 31 30 p11 t31
+private theorem t153 : Nat.totient 153 = 96 := factor 3 51 32 p3 t51
+private theorem t459 : Nat.totient 459 = 288 := factor 3 153 96 p3 t153
+private theorem t527 : Nat.totient 527 = 480 := factor 17 31 30 p17 t31
+private theorem t339 : Nat.totient 339 = 224 := factor 3 113 112 p3 t113
+private theorem t533 : Nat.totient 533 = 480 := factor 13 41 40 p13 t41
+private theorem t779 : Nat.totient 779 = 720 := factor 19 41 40 p19 t41
+private theorem t183 : Nat.totient 183 = 120 := factor 3 61 60 p3 t61
+private theorem p67 : Nat.Prime 67 := by norm_num
+private theorem t67 : Nat.totient 67 = 66 := Nat.totient_prime p67
+private theorem t469 : Nat.totient 469 = 396 := factor 7 67 66 p7 t67
+private theorem t275 : Nat.totient 275 = 200 := factor 5 55 40 p5 t55
+private theorem t255 : Nat.totient 255 = 128 := factor 3 85 64 p3 t85
+private theorem t765 : Nat.totient 765 = 384 := factor 3 255 128 p3 t255
+private theorem t57 : Nat.totient 57 = 36 := factor 3 19 18 p3 t19
+private theorem p89 : Nat.Prime 89 := by norm_num
+private theorem t89 : Nat.totient 89 = 88 := Nat.totient_prime p89
+private theorem t267 : Nat.totient 267 = 176 := factor 3 89 88 p3 t89
+private theorem t909 : Nat.totient 909 = 600 := factor 3 303 200 p3 t303
+private theorem t135 : Nat.totient 135 = 72 := factor 3 45 24 p3 t45
+private theorem t335 : Nat.totient 335 = 264 := factor 5 67 66 p5 t67
+private theorem t737 : Nat.totient 737 = 660 := factor 11 67 66 p11 t67
+private theorem p151 : Nat.Prime 151 := by norm_num
+private theorem t151 : Nat.totient 151 = 150 := Nat.totient_prime p151
+private theorem t453 : Nat.totient 453 = 300 := factor 3 151 150 p3 t151
+private theorem t115 : Nat.totient 115 = 88 := factor 5 23 22 p5 t23
+private theorem p163 : Nat.Prime 163 := by norm_num
+private theorem t163 : Nat.totient 163 = 162 := Nat.totient_prime p163
+private theorem t489 : Nat.totient 489 = 324 := factor 3 163 162 p3 t163
+
+private theorem block616 : Cover 616 8 :=
+  join 616 4 4
+    (join 616 2 2
+      (join 616 1 1
+        (single 616 (hit 616 39 24 24 t39 (by norm_num)))
+        (single 618 (hit 618 77 24 60 t77 (by norm_num))))
+      (join 620 1 1
+        (single 620 (hit 620 51 24 32 t51 (by norm_num)))
+        (single 622 (hit 622 45 24 24 t45 (by norm_num)))))
+    (join 624 2 2
+      (join 624 1 1
+        (single 624 (hit 624 565 22 448 t565 (by norm_num)))
+        (single 626 (hit 626 69 24 44 t69 (by norm_num))))
+      (join 628 1 1
+        (single 628 (hit 628 81 24 54 t81 (by norm_num)))
+        (single 630 (hit 630 209 24 180 t209 (by norm_num)))))
+
+private theorem block632 : Cover 632 8 :=
+  join 632 4 4
+    (join 632 2 2
+      (join 632 1 1
+        (single 632 (hit 632 625 22 500 t625 (by norm_num)))
+        (single 634 (hit 634 93 24 60 t93 (by norm_num))))
+      (join 636 1 1
+        (single 636 (hit 636 203 24 168 t203 (by norm_num)))
+        (single 638 (hit 638 217 24 180 t217 (by norm_num)))))
+    (join 640 2 2
+      (join 640 1 1
+        (single 640 (hit 640 99 24 60 t99 (by norm_num)))
+        (single 642 (hit 642 185 24 144 t185 (by norm_num))))
+      (join 644 1 1
+        (single 644 (hit 644 123 24 80 t123 (by norm_num)))
+        (single 646 (hit 646 543 21 360 t543 (by norm_num)))))
+
+private theorem block648 : Cover 648 8 :=
+  join 648 4 4
+    (join 648 2 2
+      (join 648 1 1
+        (single 648 (hit 648 215 24 168 t215 (by norm_num)))
+        (single 650 (hit 650 343 24 294 t343 (by norm_num))))
+      (join 652 1 1
+        (single 652 (hit 652 5 25 4 t5 (by norm_num)))
+        (single 654 (hit 654 473 24 420 t473 (by norm_num)))))
+    (join 656 2 2
+      (join 656 1 1
+        (single 656 (hit 656 25 25 20 t25 (by norm_num)))
+        (single 658 (hit 658 15 25 8 t15 (by norm_num))))
+      (join 660 1 1
+        (single 660 (by intro h; exact (h (by decide)).elim))
+        (single 662 (hit 662 121 25 110 t121 (by norm_num)))))
+
+private theorem block664 : Cover 664 8 :=
+  join 664 4 4
+    (join 664 2 2
+      (join 664 1 1
+        (single 664 (hit 664 33 25 20 t33 (by norm_num)))
+        (single 666 (by intro h; exact (h (by decide)).elim)))
+      (join 668 1 1
+        (single 668 (hit 668 289 25 272 t289 (by norm_num)))
+        (single 670 (hit 670 51 25 32 t51 (by norm_num)))))
+    (join 672 2 2
+      (join 672 1 1
+        (single 672 (hit 672 85 25 64 t85 (by norm_num)))
+        (single 674 (hit 674 213 24 140 t213 (by norm_num))))
+      (join 676 1 1
+        (single 676 (hit 676 69 25 44 t69 (by norm_num)))
+        (single 678 (hit 678 625 23 500 t625 (by norm_num)))))
+
+private theorem block680 : Cover 680 8 :=
+  join 680 4 4
+    (join 680 2 2
+      (join 680 1 1
+        (single 680 (by intro h; exact (h (by decide)).elim))
+        (single 682 (hit 682 243 24 162 t243 (by norm_num))))
+      (join 684 1 1
+        (single 684 (hit 684 253 25 220 t253 (by norm_num)))
+        (single 686 (hit 686 393 23 260 t393 (by norm_num)))))
+    (join 688 2 2
+      (join 688 1 1
+        (single 688 (hit 688 351 23 216 t351 (by norm_num)))
+        (single 690 (hit 690 581 24 492 t581 (by norm_num))))
+      (join 692 1 1
+        (single 692 (hit 692 411 23 272 t411 (by norm_num)))
+        (single 694 (hit 694 123 25 80 t123 (by norm_num)))))
+
+private theorem block696 : Cover 696 8 :=
+  join 696 4 4
+    (join 696 2 2
+      (join 696 1 1
+        (single 696 (hit 696 205 25 160 t205 (by norm_num)))
+        (single 698 (hit 698 385 23 240 t385 (by norm_num))))
+      (join 700 1 1
+        (single 700 (hit 700 279 24 180 t279 (by norm_num)))
+        (single 702 (hit 702 235 25 184 t235 (by norm_num)))))
+    (join 704 2 2
+      (join 704 1 1
+        (single 704 (hit 704 3 26 2 t3 (by norm_num)))
+        (single 706 (hit 706 159 25 104 t159 (by norm_num))))
+      (join 708 1 1
+        (single 708 (hit 708 25 26 20 t25 (by norm_num)))
+        (single 710 (hit 710 49 26 42 t49 (by norm_num)))))
+
+private theorem block712 : Cover 712 8 :=
+  join 712 4 4
+    (join 712 2 2
+      (join 712 1 1
+        (single 712 (hit 712 21 26 12 t21 (by norm_num)))
+        (single 714 (hit 714 121 26 110 t121 (by norm_num))))
+      (join 716 1 1
+        (single 716 (hit 716 169 26 156 t169 (by norm_num)))
+        (single 718 (hit 718 297 24 180 t297 (by norm_num)))))
+    (join 720 2 2
+      (join 720 1 1
+        (single 720 (hit 720 289 26 272 t289 (by norm_num)))
+        (single 722 (hit 722 91 26 72 t91 (by norm_num))))
+      (join 724 1 1
+        (single 724 (hit 724 315 23 144 t315 (by norm_num)))
+        (single 726 (hit 726 529 26 506 t529 (by norm_num)))))
+
+private theorem block728 : Cover 728 8 :=
+  join 728 4 4
+    (join 728 2 2
+      (join 728 1 1
+        (single 728 (hit 728 69 26 44 t69 (by norm_num)))
+        (single 730 (hit 730 381 24 252 t381 (by norm_num))))
+      (join 732 1 1
+        (single 732 (hit 732 161 26 132 t161 (by norm_num)))
+        (single 734 (hit 734 87 26 56 t87 (by norm_num)))))
+    (join 736 2 2
+      (join 736 1 1
+        (single 736 (hit 736 93 26 60 t93 (by norm_num)))
+        (single 738 (hit 738 299 26 264 t299 (by norm_num))))
+      (join 740 1 1
+        (single 740 (hit 740 217 26 180 t217 (by norm_num)))
+        (single 742 (hit 742 99 26 60 t99 (by norm_num)))))
+
+private theorem block744 : Cover 744 8 :=
+  join 744 4 4
+    (join 744 2 2
+      (join 744 1 1
+        (single 744 (hit 744 377 26 336 t377 (by norm_num)))
+        (single 746 (hit 746 259 26 216 t259 (by norm_num))))
+      (join 748 1 1
+        (single 748 (hit 748 117 26 72 t117 (by norm_num)))
+        (single 750 (hit 750 287 26 240 t287 (by norm_num)))))
+    (join 752 2 2
+      (join 752 1 1
+        (single 752 (hit 752 343 26 294 t343 (by norm_num)))
+        (single 754 (hit 754 597 23 396 t597 (by norm_num))))
+      (join 756 1 1
+        (single 756 (hit 756 425 25 320 t425 (by norm_num)))
+        (single 758 (hit 758 7 27 6 t7 (by norm_num)))))
+
+private theorem block760 : Cover 760 8 :=
+  join 760 4 4
+    (join 760 2 2
+      (join 760 1 1
+        (single 760 (hit 760 9 27 6 t9 (by norm_num)))
+        (single 762 (hit 762 535 25 424 t535 (by norm_num))))
+      (join 764 1 1
+        (single 764 (hit 764 177 26 116 t177 (by norm_num)))
+        (single 766 (hit 766 27 27 18 t27 (by norm_num)))))
+    (join 768 2 2
+      (join 768 1 1
+        (single 768 (hit 768 121 27 110 t121 (by norm_num)))
+        (single 770 (hit 770 169 27 156 t169 (by norm_num))))
+      (join 772 1 1
+        (single 772 (hit 772 39 27 24 t39 (by norm_num)))
+        (single 774 (hit 774 65 27 48 t65 (by norm_num)))))
+
+private theorem block776 : Cover 776 8 :=
+  join 776 4 4
+    (join 776 2 2
+      (join 776 1 1
+        (single 776 (hit 776 625 25 500 t625 (by norm_num)))
+        (single 778 (hit 778 45 27 24 t45 (by norm_num))))
+      (join 780 1 1
+        (single 780 (hit 780 529 27 506 t529 (by norm_num)))
+        (single 782 (hit 782 511 26 432 t511 (by norm_num)))))
+    (join 784 2 2
+      (join 784 1 1
+        (single 784 (hit 784 243 26 162 t243 (by norm_num)))
+        (single 786 (hit 786 209 27 180 t209 (by norm_num))))
+      (join 788 1 1
+        (single 788 (hit 788 87 27 56 t87 (by norm_num)))
+        (single 790 (hit 790 411 25 272 t411 (by norm_num)))))
+
+private theorem block792 : Cover 792 8 :=
+  join 792 4 4
+    (join 792 2 2
+      (join 792 1 1
+        (single 792 (hit 792 581 26 492 t581 (by norm_num)))
+        (single 794 (hit 794 217 27 180 t217 (by norm_num))))
+      (join 796 1 1
+        (single 796 (hit 796 729 23 486 t729 (by norm_num)))
+        (single 798 (hit 798 185 27 144 t185 (by norm_num)))))
+    (join 800 2 2
+      (join 800 1 1
+        (single 800 (hit 800 123 27 80 t123 (by norm_num)))
+        (single 802 (hit 802 129 27 84 t129 (by norm_num))))
+      (join 804 1 1
+        (single 804 (hit 804 407 27 360 t407 (by norm_num)))
+        (single 806 (hit 806 343 27 294 t343 (by norm_num)))))
+
+private theorem block808 : Cover 808 8 :=
+  join 808 4 4
+    (join 808 2 2
+      (join 808 1 1
+        (single 808 (hit 808 309 26 204 t309 (by norm_num)))
+        (single 810 (hit 810 473 27 420 t473 (by norm_num))))
+      (join 812 1 1
+        (single 812 (hit 812 159 27 104 t159 (by norm_num)))
+        (single 814 (hit 814 3 28 2 t3 (by norm_num)))))
+    (join 816 2 2
+      (join 816 1 1
+        (single 816 (hit 816 545 26 432 t545 (by norm_num)))
+        (single 818 (hit 818 177 27 116 t177 (by norm_num))))
+      (join 820 1 1
+        (single 820 (hit 820 147 27 84 t147 (by norm_num)))
+        (single 822 (hit 822 413 27 348 t413 (by norm_num)))))
+
+private theorem block824 : Cover 824 8 :=
+  join 824 4 4
+    (join 824 2 2
+      (join 824 1 1
+        (single 824 (hit 824 427 27 360 t427 (by norm_num)))
+        (single 826 (hit 826 519 25 344 t519 (by norm_num))))
+      (join 828 1 1
+        (single 828 (hit 828 55 28 40 t55 (by norm_num)))
+        (single 830 (hit 830 289 28 272 t289 (by norm_num)))))
+    (join 832 2 2
+      (join 832 1 1
+        (single 832 (hit 832 219 27 144 t219 (by norm_num)))
+        (single 834 (hit 834 497 27 420 t497 (by norm_num))))
+      (join 836 1 1
+        (single 836 (hit 836 529 28 506 t529 (by norm_num)))
+        (single 838 (hit 838 69 28 44 t69 (by norm_num)))))
+
+private theorem block840 : Cover 840 8 :=
+  join 840 4 4
+    (join 840 2 2
+      (join 840 1 1
+        (single 840 (hit 840 187 28 160 t187 (by norm_num)))
+        (single 842 (hit 842 249 27 164 t249 (by norm_num))))
+      (join 844 1 1
+        (single 844 (hit 844 87 28 56 t87 (by norm_num)))
+        (single 846 (hit 846 145 28 112 t145 (by norm_num)))))
+    (join 848 2 2
+      (join 848 1 1
+        (single 848 (hit 848 75 28 40 t75 (by norm_num)))
+        (single 850 (hit 850 837 23 540 t837 (by norm_num))))
+      (join 852 1 1
+        (single 852 (hit 852 391 28 352 t391 (by norm_num)))
+        (single 854 (hit 854 753 24 500 t753 (by norm_num)))))
+
+private theorem block856 : Cover 856 8 :=
+  join 856 4 4
+    (join 856 2 2
+      (join 856 1 1
+        (single 856 (hit 856 123 28 80 t123 (by norm_num)))
+        (single 858 (hit 858 205 28 160 t205 (by norm_num))))
+      (join 860 1 1
+        (single 860 (hit 860 303 27 200 t303 (by norm_num)))
+        (single 862 (hit 862 735 21 336 t735 (by norm_num)))))
+    (join 864 2 2
+      (join 864 1 1
+        (single 864 (hit 864 515 27 408 t515 (by norm_num)))
+        (single 866 (by intro h; exact (h (by decide)).elim)))
+      (join 868 1 1
+        (single 868 (hit 868 159 28 104 t159 (by norm_num)))
+        (single 870 (hit 870 517 28 460 t517 (by norm_num)))))
+
+private theorem block872 : Cover 872 8 :=
+  join 872 4 4
+    (join 872 2 2
+      (join 872 1 1
+        (single 872 (hit 872 13 29 12 t13 (by norm_num)))
+        (single 874 (hit 874 297 27 180 t297 (by norm_num))))
+      (join 876 1 1
+        (single 876 (hit 876 539 27 420 t539 (by norm_num)))
+        (single 878 (hit 878 49 29 42 t49 (by norm_num)))))
+    (join 880 2 2
+      (join 880 1 1
+        (single 880 (hit 880 27 29 18 t27 (by norm_num)))
+        (single 882 (hit 882 121 29 110 t121 (by norm_num))))
+      (join 884 1 1
+        (single 884 (hit 884 537 26 356 t537 (by norm_num)))
+        (single 886 (hit 886 213 28 140 t213 (by norm_num)))))
+
+private theorem block888 : Cover 888 8 :=
+  join 888 4 4
+    (join 888 2 2
+      (join 888 1 1
+        (single 888 (hit 888 289 29 272 t289 (by norm_num)))
+        (single 890 (hit 890 51 29 32 t51 (by norm_num))))
+      (join 892 1 1
+        (single 892 (hit 892 351 27 216 t351 (by norm_num)))
+        (single 894 (hit 894 143 29 120 t143 (by norm_num)))))
+    (join 896 2 2
+      (join 896 1 1
+        (single 896 (hit 896 69 29 44 t69 (by norm_num)))
+        (single 898 (hit 898 837 24 540 t837 (by norm_num))))
+      (join 900 1 1
+        (single 900 (hit 900 841 29 812 t841 (by norm_num)))
+        (single 902 (hit 902 591 26 392 t591 (by norm_num)))))
+
+private theorem block904 : Cover 904 8 :=
+  join 904 4 4
+    (join 904 2 2
+      (join 904 1 1
+        (single 904 (hit 904 93 29 60 t93 (by norm_num)))
+        (single 906 (hit 906 155 29 120 t155 (by norm_num))))
+      (join 908 1 1
+        (single 908 (hit 908 217 29 180 t217 (by norm_num)))
+        (single 910 (hit 910 99 29 60 t99 (by norm_num)))))
+    (join 912 2 2
+      (join 912 1 1
+        (single 912 (hit 912 185 29 144 t185 (by norm_num)))
+        (single 914 (hit 914 435 26 224 t435 (by norm_num))))
+      (join 916 1 1
+        (single 916 (hit 916 129 29 84 t129 (by norm_num)))
+        (single 918 (hit 918 287 29 240 t287 (by norm_num)))))
+
+private theorem block920 : Cover 920 8 :=
+  join 920 4 4
+    (join 920 2 2
+      (join 920 1 1
+        (single 920 (hit 920 343 29 294 t343 (by norm_num)))
+        (single 922 (hit 922 321 28 212 t321 (by norm_num))))
+      (join 924 1 1
+        (single 924 (hit 924 535 28 424 t535 (by norm_num)))
+        (single 926 (hit 926 175 29 120 t175 (by norm_num)))))
+    (join 928 2 2
+      (join 928 1 1
+        (single 928 (hit 928 621 26 396 t621 (by norm_num)))
+        (single 930 (hit 930 731 29 672 t731 (by norm_num))))
+      (join 932 1 1
+        (single 932 (hit 932 3 30 2 t3 (by norm_num)))
+        (single 934 (hit 934 147 29 84 t147 (by norm_num)))))
+
+private theorem block936 : Cover 936 8 :=
+  join 936 4 4
+    (join 936 2 2
+      (join 936 1 1
+        (single 936 (hit 936 25 30 20 t25 (by norm_num)))
+        (single 938 (hit 938 625 28 500 t625 (by norm_num))))
+      (join 940 1 1
+        (single 940 (hit 940 21 30 12 t21 (by norm_num)))
+        (single 942 (hit 942 121 30 110 t121 (by norm_num)))))
+    (join 944 2 2
+      (join 944 1 1
+        (single 944 (hit 944 33 30 20 t33 (by norm_num)))
+        (single 946 (hit 946 39 30 24 t39 (by norm_num))))
+      (join 948 1 1
+        (single 948 (hit 948 289 30 272 t289 (by norm_num)))
+        (single 950 (hit 950 91 30 72 t91 (by norm_num)))))
+
+private theorem block952 : Cover 952 8 :=
+  join 952 4 4
+    (join 952 2 2
+      (join 952 1 1
+        (single 952 (hit 952 243 29 162 t243 (by norm_num)))
+        (single 954 (hit 954 95 30 72 t95 (by norm_num))))
+      (join 956 1 1
+        (single 956 (hit 956 69 30 44 t69 (by norm_num)))
+        (single 958 (hit 958 81 30 54 t81 (by norm_num)))))
+    (join 960 2 2
+      (join 960 1 1
+        (single 960 (hit 960 209 30 180 t209 (by norm_num)))
+        (single 962 (hit 962 771 26 512 t771 (by norm_num))))
+      (join 964 1 1
+        (single 964 (hit 964 933 25 620 t933 (by norm_num)))
+        (single 966 (hit 966 155 30 120 t155 (by norm_num)))))
+
+private theorem block968 : Cover 968 8 :=
+  join 968 4 4
+    (join 968 2 2
+      (join 968 1 1
+        (single 968 (hit 968 217 30 180 t217 (by norm_num)))
+        (single 970 (hit 970 111 30 72 t111 (by norm_num))))
+      (join 972 1 1
+        (single 972 (hit 972 185 30 144 t185 (by norm_num)))
+        (single 974 (hit 974 403 30 360 t403 (by norm_num)))))
+    (join 976 2 2
+      (join 976 1 1
+        (single 976 (hit 976 117 30 72 t117 (by norm_num)))
+        (single 978 (hit 978 287 30 240 t287 (by norm_num))))
+      (join 980 1 1
+        (single 980 (hit 980 141 30 92 t141 (by norm_num)))
+        (single 982 (hit 982 669 27 444 t669 (by norm_num)))))
+
+private theorem block984 : Cover 984 8 :=
+  join 984 4 4
+    (join 984 2 2
+      (join 984 1 1
+        (single 984 (hit 984 545 29 432 t545 (by norm_num)))
+        (single 986 (hit 986 159 30 104 t159 (by norm_num))))
+      (join 988 1 1
+        (single 988 (hit 988 297 29 180 t297 (by norm_num)))
+        (single 990 (hit 990 371 30 312 t371 (by norm_num)))))
+    (join 992 2 2
+      (join 992 1 1
+        (single 992 (hit 992 699 27 464 t699 (by norm_num)))
+        (single 994 (hit 994 3 31 2 t3 (by norm_num))))
+      (join 996 1 1
+        (single 996 (hit 996 305 30 240 t305 (by norm_num)))
+        (single 998 (hit 998 427 30 360 t427 (by norm_num)))))
+
+private theorem block1000 : Cover 1000 8 :=
+  join 1000 4 4
+    (join 1000 2 2
+      (join 1000 1 1
+        (single 1000 (hit 1000 729 27 486 t729 (by norm_num)))
+        (single 1002 (hit 1002 635 29 504 t635 (by norm_num))))
+      (join 1004 1 1
+        (single 1004 (hit 1004 121 31 110 t121 (by norm_num)))
+        (single 1006 (hit 1006 219 30 144 t219 (by norm_num)))))
+    (join 1008 2 2
+      (join 1008 1 1
+        (single 1008 (hit 1008 55 31 40 t55 (by norm_num)))
+        (single 1010 (hit 1010 411 29 272 t411 (by norm_num))))
+      (join 1012 1 1
+        (single 1012 (hit 1012 243 30 162 t243 (by norm_num)))
+        (single 1014 (hit 1014 85 31 64 t85 (by norm_num)))))
+
+private theorem block1016 : Cover 1016 8 :=
+  join 1016 4 4
+    (join 1016 2 2
+      (join 1016 1 1
+        (single 1016 (hit 1016 529 31 506 t529 (by norm_num)))
+        (single 1018 (hit 1018 939 26 624 t939 (by norm_num))))
+      (join 1020 1 1
+        (single 1020 (hit 1020 581 30 492 t581 (by norm_num)))
+        (single 1022 (hit 1022 841 31 812 t841 (by norm_num)))))
+    (join 1024 2 2
+      (join 1024 1 1
+        (single 1024 (hit 1024 87 31 56 t87 (by norm_num)))
+        (single 1026 (hit 1026 145 31 112 t145 (by norm_num))))
+      (join 1028 1 1
+        (single 1028 (hit 1028 75 31 40 t75 (by norm_num)))
+        (single 1030 (hit 1030 279 30 180 t279 (by norm_num)))))
+
+private theorem block1032 : Cover 1032 8 :=
+  join 1032 4 4
+    (join 1032 2 2
+      (join 1032 1 1
+        (single 1032 (hit 1032 391 31 352 t391 (by norm_num)))
+        (single 1034 (hit 1034 805 27 528 t805 (by norm_num))))
+      (join 1036 1 1
+        (single 1036 (hit 1036 225 30 120 t225 (by norm_num)))
+        (single 1038 (hit 1038 515 30 408 t515 (by norm_num)))))
+    (join 1040 2 2
+      (join 1040 1 1
+        (single 1040 (hit 1040 321 30 212 t321 (by norm_num)))
+        (single 1042 (hit 1042 849 27 564 t849 (by norm_num))))
+      (join 1044 1 1
+        (single 1044 (hit 1044 235 31 184 t235 (by norm_num)))
+        (single 1046 (hit 1046 475 30 360 t475 (by norm_num)))))
+
+private theorem block1048 : Cover 1048 8 :=
+  join 1048 4 4
+    (join 1048 2 2
+      (join 1048 1 1
+        (single 1048 (hit 1048 297 30 180 t297 (by norm_num)))
+        (single 1050 (hit 1050 697 31 640 t697 (by norm_num))))
+      (join 1052 1 1
+        (single 1052 (hit 1052 879 27 584 t879 (by norm_num)))
+        (single 1054 (hit 1054 177 31 116 t177 (by norm_num)))))
+    (join 1056 2 2
+      (join 1056 1 1
+        (single 1056 (hit 1056 625 30 500 t625 (by norm_num)))
+        (single 1058 (hit 1058 7 32 6 t7 (by norm_num))))
+      (join 1060 1 1
+        (single 1060 (hit 1060 9 32 6 t9 (by norm_num)))
+        (single 1062 (by intro h; exact (h (by decide)).elim))))
+
+private theorem block1064 : Cover 1064 8 :=
+  join 1064 4 4
+    (join 1064 2 2
+      (join 1064 1 1
+        (single 1064 (hit 1064 15 32 8 t15 (by norm_num)))
+        (single 1066 (hit 1066 27 32 18 t27 (by norm_num))))
+      (join 1068 1 1
+        (single 1068 (hit 1068 121 32 110 t121 (by norm_num)))
+        (single 1070 (hit 1070 411 30 272 t411 (by norm_num)))))
+    (join 1072 2 2
+      (join 1072 1 1
+        (single 1072 (hit 1072 39 32 24 t39 (by norm_num)))
+        (single 1074 (hit 1074 65 32 48 t65 (by norm_num))))
+      (join 1076 1 1
+        (single 1076 (hit 1076 925 29 720 t925 (by norm_num)))
+        (single 1078 (hit 1078 45 32 24 t45 (by norm_num)))))
+
+private theorem block1080 : Cover 1080 8 :=
+  join 1080 4 4
+    (join 1080 2 2
+      (join 1080 1 1
+        (single 1080 (hit 1080 143 32 120 t143 (by norm_num)))
+        (single 1082 (hit 1082 69 32 44 t69 (by norm_num))))
+      (join 1084 1 1
+        (single 1084 (hit 1084 63 32 36 t63 (by norm_num)))
+        (single 1086 (hit 1086 209 32 180 t209 (by norm_num)))))
+    (join 1088 2 2
+      (join 1088 1 1
+        (single 1088 (hit 1088 961 32 930 t961 (by norm_num)))
+        (single 1090 (hit 1090 93 32 60 t93 (by norm_num))))
+      (join 1092 1 1
+        (single 1092 (hit 1092 155 32 120 t155 (by norm_num)))
+        (single 1094 (hit 1094 217 32 180 t217 (by norm_num)))))
+
+private theorem block1096 : Cover 1096 8 :=
+  join 1096 4 4
+    (join 1096 2 2
+      (join 1096 1 1
+        (single 1096 (hit 1096 99 32 60 t99 (by norm_num)))
+        (single 1098 (hit 1098 341 32 300 t341 (by norm_num))))
+      (join 1100 1 1
+        (single 1100 (hit 1100 123 32 80 t123 (by norm_num)))
+        (single 1102 (hit 1102 459 30 288 t459 (by norm_num)))))
+    (join 1104 2 2
+      (join 1104 1 1
+        (single 1104 (hit 1104 527 32 480 t527 (by norm_num)))
+        (single 1106 (hit 1106 519 30 344 t519 (by norm_num))))
+      (join 1108 1 1
+        (single 1108 (hit 1108 339 31 224 t339 (by norm_num)))
+        (single 1110 (hit 1110 533 32 480 t533 (by norm_num)))))
+
+private theorem block1112 : Cover 1112 8 :=
+  join 1112 4 4
+    (join 1112 2 2
+      (join 1112 1 1
+        (single 1112 (hit 1112 159 32 104 t159 (by norm_num)))
+        (single 1114 (hit 1114 543 30 360 t543 (by norm_num))))
+      (join 1116 1 1
+        (single 1116 (hit 1116 779 32 720 t779 (by norm_num)))
+        (single 1118 (hit 1118 177 32 116 t177 (by norm_num)))))
+    (join 1120 2 2
+      (join 1120 1 1
+        (single 1120 (hit 1120 183 32 120 t183 (by norm_num)))
+        (single 1122 (hit 1122 413 32 348 t413 (by norm_num))))
+      (join 1124 1 1
+        (single 1124 (hit 1124 7 33 6 t7 (by norm_num)))
+        (single 1126 (hit 1126 9 33 6 t9 (by norm_num)))))
+
+private theorem block1128 : Cover 1128 8 :=
+  join 1128 4 4
+    (join 1128 2 2
+      (join 1128 1 1
+        (single 1128 (hit 1128 25 33 20 t25 (by norm_num)))
+        (single 1130 (hit 1130 469 32 396 t469 (by norm_num))))
+      (join 1132 1 1
+        (single 1132 (hit 1132 275 32 200 t275 (by norm_num)))
+        (single 1134 (hit 1134 121 33 110 t121 (by norm_num)))))
+    (join 1136 2 2
+      (join 1136 1 1
+        (single 1136 (hit 1136 169 33 156 t169 (by norm_num)))
+        (single 1138 (hit 1138 765 27 384 t765 (by norm_num))))
+      (join 1140 1 1
+        (single 1140 (hit 1140 77 33 60 t77 (by norm_num)))
+        (single 1142 (hit 1142 51 33 32 t51 (by norm_num)))))
+
+private theorem block1144 : Cover 1144 8 :=
+  join 1144 4 4
+    (join 1144 2 2
+      (join 1144 1 1
+        (single 1144 (hit 1144 57 33 36 t57 (by norm_num)))
+        (single 1146 (hit 1146 529 33 506 t529 (by norm_num))))
+      (join 1148 1 1
+        (single 1148 (hit 1148 267 32 176 t267 (by norm_num)))
+        (single 1150 (hit 1150 81 33 54 t81 (by norm_num)))))
+    (join 1152 2 2
+      (join 1152 1 1
+        (single 1152 (hit 1152 841 33 812 t841 (by norm_num)))
+        (single 1154 (hit 1154 961 33 930 t961 (by norm_num))))
+      (join 1156 1 1
+        (single 1156 (hit 1156 93 33 60 t93 (by norm_num)))
+        (single 1158 (hit 1158 299 33 264 t299 (by norm_num)))))
+
+private theorem block1160 : Cover 1160 8 :=
+  join 1160 4 4
+    (join 1160 2 2
+      (join 1160 1 1
+        (single 1160 (hit 1160 303 32 200 t303 (by norm_num)))
+        (single 1162 (hit 1162 99 33 60 t99 (by norm_num))))
+      (join 1164 1 1
+        (single 1164 (hit 1164 341 33 300 t341 (by norm_num)))
+        (single 1166 (hit 1166 259 33 216 t259 (by norm_num)))))
+    (join 1168 2 2
+      (join 1168 1 1
+        (single 1168 (hit 1168 117 33 72 t117 (by norm_num)))
+        (single 1170 (hit 1170 287 33 240 t287 (by norm_num))))
+      (join 1172 1 1
+        (single 1172 (hit 1172 343 33 294 t343 (by norm_num)))
+        (single 1174 (hit 1174 297 32 180 t297 (by norm_num)))))
+
+private theorem block1176 : Cover 1176 8 :=
+  join 1176 4 4
+    (join 1176 2 2
+      (join 1176 1 1
+        (single 1176 (hit 1176 533 33 480 t533 (by norm_num)))
+        (single 1178 (hit 1178 159 33 104 t159 (by norm_num))))
+      (join 1180 1 1
+        (single 1180 (hit 1180 909 29 600 t909 (by norm_num)))
+        (single 1182 (hit 1182 625 32 500 t625 (by norm_num)))))
+    (join 1184 2 2
+      (join 1184 1 1
+        (single 1184 (hit 1184 753 30 500 t753 (by norm_num)))
+        (single 1186 (hit 1186 135 33 72 t135 (by norm_num))))
+      (join 1188 1 1
+        (single 1188 (hit 1188 305 33 240 t305 (by norm_num)))
+        (single 1190 (hit 1190 393 32 260 t393 (by norm_num)))))
+
+private theorem block1192 : Cover 1192 8 :=
+  join 1192 4 4
+    (join 1192 2 2
+      (join 1192 1 1
+        (single 1192 (hit 1192 5 34 4 t5 (by norm_num)))
+        (single 1194 (hit 1194 335 33 264 t335 (by norm_num))))
+      (join 1196 1 1
+        (single 1196 (hit 1196 25 34 20 t25 (by norm_num)))
+        (single 1198 (hit 1198 207 33 132 t207 (by norm_num)))))
+    (join 1200 2 2
+      (join 1200 1 1
+        (single 1200 (hit 1200 737 33 660 t737 (by norm_num)))
+        (single 1202 (hit 1202 511 33 432 t511 (by norm_num))))
+      (join 1204 1 1
+        (single 1204 (hit 1204 33 34 20 t33 (by norm_num)))
+        (single 1206 (hit 1206 55 34 40 t55 (by norm_num)))))
+
+private theorem block1208 : Cover 1208 8 :=
+  join 1208 4 4
+    (join 1208 2 2
+      (join 1208 1 1
+        (single 1208 (hit 1208 289 34 272 t289 (by norm_num)))
+        (single 1210 (hit 1210 453 32 300 t453 (by norm_num))))
+      (join 1212 1 1
+        (single 1212 (hit 1212 581 33 492 t581 (by norm_num)))
+        (single 1214 (hit 1214 267 33 176 t267 (by norm_num)))))
+    (join 1216 2 2
+      (join 1216 1 1
+        (single 1216 (hit 1216 125 34 100 t125 (by norm_num)))
+        (single 1218 (hit 1218 115 34 88 t115 (by norm_num))))
+      (join 1220 1 1
+        (single 1220 (hit 1220 841 34 812 t841 (by norm_num)))
+        (single 1222 (hit 1222 489 32 324 t489 (by norm_num)))))
+
+private theorem block1224 : Cover 1224 3 :=
+  join 1224 1 2
+    (single 1224 (hit 1224 253 34 220 t253 (by norm_num)))
+    (join 1226 1 1
+      (single 1226 (hit 1226 75 34 40 t75 (by norm_num)))
+      (single 1228 (hit 1228 309 33 204 t309 (by norm_num))))
+
+private theorem full : Cover 616 307 :=
+  join 616 152 155
+    (join 616 72 80
+      (join 616 32 40
+        (join 616 16 16
+          (join 616 8 8
+            (block616)
+            (block632))
+          (join 648 8 8
+            (block648)
+            (block664)))
+        (join 680 16 24
+          (join 680 8 8
+            (block680)
+            (block696))
+          (join 712 8 16
+            (block712)
+            (join 728 8 8
+              (block728)
+              (block744)))))
+      (join 760 40 40
+        (join 760 16 24
+          (join 760 8 8
+            (block760)
+            (block776))
+          (join 792 8 16
+            (block792)
+            (join 808 8 8
+              (block808)
+              (block824))))
+        (join 840 16 24
+          (join 840 8 8
+            (block840)
+            (block856))
+          (join 872 8 16
+            (block872)
+            (join 888 8 8
+              (block888)
+              (block904))))))
+    (join 920 80 75
+      (join 920 40 40
+        (join 920 16 24
+          (join 920 8 8
+            (block920)
+            (block936))
+          (join 952 8 16
+            (block952)
+            (join 968 8 8
+              (block968)
+              (block984))))
+        (join 1000 16 24
+          (join 1000 8 8
+            (block1000)
+            (block1016))
+          (join 1032 8 16
+            (block1032)
+            (join 1048 8 8
+              (block1048)
+              (block1064)))))
+      (join 1080 40 35
+        (join 1080 16 24
+          (join 1080 8 8
+            (block1080)
+            (block1096))
+          (join 1112 8 16
+            (block1112)
+            (join 1128 8 8
+              (block1128)
+              (block1144))))
+        (join 1160 16 19
+          (join 1160 8 8
+            (block1160)
+            (block1176))
+          (join 1192 8 11
+            (block1192)
+            (join 1208 8 3
+              (block1208)
+              (block1224))))))
+
+end EvenCototient
+
+theorem OMA.solution : OMA.R_OeisA234246_conjecture_6_R1_H1_R1_H2_R1_H2_R1_H2_R1.H1 := by
+  intro n hlo hhi heven
+  obtain ⟨k, hk⟩ := heven
+  have h := EvenCototient.full (k - 308) (by omega)
+  rw [show 616 + 2 * (k - 308) = n by omega] at h
+  exact h
