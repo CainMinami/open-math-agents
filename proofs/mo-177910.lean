@@ -5,6 +5,8 @@ import Mathlib
 -- centrality B is maximal only at 0 (value 48), but the total distance is 10 at 0 and 9 at 1.
 -- Credit: @t1c1
 -- Author: Thomas Ciszek
+-- Source: https://mathoverflow.net/questions/177910
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/155f268d7286aa4e9e993b764c62586e53c7dfff/proofs/mo-177910.lean
 
 namespace OMA.P_mo_177910
 open OMA.S_mo_177910
@@ -27,86 +29,56 @@ def dT : Fin 7 → Fin 7 → ℕ :=
     ![2, 1, 2, 0, 2, 3, 4], ![2, 1, 2, 2, 0, 3, 4], ![1, 2, 3, 3, 3, 0, 1],
     ![2, 3, 4, 4, 4, 1, 0]]
 
-lemma walk_bound {V : Type} {G : SimpleGraph V} (f : V → ℕ)
-    (hf : ∀ x y, G.Adj x y → f y ≤ f x + 1) :
-    ∀ {u w : V} (p : G.Walk u w), f w ≤ f u + p.length
-  | _, _, .nil => by simp
-  | _, _, .cons h p => by
-    have h1 := walk_bound f hf p
-    have h2 := hf _ _ h
-    rw [SimpleGraph.Walk.length_cons]
-    omega
-
-lemma exists_walk {V : Type} {G : SimpleGraph V} (u : V) (f : V → ℕ)
-    (h0 : ∀ w, f w = 0 → w = u)
-    (hs : ∀ w, f w ≠ 0 → ∃ y, G.Adj w y ∧ f y + 1 = f w) :
-    ∀ n, ∀ w, f w = n → ∃ p : G.Walk u w, p.length = n := by
-  intro n
-  induction n with
-  | zero =>
-    intro w hw
-    obtain rfl := h0 w hw
-    exact ⟨SimpleGraph.Walk.nil, rfl⟩
-  | succ n ih =>
-    intro w hw
-    obtain ⟨y, hy, hyw⟩ := hs w (by omega)
-    obtain ⟨p, hp⟩ := ih y (by omega)
-    exact ⟨p.concat hy.symm, by simp [hp]⟩
-
-lemma dist_eq_of_table {V : Type} {G : SimpleGraph V} (d : V → V → ℕ)
-    (hlip : ∀ u x y, G.Adj x y → d u y ≤ d u x + 1)
-    (hz : ∀ u w, d u w = 0 ↔ w = u)
-    (hs : ∀ u w, d u w ≠ 0 → ∃ y, G.Adj w y ∧ d u y + 1 = d u w) (u w : V) :
-    G.dist u w = d u w := by
-  obtain ⟨p, hp⟩ := exists_walk u (d u) (fun w h => (hz u w).1 h) (hs u) _ w rfl
-  have hle := SimpleGraph.dist_le p
-  obtain ⟨q, hq⟩ := SimpleGraph.Reachable.exists_walk_length_eq_dist (show G.Reachable u w from ⟨p⟩)
-  have hge := walk_bound (d u) (hlip u) q
-  rw [(hz u u).2 rfl] at hge
-  omega
-
-lemma hlipT : ∀ u x y, T.Adj x y → dT u y ≤ dT u x + 1 := by decide
-
-lemma hzT : ∀ u w, dT u w = 0 ↔ w = u := by decide
-
-lemma hsT : ∀ u w, dT u w ≠ 0 → ∃ y, T.Adj w y ∧ dT u y + 1 = dT u w := by decide
-
-lemma distT (u w : Fin 7) : T.dist u w = dT u w :=
-  dist_eq_of_table dT hlipT hzT hsT u w
+lemma distT (u w : Fin 7) : T.Reachable u w ∧ T.dist u w = dT u w := by
+  have hz : ∀ u w, dT u w = 0 ↔ w = u := by decide
+  have hs : ∀ u w, dT u w ≠ 0 → ∃ y, T.Adj w y ∧ dT u y + 1 = dT u w := by decide
+  have hlip : ∀ u x y, T.Adj x y → dT u y ≤ dT u x + 1 := by decide
+  -- The table supplies one descending edge at each positive entry.
+  have build : ∀ n w, dT u w = n → ∃ p : T.Walk u w, p.length = n := by
+    intro n
+    induction n with
+    | zero =>
+      intro v hv
+      obtain rfl := (hz u v).1 hv
+      exact ⟨.nil, rfl⟩
+    | succ n ih =>
+      intro v hv
+      obtain ⟨y, hy, h⟩ := hs u v (by omega)
+      obtain ⟨p, hp⟩ := ih y (by omega)
+      exact ⟨p.concat hy.symm, by simp [hp]⟩
+  -- Along any walk the entries rise by at most one per edge.
+  have bound {x y : Fin 7} (p : T.Walk x y) : dT u y ≤ dT u x + p.length := by
+    induction p with
+    | nil => simp
+    | cons h p ih =>
+      have := hlip u _ _ h
+      rw [SimpleGraph.Walk.length_cons]
+      omega
+  obtain ⟨p, hp⟩ := build _ w rfl
+  have hr : T.Reachable u w := ⟨p⟩
+  obtain ⟨q, hq⟩ := hr.exists_walk_length_eq_dist
+  have lower := bound q
+  rw [(hz u u).2 rfl] at lower
+  exact ⟨hr, le_antisymm ((SimpleGraph.dist_le p).trans_eq hp) (by omega)⟩
 
 lemma T_isTree : T.IsTree := by
   rw [SimpleGraph.isTree_iff_connected_and_card]
   refine ⟨?_, ?_⟩
-  · have hpre : T.Preconnected := fun u w => by
-      obtain ⟨p, _⟩ := exists_walk u (dT u) (fun w h => (hzT u w).1 h) (hsT u) _ w rfl
-      exact ⟨p⟩
-    exact SimpleGraph.Connected.mk hpre
+  · exact SimpleGraph.Connected.mk (fun u w => (distT u w).1)
   · have hdeg : ∑ v, T.degree v = 12 := by decide
     rw [SimpleGraph.sum_degrees_eq_twice_card_edges] at hdeg
     rw [Nat.card_eq_fintype_card, ← SimpleGraph.edgeFinset_card, Nat.card_eq_fintype_card,
       Fintype.card_fin]
     omega
 
-lemma bfs_max : ∀ w, bfsCentrality T w ≤ bfsCentrality T 0 := by
-  simp only [bfsCentrality, layer, distT, Fintype.card_fin]
-  decide
-
-lemma total0 : totalDist T 0 = 10 := by
-  simp only [totalDist, distT]
-  decide
-
-lemma total1 : totalDist T 1 = 9 := by
-  simp only [totalDist, distT]
-  decide
-
-theorem solution : ¬ (∀ (V : Type) [Fintype V] (G : SimpleGraph V), G.IsTree →
-    ∀ v : V, (∀ w, bfsCentrality G w ≤ bfsCentrality G v) →
-      ∀ w, totalDist G v ≤ totalDist G w) := by
-  intro h
-  have key := h (Fin 7) T T_isTree 0 bfs_max 1
-  rw [total0, total1] at key
-  omega
-
 end OMA.P_mo_177910
 
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_177910.main) := OMA.P_mo_177910.solution
+open OMA.P_mo_177910 OMA.S_mo_177910 in
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_177910.main) := by
+  intro h
+  have hd (u w : Fin 7) : T.dist u w = dT u w := (distT u w).2
+  have scores : (∀ w, bfsCentrality T w ≤ bfsCentrality T 0) ∧
+      ¬ totalDist T 0 ≤ totalDist T 1 := by
+    simp only [bfsCentrality, layer, totalDist, hd, Fintype.card_fin]
+    constructor <;> decide
+  exact scores.2 (h (Fin 7) T T_isTree 0 scores.1 1)
