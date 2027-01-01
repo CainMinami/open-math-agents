@@ -1,330 +1,304 @@
 import OMAStatements.S_oeis_a186740_c2
+import Mathlib
 
-/-! Columns: the squares `y j = (2 cos (jπ/(2q+1)))^2` are the roots of the reversed denominator
-(a Chebyshev polynomial of the second kind), so the denominator is `∏ (1 - y j X)`.
-Rows: a sum over roots of unity gives `T n q = ((2q+1) C(2n,n) - 4^n)/2` for `n ≤ q`. -/
+/-!
+The polynomials D satisfy D(n+2) = D(n+1) - X D(n).
+Interpolation at zero and the reciprocal squared cosine nodes factors
+D(2q). Its logarithmic derivative then gives the column identity.
+Cassini's identity shows that the second difference of the columns
+vanishes to order 2q+1, so each row has an eventually zero second difference.
+-/
 
-namespace OMA.P_oeis_a186740_c2
+open PowerSeries OMA.S_oeis_a186740_c2
+namespace Array186740
+noncomputable section
 
-open OMA.S_oeis_a186740_c2
+private abbrev R := PowerSeries ℝ
+private def D : ℕ → Polynomial ℝ
+  | 0 => 1
+  | 1 => 1
+  | n+2 => D (n+1) - Polynomial.X * D n
 
-/-! ### The Chebyshev polynomial -/
-
-noncomputable def G (m : ℕ) (z : ℝ) : ℝ :=
-  ∑ s ∈ Finset.range (m + 1), (-1) ^ s * ((m - s).choose s : ℝ) * z ^ (m - 2 * s)
-
-lemma G_rec (m : ℕ) (z : ℝ) : G (m + 2) z = z * G (m + 1) z - G m z := by
-  have h1 : G (m + 2) z = z ^ (m + 2) + ∑ s ∈ Finset.range (m + 1),
-      (-1) ^ (s + 1) * ((m + 1 - s).choose (s + 1) : ℝ) * z ^ (m - 2 * s) := by
-    unfold G
-    rw [Finset.sum_range_succ', Finset.sum_range_succ]
-    have : (m + 2 - (m + 1 + 1)).choose (m + 1 + 1) = 0 := Nat.choose_eq_zero_of_lt (by omega)
-    rw [this]
-    simp only [Nat.cast_zero, mul_zero, zero_mul, add_zero, pow_zero, Nat.sub_zero,
-      Nat.choose_zero_right, Nat.cast_one, one_mul]
-    rw [add_comm]
-    congr 1
-    refine Finset.sum_congr rfl fun s _ => ?_
-    rw [show m + 2 - (s + 1) = m + 1 - s by omega, show m + 2 - 2 * (s + 1) = m - 2 * s by omega]
-  have h2 : G (m + 1) z = z ^ (m + 1) + ∑ s ∈ Finset.range (m + 1),
-      (-1) ^ (s + 1) * ((m - s).choose (s + 1) : ℝ) * z ^ (m + 1 - 2 * (s + 1)) := by
-    unfold G
-    rw [Finset.sum_range_succ', add_comm]
-    simp only [pow_zero, Nat.sub_zero, Nat.choose_zero_right, Nat.cast_one, one_mul, mul_zero]
-    congr 1
-    refine Finset.sum_congr rfl fun s _ => ?_
-    rw [show m + 1 - (s + 1) = m - s by omega]
-  rw [h1, h2]
-  unfold G
-  rw [mul_add, Finset.mul_sum, add_sub_assoc, ← Finset.sum_sub_distrib]
-  congr 1
-  · ring
-  refine Finset.sum_congr rfl fun s hs => ?_
-  have hs' := Finset.mem_range.mp hs
-  rw [show m + 1 - s = (m - s) + 1 by omega, Nat.choose_succ_succ']
-  rcases Nat.lt_or_ge (m - s) (s + 1) with h | h
-  · rw [Nat.choose_eq_zero_of_lt h]; push_cast; ring
-  · rw [show m - 2 * s = (m + 1 - 2 * (s + 1)) + 1 by omega]; push_cast; ring
-
-lemma G_sin (t : ℝ) (m : ℕ) : G m (2 * Real.cos t) * Real.sin t = Real.sin ((m + 1) * t) ∧
-    G (m + 1) (2 * Real.cos t) * Real.sin t = Real.sin ((m + 2) * t) := by
-  induction m with
+private theorem dc (n k : ℕ) :
+    (D n).coeff k = (-1:ℝ)^k * (Nat.choose (n-k) k : ℝ) := by
+  induction n using Nat.twoStepInduction generalizing k with
   | zero =>
-    constructor
-    · simp [G]
-    · have : Real.sin (((0 : ℕ) + 2 : ℝ) * t) = 2 * Real.sin t * Real.cos t := by
-        rw [← Real.sin_two_mul]; norm_num
-      rw [this]; simp [G, Finset.sum_range_succ]; ring
-  | succ m ih =>
-    obtain ⟨h1, h2⟩ := ih
-    refine ⟨by rw [h2]; push_cast; congr 1; ring, ?_⟩
-    rw [G_rec, sub_mul, mul_assoc, h2, h1]
-    have e1 : ((m + 1 : ℕ) + 2 : ℝ) * t = ((m : ℝ) + 2) * t + t := by push_cast; ring
-    have e2 : ((m : ℝ) + 1) * t = ((m : ℝ) + 2) * t - t := by ring
-    rw [e1, e2, Real.sin_add, Real.sin_sub]; ring
+    cases k <;> simp [D,Polynomial.coeff_one]
+  | one =>
+    cases k with
+    | zero => simp [D]
+    | succ k => simp [D, Polynomial.coeff_one, show 1 - (k+1) = 0 by omega]
+  | more n ih jh =>
+    rw [D,Polynomial.coeff_sub,jh]
+    cases k with
+    | zero => simp
+    | succ k =>
+      rw [Polynomial.coeff_X_mul,ih]
+      by_cases h : k ≤ n
+      · rw [show n+2-(k+1) = (n-k).succ by omega, Nat.choose_succ_succ,
+            show n+1-(k+1) = n-k by omega, pow_succ]
+        push_cast
+        ring
+      · rw [show n+2-(k+1) = 0 by omega, show n+1-(k+1) = 0 by omega,
+            show n-k = 0 by omega,Nat.choose_eq_zero_of_lt (show 0 < k by omega)]
+        simp
 
-/-! ### The columns -/
+private theorem dg (q : ℕ) : (D (2*q)).natDegree ≤ q := by
+  apply Polynomial.natDegree_le_iff_coeff_eq_zero.mpr
+  intro i hi
+  rw [dc,Nat.choose_eq_zero_of_lt (by omega)]
+  simp
 
-noncomputable def th (q j : ℕ) : ℝ := (j : ℝ) * Real.pi / (2 * (q : ℝ) + 1)
-noncomputable def y (q j : ℕ) : ℝ := (2 * Real.cos (th q j)) ^ 2
+private theorem cd (q k : ℕ) : coeff k (den q) = (D (2*q)).coeff k := by
+  rw [den,algebraMap_eq,map_sum]
+  simp only [coeff_C_mul_X_pow,Finset.sum_ite_eq,Finset.mem_range,dc]
+  split
+  · rfl
+  · rw [Nat.choose_eq_zero_of_lt (by omega)]
+    simp
 
-lemma T_eq (n q : ℕ) : T n q = ∑ j ∈ Finset.Icc 1 q, y q j ^ n := by
-  unfold T y th
-  rw [Finset.mul_sum]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [← pow_mul, mul_pow]
+private theorem coeD (q : ℕ) : (D (2*q) : R) = den q := by
+  ext k
+  rw [Polynomial.coeff_coe,cd]
 
-lemma th_mem {q j : ℕ} (h : j ∈ Finset.Icc 1 q) : 0 < th q j ∧ th q j < Real.pi / 2 := by
-  obtain ⟨h1, h2⟩ := Finset.mem_Icc.mp h
-  have h1' : (1 : ℝ) ≤ j := by exact_mod_cast h1
-  have h2' : (j : ℝ) ≤ q := by exact_mod_cast h2
-  have hp := Real.pi_pos
-  unfold th
-  constructor
-  · positivity
-  · rw [div_lt_div_iff₀ (by positivity) (by norm_num)]; nlinarith
+private def z (q j : ℕ) : ℝ := j * Real.pi / (2*(q:ℝ)+1)
+private def b (q j : ℕ) := (2 * Real.cos (z q j))^2
 
-lemma y_inj (q : ℕ) : Set.InjOn (y q) (Finset.Icc 1 q : Finset ℕ) := by
-  intro i hi j hj h
-  have hi' := th_mem (Finset.mem_coe.mp hi)
-  have hj' := th_mem (Finset.mem_coe.mp hj)
-  have ci := Real.cos_pos_of_mem_Ioo ⟨by linarith [hi'.1, Real.pi_pos], hi'.2⟩
-  have cj := Real.cos_pos_of_mem_Ioo ⟨by linarith [hj'.1, Real.pi_pos], hj'.2⟩
-  have h1 : 2 * Real.cos (th q i) = 2 * Real.cos (th q j) :=
-    (pow_left_inj₀ (by positivity) (by positivity) (by norm_num)).mp h
-  have h2 := Real.injOn_cos ⟨hi'.1.le, by linarith [hi'.2, Real.pi_pos]⟩
-    ⟨hj'.1.le, by linarith [hj'.2, Real.pi_pos]⟩ (by linarith : Real.cos (th q i) = Real.cos (th q j))
-  unfold th at h2
-  have hp := Real.pi_pos
-  rw [div_left_inj' (by positivity)] at h2
-  exact_mod_cast mul_right_cancel₀ hp.ne' h2
+private theorem bounds {q j : ℕ} (hj : j ∈ Finset.Icc 1 q) :
+    0 < z q j ∧ z q j < Real.pi / 2 := by
+  obtain ⟨hl,hu⟩ := Finset.mem_Icc.mp hj
+  have hp : (0:ℝ) < j := by exact_mod_cast hl
+  have hq : (j:ℝ) ≤ q := by exact_mod_cast hu
+  unfold z
+  exact ⟨by positivity, (div_lt_iff₀ (by positivity)).2 (by nlinarith [Real.pi_pos])⟩
 
-noncomputable def c (q s : ℕ) : ℝ := (-1) ^ s * ((2 * q - s).choose s : ℝ)
-
-open Polynomial in
-/-- The reversed denominator. -/
-noncomputable def P (q : ℕ) : ℝ[X] := ∑ s ∈ Finset.range (q + 1), C (c q s) * X ^ (q - s)
-
-open Polynomial in
-/-- The denominator as a polynomial. -/
-noncomputable def Q (q : ℕ) : ℝ[X] := ∑ s ∈ Finset.range (q + 1), C (c q s) * X ^ s
-
-lemma G_even (q : ℕ) (z : ℝ) : G (2 * q) z = (P q).eval (z ^ 2) := by
-  unfold G P c
-  rw [Polynomial.eval_finsetSum, show 2 * q + 1 = (q + 1) + q by ring, Finset.sum_range_add]
-  rw [Finset.sum_eq_zero (s := Finset.range q), add_zero]
-  · refine Finset.sum_congr rfl fun s _ => ?_
-    simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
-    rw [← pow_mul, Nat.mul_sub]
-  · intro s _
-    rw [Nat.choose_eq_zero_of_lt (by omega)]; simp
-
-lemma P_root {q j : ℕ} (h : j ∈ Finset.Icc 1 q) : (P q).eval (y q j) = 0 := by
-  have hm := th_mem h
-  have hs : 0 < Real.sin (th q j) := Real.sin_pos_of_pos_of_lt_pi hm.1 (by linarith [Real.pi_pos])
-  have h1 := (G_sin (th q j) (2 * q)).1
-  have h2 : (((2 * q : ℕ) : ℝ) + 1) * th q j = (j : ℝ) * Real.pi := by
-    unfold th; push_cast; field_simp
-  rw [h2, Real.sin_nat_mul_pi] at h1
-  rw [y, ← G_even]
-  exact (mul_eq_zero.mp h1).resolve_right hs.ne'
-
-open Polynomial in
-lemma P_prod (q : ℕ) : P q = ∏ j ∈ Finset.Icc 1 q, (X - C (y q j)) := by
-  have hc : ((Finset.Icc 1 q).image (y q)).card = q := by
-    rw [Finset.card_image_of_injOn (y_inj q)]; simp
-  have hm : (∏ j ∈ Finset.Icc 1 q, (X - C (y q j))).Monic := monic_prod_X_sub_C _ _
-  have hd : (∏ j ∈ Finset.Icc 1 q, (X - C (y q j))).degree = (q : WithBot ℕ) := by
-    rw [degree_prod]; simp
-  have hP : P q = X ^ q + ∑ s ∈ Finset.range q, C (c q (s + 1)) * X ^ (q - (s + 1)) := by
-    unfold P
-    rw [Finset.sum_range_succ', add_comm]; simp [c]
-  have hlt : (∑ s ∈ Finset.range q, C (c q (s + 1)) * X ^ (q - (s + 1))).degree < (q : WithBot ℕ) := by
-    rw [← mem_degreeLT]
-    refine Submodule.sum_mem _ fun s hs => mem_degreeLT.mpr ?_
-    refine (degree_C_mul_X_pow_le _ _).trans_lt ?_
-    have := Finset.mem_range.mp hs
-    exact_mod_cast (by omega : q - (s + 1) < q)
-  have hPm : (P q).Monic := by rw [hP]; exact monic_X_pow_add hlt
-  have hPd : (P q).degree = (q : WithBot ℕ) := by
-    rw [hP, degree_add_eq_left_of_degree_lt] <;> rw [degree_X_pow]
-    exact hlt
-  refine eq_of_degree_sub_lt_of_eval_finset_eq ((Finset.Icc 1 q).image (y q)) ?_ ?_
-  · rw [hc, ← hPd]
-    exact degree_sub_lt (by rw [hPd, hd]) hPm.ne_zero (by rw [hPm.leadingCoeff, hm.leadingCoeff])
-  · intro x hx
-    obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hx
-    rw [P_root hj, eval_prod, Finset.prod_eq_zero hj]; simp
-
-open Polynomial in
-lemma Q_prod (q : ℕ) : Q q = ∏ j ∈ Finset.Icc 1 q, (1 - C (y q j) * X) := by
-  refine Polynomial.funext fun x => ?_
-  rw [eval_prod]
-  simp only [eval_sub, eval_one, eval_mul, eval_C, eval_X]
-  rcases eq_or_ne x 0 with rfl | hx
-  · simp [Q, eval_finsetSum, Finset.sum_range_succ', c]
-  · have h := congrArg (eval x⁻¹) (P_prod q)
-    rw [eval_prod] at h
-    simp only [eval_sub, eval_C, eval_X] at h
-    have h1 : (Q q).eval x = x ^ q * (P q).eval x⁻¹ := by
-      simp only [Q, P, eval_finsetSum, eval_mul, eval_C, eval_pow, eval_X]
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun s hs => ?_
-      have hs' : s ≤ q := Nat.lt_succ_iff.mp (Finset.mem_range.mp hs)
-      rw [inv_pow, show x ^ q = x ^ s * x ^ (q - s) by rw [← pow_add]; congr 1; omega]
-      field_simp
-    rw [h1, h]
-    conv_lhs => rw [show x ^ q = ∏ _j ∈ Finset.Icc 1 q, x by simp]
-    rw [← Finset.prod_mul_distrib]
-    refine Finset.prod_congr rfl fun j _ => ?_
+private theorem trig (t : ℝ) (ht : 0 < Real.cos t) (n : ℕ) :
+    (D n).eval (((2*Real.cos t)^2)⁻¹) * (2*Real.cos t)^n * Real.sin t =
+    Real.sin (((n:ℝ)+1)*t) := by
+  induction n using Nat.twoStepInduction with
+  | zero => simp [D]
+  | one =>
+    simp only [D,Polynomial.eval_one,one_mul,pow_one,Nat.cast_one,one_add_one_eq_two,
+      Real.sin_two_mul]
+    ring
+  | more n ih jh =>
+    have h := Real.sin_add_sin (((n:ℝ)+3)*t) (((n:ℝ)+1)*t)
+    rw [show (((n:ℝ)+3)*t+((n:ℝ)+1)*t)/2 = (n+1+1)*t by ring,
+        show (((n:ℝ)+3)*t-((n:ℝ)+1)*t)/2 = t by ring] at h
+    push_cast at jh ⊢
+    rw [show ((n:ℝ)+2+1)*t = (n+3)*t by ring, eq_sub_of_add_eq h, ← jh, ← ih,
+        D,Polynomial.eval_sub,Polynomial.eval_mul,Polynomial.eval_X, pow_add _ n 2, pow_succ _ n]
     field_simp
 
-open Polynomial in
-/-- `q Q - X Q'` is the numerator. -/
-lemma numer (q : ℕ) : ∑ r ∈ Finset.range q, C (((q : ℝ) - r) * c q r) * X ^ r =
-    ∑ j ∈ Finset.Icc 1 q, ∏ i ∈ (Finset.Icc 1 q).erase j, (1 - C (y q i) * X) := by
-  have h1 : ∑ r ∈ Finset.range q, C (((q : ℝ) - r) * c q r) * X ^ r =
-      C (q : ℝ) * Q q - X * derivative (Q q) := by
-    have : ∑ r ∈ Finset.range q, C (((q : ℝ) - r) * c q r) * X ^ r =
-        ∑ r ∈ Finset.range (q + 1), C (((q : ℝ) - r) * c q r) * X ^ r := by
-      rw [Finset.sum_range_succ]; simp
-    rw [this, Q, derivative_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib]
-    refine Finset.sum_congr rfl fun s _ => ?_
-    rw [derivative_C_mul_X_pow]
-    rcases s with _ | s
-    · simp
-    · simp only [C_mul, C_sub, Nat.add_sub_cancel, pow_succ]; ring
-  have h2 : C (q : ℝ) * Q q = ∑ j ∈ Finset.Icc 1 q, Q q := by simp
-  rw [h1, h2, Q_prod, derivative_prod_finset, Finset.mul_sum, ← Finset.sum_sub_distrib]
-  refine Finset.sum_congr rfl fun j hj => ?_
-  rw [← Finset.mul_prod_erase _ _ hj]
-  simp only [derivative_sub, derivative_one, derivative_C_mul, derivative_X]
+private theorem pos {q j : ℕ} (hj : j ∈ Finset.Icc 1 q) : 0 < Real.cos (z q j) :=
+  Real.cos_pos_of_mem_Ioo ⟨by linarith [(bounds hj).1,Real.pi_pos], (bounds hj).2⟩
+
+private theorem root {q j : ℕ} (hj : j ∈ Finset.Icc 1 q) :
+    (D (2*q)).eval (b q j)⁻¹ = 0 := by
+  have h := trig _ (pos hj) (2*q)
+  push_cast at h
+  have he : (2*(q:ℝ)+1)*z q j = j * Real.pi := by
+    unfold z
+    field_simp
+  rw [he, Real.sin_nat_mul_pi] at h
+  have hp := Real.sin_pos_of_pos_of_lt_pi (bounds hj).1 (by linarith [(bounds hj).2,Real.pi_pos])
+  have hc := pos hj
+  exact (mul_eq_zero.mp ((mul_eq_zero.mp h).resolve_right hp.ne')).resolve_right (by positivity)
+
+private def factor (w : ℝ) : Polynomial ℝ := 1 - Polynomial.C w * Polynomial.X
+
+private theorem splitD (q : ℕ) :
+    D (2*q) = ∏ j ∈ Finset.Icc 1 q, factor (b q j) := by
+  classical
+  let s := Finset.Icc 1 q
+  let g := fun j => (b q j)⁻¹
+  have gn {j : ℕ} (h : j ∈ s) : b q j ≠ 0 := by
+    have := pos h
+    unfold b
+    positivity
+  have inj : Set.InjOn g s := by
+    have step {i j : ℕ} (hi : i ∈ s) (hj : j ∈ s) (h : i < j) : b q j < b q i := by
+      have hh : z q i < z q j := by
+        unfold z
+        exact div_lt_div_of_pos_right (mul_lt_mul_of_pos_right (by exact_mod_cast h) Real.pi_pos)
+          (by positivity)
+      have := Real.cos_lt_cos_of_nonneg_of_le_pi (bounds hi).1.le
+        (by linarith [(bounds hj).2,Real.pi_pos]) hh
+      unfold b
+      nlinarith [pos hj]
+    intro i hi j hj he
+    have e : b q i = b q j := inv_injective he
+    rcases lt_trichotomy i j with h|h|h
+    · exact ((step hi hj h).ne e.symm).elim
+    · exact h
+    · exact ((step hj hi h).ne e).elim
+  have card : (insert 0 (s.image g)).card = q+1 := by
+    have h : 0 ∉ s.image g := by
+      intro hx
+      obtain ⟨j,hj,hz⟩ := Finset.mem_image.mp hx
+      exact inv_ne_zero (gn hj) hz
+    rw [Finset.card_insert_of_notMem h, Finset.card_image_iff.mpr inj]
+    simp [s,Nat.card_Icc]
+  apply Polynomial.eq_of_degrees_lt_of_eval_finset_eq (insert 0 (s.image g))
+  · rw [card]
+    exact lt_of_le_of_lt (Polynomial.degree_le_of_natDegree_le (dg q)) (by exact_mod_cast Nat.lt_succ_self q)
+  · have h : (∏ j ∈ s, factor (b q j)).natDegree ≤ q := by
+      apply (Polynomial.natDegree_prod_le _ _).trans
+      calc
+        _ ≤ ∑ _j ∈ s, (1:ℕ) := by
+          refine Finset.sum_le_sum fun j _ => (Polynomial.natDegree_sub_le _ _).trans ?_
+          simp only [Polynomial.natDegree_one, max_le_iff]
+          exact ⟨by decide,(Polynomial.natDegree_mul_le.trans (by simp))⟩
+        _ = q := by simp [s,Nat.card_Icc]
+    rw [card]
+    exact lt_of_le_of_lt (Polynomial.degree_le_of_natDegree_le h) (by exact_mod_cast Nat.lt_succ_self q)
+  · intro x hx
+    rw [Polynomial.eval_prod]
+    rcases Finset.mem_insert.mp hx with rfl|hx
+    · rw [← Polynomial.coeff_zero_eq_eval_zero,dc]
+      simp [factor]
+    · obtain ⟨j,hj,rfl⟩ := Finset.mem_image.mp hx
+      rw [show (D (2*q)).eval (g j) = 0 from root hj]
+      exact (Finset.prod_eq_zero hj (by simp [factor,g,gn hj])).symm
+
+private theorem splitSeries (q : ℕ) :
+    den q = ∏ j ∈ Finset.Icc 1 q, (1 - C (b q j) * X) := by
+  rw [← coeD,splitD,← Polynomial.coeToPowerSeries.ringHom_apply,map_prod]
+  simp [factor,Polynomial.coeToPowerSeries.ringHom_apply]
+
+private def th (f : R) : R := X * derivative ℝ f
+private def geo (w : ℝ) : R := mk fun i => w^i
+private def col (q : ℕ) : R := mk fun n => T n q
+
+private theorem invGeo (w : ℝ) : geo w * (1-C w*X) = 1 := by
+  rw [mul_sub,mul_one,← mul_assoc,mul_comm (geo w)]
+  ext n
+  cases n with
+  | zero => simp [geo]
+  | succ n =>
+    rw [map_sub,coeff_succ_mul_X,coeff_C_mul,geo,coeff_mk,coeff_mk,coeff_one,
+      if_neg (by omega),pow_succ]
+    ring
+
+private theorem thmul (f g : R) : th (f*g) = th f*g + f*th g := by
+  simp only [th,Derivation.leibniz,smul_eq_mul]
   ring
 
-open PowerSeries in
-lemma geom (t : ℝ) : mk (fun n => t ^ n) * (1 - C t * X) = 1 := by
+private theorem thcoeff (f : R) (n : ℕ) : coeff n (th f) = (n:ℝ)*coeff n f := by
+  cases n with
+  | zero => simp [th]
+  | succ n => rw [th,coeff_succ_X_mul,coeff_derivative]; push_cast; ring
+
+private theorem logProd (s : Finset ℕ) (w : ℕ → ℝ) :
+    (∑ j ∈ s, geo (w j)) * (∏ j ∈ s, (1-C (w j)*X)) =
+    C (s.card:ℝ) * (∏ j ∈ s, (1-C (w j)*X)) - th (∏ j ∈ s, (1-C (w j)*X)) := by
+  induction s using Finset.induction_on with
+  | empty => simp [th]
+  | @insert j s hj ih =>
+    rw [Finset.sum_insert hj,Finset.prod_insert hj,Finset.card_insert_of_notMem hj,
+        Nat.cast_add,Nat.cast_one,map_add,map_one,thmul]
+    have h : th (1 - C (w j)*X) = -(C (w j)*X) := by
+      simp [th,Derivation.leibniz,mul_comm]
+    rw [h]
+    linear_combination (∏ i ∈ s, (1-C (w i)*X)) * invGeo (w j) + (1-C (w j)*X)*ih
+
+private theorem logD (q : ℕ) : col q * den q = C (q:ℝ)*den q - th (den q) := by
+  have he : col q = ∑ j ∈ Finset.Icc 1 q, geo (b q j) := by
+    ext n
+    rw [col,coeff_mk,T,map_sum,Finset.mul_sum]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [geo,coeff_mk,b,← pow_mul,mul_pow]
+    rfl
+  rw [he,splitSeries,logProd]
+  simp [Nat.card_Icc]
+
+private theorem column (q : ℕ) : col q * den q = num q := by
+  rw [logD]
   ext n
-  rw [mul_sub, mul_one, mul_comm (C t) X, ← mul_assoc, map_sub, coeff_mul_C]
-  rcases n with _ | n
-  · simp
-  · rw [coeff_succ_mul_X]; simp [coeff_one, pow_succ]
+  rw [map_sub,coeff_C_mul,thcoeff,cd,dc,num,algebraMap_eq,map_sum]
+  simp only [coeff_C_mul_X_pow,Finset.sum_ite_eq,Finset.mem_range]
+  split
+  · ring
+  · by_cases hn : n = q
+    · subst n; ring
+    · rw [Nat.choose_eq_zero_of_lt (by omega)]
+      ring
 
-open PowerSeries in
-lemma column (q : ℕ) : mk (fun n => T n q) * den q = num q := by
-  have hd : den q = (Q q : PowerSeries ℝ) := by
-    rw [← Polynomial.coeToPowerSeries.ringHom_apply, Q, map_sum]
-    refine Finset.sum_congr rfl fun s _ => ?_
-    rw [Polynomial.coeToPowerSeries.ringHom_apply]
-    rw [Polynomial.coe_mul, Polynomial.coe_C, Polynomial.coe_pow, Polynomial.coe_X]; rfl
-  have hn : num q = ((∑ r ∈ Finset.range q, Polynomial.C (((q : ℝ) - r) * c q r) * Polynomial.X ^ r :
-      Polynomial ℝ) : PowerSeries ℝ) := by
-    rw [← Polynomial.coeToPowerSeries.ringHom_apply, map_sum]
-    refine Finset.sum_congr rfl fun s _ => ?_
-    rw [Polynomial.coeToPowerSeries.ringHom_apply]
-    rw [Polynomial.coe_mul, Polynomial.coe_C, Polynomial.coe_pow, Polynomial.coe_X, c, ← mul_assoc]; rfl
-  have hT : mk (fun n => T n q) = ∑ j ∈ Finset.Icc 1 q, mk (fun n => y q j ^ n) := by
-    ext n; simp [T_eq]
-  have hf (i : ℕ) : Polynomial.coeToPowerSeries.ringHom (1 - Polynomial.C (y q i) * Polynomial.X) =
-      (1 - C (y q i) * X : PowerSeries ℝ) := by
-    simp [Polynomial.coeToPowerSeries.ringHom_apply]
-  rw [hd, hn, numer, Q_prod, hT, ← Polynomial.coeToPowerSeries.ringHom_apply,
-    ← Polynomial.coeToPowerSeries.ringHom_apply, map_sum, Finset.sum_mul]
-  refine Finset.sum_congr rfl fun j hj => ?_
-  rw [← Finset.mul_prod_erase _ _ hj, map_mul, hf, ← mul_assoc, geom, one_mul]
-
-/-! ### The rows -/
-
-lemma full_sum (n q : ℕ) (h : n ≤ q) :
-    ∑ j ∈ Finset.range (2 * q + 1), (y q j : ℂ) ^ n = (2 * q + 1) * ((2 * n).choose n : ℂ) := by
-  set M := 2 * q + 1 with hM
-  have hM0 : M ≠ 0 := by omega
-  set w := Complex.exp (2 * Real.pi * Complex.I / (M : ℂ)) with hw
-  have hp : IsPrimitiveRoot w M := Complex.isPrimitiveRoot_exp M hM0
-  have hw0 : w ≠ 0 := Complex.exp_ne_zero _
-  have hy (j : ℕ) : (y q j : ℂ) = (w ^ j)⁻¹ * (1 + w ^ j) ^ 2 := by
-    have e : w ^ j = Complex.exp (th q j * Complex.I) ^ 2 := by
-      rw [hw, ← Complex.exp_nat_mul, ← Complex.exp_nat_mul]
-      congr 1
-      have : (2 * (q : ℂ) + 1) ≠ 0 := by exact_mod_cast hM0
-      unfold th; rw [hM]; push_cast; field_simp
-    have hc : ((2 * Real.cos (th q j) : ℝ) : ℂ) =
-        Complex.exp (th q j * Complex.I) + (Complex.exp (th q j * Complex.I))⁻¹ := by
-      rw [← Complex.exp_neg]; push_cast; rw [Complex.two_cos]; ring_nf
-    have hx : Complex.exp (th q j * Complex.I) ≠ 0 := Complex.exp_ne_zero _
-    rw [y, Complex.ofReal_pow, hc, e]
-    field_simp
+private theorem step (q : ℕ) :
+    den (q+2) = (1-2*X)*den (q+1) - X^2*den q := by
+  have he (n : ℕ) : D (n+4) = (1-2*Polynomial.X)*D (n+2) - Polynomial.X^2*D n := by
+    have recD (m : ℕ) : D (m+2) = D (m+1) - Polynomial.X * D m := by rw [D]
+    rw [recD (n+2),recD (n+1),recD n]
     ring
-  have h1 (j : ℕ) : (y q j : ℂ) ^ n =
-      ∑ r ∈ Finset.range (2 * n + 1), ((2 * n).choose r : ℂ) * (w ^ r * (w ^ n)⁻¹) ^ j := by
-    rw [hy, mul_pow, ← pow_mul, add_comm 1, add_pow, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun r _ => ?_
-    rw [one_pow, mul_one, mul_pow, inv_pow, inv_pow, ← pow_mul, ← pow_mul, ← pow_mul, ← pow_mul,
-      mul_comm j r, mul_comm j n]
+  rw [← coeD,← coeD,← coeD,show 2*(q+2) = 2*q+4 by omega,he,
+      show 2*(q+1) = 2*q+2 by omega]
+  simp [two_mul]
+
+/-- Cassini's identity for the even subsequence. -/
+private theorem det (q : ℕ) : den (q+2)*den q - den (q+1)^2 = -X^(2*q+1) := by
+  induction q with
+  | zero =>
+    have h0 : den 0 = 1 := by rw [← coeD]; simp [D]
+    have h1 : den 1 = 1-X := by rw [← coeD]; norm_num [D]
+    rw [step,h0,h1]
     ring
-  simp only [h1]
-  rw [Finset.sum_comm]
-  simp only [← Finset.mul_sum]
-  rw [Finset.sum_eq_single n]
-  · rw [mul_inv_cancel₀ (pow_ne_zero _ hw0)]; simp [hM]; ring
-  · intro r hr hne
-    have hr' := Finset.mem_range.mp hr
-    have hu : w ^ r * (w ^ n)⁻¹ ≠ 1 := by
-      intro hh
-      rw [mul_inv_eq_one₀ (pow_ne_zero _ hw0)] at hh
-      exact hne (hp.pow_inj (by omega) (by omega) hh)
-    have hu' : (w ^ r * (w ^ n)⁻¹) ^ M = 1 := by
-      rw [mul_pow, inv_pow, ← pow_mul, ← pow_mul, mul_comm r, mul_comm n, pow_mul, pow_mul,
-        hp.pow_eq_one]; simp
-    rw [geom_sum_eq hu, hu']; simp
-  · intro hh; exact absurd (Finset.mem_range.mpr (by omega)) hh
+  | succ q ih =>
+    rw [step (q+1), show 2*(q+1)+1 = (2*q+1)+2 by omega,pow_add]
+    linear_combination X^2*ih - den (q+2)*step q
 
-lemma y_symm (q j : ℕ) (h : j ≤ q) : y q (2 * q - j) = y q (j + 1) := by
-  have : th q (2 * q - j) = Real.pi - th q (j + 1) := by
-    unfold th
-    rw [Nat.cast_sub (by omega)]; push_cast; field_simp; ring
-  rw [y, this, Real.cos_pi_sub, y]; ring
+private theorem unitD (q : ℕ) : IsUnit (den q) := by
+  rw [isUnit_iff_constantCoeff,← coeff_zero_eq_constantCoeff_apply,cd,dc]
+  simp
 
-lemma row_val (n q : ℕ) (h : n ≤ q) :
-    T n q = ((2 * q + 1) * ((2 * n).choose n : ℝ) - 4 ^ n) / 2 := by
-  have h1 : ∑ j ∈ Finset.range (2 * q + 1), y q j ^ n = (2 * q + 1) * ((2 * n).choose n : ℝ) := by
-    have := full_sum n q h
-    exact_mod_cast this
-  have h2 : ∑ j ∈ Finset.Icc 1 q, y q j ^ n = ∑ j ∈ Finset.range q, y q (j + 1) ^ n := by
-    rw [Finset.range_eq_Ico, Finset.sum_Ico_add' (fun j => y q j ^ n) 0 q 1]
-    congr 1
-  have h3 : ∑ j ∈ Finset.range q, y q (q + j + 1) ^ n = ∑ j ∈ Finset.range q, y q (j + 1) ^ n := by
-    rw [← Finset.sum_range_reflect]
-    refine Finset.sum_congr rfl fun j hj => ?_
-    have := Finset.mem_range.mp hj
-    rw [← y_symm q j (by omega)]
-    congr 2; omega
-  have h4 : y q 0 = 4 := by simp [y, th]; norm_num
-  rw [Finset.sum_range_succ', h4, show 2 * q = q + q by ring, Finset.sum_range_add, h3] at h1
-  rw [T_eq, h2]
-  push_cast at h1
-  linarith
+private theorem diff (q : ℕ) :
+    X^(2*q+1) ∣ col (q+2) + col q - 2*col (q+1) := by
+  let f := col (q+2) + col q - 2*col (q+1)
+  let g := C ((q:ℝ)+1) - col (q+1)
+  have he : f * (den (q+2)*den q) =
+      2*g*(den (q+2)*den q - den (q+1)^2) - th (den (q+2)*den q - den (q+1)^2) := by
+    have ts (u v : R) : th (u-v) = th u - th v := by rw [th,map_sub,mul_sub]; rfl
+    rw [ts,thmul,pow_two,thmul]
+    unfold f g
+    have a := logD (q+2)
+    have b := logD (q+1)
+    have c := logD q
+    simp only [Nat.cast_add,Nat.cast_ofNat,Nat.cast_one,map_add,map_ofNat,map_one] at a b ⊢
+    linear_combination den q * a + den (q+2) * c - 2*den (q+1)*b
+  have hd : X^(2*q+1) ∣ f * (den (q+2)*den q) := by
+    rw [he,det]
+    apply dvd_sub
+    · exact dvd_mul_of_dvd_right (dvd_neg.mpr (dvd_refl _)) _
+    · apply X_pow_dvd_iff.mpr
+      intro i hi
+      rw [thcoeff,map_neg,coeff_X_pow,if_neg (by omega),neg_zero,mul_zero]
+  obtain ⟨r,hr⟩ := ((unitD (q+2)).mul (unitD q)).exists_right_inv
+  have hh := dvd_mul_of_dvd_left hd r
+  rwa [mul_assoc,hr,mul_one] at hh
 
-open PowerSeries in
-lemma rows (n : ℕ) : ∃ H : Polynomial ℝ,
-    mk (fun k => T n (k + 1)) * (1 - X) ^ 2 = (H : PowerSeries ℝ) := by
-  refine ⟨trunc (n + 2) (mk (fun k => T n (k + 1)) * (1 - X) ^ 2), ?_⟩
+private theorem row (n : ℕ) :
+    ∃ H : Polynomial ℝ, mk (fun k => T n (k+1)) * (1-X)^2 = (H : R) := by
+  let r : R := mk fun k => T n (k+1)
+  let f := r * (1-X)^2
+  refine ⟨trunc (n+2) f, ?_⟩
+  change f = _
   ext m
-  rw [Polynomial.coeff_coe, coeff_trunc]
-  split_ifs with h
+  rw [Polynomial.coeff_coe,coeff_trunc]
+  split
   · rfl
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le (not_lt.mp h)
-    have e : (mk (fun k => T n (k + 1)) * (1 - X) ^ 2 : PowerSeries ℝ) =
-        mk (fun k => T n (k + 1)) - mk (fun k => T n (k + 1)) * X ^ 1
-          - mk (fun k => T n (k + 1)) * X ^ 1 + mk (fun k => T n (k + 1)) * X ^ 2 := by ring
-    rw [e]
-    simp only [map_sub, map_add, coeff_mul_X_pow', coeff_mk]
-    rw [if_pos (by omega), if_pos (by omega), row_val _ _ (by omega), row_val _ _ (by omega),
-      row_val _ _ (by omega), show n + 2 + k - 1 + 1 = n + k + 2 by omega,
-      show n + 2 + k - 2 + 1 = n + k + 1 by omega]
-    push_cast; ring
+  · obtain ⟨k,rfl⟩ : ∃ k, m = k+2 := ⟨m-2,by omega⟩
+    have h := X_pow_dvd_iff.mp (diff (k+1)) n (by omega)
+    rw [show (2:R)*col (k+1+1) = col (k+1+1)+col (k+1+1) by ring,
+      map_sub,map_add,map_add,col,col,col,coeff_mk,coeff_mk,coeff_mk] at h
+    rw [show f = r + (r * X) * X - (r * X + r * X) by unfold f; ring,
+      map_sub,map_add,map_add,coeff_succ_mul_X,coeff_succ_mul_X,coeff_succ_mul_X]
+    unfold r
+    simp only [coeff_mk]
+    linear_combination h
 
-end OMA.P_oeis_a186740_c2
+end
+end Array186740
 
-open OMA.S_oeis_a186740_c2 OMA.P_oeis_a186740_c2 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a186740_c2.main :=
-  ⟨fun q _ => column q, rows⟩
+open Array186740
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a186740_c2.main := by
+  exact ⟨fun q _ => column q, row⟩
