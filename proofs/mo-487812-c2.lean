@@ -1,83 +1,30 @@
 import OMAStatements.S_mo_487812_c2
 
-open OMA.S_mo_487812_c2
-open scoped TensorProduct
-
+open OMA.S_mo_487812_c2 TensorProduct TensorAlgebra TwoSidedIdeal in
 theorem OMA.solution : type_of% @OMA.S_mo_487812_c2.main := by
-  intro k V F _ _ _ _ _ _ n ρ I q _ hker hquad r
-  -- There are no boundaries from the next term in the lowest degree.
-  have hu (g : U n) (v : V) : r.act 0 g (r.u v) = r.u (ρ g v) := by
-    apply sub_eq_zero.mp
-    have hm := (piece q r.b 0 1).sub_mem
-      (r.act_deg 0 g 1 _ (r.u_deg v)) (r.u_deg (ρ g v))
-    obtain ⟨y, hy, he⟩ := (r.exact_first 1 _ hm).mp (by
-      rw [map_sub, r.eq_first, r.u_first, r.u_first, r.on_letters, sub_self])
-    have hy0 : y = 0 := by simpa [piece] using hy
-    rw [hy0, map_zero] at he
-    exact he.symm
-  have hinj (x y : P F r.b 1) (hx : x ∈ piece q r.b 1 2)
-      (hy : y ∈ piece q r.b 1 2) (he : r.d 0 x = r.d 0 y) : x = y := by
-    apply sub_eq_zero.mp
-    obtain ⟨z, hz, hz'⟩ := (r.exact_d 0 2 _ ((piece q r.b 1 2).sub_mem hx hy)).mp
-      (by rw [map_sub, he, sub_self])
-    have hz0 : z = 0 := by simpa [piece] using hz
-    rw [hz0, map_zero] at hz'
-    exact hz'.symm
-  have mul (t : V ⊗[k] V) : r.first (r.j t) = q (word k V t) := by
-    induction t using TensorProduct.induction_on with
-    | zero => simp
-    | add x y hx hy => simp only [map_add, hx, hy]
-    | tmul v w =>
-      rw [r.j_pure, map_smul, r.u_first]
-      change q (TensorAlgebra.ι k v) * q (TensorAlgebra.ι k w) =
-        q (TensorAlgebra.ι k v * TensorAlgebra.ι k w)
-      exact (map_mul q _ _).symm
-  have rel (t : V ⊗[k] V) : word k V t ∈ I ↔
-      ∃ z ∈ piece q r.b 1 2, r.d 0 z = r.j t := by
-    rw [hker, TwoSidedIdeal.mem_ker, ← mul]
-    apply r.exact_first
-    rw [← r.j_range]
-    exact ⟨t, rfl⟩
-  have equiv (g : U n) (z : P F r.b 1) (t : V ⊗[k] V) (he : r.d 0 z = r.j t) :
-      r.d 0 (r.act 1 g z) = r.j (TensorProduct.map (ρ g) (ρ g) t) := by
+  intro k V F _ _ _ _ _ _ n ρ I q _ rfl hquad r
+  have hu (g v) : r.act 0 g (r.u v) = r.u (ρ g v) := by
+    obtain ⟨y, hy, he⟩ := (r.exact_first 1 _ <| sub_mem (r.act_deg 0 g 1 _ (r.u_deg v))
+      (r.u_deg (ρ g v))).1 (by simp only [map_sub, r.eq_first, r.u_first, r.on_letters, sub_self])
+    rw [← sub_eq_zero, ← he]
+    simp_all [piece]
+  have rel (t) : word k V t ∈ ker q ↔ _ := (mem_ker _).trans <|
+    (by induction t <;> simp_all [r.j_pure, r.u_first, word] : r.first (r.j t) = q (word k V t)) ▸
+      r.exact_first 2 (r.j t) (r.j_range ▸ ⟨t, rfl⟩)
+  have equiv (g z t) (he : r.d 0 z = r.j t) : r.d 0 (r.act 1 g z) = r.j (map (ρ g) (ρ g) t) := by
     rw [r.eq_d, he]
     clear he
-    induction t using TensorProduct.induction_on with
-    | zero => simp
-    | add x y hx hy => simp only [map_add, hx, hy]
-    | tmul v w => rw [TensorProduct.map_tmul, r.j_pure, r.j_pure, r.compatible, hu]
-  refine ⟨?_, ?_, equiv, ?_⟩
-  · intro t
-    rw [rel]
-    constructor
-    · rintro ⟨z, hz, he⟩
-      exact ⟨z, ⟨hz, he⟩, fun y hy => hinj y z hy.1 hz (hy.2.trans he.symm)⟩
-    · exact fun h => h.exists
-  · intro z hz
-    have hm := r.d_deg 0 2 z hz
-    rw [← r.j_range] at hm
-    obtain ⟨t, ht⟩ := hm
-    exact ⟨t, ⟨(rel t).mpr ⟨z, hz, ht.symm⟩, ht.symm⟩,
-      fun s hs => r.j_inj (hs.2.symm.trans ht.symm)⟩
-  · intro g
-    let f := TensorAlgebra.lift k ((TensorAlgebra.ι k).comp (ρ g))
-    have natural (t : V ⊗[k] V) :
-        f (word k V t) = word k V (TensorProduct.map (ρ g) (ρ g) t) := by
-      induction t using TensorProduct.induction_on with
-      | zero => simp
-      | add x y hx hy => simp only [map_add, hx, hy]
-      | tmul v w =>
-        rw [TensorProduct.map_tmul]
-        change f (TensorAlgebra.ι k v * TensorAlgebra.ι k w) =
-          TensorAlgebra.ι k (ρ g v) * TensorAlgebra.ι k (ρ g w)
-        rw [map_mul, TensorAlgebra.lift_ι_apply, TensorAlgebra.lift_ι_apply]
-        rfl
-    have stable : I ≤ TwoSidedIdeal.comap f I := by
-      conv => lhs; rw [hquad]
-      apply TwoSidedIdeal.span_le.mpr
-      rintro _ ⟨t, ht, rfl⟩
-      obtain ⟨z, hz, he⟩ := (rel t).mp ht
-      apply (TwoSidedIdeal.mem_comap f).mpr
-      rw [natural, rel]
-      exact ⟨r.act 1 g z, r.act_deg 1 g 2 z hz, equiv g z t he⟩
-    exact fun _ hx => (TwoSidedIdeal.mem_comap f).mp (stable hx)
+    induction t <;> simp only [*, map_zero, map_add, map_tmul, r.j_pure, r.compatible]
+  refine ⟨fun t => (rel t).trans ⟨fun ⟨z, hz, he⟩ => ⟨z, ⟨hz, he⟩, fun y hy => ?_⟩, (·.exists)⟩,
+    fun z hz => ?_, equiv, fun g x hx => ?_⟩
+  · obtain ⟨w, hw, hw'⟩ := (r.exact_d 0 2 _ (sub_mem hy.1 hz)).1 (by simp [hy.2, he])
+    rw [← sub_eq_zero, ← hw']
+    simp_all [piece]
+  · obtain ⟨t, ht⟩ := r.j_range ▸ r.d_deg 0 2 z hz
+    exact ⟨t, ⟨(rel t).2 ⟨z, hz, ht.symm⟩, ht.symm⟩, fun s hs => r.j_inj (hs.2.symm.trans ht.symm)⟩
+  · have natural (t) : lift k (ι k ∘ₗ ρ g) (word k V t) = word k V (map (ρ g) (ρ g) t) := by
+      induction t <;> simp [*] <;> simp [word]
+    refine (mem_comap _).1 (span_le.2 ?_ (hquad.le hx))
+    rintro _ ⟨t, ht, rfl⟩
+    obtain ⟨z, hz, he⟩ := (rel t).1 ht
+    exact (mem_comap _).2 (natural t ▸ (rel _).2 ⟨_, r.act_deg 1 g 2 z hz, equiv g z t he⟩)
