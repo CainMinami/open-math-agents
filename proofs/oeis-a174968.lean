@@ -8,6 +8,12 @@ import OMAStatements.S_oeis_a174968
 -- give theta_3(e^-2pi) / theta_4(e^-pi) = sqrt((1 + sqrt 2) / 2); its majorant argument for a
 -- reciprocal series, run with |phiNeg| = theta3Coeff, sums 1 / theta_4.
 namespace NeonProof
+noncomputable section
+variable {q : ℝ}
+
+open _root_ renaming Summable → Sm, HasSum → HS, abs_mul → absP, mul_le_mul_of_nonneg_right → leMulR
+open Int renaming natAbs → na, cast_mul → iM, cast_pow → iP, cast_neg → iNeg, cast_one → iOne
+open Nat renaming le_self_pow → pwN
 
 open MeasureTheory Filter Topology
 open OMA.S_oeis_a174968
@@ -58,11 +64,11 @@ lemma q7 (n : ℤ) : |q0 n| = 1 := by
   unfold q0
   split_ifs <;> norm_num
 
-noncomputable def θ3 (q : ℝ) : ℝ := ∑' n : ℤ, q ^ (n.natAbs ^ 2)
+def θ3 (q : ℝ) : ℝ := ∑' n : ℤ, q ^ (na n ^ 2)
 
-noncomputable def θ4 (q : ℝ) : ℝ := ∑' n : ℤ, q0 n * q ^ (n.natAbs ^ 2)
+def θ4 (q : ℝ) : ℝ := ∑' n : ℤ, q0 n * q ^ (na n ^ 2)
 
-noncomputable def θodd (q : ℝ) : ℝ := ∑' n : ℤ, q ^ ((2 * n + 1).natAbs ^ 2)
+def θodd (q : ℝ) : ℝ := ∑' n : ℤ, q ^ (na (2 * n + 1) ^ 2)
 
 def q8 : (ℤ × ℤ) ⊕ (ℤ × ℤ) ≃ ℤ × ℤ where
   toFun
@@ -101,8 +107,8 @@ def q10 : Unit ⊕ (ℕ ⊕ ℕ) ≃ ℤ where
     | inr (inr k) => -((k : ℤ) + 1)
   invFun n :=
     if n = 0 then inl ()
-    else if 0 < n then inr (inl (n.natAbs - 1))
-    else inr (inr (n.natAbs - 1))
+    else if 0 < n then inr (inl (na n - 1))
+    else inr (inr (na n - 1))
   left_inv x := by
     rcases x with ⟨⟩ | (k | k) <;> simp only <;> split_ifs <;>
       first | rfl | omega
@@ -111,84 +117,84 @@ def q10 : Unit ⊕ (ℕ ⊕ ℕ) ≃ ℤ where
     split_ifs <;> dsimp <;> omega
 
 lemma q11 (j k : ℤ) :
-    (j + k).natAbs ^ 2 + (j - k).natAbs ^ 2 = 2 * (j.natAbs ^ 2 + k.natAbs ^ 2) := by
+    (j + k).natAbs ^ 2 + (j - k).natAbs ^ 2 = 2 * (na j ^ 2 + na k ^ 2) := by
   zify
   simp only [sq_abs]
   ring
 
 lemma q12 (j k : ℤ) :
     2 * ((j + k + 1).natAbs ^ 2 + (j - k).natAbs ^ 2) =
-      (2 * j + 1).natAbs ^ 2 + (2 * k + 1).natAbs ^ 2 := by
+      (2 * j + 1).natAbs ^ 2 + na (2 * k + 1) ^ 2 := by
   zify
   simp only [sq_abs]
   ring
 
-lemma q13 (k : ℤ) : (2 * k).natAbs ^ 2 = 4 * k.natAbs ^ 2 := by
+lemma q13 (k : ℤ) : na (2 * k) ^ 2 = 4 * na k ^ 2 := by
   zify
   simp only [sq_abs]
   ring
 
-lemma q14 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ n : ℤ => q ^ n.natAbs) := by
+lemma q14 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ n : ℤ => q ^ na n) := by
   rw [summable_int_iff_summable_nat_and_neg]
   constructor
-  · simpa using geom hq0 hq1
-  · simpa using geom hq0 hq1
+  · simpa using geom h₀ h₁
+  · simpa using geom h₀ h₁
 
-lemma q15 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ n : ℤ => q ^ (n.natAbs ^ 2)) := by
-  refine byComp (λ n ↦ powPos hq0 _) (λ n ↦ ?_)
-    (q14 hq0 hq1)
-  exact powAnti hq0 hq1.le (Nat.le_self_pow (by decide) n.natAbs)
+lemma q15 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ n : ℤ => q ^ (na n ^ 2)) := by
+  refine byComp (λ n ↦ powPos h₀ _) (λ n ↦ ?_)
+    (q14 h₀ h₁)
+  exact powAnti h₀ h₁.le (pwN (by decide) (na n))
 
-lemma q16 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ n : ℤ => ‖q ^ (n.natAbs ^ 2)‖) := by
-  simpa [normAbs, absPos hq0] using q15 hq0 hq1
+lemma q16 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ n : ℤ => ‖q ^ (na n ^ 2)‖) := by
+  simpa [normAbs, absPos h₀] using q15 h₀ h₁
 
-lemma q17 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ n : ℤ => ‖q0 n * q ^ (n.natAbs ^ 2)‖) := by
-  have h : (λ n : ℤ => ‖q0 n * q ^ (n.natAbs ^ 2)‖) = λ n : ℤ => q ^ (n.natAbs ^ 2) := by
+lemma q17 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ n : ℤ => ‖q0 n * q ^ (na n ^ 2)‖) := by
+  have h : (λ n : ℤ => ‖q0 n * q ^ (na n ^ 2)‖) = λ n : ℤ => q ^ (na n ^ 2) := by
     ext n
-    rw [normAbs, abs_mul, q7, one_mul, absPos (powPos hq0 _)]
+    rw [normAbs, absP, q7, one_mul, absPos (powPos h₀ _)]
   rw [h]
-  exact q15 hq0 hq1
+  exact q15 h₀ h₁
 
-lemma q18 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ n : ℤ => q0 n * q ^ (n.natAbs ^ 2)) :=
-  (q17 hq0 hq1).of_norm
+lemma q18 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ n : ℤ => q0 n * q ^ (na n ^ 2)) :=
+  (q17 h₀ h₁).of_norm
 
-lemma q19 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ n : ℤ => q ^ ((2 * n + 1).natAbs ^ 2)) := by
-  refine byComp (λ n ↦ powPos hq0 _) (λ n ↦ ?_)
-    (q14 hq0 hq1)
-  have hle : n.natAbs ≤ (2 * n + 1).natAbs ^ 2 := by
-    have h1 : n.natAbs ≤ (2 * n + 1).natAbs := by omega
-    exact h1.trans (Nat.le_self_pow (by decide) _)
-  exact powAnti hq0 hq1.le hle
+lemma q19 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ n : ℤ => q ^ (na (2 * n + 1) ^ 2)) := by
+  refine byComp (λ n ↦ powPos h₀ _) (λ n ↦ ?_)
+    (q14 h₀ h₁)
+  have hle : na n ≤ na (2 * n + 1) ^ 2 := by
+    have h1 : na n ≤ na (2 * n + 1) := by omega
+    exact h1.trans (pwN (by decide) _)
+  exact powAnti h₀ h₁.le hle
 
-lemma q20 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ n : ℤ => ‖q ^ ((2 * n + 1).natAbs ^ 2)‖) := by
-  simpa [normAbs, absPos hq0] using q19 hq0 hq1
+lemma q20 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ n : ℤ => ‖q ^ (na (2 * n + 1) ^ 2)‖) := by
+  simpa [normAbs, absPos h₀] using q19 h₀ h₁
 
-lemma q21 {α β γ : Type*} (e : α ⊕ β ≃ γ) {f : γ → ℝ} (hf : Summable f) :
+lemma q21 {α β γ : Type*} (e : α ⊕ β ≃ γ) {f : γ → ℝ} (hf : Sm f) :
     ∑' c : γ, f c = (∑' a : α, f (e (inl a))) + (∑' b : β, f (e (inr b))) := by
   rw [← e.tsum_eq f]
-  have hf' : Summable (λ x : α ⊕ β => f (e x)) := e.summable_iff.2 hf
-  have hL : Summable (λ a : α => f (e (inl a))) := hf'.comp_injective Sum.inl_injective
-  have hR : Summable (λ b : β => f (e (inr b))) := hf'.comp_injective Sum.inr_injective
+  have hf' : Sm (λ x : α ⊕ β => f (e x)) := e.summable_iff.2 hf
+  have hL : Sm (λ a : α => f (e (inl a))) := hf'.comp_injective Sum.inl_injective
+  have hR : Sm (λ b : β => f (e (inr b))) := hf'.comp_injective Sum.inr_injective
   let gL : α ⊕ β → ℝ := λ x ↦ match x with | inl a => f (e (inl a)) | inr _ => 0
   let gR : α ⊕ β → ℝ := λ x ↦ match x with | inl _ => 0 | inr b => f (e (inr b))
-  have hgL : HasSum gL (∑' a : α, f (e (inl a))) := by
+  have hgL : HS gL (∑' a : α, f (e (inl a))) := by
     refine (Sum.inl_injective.hasSum_iff ?_).1 hL.hasSum
     rintro (a | b) hx
     · exact absurd ⟨a, rfl⟩ hx
     · rfl
-  have hgR : HasSum gR (∑' b : β, f (e (inr b))) := by
+  have hgR : HS gR (∑' b : β, f (e (inr b))) := by
     refine (Sum.inr_injective.hasSum_iff ?_).1 hR.hasSum
     rintro (a | b) hx
     · rfl
     · exact absurd ⟨b, rfl⟩ hx
-  have hadd : HasSum (λ x : α ⊕ β => f (e x))
+  have hadd : HS (λ x : α ⊕ β => f (e x))
       ((∑' a : α, f (e (inl a))) + (∑' b : β, f (e (inr b)))) := by
     have heq : (λ x : α ⊕ β => f (e x)) = λ x ↦ gL x + gR x := by
       ext (a | b) <;> simp [gL, gR]
@@ -196,12 +202,12 @@ lemma q21 {α β γ : Type*} (e : α ⊕ β ≃ γ) {f : γ → ℝ} (hf : Summa
     exact hgL.add hgR
   exact hadd.tsum_eq
 
-lemma q22 {f : ℤ → ℝ} (hf : Summable f) (heven : ∀ n, f (-n) = f n) :
+lemma q22 {f : ℤ → ℝ} (hf : Sm f) (heven : ∀ n, f (-n) = f n) :
     ∑' n : ℤ, f n = f 0 + 2 * ∑' k : ℕ, f ((k : ℤ) + 1) := by
   rw [q21 q10 hf]
-  have hf' : Summable (λ x : Unit ⊕ (ℕ ⊕ ℕ) => f (q10 x)) :=
+  have hf' : Sm (λ x : Unit ⊕ (ℕ ⊕ ℕ) => f (q10 x)) :=
     q10.summable_iff.2 hf
-  have hsum_in : Summable (λ x : ℕ ⊕ ℕ => f (q10 (inr x))) :=
+  have hsum_in : Sm (λ x : ℕ ⊕ ℕ => f (q10 (inr x))) :=
     hf'.comp_injective Sum.inr_injective
   have h0 : ∑' u : Unit, f (q10 (inl u)) = f 0 := by
     rw [tsum_fintype]
@@ -217,10 +223,10 @@ lemma q22 {f : ℤ → ℝ} (hf : Summable f) (heven : ∀ n, f (-n) = f n) :
   rw [hEq, hEqL]
   ring
 
-lemma θ3_eq_one_add_two_tsum {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma θ3_eq_one_add_two_tsum (h₀ : 0 ≤ q) (h₁ : q < 1) :
     θ3 q = 1 + 2 * ∑' k : ℕ, q ^ ((k + 1) ^ 2) := by
   unfold θ3
-  rw [q22 (q15 hq0 hq1) (λ n ↦ by simp)]
+  rw [q22 (q15 h₀ h₁) (λ n ↦ by simp)]
   simp only [Int.natAbs_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, pow_zero]
   have h : (λ k : ℕ => q ^ (((k : ℤ) + 1).natAbs ^ 2)) = λ k : ℕ => q ^ ((k + 1) ^ 2) := by
     ext k
@@ -228,10 +234,10 @@ lemma θ3_eq_one_add_two_tsum {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
     rw [hk]
   rw [h]
 
-lemma θ4_eq_one_add_two_tsum {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma θ4_eq_one_add_two_tsum (h₀ : 0 ≤ q) (h₁ : q < 1) :
     θ4 q = 1 + 2 * ∑' k : ℕ, q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2) := by
   unfold θ4
-  rw [q22 (q18 hq0 hq1) (λ n ↦ by simp [q3])]
+  rw [q22 (q18 h₀ h₁) (λ n ↦ by simp [q3])]
   simp only [q6, Int.natAbs_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
     pow_zero, mul_one]
   have h : (λ k : ℕ => q0 ((k : ℤ) + 1) * q ^ (((k : ℤ) + 1).natAbs ^ 2)) =
@@ -241,50 +247,50 @@ lemma θ4_eq_one_add_two_tsum {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
     rw [hk]
   rw [h]
 
-lemma q23 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma q23 (h₀ : 0 ≤ q) (h₁ : q < 1) :
     ∑' k : ℕ, q ^ ((k + 1) ^ 2) ≤ q / (1 - q) := by
-  have hgeom : Summable (λ k : ℕ => q * q ^ k) :=
-    (geom hq0 hq1).mul_left q
-  have hsq : Summable (λ k : ℕ => q ^ ((k + 1) ^ 2)) := by
-    refine byComp (λ k ↦ powPos hq0 _) (λ k ↦ ?_) hgeom
+  have hgeom : Sm (λ k : ℕ => q * q ^ k) :=
+    (geom h₀ h₁).mul_left q
+  have hsq : Sm (λ k : ℕ => q ^ ((k + 1) ^ 2)) := by
+    refine byComp (λ k ↦ powPos h₀ _) (λ k ↦ ?_) hgeom
     rw [← pow_succ']
-    exact powAnti hq0 hq1.le (Nat.le_self_pow (by decide) (k + 1))
+    exact powAnti h₀ h₁.le (pwN (by decide) (k + 1))
   calc ∑' k : ℕ, q ^ ((k + 1) ^ 2)
       ≤ ∑' k : ℕ, q * q ^ k := by
         refine hsq.tsum_le_tsum (λ k ↦ ?_) hgeom
         rw [← pow_succ']
-        exact powAnti hq0 hq1.le (Nat.le_self_pow (by decide) (k + 1))
+        exact powAnti h₀ h₁.le (pwN (by decide) (k + 1))
     _ = q * ∑' k : ℕ, q ^ k := tsum_mul_left
-    _ = q * (1 - q)⁻¹ := by rw [tsum_geometric_of_lt_one hq0 hq1]
+    _ = q * (1 - q)⁻¹ := by rw [tsum_geometric_of_lt_one h₀ h₁]
     _ = q / (1 - q) := by ring
 
-lemma q24θ3 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) : 1 ≤ θ3 q := by
-  rw [θ3_eq_one_add_two_tsum hq0 hq1]
+lemma q24θ3 (h₀ : 0 ≤ q) (h₁ : q < 1) : 1 ≤ θ3 q := by
+  rw [θ3_eq_one_add_two_tsum h₀ h₁]
   have hnn : 0 ≤ ∑' k : ℕ, q ^ ((k + 1) ^ 2) :=
-    tsum_nonneg (λ k ↦ powPos hq0 _)
+    tsum_nonneg (λ k ↦ powPos h₀ _)
   linarith
 
-lemma θ3_le_bound {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma θ3_le_bound (h₀ : 0 ≤ q) (h₁ : q < 1) :
     θ3 q ≤ 1 + 2 * (q / (1 - q)) := by
-  rw [θ3_eq_one_add_two_tsum hq0 hq1]
-  linarith [q23 hq0 hq1]
+  rw [θ3_eq_one_add_two_tsum h₀ h₁]
+  linarith [q23 h₀ h₁]
 
-lemma q25θ4_sub_one_le {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma q25θ4_sub_one_le (h₀ : 0 ≤ q) (h₁ : q < 1) :
     |θ4 q - 1| ≤ 2 * (q / (1 - q)) := by
-  rw [θ4_eq_one_add_two_tsum hq0 hq1]
+  rw [θ4_eq_one_add_two_tsum h₀ h₁]
   have h1 : 1 + 2 * ∑' k : ℕ, q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2) - 1 =
       2 * ∑' k : ℕ, q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2) := by ring
-  rw [h1, abs_mul, absPos (by norm_num : (0 : ℝ) ≤ 2)]
-  have hsq : Summable (λ k : ℕ => q ^ ((k + 1) ^ 2)) := by
-    refine byComp (λ k ↦ powPos hq0 _) (λ k ↦ ?_)
-      ((geom hq0 hq1).mul_left q)
+  rw [h1, absP, absPos (by norm_num : (0 : ℝ) ≤ 2)]
+  have hsq : Sm (λ k : ℕ => q ^ ((k + 1) ^ 2)) := by
+    refine byComp (λ k ↦ powPos h₀ _) (λ k ↦ ?_)
+      ((geom h₀ h₁).mul_left q)
     rw [← pow_succ']
-    exact powAnti hq0 hq1.le (Nat.le_self_pow (by decide) (k + 1))
-  have hnorm : Summable (λ k : ℕ => ‖q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2)‖) := by
+    exact powAnti h₀ h₁.le (pwN (by decide) (k + 1))
+  have hnorm : Sm (λ k : ℕ => ‖q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2)‖) := by
     have heq : (λ k : ℕ => ‖q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2)‖) =
         λ k : ℕ => q ^ ((k + 1) ^ 2) := by
       ext k
-      rw [normAbs, abs_mul, q7, one_mul, absPos (powPos hq0 _)]
+      rw [normAbs, absP, q7, one_mul, absPos (powPos h₀ _)]
     rw [heq]
     exact hsq
   have habs : |∑' k : ℕ, q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2)| ≤
@@ -294,65 +300,65 @@ lemma q25θ4_sub_one_le {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
     refine hle.trans_eq ?_
     congr 1
     ext k
-    rw [normAbs, abs_mul, q7, one_mul, absPos (powPos hq0 _)]
-  linarith [q23 hq0 hq1]
+    rw [normAbs, absP, q7, one_mul, absPos (powPos h₀ _)]
+  linarith [q23 h₀ h₁]
 
-lemma θ4_pos_of_lt_third {q : ℝ} (hq0 : 0 ≤ q) (hq3 : q < 1 / 3) : 0 < θ4 q := by
-  have hq1 : q < 1 := by linarith
-  have h := (abs_le.1 (q25θ4_sub_one_le hq0 hq1)).1
+lemma θ4_pos_of_lt_third (h₀ : 0 ≤ q) (hq3 : q < 1 / 3) : 0 < θ4 q := by
+  have h₁ : q < 1 := by linarith
+  have h := (abs_le.1 (q25θ4_sub_one_le h₀ h₁)).1
   have hfrac : 2 * (q / (1 - q)) < 1 := by
     rw [mul_div_assoc', div_lt_one (by linarith)]
     linarith
   linarith
 
-lemma q26 {F : ℤ × ℤ → ℝ} (hF : Summable F) :
+lemma q26 {F : ℤ × ℤ → ℝ} (hF : Sm F) :
     ∑' p : ℤ × ℤ, F p =
       (∑' p : ℤ × ℤ, F (p.1 + p.2, p.1 - p.2)) +
       (∑' p : ℤ × ℤ, F (p.1 + p.2 + 1, p.1 - p.2)) :=
   q21 q8 hF
 
-lemma q27 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ p : ℤ × ℤ => q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)) := by
-  have h := (q15 hq0 hq1).mul_of_nonneg (q15 hq0 hq1)
-    (λ _ ↦ powPos hq0 _) (λ _ ↦ powPos hq0 _)
+lemma q27 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ p : ℤ × ℤ => q ^ (na p.1 ^ 2 + na p.2 ^ 2)) := by
+  have h := (q15 h₀ h₁).mul_of_nonneg (q15 h₀ h₁)
+    (λ _ ↦ powPos h₀ _) (λ _ ↦ powPos h₀ _)
   simpa [pow_add] using h
 
-lemma q28 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    Summable (λ p : ℤ × ℤ => q0 (p.1 + p.2) * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)) := by
+lemma q28 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    Sm (λ p : ℤ × ℤ => q0 (p.1 + p.2) * q ^ (na p.1 ^ 2 + na p.2 ^ 2)) := by
   refine Summable.of_norm ?_
-  have heq : (λ p : ℤ × ℤ => ‖q0 (p.1 + p.2) * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)‖) =
-      λ p : ℤ × ℤ => q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) := by
+  have heq : (λ p : ℤ × ℤ => ‖q0 (p.1 + p.2) * q ^ (na p.1 ^ 2 + na p.2 ^ 2)‖) =
+      λ p : ℤ × ℤ => q ^ (na p.1 ^ 2 + na p.2 ^ 2) := by
     ext p
-    rw [normAbs, abs_mul, q7, one_mul, absPos (powPos hq0 _)]
+    rw [normAbs, absP, q7, one_mul, absPos (powPos h₀ _)]
   rw [heq]
-  exact q27 hq0 hq1
+  exact q27 h₀ h₁
 
-lemma θ3_sq_eq_tsum {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    θ3 q ^ 2 = ∑' p : ℤ × ℤ, q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) := by
-  rw [sq, θ3, mulSum (q16 hq0 hq1)
-    (q16 hq0 hq1)]
+lemma θ3_sq_eq_tsum (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    θ3 q ^ 2 = ∑' p : ℤ × ℤ, q ^ (na p.1 ^ 2 + na p.2 ^ 2) := by
+  rw [sq, θ3, mulSum (q16 h₀ h₁)
+    (q16 h₀ h₁)]
   congr 1; ext p; rw [pow_add]
 
-lemma θ4_sq_eq_tsum {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    θ4 q ^ 2 = ∑' p : ℤ × ℤ, q0 (p.1 + p.2) * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) := by
-  rw [sq, θ4, mulSum (q17 hq0 hq1)
-    (q17 hq0 hq1)]
+lemma θ4_sq_eq_tsum (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    θ4 q ^ 2 = ∑' p : ℤ × ℤ, q0 (p.1 + p.2) * q ^ (na p.1 ^ 2 + na p.2 ^ 2) := by
+  rw [sq, θ4, mulSum (q17 h₀ h₁)
+    (q17 h₀ h₁)]
   congr 1; ext p; rw [q1, pow_add]; ring
 
-lemma θodd_sq_eq_tsum {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma θodd_sq_eq_tsum (h₀ : 0 ≤ q) (h₁ : q < 1) :
     θodd q ^ 2 = ∑' p : ℤ × ℤ, q ^ ((2 * p.1 + 1).natAbs ^ 2 + (2 * p.2 + 1).natAbs ^ 2) := by
-  rw [sq, θodd, mulSum (q20 hq0 hq1)
-    (q20 hq0 hq1)]
+  rw [sq, θodd, mulSum (q20 h₀ h₁)
+    (q20 h₀ h₁)]
   congr 1; ext p; rw [pow_add]
 
-lemma θ3_sq_add_θ4_sq {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma θ3_sq_add_θ4_sq (h₀ : 0 ≤ q) (h₁ : q < 1) :
     θ3 q ^ 2 + θ4 q ^ 2 = 2 * θ3 (q ^ 2) ^ 2 := by
-  rw [θ3_sq_eq_tsum hq0 hq1, θ4_sq_eq_tsum hq0 hq1]
-  rw [← (q27 hq0 hq1).tsum_add (q28 hq0 hq1)]
-  have hsum : Summable (λ p : ℤ × ℤ =>
-      q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) +
-      q0 (p.1 + p.2) * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)) :=
-    (q27 hq0 hq1).add (q28 hq0 hq1)
+  rw [θ3_sq_eq_tsum h₀ h₁, θ4_sq_eq_tsum h₀ h₁]
+  rw [← (q27 h₀ h₁).tsum_add (q28 h₀ h₁)]
+  have hsum : Sm (λ p : ℤ × ℤ =>
+      q ^ (na p.1 ^ 2 + na p.2 ^ 2) +
+      q0 (p.1 + p.2) * q ^ (na p.1 ^ 2 + na p.2 ^ 2)) :=
+    (q27 h₀ h₁).add (q28 h₀ h₁)
   rw [q26 hsum]
   have hodd : (λ p : ℤ × ℤ =>
       q ^ ((p.1 + p.2 + 1).natAbs ^ 2 + (p.1 - p.2).natAbs ^ 2) +
@@ -372,16 +378,16 @@ lemma θ3_sq_add_θ4_sq {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
   rw [h2, q4, q11, pow_mul]
   ring
 
-lemma θ3_sq_sub_θ4_sq {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
+lemma θ3_sq_sub_θ4_sq {r : ℝ} (r₀ : 0 ≤ r) (r₁ : r < 1) :
     θ3 (r ^ 2) ^ 2 - θ4 (r ^ 2) ^ 2 = 2 * θodd r ^ 2 := by
-  have hq0 : 0 ≤ r ^ 2 := sqPos r
-  have hq1 : r ^ 2 < 1 := by nlinarith
-  rw [θ3_sq_eq_tsum hq0 hq1, θ4_sq_eq_tsum hq0 hq1]
-  rw [← (q27 hq0 hq1).tsum_sub (q28 hq0 hq1)]
-  have hsum : Summable (λ p : ℤ × ℤ =>
-      (r ^ 2) ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) -
-      q0 (p.1 + p.2) * (r ^ 2) ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)) :=
-    (q27 hq0 hq1).sub (q28 hq0 hq1)
+  have h₀ : 0 ≤ r ^ 2 := sqPos r
+  have h₁ : r ^ 2 < 1 := by nlinarith
+  rw [θ3_sq_eq_tsum h₀ h₁, θ4_sq_eq_tsum h₀ h₁]
+  rw [← (q27 h₀ h₁).tsum_sub (q28 h₀ h₁)]
+  have hsum : Sm (λ p : ℤ × ℤ =>
+      (r ^ 2) ^ (na p.1 ^ 2 + na p.2 ^ 2) -
+      q0 (p.1 + p.2) * (r ^ 2) ^ (na p.1 ^ 2 + na p.2 ^ 2)) :=
+    (q27 h₀ h₁).sub (q28 h₀ h₁)
   rw [q26 hsum]
   have heven : (λ p : ℤ × ℤ =>
       (r ^ 2) ^ ((p.1 + p.2).natAbs ^ 2 + (p.1 - p.2).natAbs ^ 2) -
@@ -391,39 +397,39 @@ lemma θ3_sq_sub_θ4_sq {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
     have h2 : j + k + (j - k) = 2 * j := by ring
     rw [h2, q4]
     ring
-  rw [heven, tsum_zero, zero_add, θodd_sq_eq_tsum hr0 hr1, ← tsum_mul_left]
+  rw [heven, tsum_zero, zero_add, θodd_sq_eq_tsum r₀ r₁, ← tsum_mul_left]
   congr 1
   ext ⟨j, k⟩
   have h2 : j + k + 1 + (j - k) = 2 * j + 1 := by ring
   rw [h2, q5, ← pow_mul, q12]
   ring
 
-lemma θ3_mul_θ4 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma θ3_mul_θ4 (h₀ : 0 ≤ q) (h₁ : q < 1) :
     θ3 q * θ4 q = θ4 (q ^ 2) ^ 2 := by
   have h1 : θ3 q * θ4 q =
-      ∑' p : ℤ × ℤ, q0 p.2 * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) := by
-    rw [θ3, θ4, mulSum (q16 hq0 hq1)
-      (q17 hq0 hq1)]
+      ∑' p : ℤ × ℤ, q0 p.2 * q ^ (na p.1 ^ 2 + na p.2 ^ 2) := by
+    rw [θ3, θ4, mulSum (q16 h₀ h₁)
+      (q17 h₀ h₁)]
     congr 1; ext p; rw [pow_add]; ring
   have h2 : θ4 q * θ3 q =
-      ∑' p : ℤ × ℤ, q0 p.1 * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) := by
-    rw [θ4, θ3, mulSum (q17 hq0 hq1)
-      (q16 hq0 hq1)]
+      ∑' p : ℤ × ℤ, q0 p.1 * q ^ (na p.1 ^ 2 + na p.2 ^ 2) := by
+    rw [θ4, θ3, mulSum (q17 h₀ h₁)
+      (q16 h₀ h₁)]
     congr 1; ext p; rw [pow_add]; ring
-  have hs1 : Summable (λ p : ℤ × ℤ => q0 p.2 * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)) := by
+  have hs1 : Sm (λ p : ℤ × ℤ => q0 p.2 * q ^ (na p.1 ^ 2 + na p.2 ^ 2)) := by
     refine Summable.of_norm ?_
-    have heq : (λ p : ℤ × ℤ => ‖q0 p.2 * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)‖) =
-        λ p : ℤ × ℤ => q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) := by
+    have heq : (λ p : ℤ × ℤ => ‖q0 p.2 * q ^ (na p.1 ^ 2 + na p.2 ^ 2)‖) =
+        λ p : ℤ × ℤ => q ^ (na p.1 ^ 2 + na p.2 ^ 2) := by
       ext p
-      rw [normAbs, abs_mul, q7, one_mul, absPos (powPos hq0 _)]
-    rw [heq]; exact q27 hq0 hq1
-  have hs2 : Summable (λ p : ℤ × ℤ => q0 p.1 * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)) := by
+      rw [normAbs, absP, q7, one_mul, absPos (powPos h₀ _)]
+    rw [heq]; exact q27 h₀ h₁
+  have hs2 : Sm (λ p : ℤ × ℤ => q0 p.1 * q ^ (na p.1 ^ 2 + na p.2 ^ 2)) := by
     refine Summable.of_norm ?_
-    have heq : (λ p : ℤ × ℤ => ‖q0 p.1 * q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2)‖) =
-        λ p : ℤ × ℤ => q ^ (p.1.natAbs ^ 2 + p.2.natAbs ^ 2) := by
+    have heq : (λ p : ℤ × ℤ => ‖q0 p.1 * q ^ (na p.1 ^ 2 + na p.2 ^ 2)‖) =
+        λ p : ℤ × ℤ => q ^ (na p.1 ^ 2 + na p.2 ^ 2) := by
       ext p
-      rw [normAbs, abs_mul, q7, one_mul, absPos (powPos hq0 _)]
-    rw [heq]; exact q27 hq0 hq1
+      rw [normAbs, absP, q7, one_mul, absPos (powPos h₀ _)]
+    rw [heq]; exact q27 h₀ h₁
   have hdouble : 2 * (θ3 q * θ4 q) = 2 * θ4 (q ^ 2) ^ 2 := by
     have hadd : 2 * (θ3 q * θ4 q) = θ3 q * θ4 q + θ4 q * θ3 q := by ring
     rw [hadd, h1, h2, ← hs1.tsum_add hs2, q26 (hs1.add hs2)]
@@ -447,35 +453,35 @@ lemma θ3_mul_θ4 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
     ring
   linarith
 
-lemma θ3_split_parity {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
+lemma θ3_split_parity {r : ℝ} (r₀ : 0 ≤ r) (r₁ : r < 1) :
     θ3 r = θ3 (r ^ 4) + θodd r := by
   unfold θ3 θodd
-  rw [q21 q9 (q15 hr0 hr1)]
+  rw [q21 q9 (q15 r₀ r₁)]
   congr 1
   congr 1
   ext k
-  change r ^ ((2 * k).natAbs ^ 2) = (r ^ 4) ^ (k.natAbs ^ 2)
+  change r ^ (na (2 * k) ^ 2) = (r ^ 4) ^ (na k ^ 2)
   rw [q13, pow_mul]
 
-lemma θ3_add_θ4 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
+lemma θ3_add_θ4 (h₀ : 0 ≤ q) (h₁ : q < 1) :
     θ3 q + θ4 q = 2 * θ3 (q ^ 4) := by
   unfold θ3 θ4
-  rw [← (q15 hq0 hq1).tsum_add (q18 hq0 hq1)]
-  have hsum : Summable (λ n : ℤ => q ^ (n.natAbs ^ 2) + q0 n * q ^ (n.natAbs ^ 2)) :=
-    (q15 hq0 hq1).add (q18 hq0 hq1)
+  rw [← (q15 h₀ h₁).tsum_add (q18 h₀ h₁)]
+  have hsum : Sm (λ n : ℤ => q ^ (na n ^ 2) + q0 n * q ^ (na n ^ 2)) :=
+    (q15 h₀ h₁).add (q18 h₀ h₁)
   rw [q21 q9 hsum]
   have hodd : (λ k : ℤ =>
       q ^ ((q9 (inr k)).natAbs ^ 2) +
         q0 (q9 (inr k)) * q ^ ((q9 (inr k)).natAbs ^ 2)) =
       λ _ ↦ 0 := by
     ext k
-    change q ^ ((2 * k + 1).natAbs ^ 2) + q0 (2 * k + 1) * q ^ ((2 * k + 1).natAbs ^ 2) = 0
+    change q ^ (na (2 * k + 1) ^ 2) + q0 (2 * k + 1) * q ^ (na (2 * k + 1) ^ 2) = 0
     rw [q5]; ring
   rw [hodd, tsum_zero, add_zero, ← tsum_mul_left]
   congr 1
   ext k
-  change q ^ ((2 * k).natAbs ^ 2) + q0 (2 * k) * q ^ ((2 * k).natAbs ^ 2) =
-    2 * (q ^ 4) ^ (k.natAbs ^ 2)
+  change q ^ (na (2 * k) ^ 2) + q0 (2 * k) * q ^ (na (2 * k) ^ 2) =
+    2 * (q ^ 4) ^ (na k ^ 2)
   rw [q4, q13, pow_mul]
   ring
 
@@ -486,7 +492,7 @@ lemma θ3_exp_eq_tsum (a : ℝ) :
   ext n
   rw [← expNat]
   congr 1
-  have hn : ((n.natAbs ^ 2 : ℕ) : ℝ) = (n : ℝ) ^ 2 := by
+  have hn : ((na n ^ 2 : ℕ) : ℝ) = (n : ℝ) ^ 2 := by
     rw [Nat.cast_pow, Nat.cast_natAbs, Int.cast_abs, sq_abs]
   rw [hn]
   ring
@@ -506,8 +512,8 @@ lemma q29 : expR (-π) < 1 / 20 := by
 lemma θ3_exp_neg_pi_sq_eq_sqrt_two_mul_θ4 :
     θ3 (expR (-π)) ^ 2 = sqrtR 2 * θ4 (expR (-π)) ^ 2 := by
   set r := expR (-π / 4)
-  have hr0 : 0 ≤ r := (Real.exp_pos _).le
-  have hr1 : r < 1 := by
+  have r₀ : 0 ≤ r := (Real.exp_pos _).le
+  have r₁ : r < 1 := by
     rw [Real.exp_lt_one_iff]
     linarith [Real.pi_pos]
   have hr4 : r ^ 4 = expR (-π) := by
@@ -530,18 +536,18 @@ lemma θ3_exp_neg_pi_sq_eq_sqrt_two_mul_θ4 :
     rw [hrec]
     ring
   have h4eq_odd : θ4 (expR (-π)) = θodd r := by
-    have hsplit := θ3_split_parity hr0 hr1
-    have hq40 : 0 ≤ r ^ 4 := powPos hr0 4
+    have hsplit := θ3_split_parity r₀ r₁
+    have hq40 : 0 ≤ r ^ 4 := powPos r₀ 4
     have hq41 : r ^ 4 < 1 := by
       rw [hr4, Real.exp_lt_one_iff]; linarith [Real.pi_pos]
     have hadd := θ3_add_θ4 hq40 hq41
     rw [hr4] at hsplit hadd hmod
     linarith
-  have hq0 : 0 ≤ r ^ 2 := sqPos r
-  have hq1 : r ^ 2 < 1 := by nlinarith
-  have hsum := θ3_sq_add_θ4_sq hq0 hq1
-  have hdiff := θ3_sq_sub_θ4_sq hr0 hr1
-  have hprod := θ3_mul_θ4 hq0 hq1
+  have h₀ : 0 ≤ r ^ 2 := sqPos r
+  have h₁ : r ^ 2 < 1 := by nlinarith
+  have hsum := θ3_sq_add_θ4_sq h₀ h₁
+  have hdiff := θ3_sq_sub_θ4_sq r₀ r₁
+  have hprod := θ3_mul_θ4 h₀ h₁
   have hq2 : (r ^ 2) ^ 2 = expR (-π) := by rw [← pow_mul]; exact hr4
   rw [hq2] at hsum hprod
   set A := θ3 (r ^ 2) ^ 2
@@ -566,7 +572,7 @@ lemma θ3_exp_neg_pi_sq_eq_sqrt_two_mul_θ4 :
 
 /- Part 2: AGM integral and evaluation via the Beta/Gamma integral -/
 
-noncomputable def q30 (a b : ℝ) : ℝ :=
+def q30 (a b : ℝ) : ℝ :=
   ∫ t : ℝ, (sqrtR ((t ^ 2 + a ^ 2) * (t ^ 2 + b ^ 2)))⁻¹
 
 lemma q31 (n : ℕ) : (0 : ℤ) ≤ θ₃ n := by
@@ -576,9 +582,18 @@ lemma q31 (n : ℕ) : (0 : ℤ) ≤ θ₃ n := by
 lemma q32 : θ₃ 0 = 1 := by
   simp [θ₃]
 
-lemma q33 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    HasSum (λ n : ℕ => (θ₃ n : ℝ) * q ^ n) (θ3 q) := by
-  set f : ℕ → ℝ := λ n ↦ (θ₃ n : ℝ) * q ^ n
+lemma summableSquares (h₀ : 0 ≤ q) (h₁ : q < 1) : Sm (λ k : ℕ => q ^ ((k + 1) ^ 2)) := by
+  refine byComp (λ k ↦ powPos h₀ _) (λ k ↦ ?_)
+    ((geom h₀ h₁).mul_left q)
+  rw [← pow_succ']
+  exact powAnti h₀ h₁.le (pwN (by decide) (k + 1))
+
+-- Restrict to squares once, with g selecting the signs of the series.
+lemma signedSquares {q : ℝ} (g : ℕ → ℝ) (hg : g 0 = 1)
+    (hs : Sm (λ k : ℕ => g ((k+1)^2) * q ^ ((k+1)^2))) :
+    HS (λ n : ℕ => g n * (θ₃ n : ℝ) * q ^ n)
+      (1 + 2 * ∑' k : ℕ, g ((k+1)^2) * q ^ ((k+1)^2)) := by
+  set f : ℕ → ℝ := λ n ↦ g n * (θ₃ n : ℝ) * q ^ n
   have hsq_inj : Function.Injective (λ k : ℕ => k ^ 2) := by
     intro i j hij
     have : i * i = j * j := by simpa [sq] using hij
@@ -593,26 +608,25 @@ lemma q33 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
       exact hn ⟨0, by ring⟩
     simp [f, θ₃, hn0, hnsq]
   rw [← hsq_inj.hasSum_iff hsupport]
-  have hcomp : (f ∘ λ k : ℕ => k ^ 2) = λ k : ℕ => if k = 0 then 1 else 2 * q ^ (k ^ 2) := by
+  have hcomp : (f ∘ λ k : ℕ => k ^ 2) =
+      λ k : ℕ => if k = 0 then 1 else 2 * (g (k ^ 2) * q ^ (k ^ 2)) := by
     ext k
     cases k with
-    | zero => simp [f, q32]
+    | zero => simp [f, hg, q32]
     | succ k =>
       have hsq : IsSquare ((k + 1) ^ 2) := ⟨k + 1, by ring⟩
       simp [f, θ₃, hsq]
-  rw [hcomp]
-  have hsumm : Summable (λ k : ℕ => q ^ ((k + 1) ^ 2)) := by
-    refine byComp (λ k ↦ powPos hq0 _) (λ k ↦ ?_)
-      ((geom hq0 hq1).mul_left q)
-    rw [← pow_succ']
-    exact powAnti hq0 hq1.le (Nat.le_self_pow (by decide) (k + 1))
-  have hhs : HasSum (λ k : ℕ => 2 * q ^ ((k + 1) ^ 2)) (2 * ∑' k : ℕ, q ^ ((k + 1) ^ 2)) :=
-    (hsumm.hasSum).mul_left 2
-  rw [θ3_eq_one_add_two_tsum hq0 hq1]
-  rw [← hasSum_nat_add_iff' 1]
-  simpa using hhs
+      ring
+  rw [hcomp, ← hasSum_nat_add_iff' 1]
+  simpa using hs.hasSum.mul_left 2
 
-noncomputable def q34 : ℕ → ℝ
+lemma q33 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    HS (λ n : ℕ => (θ₃ n : ℝ) * q ^ n) (θ3 q) := by
+  rw [θ3_eq_one_add_two_tsum h₀ h₁]
+  simpa using signedSquares (q := q) (λ _ ↦ 1) rfl
+    (by simpa using summableSquares h₀ h₁)
+
+def q34 : ℕ → ℝ
   | 0 => 1
   | n + 1 => ∑ k : Fin (n + 1), q34 k.1 * (θ₃ (n + 1 - k.1) : ℝ)
 
@@ -620,8 +634,8 @@ lemma q35 (m : ℕ) :
     |(phiNeg m : ℝ)| = (θ₃ m : ℝ) := by
   have h0 : (0 : ℝ) ≤ (θ₃ m : ℝ) := by
     exact_mod_cast q31 m
-  simp only [phiNeg, Int.cast_mul, Int.cast_pow, Int.cast_neg, Int.cast_one,
-    abs_mul, abs_pow, abs_neg, abs_one, one_pow, one_mul, absPos h0]
+  simp only [phiNeg, iM, iP, iNeg, iOne,
+    absP, abs_pow, abs_neg, abs_one, one_pow, one_mul, absPos h0]
 
 lemma q36 (n : ℕ) :
     0 ≤ q34 n ∧ |(inv n : ℝ)| ≤ q34 n := by
@@ -635,13 +649,13 @@ lemma q36 (n : ℕ) :
       · simp only [q34]
         refine Finset.sum_nonneg (λ k _ ↦ ?_)
         exact prodPos (ih k.1 k.2).1 (by exact_mod_cast q31 _)
-      · simp only [q34, inv, Int.cast_neg, Int.cast_sum, Int.cast_mul, abs_neg]
+      · simp only [q34, inv, iNeg, Int.cast_sum, iM, abs_neg]
         refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
         refine Finset.sum_le_sum (λ k _ ↦ ?_)
         have hr4 : (0 : ℝ) ≤ (θ₃ (n + 1 - k.1) : ℝ) := by
           exact_mod_cast q31 _
-        rw [abs_mul, q35]
-        exact mul_le_mul_of_nonneg_right (ih k.1 k.2).2 hr4
+        rw [absP, q35]
+        exact leMulR (ih k.1 k.2).2 hr4
 
 lemma θ3_exp_neg_pi_lt_two : θ3 (expR (-π)) < 2 := by
   set x := expR (-π)
@@ -655,23 +669,23 @@ lemma θ3_exp_neg_pi_lt_two : θ3 (expR (-π)) < 2 := by
   linarith
 
 lemma q37 :
-    Summable (λ n : ℕ => ‖(inv n : ℝ) * expR (-π) ^ n‖) := by
+    Sm (λ n : ℕ => ‖(inv n : ℝ) * expR (-π) ^ n‖) := by
   set x := expR (-π)
   have hx0 : 0 ≤ x := (Real.exp_pos _).le
   have hx1 : x < 1 := q29.trans (by norm_num)
-  have hr4_has : HasSum (λ n : ℕ => (θ₃ n : ℝ) * x ^ n) (θ3 x) :=
+  have hr4_has : HS (λ n : ℕ => (θ₃ n : ℝ) * x ^ n) (θ3 x) :=
     q33 hx0 hx1
-  have hr4_shift : HasSum (λ m : ℕ => (θ₃ (m + 1) : ℝ) * x ^ (m + 1))
+  have hr4_shift : HS (λ m : ℕ => (θ₃ (m + 1) : ℝ) * x ^ (m + 1))
       (θ3 x - 1) := by
     have h := (hasSum_nat_add_iff' 1).2 hr4_has
-    simp only [Finset.sum_range_one, q32, Int.cast_one, pow_zero, mul_one] at h
+    simp only [Finset.sum_range_one, q32, iOne, pow_zero, mul_one] at h
     simpa [add_comm] using h
   set P := θ3 x - 1
   have hP0 : 0 ≤ P := by
     have h1 := q24θ3 hx0 hx1
     linarith
   have hP1 : P < 1 := by linarith [θ3_exp_neg_pi_lt_two]
-  have hb_summ : Summable (λ n : ℕ => q34 n * x ^ n) := by
+  have hb_summ : Sm (λ n : ℕ => q34 n * x ^ n) := by
     refine summable_of_sum_range_le
       (λ n ↦ prodPos (q36 n).1 (powPos hx0 n))
       (c := (1 - P)⁻¹) (λ N ↦ ?_)
@@ -707,14 +721,14 @@ lemma q37 :
           refine mul_le_mul_of_nonneg_left ?_ (hf k)
           rw [← hr4_shift.tsum_eq]
           exact hr4_shift.summable.sum_le_tsum _ (λ i _ ↦ hg i)
-        · exact mul_le_mul_of_nonneg_right
+        · exact leMulR
             (Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_mono (Nat.le_succ N))
               (λ k _ _ ↦ hf k)) hP0
       rw [← one_div, le_div_iff₀ (by linarith : 0 < 1-P)]
       linarith
   refine byComp (λ n ↦ norm_nonneg _) (λ n ↦ ?_) hb_summ
-  rw [normAbs, abs_mul, absPos (powPos hx0 n)]
-  exact mul_le_mul_of_nonneg_right (q36 n).2 (powPos hx0 n)
+  rw [normAbs, absP, absPos (powPos hx0 n)]
+  exact leMulR (q36 n).2 (powPos hx0 n)
 
 lemma q38 (k : ℕ) : ((-1 : ℝ)) ^ (k ^ 2) = q0 (k : ℤ) := by
   rcases Nat.even_or_odd k with h | h
@@ -727,58 +741,24 @@ lemma q38 (k : ℕ) : ((-1 : ℝ)) ^ (k ^ 2) = q0 (k : ℤ) := by
     have e : (k : ℤ) = 2 * (j : ℤ) + 1 := by omega
     rw [e, q5]
 
-lemma q39 {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) :
-    HasSum (λ n : ℕ => (phiNeg n : ℝ) * q ^ n) (θ4 q) := by
-  set f : ℕ → ℝ := λ n ↦ (phiNeg n : ℝ) * q ^ n
-  have hsq_inj : Function.Injective (λ k : ℕ => k ^ 2) := by
-    intro i j hij
-    have : i * i = j * j := by simpa [sq] using hij
-    exact Nat.mul_self_inj.1 this
-  have hsupport : ∀ n, n ∉ Set.range (λ k : ℕ => k ^ 2) → f n = 0 := by
-    intro n hn
-    have hnsq : ¬ IsSquare n := by
-      rintro ⟨k, rfl⟩
-      exact hn ⟨k, by ring⟩
-    have hn0 : n ≠ 0 := by
-      rintro rfl
-      exact hn ⟨0, by ring⟩
-    simp [f, phiNeg, θ₃, hn0, hnsq]
-  rw [← hsq_inj.hasSum_iff hsupport]
-  have hcomp : (f ∘ λ k : ℕ => k ^ 2) =
-      λ k : ℕ => if k = 0 then 1 else 2 * (q0 (k : ℤ) * q ^ (k ^ 2)) := by
-    ext k
-    cases k with
-    | zero => simp [f, phiNeg, q32]
-    | succ k =>
-      have hsq : IsSquare ((k + 1) ^ 2) := ⟨k + 1, by ring⟩
-      have hs := q38 (k + 1)
-      simp only [f, Function.comp, phiNeg, θ₃,
-        if_neg (show (k + 1) ^ 2 ≠ 0 by positivity), if_pos hsq, Int.cast_mul, Int.cast_pow,
-        Int.cast_neg, Int.cast_one, Int.cast_ofNat, if_neg (show k + 1 ≠ 0 by omega), hs]
-      ring
-  rw [hcomp]
-  have h0 : Summable (λ k : ℕ => q ^ ((k + 1) ^ 2)) := by
-    refine byComp (λ k ↦ powPos hq0 _) (λ k ↦ ?_)
-      ((geom hq0 hq1).mul_left q)
-    rw [← pow_succ']
-    exact powAnti hq0 hq1.le (Nat.le_self_pow (by decide) (k + 1))
-  have hsumm : Summable (λ k : ℕ => q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2)) := by
+lemma q39 (h₀ : 0 ≤ q) (h₁ : q < 1) :
+    HS (λ n : ℕ => (phiNeg n : ℝ) * q ^ n) (θ4 q) := by
+  have h0 := summableSquares h₀ h₁
+  have hsumm : Sm (λ k : ℕ => q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2)) := by
     refine Summable.of_norm ?_
     refine h0.congr (λ k ↦ ?_)
     rw [norm_mul, normAbs, q7, one_mul, normAbs,
-      absPos (powPos hq0 _)]
-  have hhs : HasSum (λ k : ℕ => 2 * (q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2)))
-      (2 * ∑' k : ℕ, q0 ((k : ℤ) + 1) * q ^ ((k + 1) ^ 2)) :=
-    (hsumm.hasSum).mul_left 2
-  rw [θ4_eq_one_add_two_tsum hq0 hq1]
-  rw [← hasSum_nat_add_iff' 1]
-  simpa using hhs
+      absPos (powPos h₀ _)]
+  rw [θ4_eq_one_add_two_tsum h₀ h₁]
+  simpa only [phiNeg, iM, iP, iNeg, iOne, q38, Nat.cast_add, Nat.cast_one] using
+    signedSquares (q := q) (λ n ↦ (-1) ^ n) (pow_zero _)
+      (by simpa only [q38, Nat.cast_add, Nat.cast_one] using hsumm)
 
 lemma q40 : phiNeg 0 = 1 := by
   simp [phiNeg, q32]
 
 lemma q41 {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x < 1) :
-    HasSum (λ n : ℕ => (phiSq n : ℝ) * x ^ n) (θ3 (x ^ 2)) := by
+    HS (λ n : ℕ => (phiSq n : ℝ) * x ^ n) (θ3 (x ^ 2)) := by
   have h := q33 (q := x ^ 2) (by positivity) (by nlinarith)
   have hinj : Function.Injective (λ m : ℕ => 2 * m) := λ a b hab ↦ by simp at hab; omega
   have hsupp : ∀ n, n ∉ Set.range (λ m : ℕ => 2 * m) →
@@ -793,18 +773,18 @@ lemma q41 {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x < 1) :
   rw [if_pos (by omega), show 2 * m / 2 = m by omega, pow_mul]
 
 lemma q42 :
-    HasSum (λ k : ℕ => (A131126 k : ℝ) / expR ((k : ℝ) * π))
+    HS (λ k : ℕ => (A131126 k : ℝ) / expR ((k : ℝ) * π))
       ((1 + sqrtR 2) / 2) := by
   set x := expR (-π)
   have hx0 : 0 ≤ x := (Real.exp_pos _).le
   have hx1 : x < 1 := q29.trans (by norm_num)
   have hx3 : x < 1 / 3 := q29.trans (by norm_num)
   -- the series of 1 / theta_4
-  have ha_norm : Summable (λ k : ℕ => ‖(inv k : ℝ) * x ^ k‖) :=
+  have ha_norm : Sm (λ k : ℕ => ‖(inv k : ℝ) * x ^ k‖) :=
     q37
-  have hp_has : HasSum (λ m : ℕ => (phiNeg m : ℝ) * x ^ m) (θ4 x) :=
+  have hp_has : HS (λ m : ℕ => (phiNeg m : ℝ) * x ^ m) (θ4 x) :=
     q39 hx0 hx1
-  have hp_norm : Summable (λ m : ℕ => ‖(phiNeg m : ℝ) * x ^ m‖) := by
+  have hp_norm : Sm (λ m : ℕ => ‖(phiNeg m : ℝ) * x ^ m‖) := by
     have heq : (λ m : ℕ => ‖(phiNeg m : ℝ) * x ^ m‖) =
         λ m ↦ (θ₃ m : ℝ) * x ^ m := by
       ext m
@@ -817,7 +797,7 @@ lemma q42 :
   have conv (a b : ℕ → ℤ) (n : ℕ) :
       (∑ k ∈ rng (n+1), ((a k : ℝ) * x ^ k) * ((b (n-k) : ℝ) * x ^ (n-k))) =
       ((∑ k ∈ rng (n+1), a k * b (n-k) : ℤ) : ℝ) * x ^ n := by
-    simp only [Int.cast_sum, Int.cast_mul, Finset.sum_mul]
+    simp only [Int.cast_sum, iM, Finset.sum_mul]
     refine Finset.sum_congr rfl (λ k hk ↦ ?_)
     rw [mul_mul_mul_comm, ← pow_add, Nat.add_sub_of_le (Nat.lt_succ_iff.mp (Finset.mem_range.mp hk))]
   have hinner : ∀ n : ℕ,
@@ -835,8 +815,8 @@ lemma q42 :
       push_cast
       have hzero : (∑ k ∈ rng (n + 2),
           (inv k : ℝ) * (phiNeg (n + 1 - k) : ℝ)) = 0 := by
-        rw [Finset.sum_range_succ, Nat.sub_self, q40, Int.cast_one, mul_one]
-        simp only [inv, Int.cast_neg, Int.cast_sum, Int.cast_mul]
+        rw [Finset.sum_range_succ, Nat.sub_self, q40, iOne, mul_one]
+        simp only [inv, iNeg, Int.cast_sum, iM]
         rw [Fin.sum_univ_eq_sum_range (λ k ↦
           (inv k : ℝ) * (phiNeg (n + 1 - k) : ℝ))]
         ring
@@ -848,7 +828,7 @@ lemma q42 :
     exact hmul
   -- the series of theta_3(q^2), and the product
   have hs_has := q41 hx0 hx1
-  have hs_norm : Summable (λ m : ℕ => ‖(phiSq m : ℝ) * x ^ m‖) := by
+  have hs_norm : Sm (λ m : ℕ => ‖(phiSq m : ℝ) * x ^ m‖) := by
     refine hs_has.summable.congr (λ m ↦ ?_)
     have h0 : (0 : ℝ) ≤ (phiSq m : ℝ) := by
       unfold phiSq
@@ -865,7 +845,7 @@ lemma q42 :
       (A208850 n : ℝ) * x ^ n := conv phiSq inv
   simp only [hcoef] at hprod hprod_summ
   rw [hs_has.tsum_eq, hinv] at hprod
-  have ha_has : HasSum (λ n : ℕ => (A208850 n : ℝ) * x ^ n)
+  have ha_has : HS (λ n : ℕ => (A208850 n : ℝ) * x ^ n)
       (θ3 (x ^ 2) * (1 / θ4 x)) := by
     rw [hprod]
     exact hprod_summ.of_norm.hasSum
@@ -878,7 +858,7 @@ lemma q42 :
       (A131126 n : ℝ) * x ^ n := conv A208850 A208850
   simp only [hcoef2] at hsq hsq_summ
   rw [ha_has.tsum_eq] at hsq
-  have hb_has : HasSum (λ n : ℕ => (A131126 n : ℝ) * x ^ n)
+  have hb_has : HS (λ n : ℕ => (A131126 n : ℝ) * x ^ n)
       ((θ3 (x ^ 2) * (1 / θ4 x)) * (θ3 (x ^ 2) * (1 / θ4 x))) := by
     rw [hsq]
     exact hsq_summ.of_norm.hasSum
@@ -903,6 +883,7 @@ lemma q42 :
   rw [heq_fn, ← hG]
   exact hb_has
 
+end
 end NeonProof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a174968.main :=
