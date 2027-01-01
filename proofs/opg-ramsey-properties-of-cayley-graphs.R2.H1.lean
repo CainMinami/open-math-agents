@@ -15,11 +15,10 @@ open Nat renaming mul_le_mul → mle, mul_le_mul_left → mL, mul_le_mul_right �
 open Fintype renaming card → fc
 open Real renaming log → rlg
 open Function
-open LinearMap renaming proj → prj, ker → kerL, mem_ker → mkK
+open LinearMap (proj ker mem_ker)
 open Finset renaming mem_filter → mF, mem_union_right → uR, mem_union_left → uL, mem_sdiff → mD, mem_image → mI, mem_biUnion → mB, mem_sub → mS, mem_univ → mU, mem_insert_self → iS, card_le_card → cLE, card_le_card_of_injOn → ci, card_image_le → cIm, card_union_le → cUn, card_union_of_disjoint → cDj, card_image_of_injective → cIi, card_insert_le → isC, card_univ → cU, card_pos → cP, card_sub_le → cS, sum_le_sum → sl, sum_add_distrib → sA, sum_sub_distrib → ss, sum_const → sK, sum_congr → sC, mul_sum → muS, sdiff_subset → subD, union_subset → subU, disjoint_left → sL, mem_insert_of_mem → iM
 open Function renaming Injective → Inj
-open SimpleGraph renaming isClique_iff → cli
-private abbrev FS := Finset
+abbrev FS := Finset
 
 namespace CyclicWitness
 
@@ -35,14 +34,14 @@ def hsW (T D : FS ℝ) (x : ℝ) :=
 
 lemma manyW {X T D E : FS ℝ} {L : ℕ}
     (hL : 0 < L) (hX : #X = 128 * L)
-    (hbad : ∀ x ∈ X, #T < 16 * (hsW T D x).card)
+    (hbad : ∀ x ∈ X, #T < 16 * #(hsW T D x))
     (hE : 32 * #E ≤ #T) :
-    ∃ y ∈ T, 4 * L < (X.filter λ x ↦ x - y ∉ D ∪ E).card := by
+    ∃ y ∈ T, 4 * L < #(X.filter λ x ↦ x - y ∉ D ∪ E) := by
   by_contra! h
-  have hx (x : ℝ) (hx : x ∈ X) : #T < 32 * (hsW T (D ∪ E) x).card := by
+  have hx (x : ℝ) (hx : x ∈ X) : #T < 32 * #(hsW T (D ∪ E) x) := by
     have hsub : hsW T D x ⊆ hsW T (D ∪ E) x ∪ E.image (λ z ↦ x - z) := by
       intro y hy
-      obtain ⟨hy, hd⟩ := mF.1 hy
+      have ⟨hy, hd⟩ := mF.1 hy
       by_cases he : x - y ∈ E
       · exact uR _ (mI.2 ⟨_, he, sub_sub_cancel x y⟩)
       · exact uL _ (mF.2 ⟨hy, by simp [hd, he]⟩)
@@ -50,30 +49,30 @@ lemma manyW {X T D E : FS ℝ} {L : ℕ}
       (aL (cIm) _))
     have := hbad x hx
     omega
-  have htot : (∑ x ∈ X, (hsW T (D ∪ E) x).card) ≤ #T * (4 * L) := by
+  have htot : (∑ x ∈ X, #(hsW T (D ∪ E) x)) ≤ #T * (4 * L) := by
     simp only [hsW, card_filter] at h ⊢
     rw [sum_comm]
     exact (sl h).trans_eq (by simp)
-  have hlt := sum_lt_sum_of_nonempty (show X.Nonempty from cP.1 (by omega)) hx
+  have hlt := sum_lt_sum_of_nonempty (show X.Nonempty from cP.1 (by lia)) hx
   rw [← muS, sK, smul_eq_mul, hX] at hlt
   nlinarith
 
 lemma grX {X T D : FS ℝ} {L : ℕ}
     (hL : 0 < L) (hX : #X = 128 * L)
     (hbig : 32 * (128 * L) ^ 2 ≤ #T)
-    (hbad : ∀ x ∈ X, #T < 16 * (hsW T D x).card)
+    (hbad : ∀ x ∈ X, #T < 16 * #(hsW T D x))
     (j : ℕ) (hj : j ≤ 128 * L) :
-    ∃ Y ⊆ T, #Y ≤ j ∧ 4 * L * j ≤ ((X - Y) \ D).card := by
+    ∃ Y ⊆ T, #Y ≤ j ∧ 4 * L * j ≤ #((X - Y) \ D) := by
   induction j with
   | zero => exact ⟨∅, empty_subset _, by simp⟩
   | succ j ih =>
-    obtain ⟨Y, hY, hc, hd⟩ := ih (by omega)
+    have ⟨Y, hY, hc, hd⟩ := ih (by lia)
     let E := (X - Y) \ D
     have he : 32 * #E ≤ #T := by
       refine le_trans (mL 32 ?_) hbig
       exact (cLE subD).trans (cS.trans
-        (by rw [sq, hX]; exact mL _ (by omega)))
-    obtain ⟨y, hy, ht⟩ := manyW hL hX hbad he
+        (by rw [sq, hX]; exact mL _ (by lia)))
+    have ⟨y, hy, ht⟩ := manyW hL hX hbad he
     let Z := (X.filter λ x ↦ x - y ∉ D ∪ E).image (λ x ↦ x - y)
     have hz : 4 * L < #Z := by
       rwa [show #Z = _ from cIi _ (sub_left_injective (b := y))]
@@ -86,71 +85,60 @@ lemma grX {X T D : FS ℝ} {L : ℕ}
       intro z h
       rcases mem_union.1 h with h|h
       · obtain ⟨x, hx, rfl⟩ := mI.1 h
-        obtain ⟨hx, hn⟩ := mF.1 hx
+        have ⟨hx, hn⟩ := mF.1 hx
         exact mD.2 ⟨mS.2 ⟨x, hx, y, iS .., rfl⟩,
           λ hh ↦ hn (uL _ hh)⟩
-      · obtain ⟨ht, hd⟩ := mD.1 h
+      · have ⟨ht, hd⟩ := mD.1 h
         obtain ⟨u, hu, v, hv, rfl⟩ := mS.1 ht
         exact mD.2 ⟨mS.2 ⟨u, hu, v, iM hv, rfl⟩, hd⟩
-    refine ⟨insert y Y, insert_subset hy hY, (isC ..).trans (by omega), ?_⟩
+    refine ⟨insert y Y, insert_subset hy hY, (isC ..).trans (by lia), ?_⟩
     have hle := cLE hsub
     rw [cDj hdis] at hle
     change 4 * L * j ≤ #E at hd
     rw [Nat.mul_succ]
     omega
 
-def topW (L : ℕ) (T : FS ℝ) : FS ℝ :=
-  Classical.choose (exists_max_image
-    (T.powerset.filter λ U ↦ L * #U ≤ (U - U).card)
-    (λ U ↦ (U - U).card) ⟨∅, by simp⟩)
+lemma getW (L : ℕ) (T : FS ℝ) :
+    ∃ V ⊆ T, L * #V ≤ #(V - V) ∧
+      ∀ U ⊆ T, L * #U ≤ #(U - U) → #(U - U) ≤ #(V - V) := by
+  simpa [and_assoc] using exists_max_image
+    (T.powerset.filter λ U ↦ L * #U ≤ #(U - U))
+    (λ U ↦ #(U - U)) ⟨∅, by simp⟩
 
-lemma spW (L : ℕ) (T : FS ℝ) :
-    topW L T ⊆ T ∧ L * (topW L T).card ≤ (topW L T - topW L T).card ∧
-    ∀ U ⊆ T, L * #U ≤ (U - U).card →
-      (U - U).card ≤ (topW L T - topW L T).card := by
-  have h := Classical.choose_spec (exists_max_image
-    (T.powerset.filter λ U ↦ L * #U ≤ (U - U).card)
-    (λ U ↦ (U - U).card) ⟨∅, by simp⟩)
-  obtain ⟨hs, he⟩ := mF.1 h.1
-  exact ⟨mem_powerset.1 hs, he, λ U hu hb ↦
-    h.2 U (mF.2 ⟨mem_powerset.2 hu, hb⟩)⟩
+def topW (L : ℕ) (T : FS ℝ) := (getW L T).choose
 
 lemma satW {T B : FS ℝ} {L : ℕ} (hB : B ⊆ T) :
-    ((B - B) \ (topW L T - topW L T)).card ≤ L * #B := by
+    #((B - B) \ (topW L T - topW L T)) ≤ L * #B := by
   let U := topW L T
-  obtain ⟨hu, he, hm⟩ := spW L T
+  have ⟨hu, he, hm⟩ := (getW L T).choose_spec
   let F := (B - B) \ (U - U)
-  have hs : (U - U) ∪ F ⊆ (U ∪ B) - (U ∪ B) := by
-    intro z hz
-    rcases mem_union.1 hz with h|h
-    · obtain ⟨x,hx,y,hy,rfl⟩ := mS.1 h
-      exact mS.2 ⟨_, uL _ hx, _, uL _ hy, rfl⟩
-    · obtain ⟨x,hx,y,hy,rfl⟩ := mS.1 (mD.1 h).1
-      exact mS.2 ⟨_, uR _ hx, _, uR _ hy, rfl⟩
+  have hs : (U - U) ∪ F ⊆ (U ∪ B) - (U ∪ B) :=
+    subU (sub_subset_sub subset_union_left subset_union_left)
+      (subD.trans (sub_subset_sub subset_union_right subset_union_right))
   have hc := cLE hs
   rw [cDj (sL.2 λ _ h hf ↦ (mD.1 hf).2 h)] at hc
   change #F ≤ _
   by_contra! h
-  have hle : L * (U ∪ B).card ≤ ((U ∪ B) - (U ∪ B)).card :=
+  have hle : L * #(U ∪ B) ≤ #((U ∪ B) - (U ∪ B)) :=
     calc
       _ ≤ L * (#U + #B) := mL _ (cUn ..)
       _ ≤ _ := by rw [mul_add]; exact (ale he h.le).trans hc
   have := hm _ (subU hu hB) hle
-  exact this.not_gt (lt_of_lt_of_le (Nat.lt_add_of_pos_right (show 0 < #F by omega)) hc)
+  exact (hc.trans this).not_gt (Nat.lt_add_of_pos_right (Nat.zero_lt_of_lt h))
 
 lemma cutW {T : FS ℝ} {L : ℕ} (hL : 0 < L)
     (hbig : 32 * (128 * L) ^ 2 ≤ #T) :
     ∃ V ⊆ T, #T ≤ #V + 128 * L ∧
-      ∀ x ∈ V, 16 * (hsW V (topW L T - topW L T) x).card ≤ #T := by
+      ∀ x ∈ V, 16 * #(hsW V (topW L T - topW L T) x) ≤ #T := by
   let D := topW L T - topW L T
-  let B := T.filter λ x ↦ #T < 16 * (hsW T D x).card
+  let B := T.filter λ x ↦ #T < 16 * #(hsW T D x)
   have hb : #B < 128 * L := by
     by_contra! h
-    obtain ⟨X,hx,hc⟩ := exists_subset_card_eq h
-    obtain ⟨Y,hy,hcy,hd⟩ := grX hL hc hbig (λ x h ↦ (mF.1 (hx h)).2) _ le_rfl
+    have ⟨X,hx,hc⟩ := exists_subset_card_eq h
+    have ⟨Y,hy,hcy,hd⟩ := grX hL hc hbig (λ x h ↦ (mF.1 (hx h)).2) _ le_rfl
     have hs : (X - Y) \ D ⊆ ((X ∪ Y) - (X ∪ Y)) \ D := by
       intro z hz
-      obtain ⟨h, hn⟩ := mD.1 hz
+      have ⟨h, hn⟩ := mD.1 hz
       obtain ⟨x,hx,y,hy,rfl⟩ := mS.1 h
       exact mD.2 ⟨mS.2 ⟨_, uL _ hx, _, uR _ hy, rfl⟩, hn⟩
     have ht : X ⊆ T := hx.trans (filter_subset ..)
@@ -161,13 +149,13 @@ lemma cutW {T : FS ℝ} {L : ℕ} (hL : 0 < L)
   · rw [card_sdiff_of_subset (show B ⊆ T from filter_subset ..)]
     omega
   intro x hx
-  obtain ⟨ht, hn⟩ := mD.1 hx
+  have ⟨ht, hn⟩ := mD.1 hx
   have hs : hsW (T \ B) D x ⊆ hsW T D x := filter_subset_filter _ subD
   exact (mL _ (cLE hs)).trans
     (le_of_not_gt λ h ↦ hn (mF.2 ⟨ht, h⟩))
 
 lemma trW {L : ℕ} {V : FS ℝ}
-    (h : L ^ 2 < (topW L V - topW L V).card) (x : ℝ) (hx : x ∈ V) :
+    (h : L ^ 2 < #(topW L V - topW L V)) (x : ℝ) (hx : x ∈ V) :
     ∃ a ∈ topW L V, ∃ b ∈ topW L V, ∃ c ∈ topW L V, a - b + c = x := by
   let U := topW L V
   have hl : L < #U := by
@@ -179,7 +167,7 @@ lemma trW {L : ℕ} {V : FS ℝ}
     refine sL.2 ?_
     intro z hz hf
     obtain ⟨c,hc,rfl⟩ := mI.1 hf
-    obtain ⟨a,ha,b,hb,he⟩ := mS.1 hz
+    have ⟨a,ha,b,hb,he⟩ := mS.1 hz
     exact hn a ha b hb c hc (eq_sub_iff_add_eq.1 he)
   have hs : (U - U) ∪ F ⊆ insert x U - insert x U := by
     refine subU (sub_subset_sub (subset_insert ..) (subset_insert ..)) ?_
@@ -189,16 +177,16 @@ lemma trW {L : ℕ} {V : FS ℝ}
   have hc := cLE hs
   rw [cDj hd, show #F = #U from
     cIi _ sub_right_injective] at hc
-  obtain ⟨hu, he, hm⟩ := spW L V
-  have hb : L * (insert x U).card ≤ (insert x U - insert x U).card :=
+  have ⟨hu, he, hm⟩ := (getW L V).choose_spec
+  have hb : L * #(insert x U) ≤ #(insert x U - insert x U) :=
     (mL L (isC ..)).trans (by
       rw [Nat.mul_succ]; exact (ale he hl.le).trans hc)
   have := hm _ (insert_subset hx hu) hb
-  exact this.not_gt (lt_of_lt_of_le (Nat.lt_add_of_pos_right (show 0 < #U by omega)) hc)
+  exact (hc.trans this).not_gt (Nat.lt_add_of_pos_right (Nat.zero_lt_of_lt hl))
 
 lemma sizeW {V D : FS ℝ} (hv : 0 < #V)
-    (hd : ∀ x ∈ V, 8 * (hsW V D x).card ≤ #V) : #V ≤ 2 * #D := by
-  obtain ⟨x,hx⟩ := cP.1 hv
+    (hd : ∀ x ∈ V, 8 * #(hsW V D x) ≤ #V) : #V ≤ 2 * #D := by
+  have ⟨x,hx⟩ := cP.1 hv
   have hs : V ⊆ hsW V D x ∪ D.image (λ z ↦ x - z) := by
     intro y hy
     by_cases he : x - y ∈ D
@@ -211,33 +199,27 @@ lemma sizeW {V D : FS ℝ} (hv : 0 < #V)
 
 lemma exW {L k : ℕ} (hL : 0 < L) (hk : 64 * (128 * L) ^ 2 ≤ k)
     (j : ℕ) (T : FS ℝ) (ht : k + 2 * (128 * L) * j ≤ 2 * #T)
-    (hm : (topW L T - topW L T).card < 2 ^ j) :
+    (hm : #(topW L T - topW L T) < 2 ^ j) :
     ∃ V ⊆ T, ∃ D : FS ℝ, k ≤ 2 * #V ∧ #V ≤ 2 * #D ∧
-      #D ≤ 2 * (topW L V - topW L V).card ∧
-      (∀ x ∈ V, 8 * (hsW V D x).card ≤ #V) ∧
+      #D ≤ 2 * #(topW L V - topW L V) ∧
+      (∀ x ∈ V, 8 * #(hsW V D x) ≤ #V) ∧
       (∀ z ∈ D, -z ∈ D) := by
-  induction j generalizing T with
-  | zero =>
-    have hb : 32 * (128 * L) ^ 2 ≤ #T := by omega
-    obtain ⟨V,_,hc,hd⟩ := cutW hL hb
-    have hi : 256 * L ≤ #T := by nlinarith
-    have h := sizeW (V := V) (D := topW L T - topW L T)
-      (by omega) (λ x hx ↦ by have := hd x hx; omega)
-    rw [pow_zero] at hm
-    omega
-  | succ j ih =>
+  have ⟨V,hv,hc,hd⟩ := cutW hL (T := T) (by lia)
+  have hi : 256 * L ≤ #T := by nlinarith
+  have hd' : ∀ x ∈ V, 8 * #(hsW V (topW L T - topW L T) x) ≤ #V :=
+    λ x hx ↦ by have := hd x hx; omega
+  have hvd := sizeW (by lia) hd'
+  cases j with
+  | zero => rw [pow_zero] at hm; omega
+  | succ j =>
     rw [Nat.mul_succ] at ht
-    obtain ⟨V,hv,hc,hd⟩ := cutW hL (T := T) (by omega)
-    have hi : 256 * L ≤ #T := by nlinarith
-    have hd' : ∀ x ∈ V, 8 * (hsW V (topW L T - topW L T) x).card ≤ #V :=
-      λ x hx ↦ by have := hd x hx; omega
-    by_cases he : (topW L T - topW L T).card ≤ 2 * (topW L V - topW L V).card
-    · refine ⟨V,hv,_,by omega,sizeW (by omega) hd',he,hd',?_⟩
+    by_cases he : #(topW L T - topW L T) ≤ 2 * #(topW L V - topW L V)
+    · refine ⟨V,hv,_,by lia,hvd,he,hd',?_⟩
       intro z hz
       obtain ⟨x,hx,y,hy,rfl⟩ := mS.1 hz
       exact mS.2 ⟨_,hy,_,hx,(neg_sub ..).symm⟩
     rw [pow_succ] at hm
-    obtain ⟨W,hw,h⟩ := ih V (by omega) (by omega)
+    have ⟨W,hw,h⟩ := exW hL hk j V (by lia) (by lia)
     exact ⟨W,hw.trans hv,h⟩
 
 section Energy
@@ -325,7 +307,7 @@ lemma feW (u : X → ℝ) :
 
 omit [DE X] in
 lemma loss (a : X → ℝ) (D : FS ℝ) (hs : ∀ d ∈ D, -d ∈ D)
-    (hd : ∀ x, 8 * (univ.filter λ y ↦ a x - a y ∉ D).card ≤ fc X)
+    (hd : ∀ x, 8 * #(univ.filter λ y ↦ a x - a y ∉ D) ≤ fc X)
     (u : X → ℝ) (hu : ∑ x, u x ^ 2 = 1) :
     (∑ p : X × X with a p.1 - a p.2 ∉ D, (u p.1 - u p.2)^2) ≤ (fc X : ℝ) := by
   let S := (univ : FS (X × X)).filter λ p ↦ a p.1 - a p.2 ∉ D
@@ -351,7 +333,7 @@ lemma loss (a : X → ℝ) (D : FS ℝ) (hs : ∀ d ∈ D, -d ∈ D)
 
 lemma rbW (hf : Orthonormal ℝ f) (a : X → ℝ) (ha : Inj a)
     (D : FS ℝ) (hs : ∀ d ∈ D, -d ∈ D)
-    (hd : ∀ x, 8 * (univ.filter λ y ↦ a x - a y ∉ D).card ≤ fc X)
+    (hd : ∀ x, 8 * #(univ.filter λ y ↦ a x - a y ∉ D) ≤ fc X)
     (hr : ∀ x y z w, a x - a y = a z - a w →
       ∀ i, f i x - f i y = f i z - f i w) :
     fc X * fc I ≤ 4 * #D + 2 * fc X := by
@@ -390,39 +372,39 @@ lemma cpW {A : Type} (g : A → (Fin s → ℝ) →ₗ[ℝ] ℝ) (P : A → Prop
   induction n generalizing W with
   | zero =>
     refine ⟨λ _ ↦ none, by simp, λ v hv _ a _ ↦ ?_⟩
-    have hh : W = ⊥ := Submodule.finrank_eq_zero.1 (by omega)
+    have hh : W = ⊥ := Submodule.finrank_eq_zero.1 (by lia)
     rw [hh, Submodule.mem_bot] at hv
     rw [hv, map_zero]
   | succ n ih =>
     by_cases he : ∀ v ∈ W, ∀ a, P a → g a v = 0
     · exact ⟨λ _ ↦ none, by simp, λ v hv _ ↦ he v hv⟩
     push Not at he
-    obtain ⟨v,hv,a,ha,hne⟩ := he
-    have hl : W ⊓ kerL (g a) < W :=
-      lt_of_le_not_ge inf_le_left λ h ↦ hne (mkK.1 ((h hv).2))
+    have ⟨v,hv,a,ha,hne⟩ := he
+    have hl : W ⊓ ker (g a) < W :=
+      lt_of_le_not_ge inf_le_left λ h ↦ hne (mem_ker.1 ((h hv).2))
     have := Submodule.finrank_lt_finrank_of_lt hl
-    obtain ⟨c,hc,hg⟩ := ih _ (by omega : finrank ℝ ↥(W ⊓ kerL (g a)) ≤ n)
+    have ⟨c,hc,hg⟩ := ih _ (by lia : finrank ℝ ↥(W ⊓ ker (g a)) ≤ n)
     refine ⟨Fin.cons (some a) c, ?_, ?_⟩
     · intro i b h
       cases i using Fin.cases with
       | zero => simp at h; exact h ▸ ha
       | succ i => exact hc i b (by simpa using h)
     · intro u hu h
-      exact hg u ⟨hu, mkK.2 (h 0 a (by simp))⟩
+      exact hg u ⟨hu, mem_ker.2 (h 0 a (by simp))⟩
         λ i b hb ↦ h i.succ b (by simpa using hb)
 
 lemma grW {A : Type} [FT A] (e : A → ℝ) (he : Inj e)
     (S : FS (Fin s → A)) (W : Submodule ℝ (Fin s → ℝ))
     (hw : ∀ u ∈ S, (e ∘ u) ∈ W) :
     #S ≤ (fc A + 1) ^ finrank ℝ W := by
-  obtain ⟨c,_,hc⟩ := cpW (λ i : Fin s => prj i) (λ _ ↦ True)
+  have ⟨c,_,hc⟩ := cpW (λ i : Fin s => proj i) (λ _ ↦ True)
     W _ le_rfl
   let F := λ (u : ↥S) i => (c i).map u.1
   have hin : Inj F := by
     intro u v h
     have hv := hc _ (W.sub_mem (hw u u.2) (hw v v.2))
     have hz : ∀ i a, c i = some a →
-        (prj a : (Fin s → ℝ) →ₗ[ℝ] ℝ) ((e ∘ u.1) - (e ∘ v.1)) = 0 := by
+        (proj a : (Fin s → ℝ) →ₗ[ℝ] ℝ) ((e ∘ u.1) - (e ∘ v.1)) = 0 := by
       intro i a hi
       have hh := congrFun h i
       simp [F, hi] at hh
@@ -437,14 +419,14 @@ abbrev Tri (s : ℕ) := Fin s × Fin s × Fin s
 abbrev RW (s : ℕ) := Tri s × Tri s × Tri s × Tri s
 
 def fmW (p : Tri s) : (Fin s → ℝ) →ₗ[ℝ] ℝ :=
-  let f := λ i : Fin s => (prj i : (Fin s → ℝ) →ₗ[ℝ] ℝ)
+  let f := λ i : Fin s => (proj i : (Fin s → ℝ) →ₗ[ℝ] ℝ)
   f p.1 - f p.2.1 + f p.2.2
 
 def row (p : RW s) : (Fin s → ℝ) →ₗ[ℝ] ℝ :=
   fmW p.1 - fmW p.2.1 - (fmW p.2.2.1 - fmW p.2.2.2)
 
 def spc (u : Fin s → ℝ) : Submodule ℝ (Fin s → ℝ) :=
-  ⨅ p : RW s, ⨅ (_ : row p u = 0), kerL (row p)
+  ⨅ p : RW s, ⨅ (_ : row p u = 0), ker (row p)
 
 lemma inS {u v : Fin s → ℝ} :
     v ∈ spc u ↔ ∀ p, row p u = 0 → row p v = 0 := by
@@ -457,13 +439,13 @@ lemma ctG {A : Type} [FT A] (e : A → ℝ) (he : Inj e)
   have hcode (u : Fin s → A) :
       ∃ c : Fin s → Option (RW s), (∀ i a, c i = some a → row a (e ∘ u) = 0) ∧
         ∀ v, (∀ i a, c i = some a → row a v = 0) → v ∈ spc (e ∘ u) := by
-    obtain ⟨c,hc,h⟩ := cpW row (λ a ↦ row a (e ∘ u) = 0) ⊤ s (by simp)
+    have ⟨c,hc,h⟩ := cpW row (λ a ↦ row a (e ∘ u) = 0) ⊤ s (by simp)
     exact ⟨c,hc,λ v hv ↦ inS.2 (h v Submodule.mem_top hv)⟩
   choose c hc hh using hcode
   have hf (b) (hb : b ∈ S.image c) :
-      (S.filter λ u ↦ c u = b).card ≤ (fc A + 1)^d := by
+      #(S.filter λ u ↦ c u = b) ≤ (fc A + 1)^d := by
     obtain ⟨u,hu,rfl⟩ := mI.1 hb
-    refine le_trans (grW e he _ (spc (e ∘ u)) ?_) (pR (by omega) (hd u hu))
+    refine le_trans (grW e he _ (spc (e ∘ u)) ?_) (pR (by lia) (hd u hu))
     intro v hv
     apply hh u
     rw [← (mF.1 hv).2]
@@ -485,7 +467,7 @@ lemma eqF {s : ℕ} {u v : Fin s → ℝ} (hv : v ∈ spc u)
 lemma dmW {s : ℕ} (u : Fin s → ℝ) (V D : FS ℝ)
     (hu : ∀ i, u i ∈ V) (ht : ∀ x ∈ V, ∃ p : Tri s, fmW p u = x)
     (hs : ∀ d ∈ D, -d ∈ D)
-    (hd : ∀ x ∈ V, 8 * (hsW V D x).card ≤ #V) :
+    (hd : ∀ x ∈ V, 8 * #(hsW V D x) ≤ #V) :
     #V * finrank ℝ (spc u) ≤ 4 * #D + 2 * #V := by
   choose t h using λ x : ↥V => ht x x.2
   let F : spc u →ₗ[ℝ] EuclideanSpace ℝ ↥V :=
@@ -507,14 +489,14 @@ lemma dmW {s : ℕ} (u : Fin s → ℝ) (V D : FS ℝ)
   have hf : Orthonormal ℝ f := W.subtypeₗᵢ.orthonormal_comp_iff.2 b.orthonormal
   have hr (x y z w : ↥V) (he : x.1 - y.1 = z.1 - w.1) (i) :
       f i x - f i y = f i z - f i w := by
-    obtain ⟨v,hv⟩ := (b i).2
+    have ⟨v,hv⟩ := (b i).2
     have he' : row (t x,t y,t z,t w) u = 0 := by simp [row, h, he]
     have hh := inS.1 v.2 _ he'
     change (b i).1 x - (b i).1 y = (b i).1 z - (b i).1 w
     rw [← hv]
     exact sub_eq_zero.1 hh
   have hdr (x : ↥V) :
-      8 * (univ.filter λ y : ↥V => x.1 - y.1 ∉ D).card ≤ fc ↥V := by
+      8 * #(univ.filter λ y : ↥V => x.1 - y.1 ∉ D) ≤ fc ↥V := by
     rw [Fintype.card_coe]
     refine le_trans (mL 8 ?_) (hd x x.2)
     exact ci Subtype.val
@@ -548,15 +530,15 @@ lemma witW (e : A → ℝ) {r k : ℕ} (hr : 1 ≤ r) (hk : k = 2 ^ r)
       unfold L
       nlinarith
     omega
-  have hm : (topW L T - topW L T).card < 2 ^ (r+r+1) := by
-    have h := cLE (spW L T).1
+  have hm : #(topW L T - topW L T) < 2 ^ (r+r+1) := by
+    have h := cLE ((getW L T).choose_spec).1
     refine lt_of_le_of_lt (cS.trans (mle h h)) ?_
     rw [hT,hk,pow_succ,pow_add]
     have : 0 < 2 ^ r * 2 ^ r := by positivity
     omega
-  obtain ⟨V,hv,D,hn,hd,hc,hh,hs⟩ := exW (L := L) (by unfold L; omega) hb _ T ht hm
+  have ⟨V,hv,D,hn,hd,hc,hh,hs⟩ := exW (L := L) (by unfold L; omega) hb _ T ht hm
   let U := topW L V
-  obtain ⟨hu,hb',_⟩ := spW L V
+  have ⟨hu,hb',_⟩ := (getW L V).choose_spec
   have huT : U ⊆ T := hu.trans hv
   have huc : #U ≤ k := (cLE huT).trans_eq hT
   choose g hg using λ x : ↥U => he x (huT x.2)
@@ -571,17 +553,17 @@ lemma witW (e : A → ℝ) {r k : ℕ} (hr : 1 ≤ r) (hk : k = 2 ^ r)
     ext x
     simp only [suW,mI,mU,true_and]
     exact ⟨λ ⟨i,hi⟩ ↦ hi ▸ hmem i, honto x⟩
-  have hm' : k ≤ 8 * (U - U).card := by unfold U; omega
-  have hl : L ^ 2 < (U - U).card := by
+  have hm' : k ≤ 8 * #(U - U) := by unfold U; omega
+  have hl : L ^ 2 < #(U - U) := by
     have : 64 * (128 * L) ^ 2 ≤ k := hb
     have : 0 < L := by unfold L; omega
     nlinarith
   have ht' : ∀ x ∈ V, ∃ p : Tri #U, fmW p (e ∘ u) = x := by
     intro x hx
-    obtain ⟨a,ha,b,hb,c,hc,h⟩ := trW hl x hx
-    obtain ⟨i,hi⟩ := honto a ha
-    obtain ⟨j,hj⟩ := honto b hb
-    obtain ⟨l,hl⟩ := honto c hc
+    have ⟨a,ha,b,hb,c,hc,h⟩ := trW hl x hx
+    have ⟨i,hi⟩ := honto a ha
+    have ⟨j,hj⟩ := honto b hb
+    have ⟨l,hl⟩ := honto c hc
     refine ⟨(i,j,l), ?_⟩
     change (e ∘ u) i - (e ∘ u) j + (e ∘ u) l = x
     rw [hi,hj,hl,h]
@@ -590,7 +572,7 @@ lemma witW (e : A → ℝ) {r k : ℕ} (hr : 1 ≤ r) (hk : k = 2 ^ r)
     u,mF.2 ⟨mU _,hm',hb',by rw [hsup],?_⟩,by rw [hsup]; exact huT⟩
   refine (mR _ hn).trans ?_
   rw [mul_assoc]
-  change #D ≤ 2 * (U - U).card at hc
+  change #D ≤ 2 * #(U - U) at hc
   omega
 
 lemma bdW {r k q s m : ℕ}
@@ -610,8 +592,8 @@ def fxW (P : FS A) (b : Bool) : FS (FS A) :=
   univ.filter λ W ↦ ∀ x ∈ P, (x ∈ W ↔ b = true)
 
 lemma fcW (P : FS A) (b : Bool) :
-    (fxW P b).card * 2 ^ #P ≤ 2 ^ fc A := by
-  have h : (fxW P b).card ≤ (univ \ P).powerset.card := by
+    #(fxW P b) * 2 ^ #P ≤ 2 ^ fc A := by
+  have h : #(fxW P b) ≤ (univ \ P).powerset.card := by
     refine ci (λ W ↦ W \ P) ?_ ?_
     · exact λ W _ ↦ mem_powerset.2 (sdiff_subset_sdiff (subset_univ _) (Subset.refl _))
     intro W hw V hv he
@@ -625,8 +607,8 @@ lemma fcW (P : FS A) (b : Bool) :
 
 lemma ucW {B C : Type} [DE C]
     (S : FS B) (F : B → FS C) (p t n : ℕ) (hc : #S ≤ 2 ^ t)
-    (h : ∀ b ∈ S, (F b).card * 2 ^ (p + t) ≤ n) :
-    (S.biUnion F).card * 2 ^ p ≤ n := by
+    (h : ∀ b ∈ S, #(F b) * 2 ^ (p + t) ≤ n) :
+    #(S.biUnion F) * 2 ^ p ≤ n := by
   apply le_of_mul_le_mul_right _ (show 0 < 2^t by positivity)
   rw [mul_assoc, ← pow_add]
   refine (mR _ card_biUnion_le).trans ?_
@@ -643,10 +625,10 @@ def fbW (e : A → ℝ) (P : FS ℝ → FS A) (k r : ℕ) :=
 
 lemma bcW (e : A → ℝ) (he : Inj e)
     (P : FS ℝ → FS A)
-    (hP : ∀ U : FS ℝ, (∀ x ∈ U, ∃ a, e a = x) → (U - U).card ≤ 4 * (P U).card + 1)
+    (hP : ∀ U : FS ℝ, (∀ x ∈ U, ∃ a, e a = x) → #(U - U) ≤ 4 * #(P U) + 1)
     {r k q : ℕ} (hr : 1 ≤ r) (hk : k = 2 ^ r) (hb : 1024 * r ≤ k)
     (hN : fc A + 1 ≤ 2 ^ q) (hq : 4096 * q ≤ k) :
-    (fbW e P k r).card * 2 ^ 1 ≤ 2 ^ fc A := by
+    #(fbW e P k r) * 2 ^ 1 ≤ 2 ^ fc A := by
   have hk' : 0 < k := by rw [hk]; positivity
   apply ucW _ _ 1 (r+1)
   · rw [card_range, pow_succ, ← hk]; omega
@@ -671,7 +653,7 @@ lemma bcW (e : A → ℝ) (he : Inj e)
     have : 0 < k ^ 12 := by positivity
     omega
   intro u hu
-  obtain ⟨hm,hl,heq,_⟩ := (mF.1 hu).2
+  have ⟨hm,hl,heq,_⟩ := (mF.1 hu).2
   have hp := hP (suW e u) (by
     intro x hx
     obtain ⟨i,_,rfl⟩ := mI.1 hx
@@ -687,7 +669,7 @@ lemma bcW (e : A → ℝ) (he : Inj e)
 
 lemma avW (e : A → ℝ) (he : Inj e)
     (P : FS ℝ → FS A)
-    (hP : ∀ U : FS ℝ, (∀ x ∈ U, ∃ a, e a = x) → (U - U).card ≤ 4 * (P U).card + 1)
+    (hP : ∀ U : FS ℝ, (∀ x ∈ U, ∃ a, e a = x) → #(U - U) ≤ 4 * #(P U) + 1)
     {r k q : ℕ} (hr : 1 ≤ r) (hk : k = 2 ^ r) (hb : 64 * (128 * (1024 * r)) ^ 2 ≤ k)
     (hN : fc A + 1 ≤ 2 ^ q) (hq : 4096 * q ≤ k) :
     ∃ W : FS A, ∀ t : FS A, ∀ b : Bool,
@@ -700,18 +682,18 @@ lemma avW (e : A → ℝ) (he : Inj e)
     have : 0 < 2 ^ fc A := by positivity
     rw [pow_one] at h
     omega
-  obtain ⟨W,_,hw⟩ := not_subset.1 hn
+  have ⟨W,_,hw⟩ := not_subset.1 hn
   refine ⟨W,λ t b ht ↦ ?_⟩
   by_contra! hc
-  have hti : k ≤ (t.image e).card := by rw [cIi _ he]; omega
-  obtain ⟨T,hT,heq⟩ := exists_subset_card_eq hti
-  obtain ⟨s,hs,m,hm,u,hu,hsu⟩ := witW e hr hk hb T heq (by
+  have hti : k ≤ #(t.image e) := by rw [cIi _ he]; omega
+  have ⟨T,hT,heq⟩ := exists_subset_card_eq hti
+  have ⟨s,hs,m,hm,u,hu,hsu⟩ := witW e hr hk hb T heq (by
     intro x hx
-    obtain ⟨a,_,ha⟩ := mI.1 (hT hx)
+    have ⟨a,_,ha⟩ := mI.1 (hT hx)
     exact ⟨_,ha⟩)
   apply hw
-  exact mB.2 ⟨s,mem_range.2 (by omega),mB.2
-    ⟨m,mem_range.2 (by omega),mB.2 ⟨u,hu,mB.2
+  exact mB.2 ⟨s,mem_range.2 (by lia),mB.2
+    ⟨m,mem_range.2 (by lia),mB.2 ⟨u,hu,mB.2
       ⟨b,mU _,mF.2 ⟨mU _,ht _ (hsu.trans hT)⟩⟩⟩⟩⟩
 
 end Witness
@@ -734,21 +716,11 @@ omit [FT G] in
 lemma rnW (d : G) : rep e (-d) = rep e d := by
   unfold rep
   rw [neg_neg]
-  rcases lt_trichotomy (e d).val (e (-d)).val with h|h|h
-  · rw [if_neg (not_le.2 h), if_pos h.le]
-  · rw [if_pos h.ge, if_pos h.le]
-    exact e.injective (ZMod.val_injective N h.symm)
-  · rw [if_pos h.le, if_neg (not_le.2 h)]
+  split_ifs <;> first | rfl | apply e.injective; apply ZMod.val_injective N; omega
 
-def btW (U : FS ℝ) : FS G := by
-  exact univ.filter λ z ↦ ∃ x y : G, lv e x ∈ U ∧ lv e y ∈ U ∧
+def btW (U : FS ℝ) : FS G :=
+  univ.filter λ z ↦ ∃ x y : G, lv e x ∈ U ∧ lv e y ∈ U ∧
     x ≠ y ∧ rep e (x - y) = z
-
-omit [NeZero N] in
-lemma inB {U : FS ℝ} {z : G} :
-    z ∈ btW e U ↔ ∃ x y : G, lv e x ∈ U ∧ lv e y ∈ U ∧
-      x ≠ y ∧ rep e (x - y) = z := by
-  simp [btW]
 
 omit [FT G] in
 lemma subV {x y : G} (h : (e y).val ≤ (e x).val) :
@@ -757,14 +729,14 @@ lemma subV {x y : G} (h : (e y).val ≤ (e x).val) :
   rw [map_sub, ZMod.val_sub h, Nat.cast_sub h]
 
 lemma goodB (U : FS ℝ) (h : ∀ a ∈ U, ∃ x, lv e x = a) :
-    (U - U).card ≤ 4 * (btW e U).card + 1 := by
+    #(U - U) ≤ 4 * #(btW e U) + 1 := by
   let B := btW e U
   let F := B.image (lv e) ∪ B.image (λ d ↦ lv e (-d))
   have hp (x y : G) (hx : lv e x ∈ U) (hy : lv e y ∈ U)
       (hn : x ≠ y) (hle : (e y).val ≤ (e x).val) :
       lv e x - lv e y ∈ F := by
     rw [← subV e hle]
-    have hr : rep e (x-y) ∈ B := (inB e).2 ⟨x,y,hx,hy,hn,rfl⟩
+    have hr : rep e (x-y) ∈ B := mF.2 ⟨mU _,x,y,hx,hy,hn,rfl⟩
     unfold rep at hr
     split at hr
     · exact uL _ (mem_image_of_mem _ hr)
@@ -782,7 +754,7 @@ lemma goodB (U : FS ℝ) (h : ∀ a ∈ U, ∃ x, lv e x = a) :
     · exact uR _ (mI.2 ⟨_,hp y x hb ha (Ne.symm he) hl,neg_sub ..⟩)
   have hf : #F ≤ #B + #B :=
     (cUn ..).trans (ale cIm cIm)
-  have hg : (F ∪ F.image Neg.neg).card ≤ #F + #F :=
+  have hg : #(F ∪ F.image Neg.neg) ≤ #F + #F :=
     (cUn ..).trans (aL cIm _)
   change _ ≤ 4 * #B + 1
   have := (cLE hs).trans (isC ..)
@@ -811,7 +783,7 @@ lemma ceilP {q : ℕ} (hq : 1 < q) :
 lemma logW {N : ℕ} (hN : 2 ≤ N) :
     (clg 2 (N+1) : ℝ) ≤ 4 * rlg N := by
   have h := Nat.pow_pred_clog_lt_self (by decide : 1 < 2)
-    (show 1 < N+1 by omega)
+    (show 1 < N+1 by lia)
   let q := clg 2 (N+1)
   have hle : (2 : ℝ) ^ q.pred ≤ N := by
     exact_mod_cast Nat.le_of_lt_succ h
@@ -820,7 +792,7 @@ lemma logW {N : ℕ} (hN : 2 ≤ N) :
   have hk := Real.log_le_log (by norm_num : (0 : ℝ) < 2)
     (show (2 : ℝ) ≤ N by exact_mod_cast hN)
   have hs : (q : ℝ) ≤ q.pred + (1 : ℝ) := by
-    exact_mod_cast (show q ≤ q.pred + 1 by unfold q; rw [Nat.pred_eq_sub_one]; omega)
+    exact_mod_cast (show q ≤ q.pred + 1 by rw [Nat.pred_eq_sub_one]; omega)
   have hl : (1 : ℝ) / 2 < rlg 2 := by linarith [Real.log_two_gt_d9]
   change (q : ℝ) ≤ _
   nlinarith [Nat.cast_nonneg (α := ℝ) q.pred]
@@ -831,12 +803,8 @@ lemma parW {N : ℕ} (hN : 2 ≤ N) :
       (2 : ℝ) ^ r ≤ (2 ^ 64 * 8) * rlg N := by
   let q := clg 2 (N+1)
   have hn : N+1 ≤ 2 ^ q := Nat.le_pow_clog (by decide) _
-  have hq : 1 < q := by
-    by_contra! h
-    have := hn.trans (pR (by decide : 0 < 2) h)
-    norm_num at this
-    omega
-  refine ⟨64 + clg 2 q,q,by omega,thW (by omega),hn,?_,?_⟩
+  have hq : 1 < q := (Nat.lt_clog_iff_pow_lt (by decide : 1 < 2)).2 (by simp; omega)
+  refine ⟨64 + clg 2 q,q,by lia,thW (by lia),hn,?_,?_⟩
   · rw [pow_add]
     exact mle (by norm_num) (Nat.le_pow_clog (by decide) q)
   · rw [pow_add, mul_assoc]
@@ -846,24 +814,6 @@ lemma parW {N : ℕ} (hN : 2 ≤ N) :
 
 open OMA.S_opg_ramsey_properties_of_cayley_graphs
 
-lemma goW {G : Type} [AddCommGroup G] [FT G] {N : ℕ} [NeZero N]
-    (e : G ≃+ ZMod N) (W : FS G) (k : ℕ)
-    (hw : ∀ t : FS G, ∀ b : Bool,
-      (∀ U ⊆ t.image (lv e), ∀ z ∈ btW e U, (z ∈ W ↔ b = true)) → #t ≤ k)
-    (t : FS G) (b : Bool)
-    (ht : ∀ x ∈ t, ∀ y ∈ t, x ≠ y →
-      ((cayley {d : G | rep e d ∈ W}).Adj x y ↔ b = true)) : #t ≤ k := by
-  apply hw t b
-  intro U hu z hz
-  obtain ⟨x,y,hx,hy,hne,rfl⟩ := (inB e).1 hz
-  have hm (a : G) (ha : lv e a ∈ U) : a ∈ t := by
-    obtain ⟨c,hc,he⟩ := mI.1 (hu ha)
-    exact ilW e he ▸ hc
-  have h := ht x (hm x hx) y (hm y hy) hne
-  rw [cayley, SimpleGraph.fromRel_adj] at h
-  change (x ≠ y ∧ (rep e (x-y) ∈ W ∨ rep e (y-x) ∈ W) ↔ b = true) at h
-  rw [← neg_sub x y, rnW] at h
-  simpa [hne] using h
 
 end
 
@@ -876,23 +826,35 @@ theorem OMA.solution : OMA.R_opg_ramsey_properties_of_cayley_graphs_R2.H1 := by
   refine ⟨2 ^ 64 * 8, ?_⟩
   intro G _ _ hN hcyc
   have hn : 2 ≤ Nat.card G := by rwa [Nat.card_eq_fintype_card]
-  let _ : NeZero (Nat.card G) := ⟨by omega⟩
+  let _ : NeZero (Nat.card G) := ⟨by lia⟩
   let e := (zmodAddCyclicAddEquiv (G := G) ⟨hcyc⟩).symm
-  obtain ⟨r,q,hr,hb,hq,hk,hlog⟩ := parW hN
-  obtain ⟨W,hw⟩ := avW (lv e) (ilW e) (btW e) (goodB e)
+  have ⟨r,q,hr,hb,hq,hk,hlog⟩ := parW hN
+  have ⟨W,hw⟩ := avW (lv e) (ilW e) (btW e) (goodB e)
     hr rfl hb hq hk
-  have bound (t : FS G) (ht : #t ≤ 2 ^ r) :
-      (#t : ℝ) ≤ 2 ^ 64 * 8 * rlg (fc G) :=
-    le_trans (by exact_mod_cast ht) hlog
+  have go (t : FS G) (b : Bool)
+      (ht : ∀ x ∈ t, ∀ y ∈ t, x ≠ y →
+        ((cayley {d : G | rep e d ∈ W}).Adj x y ↔ b = true)) : (#t : ℝ) ≤ 2 ^ 64 * 8 * rlg (fc G) := by
+    refine le_trans ?_ hlog
+    norm_cast
+    apply hw t b
+    intro U hu z hz
+    obtain ⟨x,y,hx,hy,hne,rfl⟩ := (mF.1 hz).2
+    have hm (a : G) (ha : lv e a ∈ U) : a ∈ t := by
+      have ⟨c,hc,he⟩ := mI.1 (hu ha)
+      exact ilW e he ▸ hc
+    have h := ht x (hm x hx) y (hm y hy) hne
+    simp only [cayley, SimpleGraph.fromRel_adj,Set.mem_ofPred_eq] at h
+    rw [← neg_sub x y, rnW] at h
+    simpa [hne] using h
   refine ⟨{d : G | rep e d ∈ W}, ?_, ?_, ?_⟩
   · intro d hd
     change rep e (-d) ∈ W
     rwa [rnW]
   · intro t ht
-    rw [cli] at ht
-    exact bound t (goW e W _ hw t true (λ _ hx _ hy hn ↦
-      iff_of_true (ht hx hy hn) rfl))
+    rw [SimpleGraph.isClique_iff] at ht
+    exact go t true (λ _ hx _ hy hn ↦
+      iff_of_true (ht hx hy hn) rfl)
   · intro t ht
     rw [SimpleGraph.isIndepSet_iff] at ht
-    exact bound t (goW e W _ hw t false (λ _ hx _ hy hn ↦
-      iff_of_false (ht hx hy hn) (by decide)))
+    exact go t false (λ _ hx _ hy hn ↦
+      iff_of_false (ht hx hy hn) (by decide))
