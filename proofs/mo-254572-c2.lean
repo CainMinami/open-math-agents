@@ -1,201 +1,210 @@
 import OMAStatements.S_mo_254572_c2
+import Mathlib
 
-open OMA.S_mo_254572_c2 Asymptotics Set Filter
+namespace OMA_Helpers
+open OMA.S_mo_254572_c2
 open scoped Topology
-noncomputable section
-variable {n q m : ℕ} {s : Nodes n q}
 
-private lemma partition (m : ℕ) (s : Nodes n q) (x : Space n) :
-    ∑ i, weight m s i x = 1 := by
-  simp only [weight, Finset.sum_add_distrib, ← Finset.sum_mul, Finset.sum_ite_eq',
-    Finset.mem_univ, if_true]
-  have h : ∑ i, basis s i x ^ (m+1) = 1 - defect m s x := by unfold defect; ring
-  rw [h]
-  linarith [geom_sum_mul (defect m s x) (m+1)]
+lemma iter_line {n m : ℕ} {f : Space n → ℝ} (hf : ContDiff ℝ (m+1 : ℕ) f) (a v : Space n) :
+    ∀ k ≤ m+1, ∀ t : ℝ, iteratedDeriv k (fun s : ℝ => f (a + s • v)) t =
+      iteratedFDeriv ℝ k f (a + t • v) (fun _ => v) := by
+  intro k
+  induction k with
+  | zero => intro _ t; simp
+  | succ k ih =>
+    intro hk t
+    rw [iteratedDeriv_succ]
+    have h1 : iteratedDeriv k (fun s : ℝ => f (a + s • v)) =
+        fun s : ℝ => iteratedFDeriv ℝ k f (a + s • v) (fun _ => v) :=
+      funext (ih (by omega))
+    rw [h1]
+    apply ContDiffAt.deriv_fderiv_add_smul
+    exact (hf.of_le (by exact_mod_cast hk)).contDiffAt
 
-private lemma cardinal (hs : Function.Injective s) (i j : Fin (q+1)) :
-    basis s i (s j) = if i = j then 1 else 0 := by
-  unfold basis
-  split
-  · subst j
-    exact Finset.prod_eq_one fun k hk => div_self (pow_ne_zero _ (norm_ne_zero_iff.mpr
-      (sub_ne_zero.mpr (hs.ne (Finset.mem_erase.mp hk).1.symm))))
-  · rename_i h
-    exact Finset.prod_eq_zero (Finset.mem_erase.mpr ⟨Ne.symm h, Finset.mem_univ _⟩)
-      (by simp)
-
-private lemma remainder {D : Set (Space n)} (hD : Convex ℝ D)
-    {a x : Space n} (ha : a ∈ D) (hx : x ∈ D)
-    {f : Space n → ℝ} {M : ℝ} (hf : ContDiff ℝ (m+1 : ℕ) f)
-    (hb : ∀ z ∈ D, ‖iteratedFDeriv ℝ (m+1) f z‖ ≤ M) :
-    |f x - jet m f a x| ≤ M / (m+1).factorial * ‖x-a‖ ^ (m+1) := by
-  let L : ℝ →L[ℝ] Space n := (1 : ℝ →L[ℝ] ℝ).smulRight (x-a)
-  let g : ℝ → ℝ := fun t => f (a + t • (x-a))
-  have hg : ContDiff ℝ (m+1 : ℕ) g :=
-    hf.comp (contDiff_const.add L.contDiff)
-  have derivs (k : ℕ) (hk : k ≤ m+1) (t : ℝ) :
-      iteratedDeriv k g t = iteratedFDeriv ℝ k f (a + t • (x-a)) (fun _ => x-a) := by
-    have hc : ContDiff ℝ (m+1 : ℕ) (fun y => f (a+y)) :=
-      hf.comp (contDiff_const.add contDiff_id)
-    rw [iteratedDeriv_eq_iteratedFDeriv]
-    change (iteratedFDeriv ℝ k ((fun y => f (a+y)) ∘ L) t) _ = _
-    rw [L.iteratedFDeriv_comp_right hc t (by exact_mod_cast hk : (k : WithTop ℕ∞) ≤ ↑(m+1 : ℕ)),
-      iteratedFDeriv_comp_add_left]
-    simp [L]
-  have ht : taylorWithinEval g m (uIcc 0 1) 0 1 = jet m f a x := by
+lemma taylor_bound {n m : ℕ} {D : Set (Space n)} (hD : Convex ℝ D) {f : Space n → ℝ}
+    (hf : ContDiff ℝ (m+1 : ℕ) f) {M : ℝ}
+    (hM : ∀ x ∈ D, ‖iteratedFDeriv ℝ (m+1) f x‖ ≤ M) {a x : Space n} (ha : a ∈ D) (hx : x ∈ D) :
+    |f x - jet m f a x| ≤ M / (m+1).factorial * ‖x - a‖ ^ (m+1) := by
+  have hg : ContDiff ℝ (m+1 : ℕ) (fun s : ℝ => f (a + s • (x - a))) := by
+    apply hf.comp
+    fun_prop
+  obtain ⟨t, ht, h⟩ := taylor_mean_remainder_lagrange_iteratedDeriv (n := m)
+    (f := fun s : ℝ => f (a + s • (x - a))) (x₀ := 0) (x := 1) (by norm_num)
+    (by exact_mod_cast hg.contDiffOn)
+  have hj : taylorWithinEval (fun s : ℝ => f (a + s • (x - a))) m (Set.uIcc 0 1) 0 1
+      = jet m f a x := by
     rw [taylor_within_apply, jet]
-    refine Finset.sum_congr rfl fun k hk => ?_
-    have hkm := (Finset.mem_range.mp hk).le
-    rw [iteratedDerivWithin_eq_iteratedDeriv (uniqueDiffOn_uIcc zero_ne_one)
-      ((hg.of_le (by exact_mod_cast hkm : (k : WithTop ℕ∞) ≤ ↑(m+1 : ℕ))).contDiffAt)
-      left_mem_uIcc, derivs k hkm]
+    apply Finset.sum_congr rfl
+    intro k hk
+    have hk' : k ≤ m + 1 := by have := Finset.mem_range.1 hk; omega
+    rw [iteratedDerivWithin_eq_iteratedDeriv (uniqueDiffOn_uIcc (by norm_num))
+      ((hg.of_le (by exact_mod_cast hk')).contDiffAt) (by simp), iter_line hf _ _ k hk']
     simp
-  obtain ⟨t, htm, he⟩ := taylor_mean_remainder_lagrange_iteratedDeriv
-    (n := m) (zero_ne_one : (0 : ℝ) ≠ 1) (by simpa using hg.contDiffOn (s := uIcc 0 1))
-  rw [ht, derivs _ le_rfl, show g 1 = f x by simp [g], sub_zero, one_pow, mul_one] at he
-  have hz := hD.add_smul_sub_mem ha hx (show t ∈ Icc (0 : ℝ) 1 by
-    simpa [uIoo, uIcc] using (Ioo_subset_Icc_self htm))
-  rw [he, abs_div, abs_of_nonneg (by positivity : (0 : ℝ) ≤ (m+1).factorial),
-    div_mul_eq_mul_div]
-  apply div_le_div_of_nonneg_right _ (by positivity)
-  rw [← Real.norm_eq_abs]
-  refine le_trans (ContinuousMultilinearMap.le_opNorm _ _) ?_
-  simpa using mul_le_mul_of_nonneg_right (hb _ hz) (by positivity : 0 ≤ ‖x-a‖ ^ (m+1))
+  rw [hj, iter_line hf _ _ (m+1) le_rfl] at h
+  have h2 : f x - jet m f a x = iteratedFDeriv ℝ (m+1) f (a + t • (x - a)) (fun _ => x - a)
+      / (m+1).factorial := by
+    simpa using h
+  have ht' : 0 < t ∧ t < 1 := by simpa [Set.uIoo] using ht
+  have hmem : a + t • (x - a) ∈ D := hD.add_smul_sub_mem ha hx ⟨ht'.1.le, ht'.2.le⟩
+  have h3 := (iteratedFDeriv ℝ (m+1) f (a + t • (x - a))).le_opNorm (fun _ => x - a)
+  rw [h2, abs_div, Nat.abs_cast, div_mul_eq_mul_div]
+  gcongr
+  simp only [Finset.prod_const, Finset.card_univ, Fintype.card_fin, Real.norm_eq_abs] at h3
+  exact h3.trans (by gcongr; exact hM _ hmem)
 
-private lemma vanish {a : Space n} {u : Space n → ℝ}
-    (hu : Differentiable ℝ u) (hz : u a = 0) (m : ℕ) :
-    (fun x => u x ^ (m+1)) =O[𝓝 a] (fun x => ‖x-a‖ ^ (m+1)) := by
-  simpa only [hz, sub_zero] using (hu a).isBigO_sub.norm_right.pow (m+1)
+lemma sum_weight {n q : ℕ} (m : ℕ) (s : Nodes n q) (x : Space n) :
+    ∑ i, weight m s i x = 1 := by
+  have h : ∑ i, basis s i x ^ (m+1) = 1 - defect m s x := by simp [defect]
+  simp only [weight, Finset.sum_add_distrib, ← Finset.sum_mul, h]
+  have := mul_neg_geom_sum (defect m s x) (m+1)
+  simp [this]
 
-private lemma boundedMul {a : Space n} {u v w : Space n → ℝ}
-    (hu : u =O[𝓝 a] w) (hv : Continuous v) :
-    (fun x => u x * v x) =O[𝓝 a] w := by
-  simpa only [mul_one] using hu.mul ((hv.tendsto a).isBigO_one ℝ)
+lemma err_eq {n q : ℕ} (m : ℕ) (s : Nodes n q) (f : Space n → ℝ) (c : ℝ) (x : Space n) :
+    hermite m s f x - c = ∑ i, weight m s i x * (jet m f (s i) x - c) := by
+  simp only [hermite, mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, sum_weight, one_mul]
 
-private lemma jetCont (m : ℕ) (f : Space n → ℝ) (a : Space n) :
-    Continuous (jet m f a) := by
-  unfold jet
-  apply continuous_finsetSum
-  intro k _
-  exact continuous_const.mul ((iteratedFDeriv ℝ k f a).cont.comp
-    (continuous_pi fun _ => continuous_id.sub continuous_const))
-
-private lemma basisDiff (s : Nodes n q) (i : Fin (q+1)) :
-    Differentiable ℝ (basis s i) := by
-  unfold basis
-  generalize Finset.univ.erase i = U
-  induction U using Finset.induction_on with
-  | empty => simp
-  | @insert j U hj ih =>
-    simp only [Finset.prod_insert hj]
-    refine Differentiable.mul ?_ ih
-    simp only [div_eq_mul_inv]
-    exact ((differentiable_id.sub (differentiable_const (s j))).norm_sq ℝ).mul
-      (differentiable_const _)
-
-private lemma contact (m : ℕ) (hs : Function.Injective s)
-    (f : Space n → ℝ) (j : Fin (q+1)) :
-    (fun x => hermite m s f x - jet m f (s j) x)
-      =O[𝓝 (s j)] (fun x => ‖x-s j‖ ^ (m+1)) := by
-  have hd : Differentiable ℝ (defect m s) := by
-    unfold defect
-    exact (differentiable_const _).sub (Differentiable.fun_sum
-      fun i _ => (basisDiff s i).pow _)
-  have hz : defect m s (s j) = 0 := by
-    simp [defect, cardinal hs, ite_pow]
-  have he : (fun x => hermite m s f x - jet m f (s j) x) =
-      fun x => ∑ i, weight m s i x * (jet m f (s i) x - jet m f (s j) x) := by
-    funext x
-    simp only [mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, partition, one_mul, hermite]
-  rw [he]
-  generalize (Finset.univ : Finset (Fin (q+1))) = U
-  induction U using Finset.induction_on with
-  | empty => simp only [Finset.sum_empty]; exact isBigO_zero _ _
-  | @insert i U hi ih =>
-    simp only [Finset.sum_insert hi]
-    refine IsBigO.add ?_ ih
-    by_cases hij : i = j
-    · simp only [hij, sub_self, mul_zero]; exact isBigO_zero _ _
-    refine boundedMul ?_ ((jetCont m f (s i)).sub (jetCont m f (s j)))
-    unfold weight
-    refine IsBigO.add (boundedMul (vanish (basisDiff s i)
-      (by rw [cardinal hs, if_neg hij]) m) (continuous_finsetSum _ fun k _ =>
-        hd.continuous.pow k)) ?_
-    by_cases h : i = 0
-    · simp only [if_pos h]; exact vanish hd hz m
-    · simp only [if_neg h]; exact isBigO_zero _ _
-
-private lemma estimate (s : Nodes n q) {D : Set (Space n)}
-    (hc : Convex ℝ D) (hs : ∀ i, s i ∈ D)
-    {f : Space n → ℝ} {M : ℝ} (hf : ContDiff ℝ (m+1 : ℕ) f)
-    (hb : ∀ z ∈ D, ‖iteratedFDeriv ℝ (m+1) f z‖ ≤ M)
-    {x : Space n} (hx : x ∈ D) :
-    |f x - hermite m s f x| ≤ M / (m+1).factorial * cost m s x := by
-  have he : f x - hermite m s f x =
-      ∑ i, weight m s i x * (f x - jet m f (s i) x) := by
-    simp only [mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, partition, one_mul, hermite]
-  rw [he, cost, Finset.mul_sum]
-  refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun i _ => ?_)
-  rw [abs_mul, mul_left_comm (M / _)]
-  exact mul_le_mul_of_nonneg_left (remainder hc (hs i) hx hf hb) (abs_nonneg _)
-
-private lemma joint (m : ℕ) {D : Set (Space n)} {A : Set (Nodes n q)}
-    (ha : ∀ s ∈ A, Function.Injective s ∧ ∀ i, s i ∈ D) :
-    Continuous (fun p : A × D => cost m p.1.val p.2.val) := by
-  have ev (i : Fin (q+1)) : Continuous (fun p : A × D => p.1.val i) :=
-    (continuous_apply i).comp (continuous_subtype_val.comp continuous_fst)
-  have cx : Continuous (fun p : A × D => p.2.val) := by fun_prop
-  have cb (i : Fin (q+1)) : Continuous (fun p : A × D => basis p.1.val i p.2.val) := by
+lemma diff_basis {n q : ℕ} (s : Nodes n q) (i : Fin (q+1)) : Differentiable ℝ (basis s i) := by
+  have h : ContDiff ℝ 1 (basis s i) := by
     unfold basis
-    refine continuous_finsetProd _ fun j hj => Continuous.div ?_ ?_ ?_
-    · exact (cx.sub (ev j)).norm.pow _
-    · exact ((ev i).sub (ev j)).norm.pow _
-    · intro p
-      exact pow_ne_zero _ (norm_ne_zero_iff.mpr (sub_ne_zero.mpr
-        ((ha _ p.1.property).1.ne (Finset.mem_erase.mp hj).1.symm)))
-  have cd : Continuous (fun p : A × D => defect m p.1.val p.2.val) :=
-    continuous_const.sub (continuous_finsetSum _ fun i _ => (cb i).pow _)
-  unfold cost
-  apply continuous_finsetSum
-  intro i _
-  refine Continuous.mul (Continuous.abs ?_) ((cx.sub (ev i)).norm.pow _)
+    apply contDiff_prod
+    intro j _
+    apply ContDiff.div_const
+    apply ContDiff.norm_sq ℝ
+    fun_prop
+  exact h.differentiable (by simp)
+
+lemma basis_self {n q : ℕ} (s : Nodes n q) (hs : Function.Injective s) (i : Fin (q+1)) :
+    basis s i (s i) = 1 := by
+  unfold basis
+  apply Finset.prod_eq_one
+  intro j hj
+  have : s i - s j ≠ 0 := sub_ne_zero.2 (fun h => (Finset.ne_of_mem_erase hj) (hs h).symm)
+  exact div_self (by positivity)
+
+lemma basis_ne {n q : ℕ} (s : Nodes n q) {i j : Fin (q+1)} (h : j ≠ i) :
+    basis s j (s i) = 0 := by
+  unfold basis
+  apply Finset.prod_eq_zero (i := i) (by simp [h.symm])
+  simp
+
+lemma defect_self {n q : ℕ} (m : ℕ) (s : Nodes n q) (hs : Function.Injective s) (i : Fin (q+1)) :
+    defect m s (s i) = 0 := by
+  unfold defect
+  rw [Finset.sum_eq_single i]
+  · simp [basis_self s hs]
+  · intro j _ hj; simp [basis_ne s hj]
+  · simp
+
+lemma diff_defect {n q : ℕ} (m : ℕ) (s : Nodes n q) : Differentiable ℝ (defect m s) := by
+  have := diff_basis s
+  unfold defect
+  fun_prop
+
+lemma bigO_zero {n : ℕ} {g : Space n → ℝ} (hg : Differentiable ℝ g) {a : Space n} (h : g a = 0) :
+    g =O[𝓝 a] (fun x => ‖x - a‖) := by
+  have := (hg a).isBigO_sub
+  simpa [h] using this.norm_right
+
+lemma weight_bigO {n q : ℕ} (m : ℕ) (s : Nodes n q) (hs : Function.Injective s)
+    {i j : Fin (q+1)} (h : j ≠ i) :
+    (weight m s j) =O[𝓝 (s i)] (fun x => ‖x - s i‖ ^ (m+1)) := by
+  have hb := (bigO_zero (diff_basis s j) (basis_ne s h)).pow (m+1)
+  have hd := (bigO_zero (diff_defect m s) (defect_self m s hs i)).pow (m+1)
+  have hc : Continuous (fun x => ∑ k ∈ Finset.range (m+1), defect m s x ^ k) := by
+    have := (diff_defect m s).continuous
+    fun_prop
+  have h1 := hb.mul ((hc.tendsto (s i)).isBigO_one ℝ)
+  simp only [mul_one] at h1
   unfold weight
-  refine Continuous.add (((cb i).pow _).mul
-    (continuous_finsetSum _ fun k _ => cd.pow k)) ?_
-  by_cases h : i = 0
-  · simp only [if_pos h]; exact cd.pow _
-  · simp only [if_neg h]; exact continuous_const
+  apply h1.add
+  split_ifs
+  · exact hd
+  · exact Asymptotics.isBigO_zero _ _
 
-private lemma positiveCost (m : ℕ) (s : Nodes n q) (x : Space n) : 0 ≤ cost m s x :=
-  Finset.sum_nonneg fun _ _ => mul_nonneg (abs_nonneg _) (by positivity)
+lemma cont_jet {n : ℕ} (m : ℕ) (f : Space n → ℝ) (a : Space n) : Continuous (jet m f a) := by
+  unfold jet
+  apply continuous_finset_sum
+  intro k _
+  apply continuous_const.mul
+  exact (iteratedFDeriv ℝ k f a).cont.comp (by fun_prop)
 
+lemma hermite_bigO {n q : ℕ} (m : ℕ) (s : Nodes n q) (hs : Function.Injective s)
+    (f : Space n → ℝ) (i : Fin (q+1)) :
+    (fun x => hermite m s f x - jet m f (s i) x)
+          =O[𝓝 (s i)] (fun x => ‖x - s i‖ ^ (m+1)) := by
+  simp only [err_eq]
+  apply Asymptotics.IsBigO.fun_sum
+  intro j _
+  by_cases h : j = i
+  · subst h; simpa using Asymptotics.isBigO_zero _ _
+  · have h1 := (weight_bigO m s hs h).mul
+      ((((cont_jet m f (s j)).sub (cont_jet m f (s i))).tendsto (s i)).isBigO_one ℝ)
+    simpa using h1
+
+lemma cont_cost {n q : ℕ} (m : ℕ) (A : Set (Nodes n q)) (hA : ∀ s ∈ A, Function.Injective s) :
+    Continuous (fun p : A × Space n => cost m p.1.1 p.2) := by
+  have hp : ∀ j, Continuous (fun p : A × Space n => p.1.1 j) := fun j =>
+    (continuous_apply j).comp (continuous_subtype_val.comp continuous_fst)
+  have hb : ∀ i, Continuous (fun p : A × Space n => basis p.1.1 i p.2) := by
+    intro i
+    unfold basis
+    apply continuous_finset_prod
+    intro j hj
+    apply Continuous.div ((continuous_snd.sub (hp j)).norm.pow 2) (((hp i).sub (hp j)).norm.pow 2)
+    intro p
+    have : p.1.1 i - p.1.1 j ≠ 0 :=
+      sub_ne_zero.2 (fun h => (Finset.ne_of_mem_erase hj) (hA _ p.1.2 h).symm)
+    exact pow_ne_zero 2 (norm_ne_zero_iff.2 this)
+  have hd : Continuous (fun p : A × Space n => defect m p.1.1 p.2) := by
+    unfold defect
+    exact continuous_const.sub (continuous_finset_sum _ fun i _ => (hb i).pow _)
+  have hw : ∀ i, Continuous (fun p : A × Space n => weight m p.1.1 i p.2) := by
+    intro i
+    unfold weight
+    apply Continuous.add
+    · exact ((hb i).pow _).mul (continuous_finset_sum _ fun k _ => hd.pow k)
+    · split_ifs
+      · exact hd.pow _
+      · exact continuous_const
+  unfold cost
+  exact continuous_finset_sum _ fun i _ =>
+    (hw i).abs.mul ((continuous_snd.sub (hp i)).norm.pow _)
+
+end OMA_Helpers
+
+open OMA_Helpers OMA.S_mo_254572_c2 in
 theorem OMA.solution : type_of% @OMA.S_mo_254572_c2.main := by
-  intro n q m D A hD neD hc hA neA ha
-  let : CompactSpace D := isCompact_iff_compactSpace.mp hD
-  let : CompactSpace A := isCompact_iff_compactSpace.mp hA
-  let : Nonempty D := neD.to_subtype
-  let : Nonempty A := neA.to_subtype
-  let F : C(A × D, ℝ) := ⟨_, joint m ha⟩
-  let G := F.curry
-  obtain ⟨s, _, hs⟩ := isCompact_univ.exists_isMinOn
-    (univ_nonempty : (univ : Set A).Nonempty) G.continuous.norm.continuousOn
-  refine ⟨s.val, s.property, ‖G s‖, ?_, ?_, ?_⟩
-  · intro x hx
-    exact (le_abs_self _).trans ((G s).norm_coe_le_norm ⟨x,hx⟩)
+  intro n q m D A hDc hDn hDv hAc hAn hA
+  have hc := cont_cost m A (fun s hs => (hA s hs).1)
+  have hS := hDc.continuous_sSup (f := fun (s : A) x => cost m s.1 x) hc
+  haveI : CompactSpace A := isCompact_iff_compactSpace.1 hAc
+  haveI : Nonempty A := hAn.to_subtype
+  obtain ⟨s, -, hs⟩ := isCompact_univ.exists_isMinOn (Set.univ_nonempty (α := A)) hS.continuousOn
+  have hcs : ∀ t : A, ContinuousOn (fun x => cost m t.1 x) D := fun t =>
+    (hc.comp (Continuous.prodMk_right t)).continuousOn
+  have hR : ∀ x ∈ D, cost m s.1 x ≤ sSup ((fun x => cost m s.1 x) '' D) := fun x hx =>
+    le_csSup (hDc.bddAbove_image (hcs s)) (Set.mem_image_of_mem _ hx)
+  refine ⟨s.1, s.2, sSup ((fun x => cost m s.1 x) '' D), hR, ?_, ?_⟩
   · intro t ht
-    let u : A := ⟨t,ht⟩
-    obtain ⟨y, _, hy⟩ := isCompact_univ.exists_isMaxOn
-      (univ_nonempty : (univ : Set D).Nonempty) (G u).continuous.continuousOn
-    refine ⟨y.val, y.property, (show ‖G s‖ ≤ ‖G u‖ from hs (mem_univ u)).trans
-      (((G u).norm_le (positiveCost m t y.val)).mpr ?_)⟩
-    intro z
-    rw [Real.norm_eq_abs, abs_of_nonneg (show 0 ≤ G u z from positiveCost m t z.val)]
-    exact hy (mem_univ z)
-  · intro f M hM hf hb
-    refine ⟨contact m (ha _ s.property).1 f, ?_⟩
-    intro x hx
-    refine (estimate s.val hc (ha _ s.property).2 hf hb hx).trans
-      (mul_le_mul_of_nonneg_left ?_ (by positivity))
-    exact (le_abs_self _).trans ((G s).norm_coe_le_norm ⟨x,hx⟩)
-
-end
+    obtain ⟨y, hy, h⟩ := hDc.exists_sSup_image_eq hDn (hcs ⟨t, ht⟩)
+    refine ⟨y, hy, ?_⟩
+    have := hs (Set.mem_univ (⟨t, ht⟩ : A))
+    simp only [Set.mem_setOf_eq] at this
+    exact this.trans h.le
+  · intro f M hM0 hf hM
+    refine ⟨fun i => hermite_bigO m s.1 (hA _ s.2).1 f i, fun x hx => ?_⟩
+    rw [abs_sub_comm, err_eq]
+    calc |∑ i, weight m s.1 i x * (jet m f (s.1 i) x - f x)|
+        ≤ ∑ i, |weight m s.1 i x * (jet m f (s.1 i) x - f x)| := Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ i, |weight m s.1 i x| * (M / (m+1).factorial * ‖x - s.1 i‖ ^ (m+1)) := by
+          apply Finset.sum_le_sum
+          intro i _
+          rw [abs_mul, abs_sub_comm (jet m f (s.1 i) x)]
+          gcongr
+          exact taylor_bound hDv hf hM ((hA _ s.2).2 i) hx
+      _ = M / (m+1).factorial * cost m s.1 x := by
+          rw [cost, Finset.mul_sum]
+          exact Finset.sum_congr rfl (fun i _ => by ring)
+      _ ≤ _ := by
+          gcongr
+          exact hR x hx

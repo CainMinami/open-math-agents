@@ -2,54 +2,41 @@ import OMAStatements.S_oeis_a227369_c2
 
 open OMA.S_oeis_a227369_c2
 
-private theorem decode_ones (k part : ℕ) :
-    decode (2 ^ (k + 1) - 1) part = part + k := by
-  induction k generalizing part with
+/- Build a single run of ones by appending a low bit. The decoder
+then increments its initial part once for each extra bit. -/
+private theorem runCode (n : ℕ) :
+    ∃ c : ℕ, c % 2 = 1 ∧ ∀ p, decode c p = p + n := by
+  induction n with
   | zero =>
-      rw [show 2 ^ (0 + 1) - 1 = 1 by decide, decode.eq_def]
-      simp [decode.eq_def 0 part]
-  | succ k ih =>
-      have hp : 2 ≤ (2 : ℕ) ^ (k + 1) := by
-        rw [pow_succ]
-        have : 0 < (2 : ℕ) ^ k := by positivity
-        omega
-      have hcode : 2 ^ (k + 1 + 1) - 1 = 2 * (2 ^ (k + 1) - 1) + 1 := by
-        rw [pow_succ (2 : ℕ) (k + 1)]
-        omega
-      have hodd : (2 ^ (k + 1) - 1 : ℕ) % 2 = 1 := by
-        rw [pow_succ]
-        have : 0 < (2 : ℕ) ^ k := by positivity
-        omega
-      rw [hcode, decode.eq_def]
-      have hdiv : (2 * (2 ^ (k + 1) - 1) + 1) / 2 = (2 : ℕ) ^ (k + 1) - 1 := by omega
-      rw [if_neg (by omega), hdiv, if_pos (by omega), ih]
-      omega
+    refine ⟨1, rfl, fun p => ?_⟩
+    rw [decode]
+    simp [show ∀ q, decode 0 q = 0 from fun q => by rw [decode]; simp]
+  | succ n ih =>
+    obtain ⟨c, hc, h⟩ := ih
+    refine ⟨2*c+1, by omega, fun p => ?_⟩
+    rw [decode, if_neg (by omega), show (2*c+1)/2 = c by omega,
+      if_pos (by omega), h]
+    omega
+
+private theorem represents (v : ℕ) : partitionSum (leastCode v) = v := by
+  apply Nat.sInf_mem (s := {i | partitionSum i = v})
+  cases v with
+  | zero => exact ⟨0, by change decode 0 1 = 0; rw [decode]; simp⟩
+  | succ n =>
+    obtain ⟨c, _, h⟩ := runCode n
+    exact ⟨c, (h 1).trans (Nat.add_comm 1 n)⟩
+
+private theorem manyFirsts : (Set.ofPred firstAt).Infinite := by
+  have inj : Function.Injective leastCode :=
+    Function.LeftInverse.injective (show Function.LeftInverse partitionSum leastCode from represents)
+  apply (Set.infinite_range_of_injective inj).mono
+  rintro _ ⟨v, rfl⟩
+  intro j hj he
+  exact hj.not_ge (Nat.sInf_le (s := {i | partitionSum i = v}) (he.trans (represents v)))
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a227369_c2.main := by
-  classical
-  have hex (v : ℕ) : ∃ i, partitionSum i = v := by
-    cases v with
-    | zero => exact ⟨0, by simp [partitionSum, decode.eq_def 0 1]⟩
-    | succ k =>
-      exact ⟨2 ^ (k + 1) - 1, by simpa [partitionSum, Nat.add_comm] using decode_ones k 1⟩
-  have hfirst (v : ℕ) : firstAt (Nat.find (hex v)) := by
-    intro j hj he
-    rw [Nat.find_spec (hex v)] at he
-    exact (Nat.find_min (hex v) hj) he
-  have hinf : Set.Infinite {i | firstAt i} := by
-    apply Set.infinite_of_injective_forall_mem (f := fun v => Nat.find (hex v))
-    · intro a b hab
-      calc
-        a = partitionSum (Nat.find (hex a)) := (Nat.find_spec (hex a)).symm
-        _ = partitionSum (Nat.find (hex b)) := congrArg partitionSum hab
-        _ = b := Nat.find_spec (hex b)
-    · exact hfirst
   intro n
-  have hn : firstAt (newPosition n) := Nat.nth_mem_of_infinite hinf n
-  unfold leastCode newSum
-  symm
+  have hf : firstAt (newPosition n) := Nat.nth_mem_of_infinite manyFirsts n
   apply le_antisymm
-  · exact Nat.sInf_le (Set.mem_setOf_eq.mpr rfl)
-  · have hmem : sInf {i | partitionSum i = partitionSum (newPosition n)} ∈
-        {i | partitionSum i = partitionSum (newPosition n)} := Nat.sInf_mem ⟨newPosition n, rfl⟩
-    exact le_of_not_gt (fun hlt => hn _ hlt hmem)
+  · exact le_of_not_gt fun h => hf _ h (represents (newSum n))
+  · exact Nat.sInf_le (s := {i | partitionSum i = newSum n}) (show partitionSum (newPosition n) = newSum n from rfl)

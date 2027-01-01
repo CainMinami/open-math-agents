@@ -1,39 +1,26 @@
 import OMAReductions.R_Erdos101_erdos_101_R1_H2_R2_H2_R2_H2_R1
-import Mathlib
 
-open EuclideanGeometry Finset
+-- Shorter proof sent by @s618392, adapted from the merged proof of the same statement at Erdos101.erdos_101.R1.H2.R2.H2.R1.H1.
+
+open EuclideanGeometry Finset OMA.R_Erdos101_erdos_101_R1
 open scoped Classical
-
-private lemma vl {p q z : ℝ²} (hpq : p ≠ q) (h0 : p 0 = q 0) : z ∈ line[ℝ, p, q] ↔ z 0 = p 0 := by
-  rw [mem_affineSpan_pair_iff_exists_lineMap_eq]
-  constructor
-  · rintro ⟨r, rfl⟩
-    simp [AffineMap.lineMap_apply, h0]
-  · intro hz
-    have h1 : q 1 - p 1 ≠ 0 := fun he => hpq (by
-      ext i
-      fin_cases i <;> [exact h0; exact (sub_eq_zero.1 he).symm])
-    refine ⟨(z 1 - p 1) / (q 1 - p 1), ?_⟩
-    ext i
-    fin_cases i <;> simp [AffineMap.lineMap_apply, h0, hz, h1]
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R2_H2_R2_H2_R1.H1 := by
   intro S A hA
-  refine (mul_comm _ _).trans_le ((card_mul_le_card_mul
-    (fun (L : AffineSubspace ℝ ℝ²) (z : ℝ²) => z ∈ L) (fun L hL => ?_) fun z hz =>
-      card_le_one.2 fun L h1 M h2 => ?_).trans_eq (mul_one _))
-  · refine (?_ : _ = 4).ge
-    rw [← (hA L (mem_filter.1 hL).1).2, ← Set.ncard_coe_finset]
-    congr 1
-    ext
-    simp [bipartiteAbove, and_comm]
-  · simp only [bipartiteBelow, mem_filter] at h1 h2
-    obtain ⟨⟨hL, p, -, q, -, hp, hq, hpq, h0⟩, hzL⟩ := h1
-    obtain ⟨⟨hM, p', -, q', -, hp', hq', hpq', h0'⟩, hzM⟩ := h2
-    obtain ⟨⟨a, _, b, _, _, rfl⟩, _⟩ := hA L hL
-    obtain ⟨⟨c, _, d, _, _, rfl⟩, _⟩ := hA M hM
-    rw [← affineSpan_pair_eq_of_mem_of_mem_of_ne hp hq hpq] at hzL ⊢
-    rw [← affineSpan_pair_eq_of_mem_of_mem_of_ne hp' hq' hpq'] at hzM ⊢
-    have e := ((vl hpq h0).1 hzL).symm.trans ((vl hpq' h0').1 hzM)
-    exact affineSpan_pair_eq_of_mem_of_mem_of_ne ((vl hpq' h0').2 e)
-      ((vl hpq' h0').2 (h0.symm.trans e)) hpq
+  let V := A.filter fun L => ∃ p ∈ S, ∃ q ∈ S, p ∈ L ∧ q ∈ L ∧ p ≠ q ∧ p 0 = q 0
+  let e : ℝ² := EuclideanSpace.single 1 1
+  have hdir : ∀ L ∈ V, L.direction = ℝ ∙ e := by
+    intro L hL
+    obtain ⟨hLA, p, _, q, _, hpL, hqL, hpq, h0⟩ := mem_filter.mp hL
+    have h1 : p 1 - q 1 ≠ 0 := fun h => hpq (by ext i; fin_cases i <;> simp [h0, sub_eq_zero.mp h])
+    have hv : p -ᵥ q = (p 1 - q 1) • e := by ext i; fin_cases i <;> simp [e, h0]
+    rw [← line_through (hA L hLA) hpL hqL hpq, direction_affineSpan, vectorSpan_pair, hv,
+      Submodule.span_singleton_smul_eq (IsUnit.mk0 _ h1)]
+  calc
+    4 * V.card = ∑ L ∈ V, (S.filter (· ∈ L)).card := by
+      rw [sum_congr rfl fun L hL => four_points (hA L (mem_filter.mp hL).1), sum_const, smul_eq_mul, mul_comm]
+    _ = (V.biUnion fun L => S.filter (· ∈ L)).card :=
+      (card_biUnion fun L₁ h₁ L₂ h₂ hne => disjoint_left.mpr fun s hs1 hs2 => hne <|
+        AffineSubspace.ext_of_direction_eq ((hdir L₁ h₁).trans (hdir L₂ h₂).symm)
+          ⟨s, (mem_filter.mp hs1).2, (mem_filter.mp hs2).2⟩).symm
+    _ ≤ S.card := card_le_card (biUnion_subset.mpr fun _ _ => filter_subset _ _)
