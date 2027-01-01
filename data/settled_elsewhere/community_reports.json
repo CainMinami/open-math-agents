@@ -9415,6 +9415,116 @@
     "Cameron-Lyons",
     "mradon1337"
    ]
+  },
+  "oeis-a002106": {
+   "reason": "Community review (issue 267642): The formalized theorem `main` only checks 12 finite, already-published sequence values `a(1)..a(12)` listed directly in OEIS `%S` and computed in the cited literature (Butler-McKay 1983; Conway-Hulpke-McKay 1998), while explicitly omitting the entry's open Galois-group conjecture. Source: https://oeis.org/A002106 Verbatim OEIS A002106 `%S` data: 1,1,2,5,5,16,7,50,34,45,8,301,9,63,104,1954,10,983,8,1117,164,59,7, Formalized theorem in `statements/oeis-a002106.lean`: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a002106.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a002106.lean",
+   "source": "https://oeis.org/A002106",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267642",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a030210": {
+   "reason": "Community review (issue 267646): Target statement `statements/oeis-a030210.lean` (`theorem main : ∀ p : ℕ, Nat.Prime p → (etaCoeff p) ^ 2 4 * (p : ℤ) ^ 3`) formalizes Michael Somos's 2005 comment in https://oeis.org/A030210 (`Conjecture: |a(p)| 2*p^(3/2) for p prime`), which is already completely proved by Deligne's 1974 theorem proving the Ramanujan-Petersson conjecture for holomorphic cuspidal Hecke eigenforms. 1. As recorded in https://oeis.org/A030210 itself (`Unique cusp form of weight 4 for congruence group Gamma_1(5)`, Martin 1996 Table I https://doi.org/10.1090/S0002-9947-96-01743-6 , and LMFDB space https://www.lmfdb.org/ModularForm/GL2/Q/holomorphic/5/4/ ), the eta-quotient `(eta(q) * eta(q^5))^4` is the unique normalized cuspidal Hecke eigenform (newform `5.4.a.a`) of weight `k = 4` and level `N = 5`. 2. By Deligne (1974, \"La conjecture de Weil. I\", Publ. Math. IHÉS 43, 273-307, https://doi.org/10.1007/BF02684373 ), together with Deligne's 1971 reduction of the weight `k = 2` Ramanujan-Petersson bound to the Weil conjectures, every prime `p != 5` satisfies `|a(p)| = 2 * p^((4-1)/2) = 2 * p^(3/2)`, i.e., `a(p)^2 = 4 * p^3`. Since `a(p)` is an integer and `4 * p^3` is never a perfect square (`v_p(4*p^3) =…",
+   "source": "https://oeis.org/A030210",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267646",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ]
+  },
+  "oeis-a058853": {
+   "reason": "Community review (issue 267650): Both density claims in oeis-a058853 (density 42/43 for x^43 - 2, and in general density 1 - 1/p for prime factors of x^p - a and density 1/p among primes q = 1 mod p for any prime p and integer a not a p-th power) are classical consequences of the Chebotarev density theorem (see https://oeis.org/A058853 and https://en.wikipedia.org/wiki/Chebotarev%27s_density_theorem). For any prime p and a in Z not a p-th power, x^p - a is irreducible over Q (Capelli's theorem), and since [Q(zeta_p):Q] = p - 1 is coprime to p, Gal(Q(zeta_p, a^(1/p))/Q) is isomorphic to AGL_1(F_p) of order p(p-1). The proportion of elements (u, b) fixing at least one root of x^p - a is (p(p-2)+1)/(p(p-1)) = 1 - 1/p, and among elements with u = 1 (corresponding to q = 1 mod p) it is 1/p. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a058853.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a058853.lean",
+   "source": "https://oeis.org/A058853",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267650",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "wp-isomorphism-problem-of-coxeter-groups": {
+   "reason": "Community review (issue 267654): Theorem main in statements/wp-isomorphism-problem-of-coxeter-groups.lean faithfully states algorithmic decidability of the isomorphism problem for finite-rank Coxeter groups given by their Coxeter matrices. This open problem was resolved in full by Elia Fioravanti in The Twist Conjecture and the Isomorphism Problem for Coxeter groups, https://arxiv.org/abs/2608.28348 (August 2026). Theorem A proves Muhlherr's Twist Conjecture in full generality, and Corollary B states verbatim: 'The Isomorphism Problem is algorithmically decidable for Coxeter groups.' (combining Theorem A with the earlier algorithmic reductions of Howlett-Muhlherr and Marquis-Muhlherr). The problem is already settled (Category 2). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-isomorphism-problem-of-coxeter-groups.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-isomorphism-problem-of-coxeter-groups.lean",
+   "source": "https://arxiv.org/abs/2608.28348",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267654",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "wp-j-barwise": {
+   "reason": "Community review (issue 267659): Theorem main in statements/wp-j-barwise.lean faithfully formalizes decidability of the Borel monadic theory of the real order (BMTO), from https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_mathematics (conjectured by Shelah in 1975). This problem was proved in full by Sven Manthe in The Borel monadic theory of order is decidable, https://arxiv.org/abs/2410.00887 (October 2024; v2 March 2026). Theorem 1.1 states verbatim: 'The monadic theory of (R, =) with quantification restricted to Borel sets is decidable. The Boolean combinations of F_sigma sets form an elementary substructure of the Borel sets.' (Extra determinacy hypotheses are needed only for extensions to larger classes beyond Borel sets.) The problem is already settled (Category 2). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-j-barwise.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-j-barwise.lean",
+   "source": "https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_mathematics",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267659",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "oeis-a094739": {
+   "reason": "Community review (issue 267687): OEIS A094739 explicitly carries keywords `nonn,fini,full` (`%E Keyword full added by _Wolfdieter Lang_, Aug 27 2020`) and states in `%C`: \"This sequence of 33 numbers is complete. See Arno, Theorem 8, p. 332, where 19 is missing, as observed by Kaplansky, Remark 2.1. (a) - (c), p. 87.\" References cited in `%H`: Steven Arno, \"The imaginary quadratic fields of class number 4\", Acta Arithmetica 60.4 (1992) 321-334 (https://doi.org/10.4064/aa-60-4-321-334) and Irving Kaplansky, \"Integers Uniquely Represented by Certain Ternary Forms\", Springer (1997) 86-94 (https://doi.org/10.1007/978-3-642-60408-9_6). Both papers are cited as proving the exact completeness statement formalized by `main`, not merely an open conjecture. Escalated to Stage 2 as medium confidence because the journal/book PDFs were not opened directly. Source: https://oeis.org/A094739 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a094739.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a094739.lean",
+   "source": "https://doi.org/10.4064/aa-60-4-321-334",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267687",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a077510": {
+   "reason": "Community review (issue 267717): Theorem main in statements/oeis-a077510.lean faithfully formalizes Amarnath Murthy's 2002 conjecture in https://oeis.org/A077510 (for every k 5 there exists a prime q with k q = k + pi(k)), which is unconditionally settled by explicit prime-distribution theorems in Pierre Dusart, Estimates of Some Functions Over Primes without R.H., https://arxiv.org/abs/1002.0442 Specifically: - Section 6.1 (Proposition 6.8) of https://arxiv.org/abs/1002.0442 proves that for all x = 396738, there exists a prime p such that x p = x(1 + 1/(25 ln^2 x)). - Section 6.2 (Theorem 6.9, and classically Rosser and Schoenfeld 1962) proves pi(x) = (x / ln x)(1 + 1 / ln x) x / (25 ln^2 x) for all x = 599, so p = k + pi(k) holds for all k = 396738. - Exhaustive computation over 6 = k = 400000 verifies k q = k + pi(k) for every k in that finite range (equality only at k = 7). The problem is already settled (Category 2). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a077510.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a077510.lean",
+   "source": "https://oeis.org/A077510",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267717",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a091689": {
+   "reason": "Community review (issue 267744): Theorem main in statements/oeis-a091689.lean faithfully formalizes Erdos's conjecture cited in https://oeis.org/A091689 (every prime p divides Fintype.card (Nat.Partition n) = p(n) for some n), which was proved in full in 2000 by Ken Ono. In Ken Ono, Distribution of the partition function modulo m, Annals of Mathematics 151 (2000), 293-307 (https://arxiv.org/abs/math/0008140 ), page 294 states Erdos's conjecture verbatim, proves Theorem 1 (for every prime m = 5, infinitely many arithmetic progressions satisfy p(An + B) == 0 (mod m)), and deduces Corollary 2 verbatim (with p(2) = 2 and p(3) = 3): 'Corollary 2. Erdos' conjecture is true for every prime m.' The OEIS entry https://oeis.org/A091689 itself points directly to the expository account by Scott Ahlgren and Ken Ono (Notices of the AMS 48, 2001, p. 982). The problem is already settled (Category 2). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a091689.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a091689.lean",
+   "source": "https://oeis.org/A091689",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267744",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a212920": {
+   "reason": "Community review (issue 267752): Daniel Larsen (2025), 'Carmichael Numbers in All Possible Arithmetic Progressions' (https://arxiv.org/abs/2504.09056), proves: 'We prove that every arithmetic progression either contains infinitely many Carmichael numbers or none at all.' In statements/oeis-a212920.lean (https://oeis.org/A212920), the hypotheses `m * 126 + n = 1729` with `n m * 126` and `m * 234 + n = 1729` with `n m * 234` imply that the Carmichael number 1729 = 7*13*19 satisfies `1729 % M = n` in every single residue class covered by Conjectures 1 and 2. Hence every such progression contains at least one Carmichael number and therefore infinitely many. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a212920.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a212920.lean",
+   "source": "https://arxiv.org/abs/2504.09056",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267752",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a229899": {
+   "reason": "Community review (issue 267754): OEIS A229899 (https://oeis.org/A229899) explicitly notes (Sep 5, 2026): 'The conjecture that a(n) 0 except for n = 1, 2, 3, 4, 6, 10, 18 follows from Theorem 1 of Cohen, Oliveira e Silva and Trudgian (2015).' Their paper 'On consecutive primitive elements in a finite field' (Bull. Lond. Math. Soc. 47 (2015), 418-426, https://arxiv.org/abs/1410.6210 ) proves that for odd prime powers q, F_q lacks three consecutive primitive elements iff q in {3, 5, 7, 9, 13, 25, 29, 61, 81, 121, 169}. Restricting to primes and adding p = 2 (where one of g-1, g, g+1 is 0 mod 2) yields exactly {2, 3, 5, 7, 13, 29, 61}. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a229899.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a229899.lean",
+   "source": "https://oeis.org/A229899",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267754",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
   }
  }
 }

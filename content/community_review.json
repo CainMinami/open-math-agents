@@ -54234,6 +54234,249 @@
     "mradon1337"
    ],
    "issue": 267634
+  },
+  "mo-508569": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/508569",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-508569.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-508569.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/264902"
+   ],
+   "reason": "Community review (issue 264902): https://mathoverflow.net/questions/508569 is a reference/explanation request asking how Mikhail Gromov functorially associates an infinite-dimensional metric polyhedron to a topological space (only up to weak homotopy equivalence in Gromov's singular complex / multicomplex construction, or for CW/nice spaces): \"Can some explain to me the functorial connection between metric polyhedron and homotopy class of topological space or give some references to this problem?\" `statements/mo-508569.lean` lines 59-68 instead asserts a universal theorem demanding a genuine homotopy equivalence `model X : X ≃ₕ P X` to a metric space `MetricPolyhedron` for every `X : TopCat.{u}`: [code] `proofs/mo-508569.lean` lines 73-101 (`product_circle_no_metric_model`, `OMA.disproof`) disproves `main` solely by showing the non-CW uncountable torus `(S^1)^R` (`UnitAddTorus R`) is not homotopy equivalent to any `MetricSpace` at all, without using `MetricPolyhedron`, `LipschitzWith 1`, or functoriality. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-508569.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-508569.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "bigdegenenergy"
+   ],
+   "issue": 264902
+  },
+  "wp-zilber-pink-conjecture": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/Zilber%E2%80%93Pink_conjecture",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-zilber-pink-conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-zilber-pink-conjecture.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267643"
+   ],
+   "reason": "Community review (issue 267643): The source https://en.wikipedia.org/wiki/Zilber%E2%80%93Pink_conjecture states the Zilber-Pink conjecture for all mixed Shimura varieties and semiabelian varieties defined over C, explicitly distinguishing Zilber's Conjecture on Intersections with Tori (CIT) for algebraic tori as a special case. However, statements/wp-zilber-pink-conjecture.lean restricts `X` solely to the algebraic torus `Torus n` (`(Cˣ)ⁿ`) because Mathlib currently lacks semiabelian and mixed Shimura varieties. While CIT for algebraic tori is itself open, proving `main` would only settle the torus case and leave abelian varieties, general semiabelian varieties, and Shimura varieties (including modular curves) unformalized. Escalated for Stage 2 review on partial-scope restriction. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-zilber-pink-conjecture.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-zilber-pink-conjecture.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ],
+   "issue": 267643
+  },
+  "oeis-a282350": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A282350",
+    "https://arxiv.org/abs/2608.08019",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a282350.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a282350.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267644"
+   ],
+   "reason": "Community review (issue 267644): The formal statement for https://oeis.org/A282350 bundles background remarks about Pollock's 5-tetrahedral (A282172) and 7-octahedral (A282349) conjectures into a single conjunction with A282350's own conjecture (∀ n, 0 a n, every number is a sum of at most 15 icosahedral numbers). Meanwhile, A282350's own conjecture is already proved (even for 13 icosahedral numbers) by Basak, Dong, Saettone, and Zaharescu (https://arxiv.org/abs/2608.08019 , IMRN 2025). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a282350.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a282350.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267644
+  },
+  "oeis-a077800": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A077800",
+    "https://oeis.org/A065421",
+    "https://arxiv.org/abs/1803.01925",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a077800.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a077800.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267685"
+   ],
+   "reason": "Community review (issue 267685): Theorem main in statements/oeis-a077800.lean mis-states https://oeis.org/A077800 by dropping the repeated term 5 from the series, making the claimed lower bound false, and additionally formalizes an already-proved bound rather than an open conjecture. 1. Missing multiplicity of 5: A077800 is explicitly defined as 'List of twin primes {p, p+2}' with terms 3, 5, 5, 7, 11, 13, ... (%C: 'Union (with repetition) of A001359 and A006512'), so Sum_{n=1} 1/a(n) is Brun's constant B_2 ~ 1.902160583 (https://oeis.org/A065421 ). By defining w p := if twin p then 1 / p else 0 and summing over p : Nat, statements/oeis-a077800.lean counts 1/5 only once, lowering the sum by 0.2 to approximately 1.70216 and falsifying 1.840503 tsum w. 2. Already-proved bound: The %F line of https://oeis.org/A077800 states that Sum_{n=1} 1/a(n) lies in (1.840503, 2.288490) as an already-proved theorem of Dave Platt and Tim Trudgian (Improved bounds on Brun's constant, Springer 2020; preprint https://arxiv.org/abs/1803.01925 ), not an open problem (Category 1). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a077800.lean Proof: https://github.com/lefttosolve2/open-math-agents/blo…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267685
+  },
+  "oeis-a091366": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A091366",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a091366.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a091366.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267686"
+   ],
+   "reason": "Community review (issue 267686): Theorem main in statements/oeis-a091366.lean formalizes a completely different density statement from Charles R Greathouse IV's conjecture in https://oeis.org/A091366 The two %C lines of https://oeis.org/A091366 state verbatim: - 'Apparently, in most cases the sum of the digits of such primes is also prime, see A091365 for the exceptions.' - 'I conjecture the contrary: the relative density of numbers in this sequence with prime digit sum is 0. - _Charles R Greathouse IV_, Sep 08 2010' The conjecture is that |{p = x : p in A091366 and (digit_sum p).Prime}| / |{p = x : p in A091366}| - 0. Instead, statements/oeis-a091366.lean asserts |{p = x : p.Prime and (s3 p).Prime}| / |{p = x : p.Prime}| - 0, dropping the prime digit-sum condition from the numerator and replacing A091366 with all primes in the denominator (Category 1). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a091366.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a091366.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267686
+  },
+  "oeis-a068780": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A068780",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a068780.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a068780.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267688"
+   ],
+   "reason": "Community review (issue 267688): Theorem main in statements/oeis-a068780.lean formalizes only a routine proved consequence of the Prime Number Theorem and omits the actual open conjecture in https://oeis.org/A068780 The %F entry of https://oeis.org/A068780 (Charles R Greathouse IV, Dec 19 2018) states verbatim: 'There are x - 2x/log x + O(x/log^2 x) members up to x. The coefficient of the next asymptotic term depends on the quantitative version of the twin prime conjecture (though it can be bounded between -0.6796763684 and 2.4885722184, with the former conjectured to be the case).' Since 2 and 3 are the only consecutive primes, countUpTo N = N - pi(N) - pi(N + 1) + 1 for all N = 2, so the stated bound N - 2N/log N + O(N/log^2 N) is an immediate corollary of the classical Prime Number Theorem with error term (1899). The open next-order conjecture is completely absent from main (Category 1). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a068780.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a068780.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "doncan-orozco",
+    "mradon1337"
+   ],
+   "issue": 267688
+  },
+  "oeis-a100380": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A100380",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a100380.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a100380.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267691"
+   ],
+   "reason": "Community review (issue 267691): In https://oeis.org/A100380 , the %C line reads: \"Conjecture: every prime number can be written as +- p(n) -+ p(k)# where p(i)=i-th prime, p(i)#=i-th primorial.\" The formalization in statements/oeis-a100380.lean allows all four sign combinations including (primePrimorial k : Z) + (primeAt n : Z) (and the always-negative -(primePrimorial k) - (primeAt n)). Allowing the positive sum p(k)# + p(n) weakens the opposite-signs reading of +- p(n) -+ p(k)#, so this should be reviewed by Stage 2 for faithful sign matching. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a100380.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a100380.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267691
+  },
+  "oeis-a083338": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A083338",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a083338.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a083338.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267711"
+   ],
+   "reason": "Community review (issue 267711): statements/oeis-a083338.lean omits the sequence https://oeis.org/A083338 completely and replaces a background equivalence comment with a direct statement of Goldbach's even and odd conjectures. The complete entry https://oeis.org/A083338 ('Number of partitions of odd numbers into three primes and of even numbers into two primes', starting a(1..6) = 0, 0, 0, 1, 0, 1) poses no conjecture of its own; its sole comment is 'a(n) 0 for all n iff Goldbach's conjectures hold' (which does not assert Goldbach's conjectures and is literally false at n = 1, 2, 3, 5). Theorem main drops a(n) entirely and asserts the conjunction of binary Goldbach (even n = 4) and ternary Goldbach (odd n = 7, already proved by Helfgott), duplicating separate catalogue entries for Goldbach's conjectures (Category 1). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a083338.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a083338.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267711
+  },
+  "oeis-a077767": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A077767",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a077767.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a077767.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267728"
+   ],
+   "reason": "Community review (issue 267728): statements/oeis-a077767.lean omits the defining 4k+3 congruence condition of https://oeis.org/A077767 and substitutes generic Legendre's conjecture from a background remark. The complete entry https://oeis.org/A077767 ('Number of primes of form 4k+3 between n^2 and (n+1)^2') poses no conjecture about A077767; its sole %C line reads 'Related to Legendre's conjecture that there is always a prime between two consecutive squares.' Theorem main (forall n 0, exists p prime, n^2 p (n+1)^2) drops the 4k+3 restriction completely, duplicating Legendre's conjecture in statements/oeis-a014085.lean and matching statements/oeis-a077766.lean identically. Category 1 upheld. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a077767.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a077767.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267728
+  },
+  "oeis-a182145": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A182145",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a182145.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a182145.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267731"
+   ],
+   "reason": "Community review (issue 267731): OEIS A182145 (https://oeis.org/A182145) states: 'Conjecture: among values less than 60 the most frequent value is 30 (based on frequencies for n 2126795281, i.e. primes less than 50176000000).' The parenthetical cites the empirical dataset supporting the conjecture, not its intended domain. However, statements/oeis-a182145.lean freezes the cutoff at 2126795281: `theorem main : ∀ v : ℕ, v 60 → v ≠ 30 → freq 2126795281 v freq 2126795281 30`, turning an open conjecture into a finite computation. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a182145.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a182145.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267731
+  },
+  "oeis-a079098": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A079098",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a079098.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a079098.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267735"
+   ],
+   "reason": "Community review (issue 267735): statements/oeis-a079098.lean omits the parameter n, the threshold 1/n, and the sequence https://oeis.org/A079098 completely, stating only Andrica's conjecture (the n = 1 background reference). The OEIS entry https://oeis.org/A079098 is titled 'Conjectured values of greatest k such that for any consecutive primes q, q', k = q q', sqrt(q')-sqrt(q) 1/n' with terms 1, 113, 1327, 2971, 31397, ... and comment 'Inspired by Andrica's conjecture.' Theorem main (forall i = 1, sqrt(prime (i+1)) - sqrt(prime i) 1) discards n and all conjectured threshold values a(n) for n = 2, substituting only Andrica's conjecture itself (Category 1). (In addition, the OEIS title's literal k = q wording conflicts with a(2) = 113 since sqrt(127) - sqrt(113) ~ 0.6393 1/2.) Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a079098.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a079098.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267735
+  },
+  "oeis-a215051": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A215051",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a215051.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a215051.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267739"
+   ],
+   "reason": "Community review (issue 267739): OEIS A215051 (https://oeis.org/A215051) states: 'It is conjectured that a(n) is asymptotic to 0.112903*li(10^n).' Here 0.112903 is a 6-digit decimal rounding of the Bateman-Horn constant for `1 + b^32`. However, statements/oeis-a215051.lean asserts `Asymptotics.IsEquivalent Filter.atTop (fun n : ℕ = (a n : ℝ)) (fun n : ℕ = 0.112903 * li ((10 : ℝ) ^ n))`, which asserts exact equality of the limit with the rational number `0.112903` rather than a tolerance interval around it or the actual Euler product. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a215051.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a215051.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267739
+  },
+  "oeis-a215058": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A215058",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a215058.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a215058.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267740"
+   ],
+   "reason": "Community review (issue 267740): OEIS A215058 (https://oeis.org/A215058) states: 'It is conjectured that a(n) is asymptotic to 0.0242888*li(10^n)'. Here 0.0242888 is a 7-digit decimal rounding of the Bateman-Horn constant for `1 + b^128`. However, statements/oeis-a215058.lean asserts `Asymptotics.IsEquivalent Filter.atTop (fun n : ℕ = (a n : ℝ)) (fun n : ℕ = 0.0242888 * li ((10 : ℝ) ^ n))`, forcing exact equality of the limit with the rational number `0.0242888` rather than a tolerance interval or the actual Euler product. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a215058.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a215058.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267740
+  },
+  "oeis-a215698": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A215698",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a215698.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a215698.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267742"
+   ],
+   "reason": "Community review (issue 267742): OEIS A215698 (https://oeis.org/A215698) states: 'It is conjectured that a(n) is asymptotic to 0.0290422*li(10^n)'. The formalization asserts `Asymptotics.IsEquivalent Filter.atTop (fun n = (a n : ℝ)) (fun n = 0.0290422 * li ((10 : ℝ) ^ n))` with the exact rational literal 0.0290422. Under the Bateman-Horn conjecture, the true asymptotic constant is the infinite Euler product C_8 / 256, not the 7-decimal approximation 0.0290422 (compare the Euler-product formalization in oeis-a215701 and the tolerance-interval formalizations in oeis-a215961/962/969/970). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a215698.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a215698.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267742
+  },
+  "oeis-a215699": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A215699",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a215699.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a215699.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267743"
+   ],
+   "reason": "Community review (issue 267743): OEIS A215699 (https://oeis.org/A215699) states: 'It is conjectured that a(n) is asymptotic to 0.0146271*li(10^n)'. The formalization asserts `Asymptotics.IsEquivalent Filter.atTop (fun n = (a n : ℝ)) (fun n = 0.0146271 * li ((10 : ℝ) ^ n))` with the exact rational literal 0.0146271. Under the Bateman-Horn conjecture, the true asymptotic constant is the infinite Euler product C_9 / 512, not the 7-decimal approximation 0.0146271 (compare the Euler-product formalization in oeis-a215701 and the tolerance-interval formalizations in oeis-a215961/962/969/970). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a215699.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a215699.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 267743
   }
  },
  "known": {
@@ -113412,6 +113655,213 @@
     "mradon1337"
    ],
    "issue": 267607
+  },
+  "oeis-a328825": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/2301.11169",
+    "https://arxiv.org/html/2301.11169",
+    "https://oeis.org/A328825",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a328825.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a328825.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267639"
+   ],
+   "reason": "Community review (issue 267639): The full enumeration of all negative discriminants (both fundamental and non-fundamental) with form class number 3 is already unconditionally proved in the literature. Every group of order 3 is cyclic, so `classNumber n = 3` characterizes A328825; all fundamental negative discriminants with class number = 100 (including class number 1 and class number 3 in A006203, earlier settled by Arno, Robinson, and Wheeler, Acta Arith. 83 (1998), 295-330) were unconditionally enumerated by Mark Watkins (Math. Comp. 73 (2004), 907-938), and all non-fundamental negative discriminants of class number = 100 follow unconditionally via the conductor class-number formula as enumerated by Klaise (2012) and verified in Section 5 of Cremona and Sutherland (Contemp. Math. 796, 2024, https://arxiv.org/abs/2301.11169 and https://arxiv.org/html/2301.11169 ). Verbatim excerpt from https://arxiv.org/html/2301.11169 : For h = 100 the complete list of discriminants D 0 with h(D) = h is known. All such fundamental discriminants D_0 were enumerated by Watkins [50], and Klaise [24] used this list and the formula for h(D) as a multiple of h(D_0) (equation (2.1) below) to determine all negative discriminants D with…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267639
+  },
+  "wpc-zeta-5-irrational": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://doi.org/10.5281/zenodo.22826418",
+    "https://github.com/danromik/zeta5-irrationality",
+    "https://arxiv.org/abs/2612.06858",
+    "https://arxiv.org/abs/2611.01708",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wpc-zeta-5-irrational.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wpc-zeta-5-irrational.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267645"
+   ],
+   "reason": "Community review (issue 267645): Statement `main` asserts `Irrational (∑' n : ℕ, 1 / ((n : ℝ) + 1) ^ 5)`. Multiple proofs and Lean 4 formalizations now resolve this: Aabir Fauzan proved `zeta(5)` irrational in https://doi.org/10.5281/zenodo.22826418 (17 Sep 2026), which Dan Romik formalized sorry-free in Lean 4 on Mathlib at https://github.com/danromik/zeta5-irrationality (`Zeta5.zeta5_irrational : Irrational (∑' v : ℕ, (1 : ℝ) / ((v : ℝ) + 1) ^ 5)`, using only PNT `Chebyshev.theta x / x - 1`); Morley Davidson gave an independent Lean-verified proof in https://arxiv.org/abs/2612.06858 (`The irrationality of zeta(5) and finite windows of odd zeta values`, 4 Dec 2026); and David Niedbala Giraudin tightened the irrationality exponent bound to `= 171` in https://arxiv.org/abs/2611.01708 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wpc-zeta-5-irrational.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wpc-zeta-5-irrational.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267645
+  },
+  "oeis-a064390": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/0903.2016",
+    "https://oeis.org/A064390",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a064390.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a064390.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267670"
+   ],
+   "reason": "Community review (issue 267670): statements/oeis-a064390.lean formalizes the Janwa-McGuire-Wilson conjecture classifying exceptional exponents of double-error-correcting binary cyclic codes of length 2^k - 1 as 2^i*(2^n + 1) or 2^i*(4^n - 2^n + 1). This conjecture was already proved by F. Hernando and G. McGuire in J. Algebra 343 (2011), 78-92 (the header comment in statements/oeis-a064390.lean even notes it is a known result). https://arxiv.org/abs/0903.2016 https://oeis.org/A064390 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a064390.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a064390.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267670
+  },
+  "oeis-a359064": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A359064",
+    "https://arxiv.org/abs/2610.06899",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a359064.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a359064.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267672"
+   ],
+   "reason": "Community review (issue 267672): The formal statement (`statements/oeis-a359064.lean`, lines 30-43) formalizes the conjecture of Guo, Xue, and Liu recorded in https://oeis.org/A359064 : `a(n) / A000055(n) - 0` as `n - infty`, where `a(n)` counts unlabeled `n`-vertex trees whose number of Laplacian eigenvalues in `[0, 1)` equals `ceiling((diam(T) + 1) / 3)`. This exact conjecture was already proved prior to this formalization by Jiaxin Guo, Tao Hu, and Quanyu Tang in *The number of Laplacian eigenvalues of trees less than one*, https://arxiv.org/abs/2610.06899 (Sep/Oct 2026). Verbatim Theorem `thm:asymptotic-intro` of https://arxiv.org/abs/2610.06899 : \"Let T_n be the set of unlabeled trees of order n, and let T_n^* = {T in T_n : m_T[0,1) = ceil((d(T)+1)/3)}. Then lim_{n-infty} |T_n^*| / |T_n| = 0.\" Section 4 classifies the equality trees (`thm:classification-intro`) and Section 5 proves `thm:asymptotic-intro` directly. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a359064.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a359064.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267672
+  },
+  "oeis-a359349": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A359349",
+    "https://arxiv.org/abs/2510.22078",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a359349.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a359349.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267678"
+   ],
+   "reason": "Community review (issue 267678): The formal statement (`statements/oeis-a359349.lean`, lines 34-38) formalizes Jon E. Schoenfield's July 2023 conjecture from https://oeis.org/A359349 : for `3 = e B = 3e - 5` and `d = 2 + floor((B - e) / 2)`, `oddProd (2^(e-1) + 1) (2^e - 1) == oddProd (2^(e-1) + 1) (2^(e-1) + 2^d - 1)^(2^(e-1-d)) (mod 2^B)`. This conjecture was already proved in October 2025 by Donald M. Davis in *Some 2-adic integers related to the odd part of 2^e!*, https://arxiv.org/abs/2510.22078 (explicitly linked in the `%H` section of https://oeis.org/A359349 ). Verbatim Theorem 2 (`thm2`) of https://arxiv.org/abs/2510.22078 : \"If 2 = m - 1 = B = 3m - 7, and d = 2 + floor((B - m)/2), then h(m) == odprod(2^{m-1} + 1, 2^{m-1} + 2^d - 1)^{2^{m-1-d}} (mod 2^B).\" For the two remaining boundary values `B in {3e - 6, 3e - 5}`, `d = e - 1`, so `2^(e-1) + 2^d - 1 = 2^e - 1` and `2^(e-1-d) = 1`, making both sides identically equal. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a359349.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a359349.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267678
+  },
+  "oeis-a360917": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A360917",
+    "https://arxiv.org/abs/2606.13155",
+    "https://arxiv.org/abs/2611.26640",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a360917.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a360917.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267684"
+   ],
+   "reason": "Community review (issue 267684): The formal statement (`statements/oeis-a360917.lean`, lines 25-37) formalizes M. F. Hasler's conjectured formula from https://oeis.org/A360917 for the longest induced path in the grid graph `P_4 x P_n`: `T 4 n = a047408 (n + 1) - (if n = 4 then 1 else 0)` for all `n = 1`. Although the Lean header notes that Blondin Massé and Goupil (https://arxiv.org/abs/2606.13155 , Theorem 2) left a prefix lemma unproved, Tong Niu completely proved this exact formula without gaps in *The maximum area of a snake polyomino in a 12 x n rectangle*, https://arxiv.org/abs/2611.26640 (Nov 2026, already cited in the `%H` links of https://oeis.org/A360917 on 26 Nov 2026). Theorem 2 (`thm:all`) and Tables 1-3 of https://arxiv.org/abs/2611.26640 establish via verified transfer-matrix certificates and explicit periodic snake witnesses that for `m = 4`: period `P_4 = 3`, shift `C_4 = 8`, onset `n_4 = 5`, residue constants `(c_0, c_1, c_2) = (1, 4, 6)` (so `T(4, 3q + r) = 8q + c_r` for `n = 5`), and small values `T(4, 1..4) = 4, 6, 9, 11`, matching `a047408 (n + 1) - [n = 4]` for every `n = 1`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a360917.lean Proof: https://git…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267684
+  },
+  "oeis-a102297": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://doi.org/10.1515/CRLL.2004.048",
+    "https://oeis.org/A102297",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a102297.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a102297.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267698"
+   ],
+   "reason": "Community review (issue 267698): The formalized theorem `forall x m y n : Nat, 2 = x - 2 = m - 2 = y - 2 = n - x^m + 1 = y^n - x^m = 8 /\\ y^n = 9` in `statements/oeis-a102297.lean` is Catalan's conjecture, which was already proved by Preda Mihailescu in 2002 and published as \"Primary cyclotomic units and a proof of Catalan's conjecture\", J. Reine Angew. Math. (Crelle) 572 (2004), 167-195 (https://doi.org/10.1515/CRLL.2004.048). The statement file's own docstring acknowledges: \"This is Catalan's conjecture, proved by Mihailescu in 2002\". Source: https://oeis.org/A102297 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a102297.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a102297.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267698
+  },
+  "oeis-a130568": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://arxiv.org/abs/0708.1015",
+    "https://oeis.org/A130568",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a130568.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a130568.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267704"
+   ],
+   "reason": "Community review (issue 267704): OEIS A130568 explicitly states this is already a theorem, not an open conjecture: `%N Generalized Beatty sequence 1+2*floor(n*phi), which contains infinitely many primes.` and `%C By the theorems in Banks, there are an infinite number of primes in this sequence.` Verified against https://arxiv.org/abs/0708.1015 (William D. Banks and Igor E. Shparlinski, \"Prime numbers with Beatty sequences\", 2007), whose abstract states: \"A study of certain Hamiltonian systems has lead Y. Long to conjecture the existence of infinitely many primes of the form $p=2[\\alpha n]+1$, where $1\\alpha2$ is a fixed irrational number. An argument of P. Ribenboim coupled with classical results about the distribution of fractional parts of irrational multiples of primes in an arithmetic progression immediately imply that this conjecture holds in a much more precise asymptotic form.\" Here $\\phi=(1+\\sqrt{5})/2$ satisfies $1\\phi2$ and is irrational (even finite type, quadratic irrational), so the statement formalized by `main` is directly proved by that paper. Source: https://oeis.org/A130568 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a130568.lean Proof: https://github.com…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 267704
+  },
+  "oeis-a143027": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A143027",
+    "https://arxiv.org/abs/2002.02731",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a143027.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a143027.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267706"
+   ],
+   "reason": "Community review (issue 267706): Full OEIS A143027 .seq (https://oeis.org/A143027) lists `...,2099863,616318177,2147483647,4432676798593` in `%S` and explicitly notes in `%C`: 'Clokie et al. verify that the next two sturdy primes after 2099863 are 616318177 and 2147483647. These are all up to 2^32.' citing https://arxiv.org/abs/2002.02731 (Feb 2020). Hence `statements/oeis-a143027.lean` formalizes a known/solved computational result rather than an open conjecture. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a143027.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a143027.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267706
+  },
+  "oeis-a227437": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A227437",
+    "https://arxiv.org/abs/2612.15793",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a227437.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a227437.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267745"
+   ],
+   "reason": "Community review (issue 267745): OEIS A227437 (https://oeis.org/A227437 , updated Dec 11, 2026) cites Muxi Li, 'A lone king against a king and knights on large finite chessboards' (https://arxiv.org/abs/2612.15793 , Dec 9, 2026). Its abstract states that for every positive integer p there exists D_p such that on every sufficiently large n x n board, a lone king starting farther than D_p from every attacking piece can avoid mate against a king and p knights (with either side to move). For p = 3, this implies that for all sufficiently large n, no placement of White's king and three knights forces mate against all interior placements of Black's king, settling `∃ N : ℕ, ∀ n : ℕ, N ≤ n → ¬ GeneralWin n`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a227437.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a227437.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267745
+  },
+  "oeis-a221834": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A221834",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a221834.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a221834.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267760"
+   ],
+   "reason": "Community review (issue 267760): Gregory L. Simay's conjecture on https://oeis.org/A221834 (`a(n) is the number of compositions of n if all single instances of the part 1 are frozen`), faithfully formalized as `forall n = 1, a (n + 1) = frozenCount n`, fails starting at `n = 8`. By direct evaluation of the generating function `Sum_{k=1} x^k ((1-x^k)/(1-x))^(k-1)` (and the OEIS data line), `a(9) = 111`, whereas `frozenCount 8 = 110` (2^7 = 128 compositions of 8 minus 31 with a single 1 plus 13 with a trailing single 1), and the discrepancy continues for all larger `n` (`n = 9`: `225` vs `223`; `n = 10`: `456` vs `453`). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a221834.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a221834.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 267760
+  },
+  "oeis-a224529": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://oeis.org/A224529",
+    "https://arxiv.org/abs/0912.0173",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a224529.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a224529.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/267769"
+   ],
+   "reason": "Community review (issue 267769): Conjecture 1.1 in https://oeis.org/A224529 (`a(n * p) == a(n) (mod p)` for prime `p` with Jacobi symbol `(p/23) = 1` and `n 0`) is already proved in the paper cited by the OEIS entry, Robert Osburn and Brundaban Sahu, Congruences via modular forms, https://arxiv.org/abs/0912.0173 (Proc. Amer. Math. Soc. 139 (2011), 2375-2381). Theorem 1.2 of `0912.0173` states verbatim: \"If p is a prime with (p/23)=1 and n, r = 1 are integers, then f_{np^r} == f_{np^{r-1}} (mod p^r)\", where `{f_n}_{n=0}` = `1, 2, 6, 26, 142, 876, ...` is A224529; taking `r = 1` directly yields `statements/oeis-a224529.lean` `main`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a224529.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a224529.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ],
+   "issue": 267769
   }
  },
  "checked": {
