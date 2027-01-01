@@ -312,14 +312,10 @@ private theorem L_G : L*G=1 := by
   intro n
   change cf n (L*G)=cf n 1
   rw [cf_L, cf_one_series]
-  cases n with
-  | zero => simp [profile]
-  | succ n =>
-    cases n with
-    | zero => simp [profile]
-    | succ n =>
-      simp only [show 1≤n+1+1 by omega, show 2≤n+1+1 by omega, if_true,
-        show n+1+1-1=n+1 by omega, show n+1+1-2=n by omega, cf_G, Nat.succ_ne_zero, if_false]
+  match n with
+  | 0 | 1 => simp [profile]
+  | n+2 =>
+      simp [cf_G]
       change profile (n+2)-profile (n+1)-Polynomial.X*profile n=0
       rw [profile]
       ring
@@ -338,14 +334,10 @@ private theorem L_Gy : L*Gy=z^2*G := by
   intro n
   change cf n (L*Gy)=cf n (z^2*G)
   rw [cf_L,cf_zpow]
-  cases n with
-  | zero => simp [profile]
-  | succ n =>
-    cases n with
-    | zero => simp [profile]
-    | succ n =>
-      simp only [show 1≤n+1+1 by omega, show 2≤n+1+1 by omega, if_true,
-        show n+1+1-1=n+1 by omega, show n+1+1-2=n by omega, cf_G,cf_Gy]
+  match n with
+  | 0 | 1 => simp [profile]
+  | n+2 =>
+      simp [cf_G, cf_Gy]
       change (profile (n+2)).derivative-(profile (n+1)).derivative-
         Polynomial.X*(profile n).derivative=profile n
       rw [profile, map_add, Polynomial.derivative_mul, Polynomial.derivative_X]
@@ -370,14 +362,8 @@ private theorem Cx_Gdiv : C Polynomial.X*Gdiv+J=G := by
   exact h
 
 private theorem U_Gdiv : U*Gdiv=z^2*G := by
-  have hC : C Polynomial.X ≠ 0 := by
-    have hcf : cf 0 (C Polynomial.X) = Polynomial.X := by
-      unfold cf C
-      simp
-    intro h
-    rw [h, map_zero] at hcf
-    exact Polynomial.X_ne_zero hcf.symm
-  apply mul_left_cancel₀ hC
+  apply mul_left_cancel₀ (show C Polynomial.X ≠ 0 by
+    simpa only [C, map_zero] using PowerSeries.C_injective.ne (Polynomial.X_ne_zero (R := ℤ)))
   have h : U*G=1+C Polynomial.X*z^2*G := by
     have hL := L_G
     unfold L at hL
@@ -462,22 +448,9 @@ private theorem M_cf_Gz (n k : ℕ) (hk : k≤n) :
     simp [he]
 
 private theorem K_large (n : ℕ) (hn : 3<n) : M (cf n K)=0 := by
-  have h0 : n≠0 := by omega
-  have hx (k : ℕ) (hk : k<n) : cf n (z^k)=0 := by
-    unfold cf z
-    rw [PowerSeries.coeff_X_pow, if_neg (by omega)]
-  have ht : (2 : PowerSeries R)=1+1 := by ring
-  have htwo : cf n (2:PowerSeries R)=0 := by
-    rw [ht,map_add,cf_one_series,if_neg h0,add_zero]
-  have hs : K=-(2:PowerSeries R)+(3:PowerSeries R)*(z^1)+z^2-z^3 := by
-    unfold K
-    ring
-  rw [hs,map_sub (cf n),map_add (cf n),map_add (cf n),map_neg (cf n),htwo]
-  simp only [map_add,map_sub,neg_zero,zero_add]
-  rw [M_cf_ofNat n 3]
-  simp only [hx 1 (by omega),hx 2 (by omega),hx 3 (by omega), map_zero,
-    mul_zero, add_zero, sub_zero]
-
+  have e : K = -(1+1)+(z+z+z)+z^2-z^3 := by unfold K; ring
+  simp (disch := omega) only [e, cf, z, map_sub, map_add, map_neg, PowerSeries.coeff_one,
+    PowerSeries.coeff_X, PowerSeries.coeff_X_pow, if_neg, map_zero, neg_zero, add_zero, sub_zero]
 
 private theorem recurrence (m : ℕ) :
     let n := (m:ℤ)+5
@@ -502,23 +475,17 @@ private theorem recurrence (m : ℕ) :
       M (cf (m+5) ((2-z)*z^2*(U*F+1))) :=
     congrArg (fun f => M (cf (m+5) f)) certificate
   rw [hz,hb,hr] at h
-  have h0 : 0 ≤ m+5 := Nat.zero_le _
-  have h1 : 1 ≤ m+5 := by omega
-  have h2 : 2 ≤ m+5 := by omega
-  have h3 : 3 ≤ m+5 := by omega
-  have h4 : 4 ≤ m+5 := by omega
-  have h5 : 5 ≤ m+5 := by omega
-  have hlarge : 3 < m + 5 := by omega
-  simp only [map_add, K_large _ hlarge] at h
-  simp only [map_add,map_sub,M_cf_ofNat (m+5) 2,M_cf_ofNat (m+5) 3,
-    M_cf_ofNat (m+5) 5,M_cf_ofNat (m+5) 6,M_cf_ofNat (m+5) 9,
-    M_cf_ofNat (m+5) 11,M_cf_ofNat (m+5) 13,
-    M_cf_Gz _ _ h0,M_cf_Gz _ _ h1,M_cf_Gz _ _ h2,M_cf_Gz _ _ h3,M_cf_Gz _ _ h4,M_cf_Gz _ _ h5,
-    M_cf_G _ _ h0,M_cf_G _ _ h1,M_cf_G _ _ h3,M_cf_G _ _ h4,M_cf_G _ _ h5,
-    M_cf_right_pow _ _ h2,M_cf_right_pow _ _ h3,
-    show m+5-1=m+4 by omega,show m+5-2=m+3 by omega,show m+5-3=m+2 by omega,
-    show m+5-4=m+1 by omega,show m+5-5=m by omega,
-    Nat.cast_add,Nat.cast_ofNat,Nat.cast_zero,Nat.sub_zero,sub_zero,mul_zero,add_zero] at h
+  simp (disch := omega) only [map_add, map_sub, K_large,
+    M_cf_ofNat (m+5) 2,
+    M_cf_ofNat (m+5) 3,
+    M_cf_ofNat (m+5) 5,
+    M_cf_ofNat (m+5) 6,
+    M_cf_ofNat (m+5) 9,
+    M_cf_ofNat (m+5) 11,
+    M_cf_ofNat (m+5) 13,
+    M_cf_Gz, M_cf_G, M_cf_right_pow, Nat.add_sub_cancel,
+    Nat.add_sub_assoc, Nat.reduceSub, Nat.cast_add, Nat.cast_ofNat, Nat.cast_zero,
+    Nat.sub_zero, sub_zero, mul_zero, add_zero] at h
   dsimp
   linear_combination h
 
@@ -530,6 +497,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a185089.main := by
   let m := n-5
   have h : n=m+5 := by omega
   rw [h]
-  simpa only [Nat.cast_add,Nat.cast_ofNat,show m+5-1=m+4 by omega,
-    show m+5-2=m+3 by omega,show m+5-3=m+2 by omega,
-    show m+5-4=m+1 by omega,show m+5-5=m by omega] using recurrence m
+  simpa (disch := omega) only [Nat.cast_add, Nat.cast_ofNat, Nat.add_sub_assoc,
+    Nat.reduceSub, Nat.add_zero] using recurrence m
+
