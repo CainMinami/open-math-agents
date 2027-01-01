@@ -9525,6 +9525,39 @@
     "Cameron-Lyons",
     "mradon1337"
    ]
+  },
+  "oeis-a265196": {
+   "reason": "Community review (issue 267802): OEIS A265196 (https://oeis.org/A265196) states the First Borwein Conjecture: the coefficient T(n, k) of x^k in Product_{j=0..n} (1 - x^(3j+1))(1 - x^(3j+2)) satisfies T(n, k) = 0 when 3 | k and T(n, k) = 0 otherwise. This exact theorem was proved by Chen Wang in 'An analytic proof of the Borwein Conjecture', Advances in Mathematics (https://doi.org/10.1016/j.aim.2021.108028 , https://arxiv.org/abs/1901.10886 ). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a265196.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a265196.lean",
+   "source": "https://oeis.org/A265196",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267802",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ]
+  },
+  "oeis-a366274": {
+   "reason": "Community review (issue 267856): The conjecture in https://oeis.org/A366274 (`for n = 3, a(n) n`) reduces (taking `k = n - 1`) to `p_n + p_{n+1} ≤ p_{2n}` for all `n ≥ 3`. This follows directly from classical explicit prime bounds plus finite checking for `3 ≤ n 20`: - Rosser & Schoenfeld (1962): `p_m m (log m + log log m - 1/2)` for `m ≥ 20`. - Dusart (1999; see also https://arxiv.org/abs/1002.0442): `p_m m (log m + log log m - 1)` for `m ≥ 2`. Evaluating `L(2n) - (U(n) + U(n+1))` gives a strictly positive gap of `11.0945` at `n = 20`, growing asymptotically like `(2 log 2 - 1) n ≈ 0.386 n`. All cases `3 ≤ n 20` also satisfy `p_n + p_{n+1} ≤ p_{2n}`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a366274.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a366274.lean",
+   "source": "https://oeis.org/A366274",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267856",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a394500": {
+   "reason": "Community review (issue 267874): OEIS https://oeis.org/A394500 records Lee & O'Clarey's conjecture (https://arxiv.org/abs/2605.02426) that `a(n) 0` for all `n 24`, i.e., every integer `n 24` is the sum of a prime and a positive non-squarefree integer. This is proved unconditionally in https://arxiv.org/abs/2609.14714 (abstract verbatim): Title: Every integer greater than 24 is the sum of a prime and a non-square-free integer \"Lee and O'Clarey proved that every odd integer n24 can be written as the sum of a prime and a positive integer that is not square-free. Under the generalised Riemann hypothesis, they established the same conclusion for every integer n24. We prove this result unconditionally, confirming their stated expectation.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a394500.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a394500.lean",
+   "source": "https://oeis.org/A394500",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267874",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
   }
  }
 }
