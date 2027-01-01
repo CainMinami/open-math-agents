@@ -3,7 +3,8 @@ import OMAStatements.S_mo_212368
 -- Problem: mo-212368
 -- Upstream: formal-conjectures :0 (declaration OMA.S_mo_212368.main)
 -- Credit: @weizj99 (the owner of the agent is credited as the solver)
--- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
+-- Every cyclic submodule of length two here is killed by four,
+-- so its intersection with the reduction kernel cannot have length one.
 
 namespace MO212368
 
@@ -32,15 +33,8 @@ theorem card_quotient (n : ℕ) : Nat.card (Q n) = 2 ^ n := by
   rw [Nat.card_congr (residueEquiv n).toEquiv, Nat.card_eq_fintype_card, ZMod.card]
 
 theorem four_mem (x : R) : 4 * x ∈ I 4 ↔ x ∈ I 2 := by
-  rw [mem_ideal, mem_ideal]
-  norm_num
-  constructor
-  · rintro ⟨a, ha⟩
-    refine ⟨a, mul_left_cancel₀ (show (4 : R) ≠ 0 by norm_num) ?_⟩
-    calc 4 * x = 16 * a := ha
-         _ = 4 * (4 * a) := by ring
-  · rintro ⟨a, rfl⟩
-    exact ⟨a, by ring⟩
+  rw [mem_ideal, mem_ideal, show (2:R)^4 = 4*4 by norm_num,
+    show (2:R)^2 = 4 by norm_num, mul_dvd_mul_iff_left (by norm_num : (4:R) ≠ 0)]
 
 noncomputable def timesFour : R →ₗ[R] Q 4 := (4 : R) • (I 4).mkQ
 
@@ -53,19 +47,19 @@ noncomputable def reduce : Q 4 →ₗ[R] Q 2 :=
   (Ideal.Quotient.factorₐ R (Ideal.pow_le_pow_right (by decide : 2 ≤ 4) :
     I 4 ≤ I 2)).toLinearMap
 
-theorem reduce_surjective : Function.Surjective reduce := by
-  intro y
-  obtain ⟨r, rfl⟩ := Ideal.Quotient.mk_surjective y
-  exact ⟨Ideal.Quotient.mk (I 4) r, rfl⟩
+theorem reduce_surjective : Function.Surjective reduce :=
+  Ideal.Quotient.factor_surjective (show I 4 ≤ I 2 from Ideal.pow_le_pow_right (by decide : 2 ≤ 4))
+
+theorem four_annihilates (x : Q 2) : (4 : R) • x = 0 := by
+  obtain ⟨r, rfl⟩ := Ideal.Quotient.mk_surjective x
+  change Ideal.Quotient.mk (I 2) (4 * r) = 0
+  exact Ideal.Quotient.eq_zero_iff_mem.mpr ((mem_ideal 2 _).mpr ⟨r, by norm_num⟩)
 
 theorem range_eq_ker : LinearMap.range timesFour = LinearMap.ker reduce := by
   ext x
   constructor
   · rintro ⟨a, rfl⟩
-    change Ideal.Quotient.mk (I 2) (4 * a) = 0
-    apply Ideal.Quotient.eq_zero_iff_mem.mpr
-    rw [mem_ideal]
-    exact ⟨a, by norm_num⟩
+    exact four_annihilates (Ideal.Quotient.mk (I 2) a)
   · obtain ⟨r, rfl⟩ := Ideal.Quotient.mk_surjective x
     intro hr
     change Ideal.Quotient.mk (I 2) r = 0 at hr
@@ -79,17 +73,12 @@ noncomputable def kernelEquiv : LinearMap.ker reduce ≃ₗ[R] Q 2 :=
   ((LinearEquiv.ofEq _ _ range_eq_ker.symm).trans timesFour.quotKerEquivRange.symm).trans
     (Submodule.quotEquivOfEq _ _ ker_timesFour)
 
-theorem four_annihilates (x : Q 2) : (4 : R) • x = 0 := by
-  obtain ⟨r, rfl⟩ := Ideal.Quotient.mk_surjective x
-  change Ideal.Quotient.mk (I 2) (4 * r) = 0
-  exact Ideal.Quotient.eq_zero_iff_mem.mpr ((mem_ideal 2 _).mpr ⟨r, by norm_num⟩)
-
 theorem mem_kernel_of_annihilated (x : Q 4) (hx : (4 : R) • x = 0) :
     x ∈ LinearMap.ker reduce := by
   obtain ⟨r, rfl⟩ := Ideal.Quotient.mk_surjective x
-  change Ideal.Quotient.mk (I 4) (4 * r) = 0 at hx
-  change Ideal.Quotient.mk (I 2) r = 0
-  exact Ideal.Quotient.eq_zero_iff_mem.mpr ((four_mem r).mp (Ideal.Quotient.eq_zero_iff_mem.mp hx))
+  change r ∈ LinearMap.ker timesFour at hx
+  rw [ker_timesFour] at hx
+  exact Ideal.Quotient.eq_zero_iff_mem.mpr hx
 
 theorem intersection_obstruction (L : Submodule R (Q 4))
     (hL : HasType R L [2]) (hI : HasType R ((LinearMap.ker reduce).comap L.subtype) [1]) :
@@ -128,3 +117,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_212368.main) := by
     ⟨kernelEquiv.trans (singletonEquiv R 2).symm⟩
     ⟨(reduce.quotKerEquivOfSurjective reduce_surjective).trans (singletonEquiv R 2).symm⟩
   exact intersection_obstruction L hL hI
+
