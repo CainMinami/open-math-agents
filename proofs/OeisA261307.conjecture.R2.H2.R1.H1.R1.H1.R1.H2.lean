@@ -2,7 +2,7 @@ import OMAReductions.R_OeisA261307_conjecture_R2_H2_R1_H1_R1_H1_R1
 import Mathlib
 
 -- Credit: @charlesbreeze
--- Credit: @julianibarz (prime_run)
+-- Credit: @julianibarz (early_zeros, restart_value, unit_run, positive_step and prime_run)
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/72063439923c4ee81c3b4d775ffff94db0f7865e/reductions/OeisA261307.conjecture.R2.lean
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/72063439923c4ee81c3b4d775ffff94db0f7865e/reductions/OeisA261307.conjecture.R2.H2.R1.H1.R1.H1.R1.lean
 -- Credit: The Formal Conjectures Authors (statement and sequence)
