@@ -395,51 +395,30 @@ lemma part_unique (n x y : ℕ) (hn : 0<n)
   rw [←hr,half_sum] at hu
   exact hu
 
+lemma top_at {n x y : ℕ} (hy : y+1=n) :
+    InShape (halfRuns n) x y ↔ x < n/2+1 := by
+  obtain ⟨r, hr, _⟩ := half_nonempty n (by omega)
+  have hp := half_pos n
+  rw [hr] at hp ⊢
+  have hs : ((n/2+1)::r).sum-1 = y := by rw [← hr, half_sum]; omega
+  simpa only [hs] using shape_toprow (n/2+1) r x hp
+
 lemma first_horizontal (k : ℕ) (hk : 0<k) :
     HorizontalPart (Layer (2*k-1)) 0 (2*k-2) k := by
-  by_cases h1 : k=1
-  · subst k; unfold HorizontalPart; decide
-  · have hk2 : 2 ≤ k := by omega
-    have hn : 0<2*k-1 := by omega
-    have ho : 0<(2*k-1)-1 := by omega
-    obtain ⟨r,hr,hless⟩ := half_nonempty (2*k-1) hn
-    obtain ⟨r0,hr0,hless0⟩ := half_nonempty ((2*k-1)-1) ho
-    have he : (2*k-1)/2+1=k := by omega
-    have he0 : ((2*k-1)-1)/2+1=k := by omega
-    rw [he] at hr
-    rw [he0] at hr0
-    have hp := half_pos (2*k-1)
-    have hp0 := half_pos ((2*k-1)-1)
-    rw [hr] at hp
-    rw [hr0] at hp0
-    have hs : (k::r).sum=2*k-1 := by rw [←hr,half_sum]
-    have hs0 : (k::r0).sum=(2*k-1)-1 := by rw [←hr0,half_sum]
-    unfold HorizontalPart
-    refine ⟨?_,?_,?_,by omega,?_⟩
-    · intro i
-      simp only [zero_add,Layer]
-      constructor
-      · rw [hr]
-        have h := (shape_toprow k r i.val hp).mpr i.isLt
-        simpa only [hs,show 2*k-1-1=2*k-2 by omega] using h
-      · intro h
-        have hb := (shape_bound _ _ _ h).2
-        rw [half_sum] at hb
-        omega
-    · intro i h
-      have hb := (shape_bound _ _ _ h.1).2
-      rw [half_sum] at hb
-      omega
-    · intro i hy h
-      apply h.2
-      rw [hr0]
-      have hh := (shape_toprow k r0 i.val hp0).mpr i.isLt
-      simpa only [hs0,show ((2*k-1)-1)-1=(2*k-2)-1 by omega,zero_add] using hh
-    · intro h
-      have hb : InShape (k::r) k ((k::r).sum-1) := by
-        simpa only [hr,hs,zero_add,show 2*k-1-1=2*k-2 by omega] using h.1
-      have hh := (shape_toprow k r k hp).mp hb
-      omega
+  refine ⟨fun i => ⟨(top_at (by omega)).2 (by omega), ?_⟩, ?_, ?_, by omega, ?_⟩
+  · intro h
+    have := (shape_bound _ _ _ h).2
+    rw [half_sum] at this
+    omega
+  · intro i h
+    have := (shape_bound _ _ _ h.1).2
+    rw [half_sum] at this
+    omega
+  · intro i hy h
+    exact h.2 ((top_at (by omega)).2 (by omega))
+  · intro h
+    have := (top_at (by omega)).1 h.1
+    omega
 
 lemma no_earlier_horizontal (n k x y : ℕ) (hn : 0<n) (hk : 0<k) (he : n<2*k-1) :
     ¬HorizontalPart (Layer n) x y k := by
@@ -448,19 +427,12 @@ lemma no_earlier_horizontal (n k x y : ℕ) (hn : 0<n) (hk : 0<k) (he : n<2*k-1)
   have heven : n=2*k-2 := by omega
   have heq : n/2+1=k := by omega
   have hu := part_unique n x y hn (by simpa only [heq] using h)
-  obtain ⟨r0,hr0,hless0⟩ := half_nonempty (n-1) (by omega)
-  have hf : (n-1)/2+1=k-1 := by omega
-  rw [hf] at hr0
-  have hp0 := half_pos (n-1)
-  rw [hr0] at hp0
-  have hs0 : ((k-1)::r0).sum=n-1 := by rw [←hr0,half_sum]
   have hlast := h.1 ⟨k-1,by omega⟩
   change Layer n (x+(k-1)) y at hlast
   have hlower : Layer n (x+(k-1)) (y-1) := by
     refine ⟨shape_down _ _ _ _ _ hlast.1 (by omega) (by omega),?_⟩
     intro hold
-    have hold' : InShape ((k-1)::r0) (k-1) (((k-1)::r0).sum-1) := by grind
-    have hh := (shape_toprow (k-1) r0 (k-1) hp0).mp hold'
+    have := (top_at (by omega)).1 hold
     omega
   exact h.2.2.1 ⟨k-1,by omega⟩ (by omega) hlower
 
@@ -534,33 +506,24 @@ lemma horizontal_component_iff (P : ℕ → ℕ → Prop) (x y k : ℕ) (hk : 0<
       have hr := horizontal_reaches P x y k h (u-x) (by omega)
       simpa only [show x+(u-x)=u by omega] using hr
   · rintro ⟨hp,hc⟩
-    have within : ∀u v,x ≤ u → u<x+k → v=y → P u v := by
-      intro u v h1 h2 h3
-      exact reach_preserves P (x,y) (u,v) hp ((hc u v).mpr ⟨h1,h2,h3⟩)
-    refine ⟨?_,?_,?_,?_,?_⟩
-    · grind
-    · intro i hbad
-      have hr := (hc (x+i.val) y).mpr ⟨by omega,by omega,rfl⟩
-      have he : Edge P (x+i.val,y) (x+i.val,y+1) :=
-        ⟨within _ _ (by omega) (by omega) rfl,hbad,Or.inr (Or.inr (Or.inl ⟨rfl,rfl⟩))⟩
-      have ht := (hc (x+i.val) (y+1)).mp (Relation.ReflTransGen.tail hr he)
+    have inside (u : ℕ) (hl : x ≤ u) (hu : u < x+k) := (hc u y).mpr ⟨hl,hu,rfl⟩
+    have step (u a b : ℕ) (hl : x ≤ u) (hu : u < x+k) (hab : P a b)
+        (adj : Adjacent u y a b) : x ≤ a ∧ a < x+k ∧ b=y := by
+      have hr := inside u hl hu
+      exact (hc a b).mp (hr.tail ⟨reach_preserves _ _ _ hp hr, hab, adj⟩)
+    refine ⟨fun i => reach_preserves P (x,y) (x+i.val,y) hp
+      (inside _ (by omega) (by omega)), ?_, ?_, ?_, ?_⟩
+    · intro i h
+      have := step (x+i.val) _ _ (by omega) (by omega) h (by unfold Adjacent; omega)
       omega
-    · intro i hy hbad
-      have hr := (hc (x+i.val) y).mpr ⟨by omega,by omega,rfl⟩
-      have he : Edge P (x+i.val,y) (x+i.val,y-1) :=
-        ⟨within _ _ (by omega) (by omega) rfl,hbad,Or.inr (Or.inr (Or.inr ⟨rfl,by omega⟩))⟩
-      have ht := (hc (x+i.val) (y-1)).mp (Relation.ReflTransGen.tail hr he)
+    · intro i hy h
+      have := step (x+i.val) _ _ (by omega) (by omega) h (by unfold Adjacent; omega)
       omega
-    · intro hx hbad
-      have he : Edge P (x,y) (x-1,y) :=
-        ⟨hp,hbad,Or.inr (Or.inl ⟨by omega,rfl⟩)⟩
-      have ht := (hc (x-1) y).mp (Relation.ReflTransGen.tail Relation.ReflTransGen.refl he)
+    · intro hx h
+      have := step x _ _ le_rfl (by omega) h (by unfold Adjacent; omega)
       omega
-    · intro hbad
-      have hr := (hc (x+(k-1)) y).mpr ⟨by omega,by omega,rfl⟩
-      have he : Edge P (x+(k-1),y) (x+k,y) :=
-        ⟨within _ _ (by omega) (by omega) rfl,hbad,Or.inl ⟨by omega,rfl⟩⟩
-      have ht := (hc (x+k) y).mp (Relation.ReflTransGen.tail hr he)
+    · intro h
+      have := step (x+k-1) _ _ (by omega) (by omega) h (by unfold Adjacent; omega)
       omega
 
 lemma component_appears_iff (n k : ℕ) (hk : 0<k) :
@@ -576,3 +539,4 @@ end Terrace
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a380573.main :=
   fun k hk => Terrace.component_first_appearance k hk
+
