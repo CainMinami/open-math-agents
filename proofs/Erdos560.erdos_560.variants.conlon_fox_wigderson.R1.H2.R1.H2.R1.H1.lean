@@ -44,16 +44,11 @@ theorem OMA.solution : OMA.R_Erdos560_erdos_560_variants_conlon_fox_wigderson_R1
   let e := F.overFinIso rfl
   refine ⟨_, F.overFin rfl, λ R _ ↦ ?_⟩
   -- majority: every right vertex has a monochromatic injection of `Fin n` into the left side
-  have key : ∀ v : Fin b, ∃ p : A,
-      ∀ i, R.Adj (e (.inl (p.2 i))) (e (.inr v)) ↔ p.1 := by
-    intro v
-    obtain ⟨c, g, h⟩ := mono (λ u ↦ R.Adj (e (.inl u)) (e (.inr v))) (by simp)
-    exact ⟨(c, g), λ i ↦ iff_of_eq (h i)⟩
-  choose p hp using key
-  obtain ⟨⟨c, g⟩, t, ht⟩ := mono p (Nat.lt_succ_self _)
-  have hk : ∀ i j, R.Adj (e (.inl (g i))) (e (.inr (t j))) ↔ c := by
-    intro i j
-    simpa only [ht j] using hp (t j) i
+  choose d f h using λ v : Fin b ↦ mono (λ u ↦ R.Adj (e (.inl u)) (e (.inr v))) (by simp)
+  obtain ⟨⟨c,g⟩,t,ht⟩ := mono (λ v ↦ (d v,f v)) (Nat.lt_succ_self _)
+  have hk i j : R.Adj (e (.inl (g i))) (e (.inr (t j))) = c := by
+    have ⟨hd,hf⟩ := Prod.mk.inj (ht j)
+    rw [← hf,h,hd]
   -- the copy of `K_{n,n}`, in `R` when `c` holds and in `F \ R` otherwise
   by_cases hc : c <;> [left; right] <;>
     refine ⟨⟨⟨e ∘ Sum.map g t, ?_⟩, e.injective.comp (g.injective.sumMap t.injective)⟩⟩ <;>
