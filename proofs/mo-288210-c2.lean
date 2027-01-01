@@ -1,5 +1,10 @@
 import OMAStatements.S_mo_288210_c2
 
+-- Credit: @bigdegenenergy (original proof, PR #425330)
+-- Credit: @mjkang-estrella with Claude Opus 5.6 (corrected formulation)
+-- Source: https://mathoverflow.net/questions/288210
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/329d479aa9284b17544320f8b0247babc4a41b3a/proofs/mo-288210-c2.lean
+
 open OMA.S_mo_288210_c2
 
 private def width (n : ℕ) : ℕ :=
@@ -31,11 +36,8 @@ private theorem width_mono : Monotone width := by
 
 private def shift (s : ℕ) (n : ℕ) := n + s * width n
 
-private theorem shift_mono (s : ℕ) : StrictMono (shift s) := by
-  intro a b h
-  have hw := Nat.mul_le_mul_left s (width_mono h.le)
-  unfold shift
-  omega
+private theorem shift_mono (s : ℕ) : StrictMono (shift s) :=
+  fun _ _ h => Nat.add_lt_add_of_lt_of_le h (Nat.mul_le_mul_left s (width_mono h.le))
 
 private theorem shift_child (s n d : ℕ) (hd : d = 1 ∨ d = 2) :
     shift s (2*n+d) = 2*shift s n+d := by
@@ -84,9 +86,8 @@ private theorem bounds_shift (s n : ℕ) (hs : s = 1 ∨ s = 2) :
       let p := n/2
       let d := n%2+1
       have hd : d = 1 ∨ d = 2 := by dsimp [d]; omega
-      have hp : p < n+1 := by dsimp [p]; omega
       have hn : n+1 = 2*p+d := by dsimp [p,d]; omega
-      have hh := ih p hp
+      have hh := ih p (by dsimp [p]; omega)
       rw [hn, shift_child _ _ _ hd]
       have step (q e : ℕ) (he : e = 1 ∨ e = 2) :
           sternBrocotBounds (2*q+e) =
@@ -119,56 +120,36 @@ private theorem collinear_det (a b c : ℤ × ℤ) :
   have aux (A B C : ℝ × ℝ) :
       Collinear ℝ ({A,B,C} : Set (ℝ × ℝ)) ↔
         (B.1-A.1)*(C.2-A.2) = (B.2-A.2)*(C.1-A.1) := by
+    by_cases hba : B = A
+    · subst B
+      simp [collinear_pair]
     rw [collinear_iff_of_mem (Set.mem_insert A _)]
     constructor
     · rintro ⟨v,h⟩
       obtain ⟨r,hr⟩ := h B (by simp)
       obtain ⟨t,ht⟩ := h C (by simp)
-      have h1 : B.1 = r*v.1+A.1 := congrArg Prod.fst hr
-      have h2 : B.2 = r*v.2+A.2 := congrArg Prod.snd hr
-      have h3 : C.1 = t*v.1+A.1 := congrArg Prod.fst ht
-      have h4 : C.2 = t*v.2+A.2 := congrArg Prod.snd ht
-      rw [h1,h2,h3,h4]
-      ring
+      rw [hr,ht]
+      simp [vadd_eq_add] <;> ring
     · intro h
-      by_cases hba : B = A
-      · refine ⟨C-A, ?_⟩
-        intro P hp
-        rcases (by simpa only [Set.mem_insert_iff, Set.mem_singleton_iff] using hp :
-          P = A ∨ P = B ∨ P = C) with hP | hP | hP
-        all_goals subst P
-        · exact ⟨0, by simp⟩
-        · exact ⟨0, by simp [hba]⟩
-        · exact ⟨1, by simp⟩
-      · refine ⟨B-A, ?_⟩
-        intro P hp
-        rcases (by simpa only [Set.mem_insert_iff, Set.mem_singleton_iff] using hp :
-          P = A ∨ P = B ∨ P = C) with hP | hP | hP
-        all_goals subst P
-        · exact ⟨0, by simp⟩
-        · exact ⟨1, by simp⟩
-        · by_cases hx : B.1-A.1 = 0
-          · have hy : B.2-A.2 ≠ 0 := by
-              intro hy
-              apply hba
-              exact Prod.ext (sub_eq_zero.mp hx) (sub_eq_zero.mp hy)
-            have hc : C.1-A.1 = 0 := by
-              rw [hx,zero_mul] at h
-              exact (mul_eq_zero.mp h.symm).resolve_left hy
-            refine ⟨(C.2-A.2)/(B.2-A.2), Prod.ext ?_ ?_⟩
-            · change C.1 = _ * (B.1-A.1) + A.1
-              rw [hx,mul_zero,zero_add]
-              exact sub_eq_zero.mp hc
-            · change C.2 = (C.2-A.2)/(B.2-A.2)*(B.2-A.2)+A.2
-              field_simp
-              <;> ring
-          · refine ⟨(C.1-A.1)/(B.1-A.1), Prod.ext ?_ ?_⟩
-            · change C.1 = (C.1-A.1)/(B.1-A.1)*(B.1-A.1)+A.1
-              field_simp
-              <;> ring
-            · change C.2 = (C.1-A.1)/(B.1-A.1)*(B.2-A.2)+A.2
-              field_simp
-              linear_combination h
+      refine ⟨B-A, ?_⟩
+      intro P hp
+      simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hp
+      rcases hp with hP | hP | hP <;> subst P
+      · exact ⟨0, by simp⟩
+      · exact ⟨1, by simp⟩
+      · by_cases hx : B.1-A.1 = 0
+        · have hy : B.2-A.2 ≠ 0 :=
+            fun e => hba (Prod.ext (sub_eq_zero.mp hx) (sub_eq_zero.mp e))
+          rw [hx, zero_mul] at h
+          have hc := (mul_eq_zero.mp h.symm).resolve_left hy
+          refine ⟨(C.2-A.2)/(B.2-A.2), Prod.ext ?_ ?_⟩
+          · simpa [vadd_eq_add, hx] using (sub_eq_zero.mp hc)
+          · simp [vadd_eq_add, div_mul_cancel₀ _ hy]
+        · refine ⟨(C.1-A.1)/(B.1-A.1), Prod.ext ?_ ?_⟩
+          · simp [vadd_eq_add, div_mul_cancel₀ _ hx]
+          · change C.2 = (C.1-A.1)/(B.1-A.1)*(B.2-A.2)+A.2
+            field_simp
+            linear_combination h
   rw [aux, det, sub_eq_zero]
   simp only [toPlane]
   norm_cast
@@ -342,11 +323,9 @@ private theorem classify (P : ℕ → ℤ × ℤ) (u : ℕ) (hu : u = 8 ∨ u = 
     by_cases hk : k ≤ 24
     · exact small k hk
     · have ht := large k (by omega)
-      have ha : anyPair P k := by
-        obtain ⟨q,hq,_,_,_⟩ := ht
-        exact ⟨q,hq⟩
+      obtain ⟨q,hq,_⟩ := id ht
       have he : twoExpected u k := by unfold twoExpected hasExpected; omega
-      exact ⟨iff_of_true ha he.1, iff_of_true ht he⟩
+      exact ⟨iff_of_true ⟨q,hq⟩ he.1, iff_of_true ht he⟩
   constructor
   · ext k
     change (∃ q, EarlierPair P k q) ↔ k ∈ ({0,1,2,4,5} : Set ℕ)ᶜ
