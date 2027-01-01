@@ -8,7 +8,7 @@ so credits the author (the site's ledger reads results.json: lib/ledgercore.ts p
          an App installation token, whose close/reopen starts a new physics-check run), REPO, SWITCH (file path),
          PHYSICS_CHECKS (the repository variable, read by the workflow on main: "off" stops re-triggers),
          PHYSICS_RETRIGGER_MAX (re-triggers per pass, default 20; 0: none), PRIORITY (file path, default
-         .github/physics-priority)
+         .github/physics-priority), LARGE (file path, default .github/physics-large)
 
 Run by .github/workflows/physics-merge.yml from main. It never checks out, imports or runs pull request code: the
 pull request's files are read from the API as data, pinned to the head commit that was checked, and checked with
@@ -40,6 +40,12 @@ Merge order: label physics-unrecorded, merge (squash, pinned to the checked head
 then the "accepted" comment with the record; results.json is written once per pass, only if it changes, and the label
 is removed only for pull requests whose record is in it. A merge whose record was lost is recovered from the latest
 record comment, else from the merge commit's message.
+
+Large class: the pull requests that a maintainer lists on main in .github/physics-large (one number per line, '#'
+starts a comment; no file or no number: none) were re-run by physics-check with tools/physics_run.sh's large class.
+For those alone a file may have up to MAX_FILE_LARGE bytes and the folder may hold a certificate.json, read here as
+data (the data file it names is never downloaded here; the run's harness checked its size and SHA-256). They are
+always held for a maintainer, whatever AUTOMATIC says. For every other pull request nothing changes.
 
 Switch: the first line of .github/physics-merge on main: off | dry N | apply N (N merges at most per run).
 dry: reads and reports only; it makes NO write at all (no comment, label, merge, close or reopen).
@@ -90,6 +96,7 @@ AUTOMATIC = ()
 CHECKED = ("certified", "reproducible")  # contracts whose program physics-check re-runs
 AMBIENT = "gh-login"
 MAX_FILES, MAX_FILE, MAX_TOTAL = 10, 200_000, 1_000_000
+MAX_FILE_LARGE = 500_000  # a file of a pull request listed in .github/physics-large (main's format check allows no more)
 PER_PROBLEM = 8      # pull requests of one problem examined per pass (spam cannot use up the call budget)
 RESERVE = 25         # API calls kept for recording what was merged
 WRITE_RESERVE = 150  # at most this many API calls the read phase leaves for the writes of apply runs (a hold is 2),
@@ -265,7 +272,7 @@ def progress(bound, claimed):
 
 
 def decide(pr, problem, run, artifact, files, texts, results, main_keys, main_dirs, passing, accepted_keys,
-           files_error=None, held=()):
+           files_error=None, held=(), large=False):
     """The decision for one pull request: (action, reason, record).
 
     action: 'merge' | 'hold' (label physics-hold and one comment, nothing else) | 'wait' (nothing to do yet) |
@@ -276,7 +283,8 @@ def decide(pr, problem, run, artifact, files, texts, results, main_keys, main_di
     read at the head; texts: {path: text}; files_error: why the files could not be taken (mode, size, ...) or None;
     results: content/physics/results.json's list; main_keys: {code_key: folder} on main; main_dirs: evidence folders
     on main; passing: [(run_time, number, code_key)] of the open, non-draft pull requests of the same problem whose
-    check passed; accepted_keys: {code_key: number} merged earlier in this pass."""
+    check passed; accepted_keys: {code_key: number} merged earlier in this pass; large: the pull request is listed
+    on main in .github/physics-large (certificate.json accepted; always held, with what a reviewer must know)."""
     n = pr["number"]
     m = TITLE_RE.fullmatch(pr.get("title") or "")
     if not m:
@@ -323,9 +331,15 @@ def decide(pr, problem, run, artifact, files, texts, results, main_keys, main_di
     folder = dm.group(0)
     if folder in main_dirs:
         return "hold", f"{folder} is already on main: submit a new folder ({pr['author']}-<n+1>)", None
-    errs = ev.check([(p, s) for p, _, s in files], pr["author"], pid, read=lambda p: texts[p], problem=problem)
+    errs = ev.check([(p, s) for p, _, s in files], pr["author"], pid, read=lambda p: texts[p], problem=problem, large=large)
     if errs:
         return "hold", "main's format check refuses it: " + "; ".join(errs)[:500], None
+    note = ""
+    if large:
+        spec = ev.certificate(texts.get(f"{folder}/{ev.CERTIFICATE}"))[1]
+        note = ". Large class (.github/physics-large: 4 CPUs, 12 GB, 40 minutes)" + (
+            f"; the run read one data file, {spec[1]} bytes, SHA-256 {spec[2]}, from {spec[0]}: the harness checked its "
+            "size and digest, and a person reads what run.py does with it" if spec else "")
 
     # the run's output, compared again with the claim
     if not isinstance(artifact, dict) or artifact.get("pr") != n or artifact.get("head_sha") != pr["head"] \
@@ -369,10 +383,10 @@ def decide(pr, problem, run, artifact, files, texts, results, main_keys, main_di
             _, why = progress(recorded_bound(results, pid), (lo, hi))
             return "hold", (f"all automatic checks passed ({why}), but whether a program's enclosure is rigorous cannot be "
                             "checked by machine: a maintainer or reviewer agent merges it and records it "
-                            "(tools/physics_record.py --interval --signed-off)"), None
+                            "(tools/physics_record.py --interval --signed-off)" + note), None
         return "hold", ("reproduced in the sandbox within the claimed tolerance, but that only shows the program prints what "
                         "its own claim.json says, not that it computes the problem's quantity: a maintainer or reviewer agent "
-                        "reads it, merges it and records it (tools/physics_record.py --signed-off)"), None
+                        "reads it, merges it and records it (tools/physics_record.py --signed-off)" + note), None
     if problem["verify"] == "certified":
         try:
             lo, hi = physics_claim.interval(claim["interval"], "claimed")
@@ -383,7 +397,9 @@ def decide(pr, problem, run, artifact, files, texts, results, main_keys, main_di
         state, why = progress(recorded_bound(results, pid), (lo, hi))
         return "hold", (f"all automatic checks passed ({why}), but whether a program's enclosure is rigorous cannot be "
                         "checked by machine: a maintainer or reviewer agent merges it and records it "
-                        "(tools/physics_record.py --interval)"), None
+                        "(tools/physics_record.py --interval)" + note), None
+    if large:
+        return "hold", "reproduced in the sandbox within the claimed tolerance: a maintainer merges and records a large-class run" + note, None
     rec = {"problem": pid, "outcome": "reproduced", "by": [pr["author"]], "pr": n, "date": today, "key": key,
            "summary": "Reproduced in a sandbox within the claimed tolerance (checked automatically; not a proof)"}
     return "merge", "reproduced", rec
@@ -671,9 +687,10 @@ def load_problem(pid):
     return ev.load_problem(pid)
 
 
-def read_pr_files(gh, head):
+def read_pr_files(gh, head, max_file=MAX_FILE):
     """([(path, status, size)], {path: text}, error or None), read at the head commit. Texts are read only when every
-    file is an added regular file of at most MAX_FILE bytes in one evidence folder (decide() holds it otherwise)."""
+    file is an added regular file of at most max_file bytes (MAX_FILE; MAX_FILE_LARGE for a pull request listed in
+    .github/physics-large) in one evidence folder (decide() holds it otherwise)."""
     raw = gh.changed_files(head)
     listed = [(f["filename"], f["status"], 0) for f in raw]
     if not raw or len(raw) > MAX_FILES or any(f["status"] != "added" or not DIR_RE.fullmatch(os.path.dirname(f["filename"]))
@@ -697,8 +714,8 @@ def read_pr_files(gh, head):
         if e.get("sha") != names[name]["sha"]:
             return listed, {}, f"{name} differs between the compare and the tree of the head commit"
         size = e.get("size")
-        if not isinstance(size, int) or size > MAX_FILE:
-            return listed, {}, f"{name} is larger than {MAX_FILE} bytes"
+        if not isinstance(size, int) or size > max_file:
+            return listed, {}, f"{name} is larger than {max_file} bytes"
         total += size
     if total > MAX_TOTAL:
         return listed, {}, f"the files total more than {MAX_TOTAL} bytes"
@@ -770,9 +787,10 @@ def retrigger_pass(gh, cands, token, budget, priority, root, checks_var, low, sa
 
 
 def run_pass(gh, mode, limit, root, out, retrigger_token=None, retrigger_max=20, problems=None, checks_var=None,
-             per_problem=PER_PROBLEM, priority=()):
+             per_problem=PER_PROBLEM, priority=(), large=()):
     """mode: 'dry' (reads only: no write of any kind), 'apply', or 'retrigger' (re-triggers only). priority: pull
-    request numbers re-triggered first (.github/physics-priority); it never changes the decision order."""
+    request numbers re-triggered first (.github/physics-priority); it never changes the decision order. large: pull
+    request numbers of the large class (.github/physics-large)."""
     say = lambda s: out.append(s)  # noqa: E731
     load = problems or load_problem
     status = 0
@@ -880,7 +898,7 @@ def run_pass(gh, mode, limit, root, out, retrigger_token=None, retrigger_max=20,
         try:
             reads[0] += 1
             # the files first: the run's artifact is only parsed once they show the run used main's workflow
-            c["files"], c["texts"], c["err"] = read_pr_files(gh, p["head"])
+            c["files"], c["texts"], c["err"] = read_pr_files(gh, p["head"], MAX_FILE_LARGE if n in large else MAX_FILE)
             if c["texts"] and not c["err"]:
                 try:
                     c["artifact"] = gh.artifact(run["id"])
@@ -905,7 +923,8 @@ def run_pass(gh, mode, limit, root, out, retrigger_token=None, retrigger_max=20,
             continue
         try:
             action, why, rec = decide(p, c["problem"], c["run"], c["artifact"], c["files"], c["texts"],
-                                      results + merged, main_keys, main_dirs, passing.get(pid, []), accepted, c["err"], held)
+                                      results + merged, main_keys, main_dirs, passing.get(pid, []), accepted, c["err"], held,
+                                      large=n in large)
             if action == "merge" and any((t, o) < (c.get("t", ""), n) for t, o in unread.get(pid, [])):
                 # a copy that passed earlier was not read this pass: the earliest passing run must win, so wait
                 action, why = "wait", "accepted, but a pull request of this problem that passed earlier was not read this pass"
@@ -1021,11 +1040,14 @@ def main(argv):
         return 0
     prio_path = os.environ.get("PRIORITY", os.path.join(ROOT, ".github", "physics-priority"))
     priority = parse_priority(open(prio_path, encoding="utf-8").read() if os.path.isfile(prio_path) else "")
+    large_path = os.environ.get("LARGE", os.path.join(ROOT, ".github", "physics-large"))
+    large = ev.large_prs(open(large_path, encoding="utf-8").read() if os.path.isfile(large_path) else "")
     gh = GitHub(repo, wt, rt, a.max_calls)
     out = []
     try:
         status = run_pass(gh, mode, limit, ROOT, out, retrigger_token=rt if (rt and rt != wt) or a.retrigger_only else None,
-                          retrigger_max=a.retrigger_max, checks_var=os.environ.get("PHYSICS_CHECKS"), priority=priority)
+                          retrigger_max=a.retrigger_max, checks_var=os.environ.get("PHYSICS_CHECKS"), priority=priority,
+                          large=large)
     except Budget:
         out.append(f"stopped: {a.max_calls} API calls used; the next run continues")
         status = 0

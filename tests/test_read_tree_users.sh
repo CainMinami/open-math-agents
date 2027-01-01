@@ -11,8 +11,8 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_A
 
 # main; a pull request's merge; and three commits whose archive is not the commit, by an attribute or a submodule.
 "$real" init -q -b main "$T/seed"; cd "$T/seed"
-mkdir -p proofs/a statements reductions tools .github content/proposals content/physics/problems evidence/physics/p/a-1 evidence/other lib physics
-echo p > proofs/a/p.lean; echo s > statements/s.lean; echo r > reductions/r.lean; echo t > tools/t.sh; chmod +x tools/t.sh; echo env > .env.example; echo w > .github/w.yml; echo l > lib/l.ts
+mkdir -p proofs/a statements reductions tools .github/workflows content/proposals content/physics/problems evidence/physics/p/a-1 evidence/other lib physics
+echo p > proofs/a/p.lean; echo s > statements/s.lean; echo r > reductions/r.lean; echo t > tools/t.sh; chmod +x tools/t.sh; echo env > .env.example; echo w > .github/w.yml; echo y > .github/workflows/y.yml; echo l > lib/l.ts
 echo c > content/physics/problems/p.json; echo o > content/o.json; echo e > evidence/physics/p/a-1/run.py; echo n > evidence/other/n; echo x > physics/x
 printf 'id $Format:%%H$\n' > tools/id
 commit() { "$real" add -A; "$real" commit -qm "$1"; "$real" rev-parse HEAD; }
@@ -115,8 +115,11 @@ p = load("physics-check.yml"); (job,) = p["jobs"].values()
 assert "actions/checkout" not in text("physics-check.yml") and p["permissions"] == {"contents": "read", "pull-requests": "read", "actions": "read"}
 env = job["steps"][0]["env"]
 assert set(env) == {"GH_TOKEN", "READ_PATIENCE", "READ_MAX", "GIT_LFS_SKIP_SMUDGE"} and int(env["READ_PATIENCE"]) >= 300, env
-# (two commits, each with its patience and one last try, then a program of up to 10 minutes)
-assert 2 * (int(env["READ_PATIENCE"]) + int(env["READ_MAX"])) + 600 < 60 * job["timeout-minutes"], (env, job["timeout-minutes"])
+# (two commits, each with its patience and one last try, then the run step: a program of up to 10 minutes within its 14,
+# or, in the large class, a data file and a program of up to 40 minutes within its 60)
+reads, limit = 2 * (int(env["READ_PATIENCE"]) + int(env["READ_MAX"])), job["steps"][3]["timeout-minutes"]
+assert limit == "${{ steps.files.outputs.class == 'large' && 60 || 14 }}" and "physics_run.sh" in job["steps"][3]["run"], limit
+assert reads + 600 < reads + 14 * 60 <= 50 * 60 and 600 + 2400 < 60 * 60 and reads + 60 * 60 < 60 * job["timeout-minutes"], (env, job["timeout-minutes"])
 open(out + "/lfs", "w").write(str(env["GIT_LFS_SKIP_SMUDGE"]))
 t = load("test.yml")["jobs"]
 for name, step in {"physics": job["steps"][0], "source": t["source"]["steps"][0], "site": t["site"]["steps"][1], "open": t["merger_core"]["steps"][1]}.items():
@@ -184,7 +187,8 @@ cone() { # <commit> <folders...>: the files of a checkout of these folders
   "$real" clone -q "$T/srv/o/r" "$T/cone"; "$real" -C "$T/cone" checkout -q --detach "$1"; shift
   "$real" -C "$T/cone" sparse-checkout set --cone "$@"; list "$T/cone"; rm -rf "${T:?}/cone"
 }
-diff <(cone "$base" tools content/physics physics) <(list "$T/ph/base") > "$T/out" || fail "3: main's files in physics-check"
+# (.github's own files too, for the list of the large class, .github/physics-large: not its folders)
+diff <({ cone "$base" tools content/physics physics; echo "644 .github/w.yml"; } | sort) <(list "$T/ph/base") > "$T/out" || fail "3: main's files in physics-check"
 diff <(cone "$merge" evidence/physics physics) <(list "$T/ph/pr") > "$T/out" || fail "3: the pull request's files in physics-check"
 
 # 4. A .gitattributes that asks for Git LFS changes no file: what is checked and run is what Git holds. (The filter here writes
