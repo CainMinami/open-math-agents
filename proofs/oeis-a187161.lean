@@ -375,49 +375,6 @@ theorem q55 (n : ℕ) (hn : 7 ≤ n) : (a n : ℤ) = 2172 * n ^ 2 - 19816 * n + 
   simp
 
 /-- The values below the q55 range, computed in the kernel. -/
-lemma q56 (n : ℕ) : a n = ((q25 7).map (q26 (fun w h => (n - w) * (n - h)))).sum := by
-  rw [q21]
-  exact q37 (fun w h => (n - w) * (n - h))
-
-lemma q57 : a 1 = 0 := by
-  have h := congrArg (fun p => p.2.2.2.2.1) q48
-  simp only [Prod.fst_sum, Prod.snd_sum, q47] at h
-  rw [q21]
-  exact h
-
-lemma q58 : a 2 = 0 := by
-  have h := congrArg (fun p => p.1) q50
-  simp only [Prod.fst_sum, q49] at h
-  rw [q21]
-  exact h
-
-lemma q59 : a 3 = 0 := by
-  have h := congrArg (fun p => p.2.1) q50
-  simp only [Prod.fst_sum, Prod.snd_sum, q49] at h
-  rw [q21]
-  exact h
-
-lemma q60 : a 4 = 0 := by
-  have h := congrArg (fun p => p.2.2.1) q50
-  simp only [Prod.fst_sum, Prod.snd_sum, q49] at h
-  rw [q21]
-  exact h
-
-lemma q61 : a 5 = 472 := by
-  have h := congrArg (fun p => p.2.2.2.1) q50
-  simp only [Prod.fst_sum, Prod.snd_sum, q49] at h
-  rw [q21]
-  exact h
-
-lemma q62 : a 6 = 3504 := by
-  have h := congrArg (fun p => p.2.2.2.2.1) q50
-  simp only [Prod.fst_sum, Prod.snd_sum, q49] at h
-  rw [q21]
-  exact h
-
-theorem q63 : a 1 = 0 ∧ a 2 = 0 ∧ a 3 = 0 ∧ a 4 = 0 ∧ a 5 = 472 ∧ a 6 = 3504 :=
-  ⟨q57, q58, q59, q60, q61, q62⟩
-
 theorem q64 : a 0 = 0 := by
   rw [q21]
   apply Finset.sum_eq_zero
@@ -425,18 +382,19 @@ theorem q64 : a 0 = 0 := by
   simp
 
 theorem q65 : (a 0 : ℤ) = 0 ∧ (a 1 : ℤ) = 0 ∧ (a 2 : ℤ) = 0 ∧ (a 3 : ℤ) = 0 ∧ (a 4 : ℤ) = 0 ∧ (a 5 : ℤ) = 472 ∧ (a 6 : ℤ) = 3504 ∧ (a 7 : ℤ) = 10576 ∧ (a 8 : ℤ) = 23340 ∧ (a 9 : ℤ) = 40448 ∧ (a 10 : ℤ) = 61900 := by
-  obtain ⟨s1, s2, s3, s4, s5, s6⟩ := q63
-  exact ⟨by rw [q64]; norm_num,
-    by rw [s1]; norm_num,
-    by rw [s2]; norm_num,
-    by rw [s3]; norm_num,
-    by rw [s4]; norm_num,
-    by rw [s5]; norm_num,
-    by rw [s6]; norm_num,
-    by rw [q55 7 (by norm_num)]; norm_num,
-    by rw [q55 8 (by norm_num)]; norm_num,
-    by rw [q55 9 (by norm_num)]; norm_num,
-    by rw [q55 10 (by norm_num)]; norm_num⟩
+  have x := q48
+  have y := q50
+  have e := q21
+  have s0 := q64
+  have t := q55
+  generalize a = f at e s0 t ⊢
+  generalize q20 = U at x y e
+  simp only [q47,q49,← prod_mk_sum,Prod.mk.injEq] at x y
+  obtain ⟨_,_,_,_,s1,_⟩ := x
+  obtain ⟨s2,s3,s4,s5,s6,_⟩ := y
+  rw [s0,t 7 (by decide),t 8 (by decide),t 9 (by decide),t 10 (by decide)]
+  simp only [e,s1,s2,s3,s4,s5,s6]
+  norm_num
 
 /-- Hardin's empirical q55, for n > 6. -/
 theorem q66 (n : ℕ) (hn : 6 < n) : (a n : ℤ) = 2172 * n ^ 2 - 19816 * n + 42860 := by
@@ -465,3 +423,5 @@ end OMA.S_oeis_a187161
 open OMA.S_oeis_a187161 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a187161.main :=
   ⟨q66, q68, q67⟩
+
+
