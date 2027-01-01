@@ -2,6 +2,7 @@ import OMAStatements.S_mo_337315
 import Mathlib
 
 namespace R337
+alias mlN := mul_le_mul_of_nonneg_left
 set_option maxRecDepth 12000 in
 section
 set_option maxHeartbeats 0 in
@@ -32,7 +33,7 @@ def cost (s : Option IB) : ℤ :=
 
 lemma fits_add {r : RB} {s : Option IB} {a : IB}
     (hs : fitO r s) (ha : fits r a) : fitO r (add s a) := by
-  cases s <;> simp [fitO, add, meet, fits, le_min_iff, max_le_iff] at * <;> tauto
+  cases s <;> simp [fitO, add, meet, fits] at * <;> tauto
 
 lemma cost_le {r : RB} (hr : good r) {s : Option IB} (hs : fitO r s) :
     (cost s : ℝ) ≤ vol r := by
@@ -59,9 +60,8 @@ def check (q goal : ℤ) (s t : Option IB) : List IB → Bool
 lemma early {q goal : ℤ} (hq : 0 ≤ q) {A B : RB} (hA : good A) (hB : good B)
     {s t : Option IB} (hs : fitO A s) (ht : fitO B t) (h : goal < q*(cost s + cost t)) :
     (goal : ℝ) < q * (vol A + vol B) := by
-  have hb := add_le_add (cost_le hA hs) (cost_le hB ht)
-  have hh : (goal:ℝ) < (q:ℝ) * ((cost s:ℝ) + (cost t:ℝ)) := by exact_mod_cast h
-  exact hh.trans_le (mul_le_mul_of_nonneg_left hb (by exact_mod_cast hq))
+  rify at h hq
+  exact h.trans_le (mlN (add_le_add (cost_le hA hs) (cost_le hB ht)) hq)
 
 lemma checkOK {q goal : ℤ} (hq : 0 ≤ q) {A B : RB}
     (hA : good A) (hB : good B) (xs : List IB) (s t : Option IB)
@@ -74,14 +74,14 @@ lemma checkOK {q goal : ℤ} (hq : 0 ≤ q) {A B : RB}
     simp only [check, Bool.or_eq_true, decide_eq_true_eq] at hc
     rcases hc with hh|hh
     · exact early hq hA hB hs ht hh
-    · have htail := λ a (ha : a ∈ ps) => hcov a (List.mem_cons_of_mem _ ha)
+    · rw [List.forall_mem_cons] at hcov
       split at hh
-      · exact ih s t hs ht htail hh
+      · exact ih s t hs ht hcov.2 hh
       · simp only [Bool.and_eq_true] at hh
-        rcases hh with ⟨h₁,h₂⟩
-        rcases hcov p (List.mem_cons_self) with hp|hp
-        · exact ih (add s p) t (fits_add hs hp) ht htail h₁
-        · exact ih s (add t p) hs (fits_add ht hp) htail h₂
+        obtain ⟨h₁,h₂⟩ := hh
+        rcases hcov.1 with hp|hp
+        · exact ih (add s p) t (fits_add hs hp) ht hcov.2 h₁
+        · exact ih s (add t p) hs (fits_add ht hp) hcov.2 h₂
 
 abbrev Pt := ℤ × ℤ
 
@@ -92,13 +92,10 @@ def projB (d k : ℤ) (p : Pt) : IB :=
 
 lemma between {u : ℝ} (hu : 0 ≤ u) (hv : u ≤ 1) (a b : ℤ) :
     (min a (a+b) : ℤ) ≤ (a:ℝ)+u*b ∧ (a:ℝ)+u*b ≤ (max a (a+b) : ℤ) := by
-  rcases le_total a (a+b) with h|h
-  · rw [min_eq_left h, max_eq_right h, Int.cast_add]
-    rify at h
-    constructor <;> nlinarith
-  · rw [min_eq_right h, max_eq_left h, Int.cast_add]
-    rify at h
-    constructor <;> nlinarith
+  push_cast
+  rcases le_total (0:ℝ) b with h|h
+  · exact ⟨(min_le_left _ _).trans (by nlinarith), le_max_of_le_right (by nlinarith)⟩
+  · exact ⟨(min_le_right _ _).trans (by nlinarith), le_max_of_le_left (by nlinarith)⟩
 
 def scale (d : ℝ) (r : RB) : RB := ⟨d*r.x₀,d*r.x₁,d*r.y₀,d*r.y₁⟩
 
@@ -117,52 +114,40 @@ lemma proj_fits {r : RB} {d k : ℤ} (hd : (0:ℝ) ≤ d) {t : ℝ}
   push_cast at hx hy ⊢
   simp only [sub_eq_add_neg] at hx hy ⊢
   refine ⟨?_,?_,?_,?_⟩
-  · nlinarith only [hx.2, mul_le_mul_of_nonneg_left h₁ hd]
-  · nlinarith only [hx.1, mul_le_mul_of_nonneg_left h₂ hd]
-  · nlinarith only [hy.2, mul_le_mul_of_nonneg_left h₃ hd]
-  · nlinarith only [hy.1, mul_le_mul_of_nonneg_left h₄ hd]
+  · nlinarith only [hx.2, mlN h₁ hd]
+  · nlinarith only [hx.1, mlN h₂ hd]
+  · nlinarith only [hy.2, mlN h₃ hd]
+  · nlinarith only [hy.1, mlN h₄ hd]
 
 def slopeC (ps : List Pt) (D q num k : ℤ) : Bool :=
   check q (num*(D^2+max (k^2) ((k+1)^2))) none none (ps.map (projB D k))
-
-lemma slope_sound {ps : List Pt} {D q num k : ℤ} (hd : 0 < D) (hq : 0 ≤ q)
-    (hn : 0 ≤ num) {A B : RB} (ha : good A) (hb : good B) {t : ℝ}
-    (hk : (k:ℝ) ≤ D*t) (hl : D*t ≤ (k:ℝ)+1)
-    (hc : ∀ p ∈ ps, inside A t p.1 p.2 ∨ inside B t p.1 p.2)
-    (hs : slopeC ps D q num k = true) :
-    (num:ℝ)*(1+t^2) < q*(vol A + vol B) := by
-  have hd' : (0:ℝ) < D := by exact_mod_cast hd
-  have sc (r : RB) (h : good r) : good (scale D r) := by
-    exact ⟨mul_le_mul_of_nonneg_left h.1 hd'.le, mul_le_mul_of_nonneg_left h.2 hd'.le⟩
-  have scaled := checkOK hq (sc A ha) (sc B hb) _ none none trivial trivial (by
-    intro z hz
-    rcases List.mem_map.mp hz with ⟨p,hp,rfl⟩
-    exact (hc p hp).imp (proj_fits hd'.le hk hl p) (proj_fits hd'.le hk hl p)) hs
-  have sqbd : ((D:ℝ)*t)^2 ≤ max ((k:ℝ)^2) (((k:ℝ)+1)^2) := by
-    rcases le_total 0 ((D:ℝ)*t) with h|h
-    · apply le_trans _ (le_max_right _ _)
-      nlinarith only [mul_nonneg (sub_nonneg.mpr hl) (by linarith : 0 ≤ (k:ℝ)+1+D*t)]
-    · apply le_trans _ (le_max_left _ _)
-      nlinarith only [mul_nonneg (sub_nonneg.mpr hk) (by linarith : 0 ≤ -(k:ℝ)-D*t)]
-  push_cast at scaled
-  have bound := mul_le_mul_of_nonneg_left (add_le_add (le_refl ((D:ℝ)^2)) sqbd)
-    (show (0:ℝ) ≤ num by exact_mod_cast hn)
-  have hlarge : (D:ℝ)^2*((num:ℝ)*(1+t^2)) < (D:ℝ)^2*((q:ℝ)*(vol A+vol B)) := by
-    calc
-      _ = (num:ℝ) * ((D:ℝ)^2 + (D*t)^2) := by ring
-      _ < (q:ℝ)*(vol (scale D A) + vol (scale D B)) := bound.trans_lt scaled
-      _ = _ := by unfold vol scale; dsimp; ring
-  exact lt_of_mul_lt_mul_left hlarge (sq_nonneg _)
 
 def valid (ps : List Pt) (q n d k : ℤ) : Prop :=
   ∀ (A B : RB), good A → good B → ∀ (t : ℝ), (k:ℝ) ≤ d*t → d*t ≤ (k:ℝ)+1 →
     (∀ p ∈ ps, inside A t p.1 p.2 ∨ inside B t p.1 p.2) →
     (n:ℝ)*(1+t^2) < q*(vol A+vol B)
 
-lemma leaf {ps : List Pt} {q n d k : ℤ} (hd : 0 < d) (hq : 0 ≤ q) (hn : 0 ≤ n)
-    (hs : slopeC ps d q n k = true) : valid ps q n d k := by
-  intro A B hA hB t hl hr hc
-  exact slope_sound hd hq hn hA hB hl hr hc hs
+lemma leaf {ps : List Pt} {D q num k : ℤ} (hd : 0 < D) (hq : 0 ≤ q)
+    (hn : 0 ≤ num) (hs : slopeC ps D q num k = true) : valid ps q num D k := by
+  intro A B ha hb t hk hl hc
+  have hd' : (0:ℝ) < D := by exact_mod_cast hd
+  have sc (r : RB) (h : good r) : good (scale D r) := by
+    exact ⟨mlN h.1 hd'.le, mlN h.2 hd'.le⟩
+  have scaled := checkOK hq (sc A ha) (sc B hb) _ none none trivial trivial (by
+    intro z hz
+    rcases List.mem_map.mp hz with ⟨p,hp,rfl⟩
+    exact (hc p hp).imp (proj_fits hd'.le hk hl p) (proj_fits hd'.le hk hl p)) hs
+  have sqbd : ((D:ℝ)*t)^2 ≤ max ((k:ℝ)^2) (((k:ℝ)+1)^2) := by
+    rcases le_total 0 ((D:ℝ)*t) with h|h
+    · exact le_max_of_le_right (pow_le_pow_left₀ h hl _)
+    · apply le_max_of_le_left
+      simpa only [neg_sq] using pow_le_pow_left₀ (neg_nonneg.mpr h) (neg_le_neg hk) 2
+  push_cast at scaled
+  have bound := mlN (add_le_add (le_refl ((D:ℝ)^2)) sqbd)
+    (show (0:ℝ) ≤ num by exact_mod_cast hn)
+  refine lt_of_mul_lt_mul_left ?_ (sq_nonneg (D:ℝ))
+  dsimp [vol,scale] at scaled ⊢
+  linarith only [bound.trans_lt scaled]
 
 lemma node {ps : List Pt} {q n d k : ℤ}
     (h₁ : valid ps q n (2*d) (2*k)) (h₂ : valid ps q n (2*d) (2*k+1)) :
@@ -190,7 +175,7 @@ lemma T_sound : ∀ f d k, 0 < d → T f d k = true → valid wt 100 (9501*256^2
   | f + 1, d, k, p, h => by
     simp only [T, Bool.or_eq_true, Bool.and_eq_true] at h
     rcases h with h | ⟨h₁, h₂⟩
-    · exact leaf p (by norm_num) (by norm_num) h
+    · exact leaf p (by decide) (by decide) h
     · exact node (T_sound f _ _ (by omega) h₁) (T_sound f _ _ (by omega) h₂)
 
 set_option maxHeartbeats 0 in
@@ -203,17 +188,15 @@ lemma common_lower {A B : RB} (ha : good A) (hb : good B) {t : ℝ}
     (95.01:ℝ)*(1+t^2) < vol A + vol B := by
   let S : RB → RB := scale 256
   have sg (r : RB) (h : good r) : good (S r) :=
-    ⟨mul_le_mul_of_nonneg_left h.1 (by norm_num), mul_le_mul_of_nonneg_left h.2 (by norm_num)⟩
+    ⟨mlN h.1 (by norm_num), mlN h.2 (by norm_num)⟩
   have si (r : RB) (p : Pt) (h : inside r t ((p.1:ℝ)/256) ((p.2:ℝ)/256)) :
       inside (S r) t p.1 p.2 := by
     rcases h with ⟨h₁,h₂,h₃,h₄⟩
     refine ⟨?_,?_,?_,?_⟩ <;> dsimp [S,scale] <;> linarith
-  have hc' : ∀ p ∈ wt, inside (S A) t p.1 p.2 ∨ inside (S B) t p.1 p.2 :=
-    λ p hp ↦ (hc p hp).imp (si A p) (si B p)
-  have hlarge : ((9501*256^2:ℤ):ℝ) * (1+t^2) < 100*(vol (S A)+vol (S B)) := by
-    have l := Int.floor_le (32*t)
-    have r := Int.lt_floor_add_one (32*t)
-    refine V ⌊32*t⌋ (Int.le_floor.2 ?_) (Int.cast_le (R := ℝ).1 ?_) (S A) (S B) (sg A ha) (sg B hb) t ?_ ?_ hc' <;> push_cast <;> linarith
+  have l := Int.floor_le (32*t)
+  have r := Int.lt_floor_add_one (32*t)
+  have hlarge := V ⌊32*t⌋ (Int.le_floor.2 (by push_cast; linarith)) (Int.cast_le (R := ℝ).1 (by push_cast; linarith))
+    (S A) (S B) (sg A ha) (sg B hb) t l r.le (λ p hp ↦ (hc p hp).imp (si A p) (si B p))
   norm_num [S,scale,vol] at hlarge ⊢
   linarith
 end R337

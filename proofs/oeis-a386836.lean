@@ -6,29 +6,34 @@ We prove a three-term relation by extracting the coefficient of an Euler derivat
 Combining its shifts then gives the longer conjectured recurrence of R. J. Mathar.
 -/
 
-open PowerSeries OMA.S_oeis_a386836
+open Finset PowerSeries OMA.S_oeis_a386836
+open Derivation (leibniz leibniz_pow)
+
+abbrev S := ℤ⟦X⟧
+noncomputable abbrev D := derivative ℤ
 
 
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/4669dde67fc63e1c1ae76325e54f72e71f049b96/proofs/oeis-a333093.lean#L424-L429 (via LTS Wiki)
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/4669dde67fc63e1c1ae76325e54f72e71f049b96/reductions/mo-59653.R1.lean#L34-L43 (via LTS Wiki)
-lemma diagonal (n u d w : ℕ) (hu : 2 ≤ u) (t c : ℤ) (Z : ℤ⟦X⟧)
+lemma diagonal (n u d w : ℕ) (hu : 2 ≤ u) (t c : ℤ) (Z : S)
     (hz : (1 - C c * X) * Z = 1) :
-    coeff n ((1 + C t * X : ℤ⟦X⟧)^(u*n+d) * Z^((u-1)*n+w)) =
-      ∑ k ∈ Finset.range (n+1), t^k * c^(n-k) * ((u*n+d).choose k : ℤ) *
+    coeff n ((1 + C t * X : S)^(u*n+d) * Z^((u-1)*n+w)) =
+      ∑ k ∈ range (n+1), t^k * c^(n-k) * ((u*n+d).choose k : ℤ) *
         ((u*n+w-k-1).choose (n-k) : ℤ) := by
-  rw [show (1 + C t * X : ℤ⟦X⟧)^(u*n+d) =
-    rescale t (((1 + Polynomial.X)^(u*n+d) : Polynomial ℤ) : ℤ⟦X⟧) by simp,
+  rw [show (1 + C t * X : S)^(u*n+d) =
+    rescale t (((1 + Polynomial.X)^(u*n+d) : Polynomial ℤ) : S) by simp,
     coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-  refine Finset.sum_congr rfl fun k hk => ?_
+  refine sum_congr rfl fun k hk => ?_
   rw [coeff_rescale, Polynomial.coeff_coe, Polynomial.coeff_one_add_X_pow, Nat.sub_mul, one_mul]
-  have := Finset.mem_range.mp hk
+  have := mem_range.mp hk
   have := Nat.mul_le_mul_right n hu
   cases hm : u*n-n+w with
   | zero => simp [show n = 0 by omega]
   | succ m =>
     have h := congrArg (rescale c) (mk_add_choose_mul_one_sub_pow_eq_one ℤ m)
     rw [map_mul, map_pow, map_sub, map_one, rescale_X] at h
-    have hp : (1 - C c * X)^(m+1) * Z^(m+1) = 1 := by rw [← mul_pow, hz, one_pow]
+    have hp := congrArg (· ^ (m+1)) hz
+    rw [mul_pow, one_pow] at hp
     rw [← left_inv_eq_right_inv h hp, coeff_rescale, coeff_mk,
       Nat.choose_symm_add (a := m), show m+(n-k) = u*n+w-k-1 by omega]
     ac_rfl
@@ -36,43 +41,41 @@ lemma diagonal (n u d w : ℕ) (hu : 2 ≤ u) (t c : ℤ) (Z : ℤ⟦X⟧)
 
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/4669dde67fc63e1c1ae76325e54f72e71f049b96/proofs/oeis-a162548.lean#L100-L107 (via LTS Wiki)
 /-- Euler coefficient cancellation, applied to A^(a+1) Z^b R with B Z = 1. -/
-lemma euler (a b m : ℕ) (A B Z t c R : ℤ⟦X⟧)
-    (ha : derivative ℤ A = t) (hb : derivative ℤ B = -c) (hz : B * Z = 1) :
+lemma euler (a b m : ℕ) (A B Z t c R : S)
+    (ha : D A = t) (hb : D B = -c) (hz : B * Z = 1) :
     coeff (m+1) (A^a * Z^(b+1) *
-      (X * (((a+1 : ℤ⟦X⟧) * t * B + c * (b : ℤ⟦X⟧) * A) * R + A * B * derivative ℤ R)
-       - (m+1 : ℤ⟦X⟧) * A * B * R)) = 0 := by
-  have dz : derivative ℤ Z = c * Z^2 := by
-    have h := congrArg (derivative ℤ) hz
-    rw [Derivation.leibniz, smul_eq_mul, smul_eq_mul, hb, derivative_one] at h
-    linear_combination Z * h - derivative ℤ Z * hz
-  have dp (k : ℕ) : derivative ℤ (Z^k) = k * c * Z^(k+1) := by
+      (X * (((a+1 : S) * t * B + c * (b : S) * A) * R + A * B * D R)
+       - (m+1 : S) * A * B * R)) = 0 := by
+  have dz : D Z = c * Z^2 := by
+    have h := congrArg (D) hz
+    rw [leibniz, smul_eq_mul, smul_eq_mul, hb, derivative_one] at h
+    linear_combination Z * h - D Z * hz
+  have dp (k : ℕ) : D (Z^k) = k * c * Z^(k+1) := by
     rcases k with _|k
     · simp
-    · rw [Derivation.leibniz_pow, dz, Nat.add_sub_cancel, nsmul_eq_mul, smul_eq_mul]
+    · rw [leibniz_pow, dz, Nat.add_sub_cancel, nsmul_eq_mul, smul_eq_mul]
       ring
   let f := A^(a+1) * Z^b * R
-  have h : coeff (m+1) (X * derivative ℤ f - C (↑(m+1 : ℕ) : ℤ) * f) = 0 := by
+  have h : coeff (m+1) (X * D f - C (m+1 : ℤ) * f) = 0 := by
     rw [map_sub, coeff_succ_X_mul, coeff_derivative, coeff_C_mul]
-    push_cast
     ring
   rw [← h]
   congr 1
   dsimp only [f]
-  rw [Derivation.leibniz, Derivation.leibniz, dp, Derivation.leibniz_pow, ha,
-    Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, map_add, map_one, map_natCast]
+  rw [leibniz, leibniz, dp, leibniz_pow, ha,
+    Nat.add_sub_cancel, map_add, map_one, map_natCast]
   simp only [smul_eq_mul, nsmul_eq_mul, Nat.cast_add, Nat.cast_one]
   linear_combination A^a * Z^b *
-    (X * (((a : ℤ⟦X⟧)+1) * t * R + A * derivative ℤ R) - ((m : ℤ⟦X⟧)+1) * A * R) * hz
+    (X * (((a : S)+1) * t * R + A * D R) - ((m : S)+1) * A * R) * hz
 
 /-- Move a lag of j places into the multiplier of one common series. -/
-lemma shift (u v d w n j : ℕ) (A B Z : ℤ⟦X⟧) (hz : B * Z = 1)
+lemma shift (u v d w n j : ℕ) (A B Z : S) (hz : B * Z = 1)
     (hj : j ≤ 2) (hn : 2 ≤ n) :
     coeff n (A^(u*(n-2)+d) * Z^(v*n+w) * (X^j * A^(u*(2-j)) * B^(v*j))) =
       coeff (n-j) (A^(u*(n-j)+d) * Z^(v*(n-j)+w)) := by
   have h : Z^(v*n+w) * B^(v*j) = Z^(v*(n-j)+w) := by
-    rw [show Z^(v*n+w) = Z^(v*(n-j)+w) * Z^(v*j) by
-      rw [← pow_add, add_right_comm, ← Nat.mul_add, Nat.sub_add_cancel (hj.trans hn)],
-      mul_assoc, ← mul_pow, mul_comm Z, hz, one_pow, mul_one]
+    nth_rw 1 [← Nat.sub_add_cancel (hj.trans hn)]
+    rw [Nat.mul_add, add_right_comm, pow_add, mul_assoc, ← mul_pow, mul_comm Z, hz, one_pow, mul_one]
   have e : u*(n-2)+d+u*(2-j) = u*(n-j)+d := by
     rw [add_right_comm, ← Nat.mul_add, show n-2+(2-j)=n-j by omega]
   rw [mul_assoc (X^j), mul_left_comm _ (X^j), mul_mul_mul_comm (A^_), ← pow_add, h, e, coeff_X_pow_mul', if_pos (hj.trans hn)]
@@ -82,25 +85,26 @@ lemma shift (u v d w n j : ℕ) (A B Z : ℤ⟦X⟧) (hz : B * Z = 1)
 set_option maxHeartbeats 4000000 in
 /-- Mathar’s shorter recurrence, including the index n = 2. -/
 lemma three (n : ℕ) (hn : 2 ≤ n) :
-    ((n : ℤ)*(2*(n : ℤ)-1)*(5*(n : ℤ)^2-17*(n : ℤ)+13)) * a n
-      + (-((n : ℤ)-2)*(145*(n : ℤ)^3-323*(n : ℤ)^2+203*(n : ℤ)-24)) * a (n-1)
-      + (3*(3*(n : ℤ)-2)*(3*(n : ℤ)-1)*(5*(n : ℤ)^2-7*(n : ℤ)+1)) * a (n-2) = 0 := by
-  let A : ℤ⟦X⟧ := 1 + C (1 : ℤ) * X
-  let B : ℤ⟦X⟧ := 1 - C (1 : ℤ) * X
-  let Z := (invOneSubPow ℤ 1).val
+    let x : ℤ := n
+    (x*(2*x-1)*(5*x^2-17*x+13)) * a n
+      + (-(x-2)*(145*x^3-323*x^2+203*x-24)) * a (n-1)
+      + (3*(3*x-2)*(3*x-1)*(5*x^2-7*x+1)) * a (n-2) = 0 := by
+  dsimp only
+  let A : S := 1 + C (1 : ℤ) * X
+  let B : S := 1 - C (1 : ℤ) * X
+  let Z : S := mk 1
   have hz : B * Z = 1 := by
-    simpa only [B, map_one, one_mul, invOneSubPow_inv_eq_one_sub_pow, pow_one] using
-      (invOneSubPow ℤ 1).inv_val
+    rw [mul_comm]
+    simpa [B] using mk_one_mul_one_sub_eq_one ℤ
   let P := A^(3*(n-2)+2) * Z^(2*n+0)
-  let T (j : ℕ) := (X : ℤ⟦X⟧)^j * A^(3*(2-j)) * B^(2*j)
+  let T (j : ℕ) := (X : S)^j * A^(3*(2-j)) * B^(2*j)
   have term (j : ℕ) (hj : j ≤ 2) (q : ℤ) :
       coeff n (P * (C q * T j)) = q * a (n-j) := by
-    rw [mul_left_comm, coeff_C_mul]
-    rw [shift 3 2 2 0 n j A B Z hz hj hn]
+    rw [mul_left_comm, coeff_C_mul, shift 3 2 2 0 n j A B Z hz hj hn]
     have h := diagonal (n-j) 3 2 0 (by decide) 1 1 Z hz
     simpa [A, a] using congrArg (q * ·) h
   let y : ℤ := n
-  let R : ℤ⟦X⟧ := C (-(y-1)*(2*y-1)*(5*y^2-17*y+13))
+  let R : S := C (-(y-1)*(2*y-1)*(5*y^2-17*y+13))
     + C (35*y^4-144*y^3+220*y^2-115*y-4) * X
     + C (35*y^4-374*y^3+688*y^2-367*y+26) * X^2
     + C ((y-1)*(225*y^3-415*y^2+173*y-12)) * X^3
@@ -118,7 +122,7 @@ lemma three (n : ℕ) (hn : 2 ≤ n) :
     ← map_add, ← map_add, ← mul_add, ← mul_add]
   refine Eq.trans ?_ he
   congr 2
-  simp only [R, Derivation.map_add, Derivation.leibniz, Derivation.leibniz_pow,
+  simp only [R, Derivation.map_add, leibniz, leibniz_pow,
     derivative_C, derivative_X, smul_eq_mul, nsmul_eq_mul]
   rw [Nat.cast_sub hv]
   norm_num [A, B, T, y, Nat.cast_sub hn, Nat.cast_sub h1]
@@ -134,13 +138,15 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a386836.main := by
   have h₁ := three (n-1) (by omega)
   have h₂ := three (n-2) (by omega)
   push_cast [Nat.cast_sub (show 1 ≤ n by omega), Nat.cast_sub (show 2 ≤ n by omega), Nat.sub_sub] at h₁ h₂
-  have hp : (5*(n : ℤ)^2-27*(n : ℤ)+35)*(5*(n : ℤ)^2-17*(n : ℤ)+13) ≠ 0 := by
+  let x : ℤ := n
+  have hp : (5*x^2-27*x+35)*(5*x^2-17*x+13) ≠ 0 := by
+    dsimp only [x]
     obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n-4, by omega⟩
     push_cast
     ring_nf
     positivity
   apply mul_left_cancel₀ hp
   rw [mul_zero]
-  linear_combination (5*(n : ℤ)^2-27*(n : ℤ)+35) * h₀
-    + (-2*(15*(n : ℤ)^2-66*(n : ℤ)+44)) * h₁
-    + (-355*(5*(n : ℤ)^2-17*(n : ℤ)+13)) * h₂
+  linear_combination (5*x^2-27*x+35) * h₀
+    + (-2*(15*x^2-66*x+44)) * h₁
+    + (-355*(5*x^2-17*x+13)) * h₂
