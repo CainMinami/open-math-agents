@@ -21,8 +21,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a343502.main := by
     omega
   obtain ⟨hp, t⟩ | ⟨-, t⟩ := Nat.prime_mul_iff.1 h2
   · rw [(Nat.divisors_card_eq_one_iff m).1 t, mul_one] at e
-    have hpa := (Nat.prime_of_pow_sub_one_prime (by rintro rfl; omega)
-      (show (2 ^ a - 1).Prime by rwa [← e])).2
+    have hpa := Nat.Prime.of_mersenne (by rwa [mersenne, ← e])
     obtain rfl : a = 2 := by
       have := hpa.two_le
       have := hpa.eq_two_or_odd
