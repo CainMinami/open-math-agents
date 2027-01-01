@@ -324,18 +324,10 @@ lemma stats0 : ∑ D ∈ SA, stat0 (wX D) (wY D) =
   decide +kernel
 
 def stat1 (w h : ℕ) : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ :=
-  ((2 - w) * (2 - h), (3 - w) * (3 - h), (4 - w) * (4 - h), (5 - w) * (5 - h), (6 - w) * (6 - h), 0)
+  ((2 - w) * (2 - h), (3 - w) * (3 - h), (4 - w) * (4 - h), (5 - w) * (5 - h), (6 - w) * (6 - h), (7 - w) * (7 - h))
 
 lemma stats1 : ∑ D ∈ SA, stat1 (wX D) (wY D) =
-    (0, 6, 450, 2872, 8522, 0) := by
-  rw [sa_sum_list, sum_term_dfs]
-  decide +kernel
-
-def stat2 (w h : ℕ) : ℕ × ℕ :=
-  ((7 - w) * (7 - h), 0)
-
-lemma stats2 : ∑ D ∈ SA, stat2 (wX D) (wY D) =
-    (17564, 0) := by
+    (0, 6, 450, 2872, 8522, 17564) := by
   rw [sa_sum_list, sum_term_dfs]
   decide +kernel
 
@@ -383,75 +375,14 @@ theorem quadratic (n : ℕ) (hn : 8 ≤ n) : (a n : ℤ) = 1569 * n ^ 2 - 11252 
   simp
 
 /-- The values below the quadratic range, computed in the kernel. -/
-lemma a_list (n : ℕ) : a n = ((allL 8).map (term (fun w h => (n - w) * (n - h)))).sum := by
-  rw [a_formula']
-  exact sa_sum_list (fun w h => (n - w) * (n - h))
-
-lemma small1 : a 1 = 0 := by
+theorem small : a 1 = 0 ∧ a 2 = 0 ∧ a 3 = 6 ∧ a 4 = 450 ∧ a 5 = 2872 ∧ a 6 = 8522 ∧ a 7 = 17564 := by
   have h := congrArg (fun p => p.2.2.2.2.1) stats0
-  simp only [Prod.fst_sum, Prod.snd_sum, stat0] at h
-  rw [a_formula']
-  exact h
+  have k := stats1
+  simp only [Prod.ext_iff, Prod.fst_sum, Prod.snd_sum, stat0, stat1] at h k
+  simp only [a_formula']
+  exact ⟨h,k⟩
 
-lemma small2 : a 2 = 0 := by
-  have h := congrArg (fun p => p.1) stats1
-  simp only [Prod.fst_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small3 : a 3 = 6 := by
-  have h := congrArg (fun p => p.2.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small4 : a 4 = 450 := by
-  have h := congrArg (fun p => p.2.2.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small5 : a 5 = 2872 := by
-  have h := congrArg (fun p => p.2.2.2.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small6 : a 6 = 8522 := by
-  have h := congrArg (fun p => p.2.2.2.2.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small7 : a 7 = 17564 := by
-  have h := congrArg (fun p => p.1) stats2
-  simp only [Prod.fst_sum, Prod.snd_sum, stat2] at h
-  rw [a_formula']
-  exact h
-
-theorem small : a 1 = 0 ∧ a 2 = 0 ∧ a 3 = 6 ∧ a 4 = 450 ∧ a 5 = 2872 ∧ a 6 = 8522 ∧ a 7 = 17564 :=
-  ⟨small1, small2, small3, small4, small5, small6, small7⟩
-
-theorem a_zero : a 0 = 0 := by
-  rw [a_formula']
-  apply Finset.sum_eq_zero
-  intro D _
-  simp
-
-theorem vals : (a 0 : ℤ) = 0 ∧ (a 1 : ℤ) = 0 ∧ (a 2 : ℤ) = 0 ∧ (a 3 : ℤ) = 6 ∧ (a 4 : ℤ) = 450 ∧ (a 5 : ℤ) = 2872 ∧ (a 6 : ℤ) = 8522 ∧ (a 7 : ℤ) = 17564 ∧ (a 8 : ℤ) = 29834 ∧ (a 9 : ℤ) = 45255 ∧ (a 10 : ℤ) = 63814 ∧ (a 11 : ℤ) = 85511 := by
-  obtain ⟨s1, s2, s3, s4, s5, s6, s7⟩ := small
-  exact ⟨by rw [a_zero]; norm_num,
-    by rw [s1]; norm_num,
-    by rw [s2]; norm_num,
-    by rw [s3]; norm_num,
-    by rw [s4]; norm_num,
-    by rw [s5]; norm_num,
-    by rw [s6]; norm_num,
-    by rw [s7]; norm_num,
-    by rw [quadratic 8 (by norm_num)]; norm_num,
-    by rw [quadratic 9 (by norm_num)]; norm_num,
-    by rw [quadratic 10 (by norm_num)]; norm_num,
-    by rw [quadratic 11 (by norm_num)]; norm_num⟩
+theorem a_zero : a 0 = 0 := by simp [a_formula']
 
 /-- Hardin's empirical quadratic, for n > 7. -/
 theorem quadratic' (n : ℕ) (hn : 7 < n) : (a n : ℤ) = 1569 * n ^ 2 - 11252 * n + 19434 := by
@@ -466,17 +397,19 @@ theorem recurrence (n : ℕ) (hn : 10 < n) :
 open PowerSeries in
 set_option maxHeartbeats 1500000 in
 theorem gf : mk (fun n => (a n : ℤ)) * (1 - X) ^ 3 = X ^ 3 * (6 + 432 * X + 1540 * X ^ 2 + 1250 * X ^ 3 + 164 * X ^ 4 - 164 * X ^ 5 - 77 * X ^ 6 - 13 * X ^ 7) := by
-  have v := vals
+  have v := small
+  have v0 := a_zero
   have t := quadratic
-  generalize a = f at v t ⊢
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11⟩ := v
+  generalize a = f at v v0 t ⊢
+  obtain ⟨v1,v2,v3,v4,v5,v6,v7⟩ := v
   ext (_|_|_|_|_|_|_|_|_|_|_|n) <;>
-    simp (disch := omega) [v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,t,pow_succ,mul_sub,sub_mul,add_mul,mul_add,← mul_assoc,
+    simp (disch := omega) [v0,v1,v2,v3,v4,v5,v6,v7,t,pow_succ,mul_sub,sub_mul,add_mul,mul_add,← mul_assoc,
         coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℤ →+* _),-eq_intCast]
-  ring
+  all_goals ring
 
 end OMA.S_oeis_a187514
 
 open OMA.S_oeis_a187514 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a187514.main :=
   ⟨quadratic', gf, recurrence⟩
+
