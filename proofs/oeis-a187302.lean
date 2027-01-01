@@ -383,79 +383,6 @@ theorem quadratic (n : ℕ) (hn : 12 ≤ n) : (a n : ℤ) = 2776 * n ^ 2 - 19580
   simp
 
 /-- The values below the quadratic range, computed in the kernel. -/
-lemma a_list (n : ℕ) : a n = ((allL 6).map (term (fun w h => (n - w) * (n - h)))).sum := by
-  rw [a_formula']
-  exact sa_sum_list (fun w h => (n - w) * (n - h))
-
-lemma small1 : a 1 = 0 := by
-  have h := congrArg (fun p => p.2.2.2.2.1) stats0
-  simp only [Prod.fst_sum, Prod.snd_sum, stat0] at h
-  rw [a_formula']
-  exact h
-
-lemma small2 : a 2 = 0 := by
-  have h := congrArg (fun p => p.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small3 : a 3 = 108 := by
-  have h := congrArg (fun p => p.2.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small4 : a 4 = 1368 := by
-  have h := congrArg (fun p => p.2.2.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small5 : a 5 = 6264 := by
-  have h := congrArg (fun p => p.2.2.2.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small6 : a 6 = 15596 := by
-  have h := congrArg (fun p => p.2.2.2.2.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
-  rw [a_formula']
-  exact h
-
-lemma small7 : a 7 = 31172 := by
-  have h := congrArg (fun p => p.1) stats2
-  simp only [Prod.fst_sum, Prod.snd_sum, stat2] at h
-  rw [a_formula']
-  exact h
-
-lemma small8 : a 8 = 52256 := by
-  have h := congrArg (fun p => p.2.1) stats2
-  simp only [Prod.fst_sum, Prod.snd_sum, stat2] at h
-  rw [a_formula']
-  exact h
-
-lemma small9 : a 9 = 79634 := by
-  have h := congrArg (fun p => p.2.2.1) stats2
-  simp only [Prod.fst_sum, Prod.snd_sum, stat2] at h
-  rw [a_formula']
-  exact h
-
-lemma small10 : a 10 = 112568 := by
-  have h := congrArg (fun p => p.2.2.2.1) stats2
-  simp only [Prod.fst_sum, Prod.snd_sum, stat2] at h
-  rw [a_formula']
-  exact h
-
-lemma small11 : a 11 = 151266 := by
-  have h := congrArg (fun p => p.2.2.2.2.1) stats2
-  simp only [Prod.fst_sum, Prod.snd_sum, stat2] at h
-  rw [a_formula']
-  exact h
-
-theorem small : a 1 = 0 ∧ a 2 = 0 ∧ a 3 = 108 ∧ a 4 = 1368 ∧ a 5 = 6264 ∧ a 6 = 15596 ∧ a 7 = 31172 ∧ a 8 = 52256 ∧ a 9 = 79634 ∧ a 10 = 112568 ∧ a 11 = 151266 :=
-  ⟨small1, small2, small3, small4, small5, small6, small7, small8, small9, small10, small11⟩
-
 theorem a_zero : a 0 = 0 := by
   rw [a_formula']
   apply Finset.sum_eq_zero
@@ -463,23 +390,21 @@ theorem a_zero : a 0 = 0 := by
   simp
 
 theorem vals : (a 0 : ℤ) = 0 ∧ (a 1 : ℤ) = 0 ∧ (a 2 : ℤ) = 0 ∧ (a 3 : ℤ) = 108 ∧ (a 4 : ℤ) = 1368 ∧ (a 5 : ℤ) = 6264 ∧ (a 6 : ℤ) = 15596 ∧ (a 7 : ℤ) = 31172 ∧ (a 8 : ℤ) = 52256 ∧ (a 9 : ℤ) = 79634 ∧ (a 10 : ℤ) = 112568 ∧ (a 11 : ℤ) = 151266 ∧ (a 12 : ℤ) = 195512 ∧ (a 13 : ℤ) = 245332 ∧ (a 14 : ℤ) = 300704 ∧ (a 15 : ℤ) = 361628 := by
-  obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11⟩ := small
-  exact ⟨by rw [a_zero]; norm_num,
-    by rw [s1]; norm_num,
-    by rw [s2]; norm_num,
-    by rw [s3]; norm_num,
-    by rw [s4]; norm_num,
-    by rw [s5]; norm_num,
-    by rw [s6]; norm_num,
-    by rw [s7]; norm_num,
-    by rw [s8]; norm_num,
-    by rw [s9]; norm_num,
-    by rw [s10]; norm_num,
-    by rw [s11]; norm_num,
-    by rw [quadratic 12 (by norm_num)]; norm_num,
-    by rw [quadratic 13 (by norm_num)]; norm_num,
-    by rw [quadratic 14 (by norm_num)]; norm_num,
-    by rw [quadratic 15 (by norm_num)]; norm_num⟩
+  have x := stats0
+  have y := stats1
+  have z := stats2
+  have e := a_formula'
+  have s0 := a_zero
+  have t := quadratic
+  generalize a = f at e s0 t ⊢
+  generalize SA = U at x y z e
+  simp only [stat0,stat1,stat2,← prod_mk_sum,Prod.mk.injEq] at x y z
+  obtain ⟨_,_,_,_,s1,_⟩ := x
+  obtain ⟨s2,s3,s4,s5,s6,_⟩ := y
+  obtain ⟨s7,s8,s9,s10,s11,_⟩ := z
+  rw [s0,t 12 (by decide),t 13 (by decide),t 14 (by decide),t 15 (by decide)]
+  simp only [e,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11]
+  norm_num
 
 /-- Hardin's empirical quadratic, for n > 11. -/
 theorem quadratic' (n : ℕ) (hn : 11 < n) : (a n : ℤ) = 2776 * n ^ 2 - 19580 * n + 30728 := by
@@ -538,3 +463,5 @@ end OMA.S_oeis_a187302
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a187302.main :=
   OMA.S_oeis_a187302.conjecture
+
+
