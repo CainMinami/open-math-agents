@@ -13,10 +13,10 @@ open PowerSeries OMA.S_oeis_a381365
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a381365.main := by
   intro A ⟨h0, h⟩ n hn
-  generalize bilateralSum A = S at h
-  induction' n with n ih
+  induction' n with n
   · omega
-  have := congrArg (coeff (n + 1)) (show 2 • A + 2 • X + 4 • (X * A) =
+  let S := bilateralSum A
+  have e := congrArg (coeff (n + 1)) (show 2 • (A + X * (1 + A + A)) =
     2 • 1 + 9 • (S + (1 + 2 * X) * (1 + 2 * A) * S ^ 2) by linear_combination (1 + 3 * S) * h)
-  simp only [map_add, map_nsmul] at this
-  cases n <;> simp_all [coeff_X, Int.ModEq] <;> omega
+  simp only [map_add, map_nsmul] at e
+  cases n <;> simp_all [Int.ModEq] <;> omega
