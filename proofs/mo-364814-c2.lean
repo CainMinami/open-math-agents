@@ -1,9 +1,11 @@
 import OMAStatements.S_mo_364814_c2
 
-open OMA.S_mo_364814_c2
-open MvPolynomial
+-- Credit: @bigdegenenergy (two-variable counterexample, PR #425327)
+-- Credit: @mjkang-estrella with Claude Opus 5.6 (corrected formulation)
+-- Source: https://mathoverflow.net/questions/364814
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/5d04ecbb85c1f6f6f4102bf3d0acc9c70661bd2c/proofs/mo-364814-c2.lean
 
-
+open OMA.S_mo_364814_c2 MvPolynomial
 
 noncomputable section
 
@@ -35,20 +37,9 @@ private lemma row1 : rowDer mm 1 = xx • dd 0 + tt • dd 1 := by
 
 private lemma row_repr (D : Der 2) (hD : D ∈ rowModule mm) :
     ∃ a b : RX 2, D = a • rowDer mm 0 + b • rowDer mm 1 := by
-  induction hD using Submodule.span_induction with
-  | mem D h =>
-    obtain ⟨i, rfl⟩ := h
-    fin_cases i
-    · exact ⟨1, 0, by simp⟩
-    · exact ⟨0, 1, by simp⟩
-  | zero => exact ⟨0, 0, by simp⟩
-  | add D E _ _ hD hE =>
-    obtain ⟨a, b, rfl⟩ := hD
-    obtain ⟨c, d, rfl⟩ := hE
-    exact ⟨a + c, b + d, by simp only [add_smul]; abel⟩
-  | smul c D _ hD =>
-    obtain ⟨a, b, rfl⟩ := hD
-    exact ⟨c * a, c * b, by simp [smul_add, mul_smul]⟩
+  unfold rowModule at hD
+  obtain ⟨c, hc⟩ := (Submodule.mem_span_range_iff_exists_fun (RX 2)).mp hD
+  exact ⟨c 0, c 1, by simpa only [Fin.sum_univ_two] using hc.symm⟩
 
 private lemma action (a b p : RX 2) :
     (a • rowDer mm 0 + b • rowDer mm 1) p =
@@ -87,10 +78,6 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_364814_c2.main) := by
       by_contra hnz
       exact (pow_ne_zero k hnz) (by simpa [ff] using hz.symm)
     exact ⟨by simp [action, et, exx], by rw [step, hb, zero_mul]⟩
-  have hmem : rowDer mm 1 ∈ Submodule.span (RX 2)
-      ((C : Set (Der 2)) ∩ (rowModule mm : Set (Der 2))) := by
-    rw [hs]
-    exact Submodule.subset_span ⟨1, rfl⟩
   have hz : ∀ D ∈ Submodule.span (RX 2)
       ((C : Set (Der 2)) ∩ (rowModule mm : Set (Der 2))),
       ee (D xx) = 0 ∧ ff (D xx) = 0 := by
@@ -103,12 +90,11 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_364814_c2.main) := by
     | smul a D _ hD =>
       have hf : ee (dd 0 (D xx)) = 0 := hD.2
       simp [ff, Derivation.leibniz, hD.1, hf]
-  have hf := (hz _ hmem).2
+  rw [hs] at hz
+  have hf := (hz (rowDer mm 1) (Submodule.subset_span ⟨1, rfl⟩)).2
   have hh := step 0 1 xx
   simp [ff, dx] at hh
   change ee (dd 0 (rowDer mm 1 xx)) = 0 at hf
   exact one_ne_zero (hh.symm.trans hf)
 
 end
-
-
