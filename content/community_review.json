@@ -115684,6 +115684,241 @@
     "eltociear"
    ],
    "issue": 268516
+  },
+  "mo-369813": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/369813",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369813.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369813.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268534"
+   ],
+   "reason": "Community review (issue 268534): MathOverflow 369813 asks for a proof that the p-variation of f convolved with phi_k is at most C 2^(k/p) times the L^p norm of f, for p 1. In a comment, Giorgio Metafune gave a complete proof: the variation is bounded by 2^k times the L^1 norm at p = 1 and by twice the sup norm at p = infinity, and Riesz-Thorin interpolation of the difference operator from L^p to l^p gives the factor 2^(k/p). The asker accepted this ('Wonderful! Thanks a lot!'). The Lean statement formalizes exactly this inequality. https://mathoverflow.net/questions/369813 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369813.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369813.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268534
+  },
+  "mo-369902": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/369902",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369902.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369902.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268538"
+   ],
+   "reason": "Community review (issue 268538): MathOverflow 369902 asks whether three inequalities for the Gilbarg-Trudinger boundary supremum of H^1 functions hold without boundary regularity; the Lean statement formalizes only the first (subadditivity). In the comments, Giorgio Metafune answered that all three are true with no assumption on the domain, following from the lattice-ideal properties of H^1: lattice operations are continuous on H^1, and 0 = u = v with v in H^1_0 forces u into H^1_0. Subadditivity follows at once, and the statement's own docstring cites this comment. https://mathoverflow.net/questions/369902 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369902.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369902.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268538
+  },
+  "mo-389701": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/389701",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-389701.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-389701.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268553"
+   ],
+   "reason": "Community review (issue 268553): MathOverflow 389701 asks what is known about the probability that a random graph G(n,1/2) and its complement are both connected. In the comments, Brendan McKay states that this probability is about 1 - n 2^(2-n), very close to 1, and that any book on random graphs has this; James Martin notes that by symmetry the failure probability is exactly twice the probability that G is disconnected, which classically tends to 0. The Lean statement only asserts that the probability tends to 1, which is this known fact. https://mathoverflow.net/questions/389701 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-389701.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-389701.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268553
+  },
+  "mo-380120": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/380120",
+    "https://mathoverflow.net/posts/comments/969600",
+    "https://mathoverflow.net/posts/comments/970360",
+    "https://mathoverflow.net/questions/380120#comment969600_380120",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-380120.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-380120.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268557"
+   ],
+   "reason": "Community review (issue 268557): The MathOverflow question asks whether for a generic smooth curve `C` of genus `g` and nonnegative weights `a_1, ..., a_n` summing to `g + 1`, the divisor `∑ a_i p_i` is non-special for generic marked points `p_1, ..., p_n ∈ C` (Q1), along with a follow-up question Q2 about smaller weights including `∑ b_i = g`. Noam D. Elkies completely resolved Q1 (and the degree-`g` part of Q2) in comment 969600 by specializing to the diagonal `(p, ..., p)` where `(g + 1)p` and `gp` are non-special for non-Weierstrass `p`, and the question author Leo Herr confirmed resolution in comment 970360. Indeed, `statements/mo-380120.lean` formalizes only Q1 and explicitly cites comment 969600 in its own header docstring as already resolving Q1 (while omitting Q2). Source: https://mathoverflow.net/questions/380120 Solving comment by Noam D. Elkies: https://mathoverflow.net/posts/comments/969600 Confirmation comment by question author: https://mathoverflow.net/posts/comments/970360 Verbatim quote from comment 969600: \"I'd think that if ∑_i a_i p_i were special for generic p = (p_1, p_2, ..., p_n) in C^n then it would remain special for any p on the diagonal (p, p, ..., p). But we already know that the resu…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268557
+  },
+  "mo-412556": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/412556",
+    "https://mathoverflow.net/posts/comments/1057258",
+    "https://mathoverflow.net/posts/comments/1057271",
+    "https://mathoverflow.net/posts/comments/1057306",
+    "https://arxiv.org/abs/1101.4195",
+    "https://doi.org/10.1137/S0097539704441629",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268575"
+   ],
+   "reason": "Community review (issue 268575): The MathOverflow post asks whether an elliptope SDP relaxation approximating `max_{x, y ∈ {-1, 1}^n} x^T A y` within a constant factor exists for a general square matrix `A`. The exact construction formalized in `statements/mo-412556.lean`—embedding `A` into the symmetric `2n × 2n` block matrix `blockSym A = [[0, A/2], [A^T/2, 0]]`, optimizing over the `2n × 2n` elliptope, applying Grothendieck's inequality with Krivine's constant `π / (2 ln(1 + √2))`, and shifting by `r I` to make the cost matrix PSD without changing maximizers—was already completely answered verbatim in the MathOverflow comments by Dustin G. Mixon and Dima Pasechnik, and is classical in Alon–Naor (2006) and Pisier's Grothendieck survey (2012, Section 22). Source: https://mathoverflow.net/questions/412556 Block-matrix elliptope comment by Dustin G. Mixon: https://mathoverflow.net/posts/comments/1057258 PSD identity-shift comment by Dustin G. Mixon: https://mathoverflow.net/posts/comments/1057271 Pisier survey reference comment by Dima Pasechnik: https://mathoverflow.net/posts/comments/1057306 Pisier (2012), Bull. Amer. Math. Soc. 49, 237–323: https://arxiv.org/abs/1101.4195 Alon and Naor (2006), SIAM J. Comput. 35…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268575
+  },
+  "mo-452617": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/452617",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-452617.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-452617.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268616"
+   ],
+   "reason": "Community review (issue 268616): MathOverflow 452617 asks (a) whether every affine variety lies in a hypersurface of degree at most the sum of its component degrees, and (b) a variant that also avoids a given Z; the Lean statement formalizes only (a), allowing W over the algebraic closure and reducible. In the comments, Mohan explained that a generic projection of a d-dimensional irreducible component to affine (d+1)-space gives a hypersurface of the same degree, Zach Teitler noted that taking the union over components handles reducible V, and the asker accepted this once reducible hypersurfaces are allowed. The formalized part is therefore already settled. https://mathoverflow.net/questions/452617 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-452617.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-452617.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268616
+  },
+  "mo-500282": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/500282",
+    "https://arxiv.org/abs/2607.24247",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-500282.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-500282.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268684"
+   ],
+   "reason": "Community review (issue 268684): The affine Weyl group length-additivity problem asked in MO 500282 was already settled before the Lean submission: Dave Benson updated the MathOverflow post in September 2025 noting Matthew Dyer's affirmative solution, and David J. Benson and Kay Jin Lim published the complete proof for type A_tilde_{n-1} in July 2026. Source: https://mathoverflow.net/questions/500282 Preprint: https://arxiv.org/abs/2607.24247 Verbatim evidence: - Dave Benson's update on MO 500282 states: 'It turns out that the answer to my Question is \"Yes\" for any affine Weyl group. Matthew Dyer has shown me an argument in terms of the finite state automaton described in Section 4.8 of the book of Bjorner and Brenti... when there's a preprint I'll point to it here (joint project with Kay Jin Lim).' - In Benson and Lim, 'Simple modules for affine nilCoxeter algebras' (July 2026, https://arxiv.org/abs/2607.24247 ), Theorem 1.4 (proved as Theorem 2.22) states verbatim: 'Given w and w' in W(A_tilde_{n-1}), there exists w'' such that the length of w w'' w' is the sum of the lengths of w, w'' and w'.' - Both statements/mo-500282.lean and proofs/mo-500282.lean acknowledge in their headers that Benson's update already re…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268684
+  },
+  "mo-85607": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/85607",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-85607.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-85607.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268691"
+   ],
+   "reason": "Community review (issue 268691): The question https://mathoverflow.net/questions/85607 already proves that the order of the inertia group is e[B-bar:A-bar]_i ('Since phi is onto we have (G_P:T_P)=[B-bar:A-bar]_s ... the formula holds'), and comment 220243 confirms: 'you're correct, in general the order of inertia is e times the inseparable degree of the residue extension'. The Lean `main` states exactly `Nat.card (P.inertia (L ≃ₐ[K] L)) = P.ramificationIdx A * Field.finInsepDegree (A ⧸ p) (B ⧸ P)` plus the separability iff, which is a settled textbook formula (Serre, Corps Locaux I section 7). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-85607.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-85607.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268691
+  },
+  "mo-256923": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/256923",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-256923.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-256923.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268766"
+   ],
+   "reason": "Community review (issue 268766): The question https://mathoverflow.net/questions/256923 asks why the descended sheaf ((id_X x q)_* E)^G is locally free, and comment 633225 answers it with descent: 'any coherent sheaf F on Y such that p^*F is locally free is itself locally free. See e.g. SGA I, Exp. 8, Prop. 1.10.' Comment 1020604 states the affine version. The Lean `main` is exactly that affine version: for faithfully flat `R → S`, `(FinitePresentation R M ∧ Flat R M) ↔ (FinitePresentation S (S ⊗[R] M) ∧ Flat S (S ⊗[R] M))`, which is classical descent theory. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-256923.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-256923.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268766
+  },
+  "mo-286063": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/286063",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-286063.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-286063.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268780"
+   ],
+   "reason": "Community review (issue 268780): The question https://mathoverflow.net/questions/286063 asks for the easiest explicit counterexamples to Serre-Lang over non-algebraically closed k. Comment 711090 gives one directly: for finite separable k'/k, 'A x_{Spec(k)} Spec(k') - A is a finite etale morphism ... But A x_{Spec(k)} Spec(k') has no k-points because there are no maps Spec(k) - Spec(k')'. The Lean `main` instantiates exactly this with `Spec ℂ → Spec ℝ`: `IsFinite`, `Etale`, `ConnectedSpace (Spec ℂ)` and `IsEmpty (Spec ℝ ⟶ Spec ℂ)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-286063.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-286063.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268780
+  },
+  "mo-224312": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/224312",
+    "https://mathoverflow.net/posts/224312/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-224312.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-224312.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268786"
+   ],
+   "reason": "Community review (issue 268786): The closed nucleus morphism `p ↦ (q ↦ p ∨ q)` formalized in statements/mo-224312.lean is a textbook construction (Johnstone, Sketches of an Elephant) and was already explicitly provided in the comments on the MathOverflow thread in November 2015. Source: https://mathoverflow.net/questions/224312 Comments: https://mathoverflow.net/posts/224312/comments Verbatim evidence: - Comment 1 by Todd Trimble (23 Nov 2015): 'one morphism you may be interested in can be described as taking u \\in \\Omega to the operator u \\vee -, the so-called closed nucleus attached to u. (This definition can be internalized.) This gives an internal frame map, but off the bat I don't think it would preserve Heyting implication.' - Comment 2 (23 Nov 2015) resolves the internal Heyting homomorphism question ('The first morphism you mentioned preserves implication iff the topos is Boolean'), and the author confirmed in comment 5 (24 Nov 2015): 'I found the morphisms that you mentioned in the Elephant.' - `OMA.S_mo_224312.main` only constructs Todd Trimble's bare morphism `j : Ω ⟶ N` satisfying `(repr X (p ≫ j)).op f q = (f ≫ p) ⊔ q` via the Yoneda equivalence, without even addressing Heyting-implication preservatio…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268786
+  },
+  "mo-236244": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/236244",
+    "https://mathoverflow.net/posts/236244/comments",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-236244.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-236244.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268792"
+   ],
+   "reason": "Community review (issue 268792): The base-b digit expansion of a rational number formalized in statements/mo-236244.lean is elementary classical mathematics already present in Mathlib and was directly given in the first comment on the MathOverflow thread in April 2016. Source: https://mathoverflow.net/questions/236244 Comments: https://mathoverflow.net/posts/236244/comments Verbatim evidence: - Comment 1 by KConrad (14 Apr 2016) directly answers the question with base-b expansions: 'Try the usual decimal expansion, for instance. Or base 2. And so on. There is no canonical base to use.' - In comments 2 and 4, the author clarified they hoped to interpret factors in the product formula `\\prod_v |x|_v = 1` as pole orders of a Laurent expansion at infinity, which KConrad (comment 3) and Lior Silberman (comment 5: 'the place at infinity does not arise from a valuation. There is an absolute value and a completion, but no additive valuation') also addressed. - `OMA.S_mo_236244.main` only restates the standard base-`b` digit series and truncation bound for `Int.fract (q : ℝ)`, proved in three lines directly from Mathlib's `Real.hasSum_ofDigitsTerm_digits`, `Real.sum_ofDigitsTerm_digits_le`, and `Real.le_sum_ofDigitsTerm_di…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268792
+  },
+  "mo-301594": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/301594",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-301594.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-301594.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268798"
+   ],
+   "reason": "Community review (issue 268798): The question https://mathoverflow.net/questions/301594 asks whether G_a-invariance of res_a(D) for all a implies that D is G-invariant. Comment 750859 answers: 'It is not true. For example multiplication by a non-constant function is G_a-invariant for every a because it factors through the quotient by m_a'. The Lean `main` exhibits exactly that: `D = LinearMap.mulLeft ℂ X` on `ℂ[X]` with G = G_a acting by translation, whose restrictions are stabilizer-invariant but which does not commute with translations. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-301594.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-301594.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268798
+  },
+  "mo-351559": {
+   "date": "2027-01-01",
+   "evidence": [
+    "https://mathoverflow.net/questions/351559",
+    "https://mathoverflow.net/posts/351559/comments",
+    "https://en.wikipedia.org/wiki/Skeleton_",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-351559.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-351559.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268854"
+   ],
+   "reason": "Community review (issue 268854): The MathOverflow post asks a basic category-theory terminology question ('What's that called in category theory language? ... Does that operation make sense in category theory? And what's it called?') that was immediately answered in the comments, and the symmetric monoidal skeleton construction formalized in statements/mo-351559.lean is standard textbook material already implemented in Mathlib. Source: https://mathoverflow.net/questions/351559 Comments: https://mathoverflow.net/posts/351559/comments Reference linked in comment 2: https://en.wikipedia.org/wiki/Skeleton_(category_theory) Verbatim evidence: - Comment 1 by lambda (30 Jan 2020): 'This is called the skeleton. It is not the same as the strictification.' - Comment 2 by Matt Feller (30 Jan 2020) links https://en.wikipedia.org/wiki/Skeleton_(category_theory) - `proofs/mo-351559.lean` proves `OMA.S_mo_351559.main` in 7 lines directly from existing Mathlib lemmas (`skeletonEquivalence`, `BraidedCategory.ofFullyFaithful`, `SymmetricCategory.ofFaithful`, `skeleton_skeletal`, and `Skeleton.toSkeleton_tensorObj`). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-351559.lean Proof: https://github…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268854
   }
  },
  "checked": {
