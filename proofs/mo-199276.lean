@@ -2,64 +2,56 @@ import OMAStatements.S_mo_199276
 
 open OMA.S_mo_199276
 
-private def shift {R : Type} [CommRing R] {n : ℕ} :
-    (Fin (n+1) → R) →ₗ[R] (Fin (n+1) → R) where
-  toFun v := Fin.cases 0 (fun i => v i.castSucc)
-  map_add' v w := by ext i; refine Fin.cases ?_ (fun j => ?_) i <;> simp
-  map_smul' c v := by ext i; refine Fin.cases ?_ (fun j => ?_) i <;> simp
-
 theorem OMA.solution : type_of% @OMA.S_mo_199276.main := by
+  classical
   intro R _ n a
-  rw [← Matrix.mulVec_surjective_iff_isUnit]
+  let A := hankel n a
+  change IsUnit A ↔ _
   constructor
   · intro h
-    exact ⟨h _, h _⟩
-  rintro ⟨hx, hy⟩
-  let H := hankel n a
-  let S := LinearMap.range H.mulVecLin
-  have h0 : Pi.single 0 (1:R) ∈ S := hx
-  have hb : (fun i : Fin (n+1) => a i.val) ∈ S := hy
-  have hcol (j : Fin (n+1)) : H.col j ∈ S := by
-    change _ ∈ LinearMap.range H.mulVecLin
-    rw [Matrix.range_mulVecLin]
-    exact Submodule.subset_span ⟨j,rfl⟩
-  have hscol (j : Fin (n+1)) : shift (H.col j) ∈ S := by
-    let v : Fin (n+1) → R := fun i => a (i.val + j.val)
-    have hv : v ∈ S := by
-      cases j using Fin.cases with
-      | zero => simpa [v] using hb
-      | succ j =>
-        convert hcol j.castSucc using 1
-        funext i
-        simp [v,H,Matrix.col,hankel,Nat.add_assoc]
-    have heq : shift (H.col j) = v - a j.val • Pi.single 0 1 := by
-      funext i
-      cases i using Fin.cases with
-      | zero => simp [shift, v]
-      | succ i => simp [shift, v, H, Matrix.col, hankel, Nat.add_right_comm, Nat.add_comm, Nat.add_assoc]
-    rw [heq]
-    exact S.sub_mem hv (S.smul_mem _ h0)
-  have hs (v : Fin (n+1) → R) (hv : v ∈ S) : shift v ∈ S := by
-    change v ∈ LinearMap.range H.mulVecLin at hv
-    rw [Matrix.range_mulVecLin] at hv
-    induction hv using Submodule.span_induction with
-    | mem v hv => obtain ⟨j,rfl⟩ := hv; exact hscol j
-    | zero => simpa using S.zero_mem
-    | add x y _ _ hx hy => simpa using S.add_mem hx hy
-    | smul c x _ hx => simpa using S.smul_mem c hx
-  have hsingle (j : Fin (n+1)) : Pi.single j (1:R) ∈ S := by
-    induction j using Fin.induction with
-    | zero => exact h0
-    | succ j hj =>
-      convert hs _ hj using 1
-      funext i
-      cases i using Fin.cases with
-      | zero => simp [shift, Pi.single_apply]
-      | succ i => simp [shift, Pi.single_apply]
-  intro w
-  have hall : (∑ j, w j • Pi.single j (1:R)) ∈ S :=
-    S.sum_mem (fun j _ => S.smul_mem _ (hsingle j))
-  have heq : (∑ j, w j • Pi.single j (1:R)) = w := by
-    ext i
-    simp [Finset.sum_apply, Pi.single_apply]
-  rwa [heq] at hall
+    have hs := Matrix.mulVec_surjective_iff_isUnit.mpr h
+    exact ⟨hs _, hs _⟩
+  · rintro ⟨⟨x, hx⟩, ⟨y, hy⟩⟩
+    change A.mulVec x = _ at hx
+    change A.mulVec y = _ at hy
+    -- Shift a preimage one column left and use y to supply its missing term.
+    have hshift (w : Fin (n + 1) → R) (i : Fin n) :
+        (A.mulVec (Fin.snoc (fun j => w j.succ) 0 + w 0 • y)) i.succ =
+          (A.mulVec w) i.castSucc := by
+      rw [Matrix.mulVec_add, Matrix.mulVec_smul, hy]
+      simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+      change (∑ j, a (i.succ.val + j.val + 1) * (Fin.snoc (fun j : Fin n => w j.succ) (0 : R) : Fin (n + 1) → R) j) +
+        w 0 * a i.succ.val = ∑ j, a (i.castSucc.val + j.val + 1) * w j
+      rw [Fin.sum_univ_castSucc, Fin.sum_univ_succ]
+      simp only [Fin.snoc_castSucc, Fin.snoc_last, Fin.val_succ, Fin.val_castSucc, Fin.val_zero,
+        mul_zero, add_zero]
+      rw [add_comm, mul_comm (w 0)]
+      congr 1
+      exact Finset.sum_congr rfl (fun j _ => by congr 2; omega)
+    have hb (j : Fin (n + 1)) : ∃ w, A.mulVec w = Pi.single j 1 := by
+      induction j using Fin.induction with
+      | zero => exact ⟨x, hx⟩
+      | succ j ih =>
+        obtain ⟨w, hw⟩ := ih
+        let v : Fin (n + 1) → R := Fin.snoc (fun i => w i.succ) 0 + w 0 • y
+        refine ⟨v - (A.mulVec v 0) • x, ?_⟩
+        rw [sub_eq_add_neg, ← neg_smul, Matrix.mulVec_add, Matrix.mulVec_smul, hx]
+        ext i
+        refine Fin.cases ?_ (fun k => ?_) i
+        · simp
+        · have hv := hshift w k
+          change (A.mulVec v) k.succ = _ at hv
+          rw [hw] at hv
+          rw [Pi.add_apply, hv]
+          by_cases h : k = j
+          · subst k
+            simp
+          · simp [Pi.single_eq_of_ne,
+              show k.castSucc ≠ j.castSucc from fun h' => h (Fin.castSucc_injective _ h'),
+              show k.succ ≠ j.succ from fun h' => h (Fin.succ_injective _ h')]
+    choose col hcol using hb
+    let B : Matrix (Fin (n + 1)) (Fin (n + 1)) R := fun i j => col j i
+    apply isUnit_iff_exists_inv.mpr
+    refine ⟨B, Matrix.ext_of_mulVec_single (fun j => ?_)⟩
+    rw [← Matrix.mulVec_mulVec, Matrix.one_mulVec, Matrix.mulVec_single_one]
+    exact hcol j

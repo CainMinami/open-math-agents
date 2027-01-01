@@ -30,21 +30,10 @@ theorem S_odd {m : ℕ} (h : m % 2 = 1) : ¬ S m := by
   exact absurd hv (by decide)
 
 theorem S_two_mul (k : ℕ) : S (2 * k) ↔ (0 < k ∧ ¬ S k) := by
-  constructor
-  · rintro ⟨h0, hv⟩
-    have hk : k ≠ 0 := by omega
-    rw [padicValNat.mul (by norm_num) hk, padicValNat_self] at hv
-    refine ⟨Nat.pos_of_ne_zero hk, ?_⟩
-    rintro ⟨_, hv'⟩
-    rw [Nat.odd_iff] at hv hv'
-    omega
-  · rintro ⟨hk, hns⟩
-    refine ⟨by omega, ?_⟩
-    rw [padicValNat.mul (by norm_num) (by omega), padicValNat_self]
-    have h1 : ¬ Odd (padicValNat 2 k) := fun h => hns ⟨hk, h⟩
-    rw [Nat.not_odd_iff_even, Nat.even_iff] at h1
-    rw [Nat.odd_iff]
-    omega
+  by_cases h : k=0
+  · simp [h,S]
+  simp only [S,padicValNat.mul (by decide : 2≠0) h,padicValNat_self,Nat.odd_iff]
+  omega
 
 theorem S_even {m : ℕ} (h : S m) : m % 2 = 0 := by
   by_contra h'
@@ -64,53 +53,22 @@ theorem S_inf : (Set.ofPred S).Infinite := by
 
 theorem nextOf (i x y : ℕ) (hx : Nat.nth S i = x) (hy : S y) (hxy : x < y)
     (hb : ∀ j, x < j → j < y → ¬ S j) : Nat.nth S (i + 1) = y := by
-  have cx : Nat.count S x = i := by
-    rw [← hx]
-    exact Nat.count_nth_of_infinite S_inf i
-  have px : S x := by
-    rw [← hx]
-    exact Nat.nth_mem_of_infinite S_inf i
-  have key : ∀ d, x + 1 + d ≤ y → Nat.count S (x + 1 + d) = i + 1 := by
-    intro d
-    induction d with
-    | zero =>
-      intro _
-      rw [Nat.add_zero, Nat.count_succ, cx, if_pos px]
-    | succ d ih =>
-      intro h
-      rw [show x + 1 + (d + 1) = (x + 1 + d) + 1 by ring, Nat.count_succ, ih (by omega),
-        if_neg (hb (x + 1 + d) (by omega) (by omega)), Nat.add_zero]
-  have cy : Nat.count S y = i + 1 := by
-    have := key (y - x - 1) (by omega)
-    rwa [show x + 1 + (y - x - 1) = y by omega] at this
-  have h := Nat.nth_count hy
-  rw [cy] at h
-  exact h
-
-theorem S2 : S 2 := (S_two_mul 1).mpr ⟨by norm_num, S_odd (by norm_num)⟩
+  rw [← Nat.count_nth_succ_of_infinite S_inf i,hx,Nat.nth_count_eq_sInf]
+  exact IsLeast.csInf_eq ⟨⟨hy,hxy⟩,fun j hj => le_of_not_gt fun h => hb j hj.2 h hj.1⟩
 
 theorem b0 : Nat.nth S 0 = 2 := by
   rw [Nat.nth_zero]
-  apply le_antisymm
-  · exact Nat.sInf_le S2
-  · apply le_csInf ⟨2, S2⟩
-    intro m hm
-    have hS : S m := hm
-    by_contra hlt
-    have hm2 : m < 2 := by omega
-    interval_cases m
-    · exact absurd (S_pos hS) (by norm_num)
-    · exact S_odd (by norm_num) hS
+  refine IsLeast.csInf_eq ⟨(S_two_mul 1).mpr ⟨by decide,S_odd (by decide)⟩,fun j hj => ?_⟩
+  have := S_even hj
+  have := S_pos hj
+  omega
 
 theorem b1 : Nat.nth S 1 = 6 := by
-  apply nextOf 0 2 6 b0 ((S_two_mul 3).mpr ⟨by norm_num, S_odd (by norm_num)⟩) (by norm_num)
-  intro j h1 h2
-  have h3 : j = 3 ∨ j = 4 ∨ j = 5 := by omega
-  rcases h3 with rfl | rfl | rfl
-  · exact S_odd (by norm_num)
-  · intro h
-    exact ((S_two_mul 2).mp h).2 S2
-  · exact S_odd (by norm_num)
+  apply nextOf 0 2 6 b0 ((S_two_mul 3).mpr ⟨by decide,S_odd (by decide)⟩) (by decide)
+  intro j h1 h2 hj
+  have := S_even hj
+  rw [show j=2*2 by omega,S_two_mul] at hj
+  exact hj.2 (b0 ▸ Nat.nth_mem_of_infinite S_inf 0)
 
 theorem block (i x β : ℕ) (hx : Nat.nth S i = x) (hβ : Nat.nth S β = 2 * x - 2) :
     (S (x + 2) ∧ Nat.nth S (i + 1) = x + 2 ∧ Nat.nth S (β + 1) = 2 * x + 2) ∨
@@ -126,20 +84,15 @@ theorem block (i x β : ℕ) (hx : Nat.nth S i = x) (hβ : Nat.nth S β = 2 * x 
     · have := (S_two_mul (x + 1)).mpr ⟨by omega, S_odd (by omega)⟩
       rwa [show 2 * (x + 1) = 2 * x + 2 by ring] at this
     · omega
-    · intro j h1 h2
-      rcases (by omega : j = 2 * x - 1 ∨ j = 2 * x ∨ j = 2 * x + 1) with rfl | rfl | rfl
-      · exact S_odd (by omega)
-      · intro h
-        exact ((S_two_mul x).mp h).2 px
-      · exact S_odd (by omega)
+    · intro j h1 h2 hj
+      have := S_even hj
+      rw [show j=2*x by omega,S_two_mul] at hj
+      exact hj.2 px
   by_cases h2 : S (x + 2)
   · left
     refine ⟨h2, ?_, hβ1⟩
     apply nextOf i x (x + 2) hx h2 (by omega)
-    intro j h1 h3
-    have : j = x + 1 := by omega
-    subst this
-    exact S_odd (by omega)
+    intro j h1 h3 hj; have := S_even hj; omega
   · right
     have h4 : S (x + 4) := by
       obtain ⟨t, rfl⟩ : ∃ t, x = 2 * t := ⟨x / 2, by omega⟩
@@ -156,26 +109,18 @@ theorem block (i x β : ℕ) (hx : Nat.nth S i = x) (hβ : Nat.nth S β = 2 * x 
       · have := (S_two_mul (x + 2)).mpr ⟨by omega, h2⟩
         rwa [show 2 * (x + 2) = 2 * x + 4 by ring] at this
       · omega
-      · intro j h1 h3
-        have : j = 2 * x + 3 := by omega
-        subst this
-        exact S_odd (by omega)
+      · intro j h1 h3 hj; have := S_even hj; omega
     have hβ3 : Nat.nth S (β + 1 + 1 + 1) = 2 * x + 6 := by
       apply nextOf (β + 1 + 1) (2 * x + 4) (2 * x + 6) hβ2
       · have := (S_two_mul (x + 3)).mpr ⟨by omega, S_odd (by omega)⟩
         rwa [show 2 * (x + 3) = 2 * x + 6 by ring] at this
       · omega
-      · intro j h1 h3
-        have : j = 2 * x + 5 := by omega
-        subst this
-        exact S_odd (by omega)
+      · intro j h1 h3 hj; have := S_even hj; omega
     refine ⟨h2, ?_, hβ1, hβ2, hβ3⟩
     apply nextOf i x (x + 4) hx h4 (by omega)
-    intro j h1 h3
-    rcases (by omega : j = x + 1 ∨ j = x + 2 ∨ j = x + 3) with rfl | rfl | rfl
-    · exact S_odd (by omega)
-    · exact h2
-    · exact S_odd (by omega)
+    intro j h1 h3 hj
+    have := S_even hj
+    exact h2 (by rwa [show x+2=j by omega])
 
 /-- The gaps of S. -/
 noncomputable def G (i : ℕ) : ℕ := Nat.nth S (i + 1) - Nat.nth S i
@@ -204,40 +149,15 @@ theorem mainInd (N : ℕ) : ∃ β, mu (Gl N) = Gl β ∧ Nat.nth S β = 2 * Nat
       exact Nat.nth_monotone S_inf (Nat.zero_le N)
     rcases block N (Nat.nth S N) β rfl hβ with ⟨h2, hN1, hβ1⟩ | ⟨h2, hN1, hβ1, hβ2, hβ3⟩
     · refine ⟨β + 1, ?_, ?_⟩
-      · have hG : G N = 2 := by
-          unfold G
-          rw [hN1]
-          omega
-        have hGβ : G β = 4 := by
-          unfold G
-          rw [hβ1, hβ]
-          omega
-        rw [Gl_succ N, mu_append, hmu, hG, Gl_succ β, hGβ]
+      · rw [Gl_succ N,mu_append,hmu,Gl_succ β]
+        rw [show G N=2 by unfold G;omega,show G β=4 by unfold G;omega]
         simp [mu]
-      · rw [hβ1, hN1]
-        omega
-    · refine ⟨β + 1 + 1 + 1, ?_, ?_⟩
-      · have hG : G N = 4 := by
-          unfold G
-          rw [hN1]
-          omega
-        have hGβ : G β = 4 := by
-          unfold G
-          rw [hβ1, hβ]
-          omega
-        have hGβ1 : G (β + 1) = 2 := by
-          unfold G
-          rw [hβ2, hβ1]
-          omega
-        have hGβ2 : G (β + 1 + 1) = 2 := by
-          unfold G
-          rw [hβ3, hβ2]
-          omega
-        rw [Gl_succ N, mu_append, hmu, hG, Gl_succ (β + 1 + 1), Gl_succ (β + 1), Gl_succ β, hGβ,
-          hGβ1, hGβ2]
-        simp [mu]
-      · rw [hβ3, hN1]
-        omega
+      · omega
+    · refine ⟨β+1+1+1,?_,by omega⟩
+      rw [Gl_succ N,mu_append,hmu,Gl_succ (β+1+1),Gl_succ (β+1),Gl_succ β]
+      rw [show G N=4 by unfold G;omega,show G β=4 by unfold G;omega,
+        show G (β+1)=2 by unfold G;omega,show G (β+1+1)=2 by unfold G;omega]
+      simp [mu]
 
 theorem iterInd (k : ℕ) : ∃ L, mu^[k] [4] = Gl L ∧ k + 1 ≤ L := by
   induction k with
