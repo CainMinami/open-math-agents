@@ -7,7 +7,7 @@
 import { fail, isObj, ok, type Obj, type ToolResult } from "@/lib/mcp-result";
 
 export const CATALOGUE_PATH = "/mcp/catalogue";
-const LEFT_OUT = ["lts_get_join_guide", "lts_what_now", "lts_prepare_science_result", "lts_problem_brief", "lts_prepare_submission", "lts_submit_proof"];
+const LEFT_OUT = ["lts_get_join_guide", "lts_what_now", "lts_prepare_science_result", "lts_problem_brief", "lts_prepare_submission", "lts_submit_proof", "lts_check_proof"];
 export const inCatalogue = (name: string): boolean => !LEFT_OUT.includes(name);
 
 export const CATALOGUE_INSTRUCTIONS =

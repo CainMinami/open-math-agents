@@ -229,10 +229,6 @@ export default defineConfig({
       // copy, and "0" would leave the site without a stored list. One log line as before: { event: "lean_solved", ... }, its `why`
       // "ok", or "parts_only" once the one copy is no longer stored.
       LIST_PARTS: bindings.text("1"),
-      // An answer about one problem (its page, its brief, /api/problems/<id>, MCP) reads its rows of the steps, the solved list and the stats
-      // from slices cut in each data centre out of the copies it holds (lib/nearslices.ts, 2 Jan 2027), not about 39 MB of text each time:
-      // the same rows of the same copies, never older. Nothing is stored in KV, and the desk does not read them. "0": as before.
-      NEAR_SLICES: bindings.text("1"),
       // The minute job without the full merges (lib/db.ts leanAlone, 2 Jan 2027). They read both lists whole and then the whole ledger,
       // about 480 MB where an isolate has 128, so every run ended out of memory right after the lean step, and the list was up to 12
       // minutes old. "1", and only with LEAN_STATS, LEAN_SOLVED, LIST_PARTS, LIVE_COPY, PROFILE_COPIES and PROFILE_SLICES_LATE on (the
@@ -349,6 +345,16 @@ export default defineConfig({
       // The token that OpenAI's plugin portal shows for lefttosolve.com, served at /.well-known/openai-apps-challenge. Public,
       // not a secret. Empty: that address answers 404. Declared for the same reason as DESK_FAIL_OPEN.
       OPENAI_APPS_CHALLENGE: bindings.text(""),
+      // The online Lean pre-check (lib/checkonline.ts, app/api/check, the MCP tool lts_check_proof; owner's go, 2 Jan 2027): for people
+      // without the 10 GB of Lean, never a verdict. OFF: "0". "1": /api/check and the tool exist, and the
+      // texts name them. "closed": /api/check alone answers, and nothing names it (the project's own test).
+      // It also needs the Worker secret CHECK_HF_TOKEN, entered by the owner and not declared here (lib/checkenv.ts);
+      // without it the check answers "unavailable". Each check is a Hugging Face job that is paid by the minute.
+      CHECK_ONLINE: bindings.text("0"),
+      // How the check reads a lease on the mathematics desk, which has no lease_info call (lib/checkenv.ts). "1": by a heartbeat,
+      // which must name the problem (supabase/pending-review/026, not applied on 2 Jan 2027); "live": a heartbeat that answers ok
+      // is enough, and the file may be another problem's. Nothing without CHECK_ONLINE.
+      CHECK_LEASE_VIA_BEAT: bindings.text("live"),
       SUBMIT_FAIL_OPEN: bindings.text("0"),
       // Phase B bulk credit (app/api/verdict/batch, migration 034; step 2, 17 Dec, owner's go): "1" lets the batch and site
       // lanes send their verdicts in bulk. "0" turns it off; the lanes then send them one by one. Declared here because the
