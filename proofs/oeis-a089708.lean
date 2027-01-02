@@ -111,36 +111,18 @@ noncomputable def weight : ℕ → ℝ → ℝ
   | 0, _ => 1
   | r + 1, x => weight r (x - 1) / (x * (r + 1 : ℕ))
 
-private lemma weight_bounds (r : ℕ) (x : ℝ) (hx : r ≤ x) :
-    0 ≤ weight r x ∧ weight r x ≤ 1 := by
-  induction r generalizing x with
-  | zero => simp [weight]
-  | succ r ih =>
-    push_cast at hx
-    obtain ⟨hlo, hhi⟩ := ih (x-1) (by linarith)
-    have hr : 0 ≤ (r : ℝ) := by positivity
-    have hx' : 1 ≤ x := by linarith
-    rw [weight]
-    push_cast
-    constructor
-    · positivity
-    · apply (div_le_iff₀ (by positivity : 0 < x * ((r : ℝ)+1))).mpr
-      nlinarith [mul_nonneg (show 0 ≤ x by linarith) hr]
-
 private lemma weight_limit (r : ℕ) :
     Tendsto (fun n : ℕ => weight (r+1) n) atTop (𝓝 0) := by
-  apply squeeze_zero' _ _ tendsto_one_div_atTop_nhds_zero_nat
-  · filter_upwards [eventually_ge_atTop (r+1)] with n hn
-    exact (weight_bounds (r+1) n (by exact_mod_cast hn)).1
-  · filter_upwards [eventually_ge_atTop (r+1)] with n hn
-    have hx : (r : ℝ) + 1 ≤ n := by exact_mod_cast hn
-    have hr : 0 ≤ (r : ℝ) := by positivity
-    have hn' : 0 < (n : ℝ) := by linarith
-    have hu := (weight_bounds r ((n : ℝ)-1) (by linarith)).2
-    rw [weight]
-    push_cast
-    apply (div_le_div_iff₀ (by positivity) hn').mpr
-    nlinarith [mul_le_mul_of_nonneg_right hu hn'.le, mul_nonneg hn'.le hr]
+  suffices h : Tendsto (weight (r+1)) atTop (𝓝 0) from
+    h.comp tendsto_natCast_atTop_atTop
+  induction r with
+  | zero =>
+    simpa [weight] using (show Tendsto (fun x : ℝ => x⁻¹) atTop (𝓝 0) from tendsto_inv_atTop_zero)
+  | succ r ih =>
+    have t : Tendsto (fun x : ℝ => x-1) atTop atTop := by
+      simpa [sub_eq_add_neg] using tendsto_atTop_add_const_right atTop (-1 : ℝ) (show Tendsto (fun x : ℝ => x) atTop atTop from tendsto_id)
+    exact (ih.comp t).div_atTop ((show Tendsto (fun x : ℝ => x) atTop atTop from tendsto_id).atTop_mul_const
+      (by positivity : 0 < ((r+1+1 : ℕ) : ℝ)))
 
 private lemma weight_shift (r : ℕ) (x : ℝ) (hx : (r : ℝ) < x) :
     weight r (x-1) * (x-r) = weight r x * x := by
@@ -205,17 +187,13 @@ private lemma normalized_limit (u : ℕ → ℝ) (u3 : u 3 = 1/6) (u4 : u 4 = 1/
   have anti : Antitone v := by
     apply antitone_nat_of_succ_le
     intro j
-    have e := rec (j+3) (by omega)
     have lo := (bounds j).1
-    have hp : 0 ≤ u (j+3) / (((j+3:ℕ):ℝ)+1) / (((j+3:ℕ):ℝ)+2) := by positivity
-    rw [← div_mul_eq_div_div] at hp
     change u (j+5) ≤ u (j+4)
-    linarith
-  have lower (j : ℕ) : 1/8 ≤ v j := by
-    have h := (bounds j).2.2.1
-    have hp : 0 ≤ 1/(6*((j:ℝ)+4)) := by positivity
-    dsimp [v]
-    linarith
+    apply sub_nonneg.mp
+    rw [rec (j+3) (by omega)]
+    positivity
+  have lower (j : ℕ) : 1/8 ≤ v j :=
+    le_trans (le_add_of_nonneg_right (by positivity)) (bounds j).2.2.1
   let c := ⨅ j, v j
   have lim : Tendsto v atTop (𝓝 c) := tendsto_atTop_ciInf anti
     ⟨1/8, by rintro _ ⟨j,rfl⟩; exact lower j⟩
@@ -337,63 +315,32 @@ private lemma shift_identity (w : ℕ → ℝ → ℝ) (w0 : ∀ x, w 0 x = 1)
   norm_num [approx,Finset.sum_range_succ,w0] at h0 h1 h2 h3 h4 ⊢
   linear_combination h0 + 2*h1 + 5*h2 + 16*h3 + 65*h4
 
-private lemma fifth_weight (w : ℕ → ℝ → ℝ) (w0 : ∀ x, w 0 x = 1)
+private lemma estimates (w : ℕ → ℝ → ℝ) (w0 : ∀ x, w 0 x = 1)
     (ws : ∀ (r : ℕ) (x : ℝ), w (r+1) x = w r (x-1) / (x * (r+1 : ℕ)))
-    (x : ℝ) (hx : 10 ≤ x) : 0 ≤ w 5 x ∧ w 5 x ≤ 1 / x^5 := by
-  have val : w 5 x = 1 / (120 * x * (x-1) * (x-2) * (x-3) * (x-4)) := by
-    norm_num [ws,w0,sub_sub]
-    field_simp [show x ≠ 0 by linarith, show x-1 ≠ 0 by linarith, show x-2 ≠ 0 by linarith, show x-3 ≠ 0 by linarith, show x-4 ≠ 0 by linarith]; ring
+    (x : ℝ) (hx : 10 ≤ x) :
+    (0 ≤ w 5 x ∧ w 5 x ≤ 1 / x^5) ∧ |approx w x - poly x| ≤ 1000 / x^5 := by
   have hx0 : 0 < x := by linarith
   have h1 : 0 < x-1 := by linarith
   have h2 : 0 < x-2 := by linarith
   have h3 : 0 < x-3 := by linarith
   have h4 : 0 < x-4 := by linarith
-  rw [val]
-  refine ⟨by positivity, one_div_le_one_div_of_le (by positivity) ?_⟩
-  calc
-    x^5 = 16*x*(x/2)*(x/2)*(x/2)*(x/2) := by ring
-    _ ≤ 120*x*(x-1)*(x-2)*(x-3)*(x-4) := by
-      gcongr <;> linarith
-
-private lemma rational_tail (w : ℕ → ℝ → ℝ) (w0 : ∀ x, w 0 x = 1)
-    (ws : ∀ (r : ℕ) (x : ℝ), w (r+1) x = w r (x-1) / (x * (r+1 : ℕ)))
-    (x : ℝ) (hx : 10 ≤ x) : |approx w x - poly x| ≤ 1000 / x^5 := by
-  have hx0 : 0 < x := by linarith
-  have h1 : 0 < x-1 := by linarith
-  have h2 : 0 < x-2 := by linarith
-  have h3 : 0 < x-3 := by linarith
-  have val : approx w x - poly x =
-      (898*x^2-2743*x+1902) / (24*x^4*((x-1)*(x-2)*(x-3))) := by
-    norm_num [approx,poly,ws,w0,sub_sub]
-    field_simp [hx0.ne',h1.ne',h2.ne',h3.ne']; ring
-  have bound : |898*x^2-2743*x+1902| ≤ 3000*x^2 := by
-    rw [abs_le]
-    constructor <;> nlinarith [sq_nonneg (x-10)]
-  have denom : 0 < 24*x^4*((x-1)*(x-2)*(x-3)) := by positivity
-  rw [val,abs_div,abs_of_pos denom]
-  calc
-    _ ≤ (3000*x^2) / (24*x^4*((x-1)*(x-2)*(x-3))) := by gcongr
-    _ ≤ 1000 / x^5 := by
-      apply (div_le_div_iff₀ denom (by positivity)).2
-      calc
-        _ = 1000 * (24*x^4*((x/2)*(x/2)*(x/2))) := by ring
-        _ ≤ _ := by gcongr <;> linarith
+  rw [abs_le]
+  norm_num [approx,poly,ws,w0,sub_sub]
+  refine ⟨⟨by positivity, ?_⟩, ?_, ?_⟩
+  all_goals
+    field_simp
+    obtain ⟨y, hy, rfl⟩ := exists_nonneg_add_of_le hx
+    rw [← sub_nonneg]
+    ring_nf
+    positivity
 
 private lemma shrink (A x : ℝ) (hA : 0 ≤ A) (hx : 64 ≤ x) :
     (A / x^5) / (x+1) ≤ (A/2) / (x+1)^5 := by
-  have x0 : 0 < x := by linarith
-  have y0 : 0 < x+1 := by linarith
-  have slope : 2 * (x+1)^4 ≤ x^5 := calc
-    _ ≤ 2 * (2*x)^4 := by gcongr; linarith
-    _ = 32*x^4 := by ring
-    _ ≤ x*x^4 := by gcongr; linarith
-    _ = x^5 := by ring
-  calc
-    _ = A / (2*(x+1)^5) * (2*(x+1)^4 / x^5) := by field_simp
-    _ ≤ A / (2*(x+1)^5) * 1 := by
-      gcongr
-      exact (div_le_one (by positivity)).2 slope
-    _ = _ := by field_simp
+  obtain ⟨y, hy, rfl⟩ := exists_nonneg_add_of_le hx
+  field_simp
+  rw [← sub_nonneg]
+  ring_nf
+  positivity
 
 theorem reconstruct (a d : ℕ → ℝ) (c : ℝ) (hc : 0 < c)
     (w : ℕ → ℝ → ℝ) (w0 : ∀ x, w 0 x = 1)
@@ -430,7 +377,7 @@ theorem reconstruct (a d : ℕ → ℝ) (c : ℝ) (hc : 0 < c)
     have he : 0 ≤ u ∧ u ≤ w 5 x := by
       have h := hu (n+1) (by omega)
       simpa only [u,x,Nat.cast_add,Nat.cast_one] using h
-    have hw := fifth_weight w w0 ws x hx
+    have hw := (estimates w w0 ws x hx).1
     have s := shift_identity w w0 ws x hx0
     have eq : e (n+1) = e n / x + (u + 325*c*w 5 x) := by
       dsimp only [e,u]
@@ -480,7 +427,7 @@ theorem reconstruct (a d : ℕ → ℝ) (c : ℝ) (hc : 0 < c)
       rw [abs_mul,abs_of_pos hc]
       gcongr
       · exact bound n hn
-      · exact rational_tail w w0 ws n hn10
+      · exact (estimates w w0 ws n hn10).2
     _ = _ := by ring
 
 end DiffReconstruct
@@ -492,3 +439,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a089708.main := by
   exact DiffReconstruct.reconstruct (fun n => (OMA.S_oeis_a089708.a n : ℝ))
     PairDifferences.diff c hc DiffAsymptotic.weight (fun _ => rfl)
     (fun _ _ => rfl) (fun n _ => PairDifferences.diff_next n) (fun n hn => h 5 n hn)
+
+

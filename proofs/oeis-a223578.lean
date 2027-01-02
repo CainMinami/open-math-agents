@@ -120,12 +120,7 @@ private lemma g_mono {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) : g a ≤ g b :=
   | succ b hb ih => exact ih.trans (g_step b (ha.trans hb)).1
 
 private lemma f_eq (k : ℕ) : f (-(k : ℤ)) = -g k := by
-  have h : π / (2 * (↑(-(k : ℤ)) : ℝ)) = -(π / (2 * (k : ℝ))) := by
-    push_cast
-    rw [mul_neg, div_neg]
-  unfold f g C
-  rw [h]
-  simp [cot_eq_cos_div_sin, div_neg, Int.floor_neg]
+  simp [f,g,C,mul_neg,div_neg,Int.floor_neg,cot_eq_cos_div_sin]
 
 private lemma mem578 (k : ℕ) : InA223578 (k + 2) ↔
     g (k + 1) < g (k + 2) ∧ g (k + 2) < g (k + 3) := by
@@ -145,29 +140,17 @@ private lemma count578 (j : ℕ) :
   classical
   induction j with
   | zero =>
-    have h0 : ¬InA223578 0 := fun h => by have := h.1; omega
-    have h1 : ¬InA223578 1 := fun h => by have := h.1; omega
-    norm_num [Nat.count_succ, h0, h1, g_one, g_two]
+    norm_num [Nat.count_succ, show ¬InA223578 0 from fun h => (by have := h.1; omega),
+      show ¬InA223578 1 from fun h => (by have := h.1; omega), g_one, g_two]
   | succ j ih =>
     change (Nat.count InA223578 (j + 2 + 1) : ℤ) = _
     rw [Nat.count_succ, Nat.cast_add, ih, mem578]
     have hp := g_step (j + 1) (by omega)
     have hn := g_step (j + 2) (by omega)
     have hd := g_double (j + 1) (by omega)
-    change g (j + 1) < g (j + 3) at hd
-    change g (j + 2) ≤ g (j + 3) ∧ g (j + 3) ≤ g (j + 2) + 1 at hn
-    simp only [show j + 1 + 1 = j + 2 by omega,
-      show j + 1 + 2 = j + 3 by omega] at *
+    simp only [Nat.add_assoc, Nat.reduceAdd] at hp hn hd ⊢
     push_cast
-    by_cases h₁ : g (j + 1) = g (j + 2) <;> by_cases h₂ : g (j + 2) = g (j + 3)
-    · omega
-    · simp [h₁, h₂]
-      omega
-    · simp [h₂]
-      omega
-    · have h₃ : g (j + 1) < g (j + 2) ∧ g (j + 2) < g (j + 3) := by omega
-      simp [h₁, h₂, h₃]
-      omega
+    split_ifs <;> omega
 
 private lemma infinite578 : (Set.ofPred InA223578).Infinite := by
   classical
@@ -183,8 +166,7 @@ private lemma infinite578 : (Set.ofPred InA223578).Infinite := by
   change Nat.count InA223578 (j + 2) ≤ m at hcount
   have hcast : (Nat.count InA223578 (j + 2) : ℤ) ≤ m := by exact_mod_cast hcount
   rw [count578] at hcast
-  have hi : (0 : ℤ) ≤ (if g (j + 1) = g (j + 2) then 1 else 0) := by split <;> decide
-  have hz : 2 * g (j + 2) - (↑(j + 2 : ℕ) : ℤ) ≤ m := by omega
+  have hz : 2 * g (j + 2) - (↑(j + 2 : ℕ) : ℤ) ≤ m := by split at hcast <;> omega
   have hr : (2 : ℝ) * (g (j + 2) : ℝ) - (↑(j + 2 : ℕ) : ℝ) ≤ m := by exact_mod_cast hz
   have hlow := hl.trans hs
   have hj : (↑(j + 2 : ℕ) : ℝ) = 5 * (m : ℝ) + 3 := by push_cast [j]; ring
@@ -221,17 +203,17 @@ private lemma singleton_iff {k : ℕ} (hk : 2 ≤ k) :
   rw [mem578]
   constructor
   · rintro ⟨hp, hn⟩ l hl he
-    rcases lt_trichotomy l (j + 2) with h | h | h
-    · have := g_mono hl (show l ≤ j + 1 by omega)
-      omega
-    · exact h
-    · have := g_mono (show 1 ≤ j + 3 by omega) (show j + 3 ≤ l by omega)
-      omega
+    have a := g_mono (a:=l) (b:=j+1) hl
+    have b := g_mono (a:=j+3) (b:=l) (by omega)
+    omega
+
   · intro h
-    have hp := (g_step (j + 1) (by omega)).1
-    have hn : g (j + 2) ≤ g (j + 3) := (g_step (j + 2) (by omega)).1
-    exact ⟨lt_of_le_of_ne hp (fun he => by have := h (j + 1) (by omega) he; omega),
-      lt_of_le_of_ne hn (fun he => by have := h (j + 3) (by omega) he.symm; omega)⟩
+    have hp := (g_step (j+1) (by omega)).1
+    have hn := (g_step (j+2) (by omega)).1
+    have a := h (j+1) (by omega)
+    have b := h (j+3) (by omega)
+    simp only [Nat.add_assoc, Nat.reduceAdd] at hp hn
+    omega
 
 private lemma positive_g {k : ℕ} (hk : 2 ≤ k) : 0 < g k := by
   have h := g_mono (a := 2) (by decide) hk
@@ -249,11 +231,9 @@ private lemma values_strictMono : StrictMono values := by
   have h := (Nat.nth_strictMono infinite578) hab
   have ha := Nat.nth_mem_of_infinite infinite578 a
   have hb := Nat.nth_mem_of_infinite infinite578 b
-  have hle := g_mono (show 1 ≤ Nat.nth InA223578 a by have := ha.1; omega) h.le
-  have hne : g (Nat.nth InA223578 a) ≠ g (Nat.nth InA223578 b) := by
-    intro he
-    exact h.ne ((singleton_iff hb.1).1 hb _ (by have := ha.1; omega) he)
-  have hlt := lt_of_le_of_ne hle hne
+  have hx := ha.1
+  have hlt := lt_of_le_of_ne (g_mono (by omega : 1 ≤ Nat.nth InA223578 a) h.le)
+    (fun e => h.ne ((singleton_iff hb.1).mp hb _ (by omega) e))
   rw [← values_cast a, ← values_cast b] at hlt
   exact_mod_cast hlt
 
@@ -285,16 +265,8 @@ private lemma values_range : Set.range values = Set.ofPred InA223577 := by
 private lemma values_eq_nth (i : ℕ) : values i = Nat.nth InA223577 i := by
   have hi : (Set.ofPred InA223577).Infinite :=
     values_range ▸ Set.infinite_range_of_injective values_strictMono.injective
-  have hvalid (j : ℕ) (hf : (Set.ofPred InA223577).Finite) : j < hf.toFinset.card :=
-    (hi hf).elim
-  refine Nat.eq_nth_of_strictMonoOn_of_mapsTo_of_surjOn values ?_ ?_
-    (values_strictMono.strictMonoOn _) (hvalid i)
-  · intro v hv
-    obtain ⟨j, hj⟩ := values_range.symm ▸ hv
-    exact ⟨j, hvalid j, hj⟩
-  · intro j _
-    rw [← values_range]
-    exact ⟨j, rfl⟩
+  exact congrFun ((StrictMono.range_inj values_strictMono (Nat.nth_strictMono hi)).mp
+    (values_range.trans (Nat.range_nth_of_infinite hi).symm)) i
 
 private lemma result (n : ℕ) (hn : 1 ≤ n) :
     (A223578 n : ℤ) = 2 * (A223577 n : ℤ) - n + 1 := by

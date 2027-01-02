@@ -13,6 +13,8 @@ of weight s+1. Complementation makes the two layers equinumerous. The ratio is
 therefore at least (s+1)/√d, unbounded as d grows.
 -/
 
+-- Credit: @marcusbuffett (#31999) for the ternary construction and norm estimates.
+-- Direct Gram computation by @sashaMSU.
 open Finset Matrix
 open scoped BigOperators
 namespace N0
@@ -64,40 +66,8 @@ noncomputable def shift {d : ℕ} (i : Fin d) : Equiv.Perm (Word d) :=
 
 open scoped Matrix.Norms.L2Operator
 
--- A zero-one matrix with disjoint row supports has diagonal row Gram matrix.
-lemma Q22 {α β : Type*} [Fintype α] [DecidableEq α] [Fintype β] [DecidableEq β]
-    (N : α → Finset β) (d : ℕ) (hd : ∀ i, (N i).card ≤ d)
-    (dis : ∀ i j b, b ∈ N i → b ∈ N j → i = j) :
-    let C : Matrix α β ℂ := fun i b => if b ∈ N i then 1 else 0
-    ‖C‖ ^ 2 ≤ d := by
-  classical
-  intro C
-  have diag : C * Cᴴ = diagonal (fun i => ((N i).card : ℂ)) := by
-    ext i j
-    by_cases he : i = j
-    · subst j
-      rw [Matrix.mul_apply, diagonal_apply_eq]
-      simp_rw [Matrix.conjTranspose_apply]
-      simp [C, apply_ite]
-    · rw [diagonal_apply_ne _ he, mul_apply]
-      apply Finset.sum_eq_zero
-      intro b _
-      have hn : ¬(b ∈ N i ∧ b ∈ N j) := fun h => he (dis i j b h.1 h.2)
-      rw [Matrix.conjTranspose_apply]
-      by_cases hb : b ∈ N i <;> simp_all [C]
-  have hb : ‖(fun i => ((N i).card : ℂ))‖ ≤ (d : ℝ) := by
-    apply (pi_norm_le_iff_of_nonneg (by positivity)).2
-    intro i
-    simpa using (show ((N i).card : ℝ) ≤ d by exact_mod_cast hd i)
-  calc
-    ‖C‖ ^ 2 = ‖C * Cᴴ‖ := by
-      simpa only [sq, conjTranspose_conjTranspose, l2_opNorm_conjTranspose] using
-        (l2_opNorm_conjTranspose_mul_self Cᴴ).symm
-    _ = _ := congrArg norm diag
-    _ ≤ _ := by simpa using hb
-
 -- Test the operator on the indicator vector of the input layer.
-lemma Q13 {α β : Type*} [Fintype α] [Fintype β] [DecidableEq β]
+lemma testVector {α β : Type*} [Fintype α] [Fintype β] [DecidableEq β]
     (B : Matrix α β ℂ) (U : Finset α) (V : Finset β) (k : ℕ) (hV : V.Nonempty)
     (hc : U.card = V.card) (h : ∀ i ∈ U, ∑ j ∈ V, B i j = (k : ℂ)) : (k : ℝ) ≤ ‖B‖ := by
   classical
@@ -152,7 +122,7 @@ noncomputable def perm (s : ℕ) (e : Word d ↪ Fin n) (i : Fin d) :=
 noncomputable def full (s : ℕ) (e : Word d ↪ Fin n) : Matrix (Fin n ⊕ Fin n) (Fin n ⊕ Fin n) ℂ :=
   ∑ i : Fin d, (perm s e i).permMatrix ℂ
 
-lemma Q17 (s : ℕ) (e : Word d ↪ Fin n) : IsStarNormal (full s e) := by
+lemma normal (s : ℕ) (e : Word d ↪ Fin n) : IsStarNormal (full s e) := by
   classical
   constructor
   change (full s e)ᴴ * full s e = full s e * (full s e)ᴴ
@@ -182,31 +152,27 @@ lemma Q11 (s : ℕ) (e : Word d ↪ Fin n) (a b) :
   classical
   simp [full, Matrix.sum_apply, Equiv.Perm.permMatrix, eq_comm]
 
-lemma Q18 (s : ℕ) (e : Word d ↪ Fin n) {w a} (h : place s e w = Sum.inr a) :
-    inside s w ∧ e w = a := by
-  by_cases h' : inside s w
-  · exact ⟨h', Sum.inr.inj ((Q6 _ _ h').symm.trans h)⟩
-  · rw [Q2 _ _ h'] at h
-    contradiction
-
-lemma Q24 (s : ℕ) (e : Word d ↪ Fin n) {w a} (h : place s e w = Sum.inl a) :
-    ¬inside s w ∧ e w = a := by
-  by_cases h' : inside s w
-  · rw [Q6 _ _ h'] at h
-    contradiction
-  · exact ⟨h', Sum.inl.inj ((Q2 _ _ h').symm.trans h)⟩
-
 lemma crossing (s : ℕ) (e : Word d ↪ Fin n) {a b : Fin n} {i : Fin d}
     (h : perm s e i (Sum.inr a) = Sum.inl b) :
     ∃ x, inside s x ∧ e x = a ∧ ¬inside s (x - unit i) ∧ e (x - unit i) = b := by
   by_cases hr : Sum.inr a ∈ Set.range (place s e)
   · obtain ⟨x,hx⟩ := hr
-    have ho := Q24 s e ((Q14 s e x i).symm.trans (hx ▸ h))
-    exact ⟨x, (Q18 s e hx).1, (Q18 s e hx).2, ho⟩
+    have ho := (Q14 s e x i).symm.trans (hx ▸ h : perm s e i (place s e x) = .inl b)
+    have h₁ : inside s x := by
+      by_contra hn
+      rw [Q2 _ _ hn] at hx
+      contradiction
+    have h₂ : ¬ inside s (x - unit i) := by
+      intro hi
+      rw [Q6 _ _ hi] at ho
+      contradiction
+    rw [Q6 _ _ h₁] at hx
+    rw [Q2 _ _ h₂] at ho
+    exact ⟨x,h₁,Sum.inr.inj hx,h₂,Sum.inl.inj ho⟩
   · rw [Q26 _ _ _ hr] at h
     contradiction
 
-lemma Q7 (s : ℕ) (e : Word d ↪ Fin n) {a c b : Fin n} {i j : Fin d}
+lemma uniqueCrossing (s : ℕ) (e : Word d ↪ Fin n) {a c b : Fin n} {i j : Fin d}
     (h : perm s e i (Sum.inr a) = Sum.inl b) (h' : perm s e j (Sum.inr c) = Sum.inl b) :
     i = j ∧ a = c := by
   obtain ⟨x,hx,rfl,ho,hb⟩ := crossing s e h
@@ -214,47 +180,51 @@ lemma Q7 (s : ℕ) (e : Word d ↪ Fin n) {a c b : Fin n} {i j : Fin d}
   obtain ⟨rfl,rfl⟩ := Q16 hx hy (e.injective (hb.trans hb'.symm)) ho
   exact ⟨rfl,rfl⟩
 
-noncomputable def neighbors (s : ℕ) (e : Word d ↪ Fin n) (a : Fin n) : Finset (Fin n) := by
-  classical exact univ.filter (fun b => ∃ i, perm s e i (Sum.inr a) = Sum.inl b)
+-- Count the shifts exiting each row directly. Uniqueness of the incoming
+-- crossing collapses the inner sum of the Gram matrix to a single term.
+noncomputable def exits (s : ℕ) (e : Word d ↪ Fin n) (a : Fin n) :=
+  univ.filter fun i => (perm s e i (.inr a)).isLeft
 
-lemma Q0 (s : ℕ) (e : Word d ↪ Fin n) (a b : Fin n) :
-    b ∈ neighbors s e a ↔ ∃ i, perm s e i (Sum.inr a) = Sum.inl b := by
-  classical simp [neighbors]
-
-lemma Q9 (s : ℕ) (e : Word d ↪ Fin n) (a b : Fin n) :
-    (full s e).toBlocks₂₁ a b = if b ∈ neighbors s e a then 1 else 0 := by
+lemma gram (s : ℕ) (e : Word d ↪ Fin n) :
+    let C := (full s e).toBlocks₂₁
+    C * Cᴴ = diagonal fun a => ((exits s e a).card : ℂ) := by
   classical
-  change full s e (Sum.inr a) (Sum.inl b) = _
-  rw [Q11]
-  by_cases hb : b ∈ neighbors s e a
-  · obtain ⟨i,hi⟩ := (Q0 _ _ _ _).mp hb
-    rw [if_pos hb, Finset.sum_eq_single i, if_pos hi]
-    · intro j _ hji
-      exact if_neg (fun hj => hji (Q7 _ _ hj hi).1)
+  intro C
+  ext a c
+  rw [mul_apply, diagonal_apply]
+  change ∑ b : Fin n, full s e (.inr a) (.inl b) * star (full s e (.inr c) (.inl b)) = _
+  simp_rw [Q11, sum_mul]
+  rw [Finset.sum_comm, exits, card_filter, Nat.cast_sum]
+  split_ifs with hac
+  · subst c
+    refine sum_congr rfl fun i _ => ?_
+    cases hi : perm s e i (.inr a) with
+    | inr b => simp
+    | inl b =>
+      simp only [Sum.inl.injEq, ite_mul, one_mul, zero_mul, sum_ite_eq, mem_univ, if_true]
+      rw [sum_eq_single i]
+      · simp [hi]
+      · exact fun j _ hji => if_neg fun h => hji (uniqueCrossing s e h hi).1
+      · simp
+  · refine sum_eq_zero fun i _ => sum_eq_zero fun b _ => ?_
+    split_ifs with h
+    · have h' (j : Fin d) : perm s e j (.inr c) ≠ .inl b :=
+        fun g => hac (uniqueCrossing s e h g).2
+      simp [h']
     · simp
-  · have hh := mt (Q0 s e a b).mpr hb
-    push Not at hh
-    simp [hb,hh]
 
-lemma Q19 (s : ℕ) (e : Word d ↪ Fin n) :
+lemma smallCorner (s : ℕ) (e : Word d ↪ Fin n) :
     ‖(full s e).toBlocks₂₁‖ ^ 2 ≤ d := by
-  classical
-  have hc (a : Fin n) : (neighbors s e a).card ≤ d := by
-    let f (b : ↥(neighbors s e a)) := ((Q0 _ _ _ _).mp b.property).choose
-    have hf : Function.Injective f := by
-      intro b c h
-      have h1 := ((Q0 s e a b.val).mp b.property).choose_spec
-      have h2 := ((Q0 s e a c.val).mp c.property).choose_spec
-      change perm s e (f b) _ = _ at h1
-      rw [h] at h1
-      exact Subtype.ext (Sum.inl.inj (h1.symm.trans h2))
-    simpa using Fintype.card_le_of_injective f hf
-  have hs (i j b : Fin n) (h : b ∈ neighbors s e i) (h' : b ∈ neighbors s e j) : i=j := by
-    obtain ⟨k,hk⟩ := (Q0 _ _ _ _).mp h
-    obtain ⟨l,hl⟩ := (Q0 _ _ _ _).mp h'
-    exact (Q7 s e hk hl).2
-  convert Q22 (neighbors s e) d hc hs using 3
-  exact congrArg norm (Matrix.ext (Q9 s e))
+  let C := (full s e).toBlocks₂₁
+  have h : ‖C‖^2 = ‖C * Cᴴ‖ := by
+    simpa only [sq, conjTranspose_conjTranspose, l2_opNorm_conjTranspose] using
+      (l2_opNorm_conjTranspose_mul_self Cᴴ).symm
+  rw [h, show C * Cᴴ = _ from gram s e]
+  suffices ‖fun a => ((exits s e a).card : ℂ)‖ ≤ (d : ℝ) by simpa
+  apply (pi_norm_le_iff_of_nonneg (by positivity)).2
+  intro a
+  simpa using (show ((exits s e a).card : ℝ) ≤ d by
+    exact_mod_cast (show (exits s e a).card ≤ d by simpa using card_le_univ (exits s e a)))
 
 def binary : Finset (Fin d) ↪ Word d where
   toFun Y i := if i ∈ Y then 1 else 0
@@ -293,7 +263,7 @@ def layer (s : ℕ) (e : Word d ↪ Fin n) : Finset (Fin n) :=
 lemma Q5 (s : ℕ) (e : Word d ↪ Fin n) : (layer s e).card = d.choose s := by
   simp [layer, card_powersetCard]
 
-lemma Q27 (s : ℕ) (e : Word d ↪ Fin n) (Y : Finset (Fin d)) (hY : Y.card = s+1) :
+lemma layerSum (s : ℕ) (e : Word d ↪ Fin n) (Y : Finset (Fin d)) (hY : Y.card = s+1) :
     ∑ b ∈ layer s e, (full s e).toBlocks₁₂ (e (binary Y)) b = ((s+1:ℕ):ℂ) := by
   classical
   change ∑ b ∈ layer s e, full s e (Sum.inl (e (binary Y))) (Sum.inr b) = _
@@ -321,18 +291,18 @@ lemma Q27 (s : ℕ) (e : Word d ↪ Fin n) (Y : Finset (Fin d)) (hY : Y.card = s
         simp [Q2 _ _ ho, hi]
     _ = _ := by simp [hY]
 
-lemma Q25 (s : ℕ) (e : Word (2*s+1) ↪ Fin n) :
+lemma largeCorner (s : ℕ) (e : Word (2*s+1) ↪ Fin n) :
     ((s+1:ℕ):ℝ) ≤ ‖(full s e).toBlocks₁₂‖ := by
-  apply Q13 _ (layer (s+1) e) (layer s e)
+  apply testVector _ (layer (s+1) e) (layer s e)
   · rw [← card_pos, Q5]
     apply Nat.choose_pos
     omega
   · rw [Q5, Q5, Nat.choose_symm_half]
   · intro a ha
     obtain ⟨Y,hY,rfl⟩ := mem_map.mp ha
-    exact Q27 s e Y (mem_powersetCard.mp hY).2
+    exact layerSum s e Y (mem_powersetCard.mp hY).2
 
-lemma Q4 (s : ℕ) (e : Word (2*s+1) ↪ Fin n) : (full s e).toBlocks₂₁ ≠ 0 := by
+lemma nonzero (s : ℕ) (e : Word (2*s+1) ↪ Fin n) : (full s e).toBlocks₂₁ ≠ 0 := by
   let x := @binary (2*s+1) ∅
   let i : Fin (2*s+1) := ⟨0,by omega⟩
   have hin : inside s x := (Q8 _ _).mpr (by simp)
@@ -343,11 +313,11 @@ lemma Q4 (s : ℕ) (e : Word (2*s+1) ↪ Fin n) : (full s e).toBlocks₂₁ ≠ 
     exact he (by change (0 : ZMod 3) - 1 = 2; decide)
   have hp := Q14 s e x i
   rw [Q6 _ _ hin, Q2 _ _ hout] at hp
-  have hm := (Q0 s e _ _).mpr ⟨i,hp⟩
+  have hm : i ∈ exits s e (e x) := by simp [exits,hp]
   intro hz
-  have ha := Q9 s e (e x) (e (x-unit i))
-  rw [hz, if_pos hm] at ha
-  exact zero_ne_one ha
+  have ha := Matrix.ext_iff.mpr (gram s e) (e x) (e x)
+  simp [hz] at ha
+  exact (card_pos.mpr ⟨i,hm⟩).ne' (by exact_mod_cast ha.symm)
 
 -- Choose the largest odd word length whose full ternary cube fits in one half.
 def level (n : ℕ) : ℕ := (Nat.log 3 n - 1) / 2
@@ -367,7 +337,7 @@ noncomputable def family (n : ℕ) : Matrix (Fin n ⊕ Fin n) (Fin n ⊕ Fin n) 
 lemma Q12 (n : ℕ) : IsStarNormal (family n) := by
   unfold family
   split
-  · exact Q17 _ _
+  · exact normal _ _
   · infer_instance
 
 lemma Q21 {s k : ℕ} {b c : ℝ} (hs : 4 * k ^ 2 ≤ s) (hc : 0 < c)
@@ -396,7 +366,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_158834.main := by
     rw [Matrix.fromBlocks_toBlocks]
     exact Q12 n
   · filter_upwards [eventually_ge_atTop 3] with n hn
-    simpa [family,dif_pos hn] using Q4 (level n) (embed n hn)
+    simpa [family,dif_pos hn] using nonzero (level n) (embed n hn)
   · refine tendsto_atTop.mpr fun a => ?_
     obtain ⟨k,hk⟩ := exists_nat_gt a
     filter_upwards [eventually_ge_atTop (max 3 (3^(2*(4*k^2)+1)))] with n hn
@@ -406,11 +376,12 @@ theorem OMA.solution : type_of% @OMA.S_mo_158834.main := by
       (Nat.le_log_iff_pow_le (by decide) hn0).mpr ((le_max_right _ _).trans hn)
     have hs : 4*k^2 ≤ level n := by unfold level; omega
     let e := embed n h3
-    have hu := Q19 (level n) e
-    have hl := Q25 (level n) e
-    have hp := norm_pos_iff.mpr (Q4 (level n) e)
+    have hu := smallCorner (level n) e
+    have hl := largeCorner (level n) e
+    have hp := norm_pos_iff.mpr (nonzero (level n) e)
     change a ≤ ‖(family n).toBlocks₁₂‖ / ‖(family n).toBlocks₂₁‖
     rw [family,dif_pos h3]
     apply hk.le.trans (Q21 hs hp ?_ ?_)
     · simpa using hu
     · simpa using hl
+

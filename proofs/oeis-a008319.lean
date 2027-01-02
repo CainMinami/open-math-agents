@@ -2,22 +2,6 @@ import OMAStatements.S_oeis_a008319
 
 namespace OMA.S_oeis_a008319
 
-/-- `m` is a sum of squares of distinct entries (distinct positions) of the list `l`,
-i.e. `m` is the sum of the squares of the entries of some sublist of `l`. -/
-instance (l : List ℕ) (m : ℕ) : Decidable (IsSumSqOf l m) := by
-  unfold IsSumSqOf; infer_instance
-
-/-- Any such sum is at most the sum of the squares of all entries of `l`, so the search for
-a candidate can be bounded; this makes the existence of a candidate decidable. -/
-instance (l : List ℕ) (p : ℕ) : Decidable (∃ m, p < m ∧ IsSumSqOf l m) :=
-  decidable_of_iff (∃ m < (l.map (· ^ 2)).sum + 1, p < m ∧ IsSumSqOf l m) <| by
-    constructor
-    · rintro ⟨m, -, hm⟩
-      exact ⟨m, hm⟩
-    · rintro ⟨m, hpm, s, hs, rfl⟩
-      refine ⟨_, Nat.lt_succ_of_le ?_, hpm, s, hs, rfl⟩
-      exact ((List.mem_sublists.mp hs).map _).sum_le_sum (fun _ _ => Nat.zero_le _)
-
 /-- Membership in the sequence. -/
 def InT (m : ℕ) : Prop := ∃ n, 1 ≤ n ∧ a n = m
 
@@ -134,9 +118,6 @@ theorem terms_mono {i j : ℕ} (h : i ≤ j) : (terms i).Sublist (terms j) := by
 theorem one_mem_terms {n : ℕ} (hn : 1 ≤ n) : 1 ∈ terms n :=
   mem_terms.mpr ⟨0, hn, rfl⟩
 
-theorem a_mem_terms {n : ℕ} (hn : 1 ≤ n) : a n ∈ terms n :=
-  mem_terms.mpr ⟨n - 1, by omega, by rw [Nat.sub_add_cancel hn]⟩
-
 theorem hex (n : ℕ) : ∃ m, a (n + 2) < m ∧ IsSumSqOf (terms (n + 2)) m := by
   refine ⟨1 + a (n + 2) ^ 2, ?_, ?_⟩
   · have := Nat.le_self_pow (n := 2) (by norm_num) (a (n + 2))
@@ -163,32 +144,15 @@ theorem a_min (n m : ℕ) (h1 : a (n + 2) < m) (h2 : IsSumSqOf (terms (n + 2)) m
   rw [a_add_three, next, dif_pos h]
   exact Nat.find_min' h ⟨h1, h2⟩
 
-theorem a_strict {i j : ℕ} (hi : 2 ≤ i) (hij : i < j) : a i < a j := by
-  induction j, hij using Nat.le_induction with
-  | base =>
-    obtain ⟨n, rfl⟩ : ∃ n, i = n + 2 := ⟨i - 2, by omega⟩
-    exact a_lt_succ n
-  | succ j hj ih =>
-    obtain ⟨n, rfl⟩ : ∃ n, j = n + 2 := ⟨j - 2, by omega⟩
-    exact ih.trans (a_lt_succ n)
-
 theorem a_le {k i : ℕ} (hk : 1 ≤ k) (hki : k ≤ i) : a k ≤ a i := by
-  rcases Nat.lt_or_ge k 2 with h | h
-  · obtain rfl : k = 1 := by omega
-    rcases Nat.lt_or_ge i 3 with h' | h'
-    · interval_cases i <;> rfl
-    · exact (a_strict (le_refl 2) (by omega : 2 < i)).le
-  · rcases Nat.eq_or_lt_of_le hki with rfl | h'
+  induction i, hki using Nat.le_induction with
+  | base => exact le_rfl
+  | succ i hi ih =>
+    apply ih.trans
+    rcases i with _ | _ | i
+    · omega
     · exact le_rfl
-    · exact (a_strict h h').le
-
-theorem a_ge (n : ℕ) : n ≤ a (n + 2) := by
-  induction n with
-  | zero => exact Nat.zero_le _
-  | succ n ih =>
-    have := a_lt_succ n
-    show n + 1 ≤ a (n + 3)
-    omega
+    · exact (a_lt_succ i).le
 
 /-- `m` is a sum of squares of distinct terms that are all `< x`. -/
 def V (x m : ℕ) : Prop := ∃ j, (∀ t ∈ terms j, t < x) ∧ IsSumSqOf (terms j) m
@@ -221,34 +185,18 @@ theorem V_add {x m : ℕ} (hx2 : 2 ≤ x) (hx : InT x) (hm : V x m) : V (x + 1) 
 
 theorem InT_of_V {x : ℕ} (hx : 2 ≤ x) (h : V x x) : InT x := by
   obtain ⟨j, hj, hjx⟩ := h
-  obtain ⟨j, hj2, hj, hjx⟩ :
-      ∃ j, 2 ≤ j ∧ (∀ t ∈ terms j, t < x) ∧ IsSumSqOf (terms j) x := by
-    by_cases h2 : 2 ≤ j
-    · exact ⟨j, h2, hj, hjx⟩
-    · refine ⟨2, le_rfl, ?_, hjx.mono (terms_mono (by omega))⟩
-      intro t ht
-      rw [terms_two] at ht
-      simp at ht
-      omega
-  have hajx : a j < x := hj _ (a_mem_terms (by omega))
-  have hex' : ∃ k, j ≤ k ∧ x ≤ a k := ⟨x + j + 2, by omega, by have := a_ge (x + j); omega⟩
-  have hk0 := Nat.find_spec hex'
-  have hk0j : j < Nat.find hex' := by
-    rcases Nat.lt_or_ge j (Nat.find hex') with h | h
-    · exact h
-    · have : Nat.find hex' = j := le_antisymm h hk0.1
-      rw [this] at hk0
-      omega
-  obtain ⟨k, hk⟩ : ∃ k, Nat.find hex' = k + 1 := ⟨Nat.find hex' - 1, by omega⟩
-  have hak : a k < x := by
-    have := Nat.find_min hex' (show k < Nat.find hex' by omega)
-    push Not at this
-    exact this (by omega)
-  refine ⟨k + 1, by omega, le_antisymm ?_ ?_⟩
-  · obtain ⟨n, rfl⟩ : ∃ n, k = n + 2 := ⟨k - 2, by omega⟩
-    exact a_min n x hak (hjx.mono (terms_mono (by omega)))
-  · rw [← hk]
-    exact hk0.2
+  have mono : StrictMono (fun i => a (i+3)) := strictMono_nat_of_lt_succ fun i => a_lt_succ (i+1)
+  have hit : ∃ k, x ≤ a (k+3) := ⟨x, mono.id_le x⟩
+  let k := Nat.find hit
+  have high : x ≤ a (k+3) := Nat.find_spec hit
+  have low : a (k+2) < x := by
+    cases he : k with
+    | zero => exact lt_of_lt_of_le (by decide : a 2 < 2) hx
+    | succ r => exact lt_of_not_ge (Nat.find_min hit (show r < k by omega))
+  have le : j ≤ k+2 := by
+    by_contra! h
+    exact (hj _ (mem_terms.mpr ⟨k+2,h,rfl⟩)).not_ge high
+  exact ⟨k+3, by omega, le_antisymm (a_min k x low (hjx.mono (terms_mono le))) high⟩
 
 def B0 : ℕ := 798342
 
@@ -284,8 +232,9 @@ theorem chk_spec : ∀ (t : ℕ) (L : List ℕ), chk (t :: L) = true →
     · have := V_add (by omega) htT ((hV _ h2).mono (by omega))
       rwa [Nat.sub_add_cancel h1] at this
 
-/-- All terms `≤ 892`, in decreasing order (572 of them). -/
-def Kl : List ℕ := [891, 890, 889, 888, 887, 886, 885, 884, 883, 882, 881, 879, 878, 877, 875, 874, 873, 872, 871, 870, 869, 868, 867, 866, 865, 864, 863, 862, 861, 860, 859, 858, 857, 856, 855, 854, 853, 852, 851, 850, 849, 848, 847, 846, 845, 844, 843, 842, 841, 840, 839, 838, 837, 836, 835, 834, 833, 832, 831, 830, 829, 828, 827, 826, 825, 824, 823, 822, 821, 820, 819, 818, 817, 816, 815, 814, 813, 812, 811, 810, 809, 808, 807, 806, 805, 804, 803, 802, 801, 800, 799, 798, 797, 796, 795, 794, 793, 792, 791, 790, 789, 788, 787, 786, 785, 784, 783, 782, 781, 780, 779, 778, 777, 776, 775, 774, 773, 772, 771, 770, 769, 768, 767, 766, 765, 764, 763, 762, 761, 760, 759, 758, 757, 756, 755, 754, 753, 752, 751, 750, 749, 748, 747, 746, 745, 744, 743, 742, 741, 740, 739, 738, 737, 736, 735, 734, 733, 732, 731, 730, 729, 728, 727, 726, 725, 724, 723, 722, 721, 720, 719, 718, 717, 716, 715, 714, 713, 712, 711, 710, 709, 708, 707, 706, 705, 704, 703, 702, 701, 699, 698, 697, 696, 695, 694, 693, 692, 691, 690, 689, 688, 687, 686, 685, 683, 682, 681, 680, 679, 678, 677, 676, 675, 674, 673, 672, 671, 670, 669, 668, 667, 666, 665, 663, 662, 661, 660, 659, 658, 657, 656, 655, 654, 653, 652, 651, 650, 649, 647, 646, 645, 644, 643, 642, 641, 640, 639, 638, 637, 636, 635, 634, 633, 632, 631, 630, 629, 628, 627, 626, 625, 624, 623, 622, 621, 620, 619, 618, 617, 616, 615, 614, 613, 612, 611, 610, 609, 608, 607, 606, 605, 603, 602, 601, 600, 599, 598, 597, 596, 592, 591, 590, 588, 587, 586, 585, 584, 583, 582, 581, 580, 576, 575, 574, 572, 571, 570, 567, 566, 565, 563, 562, 561, 551, 550, 549, 547, 546, 545, 542, 541, 540, 538, 537, 536, 531, 530, 529, 527, 526, 525, 524, 523, 522, 521, 520, 519, 518, 515, 514, 513, 511, 510, 509, 508, 507, 506, 505, 504, 503, 502, 501, 500, 499, 498, 497, 495, 494, 493, 490, 489, 488, 487, 486, 485, 484, 483, 482, 481, 479, 478, 477, 472, 471, 470, 468, 467, 466, 465, 463, 462, 461, 459, 458, 457, 456, 454, 453, 452, 447, 446, 445, 443, 442, 441, 440, 438, 437, 436, 431, 430, 429, 427, 426, 425, 422, 421, 420, 418, 417, 416, 407, 406, 405, 404, 403, 402, 401, 400, 391, 390, 389, 387, 386, 385, 382, 381, 380, 378, 377, 376, 372, 371, 370, 369, 368, 367, 366, 365, 364, 362, 361, 360, 356, 355, 354, 353, 352, 351, 350, 349, 347, 346, 345, 344, 343, 342, 341, 340, 339, 338, 337, 336, 335, 334, 333, 332, 331, 330, 329, 328, 327, 326, 325, 324, 323, 322, 321, 320, 319, 318, 317, 316, 315, 314, 313, 312, 311, 310, 309, 308, 307, 306, 305, 303, 302, 301, 299, 298, 297, 296, 295, 294, 293, 292, 291, 290, 289, 287, 286, 285, 283, 282, 281, 278, 277, 276, 274, 273, 272, 262, 261, 260, 258, 257, 256, 83, 82, 81, 79, 78, 77, 67, 66, 65, 63, 62, 61, 58, 57, 56, 54, 53, 52, 47, 46, 45, 43, 42, 41, 40, 38, 37, 36, 31, 30, 29, 27, 26, 25, 22, 21, 20, 18, 17, 16, 6, 5, 4, 2, 1, 1]
+/-- A 49-term certificate suffices to fill the entire first window.
+Each entry after the two ones is generated by the preceding smaller entries. -/
+def Kl : List ℕ := [276, 274, 273, 272, 262, 261, 260, 258, 257, 256, 83, 82, 81, 79, 78, 77, 67, 66, 65, 63, 62, 61, 58, 57, 56, 54, 53, 52, 47, 46, 45, 43, 42, 41, 29, 27, 26, 25, 22, 20, 18, 17, 16, 6, 5, 4, 2, 1, 1]
 
 theorem chk_Kl : chk Kl = true := by decide +kernel
 
@@ -295,7 +244,7 @@ theorem window_Kl : (bitsT B0 Kl >>> 893) % 2 ^ (893 ^ 2) = 2 ^ (893 ^ 2) - 1 :=
 theorem base (m : ℕ) (h1 : 893 ≤ m) (h2 : m ≤ 893 ^ 2 + 892) : V 893 m := by
   have hb := testBit_of_window window_Kl (m := m) h1 (by omega)
   have hs := ((testBit_bitsT B0 Kl m).mp hb).2
-  have := chk_spec 891 (Kl.tail) chk_Kl
+  have := chk_spec 276 (Kl.tail) chk_Kl
   exact (this.2.2 m hs).mono (by norm_num)
 
 theorem big : ∀ x, 893 ≤ x → ∀ m, 893 ≤ m → m ≤ x ^ 2 + 892 → V x m := by
@@ -315,68 +264,30 @@ theorem big : ∀ x, 893 ≤ x → ∀ m, 893 ≤ m → m ≤ x ^ 2 + 892 → V 
       have := V_add (by omega) hxT (ih _ h3 h4)
       rwa [Nat.sub_add_cancel (by omega)] at this
 
-theorem terms_step (n : ℕ) (L : List ℕ) (p c : ℕ) (hL : terms (n + 2) = L) (hp : a (n + 2) = p)
-    (hc : decide (p < c ∧ c < 1000 ∧ (bitsT 1000 L).testBit c = true ∧
-      ∀ m < c, p < m → (bitsT 1000 L).testBit m = false) = true) :
-    terms (n + 3) = L ++ [c] ∧ a (n + 3) = c := by
-  simp only [decide_eq_true_eq] at hc
-  obtain ⟨hpc, hc1000, hcb, hgap⟩ := hc
-  have hac : a (n + 3) = c := by
-    apply le_antisymm
-    · refine a_min n c (by omega) ?_
-      rw [hL]
-      exact ((testBit_bitsT 1000 L c).mp hcb).2
-    · by_contra hlt
-      push Not at hlt
-      have h1 := a_lt_succ n
-      have h2 := a_spec n
-      rw [hL] at h2
-      have := hgap _ hlt (by omega)
-      rw [← Bool.not_eq_true, testBit_bitsT] at this
-      exact this ⟨by omega, h2⟩
-  refine ⟨?_, hac⟩
-  rw [terms_add_three, hL, hac]
-
 def L16 : List ℕ := [1, 1, 2, 4, 5, 6, 16, 17, 18, 20, 21, 22, 25, 26, 27, 29]
 
-theorem terms16 : terms 16 = L16 ∧ a 17 = 30 := by
-  obtain ⟨h3, a3⟩ := terms_step 0 [1, 1] 1 2 rfl rfl (by decide +kernel)
-  obtain ⟨h4, a4⟩ := terms_step 1 _ 2 4 h3 a3 (by decide +kernel)
-  obtain ⟨h5, a5⟩ := terms_step 2 _ 4 5 h4 a4 (by decide +kernel)
-  obtain ⟨h6, a6⟩ := terms_step 3 _ 5 6 h5 a5 (by decide +kernel)
-  obtain ⟨h7, a7⟩ := terms_step 4 _ 6 16 h6 a6 (by decide +kernel)
-  obtain ⟨h8, a8⟩ := terms_step 5 _ 16 17 h7 a7 (by decide +kernel)
-  obtain ⟨h9, a9⟩ := terms_step 6 _ 17 18 h8 a8 (by decide +kernel)
-  obtain ⟨h10, a10⟩ := terms_step 7 _ 18 20 h9 a9 (by decide +kernel)
-  obtain ⟨h11, a11⟩ := terms_step 8 _ 20 21 h10 a10 (by decide +kernel)
-  obtain ⟨h12, a12⟩ := terms_step 9 _ 21 22 h11 a11 (by decide +kernel)
-  obtain ⟨h13, a13⟩ := terms_step 10 _ 22 25 h12 a12 (by decide +kernel)
-  obtain ⟨h14, a14⟩ := terms_step 11 _ 25 26 h13 a13 (by decide +kernel)
-  obtain ⟨h15, a15⟩ := terms_step 12 _ 26 27 h14 a14 (by decide +kernel)
-  obtain ⟨h16, a16⟩ := terms_step 13 _ 27 29 h15 a15 (by decide +kernel)
-  obtain ⟨_, a17⟩ := terms_step 14 _ 29 30 h16 a16 (by decide +kernel)
-  exact ⟨h16, a17⟩
-
-theorem filter_terms_sublist (N : ℕ) :
-    ((terms N).filter (fun t => decide (t < 30))).Sublist L16 := by
-  rcases Nat.lt_or_ge N 16 with h | h
-  · exact (List.filter_sublist).trans (terms16.1 ▸ terms_mono h.le)
-  · induction N, h using Nat.le_induction with
-    | base =>
-      rw [terms16.1]
-      exact List.filter_sublist
-    | succ N hN ih =>
-      rw [terms_succ N (by omega), List.filter_append]
-      have h30 : 30 ≤ a (N + 1) := by
-        rw [← terms16.2]
-        exact a_le (by omega) (by omega)
-      have : ([a (N + 1)].filter (fun t => decide (t < 30))) = [] := by
-        simp only [List.filter_cons, List.filter_nil]
-        simp only [decide_eq_true_eq, ite_eq_right_iff]
-        intro h
-        omega
-      rw [this, List.append_nil]
-      exact ih
+-- For exclusion we only need an upper bound on the terms below 30.
+-- The allowed list is closed under forming a new sum in this range.
+theorem filter_terms_sublist (n : ℕ) :
+    ((terms (n+2)).filter (fun t => decide (t < 30))).Sublist L16 := by
+  have closed : ∀ t < 30, 1 < t → (bitsT 30 L16).testBit t = true →
+      ((L16.filter (fun u => decide (u < t))) ++ [t]).Sublist L16 := by decide +kernel
+  induction n with
+  | zero => decide +kernel
+  | succ n ih =>
+    rw [show n+1+2 = n+3 by omega, terms_add_three, List.filter_append]
+    have lt := a_lt_succ n
+    by_cases small : a (n+3) < 30
+    · have prev (x : ℕ) (hx : x ∈ terms (n+2)) : x < a (n+3) := by
+        obtain ⟨i, hi, rfl⟩ := mem_terms.mp hx
+        exact lt_of_le_of_lt (a_le (by omega) hi) lt
+      rw [List.filter_eq_self.mpr (fun x hx => decide_eq_true ((prev x hx).trans small))] at ih ⊢
+      have h1 : 1 < a (n+3) := lt_of_le_of_lt (a_le (k:=2) (by omega) (by omega)) lt
+      have h := closed _ small h1 ((testBit_bitsT _ _ _).mpr ⟨small,(a_spec n).mono ih⟩)
+      have hs := ih.filter (fun x => decide (x < a (n+3)))
+      rw [List.filter_eq_self.mpr (fun x hx => decide_eq_true (prev x hx))] at hs
+      simpa [small] using (hs.append_right [a (n+3)]).trans h
+    · simpa [small] using ih
 
 theorem not_892 : ¬ ∃ n, 1 ≤ n ∧ a n = 892 := by
   rintro ⟨n, hn, h⟩

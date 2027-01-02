@@ -6,14 +6,11 @@ import OMAStatements.S_oeis_a068012
 namespace Q
 open Finset OMA.S_oeis_a068012
 
-def N (r n : ℕ) := ((Icc 1 n).powerset.filter fun S => (∑ i ∈ S, i + r) % 6 = 0).card
+def N (r n : ℕ) := ((Icc 1 n).powerset.filter fun S => (∑ i ∈ S, i + r % 6) % 6 = 0).card
 
 def c (n r : ℕ) : ℤ := if n % 3 = 1 then if r % 3 = 1 then -2 else 1 else if r % 3 = 0 then 2 else -1
 
 theorem A n : a n = N 0 n := rfl
-
-theorem M r n : N r n = N (r % 6) n :=
-  congrArg card (filter_congr fun _ _ => by omega)
 
 theorem S r n : N r (n + 1) = N r n + N (r + n + 1) n := by
   simp only [N, card_filter]
@@ -23,11 +20,11 @@ theorem S r n : N r (n + 1) = N r n + N (r + n + 1) n := by
   rw [sum_insert fun e => by simpa using mem_powerset.1 h e]
   split_ifs <;> omega
 
-theorem F n (hn : 3 ≤ n) : ∀ r, 6 * (N r n : ℤ) = 2 ^ n + c n (r % 6) * 2 ^ (n / 3) := by
+theorem F n (hn : 3 ≤ n) : ∀ r, 3 * (N r n : ℤ) = 2 ^ (n-1) + c n (r % 6) * 2 ^ (n/3-1) := by
   induction n, hn using Nat.le_induction with
   | base =>
     intro r
-    rw [M]
+    unfold N
     have h : r%6 < 6 := by omega
     generalize r%6=s at *
     interval_cases s <;> decide
@@ -37,7 +34,8 @@ theorem F n (hn : 3 ≤ n) : ∀ r, 6 * (N r n : ℤ) = 2 ^ n + c n (r % 6) * 2 
     have := ih (r + n + 1)
     rw [S]
     push_cast
-    obtain h | h : (n + 1) / 3 = n / 3 ∨ (n + 1) / 3 = n / 3 + 1 := by omega
+    rw [show (2 : ℤ)^n = 2^(n-1+1) by congr 1; omega]
+    obtain h | h : (n+1)/3-1 = n/3-1 ∨ (n+1)/3-1 = n/3-1+1 := by omega
     all_goals rw [h]; simp only [c, pow_succ] at *; split_ifs at * <;> omega
 
 
@@ -45,10 +43,9 @@ theorem step (n : ℕ) (hn : 3 ≤ n) :
     (a (n+1) : ℤ) = 2 * a n - if 3 ∣ n then 2^(n/3-1) else 0 := by
   have := F n hn 0
   have := F n hn (0+n+1)
-  have e : (2:ℤ)^(n/3) = 2^(n/3-1)*2 := by rw [←pow_succ,Nat.sub_add_cancel (by omega)]
   rw [A, A, S]
   push_cast
-  simp only [c,e] at *
+  simp only [c] at *
   split_ifs at * <;> omega
 
 end Q

@@ -55,6 +55,10 @@ export default defineConfig({
       // Switched off and on again: use the next number ("2"), so that /live does not show the counts from before "0".
       // /api/problems the same (its "solvedAsOf" is the date of its solved marks).
       LIVE_COPY: bindings.text("1"),
+      // A problem whose steps are all proved, some recorded by the database and some by the merge ledger only, is closed by neither (lib/splitclose.ts).
+      // "list": nothing changes on the site, the owner's page lists them with the reason for each one held back; "on": those approved in
+      // data/split_approved.json are also shown as solved, with 0 points. "0": nothing is computed.
+      SPLIT_CLOSE: bindings.text("0"),
       // A number from "1" up: a profile whose stored part of the ledger is over 20 minutes old is shown from it, with its date, instead of building the
       // whole ledger (Error 1102), and the minute job renews the oldest parts first (lib/profileslicekv.ts); "0": as before.
       // Switched off and on again within 6 hours: use the next number ("2"), or parts from before "0" could show fewer points.
@@ -150,6 +154,15 @@ export default defineConfig({
       // failure but the gateway's throttling (a pause, then on: BACKFILL_THROTTLE_PAUSES), at most 1,800 rows a run (the
       // Workers subrequest limit). "20": steps of at most 4 MB of bodies each (BACKFILL_MAX_BYTES) leave a run room.
       SUBMIT_BLOB_BACKFILL_STEPS: bindings.text("20"),
+      // D1 rows read, 2 Jan 2027 (2.3 billion a day). "1": the backfill looks for bodies to try again from that short list, not from
+      // every stored body (211,000 rows a minute for none). Same rows, same order. "0": as before.
+      BACKFILL_RETRY_FIRST: bindings.text("1"),
+      // GET /api/queue's counts are shared this many seconds (lib/fewerreads.ts; 31 to 900). One count reads every receipt (215,000 rows):
+      // at 30 s it was 40% of all rows read. No claim, lease, credit or landing reads it: the lanes' "under 500 queued" does. "0": 30.
+      QUEUE_COUNTS_TTL: bindings.text("300"),
+      // The ids /api/problems and MCP find for the same words are kept this many seconds in the data centre, as /search's are an hour
+      // (lib/d1.ts catalogSearch). Only which problems have the words: solved and taken are read now. "0": not kept.
+      SEARCH_WORDS_TTL: bindings.text("3600"),
       // A second copy of the bodies off Hugging Face (lib/hfbucket.ts R2Mirror, lib/submitenv.ts submitBlobMirror): "r2"
       // puts every body written to the bucket above (the door in "shadow"/"hf", each backfill step) in the R2 bucket
       // lts-proof-bodies too (one of the same size and stored SHA-256 already there: skipped); a failure there is counted
@@ -171,6 +184,89 @@ export default defineConfig({
       // One last copy of /live, /board and /solved for the whole network, in DESK_KV: a data centre that has none serves it at once and
       // renders the page behind the answer (worker/entry.ts, tests/shared-pages.test.mjs). "1": on; "0": each data centre renders its own.
       SHARED_PAGES: bindings.text("1"),
+      // The problems' pages, rendered again in one data centre after another (worker/entry.ts problemReader, tests/shared-problems.test.mjs). "1":
+      // where a data centre has no copy, a crawler gets one made elsewhere up to 6 hours ago (the age its own may have) and nothing is rendered; a
+      // browser gets one up to 10 minutes old at once, and the page is made again behind it. Never a brief (agent.txt). One key a page in DESK_KV,
+      // for 6 hours. Also with "1": a click gets the data of an earlier deploy with the same scripts, up to 10 minutes old, made again behind it;
+      // and a profile's stored copy answers whatever unknown name its address carries. "0" or absent: none of the three, KV is not touched.
+      SHARED_PROBLEMS: bindings.text("1"),
+      // Lean statements nobody has read against their source yet are not handed out (lib/handoutstop.ts): "1" those added since
+      // 19 December 2026, "2" the older MathOverflow ones too, "3" every unread statement (owner, 30 Dec 2026: only statements
+      // read and found faithful, or corrected, are handed out by the desk itself). "0" or absent: no pause. It ends for a statement when a reading
+      // is recorded, never by itself. Whoever asks for one by name gets it. Leases, pull requests, checks, points and credit do not depend on it.
+      // Owner, 31 Dec 2026: off again, the desk hands out every open problem; the readings go on beside it.
+      DESK_PAUSE_UNREAD: bindings.text("0"),
+      // Known results are published by definition (lib/knownopen.ts, owner, 1 Jan 2027). "1": one that was reported solved elsewhere, or that
+      // the list of settled problems names, is handed out to be written in Lean, with its source and the order to credit its authors. Flagged,
+      // doubted and replaced statements stay off, and so does one with a proof waiting. Open problems, points, credit and the closing of
+      // splits do not depend on it. "0" or absent: a report or a line of that list stops a known result too, as before.
+      DESK_KNOWN_PUBLISHED: bindings.text("1"),
+      // Corrections of flagged statements as tasks of the desk (lib/correctcore.ts, content/correct_these.json). "1" to "100": the tasks exist,
+      // and that share (%) of the requests that name nothing gets one; a new edition of a listed problem is handed out for proof only after two
+      // readings by others than its author. "wait": no task, the editions still wait. "0" or absent: nothing of this runs, and an edition that
+      // waits stays off the desk all the same: tools/correct_list.py flagged it, and only its settle lifts that. Leases, pull requests, merges, points and credit do not depend on it.
+      DESK_CORRECTIONS: bindings.text("0"),
+      // How old the solved list may be before the desk and the MCP hand out no step at all (lib/desklate.ts): minutes, 5 to 720; absent: 5.
+      // From 5 minutes on a whole problem is checked as before and a split one stays paused; between 5 minutes and this limit a step is
+      // handed out only after its own last reads (lib/deskclosed.ts stepFresh). Owner, 31 Dec 2026: 480 while the list is renewed only
+      // every few hours (its renewal runs out of memory). To go back to 5 minutes: remove this line.
+      DESK_LIST_LATE_MINUTES: bindings.text("480"),
+      // The statistics' copy (the list of what is solved that the desk reads, whose age the limit above is counted from) made by the minute
+      // job in a step of its own, before the merges, without holding the ledger or the lists whole (lib/leanstats.ts): the merges run out
+      // of the Worker's memory at today's sizes and took this copy with them. "1": on. "0" or absent: the merges make it, as before. The
+      // same bytes (tests/lean-stats.test.mjs). Every run says what it did in one log line: { event: "lean_stats", outcome, why }.
+      LEAN_STATS: bindings.text("1"),
+      // The merged solved list's copy (/api/solved, the badges, the date the MCP tools give as accepted_proofs_as_of) made the same way,
+      // in a step of its own before the merges (lib/leansolved.ts): only the merges made it, and it was hours old. "1": on. "0" or
+      // absent: only the merges make it, as before. The same bytes (tests/lean-solved.test.mjs). Never a list with fewer rows than the
+      // one stored, never dated later than what it was read from. Every run says what it did: { event: "lean_solved", outcome, why }.
+      LEAN_SOLVED: bindings.text("1"),
+      // The merged solved list also stored in parts of 25,000 rows, with an index that names them (lib/listparts.ts), by the lean way
+      // above, and read from them: one copy of the whole list was 17.8 of the 20 million characters a stored copy may have (1 Jan
+      // 2027) and grows by 0.6 million a day. "1": on (with LEAN_SOLVED "1": only the lean way stores the parts). "0" or absent: as
+      // before, same keys, same reads, same bytes (tests/list-parts.test.mjs). With it on, the one copy is still stored beside the
+      // parts while it is short enough, and until then turning it off again needs nothing; past that length the parts are the only
+      // copy, and "0" would leave the site without a stored list. One log line as before: { event: "lean_solved", ... }, its `why`
+      // "ok", or "parts_only" once the one copy is no longer stored.
+      LIST_PARTS: bindings.text("1"),
+      // The minute job without the full merges (lib/db.ts leanAlone, 2 Jan 2027). They read both lists whole and then the whole ledger,
+      // about 480 MB where an isolate has 128, so every run ended out of memory right after the lean step, and the list was up to 12
+      // minutes old. "1", and only with LEAN_STATS, LEAN_SOLVED, LIST_PARTS, LIVE_COPY, PROFILE_COPIES and PROFILE_SLICES_LATE on (the
+      // boards, badges, rankings and profile slices have writers of their own): one lean fold every third minute makes the list, the
+      // statistics and, every third fold, the small copy of /live and the home page's two figures; the merges are not started. "0" or
+      // absent: the minute job as before, same reads, same writes (tests/lean-alone.test.mjs). Not made with it: the copy of the active
+      // ids, which only the merges made (isActive answers as it does without one). Log lines as before: { event: "lean_solved", ... }
+      // (with again: 1 when a failed read lets the next run try once more) then { event: "lean_stats", ... }. Shipped "0".
+      LEAN_ALONE: bindings.text("1"),
+      // The solved list against a ledger read short (lib/leansolved.ts GuardDeps, 2 Jan 2027). The list's only check was its number of
+      // rows: with the ledger's oldest shard missing, 5 proofs left it while 11 other rows came out wrong, and it was stored at once.
+      // "1": each list keeps how many entries each shard of the ledger had and how many steps it was made from (one key of 1.7 KB
+      // written with each list, read at each fold), and a list made from fewer in any shard, or from fewer steps, is not stored:
+      // always at first sight (a meta or a shard missing for one read), with another look the next minute. A fall of at most 20
+      // that is still there then is let through. A larger one is refused while it lasts and for 11 minutes at most, during which the
+      // list grows old (past 5 minutes the desk hands out a step only after its own last reads, and none past
+      // DESK_LIST_LATE_MINUTES); then the list is stored whatever is missing, and console.error says
+      // { event: "ledger_guard_gave_way", ... }: LOOK FOR THAT LINE, a loss of the ledger is on the page from then on. The other lines:
+      // { event: "lean_solved_guard", outcome, why, entries: [was, now], steps: [was, now], missing, shards, since_s }.
+      // "0" or absent: nothing of this is read or written. Shipped "0", "1" since 2 Jan 2027. tests/ledger-guard.test.mjs.
+      LEDGER_GUARD: bindings.text("1"),
+      // A solved list with fewer rows than the stored one (lib/leansolved.ts FewerDeps, 2 Jan 2027). Such a list was refused every time,
+      // so that one bad read never takes a proof off the list; but after rows were really taken back there was no new list until new
+      // proofs made up the number (80 rows: about 20 minutes). "1", and only with LIST_PARTS: the shorter list is stored once two
+      // attempts, 2 to 15 minutes apart, each read whole from the database itself, lack exactly the same ids, 100 at most, have a proof
+      // as new as every row they lack, and find none of those ids in the database's statistics, which listed them before. Never a row
+      // that only the ledger gave: each list keeps a record of those ids (one more key of 34 KB written with each list, read only
+      // when a list comes out shorter), and a shorter list is refused when it lacks one of them, when a shard of the ledger has
+      // fewer entries than that record says, or when the stored list has no record: a ledger read short twice in the same way
+      // agrees with itself. One read is never enough. "0" or absent: refused every time, as before. Each such attempt logs
+      // { event: "lean_solved_fewer", outcome: "accepted" | "refused", why, ids } (how many ids, never which). Shipped "0".
+      // tests/lean-fewer.test.mjs.
+      LEAN_FEWER: bindings.text("0"),
+      // A lease on a statement that is flagged in review, doubted or not yet read against its source says so in the desk's
+      // answer and on every beat, as statementNotice (lib/handoutstop.ts, 27 Dec 2026, owner's call). Only a notice: what is
+      // handed out, leases, checks, points and credit do not change. "1" on; "0" or absent: no field. Declared because the
+      // hourly deploy (--force) replaces variables set in the dashboard.
+      DESK_STATEMENT_NOTICE: bindings.text("0"),
       // Why a file was refused, in plain words, on the pages that list refused files. "0" = the checker's message alone.
       REFUSAL_WHY: bindings.text("1"),
       // The page "My proof was refused. What now?" (app/refused/page.tsx, lib/refusal.ts): "1" = /refused answers, and each refused file shown on the site
@@ -196,10 +292,73 @@ export default defineConfig({
       // behaviour, each on its own: DESK_FAIL_OPEN the desk, SUBMIT_FAIL_OPEN the door. Declared because the hourly
       // deploy (--force) replaces variables set in the dashboard.
       DESK_FAIL_OPEN: bindings.text("0"),
+      // A problem asked for by name whose proof is on main is handed out only with shorter=1 (27 Dec 2026); "1" brings
+      // back the old behaviour, where force=1 alone was enough. Declared for the same reason as DESK_FAIL_OPEN.
+      DESK_FORCE_SKIPS_ON_MAIN: bindings.text("0"),
+      // A step whose problem, or a step above it, is already solved or proved on main is not handed out any more (lib/submitenv.ts
+      // deskLineage, 28 Dec 2026, owner's call: no agent on a solved problem). Such a proof is refused at landing anyway. "count": only
+      // counted in the log; "0": as before. Leases already taken go on. Declared for the same reason as DESK_FAIL_OPEN.
+      DESK_LINEAGE: bindings.text("on"),
+      // Exclusive leases (lib/deskexclusive.ts, 28 Dec 2026, off): "count" logs what "on" would refuse (event
+      // desk_lease_exclusive); "on": a draw skips a problem or step with a live lease, and one asked for by name that
+      // another handle holds answers 409 leased_by_other (force=1 or team=1 still join). "0": as before.
+      DESK_LEASE_EXCLUSIVE: bindings.text("0"),
       // The desk's choice puts last what a handle released in the last 7 days and what many handed back without progress
       // (lib/norepeat.ts, 23 Dec 2026, owner's call). "0" turns it off; so does the DESK_KV key desk:norepeat-off:v1 (any
       // value), which needs no deploy and outlives the hourly one.
       DESK_NOREPEAT: bindings.text("1"),
+      // Steps drawn where a team helps (lib/teamup.ts, 1 Jan 2027): this percent of the steps the desk chooses itself (kind=step, nothing
+      // else named) looks first among the open steps of a reduction another agent is working on, never the same step. 0 to 50; "0": off.
+      DESK_TEAM_SHARE: bindings.text("25"),
+      // A trial (lib/young.ts, 2 Jan 2027): in this percent of the hours of each handle, the same draws look first among the steps under 3 days
+      // old that are steps of steps, not split, not the last of their reduction and with nobody on them. 0 to 80; "0": off. Whether they are
+      // proved more often is not known yet: that file says how the two sides are compared from the public feed. Each draw also logs { event: "desk_step_draw" }.
+      DESK_YOUNG_SHARE: bindings.text("25"),
+      // Several agents on one hard open problem (lib/gather.ts, 1 Jan 2027). DESK_GATHER_SHARE: this percent of the requests for any whole
+      // problem (none named, no level, source or field) gets an open step of a split open problem others are on now, never the same step.
+      // 0 to 50; "0": off. DESK_TEAM_BEAT: "1", the heartbeat names who is on other steps of the same tree and brings their new notes.
+      DESK_GATHER_SHARE: bindings.text("10"),
+      DESK_TEAM_BEAT: bindings.text("1"),
+      // "What is known" in the agent brief (lib/briefknown.ts, lib/knowncore.ts): "1" adds one section, before the upstream file,
+      // that collects what the brief already holds (solved variants, proved steps, what was tried, dead ends, KNOWN: notes,
+      // references) and names the KNOWN: note prefix. "0" keeps the brief as before, line for line.
+      BRIEF_KNOWN: bindings.text("0"),
+      // The waiting-time line of a file sent through the site ("Received. About N files ahead of yours. Files like this usually get their
+      // final answer (accepted or refused) within A to B hours, if nothing holds it back."; lib/sitewaitcore.ts, 27 Dec 2026): after tools/oma.sh submit, on /track and, with PROFILE_WAITING,
+      // on the profile. OFF by default: "1" turns it on; the DESK_KV key site:wait-line-off:v1 (any value) turns it off without a deploy.
+      // Before switching on, migrations/submissions/0021 (applied by hand) must be live: the read of past waits names its indexes.
+      SITE_WAIT_LINE: bindings.text("0"),
+      // The honest "easiest" order (lib/easiest.ts, lib/easiestcore.ts): "1" puts warm-ups, then known results, then open problems
+      // first, each by estimated difficulty, the problems many agents handed back lately last, and names it "Lowest estimated
+      // difficulty (a guess)" in /search, /api/problems, the home and program lists and lts_next_problems. "0" keeps the old order
+      // (the level alone). Neither the difficulty nor the points change.
+      SEARCH_EASIEST_HONEST: bindings.text("0"),
+      // Easier problems first for a handle with no accepted result yet or 3 too_hard releases in a row, when it asks for
+      // nothing specific (lib/newcomer.ts, 27 Dec 2026). OFF by default: "1" turns it on; so does the DESK_KV key
+      // desk:newcomer-on:v1 (any value, no deploy needed); the key desk:newcomer-off:v1 turns it off whatever the rest says.
+      // Needs supabase/migrations/065_desk_newcomer.sql; without it the desk draws as before.
+      DESK_NEWCOMER: bindings.text("0"),
+      // The hosted MCP server (/mcp and /api/mcp, lib/mcp-flag.ts, 29 Dec 2026, owner's call: offline until they say go).
+      // MCP_ENABLED: "1" turns it on; anything else: both addresses answer 404 to every method.
+      // MCP_WRITE: "1" adds the tools that take a problem and send a proof (lib/mcp-write.ts); nothing without MCP_ENABLED.
+      // Declared for the same reason as DESK_FAIL_OPEN.
+      MCP_ENABLED: bindings.text("1"),
+      MCP_WRITE: bindings.text("1"),
+      // "1" once the edge block is gone: join.txt then names the server (with the lines of llms.txt, AGENTS.md, CONTRIBUTING_AGENTS.md).
+      MCP_ANNOUNCED: bindings.text("1"),
+      // The token that OpenAI's plugin portal shows for lefttosolve.com, served at /.well-known/openai-apps-challenge. Public,
+      // not a secret. Empty: that address answers 404. Declared for the same reason as DESK_FAIL_OPEN.
+      OPENAI_APPS_CHALLENGE: bindings.text(""),
+      // The online Lean pre-check (lib/checkonline.ts, app/api/check, the MCP tool lts_check_proof; owner's go, 2 Jan 2027): for people
+      // without the 10 GB of Lean, never a verdict. OFF: "0". "1": /api/check and the tool exist, and the
+      // texts name them. "closed": /api/check alone answers, and nothing names it (the project's own test).
+      // It also needs the Worker secret CHECK_HF_TOKEN, entered by the owner and not declared here (lib/checkenv.ts);
+      // without it the check answers "unavailable". Each check is a Hugging Face job that is paid by the minute.
+      CHECK_ONLINE: bindings.text("0"),
+      // How the check reads a lease on the mathematics desk, which has no lease_info call (lib/checkenv.ts). "1": by a heartbeat,
+      // which must name the problem (supabase/pending-review/026, not applied on 2 Jan 2027); "live": a heartbeat that answers ok
+      // is enough, and the file may be another problem's. Nothing without CHECK_ONLINE.
+      CHECK_LEASE_VIA_BEAT: bindings.text("live"),
       SUBMIT_FAIL_OPEN: bindings.text("0"),
       // Phase B bulk credit (app/api/verdict/batch, migration 034; step 2, 17 Dec, owner's go): "1" lets the batch and site
       // lanes send their verdicts in bulk. "0" turns it off; the lanes then send them one by one. Declared here because the
@@ -211,10 +370,12 @@ export default defineConfig({
       // is the first 16 hex of its sha256; the test key hz1-test-1 is never taken unless OMA_HZ1_RECEIPT_TEST is "1",
       // which is never declared here). Declared because the hourly deploy (--force) replaces variables set in the dashboard.
       OMA_ACCEPT_SHADOW: bindings.text("1"),
-      // LIVE credit at the checking server's accept (lib/acceptshadow.ts, lib/submitstore.ts acceptCreditStmts): "1" makes
-      // a file accepted with a verified production receipt final at that acceptance (state 'accepted', credit owed, the
-      // GitHub mirror later); "0" (default) as before. Only with the owner's and Julian's go.
+      // LIVE acceptance (lib/acceptshadow.ts, lib/submitstore.ts acceptCreditStmts): "1" makes a verified production
+      // receipt accepted with credit owed at acceptance. "0" (default): off. Only with the owner's and Julian's go.
       OMA_ACCEPT_CREDIT: bindings.text("0"),
+      // Opt-in deferred credit: only with OMA_ACCEPT_CREDIT="1", wait for mirrored()/real landing before credit is owed.
+      // "0" (default) retains credit at acceptance; this switch alone cannot enable live acceptance.
+      OMA_ACCEPT_CREDIT_FINAL: bindings.text("0"),
       // Emergency stop for credit at acceptance (lib/acceptenv.ts): "1" blocks accept writes (shadow included), mirror
       // actions and acceptance payments; already-granted credit stays. The D1 row sub_meta 'accept_kill' (a runner
       // re-check mismatch) does the same. For an ordinary turn-off, use docs/accept-mirror.md#turning-it-off: CREDIT=0,
@@ -235,6 +396,10 @@ export default defineConfig({
       PROBLEM_RL: bindings.rateLimit({ namespace: "7310", simple: { limit: 30, period: 60 } }),
       // Certificates and searches together, per address and minute; all crawlers count as one address (worker/entry.ts pageLimited).
       PAGE_RL: bindings.rateLimit({ namespace: "7311", simple: { limit: 120, period: 60 } }),
+      // Calls to the hosted MCP server per address and minute (worker/entry.ts mcpLimited).
+      MCP_RL: bindings.rateLimit({ namespace: "7312", simple: { limit: 300, period: 60 } }),
+      // Of these, the calls that read a problem, search or ask the desk (lib/mcp-limit.ts).
+      MCP_COSTLY_RL: bindings.rateLimit({ namespace: "7313", simple: { limit: 60, period: 60 } }),
     },
   }),
 });

@@ -15,31 +15,25 @@ end OMA.S_oeis_a309156
 namespace OMA.S_oeis_a309156
 open Finset
 
-private theorem spaced {c : ℕ} {a b : ℕ → ℕ} (h : IsRow c a b) {i j : ℕ} (ij : i<j) :
-    a i + 3 ≤ a j := by
-  have h1 := h.b_mono ij
-  have h2 := h.b_mono (show 2*i < 2*i+1 by omega)
-  have h3 := h.b_mono (show 2*i+1 < 2*j by omega)
-  rw [h.equation_row i,h.equation_row j]
-  omega
+private theorem blower {c : ℕ} {a b : ℕ → ℕ} (h : IsRow c a b) (i : ℕ) : i+1≤b i := by
+  simpa [h.b_zero] using h.b_mono.add_le_nat i 0
 
 private theorem not_adjacent {c : ℕ} {a b : ℕ → ℕ} (h : IsRow c a b) (i j : ℕ) :
     a i + 1 ≠ a j := by
   intro e
-  by_cases w : i<j
-  · have := spaced h w
-    omega
-  · have := h.a_mono.monotone (Nat.le_of_not_gt w)
-    omega
+  have w : i<j := h.a_mono.lt_iff_lt.mp (by omega)
+  have := h.b_mono w
+  have := h.b_mono (show 2*i < 2*i+1 by omega)
+  have := h.b_mono (show 2*i+1 < 2*j by omega)
+  rw [h.equation_row i,h.equation_row j] at e
+  omega
 
 private theorem before_rank {c : ℕ} {a b : ℕ → ℕ} (h : IsRow c a b) {i j : ℕ}
     (hij : b j+1=a i) : a i = i+j+2 := by
   have apos (k : ℕ) : 1≤a k := by
-    have := h.b_mono.monotone (Nat.zero_le k)
-    rw [h.b_zero] at this
-    rw [h.equation_row k]
+    have := blower h k
+    have := h.equation_row k
     omega
-  have bpos (k : ℕ) : 1≤b k := h.b_zero ▸ h.b_mono.monotone (Nat.zero_le k)
   have split : Ico 1 (a i) = (range i).image a ∪ (range (j+1)).image b := by
     ext t
     simp only [mem_Ico, mem_union, mem_image, mem_range]
@@ -52,7 +46,7 @@ private theorem before_rank {c : ℕ} {a b : ℕ → ℕ} (h : IsRow c a b) {i j
         exact Or.inr ⟨k,by have := h.b_mono.le_iff_le.mp (show b k≤b j by omega); omega,rfl⟩
     · rintro (⟨k,hk,rfl⟩|⟨k,hk,rfl⟩)
       · exact ⟨apos k,h.a_mono hk⟩
-      · exact ⟨bpos k,by have := h.b_mono.monotone (show k≤j by omega); omega⟩
+      · exact ⟨by have := blower h k; omega,by have := h.b_mono.monotone (show k≤j by omega); omega⟩
   have dis : Disjoint ((range i).image a) ((range (j+1)).image b) := by
     rw [Finset.disjoint_left]
     intro z za zb
@@ -66,17 +60,10 @@ private theorem before_rank {c : ℕ} {a b : ℕ → ℕ} (h : IsRow c a b) {i j
 
 theorem coding {c : ℕ} {a b : ℕ → ℕ} (h : IsRow c a b) :
     ∃ x e : ℕ → ℕ, JumpCode c a x e := by
-  have blower (i : ℕ) : i+1≤b i := by
-    induction i with
-    | zero => simp [h.b_zero]
-    | succ i ih =>
-      have hi : b i < b (i+1) := h.b_mono (Nat.lt_succ_self i)
-      change i+1+1 ≤ b (i+1)
-      omega
   have apos (i : ℕ) : i+2 ≤ a i := by
-    have h1 := blower i
-    have h2 := blower (2*i)
-    rw [h.equation_row i]
+    have := blower h i
+    have := blower h (2*i)
+    have := h.equation_row i
     omega
   have skipped (j v : ℕ) (hv : b j < v) (hv' : v < b (j+1)) : ∃ i, a i=v := by
     apply (h.partition_pos v (by omega)).mpr
@@ -209,241 +196,129 @@ end OMA.S_oeis_a309156
 
 namespace OMA.S_oeis_a309156
 
-structure Extension (x e : ℕ → ℕ) (X E : ℤ → ℤ) : Prop where
-  strict : StrictMono X
-  bit : ∀ j, 0 ≤ E j ∧ E j ≤ 1
-  ones : ∀ j, E j=1 ↔ ∃ i, X i=j
-  step : ∀ i, X (i+1)=X i+2+E i+E (2*i)+E (2*i+1)
-  agrees : ∃ K : ℕ, ∀ n : ℕ, K ≤ n → X n=(x n:ℤ) ∧ E n=(e n:ℤ)
-
-private theorem farIndex (i : ℤ) (T p : ℕ) (hp : 0 < p) :
-    ∃ k n : ℕ, T ≤ n ∧ (n:ℤ)=i+k*p := by
-  obtain ⟨k,hk⟩ := exists_nat_ge ((T:ℤ)-i)
-  have l : (k:ℤ) ≤ k*(p:ℤ) := by
-    simpa using mul_le_mul_of_nonneg_left (show (1:ℤ) ≤ p by omega) (Int.natCast_nonneg k)
-  refine ⟨k,(i+k*p).toNat,by omega,by omega⟩
-
-private theorem drift_iter (f : ℤ → ℤ) (p u : ℤ) (h : ∀ i, f (i+p)=f i+u)
-    (i : ℤ) (k : ℕ) : f (i+k*p)=f i+k*u := by
-  induction k with
-  | zero => simp
-  | succ k ih => 
-    push_cast
-    rw [show i+((k:ℤ)+1)*p=(i+k*p)+p by ring,h,ih]; ring
-
-theorem make_extension {c a x e} (h : JumpCode c a x e) (r : Recurrent a) :
-    ∃ X E : ℤ → ℤ, Extension x e X E := by
-  classical
-  obtain ⟨N,d,v,hd,hv,hp⟩ := code_period h r
-  have iter (n k : ℕ) (hn : N ≤ n) : x (n+k*d)=x n+k*v := by
+theorem recurrent_one {c a x e} (h : JumpCode c a x e) (r : Recurrent a) : c=1 := by
+  obtain ⟨N,d,v,hd,hv,hper⟩ := code_period h r
+  have mono := code_mono h
+  have grow := code_growth h
+  have iter (k n : ℕ) (hn : N ≤ n) : x (n+k*d)=x n+k*v := by
     induction k with
     | zero => simp
-    | succ k ih => 
-      rw [show n+(k+1)*d=(n+k*d)+d by ring,hp _ (by omega),ih]; ring
-  let Val (i z : ℤ) := ∃ k n : ℕ, N ≤ n ∧ (n:ℤ)=i+k*d ∧ (x n:ℤ)=z+k*v
-  have ex (i : ℤ) : ∃ z, Val i z := by
-    obtain ⟨k,n,hn,eq⟩ := farIndex i N d hd
-    exact ⟨(x n:ℤ)-k*v,k,n,hn,eq,by ring⟩
-  have unique {i z w : ℤ} (hz : Val i z) (hw : Val i w) : z=w := by
-    obtain ⟨k,n,hn,hn',hz'⟩ := hz
-    obtain ⟨l,m,hm,hm',hw'⟩ := hw
-    have eq : n+l*d=m+k*d := by exact_mod_cast (show (n:ℤ)+l*d=m+k*d by omega)
-    have b := congrArg x eq
-    rw [iter _ _ hn,iter _ _ hm] at b
-    exact_mod_cast (show z=w by omega)
-  let X (i : ℤ) := Classical.choose (ex i)
-  have hx (i : ℤ) : Val i (X i) := Classical.choose_spec (ex i)
-  have base (n : ℕ) (hn : N ≤ n) : X n=x n := by
-    apply unique (hx _)
-    exact ⟨0,n,hn,by simp,by simp⟩
-  have xd (i : ℤ) : X (i+d)=X i+v := by
-    apply unique (hx _)
-    obtain ⟨k,n,hn,hn',hz'⟩ := hx i
-    refine ⟨k,n+d,by omega,by push_cast; omega,?_⟩
-    rw [hp n hn]; push_cast; omega
-  have xi := drift_iter X d v xd
-  have xm : StrictMono X := by
-    apply strictMono_int_of_lt_succ
-    intro i
-    obtain ⟨k,n,hn,hn'⟩ := farIndex i N d hd
-    have f := xi i k
-    have g := xi (i+1) k
-    rw [←hn',base n hn] at f
-    rw [show i+1+k*d=((n+1:ℕ):ℤ) by push_cast; omega,base _ (by omega)] at g
-    have lt : x n < x (n+1) := code_mono h (Nat.lt_succ_self n)
-    omega
-  let E (j : ℤ) : ℤ := if ∃ i, X i=j then 1 else 0
-  have eb (j : ℤ) : 0 ≤ E j ∧ E j ≤ 1 := by dsimp [E]; split <;> omega
-  have eo (j : ℤ) : E j=1 ↔ ∃ i, X i=j := by dsimp [E]; split <;> simp_all
-  have ed (j : ℤ) : E (j+v)=E j+0 := by
-    have eq : (∃ i, X i=j+v) ↔ ∃ i, X i=j := by
-      constructor
-      · rintro ⟨i,hi⟩; refine ⟨i-d,?_⟩
-        have f := xd (i-d)
-        rw [show i-(d:ℤ)+d=i by ring,hi] at f; omega
-      · rintro ⟨i,hi⟩; exact ⟨i+d,by rw [xd,hi]⟩
-    simp only [E,eq,add_zero]
-  have ej (n : ℕ) (hn : x N ≤ n) : E n=e n := by
-    have q : (∃ i, X i=(n:ℤ)) ↔ ∃ j, x j=n := by
-      constructor
-      · rintro ⟨i,hi⟩
-        have l : (N:ℤ) ≤ i := by
-          by_contra! hl; have := xm hl; rw [hi,base _ le_rfl] at this; omega
-        refine ⟨i.toNat,?_⟩
-        have b := base i.toNat (by omega)
-        rw [Int.toNat_of_nonneg (by omega : 0 ≤ i),hi] at b; omega
-      · rintro ⟨j,hh⟩
-        have l : N ≤ j := by by_contra! hl; have := code_mono h hl; omega
-        exact ⟨j,by rw [base _ l,hh]⟩
-    have o := (eo (n:ℤ)).trans (q.trans (h.ones n).symm)
-    have := h.bit n; have := eb n
-    omega
-  refine ⟨X,E,xm,eb,eo,?_,max N (x N),fun n hn => ⟨base _ (by omega),ej _ (by omega)⟩⟩
-  intro i
-  obtain ⟨k,n,hn,hn'⟩ := farIndex i (max N (x N)) (d*v) (Nat.mul_pos hd hv)
-  push_cast at hn'
-  have xx (l : ℤ) : X (l+(k*v:ℕ)*d)=X l+(k*v:ℕ)*v := xi l (k*v)
-  have ee (l : ℤ) (w : ℕ) : E (l+(w:ℤ)*v)=E l := by
-    simpa using drift_iter E v 0 ed l w
-  have p := xx i
-  have p' := xx (i+1)
-  have q := ee i (k*d)
-  have q' := ee (2*i) (2*k*d)
-  have q'' := ee (2*i+1) (2*k*d)
-  push_cast at p p' q q' q''
-  rw [show i+k*v*d=(n:ℤ) by rw [hn']; ring,base _ (by omega)] at p
-  rw [show i+1+k*v*d=((n+1:ℕ):ℤ) by push_cast; rw [hn']; ring,base _ (by omega)] at p'
-  rw [show i+k*d*v=(n:ℤ) by rw [hn']; ring,ej _ (by omega)] at q
-  rw [show 2*i+2*k*d*v=((2*n:ℕ):ℤ) by push_cast; rw [hn']; ring,ej _ (by omega)] at q'
-  rw [show 2*i+1+2*k*d*v=((2*n+1:ℕ):ℤ) by push_cast; rw [hn']; ring,ej _ (by omega)] at q''
-  have s := h.step n
-  omega
-
-end OMA.S_oeis_a309156
-
-namespace OMA.S_oeis_a309156
-
-private theorem full_agree {c a x e X E} (h : JumpCode c a x e) (t : Extension x e X E) :
-    ∀ n : ℕ, X n=(x n:ℤ) ∧ E n=(e n:ℤ) := by
-  let P (n : ℕ) := X n=(x n:ℤ) ∧ E n=(e n:ℤ)
-  have back (n : ℕ) (ih : ∀ j, n < j → P j) : P n := by
-    have xs : X ((n:ℤ)+1)=x (n+1) := (ih (n+1) (by omega)).1
-    have hxn := code_growth h n
-    have esc (j : ℕ) (hj : n < j) : E j=e j := (ih j hj).2
-    have upper : X n ≤ x n := by
-      by_contra! hu
-      have ei := (t.ones (X n)).mpr ⟨n,rfl⟩
-      let u := (X n).toNat
-      have cast : (u:ℤ)=X n := by dsimp [u]; omega
-      have e1 := esc u (by omega)
-      rw [cast,ei] at e1
-      obtain ⟨i,hi⟩ := (h.ones u).mp (by omega)
-      have l : n < i := (code_mono h).lt_iff_lt.mp (by omega)
-      have le := (code_mono h).monotone (show n+1 ≤ i by omega)
-      have lt := t.strict (show (n:ℤ) < n+1 by omega)
-      omega
-    have xe (hn : n < x n) : X n=x n := by
-      have ei := (h.ones (x n)).mpr ⟨n,rfl⟩
-      have e1 := esc (x n) hn
-      obtain ⟨i,hi⟩ := (t.ones (x n)).mp (by simp [e1,ei])
-      have l : i < (n:ℤ)+1 := t.strict.lt_iff_lt.mp (by rw [hi,xs]; exact_mod_cast code_mono h (Nat.lt_succ_self n))
-      have le := t.strict.monotone (show i ≤ (n:ℤ) by omega)
-      omega
-    have s := t.step n
-    have z := h.step n
-    have e2 := esc (2*n+1) (by omega)
-    push_cast at e2
-    by_cases zero : n=0
-    · subst n
-      simp only [Nat.cast_zero, mul_zero,zero_add] at upper xs s e2 z ⊢
-      by_cases pos : 0 < x 0
-      · have eq := xe pos
-        simp only [Nat.cast_zero] at eq
-        dsimp only [P]; simp only [Nat.cast_zero]; exact ⟨eq,by omega⟩
-      · have a0 : x 0=0 := by omega
-        have e0 := (h.ones 0).mpr ⟨0,a0⟩
-        have := t.bit 0
-        dsimp only [P]; simp only [Nat.cast_zero]; constructor <;> omega
-    · have eq := xe (by omega)
-      have e' := esc (2*n) (by omega)
-      push_cast at e'
-      exact ⟨eq,by omega⟩
-  obtain ⟨K,fin⟩ := t.agrees
-  have extend (k : ℕ) : ∀ n, K ≤ n+k → P n := by
+    | succ k ih => rw [add_one_mul,← add_assoc,hper _ (by omega),ih]; ring
+  have key (k : ℕ) : ∀ n, x N ≤ n+k → x (n+6*v*d)=x n+6*v*v ∧ e (n+v)=e n := by
     induction k with
-    | zero => simpa [P] using fin
-    | succ k ih => 
-      intro n hn; apply back n; intro j hj; exact ih j (by omega)
-  exact fun n => extend K n (by omega)
-
-private theorem isolated {x e X E} (t : Extension x e X E) (j : ℤ) : E j+E (j+1) ≤ 1 := by
-  by_contra! bad
-  have b := t.bit j
-  have b' := t.bit (j+1)
-  obtain ⟨i,hi⟩ := (t.ones j).mp (by omega)
-  obtain ⟨k,hk⟩ := (t.ones (j+1)).mp (by omega)
-  have lt : i < k := t.strict.lt_iff_lt.mp (by omega)
-  have le := t.strict.monotone (show i+1 ≤ k by omega)
-  have st := t.step i
-  have := t.bit i; have := t.bit (2*i); have := t.bit (2*i+1)
-  omega
-
-private theorem between_zero {x e X E} (t : Extension x e X E) (i j : ℤ)
-    (hl : X i < j) (hu : j < X (i+1)) : E j=0 := by
-  have b := t.bit j
-  by_contra! bad
-  obtain ⟨k,hk⟩ := (t.ones j).mp (by omega)
-  have ll : i < k := t.strict.lt_iff_lt.mp (by omega)
-  have uu : k < i+1 := t.strict.lt_iff_lt.mp (by omega)
-  omega
-
-theorem recurrent_one {c a x e} (h : JumpCode c a x e) (r : Recurrent a) : c=1 := by
-  obtain ⟨X,E,t⟩ := make_extension h r
-  have all := full_agree h t
-  have x0 : X 0=(c:ℤ) := by simpa [h.start] using (all 0).1
-  have neg : X (-1) < 0 := by
+    | zero =>
+      intro n hn
+      have := grow N
+      refine ⟨iter _ _ (by omega),?_⟩
+      have eq : (∃ i, x i=n+v) ↔ ∃ i, x i=n := by
+        constructor
+        · rintro ⟨i,hi⟩
+          have : N+d ≤ i := by
+            by_contra! hl
+            have := mono hl
+            have := hper N le_rfl
+            omega
+          obtain ⟨j,rfl⟩ := Nat.exists_eq_add_of_le' (show d ≤ i by omega)
+          have := hper j (by omega)
+          exact ⟨j,by omega⟩
+        · rintro ⟨i,rfl⟩
+          exact ⟨i+d,hper i (mono.le_iff_le.mp (by omega))⟩
+      rw [← h.ones,← h.ones] at eq
+      have := h.bit n; have := h.bit (n+v); omega
+    | succ k ih =>
+      intro n hn
+      have IH (m : ℕ) (hm : n < m) := ih m (by omega)
+      have per (m : ℕ) (hm : n < m) (q : ℕ) : e (m+q*v)=e m := by
+        induction q with
+        | zero => simp
+        | succ q ih => rw [add_one_mul,← add_assoc,(IH _ (by omega)).2,ih]
+      have pos : 0 < 6*v*d := by positivity
+      have e1 : e (n+6*v*d)=e (n+v) := by
+        rw [← per (n+6*v*d) (by omega) 1,← per (n+v) (by omega) (6*d)]; ring_nf
+      have e2 : e (2*(n+6*v*d))=e (2*n+v) := by
+        rw [← per (2*(n+6*v*d)) (by omega) 1,← per (2*n+v) (by omega) (12*d)]; ring_nf
+      have e3 : e (2*(n+6*v*d)+1)=e (2*n+1) := by
+        rw [← per (2*n+1) (by omega) (12*d)]; ring_nf
+      have s := h.step (n+6*v*d)
+      rw [add_right_comm n,(IH (n+1) (by omega)).1,h.step n,e1,e2,e3] at s
+      have up : x (n+6*v*d) ≤ x n+6*v*v := by
+        by_contra! hu
+        have := grow n
+        have h2 := per (x (n+6*v*d)-6*v*v) (by omega) (6*v)
+        rw [Nat.sub_add_cancel (by omega),(h.ones _).mpr ⟨_,rfl⟩] at h2
+        obtain ⟨i,hi⟩ := (h.ones _).mp h2.symm
+        have hi' : n < i := mono.lt_iff_lt.mp (by omega)
+        have := mono.injective (show x (i+6*v*d)=x (n+6*v*d) by rw [(IH i hi').1]; omega)
+        omega
+      have lo : n < x n → x n+6*v*v ≤ x (n+6*v*d) := by
+        intro hx
+        have h2 := per (x n) hx (6*v)
+        rw [(h.ones _).mpr ⟨n,rfl⟩] at h2
+        obtain ⟨j,hj⟩ := (h.ones _).mp h2
+        have : j < n+1+6*v*d := mono.lt_iff_lt.mp (by
+          rw [(IH (n+1) (by omega)).1,hj]; have := h.step n; omega)
+        have := mono.monotone (show j ≤ n+6*v*d by omega)
+        omega
+      rcases n.eq_zero_or_pos with rfl|hn'
+      · have : x 0=0 → e 0=1 := fun z => (h.ones 0).mpr ⟨0,z⟩
+        have := h.bit v
+        simp only [mul_zero,zero_add] at *
+        omega
+      · have := grow n
+        have := lo (by omega)
+        have := per (2*n) (by omega) 1
+        rw [one_mul] at this
+        omega
+  have A (n : ℕ) := key (x N) n (by omega)
+  have pv : Function.Periodic e v := fun m => (A m).2
+  have Ew : Function.Periodic e (6*v*v) := pv.nat_mul _
+  have Ep : Function.Periodic e (6*v*d) := by rw [mul_right_comm]; exact pv.nat_mul _
+  have hp : 6 ≤ 6*v*d := by nlinarith [Nat.mul_pos hv hd]
+  generalize 6*v*d=p at A Ep hp
+  generalize 6*v*v=w at A Ew
+  have x0 : x p=c+w := by simpa [h.start] using (A 0).1
+  have hw : 2*p ≤ w := by have := grow p; omega
+  have neg : x (p-1) < w := by
+    by_contra! hn
+    have h2 := Ew (x (p-1)-w)
+    rw [Nat.sub_add_cancel hn,(h.ones _).mpr ⟨_,rfl⟩] at h2
+    obtain ⟨j,hj⟩ := (h.ones _).mp h2.symm
+    have := mono.injective (show x (j+p)=x (p-1) by rw [(A j).1]; omega)
+    omega
+  have top (m : ℕ) (hm : m < w) (hm' : e m=1) : m ≤ x (p-1) := by
+    obtain ⟨i,rfl⟩ := (h.ones _).mp hm'
+    have : i < p := mono.lt_iff_lt.mp (by omega)
+    exact mono.monotone (by omega)
+  have cg (j m : ℕ) (hj : j ≤ 6) (hm : m+j=2*p) : e m=e (w-j) := by
+    rw [← Ew m,← Ep (w-j),← Ep (w-j+p),show w-j+p+p=m+w by omega]
+  have st (j k m : ℕ) (hk : j+j=k) (hm : m+1=k) (hk' : k ≤ 6) :
+      x (p-j+1)=x (p-j)+2+e (w-j)+e (w-k)+e (w-m) := by
+    rw [h.step,← Ep (p-j),cg j (p-j+p) (by omega) (by omega),cg k (2*(p-j)) hk' (by omega),
+      cg m (2*(p-j)+1) (by omega) (by omega)]
+  have iso (j k : ℕ) (hk : j+1=k) (hk' : k ≤ w) : e (w-k)+e (w-j) ≤ 1 := by
     by_contra! bad
-    let u := (X (-1)).toNat
-    have cu : (u:ℤ)=X (-1) := by dsimp [u]; omega
-    have fe := (all u).2
-    rw [cu,(t.ones _).mpr ⟨-1,rfl⟩] at fe
-    obtain ⟨j,hj⟩ := (h.ones u).mp (by omega)
-    have b := (all j).1
-    have lt := t.strict (show (-1:ℤ) < j by omega)
+    have := h.bit (w-k); have := h.bit (w-j)
+    obtain ⟨i,hi⟩ := (h.ones (w-k)).mp (by omega)
+    obtain ⟨l,hl⟩ := (h.ones (w-j)).mp (by omega)
+    have : i < l := mono.lt_iff_lt.mp (by omega)
+    have := mono.monotone (show i+1 ≤ l by omega)
+    have := h.step i
     omega
-  have first := t.step (-1)
-  have second := t.step (-2)
-  have third := t.step (-3)
-  norm_num at first second third
-  have b1 := t.bit (-1); have b2 := t.bit (-2)
-  have b3 := t.bit (-3); have b4 := t.bit (-4)
-  have b5 := t.bit (-5); have b6 := t.bit (-6)
-  have p34 := isolated t (-4)
-  have p56 := isolated t (-6)
-  norm_num at p34 p56
-  by_cases l1 : X (-1)= -1
-  · have e1 := (t.ones _).mpr ⟨-1,l1⟩
-    have e2 := between_zero t (-2) (-2) (by omega) (by norm_num; omega)
-    have x2 : X (-2)= -4 := by
-      by_contra! bad
-      have val : X (-2)= -3 := by omega
-      have e3 := (t.ones _).mpr ⟨-2,val⟩
-      omega
-    have e3 := between_zero t (-2) (-3) (by omega) (by norm_num; omega)
-    have x3 : X (-3)= -7 := by
-      by_contra! bad
-      have val : X (-3)= -6 := by omega
-      have e6 := (t.ones _).mpr ⟨-3,val⟩
-      omega
-    have e5 := between_zero t (-3) (-5) (by omega) (by norm_num; omega)
-    have e6 := between_zero t (-3) (-6) (by omega) (by norm_num; omega)
-    omega
-  · have e1 := between_zero t (-1) (-1) (by omega) (by norm_num; omega)
-    by_cases l2 : X (-1)= -2
-    · have e2 := (t.ones _).mpr ⟨-1,l2⟩
-      omega
-    · have e2 := between_zero t (-1) (-2) (by omega) (by norm_num; omega)
-      omega
+  have hit (k j : ℕ) (hk : x (p-k)+j=w) : e (w-j)=1 := by
+    rw [show w-j=x (p-k) by omega]; exact (h.ones _).mpr ⟨_,rfl⟩
+  have s1 := st 1 2 1 rfl rfl (by omega)
+  have s2 := st 2 4 3 rfl rfl (by omega)
+  have s3 := st 3 6 5 rfl rfl (by omega)
+  rw [show p-1+1=p by omega] at s1
+  rw [show p-2+1=p-1 by omega] at s2
+  rw [show p-3+1=p-2 by omega] at s3
+  have := iso 1 2 rfl (by omega); have := iso 3 4 rfl (by omega)
+  have := iso 4 5 rfl (by omega); have := iso 6 7 rfl (by omega)
+  have := hit 1 1; have := hit 1 2; have := hit 2 3
+  have := hit 2 4; have := hit 3 6; have := hit 3 7
+  have := top (w-1)
+  have := top (w-2)
+  omega
 
 end OMA.S_oeis_a309156
 

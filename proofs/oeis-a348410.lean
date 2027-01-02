@@ -55,11 +55,9 @@ theorem coeff_kernel (n : ℕ) (hn : 0 < n) :
   rw [coeff_expand]
   by_cases hd : 2 ∣ i
   · have hi' := Finset.mem_range.mp hi
-    have h₁ : n - 1 + (n - i) = 2*n - 2*(i/2) - 1 := by omega
-    have h₂ : n - i = n - 2*(i/2) := by omega
-    have h₃ : n - 1 + i/2 = n + i/2 - 1 := by omega
     simp only [if_pos hd, coeff_geometric_pow _ _ hn]
-    rw [h₁, h₂, h₃, mul_comm]
+    rw [mul_comm]
+    congr 3 <;> omega
   · simp [hd]
 
 def den {R : Type*} [CommRing R] (x : R) : R := (1 - x) * (1 - x ^ 2)
@@ -138,37 +136,28 @@ theorem moment_zero (K : PowerSeries ℚ) (hk : den X * K = 1) (n j : ℕ) :
       rw [derivative_pow, derivative_X, pow_succ X j]
       simp
       ring
-  have hb : X * derivative ℚ (X ^ j * (1 - X ^ 2) * K ^ n) -
-      C (n : ℚ) * (X ^ j * (1 - X ^ 2) * K ^ n) = block C (n : ℚ) j X * K ^ n := by
-    simp only [Derivation.leibniz, smul_eq_mul, map_sub, PowerSeries.derivative_one,
-      block, map_natCast, map_mul, map_ofNat]
-    rw [show derivative ℚ ((X : PowerSeries ℚ)^2) = 2 * X by
-      rw [derivative_pow, derivative_X]; norm_num]
-    simp only [pow_add]
-    linear_combination (norm := ring_nf)
-      ((1 - X ^ 2) * K ^ n) * hj +
-        (X * X ^ j) * kernel_power_diff K hk n
-  rw [← hb]
-  exact coeff_euler _ _
+  rw [← coeff_euler n (X ^ j * (1 - X ^ 2) * K ^ n)]
+  congr 1
+  symm
+  simp only [Derivation.leibniz, smul_eq_mul, map_sub, PowerSeries.derivative_one,
+    block, map_natCast, map_mul, map_ofNat, pow_add]
+  rw [show derivative ℚ ((X : PowerSeries ℚ)^2) = 2 * X by
+    rw [derivative_pow, derivative_X]; norm_num]
+  linear_combination (norm := ring_nf)
+    ((1 - X ^ 2) * K ^ n) * hj + (X * X ^ j) * kernel_power_diff K hk n
 
 theorem shifted_coeff (K : PowerSeries ℚ) (hk : den X * K = 1) {i n : ℕ} (hi : i ≤ n) :
     coeff n ((X * den X) ^ i * K ^ n) = coeff (n - i) (K ^ (n - i)) := by
-  have hpow : (X * den X) ^ i * K ^ n = X ^ i * K ^ (n - i) := by
-    calc
-      _ = X ^ i * (den X * K) ^ i * K ^ (n - i) := by
-        rw [mul_pow, mul_pow, ← mul_assoc, mul_assoc _ (K ^ i), ← pow_add,
-          Nat.add_sub_of_le hi]
-      _ = _ := by simp [hk]
-  rw [hpow, coeff_X_pow_mul', if_pos hi]
+  rw [mul_pow, mul_assoc, show K ^ n = K ^ i * K ^ (n-i) by
+    rw [← pow_add, Nat.add_sub_of_le hi], ← mul_assoc (den X ^ i), ← mul_pow, hk,
+    one_pow, one_mul, coeff_X_pow_mul', if_pos hi]
 
 theorem recurrence_coeff (K : PowerSeries ℚ) (hk : den X * K = 1) {n : ℕ} (hn : 5 ≤ n) :
     (∑ i ∈ Finset.range 5, weight n i * coeff (n-i) (K ^ (n-i))) = 0 := by
   have h := congrArg (fun v : PowerSeries ℚ => coeff n (v * K ^ n))
     (polynomial_certificate C (n : ℚ) X)
   simp only [mul_assoc, coeff_C_mul, Finset.sum_mul, map_sum] at h
-  have hz : ∀ j ∈ Finset.range 15, multiplier n j * coeff n (block C (n : ℚ) j X * K ^ n) = 0 :=
-    fun j _ => by rw [moment_zero K hk, mul_zero]
-  rw [Finset.sum_eq_zero hz] at h
+  simp only [moment_zero K hk, mul_zero, Finset.sum_const_zero] at h
   have hsc : scale (n : ℚ) ≠ 0 := by
     have h5 : (5 : ℚ) ≤ n := by exact_mod_cast hn
     unfold scale
@@ -184,14 +173,8 @@ end A348410
 open A348410 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a348410.main := by
   intro n hn
-  have h : (∑ i ∈ Finset.range 5, weight n i * (OMA.S_oeis_a348410.a (n-i) : ℚ)) = 0 := by
-    calc
-      _ = ∑ i ∈ Finset.range 5,
-            weight n i * PowerSeries.coeff (n-i) (kernel ^ (n-i)) := by
-              apply Finset.sum_congr rfl
-              intro i hi
-              rw [coeff_kernel _ (by have := Finset.mem_range.mp hi; omega)]
-      _ = 0 := recurrence_coeff kernel kernel_unit hn
+  have h := recurrence_coeff kernel kernel_unit hn
   norm_num [Finset.sum_range_succ, weight] at h
+  simp (disch := omega) only [coeff_kernel] at h
   qify
   linear_combination h

@@ -1,888 +1,408 @@
 import OMAStatements.S_mo_485497
-
-open OMA.S_mo_485497
-open AlgebraicGeometry CategoryTheory Opposite Matrix
-open scoped TensorProduct CategoryTheory.MonObj
-
 noncomputable section
-
-namespace OMA.P_mo_485497
-
-/- The coordinate ring consists of polynomials with zero linear coefficient.
-The line module consists of polynomials whose linear and constant coefficients agree.
-The cusp modules and the projective class monoid adapt OMA mo-56368, by evnsnclr. -/
-
+open OMA.S_mo_485497 Matrix Polynomial CategoryTheory AlgebraicGeometry
+open scoped TensorProduct
 namespace Cusp
+abbrev R := ℂ[X]
+abbrev D := DualNumber ℂ
+def j : R →ₐ[ℂ] D := aeval DualNumber.eps
+def o : R →ₐ[ℂ] D := aeval 0
+def c : R →ₐ[ℂ] R := aeval 0
 
-open Polynomial
+variable {m n k : Type} [Fintype m] [Fintype n] [Fintype k]
+  [DecidableEq m] [DecidableEq n] [DecidableEq k]
+def d (M : Matrix m n R) := M.map j - M.map o
 
-universe u
-variable (k : Type u) [Field k]
+lemma diff (p : R) : ∃ t : D, j p - o p = DualNumber.eps * t := by
+  obtain ⟨q,hq⟩ := (X_dvd_iff (f := p - C (p.coeff 0))).mpr (by simp)
+  have e := congrArg (fun x => j x - o x) hq
+  exact ⟨j q, by simpa [j,o, sub_sub_sub_cancel_right] using e⟩
 
-private theorem coeff_mul_one (p q : Polynomial k) :
-    (p * q).coeff 1 = p.coeff 0 * q.coeff 1 + p.coeff 1 * q.coeff 0 := by
-  rw [Polynomial.coeff_mul, show (Finset.HasAntidiagonal.antidiagonal (1 : ℕ)) = {(0, 1), (1, 0)} by decide]
-  simp
+omit [Fintype m] [Fintype n] [DecidableEq m] [DecidableEq n] in
+lemma dm (M : Matrix m n R) : ∃ T : Matrix m n D, d M = DualNumber.eps (R := ℂ) • T := by
+  choose t ht using diff
+  exact ⟨M.map t, by ext i l : 1; exact ht _⟩
 
-def base : Subring (Polynomial k) where
-  carrier := {p | p.coeff 1 = 0}
-  zero_mem' := by simp
-  one_mem' := by simp [Polynomial.coeff_one]
-  add_mem' := by
-    intro a b ha hb
-    change a.coeff 1 = 0 at ha
-    change b.coeff 1 = 0 at hb
-    change (a + b).coeff 1 = 0
-    simp [coeff_add, ha, hb]
-  neg_mem' := by intro a ha; exact (coeff_neg ..).trans (by rw [ha, neg_zero])
-  mul_mem' := by intro a b ha hb; change a.coeff 1 = 0 at ha; change b.coeff 1 = 0 at hb
-                 rw [Set.mem_setOf_eq, coeff_mul_one, ha, hb]; simp
+omit [Fintype m] [Fintype k] [DecidableEq m] [DecidableEq n] [DecidableEq k] in
+lemma prod (M : Matrix m n R) (N : Matrix n k R) :
+    d (M * N) = d M * N.map o + M.map o * d N := by
+  have z : d M * d N = 0 := by
+    obtain ⟨S,h⟩ := dm M
+    obtain ⟨T,g⟩ := dm N
+    rw [h,g,Matrix.smul_mul, Matrix.mul_smul, smul_smul, DualNumber.eps_mul_eps, zero_smul]
+  unfold d at *
+  rw [Matrix.map_mul, Matrix.map_mul]
+  simp only [Matrix.sub_mul, Matrix.mul_sub] at *
+  exact sub_eq_zero.mp (by rw [← z]; abel)
 
-abbrev R := ↥(base k)
+lemma van (M N : Matrix m m R) (h : M * N = 1) (u : M.map o = 1) :
+    trace (d M) = 0 := by
+  obtain ⟨r,_,e⟩ := Polynomial.isUnit_iff.mp
+    (IsUnit.of_mul_eq_one _ (by rw [← det_mul M N, h, det_one]) : IsUnit M.det)
+  have v : (M.map j).det = 1 := by
+    change (j.mapMatrix M).det = 1
+    rw [← AlgHom.map_det, ← e]
+    have w := congrArg Matrix.det u
+    change (o.mapMatrix M).det = _ at w
+    rw [← AlgHom.map_det, ← e, det_one] at w
+    simpa [j,o] using w
+  obtain ⟨T,t⟩ := dm M
+  rw [show M.map j = 1 + (DualNumber.eps : D) • T by
+        rw [← t,d,u]; abel, det_one_add_smul, DualNumber.eps_pow_two, mul_zero, add_zero] at v
+  rw [t, trace_smul, smul_eq_mul, mul_comm]
+  exact add_left_cancel (v.trans (add_zero _).symm)
 
-instance : Algebra (R k) (Polynomial k) := (base k).subtype.toAlgebra
+omit [Fintype m] [Fintype n] [DecidableEq m] [DecidableEq n] in
+lemma oc (M : Matrix m n R) : (M.map c).map o = M.map o := by
+  have h : o.comp c = o := by ext1; simp [c,o]
+  exact congrArg (fun f : R →ₐ[ℂ] D => M.map f) h
 
-@[simp] theorem scalar (r : R k) (p : Polynomial k) : r • p = r.val * p := rfl
+omit [Fintype m] [Fintype n] [DecidableEq m] [DecidableEq n] in
+lemma dc (M : Matrix m n R) : d (M.map c) = 0 := by
+  have h : j.comp c = o := by ext1; simp [c,o,j]
+  rw [d,oc,sub_eq_zero]
+  exact congrArg (fun f : R →ₐ[ℂ] D => M.map f) h
 
-instance (priority := 2000) : Module (R k) (Polynomial k) := Algebra.toModule
+lemma rect (P : Matrix m n R) (Q : Matrix n m R) (h : P * Q = 1) (g : Q * P = 1) :
+    trace (d P * Q.map o) = 0 := by
+  have v := van (P * Q.map c) (P.map c * Q) (by
+    rw [Matrix.mul_assoc, ← Matrix.mul_assoc (Q.map c), ← Matrix.map_mul,g,
+        Matrix.map_one _ (map_zero _) (map_one _), Matrix.one_mul,h]) (by rw [Matrix.map_mul,oc,← Matrix.map_mul,h,Matrix.map_one _ (map_zero _) (map_one _)])
+  rwa [prod,dc,oc,Matrix.mul_zero,add_zero] at v
 
-def line : Submodule (R k) (Polynomial k) where
-  carrier := {p | p.coeff 1 = p.coeff 0}
-  zero_mem' := by simp
-  add_mem' := by
-    intro p q hp hq
-    change p.coeff 1 = p.coeff 0 at hp
-    change q.coeff 1 = q.coeff 0 at hq
-    simp [coeff_add, hp, hq]
-  smul_mem' := by
-    intro r p hp
-    change p.coeff 1 = p.coeff 0 at hp
-    have hr : r.val.coeff 1 = 0 := r.property
-    simp [scalar, coeff_mul_one, mul_coeff_zero, hr, hp]
+def wt (U : Matrix m n R) (V : Matrix n m R) := trace (d U * V.map o)
 
-def uLine : line k := ⟨1 + X, by change (1 + X : Polynomial k).coeff 1 = (1 + X : Polynomial k).coeff 0; simp [coeff_add, coeff_one]⟩
+lemma same (U : Matrix m n R) (V : Matrix n m R) (S : Matrix m k R) (T : Matrix k m R)
+    (a : V * U = 1) (b : T * S = 1) (e : U * V = S * T) : wt U V = wt S T := by
+  let P := V * S
+  let Q := T * U
+  have p : U * P = S := by unfold P; rw [← Matrix.mul_assoc,e,Matrix.mul_assoc,b,Matrix.mul_one]
+  have q : Q * V = T := by unfold Q; rw [Matrix.mul_assoc,e,← Matrix.mul_assoc,b,Matrix.one_mul]
+  have h : P * Q = 1 := by rw [show P = V * S from rfl,Matrix.mul_assoc,show S * Q = U by
+                                    unfold Q; rw [← Matrix.mul_assoc,← e,Matrix.mul_assoc,a,Matrix.mul_one],a]
+  have g : Q * P = 1 := by rw [show Q = T * U from rfl, Matrix.mul_assoc,p,b]
+  unfold wt
+  conv_rhs => rw [← p,← q,prod,Matrix.map_mul (L := Q) (M := V),Matrix.add_mul,trace_add]
+  rw [Matrix.mul_assoc,← Matrix.mul_assoc (P.map o),← Matrix.map_mul (L := P) (M := Q),h,Matrix.map_one _ (map_zero _) (map_one _),
+      Matrix.one_mul,Matrix.mul_assoc,trace_mul_comm (U.map o),Matrix.mul_assoc (d P), Matrix.mul_assoc (Q.map o),← Matrix.map_mul (L := V) (M := U),a,
+      Matrix.map_one _ (map_zero _) (map_one _),Matrix.mul_one,rect P Q h g,add_zero]
 
-def sqLine : line k := ⟨X ^ 2, by change (X ^ 2 : Polynomial k).coeff 1 = (X ^ 2 : Polynomial k).coeff 0; simp [coeff_X_pow]⟩
+section
+variable {B : Type} [CommRing B]
+lemma tm (P : Matrix m m B) : LinearMap.toMatrix' P.mulVecLin = P := by
+  ext i l
+  simp [LinearMap.toMatrix'_apply]
 
-def baseAlg : Subalgebra k (Polynomial k) where
-  __ := base k
-  algebraMap_mem' a := by change (C a).coeff 1 = 0; simp
-
-theorem adjoin_eq : Algebra.adjoin k ({X ^ 2, X ^ 3} : Set (Polynomial k)) = baseAlg k := by
-  let T : Set (Polynomial k) := {X ^ 2, X ^ 3}
-  have htwo : (X : Polynomial k) ^ 2 ∈ Algebra.adjoin k T :=
-    Algebra.subset_adjoin (by simp [T])
-  have hthree : (X : Polynomial k) ^ 3 ∈ Algebra.adjoin k T :=
-    Algebra.subset_adjoin (by simp [T])
-  change Algebra.adjoin k T = baseAlg k
-  apply le_antisymm
-  · apply Algebra.adjoin_le
-    intro p hp
-    rcases (show p = X ^ 2 ∨ p = X ^ 3 by simpa [T] using hp) with rfl | rfl
-    · change (X ^ 2 : Polynomial k).coeff 1 = 0
-      simp [coeff_X_pow]
-    · change (X ^ 3 : Polynomial k).coeff 1 = 0
-      simp [coeff_X_pow]
-  · intro p hp
-    have h : p - C (p.coeff 1) * X ∈ Algebra.adjoin k T := by
-      clear hp
-      induction p using Polynomial.induction_on' with
-      | add p q ihp ihq =>
-        simpa only [coeff_add, map_add, add_mul, add_sub_add_comm] using
-          (Algebra.adjoin k T).add_mem ihp ihq
-      | monomial n a =>
-        rw [← C_mul_X_pow_eq_monomial, coeff_C_mul, coeff_X_pow]
-        by_cases hn : n = 1
-        · subst n
-          simp
-        · simp only [if_neg (Ne.symm hn), mul_zero, map_zero, zero_mul, sub_zero]
-          apply (Algebra.adjoin k T).mul_mem (Subalgebra.algebraMap_mem _ a)
-          rcases Nat.eq_zero_or_pos n with rfl | hnpos
-          · simp
-          have hn' : ∃ i j : ℕ, n = 2 * i + 3 * j := by
-            by_cases h : n % 2 = 0
-            · exact ⟨n / 2, 0, by omega⟩
-            · exact ⟨(n - 3) / 2, 1, by omega⟩
-          obtain ⟨i, j, rfl⟩ := hn'
-          rw [pow_add, pow_mul, pow_mul]
-          exact (Algebra.adjoin k T).mul_mem
-            ((Algebra.adjoin k T).pow_mem htwo _) ((Algebra.adjoin k T).pow_mem hthree _)
-    change p.coeff 1 = 0 at hp
-    simpa [hp] using h
-instance finiteType : Algebra.FiniteType k (baseAlg k) := by
-  rw [← adjoin_eq]
-  exact Algebra.FiniteType.adjoin_of_finite ((Set.finite_singleton _).insert _)
-
-instance noeth : IsNoetherianRing (R k) :=
-  Algebra.FiniteType.isNoetherianRing k (baseAlg k)
-
-def ontoPolynomial : (R k × R k) →ₗ[R k] Polynomial k :=
-  (Algebra.linearMap (R k) _).coprod ((LinearMap.toSpanSingleton (R k) (Polynomial k) X))
-
-instance finitePolynomial : Module.Finite (R k) (Polynomial k) := by
-  apply Module.Finite.of_surjective (ontoPolynomial k)
-  intro p
-  let a : R k := ⟨p - C (p.coeff 1) * X, by
-    change (p - C (p.coeff 1) * X).coeff 1 = 0
-    simp [coeff_C_mul, coeff_sub]⟩
-  let b : R k := ⟨C (p.coeff 1), by change (C (p.coeff 1)).coeff 1 = 0; simp⟩
-  refine ⟨(a, b), ?_⟩
-  change p - C (p.coeff 1) * X + C (p.coeff 1) * X = p
-  exact sub_add_cancel _ _
-
-instance finiteLine : Module.Finite (R k) (line k) :=
-  Module.Finite.of_injective (line k).subtype Subtype.val_injective
-
-def minusLine : Polynomial k := (1 - X) * (1 + X ^ 2)
-
-private theorem mul_minusLine (p : line k) : p.val * minusLine k ∈ base k := by
-  have hp : p.val.coeff 1 = p.val.coeff 0 := p.property
-  change (p.val * minusLine k).coeff 1 = 0
-  simp [minusLine, coeff_mul_one, mul_coeff_zero, coeff_sub, coeff_add,
-    coeff_X_pow, coeff_one, hp]
-
-private theorem mul_sqLine (p : line k) : p.val * (X : Polynomial k) ^ 2 ∈ base k := by
-  change (p.val * (X : Polynomial k) ^ 2).coeff 1 = 0
-  rw [coeff_mul_X_pow' p.val 2 1]
-  simp
-
-def sectionLine : line k →ₗ[R k] R k × R k where
-  toFun p := (⟨p.val * minusLine k, mul_minusLine k p⟩,
-    ⟨p.val * X ^ 2, mul_sqLine k p⟩)
-  map_add' p q := by
-    apply Prod.ext <;> apply Subtype.ext <;> change (_ + _) * _ = _ + _ <;> exact add_mul ..
-  map_smul' a p := by
-    apply Prod.ext <;> apply Subtype.ext <;> change (_ * _) * _ = _ * (_ * _) <;>
-      exact mul_assoc ..
-
-def retractionLine : (R k × R k) →ₗ[R k] line k :=
-  (LinearMap.toSpanSingleton (R k) (line k) (uLine k)).coprod
-    (LinearMap.toSpanSingleton (R k) (line k) (sqLine k))
-
-instance projectiveLine : Module.Projective (R k) (line k) := by
-  apply Module.Projective.of_split (sectionLine k) (retractionLine k)
-  apply LinearMap.ext
-  intro p
+omit [DecidableEq m] in
+lemma fixP (P : Matrix m m B) (h : P * P = P) (x : LinearMap.range P.mulVecLin) :
+    P.mulVecLin.rangeRestrict x.val = x := by
+  obtain ⟨_,y,rfl⟩ := x
   apply Subtype.ext
-  change (p.val * minusLine k) * (1 + X) + (p.val * X ^ 2) * X ^ 2 = p.val
-  unfold minusLine
-  ring
+  change P *ᵥ P *ᵥ y = P *ᵥ y
+  rw [mulVec_mulVec,h]
+end
 
-def residueHom : R k →+* k where
-  toFun r := r.val.coeff 0
-  map_zero' := coeff_zero _
-  map_one' := coeff_one_zero
-  map_add' _ _ := coeff_add ..
-  map_mul' _ _ := mul_coeff_zero ..
+structure Frame (P : Matrix m m R) where
+  l : ℕ
+  U : Matrix m (Fin l) R
+  V : Matrix (Fin l) m R
+  a : V * U = 1
+  b : U * V = P
 
-
-end Cusp
-
-section Projectives
-
-universe u
-variable (r : Type u) [CommRing r]
-
-private def FGProj := {M : ModuleCat.{u} r // Module.Finite r M ∧ Module.Projective r M}
-
-private def fgSetoid : Setoid (FGProj r) where
-  r M N := Nonempty (M.val ≃ₗ[r] N.val)
-  iseqv := ⟨fun _ => ⟨LinearEquiv.refl ..⟩, fun ⟨e⟩ => ⟨e.symm⟩,
-    fun ⟨e⟩ ⟨f⟩ => ⟨e.trans f⟩⟩
-
-private abbrev ProjClass := Quotient (fgSetoid r)
-
-private def projProd (M N : FGProj r) : FGProj r := by
-  haveI := M.property.1
-  haveI := M.property.2
-  haveI := N.property.1
-  haveI := N.property.2
-  exact ⟨ModuleCat.of r (M.val × N.val), inferInstanceAs (Module.Finite r (M.val × N.val)),
-    inferInstanceAs (Module.Projective r (M.val × N.val))⟩
-
-private def projZero : FGProj r :=
-  ⟨ModuleCat.of r (PUnit.{u + 1}), inferInstanceAs (Module.Finite r PUnit.{u + 1}),
-    inferInstanceAs (Module.Projective r PUnit.{u + 1})⟩
-
-private instance : Add (ProjClass r) where
-  add := Quotient.map₂ (projProd r) fun _ _ ⟨e⟩ _ _ ⟨f⟩ => ⟨e.prodCongr f⟩
-
-private instance : Zero (ProjClass r) := ⟨Quotient.mk _ (projZero r)⟩
-
-private instance : AddCommMonoid (ProjClass r) where
-  add_assoc := by
-    intro a b c
-    induction a using Quotient.inductionOn with | _ A =>
-    induction b using Quotient.inductionOn with | _ B =>
-    induction c using Quotient.inductionOn with | _ C =>
-    exact Quotient.sound ⟨LinearEquiv.prodAssoc r A.val B.val C.val⟩
-  zero_add := by
-    intro a
-    induction a using Quotient.inductionOn with | _ A =>
-    exact Quotient.sound ⟨(LinearEquiv.prodComm r (PUnit.{u + 1}) A.val).trans LinearEquiv.prodUnique⟩
-  add_zero := by
-    intro a
-    induction a using Quotient.inductionOn with | _ A =>
-    exact Quotient.sound ⟨(LinearEquiv.prodUnique :
-      (A.val × PUnit.{u + 1}) ≃ₗ[r] A.val)⟩
-  add_comm := by
-    intro a b
-    induction a using Quotient.inductionOn with | _ A =>
-    induction b using Quotient.inductionOn with | _ B =>
-    exact Quotient.sound ⟨LinearEquiv.prodComm r A.val B.val⟩
-  nsmul := nsmulRec
-
-private theorem proj_stable {M N : FGProj r}
-    (h : (AddLocalization.addMonoidOf (⊤ : AddSubmonoid (ProjClass r))).toAddMonoidHom (Quotient.mk (fgSetoid r) M) =
-      (AddLocalization.addMonoidOf (⊤ : AddSubmonoid (ProjClass r))).toAddMonoidHom (Quotient.mk (fgSetoid r) N)) :
-    ∃ F : FGProj r, Nonempty ((M.val × F.val) ≃ₗ[r] (N.val × F.val)) := by
-  change (AddLocalization.addMonoidOf (⊤ : AddSubmonoid (ProjClass r))) (Quotient.mk _ M) =
-    (AddLocalization.addMonoidOf (⊤ : AddSubmonoid (ProjClass r))) (Quotient.mk _ N) at h
-  rw [← AddLocalization.mk_zero_eq_addMonoidOf_mk, ← AddLocalization.mk_zero_eq_addMonoidOf_mk,
-    AddLocalization.mk_eq_mk_iff, AddLocalization.r_iff_exists] at h
-  obtain ⟨c, hc⟩ := h
-  obtain ⟨F, hF⟩ := Quotient.exists_rep c.val
-  simp only [AddSubmonoid.coe_zero, zero_add] at hc
-  rw [← hF] at hc
-  have hh : (Quotient.mk (fgSetoid r) M : ProjClass r) + Quotient.mk _ F =
-      Quotient.mk _ N + Quotient.mk _ F := by
-    simpa only [add_comm (Quotient.mk _ F)] using hc
-  exact ⟨F, Quotient.exact hh⟩
-
-private theorem proj_finite_complement (F : FGProj r) :
-    ∃ (iota : Type u) (_ : Fintype iota) (G : Type u) (_ : AddCommGroup G) (_ : Module r G),
-      Nonempty ((F.val × G) ≃ₗ[r] (iota → r)) := by
-  haveI := F.property.1
-  haveI := F.property.2
-  obtain ⟨s, hs⟩ := Module.Finite.fg_top (R := r) (M := F.val)
-  let f : (s → r) →ₗ[r] F.val :=
-    (Finsupp.linearCombination r ((↑) : s → F.val)).comp
-      (Finsupp.linearEquivFunOnFinite r r s).symm.toLinearMap
-  have hf : Function.Surjective f := by
-    rw [← LinearMap.range_eq_top, LinearMap.range_comp, LinearEquiv.range, Submodule.map_top,
-      Finsupp.range_linearCombination, Subtype.range_coe]
-    exact hs
-  obtain ⟨i, hi⟩ := Module.projective_lifting_property f LinearMap.id hf
-  exact ⟨s, inferInstance, f.ker, inferInstance, inferInstance,
-    ⟨(LinearEquiv.prodComm r F.val f.ker).trans
-      (lequivProdOfRightSplitExact (f := i) Subtype.val_injective
-        (Submodule.range_subtype f.ker) hi)⟩⟩
-
-
-end Projectives
-
-
-namespace Cusp
-
-open Polynomial
-
-instance complexAlgebra : Algebra ℂ (R ℂ) :=
-  inferInstanceAs (Algebra ℂ ↥(baseAlg ℂ))
-
-private instance : Algebra.FiniteType ℂ (R ℂ) := finiteType ℂ
-
-abbrev ring : Test := CommAlgCat.of ℂ (R ℂ)
-
-def gen (d : ℕ) (hd : d ≠ 1) : R ℂ :=
-  ⟨X ^ d, by change (X ^ d : Polynomial ℂ).coeff 1 = 0; simp [coeff_X_pow, Ne.symm hd]⟩
-
-theorem hom_ext {B : Test} {x y : XPoints ring B}
-    (h₂ : x (gen 2 (by decide)) = y (gen 2 (by decide)))
-    (h₃ : x (gen 3 (by decide)) = y (gen 3 (by decide))) : x = y := by
-  let T : Subalgebra ℂ (Polynomial ℂ) :=
-    (AlgHom.equalizer x y).map (baseAlg ℂ).val
-  have hincl : baseAlg ℂ ≤ T := by
-    rw [← adjoin_eq]
-    apply Algebra.adjoin_le
-    intro p hp
-    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hp
-    rcases hp with rfl | rfl
-    · exact ⟨gen 2 (by decide), h₂, rfl⟩
-    · exact ⟨gen 3 (by decide), h₃, rfl⟩
-  ext z
-  obtain ⟨w, hw, hwz⟩ := hincl z.property
-  have he : w = z := Subtype.ext hwz
-  exact he ▸ hw
-
-def mapInclusion : Polynomial (R ℂ) →ₐ[ℂ] Polynomial (Polynomial ℂ) where
-  __ := Polynomial.mapRingHom (base ℂ).subtype
-  commutes' c := by
-    change Polynomial.map (base ℂ).subtype (C (algebraMap ℂ (R ℂ) c)) =
-      C (C c)
-    rw [map_C]
+def frame (P : Matrix m m R) (h : P * P = P) : Frame P := by
+  let L := P.mulVecLin
+  let e := (Module.finBasis R (LinearMap.range L)).equivFun
+  refine ⟨_,LinearMap.toMatrix' ((LinearMap.range L).subtype ∘ₗ e.symm.toLinearMap),
+    LinearMap.toMatrix' (e.toLinearMap ∘ₗ L.rangeRestrict),?_,?_⟩
+  · rw [← LinearMap.toMatrix'_comp, ← LinearMap.toMatrix'_id]
+    congr 1
+    apply LinearMap.ext
+    intro x
+    change e (P.mulVecLin.rangeRestrict (e.symm x).val) = x
+    rw [fixP P h, e.apply_symm_apply]
+  · rw [← LinearMap.toMatrix'_comp]
+    refine Eq.trans ?_ (tm P)
+    congr 1
+    apply LinearMap.ext
+    intro x
+    change (e.symm (e (L.rangeRestrict x))).val = _
+    rw [e.symm_apply_apply]
     rfl
 
-def diagonal : Polynomial ℂ →ₐ[ℂ] Polynomial (Polynomial ℂ) :=
-  Polynomial.aeval (C (X : Polynomial ℂ) * X)
+variable {A : Test} {H : Grp Base} {a : Action A H}
+  {E F G : Bundle a}
+def mat (f : E.sections →ₗ[A] F.sections) :=
+  LinearMap.toMatrix' (F.sections.subtype ∘ₗ f ∘ₗ E.idem.mulVecLin.rangeRestrict)
+lemma mc (f : F.sections →ₗ[A] G.sections) (g : E.sections →ₗ[A] F.sections) :
+    mat (E := F) (F := G) f * mat (E := E) (F := F) g =
+      mat (E := E) (F := G) (f ∘ₗ g) := by
+  unfold mat
+  rw [← LinearMap.toMatrix'_comp]
+  congr 1
+  apply LinearMap.ext
+  intro x
+  simp only [LinearMap.comp_apply,Submodule.subtype_apply,fixP F.idem F.idem_sq]
+lemma mi (E : Bundle a) : mat (E := E) (F := E) LinearMap.id = E.idem := tm _
+lemma mz (E F : Bundle a) : mat (E := E) (F := F) 0 = 0 := by simp [mat]
+lemma ma (f g : E.sections →ₗ[A] E.sections) :
+    mat (E := E) (F := E) f + mat (E := E) (F := E) g =
+      mat (E := E) (F := E) (f + g) := by simp [mat,LinearMap.comp_add,LinearMap.add_comp]
 
-theorem diagonal_gen (d : ℕ) (hd : d ≠ 1) :
-    diagonal ((gen d hd).val) = mapInclusion (C (gen d hd) * X ^ d) := by
-  change diagonal (X ^ d) = Polynomial.map (base ℂ).subtype (C (gen d hd) * X ^ d)
-  rw [map_pow, show diagonal X = C (X : Polynomial ℂ) * X by simp [diagonal]]
-  simp only [mul_pow, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_pow, Polynomial.map_X]
-  rw [← map_pow]
-  rfl
+lemma splitM (f : BundleHom E F) (g : BundleHom F G)
+    (i : Function.Injective f.sections) (h : Function.Exact f.sections g.sections)
+    (s : Function.Surjective g.sections) :
+    ∃ (L : Matrix (Fin F.n) (Fin E.n) A) (M : Matrix (Fin E.n) (Fin F.n) A)
+      (N : Matrix (Fin F.n) (Fin G.n) A) (O : Matrix (Fin G.n) (Fin F.n) A),
+      M * L = E.idem ∧ O * N = G.idem ∧ M * N = 0 ∧ O * L = 0 ∧
+        L * M + N * O = F.idem ∧ L * E.idem = L ∧ N * G.idem = N := by
+  obtain ⟨l,hl⟩ := Module.projective_lifting_property g.sections
+    G.idem.mulVecLin.rangeRestrict s
+  have t : g.sections ∘ₗ (l ∘ₗ G.sections.subtype) = LinearMap.id := by
+    rw [← LinearMap.comp_assoc,hl]
+    exact LinearMap.ext (fixP _ G.idem_sq)
+  let e := (h.splitSurjectiveEquiv i ⟨_,t⟩).val
+  let L := e.symm.toLinearMap ∘ₗ LinearMap.inl A E.sections G.sections
+  let M := LinearMap.fst A E.sections G.sections ∘ₗ e.toLinearMap
+  let N := e.symm.toLinearMap ∘ₗ LinearMap.inr A E.sections G.sections
+  let O := LinearMap.snd A E.sections G.sections ∘ₗ e.toLinearMap
+  refine ⟨mat (E := E) (F := F) L,mat (E := F) (F := E) M,
+    mat (E := G) (F := F) N,mat (E := F) (F := G) O,?_,?_,?_,?_,?_,?_,?_⟩
+  · rw [mc,show M ∘ₗ L = LinearMap.id by ext1; simp [M,L],mi]
+  · rw [mc,show O ∘ₗ N = LinearMap.id by ext1; simp [O,N],mi]
+  · rw [mc,show M ∘ₗ N = 0 by ext1; simp [M,N],mz]
+  · rw [mc,show O ∘ₗ L = 0 by ext1; simp [O,L],mz]
+  · rw [mc,mc,ma,show L ∘ₗ M + N ∘ₗ O = LinearMap.id by
+          ext1 x
+          apply e.injective
+          simp [L,M,N,O],mi]
+  · rw [← mi E,mc,LinearMap.comp_id]
+  · rw [← mi G,mc,LinearMap.comp_id]
 
-def scaleHom : R ℂ →ₐ[ℂ] Polynomial (R ℂ) := by
-  have h : baseAlg ℂ ≤ mapInclusion.range.comap diagonal := by
-    rw [← adjoin_eq]
-    apply Algebra.adjoin_le
-    intro p hp
-    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hp
-    rcases hp with rfl | rfl
-    · exact ⟨_, (diagonal_gen 2 (by decide)).symm⟩
-    · exact ⟨_, (diagonal_gen 3 (by decide)).symm⟩
-  exact (AlgEquiv.ofInjective mapInclusion (Polynomial.map_injective _ Subtype.val_injective)).symm.toAlgHom.comp
-    ((diagonal.comp (baseAlg ℂ).val).codRestrict _ fun p => h p.property)
+variable (ρ : A →ₐ[ℂ] R) (flat : ∀ x, j (ρ x) = o (ρ x))
+def fr (E : Bundle a) := frame (E.idem.map ρ) (by rw [← Matrix.map_mul,E.idem_sq])
+def score (E : Bundle a) := wt (fr ρ E).U (fr ρ E).V
+lemma score_eq (E : Bundle a) (U : Matrix (Fin E.n) n R) (V : Matrix n (Fin E.n) R)
+    (u : V * U = 1) (v : U * V = E.idem.map ρ) : score ρ E = wt U V :=
+  same _ _ _ _ (fr ρ E).a u ((fr ρ E).b.trans v.symm)
 
-theorem scaleHom_gen (d : ℕ) (hd : d ≠ 1) :
-    scaleHom (gen d hd) = C (gen d hd) * X ^ d := by
-  apply Polynomial.map_injective (base ℂ).subtype Subtype.val_injective
-  change mapInclusion (scaleHom (gen d hd)) = mapInclusion (C (gen d hd) * X ^ d)
-  calc
-    _ = diagonal ((gen d hd).val) :=
-      congrArg Subtype.val (AlgEquiv.apply_symm_apply
-        (AlgEquiv.ofInjective mapInclusion (Polynomial.map_injective _ Subtype.val_injective)) _)
-    _ = _ := diagonal_gen d hd
+include flat in
+lemma move (E : Bundle a) (L : Matrix m (Fin E.n) A) (M : Matrix (Fin E.n) m A)
+    (h : M * L = E.idem) :
+    wt (L.map ρ * (fr ρ E).U) ((fr ρ E).V * M.map ρ) = score ρ E := by
+  have z : d (L.map ρ) = 0 := by
+    rw [d,sub_eq_zero]; ext i l : 1; exact flat _
+  let U := (fr ρ E).U
+  let V := (fr ρ E).V
+  have q : V * M.map ρ * L.map ρ = V := by
+    rw [Matrix.mul_assoc,← Matrix.map_mul,h]
+    conv_lhs => rhs; rw [← (fr ρ E).b]
+    rw [← Matrix.mul_assoc,
+      show V * (fr ρ E).U = 1 from (fr ρ E).a,Matrix.one_mul]
+  change wt (_ * U) (V * _) = wt U V
+  unfold wt
+  rw [prod,z,Matrix.zero_mul,zero_add,Matrix.mul_assoc,trace_mul_comm,
+    Matrix.mul_assoc,← Matrix.map_mul (L := V * M.map ρ),q]
 
-def center : XPoints ring (CommAlgCat.of ℂ ℂ) where
-  __ := residueHom ℂ
-  commutes' c := by change (C c).coeff 0 = c; simp
+include flat in
+lemma addScore (f : BundleHom E F) (g : BundleHom F G)
+    (i : Function.Injective f.sections) (h : Function.Exact f.sections g.sections)
+    (s : Function.Surjective g.sections) :
+    score ρ F = score ρ E + score ρ G := by
+  obtain ⟨L,M,N,O,b,e,p,q,r,u,v⟩ := splitM f g i h s
+  let U := L.map ρ * (fr ρ E).U
+  let V := (fr ρ E).V * M.map ρ
+  let S := N.map ρ * (fr ρ G).U
+  let T := (fr ρ G).V * O.map ρ
+  refine (score_eq ρ F (fromCols U S) (fromRows V T) ?_ ?_).trans ?_
+  · rw [fromRows_mul_fromCols]
+    unfold U V S T
+    simp only [Matrix.mul_assoc,← Matrix.mul_assoc (M.map ρ),← Matrix.mul_assoc (O.map ρ),
+      ← Matrix.map_mul,b,e,p,q,← (fr ρ E).b,← (fr ρ G).b,Matrix.map_zero _ (map_zero _),
+      Matrix.zero_mul,Matrix.mul_zero,Matrix.mul_assoc,(fr ρ E).a,(fr ρ G).a,
+      Matrix.mul_one,fromBlocks_one]
+  · rw [fromCols_mul_fromRows]
+    unfold U V S T
+    rw [Matrix.mul_assoc,← Matrix.mul_assoc (fr ρ E).U,(fr ρ E).b,
+        Matrix.mul_assoc (N.map ρ),← Matrix.mul_assoc (fr ρ G).U,(fr ρ G).b]
+    simp only [← Matrix.map_mul,← Matrix.mul_assoc,u,v,← r]
+    ext l t : 1; exact (map_add ρ _ _).symm
+  · have x : d (fromCols U S) = fromCols (d U) (d S) := by
+      ext l t : 1; cases t <;> rfl
+    have y : (fromRows V T).map o = fromRows (V.map o) (T.map o) := by
+      ext l t : 1; cases l <;> rfl
+    rw [wt,x,y,fromCols_mul_fromRows,trace_add]
+    exact congrArg₂ (· + ·) (move ρ flat E L M b) (move ρ flat G N O e)
 
-@[simp] theorem center_gen (d : ℕ) (hd : d ≠ 1) (hp : d ≠ 0) :
-    center (gen d hd) = 0 := by
-  change (X ^ d : Polynomial ℂ).coeff 0 = 0
-  simp [coeff_X_pow, Ne.symm hp]
+include flat in
+lemma obstruct (E : Bundle a) (bad : score ρ E ≠ 0) : pullbackRange a ≠ ⊤ := by
+  let l : FreeAbelianGroup (Bundle a) →+ D := FreeAbelianGroup.lift (score ρ)
+  have hl : relation a ≤ l.ker := by
+    apply (AddSubgroup.closure_le _).mpr
+    rintro _ ⟨B,C,G,f,g,i,h,s,rfl⟩
+    change l _ = 0
+    simp only [l,map_add,map_sub,FreeAbelianGroup.lift_apply_of,addScore ρ flat f g i h s]
+    abel
+  let u : K a →+ D := QuotientAddGroup.lift _ l hl
+  let v : ℂ ⊗[ℤ] K a →ₗ[ℂ] D := TensorProduct.AlgebraTensorModule.lift
+    ((LinearMap.id : ℂ →ₗ[ℂ] ℂ).smulRight u.toIntLinearMap)
+  have hv (B : Bundle a) : v ((1 : ℂ) ⊗ₜ[ℤ] cls B) = score ρ B := by
+    rw [show v _ = _ from TensorProduct.AlgebraTensorModule.lift_tmul _ _ _,
+      LinearMap.smulRight_apply,LinearMap.id_apply,one_smul]
+    change l (FreeAbelianGroup.of B) = _
+    exact FreeAbelianGroup.lift_apply_of _ _
+  have sub : pullbackRange a ≤ LinearMap.ker v := by
+    apply Submodule.span_le.mpr
+    rintro _ ⟨B,h,rfl⟩
+    apply LinearMap.mem_ker.mpr
+    rw [hv,score_eq ρ B (1 : Matrix (Fin B.n) (Fin B.n) R) 1
+      (one_mul _) (by simp [h.1,Matrix.map_one _ (map_zero _) (map_one _)])]
+    simp [wt,d,Matrix.map_one _ (map_zero _) (map_one _)]
+  intro h
+  rw [h] at sub
+  exact bad ((hv E).symm.trans (LinearMap.mem_ker.mp (sub Submodule.mem_top)))
 
-def scale {B : Test} (t : B) (x : XPoints ring B) : XPoints ring B where
-  __ := (Polynomial.eval₂RingHom x.toRingHom t).comp scaleHom.toRingHom
-  commutes' c := by
-    change Polynomial.eval₂ x.toRingHom t (scaleHom (algebraMap ℂ (R ℂ) c)) = _
-    rw [AlgHom.commutes]
-    change Polynomial.eval₂ x.toRingHom t (C (algebraMap ℂ (R ℂ) c)) = _
-    rw [eval₂_C]
-    exact x.commutes c
+def S : Subalgebra ℂ R := Algebra.adjoin ℂ {X^2,X^3}
+abbrev B0 := CommAlgCat.of ℂ S
+def x2 : S := ⟨X^2,Algebra.subset_adjoin (by simp)⟩
+def x3 : S := ⟨X^3,Algebra.subset_adjoin (by simp)⟩
+lemma ind {p : S → Prop} (h : p x2) (g : p x3)
+    (b : ∀ r, p (algebraMap ℂ S r))
+    (u : ∀ x y, p x → p y → p (x+y)) (v : ∀ x y, p x → p y → p (x*y))
+    (x : S) : p x := by
+  refine Algebra.adjoin_induction (p := fun y hy => p ⟨y,hy⟩) ?_ b
+    (fun _ _ _ _ => u _ _) (fun _ _ _ _ => v _ _) x.property
+  rintro y (rfl|hy)
+  · exact h
+  · rw [Set.mem_singleton_iff] at hy
+    subst y
+    exact g
 
-@[simp] theorem scale_gen {B : Test} (t : B) (x : XPoints ring B) (d : ℕ)
-    (hd : d ≠ 1) : scale t x (gen d hd) = x (gen d hd) * t ^ d := by
-  change Polynomial.eval₂ x.toRingHom t (scaleHom (gen d hd)) = _
-  rw [scaleHom_gen]
-  simp
+lemma flatS (x : S) : j (S.val x) = o (S.val x) := by
+  induction x using ind with
+  | h => change j (X^2) = o (X^2); simp [j,o,DualNumber.eps_pow_two]
+  | g => change j (X^3) = o (X^3); simp [j,o,pow_succ,DualNumber.eps_mul_eps]
+  | b => simp only [AlgHom.commutes]
+  | u _ _ h g => simp only [map_add,h,g]
+  | v _ _ h g => simp only [map_mul,h,g]
 
-abbrev trivial : Grp Base := Grp.trivial Base
+def φ : S[X] →ₐ[ℂ] R[X] := mapAlgHom S.val
+def ψ : S →ₐ[ℂ] R[X] := (aeval (C (X : R) * X)).comp S.val
+lemma inj : Function.Injective φ := Polynomial.map_injective _ Subtype.val_injective
+lemma ph (x : S) (l : ℕ) (e : x.val = X^l) :
+    φ (C x * X^l) = ψ x := by
+  simp [φ,ψ,show S.val x = X^l from e,e,mul_pow]
+lemma ran (x : S) : ψ x ∈ φ.range := by
+  induction x using ind with
+  | h => exact ⟨_,ph x2 2 rfl⟩
+  | g => exact ⟨_,ph x3 3 rfl⟩
+  | b r => rw [AlgHom.commutes]; exact Subalgebra.algebraMap_mem _ _
+  | u _ _ h g => rw [map_add]; exact add_mem h g
+  | v _ _ h g => rw [map_mul]; exact mul_mem h g
+def coact : S →ₐ[ℂ] S[X] :=
+  (AlgEquiv.ofInjective φ inj).symm.toAlgHom.comp (ψ.codRestrict _ ran)
+lemma co (x : S) (l : ℕ) (e : x.val = X^l) : coact x = C x * X^l := by
+  apply inj
+  rw [ph _ _ e]
+  exact congrArg Subtype.val ((AlgEquiv.ofInjective φ inj).apply_symm_apply
+    (ψ.codRestrict _ ran x))
 
-def action : Action ring trivial where
+
+def act : OMA.S_mo_485497.Action B0 (Grp.trivial Base) where
   act _ x := x
   one_act _ := rfl
   mul_act _ _ _ := rfl
   natural _ _ _ := rfl
 
-def contraction : Contraction action where
-  center := center
+def scale {B : Test} (t : B) (x : XPoints B0 B) : XPoints B0 B :=
+  ((aeval (R := B) t).restrictScalars ℂ).comp ((mapAlgHom x).comp coact)
+
+lemma sc {B : Test} (t : B) (x : XPoints B0 B) (y : S) (l : ℕ) (e : y.val = X^l) :
+    scale t x y = x y * t^l := by
+  simp [scale,co y l e]
+
+lemma extS {B : Test} {x y : XPoints B0 B} (h : x x2 = y x2) (g : x x3 = y x3) :
+    x = y := by
+  apply AlgHom.ext
+  exact ind h g (by intro; rw [AlgHom.commutes,AlgHom.commutes])
+    (by intros; rw [map_add,map_add]; congr 1)
+    (by intros; rw [map_mul,map_mul]; congr 1)
+
+def ctr : Contraction act where
+  center := (aeval (0 : ℂ)).comp S.val
   scale := scale
-  one_scale {B} x := hom_ext
-    ((scale_gen (1 : B) x 2 (by decide)).trans (by simp))
-    ((scale_gen (1 : B) x 3 (by decide)).trans (by simp))
-  mul_scale {B} s t x := by
-    have step (d : ℕ) (hd : d ≠ 1) :
-        scale (s * t) x (gen d hd) = scale s (scale t x) (gen d hd) := by
-      calc
-        _ = x (gen d hd) * (s * t) ^ d := scale_gen (s * t) x d hd
-        _ = (x (gen d hd) * t ^ d) * s ^ d := by rw [mul_pow]; ac_rfl
-        _ = scale t x (gen d hd) * s ^ d :=
-          congrArg (· * s ^ d) (scale_gen t x d hd).symm
-        _ = _ := (scale_gen s (scale t x) d hd).symm
-    exact hom_ext (step 2 (by decide)) (step 3 (by decide))
+  one_scale x := by apply extS <;> simp [sc _ _ x2 2 rfl,sc _ _ x3 3 rfl]
+  mul_scale s t x := by
+    apply extS <;> simp [sc _ _ x2 2 rfl,sc _ _ x3 3 rfl,mul_pow] <;> ring
   natural f t x := by
-    have step (d : ℕ) (hd : d ≠ 1) :
-        f.hom (scale t x (gen d hd)) =
-          scale (f.hom t) (f.hom.comp x) (gen d hd) := by
-      calc
-        _ = f.hom (x (gen d hd) * t ^ d) := congrArg f.hom (scale_gen t x d hd)
-        _ = f.hom (x (gen d hd)) * (f.hom t) ^ d := by rw [map_mul, map_pow]
-        _ = _ := (scale_gen (f.hom t) (f.hom.comp x) d hd).symm
-    exact hom_ext (step 2 (by decide)) (step 3 (by decide))
-  zero_scale {B} x := by
-    have step (d : ℕ) (hd : d ≠ 1) (hp : d ≠ 0) :
-        scale (0 : B) x (gen d hd) = (Algebra.ofId ℂ B) (center (gen d hd)) := by
-      calc
-        _ = x (gen d hd) * (0 : B) ^ d := scale_gen 0 x d hd
-        _ = 0 := by rw [zero_pow hp, mul_zero]
-        _ = _ := by rw [center_gen d hd hp, map_zero]
-    exact hom_ext (step 2 (by decide) (by decide)) (step 3 (by decide) (by decide))
+    apply extS <;> simp [sc _ _ x2 2 rfl,sc _ _ x3 3 rfl]
+  zero_scale x := by
+    apply extS
+    · rw [sc _ _ x2 2 rfl,AlgHom.comp_apply,AlgHom.comp_apply]
+      change _ = (Algebra.ofId ℂ _) (aeval (0 : ℂ) (X^2))
+      simp
+    · rw [sc _ _ x3 3 rfl,AlgHom.comp_apply,AlgHom.comp_apply]
+      change _ = (Algebra.ofId ℂ _) (aeval (0 : ℂ) (X^3))
+      simp
   commutes _ _ _ := rfl
 
-end Cusp
+def U : Matrix (Fin 2) (Fin 1) R := !![1 + X; X^2]
+def V : Matrix (Fin 1) (Fin 2) R := !![1 - X + X^2 - X^3, X^2]
+def P : Matrix (Fin 2) (Fin 2) S :=
+  !![1 - x2^2, x2 + x3; x2 - x3 + x2^2 - x2*x3, x2^2]
 
-
-namespace Cusp
-
-open Polynomial
-
-private def coord {n : ℕ} {iota : Type} (i : Fin n ⊕ iota) :
-    ((Fin n → line ℂ) × (iota → R ℂ)) →ₗ[R ℂ] Polynomial ℂ :=
-  match i with
-  | .inl j => (line ℂ).subtype.comp ((LinearMap.proj j).comp (LinearMap.fst ..))
-  | .inr j => (Algebra.linearMap (R ℂ) _).comp ((LinearMap.proj j).comp (LinearMap.snd ..))
-
-private theorem coord_injective {n : ℕ} {iota : Type} :
-    Function.Injective (fun x : (Fin n → line ℂ) × (iota → R ℂ) => fun i => coord i x) := by
-  intro a b h
-  apply Prod.ext
-  · funext j
-    exact Subtype.ext (congrFun h (.inl j))
-  · funext j
-    exact Subtype.ext (congrFun h (.inr j))
-
-private theorem coeff_prod {α : Type} (s : Finset α) (p : α → Polynomial ℂ) (d : α → ℂ)
-    (h : ∀ i ∈ s, (p i).coeff 1 = d i * (p i).coeff 0) :
-    (∏ i ∈ s, p i).coeff 1 = (∑ i ∈ s, d i) * (∏ i ∈ s, p i).coeff 0 := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [coeff_one]
-  | insert i s hi ih =>
-    rw [Finset.prod_insert hi, Finset.sum_insert hi, coeff_mul_one, mul_coeff_zero,
-      h i (Finset.mem_insert_self _ _), ih (fun j hj => h j (Finset.mem_insert_of_mem hj))]
-    ring
-
-private theorem det_slope {n : ℕ} {iota : Type} [Fintype iota] [DecidableEq iota]
-    (M : Matrix (Fin n ⊕ iota) (Fin n ⊕ iota) (Polynomial ℂ))
-    (hin : ∀ i j, (M (.inl i) j).coeff 1 = (M (.inl i) j).coeff 0)
-    (hout : ∀ i j, (M (.inr i) j).coeff 1 = 0) :
-    M.det.coeff 1 = (n : ℂ) * M.det.coeff 0 := by
-  rw [← Matrix.det_transpose M, Matrix.det_apply, finsetSum_coeff, finsetSum_coeff, Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro σ _
-  let d : Fin n ⊕ iota → ℂ := Sum.elim (fun _ => 1) (fun _ => 0)
-  have hp := coeff_prod Finset.univ (fun i => M i (σ i)) d (by
-    intro i _
-    cases i with
-    | inl i => simp [d, hin]
-    | inr i => simp [d, hout])
-  have hd : (∑ i, d i) = (n : ℂ) := by simp [d, Fintype.sum_sum_type]
-  rw [hd] at hp
-  simp only [Units.smul_def, Matrix.transpose_apply, coeff_smul, hp]
-  simp [zsmul_eq_mul, mul_left_comm]
-
-/- After extending the matrix to the normalization, it has to be invertible.
-Its line-module rows force a nonzero linear coefficient in any unit determinant. -/
-private theorem no_free_mixed {n : ℕ} (hn : 0 < n) {iota κ : Type} [Fintype iota] [Fintype κ] :
-    ¬ Nonempty ((κ → R ℂ) ≃ₗ[R ℂ] ((Fin n → line ℂ) × (iota → R ℂ))) := by
-  classical
-  rintro ⟨e⟩
-  let M : Matrix (Fin n ⊕ iota) κ (Polynomial ℂ) :=
-    fun i j => coord i (e (Pi.single j 1))
-  have coord_map (v : κ → R ℂ) :
-      M.mulVec (fun j => (v j).val) = fun i => coord i (e v) := by
-    funext i
-    have hv : (∑ j, v j • Pi.single j (1 : R ℂ)) = v := by
-      ext j
-      simp [Pi.single_apply, Finset.sum_ite_eq', Pi.smul_apply]
-    conv_rhs => rw [← hv]
-    simp only [map_sum, map_smul, scalar, Matrix.mulVec, dotProduct, M]
-    exact Finset.sum_congr rfl (fun j _ => mul_comm ..)
-  let F := M.mulVecLin
-  have inRange (x : (Fin n → line ℂ) × (iota → R ℂ)) :
-      (fun i => coord i x) ∈ LinearMap.range F := by
-    exact ⟨fun j => (e.symm x j).val, by rw [Matrix.mulVecLin_apply, coord_map, e.apply_symm_apply]⟩
-  have hsingle (i : Fin n ⊕ iota) :
-      Pi.single i (1 : Polynomial ℂ) ∈ LinearMap.range F := by
-    cases i with
-    | inl i =>
-      have hu : Pi.single (Sum.inl i : Fin n ⊕ iota) (1 + X : Polynomial ℂ) ∈ LinearMap.range F := by
-        convert inRange (Pi.single i (uLine ℂ), 0) using 1
-        funext j
-        cases j with
-        | inl j => by_cases h : j = i <;> simp [coord, uLine, Pi.single_apply, h]
-        | inr j => simp [coord, Pi.single_apply]
-      have hs : Pi.single (Sum.inl i : Fin n ⊕ iota) (X ^ 2 : Polynomial ℂ) ∈ LinearMap.range F := by
-        convert inRange (Pi.single i (sqLine ℂ), 0) using 1
-        funext j
-        cases j with
-        | inl j => by_cases h : j = i <;> simp [coord, sqLine, Pi.single_apply, h]
-        | inr j => simp [coord, Pi.single_apply]
-      convert (LinearMap.range F).add_mem ((LinearMap.range F).smul_mem (1 - X) hu) hs using 1
-      funext j
-      cases j with
-      | inl j => by_cases h : j = i <;> simp [Pi.single_apply, h] <;> ring
-      | inr j => simp [Pi.single_apply]
-    | inr i =>
-      convert inRange (0, Pi.single i 1) using 1
-      funext j
-      cases j with
-      | inl j => simp [coord, Pi.single_apply]
-      | inr j => by_cases h : j = i <;> simp [coord, Pi.single_apply, h, Algebra.linearMap_apply]
-  have hsurj : Function.Surjective F := by
-    intro w
-    have hw : w ∈ LinearMap.range F := by
-      have hsum : (∑ j, w j • Pi.single j (1 : Polynomial ℂ)) = w := by
-        ext j
-        simp [Pi.single_apply, Finset.sum_ite_eq', Pi.smul_apply]
-      rw [← hsum]
-      exact Submodule.sum_mem _ fun j _ => (LinearMap.range F).smul_mem (w j) (hsingle j)
-    exact hw
-  have hinj : Function.Injective F := by
-    apply (LinearMap.ker_eq_bot).mp
-    apply (Submodule.eq_bot_iff _).mpr
-    intro w hw
-    have hw0 : F w = 0 := hw
-    let z : κ → R ℂ := fun j => ⟨w j * X ^ 2, by
-      change (w j * X ^ 2).coeff 1 = 0
-      rw [coeff_mul_X_pow' (w j) 2 1]
-      simp⟩
-    have hscale : (fun j => (z j).val) = (X ^ 2 : Polynomial ℂ) • w := by
-      funext j
-      exact mul_comm _ _
-    have hz : (fun j => coord j (e z)) = 0 := by
-      rw [← coord_map, hscale]
-      change F ((X ^ 2 : Polynomial ℂ) • w) = 0
-      rw [map_smul, hw0, smul_zero]
-    have hz0 : z = 0 := e.injective (coord_injective (by
-      calc
-        (fun j => coord j (e z)) = 0 := hz
-        _ = (fun j => coord j (e 0)) := by funext j; simp))
-    funext j
-    have hj : w j * (X : Polynomial ℂ) ^ 2 = 0 :=
-      congrArg Subtype.val (congrFun hz0 j)
-    exact (mul_eq_zero.mp hj).resolve_right (pow_ne_zero _ X_ne_zero)
-  let E := LinearEquiv.ofBijective F ⟨hinj, hsurj⟩
-  have hc : Fintype.card κ = Fintype.card (Fin n ⊕ iota) := by
-    simpa only [Module.finrank_fintype_fun_eq_card] using E.finrank_eq
-  let f : (Fin n ⊕ iota) ≃ κ := (Fintype.equivOfCardEq hc).symm
-  let N : Matrix (Fin n ⊕ iota) (Fin n ⊕ iota) (Polynomial ℂ) := M.submatrix id f
-  have hN : Function.Surjective N.mulVec := by
-    intro w
-    obtain ⟨v, hv⟩ := hsurj w
-    refine ⟨v ∘ f, ?_⟩
-    rw [show N = M.submatrix id f from rfl, Matrix.submatrix_mulVec_equiv]
-    simpa [Function.comp_def, F] using hv
-  have hunit : IsUnit N.det := (Matrix.isUnit_iff_isUnit_det N).mp
-    (Matrix.mulVec_surjective_iff_isUnit.mp hN)
-  have hd := det_slope N
-    (fun i j => ((e (Pi.single (f j) 1)).1 i).property)
-    (fun i j => ((e (Pi.single (f j) 1)).2 i).property)
-  have hcst := Polynomial.eq_C_of_degree_eq_zero (Polynomial.isUnit_iff_degree_eq_zero.mp hunit)
-  have hzero : (N.det).coeff 1 = 0 := by rw [hcst]; simp
-  rw [hzero, zero_eq_mul] at hd
-  exact hunit.ne_zero (by
-    rw [hcst, hd.resolve_left (by exact_mod_cast hn.ne')]
-    simp)
-
-end Cusp
-
-
-section Classes
-
-universe u
-variable (r : Type u) [CommRing r]
-
-private def projectiveOf (M : Type u) [AddCommGroup M] [Module r M]
-    [Module.Finite r M] [Module.Projective r M] : FGProj r :=
-  ⟨ModuleCat.of r M, inferInstance, inferInstance⟩
-
-private abbrev ProjectiveGroup :=
-  AddLocalization (⊤ : AddSubmonoid (ProjClass r))
-
-private def projClass (M : FGProj r) : ProjectiveGroup r :=
-  (AddLocalization.addMonoidOf ⊤).toAddMonoidHom (Quotient.mk (fgSetoid r) M)
-
-private theorem projClass_congr {M N : FGProj r} (e : M.val ≃ₗ[r] N.val) :
-    projClass r M = projClass r N :=
-  congrArg (AddLocalization.addMonoidOf ⊤).toAddMonoidHom (Quotient.sound ⟨e⟩)
-
-private theorem projClass_add (M N : FGProj r) :
-    projClass r (projProd r M N) = projClass r M + projClass r N :=
-  map_add (AddLocalization.addMonoidOf ⊤).toAddMonoidHom
-    (Quotient.mk (fgSetoid r) M) (Quotient.mk (fgSetoid r) N)
-
-private theorem projClass_zero : projClass r (projZero r) = 0 :=
-  map_zero (AddLocalization.addMonoidOf ⊤).toAddMonoidHom
-
-private def finSplit (M : Type u) [AddCommGroup M] [Module r M] (n : ℕ) :
-    (Fin (n + 1) → M) ≃ₗ[r] M × (Fin n → M) :=
-  (LinearEquiv.piCongrLeft r (fun _ => M) (finSuccEquiv n)).trans
-    (LinearEquiv.piOptionEquivProd r)
-
-private theorem piProjective (M : Type u) [AddCommGroup M] [Module r M]
-    [Module.Projective r M] (n : ℕ) : Module.Projective r (Fin n → M) := by
-  induction n with
-  | zero =>
-    exact Module.Projective.of_equiv'
-      (LinearEquiv.ofSubsingleton (R := r) (M := PUnit.{u + 1}) (M₂ := Fin 0 → M))
-  | succ n ih =>
-    letI := ih
-    exact Module.Projective.of_equiv' (finSplit r M n).symm
-
-private def projPower (M : Type u) [AddCommGroup M] [Module r M]
-    [Module.Finite r M] [Module.Projective r M] (n : ℕ) : FGProj r :=
-  letI := piProjective r M n
-  projectiveOf r (Fin n → M)
-
-private theorem projPower_class (M : Type u) [AddCommGroup M] [Module r M]
-    [Module.Finite r M] [Module.Projective r M] (n : ℕ) :
-    projClass r (projPower r M n) = n • projClass r (projectiveOf r M) := by
-  induction n with
-  | zero =>
-    rw [zero_nsmul, ← projClass_zero r]
-    exact projClass_congr r (M := projPower r M 0) (N := projZero r)
-      (show (Fin 0 → M) ≃ₗ[r] PUnit.{u + 1} from LinearEquiv.ofSubsingleton _ _)
-  | succ n ih =>
-    have h : projClass r (projPower r M (n + 1)) =
-        projClass r (projProd r (projectiveOf r M) (projPower r M n)) :=
-      projClass_congr r (finSplit r M n)
-    rw [h, projClass_add, ih, succ_nsmul, add_comm]
-
-private abbrev freeClass := projClass r (projectiveOf r r)
-private abbrev ReducedGroup := ProjectiveGroup r ⧸ AddSubgroup.zmultiples (freeClass r)
-
-private def reduceClass : ProjectiveGroup r →+ ReducedGroup r :=
-  QuotientAddGroup.mk' _
-
-private theorem freeClass_killed (n : ℕ) : reduceClass r (n • freeClass r) = 0 := by
-  apply (QuotientAddGroup.eq_zero_iff _).mpr
-  exact AddSubgroup.mem_zmultiples_iff.mpr ⟨(n : ℤ), by simp⟩
-
-end Classes
-
-section Forget
-
-variable {A : Test} {H : Grp Base} {a : Action A H}
-
-private theorem section_id {E : Bundle a} (x : E.sections) :
-    E.idem.mulVec x.val = x.val := by
-  obtain ⟨y, hy⟩ := x.property
-  rw [← hy]
-  simp [Matrix.mulVec_mulVec, E.idem_sq]
-
-private instance (E : Bundle a) : Module.Projective A E.sections := by
-  apply Module.Projective.of_split E.sections.subtype E.idem.mulVecLin.rangeRestrict
-  apply LinearMap.ext
-  intro x
-  exact Subtype.ext (section_id x)
-
-private instance (E : Bundle a) : Module.Finite A E.sections :=
-  Module.Finite.of_surjective E.idem.mulVecLin.rangeRestrict
-    (LinearMap.surjective_rangeRestrict _)
-
-private def underlyingClass (E : Bundle a) : ProjectiveGroup A :=
-  projClass A (projectiveOf A E.sections)
-
-private theorem underlyingClass_exact {E F G : Bundle a} (f : BundleHom E F) (g : BundleHom F G)
-    (hf : Function.Injective f.sections) (hfg : Function.Exact f.sections g.sections)
-    (hg : Function.Surjective g.sections) :
-    underlyingClass F = underlyingClass E + underlyingClass G := by
-  obtain ⟨i, hi⟩ := Module.projective_lifting_property g.sections LinearMap.id hg
-  have hker : LinearMap.range f.sections = LinearMap.ker g.sections := by
-    ext y
-    exact (hfg y).symm
-  let e := lequivProdOfRightSplitExact hf hker hi
-  exact (projClass_congr A e.symm).trans (projClass_add A _ _)
-
-private def forget (a : Action A H) : K a →+ ProjectiveGroup A :=
-  QuotientAddGroup.lift (relation a) (FreeAbelianGroup.lift underlyingClass) (by
-    apply (AddSubgroup.closure_le _).mpr
-    rintro r ⟨E, F, G, f, g, hf, hfg, hg, rfl⟩
-    change (FreeAbelianGroup.lift underlyingClass) _ = 0
-    simp [underlyingClass_exact f g hf hfg hg])
-
-@[simp] private theorem forget_cls (E : Bundle a) : forget a (cls E) = underlyingClass E := by
-  change (FreeAbelianGroup.lift underlyingClass) (FreeAbelianGroup.of E) = _
-  exact FreeAbelianGroup.lift_apply_of _ _
-
-private theorem free_sections (E : Bundle a) (h : E.idem = 1) :
-    Nonempty (E.sections ≃ₗ[A] (Fin E.n → A)) := by
-  have hr : E.idem.mulVecLin.range = ⊤ := by
-    rw [h, Matrix.mulVecLin_one, LinearMap.range_id]
-  exact ⟨(LinearEquiv.ofEq _ _ hr).trans Submodule.topEquiv⟩
-
-private theorem reduced_forget_fromPoint (E : Bundle a) (h : FromPoint E) :
-    reduceClass A (forget a (cls E)) = 0 := by
-  obtain ⟨e⟩ := free_sections E h.1
-  rw [forget_cls, underlyingClass, projClass_congr A (N := projPower A A E.n) e,
-    projPower_class]
-  exact freeClass_killed A E.n
-
-end Forget
-
-namespace Cusp
-
-open Polynomial
-
-private abbrev bundleOfIdem {n : ℕ} (m : Matrix (Fin n) (Fin n) (R ℂ)) (hm : m * m = m) :
-    Bundle action where
-  n := n
-  idem := m
-  idem_sq := hm
-  lin _ x := m.map x
-  lin_source _ x := by rw [← Matrix.map_mul, hm]
-  lin_target _ x := by
-    change m.map x * m.map x = m.map x
-    rw [← Matrix.map_mul, hm]
-  lin_one _ := rfl
-  lin_mul _ _ x := by
-    change m.map x = m.map x * m.map x
-    rw [← Matrix.map_mul, hm]
-  lin_natural _ _ _ := rfl
-
-private def inclusion : line ℂ →ₗ[R ℂ] (Fin 2 → R ℂ) :=
-  (LinearEquiv.finTwoArrow (R ℂ) (R ℂ)).symm.toLinearMap.comp (sectionLine ℂ)
-
-private def retraction : (Fin 2 → R ℂ) →ₗ[R ℂ] line ℂ :=
-  (retractionLine ℂ).comp (LinearEquiv.finTwoArrow (R ℂ) (R ℂ)).toLinearMap
-
-private theorem retract (p : line ℂ) : retraction (inclusion p) = p := by
-  change retractionLine ℂ ((LinearEquiv.finTwoArrow (R ℂ) (R ℂ))
-    ((LinearEquiv.finTwoArrow (R ℂ) (R ℂ)).symm (sectionLine ℂ p))) = _
-  rw [LinearEquiv.apply_symm_apply]
-  apply Subtype.ext
-  change (p.val * minusLine ℂ) * (1 + X) + (p.val * X ^ 2) * X ^ 2 = p.val
-  unfold minusLine
+lemma vu : V * U = 1 := by
+  ext i l : 1
+  fin_cases i; fin_cases l
+  simp [U,V,Matrix.mul_apply,Fin.sum_univ_two]
   ring
 
-private def lineMatrix := LinearMap.toMatrix' (inclusion.comp retraction)
+lemma uv : U * V = P.map S.val := by
+  ext i l : 1
+  fin_cases i <;> fin_cases l <;>
+    simp [U,V,P,Matrix.mul_apply,x2,x3] <;> ring
 
-private abbrev lineBundle : Bundle action := bundleOfIdem lineMatrix (by
-  unfold lineMatrix
-  rw [← LinearMap.toMatrix'_comp]
-  apply congrArg LinearMap.toMatrix'
-  apply LinearMap.ext
-  intro x
-  change inclusion (retraction (inclusion (retraction x))) = inclusion (retraction x)
-  rw [retract])
+lemma pp : P * P = P := by
+  have h : (P * P).map S.val = P.map S.val := by
+    rw [Matrix.map_mul,← uv,Matrix.mul_assoc,← Matrix.mul_assoc V,vu,Matrix.one_mul]
+  ext i l : 1
+  exact Subtype.ext (congrArg (fun M => M i l) h)
 
-private theorem lineVec : lineBundle.idem.mulVecLin = inclusion.comp retraction := by
-  exact Matrix.toLin'_toMatrix' _
+def line : Bundle act where
+  n := 2
+  idem := P
+  idem_sq := pp
+  lin _ x := P.map x
+  lin_source _ x := by rw [← Matrix.map_mul,pp]
+  lin_target _ x := by change P.map x * P.map x = _; rw [← Matrix.map_mul,pp]
+  lin_one _ := rfl
+  lin_mul _ _ x := by change _ = P.map x * P.map x; rw [← Matrix.map_mul,pp]
+  lin_natural _ _ _ := rfl
 
-private def sectionEquiv : lineBundle.sections ≃ₗ[R ℂ] line ℂ :=
-  LinearEquiv.ofLinearMap
-    (retraction.comp lineBundle.sections.subtype)
-    (inclusion.codRestrict lineBundle.sections (by
-      intro p
-      refine ⟨inclusion p, ?_⟩
-      rw [lineVec, LinearMap.comp_apply, retract]))
-    (by
-      apply LinearMap.ext
-      exact retract)
-    (by
-      apply LinearMap.ext
-      intro p
-      apply Subtype.ext
-      change inclusion (retraction p.val) = p.val
-      exact (LinearMap.congr_fun lineVec p.val).symm.trans (section_id p))
-
-private abbrev lineClass := projClass (R ℂ) (projectiveOf (R ℂ) (line ℂ))
-
-private theorem forget_lineBundle : forget action (cls lineBundle) = lineClass := by
-  rw [forget_cls]
-  exact projClass_congr (R ℂ) sectionEquiv
+lemma bad : score (A := B0) S.val line ≠ 0 := by
+  rw [score_eq _ _ U V vu uv]
+  have e : d U = !![(DualNumber.eps : D); 0] := by
+    ext i l : 1
+    fin_cases i <;> fin_cases l <;> simp [d,U,j,o,DualNumber.eps_pow_two]
+  have f : V.map o = !![(1 : D),0] := by
+    ext i l : 1
+    fin_cases i; fin_cases l <;> simp [V,o]
+  change wt U V ≠ 0
+  unfold wt
+  rw [e,f]
+  simp [trace,Fin.sum_univ_two]
+  intro h
+  have q := congrArg TrivSqZeroExt.snd h
+  change (1 : ℂ) = 0 at q
+  exact one_ne_zero q
 
 end Cusp
+open Cusp
 
-namespace Cusp
-
-private theorem mixed_class_ne (n j k : ℕ) (hn : 0 < n) :
-    n • lineClass + j • freeClass (R ℂ) ≠ k • freeClass (R ℂ) := by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_485497.main) := by
   intro h
-  rw [← projPower_class (R ℂ) (line ℂ), ← projPower_class (R ℂ) (R ℂ),
-    ← projPower_class (R ℂ) (R ℂ), ← projClass_add] at h
-  obtain ⟨F, ⟨e⟩⟩ := proj_stable (R ℂ) h
-  obtain ⟨iota, hiota, G, hG, hRG, ⟨eg⟩⟩ := proj_finite_complement (R ℂ) F
-  let pack (m : ℕ) : ((Fin m → R ℂ) × (F.val × G)) ≃ₗ[R ℂ]
-      ((Fin m ⊕ iota) → R ℂ) :=
-    (LinearEquiv.prodCongr (LinearEquiv.refl ..) eg).trans
-      (LinearEquiv.sumPiEquivProdPi (R ℂ) (Fin m) iota (fun _ => R ℂ)).symm
-  let le : ((((Fin n → line ℂ) × (Fin j → R ℂ)) × F.val) × G) ≃ₗ[R ℂ]
-      ((Fin n → line ℂ) × ((Fin j ⊕ iota) → R ℂ)) :=
-    (LinearEquiv.prodAssoc ..).trans <|
-      (LinearEquiv.prodAssoc ..).trans (LinearEquiv.prodCongr (LinearEquiv.refl ..) (pack j))
-  let re : (((Fin k → R ℂ) × F.val) × G) ≃ₗ[R ℂ] ((Fin k ⊕ iota) → R ℂ) :=
-    (LinearEquiv.prodAssoc ..).trans (pack k)
-  exact no_free_mixed hn ⟨re.symm.trans ((e.symm.prodCongr (LinearEquiv.refl ..)).trans le)⟩
-
-private abbrev reducedLine := reduceClass (R ℂ) lineClass
-
-private theorem nsmul_reducedLine_ne_zero (n : ℕ) (hn : 0 < n) :
-    n • reducedLine ≠ 0 := by
-  intro hz
-  have hm : n • lineClass ∈ AddSubgroup.zmultiples (freeClass (R ℂ)) :=
-    (QuotientAddGroup.eq_zero_iff _).mp (by
-      change reduceClass (R ℂ) (n • lineClass) = 0
-      rw [map_nsmul]
-      exact hz)
-  obtain ⟨m, hm⟩ := AddSubgroup.mem_zmultiples_iff.mp hm
-  cases m with
-  | ofNat m =>
-    exact mixed_class_ne n 0 m hn (by simpa using hm.symm)
-  | negSucc m =>
-    apply mixed_class_ne n (m + 1) 0 hn
-    rw [show Int.negSucc m = -((m + 1 : ℕ) : ℤ) by omega, neg_zsmul, natCast_zsmul] at hm
-    rw [← hm, neg_add_cancel, zero_nsmul]
-
-private def lineHom : ℤ →ₗ[ℤ] ReducedGroup (R ℂ) :=
-  (LinearMap.id : ℤ →ₗ[ℤ] ℤ).smulRight reducedLine
-
-private theorem lineHom_injective : Function.Injective lineHom := by
-  apply (LinearMap.ker_eq_bot).mp
-  apply (Submodule.eq_bot_iff _).mpr
-  intro z hz
-  change z • reducedLine = 0 at hz
-  cases z with
-  | ofNat n =>
-    by_cases h : n = 0
-    · simp [h]
-    · exfalso
-      exact nsmul_reducedLine_ne_zero n (Nat.pos_of_ne_zero h) (by simpa using hz)
-  | negSucc n =>
-    exfalso
-    apply nsmul_reducedLine_ne_zero (n + 1) (Nat.succ_pos _)
-    rw [show Int.negSucc n = -((n + 1 : ℕ) : ℤ) by omega, neg_zsmul, natCast_zsmul, neg_eq_zero] at hz
-    exact hz
-
-private theorem line_tensor_ne_zero :
-    (1 : ℂ) ⊗ₜ[ℤ] reducedLine ≠ 0 := by
-  haveI : Module.Flat ℤ ℂ := IsDedekindDomain.flat_iff_torsion_eq_bot.mpr
-    (Submodule.isTorsionFree_iff_torsion_eq_bot.mp inferInstance)
-  have hi := Module.Flat.lTensor_preserves_injective_linearMap (M := ℂ) lineHom lineHom_injective
-  intro h
-  have h0 : (1 : ℂ) ⊗ₜ[ℤ] (1 : ℤ) = 0 :=
-    hi (by simpa [lineHom] using h)
-  have hn := congrArg (TensorProduct.rid ℤ ℂ) h0
-  simpa using hn
-
-private def obstruction : (ℂ ⊗[ℤ] K action) →ₗ[ℂ] ℂ ⊗[ℤ] ReducedGroup (R ℂ) :=
-  TensorProduct.AlgebraTensorModule.map LinearMap.id ((reduceClass (R ℂ)).comp (forget action)).toIntLinearMap
-
-private theorem range_proper : pullbackRange action ≠ ⊤ := by
-  have hker : pullbackRange action ≤ obstruction.ker := by
-    apply Submodule.span_le.mpr
-    rintro z ⟨E, hE, rfl⟩
-    change obstruction _ = 0
-    simp only [obstruction, TensorProduct.AlgebraTensorModule.map_tmul, LinearMap.id_apply,
-      AddMonoidHom.coe_toIntLinearMap, AddMonoidHom.comp_apply, reduced_forget_fromPoint E hE, TensorProduct.tmul_zero]
-  intro h
-  have hw : ((1 : ℂ) ⊗ₜ[ℤ] cls lineBundle) ∈ pullbackRange action := by simp [h]
-  have hk := hker hw
-  apply line_tensor_ne_zero
-  have hz := LinearMap.mem_ker.mp hk
-  change (1 : ℂ) ⊗ₜ[ℤ] reduceClass (R ℂ) (forget action (cls lineBundle)) = 0 at hz
-  exact (congrArg (fun x => (1 : ℂ) ⊗ₜ[ℤ] reduceClass (R ℂ) x) forget_lineBundle).symm.trans hz
-
-theorem disprove : ¬ (∀ (A : Test) [Algebra.FiniteType ℂ A] [IsReduced A] [Nontrivial A]
-    (H : Grp Base), LocallyOfFiniteType H.X.hom → QuasiCompact H.X.hom →
-    IsSeparated H.X.hom → ∀ (a : Action A H), Contraction a → pullbackRange a = ⊤) := by
-  intro h
-  apply range_proper
-  apply h ring trivial _ _ _ action contraction
-  · change LocallyOfFiniteType (𝟙 (Spec (CommRingCat.of ℂ)))
+  letI : Algebra.FiniteType ℂ S := Algebra.FiniteType.adjoin_of_finite (t := {X^2,X^3}) (Set.finite_insert.mpr (Set.finite_singleton _))
+  letI : IsIso (Grp.trivial Base).X.hom := by
+    change IsIso (𝟙 (Spec (CommRingCat.of ℂ)))
     infer_instance
-  · change QuasiCompact (𝟙 (Spec (CommRingCat.of ℂ)))
-    infer_instance
-  · change IsSeparated (𝟙 (Spec (CommRingCat.of ℂ)))
-    infer_instance
-
-end Cusp
-
-end OMA.P_mo_485497
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_485497.main) :=
-  OMA.P_mo_485497.Cusp.disprove
+  exact obstruct (A := B0) S.val flatS line bad
+    (h B0 (Grp.trivial Base) inferInstance inferInstance inferInstance act ctr)

@@ -1,3486 +1,2735 @@
 import OMAStatements.S_mo_80614
-import Mathlib.Init
 
-/-!
-# Complete Constructive Proof for MO-80614 (Completion of n-Fold Segal Spaces)
+namespace OMA.S_mo_80614
 
-First-principles proof of all four parts (within standard Lean axioms `[propext, Classical.choice, Quot.sound]`)
-of the main theorem.
--/
-
-open OMA.S_mo_80614
-
-/-! ### 1. Core Extensionality, Simplex Maps, and Coordinate-Cast Lemmas -/
-
-private theorem simplexMap_ext {m n : Nat} {f g : SimplexMap m n}
-    (h : ∀ i : Fin (m + 1), (f.toFun i).val = (g.toFun i).val) : f = g := by
+theorem SimplexMap.ext' {m n : Nat} {f g : SimplexMap m n}
+    (h : ∀ t, (f.toFun t).val = (g.toFun t).val) : f = g := by
   cases f with
   | mk f hf =>
     cases g with
     | mk g hg =>
-      congr 1
-      funext i
-      exact Fin.ext (h i)
+      have : f = g := funext fun t => Fin.ext (h t)
+      subst this; rfl
 
-private theorem multiSSetHom_ext {n : Nat} {A B : MultiSSet n} {f g : MultiSSetHom n A B}
-    (h : ∀ v x, f.toFun v x = g.toFun v x) : f = g := by
-  cases f with
+theorem updateDim_self {n : Nat} (v : Fin n → Nat) (i : Fin n) (k : Nat) :
+    updateDim v i k i = k := by simp only [updateDim, ↓reduceIte]
+
+theorem updateDim_ne {n : Nat} (v : Fin n → Nat) (i j : Fin n) (k : Nat) (h : j ≠ i) :
+    updateDim v i k j = v j := by simp only [updateDim, h, ↓reduceIte]
+
+theorem heqSM_val : ∀ {a b a' b' : Nat} (g : SimplexMap a b) (e : SimplexMap a' b'),
+    a = a' → b = b' → HEq e g → ∀ (t : Fin (a' + 1)) (ht : t.val < a + 1),
+    (e.toFun t).val = (g.toFun ⟨t.val, ht⟩).val := by
+  intro a b a' b' g e ha hb he t ht; subst ha; subst hb; cases he; rfl
+
+theorem sdb_val_self {n : Nat} (v : Fin n → Nat) (i : Fin n) {k m : Nat}
+    (f : SimplexMap k m) (t : Fin (updateDim v i k i + 1)) (ht : t.val < k + 1) :
+    ((singleDirMapBetween v i f i).toFun t).val = (f.toFun ⟨t.val, ht⟩).val := by
+  apply heqSM_val f _ (updateDim_self v i k).symm (updateDim_self v i m).symm
+  unfold singleDirMapBetween
+  rw [dif_pos rfl]
+  simp
+
+theorem sdb_val_ne {n : Nat} (v : Fin n → Nat) (i j : Fin n) {k m : Nat}
+    (f : SimplexMap k m) (h : j ≠ i) (t : Fin (updateDim v i k j + 1)) :
+    ((singleDirMapBetween v i f j).toFun t).val = t.val := by
+  have e1 := updateDim_ne v i j k h
+  have e2 := updateDim_ne v i j m h
+  rw [heqSM_val (SimplexMap.id (updateDim v i m j)) _ (by rw [e1, e2]) rfl
+    (by unfold singleDirMapBetween; rw [dif_neg h]; simp) t (by have := t.isLt; omega)]
+  rfl
+
+theorem sdf_val_self {n : Nat} (v : Fin n → Nat) (i : Fin n) {k : Nat}
+    (f : SimplexMap k (v i)) (t : Fin (updateDim v i k i + 1)) (ht : t.val < k + 1) :
+    ((singleDirMapFrom v i f i).toFun t).val = (f.toFun ⟨t.val, ht⟩).val := by
+  apply heqSM_val f _ (updateDim_self v i k).symm rfl
+  unfold singleDirMapFrom
+  rw [dif_pos rfl]
+  simp
+
+theorem sdf_val_ne {n : Nat} (v : Fin n → Nat) (i j : Fin n) {k : Nat}
+    (f : SimplexMap k (v i)) (h : j ≠ i) (t : Fin (updateDim v i k j + 1)) :
+    ((singleDirMapFrom v i f j).toFun t).val = t.val := by
+  have e1 := updateDim_ne v i j k h
+  rw [heqSM_val (SimplexMap.id (v j)) _ (by rw [e1]) rfl
+    (by unfold singleDirMapFrom; rw [dif_neg h]; simp) t (by have := t.isLt; omega)]
+  rfl
+
+theorem MultiSSetHom.ext' {n : Nat} {A B : MultiSSet n} {F G : MultiSSetHom n A B}
+    (h : ∀ w x, F.toFun w x = G.toFun w x) : F = G := by
+  cases F with
   | mk f hf =>
-    cases g with
+    cases G with
     | mk g hg =>
-      congr 1
-      funext v x
-      exact h v x
+      have : f = g := funext fun w => funext fun x => h w x
+      subst this; rfl
 
-private theorem nFoldSSpaceHom_ext {n : Nat} {A B : NFoldSSpace n} {f g : NFoldSSpaceHom n A B}
-    (h : ∀ v q x, f.toFun v q x = g.toFun v q x) : f = g := by
-  cases f with
-  | mk f hf =>
-    cases g with
-    | mk g hg =>
-      congr 1
-      funext v q x
-      exact h v q x
-
-private theorem sSetHom_ext {A B : SSet} {f g : SSetHom A B}
-    (h : ∀ q x, f.toFun q x = g.toFun q x) : f = g := by
-  cases f with
-  | mk f hf =>
-    cases g with
-    | mk g hg =>
-      congr 1
-      funext q x
-      exact h q x
-
-private theorem isoProbe_ext {n : Nat} {X : NFoldSSpace n} {v : Fin n → Nat} {i : Fin n} {q : Nat}
+theorem IsoProbe.ext' {n : Nat} {X : NFoldSSpace n} {v : Fin n → Nat} {i : Fin n} {q : Nat}
     {P Q : IsoProbe X v i q} (h : ∀ m α, P.atDeg m α = Q.atDeg m α) : P = Q := by
   cases P with
-  | mk a ha =>
+  | mk f hf =>
     cases Q with
-    | mk b hb =>
-      congr 1
-      funext m α
-      exact h m α
+    | mk g hg =>
+      have : f = g := funext fun m => funext fun α => h m α
+      subst this; rfl
 
-private theorem spineTuple_ext {n : Nat} {X : NFoldSSpace n} {v : Fin n → Nat} {i : Fin n} {q : Nat}
-    {t1 t2 : SpineTuple X v i q} (h : ∀ k, t1.edge k = t2.edge k) : t1 = t2 := by
-  cases t1 with
-  | mk e1 hc1 =>
-    cases t2 with
-    | mk e2 hc2 =>
-      congr 1
-      funext k
-      exact h k
+theorem SpineTuple.ext' {n : Nat} {X : NFoldSSpace n} {v : Fin n → Nat} {i : Fin n} {q : Nat}
+    {P Q : SpineTuple X v i q} (h : ∀ k, P.edge k = Q.edge k) : P = Q := by
+  cases P with
+  | mk f hf =>
+    cases Q with
+    | mk g hg =>
+      have : f = g := funext fun k => h k
+      subst this; rfl
 
-private def constSimplexMap (m n : Nat) (a : Fin (n + 1)) : SimplexMap m n where
-  toFun := fun _ => a
-  mono := fun _ _ _ => Nat.le_refl a.val
-
-private def endpointsMap (d : Nat) : SimplexMap 1 d where
-  toFun := fun t => if t.val = 0 then ⟨0, Nat.zero_lt_succ d⟩ else ⟨d, Nat.lt_succ_self d⟩
-  mono := fun i j hij => by
-    by_cases hi : i.val = 0 <;> by_cases hj : j.val = 0 <;> simp only [hi, hj, ↓reduceIte] <;> omega
-
-private def edge2Map0 : SimplexMap 1 2 where
-  toFun := fun t => if t.val = 0 then ⟨1, by omega⟩ else ⟨2, by omega⟩
-  mono := fun i j hij => by
-    by_cases hi : i.val = 0 <;> by_cases hj : j.val = 0 <;> simp only [hi, hj, ↓reduceIte] <;> omega
-
-private def edge2Map1 : SimplexMap 1 2 where
-  toFun := fun t => if t.val = 0 then ⟨0, by omega⟩ else ⟨2, by omega⟩
-  mono := fun i j hij => by
-    by_cases hi : i.val = 0 <;> by_cases hj : j.val = 0 <;> simp only [hi, hj, ↓reduceIte] <;> omega
-
-private def edge2Map2 : SimplexMap 1 2 where
-  toFun := fun t => if t.val = 0 then ⟨0, by omega⟩ else ⟨1, by omega⟩
-  mono := fun i j hij => by
-    by_cases hi : i.val = 0 <;> by_cases hj : j.val = 0 <;> simp only [hi, hj, ↓reduceIte] <;> omega
-
-private def s0Map1 : SimplexMap 2 1 where
-  toFun := fun t => if t.val = 0 then ⟨0, by omega⟩ else if t.val = 1 then ⟨0, by omega⟩ else ⟨1, by omega⟩
-  mono := fun ⟨i, hi⟩ ⟨j, hj⟩ hij => by
-    match i, hi, j, hj with
-    | 0, _, 0, _ => exact Nat.le_refl 0
-    | 0, _, 1, _ => exact Nat.le_refl 0
-    | 0, _, 2, _ => exact Nat.zero_le 1
-    | 1, _, 1, _ => exact Nat.le_refl 0
-    | 1, _, 2, _ => exact Nat.zero_le 1
-    | 2, _, 2, _ => exact Nat.le_refl 1
-
-private def s1Map1 : SimplexMap 2 1 where
-  toFun := fun t => if t.val = 0 then ⟨0, by omega⟩ else ⟨1, by omega⟩
-  mono := fun i j hij => by
-    by_cases hi : i.val = 0 <;> by_cases hj : j.val = 0 <;> simp only [hi, hj, ↓reduceIte] <;> omega
-
-private def face3To2A : SimplexMap 2 3 where
-  toFun := fun t => if t.val = 0 then ⟨0, by omega⟩ else if t.val = 1 then ⟨1, by omega⟩ else ⟨2, by omega⟩
-  mono := fun ⟨i, hi⟩ ⟨j, hj⟩ hij => by
-    match i, hi, j, hj with
-    | 0, _, 0, _ => exact Nat.le_refl 0
-    | 0, _, 1, _ => exact Nat.zero_le 1
-    | 0, _, 2, _ => exact Nat.zero_le 2
-    | 1, _, 1, _ => exact Nat.le_refl 1
-    | 1, _, 2, _ => exact Nat.le_succ 1
-    | 2, _, 2, _ => exact Nat.le_refl 2
-
-private def face3To2B : SimplexMap 2 3 where
-  toFun := fun t => if t.val = 0 then ⟨0, by omega⟩ else if t.val = 1 then ⟨2, by omega⟩ else ⟨3, by omega⟩
-  mono := fun ⟨i, hi⟩ ⟨j, hj⟩ hij => by
-    match i, hi, j, hj with
-    | 0, _, 0, _ => exact Nat.le_refl 0
-    | 0, _, 1, _ => exact Nat.zero_le 2
-    | 0, _, 2, _ => exact Nat.zero_le 3
-    | 1, _, 1, _ => exact Nat.le_refl 2
-    | 1, _, 2, _ => exact Nat.le_succ 2
-    | 2, _, 2, _ => exact Nat.le_refl 3
-
-private def face3To2C : SimplexMap 2 3 where
-  toFun := fun t => if t.val = 0 then ⟨0, by omega⟩ else if t.val = 1 then ⟨1, by omega⟩ else ⟨3, by omega⟩
-  mono := fun ⟨i, hi⟩ ⟨j, hj⟩ hij => by
-    match i, hi, j, hj with
-    | 0, _, 0, _ => exact Nat.le_refl 0
-    | 0, _, 1, _ => exact Nat.zero_le 1
-    | 0, _, 2, _ => exact Nat.zero_le 3
-    | 1, _, 1, _ => exact Nat.le_refl 1
-    | 1, _, 2, _ => exact Nat.le_trans (Nat.le_succ 1) (Nat.le_succ 2)
-    | 2, _, 2, _ => exact Nat.le_refl 3
-
-private def face3To2D : SimplexMap 2 3 where
-  toFun := fun t => if t.val = 0 then ⟨1, by omega⟩ else if t.val = 1 then ⟨2, by omega⟩ else ⟨3, by omega⟩
-  mono := fun ⟨i, hi⟩ ⟨j, hj⟩ hij => by
-    match i, hi, j, hj with
-    | 0, _, 0, _ => exact Nat.le_refl 1
-    | 0, _, 1, _ => exact Nat.le_succ 1
-    | 0, _, 2, _ => exact Nat.le_trans (Nat.le_succ 1) (Nat.le_succ 2)
-    | 1, _, 1, _ => exact Nat.le_refl 2
-    | 1, _, 2, _ => exact Nat.le_succ 2
-    | 2, _, 2, _ => exact Nat.le_refl 3
-
-private def edgeMap1 (n : Nat) (a b : Nat) (hab : a ≤ b) (hb : b ≤ n) : SimplexMap 1 n where
-  toFun := fun t => if t.val = 0 then ⟨a, by omega⟩ else ⟨b, by omega⟩
-  mono := fun i j hij => by
-    by_cases hi : i.val = 0 <;> by_cases hj : j.val = 0 <;> simp only [hi, hj, ↓reduceIte] <;> omega
-
-private def triMap2 (n : Nat) (a b c : Nat) (hab : a ≤ b) (hbc : b ≤ c) (hc : c ≤ n) :
-    SimplexMap 2 n where
-  toFun := fun t =>
-    if t.val = 0 then ⟨a, by omega⟩
-    else if t.val = 1 then ⟨b, by omega⟩
-    else ⟨c, by omega⟩
-  mono := fun ⟨i, hi⟩ ⟨j, hj⟩ hij => by
-    match i, hi, j, hj with
-    | 0, _, 0, _ => exact Nat.le_refl a
-    | 0, _, 1, _ => exact hab
-    | 0, _, 2, _ => exact Nat.le_trans hab hbc
-    | 1, _, 1, _ => exact Nat.le_refl b
-    | 1, _, 2, _ => exact hbc
-    | 2, _, 2, _ => exact Nat.le_refl c
-
-private theorem updateDim_self {n : Nat} (v : Fin n → Nat) (i : Fin n) (k : Nat) :
-    updateDim v i k i = k := by
-  simp only [updateDim, ↓reduceIte]
-
-private theorem updateDim_ne {n : Nat} (v : Fin n → Nat) {i j : Fin n} (hji : j ≠ i) (k : Nat) :
-    updateDim v i k j = v j := by
-  simp only [updateDim, hji, ↓reduceIte]
-
-private theorem updateDim_same {n : Nat} (v : Fin n → Nat) (i : Fin n) (k : Nat)
-    (hk : v i = k) : updateDim v i k = v := by
-  funext j
-  by_cases hji : j = i
-  · subst hji; simp only [updateDim, ↓reduceIte, hk]
-  · simp only [updateDim, hji, ↓reduceIte]
-
-private theorem updateDim_updateDim {n : Nat} (v : Fin n → Nat) (i : Fin n) (a b : Nat) :
-    updateDim (updateDim v i a) i b = updateDim v i b := by
-  funext j
-  by_cases hji : j = i
-  · subst hji; simp only [updateDim, ↓reduceIte]
-  · simp only [updateDim, hji, ↓reduceIte]
-
-private theorem castSimplexMap_toFun {a b c d : Nat} (h1 : a = c) (h2 : b = d)
-    (f : SimplexMap c d) (t : Fin (a + 1)) :
-    ((h1.symm ▸ (h2.symm ▸ f) : SimplexMap a b).toFun t).val =
-      (f.toFun ⟨t.val, by omega⟩).val := by
-  subst h1; subst h2; rfl
-
-private theorem castSimplexMap_left {a b c : Nat} (h1 : a = c)
-    (f : SimplexMap c b) (t : Fin (a + 1)) :
-    ((h1.symm ▸ f : SimplexMap a b).toFun t).val = (f.toFun ⟨t.val, by omega⟩).val := by
-  subst h1; rfl
-
-private theorem castSimplexMap_right {a b d : Nat} (h2 : b = d)
-    (f : SimplexMap a d) (t : Fin (a + 1)) :
-    ((h2.symm ▸ f : SimplexMap a b).toFun t).val = (f.toFun t).val := by
-  subst h2; rfl
-
-private theorem castSimplexMap_id {a b : Nat} (h : a = b) (t : Fin (a + 1)) :
-    ((h ▸ SimplexMap.id b : SimplexMap a b).toFun t).val = t.val := by
-  subst h; rfl
-
-private theorem singleDirMapBetween_self_val {n : Nat} (v : Fin n → Nat) (i : Fin n)
-    {k m : Nat} (f : SimplexMap k m) (t : Fin (updateDim v i k i + 1)) :
-    ((singleDirMapBetween v i f i).toFun t).val =
-      (f.toFun ⟨t.val, Nat.lt_of_lt_of_eq t.isLt (congrArg (· + 1) (updateDim_self _ _ _))⟩).val := by
-  simp only [singleDirMapBetween, ↓reduceDIte]
-  exact castSimplexMap_toFun (updateDim_self v i k) (updateDim_self v i m) f t
-
-private theorem singleDirMapBetween_ne_val {n : Nat} (v : Fin n → Nat) {i j : Fin n} (hji : j ≠ i)
-    {k m : Nat} (f : SimplexMap k m) (t : Fin (updateDim v i k j + 1)) :
-    ((singleDirMapBetween v i f j).toFun t).val = t.val := by
-  simp only [singleDirMapBetween, hji, ↓reduceDIte]
-  exact castSimplexMap_id _ t
-
-private theorem singleDirMapFrom_self_val {n : Nat} (v : Fin n → Nat) (i : Fin n)
-    {k : Nat} (f : SimplexMap k (v i)) (t : Fin (updateDim v i k i + 1)) :
-    ((singleDirMapFrom v i f i).toFun t).val =
-      (f.toFun ⟨t.val, Nat.lt_of_lt_of_eq t.isLt (congrArg (· + 1) (updateDim_self _ _ _))⟩).val := by
-  simp only [singleDirMapFrom, ↓reduceDIte]
-  exact castSimplexMap_left (updateDim_self v i k) f t
-
-private theorem singleDirMapFrom_ne_val {n : Nat} (v : Fin n → Nat) {i j : Fin n} (hji : j ≠ i)
-    {k : Nat} (f : SimplexMap k (v i)) (t : Fin (updateDim v i k j + 1)) :
-    ((singleDirMapFrom v i f j).toFun t).val = t.val := by
-  simp only [singleDirMapFrom, hji, ↓reduceDIte]
-  exact castSimplexMap_id _ t
-
-private theorem singleDirMapBetween_id {n : Nat} (v : Fin n → Nat) (i : Fin n) (k : Nat) :
-    singleDirMapBetween v i (SimplexMap.id k) = fun j => SimplexMap.id (updateDim v i k j) := by
-  funext j
-  by_cases hji : j = i
-  · subst hji
-    apply simplexMap_ext; intro t
-    exact singleDirMapBetween_self_val v j (SimplexMap.id k) t
-  · apply simplexMap_ext; intro t
-    exact singleDirMapBetween_ne_val v hji (SimplexMap.id k) t
-
-private theorem singleDirMapBetween_comp {n : Nat} (v : Fin n → Nat) (i : Fin n)
-    {k m r : Nat} (f : SimplexMap m r) (g : SimplexMap k m) :
-    (fun j => SimplexMap.comp (singleDirMapBetween v i f j) (singleDirMapBetween v i g j)) =
-      singleDirMapBetween v i (SimplexMap.comp f g) := by
-  funext j
-  by_cases hji : j = i
-  · subst hji
-    apply simplexMap_ext; intro t
-    change ((singleDirMapBetween v j f j).toFun ((singleDirMapBetween v j g j).toFun t)).val = _
-    rw [singleDirMapBetween_self_val v j f, singleDirMapBetween_self_val v j (SimplexMap.comp f g)]
-    exact congrArg (fun x => (f.toFun x).val) (Fin.ext (singleDirMapBetween_self_val v j g t))
-  · apply simplexMap_ext; intro t
-    change ((singleDirMapBetween v i f j).toFun ((singleDirMapBetween v i g j).toFun t)).val = _
-    rw [singleDirMapBetween_ne_val v hji, singleDirMapBetween_ne_val v hji,
-        singleDirMapBetween_ne_val v hji]
-
-private theorem singleDirMapFrom_comp_between {n : Nat} (v : Fin n → Nat) (i : Fin n)
-    {k m : Nat} (f : SimplexMap m (v i)) (g : SimplexMap k m) :
-    (fun j => SimplexMap.comp (singleDirMapFrom v i f j) (singleDirMapBetween v i g j)) =
-      singleDirMapFrom v i (SimplexMap.comp f g) := by
-  funext j
-  by_cases hji : j = i
-  · subst hji
-    apply simplexMap_ext; intro t
-    change ((singleDirMapFrom v j f j).toFun ((singleDirMapBetween v j g j).toFun t)).val = _
-    rw [singleDirMapFrom_self_val v j f, singleDirMapFrom_self_val v j (SimplexMap.comp f g)]
-    exact congrArg (fun x => (f.toFun x).val) (Fin.ext (singleDirMapBetween_self_val v j g t))
-  · apply simplexMap_ext; intro t
-    change ((singleDirMapFrom v i f j).toFun ((singleDirMapBetween v i g j).toFun t)).val = _
-    rw [singleDirMapFrom_ne_val v hji, singleDirMapBetween_ne_val v hji,
-        singleDirMapFrom_ne_val v hji]
-
-private theorem singleDirMapBetween_updateDim {n : Nat} (v : Fin n → Nat) (i : Fin n)
-    {k m : Nat} (a : Nat) (f : SimplexMap k m) :
-    (updateDim_updateDim v i a k ▸ (updateDim_updateDim v i a m ▸
-      singleDirMapBetween (updateDim v i a) i f) :
-      ∀ j, SimplexMap (updateDim v i k j) (updateDim v i m j)) =
-      singleDirMapBetween v i f := by
-  have h : ∀ (w1 w2 : Fin n → Nat) (h1 : w1 = updateDim v i k) (h2 : w2 = updateDim v i m)
-      (M : ∀ j, SimplexMap (w1 j) (w2 j)),
-      (∀ j t, ((M j).toFun t).val = ((singleDirMapBetween v i f j).toFun ⟨t.val, by rw [← h1]; exact t.isLt⟩).val) →
-      (h1 ▸ (h2 ▸ M) : ∀ j, SimplexMap (updateDim v i k j) (updateDim v i m j)) =
-        singleDirMapBetween v i f := by
-    intro w1 w2 h1 h2 M hM
-    subst h1; subst h2
-    funext j
-    exact simplexMap_ext (fun t => hM j t)
-  apply h
-  intro j t
-  by_cases hji : j = i
-  · subst hji
-    rw [singleDirMapBetween_self_val, singleDirMapBetween_self_val]
-  · rw [singleDirMapBetween_ne_val _ hji, singleDirMapBetween_ne_val _ hji]
-
-private theorem singleDirMapFrom_updateDim {n : Nat} (v : Fin n → Nat) (i : Fin n)
-    {k m : Nat} (f : SimplexMap k m) :
-    (updateDim_updateDim v i m k ▸
-      singleDirMapFrom (updateDim v i m) i ((updateDim_self v i m).symm ▸ f) :
-      ∀ j, SimplexMap (updateDim v i k j) (updateDim v i m j)) =
-      singleDirMapBetween v i f := by
-  have h : ∀ (w1 : Fin n → Nat) (h1 : w1 = updateDim v i k)
-      (M : ∀ j, SimplexMap (w1 j) (updateDim v i m j)),
-      (∀ j t, ((M j).toFun t).val = ((singleDirMapBetween v i f j).toFun ⟨t.val, by rw [← h1]; exact t.isLt⟩).val) →
-      (h1 ▸ M : ∀ j, SimplexMap (updateDim v i k j) (updateDim v i m j)) =
-        singleDirMapBetween v i f := by
-    intro w1 h1 M hM
-    subst h1
-    funext j
-    exact simplexMap_ext (fun t => hM j t)
-  apply h
-  intro j t
-  by_cases hji : j = i
-  · subst hji
-    rw [singleDirMapFrom_self_val, singleDirMapBetween_self_val,
-        castSimplexMap_right (updateDim_self v j m)]
-  · rw [singleDirMapFrom_ne_val _ hji, singleDirMapBetween_ne_val _ hji]
-
-private def constHomotopy {A B : SSet} (f : SSetHom A B) : SimplicialHomotopy f f where
-  homotopy := fun q _ x => f.toFun q x
-  nat := fun θ _ x => f.nat θ x
+/-- constant homotopy from pointwise equality -/
+def trivHtpy {A B : SSet} (F G : SSetHom A B) (h : ∀ q x, F.toFun q x = G.toFun q x) :
+    SimplicialHomotopy F G where
+  homotopy := fun q _ x => F.toFun q x
+  nat := fun θ _ x => F.nat θ x
   at0 := fun _ _ => rfl
-  at1 := fun _ _ => rfl
+  at1 := fun q x => h q x
 
-private theorem homotopy_eq_of_const_target {A B : SSet} {h1 h2 : SSetHom A B}
-    (hB : ∀ {q' q : Nat} (θ : SimplexMap q' q) (y : B.obj q),
-      B.map θ y = B.map (degen0Map q') (B.map (constSimplexMap 0 q ⟨0, Nat.zero_lt_succ q⟩) y))
-    (H : SimplicialHomotopy h1 h2) (x : A.obj 0) :
-    h1.toFun 0 x = h2.toFun 0 x := by
-  have h0 : H.homotopy 0 (SimplexMap.comp (SimplexMap.id 1) face1Map)
-      (A.map face1Map (A.map (degen0Map 1) x)) =
-      B.map face1Map (H.homotopy 1 (SimplexMap.id 1) (A.map (degen0Map 1) x)) :=
-    H.nat face1Map (SimplexMap.id 1) (A.map (degen0Map 1) x)
-  have h1' : H.homotopy 0 (SimplexMap.comp (SimplexMap.id 1) face0Map)
-      (A.map face0Map (A.map (degen0Map 1) x)) =
-      B.map face0Map (H.homotopy 1 (SimplexMap.id 1) (A.map (degen0Map 1) x)) :=
-    H.nat face0Map (SimplexMap.id 1) (A.map (degen0Map 1) x)
-  have hid0 : SimplexMap.comp (degen0Map 1) face1Map = SimplexMap.id 0 := by
-    apply simplexMap_ext; intro ⟨t, ht⟩; omega
-  have hid1 : SimplexMap.comp (degen0Map 1) face0Map = SimplexMap.id 0 := by
-    apply simplexMap_ext; intro ⟨t, ht⟩; omega
-  have hf0 : SimplexMap.comp (SimplexMap.id 1) face1Map = constDelta1 false 0 := by
-    apply simplexMap_ext; intro ⟨t, ht⟩; rfl
-  have hf1 : SimplexMap.comp (SimplexMap.id 1) face0Map = constDelta1 true 0 := by
-    apply simplexMap_ext; intro ⟨t, ht⟩; rfl
-  rw [← A.map_comp, hid0, A.map_id, hf0, H.at0] at h0
-  rw [← A.map_comp, hid1, A.map_id, hf1, H.at1] at h1'
-  rw [h0, h1', hB face1Map, hB face0Map]
+theorem iso_equiv {A B : SSet} (f : SSetHom A B) (g : SSetHom B A)
+    (h1 : ∀ q x, g.toFun q (f.toFun q x) = x) (h2 : ∀ q y, f.toFun q (g.toFun q y) = y) :
+    IsSimplicialHomotopyEquiv f :=
+  ⟨g, ⟨trivHtpy _ _ h1⟩, ⟨trivHtpy _ _ h2⟩⟩
 
-/-! ### 2. Part 1A: RezkComp X Is Complete in Every Direction i -/
+def Disc (B : SSet) : Prop := ∀ y : B.obj 1, B.map face0Map y = B.map face1Map y
 
-private theorem rezkComp_isCompleteAt {n : Nat} (X : MultiSSet n) (i : Fin n) :
-    IsCompleteAtSpace (RezkComp X) i := by
-  intro v
-  let A := spaceAt (RezkComp X) (updateDim v i 0)
-  let B := isoMapSpace (RezkComp X) v i
-  let f := constIsoProbe (RezkComp X) v i
-  let g : SSetHom B A :=
-    { toFun := fun _ P => P.atDeg 0 (fun _ => false)
+theorem comp_degen_face0 : SimplexMap.comp (degen0Map 1) face0Map = SimplexMap.id 0 :=
+  SimplexMap.ext' fun t => by have := t.isLt; simp [SimplexMap.comp, degen0Map, SimplexMap.id]
+
+theorem comp_degen_face1 : SimplexMap.comp (degen0Map 1) face1Map = SimplexMap.id 0 :=
+  SimplexMap.ext' fun t => by have := t.isLt; simp [SimplexMap.comp, degen0Map, SimplexMap.id]
+
+theorem htpy_eq0 {A B : SSet} {f g : SSetHom A B} (H : SimplicialHomotopy f g) (hB : Disc B)
+    (x : A.obj 0) : f.toFun 0 x = g.toFun 0 x := by
+  have e0 := H.nat face0Map (SimplexMap.id 1) (A.map (degen0Map 1) x)
+  have e1 := H.nat face1Map (SimplexMap.id 1) (A.map (degen0Map 1) x)
+  rw [← A.map_comp, comp_degen_face0, A.map_id] at e0
+  rw [← A.map_comp, comp_degen_face1, A.map_id] at e1
+  have c0 : SimplexMap.comp (SimplexMap.id 1) face0Map = constDelta1 true 0 :=
+    SimplexMap.ext' fun t => rfl
+  have c1 : SimplexMap.comp (SimplexMap.id 1) face1Map = constDelta1 false 0 :=
+    SimplexMap.ext' fun t => rfl
+  rw [c0, H.at1] at e0
+  rw [c1, H.at0] at e1
+  rw [e0, e1, hB]
+
+/-! ## Part 4 -/
+
+theorem p4a (n : Nat) (i₀ : Fin n) :
+    ¬ ∀ y : (RezkComp (walkingIsoInDir n i₀)).obj (fun _ => 0) 1,
+      ∃ x : (constSpace (walkingIsoInDir n i₀)).obj (fun _ => 0) 1,
+        (rezkEta (walkingIsoInDir n i₀)).toFun (fun _ => 0) 1 x = y := by
+  intro h
+  let y : (RezkComp (walkingIsoInDir n i₀)).obj (fun _ => 0) 1 :=
+    { toFun := fun w p => fun t => decide (((p i₀).2 t).val = 1)
       nat := fun _ _ => rfl }
-  refine ⟨g, ?_, ?_⟩
-  · have hgf : SSetHom.comp g f = SSetHom.id A := by
-      apply sSetHom_ext; intro q x
-      change (RezkComp X).map (singleDirMapBetween v i (degen0Map 0)) (SimplexMap.id q) x = x
-      have hdegen : degen0Map 0 = SimplexMap.id 0 := by
-        apply simplexMap_ext; intro ⟨t, ht⟩; omega
-      rw [hdegen, singleDirMapBetween_id]
-      exact (RezkComp X).map_id x
-    rw [hgf]
-    exact ⟨constHomotopy (SSetHom.id A)⟩
-  · let mkPrism := fun (w : Fin n → Nat) (q : Nat) (m : Nat)
-        (p : (rezkPrism (updateDim v i m) q).obj w) =>
-      (fun j : Fin n =>
-        if hji : j = i then
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim v i (w i) j = w i).symm ▸
-            (hji.symm ▸ SimplexMap.id (w i)),
-           (p j).2)
-        else
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim v i (w i) j = updateDim v i m j).symm ▸
-            (p j).1,
-           (p j).2) : (rezkPrism (updateDim v i (w i)) q).obj w)
-    let mkAlpha := fun {m q : Nat} (ε : SimplexMap q 1) (α : Fin (m + 1) → Bool)
-        (w : Fin n → Nat) (p : (rezkPrism (updateDim v i m) q).obj w) =>
-      (fun t : Fin (w i + 1) =>
-        α ⟨((p i).1.toFun t).val, by
-          exact Nat.lt_of_lt_of_eq ((p i).1.toFun t).isLt (congrArg (· + 1) (updateDim_self v i m))⟩ && ((ε.toFun ((p i).2 t)).val == 1) : Fin (w i + 1) → Bool)
-    refine ⟨{
-      homotopy := fun q ε P =>
-        { atDeg := fun m α =>
-            { toFun := fun w p =>
-                (P.atDeg (w i) (mkAlpha ε α w p)).toFun w (mkPrism w q m p)
-              nat := fun {w w'} h p => by
-                have h1 := (P.atDeg (w i) (mkAlpha ε α w p)).nat h (mkPrism w q m p)
-                have h2 := P.nat (h i) (mkAlpha ε α w p)
-                have hα : (fun t => mkAlpha ε α w p ((h i).toFun t)) =
-                    mkAlpha ε α w' ((rezkPrism (updateDim v i m) q).map h p) := by
-                  funext t; rfl
-                rw [hα] at h2
-                have h3 := congrArg (fun (ψ : MultiSSetHom n _ X) =>
-                  ψ.toFun w' (mkPrism w' q m ((rezkPrism (updateDim v i m) q).map h p))) h2
-                change (P.atDeg (w' i) (mkAlpha ε α w' ((rezkPrism (updateDim v i m) q).map h p))).toFun w' _ =
-                  X.map h ((P.atDeg (w i) (mkAlpha ε α w p)).toFun w (mkPrism w q m p))
-                rw [h3, ← h1]
-                change (P.atDeg (w i) (mkAlpha ε α w p)).toFun w' _ =
-                  (P.atDeg (w i) (mkAlpha ε α w p)).toFun w' _
-                congr 1
-                funext j
-                by_cases hji : j = i
-                · subst hji
-                  simp only [mkPrism, rezkPrism, ↓reduceDIte]
-                  refine Prod.ext ?_ rfl
-                  apply simplexMap_ext; intro t
-                  change ((singleDirMapBetween v j (h j) j).toFun ((_ : SimplexMap _ _).toFun t)).val =
-                    ((_ : SimplexMap _ _).toFun ((h j).toFun t)).val
-                  rw [singleDirMapBetween_self_val, castSimplexMap_right (updateDim_self v j (w j))]
-                  exact congrArg (fun x => ((h j).toFun x).val)
-                    (Fin.ext (castSimplexMap_right (updateDim_self v j (w' j)) (SimplexMap.id (w' j)) t))
-                · simp only [mkPrism, rezkPrism, hji, ↓reduceDIte]
-                  refine Prod.ext ?_ rfl
-                  apply simplexMap_ext; intro t
-                  change ((singleDirMapBetween v i (h i) j).toFun ((_ : SimplexMap _ _).toFun t)).val =
-                    ((_ : SimplexMap _ _).toFun ((h j).toFun t)).val
-                  rw [singleDirMapBetween_ne_val v hji,
-                      castSimplexMap_right (by simp only [updateDim, hji, ↓reduceIte]),
-                      castSimplexMap_right (by simp only [updateDim, hji, ↓reduceIte])]
-                  rfl }
-          nat := fun {m' m} s α => by
-            apply multiSSetHom_ext; intro w p
-            have hα : mkAlpha ε (fun t => α (s.toFun t)) w p =
-                mkAlpha ε α w (fun j => (SimplexMap.comp (singleDirMapBetween v i s j) (p j).1, (p j).2)) := by
-              funext t
-              simp only [mkAlpha]
-              congr 2
-              apply Fin.ext
-              exact (singleDirMapBetween_self_val v i s ((p i).1.toFun t)).symm
-            have hp : mkPrism w q m' p =
-                mkPrism w q m (fun j => (SimplexMap.comp (singleDirMapBetween v i s j) (p j).1, (p j).2)) := by
-              funext j
-              by_cases hji : j = i
-              · subst hji; simp only [mkPrism, ↓reduceDIte]
-              · simp only [mkPrism, hji, ↓reduceDIte]
-                refine Prod.ext ?_ rfl
-                apply simplexMap_ext; intro t
-                rw [castSimplexMap_right (by simp only [updateDim, hji, ↓reduceIte]),
-                    castSimplexMap_right (by simp only [updateDim, hji, ↓reduceIte])]
-                change ((p j).1.toFun t).val = ((singleDirMapBetween v i s j).toFun ((p j).1.toFun t)).val
-                exact (singleDirMapBetween_ne_val v hji s ((p j).1.toFun t)).symm
-            dsimp only [RezkComp, rezkPrism]
-            exact (congrArg (fun a => (P.atDeg (w i) a).toFun w (mkPrism w q m' p)) hα).trans (congrArg _ hp) }
-      nat := fun {q' q} θ ε P => by
-        apply isoProbe_ext; intro m α
-        apply multiSSetHom_ext; intro w p
-        dsimp only [isoMapSpace, RezkComp, rezkPrism]
-        congr 1
-        funext j
-        by_cases hji : j = i
-        · simp only [mkPrism, hji, ↓reduceDIte]; refine Prod.ext ?_ rfl; apply simplexMap_ext; intro t; rfl
-        · simp only [mkPrism, hji, ↓reduceDIte]; refine Prod.ext ?_ rfl; apply simplexMap_ext; intro t
-          simp only [SimplexMap.comp, SimplexMap.id]
-      at0 := fun q P => by
-        apply isoProbe_ext; intro m α
-        apply multiSSetHom_ext; intro w p
-        have hα : mkAlpha (constDelta1 false q) α w p = fun _ => false := by
-          funext t
-          simp only [mkAlpha, constDelta1, Bool.false_eq_true, ↓reduceIte]
-          exact Bool.and_false _
-        dsimp only [isoMapSpace, constIsoProbe, SSetHom.comp]
-        rw [hα]
-        have hnat := P.nat (degen0Map (w i)) (fun _ => false)
-        have h3 := congrArg (fun (ψ : MultiSSetHom n _ X) => ψ.toFun w (mkPrism w q m p)) hnat
-        change (P.atDeg (w i) (fun _ => false)).toFun w (mkPrism w q m p) = _
-        rw [h3]
-        change (P.atDeg 0 (fun _ => false)).toFun w _ = (P.atDeg 0 (fun _ => false)).toFun w _
-        congr 1
-        funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [mkPrism, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro t
-          change ((singleDirMapBetween v j (degen0Map (w j)) j).toFun _).val =
-            ((singleDirMapBetween v j (degen0Map m) j).toFun _).val
-          rw [singleDirMapBetween_self_val, singleDirMapBetween_self_val]; rfl
-        · simp only [mkPrism, hji, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro t
-          change ((singleDirMapBetween v i (degen0Map (w i)) j).toFun _).val =
-            ((singleDirMapBetween v i (degen0Map m) j).toFun _).val
-          rw [singleDirMapBetween_ne_val v hji, singleDirMapBetween_ne_val v hji,
-              castSimplexMap_right (by simp only [updateDim, hji, ↓reduceIte])]
-      at1 := fun q P => by
-        apply isoProbe_ext; intro m α
-        apply multiSSetHom_ext; intro w p
-        let σi : SimplexMap (w i) m := (updateDim_self v i m) ▸ (p i).1
-        have hα : mkAlpha (constDelta1 true q) α w p = fun t => α (σi.toFun t) := by
-          funext t
-          simp only [mkAlpha, constDelta1, ↓reduceIte, beq_self_eq_true, Bool.and_true]
-          congr 1; apply Fin.ext
-          have hcast : ∀ (u : Nat) (hu : u = m) (σ : SimplexMap (w i) u),
-              (σ.toFun t).val = ((hu ▸ σ : SimplexMap (w i) m).toFun t).val := by
-            intro u hu σ; subst hu; rfl
-          exact hcast _ (updateDim_self v i m) (p i).1
-        dsimp only [isoMapSpace, SSetHom.id]
-        rw [hα]
-        have hnat := P.nat σi α
-        have h3 := congrArg (fun (ψ : MultiSSetHom n _ X) => ψ.toFun w (mkPrism w q m p)) hnat
-        change (P.atDeg (w i) (fun t => α (σi.toFun t))).toFun w (mkPrism w q m p) = (P.atDeg m α).toFun w p
-        rw [h3]
-        change (P.atDeg m α).toFun w _ = (P.atDeg m α).toFun w p
-        congr 1
-        funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [mkPrism, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro t
-          change ((singleDirMapBetween v j σi j).toFun _).val = ((p j).1.toFun t).val
-          rw [singleDirMapBetween_self_val]
-          have hcast : ∀ (u : Nat) (hu : u = m) (σ : SimplexMap (w j) u) (t' : Fin (w j + 1)),
-              ((hu ▸ σ : SimplexMap (w j) m).toFun t').val = (σ.toFun t').val := by
-            intro u hu σ t'; subst hu; rfl
-          rw [hcast _ (updateDim_self v j m) (p j).1]
-          congr 1; congr 1; apply Fin.ext
-          exact castSimplexMap_right (updateDim_self v j (w j)) (SimplexMap.id (w j)) t
-        · simp only [mkPrism, hji, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro t
-          change ((singleDirMapBetween v i σi j).toFun _).val = ((p j).1.toFun t).val
-          rw [singleDirMapBetween_ne_val v hji,
-              castSimplexMap_right (by simp only [updateDim, hji, ↓reduceIte])] }⟩
-
-/-! ### 3. Category Structure in Direction `i` of a Strict n-Fold Segal Set -/
-
-private def segD0 {n : Nat} (X : MultiSSet n) (w : Fin n → Nat) (i : Fin n)
-    (e : X.obj (updateDim w i 1)) : X.obj (updateDim w i 0) :=
-  X.map (singleDirMapBetween w i face0Map) e
-
-private def segD1 {n : Nat} (X : MultiSSet n) (w : Fin n → Nat) (i : Fin n)
-    (e : X.obj (updateDim w i 1)) : X.obj (updateDim w i 0) :=
-  X.map (singleDirMapBetween w i face1Map) e
-
-private def segS0 {n : Nat} (X : MultiSSet n) (w : Fin n → Nat) (i : Fin n)
-    (x : X.obj (updateDim w i 0)) : X.obj (updateDim w i 1) :=
-  X.map (singleDirMapBetween w i (degen0Map 1)) x
-
-private theorem segD0_s0 {n : Nat} (X : MultiSSet n) (w : Fin n → Nat) (i : Fin n)
-    (x : X.obj (updateDim w i 0)) : segD0 X w i (segS0 X w i x) = x := by
-  simp only [segD0, segS0, ← X.map_comp, singleDirMapBetween_comp]
-  have h : SimplexMap.comp (degen0Map 1) face0Map = SimplexMap.id 0 := by
-    apply simplexMap_ext; intro ⟨t, ht⟩; omega
-  rw [h, singleDirMapBetween_id, X.map_id]
-
-private theorem segD1_s0 {n : Nat} (X : MultiSSet n) (w : Fin n → Nat) (i : Fin n)
-    (x : X.obj (updateDim w i 0)) : segD1 X w i (segS0 X w i x) = x := by
-  simp only [segD1, segS0, ← X.map_comp, singleDirMapBetween_comp]
-  have h : SimplexMap.comp (degen0Map 1) face1Map = SimplexMap.id 0 := by
-    apply simplexMap_ext; intro ⟨t, ht⟩; omega
-  rw [h, singleDirMapBetween_id, X.map_id]
-
-private def mkSpine2 {n : Nat} (X : MultiSSet n) (w : Fin n → Nat) (i : Fin n)
-    (e1 e2 : X.obj (updateDim w i 1))
-    (h : segD0 X w i e1 = segD1 X w i e2) :
-    SpineTuple (constSpace X) (updateDim w i 2) i 0 where
-  edge := fun k =>
-    (updateDim_updateDim w i 2 1).symm ▸ (if k.val = 0 then e1 else e2)
-  compat := fun k hk => by
-    have h2 : updateDim w i 2 i = 2 := updateDim_self w i 2
-    have hk0 : k = 0 := by omega
-    subst hk0
-    have hcast : ∀ (u0 u1 : Fin n → Nat) (h0 : u0 = updateDim w i 0) (h1 : u1 = updateDim w i 1)
-        (M : ∀ j, SimplexMap (u0 j) (u1 j)) (x : X.obj (updateDim w i 1)),
-        X.map M (h1.symm ▸ x) = h0.symm ▸ X.map (h0 ▸ (h1 ▸ M)) x := by
-      intro u0 u1 h0 h1 M x; subst h0; subst h1; rfl
-    change X.map (singleDirMapBetween (updateDim w i 2) i face0Map)
-        ((updateDim_updateDim w i 2 1).symm ▸ e1) =
-      X.map (singleDirMapBetween (updateDim w i 2) i face1Map)
-        ((updateDim_updateDim w i 2 1).symm ▸ e2)
-    rw [hcast _ _ (updateDim_updateDim w i 2 0) (updateDim_updateDim w i 2 1),
-        hcast _ _ (updateDim_updateDim w i 2 0) (updateDim_updateDim w i 2 1),
-        singleDirMapBetween_updateDim w i 2 face0Map,
-        singleDirMapBetween_updateDim w i 2 face1Map]
-    exact congrArg (fun y => (updateDim_updateDim w i 2 0).symm ▸ y) h
-
-private def segComp {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (e1 e2 : X.obj (updateDim w i 1)) (h : segD0 X.toMultiSSet w i e1 = segD1 X.toMultiSSet w i e2) :
-    X.obj (updateDim w i 1) :=
-  X.map (singleDirMapBetween w i edge2Map1)
-    (X.segalInv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-      (mkSpine2 X.toMultiSSet w i e1 e2 h))
-
-private theorem segComp_congr {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    {e1 e1' e2 e2' : X.obj (updateDim w i 1)}
-    (h1 : e1 = e1') (h2 : e2 = e2')
-    (hc : segD0 X.toMultiSSet w i e1 = segD1 X.toMultiSSet w i e2)
-    (hc' : segD0 X.toMultiSSet w i e1' = segD1 X.toMultiSSet w i e2') :
-    segComp X w i e1 e2 hc = segComp X w i e1' e2' hc' := by
-  subst h1; subst h2; rfl
-
-private theorem segComp_of_simplex2 {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (z : X.obj (updateDim w i 2)) :
-    X.map (singleDirMapBetween w i edge2Map1) z =
-      segComp X w i
-        (X.map (singleDirMapBetween w i edge2Map2) z)
-        (X.map (singleDirMapBetween w i edge2Map0) z)
-        (by
-          simp only [segD0, segD1, ← X.map_comp, singleDirMapBetween_comp]
-          have h : SimplexMap.comp edge2Map2 face0Map = SimplexMap.comp edge2Map0 face1Map := by
-            apply simplexMap_ext; intro ⟨t, ht⟩; rfl
-          rw [h]) := by
-  have hcompat : segD0 X.toMultiSSet w i (X.map (singleDirMapBetween w i edge2Map2) z) =
-      segD1 X.toMultiSSet w i (X.map (singleDirMapBetween w i edge2Map0) z) := by
-    simp only [segD0, segD1, ← X.map_comp, singleDirMapBetween_comp]
-    have h : SimplexMap.comp edge2Map2 face0Map = SimplexMap.comp edge2Map0 face1Map := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; rfl
-    rw [h]
-  simp only [segComp]
-  congr 1
-  have hleft := X.segal_left_inv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2) z
-  have htup : segalSpineMap (constSpace X.toMultiSSet) (updateDim w i 2) i 0 z =
-      mkSpine2 X.toMultiSSet w i
-        (X.map (singleDirMapBetween w i edge2Map2) z)
-        (X.map (singleDirMapBetween w i edge2Map0) z) hcompat := by
-    apply spineTuple_ext; intro ⟨k, hk⟩
-    have h2 : updateDim w i 2 i = 2 := updateDim_self w i 2
-    have hcast : ∀ (u1 : Fin n → Nat) (h1 : u1 = updateDim w i 1)
-        (M : ∀ j, SimplexMap (u1 j) (updateDim w i 2 j))
-        (N : ∀ j, SimplexMap (updateDim w i 1 j) (updateDim w i 2 j)),
-        (h1 ▸ M : ∀ j, SimplexMap (updateDim w i 1 j) (updateDim w i 2 j)) = N →
-        X.map M z = h1.symm ▸ X.map N z := by
-      intro u1 h1 M N hMN; subst h1; subst hMN; rfl
-    by_cases hk0 : k = 0
-    · subst hk0
-      change X.map (singleDirMapFrom (updateDim w i 2) i (spineMap (updateDim w i 2 i) ⟨0, hk⟩)) z =
-        (updateDim_updateDim w i 2 1).symm ▸ X.map (singleDirMapBetween w i edge2Map2) z
-      apply hcast _ (updateDim_updateDim w i 2 1)
-      have hsp : spineMap (updateDim w i 2 i) ⟨0, hk⟩ = (updateDim_self w i 2).symm ▸ edge2Map2 := by
-        have haux : ∀ (u : Nat) (hu : u = 2) (h0 : 0 < u), spineMap u ⟨0, h0⟩ = hu.symm ▸ edge2Map2 := by
-          intro u hu h0; subst hu; apply simplexMap_ext; intro ⟨t, ht⟩
-          match t, ht with | 0, _ => rfl | 1, _ => rfl
-        exact haux _ h2 hk
-      rw [hsp]; exact singleDirMapFrom_updateDim w i edge2Map2
-    · have hk1 : k = 1 := by omega
-      subst hk1
-      change X.map (singleDirMapFrom (updateDim w i 2) i (spineMap (updateDim w i 2 i) ⟨1, hk⟩)) z =
-        (updateDim_updateDim w i 2 1).symm ▸ X.map (singleDirMapBetween w i edge2Map0) z
-      apply hcast _ (updateDim_updateDim w i 2 1)
-      have hsp : spineMap (updateDim w i 2 i) ⟨1, hk⟩ = (updateDim_self w i 2).symm ▸ edge2Map0 := by
-        have haux : ∀ (u : Nat) (hu : u = 2) (h1 : 1 < u), spineMap u ⟨1, h1⟩ = hu.symm ▸ edge2Map0 := by
-          intro u hu h1; subst hu; apply simplexMap_ext; intro ⟨t, ht⟩
-          match t, ht with | 0, _ => rfl | 1, _ => rfl
-        exact haux _ h2 hk
-      rw [hsp]; exact singleDirMapFrom_updateDim w i edge2Map0
-  rw [← htup, hleft]
-
-private theorem segComp_edge_left {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (e1 e2 : X.obj (updateDim w i 1)) (h : segD0 X.toMultiSSet w i e1 = segD1 X.toMultiSSet w i e2) :
-    X.map (singleDirMapBetween w i edge2Map2)
-      (X.segalInv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-        (mkSpine2 X.toMultiSSet w i e1 e2 h)) = e1 := by
-  let z := X.segalInv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-    (mkSpine2 X.toMultiSSet w i e1 e2 h)
-  have hright := X.segal_right_inv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-    (mkSpine2 X.toMultiSSet w i e1 e2 h)
-  have h1 := congrArg (fun t => t.edge ⟨0, by rw [updateDim_self]; omega⟩) hright
-  have hcast : ∀ (u1 : Fin n → Nat) (h1 : u1 = updateDim w i 1)
-      (x : X.obj u1) (y : X.obj (updateDim w i 1)), x = h1.symm ▸ y → h1 ▸ x = y := by
-    intro u1 h1 x y hxy; subst h1; exact hxy
-  have h2 : (updateDim_updateDim w i 2 1) ▸
-      X.map (singleDirMapFrom (updateDim w i 2) i (spineMap (updateDim w i 2 i) ⟨0, by rw [updateDim_self]; omega⟩)) z = e1 :=
-    hcast _ (updateDim_updateDim w i 2 1) _ e1 h1
-  refine Eq.trans ?_ h2
-  have hsp : spineMap (updateDim w i 2 i) ⟨0, by rw [updateDim_self]; omega⟩ =
-      (updateDim_self w i 2).symm ▸ edge2Map2 := by
-    have haux : ∀ (u : Nat) (hu : u = 2) (h0 : 0 < u), spineMap u ⟨0, h0⟩ = hu.symm ▸ edge2Map2 := by
-      intro u hu h0; subst hu; apply simplexMap_ext; intro ⟨t, ht⟩
-      match t, ht with | 0, _ => rfl | 1, _ => rfl
-    exact haux _ (updateDim_self w i 2) _
-  rw [hsp]
-  have hcast2 : ∀ (u1 : Fin n → Nat) (h1 : u1 = updateDim w i 1)
-      (M : ∀ j, SimplexMap (u1 j) (updateDim w i 2 j)),
-      (h1 ▸ X.map M z : X.obj (updateDim w i 1)) = X.map (h1 ▸ M) z := by
-    intro u1 h1 M; subst h1; rfl
-  rw [hcast2, singleDirMapFrom_updateDim w i edge2Map2]
-
-private theorem segComp_edge_right {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (e1 e2 : X.obj (updateDim w i 1)) (h : segD0 X.toMultiSSet w i e1 = segD1 X.toMultiSSet w i e2) :
-    X.map (singleDirMapBetween w i edge2Map0)
-      (X.segalInv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-        (mkSpine2 X.toMultiSSet w i e1 e2 h)) = e2 := by
-  let z := X.segalInv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-    (mkSpine2 X.toMultiSSet w i e1 e2 h)
-  have hright := X.segal_right_inv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-    (mkSpine2 X.toMultiSSet w i e1 e2 h)
-  have h1 := congrArg (fun t => t.edge ⟨1, by rw [updateDim_self]; omega⟩) hright
-  have hcast : ∀ (u1 : Fin n → Nat) (h1 : u1 = updateDim w i 1)
-      (x : X.obj u1) (y : X.obj (updateDim w i 1)), x = h1.symm ▸ y → h1 ▸ x = y := by
-    intro u1 h1 x y hxy; subst h1; exact hxy
-  have h2 : (updateDim_updateDim w i 2 1) ▸
-      X.map (singleDirMapFrom (updateDim w i 2) i (spineMap (updateDim w i 2 i) ⟨1, by rw [updateDim_self]; omega⟩)) z = e2 :=
-    hcast _ (updateDim_updateDim w i 2 1) _ e2 h1
-  refine Eq.trans ?_ h2
-  have hsp : spineMap (updateDim w i 2 i) ⟨1, by rw [updateDim_self]; omega⟩ =
-      (updateDim_self w i 2).symm ▸ edge2Map0 := by
-    have haux : ∀ (u : Nat) (hu : u = 2) (h1 : 1 < u), spineMap u ⟨1, h1⟩ = hu.symm ▸ edge2Map0 := by
-      intro u hu h1; subst hu; apply simplexMap_ext; intro ⟨t, ht⟩
-      match t, ht with | 0, _ => rfl | 1, _ => rfl
-    exact haux _ (updateDim_self w i 2) _
-  rw [hsp]
-  have hcast2 : ∀ (u1 : Fin n → Nat) (h1 : u1 = updateDim w i 1)
-      (M : ∀ j, SimplexMap (u1 j) (updateDim w i 2 j)),
-      (h1 ▸ X.map M z : X.obj (updateDim w i 1)) = X.map (h1 ▸ M) z := by
-    intro u1 h1 M; subst h1; rfl
-  rw [hcast2, singleDirMapFrom_updateDim w i edge2Map0]
-
-private theorem segComp_d0 {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (e1 e2 : X.obj (updateDim w i 1)) (h : segD0 X.toMultiSSet w i e1 = segD1 X.toMultiSSet w i e2) :
-    segD0 X.toMultiSSet w i (segComp X w i e1 e2 h) = segD0 X.toMultiSSet w i e2 := by
-  let z := X.segalInv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-    (mkSpine2 X.toMultiSSet w i e1 e2 h)
-  have he2 : X.map (singleDirMapBetween w i edge2Map0) z = e2 := segComp_edge_right X w i e1 e2 h
-  calc segD0 X.toMultiSSet w i (segComp X w i e1 e2 h)
-      = X.map (singleDirMapBetween w i (SimplexMap.comp edge2Map1 face0Map)) z := by
-          simp only [segD0, segComp, z, ← X.map_comp, singleDirMapBetween_comp]
-    _ = X.map (singleDirMapBetween w i (SimplexMap.comp edge2Map0 face0Map)) z := by
-          have hm : SimplexMap.comp edge2Map1 face0Map = SimplexMap.comp edge2Map0 face0Map := by
-            apply simplexMap_ext; intro ⟨t, ht⟩; rfl
-          rw [hm]
-    _ = segD0 X.toMultiSSet w i e2 := by
-          rw [← singleDirMapBetween_comp, X.map_comp, he2]; rfl
-
-private theorem segComp_d1 {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (e1 e2 : X.obj (updateDim w i 1)) (h : segD0 X.toMultiSSet w i e1 = segD1 X.toMultiSSet w i e2) :
-    segD1 X.toMultiSSet w i (segComp X w i e1 e2 h) = segD1 X.toMultiSSet w i e1 := by
-  let z := X.segalInv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-    (mkSpine2 X.toMultiSSet w i e1 e2 h)
-  have he1 : X.map (singleDirMapBetween w i edge2Map2) z = e1 := segComp_edge_left X w i e1 e2 h
-  calc segD1 X.toMultiSSet w i (segComp X w i e1 e2 h)
-      = X.map (singleDirMapBetween w i (SimplexMap.comp edge2Map1 face1Map)) z := by
-          simp only [segD1, segComp, z, ← X.map_comp, singleDirMapBetween_comp]
-    _ = X.map (singleDirMapBetween w i (SimplexMap.comp edge2Map2 face1Map)) z := by
-          have hm : SimplexMap.comp edge2Map1 face1Map = SimplexMap.comp edge2Map2 face1Map := by
-            apply simplexMap_ext; intro ⟨t, ht⟩; rfl
-          rw [hm]
-    _ = segD1 X.toMultiSSet w i e1 := by
-          rw [← singleDirMapBetween_comp, X.map_comp, he1]; rfl
-
-private theorem segComp_id_left {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (e : X.obj (updateDim w i 1)) :
-    segComp X w i (segS0 X.toMultiSSet w i (segD1 X.toMultiSSet w i e)) e (segD0_s0 _ _ _ _) = e := by
-  let z := X.map (singleDirMapBetween w i s0Map1) e
-  have h := segComp_of_simplex2 X w i z
-  have h0 : X.map (singleDirMapBetween w i edge2Map1) z = e := by
-    simp only [z, ← X.map_comp, singleDirMapBetween_comp]
-    have hm : SimplexMap.comp s0Map1 edge2Map1 = SimplexMap.id 1 := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    rw [hm, singleDirMapBetween_id, X.map_id]
-  have h1 : X.map (singleDirMapBetween w i edge2Map2) z = segS0 X.toMultiSSet w i (segD1 X.toMultiSSet w i e) := by
-    simp only [z, segS0, segD1, ← X.map_comp, singleDirMapBetween_comp]
-    have hm : SimplexMap.comp s0Map1 edge2Map2 = SimplexMap.comp face1Map (degen0Map 1) := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    rw [hm]
-  have h2 : X.map (singleDirMapBetween w i edge2Map0) z = e := by
-    simp only [z, ← X.map_comp, singleDirMapBetween_comp]
-    have hm : SimplexMap.comp s0Map1 edge2Map0 = SimplexMap.id 1 := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    rw [hm, singleDirMapBetween_id, X.map_id]
-  exact (segComp_congr X w i h1.symm h2.symm _ _).trans (h.symm.trans h0)
-
-private theorem segComp_id_right {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (e : X.obj (updateDim w i 1)) :
-    segComp X w i e (segS0 X.toMultiSSet w i (segD0 X.toMultiSSet w i e)) (segD1_s0 _ _ _ _).symm = e := by
-  let z := X.map (singleDirMapBetween w i s1Map1) e
-  have h := segComp_of_simplex2 X w i z
-  have h0 : X.map (singleDirMapBetween w i edge2Map1) z = e := by
-    simp only [z, ← X.map_comp, singleDirMapBetween_comp]
-    have hm : SimplexMap.comp s1Map1 edge2Map1 = SimplexMap.id 1 := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    rw [hm, singleDirMapBetween_id, X.map_id]
-  have h1 : X.map (singleDirMapBetween w i edge2Map2) z = e := by
-    simp only [z, ← X.map_comp, singleDirMapBetween_comp]
-    have hm : SimplexMap.comp s1Map1 edge2Map2 = SimplexMap.id 1 := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    rw [hm, singleDirMapBetween_id, X.map_id]
-  have h2 : X.map (singleDirMapBetween w i edge2Map0) z = segS0 X.toMultiSSet w i (segD0 X.toMultiSSet w i e) := by
-    simp only [z, segS0, segD0, ← X.map_comp, singleDirMapBetween_comp]
-    have hm : SimplexMap.comp s1Map1 edge2Map0 = SimplexMap.comp face0Map (degen0Map 1) := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    rw [hm]
-  exact (segComp_congr X w i h1.symm h2.symm _ _).trans (h.symm.trans h0)
-
-private theorem segComp_assoc {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
-    (e1 e2 e3 : X.obj (updateDim w i 1))
-    (h12 : segD0 X.toMultiSSet w i e1 = segD1 X.toMultiSSet w i e2)
-    (h23 : segD0 X.toMultiSSet w i e2 = segD1 X.toMultiSSet w i e3) :
-    segComp X w i (segComp X w i e1 e2 h12) e3 (by rw [segComp_d0, h23]) =
-    segComp X w i e1 (segComp X w i e2 e3 h23) (by rw [segComp_d1, h12]) := by
-  let t3 : SpineTuple (constSpace X.toMultiSSet) (updateDim w i 3) i 0 :=
-    { edge := fun k =>
-        (updateDim_updateDim w i 3 1).symm ▸
-          (if k.val = 0 then e1 else if k.val = 1 then e2 else e3)
-      compat := fun k hk => by
-        have h3 : updateDim w i 3 i = 3 := updateDim_self w i 3
-        have haux : ∀ (u0 u1 : Fin n → Nat) (h0 : u0 = updateDim w i 0) (h1 : u1 = updateDim w i 1)
-            (M0 M1 : ∀ j, SimplexMap (u0 j) (u1 j)) (a b : X.obj (updateDim w i 1)),
-            (h0 ▸ (h1 ▸ M0) : ∀ j, SimplexMap (updateDim w i 0 j) (updateDim w i 1 j)) =
-              singleDirMapBetween w i face0Map →
-            (h0 ▸ (h1 ▸ M1) : ∀ j, SimplexMap (updateDim w i 0 j) (updateDim w i 1 j)) =
-              singleDirMapBetween w i face1Map →
-            segD0 X.toMultiSSet w i a = segD1 X.toMultiSSet w i b →
-            X.map M0 (h1.symm ▸ a) = X.map M1 (h1.symm ▸ b) := by
-          intro u0 u1 h0 h1 M0 M1 a b hM0 hM1 hab
-          subst h0; subst h1; subst hM0; subst hM1; exact hab
-        by_cases hk0 : k = 0
-        · subst hk0
-          exact haux _ _ (updateDim_updateDim w i 3 0) (updateDim_updateDim w i 3 1)
-            (singleDirMapBetween (updateDim w i 3) i face0Map)
-            (singleDirMapBetween (updateDim w i 3) i face1Map)
-            e1 e2 (singleDirMapBetween_updateDim w i 3 face0Map)
-            (singleDirMapBetween_updateDim w i 3 face1Map) h12
-        · have hk1 : k = 1 := by omega
-          subst hk1
-          exact haux _ _ (updateDim_updateDim w i 3 0) (updateDim_updateDim w i 3 1)
-            (singleDirMapBetween (updateDim w i 3) i face0Map)
-            (singleDirMapBetween (updateDim w i 3) i face1Map)
-            e2 e3 (singleDirMapBetween_updateDim w i 3 face0Map)
-            (singleDirMapBetween_updateDim w i 3 face1Map) h23 }
-  let z3 := X.segalInv (updateDim w i 3) i (by rw [updateDim_self]; omega) t3
-  have hright := X.segal_right_inv (updateDim w i 3) i (by rw [updateDim_self]; omega) t3
-  have h_edge : ∀ (k : Nat) (hk : k < 3),
-      X.map (singleDirMapBetween w i (spineMap 3 ⟨k, hk⟩)) z3 =
-        (if k = 0 then e1 else if k = 1 then e2 else e3) := by
-    intro k hk
-    have h1 := congrArg (fun t => t.edge ⟨k, by rw [updateDim_self]; exact hk⟩) hright
-    have hcast : ∀ (u1 : Fin n → Nat) (h1 : u1 = updateDim w i 1)
-        (x : X.obj u1) (y : X.obj (updateDim w i 1)), x = h1.symm ▸ y → h1 ▸ x = y := by
-      intro u1 h1 x y hxy; subst h1; exact hxy
-    have h2 : (updateDim_updateDim w i 3 1) ▸
-        X.map (singleDirMapFrom (updateDim w i 3) i (spineMap (updateDim w i 3 i) ⟨k, by rw [updateDim_self]; exact hk⟩)) z3 =
-        (if k = 0 then e1 else if k = 1 then e2 else e3) :=
-      hcast _ (updateDim_updateDim w i 3 1) _ _ h1
-    rw [← h2]
-    have hsp : spineMap (updateDim w i 3 i) ⟨k, by rw [updateDim_self]; exact hk⟩ =
-        (updateDim_self w i 3).symm ▸ spineMap 3 ⟨k, hk⟩ := by
-      have haux : ∀ (u : Nat) (hu : u = 3) (hku : k < u),
-          spineMap u ⟨k, hku⟩ = hu.symm ▸ spineMap 3 ⟨k, hk⟩ := by
-        intro u hu hku; subst hu; rfl
-      exact haux _ (updateDim_self w i 3) _
-    rw [hsp]
-    have hcast2 : ∀ (u1 : Fin n → Nat) (h1 : u1 = updateDim w i 1)
-        (M : ∀ j, SimplexMap (u1 j) (updateDim w i 3 j)),
-        (h1 ▸ X.map M z3 : X.obj (updateDim w i 1)) = X.map (h1 ▸ M) z3 := by
-      intro u1 h1 M; subst h1; rfl
-    rw [hcast2, singleDirMapFrom_updateDim w i (spineMap 3 ⟨k, hk⟩)]
-  have he1 : X.map (singleDirMapBetween w i (spineMap 3 ⟨0, by omega⟩)) z3 = e1 := h_edge 0 (by omega)
-  have he2 : X.map (singleDirMapBetween w i (spineMap 3 ⟨1, by omega⟩)) z3 = e2 := h_edge 1 (by omega)
-  have he3 : X.map (singleDirMapBetween w i (spineMap 3 ⟨2, by omega⟩)) z3 = e3 := h_edge 2 (by omega)
-  have h12_eq : X.map (singleDirMapBetween w i (SimplexMap.comp face3To2A edge2Map1)) z3 =
-      segComp X w i e1 e2 h12 := by
-    rw [← singleDirMapBetween_comp, X.map_comp, segComp_of_simplex2]
-    apply segComp_congr
-    · rw [← X.map_comp, singleDirMapBetween_comp]
-      have hm : SimplexMap.comp face3To2A edge2Map2 = spineMap 3 ⟨0, by omega⟩ := by
-        apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-      rw [hm, he1]
-    · rw [← X.map_comp, singleDirMapBetween_comp]
-      have hm : SimplexMap.comp face3To2A edge2Map0 = spineMap 3 ⟨1, by omega⟩ := by
-        apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-      rw [hm, he2]
-  have h23_eq : X.map (singleDirMapBetween w i (SimplexMap.comp face3To2D edge2Map1)) z3 =
-      segComp X w i e2 e3 h23 := by
-    rw [← singleDirMapBetween_comp, X.map_comp, segComp_of_simplex2]
-    apply segComp_congr
-    · rw [← X.map_comp, singleDirMapBetween_comp]
-      have hm : SimplexMap.comp face3To2D edge2Map2 = spineMap 3 ⟨1, by omega⟩ := by
-        apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-      rw [hm, he2]
-    · rw [← X.map_comp, singleDirMapBetween_comp]
-      have hm : SimplexMap.comp face3To2D edge2Map0 = spineMap 3 ⟨2, by omega⟩ := by
-        apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-      rw [hm, he3]
-  have hLHS : X.map (singleDirMapBetween w i (endpointsMap 3)) z3 =
-      segComp X w i (segComp X w i e1 e2 h12) e3 (by rw [segComp_d0, h23]) := by
-    have hm : endpointsMap 3 = SimplexMap.comp face3To2B edge2Map1 := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    rw [hm, ← singleDirMapBetween_comp, X.map_comp, segComp_of_simplex2]
-    apply segComp_congr
-    · rw [← X.map_comp, singleDirMapBetween_comp, ← h12_eq]
-      congr 2; apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    · rw [← X.map_comp, singleDirMapBetween_comp]
-      have hm0 : SimplexMap.comp face3To2B edge2Map0 = spineMap 3 ⟨2, by omega⟩ := by
-        apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-      rw [hm0, he3]
-  have hRHS : X.map (singleDirMapBetween w i (endpointsMap 3)) z3 =
-      segComp X w i e1 (segComp X w i e2 e3 h23) (by rw [segComp_d1, h12]) := by
-    have hm : endpointsMap 3 = SimplexMap.comp face3To2C edge2Map1 := by
-      apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-    rw [hm, ← singleDirMapBetween_comp, X.map_comp, segComp_of_simplex2]
-    apply segComp_congr
-    · rw [← X.map_comp, singleDirMapBetween_comp]
-      have hm2 : SimplexMap.comp face3To2C edge2Map2 = spineMap 3 ⟨0, by omega⟩ := by
-        apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-      rw [hm2, he1]
-    · rw [← X.map_comp, singleDirMapBetween_comp, ← h23_eq]
-      congr 2; apply simplexMap_ext; intro ⟨t, ht⟩; match t, ht with | 0, _ => rfl | 1, _ => rfl
-  exact hLHS.symm.trans hRHS
-
-private def otherDirMap {n : Nat} {w w' : Fin n → Nat} (i : Fin n) (k : Nat)
-    (g : ∀ j : Fin n, SimplexMap (w' j) (w j)) :
-    ∀ j : Fin n, SimplexMap (updateDim w' i k j) (updateDim w i k j) :=
-  fun j =>
-    if hji : j = i then
-      (by simp only [updateDim, hji, ↓reduceIte] : updateDim w' i k j = updateDim w i k j) ▸
-        SimplexMap.id (updateDim w i k j)
-    else
-      (by simp only [updateDim, hji, ↓reduceIte] : updateDim w' i k j = w' j).symm ▸
-      ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i k j = w j).symm ▸ g j)
-
-private theorem otherDirMap_self_val {n : Nat} {w w' : Fin n → Nat} (i : Fin n) (k : Nat)
-    (g : ∀ j, SimplexMap (w' j) (w j)) (t : Fin (updateDim w' i k i + 1)) :
-    ((otherDirMap i k g i).toFun t).val = t.val := by
-  simp only [otherDirMap, ↓reduceDIte]
-  exact castSimplexMap_id _ t
-
-private theorem otherDirMap_ne_val {n : Nat} {w w' : Fin n → Nat} {i j : Fin n} (hji : j ≠ i) (k : Nat)
-    (g : ∀ j, SimplexMap (w' j) (w j)) (t : Fin (updateDim w' i k j + 1)) :
-    ((otherDirMap i k g j).toFun t).val =
-      ((g j).toFun ⟨t.val, Nat.lt_of_lt_of_eq t.isLt (congrArg (· + 1) (updateDim_ne w' hji k))⟩).val := by
-  simp only [otherDirMap, hji, ↓reduceDIte]
-  exact castSimplexMap_toFun (updateDim_ne w' hji k) (updateDim_ne w hji k) (g j) t
-
-private theorem otherDirMap_comm_between {n : Nat} {w w' : Fin n → Nat} (i : Fin n)
-    {k m : Nat} (g : ∀ j, SimplexMap (w' j) (w j)) (f : SimplexMap k m) :
-    (fun j => SimplexMap.comp (otherDirMap i m g j) (singleDirMapBetween w' i f j)) =
-    (fun j => SimplexMap.comp (singleDirMapBetween w i f j) (otherDirMap i k g j)) := by
-  funext j
-  by_cases hji : j = i
-  · subst hji
-    apply simplexMap_ext; intro t
-    change ((otherDirMap j m g j).toFun ((singleDirMapBetween w' j f j).toFun t)).val =
-      ((singleDirMapBetween w j f j).toFun ((otherDirMap j k g j).toFun t)).val
-    rw [otherDirMap_self_val, singleDirMapBetween_self_val, singleDirMapBetween_self_val]
-    congr 1; congr 1
-    exact (Fin.ext (otherDirMap_self_val j k g t)).symm
-  · apply simplexMap_ext; intro t
-    change ((otherDirMap i m g j).toFun ((singleDirMapBetween w' i f j).toFun t)).val =
-      ((singleDirMapBetween w i f j).toFun ((otherDirMap i k g j).toFun t)).val
-    rw [otherDirMap_ne_val hji, singleDirMapBetween_ne_val w hji, otherDirMap_ne_val hji]
-    congr 1; congr 1
-    exact Fin.ext (singleDirMapBetween_ne_val w' hji f t)
-
-private theorem segComp_nat_other {n : Nat} (X : StrictNFoldSegalSet n)
-    {w w' : Fin n → Nat} (i : Fin n) (g : ∀ j, SimplexMap (w' j) (w j))
-    (e1 e2 : X.obj (updateDim w i 1))
-    (h : segD0 X.toMultiSSet w i e1 = segD1 X.toMultiSSet w i e2) :
-    X.map (otherDirMap i 1 g) (segComp X w i e1 e2 h) =
-    segComp X w' i (X.map (otherDirMap i 1 g) e1) (X.map (otherDirMap i 1 g) e2)
-      (by
-        simp only [segD0, segD1]
-        rw [← X.map_comp, ← X.map_comp, otherDirMap_comm_between, otherDirMap_comm_between,
-            X.map_comp, X.map_comp]
-        exact congrArg (X.map (otherDirMap i 0 g)) h) := by
-  let z := X.segalInv (updateDim w i 2) i (by rw [updateDim_self]; exact Nat.le_refl 2)
-    (mkSpine2 X.toMultiSSet w i e1 e2 h)
-  have h1 := segComp_of_simplex2 X w' i (X.map (otherDirMap i 2 g) z)
-  have hL : X.map (singleDirMapBetween w' i edge2Map1) (X.map (otherDirMap i 2 g) z) =
-      X.map (otherDirMap i 1 g) (segComp X w i e1 e2 h) := by
-    simp only [segComp, z]
-    rw [← X.map_comp, ← X.map_comp, otherDirMap_comm_between]
-  rw [← hL, h1]
-  apply segComp_congr
-  · rw [← X.map_comp, otherDirMap_comm_between, X.map_comp, segComp_edge_left]
-  · rw [← X.map_comp, otherDirMap_comm_between, X.map_comp, segComp_edge_right]
-
-/-! ### 4. Part 1B: RezkComp Preserves the Strict n-Fold Segal Condition -/
-
-private def mkPrismSlice {n : Nat} {v w : Fin n → Nat} {q : Nat} (i : Fin n) (m : Nat)
-    (p : ∀ j : Fin n, SimplexMap (w j) (v j) × (Fin (w j + 1) → Fin (q + 1)))
-    (σi : SimplexMap m 1) (βi : Fin (m + 1) → Fin (q + 1)) :
-    (rezkPrism (updateDim v i 1) q).obj (updateDim w i m) :=
-  fun j =>
-    if hji : j = i then
-      ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i m j = m).symm ▸
-       ((by simp only [updateDim, hji, ↓reduceIte] : updateDim v i 1 j = 1).symm ▸ σi),
-       fun t => βi ⟨t.val, by have := t.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-    else
-      ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i m j = w j).symm ▸
-       ((by simp only [updateDim, hji, ↓reduceIte] : updateDim v i 1 j = v j).symm ▸ (p j).1),
-       fun t => (p j).2 ⟨t.val, by have := t.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-
-private def segVert {n : Nat} {X : StrictNFoldSegalSet n} {v : Fin n → Nat} {i : Fin n} {q : Nat}
-    (hv : 2 ≤ v i) (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a : Nat) (ha : a ≤ v i) (u : Fin (q + 1)) : X.obj (updateDim w i 0) :=
-  if hlt : a < v i then
-    (t.edge ⟨a, hlt⟩).toFun (updateDim w i 0) (mkPrismSlice i 0 p face1Map (fun _ => u))
-  else
-    (t.edge ⟨v i - 1, by omega⟩).toFun (updateDim w i 0) (mkPrismSlice i 0 p face0Map (fun _ => u))
-
-private def segVertEdge {n : Nat} {X : StrictNFoldSegalSet n} {v : Fin n → Nat} {i : Fin n} {q : Nat}
-    (hv : 2 ≤ v i) (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a : Nat) (ha : a ≤ v i) (u u' : Fin (q + 1)) : X.obj (updateDim w i 1) :=
-  if hlt : a < v i then
-    (t.edge ⟨a, hlt⟩).toFun (updateDim w i 1)
-      (mkPrismSlice i 1 p (constDelta1 false 1) (fun s => if s.val = 0 then u else u'))
-  else
-    (t.edge ⟨v i - 1, by omega⟩).toFun (updateDim w i 1)
-      (mkPrismSlice i 1 p (constDelta1 true 1) (fun s => if s.val = 0 then u else u'))
-
-private def segStepEdge {n : Nat} {X : StrictNFoldSegalSet n} {v : Fin n → Nat} {i : Fin n} {q : Nat}
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)) : X.obj (updateDim w i 1) :=
-  (t.edge ⟨k, hk⟩).toFun (updateDim w i 1)
-    (mkPrismSlice i 1 p (SimplexMap.id 1) (fun s => if s.val = 0 then u else u'))
-
-private theorem mkPrismSlice_nat {n : Nat} {v w : Fin n → Nat} {q : Nat} (i : Fin n)
-    {m' m : Nat} (p : (rezkPrism v q).obj w)
-    (f : SimplexMap m' m) (σi : SimplexMap m 1) (βi : Fin (m + 1) → Fin (q + 1)) :
-    (rezkPrism (updateDim v i 1) q).map (singleDirMapBetween w i f) (mkPrismSlice i m p σi βi) =
-      mkPrismSlice i m' p (SimplexMap.comp σi f) (fun s => βi (f.toFun s)) := by
-  funext j
-  by_cases hji : j = i
-  · subst hji
-    simp only [rezkPrism, mkPrismSlice, ↓reduceDIte]
-    refine Prod.ext ?_ ?_
-    · apply simplexMap_ext; intro s
-      change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j f j).toFun s)).val = _
-      rw [castSimplexMap_toFun (updateDim_self w j m) (updateDim_self v j 1),
-          castSimplexMap_toFun (updateDim_self w j m') (updateDim_self v j 1)]
-      congr 1; congr 1
-      exact Fin.ext (singleDirMapBetween_self_val w j f s)
-    · funext s
-      exact congrArg βi (Fin.ext (singleDirMapBetween_self_val w j f s))
-  · simp only [rezkPrism, mkPrismSlice, hji, ↓reduceDIte]
-    refine Prod.ext ?_ ?_
-    · apply simplexMap_ext; intro s
-      change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i f j).toFun s)).val = _
-      rw [castSimplexMap_toFun (updateDim_ne w hji m) (updateDim_ne v hji 1),
-          castSimplexMap_toFun (updateDim_ne w hji m') (updateDim_ne v hji 1)]
-      congr 1; congr 1
-      exact Fin.ext (singleDirMapBetween_ne_val w hji f s)
-    · funext s
-      exact congrArg (p j).2 (Fin.ext (singleDirMapBetween_ne_val w hji f s))
-
-private theorem segVertEdge_compat_pred {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)) :
-    (t.edge ⟨k, hk⟩).toFun (updateDim w i 1)
-      (mkPrismSlice i 1 p (constDelta1 true 1) (fun s => if s.val = 0 then u else u')) =
-      segVertEdge hv t w p (k + 1) (by omega) u u' := by
-  by_cases hk1 : k + 1 < v i
-  · simp only [segVertEdge, hk1, ↓reduceDIte]
-    let p0 : (rezkPrism (updateDim v i 0) q).obj (updateDim w i 1) := fun j =>
-      if hji : j = i then
-        ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 1 j = 1).symm ▸
-         ((by simp only [updateDim, hji, ↓reduceIte] : updateDim v i 0 j = 0).symm ▸ degen0Map 1),
-         fun s => if s.val = 0 then u else u')
-      else
-        ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 1 j = w j).symm ▸
-         ((by simp only [updateDim, hji, ↓reduceIte] : updateDim v i 0 j = v j).symm ▸ (p j).1),
-         fun s => (p j).2 ⟨s.val, by have := s.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-    have hc := congrArg (fun (ψ : MultiSSetHom n _ X.toMultiSSet) => ψ.toFun (updateDim w i 1) p0) (t.compat k hk1)
-    have hL : (fun j => (SimplexMap.comp (singleDirMapBetween v i face0Map j) (p0 j).1, (p0 j).2)) =
-        mkPrismSlice i 1 p (constDelta1 true 1) (fun s => if s.val = 0 then u else u') := by
-      funext j
-      by_cases hji : j = i
-      · subst hji
-        simp only [p0, mkPrismSlice, ↓reduceDIte]
-        refine Prod.ext ?_ rfl
-        apply simplexMap_ext; intro s
-        change ((singleDirMapBetween v j face0Map j).toFun _).val = _
-        rw [singleDirMapBetween_self_val, castSimplexMap_toFun (updateDim_self w j 1) (updateDim_self v j 1)]
-        rfl
-      · simp only [p0, mkPrismSlice, hji, ↓reduceDIte]
-        refine Prod.ext ?_ rfl
-        apply simplexMap_ext; intro s
-        change ((singleDirMapBetween v i face0Map j).toFun _).val = _
-        rw [singleDirMapBetween_ne_val v hji,
-            castSimplexMap_toFun (updateDim_ne w hji 1) (updateDim_ne v hji 0),
-            castSimplexMap_toFun (updateDim_ne w hji 1) (updateDim_ne v hji 1)]
-    have hR : (fun j => (SimplexMap.comp (singleDirMapBetween v i face1Map j) (p0 j).1, (p0 j).2)) =
-        mkPrismSlice i 1 p (constDelta1 false 1) (fun s => if s.val = 0 then u else u') := by
-      funext j
-      by_cases hji : j = i
-      · subst hji
-        simp only [p0, mkPrismSlice, ↓reduceDIte]
-        refine Prod.ext ?_ rfl
-        apply simplexMap_ext; intro s
-        change ((singleDirMapBetween v j face1Map j).toFun _).val = _
-        rw [singleDirMapBetween_self_val, castSimplexMap_toFun (updateDim_self w j 1) (updateDim_self v j 1)]
-        rfl
-      · simp only [p0, mkPrismSlice, hji, ↓reduceDIte]
-        refine Prod.ext ?_ rfl
-        apply simplexMap_ext; intro s
-        change ((singleDirMapBetween v i face1Map j).toFun _).val = _
-        rw [singleDirMapBetween_ne_val v hji,
-            castSimplexMap_toFun (updateDim_ne w hji 1) (updateDim_ne v hji 0),
-            castSimplexMap_toFun (updateDim_ne w hji 1) (updateDim_ne v hji 1)]
-    change (t.edge ⟨k, hk⟩).toFun (updateDim w i 1) _ = (t.edge ⟨k + 1, hk1⟩).toFun (updateDim w i 1) _
-    rw [← hL, ← hR]
-    exact hc
-  · have hkeq : k = v i - 1 := by omega
-    simp only [segVertEdge, hk1, ↓reduceDIte]
-    subst hkeq; rfl
-
-private theorem segVert_compat_pred {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (k : Nat) (hk : k < v i) (u : Fin (q + 1)) :
-    (t.edge ⟨k, hk⟩).toFun (updateDim w i 0) (mkPrismSlice i 0 p face0Map (fun _ => u)) =
-      segVert hv t w p (k + 1) (by omega) u := by
-  have h := congrArg (segD1 X.toMultiSSet w i) (segVertEdge_compat_pred hv t w p k hk u u)
-  have hf1 : SimplexMap.comp (constDelta1 true 1) face1Map = face0Map := by
-    apply simplexMap_ext; intro ⟨s, hs⟩; rfl
-  have hf2 : SimplexMap.comp (constDelta1 false 1) face1Map = face1Map := by
-    apply simplexMap_ext; intro ⟨s, hs⟩; rfl
-  have hβ : (fun s : Fin 1 => if (face1Map.toFun s).val = 0 then u else u) = fun _ => u := by
-    funext s; simp only [face1Map, ↓reduceIte]
-  have hL : segD1 X.toMultiSSet w i ((t.edge ⟨k, hk⟩).toFun (updateDim w i 1)
-      (mkPrismSlice i 1 p (constDelta1 true 1) (fun s => if s.val = 0 then u else u))) =
-      (t.edge ⟨k, hk⟩).toFun (updateDim w i 0) (mkPrismSlice i 0 p face0Map (fun _ => u)) := by
-    change X.map (singleDirMapBetween w i face1Map) ((t.edge ⟨k, hk⟩).toFun (updateDim w i 1) _) = _
-    rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat, hf1, hβ]
-  rw [hL] at h
-  rw [h]
-  by_cases hk1 : k + 1 < v i
-  · simp only [segVertEdge, segVert, hk1, ↓reduceDIte]
-    change X.map (singleDirMapBetween w i face1Map) ((t.edge ⟨k + 1, hk1⟩).toFun (updateDim w i 1) _) = _
-    rw [← (t.edge ⟨k + 1, hk1⟩).nat, mkPrismSlice_nat, hf2, hβ]
-  · simp only [segVertEdge, segVert, hk1, ↓reduceDIte]
-    change X.map (singleDirMapBetween w i face1Map) ((t.edge ⟨v i - 1, by omega⟩).toFun (updateDim w i 1) _) = _
-    rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_nat, hf1, hβ]
-
-private theorem segVertEdge_d1 {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a : Nat) (ha : a ≤ v i) (u u' : Fin (q + 1)) :
-    segD1 X.toMultiSSet w i (segVertEdge hv t w p a ha u u') = segVert hv t w p a ha u := by
-  have hβ : (fun s : Fin 1 => if (face1Map.toFun s).val = 0 then u else u') = fun _ => u := by
-    funext s; simp only [face1Map, ↓reduceIte]
-  by_cases hlt : a < v i
-  · simp only [segD1, segVertEdge, segVert, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨a, hlt⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp (constDelta1 false 1) face1Map = face1Map := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; rfl
-    rw [hf, hβ]
-  · simp only [segD1, segVertEdge, segVert, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp (constDelta1 true 1) face1Map = face0Map := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; rfl
-    rw [hf, hβ]
-
-private theorem segVertEdge_d0 {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a : Nat) (ha : a ≤ v i) (u u' : Fin (q + 1)) :
-    segD0 X.toMultiSSet w i (segVertEdge hv t w p a ha u u') = segVert hv t w p a ha u' := by
-  have hβ : (fun s : Fin 1 => if (face0Map.toFun s).val = 0 then u else u') = fun _ => u' := by
-    funext s; simp only [face0Map, Nat.one_ne_zero, ↓reduceIte]
-  by_cases hlt : a < v i
-  · simp only [segD0, segVertEdge, segVert, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨a, hlt⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp (constDelta1 false 1) face0Map = face1Map := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; rfl
-    rw [hf, hβ]
-  · simp only [segD0, segVertEdge, segVert, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp (constDelta1 true 1) face0Map = face0Map := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; rfl
-    rw [hf, hβ]
-
-private theorem segStepEdge_d1 {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)) :
-    segD1 X.toMultiSSet w i (segStepEdge t w p k hk u u') = segVert hv t w p k (by omega) u := by
-  simp only [segD1, segStepEdge, segVert, hk, ↓reduceDIte]
-  rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat]
-  have hβ : (fun s : Fin 1 => if (face1Map.toFun s).val = 0 then u else u') = fun _ => u := by
-    funext s; simp only [face1Map, ↓reduceIte]
-  rw [hβ]; rfl
-
-private theorem segStepEdge_d0 {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)) :
-    segD0 X.toMultiSSet w i (segStepEdge t w p k hk u u') = segVert hv t w p (k + 1) (by omega) u' := by
-  rw [← segVert_compat_pred hv t w p k hk u']
-  simp only [segD0, segStepEdge]
-  rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat]
-  have hβ : (fun s : Fin 1 => if (face0Map.toFun s).val = 0 then u else u') = fun _ => u' := by
-    funext s; simp only [face0Map, Nat.one_ne_zero, ↓reduceIte]
-  rw [hβ]; rfl
-
-private theorem segVertEdge_refl {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a : Nat) (ha : a ≤ v i) (u : Fin (q + 1)) :
-    segVertEdge hv t w p a ha u u = segS0 X.toMultiSSet w i (segVert hv t w p a ha u) := by
-  have hβ : (fun s : Fin 2 => if s.val = 0 then u else u) = fun _ => u := by
-    funext s; split <;> rfl
-  by_cases hlt : a < v i
-  · simp only [segVertEdge, segS0, segVert, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨a, hlt⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp face1Map (degen0Map 1) = constDelta1 false 1 := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; rfl
-    rw [hf, hβ]
-  · simp only [segVertEdge, segS0, segVert, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp face0Map (degen0Map 1) = constDelta1 true 1 := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; rfl
-    rw [hf, hβ]
-
-private theorem segVertEdge_comp {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a : Nat) (ha : a ≤ v i) (u0 u1 u2 : Fin (q + 1)) :
-    segComp X w i (segVertEdge hv t w p a ha u0 u1) (segVertEdge hv t w p a ha u1 u2)
-      (by rw [segVertEdge_d0, segVertEdge_d1]) =
-      segVertEdge hv t w p a ha u0 u2 := by
-  let β2 : Fin 3 → Fin (q + 1) := fun s => if s.val = 0 then u0 else if s.val = 1 then u1 else u2
-  have hβ01 : (fun s : Fin 2 => β2 (edge2Map2.toFun s)) = fun s => if s.val = 0 then u0 else u1 := by
-    funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-  have hβ12 : (fun s : Fin 2 => β2 (edge2Map0.toFun s)) = fun s => if s.val = 0 then u1 else u2 := by
-    funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-  have hβ02 : (fun s : Fin 2 => β2 (edge2Map1.toFun s)) = fun s => if s.val = 0 then u0 else u2 := by
-    funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-  by_cases hlt : a < v i
-  · let z := (t.edge ⟨a, hlt⟩).toFun (updateDim w i 2) (mkPrismSlice i 2 p (constDelta1 false 2) β2)
-    have h := segComp_of_simplex2 X w i z
-    have hf01 : SimplexMap.comp (constDelta1 false 2) edge2Map2 = constDelta1 false 1 :=
-      simplexMap_ext (fun _ => rfl)
-    have hf12 : SimplexMap.comp (constDelta1 false 2) edge2Map0 = constDelta1 false 1 :=
-      simplexMap_ext (fun _ => rfl)
-    have hf02 : SimplexMap.comp (constDelta1 false 2) edge2Map1 = constDelta1 false 1 :=
-      simplexMap_ext (fun _ => rfl)
-    have h01 : X.map (singleDirMapBetween w i edge2Map2) z = segVertEdge hv t w p a ha u0 u1 := by
-      simp only [z, segVertEdge, hlt, ↓reduceDIte]
-      rw [← (t.edge ⟨a, hlt⟩).nat, mkPrismSlice_nat, hβ01, hf01]
-    have h12 : X.map (singleDirMapBetween w i edge2Map0) z = segVertEdge hv t w p a ha u1 u2 := by
-      simp only [z, segVertEdge, hlt, ↓reduceDIte]
-      rw [← (t.edge ⟨a, hlt⟩).nat, mkPrismSlice_nat, hβ12, hf12]
-    have h02 : X.map (singleDirMapBetween w i edge2Map1) z = segVertEdge hv t w p a ha u0 u2 := by
-      simp only [z, segVertEdge, hlt, ↓reduceDIte]
-      rw [← (t.edge ⟨a, hlt⟩).nat, mkPrismSlice_nat, hβ02, hf02]
-    exact (segComp_congr X w i h01.symm h12.symm _ _).trans (h.symm.trans h02)
-  · let z := (t.edge ⟨v i - 1, by omega⟩).toFun (updateDim w i 2) (mkPrismSlice i 2 p (constDelta1 true 2) β2)
-    have h := segComp_of_simplex2 X w i z
-    have hf01 : SimplexMap.comp (constDelta1 true 2) edge2Map2 = constDelta1 true 1 :=
-      simplexMap_ext (fun _ => rfl)
-    have hf12 : SimplexMap.comp (constDelta1 true 2) edge2Map0 = constDelta1 true 1 :=
-      simplexMap_ext (fun _ => rfl)
-    have hf02 : SimplexMap.comp (constDelta1 true 2) edge2Map1 = constDelta1 true 1 :=
-      simplexMap_ext (fun _ => rfl)
-    have h01 : X.map (singleDirMapBetween w i edge2Map2) z = segVertEdge hv t w p a ha u0 u1 := by
-      simp only [z, segVertEdge, hlt, ↓reduceDIte]
-      rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_nat, hβ01, hf01]
-    have h12 : X.map (singleDirMapBetween w i edge2Map0) z = segVertEdge hv t w p a ha u1 u2 := by
-      simp only [z, segVertEdge, hlt, ↓reduceDIte]
-      rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_nat, hβ12, hf12]
-    have h02 : X.map (singleDirMapBetween w i edge2Map1) z = segVertEdge hv t w p a ha u0 u2 := by
-      simp only [z, segVertEdge, hlt, ↓reduceDIte]
-      rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_nat, hβ02, hf02]
-    exact (segComp_congr X w i h01.symm h12.symm _ _).trans (h.symm.trans h02)
-
-private theorem segStep_slide_left {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)) :
-    segComp X w i (segVertEdge hv t w p k (by omega) u u') (segStepEdge t w p k hk u' u')
-      (by rw [segVertEdge_d0, segStepEdge_d1 hv]) =
-      segStepEdge t w p k hk u u' := by
-  let β2 : Fin 3 → Fin (q + 1) := fun s => if s.val = 0 then u else u'
-  let z := (t.edge ⟨k, hk⟩).toFun (updateDim w i 2) (mkPrismSlice i 2 p s0Map1 β2)
-  have h := segComp_of_simplex2 X w i z
-  have h01 : X.map (singleDirMapBetween w i edge2Map2) z = segVertEdge hv t w p k (by omega) u u' := by
-    simp only [z, segVertEdge, hk, ↓reduceDIte]
-    rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp s0Map1 edge2Map2 = constDelta1 false 1 := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    have hβ : (fun s : Fin 2 => β2 (edge2Map2.toFun s)) = fun s => if s.val = 0 then u else u' := by
-      funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    rw [hf, hβ]
-  have h12 : X.map (singleDirMapBetween w i edge2Map0) z = segStepEdge t w p k hk u' u' := by
-    simp only [z, segStepEdge]
-    rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp s0Map1 edge2Map0 = SimplexMap.id 1 := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    have hβ : (fun s : Fin 2 => β2 (edge2Map0.toFun s)) = fun s => if s.val = 0 then u' else u' := by
-      funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    rw [hf, hβ]
-  have h02 : X.map (singleDirMapBetween w i edge2Map1) z = segStepEdge t w p k hk u u' := by
-    simp only [z, segStepEdge]
-    rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp s0Map1 edge2Map1 = SimplexMap.id 1 := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    have hβ : (fun s : Fin 2 => β2 (edge2Map1.toFun s)) = fun s => if s.val = 0 then u else u' := by
-      funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    rw [hf, hβ]
-  exact (segComp_congr X w i h01.symm h12.symm _ _).trans (h.symm.trans h02)
-
-private theorem segStep_slide_right {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)) :
-    segComp X w i (segStepEdge t w p k hk u u) (segVertEdge hv t w p (k + 1) (by omega) u u')
-      (by rw [segStepEdge_d0 hv, segVertEdge_d1]) =
-      segStepEdge t w p k hk u u' := by
-  let β2 : Fin 3 → Fin (q + 1) := fun s => if s.val = 2 then u' else u
-  let z := (t.edge ⟨k, hk⟩).toFun (updateDim w i 2) (mkPrismSlice i 2 p s1Map1 β2)
-  have h := segComp_of_simplex2 X w i z
-  have h01 : X.map (singleDirMapBetween w i edge2Map2) z = segStepEdge t w p k hk u u := by
-    simp only [z, segStepEdge]
-    rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp s1Map1 edge2Map2 = SimplexMap.id 1 := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    have hβ : (fun s : Fin 2 => β2 (edge2Map2.toFun s)) = fun s => if s.val = 0 then u else u := by
-      funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    rw [hf, hβ]
-  have h12 : X.map (singleDirMapBetween w i edge2Map0) z =
-      segVertEdge hv t w p (k + 1) (by omega) u u' := by
-    rw [← segVertEdge_compat_pred hv t w p k hk u u']
-    simp only [z]
-    rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp s1Map1 edge2Map0 = constDelta1 true 1 := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    have hβ : (fun s : Fin 2 => β2 (edge2Map0.toFun s)) = fun s => if s.val = 0 then u else u' := by
-      funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    rw [hf, hβ]
-  have h02 : X.map (singleDirMapBetween w i edge2Map1) z = segStepEdge t w p k hk u u' := by
-    simp only [z, segStepEdge]
-    rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_nat]
-    have hf : SimplexMap.comp s1Map1 edge2Map1 = SimplexMap.id 1 := by
-      apply simplexMap_ext; intro ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    have hβ : (fun s : Fin 2 => β2 (edge2Map1.toFun s)) = fun s => if s.val = 0 then u else u' := by
-      funext ⟨s, hs⟩; match s, hs with | 0, _ => rfl | 1, _ => rfl
-    rw [hf, hβ]
-  exact (segComp_congr X w i h01.symm h12.symm _ _).trans (h.symm.trans h02)
-
-/-- Horizontal chain `C(a, a + d, u)` bundled with its `d0`-endpoint invariant. -/
-private def segChainAux {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a : Nat) :
-    ∀ (d : Nat) (hd : a + d ≤ v i) (u : Fin (q + 1)),
-      { e : X.obj (updateDim w i 1) // segD0 X.toMultiSSet w i e = segVert hv t w p (a + d) hd u }
-  | 0, ha, u => ⟨segS0 X.toMultiSSet w i (segVert hv t w p a ha u), segD0_s0 _ _ _ _⟩
-  | d + 1, hd, u =>
-      let prev := segChainAux hv t w p a d (by omega) u
-      ⟨segComp X w i prev.1 (segStepEdge t w p (a + d) (by omega) u u)
-        (prev.2.trans (segStepEdge_d1 hv t w p (a + d) (by omega) u u).symm),
-       (segComp_d0 _ _ _ _ _ _).trans (segStepEdge_d0 hv t w p (a + d) (by omega) u u)⟩
-
-private def segChain {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a d : Nat) (hd : a + d ≤ v i) (u : Fin (q + 1)) : X.obj (updateDim w i 1) :=
-  (segChainAux hv t w p a d hd u).1
-
-private theorem segChain_d0 {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a d : Nat) (hd : a + d ≤ v i) (u : Fin (q + 1)) :
-    segD0 X.toMultiSSet w i (segChain hv t w p a d hd u) = segVert hv t w p (a + d) hd u :=
-  (segChainAux hv t w p a d hd u).2
-
-private theorem segChain_d1 {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a d : Nat) (hd : a + d ≤ v i) (u : Fin (q + 1)) :
-    segD1 X.toMultiSSet w i (segChain hv t w p a d hd u) = segVert hv t w p a (by omega) u := by
-  induction d with
-  | zero => exact segD1_s0 _ _ _ _
-  | succ d ih =>
-    exact (segComp_d1 _ _ _ _ _ _).trans (ih (by omega))
-
-private theorem segChain_add {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a d1 d2 : Nat) (h : a + (d1 + d2) ≤ v i) (u : Fin (q + 1)) :
-    segComp X w i (segChain hv t w p a d1 (by omega) u)
-      (segChain hv t w p (a + d1) d2 (by omega) u)
-      (by rw [segChain_d0, segChain_d1]) =
-      segChain hv t w p a (d1 + d2) h u := by
-  induction d2 with
-  | zero =>
-    have h1 := segComp_id_right X w i (segChain hv t w p a d1 (by omega) u)
-    exact (segComp_congr X w i rfl (congrArg (segS0 X.toMultiSSet w i) (segChain_d0 hv t w p a d1 (by omega) u).symm) _ _).trans h1
-  | succ d2 ih =>
-    have hstep := ih (by omega)
-    have hadd : a + d1 + d2 = a + (d1 + d2) := by omega
-    have hstepeq : segStepEdge t w p (a + d1 + d2) (by omega) u u =
-        segStepEdge t w p (a + (d1 + d2)) (by omega) u u := by
-      simp only [segStepEdge, hadd]
-    exact (segComp_assoc X w i _ _ _ _ _).symm.trans (segComp_congr X w i hstep hstepeq _ _)
-
-private theorem segChain_slide {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a d : Nat) (hd : a + d ≤ v i) (u u' : Fin (q + 1)) :
-    segComp X w i (segChain hv t w p a d hd u) (segVertEdge hv t w p (a + d) hd u u')
-      (by rw [segChain_d0, segVertEdge_d1]) =
-    segComp X w i (segVertEdge hv t w p a (by omega) u u') (segChain hv t w p a d hd u')
-      (by rw [segVertEdge_d0, segChain_d1]) := by
-  induction d with
-  | zero =>
-    have hL : segComp X w i (segChain hv t w p a 0 hd u) (segVertEdge hv t w p (a + 0) hd u u')
-        (by rw [segChain_d0, segVertEdge_d1]) = segVertEdge hv t w p a hd u u' :=
-      (segComp_congr X w i (congrArg (segS0 X.toMultiSSet w i) (segVertEdge_d1 hv t w p a hd u u').symm) rfl
-        (by rw [segD0_s0, segVertEdge_d1]) (segD0_s0 _ _ _ _)).trans
-        (segComp_id_left X w i (segVertEdge hv t w p a hd u u'))
-    have hR : segComp X w i (segVertEdge hv t w p a hd u u') (segChain hv t w p a 0 hd u')
-        (by rw [segVertEdge_d0, segChain_d1]) = segVertEdge hv t w p a hd u u' :=
-      (segComp_congr X w i rfl (congrArg (segS0 X.toMultiSSet w i) (segVertEdge_d0 hv t w p a hd u u').symm)
-        (by rw [segVertEdge_d0, segD1_s0]) (segD1_s0 _ _ _ _).symm).trans
-        (segComp_id_right X w i (segVertEdge hv t w p a hd u u'))
-    exact hL.trans hR.symm
-  | succ d ih =>
-    have hsl1 : segComp X w i (segStepEdge t w p (a + d) (by omega) u u)
-        (segVertEdge hv t w p (a + d + 1) hd u u') (by rw [segStepEdge_d0 hv, segVertEdge_d1]) =
-        segComp X w i (segVertEdge hv t w p (a + d) (by omega) u u')
-          (segStepEdge t w p (a + d) (by omega) u' u') (by rw [segVertEdge_d0, segStepEdge_d1 hv]) :=
-      (segStep_slide_right hv t w p (a + d) (by omega) u u').trans
-        (segStep_slide_left hv t w p (a + d) (by omega) u u').symm
-    have hih := ih (by omega)
-    calc segComp X w i (segChain hv t w p a (d + 1) hd u) (segVertEdge hv t w p (a + (d + 1)) hd u u') _
-        = segComp X w i (segChain hv t w p a d (by omega) u)
-            (segComp X w i (segStepEdge t w p (a + d) (by omega) u u)
-              (segVertEdge hv t w p (a + d + 1) hd u u') (by rw [segStepEdge_d0 hv, segVertEdge_d1])) _ :=
-            segComp_assoc X w i _ _ _ _ _
-      _ = segComp X w i (segChain hv t w p a d (by omega) u)
-            (segComp X w i (segVertEdge hv t w p (a + d) (by omega) u u')
-              (segStepEdge t w p (a + d) (by omega) u' u') (by rw [segVertEdge_d0, segStepEdge_d1 hv])) _ :=
-            segComp_congr X w i rfl hsl1 _ _
-      _ = segComp X w i
-            (segComp X w i (segChain hv t w p a d (by omega) u)
-              (segVertEdge hv t w p (a + d) (by omega) u u') (by rw [segChain_d0, segVertEdge_d1]))
-            (segStepEdge t w p (a + d) (by omega) u' u') _ :=
-            (segComp_assoc X w i _ _ _ _ _).symm
-      _ = segComp X w i
-            (segComp X w i (segVertEdge hv t w p a (by omega) u u')
-              (segChain hv t w p a d (by omega) u') (by rw [segVertEdge_d0, segChain_d1]))
-            (segStepEdge t w p (a + d) (by omega) u' u') _ :=
-            segComp_congr X w i hih rfl _ _
-      _ = segComp X w i (segVertEdge hv t w p a (by omega) u u') (segChain hv t w p a (d + 1) hd u') _ :=
-            segComp_assoc X w i _ _ _ _ _
-
-/-- Reconstructed 1-simplex in `X` for `(a ≤ b, u → u')`. -/
-private def reconEdge {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a b : Nat) (hab : a ≤ b) (hb : b ≤ v i) (u u' : Fin (q + 1)) :
-    X.obj (updateDim w i 1) :=
-  segComp X w i (segVertEdge hv t w p a (by omega) u u')
-    (segChain hv t w p a (b - a) (by omega) u')
-    (by rw [segVertEdge_d0, segChain_d1])
-
-private theorem reconEdge_d1 {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a b : Nat) (hab : a ≤ b) (hb : b ≤ v i) (u u' : Fin (q + 1)) :
-    segD1 X.toMultiSSet w i (reconEdge hv t w p a b hab hb u u') =
-      segVert hv t w p a (by omega) u :=
-  (segComp_d1 _ _ _ _ _ _).trans (segVertEdge_d1 hv _ _ _ _ _ _ _)
-
-private theorem reconEdge_d0 {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a b : Nat) (hab : a ≤ b) (hb : b ≤ v i) (u u' : Fin (q + 1)) :
-    segD0 X.toMultiSSet w i (reconEdge hv t w p a b hab hb u u') =
-      segVert hv t w p b hb u' := by
-  refine Eq.trans (segComp_d0 X w i _ _ _) ?_
-  have h := segChain_d0 hv t w p a (b - a) (by omega) u'
-  have hab' : a + (b - a) = b := by omega
-  simpa only [hab'] using h
-
-private theorem reconEdge_comp {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a b c : Nat) (hab : a ≤ b) (hbc : b ≤ c) (hc : c ≤ v i)
-    (u0 u1 u2 : Fin (q + 1)) :
-    segComp X w i (reconEdge hv t w p a b hab (by omega) u0 u1)
-      (reconEdge hv t w p b c hbc hc u1 u2)
-      (by rw [reconEdge_d0, reconEdge_d1]) =
-      reconEdge hv t w p a c (Nat.le_trans hab hbc) hc u0 u2 := by
-  have hab' : a + (b - a) = b := by omega
-  have hca' : (b - a) + (c - b) = c - a := by omega
-  have hsl : segComp X w i (segChain hv t w p a (b - a) (by omega) u1)
-      (segVertEdge hv t w p b (by omega) u1 u2)
-      (by rw [segChain_d0, segVertEdge_d1]; simp only [hab']) =
-      segComp X w i (segVertEdge hv t w p a (by omega) u1 u2)
-        (segChain hv t w p a (b - a) (by omega) u2) (by rw [segVertEdge_d0, segChain_d1]) := by
-    have h := segChain_slide hv t w p a (b - a) (by omega) u1 u2
-    simpa only [hab'] using h
-  have hV := segVertEdge_comp hv t w p a (by omega) u0 u1 u2
-  have hC : segComp X w i (segChain hv t w p a (b - a) (by omega) u2)
-      (segChain hv t w p b (c - b) (by omega) u2)
-      (by rw [segChain_d0, segChain_d1]; simp only [hab']) =
-      segChain hv t w p a (c - a) (by omega) u2 := by
-    have h := segChain_add hv t w p a (b - a) (c - b) (by omega) u2
-    simpa only [hab', hca'] using h
-  calc segComp X w i (reconEdge hv t w p a b hab (by omega) u0 u1)
-        (reconEdge hv t w p b c hbc hc u1 u2) (by rw [reconEdge_d0, reconEdge_d1])
-      = segComp X w i (segVertEdge hv t w p a (by omega) u0 u1)
-          (segComp X w i (segChain hv t w p a (b - a) (by omega) u1)
-            (reconEdge hv t w p b c hbc hc u1 u2)
-            (by rw [segChain_d0, reconEdge_d1]; simp only [hab']))
-          (by rw [segVertEdge_d0, segComp_d1, segChain_d1]) :=
-          segComp_assoc X w i _ _ _ _ _
-    _ = segComp X w i (segVertEdge hv t w p a (by omega) u0 u1)
-          (segComp X w i
-            (segComp X w i (segChain hv t w p a (b - a) (by omega) u1)
-              (segVertEdge hv t w p b (by omega) u1 u2)
-              (by rw [segChain_d0, segVertEdge_d1]; simp only [hab']))
-            (segChain hv t w p b (c - b) (by omega) u2)
-            (by rw [segComp_d0, segVertEdge_d0, segChain_d1]))
-          (by rw [segVertEdge_d0, segComp_d1, segComp_d1, segChain_d1]) :=
-          segComp_congr X w i rfl (segComp_assoc X w i _ _ _ _ _).symm _ _
-    _ = segComp X w i (segVertEdge hv t w p a (by omega) u0 u1)
-          (segComp X w i
-            (segComp X w i (segVertEdge hv t w p a (by omega) u1 u2)
-              (segChain hv t w p a (b - a) (by omega) u2)
-              (by rw [segVertEdge_d0, segChain_d1]))
-            (segChain hv t w p b (c - b) (by omega) u2)
-            (by rw [segComp_d0, segChain_d0, segChain_d1]; simp only [hab']))
-          (by rw [segVertEdge_d0, segComp_d1, segComp_d1, segVertEdge_d1]) :=
-          segComp_congr X w i rfl (segComp_congr X w i hsl rfl _ _) _ _
-    _ = segComp X w i (segVertEdge hv t w p a (by omega) u0 u1)
-          (segComp X w i (segVertEdge hv t w p a (by omega) u1 u2)
-            (segComp X w i (segChain hv t w p a (b - a) (by omega) u2)
-              (segChain hv t w p b (c - b) (by omega) u2)
-              (by rw [segChain_d0, segChain_d1]; simp only [hab']))
-            (by rw [segVertEdge_d0, segComp_d1, segChain_d1]))
-          (by rw [segVertEdge_d0, segComp_d1, segVertEdge_d1]) :=
-          segComp_congr X w i rfl (segComp_assoc X w i _ _ _ _ _) _ _
-    _ = segComp X w i
-          (segComp X w i (segVertEdge hv t w p a (by omega) u0 u1)
-            (segVertEdge hv t w p a (by omega) u1 u2)
-            (by rw [segVertEdge_d0, segVertEdge_d1]))
-          (segComp X w i (segChain hv t w p a (b - a) (by omega) u2)
-            (segChain hv t w p b (c - b) (by omega) u2)
-            (by rw [segChain_d0, segChain_d1]; simp only [hab']))
-          (by rw [segComp_d0, segVertEdge_d0, segComp_d1, segChain_d1]) :=
-          (segComp_assoc X w i _ _ _ _ _).symm
-    _ = reconEdge hv t w p a c (Nat.le_trans hab hbc) hc u0 u2 :=
-          segComp_congr X w i hV hC _ _
-
-private theorem reconEdge_step {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)) :
-    reconEdge hv t w p k (k + 1) (by omega) (by omega) u u' =
-      segStepEdge t w p k hk u u' := by
-  have hksub : k + 1 - k = 1 := by omega
-  have hC1 : segChain hv t w p k (k + 1 - k) (by omega) u' = segStepEdge t w p k hk u' u' := by
-    have h1 : segChain hv t w p k 1 (by omega) u' = segStepEdge t w p k hk u' u' :=
-      (segComp_congr X w i (congrArg (segS0 X.toMultiSSet w i) (segStepEdge_d1 hv t w p k hk u' u').symm) rfl _ _).trans
-        (segComp_id_left X w i (segStepEdge t w p k hk u' u'))
-    simpa only [hksub] using h1
-  exact (segComp_congr X w i rfl hC1 _ _).trans (segStep_slide_left hv t w p k hk u u')
-
-private theorem reconEdge_diag {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (a : Nat) (ha : a ≤ v i) (u u' : Fin (q + 1)) :
-    reconEdge hv t w p a a (Nat.le_refl a) ha u u' =
-      segVertEdge hv t w p a ha u u' := by
-  have hasub : a - a = 0 := Nat.sub_self a
-  have h0 : segChain hv t w p a (a - a) (by omega) u' =
-      segS0 X.toMultiSSet w i (segD0 X.toMultiSSet w i (segVertEdge hv t w p a ha u u')) := by
-    rw [segVertEdge_d0]
-    have haux : ∀ (d : Nat) (hd : a + d ≤ v i), d = 0 →
-        segChain hv t w p a d hd u' = segS0 X.toMultiSSet w i (segVert hv t w p a ha u') := by
-      intro d hd hd0; subst hd0; rfl
-    exact haux (a - a) (by omega) hasub
-  exact (segComp_congr X w i rfl h0 _ _).trans (segComp_id_right X w i (segVertEdge hv t w p a ha u u'))
-
-/-- Reconstructed simplex of `X` at arbitrary multi-index `w` from a `SpineTuple` in `RezkComp X`. -/
-private def reconSimplex {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w) : X.obj w :=
-  if hw0 : w i = 0 then
-    (updateDim_same w i 0 hw0) ▸
-      segVert hv t w p ((p i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).val
-        (Nat.lt_succ_iff.mp ((p i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).isLt)
-        ((p i).2 ⟨0, Nat.zero_lt_succ _⟩)
-  else if hw1 : w i = 1 then
-    (updateDim_same w i 1 hw1) ▸
-      reconEdge hv t w p
-        ((p i).1.toFun ⟨0, by omega⟩).val
-        ((p i).1.toFun ⟨1, by omega⟩).val
-        ((p i).1.mono ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1))
-        (Nat.lt_succ_iff.mp ((p i).1.toFun ⟨1, by omega⟩).isLt)
-        ((p i).2 ⟨0, by omega⟩)
-        ((p i).2 ⟨1, by omega⟩)
-  else
-    X.segalInv w i (by omega)
-      { edge := fun k =>
-          reconEdge hv t w p
-            ((p i).1.toFun ⟨k.val, by omega⟩).val
-            ((p i).1.toFun ⟨k.val + 1, by omega⟩).val
-            ((p i).1.mono ⟨k.val, by omega⟩ ⟨k.val + 1, by omega⟩ (Nat.le_succ _))
-            (Nat.lt_succ_iff.mp ((p i).1.toFun ⟨k.val + 1, by omega⟩).isLt)
-            ((p i).2 ⟨k.val, by omega⟩)
-            ((p i).2 ⟨k.val + 1, by omega⟩)
-        compat := fun k hk => by
-          change segD0 X.toMultiSSet w i _ = segD1 X.toMultiSSet w i _
-          rw [reconEdge_d0, reconEdge_d1] }
-
-private theorem mkPrismSlice_other_nat {n : Nat} {v w w' : Fin n → Nat} {q : Nat} (i : Fin n) (m : Nat)
-    (g : ∀ j, SimplexMap (w' j) (w j)) (p : (rezkPrism v q).obj w)
-    (σi : SimplexMap m 1) (βi : Fin (m + 1) → Fin (q + 1)) :
-    (rezkPrism (updateDim v i 1) q).map (otherDirMap i m g) (mkPrismSlice i m p σi βi) =
-      mkPrismSlice i m ((rezkPrism v q).map g p) σi βi := by
-  funext j
-  by_cases hji : j = i
-  · subst hji
-    simp only [rezkPrism, mkPrismSlice, ↓reduceDIte]
-    refine Prod.ext ?_ ?_
-    · apply simplexMap_ext; intro s
-      change ((_ : SimplexMap _ _).toFun ((otherDirMap j m g j).toFun s)).val = _
-      rw [castSimplexMap_toFun (updateDim_self w j m) (updateDim_self v j 1),
-          castSimplexMap_toFun (updateDim_self w' j m) (updateDim_self v j 1)]
-      congr 1; congr 1
-      exact Fin.ext (otherDirMap_self_val j m g s)
-    · funext s
-      exact congrArg βi (Fin.ext (otherDirMap_self_val j m g s))
-  · simp only [rezkPrism, mkPrismSlice, hji, ↓reduceDIte]
-    refine Prod.ext ?_ ?_
-    · apply simplexMap_ext; intro s
-      change ((_ : SimplexMap _ _).toFun ((otherDirMap i m g j).toFun s)).val = _
-      rw [castSimplexMap_toFun (updateDim_ne w hji m) (updateDim_ne v hji 1),
-          castSimplexMap_toFun (updateDim_ne w' hji m) (updateDim_ne v hji 1)]
-      change ((p j).1.toFun _).val = ((p j).1.toFun ((g j).toFun _)).val
-      congr 1; congr 1
-      exact Fin.ext (otherDirMap_ne_val hji m g s)
-    · funext s
-      exact congrArg (p j).2 (Fin.ext (otherDirMap_ne_val hji m g s))
-
-private theorem segVert_other_nat {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    {w w' : Fin n → Nat} (g : ∀ j, SimplexMap (w' j) (w j))
-    (p : (rezkPrism v q).obj w) (a : Nat) (ha : a ≤ v i) (u : Fin (q + 1)) :
-    X.map (otherDirMap i 0 g) (segVert hv t w p a ha u) =
-      segVert hv t w' ((rezkPrism v q).map g p) a ha u := by
-  by_cases hlt : a < v i
-  · simp only [segVert, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨a, hlt⟩).nat, mkPrismSlice_other_nat]
-  · simp only [segVert, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_other_nat]
-
-private theorem segVertEdge_other_nat {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    {w w' : Fin n → Nat} (g : ∀ j, SimplexMap (w' j) (w j))
-    (p : (rezkPrism v q).obj w) (a : Nat) (ha : a ≤ v i) (u u' : Fin (q + 1)) :
-    X.map (otherDirMap i 1 g) (segVertEdge hv t w p a ha u u') =
-      segVertEdge hv t w' ((rezkPrism v q).map g p) a ha u u' := by
-  by_cases hlt : a < v i
-  · simp only [segVertEdge, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨a, hlt⟩).nat, mkPrismSlice_other_nat]
-  · simp only [segVertEdge, hlt, ↓reduceDIte]
-    rw [← (t.edge ⟨v i - 1, by omega⟩).nat, mkPrismSlice_other_nat]
-
-private theorem segStepEdge_other_nat {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat}
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    {w w' : Fin n → Nat} (g : ∀ j, SimplexMap (w' j) (w j))
-    (p : (rezkPrism v q).obj w) (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)) :
-    X.map (otherDirMap i 1 g) (segStepEdge t w p k hk u u') =
-      segStepEdge t w' ((rezkPrism v q).map g p) k hk u u' := by
-  simp only [segStepEdge]
-  rw [← (t.edge ⟨k, hk⟩).nat, mkPrismSlice_other_nat]
-
-private theorem segChain_other_nat {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    {w w' : Fin n → Nat} (g : ∀ j, SimplexMap (w' j) (w j))
-    (p : (rezkPrism v q).obj w) (a d : Nat) (hd : a + d ≤ v i) (u : Fin (q + 1)) :
-    X.map (otherDirMap i 1 g) (segChain hv t w p a d hd u) =
-      segChain hv t w' ((rezkPrism v q).map g p) a d hd u := by
-  induction d with
-  | zero =>
-    change X.map (otherDirMap i 1 g) (segS0 X.toMultiSSet w i (segVert hv t w p a hd u)) =
-      segS0 X.toMultiSSet w' i (segVert hv t w' ((rezkPrism v q).map g p) a hd u)
-    simp only [segS0]
-    rw [← X.map_comp, ← otherDirMap_comm_between, X.map_comp, segVert_other_nat]
-  | succ d ih =>
-    change X.map (otherDirMap i 1 g) (segComp X w i _ _ _) = segComp X w' i _ _ _
-    rw [segComp_nat_other]
-    exact segComp_congr X w' i (ih (by omega)) (segStepEdge_other_nat t g p (a + d) (by omega) u u) _ _
-
-private theorem reconEdge_other_nat {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    {w w' : Fin n → Nat} (g : ∀ j, SimplexMap (w' j) (w j))
-    (p : (rezkPrism v q).obj w)
-    (a b : Nat) (hab : a ≤ b) (hb : b ≤ v i) (u u' : Fin (q + 1)) :
-    X.map (otherDirMap i 1 g) (reconEdge hv t w p a b hab hb u u') =
-      reconEdge hv t w' ((rezkPrism v q).map g p) a b hab hb u u' := by
-  simp only [reconEdge]
-  rw [segComp_nat_other]
-  exact segComp_congr X w' i
-    (segVertEdge_other_nat hv t g p a (by omega) u u')
-    (segChain_other_nat hv t g p a (b - a) (by omega) u') _ _
-
-private theorem reconSimplex_edge_eval {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (r s : Nat) (hrs : r ≤ s) (hs : s ≤ w i) :
-    X.map (singleDirMapFrom w i (edgeMap1 (w i) r s hrs hs)) (reconSimplex hv t w p) =
-      reconEdge hv t w p
-        ((p i).1.toFun ⟨r, by omega⟩).val
-        ((p i).1.toFun ⟨s, by omega⟩).val
-        ((p i).1.mono ⟨r, by omega⟩ ⟨s, by omega⟩ hrs)
-        (Nat.lt_succ_iff.mp ((p i).1.toFun ⟨s, by omega⟩).isLt)
-        ((p i).2 ⟨r, by omega⟩)
-        ((p i).2 ⟨s, by omega⟩) := by
-  by_cases hw0 : w i = 0
-  · have hr0 : r = 0 := by omega
-    have hs0 : s = 0 := by omega
-    subst hr0; subst hs0
-    simp only [reconSimplex, hw0, ↓reduceDIte]
-    have hcast : ∀ (u : Fin n → Nat) (hu : u = w) (x : X.obj u)
-        (M : ∀ j, SimplexMap (updateDim w i 1 j) (u j)),
-        (∀ j s', ((singleDirMapFrom w i (edgeMap1 (w i) 0 0 hrs hs) j).toFun s').val = ((M j).toFun s').val) →
-        X.map (singleDirMapFrom w i (edgeMap1 (w i) 0 0 hrs hs)) (hu ▸ x) = X.map M x := by
-      intro u hu x M hM; subst hu; congr 1; funext j; exact simplexMap_ext (hM j)
-    rw [hcast _ (updateDim_same w i 0 hw0) _ (singleDirMapBetween w i (degen0Map 1))]
-    · rw [reconEdge_diag, segVertEdge_refl]; rfl
-    · intro j s'
-      by_cases hji : j = i
-      · subst hji
-        rw [singleDirMapFrom_self_val, singleDirMapBetween_self_val]
-        simp only [edgeMap1, degen0Map]; split <;> rfl
-      · rw [singleDirMapFrom_ne_val _ hji, singleDirMapBetween_ne_val _ hji]
-  · by_cases hw1 : w i = 1
-    · rw [reconSimplex, dif_neg hw0, dif_pos hw1]
-      have hcast : ∀ (u : Fin n → Nat) (hu : u = w) (x : X.obj u)
-          (M : ∀ j, SimplexMap (updateDim w i 1 j) (u j)),
-          (∀ j s', ((singleDirMapFrom w i (edgeMap1 (w i) r s hrs hs) j).toFun s').val = ((M j).toFun s').val) →
-          X.map (singleDirMapFrom w i (edgeMap1 (w i) r s hrs hs)) (hu ▸ x) = X.map M x := by
-        intro u hu x M hM; subst hu; congr 1; funext j; exact simplexMap_ext (hM j)
-      have hcases : (r = 0 ∧ s = 0) ∨ (r = 0 ∧ s = 1) ∨ (r = 1 ∧ s = 1) := by omega
-      rcases hcases with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · rw [hcast _ (updateDim_same w i 1 hw1) _ (singleDirMapBetween w i (SimplexMap.comp face1Map (degen0Map 1)))]
-        · rw [← singleDirMapBetween_comp, X.map_comp]
-          change segS0 X.toMultiSSet w i (segD1 X.toMultiSSet w i (reconEdge hv t w p _ _ _ _ _ _)) = _
-          rw [reconEdge_d1, reconEdge_diag, segVertEdge_refl]
-        · intro j s'
-          by_cases hji : j = i
-          · subst hji
-            rw [singleDirMapFrom_self_val, singleDirMapBetween_self_val]
-            simp only [edgeMap1, SimplexMap.comp, face1Map, degen0Map]; split <;> rfl
-          · rw [singleDirMapFrom_ne_val _ hji, singleDirMapBetween_ne_val _ hji]
-      · rw [hcast _ (updateDim_same w i 1 hw1) _ (singleDirMapBetween w i (SimplexMap.id 1))]
-        · rw [singleDirMapBetween_id, X.map_id]
-        · intro j s'
-          by_cases hji : j = i
-          · subst hji
-            rw [singleDirMapFrom_self_val, singleDirMapBetween_self_val]
-            have hs' : s'.val = 0 ∨ s'.val = 1 := by have := Nat.lt_of_lt_of_eq s'.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hs' with h0 | h1
-            · simp only [edgeMap1, SimplexMap.id, h0, ↓reduceIte]
-            · simp only [edgeMap1, SimplexMap.id, h1, Nat.one_ne_zero, ↓reduceIte]
-          · rw [singleDirMapFrom_ne_val _ hji, singleDirMapBetween_ne_val _ hji]
-      · rw [hcast _ (updateDim_same w i 1 hw1) _ (singleDirMapBetween w i (SimplexMap.comp face0Map (degen0Map 1)))]
-        · rw [← singleDirMapBetween_comp, X.map_comp]
-          change segS0 X.toMultiSSet w i (segD0 X.toMultiSSet w i (reconEdge hv t w p _ _ _ _ _ _)) = _
-          rw [reconEdge_d0, reconEdge_diag, segVertEdge_refl]
-        · intro j s'
-          by_cases hji : j = i
-          · subst hji
-            rw [singleDirMapFrom_self_val, singleDirMapBetween_self_val]
-            simp only [edgeMap1, SimplexMap.comp, face0Map, degen0Map]; split <;> rfl
-          · rw [singleDirMapFrom_ne_val _ hji, singleDirMapBetween_ne_val _ hji]
-    · have hge2 : 2 ≤ w i := by omega
-      rw [reconSimplex, dif_neg hw0, dif_neg hw1]
-      let tup : SpineTuple (constSpace X.toMultiSSet) w i 0 :=
-        { edge := fun k =>
-            reconEdge hv t w p
-              ((p i).1.toFun ⟨k.val, by omega⟩).val
-              ((p i).1.toFun ⟨k.val + 1, by omega⟩).val
-              ((p i).1.mono ⟨k.val, by omega⟩ ⟨k.val + 1, by omega⟩ (Nat.le_succ _))
-              (Nat.lt_succ_iff.mp ((p i).1.toFun ⟨k.val + 1, by omega⟩).isLt)
-              ((p i).2 ⟨k.val, by omega⟩)
-              ((p i).2 ⟨k.val + 1, by omega⟩)
-          compat := fun k hk => by
-            change segD0 X.toMultiSSet w i _ = segD1 X.toMultiSSet w i _
-            rw [reconEdge_d0, reconEdge_d1] }
-      let z := X.segalInv w i hge2 tup
-      change X.map (singleDirMapFrom w i (edgeMap1 (w i) r s hrs hs)) z = _
-      have hspine : ∀ (k : Nat) (hk : k < w i),
-          X.map (singleDirMapFrom w i (spineMap (w i) ⟨k, hk⟩)) z =
-            reconEdge hv t w p
-              ((p i).1.toFun ⟨k, by omega⟩).val
-              ((p i).1.toFun ⟨k + 1, by omega⟩).val
-              ((p i).1.mono ⟨k, by omega⟩ ⟨k + 1, by omega⟩ (Nat.le_succ _))
-              (Nat.lt_succ_iff.mp ((p i).1.toFun ⟨k + 1, by omega⟩).isLt)
-              ((p i).2 ⟨k, by omega⟩)
-              ((p i).2 ⟨k + 1, by omega⟩) := fun k hk =>
-        congrArg (fun tup' => tup'.edge ⟨k, hk⟩) (X.segal_right_inv w i hge2 tup)
-      suffices hind : ∀ (d : Nat) (hd : r + d ≤ w i),
-          X.map (singleDirMapFrom w i (edgeMap1 (w i) r (r + d) (by omega) hd)) z =
-            reconEdge hv t w p
-              ((p i).1.toFun ⟨r, by omega⟩).val
-              ((p i).1.toFun ⟨r + d, by omega⟩).val
-              ((p i).1.mono ⟨r, by omega⟩ ⟨r + d, by omega⟩ (Nat.le_add_right r d))
-              (Nat.lt_succ_iff.mp ((p i).1.toFun ⟨r + d, by omega⟩).isLt)
-              ((p i).2 ⟨r, by omega⟩)
-              ((p i).2 ⟨r + d, by omega⟩) by
-        have hsr : r + (s - r) = s := by omega
-        simpa only [hsr] using hind (s - r) (by omega)
-      intro d
-      induction d with
-      | zero =>
-        intro hd
-        by_cases hrlt : r < w i
-        · have hf : edgeMap1 (w i) r (r + 0) (by omega) hd =
-              SimplexMap.comp (spineMap (w i) ⟨r, hrlt⟩) (SimplexMap.comp face1Map (degen0Map 1)) := by
-            apply simplexMap_ext; intro ⟨t', ht'⟩; match t', ht' with | 0, _ => rfl | 1, _ => rfl
-          rw [hf, ← singleDirMapFrom_comp_between, X.map_comp, hspine r hrlt,
-              ← singleDirMapBetween_comp, X.map_comp]
-          change segS0 X.toMultiSSet w i (segD1 X.toMultiSSet w i _) = _
-          simp only [Nat.add_zero]
-          rw [reconEdge_d1, reconEdge_diag, segVertEdge_refl]
-        · have hreq : r = w i := by omega
-          have hf : edgeMap1 (w i) r (r + 0) (by omega) hd =
-              SimplexMap.comp (spineMap (w i) ⟨w i - 1, by omega⟩) (SimplexMap.comp face0Map (degen0Map 1)) := by
-            apply simplexMap_ext; intro ⟨t', ht'⟩
-            match t', ht' with
-            | 0, _ => simp only [edgeMap1, SimplexMap.comp, spineMap, face0Map, degen0Map, Nat.one_ne_zero, ↓reduceIte]; omega
-            | 1, _ => simp only [edgeMap1, SimplexMap.comp, spineMap, face0Map, degen0Map, Nat.one_ne_zero, ↓reduceIte]; omega
-          rw [hf, ← singleDirMapFrom_comp_between, X.map_comp, hspine (w i - 1) (by omega),
-              ← singleDirMapBetween_comp, X.map_comp]
-          change segS0 X.toMultiSSet w i (segD0 X.toMultiSSet w i _) = _
-          simp only [Nat.add_zero]
-          rw [reconEdge_d0, reconEdge_diag, segVertEdge_refl]
-          have h1 : w i - 1 + 1 = r := by omega
-          simp only [h1]
-      | succ d ih =>
-        intro hd
-        let tri := triMap2 (w i) r (r + d) (r + d + 1) (by omega) (by omega) hd
-        let z2 := X.map (singleDirMapFrom w i tri) z
-        have h2 := segComp_of_simplex2 X w i z2
-        have h02 : X.map (singleDirMapBetween w i edge2Map1) z2 =
-            X.map (singleDirMapFrom w i (edgeMap1 (w i) r (r + d + 1) (by omega) hd)) z := by
-          simp only [z2, ← X.map_comp, singleDirMapFrom_comp_between]
-          congr 2; apply simplexMap_ext; intro ⟨t', ht'⟩; match t', ht' with | 0, _ => rfl | 1, _ => rfl
-        have h01 : X.map (singleDirMapBetween w i edge2Map2) z2 =
-            X.map (singleDirMapFrom w i (edgeMap1 (w i) r (r + d) (by omega) (by omega))) z := by
-          simp only [z2, ← X.map_comp, singleDirMapFrom_comp_between]
-          congr 2; apply simplexMap_ext; intro ⟨t', ht'⟩; match t', ht' with | 0, _ => rfl | 1, _ => rfl
-        have h12 : X.map (singleDirMapBetween w i edge2Map0) z2 =
-            X.map (singleDirMapFrom w i (spineMap (w i) ⟨r + d, by omega⟩)) z := by
-          simp only [z2, ← X.map_comp, singleDirMapFrom_comp_between]
-          congr 2; apply simplexMap_ext; intro ⟨t', ht'⟩; match t', ht' with | 0, _ => rfl | 1, _ => rfl
-        change X.map (singleDirMapFrom w i (edgeMap1 (w i) r (r + d + 1) (by omega) hd)) z = _; rw [← h02, h2]
-        exact (segComp_congr X w i (h01.trans (ih (by omega))) (h12.trans (hspine (r + d) (by omega))) _ _).trans
-          (reconEdge_comp hv t w p _ _ _ _ _ _ _ _ _)
-
-private theorem reconSimplex_vert_eval {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
-    (r : Nat) (hr : r ≤ w i) :
-    X.map (singleDirMapFrom w i (constSimplexMap 0 (w i) ⟨r, by omega⟩)) (reconSimplex hv t w p) =
-      segVert hv t w p
-        ((p i).1.toFun ⟨r, by omega⟩).val
-        (Nat.lt_succ_iff.mp ((p i).1.toFun ⟨r, by omega⟩).isLt)
-        ((p i).2 ⟨r, by omega⟩) := by
-  have hm : constSimplexMap 0 (w i) ⟨r, by omega⟩ =
-      SimplexMap.comp (edgeMap1 (w i) r r (Nat.le_refl r) hr) face1Map := by
-    apply simplexMap_ext; intro ⟨t', ht'⟩; rfl
-  rw [hm, ← singleDirMapFrom_comp_between, X.map_comp, reconSimplex_edge_eval]
-  exact reconEdge_d1 hv t w p _ _ _ _ _ _
-
-private theorem reconSimplex_nat {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q)
-    {w w' : Fin n → Nat} (g : ∀ j, SimplexMap (w' j) (w j))
-    (p : (rezkPrism v q).obj w) :
-    X.map g (reconSimplex hv t w p) = reconSimplex hv t w' ((rezkPrism v q).map g p) := by
-  by_cases hw0 : w' i = 0
-  · have hR : reconSimplex hv t w' ((rezkPrism v q).map g p) =
-        (updateDim_same w' i 0 hw0) ▸
-          segVert hv t w' ((rezkPrism v q).map g p)
-            ((((rezkPrism v q).map g p) i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).val
-            (Nat.lt_succ_iff.mp ((((rezkPrism v q).map g p) i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).isLt)
-            ((((rezkPrism v q).map g p) i).2 ⟨0, Nat.zero_lt_succ _⟩) := by
-      rw [reconSimplex, dif_pos hw0]
-    rw [hR]
-    have hmap : X.map g (reconSimplex hv t w p) =
-        (updateDim_same w' i 0 hw0) ▸
-          X.map (otherDirMap i 0 g)
-            (X.map (singleDirMapFrom w i (constSimplexMap 0 (w i) ((g i).toFun ⟨0, Nat.zero_lt_succ _⟩)))
-              (reconSimplex hv t w p)) := by
-      rw [← X.map_comp]
-      have hcast : ∀ (u : Fin n → Nat) (hu : u = w') (M : ∀ j, SimplexMap (u j) (w j)),
-          (∀ j s, ((g j).toFun s).val = ((M j).toFun ⟨s.val, by rw [hu]; exact s.isLt⟩).val) →
-          X.map g (reconSimplex hv t w p) = hu ▸ X.map M (reconSimplex hv t w p) := by
-        intro u hu M hM; subst hu; congr 1; funext j; exact simplexMap_ext (hM j)
-      apply hcast _ (updateDim_same w' i 0 hw0)
-      intro j s
-      by_cases hji : j = i
-      · subst hji
-        change ((g j).toFun s).val = ((singleDirMapFrom w j _ j).toFun ((otherDirMap j 0 g j).toFun _)).val
-        rw [singleDirMapFrom_self_val]
-        have hs0 : s.val = 0 := by omega
-        congr 2; exact Fin.ext hs0
-      · change ((g j).toFun s).val = ((singleDirMapFrom w i _ j).toFun ((otherDirMap i 0 g j).toFun _)).val
-        rw [singleDirMapFrom_ne_val _ hji, otherDirMap_ne_val hji]
-    rw [hmap, reconSimplex_vert_eval hv t w p _ (Nat.lt_succ_iff.mp ((g i).toFun ⟨0, by omega⟩).isLt), segVert_other_nat]; rfl
-  · by_cases hw1 : w' i = 1
-    · have hR : reconSimplex hv t w' ((rezkPrism v q).map g p) =
-          (updateDim_same w' i 1 hw1) ▸
-            reconEdge hv t w' ((rezkPrism v q).map g p)
-              ((((rezkPrism v q).map g p) i).1.toFun ⟨0, by omega⟩).val
-              ((((rezkPrism v q).map g p) i).1.toFun ⟨1, by omega⟩).val
-              ((((rezkPrism v q).map g p) i).1.mono ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1))
-              (Nat.lt_succ_iff.mp ((((rezkPrism v q).map g p) i).1.toFun ⟨1, by omega⟩).isLt)
-              ((((rezkPrism v q).map g p) i).2 ⟨0, by omega⟩)
-              ((((rezkPrism v q).map g p) i).2 ⟨1, by omega⟩) := by
-        rw [reconSimplex, dif_neg hw0, dif_pos hw1]
-      rw [hR]
-      let r0 := ((g i).toFun ⟨0, by omega⟩).val
-      let s0 := ((g i).toFun ⟨1, by omega⟩).val
-      have hrs : r0 ≤ s0 := (g i).mono ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)
-      have hs0 : s0 ≤ w i := Nat.lt_succ_iff.mp ((g i).toFun ⟨1, by omega⟩).isLt
-      have hmap : X.map g (reconSimplex hv t w p) =
-          (updateDim_same w' i 1 hw1) ▸
-            X.map (otherDirMap i 1 g)
-              (X.map (singleDirMapFrom w i (edgeMap1 (w i) r0 s0 hrs hs0))
-                (reconSimplex hv t w p)) := by
-        rw [← X.map_comp]
-        have hcast : ∀ (u : Fin n → Nat) (hu : u = w') (M : ∀ j, SimplexMap (u j) (w j)),
-            (∀ j s, ((g j).toFun s).val = ((M j).toFun ⟨s.val, by rw [hu]; exact s.isLt⟩).val) →
-            X.map g (reconSimplex hv t w p) = hu ▸ X.map M (reconSimplex hv t w p) := by
-          intro u hu M hM; subst hu; congr 1; funext j; exact simplexMap_ext (hM j)
-        apply hcast _ (updateDim_same w' i 1 hw1)
-        intro j s
-        by_cases hji : j = i
-        · subst hji
-          change ((g j).toFun s).val = ((singleDirMapFrom w j _ j).toFun ((otherDirMap j 1 g j).toFun _)).val
-          rw [singleDirMapFrom_self_val]
-          have hval : ((otherDirMap j 1 g j).toFun ⟨s.val, by rw [updateDim_same w' j 1 hw1]; exact s.isLt⟩).val = s.val :=
-            otherDirMap_self_val j 1 g _
-          have hs_cases : s.val = 0 ∨ s.val = 1 := by omega
-          rcases hs_cases with hs0' | hs1'
-          · simp only [edgeMap1]; rw [hval]; simp only [hs0', ↓reduceIte]; exact congrArg (fun x => ((g j).toFun x).val) (Fin.ext hs0')
-          · simp only [edgeMap1]; rw [hval]; simp only [hs1', Nat.one_ne_zero, ↓reduceIte]; exact congrArg (fun x => ((g j).toFun x).val) (Fin.ext hs1')
-        · change ((g j).toFun s).val = ((singleDirMapFrom w i _ j).toFun ((otherDirMap i 1 g j).toFun _)).val
-          rw [singleDirMapFrom_ne_val _ hji, otherDirMap_ne_val hji]
-      rw [hmap, reconSimplex_edge_eval, reconEdge_other_nat]
-      rfl
-    · have hge2 : 2 ≤ w' i := by omega
-      have hR : reconSimplex hv t w' ((rezkPrism v q).map g p) =
-          X.segalInv w' i hge2
-            { edge := fun k =>
-                reconEdge hv t w' ((rezkPrism v q).map g p)
-                  ((((rezkPrism v q).map g p) i).1.toFun ⟨k.val, by omega⟩).val
-                  ((((rezkPrism v q).map g p) i).1.toFun ⟨k.val + 1, by omega⟩).val
-                  ((((rezkPrism v q).map g p) i).1.mono ⟨k.val, by omega⟩ ⟨k.val + 1, by omega⟩ (Nat.le_succ _))
-                  (Nat.lt_succ_iff.mp ((((rezkPrism v q).map g p) i).1.toFun ⟨k.val + 1, by omega⟩).isLt)
-                  ((((rezkPrism v q).map g p) i).2 ⟨k.val, by omega⟩)
-                  ((((rezkPrism v q).map g p) i).2 ⟨k.val + 1, by omega⟩)
-              compat := fun k hk => by
-                change segD0 X.toMultiSSet w' i _ = segD1 X.toMultiSSet w' i _
-                rw [reconEdge_d0, reconEdge_d1] } := by
-        rw [reconSimplex, dif_neg hw0, dif_neg hw1]
-      rw [hR, ← X.segal_left_inv w' i hge2 (X.map g (reconSimplex hv t w p))]
-      congr 1
-      apply spineTuple_ext; intro ⟨k, hk⟩
-      change X.map (singleDirMapFrom w' i (spineMap (w' i) ⟨k, hk⟩)) (X.map g (reconSimplex hv t w p)) = _
-      rw [← X.map_comp]
-      let r0 := ((g i).toFun ⟨k, by omega⟩).val
-      let s0 := ((g i).toFun ⟨k + 1, by omega⟩).val
-      have hrs : r0 ≤ s0 := (g i).mono ⟨k, by omega⟩ ⟨k + 1, by omega⟩ (Nat.le_succ _)
-      have hs0 : s0 ≤ w i := Nat.lt_succ_iff.mp ((g i).toFun ⟨k + 1, by omega⟩).isLt
-      have hmap : (fun j => SimplexMap.comp (g j) (singleDirMapFrom w' i (spineMap (w' i) ⟨k, hk⟩) j)) =
-          (fun j => SimplexMap.comp (singleDirMapFrom w i (edgeMap1 (w i) r0 s0 hrs hs0) j) (otherDirMap i 1 g j)) := by
-        funext j
-        by_cases hji : j = i
-        · subst hji
-          apply simplexMap_ext; intro s
-          change ((g j).toFun ((singleDirMapFrom w' j (spineMap (w' j) ⟨k, hk⟩) j).toFun s)).val =
-            ((singleDirMapFrom w j (edgeMap1 (w j) r0 s0 hrs hs0) j).toFun ((otherDirMap j 1 g j).toFun s)).val
-          rw [singleDirMapFrom_self_val]
-          have hs_cases : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          have hL := singleDirMapFrom_self_val w' j (spineMap (w' j) ⟨k, hk⟩) s
-          have hR := otherDirMap_self_val j 1 g s
-          rcases hs_cases with h0 | h1
-          · simp only [spineMap, h0, ↓reduceIte] at hL
-            simp only [edgeMap1, hR, h0, ↓reduceIte]
-            congr 1; congr 1; exact Fin.ext hL
-          · simp only [spineMap, h1, Nat.one_ne_zero, ↓reduceIte] at hL
-            simp only [edgeMap1, hR, h1, Nat.one_ne_zero, ↓reduceIte]
-            congr 1; congr 1; exact Fin.ext hL
-        · apply simplexMap_ext; intro s
-          change ((g j).toFun ((singleDirMapFrom w' i _ j).toFun s)).val =
-            ((singleDirMapFrom w i _ j).toFun ((otherDirMap i 1 g j).toFun s)).val
-          rw [singleDirMapFrom_ne_val _ hji, otherDirMap_ne_val hji]
-          congr 1; congr 1; exact Fin.ext (singleDirMapFrom_ne_val w' hji _ s)
-      rw [hmap, X.map_comp, reconSimplex_edge_eval, reconEdge_other_nat]
-      rfl
-
-private def reconHom {n : Nat} {X : StrictNFoldSegalSet n}
-    {v : Fin n → Nat} {i : Fin n} {q : Nat} (hv : 2 ≤ v i)
-    (t : SpineTuple (RezkComp X.toMultiSSet) v i q) :
-    (RezkComp X.toMultiSSet).obj v q where
-  toFun := fun w p => reconSimplex hv t w p
-  nat := fun g p => (reconSimplex_nat hv t g p).symm
-
-private theorem rezkComp_isStrictNFoldSegalSpace {n : Nat} (X : StrictNFoldSegalSet n) :
-    IsStrictNFoldSegalSpace (RezkComp X.toMultiSSet) := by
-  intro v i q hv
-  refine ⟨reconHom hv, ?_, ?_⟩
-  · -- Left inverse: `reconHom hv (segalSpineMap ... φ) = φ`
-    intro φ
-    apply multiSSetHom_ext; intro w p
-    let t := segalSpineMap (RezkComp X.toMultiSSet) v i q φ
-    have hvert : ∀ (a : Nat) (ha : a ≤ v i) (u : Fin (q + 1)),
-        segVert hv t w p a ha u =
-          φ.toFun (updateDim w i 0) (fun j =>
-            if hji : j = i then
-              ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 0 j = 0).symm ▸
-                (hji ▸ constSimplexMap 0 (v i) ⟨a, by omega⟩),
-               fun _ => u)
-            else
-              ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 0 j = w j).symm ▸ (p j).1,
-               fun s => (p j).2 ⟨s.val, by have := s.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)) := by
-      intro a ha u
-      by_cases hlt : a < v i
-      · simp only [segVert, t, segalSpineMap, RezkComp, hlt, ↓reduceDIte]
-        congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [mkPrismSlice, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro s
-          change ((singleDirMapFrom v j (spineMap (v j) ⟨a, hlt⟩) j).toFun _).val = _
-          rw [singleDirMapFrom_self_val]
-          simp only [spineMap]
-          rw [castSimplexMap_toFun (updateDim_self w j 0) (updateDim_self v j 1),
-              castSimplexMap_left (updateDim_self w j 0)]
-          simp only [face1Map, constSimplexMap, ↓reduceIte]
-        · simp only [mkPrismSlice, hji, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro s
-          change ((singleDirMapFrom v i _ j).toFun _).val = _
-          rw [singleDirMapFrom_ne_val _ hji,
-              castSimplexMap_toFun (updateDim_ne w hji 0) (updateDim_ne v hji 1),
-              castSimplexMap_left (updateDim_ne w hji 0)]
-      · simp only [segVert, t, segalSpineMap, RezkComp, hlt, ↓reduceDIte]
-        congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [mkPrismSlice, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro s
-          change ((singleDirMapFrom v j (spineMap (v j) ⟨v j - 1, by omega⟩) j).toFun _).val = _
-          rw [singleDirMapFrom_self_val]
-          simp only [spineMap]
-          rw [castSimplexMap_toFun (updateDim_self w j 0) (updateDim_self v j 1),
-              castSimplexMap_left (updateDim_self w j 0)]
-          simp only [face0Map, constSimplexMap, Nat.one_ne_zero, ↓reduceIte]
-          omega
-        · simp only [mkPrismSlice, hji, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro s
-          change ((singleDirMapFrom v i _ j).toFun _).val = _
-          rw [singleDirMapFrom_ne_val _ hji,
-              castSimplexMap_toFun (updateDim_ne w hji 0) (updateDim_ne v hji 1),
-              castSimplexMap_left (updateDim_ne w hji 0)]
-    let mk1 := fun (a b : Nat) (hab : a ≤ b) (hb : b ≤ v i) (u u' : Fin (q + 1)) =>
-      (fun j =>
-        if hji : j = i then
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 1 j = 1).symm ▸
-            (hji ▸ edgeMap1 (v i) a b hab hb),
-           fun s => if s.val = 0 then u else u')
-        else
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 1 j = w j).symm ▸ (p j).1,
-           fun s => (p j).2 ⟨s.val, by have := s.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-      : (rezkPrism v q).obj (updateDim w i 1))
-    have hvedge : ∀ (a : Nat) (ha : a ≤ v i) (u u' : Fin (q + 1)),
-        segVertEdge hv t w p a ha u u' = φ.toFun (updateDim w i 1) (mk1 a a (Nat.le_refl a) ha u u') := by
-      intro a ha u u'
-      by_cases hlt : a < v i
-      · simp only [segVertEdge, t, segalSpineMap, RezkComp, hlt, ↓reduceDIte]
-        congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [mkPrismSlice, mk1, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro s
-          change ((singleDirMapFrom v j (spineMap (v j) ⟨a, hlt⟩) j).toFun _).val = _
-          rw [singleDirMapFrom_self_val]
-          simp only [spineMap]
-          rw [castSimplexMap_toFun (updateDim_self w j 1) (updateDim_self v j 1),
-              castSimplexMap_left (updateDim_self w j 1)]
-          simp only [constDelta1, edgeMap1, Bool.false_eq_true, ↓reduceIte]
-          split <;> rfl
-        · simp only [mkPrismSlice, mk1, hji, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro s
-          change ((singleDirMapFrom v i _ j).toFun _).val = _
-          rw [singleDirMapFrom_ne_val _ hji,
-              castSimplexMap_toFun (updateDim_ne w hji 1) (updateDim_ne v hji 1),
-              castSimplexMap_left (updateDim_ne w hji 1)]
-      · simp only [segVertEdge, t, segalSpineMap, RezkComp, hlt, ↓reduceDIte]
-        congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [mkPrismSlice, mk1, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro s
-          change ((singleDirMapFrom v j (spineMap (v j) ⟨v j - 1, by omega⟩) j).toFun _).val = _
-          rw [singleDirMapFrom_self_val]
-          simp only [spineMap]
-          rw [castSimplexMap_toFun (updateDim_self w j 1) (updateDim_self v j 1),
-              castSimplexMap_left (updateDim_self w j 1)]
-          simp only [constDelta1, edgeMap1, Nat.one_ne_zero, ↓reduceIte]
-          split <;> (dsimp only; omega)
-        · simp only [mkPrismSlice, mk1, hji, ↓reduceDIte]
-          refine Prod.ext ?_ rfl
-          apply simplexMap_ext; intro s
-          change ((singleDirMapFrom v i _ j).toFun _).val = _
-          rw [singleDirMapFrom_ne_val _ hji,
-              castSimplexMap_toFun (updateDim_ne w hji 1) (updateDim_ne v hji 1),
-              castSimplexMap_left (updateDim_ne w hji 1)]
-    have hstep : ∀ (k : Nat) (hk : k < v i) (u u' : Fin (q + 1)),
-        segStepEdge t w p k hk u u' = φ.toFun (updateDim w i 1) (mk1 k (k + 1) (by omega) (by omega) u u') := by
-      intro k hk u u'
-      simp only [segStepEdge, t, segalSpineMap, RezkComp]
-      congr 1; funext j
-      by_cases hji : j = i
-      · subst hji
-        simp only [mkPrismSlice, mk1, ↓reduceDIte]
-        refine Prod.ext ?_ rfl
-        apply simplexMap_ext; intro s
-        change ((singleDirMapFrom v j (spineMap (v j) ⟨k, hk⟩) j).toFun _).val = _
-        rw [singleDirMapFrom_self_val]
-        simp only [spineMap]
-        rw [castSimplexMap_toFun (updateDim_self w j 1) (updateDim_self v j 1),
-            castSimplexMap_left (updateDim_self w j 1)]
-        simp only [SimplexMap.id, edgeMap1]
-        by_cases hs0 : s.val = 0 <;> simp only [hs0, ↓reduceIte]
-      · simp only [mkPrismSlice, mk1, hji, ↓reduceDIte]
-        refine Prod.ext ?_ rfl
-        apply simplexMap_ext; intro s
-        change ((singleDirMapFrom v i _ j).toFun _).val = _
-        rw [singleDirMapFrom_ne_val _ hji,
-            castSimplexMap_toFun (updateDim_ne w hji 1) (updateDim_ne v hji 1),
-            castSimplexMap_left (updateDim_ne w hji 1)]
-    have hphi_comp : ∀ (a b c : Nat) (hab : a ≤ b) (hbc : b ≤ c) (hc : c ≤ v i) (u0 u1 u2 : Fin (q + 1)),
-        segComp X w i (φ.toFun (updateDim w i 1) (mk1 a b hab (by omega) u0 u1))
-          (φ.toFun (updateDim w i 1) (mk1 b c hbc hc u1 u2))
-          (by
-            refine (φ.nat (singleDirMapBetween w i face0Map) (mk1 a b hab (by omega) u0 u1)).symm.trans
-              ((congrArg (φ.toFun (updateDim w i 0)) ?_).trans
-                (φ.nat (singleDirMapBetween w i face1Map) (mk1 b c hbc hc u1 u2)))
-            funext j
-            by_cases hji : j = i
-            · subst hji
-              simp only [rezkPrism, mk1, ↓reduceDIte]
-              refine Prod.ext ?_ ?_
-              · apply simplexMap_ext; intro s
-                change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j face0Map j).toFun s)).val =
-                  ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j face1Map j).toFun s)).val
-                rw [castSimplexMap_left (updateDim_self w j 1), castSimplexMap_left (updateDim_self w j 1)]
-                have hL := singleDirMapBetween_self_val w j face0Map s
-                have hR := singleDirMapBetween_self_val w j face1Map s
-                simp only [edgeMap1]; rw [hL, hR]; simp only [face0Map, face1Map, Nat.one_ne_zero, ↓reduceIte]
-              · funext s
-                have hL := singleDirMapBetween_self_val w j face0Map s
-                have hR := singleDirMapBetween_self_val w j face1Map s
-                dsimp only; rw [hL, hR]; simp only [face0Map, face1Map, Nat.one_ne_zero, ↓reduceIte]
-            · simp only [rezkPrism, mk1, hji, ↓reduceDIte]
-              refine Prod.ext ?_ ?_
-              · apply simplexMap_ext; intro s
-                change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i face0Map j).toFun s)).val =
-                  ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i face1Map j).toFun s)).val
-                rw [castSimplexMap_left (updateDim_ne w hji 1), castSimplexMap_left (updateDim_ne w hji 1)]
-                congr 1; congr 1; apply Fin.ext
-                rw [singleDirMapBetween_ne_val w hji, singleDirMapBetween_ne_val w hji]
-              · funext s; exact congrArg (p j).2 (Fin.ext (by
-                  rw [singleDirMapBetween_ne_val w hji, singleDirMapBetween_ne_val w hji]))) =
-          φ.toFun (updateDim w i 1) (mk1 a c (Nat.le_trans hab hbc) hc u0 u2) := by
-      intro a b c hab hbc hc u0 u1 u2
-      let p2 : (rezkPrism v q).obj (updateDim w i 2) := fun j =>
-        if hji : j = i then
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 2 j = 2).symm ▸
-            (hji ▸ triMap2 (v i) a b c hab hbc hc),
-           fun s => if s.val = 0 then u0 else if s.val = 1 then u1 else u2)
-        else
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 2 j = w j).symm ▸ (p j).1,
-           fun s => (p j).2 ⟨s.val, by have := s.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-      have h2 := segComp_of_simplex2 X w i (φ.toFun (updateDim w i 2) p2)
-      have h02 : X.map (singleDirMapBetween w i edge2Map1) (φ.toFun (updateDim w i 2) p2) =
-          φ.toFun (updateDim w i 1) (mk1 a c (Nat.le_trans hab hbc) hc u0 u2) := by
-        rw [← φ.nat]; congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [rezkPrism, p2, mk1, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map1 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-            have hv' := singleDirMapBetween_self_val w j edge2Map1 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', ↓reduceIte]
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', hs0, show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-          · funext s
-            have hv' := singleDirMapBetween_self_val w j edge2Map1 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', ↓reduceIte]
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢
-              simp only [hv', show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-        · simp only [rezkPrism, p2, mk1, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map1 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map1 s)
-          · funext s; exact congrArg (p j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map1 s))
-      have h01 : X.map (singleDirMapBetween w i edge2Map2) (φ.toFun (updateDim w i 2) p2) =
-          φ.toFun (updateDim w i 1) (mk1 a b hab (by omega) u0 u1) := by
-        rw [← φ.nat]; congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [rezkPrism, p2, mk1, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map2 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-            have hv' := singleDirMapBetween_self_val w j edge2Map2 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', ↓reduceIte]
-            · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', hs0, Nat.one_ne_zero, ↓reduceIte]
-          · funext s
-            have hv' := singleDirMapBetween_self_val w j edge2Map2 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', ↓reduceIte]
-            · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', Nat.one_ne_zero, ↓reduceIte]
-        · simp only [rezkPrism, p2, mk1, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map2 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map2 s)
-          · funext s; exact congrArg (p j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map2 s))
-      have h12 : X.map (singleDirMapBetween w i edge2Map0) (φ.toFun (updateDim w i 2) p2) =
-          φ.toFun (updateDim w i 1) (mk1 b c hbc hc u1 u2) := by
-        rw [← φ.nat]; congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [rezkPrism, p2, mk1, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map0 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-            have hv' := singleDirMapBetween_self_val w j edge2Map0 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', Nat.one_ne_zero, ↓reduceIte]
-            · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', hs0, show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-          · funext s
-            have hv' := singleDirMapBetween_self_val w j edge2Map0 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', Nat.one_ne_zero, ↓reduceIte]
-            · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢
-              simp only [hv', show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-        · simp only [rezkPrism, p2, mk1, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map0 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map0 s)
-          · funext s; exact congrArg (p j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map0 s))
-      exact (segComp_congr X w i h01.symm h12.symm _ _).trans (h2.symm.trans h02)
-    have hchain : ∀ (a d : Nat) (hd : a + d ≤ v i) (u : Fin (q + 1)),
-        segChain hv t w p a d hd u = φ.toFun (updateDim w i 1) (mk1 a (a + d) (by omega) hd u u) := by
-      intro a d
-      induction d with
-      | zero =>
-        intro hd u
-        change segS0 X.toMultiSSet w i (segVert hv t w p a hd u) =
-          φ.toFun (updateDim w i 1) (mk1 a a (Nat.le_refl a) hd u u)
-        rw [← segVertEdge_refl hv t w p a hd u, hvedge a hd u u]
-      | succ d ih =>
-        intro hd u
-        exact (segComp_congr X w i (ih (by omega) u) (hstep (a + d) (by omega) u u) _ _).trans
-          (hphi_comp a (a + d) (a + d + 1) (by omega) (by omega) hd u u u)
-    have hrecon : ∀ (a b : Nat) (hab : a ≤ b) (hb : b ≤ v i) (u u' : Fin (q + 1)),
-        reconEdge hv t w p a b hab hb u u' = φ.toFun (updateDim w i 1) (mk1 a b hab hb u u') := by
-      intro a b hab hb u u'
-      have hab' : a + (b - a) = b := by omega
-      have hc : segChain hv t w p a (b - a) (by omega) u' = φ.toFun (updateDim w i 1) (mk1 a b hab hb u' u') := by
-        have h1 := hchain a (b - a) (by omega) u'
-        have haux : ∀ (b' : Nat) (hb' : b' = b) (hab1 : a ≤ b') (hb1 : b' ≤ v i),
-            mk1 a b' hab1 hb1 u' u' = mk1 a b hab hb u' u' := by
-          intro b' hb' _ _; subst hb'; rfl
-        exact h1.trans (congrArg (φ.toFun (updateDim w i 1)) (haux _ hab' _ _))
-      exact (segComp_congr X w i (hvedge a (by omega) u u') hc _ _).trans
-        (hphi_comp a a b (Nat.le_refl a) hab hb u u' u')
-    change reconSimplex hv t w p = φ.toFun w p
-    by_cases hw0 : w i = 0
-    · simp only [reconSimplex, hw0, ↓reduceDIte, hvert]
-      have hcast : ∀ (u : Fin n → Nat) (hu : u = w) (pu : (rezkPrism v q).obj u),
-          (∀ j s, ((pu j).1.toFun s).val = ((p j).1.toFun ⟨s.val, by rw [← hu]; exact s.isLt⟩).val) →
-          (∀ j s, (pu j).2 s = (p j).2 ⟨s.val, by rw [← hu]; exact s.isLt⟩) →
-          hu ▸ φ.toFun u pu = φ.toFun w p := by
-        intro u hu pu h1 h2; subst hu
-        exact congrArg (φ.toFun u) (funext fun j => Prod.ext (simplexMap_ext (h1 j)) (funext (h2 j)))
-      apply hcast _ (updateDim_same w i 0 hw0)
-      · intro j s
-        by_cases hji : j = i
-        · subst hji; simp only [↓reduceDIte]
-          rw [castSimplexMap_left (updateDim_self w j 0)]
-          have hs0 : s.val = 0 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          simp only [constSimplexMap, hs0]
-        · simp only [hji, ↓reduceDIte]
-          exact castSimplexMap_left (updateDim_ne w hji 0) (p j).1 s
-      · intro j s
-        by_cases hji : j = i
-        · subst hji; simp only [↓reduceDIte]
-          have hs0 : s.val = 0 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          simp only [hs0]
-        · simp only [hji, ↓reduceDIte]
-    · by_cases hw1 : w i = 1
-      · rw [reconSimplex, dif_neg hw0, dif_pos hw1, hrecon]
-        have hcast : ∀ (u : Fin n → Nat) (hu : u = w) (pu : (rezkPrism v q).obj u),
-            (∀ j s, ((pu j).1.toFun s).val = ((p j).1.toFun ⟨s.val, by rw [← hu]; exact s.isLt⟩).val) →
-            (∀ j s, (pu j).2 s = (p j).2 ⟨s.val, by rw [← hu]; exact s.isLt⟩) →
-            hu ▸ φ.toFun u pu = φ.toFun w p := by
-          intro u hu pu h1 h2; subst hu
-          exact congrArg (φ.toFun u) (funext fun j => Prod.ext (simplexMap_ext (h1 j)) (funext (h2 j)))
-        apply hcast _ (updateDim_same w i 1 hw1)
-        · intro j s
-          by_cases hji : j = i
-          · subst hji; simp only [mk1, ↓reduceDIte]
-            rw [castSimplexMap_left (updateDim_self w j 1)]
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1
-            · simp only [edgeMap1, h0, ↓reduceIte]
-            · simp only [edgeMap1, h1, Nat.one_ne_zero, ↓reduceIte]
-          · simp only [mk1, hji, ↓reduceDIte]
-            exact castSimplexMap_left (updateDim_ne w hji 1) (p j).1 s
-        · intro j s
-          by_cases hji : j = i
-          · subst hji; simp only [mk1, ↓reduceDIte]
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1
-            · simp only [h0, ↓reduceIte]
-            · simp only [h1, Nat.one_ne_zero, ↓reduceIte]
-          · simp only [mk1, hji, ↓reduceDIte]
-      · have hge2 : 2 ≤ w i := by omega
-        rw [reconSimplex, dif_neg hw0, dif_neg hw1]
-        rw [← X.segal_left_inv w i hge2 (φ.toFun w p)]
-        congr 1
-        apply spineTuple_ext; intro ⟨k, hk⟩
-        dsimp only
-        rw [hrecon]
-        change φ.toFun (updateDim w i 1) _ = X.map (singleDirMapFrom w i (spineMap (w i) ⟨k, hk⟩)) (φ.toFun w p)
-        rw [← φ.nat]
-        congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [rezkPrism, mk1, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            rw [castSimplexMap_left (updateDim_self w j 1)]
-            have hR := singleDirMapFrom_self_val w j (spineMap (w j) ⟨k, hk⟩) s
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1
-            · simp only [spineMap, h0, ↓reduceIte] at hR
-              simp only [edgeMap1, h0, ↓reduceIte]
-              congr 1; congr 1; exact (Fin.ext hR).symm
-            · simp only [spineMap, h1, Nat.one_ne_zero, ↓reduceIte] at hR
-              simp only [edgeMap1, h1, Nat.one_ne_zero, ↓reduceIte]
-              congr 1; congr 1; exact (Fin.ext hR).symm
-          · funext s
-            have hR := singleDirMapFrom_self_val w j (spineMap (w j) ⟨k, hk⟩) s
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1
-            · simp only [spineMap, h0, ↓reduceIte] at hR
-              dsimp only; simp only [h0, ↓reduceIte]; exact congrArg (p j).2 (Fin.ext hR).symm
-            · simp only [spineMap, h1, Nat.one_ne_zero, ↓reduceIte] at hR
-              dsimp only; simp only [h1, Nat.one_ne_zero, ↓reduceIte]; exact congrArg (p j).2 (Fin.ext hR).symm
-        · simp only [rezkPrism, mk1, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            rw [castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact (Fin.ext (singleDirMapFrom_ne_val w hji _ s)).symm
-          · funext s; exact congrArg (p j).2 (Fin.ext (singleDirMapFrom_ne_val w hji _ s)).symm
-  · -- Right inverse: `segalSpineMap ... (reconHom hv t) = t`
-    intro t
-    apply spineTuple_ext; intro ⟨k, hk⟩
-    apply multiSSetHom_ext; intro w p
-    let pk : (rezkPrism v q).obj w := fun j =>
-      (SimplexMap.comp (singleDirMapFrom v i (spineMap (v i) ⟨k, hk⟩) j) (p j).1, (p j).2)
-    let mkSlice1 : ∀ (m : Nat), SimplexMap m 1 → (Fin (m + 1) → Fin (q + 1)) →
-        (rezkPrism (updateDim v i 1) q).obj (updateDim w i m) := fun m σi βi j =>
-      if hji : j = i then
-        ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i m j = m).symm ▸
-         ((by simp only [updateDim, hji, ↓reduceIte] : updateDim v i 1 j = 1).symm ▸ σi),
-         fun t => βi ⟨t.val, Nat.lt_of_lt_of_eq t.isLt (congrArg (· + 1) (by simp only [updateDim, hji, ↓reduceIte]))⟩)
-      else
-        ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i m j = w j).symm ▸ (p j).1,
-         fun t => (p j).2 ⟨t.val, Nat.lt_of_lt_of_eq t.isLt (congrArg (· + 1) (by simp only [updateDim, hji, ↓reduceIte]))⟩)
-    have hpk_other : ∀ (m : Nat) (σi : SimplexMap m 1) (βi : Fin (m + 1) → Fin (q + 1)),
-        mkPrismSlice i m pk σi βi = mkSlice1 m σi βi := by
-      intro m σi βi; funext j
-      by_cases hji : j = i
-      · subst hji; simp only [mkPrismSlice, mkSlice1, ↓reduceDIte]
-      · simp only [mkPrismSlice, mkSlice1, pk, hji, ↓reduceDIte]
-        refine Prod.ext ?_ rfl
-        apply simplexMap_ext; intro s
-        rw [castSimplexMap_toFun (updateDim_ne w hji m) (updateDim_ne v hji 1),
-            castSimplexMap_left (updateDim_ne w hji m)]
-        exact singleDirMapFrom_ne_val v hji _ _
-    have hval_i : ∀ (s : Fin (w i + 1)),
-        ((pk i).1.toFun s).val = if ((p i).1.toFun s).val = 0 then k else k + 1 := by
-      intro s
-      change ((singleDirMapFrom v i (spineMap (v i) ⟨k, hk⟩) i).toFun ((p i).1.toFun s)).val = _
-      rw [singleDirMapFrom_self_val]
-      simp only [spineMap]; split <;> rfl
-    have hval_i_bound : ∀ (s : Fin (w i + 1)), ((p i).1.toFun s).val = 0 ∨ ((p i).1.toFun s).val = 1 := by
-      intro s; have hlt := Nat.lt_of_lt_of_eq ((p i).1.toFun s).isLt (congrArg (· + 1) (updateDim_self v i 1)); omega
-    have hre : ∀ (r s : Fin (w i + 1)) (hrs : r.val ≤ s.val),
-        reconEdge hv t w pk ((pk i).1.toFun r).val ((pk i).1.toFun s).val
-          ((pk i).1.mono r s hrs) (Nat.lt_succ_iff.mp ((pk i).1.toFun s).isLt)
-          ((pk i).2 r) ((pk i).2 s) =
-        (t.edge ⟨k, hk⟩).toFun (updateDim w i 1)
-          (mkSlice1 1
-            (edgeMap1 1 ((p i).1.toFun r).val ((p i).1.toFun s).val
-              ((p i).1.mono r s hrs) (by have := Nat.lt_of_lt_of_eq ((p i).1.toFun s).isLt (congrArg (· + 1) (updateDim_self v i 1)); omega))
-            (fun t' => if t'.val = 0 then (p i).2 r else (p i).2 s)) := by
-      intro r s hrs
-      have hmono := (p i).1.mono r s hrs
-      rcases hval_i_bound r with hr0 | hr1 <;> rcases hval_i_bound s with hs0 | hs1
-      · have hpk_r : ((pk i).1.toFun r).val = k := by rw [hval_i r, hr0]; rfl
-        have hpk_s : ((pk i).1.toFun s).val = k := by rw [hval_i s, hs0]; rfl
-        have heq : reconEdge hv t w pk ((pk i).1.toFun r).val ((pk i).1.toFun s).val
-            ((pk i).1.mono r s hrs) (Nat.lt_succ_iff.mp ((pk i).1.toFun s).isLt)
-            ((pk i).2 r) ((pk i).2 s) =
-            segVertEdge hv t w pk k (by omega) ((pk i).2 r) ((pk i).2 s) := by
-          simpa only [hpk_r, hpk_s] using reconEdge_diag hv t w pk k (by omega) ((pk i).2 r) ((pk i).2 s)
-        rw [heq]
-        simp only [segVertEdge, hk, ↓reduceDIte, hpk_other]
-        refine congrArg (fun σ => (t.edge ⟨k, hk⟩).toFun (updateDim w i 1)
-          (mkSlice1 1 σ (fun t' => if t'.val = 0 then (p i).2 r else (p i).2 s))) (simplexMap_ext fun ⟨t', ht'⟩ => ?_)
-        match t', ht' with
-        | 0, _ => simp only [constDelta1, edgeMap1, hr0, ↓reduceIte, Bool.false_eq_true]
-        | 1, _ => simp only [constDelta1, edgeMap1, hs0, Nat.one_ne_zero, ↓reduceIte, Bool.false_eq_true]
-      · have hpk_r : ((pk i).1.toFun r).val = k := by rw [hval_i r, hr0]; rfl
-        have hpk_s : ((pk i).1.toFun s).val = k + 1 := by rw [hval_i s, hs1]; rfl
-        have heq : reconEdge hv t w pk ((pk i).1.toFun r).val ((pk i).1.toFun s).val
-            ((pk i).1.mono r s hrs) (Nat.lt_succ_iff.mp ((pk i).1.toFun s).isLt)
-            ((pk i).2 r) ((pk i).2 s) =
-            segStepEdge t w pk k hk ((pk i).2 r) ((pk i).2 s) := by
-          simpa only [hpk_r, hpk_s] using reconEdge_step hv t w pk k hk ((pk i).2 r) ((pk i).2 s)
-        rw [heq]
-        simp only [segStepEdge, hpk_other]
-        refine congrArg (fun σ => (t.edge ⟨k, hk⟩).toFun (updateDim w i 1)
-          (mkSlice1 1 σ (fun t' => if t'.val = 0 then (p i).2 r else (p i).2 s))) (simplexMap_ext fun ⟨t', ht'⟩ => ?_)
-        match t', ht' with
-        | 0, _ => simp only [SimplexMap.id, edgeMap1, hr0, ↓reduceIte]
-        | 1, _ => simp only [SimplexMap.id, edgeMap1, hs1, Nat.one_ne_zero, ↓reduceIte]
-      · omega
-      · have hpk_r : ((pk i).1.toFun r).val = k + 1 := by rw [hval_i r, hr1]; rfl
-        have hpk_s : ((pk i).1.toFun s).val = k + 1 := by rw [hval_i s, hs1]; rfl
-        have heq : reconEdge hv t w pk ((pk i).1.toFun r).val ((pk i).1.toFun s).val
-            ((pk i).1.mono r s hrs) (Nat.lt_succ_iff.mp ((pk i).1.toFun s).isLt)
-            ((pk i).2 r) ((pk i).2 s) =
-            segVertEdge hv t w pk (k + 1) (by omega) ((pk i).2 r) ((pk i).2 s) := by
-          simpa only [hpk_r, hpk_s] using reconEdge_diag hv t w pk (k + 1) (by omega) ((pk i).2 r) ((pk i).2 s)
-        rw [heq, ← segVertEdge_compat_pred hv t w pk k hk ((pk i).2 r) ((pk i).2 s), hpk_other]
-        refine congrArg (fun σ => (t.edge ⟨k, hk⟩).toFun (updateDim w i 1)
-          (mkSlice1 1 σ (fun t' => if t'.val = 0 then (p i).2 r else (p i).2 s))) (simplexMap_ext fun ⟨t', ht'⟩ => ?_)
-        match t', ht' with
-        | 0, _ => simp only [constDelta1, edgeMap1, hr1, ↓reduceIte]
-        | 1, _ => simp only [constDelta1, edgeMap1, hs1, Nat.one_ne_zero, ↓reduceIte]
-    change reconSimplex hv t w pk = (t.edge ⟨k, hk⟩).toFun w p
-    by_cases hw0 : w i = 0
-    · simp only [reconSimplex, hw0, ↓reduceDIte]
-      have hvr : segVert hv t w pk ((pk i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).val
-          (Nat.lt_succ_iff.mp ((pk i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).isLt)
-          ((pk i).2 ⟨0, Nat.zero_lt_succ _⟩) =
-          (t.edge ⟨k, hk⟩).toFun (updateDim w i 0)
-            (mkSlice1 0
-              (if ((p i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).val = 0 then face1Map else face0Map)
-              (fun _ => (p i).2 ⟨0, Nat.zero_lt_succ _⟩)) := by
-        rcases hval_i_bound ⟨0, Nat.zero_lt_succ _⟩ with h0 | h1
-        · have hpk0 : ((pk i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).val = k := by rw [hval_i, h0]; rfl
-          simp only [hpk0, h0, ↓reduceIte, segVert, hk, ↓reduceDIte, hpk_other]; rfl
-        · have hpk0 : ((pk i).1.toFun ⟨0, Nat.zero_lt_succ _⟩).val = k + 1 := by rw [hval_i, h1]; rfl
-          simp only [hpk0, h1, Nat.one_ne_zero, ↓reduceIte]
-          rw [← segVert_compat_pred hv t w pk k hk ((pk i).2 ⟨0, Nat.zero_lt_succ _⟩), hpk_other]
-      rw [hvr]
-      have hcast : ∀ (u : Fin n → Nat) (hu : u = w) (pu : (rezkPrism (updateDim v i 1) q).obj u),
-          (∀ j s, ((pu j).1.toFun s).val = ((p j).1.toFun ⟨s.val, by rw [← hu]; exact s.isLt⟩).val) →
-          (∀ j s, (pu j).2 s = (p j).2 ⟨s.val, by rw [← hu]; exact s.isLt⟩) →
-          hu ▸ (t.edge ⟨k, hk⟩).toFun u pu = (t.edge ⟨k, hk⟩).toFun w p := by
-        intro u hu pu h1 h2; subst hu
-        exact congrArg ((t.edge ⟨k, hk⟩).toFun u) (funext fun j => Prod.ext (simplexMap_ext (h1 j)) (funext (h2 j)))
-      apply hcast _ (updateDim_same w i 0 hw0)
-      · intro j s
-        by_cases hji : j = i
-        · subst hji; simp only [mkSlice1, ↓reduceDIte]
-          rw [castSimplexMap_toFun (updateDim_self w j 0) (updateDim_self v j 1)]
-          have hs0 : s.val = 0 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          have hfin : (⟨s.val, Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (by rw [updateDim_self, hw0]))⟩ : Fin (w j + 1)) = ⟨0, Nat.zero_lt_succ _⟩ := Fin.ext hs0
-          rw [hfin]
-          rcases hval_i_bound ⟨0, Nat.zero_lt_succ _⟩ with h0 | h1
-          · simp only [h0, ↓reduceIte, face1Map]
-          · simp only [h1, Nat.one_ne_zero, ↓reduceIte, face0Map]
-        · simp only [mkSlice1, hji, ↓reduceDIte]
-          exact castSimplexMap_left (updateDim_ne w hji 0) (p j).1 s
-      · intro j s
-        by_cases hji : j = i
-        · subst hji; simp only [mkSlice1, ↓reduceDIte]
-          have hs0 : s.val = 0 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          simp only [hs0]
-        · simp only [mkSlice1, hji, ↓reduceDIte]
-    · by_cases hw1 : w i = 1
-      · rw [reconSimplex, dif_neg hw0, dif_pos hw1]
-        rw [hre ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)]
-        have hcast : ∀ (u : Fin n → Nat) (hu : u = w) (pu : (rezkPrism (updateDim v i 1) q).obj u),
-            (∀ j s, ((pu j).1.toFun s).val = ((p j).1.toFun ⟨s.val, by rw [← hu]; exact s.isLt⟩).val) →
-            (∀ j s, (pu j).2 s = (p j).2 ⟨s.val, by rw [← hu]; exact s.isLt⟩) →
-            hu ▸ (t.edge ⟨k, hk⟩).toFun u pu = (t.edge ⟨k, hk⟩).toFun w p := by
-          intro u hu pu h1 h2; subst hu
-          exact congrArg ((t.edge ⟨k, hk⟩).toFun u) (funext fun j => Prod.ext (simplexMap_ext (h1 j)) (funext (h2 j)))
-        apply hcast _ (updateDim_same w i 1 hw1)
-        · intro j s
-          by_cases hji : j = i
-          · subst hji; simp only [mkSlice1, ↓reduceDIte]
-            rw [castSimplexMap_toFun (updateDim_self w j 1) (updateDim_self v j 1)]
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1
-            · simp only [edgeMap1, h0, ↓reduceIte]
-            · simp only [edgeMap1, h1, Nat.one_ne_zero, ↓reduceIte]
-          · simp only [mkSlice1, hji, ↓reduceDIte]
-            exact castSimplexMap_left (updateDim_ne w hji 1) (p j).1 s
-        · intro j s
-          by_cases hji : j = i
-          · subst hji; simp only [mkSlice1, ↓reduceDIte]
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1
-            · simp only [h0, ↓reduceIte]
-            · simp only [h1, Nat.one_ne_zero, ↓reduceIte]
-          · simp only [mkSlice1, hji, ↓reduceDIte]
-      · have hge2 : 2 ≤ w i := by omega
-        rw [reconSimplex, dif_neg hw0, dif_neg hw1]
-        rw [← X.segal_left_inv w i hge2 ((t.edge ⟨k, hk⟩).toFun w p)]
-        congr 1
-        apply spineTuple_ext; intro ⟨r, hr⟩
-        dsimp only
-        rw [hre ⟨r, by omega⟩ ⟨r + 1, by omega⟩ (Nat.le_succ r)]
-        change (t.edge ⟨k, hk⟩).toFun (updateDim w i 1) _ =
-          X.map (singleDirMapFrom w i (spineMap (w i) ⟨r, hr⟩)) ((t.edge ⟨k, hk⟩).toFun w p)
-        rw [← (t.edge ⟨k, hk⟩).nat]
-        congr 1; funext j
-        by_cases hji : j = i
-        · subst hji
-          simp only [rezkPrism, mkSlice1, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            rw [castSimplexMap_toFun (updateDim_self w j 1) (updateDim_self v j 1)]
-            have hR := singleDirMapFrom_self_val w j (spineMap (w j) ⟨r, hr⟩) s
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1
-            · simp only [spineMap, h0, ↓reduceIte] at hR
-              simp only [edgeMap1, h0, ↓reduceIte]; congr 1; congr 1; exact (Fin.ext hR).symm
-            · simp only [spineMap, h1, Nat.one_ne_zero, ↓reduceIte] at hR
-              simp only [edgeMap1, h1, Nat.one_ne_zero, ↓reduceIte]; congr 1; congr 1; exact (Fin.ext hR).symm
-          · funext s
-            have hR := singleDirMapFrom_self_val w j (spineMap (w j) ⟨r, hr⟩) s
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1
-            · simp only [spineMap, h0, ↓reduceIte] at hR
-              dsimp only; simp only [h0, ↓reduceIte]; exact congrArg (p j).2 (Fin.ext hR).symm
-            · simp only [spineMap, h1, Nat.one_ne_zero, ↓reduceIte] at hR
-              dsimp only; simp only [h1, Nat.one_ne_zero, ↓reduceIte]; exact congrArg (p j).2 (Fin.ext hR).symm
-        · simp only [rezkPrism, mkSlice1, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            rw [castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact (Fin.ext (singleDirMapFrom_ne_val w hji _ s)).symm
-          · funext s; exact congrArg (p j).2 (Fin.ext (singleDirMapFrom_ne_val w hji _ s)).symm
-
-/-! ### 5. Part 2: Walking Isomorphism in Direction `i₀` (Necessity & Independence) -/
-
-private theorem walkingIsoInDir_segal (n : Nat) (i₀ : Fin n) :
-    IsStrictNFoldSegalSpace (constSpace (walkingIsoInDir n i₀)) := by
-  intro v i q hv
-  by_cases hi : i = i₀
-  · subst hi
-    let inv : SpineTuple (constSpace (walkingIsoInDir n i)) v i q →
-        (constSpace (walkingIsoInDir n i)).obj v q := fun t r =>
-      if hr : r.val < v i then
-        t.edge ⟨r.val, hr⟩ ⟨0, by rw [updateDim_self]; omega⟩
-      else
-        t.edge ⟨v i - 1, by omega⟩ ⟨1, by rw [updateDim_self]; omega⟩
-    refine ⟨inv, ?_, ?_⟩
-    · intro α; funext r
-      by_cases hr : r.val < v i
-      · simp only [inv, segalSpineMap, constSpace, walkingIsoInDir, hr, ↓reduceDIte]
-        congr 1; apply Fin.ext
-        exact singleDirMapFrom_self_val v i (spineMap (v i) ⟨r.val, hr⟩) ⟨0, by rw [updateDim_self]; omega⟩
-      · simp only [inv, segalSpineMap, constSpace, walkingIsoInDir, hr, ↓reduceDIte]
-        congr 1; apply Fin.ext
-        have h1 := singleDirMapFrom_self_val v i (spineMap (v i) ⟨v i - 1, by omega⟩) ⟨1, by rw [updateDim_self]; omega⟩
-        rw [h1]; simp only [spineMap, Nat.one_ne_zero, ↓reduceIte]
-        have hrl : r.val < v i + 1 := r.isLt
-        omega
-    · intro t
-      apply spineTuple_ext; intro ⟨k, hk⟩
-      funext s
-      have hs : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-      have hsp := singleDirMapFrom_self_val v i (spineMap (v i) ⟨k, hk⟩) s
-      simp only [segalSpineMap, constSpace, walkingIsoInDir]
-      rcases hs with h0 | h1
-      · have hsp0 : ((singleDirMapFrom v i (spineMap (v i) ⟨k, hk⟩) i).toFun s).val = k := by
-          rw [hsp]; simp only [spineMap, h0, ↓reduceIte]
-        simp only [inv, hsp0, hk, ↓reduceDIte]
-        exact congrArg (t.edge ⟨k, hk⟩) (Fin.ext h0.symm)
-      · have hsp1 : ((singleDirMapFrom v i (spineMap (v i) ⟨k, hk⟩) i).toFun s).val = k + 1 := by
-          rw [hsp]; simp only [spineMap, h1, Nat.one_ne_zero, ↓reduceIte]
-        by_cases hk1 : k + 1 < v i
-        · simp only [inv, hsp1, hk1, ↓reduceDIte]
-          have hc := congrArg (fun f => f ⟨0, by rw [updateDim_self]; omega⟩) (t.compat k hk1)
-          simp only [constSpace, walkingIsoInDir] at hc
-          have hL : (singleDirMapBetween v i face0Map i).toFun ⟨0, by rw [updateDim_self]; omega⟩ =
-              ⟨1, by rw [updateDim_self]; omega⟩ := Fin.ext (singleDirMapBetween_self_val v i face0Map _)
-          have hR : (singleDirMapBetween v i face1Map i).toFun ⟨0, by rw [updateDim_self]; omega⟩ =
-              ⟨0, by rw [updateDim_self]; omega⟩ := Fin.ext (singleDirMapBetween_self_val v i face1Map _)
-          rw [hL, hR] at hc
-          exact hc.symm.trans (congrArg (t.edge ⟨k, hk⟩) (Fin.ext h1.symm))
-        · have hkeq : (⟨v i - 1, by omega⟩ : Fin (v i)) = ⟨k, hk⟩ := Fin.ext (by dsimp only; omega)
-          simp only [inv, hsp1, hk1, ↓reduceDIte, hkeq]
-          exact congrArg (t.edge ⟨k, hk⟩) (Fin.ext h1.symm)
-  · have hne : i₀ ≠ i := Ne.symm hi
-    have hu : updateDim v i 1 i₀ = v i₀ := updateDim_ne v hne 1
-    let inv : SpineTuple (constSpace (walkingIsoInDir n i₀)) v i q →
-        (constSpace (walkingIsoInDir n i₀)).obj v q := fun t r =>
-      t.edge ⟨0, by omega⟩ ⟨r.val, by rw [hu]; exact r.isLt⟩
-    refine ⟨inv, ?_, ?_⟩
-    · intro α; funext r
-      simp only [inv, segalSpineMap, constSpace, walkingIsoInDir]
-      congr 1; exact Fin.ext (singleDirMapFrom_ne_val v hne _ _)
-    · intro t
-      have hconst : ∀ (k : Nat) (hk : k < v i), t.edge ⟨k, hk⟩ = t.edge ⟨0, by omega⟩ := by
-        intro k
-        induction k with
-        | zero => intro _; rfl
-        | succ k ih =>
-          intro hk
-          have hc := t.compat k hk
-          have heq : t.edge ⟨k, by omega⟩ = t.edge ⟨k + 1, hk⟩ := by
-            funext r
-            let r0 : Fin (updateDim v i 0 i₀ + 1) :=
-              ⟨r.val, by rw [updateDim_ne v hne 0]; exact Nat.lt_of_lt_of_eq r.isLt (congrArg (· + 1) hu)⟩
-            have hcr := congrArg (fun f => f r0) hc
-            simp only [constSpace, walkingIsoInDir] at hcr
-            have hL : (singleDirMapBetween v i face0Map i₀).toFun r0 = r :=
-              Fin.ext (singleDirMapBetween_ne_val v hne face0Map r0)
-            have hR : (singleDirMapBetween v i face1Map i₀).toFun r0 = r :=
-              Fin.ext (singleDirMapBetween_ne_val v hne face1Map r0)
-            rw [hL, hR] at hcr
-            exact hcr
-          exact heq.symm.trans (ih (by omega))
-      apply spineTuple_ext; intro ⟨k, hk⟩
-      rw [hconst k hk]
-      funext r
-      simp only [segalSpineMap, constSpace, walkingIsoInDir, inv]
-      exact congrArg (t.edge ⟨0, by omega⟩) (Fin.ext (singleDirMapFrom_ne_val v hne _ r))
-
-private theorem walkingIsoInDir_complete_other (n : Nat) (i₀ j : Fin n) (hji : j ≠ i₀) :
+  obtain ⟨x, hx⟩ := h y
+  let p0 : (rezkPrism (n := n) (fun _ => 0) 1).obj (fun _ => 0) :=
+    fun (_ : Fin n) => (SimplexMap.id 0, fun _ => ⟨0, by omega⟩)
+  let p1 : (rezkPrism (n := n) (fun _ => 0) 1).obj (fun _ => 0) :=
+    fun (_ : Fin n) => (SimplexMap.id 0, fun _ => ⟨1, by omega⟩)
+  have e0 := congrArg (fun φ => φ.toFun (fun _ => 0) p0 ⟨0, by omega⟩) hx
+  have e1 := congrArg (fun φ => φ.toFun (fun _ => 0) p1 ⟨0, by omega⟩) hx
+  simp only [rezkEta, walkingIsoInDir, y, p0, p1] at e0 e1
+  rw [e0] at e1
+  simp at e1
+
+theorem p4b (n : Nat) (i₀ : Fin n) :
+    ¬ IsSimpliciallyContractible (spaceAt (constSpace (walkingIsoInDir n i₀)) (fun _ => 0)) := by
+  intro ⟨g, ⟨H⟩, _⟩
+  have hB : Disc (spaceAt (constSpace (walkingIsoInDir n i₀)) (fun _ => 0)) := fun _ => rfl
+  have e0 := htpy_eq0 H hB (fun _ => false)
+  have e1 := htpy_eq0 H hB (fun _ => true)
+  simp only [SSetHom.comp, SSetHom.id] at e0 e1
+  rw [e0] at e1
+  have := congrFun e1 ⟨0, by omega⟩
+  simp at this
+
+def p4base (n : Nat) (i₀ : Fin n) (q : Nat) :
+    (spaceAt (RezkComp (walkingIsoInDir n i₀)) (fun _ => 0)).obj q :=
+  { toFun := fun _ _ => fun _ => false
+    nat := fun _ _ => rfl }
+
+def p4H (n : Nat) (i₀ : Fin n) (q : Nat) (ε : SimplexMap q 1)
+    (φ : (spaceAt (RezkComp (walkingIsoInDir n i₀)) (fun _ => 0)).obj q) :
+    (spaceAt (RezkComp (walkingIsoInDir n i₀)) (fun _ => 0)).obj q :=
+  { toFun := fun w p => fun t =>
+      if (ε.toFun ((p i₀).2 t)).val = 0 then false else φ.toFun w p t
+    nat := fun f p => by
+      funext t
+      have := congrFun (φ.nat f p) t
+      simp only [walkingIsoInDir, rezkPrism] at this ⊢
+      rw [this]
+      rfl }
+
+theorem p4c (n : Nat) (i₀ : Fin n) :
+    IsSimpliciallyContractible (spaceAt (RezkComp (walkingIsoInDir n i₀)) (fun _ => 0)) := by
+  refine ⟨{ toFun := fun q _ => p4base n i₀ q, nat := fun _ _ => rfl }, ⟨?_⟩, ⟨?_⟩⟩
+  · exact
+    { homotopy := fun q ε φ => p4H n i₀ q ε φ
+      nat := fun θ ε φ => rfl
+      at0 := fun q φ => by
+        apply MultiSSetHom.ext'
+        intro w p
+        funext t
+        simp [p4H, SSetHom.comp, p4base, constDelta1]
+      at1 := fun q φ => by
+        apply MultiSSetHom.ext'
+        intro w p
+        funext t
+        simp [p4H, SSetHom.id, constDelta1] }
+  · exact trivHtpy _ _ (fun _ _ => rfl)
+
+/-! ## Part 2 -/
+
+theorem fcongr2 {β : Type} {a : Nat} {b : Fin a → Nat} (F : (x : Fin a) → Fin (b x) → β)
+    {x y : Fin a} {s : Fin (b x)} {t : Fin (b y)} (h1 : x.val = y.val) (h2 : s.val = t.val) :
+    F x s = F y t := by
+  have e := Fin.ext h1
+  subst e
+  have e2 := Fin.ext h2
+  subst e2
+  rfl
+
+theorem fcongr1 {β : Type} {a : Nat} (F : Fin a → β) {x y : Fin a} (h : x.val = y.val) :
+    F x = F y := by rw [Fin.ext h]
+
+def vtxMap (m : Nat) : SimplexMap 0 m where
+  toFun := fun _ => ⟨0, Nat.zero_lt_succ m⟩
+  mono := fun _ _ _ => Nat.le_refl 0
+
+def idProbe {n : Nat} (i₀ : Fin n) (v : Fin n → Nat) (q : Nat) :
+    IsoProbe (constSpace (walkingIsoInDir n i₀)) v i₀ q where
+  atDeg := fun m α => fun t =>
+    α ⟨t.val, by have := t.isLt; have := updateDim_self v i₀ m; omega⟩
+  nat := fun {m' m} f α => by
+    funext t
+    show α (f.toFun _) = α _
+    apply fcongr1
+    rw [sdb_val_self]
+
+theorem p2c (n : Nat) (i₀ : Fin n) :
+    ¬ IsCompleteAtSpace (constSpace (walkingIsoInDir n i₀)) i₀ := by
+  intro h
+  obtain ⟨g, _, ⟨H⟩⟩ := h (fun _ => 0)
+  have e := htpy_eq0 H (fun _ => rfl) (idProbe i₀ (fun _ => 0) 0)
+  have a0 := congrArg (fun P => P.atDeg 0 (fun _ => false)) e
+  have a1 := congrArg (fun P => P.atDeg 0 (fun _ => true)) e
+  have a2 : (idProbe i₀ (fun _ => 0) 0).atDeg 0 (fun _ => false) =
+      (idProbe i₀ (fun _ => 0) 0).atDeg 0 (fun _ => true) := a0.symm.trans a1
+  have := congrFun a2 ⟨0, by have := updateDim_self (fun (_ : Fin n) => 0) i₀ 0; omega⟩
+  simp [idProbe] at this
+
+theorem probe_vtx {n : Nat} (i₀ j : Fin n) (hj : i₀ ≠ j) (v : Fin n → Nat) (q : Nat)
+    (P : IsoProbe (constSpace (walkingIsoInDir n i₀)) v j q) (m : Nat)
+    (α : Fin (m + 1) → Bool) (t : Fin (updateDim v j m i₀ + 1)) :
+    P.atDeg m α t = P.atDeg 0 (fun _ => α ⟨0, Nat.zero_lt_succ m⟩)
+      ⟨t.val, by have := t.isLt; have := updateDim_ne v j i₀ m hj;
+                 have := updateDim_ne v j i₀ 0 hj; omega⟩ := by
+  have := congrFun (P.nat (vtxMap m) α)
+    ⟨t.val, by have := t.isLt; have := updateDim_ne v j i₀ m hj;
+               have := updateDim_ne v j i₀ 0 hj; omega⟩
+  refine Eq.trans ?_ this.symm
+  show P.atDeg m α t = P.atDeg m α _
+  apply fcongr1
+  rw [sdb_val_ne _ _ _ _ hj]
+
+theorem probe_const {n : Nat} (i₀ j : Fin n) (hj : i₀ ≠ j) (v : Fin n → Nat) (q : Nat)
+    (P : IsoProbe (constSpace (walkingIsoInDir n i₀)) v j q) (b : Bool) :
+    P.atDeg 0 (fun _ => b) = P.atDeg 0 (fun _ => false) := by
+  let α : Fin 2 → Bool := fun s => if s.val = 0 then false else b
+  funext t
+  have e0 := congrFun (P.nat face0Map α) t
+  have e1 := congrFun (P.nat face1Map α) t
+  have h0 : (fun s => α (face0Map.toFun s)) = fun _ => b := funext fun s => by simp [α, face0Map]
+  have h1 : (fun s => α (face1Map.toFun s)) = fun _ => false := funext fun s => by simp [α, face1Map]
+  rw [h0] at e0
+  rw [h1] at e1
+  rw [e0, e1]
+  show P.atDeg 1 α _ = P.atDeg 1 α _
+  apply fcongr1
+  rw [sdb_val_ne _ _ _ _ hj, sdb_val_ne _ _ _ _ hj]
+
+theorem p2b (n : Nat) (i₀ j : Fin n) (hj : j ≠ i₀) :
     IsCompleteAtSpace (constSpace (walkingIsoInDir n i₀)) j := by
   intro v
-  have hne : i₀ ≠ j := Ne.symm hji
-  let A := spaceAt (constSpace (walkingIsoInDir n i₀)) (updateDim v j 0)
-  let B := isoMapSpace (constSpace (walkingIsoInDir n i₀)) v j
-  let f := constIsoProbe (constSpace (walkingIsoInDir n i₀)) v j
-  let g : SSetHom B A :=
-    { toFun := fun _ P => P.atDeg 0 (fun _ => false)
-      nat := fun _ _ => rfl }
-  refine ⟨g, ?_, ?_⟩
-  · have hgf : SSetHom.comp g f = SSetHom.id A := by
-      apply sSetHom_ext; intro q x
-      funext r
-      simp only [f, g, SSetHom.comp, SSetHom.id, constIsoProbe, constSpace, walkingIsoInDir]
-      congr 1; exact Fin.ext (singleDirMapBetween_ne_val v hne (degen0Map 0) r)
-    rw [hgf]
-    exact ⟨constHomotopy (SSetHom.id A)⟩
-  · have hfg : SSetHom.comp f g = SSetHom.id B := by
-      apply sSetHom_ext; intro q P
-      apply isoProbe_ext; intro m α
-      let γ : Fin (m + 2) → Bool := fun t => if ht : t.val = 0 then false else α ⟨t.val - 1, by omega⟩
-      let inc0 : SimplexMap 0 (m + 1) := constSimplexMap 0 (m + 1) ⟨0, Nat.zero_lt_succ _⟩
-      let shift : SimplexMap m (m + 1) :=
-        { toFun := fun t => ⟨t.val + 1, by omega⟩
-          mono := fun _ _ h => Nat.add_le_add_right h 1 }
-      have h0 := P.nat inc0 γ
-      have hS := P.nat shift γ
-      have hγ0 : (fun t => γ (inc0.toFun t)) = fun _ => false := by funext t; rfl
-      have hγS : (fun t => γ (shift.toFun t)) = α := by
-        funext ⟨t, ht⟩
-        have hne0 : t + 1 ≠ 0 := Nat.succ_ne_zero t
-        have hsub : t + 1 - 1 = t := by omega
-        simp only [γ, shift, hne0, ↓reduceDIte, hsub]
-      rw [hγ0] at h0
-      rw [hγS] at hS
-      funext r
-      have hrlt : r.val < updateDim v j 0 i₀ + 1 := by
-        have h1 := Nat.lt_of_lt_of_eq r.isLt (congrArg (· + 1) (updateDim_ne v hne m)); rw [updateDim_ne v hne 0]; exact h1
-      have h0r := congrArg (fun fn => fn ⟨r.val, hrlt⟩) h0
-      have hSr := congrArg (fun fn => fn r) hS
-      simp only [constSpace, walkingIsoInDir] at h0r hSr
-      change P.atDeg 0 (fun _ => false) ((singleDirMapBetween v j (degen0Map m) i₀).toFun r) = P.atDeg m α r
-      have hr1 : (singleDirMapBetween v j (degen0Map m) i₀).toFun r = ⟨r.val, hrlt⟩ :=
-        Fin.ext (singleDirMapBetween_ne_val v hne (degen0Map m) r)
-      rw [hr1, h0r, hSr]
-      exact congrArg (P.atDeg (m + 1) γ) (Fin.ext (by
-        rw [singleDirMapBetween_ne_val v hne inc0, singleDirMapBetween_ne_val v hne shift]))
-    rw [hfg]
-    exact ⟨constHomotopy (SSetHom.id B)⟩
+  have hj' : i₀ ≠ j := fun h => hj h.symm
+  refine iso_equiv _ { toFun := fun q P => P.atDeg 0 (fun _ => false), nat := fun _ _ => rfl } ?_ ?_
+  · intro q x
+    funext t
+    show x _ = x t
+    apply fcongr1
+    rw [sdb_val_ne _ _ _ _ hj']
+  · intro q P
+    apply IsoProbe.ext'
+    intro m α
+    funext t
+    show P.atDeg 0 (fun _ => false) _ = P.atDeg m α t
+    rw [probe_vtx i₀ j hj' v q P m α t, probe_const i₀ j hj' v q P (α ⟨0, Nat.zero_lt_succ m⟩)]
+    apply fcongr1
+    rw [sdb_val_ne _ _ _ _ hj']
 
-private theorem walkingIsoInDir_not_complete_self (n : Nat) (i₀ : Fin n) :
-    ¬ IsCompleteAtSpace (constSpace (walkingIsoInDir n i₀)) i₀ := by
-  intro hcomp
-  let v : Fin n → Nat := fun _ => 0
-  rcases hcomp v with ⟨g, _, ⟨H⟩⟩
-  let f := constIsoProbe (constSpace (walkingIsoInDir n i₀)) v i₀
-  let B := isoMapSpace (constSpace (walkingIsoInDir n i₀)) v i₀
-  have hB : ∀ {q' q : Nat} (θ : SimplexMap q' q) (P : B.obj q),
-      B.map θ P = B.map (degen0Map q') (B.map (constSimplexMap 0 q ⟨0, Nat.zero_lt_succ q⟩) P) := by
-    intro q' q θ P
-    apply isoProbe_ext; intro m α; funext t
-    simp only [B, isoMapSpace, constSpace, walkingIsoInDir, SimplexMap.id]
-  let Pid : IsoProbe (constSpace (walkingIsoInDir n i₀)) v i₀ 0 :=
-    { atDeg := fun m α t => α ⟨t.val, Nat.lt_of_lt_of_eq t.isLt (congrArg (· + 1) (updateDim_self _ _ _))⟩
-      nat := fun {m' m} s α => by
-        funext t
-        simp only [constSpace, walkingIsoInDir]
-        congr 1; exact (Fin.ext (singleDirMapBetween_self_val v i₀ s t)).symm }
-  have heq := homotopy_eq_of_const_target hB H Pid
-  have h1 := congrArg (fun (P : IsoProbe _ v i₀ 0) => P.atDeg 1 (fun t => t.val == 1)) heq
-  have h0 := congrArg (fun fn => fn ⟨0, by rw [updateDim_self]; omega⟩) h1
-  have h1' := congrArg (fun fn => fn ⟨1, by rw [updateDim_self]; omega⟩) h1
-  simp only [SSetHom.comp, SSetHom.id, constIsoProbe, constSpace, walkingIsoInDir] at h0 h1'
-  have hc0 : (singleDirMapBetween v i₀ (degen0Map 1) i₀).toFun ⟨0, by rw [updateDim_self]; omega⟩ =
-      (singleDirMapBetween v i₀ (degen0Map 1) i₀).toFun ⟨1, by rw [updateDim_self]; omega⟩ := by
-    apply Fin.ext
-    rw [singleDirMapBetween_self_val, singleDirMapBetween_self_val]; rfl
-  have heq_const : (g.toFun 0 Pid) ((singleDirMapBetween v i₀ (degen0Map 1) i₀).toFun ⟨0, by rw [updateDim_self]; omega⟩) =
-      (g.toFun 0 Pid) ((singleDirMapBetween v i₀ (degen0Map 1) i₀).toFun ⟨1, by rw [updateDim_self]; omega⟩) :=
-    congrArg (g.toFun 0 Pid) hc0
-  exact Bool.false_ne_true (h0.symm.trans (heq_const.trans h1'))
+theorem spine_val0 (m : Nat) (k : Fin m) :
+    ((spineMap m k).toFun ⟨0, by omega⟩).val = k.val := by simp [spineMap]
 
-/-! ### 6. Part 3: Idempotent Localization / Fibrant Replacement -/
+theorem spine_val1 (m : Nat) (k : Fin m) :
+    ((spineMap m k).toFun ⟨1, by omega⟩).val = k.val + 1 := by simp [spineMap]
 
-private theorem complete_isoProbe_const {n : Nat} (X : MultiSSet n) (i : Fin n)
-    (hcomp : IsCompleteAtSpace (constSpace X) i) (u : Fin n → Nat)
-    (P : IsoProbe (constSpace X) u i 0) (m : Nat) (α : Fin (m + 1) → Bool) :
-    P.atDeg m α = X.map (singleDirMapBetween u i (degen0Map m)) (P.atDeg 0 (fun _ => false)) := by
-  rcases hcomp u with ⟨g, _, ⟨H⟩⟩
-  let B := isoMapSpace (constSpace X) u i
-  have hB : ∀ {q' q : Nat} (θ : SimplexMap q' q) (Q : B.obj q),
-      B.map θ Q = B.map (degen0Map q') (B.map (constSimplexMap 0 q ⟨0, Nat.zero_lt_succ q⟩) Q) := by
-    intro q' q θ Q
-    apply isoProbe_ext; intro m' α'
-    simp only [B, isoMapSpace, constSpace, X.map_id]
-  have heq := homotopy_eq_of_const_target hB H P
-  have hm := congrArg (fun Q => Q.atDeg m α) heq
-  have h0 := congrArg (fun Q => Q.atDeg 0 (fun _ => false)) heq
-  change X.map (singleDirMapBetween u i (degen0Map m)) (g.toFun 0 P) = P.atDeg m α at hm
-  change X.map (singleDirMapBetween u i (degen0Map 0)) (g.toFun 0 P) = P.atDeg 0 (fun _ => false) at h0
-  have hd0 : degen0Map 0 = SimplexMap.id 0 := by apply simplexMap_ext; intro ⟨t, ht⟩; omega
-  rw [hd0, singleDirMapBetween_id] at h0
-  have h0' : g.toFun 0 P = P.atDeg 0 (fun _ => false) := (X.map_id (g.toFun 0 P)).symm.trans h0
-  rw [← hm, h0']
+theorem spine_val (m : Nat) (k : Fin m) (s : Fin 2) :
+    ((spineMap m k).toFun s).val = k.val + s.val := by
+  have := s.isLt
+  unfold spineMap
+  dsimp only
+  split <;> simp <;> omega
 
-private theorem complete_rezkPhi_indep_dir {n : Nat} (X : StrictNFoldSegalSet n)
-    (i : Fin n) (hcomp : IsCompleteAtSpace (constSpace X.toMultiSSet) i)
-    (v : Fin n → Nat) (q : Nat) (φ : (RezkComp X.toMultiSSet).obj v q)
-    (w : Fin n → Nat) (p1 p2 : (rezkPrism v q).obj w)
-    (hσ : ∀ j : Fin n, (p1 j).1 = (p2 j).1)
-    (hβ : ∀ j : Fin n, j ≠ i → (p1 j).2 = (p2 j).2) :
-    φ.toFun w p1 = φ.toFun w p2 := by
-  let mkConst := fun (m : Nat) (a : Fin (v i + 1)) (βi : Fin (m + 1) → Fin (q + 1)) =>
-    (fun j =>
-      if hji : j = i then
-        ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i m j = m).symm ▸
-          (hji ▸ constSimplexMap m (v i) a),
-         fun t => βi ⟨t.val, by have := t.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-      else
-        ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i m j = w j).symm ▸ (p1 j).1,
-         fun t => (p1 j).2 ⟨t.val, by have := t.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-    : (rezkPrism v q).obj (updateDim w i m))
-  have hconst_iso : ∀ (a : Fin (v i + 1)) (c1 c2 : Fin (q + 1)) (m : Nat) (α : Fin (m + 1) → Bool),
-      φ.toFun (updateDim w i m) (mkConst m a (fun t => if α t then c2 else c1)) =
-      X.map (singleDirMapBetween w i (degen0Map m))
-        (φ.toFun (updateDim w i 0) (mkConst 0 a (fun _ => c1))) := by
-    intro a c1 c2 m α
-    let P : IsoProbe (constSpace X.toMultiSSet) w i 0 :=
-      { atDeg := fun m' α' => φ.toFun (updateDim w i m') (mkConst m' a (fun t => if α' t then c2 else c1))
-        nat := fun {m' m0} s α' => by
-          refine Eq.trans (congrArg (φ.toFun (updateDim w i m')) ?_) (φ.nat (singleDirMapBetween w i s) _)
-          funext j
-          by_cases hji : j = i
-          · subst hji
-            simp only [rezkPrism, mkConst, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro t
-              change ((_ : SimplexMap _ _).toFun t).val = ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j s j).toFun t)).val
-              rw [castSimplexMap_left (updateDim_self w j m'), castSimplexMap_left (updateDim_self w j m0)]
-              rfl
-            · funext t
-              have ht : (⟨((singleDirMapBetween w j s j).toFun t).val,
-                  Nat.lt_of_lt_of_eq ((singleDirMapBetween w j s j).toFun t).isLt (congrArg (· + 1) (updateDim_self w j m0))⟩ : Fin (m0 + 1)) =
-                  s.toFun ⟨t.val, Nat.lt_of_lt_of_eq t.isLt (congrArg (· + 1) (updateDim_self w j m'))⟩ :=
-                Fin.ext (singleDirMapBetween_self_val w j s t)
-              exact congrArg (fun b => if b then c2 else c1) (congrArg α' ht.symm)
-          · simp only [rezkPrism, mkConst, hji, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro t
-              change ((_ : SimplexMap _ _).toFun t).val = ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i s j).toFun t)).val
-              rw [castSimplexMap_left (updateDim_ne w hji m'), castSimplexMap_left (updateDim_ne w hji m0)]
-              congr 1; congr 1; exact (Fin.ext (singleDirMapBetween_ne_val w hji s t)).symm
-            · funext t; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji s t)).symm }
-    exact complete_isoProbe_const X.toMultiSSet i hcomp w P m α
-  let mkEdge := fun (a b : Nat) (hab : a ≤ b) (hb : b ≤ v i) (c d : Fin (q + 1)) =>
-    (fun j =>
-      if hji : j = i then
-        ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 1 j = 1).symm ▸
-          (hji ▸ edgeMap1 (v i) a b hab hb),
-         fun t => if t.val = 0 then c else d)
-      else
-        ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 1 j = w j).symm ▸ (p1 j).1,
-         fun t => (p1 j).2 ⟨t.val, by have := t.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-    : (rezkPrism v q).obj (updateDim w i 1))
-  have hedge_indep : ∀ (a b : Nat) (hab : a ≤ b) (hb : b ≤ v i) (c1 d1 c2 d2 : Fin (q + 1)),
-      φ.toFun (updateDim w i 1) (mkEdge a b hab hb c1 d1) =
-        φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d2) := by
-    intro a b hab hb c1 d1 c2 d2
-    have hstep1 : φ.toFun (updateDim w i 1) (mkEdge a b hab hb c1 d1) =
-        φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d1) := by
-      let p2 : (rezkPrism v q).obj (updateDim w i 2) := fun j =>
-        if hji : j = i then
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 2 j = 2).symm ▸
-            (hji ▸ triMap2 (v i) a a b (Nat.le_refl a) hab hb),
-           fun t => if t.val = 0 then c1 else if t.val = 1 then c2 else d1)
-        else
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 2 j = w j).symm ▸ (p1 j).1,
-           fun t => (p1 j).2 ⟨t.val, by have := t.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-      have h2 := segComp_of_simplex2 X w i (φ.toFun (updateDim w i 2) p2)
-      have h02 : X.map (singleDirMapBetween w i edge2Map1) (φ.toFun (updateDim w i 2) p2) =
-          φ.toFun (updateDim w i 1) (mkEdge a b hab hb c1 d1) := by
-        rw [← φ.nat]; congr 1; funext j
-        by_cases hji : j = i
-        · subst hji; simp only [rezkPrism, p2, mkEdge, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map1 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-            have hv' := singleDirMapBetween_self_val w j edge2Map1 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢; simp only [triMap2, edgeMap1, hv', ↓reduceIte]
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', hs0, show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-          · funext s
-            have hv' := singleDirMapBetween_self_val w j edge2Map1 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', ↓reduceIte]
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢
-              simp only [hv', show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-        · simp only [rezkPrism, p2, mkEdge, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map1 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map1 s)
-          · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map1 s))
-      have h12 : X.map (singleDirMapBetween w i edge2Map0) (φ.toFun (updateDim w i 2) p2) =
-          φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d1) := by
-        rw [← φ.nat]; congr 1; funext j
-        by_cases hji : j = i
-        · subst hji; simp only [rezkPrism, p2, mkEdge, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map0 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-            have hv' := singleDirMapBetween_self_val w j edge2Map0 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢; simp only [triMap2, edgeMap1, hv', Nat.one_ne_zero, ↓reduceIte]
-            · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', hs0, show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-          · funext s
-            have hv' := singleDirMapBetween_self_val w j edge2Map0 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', Nat.one_ne_zero, ↓reduceIte]
-            · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢
-              simp only [hv', show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-        · simp only [rezkPrism, p2, mkEdge, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map0 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map0 s)
-          · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map0 s))
-      have h01 : X.map (singleDirMapBetween w i edge2Map2) (φ.toFun (updateDim w i 2) p2) =
-          segS0 X.toMultiSSet w i (segD1 X.toMultiSSet w i (φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d1))) := by
-        have h01_const : X.map (singleDirMapBetween w i edge2Map2) (φ.toFun (updateDim w i 2) p2) =
-            φ.toFun (updateDim w i 1) (mkConst 1 ⟨a, by omega⟩ (fun t => if t.val == 1 then c2 else c1)) := by
-          rw [← φ.nat]; congr 1; funext j
-          by_cases hji : j = i
-          · subst hji; simp only [rezkPrism, p2, mkConst, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro s
-              change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map2 j).toFun s)).val = _
-              rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-              have hv' := singleDirMapBetween_self_val w j edge2Map2 s
-              by_cases hs0 : s.val = 0
-              · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢; simp only [triMap2, constSimplexMap, hv', ↓reduceIte]
-              · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢; simp only [triMap2, constSimplexMap, hv', Nat.one_ne_zero, ↓reduceIte]
-            · funext s
-              have hv' := singleDirMapBetween_self_val w j edge2Map2 s
-              have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-              rcases hsc with h0 | h1
-              · simp only [edge2Map2, h0, ↓reduceIte] at hv' ⊢; simp only [hv', ↓reduceIte]; rfl
-              · simp only [edge2Map2, h1, Nat.one_ne_zero, ↓reduceIte] at hv' ⊢; simp only [hv', Nat.one_ne_zero, ↓reduceIte]; rfl
-          · simp only [rezkPrism, p2, mkConst, hji, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro s
-              change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map2 j).toFun s)).val = _
-              rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-              congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map2 s)
-            · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map2 s))
-        rw [h01_const, hconst_iso ⟨a, by omega⟩ c1 c2 1 (fun t => t.val == 1)]
-        have hc1c2 : φ.toFun (updateDim w i 0) (mkConst 0 ⟨a, by omega⟩ (fun _ => c1)) =
-            φ.toFun (updateDim w i 0) (mkConst 0 ⟨a, by omega⟩ (fun _ => c2)) := by
-          have h := hconst_iso ⟨a, by omega⟩ c1 c2 0 (fun _ => true)
-          have hd0 : degen0Map 0 = SimplexMap.id 0 := by apply simplexMap_ext; intro ⟨t, ht⟩; omega
-          rw [hd0, singleDirMapBetween_id, X.map_id] at h
-          exact h.symm
-        have hd1eq : segD1 X.toMultiSSet w i (φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d1)) =
-            φ.toFun (updateDim w i 0) (mkConst 0 ⟨a, by omega⟩ (fun _ => c2)) := by
-          refine (φ.nat (singleDirMapBetween w i face1Map) _).symm.trans (congrArg (φ.toFun (updateDim w i 0)) ?_)
-          funext j
-          by_cases hji : j = i
-          · subst hji; simp only [rezkPrism, mkEdge, mkConst, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro s
-              change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j face1Map j).toFun s)).val = _
-              rw [castSimplexMap_left (updateDim_self w j 1), castSimplexMap_left (updateDim_self w j 0)]
-              have hv' := singleDirMapBetween_self_val w j face1Map s
-              simp only [edgeMap1, constSimplexMap]; rw [hv']; simp only [face1Map, ↓reduceIte]
-            · funext s
-              have hv' := singleDirMapBetween_self_val w j face1Map s
-              dsimp only; rw [hv']; simp only [face1Map, ↓reduceIte]
-          · simp only [rezkPrism, mkEdge, mkConst, hji, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro s
-              change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i face1Map j).toFun s)).val = _
-              rw [castSimplexMap_left (updateDim_ne w hji 1), castSimplexMap_left (updateDim_ne w hji 0)]
-              congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji face1Map s)
-            · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji face1Map s))
-        rw [hc1c2, ← hd1eq]; rfl
-      exact h02.symm.trans (h2.trans ((segComp_congr X w i h01 h12 _ _).trans (segComp_id_left X w i _)))
-    have hstep2 : φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d2) =
-        φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d1) := by
-      let p2 : (rezkPrism v q).obj (updateDim w i 2) := fun j =>
-        if hji : j = i then
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 2 j = 2).symm ▸
-            (hji ▸ triMap2 (v i) a b b hab (Nat.le_refl b) hb),
-           fun t => if t.val = 0 then c2 else if t.val = 1 then d1 else d2)
-        else
-          ((by simp only [updateDim, hji, ↓reduceIte] : updateDim w i 2 j = w j).symm ▸ (p1 j).1,
-           fun t => (p1 j).2 ⟨t.val, by have := t.isLt; simp only [updateDim, hji, ↓reduceIte] at this; exact this⟩)
-      have h2 := segComp_of_simplex2 X w i (φ.toFun (updateDim w i 2) p2)
-      have h02 : X.map (singleDirMapBetween w i edge2Map1) (φ.toFun (updateDim w i 2) p2) =
-          φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d2) := by
-        rw [← φ.nat]; congr 1; funext j
-        by_cases hji : j = i
-        · subst hji; simp only [rezkPrism, p2, mkEdge, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map1 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-            have hv' := singleDirMapBetween_self_val w j edge2Map1 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢; simp only [triMap2, edgeMap1, hv', ↓reduceIte]
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢
-              simp only [triMap2, edgeMap1, hv', hs0, show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-          · funext s
-            have hv' := singleDirMapBetween_self_val w j edge2Map1 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', ↓reduceIte]
-            · simp only [edge2Map1, hs0, ↓reduceIte] at hv' ⊢
-              simp only [hv', show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-        · simp only [rezkPrism, p2, mkEdge, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map1 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map1 s)
-          · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map1 s))
-      have h01 : X.map (singleDirMapBetween w i edge2Map2) (φ.toFun (updateDim w i 2) p2) =
-          φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d1) := by
-        rw [← φ.nat]; congr 1; funext j
-        by_cases hji : j = i
-        · subst hji; simp only [rezkPrism, p2, mkEdge, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map2 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-            have hv' := singleDirMapBetween_self_val w j edge2Map2 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢; simp only [triMap2, edgeMap1, hv', ↓reduceIte]
-            · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢; simp only [triMap2, edgeMap1, hv', hs0, Nat.one_ne_zero, ↓reduceIte]
-          · funext s
-            have hv' := singleDirMapBetween_self_val w j edge2Map2 s
-            by_cases hs0 : s.val = 0
-            · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', ↓reduceIte]
-            · simp only [edge2Map2, hs0, ↓reduceIte] at hv' ⊢; simp only [hv', Nat.one_ne_zero, ↓reduceIte]
-        · simp only [rezkPrism, p2, mkEdge, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map2 j).toFun s)).val = _
-            rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-            congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map2 s)
-          · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map2 s))
-      have h12 : X.map (singleDirMapBetween w i edge2Map0) (φ.toFun (updateDim w i 2) p2) =
-          segS0 X.toMultiSSet w i (segD0 X.toMultiSSet w i (φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d1))) := by
-        have h12_const : X.map (singleDirMapBetween w i edge2Map0) (φ.toFun (updateDim w i 2) p2) =
-            φ.toFun (updateDim w i 1) (mkConst 1 ⟨b, by omega⟩ (fun t => if t.val == 1 then d2 else d1)) := by
-          rw [← φ.nat]; congr 1; funext j
-          by_cases hji : j = i
-          · subst hji; simp only [rezkPrism, p2, mkConst, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro s
-              change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j edge2Map0 j).toFun s)).val = _
-              rw [castSimplexMap_left (updateDim_self w j 2), castSimplexMap_left (updateDim_self w j 1)]
-              have hv' := singleDirMapBetween_self_val w j edge2Map0 s
-              by_cases hs0 : s.val = 0
-              · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢; simp only [triMap2, constSimplexMap, hv', Nat.one_ne_zero, ↓reduceIte]
-              · simp only [edge2Map0, hs0, ↓reduceIte] at hv' ⊢
-                simp only [triMap2, constSimplexMap, hv', show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-            · funext s
-              have hv' := singleDirMapBetween_self_val w j edge2Map0 s
-              have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-              rcases hsc with h0 | h1
-              · simp only [edge2Map0, h0, ↓reduceIte] at hv' ⊢; simp only [hv', Nat.one_ne_zero, ↓reduceIte]; rfl
-              · simp only [edge2Map0, h1, Nat.one_ne_zero, ↓reduceIte] at hv' ⊢
-                simp only [hv', show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide, ↓reduceIte]; rfl
-          · simp only [rezkPrism, p2, mkConst, hji, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro s
-              change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i edge2Map0 j).toFun s)).val = _
-              rw [castSimplexMap_left (updateDim_ne w hji 2), castSimplexMap_left (updateDim_ne w hji 1)]
-              congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji edge2Map0 s)
-            · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji edge2Map0 s))
-        rw [h12_const, hconst_iso ⟨b, by omega⟩ d1 d2 1 (fun t => t.val == 1)]
-        have hd0eq : segD0 X.toMultiSSet w i (φ.toFun (updateDim w i 1) (mkEdge a b hab hb c2 d1)) =
-            φ.toFun (updateDim w i 0) (mkConst 0 ⟨b, by omega⟩ (fun _ => d1)) := by
-          refine (φ.nat (singleDirMapBetween w i face0Map) _).symm.trans (congrArg (φ.toFun (updateDim w i 0)) ?_)
-          funext j
-          by_cases hji : j = i
-          · subst hji; simp only [rezkPrism, mkEdge, mkConst, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro s
-              change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w j face0Map j).toFun s)).val = _
-              rw [castSimplexMap_left (updateDim_self w j 1), castSimplexMap_left (updateDim_self w j 0)]
-              have hv' := singleDirMapBetween_self_val w j face0Map s
-              simp only [edgeMap1, constSimplexMap]; rw [hv']; simp only [face0Map, Nat.one_ne_zero, ↓reduceIte]
-            · funext s
-              have hv' := singleDirMapBetween_self_val w j face0Map s
-              dsimp only; rw [hv']; simp only [face0Map, Nat.one_ne_zero, ↓reduceIte]
-          · simp only [rezkPrism, mkEdge, mkConst, hji, ↓reduceDIte]
-            refine Prod.ext ?_ ?_
-            · apply simplexMap_ext; intro s
-              change ((_ : SimplexMap _ _).toFun ((singleDirMapBetween w i face0Map j).toFun s)).val = _
-              rw [castSimplexMap_left (updateDim_ne w hji 1), castSimplexMap_left (updateDim_ne w hji 0)]
-              congr 1; congr 1; exact Fin.ext (singleDirMapBetween_ne_val w hji face0Map s)
-            · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapBetween_ne_val w hji face0Map s))
-        rw [← hd0eq]; rfl
-      exact h02.symm.trans (h2.trans ((segComp_congr X w i h01 h12 _ _).trans (segComp_id_right X w i _)))
-    exact hstep1.trans hstep2.symm
-  -- Split on `w i = 0`, `w i = 1`, `2 ≤ w i`
-  by_cases hw0 : w i = 0
-  · let a := (p1 i).1.toFun ⟨0, Nat.zero_lt_succ _⟩
-    let c1 := (p1 i).2 ⟨0, Nat.zero_lt_succ _⟩
-    let c2 := (p2 i).2 ⟨0, Nat.zero_lt_succ _⟩
-    have h0 := hconst_iso a c1 c2 0 (fun _ => true)
-    have hd0 : degen0Map 0 = SimplexMap.id 0 := by apply simplexMap_ext; intro ⟨t, ht⟩; omega
-    rw [hd0, singleDirMapBetween_id] at h0; rw [X.map_id] at h0
-    have hcast : ∀ (u : Fin n → Nat) (hu : u = w) (pu1 pu2 : (rezkPrism v q).obj u),
-        φ.toFun u pu1 = φ.toFun u pu2 →
-        (∀ j s, ((pu1 j).1.toFun s).val = ((p1 j).1.toFun ⟨s.val, by rw [← hu]; exact s.isLt⟩).val) →
-        (∀ j s, (pu1 j).2 s = (p1 j).2 ⟨s.val, by rw [← hu]; exact s.isLt⟩) →
-        (∀ j s, ((pu2 j).1.toFun s).val = ((p2 j).1.toFun ⟨s.val, by rw [← hu]; exact s.isLt⟩).val) →
-        (∀ j s, (pu2 j).2 s = (p2 j).2 ⟨s.val, by rw [← hu]; exact s.isLt⟩) →
-        φ.toFun w p1 = φ.toFun w p2 := by
-      intro u hu pu1 pu2 heq h1a h1b h2a h2b; subst hu
-      have hp1 : pu1 = p1 := by funext j; exact Prod.ext (simplexMap_ext (h1a j)) (funext (h1b j))
-      have hp2 : pu2 = p2 := by funext j; exact Prod.ext (simplexMap_ext (h2a j)) (funext (h2b j))
-      rw [← hp1, ← hp2]; exact heq
-    apply hcast _ (updateDim_same w i 0 hw0) _ _ h0.symm
-    · intro j s
-      by_cases hji : j = i
-      · subst hji; simp only [mkConst, ↓reduceDIte]
-        rw [castSimplexMap_left (updateDim_self w j 0)]
-        have hs0 : s.val = 0 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-        simp only [a, constSimplexMap, hs0]
-      · simp only [mkConst, hji, ↓reduceDIte]
-        exact castSimplexMap_left (updateDim_ne w hji 0) (p1 j).1 s
-    · intro j s
-      by_cases hji : j = i
-      · subst hji; simp only [mkConst, ↓reduceDIte]
-        have hs0 : s.val = 0 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-        simp only [c1, hs0]
-      · simp only [mkConst, hji, ↓reduceDIte]
-    · intro j s
-      by_cases hji : j = i
-      · subst hji; simp only [mkConst, ↓reduceDIte]
-        rw [castSimplexMap_left (updateDim_self w j 0), ← hσ j]
-        have hs0 : s.val = 0 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-        simp only [a, constSimplexMap, hs0]
-      · simp only [mkConst, hji, ↓reduceDIte]
-        rw [castSimplexMap_left (updateDim_ne w hji 0), hσ j]
-    · intro j s
-      by_cases hji : j = i
-      · subst hji; simp only [mkConst, ↓reduceDIte]
-        have hs0 : s.val = 0 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-        simp only [c2, ↓reduceIte, hs0]
-      · simp only [mkConst, hji, ↓reduceDIte, hβ j hji]
-  · by_cases hw1 : w i = 1
-    · let a := ((p1 i).1.toFun ⟨0, by omega⟩).val
-      let b := ((p1 i).1.toFun ⟨1, by omega⟩).val
-      have hab : a ≤ b := (p1 i).1.mono ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)
-      have hb : b ≤ v i := Nat.lt_succ_iff.mp ((p1 i).1.toFun ⟨1, by omega⟩).isLt
-      have he := hedge_indep a b hab hb
-        ((p1 i).2 ⟨0, by omega⟩) ((p1 i).2 ⟨1, by omega⟩)
-        ((p2 i).2 ⟨0, by omega⟩) ((p2 i).2 ⟨1, by omega⟩)
-      have hcast : ∀ (u : Fin n → Nat) (hu : u = w) (pu1 pu2 : (rezkPrism v q).obj u),
-          φ.toFun u pu1 = φ.toFun u pu2 →
-          (∀ j s, ((pu1 j).1.toFun s).val = ((p1 j).1.toFun ⟨s.val, by rw [← hu]; exact s.isLt⟩).val) →
-          (∀ j s, (pu1 j).2 s = (p1 j).2 ⟨s.val, by rw [← hu]; exact s.isLt⟩) →
-          (∀ j s, ((pu2 j).1.toFun s).val = ((p2 j).1.toFun ⟨s.val, by rw [← hu]; exact s.isLt⟩).val) →
-          (∀ j s, (pu2 j).2 s = (p2 j).2 ⟨s.val, by rw [← hu]; exact s.isLt⟩) →
-          φ.toFun w p1 = φ.toFun w p2 := by
-        intro u hu pu1 pu2 heq h1a h1b h2a h2b; subst hu
-        have hp1 : pu1 = p1 := by funext j; exact Prod.ext (simplexMap_ext (h1a j)) (funext (h1b j))
-        have hp2 : pu2 = p2 := by funext j; exact Prod.ext (simplexMap_ext (h2a j)) (funext (h2b j))
-        rw [← hp1, ← hp2]; exact heq
-      apply hcast _ (updateDim_same w i 1 hw1) _ _ he
-      · intro j s
-        by_cases hji : j = i
-        · subst hji; simp only [mkEdge, ↓reduceDIte]
-          rw [castSimplexMap_left (updateDim_self w j 1)]
-          have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          rcases hsc with h0 | h1
-          · simp only [a, b, edgeMap1, h0, ↓reduceIte]
-          · simp only [a, b, edgeMap1, h1, Nat.one_ne_zero, ↓reduceIte]
-        · simp only [mkEdge, hji, ↓reduceDIte]
-          exact castSimplexMap_left (updateDim_ne w hji 1) (p1 j).1 s
-      · intro j s
-        by_cases hji : j = i
-        · subst hji; simp only [mkEdge, ↓reduceDIte]
-          have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          rcases hsc with h0 | h1
-          · simp only [h0, ↓reduceIte]
-          · simp only [h1, Nat.one_ne_zero, ↓reduceIte]
-        · simp only [mkEdge, hji, ↓reduceDIte]
-      · intro j s
-        by_cases hji : j = i
-        · subst hji; simp only [mkEdge, ↓reduceDIte]
-          rw [castSimplexMap_left (updateDim_self w j 1), ← hσ j]
-          have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          rcases hsc with h0 | h1
-          · simp only [a, b, edgeMap1, h0, ↓reduceIte]
-          · simp only [a, b, edgeMap1, h1, Nat.one_ne_zero, ↓reduceIte]
-        · simp only [mkEdge, hji, ↓reduceDIte]
-          rw [castSimplexMap_left (updateDim_ne w hji 1), hσ j]
-      · intro j s
-        by_cases hji : j = i
-        · subst hji; simp only [mkEdge, ↓reduceDIte]
-          have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-          rcases hsc with h0 | h1
-          · simp only [h0, ↓reduceIte]
-          · simp only [h1, Nat.one_ne_zero, ↓reduceIte]
-        · simp only [mkEdge, hji, ↓reduceDIte, hβ j hji]
-    · have hge2 : 2 ≤ w i := by omega
-      rw [← X.segal_left_inv w i hge2 (φ.toFun w p1), ← X.segal_left_inv w i hge2 (φ.toFun w p2)]
-      congr 1
-      apply spineTuple_ext; intro ⟨k, hk⟩
-      change X.map (singleDirMapFrom w i (spineMap (w i) ⟨k, hk⟩)) (φ.toFun w p1) =
-        X.map (singleDirMapFrom w i (spineMap (w i) ⟨k, hk⟩)) (φ.toFun w p2)
-      rw [← φ.nat, ← φ.nat]
-      let a := ((p1 i).1.toFun ⟨k, by omega⟩).val
-      let b := ((p1 i).1.toFun ⟨k + 1, by omega⟩).val
-      have hab : a ≤ b := (p1 i).1.mono ⟨k, by omega⟩ ⟨k + 1, by omega⟩ (Nat.le_succ k)
-      have hb : b ≤ v i := Nat.lt_succ_iff.mp ((p1 i).1.toFun ⟨k + 1, by omega⟩).isLt
-      have he := hedge_indep a b hab hb
-        ((p1 i).2 ⟨k, by omega⟩) ((p1 i).2 ⟨k + 1, by omega⟩)
-        ((p2 i).2 ⟨k, by omega⟩) ((p2 i).2 ⟨k + 1, by omega⟩)
-      have hL : (rezkPrism v q).map (singleDirMapFrom w i (spineMap (w i) ⟨k, hk⟩)) p1 =
-          mkEdge a b hab hb ((p1 i).2 ⟨k, by omega⟩) ((p1 i).2 ⟨k + 1, by omega⟩) := by
-        funext j
-        by_cases hji : j = i
-        · subst hji; simp only [rezkPrism, mkEdge, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            rw [castSimplexMap_left (updateDim_self w j 1)]
-            have h1 := singleDirMapFrom_self_val w j (spineMap (w j) ⟨k, hk⟩) s
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1'
-            · simp only [spineMap, h0, ↓reduceIte] at h1
-              simp only [a, b, edgeMap1, h0, ↓reduceIte]; exact congrArg (fun x => ((p1 j).1.toFun x).val) (Fin.ext h1)
-            · simp only [spineMap, h1', Nat.one_ne_zero, ↓reduceIte] at h1
-              simp only [edgeMap1, h1', Nat.one_ne_zero, ↓reduceIte]; exact congrArg (fun x => ((p1 j).1.toFun x).val) (Fin.ext h1)
-          · funext s
-            have h1 := singleDirMapFrom_self_val w j (spineMap (w j) ⟨k, hk⟩) s
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1'
-            · simp only [spineMap, h0, ↓reduceIte] at h1
-              simp only [h0, ↓reduceIte]; exact congrArg (p1 j).2 (Fin.ext h1)
-            · simp only [spineMap, h1', Nat.one_ne_zero, ↓reduceIte] at h1
-              simp only [h1', Nat.one_ne_zero, ↓reduceIte]; exact congrArg (p1 j).2 (Fin.ext h1)
-        · simp only [rezkPrism, mkEdge, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            rw [castSimplexMap_left (updateDim_ne w hji 1)]
-            exact congrArg (fun x => ((p1 j).1.toFun x).val) (Fin.ext (singleDirMapFrom_ne_val w hji (spineMap (w i) ⟨k, hk⟩) s))
-          · funext s; exact congrArg (p1 j).2 (Fin.ext (singleDirMapFrom_ne_val w hji (spineMap (w i) ⟨k, hk⟩) s))
-      have hR : (rezkPrism v q).map (singleDirMapFrom w i (spineMap (w i) ⟨k, hk⟩)) p2 =
-          mkEdge a b hab hb ((p2 i).2 ⟨k, by omega⟩) ((p2 i).2 ⟨k + 1, by omega⟩) := by
-        funext j
-        by_cases hji : j = i
-        · subst hji; simp only [rezkPrism, mkEdge, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            rw [castSimplexMap_left (updateDim_self w j 1), ← hσ j]
-            have h1 := singleDirMapFrom_self_val w j (spineMap (w j) ⟨k, hk⟩) s
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1'
-            · simp only [spineMap, h0, ↓reduceIte] at h1
-              simp only [a, b, edgeMap1, h0, ↓reduceIte]; exact congrArg (fun x => ((p1 j).1.toFun x).val) (Fin.ext h1)
-            · simp only [spineMap, h1', Nat.one_ne_zero, ↓reduceIte] at h1
-              simp only [edgeMap1, h1', Nat.one_ne_zero, ↓reduceIte]; exact congrArg (fun x => ((p1 j).1.toFun x).val) (Fin.ext h1)
-          · funext s
-            have h1 := singleDirMapFrom_self_val w j (spineMap (w j) ⟨k, hk⟩) s
-            have hsc : s.val = 0 ∨ s.val = 1 := by have := Nat.lt_of_lt_of_eq s.isLt (congrArg (· + 1) (updateDim_self _ _ _)); omega
-            rcases hsc with h0 | h1'
-            · simp only [spineMap, h0, ↓reduceIte] at h1
-              simp only [h0, ↓reduceIte]; exact congrArg (p2 j).2 (Fin.ext h1)
-            · simp only [spineMap, h1', Nat.one_ne_zero, ↓reduceIte] at h1
-              simp only [h1', Nat.one_ne_zero, ↓reduceIte]; exact congrArg (p2 j).2 (Fin.ext h1)
-        · simp only [rezkPrism, mkEdge, hji, ↓reduceDIte]
-          refine Prod.ext ?_ ?_
-          · apply simplexMap_ext; intro s
-            rw [castSimplexMap_left (updateDim_ne w hji 1), ← hσ j]
-            exact congrArg (fun x => ((p1 j).1.toFun x).val) (Fin.ext (singleDirMapFrom_ne_val w hji (spineMap (w i) ⟨k, hk⟩) s))
-          · funext s; rw [← hβ j hji]; exact congrArg (p1 j).2 (Fin.ext (singleDirMapFrom_ne_val w hji (spineMap (w i) ⟨k, hk⟩) s))
-      rw [hL, hR]; exact he
+theorem p2a_self {n : Nat} (i : Fin n) (v : Fin n → Nat) (q : Nat) (hv : 2 ≤ v i) :
+    ∃ inv : SpineTuple (constSpace (walkingIsoInDir n i)) v i q →
+        (constSpace (walkingIsoInDir n i)).obj v q,
+      (∀ x, inv (segalSpineMap (constSpace (walkingIsoInDir n i)) v i q x) = x) ∧
+      (∀ t, segalSpineMap (constSpace (walkingIsoInDir n i)) v i q (inv t) = t) := by
+  have u1 := updateDim_self v i 1
+  have u0 := updateDim_self v i 0
+  refine ⟨fun T => fun t =>
+    if h : t.val = 0 then T.edge ⟨0, by omega⟩ ⟨0, by omega⟩
+    else T.edge ⟨t.val - 1, by have := t.isLt; omega⟩ ⟨1, by omega⟩, ?_, ?_⟩
+  · intro x
+    funext t
+    by_cases h : t.val = 0
+    · simp only [h, ↓reduceDIte]
+      show x _ = x t
+      apply fcongr1
+      rw [sdf_val_self _ _ _ _ (by omega), spine_val]
+      simp; omega
+    · simp only [h, ↓reduceDIte]
+      show x _ = x t
+      apply fcongr1
+      rw [sdf_val_self _ _ _ _ (by omega), spine_val]
+      simp; omega
+  · intro T
+    apply SpineTuple.ext'
+    intro k
+    funext s
+    show (if h : _ then _ else _) = T.edge k s
+    have hs := s.isLt
+    have hk := k.isLt
+    have hv' : ∀ (s' : Fin (updateDim v i 1 i + 1)),
+        ((singleDirMapFrom v i (spineMap (v i) k) i).toFun s').val = k.val + s'.val := by
+      intro s'
+      rw [sdf_val_self _ _ _ _ (by have := s'.isLt; omega), spine_val]
+    split
+    · rename_i h
+      rw [hv'] at h
+      apply fcongr2 T.edge <;> simp <;> omega
+    · rename_i h
+      rw [hv'] at h
+      by_cases hs1 : s.val = 1
+      · apply fcongr2 T.edge
+        · simp; rw [hv']; omega
+        · simp; omega
+      · -- s = 0, k > 0 : use compat at k - 1
+        have hk0 : k.val ≠ 0 := by omega
+        have c := congrFun (T.compat (k.val - 1) (by omega)) ⟨0, by omega⟩
+        simp only [constSpace, walkingIsoInDir] at c
+        have l1 : T.edge ⟨k.val - 1, by omega⟩
+            ((singleDirMapBetween v i face0Map i).toFun ⟨0, by omega⟩) =
+            T.edge ⟨k.val - 1, by omega⟩ ⟨1, by omega⟩ := by
+          apply fcongr1
+          rw [sdb_val_self _ _ _ _ (by omega)]; rfl
+        have l2 : T.edge ⟨k.val - 1 + 1, by omega⟩
+            ((singleDirMapBetween v i face1Map i).toFun ⟨0, by omega⟩) =
+            T.edge k s := by
+          apply fcongr2 T.edge
+          · simp; omega
+          · rw [sdb_val_self _ _ _ _ (by omega)]; simp [face1Map]; omega
+        rw [← l2, ← c, l1]
+        apply fcongr2 T.edge
+        · simp; rw [hv']; omega
+        · simp
 
-private theorem complete_rezkPhi_indep_all {n : Nat} (X : StrictNFoldSegalSet n)
-    (hcomp : ∀ i : Fin n, IsCompleteAtSpace (constSpace X.toMultiSSet) i)
-    (v : Fin n → Nat) (q : Nat) (φ : (RezkComp X.toMultiSSet).obj v q)
-    (w : Fin n → Nat) (p1 p2 : (rezkPrism v q).obj w)
-    (hσ : ∀ j : Fin n, (p1 j).1 = (p2 j).1) :
-    φ.toFun w p1 = φ.toFun w p2 := by
-  let mix : Nat → (rezkPrism v q).obj w := fun k j =>
-    ((p1 j).1, if j.val < k then (p2 j).2 else (p1 j).2)
-  have hstep : ∀ k : Nat, k ≤ n → φ.toFun w (mix 0) = φ.toFun w (mix k) := by
+theorem p2a_ne {n : Nat} (i₀ i : Fin n) (hi : i₀ ≠ i) (v : Fin n → Nat) (q : Nat) (hv : 2 ≤ v i) :
+    ∃ inv : SpineTuple (constSpace (walkingIsoInDir n i₀)) v i q →
+        (constSpace (walkingIsoInDir n i₀)).obj v q,
+      (∀ x, inv (segalSpineMap (constSpace (walkingIsoInDir n i₀)) v i q x) = x) ∧
+      (∀ t, segalSpineMap (constSpace (walkingIsoInDir n i₀)) v i q (inv t) = t) := by
+  have u1 := updateDim_ne v i i₀ 1 hi
+  have u0 := updateDim_ne v i i₀ 0 hi
+  have key : ∀ (T : SpineTuple (constSpace (walkingIsoInDir n i₀)) v i q) (K : Nat) (hK : K < v i)
+      (s : Fin (updateDim v i 1 i₀ + 1)),
+      T.edge ⟨K, hK⟩ s = T.edge ⟨0, by omega⟩ s := by
+    intro T K
+    induction K with
+    | zero => intro _ _; rfl
+    | succ K ih =>
+      intro hK s
+      rw [← ih (by omega) s]
+      have c := congrFun (T.compat K hK) ⟨s.val, by have := s.isLt; omega⟩
+      simp only [constSpace, walkingIsoInDir] at c
+      have l1 : T.edge ⟨K, by omega⟩ ((singleDirMapBetween v i face0Map i₀).toFun
+          ⟨s.val, by have := s.isLt; omega⟩) = T.edge ⟨K, by omega⟩ s := by
+        apply fcongr1; rw [sdb_val_ne _ _ _ _ hi]
+      have l2 : T.edge ⟨K + 1, hK⟩ ((singleDirMapBetween v i face1Map i₀).toFun
+          ⟨s.val, by have := s.isLt; omega⟩) = T.edge ⟨K + 1, hK⟩ s := by
+        apply fcongr1; rw [sdb_val_ne _ _ _ _ hi]
+      rw [← l1, ← l2, c]
+  refine ⟨fun T => fun t => T.edge ⟨0, by omega⟩ ⟨t.val, by have := t.isLt; omega⟩, ?_, ?_⟩
+  · intro x
+    funext t
+    show x _ = x t
+    apply fcongr1
+    rw [sdf_val_ne _ _ _ _ hi]
+  · intro T
+    apply SpineTuple.ext'
+    intro k
+    funext s
+    show T.edge _ _ = T.edge k s
+    rw [key T k.val k.isLt s]
+    apply fcongr1
+    rw [sdf_val_ne _ _ _ _ hi]
+
+theorem p2a (n : Nat) (i₀ : Fin n) :
+    IsStrictNFoldSegalSpace (constSpace (walkingIsoInDir n i₀)) := by
+  intro v i q hv
+  by_cases h : i₀ = i
+  · subst h; exact p2a_self i₀ v q hv
+  · exact p2a_ne i₀ i h v q hv
+
+theorem part2 : ∀ (n : Nat) (i₀ : Fin n),
+    IsStrictNFoldSegalSpace (constSpace (walkingIsoInDir n i₀)) ∧
+    (∀ j : Fin n, j ≠ i₀ → IsCompleteAtSpace (constSpace (walkingIsoInDir n i₀)) j) ∧
+    ¬ IsCompleteAtSpace (constSpace (walkingIsoInDir n i₀)) i₀ :=
+  fun n i₀ => ⟨p2a n i₀, fun j hj => p2b n i₀ j hj, p2c n i₀⟩
+
+theorem part4 : ∀ (n : Nat) (i₀ : Fin n),
+        let E := walkingIsoInDir n i₀
+        let v0 : Fin n → Nat := fun _ => 0
+        (¬ ∀ y : (RezkComp E).obj v0 1,
+            ∃ x : (constSpace E).obj v0 1, (rezkEta E).toFun v0 1 x = y) ∧
+        ¬ IsSimpliciallyContractible (spaceAt (constSpace E) v0) ∧
+        IsSimpliciallyContractible (spaceAt (RezkComp E) v0) :=
+  fun n i₀ => ⟨p4a n i₀, p4b n i₀, p4c n i₀⟩
+
+/-! ## Part 1a: RezkComp X is complete in every direction -/
+
+theorem prismPt_ext {n : Nat} {V : Fin n → Nat} {q : Nat} {w : Fin n → Nat}
+    {p p' : (rezkPrism V q).obj w}
+    (h1 : ∀ j t, ((p j).1.toFun t).val = ((p' j).1.toFun t).val)
+    (h2 : ∀ j t, ((p j).2 t).val = ((p' j).2 t).val) : p = p' := by
+  funext j
+  have a : (p j).1 = (p' j).1 := SimplexMap.ext' (h1 j)
+  have b : (p j).2 = (p' j).2 := funext fun t => Fin.ext (h2 j t)
+  show ((p j).1, (p j).2) = ((p' j).1, (p' j).2)
+  rw [a, b]
+
+def adjP {n : Nat} (v : Fin n → Nat) (i : Fin n) (m : Nat) (w : Fin n → Nat)
+    (p1 : ∀ j, SimplexMap (w j) (updateDim v i m j)) :
+    ∀ j, SimplexMap (w j) (updateDim v i (w i) j) := fun j =>
+  { toFun := fun t => ⟨if j = i then t.val else ((p1 j).toFun t).val, by
+      by_cases h : j = i
+      · subst h; rw [if_pos rfl, updateDim_self]; exact t.isLt
+      · have := ((p1 j).toFun t).isLt
+        have e1 := updateDim_ne v i j m h
+        have e2 := updateDim_ne v i j (w i) h
+        rw [if_neg h]; omega⟩
+    mono := fun a b hab => by
+      by_cases h : j = i
+      · simp only [h, if_true]; exact hab
+      · simp only [h, if_false]; exact (p1 j).mono a b hab }
+
+theorem adjP_self {n : Nat} (v : Fin n → Nat) (i : Fin n) (m : Nat) (w : Fin n → Nat)
+    (p1 : ∀ j, SimplexMap (w j) (updateDim v i m j)) (t : Fin (w i + 1)) :
+    ((adjP v i m w p1 i).toFun t).val = t.val := by simp [adjP]
+
+theorem adjP_ne {n : Nat} (v : Fin n → Nat) (i j : Fin n) (h : j ≠ i) (m : Nat) (w : Fin n → Nat)
+    (p1 : ∀ j, SimplexMap (w j) (updateDim v i m j)) (t : Fin (w j + 1)) :
+    ((adjP v i m w p1 j).toFun t).val = ((p1 j).toFun t).val := by simp [adjP, h]
+
+def betaH {q m a b : Nat} (ε : SimplexMap q 1) (α : Fin (m + 1) → Bool) (hb : b = m)
+    (pa : SimplexMap a b) (s : Fin (a + 1) → Fin (q + 1)) : Fin (a + 1) → Bool :=
+  fun t => if (ε.toFun (s t)).val = 0 then false
+    else α ⟨(pa.toFun t).val, by have := (pa.toFun t).isLt; omega⟩
+
+def HPat {n : Nat} (X : MultiSSet n) (v : Fin n → Nat) (i : Fin n) (q : Nat)
+    (ε : SimplexMap q 1) (P : IsoProbe (RezkComp X) v i q) (m : Nat) (α : Fin (m + 1) → Bool) :
+    (RezkComp X).obj (updateDim v i m) q where
+  toFun := fun w p =>
+    (P.atDeg (w i) (betaH ε α (updateDim_self v i m) (p i).1 (p i).2)).toFun w
+      (fun j => (adjP v i m w (fun j => (p j).1) j, (p j).2))
+  nat := fun {w w'} f p => by
+    have hb : betaH ε α (updateDim_self v i m) (SimplexMap.comp (p i).1 (f i))
+        (fun t => (p i).2 ((f i).toFun t)) =
+        fun t => betaH ε α (updateDim_self v i m) (p i).1 (p i).2 ((f i).toFun t) := rfl
+    show (P.atDeg (w' i) (betaH ε α (updateDim_self v i m) (SimplexMap.comp (p i).1 (f i))
+        (fun t => (p i).2 ((f i).toFun t)))).toFun w' _ = _
+    rw [hb, P.nat (f i)]
+    refine Eq.trans ?_ ((P.atDeg (w i) (betaH ε α (updateDim_self v i m) (p i).1 (p i).2)).nat f
+      (fun j => (adjP v i m w (fun j => (p j).1) j, (p j).2)))
+    show (P.atDeg (w i) _).toFun w' _ = (P.atDeg (w i) _).toFun w' _
+    congr 1
+    apply prismPt_ext
+    · intro j t
+      dsimp only [SimplexMap.comp, rezkPrism]
+      by_cases h : j = i
+      · subst h
+        rw [sdb_val_self _ _ _ _ (by have := t.isLt; rw [adjP_self]; exact this), adjP_self v j m w]
+        exact congrArg (fun x => ((f j).toFun x).val) (Fin.ext (by dsimp only; rw [adjP_self]))
+      · rw [sdb_val_ne _ _ _ _ h, adjP_ne _ _ _ h, adjP_ne _ _ _ h]
+    · intro j t; rfl
+
+def HP {n : Nat} (X : MultiSSet n) (v : Fin n → Nat) (i : Fin n) (q : Nat)
+    (ε : SimplexMap q 1) (P : IsoProbe (RezkComp X) v i q) : IsoProbe (RezkComp X) v i q where
+  atDeg := fun m α => HPat X v i q ε P m α
+  nat := fun {m' m} f α => by
+    apply MultiSSetHom.ext'
+    intro w p
+    show (P.atDeg (w i) _).toFun w _ = (P.atDeg (w i) _).toFun w _
+    have hβ : betaH ε (fun t => α (f.toFun t)) (updateDim_self v i m') (p i).1 (p i).2 =
+        betaH ε α (updateDim_self v i m)
+          (SimplexMap.comp (singleDirMapBetween v i f i) (p i).1)
+          (fun t => (SimplexMap.id q).toFun ((p i).2 t)) := by
+      funext t
+      unfold betaH
+      dsimp only [SimplexMap.comp, SimplexMap.id]
+      by_cases hc : (ε.toFun ((p i).2 t)).val = 0
+      · simp only [hc, ↓reduceIte]
+      · simp only [hc, ↓reduceIte]
+        apply fcongr1
+        dsimp only
+        rw [sdb_val_self _ _ _ _ (by have := ((p i).1.toFun t).isLt; have := updateDim_self v i m'; omega)]
+    rw [hβ]
+    congr 1
+    apply prismPt_ext
+    · intro j t
+      by_cases h : j = i
+      · subst h; rw [adjP_self, adjP_self]
+      · rw [adjP_ne _ _ _ h, adjP_ne _ _ _ h]
+        dsimp only [SimplexMap.comp]
+        rw [sdb_val_ne _ _ _ _ h]
+    · intro j t; rfl
+
+def constFalse (m : Nat) : Fin (m + 1) → Bool := fun _ => false
+
+theorem part1a {n : Nat} (X : MultiSSet n) (i : Fin n) : IsCompleteAtSpace (RezkComp X) i := by
+  intro v
+  refine ⟨{ toFun := fun q P => P.atDeg 0 (constFalse 0), nat := fun _ _ => rfl }, ⟨?_⟩, ⟨?_⟩⟩
+  · apply trivHtpy
+    intro q x
+    apply MultiSSetHom.ext'
+    intro w p
+    show x.toFun w _ = x.toFun w p
+    congr 1
+    apply prismPt_ext
+    · intro j t
+      dsimp only [SimplexMap.comp]
+      by_cases h : j = i
+      · subst h
+        rw [sdb_val_self _ _ _ _ (by have := ((p j).1.toFun t).isLt; have := updateDim_self v j 0; omega)]
+        have := ((p j).1.toFun t).isLt; have := updateDim_self v j 0
+        simp [degen0Map]; omega
+      · rw [sdb_val_ne _ _ _ _ h]
+    · intro j t; rfl
+  · exact
+    { homotopy := fun q ε P => HP X v i q ε P
+      nat := fun {q' q} θ ε P => by
+        apply IsoProbe.ext'
+        intro m α
+        apply MultiSSetHom.ext'
+        intro w p
+        rfl
+      at0 := fun q P => by
+        apply IsoProbe.ext'
+        intro m α
+        apply MultiSSetHom.ext'
+        intro w p
+        show (P.atDeg (w i) _).toFun w _ = (P.atDeg 0 (constFalse 0)).toFun w _
+        have hβ : betaH (constDelta1 false q) α (updateDim_self v i m) (p i).1 (p i).2 =
+            fun t => constFalse 0 ((degen0Map (w i)).toFun t) := by
+          funext t; simp [betaH, constDelta1, constFalse]
+        rw [hβ, P.nat (degen0Map (w i)) (constFalse 0)]
+        show (P.atDeg 0 (constFalse 0)).toFun w _ = (P.atDeg 0 (constFalse 0)).toFun w _
+        congr 1
+        apply prismPt_ext
+        · intro j t
+          dsimp only [SimplexMap.comp]
+          by_cases h : j = i
+          · subst h
+            rw [sdb_val_self _ _ _ _ (by rw [adjP_self]; exact t.isLt),
+              sdb_val_self _ _ _ _ (by have := ((p j).1.toFun t).isLt; have := updateDim_self v j m; omega)]
+            rfl
+          · rw [sdb_val_ne _ _ _ _ h, sdb_val_ne _ _ _ _ h, adjP_ne _ _ _ h]
+        · intro j t; rfl
+      at1 := fun q P => by
+        apply IsoProbe.ext'
+        intro m α
+        apply MultiSSetHom.ext'
+        intro w p
+        show (P.atDeg (w i) _).toFun w _ = (P.atDeg m α).toFun w p
+        let fc : SimplexMap (w i) m :=
+          { toFun := fun t => ⟨((p i).1.toFun t).val,
+              by have := ((p i).1.toFun t).isLt; have := updateDim_self v i m; omega⟩
+            mono := fun a b h => (p i).1.mono a b h }
+        have hβ : betaH (constDelta1 true q) α (updateDim_self v i m) (p i).1 (p i).2 =
+            fun t => α (fc.toFun t) := by
+          funext t; simp [betaH, constDelta1, fc]
+        rw [hβ, P.nat fc α]
+        show (P.atDeg m α).toFun w _ = (P.atDeg m α).toFun w p
+        congr 1
+        apply prismPt_ext
+        · intro j t
+          dsimp only [SimplexMap.comp]
+          by_cases h : j = i
+          · subst h
+            rw [sdb_val_self _ _ _ _ (by rw [adjP_self]; exact t.isLt)]
+            show ((p j).1.toFun _).val = _
+            exact congrArg (fun x => ((p j).1.toFun x).val) (Fin.ext (by dsimp only; rw [adjP_self]))
+          · rw [sdb_val_ne _ _ _ _ h, adjP_ne _ _ _ h]
+        · intro j t; rfl }
+
+/-! ## Collapse lemma infrastructure -/
+
+theorem ud_lt_self {n : Nat} {w : Fin n → Nat} {i j : Fin n} {k : Nat} (h : j = i)
+    (t : Fin (updateDim w i k j + 1)) : t.val < k + 1 := by
+  subst h; have := t.isLt; have := updateDim_self w j k; omega
+
+theorem ud_lt_ne {n : Nat} {w : Fin n → Nat} {i j : Fin n} {k : Nat} (h : ¬ j = i)
+    (t : Fin (updateDim w i k j + 1)) : t.val < w j + 1 := by
+  have := t.isLt; have := updateDim_ne w i j k h; omega
+
+def repl {n : Nat} {V : Fin n → Nat} {q : Nat} (w : Fin n → Nat) (i : Fin n) (k : Nat)
+    (p : (rezkPrism V q).obj w) (r1 : SimplexMap k (V i)) (r2 : Fin (k + 1) → Fin (q + 1)) :
+    (rezkPrism V q).obj (updateDim w i k) := fun j =>
+  ({ toFun := fun t => ⟨if h : j = i then (r1.toFun ⟨t.val, ud_lt_self h t⟩).val
+        else ((p j).1.toFun ⟨t.val, ud_lt_ne h t⟩).val, by
+          split
+          · rename_i h; subst h; exact (r1.toFun _).isLt
+          · exact ((p j).1.toFun _).isLt⟩
+     mono := fun a b hab => by
+       by_cases h : j = i
+       · subst h; simp only; exact r1.mono _ _ hab
+       · simp only [dif_neg h]; exact (p j).1.mono _ _ hab },
+   fun t => if h : j = i then r2 ⟨t.val, ud_lt_self h t⟩ else (p j).2 ⟨t.val, ud_lt_ne h t⟩)
+
+theorem repl_s1 {n : Nat} {V : Fin n → Nat} {q : Nat} (w : Fin n → Nat) (i : Fin n) (k : Nat)
+    (p : (rezkPrism V q).obj w) (r1 : SimplexMap k (V i)) (r2 : Fin (k + 1) → Fin (q + 1))
+    (t : Fin (updateDim w i k i + 1)) :
+    ((repl w i k p r1 r2 i).1.toFun t).val = (r1.toFun ⟨t.val, ud_lt_self rfl t⟩).val := by
+  simp [repl]
+
+theorem repl_s2 {n : Nat} {V : Fin n → Nat} {q : Nat} (w : Fin n → Nat) (i : Fin n) (k : Nat)
+    (p : (rezkPrism V q).obj w) (r1 : SimplexMap k (V i)) (r2 : Fin (k + 1) → Fin (q + 1))
+    (t : Fin (updateDim w i k i + 1)) :
+    (repl w i k p r1 r2 i).2 t = r2 ⟨t.val, ud_lt_self rfl t⟩ := by
+  simp [repl]
+
+theorem repl_n1 {n : Nat} {V : Fin n → Nat} {q : Nat} (w : Fin n → Nat) (i j : Fin n) (h : ¬ j = i)
+    (k : Nat) (p : (rezkPrism V q).obj w) (r1 : SimplexMap k (V i)) (r2 : Fin (k + 1) → Fin (q + 1))
+    (t : Fin (updateDim w i k j + 1)) :
+    ((repl w i k p r1 r2 j).1.toFun t).val = ((p j).1.toFun ⟨t.val, ud_lt_ne h t⟩).val := by
+  simp [repl, h]
+
+theorem repl_n2 {n : Nat} {V : Fin n → Nat} {q : Nat} (w : Fin n → Nat) (i j : Fin n) (h : ¬ j = i)
+    (k : Nat) (p : (rezkPrism V q).obj w) (r1 : SimplexMap k (V i)) (r2 : Fin (k + 1) → Fin (q + 1))
+    (t : Fin (updateDim w i k j + 1)) :
+    (repl w i k p r1 r2 j).2 t = (p j).2 ⟨t.val, ud_lt_ne h t⟩ := by
+  simp [repl, h]
+
+/-- pulling back a replaced prism point along a single-direction map -/
+theorem sdb_repl {n : Nat} {V : Fin n → Nat} {q : Nat} (w : Fin n → Nat) (i : Fin n) {m m' : Nat}
+    (f : SimplexMap m' m) (p : (rezkPrism V q).obj w) (r1 : SimplexMap m (V i))
+    (r2 : Fin (m + 1) → Fin (q + 1)) :
+    (rezkPrism V q).map (singleDirMapBetween w i f) (repl w i m p r1 r2) =
+      repl w i m' p (SimplexMap.comp r1 f) (fun t => r2 (f.toFun t)) := by
+  apply prismPt_ext
+  · intro j t
+    dsimp only [rezkPrism, SimplexMap.comp]
+    by_cases h : j = i
+    · subst h
+      rw [repl_s1, repl_s1]
+      dsimp only [SimplexMap.comp]
+      apply congrArg (fun x => (r1.toFun x).val)
+      apply Fin.ext
+      rw [sdb_val_self _ _ _ _ (ud_lt_self rfl t)]
+    · rw [repl_n1 _ _ _ h, repl_n1 _ _ _ h]
+      apply congrArg (fun x => ((p j).1.toFun x).val)
+      apply Fin.ext
+      show ((singleDirMapBetween w i f j).toFun t).val = t.val
+      rw [sdb_val_ne _ _ _ _ h]
+  · intro j t
+    dsimp only [rezkPrism]
+    by_cases h : j = i
+    · subst h
+      rw [repl_s2, repl_s2]
+      apply congrArg (fun x => (r2 x).val)
+      apply Fin.ext
+      rw [sdb_val_self _ _ _ _ (ud_lt_self rfl t)]
+    · rw [repl_n2 _ _ _ h, repl_n2 _ _ _ h]
+      apply congrArg (fun x => ((p j).2 x).val)
+      apply Fin.ext
+      show ((singleDirMapBetween w i f j).toFun t).val = t.val
+      rw [sdb_val_ne _ _ _ _ h]
+
+/-- pulling back along a single-direction map from a base -/
+theorem sdf_repl {n : Nat} {V : Fin n → Nat} {q : Nat} (w : Fin n → Nat) (i : Fin n) {k : Nat}
+    (g : SimplexMap k (w i)) (R : (rezkPrism V q).obj w) :
+    (rezkPrism V q).map (singleDirMapFrom w i g) R =
+      repl w i k R (SimplexMap.comp (R i).1 g) (fun t => (R i).2 (g.toFun t)) := by
+  apply prismPt_ext
+  · intro j t
+    dsimp only [rezkPrism, SimplexMap.comp]
+    by_cases h : j = i
+    · subst h
+      rw [repl_s1]
+      dsimp only [SimplexMap.comp]
+      apply congrArg (fun x => ((R j).1.toFun x).val)
+      apply Fin.ext
+      rw [sdf_val_self _ _ _ _ (ud_lt_self rfl t)]
+    · rw [repl_n1 _ _ _ h]
+      apply congrArg (fun x => ((R j).1.toFun x).val)
+      apply Fin.ext
+      rw [sdf_val_ne _ _ _ _ h]
+  · intro j t
+    dsimp only [rezkPrism]
+    by_cases h : j = i
+    · subst h
+      rw [repl_s2]
+      apply congrArg (fun x => ((R j).2 x).val)
+      apply Fin.ext
+      rw [sdf_val_self _ _ _ _ (ud_lt_self rfl t)]
+    · rw [repl_n2 _ _ _ h]
+      apply congrArg (fun x => ((R j).2 x).val)
+      apply Fin.ext
+      rw [sdf_val_ne _ _ _ _ h]
+
+def cmap (m : Nat) {N : Nat} (a : Fin (N + 1)) : SimplexMap m N where
+  toFun := fun _ => a
+  mono := fun _ _ _ => Nat.le_refl _
+
+/-- probes are constant when the space is complete -/
+theorem probe_pc {n : Nat} (X : MultiSSet n) (i : Fin n)
+    (hc : IsCompleteAtSpace (constSpace X) i) (u : Fin n → Nat)
+    (P : IsoProbe (constSpace X) u i 0) (m : Nat) (β1 β2 : Fin (m + 1) → Bool) :
+    P.atDeg m β1 = P.atDeg m β2 := by
+  obtain ⟨g, _, ⟨H⟩⟩ := hc u
+  have e := htpy_eq0 H (fun _ => rfl) P
+  have a1 := congrArg (fun Q => Q.atDeg m β1) e
+  have a2 := congrArg (fun Q => Q.atDeg m β2) e
+  exact a1.symm.trans a2
+
+/-- the vertical probe of a prism map -/
+def vprobe {n : Nat} {V : Fin n → Nat} {q : Nat} (X : MultiSSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) X) (w : Fin n → Nat) (i : Fin n)
+    (p : (rezkPrism V q).obj w) (a : Fin (V i + 1)) (x y : Fin (q + 1)) :
+    IsoProbe (constSpace X) w i 0 where
+  atDeg := fun m β => ψ.toFun (updateDim w i m)
+    (repl w i m p (cmap m a) (fun t => if β t then y else x))
+  nat := fun {m' m} f β => by
+    show _ = X.map _ _
+    rw [← ψ.nat, sdb_repl]
+    rfl
+
+theorem vert_pc {n : Nat} {V : Fin n → Nat} {q : Nat} (X : MultiSSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) X) (i : Fin n)
+    (hc : IsCompleteAtSpace (constSpace X) i) (w : Fin n → Nat)
+    (p : (rezkPrism V q).obj w) (a : Fin (V i + 1)) (x y : Fin (q + 1)) (m : Nat)
+    (β1 β2 : Fin (m + 1) → Bool) :
+    ψ.toFun (updateDim w i m) (repl w i m p (cmap m a) (fun t => if β1 t then y else x)) =
+    ψ.toFun (updateDim w i m) (repl w i m p (cmap m a) (fun t => if β2 t then y else x)) :=
+  probe_pc X i hc w (vprobe X ψ w i p a x y) m β1 β2
+
+/-- Segal injectivity -/
+theorem segal_inj {n : Nat} (S : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n)
+    (hw : 2 ≤ w i) (x x' : S.obj w)
+    (h : ∀ k : Fin (w i), S.map (singleDirMapFrom w i (spineMap (w i) k)) x =
+      S.map (singleDirMapFrom w i (spineMap (w i) k)) x') : x = x' := by
+  rw [← S.segal_left_inv w i hw x, ← S.segal_left_inv w i hw x']
+  congr 1
+  apply SpineTuple.ext'
+  intro k
+  exact h k
+
+theorem repl_congr {n : Nat} {V : Fin n → Nat} {q : Nat} {w : Fin n → Nat} {i : Fin n} {k : Nat}
+    {R R' : (rezkPrism V q).obj w} {r1 r1' : SimplexMap k (V i)} {r2 r2' : Fin (k + 1) → Fin (q + 1)}
+    (hR : ∀ j, ¬ j = i → ∀ t, ((R j).1.toFun t).val = ((R' j).1.toFun t).val ∧ ((R j).2 t).val = ((R' j).2 t).val)
+    (h1 : ∀ t, (r1.toFun t).val = (r1'.toFun t).val) (h2 : ∀ t, (r2 t).val = (r2' t).val) :
+    repl w i k R r1 r2 = repl w i k R' r1' r2' := by
+  apply prismPt_ext
+  · intro j t
+    by_cases h : j = i
+    · subst h; rw [repl_s1, repl_s1]; exact h1 _
+    · rw [repl_n1 _ _ _ h, repl_n1 _ _ _ h]; exact (hR j h _).1
+  · intro j t
+    by_cases h : j = i
+    · subst h; rw [repl_s2, repl_s2]; exact h2 _
+    · rw [repl_n2 _ _ _ h, repl_n2 _ _ _ h]; exact (hR j h _).2
+
+theorem repl_off {n : Nat} {V : Fin n → Nat} {q : Nat} {w : Fin n → Nat} {i : Fin n} {k : Nat}
+    (p : (rezkPrism V q).obj w) (r1 r1' : SimplexMap k (V i)) (r2 r2' : Fin (k + 1) → Fin (q + 1)) :
+    ∀ j, ¬ j = i → ∀ t, (((repl w i k p r1 r2) j).1.toFun t).val = (((repl w i k p r1' r2') j).1.toFun t).val ∧
+      (((repl w i k p r1 r2) j).2 t).val = (((repl w i k p r1' r2') j).2 t).val := by
+  intro j h t
+  rw [repl_n1 _ _ _ h, repl_n1 _ _ _ h, repl_n2 _ _ _ h, repl_n2 _ _ _ h]
+  exact ⟨rfl, rfl⟩
+
+def smk3 {N : Nat} (a b c : Fin (N + 1)) (hab : a.val ≤ b.val) (hbc : b.val ≤ c.val) : SimplexMap 2 N where
+  toFun := fun t => if t.val = 0 then a else if t.val = 1 then b else c
+  mono := fun s t hst => by
+    have := s.isLt; have := t.isLt
+    by_cases h0 : s.val = 0 <;> by_cases h1 : s.val = 1 <;>
+      by_cases h2 : t.val = 0 <;> by_cases h3 : t.val = 1 <;> simp [h0, h1, h2, h3] <;> omega
+
+def smk2 {N : Nat} (a b : Fin (N + 1)) (hab : a.val ≤ b.val) : SimplexMap 1 N where
+  toFun := fun t => if t.val = 0 then a else b
+  mono := fun s t hst => by
+    have := s.isLt; have := t.isLt
+    by_cases h0 : s.val = 0 <;> by_cases h2 : t.val = 0 <;> simp [h0, h2] <;> omega
+
+def tri3 {q : Nat} (x y z : Fin (q + 1)) : Fin 3 → Fin (q + 1) :=
+  fun t => if t.val = 0 then x else if t.val = 1 then y else z
+
+def pr2 {q : Nat} (x y : Fin (q + 1)) : Fin 2 → Fin (q + 1) := fun t => if t.val = 0 then x else y
+
+def d1map : SimplexMap 1 2 where
+  toFun := fun t => if t.val = 0 then ⟨0, by omega⟩ else ⟨2, by omega⟩
+  mono := fun s t hst => by
+    have := s.isLt; have := t.isLt
+    by_cases h0 : s.val = 0 <;> by_cases h2 : t.val = 0 <;> simp [h0, h2] <;> omega
+
+theorem smk3_at {N : Nat} (a b c : Fin (N + 1)) (hab : a.val ≤ b.val) (hbc : b.val ≤ c.val)
+    (s : Fin 3) (K : Nat) (h : s.val = K) :
+    (smk3 a b c hab hbc).toFun s = if K = 0 then a else if K = 1 then b else c := by subst h; rfl
+
+theorem smk2_at {N : Nat} (a b : Fin (N + 1)) (hab : a.val ≤ b.val)
+    (s : Fin 2) (K : Nat) (h : s.val = K) :
+    (smk2 a b hab).toFun s = if K = 0 then a else b := by subst h; rfl
+
+theorem tri3_at {q : Nat} (x y z : Fin (q + 1)) (s : Fin 3) (K : Nat) (h : s.val = K) :
+    tri3 x y z s = if K = 0 then x else if K = 1 then y else z := by subst h; rfl
+
+theorem pr2_at {q : Nat} (x y : Fin (q + 1)) (s : Fin 2) (K : Nat) (h : s.val = K) :
+    pr2 x y s = if K = 0 then x else y := by subst h; rfl
+
+theorem d1map_val (t : Fin 2) : (d1map.toFun t).val = if t.val = 0 then 0 else 2 := by
+  unfold d1map; dsimp only; split <;> rfl
+
+theorem fin2_cases (t : Fin 2) : t.val = 0 ∨ t.val = 1 := by have := t.isLt; omega
+
+theorem triA {n : Nat} {V : Fin n → Nat} {q : Nat} (S : StrictNFoldSegalSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) S.toMultiSSet) (i : Fin n)
+    (hc : IsCompleteAtSpace (constSpace S.toMultiSSet) i) (w : Fin n → Nat)
+    (p : (rezkPrism V q).obj w) (a0 a1 : Fin (V i + 1)) (h01 : a0.val ≤ a1.val) (x y z : Fin (q + 1)) :
+    ψ.toFun (updateDim w i 1) (repl w i 1 p (smk2 a0 a1 h01) (pr2 x z)) =
+    ψ.toFun (updateDim w i 1) (repl w i 1 p (smk2 a0 a1 h01) (pr2 y z)) := by
+  let A := smk3 a0 a0 a1 (Nat.le_refl _) h01
+  have u2 := updateDim_self w i 2
+  have key : ψ.toFun (updateDim w i 2) (repl w i 2 p A (tri3 x y z)) =
+      ψ.toFun (updateDim w i 2) (repl w i 2 p A (tri3 y y z)) := by
+    apply segal_inj S _ i (by omega)
+    intro k
+    rw [← ψ.nat, ← ψ.nat, sdf_repl, sdf_repl]
+    have hk := k.isLt
+    by_cases k0 : k.val = 0
+    · have e1 : repl (updateDim w i 2) i 1 (repl w i 2 p A (tri3 x y z))
+          (SimplexMap.comp (repl w i 2 p A (tri3 x y z) i).1 (spineMap (updateDim w i 2 i) k))
+          (fun t => (repl w i 2 p A (tri3 x y z) i).2 ((spineMap (updateDim w i 2 i) k).toFun t)) =
+          repl (updateDim w i 2) i 1 (repl w i 2 p A (tri3 x y z)) (cmap 1 a0)
+            (fun t => if decide (t.val ≠ 0) then y else x) := by
+        apply repl_congr (fun j h t => ⟨rfl, rfl⟩)
+        · intro t
+          dsimp only [SimplexMap.comp, cmap]
+          rw [repl_s1]
+          have := spine_val (updateDim w i 2 i) k t
+          rcases fin2_cases t with ht | ht
+          · rw [smk3_at _ _ _ _ _ _ 0 (by simp only []; omega)]; rfl
+          · rw [smk3_at _ _ _ _ _ _ 1 (by simp only []; omega)]; rfl
+        · intro t
+          rw [repl_s2]
+          have := spine_val (updateDim w i 2 i) k t
+          rcases fin2_cases t with ht | ht
+          · rw [tri3_at _ _ _ _ 0 (by simp only []; omega), ht]; rfl
+          · rw [tri3_at _ _ _ _ 1 (by simp only []; omega), ht]; rfl
+      have e2 : repl (updateDim w i 2) i 1 (repl w i 2 p A (tri3 y y z))
+          (SimplexMap.comp (repl w i 2 p A (tri3 y y z) i).1 (spineMap (updateDim w i 2 i) k))
+          (fun t => (repl w i 2 p A (tri3 y y z) i).2 ((spineMap (updateDim w i 2 i) k).toFun t)) =
+          repl (updateDim w i 2) i 1 (repl w i 2 p A (tri3 x y z)) (cmap 1 a0)
+            (fun t => if (fun _ => true) t then y else x) := by
+        apply repl_congr (repl_off p A A (tri3 y y z) (tri3 x y z))
+        · intro t
+          dsimp only [SimplexMap.comp, cmap]
+          rw [repl_s1]
+          have := spine_val (updateDim w i 2 i) k t
+          rcases fin2_cases t with ht | ht
+          · rw [smk3_at _ _ _ _ _ _ 0 (by simp only []; omega)]; rfl
+          · rw [smk3_at _ _ _ _ _ _ 1 (by simp only []; omega)]; rfl
+        · intro t
+          rw [repl_s2]
+          have := spine_val (updateDim w i 2 i) k t
+          rcases fin2_cases t with ht | ht
+          · rw [tri3_at _ _ _ _ 0 (by simp only []; omega)]; rfl
+          · rw [tri3_at _ _ _ _ 1 (by simp only []; omega)]; rfl
+      rw [e1, e2]
+      exact vert_pc S.toMultiSSet ψ i hc (updateDim w i 2) (repl w i 2 p A (tri3 x y z)) a0 x y 1
+        (fun t => decide (t.val ≠ 0)) (fun _ => true)
+    · congr 1
+      apply repl_congr (repl_off p A A (tri3 x y z) (tri3 y y z))
+      · intro t
+        dsimp only [SimplexMap.comp]
+        rw [repl_s1, repl_s1]
+      · intro t
+        rw [repl_s2, repl_s2]
+        have := spine_val (updateDim w i 2 i) k t
+        rcases fin2_cases t with ht | ht
+        · rw [tri3_at _ _ _ _ 1 (by simp only []; omega), tri3_at _ _ _ _ 1 (by simp only []; omega)]; rfl
+        · rw [tri3_at _ _ _ _ 2 (by simp only []; omega), tri3_at _ _ _ _ 2 (by simp only []; omega)]; rfl
+  have f1 := congrArg (S.map (singleDirMapBetween w i d1map)) key
+  rw [← ψ.nat, ← ψ.nat, sdb_repl, sdb_repl] at f1
+  have g : ∀ u : Fin (q + 1), repl w i 1 p (SimplexMap.comp A d1map) (fun t => tri3 u y z (d1map.toFun t)) =
+      repl w i 1 p (smk2 a0 a1 h01) (pr2 u z) := by
+    intro u
+    apply repl_congr (fun j h t => ⟨rfl, rfl⟩)
+    · intro t
+      dsimp only [SimplexMap.comp]
+      rcases fin2_cases t with ht | ht
+      · rw [smk3_at _ _ _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), smk2_at _ _ _ _ 0 ht]; rfl
+      · rw [smk3_at _ _ _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), smk2_at _ _ _ _ 1 ht]; rfl
+    · intro t
+      rcases fin2_cases t with ht | ht
+      · rw [tri3_at _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), pr2_at _ _ _ 0 ht]; rfl
+      · rw [tri3_at _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), pr2_at _ _ _ 1 ht]; rfl
+  rw [g x, g y] at f1
+  exact f1
+
+theorem triB {n : Nat} {V : Fin n → Nat} {q : Nat} (S : StrictNFoldSegalSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) S.toMultiSSet) (i : Fin n)
+    (hc : IsCompleteAtSpace (constSpace S.toMultiSSet) i) (w : Fin n → Nat)
+    (p : (rezkPrism V q).obj w) (a0 a1 : Fin (V i + 1)) (h01 : a0.val ≤ a1.val) (x y z : Fin (q + 1)) :
+    ψ.toFun (updateDim w i 1) (repl w i 1 p (smk2 a0 a1 h01) (pr2 x y)) =
+    ψ.toFun (updateDim w i 1) (repl w i 1 p (smk2 a0 a1 h01) (pr2 x z)) := by
+  let A := smk3 a0 a1 a1 h01 (Nat.le_refl _)
+  have u2 := updateDim_self w i 2
+  have key : ψ.toFun (updateDim w i 2) (repl w i 2 p A (tri3 x y z)) =
+      ψ.toFun (updateDim w i 2) (repl w i 2 p A (tri3 x y y)) := by
+    apply segal_inj S _ i (by omega)
+    intro k
+    rw [← ψ.nat, ← ψ.nat, sdf_repl, sdf_repl]
+    have hk := k.isLt
+    by_cases k0 : k.val = 0
+    · congr 1
+      apply repl_congr (repl_off p A A (tri3 x y z) (tri3 x y y))
+      · intro t
+        dsimp only [SimplexMap.comp]
+        rw [repl_s1, repl_s1]
+      · intro t
+        rw [repl_s2, repl_s2]
+        have := spine_val (updateDim w i 2 i) k t
+        rcases fin2_cases t with ht | ht
+        · rw [tri3_at _ _ _ _ 0 (by simp only []; omega), tri3_at _ _ _ _ 0 (by simp only []; omega)]; rfl
+        · rw [tri3_at _ _ _ _ 1 (by simp only []; omega), tri3_at _ _ _ _ 1 (by simp only []; omega)]; rfl
+    · have e1 : repl (updateDim w i 2) i 1 (repl w i 2 p A (tri3 x y z))
+          (SimplexMap.comp (repl w i 2 p A (tri3 x y z) i).1 (spineMap (updateDim w i 2 i) k))
+          (fun t => (repl w i 2 p A (tri3 x y z) i).2 ((spineMap (updateDim w i 2 i) k).toFun t)) =
+          repl (updateDim w i 2) i 1 (repl w i 2 p A (tri3 x y z)) (cmap 1 a1)
+            (fun t => if decide (t.val ≠ 0) then z else y) := by
+        apply repl_congr (fun j h t => ⟨rfl, rfl⟩)
+        · intro t
+          dsimp only [SimplexMap.comp, cmap]
+          rw [repl_s1]
+          have := spine_val (updateDim w i 2 i) k t
+          rcases fin2_cases t with ht | ht
+          · rw [smk3_at _ _ _ _ _ _ 1 (by simp only []; omega)]; rfl
+          · rw [smk3_at _ _ _ _ _ _ 2 (by simp only []; omega)]; rfl
+        · intro t
+          rw [repl_s2]
+          have := spine_val (updateDim w i 2 i) k t
+          rcases fin2_cases t with ht | ht
+          · rw [tri3_at _ _ _ _ 1 (by simp only []; omega), ht]; rfl
+          · rw [tri3_at _ _ _ _ 2 (by simp only []; omega), ht]; rfl
+      have e2 : repl (updateDim w i 2) i 1 (repl w i 2 p A (tri3 x y y))
+          (SimplexMap.comp (repl w i 2 p A (tri3 x y y) i).1 (spineMap (updateDim w i 2 i) k))
+          (fun t => (repl w i 2 p A (tri3 x y y) i).2 ((spineMap (updateDim w i 2 i) k).toFun t)) =
+          repl (updateDim w i 2) i 1 (repl w i 2 p A (tri3 x y z)) (cmap 1 a1)
+            (fun t => if (fun _ => false) t then z else y) := by
+        apply repl_congr (repl_off p A A (tri3 x y y) (tri3 x y z))
+        · intro t
+          dsimp only [SimplexMap.comp, cmap]
+          rw [repl_s1]
+          have := spine_val (updateDim w i 2 i) k t
+          rcases fin2_cases t with ht | ht
+          · rw [smk3_at _ _ _ _ _ _ 1 (by simp only []; omega)]; rfl
+          · rw [smk3_at _ _ _ _ _ _ 2 (by simp only []; omega)]; rfl
+        · intro t
+          rw [repl_s2]
+          have := spine_val (updateDim w i 2 i) k t
+          rcases fin2_cases t with ht | ht
+          · rw [tri3_at _ _ _ _ 1 (by simp only []; omega)]; rfl
+          · rw [tri3_at _ _ _ _ 2 (by simp only []; omega)]; rfl
+      rw [e1, e2]
+      exact vert_pc S.toMultiSSet ψ i hc (updateDim w i 2) (repl w i 2 p A (tri3 x y z)) a1 y z 1
+        (fun t => decide (t.val ≠ 0)) (fun _ => false)
+  have f1 := congrArg (S.map (singleDirMapBetween w i d1map)) key
+  rw [← ψ.nat, ← ψ.nat, sdb_repl, sdb_repl] at f1
+  have g : ∀ u : Fin (q + 1), repl w i 1 p (SimplexMap.comp A d1map) (fun t => tri3 x y u (d1map.toFun t)) =
+      repl w i 1 p (smk2 a0 a1 h01) (pr2 x u) := by
+    intro u
+    apply repl_congr (fun j h t => ⟨rfl, rfl⟩)
+    · intro t
+      dsimp only [SimplexMap.comp]
+      rcases fin2_cases t with ht | ht
+      · rw [smk3_at _ _ _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), smk2_at _ _ _ _ 0 ht]; rfl
+      · rw [smk3_at _ _ _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), smk2_at _ _ _ _ 1 ht]; rfl
+    · intro t
+      rcases fin2_cases t with ht | ht
+      · rw [tri3_at _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), pr2_at _ _ _ 0 ht]; rfl
+      · rw [tri3_at _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), pr2_at _ _ _ 1 ht]; rfl
+  rw [g z, g y] at f1
+  exact f1.symm
+
+theorem edge_collapse {n : Nat} {V : Fin n → Nat} {q : Nat} (S : StrictNFoldSegalSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) S.toMultiSSet) (i : Fin n)
+    (hc : IsCompleteAtSpace (constSpace S.toMultiSSet) i) (w : Fin n → Nat)
+    (p : (rezkPrism V q).obj w) (r1 : SimplexMap 1 (V i)) (r2 : Fin 2 → Fin (q + 1)) :
+    ψ.toFun (updateDim w i 1) (repl w i 1 p r1 r2) =
+    ψ.toFun (updateDim w i 1) (repl w i 1 p r1 (fun _ => 0)) := by
+  have h01 := r1.mono ⟨0, by omega⟩ ⟨1, by omega⟩ (by simp)
+  have e : ∀ s : Fin 2 → Fin (q + 1), repl w i 1 p r1 s =
+      repl w i 1 p (smk2 (r1.toFun ⟨0, by omega⟩) (r1.toFun ⟨1, by omega⟩) h01)
+        (pr2 (s ⟨0, by omega⟩) (s ⟨1, by omega⟩)) := by
+    intro s
+    apply repl_congr (fun j h t => ⟨rfl, rfl⟩)
+    · intro t
+      rcases fin2_cases t with ht | ht
+      · rw [smk2_at _ _ _ _ 0 ht]; exact congrArg (fun x => (r1.toFun x).val) (Fin.ext ht)
+      · rw [smk2_at _ _ _ _ 1 ht]; exact congrArg (fun x => (r1.toFun x).val) (Fin.ext ht)
+    · intro t
+      rcases fin2_cases t with ht | ht
+      · rw [pr2_at _ _ _ 0 ht]; exact congrArg (fun x => (s x).val) (Fin.ext ht)
+      · rw [pr2_at _ _ _ 1 ht]; exact congrArg (fun x => (s x).val) (Fin.ext ht)
+  rw [e r2, e (fun _ => 0)]
+  rw [triA S ψ i hc w p _ _ h01 (r2 ⟨0, by omega⟩) 0 (r2 ⟨1, by omega⟩)]
+  exact triB S ψ i hc w p _ _ h01 0 (r2 ⟨1, by omega⟩) 0
+
+theorem vertex_collapse {n : Nat} {V : Fin n → Nat} {q : Nat} (S : StrictNFoldSegalSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) S.toMultiSSet) (i : Fin n)
+    (hc : IsCompleteAtSpace (constSpace S.toMultiSSet) i) (w : Fin n → Nat)
+    (p : (rezkPrism V q).obj w) (r1 : SimplexMap 0 (V i)) (r2 : Fin 1 → Fin (q + 1)) :
+    ψ.toFun (updateDim w i 0) (repl w i 0 p r1 r2) =
+    ψ.toFun (updateDim w i 0) (repl w i 0 p r1 (fun _ => 0)) := by
+  have e : ∀ (b : Bool), repl w i 0 p r1 (if b then r2 else fun _ => 0) =
+      repl w i 0 p (cmap 0 (r1.toFun ⟨0, by omega⟩))
+        (fun t => if (fun _ => b) t then r2 ⟨0, by omega⟩ else 0) := by
+    intro b
+    apply repl_congr (fun j h t => ⟨rfl, rfl⟩)
+    · intro t
+      have : t.val = 0 := by have := t.isLt; omega
+      exact congrArg (fun x => (r1.toFun x).val) (Fin.ext this)
+    · intro t
+      have : t.val = 0 := by have := t.isLt; omega
+      cases b
+      · rfl
+      · exact congrArg (fun x => (r2 x).val) (Fin.ext this)
+  have e1 := e true
+  have e2 := e false
+  simp only [if_true, Bool.false_eq_true, if_false] at e1 e2
+  rw [e1, e2]
+  exact vert_pc S.toMultiSSet ψ i hc w p _ 0 _ 0 (fun _ => true) (fun _ => false)
+
+def zeroI {n : Nat} {V : Fin n → Nat} {q : Nat} {w : Fin n → Nat} (i : Fin n)
+    (p : (rezkPrism V q).obj w) : (rezkPrism V q).obj w :=
+  fun j => ((p j).1, fun t => if j = i then 0 else (p j).2 t)
+
+def castM {n : Nat} (w : Fin n → Nat) (i : Fin n) (k : Nat) (hk : w i = k) :
+    ∀ j, SimplexMap (w j) (updateDim w i k j) := fun j =>
+  { toFun := fun t => ⟨t.val, by
+      have := t.isLt
+      by_cases h : j = i
+      · subst h; have := updateDim_self w j k; omega
+      · have := updateDim_ne w i j k h; omega⟩
+    mono := fun _ _ h => h }
+
+theorem small_collapse {n : Nat} {V : Fin n → Nat} {q : Nat} (S : StrictNFoldSegalSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) S.toMultiSSet) (i : Fin n) (w : Fin n → Nat)
+    (p : (rezkPrism V q).obj w) (k : Nat) (hk : w i = k)
+    (E : ∀ r1 r2, ψ.toFun (updateDim w i k) (repl w i k p r1 r2) =
+      ψ.toFun (updateDim w i k) (repl w i k p r1 (fun _ => 0))) :
+    ψ.toFun w p = ψ.toFun w (zeroI i p) := by
+  let c1 : SimplexMap k (V i) :=
+    { toFun := fun t => (p i).1.toFun ⟨t.val, by have := t.isLt; omega⟩
+      mono := fun a b h => (p i).1.mono _ _ h }
+  let c2 : Fin (k + 1) → Fin (q + 1) := fun t => (p i).2 ⟨t.val, by have := t.isLt; omega⟩
+  have e1 : (rezkPrism V q).map (castM w i k hk) (repl w i k p c1 c2) = p := by
+    apply prismPt_ext
+    · intro j t
+      dsimp only [rezkPrism, SimplexMap.comp]
+      by_cases h : j = i
+      · subst h; rw [repl_s1]; rfl
+      · rw [repl_n1 _ _ _ h]; rfl
+    · intro j t
+      dsimp only [rezkPrism]
+      by_cases h : j = i
+      · subst h; rw [repl_s2]; rfl
+      · rw [repl_n2 _ _ _ h]; rfl
+  have e2 : (rezkPrism V q).map (castM w i k hk) (repl w i k p c1 (fun _ => 0)) = zeroI i p := by
+    apply prismPt_ext
+    · intro j t
+      dsimp only [rezkPrism, SimplexMap.comp]
+      by_cases h : j = i
+      · subst h; rw [repl_s1]; rfl
+      · rw [repl_n1 _ _ _ h]; rfl
+    · intro j t
+      dsimp only [rezkPrism, zeroI]
+      by_cases h : j = i
+      · subst h; rw [repl_s2]; simp
+      · rw [repl_n2 _ _ _ h]; simp only [h, if_false]; rfl
+  conv => lhs; rw [← e1]
+  conv => rhs; rw [← e2]
+  rw [ψ.nat, ψ.nat, E]
+
+theorem dir_collapse {n : Nat} {V : Fin n → Nat} {q : Nat} (S : StrictNFoldSegalSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) S.toMultiSSet) (i : Fin n)
+    (hc : IsCompleteAtSpace (constSpace S.toMultiSSet) i) (w : Fin n → Nat)
+    (p : (rezkPrism V q).obj w) : ψ.toFun w p = ψ.toFun w (zeroI i p) := by
+  by_cases h0 : w i = 0
+  · exact small_collapse S ψ i w p 0 h0 (vertex_collapse S ψ i hc w p)
+  by_cases h1 : w i = 1
+  · exact small_collapse S ψ i w p 1 h1 (edge_collapse S ψ i hc w p)
+  apply segal_inj S w i (by omega)
+  intro k
+  rw [← ψ.nat, ← ψ.nat, sdf_repl, sdf_repl, edge_collapse S ψ i hc w p,
+    edge_collapse S ψ i hc w (zeroI i p)]
+  congr 1
+  apply repl_congr
+  · intro j h t; simp [zeroI, h]
+  · intro t; rfl
+  · intro t; rfl
+
+def zeroUpTo {n : Nat} {V : Fin n → Nat} {q : Nat} {w : Fin n → Nat} (k : Nat)
+    (p : (rezkPrism V q).obj w) : (rezkPrism V q).obj w :=
+  fun j => ((p j).1, fun t => if j.val < k then 0 else (p j).2 t)
+
+theorem full_collapse {n : Nat} {V : Fin n → Nat} {q : Nat} (S : StrictNFoldSegalSet n)
+    (ψ : MultiSSetHom n (rezkPrism V q) S.toMultiSSet)
+    (hc : ∀ i, IsCompleteAtSpace (constSpace S.toMultiSSet) i) (w : Fin n → Nat)
+    (p : (rezkPrism V q).obj w) :
+    ψ.toFun w p = ψ.toFun w (fun j => ((p j).1, fun _ => 0)) := by
+  have step : ∀ k, ψ.toFun w p = ψ.toFun w (zeroUpTo k p) := by
     intro k
     induction k with
-    | zero => intro _; rfl
+    | zero =>
+      congr 1
     | succ k ih =>
-      intro hk
-      rw [ih (by omega)]
-      apply complete_rezkPhi_indep_dir X ⟨k, by omega⟩ (hcomp ⟨k, by omega⟩) v q φ w (mix k) (mix (k + 1))
-      · intro j; rfl
-      · intro j hne
-        have hjk : j.val ≠ k := fun h => hne (Fin.ext h)
-        by_cases hlt : j.val < k
-        · have hlt' : j.val < k + 1 := by omega
-          simp only [mix, hlt, hlt', ↓reduceIte]
-        · have hlt' : ¬ j.val < k + 1 := by omega
-          simp only [mix, hlt, hlt', ↓reduceIte]
-  have h0 : mix 0 = p1 := by
-    funext j
-    have hnot : ¬ j.val < 0 := Nat.not_lt_zero _
-    simp only [mix, hnot, ↓reduceIte]
-  have hn : mix n = p2 := by
-    funext j
-    simp only [mix, j.isLt, ↓reduceIte, hσ j]
-  rw [← h0, ← hn]
-  exact hstep n (Nat.le_refl n)
+      rw [ih]
+      by_cases hk : k < n
+      · rw [dir_collapse S ψ ⟨k, hk⟩ (hc _) w (zeroUpTo k p)]
+        congr 1
+        apply prismPt_ext
+        · intro j t; rfl
+        · intro j t
+          simp only [zeroI, zeroUpTo]
+          by_cases h1 : j.val < k
+          · have h2 : j.val < k + 1 := by omega
+            have h3 : j ≠ ⟨k, hk⟩ := fun e => by rw [e] at h1; simp at h1
+            simp [h1, h2, h3]
+          · by_cases h2 : j.val = k
+            · have h3 : j = ⟨k, hk⟩ := Fin.ext h2
+              simp [h3]
+            · have h4 : ¬ j.val < k + 1 := by omega
+              have h3 : j ≠ ⟨k, hk⟩ := fun e => h2 (by rw [e])
+              simp [h1, h4, h3]
+      · congr 1
+        apply prismPt_ext
+        · intro j t; rfl
+        · intro j t
+          have := j.isLt
+          have h1 : j.val < k := by omega
+          have h2 : j.val < k + 1 := by omega
+          simp [zeroUpTo, h1, h2]
+  rw [step n]
+  congr 1
+  apply prismPt_ext
+  · intro j t; rfl
+  · intro j t; simp [zeroUpTo, j.isLt]
 
-private theorem complete_rezkEta_bijective {n : Nat} (X : StrictNFoldSegalSet n)
-    (hcomp : ∀ i : Fin n, IsCompleteAtSpace (constSpace X.toMultiSSet) i)
+/-! ## Part 3 -/
+
+def basePt {n : Nat} (v : Fin n → Nat) (q : Nat) : (rezkPrism v q).obj v :=
+  fun j => (SimplexMap.id (v j), fun _ => 0)
+
+theorem part3a (n : Nat) (X : StrictNFoldSegalSet n)
+    (hc : ∀ i : Fin n, IsCompleteAtSpace (constSpace X.toMultiSSet) i)
     (v : Fin n → Nat) (q : Nat) :
     ∃ inv : (RezkComp X.toMultiSSet).obj v q → (constSpace X.toMultiSSet).obj v q,
       (∀ x, inv ((rezkEta X.toMultiSSet).toFun v q x) = x) ∧
       (∀ y, (rezkEta X.toMultiSSet).toFun v q (inv y) = y) := by
-  let inv : (RezkComp X.toMultiSSet).obj v q → X.obj v := fun φ =>
-    φ.toFun v (fun i => (SimplexMap.id (v i), fun _ => ⟨0, Nat.zero_lt_succ q⟩))
-  refine ⟨inv, ?_, ?_⟩
+  refine ⟨fun φ => φ.toFun v (basePt v q), ?_, ?_⟩
   · intro x
     exact X.map_id x
   · intro φ
-    apply multiSSetHom_ext; intro w p
-    refine (φ.nat (fun i => (p i).1) (fun i => (SimplexMap.id (v i), fun _ => ⟨0, Nat.zero_lt_succ q⟩))).symm.trans ?_
-    exact complete_rezkPhi_indep_all X hcomp v q φ w _ p (fun _ => rfl)
+    apply MultiSSetHom.ext'
+    intro w p
+    show X.map (fun j => (p j).1) (φ.toFun v (basePt v q)) = φ.toFun w p
+    rw [← φ.nat, full_collapse X φ hc w p]
+    rfl
 
-private theorem rezkComp_universal_property {n : Nat} (X : MultiSSet n) (Z : StrictNFoldSegalSet n)
-    (hZ : ∀ i : Fin n, IsCompleteAtSpace (constSpace Z.toMultiSSet) i) :
+theorem NFoldSSpaceHom.ext' {n : Nat} {A B : NFoldSSpace n} {F G : NFoldSSpaceHom n A B}
+    (h : ∀ v q x, F.toFun v q x = G.toFun v q x) : F = G := by
+  cases F with
+  | mk f hf =>
+    cases G with
+    | mk g hg =>
+      have : f = g := funext fun v => funext fun q => funext fun x => h v q x
+      subst this; rfl
+
+def compZ {n : Nat} {V : Fin n → Nat} {q : Nat} {X : MultiSSet n} (Z : MultiSSet n)
+    (f : NFoldSSpaceHom n (constSpace X) (constSpace Z))
+    (φ : MultiSSetHom n (rezkPrism V q) X) : MultiSSetHom n (rezkPrism V q) Z where
+  toFun := fun w p => f.toFun w 0 (φ.toFun w p)
+  nat := fun g p => by
+    show f.toFun _ 0 (φ.toFun _ _) = _
+    rw [φ.nat]
+    exact f.nat g (SimplexMap.id 0) (φ.toFun _ p)
+
+def invF {n : Nat} (X : MultiSSet n) (Z : StrictNFoldSegalSet n)
+    (hc : ∀ i : Fin n, IsCompleteAtSpace (constSpace Z.toMultiSSet) i)
+    (f : NFoldSSpaceHom n (constSpace X) (constSpace Z.toMultiSSet)) :
+    NFoldSSpaceHom n (RezkComp X) (constSpace Z.toMultiSSet) where
+  toFun := fun v q φ => f.toFun v 0 (φ.toFun v (basePt v q))
+  nat := fun {v w q' q} g θ φ => by
+    show f.toFun w 0 (φ.toFun w _) = Z.map g (f.toFun v 0 (φ.toFun v (basePt v q)))
+    have e := f.nat g (SimplexMap.id 0) (φ.toFun v (basePt v q))
+    change f.toFun w 0 (X.map g (φ.toFun v (basePt v q))) = Z.map g _ at e
+    rw [← e, ← φ.nat]
+    have c1 := full_collapse Z (compZ Z.toMultiSSet f φ) hc w
+      (fun j => (SimplexMap.comp (SimplexMap.id (v j)) (g j), fun _ => θ.toFun 0))
+    have c2 := full_collapse Z (compZ Z.toMultiSSet f φ) hc w
+      ((rezkPrism v q).map g (basePt v q))
+    exact c1.trans c2.symm
+
+theorem part3b (n : Nat) (X : MultiSSet n) (Z : StrictNFoldSegalSet n)
+    (hc : ∀ i : Fin n, IsCompleteAtSpace (constSpace Z.toMultiSSet) i) :
     ∃ inv : NFoldSSpaceHom n (constSpace X) (constSpace Z.toMultiSSet) →
             NFoldSSpaceHom n (RezkComp X) (constSpace Z.toMultiSSet),
       (∀ g, inv (NFoldSSpaceHom.comp g (rezkEta X)) = g) ∧
       (∀ f, NFoldSSpaceHom.comp (inv f) (rezkEta X) = f) := by
-  let inv : NFoldSSpaceHom n (constSpace X) (constSpace Z.toMultiSSet) →
-      NFoldSSpaceHom n (RezkComp X) (constSpace Z.toMultiSSet) := fun f =>
-    { toFun := fun v q φ =>
-        f.toFun v 0 (φ.toFun v (fun i => (SimplexMap.id (v i), fun _ => ⟨0, Nat.zero_lt_succ q⟩)))
-      nat := fun {v w q' q} m θ φ => by
-        let f0φ : (RezkComp Z.toMultiSSet).obj v q :=
-          { toFun := fun u p => f.toFun u 0 (φ.toFun u p)
-            nat := fun {u u'} h p => by
-              rw [φ.nat h p]
-              exact f.nat h (SimplexMap.id 0) (φ.toFun u p) }
-        have h1 : f.toFun w 0 (((RezkComp X).map m θ φ).toFun w
-            (fun i => (SimplexMap.id (w i), fun _ => ⟨0, Nat.zero_lt_succ q'⟩))) =
-            f0φ.toFun w (fun i => (m i, fun _ => θ.toFun ⟨0, Nat.zero_lt_succ q'⟩)) := rfl
-        have h2 : Z.map m (f.toFun v 0 (φ.toFun v (fun i => (SimplexMap.id (v i), fun _ => ⟨0, Nat.zero_lt_succ q⟩)))) =
-            f0φ.toFun w (fun i => (m i, fun _ => ⟨0, Nat.zero_lt_succ q⟩)) :=
-          (f.nat m (SimplexMap.id 0) _).symm.trans (congrArg (f.toFun w 0) (φ.nat m _).symm)
-        change f.toFun w 0 (((RezkComp X).map m θ φ).toFun w _) = Z.map m _
-        rw [h1, h2]
-        exact complete_rezkPhi_indep_all Z hZ v q f0φ w _ _ (fun _ => rfl) }
-  refine ⟨inv, ?_, ?_⟩
-  · intro g
-    apply nFoldSSpaceHom_ext; intro v q φ
-    let θ0 : SimplexMap 0 q := constSimplexMap 0 q ⟨0, Nat.zero_lt_succ q⟩
-    have hgnat := g.nat (fun i => SimplexMap.id (v i)) θ0 φ
-    have hgnat' : g.toFun v 0 ((RezkComp X).map (fun i => SimplexMap.id (v i)) θ0 φ) = g.toFun v q φ :=
-      hgnat.trans (Z.toMultiSSet.map_id (g.toFun v q φ))
-    rw [← hgnat']
-    change g.toFun v 0 ((rezkEta X).toFun v 0 (φ.toFun v (fun i => (SimplexMap.id (v i), fun _ => ⟨0, Nat.zero_lt_succ q⟩)))) =
-      g.toFun v 0 ((RezkComp X).map (fun i => SimplexMap.id (v i)) θ0 φ)
-    congr 1
-    apply multiSSetHom_ext; intro w p
-    exact (φ.nat (fun i => (p i).1) (fun i => (SimplexMap.id (v i), fun _ => ⟨0, Nat.zero_lt_succ q⟩))).symm
+  refine ⟨invF X Z hc, ?_, ?_⟩
+  · intro G
+    apply NFoldSSpaceHom.ext'
+    intro v q φ
+    show G.toFun v 0 ((rezkEta X).toFun v 0 (φ.toFun v (basePt v q))) = G.toFun v q φ
+    have e := G.nat (fun j => SimplexMap.id (v j)) (vtxMap q) φ
+    have h : (RezkComp X).map (fun j => SimplexMap.id (v j)) (vtxMap q) φ =
+        (rezkEta X).toFun v 0 (φ.toFun v (basePt v q)) := by
+      apply MultiSSetHom.ext'
+      intro w p
+      show φ.toFun w _ = X.map (fun j => (p j).1) (φ.toFun v (basePt v q))
+      rw [← φ.nat]
+      rfl
+    rw [h] at e
+    rw [e]
+    exact Z.map_id _
   · intro f
-    apply nFoldSSpaceHom_ext; intro v q x
-    have hfnat := f.nat (fun i => SimplexMap.id (v i)) (degen0Map q) x
-    have h1 : f.toFun v q x = f.toFun v 0 x := by
-      have hx : (constSpace X).map (fun i => SimplexMap.id (v i)) (degen0Map q) x = x := X.map_id x
-      have hz : (constSpace Z.toMultiSSet).map (fun i => SimplexMap.id (v i)) (degen0Map q) (f.toFun v 0 x) = f.toFun v 0 x :=
-        Z.toMultiSSet.map_id (f.toFun v 0 x)
-      rw [hx, hz] at hfnat
-      exact hfnat
-    exact (congrArg (f.toFun v 0) (X.map_id x)).trans h1.symm
+    apply NFoldSSpaceHom.ext'
+    intro v q x
+    show f.toFun v 0 (X.map (fun j => SimplexMap.id (v j)) x) = f.toFun v q x
+    have e := f.nat (fun j => SimplexMap.id (v j)) (vtxMap q) x
+    change f.toFun v 0 (X.map (fun j => SimplexMap.id (v j)) x) =
+      Z.map (fun j => SimplexMap.id (v j)) (f.toFun v q x) at e
+    rw [e]
+    exact Z.map_id _
 
-/-! ### 7. Part 4: Completion Is Strictly NOT a Reedy / Levelwise Fibrant Replacement -/
+theorem part3 : ((∀ (n : Nat) (X : StrictNFoldSegalSet n),
+        (∀ i : Fin n, IsCompleteAtSpace (constSpace X.toMultiSSet) i) →
+        ∀ (v : Fin n → Nat) (q : Nat),
+          ∃ inv : (RezkComp X.toMultiSSet).obj v q → (constSpace X.toMultiSSet).obj v q,
+            (∀ x, inv ((rezkEta X.toMultiSSet).toFun v q x) = x) ∧
+            (∀ y, (rezkEta X.toMultiSSet).toFun v q (inv y) = y)) ∧
+     (∀ (n : Nat) (X : MultiSSet n) (Z : StrictNFoldSegalSet n),
+        (∀ i : Fin n, IsCompleteAtSpace (constSpace Z.toMultiSSet) i) →
+        ∃ inv : NFoldSSpaceHom n (constSpace X) (constSpace Z.toMultiSSet) →
+                NFoldSSpaceHom n (RezkComp X) (constSpace Z.toMultiSSet),
+          (∀ g, inv (NFoldSSpaceHom.comp g (rezkEta X)) = g) ∧
+          (∀ f, NFoldSSpaceHom.comp (inv f) (rezkEta X) = f))) :=
+  ⟨fun n X hc v q => part3a n X hc v q, fun n X Z hc => part3b n X Z hc⟩
 
-private theorem rezkComp_not_reedy_fibrant_replacement (n : Nat) (i₀ : Fin n) :
-    let E := walkingIsoInDir n i₀
-    let v0 : Fin n → Nat := fun _ => 0
-    (¬ ∀ y : (RezkComp E).obj v0 1,
-        ∃ x : (constSpace E).obj v0 1, (rezkEta E).toFun v0 1 x = y) ∧
-    ¬ IsSimpliciallyContractible (spaceAt (constSpace E) v0) ∧
-    IsSimpliciallyContractible (spaceAt (RezkComp E) v0) := by
-  intro E v0
-  refine ⟨?_, ?_, ?_⟩
-  · intro hsurj
-    let y : (RezkComp E).obj v0 1 :=
-      { toFun := fun _ p t => ((p i₀).2 t).val == 1
-        nat := fun _ _ => rfl }
-    rcases hsurj y with ⟨x, hx⟩
-    let w1 : Fin n → Nat := fun _ => 1
-    let p1 : (rezkPrism v0 1).obj w1 := fun _ => (degen0Map 1, fun t => t)
-    have hp := congrArg (fun (ψ : (RezkComp E).obj v0 1) => ψ.toFun w1 p1) hx
-    have h0 := congrArg (fun fn => fn ⟨0, Nat.zero_lt_succ 1⟩) hp
-    have h1 := congrArg (fun fn => fn ⟨1, Nat.lt_succ_self 1⟩) hp
-    exact Bool.false_ne_true (h0.symm.trans h1)
-  · intro hcontr
-    rcases hcontr with ⟨g, ⟨H⟩, _⟩
-    let A := spaceAt (constSpace E) v0
-    have hA : ∀ {q' q : Nat} (θ : SimplexMap q' q) (x : A.obj q),
-        A.map θ x = A.map (degen0Map q') (A.map (constSimplexMap 0 q ⟨0, Nat.zero_lt_succ q⟩) x) := by
-      intro q' q θ x; rfl
-    have heqF := homotopy_eq_of_const_target hA H (fun _ => false)
-    have heqT := homotopy_eq_of_const_target hA H (fun _ => true)
-    have h0 : false = true :=
-      congrArg (fun fn => fn ⟨0, Nat.zero_lt_one⟩) (heqF.symm.trans heqT)
-    exact Bool.false_ne_true h0
-  · let A := spaceAt (RezkComp E) v0
-    let f : SSetHom A pointSSet := { toFun := fun _ _ => (), nat := fun _ _ => rfl }
-    let g : SSetHom pointSSet A :=
-      { toFun := fun _ _ => { toFun := fun _ _ _ => false, nat := fun _ _ => rfl }
-        nat := fun _ _ => rfl }
-    refine ⟨g, ?_, ?_⟩
-    · refine ⟨{
-        homotopy := fun _ ε φ =>
-          { toFun := fun w p t => (φ.toFun w p t) && ((ε.toFun ((p i₀).2 t)).val == 1)
-            nat := fun h p => by
-              funext t
-              exact congrArg (fun b => b && ((ε.toFun ((p i₀).2 ((h i₀).toFun t))).val == 1))
-                (congrFun (φ.nat h p) t) }
-        nat := fun _ _ _ => rfl
-        at0 := fun _ _ => by
-          apply multiSSetHom_ext; intro w p; funext t
-          simp only [constDelta1, Bool.false_eq_true, ↓reduceIte]
-          exact Bool.and_false _
-        at1 := fun _ _ => by
-          apply multiSSetHom_ext; intro w p; funext t
-          simp only [constDelta1, ↓reduceIte, beq_self_eq_true, Bool.and_true]
-          rfl }⟩
-    · have hfg : SSetHom.comp f g = SSetHom.id pointSSet := by
-        apply sSetHom_ext; intro _ u; cases u; rfl
-      rw [hfg]
-      exact ⟨constHomotopy (SSetHom.id pointSSet)⟩
+/-! ## Part 1b, step 1: one-dimensional Segal algebra -/
 
-/-! ### 8. Final Assembly -/
+structure Seg1 (Y : SSet) where
+  inv : ∀ m : Nat, 2 ≤ m → (Fin m → Y.obj 1) → Y.obj m
+  spine : ∀ (m : Nat) (h : 2 ≤ m) (e : Fin m → Y.obj 1),
+    (∀ (k : Nat) (hk : k + 1 < m), Y.map face0Map (e ⟨k, by omega⟩) = Y.map face1Map (e ⟨k + 1, hk⟩)) →
+    ∀ k, Y.map (spineMap m k) (inv m h e) = e k
+  uniq : ∀ (m : Nat), 2 ≤ m → ∀ x x' : Y.obj m,
+    (∀ k, Y.map (spineMap m k) x = Y.map (spineMap m k) x') → x = x'
 
-theorem OMA.solution : type_of% @OMA.S_mo_80614.main :=
-  ⟨⟨fun _ X i => rezkComp_isCompleteAt X i,
-    fun _ X => ⟨rezkComp_isStrictNFoldSegalSpace X, fun i => rezkComp_isCompleteAt X.toMultiSSet i⟩⟩,
-   fun n i₀ => ⟨walkingIsoInDir_segal n i₀,
-     fun j hji => walkingIsoInDir_complete_other n i₀ j hji,
-     walkingIsoInDir_not_complete_self n i₀⟩,
-   ⟨fun _ X hcomp v q => complete_rezkEta_bijective X hcomp v q,
-    fun _ X Z hZ => rezkComp_universal_property X Z hZ⟩,
-   fun n i₀ => rezkComp_not_reedy_fibrant_replacement n i₀⟩
+/-- edge map [1] → [L] picking a ≤ b -/
+def emap (L : Nat) (a b : Nat) (hab : a ≤ b) (hb : b ≤ L) : SimplexMap 1 L where
+  toFun := fun t => if t.val = 0 then ⟨a, by omega⟩ else ⟨b, by omega⟩
+  mono := fun s t hst => by
+    have := s.isLt; have := t.isLt
+    by_cases h0 : s.val = 0 <;> by_cases h2 : t.val = 0 <;> simp [h0, h2] <;> omega
+
+/-- triangle map [2] → [L] picking a ≤ b ≤ c -/
+def tmap (L : Nat) (a b c : Nat) (hab : a ≤ b) (hbc : b ≤ c) (hc : c ≤ L) : SimplexMap 2 L where
+  toFun := fun t => if t.val = 0 then ⟨a, by omega⟩ else if t.val = 1 then ⟨b, by omega⟩ else ⟨c, by omega⟩
+  mono := fun s t hst => by
+    have := s.isLt; have := t.isLt
+    by_cases h0 : s.val = 0 <;> by_cases h1 : s.val = 1 <;>
+      by_cases h2 : t.val = 0 <;> by_cases h3 : t.val = 1 <;> simp [h0, h1, h2, h3] <;> omega
+
+theorem emap_val (L a b : Nat) (hab : a ≤ b) (hb : b ≤ L) (t : Fin 2) :
+    ((emap L a b hab hb).toFun t).val = if t.val = 0 then a else b := by
+  unfold emap; dsimp only; split <;> rfl
+
+theorem tmap_val (L a b c : Nat) (hab : a ≤ b) (hbc : b ≤ c) (hc : c ≤ L) (t : Fin 3) :
+    ((tmap L a b c hab hbc hc).toFun t).val = if t.val = 0 then a else if t.val = 1 then b else c := by
+  unfold tmap; dsimp only; split
+  · rfl
+  · split <;> rfl
+
+section
+variable {Y : SSet} (S : Seg1 Y)
+
+def Seg1.comp (e1 e2 : Y.obj 1) : Y.obj 1 :=
+  Y.map d1map (S.inv 2 (Nat.le_refl 2) (fun k => if k.val = 0 then e1 else e2))
+
+def dd0 {Y : SSet} (e : Y.obj 1) : Y.obj 0 := Y.map face0Map e
+def dd1 {Y : SSet} (e : Y.obj 1) : Y.obj 0 := Y.map face1Map e
+def ss0 {Y : SSet} (x : Y.obj 0) : Y.obj 1 := Y.map (degen0Map 1) x
+
+theorem map_congr' {Y : SSet} {m k : Nat} {f g : SimplexMap m k} (h : ∀ t, (f.toFun t).val = (g.toFun t).val)
+    (x : Y.obj k) : Y.map f x = Y.map g x := by
+  rw [SimplexMap.ext' h]
+
+theorem map_map {Y : SSet} {a b c : Nat} (f : SimplexMap b c) (g : SimplexMap a b) (x : Y.obj c) :
+    Y.map g (Y.map f x) = Y.map (SimplexMap.comp f g) x := (Y.map_comp f g x).symm
+
+/-- any 2-simplex realizes the composite of its spine -/
+theorem Seg1.tri (τ : Y.obj 2) :
+    S.comp (Y.map (spineMap 2 ⟨0, by omega⟩) τ) (Y.map (spineMap 2 ⟨1, by omega⟩) τ) = Y.map d1map τ := by
+  unfold Seg1.comp
+  congr 1
+  apply S.uniq 2 (Nat.le_refl 2)
+  intro k
+  rw [S.spine]
+  · have := k.isLt
+    by_cases h : k.val = 0
+    · simp only [h, if_true]; exact congrArg (fun k => Y.map (spineMap 2 k) τ) (Fin.ext h.symm)
+    · have h1 : k.val = 1 := by omega
+      simp only [h, if_false]; exact congrArg (fun k => Y.map (spineMap 2 k) τ) (Fin.ext h1.symm)
+  · intro k hk
+    have : k = 0 := by omega
+    subst this
+    show Y.map face0Map (Y.map (spineMap 2 ⟨0, by omega⟩) τ) =
+      Y.map face1Map (Y.map (spineMap 2 ⟨1, by omega⟩) τ)
+    rw [map_map, map_map]
+    apply map_congr'
+    intro t
+    simp [SimplexMap.comp, spineMap, face0Map, face1Map]
+
+end
+
+section
+variable {Y : SSet} (S : Seg1 Y)
+
+theorem Seg1.tri_gen {L : Nat} (x : Y.obj L) (a b c : Nat) (hab : a ≤ b) (hbc : b ≤ c) (hc : c ≤ L) :
+    S.comp (Y.map (emap L a b hab (by omega)) x) (Y.map (emap L b c hbc hc) x) =
+      Y.map (emap L a c (by omega) hc) x := by
+  have h := S.tri (Y.map (tmap L a b c hab hbc hc) x)
+  rw [map_map, map_map, map_map] at h
+  have e1 : SimplexMap.comp (tmap L a b c hab hbc hc) (spineMap 2 ⟨0, by omega⟩) =
+      emap L a b hab (by omega) := SimplexMap.ext' fun t => by
+    simp only [SimplexMap.comp]; rw [tmap_val, emap_val, spine_val]
+    rcases fin2_cases t with ht | ht <;> simp [ht]
+  have e2 : SimplexMap.comp (tmap L a b c hab hbc hc) (spineMap 2 ⟨1, by omega⟩) =
+      emap L b c hbc hc := SimplexMap.ext' fun t => by
+    simp only [SimplexMap.comp]; rw [tmap_val, emap_val, spine_val]
+    rcases fin2_cases t with ht | ht <;> simp [ht]
+  have e3 : SimplexMap.comp (tmap L a b c hab hbc hc) d1map = emap L a c (by omega) hc :=
+    SimplexMap.ext' fun t => by
+      simp only [SimplexMap.comp]; rw [tmap_val, emap_val, d1map_val]
+      rcases fin2_cases t with ht | ht <;> simp [ht]
+  rw [e1, e2, e3] at h
+  exact h
+
+theorem emap_id1 : emap 1 0 1 (by omega) (by omega) = SimplexMap.id 1 :=
+  SimplexMap.ext' fun t => by
+    rw [emap_val]; rcases fin2_cases t with ht | ht <;> simp [ht, SimplexMap.id]
+
+theorem Seg1.unitL (e : Y.obj 1) : S.comp (ss0 (dd1 e)) e = e := by
+  have h := S.tri_gen e 0 0 1 (by omega) (by omega) (by omega)
+  have e1 : emap 1 0 0 (by omega) (by omega) =
+      SimplexMap.comp face1Map (degen0Map 1) := SimplexMap.ext' fun t => by
+    rw [emap_val]; rcases fin2_cases t with ht | ht <;> simp [ht, SimplexMap.comp, face1Map]
+  rw [e1, emap_id1, Y.map_id, Y.map_comp] at h
+  exact h
+
+theorem Seg1.unitR (e : Y.obj 1) : S.comp e (ss0 (dd0 e)) = e := by
+  have h := S.tri_gen e 0 1 1 (by omega) (by omega) (by omega)
+  have e1 : emap 1 1 1 (by omega) (by omega) =
+      SimplexMap.comp face0Map (degen0Map 1) := SimplexMap.ext' fun t => by
+    rw [emap_val]; rcases fin2_cases t with ht | ht <;> simp [ht, SimplexMap.comp, face0Map]
+  rw [e1, emap_id1, Y.map_id, Y.map_comp] at h
+  exact h
+
+theorem Seg1.unitR' (e : Y.obj 1) (p : Y.obj 0) (h : dd0 e = p) : S.comp e (ss0 p) = e := by
+  rw [← h]; exact S.unitR e
+
+theorem Seg1.spine_emap {L : Nat} (h : 2 ≤ L) (e : Fin L → Y.obj 1)
+    (hc : ∀ (k : Nat) (hk : k + 1 < L), Y.map face0Map (e ⟨k, by omega⟩) = Y.map face1Map (e ⟨k + 1, hk⟩))
+    (k : Nat) (hk : k < L) :
+    Y.map (emap L k (k + 1) (by omega) (by omega)) (S.inv L h e) = e ⟨k, hk⟩ := by
+  rw [← S.spine L h e hc ⟨k, hk⟩]
+  apply map_congr'
+  intro t
+  rw [emap_val, spine_val]
+  rcases fin2_cases t with ht | ht <;> simp [ht]
+
+def trip {α : Type} (a b c : α) : Fin 3 → α := fun k => if k.val = 0 then a else if k.val = 1 then b else c
+
+theorem Seg1.assoc (e1 e2 e3 : Y.obj 1) (h12 : dd0 e1 = dd1 e2) (h23 : dd0 e2 = dd1 e3) :
+    S.comp (S.comp e1 e2) e3 = S.comp e1 (S.comp e2 e3) := by
+  have hc : ∀ (k : Nat) (hk : k + 1 < 3), Y.map face0Map (trip e1 e2 e3 ⟨k, by omega⟩) =
+      Y.map face1Map (trip e1 e2 e3 ⟨k + 1, hk⟩) := by
+    intro k hk
+    have : k = 0 ∨ k = 1 := by omega
+    rcases this with h | h <;> subst h
+    · exact h12
+    · exact h23
+  let θ := S.inv 3 (by omega) (trip e1 e2 e3)
+  have s0 : Y.map (emap 3 0 1 (by omega) (by omega)) θ = e1 := S.spine_emap _ _ hc 0 (by omega)
+  have s1 : Y.map (emap 3 1 2 (by omega) (by omega)) θ = e2 := S.spine_emap _ _ hc 1 (by omega)
+  have s2 : Y.map (emap 3 2 3 (by omega) (by omega)) θ = e3 := S.spine_emap _ _ hc 2 (by omega)
+  rw [← s0, ← s1, ← s2, S.tri_gen θ 0 1 2 (by omega) (by omega) (by omega),
+    S.tri_gen θ 0 2 3 (by omega) (by omega) (by omega),
+    S.tri_gen θ 1 2 3 (by omega) (by omega) (by omega),
+    S.tri_gen θ 0 1 3 (by omega) (by omega) (by omega)]
+
+theorem Seg1.comp_dd1 (e1 e2 : Y.obj 1) (h12 : dd0 e1 = dd1 e2) : dd1 (S.comp e1 e2) = dd1 e1 := by
+  have hc : ∀ (k : Nat) (hk : k + 1 < 2), Y.map face0Map ((fun k : Fin 2 => if k.val = 0 then e1 else e2) ⟨k, by omega⟩) =
+      Y.map face1Map ((fun k : Fin 2 => if k.val = 0 then e1 else e2) ⟨k + 1, hk⟩) := by
+    intro k hk
+    have : k = 0 := by omega
+    subst this; exact h12
+  have s0 : Y.map (emap 2 0 1 (by omega) (by omega)) (S.inv 2 (Nat.le_refl 2) (fun k : Fin 2 => if k.val = 0 then e1 else e2)) = e1 := S.spine_emap (L := 2) (by omega) (fun k : Fin 2 => if k.val = 0 then e1 else e2) hc 0 (by omega)
+  unfold Seg1.comp dd1
+  conv => rhs; rw [← s0]
+  rw [map_map, map_map]
+  apply map_congr'
+  intro t
+  have : t.val = 0 := by have := t.isLt; omega
+  simp [SimplexMap.comp, face1Map, d1map, emap]
+
+theorem Seg1.comp_dd0 (e1 e2 : Y.obj 1) (h12 : dd0 e1 = dd1 e2) : dd0 (S.comp e1 e2) = dd0 e2 := by
+  have hc : ∀ (k : Nat) (hk : k + 1 < 2), Y.map face0Map ((fun k : Fin 2 => if k.val = 0 then e1 else e2) ⟨k, by omega⟩) =
+      Y.map face1Map ((fun k : Fin 2 => if k.val = 0 then e1 else e2) ⟨k + 1, hk⟩) := by
+    intro k hk
+    have : k = 0 := by omega
+    subst this; exact h12
+  have s1 : Y.map (emap 2 1 2 (by omega) (by omega)) (S.inv 2 (Nat.le_refl 2) (fun k : Fin 2 => if k.val = 0 then e1 else e2)) = e2 := S.spine_emap (L := 2) (by omega) (fun k : Fin 2 => if k.val = 0 then e1 else e2) hc 1 (by omega)
+  unfold Seg1.comp dd0
+  conv => rhs; rw [← s1]
+  rw [map_map, map_map]
+  apply map_congr'
+  intro t
+  have : t.val = 0 := by have := t.isLt; omega
+  simp [SimplexMap.comp, face0Map, d1map, emap]
+
+end
+
+/-! ## Part 1b, step 2: simplices determined by edges; natural families -/
+
+theorem emap00 : emap 0 0 0 (by omega) (by omega) = degen0Map 1 :=
+  SimplexMap.ext' fun t => by rw [emap_val]; rcases fin2_cases t with ht | ht <;> simp [ht, degen0Map]
+
+theorem comp_face1_degen : SimplexMap.comp (degen0Map 1) face1Map = SimplexMap.id 0 :=
+  SimplexMap.ext' fun t => by have := t.isLt; simp [SimplexMap.comp, degen0Map, SimplexMap.id]
+
+theorem Seg1.det {Y : SSet} (S : Seg1 Y) (m : Nat) (x x' : Y.obj m)
+    (h : ∀ (u u' : Nat) (h1 : u ≤ u') (h2 : u' ≤ m),
+      Y.map (emap m u u' h1 h2) x = Y.map (emap m u u' h1 h2) x') : x = x' := by
+  match m, x, x', h with
+  | 0, x, x', h =>
+    have e := congrArg (Y.map face1Map) (h 0 0 (by omega) (by omega))
+    rw [emap00, map_map, map_map, comp_face1_degen, Y.map_id, Y.map_id] at e
+    exact e
+  | 1, x, x', h =>
+    have e := h 0 1 (by omega) (by omega)
+    rw [emap_id1, Y.map_id, Y.map_id] at e
+    exact e
+  | m + 2, x, x', h =>
+    apply S.uniq (m + 2) (by omega)
+    intro k
+    have e := h k.val (k.val + 1) (by omega) (by have := k.isLt; omega)
+    have : spineMap (m + 2) k = emap (m + 2) k.val (k.val + 1) (by omega) (by have := k.isLt; omega) :=
+      SimplexMap.ext' fun t => by rw [spine_val, emap_val]; rcases fin2_cases t with ht | ht <;> simp [ht]
+    rw [this]
+    exact e
+
+abbrev Ps (N q m : Nat) : Type := SimplexMap m N × (Fin (m + 1) → Fin (q + 1))
+
+def Ps.pull {N q m m' : Nat} (f : SimplexMap m' m) (σ : Ps N q m) : Ps N q m' :=
+  (SimplexMap.comp σ.1 f, fun t => σ.2 (f.toFun t))
+
+theorem Ps.ext' {N q m : Nat} {σ τ : Ps N q m} (h1 : ∀ t, (σ.1.toFun t).val = (τ.1.toFun t).val)
+    (h2 : ∀ t, (σ.2 t).val = (τ.2 t).val) : σ = τ := by
+  have a : σ.1 = τ.1 := SimplexMap.ext' h1
+  have b : σ.2 = τ.2 := funext fun t => Fin.ext (h2 t)
+  show (σ.1, σ.2) = (τ.1, τ.2)
+  rw [a, b]
+
+structure NatFam (Y : SSet) (N q : Nat) where
+  F : ∀ m, Ps N q m → Y.obj m
+  nat : ∀ {m m' : Nat} (f : SimplexMap m' m) (σ : Ps N q m), F m' (Ps.pull f σ) = Y.map f (F m σ)
+
+/-- the 1-simplex of P from (a,x) to (b,y) -/
+def pedge {N q : Nat} (a b : Fin (N + 1)) (hab : a.val ≤ b.val) (x y : Fin (q + 1)) : Ps N q 1 :=
+  (smk2 a b hab, pr2 x y)
+
+/-- natural families agreeing on all 1-simplices agree everywhere -/
+theorem NatFam.eq_of_one {Y : SSet} (S : Seg1 Y) {N q : Nat} (F G : NatFam Y N q)
+    (h : ∀ σ, F.F 1 σ = G.F 1 σ) : ∀ m σ, F.F m σ = G.F m σ := by
+  intro m σ
+  apply S.det
+  intro u u' h1 h2
+  rw [← F.nat, ← G.nat, h]
+
+theorem NatFam.eq_of_short {Y : SSet} (S : Seg1 Y) {N q : Nat} (F G : NatFam Y N q)
+    (h : ∀ σ : Ps N q 1, (σ.1.toFun ⟨1, by omega⟩).val ≤ (σ.1.toFun ⟨0, by omega⟩).val + 1 →
+      F.F 1 σ = G.F 1 σ) : ∀ σ, F.F 1 σ = G.F 1 σ := by
+  have key : ∀ d (σ : Ps N q 1),
+      (σ.1.toFun ⟨1, by omega⟩).val ≤ (σ.1.toFun ⟨0, by omega⟩).val + d → F.F 1 σ = G.F 1 σ := by
+    intro d
+    induction d with
+    | zero => intro σ hσ; exact h σ (by omega)
+    | succ d ih =>
+      intro σ hσ
+      by_cases hs : (σ.1.toFun ⟨1, by omega⟩).val ≤ (σ.1.toFun ⟨0, by omega⟩).val + 1
+      · exact h σ hs
+      have hm := σ.1.mono ⟨0, by omega⟩ ⟨1, by omega⟩ (by simp)
+      let a := σ.1.toFun ⟨0, by omega⟩
+      let b := σ.1.toFun ⟨1, by omega⟩
+      let c : Fin (N + 1) := ⟨b.val - 1, by have := b.isLt; omega⟩
+      let τ : Ps N q 2 := (smk3 a c b (by show a.val ≤ b.val - 1; omega) (by show b.val - 1 ≤ b.val; omega),
+        tri3 (σ.2 ⟨0, by omega⟩) (σ.2 ⟨1, by omega⟩) (σ.2 ⟨1, by omega⟩))
+      have e2 : F.F 2 τ = G.F 2 τ := by
+        apply S.uniq 2 (Nat.le_refl 2)
+        intro k
+        rw [← F.nat, ← G.nat]
+        apply ih
+        have := k.isLt
+        simp only [Ps.pull, SimplexMap.comp, τ]
+        rw [smk3_at _ _ _ _ _ _ (k.val + 1) (by rw [spine_val]),
+          smk3_at _ _ _ _ _ _ (k.val + 0) (by rw [spine_val])]
+        by_cases k0 : k.val = 0
+        · rw [k0]
+          show b.val - 1 ≤ a.val + d
+          omega
+        · have k1 : k.val = 1 := by omega
+          rw [k1]
+          show b.val ≤ (b.val - 1) + d
+          omega
+      have eσ : Ps.pull d1map τ = σ := by
+        apply Ps.ext'
+        · intro t
+          simp only [Ps.pull, SimplexMap.comp, τ]
+          rcases fin2_cases t with ht | ht
+          · rw [smk3_at _ _ _ _ _ _ 0 (by rw [d1map_val, ht]; rfl)]
+            exact congrArg (fun s => (σ.1.toFun s).val) (Fin.ext ht.symm)
+          · rw [smk3_at _ _ _ _ _ _ 2 (by rw [d1map_val, ht]; rfl)]
+            exact congrArg (fun s => (σ.1.toFun s).val) (Fin.ext ht.symm)
+        · intro t
+          simp only [Ps.pull, τ]
+          rcases fin2_cases t with ht | ht
+          · rw [tri3_at _ _ _ _ 0 (by rw [d1map_val, ht]; rfl)]
+            exact congrArg (fun s => (σ.2 s).val) (Fin.ext ht.symm)
+          · rw [tri3_at _ _ _ _ 2 (by rw [d1map_val, ht]; rfl)]
+            exact congrArg (fun s => (σ.2 s).val) (Fin.ext ht.symm)
+      rw [← eσ, F.nat, G.nat, e2]
+  intro σ
+  exact key (σ.1.toFun ⟨1, by omega⟩).val σ (by omega)
+
+/-! ## Part 1b, step 3: extension from functorial edge data -/
+
+section Ext
+variable {Y : SSet} (S : Seg1 Y) {N q : Nat} (pt : Fin (N + 1) → Fin (q + 1) → Y.obj 0)
+  (e : (a b : Fin (N + 1)) → a.val ≤ b.val → Fin (q + 1) → Fin (q + 1) → Y.obj 1)
+
+def extF : ∀ m, Ps N q m → Y.obj m
+  | 0, σ => pt (σ.1.toFun ⟨0, by omega⟩) (σ.2 ⟨0, by omega⟩)
+  | 1, σ => e (σ.1.toFun ⟨0, by omega⟩) (σ.1.toFun ⟨1, by omega⟩)
+      (σ.1.mono ⟨0, by omega⟩ ⟨1, by omega⟩ (by simp)) (σ.2 ⟨0, by omega⟩) (σ.2 ⟨1, by omega⟩)
+  | m + 1 + 1, σ => S.inv (m + 1 + 1) (by omega) (fun k => e (σ.1.toFun ⟨k.val, by omega⟩)
+      (σ.1.toFun ⟨k.val + 1, by omega⟩) (σ.1.mono _ _ (by simp))
+      (σ.2 ⟨k.val, by omega⟩) (σ.2 ⟨k.val + 1, by omega⟩))
+
+variable (hd1 : ∀ a b h x y, dd1 (e a b h x y) = pt a x)
+  (hd0 : ∀ a b h x y, dd0 (e a b h x y) = pt b y)
+  (hdeg : ∀ a x, e a a (Nat.le_refl _) x x = ss0 (pt a x))
+  (hcomp : ∀ (a b c : Fin (N + 1)) (hab : a.val ≤ b.val) (hbc : b.val ≤ c.val) x y z,
+    e a c (Nat.le_trans hab hbc) x z = S.comp (e a b hab x y) (e b c hbc y z))
+
+include hd1 hd0 hdeg hcomp in
+theorem extF_edge (m : Nat) (σ : Ps N q m) (u u' : Nat) (h1 : u ≤ u') (h2 : u' ≤ m) :
+    Y.map (emap m u u' h1 h2) (extF S pt e m σ) =
+      e (σ.1.toFun ⟨u, by omega⟩) (σ.1.toFun ⟨u', by omega⟩) (σ.1.mono _ _ (by simp; omega))
+        (σ.2 ⟨u, by omega⟩) (σ.2 ⟨u', by omega⟩) := by
+  cases m with
+  | zero =>
+    have hu : u = 0 := by omega
+    have hu' : u' = 0 := by omega
+    subst hu; subst hu'
+    rw [emap00]
+    exact (hdeg _ _).symm
+  | succ m =>
+  cases m with
+  | zero =>
+    have : (u = 0 ∧ u' = 0) ∨ (u = 0 ∧ u' = 1) ∨ (u = 1 ∧ u' = 1) := by omega
+    rcases this with ⟨hu, hu'⟩ | ⟨hu, hu'⟩ | ⟨hu, hu'⟩ <;> subst hu <;> subst hu'
+    · have : emap 1 0 0 (by omega) (by omega) = SimplexMap.comp face1Map (degen0Map 1) :=
+        SimplexMap.ext' fun t => by
+          rw [emap_val]; rcases fin2_cases t with ht | ht <;> simp [ht, SimplexMap.comp, face1Map]
+      rw [this, Y.map_comp]
+      show ss0 (dd1 (e _ _ _ _ _)) = _
+      rw [hd1, hdeg]
+    · rw [emap_id1, Y.map_id]; rfl
+    · have : emap 1 1 1 (by omega) (by omega) = SimplexMap.comp face0Map (degen0Map 1) :=
+        SimplexMap.ext' fun t => by
+          rw [emap_val]; rcases fin2_cases t with ht | ht <;> simp [ht, SimplexMap.comp, face0Map]
+      rw [this, Y.map_comp]
+      show ss0 (dd0 (e _ _ _ _ _)) = _
+      rw [hd0, hdeg]
+  | succ m =>
+    let E : Fin (m + 1 + 1) → Y.obj 1 := fun k => e (σ.1.toFun ⟨k.val, by omega⟩)
+          (σ.1.toFun ⟨k.val + 1, by omega⟩) (σ.1.mono _ _ (by simp))
+          (σ.2 ⟨k.val, by omega⟩) (σ.2 ⟨k.val + 1, by omega⟩)
+    have hc : ∀ (k : Nat) (hk : k + 1 < m + 1 + 1),
+        Y.map face0Map (E ⟨k, by omega⟩) = Y.map face1Map (E ⟨k + 1, hk⟩) := by
+      intro k hk
+      show dd0 _ = dd1 _
+      rw [hd0, hd1]
+    have key : ∀ d (p1 p2 : Nat) (g1 : p1 ≤ p2) (g2 : p2 ≤ m + 1 + 1), p2 = p1 + d →
+        Y.map (emap (m + 1 + 1) p1 p2 g1 g2) (extF S pt e (m + 1 + 1) σ) =
+        e (σ.1.toFun ⟨p1, by omega⟩) (σ.1.toFun ⟨p2, by omega⟩) (σ.1.mono _ _ (by simp; omega))
+          (σ.2 ⟨p1, by omega⟩) (σ.2 ⟨p2, by omega⟩) := by
+      intro d
+      induction d with
+      | zero =>
+        intro p1 p2 g1 g2 hd
+        have hd' : p2 = p1 := by omega
+        subst hd'
+        by_cases hu : p2 < m + 1 + 1
+        · have : emap (m + 1 + 1) p2 p2 g1 g2 =
+              SimplexMap.comp (emap (m + 1 + 1) p2 (p2 + 1) (by omega) (by omega))
+                (SimplexMap.comp face1Map (degen0Map 1)) :=
+            SimplexMap.ext' fun t => by
+              rw [emap_val]; simp only [SimplexMap.comp]; rw [emap_val]
+              rcases fin2_cases t with ht | ht <;> simp [ht, face1Map, degen0Map]
+          rw [this, Y.map_comp, Y.map_comp]
+          show ss0 (dd1 (Y.map (emap (m + 1 + 1) p2 (p2 + 1) _ _) (S.inv (m + 1 + 1) _ _))) = _
+          rw [S.spine_emap (L := m + 1 + 1) (by omega) E hc p2 hu, hd1, hdeg]
+        · obtain ⟨r, rfl⟩ : ∃ r, p2 = r + 1 := ⟨p2 - 1, by omega⟩
+          have : emap (m + 1 + 1) (r + 1) (r + 1) g1 g2 =
+              SimplexMap.comp (emap (m + 1 + 1) r (r + 1) (by omega) (by omega))
+                (SimplexMap.comp face0Map (degen0Map 1)) :=
+            SimplexMap.ext' fun t => by
+              rw [emap_val]; simp only [SimplexMap.comp]; rw [emap_val]
+              rcases fin2_cases t with ht | ht <;> simp [ht, face0Map, degen0Map]
+          rw [this, Y.map_comp, Y.map_comp]
+          show ss0 (dd0 (Y.map (emap (m + 1 + 1) r (r + 1) _ _) (S.inv (m + 1 + 1) _ _))) = _
+          rw [S.spine_emap (L := m + 1 + 1) (by omega) E hc r (by omega), hd0, hdeg]
+      | succ d ih =>
+        intro p1 p2 g1 g2 hd
+        obtain ⟨r, rfl⟩ : ∃ r, p2 = r + 1 := ⟨p2 - 1, by omega⟩
+        by_cases d0 : d = 0
+        · subst d0
+          have hd' : r = p1 := by omega
+          subst hd'
+          exact S.spine_emap (L := m + 1 + 1) (by omega) E hc r (by omega)
+        · have rr := S.tri_gen (extF S pt e (m + 1 + 1) σ) p1 r (r + 1) (by omega) (by omega) g2
+          have hsp : Y.map (emap (m + 1 + 1) r (r + 1) (by omega) g2) (extF S pt e (m + 1 + 1) σ) =
+              E ⟨r, by omega⟩ := S.spine_emap (L := m + 1 + 1) (by omega) E hc r (by omega)
+          rw [← rr, ih p1 r (by omega) (by omega) (by omega), hsp]
+          exact (hcomp _ _ _ _ _ _ _ _).symm
+    exact key (u' - u) u u' h1 h2 (by omega)
+
+include hd1 hd0 hdeg hcomp in
+theorem extF_nat {m m' : Nat} (f : SimplexMap m' m) (σ : Ps N q m) :
+    extF S pt e m' (Ps.pull f σ) = Y.map f (extF S pt e m σ) := by
+  apply S.det
+  intro u u' h1 h2
+  rw [extF_edge S pt e hd1 hd0 hdeg hcomp, map_map]
+  have hm := f.mono ⟨u, by omega⟩ ⟨u', by omega⟩ (by simp; omega)
+  have : SimplexMap.comp f (emap m' u u' h1 h2) =
+      emap m (f.toFun ⟨u, by omega⟩).val (f.toFun ⟨u', by omega⟩).val hm
+        (by have := (f.toFun ⟨u', by omega⟩).isLt; omega) :=
+    SimplexMap.ext' fun t => by
+      simp only [SimplexMap.comp]
+      rw [emap_val]
+      rcases fin2_cases t with ht | ht
+      · have : (emap m' u u' h1 h2).toFun t = ⟨u, by omega⟩ := Fin.ext (by rw [emap_val]; simp [ht])
+        rw [this]; simp [ht]
+      · have : (emap m' u u' h1 h2).toFun t = ⟨u', by omega⟩ := Fin.ext (by rw [emap_val]; simp [ht])
+        rw [this]; simp [ht]
+  rw [this, extF_edge S pt e hd1 hd0 hdeg hcomp]
+  rfl
+
+include hd1 hd0 hdeg hcomp in
+def extNat : NatFam Y N q where
+  F := extF S pt e
+  nat := fun f σ => extF_nat S pt e hd1 hd0 hdeg hcomp f σ
+end Ext
+
+/-! ## Part 1b, step 4: edge data on [N] x I[q] from spine pieces -/
+
+section Glue
+variable {Y : SSet} (S : Seg1 Y) {N q : Nat} (hN : 2 ≤ N) (G : Fin N → NatFam Y 1 q)
+  (hG : ∀ (k : Nat) (hk : k + 1 < N) (m : Nat) (s : Fin (m + 1) → Fin (q + 1)),
+    (G ⟨k, by omega⟩).F m (cmap m (1 : Fin 2), s) = (G ⟨k + 1, hk⟩).F m (cmap m (0 : Fin 2), s))
+
+def cv (a : Fin (N + 1)) (m : Nat) (s : Fin (m + 1) → Fin (q + 1)) : Y.obj m :=
+  if h : a.val < N then (G ⟨a.val, h⟩).F m (cmap m (0 : Fin 2), s)
+  else (G ⟨N - 1, by omega⟩).F m (cmap m (1 : Fin 2), s)
+
+theorem cv_left (k : Nat) (hk : k < N) (m : Nat) (s : Fin (m + 1) → Fin (q + 1)) :
+    cv hN G ⟨k, by omega⟩ m s = (G ⟨k, hk⟩).F m (cmap m (0 : Fin 2), s) := by
+  unfold cv; rw [dif_pos hk]
+
+include hG in
+theorem cv_right (k : Nat) (hk : k < N) (m : Nat) (s : Fin (m + 1) → Fin (q + 1)) :
+    cv hN G ⟨k + 1, by omega⟩ m s = (G ⟨k, hk⟩).F m (cmap m (1 : Fin 2), s) := by
+  unfold cv
+  by_cases h : k + 1 < N
+  · rw [dif_pos h]; exact (hG k h m s).symm
+  · rw [dif_neg h]
+    have : N - 1 = k := by omega
+    subst this; rfl
+
+theorem cv_nat (a : Fin (N + 1)) {m m' : Nat} (f : SimplexMap m' m) (s : Fin (m + 1) → Fin (q + 1)) :
+    cv hN G a m' (fun t => s (f.toFun t)) = Y.map f (cv hN G a m s) := by
+  unfold cv
+  split
+  · rw [← (G _).nat]; rfl
+  · rw [← (G _).nat]; rfl
+
+def gvtx (a : Fin (N + 1)) (x : Fin (q + 1)) : Y.obj 0 := cv hN G a 0 (fun _ => x)
+def gV (a : Fin (N + 1)) (x y : Fin (q + 1)) : Y.obj 1 := cv hN G a 1 (pr2 x y)
+
+def gZ (y : Fin (q + 1)) : Y.obj N :=
+  S.inv N hN (fun k => (G k).F 1 (SimplexMap.id 1, pr2 y y))
+
+def gR (y : Fin (q + 1)) (a b : Fin (N + 1)) (h : a.val ≤ b.val) : Y.obj 1 :=
+  Y.map (emap N a.val b.val h (by have := b.isLt; omega)) (gZ S hN G y)
+
+def gE (a b : Fin (N + 1)) (h : a.val ≤ b.val) (x y : Fin (q + 1)) : Y.obj 1 :=
+  S.comp (gV hN G a x y) (gR S hN G y a b h)
+
+theorem pull_cmap {m m' : Nat} (f : SimplexMap m' m) (c : Fin 2) (s : Fin (m + 1) → Fin (q + 1)) :
+    Ps.pull f ((cmap m c : SimplexMap m 1), s) = (cmap m' c, fun t => s (f.toFun t)) := rfl
+
+theorem gV_dd1 (a : Fin (N + 1)) (x y : Fin (q + 1)) : dd1 (gV hN G a x y) = gvtx hN G a x := by
+  unfold dd1 gV gvtx
+  rw [← cv_nat]; rfl
+
+theorem gV_dd0 (a : Fin (N + 1)) (x y : Fin (q + 1)) : dd0 (gV hN G a x y) = gvtx hN G a y := by
+  unfold dd0 gV gvtx
+  rw [← cv_nat]; rfl
+
+theorem gV_deg (a : Fin (N + 1)) (x : Fin (q + 1)) : gV hN G a x x = ss0 (gvtx hN G a x) := by
+  unfold gV gvtx ss0
+  rw [← cv_nat]
+  congr 1
+  funext t
+  rcases fin2_cases t with ht | ht <;> simp [pr2, ht]
+
+include hG in
+theorem gZ_spine (y : Fin (q + 1)) (k : Nat) (hk : k < N) :
+    Y.map (emap N k (k + 1) (by omega) (by omega)) (gZ S hN G y) =
+      (G ⟨k, hk⟩).F 1 (SimplexMap.id 1, pr2 y y) := by
+  apply S.spine_emap (L := N) hN (fun k => (G k).F 1 (SimplexMap.id 1, pr2 y y))
+  intro j hj
+  rw [← (G _).nat, ← (G _).nat]
+  have := hG j hj 0 (fun _ => y)
+  exact this
+
+include hG in
+theorem gZ_vtx (y : Fin (q + 1)) (a : Fin (N + 1)) (g : SimplexMap 0 N)
+    (hg : (g.toFun ⟨0, by omega⟩).val = a.val) : Y.map g (gZ S hN G y) = gvtx hN G a y := by
+  have ha := a.isLt
+  by_cases h : a.val < N
+  · have e : g = SimplexMap.comp (emap N a.val (a.val + 1) (by omega) (by omega)) face1Map :=
+      SimplexMap.ext' fun t => by
+        have : t = ⟨0, by omega⟩ := Fin.ext (by have := t.isLt; omega)
+        subst this
+        simp only [SimplexMap.comp]; rw [emap_val, hg]; simp [face1Map]
+    rw [e, Y.map_comp, gZ_spine S hN G hG y a.val h]
+    unfold gvtx
+    rw [cv_left hN G a.val h]
+    rw [← (G _).nat]
+    congr 1
+  · have e : g = SimplexMap.comp (emap N (N - 1) N (by omega) (by omega)) face0Map :=
+      SimplexMap.ext' fun t => by
+        have : t = ⟨0, by omega⟩ := Fin.ext (by have := t.isLt; omega)
+        subst this
+        simp only [SimplexMap.comp]; rw [emap_val, hg]; simp [face0Map]; omega
+    have hN1 : N - 1 + 1 = N := by omega
+    have hs := gZ_spine S hN G hG y (N - 1) (by omega)
+    rw [e, Y.map_comp]
+    have e2 : emap N (N - 1) N (by omega) (by omega) = emap N (N - 1) (N - 1 + 1) (by omega) (by omega) :=
+      SimplexMap.ext' fun t => by rw [emap_val, emap_val, hN1]
+    rw [e2, hs]
+    have key : ∀ a' : Fin (N + 1), a' = ⟨N - 1 + 1, by omega⟩ →
+        Y.map face0Map ((G ⟨N - 1, by omega⟩).F 1 (SimplexMap.id 1, pr2 y y)) = gvtx hN G a' y := by
+      intro a' ha'
+      subst ha'
+      unfold gvtx
+      rw [cv_right hN G hG (N - 1) (by omega)]
+      rw [← (G _).nat]
+      congr 1
+    exact key a (Fin.ext (by simp; omega))
+
+include hG in
+theorem gR_dd1 (y : Fin (q + 1)) (a b : Fin (N + 1)) (h : a.val ≤ b.val) :
+    dd1 (gR S hN G y a b h) = gvtx hN G a y := by
+  unfold dd1 gR
+  rw [map_map]
+  apply gZ_vtx S hN G hG
+  simp only [SimplexMap.comp]; rw [emap_val]; simp [face1Map]
+
+include hG in
+theorem gR_dd0 (y : Fin (q + 1)) (a b : Fin (N + 1)) (h : a.val ≤ b.val) :
+    dd0 (gR S hN G y a b h) = gvtx hN G b y := by
+  unfold dd0 gR
+  rw [map_map]
+  apply gZ_vtx S hN G hG
+  simp only [SimplexMap.comp]; rw [emap_val]; simp [face0Map]
+
+theorem cv_congr (a : Fin (N + 1)) (m : Nat) (s s' : Fin (m + 1) → Fin (q + 1)) (h : ∀ t, s t = s' t) :
+    cv hN G a m s = cv hN G a m s' := by
+  rw [funext h]
+
+theorem GF_congr (k : Fin N) {m : Nat} (σ τ : Ps 1 q m) (h1 : ∀ t, (σ.1.toFun t).val = (τ.1.toFun t).val)
+    (h2 : ∀ t, (σ.2 t).val = (τ.2 t).val) : (G k).F m σ = (G k).F m τ := by
+  rw [Ps.ext' h1 h2]
+
+theorem gVC (a : Fin (N + 1)) (x y z : Fin (q + 1)) :
+    S.comp (gV hN G a x y) (gV hN G a y z) = gV hN G a x z := by
+  have h := S.tri (cv hN G a 2 (tri3 x y z))
+  rw [← cv_nat, ← cv_nat, ← cv_nat] at h
+  have c1 : cv hN G a 1 (fun t => tri3 x y z ((spineMap 2 ⟨0, by omega⟩).toFun t)) = cv hN G a 1 (pr2 x y) := by
+    apply cv_congr; intro t; rcases fin2_cases t with ht | ht
+    · rw [tri3_at _ _ _ _ 0 (by rw [spine_val, ht]), pr2_at _ _ _ 0 ht]; rfl
+    · rw [tri3_at _ _ _ _ 1 (by rw [spine_val, ht]), pr2_at _ _ _ 1 ht]; rfl
+  have c2 : cv hN G a 1 (fun t => tri3 x y z ((spineMap 2 ⟨1, by omega⟩).toFun t)) = cv hN G a 1 (pr2 y z) := by
+    apply cv_congr; intro t; rcases fin2_cases t with ht | ht
+    · rw [tri3_at _ _ _ _ 1 (by rw [spine_val, ht]), pr2_at _ _ _ 0 ht]; rfl
+    · rw [tri3_at _ _ _ _ 2 (by rw [spine_val, ht]), pr2_at _ _ _ 1 ht]; rfl
+  have c3 : cv hN G a 1 (fun t => tri3 x y z (d1map.toFun t)) = cv hN G a 1 (pr2 x z) := by
+    apply cv_congr; intro t; rcases fin2_cases t with ht | ht
+    · rw [tri3_at _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), pr2_at _ _ _ 0 ht]; rfl
+    · rw [tri3_at _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), pr2_at _ _ _ 1 ht]; rfl
+  rw [c1, c2, c3] at h
+  exact h
+
+theorem gRC (y : Fin (q + 1)) (a b c : Fin (N + 1)) (hab : a.val ≤ b.val) (hbc : b.val ≤ c.val) :
+    S.comp (gR S hN G y a b hab) (gR S hN G y b c hbc) = gR S hN G y a c (Nat.le_trans hab hbc) :=
+  S.tri_gen (gZ S hN G y) a.val b.val c.val hab hbc (by have := c.isLt; omega)
+
+include hG in
+theorem gUSQ (y z : Fin (q + 1)) (k : Nat) (hk : k < N) :
+    S.comp (gR S hN G y ⟨k, by omega⟩ ⟨k + 1, by omega⟩ (by simp)) (gV hN G ⟨k + 1, by omega⟩ y z) =
+    S.comp (gV hN G ⟨k, by omega⟩ y z) (gR S hN G z ⟨k, by omega⟩ ⟨k + 1, by omega⟩ (by simp)) := by
+  unfold gR gV
+  rw [gZ_spine S hN G hG y k hk, gZ_spine S hN G hG z k hk, cv_right hN G hG k hk, cv_left hN G k hk]
+  let P1 : Ps 1 q 2 := (smk3 (0 : Fin 2) 1 1 (by simp) (by simp), tri3 y y z)
+  let P2 : Ps 1 q 2 := (smk3 (0 : Fin 2) 0 1 (by simp) (by simp), tri3 y z z)
+  have t1 := S.tri ((G ⟨k, hk⟩).F 2 P1)
+  have t2 := S.tri ((G ⟨k, hk⟩).F 2 P2)
+  rw [← (G _).nat, ← (G _).nat, ← (G _).nat] at t1 t2
+  have d12 : (G ⟨k, hk⟩).F 1 (Ps.pull d1map P1) = (G ⟨k, hk⟩).F 1 (Ps.pull d1map P2) := by
+    apply GF_congr
+    · intro t; simp only [Ps.pull, SimplexMap.comp, P1, P2]
+      rcases fin2_cases t with ht | ht
+      · rw [smk3_at _ _ _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), smk3_at _ _ _ _ _ _ 0 (by rw [d1map_val, ht]; rfl)]; try rfl
+      · rw [smk3_at _ _ _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), smk3_at _ _ _ _ _ _ 2 (by rw [d1map_val, ht]; rfl)]; try rfl
+    · intro t; simp only [Ps.pull, P1, P2]
+      rcases fin2_cases t with ht | ht
+      · rw [tri3_at _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), tri3_at _ _ _ _ 0 (by rw [d1map_val, ht]; rfl)]; try rfl
+      · rw [tri3_at _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), tri3_at _ _ _ _ 2 (by rw [d1map_val, ht]; rfl)]; try rfl
+  rw [d12] at t1
+  rw [← t2] at t1
+  have g1 : (G ⟨k, hk⟩).F 1 (SimplexMap.id 1, pr2 y y) = (G ⟨k, hk⟩).F 1 (Ps.pull (spineMap 2 ⟨0, by omega⟩) P1) := by
+    apply GF_congr
+    · intro t; simp only [Ps.pull, SimplexMap.comp, P1]
+      rcases fin2_cases t with ht | ht
+      · rw [smk3_at _ _ _ _ _ _ 0 (by rw [spine_val, ht])]; simp [SimplexMap.id, ht]; try rfl
+      · rw [smk3_at _ _ _ _ _ _ 1 (by rw [spine_val, ht])]; simp [SimplexMap.id, ht]; try rfl
+    · intro t; simp only [Ps.pull, P1]
+      rcases fin2_cases t with ht | ht
+      · rw [tri3_at _ _ _ _ 0 (by rw [spine_val, ht]), pr2_at _ _ _ 0 ht]; rfl
+      · rw [tri3_at _ _ _ _ 1 (by rw [spine_val, ht]), pr2_at _ _ _ 1 ht]; rfl
+  have g2 : (G ⟨k, hk⟩).F 1 (cmap 1 (1 : Fin 2), pr2 y z) = (G ⟨k, hk⟩).F 1 (Ps.pull (spineMap 2 ⟨1, by omega⟩) P1) := by
+    apply GF_congr
+    · intro t; simp only [Ps.pull, SimplexMap.comp, P1, cmap]
+      rcases fin2_cases t with ht | ht
+      · rw [smk3_at _ _ _ _ _ _ 1 (by rw [spine_val, ht])]; rfl
+      · rw [smk3_at _ _ _ _ _ _ 2 (by rw [spine_val, ht])]; rfl
+    · intro t; simp only [Ps.pull, P1]
+      rcases fin2_cases t with ht | ht
+      · rw [tri3_at _ _ _ _ 1 (by rw [spine_val, ht]), pr2_at _ _ _ 0 ht]; rfl
+      · rw [tri3_at _ _ _ _ 2 (by rw [spine_val, ht]), pr2_at _ _ _ 1 ht]; rfl
+  have g3 : (G ⟨k, hk⟩).F 1 (cmap 1 (0 : Fin 2), pr2 y z) = (G ⟨k, hk⟩).F 1 (Ps.pull (spineMap 2 ⟨0, by omega⟩) P2) := by
+    apply GF_congr
+    · intro t; simp only [Ps.pull, SimplexMap.comp, P2, cmap]
+      rcases fin2_cases t with ht | ht
+      · rw [smk3_at _ _ _ _ _ _ 0 (by rw [spine_val, ht])]; rfl
+      · rw [smk3_at _ _ _ _ _ _ 1 (by rw [spine_val, ht])]; rfl
+    · intro t; simp only [Ps.pull, P2]
+      rcases fin2_cases t with ht | ht
+      · rw [tri3_at _ _ _ _ 0 (by rw [spine_val, ht]), pr2_at _ _ _ 0 ht]; rfl
+      · rw [tri3_at _ _ _ _ 1 (by rw [spine_val, ht]), pr2_at _ _ _ 1 ht]; rfl
+  have g4 : (G ⟨k, hk⟩).F 1 (SimplexMap.id 1, pr2 z z) = (G ⟨k, hk⟩).F 1 (Ps.pull (spineMap 2 ⟨1, by omega⟩) P2) := by
+    apply GF_congr
+    · intro t; simp only [Ps.pull, SimplexMap.comp, P2]
+      rcases fin2_cases t with ht | ht
+      · rw [smk3_at _ _ _ _ _ _ 1 (by rw [spine_val, ht])]; simp [SimplexMap.id, ht]; try rfl
+      · rw [smk3_at _ _ _ _ _ _ 2 (by rw [spine_val, ht])]; simp [SimplexMap.id, ht]; try rfl
+    · intro t; simp only [Ps.pull, P2]
+      rcases fin2_cases t with ht | ht
+      · rw [tri3_at _ _ _ _ 1 (by rw [spine_val, ht]), pr2_at _ _ _ 0 ht]; rfl
+      · rw [tri3_at _ _ _ _ 2 (by rw [spine_val, ht]), pr2_at _ _ _ 1 ht]; rfl
+  rw [g1, g2, g3, g4]
+  exact t1
+
+theorem dd1_ss0' {Y : SSet} (p : Y.obj 0) : dd1 (ss0 p) = p := by
+  unfold dd1 ss0; rw [map_map, comp_face1_degen, Y.map_id]
+
+theorem comp_face0_degen : SimplexMap.comp (degen0Map 1) face0Map = SimplexMap.id 0 :=
+  SimplexMap.ext' fun t => by have := t.isLt; simp [SimplexMap.comp, degen0Map, SimplexMap.id]
+
+theorem dd0_ss0' {Y : SSet} (p : Y.obj 0) : dd0 (ss0 p) = p := by
+  unfold dd0 ss0; rw [map_map, comp_face0_degen, Y.map_id]
+
+include hG in
+theorem gR_deg (y : Fin (q + 1)) (a : Fin (N + 1)) :
+    gR S hN G y a a (Nat.le_refl _) = ss0 (gvtx hN G a y) := by
+  unfold gR ss0
+  have : emap N a.val a.val (Nat.le_refl _) (by have := a.isLt; omega) =
+      SimplexMap.comp (cmap 0 a) (degen0Map 1) :=
+    SimplexMap.ext' fun t => by rw [emap_val]; split <;> rfl
+  rw [this, Y.map_comp, gZ_vtx S hN G hG y a (cmap 0 a) rfl]
+
+include hG in
+theorem gUSQ' (y z : Fin (q + 1)) (a b : Fin (N + 1)) (hab : b.val = a.val + 1) (h : a.val ≤ b.val) :
+    S.comp (gR S hN G y a b h) (gV hN G b y z) = S.comp (gV hN G a y z) (gR S hN G z a b h) := by
+  obtain ⟨av, ha⟩ := a
+  obtain ⟨bv, hb⟩ := b
+  simp only at hab
+  subst hab
+  exact gUSQ S hN G hG y z av (by omega)
+
+include hG in
+theorem gINT (y z : Fin (q + 1)) : ∀ (d : Nat) (a b : Fin (N + 1)) (h : a.val ≤ b.val), b.val = a.val + d →
+    S.comp (gR S hN G y a b h) (gV hN G b y z) = S.comp (gV hN G a y z) (gR S hN G z a b h) := by
+  intro d
+  induction d with
+  | zero =>
+    intro a b h hd
+    have e : b = a := Fin.ext (by omega)
+    subst e
+    rw [gR_deg S hN G hG, gR_deg S hN G hG, ← gV_dd1 hN G b y z, S.unitL,
+      ← gV_dd0 hN G b y z, S.unitR]
+  | succ d ih =>
+    intro a b h hd
+    let b' : Fin (N + 1) := ⟨b.val - 1, by have := b.isLt; omega⟩
+    have h1 : a.val ≤ b'.val := by show a.val ≤ b.val - 1; omega
+    have h2 : b'.val ≤ b.val := by show b.val - 1 ≤ b.val; omega
+    have hb : b.val = b'.val + 1 := by show b.val = b.val - 1 + 1; omega
+    have cRV : ∀ (u : Fin (q + 1)) (a b : Fin (N + 1)) (h : a.val ≤ b.val) (w : Fin (q + 1)),
+        dd0 (gR S hN G u a b h) = dd1 (gV hN G b u w) := by
+      intro u a b h w; rw [gR_dd0 S hN G hG, gV_dd1]
+    have cVR : ∀ (u w : Fin (q + 1)) (a b : Fin (N + 1)) (h : a.val ≤ b.val),
+        dd0 (gV hN G a u w) = dd1 (gR S hN G w a b h) := by
+      intro u w a b h; rw [gR_dd1 S hN G hG, gV_dd0]
+    have cRR : ∀ (u : Fin (q + 1)) (a b c : Fin (N + 1)) (h : a.val ≤ b.val) (h' : b.val ≤ c.val),
+        dd0 (gR S hN G u a b h) = dd1 (gR S hN G u b c h') := by
+      intro u a b c h h'; rw [gR_dd1 S hN G hG, gR_dd0 S hN G hG]
+    rw [← gRC S hN G y a b' b h1 h2, S.assoc _ _ _ (cRR _ _ _ _ _ _) (cRV _ _ _ _ _),
+      gUSQ' S hN G hG y z b' b hb h2, ← S.assoc _ _ _ (cRV _ _ _ _ _) (cVR _ _ _ _ _),
+      ih a b' h1 (by show b.val - 1 = a.val + d; omega),
+      S.assoc _ _ _ (cVR _ _ _ _ _) (cRR _ _ _ _ _ _), gRC]
+
+include hG in
+theorem gE_dd1 (a b : Fin (N + 1)) (h : a.val ≤ b.val) (x y : Fin (q + 1)) :
+    dd1 (gE S hN G a b h x y) = gvtx hN G a x := by
+  unfold gE
+  rw [S.comp_dd1 _ _ (by rw [gV_dd0, gR_dd1 S hN G hG]), gV_dd1]
+
+include hG in
+theorem gE_dd0 (a b : Fin (N + 1)) (h : a.val ≤ b.val) (x y : Fin (q + 1)) :
+    dd0 (gE S hN G a b h x y) = gvtx hN G b y := by
+  unfold gE
+  rw [S.comp_dd0 _ _ (by rw [gV_dd0, gR_dd1 S hN G hG]), gR_dd0 S hN G hG]
+
+include hG in
+theorem gE_deg (a : Fin (N + 1)) (x : Fin (q + 1)) :
+    gE S hN G a a (Nat.le_refl _) x x = ss0 (gvtx hN G a x) := by
+  unfold gE
+  rw [gV_deg, gR_deg S hN G hG]
+  have := S.unitL (ss0 (gvtx hN G a x))
+  rw [dd1_ss0'] at this
+  exact this
+
+include hG in
+theorem gE_comp (a b c : Fin (N + 1)) (hab : a.val ≤ b.val) (hbc : b.val ≤ c.val) (x y z : Fin (q + 1)) :
+    gE S hN G a c (Nat.le_trans hab hbc) x z = S.comp (gE S hN G a b hab x y) (gE S hN G b c hbc y z) := by
+  unfold gE
+  have cVR : ∀ (u w : Fin (q + 1)) (a b : Fin (N + 1)) (h : a.val ≤ b.val),
+      dd0 (gV hN G a u w) = dd1 (gR S hN G w a b h) := by
+    intro u w a b h; rw [gR_dd1 S hN G hG, gV_dd0]
+  have cRV : ∀ (u : Fin (q + 1)) (a b : Fin (N + 1)) (h : a.val ≤ b.val) (w : Fin (q + 1)),
+      dd0 (gR S hN G u a b h) = dd1 (gV hN G b u w) := by
+    intro u a b h w; rw [gR_dd0 S hN G hG, gV_dd1]
+  have cRR : ∀ (u : Fin (q + 1)) (a b c : Fin (N + 1)) (h : a.val ≤ b.val) (h' : b.val ≤ c.val),
+      dd0 (gR S hN G u a b h) = dd1 (gR S hN G u b c h') := by
+    intro u a b c h h'; rw [gR_dd1 S hN G hG, gR_dd0 S hN G hG]
+  have cVV : ∀ (a : Fin (N + 1)) (u w r : Fin (q + 1)), dd0 (gV hN G a u w) = dd1 (gV hN G a w r) := by
+    intro a u w r; rw [gV_dd0, gV_dd1]
+  rw [S.assoc _ _ _ (cVR _ _ _ _ _) (by rw [S.comp_dd1 _ _ (cVR _ _ _ _ _)]; exact cRV _ _ _ _ _),
+    ← S.assoc _ _ _ (cRV _ _ _ _ _) (cVR _ _ _ _ _),
+    gINT S hN G hG y z (b.val - a.val) a b hab (by omega),
+    S.assoc _ _ _ (cVR _ _ _ _ _) (cRR _ _ _ _ _ _),
+    ← S.assoc _ _ _ (cVV _ _ _ _) (by rw [S.comp_dd1 _ _ (cRR _ _ _ _ _ _)]; exact cVR _ _ _ _ _),
+    gVC, gRC]
+
+include hG in
+def gNat : NatFam Y N q :=
+  extNat S (gvtx hN G) (gE S hN G) (gE_dd1 S hN G hG) (gE_dd0 S hN G hG) (gE_deg S hN G hG)
+    (gE_comp S hN G hG)
+
+def pushk (k : Fin N) {m : Nat} (τ : Ps 1 q m) : Ps N q m :=
+  (SimplexMap.comp (emap N k.val (k.val + 1) (by omega) (by omega)) τ.1, τ.2)
+
+theorem gE_congr (a b a' b' : Fin (N + 1)) (h : a.val ≤ b.val) (h' : a'.val ≤ b'.val)
+    (ha : a.val = a'.val) (hb : b.val = b'.val) (x y : Fin (q + 1)) :
+    gE S hN G a b h x y = gE S hN G a' b' h' x y := by
+  have e1 := Fin.ext ha
+  have e2 := Fin.ext hb
+  subst e1; subst e2; rfl
+
+include hG in
+theorem gSpine1 (k : Fin N) (σ : Ps 1 q 1) :
+    (gNat S hN G hG).F 1 (pushk k σ) = (G k).F 1 σ := by
+  show gE S hN G _ _ _ _ _ = _
+  have hm := σ.1.mono ⟨0, by omega⟩ ⟨1, by omega⟩ (by simp)
+  have v0 := (σ.1.toFun ⟨0, by omega⟩).isLt
+  have v1 := (σ.1.toFun ⟨1, by omega⟩).isLt
+  have hk := k.isLt
+  have pv : ∀ t, ((pushk k σ).1.toFun t).val = k.val + (σ.1.toFun t).val := by
+    intro t
+    show ((emap N k.val (k.val + 1) (by omega) (by omega)).toFun (σ.1.toFun t)).val = _
+    rw [emap_val]
+    have := (σ.1.toFun t).isLt
+    split <;> omega
+  have case : ((σ.1.toFun ⟨0, by omega⟩).val = 0 ∧ (σ.1.toFun ⟨1, by omega⟩).val = 0) ∨
+      ((σ.1.toFun ⟨0, by omega⟩).val = 0 ∧ (σ.1.toFun ⟨1, by omega⟩).val = 1) ∨
+      ((σ.1.toFun ⟨0, by omega⟩).val = 1 ∧ (σ.1.toFun ⟨1, by omega⟩).val = 1) := by
+    omega
+  have eσ : ∀ (c0 c1 : Fin 2) (hc : c0.val ≤ c1.val), (σ.1.toFun ⟨0, by omega⟩).val = c0.val →
+      (σ.1.toFun ⟨1, by omega⟩).val = c1.val →
+      σ = (smk2 c0 c1 hc, pr2 (σ.2 ⟨0, by omega⟩) (σ.2 ⟨1, by omega⟩)) := by
+    intro c0 c1 hc h0 h1
+    apply Ps.ext'
+    · intro t; rcases fin2_cases t with ht | ht
+      · rw [smk2_at _ _ _ _ 0 ht]; show _ = c0.val; rw [← h0]; exact congrArg (fun s => (σ.1.toFun s).val) (Fin.ext ht)
+      · rw [smk2_at _ _ _ _ 1 ht]; show _ = c1.val; rw [← h1]; exact congrArg (fun s => (σ.1.toFun s).val) (Fin.ext ht)
+    · intro t; rcases fin2_cases t with ht | ht
+      · show _ = (pr2 _ _ t).val; rw [pr2_at _ _ _ 0 ht]; exact congrArg (fun s => (σ.2 s).val) (Fin.ext ht)
+      · show _ = (pr2 _ _ t).val; rw [pr2_at _ _ _ 1 ht]; exact congrArg (fun s => (σ.2 s).val) (Fin.ext ht)
+  have p0 := pv ⟨0, by omega⟩
+  have p1 := pv ⟨1, by omega⟩
+  rcases case with ⟨c0, c1⟩ | ⟨c0, c1⟩ | ⟨c0, c1⟩
+  · -- vertical edge at column k
+    rw [gE_congr S hN G _ _ ⟨k.val, by omega⟩ ⟨k.val, by omega⟩ _ (Nat.le_refl _) (by rw [p0, c0]; rfl)
+      (by rw [p1, c1]; rfl)]
+    unfold gE
+    rw [gR_deg S hN G hG, S.unitR' _ _ (gV_dd0 hN G _ _ _)]
+    unfold gV
+    rw [cv_left hN G k.val k.isLt]
+    conv => rhs; rw [eσ 0 0 (Nat.le_refl _) c0 c1]
+    apply GF_congr
+    · intro t; show _ = ((smk2 (0 : Fin 2) 0 (Nat.le_refl _)).toFun t).val
+      rcases fin2_cases t with ht | ht
+      · rw [smk2_at _ _ _ _ 0 ht]; rfl
+      · rw [smk2_at _ _ _ _ 1 ht]; rfl
+    · intro t; rfl
+  · -- the spine edge
+    rw [gE_congr S hN G _ _ ⟨k.val, by omega⟩ ⟨k.val + 1, by omega⟩ _ (by simp) (by rw [p0, c0]; rfl)
+      (by rw [p1, c1])]
+    unfold gE gR gV
+    rw [gZ_spine S hN G hG _ k.val k.isLt, cv_left hN G k.val k.isLt]
+    show S.comp ((G ⟨k.val, k.isLt⟩).F 1 (cmap 1 (0 : Fin 2), pr2 (σ.2 ⟨0, by omega⟩) (σ.2 ⟨1, by omega⟩)))
+      ((G ⟨k.val, k.isLt⟩).F 1 (SimplexMap.id 1, pr2 (σ.2 ⟨1, by omega⟩) (σ.2 ⟨1, by omega⟩))) = (G k).F 1 σ
+    let P : Ps 1 q 2 := (smk3 (0 : Fin 2) 0 1 (by simp) (by simp),
+      tri3 (σ.2 ⟨0, by omega⟩) (σ.2 ⟨1, by omega⟩) (σ.2 ⟨1, by omega⟩))
+    have t1 := S.tri ((G ⟨k.val, k.isLt⟩).F 2 P)
+    rw [← (G _).nat, ← (G _).nat, ← (G _).nat] at t1
+    have g1 : (G ⟨k.val, k.isLt⟩).F 1 (cmap 1 (0 : Fin 2), pr2 (σ.2 ⟨0, by omega⟩) (σ.2 ⟨1, by omega⟩)) =
+        (G ⟨k.val, k.isLt⟩).F 1 (Ps.pull (spineMap 2 ⟨0, by omega⟩) P) := by
+      apply GF_congr
+      · intro t; simp only [Ps.pull, SimplexMap.comp, P, cmap]
+        rcases fin2_cases t with ht | ht
+        · rw [smk3_at _ _ _ _ _ _ 0 (by rw [spine_val, ht])]; rfl
+        · rw [smk3_at _ _ _ _ _ _ 1 (by rw [spine_val, ht])]; rfl
+      · intro t; simp only [Ps.pull, P]
+        rcases fin2_cases t with ht | ht
+        · rw [tri3_at _ _ _ _ 0 (by rw [spine_val, ht]), pr2_at _ _ _ 0 ht]; rfl
+        · rw [tri3_at _ _ _ _ 1 (by rw [spine_val, ht]), pr2_at _ _ _ 1 ht]; rfl
+    have g2 : (G ⟨k.val, k.isLt⟩).F 1 (SimplexMap.id 1, pr2 (σ.2 ⟨1, by omega⟩) (σ.2 ⟨1, by omega⟩)) =
+        (G ⟨k.val, k.isLt⟩).F 1 (Ps.pull (spineMap 2 ⟨1, by omega⟩) P) := by
+      apply GF_congr
+      · intro t; simp only [Ps.pull, SimplexMap.comp, P]
+        rcases fin2_cases t with ht | ht
+        · rw [smk3_at _ _ _ _ _ _ 1 (by rw [spine_val, ht])]; simp [SimplexMap.id, ht]
+        · rw [smk3_at _ _ _ _ _ _ 2 (by rw [spine_val, ht])]; simp [SimplexMap.id, ht]
+      · intro t; simp only [Ps.pull, P]
+        rcases fin2_cases t with ht | ht
+        · rw [tri3_at _ _ _ _ 1 (by rw [spine_val, ht]), pr2_at _ _ _ 0 ht]; rfl
+        · rw [tri3_at _ _ _ _ 2 (by rw [spine_val, ht]), pr2_at _ _ _ 1 ht]; rfl
+    have g3 : (G ⟨k.val, k.isLt⟩).F 1 (Ps.pull d1map P) =
+        (G k).F 1 (smk2 (0 : Fin 2) 1 (by simp), pr2 (σ.2 ⟨0, by omega⟩) (σ.2 ⟨1, by omega⟩)) := by
+      apply GF_congr
+      · intro t; simp only [Ps.pull, SimplexMap.comp, P]
+        rcases fin2_cases t with ht | ht
+        · rw [smk3_at _ _ _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), smk2_at _ _ _ _ 0 ht]; rfl
+        · rw [smk3_at _ _ _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), smk2_at _ _ _ _ 1 ht]; rfl
+      · intro t; simp only [Ps.pull, P]
+        rcases fin2_cases t with ht | ht
+        · rw [tri3_at _ _ _ _ 0 (by rw [d1map_val, ht]; rfl), pr2_at _ _ _ 0 ht]; rfl
+        · rw [tri3_at _ _ _ _ 2 (by rw [d1map_val, ht]; rfl), pr2_at _ _ _ 1 ht]; rfl
+    rw [g1, g2, t1, g3, ← eσ 0 1 (by simp) c0 c1]
+  · -- vertical edge at column k+1
+    rw [gE_congr S hN G _ _ ⟨k.val + 1, by omega⟩ ⟨k.val + 1, by omega⟩ _ (Nat.le_refl _) (by rw [p0, c0])
+      (by rw [p1, c1])]
+    unfold gE
+    rw [gR_deg S hN G hG, S.unitR' _ _ (gV_dd0 hN G _ _ _)]
+    unfold gV
+    rw [cv_right hN G hG k.val k.isLt]
+    conv => rhs; rw [eσ 1 1 (Nat.le_refl _) c0 c1]
+    apply GF_congr
+    · intro t; show _ = ((smk2 (1 : Fin 2) 1 (Nat.le_refl _)).toFun t).val
+      rcases fin2_cases t with ht | ht
+      · rw [smk2_at _ _ _ _ 0 ht]; rfl
+      · rw [smk2_at _ _ _ _ 1 ht]; rfl
+    · intro t; rfl
+
+include hG in
+theorem gSpine (k : Fin N) (m : Nat) (τ : Ps 1 q m) :
+    (gNat S hN G hG).F m (pushk k τ) = (G k).F m τ := by
+  let Fk : NatFam Y 1 q :=
+    { F := fun m τ => (gNat S hN G hG).F m (pushk k τ)
+      nat := fun f τ => (gNat S hN G hG).nat f (pushk k τ) }
+  exact NatFam.eq_of_one S Fk (G k) (fun σ => gSpine1 S hN G hG k σ) m τ
+
+include hG in
+theorem gUniq (F' : NatFam Y N q) (hF : ∀ (k : Fin N) (m : Nat) (τ : Ps 1 q m), F'.F m (pushk k τ) = (G k).F m τ) :
+    ∀ m σ, F'.F m σ = (gNat S hN G hG).F m σ := by
+  apply NatFam.eq_of_one S
+  apply NatFam.eq_of_short S
+  intro σ hσ
+  have hm := σ.1.mono ⟨0, by omega⟩ ⟨1, by omega⟩ (by simp)
+  have va := (σ.1.toFun ⟨0, by omega⟩).isLt
+  have vb := (σ.1.toFun ⟨1, by omega⟩).isLt
+  have key : ∀ (k : Fin N) (c0 c1 : Fin 2) (hc : c0.val ≤ c1.val),
+      (σ.1.toFun ⟨0, by omega⟩).val = k.val + c0.val → (σ.1.toFun ⟨1, by omega⟩).val = k.val + c1.val →
+      F'.F 1 σ = (gNat S hN G hG).F 1 σ := by
+    intro k c0 c1 hc h0 h1
+    have e : σ = pushk k (smk2 c0 c1 hc, σ.2) := by
+      apply Ps.ext'
+      · intro t
+        show _ = ((emap N k.val (k.val + 1) (by omega) (by omega)).toFun ((smk2 c0 c1 hc).toFun t)).val
+        rw [emap_val]
+        rcases fin2_cases t with ht | ht
+        · rw [smk2_at _ _ _ _ 0 ht]
+          have : (σ.1.toFun t).val = k.val + c0.val := by rw [← h0]; exact congrArg (fun s => (σ.1.toFun s).val) (Fin.ext ht)
+          have := c0.isLt
+          show _ = if (if 0 = 0 then c0 else c1).val = 0 then k.val else k.val + 1
+          simp only []
+          by_cases hc0 : c0.val = 0 <;> simp only [hc0, if_true, if_false] <;> omega
+        · rw [smk2_at _ _ _ _ 1 ht]
+          have : (σ.1.toFun t).val = k.val + c1.val := by rw [← h1]; exact congrArg (fun s => (σ.1.toFun s).val) (Fin.ext ht)
+          have := c1.isLt
+          show _ = if (if 1 = 0 then c0 else c1).val = 0 then k.val else k.val + 1
+          simp only [Nat.one_ne_zero, if_false]
+          by_cases hc1 : c1.val = 0 <;> simp only [hc1, if_true, if_false] <;> omega
+      · intro t; rfl
+    rw [e, hF, gSpine S hN G hG]
+  by_cases ha : (σ.1.toFun ⟨0, by omega⟩).val < N
+  · by_cases hb : (σ.1.toFun ⟨1, by omega⟩).val = (σ.1.toFun ⟨0, by omega⟩).val
+    · exact key ⟨_, ha⟩ ⟨0, by omega⟩ ⟨0, by omega⟩ (Nat.le_refl _) (by dsimp only; omega) (by dsimp only; omega)
+    · exact key ⟨_, ha⟩ ⟨0, by omega⟩ ⟨1, by omega⟩ (by dsimp only; omega) (by dsimp only; omega) (by dsimp only; omega)
+  · exact key ⟨N - 1, by omega⟩ ⟨1, by omega⟩ ⟨1, by omega⟩ (Nat.le_refl _) (by dsimp only; omega) (by dsimp only; omega)
+
+end Glue
+
+/-! ## Part 1b, step 5: the context simplicial set and its Segal structure -/
+
+theorem MSmm {n : Nat} (X : MultiSSet n) {a b c : Fin n → Nat} (F : ∀ j, SimplexMap (b j) (a j))
+    (G : ∀ j, SimplexMap (c j) (b j)) (H : ∀ j, SimplexMap (c j) (a j))
+    (h : ∀ j t, ((F j).toFun ((G j).toFun t)).val = ((H j).toFun t).val) (x : X.obj a) :
+    X.map G (X.map F x) = X.map H x := by
+  rw [← X.map_comp]
+  congr 1
+  funext j
+  exact SimplexMap.ext' (h j)
+
+theorem MSmm2 {n : Nat} (X : MultiSSet n) {a b b' c : Fin n → Nat} (F : ∀ j, SimplexMap (b j) (a j))
+    (G : ∀ j, SimplexMap (c j) (b j)) (F' : ∀ j, SimplexMap (b' j) (a j)) (G' : ∀ j, SimplexMap (c j) (b' j))
+    (h : ∀ j t, ((F j).toFun ((G j).toFun t)).val = ((F' j).toFun ((G' j).toFun t)).val) (x : X.obj a) :
+    X.map G (X.map F x) = X.map G' (X.map F' x) := by
+  rw [← X.map_comp, ← X.map_comp]
+  congr 1
+  funext j
+  exact SimplexMap.ext' (h j)
+
+theorem MSid {n : Nat} (X : MultiSSet n) {a : Fin n → Nat} (F : ∀ j, SimplexMap (a j) (a j))
+    (h : ∀ j t, ((F j).toFun t).val = t.val) (x : X.obj a) : X.map F x = x := by
+  have : F = fun j => SimplexMap.id (a j) := funext fun j => SimplexMap.ext' (h j)
+  rw [this, X.map_id]
+
+theorem MScongr {n : Nat} (X : MultiSSet n) {a b : Fin n → Nat} (F G : ∀ j, SimplexMap (b j) (a j))
+    (h : ∀ j t, ((F j).toFun t).val = ((G j).toFun t).val) (x : X.obj a) : X.map F x = X.map G x := by
+  have : F = G := funext fun j => SimplexMap.ext' (h j)
+  rw [this]
+
+/-- identity-valued multi-map between pointwise equal multi-indices -/
+def castMM {n : Nat} (a b : Fin n → Nat) (h : ∀ j, a j = b j) : ∀ j, SimplexMap (a j) (b j) := fun j =>
+  { toFun := fun t => ⟨t.val, by have := t.isLt; have := h j; omega⟩
+    mono := fun _ _ hh => hh }
+
+theorem sdb_val {n : Nat} (w : Fin n → Nat) (i j : Fin n) {k m : Nat} (f : SimplexMap k m)
+    (t : Fin (updateDim w i k j + 1)) :
+    ((singleDirMapBetween w i f j).toFun t).val =
+      if h : j = i then (f.toFun ⟨t.val, ud_lt_self h t⟩).val else t.val := by
+  by_cases h : j = i
+  · subst h; rw [dif_pos rfl, sdb_val_self]
+  · rw [dif_neg h, sdb_val_ne _ _ _ _ h]
+
+def ctxY {n : Nat} (X : MultiSSet n) (w : Fin n → Nat) (i : Fin n) : SSet where
+  obj := fun m => X.obj (updateDim w i m)
+  map := fun f x => X.map (singleDirMapBetween w i f) x
+  map_id := fun x => by
+    apply MSid
+    intro j t
+    rw [sdb_val]; split
+    · rfl
+    · rfl
+  map_comp := fun f g x => by
+    rw [MSmm]
+    intro j t
+    by_cases h : j = i
+    · subst h
+      rw [sdb_val_self _ _ _ _ (ud_lt_self rfl _)]
+      conv => rhs; rw [sdb_val_self _ _ _ _ (ud_lt_self rfl t)]
+      show _ = (f.toFun (g.toFun _)).val
+      apply congrArg (fun s => (f.toFun s).val)
+      apply Fin.ext
+      rw [sdb_val_self _ _ _ _ (ud_lt_self rfl t)]
+    · rw [sdb_val_ne _ _ _ _ h, sdb_val_ne _ _ _ _ h, sdb_val_ne _ _ _ _ h]
+
+theorem ud_ud {n : Nat} (w : Fin n → Nat) (i : Fin n) (m k : Nat) :
+    ∀ j, updateDim (updateDim w i m) i k j = updateDim w i k j := by
+  intro j
+  by_cases h : j = i
+  · subst h; rw [updateDim_self, updateDim_self]
+  · rw [updateDim_ne _ _ _ _ h, updateDim_ne _ _ _ _ h, updateDim_ne _ _ _ _ h]
+
+theorem ud_m {n : Nat} (w : Fin n → Nat) (i : Fin n) (m : Nat) : updateDim w i m i = m := updateDim_self w i m
+
+/-- value lemma for spine maps from a base (direction i) -/
+theorem sdf_sp_val {n : Nat} (u : Fin n → Nat) (i j : Fin n) (k : Fin (u i))
+    (t : Fin (updateDim u i 1 j + 1)) :
+    ((singleDirMapFrom u i (spineMap (u i) k) j).toFun t).val = if j = i then k.val + t.val else t.val := by
+  by_cases h : j = i
+  · subst h; rw [if_pos rfl, sdf_val_self _ _ _ _ (ud_lt_self rfl t), spine_val]
+  · rw [if_neg h, sdf_val_ne _ _ _ _ h]
+
+theorem sdb_sp_val {n : Nat} (w : Fin n → Nat) (i j : Fin n) (m : Nat) (k : Fin m)
+    (t : Fin (updateDim w i 1 j + 1)) :
+    ((singleDirMapBetween w i (spineMap m k) j).toFun t).val = if j = i then k.val + t.val else t.val := by
+  by_cases h : j = i
+  · subst h; rw [if_pos rfl, sdb_val_self _ _ _ _ (ud_lt_self rfl t), spine_val]
+  · rw [if_neg h, sdb_val_ne _ _ _ _ h]
+
+theorem sdb_face_val {n : Nat} (w : Fin n → Nat) (i j : Fin n) (f : SimplexMap 0 1)
+    (t : Fin (updateDim w i 0 j + 1)) :
+    ((singleDirMapBetween w i f j).toFun t).val = if j = i then (f.toFun ⟨0, by omega⟩).val else t.val := by
+  by_cases h : j = i
+  · subst h; rw [if_pos rfl, sdb_val_self _ _ _ _ (ud_lt_self rfl t)]
+    have : t.val = 0 := by have := ud_lt_self (k := 0) (rfl : j = j) t; omega
+    exact congrArg (fun s => (f.toFun s).val) (Fin.ext this)
+  · rw [if_neg h, sdb_val_ne _ _ _ _ h]
+
+noncomputable def ctxSeg {n : Nat} (X : StrictNFoldSegalSet n) (w : Fin n → Nat) (i : Fin n) :
+    Seg1 (ctxY X.toMultiSSet w i) where
+  inv := fun m h e =>
+    @dite _ (∀ (k : Nat) (hk : k + 1 < m),
+        (ctxY X.toMultiSSet w i).map face0Map (e ⟨k, by omega⟩) =
+        (ctxY X.toMultiSSet w i).map face1Map (e ⟨k + 1, hk⟩)) (Classical.propDecidable _)
+      (fun hc => X.segalInv (updateDim w i m) i (by have := updateDim_self w i m; omega)
+        { edge := fun k => X.map (castMM _ _ (ud_ud w i m 1))
+            (e ⟨k.val, by have := k.isLt; have := updateDim_self w i m; omega⟩)
+          compat := fun k hk => by
+            have hk' : k + 1 < m := by have := updateDim_self w i m; omega
+            have c := congrArg (X.map (castMM (updateDim (updateDim w i m) i 0) (updateDim w i 0)
+              (ud_ud w i m 0))) (hc k hk')
+            have L : ∀ (z : X.obj (updateDim w i 1)) (f : SimplexMap 0 1),
+                X.map (singleDirMapBetween (updateDim w i m) i f)
+                  (X.map (castMM _ _ (ud_ud w i m 1)) z) =
+                X.map (castMM (updateDim (updateDim w i m) i 0) (updateDim w i 0) (ud_ud w i m 0))
+                  (X.map (singleDirMapBetween w i f) z) := by
+              intro z f
+              apply MSmm2
+              intro j t; simp only [castMM]; rw [sdb_face_val, sdb_face_val]
+            exact (L _ face0Map).trans (c.trans (L _ face1Map).symm) })
+      (fun _ => (ctxY X.toMultiSSet w i).map (cmap m (0 : Fin 2)) (e ⟨0, by omega⟩))
+  spine := fun m h e hc k => by
+    erw [dif_pos hc]
+    have hu : updateDim w i m i = m := updateDim_self w i m
+    let k' : Fin (updateDim w i m i) := ⟨k.val, by have := k.isLt; omega⟩
+    have hr := congrArg (fun T => T.edge k')
+      (X.segal_right_inv (updateDim w i m) i (by omega)
+        { edge := fun k => X.map (castMM _ _ (ud_ud w i m 1))
+            (e ⟨k.val, by have := k.isLt; have := updateDim_self w i m; omega⟩)
+          compat := by
+            intro k hk
+            have hk' : k + 1 < m := by have := updateDim_self w i m; omega
+            have c := congrArg (X.map (castMM (updateDim (updateDim w i m) i 0) (updateDim w i 0)
+              (ud_ud w i m 0))) (hc k hk')
+            have L : ∀ (z : X.obj (updateDim w i 1)) (f : SimplexMap 0 1),
+                X.map (singleDirMapBetween (updateDim w i m) i f)
+                  (X.map (castMM _ _ (ud_ud w i m 1)) z) =
+                X.map (castMM (updateDim (updateDim w i m) i 0) (updateDim w i 0) (ud_ud w i m 0))
+                  (X.map (singleDirMapBetween w i f) z) := by
+              intro z f
+              apply MSmm2
+              intro j t; simp only [castMM]; rw [sdb_face_val, sdb_face_val]
+            exact (L _ face0Map).trans (c.trans (L _ face1Map).symm) })
+    simp only [segalSpineMap, constSpace] at hr
+    let castB := castMM (updateDim w i 1) (updateDim (updateDim w i m) i 1) (fun j => (ud_ud w i m 1 j).symm)
+    refine Eq.trans (MSmm X.toMultiSSet (singleDirMapFrom (updateDim w i m) i (spineMap _ k')) castB
+      (singleDirMapBetween w i (spineMap m k)) ?_ _).symm ?_
+    · intro j t
+      simp only [castB, castMM]
+      rw [sdf_sp_val, sdb_sp_val]
+    · erw [hr]
+      exact (MSmm X.toMultiSSet (castMM _ _ (ud_ud w i m 1)) castB (fun j => SimplexMap.id _)
+        (fun j t => rfl) (e k)).trans (MSid X.toMultiSSet _ (fun j t => rfl) (e k))
+  uniq := fun m h x x' hx => by
+    have hu : updateDim w i m i = m := updateDim_self w i m
+    apply segal_inj X (updateDim w i m) i (by omega) x x'
+    intro k'
+    let k : Fin m := ⟨k'.val, by have := k'.isLt; omega⟩
+    let castE := castMM (updateDim (updateDim w i m) i 1) (updateDim w i 1) (ud_ud w i m 1)
+    have v : ∀ j (t : Fin (updateDim (updateDim w i m) i 1 j + 1)),
+        ((singleDirMapBetween w i (spineMap m k) j).toFun ((castE j).toFun t)).val =
+        ((singleDirMapFrom (updateDim w i m) i (spineMap (updateDim w i m i) k') j).toFun t).val := by
+      intro j t
+      rw [sdb_sp_val, sdf_sp_val]
+      rfl
+    exact (MSmm X.toMultiSSet _ castE _ v x).symm.trans
+      ((congrArg (X.map castE) (hx k)).trans (MSmm X.toMultiSSet _ castE _ v x'))
+
+/-! ## Part 1b, step 6: spine pieces as natural families on the context -/
+
+def ptG {n : Nat} {v : Fin n → Nat} {q : Nat} (V' : Fin n → Nat) (i : Fin n)
+    (hV : ∀ j, ¬ j = i → V' j = v j) (K : Nat) (hK : V' i = K) (w : Fin n → Nat)
+    (p : (rezkPrism v q).obj w) (m : Nat) (r1 : SimplexMap m K) (r2 : Fin (m + 1) → Fin (q + 1)) :
+    (rezkPrism V' q).obj (updateDim w i m) := fun j =>
+  ({ toFun := fun t => ⟨if h : j = i then (r1.toFun ⟨t.val, ud_lt_self h t⟩).val
+        else ((p j).1.toFun ⟨t.val, ud_lt_ne h t⟩).val, by
+          split
+          · rename_i h; subst h; have := (r1.toFun ⟨t.val, ud_lt_self rfl t⟩).isLt; omega
+          · rename_i h; have := ((p j).1.toFun ⟨t.val, ud_lt_ne h t⟩).isLt; have := hV j h; omega⟩
+     mono := fun a b hab => by
+       by_cases h : j = i
+       · subst h; simp only; exact r1.mono _ _ hab
+       · simp only [dif_neg h]; exact (p j).1.mono _ _ hab },
+   fun t => if h : j = i then r2 ⟨t.val, ud_lt_self h t⟩ else (p j).2 ⟨t.val, ud_lt_ne h t⟩)
+
+section PT
+variable {n : Nat} {v : Fin n → Nat} {q : Nat} (V' : Fin n → Nat) (i : Fin n)
+    (hV : ∀ j, ¬ j = i → V' j = v j) (K : Nat) (hK : V' i = K) (w : Fin n → Nat)
+    (p : (rezkPrism v q).obj w) (m : Nat) (r1 : SimplexMap m K) (r2 : Fin (m + 1) → Fin (q + 1))
+
+theorem ptG_s1 (t : Fin (updateDim w i m i + 1)) :
+    (((ptG V' i hV K hK w p m r1 r2) i).1.toFun t).val = (r1.toFun ⟨t.val, ud_lt_self rfl t⟩).val := by
+  simp [ptG]
+
+theorem ptG_s2 (t : Fin (updateDim w i m i + 1)) :
+    ((ptG V' i hV K hK w p m r1 r2) i).2 t = r2 ⟨t.val, ud_lt_self rfl t⟩ := by
+  simp [ptG]
+
+theorem ptG_n1 (j : Fin n) (h : ¬ j = i) (t : Fin (updateDim w i m j + 1)) :
+    (((ptG V' i hV K hK w p m r1 r2) j).1.toFun t).val = ((p j).1.toFun ⟨t.val, ud_lt_ne h t⟩).val := by
+  simp [ptG, h]
+
+theorem ptG_n2 (j : Fin n) (h : ¬ j = i) (t : Fin (updateDim w i m j + 1)) :
+    ((ptG V' i hV K hK w p m r1 r2) j).2 t = (p j).2 ⟨t.val, ud_lt_ne h t⟩ := by
+  simp [ptG, h]
+end PT
+
+theorem ud_hV {n : Nat} (v : Fin n → Nat) (i : Fin n) (a : Nat) :
+    ∀ j, ¬ j = i → updateDim v i a j = v j := fun j h => updateDim_ne v i j a h
+
+/-- the piece of the spine tuple evaluated in context (w, p) -/
+def Gk {n : Nat} (X : StrictNFoldSegalSet n) {v : Fin n → Nat} {i : Fin n} {q : Nat}
+    (T : SpineTuple (RezkComp X.toMultiSSet) v i q) (w : Fin n → Nat) (p : (rezkPrism v q).obj w)
+    (k : Fin (v i)) : NatFam (ctxY X.toMultiSSet w i) 1 q where
+  F := fun m τ => (T.edge k).toFun (updateDim w i m)
+    (ptG (updateDim v i 1) i (ud_hV v i 1) 1 (updateDim_self v i 1) w p m τ.1 τ.2)
+  nat := fun {m m'} f τ => by
+    show _ = X.map _ _
+    rw [← (T.edge k).nat]
+    congr 1
+    apply prismPt_ext
+    · intro j t
+      dsimp only [rezkPrism, SimplexMap.comp, Ps.pull]
+      by_cases h : j = i
+      · subst h
+        rw [ptG_s1, ptG_s1]
+        apply congrArg (fun s => (τ.1.toFun s).val)
+        apply Fin.ext
+        rw [sdb_val_self _ _ _ _ (ud_lt_self rfl t)]
+      · rw [ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h, ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h]
+        apply congrArg (fun s => ((p j).1.toFun s).val)
+        apply Fin.ext
+        show t.val = ((singleDirMapBetween w i f j).toFun t).val
+        rw [sdb_val_ne _ _ _ _ h]
+    · intro j t
+      dsimp only [rezkPrism, Ps.pull]
+      by_cases h : j = i
+      · subst h
+        rw [ptG_s2, ptG_s2]
+        apply congrArg (fun s => (τ.2 s).val)
+        apply Fin.ext
+        rw [sdb_val_self _ _ _ _ (ud_lt_self rfl t)]
+      · rw [ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h, ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h]
+        apply congrArg (fun s => ((p j).2 s).val)
+        apply Fin.ext
+        show t.val = ((singleDirMapBetween w i f j).toFun t).val
+        rw [sdb_val_ne _ _ _ _ h]
+
+theorem Gk_compat {n : Nat} (X : StrictNFoldSegalSet n) {v : Fin n → Nat} {i : Fin n} {q : Nat}
+    (T : SpineTuple (RezkComp X.toMultiSSet) v i q) (w : Fin n → Nat) (p : (rezkPrism v q).obj w) :
+    ∀ (k : Nat) (hk : k + 1 < v i) (m : Nat) (s : Fin (m + 1) → Fin (q + 1)),
+      (Gk X T w p ⟨k, by omega⟩).F m (cmap m (1 : Fin 2), s) =
+      (Gk X T w p ⟨k + 1, hk⟩).F m (cmap m (0 : Fin 2), s) := by
+  intro k hk m s
+  have c := congrArg (fun φ => MultiSSetHom.toFun φ (updateDim w i m)
+    (ptG (updateDim v i 0) i (ud_hV v i 0) 0 (updateDim_self v i 0) w p m (cmap m (0 : Fin 1)) s))
+    (T.compat k hk)
+  simp only [RezkComp] at c
+  show (T.edge _).toFun _ _ = (T.edge _).toFun _ _
+  refine Eq.trans ?_ (c.trans ?_)
+  · congr 1
+    apply prismPt_ext
+    · intro j t
+      dsimp only [SimplexMap.comp]
+      by_cases h : j = i
+      · subst h
+        rw [ptG_s1, sdb_val_self _ _ _ _ (by
+          have := ((ptG (updateDim v j 0) j (ud_hV v j 0) 0 (updateDim_self v j 0) w p m (cmap m (0 : Fin 1)) s j).1.toFun t).isLt
+          have := updateDim_self v j 0; omega)]
+        rfl
+      · rw [ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h, sdb_val_ne _ _ _ _ h, ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h]
+    · intro j t
+      by_cases h : j = i
+      · subst h; dsimp only [SimplexMap.id]; rw [ptG_s2, ptG_s2]
+      · dsimp only [SimplexMap.id]; rw [ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h, ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h]
+  · congr 1
+    apply prismPt_ext
+    · intro j t
+      dsimp only [SimplexMap.comp]
+      by_cases h : j = i
+      · subst h
+        rw [ptG_s1, sdb_val_self _ _ _ _ (by
+          have := ((ptG (updateDim v j 0) j (ud_hV v j 0) 0 (updateDim_self v j 0) w p m (cmap m (0 : Fin 1)) s j).1.toFun t).isLt
+          have := updateDim_self v j 0; omega)]
+        rfl
+      · rw [ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h, sdb_val_ne _ _ _ _ h, ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h]
+    · intro j t
+      by_cases h : j = i
+      · subst h; dsimp only [SimplexMap.id]; rw [ptG_s2, ptG_s2]
+      · dsimp only [SimplexMap.id]; rw [ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h, ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h]
+
+/-! ## Part 1b, step 7: the glued prism map and its naturality -/
+
+theorem wcast_h {n : Nat} (w : Fin n → Nat) (i : Fin n) : ∀ j, w j = updateDim w i (w i) j := by
+  intro j
+  by_cases h : j = i
+  · subst h; rw [updateDim_self]
+  · rw [updateDim_ne _ _ _ _ h]
+
+noncomputable def ctxF {n : Nat} (X : StrictNFoldSegalSet n) {v : Fin n → Nat} {i : Fin n} {q : Nat}
+    (T : SpineTuple (RezkComp X.toMultiSSet) v i q) (hv : 2 ≤ v i) (w : Fin n → Nat)
+    (p : (rezkPrism v q).obj w) : NatFam (ctxY X.toMultiSSet w i) (v i) q :=
+  gNat (ctxSeg X w i) hv (Gk X T w p) (Gk_compat X T w p)
+
+def liftF {n : Nat} {w w' : Fin n → Nat} (i : Fin n) (f : ∀ j, SimplexMap (w' j) (w j)) (m : Nat) :
+    ∀ j, SimplexMap (updateDim w' i m j) (updateDim w i m j) := fun j =>
+  { toFun := fun t => ⟨if h : j = i then t.val else ((f j).toFun ⟨t.val, ud_lt_ne h t⟩).val, by
+      split
+      · rename_i h; subst h; have := ud_lt_self (k := m) (rfl : j = j) t; have := updateDim_self w j m; omega
+      · rename_i h; have := ((f j).toFun ⟨t.val, ud_lt_ne h t⟩).isLt; have := updateDim_ne w i j m h; omega⟩
+    mono := fun a b hab => by
+      by_cases h : j = i
+      · subst h; simp only; exact hab
+      · simp only [dif_neg h]; exact (f j).mono _ _ hab }
+
+theorem liftF_val {n : Nat} {w w' : Fin n → Nat} (i : Fin n) (f : ∀ j, SimplexMap (w' j) (w j)) (m : Nat)
+    (j : Fin n) (t : Fin (updateDim w' i m j + 1)) :
+    ((liftF i f m j).toFun t).val = if h : j = i then t.val else ((f j).toFun ⟨t.val, ud_lt_ne h t⟩).val := rfl
+
+noncomputable def phiB {n : Nat} (X : StrictNFoldSegalSet n) {v : Fin n → Nat} {i : Fin n} {q : Nat}
+    (T : SpineTuple (RezkComp X.toMultiSSet) v i q) (hv : 2 ≤ v i) : (RezkComp X.toMultiSSet).obj v q where
+  toFun := fun w p => X.map (castMM w (updateDim w i (w i)) (wcast_h w i))
+    ((ctxF X T hv w p).F (w i) ((p i).1, (p i).2))
+  nat := fun {w w'} f p => by
+    let p' := (rezkPrism v q).map f p
+    let H : NatFam (ctxY X.toMultiSSet w' i) (v i) q :=
+      { F := fun m σ => X.map (liftF i f m) ((ctxF X T hv w p).F m σ)
+        nat := fun {m m'} g σ => by
+          show X.map _ ((ctxF X T hv w p).F m' (Ps.pull g σ)) = X.map _ (X.map _ _)
+          rw [(ctxF X T hv w p).nat]
+          apply MSmm2
+          intro j t
+          by_cases h : j = i
+          · subst h
+            rw [liftF_val, dif_pos rfl, sdb_val_self _ _ _ _ (ud_lt_self rfl _),
+              sdb_val_self _ _ _ _ (ud_lt_self rfl t)]
+            apply congrArg (fun s => (g.toFun s).val)
+            apply Fin.ext
+            show ((liftF j f m' j).toFun t).val = t.val
+            rw [liftF_val, dif_pos rfl]
+          · rw [liftF_val, dif_neg h, sdb_val_ne _ _ _ _ h, liftF_val, dif_neg h]
+            apply congrArg (fun s => ((f j).toFun s).val)
+            apply Fin.ext
+            show t.val = ((singleDirMapBetween w' i g j).toFun t).val
+            rw [sdb_val_ne _ _ _ _ h] }
+    have hH : ∀ (k : Fin (v i)) (m : Nat) (τ : Ps 1 q m), H.F m (pushk k τ) = (Gk X T w' p' k).F m τ := by
+      intro k m τ
+      show X.map _ ((ctxF X T hv w p).F m (pushk k τ)) = _
+      rw [show (ctxF X T hv w p).F m (pushk k τ) = (Gk X T w p k).F m τ from
+        gSpine (ctxSeg X w i) hv (Gk X T w p) (Gk_compat X T w p) k m τ]
+      show X.map _ ((T.edge k).toFun _ _) = (T.edge k).toFun _ _
+      rw [← (T.edge k).nat]
+      congr 1
+      apply prismPt_ext
+      · intro j t
+        dsimp only [rezkPrism, SimplexMap.comp]
+        by_cases h : j = i
+        · subst h
+          rw [ptG_s1, ptG_s1]
+          apply congrArg (fun s => (τ.1.toFun s).val)
+          apply Fin.ext
+          show ((liftF j f m j).toFun t).val = t.val
+          rw [liftF_val, dif_pos rfl]
+        · rw [ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h, ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h]
+          show ((p j).1.toFun _).val = ((p j).1.toFun ((f j).toFun _)).val
+          apply congrArg (fun s => ((p j).1.toFun s).val)
+          apply Fin.ext
+          show ((liftF i f m j).toFun t).val = _
+          rw [liftF_val, dif_neg h]
+      · intro j t
+        dsimp only [rezkPrism]
+        by_cases h : j = i
+        · subst h
+          rw [ptG_s2, ptG_s2]
+          apply congrArg (fun s => (τ.2 s).val)
+          apply Fin.ext
+          show ((liftF j f m j).toFun t).val = t.val
+          rw [liftF_val, dif_pos rfl]
+        · rw [ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h, ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h]
+          show ((p j).2 _).val = ((p j).2 ((f j).toFun _)).val
+          apply congrArg (fun s => ((p j).2 s).val)
+          apply Fin.ext
+          show ((liftF i f m j).toFun t).val = _
+          rw [liftF_val, dif_neg h]
+    have U := gUniq (ctxSeg X w' i) hv (Gk X T w' p') (Gk_compat X T w' p') H hH (w' i) ((p' i).1, (p' i).2)
+    show X.map _ ((ctxF X T hv w' p').F (w' i) ((p' i).1, (p' i).2)) = _
+    erw [← U]
+    show X.map _ (X.map _ ((ctxF X T hv w p).F (w' i) (Ps.pull (f i) ((p i).1, (p i).2)))) = _
+    rw [(ctxF X T hv w p).nat]
+    show X.map _ (X.map _ (X.map _ _)) = X.map _ (X.map _ _)
+    refine (congrArg (X.map (castMM w' (updateDim w' i (w' i)) (wcast_h w' i)))
+      (MSmm X.toMultiSSet (singleDirMapBetween w i (f i)) (liftF i f (w' i))
+        (fun j => SimplexMap.comp (singleDirMapBetween w i (f i) j) (liftF i f (w' i) j))
+        (fun j t => rfl) _)).trans ?_
+    apply MSmm2
+    intro j t
+    simp only [castMM, SimplexMap.comp]
+    by_cases h : j = i
+    · subst h
+      rw [sdb_val_self _ _ _ _ (ud_lt_self rfl _)]
+      apply congrArg (fun s => ((f j).toFun s).val)
+      apply Fin.ext
+      show ((liftF j f (w' j) j).toFun _).val = t.val
+      rw [liftF_val, dif_pos rfl]
+    · rw [sdb_val_ne _ _ _ _ h, liftF_val, dif_neg h]
+
+theorem phiB_right {n : Nat} (X : StrictNFoldSegalSet n) {v : Fin n → Nat} {i : Fin n} {q : Nat}
+    (T : SpineTuple (RezkComp X.toMultiSSet) v i q) (hv : 2 ≤ v i) :
+    segalSpineMap (RezkComp X.toMultiSSet) v i q (phiB X T hv) = T := by
+  apply SpineTuple.ext'
+  intro k
+  apply MultiSSetHom.ext'
+  intro w p'
+  have u1 := updateDim_self v i 1
+  let P : (rezkPrism v q).obj w := fun j =>
+    (SimplexMap.comp (singleDirMapFrom v i (spineMap (v i) k) j) (p' j).1,
+      fun t => (SimplexMap.id q).toFun ((p' j).2 t))
+  let τ1 : SimplexMap (w i) 1 :=
+    { toFun := fun t => ⟨((p' i).1.toFun t).val, by have := ((p' i).1.toFun t).isLt; omega⟩
+      mono := fun a b h => (p' i).1.mono a b h }
+  let τ : Ps 1 q (w i) := (τ1, (p' i).2)
+  have hP : ((P i).1, (P i).2) = pushk k τ := by
+    apply Ps.ext'
+    · intro t
+      show ((singleDirMapFrom v i (spineMap (v i) k) i).toFun ((p' i).1.toFun t)).val =
+        ((emap (v i) k.val (k.val + 1) (by omega) (by have := k.isLt; omega)).toFun (τ1.toFun t)).val
+      rw [sdf_val_self _ _ _ _ (by have := ((p' i).1.toFun t).isLt; omega), spine_val, emap_val]
+      have := ((p' i).1.toFun t).isLt
+      show _ = if ((p' i).1.toFun t).val = 0 then k.val else k.val + 1
+      show k.val + ((p' i).1.toFun t).val = _
+      split <;> omega
+    · intro t; rfl
+  show X.map _ ((ctxF X T hv w P).F (w i) ((P i).1, (P i).2)) = _
+  rw [hP]
+  rw [show (ctxF X T hv w P).F (w i) (pushk k τ) = (Gk X T w P k).F (w i) τ from
+    gSpine (ctxSeg X w i) hv (Gk X T w P) (Gk_compat X T w P) k (w i) τ]
+  show X.map _ ((T.edge k).toFun _ _) = (T.edge k).toFun _ _
+  rw [← (T.edge k).nat]
+  congr 1
+  apply prismPt_ext
+  · intro j t
+    dsimp only [rezkPrism, SimplexMap.comp]
+    by_cases h : j = i
+    · subst h
+      rw [ptG_s1]
+      rfl
+    · rw [ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h]
+      show ((singleDirMapFrom v i (spineMap (v i) k) j).toFun ((p' j).1.toFun _)).val = _
+      rw [sdf_val_ne _ _ _ _ h]
+      rfl
+  · intro j t
+    dsimp only [rezkPrism]
+    by_cases h : j = i
+    · subst h
+      rw [ptG_s2]
+      rfl
+    · rw [ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h]
+      rfl
+
+theorem phiB_left {n : Nat} (X : StrictNFoldSegalSet n) {v : Fin n → Nat} {i : Fin n} {q : Nat}
+    (φ0 : (RezkComp X.toMultiSSet).obj v q) (hv : 2 ≤ v i) :
+    phiB X (segalSpineMap (RezkComp X.toMultiSSet) v i q φ0) hv = φ0 := by
+  apply MultiSSetHom.ext'
+  intro w p
+  let T0 := segalSpineMap (RezkComp X.toMultiSSet) v i q φ0
+  let K : NatFam (ctxY X.toMultiSSet w i) (v i) q :=
+    { F := fun m σ => φ0.toFun (updateDim w i m) (repl w i m p σ.1 σ.2)
+      nat := fun {m m'} g σ => by
+        show _ = X.map _ _
+        rw [← φ0.nat, sdb_repl]
+        rfl }
+  have hK : ∀ (k : Fin (v i)) (m : Nat) (τ : Ps 1 q m), K.F m (pushk k τ) = (Gk X T0 w p k).F m τ := by
+    intro k m τ
+    show φ0.toFun _ _ = φ0.toFun _ _
+    congr 1
+    apply prismPt_ext
+    · intro j t
+      by_cases h : j = i
+      · subst h
+        rw [repl_s1]
+        show _ = ((singleDirMapFrom v j (spineMap (v j) k) j).toFun (((ptG (updateDim v j 1) j (ud_hV v j 1) 1
+          (updateDim_self v j 1) w p m τ.1 τ.2) j).1.toFun t)).val
+        rw [sdf_val_self _ _ _ _ (by
+          have := (((ptG (updateDim v j 1) j (ud_hV v j 1) 1 (updateDim_self v j 1) w p m τ.1 τ.2) j).1.toFun t).isLt
+          have := updateDim_self v j 1; omega), spine_val, ptG_s1]
+        show ((emap (v j) k.val (k.val + 1) (by omega) (by have := k.isLt; omega)).toFun (τ.1.toFun _)).val = _
+        rw [emap_val]
+        have := (τ.1.toFun ⟨t.val, ud_lt_self rfl t⟩).isLt
+        split <;> omega
+      · rw [repl_n1 _ _ _ h]
+        show _ = ((singleDirMapFrom v i (spineMap (v i) k) j).toFun (((ptG (updateDim v i 1) i (ud_hV v i 1) 1
+          (updateDim_self v i 1) w p m τ.1 τ.2) j).1.toFun t)).val
+        rw [sdf_val_ne _ _ _ _ h, ptG_n1 _ _ _ _ _ _ _ _ _ _ _ h]
+    · intro j t
+      by_cases h : j = i
+      · subst h
+        rw [repl_s2]
+        show _ = (((ptG (updateDim v j 1) j (ud_hV v j 1) 1 (updateDim_self v j 1) w p m τ.1 τ.2) j).2 t).val
+        rw [ptG_s2]
+        rfl
+      · rw [repl_n2 _ _ _ h]
+        show _ = (((ptG (updateDim v i 1) i (ud_hV v i 1) 1 (updateDim_self v i 1) w p m τ.1 τ.2) j).2 t).val
+        rw [ptG_n2 _ _ _ _ _ _ _ _ _ _ _ h]
+  have U := gUniq (ctxSeg X w i) hv (Gk X T0 w p) (Gk_compat X T0 w p) K hK (w i) ((p i).1, (p i).2)
+  show X.map _ ((ctxF X T0 hv w p).F (w i) ((p i).1, (p i).2)) = _
+  erw [← U]
+  show X.map _ (φ0.toFun _ _) = _
+  rw [← φ0.nat]
+  congr 1
+  apply prismPt_ext
+  · intro j t
+    dsimp only [rezkPrism, SimplexMap.comp]
+    by_cases h : j = i
+    · subst h; rw [repl_s1]; rfl
+    · rw [repl_n1 _ _ _ h]; rfl
+  · intro j t
+    dsimp only [rezkPrism]
+    by_cases h : j = i
+    · subst h; rw [repl_s2]; rfl
+    · rw [repl_n2 _ _ _ h]; rfl
+
+theorem part1b (n : Nat) (X : StrictNFoldSegalSet n) :
+    IsCompleteNFoldSegalSpace (RezkComp X.toMultiSSet) :=
+  ⟨fun _ _ _ hv => ⟨fun T => phiB X T hv, fun φ0 => phiB_left X φ0 hv, fun T => phiB_right X T hv⟩,
+    fun i => part1a X.toMultiSSet i⟩
+
+/-! ## Main theorem -/
+
+theorem mainProof :
+    ((∀ (n : Nat) (X : MultiSSet n) (i : Fin n),
+        IsCompleteAtSpace (RezkComp X) i) ∧
+     (∀ (n : Nat) (X : StrictNFoldSegalSet n),
+        IsCompleteNFoldSegalSpace (RezkComp X.toMultiSSet))) ∧
+    (∀ (n : Nat) (i₀ : Fin n),
+        IsStrictNFoldSegalSpace (constSpace (walkingIsoInDir n i₀)) ∧
+        (∀ j : Fin n, j ≠ i₀ → IsCompleteAtSpace (constSpace (walkingIsoInDir n i₀)) j) ∧
+        ¬ IsCompleteAtSpace (constSpace (walkingIsoInDir n i₀)) i₀) ∧
+    ((∀ (n : Nat) (X : StrictNFoldSegalSet n),
+        (∀ i : Fin n, IsCompleteAtSpace (constSpace X.toMultiSSet) i) →
+        ∀ (v : Fin n → Nat) (q : Nat),
+          ∃ inv : (RezkComp X.toMultiSSet).obj v q → (constSpace X.toMultiSSet).obj v q,
+            (∀ x, inv ((rezkEta X.toMultiSSet).toFun v q x) = x) ∧
+            (∀ y, (rezkEta X.toMultiSSet).toFun v q (inv y) = y)) ∧
+     (∀ (n : Nat) (X : MultiSSet n) (Z : StrictNFoldSegalSet n),
+        (∀ i : Fin n, IsCompleteAtSpace (constSpace Z.toMultiSSet) i) →
+        ∃ inv : NFoldSSpaceHom n (constSpace X) (constSpace Z.toMultiSSet) →
+                NFoldSSpaceHom n (RezkComp X) (constSpace Z.toMultiSSet),
+          (∀ g, inv (NFoldSSpaceHom.comp g (rezkEta X)) = g) ∧
+          (∀ f, NFoldSSpaceHom.comp (inv f) (rezkEta X) = f))) ∧
+    (∀ (n : Nat) (i₀ : Fin n),
+        let E := walkingIsoInDir n i₀
+        let v0 : Fin n → Nat := fun _ => 0
+        (¬ ∀ y : (RezkComp E).obj v0 1,
+            ∃ x : (constSpace E).obj v0 1, (rezkEta E).toFun v0 1 x = y) ∧
+        ¬ IsSimpliciallyContractible (spaceAt (constSpace E) v0) ∧
+        IsSimpliciallyContractible (spaceAt (RezkComp E) v0)) :=
+  ⟨⟨fun _ X i => part1a X i, fun n X => part1b n X⟩, part2, part3, part4⟩
+
+end OMA.S_mo_80614
+
+theorem OMA.solution : type_of% @OMA.S_mo_80614.main := OMA.S_mo_80614.mainProof

@@ -1,98 +1,71 @@
 import OMAStatements.S_oeis_a154138
 
-namespace OMA.S_oeis_a154138
+open OMA.S_oeis_a154138 PowerSeries
 
-open PowerSeries
+-- Interleave the two orbits of the Pell transformation, working
+-- directly with the triangular index k instead of the odd number 2k+1.
+def sol : ℕ → ℕ × ℕ
+  | 0 => (1, 2)
+  | 1 => (3, 3)
+  | i+2 => (3*(sol i).1+4*(sol i).2+1, 2*(sol i).1+3*(sol i).2+1)
 
-def XY : ℕ → ℕ × ℕ
-  | 0 => (3, 2)
-  | 1 => (7, 3)
-  | j + 2 => (3 * (XY j).1 + 8 * (XY j).2, (XY j).1 + 3 * (XY j).2)
+lemma pell : ∀ i, (sol i).1*((sol i).1+1)+6 = 2*(sol i).2^2
+  | 0 => rfl
+  | 1 => rfl
+  | i+2 => by simp only [sol]; nlinarith [pell i]
 
-theorem pell : ∀ j, (XY j).1 ^ 2 + 23 = 8 * (XY j).2 ^ 2
-  | 0 | 1 => rfl
-  | j + 2 => by have := pell j; simp only [XY]; nlinarith
+lemma mono : ∀ i, (sol i).1 < (sol (i+1)).1 ∧ (sol i).2 < (sol (i+1)).2
+  | 0 => by decide
+  | 1 => by decide
+  | i+2 => by have := mono i; simp only [sol]; omega
 
-theorem odd_X : ∀ j, (XY j).1 % 2 = 1
-  | 0 | 1 => rfl
-  | j + 2 => by have := odd_X j; simp only [XY]; omega
+lemma complete (m : ℕ) : ∀ k : ℕ, k*(k+1)+6 = 2*m^2 → ∃ i, sol i = (k,m) := by
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    intro k h
+    rcases Nat.lt_or_ge m 6 with hm | hm
+    · have tab : ∀ y < 6, ∀ x < 24, x*(x+1)+6 = 2*y^2 →
+          sol 0 = (x,y) ∨ sol 1 = (x,y) := by decide +kernel
+      rcases tab m hm k (by nlinarith) h with e | e
+      · exact ⟨0,e⟩
+      · exact ⟨1,e⟩
+    · have h1 : 4*m ≤ 3*k+1 := by
+        by_contra! bad
+        have b : 3*(2*k+1) ≤ 8*m := by omega
+        nlinarith [Nat.mul_le_mul b b]
+      have h2 : 2*m < 2*k+1 := by nlinarith
+      have h3 : 2*k+1 ≤ 3*m := by nlinarith
+      have e : (3*k+1-4*m)*(3*k+1-4*m+1)+6 = 2*(3*m-(2*k+1))^2 := by
+        zify [h1,h3]; nlinarith [h]
+      obtain ⟨j,hj⟩ := ih (3*m-(2*k+1)) (by omega) _ e
+      exact ⟨j+2, by rw [sol,hj]; simp only [Prod.mk.injEq]; omega⟩
 
-theorem mono : ∀ j, (XY j).1 < (XY (j + 1)).1 ∧ (XY j).2 < (XY (j + 1)).2
-  | 0 | 1 => by decide
-  | j + 2 => by have := mono j; simp only [XY]; omega
+def f (i : ℕ) := (sol i).1
 
-theorem complete (Y : ℕ) : ∀ X : ℕ, X ^ 2 + 23 = 8 * Y ^ 2 → ∃ j, XY j = (X, Y) := by
-  induction Y using Nat.strong_induction_on with
-  | _ Y ih =>
-    intro X h
-    rcases Nat.lt_or_ge Y 6 with hY | hY
-    · have hX : X < 17 := by nlinarith
-      interval_cases Y <;> interval_cases X <;> first | exact ⟨0, rfl⟩ | exact ⟨1, rfl⟩ | omega
-    · have h1 : 8 * Y < 3 * X := by nlinarith
-      have h3 : X < 3 * Y := by nlinarith
-      obtain ⟨j, hj⟩ := ih (3 * Y - X) (by omega) (3 * X - 8 * Y) (by
-        zify [h1.le, h3.le]; nlinarith)
-      exact ⟨j + 2, by simp only [XY, hj]; ext <;> simp <;> omega⟩
+lemma nth : Nat.nth P = f := by
+  have hs : StrictMono f := strictMono_nat_of_lt_succ fun i => (mono i).1
+  have he : Set.ofPred P = Set.range f := by
+    ext k
+    change (∃ m : ℕ, 3 + k*(k+1)/2 = m^2) ↔ _
+    have e := Nat.mul_div_cancel' (Nat.even_mul_succ_self k).two_dvd
+    constructor
+    · rintro ⟨m,h⟩
+      obtain ⟨i,hi⟩ := complete m k (by omega)
+      exact ⟨i,congrArg Prod.fst hi⟩
+    · rintro ⟨i,rfl⟩
+      exact ⟨(sol i).2,by unfold f at *; have := pell i; omega⟩
+  have hi : (Set.ofPred P).Infinite := by rw [he]; exact Set.infinite_range_of_injective hs.injective
+  exact ((Nat.nth_strictMono hi).range_inj hs).mp ((Nat.range_nth_of_infinite hi).trans he)
 
-def f (j : ℕ) : ℕ := (XY j).1 / 2
-
-theorem key (k m : ℕ) : 3 + k * (k + 1) / 2 = m ^ 2 ↔ (2 * k + 1) ^ 2 + 23 = 8 * m ^ 2 := by
-  have := Nat.mul_div_cancel' (Nat.even_mul_succ_self k).two_dvd
-  rw [show (2 * k + 1) ^ 2 = 4 * (k * (k + 1)) + 1 by ring]
-  generalize k * (k + 1) / 2 = T at *
-  generalize k * (k + 1) = U at *
-  generalize m ^ 2 = M
-  omega
-
-theorem P_f (j : ℕ) : P (f j) :=
-  ⟨_, (key _ _).2 (by rw [show 2 * f j + 1 = (XY j).1 by have := odd_X j; unfold f; omega]; exact pell j)⟩
-
-theorem f_strictMono : StrictMono f := strictMono_nat_of_lt_succ fun j => by
-  have := (mono j).1; have := odd_X j; have := odd_X (j + 1); unfold f; omega
-
-theorem nth_eq (j : ℕ) : Nat.nth P j = f j := by
-  have hS : ∀ n : ℕ, n ∈ { n : ℕ | ∀ hf : Set.Finite (Set.ofPred P), n < hf.toFinset.card } :=
-    fun n hf => absurd hf (Set.infinite_of_injective_forall_mem f_strictMono.injective P_f)
-  refine (Nat.eq_nth_of_strictMonoOn_of_mapsTo_of_surjOn (p := P) f (fun k hk => ?_) (fun i _ => P_f i)
-    (fun i _ j _ hij => f_strictMono hij) (hS j)).symm
-  obtain ⟨m, hm⟩ := hk
-  obtain ⟨j, hj⟩ := complete m _ ((key k m).1 hm)
-  exact ⟨j, hS j, by rw [f, hj]; omega⟩
-
-theorem f_rec (j : ℕ) : (f (j + 4) : ℤ) = 6 * f (j + 2) - f j + 2 := by
-  have h : (XY (j + 4)).1 + (XY j).1 = 6 * (XY (j + 2)).1 := by simp only [XY]; ring
-  have := odd_X j; have := odd_X (j + 2); have := odd_X (j + 4)
-  unfold f
-  omega
-
-theorem recurrence (n : ℕ) (hn : 5 < n) :
-    (a n : ℤ) = a (n - 1) + 6 * a (n - 2) - 6 * a (n - 3) - a (n - 4) + a (n - 5) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
-  simp only [a, nth_eq]
-  simp
-  have : (f (m + 5) : ℤ) = _ := f_rec (m + 1)
-  linarith [f_rec m]
-
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-    ((1 - X) * (X ^ 2 - 2 * X - 1) * (X ^ 2 + 2 * X - 1)) =
-      X * (1 + 2 * X + 3 * X ^ 2 - 2 * X ^ 3 - 2 * X ^ 4) := by
-  set A : ℚ⟦X⟧ := PowerSeries.mk _ with hA
-  rw [show A * ((1 - X) * (X ^ 2 - 2 * X - 1) * (X ^ 2 + 2 * X - 1)) =
-      A - A * X ^ 1 - C 6 * (A * X ^ 2) + C 6 * (A * X ^ 3) + A * X ^ 4 - A * X ^ 5 by
-      rw [map_ofNat]; ring,
-    show (X * (1 + 2 * X + 3 * X ^ 2 - 2 * X ^ 3 - 2 * X ^ 4) : ℚ⟦X⟧) =
-      X ^ 1 + X ^ 2 * C 2 + X ^ 3 * C 3 - X ^ 4 * C 2 - X ^ 5 * C 2 by simp only [map_ofNat]; ring]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_C, coeff_mul_X_pow', hA, coeff_mk, coeff_X_pow]
-  rcases Nat.lt_or_ge n 6 with h | h
-  · interval_cases n <;> simp [a, nth_eq, f, XY] <;> norm_num
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
-    have h := congrArg (Int.cast : ℤ → ℚ) (recurrence (m + 6) (by omega))
-    push_cast at h
-    simp at h ⊢
-    linear_combination h
-
-end OMA.S_oeis_a154138
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a154138.main :=
-  ⟨OMA.S_oeis_a154138.recurrence, OMA.S_oeis_a154138.gf⟩
+set_option maxHeartbeats 1500000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a154138.main := by
+  let A := PowerSeries.mk fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)
+  let D : ℚ⟦X⟧ := ((1 - X) * (X ^ 2 - 2 * X - 1) * (X ^ 2 + 2 * X - 1))
+  have g : A * D = X * (1 + 2 * X + 3 * X ^ 2 - 2 * X ^ 3 - 2 * X ^ 4) := by
+    rw [show D = 1-X-6*X^2+6*X^3+X^4-X^5 by unfold D; ring]
+    ext (_|_|_|_|_|_|m) <;>
+      simp [A, pow_succ, mul_add, mul_sub, ← mul_assoc, coeff_succ_mul_X,
+        coeff_X, coeff_mul_C, ← map_ofNat C, a, nth, f, sol] <;> ring
+  refine ⟨?_,g⟩
+  rintro (_|_|_|_|_|_|m) h <;> try omega
+  simp [a,nth,f,sol]; omega

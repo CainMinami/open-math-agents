@@ -563,107 +563,57 @@ private lemma a_rec (n : ℕ) (hn : 5 < n) :
   rw [hI7, hI6, hI5, hI4, hI3, hI]
   ring
 
+private lemma coeff_exp_cos_add_C_mul_sin_aux (z : ℂ) (hz : z ^ 2 = -1) (n : ℕ) :
+    PowerSeries.coeff n (PowerSeries.exp ℂ * PowerSeries.cos ℂ) +
+      z * PowerSeries.coeff n (PowerSeries.exp ℂ * PowerSeries.sin ℂ) =
+        (1 + z) ^ n / (n.factorial : ℂ) := by
+  have htrig : PowerSeries.cos ℂ + PowerSeries.C z * PowerSeries.sin ℂ =
+      PowerSeries.rescale z (PowerSeries.exp ℂ) := by
+    ext k
+    simp only [PowerSeries.cos, PowerSeries.sin, PowerSeries.coeff_mk, map_add,
+      PowerSeries.coeff_C_mul, PowerSeries.coeff_rescale, PowerSeries.coeff_exp,
+      map_div₀, map_one, map_natCast, map_pow, map_neg]
+    rcases Nat.even_or_odd k with ⟨r, hr⟩ | ⟨r, hr⟩
+    · rw [if_pos ⟨r, hr⟩, if_pos ⟨r, hr⟩, show k = 2 * r by omega,
+        show 2 * r / 2 = r by omega, pow_mul, hz]
+      ring
+    · rw [if_neg (by rintro ⟨t, ht⟩; omega), if_neg (by rintro ⟨t, ht⟩; omega), hr,
+        show (2 * r + 1) / 2 = r by omega, pow_add, pow_mul, hz]
+      ring
+  have hprod : PowerSeries.exp ℂ * (PowerSeries.cos ℂ + PowerSeries.C z * PowerSeries.sin ℂ) =
+      PowerSeries.rescale (1 + z) (PowerSeries.exp ℂ) := by
+    rw [htrig]
+    simpa using (PowerSeries.exp_mul_exp_eq_exp_add (1 : ℂ) z)
+  have h := congrArg (PowerSeries.coeff n) hprod
+  rw [PowerSeries.coeff_rescale, PowerSeries.coeff_exp] at h
+  simp only [map_div₀, map_one, map_natCast] at h
+  simp only [mul_add, map_add] at h
+  have hz' : PowerSeries.exp ℂ * (PowerSeries.C z * PowerSeries.sin ℂ) =
+      PowerSeries.C z * (PowerSeries.exp ℂ * PowerSeries.sin ℂ) := by ring
+  rw [hz', PowerSeries.coeff_C_mul] at h
+  exact h.trans (by ring)
+
 private lemma coeff_exp_cos (n : ℕ) :
     PowerSeries.coeff n (PowerSeries.exp ℂ * PowerSeries.cos ℂ) =
       ((1 + I) ^ n + (1 - I) ^ n) / (2 * (n.factorial : ℂ)) := by
-  rw [PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-  have hterm : ∀ k ∈ Finset.range (n + 1),
-      PowerSeries.coeff k (PowerSeries.exp ℂ) * PowerSeries.coeff (n - k) (PowerSeries.cos ℂ) =
-      (n.choose k : ℂ) * ((I ^ (n - k) + (-I) ^ (n - k)) / 2) / (n.factorial : ℂ) := by
-    intro k hk
-    have hkn : k ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-    rw [PowerSeries.coeff_exp, PowerSeries.cos, PowerSeries.coeff_mk]
-    simp only [map_div₀, map_one, map_natCast, map_pow, map_neg]
-    have hcos_id :
-        (if Even (n - k) then (-1 : ℂ) ^ ((n - k) / 2) / ((n - k).factorial : ℂ) else 0) =
-        ((I ^ (n - k) + (-I) ^ (n - k)) / 2) / ((n - k).factorial : ℂ) := by
-      rcases Nat.even_or_odd (n - k) with ⟨r, hr⟩ | ⟨r, hr⟩
-      · rw [if_pos ⟨r, hr⟩, show n - k = 2 * r by omega, show 2 * r / 2 = r by omega]
-        rw [pow_mul, pow_mul]
-        have h1 : I ^ 2 = -1 := I_sq
-        have h2 : (-I) ^ 2 = -1 := by rw [neg_sq]; exact I_sq
-        rw [h1, h2]
-        ring
-      · rw [if_neg (by rintro ⟨t, ht⟩; omega), hr, pow_add, pow_add, pow_mul, pow_mul]
-        have h1 : I ^ 2 = -1 := I_sq
-        have h2 : (-I) ^ 2 = -1 := by rw [neg_sq]; exact I_sq
-        rw [h1, h2]
-        ring
-    rw [hcos_id]
-    have hch := Nat.choose_mul_factorial_mul_factorial hkn
-    have hch_c : (n.choose k : ℂ) * (k.factorial : ℂ) * ((n - k).factorial : ℂ) = (n.factorial : ℂ) := by
-      exact_mod_cast hch
-    have hfk : (k.factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero k
-    have hfnk : ((n - k).factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero (n - k)
-    have hfn : (n.factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero n
-    field_simp [hfk, hfnk, hfn]
-    linear_combination -((I ^ (n - k) + (-I) ^ (n - k)) * hch_c)
-  rw [Finset.sum_congr rfl hterm, ← Finset.sum_div]
-  have hsum :
-      ∑ k ∈ Finset.range (n + 1), (n.choose k : ℂ) * ((I ^ (n - k) + (-I) ^ (n - k)) / 2) =
-      ((1 + I) ^ n + (1 - I) ^ n) / 2 := by
-    have h1 := add_pow (1 : ℂ) I n
-    have h2 := add_pow (1 : ℂ) (-I) n
-    simp only [one_pow, one_mul] at h1 h2
-    rw [show (1 - I : ℂ) = 1 + (-I) by ring, h1, h2, ← Finset.sum_add_distrib,
-      Finset.sum_div]
-    apply Finset.sum_congr rfl
-    intro k _
-    ring
-  rw [hsum]
-  ring
+  have hp := coeff_exp_cos_add_C_mul_sin_aux I I_sq n
+  have hm := coeff_exp_cos_add_C_mul_sin_aux (-I) (by rw [neg_sq]; exact I_sq) n
+  have hneg : (1 : ℂ) + -I = 1 - I := by ring
+  rw [hneg] at hm
+  have hfn : (n.factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero n
+  field_simp [hfn] at hp hm ⊢
+  linear_combination hp + hm
 
 private lemma coeff_exp_sin (n : ℕ) :
     PowerSeries.coeff n (PowerSeries.exp ℂ * PowerSeries.sin ℂ) =
       ((1 + I) ^ n - (1 - I) ^ n) / (2 * I * (n.factorial : ℂ)) := by
-  rw [PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-  have hterm : ∀ k ∈ Finset.range (n + 1),
-      PowerSeries.coeff k (PowerSeries.exp ℂ) * PowerSeries.coeff (n - k) (PowerSeries.sin ℂ) =
-      (n.choose k : ℂ) * ((I ^ (n - k) - (-I) ^ (n - k)) / (2 * I)) / (n.factorial : ℂ) := by
-    intro k hk
-    have hkn : k ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-    rw [PowerSeries.coeff_exp, PowerSeries.sin, PowerSeries.coeff_mk]
-    simp only [map_div₀, map_one, map_natCast, map_pow, map_neg]
-    have hsin_id :
-        (if Even (n - k) then 0 else (-1 : ℂ) ^ ((n - k) / 2) / ((n - k).factorial : ℂ)) =
-        ((I ^ (n - k) - (-I) ^ (n - k)) / (2 * I)) / ((n - k).factorial : ℂ) := by
-      rcases Nat.even_or_odd (n - k) with ⟨r, hr⟩ | ⟨r, hr⟩
-      · rw [if_pos ⟨r, hr⟩, show n - k = 2 * r by omega, pow_mul, pow_mul]
-        have h1 : I ^ 2 = -1 := I_sq
-        have h2 : (-I) ^ 2 = -1 := by rw [neg_sq]; exact I_sq
-        rw [h1, h2]
-        ring
-      · rw [if_neg (by rintro ⟨t, ht⟩; omega), hr, show (2 * r + 1) / 2 = r by omega,
-          pow_add, pow_add, pow_mul, pow_mul]
-        have h1 : I ^ 2 = -1 := I_sq
-        have h2 : (-I) ^ 2 = -1 := by rw [neg_sq]; exact I_sq
-        rw [h1, h2]
-        field_simp [I_ne_zero]
-        ring
-    rw [hsin_id]
-    have hch := Nat.choose_mul_factorial_mul_factorial hkn
-    have hch_c : (n.choose k : ℂ) * (k.factorial : ℂ) * ((n - k).factorial : ℂ) = (n.factorial : ℂ) := by
-      exact_mod_cast hch
-    have hfk : (k.factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero k
-    have hfnk : ((n - k).factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero (n - k)
-    have hfn : (n.factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero n
-    field_simp [hfk, hfnk, hfn, I_ne_zero]
-    linear_combination -((I ^ (n - k) - (-I) ^ (n - k)) * hch_c)
-  rw [Finset.sum_congr rfl hterm, ← Finset.sum_div]
-  have hsum :
-      ∑ k ∈ Finset.range (n + 1),
-        (n.choose k : ℂ) * ((I ^ (n - k) - (-I) ^ (n - k)) / (2 * I)) =
-      ((1 + I) ^ n - (1 - I) ^ n) / (2 * I) := by
-    have h1 := add_pow (1 : ℂ) I n
-    have h2 := add_pow (1 : ℂ) (-I) n
-    simp only [one_pow, one_mul] at h1 h2
-    rw [show (1 - I : ℂ) = 1 + (-I) by ring, h1, h2, ← Finset.sum_sub_distrib,
-      Finset.sum_div]
-    apply Finset.sum_congr rfl
-    intro k _
-    ring
-  rw [hsum]
-  ring
+  have hp := coeff_exp_cos_add_C_mul_sin_aux I I_sq n
+  have hm := coeff_exp_cos_add_C_mul_sin_aux (-I) (by rw [neg_sq]; exact I_sq) n
+  have hneg : (1 : ℂ) + -I = 1 - I := by ring
+  rw [hneg] at hm
+  have hfn : (n.factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero n
+  field_simp [I_ne_zero, hfn] at hp hm ⊢
+  linear_combination hp - hm
 
 end OMA.P_oeis_a359559
 

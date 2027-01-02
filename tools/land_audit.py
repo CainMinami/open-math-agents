@@ -65,6 +65,7 @@ SITE_SUBJECT = re.compile(r"\[site\] [0-9]+ files "
                           r"\((?:claim [A-Za-z0-9_-]{1,80}|claims [A-Za-z0-9_-]{1,80}(?: [A-Za-z0-9_-]{1,80})+)\)")
 PR_SUBJECT = re.compile(r".* \(#([1-9][0-9]{0,9})\)")
 MARK = re.compile(r"Land-audit: leanfast (\S+)(?: ([0-9a-f]{40}))?")
+LOOP_SUBJECT = re.compile(r"\[batch\] [1-9][0-9]{0,3} files from @\S+ \(#[1-9][0-9]{0,9}\)")
 OID = re.compile(r"[0-9a-f]{40}")
 BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com'
 WEBFLOW_EMAIL = 'noreply@github.com'   # the committer of a merge-API squash (tools/verdict_one.sh's fallback)
@@ -150,6 +151,8 @@ def queue_row_ok(r):
     if r['source'] == 'site' and not (isinstance(r.get('path'), str) and SUB_RE.fullmatch(r['path'])):
         return False
     if r['source'] == 'batch-remote' and not (_int(r.get('pr'), 1) and _oid_or_empty(r.get('head', ''))):
+        return False
+    if r['source'] == 'batch-remote' and r.get('path') is not None and not (isinstance(r['path'], str) and SUB_RE.fullmatch(r['path'])):
         return False
     if not _oid_or_empty(r.get('env', '')):
         return False
@@ -432,8 +435,8 @@ def plan(args):
     known = {r['id'] for r in queue if 'id' in r}
 
     def enqueue(item):
-        item['id'] = item_id(item['source'], item['commit'], item.get('path') if item['source'] == 'site' else None,
-                             item.get('pr'))
+        # (a [batch] item names a path only for the loop's own landing of several files, below: one row per file)
+        item['id'] = item_id(item['source'], item['commit'], item.get('path'), item.get('pr'))
         if item['id'] not in known:
             known.add(item['id'])
             item.update(tries=0, queued=now)
@@ -496,7 +499,19 @@ def plan(args):
             # as its committer: its line is believed for the file, never for the main it names, which a squash message
             # written by someone else could forge (the census's, a trusted batch-check run's, is taken instead). The
             # census below still covers the landings whose line is missing)
-            if email == BOT_EMAIL or (email == WEBFLOW_EMAIL and len(parents) == 1):
+            if email == BOT_EMAIL and len(parents) == 2 and LOOP_SUBJECT.fullmatch(subject):
+                # (the [batch] loop's own landing, tools/batch_pr.sh batch_commit: every file of the batch in one commit,
+                # and one line, with the main it was checked on, for each file the checking server accepted
+                # (.github/batch-loop-remote); the others were checked on the runner. One row per line, as a [site]
+                # landing's: the file is the line's, and must be one the commit changes (audit). A line with no main is
+                # not the loop's: not believed)
+                for line in rest.splitlines():
+                    mk = MARK.fullmatch(line.strip())
+                    if mk and SUB_RE.fullmatch(mk.group(1)) and mk.group(2):
+                        enqueue(dict(source='batch-remote', commit=sha, path=mk.group(1), named=mk.group(1), pr=row['pr'],
+                                     head=row['head'], env=mk.group(2), landed=when))
+                        row['queued'] = True
+            elif email == BOT_EMAIL or (email == WEBFLOW_EMAIL and len(parents) == 1):
                 for line in rest.splitlines():
                     mk = MARK.fullmatch(line.strip())
                     if mk and SUB_RE.fullmatch(mk.group(1)):
@@ -942,7 +957,7 @@ def audit(args):
                 continue
             paths = [p for p in changed_paths(ws, commit) if SUB_RE.fullmatch(p)]
             path = item.get('path')
-            if item['source'] == 'batch-remote':
+            if item['source'] == 'batch-remote' and not path:
                 if len(paths) != 1:
                     out.update(cls='skip', reason=f'the landing changes {len(paths)} Lean files, not one')
                     continue
@@ -1084,6 +1099,7 @@ def record(args):
     planned = {r['id']: r for r in jsonl(args.plan) if isinstance(r.get('id'), str)}
     results = read_results(args.results, planned)
     tripped = any(r.get('cls') == 'rejected' for r in results.values())
+    missing = 0
     log, mismatches, unresolved, alerts, keep, checked = [], [], [], [], [], []
     for item in queue:
         if item.get('id') not in planned:
@@ -1092,8 +1108,10 @@ def record(args):
         r = results.get(item['id'])
         if r is None:
             # (a job cancelled because another found a MISMATCH (fail-fast) costs its files no try)
+            if not tripped:
+                missing += 1
             r = dict(cls='notrun', reason='not checked: the run stopped at a MISMATCH') if tripped else \
-                dict(cls='fault', reason='no result (the audit job failed or was cancelled)')
+                dict(cls='fault', reason='no matching result from the expected shard')
         cls = r.get('cls')
         path = r.get('path') or item.get('path') or item.get('named') or ''
         row = dict(t=now, cls=cls, source=item['source'], commit=item['commit'], path=path, pr=item.get('pr'),
@@ -1183,13 +1201,13 @@ def record(args):
         al.append(f"- {what} on `{r['path']}` at {r['commit']} ({r['source']}{', #' + str(r['pr']) if r['pr'] else ''}), "
                   f"which leanfast accepted: {r['reason'][:200]}{' (output: ' + tail + ')' if tail else ''}. {after}"
                   + alert_key(f"{r['cls']}:{r['source']}:{r['commit']}:{r['path']}"))
-    # (every file this run checked faulted: the sandbox or the environment is broken, not the files: red, alerted)
+    # A missing result counts as a fault even when the stock check never ran.
     all_fault = bool(checked) and all(r['cls'] in ('retry-fault', 'unresolved-fault') for r in checked)
     if all_fault:
         (out / 'ALL-FAULT').write_text(f'{len(checked)}\n')
-        al.insert(0, f'- **every file this run checked ({len(checked)}) faulted**: the audit environment (bubblewrap, '
-                     'the toolchain, the cache) is likely broken; nothing is being audited. The run is red.'
-                     + alert_key('all-fault'))
+        summary = (f'Missing shard results for {missing} of {len(checked)} fault records' if missing else
+                   f'every file this run checked ({len(checked)}) faulted')
+        al.insert(0, f'- **{summary}**. Check audit jobs and result uploads. The run is red.' + alert_key('all-fault'))
     problem = read_text(state / 'census-problem.txt').strip()
     if problem:
         al.append('- **the census of the batch checker could not be read in full** ([batch] remote accepts it holds '

@@ -62,45 +62,32 @@ private theorem findCut (r : Fin 12 → Fin 12) (hr : Function.Involutive r)
   have h4 : r 4 = 3 ∨ r 4 = 5 ∨ r 4 = 6 := nb 4
   have hinj := hr.injective
   have rev {i j : Fin 12} (h : r i = j) : r j = i := (congrArg r h).symm.trans (hr i)
-  rcases h4 with h4 | h4 | h4
-  · have h3 : r 3 = 4 := rev h4
-    have h0 : r 0 = 11 := by
+  -- The second matching must close the alternating square through 4.
+  have close : r (m (r 4)) = 11 := by
+    rcases h4 with h | h | h <;> rw [h]
+    · change r 0 = 11
+      have h3 := rev h
       have q0 : r 0 = 11 ∨ r 0 = 1 ∨ r 0 = 2 := nb 0
       have q1 : r 1 = 0 ∨ r 1 = 2 ∨ r 1 = 3 := nb 1
       have q2 : r 2 = 1 ∨ r 2 = 3 ∨ r 2 = 0 := nb 2
       grind [Function.Involutive, Function.Injective]
-    have h11 : r 11 = 0 := rev h0
-    refine ⟨{0,3,4,11}, by decide, by decide, fun x hx => ?_⟩
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-    rcases hx with rfl | rfl | rfl | rfl <;> simp only [h0,h3,h4,h11] <;> decide
-  · have h5 : r 5 = 4 := rev h4
-    have h6 : r 6 = 7 := by
-      have q : r 6 = 5 ∨ r 6 = 7 ∨ r 6 = 4 := nb 6
+    · change r 10 = 11
+      have h5 := rev h
+      have q6 : r 6 = 5 ∨ r 6 = 7 ∨ r 6 = 4 := nb 6
+      have q8 : r 8 = 7 ∨ r 8 = 9 ∨ r 8 = 5 := nb 8
+      have q10 : r 10 = 9 ∨ r 10 = 11 ∨ r 10 = 7 := nb 10
       grind [Function.Injective]
-    have h8 : r 8 = 9 := by
-      have q : r 8 = 7 ∨ r 8 = 9 ∨ r 8 = 5 := nb 8
+    · change r 9 = 11
+      have h6 := rev h
+      have q5 : r 5 = 4 ∨ r 5 = 6 ∨ r 5 = 8 := nb 5
+      have q7 : r 7 = 6 ∨ r 7 = 8 ∨ r 7 = 10 := nb 7
+      have q9 : r 9 = 8 ∨ r 9 = 10 ∨ r 9 = 11 := nb 9
       grind [Function.Injective]
-    have h10 : r 10 = 11 := by
-      have q : r 10 = 9 ∨ r 10 = 11 ∨ r 10 = 7 := nb 10
-      grind [Function.Injective]
-    have h11 : r 11 = 10 := rev h10
-    refine ⟨{4,5,10,11}, by decide, by decide, fun x hx => ?_⟩
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-    rcases hx with rfl | rfl | rfl | rfl <;> simp only [h4,h5,h10,h11] <;> decide
-  · have h6 : r 6 = 4 := rev h4
-    have h5 : r 5 = 8 := by
-      have q : r 5 = 4 ∨ r 5 = 6 ∨ r 5 = 8 := nb 5
-      grind [Function.Injective]
-    have h7 : r 7 = 10 := by
-      have q : r 7 = 6 ∨ r 7 = 8 ∨ r 7 = 10 := nb 7
-      grind [Function.Injective]
-    have h9 : r 9 = 11 := by
-      have q : r 9 = 8 ∨ r 9 = 10 ∨ r 9 = 11 := nb 9
-      grind [Function.Injective]
-    have h11 : r 11 = 9 := rev h9
-    refine ⟨{4,6,9,11}, by decide, by decide, fun x hx => ?_⟩
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-    rcases hx with rfl | rfl | rfl | rfl <;> simp only [h4,h6,h9,h11] <;> decide
+  refine ⟨{4,11,r 4,m (r 4)}, by simp, ?_, fun x hx => ?_⟩
+  · rcases h4 with h | h | h <;> rw [h] <;> decide
+  · simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+    rcases hx with rfl | rfl | rfl | rfl <;>
+      simp [show m 4 = 11 by rfl, show m 11 = 4 by rfl, rev close, close, hr 4, mInv (r 4)]
 
 private theorem noHam {a : Fin 12} (D : G.Walk a a) (hD : D.IsHamiltonianCycle)
     (hm : M.edgeSet ⊆ {e | e ∈ D.edges}) : False := by
@@ -151,3 +138,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_346399.main) := by
   obtain ⟨_, D, hD, hm⟩ :=
     h (Fin 12) G 0 C M N cHam mPerfect nPerfect m_n_disjoint all_chords
   exact noHam D hD hm
+

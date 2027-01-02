@@ -15,53 +15,6 @@ namespace P1A085640
 
 open OMA.S_oeis_a085640
 
-/-- A series times a finite sum of monomials, coefficient by coefficient. -/
-theorem gf_poly (f c e : ℕ → ℚ) (d D : ℕ)
-    (h : ∀ m, (∑ j ∈ Finset.range d, if j ≤ m then c j * f (m - j) else 0) =
-      if m < D then e m else 0) :
-    PowerSeries.mk f * (∑ j ∈ Finset.range d, PowerSeries.C (c j) * PowerSeries.X ^ j) =
-      ∑ j ∈ Finset.range D, PowerSeries.C (e j) * PowerSeries.X ^ j := by
-  ext m
-  have hl : ∀ j, PowerSeries.coeff m (PowerSeries.mk f * (PowerSeries.C (c j) * PowerSeries.X ^ j)) =
-      if j ≤ m then c j * f (m - j) else 0 := by
-    intro j
-    rw [mul_left_comm, PowerSeries.coeff_C_mul, PowerSeries.coeff_mul_X_pow']
-    split_ifs <;> simp
-  have hr : ∀ j, PowerSeries.coeff m (PowerSeries.C (e j) * PowerSeries.X ^ j) =
-      if m = j then e j else 0 := fun j => PowerSeries.coeff_C_mul_X_pow (e j) j m
-  rw [Finset.mul_sum, map_sum, map_sum, Finset.sum_congr rfl (fun j _ => hl j),
-    Finset.sum_congr rfl (fun j _ => hr j), h m, Finset.sum_ite_eq]
-  simp only [Finset.mem_range]
-
-/-- Coefficients of 1 - 4x - 6x^2 - 4x^3 + x^4. -/
-def cd : ℕ → ℚ
-  | 0 => 1
-  | 1 => -4
-  | 2 => -6
-  | 3 => -4
-  | 4 => 1
-  | _ => 0
-
-/-- Coefficients of 1 + 3x + 3x^2 - x^3. -/
-def cn : ℕ → ℚ
-  | 0 => 1
-  | 1 => 3
-  | 2 => 3
-  | 3 => -1
-  | _ => 0
-
-
-theorem hden : (1 - 4 * PowerSeries.X - 6 * PowerSeries.X ^ 2 - 4 * PowerSeries.X ^ 3 +
-      PowerSeries.X ^ 4 : PowerSeries ℚ) =
-    ∑ j ∈ Finset.range 5, PowerSeries.C (cd j) * PowerSeries.X ^ j := by
-  simp [Finset.sum_range_succ, cd, map_ofNat]
-  ring
-
-theorem hnum : (1 + 3 * PowerSeries.X + 3 * PowerSeries.X ^ 2 - PowerSeries.X ^ 3 : PowerSeries ℚ) =
-    ∑ j ∈ Finset.range 4, PowerSeries.C (cn j) * PowerSeries.X ^ j := by
-  simp [Finset.sum_range_succ, cn, map_ofNat]
-  ring
-
 open Polynomial
 
 /-- A primitive cube root of unity exists: w = (-1 + i sqrt 3)/2. -/
@@ -129,11 +82,12 @@ theorem alg (u t0 t1 t2 t3 t4 s0 s1 s2 s3 s4 : ℂ) (hu : u ^ 2 + u + 1 = 0)
     (g2 : s2 = 2 * (-1 - u) * s1 - s0) (g3 : s3 = 2 * (-1 - u) * s2 - s1)
     (g4 : s4 = 2 * (-1 - u) * s3 - s2) :
     t4 * s4 = 4 * (t3 * s3) + 6 * (t2 * s2) + 4 * (t1 * s1) - t0 * s0 := by
-  subst h4 g4 h3 g3 h2 g2
-  linear_combination (8 * t1 * s1 + 64 * t1 * s1 * u - 128 * t1 * s1 * u ^ 3 - 64 * t1 * s1 * u ^ 4 +
-    8 * t1 * s0 + 24 * t1 * s0 * u - 32 * t1 * s0 * u ^ 2 - 32 * t1 * s0 * u ^ 3 -
-    16 * t0 * s1 + 8 * t0 * s1 * u + 64 * t0 * s1 * u ^ 2 + 32 * t0 * s1 * u ^ 3 -
-    8 * t0 * s0 + 16 * t0 * s0 * u + 16 * t0 * s0 * u ^ 2) * hu
+  -- Keep the middle terms. Pairing the outer two products makes the
+  -- mixed terms collapse via the two recurrences at the center.
+  rw [h4, g4, show t0 = 2*u*t1-t2 by linear_combination h2,
+    show s0 = 2*(-1-u)*s1-s2 by linear_combination g2]
+  linear_combination -4*(t3*s3 + 2*t2*s2 + t1*s1)*hu -
+    2*u*s2*h3 - 2*(-1-u)*t2*g3
 
 theorem Tvals (x : ℂ) : (Chebyshev.T ℂ 0).eval x = 1 ∧ (Chebyshev.T ℂ 1).eval x = x ∧
     (Chebyshev.T ℂ 2).eval x = 2 * x * x - 1 ∧
@@ -174,24 +128,17 @@ theorem a4 : a 4 = 193 := by
   simp [avals] at h
   omega
 
-/-- The coefficients of x^(k+4) vanish. -/
-theorem high (k : ℕ) :
-    (∑ j ∈ Finset.range 5, if j ≤ k + 4 then cd j * (a (k + 4 - j + 1) : ℚ) else 0) = 0 := by
-  have h : (a (k + 5) : ℚ) = 4 * a (k + 4) + 6 * a (k + 3) + 4 * a (k + 2) - a (k + 1) := by
-    exact_mod_cast arec (k + 1)
-  simp [Finset.sum_range_succ, cd]
-  linarith
-
 end P1A085640
 
-open OMA.S_oeis_a085640 P1A085640 in
+open OMA.S_oeis_a085640 P1A085640 PowerSeries in
 theorem OMA.solution : type_of% @OMA.S_oeis_a085640.main := by
-  rw [hden, hnum]
-  refine gf_poly (fun n => (a (n + 1) : ℚ)) cd cn 5 4 ?_
-  intro m
+  ext m
+  simp only [← map_ofNat C, mul_sub, mul_add, mul_one, map_sub, map_add,
+    mul_left_comm (mk _) (C _), coeff_C_mul, coeff_mul_X_pow', coeff_mk, coeff_X_pow, coeff_X, coeff_one]
   rcases Nat.lt_or_ge m 4 with hm | hm
-  · interval_cases m <;>
-      norm_num [Finset.sum_range_succ, cd, cn, avals, a4]
-  · obtain ⟨k, rfl⟩ : ∃ k, m = k + 4 := ⟨m - 4, by omega⟩
-    rw [if_neg (show ¬ (k + 4 < 4) by omega)]
-    exact high k
+  · interval_cases m <;> norm_num [avals, a4]
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hm
+    have h : (a (k + 5) : ℚ) = 4 * a (k + 4) + 6 * a (k + 3) + 4 * a (k + 2) - a (k + 1) := by
+      exact_mod_cast arec (k + 1)
+    simp [Nat.add_assoc]
+    linarith

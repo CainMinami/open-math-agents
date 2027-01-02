@@ -44,14 +44,9 @@ lemma attacks_symm {n k r c : ℕ} (h : attacks n k r c) : attacks r c n k := by
 lemma same_cell {n k r c : ℕ} (hk : k ≤ n) (hc : c ≤ r)
     (he : triangle n k = triangle r c) (ha : attacks n k r c) : n = r ∧ k = c := by
   by_contra h
-  rcases lt_trichotomy n r with hnr | hnr | hnr
-  · exact different ((previous_iff r c n k).mpr ⟨hk, Or.inl hnr, attacks_symm ha⟩) he
-  · subst r
-    rcases lt_trichotomy k c with hkc | hkc | hkc
-    · exact different ((previous_iff n c n k).mpr ⟨hk, Or.inr ⟨rfl,hkc⟩, attacks_symm ha⟩) he
-    · exact h ⟨rfl,hkc⟩
-    · exact different ((previous_iff n k n c).mpr ⟨hc, Or.inr ⟨rfl,hkc⟩, ha⟩) he.symm
-  · exact different ((previous_iff n k r c).mpr ⟨hc, Or.inl hnr, ha⟩) he.symm
+  by_cases e : n < r ∨ n = r ∧ k < c
+  · exact different ((previous_iff r c n k).mpr ⟨hk,e,attacks_symm ha⟩) he
+  exact different ((previous_iff n k r c).mpr ⟨hc,by omega,ha⟩) he.symm
 
 lemma column_injective (c : ℕ) : Function.Injective (fun t => triangle (c+t) c) := by
   intro i j h
@@ -198,6 +193,17 @@ lemma diagonal_blocker (m d R n : ℕ)
   unfold attacks at ha
   omega
 
+lemma attack_packing {B m : ℕ} {r k : ℕ → ℕ}
+    (hv : ∀ i, k i ≤ r i) (hr : ∀ i, r i ≤ B+i) (hm : ∀ i, triangle (r i) (k i) = m)
+    (he : ∀ i j, r i = r j → k i = k j → i = j) : False := by
+  have inj (i j : ℕ) (h : attacks (r i) (k i) (r j) (k j)) : i = j :=
+    (same_cell (hv i) (hv j) ((hm i).trans (hm j).symm) h).elim (he i j)
+  refine impossible_packing B r k (fun i _ => hv i) (fun i _ => hr i) ?_ ?_
+  · exact fun i _ j _ h => inj i j (Or.inr (Or.inl h))
+  · intro i _ j _ h
+    change r i-k i = r j-k j at h
+    exact inj i j (Or.inr (Or.inr (Or.inl (by have := hv i; have := hv j; omega))))
+
 lemma column_surjective (c : ℕ) : Function.Surjective (fun t => triangle (c+t) c) := by
   classical
   intro m
@@ -213,21 +219,11 @@ lemma column_surjective (c : ℕ) : Function.Surjective (fun t => triangle (c+t)
     have heq : c+(B+i-c) = B+i := by dsimp [B]; omega
     simpa only [heq] using h
   choose r k hv hr hm he using hb
-  have hk : Function.Injective k := by
-    intro i j hij
-    have hh := same_cell (hv i) (hv j) ((hm i).trans (hm j).symm) (Or.inr (Or.inl hij))
-    have h1 := he i
-    have h2 := he j
-    omega
-  have hd : Function.Injective (fun i => r i-k i) := by
-    intro i j hij
-    change r i-k i = r j-k j at hij
-    have hh := same_cell (hv i) (hv j) ((hm i).trans (hm j).symm)
-      (Or.inr (Or.inr (Or.inl (by have := hv i; have := hv j; omega))))
-    have h1 := he i
-    have h2 := he j
-    omega
-  exact impossible_packing B r k (fun i _ => hv i) (fun i _ => hr i) hk.injOn hd.injOn
+  apply attack_packing hv hr hm
+  intro i j hi hj
+  have := he i
+  have := he j
+  omega
 
 lemma diagonal_surjective (d : ℕ) : Function.Surjective (fun t => triangle (d+t) t) := by
   classical
@@ -244,21 +240,11 @@ lemma diagonal_surjective (d : ℕ) : Function.Surjective (fun t => triangle (d+
     have heq : d+(B+i-d) = B+i := by dsimp [B]; omega
     simpa only [heq] using h
   choose r k hv hr hm he using hb
-  have hk : Function.Injective k := by
-    intro i j hij
-    have hh := same_cell (hv i) (hv j) ((hm i).trans (hm j).symm) (Or.inr (Or.inl hij))
-    have h1 := he i
-    have h2 := he j
-    omega
-  have hd : Function.Injective (fun i => r i-k i) := by
-    intro i j hij
-    change r i-k i = r j-k j at hij
-    have hh := same_cell (hv i) (hv j) ((hm i).trans (hm j).symm)
-      (Or.inr (Or.inr (Or.inl (by have := hv i; have := hv j; omega))))
-    have h1 := he i
-    have h2 := he j
-    omega
-  exact impossible_packing B r k (fun i _ => hv i) (fun i _ => hr i) hk.injOn hd.injOn
+  apply attack_packing hv hr hm
+  intro i j hi hj
+  have := he i
+  have := he j
+  omega
 
 end A274650Proof
 

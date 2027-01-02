@@ -7,42 +7,29 @@ From row 2 on, every cell is ON (and every cell outside the row is ON). Row `n +
 therefore row `n` followed by two ON cells, so `a (n + 3) = 4 * a (n + 2) + 3`.
 -/
 
-namespace OMA.S_oeis_a267888
-
-open PowerSeries Finset
+open OMA.S_oeis_a267888 PowerSeries Finset
 
 lemma eca_iff : ∀ l c r : Bool, eca 237 l c r = true ↔ ¬(¬c ∧ (l ∧ ¬r ∨ ¬l ∧ r)) := by decide
 
-lemma state_iff (t : ℕ) (i : ℤ) : state (t + 2) i = true := by
-  induction t generalizing i with
-  | zero => simp only [state, eca_iff, decide_eq_true_eq]; omega
-  | succ t ih => rw [state, ih, ih, ih]; rfl
+lemma state_iff (t : ℕ) (h : 2 ≤ t) (i : ℤ) : state t i = true := by
+  induction t,h using Nat.le_induction generalizing i with
+  | base => simp only [state, eca_iff, decide_eq_true_eq]; omega
+  | succ t h ih => rw [state, ih, ih, ih]; rfl
 
-lemma a_step (n : ℕ) : a (n + 3) = 4 * a (n + 2) + 3 := by
-  simp only [a, state_iff, ↓reduceIte]
-  rw [show 2 * (n + 3) + 1 = 2 * (n + 2) + 1 + 1 + 1 from rfl, sum_range_succ,
-    sum_range_succ, mul_sum, add_assoc,
-    show 2 * (n + 3) - (2 * (n + 2) + 1) = 1 by omega,
-    show 2 * (n + 3) - (2 * (n + 2) + 1 + 1) = 0 by omega]
-  congr 1
-  refine sum_congr rfl fun k hk => ?_
-  rw [mem_range] at hk
-  rw [show 2 * (n + 3) - k = 2 * (n + 2) - k + 2 by omega, pow_add]
-  ring
+-- A reflected geometric sum counts the all-ones row.
+lemma ones (n : ℕ) (h : 2 ≤ n) : (a n : ℤ) = 2^(2*n+1)-1 := by
+  have e := sum_range_reflect (fun k => (2:ℕ)^k) (2*n+1)
+  simp only [Nat.add_sub_cancel] at e
+  simp [a,state_iff n h,e,Nat.geomSum_eq,Nat.one_le_two_pow]
 
-end OMA.S_oeis_a267888
-
-open OMA.S_oeis_a267888 PowerSeries in
 theorem OMA.solution : type_of% @OMA.S_oeis_a267888.main := by
-  have P : ∀ n, 3 < n → (a n : ℤ) = 5 * a (n - 1) - 4 * a (n - 2) := fun n hn => by
+  have P (n : ℕ) (hn : 3 < n) : (a n : ℤ) = 5 * a (n - 1) - 4 * a (n - 2) := by
     obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
-    have h1 : a (m + 4) = 4 * a (m + 3) + 3 := a_step (m + 1)
-    have h2 := a_step m
-    show (a (m + 4) : ℤ) = 5 * a (m + 3) - 4 * a (m + 2)
-    omega
+    simp (disch := omega) only [ones,Nat.add_sub_assoc,Nat.reduceSub,mul_add,pow_add]
+    ring
   refine ⟨P, ?_⟩
-  have e : ∀ B : ℤ⟦X⟧, B * ((1 - X) * (1 - 4 * X)) =
-      B - C 5 * B * X ^ 1 + C 4 * B * X ^ 2 := fun B => by simp only [map_ofNat]; ring
+  have e (B : ℤ⟦X⟧) : B * ((1 - X) * (1 - 4 * X)) =
+      B - C 5 * B * X ^ 1 + C 4 * B * X ^ 2 := by simp only [map_ofNat]; ring
   rw [e, show (1 - 3 * X + 25 * X ^ 2 - 20 * X ^ 3 : ℤ⟦X⟧) =
     1 - C 3 * X ^ 1 + C 25 * X ^ 2 - C 20 * X ^ 3 by simp only [map_ofNat]; ring]
   ext n
