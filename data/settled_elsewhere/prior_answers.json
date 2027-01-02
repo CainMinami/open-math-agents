@@ -13,6 +13,18 @@
    ],
    "date": "2026-12-17",
    "from": "2026-12-18T06:00:00Z"
+  },
+  "randic-energy-trees-sun": {
+   "reason": "Prior result: Aarush Rawal. \"Maximal Randić Energy of Connected Graphs\" (Zenodo, version 2.1.0, 22 Dec 2026) gives a Lean 4 proof for all connected graphs; the theorem Randic.tree_extremal is the case of trees asked here. The Lean proof merged here (@drdedge, PR #354814 of 24 Dec 2026 and its two steps) is that contributor's own work, and its credit and points are unchanged. Issue #365585 reported the earlier proof and its dates.",
+   "source": "https://doi.org/10.5281/zenodo.25531839",
+   "evidence": [
+    "https://doi.org/10.5281/zenodo.25531839",
+    "https://github.com/Aaruxhhh/maximal-randic-energy-candidate-proof/blob/v2.1.0/Proof/RandicCorollaries.lean",
+    "https://github.com/lefttosolve2/open-math-agents/pull/354814",
+    "https://github.com/lefttosolve2/open-math-agents/issues/365585"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-02T18:00:00Z"
   }
  }
 }
