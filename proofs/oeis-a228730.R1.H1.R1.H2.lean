@@ -1,10 +1,5 @@
 import OMAReductions.R_oeis_a228730_R1_H1_R1
-
--- Step oeis-a228730.R1.H1.R1.H2 of reduction oeis-a228730.R1.H1.R1.
--- The body below is the ACCEPTED step proof proofs/oeis-a228730.R1.H1.lean vendored verbatim, with only its
--- final theorem renamed (OMA.solution -> oma_step_oeis_a228730_R1_H1); all credit for that proof goes to its author(s).
--- The step is proved in the tail from that proof's own lemmas.
--- Assembled by @poyih (Claude Code, claude-opus-5-5).
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/e6b493726f50111fb5801cd6e3c361e951ffe5fe/proofs/oeis-a228730.R1.H1.lean (via LTS Wiki)
 
 -- Prefix and injectivity lemmas adapted from the merged reduction
 -- reductions/oeis-a228730.R1.lean by flash631, Apache-2.0.
@@ -21,16 +16,6 @@ private theorem isPal_of_symmetric_digits (L : List ℕ)
   unfold IsPal
   rw [Nat.digits_ofDigits 10 (by decide) L hd hl]
   exact hs
-
-private theorem isPal_replicate_nine (k : ℕ) :
-    IsPal (Nat.ofDigits 10 (List.replicate (k + 1) 9)) := by
-  apply isPal_of_symmetric_digits
-  · intro x hx
-    have : x = 9 := (List.mem_replicate.mp hx).2
-    omega
-  · intro h
-    simpa only [List.getLast_replicate_succ] using (by decide : (9 : ℕ) ≠ 0)
-  · exact List.reverse_replicate
 
 private theorem isPal_sandwich (k d e : ℕ) (hd0 : d ≠ 0) (hd : d < 10)
     (he : e < 10) : IsPal (Nat.ofDigits 10 (d :: (List.replicate k e ++ [d]))) := by
@@ -60,36 +45,23 @@ private theorem ofDigits_sandwich (k d e : ℕ) :
       d + 10 * (Nat.ofDigits 10 (List.replicate k e) + 10 ^ k * d) := by
   simp [Nat.ofDigits_cons, Nat.ofDigits_append]
 
-theorem pal_pairs (d : ℕ) (hd : d = 2 ∨ d = 11) (B : ℕ) :
-    ∃ p ≥ B, IsPal p ∧ IsPal (p + d) := by
-  rcases hd with rfl | rfl
-  · refine ⟨Nat.ofDigits 10 (List.replicate (B + 1) 9), ?_, isPal_replicate_nine B, ?_⟩
-    · have h := Nat.sum_le_ofDigits (List.replicate (B + 1) 9) (by decide : 1 ≤ 10)
-      simp only [List.sum_replicate, nsmul_eq_mul, Nat.cast_id] at h
+-- The pair 19...91 and 20...02 gives a fixed gap of eleven after carrying.
+private theorem eleven_pair (B : ℕ) :
+    ∃ p ≥ B, IsPal p ∧ IsPal (p + 11) := by
+  refine ⟨Nat.ofDigits 10 (1 :: (List.replicate B 9 ++ [1])), ?_,
+    isPal_sandwich B 1 9 (by decide) (by decide) (by decide), ?_⟩
+  · have h := Nat.sum_le_ofDigits (1 :: (List.replicate B 9 ++ [1])) (by decide : 1 ≤ 10)
+    simp only [List.sum_cons, List.sum_append, List.sum_replicate, nsmul_eq_mul,
+      List.sum_nil, add_zero, Nat.cast_id] at h
+    omega
+  · have h := ofDigits_replicate_nine B
+    have he : Nat.ofDigits 10 (1 :: (List.replicate B 9 ++ [1])) + 11 =
+        Nat.ofDigits 10 (2 :: (List.replicate B 0 ++ [2])) := by
+      rw [ofDigits_sandwich, ofDigits_sandwich]
+      simp only [Nat.ofDigits_replicate_zero, zero_add, mul_one]
       omega
-    · have h := ofDigits_replicate_nine (B + 1)
-      have he : Nat.ofDigits 10 (List.replicate (B + 1) 9) + 2 =
-          Nat.ofDigits 10 (1 :: (List.replicate B 0 ++ [1])) := by
-        rw [ofDigits_sandwich]
-        simp only [Nat.ofDigits_replicate_zero, zero_add, mul_one]
-        rw [pow_succ] at h
-        omega
-      rw [he]
-      exact isPal_sandwich B 1 0 (by decide) (by decide) (by decide)
-  · refine ⟨Nat.ofDigits 10 (1 :: (List.replicate B 9 ++ [1])), ?_,
-      isPal_sandwich B 1 9 (by decide) (by decide) (by decide), ?_⟩
-    · have h := Nat.sum_le_ofDigits (1 :: (List.replicate B 9 ++ [1])) (by decide : 1 ≤ 10)
-      simp only [List.sum_cons, List.sum_append, List.sum_replicate, nsmul_eq_mul,
-        List.sum_nil, add_zero, Nat.cast_id] at h
-      omega
-    · have h := ofDigits_replicate_nine B
-      have he : Nat.ofDigits 10 (1 :: (List.replicate B 9 ++ [1])) + 11 =
-          Nat.ofDigits 10 (2 :: (List.replicate B 0 ++ [2])) := by
-        rw [ofDigits_sandwich, ofDigits_sandwich]
-        simp only [Nat.ofDigits_replicate_zero, zero_add, mul_one]
-        omega
-      rw [he]
-      exact isPal_sandwich B 2 0 (by decide) (by decide) (by decide)
+    rw [he]
+    exact isPal_sandwich B 2 0 (by decide) (by decide) (by decide)
 
 
 private theorem isPal_ten_pow_succ_add_one (k : ℕ) : IsPal (10 ^ (k + 1) + 1) := by
@@ -203,13 +175,13 @@ private theorem omitted_reflections (F : Finset ℕ)
   have hlarge : a i ≤ T := hT ⟨i, by simpa using hsmall.trans hxM, rfl⟩
   omega
 
-private theorem omitted_translation
-    (hPairs : ∀ (d : ℕ), d = 2 ∨ d = 11 → ∀ B : ℕ,
-      ∃ p ≥ B, IsPal p ∧ IsPal (p + d))
-    (d : ℕ) (hd : d = 2 ∨ d = 11) (F : Finset ℕ)
-    (hF : ∀ x ∈ F, ¬ ∃ i : ℕ, a i = x) (B : ℕ) :
-    ∃ k ≥ B, ∀ x ∈ F,
-      (¬ ∃ i : ℕ, a i = k + x) ∧ (¬ ∃ i : ℕ, a i = k + x + d) := by
+end OMAProof228730
+
+open OMAProof228730
+open OMA.S_oeis_a228730 (IsPal a)
+
+theorem OMA.solution : OMA.R_oeis_a228730_R1_H1_R1.H2 := by
+  intro F hF B
   classical
   obtain ⟨T, hT⟩ := omitted_reflections F hF
   obtain ⟨p, hp, hpal⟩ := exists_isPal_add_gt 0 (T + F.sup id)
@@ -220,25 +192,15 @@ private theorem omitted_translation
     obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hy
     exact hT p (by omega) hpal' x hx
   obtain ⟨U, hU⟩ := omitted_reflections G hG
-  obtain ⟨q, hq, hqp, hqdp⟩ := hPairs d hd (U + p + B)
+  obtain ⟨q, hq, hqp, hqdp⟩ := eleven_pair (U + p + B)
   refine ⟨q - p, by omega, ?_⟩
   intro x hx
   have hxle : x ≤ F.sup id := Finset.le_sup (f := id) hx
   have hy : p - x ∈ G := Finset.mem_image.mpr ⟨x, hx, rfl⟩
   have hleft := hU q (by omega) hqp (p - x) hy
-  have hright := hU (q + d) (by omega) hqdp (p - x) hy
+  have hright := hU (q + 11) (by omega) hqdp (p - x) hy
   have heql : q - (p - x) = q - p + x := by omega
-  have heqr : q + d - (p - x) = q - p + x + d := by omega
+  have heqr : q + 11 - (p - x) = q - p + x + 11 := by omega
   rw [heql] at hleft
   rw [heqr] at hright
   exact ⟨hleft, hright⟩
-
-end OMAProof228730
-
-theorem oma_step_oeis_a228730_R1_H1 : OMA.R_oeis_a228730_R1.H1 := by
-  exact OMAProof228730.omitted_translation OMAProof228730.pal_pairs
-
-/-- `H2` is the accepted `oeis-a228730.R1.H1` (vendored above) at `d = 11`. -/
-theorem OMA.solution : OMA.R_oeis_a228730_R1_H1_R1.H2 := by
-  have h := oma_step_oeis_a228730_R1_H1
-  exact h 11 (Or.inr rfl)
