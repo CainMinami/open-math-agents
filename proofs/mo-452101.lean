@@ -1,57 +1,24 @@
 import OMAStatements.S_mo_452101
-import Mathlib
 
-/-!
-# Convergence of `∑ 1/(x^i - y^i)` for `|x|, |y| > 1`, `|x| ≠ |y|`
-
-Let `a` be the one of larger norm and `b` the other. Then
-`‖a^(i+1) - b^(i+1)‖ ≥ ‖a‖^(i+1) - ‖b‖^(i+1) ≥ (‖a‖ - ‖b‖) ‖a‖^i`, so the terms are bounded by a
-geometric series of ratio `1/‖a‖ < 1`.
--/
-
-namespace OMA.B452101
-
-theorem key (a b : ℂ) (hab : ‖b‖ < ‖a‖) (i : ℕ) :
-    ‖1 / (a ^ (i + 1) - b ^ (i + 1))‖ ≤ (1 / (‖a‖ - ‖b‖)) * (1 / ‖a‖) ^ i := by
-  have hδ : 0 < ‖a‖ - ‖b‖ := by linarith
-  have ha0 : 0 < ‖a‖ := lt_of_le_of_lt (norm_nonneg b) hab
-  have h1 : ‖a ^ (i + 1)‖ - ‖b ^ (i + 1)‖ ≤ ‖a ^ (i + 1) - b ^ (i + 1)‖ := norm_sub_norm_le _ _
-  rw [norm_pow, norm_pow, pow_succ, pow_succ] at h1
-  have h2 : ‖b‖ ^ i ≤ ‖a‖ ^ i := pow_le_pow_left₀ (norm_nonneg b) hab.le i
-  have h3 : ‖b‖ ^ i * ‖b‖ ≤ ‖a‖ ^ i * ‖b‖ := mul_le_mul_of_nonneg_right h2 (norm_nonneg b)
-  have hL : (‖a‖ - ‖b‖) * ‖a‖ ^ i ≤ ‖a ^ (i + 1) - b ^ (i + 1)‖ := by nlinarith
-  have hLpos : 0 < (‖a‖ - ‖b‖) * ‖a‖ ^ i := mul_pos hδ (pow_pos ha0 i)
-  rw [norm_div, norm_one]
-  calc 1 / ‖a ^ (i + 1) - b ^ (i + 1)‖ ≤ 1 / ((‖a‖ - ‖b‖) * ‖a‖ ^ i) :=
-        one_div_le_one_div_of_le hLpos hL
-    _ = (1 / (‖a‖ - ‖b‖)) * (1 / ‖a‖) ^ i := by
-        rw [one_div_pow, one_div_mul_one_div]
-
-theorem summ (a b : ℂ) (ha : 1 < ‖a‖) (hab : ‖b‖ < ‖a‖) :
-    Summable (fun i : ℕ => ‖1 / (a ^ (i + 1) - b ^ (i + 1))‖) := by
-  have ha0 : 0 < ‖a‖ := by linarith
-  have hr0 : 0 ≤ 1 / ‖a‖ := by positivity
-  have hr1 : 1 / ‖a‖ < 1 := by
-    rw [div_lt_one ha0]
-    exact ha
-  have hg : Summable (fun i : ℕ => (1 / (‖a‖ - ‖b‖)) * (1 / ‖a‖) ^ i) :=
-    (summable_geometric_of_lt_one hr0 hr1).mul_left _
-  exact Summable.of_nonneg_of_le (fun i => norm_nonneg _) (fun i => key a b hab i) hg
-
-end OMA.B452101
-
-open OMA.B452101 in
 theorem OMA.solution : type_of% @OMA.S_mo_452101.main := by
+  have hlt : ∀ a b : ℂ, 1 < ‖a‖ → ‖b‖ < ‖a‖ →
+      Summable (fun i : ℕ => ‖1 / (a ^ (i + 1) - b ^ (i + 1))‖) := fun a b ha hba => by
+    refine Summable.of_nonneg_of_le (fun _ => norm_nonneg _) (fun i => ?_)
+      ((summable_geometric_of_lt_one (by positivity) (inv_lt_one_of_one_lt₀ ha)).mul_left (‖a‖ - ‖b‖)⁻¹)
+    have hpow : ‖b‖ ^ i ≤ ‖a‖ ^ i := pow_le_pow_left₀ (norm_nonneg b) hba.le i
+    have hden : (‖a‖ - ‖b‖) * ‖a‖ ^ i ≤ ‖a ^ (i + 1) - b ^ (i + 1)‖ := by
+      have h1 : ‖a‖ ^ (i + 1) - ‖b‖ ^ (i + 1) ≤ ‖a ^ (i + 1) - b ^ (i + 1)‖ := by
+        simpa only [norm_pow] using norm_sub_norm_le (a ^ (i + 1)) (b ^ (i + 1))
+      rw [pow_succ', pow_succ'] at h1; rw [sub_mul]
+      linarith [mul_le_mul_of_nonneg_left hpow (norm_nonneg b)]
+    have hpos : 0 < (‖a‖ - ‖b‖) * ‖a‖ ^ i := mul_pos (sub_pos.mpr hba) (pow_pos (zero_lt_one.trans ha) i)
+    rw [norm_div, norm_one]
+    exact (one_div_le_one_div_of_le hpos hden).trans_eq (by rw [one_div, mul_inv_rev, mul_comm, ← inv_pow])
   intro x y hx hy hne
-  rcases lt_or_gt_of_ne hne with h | h
-  · have hN' := summ y x hy h
-    have e : (fun i : ℕ => ‖1 / (x ^ (i + 1) - y ^ (i + 1))‖) =
-        fun i : ℕ => ‖1 / (y ^ (i + 1) - x ^ (i + 1))‖ := by
-      funext i
-      rw [norm_div, norm_div, norm_sub_rev]
-    have hN : Summable (fun i : ℕ => ‖1 / (x ^ (i + 1) - y ^ (i + 1))‖) := by
-      rw [e]
-      exact hN'
-    exact ⟨hN.of_norm, hN⟩
-  · have hN := summ x y hx h
-    exact ⟨hN.of_norm, hN⟩
+  have hnorm : Summable (fun i : ℕ => ‖1 / (x ^ (i + 1) - y ^ (i + 1))‖) := by
+    rcases lt_or_gt_of_ne hne with h | h
+    · exact (show (fun i : ℕ => ‖1 / (y ^ (i + 1) - x ^ (i + 1))‖) =
+        (fun i : ℕ => ‖1 / (x ^ (i + 1) - y ^ (i + 1))‖) from
+        funext fun i => by rw [norm_div, norm_div, norm_sub_rev]) ▸ hlt y x hy h
+    · exact hlt x y hx h
+  exact ⟨hnorm.of_norm, hnorm⟩
