@@ -43,6 +43,7 @@ import OMAStatements.S_mse_5120935
 
 namespace OMA.P_mse_5120935
 
+open Finset OMA.S_mse_5120935
 open Polynomial Filter Topology Complex
 open scoped BigOperators
 
@@ -61,9 +62,9 @@ def c1 : ℕ → ℝ
 def c : ℕ → ℕ → ℝ
   | 0, 0 => 1
   | 0, _ + 1 => 0
-  | m + 1, k => ∑ j ∈ Finset.range (k + 1), c m j * c1 (k - j)
+  | m + 1, k => ∑ j ∈ range (k + 1), c m j * c1 (k - j)
 
-def sigma (m k : ℕ) : ℝ := ∑ i ∈ Finset.range (k + 1), (1 - (i : ℝ) / (k + 1)) * c m i
+def sigma (m k : ℕ) : ℝ := ∑ i ∈ range (k + 1), (1 - (i : ℝ) / (k + 1)) * c m i
 
 def Cm (m : ℕ) : ℝ := ∑' k : ℕ, sigma m k * (1 / 4) ^ (k + 1)
 
@@ -71,7 +72,7 @@ def aCoeff (m : ℕ) : ℕ → ℝ
   | 0 => -Cm m
   | k + 1 => sigma m k
 
-def polyP (n : ℕ) : ℂ[X] := X ^ n + ∑ j ∈ Finset.range n, C (aCoeff (n / 16) j : ℂ) * X ^ j
+def polyP (n : ℕ) : ℂ[X] := X ^ n + ∑ j ∈ range n, C (aCoeff (n / 16) j : ℂ) * X ^ j
 
 lemma q4 : ‖(1 / 4 : ℂ)‖ = 1 / 4 := by norm_num
 
@@ -124,7 +125,7 @@ lemma norm_B_le {z : ℂ} (hz : ‖z‖ ≤ 95 / 100) : ‖B z‖ ≤ 32 / 33 :=
 
 lemma hasSum_c1_abs_two_pow : HasSum (fun k : ℕ => |c1 k| * (2 : ℝ) ^ k) 4 := by
   refine (hasSum_nat_add_iff' 1).1 ?_
-  rw [show (4 : ℝ) - ∑ i ∈ Finset.range 1, |c1 i| * 2 ^ i = 15 / 8 * 2 by norm_num [c1]]
+  rw [show (4 : ℝ) - ∑ i ∈ range 1, |c1 i| * 2 ^ i = 15 / 8 * 2 by norm_num [c1]]
   exact (hasSum_geometric_two.mul_left (15 / 8)).congr_fun fun k => by
     simp only [c1]
     rw [abs_of_pos (show (0 : ℝ) < 15 / 16 * (1 / 4) ^ k by positivity), pow_succ,
@@ -144,12 +145,12 @@ lemma c_weighted_l1 (m : ℕ) :
     have hs := hasSum_sum_range_mul_of_summable_norm (f := fun k => |c m k| * (2 : ℝ) ^ k)
       (g := fun k => |c1 k| * (2 : ℝ) ^ k) ih.1.abs hc.summable.abs
     have hd : ∀ k, |c (m + 1) k| * (2 : ℝ) ^ k ≤
-        ∑ j ∈ Finset.range (k + 1), |c m j| * 2 ^ j * (|c1 (k - j)| * 2 ^ (k - j)) := fun k => by
-      calc |c (m + 1) k| * (2 : ℝ) ^ k ≤ (∑ j ∈ Finset.range (k + 1), |c m j * c1 (k - j)|) * 2 ^ k :=
-            mul_le_mul_of_nonneg_right (Finset.abs_sum_le_sum_abs _ _) (by positivity)
+        ∑ j ∈ range (k + 1), |c m j| * 2 ^ j * (|c1 (k - j)| * 2 ^ (k - j)) := fun k => by
+      calc |c (m + 1) k| * (2 : ℝ) ^ k ≤ (∑ j ∈ range (k + 1), |c m j * c1 (k - j)|) * 2 ^ k :=
+            mul_le_mul_of_nonneg_right (abs_sum_le_sum_abs _ _) (by positivity)
         _ = _ := by
-          rw [Finset.sum_mul]; refine Finset.sum_congr rfl fun j hj => ?_
-          rw [abs_mul, ← pow_mul_pow_sub 2 (Finset.mem_range_succ_iff.1 hj)]; ring
+          rw [sum_mul]; refine sum_congr rfl fun j hj => ?_
+          rw [abs_mul, ← pow_mul_pow_sub 2 (mem_range_succ_iff.1 hj)]; ring
     refine ⟨hs.summable.of_nonneg_of_le (fun k => by positivity) hd,
       (Summable.tsum_le_tsum hd (hs.summable.of_nonneg_of_le (fun k => by positivity) hd)
         hs.summable).trans ?_⟩
@@ -178,8 +179,8 @@ lemma hasSum_c1_pow {z : ℂ} (hz : ‖z‖ ≤ 2) :
   have hd := dnz (z := z) (by linarith)
   have h4 : (4 : ℂ) - z ≠ 0 := fun h => hd (by linear_combination h / 4)
   refine (hasSum_nat_add_iff' 1).1 ?_
-  rw [show B z - ∑ i ∈ Finset.range 1, (c1 i : ℂ) * z ^ i = 15 / 16 * z * (1 - 1 / 4 * z)⁻¹ by
-    simp only [Finset.sum_range_one, c1, B, pow_zero, mul_one]; push_cast; field_simp; ring]
+  rw [show B z - ∑ i ∈ range 1, (c1 i : ℂ) * z ^ i = 15 / 16 * z * (1 - 1 / 4 * z)⁻¹ by
+    simp only [sum_range_one, c1, B, pow_zero, mul_one]; push_cast; field_simp; ring]
   exact ((hasSum_geometric_of_norm_lt_one (show ‖1 / 4 * z‖ < 1 by
     rw [norm_mul, q4]; linarith)).mul_left (15 / 16 * z)).congr_fun fun k => by
       simp only [c1]; push_cast; ring
@@ -193,9 +194,9 @@ lemma tsum_c_pow (m : ℕ) {z : ℂ} (hz : ‖z‖ ≤ 2) :
       tsum_mul_tsum_eq_tsum_sum_range_of_summable_norm (sn (c_weighted_l1 m).1 hz)
         (sn hasSum_c1_abs_two_pow.summable hz)]
     congr 1; ext k
-    simp only [c, ofReal_sum, ofReal_mul, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun j hj => ?_
-    rw [← pow_mul_pow_sub z (Finset.mem_range_succ_iff.1 hj)]; ring
+    simp only [c, ofReal_sum, ofReal_mul, sum_mul]
+    refine sum_congr rfl fun j hj => ?_
+    rw [← pow_mul_pow_sub z (mem_range_succ_iff.1 hj)]; ring
 
 lemma tsum_c_eq_one (m : ℕ) : ∑' k : ℕ, c m k = 1 := by
   have h := tsum_c_pow m (z := 1) (by norm_num)
@@ -204,7 +205,7 @@ lemma tsum_c_eq_one (m : ℕ) : ∑' k : ℕ, c m k = 1 := by
 
 lemma tsum_nat_mul_c1 : ∑' k : ℕ, (k : ℝ) * c1 k = 5 / 3 := by
   refine ((hasSum_nat_add_iff' 1).1 ?_).tsum_eq
-  rw [show (5 / 3 : ℝ) - ∑ i ∈ Finset.range 1, (i : ℝ) * c1 i =
+  rw [show (5 / 3 : ℝ) - ∑ i ∈ range 1, (i : ℝ) * c1 i =
     15 / 16 * ((1 / 4) / (1 - 1 / 4) ^ 2 + (1 - 1 / 4)⁻¹) by norm_num [c1]]
   exact ((hasSum_coe_mul_geometric_of_norm_lt_one (r := (1 / 4 : ℝ)) (by norm_num)).add
     (hasSum_geometric_of_lt_one (r := (1 / 4 : ℝ)) (by norm_num) (by norm_num))).mul_left (15 / 16)
@@ -226,9 +227,9 @@ lemma tsum_nat_mul_c (m : ℕ) : ∑' k : ℕ, (k : ℝ) * c m k = 5 / 3 * m := 
     rw [ih, tsum_c_eq_one, tsum_c1_eq_one, tsum_nat_mul_c1] at h
     convert h.tsum_eq using 1
     · congr 1; ext k
-      rw [c, Finset.mul_sum, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun j hj => ?_
-      rw [Nat.cast_sub (Finset.mem_range_succ_iff.1 hj)]; ring
+      rw [c, mul_sum, ← sum_add_distrib]
+      refine sum_congr rfl fun j hj => ?_
+      rw [Nat.cast_sub (mem_range_succ_iff.1 hj)]; ring
     · push_cast; ring
 
 -- ============================================================================
@@ -236,7 +237,7 @@ lemma tsum_nat_mul_c (m : ℕ) : ∑' k : ℕ, (k : ℝ) * c m k = 5 / 3 * m := 
 -- ============================================================================
 
 lemma sum_root_of_unity {ω : ℂ} {N : ℕ} (hp : IsPrimitiveRoot ω N) (d : ℤ) :
-    ∑ t ∈ Finset.range N, (ω ^ t) ^ d = if (N : ℤ) ∣ d then (N : ℂ) else 0 := by
+    ∑ t ∈ range N, (ω ^ t) ^ d = if (N : ℤ) ∣ d then (N : ℂ) else 0 := by
   have e : ∀ t : ℕ, (ω ^ t) ^ d = (ω ^ d) ^ t := fun t => by
     rw [← zpow_natCast, ← zpow_mul, mul_comm, zpow_mul, zpow_natCast]
   simp_rw [e]
@@ -254,41 +255,41 @@ lemma abs_sigma_le_one (m k : ℕ) : |sigma m k| ≤ 1 := by
   have hω1 : ‖ω‖ = 1 := norm_eq_one_of_pow_eq_one hp.pow_eq_one hN.ne'
   have hω : ∀ t, ‖ω ^ t‖ = 1 := fun t => by rw [norm_pow, hω1, one_pow]
   have hx : ∀ t, ω ^ t ≠ 0 := fun t => pow_ne_zero _ (hp.ne_zero hN.ne')
-  let w : ℕ → ℝ := fun t => ‖∑ u ∈ Finset.range (k + 1), (ω ^ t) ^ u‖ ^ 2 / (N * (k + 1))
-  let M : ℕ → ℂ := fun i => ∑ t ∈ Finset.range N, (ω ^ t) ^ i * w t
+  let w : ℕ → ℝ := fun t => ‖∑ u ∈ range (k + 1), (ω ^ t) ^ u‖ ^ 2 / (N * (k + 1))
+  let M : ℕ → ℂ := fun i => ∑ t ∈ range N, (ω ^ t) ^ i * w t
   have hd : ∀ i u v : ℕ, i < N - k → u < k + 1 → v < k + 1 → ((N : ℤ) ∣ i + u - v ↔ v = i + u) :=
     fun i u v hi hu hv => ⟨fun h => by
       have := Int.eq_zero_of_abs_lt_dvd h (abs_lt.2 ⟨by omega, by omega⟩); omega,
       fun h => ⟨0, by omega⟩⟩
   have hMi : ∀ i, i < N - k → M i = ((k + 1 - i : ℕ) : ℂ) / (k + 1) := fun i hi => by
-    have e : ∀ t, (ω ^ t) ^ i * (w t : ℂ) = (∑ u ∈ Finset.range (k + 1), ∑ v ∈ Finset.range (k + 1),
+    have e : ∀ t, (ω ^ t) ^ i * (w t : ℂ) = (∑ u ∈ range (k + 1), ∑ v ∈ range (k + 1),
         (ω ^ t) ^ ((i : ℤ) + u - v)) / (N * (k + 1)) := fun t => by
       simp only [w]; push_cast
-      rw [← mul_conj', map_sum, Finset.sum_mul_sum, ← mul_div_assoc, Finset.mul_sum]
-      congr 1; refine Finset.sum_congr rfl fun u _ => ?_
-      rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun v _ => ?_
+      rw [← mul_conj', map_sum, sum_mul_sum, ← mul_div_assoc, mul_sum]
+      congr 1; refine sum_congr rfl fun u _ => ?_
+      rw [mul_sum]; refine sum_congr rfl fun v _ => ?_
       rw [map_pow, ← inv_eq_conj (hω t), zpow_sub₀ (hx t), zpow_add₀ (hx t)]
       simp only [zpow_natCast, inv_pow]; ring
-    have e2 : ∀ u ∈ Finset.range (k + 1), ∑ t ∈ Finset.range N, ∑ v ∈ Finset.range (k + 1),
-        (ω ^ t) ^ ((i : ℤ) + u - v) = if i + u ∈ Finset.range (k + 1) then (N : ℂ) else 0 :=
+    have e2 : ∀ u ∈ range (k + 1), ∑ t ∈ range N, ∑ v ∈ range (k + 1),
+        (ω ^ t) ^ ((i : ℤ) + u - v) = if i + u ∈ range (k + 1) then (N : ℂ) else 0 :=
       fun u hu => by
-        rw [Finset.sum_comm, Finset.sum_congr rfl fun v hv => (sum_root_of_unity hp _).trans
-          (if_congr (hd i u v hi (Finset.mem_range.1 hu) (Finset.mem_range.1 hv)) rfl rfl),
-          Finset.sum_ite_eq']
-    simp only [M, e, ← Finset.sum_div]
-    rw [Finset.sum_comm, Finset.sum_congr rfl e2, Finset.sum_ite, Finset.sum_const_zero, add_zero,
-      Finset.sum_const, nsmul_eq_mul, show (Finset.range (k + 1)).filter
-        (fun u => i + u ∈ Finset.range (k + 1)) = Finset.range (k + 1 - i) by
-        ext u; simp only [Finset.mem_filter, Finset.mem_range]; omega, Finset.card_range,
+        rw [sum_comm, sum_congr rfl fun v hv => (sum_root_of_unity hp _).trans
+          (if_congr (hd i u v hi (mem_range.1 hu) (mem_range.1 hv)) rfl rfl),
+          sum_ite_eq']
+    simp only [M, e, ← sum_div]
+    rw [sum_comm, sum_congr rfl e2, sum_ite, sum_const_zero, add_zero,
+      sum_const, nsmul_eq_mul, show (range (k + 1)).filter
+        (fun u => i + u ∈ range (k + 1)) = range (k + 1 - i) by
+        ext u; simp only [mem_filter, mem_range]; omega, card_range,
       mul_comm (N : ℂ), mul_div_mul_right _ _ (by exact_mod_cast hN.ne' : (N : ℂ) ≠ 0)]
   have hw0 : ∀ t, 0 ≤ w t := fun t => by positivity
-  have hw1 : ∑ t ∈ Finset.range N, w t = 1 := by
+  have hw1 : ∑ t ∈ range N, w t = 1 := by
     have h := hMi 0 (by omega)
     simp only [M, pow_zero, one_mul, Nat.sub_zero, Nat.cast_succ] at h
     rw [div_self (by exact_mod_cast k.succ_ne_zero)] at h
     exact_mod_cast h
-  have key : ∀ a : ℕ → ℂ, (∀ t, ‖a t‖ ≤ 1) → ‖∑ t ∈ Finset.range N, a t * w t‖ ≤ 1 := fun a ha =>
-    (norm_sum_le _ _).trans ((Finset.sum_le_sum fun t _ => by
+  have key : ∀ a : ℕ → ℂ, (∀ t, ‖a t‖ ≤ 1) → ‖∑ t ∈ range N, a t * w t‖ ≤ 1 := fun a ha =>
+    (norm_sum_le _ _).trans ((sum_le_sum fun t _ => by
       rw [norm_mul, norm_real, Real.norm_of_nonneg (hw0 t)]
       exact mul_le_of_le_one_left (hw0 t) (ha t)).trans_eq hw1)
   have hb : ∀ i, ‖(c m i : ℂ) * M i‖ ≤ 4 ^ m * (1 / 2) ^ i := fun i => by
@@ -296,26 +297,26 @@ lemma abs_sigma_le_one (m k : ℕ) : |sigma m k| ≤ 1 := by
     exact (mul_le_of_le_one_right (abs_nonneg _) (key _ fun t => by rw [norm_pow, hω, one_pow])).trans
       (abs_c_le m i)
   have hcs : Summable fun i => (c m i : ℂ) * M i := (summable_geometric_two.mul_left _).of_norm_bounded hb
-  have hSN : ∑ t ∈ Finset.range N, B (ω ^ t) ^ m * w t = ∑' i, (c m i : ℂ) * M i := by
+  have hSN : ∑ t ∈ range N, B (ω ^ t) ^ m * w t = ∑' i, (c m i : ℂ) * M i := by
     have h2 : ∀ t, ‖ω ^ t‖ ≤ 2 := fun t => by rw [hω]; norm_num
     simp_rw [← tsum_c_pow m (h2 _), ← tsum_mul_right]
     rw [← Summable.tsum_finsetSum fun t _ => ((sn (c_weighted_l1 m).1 (h2 t)).of_norm).mul_right _]
     congr 1; ext i
-    simp only [M, Finset.mul_sum]
-    exact Finset.sum_congr rfl fun t _ => by ring
-  have hhead : ∑ i ∈ Finset.range (N - k), (c m i : ℂ) * M i = sigma m k := by
-    rw [← Finset.sum_subset (Finset.range_mono (show k + 1 ≤ N - k by omega))]
+    simp only [M, mul_sum]
+    exact sum_congr rfl fun t _ => by ring
+  have hhead : ∑ i ∈ range (N - k), (c m i : ℂ) * M i = sigma m k := by
+    rw [← sum_subset (range_mono (show k + 1 ≤ N - k by omega))]
     · simp only [sigma, ofReal_sum, ofReal_mul, ofReal_sub, ofReal_one, ofReal_div, ofReal_add,
         ofReal_natCast]
-      refine Finset.sum_congr rfl fun i hi => ?_
-      rw [Finset.mem_range] at hi
+      refine sum_congr rfl fun i hi => ?_
+      rw [mem_range] at hi
       rw [hMi i (by omega), Nat.cast_sub hi.le]
       have : (k : ℂ) + 1 ≠ 0 := Nat.cast_add_one_ne_zero k
       push_cast; field_simp
     · intro i hi hi'
-      rw [Finset.mem_range] at hi hi'
+      rw [mem_range] at hi hi'
       rw [hMi i hi, Nat.sub_eq_zero_of_le (by omega)]; simp
-  have h1 : ‖∑ t ∈ Finset.range N, B (ω ^ t) ^ m * w t‖ ≤ 1 := key _ fun t => by
+  have h1 : ‖∑ t ∈ range N, B (ω ^ t) ^ m * w t‖ ≤ 1 := key _ fun t => by
     rw [norm_pow, norm_B_eq_one_of_norm_eq_one (hω t), one_pow]
   rw [hSN, ← hcs.sum_add_tsum_nat_add (N - k), hhead] at h1
   have h2 := tsum_of_norm_bounded (hasSum_geometric_two.mul_left (4 ^ m * (1 / 2) ^ (N - k)))
@@ -372,7 +373,7 @@ lemma sigma_ge_half (m k : ℕ) (hm : 4 ≤ m) (hk : 4 * m ≤ k + 1) :
         _ = _ := by ring
   have e : sigma m k + ∑' j, (c m (j + (k + 1)) - ((j + (k + 1) : ℕ) : ℝ) * c m (j + (k + 1)) / (k + 1))
       = 1 - 5 / 3 * m / (k + 1) := by
-    rw [← hsplit, sigma]; congr 1; exact Finset.sum_congr rfl fun i _ => by ring
+    rw [← hsplit, sigma]; congr 1; exact sum_congr rfl fun i _ => by ring
   rw [show (1 / 2 : ℝ) / (1 - 1 / 2) ^ 2 = 2 by norm_num, Real.norm_eq_abs] at hT
   have h4 : (1 / 4 : ℝ) ^ m ≤ (1 / 4) ^ 4 := pow_le_pow_of_le_one (by norm_num) (by norm_num) hm
   have h5 : 5 / 3 * (m : ℝ) / (k + 1) ≤ 5 / 12 := by
@@ -429,9 +430,9 @@ lemma hasDerivAt_H (m : ℕ) {z : ℂ} (hz : ‖z‖ < 1) :
     tsum_mul_tsum_eq_tsum_sum_range_of_summable_norm (sn (c_weighted_l1 m).1 (by linarith)) h2]
   congr 1; ext k
   simp only [sigma, ofReal_sum, ofReal_mul, ofReal_sub, ofReal_one, ofReal_div, ofReal_add,
-    ofReal_natCast, Finset.sum_mul]
-  refine Finset.sum_congr rfl fun i hi => ?_
-  have hi' := Finset.mem_range_succ_iff.1 hi
+    ofReal_natCast, sum_mul]
+  refine sum_congr rfl fun i hi => ?_
+  have hi' := mem_range_succ_iff.1 hi
   have hk0 : (k : ℂ) + 1 ≠ 0 := Nat.cast_add_one_ne_zero k
   rw [← pow_mul_pow_sub z hi', Nat.cast_sub hi']
   field_simp; ring
@@ -499,65 +500,52 @@ lemma norm_J_ge (m : ℕ) (hm : 150 ≤ m) {v : ℂ} (hv : ‖v‖ ≤ 32 / 33) 
     ((hasSum_geometric_of_lt_one (norm_nonneg v) hv1).mul_left (A / 76 * ‖v‖ ^ 2)) fun j => by
       have e1 : a (j + 2) - 2 * a (j + 1) + a j =
           -(2 * m / ((j + m + 1) * (j + m + 2) * (j + m + 3))) := by
-        have h1 : (j : ℝ) + m + 1 ≠ 0 := by positivity
-        have h2 : (j : ℝ) + 1 + m + 1 ≠ 0 := by positivity
-        have h3 : (j : ℝ) + 2 + m + 1 ≠ 0 := by positivity
-        have h4 : (j : ℝ) + m + 2 ≠ 0 := by positivity
-        have h5 : (j : ℝ) + m + 3 ≠ 0 := by positivity
-        simp only [ha]; push_cast; field_simp; ring
+        simp only [ha]; push_cast; field_simp (disch := positivity); ring
       have e : f (j + 2) - 2 * v * f (j + 1) + v ^ 2 * f j =
           ((a (j + 2) - 2 * a (j + 1) + a j : ℝ) : ℂ) * v ^ (j + m + 3) := by
         simp only [hf']; push_cast; ring
-      have hn : 2 * m * (76 * (m + 1)) ≤ (j + m + 1) * (j + m + 2) * (j + m + 3) :=
-        calc 2 * m * (76 * (m + 1)) ≤ (m + 1) * (m + 2) * (m + 3) := by
-              nlinarith [Nat.mul_le_mul_right (m * m) hm, Nat.mul_le_mul_right m hm]
-          _ ≤ _ := by gcongr <;> omega
+      -- Estimate the second difference directly over the reals.
       have hc : 2 * (m : ℝ) / ((j + m + 1) * (j + m + 2) * (j + m + 3)) ≤ 1 / (76 * (m + 1)) := by
-        rw [div_le_div_iff₀ (by positivity) (by positivity)]
-        have : (2 * m * (76 * (m + 1)) : ℝ) ≤ (j + m + 1) * (j + m + 2) * (j + m + 3) := by
-          exact_mod_cast hn
-        linarith
+        rw [div_le_div_iff₀ (by positivity) (by positivity), one_mul]
+        trans ((m:ℝ)+1)*(m+2)*(m+3)
+        · nlinarith [mul_le_mul_of_nonneg_left hm' (sq_nonneg (m:ℝ)),
+            mul_le_mul_of_nonneg_left hm' (Nat.cast_nonneg m)]
+        · gcongr <;> linarith [(Nat.cast_nonneg j : (0:ℝ) ≤ j)]
       rw [e, e1, norm_mul, norm_real, norm_neg, Real.norm_of_nonneg (by positivity), norm_pow,
         show ‖v‖ ^ (j + m + 3) = ‖v‖ ^ (m + 1) * ‖v‖ ^ 2 * ‖v‖ ^ j by ring]
       calc _ ≤ 1 / (76 * (m + 1)) * (‖v‖ ^ (m + 1) * ‖v‖ ^ 2 * ‖v‖ ^ j) :=
             mul_le_mul_of_nonneg_right hc (by positivity)
         _ = _ := by rw [hAdef, one_div, mul_inv]; ring
   rw [hS.tsum_eq] at hT
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add] at hT
+  simp only [sum_range_succ, sum_range_zero, zero_add] at hT
   have h0 : ‖f 0‖ = A := by
     simp only [hf', ha, Nat.cast_zero, zero_add]
     rw [norm_mul, norm_real, Real.norm_of_nonneg (by positivity), norm_pow, hAdef]; ring
   have h1 : ‖f 1 - 2 * v * f 0‖ ≤ A / 76 := by
     have e : f 1 - 2 * v * f 0 = ((-(2 / ((m + 1) * (m + 2))) : ℝ) : ℂ) * v ^ (m + 2) := by
       have : a 1 - 2 * a 0 = -(2 / ((m + 1) * (m + 2))) := by
-        have h1 : (m : ℝ) + 1 ≠ 0 := by positivity
-        have h2 : (1 : ℝ) + m + 1 ≠ 0 := by positivity
-        simp only [ha]; push_cast; field_simp; ring
+        simp only [ha]; push_cast; field_simp (disch := positivity); ring
       rw [← this]; simp only [hf']; push_cast; ring
     rw [e, norm_mul, norm_real, norm_neg, Real.norm_of_nonneg (by positivity), norm_pow]
     have : 2 * ‖v‖ / (m + 2) ≤ 1 / 76 := by
       rw [div_le_div_iff₀ (by positivity) (by norm_num)]; linarith
-    have h1 : (m : ℝ) + 1 ≠ 0 := by positivity
-    have h2 : (m : ℝ) + 2 ≠ 0 := by positivity
     calc _ = A * (2 * ‖v‖ / (m + 2)) := by rw [hAdef, pow_succ]; field_simp
       _ ≤ A * (1 / 76) := mul_le_mul_of_nonneg_left this hA
       _ = A / 76 := by ring
-  have hq : ‖v‖ ^ 2 * (1 - ‖v‖)⁻¹ ≤ 33 :=
-    (mul_le_mul (pow_le_one₀ (norm_nonneg v) hv1.le)
-      (by rw [inv_le_comm₀ (by linarith) (by norm_num), show (33 : ℝ)⁻¹ = 1 / 33 by norm_num]; linarith)
-      (inv_nonneg.2 (by linarith)) zero_le_one).trans_eq (one_mul 33)
+  have hq : ‖v‖ ^ 2 * (1 - ‖v‖)⁻¹ ≤ 33 := by
+    rw [← div_eq_mul_inv, div_le_iff₀ (by linarith)]
+    nlinarith only [hv, hv1, norm_nonneg v]
   have h4 : ‖(1 - v) ^ 2 * J m v‖ ≤ 4 * ‖J m v‖ := by
     rw [norm_mul, norm_pow]
     have : ‖1 - v‖ ≤ 2 := (norm_sub_le _ _).trans (by rw [norm_one]; linarith)
-    exact mul_le_mul_of_nonneg_right ((pow_le_pow_left₀ (norm_nonneg _) this 2).trans_eq (by norm_num))
-      (norm_nonneg _)
-  have key : f 0 = (1 - v) ^ 2 * J m v -
-      (J m v - (f 0 + f 1) - 2 * v * (J m v - f 0) + v ^ 2 * J m v) - (f 1 - 2 * v * f 0) := by ring
-  have hs1 := norm_sub_le ((1 - v) ^ 2 * J m v -
-    (J m v - (f 0 + f 1) - 2 * v * (J m v - f 0) + v ^ 2 * J m v)) (f 1 - 2 * v * f 0)
-  have hs2 := norm_sub_le ((1 - v) ^ 2 * J m v)
-    (J m v - (f 0 + f 1) - 2 * v * (J m v - f 0) + v ^ 2 * J m v)
+    apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
+    nlinarith only [this, norm_nonneg (1-v)]
+  let err := J m v - (f 0 + f 1) - 2 * v * (J m v - f 0) + v ^ 2 * J m v
+  have key : f 0 = (1-v)^2 * J m v - err - (f 1 - 2*v*f 0) := by unfold err; ring
+  have hs1 := norm_sub_le ((1-v)^2 * J m v - err) (f 1 - 2*v*f 0)
+  have hs2 := norm_sub_le ((1-v)^2 * J m v) err
   rw [← key, h0] at hs1
+  unfold err at hs2
   linarith [mul_le_mul_of_nonneg_left hq (by positivity : (0 : ℝ) ≤ A / 76), norm_nonneg (J m v)]
 
 -- ============================================================================
@@ -567,8 +555,8 @@ lemma norm_J_ge (m : ℕ) (hm : 150 ≤ m) {v : ℂ} (hv : ‖v‖ ≤ 32 / 33) 
 lemma polyP_coeff_eq {n j : ℕ} (hj : j < n) : (polyP n).coeff j = (aCoeff (n / 16) j : ℂ) := by
   simp [polyP, coeff_X_pow, finsetSum_coeff, hj.ne, hj]
 
-lemma polyP_boundedMonic (n : ℕ) : OMA.S_mse_5120935.BoundedMonic n 1 (polyP n) := by
-  have hd : (∑ j ∈ Finset.range n, C (aCoeff (n / 16) j : ℂ) * X ^ j).degree < (X ^ n : ℂ[X]).degree := by
+lemma polyP_boundedMonic (n : ℕ) : BoundedMonic n 1 (polyP n) := by
+  have hd : (∑ j ∈ range n, C (aCoeff (n / 16) j : ℂ) * X ^ j).degree < (X ^ n : ℂ[X]).degree := by
     rw [degree_X_pow]
     exact (degree_lt_iff_coeff_zero _ _).2 fun k hk => by
       simp [finsetSum_coeff, not_lt.2 hk]
@@ -593,7 +581,7 @@ lemma polyP_eval_sub_H {n : ℕ} (hn : 1 ≤ n) {z : ℂ} (hz : ‖z‖ < 1) :
         (mul_le_of_le_one_right (by positivity) hz.le)
   have e : (polyP (n + 1)).eval z - H ((n + 1) / 16) z =
       z ^ (n + 1) - ∑' j, (sigma ((n + 1) / 16) (j + n) : ℂ) * z ^ (j + n + 1) := by
-    rw [polyP, H, ← hs.sum_add_tsum_nat_add n, eval_add, eval_finsetSum, Finset.sum_range_succ']
+    rw [polyP, H, ← hs.sum_add_tsum_nat_add n, eval_add, eval_finsetSum, sum_range_succ']
     simp only [eval_pow, eval_X, eval_mul, eval_C, aCoeff, pow_zero, mul_one, ofReal_neg]
     ring
   have ht := tsum_of_norm_bounded ((hasSum_geometric_of_lt_one (norm_nonneg z) hz).mul_left (‖z‖ ^ (n + 1)))
@@ -672,9 +660,7 @@ lemma polyPk_no_root_near {n k : ℕ} (hn : 2400 ≤ n) (hk1 : 4 * (n / 16) ≤ 
   rw [norm_sub_rev] at hz2
   have hζ1 : ‖ζ‖ < 1 := by linarith
   have heq : (polyP n).eval ζ = (polyP n).coeff k * ζ ^ k := by
-    have := ((mem_roots (Qk hkn).1.ne_zero).1 hζ).eq_zero
-    simp only [eval_sub, eval_mul, eval_C, eval_pow, eval_X] at this
-    exact sub_eq_zero.1 this
+    simpa [sub_eq_zero] using ((mem_roots (Qk hkn).1.ne_zero).1 hζ).eq_zero
   have hak : (1 / 2 : ℝ) ≤ ‖(polyP n).coeff k‖ := by
     obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
     rw [polyP_coeff_eq hkn, aCoeff, norm_real]
@@ -722,8 +708,8 @@ lemma prodB (s : Multiset ℂ) (hs : ∀ ζ ∈ s, ζ ≠ 4) :
         norm_mul, show ‖(4 : ℂ)‖ = 4 by norm_num]
     have ih := ih fun ζ h => hs ζ (Multiset.mem_cons_of_mem h)
     simp only [Multiset.map_cons, Multiset.prod_cons, norm_mul, Multiset.card_cons, pow_succ]
-    linear_combination ‖B a‖ * ‖(4 : ℂ) - a‖ * ih +
-      4 ^ Multiset.card s * ‖(s.map ((1 / 4 : ℂ) - ·)).prod‖ * ha
+    rw [mul_mul_mul_comm, ha, ih]
+    ring
 
 lemma mpc {s : Multiset ℂ} {f : ℂ → ℝ} {b : ℝ} (hb : 0 ≤ b) (h : ∀ x ∈ s, b ≤ f x) :
     b ^ Multiset.card s ≤ (s.map f).prod := by
@@ -738,7 +724,7 @@ open Classical in
 lemma polyPk_far_roots_ge {n k : ℕ} (hn : 2400 ≤ n) (hk1 : 4 * (n / 16) ≤ k)
     (hk2 : k < 5 * (n / 16)) :
     n ≤ 50 * ((polyP n - C ((polyP n).coeff k) * X ^ k).roots.filter
-      (OMA.S_mse_5120935.IsFar (polyP n) (1 / 5000))).card := by
+      (IsFar (polyP n) (1 / 5000))).card := by
   set Q := polyP n - C ((polyP n).coeff k) * X ^ k
   have hkn : k < n := by omega
   obtain ⟨hQm, hQd⟩ := Qk hkn
@@ -746,17 +732,17 @@ lemma polyPk_far_roots_ge {n k : ℕ} (hn : 2400 ≤ n) (hk1 : 4 * (n / 16) ≤ 
   have hev := (IsAlgClosed.splits Q).eval_eq_prod_roots_of_monic hQm
   have h4 : 2 / 3 * 4 ^ n ≤ ‖Q.eval 4‖ := by
     have hlead : Q.coeff n = 1 := hQd ▸ hQm.coeff_natDegree
-    rw [eval_eq_sum_range, hQd, Finset.sum_range_succ, hlead, one_mul]
-    have : ‖∑ i ∈ Finset.range n, Q.coeff i * 4 ^ i‖ ≤ (4 ^ n - 1) / 3 := by
-      refine (norm_sum_le _ _).trans ((Finset.sum_le_sum (g := fun i => (4 : ℝ) ^ i) fun i hi => ?_).trans_eq
+    rw [eval_eq_sum_range, hQd, sum_range_succ, hlead, one_mul]
+    have : ‖∑ i ∈ range n, Q.coeff i * 4 ^ i‖ ≤ (4 ^ n - 1) / 3 := by
+      refine (norm_sum_le _ _).trans ((sum_le_sum (g := fun i => (4 : ℝ) ^ i) fun i hi => ?_).trans_eq
         (by rw [geom_sum_eq (by norm_num : (4 : ℝ) ≠ 1)]; norm_num))
       rw [norm_mul, norm_pow, show ‖(4 : ℂ)‖ = 4 by norm_num]
       refine mul_le_of_le_one_left (by positivity) ?_
       simp only [Q, coeff_sub, coeff_C_mul_X_pow]
       split_ifs with h
       · simp [h]
-      · rw [sub_zero]; exact (polyP_boundedMonic n).2.2 i (Finset.mem_range.1 hi)
-    have := norm_sub_le (∑ i ∈ Finset.range n, Q.coeff i * 4 ^ i + 4 ^ n) (∑ i ∈ Finset.range n, Q.coeff i * 4 ^ i)
+      · rw [sub_zero]; exact (polyP_boundedMonic n).2.2 i (mem_range.1 hi)
+    have := norm_sub_le (∑ i ∈ range n, Q.coeff i * 4 ^ i + 4 ^ n) (∑ i ∈ range n, Q.coeff i * 4 ^ i)
     rw [add_sub_cancel_left, norm_pow, show ‖(4 : ℂ)‖ = 4 by norm_num] at this
     linarith
   have h14 : ‖Q.eval (1 / 4)‖ ≤ 4 * (1 / 4) ^ k := by
@@ -781,9 +767,9 @@ lemma polyPk_far_roots_ge {n k : ℕ} (hn : 2400 ≤ n) (hk1 : 4 * (n / 16) ≤ 
     · exact (by norm_num : (1 / 4 : ℝ) ^ 7 ≤ 1).trans (one_le_norm_B_of_one_le_norm h (hne4 ζ hζ))
     · rw [B, norm_div, le_div_iff₀ (dpos (by linarith))]
       linarith [(dle ζ).2, polyPk_no_root_near hn hk1 hk2 hζ]
-  have hBn : ∀ ζ ∈ Q.roots, ¬ OMA.S_mse_5120935.IsFar (polyP n) (1 / 5000) ζ → (9 / 10 : ℝ) ≤ ‖B ζ‖ := by
+  have hBn : ∀ ζ ∈ Q.roots, ¬ IsFar (polyP n) (1 / 5000) ζ → (9 / 10 : ℝ) ≤ ‖B ζ‖ := by
     intro ζ hζ hnf
-    dsimp [OMA.S_mse_5120935.IsFar] at hnf
+    dsimp [IsFar] at hnf
     push Not at hnf
     obtain ⟨w, hw, hd⟩ := hnf
     have h1 := polyPk_no_root_near hn hk1 hk2 hζ
@@ -796,13 +782,13 @@ lemma polyPk_far_roots_ge {n k : ℕ} (hn : 2400 ≤ n) (hk1 : 4 * (n / 16) ≤ 
     · exact (by norm_num : (9 / 10 : ℝ) ≤ 1).trans (one_le_norm_B_of_one_le_norm h' (hne4 ζ hζ))
     · refine le_trans ?_ (norm_B_ge_of_norm_lt_one h' (by linarith))
       rw [le_div_iff₀ (by linarith)]; linarith
-  set F := (Q.roots.filter (OMA.S_mse_5120935.IsFar (polyP n) (1 / 5000))).card
-  set G := (Q.roots.filter fun ζ => ¬ OMA.S_mse_5120935.IsFar (polyP n) (1 / 5000) ζ).card
+  set F := (Q.roots.filter (IsFar (polyP n) (1 / 5000))).card
+  set G := (Q.roots.filter fun ζ => ¬ IsFar (polyP n) (1 / 5000) ζ).card
   have hFG : F + G = n := by rw [← Multiset.card_add, Multiset.filter_add_not, hQc]
   have hlow : (1 / 4 : ℝ) ^ (7 * F) * (9 / 10) ^ G ≤ (Q.roots.map fun ζ => ‖B ζ‖).prod := by
-    conv_rhs => rw [← Multiset.filter_add_not (OMA.S_mse_5120935.IsFar (polyP n) (1 / 5000)) Q.roots]
+    conv_rhs => rw [← Multiset.filter_add_not (IsFar (polyP n) (1 / 5000)) Q.roots]
     rw [Multiset.map_add, Multiset.prod_add]
-    have hf := mpc (s := Q.roots.filter (OMA.S_mse_5120935.IsFar (polyP n) (1 / 5000)))
+    have hf := mpc (s := Q.roots.filter (IsFar (polyP n) (1 / 5000)))
       (f := fun ζ => ‖B ζ‖) (by positivity) fun x hx => hBa x (Multiset.mem_of_mem_filter hx)
     rw [← pow_mul] at hf
     exact mul_le_mul hf (mpc (by norm_num) fun x hx => hBn x (Multiset.mem_of_mem_filter hx)
@@ -813,51 +799,51 @@ lemma polyPk_far_roots_ge {n k : ℕ} (hn : 2400 ≤ n) (hk1 : 4 * (n / 16) ≤ 
       (by positivity : (0 : ℝ) ≤ 4 ^ n)] : _ * (4 : ℝ) ^ n ≤ _ * 4 ^ n) (by positivity)
   have h913 : (1 / 4 : ℝ) ^ G ≤ ((9 / 10) ^ G) ^ 13 := by
     rw [← pow_mul, mul_comm, pow_mul]; exact pow_le_pow_left₀ (by norm_num) (by norm_num) G
+  have h := pow_le_pow_left₀ (by positivity) (hlow.trans hup) 13
+  rw [mul_pow, mul_pow] at h
   have hfin : (1 / 4 : ℝ) ^ (91 * F + G + 17) ≤ (1 / 4) ^ (13 * k) :=
-    calc (1 / 4 : ℝ) ^ (91 * F + G + 17) = ((1 / 4) ^ (7 * F)) ^ 13 * (1 / 4) ^ G * (1 / 4) ^ 17 := by ring
-      _ ≤ ((1 / 4) ^ (7 * F)) ^ 13 * ((9 / 10) ^ G) ^ 13 * (1 / 4) ^ 17 :=
-        mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left h913 (by positivity)) (by positivity)
-      _ = ((1 / 4) ^ (7 * F) * (9 / 10) ^ G) ^ 13 * (1 / 4) ^ 17 := by ring
-      _ ≤ (6 * (1 / 4) ^ k) ^ 13 * (1 / 4) ^ 17 :=
-        mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (by positivity) (hlow.trans hup) 13) (by positivity)
-      _ ≤ (1 / 4) ^ (13 * k) := by
-        rw [show (6 * (1 / 4 : ℝ) ^ k) ^ 13 * (1 / 4) ^ 17 = 6 ^ 13 * (1 / 4) ^ 17 * (1 / 4) ^ (13 * k) by ring]
-        exact mul_le_of_le_one_left (by positivity) (by norm_num)
+    calc
+      _ = ((1 / 4) ^ (7 * F)) ^ 13 * (1 / 4) ^ G * (1 / 4) ^ 17 := by ring
+      _ ≤ 6 ^ 13 * ((1 / 4) ^ k) ^ 13 * (1 / 4) ^ 17 :=
+        mul_le_mul_of_nonneg_right ((mul_le_mul_of_nonneg_left h913 (by positivity)).trans h)
+          (by positivity)
+      _ = 6 ^ 13 * (1 / 4) ^ 17 * (1 / 4) ^ (13 * k) := by ring
+      _ ≤ _ := mul_le_of_le_one_left (by positivity) (by norm_num)
   have := (pow_le_pow_iff_right_of_lt_one₀ (by norm_num) (by norm_num)).1 hfin
   omega
 
 lemma farProportion_ge {n : ℕ} (hn : 2400 ≤ n) :
-    (1 / 2000 : ℝ) ≤ OMA.S_mse_5120935.farProportion (polyP n) (1 / 5000) := by
+    (1 / 2000 : ℝ) ≤ farProportion (polyP n) (1 / 5000) := by
   classical
-  unfold OMA.S_mse_5120935.farProportion
+  unfold farProportion
   set P := polyP n
   have hdeg : P.natDegree = n := (polyP_boundedMonic n).2.1
-  set S := OMA.S_mse_5120935.modRoots P
-  set T := S.filter (OMA.S_mse_5120935.IsFar P (1 / 5000))
+  set S := modRoots P
+  set T := S.filter (IsFar P (1 / 5000))
   have hS : S.card ≤ (n + 1) * n := by
-    simp only [S, OMA.S_mse_5120935.modRoots, hdeg, Multiset.card_sum]
-    exact (Finset.sum_le_sum fun k hk => (card_roots' _).trans ((natDegree_sub_le_iff_left
-      ((natDegree_C_mul_X_pow_le _ _).trans (Finset.mem_range_succ_iff.1 hk))).2 hdeg.le)).trans_eq
+    simp only [S, modRoots, hdeg, Multiset.card_sum]
+    exact (sum_le_sum fun k hk => (card_roots' _).trans ((natDegree_sub_le_iff_left
+      ((natDegree_C_mul_X_pow_le _ _).trans (mem_range_succ_iff.1 hk))).2 hdeg.le)).trans_eq
       (by simp)
   have hT : n / 16 * n ≤ 50 * T.card := by
-    calc n / 16 * n = ∑ _k ∈ Finset.Ico (4 * (n / 16)) (5 * (n / 16)), n := by
-          rw [Finset.sum_const, Nat.card_Ico, smul_eq_mul]; congr 1; omega
-      _ ≤ ∑ k ∈ Finset.Ico (4 * (n / 16)) (5 * (n / 16)),
-            50 * ((P - C (P.coeff k) * X ^ k).roots.filter (OMA.S_mse_5120935.IsFar P (1 / 5000))).card :=
-          Finset.sum_le_sum fun k hk => polyPk_far_roots_ge hn (Finset.mem_Ico.1 hk).1 (Finset.mem_Ico.1 hk).2
+    calc n / 16 * n = ∑ _k ∈ Ico (4 * (n / 16)) (5 * (n / 16)), n := by
+          rw [sum_const, Nat.card_Ico, smul_eq_mul]; congr 1; omega
+      _ ≤ ∑ k ∈ Ico (4 * (n / 16)) (5 * (n / 16)),
+            50 * ((P - C (P.coeff k) * X ^ k).roots.filter (IsFar P (1 / 5000))).card :=
+          sum_le_sum fun k hk => polyPk_far_roots_ge hn (mem_Ico.1 hk).1 (mem_Ico.1 hk).2
       _ ≤ 50 * T.card := by
-          rw [← Finset.mul_sum]
+          rw [← mul_sum]
           gcongr
           have hfs : ∀ (s : Finset ℕ) (f : ℕ → Multiset ℂ),
-              ((∑ k ∈ s, f k).filter (OMA.S_mse_5120935.IsFar P (1 / 5000))).card =
-                ∑ k ∈ s, ((f k).filter (OMA.S_mse_5120935.IsFar P (1 / 5000))).card := fun s f => by
-            induction s using Finset.cons_induction with
+              ((∑ k ∈ s, f k).filter (IsFar P (1 / 5000))).card =
+                ∑ k ∈ s, ((f k).filter (IsFar P (1 / 5000))).card := fun s f => by
+            induction s using cons_induction with
             | empty => simp
             | cons a s ha ih =>
-              rw [Finset.sum_cons, Multiset.filter_add, Multiset.card_add, ih, Finset.sum_cons]
-          simp only [T, S, OMA.S_mse_5120935.modRoots, hdeg, hfs]
-          exact Finset.sum_le_sum_of_subset fun k hk => by
-            simp only [Finset.mem_Ico, Finset.mem_range] at hk ⊢; omega
+              rw [sum_cons, Multiset.filter_add, Multiset.card_add, ih, sum_cons]
+          simp only [T, S, modRoots, hdeg, hfs]
+          exact sum_le_sum_of_subset fun k hk => by
+            simp only [mem_Ico, mem_range] at hk ⊢; omega
   have h1 : S.card ≤ 2000 * T.card := by
     linarith [Nat.mul_le_mul_right n (show n + 1 ≤ 2 * n by omega),
       Nat.mul_le_mul_right n (show n ≤ 20 * (n / 16) by omega)]

@@ -47,52 +47,28 @@ private lemma polynomial_error (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1) :
         47573 / 826355325600000 * t ^ 4 - 132809 / 475980667545600000 * t ^ 6) := by
     unfold approx sincPoly; ring
   rw [hid, abs_mul, abs_of_nonneg (pow_nonneg ht0 10)]
-  have h2 : t ^ 2 ≤ 1 := by nlinarith
-  have h4 : t ^ 4 ≤ 1 := by nlinarith
-  have h6 : t ^ 6 ≤ 1 := by nlinarith
-  have h20 : 0 ≤ t ^ 2 := by positivity
-  have h40 : 0 ≤ t ^ 4 := by positivity
-  have h60 : 0 ≤ t ^ 6 := by positivity
-  have hcoef : |1015271 / 1967512680000 - 3732019 / 550903550400000 * t ^ 2 +
-      47573 / 826355325600000 * t ^ 4 - 132809 / 475980667545600000 * t ^ 6| ≤ 1 := by
-    rw [abs_le]
-    constructor <;> nlinarith
-  calc t ^ 10 * |1015271 / 1967512680000 - 3732019 / 550903550400000 * t ^ 2 +
-        47573 / 826355325600000 * t ^ 4 - 132809 / 475980667545600000 * t ^ 6|
-      ≤ t ^ 10 * 1 := mul_le_mul_of_nonneg_left hcoef (pow_nonneg ht0 10)
-    _ = t ^ 10 := mul_one _
+  apply mul_le_of_le_one_right (pow_nonneg ht0 10)
+  have cap (k : ℕ) : t ^ k ≤ 1 := pow_le_one₀ ht0 ht1
+  rw [abs_le]
+  constructor <;> linarith [pow_nonneg ht0 2, pow_nonneg ht0 4, pow_nonneg ht0 6,
+    cap 2, cap 4, cap 6]
 
 private lemma approx_bound (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1) :
     |approx t| ≤ 2 := by
   unfold approx
-  have h2 : t ^ 2 ≤ 1 := by nlinarith
-  have h4 : t ^ 4 ≤ 1 := by nlinarith
-  have h6 : t ^ 6 ≤ 1 := by nlinarith
-  have h8 : t ^ 8 ≤ 1 := by nlinarith
-  have h20 : 0 ≤ t ^ 2 := by positivity
-  have h40 : 0 ≤ t ^ 4 := by positivity
-  have h60 : 0 ≤ t ^ 6 := by positivity
-  have h80 : 0 ≤ t ^ 8 := by positivity
+  have cap (k : ℕ) : t ^ k ≤ 1 := pow_le_one₀ ht0 ht1
   rw [abs_le]
-  constructor <;> nlinarith
+  constructor <;> linarith [pow_nonneg ht0 2, pow_nonneg ht0 4, pow_nonneg ht0 6,
+    pow_nonneg ht0 8, cap 2, cap 4,
+    cap 6, cap 8]
 
 private lemma one_step (t : ℝ) (ht0 : 0 < t) (ht1 : t ≤ 1) :
     |approx t - sinc t * approx (t / 2)| ≤ 2 * t ^ 10 := by
-  have hsplit : approx t - sinc t * approx (t / 2) =
-      (approx t - sincPoly t * approx (t / 2)) - (sinc t - sincPoly t) * approx (t / 2) := by ring
-  rw [hsplit]
-  have h1 := polynomial_error t (le_of_lt ht0) ht1
-  have h2 := sinc_error t ht0
-  have h3 := approx_bound (t / 2) (by linarith) (by linarith)
-  have htri : |(approx t - sincPoly t * approx (t / 2)) - (sinc t - sincPoly t) * approx (t / 2)| ≤
-      |approx t - sincPoly t * approx (t / 2)| + |sinc t - sincPoly t| * |approx (t / 2)| := by
-    calc |(approx t - sincPoly t * approx (t / 2)) - (sinc t - sincPoly t) * approx (t / 2)|
-        ≤ |approx t - sincPoly t * approx (t / 2)| + |(sinc t - sincPoly t) * approx (t / 2)| := abs_sub _ _
-      _ = |approx t - sincPoly t * approx (t / 2)| + |sinc t - sincPoly t| * |approx (t / 2)| := by rw [abs_mul]
-  have hmul : |sinc t - sincPoly t| * |approx (t / 2)| ≤ (t ^ 10 / 39916800) * 2 :=
-    mul_le_mul h2 h3 (abs_nonneg _) (by positivity)
-  have ht10 : 0 ≤ t ^ 10 := by positivity
-  linarith
+  refine (abs_sub_le _ (sincPoly t * approx (t / 2)) _).trans ?_
+  rw [← sub_mul, abs_mul, abs_sub_comm (sincPoly t)]
+  have err := mul_le_mul (sinc_error t ht0) (approx_bound (t / 2) (by linarith) (by linarith))
+    (abs_nonneg _) (by positivity)
+  linarith [polynomial_error t ht0.le ht1, show 0 ≤ t ^ 10 by positivity]
 
 private noncomputable def dyadicProduct (t : ℝ) : ℝ :=
   ∏' k : ℕ, sinc (t / (2 : ℝ) ^ k)

@@ -192,65 +192,19 @@ theorem tvl_spec : ∀ (l : List ℕ) (up : Bool), l ≠ [] → l.Nodup →
     obtain ⟨i1, i2, i3⟩ := tvl_spec (z :: zs) (decide (y < z)) (by simp) hch'
     have hflag := mcB_flag (z :: zs)
     have hd := dlt_le (z :: zs)
-    rcases Nat.lt_or_gt_of_ne hyz with hlt | hgt
-    · have e1 : decide (y < z) = true := decide_eq_true hlt
-      have es : (if up = true ∧ z < y then 1 else 0) = 0 :=
-        if_neg (fun h => Nat.lt_asymm hlt h.2)
-      have ed : dlt (y :: z :: zs) = 0 := if_neg (Nat.lt_asymm hlt)
-      rw [e1] at i1 i2 i3
-      have i2' : (tvl true (z :: zs)).count (mcB true (z :: zs)) + dlt (z :: zs) =
-          2 * mcB true (z :: zs) := i2
-      have ht : tvl up (y :: z :: zs) =
-          (1 + mcB false (z :: zs)) :: (tvl true (z :: zs)).map (fun v => 0 + v) := by
-        show (1 + mcB false (z :: zs)) :: (tvl (decide (y < z)) (z :: zs)).map
-          (fun v => (if up = true ∧ z < y then 1 else 0) + v) = _
-        rw [e1, es]
-      have hc : mcB up (y :: z :: zs) = 0 + mcB true (z :: zs) := by
-        rw [mcB_cons2, e1, es]
-      obtain ⟨g1, g2⟩ := step_aux (tvl true (z :: zs)) (1 + mcB false (z :: zs)) 0
-        (mcB true (z :: zs)) i1 (by omega)
-      rw [ht, hc, ed]
-      refine ⟨g1, ?_, ?_⟩
-      · rw [g2]
-        split_ifs <;> omega
-      · simp [i3]
-    · have e1 : decide (y < z) = false := decide_eq_false (Nat.lt_asymm hgt)
-      have ed : dlt (y :: z :: zs) = 1 := if_pos hgt
-      rw [e1] at i1 i2 i3
-      have i2' : (tvl false (z :: zs)).count (mcB false (z :: zs)) + 0 =
-          2 * mcB false (z :: zs) := i2
-      by_cases hup : up = true
-      · have es : (if up = true ∧ z < y then 1 else 0) = 1 := if_pos ⟨hup, hgt⟩
-        have ht : tvl up (y :: z :: zs) =
-            (1 + mcB false (z :: zs)) :: (tvl false (z :: zs)).map (fun v => 1 + v) := by
-          show (1 + mcB false (z :: zs)) :: (tvl (decide (y < z)) (z :: zs)).map
-            (fun v => (if up = true ∧ z < y then 1 else 0) + v) = _
-          rw [e1, es]
-        have hc : mcB up (y :: z :: zs) = 1 + mcB false (z :: zs) := by
-          rw [mcB_cons2, e1, es]
-        obtain ⟨g1, g2⟩ := step_aux (tvl false (z :: zs)) (1 + mcB false (z :: zs)) 1
-          (mcB false (z :: zs)) i1 (Or.inl rfl)
-        rw [ht, hc, ed]
-        refine ⟨g1, ?_, ?_⟩
-        · rw [g2, if_pos rfl, if_pos hup]
-          omega
-        · simp [i3]
-      · have es : (if up = true ∧ z < y then 1 else 0) = 0 := if_neg (fun h => hup h.1)
-        have ht : tvl up (y :: z :: zs) =
-            (1 + mcB false (z :: zs)) :: (tvl false (z :: zs)).map (fun v => 0 + v) := by
-          show (1 + mcB false (z :: zs)) :: (tvl (decide (y < z)) (z :: zs)).map
-            (fun v => (if up = true ∧ z < y then 1 else 0) + v) = _
-          rw [e1, es]
-        have hc : mcB up (y :: z :: zs) = 0 + mcB false (z :: zs) := by
-          rw [mcB_cons2, e1, es]
-        obtain ⟨g1, g2⟩ := step_aux (tvl false (z :: zs)) (1 + mcB false (z :: zs)) 0
-          (mcB false (z :: zs)) i1 (Or.inr (by omega))
-        rw [ht, hc, ed]
-        refine ⟨g1, ?_, ?_⟩
-        · rw [g2, if_neg (show ¬ (1 + mcB false (z :: zs) = 0 + mcB false (z :: zs)) by omega),
-            if_neg hup]
-          omega
-        · simp [i3]
+    -- Every gap after the first inherits the same contribution from y.
+    -- Only the first insertion has to be compared with the shifted count.
+    obtain ⟨g1, g2⟩ := step_aux (tvl (decide (y < z)) (z :: zs))
+      (1 + mcB false (z :: zs)) (if up = true ∧ z < y then 1 else 0)
+      (mcB (decide (y < z)) (z :: zs)) i1 (by
+        rcases Nat.lt_or_gt_of_ne hyz with h | h <;> cases up <;>
+          simp [h, Nat.lt_asymm h] <;> omega)
+    rw [tvl, mcB_cons2, dlt]
+    refine ⟨g1, ?_, ?_⟩
+    · rw [g2]
+      rcases Nat.lt_or_gt_of_ne hyz with h | h <;> cases up <;>
+        simp [h, Nat.lt_asymm h] at i2 ⊢ <;> (try split_ifs) <;> omega
+    · simp [i3]
 
 theorem count_two (T : List ℕ) (c : ℕ) (h : ∀ v ∈ T, v = c ∨ v = c + 1) :
     T.count c + T.count (c + 1) = T.length := by

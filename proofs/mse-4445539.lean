@@ -275,36 +275,28 @@ lemma norm_le_two {x : R2} {r : ℝ} (hr : 0 ≤ r) (h : ∀ d, |x d| ≤ r) :
 
 lemma cell_dist_le {q : ℕ} (hq : 0 < q) (i : Grid q) {x y : R2}
     (hx : x ∈ cell q i) (hy : y ∈ cell q i) : dist x y ≤ 2 / (q : ℝ) := by
-  have hqr : (0 : ℝ) < q := by exact_mod_cast hq
   rw [dist_eq_norm, show (2 : ℝ) / q = 2 * (1 / q) by ring]
   apply norm_le_two (by positivity)
   intro d
-  have hx₀ : lower q i d ≤ x d := hx.1 d
-  have hx₁ : x d ≤ upper q i d := hx.2 d
-  have hy₀ : lower q i d ≤ y d := hy.1 d
-  have hy₁ : y d ≤ upper q i d := hy.2 d
-  simp only [lower, upper, add_div] at hx₀ hx₁ hy₀ hy₁
   change |x d - y d| ≤ _
-  exact abs_le.mpr ⟨by linarith, by linarith⟩
+  have side : upper q i d = lower q i d + 1/q := by simp [lower, upper, add_div]
+  rw [abs_le]
+  constructor <;> linarith [hx.1 d, hx.2 d, hy.1 d, hy.2 d]
 
 lemma grid_coordinate {q : ℕ} (hq : 0 < q) {x : ℝ} (hx₀ : 0 ≤ x) (hx₁ : x ≤ 1) :
     ∃ i : Fin q, (i.val : ℝ) / q ≤ x ∧ x ≤ (i.val + 1 : ℝ) / q := by
-  have hqr : (0 : ℝ) < q := by exact_mod_cast hq
-  by_cases h : x < 1
-  · let y := x * (q : ℝ)
-    have hy : 0 ≤ y := mul_nonneg hx₀ hqr.le
-    have hlt : y < q := by dsimp [y]; nlinarith
-    have hi : ⌊y⌋₊ < q := (Nat.floor_lt hy).2 hlt
-    refine ⟨⟨⌊y⌋₊, hi⟩, (div_le_iff₀ hqr).mpr (Nat.floor_le hy),
-      (le_div_iff₀ hqr).mpr (Nat.lt_floor_add_one y).le⟩
-  · have h' : x = 1 := le_antisymm hx₁ (le_of_not_gt h)
-    have hp : q - 1 < q := by omega
-    have hsum : ((q - 1 : ℕ) : ℝ) + 1 = q := by exact_mod_cast (by omega : q - 1 + 1 = q)
-    refine ⟨⟨q - 1, hp⟩, ?_, ?_⟩
-    · rw [h', div_le_iff₀ hqr, one_mul]
-      exact_mod_cast Nat.sub_le q 1
-    · rw [h', le_div_iff₀ hqr, one_mul]
-      exact hsum.ge
+  -- Clamping the floor to the final interval also covers the endpoint 1.
+  have hqr : (0 : ℝ) < q := by positivity
+  let y := x * (q : ℝ)
+  refine ⟨⟨min ⌊y⌋₊ (q-1), by omega⟩, ?_, ?_⟩
+  · rw [div_le_iff₀ hqr]
+    exact (Nat.cast_le.mpr (min_le_left _ _)).trans (Nat.floor_le (by unfold y; positivity : 0 ≤ y))
+  · rw [le_div_iff₀ hqr]
+    change y ≤ ((min ⌊y⌋₊ (q-1) : ℕ) : ℝ) + 1
+    rcases min_choice ⌊y⌋₊ (q-1) with h | h <;> rw [h]
+    · exact (Nat.lt_floor_add_one y).le
+    rw [Nat.cast_sub (by omega : 1 ≤ q), Nat.cast_one, sub_add_cancel]
+    exact mul_le_of_le_one_left hqr.le hx₁
 
 lemma grid_covers {q : ℕ} (hq : 0 < q) {x : R2} (hx : x ∈ unitSquare) :
     ∃ i : Grid q, x ∈ cell q i := by
@@ -327,11 +319,10 @@ lemma ball_in_cell {q : ℕ} (hq : 0 < q) (i : Grid q) :
     have hb := (PiLp.norm_apply_le (y - x) d).trans_lt hdist
     rw [Real.norm_eq_abs] at hb
     change |y d - ((i d).val + 1 / 2 : ℝ) / q| < 1 / (2 * (q : ℝ)) at hb
-    have h₁ := abs_lt.mp hb
-    have heq : (1 : ℝ) / (2 * q) = (1 / 2) / q := by ring
-    rw [heq, add_div] at h₁
-    simp only [lower, upper, add_div]
-    constructor <;> linarith only [h₁.1, h₁.2, show (1 : ℝ) / q = 2 * ((1 / 2) / q) by ring]
+    obtain ⟨hl, hu⟩ := abs_lt.mp hb
+    unfold lower upper
+    constructor <;> field_simp at hl hu ⊢ <;> linarith
+
   exact ⟨fun d => (h d).1, fun d => (h d).2⟩
 
 def refineGrid (q m : ℕ) : Grid q × Grid m ≃ Grid (q * m) where
@@ -350,28 +341,17 @@ lemma cell_refines {q m : ℕ} (hq : 0 < q) (hm : 0 < m) {x : R2} (i : Grid q)
     (hx : x ∈ cell q i) : ∃ k : Grid m, x ∈ cell (q * m) (refineGrid q m (i, k)) := by
   have hqr : (0 : ℝ) < q := by exact_mod_cast hq
   have hmr : (0 : ℝ) < m := by exact_mod_cast hm
-  have hl (d : Fin 2) : (i d).val ≤ (q : ℝ) * x d := by
-    have hi := (div_le_iff₀ hqr).mp (hx.1 d)
-    linarith
-  have hu (d : Fin 2) : (q : ℝ) * x d ≤ (i d).val + 1 := by
-    have hi := (le_div_iff₀ hqr).mp (hx.2 d)
-    linarith
   have h (d : Fin 2) := grid_coordinate hm
-    (show 0 ≤ (q : ℝ) * x d - (i d).val by linarith [hl d])
-    (show (q : ℝ) * x d - (i d).val ≤ 1 by linarith [hu d])
+    (sub_nonneg.mpr ((div_le_iff₀ hqr).mp (hx.1 d)))
+    (by linarith [(le_div_iff₀ hqr).mp (hx.2 d)])
   choose k hk using h
   have hh (d : Fin 2) :
       lower (q*m) (refineGrid q m (i,k)) d ≤ x d ∧
         x d ≤ upper (q*m) (refineGrid q m (i,k)) d := by
-    constructor
-    · have h := (div_le_iff₀ hmr).mp (hk d).1
-      simp only [lower, refineGrid_val, Nat.cast_add, Nat.cast_mul]
-      rw [div_le_iff₀ (mul_pos hqr hmr)]
-      nlinarith only [h]
-    · have h := (le_div_iff₀ hmr).mp (hk d).2
-      simp only [upper, refineGrid_val, Nat.cast_add, Nat.cast_mul]
-      rw [le_div_iff₀ (mul_pos hqr hmr)]
-      nlinarith only [h]
+    simp only [lower, upper, refineGrid_val, Nat.cast_add, Nat.cast_mul,
+      div_le_iff₀ (mul_pos hqr hmr), le_div_iff₀ (mul_pos hqr hmr)]
+    constructor <;> nlinarith only [(div_le_iff₀ hmr).mp (hk d).1,
+      (le_div_iff₀ hmr).mp (hk d).2]
   exact ⟨k, ⟨fun d => (hh d).1, fun d => (hh d).2⟩⟩
 
 noncomputable def physicalShift (q m : ℕ) (s : Grid m) (carry : Fin 2 → Bool) : R2 :=
@@ -537,15 +517,10 @@ lemma child_lengthCap (n : ℕ) : lengthCap (n + 1) ≤ 1 / (denominator n : ℝ
 lemma shift_lengthCap (n : ℕ) :
     (4 * (shiftCount n : ℝ)) * (5 / (denominator n : ℝ)) ≤ lengthCap n := by
   have hj : (shiftCount n : ℝ) ≤ (2 : ℝ) ^ (2*n + 17) := by exact_mod_cast shiftCount_le n
-  rw [lengthCap, show (4 * (shiftCount n : ℝ)) * (5 / (denominator n : ℝ)) =
-    (20 * (shiftCount n : ℝ)) / denominator n by ring]
+  rw [lengthCap, ← mul_div_assoc]
   apply div_le_div_of_nonneg_right _ (Nat.cast_nonneg _)
-  calc
-    20 * (shiftCount n : ℝ) ≤ 20 * (2 : ℝ) ^ (2*n + 17) :=
-      mul_le_mul_of_nonneg_left hj (by norm_num)
-    _ ≤ (2 : ℝ) ^ (2*n + 22) := by
-      rw [show 2*n + 22 = (2*n + 17) + 5 by omega, pow_add (2 : ℝ) (2*n+17) 5, mul_comm 20]
-      exact mul_le_mul_of_nonneg_left (by norm_num) (by positivity)
+  rw [show 2*n + 22 = (2*n + 17) + 5 by omega, pow_add (2 : ℝ) (2*n+17) 5]
+  linarith [Nat.cast_nonneg (α := ℝ) (shiftCount n)]
 
 -- Pass from Lebesgue measure to a finite union of closed grid cells.
 lemma initial_grid {A : Set R2} (hA : IsOpen A) (hunit : A ⊆ unitSquare)
@@ -599,16 +574,9 @@ lemma fiber_sum (q m : ℕ) (B : Finset (Grid (q*m))) :
       ((Finset.univ.filter fun k : Grid m => refineGrid q m (i,k) ∈ B).card : ℝ)) =
       (B.card : ℝ) := by
   classical
-  calc
-    _ = ∑ i : Grid q, ∑ k : Grid m, if refineGrid q m (i,k) ∈ B then (1 : ℝ) else 0 := by
-      apply Finset.sum_congr rfl
-      intro i _
-      simp
-    _ = ∑ p : Grid q × Grid m, if refineGrid q m p ∈ B then (1 : ℝ) else 0 := by
-      rw [Fintype.sum_prod_type]
-    _ = ∑ a : Grid (q*m), if a ∈ B then (1 : ℝ) else 0 :=
-      (refineGrid q m).sum_comp (fun a => if a ∈ B then (1 : ℝ) else 0)
-    _ = _ := by simp
+  have e := (refineGrid q m).sum_comp (fun a => if a ∈ B then (1 : ℝ) else 0)
+  rw [Fintype.sum_prod_type] at e
+  simpa using e
 
 noncomputable def physicalShifts (q m : ℕ) (L : List (Grid m)) : List R2 :=
   L.flatMap (fun s => ((Finset.univ : Finset (Fin 2 → Bool)).toList.map (physicalShift q m s)))
@@ -618,11 +586,7 @@ lemma length_physicalShifts (q m : ℕ) (L : List (Grid m)) :
   induction L with
   | nil => simp [physicalShifts]
   | cons s L ih =>
-    simp only [physicalShifts, List.flatMap_cons, List.length_append, List.length_map,
-      Finset.length_toList, Finset.card_univ, Fintype.card_fun, Fintype.card_fin, Fintype.card_bool,
-      List.length_cons]
-    change 2 ^ 2 + (physicalShifts q m L).length = _
-    rw [ih]
+    simp [physicalShifts, Fintype.card_fun] at ih ⊢
     omega
 
 lemma mem_physicalShifts (q m : ℕ) {L : List (Grid m)} {s : Grid m} (hs : s ∈ L)
@@ -678,14 +642,10 @@ lemma density_after_shifts {q m : ℕ} (hq : 0 < q) (B : Finset (Grid (q*m)))
   have hqr : (0 : ℝ) < q := by exact_mod_cast hq
   have hs : (∑ i : Grid q, (cellFiber q m B i).card : ℝ) = (B.card : ℝ) := fiber_sum q m B
   rw [← Finset.sum_div, hs, card_grid, card_grid, Nat.cast_pow, Nat.cast_pow] at hC
-  have hl : (B.card : ℝ) / (m : ℝ)^2 / (q : ℝ)^2 =
-      (B.card : ℝ) / ((q*m : ℕ) : ℝ)^2 := by
-    rw [div_div, Nat.cast_mul, mul_pow, mul_comm ((m : ℝ)^2)]
-  have hr : ((C.card : ℝ) + p * (q : ℝ)^2) / (q : ℝ)^2 =
-      (C.card : ℝ) / (q : ℝ)^2 + p := by
-    rw [add_div, mul_div_cancel_right₀ _ (pow_ne_zero 2 hqr.ne')]
-  rw [← hl, ← hr]
-  exact div_le_div_of_nonneg_right hC (sq_nonneg (q : ℝ))
+  have hd := div_le_div_of_nonneg_right hC (sq_nonneg (q : ℝ))
+  rw [add_div, mul_div_cancel_right₀ _ (pow_ne_zero 2 hqr.ne'), div_div,
+    mul_comm ((m : ℝ)^2)] at hd
+  rwa [Nat.cast_mul, mul_pow]
 
 lemma length_after_shifts (n : ℕ) (L : List (Grid (ratio n))) (w u : List R2)
     (hL : L.length = shiftCount n) (hw : walkLength w ≤ lengthCap (n+1))

@@ -7,8 +7,6 @@ import OMAStatements.S_mse_4462775
 open Filter
 theorem OMA.solution : type_of% @OMA.S_mse_4462775.main := by
   intro 𝕜 X Y _ _ _ _ _ _ _ T h ⟨D, k, s⟩
-  have b := Metric.ball_mem_nhds (0 : X) one_pos
-  let L : X →L[𝕜] Y := ⟨T, IsCompactOperator.continuous
-    ⟨D, k, mem_of_superset b (Set.image_subset_iff.mp s)⟩⟩
-  exact .of_isCompactOperator_id ⟨D, k, by
-    simpa using mem_of_superset ((L.isOpenMap h).image_mem_nhds b) s⟩
+  have b := mem_of_superset (image_mem_map (Metric.ball_mem_nhds (0:X) one_pos)) s
+  let L : X →L[𝕜] Y := ⟨T, IsCompactOperator.continuous ⟨D,k,b⟩⟩
+  exact .of_isCompactOperator_id ⟨D,k,by simpa using (L.isOpenMap h).nhds_le 0 b⟩
