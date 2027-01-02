@@ -175,6 +175,12 @@ export default defineConfig({
       // One last copy of /live, /board and /solved for the whole network, in DESK_KV: a data centre that has none serves it at once and
       // renders the page behind the answer (worker/entry.ts, tests/shared-pages.test.mjs). "1": on; "0": each data centre renders its own.
       SHARED_PAGES: bindings.text("1"),
+      // The problems' pages, rendered again in one data centre after another (worker/entry.ts problemReader, tests/shared-problems.test.mjs). "1":
+      // where a data centre has no copy, a crawler gets one made elsewhere up to 6 hours ago (the age its own may have) and nothing is rendered; a
+      // browser gets one up to 10 minutes old at once, and the page is made again behind it. Never a brief (agent.txt). One key a page in DESK_KV,
+      // for 6 hours. Also with "1": a click gets the data of an earlier deploy with the same scripts, up to 10 minutes old, made again behind it;
+      // and a profile's stored copy answers whatever unknown name its address carries. "0" or absent: none of the three, KV is not touched.
+      SHARED_PROBLEMS: bindings.text("1"),
       // Lean statements nobody has read against their source yet are not handed out (lib/handoutstop.ts): "1" those added since
       // 19 December 2026, "2" the older MathOverflow ones too, "3" every unread statement (owner, 30 Dec 2026: only statements
       // read and found faithful, or corrected, are handed out by the desk itself). "0" or absent: no pause. It ends for a statement when a reading
