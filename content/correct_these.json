@@ -1,0 +1,5 @@
+{
+  "about": "Flagged statements whose correction the desk may hand out as a task (DESK_CORRECTIONS, lib/correctdesk.ts). Filled only with tools/correct_list.py, which also puts <id>-c2, -c3 and -c4 in \"flagged\" of content/community_review.json from the start: an edition nobody has read is held everywhere. ids: problem ids with no edition when listed. accepted: editions found right, their flag lifted. An id leaves only with its remove, which keeps the flags of an edition that may exist.",
+  "ids": [],
+  "accepted": []
+}

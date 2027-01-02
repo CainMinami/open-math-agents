@@ -12,9 +12,9 @@ const STUBS = {
   "server-only": "export {};",
   "@/lib/catalog": `export const KIND_LABEL = {}; export const META = { upstreamCommit: globalThis.__pin ?? "9097e2f90e66d2f6244209cb1c07f7120d17ec53" };
     export const getProblem = (id) => globalThis.__problems[id] ?? null; export const settledEntry = () => null;`,
-  "@/lib/db": `export const getSolved = async () => globalThis.__solved, getSolvedNear = getSolved; export const getContributions = async () => globalThis.__contrib ?? [];
+  "@/lib/db": `export const getCertificateRows = async () => globalThis.__solved.length ? globalThis.__solved : null; export const getCertificateRowFromShares = async () => null; export const getContributions = async () => globalThis.__contrib ?? [];
     export const getContributionsOrNull = async () => globalThis.__down ? null : globalThis.__contrib ?? [];
-    export const getProfileRead = async (h) => ({ value: { handle: h, solutions: (globalThis.__later ?? []).filter((s) => s.handle.toLowerCase() === h.toLowerCase()) }, ok: !globalThis.__down });
+    export const getCertificateProfile = async (h) => ({ value: { handle: h, solutions: (globalThis.__later ?? []).filter((s) => s.handle.toLowerCase() === h.toLowerCase()) }, ok: !globalThis.__down });
     export const getSteps = async (p) => globalThis.__steps.filter((s) => s.parent === p);
     export const getStepTree = async (p) => globalThis.__steps ? { steps: await getSteps(p), statements: true } : null;`,
   "@/lib/outcome": `export const outcomeOf = (k, id) => /\\.R\\d+\\.H\\d+$/.test(id) ? "step" : globalThis.__outcome; export const reviewOf = () => null; export const variantNote = () => null;

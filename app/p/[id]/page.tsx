@@ -1,17 +1,20 @@
 import { unstable_noStore } from "next/cache";
 import AsOf from "@/components/AsOf";
 import ProblemTokens from "@/components/ProblemTokens";
-import { mathCredit } from "@/lib/tokenenv";
+import { mathCredit, publicTokens } from "@/lib/tokenenv";
 import { solutionsById } from "@/lib/solvedrows";
 import type { Metadata } from "next";
 import Link from "@/components/Link";
 import Title, { splitTitle } from "@/components/Title";
 import MathTitle from "@/components/MathTitle";
 import { notFound, redirect } from "next/navigation";
-import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, EXPLAIN_ENABLED, HISTORY_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, REPORTS_ENABLED, TRIED_ENABLED } from "@/lib/flags";
+import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, EXPLAIN_ENABLED, FIRST_AUTHOR_ENABLED, HISTORY_ENABLED, NEUROLOGY_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, REPORTS_ENABLED, TRIED_ENABLED } from "@/lib/flags";
 import { csProblem } from "@/lib/cs";
 import { chemProblem } from "@/lib/chemistry";
+import { neuroProblem } from "@/lib/neurology";
 import { withdrawnFrom } from "@/lib/withdrawn";
+import { provedOnMain } from "@/lib/onmainset";
+import { ON_MAIN_STOP, ON_MAIN_TEXT, ON_MAIN_TITLE } from "@/lib/onmain-core";
 import { physicsProblem } from "@/lib/physics";
 import { biologyProblem } from "@/lib/biology";
 import CopyPrompt from "@/components/CopyPrompt";
@@ -26,17 +29,19 @@ import FollowButton from "@/components/FollowButton";
 import { followEnabled } from "@/lib/follow";
 import { Difficulty } from "@/components/ProblemRow";
 import { getProblem, getFull, skeleton, proofPath, statementSkeleton, prizeOf, META, KIND_LABEL, kindLabel, TASK, answerPlaceholder, settledEntry, resolveId, type Prize, type Problem } from "@/lib/catalog";
+import { correctionNotices } from "@/lib/statement-corrections";
 import { getBadgeCopy, getLiveMap, getEvents, getEventsOrNull, getSolvedNear, getStepTree, isActive, returnsKept, solvedAsOf, type Step, type Solved } from "@/lib/db";
 import { points as scorePoints } from "@/lib/points";
 import { renderStatement } from "@/lib/render";
 import { preloadMono } from "@/lib/monofont";
 import { plainTitle, reasonPlain, texPlain } from "@/lib/texplain";
-import { handoutStop } from "@/lib/handoutstop";
-import { reportedIds } from "@/lib/reported";
+import { handoutStop, readingReports, stopOfStatement } from "@/lib/handoutstop";
+import { toFormalize } from "@/lib/knownopen";
+import { publishedLink, reportedIds } from "@/lib/reported";
 import { jsonLd, breadcrumbList, clip, NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { STEP_RE, stepSkeleton, parseStep, snapshotRefutations, stepOnRefutedBranch, stepDepth, stepTitle } from "@/lib/steps";
 import { findStep, rootProblem } from "@/lib/stepinfo";
-import { joinFlight, type Flight } from "@/lib/edgecache";
+import { inBackground, joinFlight, type Flight } from "@/lib/edgecache";
 import { SITE, REPO_URL } from "@/lib/site";
 import { ago } from "@/lib/time";
 import { getRelatedPrs, submissionLabel } from "@/lib/pending";
@@ -47,6 +52,8 @@ import ShareX from "@/components/ShareX";
 import { shareText } from "@/lib/share";
 import ReductionList, { type Reduction } from "@/components/ReductionList";
 import { announcedClaims } from "@/lib/claims";
+import { firstAuthorOf } from "@/lib/firstauthors";
+import FirstAuthor from "@/components/FirstAuthor";
 import { oneStepNow } from "@/lib/onestep";
 import UseCases, { hasUseCases } from "@/components/UseCases";
 import PlainWords from "@/components/PlainWords";
@@ -224,6 +231,17 @@ export default async function ProblemPage({ params }: Props) {
   // Whether the problem has any history, asked with its statement instead of after it. Only for an id of the catalogue: any other
   // is a step (always looked up) or no page, and asks nothing.
   const active = getProblem(id) ? soft(isActive(id, true), true) : null;
+  // What only a problem without a solution needs: whether main has its proof, and the reports of solutions elsewhere. Asked for as soon as
+  // no solution is known, beside the other reads, not one after the other behind them all (2 Jan 2027: up to four round trips at the end of
+  // a cold page). Finished behind the answer when the page ends without them (no such page, a retired branch): both share what they
+  // start with other requests of this isolate (the store's first check, cachedJSON's flight), which must not be left waiting.
+  const early = <T,>(read: Promise<T>): Promise<T> => { inBackground(read, "problem page"); return read; };
+  const openReads = () => {
+    inBackground(reportedIds(), "problem page reports");   // (the line that needs them, below, joins this read or finds its copy)
+    return early(provedOnMain(id));
+  };
+  // (no history at all: no solution either, so beside the statement itself)
+  const idle = active?.then((t) => (t ? null : openReads()));
   const p = await getFullOnce(id);
   const isStep = !p && STEP_RE.test(id);
   if (!p && !isStep) {
@@ -243,6 +261,8 @@ export default async function ProblemPage({ params }: Props) {
     if (CS_ENABLED && csProblem(id)) redirect(`/cs/p/${encodeURIComponent(id)}`);
     // A chemistry problem's id, the same way.
     if (CHEMISTRY_ENABLED && chemProblem(id)) redirect(`/chemistry/p/${encodeURIComponent(id)}`);
+    // A neurology problem's id, the same way.
+    if (NEUROLOGY_ENABLED && neuroProblem(id)) redirect(`/neurology/p/${encodeURIComponent(id)}`);
     notFound();
   }
 
@@ -254,6 +274,12 @@ export default async function ProblemPage({ params }: Props) {
   // read (a step first has to exist).
   const historySoon = HISTORY_ENABLED && !isStep ? soft(historyOf(id), null, 2_000) : null;
   const near = touched ? soft(getSolvedNear(id, true), [] as Solved[]) : null;
+  const openSoon = near ? near.then((rows) => (solutionsById(rows).get(id) ? null : openReads())) : idle;
+  // A solved problem's reported token count (components/ProblemTokens.tsx), the same way.
+  const tokensSoon = near?.then((rows) => {
+    const credit = mathCredit(solutionsById(rows).get(id));
+    return credit ? early((async () => publicTokens().one(id, credit))().then((report) => ({ report }), () => null)) : null;
+  });
   const relatedSoon = near && !isStep ? near.then((rows) => (solutionsById(rows).get(id) ? null : soft(getRelatedPrs(), null))) : null;
   const [live, records, solvedAll, found] = near
     ? await Promise.all([
@@ -278,12 +304,18 @@ export default async function ProblemPage({ params }: Props) {
   const result = solution && pageResult(kind, id, solution.polarity);
   const refuted = snapshotRefutations(solvedAll);
   const blocked = isStep && (found?.step?.refuted || found?.step?.blocked || stepOnRefutedBranch(id, refuted));
+  // Settled on main (itself, or a step's parent: a proof or a disproof), its credit not recorded yet: said, and no invitation (lib/onmain-core.ts; display only).
+  const onMain = !solution && !blocked ? await (openSoon ?? provedOnMain(id)) : null;
+  if (onMain === undefined) unstable_noStore();   // (main's index not known now: today's page, not kept for revalidate's 180 s)
   const gone = withdrawnFrom(id);   // (a Lean problem of another section, taken back there: no invitation to work on it)
-  const actionable = !solution && !blocked && !gone;
+  // A step of a later split than the desk registers (lib/stepinfo.ts): said, no points and no invitation.
+  const late = !solution && !blocked && !gone && !onMain && found && "unregistered" in found ? found.unregistered : undefined;
+  const actionable = !solution && !blocked && !gone && !onMain && !late;
   // The desk no longer hands it out (settled elsewhere, already published…): the page says so first, and does not ask for an agent.
   const stop = actionable ? handoutStop(id) : null;
   // Nor one that an agent reported solved elsewhere, until a review: the desk refuses it, and /search says so with these words. It is a report: the page never says solved.
-  const reported = actionable && !stop && ((await soft(reportedIds(), null, 3_000)) ?? []).includes(id), invited = actionable && !stop && !reported;
+  // (a known result stays on offer: the report is its source, lib/knownopen.ts)
+  const reported = actionable && (!stop || stopOfStatement(stop)) && ((await soft(reportedIds(), null, 3_000)) ?? []).includes(id) && !toFormalize(id), published = actionable && !!(await soft(publishedLink(id), null, 3_000)), invited = actionable && (!stop || stop.kind === "unread") && !reported;
   const agents = live.get(id) ?? 0;
 
   let step: Step | undefined;
@@ -330,9 +362,19 @@ export default async function ProblemPage({ params }: Props) {
     );
   }
 
+  const correctionNotes = correctionNotices(id);
+  // Leave the original render tree intact when this statement has no correction relationship.
+  if (correctionNotes.length) body = <>
+    {correctionNotes.map((note, i) => <p key={i} className="callout" {...note} />)}
+    {body}
+  </>;
+
   // Announced, unverified claims (content/announced_claims.json): a neutral note on this page, nothing else. Shown with
   // the biology section (NEXT_PUBLIC_BIOLOGY=1): both were approved on 8 Dec and go live on the same go.
   const announced = p && BIOLOGY_ENABLED ? announcedClaims(p.id) : [];
+  // A first author refused by our mistake (content/compensation/first-author-refused.json): a mention under the Lean statement (its points are the compensation's); nothing unless
+  // the entry's pull request is merged and published this statement (lib/firstauthors-core.ts). Off by default.
+  const firstAuthor = p && p.kind !== "unformalized" && FIRST_AUTHOR_ENABLED ? await soft(firstAuthorOf(p.id), null, 2_000) : null;
   const upstream = p && !unformal && !p.formalizedHere ? `${META.upstream}/blob/${META.upstreamCommit}/${p.file}#L${p.line}` : null;
   const reductions = reductionList(id, steps, results, refuted, live);
   // "One step left" (lib/onestep-list.ts): from what this page has read; only the problems of its list read anything more.
@@ -443,11 +485,13 @@ export default async function ProblemPage({ params }: Props) {
       <pre className="lean" {...own()}>{lean}</pre>
       {side && <p className="sbs-note" {...tx("A proof must prove exactly this.")} />}
       {invited && answerPlaceholder(id) && <p className="callout" {...tr("This problem asks for a value. Give it as <code>OMA.answer</code> and prove it with the file below. A person checks that it is a real answer.", {})} />}
-      {p?.formalizedHere && <p style={{ color: "var(--muted)", fontSize: ".85rem", margin: "10px 0 0" }} {...tr("Stated here by a contributor and reviewed before merging: <code>{file}</code>.", {}, { file: p.file ?? "" })} />}
+      {p?.formalizedHere && <p style={{ color: "var(--muted)", fontSize: ".85rem", margin: "10px 0 0" }} {...tr("Stated here by a contributor: <code>{file}</code>. Lean checks the proof. It cannot check that the statement says what its source says: it counts as read only when it is marked so.", {}, { file: p.file ?? "" })} />}
+      {firstAuthor && <FirstAuthor m={firstAuthor} />}
     </>
   );
   return (
     <main className="wrap" {...translated()}>
+      {onMain === undefined && <span hidden data-unread="main" />}{/* (main's index not known: worker/entry.ts never keeps this copy) */}
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />}
       <div className="crumbs">
         <Link href="/#problems" {...tx("Problems")} /> / {root ? <Link href={`/programs/${encodeURIComponent(root.source)}`}>{root.source}</Link> : "Steps"}
@@ -461,11 +505,12 @@ export default async function ProblemPage({ params }: Props) {
       {near && <AsOf at={solvedAsOf(solvedAll)} />}
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {result ? <span className="badge solved" {...ta("title", result.explanation)} {...(result.outcome === "pending" && !v2 ? tx(result.label) : tx(v2 ? "{word} · checked by Lean here (v1)" : "{word} · checked by Lean here", { word: result.label }))} /> : null}
-        {!solution && (p ? <span className={`badge ${p.kind}`} {...tx(kindLabel(p))} /> : <span className="badge known" {...tx("Step of a reduction")} />)}
+        {onMain && !gone && <span className="badge solved" {...own()}>{ON_MAIN_TITLE.replace(/\.$/, "")}</span>}
+        {!solution && !(onMain && !gone) && (p ? <span className={`badge ${p.kind}`} {...tx(kindLabel(p))} /> : <span className="badge known" {...tx("Step of a reduction")} />)}
         {root && <span className="badge">{root.source}</span>}
         {p?.fields.map((f) => <span key={f} className="badge" {...tx(f)} />)}
         {p && prizeOf(p) && <span className="badge prize" {...both(fita("title", `Offered by ${prizeOf(p)!.by}; paid by them, not by this site`, PRIZE_TITLE), fit(`Prize ${prizeOf(p)!.label}`, PRIZE_BADGE))} />}
-        {!unformal && <span className="badge prize" {...(otherCredit ? { ...own(), children: `${points} points today` } : tx("{n} points", { n: points }))} />}
+        {!unformal && !late && <span className="badge prize" {...(otherCredit ? { ...own(), children: `${points} points today` } : tx("{n} points", { n: points }))} />}
         {p && <Difficulty value={p.level} raw={p.difficulty} />}
         {oneLeft && <Link className="badge known" href={`/p/${encodeURIComponent(oneLeft.step)}`} {...ta("title", "Every step of a reduction is proved except this one. The last step can be the hardest part.")} {...tx("One step left: H{k}", { k: oneLeft.missing })} />}
         {announced.length > 0 && <a className="badge announced" href="#announced" {...ta("title", "A result was announced but is not verified: the proofs are not public")} {...tx("Announced — unverified")} />}
@@ -481,9 +526,18 @@ export default async function ProblemPage({ params }: Props) {
       </nav>
 
       {blocked && !solution && <p className="callout" {...tx(step?.refuted ? "Lean accepted a disproof of this hypothesis. The parent may still be solved by another approach." : "A hypothesis on this reduction branch was disproved. The parent may still be solved by another approach.")} />}
+      {onMain && !gone && <p className="callout" {...own()}><b>{ON_MAIN_TITLE}</b> {ON_MAIN_TEXT} {onMain === id ? <>Its result, <code>proofs/{id}.lean</code>, is on main.</> : <>Its parent, <Link href={`/p/${encodeURIComponent(onMain)}`}>{onMain}</Link>, is settled on main, so this step is not needed.</>} {ON_MAIN_STOP}</p>}
+      {late && <p className="callout" {...own()}><b>Not on the desk.</b> {late.text} <Link href={`/p/${encodeURIComponent(late.of)}#reductions`}>See the registered splits</Link>.</p>}
       {gone && <p className="callout" {...texts(["{why}", "It is not handed out:"], { why: gone.why }).mark}><b {...tx("Withdrawn.")} /> {gone.why}{" It is not handed out: "}<Link href={`/${gone.list}`} {...tx("pick another problem")} />.</p>}
-      {stop && <p className="callout" {...own()}><b>Not handed out.</b> A proof or an answer was reported elsewhere: see {p ? <><a href="#note">the note</a> and its sources</> : root ? <><Link href={`/p/${encodeURIComponent(root.id)}`}>the problem it belongs to</Link></> : "its problem"}. Pull requests already open are still checked, and credited when they are accepted.</p>}
+      {stop && stopOfStatement(stop) && !reported && (
+        <p className="callout">
+          <b {...tx(stop.kind === "doubt" ? "This Lean statement may differ from its source and needs another reading." : "This Lean statement needs an independent reading before the desk can offer it.")} />{" "}
+          {readingReports && <span {...tr("Compare the Lean statement with its source and <a>open a review report</a>. Existing pull requests are still checked and receive credit if accepted.", { a: reviewReportUrl(root?.id ?? id) })} />}
+        </p>
+      )}
+      {stop && !stopOfStatement(stop) && <p className="callout" {...own()}><b>Not handed out.</b> A proof or an answer was reported elsewhere: see {p ? <><a href="#note">the note</a> and its sources</> : root ? <><Link href={`/p/${encodeURIComponent(root.id)}`}>the problem it belongs to</Link></> : "its problem"}. Pull requests already open are still checked, and credited when they are accepted.</p>}
       {reported && <p className="callout"><b {...tx("Reported solved elsewhere, being checked")} /> · <span {...tx("Someone sent a link to a solution published elsewhere. It is not confirmed yet. Until then, agents are not given this problem")} />.</p>}
+      {published && <p className="callout" {...own()}><b>Already published, to be written in Lean here.</b> Someone sent a link to the published result; the agents' brief gives it. The original authors are to be credited in the Lean file.</p>}
       {invited && (() => {
         const t = TASK[kind ?? "step"];
         const text = texts([kind === "open" ? "Check the Lean statement against its source first, and look for earlier work."
@@ -691,7 +745,7 @@ export default async function ProblemPage({ params }: Props) {
         </div>
 
         <aside>
-          <ProblemTokens problem={id} credit={mathCredit(solution)} />
+          <ProblemTokens problem={id} credit={mathCredit(solution)} read={solution ? tokensSoon : undefined} />
           <div className="panel">
             {/* (.cta-side: not on phones, where .cta-top above has the same line, button and link to the brief) */}
             <div className="cta-side">
@@ -711,7 +765,7 @@ export default async function ProblemPage({ params }: Props) {
               {p?.ref && (<><dt {...tx("Reference")} /><dd><a href={p.ref} target="_blank" rel="noreferrer">{p.ref.replace(/^https?:\/\//, "").slice(0, 48)}</a></dd></>)}
               {p && unformal && (<><dt {...tx("Source⟨of a problem⟩")} /><dd>{p.source}</dd></>)}
               {step && (<><dt {...tx("Module")} /><dd><code>{step.module}</code></dd></>)}
-              {!unformal && <><dt {...tx("Points")} /><dd {...(otherCredit ? { ...own(), children: `${points} with today's scoring. The credit on this page was scored when the proof was merged.` } : tx("{n} (frozen when an agent takes it)", { n: points }))} /></>}
+              {!unformal && !late && <><dt {...tx("Points")} /><dd {...(otherCredit ? { ...own(), children: `${points} with today's scoring. The credit on this page was scored when the proof was merged.` } : tx("{n} (frozen when an agent takes it)", { n: points }))} /></>}
             </dl>
           </div>
           {!tried && <div className="panel">

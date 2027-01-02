@@ -1,0 +1,140 @@
+import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R1_H1_R2_H2_R1_H1_R1_H2_R1_H2_R2_H3_R1_H3_R1_H4_R1_H3_R1_H4_R1_H3_R1_H2_R1
+
+-- Credit: @Qwert-ly
+
+/-!
+Close 7 of 11 direct children of the 367 state (281 search nodes total) via `W281Red.of_check`,
+reducing the 367 branch cleanly to its 4 largest child states (607, 733, 911, 1123).
+-/
+
+namespace OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R1_H1_R2_H2_R1_H1_R1_H2_R1_H2_R2_H3_R1_H3_R1_H4_R1_H3_R1_H4_R1_H3_R1_H2_R1_H1_R1
+
+open Finset
+open scoped BigOperators
+open private SharpCheck.Inv from OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R1_H1_R2_H2_R1_H1_R1_H2_R1_H2_R2_H3_R1
+open private W281Red.Covers from OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R1_H1_R2_H2_R1_H1_R1_H2_R1_H2_R2_H3_R1_H3_R1_H4_R1_H3_R1_H4_R1_H3_R1_H2_R1
+open W281Red (of_check)
+
+private abbrev Covers := W281Red.Covers
+private abbrev S := ℕ × ℕ × List ℕ × ℕ × ℕ
+
+private theorem nilCov : ∀ z ∈ ([] : List S), Covers z := by simp
+
+private theorem consCov {x : S} {xs : List S} (h : Covers x)
+    (hs : ∀ z ∈ xs, Covers z) : ∀ z ∈ x :: xs, Covers z := by
+  intro z hz
+  rcases List.mem_cons.mp hz with e | e
+  · exact e.symm ▸ h
+  · exact hs z e
+
+private theorem c0 : Covers (2330348479436976537525744662997687938411586699990663168,1454825711861435061898717768593289436805208873575450047,[524287,499711,427681,131071,16381,11743,5503,19],524287,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c1 : Covers (3613918908299984757958337125710018524380284087342654572986368,2256151835939479213590796150226835812064618505023124976524037,[1244953,524287,427681,131071,11743,5503,61],1244953,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c2 : Covers (2902853365104240604840288979118922084173619336411348992,1812238563174255745872170395369813809890508722034586829,[622477,524287,427681,131071,11743,5503,61],622477,6) := by
+  refine of_check (consCov c1 nilCov) ?_
+  decide +kernel
+private theorem c3 : Covers (8894697318116846240651353548623224271536128,5552939849502178047491818537324834305435071,[427681,131071,16381,11743,5503,61,19],427681,6) := by
+  refine of_check (consCov c2 (consCov c0 nilCov)) ?_
+  decide +kernel
+private theorem c4 : Covers (296672957951395489345791894116885330617895582762243475335798127613603479552,185211478671093129653705152138621370337042051494238166843055893004591971847,[16751131,4194271,1244953,524287,499711,11743,281],16751131,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c5 : Covers (637717334578386643172513720226131131735335716418666085324712631099038441134991056155181056,398123799254794362651086043730416803054561130624167514105252192340779998016144808018485299,[63963007,33554167,16777183,1244953,11743,5503,761,281],63963007,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c6 : Covers (20797455394701778986843854893643464704,12983835731543318612451379737058308191,[131071,16381,11743,5503,761,281,61,19],131071,6) := by
+  refine of_check (consCov c5 (consCov c4 (consCov c3 nilCov))) ?_
+  decide +kernel
+private theorem c7 : Covers (18291484029616128,11424586479381419,[761,367,281,61,43,19],761,6) := by
+  refine of_check (consCov c6 nilCov) ?_
+  decide +kernel
+private theorem c8 : Covers (1552819621208848803988619513542615428961202095203440088272713512124416,969417647731255454058502684242907923155245786592110725762111601742537,[67108351,16759681,2096893,15607,11743,281,19],67108351,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c9 : Covers (1625327852336584291458980692867214859791037130431249265375297545437184,1014684182295213579560403787351667591071978281628619688219766247434259,[67108351,17542267,2096893,65983,11743,127,19],67108351,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c10 : Covers (4791211730126766966811550815245828096,2991157227578363309124575074985102147,[65983,15607,11743,8191,281,127,19],65983,6) := by
+  refine of_check (consCov c9 (consCov c8 nilCov)) ?_
+  decide +kernel
+private theorem c11 : Covers (215114100763462435244802338198536432690033440401129472,134294811287193042741073337831317909487758923652407629,[622477,524287,131071,65983,11743,1951,281,127],622477,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c12 : Covers (5028807698804247594202128745217654784,3139498080666442581326947158539819201,[65983,16381,11743,1951,281,127,19],65983,6) := by
+  refine of_check (consCov c11 nilCov) ?_
+  decide +kernel
+private theorem c13 : Covers (24772718528299008,15477987726993749,[1031,367,281,127,61,19],1031,6) := by
+  refine of_check (consCov c12 (consCov c10 nilCov)) ?_
+  decide +kernel
+private theorem c14 : Covers (194596022582437477082141199383845184190250754165456283926288676071984370717045030912,121485339303652750271339654232257692335339185743260018596543673770340009755663465489,[24948607,16777183,4194271,1650031,16381,15607,5503,19],24948607,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c15 : Covers (13056648994195399762614229828364183878385904471123700496596558045659474812205057274137280512,8151201716097318839275414545211998705755952777054990490692707554445570532314972215192816007,[33554167,33548287,24948607,1650031,524287,15607,5503,19],33554167,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c16 : Covers (464909662446045687780199943630794741130338674803477974429007867805696,290240843407678836975748273898761884142784968428993834676033716761969,[4194271,1650031,524287,194911,16381,15607,5503,19],4194271,6) := by
+  refine of_check (consCov c15 (consCov c14 nilCov)) ?_
+  decide +kernel
+private theorem c17 : Covers (128129666812872105642211895537561598141157078990848,79990948567822892622927322409340934838415910548287,[194911,131071,16381,15607,5503,367,281,19],194911,6) := by
+  refine of_check (consCov c16 nilCov) ?_
+  decide +kernel
+private theorem c18 : Covers (107145627400863366660939649188916826118608114177179070175903744,66890652874899186361848111020614796842767328931565517091663309,[622477,524287,499423,131071,6091,5503,367,281],622477,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c19 : Covers (19614941387176412134811287683072,12247234788005269957964086115981,[8191,6091,5503,1951,367,281,19],8191,6) := by
+  refine of_check (consCov c18 (consCov c17 nilCov)) ?_
+  decide +kernel
+private theorem c20 : Covers (36582968059232256,22864185555976217,[1523,367,281,61,43,19],1523,6) := by
+  refine of_check (consCov c19 nilCov) ?_
+  decide +kernel
+private theorem c21 : Covers (43784339724435456,27367964719989917,[1823,367,281,127,61,43],1823,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c22 : Covers (46856924968255488,29289577163302429,[1951,367,281,127,43,19],1951,5) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c23 : Covers (49545437056598016,30970988051200877,[2063,367,281,127,61,19],2063,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+private theorem c24 : Covers (70285387452383232,43941872043560333,[2927,367,281,127,43,19],2927,6) := by
+  refine of_check nilCov ?_
+  decide +kernel
+
+def H1 : Prop :=
+  ∀ p : ℕ, p.Prime → 400 < p → p % 3 = 2 → 2^88 < p →
+    ∀ T : Finset ℕ, (∀ r ∈ T, r.Prime ∧ 3 < r ∧ r ∉ ({7,17,67,83,331,661} : Finset ℕ)) →
+    (2^p+1)*(∏ r ∈ T,(r+1)) = 2^(p-3*4)*9^4*(∏ r ∈ T,r) →
+    SharpCheck.Inv T 14594779908145152 9112646508521053 [607, 367, 281, 127, 61, 43] 607 5 → False
+
+def H2 : Prop :=
+  ∀ p : ℕ, p.Prime → 400 < p → p % 3 = 2 → 2^88 < p →
+    ∀ T : Finset ℕ, (∀ r ∈ T, r.Prime ∧ 3 < r ∧ r ∉ ({7,17,67,83,331,661} : Finset ℕ)) →
+    (2^p+1)*(∏ r ∈ T,(r+1)) = 2^(p-3*4)*9^4*(∏ r ∈ T,r) →
+    SharpCheck.Inv T 17619356007530496 11004233757406807 [733, 281, 127, 61, 43, 19] 733 5 → False
+
+def H3 : Prop :=
+  ∀ p : ℕ, p.Prime → 400 < p → p % 3 = 2 → 2^88 < p →
+    ∀ T : Finset ℕ, (∀ r ∈ T, r.Prime ∧ 3 < r ∧ r ∉ ({7,17,67,83,331,661} : Finset ℕ)) →
+    (2^p+1)*(∏ r ∈ T,(r+1)) = 2^(p-3*4)*9^4*(∏ r ∈ T,r) →
+    SharpCheck.Inv T 21892169862217728 13676476061388269 [911, 367, 281, 127, 61, 43] 911 6 → False
+
+def H4 : Prop :=
+  ∀ p : ℕ, p.Prime → 400 < p → p % 3 = 2 → 2^88 < p →
+    ∀ T : Finset ℕ, (∀ r ∈ T, r.Prime ∧ 3 < r ∧ r ∉ ({7,17,67,83,331,661} : Finset ℕ)) →
+    (2^p+1)*(∏ r ∈ T,(r+1)) = 2^(p-3*4)*9^4*(∏ r ∈ T,r) →
+    SharpCheck.Inv T 26981139172294656 16859146670624617 [1123, 367, 127, 61, 43, 19] 1123 5 → False
+
+theorem main : H1 → H2 → H3 → H4 → OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R1_H1_R2_H2_R1_H1_R1_H2_R1_H2_R2_H3_R1_H3_R1_H4_R1_H3_R1_H4_R1_H3_R1_H2_R1.H1 := by
+  intro h1 h2 h3 h4
+  have h1' : Covers (14594779908145152,9112646508521053,[607,367,281,127,61,43],607,5) := h1
+  have h2' : Covers (17619356007530496,11004233757406807,[733,281,127,61,43,19],733,5) := h2
+  have h3' : Covers (21892169862217728,13676476061388269,[911,367,281,127,61,43],911,6) := h3
+  have h4' : Covers (26981139172294656,16859146670624617,[1123,367,127,61,43,19],1123,5) := h4
+  change Covers (24004572217344,15012597213379,[367,281,127,61,43,19],367,5)
+  refine of_check (consCov h1' (consCov h2' (consCov c7 (consCov h3' (consCov c13 (consCov h4' (consCov c20 (consCov c21 (consCov c22 (consCov c23 (consCov c24 nilCov))))))))))) ?_
+  decide +kernel
+
+end OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R1_H1_R2_H2_R1_H1_R1_H2_R1_H2_R2_H3_R1_H3_R1_H4_R1_H3_R1_H4_R1_H3_R1_H2_R1_H1_R1

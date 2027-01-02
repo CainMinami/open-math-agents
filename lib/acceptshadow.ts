@@ -7,8 +7,10 @@
  *
  * On only while the Worker variable OMA_ACCEPT_SHADOW is "1" (default "0": the action answers 404 accept_shadow_disabled).
  * LIVE (OMA_ACCEPT_CREDIT "1", default "0", only with the owner's and Julian's go): the same evaluation, and a file it
- * would credit (a production-key receipt, never hz1-test*) is made final in the same batch (AcceptDeps.live: lib/
- * submitstore.ts acceptCreditStmts); everything above holds for the shadow, and for any file the live path leaves alone.
+ * would credit (a production-key receipt, never hz1-test*) waits for the mirror in the same batch (AcceptDeps.live: lib/
+ * submitstore.ts acceptCreditStmts). Credit is owed at acceptance unless OMA_ACCEPT_CREDIT_FINAL is also "1": then
+ * only the mirror report makes credit due; skipped rows return to the queue and HOLD stays pending.
+ * Everything above holds for the shadow and any file the live path leaves alone.
  *
  * Per file, in ONE D1 transaction (one INSERT ... SELECT per file, all in one batch, the answer read in the same batch),
  * the refuse reasons (would_credit = 1 when there is none; refuse_reason: ALL of them, comma-joined, never just the first;
@@ -44,7 +46,7 @@
  *                       carries null engine, parity and checker_sha256: fine there, never for an accept)
  *   path_landed         another receipt of the same path is landed or accepted (the live path would not credit this one as new)
  *   path_on_main        main (the site's index, main_files at main_sync.load_gen) has the path at all, whatever its blob:
- *                       a replacement is never credited at acceptance and stays on the normal landing path (path_landed
+ *                       a replacement is never accepted for mirroring and stays on the normal landing path (path_landed
  *                       counts site receipts only: a shorter proof over a PR-merged file was credited, and the mirror saw
  *                       a conflict forever); r3 review P1-b: the same bytes already on main (a statement or reduction a PR
  *                       merged first) are refused too, never credited a second time
@@ -111,12 +113,12 @@ export const ACCEPT_SCHEMA = [
      outcome TEXT, outcome_sha TEXT, outcome_reason TEXT, outcome_at TEXT, recheck TEXT, recheck_at TEXT)`,
   `CREATE INDEX IF NOT EXISTS sub_accept_at ON sub_accept (accepted_at)`,
   `CREATE INDEX IF NOT EXISTS sub_accept_open ON sub_accept (seq) WHERE outcome IS NULL`,
-  // (the mirror's work list and the holds: the rows credited at acceptance whose mirror is not done; also migration 0005)
+  // (the mirror's work list and the holds: the rows accepted for mirroring whose mirror is not done; also migration 0005)
   `CREATE INDEX IF NOT EXISTS sub_accept_mirror_pending ON sub_accept (seq) WHERE mirror_state = 'pending'`,
   // (ACCEPT_OUTCOME_FILL's cursor: the last seq of the previous window, 0 to start a pass; also migration 0005)
   `CREATE TABLE IF NOT EXISTS sub_accept_fill (k INTEGER PRIMARY KEY CHECK (k = 1), after INTEGER NOT NULL)`,
   // the shadow's decision next to what really happened (landed at a sha, or rejected); agree (and agree_sans_ledger, the
-  // same for would_credit_sans_ledger) NULL while undecided or credited at acceptance (no other outcome to compare with)
+  // same for would_credit_sans_ledger) NULL while undecided or accepted for mirroring (no other outcome to compare with)
   `CREATE VIEW IF NOT EXISTS sub_accept_vs_outcome AS
      SELECT a.seq, a.path, a.would_credit, a.would_credit_sans_ledger, a.refuse_reason, a.accepted_at,
        COALESCE(a.outcome, CASE WHEN q.state IN ('landed', 'rejected') THEN q.state END) AS outcome,
@@ -165,8 +167,8 @@ export const ACCEPT_MIRROR_PARK_INDEX = "CREATE INDEX IF NOT EXISTS sub_accept_m
  * first the cursor moves to the last of the next ACCEPT_FILL_WINDOW open rows past it (ACCEPT_FILL_ADVANCE; when none
  * remain, a new pass: the last of the first window), then the ACCEPT_FILL_WINDOW open rows at or below it are filled
  * (ACCEPT_OUTCOME_FILL): exactly the window the cursor just passed, so no row is skipped when the fill closes some of
- * them, and rows that stay open for long (still queued, or credited at acceptance) never keep the others from being
- * filled. A row credited at acceptance whose mirror is done (mirror_state 'done': its sub_queue state stays 'accepted',
+ * them, and rows that stay open for long (still queued, or accepted for mirroring) never keep the others from being
+ * filled. A row accepted for mirroring whose mirror is done (mirror_state 'done': its sub_queue state stays 'accepted',
  * never 'landed') is closed too, outcome 'credited' (outcome_sha its mirror_sha): r3 review P2, the cursor crawled such
  * rows forever (outcome NULL, so in sub_accept_open on every pass). The view and acceptSummary read 'credited' as not
  * comparable (agree NULL), as before. ?1 now.
@@ -189,7 +191,7 @@ export const ACCEPT_FILL_ADVANCE = `INSERT INTO sub_accept_fill (k, after) SELEC
    ON CONFLICT (k) DO UPDATE SET after = excluded.after`;
 /**
  * The would-have-double-credited cases (Julian, 19 Dec 2026: the go-live gate needs them 0 or explained). A row that
- * would have been credited at acceptance (its first evaluation with would_credit = 1: sub_accept_double.credit_at, the
+ * would have been accepted for mirroring (its first evaluation with would_credit = 1: sub_accept_double.credit_at, the
  * time a live credit would have been final) and that THEN hits path_on_main: main got the path (a PR merged it, or
  * another receipt landed it; since r5 any occupant, the same bytes too), so the path would have been credited twice. Recorded once per row
  * (double_at, double_why), never cleared, shadow rows only (mirror_state NULL), and counted by acceptSummary
@@ -223,10 +225,11 @@ export const ACCEPT_DOUBLE_FILL = `UPDATE sub_accept_double SET double_at = ?1, 
  * Kinds, checked in every accept call (in its batch, read only but for the alert row):
  *  - 'would_double_credit' (shadow): a row of this call or of the fill window whose would-have-double-credited case
  *    (sub_accept_double, ACCEPT_DOUBLE_*) was recorded in this batch (detail: path_on_main or main_other_bytes);
- *  - 'credited_on_main' (live): a row credited at acceptance whose mirror is not done (mirror_state 'pending') while the
+ *  - 'credited_on_main' (live): a row accepted for mirroring whose mirror is not done (mirror_state 'pending') while the
  *    index's main (main_files at load_gen, a published load) holds its path with other bytes (detail: main's blob);
- *  - 'credited_twice' (live): a receipt of this call credited at acceptance (state 'accepted') while another receipt of
- *    the same path is credited at acceptance too (detail: the other seq).
+ *  - 'credited_twice' (live): a receipt of this call accepted for mirroring (state 'accepted') while another receipt of
+ *    the same path is accepted too (detail: the other seq). Shadow decisions are not acceptance provenance. (The kind
+ *    names are kept from at-acceptance credit, whatever OMA_ACCEPT_CREDIT_FINAL says, so stored rows and readers agree.)
  * acceptRedAlertDrill forces one 'drill' alert for a shadow row (never a credited one), through the same row, counter
  * and log line, crediting nothing: the queue's 'accept_red_alert_drill {seq}'.
  */
@@ -266,7 +269,7 @@ function logRedAlerts(rows: AlertRow[]) {
 }
 /**
  * The drill (the queue's 'accept_red_alert_drill {seq}'): one forced RED ALERT for the shadow row seq (sub_accept, never
- * credited at acceptance: mirror_state NULL and its receipt not 'accepted'), recorded, counted and logged as a real one
+ * accepted for mirroring: mirror_state NULL and its receipt not 'accepted'), recorded, counted and logged as a real one
  * but marked forced. Changes nothing else. {alerted: false} when there is no such row or it already had its drill.
  */
 export async function acceptRedAlertDrill(db: D1Like, seq: number, now: Date): Promise<{ alerted: boolean }> {
@@ -285,15 +288,15 @@ export async function acceptRedAlertDrill(db: D1Like, seq: number, now: Date): P
 }
 /**
  * The final reservation of a path (Julian's P1, 19 Dec 2026 13:36Z, the cross-lane race: a pull request passed the
- * accepted-hold check, a site receipt of the same path was credited at acceptance after it, and the pull request still
+ * accepted-hold check, a site receipt of the same path was accepted for mirroring after it, and the pull request still
  * landed: two credit identities for one path). One row per path in sub_path_reserve (migration 0014), taken in ONE D1
  * transaction by whichever comes first:
- *   - the accept (live only): a receipt credited at acceptance writes kind 'accept' (holder receipt:<seq>, no expiry) in
+ *   - the accept (live only): a receipt accepted for mirroring writes kind 'accept' (holder receipt:<seq>, no expiry) in
  *     the batch that credits it (PATH_RESERVE_ACCEPT), and is credited only when no live publish lease holds the path
  *     (ACCEPT_UPSERT's 'path_reserved': the check and the credit are one transaction);
  *   - a publisher (tools/path_reserve.sh, the queue's path_reserve action): right before every push that may land the
  *     path (tools/batch_pr.sh, tools/verdict_one.sh before tools/git_merge.sh and the merge API, tools/writer_publish.py,
- *     tools/site_batch.sh), kind 'publish' with a lease (expires_at), refused while a receipt credited at acceptance whose
+ *     tools/site_batch.sh), kind 'publish' with a lease (expires_at), refused while a receipt accepted for mirroring whose
  *     mirror is not done holds the path (any other receipt than the publisher's own, seq). A publisher that does not get
  *     the reservation does not push that path: it is held, never rejected for it, and no credit or point is ever revoked.
  * Ordering: D1 runs each batch as one transaction, one at a time. If the accept's batch runs first, the path is reserved
@@ -317,15 +320,15 @@ export function publishLeaseLive(p: string, now: string): string {
         WHERE m.k = 1 AND m.commit_sha != '' AND m.pending IS NULL AND m.observed_at IS NOT NULL
         AND julianday(m.observed_at) > julianday(${p}.expires_at))))`;
 }
-/** SQL: a receipt other than own (its seq, NULL: none) credited at acceptance holds path while its mirror is not done:
- *  its reservation row, or (rows credited before sub_path_reserve existed) its 'accepted' state itself. */
+/** SQL: a receipt other than own (its seq, NULL: none) accepted for mirroring holds path while its mirror is not done:
+ *  its reservation row, or (rows accepted before sub_path_reserve existed) its 'accepted' state itself. */
 export function acceptHeld(path: string, own: string): string {
   return `(EXISTS (SELECT 1 FROM sub_path_reserve p LEFT JOIN sub_accept a ON a.seq = p.seq
         WHERE p.path = ${path} AND p.kind = 'accept' AND p.seq IS NOT ${own} AND a.mirror_state IS NOT 'done')
      OR EXISTS (SELECT 1 FROM sub_receipts r JOIN sub_queue q ON q.seq = r.seq AND q.state = 'accepted' LEFT JOIN sub_accept a ON a.seq = r.seq
         WHERE r.path = ${path} AND r.seq IS NOT ${own} AND a.mirror_state IS NOT 'done'))`;
 }
-/** The accept's final reservation (?1 the receipt's seq, ?2 now): written only once its receipt is 'accepted' (credited in
+/** The accept's final reservation (?1 the receipt's seq, ?2 now): written only once its receipt is 'accepted' (reserved in
  *  this batch) and not mirrored yet; it replaces a publish lease (dead: the credit's own check refused a live one). */
 export const PATH_RESERVE_ACCEPT = `INSERT INTO sub_path_reserve (path, kind, holder, seq, at, expires_at, op)
    SELECT r.path, 'accept', 'receipt:' || r.seq, r.seq, ?2, NULL, NULL FROM sub_receipts r
@@ -334,7 +337,7 @@ export const PATH_RESERVE_ACCEPT = `INSERT INTO sub_path_reserve (path, kind, ho
    ON CONFLICT (path) DO UPDATE SET kind = 'accept', holder = excluded.holder, seq = excluded.seq, at = excluded.at,
      expires_at = NULL, op = NULL WHERE sub_path_reserve.kind = 'publish'`;
 /** A publisher's lease (?1 path, ?2 holder, ?3 now, ?4 expires, ?5 this call's op, ?6 its own receipt's seq or NULL):
- *  taken unless a receipt credited at acceptance holds the path; an earlier publisher's lease is taken over, never
+ *  taken unless a receipt accepted for mirroring holds the path; an earlier publisher's lease is taken over, never
  *  shortened (publishers do not exclude each other: the git rules decide between them, as before). */
 const PATH_RESERVE_TAKE = `INSERT INTO sub_path_reserve (path, kind, holder, seq, at, expires_at, op)
    SELECT ?1, 'publish', ?2, ?6, ?3, ?4, ?5 WHERE NOT ${acceptHeld("?1", "?6")}
@@ -371,7 +374,7 @@ export function parsePathReserve(b: Record<string, unknown>): PathReserveBody | 
   return { holder, ttl, items };
 }
 /** Takes the paths' publish leases in ONE transaction and reads back, per path, whether this call holds it (ok) or the
- *  receipt credited at acceptance that does (by). */
+ *  receipt accepted for mirroring that does (by). */
 export async function pathReserve(db: D1Like, body: PathReserveBody, now: Date): Promise<{ until: string; results: Record<string, { ok: boolean; by?: string }> }> {
   await ensureAcceptSchema(db);
   const nowIso = now.toISOString(), until = new Date(now.getTime() + body.ttl * 1000).toISOString(), op = crypto.randomUUID();
@@ -409,7 +412,7 @@ export type AcceptFile = {
    *  blob null: a new file (absent from main), else the exact blob it replaces (the accept lane: the site's, laneAdmit) */
   replaces: { declared: boolean; blob: string | null };
 };
-export type AcceptResult = { seq: number; wouldCredit: boolean; wouldCreditSansLedger: boolean; refuse: string[]; sigOk: boolean; credited: boolean };
+export type AcceptResult = { seq: number; wouldCredit: boolean; wouldCreditSansLedger: boolean; refuse: string[]; sigOk: boolean; credited: boolean; accepted?: true };
 /** The PR intake ledger's reasons: left out of would_credit_sans_ledger (and of acceptSummary's sansLedger). */
 export const ACCEPT_LEDGER_REASONS = ["earlier_pr", "pr_ledger_unknown"] as const;
 /** At most this many prerequisites a file (more: prereqs_too_many, never cut). */
@@ -535,7 +538,7 @@ export const ACCEPT_UPSERT = `INSERT INTO sub_accept (seq, claim, path, sha256, 
      sig_ok = excluded.sig_ok, updated_at = excluded.updated_at, seen = sub_accept.seen + 1, would_credit = excluded.would_credit,
      would_credit_sans_ledger = excluded.would_credit_sans_ledger, refuse_reason = excluded.refuse_reason, snapshot_commit = excluded.snapshot_commit, checker_sha256 = excluded.checker_sha256,
      hz_key_id = excluded.hz_key_id, hz_seq = excluded.hz_seq
-   WHERE sub_accept.mirror_state IS NULL`;   // (a row credited at acceptance is final: never re-evaluated)
+   WHERE sub_accept.mirror_state IS NULL`;   // (a pending or final acceptance is frozen until the mirror finalizes or requeues it)
 
 export type AcceptDeps = {
   /** lib/hzreceipt.ts verifyReceipt with the configured keys bound. */
@@ -543,8 +546,10 @@ export type AcceptDeps = {
   /** lib/mainindex.ts MAIN_INDEX_MAX_AGE_MS or the Worker's setting (the door's freshness window). */
   maxAgeMs: number;
   /** OMA_ACCEPT_CREDIT only (else absent: shadow): lib/submitstore.ts acceptCreditStmts, run in the same batch right after
-   *  each file's row, so a file is credited at acceptance only on that row's own evaluation. */
+   *  each file's row, so a file is accepted for mirroring only on that row's own evaluation. */
   live?: (seq: number, claim: string, now: Date) => D1Stmt[];
+  /** OMA_ACCEPT_CREDIT_FINAL (effective only with live credit): defer the credited response until mirrored. */
+  creditFinal?: boolean;
   /** The PR ledger's freshness (default PR_LEDGER_MAX_LAG_MS): read in SQL, in the row's own statement. */
   ledgerMaxLagMs?: number;
 };
@@ -567,7 +572,9 @@ export async function ensureAcceptSchema(db: D1Like) {
     try { await db.batch([db.prepare("ALTER TABLE sub_accept ADD COLUMN credited_at TEXT"),
       db.prepare(`UPDATE sub_accept SET credited_at = COALESCE(
         (SELECT q.landed_at FROM sub_queue q WHERE q.seq = sub_accept.seq), accepted_at)
-        WHERE credited_at IS NULL AND (mirror_state IS NOT NULL OR (would_credit = 1 AND refuse_reason LIKE 'mirror:%'
+        WHERE credited_at IS NULL AND (mirror_state = 'done' OR (mirror_state IN ('pending', 'parked')
+          AND EXISTS (SELECT 1 FROM sub_queue q WHERE q.seq = sub_accept.seq AND q.credit IS NOT NULL AND q.landed_at IS NOT NULL))
+          OR (would_credit = 1 AND refuse_reason LIKE 'mirror:%'
           AND EXISTS (SELECT 1 FROM sub_queue q WHERE q.seq = sub_accept.seq AND q.credit IS NOT NULL)))`)]); }
     catch (e) { if (!/duplicate column/i.test(String(e))) throw e; }
   }
@@ -649,45 +656,53 @@ export async function acceptShadow(db: D1Like, claim: string, files: AcceptFile[
     ));
     // (a would-have-double-credited case: an earlier evaluation would have credited it, this one hits path_on_main)
     stmts.push(db.prepare(ACCEPT_DOUBLE_REEVAL).bind(f.seq, nowIso), db.prepare(ACCEPT_DOUBLE_FIRST).bind(f.seq, nowIso));
-    // (live: the credit's final reservation of the path, in the same transaction, only once the receipt is 'accepted')
+    // (live: the acceptance's reservation of the path, in the same transaction, only once the receipt is 'accepted')
     if (deps.live) stmts.push(...deps.live(f.seq, claim, now), db.prepare(PATH_RESERVE_ACCEPT).bind(f.seq, nowIso));
   }
   const seqs = JSON.stringify(files.map((f) => f.seq)), op = crypto.randomUUID();
-  // (the RED ALERTs: after the double cases are recorded and the live credits written, before the fill closes rows)
+  // (the RED ALERTs: after the double cases are recorded and the live acceptances written, before the fill closes rows)
   stmts.push(db.prepare(ACCEPT_FILL_ADVANCE), db.prepare(ACCEPT_DOUBLE_FILL).bind(nowIso),
     db.prepare(ACCEPT_ALERT_DOUBLE).bind(nowIso, seqs, op), db.prepare(ACCEPT_ALERT_ON_MAIN).bind(nowIso, seqs, op), db.prepare(ACCEPT_ALERT_TWICE).bind(nowIso, seqs, op),
     db.prepare(ACCEPT_OUTCOME_FILL).bind(nowIso), db.prepare(ALERT_READ).bind(nowIso, op));
-  // (credited: the row is in state 'accepted' now, whether this call or an earlier one made it so: a retry answers the same)
-  stmts.push(db.prepare(`SELECT a.seq, a.would_credit, a.would_credit_sans_ledger, a.refuse_reason, q.state FROM sub_accept a LEFT JOIN sub_queue q ON q.seq = a.seq
+  // FINAL waits for the mirror latch; base mode reports recorded acceptance credit. Turning FINAL off cannot
+  // make a still-provisional row look credited on retry.
+  stmts.push(db.prepare(`SELECT a.seq, a.would_credit, a.would_credit_sans_ledger, a.refuse_reason, a.mirror_state, a.credited_at, q.state FROM sub_accept a LEFT JOIN sub_queue q ON q.seq = a.seq
       WHERE a.seq IN (SELECT value FROM json_each(?)) ORDER BY a.seq`).bind(seqs));
-  const res = (await db.batch(stmts)) as { results?: { seq: number; would_credit: number; would_credit_sans_ledger: number; refuse_reason: string | null; state: string | null }[] }[];
+  const res = (await db.batch(stmts)) as { results?: { seq: number; would_credit: number; would_credit_sans_ledger: number; refuse_reason: string | null; mirror_state: string | null; credited_at: string | null; state: string | null }[] }[];
   logRedAlerts((res.at(-2)?.results ?? []) as unknown as AlertRow[]);
   return (res.at(-1)?.results ?? []).map((x) => ({
     seq: Number(x.seq), wouldCredit: Number(x.would_credit) === 1, wouldCreditSansLedger: Number(x.would_credit_sans_ledger) === 1, refuse: x.refuse_reason ? x.refuse_reason.split(",") : [], sigOk: sigOk.get(Number(x.seq)) ?? false,
-    credited: x.state === "accepted",
+    // (from the row's own record, whatever the switches: credited_at, set at acceptance or by the mirror's latch for the
+    // receipt that owns the credit; a duplicate the mirror latched without credit has none)
+    credited: x.state === "accepted" && x.credited_at !== null,
+    // (accepted: with a credit switch on, or for a row still provisional (final credit's record); main's fields otherwise)
+    ...(x.state === "accepted" && (deps.live || deps.creditFinal || x.credited_at === null) ? { accepted: true as const } : {}),
   }));
 }
 
 /**
- * /api/verdict's rule for a receipt (lib/submitcore.ts CreditReceipt) in state 'accepted' (credited at the checking
- * server's acceptance): while acceptance payments are enabled (including drain with OMA_ACCEPT_CREDIT off),
- * only with its sub_accept row creditable (would_credit, a
- * verified production receipt), its catalogue confirmed on main observed after the acceptance, and the commit sent being the receipt's env_commit (the sweep sends it as owed() gives it,
- * in a landing's mergeSha's place). Anything else answers as before: a receipt not landed is refused.
+ * /api/verdict's rule for a receipt (lib/submitcore.ts CreditReceipt) in state 'accepted': while acceptance payments are
+ * enabled (including drain with OMA_ACCEPT_CREDIT off), only with its sub_accept row creditable (would_credit, a verified
+ * production receipt) and, with final credit off (as main), its catalogue confirmed on main observed after the
+ * acceptance and the commit sent being the receipt's env_commit (the sweep sends it as owed() gives it, in a landing's
+ * mergeSha's place); with final credit on (OMA_ACCEPT_CREDIT_FINAL), the mirror's latched landing commit. Anything else
+ * answers as before: a receipt not landed is refused.
  */
-export function acceptedCreditGate(state: string, creditOn: boolean, acc: { envCommit: string | null; creditable: boolean; catalogueConfirmed: boolean } | null, mergeSha: string):
+export function acceptedCreditGate(state: string, creditOn: boolean, acc: { envCommit?: string | null; creditable: boolean; catalogueConfirmed?: boolean; mirrorState?: string | null; mirrorSha?: string | null } | null, mergeSha: string, creditFinal = false):
   { ok: true } | { ok: false; error: string } {
   if (state !== "accepted" || !creditOn) return { ok: false, error: "not_landed" };
   if (!acc || !acc.creditable) return { ok: false, error: "not_creditable" };
-  // (not final until main, observed after the acceptance, still has the env_commit's catalogue: lib/submitstore.ts
-  // ACCEPT_CATALOGUE_CONFIRMED; the sweep's owed() does not offer it before, this refuses a caller that sends it anyway)
-  if (acc.catalogueConfirmed !== true) return { ok: false, error: "catalogue_unconfirmed" };
-  if (!acc.envCommit || acc.envCommit !== mergeSha) return { ok: false, error: "not_landed" };
+  // (FINAL off, as main: not final until main, observed after the acceptance, still has the env_commit's catalogue:
+  // lib/submitstore.ts ACCEPT_CATALOGUE_CONFIRMED; the sweep's owed() does not offer it before, this refuses a caller
+  // that sends it anyway. FINAL on: the mirror's latched landing, which counts as confirmed)
+  if (!creditFinal && acc.catalogueConfirmed !== true) return { ok: false, error: "catalogue_unconfirmed" };
+  if (creditFinal ? acc.mirrorState !== "done" || !acc.mirrorSha || acc.mirrorSha !== mergeSha
+    : !acc.envCommit || acc.envCommit !== mergeSha) return { ok: false, error: "not_landed" };
   return { ok: true };
 }
 
 /**
- * Whether any receipt credited at acceptance is not mirrored yet (sub_accept mirror_state 'pending': the partial index
+ * Whether any receipt accepted for mirroring is not mirrored yet (sub_accept mirror_state 'pending': the partial index
  * sub_accept_mirror_pending, one row read). No table: false (never on). Unreadable: true (fail closed: the paths held).
  * A false answer is kept per isolate for ACCEPT_UNMIRRORED_TTL_MS, but only while the credit at acceptance has never been
  * armed (the D1 row sub_meta 'accept_credit_on', read in the same statement): r2 review P2, an isolate still running with
@@ -724,7 +739,7 @@ export async function acceptUnmirroredExist(db: D1Like, now = Date.now()): Promi
 }
 /**
  * The live path's guard against the cache above: the D1 row sub_meta 'accept_credit_on' is written by the first call with
- * OMA_ACCEPT_CREDIT on (INSERT OR IGNORE: its time stays the first), and a file is credited at acceptance only once that
+ * OMA_ACCEPT_CREDIT on (INSERT OR IGNORE: its time stays the first), and a file is accepted for mirroring only once that
  * row is ACCEPT_CREDIT_ARM_MS old: until then the call is a shadow (answer shadow: true). An operator removes the row
  * only with the credit off and nothing pending (the caches of "none" come back then).
  */
@@ -779,7 +794,7 @@ export async function acceptRecheck(db: D1Like, items: { seq: number; match: boo
  * sansLedger: the same agreement for would_credit_sans_ledger (the PR ledger's reasons left out, ACCEPT_LEDGER_REASONS;
  * its byReason without them), and wouldCredit / wouldCreditSansLedger: how many rows each would credit. notAdmitted: per
  * not_admitted code (admit:<code>), the rows and how many would credit (and would credit sans ledger) were they admitted.
- * wouldDoubleCredit: the rows of the window that would have been credited at acceptance and then hit path_on_main
+ * wouldDoubleCredit: the rows of the window that would have been accepted for mirroring and then hit path_on_main
  * (ACCEPT_DOUBLE_*; the go-live gate requires 0 or each explained), the first 50 in wouldDoubleCreditRows.
  * Only the rows accepted in the last `windowMs` (default ACCEPT_SUMMARY_WINDOW_MS, 7 days; at most 90), read through the
  * index sub_accept_at (r2 review P2: the counts and the done-5,000 read scanned all history); the pending rows are
@@ -920,19 +935,21 @@ export async function acceptSummary(db: D1Like, now: Date, windowMs = ACCEPT_SUM
  *    delta, or (contract 11) a seed, whose base_gen is not done_gen [base_gen]. A later part: no generation open, or not the next part of the same
  *    gen, seed, parts and base_gen [out_of_order]. Each is checked again INSIDE the write (the head's conditional
  *    upsert): a request that lost a race is answered from the state it lost to, never applied.
- *  - the rows are STAGED (pr_ledger_c9_stage, per gen; a new gen's part 0 drops what an older one left there) and reach
- *    pr_ledger_c9_rows only with the FINAL chunk: its request first marks the generation as publishing (next_part =
+ *  - the rows are STAGED (pr_ledger_c9_stage, per gen; a new gen's part 0 drops what an older one left there), since
+ *    2 Jan 2027 ONE stage row a chunk (ledgerChunkPath, the chunk's rows as JSON in blob: a seed is the whole ledger,
+ *    137,000 paths, 38 times a day, and every row written is billed), and reach pr_ledger_c9_rows only with the FINAL chunk: its request first marks the generation as publishing (next_part =
  *    parts, a part no chunk can have: any later part is out_of_order, a delta's part 0 gen_in_flight, the reader
- *    unknown), then copies the staged rows PR_LEDGER_MAX_ROWS at a time, one D1 batch each (r3 review P2: a 6,000-row
- *    generation was copied by one statement in one request), and the batch that copies the last of them sets done_gen
- *    = gen, next_part NULL and, for a seed, seeded and through_at = ITS through_at (a store reset is published as it
- *    is), for a delta through_at = max(old, its). A SEED REPLACES THE LEDGER (contract 10, section 3.5): that same last
- *    batch and the ones after it (PR_LEDGER_MAX_ROWS a batch, by the index pr_ledger_c9_rows_gen; completion waits for
- *    the last), before seeded is set, delete every pr_ledger_c9_rows row the seed's generation did not stage (the rows it
- *    copied carry gen = the seed's gen; a row of any other gen is a path the seed did not carry), under the head's own
- *    completion guard (this request's op, the seed's gen and epoch, its generation publishing, nothing of it still
- *    staged); a delta only upserts its rows. A final request cut short leaves the generation publishing (unknown);
- *    the same final chunk sent again resumes it (re-staged, the copy goes on), anything else waits for a new seed. Rows
+ *    unknown), then copies one chunk at a time, one D1 batch each, writing ONLY the rows that are new or differ (a row that
+ *    is already as the chunk says keeps its gen and updated_at, which no reader reads). A SEED REPLACES THE LEDGER
+ *    (contract 10, section 3.5): after the last copy, and before seeded is set, every pr_ledger_c9_rows row whose path is in
+ *    none of the seed's chunks is deleted, PR_LEDGER_MAX_ROWS a batch, until a batch finds fewer; a delta only upserts its
+ *    rows. The last batch sets done_gen = gen, next_part NULL and, for a seed, seeded and through_at = ITS through_at (a
+ *    store reset is published as it is), for a delta through_at = max(old, its), and drops the chunks. Every one of these
+ *    statements holds only while this request's op is the head's (each put, invalidate and main reset sets its own, a
+ *    random one): the head still ours at the last batch means it was ours at every batch before, so every copy and delete
+ *    was done, and nobody else wrote a row since. A final request cut short leaves the generation publishing (unknown);
+ *    the same final chunk sent again resumes it (re-staged, the copy starts over: what is copied already is not written again),
+ *    anything else waits for a new seed. Rows
  *    copied before such a cut stay (each a per-path fact of that later generation; the ledger reads unknown until a
  *    generation completes). (r2 review P1-c; Julian, 19 Dec 2026: compatible with contract 9, whose reader reads
  *    unknown while gen != done_gen, so a row is never read before its generation completes either way.)
@@ -981,6 +998,15 @@ export const PR_LEDGER_MAX_LAG_MS = 60 * 60_000;
 /** Contract 9 section 7: the site's main is usable while confirmed within 30 min (MAIN_USABLE, tools/pr_ledger.py). */
 export const PR_LEDGER_MAIN_USABLE_MS = 30 * 60_000;
 export const PR_LEDGER_MAX_ROWS = 2000;
+/** The stage row's path of a chunk (one row a chunk, its rows as JSON in `blob`): never a ledger path (PATH_RE), sorts by part. */
+export const ledgerChunkPath = (part: number) => `#${String(part).padStart(9, "0")}`;
+/**
+ * gen_seed while a generation staged in chunks is in flight: 2 (a delta) or 3 (a seed); its final batch sets 0 or 1 back.
+ * A Worker from before the chunks wrote 0 or 1 and staged one row a path; each refuses the other's later parts
+ * (out_of_order: the sender invalidates and seeds again), so no generation is ever completed from half of its rows
+ * while two versions serve, or after a rollback.
+ */
+const CHUNKED = 2;
 let ledgerSchemaDone: WeakSet<object> = new WeakSet();
 export async function ensurePrLedgerSchema(db: D1Like) {
   if (ledgerSchemaDone.has(db as object)) return;
@@ -1307,7 +1333,7 @@ function ledgerConflict(c: PrLedgerChunk, h: LedgerHead | null): string | null {
   }
   // (the next part; or the final chunk sent again while its generation is publishing, next_part = parts: it resumes)
   const resume = c.final && h?.next_part != null && Number(h.next_part) === Number(h.gen_parts);
-  if (!h || h.next_part === null || c.gen !== gen || (c.part !== Number(h.next_part) && !resume) || (c.seed ? 1 : 0) !== Number(h.gen_seed)
+  if (!h || h.next_part === null || c.gen !== gen || (c.part !== Number(h.next_part) && !resume) || CHUNKED + (c.seed ? 1 : 0) !== Number(h.gen_seed)
     || c.parts !== Number(h.gen_parts) || c.base !== (h.gen_base === null ? null : Number(h.gen_base))) return "out_of_order";
   return null;
 }
@@ -1367,76 +1393,76 @@ export async function prLedgerPut(db: D1Like, put: PrLedgerPutBody, now: Date, m
          AND pr_ledger_c9_head.gen = pr_ledger_c9_head.done_gen))`
     : `pr_ledger_c9_head.next_part IS NOT NULL AND pr_ledger_c9_head.gen = ?2
        AND (pr_ledger_c9_head.next_part = ?3 OR (?6 = 1 AND pr_ledger_c9_head.next_part = ?4))
-       AND pr_ledger_c9_head.gen_seed = ?5 AND pr_ledger_c9_head.gen_parts = ?4 AND pr_ledger_c9_head.gen_base IS ?9`);
+       AND pr_ledger_c9_head.gen_seed = ${CHUNKED} + ?5 AND pr_ledger_c9_head.gen_parts = ?4 AND pr_ledger_c9_head.gen_base IS ?9`);
   const mine = "EXISTS (SELECT 1 FROM pr_ledger_c9_head WHERE k = 1 AND op = ?1)";
-  // (a ledger row of another generation than ?2, the seed's: two ranges of pr_ledger_c9_rows_gen, never a scan)
-  const OLD_GEN = "(gen < ?2 OR gen > ?2)";
+  // (every chunk of the generation staged: one stage row each)
+  const whole = `(SELECT COUNT(*) FROM pr_ledger_c9_stage WHERE gen = ?2) = ?3`;
   // the head moves; a final chunk only marks its generation publishing (next_part = parts): done_gen, seeded and
   // through_at move with the last copy below (a single-part seed's part 0 is its final chunk too)
   const stmts: D1Stmt[] = [db.prepare(
     `INSERT INTO pr_ledger_c9_head (k, gen, next_part, gen_parts, gen_seed, gen_base, done_gen, seeded, through_at, op, updated_at)
-       SELECT 1, ?2, CASE WHEN ?6 = 1 THEN ?4 ELSE ?3 + 1 END, ?4, ?5, ?9, 0, 0, NULL, ?1, ?8
+       SELECT 1, ?2, CASE WHEN ?6 = 1 THEN ?4 ELSE ?3 + 1 END, ?4, ${CHUNKED} + ?5, ?9, 0, 0, NULL, ?1, ?8
        WHERE (?3 = 0 AND ?5 = 1 AND ?10 = 0 AND ?9 = 0) OR EXISTS (SELECT 1 FROM pr_ledger_c9_head WHERE k = 1)   -- (the first row ever: a seed's part 0, epoch 0, base_gen 0: the empty head's done_gen)
-     ON CONFLICT (k) DO UPDATE SET gen = ?2, next_part = CASE WHEN ?6 = 1 THEN ?4 ELSE ?3 + 1 END, gen_parts = ?4, gen_seed = ?5,
+     ON CONFLICT (k) DO UPDATE SET gen = ?2, next_part = CASE WHEN ?6 = 1 THEN ?4 ELSE ?3 + 1 END, gen_parts = ?4, gen_seed = ${CHUNKED} + ?5,
        gen_base = ?9, op = ?1, updated_at = ?8
      WHERE ${cond}`,
   ).bind(op, c.gen, c.part, c.parts, c.seed ? 1 : 0, c.final ? 1 : 0, put.throughAt, nowIso, c.base, c.epoch)];
-  // a new generation: what an older one left staged (cut short) is dropped
-  if (c.part === 0) stmts.push(db.prepare(`DELETE FROM pr_ledger_c9_stage WHERE gen != ?2 AND ${mine}`).bind(op, c.gen));
-  // the rows, staged in ONE statement, only when this batch moved the head (op: a replay or a race stages nothing)
+  // a new generation: whatever is staged (an older one, cut short) is dropped
+  if (c.part === 0) stmts.push(db.prepare(`DELETE FROM pr_ledger_c9_stage WHERE ${mine}`).bind(op));
+  // the chunk, staged as ONE row, only when this batch moved the head (op: a replay or a race stages nothing)
   const stageAt = stmts.length;
-  stmts.push(db.prepare(`INSERT INTO pr_ledger_c9_stage (gen, path, filing_at, pr, merged, blob)
-      SELECT ?2, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'),
-        json_extract(j.value, '$[4]') FROM json_each(?3) j WHERE ${mine}
-    ON CONFLICT (gen, path) DO UPDATE SET filing_at = excluded.filing_at, pr = excluded.pr, merged = excluded.merged, blob = excluded.blob`,
-  ).bind(op, c.gen, JSON.stringify(put.rows.map((r) => [r.path, r.filingAt, r.pr, r.merged ? 1 : 0, r.blob]))));
-  // the final chunk: the generation's rows reach the ledger PR_LEDGER_MAX_ROWS at a time, the first piece in this batch,
-  // and the batch that copies the last of them completes the generation (?4 parts ?5 seed ?7 through_at)
-  const publish = (): D1Stmt[] => {
-    const piece = `path IN (SELECT path FROM pr_ledger_c9_stage WHERE gen = ?2 ORDER BY path LIMIT ${PR_LEDGER_MAX_ROWS})`;
-    return [
-      db.prepare(`INSERT INTO pr_ledger_c9_rows (path, filing_at, pr, merged, blob, gen, updated_at)
-          SELECT path, filing_at, pr, merged, blob, gen, ?3 FROM pr_ledger_c9_stage WHERE gen = ?2 AND ${piece} AND ${mine}
-        ON CONFLICT (path) DO UPDATE SET filing_at = excluded.filing_at, pr = excluded.pr, merged = excluded.merged, blob = excluded.blob,
-          gen = excluded.gen, updated_at = excluded.updated_at`,
-      ).bind(op, c.gen, nowIso),
-      db.prepare(`DELETE FROM pr_ledger_c9_stage WHERE gen = ?2 AND ${piece} AND ${mine}`).bind(op, c.gen),
-      // (contract 10: a seed replaces the ledger. Once every staged row is copied, before seeded is set and under the
-      // head's completion guard: every row this seed's generation did not copy (another gen) goes, PR_LEDGER_MAX_ROWS a
-      // batch, found by pr_ledger_c9_rows_gen (review P2: one unbounded DELETE, a scan of the whole ledger), and the
-      // completion below waits until none is left; a delta deletes nothing)
-      db.prepare(`DELETE FROM pr_ledger_c9_rows WHERE ?5 = 1
-          AND path IN (SELECT path FROM pr_ledger_c9_rows WHERE ?5 = 1 AND ${OLD_GEN} LIMIT ${PR_LEDGER_MAX_ROWS})
-          AND EXISTS (SELECT 1 FROM pr_ledger_c9_head
-          WHERE k = 1 AND op = ?1 AND gen = ?2 AND next_part = ?4 AND gen_seed = 1 AND epoch = ?6)
-          AND NOT EXISTS (SELECT 1 FROM pr_ledger_c9_stage WHERE gen = ?2)`,
-      ).bind(op, c.gen, null, c.parts, c.seed ? 1 : 0, c.epoch),
-      db.prepare(`UPDATE pr_ledger_c9_head SET done_gen = ?2, next_part = NULL,
-          seeded = CASE WHEN ?5 = 1 THEN 1 ELSE seeded END,
-          -- (contract 11: a seed's final sets the coverage start, ITS from_at; a delta never changes it)
-          from_at = CASE WHEN ?5 = 1 THEN ?3 ELSE from_at END,
-          -- (contract 12, round 3: the generation is bound to its writer: a seed's final sets c12_gen; a delta's moves it on
-          -- only from a generation contract-12 code completed (c12_gen = the old done_gen), so a delta never adopts older
-          -- coverage; older code never sets it)
-          c12_gen = CASE WHEN ?5 = 1 OR c12_gen = done_gen THEN ?2 ELSE c12_gen END,
-          -- (a seed's final: its own claim, even when older; a delta's final: the later of the two)
-          through_at = CASE WHEN ?5 = 1 THEN ?7 WHEN through_at IS NULL OR julianday(?7) > julianday(through_at) THEN ?7 ELSE through_at END,
-          updated_at = ?8
-        WHERE k = 1 AND op = ?1 AND gen = ?2 AND next_part = ?4 AND NOT EXISTS (SELECT 1 FROM pr_ledger_c9_stage WHERE gen = ?2)
-          AND (?5 = 0 OR NOT EXISTS (SELECT 1 FROM pr_ledger_c9_rows WHERE ${OLD_GEN}))`,
-      ).bind(op, c.gen, put.fromAt ?? null, c.parts, c.seed ? 1 : 0, null, put.throughAt, nowIso),
-    ];
-  };
-  if (c.final) stmts.push(...publish());
+  stmts.push(db.prepare(`INSERT INTO pr_ledger_c9_stage (gen, path, filing_at, pr, merged, blob) SELECT ?2, ?3, NULL, NULL, 0, ?4 WHERE ${mine}
+    ON CONFLICT (gen, path) DO UPDATE SET blob = excluded.blob`,
+  ).bind(op, c.gen, ledgerChunkPath(c.part), JSON.stringify(put.rows.map((r) => [r.path, r.filingAt, r.pr, r.merged ? 1 : 0, r.blob]))));
+  // the final chunk: the generation's chunks reach the ledger one a batch, and only the rows that are new or differ are
+  // written (IS NOT: null-safe) (a path in two chunks: the later one's row, as before)
+  const copy = (part: number): D1Stmt => db.prepare(`INSERT INTO pr_ledger_c9_rows (path, filing_at, pr, merged, blob, gen, updated_at)
+      SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'),
+        json_extract(j.value, '$[4]'), ?2, ?3 FROM pr_ledger_c9_stage s, json_each(s.blob) j WHERE s.gen = ?2 AND s.path = ?4 AND ${mine}
+    ON CONFLICT (path) DO UPDATE SET filing_at = excluded.filing_at, pr = excluded.pr, merged = excluded.merged, blob = excluded.blob,
+      gen = excluded.gen, updated_at = excluded.updated_at
+    WHERE pr_ledger_c9_rows.filing_at IS NOT excluded.filing_at OR pr_ledger_c9_rows.pr IS NOT excluded.pr
+      OR pr_ledger_c9_rows.merged IS NOT excluded.merged OR pr_ledger_c9_rows.blob IS NOT excluded.blob`,
+  ).bind(op, c.gen, nowIso, ledgerChunkPath(part));
+  // (contract 10: a seed replaces the ledger: every row whose path no chunk of it carries goes, PR_LEDGER_MAX_ROWS a batch;
+  // only with every chunk staged and the generation publishing, never from a part of a seed)
+  const sweep = () => db.prepare(`DELETE FROM pr_ledger_c9_rows WHERE EXISTS (SELECT 1 FROM pr_ledger_c9_head
+        WHERE k = 1 AND op = ?1 AND gen = ?2 AND next_part = ?3 AND gen_seed = ${CHUNKED + 1} AND epoch = ?4) AND ${whole}
+      AND path IN (SELECT path FROM pr_ledger_c9_rows WHERE path NOT IN (SELECT json_extract(j.value, '$[0]')
+        FROM pr_ledger_c9_stage s, json_each(s.blob) j WHERE s.gen = ?2) LIMIT ${PR_LEDGER_MAX_ROWS})`,
+  ).bind(op, c.gen, c.parts, c.epoch);
+  // the last batch: the generation is complete (?3 parts ?4 from_at ?5 seed ?6 through_at ?7 now), its chunks go
+  const complete = (): D1Stmt[] => [
+    db.prepare(`UPDATE pr_ledger_c9_head SET done_gen = ?2, next_part = NULL, gen_seed = ?5,
+        seeded = CASE WHEN ?5 = 1 THEN 1 ELSE seeded END,
+        -- (contract 11: a seed's final sets the coverage start, ITS from_at; a delta never changes it)
+        from_at = CASE WHEN ?5 = 1 THEN ?4 ELSE from_at END,
+        -- (contract 12, round 3: the generation is bound to its writer: a seed's final sets c12_gen; a delta's moves it on
+        -- only from a generation contract-12 code completed (c12_gen = the old done_gen), so a delta never adopts older
+        -- coverage; older code never sets it)
+        c12_gen = CASE WHEN ?5 = 1 OR c12_gen = done_gen THEN ?2 ELSE c12_gen END,
+        -- (a seed's final: its own claim, even when older; a delta's final: the later of the two)
+        through_at = CASE WHEN ?5 = 1 THEN ?6 WHEN through_at IS NULL OR julianday(?6) > julianday(through_at) THEN ?6 ELSE through_at END,
+        updated_at = ?7
+      WHERE k = 1 AND op = ?1 AND gen = ?2 AND next_part = ?3 AND ${whole}`,
+    ).bind(op, c.gen, c.parts, put.fromAt ?? null, c.seed ? 1 : 0, put.throughAt, nowIso),
+    db.prepare("DELETE FROM pr_ledger_c9_stage WHERE EXISTS (SELECT 1 FROM pr_ledger_c9_head WHERE k = 1 AND op = ?1 AND done_gen = ?2)").bind(op, c.gen),
+  ];
+  // (a delta of one chunk, nearly every put: everything in this one batch)
+  const small = c.final && !c.seed && c.parts === 1;
+  if (c.final) stmts.push(copy(0));
+  if (small) stmts.push(...complete());
   const res = (await db.batch(stmts)) as { meta?: { changes?: number }; changes?: number | bigint }[];
   const changed = (o: { meta?: { changes?: number }; changes?: number | bigint } | undefined) => Number(o?.meta?.changes ?? o?.changes ?? 0);
   // (the state moved between the read and the batch: nothing was written; answered from the state it lost to)
   if (changed(res[0]) === 0) return { error: ledgerConflict(c, await db.prepare(HEAD_SQL).first<LedgerHead>()) ?? "out_of_order" };
-  if (c.final) {
-    // (the rest of the copy, then of a seed's replace, one batch a piece, while this request still owns the head and a
-    // piece moved or deleted rows) (publish(): [copy, unstage, the seed's replace, complete])
-    let last = res.slice(-4);
-    while (changed(last[3]) === 0 && (changed(last[1]) > 0 || changed(last[2]) > 0)) last = (await db.batch(publish())) as typeof res;
+  if (c.final && !small) {
+    // (the rest of the copy, a seed's replace, then the completion, one batch a piece; a piece that fails ends the request
+    // with the generation still publishing)
+    for (let part = 1; part < c.parts; part++) await db.batch([copy(part)]);
+    if (c.seed) while (changed((await db.batch([sweep()]))[0] as (typeof res)[number]) >= PR_LEDGER_MAX_ROWS);
+    await db.batch(complete());
   }
-  return answer(changed(res[stageAt]));
+  // (applied: the chunk's rows, all of them staged by its one stage row)
+  return answer(changed(res[stageAt]) > 0 ? put.rows.length : 0);
 }

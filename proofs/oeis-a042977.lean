@@ -28,31 +28,20 @@ lemma f_mono : StrictMonoOn f (Ici (-1)) := by
   simp only [interior_Ici, mem_Ioi] at hy
   exact mul_pos (by linarith) (Real.exp_pos _)
 
-lemma exists_inverse {x : ℝ} (hx : -Real.exp (-1) < x) :
-    ∃ y : ℝ, -1 < y ∧ f y = x := by
-  have hb : 0 ≤ |x| + 1 := by positivity
-  have htop : x ≤ f (|x| + 1) := by
-    have he := Real.one_le_exp hb
-    have ha := le_abs_self x
-    dsimp [f]
-    nlinarith
-  have hbot : f (-1) ≤ x := by simpa [f] using hx.le
-  obtain ⟨y, hy, he⟩ := intermediate_value_Icc (f := f)
-    (show (-1 : ℝ) ≤ |x| + 1 by linarith [abs_nonneg x])
-    (continuous_id.mul Real.continuous_exp).continuousOn ⟨hbot, htop⟩
-  refine ⟨y, lt_of_le_of_ne hy.1 ?_, he⟩
-  intro h
-  subst y
-  simp [f] at he
-  linarith
-
 lemma W_spec {x : ℝ} (hx : -Real.exp (-1) < x) :
     -1 < lambertW0 x ∧ f (lambertW0 x) = x := by
-  exact Classical.epsilon_spec (exists_inverse hx)
+  refine Classical.epsilon_spec (p := fun y => -1 < y ∧ f y = x) ?_
+  have htop : x < f (|x|+1) := by
+    unfold f
+    nlinarith [Real.one_le_exp (by positivity : 0 ≤ |x|+1), le_abs_self x, abs_nonneg x]
+  obtain ⟨y, hy, he⟩ := intermediate_value_Ioo (f := f)
+    (show (-1:ℝ) ≤ |x|+1 by linarith [abs_nonneg x])
+    (continuous_id.mul Real.continuous_exp).continuousOn ⟨by simpa [f] using hx, htop⟩
+  exact ⟨y, hy.1, he⟩
 
 lemma W_f {y : ℝ} (hy : -1 < y) : lambertW0 (f y) = y := by
-  have hs : -1 < lambertW0 (f y) ∧ f (lambertW0 (f y)) = f y :=
-    Classical.epsilon_spec (show ∃ z : ℝ, -1 < z ∧ z * Real.exp z = f y from ⟨y, hy, rfl⟩)
+  have hs := W_spec (x := f y) (by
+    simpa [f] using f_mono (by simp) (show y ∈ Ici (-1) by simpa using hy.le) hy)
   exact f_mono.injOn hs.1.le hy.le hs.2
 
 lemma W_deriv {x : ℝ} (hx : -Real.exp (-1) < x) :
@@ -64,13 +53,7 @@ lemma W_deriv {x : ℝ} (hx : -Real.exp (-1) < x) :
     filter_upwards [Ioi_mem_nhds hw] with y hy
     exact W_f hy
   have hd := ((f_strict (lambertW0 x)).to_local_left_inverse hn hi).hasDerivAt
-  rw [he] at hd
-  have hh : Real.exp (-lambertW0 x) / (1 + lambertW0 x) =
-      ((1 + lambertW0 x) * Real.exp (lambertW0 x))⁻¹ := by
-    rw [Real.exp_neg, mul_inv, div_eq_mul_inv]
-    ring
-  rw [hh]
-  exact hd
+  simpa only [he, Real.exp_neg, div_eq_mul_inv, mul_inv, mul_comm] using hd
 
 noncomputable def q (x : ℝ) : ℝ := Real.exp (-lambertW0 x)
 

@@ -1,0 +1,21 @@
+import OMAReductions.R_OeisA232616_conjecture_2_R1_H1_R1_H2_R1_H2_R1_H2_R1
+
+/-!
+Bisect H1 band (600, 1200] at x = 900.
+-/
+
+namespace OMA.R_OeisA232616_conjecture_2_R1_H1_R1_H2_R1_H2_R1_H2_R1_H1_R1
+
+def H1 : Prop :=
+  ∀ x y n m : ℕ, 600 < x → x ≤ 900 → 1 < x → 1 < y → 1 < n → 1 < m → Even n → ¬ IsSquare n → x ^ n - n ≠ y ^ m
+
+def H2 : Prop :=
+  ∀ x y n m : ℕ, 900 < x → x ≤ 1200 → 1 < x → 1 < y → 1 < n → 1 < m → Even n → ¬ IsSquare n → x ^ n - n ≠ y ^ m
+
+theorem main : H1 → H2 → OMA.R_OeisA232616_conjecture_2_R1_H1_R1_H2_R1_H2_R1_H2_R1.H1 := by
+  intro h1 h2 x y n m hlo hhi
+  by_cases h : x ≤ 900
+  · exact h1 x y n m hlo h
+  · exact h2 x y n m (Nat.lt_of_not_ge h) hhi
+
+end OMA.R_OeisA232616_conjecture_2_R1_H1_R1_H2_R1_H2_R1_H2_R1_H1_R1

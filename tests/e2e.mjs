@@ -35,12 +35,18 @@ for (const name of ["README.md", "evaluate.py", "protocol.md", "snapshot.py", "c
 const invalidCursor = await fetch(BASE + "/api/pending?handle=somebody&view=open-rejections&before=0");
 ok("open rejection pages require a positive PR cursor", invalidCursor.status === 400 && (await invalidCursor.json()).error === "bad_request");
 
-const sample = async (q) => (await api(`/api/problems?limit=1&${q}`)).items[0].id;
+// A page of each kind. The lists without a Lean statement can run dry (the Wikipedia one did on 28 December): no page then.
+const sample = async (q) => {
+  const { total, items } = await api(`/api/problems?limit=1&${q}`);
+  if (q.startsWith("kind=unformalized") && total === 0) return null;
+  return items[0].id;
+};
 const pages = ["/", "/map", "/board", "/programs", "/programs/Erd%C5%91s%20Problems", "/solved", "/contributors", "/feed", "/calendar", "/live", "/live/status", "/live/queue",
   "/research", "/graveyard", "/status", "/news", "/news/board-open", "/papers", "/papers/how", "/papers/wanted", "/review", "/letters", "/sponsors", "/prizes", "/support", "/verify", "/join", "/a/somebody"];
 for (const q of ["kind=open", "kind=known", "kind=warmup", "kind=unformalized&source=Wikipedia%20list%20(not%20formalized)",
   "kind=unformalized&source=OEIS%20conjectures%20(not%20formalized)", "kind=unformalized&source=MathOverflow%20(not%20formalized)"]) {
-  pages.push(`/p/${encodeURIComponent(await sample(q))}`);
+  const id = await sample(q);
+  if (id) pages.push(`/p/${encodeURIComponent(id)}`);
 }
 
 import fs from "node:fs";
@@ -72,6 +78,27 @@ for (const [label, viewport] of [["desktop", { width: 1360, height: 900 }], ["ph
   await ctx.close();
 }
 
+{
+  const early = await browser.newPage();
+  const gate = Promise.withResolvers();
+  let requests = 0;
+  early.on("request", r => { if (new URL(r.url()).pathname === "/api/problems") requests++; });
+  await early.route("**/*", async r => {
+    if (r.request().resourceType() === "script") await gate.promise;
+    await r.continue();
+  });
+  await early.goto(BASE + "/", { waitUntil: "commit" });
+  await early.selectOption("select[aria-label=Sort]", "hardest");
+  gate.resolve();
+  const answer = await api("/api/problems?kind=open&source=all&field=all&limit=30&offset=0&sort=hardest");
+  const expected = answer.items.map(p => "/p/" + p.id);
+  const applied = await early.waitForFunction(paths => {
+    const rows = [...document.querySelectorAll("a.row")].map(a => a.pathname);
+    return rows.length && rows.join() === paths.join();
+  }, expected, { timeout: 5000 }).then(() => true, () => false);
+  ok("the home list applies a sort chosen before the scripts load once", applied && requests === 1);
+  await early.close();
+}
 const phone = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 const phonePage = await phone.newPage();
 await phonePage.goto(BASE + "/", { waitUntil: "networkidle" });
@@ -91,15 +118,86 @@ ok("phone Join shows Copy on the first screen", copyBounds && copyBounds.y + cop
 await phone.close();
 
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+{
+  const live = await browser.newPage();
+  await live.clock.install();
+  await live.goto(BASE + "/live", { waitUntil: "networkidle" });
+  const control = live.locator(".lv-ctl button").first();
+  if (await control.count()) {
+    // A server can leave a reading unfinished. Abort on timeout and on Pause.
+    await live.evaluate(() => {
+      const original = window.fetch;
+      window.polls = [];
+      window.fetch = (url, opts) => {
+        if (url !== "/api/live") return original(url, opts);
+        window.polls.push(opts.signal);
+        return new Promise((_, reject) => opts.signal?.addEventListener("abort", () => reject(opts.signal.reason)));
+      };
+    });
+    await live.clock.fastForward(71_000);
+    await live.waitForFunction(() => window.polls.length === 1);
+    await live.clock.fastForward(31_000);
+    await live.waitForTimeout(100);
+    await live.clock.fastForward(101_000);
+    await control.click();
+    ok("a stalled live reading times out, retries and stops on Pause",
+      await live.evaluate(() => window.polls.length === 2 && window.polls.every(s => s?.aborted)));
+  }
+  await live.close();
+}
 const page = await ctx.newPage();
 await page.goto(BASE + "/", { waitUntil: "networkidle" });
 // With NEXT_PUBLIC_SEARCH=1 the box sends to /search, and the list below keeps its tabs and its order; without it the box filters that list.
 const sends = await page.locator("form.home-search").count() > 0;
+if (sends) {
+  // A slow script must not lose the first Order selection or clear the two reading options.
+  const early = await ctx.newPage();
+  const gate = Promise.withResolvers();
+  let requests = 0;
+  early.on("request", r => { if (new URL(r.url()).pathname === "/api/search") requests++; });
+  await early.route("**/*", async r => {
+    if (r.request().resourceType() === "script") await gate.promise;
+    await r.continue();
+  });
+  const expected = "?q=prime&sort=newest&exact=1&text=1";
+  await early.goto(BASE + "/search?q=prime&exact=1&text=1&page=2", { waitUntil: "commit" });
+  await early.selectOption(".find select[name=sort]", "newest");
+  gate.resolve();
+  await early.waitForURL(BASE + "/search" + expected, { timeout: 5000 }).catch(() => {});
+  const rows = await early.locator(".find .results a.row").evaluateAll(as => as.map(a => a.pathname));
+  const answer = await api("/api/search" + expected);
+  ok("Order chosen before hydration applies once with the same reading options", requests === 1 &&
+    early.url() === BASE + "/search" + expected && rows.length > 0 &&
+    rows.join() === answer.items.map(p => "/p/" + p.id).join());
+  await early.close();
+}
 await page.fill("input.q", "Collatz");
 if (sends) { await page.press("input.q", "Enter"); await page.waitForURL("**/search?q=Collatz", { timeout: 15000 }).catch(() => {}); }
 await page.waitForFunction(() => /results|problem/.test(document.querySelector(".count")?.textContent ?? "") && [...document.querySelectorAll(".row h3")].some((h) => /collatz/i.test(h.textContent)), null, { timeout: 15000 }).catch(() => {});
 ok("search finds Collatz", await page.locator(".row h3", { hasText: /Collatz/i }).count() > 0);
 if (sends) await page.goto(BASE + "/", { waitUntil: "networkidle" });
+if (sends) {
+  const tab = await browser.newPage();
+  const start = Date.now();
+  await tab.clock.setFixedTime(start);
+  let reads = 0;
+  await tab.route("**/api/search?*", r => { reads++; return r.continue(); });
+  await tab.goto(BASE + "/search", { waitUntil: "networkidle" });
+  const choose = async (value) => {
+    await tab.selectOption(".find select[name=sort]", value);
+    await tab.waitForURL(BASE + "/search" + (value ? "?sort=" + value : ""));
+  };
+  await choose("newest");
+  await choose("");
+  await tab.clock.setFixedTime(start + 59_000);
+  await choose("newest");
+  const warm = reads;
+  await tab.clock.setFixedTime(start + 60_000);
+  await choose("");
+  await choose("newest");
+  ok("the search tab reuses answers for a minute, including the first list", warm === 1 && reads === 3);
+  await tab.close();
+}
 // (the box emptied first: with "Collatz" left in it, this needed a Collatz problem without a Lean statement, and none is left)
 if (!sends) await page.fill("input.q", "");
 await page.click("button.tab:has-text('not yet in Lean')");
@@ -167,6 +265,37 @@ ok("switching windows clears the previous lookup", !await profileLink.count());
 await page.unroute(lookupUrl);
 
 await page.goto(BASE + "/", { waitUntil: "networkidle" });
+if (await page.locator("footer [data-set-lang=fr]").count()) {
+  // A previous account read finishes between choosing French and the save completing.
+  const language = await browser.newPage();
+  const old = Promise.withResolvers(), saved = Promise.withResolvers();
+  await language.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (document.documentElement) { document.documentElement.setAttribute("data-in", ""); observer.disconnect(); }
+    });
+    observer.observe(document, { childList: true });
+  });
+  await language.route("**/api/account/lang", async r => {
+    const reading = r.request().method() === "GET";
+    await (reading ? old : saved).promise;
+    await r.fulfill({ json: reading ? { lang: "es" } : { saved: true } });
+  });
+  const read = language.waitForRequest("**/api/account/lang");
+  await language.goto(BASE + "/join");
+  await read;
+  const post = language.waitForRequest("**/api/account/lang");
+  await language.locator("footer [data-set-lang=fr]").click();
+  await post;
+  const response = language.waitForResponse("**/api/account/lang");
+  old.resolve();
+  await (await response).finished();
+  const reload = language.waitForEvent("load");
+  saved.resolve();
+  await reload;
+  ok("an older account read cannot replace the chosen language",
+    await language.locator("html").getAttribute("lang") === "fr");
+  await language.close();
+}
 await page.goto(BASE + "/join", { waitUntil: "networkidle" });
 await page.click(".prompt button");
 const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");

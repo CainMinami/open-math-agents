@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a243513
-import Mathlib
 
 /-!
 Once two successive letters differ, every later letter differs from the two before it. A valid
@@ -86,80 +85,35 @@ theorem info_snoc {L : ℕ} (w : Fin (L + 1) → Fin 5) (x : Fin 5) :
 theorem rg_iff {ι : Type} (g : ι → ℕ) (m : ℕ) (hm : m < 5) :
     (0 < m → (m = 1 ∧ ∃ j, g j = 0) ∨ (m = 2 ∧ ∃ j, g j = 1) ∨ (m = 3 ∧ ∃ j, g j = 2) ∨
       (m = 4 ∧ ∃ j, g j = 3)) ↔ (0 < m → ∃ j, g j + 1 = m) := by
-  constructor
-  · intro h hm0
-    rcases h hm0 with ⟨h1, j, hj⟩ | ⟨h1, j, hj⟩ | ⟨h1, j, hj⟩ | ⟨h1, j, hj⟩ <;> exact ⟨j, by omega⟩
-  · intro h hm0
-    obtain ⟨j, hj⟩ := h hm0
-    have : m = 1 ∨ m = 2 ∨ m = 3 ∨ m = 4 := by omega
-    rcases this with h1 | h1 | h1 | h1
-    · exact Or.inl ⟨h1, j, by omega⟩
-    · exact Or.inr (Or.inl ⟨h1, j, by omega⟩)
-    · exact Or.inr (Or.inr (Or.inl ⟨h1, j, by omega⟩))
-    · exact Or.inr (Or.inr (Or.inr ⟨h1, j, by omega⟩))
+  interval_cases m <;> simp
 
 theorem valid_snoc {L : ℕ} (w : Fin (L + 1) → Fin 5) (x : Fin 5) :
     validWord (Fin.snoc w x : Fin (L + 2) → Fin 5) ↔ validWord w ∧ ok (info w) x = true := by
-  have key1 : (∀ i : Fin (L + 2), 0 < ((Fin.snoc w x : Fin (L + 2) → Fin 5) i).val →
-      ∃ j, j < i ∧ ((Fin.snoc w x : Fin (L + 2) → Fin 5) j).val + 1 =
-        ((Fin.snoc w x : Fin (L + 2) → Fin 5) i).val) ↔
-      (∀ i : Fin (L + 1), 0 < (w i).val → ∃ j, j < i ∧ (w j).val + 1 = (w i).val) ∧
-      (0 < x.val → ∃ j, (w j).val + 1 = x.val) := by
-    constructor
-    · intro h
-      refine ⟨fun i hi => ?_, fun hx => ?_⟩
-      · have hi' : 0 < ((Fin.snoc w x : Fin (L + 2) → Fin 5) (Fin.castSucc i)).val := by
-          rwa [Fin.snoc_castSucc]
-        obtain ⟨j, hj1, hj2⟩ := h _ hi'
-        have hj3 := Fin.lt_def.mp hj1
-        have hj : j.val < L + 1 := by
-          have := i.isLt; simp only [Fin.val_castSucc] at hj3; omega
-        refine ⟨⟨j.val, hj⟩, Fin.lt_def.mpr ?_, ?_⟩
-        · simpa using hj3
-        · rwa [snoc_val w x j ⟨j.val, hj⟩ rfl, Fin.snoc_castSucc] at hj2
-      · have hx' : 0 < ((Fin.snoc w x : Fin (L + 2) → Fin 5) (Fin.last _)).val := by
-          rwa [Fin.snoc_last]
-        obtain ⟨j, hj1, hj2⟩ := h _ hx'
-        have hj : j.val < L + 1 := by
-          have := Fin.lt_def.mp hj1; simpa using this
-        refine ⟨⟨j.val, hj⟩, ?_⟩
-        rwa [snoc_val w x j ⟨j.val, hj⟩ rfl, Fin.snoc_last] at hj2
-    · rintro ⟨h1, h2⟩ i hi
-      by_cases hiL : i.val = L + 1
-      · rw [snoc_val' w x i hiL] at hi ⊢
-        obtain ⟨j, hj⟩ := h2 hi
-        refine ⟨Fin.castSucc j, Fin.lt_def.mpr ?_, ?_⟩
-        · have := j.isLt; simp only [Fin.val_castSucc]; omega
-        · rwa [Fin.snoc_castSucc]
-      · have hi' : i.val < L + 1 := by have := i.isLt; omega
-        rw [snoc_val w x i ⟨i.val, hi'⟩ rfl] at hi ⊢
-        obtain ⟨j, hj1, hj2⟩ := h1 _ hi
-        refine ⟨Fin.castSucc j, Fin.lt_def.mpr ?_, ?_⟩
-        · have := Fin.lt_def.mp hj1; simpa using this
-        · rwa [Fin.snoc_castSucc]
-  have key2 : (∀ i j k : Fin (L + 2), j.val = i.val + 1 → k.val = j.val + 1 →
-      (Fin.snoc w x : Fin (L + 2) → Fin 5) i ≠ (Fin.snoc w x : Fin (L + 2) → Fin 5) j →
-      (Fin.snoc w x : Fin (L + 2) → Fin 5) k ≠ (Fin.snoc w x : Fin (L + 2) → Fin 5) i ∧
-      (Fin.snoc w x : Fin (L + 2) → Fin 5) k ≠ (Fin.snoc w x : Fin (L + 2) → Fin 5) j) ↔
-      (∀ i j k : Fin (L + 1), j.val = i.val + 1 → k.val = j.val + 1 → w i ≠ w j →
-        w k ≠ w i ∧ w k ≠ w j) ∧
+  have hC : ok (info w) x = true ↔ (0 < x.val → ∃ j, (w j).val + 1 = x.val) ∧
       (w ⟨L - 1, by omega⟩ ≠ w (Fin.last L) →
         x ≠ w ⟨L - 1, by omega⟩ ∧ x ≠ w (Fin.last L)) := by
-    constructor
+    simp only [ok, info, decide_eq_true_eq]
+    exact and_congr_left' (rg_iff (fun j => (w j).val) x.val x.isLt)
+  rw [hC,validWord,validWord,and_and_and_comm]
+  apply and_congr
+  · -- The witness for the new last letter has to be in the old word.
+    have all (P : Fin (L+2) → Prop) : (∀ i,P i) ↔ (∀ i : Fin (L+1),P i.castSucc) ∧ P (Fin.last _) :=
+      Fin.forall_fin_succ'
+    have ex (P : Fin (L+2) → Prop) : (∃ i,P i) ↔ (∃ i : Fin (L+1),P i.castSucc) ∨ P (Fin.last _) :=
+      Fin.exists_fin_succ'
+    have last (i : Fin (L+2)) : ¬ Fin.last _ < i := not_lt.mpr (Fin.le_last _)
+    simp [all,ex,last]
+  · constructor
     · intro h
-      refine ⟨fun i j k hij hjk hne => ?_, fun hne => ?_⟩
-      · have := h (Fin.castSucc i) (Fin.castSucc j) (Fin.castSucc k) (by simpa using hij)
-          (by simpa using hjk)
-        simp only [Fin.snoc_castSucc] at this
-        exact this hne
-      · have hL : 1 ≤ L := by
-          by_contra h0
-          obtain rfl : L = 0 := by omega
+      refine ⟨fun i j k a b => ?_,fun hne => ?_⟩
+      · simpa using h i.castSucc j.castSucc k.castSucc a b
+      · have pos : 1 ≤ L := by
+          by_contra! bad
+          obtain rfl : L=0 := by omega
           exact hne rfl
-        have := h ⟨L - 1, by omega⟩ ⟨L, by omega⟩ (Fin.last _) (by show L = L - 1 + 1; omega) rfl
-        rw [snoc_val w x ⟨L - 1, by omega⟩ ⟨L - 1, by omega⟩ rfl,
-          snoc_val w x ⟨L, by omega⟩ (Fin.last L) rfl, Fin.snoc_last] at this
-        exact this hne
+        revert hne
+        simpa only [Fin.snoc_castSucc, Fin.snoc_last] using h (Fin.castSucc ⟨L-1,by omega⟩) (Fin.last L).castSucc (Fin.last _)
+          (by simp; omega) rfl
     · rintro ⟨h1, h2⟩ i j k hij hjk
       by_cases hk : k.val = L + 1
       · rw [snoc_val' w x k hk, snoc_val w x i ⟨L - 1, by omega⟩ (by show i.val = L - 1; omega),
@@ -169,19 +123,6 @@ theorem valid_snoc {L : ℕ} (w : Fin (L + 1) → Fin 5) (x : Fin 5) :
         rw [snoc_val w x i ⟨i.val, by omega⟩ rfl, snoc_val w x j ⟨j.val, by omega⟩ rfl,
           snoc_val w x k ⟨k.val, by omega⟩ rfl]
         exact h1 _ _ _ hij hjk
-  have hC : ok (info w) x = true ↔ (0 < x.val → ∃ j, (w j).val + 1 = x.val) ∧
-      (w ⟨L - 1, by omega⟩ ≠ w (Fin.last L) →
-        x ≠ w ⟨L - 1, by omega⟩ ∧ x ≠ w (Fin.last L)) := by
-    simp only [ok, info, decide_eq_true_eq]
-    exact and_congr_left' (rg_iff (fun j => (w j).val) x.val x.isLt)
-  constructor
-  · rintro ⟨h1, h2⟩
-    obtain ⟨a1, a2⟩ := key1.1 h1
-    obtain ⟨b1, b2⟩ := key2.1 h2
-    exact ⟨⟨a1, b1⟩, hC.2 ⟨a2, b2⟩⟩
-  · rintro ⟨⟨a1, b1⟩, hc⟩
-    obtain ⟨a2, b2⟩ := hC.1 hc
-    exact ⟨key1.2 ⟨a1, a2⟩, key2.2 ⟨b1, b2⟩⟩
 
 theorem valid0 (w : Fin 1 → Fin 5) : validWord w ↔ w = fun _ => 0 := by
   constructor
@@ -293,18 +234,10 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a243513.main := by
     intro m
     have h' : (4 * count m : ℚ) = 7 + 3 ^ m + 2 * m := by exact_mod_cast count_formula m
     linarith
-  rw [show ((1 - X) ^ 2 * (1 - 3 * X) : PowerSeries ℚ)
-        = 1 - C 5 * X ^ 1 + C 7 * X ^ 2 - C 3 * X ^ 3 by simp only [map_ofNat]; ring,
-      show (X * (3 - 10 * X + 6 * X ^ 2) : PowerSeries ℚ)
-        = C 3 * X ^ 1 - C 10 * X ^ 2 + C 6 * X ^ 3 by simp only [map_ofNat]; ring,
-      show ∀ p : PowerSeries ℚ, p * (1 - C 5 * X ^ 1 + C 7 * X ^ 2 - C 3 * X ^ 3)
-        = p - C 5 * (p * X ^ 1) + C 7 * (p * X ^ 2) - C 3 * (p * X ^ 3) from fun p => by ring]
+  rw [show series*((1-X)^2*(1-3*X)) =
+        series-C 5*(series*X^1)+C 7*(series*X^2)-C 3*(series*X^3) by simp only [map_ofNat];ring,
+      show (X*(3-10*X+6*X^2) : ℚ⟦X⟧) =
+        C 3*X^1-C 10*X^2+C 6*X^3 by simp only [map_ofNat];ring]
   ext n
-  simp only [series, map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-  rcases n with _ | _ | _ | _ | n
-  · simp
-  · simp [hq]; norm_num
-  · simp [hq]; norm_num
-  · simp [hq]; norm_num
-  · simp [hq]
-    ring
+  simp only [series,map_sub,map_add,coeff_C_mul,coeff_mul_X_pow',coeff_mk,coeff_C]
+  rcases n with _|_|_|_|n <;> simp [hq] <;> ring

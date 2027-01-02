@@ -53,33 +53,9 @@ theorem de :
   simp only [map_ofNat] at h hd hr ⊢
   linear_combination (1 - 3 * X) * (1 + X) * h + (1 + 3 * X) * hd + hr
 
-theorem cs (f : PowerSeries ℚ) (k : ℕ) :
-    coeff k (X * f) = if 1 ≤ k then coeff (k - 1) f else 0 := by
-  simpa only [pow_one] using coeff_X_pow_mul' f 1 k
-
-/-- The complete recurrence conjectured by R. J. Mathar in the source entry. -/
-theorem recurrence : ∀ n : ℕ, 3 ≤ n →
-    2 * (n : ℚ) * a n - 11 * (n : ℚ) * a (n - 1) +
-      4 * (2 * (n : ℚ) + 3) * a (n - 2) +
-      21 * ((n : ℚ) - 2) * a (n - 3) = 0 := by
-  intro n hn
-  have h := congrArg (coeff (n - 1)) de
-  simp only [add_mul, sub_mul, mul_assoc, map_add, map_sub, coeff_C_mul,
-    cs, coeff_X_pow_mul', coeff_derivative, map_zero, coeff_C,
-    show n - 1 ≠ 0 by omega, if_false] at h
-  by_cases h3 : n = 3
-  · subst n
-    norm_num [a, coeff_X_pow_mul', coeff_succ_X_mul, coeff_derivative] at h ⊢
-    linear_combination h
-  · have h4 : 4 ≤ n := by omega
-    simp only [show 1 ≤ n - 1 by omega, show 2 ≤ n - 1 by omega, show 3 ≤ n - 1 by omega,
-      if_true, show n - 1 + 1 = n by omega, show n - 2 + 1 = n - 1 by omega,
-      show n - 3 + 1 = n - 2 by omega, show n - 4 + 1 = n - 3 by omega,
-      show n - 1 - 1 = n - 2 by omega, show n - 1 - 2 = n - 3 by omega,
-      show n - 1 - 3 = n - 4 by omega] at h
-    push_cast [Nat.cast_sub (show 1 ≤ n by omega), Nat.cast_sub (show 2 ≤ n by omega),
-      Nat.cast_sub (show 3 ≤ n by omega), Nat.cast_sub (show 4 ≤ n by omega)] at h
-    unfold a
-    linear_combination h
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a126932.main := recurrence
+theorem OMA.solution : type_of% @OMA.S_oeis_a126932.main := by
+  rintro (_|_|_|n) hn <;> try omega
+  have h := congrArg (coeff (n + 2)) de
+  cases n <;>
+    simp [a,add_mul,sub_mul,pow_succ,mul_assoc,coeff_C_mul,coeff_succ_X_mul,
+      coeff_derivative] at h ⊢ <;> linear_combination h
