@@ -1,742 +1,596 @@
 import OMAStatements.S_mo_380878_c2
+import Mathlib
+-- ID: mo-380878-c2
+-- UTC: 2027-01-02T08:08:51Z
+-- SHA: 2fe8ff922f408056576c02871fdeaf4998d62da3
+-- Model: GPT-6
+open OMA.S_mo_380878_c2 Set Filter Topology
+open scoped ContDiff RealInnerProductSpace
+noncomputable section
 
-open OMA.S_mo_380878_c2
-open scoped ContDiff
-
-namespace OMA.P_mo_380878_c2
-
-section derivs
-variable {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
-
-theorem d1 {F : E 3 → V} (hF : ContDiff ℝ 3 F) (x u : E 3) :
-    HasFDerivAt (fun y => fderiv ℝ F y u)
-      ((ContinuousLinearMap.apply ℝ V u).comp (fderiv ℝ (fderiv ℝ F) x)) x :=
-  (ContinuousLinearMap.apply ℝ V u).hasFDerivAt.comp x
-    (((hF.fderiv_right (m := 2) (by norm_num)).differentiable (by norm_num) x).hasFDerivAt)
-
-theorem d2 {F : E 3 → V} (hF : ContDiff ℝ 3 F) (x u v : E 3) :
-    HasFDerivAt (fun y => fderiv ℝ (fderiv ℝ F) y u v)
-      (((ContinuousLinearMap.apply ℝ V v).comp
-        (ContinuousLinearMap.apply ℝ (E 3 →L[ℝ] V) u)).comp
-          (fderiv ℝ (fderiv ℝ (fderiv ℝ F)) x)) x := by
-  have h := ((((hF.fderiv_right (m := 2) (by norm_num)).fderiv_right (m := 1) (by norm_num)).differentiable
-      (by norm_num) x).hasFDerivAt)
-  exact ((ContinuousLinearMap.apply ℝ V v).comp
-        (ContinuousLinearMap.apply ℝ (E 3 →L[ℝ] V) u)).hasFDerivAt.comp x h
-
-theorem sym2 {F : E 3 → V} (hF : ContDiff ℝ 2 F) (x u v : E 3) :
-    fderiv ℝ (fderiv ℝ F) x u v = fderiv ℝ (fderiv ℝ F) x v u :=
-  (hF.contDiffAt.isSymmSndFDerivAt (by simp)) u v
-
-theorem sym3 {F : E 3 → V} (hF : ContDiff ℝ 3 F) (x z u v : E 3) :
-    fderiv ℝ (fderiv ℝ (fderiv ℝ F)) x z u v = fderiv ℝ (fderiv ℝ (fderiv ℝ F)) x u z v :=
-  congrArg (fun T : E 3 →L[ℝ] V => T v)
-    (sym2 (hF.fderiv_right (m := 2) (by norm_num)) x z u)
-end derivs
-
-theorem metric_deriv {G : E 3 → E 4} {h : E 3 → ℝ} (hG : ContDiff ℝ 3 G) (hh : ContDiff ℝ 3 h)
-    (hm : ∀ x u v, inner ℝ (fderiv ℝ G x u) (fderiv ℝ G x v)
-      = inner ℝ u v + fderiv ℝ h x u * fderiv ℝ h x v) (x u v w : E 3) :
-    inner ℝ (fderiv ℝ G x u) (fderiv ℝ (fderiv ℝ G) x v w)
-      + inner ℝ (fderiv ℝ (fderiv ℝ G) x v u) (fderiv ℝ G x w)
-    = fderiv ℝ h x u * fderiv ℝ (fderiv ℝ h) x v w
-      + fderiv ℝ (fderiv ℝ h) x v u * fderiv ℝ h x w := by
-  have h1 := (d1 hG x u).inner ℝ (d1 hG x w)
-  have h2 := ((d1 hh x u).mul (d1 hh x w)).const_add (inner ℝ u w)
-  have h3 := h1.congr_of_eventuallyEq (Filter.Eventually.of_forall fun y => (hm y u w).symm)
-  have h4 := congrArg (fun T : E 3 →L[ℝ] ℝ => T v) (h3.unique h2)
-  simp [fderivInnerCLM_apply] at h4
-  linarith
-
-theorem koszul {G : E 3 → E 4} {h : E 3 → ℝ} (hG : ContDiff ℝ 3 G) (hh : ContDiff ℝ 3 h)
-    (hm : ∀ x u v, inner ℝ (fderiv ℝ G x u) (fderiv ℝ G x v)
-      = inner ℝ u v + fderiv ℝ h x u * fderiv ℝ h x v) (x u v w : E 3) :
-    inner ℝ (fderiv ℝ (fderiv ℝ G) x u v) (fderiv ℝ G x w)
-      = fderiv ℝ (fderiv ℝ h) x u v * fderiv ℝ h x w := by
-  have a := metric_deriv hG hh hm x v u w
-  have b := metric_deriv hG hh hm x u v w
-  have c := metric_deriv hG hh hm x u w v
-  have sG := sym2 (hG.of_le (by norm_num : (2 : ℕ∞ω) ≤ 3)) x
-  have sh := sym2 (hh.of_le (by norm_num : (2 : ℕ∞ω) ≤ 3)) x
-  rw [real_inner_comm] at a b c
-  rw [sG v u, sh v u] at b
-  rw [sG w u, sh w u, sG w v, sh w v] at c
-  have e1 := real_inner_comm (fderiv ℝ G x v) (fderiv ℝ (fderiv ℝ G) x u w)
-  linarith
-
-theorem gauss {G : E 3 → E 4} {h : E 3 → ℝ} (hG : ContDiff ℝ 3 G) (hh : ContDiff ℝ 3 h)
-    (hm : ∀ x u v, inner ℝ (fderiv ℝ G x u) (fderiv ℝ G x v)
-      = inner ℝ u v + fderiv ℝ h x u * fderiv ℝ h x v) (x u v z w : E 3) :
-    inner ℝ (fderiv ℝ (fderiv ℝ G) x u v) (fderiv ℝ (fderiv ℝ G) x z w)
-      - inner ℝ (fderiv ℝ (fderiv ℝ G) x z v) (fderiv ℝ (fderiv ℝ G) x u w)
-    = fderiv ℝ (fderiv ℝ h) x u v * fderiv ℝ (fderiv ℝ h) x z w
-      - fderiv ℝ (fderiv ℝ h) x z v * fderiv ℝ (fderiv ℝ h) x u w := by
-  have key : ∀ u z, inner ℝ (fderiv ℝ (fderiv ℝ G) x u v) (fderiv ℝ (fderiv ℝ G) x z w)
-      + inner ℝ (fderiv ℝ (fderiv ℝ (fderiv ℝ G)) x z u v) (fderiv ℝ G x w)
-      = fderiv ℝ (fderiv ℝ h) x u v * fderiv ℝ (fderiv ℝ h) x z w
-      + fderiv ℝ (fderiv ℝ (fderiv ℝ h)) x z u v * fderiv ℝ h x w := by
-    intro u z
-    have h1 := (d2 hG x u v).inner ℝ (d1 hG x w)
-    have h2 := (d2 hh x u v).mul (d1 hh x w)
-    have h3 := h1.congr_of_eventuallyEq
-      (Filter.Eventually.of_forall fun y => (koszul hG hh hm y u v w).symm)
-    have h4 := congrArg (fun T : E 3 →L[ℝ] ℝ => T z) (h3.unique h2)
-    simp [fderivInnerCLM_apply] at h4
-    linarith
-  have a := key u z
-  have b := key z u
-  rw [sym3 hG x u z v, sym3 hh x u z v] at b
-  linarith
-
-theorem expand3 (u : E 3) : u = u 0 • EuclideanSpace.single (0 : Fin 3) (1 : ℝ)
-    + u 1 • EuclideanSpace.single (1 : Fin 3) (1 : ℝ)
-    + u 2 • EuclideanSpace.single (2 : Fin 3) (1 : ℝ) := by
-  ext i
-  fin_cases i <;> simp
-
-theorem exists_orth (a : E 3 →L[ℝ] ℝ) : ∃ u : E 3, u ≠ 0 ∧ a u = 0 := by
-  have h := LinearMap.ker_ne_bot_of_finrank_lt (f := (a : E 3 →ₗ[ℝ] ℝ)) (by simp)
-  obtain ⟨u, hu, h0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot h
-  exact ⟨u, h0, by simpa using hu⟩
-
-theorem mat_alg (L H : Matrix (Fin 3) (Fin 3) ℝ) (c : ℝ) (hc : c ≠ 0) (hH : H.det ≠ 0)
-    (h : ∀ i j k l, L i k * L j l - L j k * L i l = c * (H i k * H j l - H j k * H i l)) :
-    ∃ r : ℝ, ∀ i j, L i j = r * H i j := by
-  have hadj : L.adjugate = c • H.adjugate := by
-    rw [Matrix.adjugate_fin_three, Matrix.adjugate_fin_three]
-    ext i j
-    fin_cases i <;> fin_cases j <;> simp <;>
-      linarith [h 0 1 0 1, h 0 1 0 2, h 0 1 1 2, h 0 2 0 1, h 0 2 0 2, h 0 2 1 2,
-        h 1 2 0 1, h 1 2 0 2, h 1 2 1 2]
-  have h1 : (c * H.det) • L = L.det • H := by
-    have e1 : L * L.adjugate * H = L.det • H := by
-      rw [Matrix.mul_adjugate, Matrix.smul_mul, Matrix.one_mul]
-    rw [← e1, hadj, Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_assoc, Matrix.adjugate_mul,
-      Matrix.mul_smul, Matrix.mul_one, smul_smul]
-  refine ⟨L.det / (c * H.det), fun i j => ?_⟩
-  have h2 := congrFun (congrFun h1 i) j
-  simp only [Matrix.smul_apply, smul_eq_mul] at h2
-  field_simp
-  linarith
-
-theorem det_ne (H : E 3 →L[ℝ] E 3 →L[ℝ] ℝ) (Hpos : ∀ u, u ≠ 0 → 0 < H u u) :
-    (Matrix.of fun i j : Fin 3 => H (EuclideanSpace.single i 1) (EuclideanSpace.single j 1)).det
-      ≠ 0 := by
-  intro h0
-  obtain ⟨v, hv, h1⟩ := Matrix.exists_mulVec_eq_zero_iff.2 h0
-  set u : E 3 := WithLp.toLp 2 v with hu
-  have hu0 : u ≠ 0 := by
-    intro h
-    apply hv
-    ext i
-    have := congrArg (fun z : E 3 => z i) h
-    simpa [hu] using this
-  have h2 := Hpos u hu0
-  have e0 := congrFun h1 0
-  have e1 := congrFun h1 1
-  have e2 := congrFun h1 2
-  simp only [Matrix.mulVec, dotProduct, Fin.sum_univ_three, Matrix.of_apply, Pi.zero_apply]
-    at e0 e1 e2
-  have h3 : H u u = 0 := by
-    have hx := expand3 u
-    have c0 : u 0 = v 0 := rfl
-    have c1 : u 1 = v 1 := rfl
-    have c2 : u 2 = v 2 := rfl
-    rw [c0, c1, c2] at hx
-    rw [hx]
-    simp only [map_add, map_smul, _root_.add_apply, _root_.smul_apply,
-      smul_eq_mul]
-    linear_combination v 0 * e0 + v 1 * e1 + v 2 * e2
-  linarith
-
-set_option maxHeartbeats 1000000 in
-theorem beez (A : E 3 →L[ℝ] E 4) (a : E 3 →L[ℝ] ℝ) (P : E 3 →L[ℝ] E 3 →L[ℝ] E 4)
-    (H : E 3 →L[ℝ] E 3 →L[ℝ] ℝ)
-    (hA : ∀ u v, inner ℝ (A u) (A v) = inner ℝ u v + a u * a v)
-    (Hs : ∀ u v, H u v = H v u)
-    (Hpos : ∀ u, u ≠ 0 → 0 < H u u)
-    (K : ∀ u v w, inner ℝ (P u v) (A w) = H u v * a w)
-    (Gs : ∀ u v z w, inner ℝ (P u v) (P z w) - inner ℝ (P z v) (P u w)
-      = H u v * H z w - H z v * H u w) :
-    ∃ M : E 4, (∀ u v, P u v = H u v • M) ∧ (∀ w, inner ℝ M (A w) = a w) ∧ inner ℝ M M = 1 := by
-  obtain ⟨p, hp⟩ : ∃ p : E 3, ∀ u, inner ℝ p u = a u :=
-    ⟨(InnerProductSpace.toDual ℝ (E 3)).symm a, fun u => by simp⟩
-  have hs : 0 ≤ a p := by rw [← hp p]; exact real_inner_self_nonneg
-  have hs1 : (1 + a p) ≠ 0 := by positivity
-  set T : E 4 := (1 + a p)⁻¹ • A p with hT
-  have hTA : ∀ w, inner ℝ T (A w) = a w := by
-    intro w
-    rw [hT, real_inner_smul_left, hA, hp]
-    field_simp
-  have hTT : inner ℝ T T = a p / (1 + a p) := by
-    conv_lhs => rw [hT, real_inner_smul_right, ← hT, hTA]
-    field_simp
-  have hinj : Function.Injective (A : E 3 →ₗ[ℝ] E 4) := by
-    rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
-    intro u hu
-    have h1 := hA u u
-    have hu' : A u = 0 := hu
-    rw [hu', inner_zero_left] at h1
-    have h2 : 0 ≤ inner ℝ u u := real_inner_self_nonneg
-    have h3 : inner ℝ u u = 0 := by nlinarith [mul_self_nonneg (a u)]
-    exact inner_self_eq_zero.1 h3
-  have hr : Module.finrank ℝ (LinearMap.range (A : E 3 →ₗ[ℝ] E 4)) = 3 := by
-    rw [LinearMap.finrank_range_of_inj hinj]; simp
-  have hr2 : Module.finrank ℝ (LinearMap.range (A : E 3 →ₗ[ℝ] E 4))ᗮ = 1 := by
-    have := (LinearMap.range (A : E 3 →ₗ[ℝ] E 4)).finrank_add_finrank_orthogonal
-    rw [hr] at this
-    simp at this
-    omega
-  obtain ⟨⟨n, hnK⟩, hn0, hn⟩ := finrank_eq_one_iff'.1 hr2
-  have hn0' : n ≠ 0 := fun h => hn0 (by simp [h])
-  have hnA : ∀ w, inner ℝ n (A w) = 0 := fun w =>
-    Submodule.inner_left_of_mem_orthogonal (LinearMap.mem_range_self (A : E 3 →ₗ[ℝ] E 4) w) hnK
-  have hν : 0 < inner ℝ n n := real_inner_self_pos.2 hn0'
-  have hnT : inner ℝ n T = 0 := by rw [hT, real_inner_smul_right, hnA, mul_zero]
-  have hTn : inner ℝ T n = 0 := by rw [real_inner_comm]; exact hnT
-  clear_value T
-  have hP : ∀ u v, P u v = H u v • T + (inner ℝ n (P u v) / inner ℝ n n) • n := by
-    intro u v
-    have hmem : P u v - H u v • T ∈ (LinearMap.range (A : E 3 →ₗ[ℝ] E 4))ᗮ := by
-      rw [Submodule.mem_orthogonal']
-      rintro _ ⟨w, rfl⟩
-      change inner ℝ (P u v - H u v • T) (A w) = 0
-      rw [inner_sub_left, real_inner_smul_left, K, hTA, sub_self]
-    obtain ⟨c, hc⟩ := hn ⟨_, hmem⟩
-    have hc' : c • n = P u v - H u v • T := congrArg Subtype.val hc
-    have h1 : P u v = H u v • T + c • n := by rw [hc']; abel
-    have h2 : inner ℝ n (P u v) = c * inner ℝ n n := by
-      rw [h1, inner_add_right, real_inner_smul_right, real_inner_smul_right, hnT]; ring
-    rw [h2, mul_div_cancel_right₀ _ hν.ne']
-    exact h1
-  have hPP : ∀ u v z w, inner ℝ (P u v) (P z w) = H u v * H z w * (a p / (1 + a p))
-      + inner ℝ n (P u v) * inner ℝ n (P z w) / inner ℝ n n := by
-    intro u v z w
-    conv_lhs => rw [hP u v, hP z w]
-    simp only [inner_add_left, inner_add_right, real_inner_smul_left, real_inner_smul_right, hnT,
-      hTn, hTT]
-    field_simp
-    ring
-  obtain ⟨r, hr⟩ := mat_alg
-    (Matrix.of fun i j : Fin 3 =>
-      inner ℝ n (P (EuclideanSpace.single i 1) (EuclideanSpace.single j 1)))
-    (Matrix.of fun i j : Fin 3 => H (EuclideanSpace.single i 1) (EuclideanSpace.single j 1))
-    (inner ℝ n n * (1 + a p)⁻¹) (mul_ne_zero hν.ne' (inv_ne_zero hs1)) (det_ne H Hpos) (by
-      intro i j k l
-      simp only [Matrix.of_apply]
-      have g := Gs (EuclideanSpace.single i 1) (EuclideanSpace.single k 1)
-        (EuclideanSpace.single j 1) (EuclideanSpace.single l 1)
-      rw [hPP, hPP] at g
-      field_simp at g ⊢
-      linear_combination g)
-  simp only [Matrix.of_apply] at hr
-  set M : E 4 := T + (r / inner ℝ n n) • n with hM
-  have hb : ∀ i j : Fin 3, P (EuclideanSpace.single i 1) (EuclideanSpace.single j 1)
-      = H (EuclideanSpace.single i 1) (EuclideanSpace.single j 1) • M := by
-    intro i j
-    rw [hP, hr, hM]
-    module
-  have hall : ∀ u v, P u v = H u v • M := by
-    intro u v
-    rw [expand3 u, expand3 v]
-    simp only [map_add, map_smul, _root_.add_apply, _root_.smul_apply,
-      smul_eq_mul, hb]
-    module
-  refine ⟨M, hall, fun w => ?_, ?_⟩
-  · rw [hM, inner_add_left, real_inner_smul_left, hnA, hTA]; ring
-  · have hu : (EuclideanSpace.single (0 : Fin 3) (1 : ℝ) : E 3) ≠ 0 := by simp
-    obtain ⟨v, hv, hv0⟩ := exists_orth (H (EuclideanSpace.single (0 : Fin 3) (1 : ℝ)))
-    have g := Gs (EuclideanSpace.single (0 : Fin 3) (1 : ℝ))
-      (EuclideanSpace.single (0 : Fin 3) (1 : ℝ)) v v
-    simp only [hall, real_inner_smul_left, real_inner_smul_right, hv0] at g
-    have p1 := Hpos _ hu
-    have p2 := Hpos _ hv
-    have p3 := mul_pos p1 p2
-    have : (H (EuclideanSpace.single (0 : Fin 3) (1 : ℝ)) (EuclideanSpace.single (0 : Fin 3) (1 : ℝ))
-      * H v v) * (inner ℝ M M - 1) = 0 := by linear_combination g
-    have := (mul_eq_zero.1 this).resolve_left p3.ne'
-    linarith
-
-theorem exists_psi : ∃ ψ : ℝ → ℝ, ContDiff ℝ ∞ ψ ∧ (∀ t ≤ 0, ψ t = 0) ∧
-    ∀ t, HasDerivAt ψ (expNegInvGlue t) t := by
-  have hc : Continuous expNegInvGlue := (expNegInvGlue.contDiff (n := 0)).continuous
-  have hd : ∀ t, HasDerivAt (fun t => ∫ s in (0 : ℝ)..t, expNegInvGlue s) (expNegInvGlue t) t :=
-    fun t => intervalIntegral.integral_hasDerivAt_right (hc.intervalIntegrable _ _)
-      (hc.stronglyMeasurableAtFilter _ _) hc.continuousAt
-  refine ⟨_, ?_, ?_, hd⟩
-  · rw [contDiff_infty_iff_deriv]
-    refine ⟨fun t => (hd t).differentiableAt, ?_⟩
-    have : deriv (fun t => ∫ s in (0 : ℝ)..t, expNegInvGlue s) = expNegInvGlue :=
-      funext fun t => (hd t).deriv
-    rw [this]
-    exact expNegInvGlue.contDiff
-  · intro t ht
-    have : ∫ s in (0 : ℝ)..t, expNegInvGlue s = ∫ s in (0 : ℝ)..t, (0 : ℝ) := by
-      apply intervalIntegral.integral_congr
-      intro s hs
-      rw [Set.uIcc_of_ge ht] at hs
-      exact expNegInvGlue.zero_of_nonpos hs.2
-    simpa using this
-
-theorem hasFDerivAt_q (x : E 3) :
-    HasFDerivAt (fun y : E 3 => ‖y‖ ^ 2 - 1) (2 • innerSL ℝ x) x :=
-  (hasStrictFDerivAt_norm_sq x).hasFDerivAt.sub_const 1
-
-theorem exists_h : ∃ h : E 3 → ℝ, ContDiff ℝ ∞ h ∧ (∀ x, ‖x‖ ≤ 1 → h x = 0) ∧
-    (∀ x, ‖x‖ ≤ 1 → fderiv ℝ h x = 0) ∧
-    (∀ x, 1 < ‖x‖ → ∀ u, u ≠ 0 → 0 < fderiv ℝ (fderiv ℝ h) x u u) := by
-  obtain ⟨ψ, h1, h2, h3⟩ := exists_psi
-  have hq : ContDiff ℝ ∞ (fun y : E 3 => ‖y‖ ^ 2 - 1) := (contDiff_norm_sq ℝ).sub contDiff_const
-  have hh : ContDiff ℝ ∞ (fun y : E 3 => ψ (‖y‖ ^ 2 - 1)) := h1.comp hq
-  have hD : ∀ x : E 3, HasFDerivAt (fun y : E 3 => ψ (‖y‖ ^ 2 - 1))
-      (expNegInvGlue (‖x‖ ^ 2 - 1) • (2 • innerSL ℝ x)) x := fun x =>
-    (h3 _).comp_hasFDerivAt x (hasFDerivAt_q x)
-  have hle : ∀ x : E 3, ‖x‖ ≤ 1 → ‖x‖ ^ 2 - 1 ≤ 0 := fun x hx => by
-    nlinarith [norm_nonneg x]
-  refine ⟨_, hh, fun x hx => h2 _ (hle x hx), fun x hx => ?_, fun x hx u hu => ?_⟩
-  · rw [(hD x).fderiv, expNegInvGlue.zero_of_nonpos (hle x hx), zero_smul]
-  · have hpos : 0 < ‖x‖ ^ 2 - 1 := by nlinarith
-    have e1 := d1 (by exact_mod_cast contDiff_infty.1 hh 3) x u
-    have hfun : (fun y => fderiv ℝ (fun y : E 3 => ψ (‖y‖ ^ 2 - 1)) y u)
-        = fun y => expNegInvGlue (‖y‖ ^ 2 - 1) * (2 * inner ℝ y u) := by
-      funext y
-      rw [(hD y).fderiv]
-      simp
-    rw [hfun] at e1
-    have hde : HasDerivAt expNegInvGlue (deriv expNegInvGlue (‖x‖ ^ 2 - 1)) (‖x‖ ^ 2 - 1) :=
-      (((expNegInvGlue.contDiff (n := 1)).differentiable (by norm_num)) _).hasDerivAt
-    have hin : HasFDerivAt (fun y : E 3 => 2 * inner ℝ y u) ((2 : ℝ) • innerSL ℝ u) x := by
-      have := ((innerSL ℝ u).hasFDerivAt (x := x)).const_mul (2 : ℝ)
-      refine this.congr_of_eventuallyEq (Filter.Eventually.of_forall fun y => ?_)
-      simp [real_inner_comm]
-    have e2 := (hde.comp_hasFDerivAt x (hasFDerivAt_q x)).mul hin
-    have e3 := congrArg (fun T : E 3 →L[ℝ] ℝ => T u) (e1.unique e2)
-    simp at e3
-    have hmon : 0 ≤ deriv expNegInvGlue (‖x‖ ^ 2 - 1) := expNegInvGlue.monotone.deriv_nonneg
-    have hep := expNegInvGlue.pos_of_pos hpos
-    have huu : 0 < ‖u‖ := norm_pos_iff.2 hu
-    have e4 : fderiv ℝ (fderiv ℝ (fun y : E 3 => ψ (‖y‖ ^ 2 - 1))) x u u
-        = expNegInvGlue (‖x‖ ^ 2 - 1) * (2 * ‖u‖ ^ 2)
-          + deriv expNegInvGlue (‖x‖ ^ 2 - 1) * (2 * inner ℝ x u) ^ 2 := by
-      rw [e3]; ring
-    rw [e4]
-    have := mul_nonneg hmon (sq_nonneg (2 * inner ℝ x u))
-    positivity
-
-theorem exists_J : ∃ (J : E 3 →L[ℝ] E 4) (e : E 4) (π : E 4 →L[ℝ] E 3),
-    (∀ u v, inner ℝ (J u) (J v) = inner ℝ u v) ∧ (∀ u, inner ℝ (J u) e = 0) ∧ inner ℝ e e = 1 ∧
-    (∀ u, π (J u) = u) ∧ π e = 0 ∧ ∀ y, y = J (π y) + (inner ℝ e y : ℝ) • e := by
-  let J : E 3 →ₗ[ℝ] E 4 :=
-    { toFun := fun u => !₂[u 0, u 1, u 2, 0]
-      map_add' := fun u v => by ext i; fin_cases i <;> simp
-      map_smul' := fun c v => by ext i; fin_cases i <;> simp }
-  let π : E 4 →ₗ[ℝ] E 3 :=
-    { toFun := fun u => !₂[u 0, u 1, u 2]
-      map_add' := fun u v => by ext i; fin_cases i <;> simp
-      map_smul' := fun c v => by ext i; fin_cases i <;> simp }
-  have hJ : ∀ u, LinearMap.toContinuousLinearMap J u = !₂[u 0, u 1, u 2, 0] := fun u => rfl
-  have hπ : ∀ u, LinearMap.toContinuousLinearMap π u = !₂[u 0, u 1, u 2] := fun u => rfl
-  refine ⟨LinearMap.toContinuousLinearMap J, EuclideanSpace.single 3 1,
-    LinearMap.toContinuousLinearMap π, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro u v
-    simp [hJ, PiLp.inner_apply, Fin.sum_univ_succ]
-  · intro u
-    simp [hJ, PiLp.inner_apply, Fin.sum_univ_succ]
-  · simp
-  · intro u
-    rw [hJ, hπ]
-    ext i; fin_cases i <;> simp
-  · rw [hπ]
-    ext i; fin_cases i <;> simp
-  · intro y
-    rw [hπ, hJ]
-    ext i; fin_cases i <;> simp [PiLp.inner_apply]
-
-theorem U_open : IsOpen {x : E 3 | 1 < ‖x‖} := isOpen_lt continuous_const continuous_norm
-
-theorem U_conn : IsPreconnected {x : E 3 | 1 < ‖x‖} := by
-  have h1 : IsPreconnected (Metric.sphere (0 : E 3) 1) :=
-    isPreconnected_sphere (by
-      have h : Module.rank ℝ (E 3) = 3 := by rw [← Module.finrank_eq_rank]; simp
-      rw [h]; norm_num) 0 1
-  have h2 := (isPreconnected_Ioi (a := (1 : ℝ))).prod h1
-  have h3 := h2.image (fun p : ℝ × E 3 => p.1 • p.2) (by fun_prop)
-  convert h3 using 1
-  ext x
-  constructor
-  · intro hx
-    have hx' : 1 < ‖x‖ := hx
-    have h0 : ‖x‖ ≠ 0 := by positivity
-    refine ⟨(‖x‖, ‖x‖⁻¹ • x), ⟨hx', ?_⟩, ?_⟩
-    · simp [norm_smul, h0]
-    · simp [smul_smul, h0]
-  · rintro ⟨⟨r, y⟩, ⟨hr, hy⟩, rfl⟩
-    have hr' : 1 < r := hr
-    have hy' : ‖y‖ = 1 := by simpa using hy
-    change 1 < ‖r • y‖
-    rw [norm_smul, hy', mul_one, Real.norm_eq_abs, abs_of_pos (by linarith)]
-    exact hr'
-
-theorem U_closure {x : E 3} (hx : 1 ≤ ‖x‖) : x ∈ closure {x : E 3 | 1 < ‖x‖} := by
-  have h1 : {x : E 3 | 1 < ‖x‖} = (Metric.closedBall (0 : E 3) 1)ᶜ := by ext y; simp
-  rw [h1, closure_compl, interior_closedBall _ one_ne_zero]
-  simpa using hx
-
-set_option maxHeartbeats 1000000 in
-theorem rigid {G : E 3 → E 4} {h : E 3 → ℝ} (hG : ContDiff ℝ 3 G) (hh : ContDiff ℝ 3 h)
-    (h0 : ∀ x, ‖x‖ ≤ 1 → h x = 0) (h1 : ∀ x, ‖x‖ ≤ 1 → fderiv ℝ h x = 0)
-    (hpos : ∀ x, 1 < ‖x‖ → ∀ u, u ≠ 0 → 0 < fderiv ℝ (fderiv ℝ h) x u u)
-    (hm : ∀ x u v, inner ℝ (fderiv ℝ G x u) (fderiv ℝ G x v)
-      = inner ℝ u v + fderiv ℝ h x u * fderiv ℝ h x v) :
-    ∃ (B : E 3 →L[ℝ] E 4) (m b : E 4), (∀ u v, inner ℝ (B u) (B v) = inner ℝ u v) ∧
-      (∀ u, inner ℝ m (B u) = 0) ∧ inner ℝ m m = 1 ∧ ∀ x, G x = B x + h x • m + b := by
-  have sh := sym2 (hh.of_le (by norm_num : (2 : ℕ∞ω) ≤ 3))
-  have pt : ∀ x : E 3, 1 < ‖x‖ → ∃ M : E 4,
-      (∀ u v, fderiv ℝ (fderiv ℝ G) x u v = fderiv ℝ (fderiv ℝ h) x u v • M) ∧
-      (∀ w, inner ℝ M (fderiv ℝ G x w) = fderiv ℝ h x w) ∧ inner ℝ M M = 1 := fun x hx =>
-    beez (fderiv ℝ G x) (fderiv ℝ h x) _ _ (hm x) (sh x) (hpos x hx) (koszul hG hh hm x)
-      (gauss hG hh hm x)
-  choose! M hM1 hM2 hM3 using pt
-  obtain ⟨e0, he0⟩ : ∃ e0 : E 3, e0 ≠ 0 := ⟨EuclideanSpace.single 0 1, by simp⟩
-  have hdiff : ∀ x : E 3, 1 < ‖x‖ → DifferentiableAt ℝ M x := by
-    intro x hx
-    have a1 := (d2 hG x e0 e0).differentiableAt
-    have a2 := (d2 hh x e0 e0).differentiableAt
-    have a3 := (a2.inv (hpos x hx e0 he0).ne').smul a1
-    refine a3.congr_of_eventuallyEq ?_
-    filter_upwards [U_open.mem_nhds hx] with y hy
-    have hy' : 1 < ‖y‖ := hy
-    change M y = (fderiv ℝ (fderiv ℝ h) y e0 e0)⁻¹ • fderiv ℝ (fderiv ℝ G) y e0 e0
-    rw [hM1 y hy', smul_smul, inv_mul_cancel₀ (hpos y hy' e0 he0).ne', one_smul]
-  have hMd : ∀ x : E 3, 1 < ‖x‖ → fderiv ℝ M x = 0 := by
-    intro x hx
-    have key : ∀ u v w, fderiv ℝ (fderiv ℝ (fderiv ℝ G)) x w u v
-        = fderiv ℝ (fderiv ℝ h) x u v • fderiv ℝ M x w
-          + fderiv ℝ (fderiv ℝ (fderiv ℝ h)) x w u v • M x := by
-      intro u v w
-      have b1 := d2 hG x u v
-      have b2 := (d2 hh x u v).smul (hdiff x hx).hasFDerivAt
-      have b3 := b2.congr_of_eventuallyEq (f₁ := fun y => fderiv ℝ (fderiv ℝ G) y u v) (by
-        filter_upwards [U_open.mem_nhds hx] with y hy
-        exact hM1 y hy u v)
-      have b4 := congrArg (fun T : E 3 →L[ℝ] E 4 => T w) (b1.unique b3)
-      simpa using b4
-    ext1 w
-    obtain ⟨u, hu, hwu⟩ := exists_orth (fderiv ℝ (fderiv ℝ h) x w)
-    have k1 := key u u w
-    have k2 := key w u u
-    rw [sym3 hG x w u u, sym3 hh x w u u, k2, hwu, zero_smul, zero_add] at k1
-    have k3 : fderiv ℝ (fderiv ℝ h) x u u • fderiv ℝ M x w = 0 := by
-      have := congrArg (fun z => z - fderiv ℝ (fderiv ℝ (fderiv ℝ h)) x u w u • M x) k1
-      simpa using this.symm
-    simpa using (smul_eq_zero.1 k3).resolve_left (hpos x hx u hu).ne'
-  obtain ⟨m, hmc⟩ := U_open.exists_is_const_of_fderiv_eq_zero (𝕜 := ℝ) U_conn
-    (fun x hx => (hdiff x hx).differentiableWithinAt) (fun x hx => hMd x hx)
-  have hmc' : ∀ x : E 3, 1 < ‖x‖ → M x = m := hmc
-  obtain ⟨x0, hx0⟩ : ∃ x0 : E 3, 1 < ‖x0‖ := ⟨EuclideanSpace.single 0 2, by simp⟩
-  have hB : ∀ x : E 3, 1 < ‖x‖ → ∀ u, fderiv ℝ G x u - fderiv ℝ h x u • m
-      = fderiv ℝ G x0 u - fderiv ℝ h x0 u • m := by
-    intro x hx u
-    have hd : ∀ y : E 3, HasFDerivAt (fun y => fderiv ℝ G y u - fderiv ℝ h y u • m) _ y :=
-      fun y => (d1 hG y u).sub ((d1 hh y u).smul_const m)
-    refine U_open.is_const_of_fderiv_eq_zero (𝕜 := ℝ)
-      (f := fun y => fderiv ℝ G y u - fderiv ℝ h y u • m) U_conn
-      (fun y _ => (hd y).differentiableAt.differentiableWithinAt) (fun y hy => ?_) hx hx0
-    have hy' : 1 < ‖y‖ := hy
-    rw [(hd y).fderiv]
-    ext1 w
-    simp [hM1 y hy', hmc' y hy']
-  set B : E 3 →L[ℝ] E 4 := fderiv ℝ G x0 - (fderiv ℝ h x0).smulRight m with hBdef
-  have hBu : ∀ u, B u = fderiv ℝ G x0 u - fderiv ℝ h x0 u • m := fun u => by simp [hBdef]
-  have mm : inner ℝ m m = 1 := by rw [← hmc' x0 hx0]; exact hM3 x0 hx0
-  have mG : ∀ u, inner ℝ m (fderiv ℝ G x0 u) = fderiv ℝ h x0 u := by
-    rw [← hmc' x0 hx0]; exact hM2 x0 hx0
-  have Gm : ∀ u, inner ℝ (fderiv ℝ G x0 u) m = fderiv ℝ h x0 u := fun u => by
-    rw [real_inner_comm]; exact mG u
-  have BB : ∀ u v, inner ℝ (B u) (B v) = inner ℝ u v := by
-    intro u v
-    rw [hBu, hBu, inner_sub_left, inner_sub_right, inner_sub_right, real_inner_smul_left,
-      real_inner_smul_left, real_inner_smul_right, real_inner_smul_right, mm, mG, Gm, hm]
-    ring
-  have mB : ∀ u, inner ℝ m (B u) = 0 := by
-    intro u
-    rw [hBu, inner_sub_right, real_inner_smul_right, mm, mG]; ring
-  have dG : ∀ x, HasFDerivAt G (fderiv ℝ G x) x := fun x =>
-    (hG.differentiable (by norm_num) x).hasFDerivAt
-  have dh : ∀ x, HasFDerivAt h (fderiv ℝ h x) x := fun x =>
-    (hh.differentiable (by norm_num) x).hasFDerivAt
-  obtain ⟨b, hb⟩ : ∃ b, ∀ x ∈ {x : E 3 | 1 < ‖x‖}, G x - (B x + h x • m) = b := by
-    have hd : ∀ y : E 3, HasFDerivAt (fun y => G y - (B y + h y • m)) _ y :=
-      fun y => (dG y).sub (B.hasFDerivAt.add ((dh y).smul_const m))
-    refine U_open.exists_is_const_of_fderiv_eq_zero (𝕜 := ℝ) U_conn
-      (fun y _ => (hd y).differentiableAt.differentiableWithinAt) (fun y hy => ?_)
-    rw [(hd y).fderiv]
-    ext1 w
-    have := hB y hy w
-    rw [← hBu w] at this
-    simp [← this]
-  have hout : ∀ x : E 3, 1 ≤ ‖x‖ → G x = B x + h x • m + b := by
-    have hcl : IsClosed {x : E 3 | G x = B x + h x • m + b} := by
-      have c1 := hG.continuous
-      have c2 := hh.continuous
-      exact isClosed_eq c1 (by fun_prop)
-    intro x hx
-    refine closure_minimal (fun y hy => ?_) hcl (U_closure hx)
-    have := hb y hy
-    change G y = B y + h y • m + b
-    rw [← this]; abel
-  refine ⟨B, m, b, BB, mB, mm, fun x => ?_⟩
-  rcases le_or_gt 1 ‖x‖ with hx | hx
-  · exact hout x hx
-  rw [h0 x hx.le, zero_smul, add_zero]
-  obtain ⟨p, hp, hxp⟩ : ∃ p : E 3, ‖p‖ = 1 ∧ x = ‖x‖ • p := by
-    by_cases hx0 : x = 0
-    · exact ⟨EuclideanSpace.single 0 1, by simp, by simp [hx0]⟩
-    · have : ‖x‖ ≠ 0 := norm_ne_zero_iff.2 hx0
-      exact ⟨‖x‖⁻¹ • x, by simp [norm_smul, this], by simp [smul_smul, this]⟩
-  set r := ‖x‖ with hr
-  have hr0 : 0 ≤ r := norm_nonneg x
-  have hlip : ∀ y ∈ Metric.closedBall (0 : E 3) 1, ‖G x - G y‖ ≤ 1 * ‖x - y‖ := by
-    intro y hy
-    refine (convex_closedBall (0 : E 3) 1).norm_image_sub_le_of_norm_fderiv_le (𝕜 := ℝ)
-      (fun z _ => (dG z).differentiableAt) (fun z hz => ?_) hy (by simpa using hx.le)
-    refine ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun u => ?_
-    have hz' : ‖z‖ ≤ 1 := by simpa using hz
-    have := hm z u u
-    rw [h1 z hz', real_inner_self_eq_norm_sq, real_inner_self_eq_norm_sq] at this
-    simp at this
-    rw [one_mul, this]
-  have q1 := hlip p (by simp [hp])
-  have q2 := hlip (-p) (by simp [hp])
-  have g1 := hout p hp.ge
-  have g2 := hout (-p) (by simp [hp])
-  rw [h0 p hp.le, zero_smul, add_zero] at g1
-  rw [h0 (-p) (by simp [hp]), zero_smul, add_zero, map_neg] at g2
-  have n1 : ‖x - p‖ = 1 - r := by
-    have : x - p = (r - 1) • p := by rw [sub_smul, one_smul, ← hxp]
-    rw [this, norm_smul, hp, mul_one, Real.norm_eq_abs, abs_of_nonpos (by linarith)]; ring
-  have n2 : ‖x - -p‖ = 1 + r := by
-    have : x - -p = (r + 1) • p := by rw [add_smul, one_smul, ← hxp]; abel
-    rw [this, norm_smul, hp, mul_one, Real.norm_eq_abs, abs_of_nonneg (by linarith)]; ring
-  rw [n1, g1, one_mul] at q1
-  rw [n2, g2, one_mul] at q2
-  set z := G x - b with hz
-  have z1 : G x - (B p + b) = z - B p := by rw [hz]; abel
-  have z2 : G x - (-B p + b) = z + B p := by rw [hz]; abel
-  clear_value z
-  rw [z1] at q1
-  rw [z2] at q2
-  have hBp : inner ℝ (B p) (B p) = 1 := by rw [BB, real_inner_self_eq_norm_sq, hp]; norm_num
-  have s1 : ‖z - B p‖ ^ 2 = inner ℝ z z - 2 * inner ℝ z (B p) + 1 := by
-    rw [norm_sub_sq_real, ← real_inner_self_eq_norm_sq, ← real_inner_self_eq_norm_sq, hBp]
-  have s2 : ‖z + B p‖ ^ 2 = inner ℝ z z + 2 * inner ℝ z (B p) + 1 := by
-    rw [norm_add_sq_real, ← real_inner_self_eq_norm_sq, ← real_inner_self_eq_norm_sq, hBp]
-  have t1 : ‖z - B p‖ ^ 2 ≤ (1 - r) ^ 2 := pow_le_pow_left₀ (norm_nonneg _) q1 2
-  have t2 : ‖z + B p‖ ^ 2 ≤ (1 + r) ^ 2 := pow_le_pow_left₀ (norm_nonneg _) q2 2
-  have s3 : ‖z - r • B p‖ ^ 2 = inner ℝ z z - 2 * r * inner ℝ z (B p) + r ^ 2 := by
-    rw [← real_inner_self_eq_norm_sq, inner_sub_left, inner_sub_right, inner_sub_right,
-      real_inner_smul_left, real_inner_smul_left, real_inner_smul_right, real_inner_smul_right,
-      hBp, real_inner_comm z (B p)]
-    ring
-  have s4 : ‖z - r • B p‖ ^ 2 ≤ 0 := by
-    rw [s3]
-    rw [s1] at t1
-    rw [s2] at t2
-    have u1 := mul_le_mul_of_nonneg_left t1 (by linarith : 0 ≤ 1 + r)
-    have u2 := mul_le_mul_of_nonneg_left t2 (by linarith : 0 ≤ 1 - r)
-    linarith
-  have s5 : z - r • B p = 0 := by
-    have : ‖z - r • B p‖ = 0 := 
-      (pow_eq_zero_iff two_ne_zero).1 (le_antisymm s4 (sq_nonneg _))
-    exact norm_eq_zero.1 this
-  have s6 : B x = r • B p := by conv_lhs => rw [hxp, map_smul]
-  rw [s6, ← sub_eq_zero.1 s5, hz]; abel
-
-theorem cont_smul (r : ℝ) {q : ℝ → E 4} (hq : Continuous q) : Continuous fun t => r • q t :=
-  (continuous_const_smul r).comp hq
-
-theorem rigid' {G : E 3 → E 4} {h : E 3 → ℝ} (hG : ContDiff ℝ 3 G) (hh : ContDiff ℝ 3 h)
-    (h0 : ∀ x, ‖x‖ ≤ 1 → h x = 0) (h1 : ∀ x, ‖x‖ ≤ 1 → fderiv ℝ h x = 0)
-    (hpos : ∀ x, 1 < ‖x‖ → ∀ u, u ≠ 0 → 0 < fderiv ℝ (fderiv ℝ h) x u u)
-    (hm : ∀ x u v, inner ℝ (fderiv ℝ G x u) (fderiv ℝ G x v)
-      = inner ℝ u v + fderiv ℝ h x u * fderiv ℝ h x v)
-    (J : E 3 →L[ℝ] E 4) (e : E 4) (π : E 4 →L[ℝ] E 3)
-    (JJ : ∀ u v, inner ℝ (J u) (J v) = inner ℝ u v) (Je : ∀ u, inner ℝ (J u) e = 0)
-    (ee : inner ℝ e e = 1) (πJ : ∀ u, π (J u) = u) (πe : π e = 0)
-    (dec : ∀ y, y = J (π y) + (inner ℝ e y : ℝ) • e) :
-    ∃ (L : E 4 ≃ₗᵢ[ℝ] E 4) (b : E 4), ∀ x, G x = L (J x + h x • e) + b := by
-  obtain ⟨B, m, b, BB, mB, mm, hx⟩ := rigid hG hh h0 h1 hpos hm
-  have Bm : ∀ u, inner ℝ (B u) m = 0 := fun u => by rw [real_inner_comm]; exact mB u
-  have eJ : ∀ u, inner ℝ e (J u) = 0 := fun u => by rw [real_inner_comm]; exact Je u
-  let Λ : E 4 →L[ℝ] E 4 := B.comp π + (innerSL ℝ e).smulRight m
-  have hΛ : ∀ y, Λ y = B (π y) + (inner ℝ e y : ℝ) • m := fun y => by simp [Λ]
-  have hin : ∀ y z, inner ℝ (Λ y) (Λ z) = inner ℝ y z := by
-    intro y z
-    have e1 : inner ℝ y z = inner ℝ (π y) (π z) + inner ℝ e y * inner ℝ e z := by
-      conv_lhs => rw [dec y, dec z]
-      simp only [inner_add_left, inner_add_right, real_inner_smul_left, real_inner_smul_right, JJ,
-        Je, eJ, ee]
-      ring
-    rw [e1, hΛ, hΛ]
-    simp only [inner_add_left, inner_add_right, real_inner_smul_left, real_inner_smul_right, BB,
-      Bm, mB, mm]
-    ring
-  let Li : E 4 →ₗᵢ[ℝ] E 4 := LinearMap.isometryOfInner (Λ : E 4 →ₗ[ℝ] E 4) hin
-  refine ⟨Li.toLinearIsometryEquiv rfl, b, fun x => ?_⟩
-  have : (Li.toLinearIsometryEquiv rfl) (J x + h x • e) = Λ (J x + h x • e) := rfl
-  rw [this, hΛ, hx x, map_add, map_smul, πJ, πe, inner_add_right, real_inner_smul_right, eJ, ee]
-  simp
-
-noncomputable def ip : E 3 →L[ℝ] E 3 →L[ℝ] ℝ :=
-  (isBoundedBilinearMap_inner (𝕜 := ℝ) (E := E 3)).toContinuousLinearMap
-
-theorem ip_apply (u v : E 3) : ip u v = inner ℝ u v := rfl
-
-noncomputable def gg (h : E 3 → ℝ) (hh : ContDiff ℝ ∞ h) : Metric 3 where
-  form := fun x => ip + (fderiv ℝ h x).smulRight (fderiv ℝ h x)
-  smooth := by
-    have h1 : ContDiff ℝ ∞ (fderiv ℝ h) := hh.fderiv_right (by simp)
-    exact contDiff_const.add (h1.smulRight h1)
-  symm := fun x u v => by
-    change inner ℝ u v + fderiv ℝ h x u * fderiv ℝ h x v
-      = inner ℝ v u + fderiv ℝ h x v * fderiv ℝ h x u
-    rw [real_inner_comm, mul_comm]
-  pos := fun x u hu => by
-    have h1 : 0 < inner ℝ u u := real_inner_self_pos.2 hu
-    have h2 := mul_self_nonneg (fderiv ℝ h x u)
-    change 0 < inner ℝ u u + fderiv ℝ h x u * fderiv ℝ h x u
-    linarith
-
-theorem gg_form (h : E 3 → ℝ) (hh : ContDiff ℝ ∞ h) (x u v : E 3) :
-    (gg h hh).form x u v = inner ℝ u v + fderiv ℝ h x u * fderiv ℝ h x v := rfl
-
-set_option maxHeartbeats 1000000 in
-theorem key : ∃ (g : Metric 3) (f : E 3 → E 4),
-      IsIsometricImmersion ⊤ g f ∧ Topology.IsClosedEmbedding f ∧
-      (∀ k : ℕ∞, 3 ≤ k → InfinitesimallyFlexible k f ∧ ¬ LocallyFlexible k g f) ∧
-      (∀ G : E 3 → E 4, IsIsometricImmersion 3 g G →
-        ∃ A : E 4 ≃ᵢ E 4, ∀ x, G x = A (f x)) := by
-  obtain ⟨h, hh, h0, h1, hpos⟩ := exists_h
-  obtain ⟨J, e, π, JJ, Je, ee, πJ, πe, dec⟩ := exists_J
-  have eJ : ∀ u, inner ℝ e (J u) = 0 := fun u => by rw [real_inner_comm]; exact Je u
-  have hh3 : ContDiff ℝ 3 h := by exact_mod_cast contDiff_infty.1 hh 3
-  have hf : ContDiff ℝ ∞ (fun x => J x + h x • e) := J.contDiff.add (hh.smul contDiff_const)
-  have df : ∀ x u, fderiv ℝ (fun x => J x + h x • e) x u = J u + fderiv ℝ h x u • e := by
-    intro x u
-    have a1 := J.hasFDerivAt.add
-      (((hh3.differentiable (by norm_num)) x).hasFDerivAt.smul_const e)
-    have a2 : fderiv ℝ (fun x => J x + h x • e) x = _ := a1.fderiv
-    rw [a2]; simp
-  have rig : ∀ G : E 3 → E 4, IsIsometricImmersion 3 (gg h hh) G →
-      ∃ (L : E 4 ≃ₗᵢ[ℝ] E 4) (b : E 4), ∀ x, G x = L (J x + h x • e) + b := fun G hG =>
-    rigid' (by exact_mod_cast hG.1) hh3 h0 h1 hpos (fun x u v => (hG.2 x u v).trans (gg_form h hh x u v))
-      J e π JJ Je ee πJ πe dec
-  refine ⟨gg h hh, fun x => J x + h x • e, ⟨hf, ?_⟩, ?_, ?_, ?_⟩
-  · intro x u v
-    rw [df, df, gg_form]
-    simp only [inner_add_left, inner_add_right, real_inner_smul_left, real_inner_smul_right, JJ,
-        Je, eJ, ee]
-    ring
-  · refine Function.LeftInverse.isClosedEmbedding (f := π) (fun x => ?_) π.continuous hf.continuous
-    simp [πJ, πe]
-  · intro k hk
-    constructor
-    · have hφ : ContDiff ℝ ∞ (fun x : E 3 => expNegInvGlue (1 - ‖x‖ ^ 2)) :=
-        expNegInvGlue.contDiff.comp (contDiff_const.sub (contDiff_norm_sq ℝ))
-      have dv : ∀ x u, fderiv ℝ (fun x : E 3 => expNegInvGlue (1 - ‖x‖ ^ 2) • e) x u
-          = fderiv ℝ (fun x : E 3 => expNegInvGlue (1 - ‖x‖ ^ 2)) x u • e := by
-        intro x u
-        have a1 := (((hφ.differentiable (by simp)) x).hasFDerivAt.smul_const e).fderiv
-        rw [a1]; simp
-      have hz : ∀ x u w, fderiv ℝ h x u
-          * fderiv ℝ (fun x : E 3 => expNegInvGlue (1 - ‖x‖ ^ 2)) x w = 0 := by
-        intro x u w
-        rcases le_or_gt ‖x‖ 1 with hx | hx
-        · rw [h1 x hx]; simp
-        · have : (fun x : E 3 => expNegInvGlue (1 - ‖x‖ ^ 2)) =ᶠ[nhds x] fun _ => 0 := by
-            filter_upwards [U_open.mem_nhds hx] with y hy
-            have hy' : 1 < ‖y‖ := hy
-            exact expNegInvGlue.zero_of_nonpos (by nlinarith)
-          rw [this.fderiv_eq]; simp
-      refine ⟨fun x => expNegInvGlue (1 - ‖x‖ ^ 2) • e,
-        (hφ.smul contDiff_const).of_le (by exact_mod_cast le_top), ?_, ?_⟩
-      · intro x u w
-        rw [df, df, dv, dv]
-        simp only [inner_add_left, inner_add_right, real_inner_smul_left, real_inner_smul_right,
-          Je, eJ, ee]
-        linear_combination hz x u w + hz x w u
-      · rintro ⟨S, b, -, hS⟩
-        have p1 : ‖(EuclideanSpace.single 0 1 : E 3)‖ = 1 := by simp
-        have s0 := hS 0
-        have s1 := hS (EuclideanSpace.single 0 1)
-        have s2 := hS (-EuclideanSpace.single 0 1)
-        simp only [norm_neg, p1, h0 _ p1.le, h0 _ ((norm_neg _).trans p1).le, map_neg, zero_smul,
-          add_zero] at s1 s2
-        have h00 : h 0 = 0 := h0 0 (by simp)
-        simp only [h00, norm_zero, map_zero, zero_smul, add_zero, zero_add] at s0
-        have ez : expNegInvGlue (1 - 1 ^ 2) = 0 := expNegInvGlue.zero_of_nonpos (by norm_num)
-        rw [ez, zero_smul] at s1 s2
-        have s3 : (2 : ℝ) • b = 0 := by
-          have : (2 : ℝ) • b = (S (J (EuclideanSpace.single 0 1)) + b)
-            + (-S (J (EuclideanSpace.single 0 1)) + b) := by module
-          rw [this, ← s1, ← s2, add_zero]
-        have s4 : b = 0 := (smul_eq_zero.1 s3).resolve_left (by norm_num)
-        rw [s4] at s0
-        rcases smul_eq_zero.1 s0 with h5 | h5
-        · exact (expNegInvGlue.pos_of_pos (by norm_num)).ne' h5
-        · rw [h5] at ee; simp at ee
-    · rintro ⟨c, -, hc, hcont, hno⟩
-      apply hno
-      have hc3 : ∀ t, IsIsometricImmersion 3 (gg h hh) (c t) := fun t =>
-        ⟨(hc t).1.of_le (by exact_mod_cast hk), (hc t).2⟩
-      choose L b hL using fun t => rig (c t) (hc3 t)
-      have hb : ∀ t, b t = c t 0 := fun t => by rw [hL, h0 0 (by simp)]; simp
-      have cb : Continuous b := by
-        have : b = fun t => c t 0 := funext hb
-        rw [this]; exact hcont 0
-      have cJ : ∀ z, Continuous fun t => L t (J z) := by
-        intro z
-        have hz : 0 < ‖z‖ + 1 := by positivity
-        have hn : ‖(‖z‖ + 1)⁻¹ • z‖ ≤ 1 := by
-          rw [norm_smul, norm_inv, Real.norm_eq_abs, abs_of_pos hz, inv_mul_le_iff₀ hz]; linarith
-        have : (fun t => L t (J z)) = fun t => (‖z‖ + 1) • (c t ((‖z‖ + 1)⁻¹ • z) - b t) := by
-          funext t
-          rw [hL, h0 _ hn, zero_smul, add_zero, add_sub_cancel_right, map_smul, map_smul, smul_smul,
-            mul_inv_cancel₀ hz.ne', one_smul]
-        rw [this]
-        have q : Continuous fun t => c t ((‖z‖ + 1)⁻¹ • z) - b t := (hcont _).sub cb
-        exact cont_smul _ q
-      obtain ⟨p, hp⟩ : ∃ p, h p ≠ 0 := by
-        by_contra hcon
-        push Not at hcon
-        have hz : h = fun _ => 0 := funext hcon
-        have := hpos (EuclideanSpace.single 0 2) (by simp) (EuclideanSpace.single 0 1) (by simp)
-        rw [hz] at this
-        simp at this
-      have ce : Continuous fun t => L t e := by
-        have : (fun t => L t e) = fun t => (h p)⁻¹ • (c t p - b t - L t (J p)) := by
-          funext t
-          rw [hL, map_add, map_smul, add_sub_cancel_right, add_sub_cancel_left, smul_smul,
-            inv_mul_cancel₀ hp, one_smul]
-        rw [this]
-        have q : Continuous fun t => c t p - b t - L t (J p) := ((hcont _).sub cb).sub (cJ p)
-        exact cont_smul _ q
-      refine ⟨fun t => (L t).toIsometryEquiv.trans (IsometryEquiv.addRight (b t)), fun y => ?_,
-        fun t x => hL t x⟩
-      have q0 : ∀ t, L t (J (π y)) + (inner ℝ e y : ℝ) • L t e = L t y := by
-        intro t
-        rw [← map_smul, ← map_add, ← dec y]
-      have q1 : Continuous fun t => (inner ℝ e y : ℝ) • L t e := cont_smul _ ce
-      have q2 : Continuous fun t => L t (J (π y)) + (inner ℝ e y : ℝ) • L t e + b t :=
-        ((cJ _).add q1).add cb
-      refine q2.congr fun t => ?_
-      change _ = L t y + b t
-      rw [q0]
-  · intro G hG
-    obtain ⟨L, b, hL⟩ := rig G hG
-    exact ⟨L.toIsometryEquiv.trans (IsometryEquiv.addRight b), hL⟩
-
-end OMA.P_mo_380878_c2
-
+set_option maxHeartbeats 12000000 in
 theorem OMA.solution : type_of% @OMA.S_mo_380878_c2.main := by
-  exact OMA.P_mo_380878_c2.key
+  obtain ⟨h,hs,flat,pos,pd⟩ := height
+  obtain ⟨g,f,e,im,closed,df,ev,ee,rig,global⟩ := frame h hs flat pos pd
+  exact ⟨g,f,im,closed,fun k hk => ⟨flex h hs flat f e df ev ee k,rig k hk⟩,global⟩
+where
+  gaussLemma (h : (E 3) → ℝ) (G : (E 3) → (E 4)) (hs : ContDiff ℝ 3 h)
+      (gs : ContDiff ℝ 3 G)
+      (met : ∀ x u v, ⟪fderiv ℝ G x u,fderiv ℝ G x v⟫ = ⟪u,v⟫ + fderiv ℝ h x u * fderiv ℝ h x v) :
+      (∀ x u v w, ⟪fderiv ℝ (fderiv ℝ G) x u v,fderiv ℝ G x w⟫ = fderiv ℝ (fderiv ℝ h) x u v * fderiv ℝ h x w) ∧
+      ∀ x u v w z, ⟪fderiv ℝ (fderiv ℝ G) x u v,fderiv ℝ (fderiv ℝ G) x w z⟫ - ⟪fderiv ℝ (fderiv ℝ G) x w v,fderiv ℝ (fderiv ℝ G) x u z⟫ =
+        fderiv ℝ (fderiv ℝ h) x u v * fderiv ℝ (fderiv ℝ h) x w z - fderiv ℝ (fderiv ℝ h) x w v * fderiv ℝ (fderiv ℝ h) x u z := by
+    have g2 : ContDiff ℝ 2 (fderiv ℝ G) := gs.fderiv_right (by decide)
+    have h2 : ContDiff ℝ 2 (fderiv ℝ h) := hs.fderiv_right (by decide)
+    have g1 : ContDiff ℝ 1 (fderiv ℝ (fderiv ℝ G)) := g2.fderiv_right (by decide)
+    have h1 : ContDiff ℝ 1 (fderiv ℝ (fderiv ℝ h)) := h2.fderiv_right (by decide)
+    have ev {F H : Type} [NormedAddCommGroup F] [NormedSpace ℝ F]
+        [NormedAddCommGroup H] [NormedSpace ℝ H] {f : (E 3) → F →L[ℝ] H}
+        (df : Differentiable ℝ f) (x : (E 3)) (v : F) :=
+      (df x).hasFDerivAt.clm_apply (hasFDerivAt_const (𝕜 := ℝ) v x)
+    have first (x u v w : (E 3)) :
+        ⟪fderiv ℝ (fderiv ℝ G) x u v,fderiv ℝ G x w⟫ + ⟪fderiv ℝ (fderiv ℝ G) x u w,fderiv ℝ G x v⟫ =
+        fderiv ℝ (fderiv ℝ h) x u v * fderiv ℝ h x w + fderiv ℝ (fderiv ℝ h) x u w * fderiv ℝ h x v := by
+      have a := ev (g2.differentiable (by decide)) x
+      have b := ev (h2.differentiable (by decide)) x
+      have e := ((a v).inner ℝ (a w)).fderiv
+      erw [show (fun t => ⟪fderiv ℝ G t v,fderiv ℝ G t w⟫) = _ from funext (fun t => met t v w),
+        (((b v).mul (b w)).const_add ⟪v,w⟫).fderiv] at e
+      have ee := DFunLike.congr_fun e u
+      simp [fderivInnerCLM_apply] at ee
+      rw [real_inner_comm _ (fderiv ℝ G x v)] at ee
+      linarith
+    have ii (x u v w : (E 3)) : ⟪fderiv ℝ (fderiv ℝ G) x u v,fderiv ℝ G x w⟫ = fderiv ℝ (fderiv ℝ h) x u v * fderiv ℝ h x w := by
+      have a := first x u v w
+      have b := first x v u w
+      have c := first x w u v
+      have g := (gs.contDiffAt (x := x)).isSymmSndFDerivAt (by simp [minSmoothness] <;> decide)
+      have l := (hs.contDiffAt (x := x)).isSymmSndFDerivAt (by simp [minSmoothness] <;> decide)
+      rw [g v u,l v u] at b
+      rw [g w u,g w v,l w u,l w v] at c
+      linarith
+    refine ⟨ii,?_⟩
+    intro x u v w z
+    have second (a b : (E 3)) :
+        ⟪fderiv ℝ (fderiv ℝ (fderiv ℝ G)) x a b v,fderiv ℝ G x z⟫ + ⟪fderiv ℝ (fderiv ℝ G) x b v,fderiv ℝ (fderiv ℝ G) x a z⟫ =
+        fderiv ℝ (fderiv ℝ (fderiv ℝ h)) x a b v * fderiv ℝ h x z + fderiv ℝ (fderiv ℝ h) x b v * fderiv ℝ (fderiv ℝ h) x a z := by
+      have ga := (ev (g1.differentiable one_ne_zero) x b).clm_apply (hasFDerivAt_const (𝕜 := ℝ) v x)
+      have ha := (ev (h1.differentiable one_ne_zero) x b).clm_apply (hasFDerivAt_const (𝕜 := ℝ) v x)
+      have e := (ga.inner ℝ (ev (g2.differentiable (by decide)) x z)).fderiv
+      erw [show (fun t => ⟪fderiv ℝ (fderiv ℝ G) t b v,fderiv ℝ G t z⟫) = _ from funext (fun t => ii t b v z),
+        (ha.mul (ev (h2.differentiable (by decide)) x z)).fderiv] at e
+      have ee := DFunLike.congr_fun e a
+      simp [fderivInnerCLM_apply] at ee
+      linarith
+    have a := second u w
+    have b := second w u
+    rw [(g2.contDiffAt (x := x)).isSymmSndFDerivAt (by simp [minSmoothness] <;> decide) w u,
+        (h2.contDiffAt (x := x)).isSymmSndFDerivAt (by simp [minSmoothness] <;> decide) w u] at b
+    linarith
+  shapeLemma (T : (E 3) →L[ℝ] (E 4)) (p : (E 3) →L[ℝ] ℝ)
+      (B : (E 3) →L[ℝ] (E 3) →L[ℝ] (E 4)) (H : (E 3) →L[ℝ] (E 3) →L[ℝ] ℝ)
+      (met : ∀ u v, ⟪T u,T v⟫ = ⟪u,v⟫ + p u * p v)
+      (sym : ∀ u v, B u v = B v u) (sy : ∀ u v, H u v = H v u)
+      (pos : ∀ u, u ≠ 0 → 0 < H u u)
+      (tan : ∀ u v w, ⟪B u v,T w⟫ = H u v * p w)
+      (gauss : ∀ u v w z, ⟪B u v,B w z⟫ - ⟪B w v,B u z⟫ =
+        H u v * H w z - H w v * H u z) :
+      ∃ N : (E 4), ⟪N,N⟫ = 1 ∧ (∀ w, ⟪N,T w⟫ = p w) ∧ (∀ u v, B u v = H u v • N) ∧ ∀ a, (∀ w, ⟪a,T w⟫ = 0) → ⟪a,N⟫ = 0 → a = 0 := by
+    have ker (x : (E 3)) (r : (E 3) →ₗ[ℝ] ℝ) : ∃ y : (E 3), y ≠ 0 ∧ H x y = 0 ∧ r y = 0 := by
+      let L := (H x).toLinearMap.prod r
+      by_contra! h
+      have hi : Function.Injective L := by
+        intro a b e
+        by_contra n
+        have hh : L (a-b) = 0 := by rw [map_sub,e,sub_self]
+        exact h (a-b) (sub_ne_zero.mpr n) (congrArg Prod.fst hh) (congrArg Prod.snd hh)
+      have := LinearMap.finrank_le_finrank_of_injective (f := L) hi
+      simp [E,Module.finrank_prod] at this
+    have span (x : (E 3)) (hx : x ≠ 0) (a : (E 4)) (ht : ∀ w, ⟪a,T w⟫ = 0)
+        (hb : ⟪a,B x x⟫ = 0) : a = 0 := by
+      have nt (v) : T v ≠ B x x := by
+        intro e
+        obtain ⟨y,hy,hxy,_⟩ := ker x 0
+        have h := gauss x x y y
+        rw [sym y x,sy y x,hxy,← e,real_inner_comm (B y y),tan] at h
+        have h1 := tan x x v
+        rw [← e,met] at h1
+        have lt : p v < H x x := by
+          by_contra! hn
+          have h0 := pos x hx
+          have hv : v ≠ 0 := by intro ev; simp [ev] at hn; linarith
+          nlinarith [real_inner_self_pos.mpr hv]
+        nlinarith [mul_lt_mul_of_pos_right lt (pos y hy),real_inner_self_nonneg (x := B x y)]
+      let L := T.toLinearMap.coprod (LinearMap.toSpanSingleton ℝ (E 4) (B x x))
+      have hi : Function.Injective L := by
+        suffices hh : ∀ z, L z = 0 → z = 0 by
+          intro u v e
+          exact sub_eq_zero.mp (hh _ (by rw [map_sub,e,sub_self]))
+        rintro ⟨v,t⟩ h
+        change T v + t • B x x = 0 at h
+        by_cases he : t = 0
+        · subst t
+          simp at h
+          have hh := met v v
+          rw [h,inner_zero_left] at hh
+          have : v = 0 := by
+            by_contra nv
+            nlinarith [real_inner_self_pos.mpr nv]
+          subst v; rfl
+        exfalso
+        apply nt ((-t⁻¹) • v)
+        rw [map_smul,eq_neg_of_add_eq_zero_left h,smul_neg,neg_smul,neg_neg,inv_smul_smul₀ he]
+      have sur := (LinearMap.injective_iff_surjective_of_finrank_eq_finrank
+        (f := L) (by simp [E,Module.finrank_prod])).mp hi
+      obtain ⟨⟨v,t⟩,he⟩ := sur a
+      change T v + t • B x x = a at he
+      apply (inner_self_eq_zero (𝕜 := ℝ)).mp
+      nth_rw 2 [← he]
+      simp [inner_add_right,real_inner_smul_right,ht,hb]
+    have orth (x : (E 3)) (hx : x ≠ 0) : ∃ y, y ≠ 0 ∧ H x y = 0 ∧ B x y = 0 := by
+      obtain ⟨y,hy,hxy,he⟩ := ker x (((innerSL ℝ (B x x)).comp (B x)).toLinearMap)
+      refine ⟨y,hy,hxy,span x hx _ (fun w => by rw [tan,hxy,zero_mul]) ?_⟩
+      rw [real_inner_comm]; exact he
+    let N (x : (E 3)) := (H x x)⁻¹ • B x x
+    have factor (x : (E 3)) (hx : x ≠ 0) (z : (E 3)) : B x z = H x z • N x := by
+      obtain ⟨y,hy,hxy,e⟩ := orth x hx
+      have h0 := (pos x hx).ne'
+      apply sub_eq_zero.mp
+      apply span y hy
+      · intro w
+        simp only [N,inner_sub_left,real_inner_smul_left,tan]
+        field_simp
+        <;> ring
+      · have h (u) := gauss x u y y
+        simp only [e,hxy,inner_zero_right,mul_zero,sub_zero] at h
+        simp only [N,inner_sub_left,real_inner_smul_left,h]
+        field_simp
+        <;> ring
+    obtain ⟨a,ha⟩ := exists_ne (0 : (E 3))
+    have heq (x : (E 3)) (hx : x ≠ 0) : N x = N a := by
+      have aux (u v : (E 3)) (hu : u ≠ 0) (hv : v ≠ 0) (hne : H u v ≠ 0) : N u = N v := by
+        have e := sym u v
+        rw [factor u hu,factor v hv,sy v u] at e
+        exact smul_right_injective _ hne e
+      by_cases h : H x a = 0
+      · have h1 := pos x hx
+        have h2 := pos a ha
+        have e1 : H x (x+a) ≠ 0 := by rw [map_add,h]; linarith
+        have e2 : H a (x+a) ≠ 0 := by rw [map_add,sy a x,h]; linarith
+        have ne : x+a ≠ 0 := by intro e; exact e1 (by rw [e,map_zero])
+        exact (aux _ _ hx ne e1).trans (aux _ _ ha ne e2).symm
+      exact aux _ _ hx ha h
+    have fac (u v) : B u v = H u v • N a := by
+      by_cases hu : u = 0
+      · simp [hu]
+      rw [factor u hu,heq u hu]
+    refine ⟨N a,?_,?_,fac,?_⟩
+    · obtain ⟨y,hy,hxy,e⟩ := orth a ha
+      have h := gauss a a y y
+      rw [e,hxy,inner_zero_right,fac,fac,real_inner_smul_left,real_inner_smul_right] at h
+      apply mul_left_cancel₀ (mul_ne_zero (pos a ha).ne' (pos y hy).ne')
+      linarith
+    · intro w
+      have h := tan a a w
+      rw [fac,real_inner_smul_left] at h
+      exact mul_left_cancel₀ (pos a ha).ne' h
+    · intro y hy he
+      apply span a ha y hy
+      rw [fac,real_inner_smul_right,he,mul_zero]
+  localRig (h : (E 3) → ℝ) (G : (E 3) → (E 4)) (hs : ContDiff ℝ 3 h)
+      (gs : ContDiff ℝ 3 G)
+      (met : ∀ x u v, ⟪fderiv ℝ G x u,fderiv ℝ G x v⟫ = ⟪u,v⟫ + fderiv ℝ h x u * fderiv ℝ h x v)
+      (s : Set (E 3)) (op : IsOpen s) (conn : IsPreconnected s) (ne : s.Nonempty)
+      (pd : ∀ x ∈ s, ∀ u, u ≠ 0 → 0 < fderiv ℝ (fderiv ℝ h) x u u) :
+      ∃ (L : (E 3) →L[ℝ] (E 4)) (N b : (E 4)), ⟪N,N⟫ = 1 ∧ (∀ w, ⟪N,L w⟫ = 0) ∧
+        (∀ u v, ⟪L u,L v⟫ = ⟪u,v⟫) ∧ ∀ x ∈ s, G x = L x + h x • N + b := by
+    obtain ⟨ta,ga⟩ := gaussLemma h G hs gs met
+    obtain ⟨a,ha⟩ := exists_ne (0 : (E 3))
+    let N (x : (E 3)) := (fderiv ℝ (fderiv ℝ h) x a a)⁻¹ • fderiv ℝ (fderiv ℝ G) x a a
+    have data (x) (hx : x ∈ s) :
+        ⟪N x,N x⟫ = 1 ∧ (∀ w, ⟪N x,fderiv ℝ G x w⟫ = fderiv ℝ h x w) ∧
+        (∀ u v, fderiv ℝ (fderiv ℝ G) x u v = fderiv ℝ (fderiv ℝ h) x u v • N x) ∧
+        ∀ y, (∀ w, ⟪y,fderiv ℝ G x w⟫ = 0) → ⟪y,N x⟫ = 0 → y = 0 := by
+      obtain ⟨n,hn⟩ := shapeLemma _ _ _ _ (met x)
+        ((gs.contDiffAt (x := x)).isSymmSndFDerivAt (by simp [minSmoothness] <;> decide))
+        ((hs.contDiffAt (x := x)).isSymmSndFDerivAt (by simp [minSmoothness] <;> decide))
+        (pd x hx) (ta x) (ga x)
+      have he : N x = n := by unfold N; rw [hn.2.2.1,inv_smul_smul₀ (pd x hx a ha).ne']
+      rw [he]; exact hn
+    have g2 : ContDiff ℝ 2 (fderiv ℝ G) := gs.fderiv_right (by decide)
+    have h2 : ContDiff ℝ 2 (fderiv ℝ h) := hs.fderiv_right (by decide)
+    have g1 : ContDiff ℝ 1 (fderiv ℝ (fderiv ℝ G)) := g2.fderiv_right (by decide)
+    have h1 : ContDiff ℝ 1 (fderiv ℝ (fderiv ℝ h)) := h2.fderiv_right (by decide)
+    have dn (x) (hx : x ∈ s) : DifferentiableAt ℝ N x := by
+      exact ((((h1.differentiable one_ne_zero x).clm_apply (differentiableAt_const a)).clm_apply
+        (differentiableAt_const a)).inv (pd x hx a ha).ne').smul
+        (((g1.differentiable one_ne_zero x).clm_apply (differentiableAt_const a)).clm_apply
+        (differentiableAt_const a))
+    have zero : s.EqOn (fderiv ℝ N) 0 := by
+      intro x hx
+      apply ContinuousLinearMap.ext
+      intro u
+      change fderiv ℝ N x u = 0
+      obtain ⟨nm,ng,fact,span⟩ := data x hx
+      have d := (dn x hx).hasFDerivAt
+      apply span
+      · intro w
+        have dg := (g2.differentiable (by decide) x).hasFDerivAt.clm_apply (hasFDerivAt_const (𝕜 := ℝ) w x)
+        have dh := (h2.differentiable (by decide) x).hasFDerivAt.clm_apply (hasFDerivAt_const (𝕜 := ℝ) w x)
+        have he : (fun y => ⟪N y,fderiv ℝ G y w⟫) =ᶠ[𝓝 x] fun y => fderiv ℝ h y w :=
+          Filter.Eventually.mono (show ∀ᶠ y in 𝓝 x, y ∈ s from op.mem_nhds hx) fun y hy => (data y hy).2.1 w
+        have e := DFunLike.congr_fun ((d.inner ℝ dg).unique (dh.congr_of_eventuallyEq he)) u
+        rw [real_inner_self_eq_norm_sq] at nm
+        simp [fderivInnerCLM_apply,fact,real_inner_smul_right,nm] at e
+        linarith
+      · have he : (fun y => ⟪N y,N y⟫) =ᶠ[𝓝 x] fun _ => (1 : ℝ) :=
+          Filter.Eventually.mono (show ∀ᶠ y in 𝓝 x, y ∈ s from op.mem_nhds hx) fun y hy => (data y hy).1
+        have e := DFunLike.congr_fun ((d.inner ℝ d).unique
+          ((hasFDerivAt_const (𝕜 := ℝ) (1 : ℝ) x).congr_of_eventuallyEq he)) u
+        simp [fderivInnerCLM_apply] at e
+        rw [real_inner_comm _ (N x)] at e
+        linarith
+    obtain ⟨o,ho⟩ := ne
+    have nc (x) (hx : x ∈ s) : N x = N o := op.is_const_of_fderiv_eq_zero conn
+      (fun y hy => (dn y hy).differentiableWithinAt) zero hx ho
+    let L : (E 3) →L[ℝ] (E 4) := fderiv ℝ G o - (fderiv ℝ h o).smulRight (N o)
+    have eq (w x : (E 3)) (hx : x ∈ s) : fderiv ℝ G x w - fderiv ℝ h x w • N o = L w := by
+      let F (z : (E 3)) := fderiv ℝ G z w - fderiv ℝ h z w • N o
+      have df (z) := ((g2.differentiable (by decide) z).hasFDerivAt.clm_apply
+        (hasFDerivAt_const (𝕜 := ℝ) w z)).sub (((h2.differentiable (by decide) z).hasFDerivAt.clm_apply
+        (hasFDerivAt_const (𝕜 := ℝ) w z)).smul_const (N o))
+      change F x = F o
+      refine op.is_const_of_fderiv_eq_zero conn (𝕜 := ℝ)
+        (fun z _ => (df z).differentiableAt.differentiableWithinAt) ?_ hx ho
+      intro z hz
+  
+      rw [(df z).fderiv]
+      ext u : 1
+      simp [(data z hz).2.2.1,nc z hz]
+    obtain ⟨nm,ng,_⟩ := data o ho
+    let F (x : (E 3)) := G x - (L x + h x • N o)
+    refine ⟨L,N o,F o,nm,?_,?_,?_⟩
+    · intro w
+      rw [real_inner_self_eq_norm_sq] at nm
+      simp [L,inner_sub_right,real_inner_smul_right,nm,ng]
+    · intro u v
+      simp only [L,ContinuousLinearMap.sub_apply,ContinuousLinearMap.smulRight_apply,
+        inner_sub_left,inner_sub_right,real_inner_smul_left,real_inner_smul_right,nm,ng,met]
+      rw [real_inner_comm (N o),ng]
+      ring
+    · intro x hx
+      have df (z) := (gs.differentiable (by decide) z).hasFDerivAt.sub
+        (L.hasFDerivAt.add ((hs.differentiable (by decide) z).hasFDerivAt.smul_const (N o)))
+      suffices F x = F o by unfold F at this ⊢; rw [← this]; abel
+      refine op.is_const_of_fderiv_eq_zero conn (𝕜 := ℝ)
+        (fun z _ => (df z).differentiableAt.differentiableWithinAt) ?_ hx ho
+      intro z hz
+  
+      rw [(df z).fderiv]
+      ext u : 1
+      simp [← eq u z hz]
+  height : ∃ h : (E 3) → ℝ, ContDiff ℝ ∞ h ∧
+      (∀ x, ‖x‖ ≤ 1 → h x = 0) ∧ (∀ x, 1 < ‖x‖ → 0 < h x) ∧
+      (∀ x, 1 < ‖x‖ → ∀ u, u ≠ 0 → 0 < fderiv ℝ (fderiv ℝ h) x u u) := by
+    let t (x : (E 3)) := ⟪x,x⟫ - 1
+    let f (z : ℝ) := z * expNegInvGlue z
+    let h (x : (E 3)) := f (t x)
+    have st : ContDiff ℝ ∞ t := (contDiff_id.inner ℝ contDiff_id).sub contDiff_const
+    have sh : ContDiff ℝ ∞ h := contDiff_id.mul expNegInvGlue.contDiff |>.comp st
+    have pos (x : (E 3)) (hx : 1 < ‖x‖) : 0 < t x := by
+      unfold t; rw [real_inner_self_eq_norm_sq]; nlinarith
+    refine ⟨h,sh,?_,fun x hx => mul_pos (pos x hx) (expNegInvGlue.pos_of_pos (pos x hx)),?_⟩
+    · intro x hx
+      have ht : t x ≤ 0 := by unfold t; rw [real_inner_self_eq_norm_sq]; nlinarith [norm_nonneg x]
+      simp [h,f,expNegInvGlue.zero_of_nonpos ht]
+    intro x hx u hu
+    let g (z : ℝ) := (1+z⁻¹) * Real.exp (-z⁻¹)
+    have fd (z : ℝ) (hz : 0 < z) : HasDerivAt f (g z) z := by
+      have e : f =ᶠ[𝓝 z] fun y => y * Real.exp (-y⁻¹) := by
+        filter_upwards [lt_mem_nhds hz] with y hy
+        simp [f,expNegInvGlue,not_le.mpr hy]
+      have a := (hasDerivAt_id' z).mul ((hasDerivAt_inv hz.ne').neg.exp)
+      convert! a.congr_of_eventuallyEq e using 1
+      unfold g
+      simp only [Pi.neg_apply]
+      field_simp
+      <;> ring
+    have gd (z : ℝ) (hz : 0 < z) : HasDerivAt g (Real.exp (-z⁻¹) / z^3) z := by
+      have a := ((hasDerivAt_inv hz.ne').const_add 1).mul (hasDerivAt_inv hz.ne').neg.exp
+      convert! a using 1
+      simp only [Pi.neg_apply]
+      <;> field_simp
+      <;> ring
+    have dt (y : (E 3)) := ((hasFDerivAt_id (𝕜 := ℝ) y).inner ℝ
+      (hasFDerivAt_id (𝕜 := ℝ) y)).sub_const (1 : ℝ)
+    have eq : (fun y => fderiv ℝ h y u) =ᶠ[𝓝 x] fun y => g (t y) * (2 * ⟪y,u⟫) := by
+      filter_upwards [st.continuous.continuousAt.eventually (lt_mem_nhds (pos x hx))] with y hy
+      have hh := (fd _ hy).comp_hasFDerivAt y (dt y)
+      change HasFDerivAt h _ y at hh
+      rw [hh.fderiv]
+      simp [fderivInnerCLM_apply,real_inner_comm u y]
+      <;> ring <;> simp
+    have dh : ContDiff ℝ 1 (fderiv ℝ h) := (show ContDiff ℝ 2 h from sh.of_le (by exact WithTop.coe_le_coe.mpr (show (2 : ℕ∞) ≤ ⊤ from le_top))).fderiv_right (by decide)
+    have left := (dh.differentiable one_ne_zero x).hasFDerivAt.clm_apply (hasFDerivAt_const (𝕜 := ℝ) u x)
+    have right := ((gd _ (pos x hx)).comp_hasFDerivAt x (dt x)).mul
+      (((hasFDerivAt_id (𝕜 := ℝ) x).inner ℝ (hasFDerivAt_const (𝕜 := ℝ) u x)).const_mul 2)
+    have e := DFunLike.congr_fun (left.unique (right.congr_of_eventuallyEq eq)) u
+    have pt := pos x hx
+    have gt : 0 < g (t x) := by unfold g; positivity
+    simp [fderivInnerCLM_apply,real_inner_comm u x] at e
+    have eu : 0 < ‖u‖ := norm_pos_iff.mpr hu
+    have e1 : 0 ≤ Real.exp (-(t x)⁻¹) / (t x)^3 * (2 * ⟪u,x⟫)^2 := by positivity
+    nlinarith [mul_pos gt (sq_pos_of_pos eu)]
+  globalRig (h : (E 3) → ℝ) (G : (E 3) → (E 4)) (hs : ContDiff ℝ 3 h)
+      (gs : ContDiff ℝ 3 G)
+      (met : ∀ x u v, ⟪fderiv ℝ G x u,fderiv ℝ G x v⟫ = ⟪u,v⟫ + fderiv ℝ h x u * fderiv ℝ h x v)
+      (flat : ∀ x, ‖x‖ ≤ 1 → h x = 0)
+      (pd : ∀ x, 1 < ‖x‖ → ∀ u, u ≠ 0 → 0 < fderiv ℝ (fderiv ℝ h) x u u) :
+      ∃ (L : (E 3) →L[ℝ] (E 4)) (N b : (E 4)), ⟪N,N⟫ = 1 ∧ (∀ w, ⟪N,L w⟫ = 0) ∧
+        (∀ u v, ⟪L u,L v⟫ = ⟪u,v⟫) ∧ ∀ x, G x = L x + h x • N + b := by
+    let s := {x : (E 3) | 1 < ‖x‖}
+    have rank : 1 < Module.rank ℝ (E 3) := by
+      rw [← Module.finrank_eq_rank]; simp [E]
+    let R (x : (E 3)) := (1 + ‖x‖⁻¹) • x
+    have sc : IsConnected s := by
+      have e : s = R '' ({0}ᶜ : Set (E 3)) := by
+        ext y
+        constructor
+        · intro hy
+          change 1 < ‖y‖ at hy
+          let r := (‖y‖-1)/‖y‖
+          have h0 : 0 < ‖y‖ := by linarith
+          have pr : 0 < r := div_pos (by linarith) h0
+          refine ⟨r • y,by simpa using smul_ne_zero pr.ne' (norm_pos_iff.mp h0),?_⟩
+          unfold R
+          rw [norm_smul,Real.norm_of_nonneg pr.le,smul_smul]
+          suffices (1 + (r * ‖y‖)⁻¹) * r = 1 by rw [this,one_smul]
+          unfold r
+          have : 0 < ‖y‖ - 1 := by linarith
+          field_simp
+          <;> ring
+        · rintro ⟨x,hx,rfl⟩
+          have hn := norm_pos_iff.mpr (show x ≠ 0 from hx)
+          change 1 < ‖(1+‖x‖⁻¹) • x‖
+          rw [norm_smul,Real.norm_of_nonneg (by positivity),add_mul,inv_mul_cancel₀ hn.ne']
+          linarith
+      rw [e]
+      apply (isConnected_compl_singleton_of_one_lt_rank rank 0).image
+      exact (continuousOn_const.add (continuous_norm.continuousOn.inv₀
+        (fun x hx => norm_ne_zero_iff.mpr hx))).smul continuousOn_id
+    obtain ⟨L,N,b,nn,nl,ll,ext⟩ := localRig h G hs gs met s
+      (isOpen_lt continuous_const continuous_norm) sc.isPreconnected sc.nonempty pd
+    refine ⟨L,N,b,nn,nl,ll,?_⟩
+    have border : ∀ y, 1 ≤ ‖y‖ → G y = L y + h y • N + b := by
+      have eq := Set.EqOn.closure (show s.EqOn G (fun y => L y + h y • N + b) from ext)
+        gs.continuous (by have := hs.continuous; fun_prop)
+      have es : s = (Metric.closedBall (0 : (E 3)) 1)ᶜ := by ext; simp [s,Metric.mem_closedBall]
+      rw [es,closure_compl,interior_closedBall _ one_ne_zero] at eq
+      exact fun y hy => eq (by simp [Metric.mem_ball,hy])
+    intro x
+    by_cases hx : 1 ≤ ‖x‖
+    · exact border x hx
+    have hlt : ‖x‖ < 1 := lt_of_not_ge hx
+    let U := Metric.ball (0 : (E 3)) 1
+    have lip (u v : (E 3)) (hu : u ∈ U) (hv : v ∈ U) : ‖G v-G u‖ ≤ ‖v-u‖ := by
+      rw [← one_mul ‖v-u‖]
+      refine Convex.norm_image_sub_le_of_norm_fderiv_le (𝕜 := ℝ)
+        (fun y _ => gs.differentiable (by decide) y) ?_ (convex_ball _ _) hu hv
+      intro y hy
+      have he : h =ᶠ[𝓝 y] fun _ => 0 := by
+        filter_upwards [Metric.isOpen_ball.mem_nhds hy] with z hz
+        exact flat z (by simpa [Metric.mem_ball] using (Metric.mem_ball.mp hz).le)
+      have dh := he.fderiv_eq (𝕜 := ℝ)
+      apply ContinuousLinearMap.opNorm_le_bound _ zero_le_one
+      intro a
+      have hm := met y a a
+      simp [dh] at hm
+      nlinarith [norm_nonneg (fderiv ℝ G y a), norm_nonneg a]
+    obtain ⟨v,hv,ex⟩ : ∃ v : (E 3), ‖v‖ = 1 ∧ x = ‖x‖ • v := by
+      by_cases hz : x = 0
+      · exact ⟨EuclideanSpace.single 0 1,by simp,by simp [hz]⟩
+      exact ⟨‖x‖⁻¹ • x,norm_smul_inv_norm hz, (smul_inv_smul₀ (norm_ne_zero_iff.mpr hz) x).symm⟩
+    have bound (y : (E 3)) (hy : ‖y‖ = 1) : ‖G x - (L y + b)‖ ^2 ≤ ‖x-y‖ ^2 := by
+      have hs' : IsClosed {z | ‖G x - G z‖ ≤ ‖x-z‖} :=
+        isClosed_le (continuous_const.sub gs.continuous).norm (continuous_const.sub continuous_id).norm
+      have hsub := closure_minimal (show U ⊆ {z | ‖G x - G z‖ ≤ ‖x-z‖} from
+        fun z hz => lip z x hz (by simpa [U,Metric.mem_ball] using hlt)) hs'
+      unfold U at hsub
+      rw [closure_ball _ one_ne_zero] at hsub
+      have hh : ‖G x - G y‖ ≤ ‖x-y‖ := hsub (by simp [Metric.mem_closedBall,hy])
+      rw [border y hy.ge,flat y hy.le,zero_smul,add_zero] at hh
+      exact pow_le_pow_left₀ (norm_nonneg _) hh _
+    let a := G x - b
+    have aux (y : (E 3)) (hy : ‖y‖ = 1) : ‖a‖^2 - 2*⟪a,L y⟫ ≤ ‖x‖^2 - 2*⟪x,y⟫ := by
+      have h := bound y hy
+      rw [show G x - (L y + b) = a - L y by unfold a; abel,norm_sub_sq_real a (L y),norm_sub_sq_real x y] at h
+      have ee := ll y y
+      rw [real_inner_self_eq_norm_sq,real_inner_self_eq_norm_sq] at ee
+      linarith
+    have h1 := aux v hv
+    have h2 := aux (-v) (by simp [hv])
+    rw [map_neg,inner_neg_right,inner_neg_right] at h2
+    have eq : a = L x := by
+      apply sub_eq_zero.mp
+      apply norm_eq_zero.mp
+      have ee := ll x x
+      rw [real_inner_self_eq_norm_sq,real_inner_self_eq_norm_sq] at ee
+      have ha : ⟪a,L x⟫ = ‖x‖ * ⟪a,L v⟫ := by nth_rw 1 [ex]; rw [map_smul,real_inner_smul_right]
+      have hb : ‖x‖^2 = ‖x‖ * ⟪x,v⟫ := by
+        rw [← real_inner_self_eq_norm_sq]
+        nth_rw 2 [ex]
+        rw [real_inner_smul_right]
+      have ec := norm_sub_sq_real a (L x)
+      nlinarith [mul_nonneg (show 0 ≤ 1+‖x‖ by positivity) (sub_nonneg.mpr h1),
+        mul_nonneg (sub_nonneg.mpr hlt.le) (sub_nonneg.mpr h2)]
+    rw [flat x hlt.le,zero_smul,add_zero,← eq]
+    unfold a; abel
+  frame (h : (E 3) → ℝ) (hs : ContDiff ℝ ∞ h)
+      (flat : ∀ x, ‖x‖ ≤ 1 → h x = 0)
+      (pos : ∀ x, 1 < ‖x‖ → 0 < h x)
+      (pd : ∀ x, 1 < ‖x‖ → ∀ u, u ≠ 0 → 0 < fderiv ℝ (fderiv ℝ h) x u u) :
+      ∃ (g : OMA.S_mo_380878_c2.Metric 3) (f : (E 3) → (E 4)) (e : (E 4)),
+        IsIsometricImmersion ⊤ g f ∧ IsClosedEmbedding f ∧
+        (∀ x u, ⟪fderiv ℝ f x u,e⟫ = fderiv ℝ h x u) ∧
+        (∀ x, f x + f (-x) = (h x + h (-x)) • e) ∧ ⟪e,e⟫ = 1 ∧
+        (∀ k : ℕ∞, 3 ≤ k → ¬ LocallyFlexible k g f) ∧
+        (∀ G : (E 3) → (E 4), IsIsometricImmersion 3 g G →
+          ∃ A : (E 4) ≃ᵢ (E 4), ∀ x, G x = A (f x)) := by
+    let j : (E 3) →L[ℝ] (E 4) := LinearMap.toContinuousLinearMap
+      { toFun := fun x => WithLp.toLp 2 (Fin.cons (0 : ℝ) (fun i => x i))
+        map_add' := by intro x y; ext i; cases i using Fin.cases <;> simp
+        map_smul' := by intro a y; ext i; cases i using Fin.cases <;> simp }
+    let e : (E 4) := EuclideanSpace.single 0 1
+    let tail : (E 4) →L[ℝ] (E 3) := LinearMap.toContinuousLinearMap
+      { toFun := fun y => WithLp.toLp 2 (fun i : Fin 3 => y i.succ)
+        map_add' := by intro x y; ext i; simp
+        map_smul' := by intro a y; ext i; simp }
+    let head : (E 4) →L[ℝ] ℝ := EuclideanSpace.proj 0
+    have ji (x : (E 3)) (i : Fin 3) : j x i.succ = x i := by
+      change Fin.cons (α := fun _ : Fin 4 => ℝ) 0 (fun i => x i) i.succ = _
+      simp
+    have j0 (x) : j x 0 = 0 := rfl
+    have tj (x) : tail (j x) = x := by ext i; exact ji x i
+    have te : tail e = 0 := by
+      ext i
+      change e i.succ = 0
+      simp [e,EuclideanSpace.single_apply]
+    have en : ⟪e,e⟫ = 1 := by simp [e]
+    have ej (u) : ⟪e,j u⟫ = 0 := by rw [EuclideanSpace.inner_single_left]; simp [j0]
+    have jj (u v) : ⟪j u,j v⟫ = ⟪u,v⟫ := by
+      rw [PiLp.inner_apply,Fin.sum_univ_succ,PiLp.inner_apply]
+      simp [ji,j0]
+    let f (x : (E 3)) := j x + h x • e
+    have fs : ContDiff ℝ ∞ f := j.contDiff.add (hs.smul contDiff_const)
+    have tailf (x) : tail (f x) = x := by simp [f,tj,te]
+    have headf (x) : head (f x) = h x := by
+      change (j x + h x • e) 0 = _
+      simp [j0,e,EuclideanSpace.single_apply]
+    have df (x u) : fderiv ℝ f x u = j u + fderiv ℝ h x u • e := by
+      have d := j.hasFDerivAt.add ((hs.differentiable (by simp) x).hasFDerivAt.smul_const e)
+      change HasFDerivAt f _ x at d
+      rw [d.fderiv]; rfl
+    have dh : ContDiff ℝ ∞ (fderiv ℝ h) := hs.fderiv_right (by simp)
+    let g : OMA.S_mo_380878_c2.Metric 3 :=
+      { form := fun x => (show (E 3) →L[ℝ] (E 3) →L[ℝ] ℝ from innerSL ℝ) + (fderiv ℝ h x).smulRight (fderiv ℝ h x)
+        smooth := contDiff_const.add (dh.smulRight dh)
+        symm := by
+          intro x u v
+          change ⟪u,v⟫ + fderiv ℝ h x u * fderiv ℝ h x v = ⟪v,u⟫ + fderiv ℝ h x v * fderiv ℝ h x u
+          rw [real_inner_comm,mul_comm]
+        pos := by
+          intro x u hu
+          change 0 < ⟪u,u⟫ + fderiv ℝ h x u * fderiv ℝ h x u
+          exact add_pos_of_pos_of_nonneg (real_inner_self_pos.mpr hu) (mul_self_nonneg _) }
+    refine ⟨g,f,e,⟨fs,?_⟩,Function.LeftInverse.isClosedEmbedding tailf tail.continuous fs.continuous,
+      ?_,?_,en,?_⟩
+    · intro x u v
+      change _ = ⟪u,v⟫ + fderiv ℝ h x u * fderiv ℝ h x v
+      rw [df,df,inner_add_left,inner_add_right,real_inner_smul_right,real_inner_comm e,
+        real_inner_smul_left,inner_add_right,real_inner_smul_right,ej,ej,jj,en]
+      ring
+    · intro x u
+      rw [df,inner_add_left,real_inner_comm e,ej,real_inner_smul_left,en]; ring
+    · intro x
+      unfold f
+      rw [map_neg,add_smul]; abel
+    have form (G : (E 3) → (E 4)) (hg : IsIsometricImmersion 3 g G) :
+        ∃ (L : (E 3) →L[ℝ] (E 4)) (N b : (E 4)), ⟪N,N⟫ = 1 ∧ (∀ w, ⟪N,L w⟫ = 0) ∧
+        (∀ u v, ⟪L u,L v⟫ = ⟪u,v⟫) ∧ ∀ x, G x = L x + h x • N + b :=
+      globalRig h G (hs.of_le (WithTop.coe_le_coe.mpr (show (3:ℕ∞) ≤ ⊤ from le_top)))
+        hg.1 hg.2 flat pd
+    have lift (L : (E 3) →L[ℝ] (E 4)) (N b : (E 4)) (nn : ⟪N,N⟫ = 1) (nl : ∀ w, ⟪N,L w⟫ = 0)
+        (ll : ∀ u v, ⟪L u,L v⟫ = ⟪u,v⟫) :
+        ∃ A : (E 4) ≃ᵢ (E 4), ∀ y, A y = L (tail y) + head y • N + b := by
+      let T := L.comp tail + head.smulRight N
+      have norm (y : (E 4)) : ‖T y‖ = ‖y‖ := by
+        have he : ⟪T y,T y⟫ = ⟪y,y⟫ := by
+          change ⟪L (tail y) + head y • N,L (tail y) + head y • N⟫ = _
+          rw [inner_add_left,inner_add_right,real_inner_smul_right,real_inner_comm N,
+            real_inner_smul_left,inner_add_right,real_inner_smul_right,nl,ll,nn,
+            PiLp.inner_apply,PiLp.inner_apply,Fin.sum_univ_succ (n := 3)]
+          change (∑ i : Fin 3, ⟪y i.succ,y i.succ⟫) + y 0 * 0 + y 0 * (0 + y 0 * 1) = _
+          simp [real_inner_comm,Real.inner_apply]; ring
+        rw [real_inner_self_eq_norm_sq,real_inner_self_eq_norm_sq] at he
+        nlinarith [norm_nonneg y,norm_nonneg (T y)]
+      let I : (E 4) →ₗᵢ[ℝ] (E 4) := ⟨T.toLinearMap,norm⟩
+      have sur : Function.Surjective I :=
+        (LinearMap.injective_iff_surjective_of_finrank_eq_finrank (f := I.toLinearMap) rfl).mp I.injective
+      exact ⟨(LinearIsometryEquiv.ofSurjective I sur).toIsometryEquiv.trans
+        (IsometryEquiv.vaddConst b),fun _ => rfl⟩
+    constructor
+    · intro k hk
+      rintro ⟨c,_,ic,ct,nontriv⟩
+      have im (t) : IsIsometricImmersion 3 g (c t) :=
+        ⟨(ic t).1.of_le (WithTop.coe_le_coe.mpr hk),(ic t).2⟩
+      choose L N b nn nl ll eq using fun t => form (c t) (im t)
+      choose A ha using fun t => lift _ _ (b t) (nn t) (nl t) (ll t)
+      have cb : Continuous b := by
+        have he : b = fun t => c t 0 := by funext t; simp [eq,flat 0 (by simp)]
+        rw [he]; exact ct _
+      let a : (E 3) := EuclideanSpace.single 0 2
+      have an : 1 < ‖a‖ := by norm_num [a]
+      have hn : h a + h (-a) ≠ 0 := (add_pos (pos a an) (pos _ (by simpa using an))).ne'
+      have cn : Continuous N := by
+        have he : N = fun t => (h a + h (-a))⁻¹ • (c t a + c t (-a) - (b t + b t)) := by
+          funext t
+          rw [eq,eq,map_neg,show L t a + h a • N t + b t + (-L t a + h (-a) • N t + b t) -
+            (b t + b t) = (h a+h (-a)) • N t by rw [add_smul]; abel,inv_smul_smul₀ hn]
+        rw [he]; exact (continuous_const (y := (h a + h (-a))⁻¹)).smul (((ct a).add (ct (-a))).sub (cb.add cb))
+      apply nontriv
+      refine ⟨A,?_,fun t x => by rw [ha,tailf,headf,eq]⟩
+      intro y
+      have he : (fun t => A t y) = fun t => c t (tail y) + (head y - h (tail y)) • N t := by
+        funext t; rw [ha,eq,sub_smul]; abel
+      rw [he]; exact (ct _).add ((continuous_const (y := head y - h (tail y))).smul cn)
+    · intro G hg
+      obtain ⟨L,N,b,nn,nl,ll,eq⟩ := form G hg
+      obtain ⟨A,ha⟩ := lift L N b nn nl ll
+      exact ⟨A,fun x => by rw [ha,tailf,headf,eq]⟩
+  flex (h : (E 3) → ℝ) (hs : ContDiff ℝ ∞ h)
+      (flat : ∀ x, ‖x‖ ≤ 1 → h x = 0)
+      (f : (E 3) → (E 4)) (e : (E 4)) (df : ∀ x u, ⟪fderiv ℝ f x u,e⟫ = fderiv ℝ h x u)
+      (even : ∀ x, f x + f (-x) = (h x + h (-x)) • e) (ee : ⟪e,e⟫ = 1)
+      (k : ℕ∞) : InfinitesimallyFlexible k f := by
+    let r (x : (E 3)) := (1:ℝ)/2 - ⟪x,x⟫
+    let q (x : (E 3)) := expNegInvGlue (r x)
+    have sr : ContDiff ℝ ∞ r := contDiff_const.sub (contDiff_id.inner ℝ contDiff_id)
+    have sq : ContDiff ℝ ∞ q := expNegInvGlue.contDiff.comp sr
+    let v (x : (E 3)) := q x • e
+    have dv (x u) : fderiv ℝ v x u = fderiv ℝ q x u • e := by
+      have d := (sq.differentiable (by simp) x).hasFDerivAt.smul_const e
+      change HasFDerivAt v _ x at d
+      rw [d.fderiv]; rfl
+    refine ⟨v,(sq.smul contDiff_const).of_le (WithTop.coe_le_coe.mpr (show k ≤ ⊤ from le_top)),?_,?_⟩
+    · intro x u w
+      rw [dv,dv,real_inner_smul_right,real_inner_smul_left,real_inner_comm _ e,df,df]
+      by_cases hx : ‖x‖ < 1
+      · have he : h =ᶠ[𝓝 x] fun _ => 0 := by
+          filter_upwards [continuous_norm.continuousAt.eventually (gt_mem_nhds hx)] with y hy
+          exact flat y (le_of_lt hy)
+        simp [he.fderiv_eq (𝕜 := ℝ)]
+      · have hr : r x < 0 := by unfold r; rw [real_inner_self_eq_norm_sq]; nlinarith
+        have he : q =ᶠ[𝓝 x] fun _ => 0 := by
+          filter_upwards [sr.continuous.continuousAt.eventually (gt_mem_nhds hr)] with y hy
+          exact expNegInvGlue.zero_of_nonpos (le_of_lt hy)
+        simp [he.fderiv_eq (𝕜 := ℝ)]
+    · rintro ⟨S,b,_,he⟩
+      have sm (x : (E 3)) (hx : ‖x‖ ≤ 1) : v x + v (-x) = b+b := by
+        rw [he,he,add_add_add_comm,← map_add,even,flat x hx,flat (-x) (by simpa using hx)]
+        simp
+      let a : (E 3) := EuclideanSpace.single 0 1
+      have an : ‖a‖ = 1 := by simp [a]
+      have za : v a = 0 := by
+        have : r a ≤ 0 := by unfold r; rw [real_inner_self_eq_norm_sq,an]; norm_num
+        simp [v,q,expNegInvGlue.zero_of_nonpos this]
+      have zn : v (-a) = 0 := by
+        have : r (-a) ≤ 0 := by unfold r; rw [real_inner_self_eq_norm_sq,norm_neg,an]; norm_num
+        simp [v,q,expNegInvGlue.zero_of_nonpos this]
+      have ez := (sm 0 (by simp)).trans (sm a an.le).symm
+      rw [za,zn,neg_zero,add_zero] at ez
+      have ev := congrArg (fun y => ⟪y,e⟫) ez
+      change ⟪q 0 • e + q 0 • e,e⟫ = ⟪(0:(E 4)),e⟫ at ev
+      rw [inner_add_left,real_inner_smul_left,ee,inner_zero_left] at ev
+      have hp : 0 < q 0 := expNegInvGlue.pos_of_pos (by norm_num [r])
+      linarith
+end
