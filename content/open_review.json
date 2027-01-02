@@ -79820,6 +79820,22 @@
     "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a401759-c2.lean"
    ],
    "reason": "The corrected statement asks for the equivalence between the search always succeeding and Goldbach's conjecture, which the source calls immediate. The problem asks for a proof or disproof of Goldbach's conjecture itself. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "mo-48669-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/48669",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-48669-c2.lean"
+   ],
+   "reason": "The corrected statement only asks that some polynomial other than x takes infinitely many prime values at primes. The theorems of Zhang and Maynard on bounded gaps between primes give this for some x + h. What stays open is a polynomial of degree at least 2, or a named one such as 4x + 1. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "mo-320319-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/320319",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320319-c2.lean"
+   ],
+   "reason": "The corrected statement does not ask that the manifold is connected and orientable. Without that, two punctured real projective 4-spaces, one of them exotic, and the swap of their boundaries give an example from known results. The question is about gluing X to its orientation reversal. A corrected statement with a connected, oriented X can be sent as the next version."
   }
  },
  "known": {
