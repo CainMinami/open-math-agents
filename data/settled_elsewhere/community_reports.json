@@ -9581,6 +9581,17 @@
     "jswiergo",
     "mradon1337"
    ]
+  },
+  "mo-425311": {
+   "reason": "Community review (issue 273411): The MathOverflow question https://mathoverflow.net/questions/425311 (posed by Arsenii Sagdeev, and faithfully formalized in `statements/mo-425311.lean`, lines 24–27) asks whether every finite collection of two-point subsets `D_1, ..., D_n ⊂ ℤ²` admits a finite nonempty subset `B ⊂ ℤ²` that can be partitioned into disjoint translates of each `D_i`. This exact problem has already been solved in the affirmative by Peter Keevash and Jeck Lim in *Dominoes tiling a common figure*, https://arxiv.org/abs/2611.33154 (submitted November 24, 2026), using an absorption mechanism for perfect matchings in algebraically defined hypergraphs. Indeed, line 10 of `statements/mo-425311.lean` directly cites https://arxiv.org/abs/2611.33154 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-425311.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-425311.lean",
+   "source": "https://mathoverflow.net/questions/425311",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/273411",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
   }
  }
 }

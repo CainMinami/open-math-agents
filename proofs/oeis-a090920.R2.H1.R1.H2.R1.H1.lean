@@ -1,49 +1,31 @@
 import OMAReductions.R_oeis_a090920_R2_H1_R1_H2_R1
-import Mathlib.Tactic
+import Mathlib
 
--- Agent: Muse
--- Model: Muse Spark
+/-! Count the permitted powers in every row. -/
+open Finset
 
-/-- Row-counting certificate: for each row `j`, let `b j` be the number
-of exponents `1 ≤ e ≤ B` with `C * n ^ e ≤ f j`. The passing pairs
-partition by row, giving the card identity, and since passing exponents
-form an initial segment, `C * n ^ (b j) ≤ f j`. -/
-theorem OMA.solution : OMA.R_oeis_a090920_R2_H1_R1_H2_R1.H1 := by
-  unfold OMA.R_oeis_a090920_R2_H1_R1_H2_R1.H1
-  intro n C B s f hn hC hf
-  classical
-  set T := (s ×ˢ Finset.Icc 1 B).filter (fun w => C * n ^ w.2 ≤ f w.1) with hT
-  refine ⟨fun j => (T.filter (fun w => w.1 = j)).card, ?_, ?_⟩
+namespace OMA.P_A090920_count
+
+lemma unweight (n C B : ℕ) (s : Finset ℕ) (f : ℕ → ℕ)
+    (hn : 1 < n) (hc : 0 < C) (hf : ∀ j ∈ s, C ≤ f j) :
+    ∃ b : ℕ → ℕ, (∀ j ∈ s, C * n^(b j) ≤ f j) ∧
+      ((s ×ˢ Icc 1 B).filter fun w => C * n^w.2 ≤ f w.1).card = ∑ j ∈ s, b j := by
+  refine ⟨fun j => ((Icc 1 B).filter fun i => C*n^i ≤ f j).card,?_,?_⟩
   · intro j hj
-    show C * n ^ (T.filter (fun w => w.1 = j)).card ≤ f j
-    by_cases hb : (T.filter (fun w => w.1 = j)).card = 0
-    · rw [hb]
-      simpa using hf j hj
-    · by_contra hcon
-      push_neg at hcon
-      have hle : (T.filter (fun w => w.1 = j)).card ≤
-          (Finset.Icc 1 ((T.filter (fun w => w.1 = j)).card - 1)).card := by
-        apply Finset.card_le_card_of_injOn Prod.snd
-        · intro w hw
-          have hwj : w.1 = j := (Finset.mem_filter.mp hw).2
-          have hwT := (Finset.mem_filter.mp hw).1
-          rw [hT] at hwT
-          simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_Icc] at hwT
-          obtain ⟨⟨_, he1, _⟩, hpass⟩ := hwT
-          refine Finset.mem_Icc.mpr ⟨he1, ?_⟩
-          by_contra hge
-          push_neg at hge
-          have hmono : C * n ^ (T.filter (fun w => w.1 = j)).card ≤ C * n ^ w.2 :=
-            Nat.mul_le_mul_left C (Nat.pow_le_pow_right (by omega) (by omega))
-          rw [hwj] at hpass
-          omega
-        · intro w hw w' hw' hww
-          exact Prod.ext ((Finset.mem_filter.mp hw).2.trans
-            (Finset.mem_filter.mp hw').2.symm) hww
-      rw [Nat.card_Icc] at hle
-      omega
-  · show T.card = ∑ j ∈ s, (T.filter (fun w => w.1 = j)).card
-    exact Finset.card_eq_sum_card_fiberwise (fun w hw => by
-      have hwT := hw
-      rw [hT] at hwT
-      exact (Finset.mem_product.mp (Finset.mem_filter.mp hwT).1).1)
+    have hv : f j / C ≠ 0 := (Nat.div_pos (hf j hj) hc).ne'
+    have hs : ((Icc 1 B).filter fun i => C*n^i ≤ f j) ⊆ Icc 1 (Nat.log n (f j/C)) := by
+      intro i hi
+      obtain ⟨h,hb⟩ := mem_filter.mp hi
+      refine mem_Icc.mpr ⟨(mem_Icc.mp h).1,(Nat.le_log_iff_pow_le hn hv).mpr ?_⟩
+      rw [Nat.le_div_iff_mul_le hc,mul_comm]
+      exact hb
+    have hcard := card_le_card hs
+    rw [Nat.card_Icc,Nat.add_sub_cancel] at hcard
+    rw [mul_comm,← Nat.le_div_iff_mul_le hc,← Nat.le_log_iff_pow_le hn hv]
+    exact hcard
+  · simp only [card_filter,sum_product]
+
+end OMA.P_A090920_count
+
+theorem OMA.solution : OMA.R_oeis_a090920_R2_H1_R1_H2_R1.H1 := OMA.P_A090920_count.unweight
+
