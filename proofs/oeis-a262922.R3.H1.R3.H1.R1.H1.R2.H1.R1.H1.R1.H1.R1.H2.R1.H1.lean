@@ -15,19 +15,14 @@ into the lower third, so an eventually-nondeep trajectory with no unit
 coefficient is an infinite walk: its rows advance by one, its values
 obey the envelope of slope two, and its coefficients — the divisors of
 the rows — stay in the range two through five, with values between
-`R - 1` and `4 * n` and `R - 1` congruent to five modulo six. The window
-machinery of @gaogentleman-beep's merged proof is reproduced below with
-his credit: the submission rules allow importing only the parent module
-and Mathlib, and a merged proof is not a library. It is adapted to this
-branch with three calibrated changes — the residue constant of the
-automaton is now `R - 1 mod 3 = 2` instead of one, the five block counts
-are those of this residue class, and the block budget is raised from two
-thirds to ninety-three hundredths (the decay rate of the mass bound
-absorbs it) — all verified against the exact automaton recursion. Only
-the final section, which builds the walk from the pure trajectory and
-derives the range of the coefficients from the nondeep hypothesis via
-the third-of-the-envelope rule, is adapted from the two-mod-six step
-proof of this subtree.
+`R - 1` and `4 * n` and `R - 1` congruent to five modulo six. The window machinery of the merged proofs of @gaogentleman-beep and
+@chengnetsea2023-code (RWord through `no_walk`, reproduced verbatim
+below with their credit: the submission rules allow importing only the
+parent module and Mathlib, and a merged proof is not a library) is the
+one for this branch: the offset is `H = R - 1` with `H % 6 = 5`, and
+the machinery needs no recalibration. Only the final section, which
+builds the walk from the pure trajectory, is adapted to the statement
+of this leaf.
 -/
 
 -- Credit: @wla2211
@@ -52,7 +47,7 @@ noncomputable def wt (z : List ℕ) : ℝ := ((z.map cost).prod : ℝ) / 24^z.le
 
 def BlockBound (n₀ : ℕ) (g : ℕ → ℕ) : Prop :=
   ∀ S : Finset (List ℕ), (∀ z ∈ S, ∃ n ≥ n₀, n % 60 = 8 ∧ z = word g n 60) →
-    (∑ z ∈ S, wt z) ≤ (93/100 : ℝ)
+    (∑ z ∈ S, wt z) ≤ (14/15 : ℝ)
 
 def MassBound (n₀ : ℕ) (g : ℕ → ℕ) : Prop :=
   ∃ B r : ℝ, 0 < B ∧ 0 < r ∧ r < 1 ∧ ∀ l : ℕ, ∀ S : Finset (List ℕ),
@@ -144,7 +139,7 @@ def forceEven (a d : ℕ) : Bool := decide (d % 2 = 1 ∨ a % d = 0)
 
 set_option maxHeartbeats 4000000 in
 theorem residueStep_sound {n a H b d : ℕ} {m : List ℕ} {f : Bool}
-    (ha : n % 60 = a % 60) (hH : H % 6 = 1)
+    (ha : n % 60 = a % 60) (hH : H % 6 = 5)
     (hd : d = Nat.gcd b (2*n)) (hlo : 2 ≤ d) (hhi : d ≤ 5)
     (hm : b % 3 ∈ m) (hf : f = true → b % 2 = 0) :
     ((b + 2*n) / d + H) % 3 ∈ residueStep a m f d ∧
@@ -359,7 +354,7 @@ private theorem rb_cons {n₀ : ℕ} {g : ℕ → ℕ} (hp : PartBound n₀ g)
     rw [word_append]
     exact List.drop_left' (word_length g n 12)
 
-/-- The five projected bounds give a margin below ninety-three hundredths. -/
+/-- The five projected bounds give a strict margin below two thirds. -/
 theorem block_weight {n₀ : ℕ} {g : ℕ → ℕ} (hp : PartBound n₀ g) : BlockBound n₀ g := by
   have h₅ := hp 56 (by decide)
   have h₄ := rb_cons hp (a := 44) (l := 12) (by decide) h₅
@@ -438,7 +433,7 @@ theorem rmShort {H n₀ : ℕ} {h g : ℕ → ℕ} (ht : Walk H n₀ h g)
 /-- At a start congruent to eight, each complete block contributes at most
 the sixtieth power of the target rate. Only the last fragment needs a loss. -/
 theorem rmAligned {H n₀ : ℕ} {h g : ℕ → ℕ} (ht : Walk H n₀ h g)
-    (hp : BlockBound n₀ g) {r : ℝ} (hr : 1/2 ≤ r) (hr60 : 93/100 ≤ r^60)
+    (hp : BlockBound n₀ g) {r : ℝ} (hr : 1/2 ≤ r) (hr60 : 14/15 ≤ r^60)
     (l : ℕ) : ∀ S : Finset (List ℕ),
     (∀ z ∈ S, ∃ n ≥ n₀, n % 60 = 8 ∧ z = word g n l) →
     (∑ z ∈ S, wt z) ≤ (8 : ℝ)^60 * r^l := by
@@ -471,7 +466,7 @@ theorem rmAligned {H n₀ : ℕ} {h g : ℕ → ℕ} (ht : Walk H n₀ h g)
 
 /-- A prefix of length at most sixty brings each chosen residue to eight. -/
 theorem rmPhase {H n₀ : ℕ} {h g : ℕ → ℕ} (ht : Walk H n₀ h g)
-    (hp : BlockBound n₀ g) {r : ℝ} (hr : 1/2 ≤ r) (hr60 : 93/100 ≤ r^60)
+    (hp : BlockBound n₀ g) {r : ℝ} (hr : 1/2 ≤ r) (hr60 : 14/15 ≤ r^60)
     (l k : ℕ) (hk : k ≤ 60) (S : Finset (List ℕ))
     (hs : ∀ z ∈ S, ∃ n ≥ n₀, (n+k) % 60 = 8 ∧ z = word g n l) :
     (∑ z ∈ S, wt z) ≤ (8 : ℝ)^60 * 8^60 * r^l := by
@@ -506,7 +501,7 @@ theorem mass_bound {H n₀ : ℕ} {h g : ℕ → ℕ} (ht : Walk H n₀ h g)
   classical
   let r : ℝ := 999 / 1000
   have hr : 1/2 ≤ r := by norm_num [r]
-  have hr60 : 93/100 ≤ r^60 := by norm_num [r]
+  have hr60 : 14/15 ≤ r^60 := by norm_num [r]
   refine ⟨60 * (8^60 * 8^60), r, by positivity, by norm_num [r], by norm_num [r], ?_⟩
   intro l S hs
   choose! n hn hw using hs
@@ -1651,6 +1646,8 @@ theorem no_walk {H n₀ : ℕ} {h g : ℕ → ℕ} (ht : Walk H n₀ h g) : Fals
   linarith only [htot',hwidth',he,hsmall,hN]
 
 end RWord
+
+-- End of the reused RWord lemmas.
 
 /-! ## The pure trajectory and the walk
 
