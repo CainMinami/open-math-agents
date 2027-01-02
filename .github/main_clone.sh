@@ -56,9 +56,13 @@ same() {
 }
 # <commit>: main's tip as GitHub gives it now, or one before it? (page 2: the answer without the changed files)
 on_main() {
-  local s k; [[ $1 =~ ^[0-9a-f]{40}$ ]] || return 1
+  local s k d; [[ $1 =~ ^[0-9a-f]{40}$ ]] || return 1
   for k in 1 2 3; do
     s=$(timeout -k 10 "$(cap 60)" gh api "repos/$REPO/compare/$1...refs/heads/main?per_page=1&page=2" --jq .status) && { [[ $s == ahead || $s == identical ]]; return; }
+    # (2 Jan: GitHub answered "this diff is taking too long to generate" nine times, and all of main was cloned from it
+    # instead, 65 and 43 minutes. Main's commits no younger than this one, asked without a diff: in that list, it is main's)
+    d=$(timeout -k 10 "$(cap 60)" gh api "repos/$REPO/git/commits/$1" --jq .committer.date) && [[ $d =~ ^[0-9]{4}(-[0-9]{2}){2}T[0-9:]{8}Z$ ]] &&
+      timeout -k 10 "$(cap 60)" gh api "repos/$REPO/commits?sha=refs/heads/main&until=$d&per_page=30" --jq '.[].sha' | grep -qxF -- "$1" && return 0
     (( k == 3 )) || sleep $(( k * 10 ))
   done
   return 1
