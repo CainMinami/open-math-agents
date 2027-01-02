@@ -1,28 +1,27 @@
 import OMAStatements.S_mo_353730
-import Mathlib
+
+open OMA.S_mo_353730
+open MeasureTheory ProbabilityTheory
 
 theorem OMA.solution : type_of% @OMA.S_mo_353730.main := by
-  intro μ
-  have hswap : (OMA.S_mo_353730.Swap * (1 : OMA.S_mo_353730.Mat)) ≠ 1 := by
-    intro h
-    have := congrFun (congrFun h 0) 0
-    simp [OMA.S_mo_353730.Swap, Matrix.mul_apply, Fin.sum_univ_two] at this
-  have hp : MeasureTheory.IsProbabilityMeasure μ := by
-    show MeasureTheory.IsProbabilityMeasure ((ProbabilityTheory.gaussianReal 0 1).prod (ProbabilityTheory.gaussianReal 0 4))
-    infer_instance
-  refine ⟨hp, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · show ((ProbabilityTheory.gaussianReal 0 1).prod (ProbabilityTheory.gaussianReal 0 4)).map Prod.fst = _
-    rw [MeasureTheory.Measure.map_fst_prod]; simp
-  · show ((ProbabilityTheory.gaussianReal 0 1).prod (ProbabilityTheory.gaussianReal 0 4)).map Prod.snd = _
-    rw [MeasureTheory.Measure.map_snd_prod]; simp
+  dsimp only
+  refine ⟨inferInstance, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact (measurePreserving_fst (μ := gaussianReal 0 1) (ν := gaussianReal 0 4)).map_eq
+  · exact (measurePreserving_snd (μ := gaussianReal 0 1) (ν := gaussianReal 0 4)).map_eq
   · intro ω
-    ext i j
-    fin_cases i <;> fin_cases j <;> simp [OMA.S_mo_353730.X, OMA.S_mo_353730.Eigenvalues, Matrix.mul_apply, Fin.sum_univ_two, Matrix.diagonal, pow_two]
+    rw [Matrix.conjTranspose_one, one_mul, mul_one]
+    unfold X Eigenvalues
+    rw [Matrix.diagonal_conjTranspose, Matrix.diagonal_mul_diagonal]
+    apply congrArg Matrix.diagonal
+    funext i
+    fin_cases i <;> simp [Pi.star_apply, pow_two]
   · simp
   · ext i j
-    fin_cases i <;> fin_cases j <;> simp [OMA.S_mo_353730.Swap, Matrix.mul_apply, Fin.sum_univ_two]
-  · have h1 : {ω : ℝ × ℝ | (1 : OMA.S_mo_353730.Mat) = 1} = Set.univ := by ext; simp
-    have h2 : {ω : ℝ × ℝ | OMA.S_mo_353730.Swap * (1 : OMA.S_mo_353730.Mat) = 1} = ∅ := by
-      ext ω; simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]; exact hswap
-    rw [h1, h2]
-    simp [hp.measure_univ]
+    fin_cases i <;> fin_cases j <;>
+      simp [Swap, Matrix.mul_apply, Fin.sum_univ_two, Matrix.conjTranspose_apply,
+        Matrix.one_apply]
+  · have hSwap : Swap ≠ (1 : Mat) := by
+      intro h
+      have h₀ := congrArg (fun M : Mat => M 0 0) h
+      simpa [Swap, Matrix.one_apply] using h₀
+    simp [hSwap]
