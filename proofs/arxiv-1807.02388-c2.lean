@@ -1,1798 +1,1700 @@
 import OMAStatements.S_arxiv_1807_02388_c2
-import Mathlib
 
-/-!
-Proof of arxiv-1807.02388-c2. Source of the argument: the classification of the numerical solutions of the
-reflection equation is due to A. Mudrov, Characters of the U_q(gl(n)) reflection equation algebra,
-Lett. Math. Phys. 60 (2002), https://arxiv.org/abs/math/0204296; the matching with generalized Satake diagrams
-is described by V. Regelskis and B. Vlaar, https://arxiv.org/abs/1807.02388, before Conjecture 1.
-The proof below is a new one for invertible solutions: the entries of the reflection equation give a list of
-quadratic relations; they force an invertible solution with zero first diagonal entry to split off the
-outermost antidiagonal 2 x 2 block, and the inner block solves the same equations (induction on the size).
-The matching with diagrams is checked on the generators of the coideal subalgebra.
--/
+open OMA.S_arxiv_1807_02388_c2
 
-namespace RE
-variable {F : Type} [Field F]
+namespace OMA.P_arxiv_1807_02388_c2
 
-def T (k : ℕ → ℕ → F) (lo m x y : ℕ) : F := ∑ e ∈ Finset.Ico lo m, k x e * k e y
+def T {F : Type} [Field F] {N : ℕ} (K : Matrix (Fin N) (Fin N) F) (m i a : Fin N) : F :=
+  ∑ c, if c < m then K i c * K c a else 0
 
-def EntryEq (q : F) (k : ℕ → ℕ → F) (lo a b c d : ℕ) : Prop :=
-  (if a = b then q else 1) * ((if a = d then q else 1) * (k b d * k a c)
-      + if a = d then (q - q⁻¹) * T k lo a b c else 0)
-    + (if a < b then (q - q⁻¹) * ((if b = d then q else 1) * (k a d * k b c)
-      + if b = d then (q - q⁻¹) * T k lo b a c else 0) else 0)
-  = (if c = d then q else 1) * ((if b = c then q else 1) * (k a c * k b d)
-      + if b = c then (q - q⁻¹) * T k lo b a d else 0)
-    + (if c < d then (q - q⁻¹) * ((if b = d then q else 1) * (k a d * k b c)
-      + if b = d then (q - q⁻¹) * T k lo b a c else 0) else 0)
+def EqE {F : Type} [Field F] (q : F) {N : ℕ} (K : Matrix (Fin N) (Fin N) F) (i j a b : Fin N) : Prop :=
+  (if i = b then q else 1) * (if i = j then q else 1) * (K i a * K j b)
+    + (if i = b then (if i = j then q else 1) * (q - q⁻¹) * T K b j a else 0)
+    + (if i < j then (q - q⁻¹) * ((if j = b then q else 1) * (K j a * K i b)
+        + if j = b then (q - q⁻¹) * T K b i a else 0) else 0)
+  = (if a = b then q else 1) * ((if a = j then q else 1) * (K i a * K j b)
+        + if a = j then (q - q⁻¹) * T K j i b else 0)
+    + (if a < b then (q - q⁻¹) * ((if b = j then q else 1) * (K i b * K j a)
+        + if b = j then (q - q⁻¹) * T K j i a else 0) else 0)
 
-structure Rel (q : F) (k : ℕ → ℕ → F) (lo hi : ℕ) : Prop where
-  row : ∀ a c d, lo ≤ a → a < hi → lo ≤ c → c < hi → lo ≤ d → d < hi → a ≠ c → a ≠ d → c ≠ d →
-    k a c * k a d = 0
-  col : ∀ a b c, lo ≤ a → a < hi → lo ≤ b → b < hi → lo ≤ c → c < hi → a ≠ c → b ≠ c → a ≠ b →
-    k a c * k b c = 0
-  anti : ∀ a b c d, lo ≤ a → b < hi → lo ≤ d → c < hi → a < b → d < c → a ≠ d → b ≠ c → b ≠ d →
-    k a d * k b c = 0
-  anti2 : ∀ a b c d, lo ≤ b → a < hi → lo ≤ c → d < hi → b < a → c < d → a ≠ d → b ≠ c → b ≠ d →
-    k a d * k b c = 0
-  e1 : ∀ a b c, lo ≤ a → a < hi → lo ≤ c → c < hi → (a < b ∧ b < c ∨ c < b ∧ b < a) →
-    q * (k a b * k b c) + (q - q⁻¹) * T k lo b a c = 0
-  e2 : ∀ a b c, lo ≤ a → a < hi → lo ≤ b → b < hi → lo ≤ c → c < hi → a ≠ b → a ≠ c → b ≠ c →
-    (q - 1) * (k b a * k a c) + (q - q⁻¹) * T k lo a b c
-      + ((if a < b then 1 else 0) - (if c < a then 1 else 0)) * (q - q⁻¹) * (k a a * k b c) = 0
-  e3 : ∀ a b, lo ≤ a → a < b → b < hi → T k lo a b b + k a a * k b b = T k lo b a a
-  e4 : ∀ a c, lo ≤ a → a < c → c < hi → k a a * k a c + T k lo a a c = 0
-  e5 : ∀ a c, lo ≤ c → c < a → a < hi → T k lo a a c = 0
-  e4' : ∀ a b, lo ≤ a → a < b → b < hi → k b a * k a a + T k lo a b a = 0
-  e5' : ∀ a b, lo ≤ b → b < a → a < hi → T k lo a b a = 0
+lemma R21_mul {F : Type} [Field F] (q : F) {N : ℕ} (M : Matrix (Fin N × Fin N) (Fin N × Fin N) F)
+    (i j : Fin N) (c : Fin N × Fin N) :
+    ((rMatrix q N).submatrix Prod.swap Prod.swap * M) (i, j) c =
+      (if i = j then q else 1) * M (i, j) c + if i < j then (q - q⁻¹) * M (j, i) c else 0 := by
+  have h : ∀ x : Fin N × Fin N, (rMatrix q N).submatrix Prod.swap Prod.swap (i, j) x =
+      (if x = (i, j) then (if i = j then q else 1) else 0) +
+      (if x = (j, i) then (if i < j then q - q⁻¹ else 0) else 0) := by
+    rintro ⟨x, y⟩
+    simp only [Matrix.submatrix_apply, rMatrix, Prod.swap_prod_mk, Prod.mk.injEq]
+    by_cases h1 : x = i <;> by_cases h2 : y = j
+    · subst h1; subst h2
+      by_cases h3 : x = y
+      · subst h3; simp
+      · simp [h3, Ne.symm h3]
+    · subst h1
+      have : ¬ (j = y) := fun h => h2 h.symm
+      simp only [this, h2, false_and, and_false, if_false]
+      by_cases h3 : j = x ∧ x = y
+      · exact absurd (h3.1.trans h3.2) this
+      · have h4 : ¬ (x = j ∧ y = x) := fun h => h3 ⟨h.1.symm, h.2.symm⟩
+        simp [h3, h4]
+    · subst h2
+      have : ¬ (i = x) := fun h => h1 h.symm
+      by_cases h3 : y = x ∧ i = y
+      · exact absurd (h3.2.trans h3.1) this
+      · have h4 : ¬ (x = y ∧ y = i) := fun h => h3 ⟨h.1.symm, h.2.symm⟩
+        simp only [this, h1, h4, false_and, and_false, if_false]
+        by_cases h5 : y = x ∧ i = y
+        · exact absurd h5 h3
+        · rw [if_neg (fun h => h5 h.1)]; simp
+    · have h1' : ¬ (i = x) := fun h => h1 h.symm
+      have h2' : ¬ (j = y) := fun h => h2 h.symm
+      simp only [h1, h1', h2', false_and, and_false, if_false, zero_add]
+      by_cases h5 : x = j ∧ y = i
+      · obtain ⟨rfl, rfl⟩ := h5
+        simp
+      · rw [if_neg (fun h => h5 ⟨h.1.1.symm, h.1.2.symm⟩), if_neg h5]
+  rw [Matrix.mul_apply]
+  simp only [h, add_mul, ite_mul, zero_mul, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ,
+    if_true]
 
-lemma omega_ne {q : F} (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) : q - q⁻¹ ≠ 0 := by
+lemma mul_R {F : Type} [Field F] (q : F) {N : ℕ} (M : Matrix (Fin N × Fin N) (Fin N × Fin N) F)
+    (a b : Fin N) (r : Fin N × Fin N) :
+    (M * rMatrix q N) r (a, b) =
+      (if a = b then q else 1) * M r (a, b) + if a < b then (q - q⁻¹) * M r (b, a) else 0 := by
+  have h : ∀ x : Fin N × Fin N, rMatrix q N x (a, b) =
+      (if x = (a, b) then (if a = b then q else 1) else 0) +
+      (if x = (b, a) then (if a < b then q - q⁻¹ else 0) else 0) := by
+    intro x
+    simp only [rMatrix, Prod.swap_prod_mk]
+    by_cases h1 : x = (a, b)
+    · subst h1
+      by_cases h3 : a = b
+      · subst h3; simp
+      · simp [h3]
+    · by_cases h2 : x = (b, a)
+      · subst h2; simp only [h1]; simp
+      · simp [h1, h2]
+  rw [Matrix.mul_apply]
+  simp only [h, mul_add, mul_ite, mul_zero, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ,
+    if_true]
+  congr 1
+  · split_ifs <;> ring
+  · split_ifs <;> ring
+
+lemma mul_K1 {F : Type} [Field F] {N : ℕ} (M : Matrix (Fin N × Fin N) (Fin N × Fin N) F)
+    (K : Matrix (Fin N) (Fin N) F) (a b : Fin N) (r : Fin N × Fin N) :
+    (M * Matrix.kronecker K 1 : Matrix (Fin N × Fin N) (Fin N × Fin N) F) r (a, b) = ∑ c, M r (c, b) * K c a := by
+  rw [Matrix.mul_apply, Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun c _ => ?_
+  simp [Matrix.kronecker, Matrix.kroneckerMap_apply, Matrix.one_apply]
+
+lemma K1_mul {F : Type} [Field F] {N : ℕ} (M : Matrix (Fin N × Fin N) (Fin N × Fin N) F)
+    (K : Matrix (Fin N) (Fin N) F) (i j : Fin N) (r : Fin N × Fin N) :
+    (Matrix.kronecker K 1 * M : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (i, j) r = ∑ c, K i c * M (c, j) r := by
+  rw [Matrix.mul_apply, Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun c _ => ?_
+  simp [Matrix.kronecker, Matrix.kroneckerMap_apply, Matrix.one_apply]
+
+lemma A_entry {F : Type} [Field F] (q : F) {N : ℕ} (K : Matrix (Fin N) (Fin N) F) (i j a b : Fin N) :
+    ((rMatrix q N).submatrix Prod.swap Prod.swap * Matrix.kronecker 1 K * rMatrix q N : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (i, j) (a, b) =
+    (if a = b then q else 1) * ((if i = j then q else 1) * (if i = a then K j b else 0)
+        + if i < j then (q - q⁻¹) * (if j = a then K i b else 0) else 0)
+    + if a < b then (q - q⁻¹) * ((if i = j then q else 1) * (if i = b then K j a else 0)
+        + if i < j then (q - q⁻¹) * (if j = b then K i a else 0) else 0) else 0 := by
+  rw [mul_R, R21_mul, R21_mul]
+  simp only [Matrix.kronecker, Matrix.kroneckerMap_apply, Matrix.one_apply, ite_mul, one_mul, zero_mul]
+
+lemma aux1 {F : Type} [Field F] (P1 P2 P3 P4 P5 P6 : Prop) [Decidable P1] [Decidable P2] [Decidable P3]
+    [Decidable P4] [Decidable P5] [Decidable P6] (u v w s t e1 e2 h : F) :
+    (e1 * (e2 * (if P1 then v else 0) + if P3 then h * (if P2 then w else 0) else 0)
+      + if P4 then h * (e2 * (if P5 then s else 0) + if P3 then h * (if P6 then t else 0) else 0) else 0) * u =
+    (if P1 then e1 * e2 * (u * v) else 0) + (if P2 then (if P3 then h * (e1 * (u * w)) else 0) else 0)
+      + (if P5 then e2 * h else 0) * (if P4 then s * u else 0)
+      + (if P3 then (if P6 then h * h else 0) else 0) * (if P4 then t * u else 0) := by
+  by_cases h1 : P1 <;> by_cases h2 : P2 <;> by_cases h3 : P3 <;> by_cases h4 : P4 <;>
+    by_cases h5 : P5 <;> by_cases h6 : P6 <;>
+    simp only [h1, h2, h3, h4, h5, h6, if_true, if_false] <;> ring
+
+lemma aux2 {F : Type} [Field F] (P1 P2 P3 P4 P5 P6 : Prop) [Decidable P1] [Decidable P2] [Decidable P3]
+    [Decidable P4] [Decidable P5] [Decidable P6] (u v w s t e1 e2 h : F) :
+    u * (e1 * (e2 * (if P1 then v else 0) + if P4 then h * (if P5 then w else 0) else 0)
+      + if P3 then h * (e2 * (if P2 then s else 0) + if P4 then h * (if P6 then t else 0) else 0) else 0) =
+    (if P1 then e1 * (e2 * (u * v)) else 0) + (if P2 then (if P3 then h * (e2 * (u * s)) else 0) else 0)
+      + (if P5 then e1 * h else 0) * (if P4 then u * w else 0)
+      + (if P3 then (if P6 then h * h else 0) else 0) * (if P4 then u * t else 0) := by
+  by_cases h1 : P1 <;> by_cases h2 : P2 <;> by_cases h3 : P3 <;> by_cases h4 : P4 <;>
+    by_cases h5 : P5 <;> by_cases h6 : P6 <;>
+    simp only [h1, h2, h3, h4, h5, h6, if_true, if_false] <;> ring
+
+lemma RE_iff {F : Type} [Field F] (q : F) {N : ℕ} (K : Matrix (Fin N) (Fin N) F) :
+    ReflectionEquation q K ↔ ∀ i j a b, EqE q K i j a b := by
+  have hL : ∀ i j a b, ((rMatrix q N).submatrix Prod.swap Prod.swap * Matrix.kronecker 1 K * rMatrix q N *
+      Matrix.kronecker K 1 : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (i, j) (a, b) =
+      (if i = b then q else 1) * (if i = j then q else 1) * (K i a * K j b)
+    + (if i = b then (if i = j then q else 1) * (q - q⁻¹) * T K b j a else 0)
+    + (if i < j then (q - q⁻¹) * ((if j = b then q else 1) * (K j a * K i b)
+        + if j = b then (q - q⁻¹) * T K b i a else 0) else 0) := by
+    intro i j a b
+    rw [mul_K1]
+    simp only [A_entry]
+    have : ∀ c, ((if c = b then q else 1) * ((if i = j then q else 1) * (if i = c then K j b else 0)
+        + if i < j then (q - q⁻¹) * (if j = c then K i b else 0) else 0)
+        + if c < b then (q - q⁻¹) * ((if i = j then q else 1) * (if i = b then K j c else 0)
+        + if i < j then (q - q⁻¹) * (if j = b then K i c else 0) else 0) else 0) * K c a =
+        (if i = c then (if c = b then q else 1) * (if i = j then q else 1) * (K c a * K j b) else 0)
+        + (if j = c then (if i < j then (q - q⁻¹) * ((if c = b then q else 1) * (K c a * K i b)) else 0) else 0)
+        + (if i = b then (if i = j then q else 1) * (q - q⁻¹) else 0) * (if c < b then K j c * K c a else 0)
+        + (if i < j then (if j = b then (q - q⁻¹) * (q - q⁻¹) else 0) else 0) *
+          (if c < b then K i c * K c a else 0) := by
+      intro c
+      exact aux1 _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    simp only [this, Finset.sum_add_distrib, Finset.sum_ite_eq, Finset.mem_univ, if_true, ← Finset.mul_sum]
+    simp only [T]
+    generalize (∑ c, if c < b then K j c * K c a else 0) = S1
+    generalize (∑ c, if c < b then K i c * K c a else 0) = S2
+    split_ifs <;> ring
+  have hR : ∀ i j a b, (Matrix.kronecker K 1 * ((rMatrix q N).submatrix Prod.swap Prod.swap *
+      Matrix.kronecker 1 K * rMatrix q N) : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (i, j) (a, b) =
+      (if a = b then q else 1) * ((if a = j then q else 1) * (K i a * K j b)
+        + if a = j then (q - q⁻¹) * T K j i b else 0)
+    + (if a < b then (q - q⁻¹) * ((if b = j then q else 1) * (K i b * K j a)
+        + if b = j then (q - q⁻¹) * T K j i a else 0) else 0) := by
+    intro i j a b
+    rw [K1_mul]
+    simp only [A_entry]
+    have : ∀ c, K i c * ((if a = b then q else 1) * ((if c = j then q else 1) * (if c = a then K j b else 0)
+        + if c < j then (q - q⁻¹) * (if j = a then K c b else 0) else 0)
+        + if a < b then (q - q⁻¹) * ((if c = j then q else 1) * (if c = b then K j a else 0)
+        + if c < j then (q - q⁻¹) * (if j = b then K c a else 0) else 0) else 0) =
+        (if c = a then (if a = b then q else 1) * ((if c = j then q else 1) * (K i c * K j b)) else 0)
+        + (if c = b then (if a < b then (q - q⁻¹) * ((if c = j then q else 1) * (K i c * K j a)) else 0) else 0)
+        + (if j = a then (if a = b then q else 1) * (q - q⁻¹) else 0) * (if c < j then K i c * K c b else 0)
+        + (if a < b then (if j = b then (q - q⁻¹) * (q - q⁻¹) else 0) else 0) *
+          (if c < j then K i c * K c a else 0) := by
+      intro c
+      exact aux2 _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    simp only [this, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, if_true, ← Finset.mul_sum]
+    simp only [T, eq_comm (a := j)]
+    generalize (∑ c, if c < j then K i c * K c b else 0) = S1
+    generalize (∑ c, if c < j then K i c * K c a else 0) = S2
+    split_ifs <;> ring
+  unfold ReflectionEquation EqE
+  rw [Matrix.mul_assoc (Matrix.kronecker K 1), Matrix.mul_assoc (Matrix.kronecker K 1)]
+  constructor
+  · intro h i j a b
+    rw [← hL, ← hR, h]
+  · intro h
+    ext ⟨i, j⟩ ⟨a, b⟩
+    rw [hL, hR]
+    exact h i j a b
+
+lemma T_eq {F : Type} [Field F] {N : ℕ} (K : Matrix (Fin N) (Fin N) F) (m i a s : Fin N)
+    (h : ∀ c, c ≠ i → c ≠ s → K i c = 0) :
+    T K m i a = (if i < m then K i i * K i a else 0) + if s < m ∧ s ≠ i then K i s * K s a else 0 := by
+  have : ∀ c, (if c < m then K i c * K c a else 0) =
+      (if c = i then (if c < m then K i c * K c a else 0) else 0) +
+      (if c = s then (if c < m ∧ c ≠ i then K i c * K c a else 0) else 0) := by
+    intro c
+    by_cases h1 : c = i
+    · simp [h1]
+    · by_cases h2 : c = s
+      · simp only [h1, h2, if_true, if_false, zero_add]
+        subst h2; simp [h1]
+      · simp [h1, h2, h c h1 h2]
+  unfold T
+  rw [Finset.sum_congr rfl fun c _ => this c]
+  simp [Finset.sum_add_distrib]
+
+section fwd
+variable {F : Type} [Field F] {q : F} {N : ℕ} {K : Matrix (Fin N) (Fin N) F}
+
+lemma h_ne (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) : q - q⁻¹ ≠ 0 := by
   intro h
   apply hq
-  have : q * (q - q⁻¹) = 0 := by rw [h]; ring
-  rw [mul_sub, mul_inv_cancel₀ hq0] at this
-  linear_combination this
+  field_simp at h
+  linear_combination h
 
-lemma q_ne_one {q : F} (hq : q ^ 2 ≠ 1) : q - 1 ≠ 0 := by
+lemma q_ne_one (hq : q ^ 2 ≠ 1) : q - 1 ≠ 0 := by
   intro h
   apply hq
   have : q = 1 := by linear_combination h
   rw [this]; ring
 
-lemma rel_of_entry {q : F} (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) {k : ℕ → ℕ → F} {lo hi : ℕ}
-    (h : ∀ a b c d, lo ≤ a → a < hi → lo ≤ b → b < hi → lo ≤ c → c < hi → lo ≤ d → d < hi →
-      EntryEq q k lo a b c d) : Rel q k lo hi := by
-  have hw := omega_ne hq0 hq
-  have h1 := q_ne_one hq
-  have hi1 : q * q⁻¹ = 1 := mul_inv_cancel₀ hq0
-  have h1' : q⁻¹ - 1 ≠ 0 := by
-    intro h0
-    apply h1
-    have : q * (q⁻¹ - 1) = 0 := by rw [h0]; ring
-    linear_combination hi1 - this
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro a c d ha ha' hc hc' hd hd' hac had hcd
-    have e := h a a c d ha ha' ha ha' hc hc' hd hd'
-    simp only [EntryEq, if_neg had, if_neg hac, if_neg hcd, lt_irrefl, if_true, if_false] at e
-    split_ifs at e
-    · apply (mul_eq_zero.1 (_ : (q⁻¹ - 1) * (k a c * k a d) = 0)).resolve_left h1'
-      linear_combination e
-    · apply (mul_eq_zero.1 (_ : (q - 1) * (k a c * k a d) = 0)).resolve_left h1
-      linear_combination e
-  · intro a b c ha ha' hb hb' hc hc' hac hbc hab
-    have e := h a b c c ha ha' hb hb' hc hc' hc hc'
-    simp only [EntryEq, if_neg hac, if_neg hbc, if_neg hab, lt_irrefl, if_true, if_false] at e
-    split_ifs at e
-    · apply (mul_eq_zero.1 (_ : (q⁻¹ - 1) * (k a c * k b c) = 0)).resolve_left h1'
-      linear_combination -e
-    · apply (mul_eq_zero.1 (_ : (q - 1) * (k a c * k b c) = 0)).resolve_left h1
-      linear_combination -e
-  · intro a b c d ha hb hd hc hab hdc had hbc hbd
-    have e := h a b c d ha (by omega) (by omega) hb (by omega) hc hd (by omega)
-    simp only [EntryEq, if_neg had, if_neg hbc, if_neg hbd, if_pos hab, if_neg (show ¬ a = b by omega),
-      if_neg (show ¬ c = d by omega), if_neg (show ¬ c < d by omega)] at e
-    apply (mul_eq_zero.1 (_ : (q - q⁻¹) * (k a d * k b c) = 0)).resolve_left hw
-    linear_combination e
-  · intro a b c d hb ha hc hd hab hdc had hbc hbd
-    have e := h a b c d (by omega) ha hb (by omega) hc (by omega) (by omega) hd
-    simp only [EntryEq, if_neg had, if_neg hbc, if_neg hbd, if_neg (show ¬ a < b by omega),
-      if_neg (show ¬ a = b by omega), if_neg (show ¬ c = d by omega), if_pos hdc] at e
-    apply (mul_eq_zero.1 (_ : (q - q⁻¹) * (k a d * k b c) = 0)).resolve_left hw
-    linear_combination -e
-  · intro a b c ha ha' hc hc' hh
-    have e := h a b c b ha ha' (by omega) (by omega) hc hc' (by omega) (by omega)
-    rcases hh with hh | hh
-    · simp only [EntryEq, if_neg (show ¬ a = b by omega), if_neg (show ¬ b = c by omega),
-        if_neg (show ¬ c = b by omega), if_pos hh.1, if_neg (show ¬ c < b by omega), if_true] at e
-      apply (mul_eq_zero.1 (_ : (q - q⁻¹) * (q * (k a b * k b c) + (q - q⁻¹) * T k lo b a c) = 0)).resolve_left hw
-      linear_combination e
-    · simp only [EntryEq, if_neg (show ¬ a = b by omega), if_neg (show ¬ b = c by omega),
-        if_neg (show ¬ c = b by omega), if_pos hh.1, if_neg (show ¬ a < b by omega), if_true] at e
-      apply (mul_eq_zero.1 (_ : (q - q⁻¹) * (q * (k a b * k b c) + (q - q⁻¹) * T k lo b a c) = 0)).resolve_left hw
-      linear_combination -e
-  · intro a b c ha ha' hb hb' hc hc' hab hac hbc
-    have e := h a b c a ha ha' hb hb' hc hc' ha ha'
-    simp only [EntryEq, if_neg hab, if_neg hbc, if_neg (show ¬ b = a by omega),
-      if_neg (show ¬ c = a by omega), if_true] at e
-    split_ifs at e ⊢ <;> linear_combination e
-  · intro a b ha hab hb
-    have e := h a b b a ha (by omega) (by omega) hb (by omega) hb ha (by omega)
-    simp only [EntryEq, if_neg (show ¬ a = b by omega), if_neg (show ¬ b = a by omega), if_pos hab,
-      if_neg (show ¬ b < a by omega), if_true] at e
-    apply mul_left_cancel₀ hw
-    linear_combination e
-  · intro a c ha hac hc
-    have e := h a a c a ha (by omega) ha (by omega) (by omega) hc ha (by omega)
-    simp only [EntryEq, if_neg (show ¬ a = c by omega), if_neg (show ¬ c = a by omega),
-      if_neg (show ¬ c < a by omega), lt_irrefl, if_true, if_false] at e
-    apply (mul_eq_zero.1 (_ : (q * (q - q⁻¹)) * (k a a * k a c + T k lo a a c) = 0)).resolve_left
-      (mul_ne_zero hq0 hw)
-    linear_combination e - (k a a * k a c) * hi1
-  · intro a c hc hac ha
-    have e := h a a c a (by omega) ha (by omega) ha hc (by omega) (by omega) ha
-    simp only [EntryEq, if_neg (show ¬ a = c by omega), if_neg (show ¬ c = a by omega),
-      if_pos hac, lt_irrefl, if_true, if_false] at e
-    apply (mul_eq_zero.1 (_ : ((q - q⁻¹) * q⁻¹) * T k lo a a c = 0)).resolve_left
-      (mul_ne_zero hw (inv_ne_zero hq0))
-    linear_combination e - (k a a * k a c) * hi1
-  · intro a b ha hab hb
-    have e := h a b a a ha (by omega) (by omega) hb ha (by omega) ha (by omega)
-    simp only [EntryEq, if_neg (show ¬ a = b by omega), if_neg (show ¬ b = a by omega), if_pos hab,
-      lt_irrefl, if_true, if_false] at e
-    apply (mul_eq_zero.1 (_ : (q - q⁻¹) * (k b a * k a a + T k lo a b a) = 0)).resolve_left hw
-    linear_combination e
-  · intro a b hb hab ha
-    have e := h a b a a (by omega) ha hb (by omega) (by omega) ha (by omega) ha
-    simp only [EntryEq, if_neg (show ¬ a = b by omega), if_neg (show ¬ b = a by omega),
-      if_neg (show ¬ a < b by omega), lt_irrefl, if_true, if_false] at e
-    apply (mul_eq_zero.1 (_ : (q - q⁻¹) * T k lo a b a = 0)).resolve_left hw
-    linear_combination e
+lemma qi_ne_one (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) : q⁻¹ - 1 ≠ 0 := by
+  intro h
+  apply q_ne_one hq
+  field_simp at h
+  linear_combination -h
 
-lemma entry_of_rel {q : F} (hq0 : q ≠ 0) {k : ℕ → ℕ → F} {lo hi : ℕ} (h : Rel q k lo hi)
-    (a b c d : ℕ) (ha : lo ≤ a) (ha' : a < hi) (hb : lo ≤ b) (hb' : b < hi) (hc : lo ≤ c) (hc' : c < hi)
-    (hd : lo ≤ d) (hd' : d < hi) : EntryEq q k lo a b c d := by
-  have hi1 : q * q⁻¹ = 1 := mul_inv_cancel₀ hq0
-  unfold EntryEq
-  by_cases hab : a = b
-  · subst hab
-    by_cases hcd : c = d
-    · subst hcd
-      simp only [lt_irrefl, if_true, if_false]
-    · by_cases had : a = d
-      · subst had
-        simp only [if_neg hcd, if_neg (show ¬ a = c by omega), lt_irrefl, if_true, if_false]
-        rcases lt_or_gt_of_ne hcd with h1 | h1
-        · rw [if_pos h1, h.e5 a c hc h1 ha']; linear_combination (k a a * k a c) * hi1
-        · rw [if_neg (by omega)]
-          linear_combination q * (q - q⁻¹) * h.e4 a c ha h1 hc' + (k a a * k a c) * hi1
-      · by_cases hac : a = c
-        · subst hac
-          simp only [if_neg had, lt_irrefl, if_true, if_false]
-          rcases lt_or_gt_of_ne hcd with h1 | h1
-          · rw [if_pos h1]; linear_combination -(q - q⁻¹) * h.e4 a d ha h1 hd'
-          · rw [if_neg (by omega), h.e5 a d hd h1 ha']; ring
-        · have e := h.row a c d ha ha' hc hc' hd hd' hac had hcd
-          simp only [if_neg had, if_neg hac, if_neg hcd, lt_irrefl, if_true, if_false]
-          split_ifs
-          · linear_combination (q⁻¹ - 1) * e
-          · linear_combination (q - 1) * e
-  · by_cases hcd : c = d
-    · subst hcd
-      by_cases hac : a = c
-      · subst hac
-        simp only [if_neg hab, if_neg (show ¬ b = a by omega), lt_irrefl, if_true, if_false]
-        rcases lt_or_gt_of_ne hab with h1 | h1
-        · rw [if_pos h1]; linear_combination (q - q⁻¹) * h.e4' a b ha h1 hb'
-        · rw [if_neg (by omega), h.e5' a b hb h1 ha']; ring
-      · by_cases hbc : b = c
-        · subst hbc
-          simp only [if_neg hab, lt_irrefl, if_true, if_false]
-          rcases lt_or_gt_of_ne hab with h1 | h1
-          · rw [if_pos h1, h.e5' b a ha h1 hb']; linear_combination -(k a b * k b b) * hi1
-          · rw [if_neg (by omega)]
-            linear_combination -q * (q - q⁻¹) * h.e4' b a hb h1 ha' - (k a b * k b b) * hi1
-        · have e := h.col a b c ha ha' hb hb' hc hc' hac hbc hab
-          simp only [if_neg hab, if_neg hac, if_neg hbc, lt_irrefl, if_true, if_false]
-          split_ifs
-          · linear_combination -(q⁻¹ - 1) * e
-          · linear_combination -(q - 1) * e
-    · by_cases had : a = d
-      · subst had
-        by_cases hbc : b = c
-        · subst hbc
-          simp only [if_neg hab, if_neg hcd, if_true]
-          rcases lt_or_gt_of_ne hab with h1 | h1
-          · rw [if_pos h1, if_neg (by omega)]; linear_combination (q - q⁻¹) * h.e3 a b ha h1 hb'
-          · rw [if_neg (by omega), if_pos h1]; linear_combination -(q - q⁻¹) * h.e3 b a hb h1 ha'
-        · have e := h.e2 a b c ha ha' hb hb' hc hc' hab (by omega) hbc
-          simp only [if_neg hab, if_neg hbc, if_neg hcd, if_neg (show ¬ b = a by omega), if_true]
-          split_ifs at e ⊢ <;> linear_combination e
-      · by_cases hbc : b = c
-        · subst hbc
-          have e := h.e2 b a d hb hb' ha ha' hd hd' (by omega) hcd had
-          simp only [if_neg hab, if_neg had, if_neg hcd, if_true]
-          split_ifs at e ⊢ <;> first | (exfalso; omega) | linear_combination -e
-        · by_cases hbd : b = d
-          · subst hbd
-            simp only [if_neg hab, if_neg hbc, if_neg hcd, if_true]
-            by_cases h1 : a < b
-            · by_cases h2 : c < b
-              · rw [if_pos h1, if_pos h2]; ring
-              · rw [if_pos h1, if_neg h2]
-                linear_combination (q - q⁻¹) * h.e1 a b c ha ha' hc hc' (by omega)
-            · by_cases h2 : c < b
-              · rw [if_neg h1, if_pos h2]
-                linear_combination -(q - q⁻¹) * h.e1 a b c ha ha' hc hc' (by omega)
-              · rw [if_neg h1, if_neg h2]; ring
-          · simp only [if_neg hab, if_neg had, if_neg hbc, if_neg hcd, if_neg hbd]
-            by_cases h1 : a < b
-            · by_cases h2 : c < d
-              · rw [if_pos h1, if_pos h2]; ring
-              · rw [if_pos h1, if_neg h2]
-                linear_combination (q - q⁻¹) * h.anti a b c d ha hb' hd hc' h1 (by omega) had hbc hbd
-            · by_cases h2 : c < d
-              · rw [if_neg h1, if_pos h2]
-                linear_combination -(q - q⁻¹) * h.anti2 a b c d hb ha' hc hd' (by omega) h2 had hbc hbd
-              · rw [if_neg h1, if_neg h2]; ring
+lemma f_row (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) {i a b : Fin N}
+    (ha : a ≠ i) (hb : b ≠ i) (h1 : K i a ≠ 0) (h2 : K i b ≠ 0) : a = b := by
+  by_contra hab
+  have e := H i i a b
+  simp only [EqE, hab, ha, hb, ha.symm, hb.symm, lt_irrefl, if_true, if_false, one_mul, add_zero] at e
+  have h3 := mul_ne_zero h1 h2
+  rcases lt_or_ge a b with h | h
+  · rw [if_pos h] at e
+    exact mul_ne_zero (qi_ne_one hq0 hq) h3 (by linear_combination e)
+  · rw [if_neg (not_lt.mpr h)] at e
+    exact mul_ne_zero (q_ne_one hq) h3 (by linear_combination e)
 
-structure Std (lo hi l : ℕ) (lam mu : F) (k : ℕ → ℕ → F) : Prop where
-  le : lo + 2 * l ≤ hi
-  diag : ∀ x, lo ≤ x → x < hi → k x x = if x < lo + l then 0 else if x + l < hi then lam else lam + mu
-  prod : ∀ x y, lo ≤ x → x < hi → lo ≤ y → y < hi → x ≠ y → x + y + 1 = lo + hi →
-    (y < lo + l ∨ hi ≤ y + l) → k x y * k y x = -(lam * mu)
-  off : ∀ x y, lo ≤ x → x < hi → lo ≤ y → y < hi → x ≠ y →
-    ¬(x + y + 1 = lo + hi ∧ (y < lo + l ∨ hi ≤ y + l)) → k x y = 0
+lemma f_row0 (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) {i a : Fin N}
+    (ha : a ≠ i) (h1 : K i a ≠ 0) : ∀ c, c ≠ i → c ≠ a → K i c = 0 := by
+  intro c hc hca
+  by_contra h
+  exact hca (f_row hq0 hq H hc ha h h1)
 
-lemma T_self (k : ℕ → ℕ → F) (lo x y : ℕ) : T k lo lo x y = 0 := by simp [T]
+lemma f_min (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) {i b : Fin N}
+    (hb : b ≠ i) (h1 : K i b ≠ 0) : (i < b → K i i = 0) ∧ (b < i → K b b = 0) := by
+  have e := H i i i b
+  have t := T_eq K i i b b (f_row0 hq0 hq H hb h1)
+  simp only [EqE, hb, hb.symm, lt_irrefl, if_true, if_false, one_mul, add_zero, t, zero_add, and_true,
+    ne_eq, not_false_eq_true] at e
+  have hh := h_ne hq0 hq
+  constructor
+  · intro h
+    rw [if_pos h, if_neg (not_lt.mpr h.le)] at e
+    have : (q - q⁻¹) * (K i i * K i b) = 0 := by linear_combination -e
+    simpa [hh, h1] using this
+  · intro h
+    rw [if_pos h, if_neg (not_lt.mpr h.le)] at e
+    have : (q - q⁻¹) * (K b b * K i b) = 0 := by linear_combination -e
+    simpa [hh, h1] using this
 
-lemma T_single (k : ℕ → ℕ → F) (lo m x y e : ℕ) (he : lo ≤ e) (he' : e < m)
-    (h : ∀ i, lo ≤ i → i < m → i ≠ e → k x i * k i y = 0) : T k lo m x y = k x e * k e y := by
-  unfold T
-  apply Finset.sum_eq_single e
-  · intro i hi hne
-    rw [Finset.mem_Ico] at hi
-    exact h i hi.1 hi.2 hne
-  · intro hn
-    exact absurd (Finset.mem_Ico.2 ⟨he, he'⟩) hn
+lemma f_A (H : ∀ i j a b, EqE q K i j a b) {i m a : Fin N} (h1 : i ≠ m) (h2 : m ≠ a) (h3 : i ≠ a) :
+    K i m * K m a + (if i < m then (q - q⁻¹) * (K m m * K i a) else 0) =
+      q * (K i m * K m a) + (q - q⁻¹) * T K m i a + if m < a then (q - q⁻¹) * (K i a * K m m) else 0 := by
+  have e := H i m m a
+  simpa only [EqE, h1, h2, h3, h1.symm, h2.symm, h3.symm, if_true, if_false, one_mul, add_zero] using e
 
-lemma T_zero (k : ℕ → ℕ → F) (lo m x y : ℕ)
-    (h : ∀ i, lo ≤ i → i < m → k x i * k i y = 0) : T k lo m x y = 0 := by
-  unfold T
-  apply Finset.sum_eq_zero
-  intro i hi
-  rw [Finset.mem_Ico] at hi
-  exact h i hi.1 hi.2
+lemma f_two (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) {i m a : Fin N}
+    (h1 : i ≠ m) (h2 : m ≠ a) (h3 : i ≠ a) (hi : K i m ≠ 0) (hm : K m a ≠ 0) : False := by
+  have r := f_row0 hq0 hq H h1.symm hi
+  have e := f_A H h1 h2 h3
+  rw [T_eq K m i a m r, r a h3.symm h2.symm] at e
+  simp only [lt_irrefl, false_and, if_false, mul_zero, zero_mul, ite_self, add_zero] at e
+  exact mul_ne_zero (q_ne_one hq) (mul_ne_zero hi hm) (by linear_combination -e)
 
-lemma T_two (k : ℕ → ℕ → F) (lo m x y e f : ℕ) (he : lo ≤ e) (he' : e < m) (hf : lo ≤ f) (hf' : f < m)
-    (hef : e ≠ f) (h : ∀ i, lo ≤ i → i < m → i ≠ e → i ≠ f → k x i * k i y = 0) :
-    T k lo m x y = k x e * k e y + k x f * k f y := by
-  unfold T
-  apply Finset.sum_eq_add_of_mem e f (Finset.mem_Ico.2 ⟨he, he'⟩) (Finset.mem_Ico.2 ⟨hf, hf'⟩) hef
-  intro i hi hne
-  rw [Finset.mem_Ico] at hi
-  exact h i hi.1 hi.2 hne.1 hne.2
+lemma f_sym (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) (hd : K.det ≠ 0)
+    {a b : Fin N} (hab : a ≠ b) (h : K a b ≠ 0) : K b a ≠ 0 := by
+  have hm := f_min hq0 hq H hab.symm h
+  rcases lt_or_gt_of_ne hab with hl | hl
+  · have h0 := hm.1 hl
+    have : ∃ c, K c a ≠ 0 := by
+      by_contra hc
+      push Not at hc
+      exact hd (Matrix.det_eq_zero_of_column_eq_zero a hc)
+    obtain ⟨c, hc⟩ := this
+    have hca : c ≠ a := by rintro rfl; exact hc h0
+    by_cases hcb : c = b
+    · subst hcb; exact hc
+    · exact (f_two hq0 hq H hca hab hcb hc h).elim
+  · have h0 := hm.2 hl
+    have : ∃ c, K b c ≠ 0 := by
+      by_contra hc
+      push Not at hc
+      exact hd (Matrix.det_eq_zero_of_row_eq_zero b hc)
+    obtain ⟨c, hc⟩ := this
+    have hca : b ≠ c := by rintro rfl; exact hc h0
+    by_cases hcb : a = c
+    · subst hcb; exact hc
+    · exact (f_two hq0 hq H hab hca hcb h hc).elim
 
-lemma T_shift (k : ℕ → ℕ → F) (lo m x y : ℕ) (h : k x lo = 0) : T k lo m x y = T k (lo + 1) m x y := by
-  unfold T
-  rcases Nat.lt_or_ge lo m with h1 | h1
-  · rw [Finset.sum_eq_sum_Ico_succ_bot h1, h]; ring
-  · rw [Finset.Ico_eq_empty (by omega), Finset.Ico_eq_empty (by omega)]
+lemma f_nest (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) (hd : K.det ≠ 0)
+    {a b c d : Fin N} (hab : a < b) (hcd : c < d) (hac : a < c) (h1 : K a b ≠ 0) (h2 : K c d ≠ 0) :
+    d < b := by
+  by_contra hdb
+  have hbc : b ≠ c := by
+    rintro rfl
+    exact f_two hq0 hq H hab.ne hcd.ne (hab.trans hcd).ne h1 h2
+  have hbd : b ≠ d := by
+    rintro rfl
+    exact hac.ne (f_row hq0 hq H hab.ne hcd.ne (f_sym hq0 hq H hd hab.ne h1) (f_sym hq0 hq H hd hcd.ne h2))
+  have hlt : b < d := lt_of_le_of_ne (not_lt.mp hdb) hbd
+  have e := H a c d b
+  have had : a ≠ d := (hac.trans hcd).ne
+  simp only [EqE, hab.ne, hac.ne, had, had.symm, hcd.ne, hcd.ne', hbc, hbc.symm, hbd.symm, hac, if_true,
+    if_false, one_mul, add_zero, zero_add, not_lt.mpr hlt.le] at e
+  exact mul_ne_zero (h_ne hq0 hq) (mul_ne_zero h2 h1) (by linear_combination e)
 
-/-- The scalar case: the first diagonal entry is nonzero. -/
-lemma std_scalar {q : F} {k : ℕ → ℕ → F} {lo hi : ℕ} (hlt : lo < hi) (h : Rel q k lo hi)
-    (h0 : k lo lo ≠ 0) : Std lo hi 0 (k lo lo) 1 k := by
-  have hr : ∀ c, lo < c → c < hi → k lo c = 0 := by
-    intro c hc hc'
-    have e := h.e4 lo c le_rfl hc hc'
-    rw [T_self, add_zero] at e
-    exact (mul_eq_zero.1 e).resolve_left h0
-  have hd : ∀ b, lo ≤ b → b < hi → k b b = k lo lo := by
-    intro b hb hb'
-    rcases Nat.eq_or_lt_of_le hb with h1 | h1
-    · rw [← h1]
-    have e := h.e3 lo b le_rfl h1 hb'
-    rw [T_self, zero_add, T_single k lo b lo lo lo le_rfl h1] at e
-    · exact mul_left_cancel₀ h0 e
-    · intro i hi1 hi2 hi3
-      rw [hr i (by omega) (by omega), zero_mul]
-  have ho : ∀ a, lo ≤ a → a < hi → ∀ c, lo ≤ c → c < hi → a ≠ c → k a c = 0 ∧ k c a = 0 := by
-    intro a
-    induction a using Nat.strong_induction_on with
-    | _ a ih =>
-      intro ha ha' c hc hc' hac
-      rcases Nat.lt_or_ge c a with h1 | h1
-      · have := ih c h1 hc hc' a ha ha' (by omega)
-        exact ⟨this.2, this.1⟩
-      · have hlt : a < c := by omega
-        have e1 := h.e4 a c ha hlt hc'
-        have e2 := h.e4' a c ha hlt hc'
-        rw [T_zero, add_zero] at e1 e2
-        · rw [hd a ha ha'] at e1 e2
-          exact ⟨(mul_eq_zero.1 e1).resolve_left h0, (mul_eq_zero.1 e2).resolve_right h0⟩
-        · intro i hi1 hi2
-          rw [(ih i hi2 hi1 (by omega) a ha ha' (by omega)).1, mul_zero]
-        · intro i hi1 hi2
-          rw [(ih i hi2 hi1 (by omega) a ha ha' (by omega)).2, zero_mul]
-  refine ⟨by omega, ?_, ?_, ?_⟩
-  · intro x hx hx'
-    rw [if_neg (by omega), if_pos (by omega), hd x hx hx']
-  · intro x y hx hx' hy hy' hxy h1 h2
-    omega
-  · intro x y hx hx' hy hy' hxy _
-    exact (ho x hx hx' y hy hy' hxy).1
+lemma f_B (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) {a b : Fin N} (hab : a < b) :
+    T K b a a = T K a b b + K b b * K a a := by
+  have e := H b a a b
+  simp only [EqE, hab.ne, hab.ne', hab, if_true, if_false, one_mul, add_zero, not_lt.mpr hab.le] at e
+  exact mul_left_cancel₀ (h_ne hq0 hq) (by linear_combination e)
 
-/-- Adding one outer layer. -/
-lemma std_extend {k : ℕ → ℕ → F} {lo hi l : ℕ} {lam mu : F} (hlt : lo + 1 < hi)
-    (hin : Std (lo + 1) (hi - 1) l lam mu k) (h00 : k lo lo = 0)
-    (hr : ∀ y, lo < y → y + 1 < hi → k lo y = 0) (hc : ∀ x, lo < x → x + 1 < hi → k x lo = 0)
-    (hr' : ∀ y, lo < y → y + 1 < hi → k (hi - 1) y = 0)
-    (hc' : ∀ x, lo < x → x + 1 < hi → k x (hi - 1) = 0)
-    (ht : k (hi - 1) (hi - 1) = lam + mu) (hp : k lo (hi - 1) * k (hi - 1) lo = -(lam * mu)) :
-    Std lo hi (l + 1) lam mu k := by
-  have hle := hin.le
-  refine ⟨by omega, ?_, ?_, ?_⟩
-  · intro x hx hx'
-    by_cases h1 : x = lo
-    · rw [if_pos (by omega), h1, h00]
-    by_cases h2 : x = hi - 1
-    · rw [if_neg (by omega), if_neg (by omega), h2, ht]
-    rw [hin.diag x (by omega) (by omega)]
-    split_ifs <;> first | rfl | (exfalso; omega)
-  · intro x y hx hx' hy hy' hxy h1 h2
-    by_cases h3 : x = lo
-    · have : y = hi - 1 := by omega
-      rw [h3, this, hp]
-    by_cases h4 : y = lo
-    · have : x = hi - 1 := by omega
-      rw [h4, this, mul_comm, hp]
-    exact hin.prod x y (by omega) (by omega) (by omega) (by omega) hxy (by omega) (by omega)
-  · intro x y hx hx' hy hy' hxy h1
-    by_cases h3 : x = lo
-    · rw [h3]; exact hr y (by omega) (by omega)
-    by_cases h4 : y = lo
-    · rw [h4]; exact hc x (by omega) (by omega)
-    by_cases h5 : x = hi - 1
-    · rw [h5]; exact hr' y (by omega) (by omega)
-    by_cases h6 : y = hi - 1
-    · rw [h6]; exact hc' x (by omega) (by omega)
-    exact hin.off x y (by omega) (by omega) (by omega) (by omega) hxy (by omega)
+lemma f_diag (hd : K.det ≠ 0) {u : Fin N} (hu : ∀ c, c ≠ u → K u c = 0) : K u u ≠ 0 := by
+  intro h
+  apply hd
+  apply Matrix.det_eq_zero_of_row_eq_zero u
+  intro c
+  by_cases hc : c = u
+  · rw [hc, h]
+  · exact hu c hc
 
-theorem classify [CharZero F] (hF : ∀ a : F, IsSquare a) {q : F} (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1)
-    (k : ℕ → ℕ → F) : ∀ m lo hi : ℕ, hi - lo ≤ m → lo ≤ hi → Rel q k lo hi →
-    (∀ x, lo ≤ x → x < hi → ∃ y, lo ≤ y ∧ y < hi ∧ k x y ≠ 0) →
-    (∀ y, lo ≤ y → y < hi → ∃ x, lo ≤ x ∧ x < hi ∧ k x y ≠ 0) →
-    ∃ (l : ℕ) (lam mu : F), lam ≠ 0 ∧ mu ≠ 0 ∧ Std lo hi l lam mu k := by
-  have hw := omega_ne hq0 hq
-  have h1 := q_ne_one hq
+lemma T_un {u : Fin N} (hu : ∀ c, c ≠ u → K u c = 0) (m a : Fin N) :
+    T K m u a = if u < m then K u u * K u a else 0 := by
+  rw [T_eq K m u a u (fun c hc _ => hu c hc)]
+  simp
+
+lemma f_pos (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) (hd : K.det ≠ 0)
+    {a b u : Fin N} (hab : a < b) (h1 : K a b ≠ 0) (hu : ∀ c, c ≠ u → K u c = 0) : a < u ∧ u < b := by
+  have hud := f_diag hd hu
+  have h0 := (f_min hq0 hq H hab.ne' h1).1 hab
+  have h2 := f_sym hq0 hq H hd hab.ne h1
+  have hua : u ≠ a := by rintro rfl; exact h1 (hu b hab.ne')
+  have hub : u ≠ b := by rintro rfl; exact h2 (hu a hab.ne)
+  have ra := f_row0 hq0 hq H hab.ne' h1
+  constructor
+  · by_contra h
+    have hl : u < a := lt_of_le_of_ne (not_lt.mp h) hua
+    have e := f_B hq0 hq H hl
+    rw [T_un hu, T_eq K u a a b ra, h0, if_pos hl, if_neg (not_lt.mpr hl.le),
+      if_neg (fun h => absurd (hl.trans hab) (not_lt.mpr h.1.le))] at e
+    exact mul_ne_zero hud hud (by linear_combination e)
+  · by_contra h
+    have hl : b < u := lt_of_le_of_ne (not_lt.mp h) hub.symm
+    have e := f_B hq0 hq H (hab.trans hl)
+    rw [T_un hu, T_eq K u a a b ra, h0, if_pos (hab.trans hl), if_pos ⟨hl, hab.ne'⟩,
+      if_neg (not_lt.mpr (hab.trans hl).le)] at e
+    exact mul_ne_zero h1 h2 (by linear_combination e)
+
+lemma f_down (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) (hd : K.det ≠ 0)
+    {u a : Fin N} (hua : u < a) (h : ∃ b, a < b ∧ K a b ≠ 0) : ∃ b, u < b ∧ K u b ≠ 0 := by
+  obtain ⟨b, hab, h1⟩ := h
+  by_cases hu : ∀ c, c ≠ u → K u c = 0
+  · exact absurd (f_pos hq0 hq H hd hab h1 hu).1 (not_lt.mpr hua.le)
+  · push Not at hu
+    obtain ⟨v, hv, h2⟩ := hu
+    rcases lt_or_gt_of_ne hv with hl | hl
+    · have := f_nest hq0 hq H hd hl hab (hl.trans hua) (f_sym hq0 hq H hd hv.symm h2) h1
+      exact absurd (this.trans hua) (not_lt.mpr hab.le)
+    · exact ⟨v, hl, h2⟩
+end fwd
+
+lemma initseg {N : ℕ} (P : Fin N → Prop) (hP : ∀ u a, u < a → P a → P u) :
+    ∃ l ≤ N, ∀ a, P a ↔ (a : ℕ) < l := by
+  classical
+  by_cases h : ∃ k, ∃ hk : k < N, ¬ P ⟨k, hk⟩
+  · obtain ⟨hk, hn⟩ := Nat.find_spec h
+    refine ⟨Nat.find h, hk.le, fun a => ⟨fun ha => ?_, fun ha => ?_⟩⟩
+    · by_contra hc
+      rcases Nat.lt_or_ge (Nat.find h) a with h1 | h1
+      · exact hn (hP _ a h1 ha)
+      · have : a = ⟨Nat.find h, hk⟩ := Fin.ext (by simp only; omega)
+        exact hn (this ▸ ha)
+    · have := Nat.find_min h ha
+      push Not at this
+      exact this a.2
+  · push Not at h
+    exact ⟨N, le_rfl, fun a => ⟨fun _ => a.2, fun _ => h a a.2⟩⟩
+
+lemma f_rev {F : Type} [Field F] {q : F} {n : ℕ} {K : Matrix (Fin (n + 1)) (Fin (n + 1)) F}
+    (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) (hd : K.det ≠ 0) :
+    ∀ m : ℕ, ∀ a b : Fin (n + 1), (a : ℕ) = m → a < b → K a b ≠ 0 → b = a.rev := by
   intro m
-  induction m with
-  | zero =>
-    intro lo hi hm hle h _ _
-    exact ⟨0, 1, 1, one_ne_zero, one_ne_zero, by omega, fun x _ _ => by omega, fun x _ _ _ => by omega,
-      fun x _ _ _ => by omega⟩
-  | succ m ih =>
-    intro lo hi hm hle h hrow hcol
-    rcases Nat.eq_or_lt_of_le hle with hlt | hlt
-    · exact ⟨0, 1, 1, one_ne_zero, one_ne_zero, by omega, fun x _ _ => by omega,
-        fun x _ _ _ => by omega, fun x _ _ _ => by omega⟩
-    by_cases h00 : k lo lo = 0
-    swap
-    · exact ⟨0, k lo lo, 1, h00, one_ne_zero, std_scalar hlt h h00⟩
-    obtain ⟨p, hp, hp', hkp⟩ := hrow lo le_rfl hlt
-    obtain ⟨r, hr, hr', hkr⟩ := hcol lo le_rfl hlt
-    have hplo : p ≠ lo := by rintro rfl; exact hkp h00
-    have hrlo : r ≠ lo := by rintro rfl; exact hkr h00
-    have hrp : r = p := by
-      by_contra hne
-      have e := h.e2 lo r p le_rfl hlt hr hr' hp hp' (Ne.symm hrlo) (Ne.symm hplo) hne
-      rw [T_self, h00] at e
-      have e' : (q - 1) * (k r lo * k lo p) = 0 := by linear_combination e
-      exact mul_ne_zero h1 (mul_ne_zero hkr hkp) e'
-    subst hrp
-    have hR : ∀ y, lo ≤ y → y < hi → y ≠ r → k lo y = 0 := by
-      intro y hy hy' hne
-      by_cases hy0 : y = lo
-      · rw [hy0, h00]
-      exact (mul_eq_zero.1 (h.row lo r y le_rfl hlt hr hr' hy hy' (Ne.symm hrlo) (Ne.symm hy0)
-        (Ne.symm hne))).resolve_left hkp
-    have hC : ∀ x, lo ≤ x → x < hi → x ≠ r → k x lo = 0 := by
-      intro x hx hx' hne
-      by_cases hx0 : x = lo
-      · rw [hx0, h00]
-      exact (mul_eq_zero.1 (h.col r x lo hr hr' hx hx' le_rfl hlt hrlo hx0
-        (Ne.symm hne))).resolve_left hkr
-    have hR' : ∀ y, lo < y → y < hi → y ≠ r → k r y = 0 := by
-      intro y hy hy' hne
-      exact (mul_eq_zero.1 (h.row r lo y hr hr' le_rfl hlt (by omega) hy' hrlo (Ne.symm hne)
-        (by omega))).resolve_left hkr
-    have hC' : ∀ x, lo < x → x < hi → x ≠ r → k x r = 0 := by
-      intro x hx hx' hne
-      exact (mul_eq_zero.1 (h.col lo x r le_rfl hlt (by omega) hx' hr hr' (Ne.symm hrlo) hne
-        (by omega))).resolve_left hkp
-    have hlast : r + 1 = hi := by
-      by_contra hne
-      obtain ⟨c, hc, hc'⟩ : ∃ c, r < c ∧ c < hi := ⟨r + 1, by omega, by omega⟩
-      have hcc : k c c = k r r := by
-        have e := h.e2 c lo r (by omega) hc' le_rfl hlt hr hr' (by omega) (by omega) (Ne.symm hrlo)
-        rw [hR c (by omega) hc' (by omega), T_single k lo c lo r r hr hc, if_neg (by omega),
-          if_pos hc] at e
-        · have e' : ((q - q⁻¹) * k lo r) * (k c c - k r r) = 0 := by linear_combination -e
-          exact sub_eq_zero.1 ((mul_eq_zero.1 e').resolve_left (mul_ne_zero hw hkp))
-        · intro i hi1 hi2 hi3
-          rw [hR i hi1 (by omega) hi3, zero_mul]
-      have e := h.e3 r c hr hc hc'
-      rw [T_zero k lo r c c, T_two k lo c r r lo r le_rfl (by omega) hr hc (Ne.symm hrlo), hcc] at e
-      · have : k r lo * k lo r = 0 := by linear_combination -e
-        exact mul_ne_zero hkr hkp this
-      · intro i hi1 hi2 hi3 hi4
-        rw [hC' i (by omega) (by omega) hi4, mul_zero]
-      · intro i hi1 hi2
-        by_cases hi3 : i = lo
-        · rw [hi3, hR c (by omega) hc' (by omega), mul_zero]
-        · rw [(mul_eq_zero.1 (h.anti lo i c r le_rfl (by omega) hr hc' (by omega) hc (Ne.symm hrlo)
-            (by omega) (by omega))).resolve_left hkp, mul_zero]
-    have hrL : r = hi - 1 := by omega
-    have hrel : Rel q k (lo + 1) (hi - 1) := by
-      have hT : ∀ m x y, lo + 1 ≤ x → x < hi - 1 → T k (lo + 1) m x y = T k lo m x y := by
-        intro m x y hx hx'
-        exact (T_shift k lo m x y (hC x (by omega) (by omega) (by omega))).symm
-      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · intro a c d _ _ _ _ _ _
-        exact h.row a c d (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
-      · intro a b c _ _ _ _ _ _
-        exact h.col a b c (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
-      · intro a b c d _ _ _ _
-        exact h.anti a b c d (by omega) (by omega) (by omega) (by omega)
-      · intro a b c d _ _ _ _
-        exact h.anti2 a b c d (by omega) (by omega) (by omega) (by omega)
-      · intro a b c _ _ _ _
-        rw [hT _ _ _ (by omega) (by omega)]
-        exact h.e1 a b c (by omega) (by omega) (by omega) (by omega)
-      · intro a b c _ _ _ _ _ _
-        rw [hT _ _ _ (by omega) (by omega)]
-        exact h.e2 a b c (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
-      · intro a b _ _ _
-        rw [hT _ _ _ (by omega) (by omega), hT _ _ _ (by omega) (by omega)]
-        exact h.e3 a b (by omega) (by omega) (by omega)
-      · intro a b _ _ _
-        rw [hT _ _ _ (by omega) (by omega)]
-        exact h.e4 a b (by omega) (by omega) (by omega)
-      · intro a b _ _ _
-        rw [hT _ _ _ (by omega) (by omega)]
-        exact h.e5 a b (by omega) (by omega) (by omega)
-      · intro a b _ _ _
-        rw [hT _ _ _ (by omega) (by omega)]
-        exact h.e4' a b (by omega) (by omega) (by omega)
-      · intro a b _ _ _
-        rw [hT _ _ _ (by omega) (by omega)]
-        exact h.e5' a b (by omega) (by omega) (by omega)
-    obtain ⟨l, lam, mu, hlam, hmu, hstd⟩ := ih (lo + 1) (hi - 1) (by omega) (by omega) hrel
-      (by
-        intro x hx hx'
-        obtain ⟨y, hy, hy', hxy⟩ := hrow x (by omega) (by omega)
-        refine ⟨y, ?_, ?_, hxy⟩
-        · by_contra hh
-          have : y = lo := by omega
-          rw [this, hC x (by omega) (by omega) (by omega)] at hxy
-          exact hxy rfl
-        · by_contra hh
-          have : y = r := by omega
-          rw [this, hC' x (by omega) (by omega) (by omega)] at hxy
-          exact hxy rfl)
-      (by
-        intro y hy hy'
-        obtain ⟨x, hx, hx', hxy⟩ := hcol y (by omega) (by omega)
-        refine ⟨x, ?_, ?_, hxy⟩
-        · by_contra hh
-          have : x = lo := by omega
-          rw [this, hR y (by omega) (by omega) (by omega)] at hxy
-          exact hxy rfl
-        · by_contra hh
-          have : x = r := by omega
-          rw [this, hR' y (by omega) (by omega) (by omega)] at hxy
-          exact hxy rfl)
-    have hext : ∀ (l' : ℕ) (lam' mu' : F), Std (lo + 1) (hi - 1) l' lam' mu' k → k r r = lam' + mu' →
-        k lo r * k r lo = -(lam' * mu') → lam' ≠ 0 ∧ mu' ≠ 0 ∧ Std lo hi (l' + 1) lam' mu' k := by
-      intro l' lam' mu' hs ht hc
-      have hne : lam' * mu' ≠ 0 := by
-        intro h0
-        rw [h0, neg_zero] at hc
-        exact mul_ne_zero hkp hkr hc
-      refine ⟨left_ne_zero_of_mul hne, right_ne_zero_of_mul hne, ?_⟩
-      apply std_extend (by omega) hs h00
-      · intro y _ _; exact hR y (by omega) (by omega) (by omega)
-      · intro y _ _; exact hC y (by omega) (by omega) (by omega)
-      · intro y _ _; rw [← hrL]; exact hR' y (by omega) (by omega) (by omega)
-      · intro y _ _; rw [← hrL]; exact hC' y (by omega) (by omega) (by omega)
-      · rw [← hrL]; exact ht
-      · rw [← hrL]; exact hc
-    have hT3 : ∀ x, lo < x → x < r → k r lo * k lo r + k x x * k r r = T k lo r x x := by
-      intro x hx hx'
-      have e := h.e3 x r (by omega) hx' hr'
-      rw [T_single k lo x r r lo le_rfl hx] at e
-      · exact e
-      · intro i hi1 hi2 hi3
-        rw [hR' i (by omega) (by omega) (by omega), zero_mul]
-    rcases Nat.eq_or_lt_of_le (show lo + 2 ≤ hi by omega) with hsz | hsz
-    · -- empty inner block
-      obtain ⟨s, hs⟩ := hF (k r r ^ 2 + 4 * (k lo r * k r lo))
-      obtain ⟨a1, a2, a3⟩ := hext 0 ((k r r + s) / 2) ((k r r - s) / 2)
-        ⟨by omega, fun x _ _ => by omega, fun x _ _ _ => by omega, fun x _ _ _ => by omega⟩
-        (by ring) (by field_simp; linear_combination hs)
-      exact ⟨_, _, _, a1, a2, a3⟩
-    rcases Nat.eq_zero_or_pos l with hl | hl
-    · -- scalar inner block
-      subst hl
-      have hd : ∀ x, lo < x → x < r → k x x = lam := by
-        intro x hx hx'
-        rw [hstd.diag x (by omega) (by omega), if_neg (by omega), if_pos (by omega)]
-      have e := hT3 (lo + 1) (by omega) (by omega)
-      rw [T_single k lo r (lo + 1) (lo + 1) (lo + 1) (by omega) (by omega),
-        hd (lo + 1) (by omega) (by omega)] at e
-      · obtain ⟨a1, a2, a3⟩ := hext 0 lam (k r r - lam)
-          ⟨by omega, fun x hx hx' => by rw [hd x (by omega) (by omega), if_neg (by omega), if_pos (by omega)],
-            fun x y _ _ _ _ _ _ _ => by omega, fun x y a b c d e f => hstd.off x y a b c d e (by omega)⟩
-          (by ring) (by linear_combination e)
-        exact ⟨_, _, _, a1, a2, a3⟩
-      · intro i hi1 hi2 hi3
-        by_cases hi4 : i = lo
-        · rw [hi4, hC (lo + 1) (by omega) (by omega) (by omega), zero_mul]
-        · rw [hstd.off (lo + 1) i (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), zero_mul]
-    · -- the inner block already has an outer layer
-      have hle' := hstd.le
-      have hx0 : k (lo + 1) (lo + 1) = 0 := by
-        rw [hstd.diag _ (by omega) (by omega), if_pos (by omega)]
-      have hxx := hstd.prod (lo + 1) (hi - 2) (by omega) (by omega) (by omega) (by omega) (by omega)
-        (by omega) (by omega)
-      have hx1 : k (hi - 2) (hi - 2) = lam + mu := by
-        rw [hstd.diag _ (by omega) (by omega), if_neg (by omega), if_neg (by omega)]
-      have hz : ∀ i, lo ≤ i → i < r → i ≠ hi - 2 → k (lo + 1) i = 0 := by
-        intro i hi1 hi2 hi3
-        by_cases hi4 : i = lo
-        · rw [hi4, hC (lo + 1) (by omega) (by omega) (by omega)]
-        by_cases hi5 : i = lo + 1
-        · rw [hi5, hx0]
-        · exact hstd.off (lo + 1) i (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
-      have e := hT3 (lo + 1) (by omega) (by omega)
-      rw [T_single k lo r (lo + 1) (lo + 1) (hi - 2) (by omega) (by omega), hxx, hx0] at e
-      · have e2 := h.e2 r (lo + 1) (hi - 2) hr hr' (by omega) (by omega) (by omega) (by omega)
-          (by omega) (by omega) (by omega)
-        rw [hC' (lo + 1) (by omega) (by omega) (by omega), if_neg (by omega), if_pos (by omega),
-          T_single k lo r (lo + 1) (hi - 2) (hi - 2) (by omega) (by omega), hx1] at e2
-        · have hne : k (lo + 1) (hi - 2) ≠ 0 := by
-            intro h0
-            rw [h0, zero_mul] at hxx
-            exact mul_ne_zero hlam hmu (by linear_combination hxx)
-          have e3 : ((q - q⁻¹) * k (lo + 1) (hi - 2)) * (k r r - (lam + mu)) = 0 := by
-            linear_combination -e2
-          have ht := sub_eq_zero.1 ((mul_eq_zero.1 e3).resolve_left (mul_ne_zero hw hne))
-          obtain ⟨a1, a2, a3⟩ := hext l lam mu hstd ht (by linear_combination e)
-          exact ⟨_, _, _, a1, a2, a3⟩
-        · intro i hi1 hi2 hi3
-          rw [hz i hi1 hi2 hi3, zero_mul]
-      · intro i hi1 hi2 hi3
-        rw [hz i hi1 hi2 hi3, zero_mul]
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+  intro a b ham hab h1
+  rcases lt_trichotomy b a.rev with h | h | h
+  · exfalso
+    by_cases hu : ∀ c, c ≠ a.rev → K a.rev c = 0
+    · exact absurd (f_pos hq0 hq H hd hab h1 hu).2 (not_lt.mpr h.le)
+    · push Not at hu
+      obtain ⟨e, he, h2⟩ := hu
+      rcases lt_or_gt_of_ne he with hl | hl
+      · have h3 := f_sym hq0 hq H hd he.symm h2
+        rcases lt_trichotomy e a with h4 | h4 | h4
+        · have := ih e (by rw [← ham]; exact h4) e a.rev rfl hl h3
+          exact h4.ne (Fin.rev_injective this).symm
+        · subst h4
+          exact h.ne (f_row hq0 hq H hab.ne' hl.ne' h1 h3)
+        · exact absurd (f_nest hq0 hq H hd hab hl h4 h1 h3) (not_lt.mpr h.le)
+      · exact absurd (f_nest hq0 hq H hd hab hl (hab.trans h) h1 h2) (not_lt.mpr (h.trans hl).le)
+  · exact h
+  · exfalso
+    have hlt : b.rev < a := by
+      rw [Fin.lt_def, Fin.val_rev] at *
+      omega
+    obtain ⟨b', hb', h2⟩ := f_down hq0 hq H hd hlt ⟨b, hab, h1⟩
+    have := ih b.rev (by rw [← ham]; exact hlt) b.rev b' rfl hb' h2
+    rw [Fin.rev_rev] at this
+    subst this
+    have := f_row hq0 hq H hb'.ne hab.ne (f_sym hq0 hq H hd hb'.ne h2) (f_sym hq0 hq H hd hab.ne h1)
+    exact hlt.ne this
 
-section Converse
-variable {k : ℕ → ℕ → F} {N l : ℕ} {lam mu : F}
+lemma forward {F : Type} [Field F] [CharZero F] (hsq : ∀ a : F, IsSquare a) {q : F} {n : ℕ}
+    {K : Matrix (Fin (n + 1)) (Fin (n + 1)) F}
+    (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1) (H : ∀ i j a b, EqE q K i j a b) (hd : K.det ≠ 0) :
+    ∃ (l : ℕ) (lam mu : F) (z : Fin (n + 1) → F), 2 * l ≤ n + 1 ∧ lam ≠ 0 ∧ mu ≠ 0 ∧
+      (∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) ∧ K = kMatrix l lam mu z := by
+  obtain ⟨l, hlN, hl⟩ := initseg (fun a => ∃ b, a < b ∧ K a b ≠ 0) (fun u a h => f_down hq0 hq H hd h)
+  have hrev := fun a b => f_rev hq0 hq H hd _ a b rfl
+  have low : ∀ a : Fin (n + 1), (a : ℕ) < l → a < a.rev ∧ K a a.rev ≠ 0 ∧ K a.rev a ≠ 0 ∧ K a a = 0 := by
+    intro a ha
+    obtain ⟨b, hab, h1⟩ := (hl a).mpr ha
+    have := hrev a b hab h1
+    subst this
+    exact ⟨hab, h1, f_sym hq0 hq H hd hab.ne h1, (f_min hq0 hq H hab.ne' h1).1 hab⟩
+  have h2l : 2 * l ≤ n + 1 := by
+    rcases Nat.eq_zero_or_pos l with h | h
+    · omega
+    · have := (low ⟨l - 1, by omega⟩ (by simp only; omega)).1
+      rw [Fin.lt_def, Fin.val_rev] at this
+      simp only at this
+      omega
+  have off : ∀ a b, a ≠ b → K a b ≠ 0 → b = a.rev ∧ ((a : ℕ) < l ∨ (b : ℕ) < l) := by
+    intro a b hab h
+    rcases lt_or_gt_of_ne hab with h1 | h1
+    · exact ⟨hrev a b h1 h, Or.inl ((hl a).mp ⟨b, h1, h⟩)⟩
+    · have h2 := f_sym hq0 hq H hd hab h
+      have h3 := hrev b a h1 h2
+      exact ⟨by rw [h3, Fin.rev_rev], Or.inr ((hl b).mp ⟨a, h1, h2⟩)⟩
+  have mid : ∀ u : Fin (n + 1), l ≤ u → (u : ℕ) + l < n + 1 → ∀ c, c ≠ u → K u c = 0 := by
+    intro u h1 h2 c hc
+    by_contra h
+    obtain ⟨h3, h4⟩ := off u c hc.symm h
+    subst h3
+    rw [Fin.val_rev] at h4
+    omega
+  have rowu : ∀ a : Fin (n + 1), (a : ℕ) < l → ∀ c, c ≠ a.rev → c ≠ a → K a.rev c = 0 := by
+    intro a ha
+    obtain ⟨h1, h2, h3, h4⟩ := low a ha
+    exact f_row0 hq0 hq H h1.ne h3
+  have rowl : ∀ a : Fin (n + 1), (a : ℕ) < l → ∀ c, c ≠ a → c ≠ a.rev → K a c = 0 := by
+    intro a ha
+    obtain ⟨h1, h2, h3, h4⟩ := low a ha
+    exact f_row0 hq0 hq H h1.ne' h2
+  have midmid : ∀ u v : Fin (n + 1), l ≤ u → (u : ℕ) + l < n + 1 → l ≤ v → (v : ℕ) + l < n + 1 → u < v →
+      K u u = K v v := by
+    intro u v h1 h2 h3 h4 huv
+    have e := f_B hq0 hq H huv
+    rw [T_un (mid u h1 h2), T_un (mid v h3 h4), if_pos huv, if_neg (not_lt.mpr huv.le), zero_add] at e
+    exact mul_right_cancel₀ (f_diag hd (mid u h1 h2)) e
+  have midup : ∀ a u : Fin (n + 1), (a : ℕ) < l → l ≤ u → (u : ℕ) + l < n + 1 →
+      K u u * K u u = K a a.rev * K a.rev a + K u u * K a.rev a.rev := by
+    intro a u ha h1 h2
+    have hu : u < a.rev := by rw [Fin.lt_def, Fin.val_rev]; omega
+    have hau : a < u := by rw [Fin.lt_def]; omega
+    have e := f_B hq0 hq H hu
+    rw [T_un (mid u h1 h2), T_eq K u a.rev a.rev a (rowu a ha), if_pos hu, if_neg (not_lt.mpr hu.le),
+      if_pos ⟨hau, (low a ha).1.ne⟩] at e
+    linear_combination e
+  have pp : ∀ a c : Fin (n + 1), (a : ℕ) < l → (c : ℕ) < l → a < c →
+      K c c.rev * K c.rev c = K a a.rev * K a.rev a := by
+    intro a c ha hc hac
+    have h1 := (low c hc).1
+    have h2 : c.rev < a.rev := Fin.rev_lt_rev.mpr hac
+    have e := f_B hq0 hq H (h1.trans h2)
+    rw [T_eq K a.rev c c c.rev (rowl c hc), T_eq K c a.rev a.rev a (rowu a ha), (low c hc).2.2.2,
+      if_pos (h1.trans h2), if_neg (not_lt.mpr (h1.trans h2).le), if_pos ⟨h2, h1.ne'⟩,
+      if_pos ⟨hac, (low a ha).1.ne⟩] at e
+    simp only [mul_zero, ite_self, zero_add, add_zero] at e
+    linear_combination e
+  have dd : ∀ a c : Fin (n + 1), (a : ℕ) < l → (c : ℕ) < l → a < c → K c.rev c.rev = K a.rev a.rev := by
+    intro a c ha hc hac
+    have h1 := (low c hc).1
+    have h2 : c.rev < a.rev := Fin.rev_lt_rev.mpr hac
+    have h3 := h1.trans h2
+    have e := f_A (q := q) H h3.ne h2.ne' h1.ne
+    rw [T_eq K a.rev c c.rev c.rev (rowl c hc), (low c hc).2.2.2, rowl c hc a.rev h3.ne' h2.ne'] at e
+    have h4 := lt_asymm h2
+    simp only [h3, h2, h4, h1.ne', ne_eq, not_false_eq_true, and_self, if_true, if_false, zero_mul, mul_zero,
+      zero_add, add_zero] at e
+    have e2 := mul_left_cancel₀ (h_ne hq0 hq) e
+    exact (mul_left_cancel₀ (low c hc).2.1 (by linear_combination e2)).symm
+  have key : ∃ lam mu : F, lam ≠ 0 ∧ mu ≠ 0 ∧ (∀ a : Fin (n + 1), (a : ℕ) < l →
+      K a a.rev * K a.rev a = -(lam * mu) ∧ K a.rev a.rev = lam + mu) ∧
+      ∀ u : Fin (n + 1), l ≤ u → (u : ℕ) + l < n + 1 → K u u = lam := by
+    rcases Nat.eq_zero_or_pos l with h0 | h0
+    · refine ⟨K 0 0, 1, f_diag hd (mid 0 (by simp [h0]) (by simp [h0])), one_ne_zero,
+        fun a ha => by omega, fun u h1 h2 => ?_⟩
+      rcases eq_or_ne u 0 with h | h
+      · rw [h]
+      · exact (midmid 0 u (by simp [h0]) (by simp [h0]) h1 h2 (Fin.pos_iff_ne_zero.mpr h)).symm
+    · have hz0 : ((0 : Fin (n + 1)) : ℕ) < l := h0
+      have hp := low 0 hz0
+      have hpp := mul_ne_zero hp.2.1 hp.2.2.1
+      have all : ∀ a : Fin (n + 1), (a : ℕ) < l →
+          K a a.rev * K a.rev a = K 0 (Fin.rev 0) * K (Fin.rev 0) 0 ∧
+          K a.rev a.rev = K (Fin.rev 0) (Fin.rev 0) := by
+        intro a ha
+        rcases eq_or_ne a 0 with h | h
+        · subst h; exact ⟨rfl, rfl⟩
+        · exact ⟨pp 0 a hz0 ha (Fin.pos_iff_ne_zero.mpr h), dd 0 a hz0 ha (Fin.pos_iff_ne_zero.mpr h)⟩
+      generalize K 0 (Fin.rev 0) * K (Fin.rev 0) 0 = p at all hpp
+      generalize K (Fin.rev 0) (Fin.rev 0) = d at all
+      rcases Nat.lt_or_ge (2 * l) (n + 1) with h3 | h3
+      · let u : Fin (n + 1) := ⟨l, by omega⟩
+        have hu1 : l ≤ (u : ℕ) := le_rfl
+        have hu2 : (u : ℕ) + l < n + 1 := by simp only [u]; omega
+        have hud := f_diag hd (mid u hu1 hu2)
+        have e := midup 0 u hz0 hu1 hu2
+        rw [(all 0 hz0).1, (all 0 hz0).2] at e
+        refine ⟨K u u, -p / K u u, hud, div_ne_zero (neg_ne_zero.mpr hpp) hud, fun a ha => ?_, ?_⟩
+        · rw [(all a ha).1, (all a ha).2]
+          constructor
+          · field_simp
+          · field_simp
+            linear_combination -e
+        · intro v h1 h2
+          rcases lt_trichotomy u v with h | h | h
+          · exact (midmid u v hu1 hu2 h1 h2 h).symm
+          · rw [h]
+          · exact midmid v u h1 h2 hu1 hu2 h
+      · obtain ⟨r, hr⟩ := hsq (d ^ 2 + 4 * p)
+        have h2 : (2 : F) ≠ 0 := two_ne_zero
+        have e1 : (d + r) / 2 * ((d - r) / 2) = -p := by
+          field_simp
+          linear_combination hr
+        have e3 : (d + r) / 2 * ((d - r) / 2) ≠ 0 := by rw [e1]; exact neg_ne_zero.mpr hpp
+        refine ⟨(d + r) / 2, (d - r) / 2, left_ne_zero_of_mul e3, right_ne_zero_of_mul e3,
+          fun a ha => ?_, fun u h1 h2 => by omega⟩
+        rw [(all a ha).1, (all a ha).2, e1]
+        constructor
+        · ring
+        · field_simp; ring
+  obtain ⟨lam, mu, hlam, hmu, hval, hmid⟩ := key
+  refine ⟨l, lam, mu, fun b => K b.rev b, h2l, hlam, hmu, fun a ha => ?_, ?_⟩
+  · simp only [Fin.rev_rev]
+    rw [mul_comm]
+    exact (hval a ha).1
+  · ext a b
+    unfold kMatrix
+    by_cases hab : a = b
+    · subst hab
+      rw [if_pos rfl]
+      split_ifs with h1 h2
+      · exact (low a h1).2.2.2
+      · exact hmid a (not_lt.mp h1) h2
+      · have h3 : (a.rev : ℕ) < l := by rw [Fin.val_rev]; omega
+        have := (hval a.rev h3).2
+        rwa [Fin.rev_rev] at this
+    · rw [if_neg hab]
+      split_ifs with h
+      · show K a b = K b.rev b
+        rw [← h.1]
+      · by_contra hne
+        obtain ⟨h3, h4⟩ := off a b hab hne
+        apply h
+        refine ⟨by rw [h3, Fin.rev_rev], ?_⟩
+        rcases h4 with h4 | h4
+        · right; rw [h3, Fin.val_rev]; omega
+        · left; exact h4
 
-lemma Std.T_eq (h : Std 0 N l lam mu k) (m x x' y : ℕ) (hx : x + x' + 1 = N) (hm : m ≤ N) (hxx : x ≠ x') :
-    T k 0 m x y = (if x < m then k x x * k x y else 0) + (if x' < m then k x x' * k x' y else 0) := by
-  have hz : ∀ i, i < m → i ≠ x → i ≠ x' → k x i * k i y = 0 := by
-    intro i h1 h2 h3
-    rw [h.off x i (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), zero_mul]
-  split_ifs with h1 h2 h2
-  · exact T_two k 0 m x y x x' (by omega) h1 (by omega) h2 hxx (fun i _ hi => hz i hi)
-  · rw [add_zero]
-    exact T_single k 0 m x y x (by omega) h1 (fun i _ hi hi' => hz i hi hi' (by omega))
-  · rw [zero_add]
-    exact T_single k 0 m x y x' (by omega) h2 (fun i _ hi hi' => hz i hi (by omega) hi')
-  · rw [add_zero]
-    exact T_zero k 0 m x y (fun i _ hi => hz i hi (by omega) (by omega))
+section bwd
+variable {F : Type} [Field F] {n l : ℕ} {lam mu : F} {z : Fin (n + 1) → F}
 
-lemma Std.T_eq' (h : Std 0 N l lam mu k) (m x y : ℕ) (hx : x + x + 1 = N) (hm : m ≤ N) :
-    T k 0 m x y = (if x < m then k x x * k x y else 0) := by
-  have hz : ∀ i, i < m → i ≠ x → k x i * k i y = 0 := by
-    intro i h1 h2
-    rw [h.off x i (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), zero_mul]
-  split_ifs with h1
-  · exact T_single k 0 m x y x (by omega) h1 (fun i _ hi hi' => hz i hi hi')
-  · exact T_zero k 0 m x y (fun i _ hi => hz i hi (by omega))
+lemma k_off {a b : Fin (n + 1)} (h1 : a ≠ b) (h2 : b ≠ a.rev) : kMatrix l lam mu z a b = 0 := by
+  unfold kMatrix
+  rw [if_neg h1, if_neg]
+  rintro ⟨h, _⟩
+  exact h2 (by rw [h, Fin.rev_rev])
 
-/-- Off the diagonal and the outer antidiagonal the entries vanish. -/
-lemma Std.zero (h : Std 0 N l lam mu k) {x y : ℕ} (hx : x < N) (hy : y < N) (hxy : x ≠ y)
-    (h1 : x + y + 1 ≠ N) : k x y = 0 :=
-  h.off x y (by omega) hx (by omega) hy hxy (by omega)
+lemma k_low {a : Fin (n + 1)} (h : (a : ℕ) < l) : kMatrix l lam mu z a a = 0 := by
+  simp [kMatrix, h]
 
-lemma Std.zero' (h : Std 0 N l lam mu k) {x y : ℕ} (hx : x < N) (hy : y < N) (hxy : x ≠ y)
-    (h1 : l ≤ y) (h2 : y + l < N) : k x y = 0 :=
-  h.off x y (by omega) hx (by omega) hy hxy (by omega)
+lemma k_mid {a : Fin (n + 1)} (h : l ≤ (a : ℕ)) (h2 : (a : ℕ) + l < n + 1) :
+    kMatrix l lam mu z a a = lam := by
+  simp [kMatrix, not_lt.mpr h, h2]
 
-lemma Std.d0 (h : Std 0 N l lam mu k) {x : ℕ} (hx : x < l) : k x x = 0 := by
-  have := h.le
-  rw [h.diag x (by omega) (by omega), if_pos (by omega)]
+lemma k_up {a : Fin (n + 1)} (h : l ≤ (a : ℕ)) (h2 : n + 1 ≤ (a : ℕ) + l) :
+    kMatrix l lam mu z a a = lam + mu := by
+  simp [kMatrix, not_lt.mpr h, not_lt.mpr h2]
 
-lemma Std.d1 (h : Std 0 N l lam mu k) {x : ℕ} (hx : l ≤ x) (hx' : x + l < N) : k x x = lam := by
-  rw [h.diag x (by omega) (by omega), if_neg (by omega), if_pos (by omega)]
-
-lemma Std.d2 (h : Std 0 N l lam mu k) {x : ℕ} (hx : x < N) (hx' : N ≤ x + l) : k x x = lam + mu := by
-  have := h.le
-  rw [h.diag x (by omega) (by omega), if_neg (by omega), if_neg (by omega)]
-
-lemma rel_of_std (q : F) (h : Std 0 N l lam mu k) : Rel q k 0 N := by
-  have hle := h.le
-  have hT : ∀ m x y, x < N → m ≤ N → T k 0 m x y = (if x < m then k x x * k x y else 0) +
-      (if N - 1 - x < m ∧ x ≠ N - 1 - x then k x (N - 1 - x) * k (N - 1 - x) y else 0) := by
-    intro m x y hx hm
-    by_cases hxx : x = N - 1 - x
-    · rw [h.T_eq' m x y (by omega) hm, if_neg (show ¬(N - 1 - x < m ∧ x ≠ N - 1 - x) by omega), add_zero]
-    · rw [h.T_eq m x (N - 1 - x) y (by omega) hm hxx]
-      congr 1
-      split_ifs <;> first | rfl | (exfalso; omega)
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro a c d _ ha _ hc _ hd hac had hcd
-    by_cases h1 : a + c + 1 = N
-    · rw [h.zero ha hd had (by omega), mul_zero]
-    · rw [h.zero ha hc hac h1, zero_mul]
-  · intro a b c _ ha _ hb _ hc hac hbc hab
-    by_cases h1 : a + c + 1 = N
-    · rw [h.zero hb hc hbc (by omega), mul_zero]
-    · rw [h.zero ha hc hac h1, zero_mul]
-  · intro a b c d _ hb _ hc hab hdc had hbc hbd
-    by_cases h1 : a + d + 1 = N
-    · rw [h.zero hb hc hbc (by omega), mul_zero]
-    · rw [h.zero (by omega) (by omega) had h1, zero_mul]
-  · intro a b c d _ ha _ hd hab hdc had hbc hbd
-    by_cases h1 : a + d + 1 = N
-    · rw [h.zero (by omega) (by omega) hbc (by omega), mul_zero]
-    · rw [h.zero (by omega) (by omega) had h1, zero_mul]
-  · intro a b c _ ha _ hc hh
-    have h1 : k a b * k b c = 0 := by
-      by_cases h1 : a + b + 1 = N
-      · rw [h.zero (by omega) hc (by omega) (by omega), mul_zero]
-      · rw [h.zero ha (by omega) (by omega) h1, zero_mul]
-    have h2 : T k 0 b a c = 0 := by
-      rw [hT b a c ha (by omega)]
-      by_cases h3 : a + c + 1 = N
-      · by_cases h4 : a < l
-        · rw [h.d0 h4, if_neg (show ¬(N - 1 - a < b ∧ a ≠ N - 1 - a) by omega)]; simp
-        · rcases Nat.lt_or_ge (a + l) N with h5 | h5
-          · rw [h.zero' (x := a) (y := c) ha hc (by omega) (by omega) (by omega),
-              h.zero' (x := a) (y := N - 1 - a) ha (by omega) (by omega) (by omega) (by omega)]
-            simp
-          · have : N - 1 - a = c := by omega
-            rw [this, h.d0 (show c < l by omega), if_neg (by omega)]; simp
-      · rw [h.zero ha hc (by omega) h3]
-        by_cases h4 : N - 1 - a = c
-        · omega
-        · rw [h.zero (x := N - 1 - a) (by omega) hc h4 (by omega)]; simp
-    rw [h1, h2]; ring
-  · intro a b c _ ha _ hb _ hc hab hac hbc
-    have h1 : k b a * k a c = 0 := by
-      by_cases h1 : b + a + 1 = N
-      · rw [h.zero ha hc hac (by omega), mul_zero]
-      · rw [h.zero hb ha (by omega) h1, zero_mul]
-    have h2 : T k 0 a b c + ((if a < b then 1 else 0) - (if c < a then 1 else 0)) * (k a a * k b c) = 0 := by
-      rw [hT a b c hb (by omega)]
-      by_cases h3 : b + c + 1 = N
-      · have h6 : N - 1 - b = c := by omega
-        rw [h6]
-        by_cases h4 : l ≤ c ∧ c + l < N
-        · rw [h.zero' hb hc hbc h4.1 h4.2]; simp
-        rcases Nat.lt_or_ge b c with h5 | h5
-        · rw [h.d0 (show b < l by omega), h.d2 (show c < N by omega) (by omega)]
-          rcases Nat.lt_or_ge a b with h7 | h7
-          · rw [h.d0 (show a < l by omega), if_neg (show ¬ (c < a ∧ b ≠ c) by omega)]; simp
-          · rcases Nat.lt_or_ge a c with h8 | h8
-            · rw [if_neg (show ¬ (c < a ∧ b ≠ c) by omega), if_neg (show ¬ a < b by omega),
-                if_neg (show ¬ c < a by omega)]; simp
-            · rw [if_pos (show c < a ∧ b ≠ c by omega), if_neg (show ¬ a < b by omega),
-                if_pos (show c < a by omega), h.d2 ha (by omega)]
-              split_ifs <;> ring
-        · rw [h.d0 (show c < l by omega), h.d2 hb (by omega)]
-          rcases Nat.lt_or_ge a c with h7 | h7
-          · rw [h.d0 (show a < l by omega), if_neg (show ¬ b < a by omega)]; simp
-          · rcases Nat.lt_or_ge a b with h8 | h8
-            · rw [if_pos h8, if_neg (show ¬ b < a by omega), if_pos (show c < a by omega)]; simp
-            · rw [if_neg (show ¬ a < b by omega), if_pos (show b < a by omega),
-                if_pos (show c < a by omega), h.d2 ha (by omega)]
-              simp
-      · rw [h.zero hb hc hbc h3]
-        by_cases h4 : N - 1 - b = c
-        · omega
-        · rw [h.zero (x := N - 1 - b) (by omega) hc h4 (by omega)]; simp
-    rw [h1]
-    linear_combination (q - q⁻¹) * h2
-  · intro a b _ hab hb
-    rw [hT a b b hb (by omega), hT b a a (by omega) (by omega), if_neg (show ¬ b < a by omega), if_pos hab,
-      zero_add]
-    have hpr : ∀ x, x < N → x ≠ N - 1 - x → (x < l ∨ N ≤ x + l) →
-        k x (N - 1 - x) * k (N - 1 - x) x = -(lam * mu) := by
-      intro x hx h1 h2
-      exact h.prod x (N - 1 - x) (by omega) hx (by omega) (by omega) h1 (by omega) (by omega)
-    have hpz : ∀ x, x < N → l ≤ x → x + l < N → x ≠ N - 1 - x → k x (N - 1 - x) = 0 := by
-      intro x hx h1 h2 h3
-      exact h.zero' hx (by omega) h3 (by omega) (by omega)
-    rcases Nat.lt_or_ge a l with h1 | h1
-    · rw [h.d0 h1]
-      by_cases h3 : N - 1 - a < b
-      · rw [if_pos (show N - 1 - b < a ∧ b ≠ N - 1 - b by omega), if_pos (show N - 1 - a < b ∧ a ≠ N - 1 - a by omega),
-          hpr b hb (by omega) (by omega), hpr a (by omega) (by omega) (by omega)]
-        ring
-      · rw [if_neg (show ¬(N - 1 - b < a ∧ b ≠ N - 1 - b) by omega),
-          if_neg (show ¬(N - 1 - a < b ∧ a ≠ N - 1 - a) by omega)]
-        ring
-    · rcases Nat.lt_or_ge (a + l) N with h2 | h2
-      · rw [h.d1 h1 h2]
-        have h4 : (if N - 1 - a < b ∧ a ≠ N - 1 - a then k a (N - 1 - a) * k (N - 1 - a) a else 0) = 0 := by
-          split_ifs with h5
-          · rw [hpz a (by omega) h1 h2 h5.2, zero_mul]
-          · rfl
-        rw [h4]
-        rcases Nat.lt_or_ge (b + l) N with h3 | h3
-        · rw [h.d1 (by omega) h3]
-          have h4 : (if N - 1 - b < a ∧ b ≠ N - 1 - b then k b (N - 1 - b) * k (N - 1 - b) b else 0) = 0 := by
-            split_ifs with h5
-            · rw [hpz b (by omega) (by omega) h3 h5.2, zero_mul]
-            · rfl
-          rw [h4]; ring
-        · rw [h.d2 hb h3, if_pos (show N - 1 - b < a ∧ b ≠ N - 1 - b by omega), hpr b hb (by omega) (by omega)]
-          ring
-      · rw [h.d2 (by omega) h2, h.d2 hb (by omega), if_pos (show N - 1 - b < a ∧ b ≠ N - 1 - b by omega),
-          if_pos (show N - 1 - a < b ∧ a ≠ N - 1 - a by omega), hpr b hb (by omega) (by omega),
-          hpr a (by omega) (by omega) (by omega)]
-        ring
-  · intro a c _ hac hc
-    have h1 : k a a * k a c = 0 := by
-      by_cases h1 : a + c + 1 = N
-      · rcases Nat.lt_or_ge a l with h2 | h2
-        · rw [h.d0 h2, zero_mul]
-        · rw [h.zero' (x := a) (y := c) (by omega) hc (by omega) (by omega) (by omega), mul_zero]
-      · rw [h.zero (by omega) hc (by omega) h1, mul_zero]
-    rw [hT a a c (by omega) (by omega), h1, if_neg (lt_irrefl a)]
-    split_ifs with h2
-    · rw [h.zero (x := N - 1 - a) (by omega) hc (by omega) (by omega)]; ring
-    · ring
-  · intro a c _ hca ha
-    rw [hT a a c (by omega) (by omega), if_neg (lt_irrefl a)]
-    split_ifs with h2
-    · by_cases h3 : N - 1 - a = c
-      · rw [h3]
-        rcases Nat.lt_or_ge c l with h4 | h4
-        · rw [h.d0 h4]; ring
-        · rw [h.zero' (x := a) (y := c) (by omega) (by omega) (by omega) (by omega) (by omega)]; ring
-      · rw [h.zero (x := N - 1 - a) (by omega) (by omega) h3 (by omega)]; ring
-    · ring
-  · intro a b _ hab hb
-    have h1 : k b a * k a a = 0 := by
-      by_cases h1 : b + a + 1 = N
-      · rcases Nat.lt_or_ge a l with h2 | h2
-        · rw [h.d0 h2, mul_zero]
-        · rw [h.zero' (x := b) (y := a) (by omega) (by omega) (by omega) (by omega) (by omega), zero_mul]
-      · rw [h.zero hb (by omega) (by omega) h1, zero_mul]
-    rw [hT a b a (by omega) (by omega), h1, if_neg (show ¬ b < a by omega)]
-    split_ifs with h2
-    · by_cases h3 : N - 1 - b = a
-      · omega
-      · rw [h.zero (x := N - 1 - b) (by omega) (by omega) h3 (by omega)]; ring
-    · ring
-  · intro a b _ hba ha
-    rw [hT a b a (by omega) (by omega), if_pos hba]
-    have h1 : k b b * k b a = 0 := by
-      by_cases h1 : b + a + 1 = N
-      · rcases Nat.lt_or_ge b l with h2 | h2
-        · rw [h.d0 h2, zero_mul]
-        · rw [h.zero' (x := b) (y := a) (by omega) (by omega) (by omega) (by omega) (by omega), mul_zero]
-      · rw [h.zero (by omega) (by omega) (by omega) h1, mul_zero]
-    rw [h1]
-    split_ifs with h2
-    · by_cases h3 : N - 1 - b = a
-      · omega
-      · rw [h.zero (x := N - 1 - b) (by omega) (by omega) h3 (by omega)]; ring
-    · ring
-end Converse
-
-/-! The reflection equation in matrix form and its entries. -/
-
-section MatrixForm
-open OMA.S_arxiv_1807_02388_c2
-
-/-- The entries of a matrix as a function on pairs of natural numbers. -/
-def ent {N : ℕ} (K : Matrix (Fin N) (Fin N) F) (x y : ℕ) : F :=
-  if h : x < N ∧ y < N then K ⟨x, h.1⟩ ⟨y, h.2⟩ else 0
-
-lemma ent_val {N : ℕ} (K : Matrix (Fin N) (Fin N) F) (a b : Fin N) : ent K a b = K a b := by
-  unfold ent
-  rw [dif_pos ⟨a.2, b.2⟩]
-
-lemma T_ent {N : ℕ} (K : Matrix (Fin N) (Fin N) F) (m x y : Fin N) :
-    T (ent K) 0 m x y = ∑ e : Fin N, if e < m then K x e * K e y else 0 := by
-  have h1 : (∑ e : Fin N, if e < m then K x e * K e y else 0)
-      = ∑ e : Fin N, (fun i : ℕ => if i < (m : ℕ) then ent K x i * ent K i y else 0) (e : ℕ) := by
-    apply Finset.sum_congr rfl
-    intro e _
-    simp only [ent_val, Fin.lt_def]
-  rw [h1, Fin.sum_univ_eq_sum_range (fun i : ℕ => if i < (m : ℕ) then ent K x i * ent K i y else 0) N]
-  unfold T
-  rw [← Finset.sum_filter]
-  apply Finset.sum_congr _ (fun _ _ => rfl)
-  ext i
-  have := m.2
-  simp only [Finset.mem_Ico, Finset.mem_filter, Finset.mem_range]
+lemma k_midoff {a b : Fin (n + 1)} (h : l ≤ (a : ℕ)) (h2 : (a : ℕ) + l < n + 1) (hab : a ≠ b) :
+    kMatrix l lam mu z a b = 0 := by
+  unfold kMatrix
+  rw [if_neg hab, if_neg]
+  rintro ⟨h3, h4⟩
+  have := congrArg Fin.val h3
+  rw [Fin.val_rev] at this
   omega
 
-lemma r21_mul {N : ℕ} (q : F) (M : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (a b : Fin N) (c : Fin N × Fin N) :
-    ((rMatrix q N).submatrix Prod.swap Prod.swap * M) (a, b) c =
-      (if a = b then q else 1) * M (a, b) c + (if a < b then (q - q⁻¹) * M (b, a) c else 0) := by
-  rw [Matrix.mul_apply]
-  by_cases hab : a = b
-  · subst hab
-    rw [Finset.sum_eq_single (a, a)]
-    · simp [rMatrix]
-    · rintro ⟨x, y⟩ _ hne
-      have : ¬((a, a) = (y, x)) := by
-        rintro h; simp only [Prod.mk.injEq] at h; exact hne (by rw [h.1, ← h.2, h.1])
-      have h2 : ¬((a, a) = (x, y)) := fun h => hne h.symm
-      simp [rMatrix, this, h2]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [Finset.sum_eq_add_of_mem (a, b) (b, a) (Finset.mem_univ _) (Finset.mem_univ _)
-      (by intro h; simp only [Prod.mk.injEq] at h; exact hab h.1)]
-    · have h1 : ¬((b, a) = (a, b)) := by intro h; simp only [Prod.mk.injEq] at h; exact hab h.2
-      have h2 : ¬ b = a := fun h => hab h.symm
-      simp only [rMatrix, Matrix.submatrix_apply, Prod.swap_prod_mk, if_true, if_neg h2, if_neg hab,
-        true_and, h1, eq_self_iff_true, if_false]
-      split_ifs <;> ring
-    · rintro ⟨x, y⟩ _ ⟨h1, h2⟩
-      have h3 : ¬((b, a) = (y, x)) := by
-        rintro h; simp only [Prod.mk.injEq] at h; exact h1 (by rw [h.1, h.2])
-      have h4 : ¬((b, a) = (x, y)) := by
-        rintro h; exact h2 h.symm
-      simp [rMatrix, h3, h4]
+lemma k_z {b : Fin (n + 1)} (h : (b : ℕ) < l ∨ n + 1 ≤ (b : ℕ) + l) (h2 : 2 * l ≤ n + 1) :
+    kMatrix l lam mu z b.rev b = z b := by
+  unfold kMatrix
+  rw [if_neg, if_pos ⟨rfl, h⟩]
+  intro h3
+  have := congrArg Fin.val h3
+  rw [Fin.val_rev] at this
+  omega
 
-lemma mul_r {N : ℕ} (q : F) (M : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (p : Fin N × Fin N) (c d : Fin N) :
-    (M * rMatrix q N) p (c, d) =
-      (if c = d then q else 1) * M p (c, d) + (if c < d then (q - q⁻¹) * M p (d, c) else 0) := by
-  rw [Matrix.mul_apply]
-  by_cases hab : c = d
-  · subst hab
-    rw [Finset.sum_eq_single (c, c)]
-    · simp [rMatrix]; ring
-    · rintro ⟨x, y⟩ _ hne
-      simp [rMatrix, hne]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [Finset.sum_eq_add_of_mem (c, d) (d, c) (Finset.mem_univ _) (Finset.mem_univ _)
-      (by intro h; simp only [Prod.mk.injEq] at h; exact hab h.1)]
-    · have h1 : ¬((d, c) = (c, d)) := by intro h; simp only [Prod.mk.injEq] at h; exact hab h.2
-      simp only [rMatrix, Prod.swap_prod_mk, if_true, if_neg hab, h1, if_false, true_and]
-      split_ifs <;> ring
-    · rintro ⟨x, y⟩ _ ⟨h1, h2⟩
-      simp [rMatrix, h1, h2]
+lemma k_pp (h2 : 2 * l ≤ n + 1) (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu))
+    {a : Fin (n + 1)} (h : (a : ℕ) < l ∨ n + 1 ≤ (a : ℕ) + l) :
+    kMatrix l lam mu z a a.rev * kMatrix l lam mu z a.rev a = -(lam * mu) := by
+  have h3 : (a.rev : ℕ) < l ∨ n + 1 ≤ (a.rev : ℕ) + l := by rw [Fin.val_rev]; omega
+  have e := k_z (lam := lam) (mu := mu) (z := z) h3 h2
+  rw [Fin.rev_rev] at e
+  rw [k_z h h2, e]
+  rcases h with h | h
+  · rw [mul_comm]; exact hz a h
+  · have := hz a.rev (by rw [Fin.val_rev]; omega)
+    rwa [Fin.rev_rev] at this
 
-lemma mul_r21 {N : ℕ} (q : F) (M : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (p : Fin N × Fin N) (c d : Fin N) :
-    (M * (rMatrix q N).submatrix Prod.swap Prod.swap) p (c, d) =
-      (if c = d then q else 1) * M p (c, d) + (if d < c then (q - q⁻¹) * M p (d, c) else 0) := by
-  have h := mul_r q (M.submatrix id Prod.swap) p d c
-  have h2 : (M.submatrix id Prod.swap * rMatrix q N) p (d, c)
-      = (M * (rMatrix q N).submatrix Prod.swap Prod.swap) p (c, d) := by
-    rw [Matrix.mul_apply, Matrix.mul_apply]
-    exact Fintype.sum_equiv (Equiv.prodComm _ _) _ _ (fun x => by simp)
-  rw [← h2, h]
-  simp only [Matrix.submatrix_apply, id, Prod.swap_prod_mk, eq_comm]
+lemma k_T (m i a : Fin (n + 1)) : T (kMatrix l lam mu z) m i a =
+    (if i < m then kMatrix l lam mu z i i * kMatrix l lam mu z i a else 0) +
+    if i.rev < m ∧ i.rev ≠ i then kMatrix l lam mu z i i.rev * kMatrix l lam mu z i.rev a else 0 :=
+  T_eq _ m i a i.rev fun c h1 h2 => k_off h1.symm h2
 
-lemma yEntry {N : ℕ} (q : F) (K : Matrix (Fin N) (Fin N) F) (a b c d : Fin N) :
-    (Matrix.kronecker 1 K * rMatrix q N * Matrix.kronecker K 1 : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (a, b) (c, d) =
-      (if a = d then q else 1) * (K b d * K a c) + if a = d then (q - q⁻¹) * T (ent K) 0 a b c else 0 := by
-  rw [Matrix.mul_apply, Fintype.sum_prod_type]
-  simp only [mul_r, Matrix.kronecker, Matrix.kroneckerMap_apply, Matrix.one_apply, T_ent]
-  have h1 : ∀ x : Fin N, (∑ y : Fin N, ((if x = y then q else 1) * ((if a = x then (1 : F) else 0) * K b y) +
-      if x < y then (q - q⁻¹) * ((if a = y then (1 : F) else 0) * K b x) else 0) * (K x c * if y = d then 1 else 0))
-      = (if a = x then (if a = d then q else 1) * (K b d * K a c) else 0) +
-        (if a = d then (q - q⁻¹) * (if x < a then K b x * K x c else 0) else 0) := by
-    intro x
-    rw [Finset.sum_eq_single d]
-    · by_cases h1 : a = x
-      · subst h1
-        by_cases h2 : a = d
-        · subst h2; simp; try ring
-        · simp [h2]; try ring
-      · by_cases h2 : a = d
-        · subst h2
-          simp only [h1, if_true, if_false]
+lemma b_A (h2 : 2 * l ≤ n + 1) {m i a : Fin (n + 1)} (h3 : i ≠ m) (h4 : a ≠ m) (h5 : i ≠ a) :
+    T (kMatrix l lam mu z) m i a = ((if i < m then 1 else 0) + (if a < m then 1 else 0) - 1) *
+      (kMatrix l lam mu z m m * kMatrix l lam mu z i a) := by
+  rw [k_T]
+  by_cases ha : a = i.rev
+  · subst ha
+    rcases Nat.lt_or_ge (i : ℕ) l with h | h
+    · have hr : l ≤ (i.rev : ℕ) ∧ n + 1 ≤ (i.rev : ℕ) + l := by rw [Fin.val_rev]; omega
+      rw [k_low h, k_up hr.1 hr.2]
+      rcases Nat.lt_or_ge (m : ℕ) l with hm | hm
+      · rw [k_low hm, if_neg (c := i.rev < m ∧ _) (fun h => by have := Fin.lt_def.mp h.1; omega)]
+        simp
+      · rw [if_pos (c := i < m) (Fin.lt_def.mpr (by omega)), if_pos (c := i < m) (Fin.lt_def.mpr (by omega))]
+        by_cases h6 : i.rev < m
+        · have := Fin.lt_def.mp h6
+          rw [if_pos h6, if_pos ⟨h6, h5.symm⟩, k_up hm (by omega)]
+          ring
+        · rw [if_neg h6, if_neg (fun h => h6 h.1)]
+          ring
+    · rcases Nat.lt_or_ge ((i : ℕ) + l) (n + 1) with h6 | h6
+      · rw [k_midoff h h6 h5]
+        simp
+      · have hr : (i.rev : ℕ) < l := by rw [Fin.val_rev]; omega
+        rw [k_low hr, k_up h h6]
+        rcases Nat.lt_or_ge (m : ℕ) l with hm | hm
+        · rw [k_low hm, if_neg (c := i < m) (fun h => by have := Fin.lt_def.mp h; omega)]
+          simp
+        · rw [if_pos (c := i.rev < m) (Fin.lt_def.mpr (by omega))]
+          by_cases h7 : i < m
+          · have := Fin.lt_def.mp h7
+            rw [if_pos h7, if_pos h7, k_up hm (by omega)]
+            simp
+          · rw [if_neg h7, if_neg h7]
+            simp
+  · have h6 : a ≠ i.rev.rev := by rw [Fin.rev_rev]; exact h5.symm
+    rw [k_off h5 ha, k_off (fun h => ha h.symm) h6]
+    simp
+
+lemma b_C {i b : Fin (n + 1)} (h2 : 2 * l ≤ n + 1) (h : i ≠ b) : T (kMatrix l lam mu z) i i b =
+    if i < b then -(kMatrix l lam mu z i i * kMatrix l lam mu z i b) else 0 := by
+  rw [k_T, if_neg (lt_irrefl i), zero_add]
+  by_cases ha : b = i.rev
+  · subst ha
+    rcases Nat.lt_or_ge (i : ℕ) l with h1 | h1
+    · have hr : i < i.rev := by rw [Fin.lt_def, Fin.val_rev]; omega
+      rw [if_neg (fun h => lt_asymm h.1 hr), k_low h1]; simp
+    · rcases Nat.lt_or_ge ((i : ℕ) + l) (n + 1) with h6 | h6
+      · rw [k_midoff h1 h6 h]; simp
+      · have hr : (i.rev : ℕ) < l := by rw [Fin.val_rev]; omega
+        rw [if_neg (c := i < i.rev) (fun h => by have := Fin.lt_def.mp h; omega), k_low hr]; simp
+  · have h6 : b ≠ i.rev.rev := by rw [Fin.rev_rev]; exact h.symm
+    rw [k_off h ha, k_off (fun h => ha h.symm) h6]
+    simp
+
+lemma b_C' {i a : Fin (n + 1)} (h2 : 2 * l ≤ n + 1) (h : i ≠ a) : T (kMatrix l lam mu z) a i a =
+    if a < i then -(kMatrix l lam mu z a a * kMatrix l lam mu z i a) else 0 := by
+  rw [k_T]
+  by_cases ha : a = i.rev
+  · subst ha
+    rw [if_neg (c := i.rev < i.rev ∧ _) (fun h => lt_irrefl _ h.1), add_zero]
+    rcases Nat.lt_or_ge (i : ℕ) l with h1 | h1
+    · have hr : i < i.rev := by rw [Fin.lt_def, Fin.val_rev]; omega
+      rw [if_neg (c := i.rev < i) (lt_asymm hr), k_low h1]; simp
+    · rcases Nat.lt_or_ge ((i : ℕ) + l) (n + 1) with h6 | h6
+      · rw [k_midoff h1 h6 h]; simp
+      · have hr : (i.rev : ℕ) < l := by rw [Fin.val_rev]; omega
+        rw [if_neg (c := i < i.rev) (fun h => by have := Fin.lt_def.mp h; omega), k_low hr]; simp
+  · have h6 : a ≠ i.rev.rev := by rw [Fin.rev_rev]; exact h.symm
+    rw [k_off h ha, k_off (fun h => ha h.symm) h6]
+    simp
+
+lemma b_B (h2 : 2 * l ≤ n + 1) (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu))
+    {a b : Fin (n + 1)} (h : a < b) : T (kMatrix l lam mu z) b a a =
+      T (kMatrix l lam mu z) a b b + kMatrix l lam mu z b b * kMatrix l lam mu z a a := by
+  rw [k_T, k_T, if_pos h, if_neg (lt_asymm h)]
+  have hab := Fin.lt_def.mp h
+  have outer : ∀ c : Fin (n + 1), (c : ℕ) < l ∨ n + 1 ≤ (c : ℕ) + l → c.rev ≠ c := by
+    intro c hc h
+    have := congrArg Fin.val h
+    rw [Fin.val_rev] at this
+    omega
+  have hiff : (a.rev < b ↔ b.rev < a) := by
+    rw [Fin.lt_def, Fin.lt_def, Fin.val_rev, Fin.val_rev]; omega
+  have hmidz : ∀ c : Fin (n + 1), l ≤ (c : ℕ) → (c : ℕ) + l < n + 1 → ∀ m : Fin (n + 1),
+      (if c.rev < m ∧ c.rev ≠ c then kMatrix l lam mu z c c.rev * kMatrix l lam mu z c.rev c else 0) = 0 := by
+    intro c h3 h4 m
+    split_ifs with h5
+    · rw [k_midoff h3 h4 h5.2.symm, zero_mul]
+    · rfl
+  have hout : ∀ c : Fin (n + 1), ((c : ℕ) < l ∨ n + 1 ≤ (c : ℕ) + l) → ∀ m : Fin (n + 1),
+      (if c.rev < m ∧ c.rev ≠ c then kMatrix l lam mu z c c.rev * kMatrix l lam mu z c.rev c else 0) =
+        if c.rev < m then -(lam * mu) else 0 := by
+    intro c h3 m
+    rw [k_pp h2 hz h3]
+    simp [outer c h3]
+  rcases Nat.lt_or_ge (a : ℕ) l with a1 | a1
+  · rw [hout a (Or.inl a1), k_low a1]
+    by_cases hr : b.rev < a
+    · have hb : l ≤ (b : ℕ) ∧ n + 1 ≤ (b : ℕ) + l := by
+        rw [Fin.lt_def, Fin.val_rev] at hr; omega
+      rw [hout b (Or.inr hb.2), if_pos hr, if_pos (hiff.mpr hr)]; ring
+    · rw [if_neg (c := b.rev < a ∧ _) (fun h => hr h.1), if_neg (fun h => hr (hiff.mp h))]; ring
+  · rcases Nat.lt_or_ge ((a : ℕ) + l) (n + 1) with a2 | a2
+    · rw [hmidz a a1 a2, k_mid a1 a2]
+      rcases Nat.lt_or_ge ((b : ℕ) + l) (n + 1) with b2 | b2
+      · rw [hmidz b (by omega) b2, k_mid (by omega) b2]; ring
+      · rw [hout b (Or.inr b2), k_up (by omega) b2, if_pos]
+        · ring
+        · rw [Fin.lt_def, Fin.val_rev]; omega
+    · have hr : b.rev < a := by rw [Fin.lt_def, Fin.val_rev]; omega
+      rw [hout a (Or.inr a2), hout b (Or.inr (by omega)), k_up a1 a2, k_up (by omega) (by omega),
+        if_pos hr, if_pos (hiff.mpr hr)]
+      ring
+
+lemma b_0 {i m a : Fin (n + 1)} (h1 : i ≠ m) (h2 : m ≠ a) (h3 : i ≠ a) :
+    kMatrix l lam mu z i m * kMatrix l lam mu z m a = 0 := by
+  by_cases h : m = i.rev
+  · subst h
+    rw [k_off h2 (by rw [Fin.rev_rev]; exact h3.symm), mul_zero]
+  · rw [k_off h1 h, zero_mul]
+
+lemma b_row {i a b : Fin (n + 1)} (h1 : i ≠ a) (h2 : i ≠ b) (h3 : a ≠ b) :
+    kMatrix l lam mu z i a * kMatrix l lam mu z i b = 0 := by
+  by_cases h : a = i.rev
+  · subst h
+    rw [k_off h2 h3.symm, mul_zero]
+  · rw [k_off h1 h, zero_mul]
+
+lemma b_col {i j a : Fin (n + 1)} (h1 : i ≠ a) (h2 : j ≠ a) (h3 : i ≠ j) :
+    kMatrix l lam mu z i a * kMatrix l lam mu z j a = 0 := by
+  by_cases h : a = i.rev
+  · subst h
+    rw [k_off h2 (fun h => h3 (Fin.rev_injective h)), mul_zero]
+  · rw [k_off h1 h, zero_mul]
+
+lemma b_G {i j a b : Fin (n + 1)} (h1 : i ≠ a) (h2 : i ≠ b) (h3 : j ≠ a) (h4 : j ≠ b) (h5 : a ≠ b)
+    (h6 : ¬ (i < j ↔ a < b)) : kMatrix l lam mu z j a * kMatrix l lam mu z i b = 0 := by
+  by_cases h : a = j.rev
+  · by_cases h' : b = i.rev
+    · exfalso
+      apply h6
+      rw [h, h', Fin.rev_lt_rev]
+    · rw [k_off h2 h', mul_zero]
+  · rw [k_off h3 h, zero_mul]
+
+lemma backward {q : F} (hq0 : q ≠ 0) (h2 : 2 * l ≤ n + 1)
+    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) (i j a b : Fin (n + 1)) :
+    EqE q (kMatrix l lam mu z) i j a b := by
+  have hqq : q * q⁻¹ = 1 := mul_inv_cancel₀ hq0
+  unfold EqE
+  by_cases hij : i = j
+  · subst hij
+    by_cases hab : a = b
+    · subst hab
+      by_cases hia : i = a
+      · subst hia
+        simp only [if_true, lt_irrefl, if_false]; ring
+      · simp only [if_true, lt_irrefl, if_false, hia, Ne.symm hia]; ring
+    · by_cases hia : i = a
+      · subst hia
+        simp only [if_true, lt_irrefl, if_false, hab, Ne.symm hab, b_C h2 hab]
+        split_ifs <;> ring
+      · by_cases hib : i = b
+        · subst hib
+          simp only [if_true, lt_irrefl, if_false, hia, Ne.symm hia, b_C h2 hia]
+          rcases lt_or_gt_of_ne hia with h | h
+          · simp only [h, lt_asymm h, if_true, if_false]
+            linear_combination (kMatrix l lam mu z i a * kMatrix l lam mu z i i) * hqq
+          · simp only [h, lt_asymm h, if_true, if_false]
+            linear_combination (kMatrix l lam mu z i a * kMatrix l lam mu z i i) * hqq
+        · have e := b_row (l := l) (lam := lam) (mu := mu) (z := z) hia hib hab
+          have e' := b_row (l := l) (lam := lam) (mu := mu) (z := z) hib hia (Ne.symm hab)
+          simp only [lt_irrefl, if_false, hia, hib, Ne.symm hia, Ne.symm hib, hab, e, e']; simp
+  · by_cases hab : a = b
+    · subst hab
+      by_cases hja : j = a
+      · subst hja
+        simp only [if_true, lt_irrefl, if_false, hij, Ne.symm hij, b_C' h2 hij]
+        rcases lt_or_gt_of_ne hij with h | h
+        · simp only [h, lt_asymm h, if_true, if_false]
+          linear_combination (-(kMatrix l lam mu z i j * kMatrix l lam mu z j j)) * hqq
+        · simp only [h, lt_asymm h, if_true, if_false]
+          linear_combination (-(kMatrix l lam mu z i j * kMatrix l lam mu z j j)) * hqq
+      · by_cases hia : i = a
+        · subst hia
+          simp only [if_true, lt_irrefl, if_false, hij, Ne.symm hij, b_C' h2 (Ne.symm hij)]
           split_ifs <;> ring
-        · simp [h1, h2]
-    · intro y _ hy
-      simp [hy]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  rw [Finset.sum_congr rfl (fun x _ => h1 x), Finset.sum_add_distrib, Finset.sum_ite_eq]
-  simp only [Finset.mem_univ, if_true]
-  congr 1
-  by_cases h2 : a = d
-  · simp only [h2, if_true, Finset.mul_sum]
-  · simp [h2]
+        · have e := b_col (l := l) (lam := lam) (mu := mu) (z := z) hia hja hij
+          have e' := b_col (l := l) (lam := lam) (mu := mu) (z := z) hja hia (Ne.symm hij)
+          simp only [lt_irrefl, if_false, hia, hja, hij, Ne.symm hia, Ne.symm hja, e, e']; simp
+    · by_cases hia : i = a
+      · subst hia
+        by_cases hjb : j = b
+        · subst hjb
+          simp only [if_true, if_false, hij, Ne.symm hij]; ring
+        · have e := b_0 (l := l) (lam := lam) (mu := mu) (z := z) (Ne.symm hij) hab hjb
+          simp only [if_true, if_false, hij, Ne.symm hij, hab, Ne.symm hab, hjb, Ne.symm hjb]
+          rw [e, mul_comm (kMatrix l lam mu z i b), e]
+          simp
+      · by_cases hib : i = b
+        · subst hib
+          by_cases hja : j = a
+          · subst hja
+            simp only [if_true, if_false, hij, Ne.symm hij]
+            rcases lt_or_gt_of_ne hij with h | h
+            · have e := b_B (lam := lam) (mu := mu) (z := z) h2 hz h
+              simp only [h, lt_asymm h, if_true, if_false, e]
+              ring
+            · have e := b_B (lam := lam) (mu := mu) (z := z) h2 hz h
+              simp only [h, lt_asymm h, if_true, if_false, e]
+              ring
+          · have e := b_0 (l := l) (lam := lam) (mu := mu) (z := z) (Ne.symm hij) hia hja
+            have e2 := b_A (lam := lam) (mu := mu) (z := z) h2 (Ne.symm hij) hab hja
+            simp only [if_true, if_false, hij, Ne.symm hij, hia, Ne.symm hia, hja, Ne.symm hja, e2]
+            rw [mul_comm (kMatrix l lam mu z i a), e]
+            rcases lt_or_gt_of_ne hij with h | h <;> rcases lt_or_gt_of_ne hia with h' | h' <;>
+              simp only [h, h', lt_asymm h, lt_asymm h', if_true, if_false] <;> ring
+        · by_cases hja : j = a
+          · subst hja
+            have e := b_0 (l := l) (lam := lam) (mu := mu) (z := z) hij hab hib
+            have e2 := b_A (lam := lam) (mu := mu) (z := z) h2 hij (Ne.symm hab) hib
+            simp only [if_true, if_false, hij, Ne.symm hij, hab, Ne.symm hab, hib, Ne.symm hib, e2, e]
+            rcases lt_or_gt_of_ne hij with h | h <;> rcases lt_or_gt_of_ne hab with h' | h' <;>
+              simp only [h, h', lt_asymm h, lt_asymm h', if_true, if_false] <;> ring
+          · by_cases hjb : j = b
+            · subst hjb
+              have e := b_0 (l := l) (lam := lam) (mu := mu) (z := z) hij hja hia
+              have e2 := b_A (lam := lam) (mu := mu) (z := z) h2 hij hab hia
+              simp only [if_true, if_false, hij, hja, Ne.symm hja, hia, e2]
+              rw [mul_comm (kMatrix l lam mu z j a), e]
+              rcases lt_or_gt_of_ne hij with h | h <;> rcases lt_or_gt_of_ne hja with h' | h' <;>
+                simp only [h, h', lt_asymm h, lt_asymm h', if_true, if_false] <;> ring
+            · simp only [if_false, hij, hja, hjb, Ne.symm hja, Ne.symm hjb, hia, hib, hab]
+              by_cases hc : i < j ↔ a < b
+              · by_cases h : i < j
+                · rw [if_pos h, if_pos (hc.mp h)]; ring
+                · rw [if_neg h, if_neg (fun h' => h (hc.mpr h'))]; ring
+              · have e := b_G (l := l) (lam := lam) (mu := mu) (z := z) hia hib hja hjb hab hc
+                rw [mul_comm (kMatrix l lam mu z i b), e]
+                simp
+end bwd
 
-lemma zEntry {N : ℕ} (q : F) (K : Matrix (Fin N) (Fin N) F) (a b c d : Fin N) :
-    (Matrix.kronecker K 1 * (rMatrix q N).submatrix Prod.swap Prod.swap * Matrix.kronecker 1 K : Matrix (Fin N × Fin N) (Fin N × Fin N) F) (a, b) (c, d) =
-      (if b = c then q else 1) * (K a c * K b d) + if b = c then (q - q⁻¹) * T (ent K) 0 b a d else 0 := by
-  rw [Matrix.mul_apply, Fintype.sum_prod_type]
-  simp only [mul_r21, Matrix.kronecker, Matrix.kroneckerMap_apply, Matrix.one_apply, T_ent]
-  rw [Finset.sum_eq_single c]
-  · have h1 : ∀ y : Fin N, ((if c = y then q else 1) * (K a c * if b = y then (1 : F) else 0) +
-        if y < c then (q - q⁻¹) * (K a y * if b = c then (1 : F) else 0) else 0) * ((if c = c then (1 : F) else 0) * K y d)
-        = (if b = y then (if b = c then q else 1) * (K a c * K b d) else 0) +
-        (if b = c then (q - q⁻¹) * (if y < b then K a y * K y d else 0) else 0) := by
-      intro y
-      by_cases h1 : b = y
-      · subst h1
-        by_cases h2 : b = c
-        · subst h2; simp; try ring
-        · simp [h2, Ne.symm h2]; try ring
-      · by_cases h2 : b = c
-        · subst h2
-          simp only [h1, if_true, if_false]
-          split_ifs <;> ring
-        · simp [h1, h2]
-    rw [Finset.sum_congr rfl (fun x _ => h1 x), Finset.sum_add_distrib, Finset.sum_ite_eq]
-    simp only [Finset.mem_univ, if_true]
-    congr 1
-    by_cases h2 : b = c
-    · simp only [h2, if_true, Finset.mul_sum]
-    · simp [h2]
-  · intro x _ hx
-    simp [hx]
-  · intro h; exact absurd (Finset.mem_univ _) h
+section sat
 
-theorem reflection_iff {N : ℕ} (q : F) (K : Matrix (Fin N) (Fin N) F) :
-    ReflectionEquation q K ↔ ∀ a b c d, 0 ≤ a → a < N → 0 ≤ b → b < N → 0 ≤ c → c < N → 0 ≤ d → d < N →
-      EntryEq q (ent K) 0 a b c d := by
-  have key : ∀ a b c d : Fin N,
-      (((rMatrix q N).submatrix Prod.swap Prod.swap * Matrix.kronecker 1 K * rMatrix q N * Matrix.kronecker K 1 : Matrix (Fin N × Fin N) (Fin N × Fin N) F)
-        (a, b) (c, d) =
-      (Matrix.kronecker K 1 * (rMatrix q N).submatrix Prod.swap Prod.swap * Matrix.kronecker 1 K * rMatrix q N : Matrix (Fin N × Fin N) (Fin N × Fin N) F)
-        (a, b) (c, d)) ↔ EntryEq q (ent K) 0 a b c d := by
-    intro a b c d
-    rw [Matrix.mul_assoc, Matrix.mul_assoc, ← Matrix.mul_assoc (Matrix.kronecker 1 K), r21_mul, mul_r, yEntry,
-      yEntry, zEntry, zEntry]
-    unfold EntryEq
-    simp only [ent_val, Fin.ext_iff, Fin.lt_def]
-  constructor
-  · intro h a b c d _ ha _ hb _ hc _ hd
-    exact (key ⟨a, ha⟩ ⟨b, hb⟩ ⟨c, hc⟩ ⟨d, hd⟩).1 (by rw [ReflectionEquation] at h; rw [h])
-  · intro h
-    unfold ReflectionEquation
-    ext ⟨a, b⟩ ⟨c, d⟩
-    exact (key a b c d).2 (h a b c d (by omega) a.2 (by omega) b.2 (by omega) c.2 (by omega) d.2)
-end MatrixForm
+def XX (n l : ℕ) : Set (Fin n) := {i | l ≤ (i : ℕ) ∧ (i : ℕ) + l < n}
 
-section Diagram
-open OMA.S_arxiv_1807_02388_c2
-variable {n : ℕ}
+def wf (n l : ℕ) (x : Fin (n + 1)) : Fin (n + 1) := if l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1 then x.rev else x
 
-/-- The middle interval of nodes. -/
-def mid (n l : ℕ) : Set (Fin n) := {i | l ≤ (i : ℕ) ∧ (i : ℕ) + l < n}
-
-lemma swap_mem (l : ℕ) : ∀ (m : ℕ) (a b : Fin (n + 1)), (b : ℕ) = a + m + 1 → l ≤ (a : ℕ) → (b : ℕ) + l < n + 1 →
-    Equiv.swap a b ∈ parabolic (mid n l) := by
-  intro m
-  induction m with
-  | zero =>
-    intro a b hab ha hb
-    apply Subgroup.subset_closure
-    refine ⟨⟨a, by omega⟩, ⟨ha, by simp only; omega⟩, ?_⟩
-    congr 1
-    ext; simp; omega
-  | succ m ih =>
-    intro a b hab ha hb
-    obtain ⟨c, hc⟩ : ∃ c : Fin (n + 1), (c : ℕ) = a + m + 1 := ⟨⟨a + m + 1, by omega⟩, rfl⟩
-    have h1 := ih a c hc ha (by omega)
-    have h2 : Equiv.swap c b ∈ parabolic (mid n l) := by
-      apply Subgroup.subset_closure
-      refine ⟨⟨c, by omega⟩, ⟨by simp only; omega, by simp only; omega⟩, ?_⟩
-      congr 1
-      ext; simp; omega
-    have hac : a ≠ c := by rintro rfl; omega
-    have hab' : a ≠ b := by rintro rfl; omega
-    have h3 := Equiv.swap_mul_swap_mul_swap hac hab'
-    rw [Equiv.swap_comm a b, ← h3]
-    exact mul_mem (mul_mem h2 h1) h2
-
-/-- The reversal of the middle interval of basis indices. -/
-def wMid (n l : ℕ) : Equiv.Perm (Fin (n + 1)) where
-  toFun a := if l ≤ (a : ℕ) ∧ (a : ℕ) + l < n + 1 then a.rev else a
-  invFun a := if l ≤ (a : ℕ) ∧ (a : ℕ) + l < n + 1 then a.rev else a
-  left_inv a := by
-    have := a.2
-    by_cases h : l ≤ (a : ℕ) ∧ (a : ℕ) + l < n + 1
-    · simp only [if_pos h, Fin.val_rev]
-      rw [if_pos (by omega), Fin.rev_rev]
-    · simp only [if_neg h]
-  right_inv a := by
-    have := a.2
-    by_cases h : l ≤ (a : ℕ) ∧ (a : ℕ) + l < n + 1
-    · simp only [if_pos h, Fin.val_rev]
-      rw [if_pos (by omega), Fin.rev_rev]
-    · simp only [if_neg h]
-
-lemma wMid_val (l : ℕ) (a : Fin (n + 1)) :
-    ((wMid n l a : Fin (n + 1)) : ℕ) = if l ≤ (a : ℕ) ∧ (a : ℕ) + l < n + 1 then n - a else a := by
-  have := a.2
-  change ((if l ≤ (a : ℕ) ∧ (a : ℕ) + l < n + 1 then a.rev else a : Fin (n + 1)) : ℕ) = _
+lemma wf_val (n l : ℕ) (x : Fin (n + 1)) :
+    (wf n l x : ℕ) = if l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1 then n - (x : ℕ) else (x : ℕ) := by
+  unfold wf
   split_ifs
   · rw [Fin.val_rev]; omega
   · rfl
 
-lemma parabolic_mono {X Y : Set (Fin n)} (h : X ⊆ Y) : parabolic X ≤ parabolic Y := by
-  apply Subgroup.closure_mono
-  rintro s ⟨i, hi, rfl⟩
-  exact ⟨i, h hi, rfl⟩
-
-lemma wMid_mem : ∀ (m l : ℕ), 2 * l ≤ n + 1 → n + 1 - 2 * l ≤ m → wMid n l ∈ parabolic (mid n l) := by
-  intro m
-  induction m with
-  | zero =>
-    intro l hl hm
-    have : wMid n l = 1 := by
-      ext a
-      have := a.2
-      rw [wMid_val, if_neg (by omega)]; rfl
-    rw [this]; exact one_mem _
-  | succ m ih =>
-    intro l hl hm
-    by_cases h1 : n ≤ 2 * l
-    · have : wMid n l = 1 := by
-        ext a
-        have := a.2
-        rw [wMid_val, Equiv.Perm.one_apply]
-        split_ifs <;> omega
-      rw [this]; exact one_mem _
-    have h2 := parabolic_mono (X := mid n (l + 1)) (Y := mid n l)
-      (by rintro i ⟨h3, h4⟩; exact ⟨by omega, by omega⟩) (ih (l + 1) (by omega) (by omega))
-    have h3 := swap_mem (n := n) l (n - 2 * l - 1) ⟨l, by omega⟩ ⟨n - l, by omega⟩ (by simp only; omega) le_rfl
-      (by simp only; omega)
-    have h4 : wMid n l = Equiv.swap ⟨l, by omega⟩ ⟨n - l, by omega⟩ * wMid n (l + 1) := by
-      ext a
-      have := a.2
-      rw [Equiv.Perm.mul_apply, Equiv.swap_apply_def]
-      simp only [Fin.ext_iff, wMid_val]
-      split_ifs <;> simp only [wMid_val] <;> (try split_ifs) <;> omega
-    rw [h4]
-    exact mul_mem h3 h2
-
-lemma weylAct_simpleRoot (w : Equiv.Perm (Fin (n + 1))) (i : Fin n) :
-    weylAct w (simpleRoot i) = Pi.single (w i.castSucc) 1 - Pi.single (w i.succ) 1 := by
-  funext a
-  simp only [weylAct, simpleRoot, Pi.sub_apply, Pi.single_apply, Equiv.symm_apply_eq]
-
-lemma coroot_theta (τ : Equiv.Perm (Fin n)) (w : Equiv.Perm (Fin (n + 1))) (i : Fin n) :
-    coroot i (theta τ w i) =
-      -((if (i : ℕ) = w (τ i).castSucc then 1 else 0) - (if (i : ℕ) = w (τ i).succ then 1 else 0)) +
-      ((if (i : ℕ) + 1 = w (τ i).castSucc then 1 else 0) - (if (i : ℕ) + 1 = w (τ i).succ then 1 else 0)) := by
-  simp only [coroot, theta, weylAct_simpleRoot, Pi.neg_apply, Pi.sub_apply, Pi.single_apply, Fin.ext_iff,
-    Fin.val_castSucc, Fin.val_succ]
-  ring
-
-lemma coroot_mid (l : ℕ) (hl : 2 * l ≤ n + 1) (i : Fin n) :
-    coroot i (theta Fin.revPerm (wMid n l) i) =
-      if l ≤ (i : ℕ) ∧ (i : ℕ) + l < n then 2 else
-      if (i : ℕ) + 1 = l ∨ (i : ℕ) + l = n then (if 2 * l = n + 1 then -2 else 1) else 0 := by
-  have := i.2
-  rw [coroot_theta]
-  simp only [wMid_val, Fin.revPerm_apply, Fin.val_castSucc, Fin.val_succ, Fin.val_rev]
+lemma wf_inv (n l : ℕ) : Function.Involutive (wf n l) := by
+  intro x
+  apply Fin.ext
+  rw [wf_val, wf_val]
+  have := x.2
   split_ifs <;> omega
 
-theorem gsat_mid (l : ℕ) (hl : 2 * l ≤ n + 1) : IsGeneralizedSatake (mid n l) Fin.revPerm (wMid n l) := by
-  refine ⟨⟨?_, ?_, ?_, ⟨wMid_mem _ l hl le_rfl, ?_⟩, ?_⟩, ?_⟩
-  · intro i j
-    have := i.2
-    have := j.2
-    simp only [CartanMatrix.A, Matrix.of_apply, Fin.revPerm_apply, Fin.ext_iff, Fin.val_rev]
-    split_ifs <;> omega
-  · intro i; simp
-  · intro i
-    have := i.2
-    simp only [mid, Set.mem_ofPred_eq, Fin.revPerm_apply, Fin.val_rev]
-    omega
-  · rintro i ⟨h1, h2⟩
-    have := i.2
-    rw [Fin.lt_def, wMid_val, wMid_val]
-    simp only [Fin.val_castSucc, Fin.val_succ]
-    rw [if_pos (by omega), if_pos (by omega)]
-    omega
-  · rintro i ⟨h1, h2⟩
-    have := i.2
-    rw [weylAct_simpleRoot, simpleRoot, neg_sub]
-    have e1 : wMid n l i.succ = (Fin.revPerm i).castSucc := by
-      ext; rw [wMid_val]
-      simp only [Fin.revPerm_apply, Fin.val_castSucc, Fin.val_succ, Fin.val_rev]
-      rw [if_pos (by omega)]
-    have e2 : wMid n l i.castSucc = (Fin.revPerm i).succ := by
-      ext; rw [wMid_val]
-      simp only [Fin.revPerm_apply, Fin.val_castSucc, Fin.val_succ, Fin.val_rev]
-      rw [if_pos (by omega)]; try omega
-    rw [e1, e2]
-  · intro i
-    rw [coroot_mid l hl]
-    split_ifs <;> norm_num
+def wl (n l : ℕ) : Equiv.Perm (Fin (n + 1)) := (wf_inv n l).toPerm
 
-lemma ncard_lt (m : ℕ) (hm : m ≤ n) : Set.ncard {i : Fin n | (i : ℕ) < m} = m := by
-  rw [← Set.ncard_image_of_injective _ Fin.val_injective]
-  have : (Fin.val '' {i : Fin n | (i : ℕ) < m}) = (↑(Finset.range m) : Set ℕ) := by
-    ext x
-    simp only [Set.mem_image, Set.mem_ofPred_eq, Finset.coe_range, Set.mem_Iio]
-    constructor
-    · rintro ⟨i, hi, rfl⟩; exact hi
-    · intro hx; exact ⟨⟨x, by omega⟩, hx, rfl⟩
-  rw [this, Set.ncard_coe_finset, Finset.card_range]
+lemma wl_val (n l : ℕ) (x : Fin (n + 1)) :
+    (wl n l x : ℕ) = if l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1 then n - (x : ℕ) else (x : ℕ) := wf_val n l x
 
-lemma whiteOrbits_mid (l : ℕ) (hl : 2 * l ≤ n + 1) : whiteOrbits (mid n l) Fin.revPerm = l := by
-  unfold whiteOrbits
-  have : {i : Fin n | i ∉ mid n l ∧ i ≤ Fin.revPerm i} = {i : Fin n | (i : ℕ) < l} := by
-    ext i
-    have := i.2
-    simp only [mid, Set.mem_ofPred_eq, Fin.revPerm_apply, Fin.le_def, Fin.val_rev]
-    omega
-  rw [this]
-  exact ncard_lt l (by omega)
+lemma wl_symm (n l : ℕ) (x : Fin (n + 1)) :
+    ((wl n l).symm x : ℕ) = if l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1 then n - (x : ℕ) else (x : ℕ) := wf_val n l x
 
-lemma whiteOrbits_le (X : Set (Fin n)) : 2 * whiteOrbits X Fin.revPerm ≤ n + 1 := by
-  have h1 : whiteOrbits X Fin.revPerm ≤ (n + 1) / 2 := by
-    rcases Nat.eq_zero_or_pos n with hn | hn
-    · subst hn
-      unfold whiteOrbits
-      have : {i : Fin 0 | i ∉ X ∧ i ≤ Fin.revPerm i} = ∅ := by
-        ext i; exact i.elim0
-      rw [this, Set.ncard_empty]; try omega
-    rw [← ncard_lt (n := n) ((n + 1) / 2) (by omega)]
-    apply Set.ncard_le_ncard _ (Set.toFinite _)
-    rintro i ⟨_, h2⟩
-    have := i.2
-    simp only [Fin.revPerm_apply, Fin.le_def, Fin.val_rev] at h2
-    simp only [Set.mem_ofPred_eq]
-    omega
-  omega
-
-/-- Elements of `W_X` preserve the initial segments cut at nodes outside `X`. -/
-lemma preserve {X : Set (Fin n)} {w : Equiv.Perm (Fin (n + 1))} (hw : w ∈ parabolic X) (j : Fin n) (hj : j ∉ X) :
-    ∀ a : Fin (n + 1), ((w a : ℕ) ≤ j ↔ (a : ℕ) ≤ j) := by
+lemma p_fix {n : ℕ} {X : Set (Fin n)} {w : Equiv.Perm (Fin (n + 1))} (hw : w ∈ parabolic X)
+    (x : Fin (n + 1)) (hx : ∀ i ∈ X, i.castSucc ≠ x ∧ i.succ ≠ x) : w x = x := by
   unfold parabolic at hw
   induction hw using Subgroup.closure_induction with
   | mem s hs =>
     obtain ⟨i, hi, rfl⟩ := hs
-    intro a
-    have hij : (i : ℕ) ≠ j := by
-      intro h; exact hj (by rwa [← Fin.ext h])
+    exact Equiv.swap_apply_of_ne_of_ne (hx i hi).1.symm (hx i hi).2.symm
+  | one => rfl
+  | mul a b _ _ ha hb => rw [Equiv.Perm.mul_apply, hb, ha]
+  | inv a _ ha => rw [Equiv.Perm.inv_eq_iff_eq, ha]
+
+lemma p_pres {n : ℕ} {X : Set (Fin n)} {w : Equiv.Perm (Fin (n + 1))} (hw : w ∈ parabolic X)
+    (k : ℕ) (hk : ∀ i ∈ X, (i : ℕ) ≠ k) : ∀ x, ((w x : ℕ) ≤ k ↔ (x : ℕ) ≤ k) := by
+  unfold parabolic at hw
+  induction hw using Subgroup.closure_induction with
+  | mem s hs =>
+    obtain ⟨i, hi, rfl⟩ := hs
+    intro x
+    have := hk i hi
     rw [Equiv.swap_apply_def]
     split_ifs with h1 h2
-    · rw [h1]; simp only [Fin.val_succ, Fin.val_castSucc]; omega
-    · rw [h2]; simp only [Fin.val_succ, Fin.val_castSucc]; omega
+    · rw [h1, Fin.val_succ, Fin.val_castSucc]; omega
+    · rw [h2, Fin.val_succ, Fin.val_castSucc]; omega
     · rfl
-  | one => intro a; rfl
-  | mul x y _ _ hx hy => intro a; rw [Equiv.Perm.mul_apply, hx, hy]
-  | inv x _ hx =>
-    intro a
-    have := hx (x⁻¹ a)
-    rw [show x (x⁻¹ a) = a by simp] at this
+  | one => intro x; rfl
+  | mul a b _ _ ha hb => intro x; rw [Equiv.Perm.mul_apply, ha, hb]
+  | inv a _ ha =>
+    intro x
+    have := ha (a⁻¹ x)
+    rw [show a (a⁻¹ x) = x from Equiv.apply_symm_apply a x] at this
     exact this.symm
-end Diagram
 
-section Intertwine
-open OMA.S_arxiv_1807_02388_c2
-variable {n : ℕ}
+lemma sr {n : ℕ} (j : Fin n) (a : Fin (n + 1)) :
+    simpleRoot j a = (if (a : ℕ) = j then 1 else 0) - (if (a : ℕ) = j + 1 then 1 else 0) := by
+  simp only [simpleRoot, Pi.sub_apply, Pi.single_apply, Fin.ext_iff, Fin.val_castSucc, Fin.val_succ]
 
-lemma mul_single_entry {N : ℕ} (M : Matrix (Fin N) (Fin N) F) (b c : Fin N) (x : F) (i j : Fin N) :
-    (M * Matrix.single b c x) i j = if j = c then M i b * x else 0 := by
-  rw [Matrix.mul_apply, Finset.sum_eq_single b]
-  · simp [Matrix.single_apply, eq_comm]
-  · intro k _ hk; simp [Matrix.single_apply, Ne.symm hk]
-  · intro h; exact absurd (Finset.mem_univ _) h
+lemma rev_val {n : ℕ} (i : Fin n) : ((Fin.revPerm i : Fin n) : ℕ) = n - 1 - i := by
+  rw [Fin.revPerm_apply, Fin.val_rev]; omega
 
-lemma single_mul_entry {N : ℕ} (M : Matrix (Fin N) (Fin N) F) (b c : Fin N) (x : F) (i j : Fin N) :
-    (Matrix.single b c x * M) i j = if i = b then x * M c j else 0 := by
-  rw [Matrix.mul_apply, Finset.sum_eq_single c]
-  · simp [Matrix.single_apply, eq_comm]
-  · intro k _ hk; simp [Matrix.single_apply, Ne.symm hk]
-  · intro h; exact absurd (Finset.mem_univ _) h
+lemma sat_w {n : ℕ} {X : Set (Fin n)} {w : Equiv.Perm (Fin (n + 1))}
+    (h : IsGeneralizedSatake X Fin.revPerm w) {i : Fin n} (hi : i ∈ X) :
+    (w i.castSucc : ℕ) = n - i := by
+  have h1 := congrFun (h.1.2.2.2.2 i hi) (w i.castSucc)
+  simp only [Pi.neg_apply, weylAct, Equiv.symm_apply_apply] at h1
+  rw [sr, sr, rev_val, Fin.val_castSucc] at h1
+  have := i.2
+  split_ifs at h1 <;> omega
 
-variable {l : ℕ} {lam mu : F} {z : Fin (n + 1) → F}
+lemma sat_struct {n : ℕ} {X : Set (Fin n)} {w : Equiv.Perm (Fin (n + 1))}
+    (h : IsGeneralizedSatake X Fin.revPerm w) : ∃ l, 2 * l ≤ n + 1 ∧ X = XX n l := by
+  classical
+  have hrev : ∀ i, Fin.revPerm i ∈ X ↔ i ∈ X := h.1.2.2.1
+  have hconv : ∀ i ∈ X, ∀ j : Fin n, (i : ℕ) ≤ j → (i : ℕ) + j < n → j ∈ X := by
+    intro i hi j h1 h2
+    by_contra hj
+    have h3 := (p_pres h.1.2.2.2.1.1 j (fun k hk hkj => hj (Fin.ext hkj ▸ hk)) i.castSucc).mpr
+      (by rw [Fin.val_castSucc]; exact h1)
+    rw [sat_w h hi] at h3
+    omega
+  have hex : ∃ l : ℕ, n ≤ 2 * l ∨ ∃ i ∈ X, (i : ℕ) = l := ⟨n, Or.inl (by omega)⟩
+  have hs := Nat.find_spec hex
+  have hm : ∀ m, m < Nat.find hex → ¬ (n ≤ 2 * m ∨ ∃ i ∈ X, (i : ℕ) = m) := fun m => Nat.find_min hex
+  generalize Nat.find hex = l at hs hm
+  have h2 : 2 * l ≤ n + 1 := by
+    rcases Nat.eq_zero_or_pos l with h0 | h0
+    · omega
+    · have := hm (l - 1) (by omega)
+      push Not at this
+      omega
+  have hge : ∀ i ∈ X, l ≤ (i : ℕ) := by
+    intro i hi
+    by_contra hc
+    exact hm i (by omega) (Or.inr ⟨i, hi, rfl⟩)
+  refine ⟨l, h2, Set.ext fun j => ⟨fun hj => ?_, fun hj => ?_⟩⟩
+  · have h3 := hge j hj
+    have h4 := hge _ ((hrev j).mpr hj)
+    rw [rev_val] at h4
+    have := j.2
+    refine ⟨h3, ?_⟩
+    by_contra hc
+    have h6 : l = 0 := by omega
+    omega
+  · obtain ⟨h3, h4⟩ := hj
+    rcases hs with hs | ⟨i, hi, hil⟩
+    · omega
+    · exact hconv i hi j (by omega) (by omega)
 
-lemma colL (hl : 2 * l ≤ n + 1) (i b : Fin (n + 1)) (hb : (b : ℕ) < l) :
-    kMatrix l lam mu z i b = if i = b.rev then z b else 0 := by
-  have := i.2; have := b.2
-  simp only [kMatrix, Fin.ext_iff, Fin.val_rev]
-  split_ifs <;> first | rfl | (exfalso; omega)
+lemma orb {n l : ℕ} : ∀ k : ℕ, ∀ x y : Fin (n + 1), l ≤ (x : ℕ) → (y : ℕ) + l < n + 1 → (y : ℕ) = x + k →
+    ∃ g ∈ parabolic (XX n l), g x = y := by
+  intro k
+  induction k with
+  | zero => intro x y _ _ h; exact ⟨1, one_mem _, Fin.ext (by simpa using h.symm)⟩
+  | succ k ih =>
+    intro x y h1 h2 h3
+    obtain ⟨g, hg, hgx⟩ := ih x ⟨x + k, by omega⟩ h1 (by simp only; omega) rfl
+    let i : Fin n := ⟨x + k, by omega⟩
+    have hi : i ∈ XX n l := ⟨by simp only [i]; omega, by simp only [i]; omega⟩
+    refine ⟨Equiv.swap i.castSucc i.succ * g, mul_mem (Subgroup.subset_closure ⟨i, hi, rfl⟩) hg, ?_⟩
+    rw [Equiv.Perm.mul_apply, hgx]
+    have : (⟨x + k, by omega⟩ : Fin (n + 1)) = i.castSucc := rfl
+    rw [this, Equiv.swap_apply_left]
+    apply Fin.ext
+    rw [Fin.val_succ]
+    simp only [i]; omega
 
-lemma colI (i b : Fin (n + 1)) (hb : l ≤ (b : ℕ)) (hb' : (b : ℕ) + l < n + 1) :
-    kMatrix l lam mu z i b = if i = b then lam else 0 := by
-  have := i.2; have := b.2
-  simp only [kMatrix, Fin.ext_iff, Fin.val_rev]
-  split_ifs <;> first | rfl | (exfalso; omega)
+lemma wl_mem (n l : ℕ) : wl n l ∈ parabolic (XX n l) := by
+  unfold parabolic
+  rw [mem_closure_isSwap]
+  · refine ⟨Set.toFinite _, fun x => ?_⟩
+    have key : ∃ g ∈ parabolic (XX n l), g x = wl n l x := by
+      have hv := wl_val n l x
+      by_cases hx : l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1
+      · rw [if_pos hx] at hv
+        rcases Nat.le_total (x : ℕ) (n - x) with h | h
+        · exact orb (n - x - x) x _ hx.1 (by omega) (by omega)
+        · obtain ⟨g, hg, hgx⟩ := orb (l := l) (x - (n - x)) (wl n l x) x (by omega) (by omega) (by omega)
+          exact ⟨g⁻¹, inv_mem hg, by rw [Equiv.Perm.inv_eq_iff_eq, hgx]⟩
+      · rw [if_neg hx] at hv
+        exact ⟨1, one_mem _, Fin.ext hv.symm⟩
+    obtain ⟨g, hg, hgx⟩ := key
+    exact ⟨⟨g, hg⟩, hgx⟩
+  · rintro f ⟨i, _, rfl⟩
+    exact ⟨_, _, (Fin.castSucc_lt_succ).ne, rfl⟩
 
-lemma colR (hl : 2 * l ≤ n + 1) (i b : Fin (n + 1)) (hb : n + 1 ≤ (b : ℕ) + l) :
-    kMatrix l lam mu z i b = if i = b then lam + mu else if i = b.rev then z b else 0 := by
-  have := i.2; have := b.2
-  simp only [kMatrix, Fin.ext_iff, Fin.val_rev]
-  split_ifs <;> first | rfl | (exfalso; omega)
+lemma co_val {n l : ℕ} (i : Fin n) : coroot i (theta Fin.revPerm (wl n l) i) =
+    -((if (if l ≤ (i : ℕ) ∧ (i : ℕ) + l < n + 1 then n - (i : ℕ) else (i : ℕ)) = n - 1 - i then 1 else 0)
+      - (if (if l ≤ (i : ℕ) ∧ (i : ℕ) + l < n + 1 then n - (i : ℕ) else (i : ℕ)) = n - 1 - i + 1 then 1 else 0))
+    + ((if (if l ≤ (i : ℕ) + 1 ∧ (i : ℕ) + 1 + l < n + 1 then n - ((i : ℕ) + 1) else (i : ℕ) + 1) = n - 1 - i
+        then 1 else 0)
+      - (if (if l ≤ (i : ℕ) + 1 ∧ (i : ℕ) + 1 + l < n + 1 then n - ((i : ℕ) + 1) else (i : ℕ) + 1) = n - 1 - i + 1
+        then 1 else 0)) := by
+  simp only [coroot, theta, Pi.neg_apply, weylAct, sr, wl_symm, rev_val, Fin.val_castSucc, Fin.val_succ]
+  ring
 
-lemma rowL (hl : 2 * l ≤ n + 1) (i b : Fin (n + 1)) (hb : (i : ℕ) < l) :
-    kMatrix l lam mu z i b = if b = i.rev then z i.rev else 0 := by
-  have := i.2; have := b.2
-  by_cases h : b = i.rev
-  · rw [h]
-    simp only [kMatrix, Fin.ext_iff, Fin.val_rev]
-    split_ifs <;> first | rfl | (exfalso; omega)
-  · simp only [Fin.ext_iff, Fin.val_rev] at h
-    simp only [kMatrix, Fin.ext_iff, Fin.val_rev]
-    split_ifs <;> first | rfl | (exfalso; omega)
+lemma sat_ex {n l : ℕ} (h2 : 2 * l ≤ n + 1) : IsGeneralizedSatake (XX n l) Fin.revPerm (wl n l) := by
+  refine ⟨⟨?_, ?_, ?_, ⟨wl_mem n l, ?_⟩, ?_⟩, ?_⟩
+  · intro i j
+    have := i.2
+    have := j.2
+    simp only [CartanMatrix.A, Matrix.of_apply, Fin.ext_iff, rev_val]
+    split_ifs <;> omega
+  · intro i; simp
+  · intro i
+    have := i.2
+    simp only [XX, Set.mem_ofPred_eq, rev_val]
+    omega
+  · rintro i ⟨h3, h4⟩
+    rw [Fin.lt_def, wl_val, wl_val, Fin.val_succ, Fin.val_castSucc]
+    split_ifs <;> omega
+  · rintro i ⟨h3, h4⟩
+    funext a
+    have := a.2
+    simp only [Pi.neg_apply, weylAct, sr, wl_symm, rev_val]
+    split_ifs <;> omega
+  · intro i
+    have := i.2
+    rw [co_val]
+    split_ifs <;> omega
 
-lemma rowI (i b : Fin (n + 1)) (hb : l ≤ (i : ℕ)) (hb' : (i : ℕ) + l < n + 1) :
-    kMatrix l lam mu z i b = if b = i then lam else 0 := by
-  have := i.2; have := b.2
-  simp only [kMatrix, Fin.ext_iff, Fin.val_rev]
-  split_ifs <;> first | rfl | (exfalso; omega)
-
-lemma rowR (hl : 2 * l ≤ n + 1) (i b : Fin (n + 1)) (hb : n + 1 ≤ (i : ℕ) + l) :
-    kMatrix l lam mu z i b = if b = i then lam + mu else if b = i.rev then z i.rev else 0 := by
-  have := i.2; have := b.2
-  by_cases h : b = i.rev
-  · rw [h]
-    simp only [kMatrix, Fin.ext_iff, Fin.val_rev]
-    split_ifs <;> first | rfl | (exfalso; omega)
-  · simp only [Fin.ext_iff, Fin.val_rev] at h
-    simp only [kMatrix, Fin.ext_iff, Fin.val_rev]
-    split_ifs <;> first | rfl | (exfalso; omega)
-
-lemma comm_diag (d : Fin (n + 1) → F) (h : ∀ b : Fin (n + 1), ((b : ℕ) < l ∨ n + 1 ≤ (b : ℕ) + l) → d b.rev = d b) :
-    kMatrix l lam mu z * Matrix.diagonal d = Matrix.diagonal d * kMatrix l lam mu z := by
-  ext x y
-  rw [Matrix.mul_diagonal, Matrix.diagonal_mul]
-  unfold kMatrix
-  split_ifs with h1 h2 h3 h4
-  · ring
-  · rw [h1]; ring
-  · rw [h1]; ring
-  · rw [h4.1, h y h4.2]; ring
-  · ring
-
-/-- Entrywise criterion for commutation with `B_i`. -/
-lemma comm_rhoB (q : F) (w : Equiv.Perm (Fin (n + 1))) (τ : Equiv.Perm (Fin n)) (γ σ : Fin n → F) (i : Fin n)
-    (M : Matrix (Fin (n + 1)) (Fin (n + 1)) F) (p r : Fin (n + 1)) (hp : w (τ i).castSucc = p)
-    (hr : w (τ i).succ = r) (d : Fin (n + 1) → F)
-    (hd : d = fun a => if a = i.castSucc then q⁻¹ else if a = i.succ then q else 1) :
-    M * rhoB q τ w γ σ i = rhoB q τ w γ σ i * M ↔ ∀ x y,
-      (if y = i.castSucc then M x i.succ else 0) - γ i * (if y = r then M x p * d r else 0) + σ i * (M x y * d y) =
-      (if x = i.succ then M i.castSucc y else 0) - γ i * (if x = p then d r * M r y else 0) + σ i * (d x * M x y) := by
-  have h1 : rhoK q⁻¹ i = Matrix.diagonal d := by
-    unfold rhoK; rw [hd]; simp only [inv_inv]
-  have h2 : Matrix.single p r (1 : F) * Matrix.diagonal d = Matrix.single p r (d r) := by
-    ext x y
-    rw [Matrix.mul_diagonal]
-    simp only [Matrix.single_apply]
-    split_ifs with h
-    · rw [h.2]; ring
-    · ring
-  rw [← Matrix.ext_iff]
-  apply forall_congr'; intro x
-  apply forall_congr'; intro y
-  unfold rhoB rhoF
-  rw [hp, hr, h1, h2, mul_add, mul_sub, add_mul, sub_mul, Matrix.mul_smul, Matrix.mul_smul, Matrix.smul_mul,
-    Matrix.smul_mul]
-  simp only [Matrix.add_apply, Matrix.sub_apply, Matrix.smul_apply, smul_eq_mul, mul_single_entry,
-    single_mul_entry, Matrix.mul_diagonal, Matrix.diagonal_mul, mul_one, one_mul]
-
-/-- The parameters `γ` matching a given K-matrix. -/
-noncomputable def gam (q : F) (l : ℕ) (lam mu : F) (z : Fin (n + 1) → F) (i : Fin n) : F :=
-  if (i : ℕ) + 1 < l then -z i.succ / z i.castSucc
-  else if (i : ℕ) + 1 = l then (if 2 * l = n + 1 then -z i.succ / (q * z i.castSucc) else -lam / z i.castSucc)
-  else if (i : ℕ) + l = n then q * mu / z i.succ.rev
-  else -z i.castSucc.rev / z i.succ.rev
-
-/-- The parameters `σ` matching a given K-matrix. -/
-noncomputable def sig (q : F) (l : ℕ) (lam mu : F) (z : Fin (n + 1) → F) (i : Fin n) : F :=
-  if (i : ℕ) + 1 = l ∧ 2 * l = n + 1 then (lam + mu) / ((q - q⁻¹) * z i.castSucc) else 0
-
-set_option maxHeartbeats 4000000 in
-theorem intertwines_mid {q : F} (hq0 : q ≠ 0) (hw : q - q⁻¹ ≠ 0) (hl : 2 * l ≤ n + 1) (hlam : lam ≠ 0) (hmu : mu ≠ 0)
-    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) :
-    Intertwines q (mid n l) Fin.revPerm (kMatrix l lam mu z) := by
-  have hlm : lam * mu ≠ 0 := mul_ne_zero hlam hmu
-  have hzL : ∀ a : Fin (n + 1), (a : ℕ) < l → z a ≠ 0 := by
-    intro a ha h0
-    have := hz a ha
-    rw [h0, zero_mul] at this
-    exact hlm (by linear_combination this)
-  have hzR : ∀ a : Fin (n + 1), (a : ℕ) < l → z a.rev ≠ 0 := by
-    intro a ha h0
-    have := hz a ha
-    rw [h0, mul_zero] at this
-    exact hlm (by linear_combination this)
-  have hzR' : ∀ a : Fin (n + 1), n + 1 ≤ (a : ℕ) + l → z a ≠ 0 := by
-    intro a ha
-    have := hzR a.rev (by rw [Fin.val_rev]; omega)
-    rwa [Fin.rev_rev] at this
-  refine ⟨wMid n l, gam q l lam mu z, sig q l lam mu z, gsat_mid l hl, ⟨?_, ?_, ?_⟩, ?_⟩
-  · intro i hi
-    have hi2 := i.2
-    simp only [mid, Set.mem_ofPred_eq] at hi
-    unfold gam
-    split_ifs with h1 h2 h3 h4
-    · exact div_ne_zero (neg_ne_zero.2 (hzL _ (by simp only [Fin.val_succ]; omega)))
-        (hzL _ (by simp only [Fin.val_castSucc]; omega))
-    · exact div_ne_zero (neg_ne_zero.2 (hzR' _ (by simp only [Fin.val_succ]; omega)))
-        (mul_ne_zero hq0 (hzL _ (by simp only [Fin.val_castSucc]; omega)))
-    · exact div_ne_zero (neg_ne_zero.2 hlam) (hzL _ (by simp only [Fin.val_castSucc]; omega))
-    · exact div_ne_zero (mul_ne_zero hq0 hmu) (hzL _ (by simp only [Fin.val_rev, Fin.val_succ]; omega))
-    · exact div_ne_zero (neg_ne_zero.2 (hzL _ (by simp only [Fin.val_rev, Fin.val_castSucc]; omega)))
-        (hzL _ (by simp only [Fin.val_rev, Fin.val_succ]; omega))
-  · intro i hi _ hc
-    have hi2 := i.2
-    simp only [mid, Set.mem_ofPred_eq] at hi
-    rw [coroot_mid l hl, if_neg hi] at hc
-    have h1 : ¬((i : ℕ) + 1 = l ∨ (i : ℕ) + l = n) := by
-      intro h1
-      rw [if_pos h1] at hc
-      split_ifs at hc <;> norm_num at hc
-    have e1 : (Fin.revPerm i).castSucc.rev = i.succ := by
-      ext; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]; omega
-    have e2 : (Fin.revPerm i).succ.rev = i.castSucc := by
-      ext; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]; omega
-    have e3 : (Fin.revPerm i).succ = i.castSucc.rev := by rw [← e2, Fin.rev_rev]
-    have e4 : (Fin.revPerm i).castSucc = i.succ.rev := by rw [← e1, Fin.rev_rev]
-    have e5 : ((Fin.revPerm i : Fin n) : ℕ) = n - (i + 1) := by rw [Fin.revPerm_apply, Fin.val_rev]
-    unfold gam
-    rw [e1, e2, e3, e4, e5]
-    split_ifs <;> first | rfl | (exfalso; omega)
-  · intro i hi hc
-    have hi2 := i.2
-    simp only [mid, Set.mem_ofPred_eq] at hi
-    unfold sig
-    rw [if_neg]
-    rintro ⟨h1, h2⟩
-    apply hc
+lemma white {n l : ℕ} (h2 : 2 * l ≤ n + 1) : whiteOrbits (XX n l) Fin.revPerm = l := by
+  have hln : l ≤ n := by omega
+  have : {i : Fin n | i ∉ XX n l ∧ i ≤ Fin.revPerm i} = Set.range (Fin.castLE hln) := by
+    ext i
+    have := i.2
+    simp only [XX, Set.mem_ofPred_eq, Fin.le_def, rev_val, Set.mem_range]
     constructor
-    · rw [coroot_mid l hl, if_neg hi, if_pos (Or.inl h1), if_pos h2]
-    · intro j hj
+    · intro h
+      exact ⟨⟨i, by omega⟩, Fin.ext rfl⟩
+    · rintro ⟨j, rfl⟩
+      have := j.2
+      simp only [Fin.val_castLE]
+      omega
+  unfold whiteOrbits
+  rw [this, ← Set.image_univ, Set.ncard_image_of_injective _ (Fin.castLE_injective hln), Set.ncard_univ,
+    Nat.card_fin]
+end sat
+
+section itw
+variable {F : Type} [Field F] {n l : ℕ} {lam mu : F} {z : Fin (n + 1) → F}
+
+def vf (n l : ℕ) (x : Fin (n + 1)) : Fin (n + 1) := if l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1 then x else x.rev
+
+def kp (l : ℕ) (lam : F) (z : Fin (n + 1) → F) (x : Fin (n + 1)) : F :=
+  if l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1 then lam else z x
+
+def up (n l : ℕ) (d : F) (x : Fin (n + 1)) : F := if n + 1 ≤ (x : ℕ) + l then d else 0
+
+lemma vf_val (x : Fin (n + 1)) :
+    (vf n l x : ℕ) = if l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1 then (x : ℕ) else n - x := by
+  unfold vf
+  split_ifs
+  · rfl
+  · rw [Fin.val_rev]; omega
+
+lemma vf_vf (x : Fin (n + 1)) : vf n l (vf n l x) = x := by
+  apply Fin.ext
+  rw [vf_val, vf_val]
+  have := x.2
+  split_ifs <;> omega
+
+lemma k_form (h2 : 2 * l ≤ n + 1) (x y : Fin (n + 1)) : kMatrix l lam mu z x y =
+    (if x = vf n l y then kp l lam z y else 0) + (if x = y then up n l (lam + mu) y else 0) := by
+  have hy := y.2
+  by_cases hm : l ≤ (y : ℕ) ∧ (y : ℕ) + l < n + 1
+  · have h3 : ¬ (n + 1 ≤ (y : ℕ) + l) := by omega
+    have h4 : ¬ ((y : ℕ) < l) := by omega
+    unfold vf kp up kMatrix
+    rw [if_pos hm, if_pos hm, if_neg h3]
+    by_cases hxy : x = y
+    · subst hxy
+      simp [h4, hm.2]
+    · simp [hxy, h3, h4]
+  · have h3 : x = y → x ≠ y.rev := by
+      rintro rfl h
+      have := congrArg Fin.val h
+      rw [Fin.val_rev] at this
+      omega
+    unfold vf kp up kMatrix
+    rw [if_neg hm, if_neg hm]
+    by_cases hxy : x = y
+    · have h4 := h3 hxy
+      subst hxy
+      rw [if_pos rfl, if_neg h4, if_pos rfl]
+      split_ifs <;> first | (exfalso; omega) | simp
+    · rw [if_neg hxy, if_neg hxy]
+      have : ((y : ℕ) < l ∨ n + 1 ≤ (y : ℕ) + l) := by omega
+      simp only [this, and_true, add_zero]
+
+lemma mul_single' (K : Matrix (Fin (n + 1)) (Fin (n + 1)) F) (a b x y : Fin (n + 1)) :
+    (K * Matrix.single a b (1 : F)) x y = if y = b then K x a else 0 := by
+  rw [Matrix.mul_apply, Finset.sum_eq_single a]
+  · by_cases h : y = b
+    · subst h; simp
+    · simp [h, Ne.symm h]
+  · intro c _ hc
+    simp [Matrix.single_apply, Ne.symm hc]
+  · simp
+
+lemma single_mul' (K : Matrix (Fin (n + 1)) (Fin (n + 1)) F) (a b x y : Fin (n + 1)) :
+    (Matrix.single a b (1 : F) * K) x y = if x = a then K b y else 0 := by
+  rw [Matrix.mul_apply, Finset.sum_eq_single b]
+  · by_cases h : x = a
+    · subst h; simp
+    · simp [h, Ne.symm h]
+  · intro c _ hc
+    simp [Matrix.single_apply, Ne.symm hc]
+  · simp
+
+lemma s_entry (a b x y : Fin (n + 1)) :
+    Matrix.single a b (1 : F) x y = if x = a ∧ y = b then 1 else 0 := by
+  simp [Matrix.single_apply, eq_comm]
+
+lemma Ks (h2 : 2 * l ≤ n + 1) (a b x y : Fin (n + 1)) :
+    (kMatrix l lam mu z * Matrix.single a b (1 : F)) x y =
+      kp l lam z a * Matrix.single (vf n l a) b (1 : F) x y
+        + up n l (lam + mu) a * Matrix.single a b (1 : F) x y := by
+  rw [mul_single', k_form h2, s_entry, s_entry]
+  by_cases h : y = b <;> simp [h]
+
+lemma sK (h2 : 2 * l ≤ n + 1) (a b x y : Fin (n + 1)) :
+    (Matrix.single a b (1 : F) * kMatrix l lam mu z) x y =
+      kp l lam z (vf n l b) * Matrix.single a (vf n l b) (1 : F) x y
+        + up n l (lam + mu) b * Matrix.single a b (1 : F) x y := by
+  rw [single_mul', k_form h2, s_entry, s_entry]
+  have h3 : b = vf n l y ↔ y = vf n l b := by
+    constructor
+    · rintro rfl; rw [vf_vf]
+    · rintro rfl; rw [vf_vf]
+  by_cases h : x = a
+  · simp only [h, h3, true_and, if_true]
+    congr 1
+    · by_cases h4 : y = vf n l b
+      · simp [h4]
+      · simp [h4]
+    · by_cases h4 : b = y
+      · simp [h4]
+      · simp [h4, Ne.symm h4]
+  · simp [h]
+
+lemma diag_comm {K : Matrix (Fin (n + 1)) (Fin (n + 1)) F} {d : Fin (n + 1) → F}
+    (h : ∀ a b, K a b ≠ 0 → d a = d b) : K * Matrix.diagonal d = Matrix.diagonal d * K := by
+  ext a b
+  rw [Matrix.mul_diagonal, Matrix.diagonal_mul]
+  by_cases hk : K a b = 0
+  · rw [hk]; ring
+  · rw [h a b hk]; ring
+
+lemma k_ne {a b : Fin (n + 1)} (h : kMatrix l lam mu z a b ≠ 0) :
+    a = b ∨ ((a : ℕ) + b = n ∧ ¬ (l ≤ (b : ℕ) ∧ (b : ℕ) + l < n + 1)) := by
+  by_cases hab : a = b
+  · exact Or.inl hab
+  · right
+    unfold kMatrix at h
+    rw [if_neg hab] at h
+    split_ifs at h with h1
+    · have := congrArg Fin.val h1.1
+      rw [Fin.val_rev] at this
+      omega
+    · exact absurd rfl h
+
+def dK (q : F) (i : Fin n) (a : Fin (n + 1)) : F :=
+  if (a : ℕ) = i then q else if (a : ℕ) = i + 1 then q⁻¹ else 1
+
+lemma rhoK_eq (q : F) (i : Fin n) : rhoK q i = Matrix.diagonal (dK q i) := by
+  unfold rhoK dK
+  congr 1
+  funext a
+  simp only [Fin.ext_iff, Fin.val_castSucc, Fin.val_succ]
+
+lemma kp_ne (hlam : lam ≠ 0) (hmu : mu ≠ 0)
+    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) (x : Fin (n + 1)) :
+    kp l lam z x ≠ 0 := by
+  unfold kp
+  have hp : -(lam * mu) ≠ 0 := neg_ne_zero.mpr (mul_ne_zero hlam hmu)
+  split_ifs with h
+  · exact hlam
+  · rcases Nat.lt_or_ge (x : ℕ) l with h1 | h1
+    · have := hz x h1
+      intro h3
+      rw [h3, zero_mul] at this
+      exact hp this.symm
+    · have := hz x.rev (by rw [Fin.val_rev]; omega)
+      rw [Fin.rev_rev] at this
+      intro h3
+      rw [h3, mul_zero] at this
+      exact hp this.symm
+
+lemma kp_pp (h2 : 2 * l ≤ n + 1)
+    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) (x y : Fin (n + 1))
+    (hx : (x : ℕ) < l ∨ n + 1 ≤ (x : ℕ) + l) (hxy : (x : ℕ) + y = n) :
+    kp l lam z x * kp l lam z y = -(lam * mu) := by
+  have hy : y = x.rev := Fin.ext (by rw [Fin.val_rev]; omega)
+  unfold kp
+  rw [if_neg (by omega), if_neg (by omega)]
+  rcases hx with h | h
+  · rw [hy]; exact hz x h
+  · have := hz y (by omega)
+    rw [hy, Fin.rev_rev] at this
+    rw [hy, mul_comm]
+    exact this
+
+lemma kp_mid {x : Fin (n + 1)} (h : l ≤ (x : ℕ) ∧ (x : ℕ) + l < n + 1) : kp l lam z x = lam := if_pos h
+
+lemma wl_rev (i : Fin n) : wl n l (Fin.revPerm i).castSucc = vf n l i.succ := by
+  apply Fin.ext
+  rw [wl_val, vf_val, Fin.val_castSucc, rev_val, Fin.val_succ]
+  have := i.2
+  split_ifs <;> omega
+
+lemma wl_rev' (i : Fin n) : wl n l (Fin.revPerm i).succ = vf n l i.castSucc := by
+  apply Fin.ext
+  rw [wl_val, vf_val, Fin.val_castSucc, Fin.val_succ, rev_val]
+  have := i.2
+  split_ifs <;> omega
+
+lemma B_eq (q : F) (γ σ : Fin n → F) (i : Fin n) (c : F)
+    (hc : c = -(γ i * dK q⁻¹ i (vf n l i.castSucc))) :
+    rhoB q Fin.revPerm (wl n l) γ σ i = Matrix.single i.succ i.castSucc (1 : F)
+      + c • Matrix.single (vf n l i.succ) (vf n l i.castSucc) (1 : F) + σ i • Matrix.diagonal (dK q⁻¹ i) := by
+  unfold rhoB rhoF
+  rw [wl_rev, wl_rev', rhoK_eq, hc]
+  ext x y
+  simp only [Matrix.add_apply, Matrix.sub_apply, Matrix.smul_apply, smul_eq_mul, Matrix.mul_diagonal, s_entry]
+  by_cases h : x = vf n l i.succ ∧ y = vf n l i.castSucc
+  · rw [if_pos h, h.2]; ring
+  · rw [if_neg h]; ring
+
+lemma B_comm (h2 : 2 * l ≤ n + 1) {c : F} (i : Fin n)
+    (h1 : c * kp l lam z i.castSucc = kp l lam z i.succ)
+    (h3 : up n l (lam + mu) i.succ = up n l (lam + mu) i.castSucc)
+    (h4 : up n l (lam + mu) (vf n l i.succ) = up n l (lam + mu) (vf n l i.castSucc))
+    (h5 : c * kp l lam z (vf n l i.succ) = kp l lam z (vf n l i.castSucc)) :
+    kMatrix l lam mu z * (Matrix.single i.succ i.castSucc (1 : F)
+      + c • Matrix.single (vf n l i.succ) (vf n l i.castSucc) (1 : F)) =
+    (Matrix.single i.succ i.castSucc (1 : F)
+      + c • Matrix.single (vf n l i.succ) (vf n l i.castSucc) (1 : F)) * kMatrix l lam mu z := by
+  ext x y
+  rw [Matrix.mul_add, Matrix.add_mul, Matrix.mul_smul, Matrix.smul_mul]
+  simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+  rw [Ks h2, Ks h2, sK h2, sK h2, vf_vf, vf_vf, h3, h4]
+  linear_combination (-Matrix.single (vf n l i.succ) i.castSucc (1 : F) x y) * h1 +
+    (Matrix.single i.succ (vf n l i.castSucc) (1 : F) x y) * h5
+
+def cc (l : ℕ) (lam : F) (z : Fin (n + 1) → F) (i : Fin n) : F := kp l lam z i.succ / kp l lam z i.castSucc
+
+lemma B_comm_all (h2 : 2 * l ≤ n + 1) (hlam : lam ≠ 0) (hmu : mu ≠ 0)
+    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) (i : Fin n) (hi : i ∉ XX n l)
+    (hnc : ¬ (2 * l = n + 1 ∧ (i : ℕ) + 1 = l)) :
+    kMatrix l lam mu z * (Matrix.single i.succ i.castSucc (1 : F)
+      + cc l lam z i • Matrix.single (vf n l i.succ) (vf n l i.castSucc) (1 : F)) =
+    (Matrix.single i.succ i.castSucc (1 : F)
+      + cc l lam z i • Matrix.single (vf n l i.succ) (vf n l i.castSucc) (1 : F)) * kMatrix l lam mu z := by
+  have hi2 := i.2
+  have hi' : ¬ (l ≤ (i : ℕ) ∧ (i : ℕ) + l < n) := hi
+  have n1 := kp_ne (l := l) hlam hmu hz i.castSucc
+  have n2 := kp_ne (l := l) hlam hmu hz i.succ
+  have h1 : cc l lam z i * kp l lam z i.castSucc = kp l lam z i.succ := div_mul_cancel₀ _ n1
+  have v1 := vf_val (l := l) i.castSucc
+  have v2 := vf_val (l := l) i.succ
+  rw [Fin.val_castSucc] at v1
+  rw [Fin.val_succ] at v2
+  by_cases ha : (i : ℕ) + 1 < l ∨ n + 1 ≤ (i : ℕ) + l
+  · rw [if_neg (by omega)] at v1 v2
+    apply B_comm h2 i h1
+    · unfold up
+      rw [Fin.val_succ, Fin.val_castSucc]
+      split_ifs <;> first | rfl | (exfalso; omega)
+    · unfold up
+      rw [v1, v2]
+      split_ifs <;> first | rfl | (exfalso; omega)
+    · have e1 := kp_pp (lam := lam) (mu := mu) h2 hz i.castSucc (vf n l i.castSucc)
+        (by rw [Fin.val_castSucc]; omega) (by rw [v1, Fin.val_castSucc]; omega)
+      have e2 := kp_pp (lam := lam) (mu := mu) h2 hz i.succ (vf n l i.succ)
+        (by rw [Fin.val_succ]; omega) (by rw [v2, Fin.val_succ]; omega)
+      unfold cc
+      rw [div_mul_eq_mul_div, e2, div_eq_iff n1]
+      linear_combination -e1
+  · rcases Nat.lt_or_ge (i : ℕ) l with hl | hl
+    · -- i + 1 = l
+      rw [if_neg (by omega)] at v1
+      rw [if_pos (by omega)] at v2
+      have w2 : vf n l i.succ = i.succ := Fin.ext (by rw [v2, Fin.val_succ])
+      have e1 := kp_pp (lam := lam) (mu := mu) h2 hz i.castSucc (vf n l i.castSucc)
+        (by rw [Fin.val_castSucc]; omega) (by rw [v1, Fin.val_castSucc]; omega)
+      have m2 : kp l lam z i.succ = lam := kp_mid (by rw [Fin.val_succ]; omega)
+      have u1 : up n l (lam + mu) i.castSucc = 0 := if_neg (by rw [Fin.val_castSucc]; omega)
+      have u2 : up n l (lam + mu) i.succ = 0 := if_neg (by rw [Fin.val_succ]; omega)
+      have u3 : up n l (lam + mu) (vf n l i.castSucc) = lam + mu := if_pos (by rw [v1]; omega)
+      have h5 : cc l lam z i * (-mu) = kp l lam z (vf n l i.castSucc) := by
+        unfold cc
+        rw [m2, div_mul_eq_mul_div, div_eq_iff n1, mul_comm (kp l lam z (vf n l i.castSucc)), e1]; ring
+      rw [m2] at h1
+      ext x y
+      rw [Matrix.mul_add, Matrix.add_mul, Matrix.mul_smul, Matrix.smul_mul]
+      simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+      rw [Ks h2, Ks h2, sK h2, sK h2, vf_vf, vf_vf, w2, u1, u2, u3, m2]
+      linear_combination (-Matrix.single i.succ i.castSucc (1 : F) x y) * h1 +
+        (Matrix.single i.succ (vf n l i.castSucc) (1 : F) x y) * h5
+    · -- i + l = n
+      rw [if_pos (by omega)] at v1
+      rw [if_neg (by omega)] at v2
+      have w1 : vf n l i.castSucc = i.castSucc := Fin.ext (by rw [v1, Fin.val_castSucc])
+      have e2 := kp_pp (lam := lam) (mu := mu) h2 hz i.succ (vf n l i.succ)
+        (by rw [Fin.val_succ]; omega) (by rw [v2, Fin.val_succ]; omega)
+      have m1 : kp l lam z i.castSucc = lam := kp_mid (by rw [Fin.val_castSucc]; omega)
+      have u1 : up n l (lam + mu) i.castSucc = 0 := if_neg (by rw [Fin.val_castSucc]; omega)
+      have u2 : up n l (lam + mu) i.succ = lam + mu := if_pos (by rw [Fin.val_succ]; omega)
+      have u3 : up n l (lam + mu) (vf n l i.succ) = 0 := if_neg (by rw [v2]; omega)
+      have h5 : cc l lam z i * kp l lam z (vf n l i.succ) = -mu := by
+        unfold cc
+        rw [m1, div_mul_eq_mul_div, e2, div_eq_iff hlam]; ring
+      rw [m1] at h1
+      ext x y
+      rw [Matrix.mul_add, Matrix.add_mul, Matrix.mul_smul, Matrix.smul_mul]
+      simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+      rw [Ks h2, Ks h2, sK h2, sK h2, vf_vf, vf_vf, w1, u1, u2, u3, m1]
+      linear_combination (-Matrix.single (vf n l i.succ) i.castSucc (1 : F) x y) * h1 +
+        (Matrix.single i.succ i.castSucc (1 : F) x y) * h5
+
+lemma B_comm_c {q : F} (hh : q - q⁻¹ ≠ 0) (h2 : 2 * l = n + 1) (hlam : lam ≠ 0) (hmu : mu ≠ 0)
+    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) (i : Fin n) (hi : (i : ℕ) + 1 = l) :
+    kMatrix l lam mu z * (Matrix.single i.succ i.castSucc (1 : F)
+      + cc l lam z i • Matrix.single (vf n l i.succ) (vf n l i.castSucc) (1 : F)
+      + ((lam + mu) / (kp l lam z i.castSucc * (q - q⁻¹))) • Matrix.diagonal (dK q⁻¹ i)) =
+    (Matrix.single i.succ i.castSucc (1 : F)
+      + cc l lam z i • Matrix.single (vf n l i.succ) (vf n l i.castSucc) (1 : F)
+      + ((lam + mu) / (kp l lam z i.castSucc * (q - q⁻¹))) • Matrix.diagonal (dK q⁻¹ i)) * kMatrix l lam mu z := by
+  have n1 := kp_ne (l := l) hlam hmu hz i.castSucc
+  have v1 := vf_val (l := l) i.castSucc
+  have v2 := vf_val (l := l) i.succ
+  rw [Fin.val_castSucc, if_neg (by omega)] at v1
+  rw [Fin.val_succ, if_neg (by omega)] at v2
+  have w1 : vf n l i.castSucc = i.succ := Fin.ext (by rw [v1, Fin.val_succ]; omega)
+  have w2 : vf n l i.succ = i.castSucc := Fin.ext (by rw [v2, Fin.val_castSucc]; omega)
+  have h1 : cc l lam z i * kp l lam z i.castSucc = kp l lam z i.succ := div_mul_cancel₀ _ n1
+  have u1 : up n l (lam + mu) i.castSucc = 0 := if_neg (by rw [Fin.val_castSucc]; omega)
+  have u2 : up n l (lam + mu) i.succ = lam + mu := if_pos (by rw [Fin.val_succ]; omega)
+  set s := (lam + mu) / (kp l lam z i.castSucc * (q - q⁻¹)) with hs
+  have h6 : s * (kp l lam z i.castSucc * (q - q⁻¹)) = lam + mu := div_mul_cancel₀ _ (mul_ne_zero n1 hh)
+  have key : ∀ x y, kMatrix l lam mu z x y * (dK q⁻¹ i y - dK q⁻¹ i x) =
+      -(kp l lam z i.castSucc * (q - q⁻¹)) * Matrix.single i.succ i.castSucc (1 : F) x y
+      + (kp l lam z i.succ * (q - q⁻¹)) * Matrix.single i.castSucc i.succ (1 : F) x y := by
+    intro x y
+    have hne : i.castSucc ≠ i.succ := (Fin.castSucc_lt_succ).ne
+    rw [s_entry, s_entry]
+    have d1 : dK q⁻¹ i i.castSucc = q⁻¹ := by simp [dK]
+    have d2 : dK q⁻¹ i i.succ = q := by simp [dK]
+    by_cases hy : y = i.castSucc
+    · subst hy
+      by_cases hx : x = i.succ
+      · subst hx
+        rw [k_form (by omega), w1, if_pos rfl, if_neg hne.symm, d1, d2, if_pos ⟨rfl, rfl⟩,
+          if_neg (fun h => hne h.2)]
+        ring
+      · rw [if_neg (fun h => hx h.1), if_neg (fun h => hne h.2), k_form (by omega), w1, if_neg hx]
+        by_cases hx2 : x = i.castSucc
+        · rw [hx2]; ring
+        · rw [if_neg hx2]; ring
+    · by_cases hy2 : y = i.succ
+      · subst hy2
+        by_cases hx : x = i.castSucc
+        · subst hx
+          rw [k_form (by omega), w2, if_pos rfl, if_neg hne, d1, d2,
+            if_neg (c := i.castSucc = i.succ ∧ i.succ = i.castSucc) (fun h => hne h.1), if_pos ⟨rfl, rfl⟩]
+          ring
+        · rw [if_neg (fun h => hne h.2.symm), if_neg (fun h => hx h.1), k_form (by omega), w2, if_neg hx]
+          by_cases hx2 : x = i.succ
+          · rw [hx2]; ring
+          · rw [if_neg hx2]; ring
+      · rw [if_neg (fun h => hy h.2), if_neg (fun h => hy2 h.2)]
+        by_cases hk : kMatrix l lam mu z x y = 0
+        · rw [hk]; ring
+        · have : dK q⁻¹ i y = dK q⁻¹ i x := by
+            rcases k_ne hk with h | h
+            · rw [h]
+            · have a1 : (y : ℕ) ≠ i := fun h => hy (Fin.ext h)
+              have a2 : (y : ℕ) ≠ i + 1 := fun h => hy2 (Fin.ext h)
+              unfold dK
+              rw [if_neg a1, if_neg a2, if_neg (by omega), if_neg (by omega)]
+          rw [this]; ring
+  ext x y
+  rw [Matrix.mul_add, Matrix.mul_add, Matrix.add_mul, Matrix.add_mul, Matrix.mul_smul, Matrix.smul_mul,
+    Matrix.mul_smul, Matrix.smul_mul]
+  simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.mul_diagonal, Matrix.diagonal_mul]
+  rw [Ks (by omega), Ks (by omega), sK (by omega), sK (by omega), vf_vf, vf_vf, w1, w2, u1, u2]
+  have k := key x y
+  linear_combination s * k + (-Matrix.single i.castSucc i.castSucc (1 : F) x y
+      + Matrix.single i.succ i.succ (1 : F) x y) * h1
+    - Matrix.single i.succ i.castSucc (1 : F) x y * h6
+    + cc l lam z i * Matrix.single i.castSucc i.succ (1 : F) x y * h6
+    - s * (q - q⁻¹) * Matrix.single i.castSucc i.succ (1 : F) x y * h1
+
+lemma intertw {q : F} (hq0 : q ≠ 0) (hh : q - q⁻¹ ≠ 0) (h2 : 2 * l ≤ n + 1) (hlam : lam ≠ 0) (hmu : mu ≠ 0)
+    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) :
+    Intertwines q (XX n l) Fin.revPerm (kMatrix l lam mu z) := by
+  have dne : ∀ i a, dK (n := n) q⁻¹ i a ≠ 0 := by
+    intro i a
+    unfold dK
+    split_ifs
+    · exact inv_ne_zero hq0
+    · rw [inv_inv]; exact hq0
+    · exact one_ne_zero
+  have ccne : ∀ i, cc (n := n) l lam z i ≠ 0 := fun i =>
+    div_ne_zero (kp_ne hlam hmu hz _) (kp_ne hlam hmu hz _)
+  let γ : Fin n → F := fun i => -(cc l lam z i) / dK q⁻¹ i (vf n l i.castSucc)
+  let σ : Fin n → F := fun i => if 2 * l = n + 1 ∧ (i : ℕ) + 1 = l then
+    (lam + mu) / (kp l lam z i.castSucc * (q - q⁻¹)) else 0
+  have hγ : ∀ i, cc l lam z i = -(γ i * dK q⁻¹ i (vf n l i.castSucc)) := by
+    intro i
+    simp only [γ]
+    rw [div_mul_cancel₀ _ (dne _ _), neg_neg]
+  refine ⟨wl n l, γ, σ, sat_ex h2, ⟨?_, ?_, ?_⟩, ?_⟩
+  · intro i _
+    exact div_ne_zero (neg_ne_zero.mpr (ccne i)) (dne _ _)
+  · have main : ∀ i j : Fin n, (i : ℕ) + 1 < l → (i : ℕ) + j = n - 1 → γ i = γ j := by
+      intro i j hi hij
+      have hi2 := i.2
       have hj2 := j.2
-      have : j = i := by
-        rw [coroot_mid l hl] at hj
-        ext
-        by_contra hne
-        rw [if_neg (by omega), if_neg (by omega)] at hj
-        norm_num at hj
+      have e1 : dK q⁻¹ i (vf n l i.castSucc) = 1 := by
+        have vv : (vf n l i.castSucc : ℕ) = n - i := by rw [vf_val, Fin.val_castSucc, if_neg (by omega)]
+        unfold dK
+        rw [vv, if_neg (by omega), if_neg (by omega)]
+      have e2 : dK q⁻¹ j (vf n l j.castSucc) = 1 := by
+        have vv : (vf n l j.castSucc : ℕ) = n - j := by rw [vf_val, Fin.val_castSucc, if_neg (by omega)]
+        unfold dK
+        rw [vv, if_neg (by omega), if_neg (by omega)]
+      simp only [γ]
+      rw [e1, e2]
+      have p1 := kp_pp (lam := lam) (mu := mu) h2 hz i.castSucc j.succ
+        (by rw [Fin.val_castSucc]; omega) (by rw [Fin.val_castSucc, Fin.val_succ]; omega)
+      have p2 := kp_pp (lam := lam) (mu := mu) h2 hz i.succ j.castSucc
+        (by rw [Fin.val_succ]; omega) (by rw [Fin.val_castSucc, Fin.val_succ]; omega)
+      have : cc l lam z i = cc l lam z j := by
+        unfold cc
+        rw [div_eq_div_iff (kp_ne hlam hmu hz _) (kp_ne hlam hmu hz _)]
+        linear_combination p2 - p1
       rw [this]
-      simp only [CartanMatrix.A, Matrix.of_apply, if_true]
-      exact even_two
-  · have hsub : coidealImage q (mid n l) Fin.revPerm (wMid n l) (gam q l lam mu z) (sig q l lam mu z) ≤
+    intro i hi hne h0
+    have hi' : ¬ (l ≤ (i : ℕ) ∧ (i : ℕ) + l < n) := hi
+    have hi2 := i.2
+    have hne' : n - 1 - (i : ℕ) ≠ i := fun h => hne (Fin.ext (by rw [rev_val]; exact h))
+    rw [co_val] at h0
+    have hr := rev_val i
+    rcases Nat.lt_or_ge ((i : ℕ) + 1) l with h | h
+    · exact main i _ h (by rw [hr]; omega)
+    · have h5 : n - 1 - (i : ℕ) + 1 < l := by
+        by_contra hc
+        split_ifs at h0 <;> omega
+      exact (main _ i (by rw [hr]; exact h5) (by rw [hr]; omega)).symm
+  · intro i hi hns
+    simp only [σ]
+    rw [if_neg]
+    rintro ⟨h3, h4⟩
+    have hi2 := i.2
+    apply hns
+    have cv : ∀ j : Fin n, coroot j (theta Fin.revPerm (wl n l) j) = -2 → j = i := by
+      intro j hj
+      have hj2 := j.2
+      rw [co_val] at hj
+      apply Fin.ext
+      split_ifs at hj <;> omega
+    refine ⟨?_, fun j hj => ?_⟩
+    · rw [co_val]
+      split_ifs <;> omega
+    · rw [cv j hj]
+      simp [CartanMatrix.A]
+  · have hsub : coidealImage q (XX n l) Fin.revPerm (wl n l) γ σ ≤
         Subalgebra.centralizer F {kMatrix l lam mu z} := by
       unfold coidealImage
       apply Algebra.adjoin_le
-      rintro b ((⟨i, ⟨hi1, hi2⟩, hb⟩ | ⟨i, hi, hb⟩) | ⟨i, hi, hb⟩)
-      · rw [SetLike.mem_coe, Subalgebra.mem_centralizer_iff]
-        rintro g rfl
-        have hi3 := i.2
-        rcases hb with hb | hb | hb | hb
-        · rw [hb]; unfold rhoE
-          ext x y
-          rw [mul_single_entry, single_mul_entry, colI _ _ (by simpa using hi1) (by simp only [Fin.val_castSucc]; omega),
-            rowI _ _ (by simp only [Fin.val_succ]; omega) (by simp only [Fin.val_succ]; omega)]
-          split_ifs <;> ring
-        · rw [hb]; unfold rhoF
-          ext x y
-          rw [mul_single_entry, single_mul_entry, colI _ _ (by simp only [Fin.val_succ]; omega) (by simp only [Fin.val_succ]; omega),
-            rowI _ _ (by simpa using hi1) (by simp only [Fin.val_castSucc]; omega)]
-          split_ifs <;> ring
-        · rw [hb]; unfold rhoK
-          apply comm_diag
-          intro b hb'
-          have := b.2
-          simp only [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-          split_ifs <;> first | rfl | (exfalso; omega)
-        · rw [hb]; unfold rhoK
-          apply comm_diag
-          intro b hb'
-          have := b.2
-          simp only [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-          split_ifs <;> first | rfl | (exfalso; omega)
-      · rw [SetLike.mem_coe, Subalgebra.mem_centralizer_iff]
-        rintro g rfl
-        have hi3 := i.2
-        rw [hb]; unfold rhoK
-        rw [Matrix.diagonal_mul_diagonal]
-        apply comm_diag
-        intro b hb'
-        have := b.2
-        simp only [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ, Fin.revPerm_apply, inv_inv]
-        split_ifs <;> first | rfl | (exfalso; omega) | (field_simp) | (simp [hq0])
-      · rw [SetLike.mem_coe, Subalgebra.mem_centralizer_iff]
-        rintro g rfl
-        have hi3 := i.2
-        simp only [mid, Set.mem_ofPred_eq] at hi
-        rw [hb]
-        by_cases c1 : (i : ℕ) + 1 < l
-        · have hp : wMid n l (Fin.revPerm i).castSucc = i.succ.rev := by
-            ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-            rw [if_neg (by omega)]; try omega
-          have hr : wMid n l (Fin.revPerm i).succ = i.castSucc.rev := by
-            ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-            rw [if_neg (by omega)]; omega
-          have hg : gam q l lam mu z i = -z i.succ / z i.castSucc := by unfold gam; rw [if_pos c1]
-          have hs : sig q l lam mu z i = 0 := by unfold sig; rw [if_neg (by omega)]
-          have z1 := hz i.castSucc (by simp only [Fin.val_castSucc]; omega)
-          have z2 := hz i.succ (by simp only [Fin.val_succ]; omega)
-          have n1 := hzL i.castSucc (by simp only [Fin.val_castSucc]; omega)
-          have g1 : z i.succ = -gam q l lam mu z i * z i.castSucc := by rw [hg]; field_simp
-          have g2 : z i.castSucc.rev = -gam q l lam mu z i * z i.succ.rev := by
-            rw [hg]; field_simp; linear_combination z1 - z2
-          rw [comm_rhoB q _ _ _ _ i _ _ _ hp hr _ rfl]
-          intro x y
-          rw [hs, colL hl x i.succ (by simp only [Fin.val_succ]; omega),
-            colR hl x i.succ.rev (by simp only [Fin.val_succ, Fin.val_rev]; omega),
-            rowL hl i.castSucc y (by simp only [Fin.val_castSucc]; omega),
-            rowR hl i.castSucc.rev y (by simp only [Fin.val_castSucc, Fin.val_rev]; omega),
-            if_neg (show ¬ i.castSucc.rev = i.castSucc by rw [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc]; omega),
-            if_neg (show ¬ i.castSucc.rev = i.succ by rw [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]; omega),
-            Fin.rev_rev, Fin.rev_rev]
-          generalize gam q l lam mu z i = g at *
-          simp only [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-          split_ifs <;> first | (exfalso; omega) | ring1 | linear_combination g1 | linear_combination g2 |
-            linear_combination -g1 | linear_combination -g2
-        by_cases c2 : (i : ℕ) + 1 = l
-        · by_cases c3 : 2 * l = n + 1
-          · have hp : wMid n l (Fin.revPerm i).castSucc = i.castSucc := by
-              ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-              rw [if_neg (by omega)]; omega
-            have hr : wMid n l (Fin.revPerm i).succ = i.succ := by
-              ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-              rw [if_neg (by omega)]; omega
-            have hrev : i.castSucc.rev = i.succ := by
-              ext; simp only [Fin.val_rev, Fin.val_castSucc, Fin.val_succ]; omega
-            have hrev' : i.succ.rev = i.castSucc := by rw [← hrev, Fin.rev_rev]
-            have n1 := hzL i.castSucc (by simp only [Fin.val_castSucc]; omega)
-            have g1 : z i.succ = -gam q l lam mu z i * q * z i.castSucc := by
-              unfold gam; rw [if_neg c1, if_pos c2, if_pos c3]; field_simp
-            have g2 : lam + mu = sig q l lam mu z i * (q - q⁻¹) * z i.castSucc := by
-              unfold sig; rw [if_pos ⟨c2, c3⟩, mul_assoc, div_mul_cancel₀ _ (mul_ne_zero hw n1)]
-            rw [comm_rhoB q _ _ _ _ i _ _ _ hp hr _ rfl]
-            have hne : ¬ i.succ = i.castSucc := by rw [Fin.ext_iff, Fin.val_castSucc, Fin.val_succ]; omega
-            have hne' : ¬ i.castSucc = i.succ := fun h => hne h.symm
-            have A1 : ∀ x, kMatrix l lam mu z x i.succ = if x = i.succ then lam + mu else if x = i.castSucc then z i.succ else 0 := by
-              intro x; rw [colR hl x i.succ (by simp only [Fin.val_succ]; omega), hrev']
-            have A2 : ∀ x, kMatrix l lam mu z x i.castSucc = if x = i.succ then z i.castSucc else 0 := by
-              intro x; rw [colL hl x i.castSucc (by simp only [Fin.val_castSucc]; omega), hrev]
-            have A3 : ∀ y, kMatrix l lam mu z i.castSucc y = if y = i.succ then z i.succ else 0 := by
-              intro x; rw [rowL hl i.castSucc x (by simp only [Fin.val_castSucc]; omega), hrev]
-            have A4 : ∀ y, kMatrix l lam mu z i.succ y = if y = i.succ then lam + mu else if y = i.castSucc then z i.castSucc else 0 := by
-              intro x; rw [rowR hl i.succ x (by simp only [Fin.val_succ]; omega), hrev']
-            generalize gam q l lam mu z i = g at *
-            generalize sig q l lam mu z i = s at *
-            intro x y
-            by_cases x1 : x = i.castSucc
-            · subst x1
-              rw [A1, A2, A3, A4]
-              by_cases y1 : y = i.castSucc
-              · subst y1
-                simp only [if_true, if_neg hne, if_neg hne']
-                linear_combination g1
-              by_cases y2 : y = i.succ
-              · subst y2
-                simp only [if_true, if_neg hne, if_neg hne']
-                linear_combination (s * (q - q⁻¹)) * g1 + g * q * g2
-              · simp only [if_true, if_neg hne, if_neg hne', if_neg y1, if_neg y2]
-                ring
-            by_cases x2 : x = i.succ
-            · subst x2
-              rw [A1, A2, A3, A4]
-              by_cases y1 : y = i.castSucc
-              · subst y1
-                simp only [if_true, if_neg hne, if_neg hne']
-                linear_combination g2
-              by_cases y2 : y = i.succ
-              · subst y2
-                simp only [if_true, if_neg hne, if_neg hne']
-                linear_combination -g1
-              · simp only [if_true, if_neg hne, if_neg hne', if_neg y1, if_neg y2]
-                ring
-            · rw [A1, A2]
-              by_cases y1 : y = i.castSucc
-              · subst y1
-                rw [A2]
-                simp only [if_neg hne, if_neg hne', if_neg x1, if_neg x2, if_true]
-                ring
-              by_cases y2 : y = i.succ
-              · subst y2
-                rw [A1]
-                simp only [if_neg hne, if_neg hne', if_neg x1, if_neg x2, if_true]
-                ring
-              · simp only [if_neg x1, if_neg x2, if_neg y1, if_neg y2]
-                ring
-          · have hp : wMid n l (Fin.revPerm i).castSucc = i.succ := by
-              ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-              rw [if_pos (by omega)]; omega
-            have hr : wMid n l (Fin.revPerm i).succ = i.castSucc.rev := by
-              ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-              rw [if_neg (by omega)]; omega
-            have hg : gam q l lam mu z i = -lam / z i.castSucc := by
-              unfold gam; rw [if_neg c1, if_pos c2, if_neg c3]
-            have hs : sig q l lam mu z i = 0 := by unfold sig; rw [if_neg (by omega)]
-            have z1 := hz i.castSucc (by simp only [Fin.val_castSucc]; omega)
-            have n1 := hzL i.castSucc (by simp only [Fin.val_castSucc]; omega)
-            have g1 : lam = -gam q l lam mu z i * z i.castSucc := by rw [hg]; field_simp
-            have g2 : z i.castSucc.rev = gam q l lam mu z i * mu := by
-              rw [hg]; field_simp; linear_combination z1
-            rw [comm_rhoB q _ _ _ _ i _ _ _ hp hr _ rfl]
-            intro x y
-            rw [hs, colI x i.succ (by simp only [Fin.val_succ]; omega) (by simp only [Fin.val_succ]; omega),
-              rowL hl i.castSucc y (by simp only [Fin.val_castSucc]; omega),
-              rowR hl i.castSucc.rev y (by simp only [Fin.val_castSucc, Fin.val_rev]; omega),
-              if_neg (show ¬ i.castSucc.rev = i.castSucc by rw [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc]; omega),
-              if_neg (show ¬ i.castSucc.rev = i.succ by rw [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]; omega),
-              Fin.rev_rev]
-            generalize gam q l lam mu z i = g at *
-            simp only [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-            split_ifs <;> first | (exfalso; omega) | ring1 | linear_combination g1 | linear_combination g2 |
-              linear_combination -g1 | linear_combination -g2
-        by_cases c3 : (i : ℕ) + l = n
-        · have hp : wMid n l (Fin.revPerm i).castSucc = i.succ.rev := by
-            ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-            rw [if_neg (by omega)]; try omega
-          have hr : wMid n l (Fin.revPerm i).succ = i.castSucc := by
-            ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-            rw [if_pos (by omega)]; omega
-          have hg : gam q l lam mu z i = q * mu / z i.succ.rev := by
-            unfold gam; rw [if_neg c1, if_neg c2, if_pos c3]
-          have hs : sig q l lam mu z i = 0 := by unfold sig; rw [if_neg (by omega)]
-          have z1 := hz i.succ.rev (by simp only [Fin.val_succ, Fin.val_rev]; omega)
-          rw [Fin.rev_rev] at z1
-          have n1 := hzL i.succ.rev (by simp only [Fin.val_succ, Fin.val_rev]; omega)
-          have g1 : mu = gam q l lam mu z i * q⁻¹ * z i.succ.rev := by rw [hg]; field_simp
-          have g2 : z i.succ = -gam q l lam mu z i * q⁻¹ * lam := by
-            rw [hg]; field_simp; linear_combination z1
-          rw [comm_rhoB q _ _ _ _ i _ _ _ hp hr _ rfl]
-          intro x y
-          rw [hs, colR hl x i.succ (by simp only [Fin.val_succ]; omega),
-            colL hl x i.succ.rev (by simp only [Fin.val_succ, Fin.val_rev]; omega),
-            rowI i.castSucc y (by simp only [Fin.val_castSucc]; omega) (by simp only [Fin.val_castSucc]; omega),
-            if_pos (show i.castSucc = i.castSucc from rfl), Fin.rev_rev]
-          generalize gam q l lam mu z i = g at *
-          simp only [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-          split_ifs <;> first | (exfalso; omega) | ring1 | linear_combination g1 | linear_combination g2 |
-            linear_combination -g1 | linear_combination -g2
-        · have hp : wMid n l (Fin.revPerm i).castSucc = i.succ.rev := by
-            ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-            rw [if_neg (by omega)]; try omega
-          have hr : wMid n l (Fin.revPerm i).succ = i.castSucc.rev := by
-            ext; rw [wMid_val]; simp only [Fin.revPerm_apply, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-            rw [if_neg (by omega)]; omega
-          have hg : gam q l lam mu z i = -z i.castSucc.rev / z i.succ.rev := by
-            unfold gam; rw [if_neg c1, if_neg c2, if_neg c3]
-          have hs : sig q l lam mu z i = 0 := by unfold sig; rw [if_neg (by omega)]
-          have z1 := hz i.castSucc.rev (by simp only [Fin.val_castSucc, Fin.val_rev]; omega)
-          have z2 := hz i.succ.rev (by simp only [Fin.val_succ, Fin.val_rev]; omega)
-          rw [Fin.rev_rev] at z1 z2
-          have n1 := hzL i.succ.rev (by simp only [Fin.val_succ, Fin.val_rev]; omega)
-          have g1 : z i.castSucc.rev = -gam q l lam mu z i * z i.succ.rev := by rw [hg]; field_simp
-          have g2 : z i.succ = -gam q l lam mu z i * z i.castSucc := by
-            rw [hg]; field_simp; linear_combination z2 - z1
-          rw [comm_rhoB q _ _ _ _ i _ _ _ hp hr _ rfl]
-          intro x y
-          rw [hs, colR hl x i.succ (by simp only [Fin.val_succ]; omega),
-            colL hl x i.succ.rev (by simp only [Fin.val_succ, Fin.val_rev]; omega),
-            rowR hl i.castSucc y (by simp only [Fin.val_castSucc]; omega),
-            rowL hl i.castSucc.rev y (by simp only [Fin.val_castSucc, Fin.val_rev]; omega),
-            if_neg (show ¬ i.castSucc.rev = i.castSucc by rw [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc]; omega),
-            if_neg (show ¬ i.castSucc.rev = i.succ by rw [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]; omega),
-            Fin.rev_rev, Fin.rev_rev]
-          generalize gam q l lam mu z i = g at *
-          simp only [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-          split_ifs <;> first | (exfalso; omega) | ring1 | linear_combination g1 | linear_combination g2 |
-            linear_combination -g1 | linear_combination -g2
+      intro b hb
+      rw [SetLike.mem_coe, Subalgebra.mem_centralizer_iff]
+      intro g hg
+      rw [Set.mem_singleton_iff] at hg
+      subst hg
+      have mids : ∀ a b : Fin (n + 1), l ≤ (a : ℕ) → (a : ℕ) + l < n + 1 → l ≤ (b : ℕ) → (b : ℕ) + l < n + 1 →
+          kMatrix l lam mu z * Matrix.single a b (1 : F) = Matrix.single a b (1 : F) * kMatrix l lam mu z := by
+        intro a b a1 a2 b1 b2
+        ext x y
+        have va : vf n l a = a := if_pos ⟨a1, a2⟩
+        have vb : vf n l b = b := if_pos ⟨b1, b2⟩
+        have ua : up n l (lam + mu) a = 0 := if_neg (by omega)
+        have ub : up n l (lam + mu) b = 0 := if_neg (by omega)
+        rw [Ks h2, sK h2, vb, va, kp_mid ⟨a1, a2⟩, kp_mid ⟨b1, b2⟩, ua, ub]
+      rcases hb with (⟨i, hi, hb⟩ | ⟨i, hi, hb⟩) | ⟨i, hi, hb⟩
+      · obtain ⟨i1, i2⟩ := hi
+        have dd : ∀ r : F, kMatrix l lam mu z * rhoK r i = rhoK r i * kMatrix l lam mu z := by
+          intro r
+          rw [rhoK_eq]
+          apply diag_comm
+          intro a b hab
+          rcases k_ne hab with h | h
+          · rw [h]
+          · unfold dK
+            rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+        rcases hb with rfl | rfl | rfl | rfl
+        · exact mids _ _ (by rw [Fin.val_castSucc]; omega) (by rw [Fin.val_castSucc]; omega)
+            (by rw [Fin.val_succ]; omega) (by rw [Fin.val_succ]; omega)
+        · exact mids _ _ (by rw [Fin.val_succ]; omega) (by rw [Fin.val_succ]; omega)
+            (by rw [Fin.val_castSucc]; omega) (by rw [Fin.val_castSucc]; omega)
+        · exact dd q
+        · exact dd q⁻¹
+      · rw [hb, rhoK_eq, rhoK_eq, Matrix.diagonal_mul_diagonal]
+        apply diag_comm
+        intro a b hab
+        have := i.2
+        rcases k_ne hab with h | h
+        · rw [h]
+        · unfold dK
+          rw [rev_val]
+          split_ifs <;> first | (exfalso; omega) | (field_simp)
+      · rw [hb, B_eq q γ σ i _ (hγ i)]
+        by_cases hc : 2 * l = n + 1 ∧ (i : ℕ) + 1 = l
+        · have : σ i = (lam + mu) / (kp l lam z i.castSucc * (q - q⁻¹)) := if_pos hc
+          rw [this]
+          exact B_comm_c hh hc.1 hlam hmu hz i hc.2
+        · have : σ i = 0 := if_neg hc
+          rw [this, zero_smul, add_zero]
+          exact B_comm_all h2 hlam hmu hz i hi hc
     intro b hb
-    exact (Subalgebra.mem_centralizer_iff F).1 (hsub hb) _ rfl
+    exact (Subalgebra.mem_centralizer_iff F).mp (hsub hb) _ rfl
 
-/-- The diagram is determined by the intertwining property. -/
-theorem unique_diagram {q : F} (hq0 : q ≠ 0) (hl : 2 * l ≤ n + 1) (hl0 : 0 < l) (hlam : lam ≠ 0) (hmu : mu ≠ 0)
-    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) (X : Set (Fin n))
-    (h : Intertwines q X Fin.revPerm (kMatrix l lam mu z)) : X = mid n l := by
-  have hlm : lam * mu ≠ 0 := mul_ne_zero hlam hmu
-  have hzL : ∀ a : Fin (n + 1), (a : ℕ) < l → z a ≠ 0 := by
-    intro a ha h0
-    have := hz a ha
-    rw [h0, zero_mul] at this
-    exact hlm (by linear_combination this)
-  have hzR' : ∀ a : Fin (n + 1), n + 1 ≤ (a : ℕ) + l → z a ≠ 0 := by
-    intro a ha h0
-    have := hz a.rev (by rw [Fin.val_rev]; omega)
-    rw [Fin.rev_rev, h0, mul_zero] at this
-    exact hlm (by linear_combination this)
-  obtain ⟨w, γ, σ, hG, -, hcomm⟩ := h
-  have hwX := hG.1.2.2.2.1.1
-  have hsub : X ⊆ mid n l := by
-    intro i hi
-    have hi2 := i.2
-    have hE := hcomm (rhoE F i) (Algebra.subset_adjoin (Or.inl (Or.inl ⟨i, hi, Or.inl rfl⟩)))
-    unfold rhoE at hE
-    constructor
-    · by_contra hlt
-      have e := congrFun (congrFun hE i.castSucc.rev) i.succ
-      rw [mul_single_entry, single_mul_entry, if_pos rfl,
-        if_neg (by rw [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc]; omega),
-        colL hl _ _ (by simp only [Fin.val_castSucc]; omega), if_pos rfl, mul_one] at e
-      exact hzL _ (by simp only [Fin.val_castSucc]; omega) e
-    · by_contra hlt
-      have e := congrFun (congrFun hE i.castSucc) i.succ.rev
-      rw [mul_single_entry, single_mul_entry, if_pos rfl] at e
-      have hlast : n + 1 ≤ ((i.succ : Fin (n + 1)) : ℕ) + l := by simp only [Fin.val_succ]; omega
-      have hne : ¬ i.succ.rev = i.succ := by
-        rw [Fin.ext_iff, Fin.val_rev, Fin.val_succ]; omega
-      rw [if_neg hne, rowR hl _ _ hlast, if_neg hne, if_pos rfl, one_mul] at e
-      exact hzL i.succ.rev (by simp only [Fin.val_rev, Fin.val_succ]; omega) e.symm
-  apply Set.Subset.antisymm hsub
-  intro j hj
-  by_contra hjX
-  obtain ⟨hj1, hj2⟩ := hj
-  have hjn := j.2
-  obtain ⟨i, hi⟩ : ∃ i : Fin n, (i : ℕ) = l - 1 := ⟨⟨l - 1, by omega⟩, rfl⟩
-  have hiX : i ∉ X := by
-    intro h; have := (hsub h).1; omega
-  obtain ⟨t, ht⟩ : ∃ t : Fin n, (t : ℕ) = n - l := ⟨⟨n - l, by omega⟩, rfl⟩
-  have htX : t ∉ X := by
-    intro h; have := (hsub h).2; omega
-  have hrev : ((Fin.revPerm i : Fin n) : ℕ) = n - l := by
-    rw [Fin.revPerm_apply, Fin.val_rev]; omega
-  have hB := hcomm (rhoB q Fin.revPerm w γ σ i) (Algebra.subset_adjoin (Or.inr ⟨i, hiX, rfl⟩))
-  have hr1 : n - l < ((w (Fin.revPerm i).succ : Fin (n + 1)) : ℕ) := by
-    by_contra hh
-    have := (preserve hwX t htX (Fin.revPerm i).succ).1 (by omega)
-    rw [Fin.val_succ] at this; omega
-  have hp1 : (j : ℕ) < ((w (Fin.revPerm i).castSucc : Fin (n + 1)) : ℕ) := by
-    by_contra hh
-    have := (preserve hwX j hjX (Fin.revPerm i).castSucc).1 (by omega)
-    rw [Fin.val_castSucc] at this; omega
-  have e := (comm_rhoB q _ _ _ _ i _ _ _ rfl rfl _ rfl).1 hB i.succ i.castSucc
-  rw [if_pos rfl, if_pos rfl, if_neg (by rw [Fin.ext_iff, Fin.val_castSucc]; omega),
-    if_neg (show ¬ i.succ = w (Fin.revPerm i).castSucc by rw [Fin.ext_iff, Fin.val_succ]; omega),
-    colI _ _ (by rw [Fin.val_succ]; omega) (by rw [Fin.val_succ]; omega), if_pos rfl,
-    colL hl _ i.castSucc (by rw [Fin.val_castSucc]; omega),
-    colL hl _ i.castSucc (by rw [Fin.val_castSucc]; omega),
-    if_neg (show ¬ i.succ = i.castSucc.rev by rw [Fin.ext_iff, Fin.val_rev, Fin.val_succ, Fin.val_castSucc]; omega),
-    if_neg (show ¬ i.castSucc = i.castSucc.rev by rw [Fin.ext_iff, Fin.val_rev, Fin.val_castSucc]; omega)] at e
-  apply hlam
-  simpa using e
+lemma uniq {q : F} (h2 : 2 * l ≤ n + 1) (hl : 1 ≤ l) (hlam : lam ≠ 0) (hmu : mu ≠ 0)
+    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) {X : Set (Fin n)}
+    (hX : Intertwines q X Fin.revPerm (kMatrix l lam mu z)) : X = XX n l := by
+  obtain ⟨w, γ, σ, hs, -, hc⟩ := hX
+  obtain ⟨l', h2', rfl⟩ := sat_struct hs
+  rcases lt_trichotomy l' l with h | h | h
+  · exfalso
+    let i : Fin n := ⟨l - 1, by omega⟩
+    have hi : i ∈ XX n l' := ⟨by simp only [i]; omega, by simp only [i]; omega⟩
+    have hm : rhoE F i ∈ coidealImage q (XX n l') Fin.revPerm w γ σ :=
+      Algebra.subset_adjoin (Or.inl (Or.inl ⟨i, hi, Or.inl rfl⟩))
+    have e := congrFun (congrFun (hc _ hm) i.castSucc.rev) i.succ
+    unfold rhoE at e
+    have hr : i.castSucc.rev ≠ i.castSucc := by
+      intro h
+      have := congrArg Fin.val h
+      rw [Fin.val_rev, Fin.val_castSucc] at this
+      simp only [i] at this
+      omega
+    have hil : (i.castSucc : ℕ) < l := by rw [Fin.val_castSucc]; simp only [i]; omega
+    rw [mul_single', single_mul', if_pos rfl, if_neg hr, k_z (Or.inl hil) h2] at e
+    have := hz _ hil
+    rw [e, zero_mul] at this
+    exact neg_ne_zero.mpr (mul_ne_zero hlam hmu) this.symm
+  · rw [h]
+  · exfalso
+    let i : Fin n := ⟨l - 1, by omega⟩
+    have hiv : (i : ℕ) = l - 1 := rfl
+    have hi : i ∉ XX n l' := by
+      rintro ⟨h3, _⟩
+      omega
+    have hm : rhoB q Fin.revPerm w γ σ i ∈ coidealImage q (XX n l') Fin.revPerm w γ σ :=
+      Algebra.subset_adjoin (Or.inr ⟨i, hi, rfl⟩)
+    have e := congrFun (congrFun (hc _ hm) i.succ) i.castSucc
+    have hwp := hs.1.2.2.2.1.1
+    have f1 : w (Fin.revPerm i).castSucc = (Fin.revPerm i).castSucc := by
+      apply p_fix hwp
+      rintro j ⟨j1, j2⟩
+      constructor
+      · intro h
+        have := congrArg Fin.val h
+        rw [Fin.val_castSucc, Fin.val_castSucc, rev_val] at this
+        omega
+      · intro h
+        have := congrArg Fin.val h
+        rw [Fin.val_succ, Fin.val_castSucc, rev_val] at this
+        omega
+    have f2 : w (Fin.revPerm i).succ = (Fin.revPerm i).succ := by
+      apply p_fix hwp
+      rintro j ⟨j1, j2⟩
+      constructor
+      · intro h
+        have := congrArg Fin.val h
+        rw [Fin.val_castSucc, Fin.val_succ, rev_val] at this
+        omega
+      · intro h
+        have := congrArg Fin.val h
+        rw [Fin.val_succ, Fin.val_succ, rev_val] at this
+        omega
+    unfold rhoB rhoF at e
+    rw [f1, f2, rhoK_eq, Matrix.mul_add, Matrix.mul_sub, Matrix.add_mul, Matrix.sub_mul, Matrix.mul_smul,
+      Matrix.smul_mul, Matrix.mul_smul, Matrix.smul_mul, ← Matrix.mul_assoc, Matrix.mul_assoc (Matrix.single _ _ _)] at e
+    simp only [Matrix.add_apply, Matrix.sub_apply, Matrix.smul_apply, smul_eq_mul, Matrix.mul_diagonal,
+      Matrix.diagonal_mul] at e
+    have g1 : i.castSucc ≠ (Fin.revPerm i).succ := by
+      intro h
+      have := congrArg Fin.val h
+      rw [Fin.val_castSucc, Fin.val_succ, rev_val] at this
+      omega
+    have g2 : i.succ ≠ (Fin.revPerm i).castSucc := by
+      intro h
+      have := congrArg Fin.val h
+      rw [Fin.val_succ, Fin.val_castSucc, rev_val] at this
+      omega
+    have g3 : kMatrix l lam mu z i.succ i.castSucc = 0 := by
+      apply k_off (Fin.castSucc_lt_succ).ne'
+      intro h
+      have := congrArg Fin.val h
+      rw [Fin.val_castSucc, Fin.val_rev, Fin.val_succ] at this
+      omega
+    have g4 : kMatrix l lam mu z i.castSucc i.castSucc = 0 := k_low (by rw [Fin.val_castSucc]; omega)
+    have g5 : kMatrix l lam mu z i.succ i.succ = lam :=
+      k_mid (by rw [Fin.val_succ]; omega) (by rw [Fin.val_succ]; omega)
+    rw [mul_single', mul_single', single_mul', single_mul', if_pos rfl, if_pos rfl, if_neg g1, if_neg g2,
+      g3, g4, g5] at e
+    apply hlam
+    linear_combination e
+end itw
 
-lemma std_of_kMatrix (hl : 2 * l ≤ n + 1)
-    (hz : ∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) :
-    Std 0 (n + 1) l lam mu (ent (kMatrix l lam mu z)) := by
-  refine ⟨by omega, ?_, ?_, ?_⟩
-  · intro x _ hx
-    rw [show ent (kMatrix l lam mu z) x x = kMatrix l lam mu z ⟨x, hx⟩ ⟨x, hx⟩ from ent_val _ ⟨x, hx⟩ ⟨x, hx⟩]
-    simp only [kMatrix, if_true, zero_add]
-  · intro x y _ hx _ hy hxy h1 h2
-    rw [show ent (kMatrix l lam mu z) x y = kMatrix l lam mu z ⟨x, hx⟩ ⟨y, hy⟩ from ent_val _ ⟨x, hx⟩ ⟨y, hy⟩,
-      show ent (kMatrix l lam mu z) y x = kMatrix l lam mu z ⟨y, hy⟩ ⟨x, hx⟩ from ent_val _ ⟨y, hy⟩ ⟨x, hx⟩]
-    have e1 : (⟨x, hx⟩ : Fin (n + 1)) = Fin.rev ⟨y, hy⟩ := by ext; rw [Fin.val_rev]; simp only; omega
-    have e2 : (⟨y, hy⟩ : Fin (n + 1)) = Fin.rev ⟨x, hx⟩ := by ext; rw [Fin.val_rev]; simp only; omega
-    have n1 : ¬ (⟨x, hx⟩ : Fin (n + 1)) = ⟨y, hy⟩ := by rw [Fin.ext_iff]; exact hxy
-    have n2 : ¬ (⟨y, hy⟩ : Fin (n + 1)) = ⟨x, hx⟩ := by rw [Fin.ext_iff]; exact Ne.symm hxy
-    unfold kMatrix
-    rw [if_neg n1, if_neg n2, if_pos ⟨e1, by simp only; omega⟩, if_pos ⟨e2, by simp only; omega⟩]
-    rcases Nat.lt_or_ge y l with h3 | h3
-    · have := hz ⟨y, hy⟩ h3
-      rw [← e1] at this; exact this
-    · have := hz ⟨x, hx⟩ (by simp only; omega)
-      rw [← e2] at this; rw [mul_comm]; exact this
-  · intro x y _ hx _ hy hxy h1
-    rw [show ent (kMatrix l lam mu z) x y = kMatrix l lam mu z ⟨x, hx⟩ ⟨y, hy⟩ from ent_val _ ⟨x, hx⟩ ⟨y, hy⟩]
-    unfold kMatrix
-    rw [if_neg (by rw [Fin.ext_iff]; exact hxy), if_neg]
-    rintro ⟨h2, h3⟩
-    rw [Fin.ext_iff, Fin.val_rev] at h2
-    simp only at h2 h3
-    omega
-
-lemma kMatrix_of_std {K : Matrix (Fin (n + 1)) (Fin (n + 1)) F} (h : Std 0 (n + 1) l lam mu (ent K)) :
-    (∀ a : Fin (n + 1), (a : ℕ) < l → (fun b : Fin (n + 1) => K b.rev b) a * (fun b : Fin (n + 1) => K b.rev b) a.rev
-      = -(lam * mu)) ∧ K = kMatrix l lam mu (fun b => K b.rev b) := by
-  have hle := h.le
+lemma final : type_of% @OMA.S_arxiv_1807_02388_c2.main := by
+  intro F _ _ hsq q hq0 hq n K hK
+  have hd : K.det ≠ 0 := hK.ne_zero
   constructor
-  · intro a ha
-    have := a.2
-    have e := h.prod a.rev a (by omega) a.rev.2 (by omega) a.2 (by rw [Fin.val_rev]; omega)
-      (by rw [Fin.val_rev]; omega) (by omega)
-    rw [ent_val, ent_val] at e
-    simp only [Fin.rev_rev]
-    exact e
-  · ext a b
-    have := a.2; have := b.2
-    unfold kMatrix
-    by_cases h1 : a = b
-    · subst h1
-      have e := h.diag a (by omega) a.2
-      rw [ent_val, zero_add] at e
-      rw [if_pos rfl]; exact e
-    · rw [if_neg h1]
-      by_cases h2 : a = b.rev ∧ ((b : ℕ) < l ∨ n + 1 ≤ (b : ℕ) + l)
-      · rw [if_pos h2]
-        show K a b = K b.rev b
-        rw [← h2.1]
-      · rw [if_neg h2, ← ent_val K]
-        apply h.off a b (by omega) a.2 (by omega) b.2 (by rwa [Ne, ← Fin.ext_iff])
-        rintro ⟨h3, h4⟩
-        apply h2
-        exact ⟨by rw [Fin.ext_iff, Fin.val_rev]; omega, by omega⟩
-
-theorem main_aux [CharZero F] (hF : ∀ a : F, IsSquare a) (q : F) (hq0 : q ≠ 0) (hq : q ^ 2 ≠ 1)
-    (K : Matrix (Fin (n + 1)) (Fin (n + 1)) F) (hK : IsUnit K.det) :
-    (ReflectionEquation q K ↔ ∃ (X : Set (Fin n)) (w : Equiv.Perm (Fin (n + 1))),
-      IsGeneralizedSatake X Fin.revPerm w ∧ IsStandardKMatrix X Fin.revPerm K) ∧
-    (ReflectionEquation q K → (¬∃ c : F, K = c • (1 : Matrix (Fin (n + 1)) (Fin (n + 1)) F)) →
-      ∃ X : Set (Fin n), Intertwines q X Fin.revPerm K ∧ IsStandardKMatrix X Fin.revPerm K ∧
-        ∀ X' : Set (Fin n), Intertwines q X' Fin.revPerm K → X' = X) := by
-  have hfwd : ReflectionEquation q K → ∃ (l : ℕ) (lam mu : F) (z : Fin (n + 1) → F), 2 * l ≤ n + 1 ∧
-      lam ≠ 0 ∧ mu ≠ 0 ∧ (∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) ∧
-      K = kMatrix l lam mu z := by
-    intro h
-    have hrel := rel_of_entry hq0 hq ((reflection_iff q K).1 h)
-    obtain ⟨l, lam, mu, h1, h2, h3⟩ := classify hF hq0 hq (ent K) (n + 1) 0 (n + 1) (by omega) (by omega) hrel
-      (by
-        intro x _ hx
-        by_contra hh
-        push Not at hh
-        apply hK.ne_zero
-        apply Matrix.det_eq_zero_of_row_eq_zero ⟨x, hx⟩
-        intro j
-        rw [← ent_val K]
-        exact hh j (by omega) j.2)
-      (by
-        intro x _ hx
-        by_contra hh
-        push Not at hh
-        apply hK.ne_zero
-        apply Matrix.det_eq_zero_of_column_eq_zero ⟨x, hx⟩
-        intro j
-        rw [← ent_val K]
-        exact hh j (by omega) j.2)
-    obtain ⟨h4, h5⟩ := kMatrix_of_std h3
-    have := h3.le
-    exact ⟨l, lam, mu, _, by omega, h1, h2, h4, h5⟩
-  have hstd : ∀ (l : ℕ) (lam mu : F) (z : Fin (n + 1) → F), 2 * l ≤ n + 1 → lam ≠ 0 → mu ≠ 0 →
-      (∀ a : Fin (n + 1), (a : ℕ) < l → z a * z a.rev = -(lam * mu)) → K = kMatrix l lam mu z →
-      IsStandardKMatrix (mid n l) Fin.revPerm K := by
-    intro l lam mu z h1 h2 h3 h4 h5
-    refine ⟨lam, mu, z, h2, h3, ?_, ?_⟩
-    · rw [whiteOrbits_mid l h1]; exact h4
-    · rw [whiteOrbits_mid l h1]; exact h5
-  refine ⟨⟨?_, ?_⟩, ?_⟩
-  · intro h
-    obtain ⟨l, lam, mu, z, h1, h2, h3, h4, h5⟩ := hfwd h
-    exact ⟨mid n l, wMid n l, gsat_mid l h1, hstd l lam mu z h1 h2 h3 h4 h5⟩
-  · rintro ⟨X, w, -, lam, mu, z, h2, h3, h4, h5⟩
-    rw [reflection_iff]
-    intro a b c d ha ha' hb hb' hc hc' hd hd'
-    rw [h5]
-    exact entry_of_rel hq0 (rel_of_std q (std_of_kMatrix (whiteOrbits_le X) h4)) a b c d ha ha' hb hb' hc hc' hd hd'
-  · intro h hns
-    obtain ⟨l, lam, mu, z, h1, h2, h3, h4, h5⟩ := hfwd h
-    have hl0 : 0 < l := by
-      rcases Nat.eq_zero_or_pos l with h6 | h6
-      · exfalso
-        apply hns
-        refine ⟨lam, ?_⟩
-        rw [h5, h6]
-        ext a b
-        have := a.2
-        rw [rowI a b (by omega) (by omega), Matrix.smul_apply, Matrix.one_apply, smul_eq_mul]
-        by_cases h7 : a = b
-        · rw [if_pos h7, if_pos h7.symm, mul_one]
-        · rw [if_neg h7, if_neg (Ne.symm h7), mul_zero]
-      · exact h6
-    refine ⟨mid n l, ?_, hstd l lam mu z h1 h2 h3 h4 h5, ?_⟩
-    · rw [h5]; exact intertwines_mid hq0 (omega_ne hq0 hq) h1 h2 h3 h4
+  · constructor
+    · intro hR
+      obtain ⟨l, lam, mu, z, h2, hlam, hmu, hz, rfl⟩ := forward hsq hq0 hq ((RE_iff q K).mp hR) hd
+      refine ⟨XX n l, wl n l, sat_ex h2, lam, mu, z, hlam, hmu, ?_, ?_⟩
+      · rw [white h2]; exact hz
+      · rw [white h2]
+    · rintro ⟨X, w, hX, lam, mu, z, hlam, hmu, hz, rfl⟩
+      obtain ⟨l, h2, rfl⟩ := sat_struct hX
+      rw [white h2] at hz ⊢
+      exact (RE_iff q _).mpr (backward hq0 h2 hz)
+  · intro hR hns
+    obtain ⟨l, lam, mu, z, h2, hlam, hmu, hz, rfl⟩ := forward hsq hq0 hq ((RE_iff q K).mp hR) hd
+    have hl : 1 ≤ l := by
+      by_contra hl
+      have h0 : l = 0 := by omega
+      subst h0
+      apply hns
+      refine ⟨lam, ?_⟩
+      ext a b
+      by_cases hab : a = b
+      · subst hab
+        rw [k_mid (Nat.zero_le _) (by have := a.2; omega)]
+        simp
+      · rw [k_midoff (Nat.zero_le _) (by have := a.2; omega) hab]
+        simp [hab]
+    refine ⟨XX n l, intertw hq0 (h_ne hq0 hq) h2 hlam hmu hz, ⟨lam, mu, z, hlam, hmu, ?_, ?_⟩, ?_⟩
+    · rw [white h2]; exact hz
+    · rw [white h2]
     · intro X' hX'
-      rw [h5] at hX'
-      exact unique_diagram hq0 h1 hl0 h2 h3 h4 X' hX'
-end Intertwine
+      exact uniq h2 hl hlam hmu hz hX'
 
-end RE
+end OMA.P_arxiv_1807_02388_c2
 
-theorem OMA.solution : type_of% @OMA.S_arxiv_1807_02388_c2.main := by
-  intro F _ _ hF q hq0 hq n K hK
-  exact RE.main_aux hF q hq0 hq K hK
+theorem OMA.solution : type_of% @OMA.S_arxiv_1807_02388_c2.main :=
+  OMA.P_arxiv_1807_02388_c2.final
