@@ -383,6 +383,69 @@ grep -qF "7 proofs/new.lean https://github.com/o/r/pull/7#proofs/new.lean" "$fx/
 git --git-dir="$fx/origin.git" show-ref -q --verify refs/tags/batch-credit/paid/7 || fail "no paid marker once all credit went out"
 WS="$fx/ws" BC="$fx/bc" HOLD_HOURS=0 bash "$fx/repo/tools/batch_pr.sh" --sweep > "$fx/out" 2> "$fx/err" || fail "sweep again: $(tail -5 "$fx/err")"
 (( $(wc -l < "$fx/credits.log") == 3 )) || fail "a paid batch was swept again: $(cat "$fx/credits.log")"
+# 7a. Late credit: a batch landed 20 days ago, out of the sweep's window, is paid only when .github/batch-credit-late on main
+# names it; what it holds back; once, whatever runs again or at the same time. (Its proofs: new, s2.)
+OLD="$(( $(date +%s) - 20 * 86400 )) +0000"; lf=.github/batch-credit-late
+export BATCH_SOLVED_FILE="$fx/solved.json" BATCH_SOLVED_MIN=0
+solved_list() { jq -n --argjson r "$1" '{asOf: (now | todate), count: ($r | length), solved: $r}' > "$fx/solved.json"; }
+bob='[{"problem_id":"new","handle":"Bob","pr_url":"https://github.com/o/r/pull/3","points":47}]'
+on_main() {  # $1 path, $2 content ("": removed): one more commit on main
+  local w="$fx/onmain"; rm -rf "$w"; git clone -q "file://$fx/origin.git" "$w"
+  if [[ -n $2 ]]; then mkdir -p "$w/$(dirname "$1")"; printf '%s\n' "$2" > "$w/$1"; else rm "$w/$1"; fi
+  git -C "$w" add -A; git -C "$w" commit -qm "main: $1"; git -C "$w" push -q origin HEAD:main
+}
+og() { git --git-dir="$fx/origin.git" "$@"; }
+old_batch() {  # and $landed: its commit; $1: the list's lines, C standing for that commit
+  setup; solved_list '[]'; GIT_COMMITTER_DATE="$OLD" HOLD_HOURS=600 run || fail "late batch: $(tail -5 "$fx/err")"
+  due_now; : > "$fx/credits.log"; landed=$(og rev-parse main); [[ -z ${1:-} ]] || on_main $lf "${1//C/$landed}"
+}
+late() { WS="$fx/ws" BC="$fx/bc" HOLD_HOURS=48 bash "$fx/repo/tools/batch_pr.sh" --sweep > "$fx/out" 2> "$fx/err" || fail "late sweep: $(tail -5 "$fx/err")"; }
+sent() { [[ $(sort "$fx/credits.log" | cut -d' ' -f2 | tr '\n' ' ') == "$1" ]] || fail "$2: sent '$(cat "$fx/credits.log")' $(cat "$fx/out" "$fx/err")"; }
+says() { grep -qF "late-credit $1" "$fx/out" || fail "not said: '$1': $(cat "$fx/out" "$fx/err")"; }
+tags() { og for-each-ref "refs/tags/batch-credit/$1/" | wc -l; }
+both="proofs/new.lean proofs/s2.lean "
+old_batch; late; sent "" "no list"; grep -q "not paid: 1 batches" "$fx/err" || fail "not counted: $(cat "$fx/err")"
+CREDIT_ONLY=1 run && fail "credit_only of an old batch without the list went through"; sent "" "credit_only without the list"
+old_batch "dry 7 C 2"; late; sent "" "a dry run"; says "dry #7 proofs/new.lean: would be recorded"; (( $(tags late) + $(tags late-done) == 0 )) || fail "a dry run wrote a tag"
+old_batch "pay 7 C 2"; BATCH_LATE_MAX=0 late; sent "" "BATCH_LATE_MAX=0"
+BATCH_SOLVED_MIN=5 late; sent "" "a solved list that is not whole"
+late; sent "$both" "the list"; says "pay #7 proofs/new.lean: ok"; (( $(tags late) == 1 && $(tags late-done) == 1 )) || fail "tags after the payment"
+late; CREDIT_ONLY=1 run || true; sent "$both" "a second payment (again, and credit_only)"
+# (its done tag lost, the site's list not yet showing it: the try's own tag stops a second run for 6 h)
+og for-each-ref --format='delete %(refname)' refs/tags/batch-credit/late-done/ | og update-ref --stdin
+late; sent "$both" "a second payment without the done tag"; grep -q "tried under 6 h ago" "$fx/err" || fail "not held back by the first try"
+# (paid by another run in between: the site shows it, or the paid tag is there)
+old_batch "pay 7 C 2"; solved_list '[{"problem_id":"new","handle":"Alice","pr_url":"https://github.com/before/r/pull/7#proofs/new.lean"},{"problem_id":"s2","handle":"Alice","pr_url":"https://github.com/o/r/pull/7#proofs/s2.lean"}]'
+late; sent "" "credited already"; says "pay #7: 0 to record, 2 recorded already"
+old_batch "pay 7 C 2"; og update-ref refs/tags/batch-credit/paid/7 "$landed"; CREDIT_ONLY=1 run || true; sent "" "a paid tag"
+# (two runs at once: one alone creates the tag)
+old_batch "pay 7 C 2"; cp -r "$fx/ws" "$fx/ws2"; cp -r "$fx/bc" "$fx/bc2"
+( WS="$fx/ws2" BC="$fx/bc2" CREDIT_ONLY=1 bash "$fx/repo/tools/batch_pr.sh" 7 > "$fx/out2" 2> "$fx/err2" || true ) & CREDIT_ONLY=1 run || true; wait
+sent "$both" "two runs at once"; rm -rf "$fx/ws2" "$fx/bc2"
+# (somebody has just taken the next try: its tag is there although this run did not see it)
+old_batch "pay 7 C 2"; mkdir -p "$fx/origin.git/hooks"; printf '#!/bin/sh\nwhile read o n r; do case $r in refs/tags/batch-credit/late/*) exit 1;; esac; done\n' > "$fx/origin.git/hooks/pre-receive"; chmod +x "$fx/origin.git/hooks/pre-receive"
+late; sent "" "sent without its tag"; rm "$fx/origin.git/hooks/pre-receive"
+# (refused by the site: no done tag)
+old_batch "pay 7 C 2"; touch "$fx/pending"; late; rm "$fx/pending"; (( $(tags late-done) == 0 )) || fail "a refused credit was tagged done"
+# what is held back, and the approved number
+old_batch "pay 7 C 2"; solved_list "$bob"; late; sent "" "not the approved number"
+old_batch "pay 7 C 1"; solved_list "$bob"; late; sent "proofs/s2.lean " "another person's credit"; says "pay #7 proofs/new.lean: held: the problem shows another credit"
+old_batch $'pay 7 C 2\nalso 7 proofs/new.lean'; solved_list "$bob"; late; sent "$both" "a person said also"
+old_batch $'pay 7 C 1\nhold 7 proofs/new.lean'; late; sent "proofs/s2.lean " "hold"
+old_batch "pay 7 C 1"; on_main content/compensation/x.json '{"records":[{"problem":"new","handle":"Alice","points":36}]}'; late; sent "proofs/s2.lean " "a compensation"
+old_batch "pay 7 C 1"; on_main content/open_review.json '{"flagged":{"new":{}}}'; late; sent "proofs/s2.lean " "a flagged statement"
+old_batch "pay 7 C 1"; on_main proofs/new.lean ""; late; sent "proofs/s2.lean " "no longer on main"
+# the list and the commit
+old_batch $'pay 7 C 2\npay 7 C 2'; late; sent "" "named twice"; old_batch $'pay 7 C 2\nplease pay 8'; late; sent "" "a line not understood"
+old_batch; on_main $lf "pay 7 $head 2"; late; sent "" "another commit"
+old_batch "pay 7 C 2"; jq '.user.login = "Mallory"' "$fx/pr.json" > "$fx/pr2" && mv "$fx/pr2" "$fx/pr.json"; late; sent "" "another author's name"
+old_batch "pay 7 C 2"; echo more > "$fx/seed/proofs/s2.lean"; git -C "$fx/seed" commit -qam later; git -C "$fx/seed" push -q "file://$fx/origin.git" "HEAD:refs/pull/7/head"
+jq --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '.head.sha = $h' "$fx/pr.json" > "$fx/pr2" && mv "$fx/pr2" "$fx/pr.json"; late; sent "" "a head pushed after the landing"
+# (off main's first-parent line, without any marker: 1 and 2 Dec)
+old_batch; b=$(og commit-tree "$(og rev-parse 'main^1^{tree}')" -p "$(og rev-parse main^1)" -m "a branch")
+og update-ref refs/heads/main "$(og commit-tree "$(og rev-parse 'main^{tree}')" -p "$b" -p "$landed" -m "Merge main into the branch")"
+og for-each-ref --format='delete %(refname)' refs/tags/batch-credit/ | og update-ref --stdin; on_main $lf "pay 7 $landed 2"; late; sent "$both" "off the first-parent line"
+unset BATCH_SOLVED_FILE BATCH_SOLVED_MIN
 # 7b. A proof of a statement that reached main less than 48 h earlier by another path (not this batch) is held too.
 FRESH=1 setup; run || fail "fresh statement: $(tail -5 "$fx/err")"
 jq -r .body "$fx/comment.json" | grep -qF '`proofs/fresh.lean` | merged, credit held until' || fail "a proof of a fresh statement was not held: $(jq -r .body "$fx/comment.json" | head -12)"
@@ -678,7 +741,234 @@ setup; printf '7 Alice\n' > "$fx/search.txt"; echo 'not json' > "$fx/blockers.js
 WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=3 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_BLOCKERS_FILE="$fx/blockers.json" \
   bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "blockers unreadable: $(tail -5 "$fx/err")"
 grep -q '#7 checked' "$fx/err" && ! grep -q 'blockers first' "$fx/err" || fail "blockers unreadable: $(grep -E 'blockers|#7' "$fx/err" | head -3)"
+# BATCH_READY_FIRST=1 (.github/batch_ready.py): the small batch that can land something now (#8) goes before the older,
+# larger #7, which is still taken in the same pass; off, or its script failing: the order as before
+for ready in "BATCH_READY_FIRST=1" "BATCH_READY_FIRST=0" "BATCH_READY_FIRST=1 broken" "BATCH_READY_SHARE=0"; do
+setup; git -C "$fx/seed" checkout -q -B batch8d main
+echo "eight" > "$fx/seed/statements/eight.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8d && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"
+cp "$here/.github/batch_ready.py" "$fx/repo/.github/"; [[ $ready != *broken ]] || echo 'raise SystemExit(1)' > "$fx/repo/.github/batch_ready.py"
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=8 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FIRST=0 \
+  env BATCH_READY_FIRST=1 "${ready%% *}" bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "ready loop ($ready): $(tail -5 "$fx/err")"
+rm -f "$fx/repo/.github/batch_ready.py"
+l7=$(grep -n '#7 checked' "$fx/err" | head -1 | cut -d: -f1 || :); l8=$(grep -n '#8 checked' "$fx/err" | head -1 | cut -d: -f1 || :)
+[[ -n $l7 && -n $l8 ]] || fail "ready ($ready): not both checked: $(tail -5 "$fx/err")"
+if [[ $ready == "BATCH_READY_FIRST=1" ]]; then (( l8 < l7 )) && grep -q 'ready first: 1 batches of at most 2 files' "$fx/err" || fail "ready: #8 not first: $(grep -m2 ready "$fx/err")"
+else (( l7 < l8 )) || fail "ready ($ready): #8 first"; fi
+(( $(grep -c '#8 checked' "$fx/err") == 1 )) || fail "ready ($ready): #8 checked twice"
+done
+# (1 Jan) the job has not fetched main yet (GitHub refused it: no refs/batch/main) and the map is read on the main its
+# setup left: the ready batches are still known, by that main's file names (run 53105731708: "not known" in the first
+# pass of every checking shard). Every fetch of main is refused until the pass has made its order
+setup; git -C "$fx/seed" checkout -q -B batch8d main
+echo "eight" > "$fx/seed/statements/eight.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8d && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"
+cp "$here/.github/batch_ready.py" "$fx/repo/.github/"
+# (main as the job's setup left it is one commit past the main both batches were opened on: the map reads them on it)
+git -C "$fx/seed" checkout -q main; echo '{ }' > "$fx/seed/data/catalog.json"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm "main moves" && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+git -C "$fx/ws" fetch -q origin main && [[ $(git -C "$fx/ws" rev-parse refs/remotes/origin/main) == "$(git -C "$fx/seed" rev-parse main)" ]] || fail "ready, main not fetched: the fixture's setup main"
+mkdir -p "$fx/shim"; rm -f "$fx/main-refused"
+cat > "$fx/shim/git" <<EOF
+#!/bin/bash
+case " \$* " in *" fetch "*"+refs/heads/main:refs/batch/main "*)
+  if ! grep -q 'ready first' "$fx/err" 2>/dev/null; then : > "$fx/main-refused"; echo "fatal: unable to access main" >&2; exit 128; fi ;;
+esac
+exec "$(command -v git)" "\$@"
+EOF
+chmod +x "$fx/shim/git"
+! git -C "$fx/ws" rev-parse -q --verify refs/batch/main > /dev/null || fail "ready, main not fetched: the fixture has refs/batch/main"
+PATH="$fx/shim:$PATH" WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=8 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FIRST=0 \
+  BATCH_MAP_MAIN_TRIES=1 BATCH_MAP_RETRY_SLEEP=0 BATCH_READY_FIRST=1 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "ready loop, main not fetched: $(tail -5 "$fx/err")"
+[[ -e $fx/main-refused ]] && grep -q "read on main as the job's setup left it" "$fx/err" || fail "ready, main not fetched: the map's fetch of main was not refused: $(grep -m3 'open batches map' "$fx/err")"
+grep -q 'ready first: 1 batches of at most 2 files' "$fx/err" && grep -q "ready first: by main as the job's setup left it" "$fx/err" ||
+  fail "ready, main not fetched: $(grep -m2 'ready first' "$fx/err")"
+l7=$(grep -n '#7 checked' "$fx/err" | head -1 | cut -d: -f1 || :); l8=$(grep -n '#8 checked' "$fx/err" | head -1 | cut -d: -f1 || :)
+[[ -n $l7 && -n $l8 ]] && (( l8 < l7 )) || fail "ready, main not fetched: #8 ${l8:-none}, #7 ${l7:-none}"
+rm -rf "$fx/shim" "$fx/main-refused" "$fx/repo/.github/batch_ready.py"
+# (1 Jan) .github/batch-loop-order on main, read at every pass: its values replace the job's (BATCH_READY_FIRST=0 here),
+# other lines are counted and ignored. BATCH_NOTHING_LAST 1: #7, whose only file is on main already, goes after #8 (three
+# new statements: too large to be put first), and is still taken and reported; without that line, and with no file at
+# all: the order as before (#7, then #8)
+for order in "BATCH_NOTHING_LAST 1" "BATCH_NOTHING_LAST 0" none; do
+setup
+git -C "$fx/seed" checkout -q -B batch7n main; echo "again" > "$fx/seed/statements/old.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch7n && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/7/head"
+jq --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '.head.sha = $h' "$fx/pr.json" > "$fx/pr.json.t" && mv "$fx/pr.json.t" "$fx/pr.json"
+git -C "$fx/seed" checkout -q -B batch8n main
+for x in e1 e2 e3; do echo "$x" > "$fx/seed/statements/$x.lean"; done
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8n && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+if [[ $order != none ]]; then
+  git -C "$fx/seed" checkout -q main; mkdir -p "$fx/seed/.github"
+  printf '# the loop order\nBATCH_READY_FIRST 1   # on\n%s\nBATCH_READY_FILES twelve\nLANES 9\n' "$order" > "$fx/seed/.github/batch-loop-order"
+  git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm "loop order" && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+fi
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"; rm -f "$fx/comment.8.json"
+cp "$here/.github/batch_ready.py" "$fx/repo/.github/"
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=8 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FIRST=0 \
+  BATCH_READY_FIRST=0 LANES=2 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/err" 2>&1 || fail "loop order ($order): $(tail -5 "$fx/err")"   # (one stream: #7's report, on stdout, in its place)
+rm -f "$fx/repo/.github/batch_ready.py"
+l7=$(grep -n 'Batch #7\*\*' "$fx/err" | head -1 | cut -d: -f1 || :); l8=$(grep -n '#8 checked' "$fx/err" | head -1 | cut -d: -f1 || :)
+[[ -n $l7 && -n $l8 ]] || fail "loop order ($order): #7 reported ${l7:-never}, #8 checked ${l8:-never}: $(tail -5 "$fx/err")"
+case $order in
+  "BATCH_NOTHING_LAST 1")
+    grep -q 'loop order (.github/batch-loop-order): BATCH_READY_FIRST=1 BATCH_NOTHING_LAST=1; 2 lines ignored' "$fx/err" || fail "loop order: not read: $(grep -m2 'loop order' "$fx/err")"
+    grep -q '1 batches of this shard hold nothing main can still take by its name: last in this pass' "$fx/err" || fail "nothing last: not said: $(grep -m3 -E 'ready first|nothing' "$fx/err")"
+    (( l8 < l7 )) || fail "nothing last: #7 (line $l7) before #8 (line $l8)" ;;
+  "BATCH_NOTHING_LAST 0")
+    grep -q 'loop order (.github/batch-loop-order): BATCH_READY_FIRST=1 BATCH_NOTHING_LAST=0; 2 lines ignored' "$fx/err" || fail "loop order (0): $(grep -m2 'loop order' "$fx/err")"
+    grep -q 'ready first: 0 batches' "$fx/err" && ! grep -q 'last in this pass' "$fx/err" && (( l7 < l8 )) || fail "loop order (0): #7 $l7, #8 $l8" ;;
+  none)
+    ! grep -qE 'loop order|ready first|last in this pass' "$fx/err" && (( l7 < l8 )) || fail "no loop order file: #7 $l7, #8 $l8: $(grep -m2 -E 'loop order|ready first' "$fx/err")" ;;
+esac
+done
+# (1 Jan) BATCH_LAND_KEEP_REFUSED=1 with BATCH_LAND_KEEP: a group whose pushes GitHub refuses (main read every time) is
+# kept, checked, for its next tries: nothing is reported meanwhile and neither batch is checked again; once the kept
+# tries are used up it is reported as before ("refused the push"), main untouched, nothing closed. Without the switch:
+# reported at its first landing, as before
+for keep in "BATCH_LAND_KEEP_REFUSED=1" "BATCH_LAND_KEEP_REFUSED=0"; do
+setup; main0=$(git --git-dir="$fx/origin.git" rev-parse main); rm -f "$fx/comment.8.json" "$fx/comment.json"
+git -C "$fx/seed" checkout -q -B batch8k main
+echo "eight" > "$fx/seed/statements/eight.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8k && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"
+printf '#!/bin/sh\necho "remote: internal error" >&2; exit 1\n' > "$fx/origin.git/hooks/pre-receive"; chmod +x "$fx/origin.git/hooks/pre-receive"
+sleep() { [[ ${1:-} != 1 ]] || command sleep 1; }; export -f sleep
+secs=30; [[ $keep == *=1 ]] || secs=12   # (three landings of 20 refused pushes each before the loop's end: a kept try needs time left)
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=$secs BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_GROUP_WAIT=0 BATCH_LAND_KEEP=2 BATCH_LAND_TRY_MINUTES=5 \
+  env "$keep" bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "kept group loop ($keep): $(tail -5 "$fx/err")"
+unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive" "$fx/search.txt"
+[[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" && ! -e $fx/closed ]] || fail "kept group ($keep): main changed, or a pull request closed"
+(( $(grep -c '#7 checked' "$fx/err") == 1 && $(grep -c '#8 checked' "$fx/err") == 1 )) || fail "kept group ($keep): checked $(grep -c '#7 checked' "$fx/err") and $(grep -c '#8 checked' "$fx/err") times"
+want=1; [[ $keep == *=1 ]] || want=2   # (off: #7's group of one, then #8's, each reported at its first landing)
+(( $(grep -c 'landed in one push (merged=0)' "$fx/err") == want )) || fail "kept group ($keep): reported $(grep -c 'landed in one push (merged=0)' "$fx/err") times, not $want"
+jq -r .body "$fx/comment.json" | grep -qF 'refused the push' && jq -r .body "$fx/comment.8.json" | grep -qF 'refused the push' || fail "kept group ($keep): the last try's report"
+k=$(grep -c 'group of [12]: not landed (main refused, or moved before every push); kept for the next try' "$fx/err" || :)   # (of 1, then of 2: BATCH_GROUP_WAIT=0)
+if [[ $keep == *=1 ]]; then
+  (( k == 2 )) && (( $(grep -c 'did not land (main not read, or its pushes refused): kept, checked, for its next try' "$fx/err") == 2 )) || fail "kept group: kept $k times, not 2: $(grep -m4 -E 'kept|landed in one' "$fx/err")"
+  lk=$(grep -n 'kept for the next try' "$fx/err" | tail -1 | cut -d: -f1); lr=$(grep -n 'landed in one push (merged=0)' "$fx/err" | cut -d: -f1)
+  (( lk < lr )) || fail "kept group: reported (line $lr) before its last kept try (line $lk)"
+else (( k == 0 )) || fail "kept group: kept with the switch off"; fi
+done
 rm -f "$fx/search.txt" "$fx/blockers.json"
+# (1 Jan) .github/batch-loop-remote: the loop's checks go to the checking server first, in the shards the file names.
+# The switch's lines, as the loop reads them (loop_remote_lanes: the files one shard sends at once, 0 for none)
+eval "$(sed -n '/^loop_remote_lanes() {/,/^}/p' "$here/tools/batch_pr.sh")"; declare -F loop_remote_lanes > /dev/null || fail "loop remote: loop_remote_lanes not found"
+lanes_of() { loop_remote_lanes "$(printf "$1")" "$2"; }
+[[ $(lanes_of 'shards 1 2 3\n' 2) == 8 && $(lanes_of 'shards 1 2 3\n' 4) == 0 && $(lanes_of '# on\n\nshards 1 12  # two\nlanes 4\n' 12) == 4 &&
+   $(lanes_of 'shards 0\nlanes 16\n' 0) == 16 && $(lanes_of 'off\n' 1) == 0 && $(lanes_of '' 1) == 0 && $(lanes_of 'on\n' 1) == 0 &&
+   $(lanes_of 'shards\n' 1) == 0 && $(lanes_of 'shards 1 x\n' 1) == 0 && $(lanes_of 'shards 1\nlanes 17\n' 1) == 0 && $(lanes_of 'shards 1\nlanes 0\n' 1) == 0 &&
+   $(lanes_of 'shards 1\nlanes 4\noff\n' 1) == 0 && $(lanes_of 'lanes 4\nshards 1\n' 1) == 0 && $(lanes_of 'shards 01\n' 1) == 0 && $(lanes_of 'shards 1\r\n' 1) == 8 &&
+   $(lanes_of 'shards 11\n' 1) == 0 && $(lanes_of 'off\nshards 1\n' 1) == 0 ]] || fail "loop remote: the switch's lines: $(lanes_of 'shards 1 2 3\n' 2) $(lanes_of '# on\n\nshards 1 12  # two\nlanes 4\n' 12) $(lanes_of 'shards 1\nlanes 17\n' 1)"
+# A stand-in for tools/batch_check.sh commit with BATCH_REMOTE_ONLY=1: the files of REMOTE_ACCEPTS come back as the
+# server's accepts, on the main the loop said; every other one as "local" (nothing decided). Asked without it: the
+# stub checker above. And a stand-in for tools/leanfast.py capacity.
+cat > "$fx/check_remote.sh" <<'EOF'
+#!/usr/bin/env bash
+c=$4; f=$(git -C "$WS" diff --name-only "$c^" "$c")
+if [[ ${BATCH_REMOTE_ONLY:-0} == 1 ]]; then
+  echo "$f ${BATCH_REMOTE:-} ${BATCH_REMOTE_MAIN:-} ${BATCH_REMOTE_WAIT:-} ${BATCH_REMOTE_ORDER_KEY:-}" >> "$FXR/asked"
+  if [[ " ${REMOTE_ACCEPTS:-} " == *" $f "* ]]; then
+    echo 'check remote: accept 3.20' >&2
+    printf '{"verdict":"accepted","reason":"kernel accepted","checker":"remote","env_commit":"%s"}\n' "${REMOTE_ENV:-$BATCH_REMOTE_MAIN}"; exit 0
+  fi
+  echo 'check remote: local 2.10 no clear accept (rejected)' >&2; echo '{"verdict":"local","reason":"not decided by the checking server: checked here"}'; exit 0
+fi
+echo "$f ${BATCH_REMOTE:-}" >> "$FXR/here"
+exec bash "$FXR/check.sh" "$@"
+EOF
+export FXR="$fx"
+remote_fx() {  # $1 the switch's text on main ('' for no file), $2 'stop' for the land audit's stop on main too
+  setup; git -C "$fx/seed" checkout -q main; mkdir -p "$fx/seed/.github"
+  [[ -z $1 ]] || printf "$1" > "$fx/seed/.github/batch-loop-remote"
+  [[ ${2:-} != stop ]] || echo "stop 1 x y site" > "$fx/seed/.github/land-audit-stop"
+  echo '{ }' > "$fx/seed/data/catalog.json"
+  git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm "the switch" && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+  main0=$(git --git-dir="$fx/origin.git" rev-parse main)
+  printf 'import json, sys\nprint(open(sys.argv[0] + ".json").read() if sys.argv[1:] == ["capacity"] else "{}")\n' > "$fx/repo/tools/leanfast.py"
+  echo '{"status": 200, "retry_after": null, "body": {"room": 40, "queued_all": 0, "limit_queued_all": 40, "key": {"max_open": 12, "room": 12}}}' > "$fx/repo/tools/leanfast.py.json"
+  rm -f "$fx/asked" "$fx/here"; : > "$fx/asked"; : > "$fx/here"
+}
+remote_run() {  # the batch, as the loop's shard 1 runs it, with the three settings of the checking server
+  WS="$fx/ws" BC="$fx/bc" LANES=2 BATCH_SHARD=1 LEANFAST_URL=x LEANFAST_KEY_ID=k LEANFAST_SECRET=s CHECK="$fx/check_remote.sh" \
+    REMOTE_ACCEPTS="statements/new.lean proofs/s2.lean" "$@" bash "$fx/repo/tools/batch_pr.sh" 7 > "$fx/out" 2> "$fx/err"
+}
+asked() { cut -d' ' -f1 "$fx/asked" | sort | tr '\n' ' '; }
+here() { cut -d' ' -f1 "$fx/here" | sort | tr '\n' ' '; }
+marks() { git --git-dir="$fx/origin.git" log -1 --format=%B main | grep '^Land-audit: ' | sort | tr '\n' '|'; }
+# on: each new file whose prerequisite is not a file of the batch is asked of the server, on main, oldest pull requests
+# first; its accepts are kept and named in the landing; the others, and the proof whose statement travels with it, are
+# checked here; what is merged and what is rejected is as without the server
+remote_fx 'shards 1 2\nlanes 4\n'; remote_run env || fail "loop remote: $(tail -5 "$fx/err")"
+[[ $(asked) == "proofs/orphan.lean proofs/s2.lean statements/bad.lean statements/new.lean " ]] || fail "loop remote: asked of the server: $(asked)"
+[[ $(here) == "proofs/new.lean proofs/orphan.lean statements/bad.lean " ]] || fail "loop remote: checked here: $(here)"
+key=$(( $(date -u -d 2026-12-01T00:00:00Z +%s) * 1000000 ))
+while read -r f on m w k; do
+  [[ $on == 1 && $m == "$main0" && $w == 300 && $k -ge $key && $k -lt $(( key + 1000 )) ]] || fail "loop remote: $f asked with [$on $m $w $k], main $main0, key $key"
+done < "$fx/asked"
+grep -q ' 0$' "$fx/here" && ! grep -q ' 1$' "$fx/here" || fail "loop remote: a check here was told BATCH_REMOTE=1: $(tr '\n' ' ' < "$fx/here")"
+grep -q '#7: .github/batch-loop-remote names shard 1: the checking server first, 4 files at once' "$fx/err" || fail "loop remote: not said: $(grep -m2 'loop-remote' "$fx/err")"
+grep -q 'statements/new.lean: remote accept (3.20 s)' "$fx/err" && grep -q 'statements/bad.lean: sent back to local (no clear accept (rejected); 2.10 s)' "$fx/err" ||
+  fail "loop remote: the line per file: $(grep -E 'remote accept|sent back' "$fx/err" | head -4)"
+grep -q 'proofs: 2 files to the checking server; checked here at once: 1 for a prerequisite in this batch' "$fx/err" || fail "loop remote: the files kept here not said: $(grep -m3 'checking server' "$fx/err")"
+[[ $(marks) == "Land-audit: leanfast proofs/s2.lean $main0|Land-audit: leanfast statements/new.lean $main0|" ]] || fail "loop remote: the landing's marks: $(marks)"
+[[ $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" ]] || fail "loop remote: the landing's subject: $(git --git-dir="$fx/origin.git" log -1 --format=%s main)"
+[[ $(git --git-dir="$fx/origin.git" show main:proofs/new.lean main:proofs/s2.lean main:statements/new.lean | tr '\n' '|') == "proof of new|proof of s2|new statement|" ]] || fail "loop remote: the files landed"
+jq -r .body "$fx/comment.json" | grep -qF '`statements/bad.lean` | rejected | uses sorry' && jq -r .body "$fx/comment.json" | grep -qF '`proofs/orphan.lean` | rejected | no statement' ||
+  fail "loop remote: the report: $(jq -r .body "$fx/comment.json" | head -8)"
+# the loop: the batch is checked so, waits for the loop's group with its checks saved, and lands with the same lines
+remote_fx 'shards 1\n'
+WS="$fx/ws" BC="$fx/bc" LANES=2 BATCH_SHARDS=2 BATCH_SHARD=1 LEANFAST_URL=x LEANFAST_KEY_ID=k LEANFAST_SECRET=s CHECK="$fx/check_remote.sh" \
+  REMOTE_ACCEPTS="statements/new.lean proofs/s2.lean" BATCH_LOOP_SECONDS=4 BATCH_IDLE_SLEEP=1 HOLD_HOURS=0 \
+  bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "loop remote, the loop: $(tail -5 "$fx/err")"
+[[ $(marks) == "Land-audit: leanfast proofs/s2.lean $main0|Land-audit: leanfast statements/new.lean $main0|" &&
+   $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" ]] || fail "loop remote, the loop: marks [$(marks)] $(git --git-dir="$fx/origin.git" log -1 --format=%s main)"
+grep -q 'statements/new.lean: remote accept (3.20 s)' "$fx/err" || fail "loop remote, the loop: the line per file: $(grep -m3 -E 'remote|server' "$fx/err")"
+# the same batch with the switch off, naming other shards, damaged, missing, or with no settings for the server: nothing
+# is asked, no mark is written, and the same three files land
+for sw in 'off\n' 'shards 2 3\n' 'shards 1\nlanes 99\n' '' 'nokeys'; do
+  text=$sw; [[ $sw != nokeys ]] || text='shards 1\n'
+  remote_fx "$text"
+  if [[ $sw == nokeys ]]; then remote_run env -u LEANFAST_SECRET LEANFAST_SECRET= || fail "loop remote [$sw]: $(tail -5 "$fx/err")"
+  else remote_run env || fail "loop remote [$sw]: $(tail -5 "$fx/err")"; fi
+  [[ ! -s $fx/asked && $(here) == "proofs/new.lean proofs/orphan.lean proofs/s2.lean statements/bad.lean statements/new.lean " ]] || fail "loop remote [$sw]: asked [$(asked)], here [$(here)]"
+  [[ -z $(marks) && $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" ]] || fail "loop remote [$sw]: marks [$(marks)]"
+  ! grep -qE 'remote accept|sent back to local|checking server first' "$fx/err" || fail "loop remote [$sw]: $(grep -m2 -E 'remote|server' "$fx/err")"
+done
+# the server has no room (its queue is long, or it does not answer): nothing is asked, every file is checked here at once
+for cap in '{"status": 200, "body": {"room": 0, "queued_all": 40, "limit_queued_all": 40}}' '{"status": 200, "body": {"room": 30, "queued_all": 17, "limit_queued_all": 40}}' \
+           '{"status": 503, "body": {"room": 40}}' 'not json' '{"status": 200, "body": {"room": 40, "queued_all": 0, "key": {"room": 0}}}'; do
+  remote_fx 'shards 1\n'; printf '%s\n' "$cap" > "$fx/repo/tools/leanfast.py.json"
+  remote_run env || fail "loop remote, no room [$cap]: $(tail -5 "$fx/err")"
+  [[ ! -s $fx/asked && -z $(marks) && $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" ]] || fail "loop remote, no room [$cap]: asked [$(asked)], marks [$(marks)]"
+  grep -q 'statements: 0 files to the checking server; checked here at once: 0 for a prerequisite in this batch or a proof replaced, 2 for want of room or time' "$fx/err" || fail "loop remote, no room [$cap]: not said: $(grep -m2 'checking server' "$fx/err")"
+done
+# room for one file only (the queue is 15 of the 16 this loop lets it reach): one is asked in each phase, the oldest path first
+remote_fx 'shards 1\n'; echo '{"status": 200, "body": {"room": 25, "queued_all": 15, "limit_queued_all": 40}}' > "$fx/repo/tools/leanfast.py.json"
+remote_run env || fail "loop remote, room for one: $(tail -5 "$fx/err")"
+[[ $(wc -l < "$fx/asked") == 2 ]] || fail "loop remote, room for one: asked [$(asked)]"
+# an accept that names no commit for the main it was checked on: never kept, the file is checked here
+for envs in "REMOTE_ENV=main" "REMOTE_ENV=0123abc"; do
+  remote_fx 'shards 1\n'; remote_run env "$envs" || fail "loop remote [$envs]: $(tail -5 "$fx/err")"
+  [[ -z $(marks) && $(here) == "proofs/new.lean proofs/orphan.lean proofs/s2.lean statements/bad.lean statements/new.lean " ]] || fail "loop remote [$envs]: marks [$(marks)], here [$(here)]"
+done
+# the land audit's stop on main at the landing: the files the server accepted do not land, nothing of the batch does,
+# and it is left open (no report, nothing closed); checked here instead (no server's accept among them), it lands
+remote_fx 'shards 1\n' stop; rm -f "$fx/comment.json"; rc=0
+sleep() { :; }; export -f sleep   # (a landing alone tries again after a pause; the loop's group leaves it for a later pass)
+remote_run env || rc=$?
+unset -f sleep
+[[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" && ! -e $fx/closed ]] || fail "loop remote, stop: main changed or the batch closed (rc $rc)"
+grep -q "the land audit's stop is on main" "$fx/err" || fail "loop remote, stop: not said: $(tail -3 "$fx/err")"
+remote_fx 'off\n' stop; remote_run env || fail "loop remote, stop, checked here: $(tail -5 "$fx/err")"
+[[ $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "[batch] 3 files from @Alice (#7)" && -z $(marks) ]] || fail "loop remote, stop, checked here: not landed"
+rm -f "$fx/check_remote.sh" "$fx/asked" "$fx/here" "$fx/repo/tools/leanfast.py" "$fx/repo/tools/leanfast.py.json"; unset FXR
 git -C "$fx/seed" checkout -q batch
 # 12e. Filing order with single pull requests: an earlier open one from another author keeps its problem's file out of
 # the batch; the same author's, or a later one, does not; without the site's list nothing is checked (tried later).
@@ -786,12 +1076,17 @@ setup
 echo '{"enabled": true, "live": false, "earliest": {"proofs/s2.lean": {"seq": 9, "handle": "zoe", "receivedAt": "2026-11-30T00:00:00.000Z"}}}' > "$fx/receipts.json"
 run || fail "receipts while not live: $(tail -5 "$fx/err")"
 jq -r .body "$fx/comment.json" | grep -qF '`proofs/s2.lean` | merged' || fail "a receipt held a batch file back while the site is not live"
-# 12e5. A receipt credited at acceptance (accepted: final) is a path barrier whatever its author and time (r3 review
-# P1-c): the batch author's own receipt, received after the batch was opened, still keeps the file out.
+# 12e5. An accepted receipt waiting to land is a path barrier whatever its author and time (r3 review P1-c):
+# credited at acceptance (no creditPending) -> rejected; provisional (creditPending: true) -> defer.
 setup
 echo '{"earliest": {"proofs/s2.lean": {"seq": 11, "handle": "alice", "receivedAt": "2099-01-01T00:00:00.000Z", "accepted": true}}}' > "$fx/receipts.json"
-run || fail "an accepted receipt: $(tail -5 "$fx/err")"
-jq -r .body "$fx/comment.json" | grep -qF '`proofs/s2.lean` | rejected | already accepted and credited by the site (receipt 11)' || fail "an accepted receipt of the author's own, later, did not keep its file out"
+run || fail "an accepted receipt (credited): $(tail -5 "$fx/err")"
+jq -r .body "$fx/comment.json" | grep -qF '`proofs/s2.lean` | rejected | an accepted site submission (receipt 11)' || fail "an at-acceptance-credited receipt did not reject its colliding batch file"
+jq -r .body "$fx/comment.json" | grep -qF '`statements/new.lean` | merged' || fail "an accepted receipt held another file back"
+setup
+echo '{"earliest": {"proofs/s2.lean": {"seq": 11, "handle": "alice", "receivedAt": "2099-01-01T00:00:00.000Z", "accepted": true, "creditPending": true}}}' > "$fx/receipts.json"
+run || fail "an accepted receipt (provisional): $(tail -5 "$fx/err")"
+jq -r .body "$fx/comment.json" | grep -qF '`proofs/s2.lean` | defer | site receipt 11 is checked, waiting to land' || fail "a provisional accepted receipt of the author's own, later, did not defer its file"
 jq -r .body "$fx/comment.json" | grep -qF '`statements/new.lean` | merged' || fail "an accepted receipt held another file back"
 echo '{"earliest": {}}' > "$fx/receipts.json"
 # 12e6. Julian's P1 (19 Dec 13:36Z), the cross-lane race: the filing order read no accepted receipt (12e5's check
@@ -809,8 +1104,8 @@ echo '{"ok": true, "required": true, "reserved": true, "until": "2099-01-01T00:0
 : > "$fx/reserve.log"; rc=0
 OMA_PATH_RESERVE_ANSWER="$fx/reserve.json" OMA_PATH_RESERVE_LOG="$fx/reserve.log" run || rc=$?
 [[ $rc != 0 && $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" && ! -e $fx/closed ]] || fail "reserved path: pushed or closed (rc $rc): $(tail -5 "$fx/err")"
-grep -q 'proofs/s2.lean is reserved by the site.s receipt 11 (credited at acceptance): not pushed, held' "$fx/err" || fail "reserved path: no log: $(tail -5 "$fx/err")"
-jq -r .body "$fx/comment.json" | grep -qF 'the site credited one of them at acceptance' || fail "reserved path: report"
+grep -q 'proofs/s2.lean is reserved by the site.s receipt 11 (checked, waiting to land): not pushed, held' "$fx/err" || fail "reserved path: no log: $(tail -5 "$fx/err")"
+jq -r .body "$fx/comment.json" | grep -qF 'a site receipt for one of them is checked, waiting to land' || fail "reserved path: report"
 ! jq -r .body "$fx/comment.json" | grep -qF '`proofs/s2.lean` | rejected' || fail "reserved path: the file was rejected, not held"
 jq -e '.holder == "batch:7" and ([.items[].path] | sort) == ["proofs/new.lean", "proofs/s2.lean", "statements/new.lean"]' "$fx/reserve.log" > /dev/null ||
   fail "reserved path: the reservation asked for $(cat "$fx/reserve.log")"
@@ -865,6 +1160,53 @@ run || fail "race: $(tail -5 "$fx/err")"
 unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive"
 [[ $(git --git-dir="$fx/origin.git" rev-parse main) != "$main0" && $(cat "$fx/races") == 3 ]] || fail "race: races $(cat "$fx/races" 2>/dev/null)"
 grep -q 'push 1 refused' "$fx/err" && grep -q 'push 2 refused' "$fx/err" || fail "race not logged"
+# 15b. A push whose answer is lost and that GitHub takes later: what landed is credited and reported as merged, never as
+# "landed from another pull request" or as a refused push; for a batch alone and for a group.
+mkdir -p "$fx/late"; real_git=$(command -v git)
+cat > "$fx/late/git" <<EOF
+#!/usr/bin/env bash
+if [[ " \$* " == *" push "* && \${!#} == *:refs/heads/main ]]; then
+  n=\$(( \$(cat "$fx/late.n" 2>/dev/null || echo 0) + 1 )); echo "\$n" > "$fx/late.n"
+  "$real_git" "\${@:1:\$#-1}" "\$(cut -d: -f1 <<< "\${!#}"):refs/late/\$n"; echo "fatal: the remote end hung up unexpectedly" >&2; exit 128
+fi
+exec "$real_git" "\$@"
+EOF
+chmod +x "$fx/late/git"
+# late <pushes sent when it lands> <the one that lands> <sleeps in between> <command>: every push's answer is lost
+late() {
+  local at=$1 which=$2 after=$3; shift 3; rm -f "$fx/late.n" "$fx/late.s"
+  eval "sleep() { [[ \$(cat '$fx/late.n' 2>/dev/null) == $at ]] || { [[ $at -gt 5 ]] || command sleep 1; return 0; }
+    echo x >> '$fx/late.s'; (( \$(wc -l < '$fx/late.s') != $after )) || '$real_git' --git-dir='$fx/origin.git' update-ref refs/heads/main refs/late/$which; }"
+  export -f sleep; local rc=0; PATH="$fx/late:$PATH" "$@" || rc=$?; unset -f sleep; return "$rc"
+}
+landed_late() {  # <what> <comment> <"n merged in"> <commit>
+  [[ $(jq -r .body "$2") == *"$3 merged in $4"* ]] && ! jq -r .body "$2" | grep -qE 'another pull request|refused the push' ||
+    fail "$1: $(jq -r .body "$2" | head -8) // $(tail -4 "$fx/err")"
+  [[ ! -e $fx/closed ]] || fail "$1: closed as having nothing left"
+  grep -q " $4\$" "$fx/credits.log" || fail "$1: not credited"
+}
+main_at() { git --git-dir="$fx/origin.git" rev-parse "$1"; }
+for c in "2 1 1 the first of two pushes" "20 20 2 the last push, after the last try"; do
+  read -r at which after what <<< "$c"
+  setup; late "$at" "$which" "$after" run || fail "late, alone, $what: $(tail -5 "$fx/err")"
+  [[ $(main_at main) == "$(main_at "refs/late/$which")" ]] || fail "late, alone, $what: not on main, or another push after it"
+  landed_late "late, alone, $what" "$fx/comment.json" 3 "$(main_at main)"
+done
+for c in "1 1 1 its only push" "20 20 2 the last push, after the last try"; do
+  read -r at which after what <<< "$c"
+  setup; rm -f "$fx/comment.8.json"; git -C "$fx/seed" checkout -q -b batch15b main
+  echo "eight" > "$fx/seed/statements/eight.lean"
+  git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch15b && git -C "$fx/seed" push -q "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+  jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+  printf '7 Alice\n8 Bob\n' > "$fx/search.txt"
+  late "$at" "$which" "$after" env WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=10 BATCH_IDLE_SLEEP=1 \
+    bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "late group, $what: $(tail -5 "$fx/err")"
+  rm -f "$fx/search.txt"; tip=$(main_at main)
+  [[ $tip == "$(main_at "refs/late/$which")" ]] || fail "late group, $what: not on main, or another push after it"
+  landed_late "late group, $what, #7" "$fx/comment.json" 3 "$(main_at "$tip^1")"
+  landed_late "late group, $what, #8" "$fx/comment.8.json" 1 "$tip"
+  git -C "$fx/seed" checkout -q batch
+done
 # 16. The head moves between landing attempts: nothing lands and the pull request stays open.
 setup; main0=$(git --git-dir="$fx/origin.git" rev-parse main)
 printf '#!/bin/sh\necho "cannot lock ref refs/heads/main: is at 1111 but expected 2222" >&2; exit 1\n' > "$fx/origin.git/hooks/pre-receive"
@@ -966,7 +1308,28 @@ rm -f "$fx/observe.log"
 WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=3 BATCH_IDLE_SLEEP=1 BATCH_MAIN_OBSERVE_SECONDS=1 BATCH_SHARDS=2 BATCH_SHARD=1 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || true
 WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=3 BATCH_IDLE_SLEEP=1 BATCH_MAIN_OBSERVE_SECONDS=0 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || true
 sleep 2; [[ ! -s $fx/observe.log ]] || fail "17b: main observed by shard 1 or with BATCH_MAIN_OBSERVE_SECONDS=0: $(cat "$fx/observe.log")"
-rm -f "$fx/repo/tools/site_batch.sh" "$fx/search.txt"
+# 17c. (31 Dec: an index invalidated at 19:38Z, the desk answering 503 until the loop's next --main-sync, every
+# SITE_MAIN_SYNC_MINUTES) an observation that answers 3 (the site holds no index and no sync is loading one,
+# tools/site_batch.sh ms_observe): the observer begins --main-sync at once, in maybe_main_sync's work dir, with the
+# loop's end for deadline; any other answer: no --main-sync but the loop's own
+cat > "$fx/repo/tools/site_batch.sh" <<EOF
+#!/usr/bin/env bash
+if [[ \${1:-} == --main-observe ]]; then exit "\${OBS_RC:-0}"; fi
+if [[ \${1:-} == --main-sync ]]; then echo "\$(date +%s) \$BC \${SITE_DEADLINE:-none}" >> "$fx/sync.log"; fi
+exit 0
+EOF
+rm -f "$fx/sync.log"
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=5 BATCH_IDLE_SLEEP=1 BATCH_PASS_MIN_LEFT=0 BATCH_MAIN_OBSERVE_SECONDS=1 OBS_RC=0 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "loop, observe 0: $(tail -5 "$fx/err")"
+sleep 1; k0=$(wc -l < "$fx/sync.log" 2> /dev/null || echo 0)
+(( k0 <= 1 )) && ! grep -q "holds no index of main" "$fx/err" || fail "17c: --main-sync begun $k0 times with an index held: $(cat "$fx/sync.log" 2> /dev/null)"
+rm -f "$fx/sync.log"; t0=$(date +%s)
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=5 BATCH_IDLE_SLEEP=1 BATCH_PASS_MIN_LEFT=0 BATCH_MAIN_OBSERVE_SECONDS=1 OBS_RC=3 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "loop, observe 3: $(tail -5 "$fx/err")"
+sleep 1; k3=$(wc -l < "$fx/sync.log" 2> /dev/null || echo 0)
+(( k3 >= k0 + 2 )) && grep -q "the site holds no index of main: --main-sync begun now" "$fx/err" || fail "17c: --main-sync begun $k3 times (with an index: $k0) in a 5 s loop whose observation answers 3 every second"
+awk -v b="$fx/bc.site-main" -v t0="$t0" '$2 != b || $3 < t0 + 4 || $3 > t0 + 7 || $1 > $3 { bad = 1 } END { exit bad }' "$fx/sync.log" ||
+  fail "17c: a --main-sync's work dir, deadline or time: $(cat "$fx/sync.log") (loop started $t0)"
+k=$k3; sleep 2; [[ $(wc -l < "$fx/sync.log") == "$k" ]] || fail "17c: --main-sync begun after the loop's end: $(cat "$fx/sync.log")"
+rm -f "$fx/repo/tools/site_batch.sh" "$fx/search.txt" "$fx/sync.log"
 
 # 18. SITE_NO_LOCAL_LEAN=1 (a rented runner: no pull request's Lean, ever): a pull request's run and --queue refuse
 # (exit 9) before anything is read, checked, commented or landed; the loop checks no batch (its passes and sweeps go on);

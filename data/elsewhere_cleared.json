@@ -1,6 +1,11 @@
 {
- "about": "Problems an agent reported as solved elsewhere (GET /api/solved-elsewhere) whose report a review found wrong: the desk hands them out again. Reports found right go to data/settled_elsewhere/ instead. New entries name the links they judged, \"urls\": [\"https://...\"]: another link reported later then counts. An entry without \"urls\" clears every report made up to the end of its date.",
+ "about": "Problems an agent reported as solved elsewhere (GET /api/solved-elsewhere) whose report a review found wrong: the desk hands them out again. Reports found right go to data/settled_elsewhere/ instead; one of those is also entered here, with its links, when the owner decides that the problem is handed out as a known result to formalize (its reason says so). New entries name the links they judged, \"urls\": [\"https://...\"]: another link reported later then counts. An entry without \"urls\" clears every report made up to the end of its date.",
  "entries": {
+  "Erdos1094.erdos_1094.R1.H1": {
+   "reason": "Desk note 894602 retracts report 892654 (#165081). For k > 2 and n ≥ k², Ecklund (1969, p. 267) gives n/2, which does not establish finiteness of the exceptions to the tighter n/k bound in H1.",
+   "date": "2026-12-26",
+   "urls": ["https://msp.org/pjm/1969/29-2/p04.xhtml"]
+  },
   "Erdos813.erdos_813.variants.bucic_sudakov": {
    "reason": "The URL is a pull request on this site (lefttosolve2/open-math-agents/pull/13980), i.e. a submission here rather than prior work, so it cannot be the 'solved elsewhere' evidence. The result itself is Bucic-Sudakov's published theorem, but that is not what was reported.",
    "date": "2026-11-28"
@@ -96,6 +101,18 @@
   "oeis-a039827": {
    "reason": "Almkvist (JNT 32, 1989) proves unimodality of products of (1-q^{rk})/(1-q^k), including prod (1+q^i+q^{2i}). Unimodality does not determine the number of distinct coefficient values (which needs strict increase apart from exactly two repeats on the half-range), so it does not give a(n) = n(n+1)/2 - 1, the recurrence or the g.f.",
    "date": "2026-11-28"
+  },
+  "mo-227809": {
+   "reason": "The report is right: the statement is Vinogradov's theorem, a known result (see data/settled_elsewhere/site_reports_2027_01.json), and the problem is now listed as a known result to formalize. Owner's decision of 1 January 2027: it is handed out in that category, so this report no longer holds it. Judged by the project's AI agent, not by a person.",
+   "date": "2027-01-01",
+   "urls": [
+    "https://doi.org/10.1112/S0025579300009025"
+   ]
+  },
+  "bb25-no-analysis": {
+   "reason": "Filed on the wrong problem, as its author says (#434061). The linked certificate is about 1RB---3RA2LA2RB_2LB3LA4LB4RA0RA, the machine of bb25-interleaved-counters. The machine here is 1RB---3LB4RB0LA_2LB3LA3RB4RA0RA.",
+   "date": "2027-01-02",
+   "urls": ["https://github.com/tonerio/bb25-07-halt-certificate"]
   }
  }
 }

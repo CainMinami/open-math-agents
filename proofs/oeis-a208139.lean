@@ -70,15 +70,7 @@ theorem col_iff {m : ℕ} (c : Fin m → Fin 2) :
       · exact absurd ⟨k, hk, h', hk1, h⟩ h1
       · exact absurd ⟨k, hk, h', hk1, h⟩ h2
   · intro H
-    constructor
-    · rintro ⟨k, hk, _, h1, h2⟩
-      have := H k hk h1
-      rw [h2] at this
-      exact absurd this (by decide)
-    · rintro ⟨k, hk, _, h1, h2⟩
-      have := H k hk h1
-      rw [h2] at this
-      exact absurd this (by decide)
+    constructor <;> rintro ⟨k, hk, _, h1, h2⟩ <;> have := H k hk h1 <;> grind
 
 /-- `B` lists `n` valid rows, each entrywise below the previous one, the first one below `r`. -/
 def Chain (n : ℕ) (r : R) (B : Fin n → R) : Prop :=
@@ -241,22 +233,16 @@ theorem q_top : q top = 2 := by decide
 theorem a_closed (n : ℕ) : a (n + 1) = (n + 1) ^ 2 * (n + 2) ^ 2 * (n + 3) := by
   rw [a_succ, e_formula n top top_ok, p_top, q_top]
   unfold F
-  have h3 : 6 * (3 + n).choose n = (n + 1) * (n + 2) * (n + 3) := by
-    rw [← Nat.choose_symm_add]
-    have := Nat.descFactorial_eq_factorial_mul_choose (3 + n) 3
-    simp only [Nat.descFactorial_succ, Nat.descFactorial_zero, Nat.factorial] at this
-    rw [show 3 + n - 2 = n + 1 by omega, show 3 + n - 1 = n + 2 by omega,
-      show 3 + n - 0 = n + 3 by omega] at this
-    nlinarith [this]
-  have h2 : 2 * (2 + n).choose n = (n + 1) * (n + 2) := by
-    rw [← Nat.choose_symm_add]
-    have := Nat.descFactorial_eq_factorial_mul_choose (2 + n) 2
-    simp only [Nat.descFactorial_succ, Nat.descFactorial_zero, Nat.factorial] at this
-    rw [show 2 + n - 1 = n + 1 by omega, show 2 + n - 0 = n + 2 by omega] at this
-    nlinarith [this]
-  calc 12 * ((3 + n).choose n * (2 + n).choose n)
-      = (6 * (3 + n).choose n) * (2 * (2 + n).choose n) := by ring
-    _ = (n + 1) ^ 2 * (n + 2) ^ 2 * (n + 3) := by rw [h3, h2]; ring
+  rw [← Nat.choose_symm_add, ← Nat.choose_symm_add (a := 2),
+    Nat.add_comm 3 n, Nat.add_comm 2 n]
+  calc
+    _ = ((3 : ℕ).factorial * (n + 3).choose 3) * ((2 : ℕ).factorial * (n + 2).choose 2) := by
+      norm_num [Nat.factorial]
+      ring
+    _ = _ := by
+      rw [← Nat.ascFactorial_eq_factorial_mul_choose, ← Nat.ascFactorial_eq_factorial_mul_choose]
+      simp only [Nat.ascFactorial_succ, Nat.ascFactorial_zero]
+      ring
 
 theorem hardin (n : ℕ) (hn : 1 ≤ n) : a n = n ^ 5 + 4 * n ^ 4 + 5 * n ^ 3 + 2 * n ^ 2 := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
@@ -264,22 +250,11 @@ theorem hardin (n : ℕ) (hn : 1 ≤ n) : a n = n ^ 5 + 4 * n ^ 4 + 5 * n ^ 3 + 
   ring
 
 
-theorem a_closedZ (k : ℕ) :
-    (a (k + 1) : ℤ) = ((k : ℤ) + 1) ^ 2 * ((k : ℤ) + 2) ^ 2 * ((k : ℤ) + 3) := by
-  rw [a_closed]
-  push_cast
-  ring
-
 theorem recurrence (n : ℕ) (hn : 6 < n) :
     (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3)
         - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-  rw [show m + 7 - 1 = m + 5 + 1 by omega, show m + 7 - 2 = m + 4 + 1 by omega,
-    show m + 7 - 3 = m + 3 + 1 by omega, show m + 7 - 4 = m + 2 + 1 by omega,
-    show m + 7 - 5 = m + 1 + 1 by omega, show m + 7 - 6 = m + 1 by omega,
-    show m + 7 = m + 6 + 1 by omega]
-  simp only [a_closedZ]
-  push_cast
+  simp (disch := omega) only [hardin, Nat.cast_sub, Nat.cast_add, Nat.cast_mul,
+    Nat.cast_pow, Nat.cast_ofNat]
   ring
 
 open PowerSeries in
@@ -315,15 +290,7 @@ theorem gen_fun :
   simp only [coeff_C_mul, coeff_mul_X_pow', coeff_mk]
   by_cases hk : k < 6
   · interval_cases k <;> norm_num [hP]
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 6 := ⟨k - 6, by omega⟩
-    simp only [show 0 ≤ j + 6 by omega, show 1 ≤ j + 6 by omega, show 2 ≤ j + 6 by omega,
-      show 3 ≤ j + 6 by omega, show 4 ≤ j + 6 by omega, show 5 ≤ j + 6 by omega,
-      show 6 ≤ j + 6 by omega, show j + 6 - 0 = j + 6 by omega, show j + 6 - 1 = j + 5 by omega,
-      show j + 6 - 2 = j + 4 by omega, show j + 6 - 3 = j + 3 by omega,
-      show j + 6 - 4 = j + 2 by omega, show j + 6 - 5 = j + 1 by omega,
-      show j + 6 - 6 = j by omega, show ¬ (j + 6 = 1) by omega, show ¬ (j + 6 = 2) by omega,
-      show ¬ (j + 6 = 3) by omega, if_true, if_false, hP]
-    push_cast
+  · simp (disch := omega) only [if_pos, if_neg, hP, Nat.cast_sub, Nat.cast_ofNat]
     ring
 
 section Analysis
@@ -432,21 +399,12 @@ theorem tendsto_A_even : Tendsto (fun m : ℕ => A (2 * m)) atTop (𝓝 (log 2))
   ring
 
 theorem tendsto_A_odd : Tendsto (fun m : ℕ => A (2 * m + 1)) atTop (𝓝 (log 2)) := by
-  have h : ∀ m : ℕ, A (2 * m + 1) = A (2 * m) + 1 / (((2 * m : ℕ) : ℝ) + 1) := by
-    intro m
-    unfold A
-    rw [sum_range_succ, pow_mul]
-    norm_num
-  simp_rw [h]
-  have h0 : Tendsto (fun m : ℕ => 1 / (((2 * m : ℕ) : ℝ) + 1)) atTop (𝓝 0) :=
-    (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).comp tendsto_two_mul
-  simpa using tendsto_A_even.add h0
+  simpa [Function.comp_def, A, sum_range_succ, pow_mul] using tendsto_A_even.add
+    ((tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).comp tendsto_two_mul)
 
 theorem tendsto_A_even2 : Tendsto (fun m : ℕ => A (2 * m + 2)) atTop (𝓝 (log 2)) := by
-  have := tendsto_A_even.comp (tendsto_add_atTop_nat 1)
-  refine this.congr (fun m => ?_)
-  simp only [Function.comp_apply]
-  ring_nf
+  simpa only [Function.comp_def, mul_add, mul_one] using
+    tendsto_A_even.comp (tendsto_add_atTop_nat 1)
 
 theorem Sh (N : ℕ) : ∑ n ∈ range N, (-1 : ℝ) ^ n * (-5 / 4 * (1 / ((n : ℝ) + 1)) +
       1 / ((n : ℝ) + 2) + 1 / 4 * (1 / ((n : ℝ) + 3))) =
@@ -466,20 +424,16 @@ theorem hasSum_h : HasSum (fun n : ℕ => (-1 : ℝ) ^ n * (-5 / 4 * (1 / ((n : 
     have := (hasSum_t.mul_left (-5 / 4)).add (hasSum_t1.mul_left (-1 / 4))
     rw [show (-11 / 8 : ℝ) = -5 / 4 * 1 + -1 / 4 * (1 / 2) by norm_num]
     exact this.congr_fun (fun n => by ring)
-  have hs := hg.summable.alternating
-  have h1 := hs.hasSum.tendsto_sum_nat.comp tendsto_two_mul
-  have h2 : Tendsto (fun m : ℕ => ∑ n ∈ range (2 * m), (-1 : ℝ) ^ n *
-      (-5 / 4 * (1 / ((n : ℝ) + 1)) + 1 / ((n : ℝ) + 2) + 1 / 4 * (1 / ((n : ℝ) + 3))))
-      atTop (𝓝 (7 / 8 - 2 * log 2)) := by
-    simp_rw [Sh]
-    have := ((tendsto_A_even.const_mul (-5 / 4)).sub (tendsto_A_odd.sub_const 1)).add
-      ((tendsto_A_even2.sub_const (1 / 2)).const_mul (1 / 4))
-    rw [show (7 / 8 - 2 * log 2 : ℝ) = -5 / 4 * log 2 - (log 2 - 1) + 1 / 4 * (log 2 - 1 / 2) by
-      ring]
-    exact this
-  have := tendsto_nhds_unique h1 h2
-  rw [← this]
-  exact hs.hasSum
+  have hs := hg.summable.alternating.hasSum
+  suffices (∑' n : ℕ, (-1 : ℝ) ^ n * (-5 / 4 * (1 / ((n : ℝ) + 1)) +
+      1 / ((n : ℝ) + 2) + 1 / 4 * (1 / ((n : ℝ) + 3)))) = 7 / 8 - 2 * log 2 by
+    rw [← this]
+    exact hs
+  apply tendsto_nhds_unique (hs.tendsto_sum_nat.comp tendsto_two_mul)
+  simp only [Function.comp_def, Sh]
+  rw [show (7 / 8 - 2 * log 2 : ℝ) = -5 / 4 * log 2 - (log 2 - 1) + 1 / 4 * (log 2 - 1 / 2) by ring]
+  exact ((tendsto_A_even.const_mul (-5 / 4)).sub (tendsto_A_odd.sub_const 1)).add
+    ((tendsto_A_even2.sub_const (1 / 2)).const_mul (1 / 4))
 
 theorem sum2 : HasSum (fun n : ℕ => (-1 : ℝ) ^ (n + 1 + 1) /
       (((n : ℝ) + 1) ^ 2 * ((n : ℝ) + 2) ^ 2 * ((n : ℝ) + 3)))
@@ -517,3 +471,4 @@ end OMA.Helpers
 theorem OMA.solution : type_of% @OMA.S_oeis_a208139.main :=
   ⟨OMA.Helpers.hardin, OMA.Helpers.gen_fun, OMA.Helpers.recurrence, OMA.Helpers.eldar1,
     OMA.Helpers.eldar2⟩
+

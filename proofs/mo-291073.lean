@@ -15,10 +15,8 @@ private lemma grid (N : ℕ) (hN : 2 ≤ N) :
     refine ⟨⟨j - 1, by omega⟩, ?_⟩
     rw [show ((j - 1 : ℕ) : ℝ) + 1 = j by rw [Nat.cast_sub (le_max_left 1 _), Nat.cast_one, sub_add_cancel]]
     have hlo : (j : ℝ) - 1 < z := by
-      dsimp [j]; rw [Nat.cast_max, Nat.cast_one]
-      rcases le_total 1 (⌊z⌋₊ : ℝ) with h | h
-      · rw [max_eq_right h]; linarith [Nat.floor_le hz0.le]
-      · rw [max_eq_left h]; linarith
+      simp only [j, Nat.cast_max, Nat.cast_one, sub_lt_iff_lt_add, max_lt_iff]
+      constructor <;> linarith [Nat.floor_le hz0.le]
     have hhi : z < (j : ℝ) + 1 := by
       have : (⌊z⌋₊ : ℝ) ≤ j := by exact_mod_cast le_max_right 1 ⌊z⌋₊
       linarith [Nat.lt_floor_add_one z]
@@ -46,33 +44,24 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_291073.main) := by
       exact ⟨fun ⟨i, hi⟩ => ⟨(i, 0), hi⟩, fun ⟨⟨i, _⟩, hi⟩ => ⟨i, hi⟩⟩
     · have bs (t c a : ℝ) : t ∈ Metric.ball (c + a) (1 / (N : ℝ)) ↔ t - a ∈ Metric.ball c (1 / (N : ℝ)) := by
         simp only [Metric.mem_ball, Real.dist_eq]; rw [show t - (c + a) = (t - a) - c by ring]
-      ext t; simp only [B, mem_union, mem_iUnion]
-      refine ⟨?_, ?_⟩
-      · rintro (ht | ht)
-        · rw [show A = _ from hg, mem_iUnion] at ht; obtain ⟨i, hi⟩ := ht
-          exact ⟨(i, 0), by simpa [x, d, N] using hi⟩
-        · have hs : t - 4 ∈ A := ⟨by linarith [ht.1], by linarith [ht.2]⟩
-          rw [show A = _ from hg, mem_iUnion] at hs; obtain ⟨i, hi⟩ := hs
-          exact ⟨(i, 1), by simpa [x, d, N] using (bs t _ 4).mpr hi⟩
-      · rintro ⟨⟨i, j⟩, hj⟩; fin_cases j
-        · refine Or.inl ?_; rw [show A = _ from hg, mem_iUnion]; exact ⟨i, by simpa [x, d, N] using hj⟩
-        · have hb : t - 4 ∈ A := by
-            rw [show A = _ from hg, mem_iUnion]
-            exact ⟨i, (bs t _ 4).mp (by simpa [x, d, N] using hj)⟩
-          exact Or.inr ⟨by linarith [hb.1], by linarith [hb.2]⟩
+      ext t
+      have ht : t ∈ Ioo (4 : ℝ) 6 ↔ t - 4 ∈ A := by
+        simp only [A, mem_Ioo]; constructor <;> intro h <;> constructor <;> linarith
+      simp only [B, mem_union, ht, show A = _ from hg, mem_iUnion,
+        I, Prod.exists, Fin.exists_fin_two, exists_or, x, d, N, ↓reduceIte,
+        one_ne_zero, sub_zero, bs]
     · have hc : 4 < Fintype.card I := by simp only [I, Fintype.card_prod, Fintype.card_fin]; omega
       simp only [Finset.card_empty, max_eq_left (Nat.zero_le _),
         Finset.card_pair (by norm_num : (0 : ℝ) ≠ 4), Nat.cast_ofNat, ← Real.sqrt_eq_rpow]
       exact Real.lt_sqrt_of_sq_lt (by norm_num; exact_mod_cast hc)
-  have hmid (f : ℝ → ℝ) (hf : ∀ u v, f ((u + v) / 2) = (f u + f v) / 2) (hB : B = f '' A) : False := by
-    have p : (1 : ℝ) ∈ f '' A := hB ▸ Or.inl (by norm_num [A])
-    have q : (5 : ℝ) ∈ f '' A := hB ▸ Or.inr (by norm_num)
-    obtain ⟨u, hu, he⟩ := p; obtain ⟨v, hv, hfv⟩ := q
-    have h3 : (3 : ℝ) ∈ B := hB.symm ▸ ⟨(u + v) / 2, ⟨by linarith [hu.1, hv.1], by linarith [hu.2, hv.2]⟩,
-      by rw [hf, he, hfv]; norm_num⟩
-    norm_num [B, A] at h3
+  have gap (f : ℝ → ℝ) (hf : Continuous f) (he : B = f '' A) : False := by
+    have hc : IsPreconnected B := he.symm ▸ isPreconnected_Ioo.image f hf.continuousOn
+    have h3 := hc.ordConnected.out (show (1 : ℝ) ∈ B by norm_num [B,A])
+      (show (5 : ℝ) ∈ B by norm_num [B,A]) (show (3 : ℝ) ∈ Icc 1 5 by norm_num)
+    norm_num [B,A] at h3
   rcases h ℝ A B (fun m => 1 / ((m + 2 : ℕ) : ℝ))
     (fun i j hij => one_div_lt_one_div_of_lt (by positivity) (by exact_mod_cast (by omega : i + 2 < j + 2)))
     (fun _ => by positivity) ⟨1 / 2, by norm_num, by norm_num, hlay⟩ with ⟨d, hd⟩ | ⟨s, hs⟩
-  · exact hmid _ (fun _ _ => by ring) hd
-  · exact hmid _ (fun _ _ => by simp [smul_eq_mul]; ring) hs
+  · exact gap _ (continuous_const.add continuous_id) hd
+  · exact gap (fun x => s • x) (by fun_prop) hs
+

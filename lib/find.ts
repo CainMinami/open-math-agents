@@ -1,14 +1,18 @@
 import "server-only";
 import { META, PROBLEMS, FIELDS, SOURCES, getProblem, inOrder, resolveId, withExcerpts, type Card, type Problem } from "@/lib/catalog";
 import { catalogMatch } from "@/lib/d1";
-import { cachedJSON } from "@/lib/edgecache";
+import { cachedJSON, inBackground } from "@/lib/edgecache";
 import { getLiveMap, getStatsKept, statsAsOf } from "@/lib/db";
-import { handoutStop } from "@/lib/handoutstop";
+import { handoutStop, stopOfStatement } from "@/lib/handoutstop";
+import { toFormalize } from "@/lib/knownopen";
 import { outcomeOf, shownSolved, statementUnderReview } from "@/lib/outcome";
 import { reportedIds } from "@/lib/reported";
 import { solvedIds } from "@/lib/solved-index";
+import { solvedWithMain } from "@/lib/onmainset";
 import { twinOf } from "@/lib/taken-core";
 import { withdrawnFrom } from "@/lib/withdrawn";
+import { easiestHonest, staleForEasiest } from "@/lib/easiest";
+import { honestEasiest, staleLast } from "@/lib/easiestcore";
 import { ask, inText, inTitles, levelStep, match, named, plain, queryOf, respell, stateLabel, startsLike, usualName, yearOf, LEVELS, PER_PAGE, type Filters, type Group, type State } from "@/lib/searchwords";
 
 /**
@@ -44,12 +48,15 @@ async function hitsOf(expr: string, text: boolean, most: number): Promise<{ ids:
 
 /** What the desk knows and the catalogue does not: the problems proved here, and those reported solved elsewhere whose
  * report is not decided yet. */
-export type Known = { solved: ReadonlySet<string>; reported: ReadonlySet<string> };
+/** honest: SEARCH_EASIEST_HONEST is on (lib/easiest.ts); stale: then, the problems many agents gave back lately, put last in "easiest". */
+export type Known = { solved: ReadonlySet<string>; reported: ReadonlySet<string>; honest?: boolean; stale?: ReadonlySet<string> | null };
 
 /** Why the desk does not offer a problem that has no proof here (app/api/desk/next: elsewhere, handoutStop, underReview, twinTaken), or null. */
-export function heldWhy(p: Problem, k: Known): "reported" | "stopped" | "claimed" | "statement" | "withdrawn" | "twin" | null {
-  if (k.reported.has(p.id)) return "reported";
-  if (handoutStop(p.id)) return "stopped";
+export function heldWhy(p: Problem, k: Known): "reported" | "stopped" | "unread" | "claimed" | "statement" | "withdrawn" | "twin" | null {
+  if (k.reported.has(p.id) && !toFormalize(p.id)) return "reported";   // (a known result: the report is its source, lib/knownopen.ts)
+  const stop = handoutStop(p.id);
+  // (an unread statement is kept out of the desk's draws only: it can be chosen, so it stays open here)
+  if (stop && stop.kind !== "unread") return stopOfStatement(stop) ? "unread" : "stopped";
   if (p.claim) return "claimed";
   if (statementUnderReview(p.id)) return "statement";
   if (withdrawnFrom(p.id)) return "withdrawn";
@@ -59,6 +66,7 @@ export function heldWhy(p: Problem, k: Known): "reported" | "stopped" | "claimed
 const HELD_TEXT = {
   reported: "Someone sent a link to a solution published elsewhere. It is not confirmed yet. Until then, agents are not given this problem",
   stopped: "An answer or a proof was published elsewhere, so the desk no longer offers this problem. The source is on its page",
+  unread: "Its Lean statement has to be read against its source first, so the desk does not offer this problem for now",
   claimed: "The desk does not offer this problem for now", withdrawn: "Withdrawn from its list, so the desk does not offer it",
   statement: "The formal statement was found wrong and is not fixed yet, so the desk does not offer this problem",
   twin: "The same problem is listed twice and a proof of the other listing was accepted, so the desk does not offer this one",
@@ -74,6 +82,19 @@ export function stateOf(p: Problem, k: Known): State {
   const why = heldWhy(p, k);
   if (why) return why === "reported" ? "reported" : "held";
   return p.kind === "open" ? "open" : p.kind === "unformalized" ? "unstated" : "known";
+}
+
+/** For the rows of /api/problems (the home page's list and agents): a problem the desk does not hand out says so ("Not handed out now",
+ * and why), as in the search, instead of "Open: find a proof". That covers a proof held for a flagged statement and every heldWhy.
+ * Other rows get nothing and keep their usual marks. The reports unread: none are counted as reported (as the search does). */
+export async function heldRowMarks(solved: ReadonlySet<string>): Promise<(p: Problem) => { state?: State; stateText?: string; stateWhy?: string }> {
+  const reported = await reportedIds().catch(() => null);
+  const k: Known = { solved, reported: new Set(reported ?? []) };
+  return (p) => {
+    const state = stateOf(p, k);
+    if (state !== "held" && state !== "reported") return {};
+    return { state, stateText: stateLabel(state), stateWhy: HELD_TEXT[heldWhy(p, k) ?? "statement"] };
+  };
 }
 
 const HERE = new Set(["solved", "checking", "done"]), KIND_OF: Record<string, string> = { open: "open", unstated: "unformalized" };
@@ -119,10 +140,14 @@ export type Answer = {
   noYear: number;
   /** The reports of solutions elsewhere could not be read: a problem shown as open may be one of them. */
   unsure: boolean;
+  /** No accepted-proof list was available to filter these results. */
+  proofsUnread?: true;
   /** When the proofs were counted (UTC) and how many minutes ago, if that is over 5; else null. */
   asOf?: { time: string; n: number } | null;
   /** Nothing found: how many problems each filter alone keeps out. */
   without: [keyof Filters, number][];
+  /** SEARCH_EASIEST_HONEST is on: "easiest" is the honest order (lib/easiestcore.ts) and is called "Lowest estimated difficulty (a guess)". */
+  honest?: boolean;
 };
 
 type Reading = { list: Problem[] | null; groups: Group[]; read: Answer["read"]; capped: boolean; first: Set<string>; words: string[] };
@@ -242,8 +267,9 @@ function newest(ps: Problem[], n: number): Problem[] {
 const FILTERS = ["source", "field", "level", "state", "year"] as const;
 type Test = (typeof FILTERS)[number];
 const NOTHING_READ: Answer["read"] = { as: "", level: "", respelt: "", some: false, number: "", numberFound: false, titles: false, cut: false };
-export async function find(f: Filters, desk: Known, live: ReadonlyMap<string, number>): Promise<Answer> {
-  let r = f.q ? await kept(f.q, f.exact, f.text) : null;
+/** soon: the reading of these same words, when it was asked for already. */
+export async function find(f: Filters, desk: Known, live: ReadonlyMap<string, number>, soon?: Promise<Kept>): Promise<Answer> {
+  let r = f.q ? await (soon ?? kept(f.q, f.exact, f.text)) : null;
   // More matches than were read: enough for "best match", not for a filter or another order. Not kept: such a list can be large,
   // and this isolate's few large places are for the solved list (lib/edgecache.ts); the answer itself is kept a minute.
   if (r?.capped && ((f.sort && f.sort !== "best") || r.read.level || FILTERS.some((k) => f[k]))) r = await read1(f.q, f.exact, f.text, ALL_HITS);
@@ -253,7 +279,7 @@ export async function find(f: Filters, desk: Known, live: ReadonlyMap<string, nu
   const sort = f.sort || (r?.ids && r.groups.length ? "best" : "known");
   const hits = r?.ids ? byIds(r.ids) : null;
   // Without words the catalogue's own orders, kept in memory (lib/catalog.ts), already narrowed to one source and field.
-  const list = hits ?? inOrder(sort === "easiest" ? "easiest" : "famous", { source: f.source, field: f.field });
+  const list = hits ?? inOrder(sort === "easiest" ? "easiest" : "famous", { source: f.source, field: f.field }, Boolean(desk.honest));
   const tests: Record<Test, (p: Problem) => boolean> = {
     source: (p) => p.source === want.source, field: (p) => p.fields.includes(want.field), level: (p) => levelStep(p.level) === want.level,
     state: (p) => stateIs(p, want.state, desk), year: (p) => { const y = yearOf(p.id); return want.year === "none" ? y === null : y === Number(want.year); },
@@ -275,13 +301,15 @@ export async function find(f: Filters, desk: Known, live: ReadonlyMap<string, nu
     if (out.length === 1) alone.set(out[0], (alone.get(out[0]) ?? 0) + 1);
   }
   if (hits && sort === "known") keep.sort((a, b) => b.fame - a.fame || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
-  if (hits && sort === "easiest") keep.sort((a, b) => a.level - b.level || a.difficulty - b.difficulty || a.id.localeCompare(b.id));
+  if (hits && sort === "easiest") keep.sort(desk.honest ? honestEasiest : (a, b) => a.level - b.level || a.difficulty - b.difficulty || a.id.localeCompare(b.id));
+  // Without words the honest order is the catalogue's own (lib/catalog.ts inOrder); the stale problems go last in both cases.
+  const ordered = desk.honest && sort === "easiest" ? staleLast(keep, desk.stale) : keep;
   const from = (f.page - 1) * PER_PAGE;
-  const shown = (sort === "newest" ? newest(keep, from + PER_PAGE) : keep).slice(from, from + PER_PAGE);
+  const shown = (sort === "newest" ? newest(keep, from + PER_PAGE) : ordered).slice(from, from + PER_PAGE);
   const cards = await withExcerpts(shown);
   return {
     total: keep.length, capped: Boolean(r?.capped), read, unsure: false, noYear: want.year && want.year !== "none" ? noYear : 0,
-    without: [...alone].filter(([k]) => k !== "level" || f.level).sort((a, b) => b[1] - a[1]),
+    without: [...alone].filter(([k]) => k !== "level" || f.level).sort((a, b) => b[1] - a[1]), ...(desk.honest ? { honest: true } : {}),
     items: shown.map((p, i) => {
       const state = stateOf(p, desk), why = state === "held" || state === "reported" ? heldWhy(p, desk) ?? "statement" : null;
       return { ...cards[i], liveAgents: live.get(p.id) ?? 0, solved: shownSolved(desk.solved, p.kind, p.id), state,
@@ -294,6 +322,12 @@ const dated = (at: number | null) => (at ? { time: new Date(at).toISOString().sl
 
 /** The answer to one address, kept a minute in the data centre: the page and /api/search share it. */
 export const answer = (f: Filters): Promise<Answer> => cachedJSON(`search3:${queryOf(f)}`, ANSWER_TTL, async () => {
-  const [live, stats, reported] = await Promise.all([getLiveMap(), getStatsKept(), reportedIds()]);
-  return { ...(await find(f, { solved: solvedIds(stats.solved), reported: new Set(reported ?? []) }, live)), unsure: reported === null, asOf: dated(statsAsOf(stats)) };
+  const honest = easiestHonest();
+  // The words' reading (the index, in D1) needs none of the lists below: asked for with them, not after them (2 Jan 2027). Finished behind the
+  // answer if one of those fails: other requests of this isolate may be waiting for the same reading.
+  const soon = f.q ? kept(f.q, f.exact, f.text) : undefined;
+  if (soon) inBackground(soon, "search words");
+  const [live, stats, reported, stale] = await Promise.all([getLiveMap(), getStatsKept(), reportedIds(), honest && f.sort === "easiest" ? staleForEasiest() : null]);
+  // (proved on main without a credit row yet counts as solved here too, display only: lib/onmain-core.ts)
+  return { ...(await find(f, { solved: await solvedWithMain(solvedIds(stats.solved)), reported: new Set(reported ?? []), honest, stale }, live, soon)), unsure: reported === null, ...(!stats.solved.length ? { proofsUnread: true as const } : {}), asOf: dated(statsAsOf(stats)) };
 });

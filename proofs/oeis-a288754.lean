@@ -26,6 +26,9 @@ def tok : ℕ → List ℕ
   | 1 => [0, 1]
   | _ => [0, 0, 1]
 
+lemma tok_length (k : ℕ) (hk : k ≤ 2) : (tok k).length = k + 1 := by
+  interval_cases k <;> rfl
+
 /-- All tokens are 0, 1 or 2. -/
 def Valid (s : List ℕ) : Prop := ∀ k ∈ s, k ≤ 2
 
@@ -133,9 +136,9 @@ lemma flat_length_ge (s : List ℕ) (hs : Valid s) : s.length ≤ (flat s).lengt
   | nil => simp [flat]
   | cons k s ih =>
     obtain ⟨hk, hs'⟩ := valid_cons hs
-    rw [flat_cons, List.length_append, List.length_cons]
+    rw [flat_cons, List.length_append, List.length_cons, tok_length k hk]
     have := ih hs'
-    interval_cases k <;> simp [tok] <;> omega
+    omega
 
 lemma flat_letters (s : List ℕ) : ∀ x ∈ flat s, x ≤ 1 := by
   intro x hx
@@ -273,22 +276,24 @@ lemma g_eq (s : List ℕ) (z o : ℕ) (hz : (flat s).count 0 = z) (ho : (flat s)
   unfold g gL
   rw [hz, ho]
 
+lemma g_singleton (k : ℕ) (hk : k ≤ 2) : g [k] = (k : ℝ) - cc := by
+  simpa using g_eq [k] k 1 (by interval_cases k <;> decide)
+    (by interval_cases k <;> decide)
+
 lemma g_tok (k : ℕ) (hk : k ≤ 2) :
     g (tau (tau [k])) + (lam - 1) * g (tau [k]) + (lam ^ 2 - lam - 1) * g [k] = 0 := by
   obtain ⟨-, -, hf⟩ := lam_spec
+  rw [g_singleton k hk]
   interval_cases k
-  · rw [g_eq _ 2 1 (by decide) (by decide), g_eq _ 1 1 (by decide) (by decide),
-      g_eq _ 0 1 (by decide) (by decide)]
+  · rw [g_eq _ 2 1 (by decide) (by decide), g_eq _ 1 1 (by decide) (by decide)]
     unfold cc
     push_cast
     linear_combination (-1 / 2 - 1 / 2 * lam) * hf
-  · rw [g_eq _ 3 3 (by decide) (by decide), g_eq _ 2 1 (by decide) (by decide),
-      g_eq _ 1 1 (by decide) (by decide)]
+  · rw [g_eq _ 3 3 (by decide) (by decide), g_eq _ 2 1 (by decide) (by decide)]
     unfold cc
     push_cast
     linear_combination (-1 / 2 - 1 / 2 * lam) * hf
-  · rw [g_eq _ 6 5 (by decide) (by decide), g_eq _ 3 3 (by decide) (by decide),
-      g_eq _ 2 1 (by decide) (by decide)]
+  · rw [g_eq _ 6 5 (by decide) (by decide), g_eq _ 3 3 (by decide) (by decide)]
     unfold cc
     push_cast
     linear_combination (-3 / 2 - 1 / 2 * lam) * hf
@@ -350,7 +355,7 @@ lemma E_zero : E 0 0 = 1 := by
   obtain ⟨-, -, hf⟩ := lam_spec
   have e : E 0 0 = u 0 1 ^ 2 + (lam - 1) * u 0 1 * u 0 0 + (lam ^ 2 - lam - 1) * u 0 0 ^ 2 := rfl
   rw [e, show u 0 1 = g [1] from rfl, show u 0 0 = g [0] from rfl,
-    g_eq [1] 1 1 (by decide) (by decide), g_eq [0] 0 1 (by decide) (by decide)]
+    g_singleton 1 (by norm_num), g_singleton 0 (by norm_num)]
   unfold cc
   push_cast
   linear_combination (-1 / 4 - 1 / 4 * lam + 1 / 4 * lam ^ 2 + 1 / 4 * lam ^ 3) * hf
@@ -397,11 +402,11 @@ lemma take_append_le (A B : List ℕ) (bA bB : ℝ) (hA : ∀ i, |g (A.take i)| 
     exact le_trans (by linarith) (le_max_right _ _)
 
 lemma gtok_bound (x : ℕ) (hx : x ≤ 2) : |g [x]| ≤ 1.2 := by
+  rw [g_singleton x hx, abs_le]
   obtain ⟨hc1, hc2⟩ := cc_bounds
-  interval_cases x
-  · rw [g_eq [0] 0 1 (by decide) (by decide), abs_le]; constructor <;> norm_num <;> linarith
-  · rw [g_eq [1] 1 1 (by decide) (by decide), abs_le]; constructor <;> norm_num <;> linarith
-  · rw [g_eq [2] 2 1 (by decide) (by decide), abs_le]; constructor <;> norm_num <;> linarith
+  have hx0 : (0 : ℝ) ≤ x := Nat.cast_nonneg _
+  have hx2 : (x : ℝ) ≤ 2 := by exact_mod_cast hx
+  constructor <;> norm_num <;> linarith
 
 /-- |g| over the prefixes of tau^J(x). -/
 lemma prefix_bound (J : ℕ) : ∀ x, x ≤ 2 → ∀ i, |g ((tau^[J] [x]).take i)| ≤ 13.2 - 12 * 0.75 ^ J := by
@@ -439,20 +444,21 @@ lemma prefix_bound (J : ℕ) : ∀ x, x ≤ 2 → ∀ i, |g ((tau^[J] [x]).take 
 /-! ### Letters -/
 
 lemma gL_tok_take (k : ℕ) (hk : k ≤ 2) (r : ℕ) : |gL ((tok k).take r)| ≤ 2 := by
-  obtain ⟨hc1, hc2⟩ := cc_bounds
-  have hz : ((tok k).take r).count 0 ≤ 2 := by
-    calc ((tok k).take r).count 0 ≤ (tok k).count 0 := List.Sublist.count_le _ (List.take_sublist _ _)
-      _ ≤ 2 := by interval_cases k <;> decide
-  have ho : ((tok k).take r).count 1 ≤ 1 := by
-    calc ((tok k).take r).count 1 ≤ (tok k).count 1 := List.Sublist.count_le _ (List.take_sublist _ _)
-      _ ≤ 1 := by interval_cases k <;> decide
-  have hz' : (((tok k).take r).count 0 : ℝ) ≤ 2 := by exact_mod_cast hz
-  have ho' : (((tok k).take r).count 1 : ℝ) ≤ 1 := by exact_mod_cast ho
-  have hz0 : (0 : ℝ) ≤ ((tok k).take r).count 0 := Nat.cast_nonneg _
-  have ho0 : (0 : ℝ) ≤ ((tok k).take r).count 1 := Nat.cast_nonneg _
-  unfold gL
-  rw [abs_le]
-  constructor <;> nlinarith
+  by_cases h : k < r
+  · have hlen : (tok k).length ≤ r := by rw [tok_length k hk]; omega
+    have hb : |g [k]| ≤ 2 := (gtok_bound k hk).trans (by norm_num)
+    rw [List.take_of_length_le hlen]
+    simpa [g, flat] using hb
+  · have hrk : r ≤ k := by omega
+    have htake : (tok k).take r = List.replicate r 0 := by
+      interval_cases k <;> interval_cases r <;> rfl
+    have hr0 : (0 : ℝ) ≤ r := Nat.cast_nonneg _
+    have hr2 : (r : ℝ) ≤ 2 := by exact_mod_cast hrk.trans hk
+    rw [htake]
+    have hg : gL (List.replicate r 0) = (r : ℝ) := by
+      norm_num [gL, List.count_replicate]
+    rw [hg, abs_of_nonneg hr0]
+    exact hr2
 
 lemma flat_split : ∀ S : List ℕ, Valid S → ∀ t,
     ∃ i, |gL ((flat S).take t) - g (S.take i)| ≤ 2 := by
@@ -557,49 +563,29 @@ lemma m1_bounds : 2.191486 ≤ m1 ∧ m1 ≤ 2.191489 := by
 
 lemma ones_infinite : (setOf (fun i => W i = 1)).Infinite := by
   obtain ⟨hc1, hc2⟩ := cc_bounds
-  apply Set.infinite_of_not_bddAbove
-  rintro ⟨B, hB⟩
-  have hconst : ∀ j, O (B + 1 + j) = O (B + 1) := by
-    intro j
-    induction j with
-    | zero => rfl
-    | succ j ih =>
-      have hno : ¬ W (B + 1 + j) = 1 := fun h => by
-        have := hB h
-        omega
-      rw [show B + 1 + (j + 1) = B + 1 + j + 1 by ring, O_succ, if_neg hno, ih, add_zero]
-  have h := D_bound (B + 1 + (3 * O (B + 1) + 20))
-  have hs := O_add_Z (B + 1 + (3 * O (B + 1) + 20))
-  rw [hconst] at hs
-  unfold D at h
-  rw [hconst, abs_le] at h
-  obtain ⟨-, h2⟩ := h
-  have hZ : (Z (B + 1 + (3 * O (B + 1) + 20)) : ℝ) =
-      ((B + 1 + (3 * O (B + 1) + 20) : ℕ) : ℝ) - O (B + 1) := by
-    have : (O (B + 1) : ℝ) + Z (B + 1 + (3 * O (B + 1) + 20)) =
-        ((B + 1 + (3 * O (B + 1) + 20) : ℕ) : ℝ) := by exact_mod_cast hs
-    linarith
-  rw [hZ] at h2
-  generalize ho : (O (B + 1) : ℝ) = z at h2
-  have hz0 : 0 ≤ z := by rw [← ho]; exact Nat.cast_nonneg _
-  have hz' : ((B + 1 + (3 * O (B + 1) + 20) : ℕ) : ℝ) = (B : ℝ) + 1 + (3 * z + 20) := by
-    rw [← ho]; push_cast; ring
-  rw [hz'] at h2
-  have hB0 : (0 : ℝ) ≤ B := Nat.cast_nonneg _
-  have hP := mul_le_mul_of_nonneg_right hc2 hz0
-  clear hconst hs hZ ho hz' hB
-  nlinarith [hP]
+  rw [Set.Infinite]
+  by_contra! hfin
+  let K := hfin.toFinset.card
+  let N := 3 * K + 20
+  have hOR : (O N : ℝ) ≤ (K : ℝ) := by
+    exact_mod_cast (show O N ≤ K by
+      unfold O K
+      exact Nat.count_le_card hfin N)
+  have hsumR : (O N : ℝ) + (Z N : ℝ) = (N : ℝ) := by exact_mod_cast O_add_Z N
+  obtain ⟨-, hD2⟩ := abs_le.mp (D_bound N)
+  unfold D at hD2
+  have hK0 : (0 : ℝ) ≤ K := Nat.cast_nonneg _
+  have hP := mul_le_mul_of_nonneg_right hc2 hK0
+  have hQ := mul_le_mul_of_nonneg_right hOR (show (0 : ℝ) ≤ 1 + cc by linarith)
+  dsimp [N] at *
+  push_cast at hsumR
+  nlinarith
 
 lemma a_spec (n : ℕ) (hn : 1 ≤ n) : O (a n) = n ∧ Z (a n) = a n - n := by
-  have hinf := ones_infinite
-  have hOp : O (Nat.nth (fun i => W i = 1) (n - 1)) = n - 1 :=
-    Nat.count_nth_of_infinite hinf (n - 1)
-  have hWp : W (Nat.nth (fun i => W i = 1) (n - 1)) = 1 := Nat.nth_mem_of_infinite hinf (n - 1)
-  have hO1 : O (a n) = n := by
-    unfold a
-    rw [O_succ, if_pos hWp, hOp]
-    omega
-  refine ⟨hO1, ?_⟩
+  have hO : O (a n) = n := by
+    simpa [a, O, Nat.sub_add_cancel hn] using
+      (Nat.count_nth_succ_of_infinite ones_infinite (n - 1))
+  refine ⟨hO, ?_⟩
   have := O_add_Z (a n)
   omega
 
@@ -690,24 +676,16 @@ lemma bound_small (n : ℕ) (hn : 1 ≤ n) (ha : a n ≤ 355) :
 
 lemma bound_large (n : ℕ) (hn : 1 ≤ n) (ha : 355 < a n) :
     -1 < m1 - (a n : ℝ) / n ∧ m1 - (a n : ℝ) / n < 1 := by
-  obtain ⟨hc1, hc2⟩ := cc_bounds
-  have hD := D_bound (a n)
-  obtain ⟨hO, hZ⟩ := a_spec n hn
-  have hle : n ≤ a n := by have := O_add_Z (a n); omega
-  have hnpos : (0 : ℝ) < n := by exact_mod_cast hn
   have hdev := a_dev n hn
-  have hDdef : D (a n) = ((a n : ℝ) - n) - cc * n := by
-    unfold D
-    rw [hZ, hO]
-    push_cast [hle]
-    ring
-  rw [abs_le, hDdef] at hD
-  obtain ⟨hD1, hD2⟩ := hD
-  have e : m1 - (a n : ℝ) / n = (m1 * n - a n) / n := by field_simp
-  rw [e, hdev, hDdef]
+  obtain ⟨-, hm2⟩ := m1_bounds
+  obtain ⟨hD1, hD2⟩ := abs_le.mp (D_bound (a n))
+  have hnpos : (0 : ℝ) < n := by exact_mod_cast hn
   have ha' : (356 : ℝ) ≤ a n := by exact_mod_cast ha
-  have hQ1 : 1.191486 * (n : ℝ) ≤ cc * n := mul_le_mul_of_nonneg_right hc1 hnpos.le
-  have hQ2 : cc * (n : ℝ) ≤ 1.191489 * n := mul_le_mul_of_nonneg_right hc2 hnpos.le
+  have hM := mul_le_mul_of_nonneg_right hm2 hnpos.le
+  have hn17 : (17 : ℝ) < n := by linarith
+  have e : m1 - (a n : ℝ) / n = -D (a n) / n := by
+    rw [show m1 - (a n : ℝ) / n = (m1 * n - a n) / n by field_simp, hdev]
+  rw [e]
   constructor
   · rw [lt_div_iff₀ hnpos]
     linarith

@@ -45,11 +45,7 @@ private theorem bucket_bound (L A D d : ℕ) (hd : 0 < d)
   have h := Finset.card_le_card_of_injOn (s:=hit L A D) (t:=range (L/d+1))
     (fun i => i/d) (fun i hi => mem_range.mpr (Nat.lt_succ_of_le (Nat.div_le_div_right
       (Nat.le_of_lt (mem_range.mp (mem_filter.mp hi).1)))))
-    (fun i hi j hj heq => by
-      rcases lt_trichotomy i j with h|h|h
-      · exact False.elim ((strict hi hj h).ne heq)
-      · exact h
-      · exact False.elim ((strict hj hi h).ne heq.symm))
+    (StrictMonoOn.injOn fun _ hi _ hj h => strict hi hj h)
   simpa using h
 
 private theorem hit_five (L A : ℕ) : (hit L A 25).card ≤ L/5+1 := by
@@ -96,13 +92,9 @@ private theorem excluded_bound (L A K : ℕ) :
       simpa [div_eq_mul_inv] using (hr.trans (add_le_add_left hd 1))
     · simp
       positivity
-  have h₁ := card_union_le (hit L A 25) ((range K).biUnion (other L A))
-  have h₂ := card_biUnion_le (s:=range K) (t:=other L A)
-  have h₃ := hit_five L A
   have h₄ : ((excluded L A K).card:ℚ) ≤ ((L/5:ℕ):ℚ)+1 + ∑ i ∈ range K, ((other L A i).card:ℚ) := by
-    exact_mod_cast (show (excluded L A K).card ≤ L/5+1 + ∑ i ∈ range K, (other L A i).card by
-      unfold excluded
-      omega)
+    exact_mod_cast (card_union_le (hit L A 25) ((range K).biUnion (other L A))).trans
+      (Nat.add_le_add (hit_five L A) card_biUnion_le)
   have h₅ := sum_le_sum (s:=range K) (fun i _ => term i)
   rw [sum_add_distrib, ← mul_sum] at h₅
   simp only [sum_const, card_range, nsmul_eq_mul, mul_one] at h₅
@@ -130,9 +122,8 @@ private theorem squarefree_member {n L A t : ℕ} (hpos : 0<A+180*t) (hle : A+18
   have hcop : p.Coprime 180 := by
     apply hp.coprime_iff_not_dvd.mpr
     intro h
-    have hdiv : p ∣ 2*2*3*3*5 := by simpa using h
-    simp only [hp.dvd_mul] at hdiv
-    rcases hdiv with (((h|h)|h)|h)|h <;> have := Nat.le_of_dvd (by decide) h <;> omega
+    exact hp7 ((show ∀ q ∈ Nat.primeFactors 180, q < 7 by decide +kernel)
+      p (Nat.mem_primeFactors.mpr ⟨hp,h,by decide⟩))
   apply hout
   apply mem_union_right
   apply mem_biUnion.mpr
@@ -163,10 +154,10 @@ private theorem large (n : ℕ) (hn : 250000 ≤ n) :
     exact (Nat.mul_le_mul_right n.sqrt hu).trans h
   let rejects := excluded L A K ∪ (excluded L B K).image (fun j => L-1-j)
   have bound : rejects.card < L := by
-    have hc := card_union_le (excluded L A K) ((excluded L B K).image (fun j=>L-1-j))
-    have hd := card_image_le (s:=excluded L B K) (f:=fun j=>L-1-j)
+    have hu : rejects.card ≤ (excluded L A K).card+(excluded L B K).card :=
+      (card_union_le _ _).trans (Nat.add_le_add_left card_image_le _)
     have h : (rejects.card:ℚ) ≤ ((excluded L A K).card:ℚ)+((excluded L B K).card:ℚ) := by
-      exact_mod_cast (show rejects.card ≤ (excluded L A K).card+(excluded L B K).card by dsimp [rejects]; omega)
+      exact_mod_cast hu
     have hA := excluded_bound L A K
     have hB := excluded_bound L B K
     have hL : n < 180*L+180 := by dsimp [L]; omega
@@ -293,21 +284,15 @@ private theorem finiteCover {n : ℕ} (hn : n < cap) (he : n ∉ 0 :: exceptions
   simp only [Nat.testBit_and,Nat.testBit_or,all_spec hn,hex,Bool.or_false,Bool.and_true] at hc
   exact cover_sound hn hc
 
-private def possible (n : ℕ) : Prop :=
-  ¬n.Prime ∧ ¬4∣n ∧ ¬9∣n ∧ ¬25∣n ∧ ¬49∣n
-
-private instance (n : ℕ) : Decidable (possible n) := by unfold possible; infer_instance
-
-private theorem possible_of_good {n : ℕ} (hn : IsNonprimeSquarefree n) : possible n :=
-  ⟨hn.2, Nat.squarefree_iff_prime_squarefree.mp hn.1 2 (by decide),
-    Nat.squarefree_iff_prime_squarefree.mp hn.1 3 (by decide),
-    Nat.squarefree_iff_prime_squarefree.mp hn.1 5 (by decide),
-    Nat.squarefree_iff_prime_squarefree.mp hn.1 7 (by decide)⟩
+private instance (n : ℕ) : Decidable (IsNonprimeSquarefree n) := by
+  unfold IsNonprimeSquarefree
+  infer_instance
 
 set_option maxRecDepth 5000 in
 set_option maxHeartbeats 2000000 in
 private theorem exceptional_check :
-    ∀ a b : Fin 83, (a.val+b.val) ∈ exceptions → ¬(possible a.val ∧ possible b.val) := by decide
+    ∀ a b : Fin 83, (a.val+b.val) ∈ exceptions →
+      ¬(IsNonprimeSquarefree a.val ∧ IsNonprimeSquarefree b.val) := by decide +kernel
 
 private theorem exception_small {n : ℕ} (he : n ∈ exceptions) : 0<n ∧ n≤82 := by
   simp [exceptions] at he
@@ -317,7 +302,7 @@ private theorem exceptional {n : ℕ} (he : n ∈ exceptions) :
     ¬ ∃ a b : ℕ, IsNonprimeSquarefree a ∧ IsNonprimeSquarefree b ∧ n=a+b := by
   rintro ⟨a,b,ha,hb,rfl⟩
   have hle := (exception_small he).2
-  exact exceptional_check ⟨a,by omega⟩ ⟨b,by omega⟩ he ⟨possible_of_good ha, possible_of_good hb⟩
+  exact exceptional_check ⟨a,by omega⟩ ⟨b,by omega⟩ he ⟨ha,hb⟩
 
 end NonprimeSquarefree
 
@@ -335,3 +320,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a290136.main := by
     · exact hn (finiteCover (by dsimp [cap]; omega) (by simpa [Nat.ne_of_gt hp] using he))
   · intro he
     exact ⟨(exception_small he).1, exceptional he⟩
+

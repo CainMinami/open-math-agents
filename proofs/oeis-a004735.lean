@@ -79,35 +79,23 @@ theorem q_eq (n : ℕ) : ((2 * n + 1) * (Nat.choose (2 * n) n) : ℚ) / 4 ^ n =
 
 theorem den_four_div (O E : ℕ) (hO : O % 2 = 1) (hE : 0 < E) :
     (((4 : ℚ) / ((O : ℚ) / (E : ℚ))).den : ℤ) = ((O : ℚ) / (E : ℚ)).num := by
-  obtain ⟨q, hq⟩ : ∃ q : ℚ, q = (O : ℚ) / (E : ℚ) := ⟨_, rfl⟩
-  rw [← hq]
   have hOpos : 0 < O := by omega
-  have hqpos : 0 < q := by
-    rw [hq]
-    exact div_pos (by exact_mod_cast hOpos) (by exact_mod_cast hE)
-  have hnum : 0 < q.num := Rat.num_pos.mpr hqpos
-  have hdvd : q.num ∣ (O : ℤ) := by
-    have h := Rat.num_dvd (O : ℤ) (show (E : ℤ) ≠ 0 by exact_mod_cast hE.ne')
-    rw [Rat.divInt_eq_div, Int.cast_natCast, Int.cast_natCast, ← hq] at h
-    exact h
-  have h2 : ¬ (2 : ℤ) ∣ q.num := by
-    intro h2
-    have h3 : (2 : ℤ) ∣ (O : ℤ) := dvd_trans h2 hdvd
-    omega
-  have hm2 : q.num.natAbs % 2 = 1 := by omega
-  have h2c : Nat.Coprime 2 q.num.natAbs :=
+  have h2O : Nat.Coprime 2 O :=
     (Nat.Prime.coprime_iff_not_dvd Nat.prime_two).mpr (by omega)
-  have h4c : Nat.Coprime 4 q.num.natAbs := Nat.Coprime.pow_left 2 h2c
-  have hcop : Nat.Coprime (((4 * q.den : ℕ) : ℤ)).natAbs q.num.natAbs := by
-    rw [Int.natAbs_natCast]
-    exact Nat.coprime_mul_iff_left.mpr ⟨h4c, q.reduced.symm⟩
-  have hq' : (q.num : ℚ) / (q.den : ℚ) = q := Rat.num_div_den q
-  have hrepr : (4 : ℚ) / q = (((4 * q.den : ℕ) : ℤ) : ℚ) / ((q.num : ℤ) : ℚ) := by
-    calc (4 : ℚ) / q = 4 / ((q.num : ℚ) / (q.den : ℚ)) := by rw [hq']
-      _ = (((4 * q.den : ℕ) : ℤ) : ℚ) / ((q.num : ℤ) : ℚ) := by
-        rw [div_div_eq_mul_div, Int.cast_natCast, Nat.cast_mul, Nat.cast_ofNat]
-  rw [hrepr]
-  exact Rat.den_div_eq_of_coprime hnum hcop
+  have h4O : Nat.Coprime 4 O := Nat.Coprime.pow_left 2 h2O
+  have hgcd : Nat.gcd O (4 * E) = Nat.gcd E O := by
+    rw [Nat.Coprime.gcd_mul_left_cancel_right E h4O, Nat.gcd_comm O E]
+  have hL : (4 : ℚ) / ((O : ℚ) / (E : ℚ)) = Rat.divInt ((4 * E : ℕ) : ℤ) (O : ℤ) := by
+    rw [div_div_eq_mul_div, Rat.divInt_eq_div, Int.cast_natCast, Int.cast_natCast, Nat.cast_mul,
+      Nat.cast_ofNat]
+  have hR : ((O : ℚ) / (E : ℚ)).num = (Rat.divInt (O : ℤ) (E : ℤ)).num := by
+    rw [Rat.divInt_eq_div, Int.cast_natCast, Int.cast_natCast]
+  rw [hL, hR, Rat.den_divInt, Rat.num_divInt]
+  rw [if_neg (by exact_mod_cast hOpos.ne')]
+  have hsign : (E : ℤ).sign = 1 := Int.sign_natCast_of_ne_zero (by omega)
+  rw [hsign, one_mul]
+  simp only [Int.gcd_eq_natAbs_gcd_natAbs, Int.natAbs_natCast]
+  rw [hgcd, Int.natCast_div]
 
 end R08A004735
 

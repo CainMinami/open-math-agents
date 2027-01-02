@@ -188,61 +188,15 @@ def ci : Tok → List Bool
   | Tok.t24 => []
   | Tok.t25 => []
 
+def zLen (t : Tok) : ℕ :=
+  (imgS (mid t)).length -
+    (if rgt t = Sym.eos ∨ rgt t = Sym.u10 then 0 else 1)
+
 def Z : Tok → List Bool
-  | Tok.t0 => [false]
-  | Tok.t1 => [false, false, true]
-  | Tok.t2 => [false, false, true]
-  | Tok.t3 => [false, true]
-  | Tok.t4 => [false, true]
-  | Tok.t5 => [true]
-  | Tok.t6 => [false, false, false]
-  | Tok.t7 => [false, false]
-  | Tok.t8 => [false]
-  | Tok.t9 => [false, false, true, false]
-  | Tok.t10 => [false, false, true]
-  | Tok.t11 => [false, false, true]
-  | Tok.t12 => [false, false, true]
-  | Tok.t13 => [false, false, true]
-  | Tok.t14 => [false, true]
-  | Tok.t15 => [false, false, false]
-  | Tok.t16 => [false, false]
-  | Tok.t17 => [false, false]
-  | Tok.t18 => [false, false, true]
-  | Tok.t19 => [false, false, true]
-  | Tok.t20 => [false, true]
-  | Tok.t21 => [false, true]
-  | Tok.t22 => [false, true]
-  | Tok.t23 => [true]
-  | Tok.t24 => [false, false, true, false]
-  | Tok.t25 => [false, false, true, false]
+  | t => (imgS (mid t)).take (zLen t)
 
 def co : Tok → List Bool
-  | Tok.t0 => []
-  | Tok.t1 => [false]
-  | Tok.t2 => [false]
-  | Tok.t3 => [true]
-  | Tok.t4 => [true]
-  | Tok.t5 => []
-  | Tok.t6 => []
-  | Tok.t7 => [false]
-  | Tok.t8 => []
-  | Tok.t9 => []
-  | Tok.t10 => [false]
-  | Tok.t11 => [false]
-  | Tok.t12 => [false]
-  | Tok.t13 => [false]
-  | Tok.t14 => [true]
-  | Tok.t15 => []
-  | Tok.t16 => [false]
-  | Tok.t17 => [false]
-  | Tok.t18 => [false]
-  | Tok.t19 => [false]
-  | Tok.t20 => [true]
-  | Tok.t21 => [true]
-  | Tok.t22 => [true]
-  | Tok.t23 => []
-  | Tok.t24 => []
-  | Tok.t25 => []
+  | t => (imgS (mid t)).drop (zLen t)
 
 def headM : Tok → Tok
   | Tok.t0 => Tok.t9
@@ -301,32 +255,7 @@ def tailM : Tok → List Tok
   | Tok.t25 => [Tok.t7]
 
 def lastM : Tok → Tok
-  | Tok.t0 => Tok.t9
-  | Tok.t1 => Tok.t3
-  | Tok.t2 => Tok.t4
-  | Tok.t3 => Tok.t5
-  | Tok.t4 => Tok.t5
-  | Tok.t5 => Tok.t14
-  | Tok.t6 => Tok.t0
-  | Tok.t7 => Tok.t19
-  | Tok.t8 => Tok.t15
-  | Tok.t9 => Tok.t8
-  | Tok.t10 => Tok.t21
-  | Tok.t11 => Tok.t21
-  | Tok.t12 => Tok.t21
-  | Tok.t13 => Tok.t22
-  | Tok.t14 => Tok.t23
-  | Tok.t15 => Tok.t0
-  | Tok.t16 => Tok.t11
-  | Tok.t17 => Tok.t12
-  | Tok.t18 => Tok.t3
-  | Tok.t19 => Tok.t3
-  | Tok.t20 => Tok.t5
-  | Tok.t21 => Tok.t5
-  | Tok.t22 => Tok.t5
-  | Tok.t23 => Tok.t3
-  | Tok.t24 => Tok.t6
-  | Tok.t25 => Tok.t7
+  | t => (tailM t).getLastD (headM t)
 
 def mu1 (t : Tok) : List Tok := headM t :: tailM t
 
@@ -345,7 +274,7 @@ theorem flat_append : ∀ a b : List Tok, flat (a ++ b) = flat a ++ flat b
     rw [flat_append a b, List.append_assoc]
 
 theorem tok_img (t : Tok) : imgS (mid t) = Z t ++ co t := by
-  cases t <;> rfl
+  exact (List.take_append_drop (zLen t) (imgS (mid t))).symm
 
 theorem tok_flat (t : Tok) : ci t ++ Z t = flat (mu1 t) := by
   cases t <;> rfl

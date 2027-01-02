@@ -18,7 +18,7 @@ function kvStore() {
 }
 
 /** One isolate of one data centre; kv is shared by all. */
-function worker({ kv = null, on = "1", status = 200, stored = new Map() } = {}) {
+function worker({ kv = null, on = "1", live = {}, status = 200, stored = new Map() } = {}) {
   const renders = [], queued = [], module = { exports: {} };
   const handler = { fetch: async (req) => { renders.push(req.url); return new Response(`page ${renders.length}`, { status, headers: { "Content-Type": "text/html", "Cache-Control": "no-store, must-revalidate", "x-vinext-cache": "MISS" } }); } };
   const cache = {
@@ -28,7 +28,7 @@ function worker({ kv = null, on = "1", status = 200, stored = new Map() } = {}) 
   runInNewContext(code, { exports: module.exports, module, Headers, Request, Response, URL, TransformStream, TextDecoder, TextEncoder, setTimeout, clearTimeout, console, process: { env: { NEXT_PUBLIC_LANGS: "1", LANGS_BUILD: "b1" } }, caches: { default: cache },
     require: (s) => (s === "vinext/server/fetch-handler" ? handler : {}) });
   const get = async (path, headers = { "User-Agent": "Mozilla/5.0" }) => {
-    const res = await module.exports.default.fetch(new Request(ORIGIN + path, { headers }), { SHARED_PAGES: on, DESK_KV: kv }, { waitUntil: (p) => queued.push(p) });
+    const res = await module.exports.default.fetch(new Request(ORIGIN + path, { headers }), { SHARED_PAGES: on, DESK_KV: kv, ...live }, { waitUntil: (p) => queued.push(p) });
     const text = await res.text();
     while (queued.length) await Promise.all(queued.splice(0));
     return { text, state: res.headers.get("x-page-cache"), res };
@@ -198,4 +198,16 @@ test("a crawler's copy of a tagged address is its copy of the page", async () =>
   assert.equal((await w.get("/prizes", bot)).state, "HIT");
   assert.equal((await w.get("/prizes?utm_source=x")).state, null, "people have their own copy, as before");
   assert.deepEqual(w.renders, [`${ORIGIN}/prizes`, `${ORIGIN}/prizes`]);
+});
+
+test("live view and previous week switches separate both the local and shared page copies", async () => {
+  const kv = kvStore(), stored = new Map();
+  for (const live of [{}, { LIVE_VIEW: "1" }, { LIVE_VIEW: "1", LIVE_WEEK_BEFORE: "1" }]) {
+    const w = worker({ kv, stored, live });
+    assert.equal((await w.get("/live")).state, null);
+    assert.equal((await w.get("/live")).state, "HIT");
+    assert.equal((await worker({ kv, live }).get("/live")).state, "STALE");
+  }
+  assert.equal(kv.rows.size, 3);
+  assert.equal([...stored.keys()].filter(k => k.includes("/__html_seen/")).length, 3);
 });

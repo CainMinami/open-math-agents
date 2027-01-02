@@ -105,7 +105,7 @@ function prepare(phase) {
   put("data/catalog.json", { meta: catalog.meta, problems });
   put("data/extra.json", { meta: {}, problems: [] });
   put("data/extra2.json", { meta: {}, rows: [] });
-  writeFileSync("data/extra3.json.gz", gzipSync(JSON.stringify({ meta: {}, rows: [] })));
+  writeFileSync("data/extra3.json.gz", gzipSync(JSON.stringify({ meta: { total: 0 }, rows: [] })));
   writeFileSync("data/fc_files.json.gz", gzipSync("{}"));
   put("data/status_overrides.json", { entries: [ids.settled, ids.settledUnreviewed].map(id => ({
     id, status: "solved", title: id, summary: "Fixture settled result.", date: now, sources: [],
@@ -141,9 +141,30 @@ function prepare(phase) {
   writeFileSync("vite.config.ts", vite);
 }
 
+// The disposable preview has no minute job. Supply the solved copy and the empty ledger slice
+// that makes the reducer's database profile complete, without warming any certificate route.
+async function seed() {
+  if (existsSync(".git") || JSON.parse(readFileSync("public/certificate-key.json", "utf8")).keyId !== "fixture") throw new Error("Expected a disposable fixture.");
+  const base = "http://127.0.0.1:3123";
+  const solved = await fetch(base + "/api/solved", { redirect: "error" });
+  if (!solved.ok || !(await solved.text()).includes(ids.reduction)) throw new Error("Missing fixture solutions");
+  const kv = base + "/cdn-cgi/local/explorer/api/storage/kv/namespaces";
+  const { result } = await (await fetch(kv, { redirect: "error" })).json();
+  const desk = result.find((n) => n.title === "DESK_KV");
+  if (!desk) throw new Error("Missing local DESK_KV");
+  let hash = 0x811c9dc5; // bucketOf in lib/profileslice.ts
+  for (const c of coauthor) hash = Math.imul(hash ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  const key = encodeURIComponent(`pslice:v1:b${hash % 128}`);
+  const put = await fetch(`${kv}/${encodeURIComponent(desk.id)}/values/${key}`, {
+    method: "PUT", redirect: "error", body: JSON.stringify({ n: 128, at: Date.now(), s: "1", h: {} }),
+  });
+  if (!put.ok) throw new Error("Missing fixture profile slice");
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, phase] = process.argv.slice(2);
   if (command === "serve") serve();
   else if (command === "prepare") prepare(phase);
-  else throw new Error("Expected serve or prepare <initial|transition>.");
+  else if (command === "seed") await seed();
+  else throw new Error("Expected serve, seed or prepare <initial|transition>.");
 }

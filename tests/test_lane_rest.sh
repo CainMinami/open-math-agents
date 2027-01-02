@@ -202,6 +202,14 @@ setup; lane_notes; date +%s > "$LANE_NOTES/git-refused"; export STUB_LIE=refuse;
 setup; lane_notes; echo $(( $(date +%s) - 400 )) > "$LANE_NOTES/git-refused"; : > "$T/log"; take; [[ $rc == 0 && ! -s $T/log ]] || fail "7: a refusal of 400 s ago still counts"
 printf '#!/usr/bin/env bash\ncase " $* " in *" fetch "*) echo "error: RPC failed; HTTP 429 curl 22 The requested URL returned error: 429" >&2; exit 128 ;; esac\nexec %q "$@"\n' "$(command -v git)" > "$T/bin/git"; chmod +x "$T/bin/git"; hash -r
 setup_=$PATH; rm -f "$WS/.git/oma-lane/git-refused"; lane_git 20 fetch origin 2> /dev/null; rm -f "$T/bin/git"; hash -r; lane_git_refused || fail "7: a 429 was not noted"
+# No answer in LANE_GIT_FIRST s: REST, and REST first at the next read; Git has its whole time once REST gives nothing.
+printf '#!/usr/bin/env bash\ncase " $* " in *" fetch "*) read -ra w < "%s/words"; echo x >> "%s/asked"; (( ${#w[@]} < 2 )) || echo "${w[*]:1}" > "%s/words"; [[ ${w[0]} != hang ]] || exec sleep 9999 ;; esac\nexec %q "$@"\n' "$T" "$T" "$T" "$(command -v git)" > "$T/git.stub"; chmod +x "$T/git.stub"
+words() { echo "$1" > "$T/words"; : > "$T/asked"; cp "$T/git.stub" "$T/bin/git"; hash -r; }
+plain() { rm -f -- "$T/bin/git"; hash -r; }
+setup; words hang; LANE_GIT_FIRST=2 LANE_GIT_SECONDS=9 take; [[ $(wc -l < "$T/asked") == 1 ]] || fail "7: hang: Git asked $(wc -l < "$T/asked") times"
+LANE_GIT_FIRST=2 LANE_GIT_SECONDS=9 take; n=$(wc -l < "$T/asked"); plain; got && [[ $n == 1 ]] || fail "7: hang: not REST first at the next read (rc $rc, $n): $(tail -n 2 "$T/err")"
+setup; words "hang ok"; export STUB_LIE=refuse; LANE_GIT_FIRST=2 LANE_GIT_SECONDS=60 take; unset STUB_LIE; n=$(wc -l < "$T/asked"); plain; got && [[ $n == 2 ]] || fail "7: hang, no REST: Git not asked again (rc $rc, $n): $(tail -n 2 "$T/err")"
+[[ $(LANE_GIT_SECONDS=20 lane_first) == 20 && $(LANE_GIT_SECONDS=600 lane_first) == 75 && $(LANE_GIT_FIRST=x lane_first) == 75 ]] || fail "7: the first read's time"
 
 # 8. Limits: the hour's calls are the job's, what GitHub says to wait holds for the next read, few files one by one.
 setup; refuse; OMA_LANE_HOUR=3 take; nothing "8: hour"; [[ $(wc -l < "$T/log") == 3 ]] || fail "8: $(wc -l < "$T/log") calls, not 3"

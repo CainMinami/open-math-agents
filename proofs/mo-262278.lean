@@ -12,29 +12,22 @@ theorem OMA.solution : type_of% @OMA.S_mo_262278.main := by
       intro m
       rw [Function.iterate_succ_apply', ih]
       by_cases hm : m = 0
-      · simp [hm]
-      · simp [hm]
-        omega
-  have hβ : ∀ m n : ℕ, (fun _ => 0)^[m] n = if m = 0 then n else 0 := by
+      · grind
+      · grind
+  have hβ : ∀ m n : ℕ, (fun _ : ℕ => (0 : ℕ))^[m] n = if m = 0 then n else 0 := by
     intro m n
-    cases m <;> simp [Function.iterate_succ_apply']
-  refine ⟨fun m : ℕ => if m = 0 then 0 else m + 1, fun _ => 0, by simp, rfl, ?_, ?_, ?_, ?_, ?_⟩
-  · intro n m m'
-    rw [hα, hα, hβ, hα]
-    by_cases hm : m = 0
-    · simp [hm]
-    · by_cases hm' : m' = 0
-      · simp [hm, hm']
-      · simp [hm, hm']
-        omega
-  · intro m n n'
-    rw [hβ, hβ, hβ, hα]
-    by_cases hm : m = 0
-    · simp [hm]
-    · simp [hm]
+    cases m with
+    | zero => simp
+    | succ k => rw [Function.iterate_succ_apply']; simp
+  refine ⟨fun m : ℕ => if m = 0 then 0 else m + 1, fun _ : ℕ => (0 : ℕ), by simp, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · grind
+  · grind
   · rintro ⟨p, h1, -⟩
-    simpa using h1 1
+    have := h1 1
+    grind
   · rintro ⟨p, -, h2⟩
-    simpa using h2 1
+    have := h2 1
+    grind
   · rintro ⟨h1, -⟩
-    simpa using h1 1
+    have := h1 1
+    grind

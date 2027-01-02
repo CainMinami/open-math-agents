@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a392338
 
+-- Credit: @hafidh561 (#174898) and @Volkopat for earlier proofs.
 namespace OMA.P_oeis_a392338
 
 open Matrix BigOperators Finset
@@ -334,19 +335,6 @@ private lemma q18 (m : ℕ) (hm : 1 ≤ m) :
     · intro h; rw [h, h2eq]; abel
   simp only [heq1, heq2]
 
--- Family of permutations τ_k on Fin n (for k : Fin n)
-private def q19 {n : ℕ} [NeZero n] (k : Fin n) (i : Fin n) : Fin n :=
-  if k.val = 0 then i
-  else if i.val = 0 then k
-  else if i.val < k.val then i
-  else i + 1
-
-private def q20 {n : ℕ} [NeZero n] (k : Fin n) (j : Fin n) : Fin n :=
-  if k.val = 0 then j
-  else if j = k then 0
-  else if 1 ≤ j.val ∧ j.val < k.val then j
-  else j - 1
-
 private lemma q21 {n : ℕ} [NeZero n] (i : Fin n) :
     (i + 1).val = if i.val + 1 = n then 0 else i.val + 1 := by
   have hn : 0 < n := NeZero.pos n
@@ -359,167 +347,13 @@ private lemma q21 {n : ℕ} [NeZero n] (i : Fin n) :
     · rw [h, Nat.mod_self]
     · exact Nat.mod_eq_of_lt (by omega)
 
-private lemma q22 {n : ℕ} [NeZero n] (j : Fin n) :
-    (j - 1).val = if j.val = 0 then n - 1 else j.val - 1 := by
-  have hn : 0 < n := NeZero.pos n
-  by_cases h1 : n = 1
-  · subst h1; simp
-  · have hv := congrArg Fin.val (q2 (1 : Fin n) j)
-    dsimp only at hv
-    have h1v : (1 : Fin n).val = 1 := q0 (by omega)
-    rw [h1v] at hv
-    rw [← hv]
-    split_ifs with h0
-    · rw [h0, show 0 + n - 1 = n - 1 by omega]; exact Nat.mod_eq_of_lt (by omega)
-    · have : j.val + n - 1 = (j.val - 1) + n := by omega
-      rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
-
-private def q23 {n : ℕ} [NeZero n] (k : Fin n) : Equiv.Perm (Fin n) where
-  toFun := q19 k
-  invFun := q20 k
-  left_inv i := by
-    have hn : 0 < n := NeZero.pos n
-    ext
-    unfold q19 q20
-    by_cases hk : k.val = 0
-    · simp [hk]
-    · simp only [hk, ↓reduceIte]
-      by_cases hi0 : i.val = 0
-      · simp [hi0]
-      · by_cases hik : i.val < k.val
-        · have hne : i ≠ k := fun h => by subst h; exact Nat.lt_irrefl _ hik
-          simp only [hi0, hik, hne, ↓reduceIte, show 1 ≤ i.val by omega, and_self]
-        · simp only [hi0, hik, ↓reduceIte]
-          have hadd := q21 i
-          have hne : i + 1 ≠ k := by
-            intro h
-            have hv := congrArg Fin.val h
-            rw [hadd] at hv
-            split_ifs at hv <;> omega
-          have hnot : ¬ (1 ≤ (i + 1).val ∧ (i + 1).val < k.val) := by
-            rw [hadd]; split_ifs <;> omega
-          simp only [hne, hnot, ↓reduceIte]
-          exact congrArg Fin.val (add_sub_cancel_right i 1)
-  right_inv j := by
-    have hn : 0 < n := NeZero.pos n
-    ext
-    unfold q19 q20
-    by_cases hk : k.val = 0
-    · simp [hk]
-    · simp only [hk, ↓reduceIte]
-      by_cases hjk : j = k
-      · subst hjk; simp
-      · by_cases hjmid : 1 ≤ j.val ∧ j.val < k.val
-        · have hj0 : j.val ≠ 0 := by omega
-          simp only [hjk, hjmid.1, hjmid.2, and_self, hj0, ↓reduceIte]
-        · simp only [hjk, hjmid, ↓reduceIte]
-          have hsub := q22 j
-          have hjne : j.val ≠ k.val := fun h => hjk (Fin.ext h)
-          have hsub0 : (j - 1).val ≠ 0 := by rw [hsub]; split_ifs <;> omega
-          have hsublt : ¬ ((j - 1).val < k.val) := by rw [hsub]; split_ifs <;> omega
-          simp only [hsub0, hsublt, ↓reduceIte]
-          exact congrArg Fin.val (sub_add_cancel j 1)
-
-private lemma q24 {n : ℕ} [NeZero n] : q23 (0 : Fin n) = 1 := by
-  ext i; change (q19 (0 : Fin n) i).val = i.val
-  simp [q19]
-
-private lemma q25 {n : ℕ} (hn : 2 ≤ n) [NeZero n] :
-    q23 (1 : Fin n) = Equiv.addRight (1 : Fin n) := by
-  have h1v : (1 : Fin n).val = 1 := q0 hn
-  ext i
-  change (q19 (1 : Fin n) i).val = (i + 1).val
-  unfold q19
-  simp only [h1v, show (1 : ℕ) ≠ 0 by omega, ↓reduceIte]
-  by_cases hi0 : i.val = 0
-  · have hi : i = 0 := Fin.ext hi0
-    simp [hi]
-  · have hlt : ¬ (i.val < 1) := by omega
-    simp [hi0, hlt]
-
-private lemma q26 {n : ℕ} (hn : 2 ≤ n) [NeZero n] :
-    q23 (⟨n - 1, by omega⟩ : Fin n) = Equiv.swap (0 : Fin n) ⟨n - 1, by omega⟩ := by
-  ext i
-  change (q19 (⟨n - 1, by omega⟩ : Fin n) i).val = (Equiv.swap (0 : Fin n) ⟨n - 1, by omega⟩ i).val
-  unfold q19
-  dsimp only
-  simp only [show n - 1 ≠ 0 by omega, ↓reduceIte]
-  by_cases hi0 : i.val = 0
-  · have hi : i = 0 := Fin.ext hi0
-    simp [hi]
-  · by_cases hil : i.val < n - 1
-    · have hne0 : i ≠ 0 := fun h => hi0 (by simp [h])
-      have hnel : i ≠ ⟨n - 1, by omega⟩ := fun h => by
-        have hv := congrArg Fin.val h; dsimp only at hv; omega
-      simp [hi0, hil, Equiv.swap_apply_of_ne_of_ne hne0 hnel]
-    · have hi : i = ⟨n - 1, by omega⟩ := Fin.ext (by dsimp only; omega)
-      rw [hi]
-      simp only [Equiv.swap_apply_right, Fin.val_zero]
-      have h1 : (⟨n - 1, by omega⟩ : Fin n).val ≠ 0 := by dsimp only; omega
-      have h2 : ¬ ((⟨n - 1, by omega⟩ : Fin n).val < n - 1) := by dsimp only; omega
-      simp only [h1, h2, ↓reduceIte]
-      rw [q21]
-      dsimp only
-      simp [show n - 1 + 1 = n by omega]
-
-private lemma q27 {n : ℕ} [NeZero n] (k : Fin n) (hk1 : 1 ≤ k.val) (hk2 : k.val + 1 < n) :
-    q23 k = q23 ⟨k.val + 1, hk2⟩ * Equiv.swap (0 : Fin n) k := by
-  ext i
-  change (q19 k i).val = (q19 ⟨k.val + 1, hk2⟩ (Equiv.swap (0 : Fin n) k i)).val
-  unfold q19
-  dsimp only
-  simp only [show k.val ≠ 0 by omega, show k.val + 1 ≠ 0 by omega, ↓reduceIte]
-  by_cases hi0 : i = 0
-  · subst hi0
-    simp only [Fin.val_zero, ↓reduceIte, Equiv.swap_apply_left,
-      show k.val ≠ 0 by omega, show k.val < k.val + 1 by omega]
-  · by_cases hik : i = k
-    · subst hik
-      have hi0v : i.val ≠ 0 := by omega
-      simp only [hi0v, Nat.lt_irrefl, ↓reduceIte, Equiv.swap_apply_right, Fin.val_zero]
-      rw [q21]
-      simp [show i.val + 1 ≠ n by omega]
-    · rw [Equiv.swap_apply_of_ne_of_ne hi0 hik]
-      have hi0v : i.val ≠ 0 := fun h => hi0 (Fin.ext h)
-      have hikv : i.val ≠ k.val := fun h => hik (Fin.ext h)
-      have hiff : (i.val < k.val) ↔ (i.val < k.val + 1) := by omega
-      simp only [hi0v, hiff, ↓reduceIte]
-
-private lemma q28 {n : ℕ} (hn : 2 ≤ n) [NeZero n] (k : Fin n) (hk : 1 ≤ k.val) :
-    Equiv.Perm.sign (q23 k) = (-1 : ℤˣ) ^ (n - k.val) := by
-  suffices h : ∀ d : ℕ, ∀ (j : Fin n), 1 ≤ j.val → n - 1 - j.val = d →
-      Equiv.Perm.sign (q23 j) = (-1 : ℤˣ) ^ (n - j.val) from
-    h (n - 1 - k.val) k hk rfl
-  intro d
-  induction d with
-  | zero =>
-    intro j hj hd
-    have hj_eq : j = ⟨n - 1, by omega⟩ := Fin.ext (by dsimp only; omega)
-    rw [hj_eq, q26 hn]
-    have hne : (0 : Fin n) ≠ ⟨n - 1, by omega⟩ := by
-      intro h; have hv := congrArg Fin.val h; dsimp only at hv; simp at hv; omega
-    rw [Equiv.Perm.sign_swap hne]
-    dsimp only
-    simp [show n - (n - 1) = 1 by omega]
-  | succ d ih =>
-    intro j hj hd
-    have hj2 : j.val + 1 < n := by omega
-    rw [q27 j hj hj2, map_mul]
-    have hne : (0 : Fin n) ≠ j := fun h => by
-      have hv := congrArg Fin.val h; simp at hv; omega
-    rw [Equiv.Perm.sign_swap hne]
-    have hnext := ih ⟨j.val + 1, hj2⟩ (by dsimp only; omega) (by dsimp only; omega)
-    dsimp only at hnext
-    rw [hnext]
-    have hexp : n - j.val = (n - (j.val + 1)) + 1 := by omega
-    rw [hexp, pow_succ]
-
-private lemma q29 (m : ℕ) (hm : 1 ≤ m) :
+private lemma q29 (m : ℕ) (_hm : 1 ≤ m) :
     Equiv.Perm.sign (Equiv.addRight (1 : Fin (2 * m + 1))) = 1 := by
-  have hn : 2 ≤ 2 * m + 1 := by omega
-  have h1v : (1 : Fin (2 * m + 1)).val = 1 := q0 hn
-  rw [← q25 hn, q28 hn (1 : Fin (2 * m + 1)) (by omega)]
-  rw [h1v, show 2 * m + 1 - 1 = 2 * m by omega, pow_mul]
+  have e : Equiv.addRight (1 : Fin (2*m+1)) = finRotate (2*m+1) := by
+    ext i
+    rw [finRotate_apply]
+    rfl
+  rw [e, sign_finRotate, Nat.add_sub_cancel, pow_mul]
   simp
 
 private lemma q30 {n : ℕ} [NeZero n] (hn : 2 ≤ n) (i : Fin n) : i ≠ i + 1 := by
@@ -680,221 +514,33 @@ private lemma q34 (m : ℕ) (hm : 1 ≤ m) :
   have hn : 2 ≤ 2 * m + 1 := by omega
   let D : Matrix (Fin (2 * m + 1)) (Fin (2 * m + 1)) ℤ :=
     Matrix.of (fun i j => if i = 0 then 1 else (q14 (2 * m + 1) - 1) i j)
-  rw [← Matrix.det_transpose, Matrix.det_apply]
-  have hchar : ∀ τ : Equiv.Perm (Fin (2 * m + 1)),
-      (∏ i : Fin (2 * m + 1), Dᵀ (τ i) i) ≠ 0 → τ = q23 (τ 0) := by
-    intro τ hne
-    have hall : ∀ i : Fin (2 * m + 1), i ≠ 0 → τ i = i ∨ τ i = i + 1 := by
-      intro i hi0
-      have hi : D i (τ i) ≠ 0 := by
-        intro h0; apply hne
-        exact Finset.prod_eq_zero (Finset.mem_univ i) h0
-      simp only [D, Matrix.of_apply, hi0, ↓reduceIte, Matrix.sub_apply, q14,
-        Matrix.one_apply] at hi
-      by_cases h1 : τ i = i + 1
-      · exact Or.inr h1
-      · by_cases h2 : i = τ i
-        · exact Or.inl h2.symm
-        · exfalso; apply hi; simp [h1, h2]
-    let k := τ 0
-    by_cases hk0 : k.val = 0
-    · have h0 : τ 0 = 0 := Fin.ext hk0
-      have hfix : ∀ r : ℕ, (hr : r < 2 * m + 1) → τ ⟨r, hr⟩ = ⟨r, hr⟩ := by
-        intro r
-        induction r with
-        | zero => intro _; exact h0
-        | succ r ih =>
-          intro hr
-          let y : Fin (2 * m + 1) := ⟨r + 1, hr⟩
-          let x := τ.symm y
-          have hxy : τ x = y := τ.apply_symm_apply y
-          have hx0 : x ≠ 0 := by
-            intro hx; rw [hx, h0] at hxy
-            have hv := congrArg Fin.val hxy; simp [y] at hv
-          rcases hall x hx0 with h | h
-          · change τ y = y; rw [← hxy, h]; exact h
-          · have hx_eq : x = ⟨r, by omega⟩ := by
-              ext
-              have hv := congrArg Fin.val (h.symm.trans hxy)
-              rw [q21] at hv
-              dsimp only [y] at hv ⊢
-              split_ifs at hv; all_goals omega
-            have hprev := ih (by omega)
-            rw [← hx_eq] at hprev
-            exact absurd (hprev.symm.trans h) (q30 hn x)
-      ext i
-      rw [hfix i.val i.isLt]
-      change i.val = (q19 k i).val
-      simp [q19, hk0]
-    · have hlow : ∀ d : ℕ, ∀ (i : Fin (2 * m + 1)),
-          1 ≤ i.val → i.val < k.val → k.val - 1 - i.val = d → τ i = i := by
-        intro d
-        induction d with
-        | zero =>
-          intro i hi1 hik hd
-          have hi0 : i ≠ 0 := fun h => by simp [h] at hi1
-          rcases hall i hi0 with h | h
-          · exact h
-          · exfalso
-            have hi1k : i + 1 = k := by
-              ext; rw [q21]; split_ifs <;> omega
-            rw [hi1k] at h
-            have : i = 0 := τ.injective h
-            exact hi0 this
-        | succ d ih =>
-          intro i hi1 hik hd
-          have hi0 : i ≠ 0 := fun h => by simp [h] at hi1
-          rcases hall i hi0 with h | h
-          · exact h
-          · exfalso
-            have hnext : τ (i + 1) = i + 1 := by
-              have hval : (i + 1).val = i.val + 1 := by rw [q21]; split_ifs <;> omega
-              exact ih (i + 1) (by omega) (by omega) (by omega)
-            have : i = i + 1 := τ.injective (h.trans hnext.symm)
-            exact q30 hn i this
-      have hhigh : ∀ d : ℕ, ∀ (i : Fin (2 * m + 1)),
-          k.val ≤ i.val → (2 * m + 1) - 1 - i.val = d → τ i = i + 1 := by
-        intro d
-        induction d with
-        | zero =>
-          intro i hik hd
-          let x := τ.symm 0
-          have hxy : τ x = 0 := τ.apply_symm_apply 0
-          have hx0 : x ≠ 0 := by
-            intro hx; rw [hx] at hxy
-            have hv := congrArg Fin.val hxy; exact hk0 hv
-          rcases hall x hx0 with h | h
-          · exfalso; exact hx0 (h.symm.trans hxy)
-          · have hxi : x = i := by
-              ext
-              have hv := congrArg Fin.val (h.symm.trans hxy)
-              rw [q21] at hv
-              simp only [Fin.val_zero] at hv
-              split_ifs at hv; all_goals omega
-            rw [← hxi, h]
-        | succ d ih =>
-          intro i hik hd
-          have hnext_val : (i + 1).val = i.val + 1 := by rw [q21]; split_ifs <;> omega
-          have hnext : τ (i + 1) = (i + 1) + 1 := ih (i + 1) (by omega) (by omega)
-          let x := τ.symm (i + 1)
-          have hxy : τ x = i + 1 := τ.apply_symm_apply (i + 1)
-          have hx0 : x ≠ 0 := by
-            intro hx; rw [hx] at hxy
-            have hv := congrArg Fin.val hxy; omega
-          rcases hall x hx0 with h | h
-          · exfalso
-            have hxeq : x = i + 1 := h.symm.trans hxy
-            rw [hxeq, hnext] at hxy
-            exact q30 hn (i + 1) hxy.symm
-          · have hxi : x = i := add_right_cancel (h.symm.trans hxy)
-            rw [← hxi, h]
-      ext i
-      change (τ i).val = (q19 k i).val
-      unfold q19
-      simp only [hk0, ↓reduceIte]
-      by_cases hi0 : i.val = 0
-      · have hi : i = 0 := Fin.ext hi0
-        simp [hi, k]
-      · by_cases hik : i.val < k.val
-        · simp only [hi0, hik, ↓reduceIte]
-          exact congrArg Fin.val (hlow (k.val - 1 - i.val) i (by omega) hik rfl)
-        · simp only [hi0, hik, ↓reduceIte]
-          exact congrArg Fin.val (hhigh ((2 * m + 1) - 1 - i.val) i (by omega) rfl)
-  have hterm_val : ∀ k : Fin (2 * m + 1),
-      (Equiv.Perm.sign (q23 k) : ℤ) * ∏ i : Fin (2 * m + 1), Dᵀ (q23 k i) i = 1 := by
-    intro k
-    by_cases hk0 : k.val = 0
-    · have hk : k = 0 := Fin.ext hk0
-      subst hk
-      rw [q24, map_one]
-      simp only [Units.val_one, one_mul]
-      rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ (0 : Fin (2 * m + 1)))]
-      have h0 : Dᵀ ((1 : Equiv.Perm (Fin (2 * m + 1))) 0) 0 = 1 := by simp [D]
-      rw [h0, one_mul]
-      have hrest : ∏ i ∈ Finset.univ.erase (0 : Fin (2 * m + 1)),
-          Dᵀ ((1 : Equiv.Perm (Fin (2 * m + 1))) i) i = (-1 : ℤ) ^ (2 * m) := by
-        have hconst : ∀ i ∈ Finset.univ.erase (0 : Fin (2 * m + 1)),
-            Dᵀ ((1 : Equiv.Perm (Fin (2 * m + 1))) i) i = -1 := by
-          intro i hi
-          have hi0 : i ≠ 0 := (Finset.mem_erase.mp hi).1
-          simp [D, hi0, q14, q30 hn i]
-        rw [Finset.prod_congr rfl hconst, Finset.prod_const]
-        simp
-      rw [hrest, pow_mul]
-      norm_num
-    · rw [q28 hn k (by omega)]
-      have hprod : ∏ i : Fin (2 * m + 1), Dᵀ (q23 k i) i = (-1 : ℤ) ^ (k.val - 1) := by
-        have hval : ∀ i : Fin (2 * m + 1), Dᵀ (q23 k i) i =
-            if 1 ≤ i.val ∧ i.val < k.val then (-1 : ℤ) else 1 := by
-          intro i
-          change D i (q19 k i) = _
-          unfold D q19
-          simp only [Matrix.of_apply, hk0, ↓reduceIte]
-          by_cases hi0 : i.val = 0
-          · have hi : i = 0 := Fin.ext hi0
-            simp [hi]
-          · have hi : i ≠ 0 := fun h => hi0 (by simp [h])
-            by_cases hik : i.val < k.val
-            · simp only [hi, hi0, hik, show 1 ≤ i.val by omega, and_self, ↓reduceIte,
-                Matrix.sub_apply, q14, Matrix.one_apply, q30 hn i]
-              norm_num
-            · simp only [hi, hi0, hik, and_false, ↓reduceIte, Matrix.sub_apply, q14,
-                Matrix.one_apply, q30 hn i]
-              norm_num
-        simp_rw [hval]
-        rw [Finset.prod_ite, Finset.prod_const, Finset.prod_const_one, mul_one]
-        congr 1
-        have hbij : (Finset.univ.filter (fun i : Fin (2 * m + 1) => 1 ≤ i.val ∧ i.val < k.val)).card =
-            (Finset.Ico 1 k.val).card := by
-          apply Finset.card_bij (fun i _ => i.val)
-          · intro i hi; simp at hi ⊢; exact hi
-          · intro a _ b _ h; exact Fin.ext h
-          · intro r hr; simp only [Finset.mem_Ico] at hr
-            exact ⟨⟨r, by omega⟩, by simp only [Finset.mem_filter, Finset.mem_univ, true_and]; exact hr, rfl⟩
-        rw [hbij, Nat.card_Ico]
-      rw [hprod]
-      have hsign : (((-1 : ℤˣ) ^ ((2 * m + 1) - k.val) : ℤˣ) : ℤ) = (-1 : ℤ) ^ ((2 * m + 1) - k.val) := by
-        simp
-      rw [hsign, ← pow_add]
-      have hexp : (2 * m + 1) - k.val + (k.val - 1) = 2 * m := by omega
-      rw [hexp, pow_mul]
-      norm_num
-  have hinj : Function.Injective (q23 (n := 2 * m + 1)) := by
-    intro k₁ k₂ h
-    have h0 := congrArg (fun f => f 0) h
-    change q19 k₁ 0 = q19 k₂ 0 at h0
-    unfold q19 at h0
-    by_cases hk1 : k₁.val = 0 <;> by_cases hk2 : k₂.val = 0
-    · exact Fin.ext (hk1.trans hk2.symm)
-    · simp only [hk1, hk2, ↓reduceIte, Fin.val_zero] at h0
-      exfalso; exact hk2 (congrArg Fin.val h0.symm)
-    · simp only [hk1, hk2, ↓reduceIte, Fin.val_zero] at h0
-      exfalso; exact hk1 (congrArg Fin.val h0)
-    · simp only [hk1, hk2, ↓reduceIte, Fin.val_zero] at h0
-      exact h0
-  have hsum : ∑ τ : Equiv.Perm (Fin (2 * m + 1)),
-        Equiv.Perm.sign τ • ∏ i : Fin (2 * m + 1), Dᵀ (τ i) i =
-      ∑ τ ∈ Finset.univ.image (q23 (n := 2 * m + 1)),
-        Equiv.Perm.sign τ • ∏ i : Fin (2 * m + 1), Dᵀ (τ i) i := by
-    symm
-    apply Finset.sum_subset (Finset.subset_univ _)
-    intro τ _ hnot
-    have hz : ∏ i : Fin (2 * m + 1), Dᵀ (τ i) i = 0 := by
-      by_contra h
-      apply hnot
-      rw [Finset.mem_image]
-      exact ⟨τ 0, Finset.mem_univ _, (hchar τ h).symm⟩
-    rw [hz, smul_zero]
-  rw [hsum, Finset.sum_image (fun a _ b _ hab => hinj hab)]
-  have hsum1 : ∑ k : Fin (2 * m + 1),
-      Equiv.Perm.sign (q23 k) • ∏ i : Fin (2 * m + 1), Dᵀ (q23 k i) i =
-      ∑ _k : Fin (2 * m + 1), (1 : ℤ) := by
-    apply Finset.sum_congr rfl
-    intro k _
-    rw [Units.smul_def, smul_eq_mul]
-    exact hterm_val k
-  rw [hsum1]
-  simp
+  -- Summing all columns in column zero removes the wraparound entry.
+  let U := D.updateCol 0 (fun i => ∑ j, D i j)
+  change D.det = _
+  rw [← q8 D 0]
+  have upper : U.IsUpperTriangular := by
+    intro i j h
+    change j < i at h
+    have hi : i ≠ 0 := ne_of_gt (lt_of_le_of_lt (Fin.zero_le j) h)
+    by_cases hj : j = 0
+    · subst j
+      simp [U, D, hi, q14, Matrix.one_apply, Finset.sum_sub_distrib]
+    · have hne : j ≠ i+1 := by
+        intro he
+        have hv := congrArg Fin.val he
+        rw [q21] at hv
+        split at hv
+        · exact hj (Fin.ext hv)
+        · omega
+      simp [U, D, hi, hj, q14, Matrix.one_apply, hne, h.ne']
+  change U.det = _
+  rw [Matrix.det_of_isUpperTriangular upper, Fin.prod_univ_succ]
+  have diag (i : Fin (2*m)) : U i.succ i.succ = -1 := by
+    simp [U, D, q14, q30 hn]
+  simp only [diag, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+  rw [pow_mul]
+  simp [U, D]
+
 
 private lemma q35 (m : ℕ) (hm : 1 ≤ m) :
     ((4 * (m : ℤ)) • Jmat (2 * m + 1) + q14 (2 * m + 1) - 1).det =
@@ -1000,4 +646,5 @@ end OMA.P_oeis_a392338
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a392338.main :=
   OMA.P_oeis_a392338.main_proof
+
 
