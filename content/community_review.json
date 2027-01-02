@@ -58726,6 +58726,292 @@
     "mradon1337"
    ],
    "issue": 273136
+  },
+  "mo-159084": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/159084",
+    "https://mathoverflow.net/a/159095",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-159084.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-159084.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273164"
+   ],
+   "reason": "Community review (issue 273164): The MathOverflow post is an open-ended conceptual question about an affine algebraic group $G$ acting on a variety $X$, the simplicial scheme $X_\\bullet = G^\\bullet \\times X$, and $G$-equivariant quasi-coherent sheaves, asking for the meaning of $X_\\bullet$, its relation to $BG$ and group cohomology, and what cohomology theory explains the cocycle condition. Instead, `statements/mo-159084.lean` imports only `Mathlib.Data.Int.Basic` and omits affine groups, varieties, schemes, simplicial schemes, quasi-coherent sheaves, pullbacks, and $BG$ entirely, substituting an invented 4-conjunct bundle of elementary bare-set identities in degrees 0-3. Source: https://mathoverflow.net/questions/159084 Verbatim source quote: \"What is the meaning of this simplicial scheme $X_\\bullet$? Are there any relations with space $BG$ or group cohomology? Why this is a cocycle condition i.e. what is a cohomology theory?\" In `statements/mo-159084.lean`, line 1 is `import Mathlib.Data.Int.Basic`; `Grp` (line 33) and `GAction` (line 45) are bare discrete groups/actions on `Type`; `EquivCocycle` (line 102) operates on an arbitrary family of sets `F : X.Carrier → Type` rather than a quasi-coherent sheaf on a var…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273164
+  },
+  "mo-135799": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/135799",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-135799.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-135799.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273170"
+   ],
+   "reason": "Community review (issue 273170): The Lean statement replaces the scheme-theoretic question on https://mathoverflow.net/questions/135799 with custom affine ring-map definitions under `import Mathlib.Logic.Basic`, and additionally mis-defines `IsPseudoCoherentMap` so that it collapses to mere finite type. The MathOverflow post asks whether, for a morphism `f : X → Y` of Noetherian schemes (with ample line bundles, in the context of Quillen's proper-morphism projection formula), Quillen's notion of finite tor dimension (`O_X` of finite tor dimension over `f^{-1}(O_Y)`) coincides with being a perfect morphism in the sense of the Stacks Project. In `statements/mo-135799.lean`, there are no schemes, sheaves, `f^{-1}(O_Y)`, proper morphisms, or ample line bundles; instead `OMA.S_mo_135799.main` (lines 460–478) works solely with custom `CommRingData` homomorphisms `φ : A → B` (and uses the non-finite-type, non-proper localization `intToRat : ℤ → ℚ` for Part 3, while assuming `HasFiniteTypeNoetherianPres φ` in Parts 1–2). Moreover, `IsPseudoCoherentMap` (lines 188–193) is broken: in the Stacks Project, a ring map `A → B` is pseudo-coherent when `B` is presented as a quotient of a **polynomial ring** `A[x_1, ..., x_n]` and…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273170
+  },
+  "mo-137251": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/137251",
+    "https://mathoverflow.net/questions/137251/structure-of-fundamental-groups-arising-from-smooth-projective-morphisms/137308#137308",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-137251.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-137251.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273172"
+   ],
+   "reason": "Community review (issue 273172): The Lean statement omits all algebraic geometry and topology from https://mathoverflow.net/questions/137251 and replaces smooth projective morphisms with a circular record of abstract groups that assumes the homotopy exact sequence as input fields. The MathOverflow post asks, for a smooth projective morphism `f : X → B` of complex algebraic varieties (of relative dimension `1` or `n`, especially non-isotrivial over a curve `B`), about the properties and surjectivity of `f_* : π_1(X) → π_1(B)`. In `statements/mo-137251.lean`, the sole import is `Mathlib.Data.Int.Basic`. There are no `ℂ`, algebraic varieties, smooth projective morphisms, topological spaces, fundamental groups, curves, or non-isotriviality, and no proof of Ehresmann's theorem. Instead, `SmoothProjMorphism` (lines 70–89) packages three arbitrary custom groups `pi1F`, `pi1X`, `pi1B`, an unconstrained `relDim : Nat`, and directly assumes as fields a transitive `monodromy` action on `Fin fiberCompCount` (`h_liftComp`), `exact_at_pi1X`, and `exact_at_pi1B`. `OMA.S_mo_137251.main` (lines 94–111) then states only elementary orbit-stabilizer and exactness consequences of those assumed fields; even Part 5 (lines 108–111, claim…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273172
+  },
+  "mo-180689": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/180689",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-180689.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-180689.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273176"
+   ],
+   "reason": "Community review (issue 273176): The MathOverflow post is an open-ended algorithmic how-to question asking how to speed up solving repeated linear programs $\\min c^t X$ subject to $AX \\ge b$ when $A$ and $b$ are fixed and only $c$ changes. Instead, `statements/mo-180689.lean` invents a universal claim that whenever $c^t X$ attains a minimum on `feasible A b = {x | b ≤ A.mulVec x}`, it attains that minimum at an element of `(feasible A b).extremePoints ℝ`—omitting any pointedness/line-free hypothesis (such as $x \\ge 0$ or $\\mathrm{rank}(A) = n$) and thereby making `theorem main` mathematically false. Source: https://mathoverflow.net/questions/180689 Verbatim source quote: \"I will need to solve this linear programming problem online many times. I need it to be as fast as possible. Only the $c$ vector will change each time. $A$ and $b$ stays the same. ... But I'm not sure how to do this, or where to start.\" In `statements/mo-180689.lean` (lines 14-16), `theorem main` fails whenever `feasible A b` contains a line, since then `(feasible A b).extremePoints ℝ = ∅`. For example, take `m = 1, n = 2`, `A = ![![1, 0]]`, `b = ![0]`, and `c = ![1, 0]`: `feasible A b = {x : Fin 2 → ℝ | 0 ≤ x 0}` attains its minimum `0` along th…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273176
+  },
+  "mo-244329": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/244329",
+    "https://mathoverflow.net/a/247359",
+    "https://arxiv.org/abs/0802.0635",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-244329.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-244329.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273185"
+   ],
+   "reason": "Community review (issue 273185): The MathOverflow post at https://mathoverflow.net/questions/244329 asks about Harris-Morrison Exercise 2.3: for which genera $g$ does there exist a universal (tautological) family of hyperelliptic curves over some open subset $U \\subset H_g \\subset M_g$ (already answered at https://mathoverflow.net/a/247359 citing Proposition 4.7 of https://arxiv.org/abs/0802.0635 ). Rather than formalizing moduli spaces $M_g$, $H_g$, open subsets $U$, or families of curves, `statements/mo-244329.lean` imports only basic field and `Finset` ring algebra and substitutes four elementary algebraic identities on `k × k × k` and `2 × 2` matrices. Source question verbatim (https://mathoverflow.net/questions/244329 ): \"Show that there does not exist a universal family of curves of genus 2 over any open subset $U \\subset M_2$. In general, if $H_g \\subset M_g$ is the locus of hyperelliptic curves, for which $g$ does there exist a universal family over some open subset $U \\subset H_g$? Answer: for $g$ odd.\" ... Question: what precisely is the question, and then what is the answer? In `statements/mo-244329.lean` (lines 99-128), `theorem main` asserts only weighted scaling invariance and `hyperellInv` on `k × k…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273185
+  },
+  "mo-259478": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/259478",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-259478.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-259478.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273187"
+   ],
+   "reason": "Community review (issue 273187): The MathOverflow post at https://mathoverflow.net/questions/259478 asks for an explicit algorithm (codable in Matlab) to find a symplectic matrix $R$ such that $R^T M R$ is block-diagonal for a real symmetric $2n \\times 2n$ matrix $M = [[A, B], [B^T, D]]$ that need not be positive definite. Rather than formalizing any general algorithm or characterization of symplectic block-diagonalizability, `statements/mo-259478.lean` bundles seven routine linear-algebra identities and question-begging checks. In `statements/mo-259478.lean` (lines 74-144), `theorem main` asserts only: (1-2) elementary identities `H.trace = 0`, `IsHamiltonian (J * M)`, `R⁻¹ = -J Rᵀ J`, and `(λ + μ)(uᵀ J v) = 0`; (3-4) algebraic checks assuming the Cartan-conjugating symplectic matrix `R` or the Williamson skew-Schur decomposition `L, Q, S` is already given as an input hypothesis; (5) a 1-step shear under the restrictive hypothesis that `A` is invertible and `A⁻¹ B` is symmetric; (6) a single hard-coded `4 × 4` matrix `counterexampleM`; and (7) the `n = 1` (`2 × 2`) case. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-259478.lean Proof: https://github.com/lefttosolve2/open-math…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273187
+  },
+  "mo-214397": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/214397",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-214397.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-214397.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273195"
+   ],
+   "reason": "Community review (issue 273195): The MathOverflow post asks an open-ended question about concentration-of-measure techniques and tail bounds for $|\\|X\\| - \\|\\mathbb{E}X\\||$ where $X$ is a symmetric $n \\times n$ random matrix with independent (and, in the EDIT, nonnegative with $0 \\mathbb{E}X_{ij} 1$) entries, and the asker explicitly clarifies in a comment that Markov's inequality is not strong enough and they seek exponentially sharp tail probabilities and literature. Instead, `statements/mo-214397.lean` drops independence, symmetry, nonnegativity, and the mean condition completely, stating only the trivial Frobenius-norm Chebyshev bound $\\mathbb{P}(|\\|X\\| - \\|\\mathbb{E}X\\|| \\ge t) \\le (\\sum_{i,j} \\mathrm{Var}(X_{ij})) / t^2$. Source: https://mathoverflow.net/questions/214397 Verbatim quote from the asker's comment-529808 (2015-08-09): \"However, I am looking for bounds on $P(||X||-E||X||\\geq t),$ perhaps exponentially sharp. Using your suggested bound and Markov's inequality is not strong enough for my purposes. Can you point me to literature which provides exponential tail probabilities (making suitable assumptions on the tails of $X_{ij}$)?\" (And MO answer 214475 points to M. Meckes, *Concentration of norms and…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273195
+  },
+  "mo-207662": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/207662",
+    "https://mathoverflow.net/a/207775",
+    "https://arxiv.org/abs/math/0309111",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-207662.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-207662.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273199"
+   ],
+   "reason": "Community review (issue 273199): The MathOverflow post asks to classify all homology classes $\\beta \\in H_2(X_k, \\mathbb{Z})$ on a del Pezzo surface $X_k$ ($\\mathbb{P}^2$ blown up at $k$ points, $0 \\le k \\le 8$) that are indecomposable with respect to representability by non-constant holomorphic maps $u : \\mathbb{P}^1 \\to X_k$. Instead, `statements/mo-207662.lean` imports only `Mathlib.Tactic.Ring` and omits $\\mathbb{P}^2$, blow-ups, del Pezzo surfaces, homology, and holomorphic maps altogether, replacing the classification with a partial four-part bundle of elementary integer-lattice lemmas on `DPClass k`. Source: https://mathoverflow.net/questions/207662 Even at the lattice level, `statements/mo-207662.lean` does not classify the indecomposable classes for $0 \\le k \\le 8$: `Part2` (lines 115-121) covers only `k = 0, 1, 2` using hardcoded cones `Eff0`, `Eff1`, `Eff2` (lines 97-113), omitting the effective cone for `3 ≤ k ≤ 8` completely; `Part3` (lines 137-147) classifies `(-1)`-curves only for degrees `n = 0, 1, 2`, omitting `n = 3, 4, 5, 6` (which occur for `k = 7, 8`); `Part4` (lines 155-161) decomposes `antiCan k` only for `k = 3, 6, 7` (skipping `k = 4, 5`) and proves indecomposability of `antiCan 8` only re…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273199
+  },
+  "mo-225681": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/225681",
+    "https://arxiv.org/abs/math/0506430",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-225681.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-225681.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273204"
+   ],
+   "reason": "Community review (issue 273204): The MathOverflow post asks whether, for a reductive algebraic group $G$ over an algebraically closed field $K$ of characteristic $0$ and a closed subgroup $H \\le G$, the quotient scheme $G/H$ can be affine when $H$ is not reductive. Instead of formalizing algebraic groups, fields, schemes, or linear representations, `statements/mo-225681.lean` imports only `Mathlib.Data.Int.Basic` and defines `GMod` as a bare `G`-set (no addition or scalar multiplication), which causes both `IsLinearlyReductive` and `IsSplitLinearlyReductive` to collapse to \"the group is trivial ($G = \\{1\\}$).\" Source: https://mathoverflow.net/questions/225681 In `statements/mo-225681.lean`: line 1 is `import Mathlib.Data.Int.Basic`; `GMod` (lines 52-56) has only `Carrier : Type` and `act : G.Carrier → Carrier → Carrier` (a bare `G`-set, not a $K$-vector space or rational module); `IndCarrier` (lines 94-96) takes arbitrary set-theoretic functions `G.Carrier → M.Carrier` rather than regular morphisms; and `IsLinearlyReductive` (lines 80-82) / `IsSplitLinearlyReductive` (lines 85-87) require `G`-fixed points to preserve (split-)surjective maps of *all* `G`-sets. Taking `M = G` with left multiplication, `N = Unit` wit…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273204
+  },
+  "mo-283962": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/283962",
+    "https://mathoverflow.net/a/283966",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-283962.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-283962.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273210"
+   ],
+   "reason": "Community review (issue 273210): The MathOverflow post at https://mathoverflow.net/questions/283962 asks an open-ended question about Higher Chow groups $\\text{CH}^q(F, n)$ of smooth complete intersections $F \\subset \\mathbb{P}^{n+r}$ satisfying Roitman's degree bound $\\sum d_i \\le n + r$ (answered by Jason Starr at https://mathoverflow.net/a/283966 ). Rather than formalizing varieties, complete intersections, or Bloch's Higher Chow groups, `statements/mo-283962.lean` imports only `Mathlib.Algebra.Field.Basic` and substitutes a vacuous set-theoretic connectedness predicate and a circular inductive relation on `List (Int × X × A)`. In `statements/mo-283962.lean` (lines 114-142, 161-185): - `StronglyA1Connected K X` is defined as `∀ x0 x1 : X, ∃ u : K → X, u 0 = x0 ∧ u 1 = x1` with no algebraic morphism requirement, which holds for every nonempty type `X` over every field `K` since `0 ≠ 1`. - `HigherChowEquiv` bakes the conclusion `((m, x0, a) :: rest) ~ ((m, x1, a) :: rest)` directly into its constructor `starrBoundary`, so part (2) proves no geometric cycle-complex result. - Part (3) (`1 ≤ ciAntiKDeg n degs ↔ degSum degs ≤ n + degs.length`) is merely integer arithmetic. Statement: https://github.com/lefttosolve2/o…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273210
+  },
+  "mo-284259": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/284259",
+    "https://mathoverflow.net/a/284304",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-284259.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-284259.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273216"
+   ],
+   "reason": "Community review (issue 273216): The MathOverflow post at https://mathoverflow.net/questions/284259 asks how to prove Hubbard and Masur's result (Acta Math. 142 (1979), pp. 265-266; also answered at https://mathoverflow.net/a/284304 ) that for a holomorphic quadratic differential $q$ on a compact Riemann surface $X$, the sheaf cohomology $H^2(X, \\Lambda_q)$ equals $\\mathbb{C}$ if $q$ is the square of a holomorphic 1-form and $0$ otherwise. `statements/mo-284259.lean` imports only `Mathlib.Tactic.Ring` and omits Riemann surfaces, quadratic differentials, the Lie-derivative sheaf $\\Lambda_q$, extension across zeros, Poincare duality, and sheaf cohomology $H^2(X, \\Lambda_q)$. Instead, `statements/mo-284259.lean` (lines 62-186) defines a finite `{+1, -1}`-signed connected graph `FlatAtlas n` and sets `theorem main : Part1 ∧ Part2 ∧ Part3 ∧ Part4` to four elementary combinatorial/linear-algebra facts about `Bool`-signed walks, twisted 0-boundaries `InTwistedB0`, and the discrete double cover `Fin n × Bool`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-284259.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-284259.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273216
+  },
+  "mo-294107": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/294107",
+    "https://mathoverflow.net/a/294332",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-294107.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-294107.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273222"
+   ],
+   "reason": "Community review (issue 273222): The MathOverflow post at https://mathoverflow.net/questions/294107 asks informally for conceptual intuition about the moduli space of line bundles with connections over a complex surface, taking $X = \\mathbb{CP}^2$ as a concrete example (answered by Donu Arapura at https://mathoverflow.net/a/294332 using standard Cech hypercohomology from Esnault-Viehweg and Atiyah 1957). `statements/mo-294107.lean` imports only `Mathlib.Algebra.Group.Defs` and replaces schemes, complex surfaces, holomorphic line bundles, connections, and $\\mathbb{CP}^2$ with an invented abstract abelian-group record `CechDLogData` lacking topology, sheaf axioms, or holomorphic structure. In `statements/mo-294107.lean` (lines 719-753), `theorem main` bundles four general abstract group-cocycle diagram chases over arbitrary `CechDLogData` records together with an unanchored existential `∃ (X : CechDLogData.{0}) (L : Int → Pic X), ...` (described in comments as `P^1_Z`, not `CP^2`, and satisfiable by an arbitrary toy group table). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-294107.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-294107.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273222
+  },
+  "mo-283398": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/283398",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-283398.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-283398.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273231"
+   ],
+   "reason": "Community review (issue 273231): The Lean statement omits the entire algebraic-geometry setup of https://mathoverflow.net/questions/283398 —weighted blow-ups, the Veronese cone as a variety/scheme, the blow-up `g`, Weil and `ℚ`-Cartier divisors, strict transform, and divisor pullback—and reduces the problem to a bare `MvPolynomial` substitution and `natTrailingDegree` check. The MathOverflow post considers the `(1,1,2)`-weighted blow-up `Y = Bl_0^ω(ℂ^3)` with exceptional divisor `E ≅ ℙ(1,1,2)`, blows up the vertex of the local Veronese-cone singularity in `ℂ^6` via `g`, and asks how to compute `d` in the `ℚ`-linear equivalence `g^* E ~_ℚ \\tilde{E} + d E'`. In `statements/mo-283398.lean` (lines 21–28), none of `Y`, `E`, `g`, `\\tilde{E}`, `E'`, `ℚ`-Cartier divisors, or `g^*` are defined, and there is no proof that `2E` is cut out by `z^2`, that the two hardcoded maps represent the blow-up charts of the strict transform, or that `d` equals the ratio of their trailing degrees. Instead, `cone`, `exceptionalChart`, and `divisorChart` are `ℂ`-algebra maps on `Q = MvPolynomial (Fin 3 × Fin 3) ℂ`, and `OMA.S_mo_283398.main` (lines 26–28) assumes `cone F = MvPolynomial.X 2 ^ 2` and asks only that `(divisorChart F).natTraili…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273231
+  },
+  "mo-316000": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/316000",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-316000.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-316000.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273261"
+   ],
+   "reason": "Community review (issue 273261): The MathOverflow post at https://mathoverflow.net/questions/316000 asks for an explicit explanation of a known published computation from de Cataldo and Migliorini (Bull. AMS 46 (2009), p. 553, Example 2.2.2; see also Borel's Intersection Cohomology Example 2.2.1): the ordinary and intersection cohomology groups of the projective cone $Y$ over a smooth curve $C$ of genus $g$. `statements/mo-316000.lean` imports only `Mathlib.LinearAlgebra.FiniteDimensional.Lemmas` and never defines curves, projective cones, singular cohomology, perverse sheaves, or intersection cohomology. Instead, `statements/mo-316000.lean` (lines 56-165) introduces abstract finite-dimensional `ℚ`-vector-space exact-sequence records (`GradedRatSpace`, `GysinData`, `MayerVietorisData`) and sets `theorem main` to six elementary rank-nullity Betti-number consequences and an abstract vector-space realization. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-316000.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-316000.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273261
+  },
+  "mo-322890": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/322890",
+    "https://mathoverflow.net/a/322909",
+    "https://mathoverflow.net/a/401092",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-322890.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-322890.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273273"
+   ],
+   "reason": "Community review (issue 273273): The MathOverflow post at https://mathoverflow.net/questions/322890 is an open-ended conceptual and reference question asking what notion of local (non-barycentric) subdivision of simplicial sets exists in the literature (answered with references by Peter May at https://mathoverflow.net/a/322909 and Russ Woodroofe at https://mathoverflow.net/a/401092 ). No theorem or conjecture is posed in the source. Source closing question verbatim (https://mathoverflow.net/questions/322890 ): Has anyone seen such a construction? I am looking for references, or an idea on what tools might give such an idea. `statements/mo-322890.lean` imports only `Mathlib.Logic.Basic` and invents a 545-line custom suite of definitions (`SubdivModel`, `LocalSubdivStep`, `IsFiner`, `OrderedSimpComplex`, `edgeSubdivComplex`, `star2SubdivComplex`, `edgeInTriComplex`, `barycentricSd2Complex`, `isSurjBool`) whose `theorem main` (lines 489-543) proves invented self-referential claims (including that a 4-element type does not surject onto a 7-element type and that `isSurjBool` decides surjectivity on `Fin`). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-322890.lean Proof: https://git…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273273
+  },
+  "mo-335006": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/335006",
+    "https://mathoverflow.net/a/364452",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-335006.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-335006.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273274"
+   ],
+   "reason": "Community review (issue 273274): The MathOverflow post at https://mathoverflow.net/questions/335006 is a reading-comprehension question about Lawrence and Venkatesh (p. 35) asking why assuming an unramified degree-$q$ cover gives a Prym dimension off by $(q-1)/2$ (already resolved at https://mathoverflow.net/a/364452 : the cover is branched at one point with $q$-cycle monodromy). `statements/mo-335006.lean` imports only `Mathlib.Data.Nat.Prime.Basic` and `Mathlib.Tactic.Ring` and omits algebraic curves, covers, fundamental groups, Riemann-Hurwitz, Jacobians, and Prym varieties. Instead, `statements/mo-335006.lean` (lines 118-185) proves four decoupled elementary algebra/arithmetic exercises (`AffElem` commutators, `Fin q` translation periods, `Nat` identities on `sumFinNat`, and `QSpace` splitting), culminating in a vacuous second conjunct of `Part4` (lines 178-181): `∃ (f g : Fin q → Fin q), (∀ x, (g (f x)).val = (q * x.val) % q) ∧ ∃ x₁ x₂, x₁ ≠ x₂ ∧ f x₁ = f x₂`, where `(q * x.val) % q = 0` is trivially witnessed by `f = g = fun _ = 0`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-335006.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-335006…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273274
+  },
+  "mo-354755": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/354755",
+    "https://mathoverflow.net/a/355372",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-354755.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-354755.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273282"
+   ],
+   "reason": "Community review (issue 273282): The MathOverflow post at https://mathoverflow.net/questions/354755 asks whether a holomorphic group isomorphism $\\phi : G_1 \\to G_2$ between connected complex reductive groups must preserve the multiplicative Jordan decomposition (already answered yes at https://mathoverflow.net/a/355372 and #comment890028_354755 / #comment890549_354755). `statements/mo-354755.lean` imports only `Mathlib.Data.Int.Basic` and completely omits complex manifolds, holomorphic maps, and affine algebraic reductive groups. In `statements/mo-354755.lean` (lines 197-204), the reductive-group clause of `theorem main` directly assumes as hypotheses that `φ` maps `G₁.inZ` into `G₂.inZ` and already preserves semisimple and unipotent elements on `G₁.inS`: [code] This assumes away the entire analytic-to-algebraic content of the problem. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-354755.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-354755.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273282
   }
  },
  "known": {
@@ -122150,6 +122436,60 @@
     "mradon1337"
    ],
    "issue": 273142
+  },
+  "mo-148854": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/148854",
+    "https://mathoverflow.net/a/366183",
+    "https://math.stackexchange.com/questions/496086",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-148854.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-148854.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273162"
+   ],
+   "reason": "Community review (issue 273162): The MathOverflow post asks whether every infinite non-abelian 3-group of exponent $\\ge 9$ contains an infinite abelian subgroup. This was already answered in the negative on the same MathOverflow thread—first in Ashot Minasyan's comment-382135 (2013-11-14) and then in YCor's community-wiki answer 366183 (2020-07-21)—using the free Burnside group $B(2, 3^n)$ for sufficiently large $n$. Source: https://mathoverflow.net/questions/148854 Settling answer: https://mathoverflow.net/a/366183 Verbatim quote from answer 366183 (copying comment-382135): \"In the Burnside group with two generators and exponent $3^n$, for sufficiently large $n$, every abelian group is cyclic, hence finite.\" (By Adian 1975, refining Novikov-Adian 1968, for $m \\ge 2$ and every odd exponent $k \\ge 665$, $B(m, k)$ is infinite and every abelian subgroup is cyclic; taking e.g. $k = 3^6 = 729$ gives an infinite non-abelian 3-group of exponent $729 \\ge 9$ with no infinite abelian subgroup, disproving `theorem main` in `statements/mo-148854.lean` lines 27-30.) The answer also links to the same question at https://math.stackexchange.com/questions/496086 (`statements/mo-148854.lean` is a faithful formalization of the affir…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ],
+   "issue": 273162
+  },
+  "mo-185378": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/185378",
+    "https://doi.org/10.2307/1970769",
+    "https://www.numdam.org/item/SB_1970-1971__13__233_0",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-185378.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-185378.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273179"
+   ],
+   "reason": "Community review (issue 273179): The MathOverflow post at https://mathoverflow.net/questions/185378 asks whether a simpler proof exists for the theorem that Milnor $K_2$ of a number field is torsion, explicitly acknowledging in its first sentence that the theorem is already proved. `statements/mo-185378.lean` states only Garland's classical 1971 theorem (`∀ (F : Type*) [Field F] [NumberField F] (x : MilnorK2 F), ∃ n : ℕ, 0 n ∧ n • x = 0`), originally proved in Howard Garland, *A finiteness theorem for $K_2$ of a number field*, Annals of Mathematics (2) 94 (1971), 534-548 at https://doi.org/10.2307/1970769 and summarized in H. Bass's Séminaire Bourbaki report at https://www.numdam.org/item/SB_1970-1971__13__233_0 Verbatim source text (https://mathoverflow.net/questions/185378 ): This is a theorem of Garland. I had a look at the original paper which looks pretty complicated. I was wondering if the proof has been simplified over the years or if a different approach is nowadays available. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-185378.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-185378.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ],
+   "issue": 273179
+  },
+  "mo-362496": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/362496",
+    "https://mathoverflow.net/a/362731",
+    "https://doi.org/10.1007/BF01453590",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-362496.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-362496.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/273279"
+   ],
+   "reason": "Community review (issue 273279): The MathOverflow post at https://mathoverflow.net/questions/362496 asks whether every free algebraic action of a unipotent group $G$ on a unipotent group $X = \\mathbb{C}^n$ by left translations and automorphisms (equivalently, every double-coset space $G_1 \\backslash G / G_2$) yields a quotient isomorphic to affine space. `statements/mo-362496.lean` faithfully formalizes the negative answer, but this result was already published in 1990 and is cited verbatim in both the MathOverflow answer and the Lean file's own docstring. Verbatim answer by Anton Mellit (https://mathoverflow.net/a/362731 ): The answer is \"no\". In this paper: Winkelmann, J. On free holomorphic C-actions on C^n and homogeneous stein manifolds. Math. Ann. 286, 593-612 (1990) a free affine linear action of $G_a \\times G_a$ on $\\mathbb{C}^6$ is given in such a way that the quotient is not an affine variety. So for $X = G_a^6$, $G = G_a^2$, we obtain a counter-example. DOI: https://doi.org/10.1007/BF01453590 — and `statements/mo-362496.lean` (lines 6-7) begins with: `We formalize the negative answer to MathOverflow 362496 (via Winkelmann's 1990 construction)`. Statement: https://github.com/lefttosolve2/open-math-agents…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 273279
   }
  },
  "checked": {
