@@ -11,9 +11,6 @@ their entire interiors `[0, 6)` and `(7, 20]`, both functions are monotone and
 continuous on their feasible domains, yet `Y₀` takes values `1, 4, 4` at
 `v = 11, 17, 20`, which is incompatible with `max (a + b * v) 0` for any real
 constants `a, b`.
-
-The helper lemma `strictIntegral_Icc` adapts the strict-integral pattern from
-`mse-2077302-c2`.
 -/
 
 namespace OMA.P_mse_2077302_c3
@@ -31,304 +28,132 @@ def X₀ (_ : ℝ) : Option ℝ :=
 def Y₀ (v : ℝ) : Option ℝ :=
   if 7 ≤ v then some (yVal v) else none
 
-lemma yVal_nonneg (v : ℝ) : 0 ≤ yVal v := by
-  unfold yVal
-  exact le_min (le_max_right _ _) (by norm_num)
+def sGain (x w v : ℝ) : ℝ :=
+  max (yVal v + 2 - x - w) 0
 
-lemma yVal_le_four (v : ℝ) : yVal v ≤ 4 := by
-  unfold yVal
-  exact min_le_right _ _
-
-lemma yVal_mono : Monotone yVal := by
-  intro v₁ v₂ hle
-  unfold yVal
-  exact min_le_min_right 4 (max_le_max_right 0 (by linarith))
-
-lemma yVal_cont : Continuous yVal := by
-  unfold yVal
+lemma sGain_cont (x w : ℝ) {s : Set ℝ} : ContinuousOn (sGain x w) s := by
+  unfold sGain yVal
   fun_prop
 
-lemma yVal_le_sub (v : ℝ) (hv : 7 ≤ v) : yVal v ≤ v - 7 := by
-  unfold yVal
-  exact (min_le_left _ _).trans (max_le (by linarith) (by linarith))
+lemma opt_zero {F : ℝ → ℝ} {z : ℝ} (hz : 0 ≤ z) (h : ∀ t ≥ 0, F t = 0) : StrictOptimal F z :=
+  ⟨hz, fun t ht => by rw [h t ht, h z hz], fun ⟨t, ht, hp⟩ => absurd (h t ht) hp.ne'⟩
 
-lemma yVal_11 : yVal 11 = 1 := by
-  unfold yVal
-  norm_num
+lemma opt_lt {F : ℝ → ℝ} {z : ℝ} (hz : 0 ≤ z) (h : ∀ t ≥ 0, t ≠ z → F t < F z) :
+    StrictOptimal F z :=
+  ⟨hz, fun t ht => (eq_or_ne t z).elim (fun e => e ▸ le_rfl) fun e => (h t ht e).le, fun _ => h⟩
 
-lemma yVal_17 : yVal 17 = 4 := by
-  unfold yVal
-  norm_num
-
-lemma yVal_19 : yVal 19 = 4 := by
-  unfold yVal
-  norm_num
-
-lemma yVal_20 : yVal 20 = 4 := by
-  unfold yVal
-  norm_num
-
-lemma feasibleY_iff (v : ℝ) : FeasibleY 6 7 5 X₀ v ↔ 7 ≤ v := by
-  constructor
-  · rintro ⟨y, hy, w, _, x, hx, _, hhi⟩
-    cases hx
-    linarith
-  · intro hv
-    exact ⟨0, le_rfl, 0, ⟨le_rfl, by norm_num⟩, 0, rfl, by norm_num, by linarith⟩
-
-lemma feasibleX_of_le {w : ℝ} (hw : w ≤ 6) : FeasibleX 20 7 5 Y₀ w := by
-  refine ⟨0, le_rfl, 20, ⟨by norm_num, le_rfl⟩, 4, ?_, by norm_num, by linarith⟩
-  simp [Y₀, yVal_20]
-  norm_num
+lemma feasibleY_iff (v : ℝ) : FeasibleY 6 7 5 X₀ v ↔ 7 ≤ v :=
+  ⟨fun ⟨_, _, _, _, _, hx, _, _⟩ => by cases hx; linarith,
+    fun _ => ⟨0, le_rfl, 0, by norm_num, 0, rfl, by norm_num, by linarith⟩⟩
 
 lemma gc_eval (y v : ℝ) (hy : 0 ≤ y) :
-    Gc 6 7 5 X₀ y v = (1 / 6) * (min 6 (y + 2) * max (v - 7 - y) 0) := by
-  unfold Gc
-  congr 1
-  trans ∫ w in Icc (0 : ℝ) 6, (Iic (y + 2)).indicator (fun _ => max (v - 7 - y) 0) w
-  · apply integral_congr_ae
-    filter_upwards with w
-    have hcond : y + 7 - 5 = y + 2 := by ring
-    simp [X₀, indicator, mem_Iic, hcond]
-  · have hEq : Icc (0 : ℝ) 6 ∩ Iic (y + 2) = Icc (0 : ℝ) (min 6 (y + 2)) := by
-      ext w
-      simp only [mem_inter_iff, mem_Icc, mem_Iic, le_min_iff]
-      tauto
-    rw [setIntegral_indicator measurableSet_Iic, hEq, setIntegral_const,
-      Real.volume_real_Icc, sub_zero,
-      max_eq_left (le_min (by norm_num) (by linarith)), smul_eq_mul]
-
-lemma buyer_strict_lt {v : ℝ} (hv : 7 < v) :
-    0 < Gc 6 7 5 X₀ (yVal v) v ∧
-      ∀ t ≥ 0, t ≠ yVal v → Gc 6 7 5 X₀ t v < Gc 6 7 5 X₀ (yVal v) v := by
-  by_cases h1 : v ≤ 9
-  · have hy : yVal v = 0 := by
-      unfold yVal
-      rw [max_eq_right (by linarith), min_eq_left (by norm_num)]
-    have hval : Gc 6 7 5 X₀ (yVal v) v = (1 / 6) * (2 * (v - 7)) := by
-      rw [hy, gc_eval 0 v le_rfl, zero_add, min_eq_right (by norm_num),
-        sub_zero, max_eq_left (by linarith)]
-    have hpos : 0 < Gc 6 7 5 X₀ (yVal v) v := by
-      rw [hval]
-      nlinarith
-    refine ⟨hpos, fun t ht hne => ?_⟩
-    rw [hy] at hne
-    have htpos : 0 < t := lt_of_le_of_ne ht (Ne.symm hne)
-    rw [gc_eval t v ht, hval]
-    by_cases hm : v - 7 - t ≤ 0
-    · rw [max_eq_right hm, mul_zero, mul_zero]
-      nlinarith
-    · have hm' : 0 < v - 7 - t := not_le.mp hm
-      rw [max_eq_left hm'.le]
-      have hmin : min 6 (t + 2) ≤ t + 2 := min_le_right _ _
-      nlinarith
-  · have h1' : 9 < v := not_le.mp h1
-    by_cases h2 : v ≤ 17
-    · have hy : yVal v = (v - 9) / 2 := by
-        unfold yVal
-        rw [max_eq_left (by linarith), min_eq_left (by linarith)]
-      have hval : Gc 6 7 5 X₀ (yVal v) v = (1 / 6) * (((v - 5) / 2) * ((v - 5) / 2)) := by
-        rw [hy, gc_eval _ v (by linarith),
-          show (v - 9) / 2 + 2 = (v - 5) / 2 by ring,
-          min_eq_right (by linarith),
-          show v - 7 - (v - 9) / 2 = (v - 5) / 2 by ring,
-          max_eq_left (by linarith)]
-      have hpos : 0 < Gc 6 7 5 X₀ (yVal v) v := by
-        rw [hval]
-        nlinarith
-      refine ⟨hpos, fun t ht hne => ?_⟩
-      rw [hy] at hne
-      rw [gc_eval t v ht, hval]
-      by_cases hm : v - 7 - t ≤ 0
-      · rw [max_eq_right hm, mul_zero, mul_zero]
-        nlinarith
-      · have hm' : 0 < v - 7 - t := not_le.mp hm
-        rw [max_eq_left hm'.le]
-        have hmin : min 6 (t + 2) ≤ t + 2 := min_le_right _ _
-        have hsq : 0 < (t - (v - 9) / 2) ^ 2 := sq_pos_of_ne_zero (sub_ne_zero.mpr hne)
-        nlinarith
-    · have h2' : 17 < v := not_le.mp h2
-      have hy : yVal v = 4 := by
-        unfold yVal
-        rw [max_eq_left (by linarith), min_eq_right (by linarith)]
-      have hval : Gc 6 7 5 X₀ (yVal v) v = (1 / 6) * (6 * (v - 11)) := by
-        rw [hy, gc_eval 4 v (by norm_num),
-          show (4 : ℝ) + 2 = 6 by norm_num, min_self,
-          show v - 7 - 4 = v - 11 by ring, max_eq_left (by linarith)]
-      have hpos : 0 < Gc 6 7 5 X₀ (yVal v) v := by
-        rw [hval]
-        nlinarith
-      refine ⟨hpos, fun t ht hne => ?_⟩
-      rw [hy] at hne
-      rw [gc_eval t v ht, hval]
-      by_cases hm : v - 7 - t ≤ 0
-      · rw [max_eq_right hm, mul_zero, mul_zero]
-        nlinarith
-      · have hm' : 0 < v - 7 - t := not_le.mp hm
-        rw [max_eq_left hm'.le]
-        rcases lt_or_gt_of_ne hne with hlt | hgt
-        · have hmin : min 6 (t + 2) ≤ t + 2 := min_le_right _ _
-          nlinarith
-        · have hmin : min 6 (t + 2) ≤ 6 := min_le_left _ _
-          nlinarith
+    Gc 6 7 5 X₀ y v = 1 / 6 * (min 6 (y + 2) * max (v - 7 - y) 0) := by
+  have h : ∀ w, (if 0 ≤ y + 7 - 5 - 0 - w then max (0 + v - 7 - y) 0 else 0) =
+      (Iic (y + 2)).indicator (fun _ => max (v - 7 - y) 0) w := fun w => by
+    simp [indicator, show y + 7 - 5 = y + 2 by ring]
+  simp only [Gc, X₀, h]
+  rw [setIntegral_indicator measurableSet_Iic, ← Ici_inter_Iic, inter_assoc, Iic_inter_Iic,
+    Ici_inter_Iic, setIntegral_const,
+    Real.volume_real_Icc_of_le (le_min (by norm_num) (by linarith)), sub_zero, smul_eq_mul]
 
 lemma buyer_opt (v : ℝ) (hv : 7 ≤ v) :
     StrictOptimal (fun t => Gc 6 7 5 X₀ t v) (yVal v) ∧
       (7 < v → 0 < Gc 6 7 5 X₀ (yVal v) v) := by
-  rcases eq_or_lt_of_le hv with rfl | hlt
-  · have hzero : ∀ t ≥ 0, Gc 6 7 5 X₀ t 7 = 0 := by
-      intro t ht
-      rw [gc_eval t 7 ht, max_eq_right (by linarith), mul_zero, mul_zero]
-    refine ⟨⟨yVal_nonneg 7, fun t ht => ?_, ?_⟩, fun h => (lt_irrefl _ h).elim⟩
-    · dsimp only
-      rw [hzero t ht, hzero (yVal 7) (yVal_nonneg 7)]
-    · rintro ⟨t, ht, hpos⟩
-      dsimp only at hpos
-      rw [hzero t ht] at hpos
-      exact (lt_irrefl _ hpos).elim
-  · obtain ⟨hpos, hstrict⟩ := buyer_strict_lt hlt
-    refine ⟨⟨yVal_nonneg v, fun t ht => ?_, fun _ => hstrict⟩, fun _ => hpos⟩
-    by_cases h : t = yVal v
-    · subst h
-      exact le_rfl
-    · exact (hstrict t ht h).le
-
-def sGain (x w v : ℝ) : ℝ :=
-  max (yVal v + 2 - x - w) 0
-
-lemma sGain_cont (x w : ℝ) : Continuous (sGain x w) := by
-  unfold sGain
-  have hcont := yVal_cont
-  fun_prop
+  have h0 : 0 ≤ yVal v := le_min (le_max_right _ _) (by norm_num)
+  rcases hv.eq_or_lt with rfl | hv
+  · refine ⟨opt_zero h0 fun t ht => ?_, fun h => (lt_irrefl _ h).elim⟩
+    rw [gc_eval t 7 ht, max_eq_right (by linarith), mul_zero, mul_zero]
+  have h1 : yVal v < v - 7 :=
+    (min_le_left _ _).trans_lt (max_lt (by linarith) (by linarith))
+  have hpos : 0 < Gc 6 7 5 X₀ (yVal v) v := by
+    rw [gc_eval _ v h0, max_eq_left (by linarith)]
+    exact mul_pos (by norm_num) (mul_pos (lt_min (by norm_num) (by linarith)) (by linarith))
+  refine ⟨opt_lt h0 fun t ht hne => ?_, fun _ => hpos⟩
+  rcases le_or_gt (v - 7 - t) 0 with hm | hm
+  · rwa [gc_eval t v ht, max_eq_right hm, mul_zero, mul_zero]
+  rw [gc_eval t v ht, gc_eval _ v h0, max_eq_left hm.le, max_eq_left (by linarith)]
+  refine mul_lt_mul_of_pos_left ?_ (by norm_num)
+  have a := mul_le_mul_of_nonneg_right (min_le_right 6 (t + 2)) hm.le
+  have b := mul_le_mul_of_nonneg_right (min_le_left 6 (t + 2)) hm.le
+  unfold yVal at hne ⊢
+  rcases le_total v 9 with h | h
+  · rw [max_eq_right (show (v - 9) / 2 ≤ 0 by linarith),
+      min_eq_left (show (0 : ℝ) ≤ 4 by norm_num)] at hne ⊢
+    rw [show min (6 : ℝ) (0 + 2) = 2 by norm_num]
+    nlinarith [mul_self_pos.2 hne, mul_nonneg ht (sub_nonneg.2 h)]
+  rw [max_eq_left (show 0 ≤ (v - 9) / 2 by linarith)] at hne ⊢
+  rcases le_total v 17 with h' | h'
+  · rw [min_eq_left (show (v - 9) / 2 ≤ 4 by linarith)] at hne ⊢
+    rw [min_eq_right (show (v - 9) / 2 + 2 ≤ 6 by linarith)]
+    nlinarith [mul_self_pos.2 (sub_ne_zero.2 hne)]
+  rw [min_eq_right (show 4 ≤ (v - 9) / 2 by linarith)] at hne ⊢
+  rw [show min (6 : ℝ) (4 + 2) = 6 by norm_num]
+  rcases hne.lt_or_gt with h2 | h2
+  · nlinarith [mul_pos (sub_pos.2 h2) (show 0 < v - 13 - t by linarith)]
+  · linarith
 
 lemma gs_eval (x w : ℝ) (hx : 0 ≤ x) :
-    Gs 20 7 5 Y₀ x w = (1 / 20) * ∫ v in Icc (7 : ℝ) 20, sGain x w v := by
-  unfold Gs
-  congr 1
-  trans ∫ v in Icc (0 : ℝ) 20, (Ici (7 : ℝ)).indicator (sGain x w) v
-  · apply integral_congr_ae
-    filter_upwards with v
-    simp only [Y₀, indicator, mem_Ici, sGain]
-    by_cases hv : 7 ≤ v
-    · have hcond : 0 ≤ v + x - 7 - yVal v := by linarith [yVal_le_sub v hv]
-      simp [hv, hcond, show yVal v + 7 - 5 - x - w = yVal v + 2 - x - w by ring]
-    · simp [hv]
-  · have hEq : Icc (0 : ℝ) 20 ∩ Ici (7 : ℝ) = Icc (7 : ℝ) 20 := by
-      ext v
-      simp only [mem_inter_iff, mem_Icc, mem_Ici]
-      exact ⟨fun a => ⟨a.2, a.1.2⟩, fun a => ⟨⟨by linarith [a.1], a.2⟩, a.1⟩⟩
-    rw [setIntegral_indicator measurableSet_Ici, hEq]
-
-lemma strictIntegral_Icc {f g : ℝ → ℝ} {a b c : ℝ} (hca : a < c) (hcb : c < b)
-    (hf : Continuous f) (hg : Continuous g) (hle : ∀ v, f v ≤ g v)
-    (hlt : f c < g c) :
-    (∫ v in Icc a b, f v) < ∫ v in Icc a b, g v := by
-  have fi : IntegrableOn f (Icc a b) := hf.continuousOn.integrableOn_Icc
-  have gi : IntegrableOn g (Icc a b) := hg.continuousOn.integrableOn_Icc
-  rw [← sub_pos, ← integral_sub gi fi]
-  apply (integral_pos_iff_support_of_nonneg (fun v => sub_nonneg.mpr (hle v))
-    (gi.sub fi)).mpr
-  rw [Measure.restrict_apply' measurableSet_Icc]
-  obtain ⟨ε, hε, hε'⟩ := Metric.isOpen_iff.mp (isOpen_lt hf hg) c hlt
-  let δ := min ε (b - c)
-  have hδ : 0 < δ := lt_min hε (sub_pos.mpr hcb)
-  have hsub : Ioo c (c + δ) ⊆ Function.support (fun v => g v - f v) ∩ Icc a b := by
-    rintro v ⟨hv1, hv2⟩
-    have hdist : dist v c < ε := by
-      rw [Real.dist_eq, abs_of_pos (sub_pos.mpr hv1)]
-      exact lt_of_lt_of_le (by linarith) (min_le_left _ _)
-    have hfg : f v < g v := hε' hdist
-    have hvb : v ≤ b := le_trans hv2.le (by linarith [min_le_right ε (b - c)])
-    exact ⟨(sub_pos.mpr hfg).ne', by linarith, hvb⟩
-  exact lt_of_lt_of_le (by rw [Real.volume_Ioo]; simp [hδ]) (measure_mono hsub)
+    Gs 20 7 5 Y₀ x w = 1 / 20 * ∫ v in (7 : ℝ)..20, sGain x w v := by
+  rw [intervalIntegral.integral_of_le (by norm_num), ← integral_Icc_eq_integral_Ioc, Gs,
+    setIntegral_eq_of_subset_of_forall_sdiff_eq_zero measurableSet_Icc
+      (Icc_subset_Icc_left (by norm_num : (0 : ℝ) ≤ 7))]
+  · congr 1
+    refine setIntegral_congr_fun measurableSet_Icc fun v hv => ?_
+    have : yVal v ≤ v - 7 :=
+      (min_le_left _ _).trans (max_le (by linarith [hv.1]) (by linarith [hv.1]))
+    simp [Y₀, sGain, hv.1, show 0 ≤ v + x - 7 - yVal v by linarith,
+      show yVal v + 7 - 5 = yVal v + 2 by ring]
+  · intro v hv
+    have : ¬7 ≤ v := fun h => hv.2 ⟨h, hv.1.2⟩
+    simp [Y₀, this]
 
 lemma seller_opt (w : ℝ) (hw : w ≤ 6) :
     StrictOptimal (fun t => Gs 20 7 5 Y₀ t w) 0 ∧
       (w < 6 → 0 < Gs 20 7 5 Y₀ 0 w) := by
-  have hmono : ∀ t ≥ 0, ∀ v, sGain t w v ≤ sGain 0 w v := by
-    intro t ht v
-    unfold sGain
-    exact max_le_max (by linarith) le_rfl
-  have hle : ∀ t ≥ 0, Gs 20 7 5 Y₀ t w ≤ Gs 20 7 5 Y₀ 0 w := by
-    intro t ht
+  rcases hw.eq_or_lt with rfl | hw
+  · refine ⟨opt_zero le_rfl fun t ht => ?_, fun h => (lt_irrefl _ h).elim⟩
+    have h0 : ∀ v, sGain t 6 v = 0 := fun v =>
+      max_eq_right (by linarith [show yVal v ≤ 4 from min_le_right _ _])
+    simp [gs_eval t 6 ht, h0]
+  have h19 : ∀ t, sGain t w 19 = max (6 - t - w) 0 := fun t => by norm_num [sGain, yVal]
+  refine ⟨opt_lt le_rfl fun t ht hne => ?_, fun _ => ?_⟩
+  · have := ht.lt_of_ne' hne
     rw [gs_eval t w ht, gs_eval 0 w le_rfl]
-    exact mul_le_mul_of_nonneg_left
-      (setIntegral_mono_on (sGain_cont t w).continuousOn.integrableOn_Icc
-        (sGain_cont 0 w).continuousOn.integrableOn_Icc measurableSet_Icc
-        (fun v _ => hmono t ht v))
-      (by norm_num)
-  rcases eq_or_lt_of_le hw with rfl | hlt
-  · have hzero : ∀ t ≥ 0, Gs 20 7 5 Y₀ t 6 = 0 := by
-      intro t ht
-      rw [gs_eval t 6 ht]
-      have h0 : ∀ v, sGain t 6 v = 0 := by
-        intro v
-        unfold sGain
-        exact max_eq_right (by linarith [yVal_le_four v])
-      simp [h0]
-    refine ⟨⟨le_rfl, hle, ?_⟩, fun h => (lt_irrefl _ h).elim⟩
-    rintro ⟨t, ht, hpos⟩
-    dsimp only at hpos
-    rw [hzero t ht] at hpos
-    exact (lt_irrefl _ hpos).elim
-  · have hstrict : ∀ t ≥ 0, t ≠ 0 → Gs 20 7 5 Y₀ t w < Gs 20 7 5 Y₀ 0 w := by
-      intro t ht hne
-      have htpos : 0 < t := lt_of_le_of_ne ht (Ne.symm hne)
-      rw [gs_eval t w ht, gs_eval 0 w le_rfl]
-      apply mul_lt_mul_of_pos_left _ (by norm_num : (0 : ℝ) < 1 / 20)
-      apply strictIntegral_Icc (c := 19) (by norm_num) (by norm_num)
-        (sGain_cont t w) (sGain_cont 0 w) (hmono t ht)
-      unfold sGain
-      rw [yVal_19, sub_zero]
-      apply lt_of_lt_of_le _ (le_max_left _ _)
-      exact max_lt (by linarith) (by linarith)
-    have hpos : 0 < Gs 20 7 5 Y₀ 0 w := by
-      have hnn : 0 ≤ Gs 20 7 5 Y₀ 1 w := by
-        rw [gs_eval 1 w zero_le_one]
-        exact mul_nonneg (by norm_num) (integral_nonneg (fun _ => le_max_right _ _))
-      exact lt_of_le_of_lt hnn (hstrict 1 zero_le_one one_ne_zero)
-    exact ⟨⟨le_rfl, hle, fun _ => hstrict⟩, fun _ => hpos⟩
+    refine mul_lt_mul_of_pos_left
+      (intervalIntegral.integral_lt_integral_of_continuousOn_of_le_of_exists_lt (by norm_num)
+        (sGain_cont _ _) (sGain_cont _ _) (fun _ _ => max_le_max (by linarith) le_rfl)
+        ⟨19, by norm_num, ?_⟩) (by norm_num)
+    rw [h19, h19, max_eq_left (show 0 ≤ 6 - 0 - w by linarith)]
+    exact max_lt (by linarith) (by linarith)
+  · rw [gs_eval 0 w le_rfl]
+    refine mul_pos (by norm_num) (intervalIntegral.integral_pos (by norm_num) (sGain_cont _ _)
+      (fun _ _ => le_max_right _ _) ⟨19, by norm_num, ?_⟩)
+    rw [h19]
+    exact lt_max_of_lt_left (by linarith)
 
 lemma counterexample_regular : IsRegularSolution 20 6 7 5 X₀ Y₀ := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro w hw
-    have hfx : FeasibleX 20 7 5 Y₀ w := feasibleX_of_le hw.2
-    refine ⟨fun h => (h hfx).elim, fun _ => ?_⟩
-    obtain ⟨hopt, hpos⟩ := seller_opt w hw.2
-    refine ⟨0, rfl, hopt, ?_⟩
-    rintro ⟨w', hw', hlt, _⟩
-    exact hpos (lt_of_lt_of_le hlt hw'.2)
-  · intro v hv
-    have hfy := feasibleY_iff v
-    refine ⟨fun h => if_neg (mt hfy.mpr h), fun h => ?_⟩
-    have hv7 : 7 ≤ v := hfy.mp h
-    obtain ⟨hopt, hpos⟩ := buyer_opt v hv7
-    refine ⟨yVal v, if_pos hv7, hopt, ?_⟩
-    rintro ⟨v', _, hlt, hv'f⟩
-    exact hpos (lt_of_le_of_lt ((feasibleY_iff v').mp hv'f) hlt)
-  · refine ⟨0, ⟨le_rfl, by norm_num⟩, 0, rfl, (seller_opt 0 (by norm_num)).2 (by norm_num)⟩
-  · refine ⟨11, ⟨by norm_num, by norm_num⟩, yVal 11, if_pos (by norm_num),
-      (buyer_opt 11 (by norm_num)).2 (by norm_num)⟩
-  · intro w₁ _ w₂ _ _ x₁ x₂ hx₁ hx₂
-    cases hx₁
-    cases hx₂
+  have hY : ∀ v y, Y₀ v = some y → yVal v = y := fun v y h => by
+    simp [Y₀] at h
+    exact h.2
+  refine ⟨fun w hw => ?_, fun v _ => ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · have hfx : FeasibleX 20 7 5 Y₀ w :=
+      ⟨0, le_rfl, 20, by norm_num, 4, by norm_num [Y₀, yVal], by norm_num, by linarith [hw.2]⟩
+    exact ⟨fun h => (h hfx).elim, fun _ => ⟨0, rfl, (seller_opt w hw.2).1,
+      fun ⟨_, hw', hlt, _⟩ => (seller_opt w hw.2).2 (hlt.trans_le hw'.2)⟩⟩
+  · refine ⟨fun h => if_neg (mt (feasibleY_iff v).2 h), fun h => ?_⟩
+    have hv := (feasibleY_iff v).1 h
+    exact ⟨_, if_pos hv, (buyer_opt v hv).1, fun ⟨v', _, hlt, h'⟩ =>
+      (buyer_opt v hv).2 (((feasibleY_iff v').1 h').trans_lt hlt)⟩
+  · exact ⟨0, by norm_num, 0, rfl, (seller_opt 0 (by norm_num)).2 (by norm_num)⟩
+  · exact ⟨11, by norm_num, _, if_pos (by norm_num), (buyer_opt 11 (by norm_num)).2 (by norm_num)⟩
+  · rintro _ _ _ _ _ _ _ ⟨⟩ ⟨⟩
     exact le_rfl
-  · intro v₁ _ v₂ _ hle y₁ y₂ hy₁ hy₂
-    unfold Y₀ at hy₁ hy₂
-    split at hy₁
-    · split at hy₂
-      · cases hy₁
-        cases hy₂
-        exact yVal_mono hle
-      · cases hy₂
-    · cases hy₁
-  · exact ⟨fun _ => 0, continuous_const, fun w _ x hx => by cases hx; rfl⟩
-  · refine ⟨yVal, yVal_cont, fun v _ y hy => ?_⟩
-    unfold Y₀ at hy
-    split at hy
-    · cases hy
-      rfl
-    · cases hy
+  · intro _ _ _ _ hle _ _ h₁ h₂
+    rw [← hY _ _ h₁, ← hY _ _ h₂]
+    unfold yVal
+    gcongr
+  · exact ⟨0, continuous_zero, fun _ _ _ h => by cases h; rfl⟩
+  · exact ⟨yVal, by unfold yVal; fun_prop, fun _ _ _ h => (hY _ _ h).symm⟩
 
 end
 
@@ -336,20 +161,14 @@ end OMA.P_mse_2077302_c3
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mse_2077302_c3.main) := by
   intro hmain
-  obtain ⟨a, b, c, d, _, hY⟩ :=
-    hmain 20 6 7 5 (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-      OMA.P_mse_2077302_c3.X₀ OMA.P_mse_2077302_c3.Y₀
+  obtain ⟨a, b, _, _, _, hY⟩ :=
+    hmain 20 6 7 5 (by norm_num) (by norm_num) (by norm_num) (by norm_num) _ _
       OMA.P_mse_2077302_c3.counterexample_regular
-  have h11 : (1 : ℝ) = max (a + b * 11) 0 :=
-    hY 11 (by norm_num) 1 (by simp [OMA.P_mse_2077302_c3.Y₀, OMA.P_mse_2077302_c3.yVal_11]; norm_num)
-  have h17 : (4 : ℝ) = max (a + b * 17) 0 :=
-    hY 17 (by norm_num) 4 (by simp [OMA.P_mse_2077302_c3.Y₀, OMA.P_mse_2077302_c3.yVal_17]; norm_num)
-  have h20 : (4 : ℝ) = max (a + b * 20) 0 :=
-    hY 20 (by norm_num) 4 (by simp [OMA.P_mse_2077302_c3.Y₀, OMA.P_mse_2077302_c3.yVal_20]; norm_num)
-  have eq_of_max : ∀ {r z : ℝ}, 0 < r → r = max z 0 → z = r := by
-    intro r z hr h
-    rcases max_choice z 0 with e | e <;> linarith
-  have e11 := eq_of_max (by norm_num) h11
-  have e17 := eq_of_max (by norm_num) h17
-  have e20 := eq_of_max (by norm_num) h20
-  linarith
+  have h : ∀ v : ℝ, 7 ≤ v → v ≤ 20 → OMA.P_mse_2077302_c3.yVal v = max (a + b * v) 0 :=
+    fun v h7 h20 => hY v ⟨by linarith, h20⟩ _ (if_pos h7)
+  have h11 := h 11 (by norm_num) (by norm_num)
+  have h17 := h 17 (by norm_num) (by norm_num)
+  have h20 := h 20 (by norm_num) (by norm_num)
+  norm_num [OMA.P_mse_2077302_c3.yVal] at h11 h17 h20
+  simp only [max_def] at h11 h17 h20
+  split_ifs at h11 h17 h20 <;> linarith
