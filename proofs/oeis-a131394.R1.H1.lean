@@ -1,97 +1,75 @@
 import OMAReductions.R_oeis_a131394_R1
 
-/-!
-Injectivity of the reconstructed A131394 displacements.
+-- Credit: First accepted proof by @DavetheSlayer (https://github.com/lefttosolve2/open-math-agents/pull/434694).
+-- Independent shorter proof, checked before the first proof landed; this does not claim first-solve credit.
 
-Each step inserts a displacement that the rule has just excluded from the finite
-set stored so far: a downward move by the filter on `down`, an upward move
-because the least allowed positive step exists (only finitely many positions
-and displacements have been used). Earlier displacements remain in that set.
--/
+-- The reconstructed Rule 2 is due to the statement author @K0-3A; the split was contributed by @theopavlove.
+-- This proof verifies freshness and persistence of the finite displacement set.
+namespace OMA.S_oeis_a131394
 
-open OMA.S_oeis_a131394 Finset
-
-lemma deltas_step (k : ℕ) :
-    (trajectory (k + 1)).deltas = insert (d (k + 1)) (trajectory k).deltas := by
-  simp [trajectory, next, d]
-
-lemma deltas_covers (k i : ℕ) (hi : i ≤ k) : d i ∈ (trajectory k).deltas := by
-  induction k with
-  | zero =>
-    obtain rfl := Nat.eq_zero_of_le_zero hi
-    simp [d, trajectory]
-  | succ k ih =>
-    rw [deltas_step]
-    by_cases hik : i ≤ k
-    · exact mem_insert_of_mem (ih hik)
-    · have : i = k + 1 := by omega
-      subst this
-      exact mem_insert_self _ _
-
-/-- A positive displacement avoiding every position and every displacement already stored. -/
-lemma up_escape (s : State) : ∃ h : ℕ, upOK s h := by
-  let A := s.positions.sum id
-  let B := (s.deltas.image Int.natAbs).sum id
-  refine ⟨A + B + 1, ?_⟩
-  refine ⟨?_, ?_, ?_⟩
-  · omega
-  · intro hz
-    have hmem : A + B + 1 ∈ s.deltas.image Int.natAbs :=
-      mem_image.mpr ⟨((A + B + 1 : ℕ) : ℤ), hz, Int.natAbs_natCast _⟩
-    have hle := single_le_sum (f := fun n : ℕ => n) (fun _ _ => Nat.zero_le _) hmem
-    simp only [id, A, B] at hle
+private theorem up_nonempty (s : State) : {h | upOK s h}.Nonempty := by
+  let h := s.positions.sup id + s.deltas.sup Int.natAbs + 1
+  refine ⟨h, ?_⟩
+  change 0 < h ∧ (h : Int) ∉ s.deltas ∧ s.current + h ∉ s.positions
+  refine ⟨by dsimp [h]; omega, ?_, ?_⟩
+  · intro hd
+    have hh : Int.natAbs (h : Int) ≤ s.deltas.sup Int.natAbs := Finset.le_sup (f := Int.natAbs) hd
+    simp at hh
+    dsimp [h] at hh
     omega
   · intro hp
-    have hle := single_le_sum (f := fun n : ℕ => n) (fun _ _ => Nat.zero_le _) hp
-    simp only [id, A] at hle
+    have hh : id (s.current + h) ≤ s.positions.sup id := Finset.le_sup (f := id) hp
+    dsimp [h] at hh
     omega
 
-lemma fresh (k : ℕ) : d (k + 1) ∉ (trajectory k).deltas := by
-  let s := trajectory k
-  have hd : d (k + 1) = ((target s : ℤ) - s.current) := by
-    unfold d
-    rw [show trajectory (k + 1) = next s from rfl]
-    unfold next
-    rfl
-  rw [hd]
+private theorem fresh (s : State) : (next s).delta ∉ s.deltas := by
   classical
-  by_cases hdown : (down s).Nonempty
-  · have ht : target s = (down s).max' hdown := by
-      unfold target
-      rw [dif_pos hdown]
-    rw [ht]
-    have hy := mem_filter.mp ((down s).max'_mem hdown)
-    rcases hy with ⟨_, rest⟩
-    rcases rest with ⟨_, _, hnot, _⟩
-    exact hnot
-  · let t : ℕ := sInf {h : ℕ | upOK s h}
-    have ht : target s = s.current + t := by
-      unfold target
-      rw [dif_neg hdown]
-    rw [ht]
-    obtain ⟨h0, hup⟩ := up_escape s
-    have hne : ({h : ℕ | upOK s h} : Set ℕ).Nonempty := ⟨h0, hup⟩
-    have hmem : upOK s t := by
-      simpa [t] using Nat.sInf_mem hne
-    have hsub : ((s.current + t : ℕ) : ℤ) - s.current = (t : ℤ) := by
-      omega
-    rw [hsub]
-    rcases hmem with ⟨_, hnot, _⟩
-    exact hnot
+  unfold next target
+  split
+  · rename_i hh
+    have hm := Finset.max'_mem (down s) hh
+    simp only [down, Finset.mem_filter] at hm
+    exact hm.2.2.2.1
+  · have hs := Nat.sInf_mem (up_nonempty s)
+    change upOK s (sInf {h | upOK s h}) at hs
+    have he : ((s.current + sInf {h | upOK s h} : Nat) : Int) - (s.current : Int) = (sInf {h | upOK s h} : Nat) := by omega
+    change ((s.current + sInf {h | upOK s h} : Nat) : Int) - (s.current : Int) ∉ s.deltas
+    rw [he]
+    exact hs.2.1
 
-lemma distinct {i j : ℕ} (hij : i < j) : d i ≠ d j := by
-  have hi : d i ∈ (trajectory (j - 1)).deltas :=
-    deltas_covers (j - 1) i (by omega)
-  have hj : d j ∉ (trajectory (j - 1)).deltas := by
-    have eq : j = (j - 1) + 1 := by omega
-    rw [eq]
-    exact fresh (j - 1)
-  intro h
-  exact hj (h ▸ hi)
+private theorem d_mem (k l : Nat) (hk : k ≤ l) : d k ∈ (trajectory l).deltas := by
+  induction l with
+  | zero =>
+    have : k = 0 := by omega
+    subst k
+    simp [d, trajectory]
+  | succ l ih =>
+    by_cases h : k = l+1
+    · subst k
+      simp [d, trajectory, next]
+    · have hm : k ≤ l := by omega
+      have ha := ih hm
+      change d k ∈ insert (next (trajectory l)).delta (trajectory l).deltas
+      exact Finset.mem_insert.mpr (Or.inr ha)
 
-theorem OMA.solution : OMA.R_oeis_a131394_R1.H1 := by
-  intro i j hij
-  rcases lt_trichotomy i j with h | h | h
-  · exact absurd hij (distinct h)
-  · exact h
-  · exact absurd hij.symm (distinct h)
+private theorem d_ne_of_lt {k l : Nat} (hk : k < l) : d k ≠ d l := by
+  cases l with
+  | zero => omega
+  | succ l =>
+    intro he
+    have hmem := d_mem k l (by omega)
+    have hfr := fresh (trajectory l)
+    have hh : d k = (next (trajectory l)).delta := he
+    rw [hh] at hmem
+    exact hfr hmem
+
+theorem mahiru_injective : Function.Injective d := by
+  intro k l he
+  rcases lt_trichotomy k l with hl | hl | hl
+  · exact (d_ne_of_lt hl he).elim
+  · exact hl
+  · exact (d_ne_of_lt hl he.symm).elim
+
+end OMA.S_oeis_a131394
+
+theorem OMA.solution : OMA.R_oeis_a131394_R1.H1 := OMA.S_oeis_a131394.mahiru_injective
