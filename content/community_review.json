@@ -60993,6 +60993,250 @@
     "guiwi"
    ],
    "issue": 268637
+  },
+  "mo-468395": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/468395",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-468395.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-468395.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268673"
+   ],
+   "reason": "Community review (issue 268673): The MathOverflow post asks for comprehensive literature references and the modular data of the ribbon fusion category Ver_N obtained by semisimplifying tilting modules of Lusztig's quantum group U_q(sl_2) at odd roots of unity. The formalization in statements/mo-468395.lean omits U_q(sl_2), tilting modules, semisimplification, ribbon fusion categories, and the Mueger center completely, replacing them with hardcoded quantum-integer recurrences over a custom `CommDomain`, and mixes incompatible sign conventions that contradict sVec. Source: https://mathoverflow.net/questions/468395 Specific defects: - The source asks: 'However, I have struggled to find a reference for this fact in the literature. I would also be interested to know what the \"modular\" data for Ver_N is in this case. What are some comprehensive references for Ver_N?' Instead of formalizing Ver_N or its categorical Mueger center, `IsTransparent` is hardcoded to the numerical identity `sMat R N q j k = R.mul (qDim R N q j) (qDim R N q k)` for `qInt` recurrences. - The definitions `qDim R N q j := qInt R N q (j + 1)` (no `(-1)^j` factor, giving `qDim (N - 2) = -1` for odd `N = 3`) and `oddTwist R N q j` (which includes `(-…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268673
+  },
+  "mo-169010": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/169010",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-169010.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-169010.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268712"
+   ],
+   "reason": "Community review (issue 268712): The question https://mathoverflow.net/questions/169010 asks 'Is there any theory built for such cases? ... a reference will do. Even a keyword to search for will go a long way' about finite-horizon MDPs whose action sets A_t are revealed at decision time. The Lean `main` defines `payoff p b = ∑ a, p a * (if a = b then 1 else 0)` and proves only that for `2 ≤ Fintype.card A` no single distribution `p` is optimal for every `b`. That is an invented toy fact with no MDP structure and no reference. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-169010.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-169010.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268712
+  },
+  "mo-16655": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/16655",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-16655.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-16655.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268752"
+   ],
+   "reason": "Community review (issue 268752): The question https://mathoverflow.net/questions/16655 asks for 'any simple intuitive explanation or inductive proof' of the Jacobian factor in 4+ variables, and 'an outline proof without any measure theory'. The Lean `main` states the measure-theoretic `(∫ y in f '' s, g y) = (∫ x in s, |(f' x).det| • g (f x))` for a `MeasurableSet s` together with `gramVolume (A * B) = |det A| * gramVolume B`, proved directly by `MeasureTheory.integral_image_eq_integral_abs_det_fderiv_smul`. That is the theorem the OP already knew, not the requested explanation. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-16655.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-16655.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268752
+  },
+  "mo-351120": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/351120",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-351120.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-351120.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274687"
+   ],
+   "reason": "Community review (issue 274687): Both the title and the sole explicit closing question of MathOverflow 351120 ask whether finding positive integer solutions to `ζ(p/q) = u` is equivalent to deciding the rationality of the Euler-Mascheroni constant `γ`. Instead, `statements/mo-351120.lean` omits `γ` and the equivalence entirely, and formalizes a different conjecture mentioned only in passing in the background section—that every real `x 1` with `ζ(x) = n` (for integer `n ≥ 2`) is irrational (as the file's own docstring acknowledges). Source: https://mathoverflow.net/questions/351120 Verbatim question excerpt: \"Question: Is the problem of finding positive integer solutions $\\zeta(p/q) = u$ equivalent to deciding the rationality of $\\gamma$.\" Relevant Lean target (`statements/mo-351120.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-351120.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-351120.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274687
+  },
+  "mo-247982": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/247982",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-247982.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-247982.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268757"
+   ],
+   "reason": "Community review (issue 268757): The question https://mathoverflow.net/questions/247982 asks for the minimum k such that p^k + 1 has a factor of size O(poly(log p)), and the OP clarifies in comment 609714: 'I mean p to be an odd prime and I am excluding 2 from the set of small factor'. The Lean `main` allows `d = 2`, so it proves only the trivial `k₀ = if p = 2 then 3 else 1` with a factor `d ≤ 3`, which is exactly the case the asker excluded. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-247982.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-247982.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268757
+  },
+  "mo-320844": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/320844",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320844.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-320844.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268810"
+   ],
+   "reason": "Community review (issue 268810): The formalization in statements/mo-320844.lean omits the implicit nonemptiness hypothesis `X.Nonempty` on the subspace `X`, making the existential statement trivially true via the empty set `X = ∅`. Source: https://mathoverflow.net/questions/320844 Specific defects: - `OMA.S_mo_320844.main` asks for `∃ M _ κ (X : Set (κ → M)), SeparableSpace M ∧ MetrizableSpace M ∧ BaireSp X ∧ ∀ A, A.Countable → MeagerSp (proj X A)` without requiring `X.Nonempty`. - Under `BaireSp Y := ∀ U : Set Y, IsOpen U → U.Nonempty → ¬ MeagerSp U`, the empty space `X = ∅` is vacuously Baire and has empty (hence meager) projections `proj ∅ A = ∅`. `proofs/mo-320844.lean` proves `main` in 9 lines by instantiating `M = ℕ`, `κ = ℕ`, and `X = ∅`, completely bypassing Taras Banakh's set-theoretic topology question. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320844.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-320844.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268810
+  },
+  "mo-352563": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/352563",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-352563.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-352563.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274724"
+   ],
+   "reason": "Community review (issue 274724): The MathOverflow post https://mathoverflow.net/questions/352563 asks how to construct the optimal packing of two mutually congruent convex pieces inside a given triangle `T`, and which specific triangle shape maximizes the leftover (wasted) area fraction. Although `statements/mo-352563.lean` cleanly defines `Packing` and `coverage`, its theorem `OMA.S_mo_352563.main` asserts only bare existential attainment `∃ best worst, ...` in Lean's proof-irrelevant `Prop`. Because `Classical.choice` is permitted, proving `main` neither specifies how to cut any triangle nor identifies the worst triangle shape or the maximal wasted-area fraction. - **Source question** ( https://mathoverflow.net/questions/352563 ): \"Given a triangular region T, how will we cut from it, 2 mutually congruent convex pieces that together use the highest fraction of the area of T?\" and \"And which is the specific shape of triangle T such that the largest fraction of its area gets left over (’wasted’) under its best congruent 2-partition?\" - **Formalization gap** (`statements/mo-352563.lean`): - `theorem main : ∃ (best : (T : Triangle) → Packing T) (worst : Triangle), (∀ (T : Triangle) (p : Packing T), coverage p ≤ cove…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274724
+  },
+  "mo-357957": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/357957",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-357957.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-357957.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274729"
+   ],
+   "reason": "Community review (issue 274729): The MathOverflow post https://mathoverflow.net/questions/357957 asks an open-ended question for non-trivial, Stone-Weierstrass-type conditions verifying that a subgroup `⟨X⟩` is dense in the smooth diffeomorphism group `C^{∞,*}(ℝ^d)` (clarified in comments to mean the fine topology). Because the source states no candidate theorem, `statements/mo-357957.lean` invents its own sufficient condition requiring that `closure ⟨X⟩` already contain all single-coordinate diffeomorphisms and that `⟨X⟩` already approximate every `f` up to a global `1/2`-Lipschitz displacement. Although mathematically valid (and strengthened to arbitrary topological group topologies), this is a formalizer-chosen sufficient condition absent from the source, and it reduces purely to an algebraic coordinate factorization (even becoming tautological when `d = 1`). - **Source question** ( https://mathoverflow.net/questions/357957 ): \"Are there (non-trivial) conditions one can use to verify if the closure of the group generated by $X$, $\\overline{\\langle X\\rangle}$, equals to all of $C^{\\infty,\\star}(\\mathbb{R}^d)$? I'm thinking of some type of a group-theoretic version of the Weierstrass's result (since obviously the…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274729
+  },
+  "mo-358124": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/358124",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-358124.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-358124.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274732"
+   ],
+   "reason": "Community review (issue 274732): The MathOverflow post https://mathoverflow.net/questions/358124 asks whether one can define infinite Galois coverings `Y → X` of a scheme `X` so that `Aut_X(Y)` corresponds to a closed normal subgroup of the étale fundamental group `G = π_1(X, x̄)`, and specifically so that `X_{k^sep} = X ×_k k^sep` is an infinite Galois covering of `X`. Instead, `statements/mo-358124.lean` imports only `Mathlib.Logic.Equiv.Defs` and `Mathlib.Order.Zorn` and defines custom abstract structures `ProfiniteGrp` and `ProFinGSet`, completely omitting schemes, étale morphisms, `π_1(X, x̄)`, fields, and `X_{k^sep}`. Proving `OMA.S_mo_358124.main` establishes only standard orbit-stabilizer and quotient facts for abstract profinite `G`-sets, with no connection to schemes or scheme coverings. - **Source question** ( https://mathoverflow.net/questions/358124 ): \"I am wondering if there is an infinite Galois theory for schemes. To be specific, can we define an infinite Galois covering $Y \\to X$ of $X$ such that the group $\\mathop{\\mathrm{Aut}}_X(Y)$ corresponds to a closed normal subgroup of $G$.\" and \"So I wonder if we can define the infinite Galois coverings such that $X_{k^\\mathrm{sep}}$ is an infinite Galoi…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274732
+  },
+  "mo-362933": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/362933",
+    "https://mathoverflow.net/questions/228738",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-362933.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-362933.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274734"
+   ],
+   "reason": "Community review (issue 274734): MathOverflow question 362933 https://mathoverflow.net/questions/362933 asks for the asymptotics of `A(n) - B(n)`, where `B(n) = (1 - γ) n + o(n)` was already proved by Fedor Petrov in 2016 (linked in comment #915532 as https://mathoverflow.net/questions/228738 ). As Thomas Bloom notes in comment #915421, `A(n)` has the same leading term `(1 - γ) n + o(n)` (indeed, by Legendre's formula, `A(n) = n ∑_{p ≤ n} (ln p)/(p - 1) - ln(n!) = (1 - γ) n + o(n)` via Mertens/PNT and Stirling), so the leading terms cancel and finding the asymptotic of `A(n) - B(n)` requires higher-order terms. Instead, `statements/mo-362933.lean` states only the two already-known first-order limits `A(n) / n → 1 - γ` and `(A(n) - B(n)) / n → 0`, explicitly admitting in its header that it leaves the first nonzero term of `A(n) - B(n)` open. Verbatim from comment #915421 (Thomas Bloom, 2020-06-13) on https://mathoverflow.net/questions/362933 : \"I think the asymptotic for your third sum is the same as the second sum (namely $(1-\\gamma)n+o(n)$), so to get an asymptotic overall you will at least need to know the second order terms in more detail than you give.\" Lean header and target (`statements/mo-362933.lean`): [co…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274734
+  },
+  "mo-360061": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/360061",
+    "https://www.sciencedirect.com/science/article/pii/S0022404903001014",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-360061.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-360061.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274737"
+   ],
+   "reason": "Community review (issue 274737): MathOverflow question 360061 https://mathoverflow.net/questions/360061 asks how to prove that for any singular reduced irreducible projective curve `X` of arithmetic genus 1 over an algebraically closed field `k` and any smooth closed point `p ∈ X`, the line bundle `𝒪_X(3p)` is very ample. `statements/mo-360061.lean` imports only `Mathlib.Tactic.Ring` and omits schemes, projective curves, arithmetic genus, line bundles, and very ampleness entirely, substituting four disconnected elementary statements with no geometric bridge: `Part1` (natural numbers summing to `1`), `Part2` (integer arithmetic on an abstract `CurveCohomData` record assuming Riemann–Roch and `h^1`-vanishing), `Part3` (polynomial identities for `t^2, t^3` over `Poly k := Nat → k`), and `Part4` (polynomial identities for `t^2 - t, t^3 - t^2`). (Note also that the underlying theorem is a standard result; see the reference cited in comment #1057345 at https://www.sciencedirect.com/science/article/pii/S0022404903001014 .) Verbatim from https://mathoverflow.net/questions/360061 : \"Let $X$ be a singular reduced irreducible projective curve over $k$(algebraically closed). How to show that if $X$ has arithmetic genus 1,then…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274737
+  },
+  "mo-358259": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/358259",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-358259.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-358259.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274740"
+   ],
+   "reason": "Community review (issue 274740): MathOverflow question 358259 https://mathoverflow.net/questions/358259 asks (about Proposition 2.3 of Ein and Lazarsfeld) why the degree of the determinant divisor `N_d = det(σ_* pr^* L_d)` on the symmetric product `C_{p+1}` along a degree-`(p+1)` pencil `|α| = ℙ^1` equals `d + constant`, and how to compute `H^0(|α|, i^* N_d)`. `statements/mo-358259.lean` imports only `Mathlib.Tactic.Ring` and omits curves, symmetric products, morphisms, coherent sheaves, pushforwards, determinant bundles, flat base change, and cohomology completely. It models a bundle as a bare tuple `Fin r → Int` (`P1Bundle`), bakes `χ = d + 1 - g` in by definition via `IsPencilPushforward`, and reduces `Part1`–`Part4` to elementary integer-sum arithmetic. Verbatim from https://mathoverflow.net/questions/358259 : \"My question is why the degree of $N_d$ along $|\\alpha|=\\mathbb{P}^1$ is $d+$constant? Because we cannot distinguish invertible sheaves via fibers, I want to calculate $H^0(|\\alpha|,i^*N_d)$, where $i:|\\alpha|\\hookrightarrow C_{p+1}$ is the embedding.\" Lean target (`statements/mo-358259.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-358259.lean Proof: h…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274740
+  },
+  "mo-365126": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/365126",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-365126.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-365126.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274800"
+   ],
+   "reason": "Community review (issue 274800): MathOverflow 365126 is an open-ended conceptual question asking whether there are general ways to lift results about the closed `k̄`-points `|G|` to finite-type affine group schemes `G` over a field `k` — specifically citing the example of deducing that `Im(φ)` is closed in `H` for a group scheme homomorphism `φ : G → H` from closedness of `|G| → |H|` (with comments pointing to Hartshorne Prop. II.4.10 and Milne's *Algebraic Groups*, 2017). However, `statements/mo-365126.lean` (lines 83–129) never defines affine group schemes, Hopf algebras, or group scheme homomorphisms, and never addresses lifting closedness of `Im(φ)` (Part 3 only identifies `ker φ` with the vanishing ideal of the image on `K`-points, i.e. its Zariski closure, for arbitrary `k`-algebra maps). Instead, `theorem main` bundles five parts (seven conjuncts) of standard textbook commutative-algebra facts: (1) separation of morphisms from reduced affine schemes by field-valued points (the OP's own preliminary \"What I tried\" proposition, restricted to affine schemes), (2) separation by `K`-points for reduced finite-type `k`-algebras (Hilbert's Nullstellensatz), (3) vanishing ideal of the `K`-point image equals `ker φ`,…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274800
+  },
+  "mo-369534": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/369534",
+    "https://mathoverflow.net/questions/369534/what-does-f-do-for-line-bundles-on-a-curve#comment933066_369534",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369534.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369534.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274822"
+   ],
+   "reason": "Community review (issue 274822): MathOverflow 369534 explicitly sets aside the affine case (\"If $X$ and $Y$ are affine then it's not hard to work out what this does for a coherent sheaf on Y\") and asks specifically to describe `f^!(L(D))` in terms of the divisor `D` (and `f^!` for general coherent sheaves) when `f : X → Y` is a finite flat (not necessarily étale) morphism between smooth projective curves. However, `statements/mo-369534.lean` (269 lines; `theorem main` at lines 224–267) defines no schemes, smooth projective curves, sheaves, line bundles, divisors, or canonical bundles `K_X, K_Y`. Instead, it formalizes only a 3-part bundle of standard affine commutative-algebra facts: (1a–b) the adjunction `Hom_B(N, Hom_A(B, M)) ≃_A Hom_A(N, M)` and projection formula `Hom_A(B, A) ⊗_A M ≃_B Hom_A(B, M)` for finitely generated projective `A`-modules `M`; (2) the codifferent isomorphism `D_{B/A}^{-1} ≃_B Hom_A(B, A)` restricted to finite separable, free (`[Module.Free A B]`) extensions of integral domains; and (3) explicit polynomial-slice computations for the single tamely ramified affine map `t ↦ t^n` on `k[t]` with `(n : k) ≠ 0`. (Separately, the actual smooth-curve question is a standard Grothendieck duality form…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274822
+  },
+  "mo-370088": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/370088",
+    "https://www.ams.org/books/trans2/006/",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-370088.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-370088.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274827"
+   ],
+   "reason": "Community review (issue 274827): MathOverflow 370088 asks for a proof of Theorem 1.1 of E. B. Dynkin, *The Maximal Subgroups of the Classical Groups* (1952; *AMS Translations*, Ser. 2, Vol. 6, 1957), on maximal connected subspace-stabilizer subgroups `H_L` of `SO_Q` (explicitly saying \"This proposition was proven by E.B. Dynkin ... It is Theorem 1.1\" and reducing to `SO(n)`). In paraphrasing Dynkin's theorem, the post leaves several hypotheses implicit/omitted (non-degeneracy of `Q`, `char k ≠ 2`, Zariski-closedness of `M`, and the restriction on `L` to be non-degenerate or totally isotropic with the standard `SO_{2m}` exception), and `statements/mo-370088.lean` (lines 34–43) quantifies over *all* algebraically closed fields `k`, *all* quadratic forms `Q`, *all* proper subspaces `L ≠ ⊤`, and *all* (not necessarily closed) Zariski-connected subgroups `M`, making `main` false: 1. **Non-degenerate `Q`, degenerate `L`:** Take `k = ℂ`, `n = 4`, `Q(x) = x_1 x_2 + x_3 x_4`, and `L = span{e_1, e_3 + e_4}`. Its radical is `L ∩ L^⊥ = span{e_1}`, so every `g ∈ H_L` preserves `span{e_1}`, giving `H_L ⊆ M := stabilizer Q (span{e_1})`. The subgroup `M` is explicitly parameterized by the irreducible variety `ℂ* × ℂ* × ℂ^2` (sinc…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274827
   }
  },
  "known": {
@@ -125653,6 +125897,104 @@
     "mrmario2202"
    ],
    "issue": 274672
+  },
+  "mo-350793": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/350793",
+    "https://mathoverflow.net/questions/350793#comment878995_350793",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-350793.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-350793.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274678"
+   ],
+   "reason": "Community review (issue 274678): The question is already completely resolved in the MathOverflow comment thread (#878971, #878983, #878995, #878996) by `mme - inactive` (Mike Miller), reducing it directly to the classical Carathéodory theorem. By the 2D Schoenflies theorem, the simple closed curve `C = ∂G` is locally flat in the compact Riemann surface `X`; in a flattening chart `U ≅ ℝ²` with `C ∩ U = ℝ × {0}`, `G ∩ (U \\ C)` is clopen and nonempty in `U \\ C`, so it is either one open half-plane or both (constant along connected `C`), and \"both\" would force `G = X \\ C`, which cannot be simply connected because `X` is a closed orientable surface (either disconnected if `C` separates, or `Σ_{g-1}` minus two points with `π₁ ≅ F_{2g-1} ≠ 1` if `C` is non-separating). Hence `closure G` is a compact 2-manifold with boundary `S¹` and simply connected interior, so `closure G ≅ D̄`; it therefore lifts homeomorphically to the universal cover `X̃ ∈ {ℙ¹, ℂ, 𝔻}` (deleting a point outside `closure G` if `X̃ = ℙ¹`), embedding `G` as a bounded Jordan domain in `ℂ` where classical Carathéodory extends the lifted biholomorphism to `D̄ ≅ closure G`. Source: https://mathoverflow.net/questions/350793 Settling comments: https://mathover…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274678
+  },
+  "mo-352727": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/352727",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-352727.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-352727.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274727"
+   ],
+   "reason": "Community review (issue 274727): The MathOverflow question https://mathoverflow.net/questions/352727 asks whether the Hermitian orthogonal complement map sends every Zariski open dense subset of `Gr(k, ℂ^n)` to a Zariski open dense subset of `Gr(n - k, ℂ^n)`. While `statements/mo-352727.lean` faithfully formalizes this statement via standard affine graph charts, the question was already completely answered in the affirmative in comment `c884445` by David E Speyer and accepted by the question's author in `c884523`. The problem is not listed in `data/settled_elsewhere` or `data/status_overrides.json`. - **Source question** ( https://mathoverflow.net/questions/352727 , posted 2020-02-14): asks whether `V = {u^⊥ | u ∈ U} ⊆ Gr(n - k, ℂ^n)` is Zariski open dense whenever `U ⊆ Gr(k, ℂ^n)` is Zariski open dense. - **Settling comments (verbatim)**: - `c884445` (David E Speyer): \"Judging by the question you link to, your $u^{\\perp}$ is orhogonality with respect to the Hermitian inner product. If it were orthogonality by the standard complex-linear inner product, then you would have an isomorphism of varieties as described that question. But the Hermitian orthogonal complement is the composition of the complex linear orthogo…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274727
+  },
+  "mo-269479": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/269479",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274769"
+   ],
+   "reason": "Community review (issue 274769): **What is formalized.** https://mathoverflow.net/questions/269479 (2017-05-11) asks for a non-trivial smooth f ≥ 0 on ℝ² that vanishes outside the cone S = {x : |⟨x, e₁⟩|/|x| δ} and whose Fourier transform is supported in the unit ball. `main` asserts that such an f exists for some δ 0, in either the integrable/𝓕 or the 𝓕⁻ g reading. The merged proof is an `OMA.disproof`. **Settled in the comments the day it was asked.** Through the SE API, the question has no answers. Michael Renardy commented (2017-05-11, score 5): \"If so, such a function does not exist. If the Fourier transform has compact support, the function is analytic, so it cannot vanish on the complement of S unless it is identically zero.\" Nik Weaver linked an explanation, and the asker replied: \"Oh, I see. My question is really trivial! Thank you so much for your help.\" **Check of the argument against the formal statement.** In both readings f is the (inverse) Fourier transform of a compactly supported integrable function, so f extends to an entire function on ℂ² and is real-analytic on ℝ². For every δ 0, the complement of S contains a nonempty open sector around the e₀-axis, where |⟨x, e₁⟩|/|x| δ, and f vanishes there.…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mrmario2202"
+   ],
+   "issue": 274769
+  },
+  "mo-287569": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/287569",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274779"
+   ],
+   "reason": "Community review (issue 274779): **What is formalized.** https://mathoverflow.net/questions/287569 (2017-12-02) takes f rapidly decreasing with ∫₀^∞ f = 0 and f(x) = O(x^a) near 0 (a 0). It asks whether one can interchange: ∫₀^∞ Σ_n f(nx) dx = Σ_n ∫₀^∞ f(nx) dx = 0. `main` states that the interchange gives 0. The merged proof is an `OMA.disproof`. **Answered on the page in 2017.** Through the SE API, the only answer (Bertrand, 2017-12-03) states: \"It is not possible to interchange integral and sum\". His comment explains that no integrable dominating function exists for the partial sums. So the question's yes/no ask was answered negatively on the page. The statement's own docstring notes that \"the posted answer argues against interchanging the sum and integral\". **My check of the explicit counterexample used by the proof.** f(x) = e^{−x} − 3e^{−2x} + 2e^{−4x}, so Σ_{n≥1} f(nx) = 1/(eˣ−1) − 3/(e^{2x}−1) + 2/(e^{4x}−1). mpmath (30 digits) gives: - ∫₀^∞ f = −6.0e−39 (i.e. 0), and f(10⁻⁶)/10⁻⁶ = −2.99999, so f = O(x) near 0 and every ∫ f(nx) dx = 0; - the series is positive at sample points: 0.00024999985, 0.10859925, 0.04495325 at x = 10⁻³, 0.5, 3; - ∫₀^∞ Σ f(nx) dx = **0.346823809531134 0**, while Σ ∫ f(nx) dx = 0. S…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 274779
+  },
+  "mo-368856": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/368856",
+    "https://mathoverflow.net/questions/368856/does-every-plane-quartic-give-rise-to-a-cubic-surface#comment930888_368856",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-368856.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-368856.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274818"
+   ],
+   "reason": "Community review (issue 274818): MathOverflow 368856 asks whether the double cover `Y` of `ℙ²` branched along a smooth plane quartic `C = V(s)` (a smooth del Pezzo surface of degree 2) can be made into a smooth cubic surface in `ℙ³`. `statements/mo-368856.lean` faithfully formalizes this in coordinates over an algebraically closed field of characteristic `≠ 2` as the existence of homogeneous `l, q, g` of degrees `1, 2, 3` such that `s = q^2 - l * g` and `l W^2 + 2q W + g` defines a smooth cubic surface (whose blow-up at `[0:0:0:1]` is `Y`, corresponding to a bitangent line `l = 0` of `C`). This is a standard classical result in algebraic geometry (blowing down one of the 56 `(-1)`-curves on `Y`, lying in pairs over the 28 bitangents of `C`, yields a smooth cubic surface via `|-K_Z|`) and was already answered directly in the MathOverflow comments by `abx` (`#comment930888_368856` and `#comment930900_368856`), accepted by the OP in `#comment930894_368856`, and explicitly cited in the header of `statements/mo-368856.lean` (line 19). Source: https://mathoverflow.net/questions/368856 Comment: https://mathoverflow.net/questions/368856/does-every-plane-quartic-give-rise-to-a-cubic-surface#comment930888_368856 Verbatim co…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274818
+  },
+  "mo-377840": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/377840",
+    "https://stacks.math.columbia.edu/tag/01YQ",
+    "https://stacks.math.columbia.edu/tag/05YU",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-377840.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-377840.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274833"
+   ],
+   "reason": "Community review (issue 274833): The MathOverflow question https://mathoverflow.net/questions/377840 asks whether an open subscheme `X` of `𝔸^k_A` whose pullback to the normalization of `Spec A` is affine must itself be affine. While `statements/mo-377840.lean` faithfully formalizes this statement for an arbitrary commutative ring `A`, the question is already completely settled in the thread's comments via Chevalley's theorem (Stacks Project Tag 01YQ / EGA II 6.7.1 in the finite Noetherian case, and Stacks Project Tag 05YU in the general non-Noetherian integral case), and the OP acknowledged the resolution. The item is absent from `data/settled_elsewhere` and `data/status_overrides.json`. - **Settling comments (verbatim)** on https://mathoverflow.net/questions/377840 (posted 2020-11-30): - `c958596` (user2831784): \"Have you seen Tag 01YQ? (I apologize that I haven't read through Tag 0271.)\" (linking https://stacks.math.columbia.edu/tag/01YQ ) - `c958599` (Leo Herr, OP): \"Thank you so much! I was trying to do a Leray Spectral Sequence argument that was a waste of time, and the stacks project tag I found made me nervous it was false.\" - `c958689` (Laurent Moret-Bailly): \"For the record, the Tag 01YQ result is also E…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274833
   }
  },
  "checked": {

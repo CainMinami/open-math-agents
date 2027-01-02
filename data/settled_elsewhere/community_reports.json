@@ -9636,6 +9636,17 @@
     "eltociear",
     "mrmario2202"
    ]
+  },
+  "mo-382047": {
+   "reason": "Community review (issue 274829): MathOverflow question 382047 https://mathoverflow.net/questions/382047 asks whether there exists a smooth embedding `φ : S^k → S^n` whose normal bundle is nontrivial. This was already settled in the affirmative in the 1960s—notably Haefliger's embedding `S^{11} ↪ ℝ^{17} ⊂ S^{17}` with nontrivial normal bundle, cited in Hsiang–Levine–Szczarba (*Topology* 3, 1965, 173–181) and classified in Jerome Levine, *A classification of differentiable knots*, *Annals of Mathematics* 82 (1965), 15–50 (Proposition 6.2). The question author Stefan Friedl directly located and confirmed this resolution in comments #971234–#971238 on the post, linking https://mathoverflow.net/questions/237384 . Verbatim from comment #971236 (Stefan Friedl, 2021-01-24) on https://mathoverflow.net/questions/382047 : \"Namely Danny Ruberman writes: \\\"Jerry Levine's paper \\\"A classification of differentiable knots\\\" (Annals 82 (1965) 15-50) determines (see proposition 6.2) the possible normal bundles in some range of codimensions in terms of maps in various exact sequences. ... The case n=11 and k=6 contains Haefliger's example; in fact there are exactly 5 possible normal bundles among all embeddings.\\\"\" Lean target (`sta…",
+   "source": "https://mathoverflow.net/questions/382047",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/274829",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ]
   }
  }
 }
