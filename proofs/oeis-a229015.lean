@@ -1469,552 +1469,103 @@ lemma wCount_eq_fast (k : Fin 5) (c1 : Fin (k.1 + 3)) :
   congr 1; funext acc code; dsimp only [inner]; split_ifs <;> simp
 
 lemma wcR (a b c d v : ℕ) (h : wCountRange a b c d = v := by decide +kernel) : wCountRange a b c d = v := h
-lemma wcF (a b v : ℕ) (h : wCountFast a b = v := by decide) : wCountFast a b = v := h
-
-def wCount_ok_1_0 := wcF 1 0 0
-def wCount_ok_1_1 := wcF 1 1 0
-def wCount_ok_1_2 := wcF 1 2 1
-def wCount_ok_2_0 := wcF 2 0 2
-def wCount_ok_2_1 := wcF 2 1 20
-def wCount_ok_2_2 := wcF 2 2 44
-def wCount_ok_2_3 := wcF 2 3 26
--- E extends a certified partial sum, normally by 64 entries.
-lemma E {k c a u : ℕ} (h : wCountRange k c 0 a = u) (v : ℕ) (b : ℕ := 64)
+-- E extends a certified partial sum, normally by 256 entries.
+lemma E {k c a u : ℕ} (h : wCountRange k c 0 a = u) (v : ℕ) (b : ℕ := 256)
     (p : wCountRange k c a b = v := by decide +kernel) :
     wCountRange k c 0 (a+b) = u+v := by
   rw [wCountRange_add, Nat.zero_add, h, p]
 
-def q30_0 := wcR 3 0 0 64 7
-def q30_1 := E q30_0 13
-def q30_2 := E q30_1 12
-def q30_3 := E q30_2 4 51
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_3_0 : wCountFast 3 0 = 36 := by
   rw [wCountFast_eq_range]
-  exact q30_3
+  exact wcR 3 0 0 243 36
 
-def q31_0 := wcR 3 1 0 64 45
-def q31_1 := E q31_0 63
-def q31_2 := E q31_1 59
-def q31_3 := E q31_2 31 51
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_3_1 : wCountFast 3 1 = 198 := by
   rw [wCountFast_eq_range]
-  exact q31_3
+  exact wcR 3 1 0 243 198
 
-def q32_0 := wcR 3 2 0 64 96
-def q32_1 := E q32_0 115
-def q32_2 := E q32_1 110
-def q32_3 := E q32_2 71 51
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_3_2 : wCountFast 3 2 = 392 := by
   rw [wCountFast_eq_range]
-  exact q32_3
+  exact wcR 3 2 0 243 392
 
-def q33_0 := wcR 3 3 0 64 85
-def q33_1 := E q33_0 93
-def q33_2 := E q33_1 91
-def q33_3 := E q33_2 65 51
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_3_3 : wCountFast 3 3 = 334 := by
   rw [wCountFast_eq_range]
-  exact q33_3
+  exact wcR 3 3 0 243 334
 
-def q34_0 := wcR 3 4 0 64 27
-def q34_1 := E q34_0 28
-def q34_2 := E q34_1 28
-def q34_3 := E q34_2 21 51
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_3_4 : wCountFast 3 4 = 104 := by
   rw [wCountFast_eq_range]
-  exact q34_3
+  exact wcR 3 4 0 243 104
 
-def q40_0 := wcR 4 0 0 64 0
-def q40_1 := E q40_0 5
-def q40_2 := E q40_1 3
-def q40_3 := E q40_2 5
-def q40_4 := E q40_3 8
-def q40_5 := E q40_4 3
-def q40_6 := E q40_5 5
-def q40_7 := E q40_6 5
-def q40_8 := E q40_7 5
-def q40_9 := E q40_8 5
-def q40_10 := E q40_9 3
-def q40_11 := E q40_10 8
-def q40_12 := E q40_11 5
-def q40_13 := E q40_12 3
-def q40_14 := E q40_13 5
-def q40_15 := E q40_14 0
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_4_0 : wCountFast 4 0 = 68 := by
   rw [wCountFast_eq_range]
-  exact q40_15
+  exact E (E (E (wcR 4 0 0 256 13) 21) 21) 13
 
-def q41_0 := wcR 4 1 0 64 4
-def q41_1 := E q41_0 32
-def q41_2 := E q41_1 20
-def q41_3 := E q41_2 25
-def q41_4 := E q41_3 42
-def q41_5 := E q41_4 16
-def q41_6 := E q41_5 28
-def q41_7 := E q41_6 27
-def q41_8 := E q41_7 27
-def q41_9 := E q41_8 28
-def q41_10 := E q41_9 16
-def q41_11 := E q41_10 42
-def q41_12 := E q41_11 25
-def q41_13 := E q41_12 20
-def q41_14 := E q41_13 32
-def q41_15 := E q41_14 4
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_4_1 : wCountFast 4 1 = 388 := by
   rw [wCountFast_eq_range]
-  exact q41_15
+  exact E (E (E (wcR 4 1 0 256 81) 113) 113) 81
 
-def q42_0 := wcR 4 2 0 64 16
-def q42_1 := E q42_0 78
-def q42_2 := E q42_1 50
-def q42_3 := E q42_2 51
-def q42_4 := E q42_3 88
-def q42_5 := E q42_4 34
-def q42_6 := E q42_5 63
-def q42_7 := E q42_6 58
-def q42_8 := E q42_7 58
-def q42_9 := E q42_8 63
-def q42_10 := E q42_9 34
-def q42_11 := E q42_10 88
-def q42_12 := E q42_11 51
-def q42_13 := E q42_12 50
-def q42_14 := E q42_13 78
-def q42_15 := E q42_14 16
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_4_2 : wCountFast 4 2 = 876 := by
   rw [wCountFast_eq_range]
-  exact q42_15
+  exact E (E (E (wcR 4 2 0 256 195) 243) 243) 195
 
-def q43_0 := wcR 4 3 0 64 24
-def q43_1 := E q43_0 92
-def q43_2 := E q43_1 60
-def q43_3 := E q43_2 53
-def q43_4 := E q43_3 92
-def q43_5 := E q43_4 36
-def q43_6 := E q43_5 71
-def q43_7 := E q43_6 62
-def q43_8 := E q43_7 62
-def q43_9 := E q43_8 71
-def q43_10 := E q43_9 36
-def q43_11 := E q43_10 92
-def q43_12 := E q43_11 53
-def q43_13 := E q43_12 60
-def q43_14 := E q43_13 92
-def q43_15 := E q43_14 24
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_4_3 : wCountFast 4 3 = 980 := by
   rw [wCountFast_eq_range]
-  exact q43_15
+  exact E (E (E (wcR 4 3 0 256 229) 261) 261) 229
 
-def q44_0 := wcR 4 4 0 64 16
-def q44_1 := E q44_0 53
-def q44_2 := E q44_1 35
-def q44_3 := E q44_2 28
-def q44_4 := E q44_3 48
-def q44_5 := E q44_4 19
-def q44_6 := E q44_5 40
-def q44_7 := E q44_6 33
-def q44_8 := E q44_7 33
-def q44_9 := E q44_8 40
-def q44_10 := E q44_9 19
-def q44_11 := E q44_10 48
-def q44_12 := E q44_11 28
-def q44_13 := E q44_12 35
-def q44_14 := E q44_13 53
-def q44_15 := E q44_14 16
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_4_4 : wCountFast 4 4 = 544 := by
   rw [wCountFast_eq_range]
-  exact q44_15
+  exact E (E (E (wcR 4 4 0 256 132) 140) 140) 132
 
-def q45_0 := wcR 4 5 0 64 4
-def q45_1 := E q45_0 12
-def q45_2 := E q45_1 8
-def q45_3 := E q45_2 6
-def q45_4 := E q45_3 10
-def q45_5 := E q45_4 4
-def q45_6 := E q45_5 9
-def q45_7 := E q45_6 7
-def q45_8 := E q45_7 7
-def q45_9 := E q45_8 9
-def q45_10 := E q45_9 4
-def q45_11 := E q45_10 10
-def q45_12 := E q45_11 6
-def q45_13 := E q45_12 8
-def q45_14 := E q45_13 12
-def q45_15 := E q45_14 4
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_4_5 : wCountFast 4 5 = 120 := by
   rw [wCountFast_eq_range]
-  exact q45_15
+  exact E (E (E (wcR 4 5 0 256 30) 30) 30) 30
 
-def q50_0 := wcR 5 0 0 64 0
-def q50_1 := E q50_0 0
-def q50_2 := E q50_1 0
-def q50_3 := E q50_2 2
-def q50_4 := E q50_3 1
-def q50_5 := E q50_4 0
-def q50_6 := E q50_5 1
-def q50_7 := E q50_6 0
-def q50_8 := E q50_7 1
-def q50_9 := E q50_8 0
-def q50_10 := E q50_9 1
-def q50_11 := E q50_10 2
-def q50_12 := E q50_11 0
-def q50_13 := E q50_12 0
-def q50_14 := E q50_13 1
-def q50_15 := E q50_14 1
-def q50_16 := E q50_15 0
-def q50_17 := E q50_16 1
-def q50_18 := E q50_17 0
-def q50_19 := E q50_18 0
-def q50_20 := E q50_19 1
-def q50_21 := E q50_20 1
-def q50_22 := E q50_21 1
-def q50_23 := E q50_22 1
-def q50_24 := E q50_23 0
-def q50_25 := E q50_24 1
-def q50_26 := E q50_25 1
-def q50_27 := E q50_26 2
-def q50_28 := E q50_27 0
-def q50_29 := E q50_28 0
-def q50_30 := E q50_29 1
-def q50_31 := E q50_30 0
-def q50_32 := E q50_31 1
-def q50_33 := E q50_32 0
-def q50_34 := E q50_33 1
-def q50_35 := E q50_34 0
-def q50_36 := E q50_35 0
-def q50_37 := E q50_36 3
-def q50_38 := E q50_37 0
-def q50_39 := E q50_38 0
-def q50_40 := E q50_39 1
-def q50_41 := E q50_40 0
-def q50_42 := E q50_41 1
-def q50_43 := E q50_42 0
-def q50_44 := E q50_43 1
-def q50_45 := E q50_44 2
-def q50_46 := E q50_45 0
-def q50_47 := E q50_46 0
-def q50_48 := E q50_47 0 53
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_5_0 : wCountFast 5 0 = 30 := by
   rw [wCountFast_eq_range]
-  exact q50_48
+  exact E (E (E (E (E (E (E (E (E (E (E (E (wcR 5 0 0 256 2) 2) 4) 2) 1) 4) 4) 1) 2) 3) 2) 3) 0 53
 
-def q51_0 := wcR 5 1 0 64 0
-def q51_1 := E q51_0 0
-def q51_2 := E q51_1 0
-def q51_3 := E q51_2 14
-def q51_4 := E q51_3 7
-def q51_5 := E q51_4 0
-def q51_6 := E q51_5 6
-def q51_7 := E q51_6 0
-def q51_8 := E q51_7 6
-def q51_9 := E q51_8 0
-def q51_10 := E q51_9 6
-def q51_11 := E q51_10 12
-def q51_12 := E q51_11 0
-def q51_13 := E q51_12 1
-def q51_14 := E q51_13 6
-def q51_15 := E q51_14 6
-def q51_16 := E q51_15 0
-def q51_17 := E q51_16 6
-def q51_18 := E q51_17 0
-def q51_19 := E q51_18 0
-def q51_20 := E q51_19 6
-def q51_21 := E q51_20 6
-def q51_22 := E q51_21 6
-def q51_23 := E q51_22 6
-def q51_24 := E q51_23 0
-def q51_25 := E q51_24 6
-def q51_26 := E q51_25 6
-def q51_27 := E q51_26 12
-def q51_28 := E q51_27 0
-def q51_29 := E q51_28 0
-def q51_30 := E q51_29 6
-def q51_31 := E q51_30 0
-def q51_32 := E q51_31 6
-def q51_33 := E q51_32 0
-def q51_34 := E q51_33 7
-def q51_35 := E q51_34 0
-def q51_36 := E q51_35 0
-def q51_37 := E q51_36 18
-def q51_38 := E q51_37 0
-def q51_39 := E q51_38 0
-def q51_40 := E q51_39 6
-def q51_41 := E q51_40 0
-def q51_42 := E q51_41 6
-def q51_43 := E q51_42 0
-def q51_44 := E q51_43 7
-def q51_45 := E q51_44 14
-def q51_46 := E q51_45 0
-def q51_47 := E q51_46 0
-def q51_48 := E q51_47 0 53
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_5_1 : wCountFast 5 1 = 188 := by
   rw [wCountFast_eq_range]
-  exact q51_48
+  exact E (E (E (E (E (E (E (E (E (E (E (E (wcR 5 1 0 256 14) 13) 24) 13) 6) 24) 24) 6) 13) 18) 12) 21) 0 53
 
-def q52_0 := wcR 5 2 0 64 0
-def q52_1 := E q52_0 0
-def q52_2 := E q52_1 0
-def q52_3 := E q52_2 40
-def q52_4 := E q52_3 20
-def q52_5 := E q52_4 0
-def q52_6 := E q52_5 15
-def q52_7 := E q52_6 0
-def q52_8 := E q52_7 15
-def q52_9 := E q52_8 0
-def q52_10 := E q52_9 15
-def q52_11 := E q52_10 30
-def q52_12 := E q52_11 0
-def q52_13 := E q52_12 5
-def q52_14 := E q52_13 15
-def q52_15 := E q52_14 15
-def q52_16 := E q52_15 0
-def q52_17 := E q52_16 15
-def q52_18 := E q52_17 0
-def q52_19 := E q52_18 0
-def q52_20 := E q52_19 15
-def q52_21 := E q52_20 15
-def q52_22 := E q52_21 15
-def q52_23 := E q52_22 15
-def q52_24 := E q52_23 0
-def q52_25 := E q52_24 15
-def q52_26 := E q52_25 15
-def q52_27 := E q52_26 30
-def q52_28 := E q52_27 0
-def q52_29 := E q52_28 0
-def q52_30 := E q52_29 15
-def q52_31 := E q52_30 0
-def q52_32 := E q52_31 15
-def q52_33 := E q52_32 0
-def q52_34 := E q52_33 20
-def q52_35 := E q52_34 0
-def q52_36 := E q52_35 0
-def q52_37 := E q52_36 45
-def q52_38 := E q52_37 0
-def q52_39 := E q52_38 0
-def q52_40 := E q52_39 15
-def q52_41 := E q52_40 0
-def q52_42 := E q52_41 15
-def q52_43 := E q52_42 0
-def q52_44 := E q52_43 20
-def q52_45 := E q52_44 40
-def q52_46 := E q52_45 0
-def q52_47 := E q52_46 0
-def q52_48 := E q52_47 0 53
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_5_2 : wCountFast 5 2 = 490 := by
   rw [wCountFast_eq_range]
-  exact q52_48
+  exact E (E (E (E (E (E (E (E (E (E (E (E (wcR 5 2 0 256 40) 35) 60) 35) 15) 60) 60) 15) 35) 45) 30) 60) 0 53
 
-def q53_0 := wcR 5 3 0 64 0
-def q53_1 := E q53_0 0
-def q53_2 := E q53_1 0
-def q53_3 := E q53_2 60
-def q53_4 := E q53_3 30
-def q53_5 := E q53_4 0
-def q53_6 := E q53_5 20
-def q53_7 := E q53_6 0
-def q53_8 := E q53_7 20
-def q53_9 := E q53_8 0
-def q53_10 := E q53_9 20
-def q53_11 := E q53_10 40
-def q53_12 := E q53_11 0
-def q53_13 := E q53_12 10
-def q53_14 := E q53_13 20
-def q53_15 := E q53_14 20
-def q53_16 := E q53_15 0
-def q53_17 := E q53_16 20
-def q53_18 := E q53_17 0
-def q53_19 := E q53_18 0
-def q53_20 := E q53_19 20
-def q53_21 := E q53_20 20
-def q53_22 := E q53_21 20
-def q53_23 := E q53_22 20
-def q53_24 := E q53_23 0
-def q53_25 := E q53_24 20
-def q53_26 := E q53_25 20
-def q53_27 := E q53_26 40
-def q53_28 := E q53_27 0
-def q53_29 := E q53_28 0
-def q53_30 := E q53_29 20
-def q53_31 := E q53_30 0
-def q53_32 := E q53_31 20
-def q53_33 := E q53_32 0
-def q53_34 := E q53_33 30
-def q53_35 := E q53_34 0
-def q53_36 := E q53_35 0
-def q53_37 := E q53_36 60
-def q53_38 := E q53_37 0
-def q53_39 := E q53_38 0
-def q53_40 := E q53_39 20
-def q53_41 := E q53_40 0
-def q53_42 := E q53_41 20
-def q53_43 := E q53_42 0
-def q53_44 := E q53_43 30
-def q53_45 := E q53_44 60
-def q53_46 := E q53_45 0
-def q53_47 := E q53_46 0
-def q53_48 := E q53_47 0 53
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_5_3 : wCountFast 5 3 = 680 := by
   rw [wCountFast_eq_range]
-  exact q53_48
+  exact E (E (E (E (E (E (E (E (E (E (E (E (wcR 5 3 0 256 60) 50) 80) 50) 20) 80) 80) 20) 50) 60) 40) 90) 0 53
 
-def q54_0 := wcR 5 4 0 64 0
-def q54_1 := E q54_0 0
-def q54_2 := E q54_1 0
-def q54_3 := E q54_2 50
-def q54_4 := E q54_3 25
-def q54_5 := E q54_4 0
-def q54_6 := E q54_5 15
-def q54_7 := E q54_6 0
-def q54_8 := E q54_7 15
-def q54_9 := E q54_8 0
-def q54_10 := E q54_9 15
-def q54_11 := E q54_10 30
-def q54_12 := E q54_11 0
-def q54_13 := E q54_12 10
-def q54_14 := E q54_13 15
-def q54_15 := E q54_14 15
-def q54_16 := E q54_15 0
-def q54_17 := E q54_16 15
-def q54_18 := E q54_17 0
-def q54_19 := E q54_18 0
-def q54_20 := E q54_19 15
-def q54_21 := E q54_20 15
-def q54_22 := E q54_21 15
-def q54_23 := E q54_22 15
-def q54_24 := E q54_23 0
-def q54_25 := E q54_24 15
-def q54_26 := E q54_25 15
-def q54_27 := E q54_26 30
-def q54_28 := E q54_27 0
-def q54_29 := E q54_28 0
-def q54_30 := E q54_29 15
-def q54_31 := E q54_30 0
-def q54_32 := E q54_31 15
-def q54_33 := E q54_32 0
-def q54_34 := E q54_33 25
-def q54_35 := E q54_34 0
-def q54_36 := E q54_35 0
-def q54_37 := E q54_36 45
-def q54_38 := E q54_37 0
-def q54_39 := E q54_38 0
-def q54_40 := E q54_39 15
-def q54_41 := E q54_40 0
-def q54_42 := E q54_41 15
-def q54_43 := E q54_42 0
-def q54_44 := E q54_43 25
-def q54_45 := E q54_44 50
-def q54_46 := E q54_45 0
-def q54_47 := E q54_46 0
-def q54_48 := E q54_47 0 53
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_5_4 : wCountFast 5 4 = 530 := by
   rw [wCountFast_eq_range]
-  exact q54_48
+  exact E (E (E (E (E (E (E (E (E (E (E (E (wcR 5 4 0 256 50) 40) 60) 40) 15) 60) 60) 15) 40) 45) 30) 75) 0 53
 
-def q55_0 := wcR 5 5 0 64 0
-def q55_1 := E q55_0 0
-def q55_2 := E q55_1 0
-def q55_3 := E q55_2 22
-def q55_4 := E q55_3 11
-def q55_5 := E q55_4 0
-def q55_6 := E q55_5 6
-def q55_7 := E q55_6 0
-def q55_8 := E q55_7 6
-def q55_9 := E q55_8 0
-def q55_10 := E q55_9 6
-def q55_11 := E q55_10 12
-def q55_12 := E q55_11 0
-def q55_13 := E q55_12 5
-def q55_14 := E q55_13 6
-def q55_15 := E q55_14 6
-def q55_16 := E q55_15 0
-def q55_17 := E q55_16 6
-def q55_18 := E q55_17 0
-def q55_19 := E q55_18 0
-def q55_20 := E q55_19 6
-def q55_21 := E q55_20 6
-def q55_22 := E q55_21 6
-def q55_23 := E q55_22 6
-def q55_24 := E q55_23 0
-def q55_25 := E q55_24 6
-def q55_26 := E q55_25 6
-def q55_27 := E q55_26 12
-def q55_28 := E q55_27 0
-def q55_29 := E q55_28 0
-def q55_30 := E q55_29 6
-def q55_31 := E q55_30 0
-def q55_32 := E q55_31 6
-def q55_33 := E q55_32 0
-def q55_34 := E q55_33 11
-def q55_35 := E q55_34 0
-def q55_36 := E q55_35 0
-def q55_37 := E q55_36 18
-def q55_38 := E q55_37 0
-def q55_39 := E q55_38 0
-def q55_40 := E q55_39 6
-def q55_41 := E q55_40 0
-def q55_42 := E q55_41 6
-def q55_43 := E q55_42 0
-def q55_44 := E q55_43 11
-def q55_45 := E q55_44 22
-def q55_46 := E q55_45 0
-def q55_47 := E q55_46 0
-def q55_48 := E q55_47 0 53
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_5_5 : wCountFast 5 5 = 220 := by
   rw [wCountFast_eq_range]
-  exact q55_48
+  exact E (E (E (E (E (E (E (E (E (E (E (E (wcR 5 5 0 256 22) 17) 24) 17) 6) 24) 24) 6) 17) 18) 12) 33) 0 53
 
-def q56_0 := wcR 5 6 0 64 0
-def q56_1 := E q56_0 0
-def q56_2 := E q56_1 0
-def q56_3 := E q56_2 4
-def q56_4 := E q56_3 2
-def q56_5 := E q56_4 0
-def q56_6 := E q56_5 1
-def q56_7 := E q56_6 0
-def q56_8 := E q56_7 1
-def q56_9 := E q56_8 0
-def q56_10 := E q56_9 1
-def q56_11 := E q56_10 2
-def q56_12 := E q56_11 0
-def q56_13 := E q56_12 1
-def q56_14 := E q56_13 1
-def q56_15 := E q56_14 1
-def q56_16 := E q56_15 0
-def q56_17 := E q56_16 1
-def q56_18 := E q56_17 0
-def q56_19 := E q56_18 0
-def q56_20 := E q56_19 1
-def q56_21 := E q56_20 1
-def q56_22 := E q56_21 1
-def q56_23 := E q56_22 1
-def q56_24 := E q56_23 0
-def q56_25 := E q56_24 1
-def q56_26 := E q56_25 1
-def q56_27 := E q56_26 2
-def q56_28 := E q56_27 0
-def q56_29 := E q56_28 0
-def q56_30 := E q56_29 1
-def q56_31 := E q56_30 0
-def q56_32 := E q56_31 1
-def q56_33 := E q56_32 0
-def q56_34 := E q56_33 2
-def q56_35 := E q56_34 0
-def q56_36 := E q56_35 0
-def q56_37 := E q56_36 3
-def q56_38 := E q56_37 0
-def q56_39 := E q56_38 0
-def q56_40 := E q56_39 1
-def q56_41 := E q56_40 0
-def q56_42 := E q56_41 1
-def q56_43 := E q56_42 0
-def q56_44 := E q56_43 2
-def q56_45 := E q56_44 4
-def q56_46 := E q56_45 0
-def q56_47 := E q56_46 0
-def q56_48 := E q56_47 0 53
+set_option maxHeartbeats 12000000 in
 lemma wCount_ok_5_6 : wCountFast 5 6 = 38 := by
   rw [wCountFast_eq_range]
-  exact q56_48
+  exact E (E (E (E (E (E (E (E (E (E (E (E (wcR 5 6 0 256 4) 3) 4) 3) 1) 4) 4) 1) 3) 3) 2) 6) 0 53
 
+set_option maxHeartbeats 1800000 in
 lemma wCount_eq (k : Fin 5) (c1 : Fin (k.1 + 3)) :
     (∑ yc : Fin ((k.1 + 1) ^ 5), if isSurj (k.1 + 1) (decYC (k.1 + 1) yc) then ∑ mask : Fin (2 ^ (k.1 + 2)),
       if popcount (k.1 + 2) mask.1 = c1.1 ∧
@@ -2023,15 +1574,8 @@ lemma wCount_eq (k : Fin 5) (c1 : Fin (k.1 + 3)) :
       then 1 else 0 else 0) = wVal (k.1 + 1) c1.1 := by
   rw [wCount_eq_fast]
   fin_cases k
-  · fin_cases c1
-    · exact wCount_ok_1_0
-    · exact wCount_ok_1_1
-    · exact wCount_ok_1_2
-  · fin_cases c1
-    · exact wCount_ok_2_0
-    · exact wCount_ok_2_1
-    · exact wCount_ok_2_2
-    · exact wCount_ok_2_3
+  · fin_cases c1 <;> decide +kernel
+  · fin_cases c1 <;> decide +kernel
   · fin_cases c1
     · exact wCount_ok_3_0
     · exact wCount_ok_3_1
@@ -2338,7 +1882,7 @@ lemma solution : type_of% @OMA.S_oeis_a229015.main := by
     · interval_cases n <;> simp [a_val_1, a_val_2, a_val_3, a_val_4, a_val_5, a_val_6, a_val_7, a_val_8, a_val_9, a_val_10, a_val_11, a_val_12, a_val_13, a_val_14, a_val_15, a_val_16]
     qify
     simp (disch := omega) only [a_poly_q, caS]
-    norm_num <;> ring
+    norm_num; ring
   refine ⟨?_, hrec⟩
   ext n
   have hexp : (1 - (X : PowerSeries ℚ)) ^ 6 = 1 - C 6 * X ^ 1 + C 15 * X ^ 2 - C 20 * X ^ 3 + C 15 * X ^ 4 - C 6 * X ^ 5 + X ^ 6 := by
