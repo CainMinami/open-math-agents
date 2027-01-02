@@ -1,101 +1,75 @@
 import FormalConjectures.ErdosProblems.«1034»
-import Mathlib.Combinatorics.SimpleGraph.DegreeSum
+
+-- Credit: @Asad-Iqbal407, proof written by Claude Opus 5.6 (first solve: @Genbox)
+-- Construction: Jie Ma and Quanyu Tang, On Erdős problem #1034 (2025).
+
+/-!
+Shorter proof of the upper bound of Ma and Tang, with the construction and the sizes of the accepted proof:
+an independent set joined to seven disjoint cliques.
+
+The graph is defined directly on `Fin n` from one function `k` that names the part of a vertex, so nothing has to
+be carried along an isomorphism, and only the sizes of the fibres of `k` are used.
+-/
 
 open Filter Finset SimpleGraph
 
-namespace N0
-
-abbrev V (a c : ℕ) := Fin a ⊕ Fin 7 × Fin c
-
-def G (a c : ℕ) : SimpleGraph (V a c) where
-  Adj u v := match u, v with
-    | .inl _, .inl _ => False
-    | .inr u, .inr v => u.1 = v.1 ∧ u.2 ≠ v.2
-    | _, _ => True
-  symm := ⟨by rintro (u | u) (v | v) <;> simp [eq_comm]⟩
-  loopless := ⟨by rintro (u | u) <;> simp⟩
-
-instance (a c : ℕ) : DecidableRel (G a c).Adj := by
-  rintro (u | u) (v | v) <;> dsimp [G] <;> infer_instance
-
-lemma L1 (a c : ℕ) (x : Fin a) : (G a c).degree (Sum.inl x) = 7 * c := by
-  have : (G a c).neighborFinset (Sum.inl x) = univ.map .inr := by
-    ext (y | y) <;> rw [mem_neighborFinset] <;> simp [G]
-  simp [degree, this]
-
-lemma L2 (a c : ℕ) (p : Fin 7 × Fin c) : (G a c).degree (Sum.inr p) = a + (c - 1) := by
-  have : (G a c).neighborFinset (Sum.inr p) =
-      univ.disjSum ((univ.erase p.2).map (Function.Embedding.sectR p.1 (Fin c))) := by
-    ext (y | ⟨j, y⟩) <;> rw [mem_neighborFinset] <;> simp [G] <;> aesop
-  simp [degree, this]
-
-lemma L4 (n b : ℕ) (h1 : 72 * b ≤ n) (h2 : n < 72 * b + 72) (hb : 1000 ≤ b) :
-    (n : ℝ) ^ 2 / 4 < #(G (n - 49 * b) (7 * b)).edgeFinset := by
-  have h : _ = 2 * #(G (n - 49 * b) (7 * b)).edgeFinset := sum_degrees_eq_twice_card_edges _
-  simp only [V, Fintype.sum_sum_type, L1, L2, sum_const, card_univ, Fintype.card_fin,
-    Fintype.card_prod, smul_eq_mul] at h
-  have hr := congrArg (Nat.cast : ℕ → ℝ) h
-  push_cast [Nat.cast_sub (by omega : 49 * b ≤ n), Nat.cast_sub (by omega : 1 ≤ 7 * b)] at hr
-  have h1R : (72 : ℝ) * b ≤ n := by exact_mod_cast h1
-  have h2R : (n : ℝ) < 72 * b + 72 := by exact_mod_cast h2
-  have hbR : (1000 : ℝ) ≤ b := by exact_mod_cast hb
-  nlinarith [mul_nonneg (sub_nonneg.2 h1R) (by linarith : (0 : ℝ) ≤ 124 * b - n),
-    mul_nonneg (by linarith : (0 : ℝ) ≤ b) (sub_nonneg.2 hbR)]
-
-lemma L5 {a c : ℕ} {T Y : Finset (V a c)} (hT : (G a c).IsNClique 3 T)
-    (hY : Erdos1034.JoinedToTwo (G a c) T Y) : Y.card ≤ a + c := by
-  obtain ⟨u, hu, v, hv, huv⟩ := one_lt_card.1 (by rw [hT.card_eq]; decide)
-  have h4 := hT.isClique hu hv huv
-  obtain ⟨p, hp⟩ : ∃ p, Sum.inr p ∈ T := by
-    rcases u with u | u <;> rcases v with v | v <;>
-      first | exact ⟨u, hu⟩ | exact ⟨v, hv⟩ | exact False.elim h4
-  have hb (q) (hq : Sum.inr q ∈ T) : q.1 = p.1 := by
-    rcases eq_or_ne q p with rfl | e
-    · rfl
-    · exact (hT.isClique hq hp (Sum.inr_injective.ne e)).1
-  have hS : Y ⊆ univ.disjSum (univ.map (Function.Embedding.sectR p.1 (Fin c))) := by
-    rintro (y | ⟨j, y⟩) hy
-    · simp
-    · suffices j = p.1 by simp [this]
-      obtain ⟨x, hx, z, hz, hxz, h1, h2⟩ := hY _ hy
-      rcases x with x | x
-      · rcases z with z | z
-        · exact False.elim (hT.isClique hx hz hxz)
-        · exact h2.1.trans (hb z hz)
-      · exact h1.1.trans (hb x hx)
-  exact (card_le_card hS).trans (by simp)
-
-end N0
-
-open N0 in
 theorem OMA.solution : type_of% @Erdos1034.erdos_1034.variants.upper_bound := by
-  intro ε hε
-  filter_upwards [eventually_ge_atTop 72000] with n hn
+  classical
+  refine fun ε hε => (eventually_ge_atTop 72000).mono fun n hn => ?_
   obtain ⟨b, h1, h2⟩ : ∃ b, 72 * b ≤ n ∧ n < 72 * b + 72 := ⟨n / 72, by omega, by omega⟩
-  have hc : Fintype.card (V (n - 49 * b) (7 * b)) = n := by
-    simp only [V, Fintype.card_sum, Fintype.card_prod, Fintype.card_fin]; omega
-  let e := Fintype.equivFinOfCardEq hc
-  refine ⟨(G _ _).comap e.symm, ?_, fun T hT Y hY => ?_⟩
-  · rw [Set.ncard_eq_toFinset_card']
-    exact (L4 n b h1 h2 (by omega)).trans_eq
-      (congrArg Nat.cast (Iso.comap e.symm (G (n - 49 * b) (7 * b))).card_edgeFinset_eq.symm)
-  · have ht : (G _ _).IsNClique 3 (T.map e.symm.toEmbedding) := by
-      refine ⟨?_, (card_map _).trans hT.card_eq⟩
-      intro x hx y hy hxy
-      obtain ⟨u, hu, rfl⟩ := mem_map.1 hx
-      obtain ⟨v, hv, rfl⟩ := mem_map.1 hy
-      exact hT.isClique hu hv (fun huv => hxy (congrArg e.symm huv))
-    have hy : Erdos1034.JoinedToTwo (G _ _) (T.map e.symm.toEmbedding)
-        (Y.map e.symm.toEmbedding) := by
-      intro y hy
-      obtain ⟨v, hv, rfl⟩ := mem_map.1 hy
-      obtain ⟨u, hu, w, hw, huw, hvu, hvw⟩ := hY v hv
-      exact ⟨e.symm u, mem_map.2 ⟨u, hu, rfl⟩, e.symm w, mem_map.2 ⟨w, hw, rfl⟩,
-        fun h => huw (e.symm.injective h), hvu, hvw⟩
-    have h3 := (card_map _).symm.trans_le (L5 ht hy)
-    have h4 : (Y.card : ℝ) + 42 * b ≤ n := by exact_mod_cast (by omega : Y.card + 42 * b ≤ n)
-    have h5 : Real.sqrt (5 / 2) ≤ 1.582 := by rw [Real.sqrt_le_iff]; norm_num
+  let e : Fin n ≃ Fin (n - 49 * b) ⊕ Fin 7 × Fin (7 * b) := Fintype.equivOfCardEq (by simp; omega)
+  let k i := Sum.elim (fun _ => none) (fun p => some p.1) (e i)
+  have C : #{i | k i = none} = n - 49 * b := by
+    rw [card_filter, ← e.symm.sum_comp]
+    simp [k, -sum_boole]
+  have B t : #{i | k i = some t} = 7 * b := by
+    rw [card_filter, ← e.symm.sum_comp]
+    simp [k, Fintype.sum_prod_type_right, -sum_boole]
+  let G : SimpleGraph (Fin n) := {
+    Adj i j := i ≠ j ∧ (k i = k j ↔ k i ≠ none ∧ k j ≠ none)
+    symm := ⟨fun i j h => ⟨h.1.symm, by rw [eq_comm, and_comm]; exact h.2⟩⟩
+    loopless := ⟨fun i h => h.1 rfl⟩ }
+  have A i j : G.Adj i j ↔ i ≠ j ∧ (k i = k j ↔ k i ≠ none ∧ k j ≠ none) := .rfl
+  have c := card_filter_add_card_filter_not (s := univ) fun i => k i = none
+  rw [C, card_univ, Fintype.card_fin] at c
+  refine ⟨G, ?_, fun T hT Y hY => ?_⟩
+  · have d u : G.degree u = if k u = none then 49 * b else n - 42 * b - 1 := by
+      rw [← card_neighborFinset_eq_degree, neighborFinset_eq_filter]
+      split_ifs with h
+      · rw [show univ.filter (G.Adj u) = univ.filter (¬k · = none) by ext; simp [A]; grind]
+        omega
+      · obtain ⟨t, h⟩ := Option.ne_none_iff_exists'.1 h
+        rw [show univ.filter (G.Adj u) = (univ.filter (k · = none) ∪ univ.filter (k · = some t)).erase u by ext; simp [A]; grind, card_erase_of_mem (by simp [h]), card_union_of_disjoint (disjoint_filter.2 (by simp +contextual)), C, B]
+        omega
+    have h := G.sum_degrees_eq_twice_card_edges
+    simp only [d, sum_ite, sum_const, C, smul_eq_mul] at h
+    rw [show #{i | ¬k i = none} = 49 * b by omega] at h
+    have h := congrArg (Nat.cast (R := ℝ)) h
+    push_cast [Nat.cast_sub (by omega : 49 * b ≤ n), Nat.cast_sub (by omega : 42 * b ≤ n), Nat.cast_sub (by omega : 1 ≤ n - 42 * b)] at h
+    rw [Set.ncard_eq_toFinset_card']
+    change _ < (#G.edgeFinset : ℝ)
+    have h1 : (72 : ℝ) * b ≤ n := by exact_mod_cast h1
+    have h2 : (n : ℝ) < 72 * b + 72 := by exact_mod_cast h2
+    have h3 : (72000 : ℝ) ≤ n := by exact_mod_cast hn
+    nlinarith [mul_nonneg (sub_nonneg.2 h1) (by linarith : (0 : ℝ) ≤ 124 * b - n), mul_nonneg b.cast_nonneg (by linarith : (0 : ℝ) ≤ b - 999)]
+  · obtain ⟨u, hu, v, hv, uv⟩ := one_lt_card.1 (by rw [hT.2]; decide)
+    have D {x y} (hx : x ∈ T) (hy : y ∈ T) (n : x ≠ y) := (hT.1 hx hy n).2
+    obtain ⟨p, hp, t, h⟩ : ∃ p ∈ T, ∃ t, k p = some t := by
+      have := D hu hv uv
+      simp only [← Option.ne_none_iff_exists']
+      grind
+    have := card_le_card (show Y ⊆ univ.filter (k · = none) ∪ univ.filter (k · = some t) from fun y hy => by
+      obtain ⟨u, hu, v, hv, uv, a, b⟩ := hY y hy
+      have := D hu hv uv
+      have := @D u p hu hp
+      have := @D v p hv hp
+      simp only [A] at a b
+      simp only [mem_union, mem_filter, mem_univ, true_and]
+      grind)
+    have := this.trans (card_union_le ..)
+    rw [C, B] at this
+    have h4 : (#Y : ℝ) + 42 * b ≤ n := by exact_mod_cast (by omega : #Y + 42 * b ≤ n)
+    have h5 : √(5 / 2 : ℝ) ≤ 1.582 := by rw [Real.sqrt_le_iff]; norm_num
     have h6 : (n : ℝ) < 72 * b + 72 := by exact_mod_cast h2
     have h7 : (72000 : ℝ) ≤ n := by exact_mod_cast hn
-    linarith [mul_nonneg (by linarith : (0 : ℝ) ≤ 2 - Real.sqrt (5 / 2) + ε - 0.418)
-      (Nat.cast_nonneg n : (0 : ℝ) ≤ n)]
+    nlinarith

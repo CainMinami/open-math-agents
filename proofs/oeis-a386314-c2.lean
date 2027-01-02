@@ -1,57 +1,55 @@
 import OMAStatements.S_oeis_a386314_c2
 import Mathlib
 
-open OMA.S_oeis_a386314_c2
+/-!
+Choose a first exponent by residues modulo nine. Increasing it by six
+preserves both conditions on the preimage and strictly increases it.
+-/
 
+open OMA.S_oeis_a386314_c2 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a386314_c2.main := by
   intro t ht
   constructor
-  · intro h3 n
-    have htpos : 0 < t := by omega
-    have hrs : t % 9 = 1 ∨ t % 9 = 2 ∨ t % 9 = 4 ∨
-        t % 9 = 5 ∨ t % 9 = 7 ∨ t % 9 = 8 := by omega
-    have hex : ∃ e : Nat, 0 < e ∧ (2^e*t) % 9 = 4 := by
-      rcases hrs with h | h | h | h | h | h
-      · exact ⟨2, by decide, by rw [Nat.mul_mod]; norm_num [h]⟩
-      · exact ⟨1, by decide, by rw [Nat.mul_mod]; norm_num [h]⟩
-      · exact ⟨6, by decide, by rw [Nat.mul_mod]; norm_num [h]⟩
-      · exact ⟨3, by decide, by rw [Nat.mul_mod]; norm_num [h]⟩
-      · exact ⟨4, by decide, by rw [Nat.mul_mod]; norm_num [h]⟩
-      · exact ⟨5, by decide, by rw [Nat.mul_mod]; norm_num [h]⟩
-    obtain ⟨e, he, hr⟩ := hex
-    have hpow (k : Nat) : 64^k % 9 = 1 := by
-      induction k with
-      | zero => decide
-      | succ k ih =>
-        rw [pow_succ, Nat.mul_mod, ih]
-    have hbound (k : Nat) : 3*k + 1 ≤ 64^k := by
-      induction k with
-      | zero => decide
-      | succ k ih =>
-        rw [pow_succ]
+  · intro h
+    have start : ∃ p, pre p t := by
+      have aux (e : ℕ) (he : 0 < e) (hr : 2^e*t % 9 = 4) (hv : 2^e*t % 2 = 0) :
+          ∃ p, pre p t := by
+        exact ⟨(2^e*t - 1) / 3, ⟨by omega, by omega⟩, e, he, by omega⟩
+      by_cases h1 : t % 9 = 2
+      · apply aux 1 (by decide) <;> norm_num
         omega
-    let m := 2^(e+6*(n+1))*t
-    have hm : m = (2^e*t)*64^(n+1) := by
-      dsimp [m]
-      rw [pow_add, pow_mul]
-      norm_num
-      ac_rfl
-    have hm9 : m % 9 = 4 := by
-      rw [hm, Nat.mul_mod, hr, hpow]
-    have hm2 : m % 2 = 0 := by
-      have hsucc : e+6*(n+1) = (e+6*(n+1)-1)+1 := by omega
-      dsimp [m]
-      rw [hsucc, pow_succ, Nat.mul_mod, Nat.mul_mod (2^(e+6*(n+1)-1)) 2 2]
-      simp
-    have hmge : 3*(n+1)+1 ≤ m := by
-      rw [hm]
-      have hpos : 0 < 2^e*t := Nat.mul_pos (by positivity) htpos
-      exact (hbound (n+1)).trans (Nat.le_mul_of_pos_left _ hpos)
-    refine ⟨m / 3, by omega, ⟨by omega, by omega⟩, e+6*(n+1), by omega, ?_⟩
-    change 3*(m/3)+1 = m
-    omega
-  · intro h h0
-    obtain ⟨p, _, _, e, _, he⟩ := h 0
-    have hz : (2^e*t) % 3 = 0 := by rw [Nat.mul_mod, h0]; simp
-    rw [← he] at hz
+      by_cases h2 : t % 9 = 1
+      · apply aux 2 (by decide) <;> norm_num <;> omega
+      by_cases h3 : t % 9 = 5
+      · apply aux 3 (by decide) <;> norm_num <;> omega
+      by_cases h4 : t % 9 = 7
+      · apply aux 4 (by decide) <;> norm_num <;> omega
+      by_cases h5 : t % 9 = 8
+      · apply aux 5 (by decide) <;> norm_num <;> omega
+      have h6 : t % 9 = 4 := by
+        have hmod : t % 9 % 3 ≠ 0 := by rwa [Nat.mod_mod_of_dvd _ (by decide : 3 ∣ 9)]
+        have hlt : t % 9 < 9 := Nat.mod_lt _ (by decide)
+        generalize t % 9 = r at hmod hlt h1 h2 h3 h4 h5 ⊢
+        omega
+      apply aux 6 (by decide)
+      · rw [Nat.mul_mod, h6]
+        decide
+      · norm_num
+        omega
+    intro n
+    induction n with
+    | zero =>
+      obtain ⟨p, hp⟩ := start
+      have ho := hp.1.1
+      exact ⟨p, by omega, hp⟩
+    | succ n ih =>
+      obtain ⟨p, hn, ⟨ho, hc⟩, e, he, hp⟩ := ih
+      refine ⟨64*p + 21, by omega, ⟨by omega, by omega⟩, e + 6, by omega, ?_⟩
+      rw [pow_add, mul_right_comm (2^e), ← hp]
+      ring
+  · intro h
+    obtain ⟨p, _, _, e, _, hp⟩ := h 0
+    intro hz
+    have hd := dvd_mul_of_dvd_right (Nat.dvd_of_mod_eq_zero hz) (2^e)
+    rw [← hp] at hd
     omega

@@ -1,83 +1,41 @@
 import OMAReductions.R_Erdos373_erdos_373_variants_maximal_solution_R1_H2_R3
+import Mathlib
 
 open scoped Nat
-open OMA.R_Erdos373_erdos_373_variants_maximal_solution_R1_H2_R3
 
-private abbrev prodFact (l : List ℕ) := (l.map Nat.factorial).prod
+private def rep : ℕ → ℕ → Bool
+  | 0, n => n == 1
+  | k+1, n => n == 1 || [2, 3, 4, 5, 6, 7, 8].any fun a => n % a ! == 0 && rep k (n / a !)
 
-private lemma extractFactor (l : List ℕ) (p : ℕ) (hp : p.Prime)
-    (hd : p ∣ prodFact l) :
-    ∃ a : ℕ, ∃ t : List ℕ, p ≤ a ∧ prodFact l = a ! * prodFact t := by
-  induction l with
-  | nil => exact (hp.not_dvd_one (by simpa [prodFact] using hd)).elim
-  | cons b l ih =>
-    change p ∣ b ! * prodFact l at hd
-    rcases hp.dvd_mul.mp hd with hb | hl
-    · exact ⟨b, l, hp.dvd_factorial.mp hb, rfl⟩
-    · obtain ⟨a, t, ha, he⟩ := ih hl
-      refine ⟨a, b :: t, ha, ?_⟩
-      change b ! * prodFact l = a ! * (b ! * prodFact t)
-      rw [he, mul_left_comm]
-
-private lemma excludeNine (l : List ℕ) (h : prodFact l = 9) : False := by
-  have hd : 3 ! ∣ prodFact l := prime_block l 3 (by decide) (by
-    change 3 ∣ prodFact l
-    rw [h]
-    decide)
-  rw [h] at hd
-  exact (by decide : ¬ 3 ! ∣ 9) hd
-
-private lemma exclude54 (l : List ℕ) (h : prodFact l = 54) : False := by
-  obtain ⟨a, t, ha, he⟩ := extractFactor l 3 (by decide) (by rw [h]; decide)
-  have hu : a < 4 := by
-    by_contra! hn
-    have hd := dvd_mul_of_dvd_left (Nat.factorial_dvd_factorial hn) (prodFact t)
-    rw [← he, h] at hd
-    exact (by decide : ¬ 4 ! ∣ 54) hd
-  have : a = 3 := by omega
-  rw [this, h, show 3 ! = 6 by decide] at he
-  exact excludeNine t (by omega)
+private lemma sound (l : List ℕ) (k : ℕ) (hk : l.length ≤ k) (h1 : ∀ b ∈ l, 1 < b)
+    (h : (l.map Nat.factorial).prod < 9 !) : rep k (l.map Nat.factorial).prod = true := by
+  induction l generalizing k with
+  | nil => cases k <;> rfl
+  | cons a l ih =>
+    obtain _ | k := k
+    · simp at hk
+    rw [List.forall_mem_cons] at h1
+    rw [List.map_cons, List.prod_cons] at h ⊢
+    have hp : 0 < (l.map Nat.factorial).prod :=
+      List.prod_pos (by simp [Nat.factorial_pos])
+    have ha : a < 9 := by
+      by_contra! h9
+      exact h.not_ge ((Nat.factorial_le h9).trans (Nat.le_mul_of_pos_right _ hp))
+    have := ih k (Nat.le_of_succ_le_succ hk) h1.2
+      ((Nat.le_mul_of_pos_left _ a.factorial_pos).trans_lt h)
+    rw [rep, Bool.or_eq_true, List.any_eq_true]
+    refine .inr ⟨a, by simp; omega, by simp [a.factorial_pos, this]⟩
 
 theorem OMA.solution : OMA.R_Erdos373_erdos_373_variants_maximal_solution_R1_H2_R3.H2 := by
-  intro l _
-  change prodFact l ≠ 600 ∧ prodFact l ≠ 6480 ∧ prodFact l ≠ 50400
-  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
-  · obtain ⟨a, t, ha, he⟩ := extractFactor l 5 (by decide) (by rw [h]; decide)
-    have hu : a < 6 := by
-      by_contra! hn
-      have hd := dvd_mul_of_dvd_left (Nat.factorial_dvd_factorial hn) (prodFact t)
-      rw [← he, h] at hd
-      exact (by decide : ¬ 6 ! ∣ 600) hd
-    rw [show a = 5 by omega, h, show 5 ! = 120 by decide] at he
-    have ht : prodFact t = 5 := by omega
-    have hd : 5 ! ∣ prodFact t := prime_block t 5 (by decide) (by
-      change 5 ∣ prodFact t
-      rw [ht])
-    rw [ht] at hd
-    exact (by decide : ¬ 5 ! ∣ 5) hd
-  · obtain ⟨a, t, ha, he⟩ := extractFactor l 5 (by decide) (by rw [h]; decide)
-    have hu : a < 7 := by
-      by_contra! hn
-      have hd := dvd_mul_of_dvd_left (Nat.factorial_dvd_factorial hn) (prodFact t)
-      rw [← he, h] at hd
-      exact (by decide : ¬ 7 ! ∣ 6480) hd
-    rw [h] at he
-    rcases show a = 5 ∨ a = 6 by omega with rfl | rfl
-    · rw [show 5 ! = 120 by decide] at he
-      exact exclude54 t (by omega)
-    · rw [show 6 ! = 720 by decide] at he
-      exact excludeNine t (by omega)
-  · obtain ⟨a, t, ha, he⟩ := extractFactor l 7 (by decide) (by rw [h]; decide)
-    have hu : a < 8 := by
-      by_contra! hn
-      have hd := dvd_mul_of_dvd_left (Nat.factorial_dvd_factorial hn) (prodFact t)
-      rw [← he, h] at hd
-      exact (by decide : ¬ 8 ! ∣ 50400) hd
-    rw [show a = 7 by omega, h, show 7 ! = 5040 by decide] at he
-    have ht : prodFact t = 10 := by omega
-    have hd : 5 ! ∣ prodFact t := prime_block t 5 (by decide) (by
-      change 5 ∣ prodFact t
-      rw [ht]
-      decide)
-    rw [ht] at hd
-    exact (by decide : ¬ 5 ! ∣ 10) hd
+  intro l h1
+  have H (e : (l.map Nat.factorial).prod < 2 ^ 16) :
+      rep 16 (l.map Nat.factorial).prod = true := by
+    refine sound l 16 ?_ h1 (e.trans (by decide))
+    have := List.pow_card_le_prod (l.map Nat.factorial) 2 (by
+      simp only [List.mem_map]
+      rintro _ ⟨b, hb, rfl⟩
+      exact Nat.factorial_le (h1 b hb))
+    rw [List.length_map] at this
+    exact ((Nat.pow_lt_pow_iff_right (by omega)).mp (this.trans_lt e)).le
+  refine ⟨fun e => ?_, fun e => ?_, fun e => ?_⟩ <;> rw [e] at H <;>
+    exact absurd (H (by decide)) (by decide +kernel)

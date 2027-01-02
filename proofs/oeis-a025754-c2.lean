@@ -1,176 +1,125 @@
 import OMAStatements.S_oeis_a025754_c2
 
-namespace OMA.P_oeis_a025754_c2
+open OMA.S_oeis_a025754_c2 PowerSeries Finset
 
-open OMA.S_oeis_a025754_c2 PowerSeries
+noncomputable def B : PowerSeries ℚ := PowerSeries.binomialSeries ℚ (1 / 9 : ℚ)
+noncomputable def G : PowerSeries ℚ := rescale (-81) B
+noncomputable def F0 : PowerSeries ℚ := C (1 / 9 : ℚ) * (C 10 - G)
 
-private noncomputable def a : ℕ → ℚ
-  | 0 => 1
-  | n + 1 => (81 : ℚ) ^ n * (ascPochhammer ℚ n).eval (8 / 9) / (n + 1).factorial
+lemma B_pow : ∀ n : ℕ, B ^ n = PowerSeries.binomialSeries ℚ (n / 9 : ℚ) := by
+  intro n
+  induction n with
+  | zero => simp [B]
+  | succ n ih =>
+    rw [pow_succ, ih, B, ← PowerSeries.binomialSeries_add]
+    congr 1
+    push_cast
+    ring
 
-private lemma a_rec (n : ℕ) (hn : 2 ≤ n) :
-    (n : ℚ) * a n + 9 * (-9 * (n : ℚ) + 10) * a (n - 1) = 0 := by
-  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  simp only [a, Nat.add_sub_cancel, ascPochhammer_succ_eval, Nat.factorial_succ, pow_succ]
+lemma G_pow : G ^ 9 = 1 - C 81 * X := by
+  rw [G, ← map_pow, B_pow]
+  norm_num
+  rw [show (1 : ℚ) = ((1 : ℕ) : ℚ) from rfl, PowerSeries.binomialSeries_nat, pow_one, map_add, map_one, rescale_X]
+  simp [map_neg]
+  ring
+
+lemma G_const : constantCoeff G = 1 := by
+  rw [← coeff_zero_eq_constantCoeff_apply, G, coeff_rescale, pow_zero, one_mul, B, PowerSeries.binomialSeries_coeff,
+    Ring.choose_zero_right, one_smul]
+
+lemma F0_eq : C 10 - C 9 * F0 = G := by
+  simp only [F0, ← mul_assoc, ← map_mul]
+  norm_num
+
+lemma F0_pat : IsPatalan9 F0 :=
+  ⟨by simp [F0, G_const]; norm_num, by rw [F0_eq, G_pow]⟩
+
+lemma ninth_unique {H K : PowerSeries ℚ} (hH : constantCoeff H = 1) (hK : constantCoeff K = 1)
+    (h : H ^ 9 = K ^ 9) : H = K := by
+  set S := ∑ i ∈ range 9, H ^ i * K ^ (8 - i)
+  have hS : S * (H - K) = 0 := by rw [geom_sum₂_mul, h, sub_self]
+  have hne : S ≠ 0 := by
+    intro z
+    have := congrArg constantCoeff z
+    simp [S, map_sum, map_mul, map_pow, hH, hK] at this
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hS).resolve_left hne)
+
+lemma unique {F : PowerSeries ℚ} (hF : IsPatalan9 F) : F = F0 := by
+  have hc : constantCoeff (C 10 - C 9 * F) = 1 := by simp [hF.1]; norm_num
+  have heq : C 10 - C 9 * F = G := ninth_unique hc G_const (hF.2.trans G_pow.symm)
+  have hmul : C 9 * F = C 10 - G := by rw [← heq]; ring
+  calc
+    F = C (1 / 9 : ℚ) * (C 9 * F) := by rw [← mul_assoc, ← map_mul]; norm_num
+    _ = F0 := by rw [hmul, F0]
+
+lemma asc_prod (m : ℕ) (x : ℚ) : (ascPochhammer ℚ m).eval x = ∏ i ∈ range m, (x + i) := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [ascPochhammer_succ_right, Polynomial.eval_mul, ih, prod_range_succ, Polynomial.eval_add,
+      Polynomial.eval_X, Polynomial.eval_natCast]
+
+lemma asc_neg (m : ℕ) :
+    (ascPochhammer ℚ m).eval ((1 / 9 : ℚ) - m) = (-1) ^ m * (ascPochhammer ℚ m).eval (8 / 9 : ℚ) := by
+  cases m with
+  | zero => simp
+  | succ m =>
+    rw [asc_prod, asc_prod]
+    have hterm : ∀ i ∈ range (m + 1), ((1 / 9 : ℚ) - ↑(m + 1) + i) =
+        -((8 / 9 : ℚ) + ↑(m - i)) := by
+      intro i hi
+      have hi' : i ≤ m := Nat.lt_succ_iff.mp (mem_range.mp hi)
+      push_cast
+      rw [Nat.cast_sub hi']
+      ring
+    rw [prod_congr rfl hterm, prod_neg, card_range]
+    congr 1
+    rw [← prod_range_reflect (fun i => (8 / 9 : ℚ) + i) (m + 1)]
+    refine prod_congr rfl fun x hx => ?_
+    have hx' : x ≤ m := Nat.lt_succ_iff.mp (mem_range.mp hx)
+    rw [show m + 1 - 1 - x = m - x by omega]
+
+
+lemma choose_eval (n : ℕ) :
+    Ring.choose (1 / 9 : ℚ) n =
+      (n.factorial : ℚ)⁻¹ * (ascPochhammer ℚ n).eval ((1 / 9 : ℚ) - n + 1) := by
+  rw [Ring.choose_eq_smul, smul_eq_mul, Polynomial.descPochhammer_smeval_eq_ascPochhammer,
+    Polynomial.ascPochhammer_smeval_eq_eval]
+
+lemma closed0 (n : ℕ) (hn : 1 ≤ n) :
+    coeff n F0 = 81 ^ (n - 1) * (ascPochhammer ℚ (n - 1)).eval (8 / 9 : ℚ) / n.factorial := by
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.pos_iff_ne_zero.mp hn)
+  have hG : coeff (m + 1) G = (-81) ^ (m + 1) * Ring.choose (1 / 9 : ℚ) (m + 1) := by
+    simp [G, B, coeff_rescale, PowerSeries.binomialSeries_coeff]
+  rw [F0, coeff_C_mul, map_sub, coeff_succ_C, zero_sub, hG, choose_eval, Nat.succ_sub_one]
+  rw [show (1 / 9 - (m + 1 : ℕ) + 1 : ℚ) = (1 / 9 : ℚ) - m by push_cast; ring]
+  rw [ascPochhammer_succ_right, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_X,
+    Polynomial.eval_natCast, asc_neg]
+  have h9 : (1 / 9 : ℚ) - m + m = 1 / 9 := by ring
+  rw [h9, show (-81 : ℚ) ^ (m + 1) = (-1) ^ (m + 1) * 81 ^ (m + 1) by
+    rw [show (-81 : ℚ) = -1 * 81 by norm_num, mul_pow]]
+  field_simp
+  ring_nf
+  rw [show m * 2 = 2 * m by ring, pow_mul, neg_one_sq, one_pow]
+  ring
+
+lemma rec0 (n : ℕ) (hn : 2 ≤ n) :
+    (n : ℚ) * coeff n F0 + 9 * (-9 * (n : ℚ) + 10) * coeff (n - 1) F0 = 0 := by
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
+  have h2 : 1 ≤ m + 2 := by omega
+  have h1 : 1 ≤ m + 1 := by omega
+  rw [show m + 2 - 1 = m + 1 by omega, closed0 (m + 2) h2, closed0 (m + 1) h1]
+  simp only [Nat.succ_sub_one]
+  have hp : (ascPochhammer ℚ (m + 1)).eval (8 / 9 : ℚ) =
+      (ascPochhammer ℚ m).eval (8 / 9 : ℚ) * ((8 / 9 : ℚ) + m) := by
+    rw [ascPochhammer_succ_right, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_X,
+      Polynomial.eval_natCast]
+  rw [hp, Nat.factorial_succ, Nat.factorial_succ]
   push_cast
   field_simp
   ring
 
-private lemma coeff_dX_mul_sub (P : PowerSeries ℚ) (n : ℕ) :
-    coeff n ((1 - C (81 : ℚ) * X) * d⁄dX ℚ P) =
-      ((n + 1 : ℕ) : ℚ) * coeff (n + 1) P - 81 * (n : ℚ) * coeff n P := by
-  rw [sub_mul, one_mul, map_sub, coeff_derivative]
-  congr 1
-  · push_cast; ring
-  · rw [mul_assoc, coeff_C_mul]
-    cases n with
-    | zero => simp
-    | succ m =>
-      rw [coeff_succ_X_mul, coeff_derivative]
-      push_cast
-      ring
-
-private lemma ode_of_isPatalan9 {F : PowerSeries ℚ} (hF : IsPatalan9 F) :
-    (1 - C (81 : ℚ) * X) * d⁄dX ℚ F = C (10 : ℚ) - C (9 : ℚ) * F := by
-  set G : PowerSeries ℚ := C (10 : ℚ) - C (9 : ℚ) * F
-  have hG9 : G ^ 9 = 1 - C (81 : ℚ) * X := hF.2
-  have hd : d⁄dX ℚ (G ^ 9) = d⁄dX ℚ (1 - C (81 : ℚ) * X) := congrArg (d⁄dX ℚ) hG9
-  have hd_lhs : d⁄dX ℚ (G ^ 9) = 9 * G ^ 8 * d⁄dX ℚ G := by
-    rw [derivative_pow]; norm_num
-  have hd_rhs : d⁄dX ℚ (1 - C (81 : ℚ) * X) = -C (81 : ℚ) := by
-    simp [map_sub, derivative_one, Derivation.leibniz, derivative_C, derivative_X]
-  rw [hd_lhs, hd_rhs] at hd
-  have hmul : G * (9 * G ^ 8 * d⁄dX ℚ G) = G * (-C (81 : ℚ)) := congrArg (G * ·) hd
-  have hG9' : G * (9 * G ^ 8 * d⁄dX ℚ G) = C (9 : ℚ) * G ^ 9 * d⁄dX ℚ G := by
-    have h9 : (9 : PowerSeries ℚ) = C (9 : ℚ) := (map_ofNat C 9).symm
-    rw [h9]; ring
-  rw [hG9', hG9] at hmul
-  have hdG : d⁄dX ℚ G = -C (9 : ℚ) * d⁄dX ℚ F := by
-    simp [G, map_sub, derivative_C, Derivation.leibniz]
-  rw [hdG] at hmul
-  have h81 : C (9 : ℚ) * (1 - C (81 : ℚ) * X) * (-C (9 : ℚ) * d⁄dX ℚ F) =
-      -C (81 : ℚ) * ((1 - C (81 : ℚ) * X) * d⁄dX ℚ F) := by
-    have : C (9 : ℚ) * C (9 : ℚ) = C (81 : ℚ) := by rw [← map_mul]; norm_num
-    linear_combination -((1 - C (81 : ℚ) * X) * d⁄dX ℚ F) * this
-  rw [h81, mul_comm G (-C (81 : ℚ))] at hmul
-  have hcancel : (-C (81 : ℚ)) * ((1 - C (81 : ℚ) * X) * d⁄dX ℚ F - G) = 0 := by
-    linear_combination hmul
-  ext n
-  have hn := congrArg (coeff n) hcancel
-  simp only [map_zero, neg_mul, map_neg, coeff_C_mul, neg_eq_zero] at hn
-  have h0 : coeff n ((1 - C (81 : ℚ) * X) * d⁄dX ℚ F - G) = 0 := by
-    rcases mul_eq_zero.mp hn with h81' | h
-    · norm_num at h81'
-    · exact h
-  rw [map_sub, sub_eq_zero] at h0
-  exact h0
-
-private lemma coeffs_of_isPatalan9 {F : PowerSeries ℚ} (hF : IsPatalan9 F) :
-    ∀ n : ℕ, coeff n F = a n := by
-  have hode := ode_of_isPatalan9 hF
-  intro n
-  induction n with
-  | zero =>
-    rw [coeff_zero_eq_constantCoeff, hF.1, a]
-  | succ n ih =>
-    have hn := congrArg (coeff n) hode
-    rw [coeff_dX_mul_sub, map_sub, coeff_C_mul] at hn
-    cases n with
-    | zero =>
-      simp only [Nat.cast_zero, zero_add, Nat.cast_one, one_mul, mul_zero, sub_zero,
-        coeff_zero_C, coeff_zero_eq_constantCoeff, hF.1, mul_one] at hn
-      have ha1 : a 1 = 1 := by simp [a]
-      rw [ha1]; linarith
-    | succ m =>
-      have hC : coeff (m + 1) (C (10 : ℚ)) = 0 := coeff_succ_C
-      rw [hC, zero_sub, ih] at hn
-      have hrec := a_rec (m + 2) (by omega)
-      have hsub : m + 2 - 1 = m + 1 := by omega
-      rw [hsub] at hrec
-      have hm2 : ((m + 2 : ℕ) : ℚ) ≠ 0 := by positivity
-      have hlin : ((m + 2 : ℕ) : ℚ) * (coeff (m + 2) F - a (m + 2)) = 0 := by
-        push_cast at hn hrec ⊢
-        linarith
-      exact sub_eq_zero.mp ((mul_eq_zero.mp hlin).resolve_left hm2)
-
-private lemma exists_isPatalan9 : IsPatalan9 (PowerSeries.mk a) := by
-  set F0 : PowerSeries ℚ := PowerSeries.mk a
-  have hconst : constantCoeff F0 = 1 := by simp [F0, a]
-  refine ⟨hconst, ?_⟩
-  have hode : (1 - C (81 : ℚ) * X) * d⁄dX ℚ F0 = C (10 : ℚ) - C (9 : ℚ) * F0 := by
-    ext n
-    rw [coeff_dX_mul_sub, map_sub, coeff_C_mul]
-    simp only [F0, coeff_mk]
-    cases n with
-    | zero =>
-      simp [a]; norm_num
-    | succ m =>
-      have hC : coeff (m + 1) (C (10 : ℚ)) = 0 := coeff_succ_C
-      rw [hC, zero_sub]
-      have hrec := a_rec (m + 2) (by omega)
-      have hsub : m + 2 - 1 = m + 1 := by omega
-      rw [hsub] at hrec
-      push_cast at hrec ⊢
-      linarith
-  set G0 : PowerSeries ℚ := C (10 : ℚ) - C (9 : ℚ) * F0
-  set H : PowerSeries ℚ := G0 ^ 9
-  have hH0 : coeff 0 H = 1 := by
-    rw [coeff_zero_eq_constantCoeff]
-    simp [H, G0, hconst]; norm_num
-  have hH_ode : (1 - C (81 : ℚ) * X) * d⁄dX ℚ H = -C (81 : ℚ) * H := by
-    have hdG0 : d⁄dX ℚ G0 = -C (9 : ℚ) * d⁄dX ℚ F0 := by
-      simp [G0, map_sub, derivative_C, Derivation.leibniz]
-    have hdH : d⁄dX ℚ H = C (9 : ℚ) * G0 ^ 8 * d⁄dX ℚ G0 := by
-      have h9 : (9 : PowerSeries ℚ) = C (9 : ℚ) := (map_ofNat C 9).symm
-      simp [H, derivative_pow, ← h9]; ring
-    rw [hdH, hdG0]
-    have h81 : C (9 : ℚ) * C (9 : ℚ) = C (81 : ℚ) := by rw [← map_mul]; norm_num
-    calc (1 - C (81 : ℚ) * X) * (C (9 : ℚ) * G0 ^ 8 * (-C (9 : ℚ) * d⁄dX ℚ F0))
-        = -(C (9 : ℚ) * C (9 : ℚ)) * G0 ^ 8 * ((1 - C (81 : ℚ) * X) * d⁄dX ℚ F0) := by ring
-      _ = -C (81 : ℚ) * G0 ^ 8 * G0 := by rw [h81, hode]
-      _ = -C (81 : ℚ) * H := by simp [H]; ring
-  have hH1 : coeff 1 H = -81 := by
-    have h0 := congrArg (coeff 0) hH_ode
-    rw [coeff_dX_mul_sub, neg_mul, map_neg, coeff_C_mul, hH0] at h0
-    norm_num at h0
-    linarith
-  have hH_ge2 : ∀ n : ℕ, 2 ≤ n → coeff n H = 0 := by
-    intro n hn
-    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
-    induction k with
-    | zero =>
-      have h1 := congrArg (coeff 1) hH_ode
-      rw [coeff_dX_mul_sub, neg_mul, map_neg, coeff_C_mul] at h1
-      norm_num at h1
-      linarith
-    | succ k ih =>
-      have hk := congrArg (coeff (k + 2)) hH_ode
-      rw [coeff_dX_mul_sub, neg_mul, map_neg, coeff_C_mul, ih (by omega)] at hk
-      simp only [mul_zero, sub_zero, neg_zero] at hk
-      have hpos : ((k + 2 + 1 : ℕ) : ℚ) ≠ 0 := by positivity
-      exact (mul_eq_zero.mp hk).resolve_left hpos
-  ext n
-  cases n with
-  | zero => simp [hH0]
-  | succ m =>
-    cases m with
-    | zero => simp [hH1]
-    | succ k =>
-      rw [hH_ge2 (k + 2) (by omega), map_sub, coeff_one]
-      simp
-
-theorem main : type_of% @OMA.S_oeis_a025754_c2.main := by
-  refine ⟨⟨PowerSeries.mk a, exists_isPatalan9, fun F hF => ?_⟩, fun F hF => ?_⟩
-  · ext n
-    rw [coeffs_of_isPatalan9 hF n, coeff_mk]
-  · refine ⟨fun n hn => ?_, fun n hn => ?_⟩
-    · rw [coeffs_of_isPatalan9 hF n, coeffs_of_isPatalan9 hF (n - 1)]
-      exact a_rec n hn
-    · rw [coeffs_of_isPatalan9 hF n]
-      obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
-      simp [a]
-
-end OMA.P_oeis_a025754_c2
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a025754_c2.main :=
-  OMA.P_oeis_a025754_c2.main
+theorem OMA.solution : type_of% @OMA.S_oeis_a025754_c2.main := by
+  refine ⟨⟨F0, F0_pat, fun F hF => unique hF⟩, fun F hF => ?_⟩
+  rw [unique hF]
+  exact ⟨fun n hn => rec0 n hn, fun n hn => closed0 n hn⟩
