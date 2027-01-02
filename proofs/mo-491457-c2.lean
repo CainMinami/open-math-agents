@@ -1,171 +1,179 @@
 import OMAStatements.S_mo_491457_c2
-import Mathlib
+import Mathlib.NumberTheory.SumTwoSquares
 
-namespace MO491457C2
 open OMA.S_mo_491457_c2
 
-theorem dvd_iff (z : GaussianInt) :
+private def g (a b : ℤ) : GaussianInt := ⟨a, b⟩
+
+private theorem gn (z : GaussianInt) : z.norm = z.re ^ 2 + z.im ^ 2 := by
+  change z.re * z.re - (-1) * z.im * z.im = _
+  ring
+
+private theorem gstar (z : GaussianInt) : star z = g z.re (-z.im) := by
+  cases z
+  rfl
+
+private theorem gprod (z : GaussianInt) : z * star z = g z.norm 0 := by
+  apply Zsqrtd.ext <;> simp [gstar, g, gn, Zsqrtd.re_mul, Zsqrtd.im_mul] <;> ring
+
+private theorem primary (z : GaussianInt) :
     (2 * (1 + Zsqrtd.sqrtd) : GaussianInt) ∣ z - 1 ↔
-      (4 : ℤ) ∣ z.re - 1 + z.im ∧ (4 : ℤ) ∣ z.im - z.re + 1 := by
-  have h2 : (2 * (1 + Zsqrtd.sqrtd) : GaussianInt) = ⟨2, 2⟩ := by ext <;> simp
-  rw [h2]
+      z.im % 2 = 0 ∧ (z.re + z.im) % 4 = 1 := by
+  have hmul (q : GaussianInt) :
+      (2 * (1 + Zsqrtd.sqrtd) : GaussianInt) * q =
+        g (2 * (q.re - q.im)) (2 * (q.re + q.im)) := by
+    apply Zsqrtd.ext <;> simp [g, Zsqrtd.re_mul, Zsqrtd.im_mul] <;> ring
+  have hsub : z - 1 = g (z.re - 1) z.im := by
+    apply Zsqrtd.ext <;> simp [g]
   constructor
-  · rintro ⟨⟨x, y⟩, hw⟩
-    have hr := congrArg Zsqrtd.re hw
-    have hi := congrArg Zsqrtd.im hw
-    simp at hr hi
-    exact ⟨⟨x, by linarith⟩, ⟨y, by linarith⟩⟩
-  · rintro ⟨⟨x, hx⟩, ⟨y, hy⟩⟩
-    refine ⟨⟨x, y⟩, ?_⟩
-    ext <;> simp <;> linarith
+  · rintro ⟨q, hq⟩
+    rw [hsub, hmul] at hq
+    have h₁ := congrArg Zsqrtd.re hq
+    have h₂ := congrArg Zsqrtd.im hq
+    change z.re - 1 = 2 * (q.re - q.im) at h₁
+    change z.im = 2 * (q.re + q.im) at h₂
+    omega
+  · rintro ⟨h₁, h₂⟩
+    refine ⟨g ((z.re + z.im - 1) / 4) ((z.im - z.re + 1) / 4), ?_⟩
+    rw [hsub, hmul]
+    apply Zsqrtd.ext <;> change _ = 2 * _ <;> dsimp [g] <;> omega
 
-theorem norm_eq (z : GaussianInt) : z.norm = z.re ^ 2 + z.im ^ 2 := by
-  rw [Zsqrtd.norm_def]; ring
+private theorem unit_norm (z : GaussianInt) : z.norm = 1 ↔ IsUnit z :=
+  Zsqrtd.norm_eq_one_iff' (by decide) z
 
-theorem sq_le_one {k : ℤ} (h : k ^ 2 ≤ 1) : k = 0 ∨ k = 1 ∨ k = -1 := by
-  have h1 : -1 ≤ k := by nlinarith
-  have h2 : k ≤ 1 := by nlinarith
+private theorem prime_g (p : ℕ) (hp : p.Prime) (z : GaussianInt) (hz : z.norm = p) :
+    Prime z := by
+  apply irreducible_iff_prime.mp
+  refine ⟨?_, ?_⟩
+  · intro hu
+    have h := (unit_norm z).mpr hu
+    have hp₂ := hp.two_le
+    omega
+  · intro a b hab
+    have hm : a.norm * b.norm = (p : ℤ) := by
+      rw [← Zsqrtd.norm_mul, ← hab, hz]
+    have hn : a.norm.natAbs * b.norm.natAbs = p := by
+      simpa [Int.natAbs_mul] using congrArg Int.natAbs hm
+    have hd : a.norm.natAbs ∣ p := ⟨_, hn.symm⟩
+    have ha : 0 ≤ a.norm := by rw [gn]; positivity
+    have hb : 0 ≤ b.norm := by rw [gn]; positivity
+    rcases (Nat.dvd_prime hp).mp hd with h | h
+    · exact Or.inl ((unit_norm a).mp (by omega))
+    · have hb₁ : b.norm.natAbs = 1 := by
+        rw [h] at hn
+        exact Nat.eq_of_mul_eq_mul_left hp.pos (hn.trans (Nat.mul_one p).symm)
+      exact Or.inr ((unit_norm b).mp (by omega))
+
+private theorem star_selected {p : ℕ} {z : GaussianInt} (hz : z ∈ selected p) :
+    star z ∈ selected p := by
+  change z.norm = p ∧ _ at hz
+  change (star z).norm = p ∧ _
+  rw [primary] at hz ⊢
+  rw [gn] at hz ⊢
+  rw [gstar]
+  dsimp [g]
+  refine ⟨by nlinarith [hz.1], ?_⟩
   omega
 
-/-- Uniqueness of the representation of a prime as a sum of two squares, up to signs and order. -/
-theorem rep (p a b c d : ℤ) (hp : Prime p) (h1 : a ^ 2 + b ^ 2 = p) (h2 : c ^ 2 + d ^ 2 = p) :
-    (c = a ∧ d = b) ∨ (c = -a ∧ d = -b) ∨ (c = -b ∧ d = a) ∨ (c = b ∧ d = -a) ∨
-    (c = a ∧ d = -b) ∨ (c = -a ∧ d = b) ∨ (c = b ∧ d = a) ∨ (c = -b ∧ d = -a) := by
-  have hp0 : p ≠ 0 := hp.ne_zero
-  have hdiv : p ∣ (a * d - b * c) * (a * d + b * c) :=
-    ⟨d ^ 2 - b ^ 2, by linear_combination d ^ 2 * h1 - b ^ 2 * h2⟩
-  rcases hp.dvd_or_dvd hdiv with ⟨k, hk⟩ | ⟨k, hk⟩
-  · have hid : (a * c + b * d) ^ 2 + (a * d - b * c) ^ 2 = p ^ 2 := by
-      linear_combination (c ^ 2 + d ^ 2) * h1 + p * h2
-    have hk2 : k ^ 2 ≤ 1 := by
-      have h0 : (p * k) ^ 2 ≤ p ^ 2 := by rw [← hk]; nlinarith [sq_nonneg (a * c + b * d)]
-      have : p ^ 2 * k ^ 2 ≤ p ^ 2 * 1 := by nlinarith
-      exact le_of_mul_le_mul_left this (by positivity)
-    rcases sq_le_one hk2 with rfl | rfl | rfl
-    · have hs : (a * c + b * d) ^ 2 = p ^ 2 := by rw [mul_zero] at hk; nlinarith
-      rcases sq_eq_sq_iff_eq_or_eq_neg.mp hs with hs | hs
-      · have hc : c * p = a * p := by linear_combination a * hs - b * hk - c * h1
-        have hd : d * p = b * p := by linear_combination b * hs + a * hk - d * h1
-        left; exact ⟨mul_right_cancel₀ hp0 hc, mul_right_cancel₀ hp0 hd⟩
-      · have hc : c * p = -a * p := by linear_combination a * hs - b * hk - c * h1
-        have hd : d * p = -b * p := by linear_combination b * hs + a * hk - d * h1
-        right; left; exact ⟨mul_right_cancel₀ hp0 hc, mul_right_cancel₀ hp0 hd⟩
-    · have hs : a * c + b * d = 0 := by
-        have : (a * c + b * d) ^ 2 = 0 := by rw [mul_one] at hk; nlinarith
-        exact pow_eq_zero_iff (n := 2) (by norm_num) |>.mp this
-      have hd : d * p = a * p := by linear_combination b * hs + a * hk - d * h1
-      have hc : c * p = -b * p := by linear_combination a * hs - b * hk - c * h1
-      right; right; left; exact ⟨mul_right_cancel₀ hp0 hc, mul_right_cancel₀ hp0 hd⟩
-    · have hs : a * c + b * d = 0 := by
-        have : (a * c + b * d) ^ 2 = 0 := by nlinarith
-        exact pow_eq_zero_iff (n := 2) (by norm_num) |>.mp this
-      have hd : d * p = -a * p := by linear_combination b * hs + a * hk - d * h1
-      have hc : c * p = b * p := by linear_combination a * hs - b * hk - c * h1
-      right; right; right; left; exact ⟨mul_right_cancel₀ hp0 hc, mul_right_cancel₀ hp0 hd⟩
-  · have hid : (a * c - b * d) ^ 2 + (a * d + b * c) ^ 2 = p ^ 2 := by
-      linear_combination (c ^ 2 + d ^ 2) * h1 + p * h2
-    have hk2 : k ^ 2 ≤ 1 := by
-      have h0 : (p * k) ^ 2 ≤ p ^ 2 := by rw [← hk]; nlinarith [sq_nonneg (a * c - b * d)]
-      have : p ^ 2 * k ^ 2 ≤ p ^ 2 * 1 := by nlinarith
-      exact le_of_mul_le_mul_left this (by positivity)
-    rcases sq_le_one hk2 with rfl | rfl | rfl
-    · have hs : (a * c - b * d) ^ 2 = p ^ 2 := by rw [mul_zero] at hk; nlinarith
-      rcases sq_eq_sq_iff_eq_or_eq_neg.mp hs with hs | hs
-      · have hc : c * p = a * p := by linear_combination a * hs + b * hk - c * h1
-        have hd : d * p = -b * p := by linear_combination a * hk - b * hs - d * h1
-        right; right; right; right; left
-        exact ⟨mul_right_cancel₀ hp0 hc, mul_right_cancel₀ hp0 hd⟩
-      · have hc : c * p = -a * p := by linear_combination a * hs + b * hk - c * h1
-        have hd : d * p = b * p := by linear_combination a * hk - b * hs - d * h1
-        right; right; right; right; right; left
-        exact ⟨mul_right_cancel₀ hp0 hc, mul_right_cancel₀ hp0 hd⟩
-    · have hs : a * c - b * d = 0 := by
-        have : (a * c - b * d) ^ 2 = 0 := by rw [mul_one] at hk; nlinarith
-        exact pow_eq_zero_iff (n := 2) (by norm_num) |>.mp this
-      have hd : d * p = a * p := by linear_combination a * hk - b * hs - d * h1
-      have hc : c * p = b * p := by linear_combination a * hs + b * hk - c * h1
-      right; right; right; right; right; right; left
-      exact ⟨mul_right_cancel₀ hp0 hc, mul_right_cancel₀ hp0 hd⟩
-    · have hs : a * c - b * d = 0 := by
-        have : (a * c - b * d) ^ 2 = 0 := by nlinarith
-        exact pow_eq_zero_iff (n := 2) (by norm_num) |>.mp this
-      have hd : d * p = -a * p := by linear_combination a * hk - b * hs - d * h1
-      have hc : c * p = -b * p := by linear_combination a * hs + b * hk - c * h1
-      right; right; right; right; right; right; right
-      exact ⟨mul_right_cancel₀ hp0 hc, mul_right_cancel₀ hp0 hd⟩
-
-end MO491457C2
+private theorem selected_dvd_eq {p : ℕ} {z w : GaussianInt}
+    (hz : z ∈ selected p) (hw : w ∈ selected p) (hd : z ∣ w) (hp : p.Prime) :
+    w = z := by
+  obtain ⟨q, hq⟩ := hd
+  have hz₁ : z.norm = p := hz.1
+  have hw₁ : w.norm = p := hw.1
+  rw [hq, Zsqrtd.norm_mul, hz₁] at hw₁
+  have hp₁ : (p : ℤ) ≠ 0 := by exact_mod_cast hp.ne_zero
+  have hqn : q.norm = 1 := by
+    apply mul_left_cancel₀ hp₁
+    simpa using hw₁
+  let d : GaussianInt := 2 * (1 + Zsqrtd.sqrtd)
+  have hzd : d ∣ z - 1 := hz.2
+  have hwd : d ∣ w - 1 := hw.2
+  have hqd : d ∣ q - 1 := by
+    have h := dvd_sub hwd (dvd_mul_of_dvd_left hzd q)
+    convert h using 1
+    rw [hq]
+    ring
+  have hqp := (primary q).mp hqd
+  rw [gn] at hqn
+  have hqr : q.re ^ 2 ≤ 1 := by nlinarith [sq_nonneg q.im]
+  have hqi : q.im ^ 2 ≤ 1 := by nlinarith [sq_nonneg q.re]
+  have hsmall (x : ℤ) (hx : x ^ 2 ≤ 1) : -1 ≤ x ∧ x ≤ 1 := by
+    constructor <;> by_contra! h
+    · have hh : x ≤ -2 := by omega
+      nlinarith [sq_nonneg (x + 2)]
+    · have hh : 2 ≤ x := by omega
+      nlinarith [sq_nonneg (x - 2)]
+  have hr := hsmall q.re hqr
+  have hi := hsmall q.im hqi
+  have hq₁ : q = 1 := by
+    apply Zsqrtd.ext
+    · change q.re = 1
+      omega
+    · change q.im = 0
+      omega
+  simpa [hq₁] using hq
 
 theorem OMA.solution : type_of% @OMA.S_mo_491457_c2.main := by
   intro p hp hp4
-  have hf : Fact p.Prime := ⟨hp⟩
-  obtain ⟨a, b, hab⟩ := Nat.Prime.sq_add_sq (p := p) (by omega)
-  have hpZ : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp
-  have habZ : (a : ℤ) ^ 2 + (b : ℤ) ^ 2 = p := by exact_mod_cast hab
-  -- an odd c and an even d with c² + d² = p and 4 ∣ c - 1 + d
-  obtain ⟨c, d, hcd, hc, hd, h4⟩ : ∃ c d : ℤ, c ^ 2 + d ^ 2 = p ∧ c % 2 = 1 ∧ d % 2 = 0 ∧
-      4 ∣ c - 1 + d := by
-    have key : ∀ x y : ℤ, x ^ 2 + y ^ 2 = p → x % 2 = 1 → y % 2 = 0 →
-        ∃ c d : ℤ, c ^ 2 + d ^ 2 = p ∧ c % 2 = 1 ∧ d % 2 = 0 ∧ 4 ∣ c - 1 + d := by
-      intro x y hxy hx hy
-      by_cases h : (4 : ℤ) ∣ x - 1 + y
-      · exact ⟨x, y, hxy, hx, hy, h⟩
-      · refine ⟨-x, y, by rw [neg_sq]; exact hxy, by omega, hy, by omega⟩
-    have hpar : ((a : ℤ) % 2 = 1 ∧ (b : ℤ) % 2 = 0) ∨ ((b : ℤ) % 2 = 1 ∧ (a : ℤ) % 2 = 0) := by
-      have hp' : (p : ℤ) % 4 = 1 := by exact_mod_cast hp4
-      rcases Int.emod_two_eq_zero_or_one (a : ℤ) with ha | ha <;>
-        rcases Int.emod_two_eq_zero_or_one (b : ℤ) with hb | hb
-      · exfalso
-        obtain ⟨u, hu⟩ : (2 : ℤ) ∣ a := Int.dvd_of_emod_eq_zero ha
-        obtain ⟨v, hv⟩ : (2 : ℤ) ∣ b := Int.dvd_of_emod_eq_zero hb
-        have hw : (p : ℤ) = 4 * (u ^ 2 + v ^ 2) := by rw [← habZ, hu, hv]; ring
-        generalize u ^ 2 + v ^ 2 = w at hw
-        omega
-      · right; exact ⟨hb, ha⟩
-      · left; exact ⟨ha, hb⟩
-      · exfalso
-        have hu : (a : ℤ) = 2 * ((a : ℤ) / 2) + 1 := by omega
-        have hv : (b : ℤ) = 2 * ((b : ℤ) / 2) + 1 := by omega
-        rw [hu, hv] at habZ
-        ring_nf at habZ
-        omega
-    rcases hpar with ⟨ha, hb⟩ | ⟨hb, ha⟩
-    · exact key a b habZ ha hb
-    · exact key b a (by linarith) hb ha
-  have hd0 : d ≠ 0 := by
-    rintro rfl
-    have h1 : c.natAbs * c.natAbs = p := by
-      have : ((c.natAbs : ℤ)) ^ 2 = p := by rw [Int.natAbs_sq]; linarith
-      have : ((c.natAbs * c.natAbs : ℕ) : ℤ) = p := by
-        push_cast; rw [abs_mul_abs_self]; nlinarith
-      exact_mod_cast this
-    have hp2 := hp
-    rw [← h1] at hp2
-    rcases Nat.prime_mul_iff.mp hp2 with ⟨_, h⟩ | ⟨_, h⟩ <;>
-      · rw [h] at h1; rw [← h1] at hp; exact Nat.not_prime_one hp
-  refine ⟨⟨c, d⟩, ?_, ?_, ?_⟩
+  have hs : ∃ a b : ℕ, a ^ 2 + b ^ 2 = p := by
+    have hn : p % 4 ≠ 3 := by omega
+    letI : Fact p.Prime := ⟨hp⟩
+    exact Nat.Prime.sq_add_sq hn
+  obtain ⟨a, b, hab⟩ := hs
+  have hpar (n : ℕ) : n ^ 2 % 4 = n % 2 := by
+    have h : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by omega
+    rw [pow_two, Nat.mul_mod n n 4]
+    rcases h with h | h | h | h <;> rw [h] <;> omega
+  have hab4 := congrArg (fun n : ℕ => n % 4) hab
+  change (a ^ 2 + b ^ 2) % 4 = p % 4 at hab4
+  rw [Nat.add_mod, hpar, hpar, hp4] at hab4
+  have hchoose (a b : ℕ) (hab : a ^ 2 + b ^ 2 = p)
+      (ha : a % 2 = 1) (hb : b % 2 = 0) : ∃ z, z ∈ selected p := by
+    have habz : (a : ℤ) ^ 2 + (b : ℤ) ^ 2 = p := by exact_mod_cast hab
+    have ha' : (a : ℤ) % 2 = 1 := by exact_mod_cast ha
+    have hb' : (b : ℤ) % 2 = 0 := by exact_mod_cast hb
+    by_cases h : ((a : ℤ) + b) % 4 = 1
+    · refine ⟨g a b, ?_⟩
+      exact ⟨by simpa [gn, g] using habz, (primary _).mpr ⟨hb', h⟩⟩
+    · refine ⟨g (-(a : ℤ)) (-(b : ℤ)), ?_⟩
+      refine ⟨by simpa [gn, g] using habz, (primary _).mpr ?_⟩
+      dsimp [g]
+      omega
+  obtain ⟨z, hz⟩ : ∃ z, z ∈ selected p := by
+    by_cases ha : a % 2 = 1
+    · exact hchoose a b hab ha (by omega)
+    · exact hchoose b a (by rwa [add_comm]) (by omega) (by omega)
+  have hzstar := star_selected hz
+  have hzp := prime_g p hp z hz.1
+  refine ⟨z, ?_, ?_, ?_⟩
   · intro h
-    have := congrArg Zsqrtd.im h
-    simp at this
-    omega
-  · ext z
-    simp only [OMA.S_mo_491457_c2.selected, Set.mem_ofPred_eq, Set.mem_insert_iff, Set.mem_singleton_iff,
-      MO491457C2.dvd_iff, MO491457C2.norm_eq]
+    have hi := congrArg Zsqrtd.im h
+    rw [gstar] at hi
+    change z.im = -z.im at hi
+    have hz₁ : z.norm = p := hz.1
+    rw [gn, show z.im = 0 by omega] at hz₁
+    have hsquare : z.re.natAbs * z.re.natAbs = p := by
+      have hh : z.re * z.re = (p : ℤ) := by nlinarith
+      simpa [Int.natAbs_mul] using congrArg Int.natAbs hh
+    rcases (Nat.dvd_prime hp).mp ⟨_, hsquare.symm⟩ with h₁ | h₁
+    · rw [h₁] at hsquare
+      have := hp.two_le
+      omega
+    · rw [h₁] at hsquare
+      nlinarith [hp.two_le]
+  · ext w
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
     constructor
-    · rintro ⟨hn, h1, h2⟩
-      rcases MO491457C2.rep p c d z.re z.im hpZ hcd hn with
-        ⟨e1, e2⟩ | ⟨e1, e2⟩ | ⟨e1, e2⟩ | ⟨e1, e2⟩ | ⟨e1, e2⟩ | ⟨e1, e2⟩ | ⟨e1, e2⟩ | ⟨e1, e2⟩
-      · left; ext <;> simp [e1, e2]
-      · exfalso; rw [e1, e2] at h1 h2; omega
-      · exfalso; rw [e1, e2] at h1 h2; omega
-      · exfalso; rw [e1, e2] at h1 h2; omega
-      · right; ext <;> simp [e1, e2]
-      · exfalso; rw [e1, e2] at h1 h2; omega
-      · exfalso; rw [e1, e2] at h1 h2; omega
-      · exfalso; rw [e1, e2] at h1 h2; omega
+    · intro hw
+      have hmul : w * star w = z * star z := by rw [gprod, gprod, hw.1, hz.1]
+      have hd : z ∣ w * star w := ⟨star z, hmul⟩
+      rcases hzp.dvd_mul.mp hd with h | h
+      · exact Or.inl (selected_dvd_eq hz hw h hp)
+      · have he := selected_dvd_eq hz (star_selected hw) h hp
+        exact Or.inr (by rw [← he, star_star])
     · rintro (rfl | rfl)
-      · simp only
-        refine ⟨hcd, h4, by omega⟩
-      · simp only [Zsqrtd.re_star, Zsqrtd.im_star]
-        refine ⟨by rw [neg_sq]; exact hcd, by omega, by omega⟩
-  · rw [← Zsqrtd.norm_conj (⟨c, d⟩ - 1 : GaussianInt), star_sub, star_one]
+      · exact hz
+      · exact hzstar
+  · rw [gn, gn, gstar]
+    simp [g, Zsqrtd.re_sub, Zsqrtd.im_sub]
