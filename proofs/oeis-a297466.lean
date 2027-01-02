@@ -167,53 +167,45 @@ lemma inv (j : ℕ) :
     have hD1 : D (3 * j + 1) = 30 * j + 15 + del j := by
       unfold D; rw [del1]; omega
     have hdcases : del j = 0 ∨ del j = 1 ∨ del j = 2 := by omega
-    rcases hdcases with h0 | h0 | h0
-    · -- D j = 10 j + 7: the new numbers are 10 j + 4, 5, 6
-      obtain ⟨U', hst', hU'⟩ := gen_step (3 * j) (10 * j + 3) (10 * j + 7)
-        (10 * j + 4) (10 * j + 5) (10 * j + 6) _ _ _ _ U hst hU (by omega) (by omega) (by omega)
-        h4 (fun h => by have := only _ (by omega) (by omega) h; omega)
-        (fun h => by have := only _ (by omega) (by omega) h; omega)
-        low (fun k h1 h2 => by omega) (fun k h1 h2 => by omega)
-        (by rw [hD1]; omega) (by omega) (by omega)
-        (fun k h1 h2 => by
-          rcases Nat.lt_or_ge k (10 * j + 7) with h | h
-          · omega
-          · right; right; right
-            rw [show k = D j by omega]; exact hDmem)
-      refine ⟨_, _, U', ?_, Or.inl rfl, Or.inl rfl, hU'⟩
-      rw [hst']; congr 4; omega
-    · -- D j = 10 j + 6: the new numbers are 10 j + 4, 5, 7
-      obtain ⟨U', hst', hU'⟩ := gen_step (3 * j) (10 * j + 3) (10 * j + 7)
-        (10 * j + 4) (10 * j + 5) (10 * j + 7) _ _ _ _ U hst hU (by omega) (by omega) (by omega)
-        h4 (fun h => by have := only _ (by omega) (by omega) h; omega)
-        (fun h => by have := only _ (by omega) (by omega) h; omega)
-        low (fun k h1 h2 => by omega)
-        (fun k h1 h2 => by rw [show k = D j by omega]; exact hDmem)
-        (by rw [hD1]; omega) (by omega) (by omega)
-        (fun k h1 h2 => by
-          rcases Nat.lt_trichotomy k (10 * j + 6) with h | h | h
-          · omega
-          · right; right; right
-            rw [show k = D j by omega]; exact hDmem
-          · omega)
-      refine ⟨_, _, U', ?_, Or.inl rfl, Or.inr rfl, hU'⟩
-      rw [hst']; congr 4; omega
-    · -- D j = 10 j + 5: the new numbers are 10 j + 4, 6, 7
-      obtain ⟨U', hst', hU'⟩ := gen_step (3 * j) (10 * j + 3) (10 * j + 7)
-        (10 * j + 4) (10 * j + 6) (10 * j + 7) _ _ _ _ U hst hU (by omega) (by omega) (by omega)
-        h4 (fun h => by have := only _ (by omega) (by omega) h; omega)
-        (fun h => by have := only _ (by omega) (by omega) h; omega)
-        low (fun k h1 h2 => by rw [show k = D j by omega]; exact hDmem)
-        (fun k h1 h2 => by omega)
-        (by rw [hD1]; omega) (by omega) (by omega)
-        (fun k h1 h2 => by
-          rcases Nat.lt_trichotomy k (10 * j + 5) with h | h | h
-          · omega
-          · right; right; right
-            rw [show k = D j by omega]; exact hDmem
-          · omega)
-      refine ⟨_, _, U', ?_, Or.inr rfl, Or.inr rfl, hU'⟩
-      rw [hst']; congr 4; omega
+    let y := 10 * j + 5 + del j / 2
+    let z := 10 * j + 6 + (del j + 1) / 2
+    have hy : y = 10 * j + 5 ∨ y = 10 * j + 6 := by dsimp [y]; omega
+    have hz : z = 10 * j + 6 ∨ z = 10 * j + 7 := by dsimp [z]; omega
+    have hyD : y ≠ D j := by rw [hDj]; dsimp [y]; omega
+    have hzD : z ≠ D j := by rw [hDj]; dsimp [z]; omega
+    have hyU : y ∉ U := fun h => hyD (only y (by dsimp [y]; omega) (by dsimp [y]; omega) h)
+    have hzU : z ∉ U := fun h => hzD (only z (by dsimp [z]; omega) (by dsimp [z]; omega) h)
+    obtain ⟨U', hst', hU'⟩ := gen_step (3 * j) (10 * j + 3) (10 * j + 7)
+      (10 * j + 4) y z _ _ _ _ U hst hU (by omega) (by dsimp [y]; omega) (by dsimp [y, z]; omega)
+      h4 hyU hzU low
+      (fun k h1 h2 => by
+        have hk : k = D j := by rw [hDj]; dsimp [y] at h2; omega
+        rw [hk]; exact hDmem)
+      (fun k h1 h2 => by
+        have hk : k = D j := by rw [hDj]; dsimp [y, z] at h1 h2; omega
+        rw [hk]; exact hDmem)
+      (by rw [hD1]; dsimp [y, z]; omega) (by omega) (by dsimp [z]; omega)
+      (fun k h1 h2 => by
+        by_cases hk : k ∈ U
+        · exact Or.inr (Or.inr (Or.inr hk))
+        · have hkD : k ≠ D j := by
+            intro h
+            apply hk
+            rw [h]
+            exact hDmem
+          have hxyz : k = 10 * j + 4 ∨ k = y ∨ k = z := by
+            rw [hDj] at hkD
+            dsimp [y, z]
+            omega
+          rcases hxyz with h | h | h
+          · exact Or.inl h
+          · exact Or.inr (Or.inl h)
+          · exact Or.inr (Or.inr (Or.inl h)))
+    refine ⟨y, z, U', ?_, hy, hz, hU'⟩
+    rw [hst']
+    congr 4
+    dsimp [y, z]
+    omega
   -- step C: from 3 j + 1 to 3 j + 2
   have stepC : ∀ j, (∃ y z U, state (3 * j + 1) = (10 * j + 4, y, z, 30 * j + 15 + del j, U) ∧
       (y = 10 * j + 5 ∨ y = 10 * j + 6) ∧ (z = 10 * j + 6 ∨ z = 10 * j + 7) ∧
