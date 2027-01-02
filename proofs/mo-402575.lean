@@ -1,22 +1,24 @@
 import OMAStatements.S_mo_402575
 import Mathlib
 
+open OMA.S_mo_402575
+
 theorem OMA.solution : type_of% @OMA.S_mo_402575.main := by
+
   intro r hr0 hr1
-  have h1 : (1 - r ^ 2) ≠ 0 := by nlinarith
-  have h2 : (1 + r) ≠ 0 := by linarith
-  have hs : (1 / (1 - r ^ 2) + -r / (1 - r ^ 2)) + (-r / (1 - r ^ 2) + 1 / (1 - r ^ 2))
-      = 2 / (1 + r) := by
-    field_simp
-    ring
-  refine ⟨?_, ?_, ?_⟩
+  have hr2 : (1:ℝ) - r^2 ≠ 0 := by nlinarith [sq_nonneg r, hr0, hr1]
+  have hr2pos : (0:ℝ) < 1 - r^2 := by nlinarith [sq_nonneg r, hr0, hr1]
+  dsimp only
+  constructor
   · ext i j
     fin_cases i <;> fin_cases j <;>
       simp [Matrix.mul_apply, Fin.sum_univ_two] <;> field_simp <;> ring
-  · simp only [Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,
-      Matrix.cons_val_one, Matrix.empty_val', Matrix.cons_val_fin_one]
-    exact hs
-  · simp only [Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,
-      Matrix.cons_val_one, Matrix.empty_val', Matrix.cons_val_fin_one]
-    rw [hs, div_le_iff₀ (by linarith)]
-    linarith
+  · have hr1' : (1:ℝ) + r ≠ 0 := by linarith
+    have hsum : (∑ i, ∑ j, (!![1/(1-r^2),-r/(1-r^2); -r/(1-r^2),1/(1-r^2)] : Matrix (Fin 2) (Fin 2) ℝ) i j) = 2/(1+r) := by
+      simp [Fin.sum_univ_two]
+      field_simp
+      ring
+    constructor
+    · exact hsum
+    · rw [hsum, div_le_iff₀ (by linarith : (0:ℝ) < 1+r)]
+      nlinarith
