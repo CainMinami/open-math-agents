@@ -575,6 +575,6 @@ jobs:
           if [ -s "$T/pend/damaged" ] && [ ! -s "$T/plan/pending-dropped" ]; then echo "::error title=Land audit::stop-pending.json on land-audit-state is damaged: check mismatch.tsv, then dispatch with reset_pending"; bad=1; fi
           if [ -s "$T/out/stop-pending.json" ] && [ "$MODE" = on ]; then echo "::error title=Land audit::a stop is pending (not on main yet)"; bad=1; fi
           if [ -s "$T/plan/FATAL" ]; then echo "::error title=Land audit::$(cat "$T/plan/FATAL")"; bad=1; fi
-          if [ -s "$T/out/ALL-FAULT" ]; then echo "::error title=Land audit::every file checked this run faulted (the sandbox or the toolchain is broken)"; bad=1; fi
+          if [ -s "$T/out/ALL-FAULT" ]; then echo "::error title=Land audit::only audit faults recorded. Check shard jobs and result uploads."; bad=1; fi
           if [ -s "$T/plan/census-problem.txt" ]; then echo "::error title=Land audit::the census could not be read in full: $(head -c 300 "$T/plan/census-problem.txt")"; bad=1; fi
           exit "$bad"

@@ -1084,6 +1084,7 @@ def record(args):
     planned = {r['id']: r for r in jsonl(args.plan) if isinstance(r.get('id'), str)}
     results = read_results(args.results, planned)
     tripped = any(r.get('cls') == 'rejected' for r in results.values())
+    missing = 0
     log, mismatches, unresolved, alerts, keep, checked = [], [], [], [], [], []
     for item in queue:
         if item.get('id') not in planned:
@@ -1092,8 +1093,10 @@ def record(args):
         r = results.get(item['id'])
         if r is None:
             # (a job cancelled because another found a MISMATCH (fail-fast) costs its files no try)
+            if not tripped:
+                missing += 1
             r = dict(cls='notrun', reason='not checked: the run stopped at a MISMATCH') if tripped else \
-                dict(cls='fault', reason='no result (the audit job failed or was cancelled)')
+                dict(cls='fault', reason='no matching result from the expected shard')
         cls = r.get('cls')
         path = r.get('path') or item.get('path') or item.get('named') or ''
         row = dict(t=now, cls=cls, source=item['source'], commit=item['commit'], path=path, pr=item.get('pr'),
@@ -1183,13 +1186,13 @@ def record(args):
         al.append(f"- {what} on `{r['path']}` at {r['commit']} ({r['source']}{', #' + str(r['pr']) if r['pr'] else ''}), "
                   f"which leanfast accepted: {r['reason'][:200]}{' (output: ' + tail + ')' if tail else ''}. {after}"
                   + alert_key(f"{r['cls']}:{r['source']}:{r['commit']}:{r['path']}"))
-    # (every file this run checked faulted: the sandbox or the environment is broken, not the files: red, alerted)
+    # A missing result counts as a fault even when the stock check never ran.
     all_fault = bool(checked) and all(r['cls'] in ('retry-fault', 'unresolved-fault') for r in checked)
     if all_fault:
         (out / 'ALL-FAULT').write_text(f'{len(checked)}\n')
-        al.insert(0, f'- **every file this run checked ({len(checked)}) faulted**: the audit environment (bubblewrap, '
-                     'the toolchain, the cache) is likely broken; nothing is being audited. The run is red.'
-                     + alert_key('all-fault'))
+        summary = (f'Missing shard results for {missing} of {len(checked)} fault records' if missing else
+                   f'every file this run checked ({len(checked)}) faulted')
+        al.insert(0, f'- **{summary}**. Check audit jobs and result uploads. The run is red.' + alert_key('all-fault'))
     problem = read_text(state / 'census-problem.txt').strip()
     if problem:
         al.append('- **the census of the batch checker could not be read in full** ([batch] remote accepts it holds '

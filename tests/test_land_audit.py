@@ -612,6 +612,16 @@ elif url.endswith('/zip'):
     la.write_jsonl(fx / 'r9' / 'results-0.jsonl', [dict(id=ia['id'], cls='fault', reason='x'), dict(id=ib['id'], cls='accepted')])
     run_tool('record', '--state', str(st9), '--plan', str(st9 / 'plan.jsonl'), '--out', str(o9b), '--now', '1', str(fx / 'r9' / 'results-0.jsonl'))
     check(not (o9b / 'ALL-FAULT').exists(), 'record: one file checked: not all-fault')
+    # Missing shard output also turns the run red, without establishing why the check failed.
+    for missing, rows in ((1, [dict(id=ia['id'], cls='fault')]), (2, [])):
+        o9c = fx / f'o9-missing-{missing}'
+        la.write_jsonl(fx / 'r9' / 'results-0.jsonl', rows)
+        run_tool('record', '--state', str(st9), '--plan', str(st9 / 'plan.jsonl'), '--out', str(o9c), '--now', '1',
+                 str(fx / 'r9' / 'results-0.jsonl'))
+        msg = read(o9c / 'alerts.md')
+        check(read(o9c / 'ALL-FAULT').strip() == '2' and f'Missing shard results for {missing} of 2' in msg
+              and 'toolchain' not in msg and la.alert_key('all-fault') in msg,
+              f'record: {missing} missing results counted in the all-fault alert')
     # (d) a fault is never dropped: past its tries it stays on the unresolved list, checked again, alerted every time
     st10, o10b = fx / 'st10', fx / 'o10b'
     st10.mkdir()
@@ -892,6 +902,13 @@ exit 1
     import yaml
     wfy = yaml.safe_load(wf if 'Pending stop' in wf else (ROOT / '.github/workflows/land-audit.yml').read_text())
     steps = wfy['jobs']['record']['steps']
+    red = next(step['run'] for step in steps if step.get('name', '').startswith('Red while a stop is pending'))
+    rt9 = fx / 'rt9'
+    rt9.mkdir()
+    (rt9 / 'out').symlink_to(o9c)
+    r = sh('bash', '-eu', '-c', red, env=dict(base_env, RUNNER_TEMP=str(rt9), MODE='shadow'), ok=False)
+    check(r.returncode == 1 and '::error title=Land audit::' in r.stdout and 'toolchain' not in r.stdout,
+          'workflow: missing results turn the run red without diagnosing a broken toolchain')
     names = [x.get('name') or x.get('uses') for x in steps]
     ip = next((k for k, x in enumerate(steps) if 'Pending stop' in str(x.get('name'))), None)
     ir = next((k for k, x in enumerate(steps) if x.get('name') == 'Record'), None)
