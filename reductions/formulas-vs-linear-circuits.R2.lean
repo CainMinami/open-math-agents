@@ -42,7 +42,8 @@ lemma charge {m n : ℕ} (g : (Fin m → Bool) → Fin n → Bool)
     have f := hq y hy
     simp only [Formula.eval, hj x y he] at e
     simp only [Formula.eval] at f
-    exact Bool.true_ne_false (e.symm.trans f)
+    have h : true = false := e.symm.trans f
+    cases h
   | and A B ihA ihB =>
     intro P Q hp hq
     apply le_trans (col P Q (fun x => A.eval (g x)))
