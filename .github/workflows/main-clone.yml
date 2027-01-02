@@ -214,6 +214,31 @@ jobs:
             sleep $(( t * 20 ))
           done
           echo "::warning title=main-clone::the next run could not be started: the schedule starts it"
+      # The files the lanes write, in one pack (oma-ws-files, ~120 MB; main_clone.sh files). After the clone, and never its
+      # failure; the variable MAIN_FILES_ARTIFACT=0 turns it off, here and in batch-pr.yml
+      - name: Main's files for the lanes
+        id: files
+        if: ${{ steps.check.outcome == 'success' && (vars.MAIN_FILES_ARTIFACT || '1') != '0' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_READ_TOKEN: "1"   # (tools/batch_lib.sh git_read: the token given to Git by its environment only)
+        run: exec bash boot/.github/main_clone.sh files
+      - uses: actions/upload-artifact@v4
+        id: files_up
+        if: ${{ steps.files.outputs.files == '1' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        with: { name: oma-ws-files, path: /mnt/oma/ws.files.pack, compression-level: 0, retention-days: 2, if-no-files-found: error }
+      - name: Drop the older packs of files
+        if: ${{ steps.files_up.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: oma-ws-files
+        run: bash boot/.github/main_clone.sh drop
       # The caches' save of the day, last: the artifact is out and the next run asked for, no job waits for this one
       - name: Is a save of the day due?
         id: day

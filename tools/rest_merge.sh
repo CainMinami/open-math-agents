@@ -73,6 +73,31 @@ api_land_on() {
 # one such push, the second after two in a row, the last after any more; a Git push that lands starts the count again (and so
 # does an hour without a refused one). Then the next group is pushed with Git, in its usual turn: never a push more than
 # without this route. Absent, past or anything else: 15 minutes, as before.
+# 2 Jan, 12:00-14:27Z: with the hour's calls nearly made the route still came first. 12:10 and 14:03: 36 requests were built for it,
+# "limit hour", then merges one by one (4 and 6 in three minutes) until the window ended; 14:00: 72 calls for a group that lost main.
+# Switch: .github/merger-api-fit, one line "on <expiry> <2 to 36>": the smallest group worth a landing by this route. With it
+# - a group is cut to what the hour's calls left can land (two each and one more), before it is built;
+# - when that is less than the number (and merges one by one are possible), this route is not built for, and the window is the one of a refusal less in a row
+#   (rest_window: never under its first number). Then Git is asked, in its usual turn; until then the merges one by one.
+# - main is read again while the commits are made (tools/api_land.py): a landing that has lost main ends there.
+# Absent, past or anything else, or beside merger-api-trees (its groups need fewer calls): off, as before.
+api_fit() {  # "<n> <least>": the merges that the hour's calls left can land, and the smallest group worth it; 1: the switch is off
+  local root=${GITHUB_WORKSPACE:-} left min most=${OMA_API_LAND_HOUR:-440}
+  local -a ctl=()
+  [[ ! -e $root/base/.github/merger-api-trees ]] && { mapfile -t ctl < "$root/base/.github/merger-api-fit"; } 2>/dev/null &&
+    (( ${#ctl[@]} == 1 )) && [[ $most =~ ^[1-9][0-9]{0,3}$ && ${ctl[0]} =~ ^on\ ([1-9][0-9]{9})\ ([2-9]|[12][0-9]|3[0-6])$ ]] &&
+    (( $(date +%s) < BASH_REMATCH[1] )) || return 1
+  min=${BASH_REMATCH[2]}
+  # (counted as in tools/rest_merge.py content_left)
+  left=$(( most - $(cat "$root/content-calls" 2>/dev/null |
+    awk -v now="$(date +%s)" '/^[0-9]+$/ && $1 > now - 3600 && $1 <= now { n++ } END { print n + 0 }') ))
+  (( left > 2 )) || left=1
+  echo "$(( (left - 1) / 2 )) $min"
+}
+api_short() {  # the hour's calls left land less than a group worth it, and the merges one by one can fill the time to Git's turn
+  local said   # (while they are paused this route still comes first: else Git would be asked inside the first window)
+  said=$(api_fit) && (( ${said% *} < ${said#* } )) && rest_merge_on
+}
 rest_window() {  # prints the minutes; 1 when they are not the switch's
   local root=${GITHUB_WORKSPACE:-} expiry n=1 i
   local -a ctl=() steps=()
@@ -83,6 +108,7 @@ rest_window() {  # prints the minutes; 1 when they are not the switch's
   for (( i = 1; i < ${#steps[@]}; i++ )); do (( steps[i] >= steps[i-1] )) || { echo 15; return 1; }; done
   { read -r n < "$root/git-push-refused-n"; } 2>/dev/null && [[ $n =~ ^[1-9][0-9]{0,4}$ ]] || n=1
   (( n <= ${#steps[@]} )) || n=${#steps[@]}
+  (( n < 2 )) || ! api_short || n=$(( n - 1 ))
   echo "${steps[n-1]}"
 }
 git_push_refused_recently() { [[ -n $(find "$GITHUB_WORKSPACE/git-push-refused-at" -mmin "-$(rest_window)" 2>/dev/null) ]]; }
@@ -98,11 +124,11 @@ git_push_refused_now() {
   return 0
 }
 git_push_landed_now() { rm -f "${GITHUB_WORKSPACE:-.}/git-push-refused-n"; }   # (tools/git_merge.sh lead: a Git push landed)
-api_land_first() { api_land_on && git_push_refused_recently; }
+api_land_first() { api_land_on && ! api_short && git_push_refused_recently; }
 # GitHub has just refused this group's push, main read again and unmoved: the window goes back, and the group is read and built
 # once more, for api_land_group.
 api_land_after() {
-  (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && api_land_on && api_land_time > /dev/null && writer_clock_restore &&
+  (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && api_land_on && ! api_short && api_land_time > /dev/null && writer_clock_restore &&
     git_push_refused_now
 }
 api_land_time() {  # the seconds for one landing (this worker is stopped at 1200 s; a transport at merger_push_kill)
@@ -118,7 +144,8 @@ api_land_group() {
   local said="" word commit left t=$SECONDS R S X P H rest rc=1 found="" was="" line="" before="${GITHUB_WORKSPACE:-}/api-land-refused"
   api_land_first && (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && [[ -n ${verified_main:-} && $verified_main == "$MAIN" ]] &&
     left=$(api_land_time) || return 1
-  said=$(export OMA_CONTENT_CALLS="$GITHUB_WORKSPACE/content-calls" OMA_API_OBJECT_WAIT="$GITHUB_WORKSPACE/rest-wait"
+  said=$(! api_fit > /dev/null || export OMA_API_LAND_LOOK=1
+         export OMA_CONTENT_CALLS="$GITHUB_WORKSPACE/content-calls" OMA_API_OBJECT_WAIT="$GITHUB_WORKSPACE/rest-wait"
          export OMA_API_TREES_NOTE="$GITHUB_WORKSPACE/api-trees-stopped" OMA_API_LAND_UNTIL="$GITHUB_WORKSPACE/api-land-until"
          OMA_ORDINARY_GROUP_TURN=1 writer_transport python3 -I base/tools/api_land.py "$MYREPO" "$MAIN" "$TIP" "$left" \
            "$GITHUB_WORKSPACE/base/.github/merger-api-land") && rc=0 || { rc=$?; (( rc != 75 )) || return 1; }   # (75: not our turn)
@@ -193,7 +220,8 @@ rest_merge_first() {  # a push was refused in the last 15 minutes: REST before t
 }
 rest_merge_after() { rest_merge_on && git_push_refused_now; }  # GitHub has just refused this group's push
 rest_merge_room() {  # what one series can merge (240 s), and four more: some of the oldest may have to wait for Git
-  if api_land_first; then echo 36; return; fi   # (73 calls: GitHub allows about 80 a minute that create content)
+  local fit
+  if api_land_first; then fit=$(api_fit) && fit=${fit% *} && (( fit >= 2 && fit < 36 )) || fit=36; echo "$fit"; return; fi   # (73 calls: GitHub allows about 80 a minute that create content)
   rest_merge_first && printf '%s\n' "$(( REST_MERGE_RATE * 4 + 4 ))"
 }
 rest_merge_log() {
@@ -220,13 +248,17 @@ api_land_keep() {
 }
 # 0: a series was made and every request of the group is answered or keeps its turn. 1: nothing was asked of GitHub.
 rest_merge_group() {
-  local R S X P H F M rest word="" merged=0 back=0 now t=$SECONDS left
+  local R S X P H F M rest word="" merged=0 back=0 now t=$SECONDS left turn
   local -a keep=() noted=() only=()
   local -A gone=()
   (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && [[ -n ${verified_main:-} && $verified_main == "$MAIN" ]] || return 1
   # (this worker is stopped at 1200 s)
   [[ ${OMA_VERDICT_T0:-} =~ ^[1-9][0-9]{9}$ ]] && now=$(date +%s) && left=$(( 1100 - now + OMA_VERDICT_T0 )) || return 1
   (( left < 240 )) || left=240
+  # (Git's turn comes when the window ends: no series past it while only Git can land a group. A minute at least, as below)
+  if (( left > 60 )) && api_short && turn=$(stat -c %Y "$GITHUB_WORKSPACE/git-push-refused-at" 2>/dev/null); then
+    turn=$(( turn + $(rest_window || :) * 60 - now )); (( turn > 60 )) || turn=60; (( left < turn )) || left=$turn
+  fi
   (( left >= 60 )) || return 1
   : > gm_rest_rows
   while IFS=$'\t' read -r R S X; do

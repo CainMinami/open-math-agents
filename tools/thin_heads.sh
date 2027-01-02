@@ -536,6 +536,35 @@ build_ahead_pass() {  # $1 seconds; REQS: the requests that wait
     for R in "${REQS[@]}"; do printf '%s\n' "$$" > "$Q/req/.ah.$R" || :; done
   fi
 }
+# 2 Jan 2027, 08:36-12:36Z: the 801 reviews of 26 groups held their copy of main for 2,919 minutes, 2,492 of them waiting
+# to land, up to 1,002 of these after their group's turn had begun: a chain built under the lock told nobody to park, and
+# the turn lasted minutes when GitHub refused or did not answer (600 to 1,100 reviews were queued). While on, the leader
+# tells the requests of the chain it is about to send the same as build_ahead_pass does, once the head and the checked
+# file of each are in its own copy.
+# Switch: .github/merger-park-turn, one line "use <expiry>" (a 10-digit Unix time). Absent, past or anything else: off.
+# It needs .github/merger-park (the dispatcher's park-open, and the worker's own checks in tools/merger_park.sh).
+park_turn() {  # REQS, gm_results: the chain that is about to be sent
+  local root=${GITHUB_WORKSPACE:-} mode="" expiry="" extra="" R S X P H F rest blob n=0 told=0
+  local -a rows=() here=() heads=() files=()
+  (( ${THIN:-0} )) && [[ -n $root && ${OMA_WRITER_SPACING:-} == 1 && ${BUILDER:-} == group && -f $root/park-open ]] &&
+    (( ! ${complete_objects:-0} && ! ${handoff_request:-0} && ! ${#push_context[@]} )) || return 0
+  { read -r mode expiry extra < "$root/base/.github/merger-park-turn"; } 2>/dev/null || [[ -n $mode ]] || return 0
+  [[ $mode == use && -z $extra && $expiry =~ ^[1-9][0-9]{9}$ ]] && (( $(date +%s) < expiry )) || return 0
+  while IFS=$'\t' read -r R S X; do
+    [[ $S == OK && $R =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && IFS=$'\t' read -r P H F rest 2>/dev/null < "$Q/req/$R" &&
+      [[ $H =~ ^[0-9a-f]{40}$ && -n $F && $F != *[[:space:]]* ]] && rows+=("$R") && here+=("$H^{commit}" "$H:$F") && heads+=("$H") && files+=("$F") || continue
+  done < gm_results
+  (( ${#rows[@]} )) || return 0
+  # (one answer a line, in order: "<id> commit <size>", "<id> blob <size>", or "<name> missing")
+  while read -r X S rest && read -r X F rest; do
+    # (a head that came through REST has no tree here: its file is the one that rest_heads noted, as in build_ahead_pass)
+    if [[ $S == commit ]] && { [[ $F == blob ]] || { blob=$(rest_blob "${heads[n]}" "${files[n]}") &&
+         $G --no-lazy-fetch cat-file -e "$blob^{blob}" 2>/dev/null; }; } && [[ -f $Q/req/${rows[n]} ]] &&
+       printf '%s\n' "$$" > "$Q/req/.ah.${rows[n]}"; then told=$(( told + 1 )); fi
+    n=$(( n + 1 ))
+  done < <(printf '%s\n' "${here[@]}" | $G --no-lazy-fetch cat-file --batch-check 2>/dev/null)
+  gm_count gmparkturn "$told"
+}
 # Under the lock, MAIN and REQS confirmed live: the group's chain (gm_results, TIP) with what was built ahead as its start.
 use_built_ahead() {
   local n tip

@@ -267,6 +267,18 @@ def make_trees(work, base, todo, files, size, line):
     return inside
 
 
+def look(api, main):
+    """OMA_API_LAND_LOOK (.github/merger-api-fit is on): another writer was first, so no more calls for this chain."""
+    if os.environ.get("OMA_API_LAND_LOOK") != "1":
+        return
+    try:
+        now = api.main()
+    except BAD:   # (not read: the last look, right before the update, decides)
+        return
+    if now != main:
+        raise End("moved")
+
+
 def land(work, directory, main, tip, control):
     api = work.api
     with open(control, encoding="ascii") as text:
@@ -286,6 +298,8 @@ def land(work, directory, main, tip, control):
     inside = make_trees(work, base, todo, files, size, line)
     trees = time.monotonic()
     for n, (commit, tree, body, _) in enumerate(todo):
+        if n % 12 == 0:
+            look(api, main)
         try:
             work.make("git/commits", body, commit, commit)
         except End as end:

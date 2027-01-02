@@ -121,6 +121,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if fault("gitlimit"): return self.say(403, {"message": "You have exceeded a secondary rate limit."})
         if self.command == "POST" and path == "git/trees":
             if fault("treelost"): return self.say(502, {})
+            if fault("treerace"): move()
             if not here(*([body["base_tree"]] if "base_tree" in body else []), *(e["sha"] for e in body["tree"])): return self.say(422, {"message": "tree.sha is not a valid blob"})
             several = "base_tree" not in body   # (GitHub's "nested entries": a tree, and the paths that change in it)
             open(T + "/trees", "a").write(f"{'several' if several else 'one'}\n")
@@ -698,6 +699,46 @@ what="window with the whole-group route"; LAND="on $far" setup 429 "on $far 8"; 
 again; ago 200; echo real > push; run 13 14; by_git 13 14; [[ $(sent POST) == 0 && $(sent PATCH) == 0 && $(row) == none ]] || fail "$what: the route was asked first"
 echo "ok 32 the same before the whole-group route; a landing of that route does not end the count"
 
+# --- .github/merger-api-fit: no group for the whole-group route that the hour's calls cannot land
+LAND="on $far"
+fits() { printf '%s\n' "$1" > ws/base/.github/merger-api-fit; }
+said() { [[ $(whole) == "$1" && $(puts) == "$2" && $(sent PATCH) == "$3" ]] || fail "$what: '$(whole)' $(puts) merges one by one, $(sent PATCH) updates"; }
+what="four requests, calls for three"; setup 429 "on $far 8"; fits "on $far 2"; made 433; LIMIT=20 run 11 12 13 14; credited 11 12 13; said "landed " 0 1
+[[ $(pulls) == 111213 && $(wc -l < pushes) == 1 ]] || fail "$what: $(pulls), $(wc -l < pushes) pushes"
+what="the fourth, in its own turn, no call left for the route"; again; run 14; landed 14; said "landed " 1 0
+what="the same without the switch"; setup 429 "on $far 8"; made 433; run 11 12 13 14; landed 11 12 13 14; said "limit " 4 0
+echo "ok 32b merger-api-fit: a group is cut to what the hour's calls can land, instead of landing none of it that way"
+
+what="too few calls"; setup 429 "on $far 8"; fits "on $far 4"; window "on $far 3 6 15"; made 433; run 11 12; landed 11 12; said "" 2 0
+[[ $(grep -c 'not landed\|end=' ws/merger_out.txt) == 1 && $(row) == 1 ]] || fail "$what: built for the route"
+what="two refused in a row, inside the first window"; again; echo 2 > ws/git-push-refused-n; ago 100; echo real > push; run 13; landed 13; [[ ! -s pushes && $(puts) == 1 ]] || fail "$what: Git was asked"
+what="two refused in a row, after the first window"; again; ago 200; run 14; by_git 14; [[ $(row) == none ]] || fail "$what: the count is still there"
+what="two refused in a row, and calls enough"; setup 429 "on $far 8"; fits "on $far 4"; window "on $far 3 6 15"; echo 2 > ws/git-push-refused-n; : > ws/git-push-refused-at; ago 200
+run 11 12; credited 11 12; [[ ! -s pushes ]] || fail "$what: Git was asked"; said "landed " 0 1
+# While the merges one by one are paused, the route still takes what it can land, and a refused push is counted as before.
+what="too few calls, one by one paused, inside the first window"; setup 429 "on $far 8"; fits "on $far 4"; window "on $far 3 6 15"; made 433; echo real > push
+echo 1 > ws/git-push-refused-n; : > ws/git-push-refused-at; ago 60; : > ws/rest-merge-wait; run 11 12; credited 11 12; said "landed " 0 1; [[ ! -s pushes ]] || fail "$what: Git was asked"
+what="no call left, one by one paused"; setup 429 "on $far 8"; fits "on $far 4"; window "on $far 3 6 15"; made 439; : > ws/rest-merge-wait; LIMIT=40 run 11 12; nothing
+[[ $(row) != none && -e ws/git-push-refused-at ]] || fail "$what: the refused push is not counted"
+echo "ok 32c with too few of them Git is asked again one step of the window earlier, never before its first; until then one by one"
+
+what="main moved while the trees are made"; setup 429 "on $far 8" treerace; fits "on $far 2"; run 11 12; credited 11 12; said "moved landed " 0 1; [[ $(sent POST) == 6 ]] || fail "$what: $(sent POST) calls"
+what="the same without the switch"; setup 429 "on $far 8" treerace; run 11 12; credited 11 12; said "moved landed " 0 1; [[ $(sent POST) == 8 ]] || fail "$what: $(sent POST) calls"
+echo "ok 32d a landing that has lost main makes no commits for it"
+
+( export GITHUB_WORKSPACE="$T/ws"; cd "$T"; source "$here/tools/rest_merge.sh"; rest_merge_on() { :; }
+  f() { [[ $(api_fit || echo off) == "$1" ]] || fail "api_fit: $(api_fit || echo off), not $1 ($2)"; }
+  rm -f ws/content-calls; fits "on $far 12"; f "219 12" "no call yet"; made 0; f "219 12" "one, an hour ago"; made 367; f "36 12" 367; made 415; f "12 12" 415; ! api_short || fail "12 of 12 is enough"
+  made 416; f "11 12" 416; api_short || fail "11 of 12 is too few"; made 440; f "0 12" 440; made 500; f "0 12" 500
+  ( rest_merge_on() { false; }; ! api_short; api_land_first() { :; }; [[ $(rest_merge_room) == 36 ]] && made 433 && [[ $(rest_merge_room) == 3 ]] ) || fail "one by one paused"
+  for line in "" on "on $far" "on $far 1" "on $far 37" "on $far 012" "on 1600000000 12" "off $far 12" "on $far 12 x" "on $far 12"$'\n'"x"; do fits "$line"; f off "'$line'"; ! api_short || fail "'$line' is taken for a switch"; done
+  fits "on $far 12"; echo "on $far 6" > ws/base/.github/merger-api-trees; f off "beside merger-api-trees"; rm ws/base/.github/merger-api-trees
+  w() { echo "$2" > ws/git-push-refused-n; [[ $(rest_window) == "$1" ]] || fail "window after $2 refused, $3: $(rest_window)"; }
+  window "on $far 3 6 15"; w 3 1 short; w 3 2 short; w 6 3 short; w 6 9 short; window "on $far 3"; w 3 5 short; rm ws/base/.github/merger-rest-window; w 15 3 "short, no window"
+  window "on $far 3 6 15"; made 0; w 3 1 enough; w 6 2 enough; w 15 3 enough ) || exit 1
+echo "ok 32e what fits is counted as the route counts it; any other line is off"
+LAND=""
+
 # --- .github/merger-first-answer: a push without an answer to its first request is stopped early
 LAND=""
 first() { printf '%s\n' "$1" > ws/base/.github/merger-first-answer; }
@@ -732,4 +773,13 @@ what="a slow push that was answered"; printf '#!/bin/sh\nsleep 7\n' > "$O/hooks/
 setup real ""; first "on $far 4"; run 11 12 13 14; rm "$O/hooks/pre-receive"; by_git 11 12 13 14
 [[ $(stopped) == 0 && ! -e ws/git-push-cut-at ]] || fail "$what: stopped"
 echo "ok 36 a push that GitHub answered keeps its whole time"
+
+what="a merge alone after a stopped push and merges one by one"; setup hang "on $far 8"; first "on $far 4"; run 11 12 13 14; landed 11 12 13 14
+[[ $(stopped) == 1 && $(cat pushes) == hang ]] && at=$(cat ws/git-push-cut-at) && (( $(cat clock) < at )) || fail "$what: not the case: clock $(cat clock), pushes $(cat pushes)"
+echo real > push; : > pushes; main=$(git --git-dir="$O" rev-parse main); OMA_MERGE_ALONE=1 run 15
+(( $(date +%s) - at < 180 )) || fail "$what: this machine is too slow to tell"
+[[ $(cat rc.15) == 3 && ! -s pushes && $(git --git-dir="$O" rev-parse main) == "$main" && $(cat clock) == "$at" ]] && grep -q 'writer cooldown' gm.15.log || fail "$what: rc $(cat rc.15), pushes [$(cat pushes)], clock $(cat clock), stopped push $at"
+again; echo $(( $(date +%s) - 200 )) > ws/git-push-cut-at; OMA_MERGE_ALONE=1 run 15
+[[ $(cat rc.15) == 0 && $(cat pushes) == real && $(git --git-dir="$O" rev-parse main) == "$(cat out.15)" ]] || fail "$what: not merged once the gap is over: rc $(cat rc.15)"
+echo "ok 37 a merge alone waits for the whole gap from the stopped push's start too"
 echo "test_rest_merge: ok"

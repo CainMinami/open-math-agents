@@ -19,6 +19,8 @@
 #    itself already (tools/batch_lib.sh build_open_paths' fetch, then main as already fetched here; a landing's fetch by
 #    id), and a stale clone is far cheaper than a 30-minute clone that ends in a timeout. Its main is not saved to the
 #    cache under today's key (batch-pr.yml "Room for main's cached clone": not after stale=1).
+#    WS_FETCH_SKIP_UNDER (s, batch-pr.yml; unset or 0: always fetched): a clone whose main is younger is kept so at once,
+#    with no Git read. 2 Jan: 31 of 32 lanes' fetches were refused or cut off, and their clones kept stale all the same.
 # Exactly one line "ws-cache=<case>" in the log, to count them: fetch-ok (the first try), fetch-retried-ok, stale-kept,
 # damaged (the clone not intact: cloned again), unusable (nothing restored, too old, too many packs, not that clone:
 # cloned again). Never fails the step (exit 0).
@@ -52,6 +54,13 @@ GIT_NO_LAZY_FETCH=1 timeout -k 10 90 git -C "$WS" ls-tree -r -t --full-tree "$ol
 history() { GIT_NO_LAZY_FETCH=1 timeout -k 10 150 git -C "$WS" rev-list --first-parent --count "$1" 2>/dev/null; }
 n=$(history "$old") && [[ $n =~ ^[0-9]+$ ]] || damaged "the history of $old cannot be read"
 # 2. main's new commits
+age=$(( $(date +%s) - $(g log -1 --format=%ct "$old" 2>/dev/null || echo 0) ))
+if (( age < $(num "${WS_FETCH_SKIP_UNDER:-}" 0) )); then
+  g update-ref refs/heads/main "$old" || damaged "main cannot be set to $old"
+  out stale=1; out ok=1
+  echo "main's cached clone ($RESTORED): main of $(( age / 60 )) min ago ($old, $n first-parent commits), young enough: not fetched"
+  say "stale-kept (0 tries)"; exit 0
+fi
 t0=$(date +%s); deadline=$(( t0 + $(num "${WS_FETCH_BUDGET:-}" 540) ))
 cap=$(num "${WS_FETCH_TIMEOUT:-}" 180); (( cap >= 30 )) || cap=30
 err=$(mktemp); trap 'rm -f "$err"' EXIT

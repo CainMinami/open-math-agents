@@ -111,6 +111,15 @@ echo "1 128" > "$T/fail"; echo "fatal: rate limited by 'https://github.com/o/r/'
 [[ $(gh) == ok=1 && $(fetches) == 2 ]] && (( $(sleeps) >= 100 && $(sleeps) < 130 )) || fail "3d: slept '$(sleeps)' ($(cat "$T/out"))"
 echo "1 128" > "$T/fail"; run WS_FETCH_BUDGET=120
 [[ $(gh) == "stale=1 ok=1" && $(fetches) == 1 && -z $(sleeps) ]] || fail "3d: past the budget: $(fetches) fetches, slept '$(sleeps)'"
+# 3e. WS_FETCH_SKIP_UNDER (batch-pr.yml): a main younger than that is kept at once, no fetch, as one kept stale is; an older
+#     one, or none or junk given, is fetched as before; a clone that is not intact is damaged all the same
+echo "0 0" > "$T/fail"; run WS_FETCH_SKIP_UNDER=14400
+(( RC == 0 )) && [[ $(gh) == "stale=1 ok=1" && $(main_at) == "$OLD" && $(fetches) == 0 && -z $(sleeps) ]] && case_is 'stale-kept (0 tries)' && ! grep -q '::warning' "$T/out" || fail "3e: '$(gh)', $(fetches) fetches ($(cat "$T/out"))"
+for v in 0 junk ""; do run WS_FETCH_SKIP_UNDER="$v"; [[ $(gh) == ok=1 && $(fetches) == 1 && $(main_at) == "$TIP" ]] || fail "3e: '$v': $(fetches) fetches"; done
+PREP='c=$(GIT_COMMITTER_DATE="@$(( $(date +%s) - 20000 )) +0000" G -C "$T/ws" commit-tree "$OLD^{tree}" -m old) && G -C "$T/ws" update-ref refs/remotes/origin/main "$c"' run WS_FETCH_SKIP_UNDER=14400
+[[ $(fetches) == 1 && $(main_at) == "$TIP" ]] || fail "3e: an old main not fetched ($(cat "$T/out"))"
+PREP='printf "3333333333333333333333333333333333333333\n" > "$T/ws/.git/refs/remotes/origin/main"; rm -f "$T/ws/.git/packed-refs"' run WS_FETCH_SKIP_UNDER=14400
+[[ ! -s $T/gh && $(fetches) == 0 ]] && case_is damaged || fail "3e: damaged ($(cat "$T/out"))"
 # 4. not intact: no output (the next step clones afresh), no fetch, ws-cache=damaged
 echo "0 0" > "$T/fail"
 PREP='mkdir -p "$T/ws/.git/refs/remotes/origin"; printf "3333333333333333333333333333333333333333\n" > "$T/ws/.git/refs/remotes/origin/main"; rm -f "$T/ws/.git/packed-refs"' run

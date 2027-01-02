@@ -220,7 +220,7 @@ assert "(vars.MAIN_CLONE_ARTIFACT || '1') != '0'" in j["if"]   # (unset is null,
 saves = [x for x in j["steps"] if "cache/save" in x.get("uses", "")]; assert len(saves) == 1 and text.count("actions/caches/") == 1
 names = [x.get("name") for x in j["steps"]]; k = j["steps"].index(saves[0]); assert names.index("The next one") < names.index("Is a save of the day due?") == k - 1   # (nothing waits for it)
 assert saves[0]["if"] == "${{ steps.day.outputs.key != '' }}" and saves[0]["continue-on-error"] is True and j["steps"][k - 1]["continue-on-error"] is True and j["steps"][k - 1]["if"] == "${{ steps.check.outcome == 'success' && steps.ws_reuse.outputs.tip == '' }}"
-ups = [s for s in j["steps"] if "upload-artifact" in s.get("uses", "")]
+ups = [s for s in j["steps"] if "upload-artifact" in s.get("uses", "") and s["with"]["name"] != "oma-ws-files"]   # (that one: 9)
 assert len(ups) == 2 and all(u["with"]["name"] == "oma-ws-clone" and u["with"]["compression-level"] == 0 and u["with"]["retention-days"] == 2 and u["with"]["path"] == j["env"]["OUT"] for u in ups)
 assert ups[0]["if"] == "${{ steps.check.outcome == 'success' }}" and "continue-on-error" not in by["Fit to be given out?"] and "continue-on-error" not in ups[1]
 assert "START" not in by["This run's time"]["env"]   # (the wait is the first step's alone: a second one would fail under 10 min)
@@ -410,5 +410,53 @@ rm -f "$T/hook"; run alarm JOB=failure ALERT_WEBHOOK=" 127.0.0.1:9/x-secret-path
 grep -q 'not sent (' "$T/out" && ! grep -q 'x-secret-path\|Traceback' "$T/out" || fail "8: no checkout, a webhook that is no URL: $(cat "$T/out")"
 # a webhook that does not answer: said so, nothing printed of it, exit 0
 rm -f "$T/hook"; run alarm JOB=failure ALERT_WEBHOOK=http://127.0.0.1:9/x-secret-path; (( RC == 0 )) && grep -q 'alert webhook: not sent' "$T/out" && ! grep -q x-secret-path "$T/out" || fail "8: a webhook that does not answer: $(cat "$T/out")"
+# 9. the lanes' files in one pack (oma-ws-files): made from one Git read, then from the last pack and what changed; a lane
+# that takes it writes main's files with no Git read, its own code (tools/lane_rest.sh lane_tree) asking for none
+zippack() { rm -f "$T/art/$1.zip"; python3 -I -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1],"w").write(sys.argv[2],"ws.files.pack")' "$T/art/$1.zip" "$2"; }
+mkdir -p "$T/seed/tools" "$T/seed/data" "$T/seed/reductions" "$T/seed/statements/é" "$T/seed/.github" "$T/seed/proofs"
+for f in tools/a.sh data/b reductions/c.lean "statements/é/d.lean" .github/e.yml proofs/no.lean top; do echo "file $f" > "$T/seed/$f"; done
+commit 40 0; : > "$T/list"; rm -f "$T/refuse" "$T/digest"
+fresh_clone() { rm -rf "${T:?}/$1"; G clone -q --single-branch --branch main --no-tags --filter=blob:none --no-checkout "file://$T/origin.git" "$T/$1" 2> /dev/null; G -C "$T/$1" remote set-url origin https://github.com/o/r; }
+blobs() { GIT_NO_LAZY_FETCH=1 G -C "$1" cat-file --batch-all-objects --batch-check 2> /dev/null | grep -c ' blob '; }
+wanted() { { G --git-dir="$T/origin.git" ls-tree main; G --git-dir="$T/origin.git" ls-tree -r main -- tools data reductions statements .github; } | awk '$2 == "blob" {print $3}' | sort -u; }
+in_pack() { rm -rf "$T/look"; G init -q --bare "$T/look"; G -C "$T/look" index-pack --stdin < "$1" > /dev/null && G -C "$T/look" cat-file --batch-all-objects --batch-check | cut -d' ' -f1 | sort; }
+fresh_clone first; job k first; was=$(cd "$T/k" && find . -type f | sort | xargs -d '\n' sha1sum | sha1sum); run files GIT_READ_TOKEN=1
+(( RC == 0 )) && [[ $(val files) == 1 && $(wc -l < "$T/fetches") == 1 && ! -e $T/k.files ]] && diff <(wanted) <(in_pack "$T/k.files.pack") > /dev/null || fail "9: the first pack ($RC, $(cat "$T/out"))"
+[[ $(cd "$T/k" && find . -type f | sort | xargs -d '\n' sha1sum | sha1sum) == "$was" ]] || fail "9: the clone given out was changed"
+! grep -qaE 'secret-token|extraheader' "$T/k.files.pack" "$T/out" || fail "9: a credential"
+zippack 20 "$T/k.files.pack"; good_run 90; artifact 20 90 $(( NOW - 3600 )) > "$T/list"
+echo more >> "$T/seed/tools/a.sh"; commit 41 0; fresh_clone second; job k second; run files
+(( RC == 0 )) && [[ $(val files) == 1 && $(wc -l < "$T/fetches") == 1 ]] && grep -q ' 1 of [0-9]* files to read' "$T/out" && diff <(wanted) <(in_pack "$T/k.files.pack") > /dev/null || fail "9: the last pack and what changed ($(cat "$T/out"))"
+zippack 21 "$T/k.files.pack"; good_run 91; artifact 21 91 $(( NOW - 60 )) > "$T/list"
+job k second; echo all > "$T/refuse"; run files; [[ $(val files) == 1 && ! -s $T/fetches ]] || fail "9: nothing changed, and yet a Git read"
+# (a lane: every fetch refused, and its files are written all the same)
+lane_() { (cd "$here" && env_ ROOT="$here" LANES_REST=1 BATCH_MAIN_REF=main bash -c 'git -C "$WS" sparse-checkout set tools data reductions statements .github
+  source tools/batch_lib.sh; source tools/lane_rest.sh; lane_tree main') > "$T/out.lane" 2>&1; }
+job l second; run files_take; (( RC == 0 )) && [[ $(blobs "$T/l") == $(wanted | wc -l) && ! -e $T/rt/oma-ws-files.zip ]] || fail "9: take ($(cat "$T/out"))"
+lane_ || fail "9: the lane's work tree: $(tail -5 "$T/out.lane")"
+[[ ! -s $T/fetches && $(cat "$T/l/tools/a.sh") == $'file tools/a.sh\nmore' && -s "$T/l/statements/é/d.lean" && -s $T/l/top && ! -e $T/l/proofs && -z $(GIT_NO_LAZY_FETCH=1 G -C "$T/l" status --porcelain) ]] || fail "9: the lane's files, or a Git read: $(cat "$T/fetches")"
+# (refused: three tries at most, a minute apart at least; no new pack, exit 0)
+: > "$T/list"; job k second; run files; (( RC == 0 )) && [[ -z $(val files) && ! -e $T/k.files.pack && $(wc -l < "$T/fetches") == 3 ]] && awk '$1 < 60 { exit 1 }' "$T/slept" || fail "9: refused ($(cat "$T/out" "$T/slept"))"
+rm "$T/refuse"
+# (never used: another workflow's pack, one damaged, one cut short, one GitHub has another digest of; GitHub silent)
+bad() { run files_take; (( RC == 0 )) && [[ $(blobs "$T/l") == 0 && -z $(find "$T/l/.git" -name 'tmp_*') && ! -e $T/rt/oma-ws-files.zip ]] || fail "9: $1 ($RC, $(cat "$T/out"))"; job l second; }
+job l second; artifact 21 91 $(( NOW - 60 )) > "$T/list"
+echo ".github/workflows/test.yml main push o/r o/r success" > "$T/run.91"; bad "another workflow's"; good_run 91
+unzip -p "$T/art/21.zip" | head -c 100 > "$T/short"; zippack 22 "$T/short"; artifact 22 91 $(( NOW - 60 )) > "$T/list"; bad "cut short"
+unzip -p "$T/art/21.zip" > "$T/bad"; printf 'x' | dd of="$T/bad" bs=1 seek=60 conv=notrunc 2> /dev/null; zippack 22 "$T/bad"; bad "damaged"
+artifact 21 91 $(( NOW - 60 )) > "$T/list"; echo "sha256:$(printf '%064d' 0)" > "$T/digest"; bad "another digest"; rm "$T/digest"
+touch "$T/gh-down"; bad "GitHub silent"; rm "$T/gh-down"
+python3 -I - "$here" <<'PY' || fail "9: the workflows"
+import sys, yaml
+load = lambda n, j: yaml.safe_load(open(f"{sys.argv[1]}/.github/workflows/{n}"))["jobs"][j]["steps"]
+made = load("main-clone.yml", "refresh"); names = [s.get("name") or s.get("with", {}).get("name") for s in made]
+f, up, drop = (made[names.index(n)] for n in ("Main's files for the lanes", "oma-ws-files", "Drop the older packs of files"))
+assert names.index("The next one") < names.index("Main's files for the lanes") < names.index("oma-ws-files") < names.index("Drop the older packs of files") < names.index("Is a save of the day due?")
+assert all(s["continue-on-error"] is True for s in (f, up, drop)) and "steps.check.outcome == 'success'" in f["if"] and "steps.files.outputs.files == '1'" in up["if"] and drop["env"]["ARTIFACT"] == "oma-ws-files"
+assert up["with"]["path"] == "/mnt/oma/ws.files.pack"
+lane = load("batch-pr.yml", "batch"); names = [s.get("name") for s in lane]; at = names.index("Main's files from main-clone's pack")
+assert names[at + 1] == "Main's work tree, for the checks and the batch commit" and lane[at]["continue-on-error"] is True and lane[at]["run"] == "exec bash .github/main_clone.sh files_take"
+assert all("vars.MAIN_FILES_ARTIFACT || '1') != '0'" in s["if"] for s in (f, lane[at]))
+PY
 if (( FAILS )); then echo "test_main_clone: $FAILS failure(s)"; exit 1; fi
 echo "test_main_clone: all passed"

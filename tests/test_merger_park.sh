@@ -140,4 +140,49 @@ alone; kill -TERM $(kids $$ | while read -r k; do [[ $(tr '\0' ' ' < "/proc/$k/c
 open; exec 7>> "$Q/ordinary-leader.lock"; flock 7; echo 1000 > "$fixture/clock"; worker 4 6 7>&-; until_ 100 '[[ -n $(req 6) ]]'; ( exit 0 ) & dead=$!; wait "$dead"
 echo "$dead" > "$Q/req/.ah.$(req 6)"; sleep 8; [[ ! -e $ws/work_4/parked ]] || die "parked for a dead leader"; flock -u 7
 until_ 600 '[[ -s $fixture/rc.4 ]]'; [[ $(< "$fixture/rc.4") == 0 ]] || die "its own lead: $(< "$fixture/rc.4")"; landed "$three" 6
+# .github/merger-park-turn: a group built under the lock (here nothing is built ahead) tells its requests to park just
+# before it is sent. GitHub keeps this push waiting until both are parked and their copies are gone.
+turn() {  # $1 the switch ("-": none), $2 seconds GitHub waits for them, $3 what else its hook does
+  open; rm -f "$ws/base/.github/merger-build-ahead" "$ws/base_2/.github/merger-build-ahead" "$fixture/seen"
+  [[ -z ${refused:-} ]] || refuse   # (GitHub answers no Git read: the heads come through REST, without their trees)
+  [[ $1 == - ]] || printf '%s\n' "$1" > "$ws/base/.github/merger-park-turn"
+  cat > "$fixture/origin.git/hooks/pre-receive" <<SH
+#!/bin/bash
+[[ ! -e "$fixture/seen" ]] || exit 0
+for _ in \$(seq $(( $2 * 10 ))); do [[ ! -e $ws/work_4/parked || ! -e $ws/work_5/parked ]] || break; sleep 0.1; done
+ls -d $ws/work_[245]/parked 2>/dev/null | wc -l > "$fixture/seen"
+[[ ! -e $ws/work_4/parked ]] || rm -rf "$ws/base_4"
+[[ ! -e $ws/work_5/parked ]] || rm -rf "$ws/base_5"
+${3:-:}
+SH
+  chmod +x "$fixture/origin.git/hooks/pre-receive"
+  due=12 behind; until_ 1200 '[[ -s $fixture/rc.4 && -s $fixture/rc.5 ]]'; wait "$group"
+}
+soon="use $(( $(date +%s) + 7200 ))"
+for what in - off "use $(( $(date +%s) - 5 ))" "$soon x"; do
+  turn "$what" 6; landed "$three" 1 2 3 4 5 6 7
+  [[ $(< "$fixture/seen") == 0 && ! -e $ws/work_4/parked && $(< "$fixture/rc.4")$(< "$fixture/rc.5") == 00 ]] || die "turn ($what): parked"
+done
+turn "$soon" 30; landed "$three" 1 2 3 4 5 6 7; clean
+[[ $(< "$fixture/seen") == 2 && ! -e $fixture/lead.rc && $(< "$fixture/rc.4")$(< "$fixture/rc.5") == 00 && $(state) == "$before" ]] || die "turn: $(< "$fixture/seen") parked"
+grep -q 'group commit: 7 merges in one push ' "$fixture/gm.err" || die "turn: not one group of seven"
+refused=1 turn "$soon" 30; landed "$three" 1 2 3 4 5 6 7
+[[ $(< "$fixture/seen") == 2 && $(< "$fixture/rc.4")$(< "$fixture/rc.5") == 00 ]] || die "turn, heads through REST: $(< "$fixture/seen") parked"
+# Main moves during that push: the same seven are built again without the two copies, and each lands once.
+turn "$soon" 30 "unset GIT_QUARANTINE_PATH; git update-ref refs/heads/main $moved"; landed "$moved" 1 2 3 4 5 6 7; clean
+[[ $(< "$fixture/seen") == 2 && $(< "$fixture/rc.4")$(< "$fixture/rc.5") == 00 ]] || die "turn, main moved: $(< "$fixture/rc.4")$(< "$fixture/rc.5")"
+# GitHub's answer is a refusal (429): the same.
+turn "$soon" 30 'echo 1 > '"$fixture"'/refuse.git-receive-pack; echo "error: 429 gitmon" >\&2; exit 1' || :
+[[ -z $(find "$Q/req" -name '*.[67].*') ]] || die "turn, refused: left in the spool"
+if [[ $(origin rev-parse main) != "$three" ]]; then landed "$three" 1 2 3 4 5 6 7; else [[ $(< "$fixture/rc.4")$(< "$fixture/rc.5") == 33 ]] || die "turn, refused: $(< "$fixture/rc.4")$(< "$fixture/rc.5")"; fi
+# Only a row that is OK and whose head and file are in the leader's own copy is told.
+(
+  open; cd "$ws/work_2"; export GITHUB_WORKSPACE=$ws OMA_WRITER_SPACING=1; echo "$soon" > "$ws/base/.github/merger-park-turn"
+  gm_count() { :; }; source base/tools/thin_heads.sh; G="git -C $ws/base_2" THIN=1 BUILDER=group; push_context=()
+  git -C "$ws/base_2" fetch -q --depth 1 origin refs/pull/2/head refs/pull/3/head
+  request 2 -; request 3 -; request 4 -; row() { ls "$Q/req" | grep "^[0-9]*\.$1\."; }
+  printf '%s\tOK\tx\n%s\tRULE\tx\n%s\tOK\tx\n' "$(row 2)" "$(row 3)" "$(row 4)" > gm_results
+  BUILDER=index park_turn; ! ls "$Q"/req/.ah.* 2>/dev/null || exit 1
+  park_turn; [[ $(< "$Q/req/.ah.$(row 2)") == "$$" && $(ls -A "$Q/req" | grep -c '^\.ah\.') == 1 ]]
+) || die "turn: told the wrong ones"
 echo "test_merger_park: ok"

@@ -56,10 +56,36 @@ jobs:
             echo "::error title=Rented runner::only a schedule, a dispatch or a push on refs/heads/main of lefttosolve2/open-math-agents runs here (this run: $EVENT on $REF of $REPOSITORY): stopped"; exit 1
           fi
           echo "rented runner: $EVENT on $REF of $REPOSITORY"
+      # A scheduled run stands in for the next merger that the running one starts itself. 2 Jan: the day's four each read all of
+      # main (~10 minutes), then tools/merger_loop.sh ended at once, another merger running. So its own question first, over REST,
+      # no Git read: a merger with more than 75 minutes left (and the 10 of that read), or another on standby: nothing to do.
+      # No answer, or a takeover asked (tools/merger_takeover): the run goes on, and the loop decides as before
+      - name: Is a merger needed?
+        id: need
+        if: ${{ github.event_name == 'schedule' }}
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          runs=$(timeout 60 gh api "repos/$REPO/actions/workflows/backlog.yml/runs?status=in_progress&per_page=30" \
+            --jq '.workflow_runs[] | [.id, (.run_started_at // .created_at)] | @tsv') || exit 0
+          takeover=$(timeout 60 gh api -H "Accept: application/vnd.github.raw+json" "repos/$REPO/contents/tools/merger_takeover?ref=main") || exit 0
+          takeover=$(tr -cd '0-9' <<< "$takeover"); takeover=${takeover:-0}
+          mine=$(awk -F'\t' -v me="$GITHUB_RUN_ID" '$1 == me { print $2 }' <<< "$runs"); [[ -n $mine ]] || exit 0
+          before=$(awk -F'\t' -v me="$GITHUB_RUN_ID" -v m="$mine" 'NF == 2 && $1 != me && $2 < m { print $2 }' <<< "$runs" | sort)
+          [[ -n $before ]] || exit 0
+          first=$(date -u -d "${before%%$'\n'*}" +%s); (( first >= takeover )) || exit 0
+          left=$(( first + 19500 + 300 - $(date -u +%s) )); others=$(( $(wc -l <<< "$before") - 1 ))
+          if (( left > 5100 || (others > 0 && left > 0) )); then
+            echo "none=1" >> "$GITHUB_OUTPUT"; echo "another merger is running (${left}s left, $others on standby): nothing to do, main not read"
+          fi
       # 28 Dec: GitHub answers Git reads with HTTP 429 (run 52195881789 died here at 00:36Z; actions/checkout's own
       # retries last under a minute). Two more tries after 3 and 7 minutes before the job fails; each starts clean.
       - uses: actions/checkout@v4
         id: co_base
+        if: ${{ steps.need.outputs.none != '1' }}
         continue-on-error: true
         with: { ref: main, path: base }
       - name: Main's checkout refused, again in 3 minutes
@@ -89,7 +115,7 @@ jobs:
       # MAXS), so space taken by preinstalled SDKs the merger never uses costs slots. GitHub-hosted runners only (thrown
       # away after the job). Never stops the merger: a failure or 5 minutes go on to the next step with the space there is.
       - name: Free runner disk for merger slots
-        if: ${{ runner.environment == 'github-hosted' }}
+        if: ${{ runner.environment == 'github-hosted' && steps.need.outputs.none != '1' }}
         continue-on-error: true
         timeout-minutes: 5
         run: |
@@ -109,6 +135,7 @@ jobs:
           for c in git gh jq curl openssl python3; do command -v "$c" > /dev/null || echo "::error title=backlog::$c is gone after the disk clean-up"; done
           df -m /
       - name: Verdicts and backlog, in a loop
+        if: ${{ steps.need.outputs.none != '1' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}

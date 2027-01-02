@@ -17,10 +17,15 @@
 #   drop   this workflow's artifacts beyond this run's and the last usable one, once this run's is listed
 #   day    the caches' save of the day (oma-ws-v1-*), what a job starts from without an artifact: is a new one due, and is
 #          there room (output key)
+#   files  after the clone: the contents of main's files that batch-pr.yml's lanes write (tools, data, reductions, statements,
+#          .github, and those at the top; ~93,000) in one pack, $WS.files.pack, for the artifact oma-ws-files. The last one's,
+#          and one Git read of those that changed since. Output files=1, or nothing: the one before it stays
+#   files_take  the newest usable pack of them into $WS: the lane then asks Git for what changed since alone. Git makes each
+#          one's id from its contents, so a pack can only lack files, never hold others. Anything wrong: exit 0, as without
 #   alarm  after a run that failed (JOB): an error line, and one message on ALERT_WEBHOOK (a Discord webhook) when the
 #          run before it failed too, or the newest artifact of a successful run is over ALARM_HOURS (3) old. Exit 0
 set -uo pipefail
-WS=${WS:-/mnt/oma/ws}; NAME=oma-ws-clone; REF=refs/remotes/origin/main; P=$WS/.git/objects/pack
+WS=${WS:-/mnt/oma/ws}; NAME=${ARTIFACT:-oma-ws-clone}; REF=refs/remotes/origin/main; P=$WS/.git/objects/pack
 out() { [[ -n ${GITHUB_OUTPUT:-} ]] && echo "$1" >> "$GITHUB_OUTPUT"; return 0; }
 say() { echo "main's clone: $*"; }
 # <seconds>: that, or what is left until END (set by take alone)
@@ -73,7 +78,7 @@ intact() {
 
 # (one file out of a zip of over 4 GB, its checksum checked at the end)
 export UNZIP='import shutil, sys, zipfile
-shutil.copyfileobj(zipfile.ZipFile(sys.argv[1]).open("ws.tar.zst"), sys.stdout.buffer, 1 << 22)'
+shutil.copyfileobj(zipfile.ZipFile(sys.argv[1]).open((sys.argv[2:] or ["ws.tar.zst"])[0]), sys.stdout.buffer, 1 << 22)'
 left() { rm -rf -- "${RUNNER_TEMP:?}/$NAME.zip" "${WS:?}.art"; }
 # GitHub stops a step (its time is over, a cancel) with SIGINT to its first process alone, SIGTERM 7.5 s later, and the end
 # of all of them 2.5 s after that. Bash runs no trap while it waits for a command in front, so the work is done behind: at the
@@ -235,6 +240,50 @@ drop() {
   say "this run's artifact is listed; older ones dropped: $n"
 }
 
+# The lanes' files (2 Jan: each of the ~90 lanes a day read all ~93,000 from GitHub, in one Git read; one in four was refused,
+# and GitHub's archive, asked instead, never ended in time). Here they are read once, then only those that changed
+lane_files() { # <commit>: the ids of their contents
+  { g ls-tree "$1" && GT=120 g ls-tree -r "$1" -- tools/ data/ reductions/ statements/ .github/; } | awk '$2 == "blob" { print $3 }' | LC_ALL=C sort -u
+}
+files() {
+  local from=$WS at t s err ids left end=$(( $(date +%s) + ${FILES_BUDGET:-900} )) WS=$WS.files pack=$WS.files.pack
+  source "${BASH_SOURCE[0]%/*}/../tools/batch_lib.sh" || return 0   # (git_told, git_wait)
+  ids=$(mktemp); err=$(mktemp); rm -rf -- "${WS:?}" "${pack:?}"
+  at=$(WS=$from g rev-parse -q --verify 'refs/heads/main^{commit}') && WS=$from lane_files "$at" > "$ids" && [[ -s $ids ]] || { say "main's files cannot be listed"; return 0; }
+  git init -q --bare "$WS" && g remote add origin "$URL" && g config remote.origin.promisor true && g config remote.origin.partialclonefilter blob:none || return 0
+  files_take
+  for t in 1 2 3 4; do
+    g cat-file --batch-check='%(objectname)' < "$ids" | awk '$2 == "missing" { print $1 }' > "$ids.left" || return 0
+    left=$(( end - $(date +%s) )); [[ -s $ids.left ]] && (( t < 4 && left > 60 )) || break
+    say "$(wc -l < "$ids.left") of $(wc -l < "$ids") files to read"
+    git_told "$err" timeout -k 20 "$(( left < 600 ? left : 600 ))" git -C "$WS" -c gc.auto=0 -c maintenance.auto=false -c fetch.negotiationAlgorithm=noop \
+      fetch -q --no-tags --no-write-fetch-head --filter=blob:none --stdin origin < "$ids.left" && continue
+    s=$(git_wait "$t" "$err" 60 "$(( end - 60 ))") || break
+    sleep "$s"
+  done
+  if [[ -s $ids.left ]]; then say "$(wc -l < "$ids.left") files not read: no new pack, the one before stays"
+  elif GT=600 g pack-objects -q --stdout < "$ids" > "$pack"; then out files=1; say "$(wc -l < "$ids") files of $at, $(stat -c %s "$pack") bytes"
+  else rm -f -- "$pack"; say "the files could not be packed"; fi
+  rm -rf -- "${WS:?}" "$ids" "$ids.left" "$err"; return 0
+}
+files_take() {
+  local NAME=oma-ws-files END=$(( SECONDS + ${FILES_TAKE_BUDGET:-420} )) z=$RUNNER_TEMP/oma-ws-files.zip got id size at run tried=0 free
+  g rev-parse --git-dir > /dev/null 2>&1 && got=$(list) || { say "no pack of the files, or the list could not be read"; return 0; }
+  while read -r id size at run; do
+    (( ++tried <= 3 )) || break
+    ours "$run" done || { say "pack $id not used: run $run is not a finished main-clone.yml on main"; continue; }
+    free=$(df -PB1 "$RUNNER_TEMP" "$WS" | awk 'NR > 1 && (!m || $4 < m) { m = $4 } END { print m }')
+    (( ${free:-0} > size * 3 )) || { say "pack $id not used: ${free:-unknown} bytes free for one of $size"; break; }
+    if timeout -k 10 "$(cap 300)" gh api "repos/$REPO/actions/artifacts/$id/zip" > "$z" && same "$id" "$z" &&
+       GIT_NO_LAZY_FETCH=1 timeout -k 10 "$(cap 200)" bash -o pipefail -c 'python3 -I -c "$UNZIP" "$1" ws.files.pack | git -C "$2" index-pack --stdin --promisor > /dev/null' _ "$z" "$WS"; then
+      rm -f -- "$z"; say "the files from pack $id, $size bytes, made $(date -u -d "@$at" +%FT%TZ) by run $run"; return 0
+    fi
+    rm -f -- "$z"; find "$(g rev-parse --absolute-git-dir)/objects/pack" -maxdepth 1 -name 'tmp_*' -delete 2> /dev/null
+    echo "::warning title=main's clone::pack $id of the files not used: cut short or damaged"
+  done <<< "$got"
+  say "no usable pack of the files"
+}
+
 # The caches' save, for a job without an artifact (MAIN_CLONE_ARTIFACT=0, GitHub's artifacts down): the jobs save none while
 # they start from artifacts, and tools/ws_cache_fetch.sh refuses one over 2 days old. A new one when none of today or
 # yesterday is there: the last one is then in its last day, or over. Two do not fit in the caches' 10 GB, so it is dropped
@@ -305,4 +354,4 @@ alarm() {
   alarm_post "$msg"
   return 0
 }
-case ${1:-} in take|pause|goal|steps|nearer|check|drop|day|alarm) "$1" ;; clean) left; rm -rf -- "${WS:?}" ;; tar) tar_ ;; *) echo "usage: main_clone.sh take|clean|pause|goal|steps|nearer|check|tar|drop|day|alarm" >&2; exit 2 ;; esac
+case ${1:-} in take|pause|goal|steps|nearer|check|drop|day|files|files_take|alarm) "$1" ;; clean) left; rm -rf -- "${WS:?}" ;; tar) tar_ ;; *) echo "usage: main_clone.sh take|clean|pause|goal|steps|nearer|check|tar|drop|day|files|files_take|alarm" >&2; exit 2 ;; esac

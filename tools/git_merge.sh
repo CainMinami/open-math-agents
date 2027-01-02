@@ -641,6 +641,17 @@ may_replace() {  # $1 main's blob, $2 the new one
   case $res in shorter) ;; not_shorter) return 1 ;; *) return 3 ;; esac
   python3 -I base/tools/prooflen.py --check-headers gm_old.lean gm_new.lean >/dev/null 2>&1 || return 2
 }
+# A stopped push ends early, but the next one still waits for the whole gap (merger-push-gap, 91 s at least) from its start.
+# 0: too early, and the clock says so: the group stays in the spool for the next turn, a merge alone is reviewed again.
+# (The clock alone does not know: merges one by one, after the stopped push, put back the one before it.)
+first_answer_hold() {
+  local at="" last="" left clock=${OMA_WRITER_CLOCK:-/tmp/oma-last-group-push}
+  [[ ${OMA_WRITER_SPACING:-} == 1 ]] && { read -r at < "$GITHUB_WORKSPACE/git-push-cut-at"; } 2>/dev/null &&
+    [[ $at =~ ^[1-9][0-9]{9}$ ]] && read -r last < "$clock" && [[ $last =~ ^[0-9]+$ ]] && (( last < at && at <= $(date +%s) )) || return 1
+  rm -f "$clock.ordinary" "$clock.before"; printf '%s\n' "$at" > "$clock" || return 1
+  left=$(writer_gap_remaining "$(date +%s)") && (( left > 0 ))
+}
+
 merge_alone() {
   (( ! ${THIN:-0} )) || rest_drop
   ensure_head
@@ -653,7 +664,7 @@ merge_alone() {
     flock -w 1200 8 || fail "main locked"
     publisher_owns_main && { flock -u 8; fail "publisher owns main" 3; }   # (checked again under the lock)
     remember_credit_intent
-    writer_pacing_ready || fail "writer cooldown" 3
+    if first_answer_hold || ! writer_pacing_ready; then fail "writer cooldown" 3; fi
     timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 "${main_tip[@]}" origin main || { flock -u 8; sleep 5; continue; }
     MAIN=$($G rev-parse FETCH_HEAD)
     if (( head_by_id )) && ! head_again; then flock -u 8; fail "the head could not be confirmed again" 3; fi
@@ -709,7 +720,7 @@ merge_alone() {
     echo "two-parent push refused: ${OUT:0:200}" >&2
     if (( ${THIN:-0} )) && thin_refused "$OUT"; then flock -u 8; fail "the head must be read whole: reviewed again" 3; fi
     C=$($G "${ID[@]}" commit-tree "$TREE" -p "$MAIN" -m "$MSG") || fail "cannot commit"
-    writer_pacing_ready || fail "writer cooldown" 3
+    if first_answer_hold || ! writer_pacing_ready; then fail "writer cooldown" 3; fi
     if OUT=$(writer_transport timeout -k 5 "$PUSH_TIMEOUT" $G push -q origin "$C:refs/heads/main" 2>&1) ||
        { PRC=$?; [[ $PRC == 124 || $PRC == 137 ]] && refs_landed "$C"; }; then
       gh api -X PATCH "repos/$REPO/pulls/$PR" -f state=closed >/dev/null 2>&1 || true
@@ -2115,15 +2126,6 @@ first_answer_watch() {  # $1 the seconds, $2 the shell that runs the push, its t
   printf '%s group push: no answer to its first request in %s s, stopped\n' "$(date -u +%H:%M:%S)" "$1" >> "$GITHUB_WORKSPACE/merger_out.txt"
   kill -ALRM "$pid"   # (timeout's own signal: its limit is reached now, 124)
 }
-# A stopped push ends early, but the next one still waits for the whole gap (merger-push-gap, 91 s at least) from its start.
-# 0: too early, and the clock says so: the group stays in the spool for the next turn.
-first_answer_hold() {
-  local at="" last="" left clock=${OMA_WRITER_CLOCK:-/tmp/oma-last-group-push}
-  [[ ${OMA_WRITER_SPACING:-} == 1 ]] && { read -r at < "$GITHUB_WORKSPACE/git-push-cut-at"; } 2>/dev/null &&
-    [[ $at =~ ^[1-9][0-9]{9}$ ]] && read -r last < "$clock" && [[ $last =~ ^[0-9]+$ ]] && (( last < at && at <= $(date +%s) )) || return 1
-  rm -f "$clock.ordinary" "$clock.before"; printf '%s\n' "$at" > "$clock" || return 1
-  left=$(writer_gap_remaining "$(date +%s)") && (( left > 0 ))
-}
 
 # The existing push timer includes the last main probe, packing, transfer and
 # recovery. Measure Git's own boundaries without changing negotiation or the
@@ -2346,6 +2348,7 @@ lead() {
           return 0
         fi
       elif [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+        ! declare -F park_turn >/dev/null || park_turn || :   # (.github/merger-park-turn: their copies are free from here on)
         # A site or batch push can advance main while the ordinary group is
         # built. Re-read the pinned heads and rebuild once before consuming
         # a shared window on a chain GitHub would already have to refuse.
