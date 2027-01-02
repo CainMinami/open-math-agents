@@ -2,15 +2,14 @@ import OMAStatements.S_oeis_a223277
 
 namespace OMA.S_oeis_a223277
 
-open PowerSeries Finset
+open PowerSeries Finset Real
 
 abbrev R := Fin 20 × Fin 20 × Fin 20
 
 /-- Rows valid and consecutive rows compatible. -/
-def Valid {n : ℕ} (f : Fin n → R) : Prop :=
+abbrev Valid {n : ℕ} (f : Fin n → R) : Prop :=
   (∀ i, hrow (f i)) ∧ ∀ i j : Fin n, j.val = i.val + 1 → ok (f i) (f j)
 
-instance {n : ℕ} : DecidablePred (@Valid n) := fun f => by unfold Valid; infer_instance
 
 def W (n : ℕ) (r : R) : ℕ :=
   ∑ f : Fin n → R, if Valid (Fin.cons r f : Fin (n+1) → R) then 1 else 0
@@ -42,7 +41,7 @@ def MASK : ℕ := 84730229962805988151220983373659898847123246377356497487732971
 def adjB (x y : Fin 20) : Bool := Nat.testBit MASK (20 * x.val + y.val)
 
 set_option maxHeartbeats 4000000 in
-lemma adj_iff : ∀ x y : Fin 20, adj x y ↔ adjB x y = true := by
+lemma adj_iff : ∀ x y : Fin 20, adj x y ↔ adjB x y := by
   decide +kernel
 
 /-- Fast row test. -/
@@ -51,10 +50,10 @@ def hrowB (r : R) : Bool := adjB r.1 r.2.1 && adjB r.2.1 r.2.2
 /-- Fast compatibility test. -/
 def okB (r s : R) : Bool := adjB r.1 s.2.1 && (adjB r.2.1 s.2.2 && (adjB r.2.1 s.1 && (adjB r.2.2 s.2.1)))
 
-lemma hrow_iff (r : R) : hrow r ↔ hrowB r = true := by
+lemma hrow_iff (r : R) : hrow r ↔ hrowB r := by
   simp only [hrow, hrowB, adj_iff, Bool.and_eq_true]
 
-lemma ok_iff (r s : R) : ok r s ↔ okB r s = true := by
+lemma ok_iff (r s : R) : ok r s ↔ okB r s := by
   simp only [ok, okB, adj_iff, Bool.and_eq_true]
 
 lemma W_invalid (n : ℕ) (r : R) (h : hrowB r = false) : W n r = 0 := by
@@ -62,7 +61,7 @@ lemma W_invalid (n : ℕ) (r : R) (h : hrowB r = false) : W n r = 0 := by
   | zero => simp [W_zero,hrow_iff,h]
   | succ n => simp [W_succ,hrow_iff,h]
 
-lemma W_zeroB (r : R) : W 0 r = if hrowB r = true then 1 else 0 := by
+lemma W_zeroB (r : R) : W 0 r = if hrowB r then 1 else 0 := by
   simp [W_zero,hrow_iff]
 
 def gA (r : R) (x : Fin 20) : Bool := adjB r.2.1 x
@@ -75,20 +74,20 @@ def gC (r : R) (y z : Fin 20) : Bool := adjB r.2.1 z && adjB y z
 
 /-- The sum of g over the valid rows allowed below r, enumerated entry by entry. -/
 def succSum (r : R) (g : R → ℕ) : ℕ :=
-  ∑ x : Fin 20, if gA r x = true then ∑ y : Fin 20, (if gB r x y = true then
-    ∑ z : Fin 20, (if gC r y z = true then g (x, y, z) else 0) else 0) else 0
+  ∑ x : Fin 20, if gA r x then ∑ y : Fin 20, (if gB r x y then
+    ∑ z : Fin 20, (if gC r y z then g (x, y, z) else 0) else 0) else 0
 
 lemma cond_split (r : R) (x y z : Fin 20) :
     (okB r (x, y, z) && hrowB (x, y, z)) = (gA r x && (gB r x y && gC r y z)) := by
   simp [okB, hrowB, gA, gB, gC, Bool.and_assoc, Bool.and_left_comm, Bool.and_comm]
 
-lemma succ_eq (r : R) (hr : hrowB r = true) (g : R → ℕ)
+lemma succ_eq (r : R) (hr : hrowB r) (g : R → ℕ)
     (hg : ∀ s, hrowB s = false → g s = 0) :
     (∑ s : R, if hrow r ∧ ok r s then g s else 0) = succSum r g := by
   have e1 : ∀ s : R, (if hrow r ∧ ok r s then g s else 0) =
-      if (okB r s && hrowB s) = true then g s else 0 := by
+      if (okB r s && hrowB s) then g s else 0 := by
     intro s
-    by_cases hs : hrowB s = true
+    by_cases hs : hrowB s
     · simp [hrow_iff, ok_iff, hr, hs]
     · have h0 : g s = 0 := hg s (by simpa using hs)
       simp [h0]
@@ -99,17 +98,17 @@ lemma succ_eq (r : R) (hr : hrowB r = true) (g : R → ℕ)
 /-- The number of rows allowed below a row: 0 for an invalid row, otherwise 11 when
 x(i,0) = x(i,2) and 9 otherwise. -/
 def dtab (r : R) : ℕ :=
-  if hrowB r = true then (if r.1 = r.2.2 then 11 else 9) else 0
+  if hrowB r then (if r.1 = r.2.2 then 11 else 9) else 0
 
 set_option maxHeartbeats 4000000 in
-lemma checks : ∀ x y : Fin 20, adjB x y = true → ∀ z : Fin 20, adjB y z = true →
-    succSum (x, y, z) (fun s => if hrowB s = true then 1 else 0) = dtab (x, y, z) ∧
+lemma checks : ∀ x y : Fin 20, adjB x y → ∀ z : Fin 20, adjB y z →
+    succSum (x, y, z) (fun s => if hrowB s then 1 else 0) = dtab (x, y, z) ∧
     succSum (x, y, z) dtab + 12 = 11 * dtab (x, y, z) := by decide +kernel
 
-lemma W_zero_fun : W 0 = fun s => if hrowB s = true then 1 else 0 := funext W_zeroB
+lemma W_zero_fun : W 0 = fun s => if hrowB s then 1 else 0 := funext W_zeroB
 
 lemma W_one (r : R) : W 1 r = dtab r := by
-  by_cases hr : hrowB r = true
+  by_cases hr : hrowB r
   · rw [W_succ, succ_eq r hr (W 0) (W_invalid 0), W_zero_fun]
     simp only [hrowB, Bool.and_eq_true] at hr
     exact (checks _ _ hr.1 _ hr.2).1
@@ -123,7 +122,7 @@ lemma W_rec (n : ℕ) (r : R) :
     W (n + 2) r + 12 * W n r = 11 * W (n + 1) r := by
   induction n generalizing r with
   | zero =>
-    by_cases hr : hrowB r = true
+    by_cases hr : hrowB r
     · rw [show 0 + 2 = 1 + 1 from rfl, W_succ 1 r, succ_eq r hr (W 1) (W_invalid 1),
         show 0 + 1 = 1 from rfl, W_one_fun, W_zeroB, if_pos hr]
       simp only [hrowB, Bool.and_eq_true] at hr
@@ -155,75 +154,68 @@ lemma a_two : a 2 = 87 := by
   simp only [W_one]
   decide +kernel
 
-/-- Barker's g.f.: Sum_{n >= 1} a(n) x^n = 3x(3 - 4x)/(1 - 11x + 12x^2). -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-    (1 - 11 * X + 12 * X ^ 2) = 3 * X * (3 - 4 * X) := by
-  ext (_|_|_|n) <;>
-    simp [a_one,a_two,pow_succ,mul_add,mul_sub,
-      ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;>
-    try norm_num
-  have hq : ((a (n + 3) : ℕ) : ℚ) + 12 * a (n + 1) = 11 * a (n + 2) := by exact_mod_cast a_rec n
-  linear_combination hq
-
 /-- The bracket of Barker's closed form. -/
-noncomputable def Gf (n : ℕ) : ℝ := (11 - Real.sqrt 73) ^ n * (-7 + Real.sqrt 73) + (7 + Real.sqrt 73) * (11 + Real.sqrt 73) ^ n
+noncomputable def Gf (n : ℕ) : ℝ := (11 - √73) ^ n * (-7 + √73) + (7 + √73) * (11 + √73) ^ n
 
 lemma Gf_rec (n : ℕ) : Gf (n + 2) = 22 * Gf (n + 1) - 48 * Gf n := by
-  have s2 : Real.sqrt 73 ^ 2 = 73 := Real.sq_sqrt (by norm_num)
+  have s2 : √73 ^ 2 = 73 := sq_sqrt (by norm_num)
   unfold Gf
-  have h1 : (11 - Real.sqrt 73) ^ 2 = 22 * (11 - Real.sqrt 73) - 48 := by
-    linear_combination 1 * s2
-  have h2 : (11 + Real.sqrt 73) ^ 2 = 22 * (11 + Real.sqrt 73) - 48 := by
-    linear_combination 1 * s2
+  have h1 : (11 - √73) ^ 2 = 22 * (11 - √73) - 48 := by
+    linear_combination s2
+  have h2 : (11 + √73) ^ 2 = 22 * (11 + √73) - 48 := by
+    linear_combination s2
   simp only [pow_add,h1,h2]
   ring
 
-lemma Gf_zero : Gf 0 = 2 * Real.sqrt 73 := by
+lemma Gf_zero : Gf 0 = 2 * √73 := by
   unfold Gf
   ring
 
-lemma Gf_one : Gf 1 = 36 * Real.sqrt 73 := by
+lemma Gf_one : Gf 1 = 36 * √73 := by
   unfold Gf
   ring
 
-lemma Gf_two : Gf 2 = 696 * Real.sqrt 73 := by
-  rw [show (2 : ℕ) = 0 + 2 from rfl, Gf_rec, Gf_one, Gf_zero]
+lemma Gf_two : Gf 2 = 696 * √73 := by
+  rw [Gf_rec 0, Gf_one, Gf_zero]
   ring
-
-/-- Barker's closed form, for n >= 1. -/
-theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
-      (2 ^ (-1 - (n : ℤ)) *
-        ((11 - Real.sqrt 73) ^ n * (-7 + Real.sqrt 73) +
-          (7 + Real.sqrt 73) * (11 + Real.sqrt 73) ^ n)) / Real.sqrt 73 := by
-  have key : ∀ k, (a (k + 1) : ℝ) * 2 ^ (k + 2) * Real.sqrt 73 = 1 * Gf (k + 1) ∧
-      (a (k + 2) : ℝ) * 2 ^ (k + 3) * Real.sqrt 73 = 1 * Gf (k + 2) := by
-    intro k
-    induction k with
-    | zero =>
-      refine ⟨?_, ?_⟩
-      · rw [a_one, Gf_one]; push_cast; ring
-      · rw [a_two, Gf_two]; push_cast; ring
-    | succ k ih =>
-      refine ⟨ih.2, ?_⟩
-      have hr : ((a (k + 3) : ℕ) : ℝ) + 12 * a (k + 1) = 11 * a (k + 2) := by
-        exact_mod_cast a_rec k
-      have hg := Gf_rec (k + 1)
-      rw [show k + 1 + 2 = k + 3 by omega, show k + 1 + 1 = k + 2 by omega] at hg
-      show (a (k + 3) : ℝ) * 2 ^ (k + 4) * Real.sqrt 73 = 1 * Gf (k + 3)
-      linear_combination (2 ^ (k + 4) * Real.sqrt 73) * hr + 22 * ih.2 - 48 * ih.1 - 1 * hg
-  rintro (_|k) hn
-  · omega
-  have hk := (key k).1
-  have hz : (2 : ℝ) ^ (-1 - ((k + 1 : ℕ) : ℤ)) = 1 / 2 ^ (k + 2) := by
-    rw [show -1 - ((k + 1 : ℕ) : ℤ) = -((k + 2 : ℕ) : ℤ) by push_cast; ring, zpow_neg,
-      zpow_natCast, one_div]
-  change _ = (_ * Gf (k + 1)) / Real.sqrt 73
-  rw [hz, eq_div_iff (by positivity)]
-  field_simp
-  linear_combination hk
 
 end OMA.S_oeis_a223277
 
-open OMA.S_oeis_a223277 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a223277.main :=
-  ⟨gf, closed_form⟩
+open PowerSeries Real OMA.S_oeis_a223277 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a223277.main := by
+  constructor
+  -- Barker's generating function.
+  · ext (_|_|_|n) <;>
+      simp [a_one,a_two,pow_succ,mul_add,mul_sub,
+        ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;>
+      try norm_num
+    have hq := a_rec n
+    qify at hq
+    linear_combination hq
+  -- Barker's closed form.
+  · have key : ∀ k, (a (k + 1) : ℝ) * 2 ^ (k + 2) * √73 = Gf (k + 1) ∧
+        (a (k + 2) : ℝ) * 2 ^ (k + 3) * √73 = Gf (k + 2) := by
+      intro k
+      induction k with
+      | zero =>
+        refine ⟨?_, ?_⟩
+        · rw [a_one, Gf_one]; push_cast; ring
+        · rw [a_two, Gf_two]; push_cast; ring
+      | succ k ih =>
+        refine ⟨ih.2, ?_⟩
+        have hr := a_rec k
+        rify at hr
+        have hg := Gf_rec (k + 1)
+        simp only [Nat.add_assoc] at hg
+        show (a (k + 3) : ℝ) * 2 ^ (k + 4) * √73 = Gf (k + 3)
+        linear_combination (2 ^ (k + 4) * √73) * hr + 22 * ih.2 - 48 * ih.1 - hg
+    rintro (_|k) hn
+    · omega
+    have hk := (key k).1
+    have hz : (2 : ℝ) ^ (-1 - ((k + 1 : ℕ) : ℤ)) = 1 / 2 ^ (k + 2) := by
+      rw [show -1 - ((k + 1 : ℕ) : ℤ) = -((k + 2 : ℕ) : ℤ) by push_cast; ring, zpow_neg,
+        zpow_natCast, one_div]
+    change _ = (_ * Gf (k + 1)) / √73
+    rw [hz, eq_div_iff (by positivity)]
+    field_simp
+    linear_combination hk
