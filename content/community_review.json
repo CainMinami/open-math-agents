@@ -60669,6 +60669,330 @@
     "mradon1337"
    ],
    "issue": 274526
+  },
+  "mo-313840": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/313840",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-313840.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-313840.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274594"
+   ],
+   "reason": "Community review (issue 274594): MathOverflow 313840 asks how to solve (ideally analytically) a 1D wave equation on `[0, 1]` coupled to a spring boundary condition at `x = 0`, noting \"For simplicity let's say for now the initial conditions are zero\" and \"I don't know whether this problem is solvable in general.\" `statements/mo-313840.lean` formalizes this as pointwise classical solvability (`DifferentiableWithinAt` and exact PDE/boundary equations) on the *entire closed* rectangle `X × I = [0, 1] × [0, T]` (explicitly \"including the initial corners\") for every smooth `U : ℝ → ℝ` and every `m, ω 0`, `V₀ : ℝ`, omitting the standard corner-compatibility conditions. This makes `main` trivially false without analyzing the wave-spring PDE at all (since `0 1` and `0 T`, both `X` and `I` have unique derivatives): 1. **Corner `(1, 0)`:** `P(·, 0) ≡ 0` on `X` gives `Px 1 0 = 0`, so `ut 1 0 + Px 1 0 = 1 * U 0` forces `ut 1 0 = U 0`; meanwhile `u(1, ·) ≡ 0` on `I` forces `ut 1 0 = 0`, contradicting e.g. `U ≡ 1`. 2. **Corner `(0, 0)`:** `P(·, 0) ≡ 0` on `X` gives `Px 0 0 = 0`, so `ut 0 0 = 0`; since `u 0 t = Vt t` for all `t ∈ I`, `derivWithin Vt I 0 = derivWithin (u 0) I 0 = ut 0 0 = 0`, and the boundary condition `P 0 0 / m…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274594
+  },
+  "mo-289958": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/289958",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-289958.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-289958.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268461"
+   ],
+   "reason": "Community review (issue 268461): The MathOverflow post asks for a natural family of graphs satisfying the clique-coclique bound `α(G) ω(G) ≤ |V(G)|` without satisfying `ϑ(G) ϑ(Ḡ) = |V(G)|`, explicitly warning that arbitrary graphs with `α(G) ω(G) ≤ |V(G)| ϑ(G) ϑ(Ḡ)` are already known and trivial to group into an artificial family. In `statements/mo-289958.lean`, `theorem main` bypasses the open-ended question about natural graph families (and the second ask about families beyond homogeneous partially coherent algebras and bipartite graphs with perfect matchings) by exhibiting a single solver-invented disconnected gadget `family k = C_5 ⊔ k · K_{2,2}`. Source: https://mathoverflow.net/questions/289958 Verbatim quote from the MathOverflow post: \"Is there any (natural) family of graphs for which it is known that the clique-coclique bound holds but it is not known that theta(G) theta(Gbar) = |V(G)| for all G in the family? I include the word 'natural' because there are graphs G for which the clique-coclique bound holds but theta(G) theta(Gbar) |V(G)|, so of course I can just consider the family of all such graphs.\" In `statements/mo-289958.lean` (lines 22–36), `family k` is simply the disconnected disjoint union `cy…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268461
+  },
+  "mo-278369": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/278369",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-278369.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-278369.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268472"
+   ],
+   "reason": "Community review (issue 268472): MathOverflow 278369 asks why two equalities in Bezrukavnikov's dimension formula for affine Springer fibers hold, for an arbitrary reductive group G and regular semisimple N, relating the dimension of Z(N)/(Z(N) cap G(O)), the lattice quotient M/(M cap g(O)), and Killing-form discriminant valuations. The Lean statement never defines a general reductive group, the centralizer, the lattice of integral elements, or the quotient dimension: Part1 only lists generic determinant identities for a rank-r Gram matrix, and Part2 checks both equalities only for SL_2 with the single family N_d = [[0, t^d],[1, 0]]. The general statements asked about are not formalized. https://mathoverflow.net/questions/278369 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-278369.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-278369.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268472
+  },
+  "mo-319587": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/319587",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-319587.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-319587.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268477"
+   ],
+   "reason": "Community review (issue 268477): MathOverflow 319587 defines a varicontinuity index V for sequences of continuous functions and asks which topologies or structures to put on its domain and codomain, and which functional-analysis tools are relevant for studying V as an operator. It states no theorem. The Lean statement instead proves two elementary pointwise facts for a fixed sequence (V is upper semicontinuous and vanishes exactly at points of equicontinuity), which were not asked and do not address V as an operator. https://mathoverflow.net/questions/319587 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-319587.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-319587.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268477
+  },
+  "mo-295608": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/295608",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-295608.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-295608.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274625"
+   ],
+   "reason": "Community review (issue 274625): The MathOverflow post https://mathoverflow.net/questions/295608 gives the heuristic closed form `f_1(x) = log(1/x) - ψ(1/x)` for the first of a family of Laplace transforms `f_n(x)` and asks open-endedly whether closed forms exist for `f_2(x), f_3(x), ...` and whether they follow a general memorizable pattern. Rather than capturing a claim from the source (or a closed-form evaluation), `statements/mo-295608.lean` invents a 7-conjunct theorem asserting unstated nested infinite-series expansions and generating-function derivative identities. Although `laplacePower` matches the post's `serlaplace()` convention and the identities are mathematically coherent, they are neither closed forms nor present in the source. - **Source question** ( https://mathoverflow.net/questions/295608 ): \"Q: Are there closed forms for $f_2(x),f_3(x),...$ ?\" and \"Q: Do they have a general expression in some memorizable pattern?\" (with `f_1(x) = log(1/x) - ψ(1/x)` as the sole closed form shown; no Barnes zeta or Hurwitz-Lerch expressions appear anywhere in the post or comments). - **Unstated, non-closed-form identities in `statements/mo-295608.lean`**: - `barnesTerm`, `barnesMoment`, `difference`, and `answerT…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274625
+  },
+  "mo-294657": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/294657",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-294657.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-294657.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274630"
+   ],
+   "reason": "Community review (issue 274630): The MathOverflow post https://mathoverflow.net/questions/294657 asks an algebraic-geometry question about whether the cokernel of the `r`-th cycle class map `c^r_X : A^r_hom(X) → H^{2r}_Betti(X, ℤ(r))` on a smooth projective complex variety `X` embeds into a coherent cohomology group, and whether there is a higher exponential sequence. Instead, `statements/mo-294657.lean` imports only `Mathlib.Data.Complex.Basic` and `Mathlib.LinearAlgebra.Quotient.Defs` and replaces all geometric objects with abstract abelian groups and finite tuples of complex numbers. Consequently, `OMA.S_mo_294657.main` only asserts elementary group-quotient and coordinate-projection facts and never exhibits or quantifies over any variety, Chow group, cycle map, or cohomology group. - **Source question** ( https://mathoverflow.net/questions/294657 ): \"For $r\\ge 1$ an integer, let $c^r_X : A^r_{\\rm hom}(X)\\to H^{2r}_{\\rm Betti}(X,\\mathbf{Z}(r))$ be the $r$-th cycle map, with $A^r_{\\rm hom}(X)$ the Chow group of cycles modulo homological equivalence. Is $\\text{coker}(c^r_X)$ contained in some coherent cohomology group? (eg. $H^{2r}(X,\\mathcal{O}_X)$?) Is there some \\\"higher exponential sequence\\\" that can be used…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274630
+  },
+  "mo-324111": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/324111",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-324111.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-324111.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274632"
+   ],
+   "reason": "Community review (issue 274632): MathOverflow 324111 defines a finite-dimensional Kac algebra as a complex Hopf algebra that is a `C*`-algebra whose comultiplication `Δ` is a `*`-homomorphism, and asks whether every finite-dimensional complex semisimple Hopf algebra is isomorphic to a Kac algebra. However, `statements/mo-324111.lean` defines `KacStructure` using only `StarRing H`, `StarModule ℂ H`, and `comul_star` (with no `CStarRing` / `C*`-norm or positivity condition such as `star a * a = 0 → a = 0`), turning \"Kac algebra\" into the strictly weaker notion of a Hopf `*`-algebra. The docstring's justification (\"In finite dimension over `ℂ`, a compatible star determines a C⋆-structure\") is false: on `H = ℂ[ℤ/3]` with generator `g` and conjugate-linear involution `g* = g`, all three fields of `KacStructure` hold, yet for `ω = e^{2πi/3}` the nonzero element `e = (1 + ω g + ω² g²)/3` satisfies `e* e = 0`, so `(H, *)` admits no `C*`-norm. Source: https://mathoverflow.net/questions/324111 Verbatim question excerpt: \"A complex (finite-dimensional) Hopf algebra is said to be a Kac algebra if it is a ${\\rm C^{\\star}}$-algebra in such a way that the comultiplication $\\Delta$ is a $\\star$-homomorphism.\" \"Question: Is there…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274632
+  },
+  "mo-324430": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/324430",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-324430.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-324430.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274636"
+   ],
+   "reason": "Community review (issue 274636): MathOverflow 324430 states in its opening paragraph that a continuous splitting `ψ : F̂_p(k) → F̂(k)` of the canonical projection from the free profinite group to the free pro-`p` group is already well known to exist (proved in MO comment #812447 via Sylow pro-`p` subgroups, citing Ribes-Zalesskii), and asks specifically for *explicit* sequences of words `{w_{i,n}}` converging to generators of such a splitting. By asserting only a classical existential `∃ (words : ℕ → Fin k → Word k) (v : Fin k → AllValues k), ...` in `Prop` with no explicit definition or computability requirement (and with `Classical.choice` permitted), `statements/mo-324430.lean` drops the sole open requirement of the question. Because `Test k` is countable, any continuous splitting `ψ` immediately yields such a sequence `words` non-constructively by picking words matching `v i = ψ(π(x_i))` on the first `n` tests (and the single-coordinate continuity condition on `s` also holds automatically by taking a product of finitely many `PTest` coordinates), so `main` collapses to the already-known existence statement. Source: https://mathoverflow.net/questions/324430 Verbatim question excerpt: \"It is well known that a fr…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274636
+  },
+  "mo-326224": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/326224",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-326224.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-326224.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274654"
+   ],
+   "reason": "Community review (issue 274654): MathOverflow question 326224 https://mathoverflow.net/questions/326224 asks for examples of inverse systems of fake Laver tables, admissible thread tuples, and algebraic matrices satisfying six conditions (including a closed form for `B_n` and polynomial-time computability). `statements/mo-326224.lean` instead states a universal negation (`¬ ∃ T X A, ...`) that selectively exploits a misprint in the post's definition of `admissible`—requiring *every* nonempty word `w` to have a `FirstHit` at `2^n`—while silently correcting three other typos in the same post (`s` vs `r` in `p_{n-1}`, `1 - (A_1 + ... + A_k)`, and restricting the critical-class condition to represented `α`). That literal `Admissible` predicate is false for *every* `k ≥ 1`, `T`, and `X` using only `[0]`, `[0, 0]`, `[0, 0, 0]` (giving `n_1 n_2 n_3`; projecting `wordValue (n_3+1) [0,0,0] = 2^{n_3}` to level `n_2` yields `X 0 n_2 = 2^{n_2}` via `leftIdentity`, contradicting `X 0 (n_1+1) = 2^{n_1}`), and directly contradicts the author's own comments #814614 (treating `x_1 = (1)_n` as admissible with `p_n(x) = 1 + x^{2^n}`, where `1*1*1 = 3` is never `2^n`) and #814491 (treating `((1), (2))` as admissible). It also leaves…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274654
+  },
+  "mo-386626": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/386626",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-386626.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-386626.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268548"
+   ],
+   "reason": "Community review (issue 268548): MathOverflow 386626 asks for the probability, simulated as about 0.679, that two random real quadratic equations in x and y with coefficients uniform in [-1,1] have a common real solution, and how to compute it. The Lean statement gives no value, bound or integral; it only asserts that the measure of the solvable set equals a sup-inf-sup of measures of sets defined by testing rational points with a shrinking tolerance. This identity was chosen by the formalizer, would hold for any such system, and says nothing about the requested probability. https://mathoverflow.net/questions/386626 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-386626.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-386626.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268548
+  },
+  "mo-38044": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/38044",
+    "https://mathoverflow.net/posts/comments/88795",
+    "https://mathoverflow.net/posts/comments/88866",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-38044.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-38044.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268559"
+   ],
+   "reason": "Community review (issue 268559): The MathOverflow post asks whether there is a generalization of Stirling numbers of the second kind counting partitions of a `k`-element set into `n` classes each containing at least `r` elements. In `statements/mo-38044.lean`, `theorem main` merely asserts the existence of a function `S : ℕ → ℕ → ℕ → ℕ` equal to `Nat.card (Partition k n r)` and to `Nat.card (Assignments k n r) / n.factorial`. In `proofs/mo-38044.lean`, this is trivially witnessed by choosing `S k n r := Nat.card (Partition k n r)` (closing the first conjunct by `rfl`) and dividing labeled surjections by `n!`, providing no recurrence, generating function, explicit formula, or characterization of the generalized Stirling numbers (all of which were already given in MO comments 88795 and 88866). Source: https://mathoverflow.net/questions/38044 Recurrence comment by Gjergji Zaimi: https://mathoverflow.net/posts/comments/88795 Exponential generating function comment by Richard Stanley: https://mathoverflow.net/posts/comments/88866 Lean statement (`statements/mo-38044.lean`, lines 11–13): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-38044.lean Proof: https://github.com/leftto…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268559
+  },
+  "mo-373894": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/373894",
+    "https://arxiv.org/abs/math/0608491",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-373894.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-373894.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268561"
+   ],
+   "reason": "Community review (issue 268561): MathOverflow 373894 asks what can be said about the minimum dimension of a closed subvariety of C^(n(n-1)^2) that represents every n-dimensional commutative unital algebra, for n = 7. The Lean statement never defines complex varieties, representative subvarieties or dimension; it proves ring axioms for certain Z-algebras, an isomorphism-to-intertwiner reduction over Z, and arithmetic identities for an integer polynomial that is never connected to any dimension. Comments on the question point to Poonen's paper (arXiv:math/0608491), which answers the actual question, but that result is not what is formalized. https://mathoverflow.net/questions/373894 https://arxiv.org/abs/math/0608491 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-373894.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-373894.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268561
+  },
+  "mo-400980": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/400980",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-400980.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-400980.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268568"
+   ],
+   "reason": "Community review (issue 268568): The MathOverflow post asks to classify fusion categories admitting a strict skeleton, and specifically asks whether any non-pointed examples exist (while already proving the multiplicity-one Kronecker lemma and stating the pointed `Vec_G^ω` characterization in the question body itself). In `statements/mo-400980.lean`, fusion categories, monoidal categories, skeletons, and rigidity are never defined at all. Instead, `theorem main` bundles four disconnected elementary algebra lemmas: (1) the Kronecker-matrix calculation `g ⊗ I_d = I_d ⊗ g → d ≤ 1` already given in the prompt; (2) a trivial 1-line tautology `(∀ s t, F s t = if s = t then 1 else 0) → (∀ y, F y u ≠ 0) → ∀ y, y = u` mislabeled as a 'rigidity obstruction'; (3) an algebraic rearrangement `GaugeStrict ω ↔ IsThreeCoboundary ω`; and (4) nontriviality of `omegaC2` on `ZMod 2`. Source: https://mathoverflow.net/questions/400980 Lean statement (`statements/mo-400980.lean`, lines 90–93): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-400980.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-400980.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268568
+  },
+  "mo-430689": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/430689",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-430689.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-430689.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268594"
+   ],
+   "reason": "Community review (issue 268594): MathOverflow 430689 asks whether every spherical fusion category over C is weakly Frobenius, noting that the analogous property fails for fusion rings. The Lean statement never defines fusion categories or categorical dimensions; it only proves elementary divisibility characterizations, Deligne-product closure and small examples for integral fusion rings, the setting where the post already says the property fails. The question about fusion categories is not formalized. https://mathoverflow.net/questions/430689 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-430689.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-430689.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268594
+  },
+  "mo-342181": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/342181",
+    "https://mathoverflow.net/questions/342181/generating-the-monoid-of-injective-endomorphisms-of-the-free-group#comment855498_342181",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-342181.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-342181.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274667"
+   ],
+   "reason": "Community review (issue 274667): MathOverflow 342181 asks an open-ended question: whether there is a \"simple looking set of generators\" for the monoid `M` of injective endomorphisms of `F_2` (explaining this means generators that \"all look similar to each other (like generating the mapping class groups by Dehn twists), or fall into finitely many (infinite) classes\"), and also asks for related references/theory. Instead of capturing that question, `statements/mo-342181.lean` (lines 19–33) replaces it with a 3-part conjunction of known, abstract, or already-stated facts: 1. `(overgroups f.range).Finite` for every injective `f : F_2 →* F_2` — a known corollary of Takahasi's 1951 theorem on algebraic extensions in free groups (explicitly attributed to Takahasi in the file header, citing arXiv:math/0610880). 2. `f ∈ Submonoid.closure generators ↔ Function.Injective f`, where `generators` is `Aut(F_2)` together with `primeImage` (proper injections with no intermediate rank-2 overgroup). This is simply the abstract set of all units and irreducible (indecomposable) elements of `M` (an immediate consequence of (1)), giving no concrete or \"simple looking\" characterization — as comment `#comment855498_342181` notes, \"I'm not…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274667
+  },
+  "mo-396712": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/396712",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-396712.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-396712.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268604"
+   ],
+   "reason": "Community review (issue 268604): MathOverflow 396712 asks whether zero-knowledge proofs exist for every answer to the P vs NP question. The Lean statement only promises a zero-knowledge proof system for an answer whose sentence has a proof in a custom in-file proof checker. That checker has no axioms about its computational primitives, so neither the P = NP sentence nor the P != NP sentence is provable in it, and the hypothesis can never be met. The accepted proof shows exactly this, by checking soundness under interpretations that make the primitives all false or all true and then closing the goal by contradiction, without constructing any zero-knowledge protocol. The statement is vacuous. https://mathoverflow.net/questions/396712 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-396712.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-396712.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268604
+  },
+  "mo-40022": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/40022",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-40022.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-40022.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268605"
+   ],
+   "reason": "Community review (issue 268605): The MathOverflow post asks how many finite idempotent semirings (dioids) of order `n` exist, how many have addition coinciding with a maximum operation for some ordering, and what bounds exist. In `statements/mo-40022.lean`, `theorem main` replaces this open-ended enumeration/bounds question with two trivial ambient-space cardinality bounds—`(n ^ (n * n)) ^ 2 * n` and `n.factorial * (n ^ (n * n)) * n`—which simply count all unrestricted pairs of binary tables `(add, mul)` (or permutations + `mul`) together with an arbitrary element `zero : Fin n`. As `proofs/mo-40022.lean` shows, the proof uses only uniqueness of the multiplicative identity `one` and ignores every other dioid axiom (associativity, commutativity, idempotency of `+`, uniqueness of `zero`, distributivity, and `a * 0 = 0`). Source: https://mathoverflow.net/questions/40022 Lean statement (`statements/mo-40022.lean`, lines 27–31): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-40022.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-40022.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268605
+  },
+  "mo-349758": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/349758",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-349758.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-349758.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274673"
+   ],
+   "reason": "Community review (issue 274673): MathOverflow 349758 (\"Analog of Reed's conjecture for hypergraph\") quotes Reed's `ω, Δ, χ` conjecture for ordinary graphs solely as background and asks whether there is an analogous theorem or conjecture for hypergraph colorings (especially rainbow colorings of `k`-edges). Instead, `statements/mo-349758.lean` omits hypergraphs entirely and formalizes ordinary-graph Reed's conjecture for `SimpleGraph V`, even citing OpenProblemGarden as its primary source and noting MO 349758 only as \"Also discussed on MathOverflow\". Source: https://mathoverflow.net/questions/349758 Verbatim question excerpt: \"Is there any similar theorem or conjecture that has to do with hypergraph colorings? That is where the vertices can be colored in $\\chi$ colors such that no edge is monochromatic.\" \"More helpful for me is the case of coloring where every k-edge has k different colors (Rainbow coloring).\" Relevant Lean target (`statements/mo-349758.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-349758.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-349758.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274673
+  },
+  "mo-452736": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/452736",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-452736.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-452736.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268626"
+   ],
+   "reason": "Community review (issue 268626): MathOverflow 452736 asks for a basis of the ring generated over Z by simple reflections and divided difference operators in type A. The Lean statement does not define that ring or any basis; it only verifies the two example relations that the post derives in its setup to show that the obvious spanning words are not independent. The question actually asked is not formalized. https://mathoverflow.net/questions/452736 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-452736.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-452736.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268626
+  },
+  "mo-457111": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/457111",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-457111.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-457111.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268637"
+   ],
+   "reason": "Community review (issue 268637): MathOverflow 457111 quotes the asker's own proved theorem bounding the operator-norm distance from a symmetric matrix to the diagonal matrices, and asks for applications of it in other areas. The Lean statement only formalizes that already-proved theorem, which is background in the post, and does not address the question asked. https://mathoverflow.net/questions/457111 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-457111.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-457111.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268637
   }
  },
  "known": {
@@ -125195,6 +125519,140 @@
     "mrmario2202"
    ],
    "issue": 274528
+  },
+  "mo-298375": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/298375",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274548"
+   ],
+   "reason": "Community review (issue 274548): **What is formalized.** https://mathoverflow.net/questions/298375 (2018-04-20) takes two C([0,1], ℝ^d)-valued random variables X and Y, d ≥ 2, with λ′X =d λ′Y for all λ, and asks whether X =d Y. `main` states \"yes\", and the merged proof is an `OMA.disproof`. Its header says: \"The rotation idea is from Nate Eldredge's comment on the question\". **Settled in the comments in 2018.** Through the SE API, the question has no answers, but: - Nate Eldredge (2018-04-20) gives the counterexample on the two-point time set {0,1}: (X,Y) = ((η,ξ), (−ξ,η)) against an independent standard Gaussian pair. Every λ·X and λ·Y has the same joint law, but the full laws differ. - The asker (Dormire, 2018-04-25) extends this to continuous paths: \"Extending your example, I think a counter-example could be constructed … X(t) = √(t−t²)(ξ(t), η(t)) + t(−η(t), ξ(t)). Then λ′X agrees with a Wiener process multiplied by a constant, yet X is obviously not Wiener.\" Interpolating Eldredge's two-time example linearly in t already gives continuous paths, and that is exactly the proof's witness. So the negative answer was on the page. **My check of the proof's witness.** u ~ N(0, I₂), X(t) = u + tJu, Y(t) = u − tJu, J =…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274548
+  },
+  "mo-306070": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/306070",
+    "https://mathoverflow.net/questions/306070/does-there-exist-a-banach-space-e-with-le-separable#comment760760_306070",
+    "https://doi.org/10.1007/s11511-011-0058-y",
+    "https://arxiv.org/abs/0903.3921",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-306070.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-306070.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274560"
+   ],
+   "reason": "Community review (issue 274560): MathOverflow 306070 asks whether there exists a separable, infinite-dimensional Banach space `E` whose bounded operator space `L(E)` is separable, and `statements/mo-306070.lean` faithfully formalizes this over `ℝ` with `E →L[ℝ] E`. This is already settled affirmatively by the Argyros–Haydon space `X_AH` constructed by S. A. Argyros and R. G. Haydon in *A hereditarily indecomposable L_∞-space that solves the scalar-plus-compact problem* (*Acta Mathematica* 206(1), 1–54, 2011): `X_AH` is a separable infinite-dimensional real Banach space with a Schauder basis (hence the approximation property) and dual isomorphic to `ℓ_1` (separable), so `K(X_AH)` is separable, and since every bounded operator is a scalar multiple of the identity plus a compact operator, `L(X_AH) = K(X_AH) ⊕ ℝ·I` is separable. This exact paper is cited in Gerald Edgar's MathOverflow comment `#comment760760_306070` (and noted in the header of `statements/mo-306070.lean`). Source: https://mathoverflow.net/questions/306070 Comment: https://mathoverflow.net/questions/306070/does-there-exist-a-banach-space-e-with-le-separable#comment760760_306070 Argyros & Haydon (2011): https://doi.org/10.1007/s11511-011-0058-y Preprint…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274560
+  },
+  "mo-306953": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/306953",
+    "https://mathoverflow.net/questions/306953/representation-on-square-integrable-sections-of-a-principal-bundle#comment764190_306953",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-306953.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-306953.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274567"
+   ],
+   "reason": "Community review (issue 274567): MathOverflow 306953 asks whether, for a smooth principal `G`-bundle `X → Y` of a Lie group `G`, the Hilbert space `L^2(X)` (clarified as `L^2` functions on `X` in `#comment764194_306953`) is `G`-equivariantly unitarily isomorphic to `L^2(G) ⊗ L^2(Y)` with translation on `G` and the trivial action on `Y`. `statements/mo-306953.lean` faithfully formalizes this for second-countable smooth manifolds, a right Haar measure `μG`, a smooth positive density `μY`, and a right-`G`-invariant smooth positive density `μX`. This is a standard textbook fact and was already answered in the MathOverflow comments by Venkataramana (`#comment764190_306953`, also cited in the Lean header), pointing to an appendix of R. J. Zimmer's *Ergodic Theory and Semisimple Groups*: every such principal `G`-bundle is measurably trivial (disjointifying a countable trivializing cover of `Y` yields a Borel `G`-equivariant isomorphism `X ≅ Y × G`), and on each trivializing patch right-`G`-invariance forces the smooth positive density of `μX` relative to `μY × μG` to depend only on `y ∈ Y`, so weighting by its square root yields the unitary `G`-equivariant isomorphism. Source: https://mathoverflow.net/questions/306953 Co…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274567
+  },
+  "mo-293968": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/293968",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-293968.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-293968.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274627"
+   ],
+   "reason": "Community review (issue 274627): The yes/no question in https://mathoverflow.net/questions/293968 (whether `C := j_*(A) ⊗_ℤ i_*(B)` vanishes for a closed immersion `i : Z → X` of codimension at least 2 and open complement `j : U → X`) is already completely resolved in the negative in the MathOverflow comments. While `statements/mo-293968.lean` faithfully formalizes the affirmative claim `IsZero C`, the constant-sheaf counterexample in comments `c729626` and `c729630` directly disproves it, and the item is absent from `data/settled_elsewhere` and `data/status_overrides.json`. - **Source question** ( https://mathoverflow.net/questions/293968 , posted 2018-02-27): asks whether `C := j_*(A) ⊗_ℤ i_*(B)` is zero for étale sheaves `A` on `U` and `B` on `Z` when `Z` has codimension at least 2 in `X`. - **Settling comments (verbatim)**: - `c729626` (Atticus Christensen): \"If $U\\to X$ is a dense open with $X$ irreducible and regular and $A$ is a constant sheaf, for instance $A=\\underline{\\mathbb{Z}}$, then $j_*(A)=A$, so in this case $C$ will usually not be zero\" - `c729627`: \"What if $Z$ has codimension $\\ge 2$?\" - `c729630` (Atticus Christensen): \"Still the example applies, so $C$ can be nonzero\" - **Verification of the c…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274627
+  },
+  "mo-324164": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/324164",
+    "https://mathoverflow.net/questions/324164#comment808934_324164",
+    "https://stacks.math.columbia.edu/tag/0E0L",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-324164.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-324164.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274633"
+   ],
+   "reason": "Community review (issue 274633): This is a standard, already-settled theorem of algebraic geometry (and `statements/mo-324164.lean` faithfully formalizes it, since Mathlib's `GeometricallyConnected` includes nonemptiness of geometric fibers). Stacks Project Tag 0E0L (Lemma 36.32.6) proves that for any proper, flat, finitely presented morphism of schemes `f : X → S` whose geometric fibers are reduced and connected, `f_* O_X = O_S` (and this holds after any base change). Since `A` is Noetherian, every proper morphism `f : X → Spec A` is automatically of finite presentation, so taking global sections yields that `A → Γ(X, O_X)` is an isomorphism; the cohomology-and-base-change proof (citing Hartshorne Theorem III.12.11 for the projective case) was also pointed out in Jason Starr's MathOverflow comment #808934. Source: https://mathoverflow.net/questions/324164 Settling comment: https://mathoverflow.net/questions/324164#comment808934_324164 Stacks Project Tag 0E0L: https://stacks.math.columbia.edu/tag/0E0L Verbatim MO comment #808934 (Jason Starr, 2019-02-26): \"Please confer Theorem 12.11, Cohomology and Base Change, p. 290 of Algebraic geometry by Robin Hartshorne. By part (a), to prove that the natural map of $\\mathc…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274633
+  },
+  "mo-338171": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/338171",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338171.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-338171.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274657"
+   ],
+   "reason": "Community review (issue 274657): MathOverflow question 338171 https://mathoverflow.net/questions/338171 asks whether, for an elliptic curve `E/K` over a number field with a fixed embedding `K ↪ ℂ` and a `K`-rational invariant differential `η`, the Eisenstein invariants `g_2(Λ)` and `g_3(Λ)` of the period lattice `Λ` lie in `K`. This is a standard textbook consequence of the Weierstrass uniformization theorem: choosing `Λ_0` with `g_2(Λ_0) = a`, `g_3(Λ_0) = b` for `y^2 = 4x^3 - ax - b`, the isomorphism `z ↦ (℘(z), ℘'(z))` pulls back `dx/y` to `dz`, so the period lattice of `c dx/y` is `c Λ_0` and `g_2 = a / c^4`, `g_3 = b / c^6 ∈ K`. It was solved directly in comment #846113 by `reuns` (2019-08-13) and confirmed by the author `user51764` in comment #846135 (2019-08-14). Verbatim from comment #846135 (user51764, 2019-08-14) on https://mathoverflow.net/questions/338171 : \"I'm surprised my question didn't get voted down. The answer is just Theorem 5.2 of Silverman (as sketched above by @reuns).\" Lean target (`statements/mo-338171.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-338171.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-3381…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274657
+  },
+  "mo-336138": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/336138",
+    "https://arxiv.org/abs/math/0405180",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-336138.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-336138.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274659"
+   ],
+   "reason": "Community review (issue 274659): The problem formalized in `statements/mo-336138.lean` (the sole problem explicitly stated in https://mathoverflow.net/questions/336138 ) asks whether every sequence of integral Weierstrass models `E_M` (`Δ ≠ 0`) with coefficients bounded by `M^{o(1)}` has at most `M^{o(1)}` integer points in `[0, M] × [0, M]`. This is already settled in the affirmative by Corollary 3.12 of H. A. Helfgott and A. Venkatesh, *Integral points on elliptic curves and 3-torsion in class groups*, *J. Amer. Math. Soc.* 19 (2006), 527–550 https://arxiv.org/abs/math/0405180 (improving W. M. Schmidt, *Compositio Math.* 81 (1992), 33–59, `O_ε(|Δ|^{1/2 + ε})`, which also suffices): the *total* number of integer points on an elliptic curve over `ℚ` defined by an integral Weierstrass equation of discriminant `Δ` is `O_ε(|Δ|^{β(0)/(2 log 2) + ε})` with `β(0)/(2 log 2) ≈ 0.2007` (and completing the square via `X = 36x + 3b_2`, `Y = 108(2y + a_1 x + a_3)` maps any long integral Weierstrass model injectively to a short one with `Δ' = 6^{12} Δ`). Because `Δ` is a fixed polynomial of weighted degree 12 (total degree 7) in `(a_1, a_2, a_3, a_4, a_6)`, `coefficientHeight (E M) = M^{o(1)}` implies `|Δ(E_M)| = M^{o(1)}`, an…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ],
+   "issue": 274659
+  },
+  "mo-347137": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/347137",
+    "https://mathoverflow.net/questions/347137/pushforward-of-a-maximal-cohen-macaulay-sheaf#comment869169_347137",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-347137.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-347137.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274672"
+   ],
+   "reason": "Community review (issue 274672): MathOverflow 347137 asks whether, for an affine Noetherian Cohen–Macaulay scheme `X` of dimension at least 2 and a closed point `x ∈ X`, pushing forward a maximal Cohen–Macaulay sheaf `F` along `i : U = X \\ {x} → X` produces a maximal Cohen–Macaulay sheaf on `X` (optionally assuming `U` is non-singular). `statements/mo-347137.lean` faithfully formalizes the affirmative statement. This was already settled in the negative in comment `#comment869169_347137` by Mohan, even for regular schemes (and smooth `U`): for `X = Spec k[x, y, z]` and `x = (x, y, z)`, let `S = ker(R³ → m)` be the first syzygy of `m = (x, y, z)`. Its restriction `F = S~|_U` is locally free of rank 2 (hence MCM on `U`), and since `i_* O_U = O_X` and `i_*` is left exact, `i_* F = S~`; by the Koszul resolution `0 → R → R³ → S → 0` and Auslander–Buchsbaum, `depth_{R_m}(S_m) = 3 - 1 = 2 3 = dim R_m`, so `i_* F` is not MCM on `X`. The header of `statements/mo-347137.lean` (lines 28–34) explicitly reproduces and cites Mohan's counterexample. Source: https://mathoverflow.net/questions/347137 Comment: https://mathoverflow.net/questions/347137/pushforward-of-a-maximal-cohen-macaulay-sheaf#comment869169_347137 Verbatim commen…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274672
   }
  },
  "checked": {

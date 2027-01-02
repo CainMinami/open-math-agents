@@ -9625,6 +9625,17 @@
     "mradon1337",
     "mrmario2202"
    ]
+  },
+  "mo-341926": {
+   "reason": "Community review (issue 274665): MathOverflow 341926 (posted September 2019) asks whether there is a known proof that `R(5,5) ≤ 47`, and `statements/mo-341926.lean` faithfully formalizes `R(5,5) ≤ 47` as `∀ G : SimpleGraph (Fin 47), (∃ s, G.IsNClique 5 s) ∨ (∃ s, Gᶜ.IsNClique 5 s)`. This is already settled affirmatively by Vigleik Angeltveit and Brendan D. McKay, *R(5,5) ≤ 46* (arXiv:2409.15709, September 2024; revised September 2025), whose strictly stronger bound `R(5,5) ≤ 46` immediately implies `R(5,5) ≤ 47`. The header of `statements/mo-341926.lean` (lines 22–23) explicitly notes this prior result. Source: https://mathoverflow.net/questions/341926 Angeltveit & McKay (2024): https://arxiv.org/abs/2409.15709 Verbatim source quote: \"Is there a known proof that $R(5,5)\\leq 47$ in Ramsey theory?\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-341926.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-341926.lean",
+   "source": "https://mathoverflow.net/questions/341926",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/274665",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mrmario2202"
+   ]
   }
  }
 }
