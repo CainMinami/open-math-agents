@@ -1,339 +1,163 @@
 import OMAStatements.S_mo_157791
-open OMA.S_mo_157791
-open MeasureTheory ProbabilityTheory Set
-open Filter
-open scoped ENNReal Topology
+section
+open MeasureTheory ProbabilityTheory Set Filter
+open scoped Topology
 
-private lemma mo_prod (μ ν : Measure ℝ) [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
-    (s t : Set ℝ) :
-    (μ.prod ν).real (s ×ˢ t) = μ.real s * ν.real t := by
-  simp only [measureReal_def, Measure.prod_prod, ENNReal.toReal_mul]
+private lemma mo_sum_bounds (μ ρ : Measure ℝ) [IsProbabilityMeasure μ] [IsProbabilityMeasure ρ]
+    (h : Measure.conv μ μ = ρ) (x : ℝ) :
+    cdf μ x * cdf μ x ≤ cdf ρ (2*x) ∧ cdf ρ (2*x) ≤ cdf μ x + cdf μ x := by
+  rw [cdf_eq_real, cdf_eq_real, ← h, Measure.conv,
+    map_measureReal_apply (by fun_prop) measurableSet_Iic, ← measureReal_prod_prod]
+  refine ⟨measureReal_mono fun p hp => (add_le_add hp.1 hp.2).trans_eq (two_mul x).symm,
+    (measureReal_mono (s₂ := Iic x ×ˢ univ ∪ univ ×ˢ Iic x) fun p (hp : p.1 + p.2 ≤ 2*x) => ?_).trans
+      ((measureReal_union_le _ _).trans_eq (by simp))⟩
+  rcases le_or_gt p.1 x with h | h
+  exacts [.inl ⟨h, trivial⟩, .inr ⟨trivial, show p.2 ≤ x by linarith⟩]
 
-private lemma mo_conv (μ ν : Measure ℝ) (s : Set ℝ) (hs : MeasurableSet s) :
-    (Measure.conv μ ν).real s =
-      (μ.prod ν).real ((fun p : ℝ × ℝ => p.1 + p.2) ⁻¹' s) := by
-  exact congrArg ENNReal.toReal (Measure.map_apply (measurable_fst.add measurable_snd) hs)
-
-private lemma mo_tail (μ : Measure ℝ) [IsProbabilityMeasure μ] (t : ℝ) :
-    μ.real (Ioi t) = 1 - cdf μ t := by
-  rw [← compl_Iic, measureReal_compl measurableSet_Iic, ← cdf_eq_real]
-  simp [measureReal_def]
-
-private lemma mo_sum_bounds (μ ν ρ : Measure ℝ)
-    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure ρ]
-    (h : Measure.conv μ ν = ρ) (x : ℝ) :
-    cdf μ x * cdf ν x ≤ cdf ρ (2*x) ∧ cdf ρ (2*x) ≤ cdf μ x + cdf ν x := by
-  rw [cdf_eq_real, cdf_eq_real, cdf_eq_real, ← h, mo_conv _ _ _ measurableSet_Iic]
-  constructor
-  · rw [← mo_prod]
-    refine measureReal_mono ?_ (measure_ne_top _ _)
-    rintro ⟨a,b⟩ ⟨ha,hb⟩
-    exact show a + b ≤ 2*x by
-      change a ≤ x at ha
-      change b ≤ x at hb
-      linarith
-  · calc
-      _ ≤ (μ.prod ν).real ((Iic x ×ˢ univ) ∪ (univ ×ˢ Iic x)) := by
-        refine measureReal_mono ?_ (measure_ne_top _ _)
-        rintro ⟨a,b⟩ hab
-        change a + b ≤ 2*x at hab
-        by_cases ha : a ≤ x
-        · exact Or.inl ⟨ha, mem_univ _⟩
-        · exact Or.inr ⟨mem_univ _, show b ≤ x by linarith⟩
-      _ ≤ _ := by
-        simpa [mo_prod, measureReal_def] using
-          (measureReal_union_le (μ := μ.prod ν) (Iic x ×ˢ univ) (univ ×ˢ Iic x))
-
-private lemma mo_tail_sum (μ ρ : Measure ℝ)
-    [IsProbabilityMeasure μ] [IsProbabilityMeasure ρ]
+private lemma mo_tail_sum (μ ρ : Measure ℝ) [IsProbabilityMeasure μ] [IsProbabilityMeasure ρ]
     (h : Measure.conv μ μ = ρ) (s d : ℝ) :
     1 - cdf ρ (s+d) ≤ 2 * (1 - cdf μ s) + (1 - cdf μ d)^2 := by
-  rw [← mo_tail, ← h, mo_conv _ _ _ measurableSet_Ioi]
-  calc
-    _ ≤ (μ.prod μ).real (((Ioi s ×ˢ univ) ∪ (univ ×ˢ Ioi s)) ∪ (Ioi d ×ˢ Ioi d)) := by
-      refine measureReal_mono ?_ (measure_ne_top _ _)
-      rintro ⟨a,b⟩ hab
-      change s+d < a+b at hab
-      by_cases ha : s < a
-      · exact Or.inl (Or.inl ⟨ha, mem_univ _⟩)
-      by_cases hb : s < b
-      · exact Or.inl (Or.inr ⟨mem_univ _, hb⟩)
-      exact Or.inr ⟨show d < a by linarith, show d < b by linarith⟩
-    _ ≤ _ := by
-      refine (measureReal_union_le _ _).trans ?_
-      have hh := measureReal_union_le (μ := μ.prod μ) (Ioi s ×ˢ univ) (univ ×ˢ Ioi s)
-      simp only [mo_prod, mo_tail] at hh ⊢
-      have hu : μ.real univ = 1 := by simp [measureReal_def]
-      rw [hu] at hh
-      linarith
+  simp only [cdf_eq_real, ← probReal_compl_eq_one_sub measurableSet_Iic, compl_Iic]
+  rw [← h, Measure.conv, map_measureReal_apply (by fun_prop) measurableSet_Ioi]
+  refine (measureReal_mono (s₂ := (Ioi s ×ˢ univ ∪ univ ×ˢ Ioi s) ∪ Ioi d ×ˢ Ioi d)
+    fun p (hp : s+d < p.1+p.2) => ?_).trans ((measureReal_union_le _ _).trans <|
+      (add_le_add (measureReal_union_le _ _) le_rfl).trans_eq (by simp [two_mul, sq]))
+  by_cases ha : s < p.1
+  · exact .inl (.inl ⟨ha, trivial⟩)
+  by_cases hb : s < p.2
+  · exact .inl (.inr ⟨trivial, hb⟩)
+  exact .inr ⟨show d < p.1 by linarith, show d < p.2 by linarith⟩
 
-private lemma mo_strict (μ ρ : Measure ℝ)
-    [IsProbabilityMeasure μ] [IsProbabilityMeasure ρ]
-    (h : Measure.conv μ μ = ρ) (h0 : cdf μ 0 = 0)
-    (t : ℝ) (ht : 0 ≤ t) (hd : cdf μ (t/2) < cdf μ t) :
+private lemma mo_strict (μ ρ : Measure ℝ) [IsProbabilityMeasure μ] [IsProbabilityMeasure ρ]
+    (h : Measure.conv μ μ = ρ) (h0 : cdf μ 0 = 0) (t : ℝ) (ht : 0 ≤ t) (hd : cdf μ (t/2) < cdf μ t) :
     cdf ρ t < (cdf μ t)^2 := by
-  let B : Set (ℝ × ℝ) := Iic t ×ˢ Iic t
-  let D : Set (ℝ × ℝ) := (Iic t \ Iic (t/2)) ×ˢ (Iic t \ Iic (t/2))
-  let Z : Set (ℝ × ℝ) := (Iic 0 ×ˢ univ) ∪ (univ ×ˢ Iic 0)
-  have hz : (μ.prod μ).real Z ≤ 0 := by
-    have hh := measureReal_union_le (μ := μ.prod μ) (Iic 0 ×ˢ univ) (univ ×ˢ Iic 0)
-    simpa [Z, mo_prod, ← cdf_eq_real, h0] using hh
-  have hdsub : D ⊆ B := fun _ h => ⟨h.1.1, h.2.1⟩
-  have hDm : MeasurableSet D :=
-    (measurableSet_Iic.diff measurableSet_Iic).prod (measurableSet_Iic.diff measurableSet_Iic)
-  have hdpos : 0 < (μ.prod μ).real D := by
-    dsimp [D]
-    rw [mo_prod, measureReal_sdiff (Iic_subset_Iic.mpr (by linarith)) measurableSet_Iic,
-      ← cdf_eq_real, ← cdf_eq_real]
-    exact mul_pos (sub_pos.mpr hd) (sub_pos.mpr hd)
-  rw [cdf_eq_real, ← h, mo_conv _ _ _ measurableSet_Iic]
-  calc
-    _ ≤ (μ.prod μ).real ((B \ D) ∪ Z) := by
-      refine measureReal_mono ?_ (measure_ne_top _ _)
-      rintro ⟨a,b⟩ hab
-      change a+b ≤ t at hab
-      by_cases ha : a ≤ 0
-      · exact Or.inr (Or.inl ⟨ha, mem_univ _⟩)
-      by_cases hb : b ≤ 0
-      · exact Or.inr (Or.inr ⟨mem_univ _, hb⟩)
-      refine Or.inl ⟨⟨show a ≤ t by linarith, show b ≤ t by linarith⟩, ?_⟩
-      intro hh
-      have ha' : ¬ a ≤ t/2 := hh.1.2
-      have hb' : ¬ b ≤ t/2 := hh.2.2
-      linarith
-    _ ≤ (μ.prod μ).real (B \ D) + (μ.prod μ).real Z := measureReal_union_le _ _
-    _ < _ := by
-      rw [measureReal_sdiff hdsub hDm]
-      have hB : (μ.prod μ).real B = (cdf μ t)^2 := by
-        change (μ.prod μ).real (Iic t ×ˢ Iic t) = _
-        rw [mo_prod, ← cdf_eq_real, pow_two]
-      rw [hB]
-      linarith
+  have h1 : ∀ᵐ a ∂μ, 0 < a := by
+    simp only [ae_iff, not_lt]
+    exact (ofReal_cdf μ 0).symm.trans (by simp [h0])
+  have hpos : 0 < (μ.prod μ).real (Ioc (t/2) t ×ˢ Ioc (t/2) t) := by
+    rw [measureReal_prod_prod, ← Iic_sdiff_Iic,
+      measureReal_sdiff (Iic_subset_Iic.2 (by linarith)) measurableSet_Iic]
+    simp only [← cdf_eq_real]
+    exact mul_pos (sub_pos.2 hd) (sub_pos.2 hd)
+  rw [cdf_eq_real, cdf_eq_real, ← h, Measure.conv,
+    map_measureReal_apply (by fun_prop) measurableSet_Iic, sq, ← measureReal_prod_prod]
+  refine (ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono_ae ?_)).trans_lt
+    ((measureReal_sdiff (Set.prod_mono Ioc_subset_Iic_self Ioc_subset_Iic_self)
+      (measurableSet_Ioc.prod measurableSet_Ioc)).trans_lt (sub_lt_self _ hpos))
+  filter_upwards [Measure.quasiMeasurePreserving_fst.ae h1, Measure.quasiMeasurePreserving_snd.ae h1]
+    with p ha hb (hp : p.1 + p.2 ≤ t)
+  exact ⟨⟨show p.1 ≤ t by linarith, show p.2 ≤ t by linarith⟩, fun hh => by linarith [hh.1.1, hh.2.1]⟩
 
-private lemma mo_tail_rpow (μ : Measure ℝ) (g k : ℝ) (hk : k < g)
-    (hlt : ∀ t : ℝ, 0 ≤ t → cdf μ t < 1) :
-    ∀ᶠ t : ℝ in atTop, k * (1 - cdf μ t) ≤ 1 - (cdf μ t)^g := by
-  have hd : HasDerivAt (fun x : ℝ => x ^ g) g 1 := by
-    simpa using (Real.hasDerivAt_rpow_const (x := 1) (p := g) (Or.inl one_ne_zero))
-  have he : ∀ᶠ x : ℝ in nhdsWithin (1 : ℝ) {1}ᶜ, k < slope (fun x : ℝ => x ^ g) 1 x :=
-    hd.tendsto_slope.eventually_const_lt hk
-  have hm : Tendsto (cdf μ) atTop (nhdsWithin (1 : ℝ) {1}ᶜ) := by
-    rw [tendsto_nhdsWithin_iff]
-    refine ⟨tendsto_cdf_atTop μ, eventually_atTop.2 ⟨0, ?_⟩⟩
-    intro t ht
-    simpa using (ne_of_lt (hlt t ht))
-  filter_upwards [hm.eventually he, eventually_ge_atTop (0 : ℝ)] with t hs ht
-  have hp := sub_pos.mpr (hlt t ht)
-  rw [slope_def_field, Real.one_rpow, ← neg_div_neg_eq] at hs
-  have hh : k < (1 - (cdf μ t)^g) / (1 - cdf μ t) := by
-    convert hs using 2 <;> ring
-  exact le_of_lt ((lt_div_iff₀ hp).mp hh)
-
-private lemma mo_decay_impossible (p : ℝ → ℝ) (a N c e : ℝ) (hN1 : 1 ≤ N)
-    (hp : ∀ t ≥ 0, 0 < p t) (hm : Antitone p)
-    (hlim : Tendsto p atTop (nhds 0)) (hc : 1 < c) (he : 0 < e)
+private lemma mo_decay_impossible (p : ℝ → ℝ) (a N k : ℝ) (hN : 0 ≤ N) (hk : 2 < k)
+    (hp : ∀ t ≥ 0, 0 < p t) (hm : Antitone p) (hlim : Tendsto p atTop (nhds 0))
     (hd : ∀ t ≥ a, p t ≤ N * p (2*t))
-    (hs' : ∀ᶠ t : ℝ in atTop, ∀ s d : ℝ, t = s+d →
-      (2*c+e)*p t ≤ 2*p s + (p d)^2) : False := by
-  obtain ⟨n, hn⟩ := pow_unbounded_of_one_lt N hc
-  have hN : 0 < N := by linarith
-  have hn0 : 0 < n := by
-    by_contra! h
-    have hn' : n = 0 := by omega
-    subst n
-    simp only [pow_zero] at hn
-    linarith
-  obtain ⟨m, hm'⟩ := pow_unbounded_of_one_lt (2*(n:ℝ)) (by norm_num : (1:ℝ) < 2)
-  obtain ⟨A, hA⟩ := eventually_atTop.1 hs'
-  have hel : 0 < e / N^m := div_pos he (pow_pos hN _)
-  obtain ⟨B,hB⟩ := eventually_atTop.1 (hlim.eventually_lt_const hel)
-  let R : ℝ := max (max 1 a) (max A B)
-  have hR : 1 ≤ R := (le_max_left 1 a).trans (le_max_left _ _)
-  have hRa : a ≤ R := (le_max_right 1 a).trans (le_max_left _ _)
-  have hRA : A ≤ R := (le_max_left A B).trans (le_max_right _ _)
-  have hRB : B ≤ R := (le_max_right A B).trans (le_max_right _ _)
-  have hR0 : 0 ≤ R := by linarith
-  have hdy : ∀ j : ℕ, p R ≤ N^j * p (2^j * R) := by
-    intro j
-    induction j with
-    | zero => simp
-    | succ j ih =>
-      have hscale : R ≤ (2:ℝ)^j * R := by
-        simpa using mul_le_mul_of_nonneg_right (one_le_pow₀ (by norm_num : (1:ℝ) ≤ 2)) hR0
-      calc
-        p R ≤ N^j * p (2^j * R) := ih
-        _ ≤ N^j * (N * p (2 * (2^j * R))) :=
-          mul_le_mul_of_nonneg_left (hd _ (hRa.trans hscale)) (by positivity)
-        _ = N^(j+1) * p (2^(j+1) * R) := by
-          rw [pow_succ, pow_succ]
-          ring_nf
-  have hnR : R ≤ (n:ℝ)*R := by
-    have hn1 : (1:ℝ) ≤ n := by exact_mod_cast hn0
-    simpa using mul_le_mul_of_nonneg_right hn1 hR0
-  have h2n : (2*(n:ℝ))*R ≤ 2^m*R := mul_le_mul_of_nonneg_right hm'.le hR0
-  have herr : (p R)^2 ≤ e * p ((2*(n:ℝ))*R) := by
-    have hsmall := (lt_div_iff₀ (pow_pos hN m)).mp (hB R hRB)
-    have hbound := (hdy m).trans
-      (mul_le_mul_of_nonneg_left (hm h2n) (by positivity : 0 ≤ N^m))
-    calc
-      (p R)^2 ≤ p R * (N^m * p ((2*(n:ℝ))*R)) := by
-        simpa [pow_two] using mul_le_mul_of_nonneg_left hbound (hp R hR0).le
-      _ ≤ _ := by
-        rw [← mul_assoc]
-        exact mul_le_mul_of_nonneg_right hsmall.le (hp _ (by positivity)).le
-  have hiter : ∀ j : ℕ, j ≤ n → c^j * p (((n:ℝ)+j)*R) ≤ p ((n:ℝ)*R) := by
-    intro j
-    induction j with
-    | zero => simp
-    | succ j ih =>
-      intro hj
-      let s : ℝ := ((n:ℝ)+j)*R
-      let t : ℝ := ((n:ℝ)+(j+1:ℕ))*R
-      have ht : t = s + R := by dsimp [t,s]; push_cast; ring
-      have hAt : A ≤ t := by
-        refine hRA.trans (hnR.trans ?_)
-        dsimp [t]
-        exact mul_le_mul_of_nonneg_right (le_add_of_nonneg_right (by positivity)) hR0
-      have ht2 : t ≤ (2*(n:ℝ))*R := by
-        have hj' : ((j+1:ℕ):ℝ) ≤ n := by exact_mod_cast hj
-        exact mul_le_mul_of_nonneg_right (by linarith) hR0
-      have hh := hA t hAt s R ht
-      have herror := herr.trans (mul_le_mul_of_nonneg_left (hm ht2) he.le)
-      have hstep : c * p t ≤ p s := by nlinarith
-      calc
-        _ = c^j * (c*p t) := by rw [pow_succ, mul_assoc]
-        _ ≤ c^j * p s := mul_le_mul_of_nonneg_left hstep (by positivity)
-        _ ≤ _ := ih (by omega)
-  have hi := hiter n le_rfl
-  rw [← two_mul] at hi
-  have hdouble := hd ((n:ℝ)*R) (hRa.trans hnR)
-  have hh : N * p ((2*(n:ℝ))*R) < c^n * p ((2*(n:ℝ))*R) :=
-    mul_lt_mul_of_pos_right hn (hp _ (by positivity))
-  rw [← mul_assoc] at hdouble
-  linarith
-
-private lemma mo_one_sub_pow (x : ℝ) (hx : 0 ≤ x) (h₁ : x ≤ 1) (n : ℕ) :
-    1 - x^n ≤ (n:ℝ)*(1-x) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [pow_succ, Nat.cast_succ]
-    have hn : x^n ≤ 1 := pow_le_one₀ hx h₁
-    nlinarith [mul_nonneg (sub_nonneg.mpr hn) (sub_nonneg.mpr h₁)]
+    (hs : ∀ᶠ t in atTop, ∀ s d : ℝ, t = s+d → k * p t ≤ 2*p s + (p d)^2) : False := by
+  obtain ⟨m, hm'⟩ := pow_unbounded_of_one_lt N (show 1 < (k+2)/4 by linarith)
+  have hn := hm'.trans_le (pow_le_pow_right₀ (by linarith) (Nat.lt_two_pow_self (n := m)).le)
+  obtain ⟨A, hA⟩ := eventually_atTop.1 hs
+  obtain ⟨R, hRA, hR, hRa, hsmall⟩ := ((eventually_ge_atTop A).and <| (eventually_ge_atTop 1).and <|
+    (eventually_ge_atTop a).and <| (hlim.mul_const (N^(m+1))).eventually_lt_const
+      (show 0 * N^(m+1) < (k-2)/2 by linarith)).exists
+  have hR0 : 0 < R := by linarith
+  have hR2 (j : ℕ) : a ≤ 2^j * R := hRa.trans (le_mul_of_one_le_left hR0.le (one_le_pow₀ one_le_two))
+  have hdy : Monotone fun j : ℕ => N^j * p (2^j * R) := monotone_nat_of_le_succ fun j => by
+    rw [pow_succ, mul_assoc, pow_succ', mul_assoc]
+    exact mul_le_mul_of_nonneg_left (hd _ (hR2 j)) (pow_nonneg hN _)
+  have herr : p R ^ 2 ≤ (k-2)/2 * p (2^(m+1) * R) := by
+    have h := hdy (Nat.zero_le (m+1))
+    simp only [pow_zero, one_mul] at h
+    linarith [mul_le_mul_of_nonneg_left h (hp R hR0.le).le,
+      mul_le_mul_of_nonneg_right hsmall.le (hp (2^(m+1) * R) (by positivity)).le]
+  have hi := geom_le (u := fun j : ℕ => p ((2^(m+1) - j)*R)) (c := (k+2)/4) (by linarith) (2^m)
+    fun j hj => by
+      have hj' : (j:ℝ) + 1 ≤ 2^m := by exact_mod_cast hj
+      have hj0 := j.cast_nonneg (α := ℝ)
+      have h1 := hA ((2^(m+1) - j)*R)
+        (hRA.trans (le_mul_of_one_le_left hR0.le (by rw [pow_succ]; linarith)))
+        ((2^(m+1) - (j+1:ℕ))*R) R (by push_cast; ring)
+      have h2 := mul_le_mul_of_nonneg_left
+        (hm (mul_le_mul_of_nonneg_right (sub_le_self (2^(m+1)) hj0) hR0.le))
+        (show 0 ≤ (k-2)/2 by linarith)
+      linarith
+  have e : (2:ℝ)^(m+1) - (2^m : ℕ) = 2^m := by rw [pow_succ]; push_cast; ring
+  simp only [Nat.cast_zero, sub_zero, e] at hi
+  have hd' := hd _ (hR2 m)
+  rw [← mul_assoc, ← pow_succ'] at hd'
+  linarith [mul_lt_mul_of_pos_right hn (hp (2^(m+1) * R) (by positivity))]
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_157791.main) := by
   rintro ⟨μ, hprob, hzero, hrange, hpow, hclosed⟩
-  let F : ℝ → ℝ := cdf (μ 1)
-  have hF0 : ∀ t, 0 ≤ F t := cdf_nonneg (μ 1)
-  have hF1 : ∀ t, 0 ≤ t → F t < 1 := by
-    intro t ht
-    have hm : F t ∈ Ico (0:ℝ) 1 := by
-      rw [← hrange]
-      exact ⟨t, ht, rfl⟩
-    exact hm.2
+  set F : ℝ → ℝ := ⇑(cdf (μ 1))
+  have hF1 : ∀ t, 0 ≤ t → F t < 1 := fun t ht => (hrange.subset (mem_image_of_mem _ ht)).2
   have hmono : Monotone F := monotone_cdf (μ 1)
   have hlim : Tendsto F atTop (nhds 1) := tendsto_cdf_atTop _
-  obtain ⟨a, ha, hFa⟩ : ∃ a : ℝ, 0 ≤ a ∧ F a = 1/2 := by
-    have hs : (1/2:ℝ) ∈ Ico (0:ℝ) 1 := by norm_num
-    rw [← hrange] at hs
-    exact hs
-  have ha' : 0 < a := by
-    by_contra! hh
-    have hz : F a = 0 := hzero _ hh
-    linarith
-  have hFa' : 0 < F a := by rw [hFa]; norm_num
+  obtain ⟨a, ha : 0 ≤ a, hFa : F a = 1/2⟩ := hrange.symm.subset (show (1/2:ℝ) ∈ Ico 0 1 by norm_num)
+  have ha' : 0 < a := lt_of_not_ge fun h => by linarith [hzero a h]
+  have hFa' : 0 < F a := by linarith
   have hF2a : 0 < F (2*a) := hFa'.trans_le (hmono (by linarith))
-  have hF2a' : F (2*a) < 1 := hF1 _ (by positivity)
-  let C := (2 * Real.log (F a)) / Real.log (F (2*a))
-  have hbound : ∀ l g : ℝ, 0 < l → 0 < g → Measure.conv (μ l) (μ l) = μ g →
-      g ≤ C*l := by
+  have hF2a' : F (2*a) < 1 := hF1 _ (by linarith)
+  obtain ⟨M, hM⟩ := exists_pow_lt_of_lt_one (mul_pos hFa' hFa') hF2a'
+  have hbound : ∀ l g : ℝ, 0 < l → 0 < g → Measure.conv (μ l) (μ l) = μ g → g ≤ M*l := by
     intro l g hl hg hconv
-    have instL : IsProbabilityMeasure (μ l) := hprob l hl
-    have instG : IsProbabilityMeasure (μ g) := hprob g hg
-    have hb := (mo_sum_bounds (μ l) (μ l) (μ g) hconv a).1
+    have := hprob l hl
+    have := hprob g hg
+    have hb := (mo_sum_bounds _ _ hconv a).1
     rw [hpow l hl, hpow g hg] at hb
-    change F a ^ l * F a ^ l ≤ F (2*a) ^ g at hb
-    rw [← Real.rpow_add hFa', Real.rpow_def_of_pos hFa',
-      Real.rpow_def_of_pos hF2a, Real.exp_le_exp] at hb
-    have hlog := Real.log_neg hF2a hF2a'
-    dsimp [C]
-    rw [div_mul_eq_mul_div, le_div_iff_of_neg hlog]
-    nlinarith only [hb]
-  obtain ⟨M, hM⟩ := exists_nat_gt (max 1 C)
-  have hMC : C ≤ (M:ℝ) := (le_max_right _ _).trans hM.le
-  have hM1 : (1:ℝ) ≤ M := (le_max_left _ _).trans hM.le
-  let N : ℕ := 2*M
-  have hN1 : (1:ℝ) ≤ N := by dsimp [N]; push_cast; linarith
-  let p : ℝ → ℝ := fun t => 1 - F t
-  have hp : ∀ t ≥ 0, 0 < p t := fun t ht => sub_pos.mpr (hF1 t ht)
-  have hpanti : Antitone p := fun s t hst => sub_le_sub_left (hmono hst) 1
-  have hplim : Tendsto p atTop (nhds 0) := by
-    simpa [p] using (tendsto_const_nhds (x := (1:ℝ))).sub hlim
-  have hdouble : ∀ t ≥ a, p t ≤ (N:ℝ)*p (2*t) := by
-    intro t ht
-    have ht0 : 0 ≤ t := ha.trans ht
-    have hFt : 0 < F t := hFa'.trans_le (hmono ht)
-    have hFtt : 0 < F (2*t) := hFt.trans_le (hmono (by linarith))
-    let l := Real.log (1/4) / Real.log (F t)
-    have hl : 0 < l := div_pos_of_neg_of_neg (Real.log_neg (by norm_num) (by norm_num))
-      (Real.log_neg hFt (hF1 t ht0))
-    have hval : F t ^ l = 1/4 := by
-      have heq : Real.log (F t) * l = Real.log (1/4) := by
-        dsimp [l]
-        field_simp [(Real.log_neg hFt (hF1 t ht0)).ne]
-      rw [Real.rpow_def_of_pos hFt, heq, Real.exp_log (by norm_num)]
-    obtain ⟨g, hg, hconv⟩ := hclosed l l hl hl
-    have instL : IsProbabilityMeasure (μ l) := hprob l hl
-    have instG : IsProbabilityMeasure (μ g) := hprob g hg
-    have hb := (mo_sum_bounds (μ l) (μ l) (μ g) hconv t).2
-    rw [hpow l hl, hpow g hg] at hb
-    change F (2*t)^g ≤ F t^l + F t^l at hb
-    rw [hval] at hb
-    have hgm : g ≤ (M:ℝ)*l :=
-      (hbound l g hl hg hconv).trans (mul_le_mul_of_nonneg_right hMC hl.le)
-    have hh : F (2*t)^((M:ℝ)*l) ≤ 1/2 :=
-      (Real.rpow_le_rpow_of_exponent_ge hFtt (cdf_le_one _ _) hgm).trans
-        (by linarith only [hb])
-    have hh2 : (F (2*t)^N)^l ≤ F t^l := by
-      rw [hval, ← Real.rpow_natCast, ← Real.rpow_mul hFtt.le]
-      have heq : (N:ℝ)*l = (M*l)+(M*l) := by dsimp [N]; push_cast; ring
-      rw [heq, Real.rpow_add hFtt]
-      nlinarith [Real.rpow_nonneg hFtt.le ((M:ℝ)*l)]
-    have hh3 : F (2*t)^N ≤ F t :=
-      (Real.rpow_le_rpow_iff (pow_nonneg hFtt.le _) hFt.le hl).mp hh2
-    exact (sub_le_sub_left hh3 1).trans (mo_one_sub_pow _ hFtt.le (cdf_le_one _ _) N)
-  have hstrict : ∃ t : ℝ, 0 ≤ t ∧ F (t/2) < F t := by
-    by_contra! hh
-    have hstep (s : ℝ) (hs : 0 ≤ s) : F (2*s) ≤ F s := by
-      simpa using hh (2*s) (by positivity)
-    have hiter : ∀ n : ℕ, F (2^n*a) ≤ F a := by
-      intro n
-      induction n with
-      | zero => simp
-      | succ n ih =>
-        rw [pow_succ, mul_comm (2^n : ℝ) 2, mul_assoc]
-        exact (hstep _ (by positivity)).trans ih
-    obtain ⟨T, hT⟩ := eventually_atTop.1 (hlim.eventually_const_lt (by norm_num : (1/2:ℝ)<1))
-    obtain ⟨k, hk⟩ := pow_unbounded_of_one_lt (T/a) (by norm_num : (1:ℝ)<2)
-    have hk' : T ≤ 2^k*a := ((div_lt_iff₀ ha').mp hk).le
-    linarith [hT _ hk', hiter k]
+    rw [← Real.rpow_le_rpow_left_iff_of_base_lt_one hF2a hF2a', Real.rpow_natCast_mul hF2a.le]
+    refine (Real.rpow_le_rpow (pow_nonneg hF2a.le _) hM.le hl.le).trans ?_
+    rwa [Real.mul_rpow hFa'.le hFa'.le]
   obtain ⟨g, hg, hconv⟩ := hclosed 1 1 one_pos one_pos
-  have instOne : IsProbabilityMeasure (μ 1) := hprob 1 one_pos
-  have instG : IsProbabilityMeasure (μ g) := hprob g hg
+  have := hprob 1 one_pos
+  have := hprob g hg
   have hg2 : 2 < g := by
-    obtain ⟨t, ht, ht'⟩ := hstrict
+    obtain ⟨t, ht, ht'⟩ : ∃ t : ℝ, 0 ≤ t ∧ F (t/2) < F t := by
+      by_contra! hh
+      have hiter (n : ℕ) : F (2^n*a) ≤ F a := by
+        induction n with
+        | zero => simp
+        | succ n ih =>
+          refine le_trans ?_ ih
+          simpa [pow_succ', mul_assoc] using hh (2*(2^n*a)) (by positivity)
+      have := le_of_tendsto'
+        (hlim.comp ((tendsto_pow_atTop_atTop_of_one_lt one_lt_two).atTop_mul_const ha')) hiter
+      linarith
     have hh := mo_strict (μ 1) (μ g) hconv (hzero 0 le_rfl) t ht ht'
     rw [hpow g hg, ← Real.rpow_two] at hh
-    change F t ^ g < F t ^ (2:ℝ) at hh
-    by_contra! hle
-    exact hh.not_ge (Real.rpow_le_rpow_of_exponent_ge ((hF0 _).trans_lt ht') (hF1 t ht).le hle)
-  let e : ℝ := (g-2)/4
-  let c : ℝ := 1+e
-  have he : 0 < e := by dsimp [e]; linarith
-  have hc : 1 < c := by dsimp [c]; linarith
-  have hk : 2*c+e < g := by dsimp [c,e]; linarith
-  apply mo_decay_impossible p a (N:ℝ) c e hN1 hp hpanti hplim hc he hdouble
-  filter_upwards [mo_tail_rpow (μ 1) g (2*c+e) hk hF1] with t ht s d htd
-  have hh := mo_tail_sum (μ 1) (μ g) hconv s d
-  rw [hpow g hg, ← htd] at hh
-  exact ht.trans hh
+    exact (Real.rpow_lt_rpow_left_iff_of_base_lt_one ((cdf_nonneg _ _).trans_lt ht') (hF1 t ht)).1 hh
+  refine mo_decay_impossible (fun t => 1 - F t) a (M*2 : ℕ) ((g+2)/2) (by positivity) (by linarith)
+    (fun t ht => sub_pos.2 (hF1 t ht)) (fun s t h => sub_le_sub_left (hmono h) 1)
+    (by simpa using hlim.const_sub 1) (fun t ht => ?_) ?_
+  · have ht0 : 0 ≤ t := ha.trans ht
+    have hFt : 0 < F t := hFa'.trans_le (hmono ht)
+    have hFtt : 0 < F (2*t) := hFt.trans_le (hmono (by linarith))
+    let l := Real.logb (F t) (1/4)
+    have hl : 0 < l := Real.logb_pos_of_base_lt_one hFt (hF1 t ht0) (by norm_num) (by norm_num)
+    have hval : F t ^ l = 1/4 := Real.rpow_logb hFt (hF1 t ht0).ne (by norm_num)
+    obtain ⟨g, hg, hconv⟩ := hclosed l l hl hl
+    have := hprob l hl
+    have := hprob g hg
+    have hb := (mo_sum_bounds _ _ hconv t).2
+    rw [hpow l hl, hpow g hg, hval] at hb
+    have hh : F (2*t) ^ (M*l) ≤ 1/2 :=
+      (Real.rpow_le_rpow_of_exponent_ge hFtt (cdf_le_one _ _) (hbound l g hl hg hconv)).trans
+        (by linarith)
+    have hh2 : F (2*t) ^ (M*2) ≤ F t := by
+      rw [← Real.rpow_le_rpow_iff (pow_nonneg hFtt.le _) hFt.le hl, hval,
+        ← Real.rpow_natCast_mul hFtt.le, Nat.cast_mul, mul_right_comm, Real.rpow_mul_natCast hFtt.le]
+      exact (pow_le_pow_left₀ (Real.rpow_nonneg hFtt.le _) hh 2).trans_eq (by norm_num)
+    have := one_add_mul_sub_le_pow (show -1 ≤ F (2*t) by linarith) (M*2)
+    show 1 - F t ≤ (M*2 : ℕ) * (1 - F (2*t))
+    linarith
+  · have hd : HasDerivAt (fun x : ℝ => x ^ g) g 1 := by
+      simpa using Real.hasDerivAt_rpow_const (x := 1) (p := g) (.inl one_ne_zero)
+    have hm : Tendsto F atTop (𝓝[≠] 1) :=
+      tendsto_nhdsWithin_iff.2 ⟨hlim, (eventually_ge_atTop 0).mono fun t ht => (hF1 t ht).ne⟩
+    filter_upwards [(hd.tendsto_slope.comp hm).eventually_const_lt (show (g+2)/2 < g by linarith),
+      eventually_ge_atTop 0] with t hk ht s d htd
+    rw [Function.comp_apply, slope_comm, slope_def_field, Real.one_rpow,
+      lt_div_iff₀ (sub_pos.2 (hF1 t ht))] at hk
+    have T := mo_tail_sum (μ 1) (μ g) hconv s d
+    rw [← htd, hpow g hg] at T
+    exact hk.le.trans T
+
+end
