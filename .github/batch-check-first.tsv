@@ -1,3 +1,20 @@
+# Ahead of all, 2 Jan 2027, sixth list: 15 corrected statements (one file each, from our own repository, so check-proof skips them).
+# Each read live 12:49Z: open, head as here. Five tries.
+438591	d471a1352aa3b2632d6e76c8fea6add8956b3cd4	5
+438593	417f341139b918b47825237c4584868ad6824798	5
+438594	df8916bc773c47a4549459df00a50c5744b6d97b	5
+438595	9eea1df19e1861861ac69116be03a4cf092e9586	5
+438596	326602c1b584c726b305e09e6f3e2380d294af89	5
+438601	09c071a57bca481d5bb36a98c5f4d94c144edb79	5
+438602	6dd734cee6ac84ad2421c7a8e07d99285158c76a	5
+438603	ec11d9d40e3e21665c09e5db118f2a0fe73d2d72	5
+438604	df685b3ae8925e343ab72d9868de64134852d05c	5
+438606	ec704da2ccad002d1e84ccef693272e1d2c08e57	5
+438608	acf7df1781c20d67291e88477cf18933477149a0	5
+438610	57222d306f8249c0e176c0404841b17b746d49c0	5
+438612	cae7a72cb722e7f6dc8316247d4bf24fad43f53b	5
+438616	81921e000b9e2382e1a77bf2c71d3959277e484e	5
+438631	08aaba82a067dafe68e5c926400b17247c177144	5
 # Ahead of all, 2 Jan 2027, fifth list: 49 old pull requests (filed before 27 Dec, still open, a file main does not have, statement not
 # flagged) whose check never gave a verdict. Each read live 11:15Z: open, base main, head as here. Five tries.
 42341	177c9097a4cb6cfd8bac79fd4ecae3a999f462c3	5
