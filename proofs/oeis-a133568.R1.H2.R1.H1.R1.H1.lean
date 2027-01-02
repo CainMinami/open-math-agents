@@ -1,286 +1,172 @@
 import OMAReductions.R_oeis_a133568_R1_H2_R1_H1_R1
 import Mathlib
 
-open OMA.S_oeis_a133568 OMA.R_oeis_a133568_R1_H2_R1 Finset Filter Polynomial
-
 namespace RowVariation
-variable {n : ℕ} {r : Fin n → ℕ} {i : Fin n} {s t : Finset (Fin n)} {x y : ℚ}
+open OMA.S_oeis_a133568 OMA.R_oeis_a133568_R1_H2_R1 Finset Filter Polynomial
+variable {n : ℕ} {r : Fin n → ℕ} {i : Fin n} {s t : Finset (Fin n)} {x y : ℚ} {f g : ℕ → ℚ}
 
+/-- A rational function of `k` with no pole at `0` or at large `k`. -/
 def Regular (f : ℕ → ℚ) : Prop :=
-  ∃ p q : ℚ[X], q.eval 0 ≠ 0 ∧ f 0 * q.eval 0 = p.eval 0 ∧
-    ∀ᶠ k : ℕ in atTop, f k * q.eval (k : ℚ) = p.eval (k : ℚ)
+  ∃ p q : ℚ[X], ∀ᶠ k : ℕ in pure 0 ⊔ atTop, q.eval (k : ℚ) ≠ 0 ∧ f k = p.eval (k : ℚ) / q.eval (k : ℚ)
 
-variable {f g : ℕ → ℚ}
+theorem const (x : ℚ) : Regular fun _ => x :=
+  ⟨C x, 1, .of_forall fun _ => by simp⟩
 
-theorem avoid {p : ℚ[X]} (hp : p.eval 0 ≠ 0) :
-    ∀ᶠ k : ℕ in atTop, p.eval (k : ℚ) ≠ 0 := by
-  have h : p ≠ 0 := by intro he; simp [he] at hp
-  have ht : Tendsto (fun k : ℕ => (k : ℚ)) atTop atTop := tendsto_natCast_atTop_atTop
-  obtain ⟨M,hM⟩ := p.roots.toFinset.finite_toSet.bddAbove
-  filter_upwards [ht.eventually (eventually_gt_atTop M)] with k hk he
-  exact hk.not_ge (hM (Multiset.mem_toFinset.mpr ((mem_roots h).mpr he)))
+theorem plus (hf : Regular f) (hg : Regular g) : Regular fun k => f k + g k := by
+  obtain ⟨p,q,a⟩ := hf
+  obtain ⟨u,v,b⟩ := hg
+  refine ⟨p*v + q*u, q*v, ?_⟩
+  filter_upwards [a,b] with k ⟨h,ha⟩ ⟨h',hb⟩
+  simp [ha, hb, h, h', div_add_div]
 
-theorem sep (hf : Regular f) (hg : Regular g) (hne : f 0 ≠ g 0) :
-    ∀ᶠ k in atTop, f k ≠ g k := by
-  obtain ⟨p,q,hq,a,b⟩ := hf
-  obtain ⟨u,v,hv,c,d⟩ := hg
-  have h : (p*v-u*q).eval 0 ≠ 0 := by
-    rw [eval_sub, eval_mul, eval_mul, ← a, ← c]
-    convert mul_ne_zero (mul_ne_zero (sub_ne_zero.mpr hne) hq) hv using 1
-    ring
-  filter_upwards [avoid h,b,d] with k hh ha hb he
-  apply hh
-  rw [eval_sub, eval_mul, eval_mul, ← ha, ← hb, he]
-  ring
+theorem times (hf : Regular f) (hg : Regular g) : Regular fun k => f k * g k := by
+  obtain ⟨p,q,a⟩ := hf
+  obtain ⟨u,v,b⟩ := hg
+  refine ⟨p*u, q*v, ?_⟩
+  filter_upwards [a,b] with k ⟨h,ha⟩ ⟨h',hb⟩
+  simp [ha, hb, h, h', div_mul_div_comm]
 
-theorem const (x : ℚ) : Regular (fun _ => x) :=
-  ⟨C x, 1, by simp, by simp, Eventually.of_forall fun k => by simp⟩
+theorem minus (hf : Regular f) (hg : Regular g) : Regular fun k => f k - g k := by
+  simpa [sub_eq_add_neg] using plus hf (times (const (-1)) hg)
 
-theorem plus (hf : Regular f) (hg : Regular g) :
-    Regular (fun k => f k + g k) := by
-  obtain ⟨p,q,hq,a,b⟩ := hf
-  obtain ⟨u,v,hv,c,d⟩ := hg
-  refine ⟨p*v + u*q,q*v,by rw [eval_mul]; exact mul_ne_zero hq hv, ?_, ?_⟩
-  · simp only [eval_add, eval_mul, ← a, ← c]
-    ring
-  · filter_upwards [b,d] with k ha hc
-    simp only [eval_add, eval_mul, ← ha, ← hc]
-    ring
+theorem nonzero (h : Regular f) (h0 : f 0 ≠ 0) : ∀ᶠ k in pure 0 ⊔ atTop, f k ≠ 0 := by
+  obtain ⟨p,q,a⟩ := h
+  rw [eventually_sup, eventually_pure] at a ⊢
+  have hp : p ≠ 0 := by rintro rfl; simp [h0] at a
+  refine ⟨h0, ?_⟩
+  filter_upwards [a.2, tendsto_natCast_atTop_atTop.eventually (p.eventually_atTop_not_isRoot hp)] with k ⟨hq,e⟩ hk
+  exact e ▸ div_ne_zero hk hq
 
-theorem minus (hf : Regular f) (hg : Regular g) :
-    Regular (fun k => f k - g k) := by
-  obtain ⟨p,q,hq,a,b⟩ := hf
-  obtain ⟨u,v,hv,c,d⟩ := hg
-  refine ⟨p*v - u*q,q*v,by rw [eval_mul]; exact mul_ne_zero hq hv, ?_, ?_⟩
-  · simp only [eval_sub, eval_mul, ← a, ← c]
-    ring
-  · filter_upwards [b,d] with k ha hc
-    simp only [eval_sub, eval_mul, ← ha, ← hc]
-    ring
+theorem sep (hf : Regular f) (hg : Regular g) (h : f 0 ≠ g 0) : ∀ᶠ k in atTop, f k ≠ g k :=
+  (eventually_sup.1 (nonzero (minus hf hg) (sub_ne_zero.2 h))).2.mono fun _ => sub_ne_zero.1
 
-theorem times (hf : Regular f) (hg : Regular g) :
-    Regular (fun k => f k * g k) := by
-  obtain ⟨p,q,hq,a,b⟩ := hf
-  obtain ⟨u,v,hv,c,d⟩ := hg
-  refine ⟨p*u,q*v,by rw [eval_mul]; exact mul_ne_zero hq hv, ?_, ?_⟩
-  · simp only [eval_mul, ← a, ← c]
-    ring
-  · filter_upwards [b,d] with k ha hc
-    simp only [eval_mul, ← ha, ← hc]
-    ring
+theorem inverse (h : Regular g) (h0 : g 0 ≠ 0) : Regular fun k => (g k)⁻¹ := by
+  have z := nonzero h h0
+  obtain ⟨p,q,a⟩ := h
+  refine ⟨q,p, ?_⟩
+  filter_upwards [a,z] with k ⟨_,e⟩ m
+  rw [e] at m ⊢
+  exact ⟨(div_ne_zero_iff.1 m).1, inv_div _ _⟩
 
-theorem quotient (hf : Regular f) (hg : Regular g) (hne : g 0 ≠ 0) :
-    Regular (fun k => f k / g k) := by
-  obtain ⟨p,q,hq,a,b⟩ := hf
-  have hg' := hg
-  obtain ⟨u,v,hv,c,d⟩ := hg
-  refine ⟨p*v,q*u,by rw [eval_mul, ← c]; exact mul_ne_zero hq (mul_ne_zero hne hv), ?_, ?_⟩
-  · simp only [eval_mul, ← a, ← c]
-    field_simp
-  · filter_upwards [b,d, sep hg' (const 0) hne] with k ha hc hn
-    change g k ≠ 0 at hn
-    simp only [eval_mul, ← ha, ← hc]
-    field_simp
+def bump (r : Fin n → ℕ) (i : Fin n) (k : ℕ) : Fin n → ℕ := r + Pi.single i k
 
-def bump (r : Fin n → ℕ) (i : Fin n) (k : ℕ) (j : Fin n) : ℕ :=
-  if j = i then r j + k else r j
+def Lift (r : Fin n → ℕ) (i : Fin n) (s : Finset (Fin n)) (x : ℚ) (f : ℕ → ℚ) : Prop :=
+  Regular f ∧ f 0 = x ∧ ∀ᶠ k in atTop, Evaluates (bump r i k) s (f k)
 
-structure Lift (r : Fin n → ℕ) (i : Fin n) (s : Finset (Fin n)) (x : ℚ) (f : ℕ → ℚ) : Prop where
-  reg : Regular f
-  initial : f 0 = x
-  good : ∀ᶠ k : ℕ in atTop, Evaluates (bump r i k) s (f k)
+theorem Lift.input (r : Fin n → ℕ) (i j : Fin n) : Lift r i {j} (r j) fun k => (bump r i k j : ℚ) := by
+  refine ⟨⟨C (r j : ℚ) + if j = i then X else 0, 1, .of_forall fun k => ?_⟩, by simp [bump],
+    .of_forall fun _ => .input j⟩
+  by_cases h : j = i <;> simp [bump, h]
 
-theorem Lift.input (r : Fin n → ℕ) (i j : Fin n) :
-    Lift r i {j} (r j) (fun k => (bump r i k j : ℚ)) := by
-  refine ⟨?_, by simp [bump], Eventually.of_forall fun _ => Evaluates.input j⟩
-  by_cases h : j = i
-  · refine ⟨C (r j : ℚ) + X,1,by simp,by simp [bump], ?_⟩
-    exact Eventually.of_forall fun k => by simp [bump, h]
-  · simpa [bump,h] using const (r j)
+theorem Lift.op {o : ℚ → ℚ → ℚ} (a : Lift r i s x f) (b : Lift r i t y g) (h : Regular fun k => o (f k) (g k))
+    (e : ∀ᶠ k in atTop, Evaluates (bump r i k) s (f k) → Evaluates (bump r i k) t (g k) →
+      Evaluates (bump r i k) (s ∪ t) (o (f k) (g k))) :
+    Lift r i (s ∪ t) (o x y) fun k => o (f k) (g k) :=
+  ⟨h, congrArg₂ o a.2.1 b.2.1, (e.and (a.2.2.and b.2.2)).mono fun _ h => h.1 h.2.1 h.2.2⟩
 
-theorem Lift.add (a : Lift r i s x f) (b : Lift r i t y g) (hd : Disjoint s t) :
-    Lift r i (s ∪ t) (x + y) (fun k => f k + g k) := by
-  refine ⟨plus a.reg b.reg,by rw [a.initial,b.initial],?_⟩
-  filter_upwards [a.good,b.good] with k hk hl
-  exact Evaluates.add hd hk hl
-
-theorem Lift.sub (a : Lift r i s x f) (b : Lift r i t y g) (hd : Disjoint s t) :
-    Lift r i (s ∪ t) (x - y) (fun k => f k - g k) := by
-  refine ⟨minus a.reg b.reg,by rw [a.initial,b.initial],?_⟩
-  filter_upwards [a.good,b.good] with k hk hl
-  exact Evaluates.sub hd hk hl
-
-theorem Lift.mul (a : Lift r i s x f) (b : Lift r i t y g) (hd : Disjoint s t) :
-    Lift r i (s ∪ t) (x * y) (fun k => f k * g k) := by
-  refine ⟨times a.reg b.reg,by rw [a.initial,b.initial],?_⟩
-  filter_upwards [a.good,b.good] with k hk hl
-  exact Evaluates.mul hd hk hl
-
-theorem Lift.div (a : Lift r i s x f) (b : Lift r i t y g) (hd : Disjoint s t) (hy : y ≠ 0) :
-    Lift r i (s ∪ t) (x / y) (fun k => f k / g k) := by
-  have hn : g 0 ≠ 0 := by rw [b.initial]; exact hy
-  refine ⟨quotient a.reg b.reg hn,by rw [a.initial,b.initial],?_⟩
-  filter_upwards [a.good,b.good,sep b.reg (const 0) hn] with k hk hl hk0
-  exact Evaluates.div hd hk0 hk hl
-
-theorem all_lift (i : Fin n) (e : Evaluates r s x) : ∃ f, Lift r i s x f := by
+/-- Induction over expressions, treating the four operations at once. -/
+theorem ind {P : Finset (Fin n) → ℚ → Prop} (e : Evaluates r s x) (h₀ : ∀ j, P {j} (r j))
+    (h₁ : ∀ (o : ℚ → ℚ → ℚ) s t x y, Disjoint s t → Evaluates r s x → Evaluates r t y →
+      (∀ i f g, Lift r i s x f → Lift r i t y g → Lift r i (s ∪ t) (o x y) fun k => o (f k) (g k)) →
+      (x ≠ 0 → y ≠ 0 → (o · y).Injective ∧ (o x).Injective) → P s x → P t y → P (s ∪ t) (o x y)) :
+    P s x := by
   induction e with
-  | input j => exact ⟨_,Lift.input r i j⟩
-  | add hd _ _ a b => exact ⟨_,a.choose_spec.add b.choose_spec hd⟩
-  | sub hd _ _ a b => exact ⟨_,a.choose_spec.sub b.choose_spec hd⟩
-  | mul hd _ _ a b => exact ⟨_,a.choose_spec.mul b.choose_spec hd⟩
-  | div hd hy _ _ a b => exact ⟨_,a.choose_spec.div b.choose_spec hd hy⟩
+  | input j => exact h₀ j
+  | add hd a b c d =>
+    exact h₁ (· + ·) _ _ _ _ hd a b (fun _ _ _ u v => u.op v (plus u.1 v.1) (.of_forall fun _ => .add hd))
+      (fun _ _ => ⟨add_left_injective _, add_right_injective _⟩) c d
+  | sub hd a b c d =>
+    exact h₁ (· - ·) _ _ _ _ hd a b (fun _ _ _ u v => u.op v (minus u.1 v.1) (.of_forall fun _ => .sub hd))
+      (fun _ _ => ⟨sub_left_injective, sub_right_injective⟩) c d
+  | mul hd a b c d =>
+    exact h₁ (· * ·) _ _ _ _ hd a b (fun _ _ _ u v => u.op v (times u.1 v.1) (.of_forall fun _ => .mul hd))
+      (fun p q => ⟨mul_left_injective₀ q, mul_right_injective₀ p⟩) c d
+  | div hd hy a b c d =>
+    refine h₁ (· / ·) _ _ _ _ hd a b (fun _ _ _ u v => ?_)
+      (fun p q => ⟨mul_left_injective₀ (inv_ne_zero q), (mul_right_injective₀ p).comp inv_injective⟩) c d
+    have h : _ ≠ (0:ℚ) := v.2.1 ▸ hy
+    exact u.op v (times u.1 (inverse v.1 h)) ((sep v.1 (const 0) h).mono fun _ h => .div hd h)
 
-theorem rigid (hr : IsRow r) (a : Lift r i s x f) (b : Lift r i t x g) :
-    ∀ᶠ k in atTop, f k = g k := by
-  classical
-  let W : Set ℚ := {z | ∃ u, Evaluates r u z}
-  let _ : Finite W := Set.finite_coe_iff.mpr (finite_results r)
-  choose S hS using fun z : W => z.property
-  choose F hF using fun z : W => all_lift i (hS z)
-  have valid : ∀ᶠ k in atTop, ∀ z : W, Evaluates (bump r i k) (S z) (F z k) :=
-    eventually_all.mpr fun z => (hF z).good
-  have inject : ∀ᶠ k in atTop, ∀ z w : W, F z k = F w k → z = w := by
-    refine eventually_all.mpr fun z => eventually_all.mpr fun w => ?_
-    by_cases eq : z = w
-    · exact Eventually.of_forall fun _ _ => eq
-    have hz : F z 0 ≠ F w 0 := by
-      rw [(hF z).initial,(hF w).initial]
-      exact fun e => eq (Subtype.ext e)
-    filter_upwards [sep (hF z).reg (hF w).reg hz] with k hk he
-    exact (hk he).elim
-  have transfer {u : Finset (Fin n)} {h : ℕ → ℚ} (l : Lift r i u x h) :
-      ∀ᶠ k in atTop, ∀ z : W, h k = F z k → x = z.val := by
-    refine eventually_all.mpr fun z => ?_
-    by_cases eq : x = z.val
-    · exact Eventually.of_forall fun _ _ => eq
-    have hz : h 0 ≠ F z 0 := by rw [l.initial,(hF z).initial]; exact eq
-    filter_upwards [sep l.reg (hF z).reg hz] with k hk he
-    exact (hk he).elim
-  filter_upwards [valid,inject,a.good,b.good,transfer a,transfer b] with k hv hi ha hb ta tb
-  let U : Set ℚ := {z | ∃ u, Evaluates (bump r i k) u z}
-  let _ : Finite U := Set.finite_coe_iff.mpr (finite_results (bump r i k))
-  let G : W → U := fun z => ⟨F z k,S z,hv z⟩
-  have hinj : Function.Injective G := fun z w e => hi z w (congrArg Subtype.val e)
-  have hs : Function.Surjective G := by
-    refine ((Nat.bijective_iff_injective_and_card G).2
-      ⟨hinj,le_antisymm (Nat.card_le_card_of_injective G hinj) ?_⟩).2
-    rw [Nat.card_coe_set_eq,Nat.card_coe_set_eq]
-    refine (hr.2 (bump r i k) ?_).1
-    intro j
-    have := hr.1 j
-    unfold bump
-    split <;> omega
-  obtain ⟨z,hz⟩ := hs ⟨f k,s,ha⟩
-  obtain ⟨w,hw⟩ := hs ⟨g k,t,hb⟩
-  have h1 : f k = F z k := congrArg Subtype.val hz.symm
-  have h2 : g k = F w k := congrArg Subtype.val hw.symm
-  have he : z = w := Subtype.ext ((ta z h1).symm.trans (tb w h2))
-  rw [h1,h2,he]
+theorem all_lift (i : Fin n) (e : Evaluates r s x) : ∃ f, Lift r i s x f ∧ (i ∉ s → f = fun _ => x) := by
+  apply ind e
+  · exact fun j => ⟨_, Lift.input r i j, fun h => by ext; simp at h; simp [bump, Ne.symm h]⟩
+  · intro o s t x y _ _ _ L _ ⟨f,a,c⟩ ⟨g,b,d⟩
+    refine ⟨_, L i f g a b, fun h => ?_⟩
+    rw [mem_union, not_or] at h
+    simp only [c h.1, d h.2]
 
-theorem fixed (e : Evaluates r s x) (hi : i ∉ s) : Lift r i s x (fun _ => x) := by
-  refine ⟨const x, rfl, Eventually.of_forall fun k => ?_⟩
-  induction e with
-  | input j =>
-    have h : j ≠ i := (show i ≠ j by simpa using hi).symm
-    simpa [bump,h] using Evaluates.input (values := bump r i k) j
-  | add hd _ _ a b =>
-    exact Evaluates.add hd (a (fun h => hi (mem_union_left _ h))) (b (fun h => hi (mem_union_right _ h)))
-  | sub hd _ _ a b =>
-    exact Evaluates.sub hd (a (fun h => hi (mem_union_left _ h))) (b (fun h => hi (mem_union_right _ h)))
-  | mul hd _ _ a b =>
-    exact Evaluates.mul hd (a (fun h => hi (mem_union_left _ h))) (b (fun h => hi (mem_union_right _ h)))
-  | div hd h _ _ a b =>
-    exact Evaluates.div hd h (a (fun h => hi (mem_union_left _ h))) (b (fun h => hi (mem_union_right _ h)))
+/-- By maximality of the row, a value free of input `i` stays matched when input `i` grows. -/
+theorem rigid (hr : IsRow r) (a : Lift r i s x f) (e : Evaluates r t x) (hi : i ∉ t) :
+    ∀ᶠ k in atTop, f k = x := by
+  have h : ∀ z ∈ {z | ∃ u, Evaluates r u z}, ∃ g u, Lift r i u z g ∧ (z = x → g = f) := by
+    rintro z ⟨u,hu⟩
+    by_cases h : z = x
+    · exact ⟨f, s, h ▸ a, fun _ => rfl⟩
+    · obtain ⟨g,l,-⟩ := all_lift i hu
+      exact ⟨g, u, l, fun e => (h e).elim⟩
+  choose! F S hF hx using h
+  have W : {z | ∃ u, Evaluates r u z}.Finite := finite_results r
+  obtain ⟨g,b,c⟩ := all_lift i e
+  rw [c hi] at b
+  filter_upwards [W.eventually_all.2 fun z hz => (hF z hz).2.2,
+    W.eventually_all.2 fun z hz => W.eventually_all.2 fun w hw => eventually_imp_distrib_left.2 fun h : z ≠ w =>
+      sep (hF z hz).1 (hF w hw).1 (by rwa [(hF z hz).2.1, (hF w hw).2.1]),
+    W.eventually_all.2 fun w hw => eventually_imp_distrib_left.2 fun h : w ≠ x =>
+      sep (hF w hw).1 (const x) (by rwa [(hF w hw).2.1]),
+    b.2.2] with k v d c hb
+  have h : (F · k) '' {z | ∃ u, Evaluates r u z} = {z | ∃ u, Evaluates (bump r i k) u z} :=
+    Set.eq_of_subset_of_ncard_le (Set.image_subset_iff.2 fun z hz => ⟨_, v z hz⟩)
+      ((hr.2 _ fun j => Nat.add_pos_left (hr.1 j) _).1.trans_eq
+        (Set.InjOn.ncard_image fun z hz w hw => not_imp_not.1 (d z hz w hw)).symm)
+      (finite_results _)
+  obtain ⟨w,hw,h⟩ := h.ge ⟨t,hb⟩
+  exact (congrFun (hx w hw (by_contra fun e => c w hw e h)) k).symm.trans h
 
 def Sensitive (r : Fin n → ℕ) (s : Finset (Fin n)) (x : ℚ) : Prop :=
   s.Nonempty ∧ ∀ i ∈ s, ∃ f, Lift r i s x f ∧ ∀ᶠ k in atTop, f k ≠ x
 
-theorem nz (hr : IsRow r) (a : Sensitive r s x) (b : Sensitive r t y)
-    (hd : Disjoint s t) : x ≠ 0 := by
+theorem nz (hr : IsRow r) (a : Sensitive r s x) (b : t.Nonempty) (hd : Disjoint s t) : x ≠ 0 := by
   obtain ⟨i,hi⟩ := a.1
-  obtain ⟨j,hj⟩ := b.1
-  have hn : i ∉ ({j} : Finset (Fin n)) := by
-    simpa using (show i ≠ j from fun eq => disjoint_left.mp hd hi (eq.symm ▸ hj))
-  have hd' : Disjoint s {j} := disjoint_singleton_right.mpr (disjoint_right.mp hd hj)
-  obtain ⟨f,hf,hv⟩ := a.2 i hi
-  have c := fixed (Evaluates.input (values := r) j) hn
+  obtain ⟨j,hj⟩ := b
+  have h : j ≠ i := fun e => disjoint_left.1 hd hi (e ▸ hj)
+  obtain ⟨f,u,v⟩ := a.2 i hi
   rintro rfl
-  have z := hf.add c hd'
-  rw [zero_add] at z
-  obtain ⟨k,hk,hl⟩ := ((rigid hr z c).and hv).exists
-  apply hl
-  exact add_right_cancel (hk.trans (zero_add _).symm)
+  have l := Lift.input r i j
+  have w := rigid hr (u.op (o := (· + ·)) l (plus u.1 l.1) (.of_forall fun _ =>
+      .add (disjoint_singleton_right.2 (disjoint_right.1 hd hj))))
+    (t := {j}) (by rw [zero_add]; exact .input j) (by simpa using h.symm)
+  obtain ⟨k,c,d⟩ := (w.and v).exists
+  exact d (by simpa [bump,h] using c)
 
 theorem sensitive (hr : IsRow r) (e : Evaluates r s x) : Sensitive r s x := by
-  induction e with
-  | input j =>
-    refine ⟨singleton_nonempty j, ?_⟩
-    intro i hi
-    obtain rfl := mem_singleton.mp hi
-    refine ⟨_, Lift.input r i i, ?_⟩
-    filter_upwards [eventually_gt_atTop (0 : ℕ)] with k hk
-    simp [bump,hk.ne']
-  | @add s t x y hd ex ey a b =>
-    refine ⟨a.1.mono subset_union_left, ?_⟩
-    intro i hi
-    rcases mem_union.mp hi with hs | ht
-    · obtain ⟨f,hf,hv⟩ := a.2 i hs
-      refine ⟨_,hf.add (fixed ey (disjoint_left.mp hd hs)) hd,?_⟩
-      filter_upwards [hv] with k h he
-      exact h (add_right_cancel he)
-    · obtain ⟨g,hg,hv⟩ := b.2 i ht
-      refine ⟨_,(fixed ex (disjoint_right.mp hd ht)).add hg hd,?_⟩
-      filter_upwards [hv] with k h he
-      exact h (add_left_cancel he)
-  | @sub s t x y hd ex ey a b =>
-    refine ⟨a.1.mono subset_union_left, ?_⟩
-    intro i hi
-    rcases mem_union.mp hi with hs | ht
-    · obtain ⟨f,hf,hv⟩ := a.2 i hs
-      refine ⟨_,hf.sub (fixed ey (disjoint_left.mp hd hs)) hd,?_⟩
-      filter_upwards [hv] with k h he
-      exact h (sub_left_inj.mp he)
-    · obtain ⟨g,hg,hv⟩ := b.2 i ht
-      refine ⟨_,(fixed ex (disjoint_right.mp hd ht)).sub hg hd,?_⟩
-      filter_upwards [hv] with k h he
-      exact h (sub_right_inj.mp he)
-  | @mul s t x y hd ex ey a b =>
-    refine ⟨a.1.mono subset_union_left, ?_⟩
-    intro i hi
-    rcases mem_union.mp hi with hs | ht
-    · obtain ⟨f,hf,hv⟩ := a.2 i hs
-      refine ⟨_,hf.mul (fixed ey (disjoint_left.mp hd hs)) hd,?_⟩
-      filter_upwards [hv] with k h he
-      exact h (mul_right_cancel₀ (nz hr b a hd.symm) he)
-    · obtain ⟨g,hg,hv⟩ := b.2 i ht
-      refine ⟨_,(fixed ex (disjoint_right.mp hd ht)).mul hg hd,?_⟩
-      filter_upwards [hv] with k h he
-      exact h (mul_left_cancel₀ (nz hr a b hd) he)
-  | @div s t x y hd hy ex ey a b =>
-    refine ⟨a.1.mono subset_union_left, ?_⟩
-    intro i hi
-    rcases mem_union.mp hi with hs | ht
-    · obtain ⟨f,hf,hv⟩ := a.2 i hs
-      refine ⟨_,hf.div (fixed ey (disjoint_left.mp hd hs)) hd hy,?_⟩
-      filter_upwards [hv] with k h he
-      exact h (mul_right_cancel₀ (inv_ne_zero hy) (by simpa only [div_eq_mul_inv] using he))
-    · obtain ⟨g,hg,hv⟩ := b.2 i ht
-      refine ⟨_,(fixed ex (disjoint_right.mp hd ht)).div hg hd hy,?_⟩
-      filter_upwards [hv] with k h he
-      apply h
-      apply inv_injective
-      exact mul_left_cancel₀ (nz hr a b hd) (by simpa only [div_eq_mul_inv] using he)
+  apply ind e
+  · intro j
+    refine ⟨singleton_nonempty j, fun i hi => ?_⟩
+    obtain rfl := mem_singleton.1 hi
+    refine ⟨_, Lift.input r i i, (eventually_gt_atTop 0).mono fun k hk => ?_⟩
+    simp [bump, hk.ne']
+  · intro o s t x y hd ex ey L I a b
+    obtain ⟨p,q⟩ := I (nz hr a b.1 hd) (nz hr b a.1 hd.symm)
+    refine ⟨a.1.mono subset_union_left, fun i hi => ?_⟩
+    rcases mem_union.1 hi with h | h
+    · obtain ⟨f,u,v⟩ := a.2 i h
+      obtain ⟨g,w,c⟩ := all_lift i ey
+      rw [c (disjoint_left.1 hd h)] at w
+      exact ⟨_, L _ _ _ u w, v.mono fun _ h e => h (p e)⟩
+    · obtain ⟨f,u,v⟩ := b.2 i h
+      obtain ⟨g,w,c⟩ := all_lift i ex
+      rw [c (disjoint_right.1 hd h)] at w
+      exact ⟨_, L _ _ _ w u, v.mono fun _ h e => h (q e)⟩
 
 theorem supports (hr : IsRow r) (e : Evaluates r s x) (e' : Evaluates r t x) : s ⊆ t := by
   intro i hi
-  by_contra hn
-  obtain ⟨f,hf,hv⟩ := (sensitive hr e).2 i hi
-  obtain ⟨k,hk,h⟩ := ((rigid hr hf (fixed e' hn)).and hv).exists
-  exact h hk
+  by_contra h
+  obtain ⟨f,u,v⟩ := (sensitive hr e).2 i hi
+  obtain ⟨k,a,b⟩ := ((rigid hr u e' h).and v).exists
+  exact b a
 
 end RowVariation
 
 theorem OMA.solution : OMA.R_oeis_a133568_R1_H2_R1_H1_R1.H1 := by
   intro n r hr s t x a b
-  exact Subset.antisymm (RowVariation.supports hr a b) (RowVariation.supports hr b a)
+  exact (RowVariation.supports hr a b).antisymm (RowVariation.supports hr b a)
