@@ -21,6 +21,11 @@ size, after the blockers, whose every file is one main cannot take by its name: 
 target or an ancestor of it is proved on main. 147 of 240 open batches sampled held nothing that main lacked, and the
 loop took them in filing order like the others. They go last in the pass, still taken when it comes to them: a shorter
 proof of a file on main is only seen by its own check.
+
+2 Jan: a step proof (proofs/X.R1.H2.lean) whose problem X, or an ancestor of X, is proved on main is turned down as such
+a reduction is (tools/lint.py: "already proved: ... adds nothing"). Of 42 batches answered "none merged" in one run of
+the loop, 11 were of this kind, and some had been put first as ready. It counts as a reduction of a proved target does:
+it makes no batch ready, and a batch of nothing else goes last.
 """
 import json
 import re
@@ -54,6 +59,17 @@ def ancestors(problem):
         problem = STEP.fullmatch(part[1])[1] if part else None
 
 
+def settled(kind, name, main):
+    """A reduction of a problem, or a step proof under one (proofs/X.R1.H2.lean: X), that is proved on main, it or an
+    ancestor: main does not take the file (tools/lint.py, already proved)."""
+    if kind == "reductions":
+        above = target(kind, name)
+    else:
+        part = PART.fullmatch(name) if kind == "proofs" else None
+        above = STEP.fullmatch(part[1])[1] if part else None
+    return bool(above) and any(f"proofs/{problem}.lean" in main for problem in ancestors(above))
+
+
 def needed(kind, name):
     """The one file of the repository that this one rests on (a statement may be of the catalogue: then no file)."""
     problem = None if kind == "statements" else target(kind, name)
@@ -77,7 +93,7 @@ def ready(number, author, files, holders, main):
             return False
         if any(other < number and who != author for other, who in holders[path]):
             continue
-        if kind == "reductions" and any(f"proofs/{above}.lean" in main for above in ancestors(problem)):
+        if settled(kind, name, main):
             continue
         base = needed(kind, name)
         if base and base not in main and base not in mine and (base.startswith("reductions/") or base in holders):
@@ -94,9 +110,7 @@ def nothing(files, main):
             return False
         if path in main:
             continue
-        kind, name = match.groups()
-        problem = target(kind, name)
-        if not (kind == "reductions" and problem and any(f"proofs/{above}.lean" in main for above in ancestors(problem))):
+        if not settled(*match.groups(), main):
             return False
     return True
 

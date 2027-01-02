@@ -50,6 +50,24 @@ class Ready(unittest.TestCase):
         self.assertEqual(run([(7, "x", ["reductions/done.R2.lean"]), (8, "y", ["reductions/done.R1.H1.R1.lean"]),
                               (9, "z", ["reductions/a.R1.H1.R1.lean"])]), [9])
 
+    def test_a_step_proof_under_what_is_proved(self):
+        """proofs/done.R1.H1.lean: done is proved on main, so the step adds nothing (tools/lint.py): not ready, and a batch
+        of nothing else goes last. A step under a problem that is not proved is as before."""
+        rows = [(7, "x", ["proofs/done.R1.H1.lean"]), (8, "y", ["proofs/done.R1.H2.R1.H1.lean", "statements/a.lean"]),
+                (9, "z", ["proofs/a.R1.H1.lean"])]
+        self.assertEqual(run(rows), [9])
+        self.assertEqual(run([(10, "w", ["proofs/done.R1.H3.lean", "proofs/b.lean"])]), [10])   # its other file can land
+        with tempfile.TemporaryDirectory() as folder:
+            d = Path(folder)
+            (d / "order").write_text("".join(f"{n} {who} 2026-12-01T00:00:00Z\n" for n, who, _ in rows))
+            (d / "map").write_text("".join(f"{p}\t{n}\t{who}\n" for n, who, files in rows for p in files))
+            (d / "dead").write_text("")
+            (d / "main").write_text("".join(f"{p}\n" for p in sorted(MAIN | {"reductions/done.R1.H2.R1.lean"})))
+            done = subprocess.run([sys.executable, "-IB", SCRIPT, *(d / n for n in ("order", "map", "dead", "main")),
+                                   "0", "1", "0", "0", "2", d / "nothing"], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual((d / "nothing").read_text().split(), ["7", "8"])
+
     def test_two_of_one_problem(self):
         self.assertEqual(run([(n, f"u{n}", [f"proofs/a.R1.H{n}.lean"]) for n in (1, 2, 3)] + [(9, "z", ["proofs/b.lean"])]), [1, 9])
 

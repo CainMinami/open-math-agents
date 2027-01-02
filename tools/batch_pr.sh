@@ -565,6 +565,8 @@ case "${1:-}" in
     for x in BATCH_READY_FIRST BATCH_READY_FILES BATCH_READY_SHARE BATCH_BLOCKERS_PER_PASS BATCH_PASS_MINUTES BATCH_NOTHING_LAST \
              BATCH_LAND_KEEP BATCH_LAND_KEEP_MINUTES BATCH_LAND_KEEP_REFUSED BATCH_LAND_TRY_MINUTES BATCH_ONE_LANDER \
              BATCH_LANDER_BATCHES BATCH_LANDER_GROUPS; do lo_job[$x]=${!x-}; done
+    # (2 Jan) ... and the landings' group (BATCH_GROUP_MAX, BATCH_GROUP_WAIT) and how many listed batches go first
+    for x in BATCH_GROUP_MAX BATCH_GROUP_WAIT BATCH_FIRST_ROWS; do lo_job[$x]=${!x-}; done
     pass_len_job=$pass_len
     loop_order() {
       local f="$BC.loop-order" r x v rest on="" said="" bad=0 ls
@@ -582,11 +584,44 @@ case "${1:-}" in
       while read -r x v rest || [[ -n $x ]]; do
         [[ -n $x && $x != \#* ]] || continue
         if [[ $x =~ ^BATCH_[A-Z_]{1,40}$ && -n ${lo_job[$x]+set} && $v =~ ^[0-9]{1,4}$ ]] && [[ -z $rest || $rest == \#* ]]; then
-          export "$x=$v"; said+=" $x=$v"
+          # (2 Jan: the group's two are used as written by the landing's trigger, so they are set as plain numbers,
+          # "0900" as 900; a size of 0 is not taken: the line is counted with the ignored ones)
+          [[ $x != BATCH_GROUP_MAX && $x != BATCH_GROUP_WAIT ]] || v=$(( 10#$v ))
+          if [[ $x == BATCH_GROUP_MAX && $v == 0 ]]; then bad=$(( bad + 1 )); else export "$x=$v"; said+=" $x=$v"; fi
         else bad=$(( bad + 1 )); fi
       done < "$f"
       if [[ $said == *" BATCH_PASS_MINUTES="* ]] && (( 10#$BATCH_PASS_MINUTES > 0 )); then pass_len=$(( 10#$BATCH_PASS_MINUTES * 60 )); fi
       [[ -z $said ]] && (( bad == 0 )) || echo "$(date -u +%H:%M:%S) loop order (.github/batch-loop-order):${said:- nothing set}; $bad lines ignored" >&2
+    }
+    # (2 Jan) .github/batch-loop-first.tsv: batches to take first, read on main at every pass as .github/batch-loop-order
+    # is (main as this clone has it; a blob not here is fetched, 20 s at most; not read: the last one read, else the
+    # job's checkout). 2 Jan, last finished run: a shard answered 3.7 batches an hour of its loop, and 42 of 164 answers
+    # were "none merged"; the maintainers read the file lists of the old open batches and list here those that hold a
+    # file main lacks, oldest filing first. One batch a line, "<number>" or "<number> <head>" (spaces or tabs; the head:
+    # 40 hex digits), '#' starts a comment; any other line is ignored and counted; only the first 5000 rows are read.
+    # loop_first <out>: this shard's rows, "<number> <head or ->", in the file's order; FIRST_ROWS, FIRST_BAD. 1: no such
+    # file known here (nothing is put first)
+    loop_first() {
+      local out=$1 f="$BC.loop-first" r on="" ls line n h
+      FIRST_ROWS=0; FIRST_BAD=0; : > "$out" || return 1
+      for r in refs/batch/main refs/remotes/origin/main; do
+        GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-parse -q --verify "$r^{commit}" > /dev/null 2>&1 && { on=$r; break; }
+      done
+      if [[ -n $on ]] && ls=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" ls-tree --name-only "$on" -- .github/batch-loop-first.tsv 2>/dev/null); then
+        if [[ -z $ls ]]; then : > "$f"   # (not on main: nothing first)
+        elif timeout -k 5 20 git -C "$WS" cat-file blob "$on:.github/batch-loop-first.tsv" > "$f.t" 2>/dev/null; then mv -f "$f.t" "$f"
+        else rm -f "$f.t"; fi
+      fi
+      [[ -f $f ]] || cp -f "$ROOT/.github/batch-loop-first.tsv" "$f" 2>/dev/null || return 1
+      while IFS= read -r line || [[ -n $line ]]; do
+        (( ${#line} <= 1000 )) || { FIRST_BAD=$(( FIRST_BAD + 1 )); continue; }   # (no row is that long)
+        line=${line%%#*}; [[ $line =~ [^[:space:]] ]] || continue
+        if (( FIRST_ROWS >= 5000 )); then FIRST_BAD=$(( FIRST_BAD + 1 )); continue; fi
+        if [[ $line =~ ^[[:space:]]*([1-9][0-9]{0,8})([[:space:]]+([0-9a-f]{40}))?[[:space:]]*$ ]]; then
+          n=${BASH_REMATCH[1]}; h=${BASH_REMATCH[3]:--}; FIRST_ROWS=$(( FIRST_ROWS + 1 ))
+          ! takes "$n" || printf '%s %s\n' "$n" "$h"
+        else FIRST_BAD=$(( FIRST_BAD + 1 )); fi
+      done < "$f" > "$out"
     }
     while (( $(date +%s) < end )); do
       if (( ! first_pass && end - $(date +%s) < pass_min_left )); then
@@ -706,6 +741,34 @@ case "${1:-}" in
         else echo "$(date -u +%H:%M:%S) ready first: not known this pass, the order as before" >&2; fi
         rm -f "$BC.ready" "$BC.ready.main" "$BC.ready.order" "$BC.ready.rest" "$BC.ready.nothing"
       fi
+      # (2 Jan) .github/batch-loop-first.tsv (loop_first, above): this shard's listed batches that are in this pass's order
+      # (still open), are not dead, and whose head is the listed one where the row names a head and this pass's map has
+      # it (a batch pushed again since it was listed is not put first), go right after the blockers, before the ready
+      # ones, in the file's order; at most BATCH_FIRST_ROWS of them a pass (1000; settable in .github/batch-loop-order;
+      # 0: none). They are counted with the ready ones: begun only in the first BATCH_READY_SHARE percent of a pass, one
+      # batch per author per pass as every batch, and one batch of the order as before is still taken before a pass
+      # ends. An order only, as BATCH_READY_FIRST: each batch's own checks, the filing order of each file included, its
+      # holds and its credit are the same. Anything that fails here, or no such file: the order as it was.
+      if (( ! NOLOCAL && ! sweep_only )) && loop_first "$BC.first.list" && [[ -s $BC.first.list ]]; then
+        first_most=${BATCH_FIRST_ROWS:-1000}; [[ $first_most =~ ^[0-9]{1,4}$ ]] || first_most=1000; first_most=$(( 10#$first_most ))
+        : > "$BC.first.none"; first_dead="$BC.open-paths.nohead"; first_heads="$BC.open-paths.heads"
+        [[ $BATCH_OPEN_PATHS != unavailable && -f $first_dead ]] || first_dead="$BC.first.none"
+        [[ $BATCH_OPEN_PATHS != unavailable && -f $first_heads ]] || first_heads="$BC.first.none"
+        if tail -n "+$(( BLOCKERS + 1 ))" "$BC.order" > "$BC.first.rest" &&
+           awk -v most="$first_most" '
+             FILENAME == ARGV[1] { if ($1 ~ /^[1-9][0-9]*$/) dead[$1] = 1; next }
+             FILENAME == ARGV[2] { n = $2; if (sub(/^refs\/pull\//, "", n) && sub(/\/head$/, "", n)) head[n] = $1; next }
+             FILENAME == ARGV[3] { if (!($1 in row)) row[$1] = $0; next }
+             k < most && ($1 in row) && !($1 in dead) && ($2 == "-" || !($1 in head) || head[$1] == $2) && !seen[$1]++ { print row[$1]; k++ }' \
+             "$first_dead" "$first_heads" "$BC.first.rest" "$BC.first.list" > "$BC.first" &&
+           { head -n "$BLOCKERS" "$BC.order"; cat "$BC.first" "$BC.first.rest"; } > "$BC.first.order" &&
+           (( $(wc -l < "$BC.first.order") == $(wc -l < "$BC.order") + $(wc -l < "$BC.first") )) && mv -f "$BC.first.order" "$BC.order"; then
+          READY=$(( READY + $(wc -l < "$BC.first") ))
+          echo "$(date -u +%H:%M:%S) listed first: $(wc -l < "$BC.first") batches of this shard, as .github/batch-loop-first.tsv lists them, after the blockers ($(wc -l < "$BC.first.list") of its $FIRST_ROWS rows are this shard's; $FIRST_BAD lines ignored)" >&2
+        else echo "$(date -u +%H:%M:%S) listed first: not known this pass, the order as it was" >&2; fi
+        rm -f "$BC.first" "$BC.first.rest" "$BC.first.order" "$BC.first.none"
+      fi
+      rm -f "$BC.first.list"
       ready_share=${BATCH_READY_SHARE:-70}; [[ $ready_share =~ ^[0-9]{1,2}$|^100$ ]] || ready_share=70; ready_share=$(( 10#$ready_share ))
       blk_cap=${BATCH_BLOCKERS_PER_PASS:-4}; [[ $blk_cap =~ ^[0-9]{1,4}$ ]] || blk_cap=4; blk_cap=$(( 10#$blk_cap ))
       blk_share=${BATCH_BLOCKERS_SHARE:-50}; [[ $blk_share =~ ^[0-9]{1,2}$|^100$ ]] || blk_share=50; blk_share=$(( 10#$blk_share ))

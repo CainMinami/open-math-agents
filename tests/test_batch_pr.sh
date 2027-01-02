@@ -827,6 +827,71 @@ case $order in
     ! grep -qE 'loop order|ready first|last in this pass' "$fx/err" && (( l7 < l8 )) || fail "no loop order file: #7 $l7, #8 $l8: $(grep -m2 -E 'loop order|ready first' "$fx/err")" ;;
 esac
 done
+# (2 Jan) .github/batch-loop-first.tsv on main, read at every pass: the batches it lists go first, in its order, after the
+# blockers (#8, the younger, before #7). Not put first: a row whose head is no longer the batch's, a batch that is not
+# open, every row with BATCH_FIRST_ROWS 0 in .github/batch-loop-order, another shard's rows. Lines that are no row are
+# counted and ignored. No such file: the order as before, and no word of it. #7 is still taken in the same pass
+for first in head twice "old head" "no head" junk "rows 0" "other shard" none; do
+setup; git -C "$fx/seed" checkout -q -B batch8d main
+echo "eight" > "$fx/seed/statements/eight.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8d && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+h8=$(git -C "$fx/seed" rev-parse HEAD)
+jq -n --arg h "$h8" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"
+git -C "$fx/seed" checkout -q main; mkdir -p "$fx/seed/.github"
+case $first in
+  head) printf '# old batches that hold a file main lacks\n8\t%s\n' "$h8" ;;
+  twice) printf '8 %040d\n8 %s\n%01200d\n' 0 "$h8" 0 ;;   # (its old head, then its head; a line no row can be)
+  "old head") printf '8 %040d\n' 0 ;;
+  "no head") printf '8\n' ;;
+  junk) printf 'eight\n99\n  8  %s   # the old one\n8\n7 abc\n' "$h8" ;;
+  "rows 0") printf '8 %s\n' "$h8"; printf 'BATCH_FIRST_ROWS 0\n' > "$fx/seed/.github/batch-loop-order" ;;
+  "other shard") printf '7\n8\n' ;;
+  none) : ;;
+esac > "$fx/first.tsv"
+[[ $first == none ]] || cp "$fx/first.tsv" "$fx/seed/.github/batch-loop-first.tsv"
+echo "$first" > "$fx/seed/.github/note"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm "first list" && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+sh=(); [[ $first != "other shard" ]] || sh=(BATCH_SHARDS=2 BATCH_SHARD=0)
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=8 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FIRST=0 \
+  env BATCH_READY_FIRST=0 "${sh[@]}" bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "first list ($first): $(tail -5 "$fx/err")"
+l7=$(grep -n '#7 checked' "$fx/err" | head -1 | cut -d: -f1 || :); l8=$(grep -n '#8 checked' "$fx/err" | head -1 | cut -d: -f1 || :)
+said=$(grep -m1 'listed first' "$fx/err" || :)
+[[ -n $l8 ]] && (( $(grep -c '#8 checked' "$fx/err") == 1 )) || fail "first list ($first): #8 checked $(grep -c '#8 checked' "$fx/err") times: $(tail -5 "$fx/err")"
+[[ -n $l7 || $first == "other shard" ]] || fail "first list ($first): #7 not checked in the same pass: $(tail -5 "$fx/err")"
+case $first in
+  head|"no head") (( l8 < l7 )) && [[ $said == *"listed first: 1 batches of this shard, as .github/batch-loop-first.tsv lists them, after the blockers (1 of its 1 rows are this shard's; 0 lines ignored)" ]] || fail "first list ($first): #8 $l8, #7 $l7: $said" ;;
+  junk) (( l8 < l7 )) && [[ $said == *"listed first: 1 batches of this shard"*"(3 of its 3 rows are this shard's; 2 lines ignored)" ]] || fail "first list (junk): #8 $l8, #7 $l7: $said" ;;
+  twice) (( l8 < l7 )) && [[ $said == *"listed first: 1 batches of this shard"*"(2 of its 2 rows are this shard's; 1 lines ignored)" ]] || fail "first list (twice): #8 $l8, #7 $l7: $said" ;;
+  "old head") (( l7 < l8 )) && [[ $said == *"listed first: 0 batches of this shard"* ]] || fail "first list (old head): #8 $l8, #7 $l7: $said" ;;
+  "rows 0") (( l7 < l8 )) && [[ $said == *"listed first: 0 batches of this shard"* ]] && grep -q 'loop order (.github/batch-loop-order): BATCH_FIRST_ROWS=0; 0 lines ignored' "$fx/err" || fail "first list (rows 0): #8 $l8, #7 $l7: $said" ;;
+  "other shard") [[ -z $l7 && $said == *"listed first: 1 batches of this shard"*"(1 of its 2 rows are this shard's; 0 lines ignored)" ]] || fail "first list (other shard): #7 ${l7:-not} checked: $said" ;;
+  none) (( l7 < l8 )) && [[ -z $said ]] || fail "first list (none): #8 $l8, #7 $l7: $said" ;;
+esac
+done
+# ... and the landings' group settings can be set in .github/batch-loop-order (read at every pass). The job's own: up to
+# 8 batches a push, 600 s after the first: #7 and #8 land in one push. BATCH_GROUP_MAX 1 on main: each lands alone.
+# Values with a leading zero are numbers (08, 0600), and a size of 0 is not taken (the job's own): one push of 2 again
+for gs in none "BATCH_GROUP_MAX 1" "BATCH_GROUP_MAX 08|BATCH_GROUP_WAIT 0600" "BATCH_GROUP_MAX 0"; do
+setup; git -C "$fx/seed" checkout -q -B batch8e main
+echo "eight" > "$fx/seed/statements/eight.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8e && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Bob"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+printf '7 Alice\n8 Bob\n' > "$fx/search.txt"
+git -C "$fx/seed" checkout -q main; mkdir -p "$fx/seed/.github"; echo "$gs" > "$fx/seed/.github/note"
+[[ $gs == none ]] || tr '|' '\n' <<< "$gs" > "$fx/seed/.github/batch-loop-order"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm "group settings" && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=8 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FIRST=0 \
+  BATCH_GROUP_MAX=8 BATCH_GROUP_WAIT=600 bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "group settings ($gs): $(tail -5 "$fx/err")"
+one=$(grep -c 'group of 1: 1 landed in one push' "$fx/err" || :); two=$(grep -c 'group of 2: 2 landed in one push' "$fx/err" || :)
+! grep -q 'value too great for base\|syntax error' "$fx/err" || fail "group settings ($gs): $(grep -m1 'value too great\|syntax error' "$fx/err")"
+case $gs in
+  "BATCH_GROUP_MAX 1") (( one == 2 && two == 0 )) && grep -q 'loop order (.github/batch-loop-order): BATCH_GROUP_MAX=1; 0 lines ignored' "$fx/err" || fail "group settings ($gs): $one pushes of one, $two of two: $(grep -m3 'group of\|loop order' "$fx/err")" ;;
+  "BATCH_GROUP_MAX 0") (( one == 0 && two == 1 )) && grep -q 'loop order (.github/batch-loop-order): nothing set; 1 lines ignored' "$fx/err" || fail "group settings ($gs): $one pushes of one, $two of two: $(grep -m3 'group of\|loop order' "$fx/err")" ;;
+  BATCH_GROUP_MAX\ 08*) (( one == 0 && two == 1 )) && grep -q 'loop order (.github/batch-loop-order): BATCH_GROUP_MAX=8 BATCH_GROUP_WAIT=600; 0 lines ignored' "$fx/err" || fail "group settings ($gs): $one pushes of one, $two of two: $(grep -m3 'group of\|loop order' "$fx/err")" ;;
+  *) (( one == 0 && two == 1 )) || fail "group settings ($gs): $one pushes of one, $two of two: $(grep -m3 'group of\|loop order' "$fx/err")" ;;
+esac
+done
 # (1 Jan) BATCH_LAND_KEEP_REFUSED=1 with BATCH_LAND_KEEP: a group whose pushes GitHub refuses (main read every time) is
 # kept, checked, for its next tries: nothing is reported meanwhile and neither batch is checked again; once the kept
 # tries are used up it is reported as before ("refused the push"), main untouched, nothing closed. Without the switch:
