@@ -708,7 +708,7 @@ jobs:
       - name: The statistics' copy made the lean way (LEAN_STATS), same bytes as the merges, at production's size under a 96 MB heap
         run: node --experimental-strip-types --no-warnings --test tests/near-slices.test.mjs tests/lean-world.test.mjs tests/json-rows.test.mjs tests/lean-stats.test.mjs
       - name: The merged solved list's copy made the lean way (LEAN_SOLVED), same bytes as the merges, at production's size under a 96 MB heap
-        run: node --experimental-strip-types --no-warnings --test tests/lean-solved.test.mjs
+        run: node --experimental-strip-types --no-warnings --test tests/lean-solved.test.mjs tests/fewer-reads.test.mjs
       - name: The list, the statistics and the small live copy from one lean fold, no full merges (LEAN_ALONE), under a 96 MB heap
         run: node --experimental-strip-types --no-warnings --test tests/lean-alone.test.mjs
       - name: The solved list is not stored when the ledger or the steps were read short (LEDGER_GUARD)

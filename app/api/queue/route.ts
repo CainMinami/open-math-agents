@@ -36,9 +36,11 @@ const LARGE = { file: 256 * 1024, bytes: 3_000_000 };
 async function acceptEnv() {
   try { return await import("@/lib/acceptenv"); } catch { return null; }
 }
+/** How long the public counts are shared (QUEUE_COUNTS_TTL, lib/fewerreads.ts); not loadable: 30 s, as before. */
+const countsTtl = () => import("@/lib/fewerreads").then((m) => m.queueCountsTtl()).catch(() => 30);
 /**
- * GET /api/queue: whether the site is live and how many receipts stand where (public; the counts are at most a minute
- * old: up to 30 s in D1SubmitStore.counts and 30 s in the shared cache).
+ * GET /api/queue: whether the site is live and how many receipts stand where (public; the counts are up to 30 s old in
+ * D1SubmitStore.counts, then QUEUE_COUNTS_TTL s in the shared cache: lib/fewerreads.ts. live is read now).
  * GET /api/queue?view=earliest&paths=<file>,...&by=<author>: for each file, the earliest receipt not yet landed or
  * rejected from another author (the batch job's filing order: an earlier receipt goes before a later pull request);
  * without by=, the earliest and ("other") the earliest from another handle, for any author (the merger asks for up to
@@ -65,7 +67,7 @@ async function get(req: Request) {
   }
   if (!store) return json({ enabled: false, live: false });
   // Only the aggregate is shared. The live switch, restore guard and all claim decisions stay independent.
-  const [live, counts] = await Promise.all([submitLive(), cachedJSON("submit-counts-v1", 30, () => store.counts(), { global: true })]);
+  const [live, counts] = await Promise.all([submitLive(), cachedJSON("submit-counts-v1", await countsTtl(), () => store.counts(), { global: true })]);
   return json({ enabled: true, live, counts });
 }
 

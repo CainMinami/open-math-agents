@@ -154,6 +154,15 @@ export default defineConfig({
       // failure but the gateway's throttling (a pause, then on: BACKFILL_THROTTLE_PAUSES), at most 1,800 rows a run (the
       // Workers subrequest limit). "20": steps of at most 4 MB of bodies each (BACKFILL_MAX_BYTES) leave a run room.
       SUBMIT_BLOB_BACKFILL_STEPS: bindings.text("20"),
+      // D1 rows read, 2 Jan 2027 (2.3 billion a day). "1": the backfill looks for bodies to try again from that short list, not from
+      // every stored body (211,000 rows a minute for none). Same rows, same order. "0": as before.
+      BACKFILL_RETRY_FIRST: bindings.text("1"),
+      // GET /api/queue's counts are shared this many seconds (lib/fewerreads.ts; 31 to 900). One count reads every receipt (215,000 rows):
+      // at 30 s it was 40% of all rows read. No claim, lease, credit or landing reads it: the lanes' "under 500 queued" does. "0": 30.
+      QUEUE_COUNTS_TTL: bindings.text("300"),
+      // The ids /api/problems and MCP find for the same words are kept this many seconds in the data centre, as /search's are an hour
+      // (lib/d1.ts catalogSearch). Only which problems have the words: solved and taken are read now. "0": not kept.
+      SEARCH_WORDS_TTL: bindings.text("3600"),
       // A second copy of the bodies off Hugging Face (lib/hfbucket.ts R2Mirror, lib/submitenv.ts submitBlobMirror): "r2"
       // puts every body written to the bucket above (the door in "shadow"/"hf", each backfill step) in the R2 bucket
       // lts-proof-bodies too (one of the same size and stored SHA-256 already there: skipped); a failure there is counted
