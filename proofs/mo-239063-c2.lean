@@ -29,14 +29,14 @@ variable {K : Type} [Field K]
 -- ==================== PROOF ====================
 
 private lemma pderiv_X_apply (i j : Fin 3) :
-    (pderiv i (X j : Poly K) : Poly K) = if i = j then 1 else 0 := by
+    (pderiv i (X j : OMA.S_mo_239063_c2.Poly K) : OMA.S_mo_239063_c2.Poly K) = if i = j then 1 else 0 := by
   by_cases h : i = j
   · subst h; simp
   · simp [h, pderiv_X_of_ne (Ne.symm h)]
 
 private lemma pderiv_X_pow (i j : Fin 3) (k : ℕ) :
-    pderiv i ((X j : Poly K) ^ k) =
-      if i = j then (k : Poly K) * (X j : Poly K) ^ (k - 1) else 0 := by
+    pderiv i ((X j : OMA.S_mo_239063_c2.Poly K) ^ k) =
+      if i = j then (k : OMA.S_mo_239063_c2.Poly K) * (X j : OMA.S_mo_239063_c2.Poly K) ^ (k - 1) else 0 := by
   induction k with
   | zero => simp
   | succ k' ihk =>
@@ -48,19 +48,19 @@ private lemma pderiv_X_pow (i j : Fin 3) (k : ℕ) :
       | zero => simp
       | succ k'' =>
         simp only [Nat.add_sub_cancel]
-        have : (X i : Poly K) ^ (k'' + 1) = (X i : Poly K) ^ k'' * X i := pow_succ _ _
+        have : (X i : OMA.S_mo_239063_c2.Poly K) ^ (k'' + 1) = (X i : OMA.S_mo_239063_c2.Poly K) ^ k'' * X i := pow_succ _ _
         rw [this]; ring
     · simp [hij]
 
-private lemma weight_apply (a : K) (f : Poly K) :
+private lemma weight_apply (a : K) (f : OMA.S_mo_239063_c2.Poly K) :
     weight a f = X 0 * pderiv (0 : Fin 3) f + (C a * X 1) * pderiv (1 : Fin 3) f := by
   simp only [weight, Derivation.add_apply, Derivation.smul_apply, smul_eq_mul]
 
-private lemma vf_chain_rule (V : VF K) (f : Poly K) :
+private lemma vf_chain_rule (V : VF K) (f : OMA.S_mo_239063_c2.Poly K) :
     V f = ∑ i : Fin 3, V (X i) * pderiv i f := by
   induction f using MvPolynomial.induction_on with
   | C r =>
-    change V (algebraMap K (Poly K) r) = _
+    change V (algebraMap K (OMA.S_mo_239063_c2.Poly K) r) = _
     rw [V.map_algebraMap]
     simp
   | add f g ihf ihg =>
@@ -91,14 +91,14 @@ private lemma vf_chain_rule (V : VF K) (f : Poly K) :
     rw [h1, h2]
 
 private lemma eval_vf_eq_of_X (q : Point K) (V W : VF K)
-    (hX : ∀ i : Fin 3, eval q (V (X i)) = eval q (W (X i))) (f : Poly K) :
+    (hX : ∀ i : Fin 3, eval q (V (X i)) = eval q (W (X i))) (f : OMA.S_mo_239063_c2.Poly K) :
     eval q (V f) = eval q (W f) := by
   rw [vf_chain_rule V f, vf_chain_rule W f, map_sum, map_sum]
   apply Finset.sum_congr rfl
   intro i _
   rw [map_mul, map_mul, hX i]
 
-private lemma pderiv_comm_local (i j : Fin 3) (f : Poly K) :
+private lemma pderiv_comm_local (i j : Fin 3) (f : OMA.S_mo_239063_c2.Poly K) :
     pderiv i (pderiv j f) = pderiv j (pderiv i f) := by
   induction f using MvPolynomial.induction_on with
   | C r => simp
@@ -107,11 +107,11 @@ private lemma pderiv_comm_local (i j : Fin 3) (f : Poly K) :
     simp only [Derivation.leibniz, smul_eq_mul, map_add, pderiv_X_apply]
     split_ifs <;> simp [ih] <;> ring
 
-private lemma ham_add_left {H : Poly K → VF K} (hP : PoissonLaws H) (g₁ g₂ f : Poly K) :
+private lemma ham_add_left {H : OMA.S_mo_239063_c2.Poly K → VF K} (hP : PoissonLaws H) (g₁ g₂ f : OMA.S_mo_239063_c2.Poly K) :
     H (g₁ + g₂) f = H g₁ f + H g₂ f := by
   rw [hP.2.1 (g₁ + g₂) f, map_add, neg_add, ← hP.2.1 g₁ f, ← hP.2.1 g₂ f]
 
-private lemma ham_smul_left {H : Poly K → VF K} (hP : PoissonLaws H) (c : K) (g f : Poly K) :
+private lemma ham_smul_left {H : OMA.S_mo_239063_c2.Poly K → VF K} (hP : PoissonLaws H) (c : K) (g f : OMA.S_mo_239063_c2.Poly K) :
     H (C c * g) f = C c * H g f := by
   have h1 : C c * g = c • g := by rw [Algebra.smul_def]; rfl
   rw [h1, hP.2.1 (c • g) f, (H f).map_smul, ← smul_neg, ← hP.2.1 g f, Algebra.smul_def]
@@ -119,12 +119,12 @@ private lemma ham_smul_left {H : Poly K → VF K} (hP : PoissonLaws H) (c : K) (
 
 -- ==================== CONJUNCT 1: HYPERSURFACE CRITERION ====================
 
-private lemma dvd_of_vanishes_zeroLocus [IsAlgClosed K] {F h : Poly K}
+private lemma dvd_of_vanishes_zeroLocus [IsAlgClosed K] {F h : OMA.S_mo_239063_c2.Poly K}
     (hF : Prime F) (hvan : ∀ q : Point K, eval q F = 0 → eval q h = 0) : F ∣ h := by
-  have hprimeI : (Ideal.span ({F} : Set (Poly K))).IsPrime :=
+  have hprimeI : (Ideal.span ({F} : Set (OMA.S_mo_239063_c2.Poly K))).IsPrime :=
     (Ideal.span_singleton_prime hF.ne_zero).mpr hF
   have hmem : h ∈ MvPolynomial.vanishingIdeal K
-      (MvPolynomial.zeroLocus K (Ideal.span ({F} : Set (Poly K)))) := by
+      (MvPolynomial.zeroLocus K (Ideal.span ({F} : Set (OMA.S_mo_239063_c2.Poly K)))) := by
     intro q hq
     have hqF : eval q F = 0 := by
       have := hq F (Ideal.subset_span (Set.mem_singleton F))
@@ -134,8 +134,8 @@ private lemma dvd_of_vanishes_zeroLocus [IsAlgClosed K] {F h : Poly K}
   rw [MvPolynomial.vanishingIdeal_zeroLocus_eq_radical, hprimeI.radical] at hmem
   exact Ideal.mem_span_singleton.mp hmem
 
-private lemma vanishes_patch_iff_dvd [IsAlgClosed K] {H : Poly K → VF K} {F : Poly K}
-    (hF : Prime F) (hne : (patch H F).Nonempty) (f : Poly K) :
+private lemma vanishes_patch_iff_dvd [IsAlgClosed K] {H : OMA.S_mo_239063_c2.Poly K → VF K} {F : OMA.S_mo_239063_c2.Poly K}
+    (hF : Prime F) (hne : (patch H F).Nonempty) (f : OMA.S_mo_239063_c2.Poly K) :
     Vanishes (patch H F) f ↔ F ∣ f := by
   constructor
   · intro hvan
@@ -173,7 +173,7 @@ private lemma hypersurface_criterion [IsAlgClosed K] : HypersurfaceCriterion K :
       have hd : d ≠ 0 := hq.2
       set v0 := eval q (V (X 0))
       set v2 := eval q (V (X 2))
-      let g : Poly K := C (v0 / d) * X 2 + C (-v2 / d) * X 0
+      let g : OMA.S_mo_239063_c2.Poly K := C (v0 / d) * X 2 + C (-v2 / d) * X 0
       refine ⟨g, fun i => ?_⟩
       have hHg_eval : ∀ j : Fin 3, eval q (H g (X j)) =
           (v0 / d) * eval q (H (X 2) (X j)) + (-v2 / d) * eval q (H (X 0) (X j)) := by
@@ -230,7 +230,7 @@ private lemma hypersurface_criterion [IsAlgClosed K] : HypersurfaceCriterion K :
   have hTF : Vanishes T F := by
     rcases hne with ⟨q₀, hq₀U⟩
     have hq₀T : q₀ ∈ T := hUT hq₀U
-    have hnot_ham : ¬ ∃ g : Poly K, ∀ i : Fin 3,
+    have hnot_ham : ¬ ∃ g : OMA.S_mo_239063_c2.Poly K, ∀ i : Fin 3,
         eval q₀ (pderiv (1 : Fin 3) (X i)) = eval q₀ (H g (X i)) := by
       rintro ⟨g, hg⟩
       have h1 : eval q₀ (pderiv (1 : Fin 3) F) = eval q₀ (H g F) :=
@@ -238,7 +238,7 @@ private lemma hypersurface_criterion [IsAlgClosed K] : HypersurfaceCriterion K :
       rcases hF_inv g with ⟨k, hk⟩
       rw [hk, map_mul, hq₀U.1, zero_mul] at h1
       exact hpd1 q₀ hq₀U h1
-    have hex_f : ∃ f : Poly K, Vanishes T f ∧ eval q₀ (pderiv (1 : Fin 3) f) ≠ 0 := by
+    have hex_f : ∃ f : OMA.S_mo_239063_c2.Poly K, Vanishes T f ∧ eval q₀ (pderiv (1 : Fin 3) f) ≠ 0 := by
       by_contra hall
       push Not at hall
       exact hnot_ham ((hTInt q₀ hq₀T (pderiv 1)).mp hall)
@@ -265,7 +265,7 @@ private lemma hypersurface_criterion [IsAlgClosed K] : HypersurfaceCriterion K :
     by_cases ha0 : a0 = 0
     · exact ⟨1, 0, Or.inl one_ne_zero, by simp [ha0]⟩
     · exact ⟨-a1, a0, Or.inr ha0, by ring⟩
-  let V : VF K := (C v0 : Poly K) • pderiv (0 : Fin 3) + (C v1 : Poly K) • pderiv (1 : Fin 3)
+  let V : VF K := (C v0 : OMA.S_mo_239063_c2.Poly K) • pderiv (0 : Fin 3) + (C v1 : OMA.S_mo_239063_c2.Poly K) • pderiv (1 : Fin 3)
   have hVF0 : eval q (V F) = 0 := by
     change eval q (C v0 * pderiv 0 F + C v1 * pderiv 1 F) = 0
     rw [map_add, map_mul, map_mul, eval_C, eval_C]
@@ -295,19 +295,19 @@ private lemma hypersurface_criterion [IsAlgClosed K] : HypersurfaceCriterion K :
 
 -- ==================== CONJUNCT 2: POISSON LAWS FOR ham a ====================
 
-private lemma weight_pderiv2_comm (a : K) (f : Poly K) :
+private lemma weight_pderiv2_comm (a : K) (f : OMA.S_mo_239063_c2.Poly K) :
     weight a (pderiv (2 : Fin 3) f) = pderiv (2 : Fin 3) (weight a f) := by
   rw [weight_apply, weight_apply]
   rw [map_add, (pderiv 2).leibniz, (pderiv 2).leibniz, smul_eq_mul, smul_eq_mul,
     smul_eq_mul, smul_eq_mul]
-  have hX0 : pderiv (2 : Fin 3) (X 0 : Poly K) = 0 := pderiv_X_of_ne (by decide)
-  have hX1 : pderiv (2 : Fin 3) (C a * X 1 : Poly K) = 0 := by
+  have hX0 : pderiv (2 : Fin 3) (X 0 : OMA.S_mo_239063_c2.Poly K) = 0 := pderiv_X_of_ne (by decide)
+  have hX1 : pderiv (2 : Fin 3) (C a * X 1 : OMA.S_mo_239063_c2.Poly K) = 0 := by
     rw [(pderiv 2).leibniz, smul_eq_mul, smul_eq_mul, pderiv_C, pderiv_X_of_ne (by decide)]
     ring
   rw [hX0, hX1, pderiv_comm_local 0 2 f, pderiv_comm_local 1 2 f]
   ring
 
-private lemma ham_apply (a : K) (f g : Poly K) :
+private lemma ham_apply (a : K) (f g : OMA.S_mo_239063_c2.Poly K) :
     ham a f g = pderiv (2 : Fin 3) f * weight a g - weight a f * pderiv (2 : Fin 3) g := by
   simp only [ham, Derivation.sub_apply, Derivation.smul_apply, smul_eq_mul]
 
@@ -330,30 +330,30 @@ private lemma ham_X2_eq_weight (a : K) : ham a (X 2) = weight a := by
   rw [hw2, zero_mul, sub_zero]
 
 private lemma X_mul_pderiv_monomial (i : Fin 3) (m : Fin 3 →₀ ℕ) (r : K) :
-    (X i : Poly K) * pderiv i (monomial m r) = monomial m ((m i : K) * r) := by
+    (X i : OMA.S_mo_239063_c2.Poly K) * pderiv i (monomial m r) = monomial m ((m i : K) * r) := by
   induction m using Finsupp.induction with
   | zero =>
     rw [monomial_zero']
     simp
   | single_add j k m hjm hk ih =>
-    have hmul : monomial (Finsupp.single j k + m) r = (X j : Poly K) ^ k * monomial m r := by
+    have hmul : monomial (Finsupp.single j k + m) r = (X j : OMA.S_mo_239063_c2.Poly K) ^ k * monomial m r := by
       rw [X_pow_eq_monomial, monomial_mul, one_mul]
     rw [hmul, (pderiv i).leibniz, smul_eq_mul, smul_eq_mul, mul_add]
-    have hterm1 : (X i : Poly K) * ((X j : Poly K) ^ k * pderiv i (monomial m r)) =
-        (X j : Poly K) ^ k * monomial m ((m i : K) * r) := by
-      rw [← mul_assoc, mul_comm (X i : Poly K) ((X j : Poly K) ^ k), mul_assoc, ih]
+    have hterm1 : (X i : OMA.S_mo_239063_c2.Poly K) * ((X j : OMA.S_mo_239063_c2.Poly K) ^ k * pderiv i (monomial m r)) =
+        (X j : OMA.S_mo_239063_c2.Poly K) ^ k * monomial m ((m i : K) * r) := by
+      rw [← mul_assoc, mul_comm (X i : OMA.S_mo_239063_c2.Poly K) ((X j : OMA.S_mo_239063_c2.Poly K) ^ k), mul_assoc, ih]
     rw [hterm1, pderiv_X_pow]
     by_cases hij : i = j
     · subst hij
       simp only [↓reduceIte, Finsupp.add_apply, Finsupp.single_eq_same, Nat.cast_add]
-      have hXk : (X i : Poly K) * (monomial m r * ((k : Poly K) * (X i : Poly K) ^ (k - 1))) =
-          (X i : Poly K) ^ k * monomial m ((k : K) * r) := by
+      have hXk : (X i : OMA.S_mo_239063_c2.Poly K) * (monomial m r * ((k : OMA.S_mo_239063_c2.Poly K) * (X i : OMA.S_mo_239063_c2.Poly K) ^ (k - 1))) =
+          (X i : OMA.S_mo_239063_c2.Poly K) ^ k * monomial m ((k : K) * r) := by
         cases k with
         | zero => exact (hk rfl).elim
         | succ k' =>
           simp only [Nat.add_sub_cancel]
-          rw [show (X i : Poly K) ^ (k' + 1) = (X i : Poly K) * (X i : Poly K) ^ k' by rw [pow_succ']]
-          rw [show ((k' + 1 : ℕ) : Poly K) = C ((k' + 1 : ℕ) : K) by simp]
+          rw [show (X i : OMA.S_mo_239063_c2.Poly K) ^ (k' + 1) = (X i : OMA.S_mo_239063_c2.Poly K) * (X i : OMA.S_mo_239063_c2.Poly K) ^ k' by rw [pow_succ']]
+          rw [show ((k' + 1 : ℕ) : OMA.S_mo_239063_c2.Poly K) = C ((k' + 1 : ℕ) : K) by simp]
           rw [show monomial m (((k' + 1 : ℕ) : K) * r) = C ((k' + 1 : ℕ) : K) * monomial m r by
             rw [C_mul_monomial]]
           ring
@@ -369,7 +369,7 @@ private lemma weight_monomial (a : K) (m : Fin 3 →₀ ℕ) (r : K) :
     C_mul_monomial, ← map_add (monomial m)]
   congr 1; ring
 
-private lemma coeff_weight (a : K) (f : Poly K) (m : Fin 3 →₀ ℕ) :
+private lemma coeff_weight (a : K) (f : OMA.S_mo_239063_c2.Poly K) (m : Fin 3 →₀ ℕ) :
     coeff m (weight a f) = ((m 0 : K) + a * (m 1 : K)) * coeff m f := by
   conv_lhs => rw [f.as_sum]
   rw [map_sum, coeff_sum]
@@ -389,9 +389,9 @@ private lemma coeff_weight (a : K) (f : Poly K) (m : Fin 3 →₀ ℕ) :
         have hxm : x ≠ m := fun h => hm (h ▸ hx)
         simp [hxm]
 
-private lemma X1_mul_pderiv1_of_const_deg1 (f : Poly K) (c : K)
+private lemma X1_mul_pderiv1_of_const_deg1 (f : OMA.S_mo_239063_c2.Poly K) (c : K)
     (hdeg : ∀ m ∈ f.support, (m 1 : K) = c) :
-    (X 1 : Poly K) * pderiv (1 : Fin 3) f = C c * f := by
+    (X 1 : OMA.S_mo_239063_c2.Poly K) * pderiv (1 : Fin 3) f = C c * f := by
   conv_lhs => rw [f.as_sum]
   conv_rhs => rw [f.as_sum]
   rw [map_sum, Finset.mul_sum, Finset.mul_sum]
@@ -412,7 +412,7 @@ private lemma frob_eq_of_integral (p : ℕ) [Fact p.Prime] [CharP K p]
     (S : Set (Point K)) (hqS : q ∈ S) (hInt : IntegralSet (ham a) S) :
     a ^ p = a := by
   -- 1. Show there exists f vanishing on S with eval q (pderiv 1 f) ≠ 0
-  have hex : ∃ f : Poly K, Vanishes S f ∧ eval q (pderiv (1 : Fin 3) f) ≠ 0 := by
+  have hex : ∃ f : OMA.S_mo_239063_c2.Poly K, Vanishes S f ∧ eval q (pderiv (1 : Fin 3) f) ≠ 0 := by
     by_contra hall
     push Not at hall
     rcases (hInt q hqS (pderiv 1)).mp hall with ⟨g, hg⟩
@@ -441,13 +441,13 @@ private lemma frob_eq_of_integral (p : ℕ) [Fact p.Prime] [CharP K p]
     exact one_ne_zero h1
   -- 2. Pick f minimizing f.support.card
   classical
-  have hex_n : ∃ n : ℕ, ∃ f : Poly K, f.support.card = n ∧ Vanishes S f ∧
+  have hex_n : ∃ n : ℕ, ∃ f : OMA.S_mo_239063_c2.Poly K, f.support.card = n ∧ Vanishes S f ∧
       eval q (pderiv (1 : Fin 3) f) ≠ 0 := by
     rcases hex with ⟨f, h1, h2⟩
     exact ⟨f.support.card, f, rfl, h1, h2⟩
   let n₀ := Nat.find hex_n
   obtain ⟨f, hf_card, hf_van, hf_pd1⟩ := Nat.find_spec hex_n
-  have hmin : ∀ g : Poly K, g.support.card < f.support.card → Vanishes S g →
+  have hmin : ∀ g : OMA.S_mo_239063_c2.Poly K, g.support.card < f.support.card → Vanishes S g →
       eval q (pderiv (1 : Fin 3) g) = 0 := by
     intro g hg_card hg_van
     by_contra hg_ne
@@ -464,7 +464,7 @@ private lemma frob_eq_of_integral (p : ℕ) [Fact p.Prime] [CharP K p]
         ((m 0 : K) + a * (m 1 : K)) * eval q (pderiv (1 : Fin 3) f) := by
     intro m hm
     let lam : K := (m 0 : K) + a * (m 1 : K)
-    let g : Poly K := weight a f - C lam * f
+    let g : OMA.S_mo_239063_c2.Poly K := weight a f - C lam * f
     have hg_van : Vanishes S g := by
       intro r hrS
       dsimp only [g]
@@ -572,12 +572,12 @@ private lemma exists_nat_of_pow_eq (p : ℕ) [Fact p.Prime] [CharP K p]
   exact ⟨n, hn⟩
 
 private lemma prime_X1_sub_monomial (n : ℕ) (c : K) :
-    Prime (X 1 - C c * X 0 ^ n : Poly K) := by
-  let F : Poly K := X 1 - C c * X 0 ^ n
-  let ψ : Poly K →ₐ[K] Poly K := MvPolynomial.aeval ![X 0, C c * X 0 ^ n, X 2]
+    Prime (X 1 - C c * X 0 ^ n : OMA.S_mo_239063_c2.Poly K) := by
+  let F : OMA.S_mo_239063_c2.Poly K := X 1 - C c * X 0 ^ n
+  let ψ : OMA.S_mo_239063_c2.Poly K →ₐ[K] OMA.S_mo_239063_c2.Poly K := MvPolynomial.aeval ![X 0, C c * X 0 ^ n, X 2]
   have hψF : ψ F = 0 := by
     simp [F, ψ]
-  have hψ_dvd : ∀ h : Poly K, F ∣ h - ψ h := by
+  have hψ_dvd : ∀ h : OMA.S_mo_239063_c2.Poly K, F ∣ h - ψ h := by
     intro h
     induction h using MvPolynomial.induction_on with
     | C r =>
@@ -594,7 +594,7 @@ private lemma prime_X1_sub_monomial (n : ℕ) (c : K) :
       · simp [ψ]
       · simp [ψ, F]
       · simp [ψ]
-  have hdvd_iff : ∀ h : Poly K, F ∣ h ↔ ψ h = 0 := by
+  have hdvd_iff : ∀ h : OMA.S_mo_239063_c2.Poly K, F ∣ h ↔ ψ h = 0 := by
     intro h
     constructor
     · rintro ⟨k, rfl⟩; rw [map_mul, hψF, zero_mul]
@@ -620,7 +620,7 @@ private lemma prime_X1_sub_monomial (n : ℕ) (c : K) :
 private lemma surface_maximal_integral [IsAlgClosed K] (a : K) (n : ℕ) (c : K)
     (hna : (n : K) = a) (q : Point K) (hq0 : q 0 ≠ 0) (hq1 : q 1 = c * q 0 ^ n) :
     MaximalIntegral (ham a) (surface n c) := by
-  let F : Poly K := X 1 - C c * X 0 ^ n
+  let F : OMA.S_mo_239063_c2.Poly K := X 1 - C c * X 0 ^ n
   have hham20 : ham a (X 2) (X 0) = X 0 := by
     rw [ham_X2_eq_weight, weight_apply, pderiv_X_self,
       pderiv_X_of_ne (by decide : (0 : Fin 3) ≠ 1)]
@@ -639,7 +639,7 @@ private lemma surface_maximal_integral [IsAlgClosed K] (a : K) (n : ℕ) (c : K)
       have hwX1 : weight a (X 1) = C a * X 1 := by
         rw [weight_apply, pderiv_X_of_ne (by decide : (1 : Fin 3) ≠ 0), pderiv_X_self]; ring
       have hwX0n : weight a (C c * X 0 ^ n) = C a * (C c * X 0 ^ n) := by
-        have hmon : C c * (X 0 : Poly K) ^ n = monomial (Finsupp.single 0 n) c := by
+        have hmon : C c * (X 0 : OMA.S_mo_239063_c2.Poly K) ^ n = monomial (Finsupp.single 0 n) c := by
           rw [X_pow_eq_monomial, C_mul_monomial, mul_one]
         rw [hmon, weight_monomial]
         simp only [Finsupp.single_eq_same, Finsupp.single_eq_of_ne (by decide : (1 : Fin 3) ≠ 0),
@@ -673,7 +673,7 @@ private lemma surface_maximal_integral [IsAlgClosed K] (a : K) (n : ℕ) (c : K)
       cases n with
       | zero => rw [← hna]; simp
       | succ m => rw [hr1, hrD, zero_pow (Nat.succ_ne_zero m), mul_zero, mul_zero]
-    have hwr : ∀ h : Poly K, eval r (weight a h) = 0 := by
+    have hwr : ∀ h : OMA.S_mo_239063_c2.Poly K, eval r (weight a h) = 0 := by
       intro h
       rw [weight_apply, map_add, map_mul, map_mul, map_mul, eval_X, eval_C, eval_X,
         hrD, zero_mul, zero_add, har1, zero_mul]
