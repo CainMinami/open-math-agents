@@ -3,85 +3,68 @@ import OMAStatements.S_oeis_a202457
 namespace OMA.S_oeis_a202457
 
 open PowerSeries Finset
+open List (ofFn ofFn_succ map_ofFn)
+
+abbrev K := Fin 11
+abbrev B6 := Fin 6 → Bool
 
 /-- The 11 good rows. -/
-def R (i : Fin 11) (j : Fin 6) : Bool :=
-  ((![0,1,2,3,4,5,6,7,15,31,63] : Fin 11 → ℕ) i).testBit (5-j.val)
+def R (i : K) (j : Fin 6) : Bool :=
+  ((![0,1,2,3,4,5,6,7,15,31,63] : K → ℕ) i).testBit (5-j.val)
 
-lemma rowR : ∀ r : Fin 6 → Bool, windowsOK (List.ofFn r) = true ↔ ∃ c, R c = r := by
+lemma rowR : ∀ r : B6, windowsOK (ofFn r) = true ↔ ∃ c, R c = r := by
   decide +kernel
 
 lemma R_inj : Function.Injective R := by
   decide +kernel
 
 /-- The column condition on four consecutive rows. -/
-def step4 (r0 r1 r2 r3 : Fin 6 → Bool) : Bool :=
+def step4 (r0 r1 r2 r3 : B6) : Bool :=
   decide (∀ j, win (r0 j) (r1 j) (r2 j) ≤ win (r1 j) (r2 j) (r3 j))
 
 /-- The column condition along a list of rows. -/
-def chain : List (Fin 6 → Bool) → Bool
+def chain : List B6 → Bool
   | r0 :: r1 :: r2 :: r3 :: rest => step4 r0 r1 r2 r3 && chain (r1 :: r2 :: r3 :: rest)
   | _ => true
 
-theorem windows_map : ∀ l : List (Fin 6 → Bool),
-    (∀ j, windowsOK (l.map fun r => r j) = true) ↔ chain l = true
+lemma windows_map : ∀ l : List B6,
+    (∀ j, windowsOK (l.map λ r ↦ r j) = true) ↔ chain l = true
   | r0 :: r1 :: r2 :: r3 :: rest => by
     have ih := windows_map (r1 :: r2 :: r3 :: rest)
     simp only [List.map_cons] at ih ⊢
     simp only [windowsOK, chain, step4, Bool.and_eq_true, decide_eq_true_eq] at ih ⊢
-    rw [← ih]
-    constructor
-    · intro h
-      exact ⟨fun j => (h j).1, fun j => (h j).2⟩
-    · rintro ⟨h1, h2⟩ j
-      exact ⟨h1 j, h2 j⟩
-  | [] => by simp [windowsOK, chain]
-  | [_] => by simp [windowsOK, chain]
-  | [_, _] => by simp [windowsOK, chain]
-  | [_, _, _] => by simp [windowsOK, chain]
+    rw [← ih,forall_and]
+  | [] | [_] | [_, _] | [_, _, _] => by simp [windowsOK, chain]
 
-theorem good_iff {r : ℕ} (x : Fin r → Fin 6 → Bool) :
-    good x = true ↔ (∀ i, ∃ c, R c = x i) ∧ chain (List.ofFn x) = true := by
-  unfold good
-  rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq, ← windows_map]
-  constructor
-  · rintro ⟨h1, h2⟩
-    refine ⟨fun i => (rowR (x i)).1 (h1 i), fun j => ?_⟩
-    rw [List.map_ofFn]
-    exact h2 j
-  · rintro ⟨h1, h2⟩
-    refine ⟨fun i => (rowR (x i)).2 (h1 i), fun j => ?_⟩
-    have := h2 j
-    rwa [List.map_ofFn] at this
+lemma good_iff {r : ℕ} (x : Fin r → B6) :
+    good x = true ↔ (∀ i, ∃ c, R c = x i) ∧ chain (ofFn x) = true := by
+  simp only [good, Bool.and_eq_true, decide_eq_true_eq, ← windows_map, map_ofFn, rowR, Function.comp_def]
 
 /-- The column condition on codes of rows. -/
-def step4C (a b c d : Fin 11) : Bool := step4 (R a) (R b) (R c) (R d)
+def step4C (a b c d : K) : Bool := step4 (R a) (R b) (R c) (R d)
 
 /-- The column condition along a list of codes. -/
-def chainC : List (Fin 11) → Bool
+def chainC : List K → Bool
   | a :: b :: c :: d :: rest => step4C a b c d && chainC (b :: c :: d :: rest)
   | _ => true
 
-theorem chain_map : ∀ l : List (Fin 11), chain (l.map R) = chainC l
+lemma chain_map : ∀ l : List K, chain (l.map R) = chainC l
   | a :: b :: c :: d :: rest => by
     simp only [List.map_cons, chain, chainC, step4C]
     rw [← List.map_cons, ← List.map_cons, ← List.map_cons, chain_map (b :: c :: d :: rest)]
-  | [] => rfl
-  | [_] => rfl
-  | [_, _] => rfl
-  | [_, _, _] => rfl
+  | [] | [_] | [_, _] | [_, _, _] => rfl
 
 /-- The count over codes of rows. -/
-theorem a_codes (n : ℕ) :
-    a n = (univ.filter fun y : Fin (n + 2) → Fin 11 => chainC (List.ofFn y) = true).card := by
+lemma a_codes (n : ℕ) :
+    a n = (univ.filter λ y : Fin (n + 2) → K => chainC (ofFn y) = true).card := by
   symm
   unfold a
-  apply card_bij (fun y _ => fun i => R (y i))
+  apply card_bij (λ y _ ↦ λ i ↦ R (y i))
   · intro y hy
     simp only [mem_filter, mem_univ, true_and] at hy ⊢
     rw [good_iff]
-    refine ⟨fun i => ⟨y i, rfl⟩, ?_⟩
-    rw [show List.ofFn (fun i => R (y i)) = (List.ofFn y).map R by rw [List.map_ofFn]; rfl, chain_map]
+    refine ⟨λ i ↦ ⟨y i, rfl⟩, ?_⟩
+    rw [show ofFn (λ i ↦ R (y i)) = (ofFn y).map R by rw [map_ofFn]; rfl, chain_map]
     exact hy
   · intro y₁ _ y₂ _ h
     funext i
@@ -93,13 +76,13 @@ theorem a_codes (n : ℕ) :
     choose y hy using h1
     refine ⟨y, ?_, funext hy⟩
     simp only [mem_filter, mem_univ, true_and]
-    rw [← chain_map, show (List.ofFn y).map R = List.ofFn x by rw [List.map_ofFn]; exact congrArg _ (funext hy)]
+    rw [← chain_map, show (ofFn y).map R = ofFn x by rw [map_ofFn]; exact congrArg _ (funext hy)]
     exact h2
 
-theorem sum_cons (m : ℕ) (f : List (Fin 11) → ℕ) :
-    ∑ x : Fin (m + 1) → Fin 11, f (List.ofFn x) = ∑ c : Fin 11, ∑ y : Fin m → Fin 11, f (c :: List.ofFn y) := by
-  rw [← (Fin.consEquiv fun _ => Fin 11).sum_comp, Fintype.sum_prod_type]
-  simp [List.ofFn_succ]
+lemma sum_cons (m : ℕ) (f : List K → ℕ) :
+    ∑ x : Fin (m + 1) → K, f (ofFn x) = ∑ c : K, ∑ y : Fin m → K, f (c :: ofFn y) := by
+  rw [← (Fin.consEquiv λ _ ↦ K).sum_comp, Fintype.sum_prod_type]
+  simp [ofFn_succ]
 
 /-- A window comparison: the first bit forces the other three. -/
 lemma win_le (b0 b1 b2 b3 : Bool) :
@@ -108,9 +91,9 @@ lemma win_le (b0 b1 b2 b3 : Bool) :
   decide
 
 /-- The 1-set of row a lies in that of row b. -/
-def subT (a b : Fin 11) : Bool := decide (∀ j, R a j = true → R b j = true)
+def subT (a b : K) : Bool := decide (∀ j, R a j = true → R b j = true)
 
-lemma step4C_eq (a b c d : Fin 11) : step4C a b c d = (subT a b && subT a c && subT a d) := by
+lemma step4C_eq (a b c d : K) : step4C a b c d = (subT a b && subT a c && subT a d) := by
   unfold subT
   unfold step4C step4
   simp only [win_le]
@@ -118,48 +101,48 @@ lemma step4C_eq (a b c d : Fin 11) : step4C a b c d = (subT a b && subT a c && s
   simp only [Bool.and_eq_true, decide_eq_true_eq]
   constructor
   · intro h
-    exact ⟨⟨fun j hj => (h j hj).1, fun j hj => (h j hj).2.1⟩, fun j hj => (h j hj).2.2⟩
+    exact ⟨⟨λ j hj ↦ (h j hj).1, λ j hj ↦ (h j hj).2.1⟩, λ j hj ↦ (h j hj).2.2⟩
   · rintro ⟨⟨h1, h2⟩, h3⟩ j hj
     exact ⟨h1 j hj, h2 j hj, h3 j hj⟩
 
-lemma sub_trans {a b c : Fin 11} (u : subT a b) (v : subT b c) : subT a c := by
+lemma sub_trans {a b c : K} (u : subT a b) (v : subT b c) : subT a c := by
   simp only [subT,decide_eq_true_eq] at *
-  exact fun j h => v j (u j h)
+  exact λ j h ↦ v j (u j h)
 
 /-- Once a fourth later row exists, the comparison against the next row
 and validity of the tail imply the remaining two comparisons by transitivity. -/
-lemma peel (a b c d e : Fin 11) (l : List (Fin 11)) :
+lemma peel (a b c d e : K) (l : List K) :
     chainC (a :: b :: c :: d :: e :: l) = (subT a b && chainC (b :: c :: d :: e :: l)) := by
   rw [chainC, chainC,step4C_eq,step4C_eq, Bool.eq_iff_iff]
   simp only [Bool.and_eq_true]
   grind [sub_trans]
 
 /-- For a fixed first row, the last three rows are independent at the base case. -/
-def W : ℕ → Fin 11 → ℕ
+def W : ℕ → K → ℕ
   | 0, a => (∑ b, if subT a b then 1 else 0)^3
   | m+1, a => ∑ b, if subT a b then W m b else 0
 
-lemma W_step (m : ℕ) (a : Fin 11) :
+lemma W_step (m : ℕ) (a : K) :
     W (m+1) a = ∑ b, if subT a b then W m b else 0 := by rw [W]
 
-lemma W_count (m : ℕ) (a : Fin 11) :
-    (∑ x : Fin (m+3) → Fin 11, if chainC (a :: List.ofFn x) then 1 else 0) = W m a := by
+lemma W_count (m : ℕ) (a : K) :
+    (∑ x : Fin (m+3) → K, if chainC (a :: ofFn x) then 1 else 0) = W m a := by
   induction m generalizing a with
   | zero =>
-    rw [sum_cons 2 (fun l => if chainC (a :: l) then 1 else 0), W, pow_succ,pow_two,
+    rw [sum_cons 2 (λ l ↦ if chainC (a :: l) then 1 else 0), W, pow_succ,pow_two,
       mul_assoc, sum_mul]
     apply sum_congr rfl
     intro b _
-    rw [sum_cons 1 (fun l => if chainC (a :: b :: l) then 1 else 0)]
+    rw [sum_cons 1 (λ l ↦ if chainC (a :: b :: l) then 1 else 0)]
     by_cases u : subT a b
     · rw [if_pos u,one_mul,sum_mul]
       apply sum_congr rfl
       intro c _
-      rw [sum_cons 0 (fun l => if chainC (a :: b :: c :: l) then 1 else 0)]
+      rw [sum_cons 0 (λ l ↦ if chainC (a :: b :: c :: l) then 1 else 0)]
       by_cases v : subT a c <;> simp [chainC,step4C_eq,u,v]
-    · simp [List.ofFn_succ,chainC,step4C_eq,u]
+    · simp [ofFn_succ,chainC,step4C_eq,u]
   | succ m ih =>
-    rw [sum_cons (m+3) (fun l => if chainC (a :: l) then 1 else 0), W]
+    rw [sum_cons (m+3) (λ l ↦ if chainC (a :: l) then 1 else 0), W]
     apply sum_congr rfl
     intro b _
     rw [← ih b]
@@ -167,23 +150,23 @@ lemma W_count (m : ℕ) (a : Fin 11) :
     · rw [if_pos u]
       apply sum_congr rfl
       intro x _
-      simp only [List.ofFn_succ, peel,u,Bool.true_and]
-    · simp [List.ofFn_succ,peel,u]
+      simp only [ofFn_succ, peel,u,Bool.true_and]
+    · simp [ofFn_succ,peel,u]
 
 def T : ℕ → ℕ
   | 0 => 1331
   | m+1 => ∑ a, W m a
 
-theorem a_T (m : ℕ) : a (m + 1) = T m := by
+lemma a_T (m : ℕ) : a (m + 1) = T m := by
   rw [a_codes, card_filter]
   cases m with
-  | zero => simp [T,List.ofFn_succ,chainC]
+  | zero => simp [T,ofFn_succ,chainC]
   | succ m =>
-    rw [sum_cons (m+3) (fun l => if chainC l then 1 else 0), T]
-    exact sum_congr rfl (fun a _ => W_count m a)
+    rw [sum_cons (m+3) (λ l ↦ if chainC l then 1 else 0), T]
+    exact sum_congr rfl (λ a _ ↦ W_count m a)
 
 set_option maxHeartbeats 1800000 in
-theorem W_rec (m : ℕ) : ∀ a : Fin 11, (W (m + 7) a : ℤ) = 7 * W (m + 6) a - 21 * W (m + 5) a + 35 * W (m + 4) a - 35 * W (m + 3) a + 21 * W (m + 2) a - 7 * W (m + 1) a + W m a := by
+lemma W_rec (m : ℕ) : ∀ a : K, (W (m + 7) a : ℤ) = 7 * W (m + 6) a - 21 * W (m + 5) a + 35 * W (m + 4) a - 35 * W (m + 3) a + 21 * W (m + 2) a - 7 * W (m + 1) a + W m a := by
   induction m with
   | zero => decide +kernel
   | succ m ih =>
@@ -191,7 +174,7 @@ theorem W_rec (m : ℕ) : ∀ a : Fin 11, (W (m + 7) a : ℤ) = 7 * W (m + 6) a 
     rw [W_step (m + 7) a, W_step (m + 6) a, W_step (m + 5) a, W_step (m + 4) a, W_step (m + 3) a, W_step (m + 2) a, W_step (m + 1) a, W_step m a]
     push_cast
     simp only [mul_sum, ← sum_sub_distrib, ← sum_add_distrib]
-    refine sum_congr rfl (fun b _ => ?_)
+    refine sum_congr rfl (λ b _ ↦ ?_)
     split_ifs
     · exact ih b
     · simp
@@ -199,14 +182,14 @@ theorem W_rec (m : ℕ) : ∀ a : Fin 11, (W (m + 7) a : ℤ) = 7 * W (m + 6) a 
 set_option maxHeartbeats 1800000 in
 lemma T_vals : T 0 = 1331 ∧ T 1 = 2835 ∧ T 2 = 5735 ∧ T 3 = 10918 ∧ T 4 = 19614 ∧ T 5 = 33468 ∧ T 6 = 54618 ∧ T 7 = 85779 := by decide +kernel
 
-theorem T_rec (m : ℕ) : (T (m + 7) : ℤ) = 7 * T (m + 6) - 21 * T (m + 5) + 35 * T (m + 4) - 35 * T (m + 3) + 21 * T (m + 2) - 7 * T (m + 1) + T m := by
+lemma T_rec (m : ℕ) : (T (m + 7) : ℤ) = 7 * T (m + 6) - 21 * T (m + 5) + 35 * T (m + 4) - 35 * T (m + 3) + 21 * T (m + 2) - 7 * T (m + 1) + T m := by
   cases m with
   | zero => simp [T_vals]
   | succ m =>
     simp only [T]
     push_cast
     simp only [mul_sum, ← sum_sub_distrib, ← sum_add_distrib]
-    exact sum_congr rfl (fun a _ => W_rec m a)
+    exact sum_congr rfl (λ a _ ↦ W_rec m a)
 
 end OMA.S_oeis_a202457
 

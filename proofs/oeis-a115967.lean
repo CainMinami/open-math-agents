@@ -1,18 +1,15 @@
 import OMAStatements.S_oeis_a115967
-import Mathlib
 
-open PowerSeries in
+
+open PowerSeries OMA.S_oeis_a115967 in
+-- Eliminate the square root before extracting coefficients.
 theorem OMA.solution : type_of% @OMA.S_oeis_a115967.main := by
-  intro S G p _ q n k
-  have s : (3-8*X-12*X^2)*G-1 = S+S := by linear_combination (2*S+1)*q-4*G*p
-  have h := congr(d⁄dX ℚ $p)
-  have e := congr(d⁄dX ℚ $s)
-  simp [← map_ofNat C] at h e
-  simp [map_ofNat] at h e
-  have c := congrArg (coeff (n-1)) (by
-    linear_combination (1-2*X-3*X^2)*e+(1+3*X)*s-2*d⁄dX ℚ S*p+S*h :
-      (3-14*X-5*X^2+48*X^3+36*X^4)*d⁄dX ℚ G+(36*X^2+36*X^3-5-7*X)*G = 1+3*X)
-  rcases n with _|_|_|_|_|n <;>
-  simp [← map_ofNat C, add_mul, sub_mul, mul_assoc, pow_succ, coeff_derivative,
-    coeff_X] at k c ⊢ <;>
-  linear_combination c
+  intro S G s _ g n hn
+  obtain ⟨m,rfl⟩ := le_iff_exists_add'.mp hn
+  have h : 2*S^2*d⁄dX ℚ (S+S) = d⁄dX ℚ (S^2)*(S+S) := by simp; ring
+  rw [s,show S+S=(3-8*X-12*X^2)*G-1 from by grind] at h
+  simp [← map_ofNat C, Derivation.leibniz] at h
+  simp only [map_ofNat] at h
+  ring_nf at h
+  apply_fun coeff (m+3) at h
+  rcases m with _|m <;> simp [← map_ofNat C,coeff_X_pow_mul',coeff_derivative,-coeff_zero_eq_constantCoeff,coeff_X] at h ⊢ <;> grind

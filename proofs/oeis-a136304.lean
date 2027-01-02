@@ -1,20 +1,16 @@
 import OMAStatements.S_oeis_a136304
-open PowerSeries
+
+
+open PowerSeries OMA.S_oeis_a136304 in
+-- Eliminate the square root before extracting coefficients.
 theorem OMA.solution : type_of% @OMA.S_oeis_a136304.main := by
-  intro S G hS _ hG n hn
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  have hn2 : (2 : ℚ⟦X⟧) ≠ 0 := fun h => by
-    simpa [← map_ofNat C] using congrArg constantCoeff h
-  have eS := congr(d⁄dX ℚ $hS)
-  have eG := congr(d⁄dX ℚ $hG)
-  simp [← map_ofNat C] at eS eG
-  simp only [map_ofNat] at eS eG
-  have hDS : (1-4*X)*d⁄dX ℚ S = -2*S :=
-    mul_left_cancel₀ hn2 (by linear_combination S*eS - 2*d⁄dX ℚ S*hS)
-  have h : d⁄dX ℚ G * (-X + 8*X^2 - 21*X^3 + 23*X^4 - 13*X^5 + 4*X^6) + G * (-1 + 7*X - 18*X^2 + 20*X^3 - 20*X^4 + 6*X^5) = -1 + 3*X - 3*X^2 + X^3 := by
-    refine mul_left_cancel₀ hn2 ?_
-    linear_combination -(1-X)*(1-4*X)*eG - (2*(1-X)+2*(1-4*X))*hG + (1-X)^3*hDS
-  have h := congrArg (coeff (m+5)) h
-  rcases m with _|m <;>
-  simp [pow_succ, mul_sub, mul_add, ← mul_assoc, coeff_succ_mul_X, coeff_X, coeff_derivative, ← map_ofNat C] at h ⊢ <;>
-  linarith
+  intro S G s _ g n hn
+  obtain ⟨m,rfl⟩ := le_iff_exists_add'.mp hn
+  have h : 2*S^2*(1-X)*d⁄dX ℚ ((1-X)^2*S) =
+      ((1-X)*d⁄dX ℚ (S^2)-4*S^2)*((1-X)^2*S) := by simp; ring
+  rw [s,show (1-X)^2*S=(1-X)^2-2*X*(1-3*X+2*X^2-X^3)*G from by linear_combination g] at h
+  simp [← map_ofNat C, Derivation.leibniz] at h
+  simp only [map_ofNat] at h
+  ring_nf at h
+  apply_fun coeff (m+5) at h
+  rcases m with _|m <;> simp [← map_ofNat C,coeff_X_pow_mul',coeff_derivative,-coeff_zero_eq_constantCoeff,coeff_X] at h ⊢ <;> grind
