@@ -1,178 +1,72 @@
 import OMAStatements.S_oeis_a380128
-import Mathlib
-
-namespace A380128Proof
 
 open PowerSeries OMA.S_oeis_a380128
 
-/-- G k N r = [x^r] (1+x)^N (1+x)^(-(k+1)). -/
-def G (k N r : ℕ) : ℤ :=
-  ∑ i ∈ Finset.range (r + 1), (-1 : ℤ) ^ i * (N.choose (r - i) : ℤ) * ((k + i).choose i : ℤ)
+/-! For fixed m, the coefficient of B / C^k equals the generalized
+binomial coefficient (2m-k choose m). The Catalan equation gives the
+same two-step recursion as Pascal's rule, even for negative exponents. -/
 
-lemma G_zero (k N : ℕ) : G k N 0 = 1 := by simp [G]
-
-lemma G_pascal (k N r : ℕ) : G k (N + 1) (r + 1) = G k N (r + 1) + G k N r := by
-  unfold G
-  rw [Finset.sum_range_succ, Finset.sum_range_succ _ (r + 1), add_right_comm,
-    ← Finset.sum_add_distrib]
-  congr 1
-  · apply Finset.sum_congr rfl
-    intro i hi
-    have hi' : i ≤ r := Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
-    have : r + 1 - i = (r - i) + 1 := by omega
-    rw [this, Nat.choose_succ_succ]
-    push_cast
-    ring
-  · simp
-
-lemma G_down (k N r : ℕ) : G k N (r + 1) = G (k + 1) N (r + 1) + G (k + 1) N r := by
-  unfold G
-  rw [Finset.sum_range_succ', Finset.sum_range_succ' _ (r + 1)]
-  rw [add_right_comm, ← Finset.sum_add_distrib]
-  congr 1
-  · refine Finset.sum_congr rfl fun j _ => ?_
-    rw [show k+1+(j+1) = k+1+j+1 by omega, Nat.choose_succ_succ,
-      show k+(j+1) = k+1+j by omega, Nat.add_sub_add_right]
-    push_cast
-    ring
-  · simp
-
-lemma G_shift (k N r : ℕ) : G (k + 1) (N + 1) r = G k N r := by
-  cases r with
-  | zero => simp [G_zero]
-  | succ r => rw [G_pascal, G_down k N r]
-
-lemma G0 (N r : ℕ) : G 0 (N + 1) (r + 1) = (N.choose (r + 1) : ℤ) := by
-  rw [G_pascal]
-  unfold G
-  rw [Finset.sum_range_succ']
-  simp [pow_succ, Finset.sum_neg_distrib]
-  <;> ring
-
-lemma G1 (N r : ℕ) : G 1 (N + 2) (r + 1) = (N.choose (r + 1) : ℤ) := by
-  rw [G_shift, G0]
-
-lemma G_step (k m : ℕ) :
-    G (k + 2) (2 * (m + 1)) (m + 1) = G (k + 1) (2 * (m + 1)) (m + 1) - G k (2 * m) m := by
-  have e : 2 * (m + 1) = 2 * m + 1 + 1 := by ring
-  rw [e, G_shift (k + 1), G_shift k, G_shift k, G_pascal]
-  ring
-
-/-! Series part. -/
-
-lemma hC : catGF = 1 + X * catGF ^ 2 := by
-  have h := congrArg (PowerSeries.map (Nat.castRingHom ℚ)) catalanSeries_sq_mul_X_add_one
-  have e : PowerSeries.map (Nat.castRingHom ℚ) catalanSeries = catGF := by
-    ext n; simp [catGF, catalanSeries]
-  rw [map_add, map_mul, map_pow, e, map_one, PowerSeries.map_X] at h
-  linear_combination (-1 : PowerSeries ℚ) * h
-
-lemma hB : cbGF = derivative ℚ (X * catGF) := by
-  ext n
-  rw [coeff_derivative, coeff_succ_X_mul]
-  simp only [cbGF, catGF, coeff_mk]
-  rw [← succ_mul_catalan_eq_centralBinom]
-  push_cast
-  ring
-
-lemma hB' : cbGF = 1 + 2 * (X * catGF) * cbGF := by
-  have h : X * catGF = X + (X * catGF) ^ 2 := by
-    conv_lhs => rw [hC]
-    ring
-  have h2 := congrArg (derivative ℚ) h
-  rw [map_add, derivative_X, derivative_pow, ← hB] at h2
-  simpa only [Nat.reduceSub, pow_one, Nat.cast_ofNat] using h2
-
-lemma hCi : catGF⁻¹ = 1 - X * catGF := by
-  apply left_inv_eq_right_inv (PowerSeries.inv_mul_cancel catGF (by simp [catGF]))
-  linear_combination hC
-
-lemma hCi2 : catGF⁻¹ ^ 2 = catGF⁻¹ - X := by
-  rw [hCi]
-  linear_combination -X * hC
-
-lemma hE1 : 2 * (cbGF * catGF⁻¹) = cbGF + 1 := by
-  rw [hCi]
-  linear_combination hB'
-
-/-- E j = B * (1/C)^j. -/
-noncomputable def E (j : ℕ) : PowerSeries ℚ := cbGF * catGF⁻¹ ^ j
-
-lemma E_rec (j : ℕ) : E (j + 2) = E (j + 1) - X * E j := by
-  unfold E
-  rw [pow_add, hCi2, pow_succ]
-  ring
-
-lemma centralBinom_succ_eq (m : ℕ) : Nat.centralBinom (m + 1) = 2 * (2 * m + 1).choose (m + 1) := by
-  rw [Nat.centralBinom_eq_two_mul_choose]
-  have e : 2 * (m + 1) = 2 * m + 1 + 1 := by ring
-  rw [e, Nat.choose_succ_succ, Nat.choose_symm_half]
-  ring
-
-lemma E1_coeff (m : ℕ) : coeff m (E 1) = (G 0 (2 * m) m : ℚ) := by
-  have h : (2 : ℚ) * coeff m (E 1) = coeff m (cbGF + 1) := by
-    have hE : E 1 = cbGF * catGF⁻¹ := by simp [E]
-    rw [← hE1, hE, ← map_ofNat (PowerSeries.C (R := ℚ)) 2, coeff_C_mul]
-  cases m with
-  | zero =>
-    rw [G_zero]
-    simp [cbGF] at h
+lemma diagonal (k : ℕ) : ∀ m, coeff m (cbGF * catGF⁻¹^k) =
+    coeff m (binomialSeries ℚ (((2*m:ℕ):ℤ)-k)) := by
+  have C : catGF = 1 + X * catGF ^ 2 := by
+    ext n
+    cases n <;> simp [catGF, pow_two, catalan_succ']
+    simp [coeff_mul]
+  have I : catGF⁻¹ = 1-X*catGF := by
+    apply left_inv_eq_right_inv (PowerSeries.inv_mul_cancel catGF (by simp [catGF]))
+    linear_combination C
+  have N (n m : ℕ) : coeff m (binomialSeries ℚ (n:ℤ)) = n.choose m := by
+    rw [binomialSeries_coeff, Ring.choose_natCast]
     simp
-    linarith
-  | succ m =>
-    have e : 2 * (m + 1) = 2 * m + 1 + 1 := by ring
-    rw [e, G0]
-    simp only [map_add, cbGF, coeff_mk, coeff_one] at h
-    rw [centralBinom_succ_eq] at h
-    simp at h
-    push_cast
-    linarith
-
-lemma E2_coeff (m : ℕ) : coeff m (E 2) = (G 1 (2 * m) m : ℚ) := by
-  rw [E_rec, map_sub]
-  cases m with
-  | zero =>
-    rw [E1_coeff, G_zero, G_zero]
-    simp
-  | succ m =>
-    rw [coeff_succ_X_mul, E1_coeff]
-    have e : 2 * (m + 1) = 2 * m + 1 + 1 := by ring
-    rw [e, G0, G1]
-    simp only [E, pow_zero, mul_one, cbGF, coeff_mk]
-    have h := Nat.choose_succ_succ (2 * m) m
-    rw [Nat.centralBinom_eq_two_mul_choose]
-    rw [h]
-    push_cast
-    ring
-
-lemma E_coeff (k : ℕ) : ∀ m, coeff m (E (k + 1)) = (G k (2 * m) m : ℚ) := by
   induction k using Nat.twoStepInduction with
-  | zero => exact E1_coeff
-  | one => exact E2_coeff
-  | more k ih1 ih2 =>
+  | zero =>
     intro m
-    rw [E_rec, map_sub]
+    rw [Nat.cast_zero, sub_zero, N]
+    simp [cbGF, Nat.centralBinom]
+  | one =>
+    have D : cbGF = d⁄dX ℚ (X*catGF) := by
+      ext m
+      rw [coeff_derivative, coeff_succ_X_mul]
+      simp [cbGF, catGF, ← succ_mul_catalan_eq_centralBinom, mul_comm]
+    have a := congrArg (d⁄dX ℚ) (show X*catGF = X+(X*catGF)^2 by linear_combination X*C)
+    rw [map_add, derivative_X, derivative_pow, ← D] at a
+    intro m
+    have h := congrArg (coeff m) (show 2 • (cbGF*catGF⁻¹) = cbGF+1 by
+      rw [I]; simp at a; grind)
     cases m with
-    | zero =>
-      rw [ih2, G_zero, G_zero]
-      simp
+    | zero => simp [I, cbGF]
     | succ m =>
-      rw [coeff_succ_X_mul, ih2, ih1, G_step]
-      push_cast
+      rw [show ((2*(m+1):ℕ):ℤ)-(1:ℕ) = ((2*m+1:ℕ):ℤ) by omega, N, pow_one]
+      have e : coeff (m+1) cbGF = ((2*(m+1)).choose (m+1) : ℚ) := by simp [cbGF, Nat.centralBinom]
+      rw [show 2*(m+1) = 2*m+1+1 by ring, Nat.choose_succ_succ, Nat.choose_symm_half] at e
+      rw [Nat.choose_symm_half]
+      simp [e, -nsmul_eq_mul] at h
+      rw [two_smul] at h
+      linarith
+  | more k ih jh =>
+    have R : cbGF * catGF⁻¹^(k+2) =
+        cbGF * catGF⁻¹^(k+1) - X*(cbGF * catGF⁻¹^k) := by
+      rw [pow_add, show catGF⁻¹^2 = catGF⁻¹-X by rw [I]; linear_combination -X*C, pow_succ]
       ring
-
-lemma T_eq (n k : ℕ) (h : k ≤ n) : T n k = coeff (n - k) (E (k + 1)) := by
-  unfold T E
-  have : catGF⁻¹ * cbGF * (X * catGF⁻¹) ^ k = X ^ k * (cbGF * catGF⁻¹ ^ (k + 1)) := by ring
-  rw [this, coeff_X_pow_mul', if_pos h]
-
-end A380128Proof
+    intro m
+    rw [R, map_sub, jh]
+    cases m with
+    | zero => simp
+    | succ m =>
+      rw [coeff_succ_X_mul, ih]
+      let d : ℤ := ((2*m:ℕ):ℤ)-k
+      rw [show ((2*(m+1):ℕ):ℤ)-((k+2:ℕ):ℤ) = d by unfold d; omega,
+        show ((2*(m+1):ℕ):ℤ)-((k+1:ℕ):ℤ) = d+((1:ℕ):ℤ) by unfold d; omega,
+        binomialSeries_add, binomialSeries_nat, pow_one, mul_add, mul_one, map_add,
+        coeff_succ_mul_X, add_sub_cancel_right]
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a380128.main := by
   intro n k h
-  rw [A380128Proof.T_eq n k h, A380128Proof.E_coeff]
-  unfold A380128Proof.G
-  have e : 2 * n - 2 * k = 2 * (n - k) := by omega
-  rw [e]
-  push_cast
-  rfl
+  rw [T, show catGF⁻¹*cbGF*(X*catGF⁻¹)^k = X^k*(cbGF*catGF⁻¹^(k+1)) by ring,
+    coeff_X_pow_mul', if_pos h, diagonal, sub_eq_neg_add, binomialSeries_add,
+    ← rescale_neg_one_invOneSubPow, coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [coeff_rescale, invOneSubPow_val_succ_eq_mk_add_choose, coeff_mk,
+    Nat.choose_symm_add, binomialSeries_coeff, Ring.choose_natCast, Nat.mul_sub]
+  simp
+  ring

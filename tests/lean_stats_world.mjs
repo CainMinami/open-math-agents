@@ -188,7 +188,7 @@ export function load(dir) {
  * KV, the data centre's cache and the database over these bytes (the maps are used as they are: copy them first to keep them).
  * Every read and write is first given to `op(label)` ("kv.get <key>", "kv.put <key>", "cache.put <path>", "db <function>"), which may
  * throw (the call fails), or answer "half" (a read gives the first half of its bytes and ends as if whole), "cut" (the same, and the
- * stream then fails), or 503 (the database answers that). stored(key): called once a KV write is done. vars: the Worker's text variables.
+ * stream then fails), 503 (the database answers that), or 206 (it answers with the bytes it has, as a part of an answer). stored(key): called once a KV write is done. vars: the Worker's text variables.
  */
 export function makeWorld({ kv, db, info }, { now = info.T1 + 660_000, vars = {}, op = () => null, stored = () => {}, measure = false } = {}) {
   const colo = new Map(), meta = new Map();
@@ -244,7 +244,7 @@ export function makeWorld({ kv, db, info }, { now = info.T1 + 660_000, vars = {}
     const b = db.get(key);
     if (how === 503 || b === undefined) return new Response("unavailable", { status: 503 });
     if (b.length >= 262144) sample(`db ${p_fn}`);
-    return new Response(pieces(b, how), { headers: { "Content-Type": "application/json", ...(how ? {} : { "Content-Length": String(b.length) }) } });
+    return new Response(pieces(b, how), { status: how === 206 ? 206 : 200, headers: { "Content-Type": "application/json", ...(how ? {} : { "Content-Length": String(b.length) }) } });
   };
   const digest = (pred = () => true) => Object.fromEntries([...kv].filter(([k]) => pred(k)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, b]) => [k, `${b.length}:${crypto.createHash("sha256").update(b).digest("hex")}`]));
   return { kv, colo, db, state, sample, digest, env: { DESK_KV, LIVE_COPY: "1", PROFILE_COPIES: "1", PROFILE_SLICES_LATE: "1", SPLIT_CLOSE: "0", ...vars }, caches, fetchDb };

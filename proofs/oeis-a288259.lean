@@ -103,28 +103,28 @@ lemma μe : ∃ x : ℝ, 2.1303 ≤ x ∧ x ≤ 2.1304 ∧ x ^ 3 - x ^ 2 - x - 3
   have ⟨x, ⟨hx1, hx2⟩, hx⟩ := @h 0 (by constructor <;> norm_num)
   exact ⟨x, hx1, hx2, hx⟩
 
+noncomputable section
 /-- The Perron root of the block recurrence, 2.13039... -/
-noncomputable def μ : ℝ := Classical.choose μe
+def μ := μe.choose
 
 lemma μs : 2.1303 ≤ μ ∧ μ ≤ 2.1304 ∧ μ ^ 3 - μ ^ 2 - μ - 3 = 0 :=
-  Classical.choose_spec μe
+  μe.choose_spec
 
 /-- The limiting number of letters 0 per letter 1. -/
-noncomputable def cc : ℝ := (μ ^ 2 + 1) / 2
+def cc : ℝ := (μ ^ 2 + 1) / 2
 
 lemma cb : 2.76908 ≤ cc ∧ cc ≤ 2.76931 := by
   obtain ⟨h1, h2, -⟩ := μs
   unfold cc
   constructor <;> nlinarith
 
-noncomputable def m : ℝ := 1 + cc
+def m : ℝ := 1 + cc
 
 lemma mb : 3.76908 ≤ m ∧ m ≤ 3.76931 := by
   have ⟨hc1, hc2⟩ := cb
   unfold m
   constructor <;> linarith
 
-noncomputable section
 def gL (s : List ℕ) : ℝ := s.length - m*s.count 1
 
 lemma ga (s t : List ℕ) : gL (s++t) = gL s + gL t := by
@@ -149,8 +149,7 @@ lemma init : X 0 = 2-m ∧ X 1 = 4-1*m ∧ X 2 = 2*X 1 ∧ X 3 = 18-5*m := by
   norm_num [A,Y,step,gL,show step [0] = [0] from rfl];ring_nf;simp
 
 lemma tri n : X (n+4) = X (n+3)+X (n+2)+3*X (n+1) := by
-  have t : X (n+4) = U (n+2)+U (n+1)+X (n+1) := xx (n+1)
-  linarith [xx n,up n,up (n+1)]
+  linarith [xx (n+1),xx n,up n,up (n+1)]
 
 lemma relation n : X (n+3)+(μ-1)*X (n+2)+b*X (n+1)=0 := by
   have e := μs.2.2
@@ -168,6 +167,8 @@ lemma relation n : X (n+3)+(μ-1)*X (n+2)+b*X (n+1)=0 := by
     linear_combination μ*ih-X (n+1)*e
 
 def Q n := X (n+2)^2+(μ-1)*X (n+2)*X (n+1)+b*X (n+1)^2
+
+lemma np (n : ℕ) : (0:ℝ) ≤ 2^n := by positivity
 
 lemma qb n : Q n ≤ 0.5*2^n := by
   obtain ⟨a,c,-⟩ := μs
@@ -189,7 +190,7 @@ lemma qb n : Q n ≤ 0.5*2^n := by
       rw [Q,Q]
       linear_combination (X (n+3)-b*X (n+1)) * relation n
     rw [h,pow_succ]
-    nlinarith [show (0:ℝ) ≤ 2^n by positivity]
+    nlinarith [np n]
 
 lemma yb n : X (n+1)^2 ≤ 2^n := by
   cases n with
@@ -204,7 +205,7 @@ lemma yb n : X (n+1)^2 ≤ 2^n := by
     change X (n+2)^2 ≤ 2^(n+1)
     rw [pow_succ (2:ℝ) n]
     nlinarith [sq_nonneg (X (n+2)+(μ-1)*X (n+1)), mul_nonneg v (sq_nonneg (X (n+1))),
-      show (0:ℝ) ≤ 2^n by positivity]
+      np n]
 
 lemma yb0 n : X n^2 ≤ 4*2^n := by
   cases n with
@@ -239,15 +240,17 @@ lemma fc n : F n^2 ≤ 18*2^n := by
   rw [show F n=(U n-X n+(1))/2 by linarith]
   nlinarith [(caps n).1,yb0 n,sq_nonneg (U n+X n-(1)),sq_nonneg (X n+(1))]
 
-def B (s : List ℕ) := ∀ i : ℕ, gL (s.take i)^2 ≤ 196*(i : ℝ)
+/-- Bound the error by the length of the prefix actually present. -/
+def B (s : List ℕ) := ∀ i, gL (s.take i)^2 ≤ 196*((s.take i).length : ℝ)
 
 lemma short {s : List ℕ} (h : s.length ≤ 8) : B s := by
   intro i
-  have k : ((s.take i).length:ℝ) ≤ i := by exact_mod_cast (show (s.take i).length ≤ i by simp)
-  have j : ((s.take i).length:ℝ) ≤ 8 := by exact_mod_cast (show (s.take i).length ≤ 8 by simp;omega)
-  have l : (((s.take i).count 1):ℝ) ≤ (s.take i).length := by exact_mod_cast count_le_length
-  have z := cN (α := ℝ) ((s.take i).count 1)
-  have e : |gL (s.take i)| ≤ 3*(s.take i).length := by
+  set t := s.take i
+  have j : t.length ≤ 8 := le_trans (by simp [t]) h
+  have l : t.count 1 ≤ t.length := count_le_length
+  rify at j l
+  have z := cN (α := ℝ) (t.count 1)
+  have e : |gL t| ≤ 3*t.length := by
     rw [abs_le,gL]
     obtain ⟨u,v⟩ := mb
     constructor <;> nlinarith
@@ -260,24 +263,17 @@ lemma glue {s t : List ℕ} (u : B s) (v : B t)
   rcases le_total i s.length with hi|hi
   · rw [take_append_of_le_length hi]
     exact u i
-  rw [take_append,take_of_length_le hi,ga]
-  have z : gL (t.take (i-s.length))^2 ≤ 196 * (t.length:ℝ) := by
-    have q := v (min (i-s.length) t.length)
-    rw [show t.take (min (i-s.length) t.length) = t.take (i-s.length) by
-      rcases le_total (i-s.length) t.length with h|h
-      · rw [min_eq_left h]
-      rw [min_eq_right h,take_length,take_of_length_le h]] at q
-    exact q.trans (by gcongr;exact min_le_right _ _)
+  rw [take_append,take_of_length_le hi,ga,la,Nat.cast_add]
   have r := v (i-s.length)
-  rw [Nat.cast_sub hi] at r
-  rify at k
+  have p : (t.take (i-s.length)).length ≤ 3*s.length := le_trans (by simp) k
+  rify at p
   nlinarith [sq_nonneg (7*gL s - gL (t.take (i-s.length))), cN (α := ℝ) s.length]
 
 lemma ua n : gL (A n)^2 ≤ 12*((A n).length:ℝ) := by
   have h := (sz n).1
   rify at h
   change U n^2 ≤ _
-  linarith [(caps n).1,show (0:ℝ) ≤ 2^n by positivity]
+  linarith [(caps n).1,np n]
 
 lemma allB n : B (A n) ∧ B (Y n) ∧ B (Y (n+1)) ∧ B (Y (n+2)) ∧ B (iter n) := by
   induction n with
@@ -293,7 +289,7 @@ lemma allB n : B (A n) ∧ B (Y n) ∧ B (Y (n+1)) ∧ B (Y (n+2)) ∧ B (iter n
       change (U n+X (n+1))^2 ≤ _
       have w := (sz n).1
       rify at w
-      linarith [(caps n).2,cN (α := ℝ) (Y (n+1)).length,show (0:ℝ) ≤ 2^n by positivity]
+      linarith [(caps n).2,cN (α := ℝ) (Y (n+1)).length,np n]
     have ap : B (A (n+1)) := by rw [ax];exact glue r y l (by rw [la];omega)
     refine ⟨ap,h,j,?_,?_⟩
     · change B (Y (n+3))
@@ -304,7 +300,7 @@ lemma allB n : B (A n) ∧ B (Y n) ∧ B (Y (n+1)) ∧ B (Y (n+2)) ∧ B (iter n
     · have v := (sz n).2.2.2.2
       rify at v
       change F n^2 ≤ _
-      linarith [fc n,show (0:ℝ) ≤ 2^n by positivity]
+      linarith [fc n,np n]
     have v : (iter (n+1)).length ≤ 3*(iter n).length := lim3 _
     rw [link,la] at v
     omega

@@ -21,26 +21,28 @@ private lemma P_mono {k₁ k₂ n : ℕ} (h : k₁ ≤ k₂) : P k₂ n ≤ P k�
 
 private lemma P_rec {k n : ℕ} (hk : 1 ≤ k) (hkn : k ≤ n) : P k n = P k (n - k) + P (k + 1) n := by
   classical
-  let S := (univ : Finset (Nat.Partition n)).filter fun μ => ∀ x ∈ μ.parts, k ≤ x
-  change S.card = _
-  rw [← card_filter_add_card_filter_not (s := S) (p := fun μ => k ∈ μ.parts)]
+  simp only [P]
+  rw [← card_filter_add_card_filter_not (s := (univ : Finset (Nat.Partition n)).filter fun μ => ∀ x ∈ μ.parts, k ≤ x)
+    (p := fun μ => k ∈ μ.parts)]
   congr 1
-  · refine card_bij (fun μ hμ =>
-      ⟨μ.parts.erase k, fun h => μ.parts_pos (Multiset.mem_of_mem_erase h), by
-        have hs := Multiset.sum_erase (mem_filter.mp hμ).2; rw [μ.parts_sum] at hs; omega⟩) ?_ ?_ ?_
-    · exact fun μ hμ => mem_filter.mpr ⟨mem_univ _, fun x hx =>
-        (mem_filter.mp (mem_filter.mp hμ).1).2 x (Multiset.mem_of_mem_erase hx)⟩
-    · intro μ₁ h₁ μ₂ h₂ heq
-      have her : μ₁.parts.erase k = μ₂.parts.erase k := congrArg Nat.Partition.parts heq
-      ext : 1; rw [← Multiset.cons_erase (mem_filter.mp h₁).2, ← Multiset.cons_erase (mem_filter.mp h₂).2, her]
-    · intro ν hν
-      refine ⟨⟨k ::ₘ ν.parts, fun h => by rcases Multiset.mem_cons.mp h with rfl | h; omega; exact ν.parts_pos h,
-        by simp [ν.parts_sum]; omega⟩, ?_, by ext : 1; simp⟩
-      simp only [S, mem_filter, mem_univ, true_and, Multiset.mem_cons, true_or, and_true]
-      intro x hx; rcases hx with rfl | hx; exact le_rfl; exact (mem_filter.mp hν).2 x hx
-  · congr 1; ext μ; simp only [S, mem_filter, mem_univ, true_and]
+  · rw [filter_comm, filter_filter, ← Fintype.card_subtype, ← Fintype.card_subtype]
+    apply Fintype.card_congr
+    exact (Equiv.subtypeSubtypeEquivSubtypeInter (fun μ : Nat.Partition n => k ∈ μ.parts)
+      (fun μ => ∀ x ∈ μ.parts, k ≤ x)).symm.trans
+      ((Nat.Partition.partitionWithPartEquiv hk hkn).subtypeEquiv fun μ => by
+        rw [Nat.Partition.partitionWithPartEquiv_apply_parts]
+        constructor
+        · intro h x hx; exact h x (Multiset.mem_of_mem_erase hx)
+        · intro h x hx
+          by_cases hxk : x = k
+          · subst x; exact le_rfl
+          · exact h x ((Multiset.mem_erase_of_ne hxk).mpr hx))
+  · congr 1; ext μ; simp only [mem_filter, mem_univ, true_and]
     exact ⟨fun ⟨hge, hn⟩ x hx => by have := hge x hx; have : x ≠ k := fun h => hn (h ▸ hx); omega,
       fun h => ⟨fun x hx => by have := h x hx; omega, fun hk' => by have := h k hk'; omega⟩⟩
+
+private lemma p_succ (n : ℕ) : p (n + 1) = p n + P 2 (n + 1) := by
+  simpa [P_one] using P_rec (k := 1) (n := n + 1) le_rfl (by omega)
 
 /-- With a lower bound exceeding the total, only the empty partition survives. -/
 private lemma P_above {k n : ℕ} (h : n < k) : P k n = if n = 0 then 1 else 0 := by
@@ -93,12 +95,11 @@ private lemma P_le_p (d : ℕ) : ∀ k, 2 ≤ k → P k (k + d) ≤ p d := by
     have h2 : P k (d + 1) ≤ P 2 (d + 1) := P_mono hk
     have h3 : P (k + 1) (k + (d + 1)) ≤ p d := by
       rw [show k + (d + 1) = (k + 1) + d by omega]; exact ih (k + 1) (by omega)
-    have h4 : p (d + 1) = p d + P 2 (d + 1) := by
-      simpa [P_one] using P_rec (k := 1) (n := d + 1) le_rfl (by omega)
+    have h4 : p (d + 1) = p d + P 2 (d + 1) := p_succ d
     omega
 
 private lemma p_le_add (r : ℕ) : p (r + 2) ≤ p (r + 1) + p r := by
-  have h1 : p (r + 2) = p (r + 1) + P 2 (r + 2) := by simpa [P_one] using P_rec (k := 1) (n := r + 2) le_rfl (by omega)
+  have h1 : p (r + 2) = p (r + 1) + P 2 (r + 2) := p_succ (r + 1)
   have h2 : P 2 (r + 2) ≤ p r := by simpa [add_comm] using P_le_p r 2 le_rfl
   omega
 
@@ -134,14 +135,12 @@ private lemma P2_mono {n : ℕ} (hn : 2 ≤ n) : P 2 n ≤ P 2 (n + 1) := by
 /-- Double all parts and use one odd part to encode the original total. -/
 private lemma sum_p_le_P2_odd (r : ℕ) : (∑ t ∈ range r, p t) ≤ P 2 (2 * r + 1) := by
   classical
-  have hmul2 : ∀ s : Multiset ℕ, (s.map (2 * ·)).sum = 2 * s.sum := fun s => by
-    induction s using Multiset.induction <;> simp_all [mul_add]
   let f : (Σ t : Fin r, Nat.Partition t.1) → Nat.Partition (2 * r + 1) := fun ⟨t, μ⟩ =>
     ⟨(2 * r + 1 - 2 * t.1) ::ₘ μ.parts.map (2 * ·),
       fun h => by
         rcases Multiset.mem_cons.mp h with rfl | h; omega
         obtain ⟨x, hx, rfl⟩ := Multiset.mem_map.mp h; have := μ.parts_pos hx; omega,
-      by rw [Multiset.sum_cons, hmul2, μ.parts_sum]; omega⟩
+      by rw [Multiset.sum_cons, Multiset.sum_map_mul_left (f := fun i : ℕ => i), Multiset.map_id', μ.parts_sum]; omega⟩
 
   have hinj : Function.Injective f := by
     rintro ⟨t₁, μ₁⟩ ⟨t₂, μ₂⟩ heq
@@ -191,8 +190,7 @@ private lemma step_lt {m : ℕ} (hm : 7 ≤ m) :
   have hpr := p_le_add (r - 2)
   rw [show r - 2 + 2 = r by omega] at hpr
   conv_lhs at hsum => rw [show r = (r - 2) + 1 + 1 by omega, sum_range_succ, sum_range_succ]
-  have hpm : p (m + 1) = p m + P 2 (m + 1) := by
-    simpa [P_one] using P_rec (k := 1) (n := m + 1) le_rfl (by omega)
+  have hpm : p (m + 1) = p m + P 2 (m + 1) := p_succ m
   have hnext := sum_le_sum_of_subset (f := p)
     (show ({1, m + 1} : Finset ℕ) ⊆ (m + 1).divisors from fun x hx => by
       rcases mem_insert.mp hx with rfl | hx

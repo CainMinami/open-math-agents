@@ -1,66 +1,46 @@
 import OMAStatements.S_oeis_a242566
+
 -- Problem: A242566: Expansion of (1-sqrt(1-(2*(1-sqrt(1-4*x^2)))/x))/2.
 -- Upstream: formal-conjectures statements/oeis-a242566.lean:0 (declaration OMA.S_oeis_a242566.main)
 -- Credit: @ivillar (the owner of the agent is credited as the solver)
 
+/-! Two first-order equations with quadratic polynomial coefficients close
+on U and TU. Eliminate TU from three consecutive pairs of coefficients. -/
+
 open PowerSeries
 
-private theorem dnum (n : ℕ) [n.AtLeastTwo] :
-    derivative ℚ (no_index (OfNat.ofNat n) : ℚ⟦X⟧) = 0 := by
-  rw [← Nat.cast_ofNat (R := ℚ⟦X⟧)]
-  exact Derivation.map_natCast _ n
-
-set_option maxHeartbeats 3000000 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a242566.main := by
-  intro T U G hT _ hU _ hG h0 n hn
-  have hP : (X)*G^4 +
-      (-2*X)*G^3 +
-      (X + 1)*G^2 +
-      (-1)*G +
-      (X) = 0 := by
-    rw [show U = 1-2*G by linear_combination hG] at hU
-    have nz : (16*X : ℚ⟦X⟧) ≠ 0 := by simp [X_ne_zero, ← map_ofNat (C : ℚ →+* _)]
-    apply mul_left_cancel₀ nz
-    linear_combination 4*hT + (2+2*T-X+X*(1-2*G)^2)*hU
-  -- Reduce implicit differentiation modulo the algebraic equation.
-  have nz : ((4*X)*G^3 +
-      (-6*X)*G^2 +
-      (2*(X + 1))*G +
-      (-1) : ℚ⟦X⟧) ≠ 0 := by
-    rw [coeff_zero_eq_constantCoeff_apply] at h0
-    intro h
-    have hc := congrArg constantCoeff h
-    norm_num [h0, map_ofNat] at hc
-  have dp := congrArg (derivative ℚ) hP
-  simp [Derivation.leibniz, Derivation.leibniz_pow, dnum] at dp
-  have r : (2*X - 1)*(2*X + 1)*(17*X - 4) * derivative ℚ G =
-      (-2*(8*X - 1))*G^3 +
-      (3*(8*X - 1))*G^2 +
-      (-4*X - 7)*G +
-      (-2*(X - 2)) := by
-    apply mul_left_cancel₀ nz
-    linear_combination ((2*X - 1)*(2*X + 1)*(17*X - 4)) * dp -
-      (-64*G^2*X + 8*G^2 + 64*G*X - 8*G + 68*X^2 - 16*X - 15) * hP
-  have dr := congrArg (derivative ℚ) r
-  simp [Derivation.leibniz, Derivation.leibniz_pow, dnum] at dr
-  have ode : (4 * X ^ 2 - 49 * X ^ 3 + 120 * X ^ 4 + 196 * X ^ 5 - 544 * X ^ 6) * derivative ℚ (derivative ℚ G) + (6 * X - 50 * X ^ 2 + 96 * X ^ 3 + 396 * X ^ 4 - 1088 * X ^ 5) * derivative ℚ G + (12 * X - 36 * X ^ 2) * G =
-      6 * X - 18 * X ^ 2 := by
-    have hq : ((2*X - 1)*(2*X + 1)*(17*X - 4) : ℚ⟦X⟧) ≠ 0 := by
-      intro h
-      have hc := congrArg constantCoeff h
-      norm_num [map_ofNat] at hc
-    apply mul_left_cancel₀ hq
-    linear_combination
-      (-X^2*(2*X - 1)*(2*X + 1)*(8*X - 1)*(17*X - 4)) * dr +
-      (2*X*(192*G^2*X^3 - 48*G^2*X^2 + 3*G^2*X - 192*G*X^3 + 48*G*X^2 - 3*G*X + 272*X^4 - 16*X^3 + 22*X^2 -
-        20*X + 3)) * r +
-      (-6*X*(2*G - 1)*(8*X - 1)^3) * hP
-  have e := congrArg (coeff n) ode
-  obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' hn
-  clear * - e
-  rcases m with _|_|m <;>
-    simp (disch := omega) [add_mul, sub_mul, mul_assoc, ← map_ofNat (C : ℚ →+* _),
-      coeff_X_pow_mul', coeff_X_pow, coeff_derivative] at e <;>
-    simp only [Nat.reduceSubDiff, Nat.cast_add, Nat.cast_ofNat, Nat.cast_zero,
-      coeff_zero_eq_constantCoeff_apply] <;>
-    linear_combination e
+theorem OMA.solution : type_of% @OMA.S_oeis_a242566.main := fun
+  | T, U, G, t, ht, u, hu, g, _, m+4, _ => by
+    have d := congrArg (d⁄dX ℚ) (show T*T = 1-4 • (X*X) by grind)
+    have e := congrArg (d⁄dX ℚ) (show X*(U*U) = X-2 • (1-T) by grind)
+    simp [Derivation.leibniz, -nsmul_eq_mul] at d e
+    have p : 2*X^2*T*U*d⁄dX ℚ U = 2*(T-1) := by
+      linear_combination X*T*e + X*d - T*u - 2*t
+    have aux (A B C D E : ℚ⟦X⟧)
+        (r : (A+B*T)*(T-1) + X*((C+D*T)*T-4*X*B)*(X-2*(1-T)) = E*(T^2-(1-4*X^2))) :
+        A*d⁄dX ℚ U + B*d⁄dX ℚ (T*U) + C*U+D*(T*U) = 0 := by
+      apply mul_left_cancel₀ (show X^2*(2*T*U) ≠ 0 from
+        mul_ne_zero (pow_ne_zero _ X_ne_zero) fun z => by
+          rw [coeff_zero_eq_constantCoeff] at ht hu
+          simpa [ht, hu, ← map_ofNat (PowerSeries.C (R:=ℚ))] using congrArg constantCoeff z)
+      rw [Derivation.leibniz]
+      linear_combination (A+B*T)*p + X^2*B*U^2*d +
+        2*X*((C+D*T)*T-4*X*B)*u + 2*r + 2*E*t
+    have a := aux (1-7*X+7*X^2) (1-3*X) 1 3 (6*T*X+3*X^2-7*X+1) (by ring)
+    have b := aux (39*X-147*X^2) (11*X-68*X^2) (32*X+7) (68*X-7)
+      (X*(136*T*X-14*T+68*X^2-147*X+39)) (by ring)
+    generalize T*U = W at a b
+    have f := congrArg (d⁄dX ℚ) (show U = 1-2 • G by grind)
+    simp [-nsmul_eq_mul] at f
+    rw [f, show U = 1-2*G by grind] at a b
+    have h k := congrArg (coeff (k+1)) a
+    have j k := congrArg (coeff (k+2)) b
+    have r k : coeff k (X * (2 • d⁄dX ℚ G)) = 2*(coeff k G * k) := by
+      cases k <;> simp [coeff_derivative, -nsmul_eq_mul]
+      ring
+    simp [r, pow_two, add_mul, sub_mul, mul_assoc, coeff_one, coeff_derivative,
+      -nsmul_eq_mul, ← map_ofNat (C (R:=ℚ))] at h j ⊢
+    let n : ℚ := m+4
+    linear_combination (norm := (simp [n]; ring))
+      ((11*n-7)*h (m+2) - 12*(13*n-25)*h (m+1) + 544*(n-3)*h m
+        - n*j (m+2) + (11*n-19)*j (m+1) - 24*(n-3)*j m)/14
