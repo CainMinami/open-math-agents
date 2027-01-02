@@ -73,7 +73,10 @@ theorem main : H1 → H2 → OMA.R_arxiv_2110_12482_R2.H2 := by
       (normCut n j).trans_lt (hg j).2⟩
   refine (h₂ d k (by omega) U (fun j => (hU j).1) p q hp hq g hg).trans ?_
   refine iSup_le fun n => ?_
-  exact (bound n (cut n) (memCut n) (small n)).trans
-    (mul_le_mul_left' (Finset.prod_le_prod' fun j _ => normCut n j) C)
+  refine (bound n (cut n) (memCut n) (small n)).trans ?_
+  apply mul_le_mul_of_nonneg_left _ (zero_le C)
+  first
+  | exact Finset.prod_le_prod fun j _ => normCut n j
+  | exact Finset.prod_le_prod' fun j _ => normCut n j
 
 end OMA.R_arxiv_2110_12482_R2_H2_R1
