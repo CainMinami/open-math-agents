@@ -1,6 +1,7 @@
 import OMAStatements.S_oeis_a252833
 
 
+-- Credit: @jleguina (#26809), @hafidh561 (#163453), @Jonwel2 (#381262).
 /-!
 A252833: arrays with n rows of width 5 that start with 0 and increase by 0 or 1 with every step right, down or diagonally
 down-right. So the value at (i, j) is at most max i j, and here at least max i j - 2. A row is described by its
@@ -51,15 +52,11 @@ private theorem z_eq (c : ℕ → ℕ → Prop) [∀ j e, Decidable (c j e)] (f 
   induction k generalizing u with
   | zero => simp [z]
   | succ k ih =>
-    have h1 (m : ℕ) (h : ℕ → ℕ) : Nat.rec 0 (fun e a => Nat.add a (h e)) m = ∑ e ∈ Finset.range m, h e := by
-      induction m with
-      | zero => rfl
-      | succ m ih => rw [Finset.sum_range_succ, ← ih]; rfl
     have h2 (m : ℕ) (h : ℕ → ℕ) : ∑ s ∈ Finset.range (3 ^ k * m), h s = ∑ e ∈ Finset.range m, ∑ s ∈ Finset.range (3 ^ k), h (3 ^ k * e + s) := by
       induction m with
       | zero => simp
       | succ m ih => rw [Finset.sum_range_succ, ← ih, Nat.mul_succ, Finset.sum_range_add]
-    rw [show z c f (k + 1) u = _ from h1 3 fun e => if c k e then z c f k (3 * u + e) else 0, pow_succ, h2]
+    rw [show z c f (k+1) u = ∑ e ∈ Finset.range 3, if c k e then z c f k (3*u+e) else 0 by simp only [Finset.sum_range_succ, Finset.sum_range_zero]; rfl, pow_succ, h2]
     refine Finset.sum_congr rfl fun e he => ?_
     have he := Finset.mem_range.1 he
     have p : 0 < 3 ^ k := by positivity
@@ -152,8 +149,8 @@ private theorem mem (n t : ℕ) (x : Fin (n + 1) → Fin 5 → ℕ) (ht : t < 3 
     · rw [Finset.mem_singleton]
       constructor
       · rintro rfl
-        exact ⟨h, rfl, fun k => (P_iff _ _).2 ⟨t, ht, by rwa [show k.val = 0 by omega], by simp only [show k.val = 0 by omega]⟩, fun k => k.elim0⟩
-      · exact fun g => funext fun k => by rw [← g.2.1, show k = Fin.last 0 from Fin.ext (by rw [Fin.val_last]; omega)]
+        exact ⟨h, rfl, fun k => by fin_cases k; exact (P_iff _ _).2 ⟨t,ht,h,rfl⟩, fun k => k.elim0⟩
+      · exact fun g => funext fun k => by fin_cases k; exact g.2.1
     · simp [h]
   | succ n ih =>
     rw [E]
@@ -183,11 +180,11 @@ private theorem mem (n t : ℕ) (x : Fin (n + 1) → Fin 5 → ℕ) (ht : t < 3 
           exact Fin.snoc_init_self x
     · simp [h]
 
-private theorem sn {n : ℕ} (y : Fin 5 → ℕ) : Function.Injective fun x : Fin (n + 1) → Fin 5 → ℕ => (Fin.snoc x y : Fin (n + 2) → Fin 5 → ℕ) :=
-  fun x x' h => by simpa only [Fin.init_snoc] using congrArg Fin.init h
-
 private theorem disj {n s t : ℕ} (hs : s < 3 ^ 5) (ht : t < 3 ^ 5) {x} (h : x ∈ E n s) (k : x ∈ E n t) : s = t :=
-  ext hs ht ((mem n s x hs).1 h).1 ((mem n t x ht).1 k).1 (((mem n s x hs).1 h).2.1.symm.trans ((mem n t x ht).1 k).2.1)
+  by
+    obtain ⟨a,b,_⟩ := (mem n s x hs).1 h
+    obtain ⟨c,d,_⟩ := (mem n t x ht).1 k
+    exact ext hs ht a c (b.symm.trans d)
 
 private theorem card_E (n t : ℕ) : (E n t).card = F n t := by
   induction n generalizing t with
@@ -200,23 +197,16 @@ private theorem card_E (n t : ℕ) : (E n t).card = F n t := by
     split_ifs with h
     · rw [Finset.card_biUnion, Finset.sum_filter]
       · refine Finset.sum_congr rfl fun s _ => if_congr Iff.rfl ?_ rfl
-        rw [Finset.card_image_of_injective _ (sn _), ih]
+        rw [Finset.card_image_of_injective _ (Fin.snoc_left_injective _), ih]
       · intro s hs s' hs' o
         refine Finset.disjoint_left.2 fun x h k => o ?_
         obtain ⟨y, hy, rfl⟩ := Finset.mem_image.1 h
         obtain ⟨y', hy', e⟩ := Finset.mem_image.1 k
-        obtain rfl := sn _ e
+        obtain rfl := (Fin.snoc_injective2 e).1
         exact disj (Finset.mem_range.1 (Finset.mem_filter.1 hs).1) (Finset.mem_range.1 (Finset.mem_filter.1 hs').1) hy hy'
     · rfl
 
-/-- The condition on the last row. -/
-private def l (t : ℕ) : Prop := True
-
-private instance (t : ℕ) : Decidable (l t) := by
-  unfold l
-  infer_instance
-
-private theorem good_iff (n : ℕ) (x : Fin (n + 1) → Fin 5 → ℕ) : good (n + 1) x ↔ ∃ t < 3 ^ 5, l t ∧ x ∈ E n t := by
+private theorem good_iff (n : ℕ) (x : Fin (n + 1) → Fin 5 → ℕ) : good (n + 1) x ↔ ∃ t < 3 ^ 5, x ∈ E n t := by
   constructor
   · rintro ⟨h0, hb, h1, h2, h3⟩
     have u (i : ℕ) (hi : i < n + 1) : ∀ (j : ℕ) (hj : j < 5), x ⟨i, hi⟩ ⟨j, hj⟩ ≤ max i j := by
@@ -242,13 +232,12 @@ private theorem good_iff (n : ℕ) (x : Fin (n + 1) → Fin 5 → ℕ) : good (n
           omega
     have p (k : Fin (n + 1)) : P k.val (x k) := ⟨fun j => ⟨u k k.2 j j.2, (hb k j).1⟩, h1 k⟩
     obtain ⟨t, ht, k, e⟩ := (P_iff _ _).1 (p (Fin.last n))
-    refine ⟨t, ht, ?_, (mem n t x ht).2 ⟨k, e.symm, p, fun k j j' e => ?_⟩⟩
-    · trivial
-    · rcases e with e | e
-      · rw [Fin.ext e]
-        exact h2 _ _ j rfl
-      · exact h3 _ _ j j' rfl e
-  · rintro ⟨t, ht, c, h⟩
+    refine ⟨t, ht, (mem n t x ht).2 ⟨k, e.symm, p, fun k j j' e => ?_⟩⟩
+    rcases e with e | e
+    · rw [Fin.ext e]
+      exact h2 _ _ j rfl
+    · exact h3 _ _ j j' rfl e
+  · rintro ⟨t, ht, h⟩
     obtain ⟨k, e, p, v⟩ := (mem n t x ht).1 h
     have w (i i' : Fin (n + 1)) (h : i'.val = i.val + 1) : V (x i) (x i') := by
       have := v ⟨i, by omega⟩
@@ -260,23 +249,22 @@ private theorem good_iff (n : ℕ) (x : Fin (n + 1) → Fin 5 → ℕ) : good (n
       omega
 
 /-- The count, for n + 1 rows. -/
-private noncomputable def b (n : ℕ) : ℕ := z (fun _ _ => True) (fun t => if l t then F n t else 0) 5 0
+private noncomputable def b (n : ℕ) : ℕ := z (fun _ _ => True) (F n) 5 0
 
-private theorem b_eq (n : ℕ) : b n = ∑ t ∈ Finset.range (3 ^ 5), if l t then F n t else 0 := by
-  rw [b, z_eq]
-  simp
+private theorem b_eq (n : ℕ) : b n = ∑ t ∈ Finset.range (3 ^ 5), F n t := by
+  simp [b, z_eq]
 
 private theorem a_eq (n : ℕ) : a (n + 1) = b n := by
-  have : {x | good (n + 1) x} = (((Finset.range (3 ^ 5)).filter l).biUnion (E n) : Set _) := by
+  have : {x | good (n + 1) x} = ((Finset.range (3 ^ 5)).biUnion (E n) : Set _) := by
     ext x
-    simp [good_iff, and_assoc]
-  rw [a, this, Set.ncard_coe_finset, Finset.card_biUnion, b_eq, Finset.sum_filter]
+    simp [good_iff]
+  rw [a, this, Set.ncard_coe_finset, Finset.card_biUnion, b_eq]
   · simp only [card_E]
   · exact fun s hs t ht o => Finset.disjoint_left.2 fun x h k =>
-      o (disj (Finset.mem_range.1 (Finset.mem_filter.1 hs).1) (Finset.mem_range.1 (Finset.mem_filter.1 ht).1) h k)
+      o (disj (Finset.mem_range.1 hs) (Finset.mem_range.1 ht) h k)
 
 /-- From row 8 on nothing depends on the row number. -/
-private theorem F_st (n t : ℕ) (ht : t < 3 ^ 5) : F (n + 8 + 1) t =
+private theorem F_st (n t : ℕ) : F (n + 8 + 1) t =
     if K 8 t then ∑ s ∈ Finset.range (3 ^ 5), if ∀ j < 5, Q 8 t j (g s j) then F (n + 8) s else 0 else 0 := by
   have q (s j) : g s j < 3 := Nat.mod_lt _ (by norm_num)
   rw [F_succ]
@@ -297,7 +285,7 @@ private theorem rec (n : ℕ) : ∀ t < 3 ^ 5, (F (n + 3 + 8) t - 3 * F (n + 2 +
   | zero => decide +kernel
   | succ n ih =>
     intro t ht
-    rw [F_st (n + 3) t ht, F_st (n + 2) t ht, F_st (n + 1) t ht, F_st (n + 0) t ht]
+    rw [F_st (n + 3) t, F_st (n + 2) t, F_st (n + 1) t, F_st (n + 0) t]
     by_cases h : K 8 t
     · simp only [h, if_true, Nat.cast_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
       refine Finset.sum_eq_zero fun s hs => ?_
@@ -310,9 +298,7 @@ private theorem a_rec (m : ℕ) : (a (m + 12) : ℤ) = 3 * a (m + 11) - 3 * a (m
   have : (b (m + 3 + 8) - 3 * b (m + 2 + 8) + 3 * b (m + 1 + 8) - b (m + 0 + 8) : ℤ) = 0 := by
     simp only [b_eq, Nat.cast_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
     refine Finset.sum_eq_zero fun t ht => ?_
-    split_ifs
-    · exact rec m t (Finset.mem_range.1 ht)
-    · simp
+    exact rec m t (Finset.mem_range.1 ht)
   simp only [← a_eq, Nat.add_assoc, Nat.reduceAdd] at this
   linear_combination this
 
@@ -323,7 +309,7 @@ private theorem gf : mk (fun n => if n < 1 then 0 else (a n : ℤ)) * (-X ^ 3 + 
     simpa using coeff_X_pow_mul' φ 1 n
   ext n
   simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, map_neg, neg_mul, ← map_ofNat C, coeff_C_mul, x, coeff_X_pow_mul', coeff_mk,
-    coeff_X_pow, coeff_X, coeff_one]
+    coeff_X_pow, coeff_X]
   by_cases h : n < 12
   · have w (k : ℕ) : (if k < 1 then 0 else (a k : ℤ)) = if k = 0 then 0 else (b (k - 1) : ℤ) := by
       cases k <;> simp [a_eq]
@@ -332,7 +318,7 @@ private theorem gf : mk (fun n => if n < 1 then 0 else (a n : ℤ)) * (-X ^ 3 + 
     revert n
     decide +kernel
   · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
-    simp [a_rec m] <;> ring
+    simp [a_rec m]; ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a252833.main := by
   refine ⟨?_, fun n h => ?_⟩
@@ -346,3 +332,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a252833.main := by
         decide +kernel
       exact this
     · exact a_rec k
+
+
