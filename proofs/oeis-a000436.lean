@@ -83,57 +83,9 @@ private lemma Δ_const_mul (a : ℤ) (g : ℤ → ℤ) (j : ℕ) (x : ℤ) :
 
 private lemma Δ_pow_eq_zero_of_lt (d j : ℕ) (hdj : d < j) :
     ∀ x : ℤ, Δ (fun y => y ^ d) j x = 0 := by
-  induction d using Nat.strong_induction_on generalizing j with
-  | h d ih =>
-    intro x
-    cases j with
-    | zero => omega
-    | succ j =>
-      rw [Δ_succ]
-      cases d with
-      | zero =>
-        have hconst : ∀ m : ℕ, ∀ y : ℤ, Δ (fun _ => (1 : ℤ)) m y = if m = 0 then 1 else 0 := by
-          intro m
-          induction m with
-          | zero => intro y; simp [Δ]
-          | succ m ihm => intro y; rw [Δ_succ, ihm, ihm]; simp
-        simp only [pow_zero]
-        rw [hconst, hconst]; simp
-      | succ d =>
-        have hbin : (fun y : ℤ => (y + 1) ^ (d + 1) - y ^ (d + 1)) =
-            fun y : ℤ => ∑ i ∈ range (d + 1), (Nat.choose (d + 1) i : ℤ) * y ^ i := by
-          ext y
-          rw [add_pow, sum_range_succ]
-          simp only [one_pow, mul_one, Nat.choose_self, Nat.cast_one, add_sub_cancel_right]
-          apply sum_congr rfl
-          intro i _; ring
-        have hstep : Δ (fun y => y ^ (d + 1)) j (x + 1) - Δ (fun y => y ^ (d + 1)) j x =
-            Δ (fun y => (y + 1) ^ (d + 1) - y ^ (d + 1)) j x := by
-          rw [Δ_sub]
-          congr 1
-          unfold Δ
-          apply sum_congr rfl
-          intro r _; congr 2; ring
-        rw [hstep, hbin]
-        have hsum : ∀ s : Finset ℕ, (∀ i ∈ s, i < d + 1) → (∀ i ∈ s, i < j) →
-            Δ (fun y => ∑ i ∈ s, (Nat.choose (d + 1) i : ℤ) * y ^ i) j x = 0 := by
-          intro s
-          induction s using Finset.induction_on with
-          | empty => intro _ _; simp [Δ]
-          | @insert a s ha ihs =>
-            intro hltd hlt
-            have hfun : (fun y : ℤ => ∑ i ∈ insert a s, (Nat.choose (d + 1) i : ℤ) * y ^ i) =
-                fun y : ℤ => (Nat.choose (d + 1) a : ℤ) * y ^ a +
-                  ∑ i ∈ s, (Nat.choose (d + 1) i : ℤ) * y ^ i := by
-              ext y; rw [sum_insert ha]
-            rw [hfun, Δ_add, Δ_const_mul,
-                ih a (hltd a (mem_insert_self a s)) j (hlt a (mem_insert_self a s)) x,
-                mul_zero, zero_add]
-            exact ihs (fun i hi => hltd i (mem_insert_of_mem hi))
-              (fun i hi => hlt i (mem_insert_of_mem hi))
-        exact hsum (range (d + 1))
-          (fun i hi => mem_range.mp hi)
-          (fun i hi => by have := mem_range.mp hi; omega)
+  intro x
+  rw [Δ_eq_iter]
+  simpa using congrFun (fwdDiff_iter_pow_eq_zero_of_lt (R := ℤ) hdj) x
 
 private lemma Δ_shift_pow_eq_zero_of_lt (d j : ℕ) (hdj : d < j) (x : ℤ) :
     Δ (fun y => (y - 1) ^ d) j x = 0 := by
