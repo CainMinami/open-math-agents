@@ -23,25 +23,23 @@ lemma lexle3 (r s : R) : toLex r ≤ toLex s ↔
   simp +decide [funext_iff, Fin.exists_fin_succ, Fin.forall_fin_succ, le_iff_lt_or_eq (a := r 2)]
   tauto
 
-def rowOK (r : R) : Prop := ∀ j : Fin 2, ((r j.succ : ℤ) - r j.castSucc) % 3 ≠ 1
+abbrev rowOK (r : R) : Prop := ∀ j : Fin 2, ((r j.succ : ℤ) - r j.castSucc) % 3 ≠ 1
 
 def adj (r s : R) : Prop := (∀ j, ((s j : ℤ) - r j) % 3 ≠ 2) ∧ toLex r ≤ toLex s
 
 /-- A decidable form of `adj`. -/
-def adjE (r s : R) : Prop := (∀ j, ((s j : ℤ) - r j) % 3 ≠ 2) ∧
+abbrev adjE (r s : R) : Prop := (∀ j, ((s j : ℤ) - r j) % 3 ≠ 2) ∧
   (r 0 < s 0 ∨ (r 0 = s 0 ∧ (r 1 < s 1 ∨ (r 1 = s 1 ∧ r 2 ≤ s 2))))
 
 lemma adj_iff (r s : R) : adj r s ↔ adjE r s := by unfold adj adjE; rw [lexle3]
 
-instance : DecidablePred rowOK := fun r => by unfold rowOK; infer_instance
-instance (r s : R) : Decidable (adjE r s) := by unfold adjE; infer_instance
 
 open Classical
 
 def Pall (l : List R) : Prop := (∀ r ∈ l, rowOK r) ∧ l.IsChain adj
 
-def C0 (l : List R) : Prop := l.map (fun r => r 0) ≤ l.map (fun r => r 1)
-def C1 (l : List R) : Prop := l.map (fun r => r 1) ≤ l.map (fun r => r 2)
+def C0 (l : List R) : Prop := l.map (λ r ↦ r 0) ≤ l.map (λ r ↦ r 1)
+def C1 (l : List R) : Prop := l.map (λ r ↦ r 1) ≤ l.map (λ r ↦ r 2)
 
 lemma isSol_iff (l : List R) : IsSolution l ↔ Pall l ∧ C0 l ∧ C1 l := by
   unfold IsSolution Pall rowOK adj C0 C1
@@ -74,34 +72,33 @@ lemma c_nil1 : C1 [] := by unfold C1; simp
 
 def LL : ℕ → Finset (List R)
   | 0 => {[]}
-  | n + 1 => ((univ : Finset R) ×ˢ LL n).image (fun p => p.1 :: p.2)
+  | n + 1 => ((univ : Finset R) ×ˢ LL n).image (λ p ↦ p.1 :: p.2)
 
 lemma mem_LL (n : ℕ) (l : List R) : l ∈ LL n ↔ l.length = n := by
   induction n generalizing l <;> cases l <;> simp_all [LL]
 
 lemma card_cons (n : ℕ) (Q : List R → Prop) [DecidablePred Q] :
-    ((LL (n + 1)).filter Q).card = ∑ s : R, ((LL n).filter (fun m => Q (s :: m))).card := by
+    ((LL (n + 1)).filter Q).card = ∑ s : R, ((LL n).filter (λ m ↦ Q (s :: m))).card := by
   rw [LL, filter_image, card_image_of_injective _ (by
     rintro ⟨_,_⟩ ⟨_,_⟩; simp)]
   rw [card_filter, sum_product]
-  refine sum_congr rfl fun s _ => ?_
+  refine sum_congr rfl λ s _ ↦ ?_
   rw [card_filter]
 
 /-- The required column comparisons. -/
 def Q (b0 b1 : Bool) (l : List R) : Prop := Pall l ∧ (b0 = true → C0 l) ∧ (b1 = true → C1 l)
 
 /-- Condition on the top row. -/
-def okT (b0 b1 : Bool) (r : R) : Prop :=
+abbrev okT (b0 b1 : Bool) (r : R) : Prop :=
   rowOK r ∧ (b0 = true → r 0 ≤ r 1) ∧ (b1 = true → r 1 ≤ r 2)
 
-instance (b0 b1 : Bool) (r : R) : Decidable (okT b0 b1 r) := by unfold okT; infer_instance
 
-noncomputable def f (b0 b1 : Bool) (n : ℕ) (r : R) : ℕ := ((LL n).filter (fun l => Q b0 b1 (r :: l))).card
+noncomputable def f (b0 b1 : Bool) (n : ℕ) (r : R) : ℕ := ((LL n).filter (λ l ↦ Q b0 b1 (r :: l))).card
 
 lemma a_succ (n : ℕ) : a (n + 1) = ∑ r : R, f true true n r := by
   have e : {l : List R // l.length = n + 1 ∧ IsSolution l} ≃
       {l // l ∈ (LL (n + 1)).filter (Q true true)} :=
-    Equiv.subtypeEquivRight (fun l => by simp [mem_LL, Q, isSol_iff])
+    Equiv.subtypeEquivRight (λ l ↦ by simp [mem_LL, Q, isSol_iff])
   rw [a, Nat.card_congr e, Nat.card_eq_fintype_card, Fintype.card_coe, card_cons]
   rfl
 
@@ -133,9 +130,12 @@ lemma f_succ (b0 b1 : Bool) (n : ℕ) (r : R) :
       f (b0 && decide (r 0 = r 1)) (b1 && decide (r 1 = r 2)) n s else 0 := by
   unfold f
   rw [card_cons]
-  refine sum_congr rfl fun s _ => ?_
-  simp only [q_cons, adj_iff]
-  split_ifs with h <;> simp [h]
+  refine sum_congr rfl λ s _ ↦ ?_
+  split
+  · rename_i h
+    simp only [q_cons, adj_iff, and_iff_right h]
+  · rename_i h
+    simp [q_cons,adj_iff,h]
 
 -- A linear recursion propagates the same finite-difference identity for all row counts.
 -- Case split the flags so the kernel can share equal states.
@@ -144,12 +144,12 @@ lemma choose_eq (b : Bool) (f : Bool → ℕ) : choose b f = f b := by cases b <
 
 def V : ℕ → Bool → Bool → R → ℕ
   | 0,b0,b1,r => if okT b0 b1 r then 1 else 0
-  | n+1,b0,b1,r => ∑ s ∈ univ.filter (fun s => okT b0 b1 r ∧ adjE r s),
-      choose (b0 && decide (r 0 = r 1)) fun a => choose (b1 && decide (r 1 = r 2)) fun b => V n a b s
+  | n+1,b0,b1,r => ∑ s ∈ univ.filter (λ s ↦ okT b0 b1 r ∧ adjE r s),
+      choose (b0 && decide (r 0 = r 1)) λ a ↦ choose (b1 && decide (r 1 = r 2)) λ b ↦ V n a b s
 
 lemma eqV (n : ℕ) : ∀ b0 b1 r, f b0 b1 n r = V n b0 b1 r := by
   induction n with
-  | zero => exact fun b c r => f_zero b c r
+  | zero => exact λ b c r ↦ f_zero b c r
   | succ n ih =>
     intro b c r
     rw [f_succ,V,sum_filter]
@@ -164,10 +164,9 @@ lemma vr (n : ℕ) : ∀ b c r, V (n+8) b c r + 28*V (n+6) b c r + 70*V (n+4) b 
   | succ n ih =>
     intro b c r
     simp only [Nat.succ_add]
-    rw [V.eq_2 (n := n), V.eq_2 (n := n+1), V.eq_2 (n := n+2), V.eq_2 (n := n+3), V.eq_2 (n := n+4), V.eq_2 (n := n+5), V.eq_2 (n := n+6), V.eq_2 (n := n+7), V.eq_2 (n := n+8)]
+    simp (config := {singlePass := true}) only [V.eq_2]
     simp only [choose_eq,mul_sum,← sum_add_distrib]
-    refine sum_congr rfl fun p _ => ?_
-    exact ih (b && decide (r 0 = r 1)) (c && decide (r 1 = r 2)) p
+    exact sum_congr rfl λ _ _ ↦ ih _ _ _
 
 lemma av (n : ℕ) : a (n+1) = ∑ r, V n true true r := by
   simp only [a_succ,eqV]
@@ -175,14 +174,14 @@ lemma av (n : ℕ) : a (n+1) = ∑ r, V n true true r := by
 lemma ar (n : ℕ) : a ((n+8) + 1) + 28*a ((n+6) + 1) + 70*a ((n+4) + 1) + 28*a ((n+2) + 1) + a (n + 1) =
     8*a ((n+7) + 1) + 56*a ((n+5) + 1) + 56*a ((n+3) + 1) + 8*a ((n+1) + 1) := by
   simp only [av,mul_sum,← sum_add_distrib]
-  exact sum_congr rfl fun r _ => vr n true true r
+  exact sum_congr rfl λ r _ ↦ vr n true true r
 
 lemma init : a 1 = 5 ∧ a 2 = 10 ∧ a 3 = 22 ∧ a 4 = 53 ∧ a 5 = 128 ∧ a 6 = 293 ∧ a 7 = 625 ∧ a 8 = 1244 := by
   simp only [av]
   decide +kernel
 
 set_option maxHeartbeats 1600000 in
-theorem a_closed (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = ((1 : ℚ) / 360) * (n : ℚ) ^ 6 + ((1 : ℚ) / 120) * (n : ℚ) ^ 5 + ((1 : ℚ) / 36) * (n : ℚ) ^ 4 + ((5 : ℚ) / 24) * (n : ℚ) ^ 3 + ((-11 : ℚ) / 360) * (n : ℚ) ^ 2 + ((167 : ℚ) / 60) * (n : ℚ) ^ 1 + (2 : ℚ) := by
+lemma a_closed (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = (1 / 360) * (n : ℚ) ^ 6 + (1 / 120) * (n : ℚ) ^ 5 + (1 / 36) * (n : ℚ) ^ 4 + (5 / 24) * (n : ℚ) ^ 3 + (-11 / 360) * (n : ℚ) ^ 2 + (167 / 60) * n + 2 := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
     obtain ⟨h0,h1,h2,h3,h4,h5,h6,h7⟩ := init
@@ -198,7 +197,7 @@ end OMA.P_oeis_a229440
 
 open PowerSeries OMA.P_oeis_a229440 OMA.S_oeis_a229440 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a229440.main := by
-  refine ⟨fun n hn => by rw [a_closed n hn]; ring, ?_, ?_⟩
+  refine ⟨λ n hn ↦ by rw [a_closed n hn]; ring, ?_, ?_⟩
   · ring_nf
     ext (_|_|_|_|_|_|_|m) <;>
       simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X] <;>

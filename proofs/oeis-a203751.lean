@@ -29,11 +29,6 @@ lemma pair_prod (G : ℕ → ℕ) (m : ℕ) :
       show (2 * m + 1) / 2 = m by omega, show (2 * m + 1 + 1) / 2 = m + 1 by omega]
     ring
 
-lemma v_succ (N : ℕ) (h : 1 ≤ N) : v (N + 1) = v N *
-    ∏ j ∈ Icc 1 N, ((j / 2) ^ 2 + (j / 2) * ((N + 1) / 2) + ((N + 1) / 2) ^ 2) := by
-  simp only [v]
-  rw [prod_Icc_succ_top (show 2 ≤ N + 1 by omega), show N + 1 - 1 = N by omega]
-
 lemma v_pos (N : ℕ) : 0 < v N := by
   simp only [v]
   apply prod_pos
@@ -47,21 +42,19 @@ lemma v_pos (N : ℕ) : 0 < v N := by
 lemma u_eq (m : ℕ) :
     v (2 * (m + 1) + 1) = v (2 * (m + 1)) * (3 * ((m + 1) ^ 2 *
       ∏ i ∈ range m, ((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2)) ^ 2) := by
-  have hp := pair_prod (fun i => i ^ 2 + i * (m + 1) + (m + 1) ^ 2) (m + 1)
+  have hp := pair_prod (λ i ↦ i ^ 2 + i * (m + 1) + (m + 1) ^ 2) (m + 1)
   rw [prod_range_succ', prod_range_succ] at hp
-  rw [v_succ (2 * (m + 1)) (by omega), show (2 * (m + 1) + 1) / 2 = m + 1 by omega, hp]
+  unfold v
+  rw [prod_Icc_succ_top (show 2 ≤ 2 * (m+1)+1 by omega), Nat.add_sub_cancel, show (2 * (m + 1) + 1) / 2 = m + 1 by omega, hp]
   ring
-
-lemma sqrt_step (V X : ℕ) (hV : 0 < V) :
-    Real.sqrt (((V * (3 * X ^ 2) : ℕ) : ℝ) / (3 * (V : ℝ))) = (X : ℝ) := by
-  rw [Real.sqrt_eq_iff_eq_sq (by positivity) (by positivity)]
-  push_cast
-  field_simp
 
 lemma a_eq (m : ℕ) : a (m + 1) = (((m + 1) ^ 2 *
     ∏ i ∈ range m, ((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2) : ℕ) : ℝ) := by
   rw [a, u_eq m]
-  exact sqrt_step _ _ (v_pos _)
+  have := v_pos (2*(m+1))
+  rw [Real.sqrt_eq_iff_eq_sq (by positivity) (by positivity)]
+  push_cast
+  field_simp
 
 lemma Icc_range (f : ℕ → ℝ) (m : ℕ) :
     ∏ k ∈ Icc 1 m, f k = ∏ i ∈ range m, f (i + 1) := by
@@ -83,7 +76,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a203751.main := by
   rw [Icc_range, div_mul_eq_mul_div, div_eq_iff hfac, cast_mul, cast_pow, cast_prod,
     ← hd, mul_assoc, ← prod_mul_distrib]
   congr 1
-  refine prod_congr rfl fun i hi => ?_
+  refine prod_congr rfl λ i hi ↦ ?_
   have u : i < m := mem_range.mp hi
   rw [cast_sub u.le]
   push_cast
