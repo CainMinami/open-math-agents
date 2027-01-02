@@ -1,64 +1,40 @@
 import OMAStatements.S_oeis_a385156_c2
+import Mathlib
 
-open OMA.S_oeis_a385156_c2
+/-!
+Complementation preserves uniform adjacency from outside a set and exchanges
+the two parts of a split partition. On loopless relations it is involutive.
+-/
 
+open OMA.S_oeis_a385156_c2 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a385156_c2.main := by
-  classical
-  intro V G loop sym
-  have involutive : compl (compl G) = G := by
+  intro V G loop symm
+  have inv : OMA.S_oeis_a385156_c2.compl (OMA.S_oeis_a385156_c2.compl G) = G := by
     funext x y
-    apply propext
-    constructor
-    · intro h
-      apply Classical.byContradiction
-      intro hn
-      exact h.2 ⟨h.1, hn⟩
-    · intro h
-      have hxy : x ≠ y := by
-        intro e
-        subst y
-        exact loop x h
-      exact ⟨hxy, fun hc => hc.2 h⟩
-  have prime : ∀ H : Rel V, primeGraph H → primeGraph (compl H) := by
-    intro H hp S pair outside uniform
-    apply hp S pair outside
-    intro w hw u v hu hv
-    have hwu : w ≠ u := fun e => hw (e.symm ▸ hu)
-    have hwv : w ≠ v := fun e => hw (e.symm ▸ hv)
-    have he := uniform w hw u v hu hv
-    constructor
-    · intro h
-      apply Classical.byContradiction
-      intro hn
-      exact (he.mpr ⟨hwv, hn⟩).2 h
-    · intro h
-      apply Classical.byContradiction
-      intro hn
-      exact (he.mp ⟨hwu, hn⟩).2 h
-  have split : ∀ H : Rel V, splitGraph H → splitGraph (compl H) := by
-    intro H h
+    by_cases h : x = y
+    · subst y
+      simp [OMA.S_oeis_a385156_c2.compl, loop]
+    · simp [OMA.S_oeis_a385156_c2.compl, h]
+  have prime (R : V → V → Prop) (h : primeGraph R) : primeGraph (OMA.S_oeis_a385156_c2.compl R) := by
+    intro S hS hx hu
+    apply h S hS hx
+    intro w hw u v hu' hv'
+    have hwu : w ≠ u := fun e => hw (e.symm ▸ hu')
+    have hwv : w ≠ v := fun e => hw (e.symm ▸ hv')
+    have e := hu w hw u v hu' hv'
+    exact not_iff_not.mp ⟨fun h => (e.mp ⟨hwu, h⟩).2, fun h => (e.mpr ⟨hwv, h⟩).2⟩
+  have split (R : V → V → Prop) (h : splitGraph R) : splitGraph (OMA.S_oeis_a385156_c2.compl R) := by
     obtain ⟨S, hs⟩ := h
-    refine ⟨fun x => ¬ S x, ?_⟩
+    refine ⟨fun x => ¬S x, ?_⟩
     intro x y hxy
-    obtain ⟨hc, hi⟩ := hs x y hxy
-    exact ⟨fun hx hy => ⟨hxy, hi hx hy⟩,
-      fun hx hy hxy' => hxy'.2 (hc (Classical.not_not.mp hx) (Classical.not_not.mp hy))⟩
-  refine ⟨fun x h => h.1 rfl, fun x y h => ⟨Ne.symm h.1, fun h' => h.2 (sym y x h')⟩, ?_⟩
-  change (primeGraph G ∧ ¬splitGraph G ∧ avoids G ∧ avoids (compl G)) ↔
-    (primeGraph (compl G) ∧ ¬splitGraph (compl G) ∧ avoids (compl G) ∧ avoids (compl (compl G)))
-  rw [involutive]
+    obtain ⟨a, b⟩ := hs x y hxy
+    exact ⟨fun u v => ⟨hxy, b u v⟩,
+      fun u v e => e.2 (a (not_not.mp u) (not_not.mp v))⟩
+  refine ⟨fun x h => h.1 rfl, fun x y h => ⟨Ne.symm h.1, fun e => h.2 (symm y x e)⟩, ?_⟩
+  unfold good
+  rw [inv]
   constructor
-  · intro hgood
-    obtain ⟨hp, hs, ha, hb⟩ := hgood
-    refine ⟨prime G hp, ?_, hb, ha⟩
-    intro h
-    apply hs
-    have hh := split (compl G) h
-    rw [involutive] at hh
-    exact hh
-  · intro hgood
-    obtain ⟨hp, hs, hb, ha⟩ := hgood
-    refine ⟨?_, fun h => hs (split G h), ha, hb⟩
-    have hh := prime (compl G) hp
-    rw [involutive] at hh
-    exact hh
+  · rintro ⟨p, s, a, b⟩
+    exact ⟨prime G p, fun t => s (inv ▸ split (OMA.S_oeis_a385156_c2.compl G) t), b, a⟩
+  · rintro ⟨p, s, a, b⟩
+    exact ⟨inv ▸ prime (OMA.S_oeis_a385156_c2.compl G) p, fun t => s (split G t), b, a⟩
