@@ -6390,7 +6390,7 @@ lemma component_five (t : Setting G A I k) (s : Short G A I k)
   obtain ⟨bd,u,uc,bu⟩ := (active b).mp bl
   have np : (B b).Nonempty := ⟨u,(group b u).mpr ⟨uc,bu⟩⟩
   have bs : B b ⊆ C := filter_subset _ _
-  have over : C ⊆ L.biUnion B ∪ ((C ∩ R) \ B b) := by
+  have coverC : C ⊆ L.biUnion B ∪ ((C ∩ R) \ B b) := by
     intro w wc
     by_cases m : w ∈ B b
     · exact mem_union_left _ (mem_biUnion.mpr ⟨b,bl,m⟩)
@@ -6402,7 +6402,7 @@ lemma component_five (t : Setting G A I k) (s : Short G A I k)
     have size := sum_le_sum mx
     rw [sum_const,nsmul_eq_mul,Nat.cast_id] at size
     exact size.trans (Nat.mul_le_mul_right _ (by omega))
-  have length := (card_le_card over).trans (card_union_le _ _)
+  have length := (card_le_card coverC).trans (card_union_le _ _)
   have cap := component_cap t q sub cl bd (B b) (group b)
   have loss := second_drop t s q sub cl conn bd (B b) (group b) np
   have sums := sum_sdiff bs (f := billed I W k)
