@@ -75,6 +75,7 @@ test("the MCP server has its own number per address, on both addresses, and page
   const no = await post("/mcp");
   assert.deepEqual([no.status, no.headers.get("retry-after"), (await no.json()).error.code], [429, "60", -32000]);
   assert.equal((await post("/api/mcp/")).status, 429);
+  assert.equal((await post("/mcp/catalogue")).status, 429);
   assert.equal((await post("/mcp", "192.0.2.2")).status, 200);
   assert.equal((await post("/api/desk/claim")).status, 200);
   assert.equal((await post("/mcp", null)).status, 200);
