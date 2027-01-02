@@ -1,217 +1,196 @@
 import OMAStatements.S_mo_314348_c2
 import Mathlib
 
-namespace Aff314348
 open OMA.S_mo_314348_c2
-open scoped BoundedContinuousFunction
-
-variable {E : Type} [AddCommGroup E] [Module ℝ E] [TopologicalSpace E]
-
-open Classical in
-noncomputable def ext0 {D : Set E} (f : (D →ᵇ ℝ)) (x : E) : ℝ := if h : x ∈ D then f ⟨x, h⟩ else 0
-
-lemma ext0_eq {D : Set E} (f : (D →ᵇ ℝ)) (x : D) : ext0 f x = f x := by
-  simp [ext0]
-
-lemma ext0_aff {D : Set E} (hD : Convex ℝ D) (f : A D) {x y : E} (hx : x ∈ D) (hy : y ∈ D)
-    {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a + b = 1) :
-    ext0 f.1 (a • x + b • y) = a * ext0 f.1 x + b * ext0 f.1 y := by
-  have h := f.2 ⟨x, hx⟩ ⟨y, hy⟩ ⟨_, hD hx hy ha hb hab⟩ a b ha hb hab rfl
-  rw [← ext0_eq, ← ext0_eq, ← ext0_eq] at h
-  exact h
-
-lemma cvx {D : Set E} (hD : Convex ℝ D) (f : A D) : ConvexOn ℝ D (ext0 f.1) :=
-  ⟨hD, fun _ hx _ hy _ _ ha hb hab => (ext0_aff hD f hx hy ha hb hab).le⟩
-
-lemma ccv {D : Set E} (hD : Convex ℝ D) (f : A D) : ConcaveOn ℝ D (ext0 f.1) :=
-  ⟨hD, fun _ hx _ hy _ _ ha hb hab => (ext0_aff hD f hx hy ha hb hab).ge⟩
-
-lemma jensen {ι : Type} [Fintype ι] {D : Set E} (hD : Convex ℝ D) (f : A D) (t : ι → ℝ) (p : ι → E)
-    (ht : ∀ i, 0 ≤ t i) (h1 : ∑ i, t i = 1) (hp : ∀ i, p i ∈ D) :
-    ext0 f.1 (∑ i, t i • p i) = ∑ i, t i * ext0 f.1 (p i) :=
-  le_antisymm
-    ((cvx hD f).map_sum_le (fun i _ => ht i) h1 (fun i _ => hp i))
-    ((ccv hD f).le_map_sum (fun i _ => ht i) h1 (fun i _ => hp i))
-
-/-- restriction to the extreme points -/
-def R (D : Set E) : A D →ₗ[ℝ] (D.extremePoints ℝ → ℝ) where
-  toFun f v := f.1 (pt v)
-  map_add' f g := rfl
-  map_smul' c f := rfl
-
-lemma dep_kills {D : Set E} [Fintype (D.extremePoints ℝ)] (hD : Convex ℝ D)
-    (u : D.extremePoints ℝ → ℝ) (h0 : ∑ v, u v = 0) (h1 : ∑ v, u v • (v : E) = 0) (f : A D) :
-    ∑ v, u v * f.1 (pt v) = 0 := by
-  set P := fun v => max (u v) 0 with hP
-  set N := fun v => max (-u v) 0 with hN
-  have hPN : ∀ v, u v = P v - N v := by
-    intro v; simp only [hP, hN]
-    rcases le_total 0 (u v) with h | h
-    · rw [max_eq_left h, max_eq_right (by linarith)]; ring
-    · rw [max_eq_right h, max_eq_left (by linarith)]; ring
-  have hPp : ∀ v, 0 ≤ P v := fun v => le_max_right _ _
-  have hNp : ∀ v, 0 ≤ N v := fun v => le_max_right _ _
-  have e0 : ∑ v, P v = ∑ v, N v := by
-    rw [← sub_eq_zero, ← Finset.sum_sub_distrib, ← h0]
-    exact Finset.sum_congr rfl fun v _ => (hPN v).symm
-  have e1 : ∑ v, P v • (v : E) = ∑ v, N v • (v : E) := by
-    rw [← sub_eq_zero, ← Finset.sum_sub_distrib, ← h1]
-    exact Finset.sum_congr rfl fun v _ => by rw [hPN v, sub_smul]
-  have hval : ∀ v : D.extremePoints ℝ, f.1 (pt v) = ext0 f.1 (v : E) := fun v =>
-    (ext0_eq f.1 (pt v)).symm
-  have hsplit : ∑ v, u v * f.1 (pt v) =
-      ∑ v, P v * ext0 f.1 (v : E) - ∑ v, N v * ext0 f.1 (v : E) := by
-    rw [← Finset.sum_sub_distrib]
-    exact Finset.sum_congr rfl fun v _ => by rw [hval, hPN v]; ring
-  rw [hsplit]
-  rcases (Finset.sum_nonneg fun v _ => hPp v : 0 ≤ ∑ v, P v).eq_or_lt with hs | hs
-  · have a1 := (Finset.sum_eq_zero_iff_of_nonneg fun v _ => hPp v).mp hs.symm
-    have a2 := (Finset.sum_eq_zero_iff_of_nonneg fun v _ => hNp v).mp (e0 ▸ hs.symm)
-    rw [Finset.sum_eq_zero fun v hv => by rw [a1 v hv, zero_mul],
-      Finset.sum_eq_zero fun v hv => by rw [a2 v hv, zero_mul], sub_zero]
-  · set s := ∑ v, P v with hsdef
-    have j : ∀ Q : D.extremePoints ℝ → ℝ, (∀ v, 0 ≤ Q v) → ∑ v, Q v = s →
-        s * ext0 f.1 (s⁻¹ • ∑ v, Q v • (v : E)) = ∑ v, Q v * ext0 f.1 (v : E) := by
-      intro Q hQ hQs
-      have := jensen hD f (fun v => s⁻¹ * Q v) (fun v : D.extremePoints ℝ => (v : E))
-        (fun v => mul_nonneg (inv_nonneg.mpr hs.le) (hQ v))
-        (by rw [← Finset.mul_sum, hQs, inv_mul_cancel₀ hs.ne']) (fun v => v.2.1)
-      simp only [mul_smul, mul_assoc] at this
-      rw [← Finset.smul_sum, ← Finset.mul_sum] at this
-      rw [this, ← mul_assoc, mul_inv_cancel₀ hs.ne', one_mul]
-    rw [← j P hPp rfl, ← j N hNp e0.symm, e1, sub_self]
-
-variable [IsTopologicalAddGroup E] [ContinuousSMul ℝ E] [LocallyConvexSpace ℝ E] [T2Space E]
-
-lemma hull {D : Set E} [CompactSpace D] [Fintype (D.extremePoints ℝ)] (hD : Convex ℝ D) :
-    convexHull ℝ (D.extremePoints ℝ) = D := by
-  have h := closure_convexHull_extremePoints (isCompact_iff_compactSpace.mpr ‹_›) hD
-  rwa [((Set.toFinite (D.extremePoints ℝ)).isClosed_convexHull ℝ).closure_eq] at h
-
-lemma R_norm {D : Set E} [CompactSpace D] [Fintype (D.extremePoints ℝ)] (hD : Convex ℝ D)
-    (f : A D) : ‖R D f‖ = ‖f‖ := by
-  apply le_antisymm
-  · exact (pi_norm_le_iff_of_nonneg (norm_nonneg _)).mpr fun v => f.1.norm_coe_le_norm (pt v)
-  · change ‖f.1‖ ≤ _
-    rw [BoundedContinuousFunction.norm_le (norm_nonneg _)]
-    intro x
-    have hx : (x : E) ∈ convexHull ℝ (D.extremePoints ℝ) := by rw [hull hD]; exact x.2
-    obtain ⟨y, hy, h1⟩ := (cvx hD f).exists_ge_of_mem_convexHull extremePoints_subset hx
-    obtain ⟨z, hz, h2⟩ := (ccv hD f).exists_le_of_mem_convexHull extremePoints_subset hx
-    have k1 := norm_le_pi_norm (R D f) ⟨y, hy⟩
-    have k2 := norm_le_pi_norm (R D f) ⟨z, hz⟩
-    rw [ext0_eq] at h1 h2
-    have e1 : ext0 f.1 y = R D f ⟨y, hy⟩ := ext0_eq f.1 (pt ⟨y, hy⟩)
-    have e2 : ext0 f.1 z = R D f ⟨z, hz⟩ := ext0_eq f.1 (pt ⟨z, hz⟩)
-    rw [e1] at h1
-    rw [e2] at h2
-    rw [Real.norm_eq_abs] at *
-    rw [abs_le] at *
-    constructor <;> linarith [k1.1, k1.2, k2.1, k2.2]
-
-lemma R_inj {D : Set E} [CompactSpace D] [Fintype (D.extremePoints ℝ)] (hD : Convex ℝ D) :
-    Function.Injective (R D) := by
-  rw [injective_iff_map_eq_zero]
-  intro f hf
-  have h := R_norm hD f
-  rw [hf, norm_zero] at h
-  exact Subtype.ext (norm_eq_zero.mp (h.symm : ‖f.1‖ = 0))
-
-lemma exists_rep {D : Set E} [CompactSpace D] [Fintype (D.extremePoints ℝ)] (hD : Convex ℝ D)
-    (L : A D →L[ℝ] ℝ) : ∃ w : D.extremePoints ℝ → ℝ,
-      (∀ f : A D, L f = ∑ v, w v * f.1 (pt v)) ∧
-      IsLeast {C : ℝ | 0 ≤ C ∧ ∀ f : A D, |L f| ≤ C * ‖f‖} (∑ v, |w v|) := by
-  classical
-  let e := LinearEquiv.ofInjective (R D) (R_inj hD)
-  let L' : (LinearMap.range (R D)) →L[ℝ] ℝ :=
-    LinearMap.toContinuousLinearMap ((L : A D →ₗ[ℝ] ℝ).comp (e.symm : _ →ₗ[ℝ] A D))
-  obtain ⟨g, hg, hgn⟩ := exists_extension_norm_eq _ L'
-  have hL' : ∀ x, L' x = L (e.symm x) := fun x => rfl
-  have hgs : ∀ h : D.extremePoints ℝ → ℝ, g h = ∑ v, g (Pi.single v 1) * h v := by
-    intro h
-    conv_lhs => rw [pi_eq_sum_univ' h]
-    rw [map_sum]
-    refine Finset.sum_congr rfl fun v _ => ?_
-    rw [map_smul, smul_eq_mul, mul_comm]
-  have rep : ∀ f : A D, L f = ∑ v, g (Pi.single v 1) * f.1 (pt v) := by
-    intro f
-    have h1 := hg (e f)
-    rw [hL', e.symm_apply_apply] at h1
-    rw [← h1, hgs]
-    rfl
-  refine ⟨fun v => g (Pi.single v 1), rep, ⟨Finset.sum_nonneg fun _ _ => abs_nonneg _, ?_⟩, ?_⟩
-  · intro f
-    rw [rep, Finset.sum_mul]
-    refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun v _ => ?_)
-    rw [abs_mul]
-    exact mul_le_mul_of_nonneg_left (f.1.norm_coe_le_norm (pt v)) (abs_nonneg _)
-  · rintro C ⟨hC, hb⟩
-    have hLC : ‖L'‖ ≤ C := by
-      refine L'.opNorm_le_bound hC fun x => ?_
-      have h1 := hb (e.symm x)
-      rw [← R_norm hD] at h1
-      have h2 : R D (e.symm x) = x := congrArg Subtype.val (e.apply_symm_apply x)
-      rw [h2] at h1
-      exact h1
-    have h1 := g.le_opNorm (fun v => SignType.sign (g (Pi.single v 1)) : D.extremePoints ℝ → ℝ)
-    rw [hgs] at h1
-    have h2 : ‖(fun v => SignType.sign (g (Pi.single v 1)) : D.extremePoints ℝ → ℝ)‖ ≤ 1 := by
-      refine (pi_norm_le_iff_of_nonneg zero_le_one).mpr fun v => ?_
-      rcases SignType.sign (g (Pi.single v 1)) with _ | _ | _ <;> simp
-    have h3 : ∑ v, |g (Pi.single v 1)| ≤ ‖g‖ * 1 := by
-      refine le_trans (le_of_eq ?_) ((le_abs_self _).trans (h1.trans
-        (mul_le_mul_of_nonneg_left h2 (norm_nonneg _))))
-      exact Finset.sum_congr rfl fun v _ => (self_mul_sign _).symm
-    rw [mul_one, hgn] at h3
-    exact h3.trans hLC
-
-/-- restriction of a continuous affine function `φ + c` to `D` -/
-noncomputable def resA (D : Set E) [CompactSpace D] (φ : StrongDual ℝ E) (c : ℝ) : A D :=
-  ⟨BoundedContinuousFunction.mkOfCompact ⟨fun x => φ x + c, by fun_prop⟩, by
-    intro x y z a b _ _ hab hz
-    change φ z + c = a * (φ x + c) + b * (φ y + c)
-    rw [hz, map_add, map_smul, map_smul, smul_eq_mul, smul_eq_mul]
-    linear_combination (-c) * hab⟩
-
-lemma unique_iff {D : Set E} [CompactSpace D] [Fintype (D.extremePoints ℝ)] (hD : Convex ℝ D) :
-    (∀ L : A D →L[ℝ] ℝ, ∃! w : D.extremePoints ℝ → ℝ,
-      ∀ f : A D, L f = ∑ v, w v * f.1 (pt v)) ↔
-      AffineIndependent ℝ (fun v : D.extremePoints ℝ => (v : E)) := by
-  rw [affineIndependent_iff_of_fintype]
-  constructor
-  · intro H u h0 h1
-    rw [Finset.weightedVSub_eq_linear_combination _ h0] at h1
-    obtain ⟨w, _, hw⟩ := H 0
-    have a := hw 0 (fun f => by simp)
-    have b := hw u (fun f => by rw [dep_kills hD u h0 h1 f]; rfl)
-    intro i
-    rw [b, ← a]; rfl
-  · intro H L
-    obtain ⟨w, hw, -⟩ := exists_rep hD L
-    refine ⟨w, hw, fun w' hw' => ?_⟩
-    have key : ∀ f : A D, ∑ v, (w' v - w v) * f.1 (pt v) = 0 := by
-      intro f
-      simp only [sub_mul, Finset.sum_sub_distrib]
-      rw [← hw, ← hw', sub_self]
-    have h0 : ∑ v, (w' v - w v) = 0 := by
-      have := key (resA D 0 1)
-      simpa [resA] using this
-    have h1 : ∑ v, (w' v - w v) • (v : E) = 0 := by
-      by_contra hne
-      obtain ⟨φ, hφ⟩ := geometric_hahn_banach_point_point hne
-      have := key (resA D φ 0)
-      rw [map_zero, map_sum] at hφ
-      apply hφ.ne
-      rw [← this]
-      refine Finset.sum_congr rfl fun v _ => ?_
-      rw [map_smul, smul_eq_mul]
-      change _ = _ * (φ v + 0)
-      rw [add_zero]
-    funext v
-    exact sub_eq_zero.mp (H _ h0 (by rw [Finset.weightedVSub_eq_linear_combination _ h0]; exact h1) v)
-
-end Aff314348
+open scoped BigOperators BoundedContinuousFunction
+open Set
 
 theorem OMA.solution : type_of% @OMA.S_mo_314348_c2.main := by
+  classical
   intro E _ _ _ _ _ _ _ D _ _ hD
-  exact ⟨Aff314348.exists_rep hD, Aff314348.unique_iff hD⟩
+  letI : NormedAddCommGroup (A D) := Submodule.normedAddCommGroup (A D)
+  letI : NormedSpace ℝ (A D) := Submodule.normedSpace (A D)
+  let V := D.extremePoints ℝ
+  have hfin : V.Finite := Set.toFinite _
+  have hc : IsCompact D := isCompact_iff_compactSpace.mpr inferInstance
+  have hh : convexHull ℝ V = D := by
+    have hcompact : IsCompact (convexHull ℝ V) := hfin.isCompact_convexHull ℝ
+    have hkm : closure (convexHull ℝ V) = D := closure_convexHull_extremePoints hc hD
+    rwa [hcompact.isClosed.closure_eq] at hkm
+  let R : A D →ₗ[ℝ] (V → ℝ) :=
+    { toFun := fun f v => f.1 (pt v)
+      map_add' := by intros; rfl
+      map_smul' := by intros; rfl }
+  have hn (f : A D) : ‖R f‖ = ‖f‖ := by
+    have hb : 0 ≤ ‖R f‖ := norm_nonneg _
+    apply le_antisymm
+    · exact (pi_norm_le_iff_of_nonneg (norm_nonneg _)).2 fun v =>
+        BoundedContinuousFunction.norm_coe_le_norm f.1 (pt v)
+    · change ‖f.1‖ ≤ _
+      apply (BoundedContinuousFunction.norm_le hb).2
+      let S : Set E := {x | ∃ y : D, (y : E) = x ∧ ‖f.1 y‖ ≤ ‖R f‖}
+      have hv : V ⊆ S := fun x hx =>
+        ⟨pt ⟨x, hx⟩, rfl, norm_le_pi_norm (R f) ⟨x, hx⟩⟩
+      have hs : Convex ℝ S := by
+        rintro x ⟨x', rfl, hx⟩ y ⟨y', rfl, hy⟩ a b ha hb' hab
+        have hz := hD x'.2 y'.2 ha hb' hab
+        refine ⟨⟨_, hz⟩, rfl, ?_⟩
+        rw [f.2 x' y' ⟨_, hz⟩ a b ha hb' hab rfl]
+        calc
+          _ ≤ ‖a * f.1 x'‖ + ‖b * f.1 y'‖ := norm_add_le _ _
+          _ ≤ a * ‖R f‖ + b * ‖R f‖ := by
+            simpa [norm_mul, Real.norm_eq_abs, abs_of_nonneg ha, abs_of_nonneg hb'] using
+              add_le_add (mul_le_mul_of_nonneg_left hx ha) (mul_le_mul_of_nonneg_left hy hb')
+          _ = _ := by rw [← add_mul, hab, one_mul]
+      intro x
+      have hx : (x : E) ∈ convexHull ℝ V := hh.symm ▸ x.2
+      obtain ⟨y, hy, h⟩ := convexHull_min hv hs hx
+      rwa [show y = x from Subtype.ext hy] at h
+  have hi : Function.Injective R := by
+    intro f g h
+    apply sub_eq_zero.mp
+    apply norm_eq_zero.mp
+    rw [← hn, map_sub, h, sub_self, norm_zero]
+  have hex (L : A D →L[ℝ] ℝ) : ∃ w : V → ℝ,
+      (∀ f : A D, L f = ∑ v, w v * f.1 (pt v)) ∧
+      IsLeast {C : ℝ | 0 ≤ C ∧ ∀ f : A D, |L f| ≤ C * ‖f‖} (∑ v, |w v|) := by
+    let j := LinearEquiv.ofInjective R hi
+    have hj (f : A D) : ‖j f‖ = ‖f‖ := hn f
+    let i : A D ≃ₗᵢ[ℝ] R.range := ⟨j, hj⟩
+    let M := L.comp i.symm.toContinuousLinearEquiv.toContinuousLinearMap
+    obtain ⟨N, hN, hnorm⟩ : ∃ N : (V → ℝ) →L[ℝ] ℝ,
+        (∀ x : R.range, N x = M x) ∧ ‖N‖ = ‖M‖ := exists_extension_norm_eq R.range M
+    have hML : ‖M‖ = ‖L‖ := by
+      apply le_antisymm
+      · apply M.opNorm_le_bound (norm_nonneg L)
+        intro x
+        simpa [M] using L.le_opNorm (i.symm x)
+      · apply L.opNorm_le_bound (norm_nonneg M)
+        intro f
+        simpa [M] using M.le_opNorm (i f)
+    let w : V → ℝ := fun v => N (Pi.single v 1)
+    have hrep (x : V → ℝ) : N x = ∑ v, w v * x v := by
+      have hsum : ∑ v, x v • Pi.single v (1 : ℝ) = x := by
+        ext v
+        simp [Pi.single_apply]
+      conv_lhs => rw [← hsum]
+      simp [w, mul_comm]
+    have hw : ∑ v, |w v| = ‖L‖ := by
+      apply le_antisymm
+      · let s : V → ℝ := fun v => if 0 ≤ w v then 1 else -1
+        have hsw : N s = ∑ v, |w v| := by
+          rw [hrep]
+          apply Finset.sum_congr rfl
+          intro v _
+          by_cases h : 0 ≤ w v <;> simp [s, h, abs_of_nonneg, abs_of_neg, lt_of_not_ge]
+        have hs : ‖s‖ ≤ 1 := (pi_norm_le_iff_of_nonneg zero_le_one).2 (fun v => by
+          unfold s
+          split <;> simp)
+        calc
+          _ = N s := hsw.symm
+          _ ≤ ‖N s‖ := le_abs_self _
+          _ ≤ ‖N‖ * ‖s‖ := N.le_opNorm s
+          _ ≤ ‖L‖ := by simpa [hnorm, hML] using
+              mul_le_mul_of_nonneg_left hs (norm_nonneg N)
+      · rw [← hML, ← hnorm]
+        apply N.opNorm_le_bound (Finset.sum_nonneg fun _ _ => abs_nonneg _)
+        intro x
+        rw [hrep]
+        refine (norm_sum_le _ _).trans ?_
+        rw [Finset.sum_mul]
+        exact Finset.sum_le_sum fun v _ => by
+          rw [norm_mul, Real.norm_eq_abs]
+          exact mul_le_mul_of_nonneg_left (norm_le_pi_norm x v) (abs_nonneg _)
+    refine ⟨w, fun f => ?_, ?_⟩
+    · have h := hN (i f)
+      change N (R f) = L (i.symm (i f)) at h
+      rw [i.symm_apply_apply, hrep] at h
+      exact h.symm
+    · rw [hw]
+      exact ⟨⟨norm_nonneg _, L.le_opNorm⟩, fun C h => L.opNorm_le_bound h.1 h.2⟩
+  refine ⟨hex, ?_⟩
+  have hrel : AffineIndependent ℝ (fun v : V => (v : E)) ↔
+      ∀ w : V → ℝ, (∑ v, w v) = 0 →
+        (∑ v, w v • (v : E)) = 0 → w = 0 := by
+    rw [affineIndependent_iff_of_fintype]
+    have heq (w : V → ℝ) (hw : ∑ v, w v = 0) :
+        Finset.univ.weightedVSub (fun v : V => (v : E)) w = ∑ v, w v • (v : E) := by
+      rw [Finset.weightedVSub_eq_weightedVSubOfPoint_of_sum_eq_zero _ _ _ hw (0 : E)]
+      simp [Finset.weightedVSubOfPoint_apply]
+    constructor
+    · intro h w hw hz
+      exact funext (h w hw ((heq w hw).trans hz))
+    · intro h w hw hz v
+      exact congrFun (h w hw ((heq w hw).symm.trans hz)) v
+  have hadd (F : E →L[ℝ] ℝ) : ∃ f : A D, ∀ x : D, f.1 x = F x := by
+    let g : C(D, ℝ) := ⟨fun x => F x, F.continuous.comp continuous_subtype_val⟩
+    let b := BoundedContinuousFunction.mkOfCompact g
+    refine ⟨⟨b, ?_⟩, fun _ => rfl⟩
+    intro x y z a b' _ _ _ hz
+    change F (z : E) = _
+    rw [hz, map_add, map_smul, map_smul] <;> rfl
+  have hone : ∃ f : A D, ∀ x : D, f.1 x = 1 := by
+    refine ⟨⟨BoundedContinuousFunction.const D 1, ?_⟩, fun _ => rfl⟩
+    intro x y z a b _ _ hab _
+    simpa using hab.symm
+  constructor
+  · intro hu
+    rw [hrel]
+    intro w hw hz
+    obtain ⟨u, _, hu⟩ := hu 0
+    have hzero : ∀ f : A D, (0 : A D →L[ℝ] ℝ) f = ∑ v, (0 : V → ℝ) v * f.1 (pt v) := by
+      simp
+    apply (hu w ?_).trans (hu 0 hzero).symm
+    intro f
+    change 0 = _
+    have hg : Convex ℝ {p : E × ℝ | ∃ x : D, ((x : E), f.1 x) = p} := by
+      rintro _ ⟨x, rfl⟩ _ ⟨y, rfl⟩ a b ha hb hab
+      have hz' := hD x.2 y.2 ha hb hab
+      exact ⟨⟨_, hz'⟩, Prod.ext rfl (f.2 x y ⟨_, hz'⟩ a b ha hb hab rfl)⟩
+    let t : ℝ := ∑ v, |w v|
+    have ht : 0 ≤ t := Finset.sum_nonneg fun _ _ => abs_nonneg _
+    rcases ht.eq_or_lt with ht | ht
+    · have hzero' := (Finset.sum_eq_zero_iff_of_nonneg fun v _ => abs_nonneg (w v)).mp ht.symm
+      exact (Finset.sum_eq_zero fun v hv => by simp [(abs_eq_zero.mp (hzero' v hv))]).symm
+    let p : V → E × ℝ := fun v => (v, f.1 (pt v))
+    have hp (v : V) : p v ∈ {p : E × ℝ | ∃ x : D, ((x : E), f.1 x) = p} := ⟨pt v, rfl⟩
+    have lift (a : V → ℝ) (ha : ∀ v, 0 ≤ a v) (hs : ∑ v, a v = t) :=
+      hg.sum_mem (w := fun v => t⁻¹ * a v) (z := p)
+        (fun v _ => mul_nonneg (inv_nonneg.mpr ht.le) (ha v))
+        (by rw [← Finset.mul_sum, hs, inv_mul_cancel₀ ht.ne']) (fun v _ => hp v)
+    obtain ⟨x, hx⟩ := lift (fun v => |w v|) (fun v => abs_nonneg _) rfl
+    obtain ⟨y, hy⟩ := lift (fun v => |w v| + w v) (fun v => by linarith [neg_abs_le (w v)])
+      (by rw [Finset.sum_add_distrib, hw, add_zero])
+    have hab (a : V → ℝ) :
+        (∑ v, (t⁻¹ * a v) • p v) = t⁻¹ • (∑ v, a v • p v) := by
+      simp only [Finset.smul_sum, smul_smul]
+    rw [hab] at hx hy
+    simp only [add_smul, Finset.sum_add_distrib] at hy
+    have hxy : x = y := by
+      apply Subtype.ext
+      have h1 := congrArg (LinearMap.fst ℝ E ℝ) hx
+      have h2 := congrArg (LinearMap.fst ℝ E ℝ) hy
+      simp only [map_smul, map_add, map_sum, LinearMap.fst_apply, p, hz, add_zero] at h1 h2
+      exact h1.trans h2.symm
+    have h1 := congrArg (LinearMap.snd ℝ E ℝ) hx
+    have h2 := congrArg (LinearMap.snd ℝ E ℝ) hy
+    simp only [map_smul, map_add, map_sum, LinearMap.snd_apply, p, smul_eq_mul, hxy] at h1 h2
+    have h := h1.symm.trans h2
+    rw [mul_add] at h
+    have hmul : t⁻¹ * (∑ v, w v * f.1 (pt v)) = 0 := by linarith
+    exact ((mul_eq_zero.mp hmul).resolve_left (inv_ne_zero ht.ne')).symm
+  · intro ha L
+    obtain ⟨w, hw, _⟩ := hex L
+    refine ⟨w, hw, fun u hu => ?_⟩
+    have he (f : A D) : ∑ v, (u - w) v * f.1 (pt v) = 0 := by
+      simp only [Pi.sub_apply, sub_mul, Finset.sum_sub_distrib]
+      exact sub_eq_zero.mpr ((hu f).symm.trans (hw f))
+    apply sub_eq_zero.mp
+    apply hrel.mp ha (u - w)
+    · obtain ⟨f, hf⟩ := hone
+      simpa [hf] using he f
+    · by_contra h
+      obtain ⟨F, hF⟩ : ∃ F : E →L[ℝ] ℝ, F (∑ v, (u - w) v • (v : E)) ≠ 0 := SeparatingDual.exists_ne_zero h
+      obtain ⟨f, hf⟩ := hadd F
+      apply hF
+      simpa [hf, pt, map_sum, map_smul, smul_eq_mul] using he f
