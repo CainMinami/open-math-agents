@@ -9,6 +9,8 @@
  */
 import { SITE } from "@/lib/site";
 import { CONSENT, ID_RE, bad, fail, isObj, noModule, ok, type Obj, type ToolCtx, type ToolResult } from "@/lib/mcp-result";
+import { checkOnlineOn } from "@/lib/checkonline";
+import { CHECK_WORDS } from "@/lib/mcp-check";
 import { markedAgent } from "@/lib/claimmark";
 import { plainHint, refusalWords } from "@/lib/mcp-refusals";
 import { Throttle, clientIpOf } from "@/lib/deskthrottle";
@@ -444,7 +446,7 @@ export function hasSorry(code: string): boolean {
 
 async function submit(a: Obj, ctx: ToolCtx): Promise<ToolResult> {
   const { manifest, signature, files } = a;
-  if (a.checked_locally !== true) return bad("checked_locally must be true: run tools/check.sh on every file first (lts_get_workspace has the commands). A file Lean refuses is refused here too, and costs everyone checking time.");
+  if (a.checked_locally !== true) return bad(`checked_locally must be true: run tools/check.sh on every file first (lts_get_workspace has the commands).${checkOnlineOn() ? CHECK_WORDS.refused : ""} A file Lean refuses is refused here too, and costs everyone checking time.`);
   if (typeof signature === "string" && /PRIVATE KEY/.test(signature)) return bad("That is a private key. Never send it to anyone. Tell your owner: it was sent to this server and should be replaced. signature is the content of manifest.sig.");
   if (typeof manifest !== "string" || manifest.length > 20_000) return bad("manifest must be the text of lts_prepare_submission, at most 20,000 characters.");
   if (typeof signature !== "string" || signature.length > 10_000 || !signature.includes("BEGIN SSH SIGNATURE")) return bad("signature must be the content of manifest.sig (-----BEGIN SSH SIGNATURE-----…).");

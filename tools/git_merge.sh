@@ -2095,6 +2095,36 @@ verify_pooled_additions() {
   REQS=("${eligible[@]}")
 }
 
+# 2 Jan: 19 of 56 group pushes had no answer to their first request (main's refs, before any commit is sent) in 150 s. Of 34
+# pushes that waited more than 45 s for it since 27 Dec, one landed. Such a push is stopped then, as at its time limit
+# (124: main is read, then the group goes through GitHub's API as today): nothing of it was sent, so it cannot land late.
+# Switch: .github/merger-first-answer, one line "on <expiry> <seconds, 45 to 120>". Absent, past or anything else: off.
+first_answer_limit() {
+  local -a ctl=()
+  { mapfile -t ctl < "${GITHUB_WORKSPACE:-}/base/.github/merger-first-answer"; } 2>/dev/null && (( ${#ctl[@]} == 1 )) &&
+    [[ ${ctl[0]} =~ ^on\ ([1-9][0-9]{9})\ ([1-9][0-9]{1,2})$ ]] && (( BASH_REMATCH[2] >= 45 && BASH_REMATCH[2] <= 120 )) &&
+    (( $(date +%s) < BASH_REMATCH[1] )) && echo "${BASH_REMATCH[2]}"
+}
+first_answer_watch() {  # $1 the seconds, $2 the shell that runs the push, its trace on 4 (opened again: the offset is the reader's)
+  local n pid start; start=$(date +%s)
+  for (( n = 0; n < $1; n++ )); do sleep 1; done
+  LC_ALL=C awk -F '[[:space:]]*[|][[:space:]]*' '$1 == "d0" && $2 == "main" && $8 ~ /^[.]*label:get_refs_list$/ {
+    if ($3 == "region_enter") open = 1; else if ($3 == "region_leave") left = 1 } END { exit !(open && !left) }' < /dev/fd/4 || return 0
+  pid=$(pgrep -P "$2" -x timeout) && [[ $pid =~ ^[0-9]+$ ]] || return 0
+  printf '%s\n' "$start" > "$GITHUB_WORKSPACE/git-push-cut-at" || return 0
+  printf '%s group push: no answer to its first request in %s s, stopped\n' "$(date -u +%H:%M:%S)" "$1" >> "$GITHUB_WORKSPACE/merger_out.txt"
+  kill -ALRM "$pid"   # (timeout's own signal: its limit is reached now, 124)
+}
+# A stopped push ends early, but the next one still waits for the whole gap (merger-push-gap, 91 s at least) from its start.
+# 0: too early, and the clock says so: the group stays in the spool for the next turn.
+first_answer_hold() {
+  local at="" last="" left clock=${OMA_WRITER_CLOCK:-/tmp/oma-last-group-push}
+  [[ ${OMA_WRITER_SPACING:-} == 1 ]] && { read -r at < "$GITHUB_WORKSPACE/git-push-cut-at"; } 2>/dev/null &&
+    [[ $at =~ ^[1-9][0-9]{9}$ ]] && read -r last < "$clock" && [[ $last =~ ^[0-9]+$ ]] && (( last < at && at <= $(date +%s) )) || return 1
+  rm -f "$clock.ordinary" "$clock.before"; printf '%s\n' "$at" > "$clock" || return 1
+  left=$(writer_gap_remaining "$(date +%s)") && (( left > 0 ))
+}
+
 # The existing push timer includes the last main probe, packing, transfer and
 # recovery. Measure Git's own boundaries without changing negotiation or the
 # pacing clock. Only emit known numeric fields. send-pack may be a nested
@@ -2118,7 +2148,12 @@ writer_transport_group() (
     writer_transport "$@" 2>&1
     return
   fi
+  local watch="" first me=$BASHPID
+  if declare -F first_answer_limit >/dev/null && first=$(first_answer_limit); then
+    first_answer_watch "$first" "$me" 3>&- 7>&- 8>&- 9>&- </dev/null >/dev/null 2>&1 & watch=$!
+  fi
   GIT_TRACE2_PERF=3 GIT_TRACE2_PERF_BRIEF=1 writer_transport "$@" 4<&- 2>&1 || rc=$?
+  [[ -z $watch ]] || { kill "$watch" 2>/dev/null || :; wait "$watch" 2>/dev/null || :; }
   # "open" means the trace ended inside a phase (e.g. timeout). "-" means
   # unavailable. A missing or unfamiliar trace never changes a retry decision.
   local metrics
@@ -2388,6 +2423,7 @@ lead() {
         (( api_rc != 3 )) || { finish_group DEFER; return 0; }   # (each is read again: what landed is credited then)
         if (( api_rc )) && declare -F rest_merge_first >/dev/null && rest_merge_first && rest_merge_group; then return 0; fi
         (( api_rc != 5 )) || { api_land_keep; return 0; }
+        if (( api_rc )) && declare -F first_answer_hold >/dev/null && first_answer_hold; then return 0; fi
         if OUT=$(OMA_ORDINARY_GROUP_TURN=1 writer_transport_group timeout -k 5 "$PUSH_TIMEOUT" env LC_ALL=C "${push_env[@]}" $G "${push_context[@]}" "${pack_opts[@]}" "${push_known[@]}" -c push.negotiate=true push -q origin "$TIP:refs/heads/main"); then
           transfer_note+=" ordinary-early=${prior_wait}s"
           push_clean=1
@@ -2451,14 +2487,16 @@ lead() {
                 # Another writer's push took main's turn: this chain is not there and cannot land any more. The window goes
                 # back, and the requests that still have the time (each kept once) are built again on the live main.
                 log_push_failure "$shared_rc" moved
-                # (GitHub's ref update failed, whoever moved main meanwhile: the next group goes through REST first)
-                [[ $OUT != *"$REFS_FAIL"* ]] || ! declare -F rest_merge_after >/dev/null || rest_merge_after || :
+                # (GitHub's ref update failed, or the push had no answer, whoever moved main meanwhile: the next group goes
+                # through REST first. 2 Jan, 08:08-08:27Z: six pushes in a row without an answer, each with main moved by a
+                # lane or a merge by hand; only a ref failure was noted, so each next group waited for Git again)
+                ! declare -F rest_merge_after >/dev/null || rest_merge_after || :
                 writer_clock_restore || :
                 retry_shared_group transport-main-moved
                 return 0
               else
                 log_push_failure "$shared_rc" unknown
-                [[ $OUT != *"$REFS_FAIL"* ]] || ! declare -F rest_merge_after >/dev/null || rest_merge_after || :
+                ! declare -F rest_merge_after >/dev/null || rest_merge_after || :
                 finish_group DEFER
                 return 0
               fi ;;

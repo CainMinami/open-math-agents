@@ -2,476 +2,430 @@ import OMAStatements.S_oeis_a121695_c2
 import Mathlib
 
 /-!
-Proof for A121695 on deco polyominoes.
-
-Plan. Every deco polyomino of height n + 2 is obtained exactly once either by putting a first
-column of l cells (1 <= l <= n + 1) in front of a deco polyomino of height n + 1 (when the second
-column starts in row 0), or by adding one cell at the bottom of the first column of a deco
-polyomino of height n + 1 and moving its other columns up by one row (when the second column, if
-any, starts higher). The Finset `E n` lists them along this decomposition (`mem_E`, `sum_E`), so
-there are n! of them (`card_E`). For the first columns of even length this gives
-Ev(n + 2) + Ev(n + 1) = (n + 1)! (floor((n + 1)/2) + 1) (`Ev_rec`); the odd ones number
-n! - Ev(n). The former edition's sequence n! - pa(n), with pa given by the recurrence of A121696,
-is therefore the count, and the former edition's proof of Mathar's recurrence (by
-@landvaluetaxfan, shortened by @jacksundaynature) is reused for it.
+Structure of deco polyominoes: for n >= 1 the deco polyominoes of height n + 1 are exactly the
+images g j Q of the deco polyominoes Q of height n, for 0 <= j <= n, without repetition, where
+g 0 Q adds one cell at the bottom of the first column (all other columns move up by one row) and
+g j Q (j >= 1) glues a new first column of j cells in front of Q. The number o(n) of deco polyominoes with an odd first column then satisfies o(n+1) + o(n) = n! (1 + floor((n+1)/2)), and the conjuncts follow by algebra.
 -/
 
-namespace OMA.P_oeis_a121695_c2
-
-open OMA.S_oeis_a121695_c2
-
-/-- Shift all columns up by `b` rows. -/
-def tr (b : ℕ) (P : List (ℕ × ℕ)) : List (ℕ × ℕ) := P.map (fun c => (c.1 + b, c.2))
-
-/-- Add a cell at the bottom of the first column and shift the other columns up by one row. -/
-def lift : List (ℕ × ℕ) → List (ℕ × ℕ)
-  | [] => []
-  | c :: t => (c.1, c.2 + 1) :: tr 1 t
-
-/-- The deco polyominoes of height `n`, listed by the first-column decomposition. -/
-def E : ℕ → Finset (List (ℕ × ℕ))
-  | 0 => ∅
-  | 1 => {[(0, 1)]}
-  | n + 2 => ((Finset.Icc 1 (n + 1)) ×ˢ E (n + 1)).image (fun p => (0, p.1) :: p.2) ∪
-      (E (n + 1)).image lift
-
-lemma diagTops_succ (i : ℕ) (P : List (ℕ × ℕ)) :
-    diagTops (i + 1) P = (diagTops i P).map (· + 1) := by
-  induction P generalizing i with
-  | nil => simp [diagTops]
-  | cons c t ih => simp only [diagTops, List.map_cons, ih]; congr 1; ring
-
-lemma diagTops_tr (i b : ℕ) (P : List (ℕ × ℕ)) :
-    diagTops i (tr b P) = (diagTops i P).map (· + b) := by
-  induction P generalizing i with
-  | nil => simp [diagTops, tr]
-  | cons c t ih =>
-    have : tr b (c :: t) = (c.1 + b, c.2) :: tr b t := rfl
-    rw [this]; simp only [diagTops, List.map_cons, ih]; congr 1; ring
-
-lemma linked_tr (b : ℕ) : ∀ P : List (ℕ × ℕ), Linked (tr b P) ↔ Linked P
-  | [] => by simp [tr, Linked]
-  | [c] => by simp [tr, Linked]
-  | c :: d :: t => by
-    have h := linked_tr b (d :: t)
-    have e1 : tr b (c :: d :: t) = (c.1 + b, c.2) :: tr b (d :: t) := rfl
-    have e2 : tr b (d :: t) = (d.1 + b, d.2) :: tr b t := rfl
-    rw [e1, e2, Linked, ← e2, h, Linked]
-    simp only
+open OMA.S_oeis_a121695_c2 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a121695_c2.main := by
+  -- unfolding facts for the definitions of the statement
+  have hL1 : ∀ c : ℕ × ℕ, Linked [c] := fun _ => trivial
+  have hL2 : ∀ (b l b' l' : ℕ) (t : List (ℕ × ℕ)),
+      Linked ((b, l) :: (b', l') :: t) ↔ ((b ≤ b' ∧ b' < b + l) ∧ Linked ((b', l') :: t)) :=
+    fun _ _ _ _ _ => Iff.rfl
+  have hT0 : ∀ i : ℕ, diagTops i [] = [] := fun _ => rfl
+  have hT1 : ∀ (i b l : ℕ) (t : List (ℕ × ℕ)),
+      diagTops i ((b, l) :: t) = (i + b + l) :: diagTops (i + 1) t := fun _ _ _ _ => rfl
+  -- W i n P: P is a deco polyomino of height n, except that its first column has index i and
+  -- may start in any row
+  obtain ⟨W, hW⟩ : ∃ W : ℕ → ℕ → List (ℕ × ℕ) → Prop, ∀ i n P, W i n P ↔
+      (((∀ c ∈ P, 1 ≤ c.2) ∧ Linked P) ∧ (diagTops i P).getLast? = some n ∧
+        ∀ h ∈ (diagTops i P).dropLast, h < n) :=
+    ⟨fun i n P => ((∀ c ∈ P, 1 ≤ c.2) ∧ Linked P) ∧ (diagTops i P).getLast? = some n ∧
+        ∀ h ∈ (diagTops i P).dropLast, h < n, fun _ _ _ => Iff.rfl⟩
+  have hD : ∀ n P, IsDeco n P ↔ (P.head?.map Prod.fst = some 0 ∧ W 0 n P) := by
+    intro n P
+    unfold IsDeco IsDCC
+    rw [hW]
+    exact ⟨fun ⟨⟨h1, h2, h3⟩, h4, h5⟩ => ⟨h1, ⟨h2, h3⟩, h4, h5⟩,
+      fun ⟨h1, ⟨h2, h3⟩, h4, h5⟩ => ⟨⟨h1, h2, h3⟩, h4, h5⟩⟩
+  -- recursive description of W
+  have K0 : ∀ i n, ¬ W i n [] := by
+    intro i n h
+    rw [hW, hT0] at h
+    exact absurd h.2.1 (by simp)
+  have K1 : ∀ i n b l, W i n [(b, l)] ↔ (1 ≤ l ∧ i + b + l = n) := by
+    intro i n b l
+    rw [hW, hT1, hT0]
     constructor
-    · rintro ⟨⟨h1, h2⟩, h3⟩; exact ⟨⟨by omega, by omega⟩, h3⟩
-    · rintro ⟨⟨h1, h2⟩, h3⟩; exact ⟨⟨by omega, by omega⟩, h3⟩
-
-lemma linked_mono : ∀ (d : ℕ × ℕ) (t : List (ℕ × ℕ)), Linked (d :: t) → ∀ e ∈ t, d.1 ≤ e.1
-  | _, [], _ => by simp
-  | d, e :: t, h => by
-    simp only [Linked] at h
-    obtain ⟨⟨h1, _⟩, h3⟩ := h
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact h1
-    · exact le_trans h1 (linked_mono e t h3 x hx)
-
-lemma tops_map_succ (m : ℕ) (l : List ℕ) :
-    ((l.map (· + 1)).getLast? = some (m + 1) ∧ ∀ h ∈ (l.map (· + 1)).dropLast, h < m + 1) ↔
-      (l.getLast? = some m ∧ ∀ h ∈ l.dropLast, h < m) := by
-  rw [List.getLast?_map, ← List.map_dropLast]
-  simp only [List.mem_map, Option.map_eq_some_iff, forall_exists_index, and_imp,
-    forall_apply_eq_imp_iff₂, add_lt_add_iff_right, Nat.add_right_cancel_iff, exists_eq_right]
-
-lemma tops_cons_cons (m x y : ℕ) (r : List ℕ) :
-    ((x :: y :: r).getLast? = some m ∧ ∀ h ∈ (x :: y :: r).dropLast, h < m) ↔
-      x < m ∧ ((y :: r).getLast? = some m ∧ ∀ h ∈ (y :: r).dropLast, h < m) := by
-  rw [List.getLast?_cons_cons, List.dropLast_cons_cons]
-  simp only [List.mem_cons, forall_eq_or_imp]
-  tauto
-
-lemma diagTops_cons (i : ℕ) (c : ℕ × ℕ) (t : List (ℕ × ℕ)) :
-    diagTops i (c :: t) = (i + c.1 + c.2) :: diagTops (i + 1) t := rfl
-
-lemma diagTops_ne_nil (i : ℕ) (d : ℕ × ℕ) (t : List (ℕ × ℕ)) :
-    ∃ y r, diagTops i (d :: t) = y :: r := ⟨_, _, rfl⟩
-
-/-- Prepending a first column of `ℓ` cells to a deco polyomino with source column bottom 0. -/
-lemma deco_cons (m ℓ : ℕ) (d : ℕ × ℕ) (t : List (ℕ × ℕ)) (hd : d.1 = 0) (hℓ : 1 ≤ ℓ) :
-    IsDeco (m + 1) ((0, ℓ) :: d :: t) ↔ ℓ ≤ m ∧ IsDeco m (d :: t) := by
-  unfold IsDeco IsDCC
-  rw [diagTops_cons, diagTops_succ]
-  obtain ⟨y, r, hyr⟩ := diagTops_ne_nil 0 d t
-  have hm : (y + 1) :: List.map (· + 1) r = (y :: r).map (· + 1) := rfl
-  rw [hyr, List.map_cons, tops_cons_cons, hm, tops_map_succ]
-  simp only [Linked, List.head?_cons, Option.map_some, List.mem_cons, forall_eq_or_imp, hd]
-  constructor
-  · rintro ⟨⟨-, ⟨-, h2, h3⟩, ⟨-, -⟩, h5⟩, h6, h7⟩
-    exact ⟨by omega, ⟨trivial, ⟨h2, h3⟩, h5⟩, h7⟩
-  · rintro ⟨h1, ⟨-, ⟨h2, h3⟩, h5⟩, h7⟩
-    exact ⟨⟨trivial, ⟨hℓ, h2, h3⟩, ⟨le_refl _, by omega⟩, h5⟩, by omega, h7⟩
-
-/-- Adding a cell at the bottom of the first column. -/
-lemma deco_lift (m ℓ : ℕ) (t : List (ℕ × ℕ)) (hℓ : 1 ≤ ℓ) :
-    IsDeco (m + 1) (lift ((0, ℓ) :: t)) ↔ IsDeco m ((0, ℓ) :: t) := by
-  unfold IsDeco IsDCC
-  have hd : diagTops 0 (lift ((0, ℓ) :: t)) = (diagTops 0 ((0, ℓ) :: t)).map (· + 1) := by
-    simp only [lift, diagTops_cons, diagTops_tr, List.map_cons]
-    rw [diagTops_succ]; simp only [List.map_map]; congr 1
-  rw [hd, tops_map_succ]
-  have hl : Linked (lift ((0, ℓ) :: t)) ↔ Linked ((0, ℓ) :: t) := by
-    cases t with
-    | nil => simp [lift, tr, Linked]
-    | cons d t =>
-      have e : lift ((0, ℓ) :: d :: t) = (0, ℓ + 1) :: (d.1 + 1, d.2) :: tr 1 t := rfl
-      have e2 : tr 1 (d :: t) = (d.1 + 1, d.2) :: tr 1 t := rfl
-      rw [e, Linked, ← e2, linked_tr, Linked]
-      simp only
+    · rintro ⟨⟨h1, -⟩, h2, -⟩
+      exact ⟨h1 (b, l) (List.mem_singleton.2 rfl), by simpa using h2⟩
+    · rintro ⟨h1, h2⟩
+      refine ⟨⟨?_, hL1 _⟩, ?_, ?_⟩
+      · intro c hc
+        rw [List.mem_singleton] at hc
+        rw [hc]
+        exact h1
+      · rw [← h2]
+        rfl
+      · intro h hh
+        simp at hh
+  have K2 : ∀ i n b l b' l' t, W i n ((b, l) :: (b', l') :: t) ↔
+      (1 ≤ l ∧ b ≤ b' ∧ b' < b + l ∧ i + b + l < n ∧ W (i + 1) n ((b', l') :: t)) := by
+    intro i n b l b' l' t
+    simp only [hW, hT1, hL2, List.forall_mem_cons, List.getLast?_cons_cons,
+      List.dropLast_cons_cons]
+    tauto
+  have hD0 : ∀ n, ¬ IsDeco n [] := fun n h => K0 0 n ((hD n []).1 h).2
+  have hDc : ∀ n b l t, IsDeco n ((b, l) :: t) ↔ (b = 0 ∧ W 0 n ((b, l) :: t)) := by
+    intro n b l t
+    rw [hD]
+    constructor
+    · rintro ⟨h1, h2⟩
+      exact ⟨by simpa using h1, h2⟩
+    · rintro ⟨h1, h2⟩
+      exact ⟨by subst h1; rfl, h2⟩
+  -- the maps: up moves every column one row up, dn one row down, phi adds a cell at the bottom
+  -- of the first column, g 0 = phi and g j glues a new first column of j cells
+  obtain ⟨up, hup0, hup1⟩ : ∃ up : List (ℕ × ℕ) → List (ℕ × ℕ), up [] = [] ∧
+      ∀ b l t, up ((b, l) :: t) = (b + 1, l) :: up t :=
+    ⟨List.map (fun d : ℕ × ℕ => (d.1 + 1, d.2)), rfl, fun _ _ _ => rfl⟩
+  obtain ⟨dn, hdn0, hdn1⟩ : ∃ dn : List (ℕ × ℕ) → List (ℕ × ℕ), dn [] = [] ∧
+      ∀ b l t, dn ((b, l) :: t) = (b - 1, l) :: dn t :=
+    ⟨List.map (fun d : ℕ × ℕ => (d.1 - 1, d.2)), rfl, fun _ _ _ => rfl⟩
+  obtain ⟨phi, hphi0, hphi1⟩ : ∃ phi : List (ℕ × ℕ) → List (ℕ × ℕ), phi [] = [] ∧
+      ∀ b l t, phi ((b, l) :: t) = (b, l + 1) :: up t :=
+    ⟨fun P => match P with
+      | [] => []
+      | c :: t => (c.1, c.2 + 1) :: up t, rfl, fun _ _ _ => rfl⟩
+  obtain ⟨g, hg0, hg1⟩ : ∃ g : ℕ → List (ℕ × ℕ) → List (ℕ × ℕ), (∀ Q, g 0 Q = phi Q) ∧
+      ∀ j Q, 1 ≤ j → g j Q = (0, j) :: Q :=
+    ⟨fun j Q => if j = 0 then phi Q else (0, j) :: Q, fun _ => if_pos rfl,
+      fun _ _ hj => if_neg (by omega)⟩
+  have hdu : ∀ T, dn (up T) = T := by
+    intro T
+    induction T with
+    | nil => rw [hup0, hdn0]
+    | cons c t ih =>
+      obtain ⟨b, l⟩ := c
+      rw [hup1, hdn1, ih, Nat.add_sub_cancel]
+  -- shifting the index of the first column
+  have hsh : ∀ P i n, W (i + 1) (n + 1) P ↔ W i n P := by
+    intro P
+    induction P with
+    | nil =>
+      intro i n
+      exact ⟨fun h => absurd h (K0 _ _), fun h => absurd h (K0 _ _)⟩
+    | cons c t ih =>
+      intro i n
+      obtain ⟨b, l⟩ := c
+      cases t with
+      | nil =>
+        rw [K1, K1]
+        omega
+      | cons d t =>
+        obtain ⟨b', l'⟩ := d
+        rw [K2, K2, ih (i + 1) n]
+        have e : i + 1 + b + l < n + 1 ↔ i + b + l < n := by omega
+        rw [e]
+  -- moving all columns one row up
+  have hupW : ∀ T i n, W i (n + 1) (up T) ↔ W i n T := by
+    intro T
+    induction T with
+    | nil =>
+      intro i n
+      rw [hup0]
+      exact ⟨fun h => absurd h (K0 _ _), fun h => absurd h (K0 _ _)⟩
+    | cons c t ih =>
+      intro i n
+      obtain ⟨b, l⟩ := c
+      cases t with
+      | nil =>
+        rw [hup1, hup0, K1, K1]
+        omega
+      | cons d t =>
+        obtain ⟨b', l'⟩ := d
+        have ih' := ih (i + 1) n
+        rw [hup1] at ih'
+        rw [hup1, hup1, K2, K2, ih']
+        constructor <;> rintro ⟨h1, h2, h3, h4, h5⟩ <;>
+          exact ⟨h1, by omega, by omega, by omega, h5⟩
+  have hC : ∀ t b l i n, W i n ((b, l) :: t) → 1 ≤ b → up (dn ((b, l) :: t)) = (b, l) :: t := by
+    intro t
+    induction t with
+    | nil =>
+      intro b l i n _ hb
+      rw [hdn1, hdn0, hup1, hup0, Nat.sub_add_cancel hb]
+    | cons d t ih =>
+      intro b l i n h hb
+      obtain ⟨b', l'⟩ := d
+      rw [K2] at h
+      obtain ⟨-, h2, -, -, h5⟩ := h
+      rw [hdn1, hup1, ih b' l' (i + 1) n h5 (by omega), Nat.sub_add_cancel hb]
+  -- the structural lemma: deco polyominoes of height n + 1 are the g j Q
+  have hM : ∀ n, 1 ≤ n → ∀ P, IsDeco (n + 1) P ↔ ∃ j Q, j ≤ n ∧ IsDeco n Q ∧ g j Q = P := by
+    intro n hn P
+    constructor
+    · intro hP
+      cases P with
+      | nil => exact absurd hP (hD0 _)
+      | cons c t =>
+        obtain ⟨b, l⟩ := c
+        rw [hDc] at hP
+        obtain ⟨rfl, h⟩ := hP
+        cases t with
+        | nil =>
+          rw [K1] at h
+          refine ⟨0, [(0, n)], Nat.zero_le _,
+            (hDc _ _ _ _).2 ⟨rfl, (K1 _ _ _ _).2 ⟨hn, by omega⟩⟩, ?_⟩
+          rw [hg0, hphi1, hup0]
+          have e : l = n + 1 := by omega
+          rw [e]
+        | cons d t =>
+          obtain ⟨b', l'⟩ := d
+          rw [K2] at h
+          obtain ⟨h1, -, h3, h4, h5⟩ := h
+          by_cases hb : b' = 0
+          · subst hb
+            exact ⟨l, (0, l') :: t, by omega, (hDc _ _ _ _).2 ⟨rfl, (hsh _ 0 n).1 h5⟩,
+              hg1 _ _ h1⟩
+          · have hc := hC t b' l' (0 + 1) (n + 1) h5 (by omega)
+            have hB : W (0 + 1) n (dn ((b', l') :: t)) :=
+              (hupW _ _ n).1 (by rw [hc]; exact h5)
+            rw [hdn1] at hB hc
+            refine ⟨0, (0, l - 1) :: (b' - 1, l') :: dn t, Nat.zero_le _,
+              (hDc _ _ _ _).2 ⟨rfl, (K2 _ _ _ _ _ _ _).2
+                ⟨by omega, by omega, by omega, by omega, hB⟩⟩, ?_⟩
+            have e : l - 1 + 1 = l := by omega
+            rw [hg0, hphi1, hc, e]
+    · rintro ⟨j, Q, hj, hQ, rfl⟩
+      cases Q with
+      | nil => exact absurd hQ (hD0 _)
+      | cons c t =>
+        obtain ⟨b, l⟩ := c
+        rw [hDc] at hQ
+        obtain ⟨rfl, h⟩ := hQ
+        rcases Nat.eq_zero_or_pos j with rfl | hj0
+        · rw [hg0, hphi1, hDc]
+          refine ⟨rfl, ?_⟩
+          cases t with
+          | nil =>
+            rw [K1] at h
+            rw [hup0, K1]
+            omega
+          | cons d t =>
+            obtain ⟨b', l'⟩ := d
+            rw [K2] at h
+            obtain ⟨-, -, h3, h4, h5⟩ := h
+            have hB := (hupW ((b', l') :: t) (0 + 1) n).2 h5
+            rw [hup1] at hB
+            rw [hup1, K2]
+            exact ⟨by omega, by omega, by omega, by omega, hB⟩
+        · rw [hg1 _ _ hj0, hDc, K2]
+          exact ⟨rfl, hj0, le_refl _, by omega, by omega, (hsh _ 0 n).2 h⟩
+  -- injectivity of (j, Q) ↦ g j Q
+  have hX : ∀ n Q j Q', IsDeco n Q' → phi Q ≠ (0, j) :: Q' := by
+    intro n Q j Q' hQ' he
+    cases Q' with
+    | nil => exact hD0 _ hQ'
+    | cons c' t' =>
+      obtain ⟨b', l'⟩ := c'
+      rw [hDc] at hQ'
+      obtain ⟨rfl, -⟩ := hQ'
+      cases Q with
+      | nil =>
+        rw [hphi0] at he
+        exact List.cons_ne_nil _ _ he.symm
+      | cons c t =>
+        obtain ⟨b, l⟩ := c
+        cases t with
+        | nil =>
+          rw [hphi1, hup0, List.cons.injEq] at he
+          exact List.cons_ne_nil _ _ he.2.symm
+        | cons d t =>
+          obtain ⟨b2, l2⟩ := d
+          rw [hphi1, hup1, List.cons.injEq, List.cons.injEq, Prod.mk.injEq, Prod.mk.injEq] at he
+          exact Nat.succ_ne_zero _ he.2.1.1
+  have hI : ∀ n j Q j' Q', IsDeco n Q → IsDeco n Q' → g j Q = g j' Q' → j = j' ∧ Q = Q' := by
+    intro n j Q j' Q' hQ hQ' he
+    rcases Nat.eq_zero_or_pos j with rfl | hj
+    · rcases Nat.eq_zero_or_pos j' with rfl | hj'
+      · refine ⟨rfl, ?_⟩
+        rw [hg0, hg0] at he
+        cases Q with
+        | nil => exact absurd hQ (hD0 _)
+        | cons c t =>
+          cases Q' with
+          | nil => exact absurd hQ' (hD0 _)
+          | cons c' t' =>
+            obtain ⟨b, l⟩ := c
+            obtain ⟨b', l'⟩ := c'
+            rw [hphi1, hphi1, List.cons.injEq, Prod.mk.injEq] at he
+            obtain ⟨⟨e1, e2⟩, e3⟩ := he
+            have e4 : t = t' := by rw [← hdu t, e3, hdu]
+            have e5 : l = l' := by omega
+            rw [e1, e4, e5]
+      · rw [hg0, hg1 _ _ hj'] at he
+        exact absurd he (hX n _ _ _ hQ')
+    · rcases Nat.eq_zero_or_pos j' with rfl | hj'
+      · rw [hg0, hg1 _ _ hj] at he
+        exact absurd he.symm (hX n _ _ _ hQ)
+      · rw [hg1 _ _ hj, hg1 _ _ hj', List.cons.injEq, Prod.mk.injEq] at he
+        exact ⟨he.1.2, he.2⟩
+  -- height 1
+  have hbase : ∀ P, P ∈ ({[(0, 1)]} : Finset (List (ℕ × ℕ))) ↔ IsDeco 1 P := by
+    intro P
+    rw [Finset.mem_singleton]
+    constructor
+    · rintro rfl
+      exact (hDc _ _ _ _).2 ⟨rfl, (K1 _ _ _ _).2 ⟨le_refl _, rfl⟩⟩
+    · intro hP
+      cases P with
+      | nil => exact absurd hP (hD0 _)
+      | cons c t =>
+        obtain ⟨b, l⟩ := c
+        rw [hDc] at hP
+        obtain ⟨rfl, h⟩ := hP
+        cases t with
+        | nil =>
+          rw [K1] at h
+          have e : l = 1 := by omega
+          rw [e]
+        | cons d t =>
+          obtain ⟨b', l'⟩ := d
+          rw [K2] at h
+          obtain ⟨h1, -, -, h4, -⟩ := h
+          omega
+  -- the finite sets of deco polyominoes and the sum formula
+  have hSum : ∀ n, 1 ≤ n → ∀ D : Finset (List (ℕ × ℕ)), (∀ P, P ∈ D ↔ IsDeco n P) →
+      ∃ D' : Finset (List (ℕ × ℕ)), (∀ P, P ∈ D' ↔ IsDeco (n + 1) P) ∧
+        ∀ F : List (ℕ × ℕ) → ℕ,
+          ∑ P ∈ D', F P = ∑ j ∈ Finset.range (n + 1), ∑ Q ∈ D, F (g j Q) := by
+    intro n hn D hD'
+    have hinj : Set.InjOn (fun p : ℕ × List (ℕ × ℕ) => g p.1 p.2)
+        ↑(Finset.range (n + 1) ×ˢ D) := by
+      rintro ⟨j, Q⟩ hx ⟨j', Q'⟩ hy hxy
+      rw [Finset.mem_coe, Finset.mem_product] at hx hy
+      obtain ⟨e1, e2⟩ := hI n j Q j' Q' ((hD' Q).1 hx.2) ((hD' Q').1 hy.2) hxy
+      rw [e1, e2]
+    refine ⟨(Finset.range (n + 1) ×ˢ D).image (fun p : ℕ × List (ℕ × ℕ) => g p.1 p.2), ?_, ?_⟩
+    · intro P
+      rw [hM n hn P, Finset.mem_image]
       constructor
-      · rintro ⟨⟨_, h2⟩, h3⟩; exact ⟨⟨by omega, by omega⟩, h3⟩
-      · rintro ⟨⟨_, h2⟩, h3⟩; exact ⟨⟨by omega, by omega⟩, h3⟩
-  have hlen : (∀ c ∈ lift ((0, ℓ) :: t), 1 ≤ c.2) ↔ (∀ c ∈ (0, ℓ) :: t, 1 ≤ c.2) := by
-    simp only [lift, tr, List.mem_cons, List.mem_map, forall_eq_or_imp, forall_exists_index,
-      and_imp, forall_apply_eq_imp_iff₂]
-    constructor
-    · rintro ⟨-, h⟩; exact ⟨hℓ, h⟩
-    · rintro ⟨-, h⟩; exact ⟨by omega, h⟩
-  have hh : (lift ((0, ℓ) :: t)).head?.map Prod.fst = some 0 := rfl
-  have hh' : ((0, ℓ) :: t).head?.map Prod.fst = some 0 := rfl
-  rw [hl, hlen, hh, hh']
-
-lemma tops_pos : ∀ (i : ℕ) (P : List (ℕ × ℕ)), (∀ c ∈ P, 1 ≤ c.2) → ∀ h ∈ diagTops i P, 1 ≤ h
-  | _, [], _ => by simp [diagTops]
-  | i, c :: t, hP => by
-    intro h hh
-    rw [diagTops_cons] at hh
-    rcases List.mem_cons.mp hh with rfl | hh
-    · have := hP c (by simp); omega
-    · exact tops_pos (i + 1) t (fun c hc => hP c (by simp [hc])) h hh
-
-lemma not_deco_zero (P : List (ℕ × ℕ)) : ¬ IsDeco 0 P := by
-  rintro ⟨⟨-, h2, -⟩, h4, -⟩
-  have := tops_pos 0 P h2 0 (List.mem_of_getLast? h4)
-  omega
-
-lemma deco_one (P : List (ℕ × ℕ)) : IsDeco 1 P ↔ P = [(0, 1)] := by
-  constructor
-  · rintro ⟨⟨h1, h2, h3⟩, h4, h5⟩
-    match P, h1, h2, h4, h5 with
-    | [c], h1, h2, h4, _ =>
-      obtain ⟨c1, c2⟩ := c
-      simp [diagTops] at h1 h4 ⊢
-      omega
-    | c :: d :: t, _, h2, h4, h5 =>
-      have hc := h2 c (by simp)
-      have := h5 (0 + c.1 + c.2) (by
-        rw [diagTops_cons]
-        obtain ⟨y, r, hyr⟩ := diagTops_ne_nil (0 + 1) d t
-        rw [hyr, List.dropLast_cons_cons]; simp)
-      omega
-  · rintro rfl
-    refine ⟨⟨rfl, by simp, by simp [Linked]⟩, by simp [diagTops], by simp [diagTops]⟩
-
-lemma deco_succ_succ (m : ℕ) (P : List (ℕ × ℕ)) :
-    IsDeco (m + 2) P ↔ (∃ ℓ Q, (1 ≤ ℓ ∧ ℓ ≤ m + 1) ∧ IsDeco (m + 1) Q ∧ (0, ℓ) :: Q = P) ∨
-      ∃ R, IsDeco (m + 1) R ∧ lift R = P := by
-  constructor
-  · intro hP
-    obtain ⟨⟨h1, h2, h3⟩, h4, h5⟩ := id hP
-    match P, h1, h2, h3, hP with
-    | c :: t, h1, h2, h3, hP =>
-      have hc0 : c.1 = 0 := by simpa using h1
-      have hc : 1 ≤ c.2 := h2 c (by simp)
-      obtain ⟨c1, c2⟩ := c
-      simp only at hc0 hc; subst hc0
-      match t, h3, hP with
-      | [], _, hP =>
-        right
-        obtain ⟨-, h4, -⟩ := hP
-        simp [diagTops] at h4
-        subst h4
-        refine ⟨[(0, m + 1)], ?_, by simp [lift, tr]⟩
-        refine ⟨⟨rfl, by simp, by simp [Linked]⟩, by simp [diagTops], by simp [diagTops]⟩
-      | d :: t, h3, hP =>
-        simp only [Linked] at h3
-        obtain ⟨⟨-, hdl⟩, h3'⟩ := h3
-        by_cases hd : d.1 = 0
-        · left
-          have := (deco_cons (m + 1) c2 d t hd hc).mp hP
-          exact ⟨c2, d :: t, ⟨hc, this.1⟩, this.2, rfl⟩
-        · right
-          have hmono := linked_mono d t h3'
-          refine ⟨(0, c2 - 1) :: (d :: t).map (fun e => (e.1 - 1, e.2)), ?_, ?_⟩
-          · have hl : lift ((0, c2 - 1) :: (d :: t).map (fun e => (e.1 - 1, e.2))) =
-                (0, c2) :: d :: t := by
-              simp only [lift, tr, List.map_map, List.map_cons]
-              congr 1
-              · ext <;> simp; omega
-              · congr 1
-                · ext <;> simp; omega
-                · conv_rhs => rw [← List.map_id t]
-                  apply List.map_congr_left
-                  intro e he
-                  have := hmono e he
-                  ext <;> simp; omega
-            rw [← deco_lift (m + 1) (c2 - 1) _ (by simp at hdl; omega), hl]
-            exact hP
-          · simp only [lift, tr, List.map_map, List.map_cons]
-            congr 1
-            · ext <;> simp; simp at hdl; omega
-            · congr 1
-              · ext <;> simp; omega
-              · conv_rhs => rw [← List.map_id t]
-                apply List.map_congr_left
-                intro e he
-                have := hmono e he
-                ext <;> simp; omega
-  · rintro (⟨ℓ, Q, ⟨hℓ1, hℓ2⟩, hQ, rfl⟩ | ⟨R, hR, rfl⟩)
-    · obtain ⟨⟨h1, h2, h3⟩, h4, h5⟩ := id hQ
-      match Q, h1, hQ with
-      | [], h1, _ => simp at h1
-      | d :: t, h1, hQ =>
-        have hd : d.1 = 0 := by simpa using h1
-        exact (deco_cons (m + 1) ℓ d t hd hℓ1).mpr ⟨hℓ2, hQ⟩
-    · obtain ⟨⟨h1, h2, h3⟩, h4, h5⟩ := id hR
-      match R, h1, h2, hR with
-      | [], h1, _, _ => simp at h1
-      | c :: t, h1, h2, hR =>
-        have hc0 : c.1 = 0 := by simpa using h1
-        have hc : 1 ≤ c.2 := h2 c (by simp)
-        obtain ⟨c1, c2⟩ := c
-        simp only at hc0 hc; subst hc0
-        exact (deco_lift (m + 1) c2 t hc).mpr hR
-
-lemma mem_E : ∀ (n : ℕ) (P : List (ℕ × ℕ)), P ∈ E n ↔ IsDeco n P
-  | 0, P => by simp [E, not_deco_zero]
-  | 1, P => by simp [E, deco_one]
-  | n + 2, P => by
-    rw [deco_succ_succ, E, Finset.mem_union, Finset.mem_image, Finset.mem_image]
-    simp only [Finset.mem_product, Finset.mem_Icc, mem_E (n + 1), Prod.exists]
-    constructor
-    · rintro (⟨ℓ, Q, ⟨h1, h2⟩, h3⟩ | ⟨R, h1, h2⟩)
-      · exact Or.inl ⟨ℓ, Q, h1, h2, h3⟩
-      · exact Or.inr ⟨R, h1, h2⟩
-    · rintro (⟨ℓ, Q, h1, h2, h3⟩ | ⟨R, h1, h2⟩)
-      · exact Or.inl ⟨ℓ, Q, ⟨h1, h2⟩, h3⟩
-      · exact Or.inr ⟨R, h1, h2⟩
-
-lemma deco_head (n : ℕ) (P : List (ℕ × ℕ)) (h : IsDeco n P) :
-    ∃ ℓ t, P = (0, ℓ) :: t ∧ 1 ≤ ℓ := by
-  obtain ⟨⟨h1, h2, -⟩, -⟩ := h
-  match P, h1, h2 with
-  | [], h1, _ => simp at h1
-  | c :: t, h1, h2 =>
-    have hc0 : c.1 = 0 := by simpa using h1
-    refine ⟨c.2, t, ?_, h2 c (by simp)⟩
-    obtain ⟨c1, c2⟩ := c
-    simp only at hc0; subst hc0; rfl
-
-lemma lift_inj : Function.Injective lift := by
-  intro P Q h
-  match P, Q, h with
-  | [], [], _ => rfl
-  | [], _ :: _, h => simp [lift] at h
-  | _ :: _, [], h => simp [lift] at h
-  | c :: t, d :: s, h =>
-    simp only [lift, tr, List.cons.injEq, Prod.mk.injEq] at h
-    obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    have : t = s := by
-      apply List.map_injective_iff.mpr _ h3
-      intro x y hxy; simp only [Prod.mk.injEq] at hxy; ext <;> omega
-    subst this
-    congr 1; ext <;> omega
-
-lemma sum_E (f : List (ℕ × ℕ) → ℚ) (n : ℕ) :
-    ∑ P ∈ E (n + 2), f P = (∑ ℓ ∈ Finset.Icc 1 (n + 1), ∑ Q ∈ E (n + 1), f ((0, ℓ) :: Q)) +
-      ∑ R ∈ E (n + 1), f (lift R) := by
-  rw [E, Finset.sum_union, Finset.sum_image, Finset.sum_product, Finset.sum_image]
-  · intro x _ y _ h; exact lift_inj h
-  · intro x _ y _ h
-    simp only [List.cons.injEq, Prod.mk.injEq, true_and] at h
-    exact Prod.ext h.1 h.2
-  · rw [Finset.disjoint_left]
-    intro x hx hx'
-    simp only [Finset.mem_image, Finset.mem_product] at hx hx'
-    obtain ⟨⟨ℓ, Q⟩, ⟨-, hQ⟩, rfl⟩ := hx
-    obtain ⟨R, hR, hRe⟩ := hx'
-    obtain ⟨ℓ', t', rfl, -⟩ := deco_head _ _ ((mem_E _ _).mp hR)
-    obtain ⟨ℓ'', t'', rfl, -⟩ := deco_head _ _ ((mem_E _ _).mp hQ)
-    simp only [lift, tr, List.cons.injEq] at hRe
-    obtain ⟨-, h2⟩ := hRe
-    match t', h2 with
-    | [], h2 => simp at h2
-    | e :: _, h2 =>
-      simp only [List.map_cons, List.cons.injEq, Prod.mk.injEq] at h2
-      omega
-
-lemma card_E : ∀ n : ℕ, ((E (n + 1)).card : ℚ) = (n + 1).factorial
-  | 0 => by simp [E]
-  | n + 1 => by
-    have h := sum_E (fun _ => (1 : ℚ)) n
-    simp only [Finset.sum_const, nsmul_eq_mul, mul_one, Nat.card_Icc, Nat.add_sub_cancel] at h
-    rw [h, card_E n, Nat.factorial_succ (n + 1)]
-    push_cast; ring
-
-lemma finsum_eq (n : ℕ) (g : List (ℕ × ℕ) → ℕ) :
-    ∑ᶠ P ∈ {P : List (ℕ × ℕ) | IsDeco n P}, g P = ∑ P ∈ E n, g P := by
-  have : {P : List (ℕ × ℕ) | IsDeco n P} = ↑(E n) := by
-    ext P; simp [mem_E]
-  rw [this, finsum_mem_coe_finset]
-
-/-- Cells in the first column. -/
-def col1 (P : List (ℕ × ℕ)) : ℕ := (P.head?.map Prod.snd).getD 0
-
-lemma col1_cons (ℓ : ℕ) (Q : List (ℕ × ℕ)) : col1 ((0, ℓ) :: Q) = ℓ := rfl
-
-lemma col1_lift (R : List (ℕ × ℕ)) (hR : R ≠ []) : col1 (lift R) = col1 R + 1 := by
-  match R, hR with
-  | c :: t, _ => simp [col1, lift]
-
-lemma ncard_eq (n : ℕ) (p : List (ℕ × ℕ) → Prop) [DecidablePred p] :
-    Set.ncard {P : List (ℕ × ℕ) | IsDeco n P ∧ p P} = ((E n).filter p).card := by
-  have : {P : List (ℕ × ℕ) | IsDeco n P ∧ p P} = ↑((E n).filter p) := by
-    ext P; simp [mem_E]
-  rw [this, Set.ncard_coe_finset]
-
-lemma sum_even (n : ℕ) :
-    ∑ ℓ ∈ Finset.Icc 1 n, (if Even ℓ then (1 : ℚ) else 0) = ((n / 2 : ℕ) : ℚ) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [Finset.sum_Icc_succ_top (by omega), ih]
-    split_ifs with h
-    · obtain ⟨k, hk⟩ := h
-      have : (n + 1) / 2 = n / 2 + 1 := by omega
-      rw [this]; push_cast; ring
-    · rw [Nat.not_even_iff_odd] at h
-      obtain ⟨k, hk⟩ := h
-      have : (n + 1) / 2 = n / 2 := by omega
-      rw [this]; ring
-
-/-- The number of deco polyominoes of height `n` with an even first column. -/
-noncomputable def Ev (n : ℕ) : ℚ := ∑ P ∈ E n, (if Even (col1 P) then (1 : ℚ) else 0)
-
-lemma Ev_rec (n : ℕ) : Ev (n + 2) + Ev (n + 1) =
-    ((n + 1).factorial : ℚ) * ((((n + 1) / 2 : ℕ) : ℚ) + 1) := by
-  unfold Ev
-  rw [sum_E]
-  have h1 : ∀ ℓ ∈ Finset.Icc 1 (n + 1), ∑ Q ∈ E (n + 1),
-      (if Even (col1 ((0, ℓ) :: Q)) then (1 : ℚ) else 0) =
-      (if Even ℓ then (1 : ℚ) else 0) * (n + 1).factorial := by
-    intro ℓ _
-    rw [← card_E n, Finset.card_eq_sum_ones, Nat.cast_sum, Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro Q _
-    by_cases h : Even ℓ
-    · simp [col1_cons, h]
-    · simp [col1_cons, h]
-  have h2 : ∑ R ∈ E (n + 1), (if Even (col1 (lift R)) then (1 : ℚ) else 0) =
-      (n + 1).factorial - ∑ P ∈ E (n + 1), (if Even (col1 P) then (1 : ℚ) else 0) := by
-    rw [← card_E n, Finset.card_eq_sum_ones, Nat.cast_sum, ← Finset.sum_sub_distrib]
-    apply Finset.sum_congr rfl
-    intro R hR
-    obtain ⟨ℓ, t, rfl, -⟩ := deco_head _ _ ((mem_E _ _).mp hR)
-    rw [col1_lift _ (by simp)]
-    simp only [Nat.even_add_one]
-    split_ifs <;> simp
-  rw [Finset.sum_congr rfl h1, ← Finset.sum_mul, sum_even, h2]
-  ring
-
-/-- The sequence of the former edition, defined by the entry's recurrence. -/
-def pa : ℕ → ℤ
-  | 0 => 0
-  | 1 => 0
-  | 2 => 1
-  | n + 3 => pa (n + 1) + ((n : ℤ) + 3) * (n + 1).factorial * ↑((n + 2) / 2)
-
-/-- The former edition's relation (proof by @ivillar, shortened by @jacksundaynature). -/
-lemma pa_T (m : ℕ) : pa (m+2) + pa (m+1) = (m+1).factorial * (((m+1)/2 : ℕ) + 1) := by
-  induction m with
-  | zero => simp [pa]
-  | succ m ih =>
-    have e : (((m+1)/2 : ℕ) : ℤ) + ((m+2)/2 : ℕ) = m+1 := by omega
-    rw [pa]
-    simp [Nat.factorial_succ, Nat.add_assoc] at e ih ⊢
-    grind
-
-/-- The former edition's sequence. -/
-def pb (n : ℕ) : ℤ := (n.factorial : ℤ) - pa n
-
-/-- The former edition's theorem, Mathar's recurrence for `pb` (proof by @landvaluetaxfan,
-shortened by @jacksundaynature). -/
-lemma pb_mathar : ∀ n : ℕ, 5 ≤ n →
-    pb n + pb (n - 1) - (n : ℤ) * ((n : ℤ) - 2) * pb (n - 2) -
-      (2 * (n : ℤ) - 3) * ((n : ℤ) - 2) * pb (n - 3) -
-      ((n : ℤ) - 2) * ((n : ℤ) - 3) * pb (n - 4) = 0 := by
-  have S (i : ℕ) : pa (2*i+1) + pa (2*i+2) = (2*i).factorial * ((2*i+1)*(i+1)) := by
-    induction i with
-    | zero => simp [pa]
-    | succ i ih =>
-      simp [pa, mul_add, add_assoc, Nat.factorial_succ, show ∀ c, (2*i+c)/2 = i+c/2 by omega] at ih ⊢
-      linear_combination ih
-  intro n hn
-  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  obtain ⟨i, rfl | rfl⟩ := Nat.even_or_odd' k <;>
-  simp [pb, pa, add_assoc, Nat.factorial_succ, show ∀ c, (2*i+c)/2 = i+c/2 by omega]
-  · linear_combination (8*i^2+26*i+20:ℤ) * S i
-  · linear_combination (8*i^2+34*i+35:ℤ) * S i
-
-lemma ev_pa : ∀ n : ℕ, 1 ≤ n → Ev n = ((pa n : ℤ) : ℚ)
-  | 0, h => by omega
-  | 1, _ => by simp [Ev, E, col1, pa]
-  | m + 2, _ => by
-    have ih := ev_pa (m + 1) (by omega)
-    have h1 := Ev_rec m
-    have h2 := pa_T m
-    generalize (m + 1) / 2 = q at h1 h2
-    have h3 := congrArg (fun z : ℤ => (z : ℚ)) h2
-    push_cast at h3 ih ⊢
-    linarith
-
-lemma a_eq (m : ℕ) : (a (m + 1) : ℚ) = (((m + 1).factorial : ℕ) : ℚ) - Ev (m + 1) := by
-  rw [a, ncard_eq (m + 1) (fun P => Odd ((P.head?.map Prod.snd).getD 0)), Finset.card_filter,
-    Nat.cast_sum]
-  · rw [← card_E m, Finset.card_eq_sum_ones, Nat.cast_sum]
-    unfold Ev
-    rw [← Finset.sum_sub_distrib]
-    apply Finset.sum_congr rfl
-    intro P _
-    by_cases h : Even ((P.head?.map Prod.snd).getD 0)
-    · have h' : ¬ Odd ((P.head?.map Prod.snd).getD 0) := Nat.not_odd_iff_even.mpr h
-      simp only [col1, h, h', if_true, if_false]; norm_num
-    · have h' : Odd ((P.head?.map Prod.snd).getD 0) := Nat.not_even_iff_odd.mp h
-      simp only [col1, h, h', if_true, if_false]; norm_num
-
-lemma a_pb (n : ℕ) (hn : 1 ≤ n) : (a n : ℤ) = pb n := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  apply @Int.cast_injective ℚ
-  have := a_eq m
-  rw [ev_pa (m + 1) hn] at this
-  simp only [pb]; push_cast at this ⊢; linarith
-
-theorem core_result : type_of% @main := by
-  have h1 := a_pb 1 (le_refl _)
-  have h2 := a_pb 2 (by omega)
-  have h1' : a 1 = 1 := by simp [pb, pa] at h1; exact_mod_cast h1
-  have h2' : a 2 = 1 := by simp [pb, pa, Nat.factorial] at h2; exact_mod_cast h2
-  refine ⟨h1', h2', ?_, ?_⟩
+      · rintro ⟨⟨j, Q⟩, hp, rfl⟩
+        rw [Finset.mem_product, Finset.mem_range] at hp
+        exact ⟨j, Q, Nat.lt_succ_iff.1 hp.1, (hD' Q).1 hp.2, rfl⟩
+      · rintro ⟨j, Q, hj, hQ, rfl⟩
+        exact ⟨(j, Q), Finset.mem_product.2 ⟨Finset.mem_range.2 (by omega), (hD' Q).2 hQ⟩, rfl⟩
+    · intro F
+      rw [Finset.sum_image hinj]
+      exact Finset.sum_product _ _ _
+  have hE : ∀ n, 1 ≤ n → ∃ D : Finset (List (ℕ × ℕ)), ∀ P, P ∈ D ↔ IsDeco n P := by
+    intro n hn
+    induction n, hn using Nat.le_induction with
+    | base => exact ⟨_, hbase⟩
+    | succ n hn ih =>
+      obtain ⟨D, hD'⟩ := ih
+      obtain ⟨D', hD'', -⟩ := hSum n hn D hD'
+      exact ⟨D', hD''⟩
+  choose! D hDm using hE
+  have hD1 : D 1 = {[(0, 1)]} := Finset.ext fun P => by rw [hDm 1 le_rfl, hbase]
+  have hRec : ∀ n, 1 ≤ n → ∀ F : List (ℕ × ℕ) → ℕ, ∑ P ∈ D (n + 1), F P =
+      ∑ Q ∈ D n, F (g 0 Q) + ∑ j ∈ Finset.range n, ∑ Q ∈ D n, F (g (j + 1) Q) := by
+    intro n hn F
+    obtain ⟨D', hm, hs⟩ := hSum n hn (D n) (hDm n hn)
+    have e : D (n + 1) = D' := Finset.ext fun P => by rw [hDm (n + 1) (by omega), hm]
+    rw [e, hs F, Finset.sum_range_succ', add_comm]
+  have hcard : ∀ n, 1 ≤ n → (D n).card = n.factorial := by
+    intro n hn
+    induction n, hn using Nat.le_induction with
+    | base => rw [hD1, Finset.card_singleton, Nat.factorial_one]
+    | succ n hn ih =>
+      have h := hRec n hn (fun _ => 1)
+      simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one] at h
+      rw [h, ih, Nat.factorial_succ]
+      ring
+  -- the statistic: 1 when the first column is odd
+  obtain ⟨wt, hwt⟩ : ∃ wt : List (ℕ × ℕ) → ℕ, ∀ P, wt P =
+      if Odd ((P.head?.map Prod.snd).getD 0) then 1 else 0 := ⟨_, fun _ => rfl⟩
+  have hA : ∀ n, 1 ≤ n → a n = ∑ P ∈ D n, wt P := by
+    intro n hn
+    have e : {P : List (ℕ × ℕ) | IsDeco n P ∧ Odd ((P.head?.map Prod.snd).getD 0)} =
+        (↑((D n).filter (fun P => Odd ((P.head?.map Prod.snd).getD 0))) :
+          Set (List (ℕ × ℕ))) := by
+      refine Set.ext fun P => ⟨fun h => ?_, fun h => ?_⟩
+      · exact Finset.mem_coe.2 (Finset.mem_filter.2 ⟨(hDm n hn P).2 h.1, h.2⟩)
+      · have h' := Finset.mem_filter.1 (Finset.mem_coe.1 h)
+        exact ⟨(hDm n hn P).1 h'.1, h'.2⟩
+    have e2 : a n = Set.ncard
+        {P : List (ℕ × ℕ) | IsDeco n P ∧ Odd ((P.head?.map Prod.snd).getD 0)} := rfl
+    rw [e2, e, Set.ncard_coe_finset, Finset.card_filter]
+    exact Finset.sum_congr rfl (fun P _ => (hwt P).symm)
+  have w0 : ∀ n Q, IsDeco n Q → wt (g 0 Q) + wt Q = 1 := by
+    intro n Q hQ
+    cases Q with
+    | nil => exact absurd hQ (hD0 _)
+    | cons c t =>
+      obtain ⟨b, l⟩ := c
+      have e1 : wt (g 0 ((b, l) :: t)) = if Odd (l + 1) then 1 else 0 := by
+        calc wt (g 0 ((b, l) :: t)) = wt ((b, l + 1) :: up t) := by rw [hg0, hphi1]
+          _ = _ := hwt _
+      have e2 : wt ((b, l) :: t) = if Odd l then 1 else 0 := hwt _
+      rw [e1, e2]
+      by_cases h : Odd l <;> simp [h, Nat.odd_add_one]
+  have wj : ∀ j Q, wt (g (j + 1) Q) = if Odd (j + 1) then 1 else 0 := by
+    intro j Q
+    calc wt (g (j + 1) Q) = wt ((0, j + 1) :: Q) := by rw [hg1 _ _ (Nat.le_add_left 1 j)]
+      _ = _ := hwt _
+  have hev : ∀ n, ∑ j ∈ Finset.range n, (if Odd (j + 1) then 1 else 0 : ℕ) = (n + 1) / 2 := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [Finset.sum_range_succ, ih]
+      by_cases h : Odd (n + 1)
+      · rw [if_pos h]
+        obtain ⟨k, hk⟩ := h
+        omega
+      · rw [if_neg h]
+        rw [Nat.not_odd_iff_even] at h
+        obtain ⟨k, hk⟩ := h
+        omega
+  have hE1 : ∀ k k' : ℕ, k' = k + 1 → 1 ≤ k → a k' + a k = k.factorial * (1 + k' / 2) := by
+    intro k k' hk' hk
+    subst hk'
+    have h2 : ∑ Q ∈ D k, wt (g 0 Q) + ∑ Q ∈ D k, wt Q = k.factorial := by
+      have h : ∀ Q ∈ D k, wt (g 0 Q) + wt Q = 1 := fun Q hQ => w0 k Q ((hDm k hk Q).1 hQ)
+      rw [← Finset.sum_add_distrib, Finset.sum_congr rfl h, Finset.sum_const, smul_eq_mul,
+        mul_one, hcard k hk]
+    have h3 : ∑ j ∈ Finset.range k, ∑ Q ∈ D k, wt (g (j + 1) Q) =
+        k.factorial * ((k + 1) / 2) := by
+      have h : ∀ j ∈ Finset.range k, ∑ Q ∈ D k, wt (g (j + 1) Q) =
+          k.factorial * (if Odd (j + 1) then 1 else 0) := by
+        intro j _
+        rw [Finset.sum_congr rfl (fun Q _ => wj j Q), Finset.sum_const, smul_eq_mul,
+          hcard k hk]
+      rw [Finset.sum_congr rfl h, ← Finset.mul_sum, hev k]
+    rw [hA (k + 1) (by omega), hA k hk, hRec k hk wt, h3, mul_add, mul_one]
+    omega
+  have hw1 : wt [(0, 1)] = 1 := (hwt _).trans (by simp)
+  have ha1 : a 1 = 1 := by rw [hA 1 le_rfl, hD1, Finset.sum_singleton, hw1]
+  have hZ : ∀ k k' : ℕ, k' = k + 1 → 1 ≤ k →
+      (a k' : ℤ) = (k.factorial : ℤ) * (1 + ((k' / 2 : ℕ) : ℤ)) - (a k : ℤ) := by
+    intro k k' hk' hk
+    rw [eq_sub_iff_add_eq, ← Nat.cast_add, hE1 k k' hk' hk, Nat.cast_mul, Nat.cast_add,
+      Nat.cast_one]
+  have hf : ∀ k k' : ℕ, k' = k + 1 → (k'.factorial : ℤ) = (k' : ℤ) * (k.factorial : ℤ) := by
+    intro k k' hk'
+    subst hk'
+    rw [Nat.factorial_succ, Nat.cast_mul]
+  refine ⟨ha1, ?_, ?_, ?_⟩
+  · have h := hE1 1 2 rfl le_rfl
+    rw [ha1, Nat.factorial_one] at h
+    omega
   · intro n hn
-    obtain ⟨k, rfl⟩ : ∃ k, n = k + 3 := ⟨n - 3, by omega⟩
-    rw [show k + 3 - 2 = k + 1 from rfl, a_pb _ (by omega), a_pb _ (by omega)]
-    simp only [pb, pa]
-    have e : (k + 2) / 2 + (k + 3) / 2 = k + 2 := by omega
-    generalize (k + 2) / 2 = q at e ⊢
-    generalize (k + 3) / 2 = r at e ⊢
-    have e' : (q : ℤ) + r = k + 2 := by exact_mod_cast e
-    rw [show (k + 3).factorial = (k + 3) * ((k + 2) * (k + 1).factorial) from by
-      simp only [Nat.factorial_succ]]
-    push_cast
-    linear_combination (-(((k : ℤ) + 3) * (k + 1).factorial)) * e'
+    have h1 := hZ (n - 1) n (by omega) (by omega)
+    have h2 := hZ (n - 2) (n - 1) (by omega) (by omega)
+    have f1 := hf (n - 2) (n - 1) (by omega)
+    have e1 : ((n - 1 : ℕ) : ℤ) = (n : ℤ) - 1 := by omega
+    have hq : (((n - 1) / 2 : ℕ) : ℤ) = (n : ℤ) - 1 - ((n / 2 : ℕ) : ℤ) := by omega
+    rw [h1, h2, f1, e1, hq]
+    ring
   · intro n hn
-    have := pb_mathar n hn
-    rw [a_pb n (by omega), a_pb (n - 1) (by omega), a_pb (n - 2) (by omega),
-      a_pb (n - 3) (by omega), a_pb (n - 4) (by omega)]
-    exact this
-
-end OMA.P_oeis_a121695_c2
-
-open OMA.P_oeis_a121695_c2 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a121695_c2.main := core_result
+    have h1 := hZ (n - 1) n (by omega) (by omega)
+    have h2 := hZ (n - 2) (n - 1) (by omega) (by omega)
+    have h3 := hZ (n - 3) (n - 2) (by omega) (by omega)
+    have h4 := hZ (n - 4) (n - 3) (by omega) (by omega)
+    have f1 := hf (n - 2) (n - 1) (by omega)
+    have f2 := hf (n - 3) (n - 2) (by omega)
+    have f3 := hf (n - 4) (n - 3) (by omega)
+    have e1 : ((n - 1 : ℕ) : ℤ) = (n : ℤ) - 1 := by omega
+    have e2 : ((n - 2 : ℕ) : ℤ) = (n : ℤ) - 2 := by omega
+    have e3 : ((n - 3 : ℕ) : ℤ) = (n : ℤ) - 3 := by omega
+    have hqa : ((n / 2 : ℕ) : ℤ) = (((n - 2) / 2 : ℕ) : ℤ) + 1 := by omega
+    have hqb : (((n - 1) / 2 : ℕ) : ℤ) = (((n - 3) / 2 : ℕ) : ℤ) + 1 := by omega
+    have hqc : (((n - 2) / 2 : ℕ) : ℤ) = (n : ℤ) - 3 - (((n - 3) / 2 : ℕ) : ℤ) := by omega
+    rw [h1, h2, h3, h4, f1, f2, f3, e1, e2, e3, hqa, hqb, hqc]
+    ring

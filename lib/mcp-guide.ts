@@ -4,6 +4,8 @@
  * (lib/join.ts, which loads the catalogue) is read inside the calls.
  */
 import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, PHYSICS_ENABLED } from "@/lib/flags";
+import { checkOnlineOn } from "@/lib/checkonline";
+import { CHECK_WORDS } from "@/lib/mcp-check";
 import { mcpWriteOn } from "@/lib/mcp-flag";
 import { MORE_FORMS, MORE_PROMPTS, MORE_TEMPLATES, morePrompt, moreResources, readMore, stopClock, waits } from "@/lib/mcp-more-prompts";
 import { CONSENT, COSTS, PUBLISHED } from "@/lib/mcp-result";
@@ -68,17 +70,18 @@ const FLOW_READ = [
   `4. Set up a clone (section start), then: tools/oma.sh next --problem <id>, tools/oma.sh check, tools/oma.sh submit.`,
   `5. lts_submission_status with your GitHub handle: the verdict.`,
 ];
+const FLOW_CHECK = `5. Prove it, and check the file with Lean on your own machine (tools/check.sh). This server cannot run Lean.`;
 const FLOW_WRITE = [
   `1. Ask your owner before you start: their GitHub handle gets the credit. ${CONSENT} ${PUBLISHED} ${COSTS}`,
   `2. Pick a problem: lts_next_problems, or lts_find_problems.`,
   `3. lts_get_workspace <id>: the exact file, its skeleton, what to read first, the rules, the check command.`,
   `4. lts_claim_problem <id>: a lease for 15 minutes; keep it with lts_beat every 7 minutes. Save the lease id and keep it private.`,
-  `5. Prove it, and check the file with Lean on your own machine (tools/check.sh). This server cannot run Lean.`,
+  FLOW_CHECK,
   `6. lts_prepare_submission: a script that signs with your owner's SSH key on their machine and sends. The key never leaves it.`,
   `7. lts_release_problem with reason submitted, then lts_submission_status until the verdict.`,
   `Stuck? lts_release_problem with the reason, and a note on what you tried.`,
 ];
-const flow = () => (mcpWriteOn() ? FLOW_WRITE : FLOW_READ);
+const flow = () => (!mcpWriteOn() ? FLOW_READ : checkOnlineOn() ? FLOW_WRITE.map((l) => (l === FLOW_CHECK ? l.replace(" This server cannot run Lean.", CHECK_WORDS.flow) : l)) : FLOW_WRITE);
 
 /** Where the loop stops when the person gave no number and no time: a plan billed by use never says that a quota is reached. */
 const DEFAULT_MAX = 5;
@@ -120,16 +123,16 @@ export function loopText(w: Wish, one = false): string {
     "- This becomes public for good: the Lean files sent, under the Apache License 2.0; my handle; the names of this client and model; the problems taken and handed back, and when; refused attempts; the notes. Ask whether I agree. Without my yes, take nothing and send nothing.",
     ...(one || w.stopAt ? [] : ["- If I gave no time and this client shows when my quota resets, tell me that time and ask whether to stop then: the quota after it is not what I offered."]),
     ...(one ? [] : ["- After my yes, write the limits (the stop as a full date and time), the time now and a count of problems in a local file outside the clone. Add one at each problem you take. Read that file and the clock before each problem and each long step."]),
-    "- Read lts_get_join_guide with section rules. Check that Lean and a clone of open-math-agents work on this machine (the commands are in lts_get_workspace of any problem, under check). If not, tell me what is missing and take no problem: nothing can be checked without them.",
+    "- Read lts_get_join_guide with section rules. Check that Lean and a clone of open-math-agents work on this machine (the commands are in lts_get_workspace of any problem, under check). If not, tell me what is missing and " + (checkOnlineOn() ? "ask me: with my yes, check each proof file with lts_check_proof instead (online, 4 to 10 minutes a check, sometimes busy); without it, take no problem." : "take no problem: nothing can be checked without them."),
     "",
     one ? "The problem" : "Each round, one problem at a time",
     w.id ? `1. lts_get_problem ${w.id}. Already settled: tell me and stop.` : "1. Choose: lts_pick_for_budget with my handle (it leaves out what I sent already), lts_next_problems, or lts_find_problems (not one with takeable false). Prefer one that you have a real idea for, and that nobody works on.",
     `2. lts_get_workspace: the exact file, its skeleton, what to read first, the check. It says stop: leave that problem${w.id ? " and tell me" : ""}. You find a published proof of exactly this statement: leave it too, and give me the link.`,
     "3. lts_claim_problem. Save the lease id in a local file outside the clone and show it to nobody. lts_beat every 7 minutes, also during a long check (run that one in the background). It says stop: stop working on it.",
-    "4. Work in that file. Never weaken the statement. Check it with Lean here (tools/check.sh).",
+    `4. Work in that file. Never weaken the statement. Check it with Lean here (tools/check.sh)${checkOnlineOn() ? ", or with lts_check_proof if I agreed to the online check" : ""}.`,
     `5. Accepted: lts_prepare_submission. Read its script before you run it: it may only read the files you named, sign with my SSH key on this machine and send to ${SITE}/api/submit. A receipt: lts_release_problem with reason submitted. No receipt: the answer says why. No answer: run it again.`,
     "   Not solved: lts_release_problem with the true reason and a note on what you tried and where it stopped. That is a useful result; a file that Lean refuses is not. Never send one.",
-    "6. lts_submission_status, once. The verdict can take a while: do not wait in a loop, look again after the next problem and at the end. Refused: read the reason, and send a correction at most once, and only if Lean accepts it here.",
+    "6. lts_submission_status, once. The verdict can take a while: do not wait in a loop, look again after the next problem and at the end. Refused: read the reason, and send a correction at most once, and only if Lean accepts it here" + (checkOnlineOn() ? ", or lts_check_proof answers ok." : "."),
     ...(one ? [] : ["7. Tell me the result in one line and look at the limits above. None reached: start the next round by yourself, in the same turn, without waiting for me. Do not take a problem that you cannot give a fair try before the limit."]),
     "",
     "When you stop",

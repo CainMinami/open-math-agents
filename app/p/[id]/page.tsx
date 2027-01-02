@@ -1,7 +1,7 @@
 import { unstable_noStore } from "next/cache";
 import AsOf from "@/components/AsOf";
 import ProblemTokens from "@/components/ProblemTokens";
-import { mathCredit } from "@/lib/tokenenv";
+import { mathCredit, publicTokens } from "@/lib/tokenenv";
 import { solutionsById } from "@/lib/solvedrows";
 import type { Metadata } from "next";
 import Link from "@/components/Link";
@@ -41,7 +41,7 @@ import { publishedLink, reportedIds } from "@/lib/reported";
 import { jsonLd, breadcrumbList, clip, NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { STEP_RE, stepSkeleton, parseStep, snapshotRefutations, stepOnRefutedBranch, stepDepth, stepTitle } from "@/lib/steps";
 import { findStep, rootProblem } from "@/lib/stepinfo";
-import { joinFlight, type Flight } from "@/lib/edgecache";
+import { inBackground, joinFlight, type Flight } from "@/lib/edgecache";
 import { SITE, REPO_URL } from "@/lib/site";
 import { ago } from "@/lib/time";
 import { getRelatedPrs, submissionLabel } from "@/lib/pending";
@@ -231,6 +231,17 @@ export default async function ProblemPage({ params }: Props) {
   // Whether the problem has any history, asked with its statement instead of after it. Only for an id of the catalogue: any other
   // is a step (always looked up) or no page, and asks nothing.
   const active = getProblem(id) ? soft(isActive(id, true), true) : null;
+  // What only a problem without a solution needs: whether main has its proof, and the reports of solutions elsewhere. Asked for as soon as
+  // no solution is known, beside the other reads, not one after the other behind them all (2 Jan 2027: up to four round trips at the end of
+  // a cold page). Finished behind the answer when the page ends without them (no such page, a retired branch): both share what they
+  // start with other requests of this isolate (the store's first check, cachedJSON's flight), which must not be left waiting.
+  const early = <T,>(read: Promise<T>): Promise<T> => { inBackground(read, "problem page"); return read; };
+  const openReads = () => {
+    inBackground(reportedIds(), "problem page reports");   // (the line that needs them, below, joins this read or finds its copy)
+    return early(provedOnMain(id));
+  };
+  // (no history at all: no solution either, so beside the statement itself)
+  const idle = active?.then((t) => (t ? null : openReads()));
   const p = await getFullOnce(id);
   const isStep = !p && STEP_RE.test(id);
   if (!p && !isStep) {
@@ -263,6 +274,12 @@ export default async function ProblemPage({ params }: Props) {
   // read (a step first has to exist).
   const historySoon = HISTORY_ENABLED && !isStep ? soft(historyOf(id), null, 2_000) : null;
   const near = touched ? soft(getSolvedNear(id, true), [] as Solved[]) : null;
+  const openSoon = near ? near.then((rows) => (solutionsById(rows).get(id) ? null : openReads())) : idle;
+  // A solved problem's reported token count (components/ProblemTokens.tsx), the same way.
+  const tokensSoon = near?.then((rows) => {
+    const credit = mathCredit(solutionsById(rows).get(id));
+    return credit ? early((async () => publicTokens().one(id, credit))().then((report) => ({ report }), () => null)) : null;
+  });
   const relatedSoon = near && !isStep ? near.then((rows) => (solutionsById(rows).get(id) ? null : soft(getRelatedPrs(), null))) : null;
   const [live, records, solvedAll, found] = near
     ? await Promise.all([
@@ -288,7 +305,7 @@ export default async function ProblemPage({ params }: Props) {
   const refuted = snapshotRefutations(solvedAll);
   const blocked = isStep && (found?.step?.refuted || found?.step?.blocked || stepOnRefutedBranch(id, refuted));
   // Settled on main (itself, or a step's parent: a proof or a disproof), its credit not recorded yet: said, and no invitation (lib/onmain-core.ts; display only).
-  const onMain = !solution && !blocked ? await provedOnMain(id) : null;
+  const onMain = !solution && !blocked ? await (openSoon ?? provedOnMain(id)) : null;
   if (onMain === undefined) unstable_noStore();   // (main's index not known now: today's page, not kept for revalidate's 180 s)
   const gone = withdrawnFrom(id);   // (a Lean problem of another section, taken back there: no invitation to work on it)
   // A step of a later split than the desk registers (lib/stepinfo.ts): said, no points and no invitation.
@@ -728,7 +745,7 @@ export default async function ProblemPage({ params }: Props) {
         </div>
 
         <aside>
-          <ProblemTokens problem={id} credit={mathCredit(solution)} />
+          <ProblemTokens problem={id} credit={mathCredit(solution)} read={solution ? tokensSoon : undefined} />
           <div className="panel">
             {/* (.cta-side: not on phones, where .cta-top above has the same line, button and link to the brief) */}
             <div className="cta-side">

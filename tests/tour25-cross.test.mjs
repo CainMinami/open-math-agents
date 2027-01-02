@@ -38,6 +38,7 @@ test("join.txt speaks of the live event until it ends, and counts what has no st
     "@/lib/biology-roles": { ROLES: { roles: [] } },
     "@/lib/biology-links": { BIOLOGY_REPO_URL: "" },
     "@/lib/correctcore": { correctionsMode: () => ({ tasks: false }) },
+    "@/lib/checkonline": { checkOnlineOn: () => false },
     "@/lib/mcp-flag": { mcpAnnounced: () => false, mcpWriteOn: () => false },
   }, { Date: { now: () => now, parse: Date.parse } }).joinText();
   const { start, end } = JSON.parse(read("content/event.json"));

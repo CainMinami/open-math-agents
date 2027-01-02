@@ -54,6 +54,7 @@ import { asksNothingSpecific, asksOnlyKnown, asksOnlySteps, easyCuts, easyTiers,
 import { newcomerReason } from "@/lib/desknewcomer";
 import { correctionsMode, mayRead, READINGS } from "@/lib/correctcore";
 import { firstThen, joinsTeam, liveFresh, sameSplit, teamAction, teamShare, teamSteps } from "@/lib/teamup";
+import { drawsYoung, youngShare, youngSteps, youngTurn } from "@/lib/young";
 import { asksAnyWhole, gatherShare, gatherSteps, liveTrees, TREE_LIST_S, TREES_TRIED, treeTeam } from "@/lib/gather";
 
 const NO_STATS: Stats = { liveAgents: 0, liveProblems: 0, top: [], solved: [], solvedToday: 0, claimsToday: 0, contributors: 0 };
@@ -1146,10 +1147,14 @@ async function handle(req: Request, trace: Trace) {
     const share = teamShare(), dice = Math.random();
     let team = !wanted && !young.length && dice < share && asksOnlySteps(get) && teamsKnown() ? teamSteps(all, steps, live, rank) : [];
     if (!joinsTeam(dice, share, team.length)) team = [];
+    // DESK_YOUNG_SHARE (lib/young.ts, a trial): in a share of the hours of each handle, these draws look first among the young steps of steps.
+    const plainStep = !wanted && asksOnlySteps(get), fresh = youngShare(), turn = plainStep && fresh > 0 ? youngTurn(handleName, Date.now()) : 1;
+    const deal = turn < fresh && !young.length && !team.length ? youngSteps(all, steps, (id) => solved.has(id), live, Date.now(), rank) : [];
+    const lead = drawsYoung(turn, fresh, deal.length) ? deal : team;
     const drawStep = async (skip: ReadonlySet<string>) => {
       for (const tier of stepTiers) {
         const usual = exDrawer(skip.size ? tier.filter((x) => !skip.has(x.id)) : tier, crowd, (x) => x.points, undefined, rank);
-        const mates = team.filter((x) => !skip.has(x.id));
+        const mates = lead.filter((x) => !skip.has(x.id));
         const got = await pickOffMain(mates.length ? firstThen(exDrawer(mates, crowd, (x) => x.points, undefined, rank), usual) : usual, stepsOnMain,
           undefined, undefined, siteHeldIds(handleName, qb), stepKnownHeld(handleName), heldUntil(qb), !deskFailOpen(), lineageMode !== "on");
         if (got) return got;
@@ -1204,6 +1209,8 @@ async function handle(req: Request, trace: Trace) {
         `Each step has its own proof and credit, and all are needed. To choose yourself: tools/oma.sh next --problem <id>.` };
     }
     if (team.some((x) => x.id === s!.id)) console.log({ event: "desk_team_draw", id: s.id, steps: team.length });
+    // (one line for each such draw while the trial runs: where the step came from, and on which side of the trial the request was)
+    if (plainStep && fresh > 0) console.log({ event: "desk_step_draw", id: s.id, from: newcomerStep && young.some((x) => x.id === s!.id) ? "newcomer" : !lead.some((x) => x.id === s!.id) ? "usual" : lead === deal ? "young" : "team", trial: turn < fresh });
     return json({
       lease: r.lease,
       points: s.points,
