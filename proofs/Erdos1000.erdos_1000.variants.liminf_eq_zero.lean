@@ -19,8 +19,8 @@ open Filter Finset Erdos1000
 namespace Q80
 
 lemma ex (B : ℝ) : ∃ n, B ≤ ∑ p ∈ (range n).filter Nat.Prime, (p : ℝ)⁻¹ := by
-  obtain ⟨n, h⟩ := (((not_summable_iff_tendsto_nat_atTop_of_nonneg fun n =>
-    Set.indicator_nonneg (fun n _ => by positivity) n).1
+  obtain ⟨n, h⟩ := (((not_summable_iff_tendsto_nat_atTop_of_nonneg fun n ↦
+    Set.indicator_nonneg (fun n _ ↦ by positivity) n).1
     not_summable_one_div_on_primes).eventually_ge_atTop B).exists
   exact ⟨n, by simpa [Set.indicator_apply, sum_filter] using h⟩
 
@@ -37,20 +37,20 @@ noncomputable instance : DecidablePred (· ∈ A) := Classical.decPred _
 
 noncomputable def seq : ℕ → ℕ := Nat.nth (· ∈ A)
 
-lemma pr {M r S} (h : S ⊆ P M r) : ∀ p ∈ S, p.Prime := fun p hp => (mem_filter.1 (h hp)).2
+lemma pr {M r S} (h : S ⊆ P M r) : ∀ p ∈ S, p.Prime := fun p hp ↦ (mem_filter.1 (h hp)).2
 
 lemma key {M r S} (h : S ⊆ P M r) : 0 < ∏ p ∈ S, p ∧ ∏ p ∈ S, p ≤ ∏ p ∈ P M r, p :=
-  ⟨prod_pos fun p hp => (pr h p hp).pos,
-    prod_le_prod_of_subset_of_one_le' h fun p hp _ => (mem_filter.1 hp).2.one_le⟩
+  ⟨prod_pos fun p hp ↦ (pr h p hp).pos,
+    prod_le_prod_of_subset_of_one_le' h fun p hp _ ↦ (mem_filter.1 hp).2.one_le⟩
 
 theorem st_gt : ∀ r, r < st r
   | 0 => by simp [st]
   | r + 1 => by have := st_gt r; simp only [st]; omega
 
-lemma st_mono : Monotone st := monotone_nat_of_le_succ fun r => by simp only [st]; omega
+lemma st_mono : Monotone st := monotone_nat_of_le_succ fun r ↦ by simp only [st]; omega
 
 lemma hinf : (Set.ofPred (· ∈ A)).Infinite :=
-  Set.infinite_of_forall_exists_gt fun a =>
+  Set.infinite_of_forall_exists_gt fun a ↦
     ⟨st a, (show st a ∈ A from ⟨a, ∅, empty_subset _, by simp⟩), st_gt a⟩
 
 lemma sc {x} (h : x ∈ A) : seq (Nat.count (· ∈ A) x) = x := Nat.nth_count h
@@ -67,7 +67,7 @@ lemma uniq {r s S} (h : S ⊆ P (st s) s) (h1 : st r ≤ st s * ∏ p ∈ S, p)
     have := Nat.le_mul_of_pos_right (st s) (key h).1; omega
 
 lemma one (k) : (phiSeq seq k : ℝ) / seq k ≤ 1 :=
-  div_le_one_of_le₀ (by exact_mod_cast (card_filter_le _ _).trans (by simp)) (by positivity)
+  div_le_one_of_le₀ (mod_cast (card_filter_le _ _).trans (by simp)) (by positivity)
 
 lemma ratio {r k S} (hS : S ⊆ P (st r) r) (hk : seq k = st r * ∏ p ∈ S, p) :
     (phiSeq seq k : ℝ) / seq k ≤ 2 * ∏ p ∈ S, (1 - (p : ℝ)⁻¹) := by
@@ -81,12 +81,12 @@ lemma ratio {r k S} (hS : S ⊆ P (st r) r) (hk : seq k = st r * ∏ p ∈ S, p)
     refine card_le_card ?_
     intro m
     simp only [mem_filter, mem_Icc, mem_Ico]
-    refine fun ⟨⟨h1, h2⟩, h3⟩ => ⟨⟨h1, by omega⟩, Nat.coprime_of_dvd fun q hq hqe hqm => ?_⟩
+    refine fun ⟨⟨h1, h2⟩, h3⟩ ↦ ⟨⟨h1, by omega⟩, Nat.coprime_of_dvd fun q hq hqe hqm ↦ ?_⟩
     have hqS : q ∈ S := by
       rw [← Nat.primeFactors_prod hp]; exact Nat.mem_primeFactors.2 ⟨hq, hqe, he.ne'⟩
     have hy : st r * ∏ p ∈ S.erase q, p ∈ A := ⟨r, _, (erase_subset q S).trans hS, rfl⟩
     have hxy : st r * ∏ p ∈ S, p = q * (st r * ∏ p ∈ S.erase q, p) := by
-      rw [← mul_prod_erase S (fun p => p) hqS]; ring
+      rw [← mul_prod_erase S (fun p ↦ p) hqS]; ring
     have hck := cs k
     rw [hk] at hck
     apply h3 _ (by
@@ -107,74 +107,73 @@ lemma ratio {r k S} (hS : S ⊆ P (st r) r) (hk : seq k = st r * ∏ p ∈ S, p)
   have h3 : (phiSeq seq k : ℝ) ≤ Nat.totient (∏ p ∈ S, p) * (st r + 1) := by
     exact_mod_cast h1.trans h2
   have h4 : (0 : ℝ) ≤ (∏ p ∈ S, p : ℕ) * ∏ p ∈ S, (1 - (p : ℝ)⁻¹) := by rw [← ht]; positivity
-  have h5 : (1 : ℝ) ≤ st r := by exact_mod_cast hM
+  have h5 : (1 : ℝ) ≤ st r := mod_cast hM
   rw [ht] at h3
-  rw [hk, div_le_iff₀ (by exact_mod_cast Nat.mul_pos hM he)]
+  rw [hk, div_le_iff₀ (mod_cast Nat.mul_pos hM he)]
   push_cast at *
   nlinarith [mul_le_mul_of_nonneg_left h5 h4]
 
+open Real in
 lemma block (r : ℕ) : ∃ N ≥ r, phiAvg seq N ≤ 1 / (r + 1) := by
-  have hT : ∀ S ∈ (P (st r) r).powerset, st r * ∏ p ∈ S, p ∈ A :=
-    fun S h => ⟨r, S, mem_powerset.1 h, rfl⟩
-  have hc : #((P (st r) r).powerset) ≤ #(range (Nat.count (· ∈ A) (st (r + 1)))) :=
-    card_le_card_of_injOn _ (fun S h => mem_range.2 (Nat.count_strict_mono (hT S h) (by
+  let T := P (st r) r
+  let N := Nat.count (· ∈ A) (st (r + 1))
+  have hT : ∀ S ∈ T.powerset, st r * ∏ p ∈ S, p ∈ A :=
+    fun S h ↦ ⟨r, S, mem_powerset.1 h, rfl⟩
+  have hc : #(T.powerset) ≤ #(range N) :=
+    card_le_card_of_injOn _ (fun S h ↦ mem_range.2 (Nat.count_strict_mono (hT S h) (by
       have := Nat.mul_le_mul_left (st r) (key (mem_powerset.1 h)).2
-      simp only [st]; omega))) fun S1 h1 S2 h2 h => by
+      simp only [st]; omega))) fun S1 h1 S2 h2 h ↦ by
       have := congrArg seq h
       rw [sc (hT S1 h1), sc (hT S2 h2)] at this
       rw [← Nat.primeFactors_prod (pr (mem_powerset.1 h1)),
         ← Nat.primeFactors_prod (pr (mem_powerset.1 h2)),
         Nat.eq_of_mul_eq_mul_left (Nat.zero_lt_of_lt (st_gt r)) this]
   rw [card_powerset, card_range] at hc
-  have hsum : ∑ k ∈ range (Nat.count (· ∈ A) (st (r + 1))),
+  have hsum : ∑ k ∈ range N,
       (phiSeq seq k : ℝ) / seq k ≤
-      st r + 2 * ∑ S ∈ (P (st r) r).powerset, ∏ p ∈ S, (1 - (p : ℝ)⁻¹) := by
+      st r + 2 * ∑ S ∈ T.powerset, ∏ p ∈ S, (1 - (p : ℝ)⁻¹) := by
     rw [← sum_range_add_sum_Ico _ (Nat.count_monotone _ (st_mono r.le_succ)), mul_sum]
-    refine add_le_add ((sum_le_card_nsmul _ _ 1 fun k _ => one k).trans
+    refine add_le_add ((sum_le_card_nsmul _ _ 1 fun k _ ↦ one k).trans
       (by simpa using Nat.count_le (· ∈ A))) ?_
-    refine (sum_le_sum_of_subset_of_nonneg (t := (P (st r) r).powerset.image
-      fun S => Nat.count (· ∈ A) (st r * ∏ p ∈ S, p)) ?_ fun _ _ _ => by positivity).trans
-      ((sum_image_le_of_nonneg fun _ _ => by positivity).trans
-        (sum_le_sum fun S h => ratio (mem_powerset.1 h) (sc (hT S h))))
+    refine (sum_le_sum_of_subset_of_nonneg (t := T.powerset.image
+      fun S ↦ Nat.count (· ∈ A) (st r * ∏ p ∈ S, p)) ?_ fun _ _ _ ↦ by positivity).trans
+      ((sum_image_le_of_nonneg fun _ _ ↦ by positivity).trans
+        (sum_le_sum fun S h ↦ ratio (mem_powerset.1 h) (sc (hT S h))))
     intro k hk
     rw [mem_Ico] at hk
     obtain ⟨s, S, hS, hx⟩ := Nat.nth_mem_of_infinite hinf k
     obtain rfl := uniq hS (hx ▸ (Nat.count_le_iff_le_nth hinf).1 hk.1)
       (hx ▸ (Nat.lt_nth_iff_count_lt hinf).1 hk.2)
     exact mem_image.2 ⟨S, mem_powerset.2 hS, hx ▸ Nat.count_nth_of_infinite hinf k⟩
-  have hE : ∑ S ∈ (P (st r) r).powerset, ∏ p ∈ S, (1 - (p : ℝ)⁻¹) ≤
-      2 ^ #(P (st r) r) * Real.exp (-((∑ p ∈ P (st r) r, (p : ℝ)⁻¹) / 2)) := by
-    have := prod_add (fun p : ℕ => 1 - (p : ℝ)⁻¹) 1 (P (st r) r)
+  have hE : ∑ S ∈ T.powerset, ∏ p ∈ S, (1 - (p : ℝ)⁻¹) ≤
+      2 ^ #T * exp (-((∑ p ∈ T, (p : ℝ)⁻¹) / 2)) := by
+    have := prod_add (fun p : ℕ ↦ 1 - (p : ℝ)⁻¹) 1 T
     simp only [Pi.one_apply, prod_const_one, mul_one] at this
-    calc _ = ∏ p ∈ P (st r) r, (1 - (p : ℝ)⁻¹ + 1) := this.symm
-      _ ≤ ∏ p ∈ P (st r) r, (2 * Real.exp (-((p : ℝ)⁻¹ / 2))) :=
-        prod_le_prod (fun p _ => by linarith [Nat.cast_inv_le_one (α := ℝ) p])
-          fun p _ => by linarith [Real.add_one_le_exp (-((p : ℝ)⁻¹ / 2))]
-      _ = _ := by rw [prod_mul_distrib, prod_const, ← Real.exp_sum, sum_neg_distrib, sum_div]
-  have hσ : 8 * ((r : ℝ) + 1) * ((st r : ℝ) + 1) ≤ ∑ p ∈ P (st r) r, (p : ℝ)⁻¹ :=
+    calc _ = ∏ p ∈ T, (1 - (p : ℝ)⁻¹ + 1) := this.symm
+      _ ≤ ∏ p ∈ T, (2 * exp (-((p : ℝ)⁻¹ / 2))) :=
+        prod_le_prod (fun p _ ↦ by linarith [Nat.cast_inv_le_one (α := ℝ) p])
+          fun p _ ↦ by linarith [add_one_le_exp (-((p : ℝ)⁻¹ / 2))]
+      _ = _ := by rw [prod_mul_distrib, prod_const, ← exp_sum, sum_neg_distrib, sum_div]
+  have hσ : 8 * ((r : ℝ) + 1) * ((st r : ℝ) + 1) ≤ ∑ p ∈ T, (p : ℝ)⁻¹ :=
     (ex _).choose_spec
-  have hK : ∑ p ∈ P (st r) r, (p : ℝ)⁻¹ ≤ #(P (st r) r) := by
-    simpa using sum_le_card_nsmul (P (st r) r) (fun p : ℕ => (p : ℝ)⁻¹) 1
-      fun p _ => Nat.cast_inv_le_one p
-  have h2 : (#(P (st r) r) : ℝ) < 2 ^ #(P (st r) r) := by exact_mod_cast Nat.lt_two_pow_self
-  have hc' : (2 : ℝ) ^ #(P (st r) r) ≤ Nat.count (· ∈ A) (st (r + 1)) := by exact_mod_cast hc
-  have hX : Real.exp (-((∑ p ∈ P (st r) r, (p : ℝ)⁻¹) / 2)) *
-      Real.exp ((∑ p ∈ P (st r) r, (p : ℝ)⁻¹) / 2) = 1 := by
-    rw [← Real.exp_add]; simp
-  have hX1 := Real.add_one_le_exp ((∑ p ∈ P (st r) r, (p : ℝ)⁻¹) / 2)
-  have hX0 := Real.exp_pos (-((∑ p ∈ P (st r) r, (p : ℝ)⁻¹) / 2))
+  have hK : ∑ p ∈ T, (p : ℝ)⁻¹ ≤ #T := by
+    simpa using sum_le_card_nsmul T (fun p : ℕ ↦ (p : ℝ)⁻¹) 1
+      fun p _ ↦ Nat.cast_inv_le_one p
+  have h2 : (#T : ℝ) < 2 ^ #T := mod_cast Nat.lt_two_pow_self
+  have hc' : (2 : ℝ) ^ #T ≤ N := mod_cast hc
   have hr : (0 : ℝ) ≤ r := r.cast_nonneg
   have hs : (0 : ℝ) ≤ st r := (st r).cast_nonneg
-  have hXr : Real.exp (-((∑ p ∈ P (st r) r, (p : ℝ)⁻¹) / 2)) * (r + 1) ≤ 1 / 4 := by
-    nlinarith [mul_le_mul_of_nonneg_left hX1 hX0.le]
-  refine ⟨Nat.count (· ∈ A) (st (r + 1)), ?_, ?_⟩
-  · have : (r : ℝ) < Nat.count (· ∈ A) (st (r + 1)) := by nlinarith
+  have hXr : exp (-((∑ p ∈ T, (p : ℝ)⁻¹) / 2)) * (r + 1) ≤ 1 / 4 := by
+    rw [exp_neg, inv_mul_eq_div, div_le_div_iff₀ (exp_pos _) (by norm_num)]
+    nlinarith [add_one_le_exp ((∑ p ∈ T, (p : ℝ)⁻¹) / 2)]
+  refine ⟨N, ?_, ?_⟩
+  · have : (r : ℝ) < N := by nlinarith
     exact_mod_cast this.le
   · unfold phiAvg
     rw [div_le_div_iff₀ (by nlinarith) (by positivity)]
     nlinarith [mul_le_mul_of_nonneg_right (hsum.trans (add_le_add le_rfl
       (mul_le_mul_of_nonneg_left hE two_pos.le))) (by positivity : (0 : ℝ) ≤ r + 1),
-      mul_le_mul_of_nonneg_left hXr (by positivity : (0 : ℝ) ≤ 2 ^ #(P (st r) r))]
+      mul_le_mul_of_nonneg_left hXr (by positivity : (0 : ℝ) ≤ 2 ^ #T)]
 
 end Q80
 
@@ -183,8 +182,8 @@ open Q80
 theorem OMA.solution : type_of% @Erdos1000.erdos_1000.variants.liminf_eq_zero := by
   have h0 (N) : 0 ≤ phiAvg seq N := by unfold phiAvg; positivity
   refine ⟨seq, Nat.nth_strictMono hinf, ?_, le_antisymm (ge_of_tendsto'
-    tendsto_one_div_add_atTop_nhds_zero_nat fun r => liminf_le_of_frequently_le
-      (frequently_atTop.2 fun a => ?_) (isBoundedUnder_of ⟨0, h0⟩)) ?_⟩
+    tendsto_one_div_add_atTop_nhds_zero_nat fun r ↦ liminf_le_of_frequently_le
+      (frequently_atTop.2 fun a ↦ ?_) (isBoundedUnder_of ⟨0, h0⟩)) ?_⟩
   · obtain ⟨r, S, h, e⟩ := Nat.nth_mem_of_infinite hinf 0
     rw [Q80.seq, e]
     exact Nat.mul_pos (Nat.zero_lt_of_lt (st_gt r)) (key h).1

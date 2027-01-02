@@ -39,26 +39,24 @@ lemma f_tangent {d x : ℝ} (hd : 0 ≤ d) (hx : 0 ≤ x) : f d + f' d * (x - d)
   have h1 := Real.log_le_sub_one_of_pos (show 0 < (d + 8) / (x + 8) by positivity)
   rw [Real.log_div hu hw.ne', div_sub_one hw.ne', le_div_iff₀ hw] at h1
   have h1' : 0 ≤ (log (x + 8) - log (d + 8)) * (x + 8) - (x - d) := by linarith
-  have key : 0 ≤ log (x + 8) * (d + 8) ^ 2 - log (d + 8) * (d + 8) * (x + 8) +
-      (log (d + 8) - 1) * (x - d) * (x + 8) := by
-    rcases le_total d x with h | h
-    · nlinarith [mul_nonneg (mul_nonneg (sub_nonneg.2 hL) (sq_nonneg (x - d))) hw.le,
-        mul_nonneg (sq_nonneg (d + 8)) h1', pow_nonneg (sub_nonneg.2 h) 3]
-    · nlinarith [mul_nonneg (sub_nonneg.2 hM) (sq_nonneg (x - d)),
-        mul_nonneg h1' (by linarith : (0 : ℝ) ≤ 2 * d - x + 8)]
-  rw [← sub_nonneg]
-  exact (div_nonneg key (by positivity : (0 : ℝ) ≤ 20 * (d + 8) ^ 2 * (x + 8))).trans_eq (by unfold f f'; field_simp; ring)
+  unfold f f'
+  field_simp
+  rcases le_total d x with h | h
+  · nlinarith [mul_nonneg (mul_nonneg (sub_nonneg.2 hL) (sq_nonneg (x - d))) hw.le,
+      mul_nonneg (sq_nonneg (d + 8)) h1', pow_nonneg (sub_nonneg.2 h) 3]
+  · nlinarith [mul_nonneg (sub_nonneg.2 hM) (sq_nonneg (x - d)),
+      mul_nonneg h1' (by linarith : (0 : ℝ) ≤ 2 * d - x + 8)]
 
 lemma fs {d : ℝ} (hd : 0 ≤ d) : 0 ≤ f d ∧ f' d ≤ 0 := by
   have := l2 (y := d + 8) (by linarith)
-  exact ⟨div_nonneg (div_nonneg (by linarith) (by linarith)) (by norm_num),
-    div_nonpos_of_nonpos_of_nonneg (div_nonpos_of_nonpos_of_nonneg (by linarith) (by positivity)) (by norm_num)⟩
+  unfold f f'
+  constructor <;> field_simp <;> linarith
 
 lemma f_ode {d : ℝ} (hd : 0 ≤ d) : 0 ≤ 1 - (d + 1) * f d + f' d * (d - d ^ 2) := by
   have hLy := Real.log_le_sub_one_of_pos (show 0 < d + 8 by linarith)
-  have key : 0 ≤ 20 * (d + 8) ^ 2 - (log (d + 8) * (10 * d + 8) + d ^ 2 - d) := by
-    nlinarith [mul_nonneg (sub_nonneg.2 hLy) (by linarith : (0 : ℝ) ≤ 10 * d + 8)]
-  exact (div_nonneg key (by positivity : (0 : ℝ) ≤ 20 * (d + 8) ^ 2)).trans_eq (by unfold f f'; field_simp; ring)
+  unfold f f'
+  field_simp
+  nlinarith [mul_nonneg (sub_nonneg.2 hLy) (by linarith : (0 : ℝ) ≤ 10 * d + 8)]
 
 open Finset
 
@@ -154,10 +152,11 @@ lemma ind (hG : G.CliqueFree 3) (W : Finset V) :
 
 end Graph
 
+end E802
+
+open E802 Finset in
 open scoped Classical in
-theorem main : ∃ c > (0 : ℝ), ∀ n : ℕ, ∀ G : SimpleGraph (Fin n),
-    G.CliqueFree 3 →
-      c * (log G.averageDegree / G.averageDegree) * n ≤ G.indepNum := by
+theorem OMA.solution : type_of% @Erdos802.erdos_802.variants.r_eq_three := by
   refine ⟨1 / 180, by norm_num, fun n G hG => ?_⟩
   obtain ⟨I, -, hI, hIc⟩ := ind G hG (univ : Finset (Fin n))
   have hα : (#I : ℝ) ≤ G.indepNum := by exact_mod_cast hI.card_le_indepNum
@@ -181,8 +180,3 @@ theorem main : ∃ c > (0 : ℝ), ∀ n : ℕ, ∀ G : SimpleGraph (Fin n),
       nlinarith [mul_nonneg (sub_nonneg.2 this) (by linarith : (0 : ℝ) ≤ t + 8),
         mul_nonneg (by linarith : (0 : ℝ) ≤ log (t + 8)) (sub_nonneg.2 h1)]
   nlinarith [mul_le_mul_of_nonneg_right key (Nat.cast_nonneg n : (0 : ℝ) ≤ n)]
-
-end E802
-
-theorem OMA.solution : type_of% @Erdos802.erdos_802.variants.r_eq_three :=
-  E802.main

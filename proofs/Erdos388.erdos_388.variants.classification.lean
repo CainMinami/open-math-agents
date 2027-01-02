@@ -42,16 +42,17 @@ def OMA.answer : Set (ℕ × ℕ × ℕ × ℕ) :=
 
 namespace OMA
 
-lemma prod_asc (m k : ℕ) : (∏ i ∈ Finset.Icc 1 k, (m + i)) = (m + 1).ascFactorial k := by
+open Finset
+
+lemma prod_asc (m k : ℕ) : (∏ i ∈ Icc 1 k, (m + i)) = (m + 1).ascFactorial k := by
   induction k with
   | zero => simp
   | succ k ih =>
-    have h : Finset.Icc 1 (k + 1) = insert (k + 1) (Finset.Icc 1 k) := by
+    have h : Icc 1 (k + 1) = insert (k + 1) (Icc 1 k) := by
       ext i
-      simp only [Finset.mem_Icc, Finset.mem_insert]
+      simp only [mem_Icc, mem_insert]
       omega
-    have hn : k + 1 ∉ Finset.Icc 1 k := by simp
-    rw [h, Finset.prod_insert hn, ih, Nat.ascFactorial_succ]
+    rw [h, prod_insert (by simp), ih, Nat.ascFactorial_succ]
     congr 1
     omega
 
@@ -100,16 +101,9 @@ lemma shorter {m k u l : ℕ} (hk : 0 < k) (hd : m + k ≤ u)
   have h₄ := Nat.pow_succ_le_ascFactorial (u + 1) l
   omega
 
-lemma tail_pos {a : ℕ} (ha : 0 < a) (t : ℕ) : 0 < a.ascFactorial t := by
-  obtain ⟨b, rfl⟩ := Nat.exists_eq_succ_of_ne_zero ha.ne'
-  exact Nat.ascFactorial_pos b t
-
 lemma tail_gt {a : ℕ} (ha : 2 ≤ a) (v : ℕ) : 1 < a.ascFactorial (v + 1) := by
   rw [← split_first]
-  have hp : 1 ≤ (a + 1).ascFactorial v := tail_pos (by omega) v
-  have hh := Nat.mul_le_mul_left a hp
-  simp only [Nat.mul_one] at hh
-  omega
+  exact ha.trans (Nat.le_mul_of_pos_right _ (Nat.ascFactorial_pos a v))
 
 lemma grow_spec {a q f t : ℕ} (ha : 2 ≤ a) :
     grow a q f = some t ↔ t ≤ f ∧ q = a.ascFactorial t := by
@@ -175,20 +169,20 @@ theorem OMA.solution : Erdos388.erdos_388.variants.classification.answer = OMA.a
     have ht : 4 + t = l := by dsimp [t]; omega
     let d := (b + 1).ascFactorial 4
     let q := (b + 5).ascFactorial t
-    refine ⟨a + k, k, Finset.mem_Icc.mpr ⟨by omega, by omega⟩, (d, q), ?_, ?_⟩
+    refine ⟨a + k, k, Finset.mem_Icc.2 ⟨by omega, by omega⟩, (d, q), ?_, ?_⟩
     · apply Nat.mem_divisorsAntidiagonal.mpr
       rw [Nat.add_descFactorial_eq_ascFactorial]
       refine ⟨?_, (Nat.ascFactorial_pos a k).ne'⟩
       exact (split_four b t).trans ((congrArg ((b + 1).ascFactorial) ht).trans he.symm)
     · apply (candidate_spec _ _ _ _).mpr
-      refine ⟨b, t, (decode4_spec _ _).mpr rfl, hab, (grow_spec (by omega)).mpr ⟨?_, rfl⟩, ?_⟩
+      refine ⟨b, t, (decode4_spec _ _).2 rfl, hab, (grow_spec (by omega)).2 ⟨?_, rfl⟩, ?_⟩
       · dsimp [t]; omega
       · rw [ht, Nat.add_sub_cancel]
   · rintro ⟨n, j, hj, dq, hdq, hc⟩
-    obtain ⟨m, t, hm, hnm, hg, he⟩ := (candidate_spec _ _ _ _).mp hc
-    have ⟨hj₁, hj₂⟩ := Finset.mem_Icc.mp hj
-    have hmul := (Nat.mem_divisorsAntidiagonal.mp hdq).1
-    rw [(decode4_spec _ _).mp hm, ((grow_spec (by omega)).mp hg).2, split_four] at hmul
+    obtain ⟨m, t, hm, hnm, hg, he⟩ := (candidate_spec _ _ _ _).1 hc
+    have ⟨hj₁, hj₂⟩ := Finset.mem_Icc.1 hj
+    have hmul := (Nat.mem_divisorsAntidiagonal.1 hdq).1
+    rw [(decode4_spec _ _).1 hm, ((grow_spec (by omega)).1 hg).2, split_four] at hmul
     have hn : n - j + j = n := Nat.sub_add_cancel hj₂
     rw [← hn, Nat.add_descFactorial_eq_ascFactorial] at hmul
     cases he

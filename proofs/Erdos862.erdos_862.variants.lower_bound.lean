@@ -12,20 +12,18 @@ private lemma ruzsa_sidon (p : ℕ) (hp : p.Prime) :
   obtain ⟨g, hg⟩ := IsCyclic.exists_ofOrder_eq_natCard (α := (ZMod (q + 1))ˣ)
   rw [Nat.card_eq_fintype_card, ZMod.card_units (q + 1)] at hg; simp at hg
   let u (i : ℕ) : ZMod (q + 1) := (g ^ i : (ZMod (q + 1))ˣ)
-  let k (i : ℕ) := (i + (q + 1) - (u i).val) % (q + 1)
+  let k (i : ℕ) := ((i : ZMod (q + 1)) - u i).val
   let f (i : ℕ) := 1 + i + q * k i
   have hq1 : ((q : ℕ) : ZMod (q + 1)) = -1 := by
     have h0 : ((q + 1 : ℕ) : ZMod (q + 1)) = 0 := ZMod.natCast_self _; push_cast at h0; linear_combination h0
   have hfcast (i : ℕ) : ((f i : ℕ) : ZMod (q + 1)) = 1 + u i := by
-    have hval : (u i).val ≤ i + (q + 1) := (ZMod.val_lt (u i)).le.trans (Nat.le_add_left _ _)
-    have hk : ((k i : ℕ) : ZMod (q + 1)) = (i : ZMod (q + 1)) - u i := by
-      rw [ZMod.natCast_mod, Nat.cast_sub hval, Nat.cast_add, ZMod.natCast_self, ZMod.natCast_zmod_val]; ring
-    dsimp [f]; push_cast; rw [hq1, hk]; ring
+    simp only [f, k, Nat.cast_add, Nat.cast_one, Nat.cast_mul, hq1, ZMod.natCast_zmod_val]
+    ring
   have hu_inj {a b} (ha : a < q) (hb : b < q) (h : u a = u b) : a = b :=
     Nat.ModEq.eq_of_lt_of_lt (hg ▸ pow_eq_pow_iff_modEq.1 (Units.ext h)) ha hb
   refine ⟨(range q).image f, fun x hx => ?_, fun x hx y hy z hz w hw hsum => ?_, ?_⟩
   · obtain ⟨i, hi, rfl⟩ := mem_image.1 hx
-    have hi' := mem_range.1 hi; have hki : k i < q + 1 := Nat.mod_lt _ (Nat.succ_pos q)
+    have hi' := mem_range.1 hi; have hki : k i < q + 1 := ZMod.val_lt _
     rw [mem_Icc]; exact ⟨by dsimp [f]; omega, by dsimp [f]; nlinarith⟩
   · obtain ⟨a, ha, rfl⟩ := mem_image.1 (mem_coe.1 hx); obtain ⟨b, hb, rfl⟩ := mem_image.1 (mem_coe.1 hy)
     obtain ⟨c, hc, rfl⟩ := mem_image.1 (mem_coe.1 hz); obtain ⟨d, hd, rfl⟩ := mem_image.1 (mem_coe.1 hw)
@@ -42,17 +40,14 @@ private lemma ruzsa_sidon (p : ℕ) (hp : p.Prime) :
       have e := congrArg (Nat.cast : ℕ → ZMod (q + 1)) hsum
       simp only [Nat.cast_add, hfcast] at e; linear_combination e
     rcases mul_eq_zero.1 (show (u a - u b) * (u a - u d) = 0 by linear_combination u a * hadd - hprod) with h | h
-    · have hab := hu_inj ha' hb' (sub_eq_zero.1 h)
-      have hcd := hu_inj hc' hd' (add_left_cancel (hab ▸ hadd))
-      exact Or.inl ⟨by rw [hab], by rw [hcd]⟩
-    · have had := hu_inj ha' hd' (sub_eq_zero.1 h)
-      have hcb := hu_inj hc' hb' (by rw [had] at hadd; linear_combination hadd)
-      exact Or.inr ⟨by rw [had], by rw [hcb]⟩
+    · obtain rfl := hu_inj ha' hb' (sub_eq_zero.1 h)
+      exact .inl ⟨rfl, Nat.add_left_cancel hsum⟩
+    · obtain rfl := hu_inj ha' hd' (sub_eq_zero.1 h)
+      exact .inr ⟨rfl, by omega⟩
   · rw [card_image_of_injOn fun i hi j hj hij => by
-      have h1 : (1 + i) % q = (1 + j) % q := by
-        simpa [f, Nat.add_mul_mod_self_left] using congrArg (· % q) hij
-      exact Nat.ModEq.eq_of_lt_of_lt (Nat.ModEq.add_left_cancel' 1 h1)
-        (mem_range.1 (mem_coe.1 hi)) (mem_range.1 (mem_coe.1 hj)), card_range]; simp
+      have h := congrArg (Nat.cast : ℕ → ZMod (q + 1)) hij
+      rw [hfcast, hfcast] at h
+      exact hu_inj (mem_range.1 hi) (mem_range.1 hj) (add_left_cancel h), card_range]; simp
 
 private lemma count_max_sidon {N M : ℕ} (hn : 3 * M + 1 ≤ N) (B : Finset ℕ)
     (hb : B ⊆ Icc 1 M) (hs : IsSidon (B : Set ℕ)) {w : ℕ} (hw : w ∈ B) :

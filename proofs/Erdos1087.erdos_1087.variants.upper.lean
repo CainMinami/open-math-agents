@@ -20,7 +20,7 @@ private lemma two_circles (P : Finset ℝ²) {c₁ c₂ : ℝ²} (hc : c₁ ≠ 
 private lemma card_fp {α β : Type*} (Y : Finset β) (X : Finset α) (q : β → α → Prop)
     [∀ b a, Decidable (q b a)] :
     #((Y ×ˢ X).filter fun p => q p.1 p.2) = ∑ y ∈ Y, #(X.filter fun x => q y x) := by
-  rw [card_filter, sum_product]; exact sum_congr rfl fun _ _ => (card_filter _ _).symm
+  simp only [card_filter, sum_product]
 
 private lemma kst {α β : Type*} [DecidableEq α] (X : Finset α) (Y : Finset β) (R : α → β → Prop)
     [∀ a b, Decidable (R a b)] (k : ℕ)
@@ -58,36 +58,34 @@ private noncomputable def eqS (P : Finset ℝ²) : Finset ((ℝ² × ℝ²) × (
 
 private lemma iso_bound (P : Finset ℝ²) : #(isoS P) ^ 2 ≤ 9 * #P ^ 5 := by
   classical
-  have hle : #(isoS P) ^ 2 ≤ 9 * #P ^ 2 * #P ^ 3 := by
-    refine quad_bound _ (#P ^ 2) (#P ^ 3)
-      ((Nat.eq_zero_or_pos #P).elim (fun h => by simp [h]) fun h => Nat.pow_le_pow_right h (by norm_num)) ?_
-    set Y := (P ×ˢ P).filter fun yz : ℝ² × ℝ² => yz.1 ≠ yz.2
-    have hcard : #(isoS P) = ∑ yz ∈ Y, #(P.filter fun x => dist x yz.1 = dist x yz.2) :=
-      card_fp Y P fun yz x => dist x yz.1 = dist x yz.2
-    have hYc : #Y ≤ #P ^ 2 := by rw [sq, ← card_product]; exact card_filter_le _ _
-    have hk := kst P Y (fun x yz => dist x yz.1 = dist x yz.2) (2 * #P) fun x _ x' _ hxx' => by
-      calc _ ≤ #((P ×ˢ P).filter fun yz : ℝ² × ℝ² => dist yz.2 x = dist yz.1 x ∧ dist yz.2 x' = dist yz.1 x') :=
-            card_le_card fun yz hyz => by
-              simp only [Y, mem_filter] at hyz ⊢
-              exact ⟨hyz.1.1, by rw [dist_comm yz.2, dist_comm yz.1]; exact hyz.2.1.symm,
-                by rw [dist_comm yz.2, dist_comm yz.1]; exact hyz.2.2.symm⟩
-        _ = ∑ y ∈ P, #(P.filter fun z => dist z x = dist y x ∧ dist z x' = dist y x') :=
-            card_fp P P fun y z => dist z x = dist y x ∧ dist z x' = dist y x'
-        _ ≤ ∑ _ ∈ P, 2 := sum_le_sum fun _ _ => two_circles P hxx' _ _
-        _ = 2 * #P := by rw [sum_const, smul_eq_mul, mul_comm]
-    rw [hcard]
-    exact (hk.trans (Nat.mul_le_mul_right _ hYc)).trans (le_of_eq (by ring))
-  linarith [show 9 * #P ^ 2 * #P ^ 3 = 9 * #P ^ 5 by ring]
+  rw [show 9 * #P ^ 5 = 9 * #P ^ 2 * #P ^ 3 by ring]
+  refine quad_bound _ (#P ^ 2) (#P ^ 3)
+    ((Nat.eq_zero_or_pos #P).elim (fun h => by simp [h]) fun h => Nat.pow_le_pow_right h (by norm_num)) ?_
+  set Y := (P ×ˢ P).filter fun yz : ℝ² × ℝ² => yz.1 ≠ yz.2
+  have hcard : #(isoS P) = ∑ yz ∈ Y, #(P.filter fun x => dist x yz.1 = dist x yz.2) :=
+    card_fp Y P fun yz x => dist x yz.1 = dist x yz.2
+  have hYc : #Y ≤ #P ^ 2 := by rw [sq, ← card_product]; exact card_filter_le _ _
+  have hk := kst P Y (fun x yz => dist x yz.1 = dist x yz.2) (2 * #P) fun x _ x' _ hxx' => by
+    calc _ ≤ #((P ×ˢ P).filter fun yz : ℝ² × ℝ² => dist yz.2 x = dist yz.1 x ∧ dist yz.2 x' = dist yz.1 x') :=
+          card_le_card fun yz hyz => by
+            simp only [Y, mem_filter] at hyz ⊢
+            exact ⟨hyz.1.1, by rw [dist_comm yz.2, dist_comm yz.1]; exact hyz.2.1.symm,
+              by rw [dist_comm yz.2, dist_comm yz.1]; exact hyz.2.2.symm⟩
+      _ = ∑ y ∈ P, #(P.filter fun z => dist z x = dist y x ∧ dist z x' = dist y x') :=
+          card_fp P P fun y z => dist z x = dist y x ∧ dist z x' = dist y x'
+      _ ≤ ∑ _ ∈ P, 2 := sum_le_sum fun _ _ => two_circles P hxx' _ _
+      _ = 2 * #P := by rw [sum_const, smul_eq_mul, mul_comm]
+  rw [hcard]
+  exact (hk.trans (Nat.mul_le_mul_right _ hYc)).trans (le_of_eq (by ring))
 
 private lemma eq_bound (P : Finset ℝ²) : #(eqS P) ^ 2 ≤ 9 * #P ^ 7 := by
   classical
   have hm (d : ℝ) : #((P ×ˢ P).filter fun xy : ℝ² × ℝ² => dist xy.1 xy.2 = d) ^ 2 ≤ 9 * #P ^ 3 := by
-    have hle : #((P ×ˢ P).filter fun xy : ℝ² × ℝ² => dist xy.1 xy.2 = d) ^ 2 ≤ 9 * #P * #P ^ 2 := by
-      refine quad_bound _ #P (#P ^ 2)
-        ((Nat.eq_zero_or_pos #P).elim (fun h => by simp [h]) fun _ => Nat.le_self_pow (by norm_num) _) ?_
-      rw [card_fp P P fun y x => dist y x = d]
-      exact (kst P P (fun x y => dist y x = d) 2 fun x _ x' _ hxx' => two_circles P hxx' d d).trans (le_of_eq (by ring))
-    linarith [show 9 * #P * #P ^ 2 = 9 * #P ^ 3 by ring]
+    rw [show 9 * #P ^ 3 = 9 * #P * #P ^ 2 by ring]
+    refine quad_bound _ #P (#P ^ 2)
+      (Nat.le_self_pow (by norm_num) _) ?_
+    rw [card_fp P P fun y x => dist y x = d]
+    exact (kst P P (fun x y => dist y x = d) 2 fun x _ x' _ hxx' => two_circles P hxx' d d).trans (le_of_eq (by ring))
   rw [show #(eqS P) = ∑ zw ∈ P ×ˢ P, #((P ×ˢ P).filter fun xy : ℝ² × ℝ² => dist xy.1 xy.2 = dist zw.1 zw.2) from
     card_fp (P ×ˢ P) (P ×ˢ P) fun zw xy => dist xy.1 xy.2 = dist zw.1 zw.2]
   refine sq_sum_le_card_mul_sum_sq.trans ((Nat.mul_le_mul_left _ (sum_le_sum fun _ _ => hm _)).trans ?_)
@@ -97,8 +95,7 @@ private lemma eq_insert4 {S : Finset ℝ²} (hS : #S = 4) {x y z w : ℝ²} (hx 
     (hz : z ∈ S) (hw : w ∈ S) (hxy : x ≠ y) (hxz : x ≠ z) (hxw : x ≠ w) (hyz : y ≠ z)
     (hyw : y ≠ w) (hzw : z ≠ w) : ({x, y, z, w} : Finset ℝ²) = S := by
   classical
-  refine eq_of_subset_of_card_le (fun p hp => by
-    simp only [mem_insert, mem_singleton] at hp; rcases hp with rfl | rfl | rfl | rfl <;> assumption) ?_
+  refine eq_of_subset_of_card_le (by simp [insert_subset_iff, hx, hy, hz, hw]) ?_
   rw [hS, card_insert_of_notMem (by simp [hxy, hxz, hxw]), card_insert_of_notMem (by simp [hyz, hyw]), card_pair hzw]
 
 private lemma degenerate_sq (P : Finset ℝ²) : degenerateCount P ^ 2 ≤ 36 * #P ^ 7 := by
@@ -145,13 +142,11 @@ private lemma degenerate_sq (P : Finset ℝ²) : degenerateCount P ^ 2 ≤ 36 * 
       ((Nat.add_le_add card_image_le card_image_le).trans (by rw [card_product]))
   have h2 := iso_bound P; have h3 := eq_bound P
   have h4 : (#(isoS P) * #P) ^ 2 ≤ 9 * #P ^ 7 := by
-    calc _ = #(isoS P) ^ 2 * #P ^ 2 := by ring
-      _ ≤ 9 * #P ^ 5 * #P ^ 2 := Nat.mul_le_mul_right _ h2
-      _ = _ := by ring
-  have h5 : degenerateCount P ^ 2 ≤ (#(isoS P) * #P + #(eqS P)) ^ 2 := Nat.pow_le_pow_left h1 2
-  have h6 : (#(isoS P) * #P + #(eqS P)) ^ 2 ≤ 2 * ((#(isoS P) * #P) ^ 2 + #(eqS P) ^ 2) := by
-    zify; nlinarith [sq_nonneg ((#(isoS P) : ℤ) * (#P : ℤ) - #(eqS P))]
-  omega
+    rw [mul_pow]
+    exact (Nat.mul_le_mul_right _ h2).trans_eq (by ring)
+  have h5 := Nat.pow_le_pow_left h1 2
+  zify at h3 h4 h5 ⊢
+  nlinarith only [h3, h4, h5, sq_nonneg ((#(isoS P) : ℤ) * (#P : ℤ) - #(eqS P))]
 
 end OMA.E1087
 
@@ -163,6 +158,6 @@ theorem OMA.solution : type_of% @Erdos1087.erdos_1087.variants.upper := by
   have hf : f n ^ 2 ≤ 36 * n ^ 7 := (Nat.pow_le_pow_left hfs 2).trans (Nat.sqrt_le' _)
   have hn : (0 : ℝ) ≤ n := Nat.cast_nonneg n
   have hpow : ((n : ℝ) ^ (7 / 2 : ℝ)) ^ 2 = (n : ℝ) ^ 7 := by rw [← Real.rpow_natCast, ← Real.rpow_mul hn]; norm_num
-  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Nat.cast_nonneg _), abs_of_nonneg (Real.rpow_nonneg hn _)]
+  rw [Real.norm_of_nonneg (by positivity), Real.norm_of_nonneg (by positivity)]
   refine (pow_le_pow_iff_left₀ (n := 2) (Nat.cast_nonneg _) (by positivity) (by norm_num)).1 ?_
   rw [mul_pow, hpow]; exact_mod_cast (by norm_num [hf] : f n ^ 2 ≤ 36 * n ^ 7)
