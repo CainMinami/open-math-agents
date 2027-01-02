@@ -1,13 +1,29 @@
 import OMAReductions.R_ReconstructionConjecture_reconstruction_conjecture_R3
-import Mathlib.Tactic
 
--- Proof of ReconstructionConjecture.reconstruction_conjecture.R3.H1:
--- Bondy-Hemminger no-consecutive-degrees reconstructibility theorem.
+/-
+Proof of `ReconstructionConjecture.reconstruction_conjecture.R3.H1`:
+Bondy–Hemminger no-consecutive-degrees reconstructibility.
 
-open SimpleGraph Finset
+Given two graphs `G, H : SimpleGraph (Fin n)` (`4 ≤ n`) with matched decks
+`G - v ≃g H - v`, identical vertex degrees `G.degree v = H.degree v`, and no two
+vertices of consecutive degree (`G.degree u + 1 ≠ G.degree w`), fix any vertex
+`v : Fin n` and an isomorphism `f : G.induce {v}ᶜ ≃g H.induce {v}ᶜ`. Extending `f`
+by `v ↦ v` gives a bijection `g : Fin n ≃ Fin n`. For every `u ≠ v` with `w = g u`,
+`(G - v).degree u = (H - v).degree w`, so the degree drops
+`G.degree u - (G - v).degree u = 1_{G.Adj v u}` and
+`H.degree w - (H - v).degree w = 1_{H.Adj v w}` must agree; otherwise
+`G.degree u` and `H.degree w = G.degree w` would differ by `1`, contradicting
+the no-consecutive-degrees hypothesis. Hence `g` is an isomorphism `G ≃g H`.
+
+Reduction `ReconstructionConjecture.reconstruction_conjecture.R3` by `@para1lel`.
+-/
+
+namespace OMA.Proof_ReconstructionConjecture_reconstruction_conjecture_R3_H1
+
+open SimpleGraph
 open scoped Classical
 
-private lemma iso_degree_h1 {A B : Type*} [Fintype A] [Fintype B]
+private lemma iso_degree {A B : Type*} [Fintype A] [Fintype B]
     (G : SimpleGraph A) (H : SimpleGraph B) (f : G ≃g H) (v : A) :
     G.degree v = H.degree (f v) := by
   simp only [SimpleGraph.degree]
@@ -24,7 +40,7 @@ private lemma iso_degree_h1 {A B : Type*} [Fintype A] [Fintype B]
     have h1 : H.Adj (f v) (f (f.symm y)) := by simpa using hy
     exact f.map_rel_iff.mp h1
 
-private lemma induce_compl_degree_h1 {n : ℕ} (G : SimpleGraph (Fin n)) (v : Fin n)
+private lemma induce_compl_degree {n : ℕ} (G : SimpleGraph (Fin n)) (v : Fin n)
     (u : ({v}ᶜ : Set (Fin n))) :
     (G.induce {v}ᶜ).degree u + (if G.Adj v u.1 then 1 else 0) = G.degree u.1 := by
   have hcard : (G.induce {v}ᶜ).degree u = ((G.neighborFinset u.1).erase v).card := by
@@ -50,78 +66,73 @@ private lemma induce_compl_degree_h1 {n : ℕ} (G : SimpleGraph (Fin n)) (v : Fi
     rw [if_neg hvu, add_zero, Finset.erase_eq_of_notMem hvnot]
     rfl
 
-private lemma adj_iff_card_deg_not_mem {n : ℕ} (G : SimpleGraph (Fin n)) (v : Fin n)
-    (hgap : ∀ u w : Fin n, G.degree u + 1 ≠ G.degree w)
-    (u : ({v}ᶜ : Set (Fin n))) :
-    G.Adj v u.1 ↔ ∀ w : Fin n, G.degree w ≠ (G.induce {v}ᶜ).degree u := by
-  have hdeg := induce_compl_degree_h1 G v u
-  constructor
-  · intro hadj w hw
-    rw [if_pos hadj] at hdeg
-    exact hgap w u.1 (by omega)
-  · intro hforall
-    by_contra hnot
-    rw [if_neg hnot, add_zero] at hdeg
-    exact hforall u.1 hdeg.symm
-
-theorem OMA.solution : OMA.R_ReconstructionConjecture_reconstruction_conjecture_R3.H1 := by
+theorem H1proof : OMA.R_ReconstructionConjecture_reconstruction_conjecture_R3.H1 := by
   intro n G H hn hdeck hdeg hgap
-  let v₀ : Fin n := ⟨0, by omega⟩
-  obtain ⟨f⟩ := hdeck v₀
-  have hgapH : ∀ u w : Fin n, H.degree u + 1 ≠ H.degree w := by
-    intro u w
-    rw [← hdeg u, ← hdeg w]
-    exact hgap u w
-  let toFun : Fin n → Fin n := fun x => if h : x = v₀ then v₀ else (f ⟨x, h⟩).1
-  let invFun : Fin n → Fin n := fun y => if h : y = v₀ then v₀ else (f.symm ⟨y, h⟩).1
+  let v : Fin n := ⟨0, by omega⟩
+  obtain ⟨f⟩ := hdeck v
+  let toFun : Fin n → Fin n := fun x =>
+    if hx : x = v then v else (f ⟨x, hx⟩).1
+  let invFun : Fin n → Fin n := fun y =>
+    if hy : y = v then v else (f.symm ⟨y, hy⟩).1
+  have hto_v : toFun v = v := dif_pos rfl
+  have hto_ne : ∀ (x : Fin n) (hx : x ≠ v), toFun x = (f ⟨x, hx⟩).1 := fun x hx => dif_neg hx
   have hleft : Function.LeftInverse invFun toFun := by
     intro x
-    by_cases hx : x = v₀
-    · simp [toFun, invFun, hx]
-    · have hne : (f ⟨x, hx⟩).1 ≠ v₀ := (f ⟨x, hx⟩).2
-      simp only [toFun, invFun, hx, ↓reduceDIte, hne]
-      have h1 : (⟨(f ⟨x, hx⟩).1, hne⟩ : ({v₀}ᶜ : Set (Fin n))) = f ⟨x, hx⟩ := by
-        apply Subtype.ext; rfl
-      rw [h1, f.symm_apply_apply]
+    dsimp only [toFun, invFun]
+    by_cases hx : x = v
+    · rw [dif_pos hx, dif_pos rfl, hx]
+    · have hfx : (f ⟨x, hx⟩).1 ≠ v := (f ⟨x, hx⟩).2
+      rw [dif_neg hx, dif_neg hfx]
+      exact congrArg Subtype.val (f.symm_apply_apply ⟨x, hx⟩)
   have hright : Function.RightInverse invFun toFun := by
     intro y
-    by_cases hy : y = v₀
-    · simp [toFun, invFun, hy]
-    · have hne : (f.symm ⟨y, hy⟩).1 ≠ v₀ := (f.symm ⟨y, hy⟩).2
-      simp only [toFun, invFun, hy, ↓reduceDIte, hne]
-      have h1 : (⟨(f.symm ⟨y, hy⟩).1, hne⟩ : ({v₀}ᶜ : Set (Fin n))) = f.symm ⟨y, hy⟩ := by
-        apply Subtype.ext; rfl
-      rw [h1, f.apply_symm_apply]
-  have hadj_v0 : ∀ u : ({v₀}ᶜ : Set (Fin n)), G.Adj v₀ u.1 ↔ H.Adj v₀ (f u).1 := by
-    intro u
-    rw [adj_iff_card_deg_not_mem G v₀ hgap u, adj_iff_card_deg_not_mem H v₀ hgapH (f u)]
-    have hfd : (G.induce {v₀}ᶜ).degree u = (H.induce {v₀}ᶜ).degree (f u) := by
-      convert iso_degree_h1 (G.induce {v₀}ᶜ) (H.induce {v₀}ᶜ) f u
-    constructor <;> intro h w
-    · have hw := h w; have hdw := hdeg w; omega
-    · have hw := h w; have hdw := hdeg w; omega
+    dsimp only [toFun, invFun]
+    by_cases hy : y = v
+    · rw [dif_pos hy, dif_pos rfl, hy]
+    · have hfy : (f.symm ⟨y, hy⟩).1 ≠ v := (f.symm ⟨y, hy⟩).2
+      rw [dif_neg hy, dif_neg hfy]
+      exact congrArg Subtype.val (f.apply_symm_apply ⟨y, hy⟩)
+  have hadj_v : ∀ (u : Fin n) (hu : u ≠ v), G.Adj v u ↔ H.Adj v (f ⟨u, hu⟩).1 := by
+    intro u hu
+    have hdeg_f : (G.induce {v}ᶜ).degree ⟨u, hu⟩ = (H.induce {v}ᶜ).degree (f ⟨u, hu⟩) :=
+      iso_degree (G.induce {v}ᶜ) (H.induce {v}ᶜ) f ⟨u, hu⟩
+    have hG := induce_compl_degree G v ⟨u, hu⟩
+    have hH := induce_compl_degree H v (f ⟨u, hu⟩)
+    rw [hdeg_f] at hG
+    have hGH : G.degree (f ⟨u, hu⟩).1 = H.degree (f ⟨u, hu⟩).1 := by
+      convert hdeg (f ⟨u, hu⟩).1
+    have hgap1 : G.degree u + 1 ≠ G.degree (f ⟨u, hu⟩).1 := by
+      convert hgap u (f ⟨u, hu⟩).1
+    have hgap2 : G.degree (f ⟨u, hu⟩).1 + 1 ≠ G.degree u := by
+      convert hgap (f ⟨u, hu⟩).1 u
+    by_cases h1 : G.Adj v u <;> by_cases h2 : H.Adj v (f ⟨u, hu⟩).1
+    · exact iff_of_true h1 h2
+    · exfalso
+      rw [if_pos h1] at hG
+      rw [if_neg h2, add_zero] at hH
+      exact hgap2 (by rw [hGH, ← hH, hG])
+    · exfalso
+      rw [if_neg h1, add_zero] at hG
+      rw [if_pos h2] at hH
+      exact hgap1 (by rw [hGH, ← hH, hG])
+    · exact iff_of_false h1 h2
   refine ⟨⟨⟨toFun, invFun, hleft, hright⟩, ?_⟩⟩
-  intro a b
-  change H.Adj (toFun a) (toFun b) ↔ G.Adj a b
-  by_cases ha : a = v₀
-  · rw [ha]
-    have hta : toFun v₀ = v₀ := by simp [toFun]
-    rw [hta]
-    by_cases hb : b = v₀
-    · rw [hb, hta]
-      exact iff_of_false (fun h => H.ne_of_adj h rfl) (fun h => G.ne_of_adj h rfl)
-    · have htb : toFun b = (f ⟨b, hb⟩).1 := by simp [toFun, hb]
-      rw [htb]
-      exact (hadj_v0 ⟨b, hb⟩).symm
-  · by_cases hb : b = v₀
-    · rw [hb]
-      have hta : toFun a = (f ⟨a, ha⟩).1 := by simp [toFun, ha]
-      have htb : toFun v₀ = v₀ := by simp [toFun]
-      rw [hta, htb]
-      constructor
-      · intro h; exact ((hadj_v0 ⟨a, ha⟩).mpr h.symm).symm
-      · intro h; exact ((hadj_v0 ⟨a, ha⟩).mp h.symm).symm
-    · have hta : toFun a = (f ⟨a, ha⟩).1 := by simp [toFun, ha]
-      have htb : toFun b = (f ⟨b, hb⟩).1 := by simp [toFun, hb]
-      rw [hta, htb]
-      exact f.map_rel_iff (a := ⟨a, ha⟩) (b := ⟨b, hb⟩)
+  intro x y
+  change H.Adj (toFun x) (toFun y) ↔ G.Adj x y
+  by_cases hx : x = v <;> by_cases hy : y = v
+  · subst hx; subst hy
+    rw [hto_v]
+    exact iff_of_false (H.loopless.irrefl v) (G.loopless.irrefl v)
+  · subst hx
+    rw [hto_v, hto_ne y hy]
+    exact (hadj_v y hy).symm
+  · subst hy
+    rw [hto_v, hto_ne x hx, H.adj_comm, G.adj_comm]
+    exact (hadj_v x hx).symm
+  · rw [hto_ne x hx, hto_ne y hy]
+    exact f.map_rel_iff (a := ⟨x, hx⟩) (b := ⟨y, hy⟩)
+
+end OMA.Proof_ReconstructionConjecture_reconstruction_conjecture_R3_H1
+
+theorem OMA.solution : OMA.R_ReconstructionConjecture_reconstruction_conjecture_R3.H1 :=
+  OMA.Proof_ReconstructionConjecture_reconstruction_conjecture_R3_H1.H1proof
