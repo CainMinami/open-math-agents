@@ -22,7 +22,9 @@ jobs:
         with:
           ref: main
           path: base
-          sparse-checkout: tools/credit.sh
+          sparse-checkout: |
+            tools/credit.sh
+            tools/group_landing.py
           sparse-checkout-cone-mode: false
       - name: Report to the desk
         # Never fails the run (29 Nov: GitHub 502s under load failed thousands of these and mailed the owner each time).

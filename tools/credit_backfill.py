@@ -30,6 +30,7 @@ State: $ROOT/credit_backfill.state, replaced atomically after every change and k
 (state_save/state_load). Its first line is the control file's id: a new id starts a new backfill.
 """
 import fcntl
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -188,12 +189,29 @@ def fetch(store, merges):
     return {sha for sha in merges if have(sha)}
 
 
-def read_change(store, head, merge):
+def group_landing():
+    spec = importlib.util.spec_from_file_location("group_landing", Path(__file__).resolve().with_name("group_landing.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def read_change(store, head, merge, number=None):
     """(path, status, merged_at, content) of the receipt, or a final refusal reason (str)."""
     # Parents and committer time from the raw object, never from a revision walk: in this shallow store a merge that
     # an earlier fetch reached as a depth boundary keeps its shallow mark and would show no parents at all.
     header = git(store, "cat-file", "commit", merge, timeout=15).stdout.decode("utf-8", "replace").split("\n\n", 1)[0]
     parents = re.findall(r"^parent ([0-9a-f]{40})$", header, re.M)
+    if len(parents) > 2:   # a group commit (tools/group_landing.py): this pull request's own line, when its files agree
+        group = group_landing()
+        message = git(store, "cat-file", "commit", merge, timeout=15).stdout.decode("utf-8", "replace").partition("\n\n")[2]
+        path = next((row[2] for row in group.group_members(message.rstrip("\n"), parents) or ()
+                     if row[:2] == (number, head)), None)
+        if path is None or not group.git_files(str(store), merge):
+            return "receipt_mismatch"
+        when = int(re.search(r"^committer .* ([0-9]+) [-+][0-9]{4}$", header, re.M).group(1))
+        content = git(store, "cat-file", "blob", f"{merge}:{path}", timeout=60).stdout
+        return path, "added", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(when)), content
     if len(parents) != 2 or parents[1] != head:
         return "receipt_mismatch"
     diff = git(store, "diff-tree", "-r", "--no-renames", "--no-commit-id", "--name-status", parents[0], merge,
@@ -371,7 +389,7 @@ def run_pass(root):
                     mark(number, "pending", "git_fetch", charge=True)
                     continue
                 try:
-                    change = read_change(store, head, merge)
+                    change = read_change(store, head, merge, number)
                 except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
                     mark(number, "pending", "git_read", charge=True)
                     continue

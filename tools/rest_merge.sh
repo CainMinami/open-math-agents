@@ -17,6 +17,7 @@
 # given), read from the merger's own checkout before every merge. Absent, past or anything else: off, as today.
 # At GitHub's first limit or unexpected refusal it stops until that line is changed (rest-merge-stopped holds the line).
 # What a new job forgets: every note named here (rest-merge-stopped, api-land-stopped, api-trees-stopped, api-land-until, the
+# group-commit-wait of group_commit_most, the
 # short pauses) and the hour's count (content-calls) are files of this job's workspace, not in its checkpoint (tools/merger_loop.sh
 # state_save). A restart in place keeps them. A new job can use a route again that was stopped, before GitHub's time too, and
 # counts its hour from nothing; like every job it asks for a Git push first.
@@ -35,6 +36,34 @@
 # without such a time holds them for an hour from its writing, then it is put aside (api-land-until.bad); the log says both.
 # A limit of GitHub's, an unexpected refusal, two pull requests refused in a row or another id than ours stops it until that
 # line is changed (api-land-stopped).
+# 2 Jan 2027: landing was the limit. Each landed pull request wrote its own commit and its own copy of the two lists of some
+# 100,000 files: 36 of each for a push, 73 "content" calls for a landing through the API. One commit can merge them all: its parents
+# are the main before it, then every reviewed head; its tree is that main's with one new file for each, the blob that was reviewed.
+# One new list, one commit: 3 calls by the API, whatever the number. Its message:
+#   [group] <N> pull requests
+#   (an empty line)
+#   Merged-PR: <number> <head> <path> <blob>      a line for each, in the order of the parents, then the "Land-audit:" lines
+# The group is read, filtered, built and checked as before, a commit for each request; only then, right before it is sent, are its new
+# files joined (tools/group_commits.py --join), and the new commits are read back: same last tree, those heads, those files.
+# A replacement, a head of an alternate read and whatever cannot be joined keep their own commit, on top, in the same push.
+# Each worker is given the group's commit as its merge commit: whoever credits, audits or looks for a landing must know the
+# "Merged-PR:" line (tools/credit.sh, tools/verdict_one.sh, tools/land_audit.py ...) BEFORE this is switched on.
+# A commit for many that GitHub refuses says nothing about one of them: half an hour in the usual form (group-commit-wait).
+# Switch: .github/merger-group-commit, one line "on <expiry> <2 to 36>", the most pull requests of one commit (a 10-digit Unix time).
+# (Not of one push: "2" sends a group of 36 as 18 commits of two. A first try is a switch that expires soon.)
+# Absent, past or anything else: off, a commit for each.
+group_commit_most() {  # prints that number; 1: off
+  local root=${GITHUB_WORKSPACE:-} most
+  local -a ctl=()
+  [[ -n $root && ${OMA_WRITER_SPACING:-} == 1 ]] && { mapfile -t ctl < "$root/base/.github/merger-group-commit"; } 2>/dev/null &&
+    (( ${#ctl[@]} == 1 )) && [[ ${ctl[0]} =~ ^on\ ([1-9][0-9]{9})\ ([2-9]|[12][0-9]|3[0-6])$ ]] || return 1
+  most=${BASH_REMATCH[2]}
+  (( $(date +%s) < BASH_REMATCH[1] )) && [[ -z $(find "$root/group-commit-wait" -mmin -30 2>/dev/null) ]] && echo "$most"
+}
+group_commit_refused() {  # $1 why
+  : > "$GITHUB_WORKSPACE/group-commit-wait"
+  rest_merge_log "a commit for the whole group was refused ($1): a commit for each pull request for half an hour"
+}
 route_on() {  # what both routes need
   local root=${GITHUB_WORKSPACE:-}
   [[ -n $root && ! -e $root/budget_low && ${OMA_WRITER_SPACING:-} == 1 && ${GH_HOST:-github.com} == github.com &&
@@ -82,7 +111,7 @@ api_land_on() {
 # - main is read again while the commits are made (tools/api_land.py): a landing that has lost main ends there.
 # Absent, past or anything else, or beside merger-api-trees (its groups need fewer calls): off, as before.
 api_fit() {  # "<n> <least>": the merges that the hour's calls left can land, and the smallest group worth it; 1: the switch is off
-  local root=${GITHUB_WORKSPACE:-} left min most=${OMA_API_LAND_HOUR:-440}
+  local root=${GITHUB_WORKSPACE:-} left min most=${OMA_API_LAND_HOUR:-440} fit one
   local -a ctl=()
   [[ ! -e $root/base/.github/merger-api-trees ]] && { mapfile -t ctl < "$root/base/.github/merger-api-fit"; } 2>/dev/null &&
     (( ${#ctl[@]} == 1 )) && [[ $most =~ ^[1-9][0-9]{0,3}$ && ${ctl[0]} =~ ^on\ ([1-9][0-9]{9})\ ([2-9]|[12][0-9]|3[0-6])$ ]] &&
@@ -92,7 +121,10 @@ api_fit() {  # "<n> <least>": the merges that the hour's calls left can land, an
   left=$(( most - $(cat "$root/content-calls" 2>/dev/null |
     awk -v now="$(date +%s)" '/^[0-9]+$/ && $1 > now - 3600 && $1 <= now { n++ } END { print n + 0 }') ))
   (( left > 2 )) || left=1
-  echo "$(( (left - 1) / 2 )) $min"
+  fit=$(( (left - 1) / 2 ))
+  # (one commit for all its new files: three calls)
+  if (( fit )) && one=$(group_commit_most) && (( fit < one )); then fit=$one; fi
+  echo "$fit $min"
 }
 api_short() {  # the hour's calls left land less than a group worth it, and the merges one by one can fill the time to Git's turn
   local said   # (while they are paused this route still comes first: else Git would be asked inside the first window)
@@ -141,7 +173,7 @@ api_land_time() {  # the seconds for one landing (this worker is stopped at 1200
 # the others can be built again now. 5: it is not, and a push would do no better: what the merges one by one do not take keeps
 # its turn.
 api_land_group() {
-  local said="" word commit left t=$SECONDS R S X P H rest rc=1 found="" was="" line="" before="${GITHUB_WORKSPACE:-}/api-land-refused"
+  local said="" word commit culprit left t=$SECONDS R S X P H rest rc=1 found="" was="" line="" before="${GITHUB_WORKSPACE:-}/api-land-refused"
   api_land_first && (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && [[ -n ${verified_main:-} && $verified_main == "$MAIN" ]] &&
     left=$(api_land_time) || return 1
   said=$(! api_fit > /dev/null || export OMA_API_LAND_LOOK=1
@@ -149,7 +181,7 @@ api_land_group() {
          export OMA_API_TREES_NOTE="$GITHUB_WORKSPACE/api-trees-stopped" OMA_API_LAND_UNTIL="$GITHUB_WORKSPACE/api-land-until"
          OMA_ORDINARY_GROUP_TURN=1 writer_transport python3 -I base/tools/api_land.py "$MYREPO" "$MAIN" "$TIP" "$left" \
            "$GITHUB_WORKSPACE/base/.github/merger-api-land") && rc=0 || { rc=$?; (( rc != 75 )) || return 1; }   # (75: not our turn)
-  IFS=$'\t' read -r word commit <<< "$said" || :
+  IFS=$'\t' read -r word commit culprit <<< "$said" || :
   if [[ $word == landed && $rc == 0 ]]; then transfer_note+=" api-land"; push_clean=1
   elif [[ -z $word || $word == lost || $word == landed ]]; then   # (or cut short: main says it)
     word=lost
@@ -173,10 +205,15 @@ api_land_group() {
             [[ $commit != access ]] || : > "$GITHUB_WORKSPACE/rest-merge-wait" ;;
       refused)   # its request alone goes back, for half an hour, and the others are built again for this route, once
         rc=5
+        if (( ${grouped:-0} )) && [[ -z $culprit ]] && (( $(grep -c $'\tOK\t'"$commit\$" gm_results) > 1 )); then
+          # (the whole group's commit, and no head alone: nobody goes back for it. Built again with a commit for each)
+          group_commit_refused "${commit:0:12}"; word+=" group"; (( TRY >= 10 )) || rc=4
+        else
         while IFS=$'\t' read -r R S X; do
-          [[ $S == OK && $X == "$commit" ]] && IFS=$'\t' read -r P H rest 2>/dev/null < "$Q/req/$R" && { found=$R; break; }
+          [[ $S == OK && $X == "$commit" ]] && IFS=$'\t' read -r P H rest 2>/dev/null < "$Q/req/$R" &&
+            [[ -z $culprit || $H == "$culprit" ]] && { found=$R; break; }
         done < gm_results
-        [[ -n $found ]] || P=0 H=$commit   # (its worker is gone)
+        [[ -n $found ]] || P=0 H=${culprit:-$commit}   # (its worker is gone)
         word+=" #$P"
         IFS=$'\t' read -r was line 2>/dev/null < "$before" || :
         if [[ -n $was && $line == "$API_LAND_LINE" && ${was%%.*} != "$P" ]]; then
@@ -190,6 +227,7 @@ api_land_group() {
             finish_group DEFER "$found"
           fi
           (( api_again || TRY >= 10 )) || { api_again=1; rc=4; }
+        fi
         fi ;;
       *) : > "$GITHUB_WORKSPACE/api-land-wait" ;;
     esac
@@ -248,7 +286,7 @@ api_land_keep() {
 }
 # 0: a series was made and every request of the group is answered or keeps its turn. 1: nothing was asked of GitHub.
 rest_merge_group() {
-  local R S X P H F M rest word="" merged=0 back=0 now t=$SECONDS left turn
+  local R S X P H F M rest word="" merged=0 back=0 now t=$SECONDS left turn rows=gm_results
   local -a keep=() noted=() only=()
   local -A gone=()
   (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && [[ -n ${verified_main:-} && $verified_main == "$MAIN" ]] || return 1
@@ -260,6 +298,7 @@ rest_merge_group() {
     turn=$(( turn + $(rest_window || :) * 60 - now )); (( turn > 60 )) || turn=60; (( left < turn )) || left=$turn
   fi
   (( left >= 60 )) || return 1
+  (( ! ${grouped:-0} )) || rows=gm_single   # (one by one: the commit built for each, before they were joined)
   : > gm_rest_rows
   while IFS=$'\t' read -r R S X; do
     [[ $S == OK && $R =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
@@ -269,7 +308,7 @@ rest_merge_group() {
     [[ $M == new ]] || continue
     [[ -z $(find "$GITHUB_WORKSPACE/rest-merge-refused/$P.$H" -mmin -30 2>/dev/null) ]] || { noted+=("$R"); continue; }
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$X" "$P" "$H" "$F" "$R" "$Q/req/$R" >> gm_rest_rows
-  done < gm_results
+  done < "$rows"
   [[ -s gm_rest_rows ]] || (( ${#noted[@]} )) || return 1
   # A pull request that GitHub refused in the last half hour gives its place back: only a Git push can land it.
   for R in "${noted[@]}"; do finish_group DEFER "$R"; gone[$R]=1; back=$(( back + 1 )); done

@@ -241,10 +241,11 @@ def main_at(opened):
 
 @lru_cache(maxsize=4096)
 def last_change(path):
-    """(commit, first line of its message) that last changed the file on main."""
+    """(commit, its pull request's number or None) that last changed the file on main."""
     got = rest(f"repos/{sd.REPO}/commits?sha=main&path={urllib.parse.quote(path)}&per_page=1", expect=list)
     try:
-        return got[0]["sha"], got[0]["commit"]["message"].split("\n")[0]
+        numbers = sd.landed_numbers(got[0]["commit"]["message"], [p["sha"] for p in got[0].get("parents") or ()], path)
+        return got[0]["sha"], (numbers or [None])[0]
     except (LookupError, TypeError, AttributeError) as e:
         raise sd.Doubt(f"{path}: no history") from e
 
@@ -385,8 +386,7 @@ def still_answered(pr):
 def source(path):
     """" from #N" or " from <commit>" for main's version of the file, its history when GitHub does not say."""
     try:
-        sha, subject = last_change(path)
-        n = sd.landing_pr(subject)
+        sha, n = last_change(path)
         if n is None:
             pulls = rest(f"repos/{sd.REPO}/commits/{sha}/pulls", expect=list, retry=False)
             n = next((p["number"] for p in pulls if p.get("merged_at")), None)

@@ -285,8 +285,9 @@ mirror_history() {
 # the bounded history before either cadence check; no implicit Git history fetch.
 merger_group() {
   [[ -f $BC/mirror.history/$1.json ]] || return 0
-  jq -r '.commits | map(select((.parents | length) == 2 and
-    (.message | split("\n")[0] | (test("^\\[(batch|site)\\] ") | not) and test("\\(#[0-9]+\\)$")))) |
+  jq -r '.commits | map(select((.parents | length) as $n | .message | split("\n")[0] |
+    ($n == 2 and (test("^\\[(batch|site)\\] ") | not) and test("\\(#[0-9]+\\)$")) or
+    ($n > 2 and . == "[group] \($n - 1) pull requests"))) |
     .[0] // empty | "\(.sha) \(.time)"' "$BC/mirror.history/$1.json"
 }
 merger_history_ok() {
@@ -1427,6 +1428,11 @@ conflict_origin() {
     ORIGIN_R=$'other\tmain has other bytes at this path, set before the clone\'s history'; return 0
   fi
   if [[ $subj =~ ^\[site\]\  ]]; then ORIGIN_R=$(printf 'site\tmain has other bytes at this path, landed by %s (%s)' "${h:0:12}" "${subj:0:80}"); return 0; fi
+  if [[ $subj =~ ^\[group\]\  ]]; then   # (one commit, many pull requests: the line that names this path)
+    n=$(GIT_NO_LAZY_FETCH=1 timeout -k 5 "$t" "${G[@]}" log -1 --format=%B "$h" 2>/dev/null |
+      P=$1 awk '$1 == "Merged-PR:" && $4 == ENVIRON["P"] && $2 ~ /^[0-9]+$/ { print $2; exit }')
+    subj="${subj:0:60}${n:+ (#$n)}"
+  fi
   if [[ $subj =~ \(#([0-9]{1,10})\)$ ]] || [[ $subj =~ ^\[batch\]\  ]]; then
     n=${BASH_REMATCH[1]:-}
     ORIGIN_R=$(printf 'pr\tmain has other bytes at this path from a merged pull request%s (%s): the site'"'"'s path barrier for merged pull requests (claude/shadow-accept-r2, live P1-2) should have refused this accept; needs the site'"'"'s decision' \

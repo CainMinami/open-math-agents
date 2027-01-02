@@ -34,6 +34,17 @@ github_read() {
   echo "credit #$PR: GNU timeout unavailable for GitHub read; will retry" >&2
   return 1
 }
+# A pull request that landed in a group commit (one commit of main, many heads: tools/group_landing.py). Its message names
+# each pull request, and counts only as that tool proves it: on main's first-parent line, every head, path and blob as
+# it says. `group` is then its answer, which stands for what GitHub says of the merge (merged, merge_commit_sha and
+# merged_at can lag, be empty or name the head). Status 1: it did not land so; 2: not known now.
+group=""
+in_group() {  # $1 the head, then the tool's options
+  local tool rc=0; tool="$(dirname "$0")/group_landing.py"
+  [[ -f $tool && $1 =~ ^[0-9a-f]{40}$ ]] || return 2
+  group=$(python3 -I "$tool" find "$REPO" "$PR" "$@") || { rc=$?; group=""; return "$rc"; }
+  pr=$(jq --argjson g "$group" '.merged = true | .merge_commit_sha = $g.sha | .merged_at = (.merged_at // $g.at)' <<< "$pr")
+}
 # The caller may pass the pull request it already read (CREDIT_PR) and the merge commit it just made (MERGE_SHA):
 # then no API call is needed here (the GitHub API budget is shared by every job of the repository).
 if [[ -n ${CREDIT_EXPECT_HEAD:-}${CREDIT_EXPECT_MERGE:-} ]]; then
@@ -43,7 +54,11 @@ if [[ -n ${CREDIT_EXPECT_HEAD:-}${CREDIT_EXPECT_MERGE:-} ]]; then
   jq -e --argjson number "$PR" --arg head "$CREDIT_EXPECT_HEAD" --arg sha "$CREDIT_EXPECT_MERGE" \
     '.number == $number and .merged == true and .base.ref == "main" and
      .head.sha == $head and .merge_commit_sha == $sha and .changed_files == 1' \
-    <<< "$pr" >/dev/null || exit 1
+    <<< "$pr" >/dev/null || {
+    jq -e --argjson number "$PR" --arg head "$CREDIT_EXPECT_HEAD" \
+      '.number == $number and .base.ref == "main" and .head.sha == $head' <<< "$pr" >/dev/null || exit 1
+    in_group "$CREDIT_EXPECT_HEAD" --only "$CREDIT_EXPECT_MERGE" || exit 1
+  }
 elif [ -n "${CREDIT_PR:-}" ] && [ -s "${CREDIT_PR}" ] && [ -n "${MERGE_SHA:-}" ]; then
   # When the merge reached main (the site scores the credit at that time, lib/points.ts pointsAtMerge, as the ledger
   # does): the pull request's merged_at when the caller has it, else the merge commit's time from this checkout, else
@@ -58,6 +73,10 @@ else
     pr=$(github_read "repos/$REPO/pulls/$PR") || pr=""
     if jq -e '.merged == true' <<< "$pr" >/dev/null 2>&1; then break; fi
     if [[ $TRY == 3 ]]; then
+      # (GitHub can leave a pull request open although its head is on main)
+      if head_sha=$(jq -er 'select(.base.ref == "main") | .head.sha' <<< "$pr" 2>/dev/null) &&
+         [[ $(github_read "repos/$REPO/compare/main...$head_sha" --jq .status 2>/dev/null) =~ ^(behind|identical)$ ]] &&
+         in_group "$head_sha"; then break; fi
       echo "#$PR: GitHub has not confirmed the merge" >&2
       exit 1
     fi
@@ -71,6 +90,19 @@ commit=""
 # The merge commit as GitHub describes it (parents, and each changed file with its blob id and patch): read once.
 merge_commit() { [ -n "$commit" ] || { [ -n "$merge_sha" ] && commit=$(github_read "repos/$REPO/commits/$merge_sha"); } || commit=""; [ -n "$commit" ]; }
 
+# Whether $merge_sha is on main's first-parent line, read from Git (commits only, into a folder of its own).
+on_main_line() {
+  local dir config rc=1
+  config=$(git -C "$(dirname "$0")/.." rev-parse --path-format=absolute --git-path config) && dir=$(mktemp -d) || return 1
+  git init -q --bare "$dir" && git --git-dir="$dir" config remote.origin.promisor true &&
+    git --git-dir="$dir" config remote.origin.partialclonefilter tree:0 &&
+    timeout -k 5 120 git --git-dir="$dir" -c include.path="$config" fetch -q --no-tags --filter=tree:0 --depth 20000 \
+      origin +refs/heads/main:refs/heads/main &&
+    git --git-dir="$dir" rev-list --first-parent refs/heads/main | grep -x "$merge_sha" > /dev/null && rc=0
+  rm -rf -- "$dir"
+  return "$rc"
+}
+
 # --- Default mode only (no CREDIT_PR/MERGE_SHA, no CREDIT_EXPECT_*): the pull request needs a merge commit of its own.
 # GitHub's merged flag follows the head commit: it is also true for a pull request that only reuses the head of another
 # one merged on main, and verdict.yml would then credit it with its OIDC token. So the merge commit GitHub names must be
@@ -79,14 +111,25 @@ merge_commit() { [ -n "$commit" ] || { [ -n "$merge_sha" ] && commit=$(github_re
 # A failure is final (exit 0, nothing sent, no ledger line) only once that commit is on main, so it cannot change any
 # more; before that (GitHub may name a provisional merge commit for a few seconds), or if GitHub cannot be read, the
 # pull request stays on the retry list (exit 1). The other modes are given a pull request the merger itself merged.
-if [[ ${own_merge_check:-} == 1 ]]; then
+# Or a group commit with this pull request's own line (in_group): looked for before anything final is said. "Not known
+# now" keeps the pull request on the retry list. In the other modes a receipt or the merger names the commit.
+if [[ ${own_merge_check:-} == 1 && -z $group && -z $merge_sha ]]; then
+  in_group "$head_sha" --merged "$(jq -r '.merged_at // ""' <<< "$pr")" || exit 1
+  merge_sha=$(jq -r .merge_commit_sha <<< "$pr")
+fi
+if [[ ${own_merge_check:-} == 1 && -z $group ]]; then
   merge_commit || exit 1
+  rc=0
   if ! jq -e --argjson n "$PR" --arg head "$head_sha" --arg merge "$merge_sha" '
       (.commit.message // "" | split("\n")[0]) as $subject | (.parents // []) as $parents
       | ($parents | length) as $count | ($subject | endswith(" (#\($n))")) as $numbered
       | ($count == 1 and $merge != $head and $numbered)
         or ($count == 2 and $head != "" and $parents[1].sha == $head
             and ($numbered or ($subject | startswith("Merge pull request #\($n) from "))))' <<< "$commit" >/dev/null; then
+    in_group "$head_sha" --merged "$(jq -r '.merged_at // ""' <<< "$pr")" || rc=$?
+    (( rc < 2 )) || exit 1
+  fi
+  if (( rc == 1 )); then
     on_main=$(github_read "repos/$REPO/compare/main...$merge_sha" --jq .status 2>/dev/null) || on_main=""
     if [[ $on_main == behind || $on_main == identical ]]; then
       echo "#$PR: not credited: merge commit $merge_sha is not this pull request's own merge (its head was merged by another pull request)"
@@ -94,18 +137,32 @@ if [[ ${own_merge_check:-} == 1 ]]; then
     fi
     exit 1
   fi
+  # A branch brings its own commits to main with it, whatever their messages say: only a commit of main's first-parent
+  # line is a landing. (Not asked by the merger, whose retry list holds only pull requests it merged itself.) A group
+  # commit is proven there by in_group, whatever commit GitHub names.
+  if [[ -z $group && -z ${CREDIT_RETRY_FILE:-} ]] && ! on_main_line &&
+     ! in_group "$head_sha" --merged "$(jq -r '.merged_at // ""' <<< "$pr")"; then
+    echo "#$PR: $merge_sha is not on main's first-parent line, or main could not be read" >&2
+    exit 1
+  fi
 fi
 # --- end of the default-mode check
+[[ -z $group || $merge_sha == "$(jq -r .sha <<< "$group")" ]] || { merge_sha=$(jq -r .sha <<< "$group"); commit=""; }
 # the caller may pass the file list it already fetched for this same pull request (saves an API call)
-if [ -n "${CREDIT_FILES:-}" ] && [ -s "${CREDIT_FILES}" ]; then files=$(cat "$CREDIT_FILES")
+if [[ -n $group ]]; then files=$(jq -c '[{filename: .path, status: "added"}]' <<< "$group")
+elif [ -n "${CREDIT_FILES:-}" ] && [ -s "${CREDIT_FILES}" ]; then files=$(cat "$CREDIT_FILES")
 elif ! files=$(github_read "repos/$REPO/pulls/$PR/files"); then
   # Since 30 Nov GitHub answers most /pulls/N/files calls with 500/502, and every retried credit stopped here. The
   # change the merge put on main is the merge commit's change against its first parent: the same file list, taken only
   # from a squash commit (one parent) or from a merge commit whose second parent is the pull request's head.
   merge_commit || exit 1
-  files=$(jq -ce --arg head "$head_sha" '
+  if jq -e '.parents | length > 2' <<< "$commit" > /dev/null; then
+    in_group "$head_sha" --only "$merge_sha" || exit 1
+    files=$(jq -c '[{filename: .path, status: "added"}]' <<< "$group")
+  else files=$(jq -ce --arg head "$head_sha" '
     select((.parents | length) == 1 or ((.parents | length) == 2 and $head != "" and .parents[1].sha == $head))
     | [.files[] | {filename, status}]' <<< "$commit") || exit 1
+  fi
 fi
 # A proof that replaced main's longer copy but was filed before it (tools/verdict_one.sh added_as_replacement): GitHub's
 # list of the pull request says "added" for good, and the credit is a replacement's, now and at every later try.

@@ -139,6 +139,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.command == "POST" and path == "git/commits":
             if fault("commitlost"): return self.say(502, {})
             if stays("owntree") and body["tree"] not in own: return self.say(422, {"message": "Tree SHA does not exist"})
+            if len(body["parents"]) > 2 and stays("manyparents"): return self.say(422, {"message": "The parents are not valid"})
             if not here(body["tree"], *body["parents"]): return self.say(422, {"message": "Parent does not exist"})
             if any(stays("oldhead" + n) and git("rev-parse", f"refs/pull/{n}/head") in body["parents"] for n in ("11", "12", "13", "14")):
                 return self.say(403, {"message": "Resource not accessible by integration"})
@@ -231,6 +232,12 @@ for a in "$@"; do [[ $a == push ]] || continue
       echo " ! [remote rejected] main -> main (fatal error in commit_refs)" >&2; exit 1 ;;
     quiet) c=$("$real_git" -c user.name=t -c user.email=t@t --git-dir="$T/origin.git" commit-tree 'main^{tree}' -p main -m "[site] 1 files (claim c1)")
       "$real_git" --git-dir="$T/origin.git" update-ref refs/heads/main "$c"; exit 124 ;;   # (no answer; timeout's own code)
+    race*)   # (another writer's push wins; "racestop": the land audit's stop)
+      git() { GIT_INDEX_FILE="$T/race.index" "$real_git" -c user.name=t -c user.email=t@t --git-dir="$T/origin.git" "$@"; }
+      git read-tree main; f=proofs/raced.lean; [[ $how != racestop ]] || f=.github/land-audit-stop
+      git update-index --add --cacheinfo "100644,$(echo race | git hash-object -w --stdin),$f"
+      git update-ref refs/heads/main "$(git commit-tree "$(git write-tree)" -p main -m "[site] 1 files (claim c1)")"; unset -f git
+      echo real > "$T/push" ;;   # (then this push goes out, and is refused as git does)
     rule) echo " ! [remote rejected] main (repository rule violations found)" >&2; exit 1 ;;
   esac; done
 exec "$real_git" "$@"
@@ -268,6 +275,7 @@ setup() {  # $1 the push's answer, $2 the switch's line, then faults
   [[ -z $2 ]] || printf '%s\n' "$2" > "$T/ws/base/.github/merger-rest-push"
   [[ -z ${LAND:-} ]] || printf '%s\n' "$LAND" > "$T/ws/base/.github/merger-api-land"
   [[ -z ${TREES:-} ]] || printf '%s\n' "$TREES" > "$T/ws/base/.github/merger-api-trees"
+  [[ -z ${ONE:-} ]] || printf '%s\n' "$ONE" > "$T/ws/base/.github/merger-group-commit"
   : > "$T/trees"; : > "$T/ws/merger_out.txt"; : > "$T/calls"; : > "$T/pushes"; echo "$1" > "$T/push"; printf '%s\n' "${@:3}" > "$T/fault"
   echo $(( $(date +%s) - 1000 )) > "$T/clock"
 }
@@ -283,6 +291,7 @@ run() {  # the pull requests, a worker each, together; results in rc.<n> and out
     ( cd "$T/ws/work_$n" && exec 5>&- && rc=0 && env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL PATH="$T/bin:$PATH" GITHUB_WORKSPACE="$T/ws" OMA_WRITER_SPACING=1 MERGER_EARLY_MIN_GROUP=1 \
         MERGER_THROTTLE_PAUSE=0 MERGER_THROTTLE_RETRIES=1 OMA_REST_MERGE_PAUSE=0 OMA_WRITER_CLOCK="$T/clock" OMA_VERDICT_T0="$(date +%s)" \
         OMA_CATALOGUE_PIN="$([[ ${PIN:-} != "$n" ]] || echo "content/physics/problems/x.json=$(printf 'a%.0s' {1..40})")" \
+        LAND_AUDIT_REMOTE="$([[ ${AUDIT:-} != "$n" ]] || echo "$START")" \
         GH_TOKEN=app GH_TOKEN_BASE=job GH_BIN="$T/bin/gh" OMA_CREDIT_INTENT="$T/ws/intent.$n" OMA_LOCAL_NEGOTIATE=0 \
         REPO=o/r PR="$n" HEAD_SHA="$(git -C "$T/seed" rev-parse "pr$n")" FPATH="proofs/p$n.lean" MODE="$([[ $n == 15 ]] && echo replace || echo new)" TITLE="Proof é $n" \
         timeout "${LIMIT:-100}" bash "$T/own/tools/git_merge.sh" > "$T/out.$n" 2> "$T/gm.$n.log" || rc=$?; echo "$rc" > "$T/rc.$n" ) & pids+=($!)
@@ -364,7 +373,7 @@ what="unproven"; setup 429 "on $far 8" unproven unproven unproven unproven unpro
 [[ $(cat rc.11) == 3 ]] || fail "$what: credited unread"
 # its next review: the closed pull request, the saved intent, one credit line
 later() (  # $1: the pull request
-  set +e; cd "$T"; eval "$(sed -n '/^recover_late_credit() {/,/^}/p' "$here/tools/verdict_one.sh")"
+  set +e; cd "$T"; eval "$(sed -n '/^recover_late_credit() {/,/^}/p' "$here/tools/verdict_one.sh")"; on_main_line() { return 0; }   # (tests/test_credit_side_commit.sh)
   gh() { GH_TOKEN=app "$T/bin/gh" "$@"; }; export -f gh; export PATH="$T/bin:$PATH" REPO=o/r PR=$1 HEAD_SHA; HEAD_SHA=$(git -C seed rev-parse "pr$1")
   : > fault; credit_intent=$T/ws/intent.$1 CREDIT_RETRY_FILE=$T/credit_retry; rm -f credit_retry; gh api "repos/o/r/pulls/$1" > pr.json; recover_late_credit
 )
@@ -374,7 +383,7 @@ echo "ok 8 a merge that could not be read again is credited by the next review, 
 
 what="the same file landed first"; setup 429 "on $far 8" same11; run 11 12; landed 12
 [[ $(cat rc.11) == 3 && ! -s out.11 ]] && grep -q 'end=moved merged=0 back=1 kept=1' ws/merger_out.txt || fail "$what: credited"
-( set +e; cd "$T"; eval "$(sed -n '/^recover_late_credit() {/,/^}/p' "$here/tools/verdict_one.sh")"
+( set +e; cd "$T"; eval "$(sed -n '/^recover_late_credit() {/,/^}/p' "$here/tools/verdict_one.sh")"; on_main_line() { return 0; }   # (tests/test_credit_side_commit.sh)
   gh() { GH_TOKEN=app "$T/bin/gh" "$@"; }; export -f gh; export PATH="$T/bin:$PATH" REPO=o/r PR=11 HEAD_SHA; HEAD_SHA=$(git -C seed rev-parse pr11)
   credit_intent=$T/ws/intent.11 CREDIT_RETRY_FILE=$T/credit_retry; rm -f credit_retry; gh api repos/o/r/pulls/11 > pr.json; recover_late_credit )
 [[ ! -e credit_retry ]] || fail "$what: credited by the next review"
@@ -782,4 +791,150 @@ echo real > push; : > pushes; main=$(git --git-dir="$O" rev-parse main); OMA_MER
 again; echo $(( $(date +%s) - 200 )) > ws/git-push-cut-at; OMA_MERGE_ALONE=1 run 15
 [[ $(cat rc.15) == 0 && $(cat pushes) == real && $(git --git-dir="$O" rev-parse main) == "$(cat out.15)" ]] || fail "$what: not merged once the gap is over: rc $(cat rc.15)"
 echo "ok 37 a merge alone waits for the whole gap from the stopped push's start too"
+# --- .github/merger-group-commit: one commit for the whole group
+TREES="" LAND="on $far" ONE="on $far 36"
+G() { git --git-dir="$O" "$@"; }
+in_one() {  # these, in this order, in one commit of main's: its parents, its message, its files, and what each worker said
+  local c n want body first=$1
+  c=$(tail -n1 "out.$1"); [[ $c =~ ^[0-9a-f]{40}$ && $(G rev-list --first-parent "$START..main") == *"$c"* ]] || fail "$what: #$1's commit is not on main: $c"
+  want="[group] $# pull requests"$'\n'
+  for n in "$@"; do want+=$'\n'"Merged-PR: $n $(git -C seed rev-parse "pr$n") proofs/p$n.lean $(git -C seed rev-parse "pr$n:proofs/p$n.lean")"; done
+  for n in "$@"; do [[ ${AUDIT:-} != "$n" ]] || want+=$'\n'"Land-audit: leanfast proofs/p$n.lean $START"; done
+  body=$(G log -1 --format=%B "$c"); [[ $body == "$want" ]] || fail "$what: the message is [$body]"
+  [[ $(G log -1 --format=%P "$c" | cut -d' ' -f2-) == "$(for n in "$@"; do git -C seed rev-parse "pr$n"; done | paste -sd' ')" ]] || fail "$what: the parents"
+  [[ $(G diff-tree -r --no-renames --name-status "$c^1" "$c") == "$(for n in "$@"; do printf 'A\tproofs/p%s.lean\n' "$n"; done | sort)" ]] || fail "$what: the files"
+  [[ $(G log -1 --format='%an <%ae> %cn <%ce>' "$c") == "$(printf '%s %s' "$bot" "$bot")" ]] || fail "$what: the names"
+  for n in "$@"; do
+    [[ $(cat "rc.$n") == 0 && $(tail -n1 "out.$n") == "$c" && $(G rev-parse "main:proofs/p$n.lean") == "$(git -C seed rev-parse "pr$n:proofs/p$n.lean")" ]] || fail "$what: #$n's worker said $(cat "rc.$n") $(cat "out.$n")"
+    [[ $(G log --first-parent --format=%B "$START..main" | grep -cE "^Merged-PR: $n |\(#$n\)\$") == 1 ]] || fail "$what: #$n is there twice"
+  done
+}
+bot="github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+commits() { [[ $(G rev-list --first-parent --count "$START..main") == "$1" ]] || fail "$what: $(G rev-list --first-parent --count "$START..main") commits on main, not $1"; }
+
+what="a push"; setup real ""; run 11 12 13 14; in_one 11 12 13 14; commits 1
+[[ $(cat pushes) == real && $(sent POST) == 0 && $(puts) == 0 ]] && grep -q 'group commit: 4 merges in one push.* commits=1 ' gm.*.log || fail "$what"
+what="through the API"; setup 429 "on $far 8"; run 11 12 13 14; in_one 11 12 13 14; commits 1
+[[ $(whole) == "landed " && $(sent POST) == 2 && $(sent PATCH) == 1 && $(calls_made) == 3 && $(puts) == 0 ]] || fail "$what: $(whole) $(calls_made)"
+what="beside merger-api-trees"; TREES="on $far 2" setup 429 "on $far 8"; run 11 12 13 14; in_one 11 12 13 14; [[ $(calls_made) == 3 && $(trees) == "one1 " ]] || fail "$what: $(calls_made) $(trees)"
+echo "ok 38 merger-group-commit: one commit and one push for the group, or three calls through the API"
+
+for push in real 429; do
+  what="a replacement in the group ($push)"; setup $push "on $far 8"; run 11 15 12; in_one 11 12; credited 15; commits 2
+  [[ $(G rev-parse main) == "$(tail -n1 out.15)" && $(G rev-parse main:proofs/p15.lean) == "$(git -C seed rev-parse pr15:proofs/p15.lean)" ]] || fail "$what"
+  what="one alone ($push)"; setup $push "on $far 8"; run 11; credited 11; commits 1; [[ $(G log -1 --format=%s main) == "Proof é 11 (#11)" ]] || fail "$what"
+  what="one new file and a replacement ($push)"; setup $push "on $far 8"; run 11 15; credited 11 15; commits 2; [[ $(pulls) == 1115 ]] || fail "$what"
+  what="two at most ($push)"; ONE="on $far 2" setup $push "on $far 8"; run 11 12 13 14; in_one 11 12; in_one 13 14; commits 2
+  what="two at most, three ($push)"; ONE="on $far 2" setup $push "on $far 8"; run 11 12 13; in_one 11 12; credited 13; commits 2
+done
+echo "ok 39 a replacement keeps its own commit in the same push; one alone has the usual form; the switch's number is kept to"
+
+for line in "" off on "on $far" "on $far 1" "on $far 37" "on $far 036" "on 1600000000 36" "use $far 36" "on $far 36 x" "on $far 36"$'\n'"x"; do
+  what="switch '$line'"; ONE=$line setup real ""; run 11 12; by_git 11 12; commits 2
+  ! grep -q 'commits=' gm.*.log || fail "$what: used"
+done
+echo "ok 40 any other line: a commit for each, as before"
+
+what="main moved under the push"; setup race ""; run 11 12 13; in_one 11 12 13; commits 2; [[ $(tr '\n' ' ' < pushes) == "race real " ]] && grep -q "rebuilding at once" ws/merger_out.txt || fail "$what: $(cat pushes)"
+for word in refrace reflock treerace; do
+  what="main moved ($word)"; setup 429 "on $far 8" $word; run 11 12 13; in_one 11 12 13; commits 2; [[ $(whole) == "moved landed " && $(puts) == 0 ]] || fail "$what: $(whole)"
+done
+echo "ok 41 main moved: built again on the new one, landed once"
+
+what="the push landed, its answer is lost"; setup late "on $far 8"; run 11 12 13; in_one 11 12 13; commits 1; [[ $(cat pushes) == late && $(puts) == 0 && $(sent POST) == 0 ]] || fail "$what"
+what="the update landed, its answer is lost"; setup 429 "on $far 8" refhalf; run 11 12 13; in_one 11 12 13; commits 1; [[ $(whole) == "landed " && $(sent PATCH) == 1 ]] || fail "$what: $(whole)"
+what="the update was lost"; setup 429 "on $far 8" reflost; run 11 12 13; in_one 11 12 13; commits 1; [[ $(sent PATCH) == 2 && $(calls_made) == 4 ]] || fail "$what: $(calls_made)"
+what="lost, landed, another writer on top"; setup 429 "on $far 8" refunder; run 11 12 13; in_one 11 12 13; commits 2; [[ $(whole) == "lost-landed " && $(puts) == 0 ]] || fail "$what: $(whole)"
+what="lost twice, then one by one"; setup 429 "on $far 8" reflost reflost; run 11 12; landed 11 12; commits 2; [[ $(whole) == "lost " && $(puts) == 2 ]] || fail "$what: $(whole)"
+what="an unanswered commit"; setup 429 "on $far 8" treelost commitlost; run 11 12 13; in_one 11 12 13; [[ $(calls_made) == 5 ]] || fail "$what: $(calls_made)"
+echo "ok 42 a lost answer: main says whether the group's commit is there, and it is there once"
+
+for push in real 429; do
+  what="a head replaced after its review ($push)"; setup $push "on $far 8"; G update-ref refs/pull/12/head "$(git -C seed rev-parse pr15)"; LIMIT=30 run 11 12 13; in_one 11 13; commits 1
+  [[ $(cat rc.12) != 0 && ! -s out.12 ]] || fail "$what: #12 said $(cat rc.12)"
+  what="a file that is on main already ($push)"; setup $push "on $far 8"
+  G update-ref refs/heads/main "$(git -C seed commit-tree "$(git -C seed rev-parse "$(git -C seed merge-tree --write-tree "$START" pr12 | head -n1)")" -p "$START" -m "[site] 1 files (claim c1)")" 2>/dev/null ||
+    { git -C seed push -q "$O" "$(git -C seed commit-tree "$(git -C seed merge-tree --write-tree "$START" pr12 | head -n1)" -p "$START" -m "[site] 1 files (claim c1)"):refs/heads/main"; }
+  run 11 12 13; in_one 11 13; commits 2; [[ $(cat rc.12) == 2 ]] && grep -q 'already on main' gm.12.log || fail "$what: #12 said $(cat rc.12)"
+done
+for push in real 429; do
+  # (GitHub leaves such a pull request open: its old head landed, its new one is not on main)
+  what="a branch that moved on after its head landed ($push)"; setup $push "on $far 8"; run 11 12 13; in_one 11 12 13; commits 1; was=$(git -C seed rev-parse pr12); main=$(G rev-parse main)
+  git -C seed checkout -q pr12; echo "-- more" >> seed/proofs/p12.lean; git -C seed commit -qam later; git -C seed push -q "$O" pr12:refs/pull/12/head; echo $push > push; again; run 12 11
+  [[ $(G rev-parse main) == "$main" && $(cat rc.11) == 2 && $(cat rc.12) == 2 && ! -s out.12 && ! -s pushes && $(calls_made 2>/dev/null) == "$([[ $push == real ]] && echo 0 || echo 3)" ]] && grep -q 'already on main' gm.12.log || fail "$what: $(cat rc.11) $(cat rc.12) $(calls_made)"
+  git -C seed checkout -q main; git -C seed branch -qf pr12 "$was"; G update-ref refs/pull/12/head "$was"
+done
+echo "ok 43 a moved head or a file that is on main stays out, the others land in one commit"
+
+what="the land audit's line"; AUDIT=12; setup real ""; run 11 12 13; in_one 11 12 13
+what="its stop on main"; setup real ""; cp -r "$O" keep.git; printf 'racestop\n' > push; run 11 12 13; AUDIT="" in_one 11 13; commits 2
+[[ $(cat rc.12) == 4 && ! -s out.12 && $(tr '\n' ' ' < pushes) == "racestop real " ]] || fail "$what: #12 said $(cat rc.12), $(cat pushes)"
+rm -rf keep.git
+what="its stop on main, through the API"; setup 429 "on $far 8" "before0 x"; run 11 12 13; in_one 11 12 13; [[ $(calls_made) == 3 ]] || fail "$what"
+AUDIT=""
+echo "ok 44 a checking server's accept keeps its line, and is held alone when the stop comes during the push"
+
+what="a head that GitHub refuses"; setup 429 "on $far 8" oldhead13; run 11 12 13 14; in_one 11 12 14; commits 1
+[[ $(whole) == "refused landed " && $(cat rc.13) == 3 && $(cat ws/rest-merge-refused/13.$(git -C seed rev-parse pr13)) == api && $(ls ws/rest-merge-refused | wc -l) == 1 && ! -e ws/group-commit-wait && ! -e ws/api-land-stopped ]] || fail "$what: $(whole)"
+[[ $(calls_made) == 7 && $(puts) == 0 ]] || fail "$what: $(calls_made) calls"
+what="the form that GitHub refuses"; setup 429 "on $far 8" manyparents; run 11 12 13 14; credited 11 12 13 14; commits 4
+[[ $(whole) == "refused landed " && -e ws/group-commit-wait && ! -e ws/rest-merge-refused && ! -e ws/api-land-stopped && ! -e ws/api-land-refused ]] || fail "$what: $(whole)"
+what="within the half hour"; setup real ""; : > ws/group-commit-wait; run 11 12; credited 11 12; commits 2
+what="after it"; setup real ""; : > ws/group-commit-wait; touch -d '-31 minutes' ws/group-commit-wait; run 11 12; in_one 11 12
+what="another id"; setup 429 "on $far 8" newline; run 11 12 13; credited 11 12 13; commits 3; [[ $(whole) == "refused landed " && -e ws/group-commit-wait ]] || fail "$what: $(whole)"
+what="a push refused by a rule"; setup rule ""; run 11 12; nothing; [[ -e ws/group-commit-wait && $(cat rc.11) == 3 ]] || fail "$what"
+echo "ok 45 a refused head goes back alone, the others land; a form that GitHub does not take is left for half an hour, nobody is blamed"
+
+what="a limit"; setup 429 "on $far 8" gitlimit; LIMIT=20 run 11 12; nothing; [[ $(whole) == "limit " && $(calls_made) == 1 && $(puts) == 0 && -e ws/api-land-stopped ]] || fail "$what: $(whole)"
+for code in 401 403; do
+  what="no access to the tree ($code)"; setup 429 "on $far 8" "single $code"; LIMIT=20 run 11 12; nothing; [[ $(whole) == "stop " && $(calls_made) == 1 && $(puts) == 0 && -e ws/api-land-stopped ]] || fail "$what: $(whole)"
+  what="main may not be updated ($code)"; setup 429 "on $far 8" "ref $code"; LIMIT=20 run 11 12; nothing; [[ $(whole) == "stop " && $(calls_made) == 3 && $(puts) == 0 ]] || fail "$what: $(whole)"
+done
+what="three calls left"; setup 429 ""; made 437; run 11 12 13 14; in_one 11 12 13 14; [[ $(calls_made) == 440 ]] || fail "$what: $(calls_made)"
+what="two calls left"; setup 429 ""; made 438; LIMIT=20 run 11 12 13 14; nothing; [[ $(calls_made) == 438 ]] || fail "$what: $(calls_made)"
+what="one by one"; LAND="" setup 429 "on $far 8"; run 11 12 13; landed 11 12 13; [[ $(puts) == 3 ]] || fail "$what"
+echo "ok 46 no access or a limit ends it, the hour's calls are counted, and the merges one by one have their own commits"
+
+( export GITHUB_WORKSPACE="$T/ws" OMA_WRITER_SPACING=1; cd "$T"; setup real ""; source "$here/tools/rest_merge.sh"
+  f() { [[ $(api_fit || echo off) == "$1" ]] || fail "api_fit with one commit: $(api_fit || echo off), not $1"; }
+  printf '%s\n' "on $far 12" > ws/base/.github/merger-api-fit; made 436; f "36 12"; made 437; f "36 12"; made 438; f "0 12"; made 0; f "219 12"
+  OMA_WRITER_SPACING=0; made 436; f "1 12" ) || exit 1
+cat > readers.py <<'P'
+import sys
+sys.path.insert(0, sys.argv[1])
+import rest_merge as R
+h, b = ["%040x" % n for n in (1, 2, 3)], ["%040x" % n for n in (7, 8, 9)]
+def text(n=3, **k): return "\n".join([f"[group] {n} pull requests", "", *(f"Merged-PR: {11 + i} {h[i]} proofs/p{i}.lean {b[i]}" for i in range(3)), "Land-audit: leanfast proofs/p0.lean"])
+assert R.members(text()) == [(str(11 + i), h[i], f"proofs/p{i}.lean", b[i]) for i in range(3)]
+for bad in (text(2), text(4), text() + "\nMerged-PR: 1 x", text().replace(h[1], h[0]), text().replace("13", "11"), text().replace("requests", "requests (#5)"), "x (#1)", ""): assert R.members(bad) is None, bad
+class Api:
+    def __init__(self, **k): self.said = {"sha": "f" * 40, "parents": [{"sha": x} for x in ("e" * 40, *h)], "commit": {"message": text()}, "files": [{"filename": f"proofs/p{i}.lean", "status": "added", "sha": b[i]} for i in range(3)], **k}
+    def get(self, path): return self.said
+ask = lambda api, n=1, pull=12, blob=None: R.merged_as(api, "f" * 40, h[n], f"proofs/p{n}.lean", blob or b[n], pull)
+assert ask(Api()) == "e" * 40
+assert ask(Api(), pull=14) is False and ask(Api(), blob="a" * 40) is None and ask(Api(), pull=11) is None
+assert ask(Api(parents=[{"sha": x} for x in ("e" * 40, h[1], h[0], h[2])])) is False
+try: ask(Api(files=[])); raise SystemExit("read without its files")
+except R.NoAnswer: pass
+print("ok")
+P
+[[ $(python3 -I readers.py "$here/tools") == ok ]] || fail "the readers of a group's commit"
+echo "ok 47 what the hour's calls can land, and the readers of the group's lines"
+
+what="a head that is not the confirmed one"; setup real ""; rm -rf stray; git clone -q "$O" stray/base; cd stray; mkdir req
+( source <(sed -n '/^stray_heads() {/,/^}/p' "$here/tools/git_merge.sh"); G="old_git -C base"; declare -A confirmed=()
+  old_git() { local w; local -a words=(); for w in "$@"; do [[ $w == --no-lazy-fetch ]] || words+=("$w"); done; git "${words[@]}"; }   # (git before 2.44 does not know it)
+  git -C base fetch -q origin '+refs/pull/*:refs/pull/*'; names=()
+  for n in 11 12 13; do R=1.$n.1; names+=("$R"); confirmed[$R]=$(git -C base rev-parse "refs/pull/$n/head")
+    printf '%s\t%s\tproofs/p%s.lean\tnew\t1\t%s\t-\n' "$n" "${confirmed[$R]}" "$n" "$(printf 'x (#%s)' "$n" | base64 -w0)" > "req/$R"; done
+  MAIN=$START; python3 -I "$here/tools/group_commits.py" "$MAIN" req "${names[@]}" > gm_chain
+  python3 -I "$here/tools/group_commits.py" --join "$MAIN" 36 gm_chain req > gm_results; TIP=$(tail -n1 gm_results | cut -f3); grouped=1
+  stray_heads && (( ! ${#stray[@]} )) || fail "$what: ${stray[*]} of a good group"
+  confirmed[1.12.1]=$(git -C base rev-parse refs/pull/15/head); stray_heads && [[ ${stray[*]} == 1.12.1 ]] || fail "$what: not seen: ${stray[*]}"
+  # (its worker is gone: the commit says the file; and a chain that is not on this main is left as it is)
+  rm req/1.12.1; python3 -I "$here/tools/group_commits.py" --join "$MAIN" 36 gm_chain req > again && [[ $(cut -f1,2 again) == "$(cut -f1,2 gm_results)" ]] || fail "$what: a request without its worker"
+  ! python3 -I "$here/tools/group_commits.py" --join "$old" 36 gm_chain req > again 2>&1 || fail "$what: joined on another main" ) || exit 1
+cd "$T"
+echo "ok 48 each head of the group's commit is checked against its request's confirmed one"
+LAND="" ONE=""
 echo "test_rest_merge: ok"

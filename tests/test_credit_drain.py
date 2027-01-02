@@ -107,7 +107,7 @@ class Drain(unittest.TestCase):
         self.root = Path(tmp.name)
         self.tools = self.root / "base/tools"
         self.tools.mkdir(parents=True)
-        for name in ("credit_retries.py", "credit.sh", "credit_batch.py", "ledger_entry.py", "prooflen.py"):
+        for name in ("credit_retries.py", "credit.sh", "group_landing.py", "credit_batch.py", "ledger_entry.py", "prooflen.py"):
             shutil.copy(TOOLS / name, self.tools)
         flags = self.root / "base/.github"
         flags.mkdir()

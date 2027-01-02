@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, renameSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repo = "lefttosolve2/open-math-agents";
 const github = "https://github.com/" + repo;
@@ -53,6 +53,17 @@ export function checkMerge(commit, head, pr) {
   assert(commit.parents.length === 2 && commit.parents[1].sha === head && commit.files.length === 1);
   assert(subject.endsWith(` (#${pr})`) || subject.startsWith(`Merge pull request #${pr} from `),
     "Merge does not identify this PR");
+}
+
+// A group commit (one commit of main, many pull requests): tools/group_landing.py proves this one's line on main's first-parent
+// line, with every head, path and blob of the message.
+export function groupFile(commit, head, pr, prove = (...args) => execFileSync("python3",
+  ["-I", fileURLToPath(new URL("group_landing.py", import.meta.url)), "find", repo, ...args], { timeout: 180000 })) {
+  const found = JSON.parse(prove(String(pr), head, "--only", commit.sha));
+  const file = commit.files.find(f => f.filename === found.path);
+  assert(found.sha === commit.sha && found.head === head && file?.status === "added" && file.sha === found.blob,
+    "Merge does not identify this PR");
+  return file;
 }
 
 export function archivedVerdict(zip, pr) {
@@ -119,8 +130,8 @@ function exportEvidence(pr, dir, record) {
   Object.assign(record, { head, merge });
   const commit = get("commits/" + merge);
   assert.equal(commit.sha, merge);
-  const [file] = commit.files;
-  checkMerge(commit, head, pr);
+  const file = commit.parents.length > 2 ? groupFile(commit, head, pr) : commit.files[0];
+  if (commit.parents.length <= 2) checkMerge(commit, head, pr);
   assert(/^proofs\/[\w.'-]+\.lean$/.test(file.filename) && ["added", "modified"].includes(file.status));
   const item = file.filename.slice(7, -5);
   const checks = get("commits/" + head + "/check-runs?filter=all&per_page=100");

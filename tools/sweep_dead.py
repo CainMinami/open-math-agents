@@ -311,11 +311,59 @@ def landing_pr(subject):
     return int(match.group(1)) if match else None
 
 
+# A group commit (tools/group_landing.py: one commit of main, many pull requests, each named by a line of its message). These
+# lines are that file's own (tests/test_group_landing.py compares them): this tool runs as a single file.
+GROUP_SUBJECT = re.compile(r"\[group\] ([1-9][0-9]?) pull requests")
+GROUP_LINE = re.compile(r"Merged-PR: ([1-9][0-9]{0,8}) ([0-9a-f]{40}) "
+                        r"((?:proofs|reductions|statements)/[A-Za-z0-9_.'-]+\.lean) ([0-9a-f]{40})")
+
+
+def group_members(message, parents):
+    """[(number, head, path, blob)] of a group commit, or None. Only for a commit on main's first-parent line: a
+    contributor can write the same message in a commit of their own."""
+    lines = message.split("\n")
+    subject = GROUP_SUBJECT.fullmatch(lines[0])
+    count = int(subject[1]) if subject else 0
+    rows = [GROUP_LINE.fullmatch(line) for line in lines[2:2 + count]]
+    if (not 2 <= count <= 36 or len(parents) != count + 1 or lines[1] != "" or len(rows) != count or None in rows
+            or any(line.startswith("Merged-PR:") for line in lines[2 + count:])):
+        return None
+    members = [(int(row[1]), row[2], row[3], row[4]) for row in rows]
+    numbers, heads, paths, _ = zip(*members)
+    if (list(heads) != list(parents[1:]) or len(set(parents)) != count + 1 or len(set(numbers)) != count
+            or len(set(paths)) != count):
+        return None
+    return members
+
+
+def landed_numbers(message, parents, path=None, subject=None):
+    """The pull requests landed by a commit of main's FIRST-PARENT line (never another: group_members), those of path only."""
+    members = group_members(message.rstrip("\n"), parents)
+    if members:
+        return [number for number, _, name, _ in members if path in (None, name)]
+    number = landing_pr((message.split("\n")[0] if subject is None else subject).strip())
+    return [] if number is None else [number]
+
+
+# One record of a first-parent log (-z: no text in a message can pass for another commit): commit, parents, subject, message
+LANDING_LOG = ("-z", "--format=%H%x09%P%x09%s%n%B")
+
+
+def landings(out, path=None):
+    """[(commit, its pull requests)] of a LANDING_LOG answer."""
+    rows = []
+    for record in out.split("\0"):
+        top, _, message = record.partition("\n")
+        if top.strip():
+            commit, parents, subject = top.split("\t", 2)
+            rows.append((commit, landed_numbers(message, parents.split(), path, subject)))
+    return rows
+
+
 def added_on_main(base, ref, path):
     """The commit that added path on main, and its pull request number if known."""
-    line = history_log(base, ref, path, "-1", "--diff-filter=A", "--format=%H%x09%s") or ""
-    commit, _, subject = line.strip().partition("\t")
-    return commit, landing_pr(subject.strip())
+    rows = landings(history_log(base, ref, path, "-1", "--diff-filter=A", *LANDING_LOG) or "", path)
+    return (rows[0][0], (rows[0][1] or [None])[0]) if rows else ("", None)
 
 
 def landed_by(base, ref, path):
@@ -370,11 +418,11 @@ def history_log(base, ref, path, *options, since=None):
 
 
 def touched_by_self(base, ref, path, n):
-    """Any first-parent commit of main that touched path is pull request n's own ("... (#n)")."""
-    out = history_log(base, ref, path, "--format=%s")
+    """Any first-parent commit of main that touched path is pull request n's own ("... (#n)", or a group commit's line)."""
+    out = history_log(base, ref, path, *LANDING_LOG)
     if out is None:
         raise Doubt(f"cannot read the history of {path}")
-    return any(landing_pr(line.strip()) == n for line in out.splitlines())
+    return any(n in numbers for _, numbers in landings(out, path))
 
 
 def changed_after(base, ref, path, parent):
@@ -575,12 +623,16 @@ def remote_heads(base):
 
 
 def merged_numbers(base, ref):
-    """Pull requests with a commit of their own on main ("... (#n)", first parent): the merger's, never closed here
+    """Pull requests with a commit of their own on main ("... (#n)", or a group commit's line; first parent): the merger's, never closed here
     (judge() keeps every one whose commit touched its file; GitHub lists the others as merged or closed)."""
     out = git_out(base, "log", "--first-parent", "--format=%s", ref)
     if out is None:
         raise Doubt("cannot read main's history")
-    return {n for n in (landing_pr(s.strip()) for s in out.splitlines()) if n}
+    groups = git_out(base, "log", "--first-parent", "--min-parents=3", *LANDING_LOG, ref)
+    if groups is None:
+        raise Doubt("cannot read main's history")
+    return ({n for n in (landing_pr(s.strip()) for s in out.splitlines()) if n}
+            | {n for _, numbers in landings(groups) for n in numbers})
 
 
 def head_subjects(base, heads):
@@ -980,7 +1032,8 @@ def main_still_agrees(ref, n, path):
         msg = commit.get("message") if isinstance(commit, dict) else None
         if not isinstance(msg, str) or not msg.strip():
             return False
-        if landing_pr(msg.splitlines()[0].strip()) == n:
+        # (a group commit's line counts here wherever the commit is: a doubt keeps the pull request open)
+        if landing_pr(msg.splitlines()[0].strip()) == n or re.search(rf"(?m)^Merged-PR: {n} ", msg):
             return False
     return True
 

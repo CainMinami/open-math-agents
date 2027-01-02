@@ -352,7 +352,7 @@ class RetryRecovery(unittest.TestCase):
             files.write_text('[{"filename":"proofs/Demo.lean","status":"modified"}]')
             head, sha, main = "a" * 40, "b" * 40, "c" * 40
             pr = dict(number=17, merged=True, base={"ref": "main"}, head={"sha": head}, merge_commit_sha=sha,
-                      changed_files=1, user={"login": "author"}, html_url="https://github.com/owner/repo/pull/17")
+                      changed_files=1, merged_at="2026-12-20T00:00:00Z", user={"login": "author"}, html_url="https://github.com/owner/repo/pull/17")
             pull.write_text(json.dumps(pr))
             env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "REPO": "owner/repo",
                    "CREDIT_RETRY_FILE": str(retry), "PULL": str(pull), "FILES": str(files), "COMMIT": str(commit),

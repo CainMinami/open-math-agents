@@ -20,6 +20,9 @@ echo 7 > artifact/pr.txt
 echo '{"verdict":"accepted"}' > artifact/verdict.json
 
 gh() {
+  # (tools/group_landing.py line: main's newest commits)
+  if [[ $* == *"commits?sha="* ]]; then printf '[{"sha":"%s","parents":[],"commit":{"message":"m","committer":{"date":"2026-01-01T00:00:00Z"}}}]' "$MERGE"; return; fi
+  [[ $2 != -X ]] || return 1
   printf '%s\n' "$2" >> "$GH_CALLS"
   case $2 in
     repos/o/r/pulls/7) cat pr ;;
@@ -38,7 +41,7 @@ worker() {
 ensure_no_credit() { [[ ! -s $CREDIT_RETRY_FILE ]] || { cat "$CREDIT_RETRY_FILE" >&2; exit 1; }; }
 valid_pr() {
   jq -nc --arg h "$HEAD_SHA" --arg m "$MERGE" '{number:7,state:"closed",base:{ref:"main"},head:{sha:$h},
-    merged:true,merged_by:{login:"github-actions[bot]"},merge_commit_sha:$m,changed_files:1}' > pr
+    merged:true,merged_at:"2026-01-01T00:00:10Z",merged_by:{login:"github-actions[bot]"},merge_commit_sha:$m,changed_files:1}' > pr
 }
 valid_commit() {
   jq -nc --arg h "$HEAD_SHA" --arg p "$PARENT" --arg m "$MERGE" --arg b "$BLOB" --arg f "$FILE"     '{sha:$m,committer:{login:"github-actions[bot]"},parents:[{sha:$p},{sha:$h}],commit:{message:"proof (#7)"},
@@ -168,6 +171,9 @@ missing_batch_verdict() { echo 'unexpected missing verdict: exact closed intent 
 fixture="$work"
 export fixture
 gh() {
+  # (tools/group_landing.py line: main's newest commits)
+  if [[ $* == *"commits?sha="* ]]; then printf '[{"sha":"%s","parents":[],"commit":{"message":"m","committer":{"date":"2026-01-01T00:00:00Z"}}}]' "$MERGE"; return; fi
+  [[ $2 != -X ]] || return 1
   printf '%s\n' "$2" >> "$GH_CALLS"
   case $2 in
     repos/o/r/pulls/7) cat "$fixture/pr" ;;
@@ -238,6 +244,9 @@ mkdir -p "$ROOT/batchv"
 printf '%s\trefs/pull/7/head\n' "$HEAD_SHA" > "$ROOT/batchv/refs.txt"
 jq '.state = "open" | .merged = false' pr > "$fixture/open-pr"
 gh() {
+  # (tools/group_landing.py line: main's newest commits)
+  if [[ $* == *"commits?sha="* ]]; then printf '[{"sha":"%s","parents":[],"commit":{"message":"m","committer":{"date":"2026-01-01T00:00:00Z"}}}]' "$MERGE"; return; fi
+  [[ $2 != -X ]] || return 1
   printf '%s\n' "$2" >> "$GH_CALLS"
   case $2 in
     repos/o/r/pulls/7) if [[ -e $fixture/settled && ${FORCE_OPEN:-0} == 0 ]]; then cat "$fixture/pr"; else cat "$fixture/open-pr"; fi ;;

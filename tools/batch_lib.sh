@@ -3006,7 +3006,7 @@ gap_wait_for() {  # $1 main as fetched: seconds before a landing may push (BATCH
 # merge, or stuck, holds nothing back longer); a group built over BATCH_MERGER_IDLE (1800) seconds ago: no turns (the
 # merger idle since; such a group first seen late stops its yield at that cutoff). BATCH_MERGER_YIELD=0: off. Only with a push gap (BATCH_PUSH_GAP), as gap_wait_for. State per job:
 # BATCH_PUSH_STAMP.merger, "<group sha> <first seen> <open until> <last look>". The merger's group: a merge on main's
-# first-parent line whose subject ends in "(#<pull request>)" and is no [batch]/[site] landing, the newest among main's
+# first-parent line whose subject ends in "(#<pull request>)" and is no [batch]/[site] landing, or "[group] <N> pull requests" with N + 1 parents, the newest among main's
 # last 200 first-parent commits.
 merger_params() {
   my_y=${BATCH_MERGER_YIELD:-600}; [[ $my_y =~ ^[0-9]{1,5}$ ]] || my_y=600; my_y=$(( 10#$my_y ))
@@ -3020,7 +3020,9 @@ merger_params() {
 }
 merger_group() {  # $1 main: "<sha> <commit time>" of the merger's newest group, or nothing
   git -C "$WS" log --first-parent -n 200 --format='%H %ct %P%x09%s' "$1" 2>/dev/null |
-    awk -F'\t' '{ n = split($1, h, " ") } n == 4 && $2 !~ /^\[(batch|site)\] / && $2 ~ /\(#[0-9]+\)$/ { print h[1], h[2]; exit }'
+    awk -F'\t' '{ n = split($1, h, " "); split($2, w, " ") }
+      (n == 4 && $2 !~ /^\[(batch|site)\] / && $2 ~ /\(#[0-9]+\)$/) ||
+      ($2 ~ /^\[group\] [0-9]+ pull requests$/ && w[2] >= 2 && n == w[2] + 3) { print h[1], h[2]; exit }'
 }
 merger_state() {  # reads $my_f into ms_sha ms_seen ms_open ms_look (decimal; nothing usable: empty / 0)
   local a b c d
@@ -3046,8 +3048,9 @@ merger_window() {  # $1 main as fetched: the seconds left of that time (0: none)
   on=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" ls-tree "$1" -- .github/lanes-merger-window .github/merger-push-gap 2>/dev/null)
   [[ $on == "100644 blob b3d86404ab540b6e27a80c1e6db0d9c0113e2ddd"$'\t'".github/lanes-merger-window"$'\n'"100644 blob 3af99eeec11bbfeb1fc5514129c2cd6e97503dbd"$'\t'".github/merger-push-gap" ]] || { echo 0; return 0; }
   t=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" log --first-parent -n 200 --format='%H %ct %P%x09%ce%x09%s' "$1" 2>/dev/null |
-    awk -F'\t' '{ n = split($1, h, " ") } n == 4 && $2 == "41898282+github-actions[bot]@users.noreply.github.com" &&
-      $3 !~ /^\[(batch|site)\] / && $3 ~ /\(#[0-9]+\)$/ { print h[2]; exit }')
+    awk -F'\t' '{ n = split($1, h, " "); split($3, w, " ") } $2 == "41898282+github-actions[bot]@users.noreply.github.com" &&
+      ((n == 4 && $3 !~ /^\[(batch|site)\] / && $3 ~ /\(#[0-9]+\)$/) ||
+       ($3 ~ /^\[group\] [0-9]+ pull requests$/ && w[2] >= 2 && n == w[2] + 3)) { print h[2]; exit }')
   now=$(date +%s)
   if [[ ${t:-} =~ ^[0-9]{1,12}$ ]] && (( 10#$t <= now + 5 && now < 10#$t + 170 )); then echo $(( 10#$t + 170 - now )); else echo 0; fi
 }

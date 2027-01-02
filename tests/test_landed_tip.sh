@@ -199,7 +199,7 @@ is "the lint's git command" "$(rm "$Q/landed"; cd "$D/work_3"; source "$here/too
 # 10. "Already on main", but whose landing? (tools/verdict_one.sh, own_landing_rest) A pull request's own grouped push can
 #     land without its confirmation. Git refused or in doubt: REST answers; no answer from either: the row is kept.
 v=$here/tools/verdict_one.sh
-sed -n '/^main_graph() {/,/^}/p; /^own_landing_on() {/,/^}/p; /^own_landing_rest() {/,/^}/p; /^refused_at() {/,/^}/p' "$v" > "$D/own.fn"
+sed -n '/^main_graph() {/,/^}/p; /^own_landing_on() {/,/^}/p; /^own_landing_group() {/,/^}/p; /^own_landing_rest() {/,/^}/p; /^refused_at() {/,/^}/p' "$v" > "$D/own.fn"
 awk '/^      if \[ "\$MERGED" = 0 \] && \[ "\$GMRC" = 2 \]; then$/{f=1} f{print} f && /^      fi$/{exit}' "$v" > "$D/own.sh"
 grep -q '^own_landing_rest() {' "$D/own.fn" && grep -q 'own_landing_rest ||' "$D/own.sh" || { echo "FAIL: own-landing block not found"; exit 1; }
 O=$D/own; mkdir -p "$O"; git init -q -b main "$O/origin.git"; g() { git -C "$O/origin.git" -c user.name=t -c user.email=t@t "$@"; }
@@ -232,6 +232,9 @@ own() {  # PR, HEAD_SHA, FPATH, then GIT=ok|refused|graph, PULL=, COMMIT=, BASE=
       "repos/o/r/compare/$HEAD_SHA...main?per_page=1&page=2") [[ -n $BASE ]] && echo "${BASE%%$'\t'*}" ;;   # (the other way round: no word of the main)
       "repos/o/r/contents/$FPATH?ref=$LAG") [[ -n $THERE ]] && echo "$THERE" ;; *) false ;; esac; }
     export -f gh; export NOW LAG; source "$D/own.fn"
+    landed_in_group() { return 2; }   # (its REST reads: tests/test_group_landing.py)
+    on_main_line() { return "${LINE:-0}"; }   # (the same: tests/test_credit_side_commit.sh)
+    mkdir -p base/tools; cp "$here/tools/group_landing.py" base/tools/
     [[ $GIT != graph ]] || main_graph() { return 1; }
     [[ -z ${MINE:-} ]] || { mkdir -p base/tools; cp "$here/tools/prooflen.py" base/tools/; printf '%s\n' "$MINE" > checked.lean; }
     trap 'rc=$?; echo "${LANDED:--} $MERGED $rc $(cat "$O/calls" 2>/dev/null | wc -l | tr -d " ")" >&3' EXIT
@@ -244,6 +247,8 @@ is "git: someone else's" "$(own 5 "$o40" proofs/a.lean)" "- 0 0 0"
 is "git: a batch job's" "$(own 9 "$h9" proofs/c.lean)" "- 0 0 0"
 for how in refused graph; do
   is "$how, REST: own landing" "$(own 7 "$h7" proofs/a.lean GIT=$how PULL="true\\t$m7" COMMIT="$ok")" "$m7 1 0 2"
+  is "$how, REST: only inside another pull request's branch" "$(own 7 "$h7" proofs/a.lean GIT=$how LINE=1 PULL="true\\t$m7" COMMIT="$ok")" "- 0 0 2"
+  is "$how, REST: main's line not read: later" "$(own 7 "$h7" proofs/a.lean GIT=$how LINE=2 PULL="true\\t$m7" COMMIT="$ok")" "- 0 1 2"
   is "$how, REST: another pull request, same head" "$(own 5 "$h7" proofs/a.lean GIT=$how PULL="true\\t$m7" COMMIT="$ok")" "- 0 0 2"
   is "$how, REST: someone else's" "$(own 5 "$o40" proofs/a.lean GIT=$how PULL="false\\t$o40" BASE="$m8")" "- 0 0 2"
   is "$how, REST: a batch job's" "$(own 9 "$h9" proofs/c.lean GIT=$how PULL="true\\t$m9" COMMIT="$o40 $h9\\tproofs/c.lean\\t[batch] p9 (#9)")" "- 0 0 2"
@@ -285,4 +290,20 @@ is "replacement, the longer proof still there: later" "$(swap "$long" MINE="theo
 is "replacement, not shorter there either: refused" "$(swap "theorem t : True := trivial" MINE="theorem t : True := trivial")" "- 0 0 0"
 is "replacement, a credit line missing there too: refused" "$(swap "-- Credit: A
 $long" MINE="theorem t : True := trivial")" "- 0 0 0"
+# 12. Landed in a group commit (one commit, many pull requests: tools/group_landing.py): its own line, its own file.
+lines=""; args=()
+for n in 21 22; do
+  g checkout -q -b "h$n" "$m9"; echo "$n" > "$O/origin.git/proofs/g$n.lean"; g add proofs; g commit -q -m "work"
+  lines+="Merged-PR: $n $(g rev-parse HEAD) proofs/g$n.lean $(g rev-parse "HEAD:proofs/g$n.lean")"$'\n'; args+=(-p "$(g rev-parse HEAD)")
+done
+g checkout -q main; for n in 21 22; do echo "$n" > "$O/origin.git/proofs/g$n.lean"; done; g add proofs
+group() { g commit-tree "$(g write-tree)" -p "$m9" "${args[@]}" -m "[group] 2 pull requests"$'\n\n'"$lines"; }
+mg=$(group); g reset -q --hard "$mg"; NOW=$mg; h21=$(g rev-parse h21); h22=$(g rev-parse h22)
+is "group: the first" "$(own 21 "$h21" proofs/g21.lean)" "$mg 1 0 0"
+is "group: the second" "$(own 22 "$h22" proofs/g22.lean)" "$mg 1 0 0"
+is "group: another pull request, same head" "$(own 5 "$h21" proofs/g21.lean)" "- 0 0 0"
+is "group: its branch moved: GitHub says" "$(own 21 "$h8" proofs/g21.lean PULL="false\\t-" BASE="$m9")" "- 0 0 2"
+is "group: no answer: later" "$(own 21 "$h8" proofs/g21.lean)" "- 0 1 1"
+echo more > "$O/origin.git/proofs/more.lean"; g add proofs; mg=$(group); g reset -q --hard "$mg"; NOW=$mg
+is "group: a file no line names: later" "$(own 21 "$h21" proofs/g21.lean)" "- 0 1 1"
 echo "test_landed_tip: ok"

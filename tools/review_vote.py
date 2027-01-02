@@ -420,6 +420,15 @@ def brought_by(c, pid, folder="proofs"):
     prs = opener_read(pid, f"repos/{REPO}/commits/{sha}/pulls?per_page=100")
     if not isinstance(prs, list):
         return {}, "GitHub's answer on it is empty"
+    message = (c.get("commit") or {}).get("message") or ""
+    if message.startswith("[group] ") and len(c.get("parents") or ()) > 2:
+        # one commit, many pull requests (tools/group_landing.py), of which GitHub lists one: the one its message names for
+        # this file, when GitHub says that this commit merged it
+        line = re.search(rf"(?m)^Merged-PR: ([1-9][0-9]*) [0-9a-f]{{40}} {re.escape(path)} ", message)
+        said = opener_read(pid, f"repos/{REPO}/pulls/{line[1]}") if line else None
+        if not isinstance(said, dict) or said.get("merge_commit_sha") != sha:
+            return {}, "its group commit does not say which pull request brought this file"
+        prs = [said]
     if prs:
         users = [p.get("user") or {} for p in prs if p.get("merged_at") and (p.get("base") or {}).get("ref") == "main"]
         who = {u.get("id"): u.get("login") or "" for u in users}

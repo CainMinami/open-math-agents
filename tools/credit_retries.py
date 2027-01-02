@@ -549,10 +549,19 @@ def drain_read(group, spent):
         mergeCommit {{ oid message parents(first:2) {{ totalCount nodes {{ oid }} }} }} author {{ __typename login }}
         changedFiles files(first:2) {{ totalCount nodes {{ path changeType }} }} }}""" for n in numbers), {}, spent)
     items, wanted = {}, []
+    # GitHub can leave open a pull request that landed in a group commit: a receipt that names one goes the serial way
+    # (tools/credit.sh proves it, tools/group_landing.py)
+    left = [(record, fields[2].decode("ascii")) for record, number in zip(group, numbers)
+            if (rows.get(f"p{int(number)}") or {}).get("merged") is False and (fields := receipt(record)) is not None]
+    said = drain_query("".join(f",$c{i}:GitObjectID!" for i in range(len(left))), " ".join(
+        f"c{i}:object(oid:$c{i}){{ ... on Commit {{ messageHeadline parents {{ totalCount }} }} }}" for i in range(len(left))),
+        {f"c{i}": sha for i, (_, sha) in enumerate(left)}, spent) if left else {}
+    grouped = {record for i, (record, _) in enumerate(left) if (commit := said.get(f"c{i}") or {})
+               and commit.get("messageHeadline", "").startswith("[group] ") and commit["parents"]["totalCount"] > 2}
     for record, number in zip(group, numbers):
         row = rows.get(f"p{int(number)}")
         items[record] = None
-        if isinstance(row, dict) and row.get("merged") is False:
+        if isinstance(row, dict) and row.get("merged") is False and record not in grouped:
             items[record] = "not_merged_yet"
         entry = merged_input(repo, number, row)
         if entry is None:

@@ -154,7 +154,7 @@ def queue_row_ok(r):
         return False
     if r['source'] == 'batch-remote' and r.get('path') is not None and not (isinstance(r['path'], str) and SUB_RE.fullmatch(r['path'])):
         return False
-    if not _oid_or_empty(r.get('env', '')):
+    if not _oid_or_empty(r.get('env', '')) or not _oid_or_empty(r.get('parent', '')):
         return False
     for k in ('envs', 'unknown_heads'):
         if k in r and not (isinstance(r[k], list) and all(isinstance(e, str) and OID.fullmatch(e) for e in r[k])):
@@ -178,7 +178,8 @@ def remote_row_ok(r):
 def prs_row_ok(r):
     """A prs.jsonl row: a pull request landing kept (pr, its head or '' for a one-parent landing, commit, time)."""
     return (_int(r.get('pr'), 1) and _oid_or_empty(r.get('head')) and isinstance(r.get('commit'), str)
-            and bool(OID.fullmatch(r['commit'])) and _int(r.get('t')) and isinstance(r.get('queued', False), bool))
+            and bool(OID.fullmatch(r['commit'])) and _int(r.get('t')) and isinstance(r.get('queued', False), bool)
+            and _oid_or_empty(r.get('parent', '')) and bool(SUB_RE.fullmatch(str(r.get('path', 'proofs/x.lean')))))
 
 
 def stop_pending_ok(text):
@@ -258,6 +259,31 @@ def mode_of(text):
 
 def item_id(source, commit, path, pr):
     return f"{source}:{commit}:{path or ''}:{pr or ''}"
+
+
+# A group commit (tools/group_landing.py: one commit of main, many pull requests, each named by a line of its message). These
+# lines are that file's own (tests/test_group_landing.py compares them): this tool runs as a single file.
+GROUP_SUBJECT = re.compile(r"\[group\] ([1-9][0-9]?) pull requests")
+GROUP_LINE = re.compile(r"Merged-PR: ([1-9][0-9]{0,8}) ([0-9a-f]{40}) "
+                        r"((?:proofs|reductions|statements)/[A-Za-z0-9_.'-]+\.lean) ([0-9a-f]{40})")
+
+
+def group_members(message, parents):
+    """[(number, head, path, blob)] of a group commit, or None. Only for a commit on main's first-parent line: a
+    contributor can write the same message in a commit of their own."""
+    lines = message.split("\n")
+    subject = GROUP_SUBJECT.fullmatch(lines[0])
+    count = int(subject[1]) if subject else 0
+    rows = [GROUP_LINE.fullmatch(line) for line in lines[2:2 + count]]
+    if (not 2 <= count <= 36 or len(parents) != count + 1 or lines[1] != "" or len(rows) != count or None in rows
+            or any(line.startswith("Merged-PR:") for line in lines[2 + count:])):
+        return None
+    members = [(int(row[1]), row[2], row[3], row[4]) for row in rows]
+    numbers, heads, paths, _ = zip(*members)
+    if (list(heads) != list(parents[1:]) or len(set(parents)) != count + 1 or len(set(numbers)) != count
+            or len(set(paths)) != count):
+        return None
+    return members
 
 
 def commits(repo, cursor, main, limit=None):
@@ -491,6 +517,21 @@ def plan(args):
                 if m and SUB_RE.fullmatch(m.group(1)):
                     enqueue(dict(source='site', commit=sha, path=m.group(1), env=m.group(2) or '', landed=when))
             continue
+        members = group_members(body.rstrip('\n'), parents) if email == BOT_EMAIL else None
+        if members:
+            # (a group commit: each of its pull requests as its own landing. A Land-audit line is the row of the pull
+            # request whose Merged-PR line names the same file, with that one's number and head; a file no line names is
+            # not believed. Every row has its path: the commit adds several files)
+            marks = dict(mk.groups() for mk in map(MARK.fullmatch, map(str.strip, rest.splitlines())) if mk)
+            for pr, head, path, _ in members:
+                row = dict(pr=pr, head=head, commit=sha, t=when, path=path, parent=parents[0])
+                if path in marks:
+                    env = marks[path] or acc.get((pr, head), (0, ''))[1]
+                    enqueue(with_mains(dict(source='batch-remote', commit=sha, path=path, named=path, pr=pr, head=head,
+                                            parent=parents[0], landed=when), [env] * bool(env)))
+                    row['queued'] = True
+                prs.append(row)
+            continue
         m = PR_SUBJECT.fullmatch(subject)
         if m and len(parents) in (1, 2):
             row = dict(pr=int(m.group(1)), head=parents[1] if len(parents) == 2 else '', commit=sha, t=when)
@@ -539,8 +580,10 @@ def plan(args):
         if row['head'] and row['head'] not in hs:
             continue
         # (a one-parent landing keeps no head: which accepted head landed is not known; later accepts still count)
-        item = dict(source='batch-remote', commit=row['commit'], path=None, pr=row['pr'], head=row['head'],
+        item = dict(source='batch-remote', commit=row['commit'], path=row.get('path'), pr=row['pr'], head=row['head'],
                     landed=row['t'])
+        if row.get('parent'):   # (a group commit's)
+            item['parent'] = row['parent']
         enqueue(with_mains(item, mains(row['pr'], [row['head']])) if row['head'] else from_heads(item))
         row['queued'] = True
     # a [batch] file queued with no main named (its landing seen before the census that names the server's main: the
@@ -623,8 +666,8 @@ def plan(args):
 
 
 # ---- audit (the Lean job) -------------------------------------------------------------------------------------------
-def changed_paths(repo, commit):
-    raw = git(repo, 'diff-tree', '--no-commit-id', '-r', '--no-renames', '--name-only', '-z', f'{commit}^1', commit)
+def changed_paths(repo, commit, parent=''):
+    raw = git(repo, 'diff-tree', '--no-commit-id', '-r', '--no-renames', '--name-only', '-z', parent or f'{commit}^1', commit)
     return [p for p in raw.split('\0') if p]
 
 
@@ -951,11 +994,13 @@ def audit(args):
                 out.update(cls='skip', reason='not a commit id')
                 continue
             fetch = read_again(['git', '-C', str(ws), 'fetch', '-q', '--no-tags', '--filter=blob:none',
-                                '--depth', '2', 'origin', commit], 600, deadline)
+                                # (a group commit: itself and its first parent, never the tree of every head)
+                                '--depth', *(('1', 'origin', commit, item['parent']) if item.get('parent')
+                                             else ('2', 'origin', commit))], 600, deadline)
             if fetch.returncode:
                 out.update(cls='fault', reason='the landing commit could not be fetched')
                 continue
-            paths = [p for p in changed_paths(ws, commit) if SUB_RE.fullmatch(p)]
+            paths = [p for p in changed_paths(ws, commit, item.get('parent')) if SUB_RE.fullmatch(p)]
             path = item.get('path')
             if item['source'] == 'batch-remote' and not path:
                 if len(paths) != 1:

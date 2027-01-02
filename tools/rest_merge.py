@@ -45,6 +45,8 @@ from api_objects import BAD, FILES, OID, ZERO, Api, NoAnswer, git, number  # noq
 PATH = re.compile(r"(proofs|reductions|statements)/[A-Za-z0-9_.'-]+\.lean")
 PAUSE = float(os.environ.get("OMA_REST_MERGE_PAUSE") or 2)
 LANES = float(os.environ.get("OMA_REST_MERGE_LANES") or 100)
+GROUP = re.compile(r"\[group\] ([2-9]|[12][0-9]|3[0-6]) pull requests")
+MEMBER = re.compile(r"Merged-PR: ([1-9][0-9]{0,8}) ([0-9a-f]{40}) ((?:proofs|reductions|statements)/[A-Za-z0-9_.'-]+\.lean) ([0-9a-f]{40})")
 
 
 def say(*words):
@@ -141,6 +143,21 @@ class Rest(Api):
         return said["object"]["sha"]
 
 
+def members(message):
+    """[(pull request, head, path, blob)] of a commit that merges a whole group (.github/merger-group-commit, made by
+    tools/group_commits.py join), in the order of its parents after the first; None for any other commit."""
+    lines = message.split("\n")
+    count = GROUP.fullmatch(lines[0])
+    rows = [MEMBER.fullmatch(line) for line in lines[2:2 + int(count[1])]] if count else []
+    if not count or lines[1:2] != [""] or len(rows) != int(count[1]) or not all(rows):
+        return None
+    rows = [row.groups() for row in rows]
+    if (any(line.startswith("Merged-PR:") for line in lines[2 + len(rows):])
+            or any(len({row[i] for row in rows}) != len(rows) for i in (0, 1, 2))):
+        return None
+    return rows
+
+
 def built(directory, commit, head, path):
     """(subject, message, blob) of the merge built here, or None: only a new file, whole, of the reviewed head."""
     top, _, text = git(directory, "cat-file", "commit", commit).decode("utf-8", "replace").partition("\n\n")
@@ -162,6 +179,16 @@ def merged_as(api, sha, head, path, blob, pull):
     if said["sha"] == sha and len(parents) == 2 and parents[1] == head and files == []:
         return ""
     subject = said["commit"]["message"].split("\n")[0]
+    group = members(said["commit"]["message"])
+    if group:   # (this pull request landed in a group's one commit, by a push whose answer came late: its own line says so)
+        line = [row for row in group if row[0] == str(pull)]
+        if not line or said["sha"] != sha or parents[1:] != [row[1] for row in group]:
+            return False
+        if line[0][1:] != (head, path, blob):
+            return None
+        if (path, "added", blob) not in [(f["filename"], f["status"], f["sha"]) for f in files]:
+            raise NoAnswer("group commit")   # (not read whole: its next review credits it)
+        return parents[0]
     # (another writer can land the same head as its own commit: only the one that names this pull request is ours)
     if not subject.endswith(f" (#{pull})") or re.match(r"\[(batch|site)\]", subject, re.I):
         return False

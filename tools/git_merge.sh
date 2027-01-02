@@ -559,7 +559,8 @@ known_commits() {  # the heads (a merge alone), or none: those of REQS
 }
 
 # Before a push with thin heads: is a commit about to be sent that is neither one of the group's own merges nor an
-# alternate head? It is a head other than the one confirmed live for its request, and a thin head cannot be sent. Sets
+# alternate head? It is a head other than the one confirmed live for its request, and a thin head cannot be sent. (A commit
+# for a whole group: its heads are in the order of its rows, and each must be its request's confirmed one.) Sets
 # stray to those requests. Fails, with none named, when git cannot list the commits to send (a cut list could miss one)
 # or the chain is not the one gm_results describes.
 stray_heads() {
@@ -572,6 +573,10 @@ stray_heads() {
   while IFS=$'\t' read -r request state commit; do
     [[ $state == OK ]] || continue
     head=${second[$commit]:-}; [[ -n $head ]] || return 1
+    if (( ${grouped:-0} )); then
+      second[$commit]=${head:41} head=${head:0:40}
+      [[ $request == *.alt || $head == "${confirmed[$request]:-}" ]] || { found+=("$request"); continue; }
+    fi
     [[ $request == *.alt || -z ${second[$head]+x} ]] || found+=("$request")
   done < gm_results || return 1
   stray=("${found[@]}")
@@ -813,6 +818,19 @@ try_group_build() {
   timeout -k 5 "${2:-30}" python3 -I base/tools/group_commits.py "$MAIN" "${3:-$Q/req}" "${REQS[@]}" > gm_results || return 1
   TIP=$(awk -F '\t' '$2 == "OK" {tip=$3} END {print tip}' gm_results)
   [[ "$TIP" =~ ^[0-9a-f]{40}$ ]]
+}
+# .github/merger-group-commit (tools/rest_merge.sh): the chain in gm_results, checked and about to be sent, with one commit for its
+# new files. Sets TIP, gm_results (each request with the commit that merges it), gm_single (as it was) and grouped. 1: nothing changed.
+join_group() {
+  local most tip
+  declare -F group_commit_most >/dev/null && most=$(group_commit_most) || return 1
+  [[ $BUILDER == index || $BUILDER == group ]] && (( ! handoff_request && ! ${#push_context[@]} )) &&
+    timeout -k 5 30 python3 -I base/tools/group_commits.py --join "$MAIN" "$most" gm_results "$Q/req" > gm_joined || return 1
+  tip=$(awk -F '\t' '$2 == "OK" {tip=$3} END {print tip}' gm_joined)
+  [[ $tip =~ ^[0-9a-f]{40}$ && $(grep -c $'\tOK\t' gm_joined) == "$(grep -c $'\tOK\t' gm_results)" ]] &&
+    cp gm_results gm_single && mv gm_joined gm_results || return 1
+  TIP=$tip grouped=1
+  transfer_note+=" commits=$(awk -F '\t' '$2 == "OK" && !seen[$3]++ {n++} END {print n + 0}' gm_results)"
 }
 group_builder_enabled() {
   local control="${GITHUB_WORKSPACE:-}/base/.github/merger-group-build"
@@ -2199,7 +2217,7 @@ lead() {
   local pooled_count=0 TRY REQS R P H F M PID B64 SRC MAIN TIP C TREE CHANGES RES OUT HEADS INDEX_TIP BUILDER N=0 IDX="$PWD/gm_index_lead"
   local stage="$PWD/gm-filtered.git" transfer_note="" complete_objects=0 individual kept reason push_refused
   local handoff_request gap last wait_s refs_retries=0 push_started=0 push_clean=0 api_rc=1 api_tries=0 api_again=0
-  local refreshed=0 recheck=0 race_retries=0 observed last_observed_main main_passed=0 shared_rc reused=0 ordinary_turn=0 early_turn=0 prior_wait
+  local grouped=0 refreshed=0 recheck=0 race_retries=0 observed last_observed_main main_passed=0 shared_rc reused=0 ordinary_turn=0 early_turn=0 prior_wait
   local paced=${shared_paced:-0} verified_main mode minimum prefix_tried=0 thin_none=0 throttle_retries=0 held=0
   local -a group_refs alt_prs
   local leader_slot="${PWD##*/work_}" publish_status
@@ -2274,7 +2292,7 @@ lead() {
     # main and every head not here yet, in one fetch
     T0=$(date +%s.%N)
     gm_tick gmlead; gm_count gmleadreqs "${#REQS[@]}"
-    push_context=(); push_env=(); transfer_note=""; reused=0; pooled_count=0
+    push_context=(); push_env=(); transfer_note=""; reused=0; pooled_count=0 grouped=0
     if (( complete_objects || handoff_request || recheck || ${#alt_prs[@]} )) ||
         [[ ${REQS[*]} == *.pool-* ]] || ! try_filtered_group; then
       verified_main=""; live_api=0
@@ -2356,6 +2374,7 @@ lead() {
           refreshed=1; paced=1; recheck=1
           continue
         fi
+        join_group || :   # (.github/merger-group-commit: one commit for the group's new files)
         # Measure how much earlier this successful push began than the old
         # end-based clock allowed. This is a turn measurement, not PR latency.
         prior_wait=$(writer_gap_remaining "$(date +%s)") || prior_wait=0
@@ -2372,9 +2391,9 @@ lead() {
            pack_cpus=$(nproc 2>/dev/null) && [[ $pack_cpus =~ ^[1-9][0-9]{0,3}$ ]] &&
            (( pack_cpus >= 2 )) &&
            $G "${push_context[@]}" rev-parse --git-dir >/dev/null 2>&1 &&
-           awk -F '\t' -v count="${#REQS[@]}" -v tip="$TIP" '
+           awk -F '\t' -v count="${#REQS[@]}" -v tip="$TIP" -v grouped="${grouped:-0}" '
              NF != 3 || !$1 || seen[$1]++ { bad=1 }
-             $2 == "OK" { if (length($3) != 40 || $3 ~ /[^0-9a-f]/ || $3 ~ /^0+$/ || oids[$3]++) bad=1; ok++; last=$3 }
+             $2 == "OK" { if (length($3) != 40 || $3 ~ /[^0-9a-f]/ || $3 ~ /^0+$/ || (oids[$3]++ && !(grouped && last == $3))) bad=1; ok++; last=$3 }
              END { exit (bad || NR != count || ok < 2 || last != tip) }
            ' gm_results 2>/dev/null; then
           if $G "${push_context[@]}" config --get-regexp '^pack\.(threads|window|windowmemory|depth|compression)$' >/dev/null 2>&1; then
@@ -2470,6 +2489,7 @@ lead() {
                   sleep "$(( throttle_retries * ${MERGER_THROTTLE_PAUSE:-10} ))"
                   continue
                 fi
+              elif (( grouped )); then group_commit_refused "the push"   # (a rule: is it the form? The next group tells)
               fi
               finish_group DEFER; return 0 ;;
             124:*|137:*|*"$REFS_FAIL"*|*"RPC failed"*|*"hung up"*|*"disconnect"*|*"timed out"*|*"HTTP 50"[0-9]*)
@@ -2503,7 +2523,8 @@ lead() {
                 finish_group DEFER
                 return 0
               fi ;;
-            *) log_push_failure "$shared_rc" unread; finish_group DEFER; return 0 ;;
+            *) (( ! grouped )) || group_commit_refused "the push"
+               log_push_failure "$shared_rc" unread; finish_group DEFER; return 0 ;;
           esac
         fi
       else

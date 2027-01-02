@@ -343,8 +343,23 @@ elif ! read_pr 2> pr.err; then
 fi
 rm -f -- "$GONE_DIR/$PR" 2>/dev/null || true
 cat pr.err >&2 2>/dev/null || true
+# The group commit that landed this pull request at head $1 (tools/group_landing.py: proven on main's first-parent line, its
+# line for this number, its files), printed; $2... that tool's options. 1: it did not land so; 2: not known now.
+landed_in_group() {
+  local said="" rc=0
+  said=$(timeout -k 2 100 python3 -I "$(dirname "${BASH_SOURCE[0]}")/group_landing.py" find "$REPO" "$PR" "$@" 2>> group_landing.err) || rc=$?
+  (( rc == 0 )) || { (( rc == 1 )) && return 1; return 2; }
+  jq -er '.sha | select(test("^[0-9a-f]{40}$"))' <<< "$said" || return 2
+}
+# Is commit $1 on main's first-parent line ($2: GitHub's merged_at)? 1: no, a branch brought it along; 2: not known now.
+on_main_line() {
+  local rc=0
+  timeout -k 2 100 python3 -I "$(dirname "${BASH_SOURCE[0]}")/group_landing.py" line "$REPO" "$1" "$2" 2>> group_landing.err || rc=$?
+  (( rc < 2 )) && return "$rc"
+  return 2
+}
 recover_late_credit() {
-  local pr head path blob extra merge
+  local pr head path blob extra merge rc=0
   [[ -n $credit_intent && -f $credit_intent ]] || return 0
   IFS=$'\t' read -r pr head path blob extra < "$credit_intent" || return 1
   [[ -z $extra && $pr == "$PR" && $pr =~ ^[1-9][0-9]{0,8}$ && $head == "$HEAD_SHA" &&
@@ -355,8 +370,16 @@ recover_late_credit() {
     (.changed_files | type == "number")' pr.json >/dev/null || return 1
   jq -e --argjson pr "$PR" --arg head "$head" '.number == $pr and .merged == true and
     .base.ref == "main" and .head.sha == $head and .changed_files == 1' pr.json >/dev/null || return 0
-  merge=$(jq -er '.merge_commit_sha | select(type == "string" and test("^[0-9a-f]{40}$"))' pr.json) || return 1
-  timeout -k 1 15 bash -c 'gh "$@"' _ api "repos/$REPO/commits/$merge" > late-merge.json || return 1
+  # (GitHub can name no merge commit, or the head itself, for one that landed in a group commit)
+  merge=$(jq -er '.merge_commit_sha // "" | select(type == "string" and test("^([0-9a-f]{40})?$"))' pr.json) || return 1
+  [[ -z $merge ]] || timeout -k 1 15 bash -c 'gh "$@"' _ api "repos/$REPO/commits/$merge" > late-merge.json || return 1
+  if [[ -z $merge || $merge == "$head" ]] || jq -e '.commit.message | startswith("[group] ")' late-merge.json >/dev/null 2>&1; then
+    merge=$(landed_in_group "$head" --path "$path" --blob "$blob" --merged "$(jq -r '.merged_at // ""' pr.json)") || rc=$?
+    (( rc == 0 )) || { (( rc == 1 )) && [[ -n $(jq -r '.merge_commit_sha // ""' pr.json) ]] && return 0; return 1; }
+    printf '%s %s %s\n' "$PR" "$head" "$merge" >> "$CREDIT_RETRY_FILE" || return 1
+    echo "recovered exact late merge credit for #$PR ($merge, a group commit)"
+    return 0
+  fi
   jq -e 'def oid: type == "string" and test("^[0-9a-f]{40}$");
     type == "object" and (.sha | oid) and (.committer.login | type == "string" and length > 0) and
     (.parents | type == "array" and all(.[]; .sha | oid)) and
@@ -373,6 +396,7 @@ recover_late_credit() {
     (.files[0] | .filename == $path and .sha == $blob and
       (.status == "added" or (.status == "modified" and (.filename | startswith("proofs/")))))' \
     late-merge.json >/dev/null || return 0
+  on_main_line "$merge" "$(jq -r '.merged_at // ""' pr.json)" || { (( $? == 1 )) && return 0; return 1; }
   printf '%s %s %s\n' "$PR" "$head" "$merge" >> "$CREDIT_RETRY_FILE" || return 1
   echo "recovered exact late merge credit for #$PR ($merge)"
 }
@@ -538,28 +562,38 @@ own_landing_on() {
 # Did this pull request itself land $FPATH? For when Git cannot say; two REST reads. The merge commit GitHub names for it
 # must carry its number and change exactly that file. 0: yes (LANDED set); 1: no, another pull request did; 3: a batch
 # job landed it; 2: unknown (no answer, or its head is on main and GitHub has not marked it merged yet, or the main that
-# lacks its head is one from before the landing: refused_at).
+# lacks its head is one from before the landing: refused_at). A group commit counts as landed_in_group proves it.
+own_landing_group() {  # $@: that tool's options
+  local sha="" rc=0
+  sha=$(landed_in_group "$HEAD_SHA" --path "$FPATH" "$@") || rc=$?
+  (( rc == 0 )) || return "$rc"
+  LANDED=$sha
+}
 own_landing_rest() {
-  local got="" merged="" sha="" parents="" files="" subject=""
-  got=$(timeout -k 1 20 bash -c 'gh "$@"' _ api "repos/$REPO/pulls/$PR" --jq '[.merged, (.merge_commit_sha // "-")] | @tsv' 2>/dev/null) || return 2
-  IFS=$'\t' read -r merged sha <<< "$got"
+  local got="" merged="" sha="" parents="" files="" subject="" at=""
+  got=$(timeout -k 1 20 bash -c 'gh "$@"' _ api "repos/$REPO/pulls/$PR" --jq '[.merged, (.merge_commit_sha // "-"), (.merged_at // "")] | @tsv' 2>/dev/null) || return 2
+  IFS=$'\t' read -r merged sha at <<< "$got"
   if [[ $merged == false ]]; then
     # (from main to the head: base_commit is then the very main GitHub compared with)
     got=$(timeout -k 1 30 bash -c 'gh "$@"' _ api "repos/$REPO/compare/main...$HEAD_SHA?per_page=1&page=2" \
       --jq '[.merge_base_commit.sha, .base_commit.sha] | @tsv' 2>/dev/null) || return 2
     IFS=$'\t' read -r merged sha <<< "$got"
-    [[ $merged =~ ^[0-9a-f]{40}$ && $merged != "$HEAD_SHA" ]] && refused_at "$sha" && return 1
+    if [[ $merged == "$HEAD_SHA" ]]; then own_landing_group || return 2; return 0; fi   # (on main, GitHub left it open)
+    [[ $merged =~ ^[0-9a-f]{40}$ ]] && refused_at "$sha" && return 1
     return 2
   fi
-  [[ $merged == true && $sha =~ ^[0-9a-f]{40}$ ]] || return 2
+  [[ $merged == true ]] || return 2
+  if [[ ! $sha =~ ^[0-9a-f]{40}$ || $sha == "$HEAD_SHA" ]]; then own_landing_group --merged "$at" || return 2; return 0; fi
   got=$(timeout -k 1 20 bash -c 'gh "$@"' _ api "repos/$REPO/commits/$sha" \
     --jq '[([.parents[].sha] | join(" ")), ([.files[].filename] | join("|")), (.commit.message | split("\n")[0])] | @tsv' 2>/dev/null) || return 2
   IFS=$'\t' read -r parents files subject <<< "$got"
+  if [[ $subject == '[group] '* ]]; then own_landing_group --merged "$at"; return; fi   # (1: another pull request with the same head)
   [[ $subject =~ \ \(#([0-9]+)\)$ ]] || return 2
   [[ ${BASH_REMATCH[1]} == "$PR" ]] || return 1   # (another pull request with the same head)
   [[ ${parents#* } == "$HEAD_SHA" && $parents == *" "* ]] || return 2
   [[ ${subject,,} != '[batch]'* ]] || return 3
   [[ $files == "$FPATH" ]] || return 2
+  on_main_line "$sha" "$at" || return
   LANDED=$sha
 }
 # Does the rule that refused this file (already on main, not shorter) hold on that main too? 0: yes; 1: no, or not known.
@@ -1481,7 +1515,7 @@ prerequisite_reached() {
   fi
   # Preserve exact-title priority. When GitHub reports competing merge associations, a descriptive
   # title alone cannot establish which opened the prerequisite: leave the proof open.
-  local brought merge_sha committed exact
+  local brought merge_sha committed exact number head
   brought=$(timeout 20 gh api "repos/$REPO/commits/$first/pulls?per_page=100" 2>/dev/null |
     jq -r --arg id "$(basename "$PREREQ" .lean)" '
       length as $page_size |
@@ -1491,11 +1525,15 @@ prerequisite_reached() {
       ($exact // (if $page_size < 100 and ($merged | length) == 1
         then $merged[0] | select(any(.title | splits("[^A-Za-z0-9._\u0027-]+"); . == $id))
         else empty end)) // empty |
-      "\(.merged_at) \(.merge_commit_sha // "-") \(.title == $id)"' 2>/dev/null) || return 1
-  read -r at merge_sha exact <<< "$brought"
+      "\(.merged_at) \(.merge_commit_sha // "-") \(.title == $id) \(.number) \(.head.sha // "-")"' 2>/dev/null) || return 1
+  read -r at merge_sha exact number head <<< "$brought"
   [[ $at =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || return 1
   # merged_at trails the push: the merge commit's committer time is when the file was put on main. No merge commit,
-  # or an unreadable one, is a doubt (never merged_at alone: that is the lag that closed good pull requests).
+  # or an unreadable one, is a doubt (never merged_at alone: that is the lag that closed good pull requests). For one that
+  # landed in a group commit GitHub can name none, or the head (dated by its author): that commit is then looked for.
+  if [[ ! $merge_sha =~ ^[0-9a-f]{40}$ || $merge_sha == "$head" ]] && [[ $number =~ ^[1-9][0-9]{0,8}$ && $head =~ ^[0-9a-f]{40}$ ]]; then
+    committed=$(PR=$number landed_in_group "$head" --path "$PREREQ" --merged "$at") && merge_sha=$committed
+  fi
   [[ $merge_sha =~ ^[0-9a-f]{40}$ ]] || return 1
   if [[ $exact == true ]]; then
     committed=$(timeout 20 gh api "repos/$REPO/commits/$merge_sha" --jq '.commit.committer.date // empty' 2>/dev/null) || return 1
@@ -1595,11 +1633,16 @@ step_own_parent() {  # prints "open <n>" or "landed <n>": the author's own pull 
     return 1
   fi
   # (on main: the pull request that brought the reduction's first commit, merged, by the same author, opened first)
+  # (a group commit: GitHub lists one of its pull requests, its message names the one of this file)
   history=$(timeout 20 gh api "repos/$REPO/commits?sha=main&path=$PREREQ&per_page=100" \
-    --jq 'if type == "array" and length > 0 and length < 100 then last.sha else empty end' 2>/dev/null) || return 1
+    --jq "if type == \"array\" and length > 0 and length < 100 then last | .sha + \" \" + (if (.parents | length) > 2 then
+      ([.commit.message | split(\"\n\")[] | split(\" \") | select(.[0] == \"Merged-PR:\" and .[3] == \"$PREREQ\") | .[1]] | first // \"\")
+      else \"\" end) else empty end" 2>/dev/null) || return 1
+  read -r history num <<< "$history"
   [[ $history =~ ^[0-9a-f]{40}$ ]] || return 1
-  r=$(timeout 20 gh api "repos/$REPO/commits/$history/pulls?per_page=100" \
-    --jq 'length as $n | [.[] | select(.merged_at != null and .base.ref == "main")] |
+  r="commits/$history/pulls?per_page=100"; [[ -z $num ]] || r="pulls/$num"
+  r=$(timeout 20 gh api "repos/$REPO/$r" \
+    --jq 'if type == "object" then [.] else . end | length as $n | [.[] | select(.merged_at != null and .base.ref == "main")] |
           if $n < 100 and length == 1 then .[0] | "\(.number) \(.user.login // "-") \(.created_at)" else empty end' 2>/dev/null) || return 1
   read -r num n at <<< "$r"
   [[ $num =~ ^[1-9][0-9]{0,8}$ && ${n,,} == "${author,,}" && $at =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]] || return 1
@@ -2771,6 +2814,15 @@ case "$VERDICT" in
             else LOOKED=0; fi   # (a landing titled with this number, not confirmed)
             break
           done <<< "$LLOG"
+          # (or in a group commit: its line for this number, on this same chain, and then its files. Both commits are
+          # fetched alone, never --depth 2: that brings the whole tree of every head. Named but not confirmed: asked again)
+          if [[ -z $LANDED && $LOOKED == 1 ]]; then
+            GRC=0; GC=$(python3 -I base/tools/group_landing.py graph "$HEAD_GRAPH" "$LMAIN" "$PR" "$HEAD_SHA" "$FPATH" 2>> group_landing.err) || GRC=$?
+            read -r GC GP <<< "$GC"
+            if [[ $GRC == 0 ]] && timeout 60 git -C base fetch -q --no-tags --depth 1 origin "$GC" "$GP" 2>/dev/null &&
+               python3 -I base/tools/group_landing.py files base "$GC" 2>> group_landing.err; then LANDED=$GC
+            elif [[ $GRC != 1 ]]; then LOOKED=0; fi
+          fi
           if [[ -z $LANDED && $LOOKED == 1 ]] && ! refused_at "$LMAIN"; then
             LOOKED=0; echo "main ${LMAIN:0:12}, as Git gave it, does not show why $FPATH was refused (older than its landing, or not read)"
           fi

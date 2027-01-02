@@ -1663,7 +1663,11 @@ def pr_state(value, number):
         return 'UNKNOWN', None, None
     if value['state'] == 'MERGED' or value.get('merged') is True:
         commit = value.get('mergeCommit')
+        # (a PR that landed in a group commit, tools/group_landing.py: GitHub may name no merge commit. Its head is then
+        # on main itself, with the file that was reviewed; retired only once a verified main contains it)
         oid = commit.get('oid') if isinstance(commit, dict) else None
+        if commit is None and 'mergeCommit' in value:
+            oid = value.get('headRefOid')
         try:
             merged = ingest.timestamp(value.get('mergedAt'))
         except ValueError:

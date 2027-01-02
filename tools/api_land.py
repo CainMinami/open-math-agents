@@ -35,6 +35,14 @@ again neither, and a 403 to any tree is "stop access": no pull request is at fau
 GitHub's own time to wait (Retry-After, or the reset time when no call is left) is kept in the file OMA_API_LAND_UNTIL: no call of
 this route before it, and tools/rest_merge.sh asks for no merge before it.
 
+.github/merger-group-commit (tools/rest_merge.sh) is on: <main>..<tip> can hold commits that merge many pull requests at once
+("[group] <N> pull requests": its parents are the main before it, then the N reviewed heads, and its message has a line for
+each). Such a commit is one tree call with its N files and one commit call: 3 calls for a whole group, with the update of main.
+merger-api-trees is not used then; 401, 403 to the tree and the limits end the landing as with it. When GitHub refuses such a
+commit (403, 404, 422), commits of half its heads, and so on, tell which head it does not take (7 calls at most for 36; they are in
+no branch): "refused", the commit and that head. With no such head, or for another id, "refused" and the commit alone: it is the
+form that GitHub does not take.
+
 Everything is sent with the job's GITHUB_TOKEN, as the Git pushes are, and as tools/review_vote.py makes its commits on main
 (an update of main by the App would start the push workflows). A tree or a commit made twice is the same one, so an unanswered
 one is asked again. Objects that never reach main are in no branch. No answer of GitHub's is printed, only its status.
@@ -49,7 +57,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from api_objects import BAD, OID, ZERO, NoAnswer, git, number, oid_of  # noqa: E402
-from rest_merge import PATH, PAUSE, Rest, ask, content_left, content_sent, keep, waits  # noqa: E402
+from rest_merge import PATH, PAUSE, Rest, ask, content_left, content_sent, keep, members, waits  # noqa: E402
 
 HOUR = 440   # (OMA_API_LAND_HOUR)
 SLOW = re.compile(r"abuse|spam|too (many|quickly|fast)|rate limit", re.I)   # (GitHub's 422 also means "the endpoint has been spammed")
@@ -74,7 +82,7 @@ def person(line):
 
 
 def chain(directory, main, tip):
-    """[(commit, its tree, what makes it, the file's entry)], the oldest first. NoAnswer for anything but our own merges."""
+    """[(commit, its tree, what makes it, its files' entries)], the oldest first. NoAnswer for anything but our own merges."""
     found, at = [], tip
     while at != main:
         if len(found) >= 40:
@@ -82,18 +90,26 @@ def chain(directory, main, tip):
         data = git(directory, "cat-file", "commit", at)
         top, _, message = data.decode("utf-8").partition("\n\n")
         lines = [line.split(" ", 1) for line in top.split("\n")]
-        if [line[0] for line in lines] != ["tree", "parent", "parent", "author", "committer"] or oid_of("commit", data) != at:
+        heads = [line[1] for line in lines[2:-2]]
+        if ([line[0] for line in lines] != ["tree", "parent", *["parent"] * len(heads), "author", "committer"] or not heads
+                or oid_of("commit", data) != at):
             raise NoAnswer("commit")
-        tree, before, head = (line[1] for line in lines[:3])
-        change = git(directory, "diff-tree", "-r", "--no-renames", "--raw", "--no-abbrev", "-z", before, at).decode("utf-8").split("\0")
-        meta = change[0].split()
-        if len(change) != 3 or not PATH.fullmatch(change[1]) or meta[1] != "100644" or meta[4] not in ("A", "M") or meta[3] == ZERO:
-            raise NoAnswer("change")
-        if any(not OID.fullmatch(oid) for oid in (tree, before, head)):
+        tree, before = lines[0][1], lines[1][1]
+        if any(not OID.fullmatch(oid) for oid in (tree, before, *heads)):
             raise NoAnswer("ids")
-        found.append((at, tree, {"message": message, "tree": tree, "parents": [before, head], "author": person(lines[3][1]),
-                                 "committer": person(lines[4][1])},
-                      {"path": change[1], "mode": "100644", "type": "blob", "sha": meta[3]}))
+        change = git(directory, "diff-tree", "-r", "--no-renames", "--raw", "--no-abbrev", "-z", before, at).decode("utf-8").split("\0")
+        entries, group = [], None if len(heads) == 1 else members(message)
+        if change.pop() != "" or len(change) != 2 * len(heads) or (len(heads) > 1 and (not group or [row[1] for row in group] != heads)):
+            raise NoAnswer("change")
+        for meta, path in zip(change[::2], change[1::2]):
+            _, mode, _, blob, status = meta.split()
+            if not PATH.fullmatch(path) or mode != "100644" or status not in (("A",) if group else ("A", "M")) or blob == ZERO:
+                raise NoAnswer("change")
+            entries.append({"path": path, "mode": "100644", "type": "blob", "sha": blob})
+        if group and sorted((row[2], row[3]) for row in group) != sorted((entry["path"], entry["sha"]) for entry in entries):
+            raise NoAnswer("group")
+        found.append((at, tree, {"message": message, "tree": tree, "parents": [before, *heads], "author": person(lines[-2][1]),
+                                 "committer": person(lines[-1][1])}, entries))
         at = before
     if not found:
         raise NoAnswer("chain")
@@ -111,6 +127,7 @@ class Land:
             # (no time, or one that GitHub cannot have given: an hour after it was written, as in tools/rest_merge.sh)
             good = re.fullmatch("[1-9][0-9]{9}", said) and int(said) <= time.time() + 90000
             self.until = int(said) if good else os.stat(self.until_note).st_mtime + 3600
+        self.grouped = False   # (a commit of this landing merges many pull requests)
         self.unsure = False   # (an update of main without an answer: only a read of main tells whether it landed)
 
     def halt(self, end):
@@ -279,6 +296,24 @@ def look(api, main):
         raise End("moved")
 
 
+def culprit(work, body):
+    """(the head that GitHub refuses among those of a group's commit,), or () when it refuses none alone."""
+    def refuses(heads):
+        status, _, limited = work.send("POST", "git/commits", {**body, "parents": [body["parents"][0], *heads]})
+        if limited:
+            raise work.over
+        if status not in (200, 201, 403, 404, 422):
+            raise End("unsent")
+        return status not in (200, 201)
+
+    heads, sure = body["parents"][1:], False
+    while len(heads) > 1:
+        half = heads[:len(heads) // 2]
+        sure = refuses(half)
+        heads = half if sure else heads[len(half):]
+    return (heads[0],) if sure or refuses(heads) else ()
+
+
 def land(work, directory, main, tip, control):
     api = work.api
     with open(control, encoding="ascii") as text:
@@ -286,14 +321,15 @@ def land(work, directory, main, tip, control):
     todo = chain(directory, main, tip)
     if api.main() != main:
         raise End("moved")
-    size, line = packs(control)
-    work.strict = size > 1
+    work.grouped = any(len(body["parents"]) > 2 for _, _, body, _ in todo)
+    size, line = (1, "") if work.grouped else packs(control)
+    work.strict = size > 1 or work.grouped
     room(-(-len(todo) // size) + len(todo) + 1)
     base, began = git(directory, "rev-parse", f"{main}^{{tree}}").decode().strip(), time.monotonic()
     # Every tree is main's with the files so far, so none waits for another. (a path twice: the later file)
     entries, files = {}, []
-    for _, _, _, entry in todo:
-        entries[entry["path"]] = entry
+    for _, _, _, some in todo:
+        entries.update((entry["path"], entry) for entry in some)
         files.append(list(entries.values()))
     inside = make_trees(work, base, todo, files, size, line)
     trees = time.monotonic()
@@ -303,6 +339,8 @@ def land(work, directory, main, tip, control):
         try:
             work.make("git/commits", body, commit, commit)
         except End as end:
+            if len(body["parents"]) > 2 and end.why in ("id", 403, 404, 422):
+                raise End("refused", commit, *(culprit(work, body) if end.why != "id" else ())) from None
             if end.why not in (404, 422) or commit not in inside:
                 raise
             # Is it this pull request, or a tree that GitHub knows inside another one only? Its own tree, and once more.
@@ -313,7 +351,8 @@ def land(work, directory, main, tip, control):
             rest = [m for m in range(n + 1, len(todo)) if todo[m][0] in inside]
             room(len(rest) + len(todo) - n)
             inside = make_trees(work, base, [todo[m] for m in rest], [files[m] for m in rest], 1, "")
-    print(f"api land: {len(todo)} merges, {size} a tree call, trees {trees - began:.1f}s, commits {time.monotonic() - trees:.1f}s",
+    merges = sum(len(body["parents"]) - 1 for _, _, body, _ in todo)
+    print(f"api land: {merges} merges, {f'{len(todo)} commits' if work.grouped else f'{size} a tree call'}, trees {trees - began:.1f}s, commits {time.monotonic() - trees:.1f}s",
           file=sys.stderr)
     for _ in (0, 1):   # (the same update twice changes main once)
         if api.end - time.monotonic() < 20:

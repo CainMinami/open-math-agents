@@ -101,6 +101,7 @@ landing() (
   fault=$1 EARLY_ON_MAIN=1 lint_main=$live GMRC=2 MERGED=0 PR=12 HEAD_SHA=$main FPATH=proofs/on.lean HEAD_GRAPH=graph
   own_landing_on() { return 0; }
   own_landing_rest() { touch rest; return 2; }
+  python3() { [[ $2 != */group_landing.py ]] || return 1; command python3 "$@"; }   # (no group commit: tests/test_group_landing.py)
   main_graph() { [[ ( $1 == "$live" || $fault == behind ) && $fault != graph ]]; }
   timeout() {
     if [[ " $* " == *" ls-remote "* ]]; then

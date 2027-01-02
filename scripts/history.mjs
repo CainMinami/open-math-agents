@@ -99,7 +99,8 @@ export function addDay(h, d, commit, tree, before, blob) {
  * files are older: only the merger's own commits and squashed pull requests count. */
 export function lastOnMain(list, d) {
   const landed = (c) => { const by = c.commit.committer, line = c.commit.message.split("\n")[0];
-    return (by.name === "github-actions[bot]" && (c.parents.length === 2 || /^\[(?:site|batch)\]/.test(line))) || (by.name === "GitHub" && /\(#\d+\)$/.test(line)); };
+    return (by.name === "github-actions[bot]" && (c.parents.length === 2 || /^\[(?:site|batch)\]/.test(line)
+      || (c.parents.length > 2 && line === `[group] ${c.parents.length - 1} pull requests`))) || (by.name === "GitHub" && /\(#\d+\)$/.test(line)); };
   return list.filter((c) => landed(c) && c.commit.committer.date.slice(0, 10) === d).sort((a, b) => b.commit.committer.date.localeCompare(a.commit.committer.date))[0]?.sha ?? null;
 }
 async function commitOf(d) {
