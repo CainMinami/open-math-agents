@@ -57605,6 +57605,214 @@
     "guiwi"
    ],
    "issue": 270608
+  },
+  "mo-420024": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/420024",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-420024.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-420024.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271223"
+   ],
+   "reason": "Community review (issue 271223): The MathOverflow post https://mathoverflow.net/questions/420024 asks for a general approach (and whether a continuity argument works) to prove Liouville theorems for smooth solutions of `Δφ + γ ∑_{i,j} (x_i x_j / |x|^2) φ_{x_i x_j} = 0` on exterior domains `Ω ⊂ ℝ^N` with `φ = 0` on `∂Ω` and gradient decay `sup_Ω |x|^{σ+1} |∇φ| ≤ C`. As the docstring of `statements/mo-420024.lean` explicitly admits, it states nothing about exterior domains, boundary/decay conditions, integrated symmetry, or Liouville theorems, instead proving only a pointwise product-rule divergence identity lifted from Giorgio Metafune's thread comment. Source quote: \"QUESTION. Is there a general approach to trying to prove these things? ... Is there any hope of using a continuity argument to connect the general case to the radial case?\" Formal statement docstring (`statements/mo-420024.lean`): \"Not stated: the integrated symmetry `∫ ψ (Lφ) |x|^r = ∫ φ (Lψ) |x|^r` for test functions, and anything about the Liouville theorems the question asks for.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-420024.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 271223
+  },
+  "mo-378576": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/378576",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378576.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378576.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270660"
+   ],
+   "reason": "Community review (issue 270660): The MathOverflow post at https://mathoverflow.net/questions/378576 explicitly states as known background (citing Illman and Kankaanrinta) that density of G-equivariant Morse functions fails in the strong Whitney topology when G is non-compact, and asks whether Wasserman's density theorem remains true when C^{infty,G}(M, R) is equipped with the strong-weak topology. Instead, `statements/mo-378576.lean` omits the strong-weak topology completely and proves only an elementary 31-line counterexample to strong Whitney pointwise approximation for horizontal translations on R^2. Source quote: \"This result horribly fails when $G$ is non-compact. Indeed, in this paper Illman and Kankaanrinta prove that if $G$ is a non-compact Lie group acting properly on $M$; and $N$ is any $G$-manifold, then the topology on $C^{\\infty, G}(M, N)$ induced from the strong topology on $C^{\\infty}(M, N)$ is discrete! ... Does Wasserman's result remain true in the non-compact case if we consider proper Lie group actions and equip $C^{\\infty, G}(M, \\mathbb{R})$ with the strong-weak topology?\" Formal excerpt (`statements/mo-378576.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 270660
+  },
+  "mo-378802": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/378802",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378802.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378802.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270664"
+   ],
+   "reason": "Community review (issue 270664): The MathOverflow post at https://mathoverflow.net/questions/378802 derives an elementary finite binomial summation-by-parts identity in its setup ('After some algebra, we obtain...') and then asks what error invalidates the subsequent Perron contour-integral interchange producing a contradiction for zeta(z) - 1/(z-1), and how to rectify it. Instead of addressing the contour-integral question, `statements/mo-378802.lean` formalizes only that preliminary finite-sum identity and explicitly admits in its docstring that the post's actual question is omitted. Source quotes: \"After some algebra, we obtain : $J(n+1,z)=\\sum_{k=0}^{n}(-1)^{k}\\binom{n+1}{k+1}S(k+1,z)$\" / \"My question : What have i done wrong ? and how can we rectify the situation ?\" Lean statement docstring (`statements/mo-378802.lean`): \"This identity between finite sums is what is stated here. The post's wider question (what goes wrong in its later contour-integral manipulation) is not what is stated.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-378802.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-378802.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 270664
+  },
+  "mo-432449": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/432449",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-432449.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-432449.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271446"
+   ],
+   "reason": "Community review (issue 271446): The MathOverflow post https://mathoverflow.net/questions/432449 quotes a classical disintegration theorem (Theorem 2.25) and existence of regular conditional probabilities (Theorem 2.29) from a lecture note as background, and asks two specific questions about gaps in that lecture note's proof (which Michael Greinecker directly answered in comment C1 by showing the first claim in the lecture note is false and `X_1` is only universally measurable in general). `statements/mo-432449.lean` ignores both questions completely and merely restates the classical background Theorem 2.25 itself, which `proofs/mo-432449.lean` discharges directly using Mathlib's `condDistrib`. Source quote: \"My question: I got that both P_{F|C}(B, ·) and E[1_{F ∈ B} | C] are constant on π^{-1}({x}). ... If γ(π^{-1}({x})) = 0, i.e., π^{-1}({x}) is a γ-null set, then I don't know how the author obtains his conclusion. Could you elaborate on this point? How do we know that Z_1, X_1 are indeed measurable?\" Formal statement (`statements/mo-432449.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-432449.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/ma…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 271446
+  },
+  "mo-427994": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/427994",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-427994.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-427994.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271458"
+   ],
+   "reason": "Community review (issue 271458): The MathOverflow post at https://mathoverflow.net/questions/427994 asks for a characterization of a natural class of representations of a complex reductive Lie algebra (beyond those coming from Vinberg's theta-groups) whose null-cone consists entirely of eigenvectors of semisimple elements with nonzero eigenvalue. Instead of formalizing that question, `statements/mo-427994.lean` formalizes only the elementary background example $f = x^5 + x^3 y^2$ in the 6-dimensional irreducible representation of $\\mathfrak{sl}_2(\\mathbb{C})$ that the asker already gave in the question body to illustrate why a decomposition is generally needed. The statement's own docstring explicitly acknowledges that the general question is not stated. Verbatim source quote from https://mathoverflow.net/questions/427994 : For example, the form $f=x^5+x^3y^2$ is in the null-cone of the 6-dimensional irrep of $\\mathfrak{sl}_2$ but $gf=\\lambda f$ implies $g=0$ for any $g\\in\\mathfrak{sl}_2$. ... Is there known the characterization of some natural nice class of representations, not contained in the one coming from theta-groups, which has the same property? That is, such that any element of the null-cone is the eigenv…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 271458
+  },
+  "mo-428113": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/428113",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-428113.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-428113.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271460"
+   ],
+   "reason": "Community review (issue 271460): The MathOverflow post at https://mathoverflow.net/questions/428113 conjectures that for every $k$, the gcd of the non-constant theta-series coefficients of an extremal unimodular lattice of dimension $24k$ equals the order of the image of the $J$-homomorphism in the stable homotopy group $\\pi_{24k-1}^S$, and asks whether this conjecture can be proved (and why the connection holds). `statements/mo-428113.lean` proves only the single $k = 1$ background observation already stated in the opening of the post—that the numbers $(65520/691)(\\sigma_{11}(m) - \\tau(m))$ for the Leech lattice are integers with gcd $65520$ (i.e., Ramanujan's classical mod $691$ congruence together with $m = 2, 3$). It omits all $k \\ge 2$, extremal unimodular lattices, and any formalization of the $J$-homomorphism or $\\pi_{24k-1}^S$ (even via the Bernoulli-number denominator formula noted in the comments). Verbatim source quote from https://mathoverflow.net/questions/428113 : Conjecture: The $\\gcd$ of the coefficients of the non-constant terms in the theta series for an extremal unimodular lattice of dimension $24k$ is precisely the order of the image of the J-homomorphism in the stable homotopy group $\\pi_{24k-…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 271460
+  },
+  "mo-436622": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/436622",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-436622.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-436622.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271474"
+   ],
+   "reason": "Community review (issue 271474): The MathOverflow post https://mathoverflow.net/questions/436622 asks a conceptual group-cohomology question about connecting Gruenberg's cohomological-dimension bound for countable non-injective directed sequences of groups with tree actions / Mayer–Vietoris sequences (possibly via `∞`-categories), mentioning `BS(2,3)` with `x ↦ x^6, y ↦ y` solely as an illustrative example. As `statements/mo-436622.lean` openly admits in its own docstring, it omits the entire cohomological question, the directed colimit, and even non-injectivity, proving only that `x ↦ x^6, y ↦ y` extends to a surjective endomorphism of `BS(2,3)`. Source quote: \"Is this a territory where ∞-categories can bring a way of connecting Gruenberg's point of view and the Mayer–Vietoris sequence point of view?\" Formal statement docstring (`statements/mo-436622.lean`): \"Not stated: that `f` is not injective (`BS(2,3)` is non-Hopfian), the directed union, and the question's cohomological ask.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-436622.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-436622.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271474
+  },
+  "mo-437059": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/437059",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-437059.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-437059.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271518"
+   ],
+   "reason": "Community review (issue 271518): The MathOverflow post at https://mathoverflow.net/questions/437059 asks which complex simple Lie algebras admit a real constant $N$ such that $N(\\lambda, \\lambda)^2 = \\sum_\\alpha (\\alpha, \\lambda)^4$ for all weights $\\lambda$, proposing from numerical testing that the eight Deligne-series algebras $A_1, A_2, G_2, D_4, F_4, E_6, E_7, E_8$ satisfy it with $N = h^\\vee + 6$ and asking whether there are more or how to prove these are the only possibilities. `statements/mo-437059.lean` explicitly restricts to the four classical root-system families $A, B, C, D$ (showing only $A_1, A_2, D_4$ work among them), completely omitting all five exceptional simple Lie algebras $G_2, F_4, E_6, E_7, E_8$—five of the eight positive cases in the Deligne series—as well as any formal connection to complex simple Lie algebras or their Killing-form classification. The statement's own docstring explicitly notes this narrowed scope. Verbatim source quote from https://mathoverflow.net/questions/437059 : I wonder: what are the Lie algebras which admit a solution of $N$? After some testing, I think at least the famous Deligne series of Lie algebras $A_1, A_2, G_2, D_4, F_4, E_6, E_7, E_8$ admit solutions, $\\s…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271518
+  },
+  "mo-438697": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/438697",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-438697.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-438697.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271521"
+   ],
+   "reason": "Community review (issue 271521): The MathOverflow post at https://mathoverflow.net/questions/438697 asks whether there is a general theorem relating $\\sum_n f(n)$ to $\\sum_k h(k) + \\sum \\operatorname{Res}(h(z)/(e^{2\\pi i z}-1), z_k)$ when expanding $f(n) = \\sum_k g(n,k)$, swapping the order of summation, and replacing divergent inner sums by their analytic continuations. Instead of addressing that question, `statements/mo-438697.lean` formalizes only the classical Euler identity $\\sum_{n=1}^\\infty 1/(n^2+1) = (\\pi \\coth \\pi - 1)/2$, which the post cites solely as a known introductory background example (\"the correct value\"). The statement's docstring explicitly admits the post's question is omitted, and `proofs/mo-438697.lean` is a 40-line wrapper around Mathlib's `cot_series_rep` evaluated at `Complex.I`. Verbatim source quote from https://mathoverflow.net/questions/438697 : Based on the preceding examples, I am curious if something like the following is true. Consider $\\sum_{n} f(n)$ where $f(n)$ is formally equal to $\\sum_{k} g(n,k)$ and $h(k)$ formally equals $\\sum_{n} g(n,k)$ (perhaps formally should be interpreted in terms of analytical continuation?). Then $\\sum_{n} f(n) = \\sum_{k} h(k)+\\sum {\\text{Res}(\\fr…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271521
+  },
+  "mo-439790": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/439790",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-439790.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-439790.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271537"
+   ],
+   "reason": "Community review (issue 271537): The MathOverflow post https://mathoverflow.net/questions/439790 asks whether for homotopic smooth submersions `f, g : X → Y` between compact smooth manifolds and a finite-rank locally free locally constant sheaf `E` on `X`, the derived pushforwards `Rf_*(E)` and `Rg_*(E)` are isomorphic in `D^b(Y)` (a question also directly answered by D.-C. Cisinski in the thread comments and accepted by the author). `statements/mo-439790.lean` imports only `Mathlib.Logic.Equiv.Defs` and defines no manifolds, submersions, sheaves, or derived categories; instead it proves an abstract Yoneda lemma under assumed adjunctions and assumed `LC (RfPush.obj E)` / `LC (RgPush.obj E)` hypotheses (Part 1), abstract `PathGroupoid` parallel transport (Part 2), and a 2-point `Bool` toy witness (`RawAbGrp`, Part 3). Source quote: \"Let X, Y be compact smooth manifolds. Let f, g : X → Y be smooth submersions ... which are homotopic to each other ... Is it true that the push-forwards in the derived category of sheaves Rf_*(E), Rg_*(E) are isomorphic to each other?\" Formal statement (`statements/mo-439790.lean`, Part 1): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-439790…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271537
+  },
+  "mo-442876": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/442876",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-442876.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-442876.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271566"
+   ],
+   "reason": "Community review (issue 271566): The MathOverflow post at https://mathoverflow.net/questions/442876 (including its Update) asks how condensed large categories (such as $\\kappa$-condensed $\\lambda$-presentable categories / stacks on profinite or compact Hausdorff spaces) relate precisely to categories tensored and cotensored over condensed sets under goodness assumptions like presentability. `statements/mo-442876.lean` (importing only `Mathlib.Logic.Equiv.Defs`) omits condensed sets, profinite spaces, Grothendieck topologies, sheaf/stack descent, large categories, presentability, and equivalence invariance completely: `SiteWithPt` is an arbitrary category with a terminal object, `PSh S` is a bare presheaf, `CondCat S` is a strict presheaf of `SmallCat` (even omitting morphism-level functoriality of `resF`), and `EnrichedTensorCat S` omits naturality of `tensorAdj` and `cotensorAdj`. The 54-line proof in `proofs/mo-442876.lean` proves only bare presheaf Yoneda, composing `D.tensorAdj`/`D.cotensorAdj`/`D.globalEquiv` with Yoneda, the trivial `rfl` surjectivity of the identity object-restriction map of `externalizeEnriched`, and a 2-object poset toy (`TwoPtSite`) observing `false ≠ true` and that `Unit → Bool` is not…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271566
+  },
+  "mo-442960": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/442960",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-442960.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-442960.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271569"
+   ],
+   "reason": "Community review (issue 271569): The MathOverflow post at https://mathoverflow.net/questions/442960 is a pure literature-request question with no theorem or conjecture to prove: after sketching standard background on Appell-Sheffer differential operators, Graves-Pincherle-Lie commutators, and Hazewinkel's remark about EGA IV §16, it asks what literature explicitly addresses the parallelism between the Sheffer differential-operator calculus and Grothendieck's scheme formalism. `statements/mo-442960.lean` invents a three-part conjunction of those standard background identities strictly on `R[X]` (multiplicativity of `shefferOp`, `[shefferOp F, ℓ_X] = shefferOp F'`, that `shefferOp P` satisfies the affine commutator predicate `IsGrothendieckDiffOp n` for `P.natDegree ≤ n`, and lowering/raising/commutator/inversion formulas for strict Appell series `A ∈ R⟦X⟧`). It does not formalize schemes, general Sheffer or binomial sequences, or the actual literature question. Verbatim source quote from https://mathoverflow.net/questions/442960 : My question: What literature is available that explicitly addresses the parallelism between the Sheffer diff op calculus and the more general formalism of the affine case of Grothendieck…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271569
+  },
+  "mo-444190": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/444190",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-444190.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-444190.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271575"
+   ],
+   "reason": "Community review (issue 271575): The MathOverflow post at https://mathoverflow.net/questions/444190 asks why the two descriptions of the Koszul complex differential in Beilinson-Ginzburg-Soergel (1996) are equivalent for a quadratic ring $A = T_{A_0} A_1 / \\langle R \\rangle$ where $A_0$ is a semisimple (generally noncommutative, non-central) ring and $A_1$ is an $A_0$-bimodule finitely generated as a left $A_0$-module, using tensor products over $A_0$, the quadratic dual $A^!$, and left/right $A_0$-duals ${}^*(A^!_i)$ and $A_1^*$. `statements/mo-444190.lean` replaces $A_0$ with a custom commutative ring `CommRingData` `K` acting centrally on `A` (`smul_mul_left` and `smul_mul_right` both pull scalars out to the left) and replaces $A_1$ with a free finite-rank module $K^n$ represented by raw coordinate arrays `(Fin i → Fin n) → A.A`—excluding even standard [BGS96] examples such as quiver algebras where $A_0 = k^{Q_0}$ is non-central and $A_1$ is not free over $A_0$. It never constructs $T_{A_0} A_1 / \\langle R \\rangle$, $A^!$, $\\otimes_{A_0}$, $\\operatorname{Hom}_{\\mathrm{Mod}\\text{-}A_0}$, or the coevaluation map $A_0 \\to A_1^* \\otimes_{A_0} A_1$, reducing the intertwining of `diff1` and `diff2` to the word identi…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271575
   }
  },
  "known": {
@@ -119939,6 +120147,240 @@
     "eltociear"
    ],
    "issue": 271145
+  },
+  "mo-418970": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/418970",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-418970.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-418970.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271168"
+   ],
+   "reason": "Community review (issue 271168): The MathOverflow post https://mathoverflow.net/questions/418970 asks why the explicit pullback complex `ℂ[∂_t] → ℂ[∂_t]` given by right multiplication by `∂_t t` is acyclic (`Li^* ℂ[t, t^{-1}] = 0`) despite `i^{-1} Rj_* ℂ_{ℂ^*}` having 1-dimensional cohomology in degrees 0 and 1. This discrepancy was completely resolved in the MathOverflow comments by Xiaowen Hu and confirmed by the asker XT Chen: under Riemann-Hilbert, one must twist by Verdier duality before applying `Li^*`, changing the differential to right multiplication by `t ∂_t` (which acts on `∂_t^n` by `n`, giving 1-dimensional kernel and cokernel)—the exact algebraic computation formalized in `statements/mo-418970.lean`. Verbatim MathOverflow comments (https://mathoverflow.net/questions/418970): Xiaowen Hu: \"In Riemann-Hilbert correspondence, the counterpart of i^{-1} should be Li^* twisted by the Verdier dual. After doing that, the calculations on both sides match.\" XT Chen: \"In the Riemann-Hilbert, I should first twist C[t,t^{-1}] by Verdier dual, then apply Li^*. But then the differential map of the pullback complex should be right multiplication by t d_t. This gives the correct computation! Thanks!\" Statement: https:…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 271168
+  },
+  "mo-422122": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/422122",
+    "https://www.jstage.jst.go.jp/article/tmj1911/44/0/44_0_81/_pdf",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-422122.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-422122.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271267"
+   ],
+   "reason": "Community review (issue 271267): The MathOverflow post https://mathoverflow.net/questions/422122 asks whether every semisimple real Lie subalgebra of `gl(n, ℝ)` is the Lie algebra of a connected closed Lie subgroup of `GL(n, ℝ)` and requests a reference. This classical theorem was directly answered with exact published references in the thread comments: - YCor confirmed: \"Yes: every perfect subalgebra of `gl_n(R)` is even the Lie algebra of a Zariski-closed subgroup.\" - Mikhail Borovoi cited Onishchik & Vinberg, *Lie Groups and Algebraic Groups* (Springer, 1990), Section 3.3.3, Theorem 3, Corollary 1 (for any `g ⊂ gl(n, ℂ)`, `[g, g]` is algebraic), together with the real-form reduction (apply to the complexification of `k` and take the connected component of the `ℝ`-points of the resulting algebraic group defined over `ℝ`). - Ramiro Lafuente cited Kôsaku Yosida (1937), *A theorem concerning the semi-simple Lie groups*, Tohoku Mathematical Journal 44, pp. 81–84, at https://www.jstage.jst.go.jp/article/tmj1911/44/0/44_0_81/_pdf Source quote: \"I have an impression (but could be wrong) that I heard that for any semi-simple (real) Lie subalgebra k of gl(n, ℝ) there exists a connected closed Lie subgroup K ⊂ GL(n, ℝ) su…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 271267
+  },
+  "mo-425515": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/425515",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-425515.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-425515.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271352"
+   ],
+   "reason": "Community review (issue 271352): The MathOverflow post https://mathoverflow.net/questions/425515 asks whether a sufficiently long sequence `(u_i)_{i=1}^D` equivalent to the `ℓ_p^D` basis inside an isomorphic copy of `ℓ_p` must contain a normalized consecutive block sequence `(y_i)` within `ε` of a block sequence of the ambient basis `(x_i)`. This was already refuted in the thread comments by Bunyamin Sari using disjointly supported vectors with interlacing supports across repeated blocks of length `D`, and the docstring of `statements/mo-425515.lean` explicitly acknowledges formalizing this exact construction from the second comment. Comment quote (Bunyamin Sari, https://mathoverflow.net/questions/425515): \"Take a sequence (u_i)_1^D of disjointly supported but with interlacing supports. For instance, take nD basis vectors for nD is arbitrary, and each u_i is sum of i'th basis vectors from each block of D vectors and normalized (each coefficient is 1/n^p). Then any y_i's as you defined are also interlacing and it won't be close to a block sequence of the basis.\" Formal statement docstring (`statements/mo-425515.lean`): \"The second comment on the source post gives the counterexample idea of disjoint supports that in…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 271352
+  },
+  "mo-432785": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/432785",
+    "https://arxiv.org/abs/1210.2575",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-432785.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-432785.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271448"
+   ],
+   "reason": "Community review (issue 271448): The MathOverflow post https://mathoverflow.net/questions/432785 asks for a method to average two estimated SVD subspaces `U_A` and `U_B` into a single subspace. `statements/mo-432785.lean` directly formalizes a published theorem already credited in its own header docstring: Eero Liski, Klaus Nordhausen, Hannu Oja, and Anne Ruiz-Gazen, *Averaging orthogonal projectors* (2012; published in *Recent Advances in Robust Statistics*, Springer, 2016), available at https://arxiv.org/abs/1210.2575 Specifically, Section 2.3 (Definition 2.2, Lemma 2.1, and Proposition 2.2, p. 6) of arXiv:1210.2575 proves that the rank-`k` orthogonal projector minimizing the average squared Frobenius distance to given orthogonal projectors `P_1, ..., P_m` (with constant weight `w_a(k) = 1`, generalizing Crone and Crosby 1995) is `∑_{i=1}^k u_i u_i^T`, where `u_1, ..., u_k` are the `k` leading eigenvectors of the average projector. Header quote (`statements/mo-432785.lean`): \"Credit: user2600239 (MathOverflow question); Liski, Nordhausen, Oja and Ruiz-Gazen, Averaging orthogonal projectors, https://arxiv.org/abs/1210.2575\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-432785…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 271448
+  },
+  "mo-433113": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/433113",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-433113.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-433113.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271450"
+   ],
+   "reason": "Community review (issue 271450): The MathOverflow post https://mathoverflow.net/questions/433113 explicitly notes as well-known that every continuous map between smooth manifolds is homotopic to a smooth map, and asks whether an intrinsic proof exists that avoids Whitney's embedding theorem. That exact Whitney-free intrinsic proof is a classical textbook result already cited in the thread comments by Manuel Araújo—Morris W. Hirsch, *Differential Topology* (Springer GTM 33, 1976), Chapter 2, Theorems 2.5 and 2.6 (also Antoni Kosinski, *Differential Manifolds*, 1993)—and is explicitly acknowledged as the source of both `statements/mo-433113.lean` and `proofs/mo-433113.lean`. Source quote: \"As it is well-known ... each continuous map between smooth manifolds is homotopically equivalent to a smooth map that can be constructed using the Whitney embedding theorem. My question is: does an intrinsic proof of this result exist, i.e. one that avoids using Whitney or other embedding theorems?\" Proof header quote (`proofs/mo-433113.lean`): \"The local interpolation and locally finite iteration follow Hirsch, Differential Topology, Chapter 2, Theorems 2.5 and 2.6.\" Statement: https://github.com/lefttosolve2/open-math-agents/blo…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 271450
+  },
+  "mo-428881": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/428881",
+    "https://doi.org/10.1103/PhysRev.177.1857",
+    "https://en.wikipedia.org/wiki/Displacement_operator",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-428881.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-428881.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271463"
+   ],
+   "reason": "Community review (issue 271463): The MathOverflow post at https://mathoverflow.net/questions/428881 asks whether there is a closed-form expression for $F_{n,m}(k) := \\int_{\\mathbb{R}} \\psi_n(x)\\psi_m(x) e^{-ikx}\\,dx$ for all $n, m \\in \\mathbb{N}_0$, where $\\psi_n(x) = (2^n n!)^{-1/2} e^{-x^2/2} H_n(x)$. This integral is a classical known result: completing the square $e^{-x^2 - ikx} = e^{-k^2/4} e^{-(x + ik/2)^2}$ and shifting $u = x + ik/2$ reduces it directly to Gradshteyn and Ryzhik, *Table of Integrals, Series, and Products*, formula 7.377 ($\\int_{-\\infty}^{\\infty} e^{-x^2} H_m(x+y) H_n(x+z)\\,dx = \\sqrt{\\pi}\\, 2^n m!\\, z^{n-m} L_m^{(n-m)}(-2yz)$ for $n \\ge m$) with $y = z = -ik/2$, yielding $F_{n,m}(k) = \\sqrt{\\pi}\\sqrt{m!/n!}\\,(-ik/\\sqrt{2})^{n-m} e^{-k^2/4} L_m^{(n-m)}(k^2/2)$ for $n \\ge m$ (and symmetrically for $m n$). Equivalently, since $e^{-ik\\hat{x}} = \\hat{D}(-ik/\\sqrt{2})$, this is (up to the $\\sqrt{\\pi}$ normalization factor) the standard Fock-basis matrix element $\\langle m | \\hat{D}(\\alpha) | n \\rangle$ of the quantum displacement operator in Cahill and Glauber, *Phys. Rev.* 177, 1857 (1969), https://doi.org/10.1103/PhysRev.177.1857 (see also https://en.wikipedia.org/wiki/Displacement_operator ).…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271463
+  },
+  "mo-431022": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/431022",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-431022.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-431022.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271464"
+   ],
+   "reason": "Community review (issue 271464): The MathOverflow post at https://mathoverflow.net/questions/431022 is a pure reference request for a proposition the asker already knew how to prove: every periodic sub-$\\star$-semigroup of $(M_n(\\mathbb{C}), \\cdot, *)$ is an inverse $\\star$-semigroup. `statements/mo-431022.lean` faithfully formalizes that exact proposition (so this is Category 2 / already known, rather than a mis-stated formalization), and `mo-431022` is not listed in `data/settled_elsewhere/`. The asker states the proposition is \"quite easy to show\" by standard linear algebra and asks only for a literature reference; furthermore, Benjamin Steinberg's comments on the post spell out the proof (checking the eigenvalues of the periodic positive-semidefinite matrix $aa^*$ shows every $a \\in S$ is a partial isometry, and by Halmos and Wallen's classical theorem on products of partial isometries the projections commute), matching the argument in `proofs/mo-431022.lean`. Verbatim source quote from https://mathoverflow.net/questions/431022 : Using standard methods from linear algebra, it is quite easy to show: - Every periodic sub-$\\star$-semigroup of $\\langle M_n(\\mathbb{C}),{\\cdot}\\,,{}^*\\rangle$ is an inverse $\\star$-s…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271464
+  },
+  "mo-435595": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/435595",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-435595.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-435595.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271470"
+   ],
+   "reason": "Community review (issue 271470): The MathOverflow post https://mathoverflow.net/questions/435595 asks for a proof or reference for the well-known fact that a compactly generated group with Kazhdan's property `(T)` is not virtually indicable. This is a direct textbook corollary already answered with exact citations in the thread comments by YCor (and noted as fully established by HJRW): in Bekka, de la Harpe, and Valette, *Kazhdan's Property (T)* (Cambridge University Press, 2008), Theorem 1.7.1 shows Property `(T)` passes to closed subgroups of finite covolume (including closed finite-index subgroups, which are open), Property `(T)` passes to continuous quotients, and `ℤ` lacks Property `(T)`. Source quote: \"I've read in many places that every compactly generated group G satisfying Kazdhan's property (T) is not virtually indicable (there is no subgroup H ≤ G of finite index which surjects onto ℤ). However, it is claimed as an obvious fact and I can't find a proof of this fact. Any help or references will be highly appreciated.\" Comment quote from YCor at https://mathoverflow.net/questions/435595 : \"Also the book 'Kazhdan's Property T' by Bekka-Harpe-Valette contains everything to prove this (Property T passes to f…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271470
+  },
+  "mo-434760": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/434760",
+    "https://arxiv.org/abs/1208.0675",
+    "https://doi.org/10.1007/978-1-4939-0938-4_1",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-434760.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-434760.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271479"
+   ],
+   "reason": "Community review (issue 271479): The MathOverflow post https://mathoverflow.net/questions/434760 asks whether an affine algebraic set `G = V(I) ⊂ A^n(k)` over an algebraically closed field `k` can admit a group structure whose multiplication is regular while inversion is not. This negative result is already a published theorem explicitly cited inside `proofs/mo-434760.lean`: - Michel Brion, *On Algebraic Semigroups and Monoids*, https://arxiv.org/abs/1208.0675 (published in *Fields Inst. Commun.* 71, 2014, https://doi.org/10.1007/978-1-4939-0938-4_1 ), Theorem 1: \"Let M be an algebraic monoid. Then G(M) is an algebraic group, open in M.\" In particular, when `G(M) = M`, inversion is automatically regular. - Lex E. Renner, *Linear Algebraic Monoids* (Springer, 2005), Theorem 3.8, proving that every affine algebraic monoid embeds into `End(V)` (the exact translation-representation argument formalized in `proofs/mo-434760.lean`). Proof header quote (`proofs/mo-434760.lean`): \"References: Lex E. Renner, Linear Algebraic Monoids, Theorem 3.8 (2005) ... Michel Brion, On Algebraic Semigroups and Monoids, Theorem 1 (2014)\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-434760.lean Proof…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271479
+  },
+  "mo-439215": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/439215",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-439215.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-439215.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271528"
+   ],
+   "reason": "Community review (issue 271528): The MathOverflow post at https://mathoverflow.net/questions/439215 asks whether the exceptional Lie groups $E_6$–$E_8$ can be generated as Coxeter groups by products of reflections of a finite Weyl group (plus an ancillary reference request for an article on reflection paths in Weyl kaleidoscopes). The negative answer is completely standard and was already stated directly in the first comment on the post by Sam Hopkins. A Weyl group of a finite root system is a finite group (it embeds into permutations of the finite spanning root set), whereas the exceptional Lie groups $E_6, E_7, E_8$ are positive-dimensional and therefore infinite (indeed uncountable, so not even an infinite finitely generated Coxeter group can surject onto them). `statements/mo-439215.lean` and its 39-line proof in `proofs/mo-439215.lean` merely formalize that elementary textbook fact: any subgroup of linear automorphisms preserving a finite spanning set `R` injects into `R → R`, hence is finite and cannot surject onto any infinite group `G`. Verbatim comment on https://mathoverflow.net/questions/439215 (Sam Hopkins): No, Lie groups cannot be realized as Coxeter groups. They are very different things (though rel…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271528
+  },
+  "mo-439770": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/439770",
+    "https://math.stackexchange.com/a/4632164/1145590",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-439770.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-439770.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271529"
+   ],
+   "reason": "Community review (issue 271529): `statements/mo-439770.lean` faithfully formalizes the Mellin integral identity for the complete elliptic integral $K$ from https://mathoverflow.net/questions/439770 on the full stated domain ($a 0$, $\\operatorname{Re}(z) 0$, $0 \\operatorname{Re}(\\alpha) 1$), and `mo-439770` is not listed in `data/settled_elsewhere/`. However, the formula is already published and tabulated in A. P. Prudnikov, Yu. A. Brychkov, and O. I. Marichev, *Integrals and Series, Vol. 3: More Special Functions* (page 188, eq. 5), as stated in the opening line of the post. The post only asked how to derive that known formula, and the asker later explicitly confirmed in a comment that a derivation had been posted on Mathematics Stack Exchange at https://math.stackexchange.com/a/4632164/1145590 ; the docstring of `statements/mo-439770.lean` explicitly acknowledges this as well. Verbatim source quote from https://mathoverflow.net/questions/439770 : I found the following formula in \"INTEGRALS AND SERIES, vol.3\" by Prudnikov, Brychkov and Marichev (page 188, eq.5). ... Could anybody tell me how this can be derived ? Verbatim comment on https://mathoverflow.net/questions/439770 (r-nishi, asker): Answer was given at ma…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271529
+  },
+  "mo-442228": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/442228",
+    "https://www3.nd.edu/~lnicolae/Lectures.pdf",
+    "https://mathoverflow.net/questions/390403/uniform-convergence-of-eigenfunction-decomposition-on-riemannian-sphere/390841#390841",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-442228.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-442228.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271546"
+   ],
+   "reason": "Community review (issue 271546): The MathOverflow post https://mathoverflow.net/questions/442228 asks for a reference proving that the Laplace–Beltrami eigenfunction expansion of a smooth function on a closed Riemannian manifold converges in the `C^∞` topology (along with a second bullet for vector bundles, omitted by `statements/mo-442228.lean`). This classical theorem was directly answered with exact references in the thread comments (and acknowledged in `statements/mo-442228.lean`): - Liviu Nicolaescu cited Theorem 10.4.20 of his *Lectures on the Geometry of Manifolds* at https://www3.nd.edu/~lnicolae/Lectures.pdf (pp. 521–523), whose part (d) and proof show that for any formally self-adjoint elliptic operator `L ∈ Ell_k(E)` on a compact manifold, the spectral partial sums `ψ_n = ∑_{|λ| ≤ n} P_λ ψ` converge in the Sobolev space `L^{k,2}(E)` via elliptic estimates; applying this to `Δ^j ∈ Ell_{2j}` for every `j ≥ 1` plus Sobolev embedding immediately yields `C^∞` convergence. - Leo Moos linked https://mathoverflow.net/questions/390403/uniform-convergence-of-eigenfunction-decomposition-on-riemannian-sphere/390841#390841 in comment C1, and the author Hao Yin replied in comment C2: \"Thank you. I think, following yo…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271546
+  },
+  "mo-442432": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/442432",
+    "https://arxiv.org/abs/1706.09697",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-442432.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-442432.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271550"
+   ],
+   "reason": "Community review (issue 271550): The MathOverflow post https://mathoverflow.net/questions/442432 asks for a proof of the standard characterization that a smooth vector field `K` whose Lie bracket preserves smooth sections of a tangent subbundle `H ⊂ TM` has a flow preserving `H`. This is a classical differential-geometry theorem whose exact local-frame ODE proof was directly referenced in comment C1 by Ben McKay—his textbook *Introduction to Exterior Differential Systems*, Chapter 8 (Problem 8.4 and Exercise 8.18 on bundled smooth systems), at https://arxiv.org/abs/1706.09697 —and is explicitly cited in `statements/mo-442432.lean` itself. Source quote: \"I found in many references the following characterization: A vector field K is contact if and only if [K, V] ∈ Γ(H) for all V ∈ Γ(H). ... Question: what is the proof?\" Statement header quote (`statements/mo-442432.lean`): \"Ben McKay's comment points to the local-frame ODE argument for the cotangent analogue in the hint for Exercise 8.18 of Introduction to Exterior Differential Systems (https://arxiv.org/abs/1706.09697).\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-442432.lean Proof: https://github.com/lefttosolve2/open-math-a…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271550
+  },
+  "mo-444152": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/444152",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-444152.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-444152.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/271572"
+   ],
+   "reason": "Community review (issue 271572): The MathOverflow post at https://mathoverflow.net/questions/444152 asks about initial cones and terminal cocones and why they rarely appear in practice. `statements/mo-444152.lean` (not listed in `data/settled_elsewhere/`) proves that if a category `C` has an initial object `Z`, then every diagram `F : J ⥤ C` has an initial cone with apex `Z` and a cone is initial iff its apex is initial (and dually for terminal objects and terminal cocones). This exact elementary observation is already stated verbatim in Simon Henry's comment on the MathOverflow post, and `proofs/mo-444152.lean` is a routine 35-line verification directly from `IsInitial.ofUniqueHom` / `IsTerminal.ofUniqueHom` and `uniqueUpToIso`. Verbatim comment on https://mathoverflow.net/questions/444152 (Simon Henry): If the category has an initial object or a terminal object then the initial cone or terminal cocone are just these. So in most categories where one might want to consider this type of notion, it collapses to a simpler one. Lean snippet (`statements/mo-444152.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-444152.lean Proof: https://github.com/lefttosolve2/open-ma…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 271572
   }
  },
  "checked": {
