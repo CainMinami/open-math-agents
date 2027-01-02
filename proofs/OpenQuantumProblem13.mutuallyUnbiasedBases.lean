@@ -1,1156 +1,848 @@
 import FormalConjectures.OpenQuantumProblems.«13»
-import Mathlib
 
-/-! 有限算术算法。把实变量逐个消去，用导数符号分割区间，
-   在端点用降次代换判定符号。算法的数据只有整数、表达式、列表与符号。
-   实数只出现在正确性证明中。 -/
-namespace MUBCalc
-open Set Filter Topology SignType
-
-inductive Term (ι : Type)
-  | lit (n : ℤ)
-  | var (i : ι)
-  | add (p q : Term ι)
-  | mul (p q : Term ι)
-  deriving DecidableEq
-
-variable {ι : Type}
-
-def val (e : ι → ℝ) : Term ι → ℝ
-  | .lit n => n
-  | .var i => e i
-  | .add p q => val e p + val e q
-  | .mul p q => val e p * val e q
-
-def intval : Term ι → ℤ
-  | .lit n => n
-  | .var _ => 0
-  | .add p q => intval p + intval q
-  | .mul p q => intval p * intval q
-
-theorem intval_ok (p : Term ι) : (intval p : ℝ) = val (fun _ => 0) p := by
-  induction p <;> simp [intval, val, *]
-
-inductive Form (ι : Type)
-  | atom (p : Term ι) (s : SignType)
-  | yes
-  | conj (a b : Form ι)
-  | neg (a : Form ι)
-
-def readForm (r : Term ι → SignType) : Form ι → Bool
-  | .atom p s => decide (r p = s)
-  | .yes => true
-  | .conj a b => readForm r a && readForm r b
-  | .neg a => !readForm r a
-
-structure Cert (ι : Type) (P : (ι → ℝ) → Prop) where
-  code : Form ι
-  spec (e : ι → ℝ) : readForm (fun p => sign (val e p)) code = true ↔ P e
-
-namespace Cert
-variable {P Q : (ι → ℝ) → Prop}
-
-def conv (a : Cert ι P) (h : ∀ e, P e ↔ Q e) : Cert ι Q :=
-  ⟨a.code, fun e => (a.spec e).trans (h e)⟩
-
-def yes : Cert ι (fun _ => True) := ⟨.yes, fun _ => by simp [readForm]⟩
-
-def test (p : Term ι) (s : SignType) : Cert ι (fun e => sign (val e p) = s) :=
-  ⟨.atom p s, fun e => by simp [readForm]⟩
-
-def neg (a : Cert ι P) : Cert ι (fun e => ¬ P e) :=
-  ⟨.neg a.code, fun e => by simp [readForm, ← a.spec e]⟩
-
-def both (a : Cert ι P) (b : Cert ι Q) : Cert ι (fun e => P e ∧ Q e) :=
-  ⟨.conj a.code b.code, fun e => by simp [readForm, a.spec e, b.spec e]⟩
-
-def alt (a : Cert ι P) (b : Cert ι Q) : Cert ι (fun e => P e ∨ Q e) :=
-  (a.neg.both b.neg).neg.conv fun _ => by tauto
-
-def fixed (A : Prop) [Decidable A] : Cert ι (fun _ => A) :=
-  if h : A then yes.conv (fun _ => by simp [h])
-  else yes.neg.conv (fun _ => by simp [h])
-
-def someOf {α : Type} (l : List α) {R : α → (ι → ℝ) → Prop}
-    (f : ∀ x, x ∈ l → Cert ι (R x)) : Cert ι (fun e => ∃ x ∈ l, R x e) := by
-  induction l with
-  | nil => exact yes.neg.conv (fun _ => by simp)
-  | cons x xs ih =>
-    exact ((f x (by simp)).alt (ih (fun y hy => f y (by simp [hy])))).conv
-      (fun e => by simp)
-
-def allOf {α : Type} (l : List α) {R : α → (ι → ℝ) → Prop}
-    (f : ∀ x, x ∈ l → Cert ι (R x)) : Cert ι (fun e => ∀ x ∈ l, R x e) :=
-  (someOf l (R := fun x e => ¬ R x e) fun x h => (f x h).neg).neg.conv
-    fun _ => by simp
-
-end Cert
-
-abbrev U (ι : Type) := List (Term ι)
-
-def ev (e : ι → ℝ) (x : ℝ) : U ι → ℝ
-  | [] => 0
-  | a :: p => val e a + x * ev e x p
-
-def plus : U ι → U ι → U ι
-  | [], q => q
-  | p, [] => p
-  | a :: p, b :: q => .add a b :: plus p q
-
-def times (a : Term ι) (p : U ι) := p.map (Term.mul a)
-
-def prod (q : U ι) : U ι → U ι
-  | [] => []
-  | a :: p => plus (times a q) (.lit 0 :: prod q p)
-
-def diffAux : ℕ → U ι → U ι
-  | _, [] => []
-  | n, a :: p => .mul (.lit n) a :: diffAux (n+1) p
-
-def diff (p : U ι) := diffAux 1 p.tail
-
-variable (e : ι → ℝ) (x : ℝ)
-
-theorem ev_plus (p q : U ι) : ev e x (plus p q) = ev e x p + ev e x q := by
-  induction p generalizing q with
-  | nil => simp [ev, plus]
-  | cons a p ih =>
-    cases q <;> simp [ev, plus, val, ih]
-    ring
-
-theorem len_plus (p q : U ι) : (plus p q).length = max p.length q.length := by
-  induction p generalizing q with
-  | nil => simp [plus]
-  | cons a p ih => cases q <;> simp [plus, ih]
-
-theorem ev_times (a : Term ι) (p : U ι) : ev e x (times a p) = val e a * ev e x p := by
-  induction p <;> simp_all [times, ev, val]
-  ring
-
-theorem ev_prod (p q : U ι) : ev e x (prod q p) = ev e x p * ev e x q := by
-  induction p <;> simp [prod, ev_plus, ev_times, ev, val, *]
-  ring
-
-theorem ev_append (p q : U ι) :
-    ev e x (p ++ q) = ev e x p + x ^ p.length * ev e x q := by
-  induction p <;> simp [ev, *, pow_succ]
-  ring
-
-theorem ev_zeros (n : ℕ) : ev e x (List.replicate n (.lit 0)) = 0 := by
-  induction n <;> simp [List.replicate_succ, ev, val, *]
-
-theorem len_aux (n : ℕ) (p : U ι) : (diffAux n p).length = p.length := by
-  induction p generalizing n <;> simp [diffAux, *]
-
-theorem len_diff (p : U ι) : (diff p).length = p.length - 1 := by
-  simp [diff, len_aux]
-
-theorem aux_ev (n : ℕ) (p : U ι) :
-    ev e x (diffAux n p) = n * ev e x p + x * ev e x (diff p) := by
-  induction p generalizing n with
-  | nil => simp [ev, diffAux, diff]
-  | cons a p ih =>
-    have h : diff (a :: p) = diffAux 1 p := rfl
-    rw [h, diffAux, ev, ev, ih (n+1), ih 1]
-    simp [val]
-    ring
-
-theorem hasDer (p : U ι) : HasDerivAt (fun z => ev e z p) (ev e x (diff p)) x := by
-  induction p with
-  | nil => simpa [ev, diff, diffAux] using (hasDerivAt_const x (0 : ℝ))
-  | cons a p ih =>
-    have h : diff (a :: p) = diffAux 1 p := rfl
-    rw [h, aux_ev]
-    simpa [ev] using (((hasDerivAt_id' x).mul ih).const_add (val e a))
-
-theorem cont (p : U ι) : Continuous (fun z => ev e z p) :=
-  continuous_iff_continuousAt.mpr fun y => (hasDer e y p).continuousAt
-
-def active (p : U ι) := ∃ a ∈ p, val e a ≠ 0
-
-theorem inactive (p : U ι) (h : ¬ active e p) : ev e x p = 0 := by
-  simp [active] at h
-  induction p with
-  | nil => rfl
-  | cons a p ih =>
-    simp at h
-    simp [ev, h.1, ih h.2]
-
-theorem active_aux (p : U ι) (a : Term ι) (ha : val e a ≠ 0) (n : ℕ) (hn : 0 < n) :
-    active e (diffAux n (p ++ [a])) := by
-  induction p generalizing n with
-  | nil =>
-    exact ⟨.mul (.lit n) a, by simp [diffAux], by simp [val, hn.ne', ha]⟩
-  | cons b p ih =>
-    obtain ⟨c, hc, h⟩ := ih (n+1) (by omega)
-    exact ⟨c, by simp [diffAux, hc], h⟩
-
-/-- 若 q + b X^m 在 x 处为零，n ≥ m，则
-    b(p + a X^n) 在 x 处的值等于 bp - a X^(n-m) q 在 x 处的值。
-    保留 b 的符号即可消去最高次项，无需除法。 -/
-def remStep (p q : U ι) (a b : Term ι) :=
-  plus (times b p) (List.replicate (p.length - q.length) (.lit 0) ++
-      times (.mul (.lit (-1)) a) q)
-
-theorem len_remStep (p q : U ι) (a b : Term ι) (h : q.length ≤ p.length) :
-    (remStep p q a b).length = p.length := by
-  simp [remStep, len_plus, times]
-  omega
-
-theorem ev_remStep (p q : U ι) (a b : Term ι) (h : q.length ≤ p.length)
-    (hz : ev e x (q ++ [b]) = 0) :
-    ev e x (remStep p q a b) = val e b * ev e x (p ++ [a]) := by
-  simp only [remStep, ev_plus, ev_times, ev_append, ev_zeros, List.length_replicate]
-  simp [ev_append, ev] at hz
-  have hp : x ^ p.length = x ^ (p.length - q.length) * x ^ q.length := by
-    rw [← pow_add, Nat.sub_add_cancel h]
-  simp [ev, val, hp]
-  linear_combination - (x ^ (p.length - q.length) * val e a) * hz
-
-variable [DecidableEq ι]
-
-def extract (i : ι) : Term ι → U ι
-  | .lit n => [.lit n]
-  | .var j => if j = i then [.lit 0, .lit 1] else [.var j]
-  | .add p q => plus (extract i p) (extract i q)
-  | .mul p q => prod (extract i q) (extract i p)
-
-theorem ev_extract (i : ι) (p : Term ι) :
-    ev e x (extract i p) = val (Function.update e i x) p := by
-  induction p with
-  | var j => by_cases h : j = i <;> simp [h, extract, ev, val, Function.update]
-  | _ => simp [extract, ev, val, ev_plus, ev_prod, *]
-
-/- 导数符号固定的区间及其闭包。 -/
-abbrev Row (ι : Type) := U ι → SignType
-
-noncomputable def row (p : U ι) := sign (ev e x p)
-
-def box := Icc (-1 : ℝ) 1
-
-def fits (w : Bool) (qs : List (U ι)) (s r : Row ι) :=
-  ∀ q ∈ qs, r q = s q ∨ w = true ∧ r q = 0
-
-instance (w : Bool) (qs : List (U ι)) (s r : Row ι) : Decidable (fits w qs s r) := by
-  unfold fits
-  infer_instance
-
-def cell (w : Bool) (qs : List (U ι)) (s : Row ι) : Set ℝ :=
-  {z | z ∈ box ∧ fits w qs s (row e z)}
-
-def edge (qs : List (U ι)) :=
-  x = -1 ∨ x = 1 ∨ ∃ q ∈ qs, active e q ∧ ev e x q = 0
-
-def stable (qs : List (U ι)) := ∀ q ∈ qs, diff q ∈ qs ∨ diff q = []
-
-theorem step_sign {a b c : ℝ} (h : sign (b-a) = sign (c-b))
-    (he : sign a = sign c ∨ a = 0 ∨ c = 0) (ha : a = 0 → c = 0)
-    : sign b = sign a := by
-  rcases lt_trichotomy (b-a) 0 with h₁|h₁|h₁
-  · have h₂ := sign_eq_neg_one_iff.mp (h.symm.trans (sign_neg h₁))
-    by_cases hb : b < 0
-    · have hc : c < 0 := by linarith
-      rw [sign_neg hb]
-      rcases he with h'|h'|h'
-      · exact (h'.trans (sign_neg hc)).symm
-      · exact (hc.ne (ha h')).elim
-      · exfalso; linarith
-    · have h' : 0 < a := by linarith
-      rcases he with he|he|he
-      · have hc := sign_eq_one_iff.mp (he.symm.trans (sign_pos h'))
-        rw [sign_pos h', sign_pos (show 0 < b by linarith)]
-      · exfalso; linarith
-      · rw [sign_pos h', sign_pos (show 0 < b by linarith)]
-  · rw [sub_eq_zero.mp h₁]
-  · have h₂ := sign_eq_one_iff.mp (h.symm.trans (sign_pos h₁))
-    by_cases hb : 0 < b
-    · have hc : 0 < c := by linarith
-      rw [sign_pos hb]
-      rcases he with h'|h'|h'
-      · exact (h'.trans (sign_pos hc)).symm
-      · exact (hc.ne' (ha h')).elim
-      · exact (hc.ne' h').elim
-    · have h' : a < 0 := by linarith
-      rcases he with he|he|he
-      · have hc := sign_eq_neg_one_iff.mp (he.symm.trans (sign_neg h'))
-        rw [sign_neg h', sign_neg (show b < 0 by linarith)]
-      · exfalso; linarith
-      · rw [sign_neg h', sign_neg (show b < 0 by linarith)]
-
-omit [DecidableEq ι] in
-theorem jump (p : U ι) {a b : ℝ} (h : a < b) :
-    ∃ z ∈ Ioo a b, sign (ev e b p - ev e a p) = row e z (diff p) := by
-  obtain ⟨z, hz, hz'⟩ := exists_hasDerivAt_eq_slope _ (fun t => ev e t (diff p))
-    h (cont e p).continuousOn (fun t _ => hasDer e t p)
-  refine ⟨z, hz, ?_⟩
-  have hh := (eq_div_iff (sub_pos.mpr h).ne').mp hz'
-  change ev e z (diff p) * (b-a) = ev e b p - ev e a p at hh
-  rw [← hh, sign_mul, sign_pos (sub_pos.mpr h), mul_one]
-  rfl
-
-theorem jump_pair (p : U ι) {a b c : ℝ} {t : SignType} (h : b ∈ uIoo a c)
-    (hs : ∀ z ∈ uIoo a c, row e z (diff p) = t) :
-    sign (ev e b p - ev e a p) = sign (ev e c p - ev e b p) := by
-  rcases le_total a c with hac|hac
-  · rw [uIoo_of_le hac] at h hs
-    obtain ⟨u, hu, hu'⟩ := jump e p h.1
-    obtain ⟨v, hv, hv'⟩ := jump e p h.2
-    rw [hu', hv', hs u ⟨hu.1, hu.2.trans h.2⟩, hs v ⟨h.1.trans hv.1, hv.2⟩]
-  · rw [uIoo_of_ge hac] at h hs
-    obtain ⟨u, hu, hu'⟩ := jump e p h.1
-    obtain ⟨v, hv, hv'⟩ := jump e p h.2
-    rw [← neg_sub (ev e a p), ← neg_sub (ev e b p) (ev e c p), Left.sign_neg, Left.sign_neg,
-      hu', hv', hs u ⟨hu.1, hu.2.trans h.2⟩, hs v ⟨h.1.trans hv.1, hv.2⟩]
-
-variable {e x} {qs : List (U ι)} {s : Row ι} {y : ℝ}
-
-omit [DecidableEq ι] in
-theorem weaken (hx : x ∈ cell e false qs s) : x ∈ cell e true qs s :=
-  ⟨hx.1, fun q hq => .inl ((hx.2 q hq).resolve_right (by simp))⟩
-
-/-- 每个导数在两点之间符号固定时，用中值定理逐阶恢复原多项式的符号。
-    允许第二个端点处的严格不等式退化为等式。 -/
-theorem segment_cell (hd : stable qs) (hx : x ∈ cell e false qs s)
-    (hy : y ∈ cell e true qs s) : uIoo x y ⊆ cell e false qs s := by
-  have aux (n : ℕ) (q : U ι) (hq : q ∈ qs) (hn : q.length ≤ n) :
-      ∀ z ∈ uIoo x y, row e z q = s q := by
-    induction n generalizing q with
-    | zero =>
-      have hz : q = [] := List.length_eq_zero_iff.mp (by omega)
-      subst q
-      exact fun _ _ => (hx.2 [] hq).resolve_right (by simp)
-    | succ n ih =>
-      have hder : ∃ t, ∀ z ∈ uIoo x y, row e z (diff q) = t := by
-        rcases hd q hq with h|h
-        · exact ⟨_, ih _ h (by rw [len_diff]; omega)⟩
-        · exact ⟨0, fun z _ => by simp [h, row, ev]⟩
-      obtain ⟨t, ht⟩ := hder
-      intro z hz
-      have hxq : row e x q = s q := (hx.2 q hq).resolve_right (by simp)
-      have hyq : sign (ev e x q) = sign (ev e y q) ∨ ev e y q = 0 := by
-        rcases hy.2 q hq with h|h
-        · exact .inl (hxq.trans h.symm)
-        · exact .inr (sign_eq_zero_iff.mp h.2)
-      refine Eq.trans (step_sign (jump_pair e q hz ht) ?_ ?_) hxq
-      · tauto
-      · intro h
-        rcases hyq with h'|h'
-        · exact sign_eq_zero_iff.mp (h'.symm.trans (sign_eq_zero_iff.mpr h))
-        · exact h'
-  intro z hz
-  exact ⟨uIcc_subset_Icc hx.1 hy.1 (uIoo_subset_uIcc_self hz),
-    fun q hq => .inl (aux _ q hq le_rfl z hz)⟩
-
-omit [DecidableEq ι] in
-theorem weak_closed (e : ι → ℝ) (qs : List (U ι)) (s : Row ι) :
-    IsClosed (cell e true qs s) := by
-  simp only [cell, fits, ofPred_and, ofPred_forall]
-  refine isClosed_Icc.inter (isClosed_iInter fun q => isClosed_iInter fun _ => ?_)
-  change IsClosed {z | sign (ev e z q) = s q ∨ True ∧ sign (ev e z q) = 0}
-  rcases s q with _|_|_
-  · simpa [SignType.zero_eq_zero] using isClosed_eq (cont e q) (continuous_const (y := (0 : ℝ)))
-  · simp only [SignType.neg_eq_neg_one, sign_eq_neg_one_iff, sign_eq_zero_iff,
-      true_and, ← le_iff_lt_or_eq]
-    exact isClosed_le (cont e q) continuous_const
-  · simp only [SignType.pos_eq_one, sign_eq_one_iff, sign_eq_zero_iff, true_and,
-      @eq_comm ℝ _ 0, ← le_iff_lt_or_eq]
-    exact isClosed_le continuous_const (cont e q)
-
-omit [DecidableEq ι] in
-theorem same_near (p : U ι) (h : ev e x p ≠ 0) :
-    ∀ᶠ z in 𝓝 x, row e z p = row e x p := by
-  rcases h.lt_or_gt with h|h
-  · filter_upwards [(cont e p).continuousAt.eventually (gt_mem_nhds h)] with z hz
-    exact (sign_neg hz).trans (sign_neg h).symm
-  · filter_upwards [(cont e p).continuousAt.eventually (lt_mem_nhds h)] with z hz
-    exact (sign_pos hz).trans (sign_pos h).symm
-
-theorem near_cell {w} (hx : x ∈ cell e w qs s) (h : ¬ edge e x qs) :
-    ∀ᶠ z in 𝓝 x, z ∈ cell e w qs s := by
-  have hx' : x ∈ Ioo (-1 : ℝ) 1 :=
-    ⟨lt_of_le_of_ne hx.1.1 (fun he => h (.inl he.symm)),
-      lt_of_le_of_ne hx.1.2 (fun he => h (.inr (.inl he)))⟩
-  have hh : ∀ᶠ z in 𝓝 x, ∀ q ∈ qs.toFinset, row e z q = row e x q := by
-    refine (qs.toFinset.eventually_all).mpr fun q hq => ?_
-    have hq' := List.mem_toFinset.mp hq
-    by_cases ha : active e q
-    · have hn : ev e x q ≠ 0 := fun he => h (.inr (.inr ⟨q,hq',ha,he⟩))
-      exact same_near q hn
-    · exact Eventually.of_forall fun z => by simp [row, inactive e z q ha, inactive e x q ha]
-  filter_upwards [hh, Ioo_mem_nhds hx'.1 hx'.2] with z hz hz'
-  exact ⟨Ioo_subset_Icc_self hz', fun q hq => by rw [hz q (List.mem_toFinset.mpr hq)]; exact hx.2 q hq⟩
-
-def hit (e : ι → ℝ) (w : Bool) (qs : List (U ι)) (s : Row ι) (p : U ι) (t : SignType) :=
-  ∃ z ∈ cell e w qs s, edge e z qs ∧ row e z p = t
-
-def realizes (e : ι → ℝ) (qs : List (U ι)) (s : Row ι) (p : U ι) (t : SignType) :=
-  ∃ z ∈ cell e false qs s, row e z p = t
-
-variable {p : U ι} {t : SignType}
-
-theorem lift_hit (hd : stable qs) (hx : (cell e false qs s).Nonempty)
-    (ht : t ≠ 0) (h : hit e true qs s p t) : realizes e qs s p t := by
-  obtain ⟨x,hx⟩ := hx
-  obtain ⟨y,hy,_,he⟩ := h
-  by_cases hxy : x = y
-  · subst y; exact ⟨_,hx,he⟩
-  have hcl : y ∈ closure (cell e false qs s) :=
-    closure_mono (segment_cell hd hx hy) (by rw [closure_uIoo hxy]; exact right_mem_uIcc)
-  have hn : ev e y p ≠ 0 := sign_ne_zero.mp (he ▸ ht : row e y p ≠ 0)
-  obtain ⟨z,hz,hz'⟩ := mem_closure_iff_nhds.mp hcl _ (same_near p hn)
-  exact ⟨z,hz',hz.trans he⟩
-
-theorem strict_hit (hp : diff p ∈ qs) (ha : active e (diff p))
-    (ht : t ≠ 0) (h : realizes e qs s p t) : hit e true qs s p t := by
-  obtain ⟨x,hx,he⟩ := h
-  have hx' := weaken hx
-  have hc : IsCompact (cell e true qs s) :=
-    isCompact_Icc.of_isClosed_subset (weak_closed e qs s) (fun _ hz => hz.1)
-  have hd {y} (hy : y ∈ cell e true qs s)
-      (hm : IsExtrOn (fun z => ev e z p) (cell e true qs s) y) : edge e y qs := by
-    by_contra hn
-    have hh : IsLocalExtr (fun z => ev e z p) y :=
-      hm.elim (fun h => .inl ((near_cell hy hn).mono fun _ h' => h h'))
-        (fun h => .inr ((near_cell hy hn).mono fun _ h' => h h'))
-    exact hn (.inr (.inr ⟨_,hp,ha,hh.hasDerivAt_eq_zero (hasDer e y p)⟩))
-  subst t
-  rcases lt_trichotomy (ev e x p) 0 with h|h|h
-  · obtain ⟨y,hy,hm⟩ := hc.exists_isMinOn ⟨x,hx'⟩ (cont e p).continuousOn
-    exact ⟨y,hy,hd hy (.inl hm),(sign_neg ((hm hx').trans_lt h)).trans (sign_neg h).symm⟩
-  · exact (ht (sign_eq_zero_iff.mpr h)).elim
-  · obtain ⟨y,hy,hm⟩ := hc.exists_isMaxOn ⟨x,hx'⟩ (cont e p).continuousOn
-    exact ⟨y,hy,hd hy (.inr hm),(sign_pos (h.trans_le (hm hx'))).trans (sign_pos h).symm⟩
-
-theorem crossing (hd : stable qs) (h₁ : realizes e qs s p (-1)) (h₂ : realizes e qs s p 1) :
-    realizes e qs s p 0 := by
-  obtain ⟨a,ha,ha'⟩ := h₁
-  obtain ⟨b,hb,hb'⟩ := h₂
-  have hz := mem_uIcc_of_le (sign_eq_neg_one_iff.mp ha').le (sign_eq_one_iff.mp hb').le
-  obtain ⟨z,hz',he⟩ := intermediate_value_uIcc (a := a) (b := b)
-    (cont e p).continuousOn hz
-  refine ⟨z, ?_, sign_eq_zero_iff.mpr he⟩
-  have hza : z ≠ a := fun h => (sign_eq_neg_one_iff.mp ha').ne (h ▸ he)
-  have hzb : z ≠ b := fun h => (sign_eq_one_iff.mp hb').ne' (h ▸ he)
-  apply segment_cell hd ha (weaken hb)
-  rcases mem_uIcc.mp hz' with h|h
-  · exact mem_uIoo_of_lt (lt_of_le_of_ne h.1 hza.symm) (lt_of_le_of_ne h.2 hzb)
-  · exact mem_uIoo_of_gt (lt_of_le_of_ne h.1 hzb.symm) (lt_of_le_of_ne h.2 hza)
-
-theorem zero_hit (hp : diff p ∈ qs) (ha : active e (diff p))
-    (h : realizes e qs s p 0) :
-    hit e false qs s p 0 ∨ hit e true qs s p (-1) ∧ hit e true qs s p 1 := by
-  obtain ⟨x,hx,he⟩ := h
-  by_cases hb : edge e x qs
-  · exact .inl ⟨x,hx,hb,he⟩
-  have hz := sign_eq_zero_iff.mp he
-  have hn : ev e x (diff p) ≠ 0 := fun h' => hb (.inr (.inr ⟨_,hp,ha,h'⟩))
-  right
-  constructor
-  · apply strict_hit hp ha (by decide)
-    by_contra h'
-    have hmin : IsLocalMin (fun z => ev e z p) x := by
-      filter_upwards [near_cell hx hb] with z hz'
-      change ev e x p ≤ ev e z p
-      rw [hz]
-      exact le_of_not_gt fun hlt => h' ⟨z,hz',sign_neg hlt⟩
-    exact hn (hmin.hasDerivAt_eq_zero (hasDer e x p))
-  · apply strict_hit hp ha (by decide)
-    by_contra h'
-    have hmax : IsLocalMax (fun z => ev e z p) x := by
-      filter_upwards [near_cell hx hb] with z hz'
-      change ev e z p ≤ ev e x p
-      rw [hz]
-      exact le_of_not_gt fun hlt => h' ⟨z,hz',sign_pos hlt⟩
-    exact hn (hmax.hasDerivAt_eq_zero (hasDer e x p))
-
-/- 有限符号表。每个表项给出系数上的布尔公式。 -/
-def signs : List SignType := [0, -1, 1]
-
-theorem in_signs (t : SignType) : t ∈ signs := by cases t <;> decide
-
-def rows : List (U ι) → List (Row ι)
-  | [] => [fun _ => 0]
-  | q :: qs => (rows qs).flatMap fun r => signs.map fun t => Function.update r q t
-
-theorem rows_cover (qs : List (U ι)) (r : Row ι) :
-    ∃ s ∈ rows qs, ∀ q ∈ qs, r q = s q := by
-  induction qs with
-  | nil => exact ⟨_, List.mem_singleton_self _, by simp⟩
-  | cons q qs ih =>
-    obtain ⟨s,hs,he⟩ := ih
-    refine ⟨Function.update s q (r q), List.mem_flatMap.mpr
-      ⟨s,hs,List.mem_map.mpr ⟨_,in_signs _,rfl⟩⟩, ?_⟩
-    intro u hu
-    by_cases h : u = q
-    · simp [h]
-    · rw [Function.update_of_ne h, he u ((List.mem_cons.mp hu).resolve_left h)]
-
-abbrev Table (ps : List (U ι)) :=
-  ∀ s : Row ι, Cert ι (fun e => (cell e false ps s).Nonempty)
-
-def ask (ps : List (U ι)) (tab : Table ps) (P : Row ι → Prop) [DecidablePred P]
-    (hl : ∀ r s : Row ι, (∀ q ∈ ps, r q = s q) → (P r ↔ P s)) :
-    Cert ι (fun e => ∃ z ∈ box, P (row e z)) := by
-  let c := Cert.someOf (rows ps) (ι := ι)
-    (R := fun r e => P r ∧ (cell e false ps r).Nonempty)
-    fun r _ => (Cert.fixed (P r)).both (tab r)
-  apply c.conv
-  intro e
-  constructor
-  · rintro ⟨r,_,hr,z,hz⟩
-    exact ⟨z,hz.1,(hl _ r (fun q hq => (hz.2 q hq).resolve_right (by simp))).mpr hr⟩
-  · rintro ⟨z,hz,h⟩
-    obtain ⟨r,hr,he⟩ := rows_cover ps (row e z)
-    exact ⟨r,hr,(hl _ _ he).mp h,z,hz,fun q hq => .inl (he q hq)⟩
-
-def atInt (n : ℤ) : U ι → Term ι
-  | [] => .lit 0
-  | a :: q => .add a (.mul (.lit n) (atInt n q))
-
-omit [DecidableEq ι] in
-theorem ev_int (e : ι → ℝ) (n : ℤ) (p : U ι) :
-    val e (atInt n p) = ev e n p := by
-  induction p <;> simp [atInt, val, ev, *]
-
-def endpoint (n : ℤ) (hn : (n : ℝ) ∈ box) (w : Bool) (qs : List (U ι))
-    (s : Row ι) (p : U ι) (t : SignType) :
-    Cert ι (fun e => (n : ℝ) ∈ cell e w qs s ∧ row e n p = t) := by
-  let c := Cert.allOf qs (ι := ι)
-    (R := fun q e => row e n q = s q ∨ w = true ∧ row e n q = 0)
-    fun q _ => ((Cert.test (atInt n q) (s q)).alt
-      ((Cert.fixed (w = true)).both (Cert.test (atInt n q) 0))).conv
-        (fun e => by simp only [ev_int, row])
-  exact (c.both (Cert.test (atInt n p) t)).conv fun e => by
-    simp only [cell, mem_ofPred_eq, hn, true_and, fits, row, ev_int]
-
-abbrev Smaller (qs : List (U ι)) (n : ℕ) :=
-  ∀ extra : List (U ι), (∀ q ∈ extra, q.length < n) → Table (extra ++ qs)
-
-omit [DecidableEq ι] in
-theorem fits_congr {w : Bool} {r r' : Row ι} (he : ∀ q ∈ qs, r q = r' q) :
-    fits w qs s r ↔ fits w qs s r' := by
-  unfold fits
-  exact forall_congr' fun q => forall_congr' fun hq => by rw [he q hq]
-
-def rootQuery (w : Bool) (qs : List (U ι)) (s : Row ι) (q r : U ι) (t : SignType)
-    (ps : List (U ι)) (tab : Table ps) (hq : q ∈ ps) (hr : r ∈ ps) (hqs : qs ⊆ ps) :
-    Cert ι (fun e => ∃ z ∈ cell e w qs s, ev e z q = 0 ∧ row e z r = t) := by
-  let c := ask ps tab (fun a => fits w qs s a ∧ a q = 0 ∧ a r = t) (by
-    intro a b he
-    rw [he q hq, he r hr, fits_congr (r := a) (r' := b) (fun _ h => he _ (hqs h))])
-  apply c.conv
-  intro e
-  simp only [cell, mem_ofPred_eq, row, sign_eq_zero_iff, and_assoc]
-
-omit [DecidableEq ι] in
-theorem step_iff (e : ι → ℝ) (z : ℝ) (p q : U ι) (a b : Term ι)
-    (h : q.length ≤ p.length) (hz : ev e z (q ++ [b]) = 0)
-    {v t : SignType} (hv : sign (val e b) = v) (hv' : v ≠ 0) :
-    row e z (remStep p q a b) = v * t ↔ row e z (p ++ [a]) = t := by
+/-!
+# A finite arithmetic formula for the number of mutually unbiased bases
+
+For k = 1,...,d+1 form an integer polynomial P in r = 2 k d² variables.
+It is the sum of the squared residuals of Gram matrix equations. Between
+different bases the residual is d times the squared modulus minus 1.
+
+Choose D odd and larger than the degrees of P and all its partials, as in
+`power`. Index a square matrix by monomials u of degree at most (r+1)D.
+Take as its rows the coefficient vectors of the following polynomials.
+
+* If no variable in u has exponent at least D, use u(Y-P).
+* Otherwise take the first variable i with exponent at least D and use
+  Tu + (u/Xᵢ^D) ∂ᵢP.
+
+In its determinant in ℤ[Y][T], take the lowest nonzero coefficient in T.
+Let H be 2 plus the sum of the absolute values of its integer coefficients.
+Let L be the sum over monomials of P of absolute coefficient times degree.
+Put N = H(L+1). Count k as successful if at least one of the (2N+1)^r
+points of the rational grid {-N,...,N}^r / N satisfies HP < 1.
+The answer is the number of successful k. In particular this is finite
+integer and rational arithmetic. Lean's polynomial library is noncomputable.
+The formula is far too large for direct numerical use in most dimensions.
+It does not give a simple classification or claim any new numerical
+values in individual dimensions.
+
+The determinant is nonzero by setting T = Y and using a characteristic
+polynomial. At a critical point of P + s ∑ Xᵢ^(D+1) it vanishes for
+T = (D+1)s, Y = P. Compact minimization and passage to s → 0⁺ show that
+the selected coefficient annihilates a small minimum. The integer root
+bound then makes that minimum zero. Conversely the explicit mesh
+approximates every unit-cube zero closely enough to pass the test.
+Linear independence of the identity and k(d-1) column projectors gives
+the cap d+1.
+-/
+
+noncomputable section
+namespace MUBFormula
+open Polynomial Finset Filter Topology
+
+def height (P : ℤ[X]) : ℕ := ∑ i ∈ P.support, (P.coeff i).natAbs
+
+def strip {R : Type} [CommRing R] (P : R[X]) (f : R →+* ℝ) (x : ℝ) : ℝ :=
+  ∑ i ∈ P.support, f (P.coeff i) * x ^ (i - P.natTrailingDegree)
+
+lemma strip_zero {R : Type} [CommRing R] {P : R[X]} (hP : P ≠ 0) (f : R →+* ℝ) :
+    strip P f 0 = f P.trailingCoeff := by
+  unfold strip
+  rw [sum_eq_single_of_mem P.natTrailingDegree (natTrailingDegree_mem_support_of_nonzero hP)]
+  · simp [trailingCoeff]
+  · intro i hi hne
+    have h := natTrailingDegree_le_of_mem_supp i hi
+    rw [zero_pow (by omega : i - P.natTrailingDegree ≠ 0), mul_zero]
+
+lemma strip_root {R : Type} [CommRing R] {P : R[X]} {f : R →+* ℝ} {x : ℝ}
+    (hx : x ≠ 0) (he : P.eval₂ f x = 0) : strip P f x = 0 := by
+  apply mul_left_cancel₀ (pow_ne_zero P.natTrailingDegree hx)
+  rw [mul_zero, ← he, eval₂_eq_sum, sum_def, strip, mul_sum]
+  apply sum_congr rfl
+  intro i hi
+  rw [mul_left_comm, ← pow_add, Nat.add_sub_of_le (natTrailingDegree_le_of_mem_supp i hi)]
+
+lemma natAbs_real (z : ℤ) : (z.natAbs : ℝ) = |(z : ℝ)| := by
+  simp
+
+lemma height_bound {P : ℤ[X]} (hP : P ≠ 0) {x : ℝ}
+    (hx : 0 < x) (hu : x ≤ 1) (he : P.eval₂ (Int.castRingHom ℝ) x = 0) :
+    1 ≤ (height P : ℝ) * x := by
+  let t := P.natTrailingDegree
+  let f (i : ℕ) := (P.coeff i : ℝ) * x ^ (i - t)
+  have ht : t ∈ P.support := natTrailingDegree_mem_support_of_nonzero hP
+  have hsum : ∑ i ∈ P.support, f i = 0 := strip_root hx.ne' he
+  have hmain : 1 ≤ |f t| := by
+    simp only [f, Nat.sub_self, pow_zero, mul_one]
+    exact_mod_cast Int.one_le_abs (mem_support_iff.mp ht)
+  have htail : ∑ i ∈ P.support.erase t, f i = -f t :=
+    eq_neg_of_add_eq_zero_left (by rw [sum_erase_add _ _ ht, hsum])
+  calc
+    1 ≤ |f t| := hmain
+    _ = |∑ i ∈ P.support.erase t, f i| := by rw [htail, abs_neg]
+    _ ≤ ∑ i ∈ P.support.erase t, |f i| := abs_sum_le_sum_abs _ _
+    _ ≤ ∑ i ∈ P.support.erase t, ((P.coeff i).natAbs : ℝ) * x := by
+      apply sum_le_sum
+      intro i hi
+      obtain ⟨hne, hi⟩ := mem_erase.mp hi
+      have h : t ≤ i := natTrailingDegree_le_of_mem_supp _ hi
+      rw [natAbs_real, show |f i| = _ from abs_mul _ _, abs_of_nonneg (by positivity : 0 ≤ x^(i-t))]
+      apply mul_le_mul_of_nonneg_left _ (abs_nonneg _)
+      simpa using pow_le_pow_of_le_one hx.le hu (show 1 ≤ i-t by omega)
+    _ ≤ ∑ i ∈ P.support, ((P.coeff i).natAbs : ℝ) * x :=
+      sum_le_sum_of_subset_of_nonneg (erase_subset _ _) (by intros; positivity)
+    _ = _ := by rw [← sum_mul, height, Nat.cast_sum]
+
+def specialize (x : ℝ) : ℤ[X] →+* ℝ := eval₂RingHom (Int.castRingHom ℝ) x
+
+def evaluate (t x : ℝ) : ℤ[X][X] →+* ℝ := eval₂RingHom (specialize x) t
+
+lemma continuous_specialize (P : ℤ[X]) : Continuous fun x => specialize x P := by
+  change Continuous fun x => P.eval₂ (Int.castRingHom ℝ) x
+  simp only [eval₂_eq_sum, sum_def]
+  fun_prop
+
+lemma limiting_root {α : Type} {l : Filter α} [l.NeBot] {P : ℤ[X][X]} (hP : P ≠ 0)
+    {y t : α → ℝ} {x : ℝ} (hy : Tendsto y l (𝓝 x)) (ht : Tendsto t l (𝓝 0))
+    (h : ∀ᶠ a in l, t a ≠ 0 ∧ evaluate (t a) (y a) P = 0) :
+    specialize x P.trailingCoeff = 0 := by
+  have hc : Tendsto (fun a => strip P (specialize (y a)) (t a)) l
+      (𝓝 (strip P (specialize x) 0)) := by
+    apply tendsto_finsetSum
+    intro i _
+    exact ((continuous_specialize (P.coeff i)).continuousAt.tendsto.comp hy).mul (ht.pow _)
+  rw [strip_zero hP] at hc
+  apply tendsto_nhds_unique hc
+  apply tendsto_const_nhds.congr'
+  filter_upwards [h] with a ha
+  exact (strip_root ha.1 (f := specialize (y a)) (P := P) ha.2).symm
+
+end MUBFormula
+end
+
+/- A square Macaulay matrix for the perturbed gradient equations. -/
+
+noncomputable section
+namespace MUBFormula
+open MvPolynomial Finset Matrix
+
+variable {σ : Type} [Fintype σ] [LinearOrder σ]
+abbrev Poly (σ : Type) := MvPolynomial σ ℤ
+
+def power (P : Poly σ) : ℕ :=
+  2 * (P.totalDegree + univ.sup (fun i => (pderiv i P).totalDegree)) + 1
+
+def bound (P : Poly σ) : ℕ := (Fintype.card σ + 1) * power P
+
+def basis (P : Poly σ) : Finset (σ →₀ ℕ) :=
+  ((Fintype.piFinset (fun _ : σ => range (bound P + 1))).image
+    Finsupp.equivFunOnFinite.symm).filter fun u => (u.sum fun _ a => a) ≤ bound P
+
+lemma in_basis (P : Poly σ) (u : σ →₀ ℕ) :
+    u ∈ basis P ↔ (u.sum fun _ a => a) ≤ bound P := by
+  refine ⟨fun h => (mem_filter.mp h).2, fun h => mem_filter.mpr ⟨?_, h⟩⟩
+  refine mem_image.mpr ⟨Finsupp.equivFunOnFinite u, Fintype.mem_piFinset.mpr ?_,
+    Finsupp.equivFunOnFinite.symm_apply_apply _⟩
+  intro i
+  apply mem_range.mpr
+  change u i < bound P + 1
+  rw [Finsupp.sum_fintype _ _ (by intros; rfl)] at h
+  exact Nat.lt_succ_of_le ((single_le_sum (f := u) (by intros; omega) (mem_univ i)).trans h)
+
+def high (P : Poly σ) (u : σ →₀ ℕ) : Finset σ :=
+  univ.filter fun i => power P ≤ u i
+
+def pivot (P : Poly σ) (u : σ →₀ ℕ) : Option σ :=
+  if h : (high P u).Nonempty then some ((high P u).min' h) else none
+
+lemma pivot_some {P : Poly σ} {u : σ →₀ ℕ} {i : σ} (hi : pivot P u = some i) :
+    Finsupp.single i (power P) ≤ u := by
+  unfold pivot at hi
+  split at hi
+  · rename_i h
+    cases hi
+    exact Finsupp.single_le_iff.mpr (mem_filter.mp ((high P u).min'_mem h)).2
+  · contradiction
+
+lemma pivot_none {P : Poly σ} {u : σ →₀ ℕ} (hi : pivot P u = none) :
+    (u.sum fun _ a => a) ≤ Fintype.card σ * power P := by
+  rw [Finsupp.sum_fintype _ _ (by intros; rfl)]
+  calc
+    _ ≤ ∑ _i : σ, power P := by
+      apply sum_le_sum
+      intro i _
+      by_contra! h
+      have hn : (high P u).Nonempty := ⟨i, mem_filter.mpr ⟨mem_univ i, h.le⟩⟩
+      simp [pivot, hn] at hi
+    _ = _ := by simp
+
+def row (P : Poly σ) (u : σ →₀ ℕ) : Poly σ :=
+  match pivot P u with
+  | none => monomial u 1 * P
+  | some i => -(monomial (u - Finsupp.single i (power P)) 1 * pderiv i P)
+
+lemma row_bound (P : Poly σ) (u : σ →₀ ℕ) (hu : u ∈ basis P) :
+    (row P u).totalDegree ≤ bound P := by
   unfold row
-  rw [ev_remStep e z p q a b h hz, sign_mul, hv]
-  cases v <;> simp_all
-
-def rootCheck (w : Bool) (qs : List (U ι)) (s : Row ι) (p : U ι) (a : Term ι)
-    (t : SignType) (recur : Smaller qs (p.length+1)) (q : U ι)
-    (hlen : q.length ≤ p.length+1) (hok : q ∈ qs ∨ q.length < p.length+1) :
-    Cert ι (fun e => active e q ∧ ∃ z ∈ cell e w qs s,
-      ev e z q = 0 ∧ row e z (p ++ [a]) = t) := by
-  induction q using List.reverseRecOn with
-  | nil => exact Cert.yes.neg.conv (fun e => by simp [active])
-  | append_singleton q b ih =>
-    have hq : q.length ≤ p.length := by simpa using hlen
-    let r := remStep p q a b
-    have hr : r.length < p.length+1 := by unfold r; rw [len_remStep p q a b hq]; omega
-    let sub := ih (by omega) (.inr (by omega))
-    let test (v : SignType) : Cert ι (fun e => ∃ z ∈ cell e w qs s,
-        ev e z (q ++ [b]) = 0 ∧ row e z r = v * t) := by
-      by_cases h : q ++ [b] ∈ qs
-      · exact rootQuery w qs s _ _ _ _ (recur [r] (by simp; omega))
-          (by simp [h]) (by simp) (by simp)
-      · have hlt := hok.resolve_left h
-        exact rootQuery w qs s _ _ _ _ (recur [r,q ++ [b]] (by
-          simp only [List.mem_cons, List.not_mem_nil, or_false]
-          rintro u (rfl|rfl) <;> assumption))
-          (by simp) (by simp) (by simp)
-    let c := Cert.someOf signs (ι := ι)
-      (R := fun v e => sign (val e b) = v ∧ v ≠ 0 ∧ ∃ z ∈ cell e w qs s,
-        ev e z (q ++ [b]) = 0 ∧ row e z r = v * t)
-      fun v _ => (Cert.test b v).both ((Cert.fixed (v ≠ 0)).both (test v))
-    apply (((Cert.test b 0).both sub).alt c).conv
-    intro e
-    constructor
-    · rintro (⟨hb,⟨d,hd,hne⟩,z,hz,he,ht⟩ | ⟨v,_,hv,hv',z,hz,he,ht⟩)
-      · exact ⟨⟨_,List.mem_append_left _ hd,hne⟩,z,hz,
-          by simp [ev_append, ev, sign_eq_zero_iff.mp hb, he],ht⟩
-      · exact ⟨⟨b,by simp,sign_ne_zero.mp (fun he => hv' (hv.symm.trans he))⟩,z,hz,he,
-          (step_iff e z p q a b hq he hv hv').mp ht⟩
-    · rintro ⟨⟨d,hd,hne⟩,z,hz,he,ht⟩
-      by_cases hb : sign (val e b) = 0
-      · have he' : val e b = 0 := sign_eq_zero_iff.mp hb
-        have hd' : d ∈ q := by
-          simpa [show d ≠ b from fun h => hne (h.symm ▸ he')] using hd
-        exact .inl ⟨hb,⟨d,hd',hne⟩,z,hz,by simpa [ev_append, ev, he'] using he,ht⟩
-      · exact .inr ⟨_,in_signs _,rfl,hb,z,hz,he,(step_iff e z p q a b hq he rfl hb).mpr ht⟩
-
-def edgeCheck (w : Bool) (qs : List (U ι)) (s : Row ι) (p : U ι) (a : Term ι)
-    (t : SignType) (recur : Smaller qs (p.length+1))
-    (hlen : ∀ q ∈ qs, q.length ≤ p.length+1) :
-    Cert ι (fun e => hit e w qs s (p ++ [a]) t) := by
-  let c := Cert.someOf qs (ι := ι)
-    (R := fun q e => active e q ∧ ∃ z ∈ cell e w qs s,
-      ev e z q = 0 ∧ row e z (p ++ [a]) = t)
-    (fun q hq => rootCheck w qs s p a t recur q (hlen q hq) (.inl hq))
-  let l := endpoint (-1) (by norm_num [box]) w qs s (p ++ [a]) t
-  let r := endpoint 1 (by norm_num [box]) w qs s (p ++ [a]) t
-  apply (l.alt (r.alt c)).conv
-  intro e
-  simp only [Int.cast_neg, Int.cast_one]
-  constructor
-  · rintro (⟨hm,ht⟩|⟨hm,ht⟩|⟨q,hq,ha,z,hm,hz,ht⟩)
-    · exact ⟨_,hm,.inl rfl,ht⟩
-    · exact ⟨_,hm,.inr (.inl rfl),ht⟩
-    · exact ⟨_,hm,.inr (.inr ⟨_,hq,ha,hz⟩),ht⟩
-  · rintro ⟨z,hm,(rfl|rfl|⟨q,hq,ha,hz⟩),ht⟩
-    · exact .inl ⟨hm,ht⟩
-    · exact .inr (.inl ⟨hm,ht⟩)
-    · exact .inr (.inr ⟨_,hq,ha,_,hm,hz,ht⟩)
-
-def liftCheck (qs : List (U ι)) (s : Row ι) (p : U ι) (a : Term ι)
-    (t : SignType) (recur : Smaller qs (p.length+1))
-    (hlen : ∀ q ∈ qs, q.length ≤ p.length+1) (hd : stable qs)
-    (hp : diff (p ++ [a]) ∈ qs) (hne : p ≠ []) :
-    Cert ι (fun e => val e a ≠ 0 ∧ realizes e qs s (p ++ [a]) t) := by
-  let test := fun w v => edgeCheck w qs s p a v recur hlen
-  let base := recur [] (by simp) s
-  have ha (e : ι → ℝ) (h : sign (val e a) ≠ 0) : active e (diff (p ++ [a])) := by
-    cases p with
-    | nil => exact (hne rfl).elim
-    | cons b p => exact active_aux e p a (sign_ne_zero.mp h) 1 (by decide)
-  by_cases ht : t = 0
-  · subst t
-    apply ((Cert.test a 0).neg.both (base.both ((test false 0).alt
-      ((test true (-1)).both (test true 1))))).conv
-    intro e
-    constructor
-    · rintro ⟨h,hx,h'|⟨h₁,h₂⟩⟩
-      · obtain ⟨z,hz,_,hz'⟩ := h'
-        exact ⟨sign_ne_zero.mp h,_,hz,hz'⟩
-      · exact ⟨sign_ne_zero.mp h,crossing hd (lift_hit hd hx (by decide) h₁)
-          (lift_hit hd hx (by decide) h₂)⟩
-    · rintro ⟨h,hz⟩
-      have h' := sign_ne_zero.mpr h
-      exact ⟨h',by obtain ⟨z,hz,_⟩ := hz; exact ⟨z,hz⟩,zero_hit hp (ha e h') hz⟩
-  · apply ((Cert.test a 0).neg.both (base.both (test true t))).conv
-    intro e
-    constructor
-    · rintro ⟨h,hx,h'⟩
-      exact ⟨sign_ne_zero.mp h,lift_hit hd hx ht h'⟩
-    · rintro ⟨h,hz⟩
-      have h' := sign_ne_zero.mpr h
-      exact ⟨h',by obtain ⟨z,hz,_⟩ := hz; exact ⟨z,hz⟩,strict_hit hp (ha e h') ht hz⟩
-
-def jets : ℕ → U ι → List (U ι)
-  | 0, _ => []
-  | n+1, q => diff q :: jets n (diff q)
-
-omit [DecidableEq ι] in
-theorem jets_len (n : ℕ) (q r : U ι) (h : r ∈ jets n q) : r.length ≤ q.length - 1 := by
-  induction n generalizing q with
-  | zero => simp [jets] at h
-  | succ n ih =>
-    rcases List.mem_cons.mp h with rfl|h'
-    · exact (len_diff q).le
-    · have hh := ih _ h'
-      rw [len_diff] at hh
+  split
+  · rename_i hi
+    apply (totalDegree_mul _ _).trans
+    rw [totalDegree_monomial _ one_ne_zero, bound, add_mul, one_mul]
+    exact Nat.add_le_add (pivot_none hi) (by unfold power; omega)
+  · rename_i i hi
+    rw [totalDegree_neg]
+    apply (totalDegree_mul _ _).trans
+    rw [totalDegree_monomial _ one_ne_zero]
+    have hv : (pderiv i P).totalDegree ≤ power P := by
+      have := le_sup (s := univ) (f := fun j => (pderiv j P).totalDegree) (mem_univ i)
+      unfold power
       omega
+    have h := (in_basis P u).mp hu
+    rw [← tsub_add_cancel_of_le (pivot_some hi),
+      Finsupp.sum_add_index' (by intros; rfl) (by intros; rfl),
+      Finsupp.sum_single_index (by rfl)] at h
+    exact (Nat.add_le_add_left hv _).trans h
 
-omit [DecidableEq ι] in
-theorem jets_stable (n : ℕ) (q : U ι) (hn : q.length ≤ n+1) : stable (jets n q) := by
-  induction n generalizing q with
-  | zero => simp [jets, stable]
-  | succ n ih =>
-    intro r hr
-    rcases List.mem_cons.mp hr with rfl|h
-    · cases n with
-      | zero =>
-        right
-        apply List.length_eq_zero_iff.mp
-        rw [len_diff, len_diff]
-        omega
-      | succ n => left; simp [jets]
-    · exact (ih (diff q) (by rw [len_diff]; omega) r h).imp_left (List.mem_cons_of_mem _)
+abbrev Index (P : Poly σ) := ↥(basis P)
 
-def derivatives (ps : List (U ι)) := ps.flatMap (fun q => jets q.length q)
+def array (P : Poly σ) : Matrix (Index P) (Index P) ℤ :=
+  Matrix.of fun u v => (row P u).coeff v.val
 
-omit [DecidableEq ι] in
-theorem mem_d {ps : List (U ι)} (hp : p ∈ ps) (hlen : p ≠ []) :
-    diff p ∈ derivatives ps := by
-  refine List.mem_flatMap.mpr ⟨p,hp,?_⟩
-  cases p with
-  | nil => contradiction
-  | cons a p => simp [jets]
+def diagVar (P : Poly σ) (u : σ →₀ ℕ) : Polynomial (Polynomial ℤ) :=
+  match pivot P u with
+  | none => Polynomial.C Polynomial.X
+  | some _ => Polynomial.X
 
-theorem d_stable (p : U ι) (qs : List (U ι)) : stable (derivatives (p :: qs) ++ qs) := by
-  intro r hr
-  rcases List.mem_append.mp hr with hr|hr
-  · obtain ⟨q,hq,h⟩ := List.mem_flatMap.mp hr
-    exact (jets_stable _ q (Nat.le_succ _) r h).imp_left
-      fun hh => List.mem_append_left _ (List.mem_flatMap.mpr ⟨q,hq,hh⟩)
-  · by_cases h : r = []
-    · exact .inr (by simp [h, diff, diffAux])
-    · exact .inl (List.mem_append_left _ (mem_d (List.mem_cons_of_mem _ hr) h))
+def pencil (P : Poly σ) : Matrix (Index P) (Index P) (Polynomial (Polynomial ℤ)) :=
+  Matrix.of fun u v =>
+    (if u = v then diagVar P u else 0) - Polynomial.C (Polynomial.C (array P u v))
 
-omit [DecidableEq ι] in
-theorem cell_cons (e : ι → ℝ) (p : U ι) (qs : List (U ι)) (s : Row ι) :
-    (cell e false (p :: qs) s).Nonempty ↔ realizes e qs s p (s p) := by
-  simp only [Set.Nonempty, realizes, cell, mem_ofPred_eq, fits,
-    List.forall_mem_cons, Bool.false_eq_true, false_and, or_false]
-  exact exists_congr fun z => by tauto
+def eliminant (P : Poly σ) := (pencil P).det
 
-def extendTable (qs : List (U ι)) (p : U ι) (a : Term ι)
-    (hmax : ∀ q ∈ qs, q.length ≤ p.length+1) (hne : p ≠ [])
-    (recur : Smaller qs (p.length+1)) : Table ((p ++ [a]) :: qs) := by
-  intro s
-  let u := p ++ [a]
-  let ds := derivatives (u :: qs)
-  let bs := ds ++ qs
-  have hl : ∀ q ∈ ds, q.length < p.length+1 := by
-    intro q h
-    obtain ⟨r,hr,hr'⟩ := List.mem_flatMap.mp h
-    have h' := jets_len _ _ _ hr'
-    rcases List.mem_cons.mp hr with rfl|h''
-    · simp [u] at h'
-      omega
-    · have := hmax _ h''
-      omega
-  have hb : ∀ q ∈ bs, q.length ≤ p.length+1 := by
-    intro q h
-    exact (List.mem_append.mp h).elim (fun h' => (hl _ h').le) (hmax q)
-  let nextTab : Smaller bs (p.length+1) := by
-    intro l h
-    have h' := recur (l ++ ds) (by
-      intro q hq
-      exact (List.mem_append.mp hq).elim (h q) (hl q))
-    exact (List.append_assoc l ds qs) ▸ h'
-  have hd : diff u ∈ bs :=
-    List.mem_append_left _ (mem_d (p := u) (by simp) (by simp [u]))
-  let test := fun r => liftCheck bs r p a (s u) nextTab hb (d_stable u qs) hd hne
-  let big := Cert.someOf (rows bs) (ι := ι)
-    (R := fun r e => fits false qs s r ∧ val e a ≠ 0 ∧ realizes e bs r u (s u))
-    (fun r _ => (Cert.fixed _).both (test r))
-  let small := ask _ (recur [p] (by simp)) (fun r => fits false qs s r ∧ r p = s u) (by
-    intro r r' h
-    rw [h p (by simp), fits_congr (r := r) (r' := r') (fun q hq => h _ (by simp [hq]))])
-  apply (((Cert.test a 0).both small).alt big).conv
-  intro e
-  rw [cell_cons]
-  constructor
-  · rintro (⟨ha,z,hz,hf,ht⟩|⟨r,_,hr,_,z,hz,ht⟩)
-    · refine ⟨z,⟨hz,hf⟩,?_⟩
-      show row e z u = s u
-      simpa [u, row, ev_append, ev, sign_eq_zero_iff.mp ha] using ht
-    · refine ⟨z,⟨hz.1,?_⟩,ht⟩
-      intro q hq
-      rw [(hz.2 q (List.mem_append_right _ hq)).resolve_right (by simp)]
-      exact hr q hq
-  · rintro ⟨z,hz,ht⟩
-    by_cases ha : val e a = 0
-    · exact .inl ⟨sign_eq_zero_iff.mpr ha,z,hz.1,hz.2,
-        by simpa [u, row, ev_append, ev, ha] using ht⟩
-    · obtain ⟨r,hr,he⟩ := rows_cover bs (row e z)
-      exact .inr ⟨r,hr,(fits_congr (fun q hq => he q (List.mem_append_right _ hq))).mp hz.2,
-        ha,z,⟨hz.1,fun q hq => .inl (he q hq)⟩,ht⟩
+lemma eliminant_ne (P : Poly σ) : eliminant P ≠ 0 := by
+  intro h
+  let sub := Polynomial.evalRingHom (Polynomial.X : Polynomial ℤ)
+  have he : sub.mapMatrix (pencil P) = (array P).charmatrix := by
+    ext u v : 2
+    by_cases huv : u = v
+    · subst v
+      simp [sub, pencil, diagVar, Matrix.charmatrix, Matrix.scalar_apply]
+      split <;> simp
+    · simp [sub, pencil, huv, Matrix.charmatrix, Matrix.scalar_apply]
+  apply (array P).charpoly_monic.ne_zero
+  change (array P).charmatrix.det = 0
+  rw [← he, ← sub.map_det, show (pencil P).det = 0 from h, map_zero]
 
-def promote (p : U ι) (qs : List (U ι)) (hmax : ∀ q ∈ qs, q.length ≤ p.length)
-    (recur : Smaller qs p.length) : Table (p :: qs) := by
-  by_cases hc : p.length ≤ 1
-  · intro s
-    have he (e : ι → ℝ) (z : ℝ) : val e (atInt 0 p) = ev e z p := by
-      rw [ev_int]
-      match p with
-      | [] => rfl
-      | [a] => simp [ev]
-      | _ :: _ :: _ => simp at hc
-    apply ((recur [] (by simp) s).both (Cert.test (atInt 0 p) (s p))).conv
-    intro e
-    rw [cell_cons]
-    constructor
-    · rintro ⟨⟨z,hz⟩,ht⟩
-      exact ⟨z,hz,by rw [he e z] at ht; exact ht⟩
-    · rintro ⟨z,hz,ht⟩
-      exact ⟨⟨z,hz⟩,by rw [he e z]; exact ht⟩
-  · induction p using List.reverseRecOn with
-    | nil => simp at hc
-    | append_singleton p a _ =>
-      exact extendTable qs p a (by simpa using hmax) (by intro h; simp [h] at hc)
-        (by simpa using recur)
+def mon (x : σ → ℝ) (u : σ →₀ ℕ) : ℝ := aeval x (monomial u (1 : ℤ))
 
-def rankList (ps : List (U ι)) : Multiset ℕ := ↑(ps.map List.length)
+lemma array_eval (P : Poly σ) (x : σ → ℝ) (u : Index P) :
+    ∑ v : Index P, (array P u v : ℝ) * mon x v = aeval x (row P u) := by
+  unfold array
+  simp only [Matrix.of_apply]
+  refine (sum_finset_coe (fun v => (((row P u).coeff v : ℤ) : ℝ) * mon x v) (basis P)).trans ?_
+  have hs : (row P u).support ⊆ basis P := fun v hv =>
+    (in_basis P v).mpr ((le_totalDegree hv).trans (row_bound P u u.property))
+  rw [← sum_subset hs, aeval_def, eval₂_eq']
+  · simp [mon, aeval_monomial, Finsupp.prod_pow]
+  · intro v _ hv
+    rw [notMem_support_iff.mp hv]
+    simp
 
-theorem rank_lt {ps : List (U ι)} (hp : p ∈ ps) (l : List (U ι))
-    (h : ∀ q ∈ l, q.length < p.length) :
-    Multiset.IsDershowitzMannaLT (rankList (l ++ ps.erase p)) (rankList ps) := by
-  refine ⟨rankList (ps.erase p), rankList l, {p.length}, by simp, ?_, ?_, ?_⟩
-  · simp [rankList, add_comm]
-  · have hh := (List.perm_cons_erase hp).map (@List.length (Term ι))
-    rw [add_comm, Multiset.singleton_add]
-    exact Multiset.coe_eq_coe.mpr hh
-  · intro y hy
-    simp only [rankList, Multiset.mem_coe, List.mem_map] at hy
-    obtain ⟨q,hq,rfl⟩ := hy
-    exact ⟨_,Multiset.mem_singleton_self _,h q hq⟩
+lemma critical_row (P : Poly σ) (x : σ → ℝ) (t : ℝ)
+    (h : ∀ i, aeval x (pderiv i P) + t * x i ^ power P = 0) (u : σ →₀ ℕ) :
+    evaluate t (aeval x P) (diagVar P u) * mon x u = aeval x (row P u) := by
+  unfold row diagVar
+  cases he : pivot P u with
+  | none => simp [evaluate, specialize, mon, mul_comm]
+  | some i =>
+    have hm : mon x u = mon x (u - Finsupp.single i (power P)) * (x i ^ power P) := by
+      unfold mon
+      conv_lhs => rw [← tsub_add_cancel_of_le (pivot_some he), monomial_add_single]
+      rw [map_mul, map_pow, aeval_X]
+    have ht : evaluate t (aeval x P) Polynomial.X = t := Polynomial.eval₂_X _ _
+    rw [ht, hm, map_neg, map_mul, eq_neg_of_add_eq_zero_left (h i)]
+    unfold mon
+    ring
 
-def tableStep (ps : List (U ι)) (recT : ∀ l : List (U ι),
-    Multiset.IsDershowitzMannaLT (rankList l) (rankList ps) → Table l) : Table ps := by
-  cases h : ps.argmax List.length with
-  | none =>
-    have h' := List.argmax_eq_none.mp h
-    subst ps
-    exact fun _ => Cert.yes.conv fun e => iff_of_true trivial
-      ⟨0, by norm_num [box], by simp [fits]⟩
-  | some p =>
-    have hp : p ∈ ps := List.argmax_mem h
-    let tab := promote p (ps.erase p)
-      (fun _ hq => List.le_of_mem_argmax (List.mem_of_mem_erase hq) h)
-      (fun l hl => recT _ (rank_lt hp l hl))
-    intro s
-    apply (tab s).conv
-    intro e
-    have eq (q : U ι) : q ∈ p :: ps.erase p ↔ q ∈ ps := (List.perm_cons_erase hp).mem_iff.symm
-    simp only [Set.Nonempty, cell, mem_ofPred_eq, fits, eq]
+lemma critical_root (P : Poly σ) (x : σ → ℝ) (t : ℝ)
+    (h : ∀ i, aeval x (pderiv i P) + t * x i ^ power P = 0) :
+    evaluate t (aeval x P) (eliminant P) = 0 := by
+  let f := evaluate t (aeval x P)
+  change f (pencil P).det = 0
+  rw [f.map_det, ← Matrix.exists_mulVec_eq_zero_iff]
+  refine ⟨fun u => mon x u, ?_, ?_⟩
+  · have h0 : (0 : σ →₀ ℕ) ∈ basis P := (in_basis P 0).mpr (by simp)
+    intro hz
+    have := congrFun hz (⟨0, h0⟩ : Index P)
+    simp [mon] at this
+  · funext u
+    have hc (a : ℤ) : f (Polynomial.C (Polynomial.C a)) = (a : ℝ) := by
+      simp [f, evaluate, specialize]
+    simp only [Matrix.mulVec, dotProduct, RingHom.mapMatrix_apply, Matrix.map_apply,
+      pencil, Matrix.of_apply, map_sub, hc, apply_ite f, map_zero, sub_mul, ite_mul,
+      zero_mul, sum_sub_distrib, sum_ite_eq, mem_univ, if_true, Pi.zero_apply]
+    rw [array_eval]
+    exact sub_eq_zero.mpr (critical_row P x t h u)
 
-/-- 递归每一步删掉一个最高次数的多项式，加入若干较低次数的
-    导数和余式。系数列表长度的多重集按 Dershowitz–Manna 序严格下降。 -/
-def project (ps : List (U ι)) : Table ps :=
-  (InvImage.wf rankList Multiset.wellFounded_isDershowitzMannaLT).fix tableStep ps
+end MUBFormula
+end
 
-/- 每消去一个变量，就得到一份只含剩余变量的符号公式。 -/
-def queries (i : ι) : Form ι → List (U ι)
-  | .atom p _ => [extract i p]
-  | .yes => []
-  | .conj a b => queries i a ++ queries i b
-  | .neg a => queries i a
+/- Perturb the objective on a compact cube, then pass to the lowest coefficient. -/
 
-theorem read_local (i : ι) (f : Form ι) (r s : Row ι)
-    (h : ∀ q ∈ queries i f, r q = s q) :
-    readForm (fun p => r (extract i p)) f = readForm (fun p => s (extract i p)) f := by
-  induction f with
-  | atom p t => simp [readForm, h _ (by simp [queries] : extract i p ∈ _)]
-  | yes => rfl
-  | conj a b ha hb =>
-    rw [readForm, readForm, ha (fun _ hq => h _ (List.mem_append_left _ hq)),
-      hb (fun _ hq => h _ (List.mem_append_right _ hq))]
-  | neg a ha => rw [readForm, readForm, ha h]
+noncomputable section
+namespace MUBFormula
+open MvPolynomial Finset Filter Topology
 
-def holds (e : ι → ℝ) (f : Form ι) := readForm (fun p => sign (val e p)) f = true
+variable {σ : Type} [Fintype σ] [LinearOrder σ]
 
-def eliminate (i : ι) (f : Form ι) :
-    Cert ι (fun e => ∃ x ∈ box, holds (Function.update e i x) f) := by
-  let ps := (queries i f).dedup
-  let c := ask ps (project ps)
-    (fun r => readForm (fun p => r (extract i p)) f = true)
-    (fun r s h => by rw [read_local i f r s (fun q hq => h q (by simp [ps, hq]))])
-  exact c.conv (fun e => by simp only [holds, row, ev_extract])
+omit [Fintype σ] [LinearOrder σ] in
+lemma poly_cont (P : Poly σ) : Continuous fun x : σ → ℝ => aeval x P := by
+  induction P using MvPolynomial.induction_on with
+  | C a => simp only [aeval_C]; exact continuous_const
+  | add p q hp hq => simp only [map_add]; exact hp.add hq
+  | mul_X p i hp => simp only [map_mul, aeval_X]; exact hp.mul (continuous_apply i)
 
-def quantify : List ι → Form ι → Form ι
-  | [], f => f
-  | i :: l, f => (eliminate i (quantify l f)).code
+omit [Fintype σ] in
+lemma poly_diff (P : Poly σ) (x : σ → ℝ) (i : σ) :
+    HasDerivAt (fun u => aeval (Function.update x i u) P)
+      (aeval x (pderiv i P)) (x i) := by
+  induction P using MvPolynomial.induction_on with
+  | C a =>
+    simp only [pderiv_C, map_zero, aeval_C]
+    exact hasDerivAt_const _ _
+  | add p q hp hq => simpa using hp.fun_add hq
+  | mul_X p j hp =>
+    have hj : HasDerivAt (fun u => aeval (Function.update x i u) (X j : Poly σ))
+        (aeval x (pderiv i (X j : Poly σ))) (x i) := by
+      by_cases he : j = i
+      · subst j
+        simpa using hasDerivAt_id' (x i)
+      · simp only [aeval_X, Function.update_of_ne he, pderiv_X_of_ne he, map_zero]
+        exact hasDerivAt_const _ _
+    simpa only [map_mul, map_add, pderiv_mul, Function.update_eq_self] using hp.fun_mul hj
 
-theorem quantify_ok (l : List ι) (f : Form ι) (e : ι → ℝ) :
-    holds e (quantify l f) ↔
-      ∃ u : ι → ℝ, (∀ j ∈ l, u j ∈ box) ∧ (∀ j ∉ l, u j = e j) ∧ holds u f := by
-  induction l generalizing e with
-  | nil =>
-    constructor
-    · exact fun h => ⟨e,by simp,by simp,h⟩
-    · rintro ⟨u,_,he,h⟩
-      exact (show u = e from funext (fun j => he _ (by simp))) ▸ h
-  | cons i l ih =>
-    rw [quantify]
-    refine ((eliminate i (quantify l f)).spec e).trans ?_
-    simp only [ih]
-    constructor
-    · rintro ⟨x,hx,u,hu,he,hf⟩
-      refine ⟨u,?_,?_,hf⟩
-      · intro j hj
-        rcases List.mem_cons.mp hj with rfl|h
-        · by_cases h : j ∈ l
-          · exact hu _ h
-          · simpa [he _ h] using hx
-        · exact hu _ h
-      · intro j hj
-        simp at hj
-        rw [he _ hj.2, Function.update_of_ne hj.1]
-    · rintro ⟨u,hu,he,hf⟩
-      refine ⟨u i,hu i (by simp),u,fun j hj => hu j (by simp [hj]),?_,hf⟩
-      intro j hj
-      by_cases h : j = i
-      · simp [h]
-      · rw [Function.update_of_ne h, he _ (by simp [h,hj])]
+def penalty (P : Poly σ) : Poly σ := ∑ i : σ, X i ^ (power P + 1)
 
-def solve (l : List ι) (f : Form ι) : Bool :=
-  readForm (fun p => sign (intval p)) (quantify l f)
+omit [LinearOrder σ] in
+lemma penalty_nonneg (P : Poly σ) (x : σ → ℝ) : 0 ≤ aeval x (penalty P) := by
+  simp only [penalty, map_sum, map_pow, aeval_X]
+  exact sum_nonneg fun i _ => Even.pow_nonneg (by exact ⟨power P / 2 + 1, by unfold power; omega⟩) _
 
-theorem solve_ok (l : List ι) (hl : ∀ i, i ∈ l) (f : Form ι) :
-    solve l f = true ↔ ∃ u : ι → ℝ, (∀ i, u i ∈ box) ∧ holds u f := by
-  have he : (fun p : Term ι => sign (intval p)) =
-      fun p => sign (val (fun _ => 0) p) := by
-    funext p
-    rw [← intval_ok, sign_intCast]
-  unfold solve
-  rw [he]
-  exact (quantify_ok l f (fun _ => 0)).trans (by simp [hl])
+lemma penalty_partial (P : Poly σ) (x : σ → ℝ) (i : σ) :
+    aeval x (pderiv i (penalty P)) = ((power P + 1 : ℕ) : ℝ) * x i ^ power P := by
+  rw [penalty, map_sum, sum_eq_single_of_mem i (mem_univ i)]
+  · simp
+  · intro j _ hji
+    rw [pderiv_pow, pderiv_X_of_ne hji, mul_zero]
 
-/- 矩阵方程的整数系数编码。每个复数占两个坐标。 -/
-def Cert.allFin (n : ℕ) {R : Fin n → (ι → ℝ) → Prop}
-    (f : ∀ i, Cert ι (R i)) : Cert ι (fun e => ∀ i, R i e) :=
-  (Cert.allOf (List.finRange n) (R := R) (fun i _ => f i)).conv
-    fun _ => by simp
+def objective (P : Poly σ) (s : ℝ) (x : σ → ℝ) : ℝ :=
+  aeval x P + s * aeval x (penalty P)
 
-def sumTerms : (n : ℕ) → (Fin n → Term ι) → Term ι
-  | 0, _ => .lit 0
-  | n+1, f => .add (f 0) (sumTerms n (fun i => f i.succ))
+def cube (σ : Type) : Set (σ → ℝ) := Set.Icc (fun _ => -2) (fun _ => 2)
 
-omit [DecidableEq ι] in
-theorem val_sum (e : ι → ℝ) (n : ℕ) (f : Fin n → Term ι) :
-    val e (sumTerms n f) = ∑ i, val e (f i) := by
+omit [LinearOrder σ] in
+lemma minimizer (P : Poly σ) (s : ℝ) :
+    ∃ x ∈ cube σ, IsMinOn (objective P s) (cube σ) x := by
+  have hn : (cube σ).Nonempty := ⟨0, (fun _ => by norm_num), (fun _ => by norm_num)⟩
+  apply isCompact_Icc.exists_isMinOn hn
+  exact ((poly_cont P).add (continuous_const.mul (poly_cont (penalty P)))).continuousOn
+
+lemma stationary (P : Poly σ) {s : ℝ} {x : σ → ℝ}
+    (hx : ∀ i, |x i| < 2) (hm : IsMinOn (objective P s) (cube σ) x) (i : σ) :
+    aeval x (pderiv i P) + s * (power P + 1 : ℕ) * x i ^ power P = 0 := by
+  have hd := (poly_diff P x i).fun_add ((poly_diff (penalty P) x i).const_mul s)
+  rw [penalty_partial, ← mul_assoc] at hd
+  apply IsLocalMin.hasDerivAt_eq_zero _ hd
+  change ∀ᶠ u in 𝓝 (x i), objective P s (Function.update x i (x i)) ≤
+    objective P s (Function.update x i u)
+  rw [Function.update_eq_self]
+  obtain ⟨hl, hu⟩ := abs_lt.mp (hx i)
+  filter_upwards [Icc_mem_nhds hl hu] with u h
+  apply isMinOn_iff.mp hm
+  have hb (j : σ) : Function.update x i u j ∈ Set.Icc (-2) 2 := by
+    by_cases he : j = i
+    · subst j; simpa using h
+    rw [Function.update_of_ne he]
+    exact ⟨(abs_lt.mp (hx j)).1.le, (abs_lt.mp (hx j)).2.le⟩
+  exact ⟨fun j => (hb j).1, fun j => (hb j).2⟩
+
+def factor (P : Poly σ) : ℕ := height (eliminant P).trailingCoeff + 2
+
+lemma factor_ge (P : Poly σ) : 2 ≤ (factor P : ℝ) := by unfold factor; norm_cast; omega
+
+lemma small_value (P : Poly σ)
+    (hn : ∀ x : σ → ℝ, 0 ≤ aeval x P)
+    (hi : ∀ x : σ → ℝ, aeval x P < 1 → ∀ i, |x i| < 2)
+    {z : σ → ℝ} (hz : z ∈ cube σ) (hs : (factor P : ℝ) * aeval z P < 1) :
+    ∃ x : σ → ℝ, aeval x P = 0 := by
+  choose b hb hmin using minimizer P
+  let m := aeval (b 0) P
+  have hle (x) (hx : x ∈ cube σ) : m ≤ aeval x P := by
+    simpa [objective, m] using isMinOn_iff.mp (hmin 0) x hx
+  have h0 : 0 ≤ m := hn _
+  have hl : m < 1 := by
+    nlinarith [hle z hz, factor_ge P, hn z]
+  have hid : Tendsto (fun s : ℝ => s) (𝓝[>] 0) (𝓝 0) :=
+    tendsto_id.mono_left nhdsWithin_le_nhds
+  have hu : Tendsto (fun s : ℝ => m + s * aeval (b 0) (penalty P)) (𝓝[>] 0) (𝓝 m) := by
+    simpa using (tendsto_const_nhds (x := m)).add (hid.mul_const (aeval (b 0) (penalty P)))
+  have hp : ∀ᶠ s : ℝ in 𝓝[>] 0, 0 < s := self_mem_nhdsWithin
+  have hy : Tendsto (fun s : ℝ => aeval (b s) P) (𝓝[>] 0) (𝓝 m) := by
+    apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hu
+    · exact Eventually.of_forall fun s => hle _ (hb s)
+    filter_upwards [hp] with s hs'
+    exact (le_add_of_nonneg_right (mul_nonneg hs'.le (penalty_nonneg P (b s)))).trans
+      (isMinOn_iff.mp (hmin s) _ (hb 0))
+  have ht : Tendsto (fun s : ℝ => s * (power P + 1 : ℕ)) (𝓝[>] 0) (𝓝 0) := by
+    simpa using hid.mul_const ((power P + 1 : ℕ) : ℝ)
+  have hr : specialize m (eliminant P).trailingCoeff = 0 := by
+    apply limiting_root (eliminant_ne P) hy ht
+    filter_upwards [hp, hy.eventually_lt_const hl] with s hs' hsmall
+    exact ⟨by positivity, critical_root P (b s) _ (stationary P (hi _ hsmall) (hmin s))⟩
+  refine ⟨b 0, ?_⟩
+  change m = 0
+  by_contra hne
+  have hh := height_bound (Polynomial.trailingCoeff_nonzero_iff_nonzero.mpr (eliminant_ne P))
+    (lt_of_le_of_ne h0 (Ne.symm hne)) hl.le hr
+  have hmg := mul_le_mul_of_nonneg_left (hle z hz) (by positivity : 0 ≤ (factor P : ℝ))
+  unfold factor at hs hmg
+  push_cast at hs hmg
+  nlinarith
+
+end MUBFormula
+end
+
+/- The integer coefficient norm supplies an explicit mesh for the unit cube. -/
+
+noncomputable section
+namespace MUBFormula
+open MvPolynomial Finset
+
+variable {σ : Type} [Fintype σ] [LinearOrder σ]
+
+lemma product_err {a b x y ε δ : ℝ} (ha : |a| ≤ 1) (hy : |y| ≤ 1)
+    (hab : |a-b| ≤ ε) (hxy : |x-y| ≤ δ) : |a*x-b*y| ≤ ε + δ := by
+  calc
+    _ = |(a-b)*y + a*(x-y)| := by ring_nf
+    _ ≤ |(a-b)*y| + |a*(x-y)| := abs_add_le _ _
+    _ ≤ _ := by
+      rw [abs_mul, abs_mul]
+      gcongr
+      · exact (mul_le_of_le_one_right (abs_nonneg _) hy).trans hab
+      · exact (mul_le_of_le_one_left (abs_nonneg _) ha).trans hxy
+
+lemma power_err {x y ε : ℝ} (hx : |x| ≤ 1) (hy : |y| ≤ 1)
+    (hd : |x-y| ≤ ε) (n : ℕ) : |x^n-y^n| ≤ (n : ℝ)*ε := by
   induction n with
-  | zero => simp [sumTerms, val]
-  | succ n ih => simp [sumTerms, val, ih, Fin.sum_univ_succ]
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ', pow_succ', Nat.cast_succ, add_mul, one_mul, add_comm]
+    exact product_err hx (by rw [abs_pow]; exact pow_le_one₀ (abs_nonneg _) hy) hd ih
 
-def equalTo (p : Term ι) (n : ℤ) : Cert ι (fun e => val e p = n) :=
-  (Cert.test (.add p (.lit (-n))) 0).conv fun e => by
-    simp [val, ← sub_eq_add_neg, sub_eq_zero]
+omit [Fintype σ] in
+lemma mon_err {x y : σ → ℝ} {ε : ℝ} (hx : ∀ i, |x i| ≤ 1) (hy : ∀ i, |y i| ≤ 1)
+    (hd : ∀ i, |x i-y i| ≤ ε) (u : σ →₀ ℕ) (s : Finset σ) :
+    |(∏ i ∈ s, x i ^ u i) - ∏ i ∈ s, y i ^ u i| ≤ (∑ i ∈ s, (u i : ℝ)) * ε := by
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert i s hi ih =>
+    rw [prod_insert hi, prod_insert hi, sum_insert hi, add_mul]
+    apply product_err _ _ (power_err (hx i) (hy i) (hd i) _) ih
+    · rw [abs_pow]; exact pow_le_one₀ (abs_nonneg _) (hx i)
+    · rw [Finset.abs_prod]
+      exact prod_le_one (fun _ _ => abs_nonneg _) fun j _ => by
+        rw [abs_pow]; exact pow_le_one₀ (abs_nonneg _) (hy j)
 
-abbrev Coord (d k : ℕ) := Fin k × Fin d × Fin d × Bool
+def variation (P : Poly σ) : ℕ :=
+  ∑ u ∈ P.support, (P.coeff u).natAbs * ∑ i, u i
 
-def coords (d k : ℕ) : List (Coord d k) :=
-  (List.finRange k).flatMap fun r => (List.finRange d).flatMap fun i =>
-    (List.finRange d).flatMap fun j => [(r,i,j,false), (r,i,j,true)]
+lemma poly_err (P : Poly σ) {x y : σ → ℝ} {ε : ℝ}
+    (hx : ∀ i, |x i| ≤ 1) (hy : ∀ i, |y i| ≤ 1) (hd : ∀ i, |x i-y i| ≤ ε) :
+    |aeval x P - aeval y P| ≤ (variation P : ℝ) * ε := by
+  rw [aeval_def, aeval_def, eval₂_eq', eval₂_eq', ← sum_sub_distrib, variation,
+    Nat.cast_sum, sum_mul]
+  apply (abs_sum_le_sum_abs _ _).trans
+  apply sum_le_sum
+  intro u _
+  rw [← mul_sub, abs_mul, Nat.cast_mul, natAbs_real, Nat.cast_sum, mul_assoc]
+  exact mul_le_mul_of_nonneg_left (mon_err hx hy hd _ _) (abs_nonneg _)
+
+def mesh (P : Poly σ) : ℕ := (variation P + 1) * factor P
+
+def grid (σ : Type) [Fintype σ] [LinearOrder σ] (N : ℕ) : Finset (σ → ℚ) :=
+  Fintype.piFinset (fun _ =>
+    (Icc (-(N : ℤ)) (N : ℤ)).image (fun z : ℤ => (z : ℚ) / N))
+
+def witnesses (P : Poly σ) : ℕ :=
+  ((grid σ (mesh P)).filter fun x => (factor P : ℚ) * aeval x P < 1).card
+
+lemma mesh_pos (P : Poly σ) : 0 < mesh P := by unfold mesh factor; positivity
+
+lemma grid_bound {N : ℕ} (hN : 0 < N) {q : σ → ℚ} (hq : q ∈ grid σ N) (i : σ) :
+    |(q i : ℝ)| ≤ 1 := by
+  obtain ⟨z, hz, he⟩ := mem_image.mp (Fintype.mem_piFinset.mp hq i)
+  obtain ⟨hl, hu⟩ := mem_Icc.mp hz
+  rw [← he]
+  push_cast
+  rw [abs_div, (show |(N : ℝ)| = N from abs_of_nonneg (Nat.cast_nonneg N)), div_le_iff₀ (by positivity : 0 < (N : ℝ)), one_mul]
+  exact abs_le.mpr ⟨by exact_mod_cast hl, by exact_mod_cast hu⟩
+
+lemma round {N : ℕ} (hN : 0 < N) {x : σ → ℝ} (hx : ∀ i, |x i| ≤ 1) :
+    ∃ q ∈ grid σ N, ∀ i, |(q i : ℝ) - x i| ≤ 1 / (N : ℝ) := by
+  let a (i : σ) := ⌊x i * N⌋
+  have hp : 0 < (N : ℝ) := by positivity
+  refine ⟨fun i => (a i : ℚ) / N, Fintype.mem_piFinset.mpr ?_, ?_⟩
+  · intro i
+    obtain ⟨hl, hu⟩ := abs_le.mp (hx i)
+    refine mem_image.mpr ⟨a i, mem_Icc.mpr ⟨?_, ?_⟩, rfl⟩
+    · apply Int.le_floor.mpr
+      push_cast
+      nlinarith
+    · have h : (a i : ℝ) ≤ (N : ℝ) := (Int.floor_le _).trans (by nlinarith)
+      exact_mod_cast h
+  · intro i
+    push_cast
+    rw [show (a i : ℝ) / N - x i = ((a i : ℝ) - x i * N) / N by field_simp, abs_div, abs_of_pos hp, div_le_div_iff_of_pos_right hp]
+    have hl : (a i : ℝ) ≤ x i * N := Int.floor_le _
+    have hu : x i * N < (a i : ℝ) + 1 := Int.lt_floor_add_one _
+    exact abs_le.mpr ⟨by linarith, by linarith⟩
+
+omit [LinearOrder σ] in
+lemma rational_eval (P : Poly σ) (q : σ → ℚ) :
+    ((aeval q P : ℚ) : ℝ) = aeval (fun i => (q i : ℝ)) P := by
+  simp [aeval_def, eval₂_eq']
+
+theorem grid_test (P : Poly σ)
+    (hn : ∀ x : σ → ℝ, 0 ≤ aeval x P)
+    (hi : ∀ x : σ → ℝ, aeval x P < 1 → ∀ i, |x i| < 2)
+    (hb : ∀ x : σ → ℝ, aeval x P = 0 → ∀ i, |x i| ≤ 1) :
+    0 < witnesses P ↔ ∃ x : σ → ℝ, aeval x P = 0 := by
+  rw [witnesses, card_pos]
+  constructor
+  · rintro ⟨q, hq⟩
+    obtain ⟨hg, hs⟩ := mem_filter.mp hq
+    have hz (i) : |(q i : ℝ)| ≤ 1 := grid_bound (mesh_pos P) hg i
+    apply small_value P hn hi (z := fun i => (q i : ℝ))
+    · exact ⟨fun i => by linarith [(abs_le.mp (hz i)).1],
+        fun i => by linarith [(abs_le.mp (hz i)).2]⟩
+    rw [← rational_eval]
+    exact_mod_cast hs
+  · rintro ⟨x, hx⟩
+    obtain ⟨q, hg, hq⟩ := round (mesh_pos P) (hb x hx)
+    refine ⟨q, mem_filter.mpr ⟨hg, ?_⟩⟩
+    let z := fun i => (q i : ℝ)
+    have h := poly_err P (grid_bound (mesh_pos P) hg) (hb x hx) hq
+    rw [hx, sub_zero, abs_of_nonneg (hn z), ← mul_div_assoc, mul_one,
+      le_div_iff₀ (by exact_mod_cast mesh_pos P)] at h
+    have hc : (factor P : ℝ) * aeval z P < 1 := by
+      unfold mesh at h
+      push_cast at h
+      apply lt_of_mul_lt_mul_right _ (show 0 ≤ (variation P : ℝ) + 1 by positivity)
+      change aeval z P * _ ≤ _ at h
+      linarith
+    change (factor P : ℝ) * aeval (fun i => (q i : ℝ)) P < 1 at hc
+    rw [← rational_eval] at hc
+    exact_mod_cast hc
+
+end MUBFormula
+end
+
+/- Encoding the unitarity and cross-basis constraints over the integers. -/
+
+noncomputable section
+namespace MUBFormula
+open MvPolynomial Finset Matrix
+
+abbrev Vars (d k : ℕ) := Fin k ×ₗ Fin d ×ₗ Fin d ×ₗ Bool
+abbrev Terms (d k : ℕ) := Fin k × Fin k × Fin d × Fin d
+abbrev Mat (d : ℕ) := Matrix (Fin d) (Fin d) ℂ
 
 variable {d k : ℕ}
 
-theorem coords_all (u : Coord d k) : u ∈ coords d k := by
-  rcases u with ⟨r,i,j,b⟩
-  cases b <;> simp [coords]
+def coord (a : Fin k) (r i : Fin d) (b : Bool) : Vars d k :=
+  toLex (a, toLex (r, toLex (i, b)))
 
-def block (u : Coord d k → ℝ) (r : Fin k) : Matrix (Fin d) (Fin d) ℂ :=
-  Matrix.of fun i j => ⟨u (r,i,j,false),u (r,i,j,true)⟩
+def realSum (a b : Fin k) (i j : Fin d) : Poly (Vars d k) :=
+  ∑ r, (X (coord a r i false) * X (coord b r j false) +
+    X (coord a r i true) * X (coord b r j true))
 
-noncomputable def overlap (u : Coord d k → ℝ) (r s : Fin k) (i j : Fin d) :=
-  (star (block u r) * block u s) i j
+def imagSum (a b : Fin k) (i j : Fin d) : Poly (Vars d k) :=
+  ∑ r, (X (coord a r i false) * X (coord b r j true) -
+    X (coord a r i true) * X (coord b r j false))
 
-def realTerm (r s : Fin k) (i j : Fin d) : Term (Coord d k) :=
-  sumTerms d fun l =>
-    .add (.mul (.var (r,l,i,false)) (.var (s,l,j,false)))
-         (.mul (.var (r,l,i,true)) (.var (s,l,j,true)))
+def constraint (p : Terms d k) : Poly (Vars d k) :=
+  let (a,b,i,j) := p
+  let U := realSum a b i j
+  let V := imagSum a b i j
+  if a = b then (U - (if i = j then 1 else 0))^2 + V^2
+  else ((d : Poly (Vars d k)) * (U^2 + V^2) - 1)^2
 
-def imagTerm (r s : Fin k) (i j : Fin d) : Term (Coord d k) :=
-  sumTerms d fun l =>
-    .add (.mul (.var (r,l,i,false)) (.var (s,l,j,true)))
-         (.mul (.mul (.lit (-1)) (.var (r,l,i,true))) (.var (s,l,j,false)))
+def energy (d k : ℕ) : Poly (Vars d k) := ∑ p : Terms d k, constraint p
 
-theorem val_real (u : Coord d k → ℝ) (r s : Fin k) (i j : Fin d) :
-    val u (realTerm r s i j) = (overlap u r s i j).re := by
-  simp [realTerm, val_sum, val, overlap, Matrix.mul_apply, Matrix.star_eq_conjTranspose,
-    block, Complex.mul_re]
+def raw (x : Vars d k → ℝ) (a : Fin k) : Mat d :=
+  Matrix.of fun r i => ⟨x (coord a r i false), x (coord a r i true)⟩
 
-theorem val_imag (u : Coord d k → ℝ) (r s : Fin k) (i j : Fin d) :
-    val u (imagTerm r s i j) = (overlap u r s i j).im := by
-  simp [imagTerm, val_sum, val, overlap, Matrix.mul_apply, Matrix.star_eq_conjTranspose,
-    block, Complex.mul_im]
+def gram (x : Vars d k → ℝ) (a b : Fin k) := star (raw x a) * raw x b
 
-def diagonal (r : Fin k) (i j : Fin d) :
-    Cert (Coord d k) (fun u => overlap u r r i j =
-      (1 : Matrix (Fin d) (Fin d) ℂ) i j) := by
-  apply ((equalTo (realTerm r r i j) (if i = j then 1 else 0)).both
-    (equalTo (imagTerm r r i j) 0)).conv
-  intro u
-  by_cases h : i = j <;>
-    simp [val_real, val_imag, Matrix.one_apply, h, Complex.ext_iff]
+lemma real_eval (x : Vars d k → ℝ) (a b : Fin k) (i j : Fin d) :
+    aeval x (realSum a b i j) = (gram x a b i j).re := by
+  simp [realSum, gram, raw, Matrix.mul_apply, Complex.re_sum]
 
-def offDiag (r s : Fin k) (i j : Fin d) :
-    Cert (Coord d k) (fun u => (d : ℝ) * ‖overlap u r s i j‖ ^ 2 = 1) := by
-  let a := realTerm r s i j
-  let b := imagTerm r s i j
-  apply (equalTo (.mul (.lit d) (.add (.mul a a) (.mul b b))) 1).conv
-  intro u
-  simp [a, b, val, val_real, val_imag, Complex.sq_norm, Complex.normSq_apply]
+lemma imag_eval (x : Vars d k → ℝ) (a b : Fin k) (i j : Fin d) :
+    aeval x (imagSum a b i j) = (gram x a b i j).im := by
+  simp [imagSum, gram, raw, Matrix.mul_apply, Complex.im_sum, sub_eq_add_neg]
 
-def equations (d k : ℕ) : Cert (Coord d k) (fun u =>
-    (∀ r, star (block u r) * block u r = 1) ∧
-    ∀ r s : Fin k, r ≠ s → ∀ i j : Fin d, (d : ℝ) * ‖overlap u r s i j‖ ^ 2 = 1) := by
-  apply Cert.both
-  · refine Cert.allFin k (R := fun r u => star (block u r) * block u r = 1) fun r => ?_
-    let c := Cert.allFin d (R := fun i u => ∀ j, overlap u r r i j =
-        (1 : Matrix (Fin d) (Fin d) ℂ) i j) (fun i =>
-      Cert.allFin d (R := fun j u => overlap u r r i j =
-        (1 : Matrix (Fin d) (Fin d) ℂ) i j) (diagonal r i))
-    exact c.conv fun _ => Matrix.ext_iff
-  · let P := fun r s (i j : Fin d) (u : Coord d k → ℝ) =>
-      (d : ℝ) * ‖overlap u r s i j‖ ^ 2 = 1
-    refine Cert.allFin k (R := fun r u => ∀ s, r ≠ s → ∀ i j, P r s i j u) fun r => ?_
-    refine Cert.allFin k (R := fun s u => r ≠ s → ∀ i j, P r s i j u) fun s => ?_
-    by_cases h : r = s
-    · exact Cert.yes.conv fun _ => by simp [h]
-    · let c := Cert.allFin d (R := fun i u => ∀ j, P r s i j u) (fun i =>
-        Cert.allFin d (R := P r s i) (offDiag r s i))
-      exact c.conv fun _ => by simp [h]
+lemma own_eval (x : Vars d k → ℝ) (a : Fin k) (i j : Fin d) :
+    aeval x (constraint (a,a,i,j)) =
+      ((gram x a a i j).re - (if i = j then 1 else 0))^2 + (gram x a a i j).im^2 := by
+  simp [constraint, real_eval, imag_eval, apply_ite]
 
-def flag (d k : ℕ) : Bool := solve (coords d k) (equations d k).code
+lemma cross_eval (x : Vars d k → ℝ) {a b : Fin k} (hne : a ≠ b) (i j : Fin d) :
+    aeval x (constraint (a,b,i,j)) = ((d : ℝ) * ‖gram x a b i j‖^2 - 1)^2 := by
+  rw [Complex.sq_norm, Complex.normSq_apply]
+  simp [constraint, hne, real_eval, imag_eval, sq]
 
-/- 从此处开始才使用原题中的定义，证明上面的算法计算所求数值。 -/
-theorem entry_bound (A : OpenQuantumProblem13.UMat d) (i j : Fin d) :
-    (A.val i j).re ∈ box ∧ (A.val i j).im ∈ box := by
-  have h : ∑ l, Complex.normSq (A.val l j) = 1 := by
-    apply Complex.ofReal_injective
-    rw [Complex.ofReal_sum, Complex.ofReal_one]
-    have hu := Matrix.ext_iff.mpr (Matrix.mem_unitaryGroup_iff'.mp A.property) j j
-    simpa only [Complex.normSq_eq_conj_mul_self, Matrix.star_eq_conjTranspose,
-      Matrix.mul_apply, Matrix.conjTranspose_apply, Complex.star_def, Matrix.one_apply_eq] using hu
-  have hle : Complex.normSq (A.val i j) ≤ 1 :=
-    (Finset.single_le_sum (f := fun l => Complex.normSq (A.val l j))
-      (fun _ _ => Complex.normSq_nonneg _) (Finset.mem_univ i)).trans_eq h
-  rw [Complex.normSq_apply] at hle
-  simp only [box, mem_Icc]
-  constructor <;> constructor <;> nlinarith [sq_nonneg (A.val i j).re, sq_nonneg (A.val i j).im]
+lemma constraint_nonneg (x : Vars d k → ℝ) (p : Terms d k) : 0 ≤ aeval x (constraint p) := by
+  obtain ⟨a,b,i,j⟩ := p
+  by_cases hab : a = b
+  · subst b; rw [own_eval]; positivity
+  · rw [cross_eval x hab]; positivity
 
-theorem flag_ok (hd : 2 ≤ d) : flag d k = true ↔ OpenQuantumProblem13.HasMUBs d k := by
-  have hd' : (d : ℝ) ≠ 0 := by exact_mod_cast (show d ≠ 0 by omega)
-  rw [flag, solve_ok _ coords_all]
-  constructor
-  · rintro ⟨u,_,h⟩
-    obtain ⟨hu,hm⟩ := ((equations d k).spec u).mp h
-    let B : Fin k → OpenQuantumProblem13.UMat d :=
-      fun r => ⟨block u r, Matrix.mem_unitaryGroup_iff'.mpr (hu r)⟩
-    refine ⟨B,fun {r s} hrs i j => ?_⟩
-    change ‖overlap u r s i j‖ ^ 2 = (d : ℝ)⁻¹
-    exact mul_left_cancel₀ hd' ((hm r s hrs i j).trans (mul_inv_cancel₀ hd').symm)
-  · rintro ⟨B,hB⟩
-    let u : Coord d k → ℝ := fun ⟨r,i,j,b⟩ =>
-      if b then ((B r).val i j).im else ((B r).val i j).re
-    have he (r : Fin k) : block u r = (B r).val := by
-      ext i j
-      rfl
-    refine ⟨u,?_,((equations d k).spec u).mpr ⟨?_,?_⟩⟩
-    · rintro ⟨r,i,j,b⟩
-      cases b
-      · exact (entry_bound (B r) i j).1
-      · exact (entry_bound (B r) i j).2
-    · intro r
-      rw [he]
-      exact Matrix.mem_unitaryGroup_iff'.mp (B r).property
-    · intro r s hrs i j
-      rw [overlap, he, he]
-      change (d : ℝ) * ‖OpenQuantumProblem13.relativeUnitary (B r) (B s) i j‖ ^ 2 = 1
-      rw [hB hrs i j, mul_inv_cancel₀ hd']
+lemma energy_nonneg (x : Vars d k → ℝ) : 0 ≤ aeval x (energy d k) := by
+  rw [energy, map_sum]
+  exact sum_nonneg fun p _ => constraint_nonneg x p
 
-/- 用每组基前 d-1 个列投影与末列投影之差构造左逆。 -/
-open scoped ComplexConjugate
+lemma entry_le (x : Vars d k → ℝ) (a : Fin k) (r i : Fin d) (b : Bool) :
+    x (coord a r i b) ^ 2 ≤ (gram x a a i i).re := by
+  rw [← real_eval]
+  simp only [realSum, map_sum, map_add, map_mul, aeval_X]
+  apply le_trans _ (single_le_sum (a := r) _ (mem_univ r))
+  · cases b <;> nlinarith [sq_nonneg (x (coord a r i false)), sq_nonneg (x (coord a r i true))]
+  · intro j _
+    exact add_nonneg (mul_self_nonneg _) (mul_self_nonneg _)
 
-noncomputable def proj (A : OpenQuantumProblem13.UMat d) (i : Fin d) (z : Fin d × Fin d) :=
-  A.val z.1 i * conj (A.val z.2 i)
+lemma diagonal_le (x : Vars d k → ℝ) (a : Fin k) (i : Fin d) :
+    ((gram x a a i i).re - 1)^2 ≤ aeval x (energy d k) := by
+  rw [energy, map_sum]
+  apply le_trans _ (single_le_sum (f := fun p => aeval x (constraint p))
+    (fun p _ => constraint_nonneg x p) (mem_univ (a,a,i,i)))
+  simp [own_eval]; positivity
 
-theorem proj_sum (A B : OpenQuantumProblem13.UMat d) (i j : Fin d) :
-    (∑ z, proj A i z * conj (proj B j z)) =
-      ((‖OpenQuantumProblem13.relativeUnitary A B i j‖ ^ 2 : ℝ) : ℂ) := by
-  rw [← Complex.normSq_eq_norm_sq, Complex.normSq_eq_conj_mul_self]
-  simp only [OpenQuantumProblem13.relativeUnitary, Matrix.star_eq_conjTranspose,
-    Matrix.mul_apply, Matrix.conjTranspose_apply, Complex.star_def,
-    map_sum, map_mul, RingHomCompTriple.comp_apply,
-    Fintype.sum_mul_sum, Fintype.sum_prod_type, proj]
-  apply Finset.sum_congr rfl
-  intro l _
-  apply Finset.sum_congr rfl
-  intro m _
+lemma interior (x : Vars d k → ℝ) (hx : aeval x (energy d k) < 1) :
+    ∀ v, |x v| < 2 := by
+  rintro ⟨a,r,i,b⟩
+  change |x (coord a r i b)| < 2
+  have h := (diagonal_le x a i).trans_lt hx
+  have h' : (gram x a a i i).re < 2 := by nlinarith
+  exact abs_lt.mpr ⟨by nlinarith [entry_le x a r i b], by nlinarith [entry_le x a r i b]⟩
+
+lemma unit_cube (x : Vars d k → ℝ) (hx : aeval x (energy d k) = 0) :
+    ∀ v, |x v| ≤ 1 := by
+  rintro ⟨a,r,i,b⟩
+  change |x (coord a r i b)| ≤ 1
+  have h := (diagonal_le x a i).trans_eq hx
+  have h' : (gram x a a i i).re = 1 := by nlinarith
+  exact abs_le.mpr ⟨by nlinarith [entry_le x a r i b], by nlinarith [entry_le x a r i b]⟩
+
+lemma vanishing (x : Vars d k → ℝ) :
+    aeval x (energy d k) = 0 ↔ ∀ p : Terms d k, aeval x (constraint p) = 0 := by
+  rw [energy, map_sum, sum_eq_zero_iff_of_nonneg (fun p _ => constraint_nonneg x p)]
   simp
-  ring
 
-theorem rank_bound {n : ℕ} (h : OpenQuantumProblem13.HasMUBs (n+1) k) :
-    k * n ≤ (n+1) * (n+1) := by
-  obtain ⟨B,hB⟩ := h
-  let L : Matrix (Fin k × Fin n) (Fin (n+1) × Fin (n+1)) ℂ :=
-    Matrix.of fun a z => proj (B a.1) a.2.castSucc z - proj (B a.1) (Fin.last n) z
-  let R : Matrix (Fin (n+1) × Fin (n+1)) (Fin k × Fin n) ℂ :=
-    Matrix.of fun z b => conj (proj (B b.1) b.2.castSucc z)
-  have hid : L * R = 1 := by
+lemma own_zero (x : Vars d k → ℝ) (a : Fin k) :
+    (∀ i j, aeval x (constraint (a,a,i,j)) = 0) ↔ gram x a a = 1 := by
+  constructor
+  · intro h
     apply Matrix.ext
-    rintro ⟨r,i⟩ ⟨s,j⟩
-    simp only [Matrix.mul_apply, L, R, Matrix.of_apply, sub_mul,
-      Finset.sum_sub_distrib, proj_sum, Matrix.one_apply]
-    by_cases hrs : r = s
-    · subst s
-      have hu : OpenQuantumProblem13.relativeUnitary (B r) (B r) = 1 :=
-        Matrix.mem_unitaryGroup_iff'.mp (B r).property
-      by_cases hij : i = j <;>
-        simp [hu, (Fin.castSucc_ne_last j).symm, hij]
-    · rw [hB hrs _ _, hB hrs _ _]
-      simp [hrs]
-  have hr := (Matrix.rank_mul_le_left L R).trans L.rank_le_card_width
-  rw [hid, Matrix.rank_one] at hr
-  simpa using hr
+    intro i j
+    apply Complex.ext
+    all_goals
+      have he := h i j
+      rw [own_eval] at he
+      rw [Matrix.one_apply]
+      split_ifs at he ⊢ <;> norm_num
+      all_goals nlinarith [sq_nonneg (gram x a a i j).im, sq_nonneg (gram x a a i j).re,
+        sq_nonneg ((gram x a a i j).re - 1)]
+  · intro h i j
+    rw [own_eval, h, Matrix.one_apply]
+    split <;> norm_num
 
-theorem limit_count (hd : 3 ≤ d) (h : OpenQuantumProblem13.HasMUBs d k) : k ≤ d+1 := by
+lemma cross_zero (hd : 2 ≤ d) (x : Vars d k → ℝ) {a b : Fin k} (hne : a ≠ b) (i j : Fin d) :
+    aeval x (constraint (a,b,i,j)) = 0 ↔ ‖gram x a b i j‖^2 = (d : ℝ)⁻¹ := by
+  have h : (d : ℝ) ≠ 0 := by positivity
+  rw [cross_eval x hne, sq_eq_zero_iff, sub_eq_zero, ← inv_mul_cancel₀ h, mul_comm (d : ℝ)⁻¹,
+    mul_right_inj' h]
+
+lemma raw_surj (B : Fin k → Mat d) : ∃ x : Vars d k → ℝ, raw x = B := by
+  refine ⟨fun v => if (ofLex (ofLex (ofLex v).2).2).2 then
+      (B (ofLex v).1 (ofLex (ofLex v).2).1 (ofLex (ofLex (ofLex v).2).2).1).im
+    else (B (ofLex v).1 (ofLex (ofLex v).2).1 (ofLex (ofLex (ofLex v).2).2).1).re, ?_⟩
+  ext a i j; rfl
+
+theorem family_test (hd : 2 ≤ d) (k : ℕ) :
+    0 < witnesses (energy d k) ↔ OpenQuantumProblem13.HasMUBs d k := by
+  rw [grid_test (energy d k) energy_nonneg interior unit_cube]
+  constructor
+  · rintro ⟨x,hx⟩
+    have h := (vanishing x).mp hx
+    have hu (a : Fin k) : raw x a ∈ Matrix.unitaryGroup (Fin d) ℂ :=
+      Matrix.mem_unitaryGroup_iff'.mpr ((own_zero x a).mp fun i j => h (a,a,i,j))
+    refine ⟨fun a => ⟨raw x a, hu a⟩, ?_⟩
+    exact fun a b hab i j => (cross_zero hd x hab i j).mp (h (a,b,i,j))
+  · rintro ⟨B,hB⟩
+    obtain ⟨x,hx⟩ := raw_surj (fun a => (B a).val)
+    refine ⟨x, (vanishing x).mpr ?_⟩
+    rintro ⟨a,b,i,j⟩
+    by_cases he : a = b
+    · subst b
+      apply (own_zero x a).mpr _ i j
+      rw [gram, hx]
+      exact Matrix.mem_unitaryGroup_iff'.mp (B a).property
+    · apply (cross_zero hd x he i j).mpr
+      rw [gram, hx]
+      exact hB he i j
+
+end MUBFormula
+end
+
+/- A uniform cap from the column projections and the identity. -/
+
+noncomputable section
+namespace MUBFormula
+open Finset
+
+variable {d k : ℕ}
+
+def projector (U : Mat d) (i : Fin d) : Mat d :=
+  U * Matrix.single i i 1 * star U
+
+def diagonalEntry (V : Mat d) (j : Fin d) (P : Mat d) : ℂ :=
+  (star V * P * V) j j
+
+lemma read_projector (V U : Mat d) (j i : Fin d) :
+    diagonalEntry V j (projector U i) = ((‖(star V * U) j i‖^2 : ℝ) : ℂ) := by
+  let A := star V * U
+  have he : star V * projector U i * V = A * Matrix.single i i 1 * star A := by
+    simp [A, projector, Matrix.mul_assoc]
+  have hc (r) : (A * Matrix.single i i (1 : ℂ)) j r = if i = r then A j i else 0 := by
+    simp [Matrix.mul_apply, Matrix.single_apply, ite_and, mul_ite]
+  rw [diagonalEntry, he, Matrix.mul_apply]
+  simp only [hc, ite_mul, zero_mul, sum_ite_eq, mem_univ, if_true]
+  rw [Matrix.star_apply, Complex.star_def, Complex.mul_conj', Complex.ofReal_pow]
+
+def projections (B : Fin k → OpenQuantumProblem13.UMat (d+1)) :
+    Option (Fin k × Fin d) → Mat (d+1)
+  | none => 1
+  | some (a,i) => projector (B a).val i.castSucc
+
+def probe (V : Mat (d+1)) (j : Fin d) (P : Mat (d+1)) : ℂ :=
+  diagonalEntry V j.castSucc P - diagonalEntry V (Fin.last d) P
+
+lemma probe_eval {B : Fin k → OpenQuantumProblem13.UMat (d+1)}
+    (hB : OpenQuantumProblem13.IsMUBFamily B) (a : Fin k) (j : Fin d)
+    (p : Option (Fin k × Fin d)) :
+    probe (B a).val j (projections B p) = if p = some (a,j) then 1 else 0 := by
+  have hu := Matrix.mem_unitaryGroup_iff'.mp (B a).property
+  cases p with
+  | none => simp [probe, diagonalEntry, projections, hu]
+  | some p =>
+    obtain ⟨b,i⟩ := p
+    rw [probe, projections, read_projector, read_projector]
+    by_cases he : a = b
+    · subst b
+      have hn := (Fin.castSucc_ne_last i).symm
+      by_cases hji : j = i
+      · subst i; simp [hu, hn]
+      · have hne : j.castSucc ≠ i.castSucc := (Fin.castSucc_injective _).ne hji
+        simp [hu, hne, hn, Ne.symm hji]
+    · have h (r : Fin (d+1)) : ‖(star (B a).val * (B b).val) r i.castSucc‖^2 =
+          ((d+1 : ℕ) : ℝ)⁻¹ := hB he r i.castSucc
+      simp [h, Ne.symm he]
+
+lemma projections_independent {B : Fin k → OpenQuantumProblem13.UMat (d+1)}
+    (hB : OpenQuantumProblem13.IsMUBFamily B) : LinearIndependent ℂ (projections B) := by
+  rw [Fintype.linearIndependent_iff]
+  intro g hg
+  have hs (a : Fin k) (j : Fin d) : g (some (a,j)) = 0 := by
+    have h : probe (B a).val j (∑ p, g p • projections B p) =
+        ∑ p, g p * probe (B a).val j (projections B p) := by
+      simp only [probe, diagonalEntry, Matrix.mul_sum, Matrix.sum_mul, Matrix.sum_apply,
+        Matrix.mul_smul, Matrix.smul_mul, Matrix.smul_apply, smul_eq_mul, mul_sub, sum_sub_distrib]
+    simp only [probe_eval hB, mul_ite, mul_one, mul_zero, sum_ite_eq', mem_univ, if_true] at h
+    rw [← h, hg]
+    simp [probe, diagonalEntry]
+  rintro (_ | ⟨a,j⟩)
+  · rw [Fintype.sum_option] at hg
+    have hz : ∑ p : Fin k × Fin d, g (some p) • projections B (some p) = 0 := by
+      apply sum_eq_zero
+      rintro ⟨a,j⟩ _
+      rw [hs, zero_smul]
+    rw [hz, add_zero, projections] at hg
+    have := congrArg (fun A : Mat (d+1) => A (Fin.last d) (Fin.last d)) hg
+    simpa using this
+  · exact hs a j
+
+theorem family_bound (hd : 2 ≤ d) (h : OpenQuantumProblem13.HasMUBs d k) : k ≤ d + 1 := by
   cases d with
   | zero => omega
-  | succ n =>
-    have h₁ := rank_bound h
-    by_contra! h₂
-    have h₃ : n + 3 ≤ k := by omega
-    nlinarith [Nat.mul_le_mul_right n h₃]
+  | succ d =>
+    obtain ⟨B,hB⟩ := h
+    have hc := (projections_independent hB).fintype_card_le_finrank
+    simp [Module.finrank_matrix] at hc
+    apply Nat.le_of_mul_le_mul_right (c := d) _ (by omega)
+    nlinarith
 
-theorem restrict_count {m : ℕ} (hm : m ≤ k) (h : OpenQuantumProblem13.HasMUBs d k) :
+end MUBFormula
+end
+
+/- Count the successful tests for k = 1,...,d+1. -/
+
+noncomputable section
+namespace MUBFormula
+open Finset
+
+def passed (d : ℕ) : Finset ℕ :=
+  (range (d+1)).filter fun j => 0 < witnesses (energy d (j+1))
+
+lemma restrict_family {d k m : ℕ} (h : OpenQuantumProblem13.HasMUBs d k) (hm : m ≤ k) :
     OpenQuantumProblem13.HasMUBs d m := by
   obtain ⟨B,hB⟩ := h
-  exact ⟨fun i => B (Fin.castLE hm i), fun {_ _} hne =>
-    hB (fun he => hne (Fin.castLE_injective hm he))⟩
+  refine ⟨fun i => B (Fin.castLE hm i), ?_⟩
+  exact fun _ _ hne => hB fun he => hne (Fin.ext (congrArg (@Fin.val k) he))
 
-/-- 前 n 个整数判定中成立的个数。 -/
-def tally (d : ℕ) : ℕ → ℕ
-  | 0 => 0
-  | n+1 => tally d n + (flag d (n+1)).toNat
+theorem exact_count {d : ℕ} (hd : 2 ≤ d) :
+    OpenQuantumProblem13.IsMaxMUBCount d (passed d).card := by
+  constructor
+  · by_cases hz : (passed d).card = 0
+    · rw [hz]
+      exact ⟨Fin.elim0, fun a => Fin.elim0 a⟩
+    by_contra h
+    have hs : passed d ⊆ range ((passed d).card - 1) := by
+      intro j hj
+      apply mem_range.mpr
+      have hf := (family_test hd (j+1)).mp (mem_filter.mp hj).2
+      by_contra! hle
+      exact h (restrict_family hf (by omega))
+    have := card_le_card hs
+    rw [card_range] at this
+    omega
+  · intro k hk
+    have hu := family_bound hd hk
+    have hs : range k ⊆ passed d := by
+      intro j hj
+      have hj' := mem_range.mp hj
+      exact mem_filter.mpr ⟨mem_range.mpr (by omega),
+        (family_test hd _).mpr (restrict_family hk hj')⟩
+    simpa using card_le_card hs
 
-theorem tally_ok (hd : 2 ≤ d) (n : ℕ) :
-    tally d n ≤ n ∧ OpenQuantumProblem13.HasMUBs d (tally d n) ∧
-      ∀ m ≤ n, OpenQuantumProblem13.HasMUBs d m → m ≤ tally d n := by
-  induction n with
-  | zero => exact ⟨le_rfl,OpenQuantumProblem13.hasMUBs_zero d,fun m hm _ => hm⟩
-  | succ n ih =>
-    obtain ⟨hn,he,hm⟩ := ih
-    cases ht : flag d (n+1) with
-    | false =>
-      simp only [tally, ht, Bool.toNat_false, Nat.add_zero]
-      refine ⟨by omega,he,?_⟩
-      intro m hle h
-      have hne : m ≠ n+1 := by
-        intro h'
-        subst m
-        have := (flag_ok hd).mpr h
-        rw [ht] at this
-        contradiction
-      exact hm m (by omega) h
-    | true =>
-      have h := (flag_ok hd).mp ht
-      have eq : tally d n = n :=
-        Nat.le_antisymm hn (hm n le_rfl (restrict_count (Nat.le_succ _) h))
-      simp only [tally, ht, eq, Bool.toNat_true]
-      exact ⟨le_rfl,h,fun _ hle _ => hle⟩
+end MUBFormula
+end
 
-end MUBCalc
+noncomputable def OMA.answer : ℕ → ℕ := fun d => (MUBFormula.passed d).card
 
-/-- 二维直接取 3。其余维数对 k 从 1 到 d+1 求和，每项是消元产生的
-    闭整数符号公式的真值。该算法只保证有限终止，公式规模可能极大。 -/
-def OMA.answer : ℕ → ℕ := fun d =>
-  if d = 2 then 3 else MUBCalc.tally d (d+1)
-
-theorem OMA.solution : OpenQuantumProblem13.mutuallyUnbiasedBases.answer = OMA.answer → type_of% @OpenQuantumProblem13.mutuallyUnbiasedBases := by
+theorem OMA.solution : OpenQuantumProblem13.mutuallyUnbiasedBases.answer = OMA.answer →
+    type_of% @OpenQuantumProblem13.mutuallyUnbiasedBases := by
   intro h
   rw [h]
   intro d hd
-  by_cases h₂ : d = 2
-  · subst d
-    simpa only [OMA.answer, if_true] using OpenQuantumProblem13.Qubit.qubit_maximal
-  · simp only [OMA.answer, if_neg h₂]
-    obtain ⟨_,he,hm⟩ := MUBCalc.tally_ok hd (d+1)
-    exact ⟨he,fun m h' => hm m (MUBCalc.limit_count (by omega) h') h'⟩
+  exact MUBFormula.exact_count hd
