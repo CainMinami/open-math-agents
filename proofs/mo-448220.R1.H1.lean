@@ -1,687 +1,587 @@
 import OMAReductions.R_mo_448220_R1
 
-/-!
-# Proof of mo-448220.R1.H1
-
-For a two-element group `G = ⟨g⟩` and a field `k` of characteristic `2`, both alternating
-differentials (`norm` and `ρ(g) - 𝟙`) on `Rep.FiniteCyclicGroup.resolution k g hg` act on
-every basis element `single h 1` by `single h 1 + single (g * h) 1`, and all Koszul signs
-are trivial (`ε • x = x`). Hence the Alexander-Whitney formula in degree `n` defines a chain
-map `Δ : P.complex ⟶ P.complex ⊗ P.complex` (whose `D₁` and `D₂` boundary sums cancel pairwise
-in characteristic `2`) that is strictly coassociative by `G`-equivariance and reindexing the
-double sum over triples `a + b + c = n`.
--/
+-- Step mo-448220.R1.H1: hypothesis H1 of reduction mo-448220.R1
+-- Credit: @walterreade
 
 open CategoryTheory MonoidalCategory HomologicalComplex
-open scoped TensorProduct BigOperators
+open scoped TensorProduct BigOperators Classical
 
-namespace OMA.Proof_mo_448220_R1_H1
+namespace Mo448220R1H1
 
-section CharTwoHelpers
+section Char2
 
-private lemma charTwo_add_self {k M : Type*} [Field k] [CharP k 2] [AddCommGroup M] [Module k M]
-    (x : M) : x + x = 0 := by
-  have h2 : (2 : k) = 0 := CharP.cast_eq_zero k 2
-  have h : (2 : k) • x = 0 := by rw [h2, zero_smul]
-  rwa [two_smul] at h
+variable {G k : Type} [CommGroup G] [Field k] [CharP k 2]
 
-private lemma charTwo_neg_eq {k M : Type*} [Field k] [CharP k 2] [AddCommGroup M] [Module k M]
-    (x : M) : -x = x :=
-  (eq_neg_of_add_eq_zero_left (charTwo_add_self (k := k) x)).symm
+private lemma add_self_eq_zero_mod {M : Type*} [AddCommGroup M] [Module k M] (x : M) :
+    x + x = 0 := by
+  have h : ((2 : ℕ) : k) • x = 0 := by rw [CharP.cast_eq_zero k 2, zero_smul]
+  simpa [two_smul] using h
 
-private lemma charTwo_sub_eq_add {k M : Type*} [Field k] [CharP k 2] [AddCommGroup M] [Module k M]
-    (x y : M) : x - y = x + y := by
-  rw [sub_eq_add_neg, charTwo_neg_eq (k := k)]
+private lemma neg_eq_self_mod {M : Type*} [AddCommGroup M] [Module k M] (x : M) :
+    -x = x :=
+  neg_eq_iff_add_eq_zero.mpr (add_self_eq_zero_mod (k := k) x)
 
-private lemma charTwo_units_zsmul {k M : Type*} [Field k] [CharP k 2] [AddCommGroup M] [Module k M]
-    (ε : ℤˣ) (x : M) : ε • x = x := by
-  rcases Int.units_eq_one_or ε with rfl | rfl
-  · exact one_zsmul x
-  · rw [Units.smul_def, Units.val_neg, Units.val_one, neg_one_zsmul, charTwo_neg_eq (k := k)]
+private lemma units_int_smul_eq_mod {M : Type*} [AddCommGroup M] [Module k M]
+    (u : ℤˣ) (x : M) : u • x = x := by
+  rcases Int.units_eq_one_or u with rfl | rfl
+  · simp
+  · simpa using neg_eq_self_mod (k := k) x
 
-end CharTwoHelpers
+private lemma units_int_smul_rep_hom {A B : Rep k G} (u : ℤˣ) (f : A ⟶ B) :
+    u • f = f := by
+  ext x
+  change u • f.hom x = f.hom x
+  exact units_int_smul_eq_mod (k := k) u (f.hom x)
 
-section GroupTwoHelpers
+private lemma tmul_cancel_char2 {M₁ M₂ : Type*} [AddCommGroup M₁] [Module k M₁]
+    [AddCommGroup M₂] [Module k M₂] (a b : M₁) (c d : M₂) :
+    (a + b) ⊗ₜ[k] c + a ⊗ₜ[k] (d + c) = a ⊗ₜ[k] d + b ⊗ₜ[k] c := by
+  rw [TensorProduct.add_tmul, TensorProduct.tmul_add]
+  have hcancel : (a ⊗ₜ[k] c) + (a ⊗ₜ[k] c) = (0 : M₁ ⊗[k] M₂) :=
+    add_self_eq_zero_mod (k := k) _
+  calc
+    (a ⊗ₜ[k] c + b ⊗ₜ[k] c) + (a ⊗ₜ[k] d + a ⊗ₜ[k] c)
+        = (a ⊗ₜ[k] c + a ⊗ₜ[k] c) + (a ⊗ₜ[k] d + b ⊗ₜ[k] c) := by abel
+    _ = a ⊗ₜ[k] d + b ⊗ₜ[k] c := by rw [hcancel, zero_add]
 
-private lemma g_ne_one {G : Type} [CommGroup G] [Fintype G]
-    (hcard : Fintype.card G = 2) (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) : g ≠ 1 := by
-  intro hg1
-  have hnt : Nontrivial G := Fintype.one_lt_card_iff_nontrivial.mp (by omega)
-  obtain ⟨x, hx⟩ := exists_ne (1 : G)
-  obtain ⟨m, hm⟩ := hg x
-  dsimp only at hm
-  rw [hg1, one_zpow] at hm
-  exact hx hm.symm
+private lemma g_ne_one [Fintype G] (hcard : Fintype.card G = 2) (g : G)
+    (hg : ∀ x : G, x ∈ Subgroup.zpowers g) : g ≠ 1 := by
+  intro h1
+  subst h1
+  have hsub : Subsingleton G := by
+    refine ⟨fun a b => ?_⟩
+    have ha := hg a
+    have hb := hg b
+    simp only [Subgroup.zpowers_one_eq_bot, Subgroup.mem_bot] at ha hb
+    rw [ha, hb]
+  have hle : Fintype.card G ≤ 1 := Fintype.card_le_one_iff_subsingleton.mpr hsub
+  omega
 
-private lemma univ_eq_pair {G : Type} [CommGroup G] [Fintype G] [DecidableEq G]
-    (hcard : Fintype.card G = 2) (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) :
+private lemma univ_eq_pair [Fintype G] (hcard : Fintype.card G = 2) (g : G)
+    (hg : ∀ x : G, x ∈ Subgroup.zpowers g) :
     (Finset.univ : Finset G) = {1, g} := by
-  have hne : (1 : G) ≠ g := (g_ne_one hcard g hg).symm
   symm
-  apply Finset.eq_of_subset_of_card_le (Finset.subset_univ _)
-  rw [Finset.card_pair hne, Finset.card_univ, hcard]
+  apply Finset.eq_univ_of_card
+  rw [Finset.card_pair (g_ne_one hcard g hg).symm, hcard]
 
-private lemma leftRegular_rho_single {G k : Type} [Group G] [Field k] (x h : G) :
-    (Rep.leftRegular k G).ρ x (MonoidAlgebra.single h (1 : k)) =
-      MonoidAlgebra.single (x * h) (1 : k) := by
-  change (Representation.leftRegular k G x) (MonoidAlgebra.single h (1 : k)) = _
-  simp [Representation.leftRegular]
+omit [CharP k 2] in
+private lemma tensor_rho_tmul {A B : Rep k G} (x : G) (a : A) (b : B) :
+    (A ⊗ B : Rep k G).ρ x (a ⊗ₜ[k] b) = (A.ρ x a) ⊗ₜ[k] (B.ρ x b) := rfl
 
-private noncomputable def dReg {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) :
-    Rep.leftRegular k G ⟶ Rep.leftRegular k G :=
-  (Rep.FiniteCyclicGroup.resolution k g hg).complex.d (n + 1) n
+omit [CharP k 2] in
+private lemma whiskerRight_hom_tmul {A B C : Rep k G} (f : A ⟶ B) (a : A) (c : C) :
+    (f ▷ C).hom (a ⊗ₜ[k] c) = (f.hom a) ⊗ₜ[k] c := rfl
 
-private lemma dReg_eq {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) :
-    dReg k g hg n =
-      if Even (n + 1) then (Rep.leftRegular k G).norm
-      else Rep.applyAsHom (Rep.leftRegular k G) g - 𝟙 (Rep.leftRegular k G) := by
-  dsimp only [dReg, Rep.FiniteCyclicGroup.resolution, Rep.FiniteCyclicGroup.chainComplexFunctor]
-  rw [HomologicalComplex.alternatingConst_d]
-  exact if_pos rfl
+omit [CharP k 2] in
+private lemma whiskerLeft_hom_tmul {A B C : Rep k G} (f : B ⟶ C) (a : A) (b : B) :
+    (A ◁ f).hom (a ⊗ₜ[k] b) = a ⊗ₜ[k] (f.hom b) := rfl
 
-private lemma dReg_hom_single {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) (h : G) :
-    (dReg k g hg n).hom (MonoidAlgebra.single h (1 : k)) =
-      MonoidAlgebra.single h (1 : k) + MonoidAlgebra.single (g * h) (1 : k) := by
-  classical
-  rw [dReg_eq]
-  by_cases he : Even (n + 1)
-  · rw [if_pos he]
-    change (∑ γ : G, (Rep.leftRegular k G).ρ γ) (MonoidAlgebra.single h (1 : k)) = _
-    rw [LinearMap.sum_apply, univ_eq_pair hcard g hg, Finset.sum_pair (g_ne_one hcard g hg).symm,
-      leftRegular_rho_single, leftRegular_rho_single, one_mul]
-  · rw [if_neg he]
-    change (Rep.leftRegular k G).ρ g (MonoidAlgebra.single h (1 : k)) -
-      MonoidAlgebra.single h (1 : k) = _
-    rw [leftRegular_rho_single, charTwo_sub_eq_add (k := k), add_comm]
+omit [CharP k 2] in
+private lemma associator_hom_tmul {A B C : Rep k G} (a : A) (b : B) (c : C) :
+    (α_ A B C).hom.hom ((a ⊗ₜ[k] b) ⊗ₜ[k] c) = a ⊗ₜ[k] (b ⊗ₜ[k] c) := rfl
 
-end GroupTwoHelpers
+omit [CharP k 2] in
+private lemma ι_comm_rho {P : ChainComplex (Rep k G) ℕ} (a b n : ℕ) (h : a + b = n)
+    (x : G) (v : (P.X a ⊗ P.X b : Rep k G)) :
+    ((P ⊗ P).X n).ρ x ((ιTensorObj P P a b n h).hom v) =
+      (ιTensorObj P P a b n h).hom ((P.X a ⊗ P.X b : Rep k G).ρ x v) :=
+  (LinearMap.congr_fun ((ιTensorObj P P a b n h).hom.isIntertwining' x) v).symm
 
-section Comultiplication
+end Char2
 
-private lemma regular_ext {G k : Type} [Group G] [Field k]
-    {A : Rep k G} {f f' : Rep.leftRegular k G ⟶ A}
-    (h : f.hom (MonoidAlgebra.single 1 1) = f'.hom (MonoidAlgebra.single 1 1)) : f = f' :=
+section Resolution
+
+variable {G k : Type} [CommGroup G] [Fintype G] [Field k] [CharP k 2]
+variable (g : G) (hg : ∀ x : G, x ∈ Subgroup.zpowers g)
+
+private noncomputable def resC : ChainComplex (Rep k G) ℕ :=
+  (Rep.FiniteCyclicGroup.resolution k g hg).complex
+
+private noncomputable def singleAt (n : ℕ) (x : G) : (resC (k := k) g hg).X n :=
+  MonoidAlgebra.single x (1 : k)
+
+omit [CharP k 2] in
+private lemma resC_rho_singleAt (n : ℕ) (x y : G) :
+    ((resC (k := k) g hg).X n).ρ x (singleAt (k := k) g hg n y) =
+      singleAt (k := k) g hg n (x * y) := by
+  change (Rep.leftRegular k G).ρ x (MonoidAlgebra.single y (1 : k)) =
+    MonoidAlgebra.single (x * y) (1 : k)
+  simp [Rep.leftRegular]
+
+omit [CharP k 2] in
+private lemma resC_ext {n : ℕ} {A : Rep k G} {f f' : (resC (k := k) g hg).X n ⟶ A}
+    (h : f.hom (singleAt (k := k) g hg n 1) = f'.hom (singleAt (k := k) g hg n 1)) :
+    f = f' :=
   (Rep.leftRegularHomEquiv A).injective h
 
-private lemma hom_tensor_rho {G k : Type} [Group G] [Field k]
-    {X Y : Rep k G} (γ : G) (x : X) (y : Y) :
-    (X ⊗ Y).ρ γ (x ⊗ₜ[k] y) = (X.ρ γ x) ⊗ₜ[k] (Y.ρ γ y) := rfl
+omit [CharP k 2] in
+private lemma resC_hom_singleAt {n : ℕ} {A : Rep k G}
+    (f : (resC (k := k) g hg).X n ⟶ A) (x : G) :
+    f.hom (singleAt (k := k) g hg n x) = A.ρ x (f.hom (singleAt (k := k) g hg n 1)) := by
+  have h1 : singleAt (k := k) g hg n x =
+      ((resC (k := k) g hg).X n).ρ x (singleAt (k := k) g hg n 1) := by
+    rw [resC_rho_singleAt, mul_one]
+  rw [h1]
+  exact LinearMap.congr_fun (f.hom.isIntertwining' x) (singleAt (k := k) g hg n 1)
 
-private lemma leftRegular_tensor_rho_single {G k : Type} [Group G] [Field k]
-    (γ a b : G) :
-    ((Rep.leftRegular k G) ⊗ (Rep.leftRegular k G)).ρ γ
-      ((MonoidAlgebra.single a (1 : k)) ⊗ₜ[k] (MonoidAlgebra.single b (1 : k))) =
-      (MonoidAlgebra.single (γ * a) (1 : k)) ⊗ₜ[k] (MonoidAlgebra.single (γ * b) (1 : k)) := by
-  rw [hom_tensor_rho, leftRegular_rho_single, leftRegular_rho_single]
+private lemma resC_d_singleAt (hcard : Fintype.card G = 2) (n : ℕ) (x : G) :
+    ((resC (k := k) g hg).d (n + 1) n).hom (singleAt (k := k) g hg (n + 1) x) =
+      singleAt (k := k) g hg n x + singleAt (k := k) g hg n (x * g) := by
+  have h1 : ((resC (k := k) g hg).d (n + 1) n).hom (singleAt (k := k) g hg (n + 1) 1) =
+      singleAt (k := k) g hg n 1 + singleAt (k := k) g hg n g := by
+    let df : Rep.leftRegular k G ⟶ Rep.leftRegular k G :=
+      (Rep.FiniteCyclicGroup.resolution k g hg).complex.d (n + 1) n
+    change df.hom (MonoidAlgebra.single 1 (1 : k)) =
+      MonoidAlgebra.single 1 (1 : k) + MonoidAlgebra.single g (1 : k)
+    have hd_eq : df =
+        if Even (n + 1) then (Rep.leftRegular k G).norm
+        else Rep.applyAsHom (Rep.leftRegular k G) g - 𝟙 (Rep.leftRegular k G) := by
+      dsimp [df, Rep.FiniteCyclicGroup.resolution, Rep.FiniteCyclicGroup.chainComplexFunctor,
+        HomologicalComplex.alternatingConst]
+      have hrel : (ComplexShape.down ℕ).Rel (n + 1) n := rfl
+      rw [if_pos hrel]
+    rw [hd_eq]
+    split_ifs with he
+    · simp only [Rep.norm, Representation.norm]
+      change (∑ y : G, (Rep.leftRegular k G).ρ y) (MonoidAlgebra.single 1 (1 : k)) = _
+      rw [LinearMap.sum_apply, univ_eq_pair hcard g hg,
+        Finset.sum_pair (g_ne_one hcard g hg).symm]
+      simp [Rep.leftRegular]
+      rfl
+    · change (Rep.leftRegular k G).ρ g (MonoidAlgebra.single 1 (1 : k)) -
+          MonoidAlgebra.single 1 (1 : k) = _
+      have hrho : (Rep.leftRegular k G).ρ g (MonoidAlgebra.single 1 (1 : k)) =
+          MonoidAlgebra.single g (1 : k) := by
+        simp [Rep.leftRegular]
+      rw [hrho, sub_eq_add_neg, neg_eq_self_mod (k := k), add_comm]
+      rfl
+  rw [resC_hom_singleAt, h1, map_add, resC_rho_singleAt, resC_rho_singleAt, mul_one]
 
-private lemma rep_hom_map_rho {G k : Type} [Group G] [Field k]
-    {X Y : Rep k G} (f : X ⟶ Y) (γ : G) (x : X) :
-    Y.ρ γ (f.hom x) = f.hom (X.ρ γ x) :=
-  (Rep.hom_comm_apply f γ x).symm
+private noncomputable def delta (n : ℕ) :
+    (resC (k := k) g hg).X n ⟶ (resC (k := k) g hg ⊗ resC (k := k) g hg).X n :=
+  Rep.leftRegularHom _
+    (∑ i : Fin (n + 1),
+      (ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) i (n - i) n
+        (Nat.add_sub_of_le (Nat.le_of_lt_succ i.isLt))).hom
+        (singleAt (k := k) g hg i 1 ⊗ₜ[k] singleAt (k := k) g hg (n - i) (g ^ (i : ℕ))))
 
-private noncomputable def ιReg {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (a b n : ℕ) (h : a + b = n) :
-    Rep.leftRegular k G ⊗ Rep.leftRegular k G ⟶
-      ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        (Rep.FiniteCyclicGroup.resolution k g hg).complex).X n :=
-  ιTensorObj (Rep.FiniteCyclicGroup.resolution k g hg).complex
-    (Rep.FiniteCyclicGroup.resolution k g hg).complex a b n h
-
-private noncomputable def ιReg12 {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (m c n : ℕ) (h : m + c = n) :
-    ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-      (Rep.FiniteCyclicGroup.resolution k g hg).complex).X m ⊗ Rep.leftRegular k G ⟶
-      (((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        (Rep.FiniteCyclicGroup.resolution k g hg).complex) ⊗
-        (Rep.FiniteCyclicGroup.resolution k g hg).complex).X n :=
-  ιTensorObj ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-    (Rep.FiniteCyclicGroup.resolution k g hg).complex)
-    (Rep.FiniteCyclicGroup.resolution k g hg).complex m c n h
-
-private noncomputable def ιReg2 {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (a m n : ℕ) (h : a + m = n) :
-    Rep.leftRegular k G ⊗
-      ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        (Rep.FiniteCyclicGroup.resolution k g hg).complex).X m ⟶
-      ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-          (Rep.FiniteCyclicGroup.resolution k g hg).complex)).X n :=
-  ιTensorObj (Rep.FiniteCyclicGroup.resolution k g hg).complex
-    ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-      (Rep.FiniteCyclicGroup.resolution k g hg).complex) a m n h
-
-private noncomputable def ιReg23 {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (a b c n : ℕ) (h : a + (b + c) = n) :
-    Rep.leftRegular k G ⊗ (Rep.leftRegular k G ⊗ Rep.leftRegular k G) ⟶
-      ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-          (Rep.FiniteCyclicGroup.resolution k g hg).complex)).X n :=
-  (Rep.leftRegular k G ◁ ιReg k g hg b c (b + c) rfl) ≫ ιReg2 k g hg a (b + c) n h
-
-private lemma ιReg_comp_d₁_succ {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g)
-    (r s j : ℕ) (h : (r + 1) + s = j + 1) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ιReg k g hg (r + 1) s (j + 1) h ≫
-      mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j =
-      (dReg k g hg r ▷ Rep.leftRegular k G) ≫ ιReg k g hg r s j (by omega) := by
-  intro P
-  change ιTensorObj P.complex P.complex (r + 1) s (j + 1) h ≫
-      mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j =
-    (P.complex.d (r + 1) r ▷ P.complex.X s) ≫ ιTensorObj P.complex P.complex r s j (by omega)
-  rw [mapBifunctor.ι_D₁]
-  rw [mapBifunctor.d₁_eq P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ)
-    (i₁ := r + 1) (i₁' := r) rfl s j (by change r + s = j; omega)]
-  exact charTwo_units_zsmul (k := k) _ _
-
-private lemma ιReg_comp_d₁_zero {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (j : ℕ) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ιReg k g hg 0 (j + 1) (j + 1) (zero_add (j + 1)) ≫
-      mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j =
-      0 := by
-  intro P
-  change ιTensorObj P.complex P.complex 0 (j + 1) (j + 1) (zero_add (j + 1)) ≫
-      mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j = 0
-  rw [mapBifunctor.ι_D₁]
-  apply mapBifunctor.d₁_eq_zero
+omit [CharP k 2] in
+private lemma delta_apply_one (n : ℕ) :
+    (delta (k := k) g hg n).hom (singleAt (k := k) g hg n 1) =
+      ∑ i : Fin (n + 1),
+        (ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) i (n - i) n
+          (Nat.add_sub_of_le (Nat.le_of_lt_succ i.isLt))).hom
+          (singleAt (k := k) g hg i 1 ⊗ₜ[k] singleAt (k := k) g hg (n - i) (g ^ (i : ℕ))) := by
+  change (Rep.leftRegularHom _ _).hom (MonoidAlgebra.single 1 (1 : k)) = _
   simp
 
-private lemma ιReg_comp_d₂_succ {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g)
-    (r s j : ℕ) (h : r + (s + 1) = j + 1) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ιReg k g hg r (s + 1) (j + 1) h ≫
-      mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j =
-      (Rep.leftRegular k G ◁ dReg k g hg s) ≫ ιReg k g hg r s j (by omega) := by
-  intro P
-  change ιTensorObj P.complex P.complex r (s + 1) (j + 1) h ≫
-      mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j =
-    (P.complex.X r ◁ P.complex.d (s + 1) s) ≫ ιTensorObj P.complex P.complex r s j (by omega)
-  rw [mapBifunctor.ι_D₂]
-  rw [mapBifunctor.d₂_eq P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ)
-    r (i₂ := s + 1) (i₂' := s) rfl j (by change r + s = j; omega)]
-  exact charTwo_units_zsmul (k := k) _ _
+private lemma delta_comm_rhs (hcard : Fintype.card G = 2) (j : ℕ) :
+    ((resC (k := k) g hg).d (j + 1) j ≫ delta (k := k) g hg j).hom
+        (singleAt (k := k) g hg (j + 1) 1) =
+      ∑ p : Fin (j + 1),
+        (ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) p (j - p) j
+          (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt))).hom
+          (singleAt (k := k) g hg p 1 ⊗ₜ[k] singleAt (k := k) g hg (j - p) (g ^ (p : ℕ)) +
+            singleAt (k := k) g hg p g ⊗ₜ[k] singleAt (k := k) g hg (j - p) (g ^ ((p : ℕ) + 1))) := by
+  let c := resC (k := k) g hg
+  change (delta (k := k) g hg j).hom ((c.d (j + 1) j).hom (singleAt (k := k) g hg (j + 1) 1)) = _
+  rw [resC_d_singleAt g hg hcard, one_mul, map_add, resC_hom_singleAt (x := g), delta_apply_one,
+    map_sum, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun p _ => ?_
+  rw [ι_comm_rho, tensor_rho_tmul, resC_rho_singleAt, resC_rho_singleAt, mul_one, ← pow_succ',
+    ← map_add]
 
-private lemma ιReg_comp_d₂_zero {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (j : ℕ) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ιReg k g hg (j + 1) 0 (j + 1) (add_zero (j + 1)) ≫
-      mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j =
-      0 := by
-  intro P
-  change ιTensorObj P.complex P.complex (j + 1) 0 (j + 1) (add_zero (j + 1)) ≫
-      mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j = 0
-  rw [mapBifunctor.ι_D₂]
-  apply mapBifunctor.d₂_eq_zero
-  simp
+private lemma d1_apply_singleAt (hcard : Fintype.card G = 2) (p b j : ℕ) (hsum : p + b = j)
+    (x y : G) :
+    (mapBifunctor.d₁ (resC (k := k) g hg) (resC (k := k) g hg)
+      (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (p + 1) b j).hom
+      (singleAt (k := k) g hg (p + 1) x ⊗ₜ[k] singleAt (k := k) g hg b y) =
+    (ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) p b j hsum).hom
+      ((singleAt (k := k) g hg p x + singleAt (k := k) g hg p (x * g)) ⊗ₜ[k]
+        singleAt (k := k) g hg b y) := by
+  let c := resC (k := k) g hg
+  have hrel : (ComplexShape.down ℕ).Rel (p + 1) p := rfl
+  have hd1 := mapBifunctor.d₁_eq c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ)
+    hrel b j hsum
+  rw [hd1, units_int_smul_rep_hom]
+  change (ιTensorObj c c p b j hsum).hom
+    (((c.d (p + 1) p) ▷ c.X b).hom (singleAt (k := k) g hg (p + 1) x ⊗ₜ[k] singleAt (k := k) g hg b y)) = _
+  rw [whiskerRight_hom_tmul, resC_d_singleAt g hg hcard]
 
-private lemma ιReg_associator_hom {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g)
-    (a b c n : ℕ) (h1 : a + b + c = n) (h2 : a + (b + c) = n) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    (ιReg k g hg a b (a + b) rfl ▷ Rep.leftRegular k G) ≫
-      ιReg12 k g hg (a + b) c n h1 ≫
-      ((α_ P.complex P.complex P.complex).hom.f n) =
-      (α_ (Rep.leftRegular k G) (Rep.leftRegular k G) (Rep.leftRegular k G)).hom ≫
-      ιReg23 k g hg a b c n h2 := by
-  intro P
+private lemma d2_apply_singleAt (hcard : Fintype.card G = 2) (p b j : ℕ) (hsum : p + b = j)
+    (x y : G) :
+    (mapBifunctor.d₂ (resC (k := k) g hg) (resC (k := k) g hg)
+      (curriedTensor (Rep k G)) (ComplexShape.down ℕ) p (b + 1) j).hom
+      (singleAt (k := k) g hg p x ⊗ₜ[k] singleAt (k := k) g hg (b + 1) y) =
+    (ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) p b j hsum).hom
+      (singleAt (k := k) g hg p x ⊗ₜ[k]
+        (singleAt (k := k) g hg b y + singleAt (k := k) g hg b (y * g))) := by
+  let c := resC (k := k) g hg
+  have hrel : (ComplexShape.down ℕ).Rel (b + 1) b := rfl
+  have hd2 := mapBifunctor.d₂_eq c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ)
+    p hrel j hsum
+  rw [hd2, units_int_smul_rep_hom]
+  change (ιTensorObj c c p b j hsum).hom
+    ((c.X p ◁ c.d (b + 1) b).hom (singleAt (k := k) g hg p x ⊗ₜ[k] singleAt (k := k) g hg (b + 1) y)) = _
+  rw [whiskerLeft_hom_tmul, resC_d_singleAt g hg hcard]
+
+private lemma delta_comm_lhs (hcard : Fintype.card G = 2) (j : ℕ) :
+    (delta (k := k) g hg (j + 1) ≫ (resC (k := k) g hg ⊗ resC (k := k) g hg).d (j + 1) j).hom
+        (singleAt (k := k) g hg (j + 1) 1) =
+      ∑ p : Fin (j + 1),
+        (ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) p (j - p) j
+          (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt))).hom
+          (singleAt (k := k) g hg p 1 ⊗ₜ[k] singleAt (k := k) g hg (j - p) (g ^ (p : ℕ)) +
+            singleAt (k := k) g hg p g ⊗ₜ[k] singleAt (k := k) g hg (j - p) (g ^ ((p : ℕ) + 1))) := by
+  let c := resC (k := k) g hg
+  change ((c ⊗ c).d (j + 1) j).hom
+      ((delta (k := k) g hg (j + 1)).hom (singleAt (k := k) g hg (j + 1) 1)) = _
+  rw [delta_apply_one, map_sum]
+  have hterm : ∀ i : Fin (j + 2),
+      ((c ⊗ c).d (j + 1) j).hom
+        ((ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) i (j + 1 - i) (j + 1)
+          (Nat.add_sub_of_le (Nat.le_of_lt_succ i.isLt))).hom
+          (singleAt (k := k) g hg i 1 ⊗ₜ[k] singleAt (k := k) g hg (j + 1 - i) (g ^ (i : ℕ)))) =
+      (mapBifunctor.d₁ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) i (j + 1 - i) j).hom
+        (singleAt (k := k) g hg i 1 ⊗ₜ[k] singleAt (k := k) g hg (j + 1 - i) (g ^ (i : ℕ))) +
+      (mapBifunctor.d₂ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) i (j + 1 - i) j).hom
+        (singleAt (k := k) g hg i 1 ⊗ₜ[k] singleAt (k := k) g hg (j + 1 - i) (g ^ (i : ℕ))) := by
+    intro i
+    have hcomp : ιTensorObj c c i (j + 1 - i) (j + 1)
+          (Nat.add_sub_of_le (Nat.le_of_lt_succ i.isLt)) ≫ (c ⊗ c).d (j + 1) j =
+        mapBifunctor.d₁ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) i (j + 1 - i) j +
+        mapBifunctor.d₂ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) i (j + 1 - i) j := by
+      change ιMapBifunctor c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) _ _ _ _ ≫
+        (mapBifunctor c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ)).d (j + 1) j = _
+      rw [mapBifunctor.d_eq, Preadditive.comp_add, mapBifunctor.ι_D₁, mapBifunctor.ι_D₂]
+    exact congrArg (fun f : (c.X i ⊗ c.X (j + 1 - i) : Rep k G) ⟶ (c ⊗ c).X j =>
+      f.hom (singleAt (k := k) g hg i 1 ⊗ₜ[k] singleAt (k := k) g hg (j + 1 - i) (g ^ (i : ℕ)))) hcomp
+  rw [Finset.sum_congr rfl fun i _ => hterm i]
+  rw [Finset.sum_add_distrib]
+  have hS1 : (∑ i : Fin (j + 2),
+      (mapBifunctor.d₁ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) i (j + 1 - i) j).hom
+        (singleAt (k := k) g hg i 1 ⊗ₜ[k] singleAt (k := k) g hg (j + 1 - i) (g ^ (i : ℕ)))) =
+      ∑ p : Fin (j + 1),
+        (ιTensorObj c c p (j - p) j (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt))).hom
+          ((singleAt (k := k) g hg p 1 + singleAt (k := k) g hg p g) ⊗ₜ[k]
+            singleAt (k := k) g hg (j - p) (g ^ ((p : ℕ) + 1))) := by
+    rw [Fin.sum_univ_succ]
+    have h0 : (mapBifunctor.d₁ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ)
+        (0 : ℕ) (j + 1 - 0) j) = 0 := by
+      apply mapBifunctor.d₁_eq_zero
+      intro h
+      change _ + 1 = 0 at h
+      omega
+    rw [Fin.val_zero, h0]
+    change (0 : (c ⊗ c).X j) + _ = _
+    rw [zero_add]
+    refine Finset.sum_congr rfl fun p _ => ?_
+    have haux : ∀ b, b = j - p.val →
+        (mapBifunctor.d₁ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (p.val + 1) b j).hom
+          (singleAt (k := k) g hg (p.val + 1) 1 ⊗ₜ[k] singleAt (k := k) g hg b (g ^ (p.val + 1))) =
+        (ιTensorObj c c p (j - p) j (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt))).hom
+          ((singleAt (k := k) g hg p 1 + singleAt (k := k) g hg p g) ⊗ₜ[k]
+            singleAt (k := k) g hg (j - p) (g ^ ((p : ℕ) + 1))) := by
+      rintro _ rfl
+      simpa [one_mul] using d1_apply_singleAt (k := k) g hg hcard p.val (j - p.val) j
+        (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt)) 1 (g ^ (p.val + 1))
+    rw [Fin.val_succ]
+    exact haux (j + 1 - (p.val + 1)) (by omega)
+  have hS2 : (∑ i : Fin (j + 2),
+      (mapBifunctor.d₂ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) i (j + 1 - i) j).hom
+        (singleAt (k := k) g hg i 1 ⊗ₜ[k] singleAt (k := k) g hg (j + 1 - i) (g ^ (i : ℕ)))) =
+      ∑ p : Fin (j + 1),
+        (ιTensorObj c c p (j - p) j (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt))).hom
+          (singleAt (k := k) g hg p 1 ⊗ₜ[k]
+            (singleAt (k := k) g hg (j - p) (g ^ (p : ℕ)) +
+              singleAt (k := k) g hg (j - p) (g ^ ((p : ℕ) + 1)))) := by
+    rw [Fin.sum_univ_castSucc]
+    have hlast : (mapBifunctor.d₂ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ)
+        (j + 1) (j + 1 - (j + 1)) j) = 0 := by
+      rw [Nat.sub_self]
+      apply mapBifunctor.d₂_eq_zero
+      intro h
+      change _ + 1 = 0 at h
+      omega
+    rw [Fin.val_last, hlast]
+    change _ + (0 : (c ⊗ c).X j) = _
+    rw [add_zero]
+    refine Finset.sum_congr rfl fun p _ => ?_
+    have haux : ∀ b, b = (j - p.val) + 1 →
+        (mapBifunctor.d₂ c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) p.val b j).hom
+          (singleAt (k := k) g hg p.val 1 ⊗ₜ[k] singleAt (k := k) g hg b (g ^ p.val)) =
+        (ιTensorObj c c p (j - p) j (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt))).hom
+          (singleAt (k := k) g hg p 1 ⊗ₜ[k]
+            (singleAt (k := k) g hg (j - p) (g ^ (p : ℕ)) +
+              singleAt (k := k) g hg (j - p) (g ^ ((p : ℕ) + 1)))) := by
+      rintro _ rfl
+      simpa [pow_succ] using d2_apply_singleAt (k := k) g hg hcard p.val (j - p.val) j
+        (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt)) 1 (g ^ p.val)
+    rw [Fin.val_castSucc]
+    exact haux (j + 1 - p.val) (by omega)
+  rw [hS1, hS2, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun p _ => ?_
+  rw [← map_add]
+  exact congrArg (ιTensorObj c c p (j - p) j (Nat.add_sub_of_le (Nat.le_of_lt_succ p.isLt))).hom
+    (tmul_cancel_char2 (k := k)
+      (singleAt (k := k) g hg p 1)
+      (singleAt (k := k) g hg p g)
+      (singleAt (k := k) g hg (j - p) (g ^ ((p : ℕ) + 1)))
+      (singleAt (k := k) g hg (j - p) (g ^ (p : ℕ))))
+
+private noncomputable def Delta (hcard : Fintype.card G = 2) :
+    resC (k := k) g hg ⟶ resC (k := k) g hg ⊗ resC (k := k) g hg where
+  f := delta (k := k) g hg
+  comm' := by
+    rintro i j rfl
+    apply resC_ext
+    exact (delta_comm_lhs (k := k) g hg hcard j).trans (delta_comm_rhs (k := k) g hg hcard j).symm
+
+private noncomputable def ι23 (a b d n : ℕ) (h : a + (b + d) = n) :
+    ((resC (k := k) g hg).X a ⊗ ((resC (k := k) g hg).X b ⊗ (resC (k := k) g hg).X d : Rep k G) :
+      Rep k G) ⟶
+      (resC (k := k) g hg ⊗ (resC (k := k) g hg ⊗ resC (k := k) g hg)).X n :=
+  ((resC (k := k) g hg).X a ◁
+      ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) b d (b + d) rfl) ≫
+    ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg ⊗ resC (k := k) g hg) a (b + d) n h
+
+private lemma ιTensorObj_whiskerRight_Delta (hcard : Fintype.card G = 2) (r n : ℕ) (hr : r ≤ n) :
+    ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) r (n - r) n (Nat.add_sub_of_le hr) ≫
+      (Delta (k := k) g hg hcard ▷ resC (k := k) g hg).f n =
+    ((Delta (k := k) g hg hcard).f r ▷ (resC (k := k) g hg).X (n - r)) ≫
+      ιTensorObj (resC (k := k) g hg ⊗ resC (k := k) g hg) (resC (k := k) g hg) r (n - r) n
+        (Nat.add_sub_of_le hr) := by
+  let c := resC (k := k) g hg
+  let Δ := Delta (k := k) g hg hcard
+  have hm := HomologicalComplex.ι_mapBifunctorMap (f₁ := Δ) (f₂ := 𝟙 c)
+    (F := curriedTensor (Rep k G)) (c := ComplexShape.down ℕ) r (n - r) n (Nat.add_sub_of_le hr)
+  change ιMapBifunctor c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) r (n - r) n _ ≫
+    (mapBifunctorMap Δ (𝟙 c) (curriedTensor (Rep k G)) (ComplexShape.down ℕ)).f n = _
+  rw [hm]
+  simp only [HomologicalComplex.id_f, curriedTensor_obj_map, whiskerLeft_id]
+  rfl
+
+private lemma ιTensorObj_whiskerLeft_Delta (hcard : Fintype.card G = 2) (a n : ℕ) (ha : a ≤ n) :
+    ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) a (n - a) n (Nat.add_sub_of_le ha) ≫
+      (resC (k := k) g hg ◁ Delta (k := k) g hg hcard).f n =
+    ((resC (k := k) g hg).X a ◁ (Delta (k := k) g hg hcard).f (n - a)) ≫
+      ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg ⊗ resC (k := k) g hg) a (n - a) n
+        (Nat.add_sub_of_le ha) := by
+  let c := resC (k := k) g hg
+  let Δ := Delta (k := k) g hg hcard
+  have hm := HomologicalComplex.ι_mapBifunctorMap (f₁ := 𝟙 c) (f₂ := Δ)
+    (F := curriedTensor (Rep k G)) (c := ComplexShape.down ℕ) a (n - a) n (Nat.add_sub_of_le ha)
+  change ιMapBifunctor c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) a (n - a) n _ ≫
+    (mapBifunctorMap (𝟙 c) Δ (curriedTensor (Rep k G)) (ComplexShape.down ℕ)).f n = _
+  rw [hm]
+  simp only [HomologicalComplex.id_f, curriedTensor_map_app, id_whiskerRight]
+  rfl
+
+omit [CharP k 2] in
+private lemma ιTensorObj_associator_hom (a b d r n : ℕ)
+    (hab : a + b = r) (hrd : r + d = n) (hsum : a + (b + d) = n) :
+    ((ιTensorObj (resC (k := k) g hg) (resC (k := k) g hg) a b r hab ▷
+        (resC (k := k) g hg).X d) ≫
+      ιTensorObj (resC (k := k) g hg ⊗ resC (k := k) g hg) (resC (k := k) g hg) r d n hrd) ≫
+      (α_ (resC (k := k) g hg) (resC (k := k) g hg) (resC (k := k) g hg)).hom.f n =
+    (α_ ((resC (k := k) g hg).X a) ((resC (k := k) g hg).X b) ((resC (k := k) g hg).X d)).hom ≫
+      ι23 (k := k) g hg a b d n hsum := by
+  let c := resC (k := k) g hg
   have h12 := mapBifunctor₁₂.ι_eq (curriedTensor (Rep k G)) (curriedTensor (Rep k G))
-    P.complex P.complex P.complex (ComplexShape.down ℕ) (ComplexShape.down ℕ)
-    a b c (a + b) n rfl h1
+    c c c (ComplexShape.down ℕ) (ComplexShape.down ℕ) a b d r n hab hrd
   have h23 := mapBifunctor₂₃.ι_eq (curriedTensor (Rep k G)) (curriedTensor (Rep k G))
-    P.complex P.complex P.complex (ComplexShape.down ℕ) (ComplexShape.down ℕ) (ComplexShape.down ℕ)
-    a b c (b + c) n rfl h2
-  have hassoc := ι_mapBifunctorAssociatorX_hom (curriedAssociatorNatIso (Rep k G))
-    P.complex P.complex P.complex (ComplexShape.down ℕ) (ComplexShape.down ℕ) (ComplexShape.down ℕ)
-    a b c n h1
-  have hcomb := (congrArg (· ≫ (mapBifunctorAssociatorX (curriedAssociatorNatIso (Rep k G))
-    P.complex P.complex P.complex (ComplexShape.down ℕ) (ComplexShape.down ℕ)
-    (ComplexShape.down ℕ) n).hom) h12.symm).trans
-    (hassoc.trans (congrArg ((((curriedAssociatorNatIso (Rep k G)).hom.app (P.complex.X a)).app
-      (P.complex.X b)).app (P.complex.X c) ≫ ·) h23))
-  exact (Category.assoc _ _ _).symm.trans hcomb
-
-private lemma ιReg_congr {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) {a₁ a₂ b₁ b₂ n : ℕ}
-    (ha : a₁ = a₂) (hb : b₁ = b₂) (h₁ : a₁ + b₁ = n) (h₂ : a₂ + b₂ = n) :
-    ιReg k g hg a₁ b₁ n h₁ = ιReg k g hg a₂ b₂ n h₂ := by
-  subst ha
-  subst hb
+    c c c (ComplexShape.down ℕ) (ComplexShape.down ℕ) (ComplexShape.down ℕ)
+    a b d (b + d) n rfl (by change a + (b + d) = n; exact hsum)
+  have hassoc := HomologicalComplex.ι_mapBifunctorAssociatorX_hom
+    (curriedAssociatorNatIso (Rep k G)) c c c
+    (ComplexShape.down ℕ) (ComplexShape.down ℕ) (ComplexShape.down ℕ)
+    a b d n (by change a + b + d = n; omega)
+  change (((curriedTensor (Rep k G)).map
+      (ιMapBifunctor c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) a b r hab)).app (c.X d) ≫
+      ιMapBifunctor (mapBifunctor c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ)) c
+        (curriedTensor (Rep k G)) (ComplexShape.down ℕ) r d n hrd) ≫
+    (mapBifunctorAssociatorX (curriedAssociatorNatIso (Rep k G)) c c c
+      (ComplexShape.down ℕ) (ComplexShape.down ℕ) (ComplexShape.down ℕ) n).hom =
+    (((curriedAssociatorNatIso (Rep k G)).hom.app (c.X a)).app (c.X b)).app (c.X d) ≫
+    (((curriedTensor (Rep k G)).obj (c.X a)).map
+      (ιMapBifunctor c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ) b d (b + d) rfl) ≫
+      ιMapBifunctor c (mapBifunctor c c (curriedTensor (Rep k G)) (ComplexShape.down ℕ))
+        (curriedTensor (Rep k G)) (ComplexShape.down ℕ) a (b + d) n hsum)
+  rw [← h12, hassoc, h23]
   rfl
 
-private lemma ιReg12_assoc_apply {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g)
-    (a b m c n : ℕ) (hm : a + b = m) (h1 : m + c = n) (h2 : a + (b + c) = n)
-    (x y z : MonoidAlgebra k G) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ((α_ P.complex P.complex P.complex).hom.f n).hom
-      ((ιReg12 k g hg m c n h1).hom (((ιReg k g hg a b m hm).hom (x ⊗ₜ[k] y)) ⊗ₜ[k] z)) =
-      (ιReg23 k g hg a b c n h2).hom (x ⊗ₜ[k] (y ⊗ₜ[k] z)) := by
-  subst hm
-  intro P
-  change ((ιReg k g hg a b (a + b) rfl ▷ Rep.leftRegular k G) ≫
-    ιReg12 k g hg (a + b) c n h1 ≫ (α_ P.complex P.complex P.complex).hom.f n).hom
-    ((x ⊗ₜ[k] y) ⊗ₜ[k] z) = _
-  rw [ιReg_associator_hom k g hg a b c n h1 h2]
-  rfl
-
-private lemma ιReg2_apply_ιReg {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g)
-    (a b c m n : ℕ) (hm : b + c = m) (h1 : a + m = n) (h2 : a + (b + c) = n)
-    (x y z : MonoidAlgebra k G) :
-    (ιReg2 k g hg a m n h1).hom (x ⊗ₜ[k] ((ιReg k g hg b c m hm).hom (y ⊗ₜ[k] z))) =
-      (ιReg23 k g hg a b c n h2).hom (x ⊗ₜ[k] (y ⊗ₜ[k] z)) := by
-  subst hm
-  rfl
-
-private noncomputable def awGen {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) :
-    ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-      (Rep.FiniteCyclicGroup.resolution k g hg).complex).X n :=
-  ∑ i : Fin (n + 1),
-    (ιReg k g hg i (n - i) n (Nat.add_sub_of_le (Nat.le_of_lt_succ i.isLt))).hom
-      ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-        (MonoidAlgebra.single (g ^ (i : ℕ)) (1 : k)))
-
-private noncomputable def awMap {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) :
-    Rep.leftRegular k G ⟶
-      ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        (Rep.FiniteCyclicGroup.resolution k g hg).complex).X n :=
-  Rep.leftRegularHom _ (awGen k g hg n)
-
-private lemma awMap_single {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) (γ : G) :
-    (awMap k g hg n).hom (MonoidAlgebra.single γ (1 : k)) =
-      (((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        (Rep.FiniteCyclicGroup.resolution k g hg).complex).X n).ρ γ (awGen k g hg n) := by
-  rw [awMap, Rep.leftRegularHom_hom_single, one_smul]
-
-private lemma awMap_one {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) :
-    (awMap k g hg n).hom (MonoidAlgebra.single 1 (1 : k)) = awGen k g hg n := by
-  rw [awMap_single, map_one]
-  rfl
-
-private lemma awMap_comm_rhs {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (j : ℕ) :
-    (dReg k g hg j ≫ awMap k g hg j).hom (MonoidAlgebra.single 1 (1 : k)) =
-      ∑ r : Fin (j + 1),
-        ((ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ (r : ℕ)) (1 : k))) +
-         (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single g (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k)))) := by
-  change (awMap k g hg j).hom ((dReg k g hg j).hom (MonoidAlgebra.single 1 (1 : k))) = _
-  rw [dReg_hom_single k hcard g hg j 1, mul_one, map_add, awMap_one, awMap_single]
-  dsimp only [awGen]
-  rw [map_sum, ← Finset.sum_add_distrib]
-  apply Finset.sum_congr rfl
-  intro r _
-  congr 1
-  rw [rep_hom_map_rho]
-  congr 1
-  rw [leftRegular_tensor_rho_single, mul_one, pow_succ']
-
-private lemma awMap_comm_d1 {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (j : ℕ) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    (awMap k g hg (j + 1) ≫
-      mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G))
-        (ComplexShape.down ℕ) (j + 1) j).hom (MonoidAlgebra.single 1 (1 : k)) =
-      ∑ r : Fin (j + 1),
-        ((ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k))) +
-         (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single g (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k)))) := by
-  intro P
-  change (mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G))
-    (ComplexShape.down ℕ) (j + 1) j).hom
-    ((awMap k g hg (j + 1)).hom (MonoidAlgebra.single 1 (1 : k))) = _
-  rw [awMap_one]
-  dsimp only [awGen]
-  rw [map_sum, Fin.sum_univ_succ]
-  simp only [Fin.val_zero, Fin.val_succ]
-  have h0 : (mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G))
-      (ComplexShape.down ℕ) (j + 1) j).hom
-      ((ιReg k g hg 0 (j + 1 - 0) (j + 1) (by omega)).hom
-        ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k] (MonoidAlgebra.single (g ^ 0) (1 : k)))) = 0 := by
-    change (ιReg k g hg 0 (j + 1) (j + 1) (zero_add (j + 1)) ≫
-      mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G))
-        (ComplexShape.down ℕ) (j + 1) j).hom _ = 0
-    rw [ιReg_comp_d₁_zero]
-    simp
-  rw [h0, zero_add]
-  apply Finset.sum_congr rfl
-  intro r _
-  have hcomp := ιReg_comp_d₁_succ k g hg r.val (j - r.val) j (by omega)
-  have hstep : (mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G))
-      (ComplexShape.down ℕ) (j + 1) j).hom
-      ((ιReg k g hg (r.val + 1) (j + 1 - (r.val + 1)) (j + 1) (by omega)).hom
-        ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-          (MonoidAlgebra.single (g ^ (r.val + 1)) (1 : k)))) =
-      (ιReg k g hg r.val (j - r.val) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-        (((dReg k g hg r.val).hom (MonoidAlgebra.single 1 (1 : k))) ⊗ₜ[k]
-          (MonoidAlgebra.single (g ^ (r.val + 1)) (1 : k))) := by
-    rw [ιReg_congr k g hg rfl (Nat.succ_sub_succ j r.val) _ (by omega)]
-    change (ιReg k g hg (r.val + 1) (j - r.val) (j + 1) (by omega) ≫
-      mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G))
-        (ComplexShape.down ℕ) (j + 1) j).hom _ = _
-    rw [hcomp]
-    rfl
-  rw [hstep, dReg_hom_single k hcard g hg r.val 1, mul_one, TensorProduct.add_tmul, map_add]
-
-private lemma awMap_comm_d2 {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (j : ℕ) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    (awMap k g hg (j + 1) ≫
-      mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G))
-        (ComplexShape.down ℕ) (j + 1) j).hom (MonoidAlgebra.single 1 (1 : k)) =
-      ∑ r : Fin (j + 1),
-        ((ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ (r : ℕ)) (1 : k))) +
-         (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k)))) := by
-  intro P
-  change (mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G))
-    (ComplexShape.down ℕ) (j + 1) j).hom
-    ((awMap k g hg (j + 1)).hom (MonoidAlgebra.single 1 (1 : k))) = _
-  rw [awMap_one]
-  dsimp only [awGen]
-  rw [map_sum, Fin.sum_univ_castSucc]
-  simp only [Fin.val_last, Fin.val_castSucc]
-  have hlast : (mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G))
-      (ComplexShape.down ℕ) (j + 1) j).hom
-      ((ιReg k g hg (j + 1) (j + 1 - (j + 1)) (j + 1) (by omega)).hom
-        ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-          (MonoidAlgebra.single (g ^ (j + 1)) (1 : k)))) = 0 := by
-    rw [ιReg_congr k g hg rfl (Nat.sub_self (j + 1)) _ (add_zero (j + 1))]
-    change (ιReg k g hg (j + 1) 0 (j + 1) (add_zero (j + 1)) ≫
-      mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G))
-        (ComplexShape.down ℕ) (j + 1) j).hom _ = 0
-    rw [ιReg_comp_d₂_zero]
-    simp
-  rw [hlast, add_zero]
-  apply Finset.sum_congr rfl
-  intro r _
-  have hsub : j + 1 - r.val = (j - r.val) + 1 := by omega
-  have hcomp := ιReg_comp_d₂_succ k g hg r.val (j - r.val) j (by omega)
-  have hstep : (mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G))
-      (ComplexShape.down ℕ) (j + 1) j).hom
-      ((ιReg k g hg r.val (j + 1 - r.val) (j + 1) (by omega)).hom
-        ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-          (MonoidAlgebra.single (g ^ r.val) (1 : k)))) =
-      (ιReg k g hg r.val (j - r.val) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-        ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-          ((dReg k g hg (j - r.val)).hom (MonoidAlgebra.single (g ^ r.val) (1 : k)))) := by
-    rw [ιReg_congr k g hg rfl hsub _ (by omega)]
-    change (ιReg k g hg r.val ((j - r.val) + 1) (j + 1) (by omega) ≫
-      mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G))
-        (ComplexShape.down ℕ) (j + 1) j).hom _ = _
-    rw [hcomp]
-    rfl
-  rw [hstep, dReg_hom_single k hcard g hg (j - r.val) (g ^ r.val), pow_succ',
-    TensorProduct.tmul_add, map_add]
-
-private lemma awMap_comm {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (i j : ℕ) (hij : (ComplexShape.down ℕ).Rel i j) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    (awMap k g hg i : P.complex.X i ⟶ (P.complex ⊗ P.complex).X i) ≫
-      (P.complex ⊗ P.complex).d i j =
-      P.complex.d i j ≫ (awMap k g hg j : P.complex.X j ⟶ (P.complex ⊗ P.complex).X j) := by
-  intro P
-  change j + 1 = i at hij
-  subst hij
-  change awMap k g hg (j + 1) ≫ (P.complex ⊗ P.complex).d (j + 1) j = dReg k g hg j ≫ awMap k g hg j
-  apply regular_ext
-  have hd_eq : (P.complex ⊗ P.complex).d (j + 1) j =
-      mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j +
-      mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G)) (ComplexShape.down ℕ) (j + 1) j :=
-    mapBifunctor.d_eq _ _ _ _ _ _
-  have hLHS : (awMap k g hg (j + 1) ≫ (P.complex ⊗ P.complex).d (j + 1) j).hom
-      (MonoidAlgebra.single 1 (1 : k)) =
-      ∑ r : Fin (j + 1),
-        ((ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ (r : ℕ)) (1 : k))) +
-         (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single g (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k)))) := by
-    rw [hd_eq, Preadditive.comp_add]
-    change ((awMap k g hg (j + 1) ≫ mapBifunctor.D₁ P.complex P.complex (curriedTensor (Rep k G))
-        (ComplexShape.down ℕ) (j + 1) j).hom (MonoidAlgebra.single 1 (1 : k))) +
-      ((awMap k g hg (j + 1) ≫ mapBifunctor.D₂ P.complex P.complex (curriedTensor (Rep k G))
-        (ComplexShape.down ℕ) (j + 1) j).hom (MonoidAlgebra.single 1 (1 : k))) = _
-    rw [awMap_comm_d1 k hcard g hg j, awMap_comm_d2 k hcard g hg j, ← Finset.sum_add_distrib]
-    apply Finset.sum_congr rfl
-    intro r _
-    have hcancel :
-        (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k))) +
-        (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-            ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-              (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k))) = 0 :=
-      charTwo_add_self (k := k) _
-    calc
-      _ = (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-              ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-                (MonoidAlgebra.single (g ^ (r : ℕ)) (1 : k))) +
-          (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-              ((MonoidAlgebra.single g (1 : k)) ⊗ₜ[k]
-                (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k))) +
-          ((ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-              ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-                (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k))) +
-           (ιReg k g hg r (j - r) j (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt))).hom
-              ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-                (MonoidAlgebra.single (g ^ ((r : ℕ) + 1)) (1 : k)))) := by abel
-      _ = _ := by rw [hcancel, add_zero]
-  exact hLHS.trans (awMap_comm_rhs k hcard g hg j).symm
-
-private noncomputable def awHom {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) :
-    (Rep.FiniteCyclicGroup.resolution k g hg).complex ⟶
-      (Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        (Rep.FiniteCyclicGroup.resolution k g hg).complex where
-  f := awMap k g hg
-  comm' i j hij := awMap_comm k hcard g hg i j hij
-
-private noncomputable def coassocTerm {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n a b c : ℕ) (h : a + (b + c) = n) :
-    ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-      ((Rep.FiniteCyclicGroup.resolution k g hg).complex ⊗
-        (Rep.FiniteCyclicGroup.resolution k g hg).complex)).X n :=
-  (ιReg23 k g hg a b c n h).hom
-    ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-      ((MonoidAlgebra.single (g ^ a) (1 : k)) ⊗ₜ[k]
-        (MonoidAlgebra.single (g ^ (a + b)) (1 : k))))
-
-private lemma coassocTerm_congr {G : Type} (k : Type) [CommGroup G] [Fintype G] [Field k]
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n a b c₁ c₂ : ℕ)
-    (hc : c₁ = c₂) (h₁ : a + (b + c₁) = n) (h₂ : a + (b + c₂) = n) :
-    coassocTerm k g hg n a b c₁ h₁ = coassocTerm k g hg n a b c₂ h₂ := by
-  subst hc
-  rfl
-
-private lemma ιReg_comp_whiskerRight {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (a b n : ℕ) (h : a + b = n) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ιReg k g hg a b n h ≫ (awHom k hcard g hg ▷ P.complex).f n =
-      (awMap k g hg a ▷ Rep.leftRegular k G) ≫ ιReg12 k g hg a b n h := by
-  intro P
-  have h0 := ι_mapBifunctorMap (awHom k hcard g hg) (𝟙 P.complex) (curriedTensor (Rep k G))
-    (ComplexShape.down ℕ) a b n h
-  rw [HomologicalComplex.id_f, CategoryTheory.Functor.map_id, Category.id_comp] at h0
-  exact h0
-
-private lemma ιReg_comp_whiskerLeft {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (a b n : ℕ) (h : a + b = n) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ιReg k g hg a b n h ≫ (P.complex ◁ awHom k hcard g hg).f n =
-      (Rep.leftRegular k G ◁ awMap k g hg b) ≫ ιReg2 k g hg a b n h := by
-  intro P
-  have h0 := ι_mapBifunctorMap (𝟙 P.complex) (awHom k hcard g hg) (curriedTensor (Rep k G))
-    (ComplexShape.down ℕ) a b n h
-  rw [HomologicalComplex.id_f, CategoryTheory.Functor.map_id, NatTrans.id_app, Category.id_comp] at h0
-  exact h0
-
-private lemma awHom_coassoc_lhs {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ((α_ P.complex P.complex P.complex).hom.f n).hom
-      (((awHom k hcard g hg ▷ P.complex).f n).hom
-        ((awMap k g hg n).hom (MonoidAlgebra.single 1 (1 : k)))) =
-      ∑ m : Fin (n + 1), ∑ a : Fin (m.val + 1),
-        coassocTerm k g hg n a.val (m.val - a.val) (n - m.val) (by omega) := by
-  intro P
-  rw [awMap_one]
-  dsimp only [awGen]
-  rw [map_sum, map_sum]
-  apply Finset.sum_congr rfl
-  intro m _
-  have hwh := ιReg_comp_whiskerRight k hcard g hg m.val (n - m.val) n
-    (Nat.add_sub_of_le (Nat.le_of_lt_succ m.isLt))
-  have hstep1 : ((awHom k hcard g hg ▷ P.complex).f n).hom
-      ((ιReg k g hg m.val (n - m.val) n (Nat.add_sub_of_le (Nat.le_of_lt_succ m.isLt))).hom
-        ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-          (MonoidAlgebra.single (g ^ m.val) (1 : k)))) =
-      (ιReg12 k g hg m.val (n - m.val) n
-        (Nat.add_sub_of_le (Nat.le_of_lt_succ m.isLt))).hom
-        ((awGen k g hg m.val) ⊗ₜ[k] (MonoidAlgebra.single (g ^ m.val) (1 : k))) := by
-    change (ιReg k g hg m.val (n - m.val) n (Nat.add_sub_of_le (Nat.le_of_lt_succ m.isLt)) ≫
-      (awHom k hcard g hg ▷ P.complex).f n).hom _ = _
-    rw [hwh]
-    change (ιReg12 k g hg m.val (n - m.val) n _).hom
-      (((awMap k g hg m.val).hom (MonoidAlgebra.single 1 (1 : k))) ⊗ₜ[k]
-        (MonoidAlgebra.single (g ^ m.val) (1 : k))) = _
-    rw [awMap_one]
-  rw [hstep1]
-  dsimp only [awGen]
-  rw [TensorProduct.sum_tmul, map_sum, map_sum]
-  apply Finset.sum_congr rfl
-  intro a _
-  have hma : a.val + (m.val - a.val) = m.val := Nat.add_sub_of_le (Nat.le_of_lt_succ a.isLt)
-  rw [ιReg12_assoc_apply k g hg a.val (m.val - a.val) m.val (n - m.val) n hma _ (by omega)]
-  dsimp only [coassocTerm]
-  rw [hma]
-
-private lemma awHom_coassoc_rhs {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) (n : ℕ) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    ((P.complex ◁ awHom k hcard g hg).f n).hom
-      ((awMap k g hg n).hom (MonoidAlgebra.single 1 (1 : k))) =
-      ∑ a : Fin (n + 1), ∑ b : Fin (n - a.val + 1),
-        coassocTerm k g hg n a.val b.val (n - a.val - b.val) (by omega) := by
-  intro P
-  rw [awMap_one]
-  dsimp only [awGen]
-  rw [map_sum]
-  apply Finset.sum_congr rfl
-  intro a _
-  have hwh := ιReg_comp_whiskerLeft k hcard g hg a.val (n - a.val) n
+private lemma Delta_coassoc_LHS (hcard : Fintype.card G = 2) (n : ℕ) :
+    ((Delta (k := k) g hg hcard ≫
+        Delta (k := k) g hg hcard ▷ resC (k := k) g hg ≫
+        (α_ (resC (k := k) g hg) (resC (k := k) g hg) (resC (k := k) g hg)).hom).f n).hom
+      (singleAt (k := k) g hg n 1) =
+    ∑ r : Fin (n + 1), ∑ a : Fin (r.val + 1),
+      (ι23 (k := k) g hg a.val (r.val - a.val) (n - r.val) n (by omega)).hom
+        (singleAt (k := k) g hg a.val 1 ⊗ₜ[k]
+          (singleAt (k := k) g hg (r.val - a.val) (g ^ a.val) ⊗ₜ[k]
+            singleAt (k := k) g hg (n - r.val) (g ^ r.val))) := by
+  let c := resC (k := k) g hg
+  let Δ := Delta (k := k) g hg hcard
+  change ((α_ c c c).hom.f n).hom (((Δ ▷ c).f n).hom ((Δ.f n).hom (singleAt (k := k) g hg n 1))) = _
+  rw [show (Δ.f n).hom (singleAt (k := k) g hg n 1) =
+      (delta (k := k) g hg n).hom (singleAt (k := k) g hg n 1) from rfl,
+    delta_apply_one, map_sum, map_sum]
+  refine Finset.sum_congr rfl fun r _ => ?_
+  have hstep1 := ιTensorObj_whiskerRight_Delta (k := k) g hg hcard r.val n (Nat.le_of_lt_succ r.isLt)
+  have h1 := congrArg (fun f : (c.X r.val ⊗ c.X (n - r.val) : Rep k G) ⟶ ((c ⊗ c) ⊗ c).X n =>
+    f.hom (singleAt (k := k) g hg r.val 1 ⊗ₜ[k] singleAt (k := k) g hg (n - r.val) (g ^ r.val))) hstep1
+  change ((Δ ▷ c).f n).hom
+      ((ιTensorObj c c r.val (n - r.val) n _).hom
+        (singleAt (k := k) g hg r.val 1 ⊗ₜ[k] singleAt (k := k) g hg (n - r.val) (g ^ r.val))) =
+    (ιTensorObj (c ⊗ c) c r.val (n - r.val) n _).hom
+      ((Δ.f r.val ▷ c.X (n - r.val)).hom
+        (singleAt (k := k) g hg r.val 1 ⊗ₜ[k] singleAt (k := k) g hg (n - r.val) (g ^ r.val))) at h1
+  rw [h1, whiskerRight_hom_tmul,
+    show (Δ.f r.val).hom (singleAt (k := k) g hg r.val 1) =
+      (delta (k := k) g hg r.val).hom (singleAt (k := k) g hg r.val 1) from rfl,
+    delta_apply_one, TensorProduct.sum_tmul, map_sum, map_sum]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  have hα := ιTensorObj_associator_hom (k := k) g hg a.val (r.val - a.val) (n - r.val) r.val n
     (Nat.add_sub_of_le (Nat.le_of_lt_succ a.isLt))
-  have hstep1 : ((P.complex ◁ awHom k hcard g hg).f n).hom
-      ((ιReg k g hg a.val (n - a.val) n (Nat.add_sub_of_le (Nat.le_of_lt_succ a.isLt))).hom
-        ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-          (MonoidAlgebra.single (g ^ a.val) (1 : k)))) =
-      (ιReg2 k g hg a.val (n - a.val) n
-        (Nat.add_sub_of_le (Nat.le_of_lt_succ a.isLt))).hom
-        ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
-          ((awMap k g hg (n - a.val)).hom (MonoidAlgebra.single (g ^ a.val) (1 : k)))) := by
-    change (ιReg k g hg a.val (n - a.val) n (Nat.add_sub_of_le (Nat.le_of_lt_succ a.isLt)) ≫
-      (P.complex ◁ awHom k hcard g hg).f n).hom _ = _
-    rw [hwh]
-    rfl
-  have hga : (awMap k g hg (n - a.val)).hom (MonoidAlgebra.single (g ^ a.val) (1 : k)) =
-      ∑ b : Fin (n - a.val + 1),
-        (ιReg k g hg b.val (n - a.val - b.val) (n - a.val)
-          (Nat.add_sub_of_le (Nat.le_of_lt_succ b.isLt))).hom
-          ((MonoidAlgebra.single (g ^ a.val) (1 : k)) ⊗ₜ[k]
-            (MonoidAlgebra.single (g ^ (a.val + b.val)) (1 : k))) := by
-    rw [awMap_single]
-    dsimp only [awGen]
-    rw [map_sum]
-    apply Finset.sum_congr rfl
-    intro b _
-    rw [rep_hom_map_rho]
-    congr 1
-    rw [leftRegular_tensor_rho_single, mul_one, ← pow_add]
-  rw [hstep1, hga, TensorProduct.tmul_sum, map_sum]
-  apply Finset.sum_congr rfl
-  intro b _
-  have hnb : b.val + (n - a.val - b.val) = n - a.val := Nat.add_sub_of_le (Nat.le_of_lt_succ b.isLt)
-  exact ιReg2_apply_ιReg k g hg a.val b.val (n - a.val - b.val) (n - a.val) n hnb _ (by omega) _ _ _
+    (Nat.add_sub_of_le (Nat.le_of_lt_succ r.isLt)) (by omega)
+  have h2 := congrArg (fun f : ((c.X a.val ⊗ c.X (r.val - a.val) : Rep k G) ⊗ c.X (n - r.val) : Rep k G) ⟶
+      (c ⊗ (c ⊗ c)).X n =>
+    f.hom ((singleAt (k := k) g hg a.val 1 ⊗ₜ[k]
+        singleAt (k := k) g hg (r.val - a.val) (g ^ a.val)) ⊗ₜ[k]
+      singleAt (k := k) g hg (n - r.val) (g ^ r.val))) hα
+  change ((α_ c c c).hom.f n).hom
+      ((ιTensorObj (c ⊗ c) c r.val (n - r.val) n _).hom
+        (((ιTensorObj c c a.val (r.val - a.val) r.val _).hom
+          (singleAt (k := k) g hg a.val 1 ⊗ₜ[k] singleAt (k := k) g hg (r.val - a.val) (g ^ a.val))) ⊗ₜ[k]
+          singleAt (k := k) g hg (n - r.val) (g ^ r.val))) =
+    (ι23 (k := k) g hg a.val (r.val - a.val) (n - r.val) n _).hom
+      (singleAt (k := k) g hg a.val 1 ⊗ₜ[k]
+        (singleAt (k := k) g hg (r.val - a.val) (g ^ a.val) ⊗ₜ[k]
+          singleAt (k := k) g hg (n - r.val) (g ^ r.val)))
+  exact h2
 
-private lemma awHom_coassoc {G : Type} (k : Type) [CommGroup G] [Fintype G]
-    [Field k] [CharP k 2] (hcard : Fintype.card G = 2)
-    (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g) :
-    let P := Rep.FiniteCyclicGroup.resolution k g hg
-    let Δ := awHom k hcard g hg
-    Δ ≫ Δ ▷ P.complex ≫ (α_ P.complex P.complex P.complex).hom = Δ ≫ P.complex ◁ Δ := by
-  intro P Δ
+private lemma Delta_coassoc_RHS (hcard : Fintype.card G = 2) (n : ℕ) :
+    ((Delta (k := k) g hg hcard ≫
+        resC (k := k) g hg ◁ Delta (k := k) g hg hcard).f n).hom
+      (singleAt (k := k) g hg n 1) =
+    ∑ a : Fin (n + 1), ∑ b : Fin (n - a.val + 1),
+      (ι23 (k := k) g hg a.val b.val (n - a.val - b.val) n (by omega)).hom
+        (singleAt (k := k) g hg a.val 1 ⊗ₜ[k]
+          (singleAt (k := k) g hg b.val (g ^ a.val) ⊗ₜ[k]
+            singleAt (k := k) g hg (n - a.val - b.val) (g ^ (a.val + b.val)))) := by
+  let c := resC (k := k) g hg
+  let Δ := Delta (k := k) g hg hcard
+  change ((c ◁ Δ).f n).hom ((Δ.f n).hom (singleAt (k := k) g hg n 1)) = _
+  rw [show (Δ.f n).hom (singleAt (k := k) g hg n 1) =
+      (delta (k := k) g hg n).hom (singleAt (k := k) g hg n 1) from rfl,
+    delta_apply_one, map_sum]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  have hstep1 := ιTensorObj_whiskerLeft_Delta (k := k) g hg hcard a.val n (Nat.le_of_lt_succ a.isLt)
+  have h1 := congrArg (fun f : (c.X a.val ⊗ c.X (n - a.val) : Rep k G) ⟶ (c ⊗ (c ⊗ c)).X n =>
+    f.hom (singleAt (k := k) g hg a.val 1 ⊗ₜ[k] singleAt (k := k) g hg (n - a.val) (g ^ a.val))) hstep1
+  change ((c ◁ Δ).f n).hom
+      ((ιTensorObj c c a.val (n - a.val) n _).hom
+        (singleAt (k := k) g hg a.val 1 ⊗ₜ[k] singleAt (k := k) g hg (n - a.val) (g ^ a.val))) =
+    (ιTensorObj c (c ⊗ c) a.val (n - a.val) n _).hom
+      ((c.X a.val ◁ Δ.f (n - a.val)).hom
+        (singleAt (k := k) g hg a.val 1 ⊗ₜ[k] singleAt (k := k) g hg (n - a.val) (g ^ a.val))) at h1
+  rw [h1, whiskerLeft_hom_tmul]
+  have hΔa : (Δ.f (n - a.val)).hom (singleAt (k := k) g hg (n - a.val) (g ^ a.val)) =
+      ∑ b : Fin (n - a.val + 1),
+        (ιTensorObj c c b.val (n - a.val - b.val) (n - a.val)
+          (Nat.add_sub_of_le (Nat.le_of_lt_succ b.isLt))).hom
+          (singleAt (k := k) g hg b.val (g ^ a.val) ⊗ₜ[k]
+            singleAt (k := k) g hg (n - a.val - b.val) (g ^ (a.val + b.val))) := by
+    rw [resC_hom_singleAt,
+      show (Δ.f (n - a.val)).hom (singleAt (k := k) g hg (n - a.val) 1) =
+        (delta (k := k) g hg (n - a.val)).hom (singleAt (k := k) g hg (n - a.val) 1) from rfl,
+      delta_apply_one, map_sum]
+    refine Finset.sum_congr rfl fun b _ => ?_
+    rw [ι_comm_rho, tensor_rho_tmul, resC_rho_singleAt, resC_rho_singleAt, mul_one, ← pow_add]
+  rw [hΔa, TensorProduct.tmul_sum, map_sum]
+  refine Finset.sum_congr rfl fun b _ => ?_
+  have heq : b.val + (n - a.val - b.val) = n - a.val := Nat.add_sub_of_le (Nat.le_of_lt_succ b.isLt)
+  have hι_aux : ∀ m (hm : m = b.val + (n - a.val - b.val)) (h1 : b.val + (n - a.val - b.val) = m)
+      (h2 : a.val + m = n) (h3 : a.val + (b.val + (n - a.val - b.val)) = n),
+      (c.X a.val ◁ ιTensorObj c c b.val (n - a.val - b.val) m h1) ≫
+        ιTensorObj c (c ⊗ c) a.val m n h2 =
+      ι23 (k := k) g hg a.val b.val (n - a.val - b.val) n h3 := by
+    rintro _ rfl _ _ _
+    rfl
+  have hι := hι_aux (n - a.val) heq.symm heq (Nat.add_sub_of_le (Nat.le_of_lt_succ a.isLt)) (by omega)
+  have h2 := congrArg (fun f : (c.X a.val ⊗ (c.X b.val ⊗ c.X (n - a.val - b.val) : Rep k G) : Rep k G) ⟶
+      (c ⊗ (c ⊗ c)).X n =>
+    f.hom (singleAt (k := k) g hg a.val 1 ⊗ₜ[k]
+      (singleAt (k := k) g hg b.val (g ^ a.val) ⊗ₜ[k]
+        singleAt (k := k) g hg (n - a.val - b.val) (g ^ (a.val + b.val))))) hι
+  exact h2
+
+private lemma Delta_coassoc (hcard : Fintype.card G = 2) :
+    Delta (k := k) g hg hcard ≫
+      Delta (k := k) g hg hcard ▷ resC (k := k) g hg ≫
+      (α_ (resC (k := k) g hg) (resC (k := k) g hg) (resC (k := k) g hg)).hom =
+    Delta (k := k) g hg hcard ≫
+      resC (k := k) g hg ◁ Delta (k := k) g hg hcard := by
   apply HomologicalComplex.hom_ext
   intro n
-  change ((Δ ≫ Δ ▷ P.complex ≫ (α_ P.complex P.complex P.complex).hom).f n :
-      Rep.leftRegular k G ⟶ _) =
-    ((Δ ≫ P.complex ◁ Δ).f n : Rep.leftRegular k G ⟶ _)
-  apply regular_ext
-  have hbij :
-      (∑ m : Fin (n + 1), ∑ a : Fin (m.val + 1),
-        coassocTerm k g hg n a.val (m.val - a.val) (n - m.val) (by omega)) =
-      ∑ a : Fin (n + 1), ∑ b : Fin (n - a.val + 1),
-        coassocTerm k g hg n a.val b.val (n - a.val - b.val) (by omega) := by
-    rw [Finset.sum_sigma', Finset.sum_sigma']
-    refine Finset.sum_bij
-      (fun (x : Σ m : Fin (n + 1), Fin (m.val + 1)) _ =>
-        (⟨⟨x.2.val, by have := x.1.isLt; have := x.2.isLt; omega⟩,
-          ⟨x.1.val - x.2.val, by dsimp only; have := x.1.isLt; have := x.2.isLt; omega⟩⟩ :
-          Σ a : Fin (n + 1), Fin (n - a.val + 1)))
-      (fun _ _ => Finset.mem_univ _)
-      ?_ ?_ ?_
-    · rintro ⟨m₁, a₁⟩ _ ⟨m₂, a₂⟩ _ heq
-      have ha : a₁.val = a₂.val := congrArg (fun p => p.1.val) heq
-      have hb : m₁.val - a₁.val = m₂.val - a₂.val := congrArg (fun p => p.2.val) heq
-      have hm : m₁ = m₂ := Fin.ext (by have := a₁.isLt; have := a₂.isLt; omega)
-      subst hm
+  apply resC_ext
+  rw [Delta_coassoc_LHS, Delta_coassoc_RHS, Finset.sum_sigma', Finset.sum_sigma']
+  refine Finset.sum_bij
+    (fun (p : Σ r : Fin (n + 1), Fin (r.val + 1)) _ =>
+      (⟨⟨p.2.val, by omega⟩, ⟨p.1.val - p.2.val, by dsimp only; omega⟩⟩ :
+        Σ a : Fin (n + 1), Fin (n - a.val + 1)))
+    (fun _ _ => Finset.mem_univ _)
+    (fun p₁ _ p₂ _ heq => by
+      have ha : p₁.2.val = p₂.2.val := congrArg (fun q => q.1.val) heq
+      have hb : p₁.1.val - p₁.2.val = p₂.1.val - p₂.2.val := congrArg (fun q => q.2.val) heq
+      have hr : p₁.1.val = p₂.1.val := by omega
+      cases p₁ with | mk r₁ a₁ =>
+      cases p₂ with | mk r₂ a₂ =>
+      have hr' : r₁ = r₂ := Fin.ext hr
+      subst hr'
       have ha' : a₁ = a₂ := Fin.ext ha
       subst ha'
-      rfl
-    · rintro ⟨a, b⟩ _
-      refine ⟨⟨⟨a.val + b.val, by have := a.isLt; have := b.isLt; omega⟩,
-        ⟨a.val, by dsimp only; omega⟩⟩, Finset.mem_univ _, ?_⟩
-      apply Sigma.ext
-      · exact Fin.ext rfl
-      · exact heq_of_eq (Fin.ext (by dsimp only; omega))
-    · rintro ⟨m, a⟩ _
-      exact coassocTerm_congr k g hg n a.val (m.val - a.val) _ _
-        (by dsimp only; have := m.isLt; have := a.isLt; omega) _ _
-  exact (awHom_coassoc_lhs k hcard g hg n).trans (hbij.trans (awHom_coassoc_rhs k hcard g hg n).symm)
+      rfl)
+    (fun q _ => ⟨⟨⟨q.1.val + q.2.val, by omega⟩, ⟨q.1.val, by dsimp only; omega⟩⟩, Finset.mem_univ _, by
+      ext
+      · rfl
+      · simp⟩)
+    (fun p _ => by
+      have haux : ∀ (d' r' : ℕ) (hd : d' = n - p.1.val) (hr : r' = p.1.val)
+          (hsum1 : p.2.val + ((p.1.val - p.2.val) + (n - p.1.val)) = n)
+          (hsum2 : p.2.val + ((p.1.val - p.2.val) + d') = n),
+          (ι23 (k := k) g hg p.2.val (p.1.val - p.2.val) (n - p.1.val) n hsum1).hom
+            (singleAt (k := k) g hg p.2.val 1 ⊗ₜ[k]
+              (singleAt (k := k) g hg (p.1.val - p.2.val) (g ^ p.2.val) ⊗ₜ[k]
+                singleAt (k := k) g hg (n - p.1.val) (g ^ p.1.val))) =
+          (ι23 (k := k) g hg p.2.val (p.1.val - p.2.val) d' n hsum2).hom
+            (singleAt (k := k) g hg p.2.val 1 ⊗ₜ[k]
+              (singleAt (k := k) g hg (p.1.val - p.2.val) (g ^ p.2.val) ⊗ₜ[k]
+                singleAt (k := k) g hg d' (g ^ r'))) := by
+        rintro _ _ rfl rfl _ _
+        rfl
+      exact haux (n - p.2.val - (p.1.val - p.2.val)) (p.2.val + (p.1.val - p.2.val))
+        (by omega) (by omega) _ _)
 
-end Comultiplication
+end Resolution
 
-end OMA.Proof_mo_448220_R1_H1
-
-theorem OMA.solution : OMA.R_mo_448220_R1.H1 := by
+theorem proof_H1 :
+    ∀ (G k : Type) [CommGroup G] [Fintype G] [Field k] [CharP k 2],
+      Fintype.card G = 2 → ∀ (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g),
+      let P := Rep.FiniteCyclicGroup.resolution k g hg
+      ∃ Δ : P.complex ⟶ P.complex ⊗ P.complex,
+        (∀ n : ℕ, Δ.f n = Rep.leftRegularHom _
+          (∑ i : Fin (n + 1),
+            (ιTensorObj P.complex P.complex i (n - i) n
+              (Nat.add_sub_of_le (Nat.le_of_lt_succ i.isLt))).hom
+              ((MonoidAlgebra.single 1 (1 : k)) ⊗ₜ[k]
+                (MonoidAlgebra.single (g ^ (i : ℕ)) (1 : k))))) ∧
+        Δ ≫ Δ ▷ P.complex ≫ (α_ P.complex P.complex P.complex).hom =
+          Δ ≫ P.complex ◁ Δ := by
   intro G k _ _ _ _ hcard g hg
-  exact ⟨OMA.Proof_mo_448220_R1_H1.awHom k hcard g hg, fun _ => rfl,
-    OMA.Proof_mo_448220_R1_H1.awHom_coassoc k hcard g hg⟩
+  exact ⟨Delta (k := k) g hg hcard, fun _ => rfl, Delta_coassoc (k := k) g hg hcard⟩
+
+end Mo448220R1H1
+
+theorem OMA.solution : OMA.R_mo_448220_R1.H1 :=
+  Mo448220R1H1.proof_H1
