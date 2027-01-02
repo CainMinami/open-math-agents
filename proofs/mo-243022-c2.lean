@@ -1,5 +1,6 @@
 import OMAStatements.S_mo_243022_c2
 
+section
 open OMA.S_mo_243022_c2
 
 namespace CycloidWords
@@ -17,6 +18,11 @@ def col : List X → X → X
 def act : List X → List X → List X
   | [], v => v
   | x :: u, v => act u (row p x v)
+
+theorem act_nil (l : List X) : act p l [] = [] := by
+  induction l with
+  | nil => rfl
+  | cons x l ih => exact ih
 
 theorem act_append (u v w : List X) :
     act p (u ++ v) w = act p v (act p u w) := by
@@ -39,14 +45,8 @@ theorem row_append (x : X) (v w : List X) :
 theorem act_split (u v w : List X) :
     act p u (v ++ w) = act p u v ++ act p (act p v u) w := by
   induction u generalizing v w with
-  | nil =>
-    have hn (l : List X) : act p l [] = [] := by
-      induction l with
-      | nil => rfl
-      | cons x l ih => exact ih
-    simp only [act, hn]
-  | cons x u ih =>
-    simp only [act, row_append, ih, act_cons]
+  | nil => simp only [act, act_nil]
+  | cons x u ih => simp only [act, row_append, ih, act_cons]
 
 theorem row_pair (hc : Cycloid p) (v : List X) (x y : X) :
     row p (p x y) (row p x v) = row p (p y x) (row p y v) := by
@@ -56,163 +56,78 @@ theorem row_pair (hc : Cycloid p) (v : List X) (x y : X) :
     simp only [row]
     rw [hc x y z, hc x z y, hc y z x, ih (p z x) (p z y)]
 
-inductive Step : List X → List X → Prop
-  | swap (x y : X) (w : List X) :
-      Step (x :: p x y :: w) (y :: p y x :: w)
-  | cons (a : X) {u v : List X} : Step u v → Step (a :: u) (a :: v)
+inductive R : FreeMonoid X → FreeMonoid X → Prop
+  | swap (x y : X) : R (.ofList [x, p x y]) (.ofList [y, p y x])
 
-def Rel := Relation.EqvGen (Step p)
-
-theorem liftRel {u v : List X} (h : Rel p u v) (a : X) :
-    Rel p (a :: u) (a :: v) := by
-  induction h with
-  | rel _ _ r => exact .rel _ _ (.cons a r)
-  | refl => exact .refl _
-  | symm _ _ _ ih => exact .symm _ _ ih
-  | trans _ _ _ _ _ h₁ h₂ => exact .trans _ _ _ h₁ h₂
-
-theorem append_left {u v : List X} (h : Rel p u v) (w : List X) :
-    Rel p (w ++ u) (w ++ v) := by
-  induction w with
-  | nil => exact h
-  | cons a w ih => exact liftRel p ih a
-
-theorem append_right {u v : List X} (h : Rel p u v) (w : List X) :
-    Rel p (u ++ w) (v ++ w) := by
-  induction h with
-  | rel u v r =>
-    apply Relation.EqvGen.rel
-    induction r with
-    | swap x y t => exact .swap x y (t ++ w)
-    | cons a _ ih => exact .cons a ih
-  | refl => exact .refl _
-  | symm _ _ _ ih => exact .symm _ _ ih
-  | trans _ _ _ _ _ h₁ h₂ => exact .trans _ _ _ h₁ h₂
-
-theorem row_step (hc : Cycloid p) {u v : List X} (h : Step p u v) (a : X) :
-    Step p (row p a u) (row p a v) := by
-  induction h generalizing a with
-  | swap x y w =>
-    simp only [row]
-    rw [hc x a y, hc y a x, hc x y a]
-    exact .swap _ _ _
-  | cons b _ ih => exact .cons _ (ih _)
-
-theorem act_left (hc : Cycloid p) {u v : List X} (h : Rel p u v) (w : List X) :
+theorem act_left (hc : Cycloid p) {u v : FreeMonoid X} (h : ConGen.Rel (R p) u v) (w : List X) :
     act p u w = act p v w := by
   induction h generalizing w with
-  | rel u v r =>
-    induction r generalizing w with
-    | swap x y t => simp only [act, row_pair p hc w x y]
-    | cons a _ ih => exact ih _
+  | of _ _ r => cases r; exact row_pair p hc w _ _
   | refl => rfl
-  | symm _ _ _ ih => exact (ih _).symm
-  | trans _ _ _ _ _ h₁ h₂ => exact (h₁ _).trans (h₂ _)
+  | symm _ ih => exact (ih _).symm
+  | trans _ _ h₁ h₂ => exact (h₁ _).trans (h₂ _)
+  | mul _ _ h₁ h₂ =>
+    exact (act_append p ..).trans ((congrArg _ (h₁ _)).trans ((h₂ _).trans (act_append p ..).symm))
 
-theorem act_right (hc : Cycloid p) {u v : List X} (h : Rel p u v) (w : List X) :
-    Rel p (act p w u) (act p w v) := by
+theorem act_right (hc : Cycloid p) {u v : List X} (h : ConGen.Rel (R p) u v) (w : List X) :
+    ConGen.Rel (R p) (act p w u) (act p w v) := by
   induction h generalizing w with
-  | rel u v r =>
-    induction w generalizing u v with
-    | nil => exact .rel _ _ r
-    | cons a w ih => exact ih _ _ (row_step p hc r a)
+  | of _ _ r =>
+    obtain ⟨x, y⟩ := r
+    induction w generalizing x y with
+    | nil => exact .of _ _ ⟨x, y⟩
+    | cons a w ih =>
+      change ConGen.Rel (R p) (act p w (row p a [x, p x y])) (act p w (row p a [y, p y x]))
+      simp only [row, hc x a y, hc y a x]
+      exact ih _ _
   | refl => exact .refl _
-  | symm _ _ _ ih => exact .symm _ _ (ih _)
-  | trans _ _ _ _ _ h₁ h₂ => exact .trans _ _ _ (h₁ _) (h₂ _)
-
-theorem single_cross (x : X) (v : List X) :
-    Rel p (x :: row p x v) (v ++ [col p v x]) := by
-  induction v generalizing x with
-  | nil => exact .refl _
-  | cons y v ih =>
-    exact .trans _ _ _ (.rel _ _ (.swap x y _)) (liftRel p (ih (p y x)) y)
+  | symm _ ih => exact .symm (ih _)
+  | trans _ _ h₁ h₂ => exact .trans (h₁ _) (h₂ _)
+  | @mul a b c d h _ h₁ h₂ =>
+    change ConGen.Rel (R p) (act p w (a ++ c)) (act p w (b ++ d))
+    rw [act_split, act_split, act_left p hc h]
+    exact .mul (h₁ w) (h₂ _)
 
 theorem cross (u v : List X) :
-    Rel p (u ++ act p u v) (v ++ act p v u) := by
+    ConGen.Rel (R p) (u ++ act p u v) (v ++ act p v u) := by
   induction u generalizing v with
   | nil =>
-    have hn (l : List X) : act p l [] = [] := by
-      induction l with
-      | nil => rfl
-      | cons x l ih => exact ih
-    simpa only [Rel, act, hn, List.nil_append, List.append_nil] using
-      (Relation.EqvGen.refl v : Rel p v v)
+    rw [act_nil, List.append_nil]
+    exact .refl _
   | cons x u ih =>
-    simpa only [Rel, List.cons_append, act, act_cons, List.append_assoc, List.nil_append] using
-      (Relation.EqvGen.trans _ _ _
-        (liftRel p (ih (row p x v)) x)
-        (append_right p (single_cross p x v) (act p (row p x v) u)))
+    have hs (x : X) (v : List X) : ConGen.Rel (R p) (x :: row p x v) (v ++ [col p v x]) := by
+      induction v generalizing x with
+      | nil => exact .refl _
+      | cons y v ih => exact .trans (.mul (.of _ _ (R.swap x y)) (.refl _)) (.mul (.refl (.of y)) (ih _))
+    rw [act_cons, List.append_cons]
+    exact .trans (.mul (.refl (.of x)) (ih _)) ((hs x v).mul (.refl _))
 
-theorem singleton_eq {x y : X} (h : Rel p [x] [y]) : x = y := by
-  have hs {u v : List X} (r : Step p u v) : u.length = v.length ∧
-      (u.length < 2 → u = v) := by
+theorem singleton_eq {x y : X} (h : ConGen.Rel (R p) (.of x) (.of y)) : x = y := by
+  have hr {u v : FreeMonoid X} (r : ConGen.Rel (R p) u v) : u = v ∨ 1 < u.length ∧ 1 < v.length := by
     induction r with
-    | swap => simp
-    | cons a r ih =>
-      simp only [List.length_cons, List.cons.injEq, true_and]
-      exact ⟨congrArg (· + 1) ih.1, fun ht => ih.2 (by omega)⟩
-  have hr {u v : List X} (r : Rel p u v) : u.length = v.length ∧
-      (u.length < 2 → u = v) := by
-    induction r with
-    | rel u v r => exact hs r
-    | refl => exact ⟨rfl, fun _ => rfl⟩
-    | symm u v _ ih => exact ⟨ih.1.symm, fun ht => (ih.2 (by omega)).symm⟩
-    | trans u v w _ _ h₁ h₂ =>
-      exact ⟨h₁.1.trans h₂.1, fun ht => (h₁.2 ht).trans (h₂.2 (by omega))⟩
-  exact (List.cons.inj (hr h |>.2 (by simp))).1
+    | of _ _ r => cases r; exact .inr ⟨Nat.one_lt_two, Nat.one_lt_two⟩
+    | refl => exact .inl rfl
+    | symm _ ih => exact ih.imp Eq.symm And.symm
+    | trans _ _ h₁ h₂ => grind
+    | mul _ _ h₁ h₂ => grind [FreeMonoid.length_mul]
+  exact (hr h).elim (fun e => FreeMonoid.of_injective e) fun e => absurd e.1 (lt_irrefl 1)
 
-def wordSetoid : Setoid (List X) :=
-  ⟨Rel p, ⟨Relation.EqvGen.refl, Relation.EqvGen.symm _ _, Relation.EqvGen.trans _ _ _⟩⟩
+abbrev W := (PresentedMonoid (R p))ᵐᵒᵖ
 
-def W := Quotient (wordSetoid p)
+def mk (u : List X) : W p := .op (.mk _ u)
 
-def mk (u : List X) : W p := Quotient.mk _ u
-
-theorem eq_mk {u v : List X} (h : Rel p u v) : mk p u = mk p v :=
-  Quotient.sound h
-
-def mul : W p → W p → W p :=
-  fun a b => Quotient.liftOn₂ a b (fun u v => mk p (v ++ u)) fun _ _ _ _ h₁ h₂ =>
-    eq_mk p (.trans _ _ _ (append_left p h₁ _) (append_right p h₂ _))
-
-instance : Monoid (W p) where
-  mul := mul p
-  one := mk p []
-  mul_assoc := by
-    intro a b c
-    induction a using Quotient.inductionOn
-    induction b using Quotient.inductionOn
-    induction c using Quotient.inductionOn
-    exact congrArg (mk p) (List.append_assoc ..).symm
-  one_mul := by
-    intro a
-    induction a using Quotient.inductionOn with
-    | _ u => exact congrArg (mk p) (List.append_nil u)
-  mul_one := by
-    intro a
-    induction a using Quotient.inductionOn
-    rfl
-
-def action (hc : Cycloid p) : W p → W p → W p :=
-  fun a b => Quotient.liftOn₂ a b (fun u v => mk p (act p u v)) fun u v u' v' h₁ h₂ =>
-    (congrArg (mk p) (act_left p hc h₁ v)).trans (eq_mk p (act_right p hc h₂ u'))
+def action (hc : Cycloid p) (a b : W p) : W p :=
+  Con.liftOn₂ a.unop b.unop (fun u v => mk p (act p u v)) fun _ _ _ _ h₁ h₂ =>
+    (congrArg _ (act_left p hc h₁ _)).trans (congrArg MulOpposite.op (Quotient.sound (act_right p hc h₂ _)))
 
 theorem action_laws (hc : Cycloid p) : Laws (action p hc) := by
   refine ⟨?_, ?_, ?_⟩
-  · intro a b c
-    induction a using Quotient.inductionOn
-    induction b using Quotient.inductionOn
-    induction c using Quotient.inductionOn
-    exact congrArg (mk p) (act_append p ..)
-  · intro a b
-    induction a using Quotient.inductionOn
-    induction b using Quotient.inductionOn
-    exact eq_mk p (cross p ..)
-  · intro a b c
-    induction a using Quotient.inductionOn
-    induction b using Quotient.inductionOn
-    induction c using Quotient.inductionOn
-    exact congrArg (mk p) (act_split p ..)
+  · rintro ⟨⟨a⟩⟩ ⟨⟨b⟩⟩ ⟨⟨c⟩⟩
+    exact congrArg (mk p) (act_append p b a c)
+  · rintro ⟨⟨a⟩⟩ ⟨⟨b⟩⟩
+    exact congrArg MulOpposite.op (Quotient.sound (cross p a b))
+  · rintro ⟨⟨a⟩⟩ ⟨⟨b⟩⟩ ⟨⟨c⟩⟩
+    exact congrArg (mk p) (act_split p a c b)
 
 end CycloidWords
 
@@ -233,18 +148,12 @@ theorem OMA.solution : type_of% @OMA.S_mo_243022_c2.main := by
       open CycloidWords in
       refine ⟨W p, inferInstance, action p hc, fun x => mk p [x], action_laws p hc,
         ?_, ?_, ?_, fun x y => rfl⟩
-      · intro a
-        induction a using Quotient.inductionOn
+      · rintro ⟨⟨a⟩⟩
         rfl
-      · intro a
-        induction a using Quotient.inductionOn with
-        | _ u =>
-          change mk p (act p u []) = mk p []
-          induction u with
-          | nil => rfl
-          | cons x u ih => exact ih
+      · rintro ⟨⟨a⟩⟩
+        exact congrArg (mk p) (act_nil p a)
       · intro x y h
-        exact singleton_eq p (Quotient.exact h)
+        exact singleton_eq p (Quotient.exact (congrArg MulOpposite.unop h))
     · rintro ⟨M, inst, a, i, h, _, _, hi, he⟩ x y z
       apply hi
       simp only [he]
@@ -284,3 +193,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_243022_c2.main := by
       have he : a f (h * g) * f = (a (a g f) h * a f g) * f := by
         rw [H f (h * g), A, mul_assoc, H f g, ← mul_assoc (a (a g f) h) (a g f) g, H (a g f) h, mul_assoc]
       simpa only [cancel] using congrArg (a f) he
+
+end
