@@ -1,269 +1,156 @@
 import OMAStatements.S_oeis_a119370
-import Mathlib
 
-/-!
-# OEIS A119370: A = 1 + x*exp(Sum_n g(n,x) x^n/n) for the series with A = 1 + xA^2 + x^2(A^2 - A)
 
-Credit: @Squee451. The proof was found with Claude (claude-fable-5-2) and Codex; the Lean text was
-written by Codex.
+/- Original proof by @Squee451 with Claude (claude-fable-5-2) and Codex.
+The two variables below index length and the degree in the binomial polynomial. -/
+namespace OMA.P_oeis_a119370
 
-Outline. With indeterminates u, t put g_n(u) = sum_k binomial(n,k)^2 u^k, alpha = 1+u, beta = (1-u)^2 and D =
-1 - 2 alpha t + beta t^2. (1) sum_n g_n(u) t^n = D^(-1/2) (constant-term extraction of
-((1+z)(1+u/z))^n and the central binomial series). (2) E = exp(sum_{n>=1} g_n(u) t^n/n) has E'/E =
-(D^(-1/2) - 1)/t and E(0) = 1; with S the square root of D with constant term 1, E_0 = 2/(1 - alpha
-t + S) satisfies the same equation, so E = E_0. (3) Substituting S = 2/E - 1 + alpha t into S^2 = D
-gives E = 1 + alpha t E + u t^2 E^2. (4) At u = 1+x, t = x and B = 1 + xE this becomes B = 1 + xB^2
-+ x^2(B^2 - B) with B(0) = 1, the equation that determines A; hence B = A.
--/
+open OMA.S_oeis_a119370 Finset
+private abbrev R := Polynomial ℚ
 
-open OMA.S_oeis_a119370
+section
+open Polynomial
 
-namespace DiagonalEquation
+private noncomputable def P (n : ℕ) : R :=
+  ∑ k ∈ range (n+1), monomial k ((n.choose k : ℚ)^2)
+
+private lemma cp (n k : ℕ) : (P n).coeff k = (n.choose k : ℚ)^2 := by
+  simp only [P,finsetSum_coeff,coeff_monomial]
+  by_cases h : k < n+1
+  · simp [h]
+  · simp [h,Nat.choose_eq_zero_of_lt (by omega : n < k)]
+
+private lemma recG (n : ℕ) : C (n+2:ℚ)*g (n+2) =
+    C (2*n+3:ℚ)*(2+X)*g (n+1)-C (n+1:ℚ)*X^2*g n := by
+  have r : C (n+2:ℚ)*P (n+2) = C (2*n+3:ℚ)*(1+X)*P (n+1) -
+      C (n+1:ℚ)*(1-X)^2*P n := by
+    rw [show (1-X:R)^2 = 1-C 2*X+X^2 by simp only [map_ofNat];ring]
+    ext k
+    rcases k with _|_|k
+    · simp [cp,mul_assoc,sub_mul,add_mul]; ring
+    · simp [cp,mul_assoc,sub_mul,add_mul,sq]; ring
+    have h (i) := congrArg (Nat.cast (R := ℚ)) (Nat.add_one_mul_choose_eq n i)
+    have e := h k
+    have f := h (k+1)
+    simp only [mul_assoc,sub_mul,add_mul,one_mul,coeff_sub,coeff_add,
+      coeff_C_mul,coeff_X_mul,coeff_X_pow_mul,cp]
+    simp only [show n+2 = n+1+1 from rfl,Nat.choose_succ_succ,Nat.cast_mul,Nat.cast_add,Nat.cast_one] at e f ⊢
+    linear_combination 2*((n.choose (k+1):ℚ)+n.choose (k+2))*e -
+      2*((n.choose k:ℚ)+n.choose (k+1))*f
+  have e (i) : g i = (P i).comp (1+X) := by simp [P,g,Polynomial.sum_comp]
+  have f := congrArg (fun p : R => p.comp (1+X)) r
+  simp only [sub_comp,mul_comp,C_comp,add_comp,one_comp,X_comp,pow_comp,← e] at f
+  convert f using 1
+  ring
+end
 
 open PowerSeries
 
-lemma exp_constant {R : Type*} [CommRing R] [Algebra ℚ R]
-    {f : PowerSeries R} (hf : constantCoeff f = 0) :
-    constantCoeff (subst f (exp R)) = 1 := by
-  have hh : HasSubst f := HasSubst.of_constantCoeff_zero' hf
-  change MvPowerSeries.constantCoeff (subst f (exp R)) = 1
-  rw [constantCoeff_subst hh]
-  rw [finsum_eq_single _ 0]
-  · simp
-  · intro n hn
-    change coeff n (exp R) • constantCoeff (f ^ n) = 0
-    simp [hf, hn]
+private noncomputable def G : R⟦X⟧ := mk g
+private noncomputable def B : R⟦X⟧ := mk fun n => (1/(n:ℚ)) • g n
+private noncomputable def D : R⟦X⟧ :=
+  1-C (2*(2+Polynomial.X))*X+C (Polynomial.X^2)*X^2
 
-lemma exp_derivative {R : Type*} [CommRing R] [Algebra ℚ R]
-    {f : PowerSeries R} (hf : constantCoeff f = 0) :
-    derivative R (subst f (exp R)) = derivative R f * subst f (exp R) := by
-  rw [derivative_subst (HasSubst.of_constantCoeff_zero' hf), derivative_exp, mul_comm]
-
-lemma equation_unique {A B : PowerSeries ℚ}
-    (hA : A = 1 + X * A ^ 2 + X ^ 2 * (A ^ 2 - A))
-    (hB : B = 1 + X * B ^ 2 + X ^ 2 * (B ^ 2 - B)) : A = B := by
-  -- Subtracting the equations leaves a factor with constant term one.
-  apply mul_left_cancel₀ (a := 1-X*(A+B)-X^2*(A+B-1))
-  · exact fun hz => by simpa using congrArg constantCoeff hz
-  · linear_combination hA - hB
-
-section Parameter
-
-variable {R : Type*} [CommRing R]
-
-noncomputable abbrev disc (u : R) : PowerSeries R :=
-  1 - C (2 * (1 + u)) * X + C ((1 - u) ^ 2) * X ^ 2
-
-lemma disc_derivative (u : R) :
-    derivative R (disc u) = -C (2 * (1 + u)) + 2 * C ((1 - u) ^ 2) * X := by
-  simp [disc, Derivation.leibniz, smul_eq_mul]
-  ring
-
-variable [IsAddTorsionFree R]
-
-lemma square_identity (u : R) (G : PowerSeries R)
-    (hc : constantCoeff G = 1)
-    (hd : disc u * derivative R G = (C (1 + u) - C ((1 - u) ^ 2) * X) * G) :
-    disc u * G ^ 2 = 1 := by
-  apply derivative.ext
-  · simp only [Derivation.leibniz, smul_eq_mul, derivative_pow, Nat.cast_ofNat,
-      Nat.reduceSub, pow_one, derivative_one, disc_derivative, map_mul, map_ofNat]
-    simp only [disc, map_mul, map_ofNat] at hd
-    linear_combination (norm := skip) 2 * G * hd
-    simp only [disc, map_mul, map_ofNat]
-    ring
-  · simp [disc, hc]
-
-variable [IsDomain R] [Algebra ℚ R] [CharZero R]
-
-lemma exponential_quadratic (u : R) (G f : PowerSeries R)
-    (hcG : constantCoeff G = 1) (hcf : constantCoeff f = 0)
-    (hlog : X * derivative R f = G - 1)
-    (hd : disc u * derivative R G = (C (1 + u) - C ((1 - u) ^ 2) * X) * G) :
-    subst f (exp R) = 1 + C (1 + u) * X * subst f (exp R) +
-      C u * X ^ 2 * subst f (exp R) ^ 2 := by
-  let E : PowerSeries R := subst f (exp R)
-  let S : PowerSeries R := disc u * G
-  have hG : disc u * G ^ 2 = 1 := square_identity u G hcG hd
-  have hS : S ^ 2 = disc u := by
-    dsimp [S]
-    linear_combination disc u * hG
-  have hdS : derivative R S = (-C (1 + u) + C ((1 - u) ^ 2) * X) * G := by
-    dsimp [S]
-    rw [Derivation.leibniz, disc_derivative]
-    simp only [smul_eq_mul, map_mul, map_ofNat]
-    linear_combination hd
-  have hdE : X * derivative R E = (G - 1) * E := by
-    dsimp [E]
-    rw [exp_derivative hcf, ← mul_assoc, hlog]
-  have hprod : E * (1 - C (1 + u) * X + S) = 2 := by
-    apply derivative.ext
-    · apply X_mul_injective
-      simp only [Derivation.leibniz, map_add, map_sub, derivative_one,
-        derivative_C, derivative_X, smul_eq_mul, mul_zero, mul_one, add_zero,
-        zero_sub, hdS]
-      have htwo : derivative R (2 : PowerSeries R) = 0 := by
-        rw [show (2 : PowerSeries R) = 1 + 1 from by ring, map_add, derivative_one, add_zero]
-      rw [htwo, mul_zero]
-      dsimp [S]
-      simp only [disc, map_add, map_sub, map_mul, map_pow, map_ofNat, map_one] at hG ⊢
-      linear_combination (norm := skip)
-        (1 - C (1 + u) * X + disc u * G) * hdE + E * hG
-      simp only [disc, map_add, map_sub, map_mul, map_pow, map_ofNat, map_one]
-      ring
-    · dsimp [E, S]
-      simp [disc, exp_constant hcf, hcG, ← one_add_one_eq_two]
-  -- Eliminate S by multiplying E*S = 2 - E*(1-αX) by the conjugate.
-  change E = 1 + C (1+u)*X*E + C u*X^2*E^2
-  apply mul_left_cancel₀ (a := (4 : PowerSeries R))
-  · exact fun hz => by simpa [map_ofNat] using congrArg constantCoeff hz
-  · simp only [disc, map_add, map_sub, map_pow, map_mul, map_one, map_ofNat] at hS hprod ⊢
-    linear_combination (2+E*S-E*(1-(1+C u)*X))*hprod - E^2*hS
-
-end Parameter
-
-noncomputable def P (n : ℕ) : Polynomial ℚ :=
-  ∑ k ∈ Finset.range (n + 1), Polynomial.monomial k ((n.choose k : ℚ) ^ 2)
-
-lemma P_coeff (n k : ℕ) : (P n).coeff k = (n.choose k : ℚ) ^ 2 := by
-  classical
-  simp only [P, Polynomial.finsetSum_coeff, Polynomial.coeff_monomial]
-  by_cases h : k < n + 1
-  · simp [h]
-  · simp [h, Nat.choose_eq_zero_of_lt (by omega : n < k)]
-
-lemma choose_square_rec (n k : ℕ) :
-    (n + 2 : ℚ) * ((n + 2).choose (k + 2) : ℚ) ^ 2 =
-      (2 * n + 3 : ℚ) * (((n + 1).choose (k + 2) : ℚ) ^ 2 +
-        ((n + 1).choose (k + 1) : ℚ) ^ 2) -
-      (n + 1 : ℚ) * ((n.choose (k + 2) : ℚ) ^ 2 -
-        2 * (n.choose (k + 1) : ℚ) ^ 2 + (n.choose k : ℚ) ^ 2) := by
-  have h₁ : (n + 1 : ℚ) * (n.choose k : ℚ) =
-      ((n.choose k : ℚ) + (n.choose (k + 1) : ℚ)) * (k + 1 : ℚ) := by
-    exact_mod_cast Nat.add_one_mul_choose_eq n k
-  have h₂ : (n + 1 : ℚ) * (n.choose (k + 1) : ℚ) =
-      ((n.choose (k + 1) : ℚ) + (n.choose (k + 2) : ℚ)) * (k + 2 : ℚ) := by
-    exact_mod_cast Nat.add_one_mul_choose_eq n (k + 1)
-  simp only [show n + 2 = (n + 1) + 1 from rfl,
-    show k + 2 = (k + 1) + 1 from rfl, Nat.choose_succ_succ, Nat.cast_add]
-  linear_combination
-    2 * ((n.choose (k + 1) : ℚ) + (n.choose (k + 2) : ℚ)) * h₁ -
-    2 * ((n.choose k : ℚ) + (n.choose (k + 1) : ℚ)) * h₂
-
-lemma P_rec (n : ℕ) :
-    Polynomial.C (n + 2 : ℚ) * P (n + 2) =
-      Polynomial.C (2 * n + 3 : ℚ) * (1 + Polynomial.X) * P (n + 1) -
-      Polynomial.C (n + 1 : ℚ) * (1 - Polynomial.X) ^ 2 * P n := by
-  have h (n : ℕ) : (1 - Polynomial.X) ^ 2 * P n =
-      P n - Polynomial.C 2 * (Polynomial.X * P n) + Polynomial.X ^ 2 * P n := by
-    simp only [map_ofNat]; ring
-  have h' (n : ℕ) : (1 + Polynomial.X) * P n = P n + Polynomial.X * P n := by ring
-  rw [mul_assoc, mul_assoc, h, h']
-  ext k
-  simp only [Polynomial.coeff_sub, Polynomial.coeff_C_mul, Polynomial.coeff_add]
-  cases k with
-  | zero => simp [P_coeff]; ring
-  | succ k =>
-    cases k with
-    | zero => simp [P_coeff, pow_two, mul_assoc, Polynomial.coeff_X_mul]; ring
-    | succ k =>
-      simp only [Polynomial.coeff_X_mul, Polynomial.coeff_X_pow_mul, P_coeff]
-      exact choose_square_rec n k
-
-open PowerSeries OMA.S_oeis_a119370
-
-lemma g_eq_P (n : ℕ) : g n = (P n).comp (1 + Polynomial.X) := by
-  simp [g, P, Polynomial.sum_comp]
-
-lemma g_rec (n : ℕ) :
-    Polynomial.C (n + 2 : ℚ) * g (n + 2) =
-      Polynomial.C (2 * n + 3 : ℚ) * (2 + Polynomial.X) * g (n + 1) -
-      Polynomial.C (n + 1 : ℚ) * Polynomial.X ^ 2 * g n := by
-  have h := congrArg (fun p : Polynomial ℚ => p.comp (1 + Polynomial.X)) (P_rec n)
-  simp only [Polynomial.sub_comp, Polynomial.mul_comp, Polynomial.C_comp,
-    Polynomial.add_comp, Polynomial.one_comp, Polynomial.X_comp,
-    Polynomial.pow_comp, ← g_eq_P] at h
-  convert h using 1
-  ring
-
-lemma g_zero : g 0 = 1 := by norm_num [g]
-lemma g_one : g 1 = 2 + Polynomial.X := by norm_num [g, Finset.sum_range_succ]; ring
-
-noncomputable def GS : PowerSeries (Polynomial ℚ) := mk g
-noncomputable def LS : PowerSeries (Polynomial ℚ) :=
-  mk fun n => (1 / (n : ℚ)) • g n
-
-lemma GS_constant : constantCoeff GS = 1 := by simpa [GS] using g_zero
-lemma LS_constant : constantCoeff LS = 0 := by simp [LS]
-
-lemma theta_coeff {R : Type*} [CommRing R] (F : PowerSeries R) (n : ℕ) :
-    coeff n (X * derivative R F) = n * coeff n F := by
-  cases n with
-  | zero => simp
-  | succ n => simp [coeff_derivative, mul_comm]
-
-lemma LS_derivative : X * derivative (Polynomial ℚ) LS = GS - 1 := by
-  apply PowerSeries.ext
-  intro n
-  rw [theta_coeff]
-  cases n with
-  | zero => simp [GS, g_zero]
+private lemma odeG : D*d⁄dX R G = (C (2+Polynomial.X)-C (Polynomial.X^2)*X)*G := by
+  have z : g 0 = 1 := by norm_num [g]
+  have o : g 1 = 2+Polynomial.X := by norm_num [g,sum_range_succ]; ring
+  refine PowerSeries.ext fun i => ?_
+  have ct (F : R⟦X⟧) (m) : coeff m (X*d⁄dX R F) = m * coeff m F := by
+    cases m <;> simp [coeff_derivative,mul_comm]
+  simp only [D,sub_mul,add_mul,one_mul,sq,mul_assoc,map_add,map_sub,coeff_C_mul,ct]
+  cases i with
+  | zero => simp [G,o,z,coeff_derivative,coeff_zero_X_mul,-coeff_zero_eq_constantCoeff]
   | succ n =>
-    simp only [LS, coeff_mk, map_sub, GS, coeff_one, Nat.succ_ne_zero,
-      ite_false, sub_zero]
-    rw [← nsmul_eq_mul]
-    have h : (n + 1) • (1 / ((n + 1 : ℕ) : ℚ)) = 1 := by
-      rw [nsmul_eq_mul, mul_one_div_cancel (by positivity)]
-    rw [← smul_assoc, h, one_smul]
-
-noncomputable abbrev DS : PowerSeries (Polynomial ℚ) :=
-  1 - C (2 * (2 + Polynomial.X)) * X + C (Polynomial.X ^ 2) * X ^ 2
-
-lemma GS_derivative : DS * derivative (Polynomial ℚ) GS =
-    (C (2 + Polynomial.X) - C (Polynomial.X ^ 2) * X) * GS := by
-  have he : DS * derivative (Polynomial ℚ) GS =
-      derivative (Polynomial ℚ) GS - C (2 * (2 + Polynomial.X)) *
-        (X * derivative (Polynomial ℚ) GS) +
-      C (Polynomial.X ^ 2) * (X * (X * derivative (Polynomial ℚ) GS)) := by
-    dsimp [DS]; ring
-  rw [he, sub_mul, mul_assoc]
-  apply PowerSeries.ext
-  intro n
-  simp only [map_add (coeff n), map_sub (coeff n), coeff_C_mul, theta_coeff]
-  cases n with
-  | zero =>
-    simp [coeff_derivative, GS, g_zero, g_one]
-  | succ n =>
-    simp only [coeff_derivative, coeff_succ_X_mul, theta_coeff, GS, coeff_mk]
-    have h := g_rec n
-    simp only [map_add, map_mul, map_ofNat, map_natCast, map_one] at h
+    have h := recG n
+    simp only [map_add,map_mul,map_ofNat,map_natCast,map_one] at h
+    simp only [coeff_succ_X_mul,ct,coeff_derivative,G,coeff_mk]
     push_cast
     linear_combination h
-open PowerSeries OMA.S_oeis_a119370
+
+private lemma bz : constantCoeff B = 0 := by simp [B]
+
+-- In the outer variable the logarithmic derivative is G-1.
+private lemma quadratic :
+    let E := subst B (exp R)
+    E = 1 + (2+C Polynomial.X)*X*E + (1+C Polynomial.X)*X^2*E^2 := by
+  intro E
+  let : Algebra R R⟦X⟧ := MvPowerSeries.instAlgebra
+  let w : R⟦X⟧ := C Polynomial.X
+  have hD : D = 1-2*(2+w)*X+w^2*X^2 := by simp only [D,w,map_mul,map_add,map_pow,map_ofNat]
+  have z : constantCoeff G = 1 := by norm_num [G,g]
+  have b : X*d⁄dX R B = G-1 := by
+    refine PowerSeries.ext fun i => ?_
+    cases i with
+    | zero => simp [z]
+    | succ n =>
+      simp only [coeff_succ_X_mul,coeff_derivative,B,coeff_mk,G,map_sub,coeff_one,
+        Nat.succ_ne_zero,↓reduceIte,sub_zero]
+      rw [mul_comm,← Nat.cast_succ,← nsmul_eq_mul,← smul_assoc,nsmul_eq_mul,
+        mul_one_div_cancel (by positivity),one_smul]
+  have e : X*d⁄dX R E = (G-1)*E := by
+    dsimp only [E]
+    rw [derivative_subst (HasSubst.of_constantCoeff_zero' bz),derivative_exp,
+      mul_comm _ (d⁄dX R B), ← mul_assoc,b]
+  have c : constantCoeff E = 1 := by
+    change MvPowerSeries.constantCoeff (subst B (exp R)) = 1
+    rw [constantCoeff_subst (.of_constantCoeff_zero' bz),finsum_eq_single _ 0]
+    · simp
+    intro n hn
+    change coeff n (exp R) • constantCoeff (B^n) = 0
+    simp [bz,hn]
+  have v : D*d⁄dX R G = (2+w-w^2*X)*G := by
+    simpa only [map_add,map_ofNat,map_pow,w] using odeG
+  have dd : d⁄dX R D = -2*(2+w-w^2*X) := by
+    have dc (j : ℕ) [j.AtLeastTwo] : d⁄dX R (OfNat.ofNat j) = 0 := Derivation.map_natCast _ j
+    rw [hD]
+    simp [w,Derivation.leibniz,Derivation.leibniz_pow,dc]
+    ring
+  have sqG : D*G^2 = 1 := by
+    apply derivative.ext
+    · rw [Derivation.leibniz,dd,derivative_pow]
+      simp
+      linear_combination 2*G*v
+    · simp [hD,z]
+  have q : E*(1-(2+w)*X+D*G) = 2 := by
+    apply derivative.ext
+    · apply X_mul_injective
+      have dc : d⁄dX R (2:R⟦X⟧) = 0 := Derivation.map_natCast _ 2
+      have dw : d⁄dX R w = 0 := derivative_C
+      simp only [Derivation.leibniz,map_add,map_sub,smul_eq_mul,dc,dw,dd,derivative_one,derivative_X]
+      rw [hD] at v sqG ⊢
+      linear_combination (1-(2+w)*X+(1-2*(2+w)*X+w^2*X^2)*G)*e + E*sqG + X*E*v
+    · simp [hD,c,z,← one_add_one_eq_two]
+  change E = 1+(2+w)*X*E+(1+w)*X^2*E^2
+  apply mul_left_cancel₀ (show (4:R⟦X⟧) ≠ 0 from ne_of_apply_ne constantCoeff
+    (by rw [map_ofNat,map_zero]; exact Nat.cast_ne_zero.mpr (by decide : 4 ≠ 0)))
+  rw [hD] at sqG q
+  linear_combination (E*((1-2*(2+w)*X+w^2*X^2)*G-(1-(2+w)*X))+2)*q -
+    E^2*(1-2*(2+w)*X+w^2*X^2)*sqG
+
 open scoped PowerSeries.WithPiTopology
 
 local instance rationalUniform : UniformSpace ℚ := ⊥
 local instance rationalDiscrete : DiscreteUniformity ℚ := ⟨rfl⟩
-local instance polynomialUniform : UniformSpace (Polynomial ℚ) := ⊥
-local instance polynomialDiscrete : DiscreteUniformity (Polynomial ℚ) := ⟨rfl⟩
+local instance polynomialUniform : UniformSpace R := ⊥
+local instance polynomialDiscrete : DiscreteUniformity R := ⟨rfl⟩
 
-noncomputable def diagonal : PowerSeries (Polynomial ℚ) →+* PowerSeries ℚ :=
-  eval₂Hom (φ := algebraMap (Polynomial ℚ) (PowerSeries ℚ))
+noncomputable def diagonal : R⟦X⟧ →+* ℚ⟦X⟧ :=
+  eval₂Hom (φ := algebraMap R (ℚ⟦X⟧))
     continuous_of_discreteTopology HasEval.X
 
-lemma diagonal_apply (f : PowerSeries (Polynomial ℚ)) :
-    diagonal f = eval₂ (algebraMap (Polynomial ℚ) (PowerSeries ℚ)) X f := by
+lemma diagonal_apply (f : R⟦X⟧) :
+    diagonal f = eval₂ (algebraMap R (ℚ⟦X⟧)) X f := by
   exact congr_fun (coe_eval₂Hom continuous_of_discreteTopology HasEval.X) f
 
-lemma diagonal_C (p : Polynomial ℚ) : diagonal (C p) = (p : PowerSeries ℚ) := by
+lemma diagonal_C (p : Polynomial ℚ) : diagonal (C p) = (p : ℚ⟦X⟧) := by
   simp [diagonal, coe_eval₂Hom, algebraMap_apply']
 
 lemma diagonal_X : diagonal X = X := by simp [diagonal, coe_eval₂Hom]
 
-lemma diagonal_coeff (f : PowerSeries (Polynomial ℚ)) (m : ℕ) :
+lemma diagonal_coeff (f : R⟦X⟧) (m : ℕ) :
     coeff m (diagonal f) = ∑ n ∈ Finset.range (m + 1), (coeff n f).coeff (m - n) := by
   rw [diagonal_apply]
-  have hs := hasSum_eval₂ (φ := algebraMap (Polynomial ℚ) (PowerSeries ℚ))
+  have hs := hasSum_eval₂ (φ := algebraMap R (ℚ⟦X⟧))
     continuous_of_discreteTopology HasEval.X f
   have hc := (WithPiTopology.hasSum_iff_hasSum_coeff ℚ).mp hs m
   simp only [coeff_mul_X_pow', algebraMap_apply', coeff_map,
@@ -276,69 +163,53 @@ lemma diagonal_coeff (f : PowerSeries (Polynomial ℚ)) (m : ℕ) :
   · intro n hn
     simp [show ¬ n ≤ m from by simpa using hn]
 
-lemma diagonal_LS : diagonal LS = L := by
+
+private lemma diagB : diagonal B = L := by
   ext m
   rw [diagonal_coeff]
-  simp only [LS, coeff_mk, Polynomial.coeff_smul, smul_eq_mul,
-    one_div_mul_eq_div, L]
+  simp only [B,L,coeff_mk,Polynomial.coeff_smul,smul_eq_mul,one_div_mul_eq_div]
   symm
-  apply Finset.sum_subset
-  · intro n hn
-    simp only [Finset.mem_Icc, Finset.mem_range] at hn ⊢
-    omega
-  · intro n hn hn'
-    have hz : n = 0 := by
-      simp only [Finset.mem_Icc, Finset.mem_range] at hn hn'
-      omega
-    simp [hz]
+  apply sum_subset
+  · intro n hn; simp at hn ⊢; omega
+  intro n hn h
+  simp at hn h
+  simp [show n = 0 by omega]
 
 lemma exp_extend {R : Type*} [CommRing R] [Algebra ℚ R]
-    {f : PowerSeries R} (hf : HasSubst f) :
+    {f : R⟦X⟧} (hf : HasSubst f) :
     subst f (exp R) = subst f (exp ℚ) := by
   rw [← map_exp (algebraMap ℚ R)]
   change subst f (map (algebraMap ℚ R) (exp ℚ)) = _
   rw [map_algebraMap_eq_subst_X, subst_comp_subst_apply HasSubst.X' hf, subst_X hf]
 
-lemma diagonal_exp {f : PowerSeries (Polynomial ℚ)}
+lemma diagonal_exp {f : R⟦X⟧}
     (hf : constantCoeff f = 0) :
-    diagonal (subst f (exp (Polynomial ℚ))) = subst (diagonal f) (exp ℚ) := by
+    diagonal (subst f (exp R)) = subst (diagonal f) (exp ℚ) := by
   rw [exp_extend (HasSubst.of_constantCoeff_zero' hf)]
   simp only [diagonal_apply]
-  change MvPowerSeries.eval₂ (algebraMap (Polynomial ℚ) (PowerSeries ℚ))
-    (fun _ : Unit => (X : PowerSeries ℚ)) (MvPowerSeries.subst (fun _ : Unit => f) (exp ℚ)) = _
+  change MvPowerSeries.eval₂ (algebraMap R (ℚ⟦X⟧))
+    (fun _ : Unit => (X : ℚ⟦X⟧)) (MvPowerSeries.subst (fun _ : Unit => f) (exp ℚ)) = _
   rw [MvPowerSeries.eval₂_subst (HasSubst.const (HasSubst.of_constantCoeff_zero' hf))
     (PowerSeries.hasEval HasEval.X)]
-  change MvPowerSeries.eval₂ (algebraMap ℚ (PowerSeries ℚ))
-    (fun _ : Unit => eval₂ (algebraMap (Polynomial ℚ) (PowerSeries ℚ)) X f) (exp ℚ) = _
+  change MvPowerSeries.eval₂ (algebraMap ℚ (ℚ⟦X⟧))
+    (fun _ : Unit => eval₂ (algebraMap R (ℚ⟦X⟧)) X f) (exp ℚ) = _
   change _ = MvPowerSeries.subst
-    (fun _ : Unit => eval₂ (algebraMap (Polynomial ℚ) (PowerSeries ℚ)) X f) (exp ℚ)
+    (fun _ : Unit => eval₂ (algebraMap R (ℚ⟦X⟧)) X f) (exp ℚ)
   rw [MvPowerSeries.subst_eq_eval₂]
-lemma specialized_quadratic :
-    subst L (exp ℚ) = 1 + (2 + X) * X * subst L (exp ℚ) +
-      (1 + X) * X ^ 2 * subst L (exp ℚ) ^ 2 := by
-  have hα : (1 : Polynomial ℚ) + (1 + Polynomial.X) = 2 + Polynomial.X := by ring
-  have hβ : (1 - (1 + Polynomial.X : Polynomial ℚ)) ^ 2 = Polynomial.X ^ 2 := by ring
-  have hd : disc (1 + Polynomial.X) * derivative (Polynomial ℚ) GS =
-      (C (1 + (1 + Polynomial.X)) - C ((1 - (1 + Polynomial.X)) ^ 2) * X) * GS := by
-    simpa only [disc, DS, hα, hβ] using GS_derivative
-  have hq := exponential_quadratic (1 + Polynomial.X) GS LS GS_constant LS_constant
-    LS_derivative hd
-  have he : diagonal (subst LS (exp (Polynomial ℚ))) = subst L (exp ℚ) := by
-    rw [diagonal_exp LS_constant, diagonal_LS]
-  have h := congrArg diagonal hq
-  simp only [map_add, map_mul, map_pow, map_one, diagonal_C, diagonal_X, he,
-    Polynomial.coe_X] at h
-  convert h using 1
-  ring
 
-lemma expression_equation :
-    1 + X * subst L (exp ℚ) =
-      1 + X * (1 + X * subst L (exp ℚ)) ^ 2 +
-        X ^ 2 * ((1 + X * subst L (exp ℚ)) ^ 2 - (1 + X * subst L (exp ℚ))) := by
-  linear_combination X * specialized_quadratic
+end OMA.P_oeis_a119370
 
-end DiagonalEquation
-
+open PowerSeries OMA.S_oeis_a119370 OMA.P_oeis_a119370 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a119370.main := by
-  intro A hA
-  exact DiagonalEquation.equation_unique hA DiagonalEquation.expression_equation
+  intro A h
+  have t := congrArg diagonal quadratic
+  simp only [map_add,map_mul,map_pow,map_one,map_ofNat,diagonal_C,diagonal_X,
+    diagonal_exp bz,diagB,Polynomial.coe_X] at t
+  let U := 1+X*subst L (exp ℚ)
+  have eq : U = 1+X*U^2+X^2*(U^2-U) := by
+    dsimp [U]
+    linear_combination X*t
+  have u : IsUnit (1-X*(A+U)-X^2*(A+U-1)) := isUnit_iff_constantCoeff.mpr (by simp)
+  change A = U
+  apply u.mul_left_cancel
+  linear_combination h - eq
