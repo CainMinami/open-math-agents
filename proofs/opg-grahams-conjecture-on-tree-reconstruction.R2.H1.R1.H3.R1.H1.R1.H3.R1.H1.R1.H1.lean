@@ -1,974 +1,629 @@
 import OMAReductions.R_opg_grahams_conjecture_on_tree_reconstruction_R2_H1_R1_H3_R1_H1_R1_H3_R1_H1_R1
 
-open OMA.S_opg_grahams_conjecture_on_tree_reconstruction SimpleGraph Finset
+-- Step opg-grahams-conjecture-on-tree-reconstruction.R2.H1.R1.H3.R1.H1.R1.H3.R1.H1.R1.H1: hypothesis H1 of reduction opg-grahams-conjecture-on-tree-reconstruction.R2.H1.R1.H3.R1.H1.R1.H3.R1.H1.R1
+-- Credit: @billylubanski
+-- Agent: codex
+-- Model: gpt-6.3-astra
+
+/-!
+# Uniform exponential bounds for the line graph profile
+
+Following @JasonZhu314's reduction, count the maximizers separately.
+Their induced graph starts as a four-clique and remains regular under
+line graph iteration. Its order gives the normalization and lower bound.
+
+Each edge inherits the sum of its endpoint gaps. Charge an edge with
+a maximizing endpoint to that endpoint. On all remaining edges one
+factor costs at most exp (-u), giving a contraction for large u.
+Charging to the squared endpoint weights instead transfers a bound
+at 2u to a bound at u. The fourth neighborhood hypothesis is unused.
+-/
+
+open SimpleGraph Finset
 open scoped Classical
+noncomputable section
+namespace GrahamGap
+def deg {V : Type} (G : SimpleGraph V) (x : V) := Nat.card (G.neighborSet x)
+def topCount {V : Type} [Fintype V] (G : SimpleGraph V) (d : ℕ) : ℝ :=
+  ∑ x : V, if deg G x = d then (1 : ℝ) else 0
+def Reg {V : Type} (G : SimpleGraph V) (d r : ℕ) : Prop :=
+  (∀ x, deg G x ≤ d) ∧ ∀ x, deg G x = d →
+    Nat.card {y : V // G.Adj x y ∧ deg G y = d} = r
+def mass {V : Type} (G : SimpleGraph V) (d : ℕ) (u : ℝ) :=
+  ∑ᶠ x : V, Real.exp (-u * ((d : ℝ) - (deg G x : ℝ)))
 
-namespace GrahamH1Proof
+-- Counting identities adapted from @JasonZhu314 and @Deldor14.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/opg-grahams-conjecture-on-tree-reconstruction.R2.H1.R1.H3.R1.H1.R1.H3.R1.lean
+section
+variable {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
 
-private noncomputable def vdeg {V : Type} (H : SimpleGraph V) (x : V) : ℕ :=
-  Nat.card (H.neighborSet x)
-
-private lemma vdeg_eq_degree {V : Type} [Fintype V] (H : SimpleGraph V)
-    [DecidableRel H.Adj] (x : V) :
-    vdeg H x = H.degree x := by
-  unfold vdeg
-  rw [← H.card_neighborSet_eq_degree, Nat.card_eq_fintype_card]
-
-private lemma lineStep_finite (X : Σ V : Type, SimpleGraph V) [Finite X.1] :
-    Finite (lineStep X).1 := by
-  unfold lineStep
-  infer_instance
-
-private lemma lineStep_iter_finite (X : Σ V : Type, SimpleGraph V) [Finite X.1] :
-    ∀ k : ℕ, Finite ((lineStep^[k]) X).1
-  | 0 => ‹Finite X.1›
-  | k + 1 => by
-    rw [Function.iterate_succ_apply']
-    have : Finite ((lineStep^[k]) X).1 := lineStep_iter_finite X k
-    exact lineStep_finite _
-
-private lemma card_edgeSet_incident {V : Type} [Fintype V] (H : SimpleGraph V) (u : V) :
-    (univ.filter (fun e : H.edgeSet => u ∈ e.1)).card = vdeg H u := by
-  rw [vdeg_eq_degree, ← H.card_neighborFinset_eq_degree]
-  refine Finset.card_bij (fun (e : H.edgeSet) (he : e ∈ univ.filter (fun e : H.edgeSet => u ∈ e.1)) =>
-    Sym2.Mem.other (mem_filter.mp he).2) ?_ ?_ ?_
-  · intro e he
-    have hu : u ∈ e.1 := (mem_filter.mp he).2
-    rw [mem_neighborFinset]
-    have hspec : s(u, Sym2.Mem.other hu) = e.1 := Sym2.other_spec hu
-    have hm : s(u, Sym2.Mem.other hu) ∈ H.edgeSet := by rw [hspec]; exact e.2
-    exact H.mem_edgeSet.mp hm
-  · intro e₁ he₁ e₂ he₂ h
-    have hu₁ : u ∈ e₁.1 := (mem_filter.mp he₁).2
-    have hu₂ : u ∈ e₂.1 := (mem_filter.mp he₂).2
-    apply Subtype.ext
-    rw [← Sym2.other_spec hu₁, ← Sym2.other_spec hu₂, h]
-  · intro y hy
-    have hadj : H.Adj u y := (mem_neighborFinset H u y).mp hy
-    refine ⟨⟨s(u, y), H.mem_edgeSet.mpr hadj⟩, ?_, ?_⟩
-    · simp only [mem_filter, mem_univ, true_and, Sym2.mem_iff, true_or]
-    · have hspec := Sym2.other_spec (show u ∈ s(u, y) by simp)
-      have hpair := Sym2.eq_iff.mp hspec
-      rcases hpair with ⟨_, h2⟩ | ⟨h1, _⟩
-      · exact h2
-      · exfalso; exact hadj.ne h1
-
-private lemma card_edgeSet_incident_pred {V : Type} [Fintype V] (H : SimpleGraph V)
-    (P : V → Prop) (u : V) (hPu : P u) :
-    (univ.filter (fun e : H.edgeSet => u ∈ e.1 ∧ ∀ z ∈ e.1, P z)).card =
-      (univ.filter (fun y : V => H.Adj u y ∧ P y)).card := by
-  refine Finset.card_bij
-    (fun (e : H.edgeSet) (he : e ∈ univ.filter (fun e : H.edgeSet => u ∈ e.1 ∧ ∀ z ∈ e.1, P z)) =>
-      Sym2.Mem.other (mem_filter.mp he).2.1) ?_ ?_ ?_
-  · intro e he
-    have ⟨hu, hP⟩ := (mem_filter.mp he).2
-    rw [mem_filter]
-    refine ⟨mem_univ _, ?_, ?_⟩
-    · have hspec : s(u, Sym2.Mem.other hu) = e.1 := Sym2.other_spec hu
-      have hm : s(u, Sym2.Mem.other hu) ∈ H.edgeSet := by rw [hspec]; exact e.2
-      exact H.mem_edgeSet.mp hm
-    · exact hP _ (Sym2.other_mem hu)
-  · intro e₁ he₁ e₂ he₂ h
-    have hu₁ : u ∈ e₁.1 := (mem_filter.mp he₁).2.1
-    have hu₂ : u ∈ e₂.1 := (mem_filter.mp he₂).2.1
-    apply Subtype.ext
-    rw [← Sym2.other_spec hu₁, ← Sym2.other_spec hu₂, h]
-  · intro y hy
-    have ⟨hadj, hPy⟩ := (mem_filter.mp hy).2
-    refine ⟨⟨s(u, y), H.mem_edgeSet.mpr hadj⟩, ?_, ?_⟩
-    · rw [mem_filter]
-      refine ⟨mem_univ _, by simp, fun z hz => ?_⟩
-      rw [Sym2.mem_iff] at hz
-      rcases hz with rfl | rfl
-      · exact hPu
-      · exact hPy
-    · have hspec := Sym2.other_spec (show u ∈ s(u, y) by simp)
-      have hpair := Sym2.eq_iff.mp hspec
-      rcases hpair with ⟨_, h2⟩ | ⟨h1, _⟩
-      · exact h2
-      · exfalso; exact hadj.ne h1
-
-private lemma lineGraph_adj_iff_mem {V : Type} (H : SimpleGraph V) (u v : V)
-    (h : H.Adj u v) (e' : H.edgeSet) :
-    H.lineGraph.Adj ⟨s(u, v), h⟩ e' ↔ e' ≠ ⟨s(u, v), h⟩ ∧ (u ∈ e'.1 ∨ v ∈ e'.1) := by
-  change (⟨s(u, v), h⟩ : H.edgeSet) ≠ e' ∧ ((s(u, v) : Set V) ∩ (e'.1 : Set V)).Nonempty ↔ _
-  constructor
-  · rintro ⟨hne, ⟨z, hz₁, hz₂⟩⟩
-    refine ⟨hne.symm, ?_⟩
-    have hz : z ∈ s(u, v) := hz₁
-    rw [Sym2.mem_iff] at hz
-    rcases hz with rfl | rfl
-    · exact Or.inl hz₂
-    · exact Or.inr hz₂
-  · rintro ⟨hne, hu | hv⟩
-    · exact ⟨hne.symm, ⟨u, by simp, hu⟩⟩
-    · exact ⟨hne.symm, ⟨v, by simp, hv⟩⟩
-
-private lemma lineGraph_vdeg_add_two {V : Type} [Fintype V] (H : SimpleGraph V)
-    (u v : V) (h : H.Adj u v) :
-    vdeg H.lineGraph ⟨s(u, v), h⟩ + 2 = vdeg H u + vdeg H v := by
-  rw [vdeg_eq_degree]
-  let w : H.edgeSet := ⟨s(u, v), h⟩
-  let A : Finset H.edgeSet := univ.filter (fun e' => u ∈ e'.1 ∧ e' ≠ w)
-  let B : Finset H.edgeSet := univ.filter (fun e' => v ∈ e'.1 ∧ e' ≠ w)
-  have hAB_disj : Disjoint A B := by
-    rw [Finset.disjoint_left]
-    intro e' heA heB
-    have hu : u ∈ e'.1 := (mem_filter.mp heA).2.1
-    have hv : v ∈ e'.1 := (mem_filter.mp heB).2.1
-    have hne : e' ≠ w := (mem_filter.mp heA).2.2
-    apply hne
-    apply Subtype.ext
-    exact (Sym2.mem_and_mem_iff h.ne).mp ⟨hu, hv⟩
-  have hN : H.lineGraph.neighborFinset w = A ∪ B := by
-    ext e'
-    simp only [mem_neighborFinset, mem_union, mem_filter, mem_univ, true_and, A, B, w]
-    rw [lineGraph_adj_iff_mem]
-    tauto
-  have hA_card : A.card + 1 = vdeg H u := by
-    rw [← card_edgeSet_incident H u]
-    have hw : w ∈ univ.filter (fun e' : H.edgeSet => u ∈ e'.1) := by
-      simp [w]
-    have hA_eq : A = (univ.filter (fun e' : H.edgeSet => u ∈ e'.1)).erase w := by
-      ext e'; simp [A, and_comm]
-    rw [hA_eq, card_erase_add_one hw]
-  have hB_card : B.card + 1 = vdeg H v := by
-    rw [← card_edgeSet_incident H v]
-    have hw : w ∈ univ.filter (fun e' : H.edgeSet => v ∈ e'.1) := by
-      simp [w]
-    have hB_eq : B = (univ.filter (fun e' : H.edgeSet => v ∈ e'.1)).erase w := by
-      ext e'; simp [B, and_comm]
-    rw [hB_eq, card_erase_add_one hw]
-  rw [← H.lineGraph.card_neighborFinset_eq_degree, hN, card_union_of_disjoint hAB_disj]
+private theorem core_lineDeg {u v : V} (h : G.Adj u v) :
+    (G.lineGraph.degree ⟨s(u,v),h⟩ : ℤ) =
+      ((G.degree u : ℤ)-1) + ((G.degree v : ℤ)-1) := by
+  let e : G.edgeSet := ⟨s(u,v),h⟩
+  let T := G.lineGraph.neighborFinset e
+  have ht : (T.image Subtype.val) = (G.incidenceFinset u ∪ G.incidenceFinset v).erase s(u,v) := by
+    ext z
+    rw [mem_image,mem_erase,mem_union,G.incidenceFinset_eq_filter,G.incidenceFinset_eq_filter,
+      mem_filter,mem_filter,mem_edgeFinset]
+    constructor
+    · rintro ⟨w,hw,rfl⟩
+      obtain ⟨ne,t,ht,htw⟩ := lineGraph_adj_iff_exists.mp ((G.lineGraph.mem_neighborFinset e w).mp hw)
+      refine ⟨fun eq => ne (Subtype.ext eq.symm),?_⟩
+      rcases Sym2.mem_iff.mp ht with rfl|rfl
+      · exact Or.inl ⟨w.property,htw⟩
+      · exact Or.inr ⟨w.property,htw⟩
+    · rintro ⟨ne,⟨he,hu⟩|⟨he,hv⟩⟩
+      · exact ⟨⟨z,he⟩,(G.lineGraph.mem_neighborFinset _ _).mpr
+          (lineGraph_adj_iff_exists.mpr ⟨fun t => ne (congrArg Subtype.val t.symm),
+            u,Sym2.mem_iff.mpr (.inl rfl),hu⟩),rfl⟩
+      · exact ⟨⟨z,he⟩,(G.lineGraph.mem_neighborFinset _ _).mpr
+          (lineGraph_adj_iff_exists.mpr ⟨fun t => ne (congrArg Subtype.val t.symm),
+            v,Sym2.mem_iff.mpr (.inr rfl),hv⟩),rfl⟩
+  have hi : G.incidenceFinset u ∩ G.incidenceFinset v = {s(u,v)} := by
+    ext z
+    rw [mem_inter,mem_singleton,G.incidenceFinset_eq_filter,G.incidenceFinset_eq_filter,
+      mem_filter,mem_filter,mem_edgeFinset]
+    exact ⟨fun hh => (Sym2.mem_and_mem_iff h.ne).mp ⟨hh.1.2,hh.2.2⟩,
+      by rintro rfl; exact ⟨⟨h,Sym2.mem_iff.mpr (.inl rfl)⟩,⟨h,Sym2.mem_iff.mpr (.inr rfl)⟩⟩⟩
+  have hc := card_union_add_card_inter (G.incidenceFinset u) (G.incidenceFinset v)
+  rw [hi,card_singleton,G.card_incidenceFinset_eq_degree,G.card_incidenceFinset_eq_degree] at hc
+  have hm : s(u,v) ∈ G.incidenceFinset u ∪ G.incidenceFinset v :=
+    mem_union_left _ ((G.mem_incidenceFinset _ _).mpr ((G.mem_incidenceSet _ _).mpr h))
+  have eq := congrArg Finset.card ht
+  rw [card_image_of_injective _ Subtype.val_injective,card_erase_of_mem hm] at eq
+  change (T.card : ℤ) = _
+  have := card_pos.mpr ⟨_,hm⟩
   omega
 
-private lemma lineGraph_internal_degree_add_two {V : Type} [Fintype V] (H : SimpleGraph V)
-    (P : V → Prop) (u v : V) (h : H.Adj u v) (hPu : P u) (hPv : P v) :
-    (univ.filter (fun e' : H.edgeSet =>
-        H.lineGraph.Adj ⟨s(u, v), h⟩ e' ∧ ∀ z ∈ e'.1, P z)).card + 2 =
-      (univ.filter (fun y : V => H.Adj u y ∧ P y)).card +
-      (univ.filter (fun y : V => H.Adj v y ∧ P y)).card := by
-  let w : H.edgeSet := ⟨s(u, v), h⟩
-  let A : Finset H.edgeSet := univ.filter (fun e' => (u ∈ e'.1 ∧ ∀ z ∈ e'.1, P z) ∧ e' ≠ w)
-  let B : Finset H.edgeSet := univ.filter (fun e' => (v ∈ e'.1 ∧ ∀ z ∈ e'.1, P z) ∧ e' ≠ w)
-  have hAB_disj : Disjoint A B := by
-    rw [Finset.disjoint_left]
-    intro e' heA heB
-    have hu : u ∈ e'.1 := (mem_filter.mp heA).2.1.1
-    have hv : v ∈ e'.1 := (mem_filter.mp heB).2.1.1
-    have hne : e' ≠ w := (mem_filter.mp heA).2.2
-    apply hne
-    apply Subtype.ext
-    exact (Sym2.mem_and_mem_iff h.ne).mp ⟨hu, hv⟩
-  have hN : univ.filter (fun e' : H.edgeSet => H.lineGraph.Adj w e' ∧ ∀ z ∈ e'.1, P z) = A ∪ B := by
-    ext e'
-    simp only [mem_union, mem_filter, mem_univ, true_and, A, B, w]
-    rw [lineGraph_adj_iff_mem]
-    tauto
-  have hPw : ∀ z ∈ w.1, P z := by
-    intro z hz
-    have : z = u ∨ z = v := Sym2.mem_iff.mp hz
-    rcases this with rfl | rfl <;> assumption
-  have hA_card : A.card + 1 = (univ.filter (fun y : V => H.Adj u y ∧ P y)).card := by
-    rw [← card_edgeSet_incident_pred H P u hPu]
-    have hw : w ∈ univ.filter (fun e' : H.edgeSet => u ∈ e'.1 ∧ ∀ z ∈ e'.1, P z) := by
-      simp [w, hPw]
-    have hA_eq : A = (univ.filter (fun e' : H.edgeSet => u ∈ e'.1 ∧ ∀ z ∈ e'.1, P z)).erase w := by
-      ext e'; simp [A, and_comm]
-    rw [hA_eq, card_erase_add_one hw]
-  have hB_card : B.card + 1 = (univ.filter (fun y : V => H.Adj v y ∧ P y)).card := by
-    rw [← card_edgeSet_incident_pred H P v hPv]
-    have hw : w ∈ univ.filter (fun e' : H.edgeSet => v ∈ e'.1 ∧ ∀ z ∈ e'.1, P z) := by
-      simp [w, hPw]
-    have hB_eq : B = (univ.filter (fun e' : H.edgeSet => v ∈ e'.1 ∧ ∀ z ∈ e'.1, P z)).erase w := by
-      ext e'; simp [B, and_comm]
-    rw [hB_eq, card_erase_add_one hw]
-  rw [hN, card_union_of_disjoint hAB_disj]
-  omega
+private theorem core_edgeSum (g : G.edgeSet → ℝ) (f : V → V → ℝ)
+    (h : ∀ u v (a : G.Adj u v), g ⟨s(u,v),a⟩ = f u v + f v u) :
+    ∑ e, g e = ∑ u, ∑ v ∈ G.neighborFinset u, f u v := by
+  let p := fun d : G.Dart => f d.fst d.snd
+  let q := fun d : G.Dart => (⟨d.edge,d.edge_mem⟩ : G.edgeSet)
+  trans ∑ d, p d
+  · rw [← sum_fiberwise univ q p]
+    apply sum_congr rfl
+    rintro ⟨⟨u,v⟩,ha⟩ _
+    let d : G.Dart := ⟨(u,v),ha⟩
+    have hh : univ.filter (fun t => q t = q d) = {d,d.symm} := by
+      simpa only [q,Subtype.mk.injEq] using d.edge_fiber
+    change g ⟨s(u,v),ha⟩ = ∑ t ∈ univ.filter (fun t => q t = q d), p t
+    rw [hh,sum_pair d.symm_ne.symm]
+    exact h u v ha
+  · rw [← sum_fiberwise univ (fun d : G.Dart => d.fst) p]
+    apply sum_congr rfl
+    intro u _
+    rw [G.dart_fst_fiber,sum_image (G.dartOfNeighborSet_injective u).injOn,
+      sum_subtype (G.neighborFinset u) (fun v => G.mem_neighborFinset u v)]
+    rfl
+end
 
-private lemma sum_endpoints_eq {V : Type} [Fintype V] (H : SimpleGraph V) (f : V → ℝ)
-    (u v : V) (h : H.Adj u v) :
-    (∑ x ∈ univ.filter (fun x : V => x ∈ s(u, v)), f x) = f u + f v := by
-  have hset : univ.filter (fun x : V => x ∈ s(u, v)) = {u, v} := by
+-- Only the neighbor-sum identity is reused here, specialized to real numbers.
+-- The following credits refer to the source proof.
+-- Credit: @JasonZhu314
+-- Credit: Xavier Butler for the weighted mass and Laplacian argument adapted below.
+-- Credit: @sashaMSU for the zero-mass argument and simplified propagation.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/16969bd9d0c49b59f8c00bb5aad3d7e064903f23/proofs/opg-grahams-conjecture-on-tree-reconstruction.R2.H1.R1.H2.lean
+-- Source: Xavier Butler, original proof in this file, blob 12cf3b7c1339cb920262b6d1bbed86a6c7d5f7d5.
+private lemma coreLineNeighbors {V : Type} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    {u v : V} (huv : G.Adj u v) (f : G.edgeSet → ℝ) :
+    ∑ e' ∈ G.lineGraph.neighborFinset ⟨s(u, v), huv⟩, f e' =
+      (∑ w ∈ (G.neighborFinset u).erase v,
+        if hw : G.Adj u w then f ⟨s(u, w), hw⟩ else 0) +
+      (∑ z ∈ (G.neighborFinset v).erase u,
+        if hz : G.Adj v z then f ⟨s(v, z), hz⟩ else 0) := by
+  let e : G.edgeSet := ⟨s(u, v), huv⟩
+  let A : Finset G.edgeSet :=
+    ((G.neighborFinset u).erase v).attach.image fun w =>
+      ⟨s(u, w.1), G.mem_edgeSet.mpr ((G.mem_neighborFinset u w.1).mp (mem_of_mem_erase w.2))⟩
+  let B : Finset G.edgeSet :=
+    ((G.neighborFinset v).erase u).attach.image fun z =>
+      ⟨s(v, z.1), G.mem_edgeSet.mpr ((G.mem_neighborFinset v z.1).mp (mem_of_mem_erase z.2))⟩
+  have hdisj : Disjoint A B := by
+    rw [Finset.disjoint_left]
+    intro x hxA hxB
+    simp only [A, B, mem_image, mem_attach, true_and, Subtype.exists] at hxA hxB
+    rcases hxA with ⟨w, hw, rfl⟩
+    rcases hxB with ⟨z, hz, heq⟩
+    have hse : s(v, z) = s(u, w) := congrArg Subtype.val heq
+    rcases Sym2.eq_iff.mp hse with ⟨hvu, _⟩ | ⟨hv, _⟩
+    · exact huv.ne hvu.symm
+    · exact (mem_erase.mp hw).1 hv.symm
+  have hunion : G.lineGraph.neighborFinset e = A ∪ B := by
     ext x
-    simp [Sym2.mem_iff]
-  rw [hset, sum_pair h.ne]
+    rw [mem_union, G.lineGraph.mem_neighborFinset, lineGraph_adj_iff_exists]
+    constructor
+    · rintro ⟨hne, t, ht1, ht2⟩
+      rcases Sym2.mem_iff.mp ht1 with htu | htv
+      · left
+        rw [htu] at ht2
+        rcases x with ⟨xe, hxe⟩
+        obtain ⟨w, rfl⟩ := Sym2.mem_iff_exists.mp ht2
+        have huw : G.Adj u w := hxe
+        have hwv : w ≠ v := by
+          intro hEq
+          subst hEq
+          exact hne rfl
+        have hwmem : w ∈ (G.neighborFinset u).erase v :=
+          mem_erase.mpr ⟨hwv, (G.mem_neighborFinset u w).mpr huw⟩
+        exact mem_image.mpr ⟨⟨w, hwmem⟩, mem_attach _ _, rfl⟩
+      · right
+        rw [htv] at ht2
+        rcases x with ⟨xe, hxe⟩
+        obtain ⟨z, rfl⟩ := Sym2.mem_iff_exists.mp ht2
+        have hvz : G.Adj v z := hxe
+        have hzu : z ≠ u := by
+          intro hEq
+          subst hEq
+          apply hne
+          exact Subtype.ext Sym2.eq_swap
+        have hzmem : z ∈ (G.neighborFinset v).erase u :=
+          mem_erase.mpr ⟨hzu, (G.mem_neighborFinset v z).mpr hvz⟩
+        exact mem_image.mpr ⟨⟨z, hzmem⟩, mem_attach _ _, rfl⟩
+    · intro hx
+      rcases hx with hxA | hxB
+      · simp only [A, mem_image, mem_attach, true_and, Subtype.exists] at hxA
+        rcases hxA with ⟨w, hw, rfl⟩
+        refine ⟨?_, u, Sym2.mem_iff.mpr (Or.inl rfl), Sym2.mem_iff.mpr (Or.inl rfl)⟩
+        intro heq
+        have hse : s(u, v) = s(u, w) := congrArg Subtype.val heq
+        rcases Sym2.eq_iff.mp hse with ⟨_, hvw⟩ | ⟨_, hvu⟩
+        · exact (mem_erase.mp hw).1 hvw.symm
+        · exact huv.ne hvu.symm
+      · simp only [B, mem_image, mem_attach, true_and, Subtype.exists] at hxB
+        rcases hxB with ⟨z, hz, rfl⟩
+        refine ⟨?_, v, Sym2.mem_iff.mpr (Or.inr rfl), Sym2.mem_iff.mpr (Or.inl rfl)⟩
+        intro heq
+        have hse : s(u, v) = s(v, z) := congrArg Subtype.val heq
+        rcases Sym2.eq_iff.mp hse with ⟨huv', _⟩ | ⟨huz, _⟩
+        · exact huv.ne huv'
+        · exact (mem_erase.mp hz).1 huz.symm
+  have hsumA : ∑ x ∈ A, f x =
+      ∑ w ∈ (G.neighborFinset u).erase v, if hw : G.Adj u w then f ⟨s(u, w), hw⟩ else 0 := by
+    rw [Finset.sum_image]
+    · rw [← Finset.sum_attach ((G.neighborFinset u).erase v)]
+      refine Finset.sum_congr rfl fun w _ => ?_
+      have hw : G.Adj u w.1 := (G.mem_neighborFinset u w.1).mp (mem_of_mem_erase w.2)
+      simp [hw]
+    · intro w1 _ w2 _ heq
+      have hse : s(u, w1.1) = s(u, w2.1) := congrArg Subtype.val heq
+      rcases Sym2.eq_iff.mp hse with ⟨_, h12⟩ | ⟨_, hw1u⟩
+      · exact Subtype.ext h12
+      · exfalso
+        have huw1 : G.Adj u w1.1 := (G.mem_neighborFinset u w1.1).mp (mem_of_mem_erase w1.2)
+        exact huw1.ne hw1u.symm
+  have hsumB : ∑ x ∈ B, f x =
+      ∑ z ∈ (G.neighborFinset v).erase u, if hz : G.Adj v z then f ⟨s(v, z), hz⟩ else 0 := by
+    rw [Finset.sum_image]
+    · rw [← Finset.sum_attach ((G.neighborFinset v).erase u)]
+      refine Finset.sum_congr rfl fun z _ => ?_
+      have hz : G.Adj v z.1 := (G.mem_neighborFinset v z.1).mp (mem_of_mem_erase z.2)
+      simp [hz]
+    · intro z1 _ z2 _ heq
+      have hse : s(v, z1.1) = s(v, z2.1) := congrArg Subtype.val heq
+      rcases Sym2.eq_iff.mp hse with ⟨_, h12⟩ | ⟨_, hz1v⟩
+      · exact Subtype.ext h12
+      · exfalso
+        have hvz1 : G.Adj v z1.1 := (G.mem_neighborFinset v z1.1).mp (mem_of_mem_erase z1.2)
+        exact hvz1.ne hz1v.symm
+  rw [hunion, Finset.sum_union hdisj, hsumA, hsumB]
 
-private lemma sum_edgeSet_restricted {V : Type} [Fintype V] (H : SimpleGraph V)
-    (P : V → Prop) (f : V → ℝ) :
-    ∑ e ∈ univ.filter (fun e : H.edgeSet => ∀ x ∈ e.1, P x),
-      (∑ x ∈ univ.filter (fun x : V => x ∈ e.1), f x) =
-    ∑ x ∈ univ.filter P, ((univ.filter (fun y : V => H.Adj x y ∧ P y)).card : ℝ) * f x := by
-  trans (∑ e : H.edgeSet, ∑ x : V,
-    if (∀ z ∈ e.1, P z) ∧ x ∈ e.1 then f x else 0)
-  · rw [sum_filter]
-    refine sum_congr rfl fun e _ => ?_
-    by_cases hP : ∀ z ∈ e.1, P z
-    · rw [if_pos hP, sum_filter]
-      refine sum_congr rfl fun x _ => ?_
-      by_cases hx : x ∈ e.1
-      · rw [if_pos hx, if_pos ⟨hP, hx⟩]
-      · rw [if_neg hx, if_neg (fun ⟨_, b⟩ => hx b)]
-    · rw [if_neg hP]
-      symm
-      refine sum_eq_zero fun x _ => ?_
-      rw [if_neg (fun ⟨a, _⟩ => hP a)]
-  · rw [sum_comm, sum_filter]
-    refine sum_congr rfl fun x _ => ?_
-    by_cases hPx : P x
-    · rw [if_pos hPx]
-      have hcard := card_edgeSet_incident_pred H P x hPx
-      rw [← hcard, ← nsmul_eq_mul, ← sum_const, sum_filter]
-      refine sum_congr rfl fun e _ => ?_
-      by_cases h : x ∈ e.1 ∧ ∀ z ∈ e.1, P z
-      · rw [if_pos ⟨h.2, h.1⟩, if_pos h]
-      · have h' : ¬((∀ z ∈ e.1, P z) ∧ x ∈ e.1) := fun ⟨a, b⟩ => h ⟨b, a⟩
-        rw [if_neg h', if_neg h]
-    · rw [if_neg hPx]
-      refine sum_eq_zero fun e _ => ?_
-      have h' : ¬((∀ z ∈ e.1, P z) ∧ x ∈ e.1) := fun ⟨hP, hx⟩ => hPx (hP x hx)
-      rw [if_neg h']
+section
+variable {V : Type} [Fintype V] (G : SimpleGraph V)
 
-private lemma card_cross_edges {V : Type} [Fintype V] (H : SimpleGraph V) (P : V → Prop) :
-    ((univ.filter (fun e : H.edgeSet => (∃ x ∈ e.1, P x) ∧ (∃ y ∈ e.1, ¬ P y))).card : ℝ) =
-    ∑ x ∈ univ.filter P, ((univ.filter (fun y : V => H.Adj x y ∧ ¬ P y)).card : ℝ) := by
-  have h1 : ∀ e : H.edgeSet,
-      ((∃ x ∈ e.1, P x) ∧ (∃ y ∈ e.1, ¬ P y)) →
-      (∑ x : V, if x ∈ e.1 ∧ P x then (1 : ℝ) else 0) = 1 := by
-    intro e ⟨⟨x₀, hx₀, hPx₀⟩, ⟨y₀, hy₀, hPy₀⟩⟩
-    have hne : x₀ ≠ y₀ := fun h => hPy₀ (h ▸ hPx₀)
-    have heq : e.1 = s(x₀, y₀) := (Sym2.mem_and_mem_iff hne).mp ⟨hx₀, hy₀⟩
-    rw [Finset.sum_eq_single x₀]
-    · rw [if_pos ⟨hx₀, hPx₀⟩]
-    · intro b _ hb
-      by_cases hbm : b ∈ e.1
-      · rw [heq, Sym2.mem_iff] at hbm
-        rcases hbm with rfl | rfl
-        · exact absurd rfl hb
-        · rw [if_neg (fun ⟨_, hPb⟩ => hPy₀ hPb)]
-      · rw [if_neg (fun ⟨h, _⟩ => hbm h)]
-    · intro h; exact absurd (mem_univ x₀) h
-  have hlhs : ((univ.filter (fun e : H.edgeSet => (∃ x ∈ e.1, P x) ∧ (∃ y ∈ e.1, ¬ P y))).card : ℝ) =
-      ∑ e : H.edgeSet, ∑ x : V,
-        if x ∈ e.1 ∧ P x ∧ ∃ y ∈ e.1, ¬ P y then (1 : ℝ) else 0 := by
-    rw [card_eq_sum_ones, Nat.cast_sum]
-    simp only [Nat.cast_one]
-    rw [sum_filter]
-    refine sum_congr rfl fun e _ => ?_
-    by_cases h : (∃ x ∈ e.1, P x) ∧ (∃ y ∈ e.1, ¬ P y)
-    · calc (if (∃ x ∈ e.1, P x) ∧ (∃ y ∈ e.1, ¬ P y) then (1 : ℝ) else 0)
-          = 1 := if_pos h
-        _ = ∑ x : V, if x ∈ e.1 ∧ P x then (1 : ℝ) else 0 := (h1 e h).symm
-        _ = ∑ x : V, if x ∈ e.1 ∧ P x ∧ ∃ y ∈ e.1, ¬ P y then (1 : ℝ) else 0 := by
-            refine sum_congr rfl fun x _ => ?_
-            by_cases hx : x ∈ e.1 ∧ P x
-            · rw [if_pos hx, if_pos ⟨hx.1, hx.2, h.2⟩]
-            · rw [if_neg hx, if_neg (fun ⟨a, b, _⟩ => hx ⟨a, b⟩)]
-    · rw [if_neg h]
-      symm
-      refine sum_eq_zero fun x _ => ?_
-      have hn : ¬(x ∈ e.1 ∧ P x ∧ ∃ y ∈ e.1, ¬ P y) := by
-        rintro ⟨hx, hPx, hy⟩
-        exact h ⟨⟨x, hx, hPx⟩, hy⟩
-      rw [if_neg hn]
-  rw [hlhs, sum_comm, sum_filter]
-  refine sum_congr rfl fun x _ => ?_
-  by_cases hPx : P x
-  · rw [if_pos hPx]
-    have hbij : (univ.filter (fun e : H.edgeSet => x ∈ e.1 ∧ ∃ y ∈ e.1, ¬ P y)).card =
-        (univ.filter (fun y : V => H.Adj x y ∧ ¬ P y)).card := by
-      refine Finset.card_bij
-        (fun (e : H.edgeSet) (he : e ∈ univ.filter (fun e : H.edgeSet => x ∈ e.1 ∧ ∃ y ∈ e.1, ¬ P y)) =>
-          Sym2.Mem.other (mem_filter.mp he).2.1) ?_ ?_ ?_
-      · intro e he
-        have ⟨hx, ⟨y, hy, hPy⟩⟩ := (mem_filter.mp he).2
-        have hspec : s(x, Sym2.Mem.other hx) = e.1 := Sym2.other_spec hx
-        have hne : x ≠ y := fun h => hPy (h ▸ hPx)
-        have hy_mem : y ∈ s(x, Sym2.Mem.other hx) := hspec.symm ▸ hy
-        rw [Sym2.mem_iff] at hy_mem
-        have hy_eq : Sym2.Mem.other hx = y := by
-          rcases hy_mem with hxy | hyo
-          · exact absurd hxy.symm hne
-          · exact hyo.symm
-        rw [mem_filter]
-        refine ⟨mem_univ _, ?_, hy_eq ▸ hPy⟩
-        have hm : s(x, Sym2.Mem.other hx) ∈ H.edgeSet := by rw [hspec]; exact e.2
-        exact H.mem_edgeSet.mp hm
-      · intro e₁ he₁ e₂ he₂ h
-        have hx₁ := (mem_filter.mp he₁).2.1
-        have hx₂ := (mem_filter.mp he₂).2.1
-        apply Subtype.ext
-        rw [← Sym2.other_spec hx₁, ← Sym2.other_spec hx₂, h]
-      · intro y hy
-        have ⟨hadj, hPy⟩ := (mem_filter.mp hy).2
-        refine ⟨⟨s(x, y), H.mem_edgeSet.mpr hadj⟩, ?_, ?_⟩
-        · rw [mem_filter]
-          exact ⟨mem_univ _, by simp, ⟨y, by simp, hPy⟩⟩
-        · have hspec := Sym2.other_spec (show x ∈ s(x, y) by simp)
-          have hpair := Sym2.eq_iff.mp hspec
-          rcases hpair with ⟨_, h2⟩ | ⟨h1, _⟩
-          · exact h2
-          · exfalso; exact hadj.ne h1
-    rw [← hbij, card_eq_sum_ones, Nat.cast_sum]
-    simp only [Nat.cast_one]
-    rw [sum_filter]
-    refine sum_congr rfl fun e _ => ?_
-    by_cases he : x ∈ e.1 ∧ ∃ y ∈ e.1, ¬ P y
-    · rw [if_pos ⟨he.1, hPx, he.2⟩, if_pos he]
-    · rw [if_neg (fun ⟨a, _, c⟩ => he ⟨a, c⟩), if_neg he]
-  · rw [if_neg hPx]
-    refine sum_eq_zero fun e _ => ?_
-    rw [if_neg (fun ⟨_, b, _⟩ => hPx b)]
+private lemma core_count (d : ℕ) (x : V) :
+    (Nat.card {y : V // G.Adj x y ∧ deg G y = d} : ℝ) =
+      ∑ w ∈ G.neighborFinset x, if deg G w = d then (1 : ℝ) else 0 := by
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype, ← sum_filter,
+    neighborFinset_eq_filter, filter_filter]
+  simp
 
-private lemma exp_am_gm (u x y : ℝ) :
-    Real.exp (-u * (x + y)) ≤ (Real.exp (-(2 * u) * x) + Real.exp (-(2 * u) * y)) / 2 := by
-  have hsq : 0 ≤ (Real.exp (-u * x) - Real.exp (-u * y)) ^ 2 := sq_nonneg _
-  have h1 : Real.exp (-u * x) ^ 2 = Real.exp (-(2 * u) * x) := by
-    rw [sq, ← Real.exp_add]; congr 1; ring
-  have h2 : Real.exp (-u * y) ^ 2 = Real.exp (-(2 * u) * y) := by
-    rw [sq, ← Real.exp_add]; congr 1; ring
-  have h3 : Real.exp (-u * x) * Real.exp (-u * y) = Real.exp (-u * (x + y)) := by
-    rw [← Real.exp_add]; congr 1; ring
-  nlinarith
+private lemma core_add {u v : V} (h : G.Adj u v) :
+    deg G.lineGraph ⟨s(u,v),h⟩ + 2 = deg G u + deg G v := by
+  have hv := core_lineDeg G h
+  simp only [deg, Nat.card_eq_fintype_card, card_neighborSet_eq_degree]
+  omega
 
-private lemma prod_pos (j : ℕ) : 0 < ∏ i ∈ range j, (1 + (2 : ℝ) ^ i / 2) := by
+variable {d r : ℕ}
+
+private lemma core_mark (hd : 2 ≤ d) (h : Reg G d r) {u v : V} (a : G.Adj u v) :
+    deg G.lineGraph ⟨s(u,v),a⟩ = 2*d-2 ↔ deg G u = d ∧ deg G v = d := by
+  have := core_add G a
+  have hu := h.1 u
+  have hv := h.1 v
+  omega
+
+private lemma core_side (hd : 2 ≤ d) (h : Reg G d r) {u v : V} (a : G.Adj u v)
+    (hu : deg G u = d) (hv : deg G v = d) :
+    (∑ w ∈ (G.neighborFinset u).erase v,
+      if hw : G.Adj u w then
+        (if deg G.lineGraph ⟨s(u,w),hw⟩ = 2*d-2 then (1 : ℝ) else 0)
+      else 0) + 1 = (r : ℝ) := by
+  have eq := core_count G d u
+  rw [h.2 u hu] at eq
+  rw [eq, ← sum_erase_add _ _ ((G.mem_neighborFinset u v).mpr a), if_pos hv]
+  refine congrArg (· + (1 : ℝ)) (sum_congr rfl fun w hw => ?_)
+  have b := (G.mem_neighborFinset u w).mp (mem_of_mem_erase hw)
+  rw [dif_pos b]
+  simp only [core_mark G hd h b, hu, true_and]
+
+private lemma core_internal (hd : 2 ≤ d) (hr : 2 ≤ r) (h : Reg G d r)
+    {u v : V} (a : G.Adj u v) (hm : deg G.lineGraph ⟨s(u,v),a⟩ = 2*d-2) :
+    Nat.card {y : G.edgeSet // G.lineGraph.Adj ⟨s(u,v),a⟩ y ∧
+      deg G.lineGraph y = 2*d-2} = 2*r-2 := by
+  obtain ⟨hu,hv⟩ := (core_mark G hd h a).mp hm
+  apply Nat.cast_injective (R := ℝ)
+  rw [core_count, coreLineNeighbors G a, Nat.cast_sub (by omega : 2 ≤ 2*r)]
+  push_cast
+  linarith only [core_side G hd h a hu hv, core_side G hd h a.symm hv hu]
+
+private lemma core_total (hd : 2 ≤ d) (h : Reg G d r) :
+    topCount G.lineGraph (2*d-2) = topCount G d * (r / 2 : ℝ) := by
+  let g (e : G.edgeSet) : ℝ :=
+    if deg G.lineGraph e = 2*d-2 then 1 else 0
+  let f (x y : V) : ℝ :=
+    if deg G x = d then (if deg G y = d then (1 : ℝ) else 0) / 2 else 0
+  have eq : ∀ u v (a : G.Adj u v), g ⟨s(u,v),a⟩ = f u v + f v u := by
+    intro u v a
+    unfold g f
+    simp only [core_mark G hd h a]
+    by_cases hu : deg G u = d <;> by_cases hv : deg G v = d <;>
+      simp [hu,hv]; norm_num
+  change ∑ e, g e = _
+  rw [core_edgeSum G g f eq, topCount, sum_mul]
+  refine sum_congr rfl fun u _ => ?_
+  by_cases hu : deg G u = d
+  · have hsum := core_count G d u
+    rw [h.2 u hu] at hsum
+    simp only [f, if_pos hu, one_mul, ← Finset.sum_div, ← hsum]
+  · simp [f, hu]
+
+private lemma core_step (d r : ℕ) (hd : 2 ≤ d) (hr : 2 ≤ r) (h : Reg G d r) :
+    Reg G.lineGraph (2*d-2) (2*r-2) ∧
+      topCount G.lineGraph (2*d-2) = topCount G d * (r / 2 : ℝ) := by
+  refine ⟨⟨?_, ?_⟩, core_total G hd h⟩
+  · rintro ⟨⟨u,v⟩,a⟩
+    have hg := core_add G (show G.Adj u v from a)
+    have hu := h.1 u
+    have hv := h.1 v
+    change deg G.lineGraph ⟨s(u,v),a⟩ ≤ _
+    omega
+  · rintro ⟨⟨u,v⟩,a⟩ hm
+    exact core_internal G hd hr h (show G.Adj u v from a) hm
+
+end
+
+-- The dart count adapts @Deldor14's R2 edgeSum to real inequalities.
+private theorem weightEdgeSum {V : Type} [Fintype V] (G : SimpleGraph V) (g : G.edgeSet → ℝ) (f : V → V → ℝ)
+    (h : ∀ u v (a : G.Adj u v), g ⟨s(u,v),a⟩ ≤ f u v + f v u) :
+    ∑ e, g e ≤ ∑ u, ∑ v ∈ G.neighborFinset u, f u v := by
+  let p := fun d : G.Dart => f d.fst d.snd
+  let q := fun d : G.Dart => (⟨d.edge,d.edge_mem⟩ : G.edgeSet)
+  apply le_of_le_of_eq (b := ∑ d, p d)
+  · rw [← sum_fiberwise univ q p]
+    apply sum_le_sum
+    rintro ⟨⟨u,v⟩,ha⟩ _
+    let d : G.Dart := ⟨(u,v),ha⟩
+    have hh : univ.filter (fun t => q t = q d) = {d,d.symm} := by
+      simpa only [q,Subtype.mk.injEq] using d.edge_fiber
+    change g ⟨s(u,v),ha⟩ ≤ ∑ t ∈ univ.filter (fun t => q t = q d), p t
+    rw [hh,sum_pair d.symm_ne.symm]
+    exact h u v ha
+  · rw [← sum_fiberwise univ (fun d : G.Dart => d.fst) p]
+    apply sum_congr rfl
+    intro u _
+    rw [G.dart_fst_fiber,sum_image (G.dartOfNeighborSet_injective u).injOn,
+      sum_subtype (G.neighborFinset u) (fun v => G.mem_neighborFinset u v)]
+    rfl
+
+private lemma weightCharge {V : Type} [Fintype V] (G : SimpleGraph V) (d : ℕ)
+    (h : ∀ x, deg G x ≤ d) (g : G.edgeSet → ℝ) (f : V → ℝ)
+    (hf : ∀ x, 0 ≤ f x) (hp : ∀ x y (a : G.Adj x y), g ⟨s(x,y),a⟩ ≤ f x + f y) :
+    (∑ e, g e) ≤ d * ∑ x, f x := by
+  refine (weightEdgeSum G g (fun x _ => f x) hp).trans ?_
+  rw [Finset.mul_sum]
+  apply sum_le_sum
+  intro x _
+  rw [sum_const, card_neighborFinset_eq_degree, nsmul_eq_mul]
+  have hh := h x
+  simp only [deg, Nat.card_eq_fintype_card, card_neighborSet_eq_degree] at hh
+  exact mul_le_mul_of_nonneg_right (by exact_mod_cast hh) (hf x)
+
+private lemma weight_step {V : Type} [Fintype V] (G : SimpleGraph V) (d : ℕ) (hd : 2 ≤ d)
+    (h : ∀ x, deg G x ≤ d) (u : ℝ) (hu : 0 < u) :
+    mass G.lineGraph (2*d-2) u ≤ d * (topCount G d + Real.exp (-u) * mass G d u) ∧
+    mass G.lineGraph (2*d-2) u ≤ d * mass G d (2*u) := by
+  let w (x : V) := Real.exp (-u * ((d : ℝ) - deg G x))
+  let g (e : G.edgeSet) := Real.exp (-u * (((2*d-2 : ℕ) : ℝ) - deg G.lineGraph e))
+  have edge (x y : V) (a : G.Adj x y) : g ⟨s(x,y),a⟩ = w x * w y := by
+    have he : (deg G.lineGraph ⟨s(x,y),a⟩ : ℝ) + 2 = deg G x + (deg G y : ℝ) := by
+      exact_mod_cast core_add G a
+    unfold g w
+    rw [← Real.exp_add, Nat.cast_sub (by omega : 2 ≤ 2*d)]
+    push_cast
+    congr 1
+    rw [show (deg G.lineGraph ⟨s(x,y),a⟩ : ℝ) = deg G x + (deg G y : ℝ) - 2 by linarith]
+    ring
+  have wp (x : V) : 0 ≤ w x := (Real.exp_pos _).le
+  have wb (x : V) : w x ≤ 1 := by
+    apply Real.exp_le_one_iff.mpr
+    exact mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr hu.le)
+      (sub_nonneg.mpr (by exact_mod_cast h x))
+  simp only [mass, topCount, finsum_eq_sum_of_fintype]
+  constructor
+  · rw [Finset.mul_sum, ← Finset.sum_add_distrib]
+    let f (x : V) := (if deg G x = d then (1 : ℝ) else 0) + Real.exp (-u) * w x
+    have fp (x : V) : 0 ≤ f x := by
+      apply add_nonneg
+      · split <;> norm_num
+      · exact mul_nonneg (Real.exp_pos _).le (wp x)
+    refine weightCharge G d h g f fp ?_
+    intro x y a
+    rw [edge x y a]
+    by_cases hy : deg G y = d
+    · have h1 : 1 ≤ f y := by
+        unfold f
+        rw [if_pos hy]
+        exact le_add_of_nonneg_right (mul_nonneg (Real.exp_pos _).le (wp y))
+      exact (mul_le_one₀ (wb x) (wp y) (wb y)).trans (h1.trans (le_add_of_nonneg_left (fp x)))
+    · have hy' : (deg G y : ℝ) + 1 ≤ d := by
+        have := h y
+        exact_mod_cast (show deg G y + 1 ≤ d by omega)
+      have h2 : w y ≤ Real.exp (-u) := by
+        apply Real.exp_le_exp.mpr
+        nlinarith
+      apply le_add_of_le_of_nonneg _ (fp y)
+      rw [mul_comm]
+      refine (mul_le_mul_of_nonneg_right h2 (wp x)).trans ?_
+      exact le_add_of_nonneg_left (by split <;> norm_num)
+  · let f (x : V) := Real.exp (-(2*u) * ((d : ℝ) - deg G x))
+    have sq (x : V) : f x = w x ^ 2 := by
+      unfold f w
+      rw [pow_two, ← Real.exp_add]
+      congr 1
+      ring
+    refine weightCharge G d h g f (fun _ => (Real.exp_pos _).le) ?_
+    intro x y a
+    rw [edge x y a, sq, sq]
+    nlinarith [sq_nonneg (w x - w y), sq_nonneg (w x), sq_nonneg (w y)]
+
+private lemma star_cardLine {V : Type} [Finite V] (G : SimpleGraph V) {u v : V} (h : G.Adj u v) :
+    Nat.card (G.lineGraph.neighborSet ⟨s(u,v),h⟩) + 2 =
+    Nat.card (G.neighborSet u) + Nat.card (G.neighborSet v) := by
+  classical
+  let _ := Fintype.ofFinite V
+  have hv := core_lineDeg G h
+  simp only [Nat.card_eq_fintype_card, card_neighborSet_eq_degree]
+  omega
+
+private lemma star_base {V : Type} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj] (e : V)
+    (he : G.degree e = 4) (ho : ∀ x, x ≠ e → G.degree x = 2 ∨ G.degree x = 3)
+    (hn : ∀ x, G.Adj e x → G.degree x = 3) :
+    Reg G.lineGraph 5 3 ∧ topCount G.lineGraph 5 = 4 := by
+  classical
+  have peaks (a : G.edgeSet) :
+      deg G.lineGraph a ≤ 5 ∧ (deg G.lineGraph a = 5 ↔ e ∈ a.val) := by
+    obtain ⟨⟨x,y⟩,h⟩ := a
+    change G.Adj x y at h
+    have hd : deg G.lineGraph ⟨s(x,y),h⟩ + 2 = G.degree x + G.degree y := by
+      unfold deg
+      rw [star_cardLine G h]
+      simp only [Nat.card_eq_fintype_card, card_neighborSet_eq_degree]
+    change deg G.lineGraph ⟨s(x,y),h⟩ ≤ 5 ∧ (deg G.lineGraph ⟨s(x,y),h⟩ = 5 ↔ e ∈ s(x,y))
+    rw [Sym2.mem_iff]
+    by_cases hx : x = e
+    · subst x
+      rw [he, hn y h] at hd
+      exact ⟨by omega, ⟨fun _ => .inl rfl, fun _ => by omega⟩⟩
+    by_cases hy : y = e
+    · subst y
+      rw [he, hn x h.symm] at hd
+      exact ⟨by omega, ⟨fun _ => .inr rfl, fun _ => by omega⟩⟩
+    have hx' := ho x hx
+    have hy' := ho y hy
+    have hn' : ¬(e = x ∨ e = y) := not_or.mpr ⟨Ne.symm hx, Ne.symm hy⟩
+    exact ⟨by omega, ⟨fun h5 => by omega, fun h0 => (hn' h0).elim⟩⟩
+  let S := univ.filter (fun a : G.edgeSet => deg G.lineGraph a = 5)
+  have mem (a : G.edgeSet) : a ∈ S ↔ deg G.lineGraph a = 5 := by
+    simp only [S, mem_filter, mem_univ, true_and]
+  have stars : S.image Subtype.val = G.incidenceFinset e := by
+    ext z
+    rw [mem_image, G.incidenceFinset_eq_filter, mem_filter, mem_edgeFinset]
+    constructor
+    · rintro ⟨a,ha,rfl⟩
+      exact ⟨a.property, (peaks a).2.mp ((mem a).mp ha)⟩
+    · rintro ⟨hz, hez⟩
+      exact ⟨⟨z,hz⟩, (mem _).mpr ((peaks _).2.mpr hez), rfl⟩
+  have size := congrArg Finset.card stars
+  rw [card_image_of_injective _ Subtype.val_injective, G.card_incidenceFinset_eq_degree, he] at size
+  refine ⟨⟨fun a => (peaks a).1, ?_⟩, ?_⟩
+  · intro a ha
+    have eq : univ.filter (fun b : G.edgeSet =>
+        G.lineGraph.Adj a b ∧ deg G.lineGraph b = 5) = S.erase a := by
+      ext b
+      simp only [mem_filter, mem_univ, true_and, mem_erase, mem]
+      constructor
+      · exact fun h => ⟨h.1.ne.symm, h.2⟩
+      · rintro ⟨hne,hb⟩
+        exact ⟨lineGraph_adj_iff_exists.mpr ⟨hne.symm,e,(peaks a).2.mp ha,(peaks b).2.mp hb⟩,hb⟩
+    rw [Nat.card_eq_fintype_card, Fintype.card_subtype, eq,
+      card_erase_of_mem ((mem a).mpr ha), size]
+  · unfold topCount
+    rw [← sum_filter]
+    change ∑ _a ∈ S, (1 : ℝ) = 4
+    simp [size]
+
+def growth (j : ℕ) : ℝ := 1 + (2:ℝ)^j / 2
+def scale (j : ℕ) : ℝ := ∏ i ∈ range j, growth i
+
+private lemma scale_succ (j : ℕ) : scale (j+1) = scale j * growth j :=
+  Finset.prod_range_succ _ _
+
+private lemma scale_pos (j : ℕ) : 0 < scale j := by
   apply Finset.prod_pos
   intro i _
+  unfold growth
   positivity
 
-private lemma exp_neg_le_one_eighth {u : ℝ} (hu : 3 ≤ u) : Real.exp (-u) ≤ 1 / 8 := by
-  have h1 : (2 : ℝ) ≤ Real.exp 1 := by linarith [Real.add_one_le_exp (1 : ℝ)]
-  have h3 : (8 : ℝ) ≤ Real.exp 3 := by
-    have h3eq : Real.exp 3 = Real.exp 1 ^ 3 := by
-      have : (3 : ℝ) = ((3 : ℕ) : ℝ) * 1 := by norm_num
-      rw [this, Real.exp_nat_mul]
-    rw [h3eq]
-    have : (2 : ℝ) ^ 3 ≤ Real.exp 1 ^ 3 := pow_le_pow_left₀ (by norm_num) h1 3
+private lemma at_scale (F : ℕ → ℝ → ℝ)
+    (step : ∀ j u, 0 < u →
+      F (j+1) u ≤ 6 * growth j * (4 * scale j + Real.exp (-u) * F j u) ∧
+      F (j+1) u ≤ 6 * growth j * F j (2*u))
+    (u : ℝ) (hu : 0 < u) : ∃ M : ℝ, ∀ j, F j u ≤ M * scale j := by
+  suffices aux : ∀ n : ℕ, ∀ v : ℝ, 0 < v → 12 ≤ (n+1:ℝ) * v →
+      ∃ M : ℝ, ∀ j, F j v ≤ M * scale j by
+    obtain ⟨n, hn⟩ := exists_nat_gt (12 / u)
+    apply aux n u hu
+    have h := (div_lt_iff₀ hu).mp hn
     linarith
-  have hu' : (8 : ℝ) ≤ Real.exp u := h3.trans (Real.exp_le_exp.mpr hu)
-  rw [Real.exp_neg, inv_eq_one_div]
-  exact one_div_le_one_div_of_le (by norm_num) hu'
-
-private def GoodLevel (X : Σ V : Type, SimpleGraph V) (j : ℕ) : Prop :=
-  (∀ x : X.1, vdeg X.2 x ≤ 2 + 3 * 2 ^ j) ∧
-  (∀ x : X.1, vdeg X.2 x = 2 + 3 * 2 ^ j →
-    Nat.card {y : X.1 // X.2.Adj x y ∧ vdeg X.2 y = 2 + 3 * 2 ^ j} = 2 + 2 ^ j) ∧
-  (Nat.card {x : X.1 // vdeg X.2 x = 2 + 3 * 2 ^ j} : ℝ) =
-    4 * ∏ i ∈ range j, (1 + (2 : ℝ) ^ i / 2)
-
-private lemma card_subtype_eq_filter_card {α : Type} [Fintype α] (p : α → Prop) [DecidablePred p] :
-    Nat.card {x : α // p x} = (univ.filter p).card := by
-  rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
-
-private lemma goodLevel_zero
-    (V : Type) [Fintype V] (G : SimpleGraph V) (e : V)
-    (hge : vdeg G e = 4)
-    (hgx : ∀ x, x ≠ e → vdeg G x ≤ 3)
-    (hgn : ∀ x, G.Adj e x → vdeg G x = 3) :
-    GoodLevel (lineStep ⟨V, G⟩) 0 := by
-  dsimp only [GoodLevel, lineStep]
-  have hdeg_char : ∀ w : G.edgeSet,
-      vdeg G.lineGraph w ≤ 5 ∧ (vdeg G.lineGraph w = 5 ↔ e ∈ w.1) := by
-    rintro ⟨ew, hw⟩
-    induction ew using Sym2.ind with
-    | _ u v =>
-      have hadj : G.Adj u v := G.mem_edgeSet.mp hw
-      have hdeg : vdeg G.lineGraph ⟨s(u, v), hw⟩ + 2 = vdeg G u + vdeg G v :=
-        lineGraph_vdeg_add_two G u v hadj
-      by_cases hu : u = e
-      · have hdu : vdeg G u = 4 := hu ▸ hge
-        have hdv : vdeg G v = 3 := hgn v (hu ▸ hadj)
-        have hval : vdeg G.lineGraph ⟨s(u, v), hw⟩ = 5 := by omega
-        exact ⟨by omega, ⟨fun _ => by simp [hu], fun _ => hval⟩⟩
-      · by_cases hv : v = e
-        · have hdv : vdeg G v = 4 := hv ▸ hge
-          have hdu : vdeg G u = 3 := hgn u (hv ▸ hadj.symm)
-          have hval : vdeg G.lineGraph ⟨s(u, v), hw⟩ = 5 := by omega
-          exact ⟨by omega, ⟨fun _ => by simp [hv], fun _ => hval⟩⟩
-        · have hdu := hgx u hu
-          have hdv := hgx v hv
-          have hval : vdeg G.lineGraph ⟨s(u, v), hw⟩ ≤ 4 := by omega
-          have hne : e ∉ s(u, v) := by
-            simp only [Sym2.mem_iff, not_or]
-            exact ⟨Ne.symm hu, Ne.symm hv⟩
-          exact ⟨by omega, ⟨fun h5 => by omega, fun he => absurd he hne⟩⟩
-  have hS0 : univ.filter (fun w : G.edgeSet => vdeg G.lineGraph w = 5) =
-      univ.filter (fun w : G.edgeSet => e ∈ w.1) := by
-    ext w
-    simp only [mem_filter, mem_univ, true_and]
-    exact (hdeg_char w).2
-  have hS0_card : (univ.filter (fun w : G.edgeSet => vdeg G.lineGraph w = 5)).card = 4 := by
-    rw [hS0, card_edgeSet_incident G e, hge]
-  refine ⟨fun w => (hdeg_char w).1, ?_, ?_⟩
-  · intro w hw
-    rw [card_subtype_eq_filter_card]
-    have hw5 : vdeg G.lineGraph w = 5 := by simpa using hw
-    have hew : e ∈ w.1 := (hdeg_char w).2.mp hw5
-    have hfilt : univ.filter (fun y : G.edgeSet => G.lineGraph.Adj w y ∧ vdeg G.lineGraph y = 5) =
-        (univ.filter (fun y : G.edgeSet => vdeg G.lineGraph y = 5)).erase w := by
-      ext y
-      simp only [mem_filter, mem_univ, true_and, mem_erase]
-      constructor
-      · rintro ⟨hadj, hy5⟩
-        exact ⟨hadj.ne.symm, hy5⟩
-      · rintro ⟨hne, hy5⟩
-        refine ⟨?_, hy5⟩
-        have hey : e ∈ y.1 := (hdeg_char y).2.mp hy5
-        exact ⟨hne.symm, ⟨e, hew, hey⟩⟩
-    have hw_mem : w ∈ univ.filter (fun y : G.edgeSet => vdeg G.lineGraph y = 5) :=
-      mem_filter.mpr ⟨mem_univ _, hw5⟩
-    have hgoal : (univ.filter (fun y : G.edgeSet => G.lineGraph.Adj w y ∧ vdeg G.lineGraph y = 5)).card = 3 := by
-      rw [hfilt, card_erase_of_mem hw_mem, hS0_card]
-    simpa using hgoal
-  · rw [card_subtype_eq_filter_card]
-    simp only [pow_zero, mul_one, range_zero, prod_empty]
-    norm_num [hS0_card]
-
-private lemma goodLevel_step (X : Σ V : Type, SimpleGraph V) [Finite X.1] (j : ℕ)
-    (hX : GoodLevel X j) :
-    GoodLevel (lineStep X) (j + 1) := by
-  let : Fintype X.1 := Fintype.ofFinite X.1
-  obtain ⟨hle, hreg, hcard⟩ := hX
-  dsimp only [GoodLevel, lineStep]
-  let P : X.1 → Prop := fun x => vdeg X.2 x = 2 + 3 * 2 ^ j
-  have hdeg_char : ∀ w : X.2.edgeSet,
-      vdeg X.2.lineGraph w ≤ 2 + 3 * 2 ^ (j + 1) ∧
-      (vdeg X.2.lineGraph w = 2 + 3 * 2 ^ (j + 1) ↔ ∀ x ∈ w.1, P x) := by
-    rintro ⟨ew, hw⟩
-    induction ew using Sym2.ind with
-    | _ u v =>
-      have hadj : X.2.Adj u v := X.2.mem_edgeSet.mp hw
-      have hdeg : vdeg X.2.lineGraph ⟨s(u, v), hw⟩ + 2 = vdeg X.2 u + vdeg X.2 v :=
-        lineGraph_vdeg_add_two X.2 u v hadj
-      have hdu := hle u
-      have hdv := hle v
-      have hD : 2 + 3 * 2 ^ (j + 1) + 2 = (2 + 3 * 2 ^ j) + (2 + 3 * 2 ^ j) := by ring
-      constructor
-      · omega
-      · constructor
-        · intro heq x hx
-          rw [Sym2.mem_iff] at hx
-          rcases hx with rfl | rfl <;> dsimp [P] <;> omega
-        · intro hP
-          have hPu : vdeg X.2 u = 2 + 3 * 2 ^ j := hP u (by simp)
-          have hPv : vdeg X.2 v = 2 + 3 * 2 ^ j := hP v (by simp)
-          omega
-  refine ⟨fun w => (hdeg_char w).1, ?_, ?_⟩
-  · intro w hw
-    rw [card_subtype_eq_filter_card]
-    rcases w with ⟨ew, hwe⟩
-    induction ew using Sym2.ind with
-    | _ u v =>
-      have hadj : X.2.Adj u v := X.2.mem_edgeSet.mp hwe
-      have hP : ∀ z ∈ s(u, v), P z := (hdeg_char ⟨s(u, v), hwe⟩).2.mp hw
-      have hPu : P u := hP u (by simp)
-      have hPv : P v := hP v (by simp)
-      have hint := lineGraph_internal_degree_add_two X.2 P u v hadj hPu hPv
-      have hcard_eq : (univ.filter (fun y : X.2.edgeSet =>
-          X.2.lineGraph.Adj ⟨s(u, v), hwe⟩ y ∧ vdeg X.2.lineGraph y = 2 + 3 * 2 ^ (j + 1))).card =
-        (univ.filter (fun y : X.2.edgeSet =>
-          X.2.lineGraph.Adj ⟨s(u, v), hwe⟩ y ∧ ∀ z ∈ y.1, P z)).card := by
-        congr 1
-        ext y
-        simp only [mem_filter, mem_univ, true_and]
-        rw [(hdeg_char y).2]
-      rw [hcard_eq]
-      have hru : (univ.filter (fun y : X.1 => X.2.Adj u y ∧ P y)).card = 2 + 2 ^ j := by
-        have := hreg u hPu
-        rw [card_subtype_eq_filter_card] at this
-        convert this
-      have hrv : (univ.filter (fun y : X.1 => X.2.Adj v y ∧ P y)).card = 2 + 2 ^ j := by
-        have := hreg v hPv
-        rw [card_subtype_eq_filter_card] at this
-        convert this
-      have hint' : (univ.filter (fun y : X.2.edgeSet =>
-          X.2.lineGraph.Adj ⟨s(u, v), hwe⟩ y ∧ ∀ z ∈ y.1, P z)).card + 2 =
-          (2 + 2 ^ j) + (2 + 2 ^ j) := by
-        convert hint using 1
-        · congr 1; congr 1; ext y; simp
-        · exact congrArg₂ (· + ·) (by convert hru.symm) (by convert hrv.symm)
-      have hpow : 2 + 2 ^ (j + 1) + 2 = (2 + 2 ^ j) + (2 + 2 ^ j) := by ring
-      omega
-  · rw [card_subtype_eq_filter_card]
-    have hS_card_eq : (univ.filter (fun w : X.2.edgeSet =>
-        vdeg X.2.lineGraph w = 2 + 3 * 2 ^ (j + 1))).card =
-      (univ.filter (fun w : X.2.edgeSet => ∀ x ∈ w.1, P x)).card := by
-      congr 1
-      ext w
-      simp only [mem_filter, mem_univ, true_and]
-      exact (hdeg_char w).2
-    have hsum : (∑ w ∈ univ.filter (fun w : X.2.edgeSet => ∀ x ∈ w.1, P x),
-        (∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1), (1 : ℝ))) =
-        ∑ x ∈ univ.filter P, ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ P y)).card : ℝ) * 1 := by
-      convert sum_edgeSet_restricted X.2 P (fun _ => (1 : ℝ))
-    have hlhs : ∑ w ∈ univ.filter (fun w : X.2.edgeSet => ∀ x ∈ w.1, P x),
-        (∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1), (1 : ℝ)) =
-        2 * ((univ.filter (fun w : X.2.edgeSet => ∀ x ∈ w.1, P x)).card : ℝ) := by
-      have h2 : ∀ w ∈ univ.filter (fun w : X.2.edgeSet => ∀ x ∈ w.1, P x),
-          (∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1), (1 : ℝ)) = 2 := by
-        rintro ⟨ew, hwe⟩ _
-        induction ew using Sym2.ind with
-        | _ u v =>
-          have hadj : X.2.Adj u v := X.2.mem_edgeSet.mp hwe
-          rw [sum_endpoints_eq X.2 (fun _ => (1 : ℝ)) u v hadj]
-          norm_num
-      rw [sum_congr rfl h2, sum_const, nsmul_eq_mul]
-      ring
-    have hrhs : ∑ x ∈ univ.filter P,
-        ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ P y)).card : ℝ) * 1 =
-        ((univ.filter P).card : ℝ) * (2 + (2 : ℝ) ^ j) := by
-      have hconst : ∀ x ∈ univ.filter P,
-          ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ P y)).card : ℝ) * 1 = 2 + (2 : ℝ) ^ j := by
-        intro x hx
-        have hPx : P x := (mem_filter.mp hx).2
-        have hrx : (univ.filter (fun y : X.1 => X.2.Adj x y ∧ P y)).card = 2 + 2 ^ j := by
-          have := hreg x hPx
-          rw [card_subtype_eq_filter_card] at this
-          convert this
-        rw [hrx, mul_one]
-        push_cast
-        ring
-      rw [sum_congr rfl hconst, sum_const, nsmul_eq_mul]
-    have hcard_eq : ((univ.filter P).card : ℝ) = 4 * ∏ i ∈ range j, (1 + (2 : ℝ) ^ i / 2) := by
-      rw [card_subtype_eq_filter_card] at hcard
-      convert hcard
-    have htarget : ((univ.filter (fun w : X.2.edgeSet => ∀ x ∈ w.1, P x)).card : ℝ) =
-        4 * ∏ i ∈ range (j + 1), (1 + (2 : ℝ) ^ i / 2) := by
-      rw [hlhs, hrhs, hcard_eq] at hsum
-      rw [prod_range_succ]
-      linarith
-    convert htarget using 2
-
-private noncomputable def Afun (X : Σ V : Type, SimpleGraph V) (j : ℕ) (v : ℝ) : ℝ :=
-  (∑ᶠ x : X.1, Real.exp (-v * (2 + 3 * 2 ^ j - (vdeg X.2 x : ℝ)))) /
-    (∏ i ∈ range j, (1 + (2 : ℝ) ^ i / 2))
-
-private lemma Afun_eq_finset_sum (X : Σ V : Type, SimpleGraph V) [Fintype X.1] (j : ℕ) (v : ℝ) :
-    Afun X j v =
-    (∑ x : X.1, Real.exp (-v * ((2 + 3 * 2 ^ j : ℕ) - (vdeg X.2 x : ℝ)))) /
-      (∏ i ∈ range j, (1 + (2 : ℝ) ^ i / 2)) := by
-  unfold Afun
-  rw [finsum_eq_sum_of_fintype]
-  congr 1
-  refine sum_congr rfl fun x _ => ?_
-  push_cast
-  ring_nf
-
-private lemma Afun_lower (X : Σ V : Type, SimpleGraph V) [Finite X.1] (j : ℕ) (v : ℝ)
-    (hX : GoodLevel X j) :
-    1 ≤ Afun X j v := by
-  let : Fintype X.1 := Fintype.ofFinite X.1
-  rw [Afun_eq_finset_sum, one_le_div (prod_pos j)]
-  obtain ⟨_, _, hcard⟩ := hX
-  let S : Finset X.1 := univ.filter (fun x => vdeg X.2 x = 2 + 3 * 2 ^ j)
-  have hsum_ge : (S.card : ℝ) ≤
-      ∑ x : X.1, Real.exp (-v * ((2 + 3 * 2 ^ j : ℕ) - (vdeg X.2 x : ℝ))) := by
-    calc (S.card : ℝ)
-        = ∑ _x ∈ S, (1 : ℝ) := by rw [sum_const, nsmul_eq_mul, mul_one]
-      _ = ∑ x ∈ S, Real.exp (-v * ((2 + 3 * 2 ^ j : ℕ) - (vdeg X.2 x : ℝ))) := by
-          refine sum_congr rfl fun x hx => ?_
-          have hxdeg : vdeg X.2 x = 2 + 3 * 2 ^ j := (mem_filter.mp hx).2
-          rw [hxdeg, sub_self, mul_zero, Real.exp_zero]
-      _ ≤ ∑ x : X.1, Real.exp (-v * ((2 + 3 * 2 ^ j : ℕ) - (vdeg X.2 x : ℝ))) :=
-          Finset.sum_le_univ_sum_of_nonneg fun x => (Real.exp_pos _).le
-  have hPpos := prod_pos j
-  rw [card_subtype_eq_filter_card] at hcard
-  have hcard' : (S.card : ℝ) = 4 * ∏ i ∈ range j, (1 + (2 : ℝ) ^ i / 2) := by
-    convert hcard
-  linarith
-
-private lemma Afun_halve (X : Σ V : Type, SimpleGraph V) [Finite X.1] (j : ℕ) (v : ℝ)
-    (hle : ∀ x : X.1, vdeg X.2 x ≤ 2 + 3 * 2 ^ j) :
-    Afun (lineStep X) (j + 1) v ≤ 3 * Afun X j (2 * v) := by
-  let : Fintype X.1 := Fintype.ofFinite X.1
-  change Afun ⟨X.2.edgeSet, X.2.lineGraph⟩ (j + 1) v ≤ 3 * Afun X j (2 * v)
-  rw [Afun_eq_finset_sum ⟨X.2.edgeSet, X.2.lineGraph⟩, Afun_eq_finset_sum X]
-  let P : ℕ → ℝ := fun k => ∏ i ∈ range k, (1 + (2 : ℝ) ^ i / 2)
-  change (∑ w : X.2.edgeSet, Real.exp (-v * ((2 + 3 * 2 ^ (j + 1) : ℕ) - (vdeg X.2.lineGraph w : ℝ)))) /
-      P (j + 1) ≤
-    3 * ((∑ x : X.1, Real.exp (-(2 * v) * ((2 + 3 * 2 ^ j : ℕ) - (vdeg X.2 x : ℝ)))) / P j)
-  let g : X.1 → ℝ := fun x => (2 + 3 * 2 ^ j : ℕ) - (vdeg X.2 x : ℝ)
-  have hnum : ∑ w : X.2.edgeSet,
-      Real.exp (-v * ((2 + 3 * 2 ^ (j + 1) : ℕ) - (vdeg X.2.lineGraph w : ℝ))) ≤
-      ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 * ∑ x : X.1, Real.exp (-(2 * v) * g x) := by
-    have hstep1 : ∑ w : X.2.edgeSet,
-        Real.exp (-v * ((2 + 3 * 2 ^ (j + 1) : ℕ) - (vdeg X.2.lineGraph w : ℝ))) ≤
-        ∑ w : X.2.edgeSet, (∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1), Real.exp (-(2 * v) * g x)) / 2 := by
-      refine sum_le_sum fun w _ => ?_
-      rcases w with ⟨ew, hw⟩
-      induction ew using Sym2.ind with
-      | _ x y =>
-        have hadj : X.2.Adj x y := X.2.mem_edgeSet.mp hw
-        have hdeg : vdeg X.2.lineGraph ⟨s(x, y), hw⟩ + 2 = vdeg X.2 x + vdeg X.2 y :=
-          lineGraph_vdeg_add_two X.2 x y hadj
-        have hgap : ((2 + 3 * 2 ^ (j + 1) : ℕ) : ℝ) - (vdeg X.2.lineGraph ⟨s(x, y), hw⟩ : ℝ) =
-            g x + g y := by
-          dsimp [g]
-          have hdegR : (vdeg X.2.lineGraph ⟨s(x, y), hw⟩ : ℝ) + 2 =
-              (vdeg X.2 x : ℝ) + (vdeg X.2 y : ℝ) := by exact_mod_cast hdeg
-          have hpow : ((2 + 3 * 2 ^ (j + 1) : ℕ) : ℝ) + 2 =
-              ((2 + 3 * 2 ^ j : ℕ) : ℝ) + ((2 + 3 * 2 ^ j : ℕ) : ℝ) := by
-            push_cast; ring
-          linarith
-        rw [hgap, sum_endpoints_eq X.2 (fun z => Real.exp (-(2 * v) * g z)) x y hadj]
-        exact exp_am_gm v (g x) (g y)
-    have hsum_all : (∑ w : X.2.edgeSet, ∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1),
-        Real.exp (-(2 * v) * g x)) =
-        ∑ x : X.1, (vdeg X.2 x : ℝ) * Real.exp (-(2 * v) * g x) := by
-      have h0 : (∑ w ∈ univ.filter (fun w : X.2.edgeSet => ∀ x ∈ w.1, True),
-          ∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1), Real.exp (-(2 * v) * g x)) =
-          ∑ x ∈ univ.filter (fun _ : X.1 => True),
-            ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ True)).card : ℝ) * Real.exp (-(2 * v) * g x) := by
-        convert sum_edgeSet_restricted X.2 (fun _ => True) (fun x => Real.exp (-(2 * v) * g x))
-      simp only [imp_true_iff, filter_true, and_true] at h0
-      rw [h0]
-      refine sum_congr rfl fun x _ => ?_
-      have hc : (univ.filter (fun y : X.1 => X.2.Adj x y)).card = vdeg X.2 x := by
-        rw [vdeg_eq_degree, ← X.2.card_neighborFinset_eq_degree]
-        congr 1; ext y; simp [mem_neighborFinset]
-      rw [hc]
-    calc ∑ w : X.2.edgeSet,
-          Real.exp (-v * ((2 + 3 * 2 ^ (j + 1) : ℕ) - (vdeg X.2.lineGraph w : ℝ)))
-        ≤ (∑ w : X.2.edgeSet, ∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1),
-            Real.exp (-(2 * v) * g x)) / 2 := by
-          rw [sum_div]; exact hstep1
-      _ = (∑ x : X.1, (vdeg X.2 x : ℝ) * Real.exp (-(2 * v) * g x)) / 2 := by
-          rw [hsum_all]
-      _ ≤ (∑ x : X.1, ((2 + 3 * 2 ^ j : ℕ) : ℝ) * Real.exp (-(2 * v) * g x)) / 2 := by
-          apply div_le_div_of_nonneg_right _ (by norm_num)
-          refine sum_le_sum fun x _ => ?_
-          exact mul_le_mul_of_nonneg_right (by exact_mod_cast hle x) (Real.exp_pos _).le
-      _ = ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 * ∑ x : X.1, Real.exp (-(2 * v) * g x) := by
-          rw [← mul_sum]; ring
-  have hPsucc : P (j + 1) = P j * (1 + (2 : ℝ) ^ j / 2) := by
-    dsimp [P]; rw [prod_range_succ]
-  rw [hPsucc]
-  have hPpos : 0 < P j := prod_pos j
-  have hfac_pos : (0 : ℝ) < 1 + (2 : ℝ) ^ j / 2 := by positivity
-  have hratio : ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 ≤ 3 * (1 + (2 : ℝ) ^ j / 2) := by
-    push_cast; linarith
-  have hsum_nonneg : 0 ≤ ∑ x : X.1, Real.exp (-(2 * v) * g x) :=
-    sum_nonneg fun x _ => (Real.exp_pos _).le
-  rw [div_le_iff₀ (mul_pos hPpos hfac_pos)]
-  calc ∑ w : X.2.edgeSet,
-        Real.exp (-v * ((2 + 3 * 2 ^ (j + 1) : ℕ) - (vdeg X.2.lineGraph w : ℝ)))
-      ≤ ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 * ∑ x : X.1, Real.exp (-(2 * v) * g x) := hnum
-    _ ≤ 3 * (1 + (2 : ℝ) ^ j / 2) * ∑ x : X.1, Real.exp (-(2 * v) * g x) :=
-        mul_le_mul_of_nonneg_right hratio hsum_nonneg
-    _ = 3 * ((∑ x : X.1, Real.exp (-(2 * v) * g x)) / P j) * (P j * (1 + (2 : ℝ) ^ j / 2)) := by
-        field_simp [hPpos.ne']
-
-private lemma Afun_large_step (X : Σ V : Type, SimpleGraph V) [Finite X.1] (j : ℕ)
-    (v : ℝ) (hv : 3 ≤ v) (hX : GoodLevel X j) :
-    Afun (lineStep X) (j + 1) v - 4 ≤ 16 + (Afun X j v - 4) / 2 := by
-  let : Fintype X.1 := Fintype.ofFinite X.1
-  have hX' : GoodLevel (lineStep X) (j + 1) := goodLevel_step X j hX
-  obtain ⟨hle, hreg, hcard⟩ := hX
-  obtain ⟨_, _, hcard'⟩ := hX'
-  have hv_pos : 0 < v := by linarith
-  have hexp_le : Real.exp (-v) ≤ 1 / 8 := exp_neg_le_one_eighth hv
-  let P : ℕ → ℝ := fun k => ∏ i ∈ range k, (1 + (2 : ℝ) ^ i / 2)
-  let g : X.1 → ℝ := fun x => (2 + 3 * 2 ^ j : ℕ) - (vdeg X.2 x : ℝ)
-  let g' : X.2.edgeSet → ℝ := fun w => (2 + 3 * 2 ^ (j + 1) : ℕ) - (vdeg X.2.lineGraph w : ℝ)
-  let Q : X.1 → Prop := fun x => vdeg X.2 x = 2 + 3 * 2 ^ j
-  let S : Finset X.1 := univ.filter Q
-  let T : Finset X.1 := univ.filter (fun x => ¬ Q x)
-  let S' : Finset X.2.edgeSet := univ.filter (fun w => vdeg X.2.lineGraph w = 2 + 3 * 2 ^ (j + 1))
-  let T' : Finset X.2.edgeSet := univ.filter (fun w => vdeg X.2.lineGraph w ≠ 2 + 3 * 2 ^ (j + 1))
-  have hcard_S : (S.card : ℝ) = 4 * P j := by
-    rw [card_subtype_eq_filter_card] at hcard
-    convert hcard
-  have hcard_S' : (S'.card : ℝ) = 4 * P (j + 1) := by
-    dsimp only [lineStep] at hcard'
-    rw [card_subtype_eq_filter_card] at hcard'
-    convert hcard'
-  have hB_eq : Afun X j v - 4 = (∑ x ∈ T, Real.exp (-v * g x)) / P j := by
-    rw [Afun_eq_finset_sum X]
-    have hsplit : ∑ x : X.1, Real.exp (-v * g x) =
-        (∑ x ∈ S, Real.exp (-v * g x)) + ∑ x ∈ T, Real.exp (-v * g x) := by
-      rw [← sum_filter_add_sum_filter_not univ Q]
-    have hSsum : ∑ x ∈ S, Real.exp (-v * g x) = 4 * P j := by
-      have h1 : ∀ x ∈ S, Real.exp (-v * g x) = 1 := by
-        intro x hx
-        have hxdeg : vdeg X.2 x = 2 + 3 * 2 ^ j := (mem_filter.mp hx).2
-        dsimp [g]; rw [hxdeg, sub_self, mul_zero, Real.exp_zero]
-      rw [sum_congr rfl h1, sum_const, nsmul_eq_mul, mul_one]
-      exact hcard_S
-    have hPpos := prod_pos j
-    change (∑ x : X.1, Real.exp (-v * g x)) / P j - 4 = _
-    rw [hsplit, hSsum, add_div, mul_div_cancel_right₀ _ hPpos.ne']
-    ring
-  have hB'_eq : Afun (lineStep X) (j + 1) v - 4 = (∑ w ∈ T', Real.exp (-v * g' w)) / P (j + 1) := by
-    change Afun ⟨X.2.edgeSet, X.2.lineGraph⟩ (j + 1) v - 4 = _
-    rw [Afun_eq_finset_sum ⟨X.2.edgeSet, X.2.lineGraph⟩]
-    have hsplit : ∑ w : X.2.edgeSet, Real.exp (-v * g' w) =
-        (∑ w ∈ S', Real.exp (-v * g' w)) + ∑ w ∈ T', Real.exp (-v * g' w) := by
-      rw [← sum_filter_add_sum_filter_not univ
-        (fun w : X.2.edgeSet => vdeg X.2.lineGraph w = 2 + 3 * 2 ^ (j + 1))]
-    have hS'sum : ∑ w ∈ S', Real.exp (-v * g' w) = 4 * P (j + 1) := by
-      have h1 : ∀ w ∈ S', Real.exp (-v * g' w) = 1 := by
-        intro w hw
-        have hwdeg : vdeg X.2.lineGraph w = 2 + 3 * 2 ^ (j + 1) := (mem_filter.mp hw).2
-        dsimp [g']; rw [hwdeg, sub_self, mul_zero, Real.exp_zero]
-      rw [sum_congr rfl h1, sum_const, nsmul_eq_mul, mul_one]
-      exact hcard_S'
-    have hPpos := prod_pos (j + 1)
-    change (∑ w : X.2.edgeSet, Real.exp (-v * g' w)) / P (j + 1) - 4 = _
-    rw [hsplit, hS'sum, add_div, mul_div_cancel_right₀ _ hPpos.ne']
-    ring
-  let E_cross : Finset X.2.edgeSet :=
-    univ.filter (fun w => (∃ x ∈ w.1, Q x) ∧ (∃ y ∈ w.1, ¬ Q y))
-  let E_int : Finset X.2.edgeSet :=
-    univ.filter (fun w => ∀ x ∈ w.1, ¬ Q x)
-  have hdisj : Disjoint E_cross E_int := by
-    rw [Finset.disjoint_left]
-    intro w hw1 hw2
-    obtain ⟨⟨x, hx, hQx⟩, _⟩ := (mem_filter.mp hw1).2
-    exact (mem_filter.mp hw2).2 x hx hQx
-  have hT'_sub : T' ⊆ E_cross ∪ E_int := by
-    rintro ⟨ew, hwe⟩ hw
-    induction ew using Sym2.ind with
-    | _ x y =>
-      have hne : vdeg X.2.lineGraph ⟨s(x, y), hwe⟩ ≠ 2 + 3 * 2 ^ (j + 1) := (mem_filter.mp hw).2
-      have hadj : X.2.Adj x y := X.2.mem_edgeSet.mp hwe
-      have hdeg : vdeg X.2.lineGraph ⟨s(x, y), hwe⟩ + 2 = vdeg X.2 x + vdeg X.2 y :=
-        lineGraph_vdeg_add_two X.2 x y hadj
-      have hD : 2 + 3 * 2 ^ (j + 1) + 2 = (2 + 3 * 2 ^ j) + (2 + 3 * 2 ^ j) := by ring
-      have hnotboth : ¬(Q x ∧ Q y) := by
-        rintro ⟨hQx, hQy⟩
-        apply hne
-        dsimp [Q] at hQx hQy
-        omega
-      rw [mem_union]
-      by_cases hQx : Q x
-      · left
-        rw [mem_filter]
-        refine ⟨mem_univ _, ⟨x, by simp, hQx⟩, ⟨y, by simp, fun hQy => hnotboth ⟨hQx, hQy⟩⟩⟩
-      · by_cases hQy : Q y
-        · left
-          rw [mem_filter]
-          refine ⟨mem_univ _, ⟨y, by simp, hQy⟩, ⟨x, by simp, hQx⟩⟩
-        · right
-          rw [mem_filter]
-          refine ⟨mem_univ _, fun z hz => ?_⟩
-          rw [Sym2.mem_iff] at hz
-          rcases hz with rfl | rfl <;> assumption
-  have hT'_sum_le : ∑ w ∈ T', Real.exp (-v * g' w) ≤
-      (∑ w ∈ E_cross, Real.exp (-v * g' w)) + ∑ w ∈ E_int, Real.exp (-v * g' w) := by
-    calc ∑ w ∈ T', Real.exp (-v * g' w)
-        ≤ ∑ w ∈ E_cross ∪ E_int, Real.exp (-v * g' w) :=
-          sum_le_sum_of_subset_of_nonneg hT'_sub fun _ _ _ => (Real.exp_pos _).le
-      _ = (∑ w ∈ E_cross, Real.exp (-v * g' w)) + ∑ w ∈ E_int, Real.exp (-v * g' w) :=
-          sum_union hdisj
-  have hcross_bound : ∑ w ∈ E_cross, Real.exp (-v * g' w) ≤
-      (4 * P j * (2 * (2 : ℝ) ^ j)) * Real.exp (-v) := by
-    have hterm : ∀ w ∈ E_cross, Real.exp (-v * g' w) ≤ Real.exp (-v) := by
-      rintro ⟨ew, hwe⟩ hw
-      induction ew using Sym2.ind with
-      | _ x y =>
-        have hadj : X.2.Adj x y := X.2.mem_edgeSet.mp hwe
-        have hdeg : vdeg X.2.lineGraph ⟨s(x, y), hwe⟩ + 2 = vdeg X.2 x + vdeg X.2 y :=
-          lineGraph_vdeg_add_two X.2 x y hadj
-        have hD : 2 + 3 * 2 ^ (j + 1) + 2 = (2 + 3 * 2 ^ j) + (2 + 3 * 2 ^ j) := by ring
-        have ⟨_, ⟨z, hz, hnotQz⟩⟩ := (mem_filter.mp hw).2
-        have hdu := hle x
-        have hdv := hle y
-        have hlt : vdeg X.2.lineGraph ⟨s(x, y), hwe⟩ + 1 ≤ 2 + 3 * 2 ^ (j + 1) := by
-          rw [Sym2.mem_iff] at hz
-          rcases hz with rfl | rfl <;> dsimp [Q] at hnotQz <;> omega
-        have hg1 : 1 ≤ g' ⟨s(x, y), hwe⟩ := by
-          dsimp [g']
-          have : (vdeg X.2.lineGraph ⟨s(x, y), hwe⟩ : ℝ) + 1 ≤ (2 + 3 * 2 ^ (j + 1) : ℕ) := by
-            exact_mod_cast hlt
-          linarith
-        exact Real.exp_le_exp.mpr (by nlinarith)
-    calc ∑ w ∈ E_cross, Real.exp (-v * g' w)
-        ≤ ∑ _w ∈ E_cross, Real.exp (-v) := sum_le_sum hterm
-      _ = (E_cross.card : ℝ) * Real.exp (-v) := by rw [sum_const, nsmul_eq_mul]
-      _ = (4 * P j * (2 * (2 : ℝ) ^ j)) * Real.exp (-v) := by
-          congr 1
-          have hcross_eq : (E_cross.card : ℝ) =
-              ∑ x ∈ univ.filter Q, ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y)).card : ℝ) := by
-            convert card_cross_edges X.2 Q
-          rw [hcross_eq]
-          have hdeg_out : ∀ x ∈ univ.filter Q,
-              ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y)).card : ℝ) = 2 * (2 : ℝ) ^ j := by
-            intro x hx
-            have hQx : vdeg X.2 x = 2 + 3 * 2 ^ j := (mem_filter.mp hx).2
-            have hin : (univ.filter (fun y : X.1 => X.2.Adj x y ∧ Q y)).card = 2 + 2 ^ j := by
-              have := hreg x hQx
-              rw [card_subtype_eq_filter_card] at this
-              convert this
-            have htot : (univ.filter (fun y : X.1 => X.2.Adj x y ∧ Q y)).card +
-                (univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y)).card = vdeg X.2 x := by
-              rw [vdeg_eq_degree, ← X.2.card_neighborFinset_eq_degree]
-              have hsplit := card_filter_add_card_filter_not (s := X.2.neighborFinset x) Q
-              rw [← hsplit]
-              congr 1 <;> (congr 1; ext y; simp [mem_neighborFinset])
-            have hout : (univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y)).card = 2 * 2 ^ j := by
-              omega
-            rw [hout]; push_cast; ring
-          rw [sum_congr rfl hdeg_out, sum_const, nsmul_eq_mul]
-          rw [hcard_S]
-  have hint_bound : ∑ w ∈ E_int, Real.exp (-v * g' w) ≤
-      ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 * Real.exp (-v) * ∑ x ∈ T, Real.exp (-v * g x) := by
-    have hstep1 : ∑ w ∈ E_int, Real.exp (-v * g' w) ≤
-        (∑ w ∈ E_int, ∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1), Real.exp (-(2 * v) * g x)) / 2 := by
-      rw [sum_div]
-      refine sum_le_sum fun w _ => ?_
-      rcases w with ⟨ew, hwe⟩
-      induction ew using Sym2.ind with
-      | _ x y =>
-        have hadj : X.2.Adj x y := X.2.mem_edgeSet.mp hwe
-        have hdeg : vdeg X.2.lineGraph ⟨s(x, y), hwe⟩ + 2 = vdeg X.2 x + vdeg X.2 y :=
-          lineGraph_vdeg_add_two X.2 x y hadj
-        have hgap : g' ⟨s(x, y), hwe⟩ = g x + g y := by
-          dsimp [g, g']
-          have hdegR : (vdeg X.2.lineGraph ⟨s(x, y), hwe⟩ : ℝ) + 2 =
-              (vdeg X.2 x : ℝ) + (vdeg X.2 y : ℝ) := by exact_mod_cast hdeg
-          have hpow : ((2 + 3 * 2 ^ (j + 1) : ℕ) : ℝ) + 2 =
-              ((2 + 3 * 2 ^ j : ℕ) : ℝ) + ((2 + 3 * 2 ^ j : ℕ) : ℝ) := by
-            push_cast; ring
-          linarith
-        rw [hgap, sum_endpoints_eq X.2 (fun z => Real.exp (-(2 * v) * g z)) x y hadj]
-        exact exp_am_gm v (g x) (g y)
-    have hsum_int : ∑ w ∈ E_int, ∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1), Real.exp (-(2 * v) * g x) =
-        ∑ x ∈ T, ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y)).card : ℝ) *
-          Real.exp (-(2 * v) * g x) := by
-      convert sum_edgeSet_restricted X.2 (fun x => ¬ Q x) (fun x => Real.exp (-(2 * v) * g x))
-    calc ∑ w ∈ E_int, Real.exp (-v * g' w)
-        ≤ (∑ x ∈ T, ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y)).card : ℝ) *
-            Real.exp (-(2 * v) * g x)) / 2 := by
-          calc _ ≤ (∑ w ∈ E_int, ∑ x ∈ univ.filter (fun x : X.1 => x ∈ w.1),
-                Real.exp (-(2 * v) * g x)) / 2 := hstep1
-            _ = _ := by rw [hsum_int]
-      _ ≤ (∑ x ∈ T, ((2 + 3 * 2 ^ j : ℕ) : ℝ) * (Real.exp (-v) * Real.exp (-v * g x))) / 2 := by
-          apply div_le_div_of_nonneg_right _ (by norm_num)
-          refine sum_le_sum fun x hx => ?_
-          have hne : vdeg X.2 x ≠ 2 + 3 * 2 ^ j := (mem_filter.mp hx).2
-          have hle_x := hle x
-          have hdeg_le : ((univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y)).card : ℝ) ≤
-              (2 + 3 * 2 ^ j : ℕ) := by
-            have hsub : univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y) ⊆ X.2.neighborFinset x := by
-              intro y hy; rw [mem_neighborFinset]; exact (mem_filter.mp hy).2.1
-            have hc : (univ.filter (fun y : X.1 => X.2.Adj x y ∧ ¬ Q y)).card ≤ vdeg X.2 x := by
-              rw [vdeg_eq_degree, ← X.2.card_neighborFinset_eq_degree]; exact card_le_card hsub
-            exact_mod_cast hc.trans hle_x
-          have hg1 : 1 ≤ g x := by
-            dsimp [g]
-            have : (vdeg X.2 x : ℝ) + 1 ≤ (2 + 3 * 2 ^ j : ℕ) := by
-              exact_mod_cast (show vdeg X.2 x + 1 ≤ 2 + 3 * 2 ^ j by omega)
-            linarith
-          have hexp2 : Real.exp (-(2 * v) * g x) ≤ Real.exp (-v) * Real.exp (-v * g x) := by
-            rw [← Real.exp_add]
-            exact Real.exp_le_exp.mpr (by nlinarith)
-          exact mul_le_mul hdeg_le hexp2 (Real.exp_pos _).le (by positivity)
-      _ = ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 * Real.exp (-v) * ∑ x ∈ T, Real.exp (-v * g x) := by
-          rw [← mul_sum, ← mul_sum]; ring
-  rw [hB'_eq, hB_eq]
-  have hPsucc : P (j + 1) = P j * (1 + (2 : ℝ) ^ j / 2) := by
-    dsimp [P]; rw [prod_range_succ]
-  rw [hPsucc]
-  have hPpos : 0 < P j := prod_pos j
-  have hfac_pos : (0 : ℝ) < 1 + (2 : ℝ) ^ j / 2 := by positivity
-  have hR_nonneg : 0 ≤ ∑ x ∈ T, Real.exp (-v * g x) :=
-    sum_nonneg fun x _ => (Real.exp_pos _).le
-  have h1_bound : (4 * P j * (2 * (2 : ℝ) ^ j)) * Real.exp (-v) ≤
-      16 * (P j * (1 + (2 : ℝ) ^ j / 2)) := by
-    have hpow_pos : (0 : ℝ) ≤ (2 : ℝ) ^ j := by positivity
-    have h16 : (4 * (2 * (2 : ℝ) ^ j)) * Real.exp (-v) ≤ 16 * (1 + (2 : ℝ) ^ j / 2) := by
-      calc (4 * (2 * (2 : ℝ) ^ j)) * Real.exp (-v)
-          ≤ (4 * (2 * (2 : ℝ) ^ j)) * (1 / 8) :=
-            mul_le_mul_of_nonneg_left hexp_le (by positivity)
-        _ ≤ 16 * (1 + (2 : ℝ) ^ j / 2) := by linarith
-    have h16' := mul_le_mul_of_nonneg_left h16 hPpos.le
-    linarith
-  have h2_bound : ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 * Real.exp (-v) ≤
-      (1 + (2 : ℝ) ^ j / 2) / 2 := by
-    have h3 : ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 ≤ 3 * (1 + (2 : ℝ) ^ j / 2) := by
-      push_cast; linarith
-    calc ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 * Real.exp (-v)
-        ≤ (3 * (1 + (2 : ℝ) ^ j / 2)) * (1 / 8) :=
-          mul_le_mul h3 hexp_le (Real.exp_pos _).le (by positivity)
-      _ ≤ (1 + (2 : ℝ) ^ j / 2) / 2 := by linarith
-  rw [div_le_iff₀ (mul_pos hPpos hfac_pos)]
-  calc ∑ w ∈ T', Real.exp (-v * g' w)
-      ≤ (4 * P j * (2 * (2 : ℝ) ^ j)) * Real.exp (-v) +
-        ((2 + 3 * 2 ^ j : ℕ) : ℝ) / 2 * Real.exp (-v) * ∑ x ∈ T, Real.exp (-v * g x) :=
-          hT'_sum_le.trans (add_le_add hcross_bound hint_bound)
-    _ ≤ 16 * (P j * (1 + (2 : ℝ) ^ j / 2)) +
-        ((1 + (2 : ℝ) ^ j / 2) / 2) * ∑ x ∈ T, Real.exp (-v * g x) :=
-          add_le_add h1_bound (mul_le_mul_of_nonneg_right h2_bound hR_nonneg)
-    _ = (16 + (∑ x ∈ T, Real.exp (-v * g x)) / P j / 2) * (P j * (1 + (2 : ℝ) ^ j / 2)) := by
-          field_simp [hPpos.ne']
-
-end GrahamH1Proof
-
-theorem OMA.solution : OMA.R_opg_grahams_conjecture_on_tree_reconstruction_R2_H1_R1_H3_R1_H1_R1_H3_R1_H1_R1.H1 := by
-  intro V _ G _ e ge gx gn _ A u hu
-  have hge : GrahamH1Proof.vdeg G e = 4 := by rw [GrahamH1Proof.vdeg_eq_degree]; exact ge
-  have hgx : ∀ x, x ≠ e → GrahamH1Proof.vdeg G x ≤ 3 := by
-    intro x hx; rw [GrahamH1Proof.vdeg_eq_degree]; rcases gx x hx with h | h <;> omega
-  have hgn : ∀ x, G.Adj e x → GrahamH1Proof.vdeg G x = 3 := by
-    intro x hx; rw [GrahamH1Proof.vdeg_eq_degree]; exact gn x hx
-  have hgood : ∀ j : ℕ, GrahamH1Proof.GoodLevel ((lineStep^[j + 1]) ⟨V, G⟩) j := by
+  intro n
+  induction n with
+  | zero =>
+    intro v hv hvbig
+    have he : Real.exp (-v) ≤ 1 / 12 := by
+      rw [Real.exp_neg, one_div, inv_le_inv₀ (Real.exp_pos _) (by norm_num)]
+      norm_num at hvbig
+      linarith [Real.add_one_le_exp v]
+    let M := max (F 0 v) 48
+    have hm : 48 ≤ M := le_max_right _ _
+    refine ⟨M, ?_⟩
     intro j
     induction j with
-    | zero => exact GrahamH1Proof.goodLevel_zero V G e hge hgx hgn
-    | succ j ih =>
-      rw [Function.iterate_succ_apply']
-      have : Finite ((lineStep^[j + 1]) ⟨V, G⟩).1 :=
-        GrahamH1Proof.lineStep_iter_finite ⟨V, G⟩ (j + 1)
-      exact GrahamH1Proof.goodLevel_step _ j ih
-  have hA_eq : ∀ (j : ℕ) (v : ℝ), A j v = GrahamH1Proof.Afun ((lineStep^[j + 1]) ⟨V, G⟩) j v := by
-    intro j v; rfl
-  have hlarge : ∀ (v : ℝ), 3 ≤ v → ∃ M : ℝ, ∀ j : ℕ, A j v ≤ M := by
-    intro v hv
-    refine ⟨4 + max (A 0 v - 4) 32, fun j => ?_⟩
-    have hBj : A j v - 4 ≤ max (A 0 v - 4) 32 := by
-      induction j with
-      | zero => exact le_max_left _ _
-      | succ j ih =>
-        have hstep : A (j + 1) v - 4 ≤ 16 + (A j v - 4) / 2 := by
-          rw [hA_eq (j + 1) v, hA_eq j v, Function.iterate_succ_apply']
-          have : Finite ((lineStep^[j + 1]) ⟨V, G⟩).1 :=
-            GrahamH1Proof.lineStep_iter_finite ⟨V, G⟩ (j + 1)
-          exact GrahamH1Proof.Afun_large_step _ j v hv (hgood j)
-        have h32 : (32 : ℝ) ≤ max (A 0 v - 4) 32 := le_max_right _ _
-        linarith
-    linarith
-  have hbound : ∀ (k : ℕ) (v : ℝ), 0 < v → 3 ≤ (2 : ℝ) ^ k * v → ∃ M : ℝ, ∀ j : ℕ, A j v ≤ M := by
-    intro k
-    induction k with
     | zero =>
-      intro v _ hv
-      rw [pow_zero, one_mul] at hv
-      exact hlarge v hv
-    | succ k ih =>
-      intro v hv hkv
-      have h2v : 3 ≤ (2 : ℝ) ^ k * (2 * v) := by
-        rw [pow_succ] at hkv; linarith
-      obtain ⟨M, hM⟩ := ih (2 * v) (by positivity) h2v
-      refine ⟨max (A 0 v) (3 * M), fun j => ?_⟩
-      cases j with
-      | zero => exact le_max_left _ _
-      | succ j =>
-        have hstep : A (j + 1) v ≤ 3 * A j (2 * v) := by
-          rw [hA_eq (j + 1) v, hA_eq j (2 * v), Function.iterate_succ_apply']
-          have : Finite ((lineStep^[j + 1]) ⟨V, G⟩).1 :=
-            GrahamH1Proof.lineStep_iter_finite ⟨V, G⟩ (j + 1)
-          exact GrahamH1Proof.Afun_halve _ j v (hgood j).1
-        exact hstep.trans (le_trans (by linarith [hM j]) (le_max_right _ _))
-  obtain ⟨k, hk⟩ := exists_nat_gt (3 / u)
-  have hpow_ge : (k : ℝ) ≤ (2 : ℝ) ^ k := by
-    exact_mod_cast Nat.le_of_lt (Nat.lt_two_pow_self (n := k))
-  have hku : 3 ≤ (2 : ℝ) ^ k * u := by
-    have h1 : 3 < (k : ℝ) * u := (div_lt_iff₀ hu).mp hk
-    have h2 : (k : ℝ) * u ≤ (2 : ℝ) ^ k * u := mul_le_mul_of_nonneg_right hpow_ge hu.le
+      simpa [scale] using (show F 0 v ≤ M from le_max_left _ _)
+    | succ j ih =>
+      have hs := scale_pos j
+      have hg : 0 < growth j := by unfold growth; positivity
+      have hmul := mul_le_mul_of_nonneg_left ih (Real.exp_pos (-v)).le
+      have hmul' := mul_le_mul_of_nonneg_right he
+        (mul_nonneg (show 0 ≤ M by linarith) hs.le)
+      apply (step j v hv).1.trans
+      rw [scale_succ, mul_assoc, mul_comm (growth j), ← mul_assoc, ← mul_assoc]
+      apply mul_le_mul_of_nonneg_right _ hg.le
+      linarith only [hmul, hmul', mul_le_mul_of_nonneg_right hm hs.le]
+  | succ n ih =>
+    intro v hv hvbig
+    have pos : 0 < 2 * v := by positivity
+    rw [Nat.cast_succ] at hvbig
+    obtain ⟨M,hM⟩ := ih (2*v) pos (by nlinarith [Nat.cast_nonneg (α := ℝ) n])
+    refine ⟨max (F 0 v) (6*M), ?_⟩
+    rintro (_|j)
+    · simp [scale]
+    · apply (step j v hv).2.trans
+      have hg : 0 < growth j := by unfold growth; positivity
+      calc
+        _ ≤ 6 * growth j * (M * scale j) :=
+          mul_le_mul_of_nonneg_left (hM j) (by positivity)
+        _ = 6 * M * scale (j+1) := by rw [scale_succ]; ring
+        _ ≤ _ := mul_le_mul_of_nonneg_right (le_max_right _ _) (scale_pos _).le
+
+open OMA.S_opg_grahams_conjecture_on_tree_reconstruction
+abbrev GraphObj := Σ V : Type, SimpleGraph V
+
+def cap (j : ℕ) : ℕ := 2 + 3 * 2^j
+def innerDeg (j : ℕ) : ℕ := 2 + 2^j
+
+private lemma cap_succ (j : ℕ) : cap (j+1) = 2 * cap j - 2 := by
+  unfold cap
+  rw [pow_succ]
+  omega
+
+private lemma inner_succ (j : ℕ) : innerDeg (j+1) = 2 * innerDeg j - 2 := by
+  unfold innerDeg
+  rw [pow_succ]
+  omega
+
+private lemma core_mass {V : Type} [Fintype V] (G : SimpleGraph V) (d : ℕ) (u : ℝ) :
+    topCount G d ≤ mass G d u := by
+  rw [mass, finsum_eq_sum_of_fintype]
+  apply Finset.sum_le_sum
+  intro x _
+  by_cases h : deg G x = d
+  · simp [h]
+  · simp only [if_neg h]
+    exact (Real.exp_pos _).le
+
+def Fits (X : GraphObj) (j : ℕ) : Prop :=
+  ∃ _ : Fintype X.1, Reg X.2 (cap j) (innerDeg j) ∧
+    topCount X.2 (cap j) = 4 * scale j
+
+private lemma fits_next (X : GraphObj) (j : ℕ) (h : Fits X j) :
+    Fits (lineStep X) (j+1) := by
+  obtain ⟨inst, hreg, ht⟩ := h
+  have step := core_step X.2 (cap j) (innerDeg j) (by unfold cap; omega)
+    (Nat.le_add_right 2 (2^j)) hreg
+  unfold Fits
+  rw [cap_succ, inner_succ]
+  refine ⟨(inferInstance : Fintype X.2.edgeSet), step.1, ?_⟩
+  change topCount X.2.lineGraph _ = _
+  rw [step.2, ht, scale_succ]
+  unfold innerDeg growth
+  push_cast
+  ring
+
+private lemma fits_est (X : GraphObj) (j : ℕ) (h : Fits X j) (u : ℝ) (hu : 0 < u) :
+    mass (lineStep X).2 (cap (j+1)) u ≤
+        6 * growth j * (4 * scale j + Real.exp (-u) * mass X.2 (cap j) u) ∧
+    mass (lineStep X).2 (cap (j+1)) u ≤
+        6 * growth j * mass X.2 (cap j) (2*u) := by
+  obtain ⟨inst, hreg, ht⟩ := h
+  have b := weight_step X.2 (cap j) (by unfold cap; omega) hreg.1 u hu
+  rw [ht] at b
+  have bd : (cap j : ℝ) ≤ 6 * growth j := by
+    unfold cap growth
+    push_cast
     linarith
-  obtain ⟨M, hM⟩ := hbound k u hu hku
-  refine ⟨M, fun j => ⟨?_, hM j⟩⟩
-  rw [hA_eq j u]
-  have : Finite ((lineStep^[j + 1]) ⟨V, G⟩).1 :=
-    GrahamH1Proof.lineStep_iter_finite ⟨V, G⟩ (j + 1)
-  exact GrahamH1Proof.Afun_lower _ j u (hgood j)
+  have pos (v : ℝ) : 0 ≤ mass X.2 (cap j) v := by
+    apply le_trans _ (core_mass X.2 (cap j) v)
+    rw [ht]
+    exact mul_nonneg (by norm_num) (scale_pos j).le
+  rw [cap_succ]
+  have h0 := pos u
+  have hs := scale_pos j
+  exact ⟨b.1.trans (mul_le_mul_of_nonneg_right bd (by positivity)),
+    b.2.trans (mul_le_mul_of_nonneg_right bd (pos _))⟩
+
+private lemma all_bounds {V : Type} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj] (e : V)
+    (he : G.degree e = 4) (ho : ∀ x, x ≠ e → G.degree x = 2 ∨ G.degree x = 3)
+    (hn : ∀ x, G.Adj e x → G.degree x = 3) (u : ℝ) (hu : 0 < u) :
+    ∃ M : ℝ, ∀ j : ℕ,
+      let X := (lineStep^[j+1]) ⟨V,G⟩
+      let a := mass X.2 (cap j) u / scale j
+      1 ≤ a ∧ a ≤ M := by
+  let X (j : ℕ) := (lineStep^[j+1]) (⟨V,G⟩ : GraphObj)
+  have Xsucc (j : ℕ) : X (j+1) = lineStep (X j) :=
+    Function.iterate_succ_apply' _ _ _
+  have fits (j : ℕ) : Fits (X j) j := by
+    induction j with
+    | zero =>
+      obtain ⟨reg, ht⟩ := star_base G e he ho hn
+      refine ⟨(inferInstance : Fintype G.edgeSet), reg, ?_⟩
+      change topCount G.lineGraph 5 = 4 * scale 0
+      simpa [scale] using ht
+    | succ j ih =>
+      rw [Xsucc]
+      exact fits_next _ _ ih
+  let F (j : ℕ) := mass (X j).2 (cap j)
+  obtain ⟨M, hm⟩ := at_scale F (by
+    intro j v hv
+    unfold F
+    rw [Xsucc]
+    exact fits_est _ _ (fits j) v hv) u hu
+  refine ⟨M, ?_⟩
+  intro j
+  change 1 ≤ F j u / scale j ∧ F j u / scale j ≤ M
+  refine ⟨(le_div_iff₀ (scale_pos j)).mpr ?_, (div_le_iff₀ (scale_pos j)).mpr (hm j)⟩
+  obtain ⟨inst, _, ht⟩ := fits j
+  apply le_trans _ (core_mass (X j).2 (cap j) u)
+  rw [ht]
+  linarith [scale_pos j]
+
+end GrahamGap
+end
+
+theorem OMA.solution : OMA.R_opg_grahams_conjecture_on_tree_reconstruction_R2_H1_R1_H3_R1_H1_R1_H3_R1_H1_R1.H1 := by
+  intro V _ G _ e he ho hn _ _ u hu
+  simpa only [GrahamGap.mass, GrahamGap.scale, GrahamGap.growth, GrahamGap.deg, GrahamGap.cap,
+    Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] using
+    GrahamGap.all_bounds G e he ho hn u hu
