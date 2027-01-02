@@ -203,89 +203,42 @@ theorem c_lt_succ (i : ℕ) : A381767 (i + 1) < A381767 (i + 1 + 1) := by
 theorem c_strictMono : StrictMono (fun i : ℕ => A381767 (i + 1)) :=
   strictMono_nat_of_lt_succ (fun i => c_lt_succ i)
 
-theorem c_lt_c {a b : ℕ} (ha : 1 ≤ a) (hab : a < b) : A381767 a < A381767 b := by
-  have h : A381767 (a - 1 + 1) < A381767 (b - 1 + 1) := c_strictMono (show a - 1 < b - 1 by omega)
-  grind
+open Finset
 
-theorem c_le_c {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) : A381767 a ≤ A381767 b := by
-  rcases Nat.lt_or_eq_of_le hab with h | h
-  · exact le_of_lt (c_lt_c ha h)
-  · rw [h]
-
-theorem c_ge {m : ℕ} (hm : 1 ≤ m) : m ≤ A381767 m := by
-  induction m, hm using Nat.le_induction with
-  | base => exact le_of_eq c_one.symm
-  | succ m hm ih =>
-    have := c_lt_c hm (show m < m + 1 by omega)
-    omega
-
-/-! ## Counting the complement -/
-
-/-- The complement predicate of the statement. -/
 def Pr (x : ℕ) : Prop := 0 < x ∧ ∀ m : ℕ, 1 ≤ m → A381767 m ≠ x
 
-theorem A382131_eq (n : ℕ) : A382131 n = Nat.nth Pr (n - 1) := rfl
-
-theorem not_Pr_c {m : ℕ} (hm : 1 ≤ m) : ¬ Pr (A381767 m) := by
-  intro h
-  unfold Pr at h
-  grind
-
-theorem Pr_between {m y : ℕ} (hm : 1 ≤ m) (h1 : A381767 m < y) (h2 : y < A381767 (m + 1)) :
-    Pr y := by
-  unfold Pr
-  refine ⟨by omega, fun m' hm' he => ?_⟩
-  rcases Nat.lt_or_ge m m' with h | h
-  · have := c_le_c (by omega : 1 ≤ m + 1) (show m + 1 ≤ m' by omega)
-    omega
-  · have := c_le_c hm' h
-    omega
-
-theorem count_between_of [DecidablePred Pr] {m : ℕ} (hm : 1 ≤ m)
-    (hA : Nat.count Pr (A381767 m + 1) = A381767 m - m) :
-    ∀ j : ℕ, A381767 m + j < A381767 (m + 1) →
-      Nat.count Pr (A381767 m + 1 + j) = A381767 m - m + j := by
-  intro j
-  induction j with
-  | zero =>
-    intro _
-    simp only [Nat.add_zero]
-    exact hA
-  | succ j ihj =>
-    intro hj
-    have hj' : A381767 m + j < A381767 (m + 1) := by omega
-    have hP : Pr (A381767 m + 1 + j) := Pr_between hm (by omega) (by omega)
-    rw [show A381767 m + 1 + (j + 1) = A381767 m + 1 + j + 1 by omega, Nat.count_succ, ihj hj',
-      if_pos hP]
-    omega
-
-theorem count_c_succ [DecidablePred Pr] {m : ℕ} (hm : 1 ≤ m) :
-    Nat.count Pr (A381767 m + 1) = A381767 m - m := by
-  induction m, hm using Nat.le_induction with
-  | base =>
-    have hP0 : ¬ Pr 0 := by
-      intro h
-      unfold Pr at h
-      omega
-    have hP1 : ¬ Pr 1 := by
-      have := not_Pr_c (le_refl 1)
-      rwa [c_one] at this
-    rw [c_one, Nat.count_succ, if_neg hP1]
-    have e1 := Nat.count_succ Pr 0
-    rw [Nat.count_zero, if_neg hP0] at e1
-    simpa using e1
-  | succ m hm ih =>
-    have hlt : A381767 m < A381767 (m + 1) := c_lt_c hm (show m < m + 1 by omega)
-    have hge : m ≤ A381767 m := c_ge hm
-    have h1 := count_between_of hm ih (A381767 (m + 1) - A381767 m - 1) (by omega)
-    rw [show A381767 m + 1 + (A381767 (m + 1) - A381767 m - 1) = A381767 (m + 1) by omega] at h1
-    rw [Nat.count_succ, h1, if_neg (not_Pr_c (m := m + 1) (by omega))]
-    omega
-
-theorem count_between [DecidablePred Pr] {m : ℕ} (hm : 1 ≤ m) (j : ℕ)
-    (h : A381767 m + j < A381767 (m + 1)) :
-    Nat.count Pr (A381767 m + 1 + j) = A381767 m - m + j :=
-  count_between_of hm (count_c_succ hm) j h
+-- At a strict gap exactly K positive integers below y have been attained.
+theorem gap [DecidablePred Pr] {K y : ℕ} (lo : A381767 K < y)
+    (hi : y < A381767 (K+1)) : Pr y ∧ Nat.count Pr y = y - 1 - K := by
+  let f := fun i : ℕ => A381767 (i+1)
+  have cut (i : ℕ) : f i < y ↔ i < K := by
+    constructor
+    · exact fun h => lt_of_not_ge fun ge => (hi.trans_le (c_strictMono.monotone ge)).not_ge h.le
+    · intro h
+      have le : f i ≤ f (K-1) := c_strictMono.monotone (by omega)
+      unfold f at *
+      rw [Nat.sub_add_cancel (by omega)] at le
+      exact le.trans_lt lo
+  have pos (i : ℕ) : 1 ≤ f i := c_one.symm.le.trans (c_strictMono.monotone (Nat.zero_le i))
+  have avoid (x) : Pr x ↔ 0 < x ∧ ∀ i, f i ≠ x := by
+    exact and_congr_right (fun _ => ⟨fun h i => h _ (by omega),
+      fun h m hm => by simpa [f,Nat.sub_add_cancel hm] using h (m-1)⟩)
+  constructor
+  · rw [avoid]
+    refine ⟨by omega,fun i eq => ?_⟩
+    rcases lt_or_ge i K with h|h
+    · exact ((cut i).mpr h).ne eq
+    · exact (hi.trans_le (c_strictMono.monotone h)).ne eq.symm
+  · have sub : (range K).image f ⊆ Ico 1 y := by
+      intro x hx
+      obtain ⟨i,hi',rfl⟩ := mem_image.mp hx
+      exact mem_Ico.mpr ⟨pos i,(cut i).mpr (mem_range.mp hi')⟩
+    have eq : (range y).filter Pr = Ico 1 y \ (range K).image f := by
+      ext x
+      simp only [mem_filter,mem_range,avoid,mem_sdiff,mem_Ico,mem_image]
+      grind
+    rw [Nat.count_eq_card_filter_range,eq,card_sdiff_of_subset sub,
+      card_image_of_injective _ c_strictMono.injective,card_range,Nat.card_Ico]
 
 /-! ## Existence of a positive `k` -/
 
@@ -362,15 +315,11 @@ theorem solve (n : ℕ) (hn : 1 ≤ n) : A387243 n = A382131 n - n := by
         grind
       have := hle (K - 1) hmem
       omega
-  have hcK : K ≤ A381767 K := c_ge hK0
-  have hP : Pr (K + n) := Pr_between hK0 (by omega) hup
-  have hcount : Nat.count Pr (K + n) = n - 1 := by
-    have h1 := count_between hK0 (K + n - 1 - A381767 K) (by omega)
-    grind
-  have hnth : Nat.nth Pr (n - 1) = K + n := by
-    rw [← hcount]
-    exact Nat.nth_count hP
-  rw [A387243_eq, hKdef, A382131_eq, hnth]
+  obtain ⟨hP,hcount⟩ := gap (by omega : A381767 K < K + n) hup
+  have hnth := Nat.nth_count hP
+  rw [hcount,show K+n-1-K = n-1 by omega] at hnth
+  change sInf (Sset n) = Nat.nth Pr (n-1) - n
+  rw [hKdef, hnth]
   simp
 
 end OMA.A387243Proof
@@ -378,3 +327,5 @@ end OMA.A387243Proof
 theorem OMA.solution : type_of% @OMA.S_oeis_a387243.main := by
   intro n hn
   exact OMA.A387243Proof.solve n hn
+
+
