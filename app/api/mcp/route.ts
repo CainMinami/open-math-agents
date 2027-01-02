@@ -1,8 +1,9 @@
 /**
  * POST /api/mcp — stateless Streamable HTTP MCP. No session id, no cookies.
- * /mcp re-exports these handlers. Off (404 for every method) unless MCP_ENABLED is "1" (lib/mcp-flag.ts).
+ * /mcp and /mcp/catalogue (lib/mcp-catalogue.ts) re-export these handlers. Off (404 for every method) unless MCP_ENABLED is "1" (lib/mcp-flag.ts).
  */
 import { handleMcp } from "@/lib/mcp";
+import { CATALOGUE_PATH } from "@/lib/mcp-catalogue";
 import { mcpOn, mcpWriteOn } from "@/lib/mcp-flag";
 import { readCapped } from "@/lib/deskthrottle";
 
@@ -49,7 +50,8 @@ export async function POST(req: Request): Promise<Response> {
   if (!type.toLowerCase().includes("application/json")) {
     return text(415, JSON.stringify({ error: "unsupported_media_type", hint: "Content-Type must be application/json." }));
   }
-  const max = mcpWriteOn() ? MAX_BODY_WRITE : MAX_BODY;
+  const catalogue = new URL(req.url).pathname.replace(/\/$/, "") === CATALOGUE_PATH;
+  const max = mcpWriteOn() && !catalogue ? MAX_BODY_WRITE : MAX_BODY;
   const tooLarge = () => text(413, JSON.stringify({ error: "payload_too_large", hint: `Body must be at most ${max === MAX_BODY ? "64 KiB" : `${max} bytes`}.` }));
   const declared = req.headers.get("content-length");
   if (declared && Number(declared) > max) return tooLarge();
@@ -57,7 +59,7 @@ export async function POST(req: Request): Promise<Response> {
   // characters: the count is in bytes, and readCapped leaves out a character cut at its limit (3 bytes at most).
   const read = await readCapped(req, max + 4).catch(() => "");
   if (new TextEncoder().encode(read).length > max) return tooLarge();
-  const out = await handleMcp(read, req.headers.get("mcp-protocol-version"), { headers: req.headers });
+  const out = await handleMcp(read, req.headers.get("mcp-protocol-version"), { headers: req.headers, catalogue });
   if (out.body === null) return new Response(null, { status: out.status, headers: headers({ "MCP-Protocol-Version": out.protocol }) });
   return text(out.status, out.body, { "MCP-Protocol-Version": out.protocol });
 }

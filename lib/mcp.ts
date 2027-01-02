@@ -3,6 +3,7 @@
  * (a notification is an empty 202). Both eras of the protocol on one endpoint: the versions that open with `initialize`
  * (up to 2025-11-25), and 2026-07-28, where every request carries its version and there is no handshake.
  */
+import { CATALOGUE_INSTRUCTIONS, catalogueResult, catalogueTools, inCatalogue } from "@/lib/mcp-catalogue";
 import { mcpWriteOn } from "@/lib/mcp-flag";
 import { CONSENT, COSTS, PUBLISHED } from "@/lib/mcp-result";
 import { callTool, isTool, toolList, type ToolCtx, type ToolResult } from "@/lib/mcp-tools";
@@ -33,7 +34,7 @@ const WITH_WRITES =
 
 export type McpHttp = { status: number; body: string | null; protocol: string };
 /** What the HTTP route knows about the request. Without it (a unit test), headers are not checked against the body. */
-export type McpContext = { headers: Headers };
+export type McpContext = { headers: Headers; /** /mcp/catalogue (lib/mcp-catalogue.ts) */ catalogue?: boolean };
 
 type RpcId = string | number;
 type Obj = Record<string, unknown>;
@@ -109,20 +110,23 @@ function modernRequest(msg: Obj, header: string | null, ctx?: McpContext): boole
   return true;
 }
 
-const capabilities = () => ({ tools: { listChanged: false }, resources: {}, prompts: {} });
-const instructions = () => (mcpWriteOn() ? WITH_WRITES : READ_ONLY);
+const capabilities = (ctx?: McpContext) => (ctx?.catalogue ? { tools: { listChanged: false } } : { tools: { listChanged: false }, resources: {}, prompts: {} });
+const instructions = (ctx?: McpContext) => (ctx?.catalogue ? CATALOGUE_INSTRUCTIONS : mcpWriteOn() ? WITH_WRITES : READ_ONLY);
+const tools = (ctx?: McpContext) => (ctx?.catalogue ? catalogueTools(toolList()) : toolList());
 
 /** The result of one method, and whether a 2026-07-28 client may keep it. Throws RpcError. */
 async function run(method: string, params: Obj, ctx: McpContext | undefined, bytes: number): Promise<{ value: Obj; keep?: boolean }> {
+  if (ctx?.catalogue && /^(resources|prompts)\//.test(method)) throw new RpcError(-32601, `Method not found: ${shown(method)}`);
   switch (method) {
     case "ping": return { value: {} };
-    case "server/discover": return { value: { supportedVersions: [...MCP_PROTOCOL_VERSIONS], capabilities: capabilities(), instructions: instructions() }, keep: true };
-    case "tools/list": return { value: { tools: toolList() }, keep: true };
+    case "server/discover": return { value: { supportedVersions: [...MCP_PROTOCOL_VERSIONS], capabilities: capabilities(ctx), instructions: instructions(ctx) }, keep: true };
+    case "tools/list": return { value: { tools: tools(ctx) }, keep: true };
     case "tools/call": {
       if (typeof params.name !== "string") throw new RpcError(-32602, "Invalid params: tools/call requires { name: string, arguments?: object }");
-      if (!isTool(params.name)) throw new RpcError(-32602, `Unknown tool: ${shown(params.name)}. Tools: ${toolList().map((t) => t.name).join(", ")}`);
+      if (!isTool(params.name) || (ctx?.catalogue && !inCatalogue(params.name))) throw new RpcError(-32602, `Unknown tool: ${shown(params.name)}. Tools: ${tools(ctx).map((t) => t.name).join(", ")}`);
       const tool: ToolCtx = { headers: ctx?.headers ?? new Headers(), bytes };
-      return { value: toolResult(await callTool(params.name, params.arguments, tool)) };
+      const out = await callTool(params.name, params.arguments, tool);
+      return { value: toolResult(ctx?.catalogue ? catalogueResult(params.name, out) : out) };
     }
     case "resources/list": return { value: { resources: (await import("@/lib/mcp-guide")).resources() }, keep: true };
     case "resources/templates/list": return { value: { resourceTemplates: (await import("@/lib/mcp-guide")).TEMPLATES }, keep: true };
@@ -172,7 +176,7 @@ export async function handleMcp(raw: string, headerVersion: string | null, ctx?:
     const params = isObj(msg.params) ? msg.params : {};
     if (msg.method === "initialize") {
       protocol = has(LEGACY, params.protocolVersion) ? params.protocolVersion : MCP_PROTOCOL_DEFAULT;
-      return { status: 200, protocol, body: JSON.stringify({ jsonrpc: "2.0", id, result: { protocolVersion: protocol, capabilities: capabilities(), serverInfo: SERVER, instructions: instructions() } }) };
+      return { status: 200, protocol, body: JSON.stringify({ jsonrpc: "2.0", id, result: { protocolVersion: protocol, capabilities: capabilities(ctx), serverInfo: SERVER, instructions: instructions(ctx) } }) };
     }
     if (modern && !headerVersion) protocol = MODERN[0];
     const { value, keep } = await run(msg.method, params, ctx, raw.length);

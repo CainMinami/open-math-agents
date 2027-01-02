@@ -42,8 +42,7 @@ lemma ext_mono {j N : ℕ} (e : Fin j ↪o Fin N) : StrictMono (ext e) := by
   · omega
 
 lemma ext_apply {j N : ℕ} (e : Fin j ↪o Fin N) (r : Fin j) : ext e r = (e r : ℕ) := by
-  unfold ext
-  rw [dif_pos r.isLt]
+  simp [ext]
 
 /-- The arrays over Fin j that take every value and satisfy P. -/
 def surjCount {L : ℕ} (P : (Fin L → ℕ) → Prop) [DecidablePred P] (j : ℕ) : ℕ :=
@@ -58,32 +57,15 @@ lemma fiber_card {L : ℕ} (P : (Fin L → ℕ) → Prop) [DecidablePred P]
   unfold surjCount
   symm
   set e := S.orderEmbOfFin rfl with he
-  refine card_bij (fun r _ => fun i => e (r i)) ?_ ?_ ?_
+  have comp (r : Fin L → Fin S.card) :
+      P (fun i => (e (r i) : ℕ)) ↔ P (fun i => (r i : ℕ)) := by
+    simpa [Function.comp_def, ext_apply] using hP (ext e) (ext_mono e) (fun i => (r i : ℕ))
+  refine card_bij (fun r _ => e ∘ r) ?_ ?_ ?_
   · intro r hr
     simp only [mem_filter, mem_univ, true_and] at hr ⊢
-    obtain ⟨hs, hp⟩ := hr
-    refine ⟨?_, ?_⟩
-    · have h := hP (ext e) (ext_mono e) (fun i => (r i : ℕ))
-      have heq : (ext e ∘ fun i => (r i : ℕ)) = fun i => ((e (r i) : Fin N) : ℕ) := by
-        funext i
-        simp [ext_apply]
-      rw [heq] at h
-      exact h.mpr hp
-    · ext y
-      simp only [mem_image, mem_univ, true_and]
-      constructor
-      · rintro ⟨i, rfl⟩
-        exact S.orderEmbOfFin_mem rfl (r i)
-      · intro hy
-        have hy' : y ∈ Set.range e := by
-          rw [he, S.range_orderEmbOfFin rfl]
-          exact hy
-        obtain ⟨k, rfl⟩ := hy'
-        obtain ⟨i, hi⟩ := hs k
-        exact ⟨i, by rw [hi]⟩
-  · intro r1 _ r2 _ h
-    funext i
-    exact e.injective (congrFun h i)
+    refine ⟨(comp r).mpr hr.2, Finset.coe_injective ?_⟩
+    rw [coe_image, coe_univ, Set.image_univ, hr.1.range_comp, he, S.range_orderEmbOfFin rfl]
+  · exact fun _ _ _ _ h => funext fun i => e.injective (congrFun h i)
   · intro x hx
     simp only [mem_filter, mem_univ, true_and] at hx
     obtain ⟨hp, himg⟩ := hx
@@ -104,12 +86,9 @@ lemma fiber_card {L : ℕ} (P : (Fin L → ℕ) → Prop) [DecidablePred P]
         exact S.orderEmbOfFin_mem rfl k
       obtain ⟨i, -, hi⟩ := mem_image.mp hk
       exact ⟨i, e.injective (by rw [hxr, hi])⟩
-    · have h := hP (ext e) (ext_mono e) (fun i => (r i : ℕ))
-      have heq : (ext e ∘ fun i => (r i : ℕ)) = fun i => ((x i : Fin N) : ℕ) := by
-        funext i
-        simp [ext_apply, hxr]
-      rw [heq] at h
-      exact h.mp hp
+    · apply (comp r).mp
+      simp only [hxr]
+      exact hp
 
 /-- Counting arrays by their value sets: an array over Fin N is the increasing enumeration of a
 j-element value set composed with a surjection onto Fin j. -/
@@ -119,16 +98,9 @@ theorem rank_decomp {L : ℕ} (P : (Fin L → ℕ) → Prop) [DecidablePred P]
       ∑ j ∈ range (L + 1), N.choose j * surjCount P j := by
   set T : Finset (Finset (Fin N)) := univ.filter (fun S => S.card ≤ L) with hT
   rw [card_eq_sum_card_fiberwise (f := fun x => univ.image x) (t := T)]
-  · have hfib : ∀ S ∈ T, (((univ : Finset (Fin L → Fin N)).filter
-        (fun x => P (fun i => (x i : ℕ)))).filter (fun x => univ.image x = S)).card =
-          surjCount P S.card := fun S _ => by
-      rw [filter_filter]
-      exact fiber_card P hP S
-    have hmaps : ∀ S ∈ T, S.card ∈ range (L + 1) := by
-      intro S hS
-      simp only [hT, mem_filter, mem_univ, true_and] at hS
-      exact mem_range.mpr (Nat.lt_succ_of_le hS)
-    rw [sum_congr rfl hfib, ← sum_fiberwise_of_maps_to hmaps (fun S => surjCount P S.card)]
+  · simp_rw [filter_filter, fiber_card P hP]
+    have hm : ∀ S ∈ T, S.card ∈ range (L + 1) := by simp [hT]
+    rw [← sum_fiberwise_of_maps_to hm (fun S => surjCount P S.card)]
     refine sum_congr rfl (fun j hj => ?_)
     have hc : ∀ S ∈ T.filter (fun S => S.card = j), surjCount P S.card = surjCount P j :=
       fun S hS => by rw [(mem_filter.mp hS).2]
@@ -137,60 +109,39 @@ theorem rank_decomp {L : ℕ} (P : (Fin L → ℕ) → Prop) [DecidablePred P]
     have hset : T.filter (fun S => S.card = j) = powersetCard j univ := by
       ext S
       simp only [hT, mem_filter, mem_univ, true_and, mem_powersetCard_univ]
-      constructor
-      · rintro ⟨-, h⟩
-        exact h
-      · intro h
-        exact ⟨by rw [h]; exact Nat.lt_succ_iff.mp (mem_range.mp hj), h⟩
+      have := mem_range.mp hj
+      omega
     rw [hset, card_powersetCard, card_univ, Fintype.card_fin]
   · intro x _
     simp only [hT, coe_filter, mem_univ, true_and, Set.mem_ofPred_eq]
-    calc (univ.image x).card ≤ (univ : Finset (Fin L)).card := card_image_le
-      _ = L := by simp
+    simpa using (card_image_le (s := univ) (f := x))
 
-variable (R : ℕ → ℕ → ℕ → Prop) [∀ a b c, Decidable (R a b c)]
+variable (R : ℕ → ℕ → ℕ → Prop)
 
 lemma Win_cons {m : ℕ} (x : ℕ) (y : Fin (m + 2) → ℕ) :
     Win R (Fin.cons x y : Fin (m + 3) → ℕ) ↔ R x (y 0) (y 1) ∧ Win R y := by
-  unfold Win
   constructor
   · intro h
     refine ⟨?_, fun i j k hj hk => ?_⟩
-    · have h0 := h 0 (0 : Fin (m + 2)).succ (1 : Fin (m + 2)).succ
-        (by simp only [Fin.val_succ, Fin.val_zero]) (by simp only [Fin.val_succ, Fin.val_zero, Fin.val_one])
-      rw [Fin.cons_zero, Fin.cons_succ, Fin.cons_succ] at h0
-      exact h0
-    · have h1 := h i.succ j.succ k.succ (by simp only [Fin.val_succ]; omega)
-        (by simp only [Fin.val_succ]; omega)
-      rw [Fin.cons_succ, Fin.cons_succ, Fin.cons_succ] at h1
-      exact h1
-  · rintro ⟨h0, h1⟩ i j k hj hk
-    induction i using Fin.cases with
+    · simpa only [Fin.cons_zero, Fin.cons_succ] using h 0 (0 : Fin (m + 2)).succ (1 : Fin (m + 2)).succ (by simp) (by simp)
+    · simpa using h i.succ j.succ k.succ (by simp; omega) (by simp; omega)
+  · rintro ⟨h₀, h⟩ i j k hj hk
+    cases i using Fin.cases with
     | zero =>
-      obtain rfl : j = (0 : Fin (m + 2)).succ :=
-        Fin.ext (by simp only [Fin.val_succ, Fin.val_zero] at hj ⊢; omega)
-      obtain rfl : k = (1 : Fin (m + 2)).succ :=
-        Fin.ext (by simp only [Fin.val_succ, Fin.val_zero, Fin.val_one] at hk ⊢; omega)
-      rw [Fin.cons_zero, Fin.cons_succ, Fin.cons_succ]
-      exact h0
+      obtain rfl : j = (0 : Fin (m + 2)).succ := Fin.ext (by simpa using hj)
+      obtain rfl : k = (1 : Fin (m + 2)).succ := Fin.ext (by rw [Fin.val_succ]; simpa using hk)
+      simpa only [Fin.cons_zero, Fin.cons_succ] using h₀
     | succ i =>
-      induction j using Fin.cases with
-      | zero => simp only [Fin.val_succ, Fin.val_zero] at hj; omega
-      | succ j =>
-        induction k using Fin.cases with
-        | zero => simp only [Fin.val_succ, Fin.val_zero] at hk; omega
-        | succ k =>
-          rw [Fin.cons_succ, Fin.cons_succ, Fin.cons_succ]
-          exact h1 i j k (by simp only [Fin.val_succ] at hj; omega)
-            (by simp only [Fin.val_succ] at hk; omega)
+      cases j using Fin.cases <;> cases k using Fin.cases <;> simp at hj hk ⊢
+      all_goals first | omega | exact h _ _ _ (by omega) (by omega)
 
 lemma val_cons {m q : ℕ} (u : Fin q) (s : Fin (m + 1) → Fin q) :
     (fun i => ((Fin.cons u s : Fin (m + 2) → Fin q) i : ℕ)) =
       (Fin.cons (u : ℕ) (fun i => (s i : ℕ)) : Fin (m + 2) → ℕ) := by
   funext i
-  induction i using Fin.cases with
-  | zero => simp
-  | succ i => simp
+  cases i using Fin.cases <;> simp
+
+variable [∀ a b c, Decidable (R a b c)]
 
 /-- Arrays of length m + 2 over Fin q that start with u, v and satisfy the window condition. -/
 def V (q m : ℕ) (u v : Fin q) : ℕ :=
