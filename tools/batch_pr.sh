@@ -980,10 +980,7 @@ case "${1:-}" in
       # (noted before the push: GitHub may take it and not say so, and it is looked for at every later read of main)
       group_tried "$tip" || { echo "$(date -u +%H:%M:%S) the group's push could not be noted: not pushed" >&2; sleep 5; continue; }
       tried_on=$live
-      if out=$(timeout -k 5 "$merger_push_s" git -C "$WS" "${auth[@]}" push -q origin "$tip:refs/heads/main" 2>&1) ||
-         [[ $(git_read timeout 15 git -C "$WS" ls-remote --refs --heads origin refs/heads/main 2>/dev/null | cut -f1) == "$tip" ]]; then
-        merged=1; break
-      fi
+      if land_push "$live" "$tip"; then merged=1; break; fi   # (with Git, or GitHub's API while Git has no answer: tools/batch_lib.sh)
       echo "$(date -u +%H:%M:%S) group push $attempts refused: $(printf '%s' "$out" | grep -E 'rejected|error|remote:' | head -2 | tr '\n' ' ' | cut -c1-200)" >&2
       printf '%s' "$out" | grep -qE '\[(remote )?rejected\]' || push_unsure=1   # (cut off, timed out: GitHub did not say no)
       if printf '%s' "$out" | grep -qiE 'fetch first|non-fast-forward|cannot lock ref|incorrect old value|failed to update ref'; then
@@ -1909,8 +1906,7 @@ if (( accepted_any && ! DRY_RUN && ! CREDIT_ONLY && ! SAVED )); then
     if (( rr == 1 )); then RESERVE_HELD=1; log "#$PR: a path is reserved by the site for a receipt checked and waiting to land: not pushed, left open"; break; fi
     if (( rr == 2 )); then sleep $(( 5 + 5 * (try % 4) )); continue; fi
     batch_tried || { log "#$PR: the push could not be noted: not pushed"; sleep 5; continue; }
-    if out=$(timeout -k 5 "$merger_push_s" "${G[@]}" "${auth[@]}" push -q origin "$C:refs/heads/main" 2>&1); then MERGED=$C; break; fi
-    if [[ $(git_read timeout 15 "${G[@]}" ls-remote --refs --heads origin refs/heads/main 2>/dev/null | cut -f1) == "$C" ]]; then MERGED=$C; break; fi
+    if land_push "$LIVE" "$C"; then MERGED=$C; break; fi   # (with Git, or GitHub's API while Git has no answer: tools/batch_lib.sh)
     log "push $try refused: $(printf '%s' "$out" | grep -E 'rejected|error|remote:' | head -2 | tr '\n' ' ' | cut -c1-200)"
     if printf '%s' "$out" | grep -qiE 'fetch first|non-fast-forward|cannot lock ref|incorrect old value|failed to update ref'; then
       sleep $(( 1 + RANDOM % 3 ))   # another push landed first: again at once on the new main

@@ -135,14 +135,14 @@ grep -qiE "extraheader|authorization|$BASIC" "$T/ws2/.git/config" && fail "3: th
 [[ -z ${GIT_CONFIG_COUNT:-}${GIT_CONFIG_KEY_0:-} ]] || fail "3: the token left in the shell"
 
 # 4 the pushes: the auth=(...) line and the push command of each place, taken from the tool as they are
-push() {  # $1 the tool, $2 text on its line, $3 what it is
+push() {  # $1 the tool, $2 text on its line, $3 what it is, $4 the tool with its auth=(...) line (the same one)
   local line cmd env auth=() C c sc stage ref tag tip mk w=20 merger_push_s=20 LIVE
   mapfile -t line < <(grep -F -- "$2" "$here/$1" | grep -vE '^ *#')
   (( ${#line[@]} == 1 )) || { fail "4: $3: ${#line[@]} lines in $1"; return; }
   cmd=$(grep -oE 'timeout [^|&;]* push -q origin [^)|&;]*' <<< "${line[0]}" | sed -E 's/ +([12]?> ?(\/dev\/null.*)?)? *$//')
   [[ -n $cmd ]] || { fail "4: $3: no push on its line"; return; }
-  eval "$(grep -E '^ *\[\[ -n \$\{GH_TOKEN:-\} \]\] && auth=\(' "$here/$1" | sort -u | head -1)"
-  (( ${#auth[@]} == 4 )) || { fail "4: $3: no auth in $1"; return; }
+  eval "$(grep -E '^ *\[\[ -n \$\{GH_TOKEN:-\} \]\] && auth=\(' "$here/${4:-$1}" | sort -u | head -1)"
+  (( ${#auth[@]} == 4 )) || { fail "4: $3: no auth in ${4:-$1}"; return; }
   # after a read with the token; then with a header already in the environment: one all the same, the push's own
   for env in "" 1; do
     rd || fail "4: $3: the read before it"
@@ -163,15 +163,14 @@ push tools/site_batch.sh 'push -q origin ":$ref"' "site_batch, the probe ref del
 push tools/site_batch.sh 'push -q origin "$sc:$stage"' "site_batch, the staging branch"
 push tools/site_batch.sh 'push -q origin ":$stage"' "site_batch, the staging branch deleted"
 push tools/site_batch.sh 'push -q origin --force-with-lease="refs/heads/main:$LIVE" "$C:refs/heads/main"' "site_batch, main"
-push tools/batch_pr.sh 'push -q origin "$tip:refs/heads/main"' "batch_pr, a group's main"
-push tools/batch_pr.sh 'push -q origin "$C:refs/heads/main"' "batch_pr, one batch's main"
+push tools/batch_lib.sh 'push -q origin "$tip:refs/heads/main"' "batch_pr, a group's or one batch's main (land_push)" tools/batch_pr.sh
 push tools/batch_pr.sh 'push -q origin "$mk:$ref"' "batch_pr, a credit marker"
 push tools/batch_pr.sh 'push -q origin "$mk:$tag"' "batch_pr, a late credit's tag"
 rd; reset; _sob_push "$(git -C "$WS" rev-parse refs/batch/main):refs/tags/oma-open-batches/test/1" > /dev/null 2>&1 || fail "4: _sob_push: not pushed"
 [[ $(heads) == "1 " ]] && grep -q git-receive-pack "$T/log" || fail "4: _sob_push: headers $(heads)"
 reset; ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic b3RoZXI="; _sob_push "$(git -C "$WS" rev-parse refs/batch/main):refs/tags/oma-open-batches/test/2" ) > /dev/null 2>&1 || fail "4: _sob_push, a header set before: not pushed"
 [[ $(heads) == "1 " ]] && ! grep -q b3RoZXI= "$T/log" || fail "4: _sob_push, a header set before: headers $(heads)"
-(( $(grep -hE '^[^#]*\bpush -q origin ' "$here"/tools/{site_batch,batch_pr,batch_lib,lane_rest,site_lane,site_batch_remote}.sh | wc -l) == 10 )) || fail "4: a push that this test does not know"
+(( $(grep -hE '^[^#]*\bpush -q origin ' "$here"/tools/{site_batch,batch_pr,batch_lib,lane_rest,site_lane,site_batch_remote}.sh | wc -l) == 9 )) || fail "4: a push that this test does not know"
 
 # 5 ws_cache_fetch.sh as the workflow runs it
 rm -rf "$T/ws2"; git clone -q --single-branch --branch main --no-tags --filter=blob:none --no-checkout https://github.com/o/r "$T/ws2"

@@ -3835,6 +3835,63 @@ gmr_bring() {  # $1 a commit just landed on a main read through REST: main read 
   done
   return 1
 }
+# .github/batch-api-land on main, one line: "on <expiry, epoch seconds> <3 to 60>", the number being the calls an hour that
+# each job of the loop may make. After a Git push of main that timed out or met a server error (never one GitHub declined),
+# this job's next landings within BAL_FOR go to main through GitHub's REST Git calls (.github/batch_api_land.py, which is
+# tools/api_land.py for these commits): the SAME commits, on the same main, never forced. Only the sending changes: each goes
+# through the whole landing first (main read, the plan, the merger's turn, the gap, every head, the site's reservation), as
+# any push. Absent, expired, anything else or not readable here (never a fetch): off, as before.
+# (2 Jan: no [batch] landing after 16:26Z, each push of main cut at 150 s, while landings through these calls went on)
+# A landing of n batches is 2n + 1 calls; more than the hour has left: Git, as before. A limit, a refused access or an
+# answer that is not ours stops the route in this job until the line changes; three landings not made by it, and this landing
+# is Git's again. Not for the one lander (ol_cycle): its push moves tags in the same step. (the site lanes' own: lanes-api-land)
+BAL_FOR=1800; BAL_BAD=0; BAL_LINE=""; BAL_CALLS=0
+bal_f() { echo "${BATCH_PUSH_STAMP:-$BC.push}.bapi"; }   # (the job's, kept from landing to landing)
+bal_on() {  # $1 main: 0 when this job may land through the API now (BAL_LINE, BAL_CALLS)
+  local line; BAL_LINE=""
+  (( BAL_BAD < 3 )) && [[ -n ${GH_TOKEN:-} && -f ${ROOT:-}/.github/batch_api_land.py ]] && type -P gh > /dev/null || return 1
+  line=$(gmr_file "$1" .github/batch-api-land) || return 1
+  [[ $line =~ ^on\ ([1-9][0-9]{9})\ ([3-9]|[1-5][0-9]|60)$ ]] && (( BASH_REMATCH[1] > $(date +%s) )) || return 1
+  BAL_CALLS=${BASH_REMATCH[2]}
+  [[ $(cat "$(bal_f)-stop" 2>/dev/null) != "$line" ]] || return 1
+  BAL_LINE=$line
+}
+bal_due() {  # $1 main: 0 when this landing goes through the API: a push failed so within BAL_FOR
+  local t now; t=$(cat "$(bal_f)-since" 2>/dev/null) && now=$(date +%s) || return 1
+  [[ $t =~ ^[0-9]{10}$ ]] && (( t <= now && now < t + BAL_FOR )) && bal_on "$1"
+}
+bal_send() {  # $1 main, $2 the tip, $3 seconds: 0 on main. Else out, as a push would say it: "[rejected]" when main was not changed
+  local f dir said err; f=$(bal_f); err=$BC.bapi.err
+  dir=$(git -C "$WS" rev-parse --absolute-git-dir) && printf '%s\n' "$BAL_LINE" > "$BC.bapi.switch" || { BAL_BAD=3; out="[rejected] not sent through the API"; return 1; }
+  said=$(REPO=$REPO GH_TOKEN_BASE=$GH_TOKEN GH_BIN=$(type -P gh) OMA_CONTENT_CALLS=$f-calls OMA_CONTENT_HOUR=$BAL_CALLS \
+    OMA_API_LAND_UNTIL=$f-until OMA_API_LAND_LOOK=1 OMA_API_OBJECT_FLOOR=50 OMA_API_OBJECT_WAIT="" timeout -k 5 $(( $3 + 5 )) \
+    python3 -I "$ROOT/.github/batch_api_land.py" "$dir" "$1" "$2" "$3" "$BC.bapi.switch" 2> "$err") || :
+  echo "$(date -u +%H:%M:%S) $(tail -n 1 "$err" 2>/dev/null | tr -cd 'a-z0-9 :=,-' | cut -c1-120)" >&2
+  case ${said%%$'\t'*} in
+    landed) out=""; return 0 ;;
+    moved) out="[rejected] main moved before the API's update (fetch first)"; return 1 ;;
+    unsent | refused | limit | stop) out="[rejected] main not changed through the API (${said%%$'\t'*})" ;;
+    *) out="error: no answer to the API's update of main" ;;   # (or cut: it may have been updated, looked for at the next read)
+  esac
+  BAL_BAD=$(( BAL_BAD + 1 )); [[ $said != *$'\thour' ]] || BAL_BAD=3
+  if [[ $said =~ ^(limit|stop|lost$'\t'(limit|stop)) && $said != *$'\thour' ]] || tail -n 1 "$err" 2>/dev/null | grep -qE '[=,](401|403|429):'; then
+    printf '%s\n' "$BAL_LINE" > "$f-stop"
+  fi
+  return 1
+}
+# land_push <main> <tip>: a landing's prepared commits to main, in merger_push_s seconds (auth: the caller's). 0 on main; 1 not, or not known: out
+land_push() {
+  local live=$1 tip=$2 rc=0
+  # (under 35 s the calls would be made and main not asked: tools/api_land.py needs 20 at the end. Git, as before)
+  if (( merger_push_s >= 35 )) && bal_due "$live"; then bal_send "$live" "$tip" "$merger_push_s"; return; fi
+  out=$(timeout -k 5 "$merger_push_s" git -C "$WS" "${auth[@]}" push -q origin "$tip:refs/heads/main" 2>&1) || rc=$?
+  (( rc )) || return 0
+  [[ $(git_read timeout 15 git -C "$WS" ls-remote --refs --heads origin refs/heads/main 2>/dev/null | cut -f1) != "$tip" ]] || return 0
+  if (( rc == 124 || rc == 137 )) || grep -qiE 'returned error: (429|5[0-9][0-9])|HTTP[/ 0-9.]* (429|5[0-9][0-9])|RPC failed|hung up|early EOF|timed out|unexpected disconnect|connection (reset|closed|timed)' <<< "$out"; then
+    if bal_on "$live"; then date +%s > "$(bal_f)-since"; echo "$(date -u +%H:%M:%S) no answer to the push: the next through GitHub's API (.github/batch-api-land)" >&2; fi
+  fi
+  return 1
+}
 # publisher_lanes_on <commit of main>: 0 when the lanes go through the publisher.
 # Round 8: no remote call while the switch is off. $WS is a blob-less partial clone in production: the switch's blob is
 # not in it (its sparse checkout leaves .github out), and reading it fetched it from GitHub, a lazy fetch main's tools

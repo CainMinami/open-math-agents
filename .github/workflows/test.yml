@@ -778,6 +778,8 @@ jobs:
         run: bash tests/test_lanes_main_rest.sh && bash tests/test_lanes_main_rest_reads.sh
       - name: The same for the loop's groups of [batch] pull requests (the name "batch" there)
         run: bash tests/test_batch_main_rest.sh
+      - name: The loop's [batch] landings through GitHub's API after a push without an answer (.github/batch-api-land)
+        run: bash tests/test_batch_api_land.sh
   # The site lane split (batch-pr.yml's site_claim, site_renew, site_land and site_final jobs, rented-lane.yml's work job;
   # tools/site_split.sh), against the mock site and the mock checking server, with its mutation checks. Same triggers.
   site-split:
