@@ -4,510 +4,185 @@ import Mathlib.Data.Nat.Factorial.Basic
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Algebra.Polynomial.BigOperators
 import Mathlib.Tactic
-open Finset
 
 namespace OeisA350759Proof
 
-open OMA.S_oeis_a350759
+open OMA.S_oeis_a350759 Finset
+open scoped Nat
 
 private def hMul (f g : ℕ → ℤ) (n : ℕ) : ℤ :=
-  ∑ j ∈ range (n + 1), (Nat.choose n j : ℤ) * f j * g (n - j)
+  ∑ j ∈ range (n + 1), (n.choose j : ℤ) * f j * g (n - j)
 
-private def hShift (f : ℕ → ℤ) (n : ℕ) : ℤ :=
-  f (n + 1)
+private def q : ℕ → ℕ → ℤ
+  | 0 => fun n => if n = 0 then 1 else 0
+  | k + 1 => hMul F (q k)
 
-private def egfPow (G : ℕ → ℤ) : ℕ → ℕ → ℤ
-  | 0, n => if n = 0 then 1 else 0
-  | k + 1, n => hMul G (egfPow G k) n
+private lemma hMul_succ (f g : ℕ → ℤ) (n : ℕ) :
+    hMul f g (n + 1) = hMul (fun m => f (m + 1)) g n + hMul f (fun m => g (m + 1)) n := by
+  simp only [hMul, mul_assoc]
+  rw [sum_choose_succ_mul (fun i j => f i * g j), add_comm]
+  congr 1
+  refine sum_congr rfl fun j hj => ?_
+  rw [Nat.sub_add_comm (mem_range_succ_iff.1 hj)]
 
-private def egfDivPow (G : ℕ → ℤ) : ℕ → ℕ → ℤ
-  | 0, n => if n = 0 then 1 else 0
-  | _ + 1, 0 => 0
-  | k + 1, n + 1 =>
-    ∑ j ∈ range (n + 1), (Nat.choose n j : ℤ) * G (j + 1) * egfDivPow G k (n - j)
-
-private lemma hMul_smul_right (c : ℤ) (f g : ℕ → ℤ) (n : ℕ) :
-    hMul f (fun m => c * g m) n = c * hMul f g n := by
-  unfold hMul
-  rw [mul_sum]
-  apply sum_congr rfl
-  intro j _; ring
-
-private lemma hShift_hMul (f g : ℕ → ℤ) (n : ℕ) :
-    hShift (hMul f g) n = hMul (hShift f) g n + hMul f (hShift g) n := by
-  unfold hShift hMul
-  rw [sum_range_succ']
-  have h1 :
-      (∑ k ∈ range (n + 1),
-        (Nat.choose (n + 1) (k + 1) : ℤ) * f (k + 1) * g (n + 1 - (k + 1))) =
-      (∑ k ∈ range (n + 1), (Nat.choose n k : ℤ) * f (k + 1) * g (n - k)) +
-      (∑ k ∈ range (n + 1), (Nat.choose n (k + 1) : ℤ) * f (k + 1) * g (n - k)) := by
-    rw [← sum_add_distrib]
-    apply sum_congr rfl
-    intro k _
-    rw [Nat.choose_succ_succ, Nat.cast_add, Nat.add_sub_add_right]
+private lemma hMul_left_comm : ∀ (n : ℕ) (a b c : ℕ → ℤ),
+    hMul a (hMul b c) n = hMul b (hMul a c) n
+  | 0, a, b, c => by simp [hMul, mul_left_comm]
+  | n + 1, a, b, c => by
+    have h (f g : ℕ → ℤ) : (fun m => hMul f g (m + 1)) =
+        hMul (fun m => f (m + 1)) g + hMul f (fun m => g (m + 1)) := funext (hMul_succ f g)
+    have add (f g g' : ℕ → ℤ) : hMul f (g + g') n = hMul f g n + hMul f g' n := by
+      simp [hMul, mul_add, sum_add_distrib]
+    rw [hMul_succ, hMul_succ, h b c, h a c, add, add, hMul_left_comm n (fun m => a (m + 1)),
+      hMul_left_comm n a (fun m => b (m + 1)), hMul_left_comm n a b]
     ring
-  rw [h1]
-  have h2 :
-      (∑ k ∈ range (n + 1), (Nat.choose n (k + 1) : ℤ) * f (k + 1) * g (n - k)) +
-        (Nat.choose (n + 1) 0 : ℤ) * f 0 * g (n + 1 - 0) =
-      ∑ j ∈ range (n + 1), (Nat.choose n j : ℤ) * f j * g (n - j + 1) := by
-    rw [sum_range_succ (fun k => (Nat.choose n (k + 1) : ℤ) * f (k + 1) * g (n - k)) n]
-    simp only [Nat.choose_succ_self, Nat.cast_zero, zero_mul, add_zero, Nat.choose_zero_right,
-      Nat.cast_one, one_mul, Nat.sub_zero]
-    rw [sum_range_succ' (fun j => (Nat.choose n j : ℤ) * f j * g (n - j + 1)) n]
-    simp only [Nat.choose_zero_right, Nat.cast_one, one_mul, Nat.sub_zero]
-    congr 1
-    apply sum_congr rfl
-    intro k hk
-    rw [mem_range] at hk
-    have hsub : n - (k + 1) + 1 = n - k := by omega
-    rw [hsub]
-  rw [add_assoc, h2]
 
-private lemma hShift_egfPow (G : ℕ → ℤ) :
-    ∀ k n : ℕ, hShift (egfPow G (k + 1)) n =
-      ((k + 1 : ℕ) : ℤ) * hMul (hShift G) (egfPow G k) n := by
-  intro k
-  induction k with
-  | zero =>
-    intro n
-    change ∑ j ∈ range (n + 1 + 1), (Nat.choose (n + 1) j : ℤ) * G j * (if n + 1 - j = 0 then 1 else 0) =
-      ((0 + 1 : ℕ) : ℤ) * ∑ j ∈ range (n + 1), (Nat.choose n j : ℤ) * G (j + 1) * (if n - j = 0 then 1 else 0)
-    have hL : (∑ j ∈ range (n + 1 + 1), (Nat.choose (n + 1) j : ℤ) * G j * (if n + 1 - j = 0 then 1 else 0)) = G (n + 1) := by
-      rw [sum_eq_single (n + 1)]
-      · simp
-      · intro j hj hne; rw [mem_range] at hj; simp [show n + 1 - j ≠ 0 by omega]
-      · intro h; exact absurd (mem_range.mpr (by omega)) h
-    have hR : (∑ j ∈ range (n + 1), (Nat.choose n j : ℤ) * G (j + 1) * (if n - j = 0 then 1 else 0)) = G (n + 1) := by
-      rw [sum_eq_single n]
-      · simp
-      · intro j hj hne; rw [mem_range] at hj; simp [show n - j ≠ 0 by omega]
-      · intro h; exact absurd (mem_range.mpr (by omega)) h
-    rw [hL, hR]; simp
-  | succ k ih =>
-    intro n
-    change hShift (hMul G (egfPow G (k + 1))) n = _
-    rw [hShift_hMul, show hShift (egfPow G (k + 1)) = fun m => ((k + 1 : ℕ) : ℤ) * hMul (hShift G) (egfPow G k) m from funext ih]
-    rw [hMul_smul_right]
-    have hassoc : ∀ a b c : ℕ → ℤ, ∀ m : ℕ, hMul a (hMul b c) m = hMul b (hMul a c) m := by
-      intro a b c m
-      unfold hMul
-      simp_rw [mul_sum]
-      have h1 : ∀ f1 f2 : ℕ → ℤ,
-          ∑ i ∈ range (m + 1), ∑ j ∈ range (m - i + 1),
-            (Nat.choose m i : ℤ) * f1 i * ((Nat.choose (m - i) j : ℤ) * f2 j * c (m - i - j)) =
-          ∑ p ∈ (range (m + 1) ×ˢ range (m + 1)).filter (fun p => p.1 + p.2 ≤ m),
-            (Nat.choose m p.1 : ℤ) * (Nat.choose (m - p.1) p.2 : ℤ) * f1 p.1 * f2 p.2 * c (m - p.1 - p.2) := by
-        intro f1 f2
-        rw [sum_sigma']
-        apply sum_bij (fun x _ => (x.1, x.2))
-        · intro x hx
-          simp only [mem_sigma, mem_range] at hx
-          simp only [mem_filter, mem_product, mem_range]
-          omega
-        · intro x1 _ x2 _ h
-          cases x1; cases x2; simp only [Prod.mk.injEq] at h; rcases h with ⟨rfl, rfl⟩; rfl
-        · intro p hp
-          simp only [mem_filter, mem_product, mem_range] at hp
-          exact ⟨⟨p.1, p.2⟩, by simp only [mem_sigma, mem_range]; omega, rfl⟩
-        · intro x _; ring
-      rw [h1 a b, h1 b a]
-      apply sum_bij (fun p _ => (p.2, p.1))
-      · intro p hp
-        simp only [mem_filter, mem_product, mem_range] at hp ⊢; omega
-      · intro p1 _ p2 _ h
-        cases p1; cases p2; simp only [Prod.mk.injEq] at h; rcases h with ⟨rfl, rfl⟩; rfl
-      · intro p hp
-        simp only [mem_filter, mem_product, mem_range] at hp
-        exact ⟨(p.2, p.1), by simp only [mem_filter, mem_product, mem_range]; omega, rfl⟩
-      · intro p hp
-        simp only [mem_filter, mem_product, mem_range] at hp
-        have hch : Nat.choose m p.1 * Nat.choose (m - p.1) p.2 =
-            Nat.choose m p.2 * Nat.choose (m - p.2) p.1 := by
-          have hL := @Nat.choose_mul m (p.1 + p.2) p.1 (by omega)
-          have hR := @Nat.choose_mul m (p.2 + p.1) p.2 (by omega)
-          rw [Nat.add_sub_cancel_left] at hL hR
-          rw [add_comm p.2 p.1] at hR
-          have hsym : Nat.choose (p.1 + p.2) p.1 = Nat.choose (p.1 + p.2) p.2 := by
-            rw [← Nat.choose_symm (by omega : p.1 ≤ p.1 + p.2), Nat.add_sub_cancel_left]
-          rw [← hL, hsym, hR]
-        have hchZ : (Nat.choose m p.1 : ℤ) * (Nat.choose (m - p.1) p.2 : ℤ) =
-            (Nat.choose m p.2 : ℤ) * (Nat.choose (m - p.2) p.1 : ℤ) := by exact_mod_cast hch
-        have hsub : m - p.1 - p.2 = m - p.2 - p.1 := by omega
-        rw [hsub]
-        calc (Nat.choose m p.1 : ℤ) * (Nat.choose (m - p.1) p.2 : ℤ) * a p.1 * b p.2 * c (m - p.2 - p.1)
-            = ((Nat.choose m p.1 : ℤ) * (Nat.choose (m - p.1) p.2 : ℤ)) * (a p.1 * b p.2 * c (m - p.2 - p.1)) := by ring
-          _ = ((Nat.choose m p.2 : ℤ) * (Nat.choose (m - p.2) p.1 : ℤ)) * (a p.1 * b p.2 * c (m - p.2 - p.1)) := by rw [hchZ]
-          _ = _ := by ring
-    rw [hassoc G (hShift G) (egfPow G k) n]
-    change hMul (hShift G) (egfPow G (k + 1)) n + ((k + 1 : ℕ) : ℤ) * hMul (hShift G) (egfPow G (k + 1)) n = _
-    push_cast; ring
-
-private lemma egfPow_zero_of_pos (G : ℕ → ℤ) (hG0 : G 0 = 0) :
-    ∀ k : ℕ, 1 ≤ k → egfPow G k 0 = 0 := by
-  intro k hk
-  rcases Nat.exists_eq_succ_of_ne_zero (by omega : k ≠ 0) with ⟨m, rfl⟩
-  simp [egfPow, hMul, hG0]
-
-private lemma egfPow_eq_factorial_mul_divPow (G : ℕ → ℤ) (hG0 : G 0 = 0) :
-    ∀ k n : ℕ, egfPow G k n = (k.factorial : ℤ) * egfDivPow G k n := by
-  intro k
-  induction k with
-  | zero => intro n; simp [egfPow, egfDivPow]
-  | succ k ih =>
-    intro n
-    cases n with
-    | zero =>
-      rw [egfPow_zero_of_pos G hG0 (k + 1) (by omega)]
-      simp [egfDivPow]
-    | succ n =>
-      change hShift (egfPow G (k + 1)) n = _
-      rw [hShift_egfPow G k n]
-      unfold hMul hShift egfDivPow
-      simp_rw [ih]
-      rw [Nat.factorial_succ, Nat.cast_mul, mul_assoc, mul_sum, mul_sum, mul_sum]
-      apply sum_congr rfl
-      intro j _; ring
-
-private lemma egfDivPow_zero_of_gt (G : ℕ → ℤ) :
-    ∀ k n : ℕ, n < k → egfDivPow G k n = 0 := by
-  intro k
-  induction k with
-  | zero => intro n hn; omega
-  | succ k ih =>
-    intro n hn
-    cases n with
-    | zero => rfl
-    | succ n =>
-      unfold egfDivPow
-      apply sum_eq_zero
-      intro j hj
-      rw [mem_range] at hj
-      rw [ih (n - j) (by omega), mul_zero]
-
-private lemma egfExp_eq_sum_divPow (G : ℕ → ℤ) :
-    ∀ n : ℕ, egfExp G n = ∑ k ∈ range (n + 1), egfDivPow G k n := by
-  intro n
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    cases n with
-    | zero => simp [egfExp, egfDivPow]
-    | succ n =>
-      rw [egfExp, sum_range_succ']
-      simp only [egfDivPow, Nat.succ_ne_zero, ↓reduceIte, add_zero]
-      rw [sum_comm]
-      rw [Fin.sum_univ_eq_sum_range (fun j => (Nat.choose n j : ℤ) * G (j + 1) * egfExp G (n - j)) (n + 1)]
-      apply sum_congr rfl
-      intro j hj
-      rw [mem_range] at hj
-      rw [← mul_sum, ih (n - j) (by omega)]
-      congr 1
-      apply sum_subset (fun k hk => by rw [mem_range] at hk ⊢; omega)
-      intro k hk hnot
-      rw [mem_range] at hk hnot
-      exact egfDivPow_zero_of_gt G k (n - j) (by omega)
-
-private lemma egfDivPow_one (G : ℕ → ℤ) (n : ℕ) (hn : 1 ≤ n) :
-    egfDivPow G 1 n = G n := by
-  rcases Nat.exists_eq_succ_of_ne_zero (by omega : n ≠ 0) with ⟨m, rfl⟩
-  unfold egfDivPow
-  rw [sum_eq_single m]
-  · simp [egfDivPow]
+private lemma hMul_q_zero (f : ℕ → ℤ) (n : ℕ) : hMul f (q 0) n = f n := by
+  rw [hMul, sum_eq_single n]
+  · simp [q]
   · intro j hj hne
-    rw [mem_range] at hj
-    simp [egfDivPow, show m - j ≠ 0 by omega]
-  · intro h; exact absurd (mem_range.mpr (by omega)) h
+    simp [q, show n - j ≠ 0 by simp at hj; omega]
+  · simp
 
-private lemma egfDivPow_F_zero_of_two_mul_gt :
-    ∀ k n : ℕ, n < 2 * k → egfDivPow F k n = 0 := by
-  intro k
-  induction k with
-  | zero => intro n hn; omega
-  | succ k ih =>
-    intro n hn
-    cases n with
-    | zero => rfl
-    | succ n =>
-      unfold egfDivPow
-      apply sum_eq_zero
-      intro j hj
-      rw [mem_range] at hj
-      by_cases hj0 : j = 0
-      · subst hj0
-        have hF1 : F 1 = 0 := by simp [F]
-        rw [hF1, mul_zero, zero_mul]
-      · rw [ih (n - j) (by omega), mul_zero]
-
-private lemma prime_dvd_egfPow_of_ge2 (G : ℕ → ℤ) (hG0 : G 0 = 0) {p k : ℕ}
-    (hp : p.Prime) (hk2 : 2 ≤ k) :
-    (p : ℤ) ∣ egfPow G k p := by
-  rcases Nat.exists_eq_succ_of_ne_zero (by omega : k ≠ 0) with ⟨m, rfl⟩
-  unfold egfPow hMul
-  apply dvd_sum
-  intro j hj
-  rw [mem_range] at hj
-  by_cases hj0 : j = 0
-  · subst hj0; rw [hG0, mul_zero, zero_mul]; exact dvd_zero _
-  · by_cases hjp : j = p
-    · subst hjp
-      rw [Nat.sub_self, egfPow_zero_of_pos G hG0 m (by omega), mul_zero]
-      exact dvd_zero _
-    · have hch : p ∣ Nat.choose p j := hp.dvd_choose_self hj0 (by omega)
-      have hchZ : (p : ℤ) ∣ (Nat.choose p j : ℤ) := Int.natCast_dvd_natCast.mpr hch
-      exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left hchZ _) _
-
-private lemma b_prime_modEq_neg_one {p : ℕ} (hp : p.Prime) :
-    b p ≡ -1 [ZMOD (p : ℤ)] := by
-  have hp2 : 2 ≤ p := hp.two_le
-  have hF0 : F 0 = 0 := rfl
-  unfold b
-  rw [egfExp_eq_sum_divPow F p]
-  have hmem1 : 1 ∈ range (p + 1) := mem_range.mpr (by omega)
-  rw [← add_sum_erase _ _ hmem1, egfDivPow_one F p (by omega)]
-  have hrest : (p : ℤ) ∣ ∑ k ∈ (range (p + 1)).erase 1, egfDivPow F k p := by
-    apply dvd_sum
-    intro k hk
-    rw [mem_erase, mem_range] at hk
-    by_cases hk0 : k = 0
-    · subst hk0
-      simp only [egfDivPow, show p ≠ 0 by omega, ↓reduceIte]
-      exact dvd_zero _
-    · by_cases hkp : k = p
-      · rw [hkp, egfDivPow_F_zero_of_two_mul_gt p p (by omega)]
-        exact dvd_zero _
-      · have hk2 : 2 ≤ k := by omega
-        have hdvd_pow : (p : ℤ) ∣ (k.factorial : ℤ) * egfDivPow F k p := by
-          rw [← egfPow_eq_factorial_mul_divPow F hF0 k p]
-          exact prime_dvd_egfPow_of_ge2 F hF0 hp hk2
-        have hcop_nat : Nat.Coprime p k.factorial := by
-          rw [hp.coprime_iff_not_dvd]
-          intro hd
-          have := hp.dvd_factorial.mp hd
-          omega
-        have hcop_int : IsCoprime (p : ℤ) (k.factorial : ℤ) :=
-          Int.isCoprime_iff_nat_coprime.mpr (by simpa using hcop_nat)
-        exact hcop_int.dvd_of_dvd_mul_left hdvd_pow
-  have hFp : F p ≡ -1 [ZMOD (p : ℤ)] := by
-    unfold F
-    rw [if_neg (by omega : p ≠ 0)]
-    rw [Int.modEq_iff_dvd]
-    by_cases hp_eq2 : p = 2
-    · subst hp_eq2; norm_num
-    · have hodd : Odd p := hp.odd_of_ne_two hp_eq2
-      have hneg1 : (-1 : ℤ) ^ p = -1 := Odd.neg_one_pow hodd
-      rw [hneg1]
-      refine ⟨-1, ?_⟩; ring
-  have hsum0 : (∑ k ∈ (range (p + 1)).erase 1, egfDivPow F k p) ≡ 0 [ZMOD (p : ℤ)] :=
-    Int.modEq_zero_iff_dvd.mpr hrest
-  simpa using hFp.add hsum0
-
-private lemma b_prime_succ_dvd {p : ℕ} (hp : p.Prime) :
-    (p : ℤ) ∣ b (p + 1) := by
-  unfold b
-  rw [egfExp, Fin.sum_univ_eq_sum_range (fun j => (Nat.choose p j : ℤ) * F (j + 1) * egfExp F (p - j)) (p + 1)]
-  apply dvd_sum
-  intro j hj
-  rw [mem_range] at hj
-  by_cases hj0 : j = 0
-  · subst hj0
-    have hF1 : F 1 = 0 := by simp [F]
-    rw [hF1, mul_zero, zero_mul]; exact dvd_zero _
-  · by_cases hjp : j = p
-    · rw [hjp]
-      have hFp1 : F (p + 1) = (-1 : ℤ) ^ (p + 1) * (-(p : ℤ)) := by
-        unfold F; rw [if_neg (by omega)]; push_cast; ring
-      rw [hFp1]
-      exact ⟨(Nat.choose p p : ℤ) * (-1 : ℤ) ^ (p + 1) * (-1) * egfExp F (p - p), by ring⟩
-    · have hch : p ∣ Nat.choose p j := hp.dvd_choose_self hj0 (by omega)
-      exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (Int.natCast_dvd_natCast.mpr hch) _) _
-
-private lemma b_one : b 1 = 0 := by
-  simp [b, egfExp, F]
-
-private lemma b_two : b 2 = -1 := by
-  unfold b
-  rw [egfExp, Fin.sum_univ_two]
-  simp [egfExp, F]
-
-private lemma stirling1_zero_of_lt : ∀ n k : ℕ, n < k → stirling1 n k = 0 := by
-  intro n
-  induction n with
-  | zero =>
-    intro k hk
-    cases k with
-    | zero => omega
-    | succ k => rfl
-  | succ n ih =>
-    intro k hk
-    cases k with
-    | zero => omega
-    | succ k =>
-      unfold stirling1
-      rw [ih k (by omega), ih (k + 1) (by omega)]
-      ring
-
-private lemma stirling1_self : ∀ n : ℕ, stirling1 n n = 1 := by
-  intro n
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    unfold stirling1
-    rw [ih, stirling1_zero_of_lt n (n + 1) (by omega)]
+private lemma q_succ : ∀ k n : ℕ, q (k + 1) (n + 1) = (k + 1) * hMul (fun m => F (m + 1)) (q k) n
+  | 0, n => by
+    show hMul F (q 0) (n + 1) = _
+    rw [hMul_q_zero, hMul_q_zero]
+    simp
+  | k + 1, n => by
+    have h : (fun m => q (k + 1) (m + 1)) =
+        fun m => (k + 1 : ℤ) * hMul (fun i => F (i + 1)) (q k) m := funext (q_succ k)
+    have smul (c : ℤ) (f g : ℕ → ℤ) : hMul f (fun m => c * g m) n = c * hMul f g n := by
+      simp [hMul, mul_sum, mul_left_comm, mul_assoc]
+    show hMul F (q (k + 1)) (n + 1) = _
+    rw [hMul_succ, h, smul (k + 1) F (hMul (fun i => F (i + 1)) (q k)),
+      hMul_left_comm n F _ (q k)]
+    show hMul (fun m => F (m + 1)) (q (k + 1)) n +
+      (k + 1) * hMul (fun m => F (m + 1)) (q (k + 1)) n = _
+    push_cast
     ring
 
-private lemma poly_falling_eq_stirling1 (p : ℕ) :
-    ∀ n : ℕ,
-      ∏ i ∈ range n, (Polynomial.X - Polynomial.C (i : ZMod p)) =
-      ∑ k ∈ range (n + 1), Polynomial.C (stirling1 n k : ZMod p) * Polynomial.X ^ k := by
-  intro n
-  induction n with
-  | zero => simp [stirling1]
-  | succ n ih =>
-    rw [prod_range_succ, ih, mul_sub, sum_mul, sum_mul]
-    have hX :
-        (∑ k ∈ range (n + 1), Polynomial.C (stirling1 n k : ZMod p) * Polynomial.X ^ k * Polynomial.X) =
-        ∑ k ∈ range (n + 2), Polynomial.C (if k = 0 then 0 else (stirling1 n (k - 1) : ZMod p)) * Polynomial.X ^ k := by
-      conv_rhs => rw [sum_range_succ']
-      simp only [↓reduceIte, map_zero, zero_mul, add_zero, Nat.succ_ne_zero, Nat.add_sub_cancel]
-      apply sum_congr rfl
-      intro k _; rw [pow_succ]; ring
-    have hC :
-        (∑ k ∈ range (n + 1), Polynomial.C (stirling1 n k : ZMod p) * Polynomial.X ^ k * Polynomial.C (n : ZMod p)) =
-        ∑ k ∈ range (n + 2), Polynomial.C ((n : ZMod p) * (stirling1 n k : ZMod p)) * Polynomial.X ^ k := by
-      rw [sum_range_succ _ (n + 1)]
-      rw [stirling1_zero_of_lt n (n + 1) (by omega)]
-      simp only [Int.cast_zero, mul_zero, map_zero, zero_mul, add_zero]
-      apply sum_congr rfl
-      intro k _; rw [map_mul]; ring
-    rw [hX, hC, ← sum_sub_distrib]
-    apply sum_congr rfl
-    intro k _
-    cases k with
-    | zero =>
-      cases n with
-      | zero => simp [stirling1]
-      | succ n => simp [stirling1]
-    | succ k =>
-      simp only [Nat.succ_ne_zero, ↓reduceIte, Nat.add_sub_cancel, stirling1, Int.cast_sub,
-        Int.cast_mul, Int.cast_natCast, map_sub, map_mul]
-      ring
+private lemma q_vanish : ∀ k n : ℕ, n < 2 * k → q k n = 0
+  | 0, _, h => by omega
+  | k + 1, n, h => by
+    rw [q, hMul]
+    refine sum_eq_zero fun j hj => ?_
+    rcases j with _ | _ | j
+    · simp [F]
+    · simp [F]
+    · rw [q_vanish k _ (by have := mem_range.1 hj; omega), mul_zero]
 
-private lemma stirling1_prime_mod {p : ℕ} (hp : p.Prime) (k : ℕ) (hk : k ≤ p) :
-    (stirling1 p k : ZMod p) = if k = p then 1 else if k = 1 then -1 else 0 := by
-  have : Fact p.Prime := ⟨hp⟩
-  have hprod : ∏ i ∈ range p, (Polynomial.X - Polynomial.C (i : ZMod p)) =
-      Polynomial.X ^ p - Polynomial.X := by
-    have hbij : ∏ i ∈ range p, (Polynomial.X - Polynomial.C (i : ZMod p)) =
-        ∏ a : ZMod p, (Polynomial.X - Polynomial.C a) := by
-      rw [← Fin.prod_univ_eq_prod_range (fun i => Polynomial.X - Polynomial.C (i : ZMod p)) p]
-      apply prod_bij (fun (i : Fin p) _ => (i.1 : ZMod p))
-      · intro _ _; exact mem_univ _
-      · intro a _ b _ h
-        ext
-        have ha : a.1 < p := a.2
-        have hb : b.1 < p := b.2
-        have hmod := (ZMod.natCast_eq_natCast_iff _ _ _).mp h
-        rw [Nat.ModEq, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at hmod
-        exact hmod
-      · intro a _
-        exact ⟨⟨a.val, ZMod.val_lt a⟩, mem_univ _, ZMod.natCast_zmod_val a⟩
-      · intro _ _; rfl
-    rw [hbij]
-    have hmonic : (Polynomial.X ^ p - Polynomial.X : Polynomial (ZMod p)).Monic := by
-      apply Polynomial.Monic.sub_of_left (Polynomial.monic_X_pow p)
-      rw [Polynomial.degree_X_pow, Polynomial.degree_X]
-      exact_mod_cast hp.one_lt
-    have hroots : (Polynomial.X ^ p - Polynomial.X : Polynomial (ZMod p)).roots = univ.val := by
-      simpa [ZMod.card] using FiniteField.roots_X_pow_card_sub_X (ZMod p)
-    have hdeg : (Polynomial.X ^ p - Polynomial.X : Polynomial (ZMod p)).natDegree = p :=
-      FiniteField.X_pow_card_sub_X_natDegree_eq (ZMod p) hp.one_lt
-    have hcard : Multiset.card (Polynomial.X ^ p - Polynomial.X : Polynomial (ZMod p)).roots =
-        (Polynomial.X ^ p - Polynomial.X : Polynomial (ZMod p)).natDegree := by
-      rw [hroots, card_val, card_univ, ZMod.card, hdeg]
-    have hfac := Polynomial.prod_multiset_X_sub_C_of_monic_of_roots_card_eq hmonic hcard
-    rw [hroots] at hfac
-    exact hfac
-  have hpoly := (poly_falling_eq_stirling1 p p).symm.trans hprod
-  have hc := congrArg (fun f => Polynomial.coeff f k) hpoly
-  simp only [Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow,
-    Polynomial.coeff_sub, Polynomial.coeff_X] at hc
-  rw [sum_eq_single k] at hc
-  · simp only [↓reduceIte, mul_one] at hc
-    rw [hc]
-    have hp2 : 2 ≤ p := hp.two_le
-    by_cases hkp : k = p
-    · rw [hkp]; simp [show 1 ≠ p by omega]
-    · rw [if_neg hkp]
-      by_cases hk1 : k = 1
-      · rw [hk1]; simp [show 1 ≠ p by omega]
-      · simp [hk1, Ne.symm hk1, hkp]
-  · intro j _ hne; simp [Ne.symm hne]
-  · intro h; exact absurd (mem_range.mpr (by omega)) h
+private lemma b_eq (n : ℕ) : ∀ N, n < N → (b n : ℚ) = ∑ k ∈ range N, (q k n : ℚ) / k ! := by
+  induction n using Nat.strong_induction_on with | _ n ih => ?_
+  intro N h
+  obtain ⟨M, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : N ≠ 0)
+  rw [sum_range_succ']
+  cases n with
+  | zero => simp [b, egfExp, q, hMul, F]
+  | succ n =>
+    have step : ∀ k ∈ range M, (q (k + 1) (n + 1) : ℚ) / (k + 1)! =
+        ∑ j ∈ range (n + 1), (n.choose j : ℚ) * F (j + 1) * (q k (n - j) / k !) := fun k _ => by
+      rw [q_succ, hMul, Nat.factorial_succ]
+      push_cast
+      rw [mul_div_mul_left _ _ (by positivity : (k + 1 : ℚ) ≠ 0), sum_div]
+      exact sum_congr rfl fun j _ => mul_div_assoc _ _ _
+    rw [sum_congr rfl step, sum_comm, show q 0 (n + 1) = 0 from rfl, Int.cast_zero, zero_div,
+      add_zero, b, egfExp, Int.cast_sum, ← Fin.sum_univ_eq_sum_range]
+    refine sum_congr rfl fun j _ => ?_
+    rw [← mul_sum, ← ih (n - j) (by omega) M (by omega)]
+    push_cast [b]
+    ring
 
-private lemma a_prime_mod {p : ℕ} (hp : p.Prime) :
-    (a p : ZMod p) = 1 := by
-  have hp2 : 2 ≤ p := hp.two_le
-  unfold a
-  rw [Int.cast_sum]
-  rw [sum_eq_single p]
-  · rw [stirling1_self, mul_one, Int.cast_mul, Int.cast_pow, Int.cast_neg, Int.cast_one]
-    have hbp : (b p : ZMod p) = -1 := by
-      have h := (ZMod.intCast_eq_intCast_iff (b p) (-1) p).mpr (b_prime_modEq_neg_one hp)
-      simpa using h
-    rw [hbp]
-    by_cases hp_eq2 : p = 2
-    · subst hp_eq2; decide
-    · have hodd : Odd p := hp.odd_of_ne_two hp_eq2
-      rw [hodd.neg_one_pow]; ring
-  · intro k hk hne
-    rw [mem_range] at hk
-    rw [Int.cast_mul, Int.cast_mul, stirling1_prime_mod hp k (by omega)]
-    rw [if_neg hne]
-    by_cases hk1 : k = 1
-    · subst hk1; simp [b_one]
-    · simp [hk1]
-  · intro h; exact absurd (mem_range.mpr (by omega)) h
+private lemma b_prime {p : ℕ} [Fact p.Prime] : (b p : ZMod p) = -1 := by
+  have hp : p.Prime := Fact.out
+  have key : ((p - 1)! : ℤ) * b p = ∑ k ∈ range p, (((p - 1)! / k ! : ℕ) : ℤ) * q k p := by
+    apply Int.cast_injective (α := ℚ)
+    rw [Int.cast_mul, b_eq p (p + 1) (by omega), sum_range_succ,
+      q_vanish p p (by have := hp.pos; omega), Int.cast_zero, zero_div, add_zero, mul_sum,
+      Int.cast_sum]
+    refine sum_congr rfl fun k hk => ?_
+    simp only [Int.cast_mul, Int.cast_natCast]
+    rw [Nat.cast_div_charZero (Nat.factorial_dvd_factorial (by simp at hk; omega))]
+    ring
+  have h0 : ((p - 1)! : ZMod p) ≠ 0 := by
+    rw [Ne, ZMod.natCast_eq_zero_iff, hp.dvd_factorial]
+    have := hp.two_le
+    omega
+  replace key := congrArg (Int.cast : ℤ → ZMod p) key
+  rw [Int.cast_sum, sum_eq_single 1] at key
+  · rw [Nat.factorial_one, Nat.div_one, Int.cast_mul, Int.cast_mul, Int.cast_natCast,
+      show q 1 p = F p from hMul_q_zero F p] at key
+    rw [mul_left_cancel₀ h0 key]
+    simp [F, hp.ne_zero, ZMod.pow_card]
+  · intro k _ hk
+    match k, hk with
+    | 0, _ => simp [q, hp.ne_zero]
+    | k + 2, _ =>
+      rw [Int.cast_mul, q, hMul, Int.cast_sum, sum_eq_zero, mul_zero]
+      intro j hj
+      rcases j.eq_zero_or_pos with rfl | h0
+      · simp [F]
+      rcases (mem_range_succ_iff.1 hj).eq_or_lt with rfl | h
+      · simp [q, hMul, F]
+      · simp [(ZMod.natCast_eq_zero_iff _ _).2 (hp.dvd_choose_self h0.ne' h)]
+  · exact fun h => absurd (mem_range.2 hp.one_lt) h
 
-private lemma a_prime_succ_mod {p : ℕ} (hp : p.Prime) :
-    (a (p + 1) : ZMod p) = 1 := by
-  have hp2 : 2 ≤ p := hp.two_le
-  unfold a
-  rw [Int.cast_sum]
-  rw [sum_eq_single 2]
-  · rw [Int.cast_mul, Int.cast_mul, b_two]
-    have hs2 : (stirling1 (p + 1) 2 : ZMod p) = -1 := by
-      unfold stirling1
-      rw [Int.cast_sub, Int.cast_mul, Int.cast_natCast, ZMod.natCast_self, zero_mul, sub_zero]
-      rw [stirling1_prime_mod hp 1 (by omega)]
-      rw [if_neg (by omega : 1 ≠ p), if_pos rfl]
-    rw [hs2]; norm_num
-  · intro k hk hne
-    rw [mem_range] at hk
-    rw [Int.cast_mul, Int.cast_mul]
-    cases k with
-    | zero => simp [stirling1]
-    | succ k =>
-      by_cases hk0 : k = 0
-      · subst hk0; simp [b_one]
-      · by_cases hkp : k = p
-        · rw [hkp]
-          have hb0 : (b (p + 1) : ZMod p) = 0 :=
-            (ZMod.intCast_zmod_eq_zero_iff_dvd (b (p + 1)) p).mpr (b_prime_succ_dvd hp)
-          rw [hb0, mul_zero, zero_mul]
-        · have hs0 : (stirling1 (p + 1) (k + 1) : ZMod p) = 0 := by
-            unfold stirling1
-            rw [Int.cast_sub, Int.cast_mul, Int.cast_natCast, ZMod.natCast_self, zero_mul, sub_zero]
-            rw [stirling1_prime_mod hp k (by omega)]
-            rw [if_neg hkp, if_neg (by omega : k ≠ 1)]
-          rw [hs0, mul_zero]
-  · intro h; exact absurd (mem_range.mpr (by omega)) h
+private lemma b_succ {p : ℕ} [Fact p.Prime] : (b (p + 1) : ZMod p) = 0 := by
+  rw [b, egfExp, Int.cast_sum]
+  refine sum_eq_zero fun ⟨j, hj⟩ _ => ?_
+  rcases j with _ | j
+  · simp [F]
+  rcases (Nat.lt_succ_iff.1 hj).eq_or_lt with h | h
+  · rw [show F (j + 1 + 1) = (-1) ^ p * p by
+      rw [h, F, if_neg p.succ_ne_zero]; push_cast; ring]
+    simp
+  · simp [(ZMod.natCast_eq_zero_iff _ _).2
+      ((Fact.out : p.Prime).dvd_choose_self j.succ_ne_zero h)]
+
+private lemma stirling1_eq (R : Type*) [CommRing R] : ∀ n k : ℕ,
+    (stirling1 n k : R) = (∏ i ∈ range n, (Polynomial.X - Polynomial.C (i : R))).coeff k
+  | 0, k => by cases k <;> simp [stirling1, Polynomial.coeff_one]
+  | n + 1, 0 => by
+    rw [prod_range_succ, Polynomial.mul_coeff_zero, ← stirling1_eq R n]
+    cases n <;> simp [stirling1]
+  | n + 1, k + 1 => by
+    rw [prod_range_succ, Polynomial.coeff_mul_X_sub_C, ← stirling1_eq R n, ← stirling1_eq R n,
+      stirling1]
+    push_cast
+    ring
+
+private lemma a_mod {p : ℕ} [Fact p.Prime] : (a p : ZMod p) = 1 ∧ (a (p + 1) : ZMod p) = 1 := by
+  have hp : p.Prime := Fact.out
+  have hs (k : ℕ) : (stirling1 p k : ZMod p) =
+      (Polynomial.X ^ p - Polynomial.X : Polynomial (ZMod p)).coeff k := by
+    rw [stirling1_eq]
+    congr 1
+    have hr := FiniteField.roots_X_pow_card_sub_X (ZMod p)
+    rw [ZMod.card] at hr
+    have h := Polynomial.prod_multiset_X_sub_C_of_monic_of_roots_card_eq
+      (Polynomial.monic_X_pow_sub (p := (Polynomial.X : Polynomial (ZMod p))) (n := p)
+        (by simpa using hp.one_lt))
+      (by rw [hr, FiniteField.X_pow_card_sub_X_natDegree_eq _ hp.one_lt]; exact ZMod.card p)
+    rw [hr] at h
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hp.ne_zero
+    rw [← Fin.prod_univ_eq_prod_range]
+    exact (prod_congr rfl fun i _ => by
+      rw [show ((i : ℕ) : ZMod (m + 1)) = i from ZMod.natCast_zmod_val (n := m + 1) i]).trans h
+  have h1 (k : ℕ) : (stirling1 (p + 1) (k + 1) : ZMod p) = stirling1 p k := by simp [stirling1]
+  have b1 : b 1 = 0 := by simp [b, egfExp, F]
+  have b2 : b 2 = -1 := by simp [b, egfExp, F, Fin.sum_univ_two]
+  constructor
+  · simp [a, hs, Polynomial.coeff_X_pow, Polynomial.coeff_X, mul_sub, sum_sub_distrib, hp.pos,
+      b_prime, b1]
+  · rw [a, Int.cast_sum, sum_range_succ']
+    simp [h1, hs, Polynomial.coeff_X_pow, Polynomial.coeff_X, mul_sub, sum_sub_distrib, hp.pos,
+      b_succ, b2, show stirling1 (p + 1) 0 = 0 from rfl]
 
 end OeisA350759Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a350759.main := by
   intro p hp
+  have := Fact.mk hp
+  obtain ⟨h1, h2⟩ := OeisA350759Proof.a_mod (p := p)
   rw [← ZMod.intCast_eq_intCast_iff]
-  simp only [Int.cast_sub, Int.cast_add, Int.cast_ofNat, Int.cast_zero,
-    OeisA350759Proof.a_prime_mod hp, OeisA350759Proof.a_prime_succ_mod hp]
-  ring
+  simp [h1, h2, one_add_one_eq_two]

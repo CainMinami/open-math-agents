@@ -15,12 +15,8 @@ private lemma eastCount_zero (w : ℕ → Bool) : eastCount w 0 = 0 := by
 private lemma eastCount_succ (w : ℕ → Bool) (i : ℕ) :
     eastCount w (i + 1) = eastCount w i + if w i = true then 1 else 0 := by
   unfold eastCount
-  rw [Finset.range_add_one, Finset.filter_insert]
-  split_ifs with h
-  · have hmem : i ∉ (Finset.range i).filter (fun j => w j = true) := by
-      simp [Finset.mem_filter, Finset.mem_range]
-    rw [Finset.card_insert_of_notMem hmem]
-  · simp
+  simpa [Finset.sum_boole] using
+    (Finset.sum_range_succ (M := ℕ) (fun j => if w j = true then 1 else 0) i)
 
 private lemma eastCount_le (w : ℕ → Bool) (i : ℕ) : eastCount w i ≤ i := by
   unfold eastCount
@@ -29,16 +25,9 @@ private lemma eastCount_le (w : ℕ → Bool) (i : ℕ) : eastCount w i ≤ i :=
 private lemma eastCount_add (w : ℕ → Bool) (a b : ℕ) :
     eastCount w (a + b) =
       eastCount w a + ((Finset.range b).filter fun r => w (a + r) = true).card := by
-  induction b with
-  | zero => simp
-  | succ b ih =>
-    rw [← Nat.add_assoc, eastCount_succ, ih, Finset.range_add_one, Finset.filter_insert]
-    split_ifs with h
-    · have hmem : b ∉ (Finset.range b).filter (fun r => w (a + r) = true) := by
-        simp [Finset.mem_filter, Finset.mem_range]
-      rw [Finset.card_insert_of_notMem hmem]
-      omega
-    · omega
+  unfold eastCount
+  simpa [Finset.sum_boole] using
+    (Finset.sum_range_add (M := ℕ) (fun j => if w j = true then 1 else 0) a b)
 
 private lemma pos_fst_lt (w : ℕ → Bool) (i : ℕ) : (pos 4368 880 w i).1 < 4368 :=
   Nat.mod_lt _ (by positivity)
@@ -125,15 +114,12 @@ private lemma pos_diag_mod (w : ℕ → Bool) (i : ℕ) :
 
 private lemma succ_mod_inj {i j M : ℕ} (hi : i < M) (hj : j < M)
     (h : (i + 1) % M = (j + 1) % M) : i = j := by
-  rcases Nat.lt_or_eq_of_le (show i + 1 ≤ M by omega) with hi1 | hi1 <;>
-    rcases Nat.lt_or_eq_of_le (show j + 1 ≤ M by omega) with hj1 | hj1
-  · rw [Nat.mod_eq_of_lt hi1, Nat.mod_eq_of_lt hj1] at h
-    omega
-  · rw [Nat.mod_eq_of_lt hi1, hj1, Nat.mod_self] at h
-    omega
-  · rw [hi1, Nat.mod_self, Nat.mod_eq_of_lt hj1] at h
-    omega
-  · omega
+  let _ : NeZero M := ⟨by omega⟩
+  have h' : (⟨i, hi⟩ : Fin M) + Fin.ofNat M 1 =
+      (⟨j, hj⟩ : Fin M) + Fin.ofNat M 1 := by
+    apply Fin.ext
+    simpa only [Fin.val_add, Fin.val_ofNat, Nat.add_mod_mod] using h
+  exact congrArg Fin.val (add_right_cancel h')
 
 private lemma no_full_loop_4368_880 : ¬ HasFullLoop 4368 880 := by
   rintro ⟨w, hclose, hinj⟩
@@ -220,11 +206,8 @@ private lemma no_full_loop_4368_880 : ¬ HasFullLoop 4368 880 := by
     rwa [← hjj']
   have hper : ∀ i j : ℕ, i < N → j < N → i % 16 = j % 16 → w i = w j := by
     intro i j hi hj hmod
-    cases hwi : w i <;> cases hwj : w j
-    · rfl
-    · exact absurd (hper_imp j i hj hi hmod.symm hwj) (by simp [hwi])
-    · exact absurd (hper_imp i j hi hj hmod hwi) (by simp [hwj])
-    · rfl
+    exact Bool.eq_iff_iff.mpr
+      ⟨hper_imp i j hi hj hmod, hper_imp j i hj hi hmod.symm⟩
   let d1 : ℕ := eastCount w 16
   have hd1_le : d1 ≤ 16 := eastCount_le w 16
   have heast_mul : ∀ m : ℕ, 16 * m ≤ N → eastCount w (16 * m) = m * d1 := by

@@ -44,17 +44,13 @@ theorem OMA.solution : OMA.R_EulerBrick_perfect_euler_brick_existence_R1.H1 := b
   obtain ⟨W, hW0, hW⟩ := pos_root (by nlinarith [mul_pos hx hx, mul_pos hy hy]) hw
   obtain ⟨Z, hZ0, hZ⟩ := pos_root (by positivity) hz
   set D : ℕ := x.den * y.den * U.den * V.den * W.den * Z.den with hDdef
-  have hD0 : 0 < D := by
-    rw [hDdef]
-    exact Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos
-      (Nat.pos_of_ne_zero x.den_nz) (Nat.pos_of_ne_zero y.den_nz)) (Nat.pos_of_ne_zero U.den_nz))
-      (Nat.pos_of_ne_zero V.den_nz)) (Nat.pos_of_ne_zero W.den_nz)) (Nat.pos_of_ne_zero Z.den_nz)
-  obtain ⟨a, ha⟩ := scale hx (Dvd.intro (y.den * U.den * V.den * W.den * Z.den) (by rw [hDdef]; ring)) hD0
-  obtain ⟨b, hb⟩ := scale hy (Dvd.intro (x.den * U.den * V.den * W.den * Z.den) (by rw [hDdef]; ring)) hD0
-  obtain ⟨u, hu'⟩ := scale hU0 (Dvd.intro (x.den * y.den * V.den * W.den * Z.den) (by rw [hDdef]; ring)) hD0
-  obtain ⟨v, hv'⟩ := scale hV0 (Dvd.intro (x.den * y.den * U.den * W.den * Z.den) (by rw [hDdef]; ring)) hD0
-  obtain ⟨w, hw'⟩ := scale hW0 (Dvd.intro (x.den * y.den * U.den * V.den * Z.den) (by rw [hDdef]; ring)) hD0
-  obtain ⟨z, hz'⟩ := scale hZ0 (Dvd.intro (x.den * y.den * U.den * V.den * W.den) (by rw [hDdef]; ring)) hD0
+  have hD0 : 0 < D := by positivity
+  obtain ⟨a, ha⟩ := scale hx ⟨y.den * U.den * V.den * W.den * Z.den, by rw [hDdef]; ac_rfl⟩ hD0
+  obtain ⟨b, hb⟩ := scale hy ⟨x.den * U.den * V.den * W.den * Z.den, by rw [hDdef]; ac_rfl⟩ hD0
+  obtain ⟨u, hu'⟩ := scale hU0 ⟨x.den * y.den * V.den * W.den * Z.den, by rw [hDdef]; ac_rfl⟩ hD0
+  obtain ⟨v, hv'⟩ := scale hV0 ⟨x.den * y.den * U.den * W.den * Z.den, by rw [hDdef]; ac_rfl⟩ hD0
+  obtain ⟨w, hw'⟩ := scale hW0 ⟨x.den * y.den * U.den * V.den * Z.den, by rw [hDdef]; ac_rfl⟩ hD0
+  obtain ⟨z, hz'⟩ := scale hZ0 ⟨x.den * y.den * U.den * V.den * W.den, by rw [hDdef]; ac_rfl⟩ hD0
   let c : ℕ+ := ⟨D, hD0⟩
   have hc : ((c : ℕ) : ℚ) = D := rfl
   refine ⟨a, b, c, ⟨⟨w, ?_⟩, ⟨u, ?_⟩, ⟨v, ?_⟩⟩, ⟨z, ?_⟩⟩

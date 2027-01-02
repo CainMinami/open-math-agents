@@ -1,4 +1,5 @@
 import OMAStatements.S_mo_35701
+import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Algebra.Group.ULift
 import Mathlib.Algebra.Group.Subgroup.Pointwise
@@ -9,6 +10,11 @@ import Mathlib.Tactic.Group
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
+
+-- Credit: @sashaMSU, adapting @hafidh561, @coracle-us and @AkiRA-COM-FP
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/feeeadfcb6a348700a1c98793deb42acb9991584/proofs/mo-35701.lean
+-- Sections 5 and 6 use the integral action modulo torsion and recover
+-- both permutations from one determinant. The group and witness are unchanged.
 
 namespace Mo35701
 
@@ -590,16 +596,6 @@ lemma j3 (x : G) (k : ℤ) : (x ^ k).z = k * x.z := by
     push_cast
     ring
 
-lemma k5 (x : G) (k : ℤ) : (x ^ k).u = x.u ^ k := by
-  cases k with
-  | ofNat n => simp [j1]
-  | negSucc n => simp [k9, j1]
-
-lemma k6 (x : G) (k : ℤ) : (x ^ k).v = x.v ^ k := by
-  cases k with
-  | ofNat n => simp [j2]
-  | negSucc n => simp [l0, j2]
-
 def H : Subgroup G where
   carrier := { g | g.u.b.val % 2 = g.v.b.val % 2 }
   mul_mem' {x y} hx hy := by
@@ -1070,177 +1066,67 @@ lemma k7 {n : ℕ} (fbar : Pn n ≃* Pn n) :
     rw [hproj]
     exact h8 βe (x.2 (τ i))
 
-/-! Section 5: Integer matrix M ∈ GL_n(ℤ) and congruences mod 3 and mod 5 -/
+/-! Section 5. The integral action descends through the torsion kernel. -/
 
-private def d4 (n : ℕ) (j : Fin n) : Gn n :=
-  fun k => if k = j then ⟨15, 1, 1, rfl, rfl⟩ else 1
-
-private def g9 (n : ℕ) (j : Fin n) : Gn n :=
+private def liftBasis (n : ℕ) (j : Fin n) : Gn n :=
   fun k => if k = j then ⟨1, a2, a2, by decide, by decide⟩ else 1
 
-private def c7 {n : ℕ} (f : Gn n ≃* Gn n) (i j : Fin n) : ℤ :=
-  (f (d4 n j) i).z / 15
+private def actionMatrix {n : ℕ} (f : Gn n ≃* Gn n) : Matrix (Fin n) (Fin n) ℤ :=
+  Matrix.of fun i j => (f (liftBasis n j) i).z
 
-private lemma k3 (n : ℕ) (j : Fin n) : c0 n (d4 n j) = 1 := by
-  apply Prod.ext <;> ext k <;> by_cases h : k = j <;> simp [c0, d4, h, i8, i9]
-
-private lemma g2 {n : ℕ} (f : Gn n ≃* Gn n) (j : Fin n) :
-    c0 n (f (d4 n j)) = 1 := by
-  rw [← e4, k3, map_one]
-
-private lemma g0 {n : ℕ} (f : Gn n ≃* Gn n) (i j : Fin n) :
-    15 * c7 f i j = (f (d4 n j) i).z := by
-  unfold c7
-  have hq := g2 f j
-  have hu : (f (d4 n j) i).u = 1 := congrFun (congrArg Prod.fst hq) i
-  have hv : (f (d4 n j) i).v = 1 := congrFun (congrArg Prod.snd hq) i
-  have h3 := (f (d4 n j) i).h3
-  have h5 := (f (d4 n j) i).h5
-  rw [hu, a7, ZMod.val_zero] at h3
-  rw [hv, a7, ZMod.val_zero] at h5
+-- The two finite factors disappear on taking 2310th powers.
+private lemma sameZ {n : ℕ} (f : Gn n ≃* Gn n) (i : Fin n) {g h : Gn n}
+    (he : ∀ j, (g j).z = (h j).z) : (f g i).z = (f h i).z := by
+  have hp : g ^ (2310 : ℕ) = h ^ (2310 : ℕ) := by
+    funext j
+    rw [Pi.pow_apply, Pi.pow_apply]
+    apply G.ext <;> simp only [f6, he, j1, j2, i7, i5]
+  have e := congrArg (fun x => (f x i).z) hp
+  simp only [map_pow, Pi.pow_apply, f6] at e
   omega
 
-private lemma c5 {n : ℕ} (g : Gn n) (k : ℤ) (i : Fin n) :
-    (g ^ k) i = (g i) ^ k := rfl
+private lemma onZ {n : ℕ} (f : Gn n ≃* Gn n) (g : Gn n) (i : Fin n) :
+    (f g i).z = ∑ j, actionMatrix f i j * (g j).z := by
+  let part (s : Finset (Fin n)) : Gn n := fun j => if j ∈ s then g j else 1
+  suffices ∀ s, (f (part s) i).z = ∑ j ∈ s, actionMatrix f i j * (g j).z by
+    simpa [part] using this Finset.univ
+  intro s
+  induction s using Finset.induction_on with
+  | empty =>
+    rw [show part ∅ = 1 by funext; simp [part], map_one, Finset.sum_empty]
+    rfl
+  | @insert j s hj ih =>
+    have e : (f (part (insert j s)) i).z =
+        (f ((liftBasis n j) ^ (g j).z * part s) i).z := by
+      apply sameZ
+      intro k
+      change _ = ((liftBasis n j k ^ (g j).z) * part s k).z
+      rw [f0, j3]
+      by_cases h : k = j <;> simp [part, liftBasis, h, hj, h7]
+    rw [e, map_mul, map_zpow, Pi.mul_apply, f0, ih, Finset.sum_insert hj]
+    change ((f (liftBasis n j) i) ^ (g j).z).z + _ = _
+    rw [j3, mul_comm]
+    rfl
 
-private lemma g3 (n : ℕ) (i : Fin n) (L : List (Gn n)) :
-    (L.prod i).z = (L.map (fun g => (g i).z)).sum := by
-  induction L with
-  | nil => rfl
-  | cons g L ih =>
-    simp only [List.prod_cons, List.map_cons, List.sum_cons, Pi.mul_apply, f0, ih]
-
-private lemma j4 (n : ℕ) (i : Fin n) (L : List (Gn n)) :
-    (L.prod i).u = (L.map (fun g => (g i).u)).prod := by
-  induction L with
-  | nil => rfl
-  | cons g L ih =>
-    simp only [List.prod_cons, List.map_cons, Pi.mul_apply, h4, ih]
-
-private lemma j5 (n : ℕ) (i : Fin n) (L : List (Gn n)) :
-    (L.prod i).v = (L.map (fun g => (g i).v)).prod := by
-  induction L with
-  | nil => rfl
-  | cons g L ih =>
-    simp only [List.prod_cons, List.map_cons, Pi.mul_apply, h6, ih]
-
-private lemma e1 {α : Type*} [DecidableEq α]
-    (L : List α) (hL : L.Nodup) (a : α → ℤ) :
-    (L.map a).sum = ∑ j ∈ L.toFinset, a j := by
-  induction L with
-  | nil => simp
-  | cons x L ih =>
-    rw [List.nodup_cons] at hL
-    rw [List.map_cons, List.sum_cons, List.toFinset_cons, Finset.sum_insert (by simp [hL.1]), ih hL.2]
-
-private lemma d7 {n : ℕ} (a : Fin n → ℤ) :
-    ((List.finRange n).map a).sum = ∑ j : Fin n, a j := by
-  rw [e1 _ (List.nodup_finRange n)]
-  congr 1
-  ext j
-  simp
-
-private lemma j8 {n : ℕ} (g : Gn n) (hq : c0 n g = 1) :
-    g = ((List.finRange n).map (fun j => (d4 n j) ^ ((g j).z / 15))).prod := by
-  ext i
-  have hu : (g i).u = 1 := congrFun (congrArg Prod.fst hq) i
-  have hv : (g i).v = 1 := congrFun (congrArg Prod.snd hq) i
-  have h3 := (g i).h3
-  have h5 := (g i).h5
-  rw [hu, a7, ZMod.val_zero] at h3
-  rw [hv, a7, ZMod.val_zero] at h5
-  apply G.ext
-  · rw [g3, List.map_map, d7]
-    have hsum : ∑ j : Fin n, (((d4 n j) ^ ((g j).z / 15)) i).z =
-        ∑ j : Fin n, if i = j then ((g j).z / 15) * 15 else 0 := by
-      apply Finset.sum_congr rfl
-      intro j _
-      rw [c5, j3]
-      by_cases hij : i = j
-      · simp [d4, hij]
-      · simp [d4, hij, h7]
-    dsimp only [Function.comp_apply]
-    rw [hsum, Finset.sum_ite_eq Finset.univ i]
-    simp only [Finset.mem_univ, if_true]
-    omega
-  · rw [hu, j4, List.map_map]
-    symm
-    apply List.prod_eq_one
-    intro y hy
-    rw [List.mem_map] at hy
-    obtain ⟨j, _, rfl⟩ := hy
-    dsimp only [Function.comp_apply]
-    rw [c5, k5]
-    by_cases hij : i = j
-    · simp [d4, hij]
-    · simp [d4, hij, i8]
-  · rw [hv, j5, List.map_map]
-    symm
-    apply List.prod_eq_one
-    intro y hy
-    rw [List.mem_map] at hy
-    obtain ⟨j, _, rfl⟩ := hy
-    dsimp only [Function.comp_apply]
-    rw [c5, k6]
-    by_cases hij : i = j
-    · simp [d4, hij]
-    · simp [d4, hij, i9]
-
-private lemma k0 {n : ℕ} (f : Gn n ≃* Gn n) (g : Gn n) (hq : c0 n g = 1) (i : Fin n) :
-    (f g i).z = 15 * ∑ j : Fin n, c7 f i j * ((g j).z / 15) := by
-  have hd := j8 g hq
-  conv_lhs =>
-    rw [hd]
-    change (f.toMonoidHom _ i).z
-    rw [a1]
-  rw [g3, List.map_map, d7, Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro j _
-  change (f ((d4 n j) ^ ((g j).z / 15)) i).z = 15 * (c7 f i j * ((g j).z / 15))
-  rw [map_zpow, c5, j3, ← g0 f i j]
-  ring
-
-lemma d0 {n : ℕ} (f : Gn n ≃* Gn n) (i k : Fin n) :
-    ∑ j : Fin n, c7 f i j * c7 f.symm j k = if i = k then 1 else 0 := by
-  have h1 := k0 f (f.symm (d4 n k)) (g2 f.symm k) i
-  rw [MulEquiv.apply_symm_apply] at h1
-  have hlhs : (d4 n k i).z = 15 * (if i = k then 1 else 0) := by
-    by_cases hik : i = k <;> simp [d4, hik, h7]
-  rw [hlhs] at h1
-  have hrhs : ∑ j : Fin n, c7 f i j * ((f.symm (d4 n k) j).z / 15) =
-      ∑ j : Fin n, c7 f i j * c7 f.symm j k := rfl
-  rw [hrhs] at h1
-  omega
-
-lemma j9 {n : ℕ} (f : Gn n ≃* Gn n) (g : Gn n) (i : Fin n) :
-    (f g i).z = ∑ j : Fin n, c7 f i j * (g j).z := by
-  have hq : c0 n (g ^ (2310 : ℕ)) = 1 := by
-    rw [map_pow]
-    apply Prod.ext
-    · ext j; exact i7 (g j).u
-    · ext j; exact i5 (g j).v
-  have h1 := k0 f (g ^ (2310 : ℕ)) hq i
-  rw [map_pow, Pi.pow_apply, f6] at h1
-  have h2 : 15 * ∑ j : Fin n, c7 f i j * (((g ^ (2310 : ℕ)) j).z / 15) =
-      2310 * ∑ j : Fin n, c7 f i j * (g j).z := by
-    rw [Finset.mul_sum, Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro j _
-    rw [Pi.pow_apply, f6]
-    have hdiv : ((2310 : ℕ) : ℤ) * (g j).z / 15 = 154 * (g j).z := by omega
-    rw [hdiv]
-    ring
-  rw [h2] at h1
-  norm_cast at h1
-  omega
+private lemma unit_det {n : ℕ} (f : Gn n ≃* Gn n) :
+    (actionMatrix f).det = 1 ∨ (actionMatrix f).det = -1 := by
+  have hm : actionMatrix f * actionMatrix f.symm = 1 := by
+    ext i k
+    rw [Matrix.mul_apply, Matrix.one_apply]
+    change (∑ j, actionMatrix f i j * (f.symm (liftBasis n k) j).z) = _
+    rw [← onZ, MulEquiv.apply_symm_apply]
+    by_cases h : i = k <;> simp [liftBasis, h, h7]
+  have e := congrArg Matrix.det hm
+  rw [Matrix.det_mul, Matrix.det_one] at e
+  exact Int.eq_one_or_neg_one_of_mul_eq_one e
 
 lemma g4 {n : ℕ} (f : Gn n ≃* Gn n) :
     ∃ σ τ : Equiv.Perm (Fin n),
       (∀ (g : Gn n) (i : Fin n),
         ((f g i).u).b = ((g (σ i)).u).b ∧ ((f g i).v).b = ((g (τ i)).v).b) ∧
       (∀ i j : Fin n,
-        c7 f i j % 3 = (if σ i = j then 1 else 0) ∧
-        c7 f i j % 5 = (if τ i = j then 1 else 0)) := by
+        actionMatrix f i j % 3 = (if σ i = j then 1 else 0) ∧
+        actionMatrix f i j % 5 = (if τ i = j then 1 else 0)) := by
   obtain ⟨σ, τ, hστ⟩ := k7 (i3 f)
   have hb : ∀ (g : Gn n) (i : Fin n),
       ((f g i).u).b = ((g (σ i)).u).b ∧ ((f g i).v).b = ((g (τ i)).v).b := by
@@ -1250,31 +1136,23 @@ lemma g4 {n : ℕ} (f : Gn n ≃* Gn n) :
     exact h
   refine ⟨σ, τ, hb, ?_⟩
   intro i j
-  have hz : (f (g9 n j) i).z = c7 f i j := by
-    rw [j9 f (g9 n j) i]
-    have hsum : ∑ k : Fin n, c7 f i k * (g9 n j k).z =
-        ∑ k : Fin n, if k = j then c7 f i k else 0 := by
-      apply Finset.sum_congr rfl
-      intro k _
-      by_cases hkj : k = j <;> simp [g9, hkj, h7]
-    rw [hsum, Finset.sum_ite_eq' Finset.univ j]
-    simp
-  have hbu := (hb (g9 n j) i).1
-  have hbv := (hb (g9 n j) i).2
-  have h3 := (f (g9 n j) i).h3
-  have h5 := (f (g9 n j) i).h5
+  have hz : (f (liftBasis n j) i).z = actionMatrix f i j := rfl
+  have hbu := (hb (liftBasis n j) i).1
+  have hbv := (hb (liftBasis n j) i).2
+  have h3 := (f (liftBasis n j) i).h3
+  have h5 := (f (liftBasis n j) i).h5
   rw [hz, hbu] at h3
   rw [hz, hbv] at h5
   constructor
   · by_cases h : σ i = j
-    · simp only [g9, h, if_true] at h3 ⊢
+    · simp only [liftBasis, h, if_true] at h3 ⊢
       exact h3
-    · simp only [g9, h, if_false, i8, a7, ZMod.val_zero] at h3 ⊢
+    · simp only [liftBasis, h, if_false, i8, a7, ZMod.val_zero] at h3 ⊢
       exact h3
   · by_cases h : τ i = j
-    · simp only [g9, h, if_true] at h5 ⊢
+    · simp only [liftBasis, h, if_true] at h5 ⊢
       exact h5
-    · simp only [g9, h, if_false, i9, a7, ZMod.val_zero] at h5 ⊢
+    · simp only [liftBasis, h, if_false, i9, a7, ZMod.val_zero] at h5 ⊢
       exact h5
 
 /-! Section 6: H is characteristic in G and H.prod H is characteristic in G × G -/
@@ -1304,6 +1182,30 @@ lemma l1 : H.Characteristic := by
   have hmem := e2 f σ hb (eq1 x) (fun _ => hx) 0
   simpa [f, eq1] using hmem
 
+-- Reduction modulo either 3 or 5 determines the same permutation:
+-- the only two possible determinants are distinguished in both rings.
+private lemma recover (f : Gn 2 ≃* Gn 2) (m : ℤ) (hm : m = 3 ∨ m = 5)
+    (π : Equiv.Perm (Fin 2))
+    (h : ∀ i j, actionMatrix f i j % m = if π i = j then 1 else 0) :
+    ∀ i, π i = if (actionMatrix f).det = 1 then i else 1 - i := by
+  have hc (i j) : actionMatrix f i j ≡ (if π i = j then 1 else 0) [ZMOD m] := by
+    unfold Int.ModEq
+    rw [h]
+    split <;> rcases hm with rfl | rfl <;> decide
+  have hd := ((hc 0 0).mul (hc 1 1)).sub ((hc 0 1).mul (hc 1 0))
+  rw [← Matrix.det_fin_two] at hd
+  have hdet := unit_det f
+  have hne := π.injective.ne (by decide : (0 : Fin 2) ≠ 1)
+  have cases₂ (i : Fin 2) : i = 0 ∨ i = 1 := by fin_cases i <;> simp
+  rcases cases₂ (π 0) with h0 | h0 <;> rcases cases₂ (π 1) with h1 | h1 <;>
+    simp [h0, h1, Int.ModEq] at hne hd
+  · have he : (actionMatrix f).det = 1 := by rcases hm with rfl | rfl <;> omega
+    intro i
+    fin_cases i <;> simp [he, h0, h1]
+  · have he : (actionMatrix f).det ≠ 1 := by rcases hm with rfl | rfl <;> omega
+    intro i
+    fin_cases i <;> simp [he, h0, h1]
+
 lemma j6 : (H.prod H).Characteristic := by
   rw [Subgroup.characteristic_iff_le_comap]
   intro e p hp
@@ -1315,87 +1217,11 @@ lemma j6 : (H.prod H).Characteristic := by
       map_mul' := fun q₁ q₂ => by ext i; fin_cases i <;> rfl }
   let f : Gn 2 ≃* Gn 2 := eq2.symm.trans (e.trans eq2)
   obtain ⟨σ, τ, hb, hmod⟩ := g4 f
-  let m00 := c7 f 0 0
-  let m01 := c7 f 0 1
-  let m10 := c7 f 1 0
-  let m11 := c7 f 1 1
-  let n00 := c7 f.symm 0 0
-  let n01 := c7 f.symm 0 1
-  let n10 := c7 f.symm 1 0
-  let n11 := c7 f.symm 1 1
-  have h00 : m00 * n00 + m01 * n10 = 1 := by
-    have := d0 f 0 0; simpa [Fin.sum_univ_two, m00, m01, n00, n10] using this
-  have h01 : m00 * n01 + m01 * n11 = 0 := by
-    have := d0 f 0 1; simpa [Fin.sum_univ_two, m00, m01, n01, n11] using this
-  have h10 : m10 * n00 + m11 * n10 = 0 := by
-    have := d0 f 1 0; simpa [Fin.sum_univ_two, m10, m11, n00, n10] using this
-  have h11 : m10 * n01 + m11 * n11 = 1 := by
-    have := d0 f 1 1; simpa [Fin.sum_univ_two, m10, m11, n01, n11] using this
-  have hdet_mul : (m00 * m11 - m01 * m10) * (n00 * n11 - n01 * n10) = 1 := by
-    have heq : (m00 * m11 - m01 * m10) * (n00 * n11 - n01 * n10) =
-        (m00 * n00 + m01 * n10) * (m10 * n01 + m11 * n11) -
-        (m00 * n01 + m01 * n11) * (m10 * n00 + m11 * n10) := by ring
-    rw [heq, h00, h11, h01, h10]
-    ring
-  have hdet_pm : m00 * m11 - m01 * m10 = 1 ∨ m00 * m11 - m01 * m10 = -1 :=
-    Int.eq_one_or_neg_one_of_mul_eq_one hdet_mul
-  have hm00_3 := (hmod 0 0).1
-  have hm01_3 := (hmod 0 1).1
-  have hm10_3 := (hmod 1 0).1
-  have hm11_3 := (hmod 1 1).1
-  have hm00_5 := (hmod 0 0).2
-  have hm01_5 := (hmod 0 1).2
-  have hm10_5 := (hmod 1 0).2
-  have hm11_5 := (hmod 1 1).2
-  have hdet_mod3 : (m00 * m11 - m01 * m10) % 3 =
-      ((m00 % 3) * (m11 % 3) - (m01 % 3) * (m10 % 3)) % 3 := by
-    have h1 := Int.mul_emod m00 m11 3
-    have h2 := Int.mul_emod m01 m10 3
-    omega
-  have hdet_mod5 : (m00 * m11 - m01 * m10) % 5 =
-      ((m00 % 5) * (m11 % 5) - (m01 % 5) * (m10 % 5)) % 5 := by
-    have h1 := Int.mul_emod m00 m11 5
-    have h2 := Int.mul_emod m01 m10 5
-    omega
-  have hfin2 : ∀ x : Fin 2, x = 0 ∨ x = 1 := fun x => by fin_cases x <;> simp
-  have hperm2 : ∀ π : Equiv.Perm (Fin 2), (π 0 = 0 ∧ π 1 = 1) ∨ (π 0 = 1 ∧ π 1 = 0) := by
-    intro π
-    rcases hfin2 (π 0) with h0 | h0 <;> rcases hfin2 (π 1) with h1 | h1
-    · exfalso; exact absurd (π.injective (h0.trans h1.symm)) (by decide)
-    · exact Or.inl ⟨h0, h1⟩
-    · exact Or.inr ⟨h0, h1⟩
-    · exfalso; exact absurd (π.injective (h0.trans h1.symm)) (by decide)
-  have hσ_det : σ 0 = 0 ↔ m00 * m11 - m01 * m10 = 1 := by
-    rcases hperm2 σ with ⟨hσ0, hσ1⟩ | ⟨hσ0, hσ1⟩
-    · simp only [hσ0, hσ1] at hm00_3 hm01_3 hm10_3 hm11_3
-      change m00 % 3 = 1 at hm00_3; change m01 % 3 = 0 at hm01_3
-      change m10 % 3 = 0 at hm10_3; change m11 % 3 = 1 at hm11_3
-      rw [hm00_3, hm01_3, hm10_3, hm11_3] at hdet_mod3
-      exact ⟨fun _ => by omega, fun _ => hσ0⟩
-    · simp only [hσ0, hσ1] at hm00_3 hm01_3 hm10_3 hm11_3
-      change m00 % 3 = 0 at hm00_3; change m01 % 3 = 1 at hm01_3
-      change m10 % 3 = 1 at hm10_3; change m11 % 3 = 0 at hm11_3
-      rw [hm00_3, hm01_3, hm10_3, hm11_3] at hdet_mod3
-      exact ⟨fun h => (by rw [hσ0] at h; cases h), fun h => by omega⟩
-  have hτ_det : τ 0 = 0 ↔ m00 * m11 - m01 * m10 = 1 := by
-    rcases hperm2 τ with ⟨hτ0, hτ1⟩ | ⟨hτ0, hτ1⟩
-    · simp only [hτ0, hτ1] at hm00_5 hm01_5 hm10_5 hm11_5
-      change m00 % 5 = 1 at hm00_5; change m01 % 5 = 0 at hm01_5
-      change m10 % 5 = 0 at hm10_5; change m11 % 5 = 1 at hm11_5
-      rw [hm00_5, hm01_5, hm10_5, hm11_5] at hdet_mod5
-      exact ⟨fun _ => by omega, fun _ => hτ0⟩
-    · simp only [hτ0, hτ1] at hm00_5 hm01_5 hm10_5 hm11_5
-      change m00 % 5 = 0 at hm00_5; change m01 % 5 = 1 at hm01_5
-      change m10 % 5 = 1 at hm10_5; change m11 % 5 = 0 at hm11_5
-      rw [hm00_5, hm01_5, hm10_5, hm11_5] at hdet_mod5
-      exact ⟨fun h => (by rw [hτ0] at h; cases h), fun h => by omega⟩
   have hστ : σ = τ := by
-    ext i
-    rcases hperm2 σ with ⟨hσ0, hσ1⟩ | ⟨hσ0, hσ1⟩ <;> rcases hperm2 τ with ⟨hτ0, hτ1⟩ | ⟨hτ0, hτ1⟩
-    · fin_cases i <;> simp [hσ0, hσ1, hτ0, hτ1]
-    · exfalso; have h := hτ_det.mpr (hσ_det.mp hσ0); rw [hτ0] at h; cases h
-    · exfalso; have h := hσ_det.mpr (hτ_det.mp hτ0); rw [hσ0] at h; cases h
-    · fin_cases i <;> simp [hσ0, hσ1, hτ0, hτ1]
+    apply Equiv.ext
+    intro i
+    exact (recover f 3 (Or.inl rfl) σ (fun i j => (hmod i j).1) i).trans
+      (recover f 5 (Or.inr rfl) τ (fun i j => (hmod i j).2) i).symm
   subst hστ
   have hpg : ∀ i : Fin 2, eq2 p i ∈ H := by
     intro i; fin_cases i
@@ -1565,3 +1391,4 @@ end Mo35701
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_35701.main) :=
   fun h => Mo35701.not_Hu3_char (h (ULift Mo35701.G) Mo35701.Hu Mo35701.Hu_char Mo35701.Hu_prod_char 3)
+

@@ -1,0 +1,9 @@
+import OMAReductions.R_ChowlaLiouvilleConjecture_chowla_liouville_conjecture_variants_logarithmic_two_point_R2_H2_R1_H1_R1_H1_R1_H2_R1
+import Mathlib
+
+/-! The leaf's numeric range hypotheses are contradictory, so it holds vacuously. -/
+
+theorem OMA.solution : OMA.R_ChowlaLiouvilleConjecture_chowla_liouville_conjecture_variants_logarithmic_two_point_R2_H2_R1_H1_R1_H1_R1_H2_R1.H2 := by
+  unfold OMA.R_ChowlaLiouvilleConjecture_chowla_liouville_conjecture_variants_logarithmic_two_point_R2_H2_R1_H1_R1_H1_R1_H2_R1.H2
+  intros
+  omega

@@ -1,390 +1,122 @@
 import OMAStatements.S_mo_164739
 
+section
+
 open MeasureTheory ProbabilityTheory Polynomial
 
 namespace OMA.A164739
 
-lemma integrable_pow_gauss (n : ℕ) (μ : ℝ) (v : NNReal) :
-    Integrable (fun x : ℝ => x ^ n) (gaussianReal μ v) := by
-  have := (memLp_id_gaussianReal (μ := μ) (v := v) n).integrable_norm_pow'
-  simpa using this.norm.mono' (by fun_prop) (by simp)
+variable {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} {A B : Ω → ℝ}
 
-lemma integrable_poly_gauss (p : ℝ[X]) (μ : ℝ) (v : NNReal) :
-    Integrable (fun x : ℝ => aeval x p) (gaussianReal μ v) := by
-  have : (fun x : ℝ => aeval x p) = fun x => ∑ i ∈ Finset.range (p.natDegree + 1), p.coeff i * x ^ i := by
-    funext x
-    rw [aeval_eq_sum_range]
-    simp [smul_eq_mul]
-  rw [this]
-  exact integrable_finsetSum _ fun i _ => (integrable_pow_gauss i μ v).const_mul _
+lemma integrable_poly (p : ℝ[X]) : Integrable (fun x : ℝ => aeval x p) (gaussianReal 0 1) := by
+  simp only [aeval_eq_sum_range, smul_eq_mul]
+  exact integrable_finsetSum _ fun i _ =>
+    (integrable_pow_of_mem_interior_integrableExpSet (X := id) (by simp) i).const_mul _
 
-lemma hasDerivAt_pdf (v : NNReal) (hv : v ≠ 0) (x : ℝ) :
-    HasDerivAt (gaussianPDFReal 0 v) (-(x / v) * gaussianPDFReal 0 v x) x := by
-  unfold gaussianPDFReal
-  have hv' : (v : ℝ) ≠ 0 := by exact_mod_cast hv
-  have h1 : HasDerivAt (fun x : ℝ => -(x - 0) ^ 2 / (2 * v)) (-(x / v)) x := by
-    have h := ((hasDerivAt_pow 2 x).neg).div_const (2 * (v:ℝ))
-    have h' : -((2:ℕ) * x ^ (2 - 1)) / (2 * (v:ℝ)) = -(x / v) := by
-      field_simp
-      norm_num
-    rw [h'] at h
-    simpa using h
-  have h2 := (h1.exp).const_mul (√(2 * Real.pi * v))⁻¹
-  refine h2.congr_deriv ?_
-  ring
-
-lemma integrable_vol (v : NNReal) (hv : v ≠ 0) (f : ℝ → ℝ) (hf : Integrable f (gaussianReal 0 v)) :
-    Integrable (fun x => gaussianPDFReal 0 v x * f x) volume := by
-  rw [gaussianReal_of_var_ne_zero 0 hv] at hf
-  have := (integrable_withDensity_iff_integrable_smul' (measurable_gaussianPDF 0 v)
-    (ae_of_all _ fun _ => gaussianPDF_lt_top)).1 hf
+lemma integrable_vol (p : ℝ[X]) : Integrable (fun x => gaussianPDFReal 0 1 x * aeval x p) := by
+  have := integrable_poly p
+  rw [gaussianReal_of_var_ne_zero 0 one_ne_zero, integrable_withDensity_iff_integrable_smul'
+    (measurable_gaussianPDF 0 1) (ae_of_all _ fun _ => gaussianPDF_lt_top)] at this
   simpa [toReal_gaussianPDF] using this
 
-lemma stein (v : NNReal) (hv : v ≠ 0) (p : ℝ[X]) :
-    ∫ x, x * aeval x p ∂(gaussianReal 0 v) = v * ∫ x, aeval x (derivative p) ∂(gaussianReal 0 v) := by
-  have hv' : (v : ℝ) ≠ 0 := by exact_mod_cast hv
-  have hxp : Integrable (fun x : ℝ => x * aeval x p) (gaussianReal 0 v) := by
-    have := integrable_poly_gauss (X * p) 0 v
-    simpa using this
-  have h1 : Integrable (fun x : ℝ => gaussianPDFReal 0 v x * (x * aeval x p)) volume :=
-    integrable_vol v hv _ hxp
-  have h2 : Integrable (fun x : ℝ => gaussianPDFReal 0 v x * aeval x p) volume :=
-    integrable_vol v hv _ (integrable_poly_gauss p 0 v)
-  have h3 : Integrable (fun x : ℝ => gaussianPDFReal 0 v x * aeval x (derivative p)) volume :=
-    integrable_vol v hv _ (integrable_poly_gauss (derivative p) 0 v)
-  have key := integral_mul_deriv_eq_deriv_mul_of_integrable
-    (u := fun x : ℝ => aeval x p) (u' := fun x => aeval x (derivative p))
-    (v := gaussianPDFReal 0 v) (v' := fun x => -(x / v) * gaussianPDFReal 0 v x)
-    (fun x _ => by simpa using (Polynomial.hasDerivAt (p.map (algebraMap ℝ ℝ)) x))
-    (fun x _ => hasDerivAt_pdf v hv x)
-    (by
-      refine (h1.const_mul (-(1 / (v:ℝ)))).congr (ae_of_all _ fun x => ?_)
-      simp only [Pi.mul_apply]
-      field_simp)
-    (h3.congr (ae_of_all _ fun x => by simp [Pi.mul_apply, mul_comm]))
-    (h2.congr (ae_of_all _ fun x => by simp [Pi.mul_apply, mul_comm]))
-  rw [integral_gaussianReal_eq_integral_smul hv, integral_gaussianReal_eq_integral_smul hv]
-  simp only [smul_eq_mul] at key ⊢
-  have e1 : ∫ x : ℝ, aeval x p * (-(x / v) * gaussianPDFReal 0 v x)
-      = -(1 / (v:ℝ)) * ∫ x : ℝ, gaussianPDFReal 0 v x * (x * aeval x p) := by
-    rw [← integral_const_mul]
-    congr 1
-    funext x
-    field_simp
-  have e2 : ∫ x : ℝ, aeval x (derivative p) * gaussianPDFReal 0 v x
-      = ∫ x : ℝ, gaussianPDFReal 0 v x * aeval x (derivative p) := by
-    simp [mul_comm]
-  rw [e1, e2] at key
-  field_simp at key
-  simp only [← mul_assoc]
-  linarith
+-- Gaussian integration by parts
+lemma stein (p : ℝ[X]) : ∫ x, aeval x (X * p - derivative p) ∂(gaussianReal 0 1) = 0 := by
+  rw [integral_gaussianReal_eq_integral_smul one_ne_zero]
+  refine integral_eq_zero_of_hasDerivAt_of_integrable
+    (f := fun x => -(gaussianPDFReal 0 1 x * aeval x p)) (fun x => ?_) (integrable_vol _)
+    (integrable_vol _).neg
+  have h : HasDerivAt (gaussianPDFReal 0 1) (-x * gaussianPDFReal 0 1 x) x := by
+    simp only [gaussianPDFReal_def, NNReal.coe_one, mul_one, sub_zero]
+    exact ((((hasDerivAt_pow 2 x).neg.div_const 2).exp).const_mul _).congr_deriv (by simp; ring)
+  exact (h.mul (p.hasDerivAt_aeval x)).neg.congr_deriv (by simp; ring)
 
-lemma stein_all (v : NNReal) (p : ℝ[X]) :
-    ∫ x, x * aeval x p ∂(gaussianReal 0 v) = v * ∫ x, aeval x (derivative p) ∂(gaussianReal 0 v) := by
-  by_cases hv : v = 0
-  · subst hv
-    simp [gaussianReal_zero_var]
-  · exact stein v hv p
+lemma int_mul (hA : HasLaw A (gaussianReal 0 1) P) (hB : HasLaw B (gaussianReal 0 1) P)
+    (f g : ℝ[X]) : Integrable (fun ω => aeval (A ω) f * aeval (B ω) g) P := by
+  have h : ∀ p : ℝ[X], MemLp (fun x => aeval x p) 2 (gaussianReal 0 1) := fun p =>
+    (memLp_two_iff_integrable_sq (by fun_prop)).2 (by simp only [← map_pow]; exact integrable_poly _)
+  exact ((hA.map_eq ▸ h f).comp_of_map hA.aemeasurable).integrable_mul
+    ((hB.map_eq ▸ h g).comp_of_map hB.aemeasurable)
 
-lemma deriv_hasse (j : ℕ) (g : ℝ[X]) :
-    derivative (hasseDeriv j g) = hasseDeriv j (derivative g) := by
-  ext n
-  rw [coeff_derivative, hasseDeriv_coeff, hasseDeriv_coeff, coeff_derivative]
-  have h := Nat.choose_mul_succ_eq (n + j) j
-  have h2 : n + j + 1 - j = n + 1 := by omega
-  rw [h2] at h
-  have h3 : ((n + j).choose j : ℝ) * ((n + j : ℕ) + 1) = ((n + j + 1).choose j : ℝ) * (n + 1) := by
-    exact_mod_cast h
-  have e1 : n + 1 + j = n + j + 1 := by omega
-  rw [e1]
-  push_cast at h3 ⊢
-  linear_combination (g.coeff (n + j + 1)) * (-h3)
+-- Integration by parts for a correlated pair, by Fubini on the law of (A, B - ρ A)
+lemma stein2 (ρ : ℝ) (hA : HasLaw A (gaussianReal 0 1) P) (hB : HasLaw B (gaussianReal 0 1) P)
+    (hZ : AEMeasurable (fun ω => B ω - ρ * A ω) P) (hi : IndepFun A (fun ω => B ω - ρ * A ω) P)
+    (f g : ℝ[X]) : ∫ ω, aeval (A ω) (X * f - derivative f) * aeval (B ω) g ∂P
+      = ρ * ∫ ω, aeval (A ω) f * aeval (B ω) (derivative g) ∂P := by
+  have := hA.isProbabilityMeasure
+  have hAZ := hi.hasLaw_prod hA ⟨hZ, rfl⟩
+  let F : ℝ × ℝ → ℝ := fun y => aeval y.1 (X * f - derivative f) * aeval (ρ * y.1 + y.2) g
+    - ρ * (aeval y.1 f * aeval (ρ * y.1 + y.2) (derivative g))
+  have hF : Continuous F := by fun_prop
+  have i1 := int_mul hA hB (X * f - derivative f) g
+  have i2 := (int_mul hA hB f (derivative g)).const_mul ρ
+  have h : ∫ ω, F (A ω, B ω - ρ * A ω) ∂P = 0 := by
+    refine (hAZ.integral_comp hF.aestronglyMeasurable).trans ?_
+    rw [integral_prod_symm]
+    · refine integral_eq_zero_of_ae (ae_of_all _ fun z => ?_)
+      exact (integral_congr_ae (ae_of_all _ fun x => by
+        simp [F, derivative_comp]; ring)).trans (stein (f * g.comp (C ρ * X + C z)))
+    · rw [← hAZ.map_eq]
+      refine (integrable_map_measure hF.aestronglyMeasurable hAZ.aemeasurable).2 ?_
+      simpa only [F, Function.comp_def, add_sub_cancel] using! i1.sub i2
+  simp only [F, add_sub_cancel] at h
+  rwa [integral_sub i1 i2, integral_const_mul, sub_eq_zero] at h
 
-lemma eval_shift (g : ℝ[X]) (N : ℕ) (hN : g.natDegree < N) (a z : ℝ) :
-    aeval (a + z) g = ∑ j ∈ Finset.range N, (hasseDeriv j g).eval a * z ^ j := by
-  rw [coe_aeval_eq_eval, add_comm a z, ← taylor_eval, eval_eq_sum_range' (n := N)]
-  · simp [taylor_coeff]
-  · rw [natDegree_taylor]; exact hN
-
-section core
-
-variable {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω) (ξ ζ : Ω → ℝ) (ρ : ℝ)
-
-noncomputable def Lam (f g : ℝ[X]) : ℝ := ∫ ω, aeval (ξ ω) f * aeval (ρ * ξ ω + ζ ω) g ∂P
-
-variable {P ξ ζ ρ}
-
-lemma lam_expand (hXm : AEMeasurable ξ P) (hZm : AEMeasurable ζ P)
-    (hXint : ∀ A : ℝ[X], Integrable (fun ω => aeval (ξ ω) A) P)
-    (hZint : ∀ j : ℕ, Integrable (fun ω => ζ ω ^ j) P)
-    (hind : IndepFun ξ ζ P) (f g : ℝ[X]) (N : ℕ) (hN : g.natDegree < N) :
-    Lam P ξ ζ ρ f g = ∑ j ∈ Finset.range N,
-      (∫ ω, aeval (ξ ω) (f * (hasseDeriv j g).comp (C ρ * X)) ∂P) * ∫ ω, ζ ω ^ j ∂P := by
-  have hind' : ∀ (A : ℝ[X]) (j : ℕ),
-      IndepFun (fun ω => aeval (ξ ω) A) (fun ω => ζ ω ^ j) P := fun A j =>
-    hind.comp (φ := fun x => aeval x A) (ψ := fun z => z ^ j)
-      (A.continuous_aeval.measurable) (by fun_prop)
-  unfold Lam
-  have pt : ∀ ω, aeval (ξ ω) f * aeval (ρ * ξ ω + ζ ω) g = ∑ j ∈ Finset.range N,
-      aeval (ξ ω) (f * (hasseDeriv j g).comp (C ρ * X)) * ζ ω ^ j := by
-    intro ω
-    rw [eval_shift g N hN, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    simp [eval_comp, mul_assoc]
-  rw [integral_congr_ae (ae_of_all _ pt), integral_finsetSum]
-  · refine Finset.sum_congr rfl fun j _ => ?_
-    exact hind.integral_fun_comp_mul_comp hXm hZm
-      (f := fun x => aeval x (f * (hasseDeriv j g).comp (C ρ * X))) (g := fun z => z ^ j)
-      (Continuous.aestronglyMeasurable (Polynomial.continuous_aeval _))
-      (Continuous.aestronglyMeasurable (continuous_pow j))
-  · intro j _
-    exact (hind' _ j).integrable_mul (hXint _) (hZint j)
-
-lemma lam_stein (hXm : AEMeasurable ξ P) (hZm : AEMeasurable ζ P)
-    (hXint : ∀ A : ℝ[X], Integrable (fun ω => aeval (ξ ω) A) P)
-    (hZint : ∀ j : ℕ, Integrable (fun ω => ζ ω ^ j) P)
-    (hind : IndepFun ξ ζ P)
-    (hstein : ∀ A : ℝ[X], ∫ ω, ξ ω * aeval (ξ ω) A ∂P = ∫ ω, aeval (ξ ω) (derivative A) ∂P)
-    (f g : ℝ[X]) :
-    Lam P ξ ζ ρ (X * f) g = Lam P ξ ζ ρ (derivative f) g + ρ * Lam P ξ ζ ρ f (derivative g) := by
-  have hN1 : g.natDegree < g.natDegree + 1 := Nat.lt_succ_self _
-  have hN2 : (derivative g).natDegree < g.natDegree + 1 :=
-    by have := natDegree_derivative_le g; omega
-  rw [lam_expand hXm hZm hXint hZint hind (X * f) g _ hN1,
-    lam_expand hXm hZm hXint hZint hind (derivative f) g _ hN1,
-    lam_expand hXm hZm hXint hZint hind f (derivative g) _ hN2, Finset.mul_sum,
-    ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  have key : ∫ ω, aeval (ξ ω) (X * f * (hasseDeriv j g).comp (C ρ * X)) ∂P
-      = ∫ ω, aeval (ξ ω) (derivative f * (hasseDeriv j g).comp (C ρ * X)) ∂P
-        + ρ * ∫ ω, aeval (ξ ω) (f * (hasseDeriv j (derivative g)).comp (C ρ * X)) ∂P := by
-    have h := hstein (f * (hasseDeriv j g).comp (C ρ * X))
-    have e1 : ∀ ω, ξ ω * aeval (ξ ω) (f * (hasseDeriv j g).comp (C ρ * X))
-        = aeval (ξ ω) (X * f * (hasseDeriv j g).comp (C ρ * X)) := by
-      intro ω; simp [mul_assoc]
-    have e2 : ∀ ω, aeval (ξ ω) (derivative (f * (hasseDeriv j g).comp (C ρ * X)))
-        = aeval (ξ ω) (derivative f * (hasseDeriv j g).comp (C ρ * X))
-          + ρ * aeval (ξ ω) (f * (hasseDeriv j (derivative g)).comp (C ρ * X)) := by
-      intro ω
-      rw [derivative_mul, derivative_comp, ← deriv_hasse]
-      simp [derivative_mul]
-      ring
-    simp only [e1, e2] at h
-    rw [h, integral_add, integral_const_mul]
-    · exact hXint _
-    · exact (hXint _).const_mul ρ
-  rw [key]
-  ring
-
-noncomputable def He (n : ℕ) : ℝ[X] := (hermite n).map (Int.castRingHom ℝ)
-
-lemma aeval_hermite (x : ℝ) (n : ℕ) : aeval x (hermite n) = aeval x (He n) := by
-  unfold He
-  rw [← aeval_map_algebraMap ℝ]
-  rfl
-
-lemma He_zero : He 0 = 1 := by
-  simp [He, hermite_zero]
+noncomputable def He (n : ℕ) : ℝ[X] := (hermite n).map (algebraMap ℤ ℝ)
 
 lemma He_succ (n : ℕ) : He (n + 1) = X * He n - derivative (He n) := by
-  unfold He
-  rw [hermite_succ, Polynomial.map_sub, Polynomial.map_mul, Polynomial.map_X, derivative_map]
+  simp [He, hermite_succ, derivative_map]
 
-lemma derivative_He_succ (n : ℕ) :
-    derivative (He (n + 1)) = C ((n : ℝ) + 1) * He n := by
+lemma derivative_He (n : ℕ) : derivative (He (n + 1)) = ((n : ℝ[X]) + 1) * He n := by
   induction n with
-  | zero => simp [He_succ, He_zero]
+  | zero => simp [He, hermite_succ]
   | succ n ih =>
-    have h2 : derivative (derivative (He (n + 1))) = C ((n : ℝ) + 1) * derivative (He n) := by
-      rw [ih, derivative_mul, derivative_C, zero_mul, zero_add]
-    rw [He_succ (n + 1), derivative_sub, derivative_mul, derivative_X, one_mul, h2, ih]
-    simp only [Nat.cast_add, Nat.cast_one, C_add, C_1]
-    linear_combination (-(C (n : ℝ) + 1)) * He_succ n
-
-lemma lam_sub (hXm : AEMeasurable ξ P) (hZm : AEMeasurable ζ P)
-    (hXint : ∀ A : ℝ[X], Integrable (fun ω => aeval (ξ ω) A) P)
-    (hZint : ∀ j : ℕ, Integrable (fun ω => ζ ω ^ j) P)
-    (hind : IndepFun ξ ζ P) (f₁ f₂ g : ℝ[X]) :
-    Lam P ξ ζ ρ (f₁ - f₂) g = Lam P ξ ζ ρ f₁ g - Lam P ξ ζ ρ f₂ g := by
-  have hN1 : g.natDegree < g.natDegree + 1 := Nat.lt_succ_self _
-  rw [lam_expand hXm hZm hXint hZint hind (f₁ - f₂) g _ hN1,
-    lam_expand hXm hZm hXint hZint hind f₁ g _ hN1,
-    lam_expand hXm hZm hXint hZint hind f₂ g _ hN1, ← Finset.sum_sub_distrib]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [← sub_mul, ← integral_sub (hXint _) (hXint _)]
-  simp [sub_mul]
-
-lemma lam_C_mul (c : ℝ) (f g : ℝ[X]) :
-    Lam P ξ ζ ρ f (C c * g) = c * Lam P ξ ζ ρ f g := by
-  unfold Lam
-  rw [← integral_const_mul]
-  congr 1
-  funext ω
-  simp
-  ring
-
-lemma lam_zero_right (f : ℝ[X]) : Lam P ξ ζ ρ f 0 = 0 := by
-  simp [Lam]
-
-lemma lam_He_zero [IsProbabilityMeasure P]
-    (hYint : ∀ A : ℝ[X], Integrable (fun ω => aeval (ρ * ξ ω + ζ ω) A) P)
-    (hY : ∀ A : ℝ[X], ∫ ω, (ρ * ξ ω + ζ ω) * aeval (ρ * ξ ω + ζ ω) A ∂P
-      = ∫ ω, aeval (ρ * ξ ω + ζ ω) (derivative A) ∂P) (m : ℕ) :
-    Lam P ξ ζ ρ (He 0) (He m) = if m = 0 then 1 else 0 := by
-  unfold Lam
-  simp only [He_zero, map_one, one_mul]
-  rcases m with _ | k
-  · simp [He_zero]
-  · have e : ∀ ω, aeval (ρ * ξ ω + ζ ω) (He (k + 1))
-        = (ρ * ξ ω + ζ ω) * aeval (ρ * ξ ω + ζ ω) (He k)
-          - aeval (ρ * ξ ω + ζ ω) (derivative (He k)) := by
-      intro ω
-      rw [He_succ]
-      simp
-    simp only [e]
-    rw [integral_sub, hY]
-    · simp
-    · have := hYint (X * He k)
-      simpa using this
-    · exact hYint _
-
-lemma lam_He [IsProbabilityMeasure P] (hXm : AEMeasurable ξ P) (hZm : AEMeasurable ζ P)
-    (hXint : ∀ A : ℝ[X], Integrable (fun ω => aeval (ξ ω) A) P)
-    (hZint : ∀ j : ℕ, Integrable (fun ω => ζ ω ^ j) P)
-    (hind : IndepFun ξ ζ P)
-    (hstein : ∀ A : ℝ[X], ∫ ω, ξ ω * aeval (ξ ω) A ∂P = ∫ ω, aeval (ξ ω) (derivative A) ∂P)
-    (hYint : ∀ A : ℝ[X], Integrable (fun ω => aeval (ρ * ξ ω + ζ ω) A) P)
-    (hY : ∀ A : ℝ[X], ∫ ω, (ρ * ξ ω + ζ ω) * aeval (ρ * ξ ω + ζ ω) A ∂P
-      = ∫ ω, aeval (ρ * ξ ω + ζ ω) (derivative A) ∂P) :
-    ∀ n m : ℕ, Lam P ξ ζ ρ (He n) (He m) = if n = m then (n.factorial : ℝ) * ρ ^ n else 0 := by
-  intro n
-  induction n with
-  | zero =>
-    intro m
-    rw [lam_He_zero hYint hY m]
-    by_cases hm : m = 0
-    · simp [hm]
-    · simp [hm, Ne.symm hm]
-  | succ n ih =>
-    intro m
-    have h1 : Lam P ξ ζ ρ (He (n + 1)) (He m)
-        = ρ * Lam P ξ ζ ρ (He n) (derivative (He m)) := by
-      rw [He_succ, lam_sub hXm hZm hXint hZint hind, lam_stein hXm hZm hXint hZint hind hstein]
-      ring
-    rw [h1]
-    rcases m with _ | k
-    · simp [He_zero, lam_zero_right]
-    · rw [derivative_He_succ, lam_C_mul, ih k]
-      by_cases hk : n = k
-      · subst hk
-        simp [Nat.factorial_succ]
-        ring
-      · have : n + 1 ≠ k + 1 := fun h => hk (by omega)
-        simp [hk]
-
-end core
-
-section assemble
-
-variable {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω}
-
-lemma hasLaw_std {A : Ω → ℝ} (hA : HasGaussianLaw A P) (hmean : ∫ ω, A ω ∂P = 0)
-    (hvar : ∫ ω, A ω ^ 2 ∂P = 1) : HasLaw A (gaussianReal 0 1) P := by
-  refine ⟨hA.aemeasurable, ?_⟩
-  rw [hA.map_eq_gaussianReal]
-  have h1 : Var[A; P] = 1 := by
-    rw [variance_of_integral_eq_zero hA.aemeasurable hmean, hvar]
-  have h2 : P[A] = 0 := hmean
-  rw [h1, h2]
-  simp
-
-lemma integrable_of_law {A : Ω → ℝ} (hA : HasGaussianLaw A P) (f : ℝ → ℝ) (hfc : Continuous f)
-    (hf : ∀ (μ : ℝ) (v : NNReal), Integrable f (gaussianReal μ v)) :
-    Integrable (fun ω => f (A ω)) P := by
-  have := hf (P[A]) (Var[A; P].toNNReal)
-  rw [← hA.map_eq_gaussianReal] at this
-  exact (integrable_map_measure hfc.aestronglyMeasurable hA.aemeasurable).1 this
-
-lemma stein_law {A : Ω → ℝ} (hA : HasLaw A (gaussianReal 0 1) P) (p : ℝ[X]) :
-    ∫ ω, A ω * aeval (A ω) p ∂P = ∫ ω, aeval (A ω) (derivative p) ∂P := by
-  have h1 := hA.integral_comp (f := fun x : ℝ => x * aeval x p)
-    (Continuous.aestronglyMeasurable (by fun_prop))
-  have h2 := hA.integral_comp (f := fun x : ℝ => aeval x (derivative p))
-    (Continuous.aestronglyMeasurable (Polynomial.continuous_aeval _))
-  have h3 := stein_all 1 p
-  simp only [Function.comp_def] at h1 h2
-  rw [h1, h2, h3]
-  simp
-
-
-lemma main_aux {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
-    (P : Measure Ω) (W : H → Ω → ℝ) (hW : IsGaussianProcess W P)
-    (hmean : ∀ h, ∫ ω, W h ω ∂P = 0)
-    (hcov : ∀ h g, ∫ ω, W h ω * W g ω ∂P = inner ℝ h g)
-    (h g : H) (hh : ‖h‖ = 1) (hg : ‖g‖ = 1) (n m : ℕ) :
-    ∫ ω, aeval (W h ω) (hermite n) * aeval (W g ω) (hermite m) ∂P
-      = if n = m then (n.factorial : ℝ) * (inner ℝ h g) ^ n else 0 := by
-  have : Nonempty H := ⟨h⟩
-  have : IsProbabilityMeasure P := hW.isProbabilityMeasure
-  set ρ : ℝ := inner ℝ h g with hρ
-  have hA : HasGaussianLaw (W h) P := hW.hasGaussianLaw_eval h
-  have hB : HasGaussianLaw (W g) P := hW.hasGaussianLaw_eval g
-  have hAvar : ∫ ω, W h ω ^ 2 ∂P = 1 := by
-    have := hcov h h
-    simp_rw [← pow_two] at this
-    rw [this, real_inner_self_eq_norm_sq, hh]; norm_num
-  have hBvar : ∫ ω, W g ω ^ 2 ∂P = 1 := by
-    have := hcov g g
-    simp_rw [← pow_two] at this
-    rw [this, real_inner_self_eq_norm_sq, hg]; norm_num
-  have hAlaw := hasLaw_std hA (hmean h) hAvar
-  have hBlaw := hasLaw_std hB (hmean g) hBvar
-  set Z : Ω → ℝ := fun ω => W g ω - ρ * W h ω with hZdef
-  have hAB : HasGaussianLaw (fun ω => (W h ω, W g ω)) P := hW.hasGaussianLaw_prodMk
-  have hAZ : HasGaussianLaw (fun ω => (W h ω, Z ω)) P := by
-    have := hAB.map_fun ((ContinuousLinearMap.fst ℝ ℝ ℝ).prod
-      ((ContinuousLinearMap.snd ℝ ℝ ℝ) - ρ • ContinuousLinearMap.fst ℝ ℝ ℝ))
-    simpa [Z] using this
-  have hZ : HasGaussianLaw Z P := hAZ.snd
-  have hcovAZ : cov[W h, Z; P] = 0 := by
-    rw [covariance_eq_sub hA.memLp_two hZ.memLp_two]
-    have e : ∀ ω, (W h * Z) ω = W h ω * W g ω - ρ * W h ω ^ 2 := by
-      intro ω; simp [Z]; ring
-    have i1 : Integrable (fun ω => W h ω * W g ω) P := hA.memLp_two.integrable_mul hB.memLp_two
-    have i2 : Integrable (fun ω => W h ω ^ 2) P :=
-      (hA.memLp_two.integrable_mul hA.memLp_two).congr (ae_of_all _ fun ω => by simp [pow_two])
-    simp only [e]
-    rw [integral_sub i1 (i2.const_mul ρ), integral_const_mul, hcov h g, hAvar, hmean h]
-    simp [hρ]
-  have hind : IndepFun (W h) Z P := hAZ.indepFun_of_covariance_eq_zero hcovAZ
-  have hYeq : ∀ ω, ρ * W h ω + Z ω = W g ω := fun ω => by simp [Z]
-  have hXint : ∀ A : ℝ[X], Integrable (fun ω => aeval (W h ω) A) P := fun A =>
-    integrable_of_law hA (fun x => aeval x A) (Polynomial.continuous_aeval A)
-      (fun μ v => integrable_poly_gauss A μ v)
-  have hZint : ∀ j : ℕ, Integrable (fun ω => Z ω ^ j) P := fun j =>
-    integrable_of_law hZ (fun x => x ^ j) (continuous_pow j)
-      (fun μ v => integrable_pow_gauss j μ v)
-  have hYint : ∀ A : ℝ[X], Integrable (fun ω => aeval (ρ * W h ω + Z ω) A) P := fun A => by
-    simp only [hYeq]
-    exact integrable_of_law hB (fun x => aeval x A) (Polynomial.continuous_aeval A)
-      (fun μ v => integrable_poly_gauss A μ v)
-  have hY : ∀ A : ℝ[X], ∫ ω, (ρ * W h ω + Z ω) * aeval (ρ * W h ω + Z ω) A ∂P
-      = ∫ ω, aeval (ρ * W h ω + Z ω) (derivative A) ∂P := fun A => by
-    simp only [hYeq]
-    exact stein_law hBlaw A
-  have key := lam_He hA.aemeasurable hZ.aemeasurable hXint hZint hind (stein_law hAlaw)
-    hYint hY n m
-  have e : ∀ ω, aeval (W h ω) (hermite n) * aeval (W g ω) (hermite m)
-      = aeval (W h ω) (He n) * aeval (ρ * W h ω + Z ω) (He m) := by
-    intro ω
-    rw [aeval_hermite, aeval_hermite, hYeq]
-  simp only [e]
-  exact key
-
-end assemble
+    rw [He_succ (n + 1), derivative_sub, derivative_mul, ih]
+    simp [derivative_mul, He_succ n]
+    ring
 
 end OMA.A164739
 
 theorem OMA.solution : type_of% @OMA.S_mo_164739.main := by
   intro Ω H _ _ _ P W hW hmean hcov h g hh hg n m
-  exact OMA.A164739.main_aux P W hW hmean hcov h g hh hg n m
+  have m2 := fun a => (hW.hasGaussianLaw_eval a).memLp_two
+  have law : ∀ a, ‖a‖ = 1 → HasLaw (W a) (gaussianReal 0 1) P := fun a ha => by
+    have hA := hW.hasGaussianLaw_eval a
+    refine ⟨hA.aemeasurable, ?_⟩
+    rw [hA.map_eq_gaussianReal, variance_of_integral_eq_zero hA.aemeasurable (hmean a), hmean a]
+    simp [pow_two, hcov, ha]
+  have := (law h hh).isProbabilityMeasure
+  have c : ∀ a b, cov[W a, W b; P] = inner ℝ a b := fun a b => by simp [covariance, hmean, hcov]
+  have hAZ : HasGaussianLaw (fun ω => (W h ω, W g ω - inner ℝ h g * W h ω)) P :=
+    (hW.hasGaussianLaw_prodMk (s := h) (t := g)).map_fun ((ContinuousLinearMap.fst ℝ ℝ ℝ).prod
+      (ContinuousLinearMap.snd ℝ ℝ ℝ - inner ℝ h g • ContinuousLinearMap.fst ℝ ℝ ℝ))
+  have S := A164739.stein2 (inner ℝ h g) (law h hh) (law g hg) hAZ.snd.aemeasurable
+    (hAZ.indepFun_of_covariance_eq_zero (by
+      rw [covariance_fun_sub_right (m2 h) (m2 g) ((m2 h).const_mul _), covariance_const_mul_right,
+        c, c, real_inner_self_eq_norm_sq, hh]
+      ring))
+  simp only [← aeval_map_algebraMap ℝ _ (hermite _)]
+  change ∫ ω, aeval (W h ω) (A164739.He n) * aeval (W g ω) (A164739.He m) ∂P = _
+  induction n generalizing m with
+  | zero =>
+    have e := (law g hg).integral_comp (f := fun x : ℝ => aeval x (A164739.He m)) (by fun_prop)
+    simp only [Function.comp_def] at e
+    have h0 : A164739.He 0 = 1 := by simp [A164739.He]
+    cases m with
+    | zero => simp [h0]
+    | succ k =>
+      simp only [h0, map_one, one_mul]
+      rw [e, A164739.He_succ, A164739.stein]
+      simp
+  | succ n ih =>
+    rw [A164739.He_succ, S]
+    cases m with
+    | zero => simp [A164739.He]
+    | succ k =>
+      rw [A164739.derivative_He]
+      simp only [map_mul, map_add, map_natCast, map_one, mul_left_comm (aeval _ (A164739.He n)),
+        integral_const_mul, ih]
+      by_cases hk : n = k
+      · subst hk; simp [Nat.factorial_succ]; ring
+      · simp [hk]
+
+end

@@ -8,7 +8,7 @@ a composite candidate has a prime factor at most n, so the arithmetic
 progression of entries contains a multiple of that factor.
 -/
 
-section
+-- Credit: @keeperxy (original proof in PR #248185)
 namespace N0
 
 open OMA.S_mo_455020
@@ -28,16 +28,12 @@ lemma Q5 {m n i c : ℕ} (hm : 3 ≤ m)
   rw [hidx, Nat.mul_add]
   omega
 
-lemma Q4 {m n i c : ℕ} (hm : 3 ≤ m)
-    (hi : i ∈ Finset.Icc 1 n) (hc : c ≤ 2) :
-    Nat.Coprime (entry m i c) (target m n c) ↔
-      Nat.Coprime (entry m i c) (entry m (n+1-i) c) := by
-  rw [Q5 hm hi hc, Nat.coprime_self_add_right]
-
 private lemma row {m n i : ℕ} (hm : 3 ≤ m) (hi : i ∈ Finset.Icc 1 n) :
     finalEntry m n i = m*(i+1) ↔
-    Nat.Coprime (entry m i 2) (entry m (n+1-i) 2) ∧
-    Nat.Coprime (entry m i 1) (entry m (n+1-i) 1) := by
+    Nat.Coprime (entry m i 2) (target m n 2) ∧
+    Nat.Coprime (entry m i 1) (target m n 1) := by
+  rw [Q5 hm hi (le_refl 2), Q5 hm hi (by decide : 1 ≤ 2),
+    Nat.coprime_self_add_right, Nat.coprime_self_add_right]
   obtain ⟨hi1, hin⟩ := Finset.mem_Icc.mp hi
   have hu := Q0 hm hi1
   have hv := Q0 (m := m) (i := n+1-i) hm (by omega)
@@ -65,12 +61,9 @@ lemma Q1 {m n : ℕ} (hm : 3 ≤ m) :
       Nat.Coprime (entry m i c) (target m n c) := by
   constructor
   · rintro h c (rfl | rfl) i hi
-    · exact (Q4 hm hi (by decide)).2 ((row hm hi).1 (h i hi)).2
-    · exact (Q4 hm hi (by decide)).2 ((row hm hi).1 (h i hi)).1
-  · intro h i hi
-    apply (row hm hi).2
-    exact ⟨(Q4 hm hi (by decide)).1 (h 2 (Or.inr rfl) i hi),
-      (Q4 hm hi (by decide)).1 (h 1 (Or.inl rfl) i hi)⟩
+    · exact ((row hm hi).mp (h i hi)).2
+    · exact ((row hm hi).mp (h i hi)).1
+  · exact fun h i hi => (row hm hi).mpr ⟨h 2 (.inr rfl) i hi, h 1 (.inl rfl) i hi⟩
 
 lemma Q2 {m n : ℕ} (hm : 3 ≤ m) (ht : twins m n) : passes m n := by
   apply (Q1 hm).2
@@ -86,14 +79,6 @@ lemma Q2 {m n : ℕ} (hm : 3 ≤ m) (ht : twins m n) : passes m n := by
   · rw [Q5 hm hi hci]
     unfold entry
     omega
-
-end N0
-end
-
-section
-namespace N0
-
-open OMA.S_mo_455020
 
 lemma Q3 {m n c : ℕ} (hm : 3 ≤ m) (hodd : Odd m) (hn : m + 3 ≤ n)
     (hc : c = 1 ∨ c = 2)
@@ -117,42 +102,30 @@ lemma Q3 {m n c : ℕ} (hm : 3 ≤ m) (hodd : Odd m) (hn : m + 3 ≤ n)
     have hfull : p ∣ m * (n + 3) := dvd_mul_of_dvd_left hd _
     have hsum : N + 2 * c = m * (n + 3) := by dsimp [N, target]; omega
     rw [← hsum, Nat.dvd_add_right hdN] at hfull
-    have hp2 : p ∣ 2 := by
+    have hcop : m.Coprime (2*c) := by
       rcases hc with rfl | rfl
-      · simpa using hfull
-      · exact (hp.dvd_mul.mp hfull).elim id id
-    have heq := (Nat.dvd_prime Nat.prime_two).mp hp2
-    rcases hodd with ⟨k, hk⟩
-    rcases heq with h | h
-    · exact hp.ne_one h
-    · rw [h] at hd
-      omega
+      · simpa using hodd.coprime_two_right
+      · exact hodd.coprime_two_right.mul_right hodd.coprime_two_right
+    exact hp.not_dvd_one (hcop.gcd_eq_one ▸ Nat.dvd_gcd hd hfull)
   let : Fact p.Prime := ⟨hp⟩
   have hm0 : (m : ZMod p) ≠ 0 := fun h => hpm ((ZMod.natCast_eq_zero_iff _ _).mp h)
   let z : ZMod p := (c : ZMod p) * (m : ZMod p)⁻¹ - 2
   let i := z.val + 1
-  have hi : i ∈ Finset.Icc 1 n := Finset.mem_Icc.mpr (by
-    dsimp [i]
-    have hz := ZMod.val_lt z
-    omega)
+  have hi : i ∈ Finset.Icc 1 n :=
+    Finset.mem_Icc.mpr ⟨Nat.succ_pos _, (ZMod.val_lt z).trans_le hpn⟩
   have hci : c ≤ m * (i + 1) := by grind
   have hzero : (entry m i c : ZMod p) = 0 := by
-    rw [entry, Nat.cast_sub hci, Nat.cast_mul, Nat.cast_add, Nat.cast_one]
+    rw [entry, Nat.cast_sub hci]
     dsimp [i]
     push_cast
     rw [ZMod.natCast_zmod_val]
     dsimp [z]
     field_simp
     ring
-  have hdentry := (ZMod.natCast_eq_zero_iff _ _).mp hzero
-  have hg := Nat.dvd_gcd hdentry hdN
-  have hone := (ht i hi).gcd_eq_one
-  change p ∣ (entry m i c).gcd (target m n c) at hg
-  rw [hone] at hg
-  exact hp.not_dvd_one hg
+  have hg := Nat.dvd_gcd ((ZMod.natCast_eq_zero_iff _ _).mp hzero) hdN
+  exact hp.not_dvd_one ((ht i hi).gcd_eq_one ▸ hg)
 
 end N0
-end
 
 theorem OMA.solution : type_of% @OMA.S_mo_455020.main := by
   intro m hm hodd
@@ -164,3 +137,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_455020.main := by
     exact ⟨N0.Q3 hm hodd hn (Or.inr rfl) (ht 2 (Or.inr rfl)),
       N0.Q3 hm hodd hn (Or.inl rfl) (ht 1 (Or.inl rfl))⟩
   · exact N0.Q2 hm
+

@@ -79714,6 +79714,128 @@
     "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-507473.lean"
    ],
    "reason": "The question asks for the homotopy type of the quotient A(n,k)/U(n). The Lean statement says nothing about that space: its matrices are a structure with one empty field, its norm is always 0, its set A is everything, and none of these definitions is used in main. main writes the word 'empty' as False and 'contractible' as True, so for n = k = 1 it contradicts itself. The accepted refutation uses exactly this case (h 1 1, then rfl). It is correct and keeps its credit, but it refutes the faulty formula, not the MathOverflow question, which stays open. Reported by @Tachy in issue 350885."
+  },
+  "mo-245503": {
+   "date": "2026-12-27",
+   "pr": 386879,
+   "evidence": [
+    "https://mathoverflow.net/questions/245503",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-245503.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-245503.lean"
+   ],
+   "reason": "The question is about Fano fibrations X -> B whose fibres are Fano varieties: if X is K-stable and the central fibre has a Kähler-Einstein metric, must every fibre have one? In the Lean statement the map is given by homogeneous polynomials of one positive degree that are defined at every point of X (F_homogeneous, hd, F_lands). Such a map is finite, so its fibres are points, and the fibrations the question is about are left out. The accepted proof is correct and keeps its credit, but it proves this narrower formula and does not answer the MathOverflow question. Two readers who compared the statement with the question independently reached the same conclusion."
+  },
+  "mo-383427-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/383427",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-383427-c2.lean"
+   ],
+   "reason": "The corrected statement treats only p = 1 with 1/a integrable, and asks for resolvent estimates and a dense domain. The problem asks for minimal assumptions for every p from 1 to infinity; p > 1 and minimality stay open. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "mo-384849-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/384849",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-384849-c2.lean"
+   ],
+   "reason": "The corrected statement asks that any finite set of odd primes can be made inert in one imaginary quadratic field. The problem asks this for all, or infinitely many, supersingular primes of an elliptic curve, and no elliptic curve appears. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "mo-445443-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/445443",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-445443-c2.lean"
+   ],
+   "reason": "The corrected statement assumes that the space embeds in the plane, where dimension 2 gives a disc by classical results. The problem asks whether dimension at least 2 suffices for every connected, locally connected, compact metrizable space. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "mo-454742-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/454742",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-454742-c2.lean"
+   ],
+   "reason": "The corrected statement asks for a doubly exponential upper bound, which it does not claim to be sharp, and N at most r in a small range. The problem asks for the largest possible number of solutions, with a system attaining it. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "oeis-a338861-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://oeis.org/A338861",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a338861-c2.lean"
+   ],
+   "reason": "The corrected statement asks that the maxima a(20) and a(21) exist and are at least the lower bounds already published. The problem asks for their exact values, with proof, and for a(n) beyond. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "oeis-a362465-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://oeis.org/A362465",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a362465-c2.lean"
+   ],
+   "reason": "The corrected statement describes when a(n) = 2, and gets the uniqueness of a(3) = 4 only by assuming that every even number is a prime gap. The problem asks whether a(n) = 2 for every even n, without that assumption. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "oeis-a383922-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://oeis.org/A383922",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a383922-c2.lean"
+   ],
+   "reason": "The corrected statement asks for the known recursion m0 and its value at 3, which the source already gives. The problem is the conjecture on the recursive formula for the true function m, and m does not appear. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "oeis-a397258-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://oeis.org/A397258",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a397258-c2.lean"
+   ],
+   "reason": "The corrected statement assumes that the sequence lists all primes and only primes, and derives an easy consequence. The problem is to prove or disprove exactly that assumption for Buss's sequence. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "oeis-a400823-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://oeis.org/A400823",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a400823-c2.lean"
+   ],
+   "reason": "The corrected statement defines the sequence by the conjectured recurrence and asks for identities between recurrences. The problem asks that the counts in the Spectre tiling satisfy this recurrence, and no tiling appears in the statement. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "oeis-a400824-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://oeis.org/A400824",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a400824-c2.lean"
+   ],
+   "reason": "The corrected statement defines the sequence by the conjectured recurrence and asks for identities between recurrences. The problem asks that the palindrome counts in the Spectre tiling satisfy this recurrence, and no tiling appears in the statement. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "oeis-a401236-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://oeis.org/A401236",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a401236-c2.lean"
+   ],
+   "reason": "The corrected statement asks that a number equals the weighted sum of its mixed-radix digits, an elementary fact. The problem asks whether every term of A401235 belongs to A373846, and neither sequence appears in the statement. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "oeis-a401759-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://oeis.org/A401759",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a401759-c2.lean"
+   ],
+   "reason": "The corrected statement asks for the equivalence between the search always succeeding and Goldbach's conjecture, which the source calls immediate. The problem asks for a proof or disproof of Goldbach's conjecture itself. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "mo-48669-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/48669",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-48669-c2.lean"
+   ],
+   "reason": "The corrected statement only asks that some polynomial other than x takes infinitely many prime values at primes. The theorems of Zhang and Maynard on bounded gaps between primes give this for some x + h. What stays open is a polynomial of degree at least 2, or a named one such as 4x + 1. A corrected statement that asks for what stays open can be sent as the next version."
+  },
+  "mo-320319-c2": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/320319",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320319-c2.lean"
+   ],
+   "reason": "The corrected statement does not ask that the manifold is connected and orientable. Without that, two punctured real projective 4-spaces, one of them exotic, and the swap of their boundaries give an example from known results. The question is about gluing X to its orientation reversal. A corrected statement with a connected, oriented X can be sent as the next version."
   }
  },
  "known": {

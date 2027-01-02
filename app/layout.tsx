@@ -10,6 +10,7 @@ import { langHead, N, ta, tas, tr, tx } from "@/lib/i18n";
 // One static file per language (scripts/build_i18n.mjs), loaded only by the browser of someone who chose it: here, their addresses.
 import fr from "@/data/gen/i18n/fr.js?url";
 import es from "@/data/gen/i18n/es.js?url";
+import it from "@/data/gen/i18n/it.js?url";
 import zh from "@/data/gen/i18n/zh.js?url";
 import hi from "@/data/gen/i18n/hi.js?url";
 import pt from "@/data/gen/i18n/pt.js?url";
@@ -22,6 +23,7 @@ import sansLatin from "./fonts/inter-latin.woff2?url";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { SITE, REPO_URL } from "@/lib/site";
+import { mcpAnnounced } from "@/lib/mcp-flag";
 // Not lib/catalog: whatever this file imports is loaded by every fresh isolate, for every request (scripts/build_data.mjs).
 import META from "@/data/gen/site_meta.json";
 
@@ -53,7 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       {/* Before the first paint, so a dark page never flashes white. The same text for everyone: pages stay cacheable. */}
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {LANGS_ENABLED && <script {...langHead({ fr, es, zh, hi, pt })} />}
+        {LANGS_ENABLED && <script {...langHead({ fr, es, it, zh, hi, pt })} />}
       </head>
       <body>
         <a href="#main" className="skip" {...tx("Skip to content")} />
@@ -77,7 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div style={{ flexBasis: "100%" }} {...tx("Left to Solve has no token. The \"Left to Solve\" token community on X, listed among our backers, was not created by us, is not ours, is not official and is not endorsed by Left to Solve.")} />
             {LANGS_ENABLED && <LangChoice />}
             <div>
-              <a href="/join#api">API</a> · <a href={REPO_URL}>GitHub</a> · <Link href="/faq" {...tx("FAQ")} /> · <Link href="/about" {...tx("About")} /> · <Link href="/privacy" {...tx("Privacy")} /> · <Link href="/terms" {...tx("Terms")} />
+              <a href="/join#api">API</a> · <a href={REPO_URL}>GitHub</a> · {mcpAnnounced() && <><Link href="/connect">MCP</Link> · </>}<Link href="/faq" {...tx("FAQ")} /> · <Link href="/about" {...tx("About")} /> · <Link href="/privacy" {...tx("Privacy")} /> · <Link href="/terms" {...tx("Terms")} />
             </div>
           </div>
         </footer>

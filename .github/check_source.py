@@ -58,7 +58,8 @@ FLAT = ("proofs", "statements", "reductions")  # folders without folders in them
 MOST_FILES = 300  # GitHub gives no more in one comparison
 NOT_WHOLE = (KeyError, ValueError, RuntimeError, OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, zlib.error)
 SHORT = 60  # for what a check can do without
-SPLITS, SPLIT_SINCE = [2], 0.0  # failed comparisons of main asked in halves, and when the first failed (changes)
+SPLITS, SPLIT_SINCE = [4], 0.0  # failed comparisons of main asked in halves, and when the first failed (changes)
+SPLIT_PATIENCE = 12  # for a comparison that can still be split: GitHub's 500 for a pair is its answer, asked once more
 LEAN_SECONDS = 240  # for the saved copy of Lean, 3.3 GB: both tries
 PARTS, PART_BYTES = 8, 67108864  # downloaded at a time, and the size of one
 LEAN_FOLDERS = ("elan", "fc/.lake")  # what it holds
@@ -107,8 +108,10 @@ def pause(headers, body, code, tries):
     return wait + random.uniform(1, max(5, wait / 4))
 
 
-def api(path, accept=JSON, absent=False, patience=PATIENCE):
-    """GET repos/<repository>/<path>: its body, or None for a 404 where `absent` makes that an answer."""
+def api(path, accept=JSON, absent=False, patience=PATIENCE, fault_patience=None):
+    """GET repos/<repository>/<path>: its body, or None for a 404 where `absent` makes that an answer. `fault_patience`, if
+    given, takes the place of `patience` for GitHub's own failures only (5xx, no answer, no Retry-After): never for a
+    refusal or a pause GitHub asks for."""
     global remaining, limit, calls
     before = waited()
     url = f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
@@ -142,7 +145,8 @@ def api(path, accept=JSON, absent=False, patience=PATIENCE):
         wait = pause(headers, body, code, tries)
         if wait is None:
             raise Unreadable(f"GitHub answered {what} for {path.split('?')[0]}")
-        if waited() + wait > min(PATIENCE, before + patience):
+        mine = fault_patience is not None and (code >= 500 or code == 0) and not headers.get("Retry-After")
+        if waited() + wait > min(PATIENCE, before + (fault_patience if mine else patience)):
             raise Unreadable(f"GitHub refused this check's reads ({what}) for {waited() / 60:.0f} min, and asks for "
                              f"{wait / 60:.0f} more")
         log(f"{what} for {path.split('?')[0]}: asked again in {wait:.0f} s")
@@ -284,21 +288,30 @@ def changes(base, head, budget):
     if not budget:
         raise Unreadable("main has changed too much since the saved list")
     budget.pop()
+    global SPLIT_SINCE
+    split_on = os.environ.get("OMA_COMPARE_SPLIT", "") != "0"
+    splittable = (split_on and SPLITS[0] > 0 and len(budget) >= 2
+                  and (not SPLIT_SINCE or time.monotonic() - SPLIT_SINCE <= 240))
     try:
-        answer = api_json(f"compare/{base}...{head}", patience=SHORT)
+        # (a failure of GitHub's own: 12 s while it can be split, and for the halves of one once split, so a run of
+        # splits never costs a minute a half; refusals and asked-for pauses keep SHORT)
+        answer = api_json(f"compare/{base}...{head}", patience=SHORT,
+                          fault_patience=SPLIT_PATIENCE if splittable or (split_on and SPLIT_SINCE) else None)
     except Unreadable as error:
         # GitHub's comparison of one pair can fail while its neighbours answer at once (26 Dec 09:35-10:20Z: HTTP 500
         # after 7.5 s, or 422, for a saved list 4-49 min old; the next commit of main answered in 1 s). Then the same
         # files are asked in two halves, split at a commit of main's own line between them, within the same budget.
         # OMA_COMPARE_SPLIT=0 (repository variable): as before, the first failed comparison ends the list.
         # Only GitHub's own failure (5xx, 422, no answer), never a refusal (403, 404, 429: asked again above, or not to be
-        # asked more); at most SPLITS[0] (2) splits a run, none begun later than 240 s after the first failure: a
-        # comparison failing everywhere costs a few more reads, never the run's time.
-        global SPLIT_SINCE
+        # asked more); at most SPLITS[0] (4) splits a run, none begun later than 240 s after the first failure: a
+        # comparison failing everywhere costs a few more reads, never the run's time. While one can still be split, a
+        # comparison is asked with SPLIT_PATIENCE (12 s: once more after a 500), not SHORT: the halves answer sooner than
+        # the same pair asked again (26 Dec 10:20Z: that pair still failed after one split; 4 splits at 12 s cover more
+        # in half the time, LtS's simulation).
         what = str(error)
         refused = re.search(r"HTTP (\d{3})", what) and not re.search(r"HTTP (5\d\d|422)\b", what)
         SPLIT_SINCE = SPLIT_SINCE or time.monotonic()
-        if (os.environ.get("OMA_COMPARE_SPLIT", "") == "0" or not budget or refused or SPLITS[0] <= 0
+        if (os.environ.get("OMA_COMPARE_SPLIT", "") == "0" or len(budget) < 2 or refused or SPLITS[0] <= 0
                 or time.monotonic() - SPLIT_SINCE > 240):
             raise
         middle, head = between(base, head)
@@ -433,8 +446,28 @@ def git_list(commit):
     git = ["git", "-C", str(STATE / "git")]
     shutil.rmtree(STATE / "git", ignore_errors=True)
     subprocess.run(["git", "init", "-q", str(STATE / "git")], check=True, timeout=60)
-    subprocess.run([*git, "fetch", "-q", "--depth=1", "--filter=blob:none", "--no-tags", url, commit], check=True,
-                   timeout=600)
+    # Only the shared saver fetches. As in read_tree.sh, let Git report a 429 and wait at least
+    # a minute. One retry of the same commit shares the original ten-minute fetch budget.
+    fetch = [*git, "fetch", "-q", "--depth=1", "--filter=blob:none", "--no-tags", url, commit]
+    env = dict(os.environ, GIT_HTTP_MAX_RETRIES="1")
+    deadline = time.monotonic() + 600
+    first = subprocess.run(fetch, stderr=subprocess.PIPE, env=env, timeout=600)
+    if first.returncode:
+        throttled = rb"^fatal: .*returned error: 429\b|^error: RPC failed; HTTP 429\b|^fatal: rate limited by "
+        if not re.search(throttled, first.stderr, re.M):
+            sys.stderr.buffer.write(first.stderr)
+            first.check_returncode()
+        asked = re.findall(rb"try again in ([0-9]+) seconds", first.stderr, re.I)
+        delay = max([60, *map(int, asked)]) + random.uniform(0, 30)
+        if waited() + delay > PATIENCE or time.monotonic() + delay >= deadline:
+            raise Unreadable("Git HTTP 429: no time left for another fetch")
+        log(f"Git HTTP 429: retrying the shared fetch once in {delay:.0f} s")
+        time.sleep(delay)
+        waited(delay)
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise Unreadable("Git HTTP 429: fetch budget exhausted")
+        subprocess.run(fetch, check=True, env=env, timeout=left)
     rows = subprocess.run([*git, "ls-tree", "-r", "-z", commit], check=True, timeout=60, capture_output=True).stdout
     return {os.fsdecode(name): (mode.decode(), sha.decode()) for row in rows.split(b"\0") if row
             for info, name in [row.split(b"\t", 1)] for mode, _, sha in [info.split()]}

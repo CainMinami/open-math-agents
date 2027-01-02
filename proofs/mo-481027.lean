@@ -12,462 +12,249 @@ average progress to date. The scalar equation then bounds each original
 coordinate, also for the initial times when an increment may still be large.
 -/
 
-namespace OMA.LambertProof
+noncomputable section
 
-open OMA.S_mo_481027
-open Real
+open OMA.S_mo_481027 Real Filter
+open scoped RealInnerProductSpace
 
-private noncomputable def h (s q : ℝ) := q + (exp q - 1) * exp (-s)
+def h (s q : ℝ) := q + (exp q - 1) * exp (-s)
 
-private theorem h_strict (s : ℝ) : StrictMono (h s) := by
-  intro u v huv
-  unfold h
-  exact add_lt_add_of_lt_of_le huv (mul_le_mul_of_nonneg_right
-    (sub_le_sub_right (exp_le_exp.mpr huv.le) _) (exp_pos _).le)
+theorem h_strict (s : ℝ) : StrictMono (h s) :=
+  strictMono_id.add_monotone fun _ _ _ => by gcongr
 
 theorem step_spec {η : ℝ} (hη : 0 ≤ η) (s : ℝ) :
-    logIncrement η s + (exp (logIncrement η s) - 1) * exp (-s) = η := by
-  change h s (Function.invFun (h s) η) = η
-  apply Function.invFun_eq
-  have hc : Continuous (h s) := by unfold h; fun_prop
-  have he : 0 ≤ exp η - 1 := by linarith [add_one_le_exp η]
-  obtain ⟨u, _, hu⟩ := intermediate_value_Icc hη hc.continuousOn
-    (show η ∈ Set.Icc (h s 0) (h s η) from ⟨by simpa [h] using hη,
-      by unfold h; linarith [mul_nonneg he (exp_pos (-s)).le]⟩)
-  exact ⟨u, hu⟩
+    logIncrement η s + (exp (logIncrement η s) - 1) * exp (-s) = η :=
+  Function.invFun_eq (f := h s) <|
+    (intermediate_value_Icc (f := h s) hη (by unfold h; fun_prop) ⟨by simpa [h],
+      le_add_of_nonneg_right <| mul_nonneg (sub_nonneg.2 <| one_le_exp hη) (exp_pos _).le⟩).imp
+      fun _ => And.right
 
-theorem step_nonneg {η : ℝ} (hη : 0 ≤ η) (s : ℝ) : 0 ≤ logIncrement η s := by
-  apply (h_strict s).le_iff_le.mp
-  simpa [h, step_spec hη s] using hη
+theorem step_nonneg {η : ℝ} (hη : 0 ≤ η) (s : ℝ) : 0 ≤ logIncrement η s :=
+  (h_strict s).le_iff_le.1 <| by simpa [h, step_spec hη s]
 
-theorem step_le_exp {η : ℝ} (hη : 0 ≤ η) (s : ℝ) :
-    logIncrement η s ≤ η * exp s := by
-  have hq := step_nonneg hη s
-  have eq := step_spec hη s
-  have hi := add_one_le_exp (logIncrement η s)
-  have hb : logIncrement η s * exp (-s) ≤ η := by
-    nlinarith [mul_nonneg (sub_nonneg.mpr hi) (exp_pos (-s)).le]
-  have ht := mul_le_mul_of_nonneg_right hb (exp_pos s).le
-  simpa [mul_assoc, ← exp_add] using ht
+theorem step_le_exp {η : ℝ} (hη : 0 ≤ η) (s : ℝ) : logIncrement η s ≤ η * exp s := by
+  rw [← div_le_iff₀ (exp_pos s), div_eq_mul_inv, ← exp_neg]
+  nlinarith [step_nonneg hη s, step_spec hη s, add_one_le_exp (logIncrement η s), exp_pos (-s)]
 
 theorem step_slopes {η s u : ℝ} (hη : 0 ≤ η) (hsu : s ≤ u) :
-    logIncrement η s ≤ logIncrement η u ∧
-    logIncrement η u - logIncrement η s ≤ u - s := by
-  let q := logIncrement η s
-  have hq : 0 ≤ q := step_nonneg hη s
-  have eqs : h s q = η := step_spec hη s
-  have equ : h u (logIncrement η u) = η := step_spec hη u
-  have hneg : exp (-u) ≤ exp (-s) := exp_le_exp.mpr (neg_le_neg hsu)
-  have hexp : 0 ≤ exp q - 1 := by linarith [add_one_le_exp q]
-  constructor
-  · apply (h_strict u).le_iff_le.mp
-    change h u q ≤ h u (logIncrement η u)
-    rw [equ]
-    exact le_trans (show h u q ≤ h s q from by
-      unfold h; linarith [mul_le_mul_of_nonneg_left hneg hexp]) eqs.le
-  · suffices logIncrement η u ≤ q + (u - s) by dsimp [q] at this; linarith
-    apply (h_strict u).le_iff_le.mp
-    rw [equ, ← eqs]
-    have eq : exp (q + (u-s)) * exp (-u) = exp q * exp (-s) := by
-      rw [← exp_add, ← exp_add]
-      congr 1
-      ring
-    unfold h
-    nlinarith
-
-theorem exp_le_of_step_small {η s : ℝ} (hη : 0 < η)
-    (hsmall : logIncrement η s ≤ η / 2) :
-    exp s ≤ (2 * exp η / η) * logIncrement η s := by
-  let q := logIncrement η s
-  have hq : 0 ≤ q := step_nonneg hη.le s
-  have eq : q + (exp q - 1) * exp (-s) = η := step_spec hη.le s
-  have hprod : (η - q) * exp s = exp q - 1 := by
-    have aux : η - q = (exp q - 1) * exp (-s) := by linarith
-    rw [aux, mul_assoc, ← exp_add]
-    simp
-  have hexp : exp q - 1 ≤ q * exp q := by
-    have hx := mul_le_mul_of_nonneg_right (add_one_le_exp (-q)) (exp_pos q).le
-    rw [← exp_add, neg_add_cancel, exp_zero] at hx
+    logIncrement η s ≤ logIncrement η u ∧ logIncrement η u ≤ logIncrement η s + (u - s) := by
+  have hm := exp_le_exp.2 (neg_le_neg hsu)
+  constructor <;> apply (h_strict u).le_iff_le.1 <;> unfold h <;> rw [step_spec hη u]
+  · nlinarith [step_spec hη s, one_le_exp (step_nonneg hη s)]
+  · have := step_spec hη s
+    rw [sub_mul, ← exp_add] at this ⊢
+    ring_nf at this ⊢
     linarith
-  have hqη : q ≤ η := by dsimp [q]; linarith
-  have he' := mul_le_mul_of_nonneg_left (exp_le_exp.mpr hqη) hq
-  have hh : η * exp s ≤ 2 * exp η * q := by
-    have hs : 0 ≤ η / 2 - q := sub_nonneg.mpr hsmall
-    nlinarith [mul_nonneg hs (exp_pos s).le]
-  field_simp
-  nlinarith
 
-end OMA.LambertProof
+def coeff (c g t : ℝ) := logIncrement (c * g^2) (g * t) / g
 
-
-namespace OMA.LambertProof
-
-open OMA.S_mo_481027
-open scoped RealInnerProductSpace BigOperators
-
-noncomputable def coeff {d : ℕ} (c g : ℝ) (w z : Space d) :=
-  logIncrement (c * g^2) (g * ⟪w, z⟫) / g
-
-noncomputable def projStep {d : ℕ} (c g : ℝ) (w z : Space d) :=
-  z - coeff c g w z • w
-
-theorem coeff_slopes {d : ℕ} {c g : ℝ} (hc : 0 < c) (hg : 0 < g)
-    (w z y : Space d) (hzy : ⟪w,z⟫ ≤ ⟪w,y⟫) :
-    0 ≤ coeff c g w y - coeff c g w z ∧
-    coeff c g w y - coeff c g w z ≤ ⟪w, y⟫ - ⟪w, z⟫ := by
-  obtain ⟨hm, hl⟩ := step_slopes (η := c*g^2) (by positivity)
-    (mul_le_mul_of_nonneg_left hzy hg.le)
-  unfold coeff
-  rw [← sub_div]
-  exact ⟨div_nonneg (sub_nonneg.mpr hm) hg.le, (div_le_iff₀ hg).mpr (by linarith)⟩
-
-theorem projStep_nonexpansive {d : ℕ} {c g : ℝ} (hc : 0 < c) (hg : 0 < g)
-    (w : Space d) (hw : ‖w‖ = 1) (z y : Space d) :
-    ‖projStep c g w z - projStep c g w y‖ ≤ ‖z - y‖ := by
-  let k := coeff c g w z - coeff c g w y
-  have eq : projStep c g w z - projStep c g w y = (z-y) - k • w := by
-    dsimp [projStep, k]; rw [sub_smul]; abel
-  have hprod : k^2 ≤ k * (⟪w,z⟫ - ⟪w,y⟫) := by
-    rcases le_total ⟪w,y⟫ ⟪w,z⟫ with h | h
-    · obtain ⟨hk, hle⟩ := coeff_slopes hc hg w y z h
-      exact (sq k).symm ▸ (mul_le_mul_of_nonneg_left hle hk)
-    · obtain ⟨hk, hle⟩ := coeff_slopes hc hg w z y h
-      dsimp [k]
-      nlinarith [mul_nonneg hk (sub_nonneg.mpr hle)]
-  rw [eq]
-  have hn := norm_sub_sq_real (z-y) (k • w)
-  rw [real_inner_smul_right, real_inner_comm w (z-y), inner_sub_right, norm_smul,
-    hw, mul_one, Real.norm_eq_abs, sq_abs] at hn
-  nlinarith [sq_nonneg k, norm_nonneg (z-y), norm_nonneg ((z-y) - k • w)]
-
-noncomputable def avg {M d : ℕ} (f : Fin M → Space d) : Space d :=
-  (M : ℝ)⁻¹ • ∑ i, f i
-
-theorem avg_const {M d : ℕ} (hM : 0 < M) (z : Space d) :
-    avg (M := M) (fun _ => z) = z := by
-  have hMr : (M : ℝ) ≠ 0 := by exact_mod_cast hM.ne'
-  simp [avg, ← Nat.cast_smul_eq_nsmul ℝ, smul_smul, hMr]
-
-theorem avg_sub {M d : ℕ} (f g : Fin M → Space d) :
-    avg (fun i => f i - g i) = avg f - avg g := by
-  simp [avg, Finset.sum_sub_distrib, smul_sub]
-
-theorem avg_norm {M d : ℕ} (f : Fin M → Space d) :
-    ‖avg f‖ ≤ (M : ℝ)⁻¹ * ∑ i, ‖f i‖ := by
-  simp only [avg, norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity : 0 ≤ (M:ℝ)⁻¹)]
-  exact mul_le_mul_of_nonneg_left (norm_sum_le _ _) (by positivity)
-
-noncomputable def shift {M d : ℕ} (c : ℝ) (g : Fin M → ℝ) (w : Fin M → Space d)
-    (z : Space d) := avg (fun i => coeff c (g i) (w i) z • w i)
-
-noncomputable def advance {M d : ℕ} (c : ℝ) (g : Fin M → ℝ) (w : Fin M → Space d)
-    (z : Space d) := z - shift c g w z
-
-theorem advance_nonexp {M d : ℕ} (hM : 0 < M) {c : ℝ} (hc : 0 < c)
-    {g : Fin M → ℝ} (hg : ∀ i, 0 < g i) {w : Fin M → Space d}
-    (hw : ∀ i, ‖w i‖ = 1) (z y : Space d) :
-    ‖advance c g w z - advance c g w y‖ ≤ ‖z-y‖ := by
-  have hav (x : Space d) : avg (fun i => projStep c (g i) (w i) x) = advance c g w x := by
-    unfold projStep advance shift
-    rw [avg_sub, avg_const hM]
-  rw [← hav z, ← hav y, ← avg_sub]
-  apply (avg_norm _).trans
-  have hsum := Finset.sum_le_sum (s := Finset.univ)
-    (fun i _ => projStep_nonexpansive hc (hg i) (w i) (hw i) z y)
-  have hMr : (M:ℝ) ≠ 0 := by exact_mod_cast hM.ne'
-  simpa [hMr] using mul_le_mul_of_nonneg_left hsum (by positivity : 0 ≤ (M:ℝ)⁻¹)
-
-theorem coeff_nonneg {d : ℕ} {c g : ℝ} (hc : 0 < c) (hg : 0 < g) (w z : Space d) :
-    0 ≤ coeff c g w z :=
+theorem coeff_nonneg {c g : ℝ} (hc : 0 < c) (hg : 0 < g) (t : ℝ) : 0 ≤ coeff c g t :=
   div_nonneg (step_nonneg (by positivity) _) hg.le
 
-theorem shift_norm {M d : ℕ} {c : ℝ} (hc : 0 < c)
-    {g : Fin M → ℝ} (hg : ∀ i, 0 < g i) {w : Fin M → Space d}
-    (hw : ∀ i, ‖w i‖ = 1) (z : Space d) :
-    ‖shift c g w z‖ ≤ (M : ℝ)⁻¹ * ∑ i, coeff c (g i) (w i) z := by
-  simpa [shift, norm_smul, Real.norm_eq_abs, hw, abs_of_nonneg (coeff_nonneg hc (hg _) _ _)]
-    using avg_norm (fun i => coeff c (g i) (w i) z • w i)
+theorem coeff_mono {c g : ℝ} (hc : 0 < c) (hg : 0 < g) :
+    Monovary (coeff c g) fun t => t - coeff c g t := by
+  refine Monotone.monovary (fun s u h => ?_) fun s u h => ?_
+  all_goals
+    have := step_slopes (η := c*g^2) (by positivity) (mul_le_mul_of_nonneg_left h hg.le)
+    simp only [coeff]
+    field_simp
+    ring_nf at this ⊢
+    linarith [this.1, this.2]
 
-theorem shift_margin {M d : ℕ} {c : ℝ} (hc : 0 < c)
-    {g : Fin M → ℝ} (hg : ∀ i, 0 < g i) {w : Fin M → Space d}
-    (v z : Space d) {δ : ℝ} (hδ : ∀ i, δ ≤ ⟪v,w i⟫) :
-    δ * ((M : ℝ)⁻¹ * ∑ i, coeff c (g i) (w i) z) ≤ ⟪v,shift c g w z⟫ := by
-  simp only [shift, avg, real_inner_smul_right, inner_sum]
-  rw [mul_left_comm, Finset.mul_sum]
-  exact mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun i _ => by
-    simpa [mul_comm] using mul_le_mul_of_nonneg_right (hδ i)
-      (coeff_nonneg hc (hg i) (w i) z)) (by positivity)
+variable {M d : ℕ} {c : ℝ} {g : Fin M → ℝ} {w : Fin M → Space d}
 
-end OMA.LambertProof
+variable (c g w) in
+def shift (z : Space d) := (M : ℝ)⁻¹ • ∑ i, coeff c (g i) ⟪w i,z⟫ • w i
 
+variable (c g w) in
+def advance (z : Space d) := z - shift c g w z
 
-namespace OMA.LambertProof
+theorem shift_norm (hc : 0 < c) (hg : ∀ i, 0 < g i ∧ g i ≤ 1) (hw : ∀ i, ‖w i‖ = 1) (z : Space d) :
+    ‖shift c g w z‖ ≤ (M : ℝ)⁻¹ * ∑ i, coeff c (g i) ⟪w i,z⟫ := by
+  rw [shift, norm_smul_of_nonneg (by positivity)]
+  gcongr
+  exact (norm_sum_le _ _).trans_eq <| Finset.sum_congr rfl fun i _ => by
+    rw [norm_smul_of_nonneg (coeff_nonneg hc (hg i).1 _), hw, mul_one]
 
-open OMA.S_mo_481027 Real
-open scoped RealInnerProductSpace BigOperators
+theorem advance_nonexp (hM : 0 < M) (hc : 0 < c) (hg : ∀ i, 0 < g i ∧ g i ≤ 1) (hw : ∀ i, ‖w i‖ = 1) :
+    LipschitzWith 1 (advance c g w) := by
+  refine .mk_one fun z y => ?_
+  have e (x : Space d) : advance c g w x = (M:ℝ)⁻¹ • ∑ i, (x - coeff c (g i) ⟪w i,x⟫ • w i) := by
+    simp [advance, shift, smul_sub, Finset.sum_sub_distrib, ← Nat.cast_smul_eq_nsmul ℝ, hM.ne']
+  rw [dist_eq_norm, dist_eq_norm, e, e, ← smul_sub, ← Finset.sum_sub_distrib,
+    norm_smul_of_nonneg (by positivity), inv_mul_le_iff₀ (by positivity)]
+  refine (norm_sum_le _ _).trans <| (Finset.sum_le_sum fun i _ => ?_).trans_eq
+    (show ∑ _i : Fin M, ‖z - y‖ = _ by simp)
+  have := (coeff_mono hc (hg i).1).sub_mul_sub_nonneg ⟪w i,y⟫ ⟪w i,z⟫
+  rw [sub_sub_sub_comm, ← sub_smul, ← sq_le_sq₀ (norm_nonneg _) (norm_nonneg _), norm_sub_sq_real,
+    real_inner_smul_right, real_inner_comm (w i), inner_sub_right, norm_smul, hw, mul_one,
+    Real.norm_eq_abs, sq_abs]
+  nlinarith
 
-noncomputable def orbit {d : ℕ} (f : Space d → Space d) : ℕ → Space d
-  | 0 => 0
-  | t+1 => f (orbit f t)
+theorem radial_progress {f : Space d → Space d} (hf : LipschitzWith 1 f) {v : Space d}
+    (hcone : ∀ z, ‖z - f z‖ ≤ ⟪v, z - f z⟫) (t : ℕ) :
+    t * ‖f^[t] 0 - f (f^[t] 0)‖ ≤ ‖v‖ * ‖f^[t] 0‖ := by
+  have anti : Antitone fun n => ‖f^[n] 0 - f^[n+1] 0‖ := antitone_nat_of_succ_le fun n => by
+    simpa [Function.iterate_succ_apply', dist_eq_norm] using hf.dist_le_mul (f^[n] 0) (f^[n+1] 0)
+  have := Finset.card_nsmul_le_sum (Finset.range t) (fun n => ⟪v, f^[n] 0 - f^[n+1] 0⟫)
+    ‖f^[t] 0 - f^[t+1] 0‖ fun n hn => (anti (Finset.mem_range.1 hn).le).trans <| by
+      simpa only [Function.iterate_succ_apply'] using hcone (f^[n] 0)
+  rw [← inner_sum, Finset.sum_range_sub' fun n => f^[n] (0 : Space d)] at this
+  simp only [Finset.card_range, nsmul_eq_mul, Function.iterate_succ_apply'] at this
+  exact this.trans ((real_inner_le_norm _ _).trans_eq (by simp))
 
-theorem orbit_compare {d : ℕ} {f : Space d → Space d}
-    (hf : ∀ z y, ‖f z - f y‖ ≤ ‖z-y‖) (y : Space d) (t : ℕ) :
-    ‖orbit f t‖ ≤ 2*‖y‖ + t * ‖f y-y‖ := by
-  have aux (n : ℕ) : ‖orbit f n - y‖ ≤ ‖y‖ + n * ‖f y-y‖ := by
-    induction n with
-    | zero => simp [orbit]
-    | succ n ih =>
-      change ‖f (orbit f n) - y‖ ≤ _
-      have ht := dist_triangle (f (orbit f n)) (f y) y
-      simp only [dist_eq_norm] at ht
-      push_cast
-      linarith [hf (orbit f n) y]
-  have ht := dist_triangle (orbit f t) y 0
-  simp only [dist_eq_norm, sub_zero] at ht
-  linarith [aux t]
+theorem orbit_growth (hM : 0 < M) (hc : 0 < c) (hg : ∀ i, 0 < g i ∧ g i ≤ 1)
+    (hw : ∀ i, ‖w i‖ = 1) {e : Space d} (he : ∀ i, 1 ≤ g i * ⟪w i,e⟫) (t : ℕ) :
+    ‖(advance c g w)^[t] 0‖ ≤ (2 * ‖e‖ + c) * √t := by
+  have hr : 0 ≤ √t := sqrt_nonneg t
+  set y := (-√t) • e with hy
+  have hny : ‖y‖ = √t * ‖e‖ := by rw [hy, neg_smul, norm_neg, norm_smul_of_nonneg hr]
+  have hshift : ‖shift c g w y‖ ≤ c * exp (-√t) := by
+    apply (shift_norm hc hg hw _).trans
+    rw [inv_mul_le_iff₀ (by positivity)]
+    refine (Finset.sum_le_sum fun i _ => ?_).trans_eq
+      (show ∑ _i : Fin M, c * exp (-√t) = _ by simp)
+    apply (div_le_iff₀ (hg i).1).2
+    have hs : g i * ⟪w i,y⟫ ≤ -√t := by
+      rw [hy, real_inner_smul_right]
+      nlinarith [mul_le_mul_of_nonneg_left (he i) hr]
+    refine (step_le_exp (by positivity) _).trans <| (mul_le_mul (mul_le_mul_of_nonneg_left
+      (pow_le_of_le_one (hg i).1.le (hg i).2 two_ne_zero) hc.le) (exp_le_exp.2 hs) (exp_pos _).le
+      (mul_pos hc (hg i).1).le).trans_eq (by ring)
+  have hf := advance_nonexp hM hc hg hw
+  have h1 : dist ((advance c g w)^[t] 0) ((advance c g w)^[t] y) ≤ dist 0 y := by
+    simpa using (hf.iterate t).dist_le_mul 0 y
+  have h2 : dist y ((advance c g w)^[t] y) ≤ ∑ _k ∈ Finset.range t, dist y (advance c g w y) :=
+    dist_le_range_sum_of_dist_le (f := fun k => (advance c g w)^[k] y) t fun _ => by
+      simpa using hf.dist_iterate_succ_le_geometric y _
+  rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, advance, dist_self_sub_right] at h2
+  have h3 := dist_triangle4 ((advance c g w)^[t] 0) ((advance c g w)^[t] y) y 0
+  rw [dist_zero_right, dist_zero_right, dist_comm _ y] at h3
+  rw [dist_zero_left] at h1
+  have hrem : √t * exp (-√t) ≤ 1 := by
+    rw [exp_neg, ← div_eq_mul_inv, div_le_one (exp_pos _)]
+    linarith [add_one_le_exp (√t)]
+  have ht : t * exp (-√t) ≤ √t := by
+    have := mul_le_of_le_one_right hr hrem
+    rwa [← mul_assoc, mul_self_sqrt (Nat.cast_nonneg t)] at this
+  nlinarith [mul_le_mul_of_nonneg_left hshift (Nat.cast_nonneg t : (0:ℝ) ≤ t),
+    mul_le_mul_of_nonneg_left ht hc.le]
 
-theorem radial_progress {d : ℕ} {f : Space d → Space d}
-    (hf : ∀ z y, ‖f z - f y‖ ≤ ‖z-y‖) {v : Space d} {δ : ℝ} (hδ : 0 ≤ δ)
-    (hcone : ∀ z, δ * ‖z - f z‖ ≤ ⟪v, z - f z⟫) (t : ℕ) :
-    (t : ℝ) * (δ * ‖orbit f t - f (orbit f t)‖) ≤ ‖v‖ * ‖orbit f t‖ := by
-  have acc (n : ℕ) :
-      (n : ℝ) * (δ * ‖orbit f n - f (orbit f n)‖) ≤ - ⟪v, orbit f n⟫ := by
-    induction n with
-    | zero => simp [orbit]
-    | succ n ih =>
-      let z := orbit f n
-      have hs := hf z (f z)
-      have hm := mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hs hδ)
-        (Nat.cast_nonneg n : 0 ≤ (n:ℝ))
-      have hd := hcone z
-      rw [inner_sub_right] at hd
-      change (n:ℝ) * (δ * ‖z - f z‖) ≤ - ⟪v,z⟫ at ih
-      rw [Nat.cast_succ]
-      change ((n:ℝ) + 1) * (δ * ‖f z - f (f z)‖) ≤ - ⟪v, f z⟫
-      linarith [mul_le_mul_of_nonneg_left hs hδ]
-  apply (acc t).trans
-  simpa using real_inner_le_norm (-v) (orbit f t)
+theorem coordinate_estimate {η L K s r : ℝ} (hη : 0 < η) (hL : 0 ≤ L) (hr : 0 < r) (hs : s ≤ L*r)
+    (hq : r * logIncrement η s ≤ K) :
+    r * exp s ≤ 2 * exp η / η * K + 2*K/η * exp (L * (2*K/η)) := by
+  have hq0 := step_nonneg hη.le s
+  have hK : 0 ≤ K := (mul_nonneg hr.le hq0).trans hq
+  by_cases hh : logIncrement η s ≤ η/2
+  · have h1 : (η - logIncrement η s) * exp s = exp (logIncrement η s) - 1 := by
+      rw [sub_eq_of_eq_add' (step_spec hη.le s).symm, mul_assoc, ← exp_add, neg_add_cancel,
+        exp_zero, mul_one]
+    have h2 := mul_le_mul_of_nonneg_right (add_one_le_exp (-logIncrement η s))
+      (exp_pos (logIncrement η s)).le
+    rw [← exp_add, neg_add_cancel, exp_zero] at h2
+    have h3 : exp s ≤ 2 * exp η / η * logIncrement η s := by
+      rw [div_mul_eq_mul_div, le_div_iff₀ hη]
+      nlinarith [mul_le_mul_of_nonneg_left
+        (exp_le_exp.2 (show logIncrement η s ≤ η by linarith)) hq0,
+        mul_le_mul_of_nonneg_right (show η/2 ≤ η - logIncrement η s by linarith) (exp_pos s).le]
+    calc r * exp s ≤ 2 * exp η / η * (r * logIncrement η s) := by
+          rw [mul_left_comm]; gcongr
+      _ ≤ 2 * exp η / η * K := by gcongr
+      _ ≤ _ := le_add_of_nonneg_right (by positivity)
+  · have hrB : r ≤ 2*K/η := (le_div_iff₀ hη).2 (by
+      nlinarith [mul_le_mul_of_nonneg_left (le_of_not_ge hh) hr.le])
+    exact (mul_le_mul hrB (exp_le_exp.2 (hs.trans (mul_le_mul_of_nonneg_left hrB hL)))
+      (exp_pos _).le (by positivity)).trans (le_add_of_nonneg_left (by positivity))
 
-theorem orbit_coordinates {M d : ℕ} (c : ℝ) (g : Fin M → ℝ) (w : Fin M → Space d)
-    (t : ℕ) (i : Fin M) :
-    trajectory c g (fun k j => ⟪w k,w j⟫) t i =
-      exp (g i * ⟪w i,orbit (advance c g w) t⟫) := by
+variable (c g w) in
+theorem orbit_coordinates (t : ℕ) (i : Fin M) :
+    trajectory c g (fun k j => ⟪w k,w j⟫) t i = exp (g i * ⟪w i, (advance c g w)^[t] 0⟫) := by
   induction t generalizing i with
-  | zero => simp [trajectory, orbit]
+  | zero => simp [trajectory]
   | succ n ih =>
-    simp only [trajectory, orbit, ih, Real.log_exp, advance, inner_sub_right, shift, avg,
-      inner_sum, real_inner_smul_right, coeff, ← Real.exp_add]
+    simp only [Function.iterate_succ_apply', trajectory, ih, log_exp, advance, shift,
+      inner_sub_right, inner_sum, real_inner_smul_right, coeff, ← exp_add]
     congr 1
     simp_rw [mul_comm (logIncrement _ _ / _)]
     ring
 
-end OMA.LambertProof
-
-
-namespace OMA.LambertProof
-
-open OMA.S_mo_481027 Real Filter Topology
-open scoped RealInnerProductSpace BigOperators
-
-theorem cost_separator {M d : ℕ} (hM : 0 < M) {g a : Fin M → ℝ}
-    (hg : ∀ i, 0 < g i ∧ g i ≤ 1) (ha : ∀ i, 0 ≤ a i) (w : Fin M → Space d)
-    (hw : ∀ i, ‖w i‖ = 1) (hv : ∀ i, 0 < ⟪∑ j, a j • w j,w i⟫) :
-    ∃ e : Space d, ‖e‖ ≤ separatorSize g (fun i j => ⟪w i,w j⟫) ∧
-      (∀ i, 1 ≤ g i * ⟪w i,e⟫) ∧ (∀ i, 1 ≤ ⟪e,w i⟫) := by
-  let admissible : Set ℝ := {s | ∃ u : Fin M → ℝ, (∀ j, 0 ≤ u j) ∧
+theorem total_rate (hM : 0 < M) (hc : 0 < c) {a : Fin M → ℝ} (hg : ∀ i, 0 < g i ∧ g i ≤ 1)
+    (ha : ∀ i, 0 ≤ a i) (hw : ∀ i, ‖w i‖ = 1) (hv : ∀ i, 0 < ⟪∑ j, a j • w j,w i⟫)
+    (t : ℕ) (ht : 0 < t) :
+    ∑ i, |trajectory c g (fun i j => ⟪w i,w j⟫) t i| ≤
+      prefactor c g (fun i j => ⟪w i,w j⟫) / √t := by
+  have hr : 0 < √t := sqrt_pos.2 (by exact_mod_cast ht)
+  set m := fun i => g i * ⟪w i, ∑ j, a j • w j⟫
+  have hm i : 0 < m i := mul_pos (hg i).1 (by simpa [real_inner_comm] using hv i)
+  have hS : 0 ≤ ∑ k, (m k)⁻¹ := Finset.sum_nonneg fun k _ => (inv_pos.2 (hm k)).le
+  set u := fun j => (∑ k, (m k)⁻¹) * a j
+  have hu i : 1 ≤ g i * ∑ j, u j * ⟪w i,w j⟫ := by
+    have : ∑ j, u j * ⟪w i,w j⟫ = (∑ k, (m k)⁻¹) * ⟪w i, ∑ j, a j • w j⟫ := by
+      simp only [u, inner_sum, real_inner_smul_right, Finset.mul_sum (s := Finset.univ), mul_assoc]
+    rw [this, mul_left_comm]
+    calc 1 = (m i)⁻¹ * m i := (inv_mul_cancel₀ (hm i).ne').symm
+      _ ≤ (∑ k, (m k)⁻¹) * m i := mul_le_mul_of_nonneg_right
+        (Finset.single_le_sum (fun k _ => (inv_pos.2 (hm k)).le) (Finset.mem_univ i)) (hm i).le
+  set S : Set ℝ := {s | ∃ u : Fin M → ℝ, (∀ j, 0 ≤ u j) ∧
     (∀ i, 1 ≤ g i * ∑ j, u j * ⟪w i,w j⟫) ∧ ∑ j, u j = s}
-  let m := fun i => g i * ∑ j, a j * ⟪w i,w j⟫
-  have hm (i) : 0 < m i := by
-    apply mul_pos (hg i).1
-    simpa [real_inner_comm (w i) (∑ j, a j • w j), inner_sum, real_inner_smul_right] using hv i
-  obtain ⟨j, _, hj⟩ := Finset.exists_min_image Finset.univ m ⟨⟨0,hM⟩, Finset.mem_univ _⟩
-  let u := fun k => (m j)⁻¹ * a k
-  have hu (i) : 1 ≤ g i * ∑ k, u k * ⟪w i,w k⟫ := by
-    dsimp [u]
-    simp_rw [mul_assoc]
-    rw [← Finset.mul_sum, mul_left_comm, ← div_eq_inv_mul]
-    exact (one_le_div (hm j)).mpr (hj i (Finset.mem_univ _))
-  have hn : admissible.Nonempty := ⟨_,u,fun k => mul_nonneg (inv_nonneg.mpr (hm j).le)
-    (ha k),hu,rfl⟩
-  obtain ⟨_, ⟨b,hb,hsep,rfl⟩,hbound⟩ := exists_lt_of_csInf_lt hn
-    (show sInf admissible < 1 + sInf admissible by linarith)
-  let e := ∑ k, b k • w k
-  have he (i) : 1 ≤ g i * ⟪w i,e⟫ := by
-    simpa [e,inner_sum,real_inner_smul_right] using hsep i
-  refine ⟨e, ?_, he, fun i => ?_⟩
-  · apply (norm_sum_le _ _).trans
-    simpa [separatorSize, admissible, norm_smul,Real.norm_eq_abs,hw,abs_of_nonneg (hb _)] using hbound.le
-  · have hp : 0 ≤ ⟪w i,e⟫ := by
-      by_contra! hn
-      linarith [mul_nonpos_of_nonneg_of_nonpos (hg i).1.le hn.le, he i]
-    rw [real_inner_comm (w i) e]
-    exact (he i).trans (by simpa using mul_le_mul_of_nonneg_right (hg i).2 hp)
-
-theorem comparator_shift {M d : ℕ} (hM : 0 < M) {c : ℝ} (hc : 0 < c)
-    {g : Fin M → ℝ} (hg : ∀ i, 0 < g i ∧ g i ≤ 1)
-    {w : Fin M → Space d} (hw : ∀ i, ‖w i‖ = 1)
-    (e : Space d) (he : ∀ i, 1 ≤ g i * ⟪w i,e⟫) (r : ℝ) (hr : 0 ≤ r) :
-    ‖shift c g w ((-r) • e)‖ ≤ c * exp (-r) := by
-  apply (shift_norm hc (fun i => (hg i).1) hw _).trans
-  have coeff_bound (i) : coeff c (g i) (w i) ((-r) • e) ≤ c * exp (-r) := by
-    have hs : g i * ⟪w i,(-r) • e⟫ ≤ -r := by
-      rw [real_inner_smul_right]
-      nlinarith [mul_nonneg hr (sub_nonneg.mpr (he i))]
-    unfold coeff
-    apply (div_le_iff₀ (hg i).1).mpr
-    apply (step_le_exp (η := c * (g i)^2) (by positivity) _).trans
-    have ht := mul_le_mul_of_nonneg_left (exp_le_exp.mpr hs) (by positivity : 0 ≤ c*(g i)^2)
-    apply ht.trans
-    have hsq := mul_le_mul_of_nonneg_right (hg i).2 (hg i).1.le
-    nlinarith [mul_nonneg (by nlinarith : 0 ≤ g i - (g i)^2) (mul_pos hc (exp_pos (-r))).le]
-  have hMr : (M:ℝ) ≠ 0 := by exact_mod_cast hM.ne'
-  have hsum := Finset.sum_le_sum (s := Finset.univ) (fun i _ => coeff_bound i)
-  simpa [hMr, mul_assoc] using mul_le_mul_of_nonneg_left hsum (by positivity : 0 ≤ (M:ℝ)⁻¹)
-
-theorem orbit_growth {M d : ℕ} (hM : 0 < M) {c : ℝ} (hc : 0 < c)
-    {g : Fin M → ℝ} (hg : ∀ i, 0 < g i ∧ g i ≤ 1)
-    {w : Fin M → Space d} (hw : ∀ i, ‖w i‖ = 1)
-    (e : Space d) (he : ∀ i, 1 ≤ g i * ⟪w i,e⟫) (t : ℕ) :
-    ‖orbit (advance c g w) t‖ ≤ (2 * ‖e‖ + c) * sqrt t := by
-  let r := sqrt (t:ℝ)
-  let y := (-r) • e
-  have hr : 0 ≤ r := sqrt_nonneg _
-  have hsq : r*r = (t:ℝ) := Real.mul_self_sqrt (Nat.cast_nonneg t)
-  have hy : ‖y‖ = r*‖e‖ := by simp [y, norm_smul, Real.norm_eq_abs, abs_of_nonneg hr]
-  have hy' : ‖advance c g w y - y‖ = ‖shift c g w y‖ := by
-    unfold advance
-    rw [sub_right_comm, sub_self, zero_sub, norm_neg]
-  have hbound := orbit_compare (advance_nonexp hM hc (fun i => (hg i).1) hw) y t
-  rw [hy, hy'] at hbound
-  have hshift := comparator_shift hM hc hg hw e he r hr
-  have hrem : r * exp (-r) ≤ 1 := by
-    have h := mul_le_mul_of_nonneg_right (add_one_le_exp r) (exp_pos (-r)).le
-    rw [← exp_add, add_neg_cancel, exp_zero] at h
-    nlinarith [exp_pos (-r)]
-  have ht := mul_le_mul_of_nonneg_left hshift (Nat.cast_nonneg t : 0 ≤ (t:ℝ))
-  change _ ≤ (2*‖e‖+c)*r
-  nlinarith [mul_nonneg (mul_nonneg hc.le hr) (sub_nonneg.mpr hrem),
-    show (t:ℝ)*exp (-r) = (r*r)*exp (-r) by rw [hsq]]
-
-theorem small_increment {M d : ℕ} (hM : 0 < M) {c : ℝ} (hc : 0 < c)
-    {g : Fin M → ℝ} (hg : ∀ i, 0 < g i ∧ g i ≤ 1) {w : Fin M → Space d}
-    (hw : ∀ i, ‖w i‖ = 1) (e : Space d) (he : ∀ i, 1 ≤ ⟪e,w i⟫)
-    (t : ℕ) (i : Fin M) :
-    let z := orbit (advance c g w) t
-    (t:ℝ) * logIncrement (c * (g i)^2) (g i * ⟪w i,z⟫) ≤
-      M * ‖e‖^2 * ‖z‖ := by
-  let f := advance c g w
-  let z := orbit f t
-  let k := fun j => coeff c (g j) (w j) z
-  have hsum (x : Space d) := shift_margin hc (fun j => (hg j).1) e x he
-  have heq (x : Space d) : x - f x = shift c g w x := by dsimp [f, advance]; abel
-  have cone (x : Space d) : 1 * ‖x - f x‖ ≤ ⟪e,x - f x⟫ := by
-    rw [heq, one_mul]
-    exact (shift_norm hc (fun j => (hg j).1) hw x).trans (by simpa using hsum x)
-  have hrad := radial_progress (advance_nonexp hM hc (fun j => (hg j).1) hw)
-    zero_le_one cone t
-  change (t:ℝ) * (1 * ‖z - f z‖) ≤ ‖e‖ * ‖z‖ at hrad
-  rw [heq, one_mul] at hrad
-  have hMr : 0 < (M:ℝ) := by exact_mod_cast hM
-  have hweight : (∑ j, k j) / M ≤ ‖e‖ * ‖shift c g w z‖ := by
-    apply le_trans _ (real_inner_le_norm e _)
-    simpa [div_eq_inv_mul,k] using hsum z
-  have hk : k i ≤ ∑ j, k j := Finset.single_le_sum
-    (fun j _ => coeff_nonneg hc (hg j).1 (w j) z) (Finset.mem_univ i)
-  have hq : logIncrement (c*(g i)^2) (g i * ⟪w i,z⟫) ≤ k i := by
-    have hn := coeff_nonneg hc (hg i).1 (w i) z
-    have eq : logIncrement (c*(g i)^2) (g i * ⟪w i,z⟫) = g i * k i := by
-      dsimp [k,coeff]; field_simp [(hg i).1.ne']
-    rw [eq]
-    simpa [k] using mul_le_mul_of_nonneg_right (hg i).2 hn
-  have hs := (div_le_iff₀ hMr).mp hweight
-  have ht := mul_le_mul_of_nonneg_left (hq.trans (hk.trans hs)) (Nat.cast_nonneg t)
-  have hh := mul_le_mul_of_nonneg_left hrad (mul_nonneg hMr.le (norm_nonneg e))
-  dsimp only
-  change _ ≤ (M:ℝ) * ‖e‖^2 * ‖z‖
-  nlinarith
-
-theorem coordinate_estimate {η L K s r : ℝ} (hη : 0 < η) (hL : 0 ≤ L)
-    (hK : 0 ≤ K) (hr : 0 < r) (hs : s ≤ L*r)
-    (hq : r * logIncrement η s ≤ K) :
-    r * exp s ≤ 2 * exp η / η * K + (2*K/η) * exp (L * (2*K/η)) := by
-  by_cases hh : logIncrement η s ≤ η/2
-  · have h := exp_le_of_step_small hη hh
-    have hm := mul_le_mul_of_nonneg_left h hr.le
-    have hn := mul_le_mul_of_nonneg_left hq (by positivity : 0 ≤ 2 * exp η / η)
-    nlinarith [mul_nonneg (by positivity : 0 ≤ 2*K/η) (exp_pos (L*(2*K/η))).le]
-  · have hrB : r ≤ 2*K/η := (le_div_iff₀ hη).mpr (by
-      nlinarith [mul_nonneg hr.le (sub_nonneg.mpr (le_of_not_ge hh))])
-    have hb := exp_le_exp.mpr (hs.trans (mul_le_mul_of_nonneg_left hrB hL))
-    exact (mul_le_mul hrB hb (exp_pos _).le (by positivity)).trans
-      (le_add_of_nonneg_left (by positivity))
-
-theorem total_rate {M d : ℕ} (hM : 0 < M) {c : ℝ} (hc : 0 < c)
-    {g a : Fin M → ℝ} (hg : ∀ i, 0 < g i ∧ g i ≤ 1) (ha : ∀ i, 0 ≤ a i)
-    (w : Fin M → Space d) (hw : ∀ i, ‖w i‖ = 1)
-    (hv : ∀ i, 0 < ⟪∑ j, a j • w j,w i⟫) (t : ℕ) (ht : 0 < t) :
-    let G := fun i j => ⟪w i,w j⟫
-    ∑ i, |trajectory c g G t i| ≤ prefactor c g G / sqrt t := by
-  let G := fun i j => ⟪w i,w j⟫
-  let R := separatorSize g G
-  let L := 2*R+c
-  let K := (M:ℝ)*R^2*L
-  let z := orbit (advance c g w) t
-  let r := sqrt (t:ℝ)
-  obtain ⟨e,hR,he,hraw⟩ := cost_separator hM hg ha w hw hv
-  change ‖e‖ ≤ R at hR
-  have hR0 : 0 ≤ R := le_trans (norm_nonneg _) hR
-  have hL : 0 ≤ L := by dsimp [L]; positivity
-  have hK : 0 ≤ K := by dsimp [K]; positivity
-  have hr : 0 < r := sqrt_pos.mpr (by exact_mod_cast ht)
-  have hsq : r*r = (t:ℝ) := Real.mul_self_sqrt (Nat.cast_nonneg t)
-  have hz : ‖z‖ ≤ L*r := (orbit_growth hM hc hg hw e he t).trans
-    (mul_le_mul_of_nonneg_right (by dsimp [L]; linarith) hr.le)
-  have hcoord (i : Fin M) :
-      r * |trajectory c g G t i| ≤
-        let η := c * (g i)^2
-        let B := 2*K/η
-        2*exp η / η * K + B * exp (L*B) := by
-    let s := g i * ⟪w i,z⟫
-    let η := c * (g i)^2
-    have hs : s ≤ L*r := by
-      apply le_trans _ hz
-      have hu : ⟪w i,z⟫ ≤ ‖z‖ := by simpa [hw] using real_inner_le_norm (w i) z
-      exact (mul_le_mul_of_nonneg_left hu (hg i).1.le).trans
-        (by simpa using mul_le_mul_of_nonneg_right (hg i).2 (norm_nonneg z))
-    have hq := small_increment hM hc hg hw e hraw t i
-    change (t:ℝ)*logIncrement η s ≤ (M:ℝ)*‖e‖^2*‖z‖ at hq
-    have hm : (M:ℝ)*‖e‖^2 ≤ (M:ℝ)*R^2 := mul_le_mul_of_nonneg_left
-      (pow_le_pow_left₀ (norm_nonneg _) hR 2) (Nat.cast_nonneg _)
-    have hz' := mul_le_mul hm hz (norm_nonneg _) (by positivity)
-    have hqr : r * logIncrement η s ≤ K := by
-      apply le_of_mul_le_mul_left (a := r) _ hr
-      calc
-        r * (r * logIncrement η s) = (t:ℝ)*logIncrement η s := by rw [← mul_assoc,hsq]
-        _ ≤ (M:ℝ)*R^2*(L*r) := hq.trans hz'
-        _ = r*K := by dsimp [K]; ring
-    rw [show trajectory c g G t i = exp s from orbit_coordinates c g w t i,
-      abs_of_pos (exp_pos _)]
-    exact coordinate_estimate (η := η) (mul_pos hc (sq_pos_of_pos (hg i).1)) hL hK hr hs hqr
-  apply (le_div_iff₀ hr).mpr
-  rw [mul_comm, Finset.mul_sum]
-  exact Finset.sum_le_sum fun i _ => hcoord i
-
-end OMA.LambertProof
-
-open OMA.S_mo_481027 OMA.LambertProof Real Filter Topology
-open scoped RealInnerProductSpace BigOperators
+  obtain ⟨_, ⟨b, hb, hsep, rfl⟩, hbound⟩ := exists_lt_of_csInf_lt (s := S)
+    ⟨_, u, fun j => mul_nonneg hS (ha j), hu, rfl⟩ (lt_one_add _)
+  set e := ∑ k, b k • w k
+  have hR : ‖e‖ ≤ separatorSize g (fun i j => ⟪w i,w j⟫) :=
+    (norm_sum_le _ _).trans <| (Finset.sum_congr rfl fun i _ => by
+      rw [norm_smul_of_nonneg (hb i), hw, mul_one]).trans_le hbound.le
+  have he i : 1 ≤ g i * ⟪w i,e⟫ := by simpa [e, inner_sum, real_inner_smul_right] using hsep i
+  have hraw i : 1 ≤ ⟪e,w i⟫ := by
+    have hp : 0 ≤ ⟪w i,e⟫ := (pos_of_mul_pos_right (one_pos.trans_le (he i)) (hg i).1.le).le
+    rw [real_inner_comm]
+    exact (he i).trans (mul_le_of_le_one_left hp (hg i).2)
+  set R := separatorSize g (fun i j => ⟪w i,w j⟫) with hR'
+  have hR0 : 0 ≤ R := (norm_nonneg e).trans hR
+  set z := (advance c g w)^[t] 0 with hz'
+  have hz : ‖z‖ ≤ (2*R+c) * √t := (orbit_growth hM hc hg hw he t).trans (by gcongr)
+  have margin (x : Space d) : (M:ℝ)⁻¹ * ∑ i, coeff c (g i) ⟪w i,x⟫ ≤ ⟪e, shift c g w x⟫ := by
+    rw [shift, real_inner_smul_right, inner_sum]
+    gcongr with j
+    rw [real_inner_smul_right]
+    exact le_mul_of_one_le_right (coeff_nonneg hc (hg j).1 _) (hraw j)
+  have hrad := radial_progress (advance_nonexp hM hc hg hw) (v := e)
+    (fun x => by
+      rw [advance, sub_sub_cancel]
+      exact (shift_norm hc hg hw x).trans (margin x)) t
+  rw [← hz', advance, sub_sub_cancel] at hrad
+  rw [le_div_iff₀ hr, mul_comm, prefactor, Finset.mul_sum]
+  refine Finset.sum_le_sum fun i _ => ?_
+  rw [orbit_coordinates c g w t i, abs_exp, ← hz', ← hR']
+  have hk : coeff c (g i) ⟪w i,z⟫ ≤ M * ⟪e, shift c g w z⟫ := by
+    apply (Finset.single_le_sum (f := fun j => coeff c (g j) ⟪w j,z⟫)
+      (fun j _ => coeff_nonneg hc (hg j).1 _) (Finset.mem_univ i)).trans
+    rw [← inv_mul_le_iff₀ (by positivity)]
+    exact margin z
+  have hq : logIncrement (c * g i^2) (g i * ⟪w i,z⟫) ≤ coeff c (g i) ⟪w i,z⟫ :=
+    le_div_self (step_nonneg (by positivity) _) (hg i).1 (hg i).2
+  have hqk := (hq.trans hk).trans
+    (mul_le_mul_of_nonneg_left (real_inner_le_norm e _) (Nat.cast_nonneg M))
+  refine coordinate_estimate (mul_pos hc (pow_pos (hg i).1 2)) (by positivity) hr ?_ ?_
+  · have hu : ⟪w i,z⟫ ≤ ‖z‖ := by simpa [hw] using real_inner_le_norm (w i) z
+    exact (mul_le_mul_of_nonneg_left hu (hg i).1.le).trans
+      ((mul_le_of_le_one_left (norm_nonneg z) (hg i).2).trans hz)
+  · refine le_of_mul_le_mul_left ?_ hr
+    rw [← mul_assoc, mul_self_sqrt (Nat.cast_nonneg t)]
+    calc (t:ℝ) * _ ≤ M * ‖e‖^2 * ‖z‖ := by
+          nlinarith [mul_le_mul_of_nonneg_left hqk (Nat.cast_nonneg t),
+            mul_le_mul_of_nonneg_left hrad (show 0 ≤ (M:ℝ) * ‖e‖ by positivity)]
+      _ ≤ M * R^2 * ((2*R+c) * √t) := by gcongr
+      _ = _ := by ring
 
 theorem OMA.solution : type_of% @OMA.S_mo_481027.main := by
   intro M d hM c hc g a w hg ha hw hv
-  let G := fun i j => ⟪w i,w j⟫
-  let C := prefactor c g G
-  have hb := total_rate hM hc hg ha w hw hv
+  have hb := total_rate hM hc hg ha hw hv
   refine ⟨fun i => ?_, hb⟩
-  apply squeeze_zero' (g := fun t : ℕ => C / sqrt (t:ℝ))
-  · exact Filter.Eventually.of_forall fun t => (orbit_coordinates c g w t i) ▸ (exp_pos _).le
-  · filter_upwards [eventually_gt_atTop (0:ℕ)] with t ht
-    have hle := Finset.single_le_sum (s := Finset.univ)
-      (f := fun j => |trajectory c g G t j|) (fun j _ => abs_nonneg _) (Finset.mem_univ i)
-    exact (le_abs_self _).trans (hle.trans (hb t ht))
-  · exact tendsto_const_nhds.div_atTop (Real.tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop)
+  apply squeeze_zero' (g := fun t : ℕ => prefactor c g (fun i j => ⟪w i,w j⟫) / √t)
+  · exact .of_forall fun t => (orbit_coordinates c g w t i) ▸ (exp_pos _).le
+  · filter_upwards [eventually_gt_atTop 0] with t ht
+    exact (le_abs_self _).trans ((Finset.single_le_sum (fun _ _ => abs_nonneg _)
+      (Finset.mem_univ i)).trans (hb t ht))
+  · exact tendsto_const_nhds.div_atTop (tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop)
+
+end

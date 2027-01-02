@@ -6,14 +6,15 @@ abbrev C₂ := Multiplicative (Fin 2)
 
 lemma cross_eq_one {A B : Type} [Group A] [Group B]
     (h : (Nat.card A).Coprime (Nat.card B)) (f : A →* B) (x : A) : f x = 1 :=
-  orderOf_eq_one_iff.mp <| Nat.eq_one_of_dvd_coprimes h
-    ((orderOf_map_dvd f x).trans (orderOf_dvd_natCard x)) (orderOf_dvd_natCard (f x))
+  h.symm.pow_left_bijective.1 (by
+    simp [← map_pow, pow_card_eq_one'])
 
 lemma card_aut_prod (G : Type) [Group G] (hg : Nat.card G = 729) :
     Nat.card (MulAut G) = Nat.card (MulAut (G × C₂)) := by
   have hc : Nat.card C₂ = 2 := Nat.card_fin 2
   have cop : (Nat.card G).Coprime (Nat.card C₂) := by rw [hg, hc]; decide
-  have left (e : MulAut (G × C₂)) (x : G) : e (x, 1) = ((e (x, 1)).1, 1) := by
+  let F (e : MulAut (G × C₂)) := (MonoidHom.fst G C₂).comp (e.toMonoidHom.comp (MonoidHom.inl G C₂))
+  have left (e : MulAut (G × C₂)) (x : G) : e (x, 1) = (F e x, 1) := by
     exact Prod.ext rfl (cross_eq_one cop
       ((MonoidHom.snd G C₂).comp (e.toMonoidHom.comp (MonoidHom.inl G C₂))) x)
   have right (e : MulAut (G × C₂)) (b : C₂) : e (1, b) = (1, b) := by
@@ -28,23 +29,16 @@ lemma card_aut_prod (G : Type) [Group G] (hg : Nat.card G = 729) :
   · intro e f h
     apply MulEquiv.ext
     intro x
-    exact congrArg (fun k : MulAut (G × C₂) => (k (x, 1)).1) h
+    exact congrArg (fun k : MulAut (G × C₂) => F k x) h
   · intro e
-    let f := (MonoidHom.fst G C₂).comp (e.toMonoidHom.comp (MonoidHom.inl G C₂))
-    let g : MulAut G :=
-      { f with
-        invFun := fun y => (e.symm (y, 1)).1
-        left_inv := by
-          intro x
-          change (e.symm ((e (x, 1)).1, 1)).1 = x
-          rw [← left e x, e.symm_apply_apply]
-        right_inv := by
-          intro y
-          change (e ((e.symm (y, 1)).1, 1)).1 = y
-          rw [← left e.symm y, e.apply_symm_apply] }
+    letI := Nat.finite_of_card_ne_zero (α := G) (by omega)
+    let g : MulAut G := MulEquiv.ofBijective (F e) (by
+      apply Finite.injective_iff_bijective.1
+      intro x y h
+      exact (Prod.mk.inj (e.injective (by rw [left e x, left e y, h]))).1)
     refine ⟨g, MulEquiv.ext ?_⟩
     rintro ⟨x, b⟩
-    change ((e (x, 1)).1, b) = e (x, b)
+    change (F e x, b) = e (x, b)
     have h := map_mul e (x, 1) (1, b)
     rw [left e x, right e b] at h
     simpa using h.symm

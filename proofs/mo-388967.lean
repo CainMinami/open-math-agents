@@ -1,5 +1,6 @@
 import OMAStatements.S_mo_388967
-import Mathlib
+
+-- Credit: @sashaMSU
 
 open OMA.S_mo_388967
 open Matrix Finset
@@ -21,37 +22,6 @@ lemma rankOneFactor {n : ℕ} (A : Sq n) (h : A.rank = 1) :
   change v j * u.val i = A i j at hij
   simpa [Matrix.vecMulVec, mul_comm] using hij.symm
 
-lemma sum_index {n : ℕ} (A : ℕ → Sq n) (e : Fin n ↪ ℕ) :
-    ∑ i ∈ Finset.univ.map e, A i = ∑ j : Fin n, A (e j) := by
-  rw [Finset.sum_map]
-
-lemma sum_factor {n : ℕ} (u v : ℕ → Fin n → ℂ) (e : Fin n ↪ ℕ) :
-    ∑ q : Fin n, Matrix.vecMulVec (u (e q)) (v (e q)) =
-      (Matrix.of fun i q => u (e q) i) * (Matrix.of fun q j => v (e q) j) := by
-  ext i j
-  simp [Matrix.mul_apply, Matrix.vecMulVec, Matrix.sum_apply]
-
-lemma families {n : ℕ} (A : ℕ → Sq n) (hA : Admissible n A) :
-    ∃ u v : ℕ → Fin n → ℂ,
-      (∀ q, A q = Matrix.vecMulVec (u q) (v q)) ∧
-      (∀ e : Fin n ↪ ℕ, LinearIndependent ℂ (u ∘ e)) ∧
-      (∀ e : Fin n ↪ ℕ, LinearIndependent ℂ (v ∘ e)) := by
-  classical
-  choose u v h using fun i => rankOneFactor (A i) (hA.1 i)
-  refine ⟨u, v, h, ?_, ?_⟩
-  · intro e
-    have hdet := hA.2 (Finset.univ.map e) (by simp)
-    simp_rw [sum_index, h, sum_factor, Matrix.det_mul, isUnit_iff_ne_zero] at hdet
-    exact Matrix.linearIndependent_cols_of_det_ne_zero (fun hz => hdet (by
-      have hz' : (Matrix.of fun i q => u (e q) i).det = 0 := hz
-      rw [hz', zero_mul]))
-  · intro e
-    have hdet := hA.2 (Finset.univ.map e) (by simp)
-    simp_rw [sum_index, h, sum_factor, Matrix.det_mul, isUnit_iff_ne_zero] at hdet
-    exact Matrix.linearIndependent_rows_of_det_ne_zero (fun hz => hdet (by
-      have hz' : (Matrix.of fun q j => v (e q) j).det = 0 := hz
-      rw [hz', mul_zero]))
-
 noncomputable def model (n : ℕ) (q : ℕ) : Sq n :=
   Matrix.vecMulVec (fun i => (q : ℂ) ^ i.val) (fun i => (q : ℂ) ^ i.val)
 
@@ -72,31 +42,17 @@ lemma model_admissible (n : ℕ) (hn : 0 < n) : Admissible n (model n) := by
       intro h
       exact hne (congrArg Subtype.val h)⟩
   · intro s hs
-    let b : Fin n ≃ s := (Finset.equivFinOfCardEq hs).symm
-    let e : Fin n ↪ ℕ := b.toEmbedding.trans (Function.Embedding.subtype _)
-    have he : Finset.univ.map e = s := by
-      ext q
-      simp only [Finset.mem_map, Finset.mem_univ, true_and]
-      constructor
-      · rintro ⟨i, rfl⟩
-        exact (b i).property
-      · intro hq
-        exact ⟨b.symm ⟨q, hq⟩, by simp [e]⟩
-    have hcast : Function.Injective (fun i : Fin n => (e i : ℂ)) := by
-      intro i j hij
-      apply e.injective
-      exact Nat.cast_injective (R := ℂ) hij
-    have hdet := Matrix.det_vandermonde_ne_zero_iff.mpr hcast
-    rw [← he, sum_index]
-    unfold model
-    rw [sum_factor (fun q i => (q : ℂ) ^ i.val) (fun q i => (q : ℂ) ^ i.val),
-      Matrix.det_mul]
-    have hprod₁ : (Matrix.of fun (i q : Fin n) => (e q : ℂ) ^ (i : ℕ)) =
-        (Matrix.vandermonde fun q => (e q : ℂ))ᵀ := rfl
-    have hprod₂ : (Matrix.of fun (q j : Fin n) => (e q : ℂ) ^ (j : ℕ)) =
-        Matrix.vandermonde (fun q => (e q : ℂ)) := rfl
-    rw [hprod₁, hprod₂, Matrix.det_transpose]
-    exact (isUnit_iff_ne_zero.mpr hdet).mul (isUnit_iff_ne_zero.mpr hdet)
+    let e := (equivFinOfCardEq hs).symm
+    let x := fun i : Fin n => ((e i).val : ℂ)
+    have h : Function.Injective x := fun _ _ he =>
+      e.injective (Subtype.ext (Nat.cast_injective (R := ℂ) he))
+    have hu := isUnit_iff_ne_zero.mpr (Matrix.det_vandermonde_ne_zero_iff.mpr h)
+    have eq : ∑ i ∈ s, model n i = (vandermonde x)ᵀ * vandermonde x := by
+      rw [← sum_coe_sort, ← Equiv.sum_comp e]
+      ext i j
+      simp [model, Matrix.sum_apply, vecMulVec, Matrix.mul_apply, vandermonde_apply, x]
+    rw [eq, det_mul, det_transpose]
+    exact hu.mul hu
 
 lemma model_finrank_le (n : ℕ) (hn : 0 < n) :
     Module.finrank ℂ (Submodule.span ℂ (Set.range (model n))) ≤ 2 * n - 1 := by
@@ -137,93 +93,61 @@ lemma project_outer {n : ℕ} (f : (Fin n → ℂ) →ₗ[ℂ] ℂ) (u v : Fin n
   rw [hcol, map_smul]
   exact mul_comm _ _
 
-lemma dimension_lower (m : ℕ) (A : ℕ → Sq (m + 1)) (hA : Admissible (m + 1) A) :
-    2 * (m + 1) - 1 ≤ Module.finrank ℂ (Submodule.span ℂ (Set.range A)) := by
-  classical
-  obtain ⟨u, v, hAeval, hu, hv⟩ := families A hA
-  let e : Fin (m + 1) ↪ ℕ := ⟨Fin.val, Fin.val_injective⟩
-  let e' : Fin (m + 1) ↪ ℕ := ⟨fun i => m + i.val, by
-    intro i j h
-    exact Fin.ext (Nat.add_left_cancel h)⟩
-  have hdim : Fintype.card (Fin (m + 1)) = Module.finrank ℂ (Fin (m + 1) → ℂ) := by simp
-  let U := basisOfLinearIndependentOfCardEqFinrank (hu e) hdim
-  have hU (i : Fin (m + 1)) : U i = u i.val := by
-    simp [U, e]
-  let L := U.coord (Fin.last m)
-  have hLleft (i : Fin m) : L (u i.val) = 0 := by
-    have hi : U i.castSucc = u i.val := hU i.castSucc
-    rw [← hi]
-    simp [L, Module.Basis.coord_apply, Fin.castSucc_ne_last, eq_comm]
-  have hLright (q : ℕ) (hq : m ≤ q) : L (u q) ≠ 0 := by
-    intro hz
-    let w : Fin (m + 1) ↪ ℕ :=
-      ⟨fun i => if i.val = m then q else i.val, by
-        intro i j hij
-        have hi := i.isLt
-        have hj := j.isLt
-        apply Fin.ext
-        dsimp at hij
-        split at hij <;> split at hij <;> omega⟩
-    let W := basisOfLinearIndependentOfCardEqFinrank (hu w) hdim
-    have hzero : L = 0 := by
-      apply W.ext
-      intro i
-      have hw : W i = u (w i) := by simp [W]
-      rw [hw]
-      change L (u (if i.val = m then q else i.val)) = 0
-      split
-      · exact hz
-      · rename_i h
-        exact hLleft ⟨i.val, by have := i.isLt; omega⟩
-    have hone : L (u m) = 1 := by
-      have hl : U (Fin.last m) = u m := hU (Fin.last m)
-      rw [← hl]
-      simp [L, Module.Basis.coord_apply]
-    rw [hzero] at hone
-    norm_num at hone
-  let index : Fin m ⊕ Fin (m + 1) → ℕ := Sum.elim Fin.val e'
-  have hLI : LinearIndependent ℂ (A ∘ index) := by
-    rw [Fintype.linearIndependent_iff]
-    intro c hc
-    have hp := congrArg (project L) hc
-    simp only [Fintype.sum_sum_type, map_add, map_sum, map_smul, map_zero, Function.comp_apply,
-      index, Sum.elim_inl, Sum.elim_inr, hAeval, project_outer, hLleft, zero_smul, smul_zero,
-      Finset.sum_const_zero, zero_add, smul_smul] at hp
-    have hr (i : Fin (m + 1)) : c (Sum.inr i) = 0 := by
-      have hz := (Fintype.linearIndependent_iff.mp (hv e')
-        (fun q => c (Sum.inr q) * L (u (e' q))) hp i)
-      exact (mul_eq_zero.mp hz).resolve_right (hLright (e' i) (by change m ≤ m + i.val; omega))
-    have hc' : ∑ i : Fin m, c (Sum.inl i) • A i.val = 0 := by
-      simpa [Fintype.sum_sum_type, Function.comp_apply, index, hr] using hc
-    intro i
-    cases i with
-    | inr i => exact hr i
-    | inl i =>
-      have hcj := congrArg (project (U.coord i.castSucc)) hc'
-      have hcoord (j : Fin m) :
-          U.coord i.castSucc (u j.val) = if j = i then 1 else 0 := by
-        have hj : U j.castSucc = u j.val := hU j.castSucc
-        rw [← hj, Module.Basis.coord_apply, Module.Basis.repr_self]
-        simp [Finsupp.single_apply, eq_comm]
-      simp only [map_sum, map_smul, map_zero, hAeval, project_outer, hcoord, smul_smul] at hcj
-      have hh : c (Sum.inl i) • v i.val = 0 := by
-        rw [Finset.sum_eq_single i] at hcj
-        · simpa using hcj
-        · intro j _ hj
-          simp [hj]
-        · simp
-      exact (smul_eq_zero.mp hh).resolve_right ((hv e).ne_zero i.castSucc)
-  have hspan : Submodule.span ℂ (Set.range (A ∘ index)) ≤ Submodule.span ℂ (Set.range A) :=
-    Submodule.span_mono (by rintro _ ⟨i, rfl⟩; exact ⟨index i, rfl⟩)
-  have hd := (Submodule.finrank_mono hspan)
-  rw [finrank_span_eq_card hLI, Fintype.card_sum, Fintype.card_fin, Fintype.card_fin] at hd
-  omega
-
+-- Kill n-1 terms avoiding an arbitrary pivot. The n surviving right
+-- factors are independent, so the coefficient at the pivot must vanish.
 lemma lower (n : ℕ) (hn : 0 < n) (A : ℕ → Sq n) (hA : Admissible n A) :
     2 * n - 1 ≤ Module.finrank ℂ (Submodule.span ℂ (Set.range A)) := by
-  cases n with
-  | zero => omega
-  | succ m => exact dimension_lower m A hA
+  classical
+  choose u v huv using fun i => rankOneFactor (A i) (hA.1 i)
+  have bases (s : Finset ℕ) (hs : s.card = n) :
+      LinearIndepOn ℂ u s ∧ LinearIndepOn ℂ v s := by
+    let e := (equivFinOfCardEq hs).symm
+    let U : Sq n := Matrix.of fun i j => u (e j) i
+    let V : Sq n := Matrix.of fun i j => v (e i) j
+    have eq : ∑ i ∈ s, A i = U * V := by
+      rw [← sum_coe_sort, ← Equiv.sum_comp e]
+      simp_rw [huv]
+      ext i j
+      simp [U, V, Matrix.mul_apply, Matrix.vecMulVec, Matrix.sum_apply]
+    have h := hA.2 s hs
+    rw [eq, det_mul, isUnit_iff_ne_zero] at h
+    exact ⟨(linearIndependent_equiv e).mp (Matrix.linearIndependent_cols_of_det_ne_zero
+      (show U.det ≠ 0 from left_ne_zero_of_mul h)),
+      (linearIndependent_equiv e).mp (Matrix.linearIndependent_rows_of_det_ne_zero
+      (show V.det ≠ 0 from right_ne_zero_of_mul h))⟩
+  let s := range (2*n-1)
+  have hs : s.card = 2*n-1 := card_range _
+  have li : LinearIndepOn ℂ A s := by
+    refine linearIndepOn_finset_iff.mpr ?_
+    intro c hc i hi
+    obtain ⟨t,ht,ct⟩ := exists_subset_card_eq
+      (show n-1 ≤ (s.erase i).card by rw [card_erase_of_mem hi]; omega)
+    have ni := notMem_mono ht (notMem_erase i s)
+    have sub := ht.trans (erase_subset i s)
+    have left := (bases (insert i t) (by rw [card_insert_of_notMem ni]; omega)).1
+    have right := (bases (s \ t) (by rw [card_sdiff_of_subset sub]; omega)).2
+    obtain ⟨f,fi,hf⟩ := Submodule.exists_dual_map_eq_bot_of_notMem
+      (left.notMem_span (show i ∈ (↑(insert i t) : Set ℕ) from mem_insert_self _ _)) inferInstance
+    have hp := congrArg (project f) hc
+    simp only [map_sum, map_smul, map_zero, huv, project_outer, smul_smul] at hp
+    have hz : ∑ j ∈ s \ t, (c j * f (u j)) • v j = 0 := by
+      refine Eq.trans (sum_subset sdiff_subset ?_) hp
+      intro j hj h
+      have jt : j ∈ t := Classical.byContradiction fun nt => h (mem_sdiff.mpr ⟨hj,nt⟩)
+      have z : f (u j) = 0 := by
+        apply Submodule.mem_bot ℂ |>.mp
+        rw [← hf]
+        exact Submodule.mem_map_of_mem (Submodule.subset_span
+          ⟨j, ⟨mem_insert_of_mem jt, (mem_erase.mp (ht jt)).1⟩, rfl⟩)
+      simp [z]
+    exact (mul_eq_zero.mp (linearIndepOn_finset_iff.mp right _ hz i
+      (mem_sdiff.mpr ⟨hi,ni⟩))).resolve_right fi
+  have b : Submodule.span ℂ (Set.range (fun i : s => A i)) ≤ Submodule.span ℂ (Set.range A) :=
+    Submodule.span_mono (by rintro _ ⟨i,rfl⟩; exact ⟨i,rfl⟩)
+  have h := Submodule.finrank_mono b
+  rw [finrank_span_eq_card (show LinearIndependent ℂ (fun i : s => A i) from li),
+    Fintype.card_coe, hs] at h
+  exact h
 
 end MinimalSpan
 
@@ -235,3 +159,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_388967.main := by
       le_antisymm (model_finrank_le n hn) (lower n hn _ (model_admissible n hn))⟩
   · rintro d ⟨A, ha, rfl⟩
     exact lower n hn A ha
+

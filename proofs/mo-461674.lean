@@ -1,10 +1,15 @@
 import OMAStatements.S_mo_461674
 
+/-! The maximum of the two integrated quantiles yields the lower bound.
+Compare puts at the last point below the strike, using prefix domination
+there and nonnegativity on the rest of the interval. The complementary
+selection has the minimum prefix integral and gives the upper bound. -/
+
 namespace OMA.S_mo_461674
 open MeasureTheory Set Filter
 open scoped Topology Interval
 
-lemma Q9 {f g : ℝ → ℝ} {a b : ℝ} (hf : AbsolutelyContinuousOnInterval f a b)
+lemma maxAC {f g : ℝ → ℝ} {a b : ℝ} (hf : AbsolutelyContinuousOnInterval f a b)
     (hg : AbsolutelyContinuousOnInterval g a b) :
     AbsolutelyContinuousOnInterval (fun x => max (f x) (g x)) a b := by
   apply squeeze_zero (fun E => ?_) (fun E => ?_) (by simpa using Tendsto.add hf hg)
@@ -18,7 +23,7 @@ lemma Q9 {f g : ℝ → ℝ} {a b : ℝ} (hf : AbsolutelyContinuousOnInterval f 
     simp only [NNReal.coe_one,one_mul,Prod.dist_eq] at h
     exact h.trans (max_le (le_add_of_nonneg_right dist_nonneg) (le_add_of_nonneg_left dist_nonneg))
 
-lemma Q2 (f : ℝ → ℝ) (hf : IntervalIntegrable f volume 0 1)
+lemma supportingLine (f : ℝ → ℝ) (hf : IntervalIntegrable f volume 0 1)
     (hm : MonotoneOn f (Ioo 0 1)) {x y : ℝ} (hx : x ∈ Ioo 0 1) (hy : y ∈ Ioo 0 1) :
     (∫ t in (0:ℝ)..x, f t) + (y-x)*f x ≤ ∫ t in (0:ℝ)..y, f t := by
   have hsub {a b : ℝ} (ha : a ∈ Icc 0 1) (hb : b ∈ Icc 0 1) :
@@ -39,14 +44,14 @@ lemma Q2 (f : ℝ → ℝ) (hf : IntervalIntegrable f volume 0 1)
     simp only [intervalIntegral.integral_const,smul_eq_mul] at h
     linarith
 
-lemma Q4 {f H : ℝ → ℝ} {x d : ℝ} (hx : H x=f x)
+lemma tangent {f H : ℝ → ℝ} {x d : ℝ} (hx : H x=f x)
     (h : ∀ y, f y ≤ H y) (hf : HasDerivAt f d x) (hH : DifferentiableAt ℝ H x) :
     deriv H x=d := by
   have hmin : IsLocalMin (fun y => H y-f y) x :=
     Eventually.of_forall fun y => by change H x-f x ≤ H y-f y;rw [hx,sub_self]; exact sub_nonneg.mpr (h y)
   exact sub_eq_zero.mp (hmin.hasDerivAt_eq_zero (hH.hasDerivAt.sub hf))
 
-lemma Q8 (f g : ℝ → ℝ) (hf : IntervalIntegrable f volume 0 1)
+lemma lowerQuantile (f g : ℝ → ℝ) (hf : IntervalIntegrable f volume 0 1)
     (hg : IntervalIntegrable g volume 0 1) (mf : MonotoneOn f (Ioo 0 1))
     (mg : MonotoneOn g (Ioo 0 1)) :
     ∃ l : ℝ → ℝ, MonotoneOn l (Ioo 0 1) ∧ IntervalIntegrable l volume 0 1 ∧
@@ -57,24 +62,24 @@ lemma Q8 (f g : ℝ → ℝ) (hf : IntervalIntegrable f volume 0 1)
   let H (x : ℝ) := max (F x) (G x)
   let l (x : ℝ) := if G x ≤ F x then f x else g x
   have hH : AbsolutelyContinuousOnInterval H 0 1 :=
-    Q9 (hf.absolutelyContinuousOnInterval_intervalIntegral (by simp))
+    maxAC (hf.absolutelyContinuousOnInterval_intervalIntegral (by simp))
       (hg.absolutelyContinuousOnInterval_intervalIntegral (by simp))
   have hs {x y : ℝ} (hx : x ∈ Ioo 0 1) (hy : y ∈ Ioo 0 1) : H x+(y-x)*l x ≤ H y := by
     by_cases h : G x ≤ F x
     · simp only [l,if_pos h,H,max_eq_left h]
-      exact (Q2 f hf mf hx hy).trans (le_max_left ..)
+      exact (supportingLine f hf mf hx hy).trans (le_max_left ..)
     · simp only [l,if_neg h,H,max_eq_right (le_of_not_ge h)]
-      exact (Q2 g hg mg hx hy).trans (le_max_right ..)
+      exact (supportingLine g hg mg hx hy).trans (le_max_right ..)
   have he : ∀ᵐ x : ℝ, x ∈ uIcc (0:ℝ) 1 → deriv H x=l x := by
     filter_upwards [hH.ae_differentiableAt,hf.ae_hasDerivAt_integral,hg.ae_hasDerivAt_integral]
       with x hdiff df dg
     intro hx
     by_cases h : G x ≤ F x
     · rw [show l x=f x from if_pos h]
-      exact Q4 (max_eq_left h) (fun y => le_max_left (F y) (G y))
+      exact tangent (max_eq_left h) (fun y => le_max_left (F y) (G y))
         (df hx 0 (by simp)) (hdiff hx)
     · rw [show l x=g x from if_neg h]
-      exact Q4 (max_eq_right (le_of_not_ge h)) (fun y => le_max_right (F y) (G y))
+      exact tangent (max_eq_right (le_of_not_ge h)) (fun y => le_max_right (F y) (G y))
         (dg hx 0 (by simp)) (hdiff hx)
   refine ⟨l,?_,?_,?_,?_⟩
   · intro x hx y hy hxy
@@ -101,36 +106,22 @@ namespace OMA.S_mo_461674
 open Set MeasureTheory
 open scoped Interval
 
-lemma Q0 {f : ℝ → ℝ} (h : IntervalIntegrable f volume 0 1)
+lemma restrictInterval {f : ℝ → ℝ} (h : IntervalIntegrable f volume 0 1)
     {a b : ℝ} (ha : 0 ≤ a) (hab : a≤b) (hb : b≤1) : IntervalIntegrable f volume a b := by
   apply h.mono_set
   rw [uIcc_of_le hab,uIcc_of_le zero_le_one]
   exact Icc_subset_Icc ha hb
 
-lemma Q1 {f : ℝ → ℝ} {a b : ℝ} (h : IntervalIntegrable f volume a b) (c : ℝ) :
+lemma putIntegrable {f : ℝ → ℝ} {a b : ℝ} (h : IntervalIntegrable f volume a b) (c : ℝ) :
     IntervalIntegrable (fun x => max (c-f x) 0) volume a b := by
   have hc : IntervalIntegrable (fun _ : ℝ => c) volume a b := intervalIntegrable_const
   exact ⟨(hc.sub h).1.pos_part,(hc.sub h).2.pos_part⟩
 
-lemma Q6 {f : ℝ → ℝ} (hf : IntervalIntegrable f volume 0 1)
-    (c : ℝ) {t : ℝ} (ht : t∈Icc (0:ℝ) 1) :
-    t*c - (∫ x in (0:ℝ)..t, f x) ≤ (∫ x in (0:ℝ)..1, max (c-f x) 0) := by
-  have h0 := Q0 hf (a:=0) le_rfl ht.1 ht.2
-  have h1 := Q0 hf ht.1 ht.2 (b:=1) le_rfl
-  have hc : IntervalIntegrable (fun _ : ℝ => c) volume 0 t := intervalIntegrable_const
-  have h := intervalIntegral.integral_mono_on ht.1 (hc.sub h0) (Q1 h0 c)
-    (fun x _ => le_max_left (c-f x) 0)
-  change (∫ x in (0:ℝ)..t, c-f x) ≤ _ at h
-  rw [intervalIntegral.integral_sub hc h0,intervalIntegral.integral_const] at h
-  simp only [sub_zero,smul_eq_mul] at h
-  have hp := intervalIntegral.integral_nonneg_of_forall (μ:=volume) ht.2 (fun x => le_max_right (c-f x) 0)
-  have hs := intervalIntegral.integral_add_adjacent_intervals (Q1 h0 c) (Q1 h1 c)
-  linarith
-
-lemma Q7 {f : ℝ → ℝ} (hf : IntervalIntegrable f volume 0 1)
-    (mf : MonotoneOn f (Ioo 0 1)) (c : ℝ) :
-    ∃ t ∈ Icc (0:ℝ) 1, (∫ x in (0:ℝ)..1, max (c-f x) 0) =
-      t*c - (∫ x in (0:ℝ)..t, f x) := by
+open intervalIntegral in
+lemma comparePut {f g : ℝ → ℝ} (hf : IntervalIntegrable f volume 0 1)
+    (hg : IntervalIntegrable g volume 0 1) (mf : MonotoneOn f (Ioo 0 1))
+    (hp : ∀ t ∈ Icc (0:ℝ) 1, (∫ x in (0:ℝ)..t, g x) ≤ (∫ x in (0:ℝ)..t, f x))
+    (c : ℝ) : (∫ x in (0:ℝ)..1, max (c-f x) 0) ≤ (∫ x in (0:ℝ)..1, max (c-g x) 0) := by
   let S := insert (0:ℝ) {x | x∈Ioo (0:ℝ) 1 ∧ f x≤c}
   have h0S : (0:ℝ)∈S := mem_insert _ _
   have hb : ∀ x∈S, x ≤ 1 := by
@@ -150,25 +141,20 @@ lemma Q7 {f : ℝ → ℝ} (hf : IntervalIntegrable f volume 0 1)
     by_contra! hh
     have hxS : x∈S := Or.inr ⟨⟨ht0.trans_lt hx.1,hx.2⟩,hh.le⟩
     exact (le_csSup ⟨1,hb⟩ hxS).not_gt hx.1
-  have h0 := Q0 hf (a:=0) le_rfl ht0 ht1
-  have h1 := Q0 hf ht0 ht1 (b:=1) le_rfl
+  have h0 := restrictInterval hf (a:=0) le_rfl ht0 ht1
+  have h1 := restrictInterval hf ht0 ht1 (b:=1) le_rfl
+  have g0 := restrictInterval hg (a:=0) le_rfl ht0 ht1
   have hc : IntervalIntegrable (fun _ : ℝ => c) volume 0 t := intervalIntegrable_const
-  refine ⟨t,⟨ht0,ht1⟩,?_⟩
-  rw [← intervalIntegral.integral_add_adjacent_intervals (Q1 h0 c) (Q1 h1 c)]
-  rw [intervalIntegral.integral_congr_Ioo_of_le ht0 (g:=fun x => c-f x)
-    (fun x hx => max_eq_left (sub_nonneg.mpr (hl x hx)))]
-  rw [intervalIntegral.integral_congr_Ioo_of_le ht1 (g:=fun _ => 0)
-    (fun x hx => max_eq_right (sub_nonpos.mpr (hr x hx)))]
-  rw [intervalIntegral.integral_sub hc h0]
-  simp
-
-lemma Q3 {f g : ℝ → ℝ} (hf : IntervalIntegrable f volume 0 1)
-    (hg : IntervalIntegrable g volume 0 1) (mf : MonotoneOn f (Ioo 0 1))
-    (hp : ∀ t ∈ Icc (0:ℝ) 1, (∫ x in (0:ℝ)..t, g x) ≤ (∫ x in (0:ℝ)..t, f x))
-    (c : ℝ) : (∫ x in (0:ℝ)..1, max (c-f x) 0) ≤ (∫ x in (0:ℝ)..1, max (c-g x) 0) := by
-  obtain ⟨t,ht,he⟩ := Q7 hf mf c
-  rw [he]
-  exact (sub_le_sub_left (hp t ht) _).trans (Q6 hg c ht)
+  rw [← integral_add_adjacent_intervals (putIntegrable h0 c) (putIntegrable h1 c),
+    integral_congr_Ioo_of_le ht0 (g:=fun x => c-f x)
+      (fun x hx => max_eq_left (sub_nonneg.mpr (hl x hx))),
+    integral_congr_Ioo_of_le ht1 (g:=fun _ => 0)
+      (fun x hx => max_eq_right (sub_nonpos.mpr (hr x hx))),
+    intervalIntegral.integral_const, smul_zero,add_zero,intervalIntegral.integral_sub hc h0]
+  refine (sub_le_sub_left (hp t ⟨ht0,ht1⟩) _).trans ?_
+  rw [← intervalIntegral.integral_sub hc g0]
+  exact (integral_mono_on ht0 (hc.sub g0) (putIntegrable g0 c) (fun _ _ => le_max_left ..)).trans
+    (integral_mono_interval le_rfl ht0 ht1 (Filter.Eventually.of_forall fun _ => le_max_right ..) (putIntegrable hg c))
 
 end OMA.S_mo_461674
 
@@ -176,7 +162,7 @@ namespace OMA.S_mo_461674
 open Set MeasureTheory
 open scoped Interval
 
-lemma Q5 {p : ℝ} {f g z : ℝ → ℝ} (hf : Moment p f) (hg : Moment p g)
+lemma selectionMoment {p : ℝ} {f g z : ℝ → ℝ} (hf : Moment p f) (hg : Moment p g)
     (hz : IntervalIntegrable z volume 0 1) (h : ∀ x, z x=f x ∨ z x=g x) : Moment p z := by
   refine ⟨hz,(hf.2.add hg.2).mono_fun' ?_ ?_⟩
   · exact (hz.aestronglyMeasurable_restrict_uIoc.aemeasurable.abs.pow_const p).aestronglyMeasurable
@@ -193,7 +179,7 @@ lemma brackets (p : ℝ) (f g : ℝ → ℝ) (mf : MonotoneOn f (Ioo 0 1))
     (hmean : (∫ t in (0:ℝ)..1, f t) = (∫ t in (0:ℝ)..1, g t)) :
     ∃ l r : ℝ → ℝ, Moment p l ∧ Moment p r ∧ below l f ∧ below l g ∧ below f r ∧ below g r ∧
       (∫ t in (0:ℝ)..1, |l t-r t|^p) = (∫ t in (0:ℝ)..1, |f t-g t|^p) := by
-  obtain ⟨l,ml,hl,hs,hprefix⟩ := Q8 f g hf.1 hg.1 mf mg
+  obtain ⟨l,ml,hl,hs,hprefix⟩ := lowerQuantile f g hf.1 hg.1 mf mg
   let r (x : ℝ) := f x + g x - l x
   have hr : IntervalIntegrable r volume 0 1 := (hf.1.add hg.1).sub hl
   have hrs (x : ℝ) : r x=f x ∨ r x=g x := by
@@ -204,21 +190,19 @@ lemma brackets (p : ℝ) (f g : ℝ → ℝ) (mf : MonotoneOn f (Ioo 0 1))
   rw [hmean,max_self] at hlow
   have v0 (t : ℝ) (ht : t ∈ Icc 0 1) :
       (∫ x in (0:ℝ)..t, r x) = min (∫ x in (0:ℝ)..t, f x) (∫ x in (0:ℝ)..t, g x) := by
-    have hft := Q0 hf.1 (a:=0) le_rfl ht.1 ht.2
-    have hgt := Q0 hg.1 (a:=0) le_rfl ht.1 ht.2
-    have hlt := Q0 hl (a:=0) le_rfl ht.1 ht.2
+    have hft := restrictInterval hf.1 (a:=0) le_rfl ht.1 ht.2
+    have hgt := restrictInterval hg.1 (a:=0) le_rfl ht.1 ht.2
+    have hlt := restrictInterval hl (a:=0) le_rfl ht.1 ht.2
     rw [show (∫ x in (0:ℝ)..t, r x) = _ from intervalIntegral.integral_sub (hft.add hgt) hlt,
       intervalIntegral.integral_add hft hgt,hprefix t ht]
-    rcases le_total (∫ x in (0:ℝ)..t, f x) (∫ x in (0:ℝ)..t, g x) with h|h
-    · simp [max_eq_right h,min_eq_left h]
-    · simp [max_eq_left h,min_eq_right h]
+    exact sub_eq_of_eq_add (min_add_max _ _).symm
   have hup := v0 1 (show (1:ℝ) ∈ Icc 0 1 by simp)
   rw [hmean,min_self] at hup
-  refine ⟨l,r,Q5 hf hg hl hs,Q5 hf hg hr hrs,
-    ⟨hlow.trans hmean.symm,Q3 hl hf.1 ml (fun t ht => (hprefix t ht) ▸ le_max_left _ _)⟩,
-    ⟨hlow,Q3 hl hg.1 ml (fun t ht => (hprefix t ht) ▸ le_max_right _ _)⟩,
-    ⟨hmean.trans hup.symm,Q3 hf.1 hr mf (fun t ht => (v0 t ht) ▸ min_le_left _ _)⟩,
-    ⟨hup.symm,Q3 hg.1 hr mg (fun t ht => (v0 t ht) ▸ min_le_right _ _)⟩,?_⟩
+  refine ⟨l,r,selectionMoment hf hg hl hs,selectionMoment hf hg hr hrs,
+    ⟨hlow.trans hmean.symm,comparePut hl hf.1 ml (fun t ht => (hprefix t ht) ▸ le_max_left _ _)⟩,
+    ⟨hlow,comparePut hl hg.1 ml (fun t ht => (hprefix t ht) ▸ le_max_right _ _)⟩,
+    ⟨hmean.trans hup.symm,comparePut hf.1 hr mf (fun t ht => (v0 t ht) ▸ min_le_left _ _)⟩,
+    ⟨hup.symm,comparePut hg.1 hr mg (fun t ht => (v0 t ht) ▸ min_le_right _ _)⟩,?_⟩
   apply intervalIntegral.integral_congr
   intro x _
   rcases hs x with h|h
@@ -230,3 +214,4 @@ end OMA.S_mo_461674
 theorem OMA.solution : type_of% @OMA.S_mo_461674.main := by
   intro p _ f g
   exact OMA.S_mo_461674.brackets p f g
+

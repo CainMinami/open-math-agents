@@ -29,20 +29,12 @@ private lemma two_pow_le_P_succ (n : ℕ) : (2 : ℝ) ^ n ≤ P (n + 1) := by
     have : (2 : ℝ) ^ 2 ≤ 2 ^ (n + 2) := pow_le_pow_right₀ (by norm_num) (by omega)
     exact mul_le_mul ih (by linarith) (by norm_num) (P_pos _).le
 
-private lemma norm_term_le {z : ℝ} (hz : |z| ≤ 1) (n : ℕ) :
-    ‖z ^ (n + 1) / P (n + 1)‖ ≤ |z| * (1 / 2 : ℝ) ^ n := by
-  rw [Real.norm_eq_abs, abs_div, abs_pow, abs_of_pos (P_pos _), pow_succ',
-    div_le_iff₀ (P_pos _)]
-  have h1 : |z| ^ n ≤ 1 := pow_le_one₀ (abs_nonneg _) hz
-  have h2 : (1 / 2 : ℝ) ^ n * 2 ^ n = 1 := by rw [← mul_pow]; norm_num
-  calc |z| * |z| ^ n ≤ |z| * 1 := mul_le_mul_of_nonneg_left h1 (abs_nonneg _)
-    _ = |z| * (1 / 2 : ℝ) ^ n * 2 ^ n := by rw [mul_assoc, h2]
-    _ ≤ |z| * (1 / 2 : ℝ) ^ n * P (n + 1) :=
-        mul_le_mul_of_nonneg_left (two_pow_le_P_succ n) (by positivity)
-
-private lemma summable_F {z : ℝ} (hz : |z| ≤ 1) : Summable (fun n : ℕ => z ^ n / P n) :=
-  (summable_nat_add_iff (f := fun n : ℕ => z ^ n / P n) 1).mp <|
-    Summable.of_norm_bounded (summable_geometric_two.mul_left |z|) (norm_term_le hz)
+private lemma summable_F {z : ℝ} (hz : |z| ≤ 1) : Summable (fun n : ℕ => z ^ n / P n) := by
+  apply (summable_nat_add_iff 1).mp
+  refine Summable.of_norm_bounded summable_geometric_two (fun n => ?_)
+  rw [Real.norm_eq_abs, abs_div, abs_pow, abs_of_pos (P_pos _), div_pow, one_pow]
+  exact div_le_div₀ (by norm_num) (pow_le_one₀ (abs_nonneg _) hz)
+    (by positivity) (two_pow_le_P_succ n)
 
 private lemma F_eq {z : ℝ} (hz : |z| ≤ 1) : F z = (1 + z / 2) * F (z / 2) := by
   have hz2 : |z / 2| ≤ 1 := by rw [abs_div, abs_two]; linarith
@@ -73,29 +65,18 @@ private lemma F_iter (N : ℕ) :
     · congr 1; ring
 
 private lemma tendsto_F_zero : Tendsto (fun N : ℕ => F (-(1 / 2 : ℝ) ^ N)) atTop (𝓝 1) := by
-  have hbd : ∀ N : ℕ, ‖F (-(1 / 2 : ℝ) ^ N) - 1‖ ≤ 2 * (1 / 2 : ℝ) ^ N := by
-    intro N
-    set z : ℝ := -(1 / 2 : ℝ) ^ N
-    have hz : |z| ≤ 1 := by
-      rw [abs_neg, abs_pow, abs_of_nonneg (by norm_num)]
-      exact pow_le_one₀ (by norm_num) (by norm_num)
-    have hsh : Summable (fun n : ℕ => z ^ (n + 1) / P (n + 1)) :=
-      (summable_F hz).comp_injective (add_left_injective 1)
-    have hsub : F z - 1 = ∑' n : ℕ, z ^ (n + 1) / P (n + 1) := by
-      rw [F, (summable_F hz).tsum_eq_zero_add, pow_zero, P_zero, div_one, add_sub_cancel_left]
-    rw [hsub]
-    calc ‖∑' n : ℕ, z ^ (n + 1) / P (n + 1)‖
-        ≤ ∑' n : ℕ, ‖z ^ (n + 1) / P (n + 1)‖ := norm_tsum_le_tsum_norm hsh.norm
-      _ ≤ ∑' n : ℕ, |z| * (1 / 2 : ℝ) ^ n :=
-          Summable.tsum_le_tsum (norm_term_le hz) hsh.norm (summable_geometric_two.mul_left _)
-      _ = 2 * |z| := by rw [tsum_mul_left, tsum_geometric_two]; ring
-      _ = 2 * (1 / 2 : ℝ) ^ N := by
-          rw [show |z| = (1 / 2 : ℝ) ^ N by
-            simp only [z, abs_neg, abs_pow, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]]
-  rw [tendsto_iff_norm_sub_tendsto_zero]
-  refine squeeze_zero (fun _ => norm_nonneg _) hbd ?_
-  simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num)
-    (by norm_num : (1 / 2 : ℝ) < 1)).const_mul 2
+  -- On the closed unit interval the positive series at 1 dominates.
+  have hz : Tendsto (fun N : ℕ => -(1/2:ℝ)^N) atTop (𝓝 0) := by
+    simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num)
+      (by norm_num : (1 / 2 : ℝ) < 1)).neg
+  have h0 : F 0 = 1 := by rw [F, (summable_F (z:=0) (by norm_num)).tsum_eq_zero_add]; simp [P_zero]
+  nth_rw 2 [← h0]
+  apply tendsto_tsum_of_dominated_convergence (summable_F (z:=1) (by norm_num))
+  · exact fun n => (hz.pow n).div_const _
+  · refine Eventually.of_forall fun N n => ?_
+    rw [Real.norm_eq_abs, abs_div, abs_pow, abs_of_pos (P_pos _), one_pow, abs_neg, abs_pow]
+    exact div_le_div_of_nonneg_right
+      (pow_le_one₀ (by positivity) (pow_le_one₀ (by positivity) (by norm_num))) (P_pos _).le
 
 private lemma P_odd (m : ℕ) :
     P (2 * m + 1) = ∏ i ∈ Finset.Icc 1 m, (((4 : ℝ) ^ i - 1) * (2 * (4 : ℝ) ^ i - 1)) := by

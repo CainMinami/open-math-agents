@@ -1,42 +1,30 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H1_R1_H1_R1_H2_R1_H1_R1_H1_R1_H2_R41
 import Mathlib
 
-/-! The largest prime factor of a unitary perfect number divides a product term
-coming from `2` or from a prime occurring with exponent at least two. -/
-
+open OMA.R_Erdos1052_erdos_1052_R2
 open scoped BigOperators
 
-theorem OMA.solution :
-    OMA.R_Erdos1052_erdos_1052_R2_H1_R1_H1_R1_H2_R1_H1_R1_H1_R1_H2_R41.H3 := by
+theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H1_R1_H1_R1_H2_R1_H1_R1_H1_R1_H2_R41.H3 := by
   intro n P hn hP hmax
-  have hPprime := Nat.prime_of_mem_primeFactors hP
-  obtain ⟨hnpos, hsum⟩ :=
-    OMA.R_Erdos1052_erdos_1052_R2.sum_udiv_of_isUnitaryPerfect hn
-  rw [OMA.R_Erdos1052_erdos_1052_R2.sum_udiv_eq_prod hnpos.ne'] at hsum
-  have hprod : P ∣ ∏ r ∈ n.primeFactors, (1 + r ^ n.factorization r) :=
-    hsum.symm ▸ dvd_mul_of_dvd_right (Nat.dvd_of_mem_primeFactors hP) 2
-  obtain ⟨r, hr, hdiv⟩ := (hPprime.prime.dvd_finsetProd_iff _).mp hprod
-  rcases eq_or_ne r 2 with rfl | hr2
-  · left
-    simpa only [Nat.factorization_def n Nat.prime_two, Nat.add_comm] using hdiv
-  · right
-    have hrprime := Nat.prime_of_mem_primeFactors hr
-    refine ⟨r, hr, hr2, ?_, hdiv⟩
-    have hexp := hrprime.factorization_pos_of_dvd hnpos.ne' (Nat.dvd_of_mem_primeFactors hr)
-    by_contra hrepeat
-    have hone : n.factorization r = 1 := by omega
-    rw [hone, pow_one] at hdiv
-    have hrP := hmax r hr
-    have hne : r ≠ P := by
-      intro heq
-      subst r
-      have h := Nat.dvd_sub hdiv (dvd_rfl : P ∣ P)
-      exact hPprime.not_dvd_one (by simpa only [Nat.add_sub_cancel] using h)
-    have hle := Nat.le_of_dvd (by omega : 0 < 1 + r) hdiv
-    have heq : 1 + r = P := by omega
-    have hP2 : P ≠ 2 := by
-      have := hrprime.two_le
-      omega
-    have hrodd := hrprime.eq_two_or_odd.resolve_left hr2
-    have hPodd := hPprime.eq_two_or_odd.resolve_left hP2
+  obtain ⟨h0, hs⟩ := sum_udiv_of_isUnitaryPerfect hn
+  rw [sum_udiv_eq_prod h0.ne'] at hs
+  have hp := Nat.prime_of_mem_primeFactors hP
+  obtain ⟨r, hr, hrd⟩ := (Prime.dvd_finsetProd_iff hp.prime _).1
+    (hs ▸ (Nat.dvd_of_mem_primeFactors hP).mul_left 2)
+  have hpr := Nat.prime_of_mem_primeFactors hr
+  rcases eq_or_ne r 2 with rfl | h2
+  · exact .inl (by simpa only [Nat.factorization_def _ Nat.prime_two, add_comm] using hrd)
+  refine .inr ⟨r, hr, h2, ?_, hrd⟩
+  by_contra! he
+  have h1 : n.factorization r = 1 := by
+    have := hpr.factorization_pos_of_dvd h0.ne' (Nat.dvd_of_mem_primeFactors hr)
+    omega
+  rw [h1, pow_one] at hrd
+  have := Nat.le_of_dvd (by omega) hrd
+  rcases (hmax r hr).eq_or_lt with e | e
+  · subst e
+    exact hpr.one_lt.ne' (Nat.eq_one_of_dvd_one (Nat.dvd_add_self_right.1 hrd))
+  · have := hp.eq_two_or_odd
+    have := hpr.eq_two_or_odd
+    have := hpr.two_le
     omega
