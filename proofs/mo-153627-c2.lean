@@ -5,380 +5,231 @@ open Set Pointwise Matrix
 open Computability
 variable {ι : Type} [DecidableEq ι]
 
-private theorem counts_zero : counts (0 : RegularExpression ι) = ∅ := by
-  ext v
-  simp [counts]
+private theorem counts_zero : counts (0 : RegularExpression ι) = ∅ :=
+  image_empty _
 
-private theorem counts_one : counts (1 : RegularExpression ι) = {0} := by
-  ext v
-  simp [counts, eq_comm, Pi.zero_def]
+private theorem counts_one : counts (1 : RegularExpression ι) = {0} :=
+  image_singleton
 
-private theorem counts_char (a : ι) :
-    counts (.char a) = {(fun i => [a].count i)} := by
-  ext v
-  change (∃ w : List ι, w = [a] ∧ (fun i => w.count i) = v) ↔ v = _
-  simp [eq_comm]
+private theorem counts_char (a : ι) : counts (.char a) = {Pi.single a 1} :=
+  image_singleton.trans <| congrArg _ <| funext fun i => by
+    simp [List.count_singleton, Pi.single_apply, @eq_comm _ a]
 
 private theorem counts_plus (p q : RegularExpression ι) :
-    counts (p + q) = counts p ∪ counts q := by
-  ext v
-  simp only [counts, RegularExpression.matches'_add, Language.mem_add, mem_ofPred_eq, mem_union]
-  grind
+    counts (.plus p q) = counts p ∪ counts q :=
+  image_union ..
 
 private theorem counts_comp (p q : RegularExpression ι) :
-    counts (p * q) = counts p + counts q := by
-  ext v
-  simp only [counts, RegularExpression.matches'_mul, Language.mem_mul, mem_ofPred_eq, mem_add]
-  constructor
-  · rintro ⟨_, ⟨w, hw, u, hu, rfl⟩, rfl⟩
-    exact ⟨_, ⟨w, hw, rfl⟩, _, ⟨u, hu, rfl⟩, by funext i; simp⟩
-  · rintro ⟨_, ⟨w, hw, rfl⟩, _, ⟨u, hu, rfl⟩, rfl⟩
-    exact ⟨_, ⟨w, hw, u, hu, rfl⟩, by funext i; simp⟩
+    counts (.comp p q) = counts p + counts q :=
+  image_image2_distrib fun _ _ => funext fun _ => List.count_append
 
 private theorem counts_star (p : RegularExpression ι) :
-    counts p.star = (AddSubmonoid.closure (counts p) : Set (ι → ℕ)) := by
-  ext v
-  constructor
-  · rintro ⟨w, hw, rfl⟩
-    obtain ⟨ws, rfl, hws⟩ := Language.mem_kstar.mp hw
-    clear hw
-    induction ws with
-    | nil => exact (AddSubmonoid.closure (counts p)).zero_mem
-    | cons u us ih =>
-      have hu := AddSubmonoid.subset_closure (s := counts p)
-        (show (fun i => u.count i) ∈ counts p from ⟨u, hws u (by simp), rfl⟩)
-      have ht := ih (fun w hw => hws w (by simp [hw]))
-      rw [show (fun i => (u :: us).flatten.count i) =
-          (fun i => u.count i) + (fun i => us.flatten.count i) by funext i; simp]
-      exact (AddSubmonoid.closure (counts p)).add_mem hu ht
-  · intro hv
-    change v ∈ AddSubmonoid.closure (counts p) at hv
-    induction hv using AddSubmonoid.closure_induction with
+    counts (.star p) = (AddSubmonoid.closure (counts p) : Set (ι → ℕ)) := by
+  refine Subset.antisymm ?_ fun v hv => ?_
+  · rintro _ ⟨w, hw, rfl⟩
+    obtain ⟨ws, rfl, hws⟩ := Language.mem_kstar.1 hw
+    rw [show (fun i => ws.flatten.count i) = (ws.map fun u i => u.count i).sum by
+      funext i; simp [Pi.list_sum_apply, List.count_flatten, Function.comp_def]]
+    exact list_sum_mem (List.forall_mem_map.2 fun u hu =>
+      AddSubmonoid.subset_closure ⟨u, hws u hu, rfl⟩)
+  · induction hv using AddSubmonoid.closure_induction with
     | mem x hx =>
       obtain ⟨w, hw, rfl⟩ := hx
-      exact ⟨w, Language.mem_kstar.mpr ⟨[w], by simp, by simpa using hw⟩, rfl⟩
+      exact ⟨w, le_kstar (a := p.matches') hw, rfl⟩
     | zero => exact ⟨[], Language.nil_mem_kstar _, rfl⟩
     | add x y _ _ hx hy =>
       obtain ⟨w, hw, rfl⟩ := hx
       obtain ⟨u, hu, rfl⟩ := hy
-      obtain ⟨ws, rfl, hws⟩ := Language.mem_kstar.mp hw
-      obtain ⟨us, rfl, hus⟩ := Language.mem_kstar.mp hu
-      refine ⟨ws.flatten ++ us.flatten, Language.mem_kstar.mpr ⟨ws ++ us, by simp, ?_⟩,
-        by funext i; simp⟩
-      intro t ht
-      exact (List.mem_append.mp ht).elim (hws t) (hus t)
+      exact ⟨w ++ u, (kstar_mul_kstar p.matches').le (Language.append_mem_mul hw hu),
+        funext fun _ => List.count_append⟩
 
 private theorem counts_semi (r : RegularExpression ι) : IsSemilinearSet (counts r) := by
   induction r with
-  | zero => rw [RegularExpression.zero_def, counts_zero]; exact .empty
-  | epsilon => rw [RegularExpression.one_def, counts_one]; exact .singleton _
-  | char a => rw [counts_char]; exact .singleton _
-  | plus p q hp hq => rw [RegularExpression.plus_def, counts_plus]; exact hp.union hq
-  | comp p q hp hq => rw [RegularExpression.comp_def, counts_comp]; exact hp.add hq
-  | star p hp => rw [counts_star]; exact hp.closure
+  | zero => exact .of_finite (finite_empty.image _)
+  | epsilon => exact .of_finite ((finite_singleton _).image _)
+  | char => exact .of_finite ((finite_singleton _).image _)
+  | plus p q hp hq => exact counts_plus p q ▸ hp.union hq
+  | comp p q hp hq => exact counts_comp p q ▸ hp.add hq
+  | star p hp => exact counts_star p ▸ hp.closure
 
 variable [Fintype ι]
 
 private theorem singleton_counts (v : ι → ℕ) :
     ∃ r : RegularExpression ι, counts r = {v} := by
-  have part (s : Finset ι) :
-      ∃ r : RegularExpression ι, counts r = {(fun i => if i ∈ s then v i else 0)} := by
-    induction s using Finset.induction_on with
-    | empty => exact ⟨1, by simp [counts_one, Pi.zero_def]⟩
-    | @insert a s ha ih =>
-      obtain ⟨r, hr⟩ := ih
-      have rep (n : ℕ) :
-          ∃ p : RegularExpression ι, counts p = {(fun i => if i = a then n else 0)} := by
-        induction n with
-        | zero => exact ⟨1, by simp [counts_one, Pi.zero_def]⟩
-        | succ n ih =>
-          obtain ⟨p, hp⟩ := ih
-          refine ⟨p * .char a, ?_⟩
-          rw [counts_comp, hp, counts_char, singleton_add_singleton]
-          congr 1
-          funext i
-          by_cases e : i = a
-          · simp [e]
-          · simp [e, Ne.symm e]
-      obtain ⟨p, hp⟩ := rep (v a)
-      refine ⟨p * r, ?_⟩
-      rw [counts_comp, hp, hr, singleton_add_singleton]
-      congr 1
-      funext i
-      by_cases e : i = a
-      · simp [e, ha]
-      · simp [e]
-  simpa using part Finset.univ
+  let M : AddSubmonoid (ι → ℕ) := ⟨⟨{v | ∃ r : RegularExpression ι, counts r = {v}},
+    fun ⟨p, hp⟩ ⟨q, hq⟩ => ⟨.comp p q, by rw [counts_comp, hp, hq, singleton_add_singleton]⟩⟩,
+    _, counts_one⟩
+  show v ∈ M
+  rw [← Finset.univ_sum_single v]
+  refine sum_mem fun a _ => ?_
+  rw [← mul_one (v a), ← smul_eq_mul, Pi.single_smul']
+  exact nsmul_mem (show _ ∈ M from ⟨_, counts_char a⟩) _
 
-private theorem finite_counts {s : Set (ι → ℕ)} (hs : s.Finite) :
-    ∃ r : RegularExpression ι, counts r = s := by
-  induction s, hs using Set.Finite.induction_on with
-  | empty => exact ⟨0, counts_zero⟩
-  | @insert v s _ _ ih =>
-    obtain ⟨p, hp⟩ := singleton_counts v
-    obtain ⟨q, hq⟩ := ih
-    exact ⟨p + q, by rw [counts_plus, hp, hq, singleton_union]⟩
+private theorem sUnion_counts {S : Set (Set (ι → ℕ))} (hS : S.Finite) (h : S ⊆ range counts) :
+    ⋃₀ S ∈ range counts :=
+  SupClosed.sSup_mem (fun _ ⟨p, hp⟩ _ ⟨q, hq⟩ => ⟨.plus p q, hp ▸ hq ▸ counts_plus p q⟩) hS
+    ⟨_, counts_zero⟩ h
 
 private theorem semi_counts {s : Set (ι → ℕ)} (hs : IsSemilinearSet s) :
     ∃ r : RegularExpression ι, counts r = s := by
   obtain ⟨S, hS, ht, rfl⟩ := hs
-  induction S, hS using Set.Finite.induction_on with
-  | empty => exact ⟨0, by simp [counts_zero]⟩
-  | @insert t S _ _ ih =>
-    obtain ⟨a, b, hb, rfl⟩ := ht t (by simp)
-    obtain ⟨p, hp⟩ := singleton_counts a
-    obtain ⟨q, hq⟩ := finite_counts hb
-    obtain ⟨r, hr⟩ := ih (fun u hu => ht u (by simp [hu]))
-    refine ⟨p * q.star + r, ?_⟩
-    rw [counts_plus, counts_comp, counts_star, hp, hq, hr, singleton_add, sUnion_insert]
-    rfl
+  refine sUnion_counts hS fun t h => ?_
+  obtain ⟨a, b, hb, rfl⟩ := ht t h
+  obtain ⟨p, hp⟩ := singleton_counts a
+  obtain ⟨q, hq⟩ : b ∈ range counts := by
+    simpa using sUnion_counts (hb.image singleton)
+      (image_subset_iff.2 fun v _ => singleton_counts v)
+  exact ⟨.comp p (.star q), by rw [counts_comp, counts_star, hp, hq, singleton_add]; rfl⟩
 
 private theorem linear_iff {s : Set (ι → ℕ)} : LinearDioph s ↔ IsSemilinearSet s := by
   constructor
   · rintro ⟨S, hS, rfl, ht⟩
-    apply IsSemilinearSet.sUnion hS
-    intro t h
+    refine .sUnion hS fun t h => ?_
     obtain ⟨n, ρ, hρ, a, b, A, B, rfl⟩ := ht t h
     exact (Nat.isSemilinearSet_setOfPred_mulVec_eq a b A B).proj
   · rintro ⟨S, hS, ht, rfl⟩
-    refine ⟨S, hS, rfl, ?_⟩
-    intro t h
-    obtain ⟨a, n, A, rfl⟩ := Nat.isLinearSet_iff_exists_matrix.mp (ht t h)
+    refine ⟨S, hS, rfl, fun t h => ?_⟩
+    obtain ⟨a, n, A, rfl⟩ := Nat.isLinearSet_iff_exists_matrix.1 (ht t h)
     refine ⟨n, ι, inferInstance, a, 0, fromCols 0 A, fromCols 1 0, ?_⟩
-    ext v
-    simp only [mem_ofPred_eq, fromCols_mulVec_sumElim, zero_mulVec, one_mulVec, zero_add, add_zero]
-
-open Dioph in
-private theorem linear_dioph {s : Set (ι → ℕ)} (hs : IsLinearSet s) : Dioph s := by
-  classical
-  obtain ⟨a, n, A, rfl⟩ := Nat.isLinearSet_iff_exists_matrix.mp hs
-  let T : Set (ι ⊕ Fin n → ℕ) :=
-    {w | ∀ i, a i + ∑ j, A i j * w (.inr j) = w (.inl i)}
-  have dT : Dioph T := by
-    have aux (I : Finset ι) :
-        Dioph {w : ι ⊕ Fin n → ℕ | ∀ i ∈ I, a i + ∑ j, A i j * w (.inr j) = w (.inl i)} := by
-      induction I using Finset.induction_on with
-      | empty => exact (eq_dioph (const_dioph 0) (const_dioph 0)).ext (by simp)
-      | @insert i I _ ih =>
-        have dp (J : Finset (Fin n)) :
-            DiophFn (fun w : ι ⊕ Fin n → ℕ => ∑ j ∈ J, A i j * w (.inr j)) := by
-          induction J using Finset.induction_on with
-          | empty => simp only [Finset.sum_empty]; exact const_dioph 0
-          | @insert j J hj ih =>
-            simp only [Finset.sum_insert hj]
-            exact add_dioph (mul_dioph (const_dioph _) (proj_dioph _)) ih
-        exact ((eq_dioph (add_dioph (const_dioph (a i)) (dp Finset.univ))
-          (proj_dioph (.inl i))).inter ih).ext (by simp)
-    simpa [T] using aux Finset.univ
-  apply (ex_dioph dT).ext
-  intro v
-  simp [T, funext_iff, Matrix.mulVec, dotProduct]
+    simp
 
 private theorem semi_dioph {s : Set (ι → ℕ)} (hs : IsSemilinearSet s) : Dioph s := by
   obtain ⟨S, hS, ht, rfl⟩ := hs
-  induction S, hS using Set.Finite.induction_on with
-  | empty =>
-    exact (Dioph.eq_dioph (Dioph.const_dioph 0) (Dioph.const_dioph 1)).ext (by simp [Function.const])
-  | @insert t S _ _ ih =>
-    rw [sUnion_insert]
-    exact (linear_dioph (ht t (by simp))).union (ih fun u hu => ht u (by simp [hu]))
+  refine SupClosed.sSup_mem (s := {t | Dioph t}) (fun _ h _ h' => h.union h') hS
+    (Dioph.of_no_dummies _ 1 (by simp)) fun t h => ?_
+  obtain ⟨a, n, A, rfl⟩ := Nat.isLinearSet_iff_exists_matrix.1 (ht t h)
+  refine ⟨Fin n, ∑ i, (Poly.const (a i) + ∑ j, Poly.const (A i j) * Poly.proj (.inr j)
+    - Poly.proj (.inl i)) ^ 2, fun v => exists_congr fun z => ?_⟩
+  let e : Poly (ι ⊕ Fin n) →+* ℤ :=
+    ⟨⟨⟨fun p => p (Sum.elim v z), rfl⟩, fun _ _ => rfl⟩, rfl, fun _ _ => rfl⟩
+  change _ ↔ e _ = 0
+  simp only [map_sum, map_pow, map_sub, map_add, map_mul]
+  simp [show ∀ p, e p = p (Sum.elim v z) from fun _ => rfl, Finset.sum_eq_zero_iff_of_nonneg, sq_nonneg, sub_eq_zero, funext_iff, mulVec,
+    dotProduct]
+  norm_cast
 
-section Search
-
-variable {α : Type} [Primcodable α]
-
-private theorem primCoords {n : ℕ} {g : α → Fin n → ℕ}
-    (h : ∀ i, Primrec fun x => g x i) : Primrec g := by
-  apply Primrec.fin_curry.mpr
-  exact ((Primrec.fin_curry₁ (f := fun i x => g x i)).mpr h).swap
-
-private theorem primSum {δ : Type} (I : Finset δ) (g : δ → α → ℕ)
+private theorem primSum {α δ : Type} [Primcodable α] (I : Finset δ) (g : δ → α → ℕ)
     (h : ∀ i, Primrec (g i)) : Primrec fun x => ∑ i ∈ I, g i x := by
   classical
-  induction I using Finset.induction_on with
-  | empty => simp only [Finset.sum_empty]; exact .const _
-  | insert i I hi ih =>
-    simp only [Finset.sum_insert hi]
-    exact Primrec.nat_add.comp (h i) ih
+  induction I using Finset.induction with
+  | empty => exact .const 0
+  | insert i I hi ih => simpa [hi] using Primrec.nat_add.comp (h i) ih
 
-private theorem primAll {δ : Type} [Fintype δ] (P : δ → α → Prop)
-    (h : ∀ i, PrimrecPred (P i)) : PrimrecPred fun x => ∀ i, P i x := by
-  classical
-  have aux (I : Finset δ) : PrimrecPred fun x => ∀ i ∈ I, P i x := by
-    induction I using Finset.induction_on with
-    | empty => exact (Primrec.eq.comp (.const (0 : ℕ)) (.const 0)).of_eq (by simp)
-    | insert i I _ ih => exact ((h i).and ih).of_eq (by simp)
-  simpa using aux Finset.univ
-
-private theorem boundedVec (n : ℕ) (b : α → ℕ) (hb : Primrec b)
-    (P : (Fin n → ℕ) → α → Prop) (hp : PrimrecRel P) :
-    PrimrecPred fun x => ∃ z : Fin n → ℕ, (∀ j, z j ≤ b x) ∧ P z x := by
-  induction n generalizing α with
-  | zero =>
-    refine (hp.comp (.const 0) .id).of_eq fun x => ?_
-    exact ⟨fun h => ⟨0, fun j => j.elim0, h⟩, fun ⟨z, _, h⟩ => Subsingleton.elim z 0 ▸ h⟩
-  | succ n ih =>
-    let Q (z : Fin n → ℕ) (x : ℕ × α) := P (Fin.cons x.1 z) x.2
-    have hQ : PrimrecRel Q := by
-      apply PrimrecRel.comp hp _ (Primrec.snd.comp Primrec.snd)
-      apply primCoords
-      intro i
-      cases i using Fin.cases with
-      | zero => exact Primrec.fst.comp Primrec.snd
-      | succ j =>
-        simp only [Fin.cons_succ]
-        exact Primrec.fin_app.comp .fst (.const j)
-    have h : PrimrecRel (fun (t : ℕ) (x : α) =>
-        ∃ z : Fin n → ℕ, (∀ j, z j ≤ b x) ∧ P (Fin.cons t z) x) :=
-      ih _ (hb.comp .snd) Q hQ
-    refine (h.exists_mem_list.comp (Primrec.list_range.comp (Primrec.succ.comp hb)) .id).of_eq ?_
-    intro x
-    simp only [List.mem_range, Nat.lt_succ_iff, id_eq]
-    constructor
-    · rintro ⟨t, ht, z, hz, hpz⟩
-      refine ⟨Fin.cons t z, ?_, hpz⟩
-      intro i
-      cases i using Fin.cases with
-      | zero => exact ht
-      | succ j => exact hz j
-    · rintro ⟨z, hz, hpz⟩
-      exact ⟨z 0, hz 0, Fin.tail z, fun i => hz i.succ, by simpa using hpz⟩
-
-end Search
-
-variable {k m : ℕ} {f : (Fin k → ℕ) → Fin m → ℕ}
-
-private def size (x : Fin k → ℕ) := ∑ i, x i
-
-private theorem size_prim : Primrec (@size k) :=
-  primSum Finset.univ (fun i (x : Fin k → ℕ) => x i) (fun i => Primrec.fin_app.comp .id (.const i))
-
-private def fiber (s : Set (Fin k ⊕ Fin m → ℕ)) (j : Fin m) (x : Fin k → ℕ) (y : ℕ) :=
-  ∃ v ∈ s, v ∘ Sum.inl = x ∧ v (.inr j) = y
-
-/-- 将系数截断到输入总长度不会改变输入。所有输入分量均为零的列也不能改变输出，
-因为同一输入对应唯一输出。 -/
-private theorem truncate_input {n : ℕ} (a : Fin k ⊕ Fin m → ℕ)
-    (A : Matrix (Fin k ⊕ Fin m) (Fin n) ℕ) (z : Fin n → ℕ) (x : Fin k → ℕ)
-    (h : (a + A *ᵥ z) ∘ Sum.inl = x) :
-    (a + A *ᵥ (fun l => min (z l) (size x))) ∘ Sum.inl = x := by
-  refine Eq.trans ?_ h
-  funext i
-  simp only [Function.comp_apply, Pi.add_apply, Matrix.mulVec, dotProduct]
-  congr 1
-  apply Finset.sum_congr rfl
-  intro l hl
-  by_cases e : A (.inl i) l = 0
-  · simp [e]
-  have le : z l ≤ size x := calc
-    z l ≤ A (.inl i) l * z l := Nat.le_mul_of_pos_left _ (Nat.pos_of_ne_zero e)
-    _ ≤ ∑ t, A (.inl i) t * z t := Finset.single_le_sum
-      (f := fun t => A (.inl i) t * z t) (fun _ _ => Nat.zero_le _) hl
-    _ ≤ x i := by
-      rw [← h]
-      exact Nat.le_add_left _ _
-    _ ≤ size x := Finset.single_le_sum (f := x) (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
-  rw [min_eq_left le]
-
-private theorem fiber_unique {s : Set (Fin k ⊕ Fin m → ℕ)} (hs : s ⊆ graph f)
-    {j x y} (h : fiber s j x y) : f x j = y := by
-  obtain ⟨v, hv, rfl, rfl⟩ := h
-  exact congrFun (show f (v ∘ Sum.inl) = v ∘ Sum.inr from hs hv) j
-
-private theorem linear_fiber {s : Set (Fin k ⊕ Fin m → ℕ)}
-    (hs : IsLinearSet s) (hsub : s ⊆ graph f) (j : Fin m) :
-    PrimrecRel (fiber s j) ∧
-      ∃ C : ℕ, ∀ x y, fiber s j x y → y ≤ C * (1 + size x) := by
-  obtain ⟨a, n, A, rfl⟩ := Nat.isLinearSet_iff_exists_matrix.mp hs
-  let V (z : Fin n → ℕ) := a + A *ᵥ z
-  let P (z : Fin n → ℕ) (p : (Fin k → ℕ) × ℕ) :=
-    (∀ i, V z (.inl i) = p.1 i) ∧ V z (.inr j) = p.2
-  have spec (x : Fin k → ℕ) (y : ℕ) :
-      fiber (range V) j x y ↔ ∃ z, (∀ l, z l ≤ size x) ∧ P z (x, y) := by
-    constructor
-    · intro h
-      have he := fiber_unique hsub h
-      obtain ⟨_, ⟨z, rfl⟩, hx, _⟩ := h
-      let z' := fun l => min (z l) (size x)
-      have hx' : V z' ∘ Sum.inl = x := truncate_input a A z x hx
-      have hy' := fiber_unique (s := range V) hsub (j := j)
-        (y := V z' (.inr j)) ⟨V z', ⟨z', rfl⟩, hx', rfl⟩
-      exact ⟨z', fun _ => min_le_right _ _, fun i => congrFun hx' i, hy'.symm.trans he⟩
-    · rintro ⟨z, _, hx, hy⟩
-      exact ⟨V z, ⟨z, rfl⟩, funext hx, hy⟩
-  constructor
-  · have pv (i : Fin k ⊕ Fin m) : Primrec fun z => V z i :=
-      Primrec.nat_add.comp (.const (a i))
-        (primSum Finset.univ (fun l (z : Fin n → ℕ) => A i l * z l)
-          fun l => Primrec.nat_mul.comp (.const _) (Primrec.fin_app.comp .id (.const l)))
-    have pp : PrimrecRel P := by
-      apply PrimrecPred.and
-      · exact primAll (fun i (t : (Fin n → ℕ) × (Fin k → ℕ) × ℕ) => V t.1 (.inl i) = t.2.1 i)
-          fun i => Primrec.eq.comp ((pv _).comp .fst)
-            (Primrec.fin_app.comp (Primrec.fst.comp .snd) (.const i))
-      · exact Primrec.eq.comp ((pv _).comp .fst) (Primrec.snd.comp .snd)
-    exact (boundedVec n _ (size_prim.comp .fst) P pp).of_eq fun p => (spec p.1 p.2).symm
-  · refine ⟨a (.inr j) + ∑ l, A (.inr j) l, ?_⟩
-    intro x y h
-    obtain ⟨z, hz, _, hy⟩ := (spec x y).mp h
-    change V z (.inr j) = y at hy
-    rw [← hy]
-    change a (.inr j) + ∑ l, A (.inr j) l * z l ≤ _
-    rw [add_mul, Finset.sum_mul]
-    exact Nat.add_le_add (Nat.le_mul_of_pos_right _ (by omega))
-      (Finset.sum_le_sum fun l _ => Nat.mul_le_mul_left _ ((hz l).trans (Nat.le_add_left _ _)))
-
-
-private theorem semi_fiber {s : Set (Fin k ⊕ Fin m → ℕ)}
-    (hs : IsSemilinearSet s) (hsub : s ⊆ graph f) (j : Fin m) :
-    PrimrecRel (fiber s j) ∧
-      ∃ C : ℕ, ∀ x y, fiber s j x y → y ≤ C * (1 + size x) := by
-  obtain ⟨S, hS, ht, rfl⟩ := hs
-  induction S, hS using Set.Finite.induction_on with
+private theorem primClosure (t : Finset (ι → ℕ)) {α : Type} [Primcodable α] (u : α → ι → ℕ)
+    (hu : ∀ i, Primrec fun x => u x i) :
+    PrimrecPred fun x => u x ∈ AddSubmonoid.closure (t : Set (ι → ℕ)) := by
+  induction t using Finset.induction generalizing α with
   | empty =>
-    refine ⟨?_, 0, by simp [fiber]⟩
-    exact (Primrec.eq.comp (.const (0 : ℕ)) (.const 1)).of_eq (by simp [fiber])
-  | @insert t S _ _ ih =>
-    rw [sUnion_insert] at hsub ⊢
-    obtain ⟨p, C, hc⟩ := linear_fiber (ht t (by simp)) (subset_union_left.trans hsub) j
-    obtain ⟨q, D, hd⟩ := ih (fun u hu => ht u (by simp [hu])) (subset_union_right.trans hsub)
-    have spec (x y) : fiber (t ∪ ⋃₀ S) j x y ↔ fiber t j x y ∨ fiber (⋃₀ S) j x y := by
-      simp only [fiber, mem_union]
-      grind
-    refine ⟨(PrimrecPred.or p q).of_eq fun v => (spec v.1 v.2).symm, max C D, ?_⟩
-    intro x y h
-    rcases (spec x y).mp h with h | h
-    · exact (hc x y h).trans (Nat.mul_le_mul_right _ (le_max_left _ _))
-    · exact (hd x y h).trans (Nat.mul_le_mul_right _ (le_max_right _ _))
+    exact (Primrec.eq.comp (primSum Finset.univ _ hu) (.const 0)).of_eq (by simp [funext_iff])
+  | insert g t _ ih =>
+    have h : PrimrecRel fun (n : ℕ) x =>
+        ∑ i, (n * g i - u x i) = 0 ∧ u x - n • g ∈ AddSubmonoid.closure (t : Set (ι → ℕ)) :=
+      (Primrec.eq.comp (primSum Finset.univ _ fun i => Primrec.nat_sub.comp
+          (Primrec.nat_mul.comp .fst (.const _)) ((hu i).comp .snd)) (.const 0)).and
+        (ih (fun p : ℕ × α => u p.2 - p.1 • g) fun i => Primrec.nat_sub.comp ((hu i).comp .snd)
+          (Primrec.nat_mul.comp .fst (.const _)))
+    refine (h.exists_mem_list.comp (Primrec.list_range.comp
+      (Primrec.succ.comp (primSum Finset.univ _ hu))) .id).of_eq fun x => ?_
+    simp only [List.mem_range, Nat.lt_succ_iff, id_eq, Finset.sum_eq_zero_iff, Finset.mem_univ,
+      true_implies, Nat.sub_eq_zero_iff_le]
+    generalize u x = v
+    rw [Finset.coe_insert, insert_eq, AddSubmonoid.closure_union, AddSubmonoid.mem_sup]
+    simp only [AddSubmonoid.mem_closure_singleton, exists_exists_eq_and]
+    constructor
+    · rintro ⟨n, _, h1, h2⟩
+      exact ⟨n, _, h2, add_tsub_cancel_of_le h1⟩
+    · rintro ⟨n, z, hz, rfl⟩
+      rcases eq_or_ne g 0 with rfl | hg
+      · exact ⟨0, zero_le, by simp, by simpa⟩
+      obtain ⟨i, hi⟩ := Function.ne_iff.1 hg
+      refine ⟨n, (Nat.le_mul_of_pos_right n (Nat.pos_of_ne_zero hi)).trans
+        ((Nat.le_add_right _ _).trans (Finset.single_le_sum (f := n • g + z)
+          (fun _ _ => Nat.zero_le _) (Finset.mem_univ i))), fun _ => Nat.le_add_right _ _, ?_⟩
+      rwa [add_tsub_cancel_left]
 
-private theorem semi_function (hs : IsSemilinearSet (graph f)) :
-    Primrec f ∧ ∃ C : ℕ, ∀ x j, f x j ≤ C * (1 + size x) := by
-  have spec (j : Fin m) (x : Fin k → ℕ) (y : ℕ) :
-      fiber (graph f) j x y ↔ f x j = y :=
-    ⟨fiber_unique (Subset.refl _), fun h => ⟨Sum.elim x (f x), rfl, rfl, h⟩⟩
-  have aux (j : Fin m) :
-      Primrec (fun x => f x j) ∧ ∃ C : ℕ, ∀ x, f x j ≤ C * (1 + size x) := by
-    obtain ⟨hp, C, hc⟩ := semi_fiber hs (Subset.refl _) j
-    have hb (x) := hc x _ ((spec j x _).mpr rfl)
-    exact ⟨Primrec.of_graph ⟨_, Primrec.nat_mul.comp (.const C)
-      (Primrec.nat_add.comp (.const 1) size_prim), hb⟩ (hp.of_eq (spec j)), C, hb⟩
-  choose c hc using fun j => (aux j).2
-  exact ⟨primCoords fun i => (aux i).1, ∑ j, c j, fun x j =>
-    (hc j x).trans (Nat.mul_le_mul_right _ (Finset.single_le_sum (f := c)
-      (fun _ _ => Nat.zero_le _) (Finset.mem_univ j)))⟩
+private theorem primSemi {s : Set (ι → ℕ)} (hs : IsSemilinearSet s) {α : Type} [Primcodable α]
+    (u : α → ι → ℕ) (hu : ∀ i, Primrec fun x => u x i) : PrimrecPred fun x => u x ∈ s := by
+  obtain ⟨S, hS, ht, rfl⟩ := hs
+  refine SupClosed.sSup_mem (s := {t | PrimrecPred fun x => u x ∈ t}) (fun _ h _ h' => h.or h') hS
+    ((Primrec.eq.comp (.const (0 : ℕ)) (.const 1)).of_eq (by simp)) fun t h => ?_
+  obtain ⟨a, b, hb, rfl⟩ := ht t h
+  lift b to Finset (ι → ℕ) using hb
+  refine ((Primrec.eq.comp (primSum Finset.univ _ fun i =>
+    Primrec.nat_sub.comp (.const (a i)) (hu i)) (.const 0)).and
+    (primClosure b (fun x => u x - a) fun i =>
+      Primrec.nat_sub.comp (hu i) (.const _))).of_eq fun x => ?_
+  simp only [Finset.sum_eq_zero_iff, Finset.mem_univ, true_implies, Nat.sub_eq_zero_iff_le,
+    mem_vadd_set, vadd_eq_add]
+  generalize u x = v
+  exact ⟨fun ⟨h1, h2⟩ => ⟨_, h2, add_tsub_cancel_of_le h1⟩,
+    fun ⟨y, hy, e⟩ => e ▸ ⟨fun _ => Nat.le_add_right _ _, by rwa [add_tsub_cancel_left]⟩⟩
+
+private theorem semi_function {k m : ℕ} {f : (Fin k → ℕ) → Fin m → ℕ}
+    (hs : IsSemilinearSet (graph f)) :
+    Primrec f ∧ ∃ C : ℕ, ∀ x j, f x j ≤ C * (1 + ∑ i, x i) := by
+  have ⟨D, hD⟩ : ∃ D : ℕ, ∀ v ∈ graph f, ∑ j, v (.inr j) ≤ D * (1 + ∑ i, v (.inl i)) := by
+    obtain ⟨S, hS, ht, e⟩ := hs
+    have lin : ∀ t ∈ S, ∃ C : ℕ, ∀ v ∈ t, ∑ j, v (.inr j) ≤ C * (1 + ∑ i, v (.inl i)) := by
+      intro t h
+      have hsub : t ⊆ graph f := e ▸ subset_sUnion_of_mem h
+      obtain ⟨a, b, hb, rfl⟩ := ht t h
+      have mem : ∀ w ∈ AddSubmonoid.closure b, f ((a + w) ∘ Sum.inl) = (a + w) ∘ Sum.inr :=
+        fun w hw => hsub (vadd_mem_vadd_set hw)
+      lift b to Finset (Fin k ⊕ Fin m → ℕ) using hb
+      have key : ∀ w ∈ AddSubmonoid.closure (b : Set (Fin k ⊕ Fin m → ℕ)),
+          ∑ j, w (.inr j) ≤ (∑ g ∈ b, ∑ j, g (.inr j)) * ∑ i, w (.inl i) := by
+        intro w hw
+        induction hw using AddSubmonoid.closure_induction with
+        | mem g hg =>
+          rcases Nat.eq_zero_or_pos (∑ i, g (.inl i)) with h0 | h0
+          · have h1 := mem g (AddSubmonoid.subset_closure hg)
+            rw [show (a + g) ∘ Sum.inl = a ∘ Sum.inl from funext fun i => by
+                simp [Finset.sum_eq_zero_iff.1 h0 i (Finset.mem_univ i)],
+              show f (a ∘ Sum.inl) = a ∘ Sum.inr from add_zero a ▸ mem 0 (zero_mem _)] at h1
+            simp [show ∀ j, g (.inr j) = 0 from fun j => by simpa using congrFun h1 j]
+          · exact (Finset.single_le_sum (f := fun g => ∑ j, g (.inr j)) (fun _ _ => Nat.zero_le _)
+              hg).trans (Nat.le_mul_of_pos_right _ h0)
+        | zero => simp
+        | add x y _ _ hx hy =>
+          simp only [Pi.add_apply, Finset.sum_add_distrib, mul_add]
+          exact add_le_add hx hy
+      refine ⟨∑ j, a (.inr j) + ∑ g ∈ b, ∑ j, g (.inr j), ?_⟩
+      rintro _ ⟨w, hw, rfl⟩
+      simp only [vadd_eq_add, Pi.add_apply, Finset.sum_add_distrib]
+      rw [add_mul]
+      exact add_le_add (Nat.le_mul_of_pos_right _ (by omega))
+        ((key w hw).trans (Nat.mul_le_mul_left _ (by omega)))
+    have := hS.to_subtype
+    choose C hC using fun t : S => lin t t.2
+    obtain ⟨D, hD⟩ := (finite_range C).bddAbove
+    rw [e]
+    exact ⟨D, fun v ⟨t, h, hv⟩ => (hC ⟨t, h⟩ v hv).trans (Nat.mul_le_mul_right _ (hD ⟨_, rfl⟩))⟩
+  have le : ∀ x j, f x j ≤ D * (1 + ∑ i, x i) := fun x j =>
+    (Finset.single_le_sum (f := f x) (fun _ _ => Nat.zero_le _) (Finset.mem_univ j)).trans
+      (hD (Sum.elim x (f x)) rfl)
+  refine ⟨Primrec.fin_curry.2
+    ((Primrec.fin_curry₁ (f := fun j x => f x j)).2 fun j => ?_).swap, D, le⟩
+  refine Primrec.of_graph ⟨fun x => D * (1 + ∑ i, x i), Primrec.nat_mul.comp (.const D)
+    (Primrec.nat_add.comp (.const 1) (primSum Finset.univ _ fun i =>
+      Primrec.fin_app.comp .id (.const i))), fun x => le x j⟩ ?_
+  refine (primSemi (hs.image (LinearMap.funLeft ℕ ℕ (Sum.map id fun _ : Unit => j)))
+    (fun p : (Fin k → ℕ) × ℕ => Sum.elim p.1 fun _ => p.2) fun i => ?_).of_eq fun p => ?_
+  · rcases i with i | _
+    exacts [Primrec.fin_app.comp .fst (.const i), .snd]
+  constructor
+  · rintro ⟨v, hv, e⟩
+    rw [show p.1 = v ∘ Sum.inl from funext fun i => (congrFun e (.inl i)).symm,
+      show p.2 = v (.inr j) from (congrFun e (.inr ())).symm]
+    exact congrFun hv j
+  · exact fun h => ⟨Sum.elim p.1 (f p.1), rfl, by ext (_ | _); exacts [rfl, h]⟩
 
 end OMA.S_mo_153627_c2
 
 open OMA.S_mo_153627_c2 in
 theorem OMA.solution : type_of% @OMA.S_mo_153627_c2.main := by
   intro k m f
-  have h : UnaryRational f ↔ IsSemilinearSet (graph f) := by
-    constructor
-    · rintro ⟨r, hr⟩
-      rw [← hr]
-      exact counts_semi r
-    · exact semi_counts
-  refine ⟨h.trans linear_iff.symm,
-    h.trans FirstOrder.Language.presburger.definable_iff_isSemilinearSet.symm, ?_⟩
-  intro hr
-  exact ⟨semi_dioph (h.mp hr), semi_function (h.mp hr)⟩
+  have h : UnaryRational f ↔ IsSemilinearSet (graph f) :=
+    ⟨fun ⟨r, hr⟩ => hr ▸ counts_semi r, semi_counts⟩
+  exact ⟨h.trans linear_iff.symm,
+    h.trans FirstOrder.Language.presburger.definable_iff_isSemilinearSet.symm,
+    fun hr => ⟨semi_dioph (h.mp hr), semi_function (h.mp hr)⟩⟩
