@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a190091
 
+-- Credit: @StarrySky123123 (#421385, canonical ordering and first differences)
 -- Credit: @jleguina (original geometry and enumeration in #26956)
 -- Source: https://oeis.org/A190091 (R. H. Hardin and Colin Barker)
 -- Source: https://github.com/lefttosolve2/open-math-agents/pull/26956
@@ -32,36 +33,6 @@ lemma vec2 (a1 a2 b1 b2 m1 m2 : ℤ) (hA : a1 ≠ 0 ∨ a2 ≠ 0) (hB : b1 ≠ 0
   have hM1 : m1 * (a1 * b2 - a2 * b1) = 0 := by linear_combination b2 * hAM - a2 * hBM
   have hM2 : m2 * (a1 * b2 - a2 * b1) = 0 := by linear_combination a1 * hBM - b1 * hAM
   exact ⟨(mul_eq_zero.1 hM1).resolve_right hd, (mul_eq_zero.1 hM2).resolve_right hd⟩
-
-/-- The diagonals of an equilateral quadrilateral bisect each other at a right angle. -/
-lemma dg_int (p1 p2 q1 q2 r1 r2 s1 s2 : ℤ) (hA : p1 - r1 ≠ 0 ∨ p2 - r2 ≠ 0)
-    (hB : q1 - s1 ≠ 0 ∨ q2 - s2 ≠ 0)
-    (h1 : (p1 - q1) ^ 2 + (p2 - q2) ^ 2 = (q1 - r1) ^ 2 + (q2 - r2) ^ 2)
-    (h2 : (q1 - r1) ^ 2 + (q2 - r2) ^ 2 = (r1 - s1) ^ 2 + (r2 - s2) ^ 2)
-    (h3 : (r1 - s1) ^ 2 + (r2 - s2) ^ 2 = (s1 - p1) ^ 2 + (s2 - p2) ^ 2) :
-    p1 + r1 = q1 + s1 ∧ p2 + r2 = q2 + s2 ∧ (p1 - r1) * (q1 - s1) + (p2 - r2) * (q2 - s2) = 0 := by
-  have hAM2 : 2 * ((p1 - r1) * (p1 + r1 - q1 - s1) + (p2 - r2) * (p2 + r2 - q2 - s2)) = 0 := by
-    linear_combination h1 - h3
-  have hAB2 : 2 * ((p1 - r1) * (q1 - s1) + (p2 - r2) * (q2 - s2)) = 0 := by
-    linear_combination -h1 - h3
-  have hBM2 : 2 * ((q1 - s1) * (p1 + r1 - q1 - s1) + (q2 - s2) * (p2 + r2 - q2 - s2)) = 0 := by
-    linear_combination -h1 - 2 * h2 - h3
-  have hAB : (p1 - r1) * (q1 - s1) + (p2 - r2) * (q2 - s2) = 0 := by omega
-  obtain ⟨e1, e2⟩ := vec2 (p1 - r1) (p2 - r2) (q1 - s1) (q2 - s2) (p1 + r1 - q1 - s1)
-    (p2 + r2 - q2 - s2) hA hB hAB (by omega) (by omega)
-  exact ⟨by omega, by omega, hAB⟩
-
-/-- Conversely, two segments that bisect each other at a right angle are the diagonals of an
-equilateral quadrilateral. -/
-lemma sides_int (p1 p2 q1 q2 r1 r2 s1 s2 : ℤ) (e1 : p1 + r1 = q1 + s1) (e2 : p2 + r2 = q2 + s2)
-    (hAB : (p1 - r1) * (q1 - s1) + (p2 - r2) * (q2 - s2) = 0) :
-    (p1 - q1) ^ 2 + (p2 - q2) ^ 2 = (q1 - r1) ^ 2 + (q2 - r2) ^ 2 ∧
-    (q1 - r1) ^ 2 + (q2 - r2) ^ 2 = (r1 - s1) ^ 2 + (r2 - s2) ^ 2 ∧
-    (r1 - s1) ^ 2 + (r2 - s2) ^ 2 = (s1 - p1) ^ 2 + (s2 - p2) ^ 2 := by
-  refine ⟨?_, ?_, ?_⟩
-  · linear_combination (p1 - r1) * e1 + (p2 - r2) * e2 - hAB
-  · linear_combination (-(q1 - s1)) * e1 + (-(q2 - s2)) * e2 + hAB
-  · linear_combination (-(p1 - r1)) * e1 + (-(p2 - r2)) * e2 - hAB
 
 /-- The segments pr and qs bisect each other at a right angle (integer coordinates). -/
 def Dg {k m : ℕ} (p r q s : Fin k × Fin m) : Prop :=
@@ -152,11 +123,13 @@ lemma card_rh (k m : ℕ) :
     obtain ⟨nr, nq, ns, nrq, nrs, nqs⟩ := canR_ne hc
     obtain ⟨⟨d1, d2, d3⟩, -⟩ := hc
     dsimp only at d1 d2 d3
-    obtain ⟨s1, s2, s3⟩ := sides_int _ _ _ _ _ _ _ _ d1 d2 d3
     rw [mem_filter]
     refine ⟨mem_univ _, card_eq_four.2 ⟨p, r, q, s, nr, nq, ns, nrq, nrs, nqs, rfl⟩,
       p, by simp, q, by simp, r, by simp, s, by simp, nq, nr, ns, Ne.symm nrq, nqs, nrs,
-      by unfold sqd; exact s1, by unfold sqd; exact s2, by unfold sqd; exact s3⟩
+      ?_, ?_, ?_⟩ <;> unfold sqd
+    · linear_combination ((p.1 : ℤ)-r.1)*d1 + ((p.2 : ℤ)-r.2)*d2 - d3
+    · linear_combination ((s.1 : ℤ)-q.1)*d1 + ((s.2 : ℤ)-q.2)*d2 + d3
+    · linear_combination ((r.1 : ℤ)-p.1)*d1 + ((r.2 : ℤ)-p.2)*d2 - d3
   · rintro ⟨p, r, q, s⟩ ht ⟨p', r', q', s'⟩ ht' h
     have hc := (mem_filter.mp ht).2
     have hc' := (mem_filter.mp ht').2
@@ -181,8 +154,12 @@ lemma card_rh (k m : ℕ) :
     rw [mem_filter] at hT
     obtain ⟨-, hcard, p, hp, q, hq, r, hr, s, hs, npq, npr, nps, nqr, nqs, nrs, e1, e2, e3⟩ := hT
     unfold sqd at e1 e2 e3
-    obtain ⟨d1, d2, d3⟩ := dg_int _ _ _ _ _ _ _ _ (ne_int npr) (ne_int nqs) e1 e2 e3
-    have hD : Dg p r q s := ⟨d1, d2, d3⟩
+    have hD : Dg p r q s := by
+      unfold Dg
+      have ⟨u,v⟩ := vec2 _ _ _ _ ((p.1 : ℤ)+r.1-(q.1+s.1)) ((p.2 : ℤ)+r.2-(q.2+s.2))
+        (ne_int npr) (ne_int nqs) (by linarith only [e1,e3])
+        (by linarith only [e1,e3]) (by linarith only [e1,e2,e3])
+      exact ⟨sub_eq_zero.mp u, sub_eq_zero.mp v, by linarith only [e1,e3]⟩
     have hsub : ({p,r,q,s} : Finset (Fin k × Fin m)) ⊆ T := by
       intro x hx
       simp at hx
@@ -372,3 +349,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a190091.main := by
     simp (disch := omega) only [coeff_succ_mul_X, coeff_mk, if_neg, if_pos]
     rw [show m+5-3=m+2 by rfl,show m+5-4=m+1 by rfl]
     linear_combination rec4 m
+
+
