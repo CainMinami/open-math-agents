@@ -244,54 +244,7 @@ private lemma parent_toeplitz :
       show ((2 * j.val + 2 : ℕ) : ℤ) - ((2 * i.val + 2 : ℕ) : ℤ) = 2 * ((j.val : ℤ) - (i.val : ℤ)) by push_cast; ring]
   ring
 
-private lemma csf_AA (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : r.val < Nk) (hs : s.val < Nk) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s = a ((s.val : ℤ) - (r.val : ℤ)) := by
-  simp [crossSplitFine, hr, hs]
-
-private lemma csf_Ap (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : r.val < Nk) (hs : s.val = Nk) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s = pvec (r.val + 1) := by
-  simp [crossSplitFine, hr, hs]
-
-private lemma csf_AB (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : r.val < Nk) (hs : Nk < s.val) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s =
-      b ((s.val : ℤ) - (Nk + 1 : ℤ) - (r.val : ℤ)) := by
-  simp [crossSplitFine, hr, show ¬ s.val < Nk by omega, show s.val ≠ Nk by omega]
-
-private lemma csf_q (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : r.val = Nk) (hs : s.val < Nk) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s = qvec (s.val + 1) := by
-  simp [crossSplitFine, hr, hs]
-
-private lemma csf_o (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : r.val = Nk) (hs : s.val = Nk) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s = o := by
-  simp [crossSplitFine, hr, hs]
-
-private lemma csf_z (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : r.val = Nk) (hs : Nk < s.val) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s = zetavec (s.val - Nk) := by
-  simp [crossSplitFine, hr, show ¬ s.val < Nk by omega, show s.val ≠ Nk by omega]
-
-private lemma csf_C (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : Nk < r.val) (hs : s.val < Nk) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s =
-      c ((s.val : ℤ) - ((r.val : ℤ) - (Nk + 1 : ℤ))) := by
-  simp [crossSplitFine, show ¬ r.val < Nk by omega, show r.val ≠ Nk by omega, hs]
-
-private lemma csf_xi (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : Nk < r.val) (hs : s.val = Nk) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s = xivec (r.val - Nk) := by
-  simp [crossSplitFine, show ¬ r.val < Nk by omega, show r.val ≠ Nk by omega, hs]
-
-private lemma csf_D (Nk : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ)
-    (r s : Fin (2 * Nk + 1)) (hr : Nk < r.val) (hs : Nk < s.val) :
-    crossSplitFine Nk a b c d pvec qvec xivec zetavec o r s = d ((s.val : ℤ) - (r.val : ℤ)) := by
-  simp [crossSplitFine, show ¬ r.val < Nk by omega, show r.val ≠ Nk by omega,
-    show ¬ s.val < Nk by omega, show s.val ≠ Nk by omega]
-
+set_option maxHeartbeats 4000000 in
 private lemma lemma_3_1_corrected :
     ∀ (m : ℕ) (a b c d : ℤ → ℝ) (pvec qvec xivec zetavec : ℕ → ℝ) (o : ℝ),
       1 ≤ m →
@@ -333,126 +286,33 @@ private lemma lemma_3_1_corrected :
         (a 0 + 2 * pvec Nk + b (1 - (Nk : ℤ)))
           + 2 * (qvec Nk + 2 * o + zetavec 1)
           + (c ((Nk : ℤ) - 1) + 2 * xivec 1 + d 0) := by
+
   intro m a b c d pvec qvec xivec zetavec o hm
   dsimp only
   refine ⟨?_, ?_, ?_⟩
   · intro i j
-    have hi := i.isLt; have hj := j.isLt
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-      rw [csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-      dsimp only; push_cast; ring_nf
-    · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-      rw [csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-      dsimp only; push_cast; ring_nf
-    · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-      rw [csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-      dsimp only; push_cast; ring_nf
-    · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-      rw [csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-      dsimp only; push_cast; ring_nf
+    refine ⟨?_, ?_, ?_, ?_⟩ <;>
+      (rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
+       simp [crossSplitFine]
+       all_goals (repeat' split_ifs)
+       all_goals (try omega)
+       all_goals ring_nf)
   · intro i
-    have hi := i.isLt
-    have h1 : 2 * (i.val + 1) - 1 = 2 * i.val + 1 := by omega
-    have h2 : 2 * (i.val + 1) = 2 * i.val + 2 := by omega
-    have h3 : 2 * (i.val + 1) + 1 = 2 * i.val + 3 := by omega
-    have h4 : 2 * (m + 1 + i.val) - (2 * m + 1) = 2 * i.val + 1 := by omega
-    have h5 : 2 * (m + 1 + i.val) + 1 - (2 * m + 1) = 2 * i.val + 2 := by omega
-    have h6 : 2 * (m + 1 + i.val) + 2 - (2 * m + 1) = 2 * i.val + 3 := by omega
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-      rw [csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_Ap _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_Ap _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_Ap _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-      simp only [Fin.val_mk, h1, h2, h3]
-      push_cast; ring_nf
-    · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-      rw [csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_q _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_q _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_q _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-      simp only [Fin.val_mk, h1, h2, h3]
-      push_cast; ring_nf
-    · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-      rw [csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_xi _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_xi _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_xi _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-      simp only [Fin.val_mk, h1, h2, h3, h4, h5, h6]
-      push_cast; ring_nf
-    · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-      rw [csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_z _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_z _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_z _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-          csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-      simp only [Fin.val_mk, h1, h2, h3, h4, h5, h6]
-      push_cast; ring_nf
+    have n1 : 2 + i.val * 2 - 1 = 1 + i.val * 2 := by omega
+    have n2 : 2 + m * 2 + i.val * 2 - (1 + m * 2) = 1 + i.val * 2 := by omega
+    have n3 : 2 + m * 2 + i.val * 2 - m * 2 = 2 + i.val * 2 := by omega
+    have n4 : 3 + m * 2 + i.val * 2 - m * 2 = 3 + i.val * 2 := by omega
+    refine ⟨?_, ?_, ?_, ?_⟩ <;>
+      (rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
+       simp [crossSplitFine]
+       all_goals (repeat' split_ifs)
+       all_goals (try omega)
+       all_goals ring_nf
+       all_goals (simp only [n1, n2, n3, n4])
+       all_goals ring_nf)
   · rw [Matrix.smul_apply, smul_eq_mul, eight_galerkin_apply]
-    rw [csf_AA _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-        csf_Ap _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-        csf_AB _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-        csf_q _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-        csf_o _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-        csf_z _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-        csf_C _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-        csf_xi _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega),
-        csf_D _ _ _ _ _ _ _ _ _ _ _ _ (by dsimp; try omega) (by dsimp; try omega)]
-    have h7 : 2 * m + 2 - (2 * m + 1) = 1 := by omega
-    simp only [Fin.val_mk, h7]
-    push_cast; ring_nf
+    simp [crossSplitFine]
+    all_goals ring_nf
 
 private lemma lemma_3_1_counterexamples :
     let z : ℤ → ℝ := fun _ => 0

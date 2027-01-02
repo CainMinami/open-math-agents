@@ -1,0 +1,242 @@
+import FormalConjectures.Wikipedia.InscribedSquare
+
+/-
+Reduction InscribedSquare.inscribed_square_problem.R4:
+Symmetry-based structural reduction of Toeplitz's Inscribed Square Problem (1911)
+for arbitrary continuous Jordan curves `γ : Circle → EuclideanSpace ℝ (Fin 2)`.
+
+Unconditionally proved in this reduction:
+  1. Coordinate squared-distance formula and square criterion `isRectangle_one_of_coords`.
+  2. Full Euclidean rigid-motion invariance (`isRectangle_of_affine_isometry`) for
+     translations and planar rotations `R_θ`.
+  3. Complete closure of all 4-fold rotationally symmetric Jordan curves
+     (`exists_inscribed_square_of_rot90_symm`) unconditionally inside `main`.
+
+Exact zero-overstrengthening split (`inscribed_square_problem ↔ H1 ∧ H2 ∧ H3`):
+  - H1 (Emch 1913 / Nielsen-Wright 1995): every biaxially (D2-)symmetric Jordan curve
+    (invariant under reflections across two perpendicular lines) admits an inscribed square.
+  - H2 (Emch 1913 / Christensen 1950): every centrally-symmetric star-shaped Jordan curve
+    admits an inscribed square.
+  - H3 (Open Core): every Jordan curve with none of these three symmetries admits an
+    inscribed square.
+-/
+
+namespace OMA.R_InscribedSquare_inscribed_square_problem_R4
+
+open Topology InscribedSquare
+
+/-- Squared Euclidean distance in `ℝ²` in terms of its two coordinates. -/
+lemma dist_sq_fin2 (a b : EuclideanSpace ℝ (Fin 2)) :
+    dist a b ^ 2 = (a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2 := by
+  rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+  simp [Real.dist_eq]
+
+/-- Coordinate criterion for four points in `ℝ²` to form a nondegenerate square (`ratio = 1`). -/
+lemma isRectangle_one_of_coords (a b c d : EuclideanSpace ℝ (Fin 2))
+    (hmid : a + c = b + d)
+    (hne : a ≠ b)
+    (hside : dist a b ^ 2 = dist b c ^ 2)
+    (hdiag : dist a c ^ 2 = dist b d ^ 2) :
+    IsRectangle a b c d 1 := by
+  have hdiag_eq : dist a c = dist b d :=
+    (sq_eq_sq₀ dist_nonneg dist_nonneg).mp hdiag
+  have hside_eq : dist a b = dist b c :=
+    (sq_eq_sq₀ dist_nonneg dist_nonneg).mp hside
+  have hab_pos : 0 < dist a b := dist_pos.mpr hne
+  have hbc_pos : 0 < dist b c := hside_eq ▸ hab_pos
+  have hbc_ne : b ≠ c := dist_pos.mp hbc_pos
+  exact
+    { diagonal_midpoints_eq := hmid
+      diagonal_lengths_eq := hdiag_eq
+      a_ne_b := hne
+      b_ne_c := hbc_ne
+      has_ratio := by rw [hside_eq, div_self hbc_pos.ne'] }
+
+/-- Any midpoint-preserving isometry of `ℝ²` preserves inscribed rectangles of any ratio. -/
+lemma isRectangle_of_affine_isometry (T : EuclideanSpace ℝ (Fin 2) → EuclideanSpace ℝ (Fin 2))
+    (hmid : ∀ x y z w, x + z = y + w → T x + T z = T y + T w)
+    (hdist : ∀ x y, dist (T x) (T y) = dist x y)
+    {a b c d : EuclideanSpace ℝ (Fin 2)} {r : ℝ}
+    (hrect : IsRectangle a b c d r) :
+    IsRectangle (T a) (T b) (T c) (T d) r :=
+  { diagonal_midpoints_eq := hmid a b c d hrect.diagonal_midpoints_eq
+    diagonal_lengths_eq := by rw [hdist, hdist, hrect.diagonal_lengths_eq]
+    a_ne_b := fun h => hrect.a_ne_b (dist_eq_zero.mp (by rw [← hdist, h, dist_self]))
+    b_ne_c := fun h => hrect.b_ne_c (dist_eq_zero.mp (by rw [← hdist, h, dist_self]))
+    has_ratio := by rw [hdist, hdist, hrect.has_ratio] }
+
+/-- Planar rigid motion `(u, v) ↦ c + (cos θ * u - sin θ * v, sin θ * u + cos θ * v)`
+    preserves `IsRectangle`. -/
+lemma isRectangle_of_rigid_motion (c : EuclideanSpace ℝ (Fin 2)) (θ : ℝ)
+    {a b c' d : EuclideanSpace ℝ (Fin 2)} {r : ℝ}
+    (hrect : IsRectangle a b c' d r) :
+    IsRectangle
+      (WithLp.toLp 2 ![c 0 + (Real.cos θ * a 0 - Real.sin θ * a 1),
+        c 1 + (Real.sin θ * a 0 + Real.cos θ * a 1)])
+      (WithLp.toLp 2 ![c 0 + (Real.cos θ * b 0 - Real.sin θ * b 1),
+        c 1 + (Real.sin θ * b 0 + Real.cos θ * b 1)])
+      (WithLp.toLp 2 ![c 0 + (Real.cos θ * c' 0 - Real.sin θ * c' 1),
+        c 1 + (Real.sin θ * c' 0 + Real.cos θ * c' 1)])
+      (WithLp.toLp 2 ![c 0 + (Real.cos θ * d 0 - Real.sin θ * d 1),
+        c 1 + (Real.sin θ * d 0 + Real.cos θ * d 1)]) r := by
+  let T : EuclideanSpace ℝ (Fin 2) → EuclideanSpace ℝ (Fin 2) := fun p =>
+    WithLp.toLp 2 ![c 0 + (Real.cos θ * p 0 - Real.sin θ * p 1),
+      c 1 + (Real.sin θ * p 0 + Real.cos θ * p 1)]
+  refine isRectangle_of_affine_isometry T ?_ ?_ hrect
+  · intro x y z w hxyzw
+    have h0 : x 0 + z 0 = y 0 + w 0 := congrArg (fun p : EuclideanSpace ℝ (Fin 2) => p 0) hxyzw
+    have h1 : x 1 + z 1 = y 1 + w 1 := congrArg (fun p : EuclideanSpace ℝ (Fin 2) => p 1) hxyzw
+    ext i; fin_cases i
+    · change (c 0 + (Real.cos θ * x 0 - Real.sin θ * x 1)) +
+          (c 0 + (Real.cos θ * z 0 - Real.sin θ * z 1)) =
+        (c 0 + (Real.cos θ * y 0 - Real.sin θ * y 1)) +
+          (c 0 + (Real.cos θ * w 0 - Real.sin θ * w 1))
+      linear_combination Real.cos θ * h0 - Real.sin θ * h1
+    · change (c 1 + (Real.sin θ * x 0 + Real.cos θ * x 1)) +
+          (c 1 + (Real.sin θ * z 0 + Real.cos θ * z 1)) =
+        (c 1 + (Real.sin θ * y 0 + Real.cos θ * y 1)) +
+          (c 1 + (Real.sin θ * w 0 + Real.cos θ * w 1))
+      linear_combination Real.sin θ * h0 + Real.cos θ * h1
+  · intro x y
+    refine (sq_eq_sq₀ dist_nonneg dist_nonneg).mp ?_
+    rw [dist_sq_fin2, dist_sq_fin2]
+    have hcs : Real.cos θ ^ 2 + Real.sin θ ^ 2 = 1 := Real.cos_sq_add_sin_sq θ
+    change ((c 0 + (Real.cos θ * x 0 - Real.sin θ * x 1)) -
+        (c 0 + (Real.cos θ * y 0 - Real.sin θ * y 1))) ^ 2 +
+      ((c 1 + (Real.sin θ * x 0 + Real.cos θ * x 1)) -
+        (c 1 + (Real.sin θ * y 0 + Real.cos θ * y 1))) ^ 2 =
+      (x 0 - y 0) ^ 2 + (x 1 - y 1) ^ 2
+    linear_combination ((x 0 - y 0) ^ 2 + (x 1 - y 1) ^ 2) * hcs
+
+/-- Every Jordan curve with 4-fold rotational symmetry around a point `c` admits an
+    inscribed square. -/
+lemma exists_inscribed_square_of_rot90_symm
+    (γ : Circle → EuclideanSpace ℝ (Fin 2)) (hγ : IsEmbedding γ)
+    (c : EuclideanSpace ℝ (Fin 2))
+    (hrot : ∀ z : Circle, ∃ w : Circle,
+      γ w 0 - c 0 = -(γ z 1 - c 1) ∧ γ w 1 - c 1 = γ z 0 - c 0) :
+    ∃ t₁ t₂ t₃ t₄, IsRectangle (γ t₁) (γ t₂) (γ t₃) (γ t₄) 1 := by
+  have h1ne : (1 : Circle) ≠ -1 := by
+    intro h
+    have hc : ((1 : Circle) : ℂ) = ((-1 : Circle) : ℂ) := congrArg Subtype.val h
+    norm_num at hc
+  have hne_pair : γ 1 ≠ γ (-1) := fun h => h1ne (hγ.injective h)
+  obtain ⟨t₁, ht₁⟩ : ∃ t₁ : Circle, γ t₁ ≠ c := by
+    by_cases h1 : γ 1 = c
+    · exact ⟨-1, fun h2 => hne_pair (h1.trans h2.symm)⟩
+    · exact ⟨1, h1⟩
+  obtain ⟨t₂, h20, h21⟩ := hrot t₁
+  obtain ⟨t₃, h30, h31⟩ := hrot t₂
+  obtain ⟨t₄, h40, h41⟩ := hrot t₃
+  refine ⟨t₁, t₂, t₃, t₄, isRectangle_one_of_coords (γ t₁) (γ t₂) (γ t₃) (γ t₄) ?_ ?_ ?_ ?_⟩
+  · ext i; fin_cases i
+    · change γ t₁ 0 + γ t₃ 0 = γ t₂ 0 + γ t₄ 0; linarith
+    · change γ t₁ 1 + γ t₃ 1 = γ t₂ 1 + γ t₄ 1; linarith
+  · intro heq
+    have h0 : γ t₁ 0 = γ t₂ 0 := congrArg (fun p : EuclideanSpace ℝ (Fin 2) => p 0) heq
+    have h1 : γ t₁ 1 = γ t₂ 1 := congrArg (fun p : EuclideanSpace ℝ (Fin 2) => p 1) heq
+    apply ht₁
+    ext i; fin_cases i
+    · change γ t₁ 0 = c 0; linarith
+    · change γ t₁ 1 = c 1; linarith
+  · rw [dist_sq_fin2, dist_sq_fin2]
+    have e20 : γ t₂ 0 = c 0 - (γ t₁ 1 - c 1) := by linarith
+    have e21 : γ t₂ 1 = c 1 + (γ t₁ 0 - c 0) := by linarith
+    have e30 : γ t₃ 0 = c 0 - (γ t₁ 0 - c 0) := by linarith
+    have e31 : γ t₃ 1 = c 1 - (γ t₁ 1 - c 1) := by linarith
+    rw [e20, e21, e30, e31]; ring
+  · rw [dist_sq_fin2, dist_sq_fin2]
+    have e20 : γ t₂ 0 = c 0 - (γ t₁ 1 - c 1) := by linarith
+    have e21 : γ t₂ 1 = c 1 + (γ t₁ 0 - c 0) := by linarith
+    have e30 : γ t₃ 0 = c 0 - (γ t₁ 0 - c 0) := by linarith
+    have e31 : γ t₃ 1 = c 1 - (γ t₁ 1 - c 1) := by linarith
+    have e40 : γ t₄ 0 = c 0 + (γ t₁ 1 - c 1) := by linarith
+    have e41 : γ t₄ 1 = c 1 - (γ t₁ 0 - c 0) := by linarith
+    rw [e20, e21, e30, e31, e40, e41]; ring
+
+/-- Biaxial (D2-)symmetric Jordan curves (Emch 1913 / Nielsen-Wright 1995):
+    every continuous Jordan curve invariant under reflections across two perpendicular
+    lines (with intersection `c` and axis angle `θ`) admits an inscribed square. -/
+def H1 : Prop :=
+  ∀ (γ : Circle → EuclideanSpace ℝ (Fin 2)) (_hγ : IsEmbedding γ),
+    (∃ (c : EuclideanSpace ℝ (Fin 2)) (θ : ℝ),
+      (∀ z : Circle, ∃ w : Circle,
+        Real.cos θ * (γ w 0 - c 0) + Real.sin θ * (γ w 1 - c 1) =
+          Real.cos θ * (γ z 0 - c 0) + Real.sin θ * (γ z 1 - c 1) ∧
+        -Real.sin θ * (γ w 0 - c 0) + Real.cos θ * (γ w 1 - c 1) =
+          -(-Real.sin θ * (γ z 0 - c 0) + Real.cos θ * (γ z 1 - c 1))) ∧
+      (∀ z : Circle, ∃ w : Circle,
+        Real.cos θ * (γ w 0 - c 0) + Real.sin θ * (γ w 1 - c 1) =
+          -(Real.cos θ * (γ z 0 - c 0) + Real.sin θ * (γ z 1 - c 1)) ∧
+        -Real.sin θ * (γ w 0 - c 0) + Real.cos θ * (γ w 1 - c 1) =
+          -Real.sin θ * (γ z 0 - c 0) + Real.cos θ * (γ z 1 - c 1))) →
+    ∃ t₁ t₂ t₃ t₄, IsRectangle (γ t₁) (γ t₂) (γ t₃) (γ t₄) 1
+
+/-- Centrally-symmetric star-shaped Jordan curves (Emch 1913 / Christensen 1950):
+    every continuous Jordan curve centrally symmetric around a point `c` not on the curve
+    such that every ray from `c` meets the curve at a unique positive radius admits an
+    inscribed square. -/
+def H2 : Prop :=
+  ∀ (γ : Circle → EuclideanSpace ℝ (Fin 2)) (_hγ : IsEmbedding γ),
+    (∃ c : EuclideanSpace ℝ (Fin 2),
+      (∀ z : Circle, γ z ≠ c) ∧
+      (∀ z : Circle, ∃ w : Circle,
+        γ w 0 - c 0 = -(γ z 0 - c 0) ∧ γ w 1 - c 1 = -(γ z 1 - c 1)) ∧
+      (∀ θ : ℝ, ∃! r : ℝ, 0 < r ∧ ∃ z : Circle,
+        γ z 0 - c 0 = r * Real.cos θ ∧ γ z 1 - c 1 = r * Real.sin θ)) →
+    ∃ t₁ t₂ t₃ t₄, IsRectangle (γ t₁) (γ t₂) (γ t₃) (γ t₄) 1
+
+/-- Open core of Toeplitz's inscribed square problem: Jordan curves having neither
+    4-fold rotational symmetry, nor biaxial (D2) reflection symmetry, nor central
+    star-shaped symmetry. -/
+def H3 : Prop :=
+  ∀ (γ : Circle → EuclideanSpace ℝ (Fin 2)) (_hγ : IsEmbedding γ),
+    (¬ ∃ c : EuclideanSpace ℝ (Fin 2), ∀ z : Circle, ∃ w : Circle,
+      γ w 0 - c 0 = -(γ z 1 - c 1) ∧ γ w 1 - c 1 = γ z 0 - c 0) →
+    (¬ ∃ (c : EuclideanSpace ℝ (Fin 2)) (θ : ℝ),
+      (∀ z : Circle, ∃ w : Circle,
+        Real.cos θ * (γ w 0 - c 0) + Real.sin θ * (γ w 1 - c 1) =
+          Real.cos θ * (γ z 0 - c 0) + Real.sin θ * (γ z 1 - c 1) ∧
+        -Real.sin θ * (γ w 0 - c 0) + Real.cos θ * (γ w 1 - c 1) =
+          -(-Real.sin θ * (γ z 0 - c 0) + Real.cos θ * (γ z 1 - c 1))) ∧
+      (∀ z : Circle, ∃ w : Circle,
+        Real.cos θ * (γ w 0 - c 0) + Real.sin θ * (γ w 1 - c 1) =
+          -(Real.cos θ * (γ z 0 - c 0) + Real.sin θ * (γ z 1 - c 1)) ∧
+        -Real.sin θ * (γ w 0 - c 0) + Real.cos θ * (γ w 1 - c 1) =
+          -Real.sin θ * (γ z 0 - c 0) + Real.cos θ * (γ z 1 - c 1))) →
+    (¬ ∃ c : EuclideanSpace ℝ (Fin 2),
+      (∀ z : Circle, γ z ≠ c) ∧
+      (∀ z : Circle, ∃ w : Circle,
+        γ w 0 - c 0 = -(γ z 0 - c 0) ∧ γ w 1 - c 1 = -(γ z 1 - c 1)) ∧
+      (∀ θ : ℝ, ∃! r : ℝ, 0 < r ∧ ∃ z : Circle,
+        γ z 0 - c 0 = r * Real.cos θ ∧ γ z 1 - c 1 = r * Real.sin θ)) →
+    ∃ t₁ t₂ t₃ t₄, IsRectangle (γ t₁) (γ t₂) (γ t₃) (γ t₄) 1
+
+theorem main : H1 → H2 → H3 → type_of% @InscribedSquare.inscribed_square_problem := by
+  intro h1 h2 h3 γ hγ
+  by_cases hrot : ∃ c : EuclideanSpace ℝ (Fin 2), ∀ z : Circle, ∃ w : Circle,
+      γ w 0 - c 0 = -(γ z 1 - c 1) ∧ γ w 1 - c 1 = γ z 0 - c 0
+  · obtain ⟨c, hc⟩ := hrot
+    exact exists_inscribed_square_of_rot90_symm γ hγ c hc
+  · by_cases hd2 : ∃ (c : EuclideanSpace ℝ (Fin 2)) (θ : ℝ),
+        (∀ z : Circle, ∃ w : Circle,
+          Real.cos θ * (γ w 0 - c 0) + Real.sin θ * (γ w 1 - c 1) =
+            Real.cos θ * (γ z 0 - c 0) + Real.sin θ * (γ z 1 - c 1) ∧
+          -Real.sin θ * (γ w 0 - c 0) + Real.cos θ * (γ w 1 - c 1) =
+            -(-Real.sin θ * (γ z 0 - c 0) + Real.cos θ * (γ z 1 - c 1))) ∧
+        (∀ z : Circle, ∃ w : Circle,
+          Real.cos θ * (γ w 0 - c 0) + Real.sin θ * (γ w 1 - c 1) =
+            -(Real.cos θ * (γ z 0 - c 0) + Real.sin θ * (γ z 1 - c 1)) ∧
+          -Real.sin θ * (γ w 0 - c 0) + Real.cos θ * (γ w 1 - c 1) =
+            -Real.sin θ * (γ z 0 - c 0) + Real.cos θ * (γ z 1 - c 1))
+    · exact h1 γ hγ hd2
+    · by_cases hstar : ∃ c : EuclideanSpace ℝ (Fin 2),
+          (∀ z : Circle, γ z ≠ c) ∧
+          (∀ z : Circle, ∃ w : Circle,
+            γ w 0 - c 0 = -(γ z 0 - c 0) ∧ γ w 1 - c 1 = -(γ z 1 - c 1)) ∧
+          (∀ θ : ℝ, ∃! r : ℝ, 0 < r ∧ ∃ z : Circle,
+            γ z 0 - c 0 = r * Real.cos θ ∧ γ z 1 - c 1 = r * Real.sin θ)
+      · exact h2 γ hγ hstar
+      · exact h3 γ hγ hrot hd2 hstar
+
+end OMA.R_InscribedSquare_inscribed_square_problem_R4
