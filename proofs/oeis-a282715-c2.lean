@@ -4,439 +4,126 @@ import Mathlib
 /-!
 Proof of the completing edition oeis-a282715-c2, by @pankajarm.
 
-New here (namespace `OMA.A282715Count`): a word binomial coefficient is nonzero exactly when the
-word is a subword (`binom_ne_zero_iff`, through Mathlib's order-embedding description of
-sublists); reading a subword of a digit list as a number and expanding it again gives a subword
-(`digits_ofDigits_sublist`), and reading numbers from sublists is monotone
-(`ofDigits_le_of_sublist`). So the nonzero columns of row `n` of P_3 are exactly the former
-edition's subword numbers (`S_eq`).
+A word binomial coefficient is nonzero exactly when the word is a subword (Mathlib's
+order-embedding description of sublists), so the nonzero columns of row `n` of P_3 are the numbers
+whose base-3 digits form a subword of the digits of `n` (`V`, `S_eq`).
 
-The recurrences are the former edition's theorem. Its proof below (namespace
-`OMA.A282715Former`) is the merged proof of oeis-a282715 by @nijv, copied with credit; the only
-changes are that the former statement's definitions `support` and `S` are copied in front of it,
-and that its final theorem is named `formerClaim`, with the former statement's text as its type.
+The recurrences are the former edition's theorem (merged proof of oeis-a282715, by @nijv), with its
+method: the numbers of such columns in the residue classes mod 3 (`v`) are transformed linearly when a
+digit is appended to `n` (`T`, `v_step`), hence also when `k` digits are appended (`shift`), and
+complementing the appended digits reverses the residue classes.
 -/
 
-namespace OMA.A282715Former
+section
+open Finset Matrix OMA.S_oeis_a282715_c2
 
-/-- Copied word for word from the former edition's statement. -/
-def support (w : List Nat) : Finset Nat :=
-  (w.sublists'.map (Nat.ofDigits 3)).toFinset
+/-- The columns of row `n` of P_3 with a nonzero entry. -/
+def V (n : ℕ) : Finset ℕ := {a ∈ range (n + 1) | (Nat.digits 3 a).Sublist (Nat.digits 3 n)}
 
-/-- Copied word for word from the former edition's statement. -/
-def S (n : Nat) : ℤ := (support (Nat.digits 3 n)).card
+/-- The number of these columns in the residue class `i` mod 3. -/
+def v (n : ℕ) (i : Fin 3) : ℤ := #{a ∈ V n | a % 3 = i.1}
 
-/- The former edition's proof, by @nijv (merged proof of oeis-a282715), copied. -/
-section Proof
+/-- The transfer matrix of the digit `d`. -/
+def T (d : ℕ) : Matrix (Fin 3) (Fin 3) ℤ := .of fun i j => if i.1 = d ∨ i = j then 1 else 0
 
-private def B (r : ℕ) (w : List ℕ) : Finset ℕ :=
-  (support w).filter (fun x => x % 3 = r)
+lemma T_mul (d p i) : (T d *ᵥ p) i = if i.1 = d then ∑ j, p j else p i := by
+  split_ifs with h <;> simp [T, mulVec, dotProduct, h]
 
-private def v (w : List ℕ) : ℤ × ℤ × ℤ :=
-  ((B 0 w).card, (B 1 w).card, (B 2 w).card)
+lemma ofDigits_mono {k l : List ℕ} (h : k.Sublist l) : Nat.ofDigits 3 k ≤ Nat.ofDigits 3 l := by
+  induction h <;> simp [Nat.ofDigits_cons] <;> omega
 
-private def tot (p : ℤ × ℤ × ℤ) : ℤ :=
-  p.1 + p.2.1 + p.2.2
+lemma mem_V {a n : ℕ} : a ∈ V n ↔ (Nat.digits 3 a).Sublist (Nat.digits 3 n) := by
+  rw [V, mem_filter, mem_range]
+  exact and_iff_right_of_imp fun h => by
+    simpa [Nat.ofDigits_digits, Nat.lt_succ_iff] using ofDigits_mono h
 
-private def T (d : ℕ) (p : ℤ × ℤ × ℤ) : ℤ × ℤ × ℤ :=
-  match d with
-  | 0 => (p.1 + p.2.1 + p.2.2, p.2.1, p.2.2)
-  | 1 => (p.1, p.1 + p.2.1 + p.2.2, p.2.2)
-  | _ => (p.1, p.2.1, p.1 + p.2.1 + p.2.2)
+lemma sum_v (n) : ∑ i, v n i = #(V n) := by
+  rw [card_eq_sum_card_fiberwise (f := (· % 3)) (t := range 3) fun _ _ => by simp [Nat.mod_lt]]
+  simp [v, Fin.sum_univ_three, sum_range_succ]
 
-private def vN (n : ℕ) : ℤ × ℤ × ℤ :=
-  v (Nat.digits 3 n)
+lemma S_eq (n) : S n = ∑ i, v n i := by
+  have h (a) : P3 n a ≠ 0 ↔ (Nat.digits 3 a).Sublist (Nat.digits 3 n) := by
+    rw [← List.reverse_sublist, List.sublist_iff_exists_fin_orderEmbedding_get_eq,
+      ← Nat.pos_iff_ne_zero]
+    exact Finite.card_pos_iff.trans
+      ⟨fun ⟨⟨f, hf, h⟩⟩ => ⟨.ofStrictMono f hf, h⟩, fun ⟨f, h⟩ => ⟨⟨f, f.strictMono, h⟩⟩⟩
+  simp only [sum_v, S, h, V]
 
-private lemma tot_v (w : List ℕ) : tot (v w) = (support w).card := by
-  have hunion : B 0 w ∪ B 1 w ∪ B 2 w = support w := by
-    ext x
-    simp only [B, Finset.mem_union, Finset.mem_filter]
+lemma v_step {x m d : ℕ} (hd : d < 3) (hx : x = 3 * m + d) : v x = T d *ᵥ v m := by
+  subst hx
+  have key (a) : a ∈ V (3 * m + d) ↔ (if a % 3 = d then a / 3 else a) ∈ V m := by
+    simp only [mem_V]
+    rcases Nat.eq_zero_or_pos (3 * m + d) with h | h
+    · obtain ⟨rfl, rfl⟩ : m = 0 ∧ d = 0 := by omega
+      simp only [mul_zero, add_zero, Nat.digits_zero, List.sublist_nil,
+        Nat.digits_eq_nil_iff_eq_zero]
+      split <;> omega
+    rcases Nat.eq_zero_or_pos a with rfl | ha
+    · simp
+    have e := Nat.digits_def' (by norm_num : 1 < 3) ha
+    rw [add_comm, Nat.digits_add 3 (by norm_num) d m hd (by omega)]
+    split_ifs with hc
+    · simp [e, hc]
+    · simp [e, hc, List.sublist_cons_iff]
+  funext i
+  rw [T_mul, sum_v]
+  split_ifs with hi
+  · rw [v, show {a ∈ V (3 * m + d) | a % 3 = i.1} = (V m).image (3 * · + d) from ?_,
+      card_image_of_injective _ fun _ _ h => by omega]
+    ext a
+    rw [mem_filter, mem_image, key, hi]
     constructor
-    · grind
-    · grind
-  have hd01 : Disjoint (B 0 w) (B 1 w) := by
-    rw [Finset.disjoint_left]
-    intro x hx0 hx1
-    simp only [B, Finset.mem_filter] at hx0 hx1
-    omega
-  have hd012 : Disjoint (B 0 w ∪ B 1 w) (B 2 w) := by
-    rw [Finset.disjoint_left]
-    intro x hx01 hx2
-    simp only [B, Finset.mem_union, Finset.mem_filter] at hx01 hx2
-    omega
-  have hcard : (support w).card = (B 0 w).card + (B 1 w).card + (B 2 w).card := by
-    rw [← hunion, Finset.card_union_of_disjoint hd012, Finset.card_union_of_disjoint hd01]
-  simp only [tot, v, hcard]
-  push_cast
-  ring
+    · rintro ⟨h, hc⟩
+      rw [if_pos hc] at h
+      exact ⟨_, h, by omega⟩
+    · rintro ⟨b, h, rfl⟩
+      have e : (3 * b + d) % 3 = d := by omega
+      rw [if_pos e, show (3 * b + d) / 3 = b by omega]
+      exact ⟨h, e⟩
+  · rw [v, v, show {a ∈ V (3 * m + d) | a % 3 = i.1} = {a ∈ V m | a % 3 = i.1} from ?_]
+    ext a
+    simp only [mem_filter, key]
+    exact and_congr_left fun h => by rw [if_neg (h ▸ hi)]
 
-private lemma S_eq_tot (n : ℕ) : S n = tot (vN n) := by
-  rw [S, vN, tot_v]
-
-private lemma zero_mem_support (w : List ℕ) : 0 ∈ support w := by
-  simp only [support, List.mem_toFinset, List.mem_map, List.mem_sublists']
-  exact ⟨[], List.nil_sublist w, rfl⟩
-
-private lemma support_cons (d : ℕ) (w : List ℕ) :
-    support (d :: w) = support w ∪ (support w).image (fun x => d + 3 * x) := by
-  ext y
-  simp only [support, Finset.mem_union, Finset.mem_image, List.mem_toFinset, List.mem_map,
-    List.mem_sublists']
-  constructor
-  · rintro ⟨u, hu, rfl⟩
-    rw [List.sublist_cons_iff] at hu
-    rcases hu with hu | ⟨u', rfl, hu'⟩
-    · left
-      exact ⟨u, hu, rfl⟩
-    · tauto
-  · rintro (⟨u, hu, rfl⟩ | ⟨x, ⟨u, hu, rfl⟩, rfl⟩)
-    · exact ⟨u, hu.cons d, rfl⟩
-    · exact ⟨d :: u, hu.cons_cons d, by simp [Nat.ofDigits_cons]⟩
-
-private lemma B_cons_ne {d r : ℕ} (hd : d < 3) (hne : r ≠ d) (w : List ℕ) :
-    B r (d :: w) = B r w := by
-  ext y
-  simp only [B, support_cons, Finset.mem_filter, Finset.mem_union, Finset.mem_image]
-  constructor
-  · grind
-  · grind
-
-private lemma B_cons_eq {d : ℕ} (hd : d < 3) {w : List ℕ} (hw : ∀ c ∈ w, c < 3) :
-    B d (d :: w) = (support w).image (fun x => d + 3 * x) := by
-  ext y
-  simp only [B, support_cons, Finset.mem_filter, Finset.mem_union, Finset.mem_image]
-  constructor
-  · rintro ⟨hy | himg, hmod⟩
-    · simp only [support, List.mem_toFinset, List.mem_map, List.mem_sublists'] at hy
-      rcases hy with ⟨u, hu, rfl⟩
-      cases u with
-      | nil =>
-        simp only [Nat.ofDigits_nil] at hmod ⊢
-        have hd0 : d = 0 := by omega
-        subst hd0
-        exact ⟨0, zero_mem_support w, by simp⟩
-      | cons c u' =>
-        have hc_mem : c ∈ w := hu.subset (by simp)
-        have hc : c < 3 := hw c hc_mem
-        have hu' : u'.Sublist w := List.Sublist.trans (List.sublist_cons_self c u') hu
-        simp only [Nat.ofDigits_cons] at hmod ⊢
-        have hcd : c = d := by omega
-        subst hcd
-        refine ⟨Nat.ofDigits 3 u', ?_, rfl⟩
-        simp only [support, List.mem_toFinset, List.mem_map, List.mem_sublists']
-        exact ⟨u', hu', rfl⟩
-    · exact himg
-  · grind
-
-private lemma card_image_affine (d : ℕ) (s : Finset ℕ) :
-    (s.image (fun x => d + 3 * x)).card = s.card :=
-  Finset.card_image_of_injective s (fun _ _ h => by omega)
-
-private lemma v_cons {d : ℕ} (hd : d < 3) {w : List ℕ} (hw : ∀ c ∈ w, c < 3) :
-    v (d :: w) = T d (v w) := by
-  have htot : ((support w).card : ℤ) = (B 0 w).card + (B 1 w).card + (B 2 w).card := by
-    simpa [tot, v] using (tot_v w).symm
-  have hd_cases : d = 0 ∨ d = 1 ∨ d = 2 := by omega
-  rcases hd_cases with rfl | rfl | rfl
-  · simp only [v, T]
-    rw [B_cons_eq (by omega) hw, B_cons_ne (by omega) (by omega),
-      B_cons_ne (by omega) (by omega), card_image_affine, htot]
-  · simp only [v, T]
-    rw [B_cons_ne (by omega) (by omega), B_cons_eq (by omega) hw,
-      B_cons_ne (by omega) (by omega), card_image_affine, htot]
-  · simp only [v, T]
-    rw [B_cons_ne (by omega) (by omega), B_cons_ne (by omega) (by omega),
-      B_cons_eq (by omega) hw, card_image_affine, htot]
-
-private lemma vN_zero : vN 0 = (1, 0, 0) := by rfl
-
-private lemma vN_mul_three_add (n : ℕ) {d : ℕ} (hd : d < 3) :
-    vN (3 * n + d) = T d (vN n) := by
-  by_cases h0 : 3 * n + d = 0
-  · aesop
-  · have hdig : Nat.digits 3 (3 * n + d) = d :: Nat.digits 3 n := by
-      rw [Nat.digits_def' (by norm_num : 1 < 3) (by omega : 0 < 3 * n + d)]
-      have hmod : (3 * n + d) % 3 = d := by omega
-      have hdiv : (3 * n + d) / 3 = n := by omega
-      rw [hmod, hdiv]
-    rw [vN, hdig, v_cons hd (fun c hc => Nat.digits_lt_base (by norm_num) hc), ← vN]
-
-private lemma vN_1 : vN 1 = (1, 1, 0) := by rfl
-
-private lemma vN_2 : vN 2 = (1, 0, 1) := by rfl
-
-private lemma vN_3 : vN 3 = (2, 1, 0) := by rfl
-
-private lemma vN_4 : vN 4 = (1, 2, 0) := by rfl
-
-private lemma vN_5 : vN 5 = (1, 1, 2) := by rfl
-
-private lemma vN_6 : vN 6 = (2, 0, 1) := by rfl
-
-private lemma vN_7 : vN 7 = (1, 2, 1) := by rfl
-
-private lemma vN_8 : vN 8 = (1, 0, 2) := by rfl
-
-private def M : ℕ → ℕ → ℤ × ℤ × ℤ → ℤ × ℤ × ℤ
-  | 0, _, p => p
-  | k + 1, r, p => T (r % 3) (M k (r / 3) p)
-
-private lemma vN_shift (k : ℕ) : ∀ m r : ℕ, r < 3 ^ k →
-    vN (m * 3 ^ k + r) = M k r (vN m) := by
-  induction k with
-  | zero =>
-    intro m r hr
-    have hr0 : r = 0 := by simpa using hr
-    subst hr0
-    simp [M]
-  | succ k ih =>
-    intro m r hr
-    have hq : r / 3 < 3 ^ k := by
-      rw [pow_succ] at hr
-      omega
-    have heq : m * 3 ^ (k + 1) + r = 3 * (m * 3 ^ k + r / 3) + r % 3 := by
-      have hmul : m * 3 ^ (k + 1) = 3 * (m * 3 ^ k) := by ring
-      omega
-    rw [heq, vN_mul_three_add _ (Nat.mod_lt r (by omega)), ih m (r / 3) hq]
-    rfl
-
-private lemma T_add (d : ℕ) (p q : ℤ × ℤ × ℤ) : T d (p + q) = T d p + T d q := by
-  rcases p with ⟨a, b, c⟩
-  rcases q with ⟨a', b', c'⟩
-  match d with
-  | 0 => simp only [T, Prod.mk_add_mk]; ext <;> ring
-  | 1 => simp only [T, Prod.mk_add_mk]; ext <;> ring
-  | _ + 2 => simp only [T, Prod.mk_add_mk]; ext <;> ring
-
-private lemma T_sub (d : ℕ) (p q : ℤ × ℤ × ℤ) : T d (p - q) = T d p - T d q := by
-  rcases p with ⟨a, b, c⟩
-  rcases q with ⟨a', b', c'⟩
-  match d with
-  | 0 => simp only [T, Prod.mk_sub_mk]; ext <;> ring
-  | 1 => simp only [T, Prod.mk_sub_mk]; ext <;> ring
-  | _ + 2 => simp only [T, Prod.mk_sub_mk]; ext <;> ring
-
-private lemma T_smul (d : ℕ) (s : ℤ) (p : ℤ × ℤ × ℤ) : T d (s • p) = s • T d p := by
-  rcases p with ⟨a, b, c⟩
-  match d with
-  | 0 => simp only [T, Prod.smul_mk, smul_eq_mul]; ext <;> ring
-  | 1 => simp only [T, Prod.smul_mk, smul_eq_mul]; ext <;> ring
-  | _ + 2 => simp only [T, Prod.smul_mk, smul_eq_mul]; ext <;> ring
-
-private lemma M_add (k : ℕ) : ∀ r p q, M k r (p + q) = M k r p + M k r q := by
-  induction k with
-  | zero => intro _ _ _; rfl
-  | succ k ih => intro r p q; simp [M, ih, T_add]
-
-private lemma M_sub (k : ℕ) : ∀ r p q, M k r (p - q) = M k r p - M k r q := by
-  induction k with
-  | zero => intro _ _ _; rfl
-  | succ k ih => intro r p q; simp [M, ih, T_sub]
-
-private lemma M_smul (k : ℕ) : ∀ (r : ℕ) (s : ℤ) (p : ℤ × ℤ × ℤ),
-    M k r (s • p) = s • M k r p := by
-  induction k with
-  | zero => intro _ _ _; rfl
-  | succ k ih => intro r s p; simp only [M, ih, T_smul]
-
-private lemma tot_add (p q : ℤ × ℤ × ℤ) : tot (p + q) = tot p + tot q := by
-  simp [tot]; ring
-
-private lemma tot_sub (p q : ℤ × ℤ × ℤ) : tot (p - q) = tot p - tot q := by
-  simp [tot]; ring
-
-private lemma tot_smul (c : ℤ) (p : ℤ × ℤ × ℤ) : tot (c • p) = c * tot p := by
-  simp [tot]; ring
-
-private def swap (p : ℤ × ℤ × ℤ) : ℤ × ℤ × ℤ :=
-  (p.2.2, p.2.1, p.1)
-
-private lemma tot_swap (p : ℤ × ℤ × ℤ) : tot (swap p) = tot p := by
-  simp [tot, swap]; ring
-
-private lemma T_swap {d : ℕ} (hd : d < 3) (p : ℤ × ℤ × ℤ) :
-    T (2 - d) (swap p) = swap (T d p) := by
-  rcases p with ⟨a, b, c⟩
-  have hd_cases : d = 0 ∨ d = 1 ∨ d = 2 := by omega
-  rcases hd_cases with rfl | rfl | rfl
-  · show (c, b, c + b + a) = (c, b, a + b + c)
-    ext <;> ring
-  · show (c, c + b + a, a) = (c, a + b + c, a)
-    ext <;> ring
-  · show (c + b + a, b, a) = (a + b + c, b, a)
-    ext <;> ring
-
-private lemma M_compl (k : ℕ) : ∀ r : ℕ, r < 3 ^ k → ∀ p : ℤ × ℤ × ℤ,
-    M k (3 ^ k - 1 - r) (swap p) = swap (M k r p) := by
-  induction k with
-  | zero =>
-    intro r hr p
-    have hr0 : r = 0 := by simpa using hr
-    subst hr0
-    rfl
-  | succ k ih =>
-    intro r hr p
-    have hq : r / 3 < 3 ^ k := by
-      rw [pow_succ] at hr
-      omega
-    have hdiv : (3 ^ (k + 1) - 1 - r) / 3 = 3 ^ k - 1 - r / 3 := by
-      rw [pow_succ] at hr ⊢
-      omega
-    have hmod : (3 ^ (k + 1) - 1 - r) % 3 = 2 - r % 3 := by
-      rw [pow_succ] at hr ⊢
-      omega
-    simp only [M, hdiv, hmod]
-    rw [ih (r / 3) hq p, T_swap (Nat.mod_lt r (by omega))]
-
-end Proof
-
-/-- The former edition's theorem, for its `S` (the type is the former statement's text). -/
-theorem formerClaim : (S 0=1 ∧ S 1=2 ∧ S 2=2) ∧
-  (∀ n : Nat, S (3*n+2)=5*S n-S (3*n)-S (3*n+1) ∧
-    S (9*n)= -S n+2*S (3*n) ∧
-    S (9*n+1)= -2*S n+2*S (3*n)+S (3*n+1) ∧
-    S (9*n+3)= -2*S n+S (3*n)+2*S (3*n+1) ∧
-    S (9*n+4)= -S n+2*S (3*n+1) ∧
-    S (9*n+6)=8*S n-S (3*n)-2*S (3*n+1) ∧
-    S (9*n+7)=8*S n-2*S (3*n)-S (3*n+1)) ∧
-  (∀ k r : Nat, r<3^k → S (3*3^k+r)=S (3^k+r)+S r ∧
-    S (4*3^k+r)=2*S (3^k+r)-S r ∧
-    S (5*3^k+r)=S (3^k+r)+2*S (2*3^k+r)-2*S r ∧
-    S (6*3^k+r)=S (2*3^k+r)+S r ∧
-    S (7*3^k+r)=S (2*3^k+r)+2*S (3^k+r)-2*S r ∧
-    S (8*3^k+r)=2*S (2*3^k+r)-S r) ∧
-  (∀ k r : Nat, r<3^k → S (2*3^k+r)=S (2*3^k+(3^k-1-r))) := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · tauto
-  · intro n
-    have h30 : vN (3 * n) = T 0 (vN n) := by simpa using vN_mul_three_add n (d := 0) (by omega)
-    have h31 : vN (3 * n + 1) = T 1 (vN n) := vN_mul_three_add n (d := 1) (by omega)
-    have h32 : vN (3 * n + 2) = T 2 (vN n) := vN_mul_three_add n (d := 2) (by omega)
-    have h90 : vN (9 * n) = T 0 (T 0 (vN n)) := by
-      have : 9 * n = 3 * (3 * n) + 0 := by omega
-      rw [this, vN_mul_three_add _ (by omega), h30]
-    have h91 : vN (9 * n + 1) = T 1 (T 0 (vN n)) := by
-      have : 9 * n + 1 = 3 * (3 * n) + 1 := by omega
-      rw [this, vN_mul_three_add _ (by omega), h30]
-    have h93 : vN (9 * n + 3) = T 0 (T 1 (vN n)) := by
-      have : 9 * n + 3 = 3 * (3 * n + 1) + 0 := by omega
-      rw [this, vN_mul_three_add _ (by omega), h31]
-    have h94 : vN (9 * n + 4) = T 1 (T 1 (vN n)) := by
-      have : 9 * n + 4 = 3 * (3 * n + 1) + 1 := by omega
-      rw [this, vN_mul_three_add _ (by omega), h31]
-    have h96 : vN (9 * n + 6) = T 0 (T 2 (vN n)) := by
-      have : 9 * n + 6 = 3 * (3 * n + 2) + 0 := by omega
-      rw [this, vN_mul_three_add _ (by omega), h32]
-    have h97 : vN (9 * n + 7) = T 1 (T 2 (vN n)) := by
-      have : 9 * n + 7 = 3 * (3 * n + 2) + 1 := by omega
-      rw [this, vN_mul_three_add _ (by omega), h32]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp only [S_eq_tot, h30, h31, h32, h90, h91, h93, h94, h96, h97, T, tot] <;> ring
-  · intro k r hr
-    have h0 : vN r = M k r (vN 0) := by simpa using vN_shift k 0 r hr
-    have h1 : vN (3 ^ k + r) = M k r (vN 1) := by simpa using vN_shift k 1 r hr
-    have h2 : vN (2 * 3 ^ k + r) = M k r (vN 2) := vN_shift k 2 r hr
-    have h3 : vN (3 * 3 ^ k + r) = M k r (vN 3) := vN_shift k 3 r hr
-    have h4 : vN (4 * 3 ^ k + r) = M k r (vN 4) := vN_shift k 4 r hr
-    have h5 : vN (5 * 3 ^ k + r) = M k r (vN 5) := vN_shift k 5 r hr
-    have h6 : vN (6 * 3 ^ k + r) = M k r (vN 6) := vN_shift k 6 r hr
-    have h7 : vN (7 * 3 ^ k + r) = M k r (vN 7) := vN_shift k 7 r hr
-    have h8 : vN (8 * 3 ^ k + r) = M k r (vN 8) := vN_shift k 8 r hr
-    have hv3 : vN 3 = vN 1 + vN 0 := by simp [vN_zero, vN_1, vN_3]
-    have hv4 : vN 4 = (2 : ℤ) • vN 1 - vN 0 := by simp [vN_zero, vN_1, vN_4]
-    have hv5 : vN 5 = vN 1 + (2 : ℤ) • vN 2 - (2 : ℤ) • vN 0 := by
-      simp [vN_zero, vN_1, vN_2, vN_5]
-    have hv6 : vN 6 = vN 2 + vN 0 := by simp [vN_zero, vN_2, vN_6]
-    have hv7 : vN 7 = vN 2 + (2 : ℤ) • vN 1 - (2 : ℤ) • vN 0 := by
-      simp [vN_zero, vN_1, vN_2, vN_7]
-    have hv8 : vN 8 = (2 : ℤ) • vN 2 - vN 0 := by simp [vN_zero, vN_2, vN_8]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    · simp only [S_eq_tot, h3, h1, h0, hv3, M_add, tot_add]
-    · simp only [S_eq_tot, h4, h1, h0, hv4, M_sub, M_smul, tot_sub, tot_smul]
-    · simp only [S_eq_tot, h5, h1, h2, h0, hv5, M_add, M_sub, M_smul, tot_add, tot_sub, tot_smul]
-    · simp only [S_eq_tot, h6, h2, h0, hv6, M_add, tot_add]
-    · simp only [S_eq_tot, h7, h2, h1, h0, hv7, M_add, M_sub, M_smul, tot_add, tot_sub, tot_smul]
-    · simp only [S_eq_tot, h8, h2, h0, hv8, M_sub, M_smul, tot_sub, tot_smul]
-  · intro k r hr
-    have hcomp : 3 ^ k - 1 - r < 3 ^ k := by
-      have : 1 ≤ 3 ^ k := Nat.one_le_pow k 3 (by omega)
-      omega
-    have hswap2 : swap (vN 2) = vN 2 := by simp [vN_2, swap]
-    rw [S_eq_tot, S_eq_tot, vN_shift k 2 r hr, vN_shift k 2 (3 ^ k - 1 - r) hcomp]
-    conv_rhs => rw [← hswap2]
-    rw [M_compl k r hr (vN 2), tot_swap]
-
-end OMA.A282715Former
-
-namespace OMA.A282715Count
-
-/-- Reading numbers from digit lists is monotone along sublists. -/
-theorem ofDigits_le_of_sublist {l₁ l₂ : List ℕ} (h : List.Sublist l₁ l₂) :
-    Nat.ofDigits 3 l₁ ≤ Nat.ofDigits 3 l₂ := by
-  induction h with
-  | slnil => exact le_rfl
-  | cons a _ ih => rw [Nat.ofDigits_cons]; omega
-  | cons_cons a _ ih => rw [Nat.ofDigits_cons, Nat.ofDigits_cons]; omega
-
-/-- Expanding the number read from a list of base-3 digits gives a sublist of that list (the
-trailing zeros, leading zeros of the number, are dropped). -/
-theorem digits_ofDigits_sublist :
-    ∀ l : List ℕ, (∀ x ∈ l, x < 3) → List.Sublist (Nat.digits 3 (Nat.ofDigits 3 l)) l
-  | [], _ => by simp
-  | d :: l, h => by
-    rw [Nat.ofDigits_cons]
-    have hd : d < 3 := h d (by simp)
-    have ih := digits_ofDigits_sublist l (fun x hx => h x (by simp [hx]))
-    rcases Nat.eq_zero_or_pos (d + 3 * Nat.ofDigits 3 l) with h0 | h0
-    · rw [h0, Nat.digits_zero]
-      exact List.nil_sublist _
-    · rw [Nat.digits_def' (by norm_num) h0]
-      have e1 : (d + 3 * Nat.ofDigits 3 l) % 3 = d := by omega
-      have e2 : (d + 3 * Nat.ofDigits 3 l) / 3 = Nat.ofDigits 3 l := by omega
-      rw [e1, e2]
-      exact ih.cons_cons d
-
-theorem mem_support_iff (n m : ℕ) :
-    m ∈ OMA.A282715Former.support (Nat.digits 3 n) ↔ List.Sublist (Nat.digits 3 m) (Nat.digits 3 n) := by
-  simp only [OMA.A282715Former.support, List.mem_toFinset, List.mem_map, List.mem_sublists']
-  constructor
-  · rintro ⟨l, hl, rfl⟩
-    exact (digits_ofDigits_sublist l
-      (fun x hx => Nat.digits_lt_base (by norm_num) (hl.subset hx))).trans hl
-  · intro h
-    exact ⟨_, h, Nat.ofDigits_digits 3 m⟩
-
-/-- A binomial coefficient of words is nonzero exactly when the second word is a subword. -/
-theorem binom_ne_zero_iff (u v : List ℕ) : OMA.S_oeis_a282715_c2.wordBinom u v ≠ 0 ↔ List.Sublist v u := by
-  unfold OMA.S_oeis_a282715_c2.wordBinom
-  rw [Nat.card_ne_zero, List.sublist_iff_exists_fin_orderEmbedding_get_eq]
-  constructor
-  · rintro ⟨⟨⟨f, hf, hg⟩⟩, -⟩
-    exact ⟨OrderEmbedding.ofStrictMono f hf, hg⟩
-  · rintro ⟨f, hf⟩
-    exact ⟨⟨⟨f, f.strictMono, hf⟩⟩, inferInstance⟩
-
-/-- The nonzero entries of row `n` of P_3 are counted by the former edition's `S`. -/
-theorem S_eq (n : ℕ) : OMA.S_oeis_a282715_c2.S n = OMA.A282715Former.S n := by
-  have hset : (Finset.range (n + 1)).filter (fun m => OMA.S_oeis_a282715_c2.P3 n m ≠ 0) =
-      OMA.A282715Former.support (Nat.digits 3 n) := by
-    ext m
-    rw [Finset.mem_filter, Finset.mem_range, mem_support_iff]
-    unfold OMA.S_oeis_a282715_c2.P3 OMA.S_oeis_a282715_c2.rep
-    rw [binom_ne_zero_iff, List.reverse_sublist]
-    constructor
-    · exact fun h => h.2
-    · intro h
-      refine ⟨?_, h⟩
-      have hle := ofDigits_le_of_sublist h
-      rw [Nat.ofDigits_digits, Nat.ofDigits_digits] at hle
-      omega
-  unfold OMA.S_oeis_a282715_c2.S OMA.A282715Former.S
-  rw [hset]
-
-end OMA.A282715Count
+lemma shift : ∀ k r, r < 3 ^ k → ∃ M : Matrix (Fin 3) (Fin 3) ℤ, ∀ m, v (m * 3 ^ k + r) = M *ᵥ v m ∧
+    v (m * 3 ^ k + (3 ^ k - 1 - r)) = M.submatrix Fin.revPerm Fin.revPerm *ᵥ v m
+  | 0, r, h => ⟨1, fun m => by
+      obtain rfl : r = 0 := by simpa using h
+      simp [submatrix_one _ Fin.revPerm.injective]⟩
+  | k + 1, r, h => by
+    rw [pow_succ] at h ⊢
+    obtain ⟨M, hM⟩ := shift k (r / 3) (by omega)
+    have hd : r % 3 < 3 := by omega
+    refine ⟨T (r % 3) * M, fun m => ⟨?_, ?_⟩⟩
+    · rw [← mulVec_mulVec, ← (hM m).1]
+      exact v_step hd (by rw [← mul_assoc]; omega)
+    · rw [← submatrix_mul_equiv _ _ _ Fin.revPerm, ← mulVec_mulVec, ← (hM m).2,
+        (by decide : ∀ d < 3, (T d).submatrix Fin.revPerm Fin.revPerm = T (2 - d)) _ hd]
+      exact v_step (by omega) (by rw [← mul_assoc]; omega)
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a282715_c2.main := by
-  have e : OMA.S_oeis_a282715_c2.S = OMA.A282715Former.S := funext OMA.A282715Count.S_eq
-  rw [e]
-  exact OMA.A282715Former.formerClaim
+  refine ⟨?_, fun n => ?_, fun k r hr => ?_, fun k r hr => ?_⟩
+  · simp only [S_eq]
+    decide
+  · have g : ∀ d < 3, v (3 * n + d) = T d *ᵥ v n := fun d hd => v_step hd rfl
+    have h : ∀ j < 9, v (9 * n + j) = T (j % 3) *ᵥ T (j / 3) *ᵥ v n := fun j hj => by
+      rw [← g (j / 3) (by omega)]
+      exact v_step (by omega) (by omega)
+    have g0 : v (3 * n) = T 0 *ᵥ v n := g 0 (by omega)
+    have h0 : v (9 * n) = T 0 *ᵥ T 0 *ᵥ v n := h 0 (by omega)
+    simp (disch := omega) [S_eq, g, h, g0, h0, T_mul, Fin.sum_univ_three]
+    omega
+  · obtain ⟨M, hM⟩ := shift k r hr
+    have h : ∀ m, S (m * 3 ^ k + r) = (1 ᵥ* M) ⬝ᵥ v m := fun m => by
+      rw [S_eq, (hM m).1, ← one_dotProduct, dotProduct_mulVec]
+    have h0 : S r = (1 ᵥ* M) ⬝ᵥ v 0 := by simpa using h 0
+    have h1 : S (3 ^ k + r) = (1 ᵥ* M) ⬝ᵥ v 1 := by simpa using h 1
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      simp only [h, h0, h1, Int.two_mul, ← dotProduct_add, ← dotProduct_sub] <;>
+      congr 1 <;> decide
+  · obtain ⟨M, hM⟩ := shift k r hr
+    rw [S_eq, S_eq, (hM 2).1, (hM 2).2, submatrix_mulVec_equiv,
+      show v 2 ∘ Fin.revPerm.symm = v 2 by decide]
+    exact (Equiv.sum_comp Fin.revPerm _).symm
+
+end
