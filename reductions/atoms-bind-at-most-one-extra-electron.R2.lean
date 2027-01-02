@@ -185,7 +185,8 @@ theorem main : H1 → H2 → H3 → H4 →
   obtain ⟨hmono, hlow⟩ := h₄ Z N hZ hN
   obtain ⟨hT, ⟨ψ₀, hψ₀, _⟩, _⟩ := h₂ Z N hZ (by omega)
   have hle : C N ≤ C (N - 1) := by
-    apply csSup_le ⟨q ψ₀, ψ₀, hψ₀, rfl⟩
+    have hne : ((fun ψ => q ψ) '' A N).Nonempty := ⟨q ψ₀, ψ₀, hψ₀, rfl⟩
+    apply csSup_le hne
     rintro _ ⟨ψ, hψ, rfl⟩
     by_cases hv : V ψ < 0
     · by_cases hb : 2 * B ψ < -V ψ
