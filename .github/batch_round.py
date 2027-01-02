@@ -299,7 +299,7 @@ def choose(out, open_heads, first, hints, hold, now, count=0):
                 continue
         elif key in first:
             # Listed because its only verdict is a fault of ours, which the census can hold as a rejection.
-            if mark not in (None, "fault") and key not in recheck:
+            if mark not in (None, "", "fault") and key not in recheck:
                 continue
         elif key not in recheck and (mark is not None or key in rejected):
             continue
